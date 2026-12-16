@@ -1,8 +1,3 @@
--- seller.review_payuni_bind_retry(at)（PAYUNI_BIND_RETRY 待辦，step10e-5a-design.md F16）與把它加進 pub_review_items 的 UNION ALL（12 支）。
--- 手寫（`atlas migrate new`，單體規則 6）；定義與 objects.sql 相同（TestSchemaFileMatchesMigrations），註解見 objects.sql。
--- PAYUNI_BIND_RETRY 重新綁定 PayUni：綁定重試用完（bind_error_code 是 PAYUNI_UNAVAILABLE）、店家營運中、註冊的申請是已核准的（賣家把它改回草稿時
--- 不列：重新核准之後會自動重新綁定）。其他綁定失敗（資料不完整、被永久拒絕）賣家被告知找客服，由客服接手，不進待辦。開始是綁定失敗的時刻
--- （bind_failed_at；不用 updated_at：失敗期間店家改地址會推後它），期限 24 小時（上線前的起始值）。
 CREATE FUNCTION seller.review_payuni_bind_retry(at TIMESTAMPTZ) RETURNS SETOF seller.review_item
 LANGUAGE sql STABLE
 BEGIN ATOMIC

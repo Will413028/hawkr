@@ -3,6 +3,7 @@ package seller
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 	"uuid"
 
@@ -14,9 +15,13 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -34,10 +39,7 @@ func toNote(n model.GovernanceNote) *adminpb.GovernanceNote {
 
 func toRevision(r model.MeasureRevision) *adminpb.MeasureRevision {
 	out := &adminpb.MeasureRevision{
-		Revision: r.Revision, Statement: r.StatementToSeller, CreatedByAdminId: formatAdminID(r.AdminID), CreateTime: timestamppb.New(r.CreatedAt),
-	}
-	if r.SystemCause != nil {
-		out.SystemCause = rpc.EnumToProto[adminpb.MeasureRevisionSystemCause](*r.SystemCause)
+		Revision: r.Revision, Statement: r.StatementToSeller, Author: toMeasureActor(r.Author), CreateTime: timestamppb.New(r.CreatedAt),
 	}
 	if r.EndsAt != nil {
 		out.EndTime = timestamppb.New(*r.EndsAt)
@@ -45,7 +47,16 @@ func toRevision(r model.MeasureRevision) *adminpb.MeasureRevision {
 	return out
 }
 
-// toAdminViolation 轉成後台看到的認定（只讀）。
+func toMeasureActor(actor model.MeasureActor) *adminpb.MeasureActor {
+	if actor.AdminID != nil {
+		return &adminpb.MeasureActor{Actor: &adminpb.MeasureActor_AdminId{AdminId: rpc.FormatID(*actor.AdminID)}}
+	}
+	if actor.SystemCause != nil {
+		return &adminpb.MeasureActor{Actor: &adminpb.MeasureActor_SystemCause{SystemCause: rpc.EnumToProto[adminpb.MeasureSystemCause](*actor.SystemCause)}}
+	}
+	return nil
+}
+
 func toAdminViolation(v model.Violation) *adminpb.Violation {
 	out := &adminpb.Violation{
 		Id: v.ID.String(), StoreId: rpc.FormatID(v.StoreID), AccountId: rpc.FormatID(v.AccountID),
@@ -63,11 +74,14 @@ func toAdminViolation(v model.Violation) *adminpb.Violation {
 	}
 	if v.RevokedAt != nil {
 		out.RevokeTime = timestamppb.New(*v.RevokedAt)
+		out.RevokedBy = toMeasureActor(v.RevokedBy)
+	}
+	if v.RevokedCascadeFromMeasureID != nil {
+		out.RevokedCascadeFromMeasureId = v.RevokedCascadeFromMeasureID.String()
 	}
 	return out
 }
 
-// toActionUnavailabilities 轉出 admin 不能做 action 的每個原因與它的文字（model.ActionUnavailableText，與被拒絕時錯誤的 LocalizedMessage 同一個函式）。
 func toActionUnavailabilities(m model.Measure, action model.MeasureAction) []*adminpb.MeasureActionUnavailability {
 	var out []*adminpb.MeasureActionUnavailability
 	for _, r := range m.ActionUnavailableReasons(action) {
@@ -79,13 +93,12 @@ func toActionUnavailabilities(m model.Measure, action model.MeasureAction) []*ad
 	return out
 }
 
-// toAdminMeasure 轉成後台看到的措施：etag 由後台的版本產生；can_* 與各動作的前置檢查是 model.Measure 的同一組方法。
 func toAdminMeasure(m model.Measure) *adminpb.Measure {
 	out := &adminpb.Measure{
 		Id: m.ID.String(), StoreId: rpc.FormatID(m.StoreID), AccountId: rpc.FormatID(m.AccountID),
 		Kind: rpc.EnumToProto[pb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[pb.MeasureBasis](m.Basis),
 		Statement: m.StatementToSeller, State: rpc.EnumToProto[pb.MeasureState](m.State),
-		RevokedByAdminId: formatAdminID(m.RevokedByAdminID), CreatedByAdminId: rpc.FormatID(m.CreatedByAdminID),
+		Creator:    toMeasureActor(m.Creator),
 		CreateTime: timestamppb.New(m.CreatedAt), UpdateTime: timestamppb.New(m.UpdatedAt),
 		Etag: rpc.Etag(m.Version), CurrentRevision: m.CurrentRevision,
 		CanUpdateStatement: m.CanUpdateStatement(), CanExtend: m.CanExtend(), CanShorten: m.CanShorten(), CanEnd: m.CanEnd(),
@@ -112,6 +125,10 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 	}
 	if m.RevokedAt != nil {
 		out.RevokeTime = timestamppb.New(*m.RevokedAt)
+		out.RevokedBy = toMeasureActor(m.RevokedBy)
+	}
+	if m.RevokedCascadeFromMeasureID != nil {
+		out.RevokedCascadeFromMeasureId = m.RevokedCascadeFromMeasureID.String()
 	}
 	if m.Kind.Restrictive() {
 		out.Period = &pb.MeasurePeriod{StartTime: timestamppb.New(m.StartsAt)}
@@ -122,8 +139,8 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 	if m.TerminationGround != nil {
 		out.TerminationGround = rpc.EnumToProto[pb.TerminationGround](*m.TerminationGround)
 	}
-	if m.SourceMeasureID != nil {
-		out.SourceMeasureId = m.SourceMeasureID.String()
+	if m.Derivation != nil && *m.Derivation == model.MeasureDerivationLinkedAccount && m.DerivedFromMeasureID != nil {
+		out.SourceMeasureId = m.DerivedFromMeasureID.String()
 	}
 	if deadline := m.AppealDeadline(); deadline != nil {
 		out.AppealDeadlineTime = timestamppb.New(*deadline)
@@ -135,7 +152,7 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 		out.Findings = append(out.Findings, toAdminViolation(f))
 	}
 	for _, c := range m.Contents {
-		out.Contents = append(out.Contents, &pb.ContentRef{Kind: rpc.EnumToProto[pb.ContentKind](c.Kind), Id: c.ID.String()})
+		out.Contents = append(out.Contents, toContentRef(c))
 	}
 	for _, r := range m.Revisions {
 		out.Revisions = append(out.Revisions, toRevision(r))
@@ -149,12 +166,32 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 	return out
 }
 
-// toTerminationOption 轉出可建立的終止合作的生效時機與說明句（model.TerminationEffect.Message，admin RPC 固定 zh-TW）與依據的需求。
+func toMatchReview(review model.MatchReview) *adminpb.MatchReview {
+	out := &adminpb.MatchReview{
+		Id: review.ID.String(), Etag: rpc.Etag(review.Version), Status: rpc.EnumToProto[adminpb.MatchReviewStatus](review.Status),
+		StoreId: rpc.FormatID(review.StoreID), StoreName: review.StoreName, AccountId: rpc.FormatID(review.AccountID),
+		SourceMeasureId: review.SourceMeasureID.String(), ContentKind: rpc.EnumToProto[pb.ContentKind](review.ContentKind),
+		ContentId: review.ContentID.String(), PdqDistance: int32(review.PDQDistance), TitleJaccard: review.TitleJaccard,
+		OpenTime: timestamppb.New(review.OpenedAt), DueTime: timestamppb.New(review.DueAt),
+		CreateTime: timestamppb.New(review.CreatedAt), UpdateTime: timestamppb.New(review.UpdatedAt), CanResolve: review.CanResolve,
+	}
+	if review.EntryMeasureID != uuid.Nil() {
+		out.EntryMeasureId = review.EntryMeasureID.String()
+	}
+	if review.MeasureID != nil {
+		out.MeasureId = review.MeasureID.String()
+	}
+	if review.ClosedAt != nil {
+		out.CloseTime = timestamppb.New(*review.ClosedAt)
+	}
+	out.ClosedBy = toMeasureActor(review.ClosedBy)
+	return out
+}
+
 func toTerminationOption(e model.TerminationEffect) *adminpb.TerminationOption {
 	out := &adminpb.TerminationOption{
-		Ground:      rpc.EnumToProto[pb.TerminationGround](e.Ground),
-		Explanation: rpc.LocalizedMessage(e.Message()),
-		// 與 CreateMeasure 的驗證是同一個規則（model.TerminationGround.ViolationRequirement）。
+		Ground:               rpc.EnumToProto[pb.TerminationGround](e.Ground),
+		Explanation:          rpc.LocalizedMessage(e.Message()),
 		ViolationRequirement: rpc.EnumToProto[adminpb.TerminationViolationRequirement](e.Ground.ViolationRequirement()),
 	}
 	if e.EffectiveAt != nil {
@@ -174,15 +211,18 @@ func toLinkedAccount(l model.LinkedAccount) *adminpb.LinkedAccount {
 	if l.TerminationEffect != nil {
 		out.TerminationOption = toTerminationOption(*l.TerminationEffect)
 	}
+	out.SharedBankAccountPending = l.SharedBankAccountPending
+	if l.ReviewedAt != nil {
+		out.ReviewedTime = timestamppb.New(*l.ReviewedAt)
+	}
 	return out
 }
 
-// toAdminRequest 轉成後台看到的請求（申覆或解除請求，r 是 Measure.EffectiveRequests 的結果，不是儲存值）：帶佐證的檔案路徑、提出時的版本與裁定或結案的管理員（系統結案沒有）。
 func toAdminRequest(r model.MeasureRequest) *adminpb.MeasureRequest {
 	out := &adminpb.MeasureRequest{
 		Id: r.ID.String(), Kind: rpc.EnumToProto[pb.MeasureRequestKind](r.Kind), State: rpc.EnumToProto[pb.MeasureRequestState](r.State), Reason: r.Reason,
 		SubmitTime: timestamppb.New(r.SubmittedAt), DecisionReason: deref(r.DecisionReason),
-		DecidedByAdminId: formatAdminID(r.DecidedByAdminID), Revision: r.Revision,
+		Decider: toMeasureActor(valueMeasureActor(r.Decider)), Revision: r.Revision,
 		Evidence:       toEvidence(len(r.Evidence), func(i int) string { return requestEvidenceURI(r.ID, i) }),
 		DecideDeadline: toDeadline(r.DecideDeadline),
 	}
@@ -193,6 +233,13 @@ func toAdminRequest(r model.MeasureRequest) *adminpb.MeasureRequest {
 		out.CloseCause = rpc.EnumToProto[pb.MeasureRequestCloseCause](*r.CloseCause)
 	}
 	return out
+}
+
+func valueMeasureActor(actor *model.MeasureActor) model.MeasureActor {
+	if actor == nil {
+		return model.MeasureActor{}
+	}
+	return *actor
 }
 
 func toAdminMeasures(items []model.Measure) []*adminpb.Measure {
@@ -218,22 +265,6 @@ func optionalTime(t *timestamppb.Timestamp) *time.Time {
 	return &v
 }
 
-// requestID 解析選填的 request_id：UUIDv4（API 契約 field_info.format = UUID4）；不設是 nil。
-func requestID(raw string) (*uuid.UUID, error) {
-	if raw == "" {
-		return nil, nil
-	}
-	id, err := rpc.ParseUUID("request_id", raw)
-	if err != nil {
-		return nil, err
-	}
-	if id[6]>>4 != 4 {
-		return nil, rpc.RequiredField("request_id", "request_id 必須是 UUIDv4")
-	}
-	return &id, nil
-}
-
-// violationBasisFrom 轉換請求裡的違規依據；prefix 是它在請求裡的路徑（解析失敗時指出哪個欄位）。
 func violationBasisFrom(msg *adminpb.ViolationBasis, prefix string) (*model.ViolationBasis, error) {
 	v := &model.ViolationBasis{}
 	if f := msg.GetFinding(); f != nil {
@@ -265,10 +296,8 @@ func violationBasisFrom(msg *adminpb.ViolationBasis, prefix string) (*model.Viol
 	return v, nil
 }
 
-// CreateMeasure 的種類就是設定的是哪一支輸入（warning、suspension、termination）：每一支只有自己的欄位，所以轉換時種類與依據、結束時間、複審期限
-// 的對應是由結構保證，不需要跨欄位檢查；各支專屬的規則（停權依據認定必填結束時間、風險必填複審期限、終止事由的條件）由模組驗證。
 func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adminpb.CreateMeasureRequest]) (*connect.Response[adminpb.CreateMeasureResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +306,7 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	reqID, err := requestID(msg.GetRequestId())
+	reqID, err := rpc.ParseRequestID(msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -339,15 +368,23 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 		if in.Violation, err = violationBasisFrom(input.ContentTakedown.GetViolation(), "content_takedown.violation"); err != nil {
 			return nil, err
 		}
-		t := &model.ContentTakedown{}
+		refs := make([]model.ContentRef, 0, len(input.ContentTakedown.GetContents()))
 		for i, ref := range input.ContentTakedown.GetContents() {
 			id, err := rpc.ParseUUID(apperr.IndexedField("content_takedown.contents", i)+".id", ref.GetId())
 			if err != nil {
 				return nil, err
 			}
-			t.Contents = append(t.Contents, model.ContentRef{Kind: rpc.EnumFromProto[model.ContentKind](ref.GetKind()), ID: id})
+			kind := rpc.EnumFromProto[model.ContentKind](ref.GetKind())
+			if k := contentkind.Kind(kind); k.Valid() && !k.Social() && k != contentkind.Product {
+				return nil, apperr.InvalidInputOn([]string{apperr.IndexedField("content_takedown.contents", i) + ".kind"}, "只有貼文、留言、討論區留言與商品可以從這裡建立下架；聊天訊息與評價回覆只經檢舉案件")
+			}
+			refs = append(refs, model.ContentRef{Kind: kind, ID: id})
 		}
-		in.Takedown = t
+		contents, err := h.takedownContents(ctx, in.StoreID, refs)
+		if err != nil {
+			return nil, err
+		}
+		in.Takedown = &model.ContentTakedown{Contents: contents}
 	default:
 		return nil, rpc.RequiredField("warning", "必須指定措施種類（warning、suspension、termination 或 content_takedown）")
 	}
@@ -357,14 +394,45 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 			if mapped, ok := takedownContentError(err, in.Takedown.Contents); ok {
 				return nil, mapped
 			}
+			if mapped, ok := productTakedownContentError(err, in.Takedown.Contents); ok {
+				return nil, mapped
+			}
+			if mapped, ok := evidenceImageUnavailableError(ctx, err, in.Takedown.Contents); ok {
+				return nil, mapped
+			}
 		}
 		return nil, rpc.WithFieldPaths(err, paths)
 	}
-	return connect.NewResponse(&adminpb.CreateMeasureResponse{Measure: toAdminMeasure(result.Measure)}), nil
+	measure, err := adminMeasure(ctx, h.links, result.Measure)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.CreateMeasureResponse{Measure: measure}), nil
 }
 
-// takedownContentError 把 social 訂閱者回的歸屬錯誤對到請求裡那一則內容的欄位路徑；找不到對應的項目時原樣回傳。
-func takedownContentError(err error, contents []model.ContentRef) (error, bool) {
+func (h *Governance) takedownContents(ctx context.Context, storeID int64, refs []model.ContentRef) ([]model.TakedownContent, error) {
+	if err := model.ValidateContentRefs("Takedown.Contents", refs); err != nil {
+		return nil, rpc.WithFieldPaths(err, createTakedownPaths)
+	}
+	out := make([]model.TakedownContent, 0, len(refs))
+	for i, c := range refs {
+		if c.Kind == model.ContentProduct {
+			out = append(out, model.TakedownContent{ContentRef: c})
+			continue
+		}
+		sn, err := h.owners.ContentOwner(ctx, social.Target{Kind: social.TargetKind(c.Kind), ID: c.ID})
+		if err != nil {
+			return nil, err
+		}
+		if !sn.Exists || sn.StoreID != storeID || sn.Author.Kind != social.ActorStore || sn.Author.ID != storeID {
+			return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, "內容不存在、已刪除，或不是這家店自己寫的"), createTakedownPaths)
+		}
+		out = append(out, model.TakedownContent{ContentRef: c})
+	}
+	return out, nil
+}
+
+func takedownContentError(err error, contents []model.TakedownContent) (error, bool) {
 	var bad *social.TakedownContentError
 	if !errors.As(err, &bad) {
 		return err, false
@@ -372,6 +440,44 @@ func takedownContentError(err error, contents []model.ContentRef) (error, bool) 
 	for i, c := range contents {
 		if c.Kind == bad.Kind && c.ID == bad.ID {
 			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, "內容不存在、已刪除，或不是這家店自己寫的"), createTakedownPaths), true
+		}
+	}
+	return err, false
+}
+
+func productTakedownContentError(err error, contents []model.TakedownContent) (error, bool) {
+	var bad *catalog.TakedownContentError
+	if !errors.As(err, &bad) {
+		return err, false
+	}
+	for i, c := range contents {
+		if bad.Kind == contentkind.Product && c.Kind == model.ContentProduct && c.ID == bad.ID {
+			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, "商品不存在、已刪除，或不屬於這家店"), createTakedownPaths), true
+		}
+	}
+	return err, false
+}
+
+func evidenceImageUnavailableError(ctx context.Context, err error, contents []model.TakedownContent) (error, bool) {
+	var id uuid.UUID
+	message := ""
+	var kinds []model.ContentKind
+	var productErr *catalog.EvidenceImageUnavailableError
+	var socialErr *social.EvidenceImageUnavailableError
+	var imErr *im.EvidenceImageUnavailableError
+	switch {
+	case errors.As(err, &productErr):
+		id, message, kinds = productErr.ContentID, catalog.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.Product)}
+	case errors.As(err, &socialErr):
+		id, message, kinds = socialErr.ContentID, social.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.Post), model.ContentKind(contentkind.Comment), model.ContentKind(contentkind.ForumEntry)}
+	case errors.As(err, &imErr):
+		id, message, kinds = imErr.ContentID, im.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.ChatMessage)}
+	default:
+		return err, false
+	}
+	for i, c := range contents {
+		if c.ID == id && slices.Contains(kinds, c.Kind) {
+			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, message), createTakedownPaths), true
 		}
 	}
 	return err, false
@@ -386,7 +492,11 @@ func (h *Governance) GetMeasure(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.GetMeasureResponse{Measure: toAdminMeasure(m)}), nil
+	measure, err := adminMeasure(ctx, h.links, m)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.GetMeasureResponse{Measure: measure}), nil
 }
 
 func (h *Governance) ListMeasures(ctx context.Context, req *connect.Request[adminpb.ListMeasuresRequest]) (*connect.Response[adminpb.ListMeasuresResponse], error) {
@@ -436,7 +546,6 @@ func (h *Governance) ListMeasures(ctx context.Context, req *connect.Request[admi
 		}
 		in.SourceAuthorityOrderID = &id
 	}
-	// page token 只能用在同一組篩選：換了篩選就從第一頁開始。
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListMeasuresProcedure, msg.GetStoreId(), msg.GetAccountId(),
 		msg.GetState().String(), msg.GetBasis().String(), msg.GetRequestState().String(), msg.GetRequestKind().String(), boolScope(msg.GetReviewDue()),
 		msg.GetSourceCaseId(), msg.GetSourceReportId(), msg.GetSourceAuthorityOrderId())
@@ -449,18 +558,19 @@ func (h *Governance) ListMeasures(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, listMeasuresPaths)
 	}
-	out := &adminpb.ListMeasuresResponse{Measures: toAdminMeasures(page.Items)}
+	measures, err := adminMeasures(ctx, h.links, page.Items)
+	if err != nil {
+		return nil, err
+	}
+	out := &adminpb.ListMeasuresResponse{Measures: measures}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
 	}
 	return connect.NewResponse(out), nil
 }
 
-// UpdateMeasure 只改得動 statement、end_time：Measure 裡其他欄位都是 OUTPUT_ONLY，update_mask 照〈API 設計規範（Connect）〉§七
-// 處理（rpc.ApplyUpdateMask）。合併的基準是目前的措施；end_time 只在合併後與目前不同時才交給模組（警告沒有 end_time，原樣送回不算
-// 修改），mask 列了 end_time 卻沒有值是清除。
 func (h *Governance) UpdateMeasure(ctx context.Context, req *connect.Request[adminpb.UpdateMeasureRequest]) (*connect.Response[adminpb.UpdateMeasureResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -493,10 +603,13 @@ func (h *Governance) UpdateMeasure(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, updateMeasurePaths)
 	}
-	return connect.NewResponse(&adminpb.UpdateMeasureResponse{Measure: toAdminMeasure(updated)}), nil
+	measure, err := adminMeasure(ctx, h.links, updated)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.UpdateMeasureResponse{Measure: measure}), nil
 }
 
-// sameInstant 比較合併前的結束時間與合併後的時間（兩者都可能不設）。
 func sameInstant(before *time.Time, after *timestamppb.Timestamp) bool {
 	if before == nil || after == nil {
 		return before == nil && after == nil
@@ -505,7 +618,7 @@ func sameInstant(before *time.Time, after *timestamppb.Timestamp) bool {
 }
 
 func (h *Governance) EndMeasure(ctx context.Context, req *connect.Request[adminpb.EndMeasureRequest]) (*connect.Response[adminpb.EndMeasureResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -521,11 +634,15 @@ func (h *Governance) EndMeasure(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, endMeasurePaths)
 	}
-	return connect.NewResponse(&adminpb.EndMeasureResponse{Measure: toAdminMeasure(m)}), nil
+	measure, err := adminMeasure(ctx, h.links, m)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.EndMeasureResponse{Measure: measure}), nil
 }
 
 func (h *Governance) RevokeMeasure(ctx context.Context, req *connect.Request[adminpb.RevokeMeasureRequest]) (*connect.Response[adminpb.RevokeMeasureResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -544,11 +661,15 @@ func (h *Governance) RevokeMeasure(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, revokeMeasurePaths)
 	}
-	return connect.NewResponse(&adminpb.RevokeMeasureResponse{Measure: toAdminMeasure(m)}), nil
+	measure, err := adminMeasure(ctx, h.links, m)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.RevokeMeasureResponse{Measure: measure}), nil
 }
 
 func (h *Governance) ScheduleMeasureReview(ctx context.Context, req *connect.Request[adminpb.ScheduleMeasureReviewRequest]) (*connect.Response[adminpb.ScheduleMeasureReviewResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -569,11 +690,15 @@ func (h *Governance) ScheduleMeasureReview(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, scheduleReviewPaths)
 	}
-	return connect.NewResponse(&adminpb.ScheduleMeasureReviewResponse{Measure: toAdminMeasure(m)}), nil
+	measure, err := adminMeasure(ctx, h.links, m)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.ScheduleMeasureReviewResponse{Measure: measure}), nil
 }
 
 func (h *Governance) DecideAppeal(ctx context.Context, req *connect.Request[adminpb.DecideAppealRequest]) (*connect.Response[adminpb.DecideAppealResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -592,11 +717,15 @@ func (h *Governance) DecideAppeal(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, decideAppealPaths)
 	}
-	return connect.NewResponse(&adminpb.DecideAppealResponse{Measure: toAdminMeasure(m)}), nil
+	measure, err := adminMeasure(ctx, h.links, m)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.DecideAppealResponse{Measure: measure}), nil
 }
 
 func (h *Governance) DecideRemediation(ctx context.Context, req *connect.Request[adminpb.DecideRemediationRequest]) (*connect.Response[adminpb.DecideRemediationResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -615,12 +744,58 @@ func (h *Governance) DecideRemediation(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, decideRemediationPaths)
 	}
-	return connect.NewResponse(&adminpb.DecideRemediationResponse{Measure: toAdminMeasure(m)}), nil
+	measure, err := adminMeasure(ctx, h.links, m)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.DecideRemediationResponse{Measure: measure}), nil
 }
 
-// CreateMeasureNote 新增內部註記：不帶 etag，也不改措施的任何 etag。
+func (h *Governance) GetMatchReview(ctx context.Context, req *connect.Request[adminpb.GetMatchReviewRequest]) (*connect.Response[adminpb.GetMatchReviewResponse], error) {
+	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	review, err := h.m.GetMatchReview(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.GetMatchReviewResponse{Review: toMatchReview(review)}), nil
+}
+
+func (h *Governance) ResolveMatchReview(ctx context.Context, req *connect.Request[adminpb.ResolveMatchReviewRequest]) (*connect.Response[adminpb.ResolveMatchReviewResponse], error) {
+	adminID, err := rpc.RequireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := rpc.ParseUUID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	version, err := rpc.RequiredVersionField(req.Msg.GetEtag(), "etag")
+	if err != nil {
+		return nil, err
+	}
+	result, err := h.m.ResolveMatchReview(ctx, model.ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: adminID, Action: req.Spec().Procedure}, ReviewID: id, ExpectedVersion: version,
+		Decision: rpc.EnumFromProto[model.MatchReviewDecision](req.Msg.GetDecision()), Category: rpc.EnumFromProto[policy.Category](req.Msg.GetCategory()),
+		Severity: rpc.EnumFromProto[model.Severity](req.Msg.GetSeverity()), Statement: req.Msg.GetStatement(), Note: req.Msg.GetNote(),
+	})
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, resolveMatchReviewPaths)
+	}
+	out := &adminpb.ResolveMatchReviewResponse{Review: toMatchReview(result.Review)}
+	if result.Measure != nil {
+		out.Measure, err = adminMeasure(ctx, h.links, *result.Measure)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (h *Governance) CreateMeasureNote(ctx context.Context, req *connect.Request[adminpb.CreateMeasureNoteRequest]) (*connect.Response[adminpb.CreateMeasureNoteResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -635,7 +810,6 @@ func (h *Governance) CreateMeasureNote(ctx context.Context, req *connect.Request
 	return connect.NewResponse(&adminpb.CreateMeasureNoteResponse{Note: toNote(note)}), nil
 }
 
-// ListMeasureNotes 是措施內部註記的分頁讀取（舊到新）。page token 綁定措施，換一筆措施就從第一頁開始。
 func (h *Governance) ListMeasureNotes(ctx context.Context, req *connect.Request[adminpb.ListMeasureNotesRequest]) (*connect.Response[adminpb.ListMeasureNotesResponse], error) {
 	msg := req.Msg
 	id, err := rpc.ParseUUID("measure_id", msg.GetMeasureId())
@@ -708,4 +882,23 @@ func (h *Governance) ListViolations(ctx context.Context, req *connect.Request[ad
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
 	}
 	return connect.NewResponse(out), nil
+}
+
+func (h *Governance) MarkLinkedAccountReviewed(ctx context.Context, req *connect.Request[adminpb.MarkLinkedAccountReviewedRequest]) (*connect.Response[adminpb.MarkLinkedAccountReviewedResponse], error) {
+	adminID, err := rpc.RequireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	measureID, err := rpc.ParseUUID("measure_id", req.Msg.GetMeasureId())
+	if err != nil {
+		return nil, err
+	}
+	accountID, err := rpc.ParseID("account_id", req.Msg.GetAccountId())
+	if err != nil {
+		return nil, err
+	}
+	if err := h.m.MarkLinkedAccountReviewed(ctx, model.MarkLinkedAccountReviewedInput{MeasureID: measureID, AccountID: accountID, AdminID: adminID}); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.MarkLinkedAccountReviewedResponse{}), nil
 }

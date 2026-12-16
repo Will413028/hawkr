@@ -4,13 +4,13 @@ package social_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// readable 是匿名讀者此刻看得到的：貼文、貼文底下的頂層留言數、討論區的頂層留言數、動態牆有沒有這篇。
 type readable struct {
 	post     bool
 	comments int
@@ -27,14 +27,36 @@ func (f *fixture) readable(t *testing.T, postID uuidT, storeID int64) readable {
 	} else if kindOf(err) != apperr.KindNotFound {
 		t.Fatal(err)
 	}
+	batch, err := f.module.PubliclyReadablePosts(ctx, []uuidT{postID, {}})
+	must(t, err)
+	if batch[postID] != r.post || batch[uuidT{}] {
+		t.Fatalf("PubliclyReadablePosts = %v，與 PublicPost 讀得到 = %v 不一致", batch, r.post)
+	}
 	if page, err := f.module.ListComments(ctx, social.Caller{}, postID, nil, 50); err == nil {
 		r.comments = len(page.Comments)
 	} else if kindOf(err) != apperr.KindNotFound {
 		t.Fatal(err)
 	}
+	if own, err := f.module.OwnPost(ctx, storeID, postID); err == nil && own.Readable != r.post {
+		t.Fatalf("OwnPost.Readable = %v，與 PublicPost 讀得到 = %v 不一致", own.Readable, r.post)
+	} else if err != nil && kindOf(err) != apperr.KindNotFound {
+		t.Fatal(err)
+	}
+	if page, err := f.module.ListStoreComments(ctx, f.store(t, storeID), nil, false, nil, 50); err == nil {
+		for _, c := range page.Comments {
+			if c.PostID == postID && c.PostReadable != r.post {
+				t.Fatalf("ListStoreComments 的 PostReadable = %v，與 PublicPost 讀得到 = %v 不一致", c.PostReadable, r.post)
+			}
+		}
+	} else {
+		t.Fatal(err)
+	}
 	forum, err := f.module.ListForumEntries(ctx, social.Caller{}, storeID, nil, 50)
 	must(t, err)
 	r.forum = len(forum.Entries)
+	if r.forum > 0 && !forum.Readable {
+		t.Fatalf("討論區有 %d 則可讀留言，ForumPage.Readable 卻是 false", r.forum)
+	}
 	feed, err := f.module.ListFeed(ctx, social.Caller{}, nil, 50)
 	must(t, err)
 	for _, p := range feed.Posts {
@@ -45,8 +67,6 @@ func (f *fixture) readable(t *testing.T, postID uuidT, storeID int64) readable {
 	return r
 }
 
-// SD1、SD2：一則內容公開可讀，若且唯若店家可曝光、貼文已發布、沒有刪除、沒有未還原的隱藏、作者沒有停用。草稿、下架、刪除、隱藏、店家不可
-// 曝光、買家刪除中與已關閉，各自讓貼文、留言、討論區不可見；還原後可見。
 func TestSD1SD2PublicReadabilityPredicate(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -54,23 +74,23 @@ func TestSD1SD2PublicReadabilityPredicate(t *testing.T) {
 		name   string
 		apply  func(t *testing.T, f *fixture, st social.Post, c social.Comment, e social.ForumEntry, b buyerP)
 		revert func(t *testing.T, f *fixture, st social.Post, c social.Comment, e social.ForumEntry, b buyerP)
-		want   readable // 套用之後
+		want   readable
 	}
 	all := readable{post: true, comments: 1, forum: 1, feed: true}
 	scenarios := []scenario{
 		{name: "下架", want: readable{forum: 1},
 			apply: func(t *testing.T, f *fixture, p social.Post, _ social.Comment, _ social.ForumEntry, _ buyerP) {
-				_, err := f.module.UnpublishPost(ctx, f.store(t, p.StoreID), p.ID, p.Version)
+				_, err := f.module.UnpublishPost(ctx, f.store(t, p.StoreID), p.ID, p.Version, nil)
 				must(t, err)
 			},
 			revert: func(t *testing.T, f *fixture, p social.Post, _ social.Comment, _ social.ForumEntry, _ buyerP) {
 				cur := mustV[social.Post](t)(f.module.OwnPost(ctx, p.StoreID, p.ID))
-				_, err := f.module.PublishPost(ctx, f.store(t, p.StoreID), p.ID, cur.Version)
+				_, err := f.module.PublishPost(ctx, f.store(t, p.StoreID), p.ID, cur.Version, nil)
 				must(t, err)
 			}},
 		{name: "貼文刪除", want: readable{forum: 1},
 			apply: func(t *testing.T, f *fixture, p social.Post, _ social.Comment, _ social.ForumEntry, _ buyerP) {
-				must(t, f.module.DeletePost(ctx, f.store(t, p.StoreID), p.ID, 0))
+				must(t, f.module.DeleteOwnPost(ctx, f.store(t, p.StoreID), p.ID, 0))
 			}},
 		{name: "留言被隱藏", want: readable{post: true, forum: 1, feed: true},
 			apply: func(t *testing.T, f *fixture, _ social.Post, c social.Comment, _ social.ForumEntry, _ buyerP) {
@@ -132,13 +152,12 @@ func TestSD1SD2PublicReadabilityPredicate(t *testing.T) {
 	}
 }
 
-// SD1：草稿貼文公開讀不到，而且它的留言也讀不到（SD2）；店主讀得到草稿與草稿底下的留言（C8，這一步沒有留言入口，讀取走店主的查詢）。
 func TestSD1DraftIsNotPublic(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
-	p := mustV[social.Post](t)(f.module.CreatePost(ctx, f.store(t, storeID), social.CreatePostInput{Body: "草稿"}))
+	p := mustV[social.Post](t)(f.module.CreatePost(ctx, f.store(t, storeID), social.CreatePostInput{Body: "草稿"}, nil))
 	if p.Status != social.StatusDraft || p.PublishedAt != nil {
 		t.Fatalf("%+v", p)
 	}
@@ -160,7 +179,6 @@ func TestSD1DraftIsNotPublic(t *testing.T) {
 	}
 }
 
-// 作者讀得到自己被隱藏的內容與理由，別人讀不到（A7-D9）；作者不能編輯被隱藏的內容（SD7）；還原之後可以編輯。SD13：還原後公開列表含該留言。
 func TestSD7SD13HiddenContentIsVisibleToItsAuthorOnly(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -189,13 +207,12 @@ func TestSD7SD13HiddenContentIsVisibleToItsAuthorOnly(t *testing.T) {
 	if theirs := mustV[social.HiddenPage](t)(f.module.MyHiddenContent(ctx, other.BuyerID, nil, 10)); len(theirs.Items) != 0 {
 		t.Fatalf("別人讀不到：%+v", theirs)
 	}
-	if _, err := f.module.UpdateComment(ctx, f.asBuyer(author), c.ID, "想偷改"); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.UpdateComment(ctx, f.asBuyer(author), c.ID, 1, "想偷改"); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("被隱藏的留言不能編輯：%v", err)
 	}
-	if _, err := f.module.UpdateForumEntry(ctx, f.asBuyer(author), e.ID, "想偷改"); kindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.UpdateForumEntry(ctx, f.asBuyer(author), e.ID, 1, "想偷改"); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("被隱藏的討論區留言不能編輯：%v", err)
 	}
-	// 冪等：同一則再隱藏回既有的那一筆。
 	again, err := f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, Category: "HATE", AdminID: 9})
 	must(t, err)
 	if again.Created || again.Category != "SPAM" {
@@ -205,14 +222,13 @@ func TestSD7SD13HiddenContentIsVisibleToItsAuthorOnly(t *testing.T) {
 		t.Fatalf("同一則內容未還原的隱藏最多一筆：%d", n)
 	}
 
-	// 管理員更正：還原後公開列表含該留言，作者可以編輯，隱藏紀錄留著；之後可以再隱藏。
 	_, err = f.module.Restore(ctx, social.RestoreInput{Target: social.Target{Kind: social.TargetComment, ID: c.ID}, AdminID: 9, Reason: "誤判"})
 	must(t, err)
 	page := mustV[social.CommentPage](t)(f.module.ListComments(ctx, social.Caller{}, p.ID, nil, 10))
 	if len(page.Comments) != 1 || page.Comments[0].Body != "原本的留言" {
 		t.Fatalf("還原後公開列表含該留言：%+v", page)
 	}
-	if _, err := f.module.UpdateComment(ctx, f.asBuyer(author), c.ID, "改好了"); err != nil {
+	if _, err := f.module.UpdateComment(ctx, f.asBuyer(author), c.ID, 1, "改好了"); err != nil {
 		t.Fatalf("還原後可以編輯：%v", err)
 	}
 	if n := f.scalar(t, "SELECT count(*) FROM social.hides WHERE comment_id = $1 AND restored_at IS NOT NULL", c.ID); n != 1 {
@@ -226,7 +242,6 @@ func TestSD7SD13HiddenContentIsVisibleToItsAuthorOnly(t *testing.T) {
 	}
 }
 
-// 隱藏只收買家寫的內容：店家身分的留言與貼文走內容下架措施；理由的類別要是社群內容可用的類別。
 func TestHideRejectsStoreContentAndBadCategories(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -252,7 +267,6 @@ func TestHideRejectsStoreContentAndBadCategories(t *testing.T) {
 	}
 }
 
-// 頂層留言刪除或被隱藏而底下有可見的回覆時留佔位項目（只有 ID、時間、狀態），回覆照常顯示並計入；沒有可見回覆時整則不出現。
 func TestPlaceholderForTopLevelCommentWithVisibleReplies(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -267,8 +281,8 @@ func TestPlaceholderForTopLevelCommentWithVisibleReplies(t *testing.T) {
 	for _, parent := range []social.Comment{deleted, hidden} {
 		mustV[social.Comment](t)(f.module.CreateComment(ctx, store, social.CommentInput{PostID: p.ID, Body: "回覆", ParentID: &parent.ID}))
 	}
-	must(t, f.module.DeleteComment(ctx, f.asBuyer(buyerP), deleted.ID))
-	must(t, f.module.DeleteComment(ctx, f.asBuyer(buyerP), alone.ID))
+	must(t, f.module.DeleteComment(ctx, f.asBuyer(buyerP), deleted.ID, 0))
+	must(t, f.module.DeleteComment(ctx, f.asBuyer(buyerP), alone.ID, 0))
 	_, err := f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: hidden.ID}, Category: "SPAM", AdminID: 1})
 	must(t, err)
 
@@ -290,22 +304,68 @@ func TestPlaceholderForTopLevelCommentWithVisibleReplies(t *testing.T) {
 		t.Fatalf("狀態：%v", states)
 	}
 	for _, c := range page.Comments {
-		replies := mustV[social.CommentPage](t)(f.module.ListReplies(ctx, social.Caller{}, c.ID, nil, 10))
+		replies := mustV[social.CommentPage](t)(f.module.ListReplies(ctx, social.Caller{}, c.PostID, c.ID, nil, 10))
 		if len(replies.Comments) != 1 || replies.Comments[0].Body != "回覆" {
 			t.Fatalf("回覆照常顯示：%+v", replies)
 		}
 	}
-	// 回覆照常計入：3 則頂層（兩則回覆是計入的，被刪與被隱藏的頂層不計入）。
 	got := mustV[social.Post](t)(f.module.PublicPost(ctx, social.Caller{}, p.ID))
 	if got.Stats.Comments != 2 {
 		t.Fatalf("留言數含回覆、不含不計入的頂層：%d", got.Stats.Comments)
 	}
-	// 回覆也被刪掉之後，整則（含佔位項目）不再出現。
 	for _, c := range page.Comments {
-		replies := mustV[social.CommentPage](t)(f.module.ListReplies(ctx, social.Caller{}, c.ID, nil, 10))
-		must(t, f.module.DeleteComment(ctx, store, replies.Comments[0].ID))
+		replies := mustV[social.CommentPage](t)(f.module.ListReplies(ctx, social.Caller{}, c.PostID, c.ID, nil, 10))
+		must(t, f.module.DeleteComment(ctx, store, replies.Comments[0].ID, 0))
 	}
 	if page := mustV[social.CommentPage](t)(f.module.ListComments(ctx, social.Caller{}, p.ID, nil, 10)); len(page.Comments) != 0 {
 		t.Fatalf("沒有可見的回覆時整則不出現：%+v", page.Comments)
+	}
+}
+
+func TestForumPageReadableOnAnEmptyPage(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	storeID, _ := f.exposableStore(t)
+	page, err := f.module.ListForumEntries(ctx, social.Caller{}, storeID, nil, 50)
+	must(t, err)
+	if len(page.Entries) != 0 || !page.Readable {
+		t.Fatalf("可曝光的店的空頁：entries=%d readable=%v，預期 0 與 true", len(page.Entries), page.Readable)
+	}
+	f.setExposable(t, storeID, false)
+	page, err = f.module.ListForumEntries(ctx, social.Caller{}, storeID, nil, 50)
+	must(t, err)
+	if page.Readable {
+		t.Fatal("店家不可曝光的空頁 Readable 應是 false")
+	}
+}
+
+func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	storeID, _ := f.exposableStore(t)
+	author := f.newBuyer(t)
+	p := f.publishedPost(t, storeID, "貼文")
+	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(author), social.CommentInput{PostID: p.ID, Body: "留言"}))
+	e := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asBuyer(author), social.ForumInput{StoreID: storeID, Body: "討論"}))
+	for _, target := range []social.Target{{Kind: social.TargetComment, ID: c.ID}, {Kind: social.TargetForumEntry, ID: e.ID}} {
+		restore := func(ref string) error {
+			_, err := f.module.Restore(ctx, social.RestoreInput{Target: target, AdminID: 9, Reason: "誤判", SourceRef: ref})
+			return err
+		}
+		if err := restore("case-1"); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "沒有被隱藏") {
+			t.Fatalf("%v 沒有隱藏：%v", target.Kind, err)
+		}
+		mustV[social.Hide](t)(f.module.Hide(ctx, social.HideInput{Target: target, Category: "SPAM", Text: "廣告", SourceRef: "case-1", AdminID: 9}))
+		if err := restore("case-2"); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "不是由這個案件造成") {
+			t.Fatalf("%v 來源不符：%v", target.Kind, err)
+		}
+		if n := f.scalar(t, "SELECT count(*) FROM social.hides WHERE (comment_id = $1 OR forum_entry_id = $1) AND restored_at IS NULL", target.ID); n != 1 {
+			t.Fatalf("%v 來源不符時隱藏仍在：%d", target.Kind, n)
+		}
+		if err := restore("case-1"); err != nil {
+			t.Fatalf("%v 來源相符可還原：%v", target.Kind, err)
+		}
 	}
 }

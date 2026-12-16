@@ -1,0 +1,329 @@
+package write
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"unicode/utf8"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/rows"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/requestid"
+	"github.com/Will413028/hawkr/backend/internal/platform/textfilter"
+	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+type target struct {
+	buyerID int64
+	store   seller.Store
+}
+
+func (s *Service) Send(ctx context.Context, in model.SendInput) (model.Message, error) {
+	l := uitext.LocaleFrom(ctx)
+	body, err := s.checkInput(l, &in)
+	if err != nil {
+		return model.Message{}, err
+	}
+	t, buyerAccount, err := s.resolve(ctx, l, in)
+	if err != nil {
+		return model.Message{}, err
+	}
+	if first, found, err := s.replay(ctx, l, in, t, body); err != nil || found {
+		return first, err
+	}
+	if err := s.guard(ctx, l, in.Sender, t, body); err != nil {
+		return model.Message{}, err
+	}
+
+	uploader := buyerAccount
+	if in.Sender.Kind == model.PartyStore {
+		uploader = t.store.AccountID
+	}
+
+	var out model.Message
+	err = s.inTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		sender := in.Sender.Kind
+		if err := q.LockSendRequest(ctx, store.LockSendRequestParams{
+			BuyerID: t.buyerID, StoreID: t.store.StoreID, SenderKind: string(sender), RequestID: in.RequestID,
+		}); err != nil {
+			return err
+		}
+		if first, found, err := s.replay(ctx, l, in, t, body); err != nil || found {
+			out = first
+			return err
+		}
+		buyerErr := s.d.Buyers.LockNotClosed(ctx, t.buyerID)
+		if buyerErr != nil && apperr.KindOf(buyerErr) != apperr.KindNotFound {
+			return buyerErr
+		}
+		storeErr := s.d.Stores.LockNotRetired(ctx, t.store.StoreID)
+		if storeErr != nil && apperr.KindOf(storeErr) != apperr.KindNotFound {
+			return storeErr
+		}
+		if err := s.closedGuardError(l, buyerErr, storeErr, sender); err != nil {
+			return err
+		}
+		seq, err := q.AllocateSeq(ctx, store.AllocateSeqParams{
+			NewID: s.d.NewID(), BuyerID: t.buyerID, StoreID: t.store.StoreID, SenderKind: string(sender),
+		})
+		if err != nil {
+			return err
+		}
+		now := seq.LastMessageAt.UTC()
+		msgID := s.d.NewID()
+		p := store.InsertMessageParams{ID: msgID, ConversationID: seq.ID, Seq: seq.LastSeq, SenderKind: string(sender), RequestID: in.RequestID, MessageType: string(in.Type), Now: now}
+		if in.Type == model.TypeText {
+			p.Content = &body
+		} else {
+			asset, err := media.ConfirmField(ctx, s.d.Media, media.Uploader{ID: uploader}, "StagedToken", in.StagedToken, media.VisibilityPublic)
+			if err != nil {
+				return err
+			}
+			p.ImageAssetID, p.ImageObjectKey = &asset.ID, &asset.ObjectKey
+		}
+		row, err := q.InsertMessage(ctx, p)
+		if err != nil {
+			return err
+		}
+		if err := events.Publish(ctx, s.d.Events, model.MessageSent{
+			EventID: s.d.NewID(), OccurredAt: now, ConversationID: seq.ID, MessageID: msgID, Seq: seq.LastSeq,
+			SenderKind: sender, BuyerID: t.buyerID, StoreID: t.store.StoreID,
+		}); err != nil {
+			return err
+		}
+		if err := q.Notify(ctx, live.Message(seq.ID, t.buyerID, t.store.StoreID, seq.LastSeq).Encode()); err != nil {
+			return err
+		}
+		out = rows.Message(rows.MessageRow{
+			ID: row.ID, ConversationID: row.ConversationID, Seq: row.Seq, SenderKind: row.SenderKind, MessageType: row.MessageType,
+			Content: row.Content, ImageAssetID: row.ImageAssetID, ImageObjectKey: row.ImageObjectKey, CreatedAt: row.CreatedAt, ErasedAt: row.ErasedAt,
+		})
+		return nil
+	})
+	return out, err
+}
+
+func (s *Service) replay(ctx context.Context, l uitext.Locale, in model.SendInput, t target, body string) (model.Message, bool, error) {
+	row, err := s.q(ctx).MessageByRequest(ctx, store.MessageByRequestParams{
+		BuyerID: t.buyerID, StoreID: t.store.StoreID, SenderKind: string(in.Sender.Kind), RequestID: in.RequestID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Message{}, false, nil
+	}
+	if err != nil {
+		return model.Message{}, false, err
+	}
+	same := row.MessageType == string(in.Type)
+	if same && in.Type == model.TypeText && row.ErasedAt == nil {
+		same = row.Content != nil && *row.Content == body
+	}
+	if !same {
+		return model.Message{}, false, apperr.InvalidInputOn([]string{"RequestID"}, "%s", text.ImRequestIdReused(l))
+	}
+	return rows.Message(rows.MessageRow(row)), true, nil
+}
+
+func (s *Service) closedGuardError(l uitext.Locale, buyerErr, storeErr error, sender model.PartyKind) error {
+	senderErr, receiverErr := storeErr, buyerErr
+	if sender == model.PartyBuyer {
+		senderErr, receiverErr = buyerErr, storeErr
+	}
+	if senderErr != nil {
+		return apperr.FailedPrecondition("%s", text.ImSenderInactive(l))
+	}
+	if receiverErr != nil {
+		return model.WithReason(apperr.FailedPrecondition("the receiver account is deleted"), model.ReasonReceiverDeleted)
+	}
+	return nil
+}
+
+func counterpart(k model.PartyKind) model.PartyKind {
+	if k == model.PartyBuyer {
+		return model.PartyStore
+	}
+	return model.PartyBuyer
+}
+
+func partyID(k model.PartyKind, t target) int64 {
+	if k == model.PartyBuyer {
+		return t.buyerID
+	}
+	return t.store.StoreID
+}
+
+func (s *Service) checkInput(l uitext.Locale, in *model.SendInput) (string, error) {
+	if !in.Sender.Kind.Valid() || in.Sender.ID() <= 0 || (in.Sender.Kind == model.PartyStore && in.Sender.Store == nil) {
+		return "", errors.New("im：寄件人身分不完整")
+	}
+	if !requestid.IsV4(in.RequestID) {
+		return "", apperr.InvalidInputOn([]string{"RequestID"}, "%s", text.ImRequestIdInvalid(l))
+	}
+	switch in.Type {
+	case model.TypeText:
+		if !utf8.ValidString(in.Text) || strings.ContainsRune(in.Text, 0) {
+			return "", apperr.InvalidInputOn([]string{"Text"}, "%s", text.ImTextInvalid(l))
+		}
+		body := trimtext.Trim(in.Text)
+		if body == "" {
+			return "", apperr.InvalidInputOn([]string{"Text"}, "%s", text.ImTextRequired(l))
+		}
+		if utf8.RuneCountInString(body) > model.MaxTextRunes {
+			return "", apperr.InvalidInputOn([]string{"Text"}, "%s", text.ImTextTooLong(l, text.ImTextTooLongArgs{Max: model.MaxTextRunes}))
+		}
+		return body, nil
+	case model.TypeImage:
+		in.StagedToken = trimtext.Trim(in.StagedToken)
+		if in.StagedToken == "" {
+			return "", apperr.InvalidInputOn([]string{"StagedToken"}, "%s", text.ImImageTokenRequired(l))
+		}
+		return "", nil
+	}
+	return "", apperr.InvalidInputOn([]string{"Type"}, "%s", text.ImTypeUnsupported(l))
+}
+
+func unavailable(l uitext.Locale, cause error) error {
+	return apperr.WithCause(apperr.Unavailable("%s", text.ImIdentityUnavailable(l)), cause)
+}
+
+func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInput) (target, int64, error) {
+	var buyerID, storeID int64
+	existing := in.ConversationID != (uuid.UUID{})
+	if existing {
+		c, err := s.q(ctx).GetConversation(ctx, in.ConversationID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return target{}, 0, apperr.NotFound("%s", text.ImConversationNotFound(l))
+		}
+		if err != nil {
+			return target{}, 0, err
+		}
+		if (in.Sender.Kind == model.PartyBuyer && c.BuyerID != in.Sender.BuyerID) || (in.Sender.Kind == model.PartyStore && c.StoreID != in.Sender.Store.StoreID) {
+			return target{}, 0, apperr.NotFound("%s", text.ImConversationNotFound(l))
+		}
+		buyerID, storeID = c.BuyerID, c.StoreID
+	} else {
+		if in.CounterpartID <= 0 {
+			return target{}, 0, apperr.InvalidInputOn([]string{"CounterpartID"}, "%s", text.ImCounterpartRequired(l))
+		}
+		if in.Sender.Kind == model.PartyBuyer {
+			buyerID, storeID = in.Sender.BuyerID, in.CounterpartID
+		} else {
+			buyerID, storeID = in.CounterpartID, in.Sender.Store.StoreID
+		}
+	}
+
+	t := target{buyerID: buyerID}
+	if in.Sender.Kind == model.PartyStore {
+		t.store = *in.Sender.Store
+		if !existing {
+			if _, err := s.d.Buyers.ProfileByBuyerID(ctx, buyerID); err != nil {
+				return target{}, 0, s.counterpartErr(l, err)
+			}
+		}
+	} else {
+		st, err := s.d.Stores.Store(ctx, storeID)
+		if err != nil {
+			return target{}, 0, s.counterpartErr(l, err)
+		}
+		t.store = st
+	}
+	account, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
+	if err != nil {
+		return target{}, 0, s.counterpartErr(l, err)
+	}
+	if account == t.store.AccountID {
+		return target{}, 0, model.WithReason(apperr.InvalidInput("the sender and the receiver are the same account"), model.ReasonSelfMessageNotAllowed)
+	}
+	return t, account, nil
+}
+
+func (s *Service) counterpartErr(l uitext.Locale, err error) error {
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return apperr.NotFound("%s", text.ImCounterpartNotFound(l))
+	}
+	return unavailable(l, err)
+}
+
+func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party, t target, body string) error {
+	var openKnown, open bool
+	hasOpenOrder := func() (bool, error) {
+		if !openKnown {
+			v, err := s.d.Orders.OpenOrderBetween(ctx, t.buyerID, t.store.StoreID)
+			if err != nil {
+				return false, err
+			}
+			open, openKnown = v, true
+		}
+		return open, nil
+	}
+
+	if sender.Kind == model.PartyStore && sender.Store.Suspended() {
+		v, err := hasOpenOrder()
+		if err != nil {
+			return unavailable(l, err)
+		}
+		if !v {
+			return model.WithReason(apperr.PermissionDenied("the seller account is suspended"), model.ReasonSellerSuspended)
+		}
+	}
+
+	if authErr := seller.Authorize(t.store, seller.CapChatSend); authErr != nil {
+		if apperr.KindOf(authErr) == apperr.KindNotFound {
+			inactive, queryErr := s.inactive(ctx, model.PartyStore, t.store.StoreID)
+			if queryErr != nil {
+				return unavailable(l, queryErr)
+			}
+			if inactive {
+				return s.closedGuardError(l, nil, authErr, sender.Kind)
+			}
+			return model.WithReason(apperr.FailedPrecondition("the store is closed and cannot receive messages"), model.ReasonStoreClosed)
+		}
+		return unavailable(l, authErr)
+	}
+
+	blocked, err := s.d.Buyers.IsBlockingStore(ctx, t.buyerID, t.store.StoreID)
+	if err != nil {
+		return unavailable(l, err)
+	}
+	if !blocked {
+		if blocked, err = s.d.Stores.StoreBlocksBuyer(ctx, t.store.StoreID, t.buyerID); err != nil {
+			return unavailable(l, err)
+		}
+	}
+	if blocked {
+		v, err := hasOpenOrder()
+		if err != nil {
+			return unavailable(l, err)
+		}
+		if !v {
+			return model.WithReason(apperr.FailedPrecondition("the conversation is blocked"), model.ReasonChatBlocked)
+		}
+	}
+
+	receiver := counterpart(sender.Kind)
+	gone, err := s.inactive(ctx, receiver, partyID(receiver, t))
+	if err != nil {
+		return err
+	}
+	if gone {
+		return model.WithReason(apperr.FailedPrecondition("the receiver account is deleted"), model.ReasonReceiverDeleted)
+	}
+
+	if body != "" {
+		if hit, _ := textfilter.Check(body); hit {
+			return model.WithReason(apperr.InvalidInputOn([]string{"Text"}, "%s", text.ImModerationRejected(l)), model.ReasonModerationRejected)
+		}
+	}
+	return nil
+}

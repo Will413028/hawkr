@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
@@ -13,7 +14,6 @@ import { formatDeadline } from "@/features/seller-center/orders/orderDisplay";
 import { useZoneIdentity } from "@/lib/auth/zone-identity";
 import {
 	OrderStatus,
-	ProductStatus,
 	SHIPPING_METHOD_LABEL,
 	type ShippingMethodValue,
 } from "@/lib/codemeta/enums";
@@ -21,13 +21,8 @@ import { taipeiParts } from "@/lib/date/taipei";
 import { useOrderList } from "@/lib/hooks/useOrders";
 import { useSellerAfterSales } from "@/lib/hooks/useSellerAfterSales";
 import { useSellerDashboard } from "@/lib/hooks/useSellerDashboard";
-import { useSellerProducts } from "@/lib/hooks/useSellerProducts";
-import { useSellerSelf } from "@/lib/hooks/useSellerSelf";
-import {
-	useSellerShipmentAnomalies,
-	useSellerShipmentAnomalyStats,
-} from "@/lib/hooks/useSellerShipmentAnomalies";
-import { useShippingOnboardings } from "@/lib/hooks/useShippingOnboardings";
+import { useMyProductCount } from "@/lib/hooks/useSellerProducts";
+import { useMyOnboarding, useSellerSelf } from "@/lib/hooks/useSellerSelf";
 import { useUiText } from "@/lib/i18n/ui-text";
 import type { Order } from "@/lib/orders/types";
 import { STATUS_LABEL } from "@/lib/orders/types";
@@ -35,22 +30,17 @@ import {
 	type AfterSaleCase,
 	afterSaleNeedsSeller,
 } from "@/lib/seller/after-sales";
-import { useCertGate } from "@/lib/seller/cert-gate";
+import { CERT_PAGE_HREF, useCertGate } from "@/lib/seller/cert-gate";
 import {
 	periodGrowthPercent,
 	periodLabel,
 	type SellerDashboard,
 } from "@/lib/seller/dashboard";
-import { payuniHasState, payuniStateTitle } from "@/lib/seller/payuni";
-import { isTcatCalled } from "@/lib/seller/shipment";
-import type { ShipmentAnomalyItem } from "@/lib/shipping/anomalies";
+import { paymentBannerCopy } from "@/lib/seller/payment-account";
 import { SellerTableSkeletonRows } from "../components/SellerSkeletons";
 import { StatCard } from "../components/StatCard";
 import OnboardingProgressCard from "./OnboardingProgressCard";
 
-// 待出貨 = PAID(10) + PENDING_SHIPMENT(20), as the numeric CodeMeta CSV the
-// backend `/app/orders` status filter expects (matching SellerOrdersPage's
-// "待出貨" tab) — NOT the web semantic name "preparing".
 const PENDING_SHIP_STATUS_CSV = [
 	OrderStatus.PAID,
 	OrderStatus.PENDING_SHIPMENT,
@@ -58,23 +48,21 @@ const PENDING_SHIP_STATUS_CSV = [
 
 const SELLER_ORDERS_PENDING_HREF = "/seller-center/orders?tab=pending";
 const SELLER_ORDERS_IN_TRANSIT_HREF = "/seller-center/orders?tab=in_transit";
-const SELLER_ORDERS_COMPLETED_HREF = "/seller-center/orders?tab=completed";
 const SELLER_ORDERS_AFTERSALE_HREF = "/seller-center/orders?tab=aftersale";
+const SELLER_ORDERS_COMPLETED_HREF = "/seller-center/orders?tab=completed";
 
 export default function DashboardPage() {
 	const identity = useZoneIdentity();
-	// `view: "seller"` is required — `/app/orders` defaults to the BUYER view,
-	// so without it a seller account gets its (empty) buyer orders and the
-	// "待處理訂單" block is always empty. See SellerOrdersPage.
 	const pendingShip = useOrderList(PENDING_SHIP_STATUS_CSV, {
 		view: "seller",
 	});
 	const certGate = useCertGate();
 
 	const { data: self } = useSellerSelf();
+	const { onboarding, loading: onboardingLoading } = useMyOnboarding();
 	const ut = useUiText();
-	const payuni = certGate.flow?.payuni;
-	const payuniBanner = payuniHasState(payuni) ? payuni : null;
+	const paymentAccount = certGate.paymentAccount;
+	const paymentBanner = paymentBannerCopy(ut, paymentAccount, onboarding);
 	const {
 		data: dash,
 		loadFailed: dashLoadFailed,
@@ -83,22 +71,10 @@ export default function DashboardPage() {
 	const todosPhase = todosPhaseOf(dash, dashLoadFailed);
 	const dashLoading = todosPhase === "loading";
 	const todosUnknown = todosPhase === "unknown";
-	// Just the `.total` for the onboarding progress card — shares the seller
-	// products cache and refetches when ProductsPage/InventoryPage mutate.
-	const { data: productsList } = useSellerProducts({
-		page: 1,
-		pageSize: 1,
+	const { data: activeCount } = useMyProductCount({
 		status: ProductStatus.ACTIVE,
 	});
-	const productCount = productsList?.total ?? null;
-	// shipping shares its seller-scoped query with WalletClient /
-	// ShippingClient / SkuShippingEditor (same payload, no params → deduped).
-	const { rows: shippingRows } = useShippingOnboardings();
-	// Keep the badge lightweight, but fetch a small sample so provider failure
-	// details can be surfaced without loading the full orders table.
-	const { stats: anomalyStats } = useSellerShipmentAnomalyStats();
-	const { records: anomalyRecords, loading: anomalyRecordsLoading } =
-		useSellerShipmentAnomalies({ pageSize: 3 });
+	const productCount = activeCount?.count ?? null;
 
 	const greeting = self?.store?.storeName || identity.nickname || "賣家";
 	const todayLabel = formatToday();
@@ -113,8 +89,6 @@ export default function DashboardPage() {
 		return deadline ? `最近出貨期限：${deadline}` : undefined;
 	}, [nearestPendingShipDeadline]);
 
-	// 售後案件也屬於「待處理」——撈賣家售後案件，只留需要賣家動作的
-	// (待處理 / 已收退貨待確認)，最新的排前面。
 	const afterSales = useSellerAfterSales();
 	const pendingAfterSales = React.useMemo(
 		() =>
@@ -128,38 +102,13 @@ export default function DashboardPage() {
 		[pendingAfterSales],
 	);
 
-	// Shipment anomalies surface as a 今日待辦 item (rather than a standalone
-	// banner) so all "needs action today" lives in one list. Prepended as the
-	// most urgent entry; independent of the dash rollup so it shows even before
-	// `dash` resolves.
 	const todos = React.useMemo(() => {
 		const list = buildTodos(dash, {
 			afterSalesDescription: afterSalesTodoDescription,
 			pendingShipmentDescription: pendingShipmentTodoDescription,
 		});
-		if (anomalyStats.total > 0) {
-			list.unshift({
-				id: "anomaly",
-				title: `${anomalyStats.total} 筆配送異常待處理`,
-				description:
-					formatAnomalyTodoDescription(anomalyRecords[0]) ??
-					(anomalyRecordsLoading
-						? "正在讀取異常原因..."
-						: "點進訂單列表查看配送異常"),
-				action: "處理",
-				href: SELLER_ORDERS_IN_TRANSIT_HREF,
-				urgent: true,
-			});
-		}
 		return list;
-	}, [
-		dash,
-		afterSalesTodoDescription,
-		pendingShipmentTodoDescription,
-		anomalyStats.total,
-		anomalyRecords,
-		anomalyRecordsLoading,
-	]);
+	}, [dash, afterSalesTodoDescription, pendingShipmentTodoDescription]);
 
 	return (
 		<div className="seller-dashboard">
@@ -180,18 +129,14 @@ export default function DashboardPage() {
 				</Button>
 			</header>
 
-			{/* Payuni banner is sticky between the head and main content.
-			    （商家認證 banner 已移除 — 認證狀態由 OnboardingProgressCard 與
-			    待辦清單導流，dashboard 不再置頂提示。） */}
-
-			{payuniBanner && (
+			{paymentBanner?.badge && (
 				<div className="seller-banner">
 					<div className="seller-banner__text">
-						<strong>{payuniStateTitle(ut, payuniBanner.state)}</strong>
-						<span>{payuniBanner.explanation?.message}</span>
+						<strong>{paymentBanner.badge}</strong>
+						<span>{paymentBanner.description}</span>
 					</div>
 					<Button
-						href="/seller-center/wallet"
+						href={CERT_PAGE_HREF}
 						color="warning"
 						size="sm"
 						className="flex-none"
@@ -219,9 +164,8 @@ export default function DashboardPage() {
 
 			<OnboardingProgressCard
 				self={self}
-				flowStatus={certGate.flowStatus}
-				shippingRows={shippingRows}
-				// GetMyStore 沒有商品數：商品清單的 total 是唯一來源。
+				onboarding={onboarding}
+				onboardingLoading={onboardingLoading}
 				productCount={productCount}
 			/>
 
@@ -358,10 +302,6 @@ export default function DashboardPage() {
 	);
 }
 
-/* ------------------------------------------------------------------ */
-
-/* ------------------------------------------------------------------ */
-
 type ActionRow =
 	| { kind: "order"; order: Order }
 	| { kind: "aftersale"; case: AfterSaleCase };
@@ -375,14 +315,11 @@ function PendingOrderTable({
 	afterSales: AfterSaleCase[];
 	loading: boolean;
 }) {
-	// 售後優先（較急），其後接待出貨訂單；整體取前 5 筆。
 	const rows: ActionRow[] = [
 		...afterSales.map((c) => ({ kind: "aftersale", case: c }) as const),
 		...orders.map((o) => ({ kind: "order", order: o }) as const),
 	];
 	if (loading && rows.length === 0) {
-		// Match the 8-col layout of the loaded table below so the column
-		// widths stay stable when data arrives.
 		return (
 			<div className="seller-table-wrap seller-mobile-disclosure-desktop">
 				<table className="seller-table">
@@ -421,7 +358,6 @@ function PendingOrderTable({
 
 	return (
 		<>
-			{/* Desktop: full 8-column table */}
 			<div className="seller-table-wrap seller-mobile-disclosure-desktop">
 				<table className="seller-table">
 					<thead>
@@ -517,15 +453,13 @@ function PendingOrderTable({
 	);
 }
 
-/* Normalised row shared by the desktop table and the mobile card list, so the
- * order-vs-aftersale branching lives in one place. */
 interface DisplayRow {
 	key: string;
 	id: string;
 	buyer: string;
 	buyerPhone?: string;
 	product: string;
-	/** Quantity as a string; "" for after-sale rows (rendered as "—"). */
+
 	qty: string;
 	amount: string;
 	delivery: string;
@@ -586,15 +520,6 @@ function toDisplayRow(row: ActionRow): DisplayRow {
 	};
 }
 
-/* ------------------------------------------------------------------ */
-/* Helpers                                                              */
-/* ------------------------------------------------------------------ */
-
-/**
- * 賣家儀表板抬頭的「今天」。以**台北**牆上時間計算，不是裝置時區：這是台灣商家
- * 的營運日期，賣家人在國外時該看到的仍是台灣的今天（出貨期限、對帳都以它為準）。
- * 排版 `YYYY-MM-DD 週X` 既有 formatter 湊不出來，所以走 `taipeiParts` 逃生門。
- */
 function formatToday(): string {
 	const parts = taipeiParts(Date.now());
 	if (!parts) return "";
@@ -603,8 +528,6 @@ function formatToday(): string {
 	return `${parts.year}-${pad(parts.month)}-${pad(parts.day)} 週${weekdays[parts.weekday]}`;
 }
 
-/** Seller-action after-sale states (codemeta AfterSaleCaseStatus): 0 待處理,
- *  30 已收退貨待確認. Other states are filtered out upstream. */
 function afterSaleStatusLabel(status: string): string {
 	switch (status) {
 		case "0":
@@ -636,7 +559,6 @@ function statusClass(status: string): string {
 }
 
 function ordersHrefForOrder(order: Order): string {
-	if (isTcatCalled(order.shipping)) return SELLER_ORDERS_IN_TRANSIT_HREF;
 	switch (order.status) {
 		case "shipping":
 		case "waiting_pickup":
@@ -652,18 +574,6 @@ function ordersHrefForOrder(order: Order): string {
 		default:
 			return SELLER_ORDERS_PENDING_HREF;
 	}
-}
-
-function formatAnomalyTodoDescription(
-	anomaly: ShipmentAnomalyItem | undefined,
-): string | undefined {
-	if (!anomaly) return undefined;
-
-	const orderLabel = anomaly.orderNo ? `訂單 ${anomaly.orderNo}` : "配送異常";
-	const providerMessage = anomaly.providerMessage?.trim();
-	if (providerMessage) return `${orderLabel}｜PayUni：${providerMessage}`;
-
-	return `${orderLabel}｜${anomaly.anomalyTypeLabel}`;
 }
 
 function normalizeDeadlineMs(ts: number | null | undefined): number | null {
@@ -721,10 +631,6 @@ function formatAfterSalesTodoDescription(
 	return latestCreatedLabel ? `最新售後申請：${latestCreatedLabel}` : undefined;
 }
 
-/**
- * 今日待辦的三種前提：第一次讀取中（沒有資料也沒有失敗）、不知道（第一次讀取失敗，或
- * `orderStatusCounts` 沒設）、讀到了。「不知道」不是「沒有待辦」。
- */
 export function todosPhaseOf(
 	dash: SellerDashboard | null,
 	loadFailed: boolean,
@@ -795,7 +701,7 @@ interface StatItem {
 	value: string;
 	change: string;
 	changeNeutral?: boolean;
-	/** 數字所屬的期間；訂單狀態是目前快照，沒有期間。 */
+
 	caption?: string;
 	icon: React.ReactNode;
 }
@@ -856,10 +762,6 @@ export function buildStats(dash: SellerDashboard | null): StatItem[] {
 	];
 }
 
-/**
- * 較前 7 日的成長百分比（`periodGrowthPercent` 由兩個期間算出）。前期為 0 或區塊沒設
- * 時沒有基準，畫中性的破折號，不掛期間詞（「較前 7 日 —」讀不出意思）。
- */
 export function formatGrowth(percent: number | undefined): {
 	text: string;
 	neutral: boolean;

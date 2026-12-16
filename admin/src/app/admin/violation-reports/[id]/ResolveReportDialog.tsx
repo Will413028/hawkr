@@ -29,17 +29,12 @@ import { useAllMeasures } from "../use-all-measures";
 interface ResolveReportDialogProps {
 	report: Pick<Report, "id" | "etag" | "state" | "availableOutcomes">;
 	onClose: () => void;
-	/** 送出結果；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof ResolveReportRequestSchema>,
 	) => Promise<void>;
 }
 
-/**
- * 設定結果：選項只列伺服器說此刻可以設定的（available_outcomes）；結果設定後不能修改。
- * 開啟時讀這筆通報當來源的措施，選了會讓它不能再當來源的結果時並排提醒：設定結果不會撤銷已經建立的措施。
- * 這是並排呈現伺服器的關聯資料，不是推導規則；讀取失敗只提示，仍可送出。
- */
 export default function ResolveReportDialog({
 	report,
 	onClose,

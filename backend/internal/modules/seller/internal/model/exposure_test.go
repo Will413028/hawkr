@@ -6,31 +6,17 @@ import (
 	"time"
 )
 
-func TestPublicStoreUpdateTimeIsTheLatestOfEverySource(t *testing.T) {
-	at := func(h int) *time.Time {
-		v := time.Date(2026, 10, 1, h, 0, 0, 0, time.UTC)
-		return &v
+func TestPublicStoreUpdateTimeIsTheLastPublicEditOrCreation(t *testing.T) {
+	created := time.Date(2026, 10, 1, 1, 0, 0, 0, time.UTC)
+	edited := created.Add(time.Hour)
+	if got := PublicStoreUpdateTime(created, nil); !got.Equal(created) {
+		t.Errorf("never edited: %v, want creation %v", got, created)
 	}
-	cases := []struct {
-		name             string
-		updated          time.Time
-		first, announced *time.Time
-		want             time.Time
-	}{
-		{"only updated_at", *at(1), nil, nil, *at(1)},
-		{"first exposure later", *at(1), at(2), nil, *at(2)},
-		{"announcement latest", *at(1), at(2), at(5), *at(5)},
-		{"older sources are ignored", *at(6), at(2), at(3), *at(6)},
-	}
-	for _, c := range cases {
-		if got := PublicStoreUpdateTime(c.updated, c.first, c.announced); !got.Equal(c.want) {
-			t.Errorf("%s：%v，want %v", c.name, got, c.want)
-		}
+	if got := PublicStoreUpdateTime(created, &edited); !got.Equal(edited) {
+		t.Errorf("edited: %v, want %v", got, edited)
 	}
 }
 
-// MissingExposure 只把讀出來的條件對應到 Requirement（條件本身的述詞在 SQL，由 integration 的資料集測試鎖住）：每一項條件不滿足時
-// 只缺它自己那一項，多項時依 Requirements 的順序；停權讀 Sanctions；全部滿足時為空。
 func TestMissingExposureMapsEachConditionToItsRequirement(t *testing.T) {
 	full := fullStore(Active, false)
 	if got := MissingExposure(full); len(got) != 0 {
@@ -40,7 +26,7 @@ func TestMissingExposureMapsEachConditionToItsRequirement(t *testing.T) {
 		RequirementActive:             func(s *Store) { s.Conditions.Active = false },
 		RequirementNotPendingDeletion: func(s *Store) { s.Conditions.NotPendingDeletion = false },
 		RequirementNotSuspended:       func(s *Store) { s.Sanctions = sanctionsOf(true) },
-		RequirementKYCApproved:        func(s *Store) { s.Conditions.KYCApproved = false },
+		RequirementOnboardingComplete: func(s *Store) { s.Conditions.TransfersActive = false },
 		RequirementStoreName:          func(s *Store) { s.Conditions.StoreName = false },
 		RequirementLogo:               func(s *Store) { s.Conditions.Logo = false },
 		RequirementTownCode:           func(s *Store) { s.Conditions.TownCode = false },
@@ -60,7 +46,6 @@ func TestMissingExposureMapsEachConditionToItsRequirement(t *testing.T) {
 	if got := MissingExposure(all); !slices.Equal(got, Requirements()) {
 		t.Fatalf("every condition unmet: missing=%v want %v", got, Requirements())
 	}
-	// 生命週期欄位（Status）與店名等欄位不參與：只看 Conditions。
 	s := full
 	s.Status, s.StoreName = Closed, ""
 	if got := MissingExposure(s); len(got) != 0 {

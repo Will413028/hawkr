@@ -1,0 +1,274 @@
+{
+  "mutants": [
+    {
+      "id": "crm-store-cap-reports-customer-reason",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/crm/internal/write/write.go",
+      "old": "the store has reached its tag limit\"), model.ReasonStoreTagLimit)",
+      "new": "the store has reached its tag limit\"), model.ReasonCustomerTagLimit)",
+      "test": "internal/modules/crm ^TestTagLimits$",
+      "why": "店家標籤上限掛成客戶標籤上限的 reason"
+    },
+    {
+      "id": "crm-customer-cap-reports-store-reason",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/crm/internal/write/write.go",
+      "old": "the customer has reached its tag limit\"), model.ReasonCustomerTagLimit)",
+      "new": "the customer has reached its tag limit\"), model.ReasonStoreTagLimit)",
+      "test": "internal/modules/crm ^TestTagLimits$",
+      "why": "客戶標籤上限掛成店家標籤上限的 reason"
+    },
+    {
+      "id": "crm-store-cap-message-regains-chinese",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/crm/internal/write/write.go",
+      "old": "\"the store has reached its tag limit\"",
+      "new": "\"店家的標籤數量已達上限\"",
+      "test": "internal/modules/crm ^TestTagLimits$",
+      "why": "呼叫點又寫回中文句子：訊息不再是英文開發者訊息"
+    },
+    {
+      "id": "review-diagnosis-hidden-and-taken-down-swapped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/write/write.go",
+      "old": "case existing.Hidden:\n\t\treturn model.WithReason(apperr.FailedPrecondition(\"the review is hidden\"), model.ReasonHidden)\n\tcase existing.ReplyTakenDown:",
+      "new": "case existing.ReplyTakenDown:\n\t\treturn model.WithReason(apperr.FailedPrecondition(\"the review is hidden\"), model.ReasonHidden)\n\tcase existing.Hidden:",
+      "test": "internal/modules/review ^TestReplyRefusalIsDiagnosedAuthorInactiveThenHiddenThenReplyTakenDown$",
+      "why": "判斷順序顛倒：隱藏與回覆下架同時成立時回覆下架被排在隱藏前面"
+    },
+    {
+      "id": "review-author-inactive-returns-hidden",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/write/write.go",
+      "old": "case existing.AuthorInactive:\n\t\treturn apperr.NotFound(\"%s\", text.ReviewNotFound(l))",
+      "new": "case existing.AuthorInactive:\n\t\treturn model.WithReason(apperr.FailedPrecondition(\"the review is hidden\"), model.ReasonHidden)",
+      "test": "internal/modules/review ^TestReplyRefusalIsDiagnosedAuthorInactiveThenHiddenThenReplyTakenDown$",
+      "why": "作者已停用回 REVIEW_HIDDEN 而不是 not_found"
+    },
+    {
+      "id": "review-author-inactive-not-diagnosed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/write/write.go",
+      "old": "case existing.AuthorInactive:",
+      "new": "case false:",
+      "test": "internal/modules/review ^TestReplyRefusalIsDiagnosedAuthorInactiveThenHiddenThenReplyTakenDown$",
+      "why": "作者已停用不先判斷，落到隱藏或回覆下架"
+    },
+    {
+      "id": "review-reply-taken-down-reports-hidden",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/write/write.go",
+      "old": "the reply to the review was taken down\"), model.ReasonReplyTakenDown)",
+      "new": "the reply to the review was taken down\"), model.ReasonHidden)",
+      "test": "internal/modules/review ^TestReplyRefusalIsDiagnosedAuthorInactiveThenHiddenThenReplyTakenDown$",
+      "why": "回覆被下架掛成 REVIEW_HIDDEN"
+    },
+    {
+      "id": "review-reply-diagnosis-ignores-takedown-fact",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/store/own.sql.go",
+      "old": "AND td.content_id = r.id) AS reply_taken_down",
+      "new": "AND FALSE) AS reply_taken_down",
+      "test": "internal/modules/review ^TestReplyRefusalIsDiagnosedAuthorInactiveThenHiddenThenReplyTakenDown$",
+      "why": "診斷查不到回覆被下架的事實"
+    },
+    {
+      "id": "review-http-maps-hidden-to-taken-down",
+      "stack": "go",
+      "file": "backend/internal/httpapi/review/review.go",
+      "old": "review.ReasonHidden:             apperr.ReasonReviewHidden,",
+      "new": "review.ReasonHidden:             apperr.ReasonReviewReplyTakenDown,",
+      "test": "internal/httpapi/review ^TestReplyReviewMapsTheRefusalReasonsToTheContractReasons$",
+      "why": "httpapi 把 REVIEW_HIDDEN 對成回覆下架的契約 reason"
+    },
+    {
+      "id": "crm-http-maps-store-limit-to-customer-limit",
+      "stack": "go",
+      "file": "backend/internal/httpapi/crm/crm.go",
+      "old": "crm.ReasonStoreTagLimit:    apperr.ReasonCrmStoreTagLimit,",
+      "new": "crm.ReasonStoreTagLimit:    apperr.ReasonCrmCustomerTagLimit,",
+      "test": "internal/httpapi/crm ^TestCreateTagMapsTheResultTheNameFieldAndBothReasons$",
+      "why": "httpapi 把店家標籤上限對成客戶標籤上限的契約 reason"
+    },
+    {
+      "id": "coupon-http-maps-issue-limit-to-not-eligible",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/app.go",
+      "old": "coupon.ReasonIssueLimitReached: apperr.ReasonCouponIssueLimitReached,",
+      "new": "coupon.ReasonIssueLimitReached: apperr.ReasonCouponNotEligible,",
+      "test": "internal/httpapi/coupon ^TestClaimFailureCarriesTheContractReason$",
+      "why": "httpapi 把發完對成資格不符的契約 reason"
+    },
+    {
+      "id": "rpc-review-hidden-sentence-changed",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+      "old": "這則評價已被平台隱藏，無法回覆。",
+      "new": "這則評價目前不能回覆。",
+      "test": "internal/httpapi/rpc ^TestCouponCrmImAndReviewReasonsRenderTheirSentencePerLocale$",
+      "why": "REVIEW_HIDDEN 的句子被改回籠統的「不能回覆」"
+    },
+    {
+      "id": "rpc-store-tag-limit-sentence-in-en-lost",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+      "old": "This store has reached its tag limit, so no more tags can be added.",
+      "new": "The tag limit has been reached.",
+      "test": "internal/httpapi/rpc ^TestCouponCrmImAndReviewReasonsRenderTheirSentencePerLocale$",
+      "why": "CRM_STORE_TAG_LIMIT 的英文句子不再說是店家"
+    },
+    {
+      "id": "legacy-coupon-message-leaks-developer-string",
+      "stack": "go-integration",
+      "file": "backend/internal/legacy/couponserver/errors.go",
+      "old": "\t\t\treturn m.Text\n",
+      "new": "\t\t\treturn ae.Message + m.Text[:0]\n",
+      "test": "internal/legacy/couponserver ^TestLegacyFailuresCarryTheReasonSentenceInTheRequestLocale$",
+      "why": "legacy 券 RPC 的說明回的是英文開發者訊息，不是請求語系的 reason 句子"
+    },
+    {
+      "id": "legacy-coupon-grant-message-leaks-developer-string",
+      "stack": "go-integration",
+      "file": "backend/internal/legacy/couponserver/errors.go",
+      "old": "\t\t\treturn m.Text\n",
+      "new": "\t\t\treturn ae.Message + m.Text[:0]\n",
+      "test": "internal/legacy/couponserver ^TestLegacyGrantCompensationNeverPublicStoreCarriesTheReasonSentenceInTheRequestLocale$",
+      "why": "補償券發放失敗的訊息回英文開發者訊息，不是請求語系的 reason 句子"
+    },
+    {
+      "id": "review-item-has-no-product-maps-to-order-not-reviewable",
+      "stack": "go",
+      "file": "backend/internal/httpapi/review/review.go",
+      "old": "review.ReasonItemHasNoProduct:   apperr.ReasonReviewItemHasNoProduct,",
+      "new": "review.ReasonItemHasNoProduct:   apperr.ReasonOrderNotReviewable,",
+      "test": "internal/httpapi/review ^TestEveryModuleReasonTheClientBranchesOnIsMappedToAContractReason$",
+      "why": "訂單項目沒有商品又被對成「訂單完成後才能評價」，違反一個 reason 一個原因"
+    },
+    {
+      "id": "review-item-has-no-product-sentence-changed",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+      "old": "This order item has no product, so it cannot be reviewed.",
+      "new": "An order can be reviewed only after it is completed.",
+      "test": "internal/httpapi/rpc ^TestCouponCrmImAndReviewReasonsRenderTheirSentencePerLocale$",
+      "why": "REVIEW_ITEM_HAS_NO_PRODUCT 的句子回到訂單完成後才能評價"
+    },
+    {
+      "id": "review-reply-does-not-retry-after-unexplained-refusal",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/write/write.go",
+      "old": "\t\t\trow, err = q.ReplyToReview(ctx, params)\n",
+      "new": "\t\t\terr = pgx.ErrNoRows\n",
+      "test": "internal/modules/review ^TestReplyRetriesOnceWhenTheTakedownIsRevokedBetweenTheRefusalAndTheDiagnosis$",
+      "why": "沒有任何事實解釋拒絕時不重試更新，下架在診斷前被撤銷就變成內部錯誤"
+    },
+    {
+      "id": "im-evidence-notfound-kind-changed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/im.go",
+      "old": "return apperr.NotFound(\"%s\", text.HideMessageNotFound())",
+      "new": "return apperr.FailedPrecondition(\"%s\", text.HideMessageNotFound())",
+      "test": "internal/modules/im ^TestReportEvidenceFreezeMissingMessageReturnsCatalogNotFound$",
+      "why": "聊天證據目標不存在不再是 NotFound，moderation 的 reportEvidenceError 就認不出來"
+    },
+    {
+      "id": "im-evidence-notfound-sentence-swapped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/im.go",
+      "old": "return apperr.NotFound(\"%s\", text.HideMessageNotFound())",
+      "new": "return apperr.NotFound(\"%s\", text.HideNotHidden())",
+      "test": "internal/modules/im ^TestReportEvidenceFreezeMissingMessageReturnsCatalogNotFound$",
+      "why": "聊天證據目標不存在換成別的目錄句子"
+    },
+    {
+      "id": "im-evidence-missing-message-silently-skipped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/evidence/evidence.go",
+      "old": "ErrReportTargetNotFound\n\t\t}\n\t\treturn Snapshot{}, false, nil\n\t}\n\tif err != nil {",
+      "new": "nil\n\t\t}\n\t\treturn Snapshot{}, false, nil\n\t}\n\tif err != nil {",
+      "test": "internal/modules/im ^TestReportEvidenceFreezeMissingMessageReturnsCatalogNotFound$",
+      "why": "檢舉案凍結不存在的訊息時不再回 NotFound，檢舉會在沒有證據下成立"
+    },
+    {
+      "id": "im-evidence-erased-message-silently-skipped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/evidence/evidence.go",
+      "old": "ErrReportTargetNotFound\n\t\t}\n\t\treturn Snapshot{}, false, nil\n\t}\n\tif in.PrepareCapture != nil {",
+      "new": "nil\n\t\t}\n\t\treturn Snapshot{}, false, nil\n\t}\n\tif in.PrepareCapture != nil {",
+      "test": "internal/modules/im ^TestReportEvidenceFreezeMissingMessageReturnsCatalogNotFound$",
+      "why": "檢舉案凍結已抹除的訊息時不再回 NotFound"
+    },
+    {
+      "id": "im-evidence-invalid-capture-becomes-apperr",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/evidence/evidence.go",
+      "old": "errors.New(\"im: invalid evidence capture\")",
+      "new": "apperr.InvalidInput(\"x\")",
+      "test": "internal/modules/im ^TestEvidenceFreezeInvalidCaptureIsPlainError$",
+      "why": "呼叫端契約違反（無效的 capture）變成使用者面的 apperr，而不是普通錯誤"
+    },
+    {
+      "id": "review-evidence-notfound-kind-changed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/review.go",
+      "old": "return apperr.NotFound(\"%s\", text.HideReviewNotFound())",
+      "new": "return apperr.FailedPrecondition(\"%s\", text.HideReviewNotFound())",
+      "test": "internal/modules/review ^TestReportEvidenceFreezeMissingTargetReturnsTypedNotFound$",
+      "why": "評價證據目標不存在不再是 NotFound"
+    },
+    {
+      "id": "review-evidence-notfound-sentence-swapped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/review.go",
+      "old": "return apperr.NotFound(\"%s\", text.HideReviewNotFound())",
+      "new": "return apperr.NotFound(\"%s\", text.HideNotHidden())",
+      "test": "internal/modules/review ^TestReportEvidenceFreezeMissingTargetReturnsTypedNotFound$",
+      "why": "評價證據目標不存在換成別的目錄句子"
+    },
+    {
+      "id": "review-evidence-missing-review-silently-skipped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/evidence/evidence.go",
+      "old": "LockReviewForEvidence(ctx, ref.ID); errors.Is(err, pgx.ErrNoRows) {\n\t\treturn Snapshot{}, false, ErrEvidenceTargetNotFound",
+      "new": "LockReviewForEvidence(ctx, ref.ID); errors.Is(err, pgx.ErrNoRows) {\n\t\treturn Snapshot{}, false, nil",
+      "test": "internal/modules/review ^TestReportEvidenceFreezeMissingTargetReturnsTypedNotFound$",
+      "why": "鎖不到評價時不再回 NotFound"
+    },
+    {
+      "id": "review-evidence-reply-without-content-silently-skipped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/evidence/evidence.go",
+      "old": "if r.ReplyContent == nil || r.RepliedAt == nil {\n\t\treturn Snapshot{}, false, ErrEvidenceTargetNotFound",
+      "new": "if r.ReplyContent == nil || r.RepliedAt == nil {\n\t\treturn Snapshot{}, false, nil",
+      "test": "internal/modules/review ^TestEvidenceFreezeMissingReplyTargetReturnsCatalogNotFound$",
+      "why": "評價沒有店家回覆時凍結回覆證據不再回 NotFound"
+    },
+    {
+      "id": "review-evidence-invalid-capture-accepted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/evidence/evidence.go",
+      "old": "return nil, errors.New(\"review: invalid evidence capture\")",
+      "new": "return nil, nil",
+      "test": "internal/modules/review ^TestEvidenceFreezeInvalidCaptureIsPlainError$",
+      "why": "無效的 capture 不再被拒絕，凍結在沒有持有者的情況下繼續"
+    },
+    {
+      "id": "arch-guard-drops-function-form-with-reason-exemption",
+      "stack": "go",
+      "file": "backend/internal/arch/apperr_literals.go",
+      "old": "if len(call.Args) == 2 {",
+      "new": "if false && len(call.Args) == 2 {",
+      "test": "internal/arch ^TestCheckApperrLiteralsFlagsSentencesOnly$",
+      "why": "model.WithReason(apperr.X(\"...\"), reason) 的函式形式不再被豁免，守門誤抓帶 reason 的呼叫"
+    },
+    {
+      "id": "arch-guard-drops-indexedfield-exemption",
+      "stack": "go",
+      "file": "backend/internal/arch/apperr_literals.go",
+      "old": " || sel.Sel.Name == \"IndexedField\"",
+      "new": "",
+      "test": "internal/arch ^TestCheckApperrLiteralsFlagsSentencesOnly$",
+      "why": "apperr.IndexedField 的欄位路徑字串不再被豁免，守門誤抓欄位路徑"
+    }
+  ]
+}

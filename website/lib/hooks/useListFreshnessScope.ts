@@ -11,10 +11,6 @@ import { useMainTabFreshnessStore } from "@/lib/state/main-tab-freshness-store";
 
 const observedCaches = new WeakSet<QueryCache>();
 
-/** The query hash includes every filter and any viewer scope. Keep scheduling
- * metadata only as long as its QueryCache entry, including after unmount when
- * the inactive query waits for GC. One listener belongs to each cache rather
- * than to a component, so it also sees later GC / identity teardown / clear. */
 export function useListFreshnessScope(queryKey: QueryKey): string {
 	const queryClient = useQueryClient();
 	useEffect(() => {

@@ -5,13 +5,12 @@ import AppIcon from "@/components/shared/AppIcon";
 import FeedClientShell from "@/features/feed/components/FeedClientShell";
 import type { StoryItem } from "@/features/feed/components/StoryRail";
 import type { PostDetail, PostListItem } from "@/lib/api/openapi-types";
+import { feedScopeOf } from "@/lib/feed/scope";
+import { useUrlSearchParams } from "@/lib/hooks/useUrlSearchParams";
 import {
 	FALLBACK_POST_IMAGE,
-	fetchPostDetail,
-	normalizePost,
-} from "@/lib/api/posts";
-import { useUrlSearchParams } from "@/lib/hooks/useUrlSearchParams";
-import { normalizePostTag } from "@/lib/post-tags/repo";
+	fetchPostDetailForViewer,
+} from "@/lib/posts/repo";
 
 const TOPIC_LABELS: Record<string, string> = {
 	following: "追蹤店家",
@@ -20,20 +19,10 @@ const TOPIC_LABELS: Record<string, string> = {
 	deal: "優惠活動",
 };
 
-/**
- * Flatten a PostDetail into a PostListItem so it can join the InfiniteFeed
- * grid. Both shapes carry `imageKeys[]`; only the product chip narrows (detail
- * has `products[]`, the list carries one), so pick the first of those.
- */
 function postDetailToListItem(detail: PostDetail): PostListItem {
 	return {
 		id: detail.id,
 		sellerId: detail.sellerId,
-		// `/public/posts/{id}` does NOT carry storeCode — unlike the list, it
-		// makes no seller lookup to lift the segment off, so filling it would
-		// cost this endpoint an RPC it does not currently make (#2098 phase 3).
-		// Empty on purpose: sellerPath then links the store_id and eats one 308,
-		// which is correct-but-slower rather than broken.
 		storeCode: "",
 		sellerName: detail.sellerName?.trim() || "Hawkr 選品",
 		logoKey: detail.logoKey?.trim() ?? "",
@@ -60,42 +49,34 @@ function postDetailToListItem(detail: PostDetail): PostListItem {
 }
 
 interface FeedParamControllerProps {
-	/** Canonical (unscoped) page-1 posts, server-rendered into the ISR HTML. */
 	initialPosts: PostListItem[];
+
+	initialNextPageToken: string;
 	stories: StoryItem[];
 	pageSize: number;
-	/** The canonical server seed timed out; let the client query recover. */
+
 	initialSeedFailed: boolean;
 }
 
-/**
- * Client owner of `/feed`'s URL params. The route is ISR — the server renders
- * the canonical page-1 feed (the SEO body) with no request-time input, and this
- * component reads `?seller` / `?hashtag` / `?topic` / `?post` here (via
- * `useUrlSearchParams`, not `useSearchParams`, so the route stays statically
- * renderable) and applies them client-side:
- *   - seller / hashtag → re-scope the feed query (FeedClientShell → useFeedPosts)
- *   - topic            → the topic banner label
- *   - post             → fetch the post detail and open the viewer over the feed
- */
 export default function FeedParamController({
 	initialPosts,
+	initialNextPageToken,
 	stories,
 	pageSize,
 	initialSeedFailed,
 }: FeedParamControllerProps) {
 	const params = useUrlSearchParams();
-	const sellerId = params.get("sellerId") || params.get("seller") || "";
-	const topic = params.get("topic") || "";
-	const hashtag = normalizePostTag(params.get("hashtag") || "");
-	const postId = params.get("post") || "";
+	const { sellerId, topic, hashtag, postId } = feedScopeOf(params);
 	const topicLabel = topic ? TOPIC_LABELS[topic] : undefined;
 
 	const deepLinkQuery = useQuery<PostListItem | null>({
 		queryKey: ["feed", "deep-link-post", postId],
 		queryFn: async () => {
-			const detail = await fetchPostDetail(postId);
-			return detail ? normalizePost(postDetailToListItem(detail)) : null;
+			try {
+				return postDetailToListItem(await fetchPostDetailForViewer(postId));
+			} catch {
+				return null;
+			}
 		},
 		enabled: Boolean(postId),
 		staleTime: 60_000,
@@ -126,6 +107,7 @@ export default function FeedParamController({
 				stories={stories}
 				initialPosts={initialPosts}
 				initialPage={1}
+				initialNextPageToken={initialNextPageToken}
 				pageSize={pageSize}
 				sellerId={sellerId || undefined}
 				hashtag={hashtag || undefined}

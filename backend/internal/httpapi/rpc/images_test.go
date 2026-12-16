@@ -1,6 +1,11 @@
 package rpc
 
-import "testing"
+import (
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+)
 
 func TestNewImagesAcceptsOnlyAnOrigin(t *testing.T) {
 	cases := []struct {
@@ -37,5 +42,30 @@ func TestImageIsATemplateWithOnePreset(t *testing.T) {
 	want := "https://media.example/i/{preset}/public/banner/b1/a.jpg"
 	if got := im.Image("public/banner/b1/a.jpg").GetUriTemplate(); got != want {
 		t.Fatalf("uri_template = %q，預期 %q", got, want)
+	}
+}
+
+func TestImageURLMatchesTheTemplateShape(t *testing.T) {
+	im, err := NewImages("https://media.example/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "public/product/p1/a.jpg"
+	want := strings.Replace(im.Image(key).GetUriTemplate(), "{preset}", PushImagePreset, 1)
+	if got := im.URL(key, PushImagePreset); got != want || got != "https://media.example/i/card/"+key {
+		t.Fatalf("URL = %q，預期 %q", got, want)
+	}
+	if got := im.URL("", PushImagePreset); got != "" {
+		t.Fatalf("沒有 key 時 = %q，預期空字串", got)
+	}
+}
+
+func TestPushImagePresetIsAGatewayPreset(t *testing.T) {
+	src, err := os.ReadFile("../../../workers/image-gateway/src/presets.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`(?m)^  ` + PushImagePreset + `: \{`).Match(src) {
+		t.Fatalf("presets.ts 的 PRESETS 沒有 %q", PushImagePreset)
 	}
 }

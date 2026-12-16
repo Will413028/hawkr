@@ -6,19 +6,6 @@ import { setInertOutside } from "@/lib/a11y/inert";
 import { acquireBodyScrollLock } from "@/lib/browser/body-scroll-lock";
 import { cn } from "@/lib/utils/cn";
 
-/**
- * Two loading affordances ported from the seller APP:
- *
- *   - `TruckSpinner`   — inline 24-32px truck glyph that gently
- *                        bobs in place (pure-CSS bob over a static SVG
- *                        so table rows can render many at once cheaply).
- *   - `TruckOverlay`   — page/dialog scrim with the truck icon bobbing over
- *                        a dashed road. Used for full-page loading or
- *                        bulk-operation modals.
- *
- * Runtime color/mask helpers live in `styles/globals.css`.
- */
-
 interface TruckSpinnerProps {
 	size?: number;
 	label?: string;
@@ -30,10 +17,6 @@ interface TruckMarkProps {
 	className?: string;
 }
 
-/**
- * The delivery-truck icon without overlay chrome. This is useful when the
- * caller already owns the loading surface and only needs the bobbing mark.
- */
 export function TruckMark({ size = 60, className }: TruckMarkProps) {
 	return (
 		<AppIcon
@@ -75,10 +58,8 @@ export function TruckSpinner({
 }
 
 interface TruckOverlayProps {
-	/** Shown under the truck. Optional. */
 	message?: string;
-	/** Render as a fixed full-screen overlay (default true). When false
-	 * renders inline so callers can park it inside a modal body. */
+
 	fullscreen?: boolean;
 }
 
@@ -88,15 +69,6 @@ export function TruckOverlay({
 }: TruckOverlayProps) {
 	const hostRef = useRef<HTMLDivElement | null>(null);
 
-	// Lock background scroll while the fullscreen scrim is mounted — `position:
-	// fixed` stops clicks but not wheel scrolling, so the page would otherwise
-	// scroll behind the overlay. Inline mode (fullscreen=false) lives inside a
-	// Dialog body that already owns the lock, so leave the body untouched.
-	//
-	// The scrim also has to stop KEYBOARD reach: it covers the page but nothing
-	// stopped Tab walking into the controls behind it, so a bulk operation could
-	// be fired twice from a screen the user could not see. Same isolation the
-	// Dialog uses.
 	useEffect(() => {
 		if (!fullscreen) return;
 		const releaseScroll = acquireBodyScrollLock();
@@ -122,7 +94,6 @@ export function TruckOverlay({
 			aria-live="polite"
 		>
 			<div className="relative w-[200px] h-20 bg-[var(--hkui-content1)] border border-[var(--hkui-divider)] rounded-[14px] overflow-hidden dark:bg-[var(--page-truck-panel-on-dark)] dark:border-[var(--page-truck-panel-border-on-dark)]">
-				{/* The truck colour maps to the shared light/dark truck tokens. */}
 				<span
 					className="absolute bottom-2.5 left-1/2 -translate-x-1/2"
 					aria-hidden="true"

@@ -12,18 +12,6 @@ import {
 	BANNER_ACTION_TYPES,
 } from "../src/components/banner/action";
 
-/**
- * Banner「點擊動作」的契約（ContentAdminService 的 Banner.action，oneof）。
- *
- * 這一組測試釘的是一個**資料遺失**的失敗形態（2026-08-05 dev 實際發生）：編輯器載入一張「顯示彈窗大圖」的
- * banner、**什麼都不改**按存檔，送出的是空的 action —— 修改是整個覆寫，popup 就這樣被洗掉，而且沒有任何
- * 錯誤。使用者只有在點 banner 沒反應時才會發現。
- *
- * 因此核心斷言是 **「載入 → 原封不動存檔 → 送出的 action 與載入時相同」**（round-trip）加上
- * **「actionToProto 永遠帶 kind」**。任何一種讓存檔吃掉資料的寫法都會讓這兩組轉紅。
- */
-
-/** 四種合法形狀。popup 不帶附加值 —— 型別本身就是完整語意。 */
 const SHAPES: Record<string, BannerAction> = {
 	popup: create(BannerActionSchema, {
 		kind: { case: "popup", value: create(BannerAction_PopupSchema) },
@@ -32,7 +20,7 @@ const SHAPES: Record<string, BannerAction> = {
 		kind: { case: "url", value: "https://example.com/promotion" },
 	}),
 	product: create(BannerActionSchema, {
-		kind: { case: "productId", value: "7451098488051643148" },
+		kind: { case: "productId", value: "0190f2a4-7c3e-7b1a-8d2f-5a6b7c8d9e0f" },
 	}),
 	post: create(BannerActionSchema, {
 		kind: { case: "postId", value: "7398765432109876543" },

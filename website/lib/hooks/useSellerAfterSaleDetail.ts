@@ -16,7 +16,7 @@ import { useQueryIdentity } from "./useQueryIdentity";
 
 interface SellerAfterSaleDetailData {
 	detail: AfterSaleDetail;
-	/** Arbitration timeline — only pulled once the case is appeal-locked. */
+
 	arbitration: AfterSaleArbitration | null;
 }
 
@@ -26,12 +26,6 @@ interface UseSellerAfterSaleDetailResult {
 	error: string | null;
 }
 
-/**
- * One seller after-sale case detail (+ arbitration), keyed by caseNo. Opened
- * from the decision drawer ({@link AfterSaleDecisionDrawer}), so it gates on
- * `enabled` (the drawer's `open`). After confirm-receipt, invalidate via
- * {@link useInvalidateSellerAfterSaleDetail} instead of an imperative reload.
- */
 export function useSellerAfterSaleDetail(
 	caseNo: string,
 	options?: { enabled?: boolean },
@@ -58,18 +52,12 @@ export function useSellerAfterSaleDetail(
 		staleTime: 30_000,
 	});
 	return {
-		// `data` (not `error || !data`): a failed background refetch keeps the
-		// last-good detail rather than blanking the drawer.
 		data: query.data ?? null,
 		loading: query.isLoading,
 		error: query.error instanceof Error ? query.error.message : null,
 	};
 }
 
-/**
- * Returns a stable callback that invalidates one case's detail query so the
- * drawer refetches — call it after confirm-receipt.
- */
 export function useInvalidateSellerAfterSaleDetail(): (
 	caseNo: string,
 ) => Promise<void> {

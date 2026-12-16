@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/api/annotations"
@@ -28,24 +29,39 @@ import (
 	adminconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/buyer/v1alpha1/buyerv1alpha1connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
 	buyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	identitypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
-	"github.com/Will413028/hawkr/backend/internal/modules/agent"
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
+	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
@@ -56,23 +72,34 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
+var (
+	product9  = uuid.MustParse("0190a000-0000-7000-8000-000000000009")
+	product10 = uuid.MustParse("0190a000-0000-7000-8000-000000000010")
+	product11 = uuid.MustParse("0190a000-0000-7000-8000-000000000011")
+)
+
 type source struct {
-	products  map[int64]httpbuyer.ProductInfo
+	products  map[uuid.UUID]httpbuyer.ProductInfo
+	skus      map[uuid.UUID]httpbuyer.RestockSku
 	stores    map[int64]seller.StoreCard
 	owners    map[int64]int64
 	summaries []httpbuyer.MerchantSummary
 	storesErr error
 }
 
-func (s *source) Cards(_ context.Context, _ []int64, _ bool) (map[int64]httpbuyer.ProductInfo, error) {
+func (s *source) Cards(_ context.Context, _ []uuid.UUID, _ bool) (map[uuid.UUID]httpbuyer.ProductInfo, error) {
 	return s.products, nil
+}
+
+func (s *source) RestockSku(_ context.Context, skuID uuid.UUID) (httpbuyer.RestockSku, bool, error) {
+	sku, ok := s.skus[skuID]
+	return sku, ok, nil
 }
 
 func openCard(id int64, name string) seller.StoreCard {
 	return seller.StoreCard{StoreID: id, StoreCode: 2600000000 + id, Name: &name, Status: seller.CardOpen}
 }
 
-// storeSource 是 Stores port 的替身，讀 source 裡設定的店家：stores 是有卡片的店，owners 是可以追蹤的店與它的擁有者帳號。
 type storeSource struct{ *source }
 
 func (s storeSource) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
@@ -129,7 +156,6 @@ type fixture struct {
 	seller     *seller.Module
 }
 
-// switchStores 讓測試把 Stores port 從替身換成 seller 模組的實作。
 type switchStores struct{ current httpbuyer.Stores }
 
 func (s *switchStores) StoreCards(ctx context.Context, ids []int64) ([]seller.StoreCard, error) {
@@ -172,13 +198,10 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	characterize.GrantAdminOwner(t, id, adminToken)
-	// 與正式組裝相同：買家在建帳的 transaction 內由 AccountCreated 建立（cmd/hawkr 的 subscribeBuyerLifecycle），
-	// 測試不自己建買家、也不在 ctx 手塞 principal。buyer_id 的序列先推開，讓 buyer_id 與 account_id 不同值，
-	// 誤把帳號 ID 當買家 ID 的程式會失敗。
 	if _, err := d.Pool().Exec(ctx, `ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH 5000`); err != nil {
 		t.Fatal(err)
 	}
-	m := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
+	m := buyer.New(buyer.Deps{DB: d, Events: bus, SKUs: foundSKUs{}, Now: time.Now, Logger: log})
 	events.Subscribe(bus, m.OnAccountCreated)
 	_, buyerToken, err := id.DevNewSession(ctx)
 	if err != nil {
@@ -193,14 +216,14 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	stores := &switchStores{}
-	s := &source{products: map[int64]httpbuyer.ProductInfo{}, stores: map[int64]seller.StoreCard{}, owners: map[int64]int64{}}
+	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[uuid.UUID]httpbuyer.RestockSku{}, stores: map[int64]seller.StoreCard{}, owners: map[int64]int64{}}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	kycKeys, kycMAC := sealtest.Keys(t)
-	sellerModule := seller.New(seller.Deps{KYCKeys: kycKeys, KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: noMedia{}, Orders: s, ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log})
-	h, err := httpapi.NewHandler(httpapi.Deps{Social: &social.Module{}, Ready: d.Ping, Buyer: m, Seller: sellerModule, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, Agent: &agent.Module{}, ReviewQueue: &reviewqueue.Module{}, BuyerPorts: httpbuyer.Ports{Products: s, Stores: stores, Orders: s, CRM: s}, Deletion: accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: m, Seller: sellerModule, Identity: id, Orders: s, Now: time.Now}), Identity: id, Delegation: delegation.New(delegation.Deps{DB: d, Identity: id, Seller: sellerModule, Now: time.Now, Logger: log}), Images: images, Logger: log})
+	kycMAC := sealtest.MAC(t)
+	sellerModule := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: media.NewFake(), Orders: s, ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})})
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Social: &social.Module{}, Ready: d.Ping, Buyer: m, Seller: sellerModule, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, BuyerPorts: httpbuyer.Ports{Products: s, Skus: s, Stores: stores, Orders: s, CRM: s}, Deletion: accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: m, Seller: sellerModule, Identity: id, Orders: s, Now: time.Now}), Identity: id, Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellerModule, Social: &social.Module{}, Now: time.Now, Logger: log}), Images: images, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,8 +237,6 @@ func setup(t *testing.T) *fixture {
 	return f
 }
 
-// noProducts 是 seller 的商品所屬店家 port 的替身：這裡的測試不彙總瀏覽事件。
-// noRegistry 是登記資料來源的替身：這個測試不送公司型申請，來源不會被呼叫。
 type noRegistry struct{}
 
 func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
@@ -224,15 +245,18 @@ func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, erro
 
 type noProducts struct{}
 
-func (noProducts) StoreIDs(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
-
-type noMedia struct{}
-
-func (noMedia) Finalize(context.Context, media.Uploader, string, string) (media.Asset, error) {
-	return media.Asset{}, errors.New("not used")
+func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
+	return nil, nil
 }
-func (noMedia) Link(context.Context, media.Ref, []string) error   { return nil }
-func (noMedia) Unlink(context.Context, media.Ref, []string) error { return nil }
+
+func (f *fixture) rows(t *testing.T, query string, args ...any) int64 {
+	t.Helper()
+	var n int64
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), query, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
 
 func wantCode(t *testing.T, err error, code connect.Code, reason string) string {
 	t.Helper()
@@ -289,8 +313,6 @@ func TestConnectAuthorization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 帳號活著 ⇔ 買家活著，正式流程不會留下沒有買家的存活帳號；這裡只關閉買家、不刪帳號，模擬不變量被破壞：
-	// 回 internal，不當成「不是買家」（permission_denied）或「沒有買家」。
 	noBuyerID, err := f.module.CurrentBuyerID(ctx, auth.Principal.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -303,7 +325,6 @@ func TestConnectAuthorization(t *testing.T) {
 	wantCode(t, err, connect.CodeInternal, "")
 }
 
-// 地址上限（W4）在 Connect 上是 failed_precondition（要先刪掉一筆），帶給使用者看的 LocalizedMessage；預設頁大小一頁就是完整清單。
 func TestConnectAddressCap(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -376,32 +397,6 @@ func TestConnectVersionConflicts(t *testing.T) {
 	}
 	newAddress.Etag = ""
 	_, err = f.app.UpdateAddress(ctx, connect.NewRequest(&pb.UpdateAddressRequest{Address: newAddress}))
-	wantCode(t, err, connect.CodeInvalidArgument, "")
-	plans, err := f.admin.ListMembershipPlans(ctx, connect.NewRequest(&adminpb.ListMembershipPlansRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	plan := plans.Msg.GetMembershipPlans()[0]
-	stale := proto.Clone(plan).(*adminpb.MembershipPlan)
-	stale.MonthlyPrice++
-	_, err = f.admin.UpdateMembershipPlan(ctx, connect.NewRequest(&adminpb.UpdateMembershipPlanRequest{MembershipPlan: stale, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"monthly_price"}}}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stale.MonthlyPrice++
-	_, err = f.admin.UpdateMembershipPlan(ctx, connect.NewRequest(&adminpb.UpdateMembershipPlanRequest{MembershipPlan: stale, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"monthly_price"}}}))
-	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
-	plans, err = f.admin.ListMembershipPlans(ctx, connect.NewRequest(&adminpb.ListMembershipPlansRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, current := range plans.Msg.GetMembershipPlans() {
-		if current.GetPlanCode() == plan.GetPlanCode() && current.GetMonthlyPrice() != plan.GetMonthlyPrice()+1 {
-			t.Fatalf("plan overwritten: %v", current)
-		}
-	}
-	stale.Etag = ""
-	_, err = f.admin.UpdateMembershipPlan(ctx, connect.NewRequest(&adminpb.UpdateMembershipPlanRequest{MembershipPlan: stale}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
 }
 
@@ -532,11 +527,11 @@ func TestConnectDeletedStoreCardsAndUnfollow(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), 999
-	f.source.products[9] = httpbuyer.ProductInfo{ID: 9, StoreID: 3, Name: "蘋果", Available: true}
+	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", Availability: catalogmod.AvailabilityInStock, Visible: true}
 	if _, err := f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: "3"})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: "9"})); err != nil {
+	if _, err := f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product9.String()})); err != nil {
 		t.Fatal(err)
 	}
 	f.source.summaries = []httpbuyer.MerchantSummary{{StoreID: 3, Spent: 100}}
@@ -550,7 +545,7 @@ func TestConnectDeletedStoreCardsAndUnfollow(t *testing.T) {
 		t.Fatalf("members=%v err=%v", members, err)
 	}
 	favorites, err := f.app.ListFavorites(ctx, connect.NewRequest(&pb.ListFavoritesRequest{}))
-	if err != nil || len(favorites.Msg.GetFavorites()) != 1 || favorites.Msg.GetFavorites()[0].GetProduct().GetStore() != nil || favorites.Msg.GetFavorites()[0].GetProduct().GetStoreId() != "3" || favorites.Msg.GetFavorites()[0].GetProduct().GetAvailable() {
+	if err != nil || len(favorites.Msg.GetFavorites()) != 1 || favorites.Msg.GetFavorites()[0].GetProduct().GetStore() != nil || favorites.Msg.GetFavorites()[0].GetProduct().GetStoreId() != "3" || favorites.Msg.GetFavorites()[0].GetProduct().GetAvailability() != catalogpb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
 		t.Fatalf("favorites=%v err=%v", favorites, err)
 	}
 	if _, err := f.app.UnfollowStore(ctx, connect.NewRequest(&pb.UnfollowStoreRequest{StoreId: "3"})); err != nil {
@@ -576,16 +571,18 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 	ctx := context.Background()
 	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), 999
 	f.source.stores[4], f.source.owners[4] = openCard(4, "自己"), f.accountID
-	f.source.products[9] = httpbuyer.ProductInfo{ID: 9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Available: true}
-	_, err := f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: "9"}))
+	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Availability: catalogmod.AvailabilityInStock, Visible: true}
+	_, err := f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product9.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: "10"}))
+	_, err = f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product10.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.app.SubscribeRestock(ctx, connect.NewRequest(&pb.SubscribeRestockRequest{ProductId: "9"}))
+	sku9 := uuid.MustParse("0190a000-0000-7000-8000-0000000000a9")
+	f.source.skus[sku9] = httpbuyer.RestockSku{ProductID: product9}
+	_, err = f.app.SubscribeRestock(ctx, connect.NewRequest(&pb.SubscribeRestockRequest{ProductId: product9.String(), SkuId: sku9.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -598,12 +595,12 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 	}
 	for _, item := range favorites.Msg.GetFavorites() {
 		switch item.GetProduct().GetId() {
-		case "9":
+		case product9.String():
 			if !item.GetProduct().GetRestockSubscribed() {
 				t.Fatal("restock missing")
 			}
-		case "10":
-			if !item.GetProduct().GetDeleted() || !proto.Equal(item.GetProduct(), &pb.ProductCard{Id: "10", Deleted: true}) {
+		case product10.String():
+			if !item.GetProduct().GetDeleted() || !proto.Equal(item.GetProduct(), &pb.ProductCard{Id: product10.String(), Deleted: true}) {
 				t.Fatalf("tombstone=%v", item.GetProduct())
 			}
 		default:
@@ -617,10 +614,55 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 	if err := f.module.BeginDeletion(ctx, f.buyerID); err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: "11"}))
+	_, err = f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product11.String()}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "")
 	_, err = f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: "3"}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "")
+}
+
+func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	f.source.stores[3] = openCard(3, "店家")
+	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Visible: true}
+	soldOut := uuid.MustParse("0190a000-0000-7000-8000-0000000000b1")
+	inStock := uuid.MustParse("0190a000-0000-7000-8000-0000000000b2")
+	otherProduct := uuid.MustParse("0190a000-0000-7000-8000-0000000000b3")
+	discontinued := uuid.MustParse("0190a000-0000-7000-8000-0000000000b4")
+	f.source.skus[soldOut] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityOutOfStock}
+	f.source.skus[inStock] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityInStock}
+	f.source.skus[discontinued] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityDiscontinued}
+	f.source.skus[otherProduct] = httpbuyer.RestockSku{ProductID: product10}
+	subscribe := func(productID, skuID uuid.UUID) error {
+		_, err := f.app.SubscribeRestock(ctx, connect.NewRequest(&pb.SubscribeRestockRequest{ProductId: productID.String(), SkuId: skuID.String()}))
+		return err
+	}
+	wantCode(t, subscribe(product9, inStock), connect.CodeFailedPrecondition, "RESTOCK_SKU_IN_STOCK")
+	wantCode(t, subscribe(product9, discontinued), connect.CodeFailedPrecondition, "RESTOCK_PRODUCT_DISCONTINUED")
+	wantCode(t, subscribe(product9, uuid.MustParse("0190a000-0000-7000-8000-0000000000ff")), connect.CodeNotFound, "")
+	wantCode(t, subscribe(product9, otherProduct), connect.CodeNotFound, "")
+	if n := f.rows(t, "SELECT count(*) FROM buyer.restock_subscriptions"); n != 0 {
+		t.Fatalf("rejected subscriptions wrote %d rows", n)
+	}
+	for range 2 {
+		if err := subscribe(product9, soldOut); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := f.rows(t, "SELECT count(*) FROM buyer.restock_subscriptions WHERE sku_id = $1 AND product_id = $2", soldOut, product9); n != 1 {
+		t.Fatalf("subscription rows=%d, want 1", n)
+	}
+	list, err := f.app.ListRestockSubscriptions(ctx, connect.NewRequest(&pb.ListRestockSubscriptionsRequest{}))
+	if err != nil || len(list.Msg.GetRestockSubscriptions()) != 1 || list.Msg.GetRestockSubscriptions()[0].GetSkuId() != soldOut.String() || list.Msg.GetRestockSubscriptions()[0].GetProduct().GetId() != product9.String() || !list.Msg.GetRestockSubscriptions()[0].GetProduct().GetRestockSubscribed() {
+		t.Fatalf("list=%v err=%v", list, err)
+	}
+	if _, err := f.app.UnsubscribeRestock(ctx, connect.NewRequest(&pb.UnsubscribeRestockRequest{SkuId: soldOut.String()})); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.rows(t, "SELECT count(*) FROM buyer.restock_subscriptions"); n != 0 {
+		t.Fatalf("unsubscribe left %d rows", n)
+	}
 }
 
 func TestConnectDeleteAccount(t *testing.T) {
@@ -633,7 +675,6 @@ func TestConnectDeleteAccount(t *testing.T) {
 	if account, err := f.id.Account(context.Background(), f.accountID); err != nil || !account.Deleted {
 		t.Fatalf("account=%+v err=%v", account, err)
 	}
-	// 關閉買家唯一的路徑是 accountdeletion 在刪帳的 transaction 內呼叫 CloseForDeletion（buyer 不訂閱 AccountDeleted）。
 	if ds, err := f.module.BatchDisplay(context.Background(), []int64{f.buyerID}); err != nil || len(ds) != 1 || !ds[0].Deleted {
 		t.Fatalf("帳號刪了、買家沒關：display=%+v err=%v", ds, err)
 	}
@@ -685,10 +726,6 @@ func TestRequiredFieldsAreEnforced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plans, err := f.admin.ListMembershipPlans(ctx, connect.NewRequest(&adminpb.ListMembershipPlansRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
 	cases := []struct {
 		valid func() proto.Message
 		call  func(proto.Message) error
@@ -708,12 +745,6 @@ func TestRequiredFieldsAreEnforced(t *testing.T) {
 			return &pb.UpdateProfileRequest{Profile: &pb.Profile{DisplayName: "暱稱", Etag: profile.Msg.GetProfile().GetEtag()}}
 		}, func(m proto.Message) error {
 			_, e := f.app.UpdateProfile(ctx, connect.NewRequest(m.(*pb.UpdateProfileRequest)))
-			return e
-		}},
-		{func() proto.Message {
-			return &adminpb.UpdateMembershipPlanRequest{MembershipPlan: proto.Clone(plans.Msg.GetMembershipPlans()[0]).(*adminpb.MembershipPlan)}
-		}, func(m proto.Message) error {
-			_, e := f.admin.UpdateMembershipPlan(ctx, connect.NewRequest(m.(*adminpb.UpdateMembershipPlanRequest)))
 			return e
 		}},
 	}
@@ -739,12 +770,11 @@ func TestRequiredFieldsAreEnforced(t *testing.T) {
 			checked++
 		}
 	}
-	if checked != 13 {
-		t.Fatalf("want exactly 13 required fields, got %d", checked)
+	if checked != 12 {
+		t.Fatalf("want exactly 12 required fields, got %d", checked)
 	}
 }
 
-// noDashboardOrders 是這個測試不讀儀表板的訂單時的替身：NewHandler 要求提供儀表板訂單的來源。
 type noDashboardOrders struct{}
 
 func (noDashboardOrders) SalesStats(context.Context, int64, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
@@ -755,7 +785,6 @@ func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderS
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
-// 追蹤的對象以 seller 模組判斷：開了店但還沒通過身分認證的店家不能追蹤，與不存在的店家同一個 not_found（不洩漏哪些店存在）。
 func TestFollowStoreRejectsAStoreThatIsNotPubliclyExposable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -785,7 +814,8 @@ func TestFollowStoreRejectsAStoreThatIsNotPubliclyExposable(t *testing.T) {
 	}
 }
 
-// ReadSecure 實作 media.Media；這些測試不讀機敏資產。
-func (noMedia) ReadSecure(context.Context, string, media.Ref) (media.SecureAsset, error) {
-	return media.SecureAsset{}, errors.New("not used")
+type foundSKUs struct{}
+
+func (foundSKUs) LockForSubscription(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
 }

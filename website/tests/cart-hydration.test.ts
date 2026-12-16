@@ -16,11 +16,11 @@ test("cart keeps browser-only state out of the first client render", async () =>
 	);
 	assert.match(
 		cartClient,
-		/const \[saved, setSaved\] = React\.useState<CartItem\[]>\(\[\]\)/,
+		/const \[saved, setSaved\] = React\.useState<SavedCartItem\[]>\(\[\]\)/,
 	);
 	assert.doesNotMatch(
 		cartClient,
-		/React\.useState<CartItem\[]>\(\(\) => getSavedItems\(\)\)/,
+		/React\.useState<SavedCartItem\[]>\(\(\) => getSavedItems\(\)\)/,
 	);
 	assert.match(cartClient, /await useCartUiStore\.persist\.rehydrate\(\)/);
 	assert.match(cartClient, /setSaved\(getSavedItems\(\)\)/);

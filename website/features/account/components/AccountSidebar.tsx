@@ -8,25 +8,13 @@ import Button from "@/components/ui/Button";
 import AccountMenuIcon from "@/features/account/components/AccountMenuIcon";
 import {
 	BUYER_MENU_GROUPS,
+	buyerMenuLabel,
 	isAccountMenuActive,
 } from "@/features/account/menu";
 import { useAuth } from "@/lib/auth/context";
 import { useZoneIdentity } from "@/lib/auth/zone-identity";
 import { usePathname } from "@/lib/intl/navigation";
 
-/**
- * Persistent left-rail navigation for `/account/*` pages.
- *
- * Mirrors the seller-center sidebar (.seller-sidebar) — same glass card
- * chrome, grouped nav with uppercase eyebrow headings, signature 44px
- * pill items with lift-on-hover. The two surfaces share the visual
- * grammar so users switching between buyer + seller modes feel like
- * they're in the same product family.
- *
- * Menu data comes from `BUYER_MENU_GROUPS` (groups) — same items as the
- * flat `BUYER_MENU_ITEMS` consumed by the navbar dropdown, just bucketed
- * into 購物 / 優惠與會員 / 互動 / 個人設定 sections.
- */
 export default function AccountSidebar() {
 	const pathname = usePathname() ?? "";
 	const { signOut } = useAuth();
@@ -34,6 +22,7 @@ export default function AccountSidebar() {
 	const [signingOut, setSigningOut] = React.useState(false);
 
 	const tCommon = useTranslations("common");
+	const tMenu = useTranslations("account.menu");
 	const displayName = identity.nickname || tCommon("memberFallback");
 	const avatar = identity.avatarKey;
 
@@ -43,7 +32,6 @@ export default function AccountSidebar() {
 		try {
 			await signOut();
 		} catch {
-			// 撤銷失敗＝session 仍有效（signOut 已跳 toast），維持登入畫面。
 			setSigningOut(false);
 		}
 	};
@@ -71,7 +59,6 @@ export default function AccountSidebar() {
 						{displayName}
 					</strong>
 					<small className="text-xs text-foreground-soft dark:text-hk-ink-100/60">
-						{/* TODO(B-189): profile endpoint — phone not on Identity */}
 						{"會員中心"}
 					</small>
 				</div>
@@ -105,7 +92,9 @@ export default function AccountSidebar() {
 									>
 										<AccountMenuIcon name={item.icon} />
 									</span>
-									<span className="flex-1 min-w-0 truncate">{item.label}</span>
+									<span className="flex-1 min-w-0 truncate">
+										{buyerMenuLabel(item, tMenu)}
+									</span>
 								</Link>
 							);
 						})}

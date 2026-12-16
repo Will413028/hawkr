@@ -10,42 +10,24 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"uuid"
 )
 
-const avatarAsset = `-- name: AvatarAsset :one
-SELECT status, avatar_asset_id
-FROM buyer.buyers
-WHERE buyer_id = $1
-`
-
-type AvatarAssetRow struct {
-	Status        string
-	AvatarAssetID *string
-}
-
-// 同步 job 讀的：買家目前的頭像 asset（沒有頭像時是 NULL）。
-func (q *Queries) AvatarAsset(ctx context.Context, buyerID int64) (AvatarAssetRow, error) {
-	row := q.db.QueryRow(ctx, avatarAsset, buyerID)
-	var i AvatarAssetRow
-	err := row.Scan(&i.Status, &i.AvatarAssetID)
-	return i, err
-}
-
 const batchDisplay = `-- name: BatchDisplay :many
-SELECT buyer_id, display_name, avatar, (status = 'CLOSED')::boolean AS deleted
+SELECT buyer_id, display_name, avatar, avatar_asset_id, (status = 'CLOSED')::boolean AS deleted
 FROM buyer.buyers
 WHERE buyer_id = ANY($1::bigint[])
 ORDER BY buyer_id
 `
 
 type BatchDisplayRow struct {
-	BuyerID     int64
-	DisplayName *string
-	Avatar      *string
-	Deleted     bool
+	BuyerID       int64
+	DisplayName   *string
+	Avatar        *string
+	AvatarAssetID *uuid.UUID
+	Deleted       bool
 }
 
-// 回傳原始 nullable 個資與 Deleted；模組對已關閉 stint 隱藏個資。
 func (q *Queries) BatchDisplay(ctx context.Context, dollar_1 []int64) ([]BatchDisplayRow, error) {
 	rows, err := q.db.Query(ctx, batchDisplay, dollar_1)
 	if err != nil {
@@ -59,6 +41,7 @@ func (q *Queries) BatchDisplay(ctx context.Context, dollar_1 []int64) ([]BatchDi
 			&i.BuyerID,
 			&i.DisplayName,
 			&i.Avatar,
+			&i.AvatarAssetID,
 			&i.Deleted,
 		); err != nil {
 			return nil, err
@@ -78,7 +61,6 @@ WHERE buyer_id = ANY($1::bigint[]) AND status <> 'CLOSED' AND pii_cleared_at IS 
 ORDER BY buyer_id
 `
 
-// 批次讀取未關閉且未清除個資的 profile。
 func (q *Queries) BatchProfiles(ctx context.Context, dollar_1 []int64) ([]BuyerBuyer, error) {
 	rows, err := q.db.Query(ctx, batchProfiles, dollar_1)
 	if err != nil {
@@ -123,7 +105,6 @@ WHERE account_id = $1
 ORDER BY buyer_id
 `
 
-// 列出帳號所有歷史與目前 stint。
 func (q *Queries) BuyerIDs(ctx context.Context, accountID int64) ([]int64, error) {
 	rows, err := q.db.Query(ctx, buyerIDs, accountID)
 	if err != nil {
@@ -150,7 +131,6 @@ FROM buyer.buyers
 WHERE buyer_id = $1
 `
 
-// 讀取指定 stint，包含已關閉資料。
 func (q *Queries) ByID(ctx context.Context, buyerID int64) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, byID, buyerID)
 	var i BuyerBuyer
@@ -189,7 +169,6 @@ type CleanupBatchParams struct {
 	Limit     int32
 }
 
-// 按 buyer_id 鎖定已關閉超過保留期限的個資批次。
 func (q *Queries) CleanupBatch(ctx context.Context, arg CleanupBatchParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, cleanupBatch, arg.DeletedAt, arg.Limit)
 	if err != nil {
@@ -231,7 +210,6 @@ type ClearPIIParams struct {
 	PiiClearedAt *time.Time
 }
 
-// 只清理指定 closed stint 的個資。
 func (q *Queries) ClearPII(ctx context.Context, arg ClearPIIParams) error {
 	_, err := q.db.Exec(ctx, clearPII, arg.BuyerID, arg.PiiClearedAt)
 	return err
@@ -251,7 +229,6 @@ type CloseParams struct {
 	DeletedAt *time.Time
 }
 
-// 關閉 stint 並釋放 current 位置。
 func (q *Queries) Close(ctx context.Context, arg CloseParams) error {
 	_, err := q.db.Exec(ctx, close, arg.BuyerID, arg.DeletedAt)
 	return err
@@ -269,7 +246,6 @@ type CreateBuyerParams struct {
 	CreatedAt   time.Time
 }
 
-// 建帳時建立帳號唯一的買家；同一帳號再建立違反 buyers_account，視為不變量被破壞。
 func (q *Queries) CreateBuyer(ctx context.Context, arg CreateBuyerParams) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, createBuyer, arg.AccountID, arg.DisplayName, arg.CreatedAt)
 	var i BuyerBuyer
@@ -300,7 +276,6 @@ FROM buyer.buyers
 WHERE account_id = $1 AND status <> 'CLOSED'
 `
 
-// 讀取帳號目前存活的買家 stint。
 func (q *Queries) Current(ctx context.Context, accountID int64) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, current, accountID)
 	var i BuyerBuyer
@@ -338,16 +313,84 @@ func (q *Queries) CurrentBuyerID(ctx context.Context, accountID int64) (int64, e
 	return buyer_id, err
 }
 
+const listLiveAccounts = `-- name: ListLiveAccounts :many
+SELECT buyer_id, account_id
+FROM buyer.buyers
+WHERE status <> 'CLOSED' AND buyer_id > $1
+ORDER BY buyer_id
+LIMIT $2
+`
+
+type ListLiveAccountsParams struct {
+	AfterBuyerID int64
+	PageSize     int32
+}
+
+type ListLiveAccountsRow struct {
+	BuyerID   int64
+	AccountID int64
+}
+
+func (q *Queries) ListLiveAccounts(ctx context.Context, arg ListLiveAccountsParams) ([]ListLiveAccountsRow, error) {
+	rows, err := q.db.Query(ctx, listLiveAccounts, arg.AfterBuyerID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveAccountsRow{}
+	for rows.Next() {
+		var i ListLiveAccountsRow
+		if err := rows.Scan(&i.BuyerID, &i.AccountID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockBuyer = `-- name: LockBuyer :one
+SELECT buyer_id, account_id, status, version, display_name, phone, gender, avatar, avatar_asset_id, birth_date, city, job, created_at, updated_at, deleted_at, pii_cleared_at
+FROM buyer.buyers
+WHERE buyer_id = $1
+FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockBuyer(ctx context.Context, buyerID int64) (BuyerBuyer, error) {
+	row := q.db.QueryRow(ctx, lockBuyer, buyerID)
+	var i BuyerBuyer
+	err := row.Scan(
+		&i.BuyerID,
+		&i.AccountID,
+		&i.Status,
+		&i.Version,
+		&i.DisplayName,
+		&i.Phone,
+		&i.Gender,
+		&i.Avatar,
+		&i.AvatarAssetID,
+		&i.BirthDate,
+		&i.City,
+		&i.Job,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.PiiClearedAt,
+	)
+	return i, err
+}
+
+const lockBuyerForTransition = `-- name: LockBuyerForTransition :one
 SELECT buyer_id, account_id, status, version, display_name, phone, gender, avatar, avatar_asset_id, birth_date, city, job, created_at, updated_at, deleted_at, pii_cleared_at
 FROM buyer.buyers
 WHERE buyer_id = $1
 FOR UPDATE
 `
 
-// 鎖定指定 stint，序列化其業務寫入。
-func (q *Queries) LockBuyer(ctx context.Context, buyerID int64) (BuyerBuyer, error) {
-	row := q.db.QueryRow(ctx, lockBuyer, buyerID)
+func (q *Queries) LockBuyerForTransition(ctx context.Context, buyerID int64) (BuyerBuyer, error) {
+	row := q.db.QueryRow(ctx, lockBuyerForTransition, buyerID)
 	var i BuyerBuyer
 	err := row.Scan(
 		&i.BuyerID,
@@ -374,10 +417,9 @@ const lockBuyerShared = `-- name: LockBuyerShared :one
 SELECT buyer_id, account_id, status, version, display_name, phone, gender, avatar, avatar_asset_id, birth_date, city, job, created_at, updated_at, deleted_at, pii_cleared_at
 FROM buyer.buyers
 WHERE buyer_id = $1
-FOR SHARE
+FOR KEY SHARE
 `
 
-// 以共享鎖讀取指定 stint：與 BeginDeletion 的 FOR UPDATE 互斥，與別的共享鎖不互斥。其他模組的買家寫入用它與刪帳序列化。
 func (q *Queries) LockBuyerShared(ctx context.Context, buyerID int64) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, lockBuyerShared, buyerID)
 	var i BuyerBuyer
@@ -402,6 +444,25 @@ func (q *Queries) LockBuyerShared(ctx context.Context, buyerID int64) (BuyerBuye
 	return i, err
 }
 
+const lockBuyerSharedByAccount = `-- name: LockBuyerSharedByAccount :one
+SELECT status, pii_cleared_at
+FROM buyer.buyers
+WHERE account_id = $1
+FOR KEY SHARE
+`
+
+type LockBuyerSharedByAccountRow struct {
+	Status       string
+	PiiClearedAt *time.Time
+}
+
+func (q *Queries) LockBuyerSharedByAccount(ctx context.Context, accountID int64) (LockBuyerSharedByAccountRow, error) {
+	row := q.db.QueryRow(ctx, lockBuyerSharedByAccount, accountID)
+	var i LockBuyerSharedByAccountRow
+	err := row.Scan(&i.Status, &i.PiiClearedAt)
+	return i, err
+}
+
 const pending = `-- name: Pending :exec
 UPDATE buyer.buyers
 SET status = 'PENDING_DELETION',
@@ -415,7 +476,6 @@ type PendingParams struct {
 	UpdatedAt time.Time
 }
 
-// 將買家標記為等待訂單結束。
 func (q *Queries) Pending(ctx context.Context, arg PendingParams) error {
 	_, err := q.db.Exec(ctx, pending, arg.BuyerID, arg.UpdatedAt)
 	return err
@@ -433,7 +493,6 @@ type PrincipalsRow struct {
 	AccountID int64
 }
 
-// 只解析存活的 stint；未回傳的 ID 由呼叫方列為 unresolved。
 func (q *Queries) Principals(ctx context.Context, dollar_1 []int64) ([]PrincipalsRow, error) {
 	rows, err := q.db.Query(ctx, principals, dollar_1)
 	if err != nil {
@@ -460,7 +519,6 @@ FROM buyer.buyers
 WHERE status <> 'CLOSED'
 `
 
-// 計算目前存活的買家數量。
 func (q *Queries) Stats(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, stats)
 	var count int64
@@ -480,13 +538,12 @@ RETURNING buyer_id, account_id, status, version, display_name, phone, gender, av
 
 type UpdateAvatarParams struct {
 	Avatar        *string
-	AvatarAssetID *string
+	AvatarAssetID *uuid.UUID
 	UpdatedAt     time.Time
 	BuyerID       int64
 	Version       int64
 }
 
-// 寫入已轉正的頭像 object key。
 func (q *Queries) UpdateAvatar(ctx context.Context, arg UpdateAvatarParams) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, updateAvatar,
 		arg.Avatar,
@@ -543,7 +600,6 @@ type UpdateProfileParams struct {
 	Version     int64
 }
 
-// 寫入已在列鎖內合併的 profile 欄位。
 func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, updateProfile,
 		arg.BuyerID,

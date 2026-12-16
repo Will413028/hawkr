@@ -8,10 +8,8 @@ import {
 	type SellerShareSource,
 } from "../lib/seller/share-card";
 
-// The prod flavor requires the browser API base on the web origin; a relative base is.
 process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
 
-// The prod flavor requires its own web origin (NEXT_PUBLIC_WEB_ORIGIN); these cases describe a deployment at this one.
 process.env.NEXT_PUBLIC_WEB_ORIGIN = "https://example.com";
 
 function source(path: string): string {
@@ -104,10 +102,6 @@ test("profile save expires both public seller cache identities", () => {
 	assert.match(action, /revalidateTag\(sellerTag\(id\), \{ expire: 0 \}\)/);
 });
 
-/**
- * 「已認證」與細分狀態各有一個來源（`GetMyStore.capabilities` 的 `PUBLIC_LISTING`、`GetMyKYC.flow`），閘門只讀這兩個：
- * 送出的回應（最新的申請）必須落在閘門讀的那個 query，不是店家資料。
- */
 test("the submitted application lands on the KYC query the gate reads", () => {
 	const hooks = source("../lib/hooks/useSellerSelf.ts");
 	assert.match(

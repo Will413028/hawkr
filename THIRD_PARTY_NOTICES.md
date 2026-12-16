@@ -30,14 +30,6 @@ New third-party assets are added to the matching section (or a new section) in t
 - Files: `website/lib/fonts/files/zen-maru-gothic-latin-400.woff2`, `-500.woff2`, `-700.woff2` and `-900.woff2` in the same directory.
 - Modification: none by this repository; the files are the Latin-subset WOFF2 that Google Fonts serves. How they are fetched is documented in `website/lib/fonts/README.md`.
 
-### Noto Sans TC (test fixture subset)
-
-- Upstream: [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk) (Noto Sans CJK TC, derived from Adobe Source Han Sans), version 2.004.
-- License: SIL Open Font License 1.1 (OFL-1.1) per the upstream project; the file's name table has no license entries (no name ID 13 or 14). License text: [`backend/services/invoice-service/internal/domain/testdata/OFL-1.1-NotoSansTC.txt`](backend/services/invoice-service/internal/domain/testdata/OFL-1.1-NotoSansTC.txt).
-- Copyright (per the file's name ID 0): (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
-- Files: `backend/services/invoice-service/internal/domain/testdata/NotoSansTC-subset.ttf`.
-- Modification: a subset used as a test fixture. Its family name is "Noto Sans TC" and does not contain the reserved font name 'Source'.
-
 ## Brand artwork
 
 ### Nunito (wordmark outlines)
@@ -50,7 +42,7 @@ New third-party assets are added to the matching section (or a new section) in t
 
 ### Material Symbols (SVG paths)
 
-- Upstream: [marella/material-symbols](https://github.com/marella/material-symbols) (`@material-symbols/svg-400`, the SVG distribution of Google's Material Symbols), version 0.48.1.
+- Upstream: [marella/material-symbols](https://github.com/marella/material-symbols) (`@material-symbols/svg-400`, the SVG distribution of Google's Material Symbols), version 0.48.2.
 - License: Apache License 2.0. License text: [`packages/hawkr-icons-ts/LICENSE`](packages/hawkr-icons-ts/LICENSE).
 - Files: `packages/hawkr-icons-ts/src/material-symbols.gen.ts`, used by `website` and `admin` through `@hawkr/icons`.
 - Modification: only the icons listed in `packages/hawkr-icons-ts/src/names.ts` are taken, and only their path data (outlined and filled variants); the generator is `packages/hawkr-icons-ts/tools/gen.ts`.

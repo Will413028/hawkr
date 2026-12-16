@@ -19,9 +19,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** listStoreOrderStats 的口徑與分頁：成立訂單的狀態集合與營收排名同一組（時間窗在 SQL，見 ListStoreOrderStatsIT），多取一筆判斷下一頁。 */
 class OrderServiceStoreOrderStatsTest {
-
     private static StoreOrderStatsResult row(long storeId) {
         StoreOrderStatsResult r = new StoreOrderStatsResult();
         r.setStoreId(storeId);

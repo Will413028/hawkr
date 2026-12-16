@@ -4,7 +4,7 @@ Copy this into a new service's `db/queries/<name>_outbox.sql`, replacing
 `<table>` and `<Table>` (PascalCase for generated Go names) throughout. This
 is a template to copy, not shared code — sqlc compiles each service's SQL
 independently, and the claim predicate legitimately varies per service (see
-docs/開發規範/多副本排程搶佔規範.md rule ⑦: the predicate must be
+docs/dev-guidelines/multi-replica-scheduling-preemption-guidelines.md rule ⑦: the predicate must be
 non-PK and must mirror each table's own candidate query).
 
 ```sql
@@ -92,18 +92,16 @@ without the alias, even though plain Postgres resolves them fine unaliased.
    effect, and `outbox.Hooks[T]` for audit/metric side effects, then
    `outbox.New[T](repo, process, cfg, hooks)`.
 4. Scheduler: `outbox.NewScheduler(interval, worker.RunOnce, onPanic, onError)`,
-   wired into `fx.Lifecycle` the same way as invoice-service's
-   `internal/worker/di.go`.
+   wired into `fx.Lifecycle`.
 5. Monitoring: `outbox.NewMetrics("<name>")` as an `fx.Provide`'d singleton
    shared between the Worker's `Hooks.OnTerminalFailed` and a second
-   `Scheduler` that calls `Metrics.Refresh` + `outbox.CleanupDone` — see
-   `services/invoice-service/internal/worker/di.go`.
+   `Scheduler` that calls `Metrics.Refresh` + `outbox.CleanupDone`.
 
 ## Sizing Config
 
 `ClaimLease` must exceed the worst-case time to process one row (side effect
 + any downstream RPC timeouts) — see
-`docs/開發規範/多副本排程搶佔規範.md §三`. `MaxAttempts`/`BaseBackoff`/
+`docs/dev-guidelines/multi-replica-scheduling-preemption-guidelines.md §三`. `MaxAttempts`/`BaseBackoff`/
 `MaxBackoff`/`FetchBatch` are workload judgment calls, not derived from a
 formula; a low-volume outbox can start with `MaxAttempts=5`,
 `BaseBackoff=1min`, `MaxBackoff=1hr`, `FetchBatch=50` as a reasonable

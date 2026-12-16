@@ -9,11 +9,11 @@ import manifest from "../src/enum-manifest.gen.json";
 import { createUiText, formatUiMessage, type Translate } from "../src/format";
 import {
 	commonUnknown,
-	sellerKYCFlowStatusAction,
 	sellerMeasureKind,
 	sellerMeasureRejectionCooldownWarning,
 	sellerMeasureState,
 	sellerMeasureTitleRisk,
+	sellerOnboardingActionButton,
 } from "../src/keys.gen";
 import type { UiMessage } from "../src/message";
 import en from "../src/messages/en.gen.json";
@@ -32,7 +32,7 @@ function translator(locale: "zh-TW" | "en"): Translate {
 }
 
 const zh = createUiText(translator("zh-TW"));
-/** 名詞一定有值的位置（測試裡已知的值）：沒有就是測試寫錯。 */
+
 const zhOf = (m: UiMessage | undefined): string => {
 	if (m === undefined) throw new Error("應該有文字");
 	return zh(m);
@@ -64,7 +64,6 @@ describe("建構函式", () => {
 		expect(zhOf(sellerMeasureState(2, { kind: MeasureKind.UNSPECIFIED }))).toBe(
 			"生效中",
 		);
-		// 「停權中」只由 SUSPENSION 選出；內容下架的狀態是 ISSUED，萬一是 ACTIVE 也不能顯示成停權中。
 		expect(
 			zhOf(sellerMeasureState(2, { kind: MeasureKind.CONTENT_TAKEDOWN })),
 		).toBe("生效中");
@@ -89,11 +88,11 @@ describe("建構函式", () => {
 	});
 
 	it("變體：omit 的值回 undefined", () => {
-		const approved = 10;
-		expect(sellerKYCFlowStatusAction(approved)).toBeUndefined();
-		expect(sellerKYCFlowStatusAction(0)).toBeUndefined();
-		expect(sellerKYCFlowStatusAction(3)).toEqual({
-			key: "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_SUBMITTED",
+		const none = 1;
+		expect(sellerOnboardingActionButton(none)).toBeUndefined();
+		expect(sellerOnboardingActionButton(0)).toBeUndefined();
+		expect(sellerOnboardingActionButton(5)).toEqual({
+			key: "seller.OnboardingAction.button.ONBOARDING_ACTION_CONTACT_SUPPORT",
 		});
 	});
 
@@ -142,7 +141,6 @@ describe("格式化", () => {
 			expect(typeof value, key).toBe("string");
 			expect((value as string).length, key).toBeGreaterThan(0);
 		}
-		// 還沒有英文的 key 用 zh-TW 的文字；之後補了英文，這一行仍成立（取得非空文字）。
 		const eng = createUiText(translator("en"));
 		expect(
 			eng(sellerMeasureKind(MeasureKind.TERMINATION) ?? commonUnknown()),
@@ -150,13 +148,13 @@ describe("格式化", () => {
 	});
 
 	it("messages 是預設受眾：沒有 staff 專有的文字，也沒有 staff 專有的 key", () => {
-		const flow = (
-			zhTW as unknown as { seller: { KYCFlowStatus: Record<string, string> } }
-		).seller.KYCFlowStatus;
-		expect(flow.KYC_FLOW_STATUS_SUBMITTED).toBe("平台審核中");
-		expect(
-			formatStaff({ key: "seller.KYCFlowStatus.KYC_FLOW_STATUS_SUBMITTED" }),
-		).toBe("待審核");
+		const status = (
+			zhTW as unknown as { seller: { KYCStatus: Record<string, string> } }
+		).seller.KYCStatus;
+		expect(status.KYC_STATUS_SUBMITTED).toBe("審核中");
+		expect(formatStaff({ key: "seller.KYCStatus.KYC_STATUS_SUBMITTED" })).toBe(
+			"待審核",
+		);
 		const text = JSON.stringify(zhTW);
 		expect(text).not.toContain("待審核");
 		expect(text).not.toContain("申覆待裁定");
@@ -187,10 +185,28 @@ describe("manifest", () => {
 			serverOwned: true,
 		});
 		expect(
+			byName.get("hawkr.admin.catalog.v1alpha1.CollectionKind"),
+		).toMatchObject({
+			inCatalog: true,
+			serverOwned: false,
+		});
+		expect(byName.get("hawkr.discovery.v1alpha1.HomeBlockKind")).toMatchObject({
+			inCatalog: true,
+			serverOwned: false,
+		});
+		expect(byName.get("hawkr.catalog.v1alpha1.ProductSort")).toMatchObject({
+			inCatalog: true,
+			serverOwned: false,
+		});
+		expect(byName.get("hawkr.catalog.v1alpha1.HashtagMatch")).toMatchObject({
+			inCatalog: true,
+			serverOwned: false,
+		});
+		expect(
 			byName.get("hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason"),
 		).toMatchObject({
 			serverOwned: true,
 		});
-		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(18);
+		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(70);
 	});
 });

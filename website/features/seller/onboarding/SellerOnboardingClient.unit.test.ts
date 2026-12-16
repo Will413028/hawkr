@@ -81,11 +81,10 @@ vi.mock("@/lib/navigation/document-location", () => ({
 vi.mock("@/lib/navigation/use-observed-router", () => ({
 	useObservedRouter: () => mocks.router,
 }));
-vi.mock("@/features/legal/documents/sellerAgreements.gen", () => ({
+vi.mock("@/lib/seller/agreements.gen", () => ({
 	SELLER_AGREEMENTS: {
 		SELLER_TERMS: { version: "2031-01-02", url: "/served-seller-terms" },
 		KYC_PRIVACY_NOTICE: { version: "2031-01-03", url: "/served-notice" },
-		PAYUNI_TERMS: { version: "2031-01-04", url: "https://example.com/p" },
 	},
 }));
 vi.mock("@/lib/seller/repo", () => ({
@@ -565,17 +564,20 @@ describe("開店入口讀 GetMyStoreOpening（送出前）", () => {
 			[unavailable(SO.SUSPENDED)],
 		],
 		["空原因", []],
-	])("can_apply_store 為 false 但原因是%s：仍停用送出、不顯示文字、ApplyStore 不被呼叫", async (_name, unavailabilities) => {
-		blocked(...unavailabilities);
-		const { container } = render(React.createElement(SellerOnboardingClient));
-		fillStore();
-		await acceptTerms();
-		await waitFor(() => expect(mocks.opening).toHaveBeenCalled());
-		await waitFor(() => expect(createButton().disabled).toBe(true));
-		expect(screen.queryByRole("alert")).toBeNull();
-		submitForm(container);
-		expect(mocks.apply).not.toHaveBeenCalled();
-	});
+	])(
+		"can_apply_store 為 false 但原因是%s：仍停用送出、不顯示文字、ApplyStore 不被呼叫",
+		async (_name, unavailabilities) => {
+			blocked(...unavailabilities);
+			const { container } = render(React.createElement(SellerOnboardingClient));
+			fillStore();
+			await acceptTerms();
+			await waitFor(() => expect(mocks.opening).toHaveBeenCalled());
+			await waitFor(() => expect(createButton().disabled).toBe(true));
+			expect(screen.queryByRole("alert")).toBeNull();
+			submitForm(container);
+			expect(mocks.apply).not.toHaveBeenCalled();
+		},
+	);
 
 	it("不認得的原因但有伺服器句子：顯示句子、不給措施與申覆連結", async () => {
 		blocked(unavailable(999, "伺服器新增的原因句"));
@@ -672,7 +674,6 @@ it("已經有店家（走更新）：不顯示勾選框，也不需要勾選就�
 			onboardingCompleted: false,
 		},
 	});
-	// 即使伺服器對「再開一間店」回 STORE_EXISTS，有店家時也不查、不擋。
 	mocks.opening.mockImplementation(async () => ({
 		canApplyStore: false,
 		unavailabilities: [

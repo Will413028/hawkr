@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 訂單生命週期狀態
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/開發規範/Java 微服務開發規範.md §6）。
- */
 public enum OrderStatus implements CodeMeta {
 
     PENDING_PAYMENT("PENDING_PAYMENT", "0", "待付款", "庫存已扣減，等待支付事件"),
@@ -20,7 +13,7 @@ public enum OrderStatus implements CodeMeta {
     SHIPPING_ABNORMAL("SHIPPING_ABNORMAL", "35", "物流異常", "物流異常，admin 端處理"),
     DELIVERED("DELIVERED", "40", "已送達", "消費者已取貨，等待確認收貨，可申請售後"),
     COMPLETED("COMPLETED", "50", "已完成（終態）", "買家確認收貨 → 自動撥款，不可再發起售後"),
-    DELIVERY_FAILED_NO_REFUND("DELIVERY_FAILED_NO_REFUND", "54", "配送失敗未退款（終態）", "🔴 **配送未成功、不向買家退款的財務結案終態，不可逆**。唯一入邊 ＝ `SHIPPING_ABNORMAL(35) → 54`，唯一驅動者 ＝ `fulfillment.responsibility.finalized` 且 `responsibilityCause = BUYER_CAUSED`（履約責任判定已 financially final）。與 `50` 同屬撥款結案 band ⇒ payout eligible。**無出邊**：不得新增 54→70／54→80／任何 post-54 的 refund reversal。⚠️ 取 `54` 而非 `55` 是因為 `ShippingStatus` 已用 `55 = SELLER_NOT_PICKED`（責任方相反），見 03 §2.1"),
+    DELIVERY_FAILED_NO_REFUND("DELIVERY_FAILED_NO_REFUND", "54", "配送失敗未退款（終態）", "🔴 **配送未成功、不向買家退款的財務結案終態，不可逆**。唯一入邊 ＝ `SHIPPING_ABNORMAL(35) → 54`，唯一驅動者 ＝ `fulfillment.responsibility.finalized` 且 `responsibilityCause = BUYER_CAUSED`（履約責任判定已 financially final）。與 `50` 同屬撥款結案 band ⇒ payout eligible。**無出邊**：不得新增 54→70／54→80／任何 post-54 的 refund reversal。⚠️ `54` 與 `55` 的號碼須避開，見 03 §2.1"),
     PARTIALLY_REFUNDED("PARTIALLY_REFUNDED", "60", "部分退款", "已完成訂單的部分退款終態；唯一進入轉移 = 50→60。進行中訂單（10~40）的部分退款不改狀態，僅累加 `orders.refund_total_amount`（03 §5.7.1）"),
     FULLY_REFUNDED("FULLY_REFUNDED", "70", "全額退款（終態）", "全部商品已退款"),
     CANCELLED("CANCELLED", "80", "已取消（終態）", "未付/手動/超時取消");

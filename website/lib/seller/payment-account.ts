@@ -1,0 +1,130 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import {
+	EmbeddedOnboardingRuntime,
+	PaymentAccountStatus,
+} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import {
+	type GetMyOnboardingResponse,
+	OnboardingReturnDestination,
+	type PaymentAccount,
+} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import {
+	paymentPaymentAccountStatus,
+	sellerPaymentAccountPayoutsInactiveNote,
+} from "@hawkr/ui-text/keys";
+import { sellerAppClient } from "../connect/seller";
+import { optionalText, type UiText } from "../i18n/ui-text";
+import {
+	paymentAccountCompleted,
+	paymentAccountTask,
+} from "./onboarding-summary";
+import type { StatusBannerTone } from "./status-tone";
+
+type SellerClient = ReturnType<typeof sellerAppClient>;
+
+export async function fetchMyPaymentAccount(
+	client: () => SellerClient = sellerAppClient,
+): Promise<PaymentAccount | null> {
+	try {
+		const res = await client().getMyPaymentAccount({});
+		return res.account ?? null;
+	} catch (e) {
+		if (ConnectError.from(e).code === Code.NotFound) return null;
+		throw e;
+	}
+}
+
+export type OnboardingSession =
+	| { kind: "hosted"; url: string }
+	| {
+			kind: "embedded";
+			provider: "stripe";
+			clientSecret: string;
+			publishableKey: string;
+	  };
+
+export async function createPaymentOnboardingSession(
+	client: () => SellerClient = sellerAppClient,
+): Promise<OnboardingSession> {
+	const res = await client().createPaymentOnboardingSession({
+		destination: OnboardingReturnDestination.WEBSITE_CERTIFICATION,
+		embeddedRuntimes: [EmbeddedOnboardingRuntime.STRIPE_CONNECT_JS],
+	});
+	const session = res.session;
+	switch (session.case) {
+		case "hosted":
+			if (!session.value.url) throw new Error("開通連結為空");
+			return { kind: "hosted", url: session.value.url };
+		case "embedded": {
+			const provider = session.value.provider;
+			if (provider.case !== "stripe") throw new Error("不認得的金流商");
+			if (!provider.value.clientSecret) {
+				throw new Error("開通 client secret 為空");
+			}
+			if (!provider.value.publishableKey) {
+				throw new Error("開通的公開金鑰為空");
+			}
+			return {
+				kind: "embedded",
+				provider: "stripe",
+				clientSecret: provider.value.clientSecret,
+				publishableKey: provider.value.publishableKey,
+			};
+		}
+		default:
+			throw new Error("不認得的開通 session");
+	}
+}
+
+export function paymentAccountTone(
+	status: PaymentAccountStatus,
+): StatusBannerTone | undefined {
+	switch (status) {
+		case PaymentAccountStatus.NOT_CREATED:
+		case PaymentAccountStatus.UNDER_REVIEW:
+			return "info";
+		case PaymentAccountStatus.ACTION_REQUIRED:
+			return "warning";
+		case PaymentAccountStatus.ENABLED:
+			return "success";
+		case PaymentAccountStatus.DISABLED:
+			return "danger";
+		default:
+			return undefined;
+	}
+}
+
+export interface PaymentAccountCopy {
+	badge: string | undefined;
+
+	payoutsNote: string | undefined;
+}
+
+export function paymentAccountCopy(
+	ut: UiText,
+	account: PaymentAccount,
+): PaymentAccountCopy {
+	return {
+		badge: optionalText(ut, paymentPaymentAccountStatus(account.status)),
+		payoutsNote:
+			account.status === PaymentAccountStatus.ENABLED && !account.payoutsActive
+				? ut(sellerPaymentAccountPayoutsInactiveNote())
+				: undefined,
+	};
+}
+
+export function paymentBannerCopy(
+	ut: UiText,
+	account: PaymentAccount | null | undefined,
+	onboarding: GetMyOnboardingResponse | null | undefined,
+): (PaymentAccountCopy & { description: string }) | null {
+	if (!account || !onboarding || paymentAccountCompleted(onboarding)) {
+		return null;
+	}
+	return {
+		...paymentAccountCopy(ut, account),
+		description: paymentAccountTask(onboarding)?.status?.message ?? "",
+	};
+}
+
+export const CONTACT_HREF = "/contact";

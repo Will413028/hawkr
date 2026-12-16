@@ -9,743 +9,962 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// ActionUnavailableAppealPending 是後台員工受眾的模組句子 action_unavailable.appeal_pending（只有 zh-TW）。
 func ActionUnavailableAppealPending() uitext.Message {
 	return uitext.Message{Text: "申覆待裁定，請先裁定", Locale: uitext.ZhTW}
 }
 
-// ActionUnavailableContentTakedownRevokeOnly 是後台員工受眾的模組句子 action_unavailable.content_takedown_revoke_only（只有 zh-TW）。
 func ActionUnavailableContentTakedownRevokeOnly() uitext.Message {
 	return uitext.Message{Text: "內容下架沒有結束時間，要讓內容恢復請撤銷措施，或接受賣家的申覆", Locale: uitext.ZhTW}
 }
 
-// ActionUnavailableKindHasNoEndTime 是後台員工受眾的模組句子 action_unavailable.kind_has_no_end_time（只有 zh-TW）。
 func ActionUnavailableKindHasNoEndTime() uitext.Message {
 	return uitext.Message{Text: "警告沒有結束時間", Locale: uitext.ZhTW}
 }
 
-// ActionUnavailableNotActive 是後台員工受眾的模組句子 action_unavailable.not_active（只有 zh-TW）。
 func ActionUnavailableNotActive() uitext.Message {
 	return uitext.Message{Text: "這筆措施不在生效中", Locale: uitext.ZhTW}
 }
 
-// ActionUnavailableRemediationPending 是後台員工受眾的模組句子 action_unavailable.remediation_pending（只有 zh-TW）。
 func ActionUnavailableRemediationPending() uitext.Message {
 	return uitext.Message{Text: "這筆措施有待處理的解除請求，請先裁定", Locale: uitext.ZhTW}
 }
 
-// ActionUnavailableRequestPendingFrozenExtend 是後台員工受眾的模組句子 action_unavailable.request_pending_frozen_extend（只有 zh-TW）。
 func ActionUnavailableRequestPendingFrozenExtend() uitext.Message {
 	return uitext.Message{Text: "賣家提出過申覆，或有待處理的解除請求，結束時間不能再延長", Locale: uitext.ZhTW}
 }
 
-// ActionUnavailableRequestPendingFrozenUpdateStatement 是後台員工受眾的模組句子 action_unavailable.request_pending_frozen_update_statement（只有 zh-TW）。
 func ActionUnavailableRequestPendingFrozenUpdateStatement() uitext.Message {
 	return uitext.Message{Text: "賣家提出過申覆，或有待處理的解除請求，給賣家的理由不能再改", Locale: uitext.ZhTW}
 }
 
-// ActionUnavailableRevoked 是後台員工受眾的模組句子 action_unavailable.revoked（只有 zh-TW）。
 func ActionUnavailableRevoked() uitext.Message {
 	return uitext.Message{Text: "這筆措施已撤銷", Locale: uitext.ZhTW}
 }
 
-// ActionUnavailableTerminationRecreate 是後台員工受眾的模組句子 action_unavailable.termination_recreate（只有 zh-TW）。
 func ActionUnavailableTerminationRecreate() uitext.Message {
 	return uitext.Message{Text: "終止合作要改期間，請撤銷後重建", Locale: uitext.ZhTW}
 }
 
-// ActionUnavailableViolationBasis 是後台員工受眾的模組句子 action_unavailable.violation_basis（只有 zh-TW）。
 func ActionUnavailableViolationBasis() uitext.Message {
 	return uitext.Message{Text: "因違規處分停權；違規認定只供查閱，撤銷要對這個措施進行。", Locale: uitext.ZhTW}
 }
 
-// AppealUnavailableAlreadyAppealed 是模組句子 appeal.unavailable.already_appealed；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AppealUnavailableAlreadyAppealed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This action has already been appealed. Each action can be appealed only once.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這筆措施已提出過申覆，每筆措施只能申覆一次", Locale: uitext.ZhTW}
 }
 
-// AppealUnavailableRequestPending 是模組句子 appeal.unavailable.request_pending；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AppealUnavailableRequestPending(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This action has a request to lift that is still pending. You can appeal after it is reviewed.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這筆措施有待處理的解除請求，審核完成後才能申覆", Locale: uitext.ZhTW}
 }
 
-// AppealUnavailableRevoked 是模組句子 appeal.unavailable.revoked；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AppealUnavailableRevoked(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This action has been revoked, so there is nothing to appeal.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這筆措施已撤銷，不需要申覆", Locale: uitext.ZhTW}
 }
 
-// AppealUnavailableWindowEnded 是模組句子 appeal.unavailable.window_ended；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func AppealUnavailableWindowEnded(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The appeal period for this termination has ended.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "終止合作的申覆期限已過", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderAccountNotFound 是後台員工受眾的模組句子 authority_order.account_not_found（只有 zh-TW）。
 func AuthorityOrderAccountNotFound() uitext.Message {
 	return uitext.Message{Text: "找不到這個帳號。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderAgencyLength 是後台員工受眾的模組句子 authority_order.agency_length（只有 zh-TW）。
 func AuthorityOrderAgencyLength() uitext.Message {
 	return uitext.Message{Text: "機關名稱必須是 1 到 100 字。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderDocumentNoLength 是後台員工受眾的模組句子 authority_order.document_no_length（只有 zh-TW）。
 func AuthorityOrderDocumentNoLength() uitext.Message {
 	return uitext.Message{Text: "文號必須是 1 到 100 字。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderDueRange 是後台員工受眾的模組句子 authority_order.due_range（只有 zh-TW）。
 func AuthorityOrderDueRange() uitext.Message {
 	return uitext.Message{Text: "期限要在收文後 1 小時到 30 天之間。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderHoldNotLater 是後台員工受眾的模組句子 authority_order.hold_not_later（只有 zh-TW）。
 func AuthorityOrderHoldNotLater() uitext.Message {
 	return uitext.Message{Text: "新的保存期限必須晚於目前的保存期限。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderHoldReasonLength 是後台員工受眾的模組句子 authority_order.hold_reason_length（只有 zh-TW）。
 func AuthorityOrderHoldReasonLength() uitext.Message {
 	return uitext.Message{Text: "延長的原因必須是 1 到 2000 字。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderKindRequired 是後台員工受眾的模組句子 authority_order.kind_required（只有 zh-TW）。
 func AuthorityOrderKindRequired() uitext.Message {
 	return uitext.Message{Text: "請選擇來函的種類。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderMeasureIsNoticeInvalid 是後台員工受眾的模組句子 authority_order.measure_is_notice_invalid（只有 zh-TW）。
 func AuthorityOrderMeasureIsNoticeInvalid() uitext.Message {
 	return uitext.Message{Text: "只有暫停帳號或限制商品的來函、而且已建立措施時，才能選「由措施告知」。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderNoticeNotWithheld 是後台員工受眾的模組句子 authority_order.notice_not_withheld（只有 zh-TW）。
 func AuthorityOrderNoticeNotWithheld() uitext.Message {
 	return uitext.Message{Text: "這個對象不是暫不告知的狀態，不能再記下告知。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderNoticeNoteLength 是後台員工受眾的模組句子 authority_order.notice_note_length（只有 zh-TW）。
 func AuthorityOrderNoticeNoteLength() uitext.Message {
 	return uitext.Message{Text: "告知的說明最多 2000 字。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderNotifyTimeRange 是後台員工受眾的模組句子 authority_order.notify_time_range（只有 zh-TW）。
 func AuthorityOrderNotifyTimeRange() uitext.Message {
 	return uitext.Message{Text: "告知的時間不能早於收文，也不能晚於現在。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderProductsCount 是後台員工受眾的模組句子 authority_order.products_count（只有 zh-TW）。
+func AuthorityOrderProductIdInvalid() uitext.Message {
+	return uitext.Message{Text: "商品 ID 必須是有效的 UUID。", Locale: uitext.ZhTW}
+}
+
 func AuthorityOrderProductsCount() uitext.Message {
 	return uitext.Message{Text: "每個對象的商品最多 50 個。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderProvideTimeNotDataRequest 是後台員工受眾的模組句子 authority_order.provide_time_not_data_request（只有 zh-TW）。
 func AuthorityOrderProvideTimeNotDataRequest() uitext.Message {
 	return uitext.Message{Text: "只有調取資料的來函可以填寫提供資料的時間。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderProvideTimeRange 是後台員工受眾的模組句子 authority_order.provide_time_range（只有 zh-TW）。
 func AuthorityOrderProvideTimeRange() uitext.Message {
 	return uitext.Message{Text: "提供資料的時間不能早於收文，也不能晚於現在。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderReceiveTimeRange 是後台員工受眾的模組句子 authority_order.receive_time_range（只有 zh-TW）。
 func AuthorityOrderReceiveTimeRange() uitext.Message {
 	return uitext.Message{Text: "收文時間不能晚於現在，也不能早於 1 年前。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderRecheckDateRequired 是後台員工受眾的模組句子 authority_order.recheck_date_required（只有 zh-TW）。
 func AuthorityOrderRecheckDateRequired() uitext.Message {
 	return uitext.Message{Text: "暫不告知時，請填寫向機關確認的日期。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderResolutionLength 是後台員工受眾的模組句子 authority_order.resolution_length（只有 zh-TW）。
 func AuthorityOrderResolutionLength() uitext.Message {
 	return uitext.Message{Text: "處理摘要必須是 1 到 4000 字。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderRevokeReasonLength 是後台員工受眾的模組句子 authority_order.revoke_reason_length（只有 zh-TW）。
 func AuthorityOrderRevokeReasonLength() uitext.Message {
 	return uitext.Message{Text: "撤銷的原因必須是 1 到 2000 字。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderSummaryLength 是後台員工受眾的模組句子 authority_order.summary_length（只有 zh-TW）。
 func AuthorityOrderSummaryLength() uitext.Message {
 	return uitext.Message{Text: "內容摘要必須是 1 到 4000 字。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderTargetDuplicate 是後台員工受眾的模組句子 authority_order.target_duplicate（只有 zh-TW）。
 func AuthorityOrderTargetDuplicate() uitext.Message {
 	return uitext.Message{Text: "同一個帳號或店家重複了。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderTargetNoticeRequired 是後台員工受眾的模組句子 authority_order.target_notice_required（只有 zh-TW）。
 func AuthorityOrderTargetNoticeRequired() uitext.Message {
 	return uitext.Message{Text: "請為每個指名的對象選擇告知的方式。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderTargetOverlap 是後台員工受眾的模組句子 authority_order.target_overlap（只有 zh-TW）。
 func AuthorityOrderTargetOverlap() uitext.Message {
 	return uitext.Message{Text: "這個帳號已經整個列為對象，不用再列它的店家。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderTargetPositionInvalid 是後台員工受眾的模組句子 authority_order.target_position_invalid（只有 zh-TW）。
 func AuthorityOrderTargetPositionInvalid() uitext.Message {
 	return uitext.Message{Text: "找不到這個對象。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderTargetStoreMismatch 是後台員工受眾的模組句子 authority_order.target_store_mismatch（只有 zh-TW）。
 func AuthorityOrderTargetStoreMismatch() uitext.Message {
 	return uitext.Message{Text: "這個店家不屬於這個帳號。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderTargetsCount 是後台員工受眾的模組句子 authority_order.targets_count（只有 zh-TW）。
 func AuthorityOrderTargetsCount() uitext.Message {
 	return uitext.Message{Text: "指名的對象要有 1 到 20 個。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderUnavailableCompleted 是後台員工受眾的模組句子 authority_order.unavailable.completed（只有 zh-TW）。
 func AuthorityOrderUnavailableCompleted() uitext.Message {
 	return uitext.Message{Text: "這筆來函已完成。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderUnavailableRevoked 是後台員工受眾的模組句子 authority_order.unavailable.revoked（只有 zh-TW）。
 func AuthorityOrderUnavailableRevoked() uitext.Message {
 	return uitext.Message{Text: "這筆來函已撤銷登記。", Locale: uitext.ZhTW}
 }
 
-// AuthorityOrderVersionConflict 是後台員工受眾的模組句子 authority_order.version_conflict（只有 zh-TW）。
-func AuthorityOrderVersionConflict() uitext.Message {
-	return uitext.Message{Text: "這筆來函剛被更新，請重新讀取後再送出。", Locale: uitext.ZhTW}
-}
-
-// CaseAwaitingSellerWithClosed 是後台員工受眾的模組句子 case.awaiting_seller_with_closed（只有 zh-TW）。
 func CaseAwaitingSellerWithClosed() uitext.Message {
 	return uitext.Message{Text: "「等賣家」只能和進行中的案件一起篩選。", Locale: uitext.ZhTW}
 }
 
-// CaseCategoryCaseOpened 是後台員工受眾的模組句子 case.category_case_opened（只有 zh-TW）。
-func CaseCategoryCaseOpened() uitext.Message {
-	return uitext.Message{Text: "這個類別剛有進行中的案件，請重新選擇。", Locale: uitext.ZhTW}
-}
-
-// CaseNotFound 是後台員工受眾的模組句子 case.not_found（只有 zh-TW）。
 func CaseNotFound() uitext.Message {
 	return uitext.Message{Text: "找不到這個案件。", Locale: uitext.ZhTW}
 }
 
-// CaseTargetVersionConflict 是後台員工受眾的模組句子 case.target_version_conflict（只有 zh-TW）。
-func CaseTargetVersionConflict() uitext.Message {
-	return uitext.Message{Text: "要移入的案件剛被更新，請重新選擇。", Locale: uitext.ZhTW}
-}
-
-// CaseUnavailableClosed 是後台員工受眾的模組句子 case.unavailable.closed（只有 zh-TW）。
 func CaseUnavailableClosed() uitext.Message {
 	return uitext.Message{Text: "案件已結案。", Locale: uitext.ZhTW}
 }
 
-// CaseUnavailableInquiryOpen 是後台員工受眾的模組句子 case.unavailable.inquiry_open（只有 zh-TW）。
 func CaseUnavailableInquiryOpen() uitext.Message {
 	return uitext.Message{Text: "這個案件已有一筆詢問在等賣家回覆。", Locale: uitext.ZhTW}
 }
 
-// CaseUnavailableNoActionBasis 是後台員工受眾的模組句子 case.unavailable.no_action_basis（只有 zh-TW）。
 func CaseUnavailableNoActionBasis() uitext.Message {
 	return uitext.Message{Text: "還沒有從這個案件建立的措施，也沒有通報的結果是已採取措施，不能決定採取措施。", Locale: uitext.ZhTW}
 }
 
-// CaseUnavailableReportActionTaken 是後台員工受眾的模組句子 case.unavailable.report_action_taken（只有 zh-TW）。
 func CaseUnavailableReportActionTaken() uitext.Message {
 	return uitext.Message{Text: "案件裡有通報的結果是已採取措施，不能決定不採取措施。", Locale: uitext.ZhTW}
 }
 
-// CaseUnavailableStorePurged 是後台員工受眾的模組句子 case.unavailable.store_purged（只有 zh-TW）。
 func CaseUnavailableStorePurged() uitext.Message {
 	return uitext.Message{Text: "店家資料已依保留期限清除，沒有聯絡資料可以詢問賣家。", Locale: uitext.ZhTW}
 }
 
-// CaseUnavailableUnrevokedMeasureExists 是後台員工受眾的模組句子 case.unavailable.unrevoked_measure_exists（只有 zh-TW）。
 func CaseUnavailableUnrevokedMeasureExists() uitext.Message {
 	return uitext.Message{Text: "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。", Locale: uitext.ZhTW}
 }
 
-// CaseVersionConflict 是後台員工受眾的模組句子 case.version_conflict（只有 zh-TW）。
-func CaseVersionConflict() uitext.Message {
-	return uitext.Message{Text: "這個案件剛被更新，請重新讀取後再送出。", Locale: uitext.ZhTW}
-}
-
-// DecideDecisionRequired 是後台員工受眾的模組句子 decide.decision_required（只有 zh-TW）。
 func DecideDecisionRequired() uitext.Message {
 	return uitext.Message{Text: "請選擇結案結果。", Locale: uitext.ZhTW}
 }
 
-// InquiryBodyLength 是後台員工受眾的模組句子 inquiry.body_length（只有 zh-TW）。
 func InquiryBodyLength() uitext.Message {
 	return uitext.Message{Text: "回覆內容必須是 1 到 4000 字。", Locale: uitext.ZhTW}
 }
 
-// InquiryChannelRequired 是後台員工受眾的模組句子 inquiry.channel_required（只有 zh-TW）。
 func InquiryChannelRequired() uitext.Message {
 	return uitext.Message{Text: "請選擇管道。", Locale: uitext.ZhTW}
 }
 
-// InquiryDueRange 是後台員工受眾的模組句子 inquiry.due_range（只有 zh-TW）。
 func InquiryDueRange() uitext.Message {
 	return uitext.Message{Text: "期限要在建立後 1 天到 14 天之間。", Locale: uitext.ZhTW}
 }
 
-// InquiryKindRequired 是後台員工受眾的模組句子 inquiry.kind_required（只有 zh-TW）。
 func InquiryKindRequired() uitext.Message {
 	return uitext.Message{Text: "請選擇詢問的種類。", Locale: uitext.ZhTW}
 }
 
-// InquiryMessageLength 是後台員工受眾的模組句子 inquiry.message_length（只有 zh-TW）。
 func InquiryMessageLength() uitext.Message {
 	return uitext.Message{Text: "給賣家的說明必須是 1 到 2000 字。", Locale: uitext.ZhTW}
 }
 
-// InquiryReceiveTimeRange 是後台員工受眾的模組句子 inquiry.receive_time_range（只有 zh-TW）。
 func InquiryReceiveTimeRange() uitext.Message {
 	return uitext.Message{Text: "收到的時間不能早於詢問建立，也不能晚於現在。", Locale: uitext.ZhTW}
 }
 
-// InquiryRequestIdReused 是後台員工受眾的模組句子 inquiry.request_id_reused（只有 zh-TW）。
 func InquiryRequestIdReused() uitext.Message {
 	return uitext.Message{Text: "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。", Locale: uitext.ZhTW}
 }
 
-// InquiryUnavailableReplied 是後台員工受眾的模組句子 inquiry.unavailable.replied（只有 zh-TW）。
+func InquirySellerReplyBodyLength(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your reply must be 1 to 4000 characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "回覆內容必須是 1 到 4000 字。", Locale: uitext.ZhTW}
+}
+
+func InquirySellerReplyUnavailableReplied(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This inquiry has already been replied to and cannot be replied to again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這筆詢問已經回覆過，不能再回覆。", Locale: uitext.ZhTW}
+}
+
+func InquirySellerReplyUnavailableWithdrawn(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This inquiry has been withdrawn, so no reply is needed.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這筆詢問已撤回，不需要回覆。", Locale: uitext.ZhTW}
+}
+
 func InquiryUnavailableReplied() uitext.Message {
 	return uitext.Message{Text: "這筆詢問已記下回覆。", Locale: uitext.ZhTW}
 }
 
-// InquiryUnavailableWithdrawn 是後台員工受眾的模組句子 inquiry.unavailable.withdrawn（只有 zh-TW）。
 func InquiryUnavailableWithdrawn() uitext.Message {
 	return uitext.Message{Text: "這筆詢問已撤回。", Locale: uitext.ZhTW}
 }
 
-// KycResubmitUnavailablePayuniApproved 是模組句子 kyc.resubmit_unavailable.payuni_approved；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func KycResubmitUnavailablePayuniApproved(l uitext.Locale) uitext.Message {
+func KycDocumentDuplicate(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The same image cannot be used in two document slots", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "同一張圖片不能放進兩個證件位置", Locale: uitext.ZhTW}
+}
+
+func KycDocumentIdInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The document image ID is invalid", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "證件圖片編號不合法", Locale: uitext.ZhTW}
+}
+
+func KycDocumentNotCurrent(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The specified image is not a current document of this application", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "指定的圖片不是這份申請目前的證件", Locale: uitext.ZhTW}
+}
+
+func KycDocumentRefConflict(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A document must reference either an existing image or a newly uploaded image, not both", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "證件只能指定現有的圖片或新上傳的圖片其中之一", Locale: uitext.ZhTW}
+}
+
+func KycDocumentRefMissing(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "An image is required", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "必須提供圖片", Locale: uitext.ZhTW}
+}
+
+func KycEditUnavailableApproved(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your seller verification is approved, so you do not need to edit or resubmit it.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "商家認證已通過，不需要修改或重新送出。", Locale: uitext.ZhTW}
 }
 
-// KycResubmitUnavailablePayuniContactSupport 是模組句子 kyc.resubmit_unavailable.payuni_contact_support；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func KycResubmitUnavailablePayuniContactSupport(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "這個問題無法以修改資料解決，請聯繫客服了解原因。", Locale: uitext.ZhTW}
-}
-
-// KycResubmitUnavailablePayuniFixViaSupport 是模組句子 kyc.resubmit_unavailable.payuni_fix_via_support；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func KycResubmitUnavailablePayuniFixViaSupport(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "要修正的是店家設定裡的資料，修正後請聯繫客服重新處理，商家認證不需要重新送出。", Locale: uitext.ZhTW}
-}
-
-// KycResubmitUnavailablePayuniPendingInfo 是模組句子 kyc.resubmit_unavailable.payuni_pending_info；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func KycResubmitUnavailablePayuniPendingInfo(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "PayUni 要求補件，請依 PayUni 通知信的指示處理，商家認證不需要在這裡修改或重新送出。", Locale: uitext.ZhTW}
-}
-
-// KycResubmitUnavailablePayuniRetryLater 是模組句子 kyc.resubmit_unavailable.payuni_retry_later；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func KycResubmitUnavailablePayuniRetryLater(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "PayUni 暫時無法處理，平台會協助重新送出，你不需要修改或重新送出。", Locale: uitext.ZhTW}
-}
-
-// KycResubmitUnavailablePayuniReviewing 是模組句子 kyc.resubmit_unavailable.payuni_reviewing；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func KycResubmitUnavailablePayuniReviewing(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "PayUni 正在審查你的資料，審查期間不能修改或重新送出商家認證。", Locale: uitext.ZhTW}
-}
-
-// KycResubmitUnavailablePayuniTerminated 是模組句子 kyc.resubmit_unavailable.payuni_terminated；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func KycResubmitUnavailablePayuniTerminated(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "PayUni 收款帳戶已終止，無法修改或重新送出，請聯繫客服。", Locale: uitext.ZhTW}
-}
-
-// KycResubmitUnavailableUnderReview 是模組句子 kyc.resubmit_unavailable.under_review；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func KycResubmitUnavailableUnderReview(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "申請審核中，請等待審核結果。", Locale: uitext.ZhTW}
-}
-
-// KycResubmitUnavailableUnderReviewCancelable 是模組句子 kyc.resubmit_unavailable.under_review_cancelable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func KycResubmitUnavailableUnderReviewCancelable(l uitext.Locale) uitext.Message {
+func KycEditUnavailableUnderReview(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your application is under review. Cancel it first if you want to make changes.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "申請審核中，要修改請先取消申請。", Locale: uitext.ZhTW}
 }
 
-// ListCategoryInvalid 是後台員工受眾的模組句子 list.category_invalid（只有 zh-TW）。
 func ListCategoryInvalid() uitext.Message {
 	return uitext.Message{Text: "類別不合法。", Locale: uitext.ZhTW}
 }
 
-// ListStateInvalid 是後台員工受眾的模組句子 list.state_invalid（只有 zh-TW）。
 func ListStateInvalid() uitext.Message {
 	return uitext.Message{Text: "狀態不合法。", Locale: uitext.ZhTW}
 }
 
-// MeasureRetryExhausted 是模組句子 measure.retry_exhausted；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func MeasureContentMatchAutoStatement() uitext.Message {
+	return uitext.Message{Text: "系統偵測到此內容與先前遭下架的內容高度相似，已自動下架。如有異議可提出申覆。", Locale: uitext.ZhTW}
+}
+
+func MeasureContentMatchConfirmStatement() uitext.Message {
+	return uitext.Message{Text: "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。", Locale: uitext.ZhTW}
+}
+
+func MeasureFindingCategoryNotApplicable() uitext.Message {
+	return uitext.Message{Text: "這個認定類別不適用於所選內容。", Locale: uitext.ZhTW}
+}
+
 func MeasureRetryExhausted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This action just changed. Please try again.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "措施剛剛有變動，請重試。", Locale: uitext.ZhTW}
 }
 
-// MeasureSourceAuthorityOrderDuplicate 是後台員工受眾的模組句子 measure.source_authority_order_duplicate（只有 zh-TW）。
 func MeasureSourceAuthorityOrderDuplicate() uitext.Message {
 	return uitext.Message{Text: "引用的來函不能是空的，也不能重複。", Locale: uitext.ZhTW}
 }
 
-// MeasureSourceAuthorityOrderNotNaming 是後台員工受眾的模組句子 measure.source_authority_order_not_naming（只有 zh-TW）。
 func MeasureSourceAuthorityOrderNotNaming() uitext.Message {
 	return uitext.Message{Text: "這筆來函沒有指名這個帳號。", Locale: uitext.ZhTW}
 }
 
-// MeasureSourceAuthorityOrderRevoked 是後台員工受眾的模組句子 measure.source_authority_order_revoked（只有 zh-TW）。
 func MeasureSourceAuthorityOrderRevoked() uitext.Message {
 	return uitext.Message{Text: "這筆來函已撤銷登記，不能當作措施的來源。", Locale: uitext.ZhTW}
 }
 
-// MeasureSourceAuthorityOrdersCount 是後台員工受眾的模組句子 measure.source_authority_orders_count（只有 zh-TW）。
 func MeasureSourceAuthorityOrdersCount() uitext.Message {
 	return uitext.Message{Text: "一個認定最多引用 5 份來函。", Locale: uitext.ZhTW}
 }
 
-// MeasureSourceCaseClosed 是後台員工受眾的模組句子 measure.source_case_closed（只有 zh-TW）。
 func MeasureSourceCaseClosed() uitext.Message {
 	return uitext.Message{Text: "案件已結案，不能再從它建立措施。", Locale: uitext.ZhTW}
 }
 
-// MeasureSourceCaseOtherStore 是後台員工受眾的模組句子 measure.source_case_other_store（只有 zh-TW）。
 func MeasureSourceCaseOtherStore() uitext.Message {
 	return uitext.Message{Text: "案件不是這家店的。", Locale: uitext.ZhTW}
 }
 
-// MoveSameCategory 是後台員工受眾的模組句子 move.same_category（只有 zh-TW）。
 func MoveSameCategory() uitext.Message {
 	return uitext.Message{Text: "新的平台判定類別和目前相同。", Locale: uitext.ZhTW}
 }
 
-// NoteBodyLength 是後台員工受眾的模組句子 note.body_length（只有 zh-TW）。
 func NoteBodyLength() uitext.Message {
 	return uitext.Message{Text: "內部註記必須是 1 到 2000 字。", Locale: uitext.ZhTW}
 }
 
-// OpeningUnavailableAccountDeleting 是模組句子 opening.unavailable.account_deleting；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
+func OnboardingPaymentAccountActionRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Provide your identity and bank details to start getting paid. The payment provider collects this information; Hawkr does not handle it.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "提供身分與銀行資料後即可開始收款。資料由金流商收集，平台不經手。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPaymentAccountCompleted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your payout account is active.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "收款帳戶已啟用。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPaymentAccountCreateFailed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "We could not create your payout account. Please contact support.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "收款帳戶建立失敗，請聯絡客服。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPaymentAccountDisabled(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The payment provider cannot activate your payout account right now. Please contact support.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "金流商目前無法啟用你的收款帳戶，請聯絡客服。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPaymentAccountLocked(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You can set up your payout account after the platform review is approved.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台審核通過後才能設定收款帳戶。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPaymentAccountNotAvailable(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Payout setup is not open yet. You can continue once it opens.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "目前還沒有開放收款設定，開放後你就能繼續。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPaymentAccountPreparing(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "We are creating your payout account. This usually takes a few minutes.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "正在建立收款帳戶，通常幾分鐘內完成。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPaymentAccountSyncing(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your payout account status is being updated. Please check back later.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "收款帳戶的狀態正在更新，請稍後再查看。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPaymentAccountUnderReview(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The payment provider is reviewing your account. You do not need to do anything.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "金流商審核中，你不需要做任何事。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPaymentAccountUnknown(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "We cannot read your payout account status right now. Please try again later.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "目前讀不到收款帳戶的狀態，請稍後再試。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPlatformReviewCancelled(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your seller verification was cancelled. You can submit it again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商家認證申請已取消，可以重新送出。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPlatformReviewCompleted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your seller verification is approved.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商家認證已通過。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPlatformReviewDraft(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your seller verification is still a draft and has not been submitted.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商家認證申請還是草稿，尚未送出。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPlatformReviewNotSubmitted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You have not submitted a seller verification yet.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "還沒有送出商家認證申請。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPlatformReviewRejected(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your seller verification needs changes. Update it and submit again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商家認證申請需要修改，修改後請重新送出。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPlatformReviewSubmitted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your seller verification is under review. You do not need to do anything.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商家認證申請審核中，你不需要做任何事。", Locale: uitext.ZhTW}
+}
+
+func OnboardingPlatformReviewUnknown(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "We cannot read your seller verification status right now. Please try again later.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "目前讀不到商家認證的狀態，請稍後再試。", Locale: uitext.ZhTW}
+}
+
+func OnboardingProfileCompleted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your store name, logo and location are all set.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店名、logo 與所在地都已填寫。", Locale: uitext.ZhTW}
+}
+
+func OnboardingProfileListSeparator(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: ", ", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "、", Locale: uitext.ZhTW}
+}
+
+type OnboardingProfileMissingArgs struct {
+	Items string
+}
+
+func OnboardingProfileMissing(l uitext.Locale, a OnboardingProfileMissingArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Still missing: " + a.Items + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "還缺少：" + a.Items + "。", Locale: uitext.ZhTW}
+}
+
+func OnboardingShippingFeeActionRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Set your shipping fee before publishing products.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "設定運費後才能上架商品。", Locale: uitext.ZhTW}
+}
+
+func OnboardingShippingFeeCompleted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your shipping fee is set.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費設定已完成。", Locale: uitext.ZhTW}
+}
+
+func OnboardingShippingFeeUnknown(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Shipping fee settings are temporarily unavailable.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "暫時無法讀取運費設定。", Locale: uitext.ZhTW}
+}
+
+func OnboardingTitlePaymentAccount(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Payout account", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "收款帳戶", Locale: uitext.ZhTW}
+}
+
+func OnboardingTitlePlatformReview(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform review", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台審核", Locale: uitext.ZhTW}
+}
+
+func OnboardingTitleProfile(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Store profile", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商店資料", Locale: uitext.ZhTW}
+}
+
+func OnboardingTitleShippingFee(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Shipping fee", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費設定", Locale: uitext.ZhTW}
+}
+
 func OpeningUnavailableAccountDeleting(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your account is being deleted, so you cannot apply to open a store.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "帳號正在刪除，不能申請開店", Locale: uitext.ZhTW}
 }
 
-// OpeningUnavailableStoreExists 是模組句子 opening.unavailable.store_exists；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func OpeningUnavailableStoreExists(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You are already a seller, so you do not need to apply again.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "你已經是賣家，不需要重複申請", Locale: uitext.ZhTW}
 }
 
-// OpeningUnavailableSuspended 是模組句子 opening.unavailable.suspended；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func OpeningUnavailableSuspended(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "帳號停權中，解除停權前不能開店", Locale: uitext.ZhTW}
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your account is suspended. You cannot open a store until the suspension is lifted.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "帳號停權中，解除停權前不能開店。", Locale: uitext.ZhTW}
 }
 
-// OpeningUnavailableTerminated 是模組句子 opening.unavailable.terminated；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func OpeningUnavailableTerminated(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This account cannot open a store again because the partnership was terminated (Section 21.3). If you disagree, you can appeal the termination.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。", Locale: uitext.ZhTW}
 }
 
-// PayuniStateContactSupport 是模組句子 payuni.state.contact_support；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func PayuniStateContactSupport(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "請聯繫客服了解原因，無法自行重新送出。", Locale: uitext.ZhTW}
-}
-
-// PayuniStateFixViaSupport 是模組句子 payuni.state.fix_via_support；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func PayuniStateFixViaSupport(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "修正後請聯繫客服重新處理，無法自行重新送出。", Locale: uitext.ZhTW}
-}
-
-// PayuniStateFixable 是模組句子 payuni.state.fixable；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func PayuniStateFixable(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "請修正資料後重新送出，送出後平台會重新審核。", Locale: uitext.ZhTW}
-}
-
-// PayuniStatePendingInfo 是模組句子 payuni.state.pending_info；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func PayuniStatePendingInfo(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "請至信箱查看 PayUni 補件通知信件，依指示補齊資料後再次送出審核。", Locale: uitext.ZhTW}
-}
-
-// PayuniStateRetryLater 是模組句子 payuni.state.retry_later；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func PayuniStateRetryLater(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "PayUni 暫時無法處理這筆申請，平台會協助重新送出，你不需要重新送出。", Locale: uitext.ZhTW}
-}
-
-// PayuniStateReviewing 是模組句子 payuni.state.reviewing；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func PayuniStateReviewing(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "平台審核已通過，PayUni 正在審查金流資料。", Locale: uitext.ZhTW}
-}
-
-// PayuniStateTerminated 是模組句子 payuni.state.terminated；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
-func PayuniStateTerminated(l uitext.Locale) uitext.Message {
-	return uitext.Message{Text: "請聯繫客服了解原因。", Locale: uitext.ZhTW}
-}
-
-// RemediationUnavailableAppealPending 是模組句子 remediation.unavailable.appeal_pending；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func RemediationUnavailableAppealPending(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The appeal for this action is under review. You cannot request to lift it until the review is complete.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這筆措施的申覆審核中，審核完成前不能請求解除", Locale: uitext.ZhTW}
 }
 
-// RemediationUnavailableCooldownArgs 是 RemediationUnavailableCooldown 的參數。
 type RemediationUnavailableCooldownArgs struct {
 	Time string
 }
 
-// RemediationUnavailableCooldown 是模組句子 remediation.unavailable.cooldown；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func RemediationUnavailableCooldown(l uitext.Locale, a RemediationUnavailableCooldownArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A request to lift this action is in its cooldown period. You can submit another after " + a.Time + ".", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "解除請求目前在冷卻期內，" + a.Time + " 後可再提出", Locale: uitext.ZhTW}
 }
 
-// RemediationUnavailableNotActive 是模組句子 remediation.unavailable.not_active；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func RemediationUnavailableNotActive(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This action is not currently in effect.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這筆措施目前不在生效中", Locale: uitext.ZhTW}
 }
 
-// RemediationUnavailableNotActiveRevoked 是模組句子 remediation.unavailable.not_active_revoked；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func RemediationUnavailableNotActiveRevoked(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This action has been revoked.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這筆措施已撤銷", Locale: uitext.ZhTW}
 }
 
-// RemediationUnavailableNotRisk 是模組句子 remediation.unavailable.not_risk；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func RemediationUnavailableNotRisk(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Only actions based on a risk type can be requested to be lifted.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "只有依據風險類型的措施可以請求解除", Locale: uitext.ZhTW}
 }
 
-// RemediationUnavailableRemediationPending 是模組句子 remediation.unavailable.remediation_pending；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func RemediationUnavailableRemediationPending(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The request to lift this action is under review. You cannot submit another until the review is complete.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這筆措施的解除請求審核中，審核完成前不能再提出", Locale: uitext.ZhTW}
 }
 
-// ReportDuplicateSupplemented 是模組句子 report.duplicate_supplemented；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportDuplicateSupplemented(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You already reported this store in this category today. Your new details were added to the original report.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "你今天已經檢舉過這家店的這個類別，這次的內容已經補充到原本的檢舉。", Locale: uitext.ZhTW}
 }
 
-// ReportNotFound 是後台員工受眾的模組句子 report.not_found（只有 zh-TW）。
+func ReportMyNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This report could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這筆檢舉。", Locale: uitext.ZhTW}
+}
+
 func ReportNotFound() uitext.Message {
 	return uitext.Message{Text: "找不到這筆通報。", Locale: uitext.ZhTW}
 }
 
-// ReportOwnStore 是模組句子 report.own_store；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportOwnStore(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You cannot report your own store.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "不能檢舉自己的店。", Locale: uitext.ZhTW}
 }
 
-// ReportSubmitConflict 是模組句子 report.submit_conflict；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportSubmitConflict(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A conflict occurred while submitting. Please try again shortly.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "送出時發生衝突，請稍後再試一次。", Locale: uitext.ZhTW}
 }
 
-// ReportSupplementLimitArgs 是 ReportSupplementLimit 的參數。
+func ReportSupplementClosed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This report already has an outcome and cannot be supplemented.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這筆檢舉已經有處理結果，不能再補充。", Locale: uitext.ZhTW}
+}
+
 type ReportSupplementLimitArgs struct {
 	Max int
 }
 
-// ReportSupplementLimit 是模組句子 report.supplement_limit；Message.Locale 是實際使用的語系（該語系缺字時是 zh-TW）。
 func ReportSupplementLimit(l uitext.Locale, a ReportSupplementLimitArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: func() string {
+			switch uitext.PluralCategory(uitext.EN, a.Max) {
+			case "one":
+				return "This report has already been supplemented " + strconv.Itoa(a.Max) + " time and cannot be supplemented again."
+			default:
+				return "This report has already been supplemented " + strconv.Itoa(a.Max) + " times and cannot be supplemented again."
+			}
+		}(), Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這筆檢舉已經補充 " + strconv.Itoa(a.Max) + " 次，不能再補充。", Locale: uitext.ZhTW}
 }
 
-// ReportUnavailableAlreadyTriaged 是後台員工受眾的模組句子 report.unavailable.already_triaged（只有 zh-TW）。
 func ReportUnavailableAlreadyTriaged() uitext.Message {
 	return uitext.Message{Text: "這筆通報已經分案。", Locale: uitext.ZhTW}
 }
 
-// ReportUnavailableFindingSource 是後台員工受眾的模組句子 report.unavailable.finding_source（只有 zh-TW）。
 func ReportUnavailableFindingSource() uitext.Message {
 	return uitext.Message{Text: "這筆通報已是認定的依據來源，不能移到其他案件。", Locale: uitext.ZhTW}
 }
 
-// ReportUnavailableLastReportWithMeasure 是後台員工受眾的模組句子 report.unavailable.last_report_with_measure（只有 zh-TW）。
 func ReportUnavailableLastReportWithMeasure() uitext.Message {
 	return uitext.Message{Text: "這個案件已有導出的措施，不能把最後一筆通報移走。", Locale: uitext.ZhTW}
 }
 
-// ReportUnavailableNeedsCase 是後台員工受眾的模組句子 report.unavailable.needs_case（只有 zh-TW）。
 func ReportUnavailableNeedsCase() uitext.Message {
 	return uitext.Message{Text: "還沒分案的通報不能設為已採取措施；請先分案。", Locale: uitext.ZhTW}
 }
 
-// ReportUnavailableNoActionBasis 是後台員工受眾的模組句子 report.unavailable.no_action_basis（只有 zh-TW）。
 func ReportUnavailableNoActionBasis() uitext.Message {
 	return uitext.Message{Text: "案件還沒有從它建立的措施，不能設為已採取措施。", Locale: uitext.ZhTW}
 }
 
-// ReportUnavailableNotInOpenCase 是後台員工受眾的模組句子 report.unavailable.not_in_open_case（只有 zh-TW）。
 func ReportUnavailableNotInOpenCase() uitext.Message {
 	return uitext.Message{Text: "只有在進行中的案件裡、還沒有結果的通報可以移動。", Locale: uitext.ZhTW}
 }
 
-// ReportUnavailableResolved 是後台員工受眾的模組句子 report.unavailable.resolved（只有 zh-TW）。
 func ReportUnavailableResolved() uitext.Message {
 	return uitext.Message{Text: "這筆通報已經有結果。", Locale: uitext.ZhTW}
 }
 
-// ReportVersionConflict 是後台員工受眾的模組句子 report.version_conflict（只有 zh-TW）。
-func ReportVersionConflict() uitext.Message {
-	return uitext.Message{Text: "這筆通報剛被更新，請重新讀取後再送出。", Locale: uitext.ZhTW}
-}
-
-// ResolveNoteLength 是後台員工受眾的模組句子 resolve.note_length（只有 zh-TW）。
 func ResolveNoteLength() uitext.Message {
 	return uitext.Message{Text: "結果說明最多 2000 字。", Locale: uitext.ZhTW}
 }
 
-// ResolveOutcomeRequired 是後台員工受眾的模組句子 resolve.outcome_required（只有 zh-TW）。
 func ResolveOutcomeRequired() uitext.Message {
 	return uitext.Message{Text: "請選擇結果。", Locale: uitext.ZhTW}
 }
 
-// SeverityNoteLength 是後台員工受眾的模組句子 severity.note_length（只有 zh-TW）。
 func SeverityNoteLength() uitext.Message {
 	return uitext.Message{Text: "請填寫改嚴重度的原因，最多 2000 字。", Locale: uitext.ZhTW}
 }
 
-// SeverityRequired 是後台員工受眾的模組句子 severity.required（只有 zh-TW）。
 func SeverityRequired() uitext.Message {
 	return uitext.Message{Text: "請選擇嚴重度。", Locale: uitext.ZhTW}
 }
 
-// SeverityUnchanged 是後台員工受眾的模組句子 severity.unchanged（只有 zh-TW）。
 func SeverityUnchanged() uitext.Message {
 	return uitext.Message{Text: "嚴重度和目前相同。", Locale: uitext.ZhTW}
 }
 
-// SourceReportNegated 是後台員工受眾的模組句子 source_report.negated（只有 zh-TW）。
+func ShippingFeeFlatFeeNegative(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The flat shipping fee cannot be negative.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "固定運費不能是負數。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeHandlingDaysRange(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Handling time must be between 1 and 7 days.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "處理天數必須是 1 到 7 天。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeNotConfigured(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store has not set up shipping fees yet.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這家店還沒有設定運費。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeSubtotalNegative(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The item subtotal cannot be negative.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商品小計不能是負數。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeThresholdNotPositive(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The free shipping threshold must be greater than 0; leave it empty for no free shipping.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "免運門檻必須大於 0；不設免運門檻時請留空。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeThresholdRequiresPositiveFlatFee(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A free shipping threshold requires a flat shipping fee greater than 0.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "設定免運門檻時，固定運費必須大於 0。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeVersionInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The settings version cannot be negative.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費設定版本不能是負數。", Locale: uitext.ZhTW}
+}
+
 func SourceReportNegated() uitext.Message {
 	return uitext.Message{Text: "結果是未違規、內容不足或濫報的通報，不能當認定的來源。", Locale: uitext.ZhTW}
 }
 
-// StoreActionUnavailableAccountSuspendedApproveKyc 是後台員工受眾的模組句子 store_action.unavailable.account_suspended.approve_kyc（只有 zh-TW）。
 func StoreActionUnavailableAccountSuspendedApproveKyc() uitext.Message {
 	return uitext.Message{Text: "帳號停權中，停權解除之後才能核准商家認證。", Locale: uitext.ZhTW}
 }
 
-// StoreActionUnavailableAccountSuspendedDelegate 是後台員工受眾的模組句子 store_action.unavailable.account_suspended.delegate（只有 zh-TW）。
 func StoreActionUnavailableAccountSuspendedDelegate() uitext.Message {
 	return uitext.Message{Text: "帳號停權中，無法代行。", Locale: uitext.ZhTW}
 }
 
-// StoreActionUnavailableKycNotApprovedRebindPayuni 是後台員工受眾的模組句子 store_action.unavailable.kyc_not_approved.rebind_payuni（只有 zh-TW）。
-func StoreActionUnavailableKycNotApprovedRebindPayuni() uitext.Message {
-	return uitext.Message{Text: "賣家正在修改商家認證，重新核准後會自動重新綁定。", Locale: uitext.ZhTW}
-}
-
-// StoreActionUnavailableKycNotBusinessRequeryKyc 是後台員工受眾的模組句子 store_action.unavailable.kyc_not_business.requery_kyc（只有 zh-TW）。
 func StoreActionUnavailableKycNotBusinessRequeryKyc() uitext.Message {
 	return uitext.Message{Text: "只有公司型的申請有登記資料可以查詢。", Locale: uitext.ZhTW}
 }
 
-// StoreActionUnavailableKycNotSubmittedRequeryKyc 是後台員工受眾的模組句子 store_action.unavailable.kyc_not_submitted.requery_kyc（只有 zh-TW）。
 func StoreActionUnavailableKycNotSubmittedRequeryKyc() uitext.Message {
 	return uitext.Message{Text: "只有審核中的申請能重新查詢登記資料。", Locale: uitext.ZhTW}
 }
 
-// StoreActionUnavailableKycNotSubmittedReviewKyc 是後台員工受眾的模組句子 store_action.unavailable.kyc_not_submitted.review_kyc（只有 zh-TW）。
 func StoreActionUnavailableKycNotSubmittedReviewKyc() uitext.Message {
 	return uitext.Message{Text: "只有審核中的申請能核准或退回。", Locale: uitext.ZhTW}
 }
 
-// StoreActionUnavailablePayuniBoundRebindPayuni 是後台員工受眾的模組句子 store_action.unavailable.payuni_bound.rebind_payuni（只有 zh-TW）。
-func StoreActionUnavailablePayuniBoundRebindPayuni() uitext.Message {
-	return uitext.Message{Text: "只有綁定失敗的註冊能重新綁定。", Locale: uitext.ZhTW}
-}
-
-// StoreActionUnavailablePayuniMerchantTerminalRebindPayuni 是後台員工受眾的模組句子 store_action.unavailable.payuni_merchant_terminal.rebind_payuni（只有 zh-TW）。
-func StoreActionUnavailablePayuniMerchantTerminalRebindPayuni() uitext.Message {
-	return uitext.Message{Text: "PayUni 端的商店已是終止狀態，這家店無法再綁定；賣家要重新入駐才能收款。", Locale: uitext.ZhTW}
-}
-
-// StoreActionUnavailableStoreClosedCreateMeasure 是後台員工受眾的模組句子 store_action.unavailable.store_closed.create_measure（只有 zh-TW）。
 func StoreActionUnavailableStoreClosedCreateMeasure() uitext.Message {
 	return uitext.Message{Text: "店家已關閉，不能建立警告、停權或風險措施。", Locale: uitext.ZhTW}
 }
 
-// StoreActionUnavailableStoreClosedDelegate 是後台員工受眾的模組句子 store_action.unavailable.store_closed.delegate（只有 zh-TW）。
 func StoreActionUnavailableStoreClosedDelegate() uitext.Message {
 	return uitext.Message{Text: "店家已關閉，無法代行。", Locale: uitext.ZhTW}
 }
 
-// StoreActionUnavailableStoreClosedRebindPayuni 是後台員工受眾的模組句子 store_action.unavailable.store_closed.rebind_payuni（只有 zh-TW）。
-func StoreActionUnavailableStoreClosedRebindPayuni() uitext.Message {
-	return uitext.Message{Text: "店家已關閉，不能重新綁定 PayUni。", Locale: uitext.ZhTW}
-}
-
-// StoreActionUnavailableStoreClosedReviewKyc 是後台員工受眾的模組句子 store_action.unavailable.store_closed.review_kyc（只有 zh-TW）。
 func StoreActionUnavailableStoreClosedReviewKyc() uitext.Message {
 	return uitext.Message{Text: "店家已關閉，這份商家認證申請暫停審核，店家恢復營業後才能審核或重新查詢。", Locale: uitext.ZhTW}
 }
 
-// StoreActionUnavailableStorePendingDeletionDelegate 是後台員工受眾的模組句子 store_action.unavailable.store_pending_deletion.delegate（只有 zh-TW）。
 func StoreActionUnavailableStorePendingDeletionDelegate() uitext.Message {
 	return uitext.Message{Text: "店家等待刪除，無法代行。", Locale: uitext.ZhTW}
 }
 
-// StoreActionUnavailableStorePendingDeletionRebindPayuni 是後台員工受眾的模組句子 store_action.unavailable.store_pending_deletion.rebind_payuni（只有 zh-TW）。
-func StoreActionUnavailableStorePendingDeletionRebindPayuni() uitext.Message {
-	return uitext.Message{Text: "店家等待刪除，不能重新綁定 PayUni。", Locale: uitext.ZhTW}
-}
-
-// StoreActionUnavailableStorePendingDeletionReviewKyc 是後台員工受眾的模組句子 store_action.unavailable.store_pending_deletion.review_kyc（只有 zh-TW）。
 func StoreActionUnavailableStorePendingDeletionReviewKyc() uitext.Message {
 	return uitext.Message{Text: "店家等待刪除，這份商家認證申請不再審核。", Locale: uitext.ZhTW}
 }
 
-// TerminationEffectImmediate 是後台員工受眾的模組句子 termination.effect.immediate（只有 zh-TW）。
 func TerminationEffectImmediate() uitext.Message {
 	return uitext.Message{Text: "立即生效：店家暫停營業。", Locale: uitext.ZhTW}
 }
 
-// TerminationEffectImmediateLinkedAccount 是後台員工受眾的模組句子 termination.effect.immediate_linked_account（只有 zh-TW）。
 func TerminationEffectImmediateLinkedAccount() uitext.Message {
 	return uitext.Message{Text: "立即生效：店家暫停營業。來源措施撤銷時，這筆會一併撤銷。賣家可對這筆單獨申覆。", Locale: uitext.ZhTW}
 }
 
-// TerminationEffectImmediateMaterialBreachArgs 是 TerminationEffectImmediateMaterialBreach 的參數。
 type TerminationEffectImmediateMaterialBreachArgs struct {
 	Days int
 }
 
-// TerminationEffectImmediateMaterialBreach 是後台員工受眾的模組句子 termination.effect.immediate_material_breach（只有 zh-TW）。
 func TerminationEffectImmediateMaterialBreach(a TerminationEffectImmediateMaterialBreachArgs) uitext.Message {
 	return uitext.Message{Text: "立即生效：店家暫停營業。必須引用至少一筆未撤銷、已存在 " + strconv.Itoa(a.Days) + " 日以上的認定。", Locale: uitext.ZhTW}
 }
 
-// TerminationEffectScheduledArgs 是 TerminationEffectScheduled 的參數。
 type TerminationEffectScheduledArgs struct {
 	Days int
 	Time string
 }
 
-// TerminationEffectScheduled 是後台員工受眾的模組句子 termination.effect.scheduled（只有 zh-TW）。
 func TerminationEffectScheduled(a TerminationEffectScheduledArgs) uitext.Message {
 	return uitext.Message{Text: "建立後 " + strconv.Itoa(a.Days) + " 天生效（" + a.Time + "）。期間店家照常營業，賣家可提出申覆。", Locale: uitext.ZhTW}
 }
 
-// TerminationUnavailableStoreClosed 是後台員工受眾的模組句子 termination.unavailable.store_closed（只有 zh-TW）。
 func TerminationUnavailableStoreClosed() uitext.Message {
 	return uitext.Message{Text: "店家已關閉。", Locale: uitext.ZhTW}
 }
 
-// TerminationUnavailableStoreSuperseded 是後台員工受眾的模組句子 termination.unavailable.store_superseded（只有 zh-TW）。
 func TerminationUnavailableStoreSuperseded() uitext.Message {
 	return uitext.Message{Text: "店家已關閉，帳號有較新的店家。", Locale: uitext.ZhTW}
 }
 
-// TriageCategoryNotAssessable 是後台員工受眾的模組句子 triage.category_not_assessable（只有 zh-TW）。
 func TriageCategoryNotAssessable() uitext.Message {
 	return uitext.Message{Text: "「其他」不能當平台判定類別；請改判成有依據的類別，或直接設定結果。", Locale: uitext.ZhTW}
 }
 
-// TriageCategoryRequired 是後台員工受眾的模組句子 triage.category_required（只有 zh-TW）。
 func TriageCategoryRequired() uitext.Message {
 	return uitext.Message{Text: "請選擇平台判定類別。", Locale: uitext.ZhTW}
 }
 
-// TriageSeverityRequired 是後台員工受眾的模組句子 triage.severity_required（只有 zh-TW）。
 func TriageSeverityRequired() uitext.Message {
 	return uitext.Message{Text: "開新案件要選嚴重度。", Locale: uitext.ZhTW}
 }
 
-// TriageTargetRequired 是後台員工受眾的模組句子 triage.target_required（只有 zh-TW）。
 func TriageTargetRequired() uitext.Message {
 	return uitext.Message{Text: "請選擇加入的案件，或開新案件。", Locale: uitext.ZhTW}
 }

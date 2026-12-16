@@ -3,21 +3,6 @@ const STAR_PATH =
 
 const MAX_STARS = 5;
 
-/**
- * Filled/empty 5-star row. `count` is the number of filled stars (0–5; values
- * outside that range are clamped, fractions round down to the filled star).
- *
- * The row is a single `role="img"` with a text alternative: the individual
- * stars stay `aria-hidden`, so a rating is announced once as "4 顆星，滿分 5
- * 顆" instead of either five times or — as before — not at all.
- *
- * Filled and empty stars differ by SHAPE (solid vs outline), not only by
- * colour, so the rating survives colour-blindness and low-contrast screens.
- *
- * `gap: inherit` keeps the existing callers' `flex gap-*` spacing between the
- * stars now that they sit one level deeper.
- * @import import { Stars } from '@/components/ui/Stars';
- */
 export function Stars({
 	count,
 	size = 18,

@@ -1,10 +1,11 @@
 package seller
 
 import (
+	"bufio"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -14,10 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 後台機敏檔端點（KYC 證件、治理佐證）共用的傳輸規則：回應（含錯誤）一律不可快取、不讓瀏覽器猜型別，錯誤只有 HTTP 狀態、不帶
-// 細節。為什麼是普通的 HTTP GET、不是 Connect，見 admin_document.go。
-
-// adminFile 設好機敏檔回應的 header，取出呼叫的管理員；沒有登入回 401、不是管理員回 403（權限已由 adminauth.GuardFile 檢查）。
 func adminFile(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -33,28 +30,42 @@ func adminFile(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return p.ID, true
 }
 
-// writeFile 回應檔案本身；型別只放行圖片與 PDF（safeContentType）。
-func writeFile(w http.ResponseWriter, content model.FileContent) {
+func writeFile(w http.ResponseWriter, r *http.Request, log *slog.Logger, content model.FileContent) {
+	defer func() { _ = content.Body.Close() }()
+	br := bufio.NewReader(content.Body)
+	if _, err := br.Peek(1); err != nil && !errors.Is(err, io.EOF) {
+		fileFailure(w, r, log, err, "檔案")
+		return
+	}
 	w.Header().Set("Content-Type", safeContentType(content.ContentType))
 	w.Header().Set("Content-Disposition", "inline")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(content.Data)
+	cw := &clientWriter{w: w}
+	if _, err := io.Copy(cw, br); err != nil {
+		if cw.err != nil {
+			log.WarnContext(r.Context(), "seller：送出機敏檔中斷（client 端）", "error", err)
+		} else {
+			log.ErrorContext(r.Context(), "seller：送出機敏檔中斷（讀取端失敗）", "error", err)
+		}
+		panic(http.ErrAbortHandler)
+	}
 }
 
-// retryAfterSeconds 是檔案的 media 引用還沒同步完時，請 client 多久之後重試（同步 job 的退避在秒到分鐘之間）。
-const retryAfterSeconds = 30
+type clientWriter struct {
+	w   io.Writer
+	err error
+}
 
-// fileFailure 把模組的錯誤轉成 HTTP 狀態，不帶任何細節：沒有授權一律 403（不洩漏資源存在與否），查無 404；引用還沒同步完 503
-// 加 Retry-After（warn）；media 說不是機敏資產、或我們有這份檔案而 media 說沒有（引用已同步），是資料不一致，404 加 error log
-// （要人處理，不是 client 能解的）；暫時性的問題 503；其餘（含沒有分類的錯誤）500 並記 error。
-// what 是記 log 用的檔案名稱。
+func (c *clientWriter) Write(p []byte) (int, error) {
+	n, err := c.w.Write(p)
+	if err != nil {
+		c.err = err
+	}
+	return n, err
+}
+
 func fileFailure(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error, what string) {
 	switch {
-	case errors.Is(err, model.ErrFileNotSynced):
-		log.WarnContext(r.Context(), "seller："+what+"的 media 引用還沒同步完", "error", err)
-		w.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds))
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		return
 	case errors.Is(err, media.ErrNotSecure), errors.Is(err, model.ErrFileMissing):
 		log.ErrorContext(r.Context(), "seller："+what+"在 media 讀不到，資料不一致", "error", err)
 		http.Error(w, "not found", http.StatusNotFound)
@@ -74,8 +85,6 @@ func fileFailure(w http.ResponseWriter, r *http.Request, log *slog.Logger, err e
 	}
 }
 
-// safeContentType 只放行圖片與 PDF 的型別；media 沒給或給了別的型別（例如 text/html）一律當成不透明的二進位，瀏覽器不會把
-// 上傳的內容當網頁執行。
 func safeContentType(ct string) string {
 	base, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(ct)), ";")
 	if strings.HasPrefix(base, "image/") && !strings.Contains(base, "svg") || base == "application/pdf" {

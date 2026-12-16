@@ -8,18 +8,7 @@ import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
-/**
- * 訂單明細表 Mapper
- */
 public interface OrderItemRepository extends BaseMapper<OrderItemEntity> {
-
-    /**
-     * 取得訂單的全部明細。
-     * <p>
-     * 排序鍵與 {@link #findFirstByOrderNo} 一致，兩處取到的「第一件」才會是同一件：
-     * 沒有 ORDER BY 時 PostgreSQL 不保證回傳順序，第一件退款觸發 UPDATE 之後 MVCC 換 tuple 位置，
-     * 同一筆訂單重新整理就會顯示不同品名。
-     */
     @Select("SELECT * FROM order_items WHERE order_no = #{orderNo} ORDER BY id ASC")
     List<OrderItemEntity> findByOrderNo(@Param("orderNo") String orderNo);
 
@@ -38,9 +27,6 @@ public interface OrderItemRepository extends BaseMapper<OrderItemEntity> {
     @Select("SELECT COUNT(*) FROM order_items WHERE order_no = #{orderNo}")
     int countByOrderNo(@Param("orderNo") String orderNo);
 
-    /**
-     * 取得訂單的第一筆明細（供 Payment Service 取 product_name）
-     */
     @Select("SELECT * FROM order_items WHERE order_no = #{orderNo} ORDER BY id ASC LIMIT 1")
     OrderItemEntity findFirstByOrderNo(@Param("orderNo") String orderNo);
 }

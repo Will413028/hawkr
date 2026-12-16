@@ -1,9 +1,6 @@
--- Modify "kyc_applications" table
 ALTER TABLE "seller"."kyc_applications" ADD COLUMN "submission_seq" bigint NOT NULL DEFAULT 0;
--- Backfill: applications that were already submitted count as one submission.
 UPDATE "seller"."kyc_applications" SET "submission_seq" = 1 WHERE "status" IN ('SUBMITTED', 'APPROVED', 'REJECTED');
 ALTER TABLE "seller"."kyc_applications" ADD CONSTRAINT "kyc_applications_submission_seq_check" CHECK ((submission_seq >= 0) AND ((status = ANY (ARRAY['DRAFT'::text, 'CANCELLED'::text])) OR (submission_seq >= 1)));
--- Create "kyc_registration_checks" table
 CREATE TABLE "seller"."kyc_registration_checks" (
   "check_id" uuid NOT NULL,
   "application_id" uuid NOT NULL,
@@ -40,7 +37,5 @@ CREATE TABLE "seller"."kyc_registration_checks" (
   CONSTRAINT "kyc_registration_checks_suspension_check" CHECK ((suspended_from IS NULL) OR (suspended_until IS NULL) OR (suspended_until >= suspended_from)),
   CONSTRAINT "kyc_registration_checks_town_check" CHECK (((town_code IS NULL) = (address_detail IS NULL)) AND ((town_code IS NULL) OR (town_code ~ '^[0-9]{8}$'::text)))
 );
--- Modify "kyc_reviews" table
 ALTER TABLE "seller"."kyc_reviews" ADD CONSTRAINT "kyc_reviews_registration_check_check" CHECK ((registration_check_id IS NULL) OR (action = ANY (ARRAY['APPROVE'::text, 'REJECT'::text]))), ADD COLUMN "registration_check_id" uuid NULL, ADD CONSTRAINT "kyc_reviews_registration_check_id_fkey" FOREIGN KEY ("registration_check_id") REFERENCES "seller"."kyc_registration_checks" ("check_id") ON UPDATE NO ACTION ON DELETE SET NULL;
--- Create index "kyc_reviews_registration_check" to table: "kyc_reviews"
 CREATE INDEX "kyc_reviews_registration_check" ON "seller"."kyc_reviews" ("registration_check_id") WHERE (registration_check_id IS NOT NULL);

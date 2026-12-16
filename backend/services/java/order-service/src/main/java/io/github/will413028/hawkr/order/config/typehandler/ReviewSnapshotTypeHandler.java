@@ -11,13 +11,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-/**
- * ReviewSnapshot ↔ PostgreSQL JSONB TypeHandler（orders.review）。
- *
- * 裸 ObjectMapper（預設 camelCase，§11.1）。NULL JSONB 回傳 null（表未評論）。
- */
 public class ReviewSnapshotTypeHandler extends BaseTypeHandler<ReviewSnapshot> {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Override

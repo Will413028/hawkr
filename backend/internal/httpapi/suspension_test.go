@@ -20,16 +20,15 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	socialv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
+	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
 var suspendedSince = time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC)
 
-// suspendedAuth：suspended 是停權的帳號，good 是沒有停權的帳號。
 type suspendedAuth struct{}
 
 func (suspendedAuth) Authenticate(_ context.Context, token string) (identity.Authenticated, error) {
@@ -44,7 +43,6 @@ func (suspendedAuth) Authenticate(_ context.Context, token string) (identity.Aut
 	return a, nil
 }
 
-// seen 是 handler 看到的請求。
 type seen struct {
 	Called    bool      `json:"called"`
 	Principal bool      `json:"principal"`
@@ -52,14 +50,13 @@ type seen struct {
 	At        time.Time `json:"at"`
 }
 
-// suspendedEntry 在 withSession 之後掛一個回報 ctx 內容的 handler。
 func suspendedEntry() http.Handler {
 	probe := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, principal := rpc.PrincipalFrom(r.Context())
 		at, suspended := rpc.SuspensionFrom(r.Context())
 		_ = json.NewEncoder(w).Encode(seen{Called: true, Principal: principal, Suspended: suspended, At: at})
 	})
-	return withSession(suspendedAuth{}, slog.New(slog.DiscardHandler), probe)
+	return withSession(suspendedAuth{}, slog.New(slog.DiscardHandler), nil, probe)
 }
 
 func callAs(t *testing.T, h http.Handler, token, method, path string) (*httptest.ResponseRecorder, seen) {
@@ -78,7 +75,6 @@ func callAs(t *testing.T, h http.Handler, token, method, path string) (*httptest
 	return rec, s
 }
 
-// reasonOf 讀 Connect 錯誤 JSON 的 code 與 ErrorInfo.reason。
 func reasonOf(t *testing.T, body []byte) (code, reason string) {
 	t.Helper()
 	var e struct {
@@ -109,17 +105,14 @@ func reasonOf(t *testing.T, body []byte) (code, reason string) {
 }
 
 const (
-	procGetSession      = "/hawkr.identity.v1alpha1.IdentityAppService/GetSession"
-	procDeleteAccount   = "/hawkr.identity.v1alpha1.IdentityAppService/DeleteAccount"
-	procGetProfile      = "/hawkr.buyer.v1alpha1.BuyerAppService/GetProfile"
-	procAddFavorite     = "/hawkr.buyer.v1alpha1.BuyerAppService/AddFavorite"
-	procSubmitFoodSafe  = "/hawkr.seller.v1alpha1.SellerReportPublicService/SubmitFoodSafetyReport"
-	procInviteeSession  = "/hawkr.agent.v1alpha1.VendorPortalInviteeService/GetSession"
-	procListLiveBanners = "/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners"
+	procGetSession        = "/hawkr.identity.v1alpha1.IdentityAppService/GetSession"
+	procDeleteAccount     = "/hawkr.identity.v1alpha1.IdentityAppService/DeleteAccount"
+	procGetProfile        = "/hawkr.buyer.v1alpha1.BuyerAppService/GetProfile"
+	procAddFavorite       = "/hawkr.buyer.v1alpha1.BuyerAppService/AddFavorite"
+	procListLiveBanners   = "/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners"
+	procRecordProductView = "/hawkr.seller.v1alpha1.SellerPublicService/RecordProductView"
 )
 
-// 停權的帳號：讀取與自助放行（principal 與停權時間都在 ctx）；寫入回 permission_denied 與 ACCOUNT_SUSPENDED，handler 不被呼叫；
-// 公開與受邀供應商的 service 以訪客執行（ctx 沒有 principal）。
 func TestSuspendedAccountIsAuthorizedByTheNatureOfTheAction(t *testing.T) {
 	h := suspendedEntry()
 	for _, proc := range []string{procGetSession, procGetProfile, procDeleteAccount} {
@@ -135,20 +128,18 @@ func TestSuspendedAccountIsAuthorizedByTheNatureOfTheAction(t *testing.T) {
 			t.Fatalf("%s：%d code=%q reason=%q called=%v，預期 403 permission_denied ACCOUNT_SUSPENDED", proc, rec.Code, code, reason, s.Called)
 		}
 	}
-	for _, proc := range []string{procSubmitFoodSafe, procListLiveBanners, procInviteeSession} {
+	for _, proc := range []string{procListLiveBanners, procRecordProductView} {
 		rec, s := callAs(t, h, "suspended", http.MethodPost, proc)
 		if rec.Code != http.StatusOK || s.Principal || s.Suspended {
 			t.Fatalf("%s：%d %+v，預期以訪客執行（ctx 沒有 principal）", proc, rec.Code, s)
 		}
 	}
-	// 沒有宣告的顧客 procedure 當寫入：預設拒絕。
 	rec, _ := callAs(t, h, "suspended", http.MethodPost, "/hawkr.buyer.v1alpha1.BuyerAppService/NotDeclared")
 	if _, reason := reasonOf(t, rec.Body.Bytes()); rec.Code != http.StatusForbidden || reason != "ACCOUNT_SUSPENDED" {
 		t.Fatalf("沒有宣告的 procedure：%d %q", rec.Code, rec.Body)
 	}
 }
 
-// 沒有停權的帳號不受影響：寫入照樣到 handler，ctx 沒有停權時間。
 func TestNonSuspendedAccountIsNotRestricted(t *testing.T) {
 	h := suspendedEntry()
 	for _, proc := range []string{procGetSession, procAddFavorite, procDeleteAccount} {
@@ -162,14 +153,13 @@ func TestNonSuspendedAccountIsNotRestricted(t *testing.T) {
 	}
 }
 
-// 每個宣告的 procedure 的結果都等於它的宣告：寫入擋下，讀取與自助放行，公開的一律訪客。
 func TestEveryDeclaredProcedureBehavesAsDeclaredForASuspendedAccount(t *testing.T) {
 	h := suspendedEntry()
 	for proc, effect := range customerEffects {
 		audience, _ := rpc.AudienceOf(proc)
 		rec, s := callAs(t, h, "suspended", http.MethodPost, proc)
 		switch {
-		case audience == rpc.AudiencePublic || audience == rpc.AudienceInvitee:
+		case audience == rpc.AudiencePublic:
 			if rec.Code != http.StatusOK || s.Principal {
 				t.Errorf("%s：%d %+v，預期訪客", proc, rec.Code, s)
 			}
@@ -185,7 +175,36 @@ func TestEveryDeclaredProcedureBehavesAsDeclaredForASuspendedAccount(t *testing.
 	}
 }
 
-// 舊 gateway 的 REST（不是 Connect）依 HTTP method：GET、HEAD 放行，其餘回 gateway 的 403 envelope。
+func TestSuspendedAccountCannotWriteSocialButViewsAsAGuest(t *testing.T) {
+	h := suspendedEntry()
+	methods := socialv1alpha1.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialAppService").Methods()
+	if methods.Len() != 25 {
+		t.Fatalf("SocialAppService 有 %d 支方法", methods.Len())
+	}
+	reads := 0
+	for i := range methods.Len() {
+		proc := "/hawkr.social.v1alpha1.SocialAppService/" + string(methods.Get(i).Name())
+		rec, s := callAs(t, h, "suspended", http.MethodPost, proc)
+		if effectOf(proc) == EffectRead {
+			reads++
+			if rec.Code != http.StatusOK || !s.Called {
+				t.Errorf("%s 是讀取：%d %q called=%v，停權的帳號照常放行", proc, rec.Code, rec.Body, s.Called)
+			}
+			continue
+		}
+		if _, reason := reasonOf(t, rec.Body.Bytes()); rec.Code != http.StatusForbidden || reason != "ACCOUNT_SUSPENDED" || s.Called {
+			t.Errorf("%s：%d %q called=%v，預期 ACCOUNT_SUSPENDED", proc, rec.Code, rec.Body, s.Called)
+		}
+	}
+	if reads != 7 {
+		t.Errorf("SocialAppService 的讀取方法有 %d 支，預期 7（GetMyPost、ListMyPosts、ListStoreComments、GetStoreSocialSummary、ListPendingSchedules、ListMySanctions、ListMyHiddenContent）", reads)
+	}
+	rec, s := callAs(t, h, "suspended", http.MethodPost, "/hawkr.social.v1alpha1.SocialPublicService/RecordPostView")
+	if rec.Code != http.StatusOK || !s.Called || s.Principal {
+		t.Errorf("RecordPostView：%d %+v，預期以訪客執行", rec.Code, s)
+	}
+}
+
 func TestSuspendedAccountOnLegacyRESTIsDecidedByMethod(t *testing.T) {
 	h := suspendedEntry()
 	rec, got := callAs(t, h, "suspended", http.MethodGet, "/api/v1/app/orders")
@@ -200,16 +219,32 @@ func TestSuspendedAccountOnLegacyRESTIsDecidedByMethod(t *testing.T) {
 		var body struct {
 			Code    int    `json:"code"`
 			Message string `json:"message"`
+			Reason  string `json:"reason"`
 		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message == "" || s.Called {
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message != "帳號停權中，無法執行這個操作。" || body.Reason != "ACCOUNT_SUSPENDED" || s.Called {
 			t.Fatalf("%s /api/v1：%d %q called=%v，預期 gateway 形狀的 403", m, rec.Code, rec.Body, s.Called)
+		}
+		if body.Reason != "ACCOUNT_SUSPENDED" {
+			t.Fatalf("%s /api/v1：reason=%q，預期 ACCOUNT_SUSPENDED", m, body.Reason)
 		}
 	}
 }
 
-// 宣告表與掛載的顧客 service 一一對應：connectServices 啟動時比對，數量等於掛載的方法數。
+func TestRESTPermissionDeniedWithoutReasonOmitsTheField(t *testing.T) {
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/app/orders", http.NoBody)
+	writePermissionDenied(rec, r, apperr.PermissionDenied("無權操作"))
+	var raw map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil || rec.Code != http.StatusForbidden {
+		t.Fatalf("%d %q %v", rec.Code, rec.Body, err)
+	}
+	if _, ok := raw["reason"]; ok {
+		t.Fatalf("沒有 reason 的 403 不該帶欄位：%q", rec.Body)
+	}
+}
+
 func TestMountedCustomerServicesMatchTheEffectDeclarations(t *testing.T) {
-	services, err := connectServices(Deps{Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Logger: slog.New(slog.DiscardHandler)})
+	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,14 +256,13 @@ func TestMountedCustomerServicesMatchTheEffectDeclarations(t *testing.T) {
 	for _, d := range descriptors {
 		methods += d.Methods().Len()
 	}
-	if methods != len(customerEffects) || len(descriptors) != 11 {
+	if methods != len(customerEffects) || len(descriptors) != 27 {
 		t.Fatalf("掛載 %d 個顧客 service、%d 支方法；宣告 %d 支", len(descriptors), methods, len(customerEffects))
 	}
 }
 
-// 少一個、多一個、值不合法的宣告都不能啟動。
 func TestCustomerEffectTableMustMatchTheServicesExactly(t *testing.T) {
-	services, err := connectServices(Deps{Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Logger: slog.New(slog.DiscardHandler)})
+	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +300,6 @@ func TestCustomerEffectTableMustMatchTheServicesExactly(t *testing.T) {
 	}
 }
 
-// 宣告要誠實：proto 標 NO_SIDE_EFFECTS 的方法一定是讀取，標 IDEMPOTENT（只用於改變狀態的方法）的一定不是讀取。
 func TestEffectDeclarationsAgreeWithTheIdempotencyLevels(t *testing.T) {
 	for procedure, effect := range customerEffects {
 		svc, method, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
@@ -288,7 +321,6 @@ func TestEffectDeclarationsAgreeWithTheIdempotencyLevels(t *testing.T) {
 	}
 }
 
-// 要求換協定（WebSocket 升級）的 GET 有副作用，視為寫入：停權的帳號回 gateway 形狀的 403，不轉給 gateway；一般的 GET 照樣放行。
 func TestSuspendedAccountCannotUpgradeALegacyRESTConnection(t *testing.T) {
 	h := suspendedEntry()
 	for name, headers := range map[string]map[string]string{
@@ -306,8 +338,9 @@ func TestSuspendedAccountCannotUpgradeALegacyRESTConnection(t *testing.T) {
 		var body struct {
 			Code    int    `json:"code"`
 			Message string `json:"message"`
+			Reason  string `json:"reason"`
 		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message == "" {
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message != "帳號停權中，無法執行這個操作。" {
 			t.Fatalf("%s：%d %q，預期 gateway 形狀的 403", name, rec.Code, rec.Body)
 		}
 	}
@@ -316,43 +349,94 @@ func TestSuspendedAccountCannotUpgradeALegacyRESTConnection(t *testing.T) {
 	}
 }
 
-type recordingReports struct{ submitted []model.SubmitReportInput }
-
-func (m *recordingReports) SubmitReport(_ context.Context, in model.SubmitReportInput) (model.SubmitReportResult, error) {
-	m.submitted = append(m.submitted, in)
-	return model.SubmitReportResult{}, nil
-}
-
-func (*recordingReports) BuyerReports(context.Context, model.BuyerReportListInput) (model.ReportPage, error) {
-	return model.ReportPage{}, nil
-}
-
-type allowAll struct{}
-
-func (allowAll) Allow(...httpseller.Limit) (bool, time.Duration) { return true, 0 }
-
-// 停權的帳號送食安檢舉：經 withSession 與真的 handler，模組收到的檢舉沒有 AccountID（以訪客身分）；沒有停權的帳號照常帶帳號。
-func TestSuspendedAccountFoodSafetyReportCarriesNoAccount(t *testing.T) {
-	for token, wantAccount := range map[string]int64{"suspended": 0, "good": 9} {
-		m := &recordingReports{}
-		reports, err := httpseller.NewReports(m, nil, allowAll{})
-		if err != nil {
-			t.Fatal(err)
+func TestSuspendedAccountCanReadItsOwnSanctionsAndManageItsBlocks(t *testing.T) {
+	h := suspendedEntry()
+	for _, proc := range []string{
+		"/hawkr.social.v1alpha1.SocialAppService/ListMySanctions",
+		"/hawkr.social.v1alpha1.SocialAppService/ListMyHiddenContent",
+		"/hawkr.buyer.v1alpha1.BuyerAppService/ListBlockedBuyers",
+		"/hawkr.buyer.v1alpha1.BuyerAppService/ListBlockedStores",
+		"/hawkr.buyer.v1alpha1.BuyerAppService/BlockAuthor",
+		"/hawkr.buyer.v1alpha1.BuyerAppService/BlockStore",
+		"/hawkr.buyer.v1alpha1.BuyerAppService/UnblockBuyer",
+		"/hawkr.buyer.v1alpha1.BuyerAppService/UnblockStore",
+	} {
+		rec, s := callAs(t, h, "suspended", http.MethodPost, proc)
+		if rec.Code != http.StatusOK || !s.Called || !s.Principal || !s.Suspended || !s.At.Equal(suspendedSince) {
+			t.Fatalf("%s：%d %+v，停權的帳號預期放行、帶 principal 與停權時間", proc, rec.Code, s)
 		}
-		mux := http.NewServeMux()
-		path, handler := sellerconnect.NewSellerReportPublicServiceHandler(reports)
-		mux.Handle(path, handler)
-		h := withSession(suspendedAuth{}, slog.New(slog.DiscardHandler), mux)
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, procSubmitFoodSafe, strings.NewReader(`{"storeId":"12","description":"x","phone":"0912345678","name":"王"}`))
-		r.Header.Set("Authorization", "Bearer "+token)
+	}
+}
+
+func TestSuspendedAccountReadsNotificationsMarksReadAndDropsItsDeviceToken(t *testing.T) {
+	h := suspendedEntry()
+	const svc = "/hawkr.notification.v1alpha1.NotificationAppService/"
+	for _, m := range []string{"ListInboxItems", "GetUnreadCount", "GetNotificationPreferences", "WatchNotifications", "MarkInboxItemRead", "MarkAllInboxItemsRead", "DeleteDeviceToken"} {
+		if rec, s := callAs(t, h, "suspended", http.MethodPost, svc+m); rec.Code != http.StatusOK || !s.Principal || !s.Suspended {
+			t.Errorf("%s：%d %+v，預期放行", m, rec.Code, s)
+		}
+	}
+	for _, m := range []string{"BatchDeleteInboxItems", "UpdateNotificationPreference", "RegisterDeviceToken"} {
+		rec, s := callAs(t, h, "suspended", http.MethodPost, svc+m)
+		if _, reason := reasonOf(t, rec.Body.Bytes()); rec.Code != http.StatusForbidden || reason != "ACCOUNT_SUSPENDED" || s.Called {
+			t.Errorf("%s：%d %q，預期 ACCOUNT_SUSPENDED", m, rec.Code, rec.Body)
+		}
+	}
+}
+
+func TestOperationSessionHeaderUnlocksOnlyDelegableProceduresForASuspendedCustomer(t *testing.T) {
+	const delegableProc = "/hawkr.catalog.v1alpha1.SellerCatalogAppService/CreateProduct"
+	delegable := rpc.NewDelegable(delegableProc)
+	probe := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, principal := rpc.PrincipalFrom(r.Context())
+		_ = json.NewEncoder(w).Encode(seen{Called: true, Principal: principal})
+	})
+	h := withSession(suspendedAuth{}, slog.New(slog.DiscardHandler), delegable, probe)
+	call := func(proc string, header bool) (*httptest.ResponseRecorder, seen) {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, proc, strings.NewReader("{}"))
+		r.Header.Set("Authorization", "Bearer suspended")
 		r.Header.Set("Content-Type", "application/json")
+		if header {
+			r.Header.Set(rpc.OperationSessionHeader, "op")
+		}
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, r)
-		if rec.Code != http.StatusOK || len(m.submitted) != 1 {
-			t.Fatalf("%s：%d %q submitted=%d", token, rec.Code, rec.Body, len(m.submitted))
+		var s seen
+		if rec.Code == http.StatusOK {
+			if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if got := m.submitted[0]; got.AccountID != wantAccount || got.StoreID != 12 {
-			t.Fatalf("%s：模組收到 %+v，預期 AccountID=%d", token, got, wantAccount)
+		return rec, s
+	}
+	if rec, s := call(delegableProc, true); rec.Code != http.StatusOK || !s.Called || s.Principal {
+		t.Fatalf("delegable procedure 帶 header：%d %+v，預期以訪客放行", rec.Code, s)
+	}
+	for name, c := range map[string]struct {
+		proc   string
+		header bool
+	}{
+		"delegable 沒有 header":          {delegableProc, false},
+		"非 delegable 的 App 寫入帶 header": {procAddFavorite, true},
+	} {
+		rec, s := call(c.proc, c.header)
+		if _, reason := reasonOf(t, rec.Body.Bytes()); rec.Code != http.StatusForbidden || reason != "ACCOUNT_SUSPENDED" || s.Called {
+			t.Fatalf("%s：%d %q，預期 403 ACCOUNT_SUSPENDED", name, rec.Code, rec.Body)
 		}
+	}
+}
+
+func TestSuspendedAccountOnLegacyRESTGetsTheSentenceInTheRequestLocale(t *testing.T) {
+	h := suspendedEntry()
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/app/orders", strings.NewReader("{}"))
+	r.Header.Set("Authorization", "Bearer suspended")
+	r.Header.Set("Accept-Language", "en")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	var body struct {
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Message != "This account is suspended, so this action is not available." {
+		t.Fatalf("%d %q，預期 en 的停權句子", rec.Code, rec.Body)
 	}
 }

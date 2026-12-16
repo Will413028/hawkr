@@ -6,27 +6,6 @@ import {
 	selectDisputePhotoKeys,
 } from "../src/lib/disputes/detail";
 
-/**
- * `GET /api/v1/admin/after_sales/{case_no}` 的媒體欄位契約。
- *
- * 兩份 fixture 是 gateway 的**實打回應原文**（2026-08-05 重新擷取，
- * `curl -H "Authorization: Bearer <admin JWT>" \
- *   http://127.0.0.1:19900/api/v1/admin/after_sales/{A674611149,A882981464}`）。
- * 打的是本機建置的 gateway 經 SSH 通道接 dev cluster 的 aftersales-service —— 因為
- * 頭像欄位收斂（`buyerAvatarKey`/`buyerAvatarUrl` → `avatarKey`/`avatarUrl`，49 §6.6
- * 扁平成對）的 backend commit 當時尚未部署到 test-api。除這兩欄外，回應與前一版
- * 擷取逐欄一致。
- * 不是手寫的期望值 —— 手寫 wire shape 正是這個 bug 的成因：爭議詳情頁自己宣告了
- * `evidence: { url, thumbnailUrl }`、`items: { productName, unitPrice }`、
- * `caseDetail.appealSubmittedAt`、`timeline: { desc }` 四組 gateway 從來沒送過的欄位，
- * TypeScript 全程無異議，畫面就一路空框 / 印 "undefined"（hawkr-website#430 A2）。
- *
- * 因此本檔的斷言分兩種，缺一不可：
- *   正向 — 選取器對實打回應取得到值（照片非空、金額轉得出數字）
- *   反向 — 舊欄位名在 wire 上**確實不存在**（否則「兩個名字都讀」的相容層照樣會通過）
- */
-
-// 申訴案：appeal_state=10，2 張買家舉證（8601），無賣家驗貨照。
 const APPEAL_CASE = {
 	adminContext: {
 		buyerAppealReason: "不同意賣家拒絕理由",
@@ -74,8 +53,6 @@ const APPEAL_CASE = {
 		odno: "",
 		refundTaskStatus: "",
 		refundFailureMessage: "",
-		estimatedRefundDate: "",
-		bankDate: "",
 		autoEscalated: false,
 		processDeadlineHours: 72,
 		resolutions: [
@@ -125,12 +102,10 @@ const APPEAL_CASE = {
 				imageUrl: "",
 			},
 		],
-		needRefundPage: false,
 		canAppeal: false,
 	},
 } as unknown as DisputeDetail;
 
-// 售後案：無申訴，1 張買家舉證（8601）+ 2 張賣家驗貨照（8602）。
 const INSPECTION_CASE = {
 	adminContext: {
 		buyerAppealReason: "",
@@ -171,8 +146,6 @@ const INSPECTION_CASE = {
 		odno: "",
 		refundTaskStatus: "30",
 		refundFailureMessage: "",
-		estimatedRefundDate: "",
-		bankDate: "",
 		processDeadline: "2026-08-06T03:01:45.563309Z",
 		autoEscalated: false,
 		processDeadlineHours: 72,
@@ -247,7 +220,6 @@ const INSPECTION_CASE = {
 				imageUrl: "",
 			},
 		],
-		needRefundPage: false,
 		canAppeal: false,
 	},
 } as unknown as DisputeDetail;
@@ -316,7 +288,6 @@ test("申訴時間只能從 arbitration.timeline 取 —— caseDetail 沒有這
 		selectAppealSubmittedAt(APPEAL_CASE.arbitration),
 		"2026-08-04T08:04:51.011503Z",
 	);
-	// 沒有 timeline / arbitration 時不炸，回空字串讓畫面顯示 "-"。
 	assert.equal(selectAppealSubmittedAt(undefined), "");
 });
 
@@ -356,9 +327,6 @@ test("頭像/logo 有成對的 Key 欄位可讀（避免拿 /i/original/ URL 再
 	assert.ok(ctx.logoUrl.includes(`/i/original/${ctx.logoKey}`));
 });
 
-// 反向：頭像欄位收斂（49 §6.6）後，帶主體前綴的舊名在 wire 上必須真的消失。
-// 少了這條，把頁面改回讀 buyerAvatarKey 仍會全綠（型別是我們自己宣告的），
-// 而畫面上的買家頭像會是空框 —— 正是本檔開頭那個 bug 的形狀。
 test("adminContext 的頭像只有 avatarKey/avatarUrl —— buyerAvatar* 舊名不存在", () => {
 	for (const ctx of [APPEAL_CASE.adminContext, INSPECTION_CASE.adminContext]) {
 		assert.ok("avatarKey" in ctx, "缺 avatarKey（SSOT objectKey）");
@@ -369,7 +337,6 @@ test("adminContext 的頭像只有 avatarKey/avatarUrl —— buyerAvatar* 舊�
 			"wire 竟然有 buyerAvatarKey —— 舊欄位復活了",
 		);
 		assert.equal("buyerAvatarUrl" in ctx, false);
-		// 同物件裡的賣家 logo 維持 logoKey/logoUrl，收斂不該把兩個主體撞在一起。
 		assert.notEqual(ctx.avatarKey, ctx.logoKey);
 	}
 });

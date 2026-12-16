@@ -9,26 +9,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * gRPC 授權攔截器自動配置
- *
- * 當 classpath 中存在 gRPC ServerInterceptor 時自動註冊 GrpcAuthServerInterceptor。
- * 使用 @GrpcGlobalServerInterceptor 確保 net.devh starter 正確套用至所有 gRPC services。
- *
- * 測試環境可透過設定 hawkr.auth.skip-account-type-check=true
- * 或環境變數 SKIP_ACCOUNT_TYPE_CHECK=true 跳過 account-type 檢查，
- * JWT 驗證仍然有效。
- */
 @Configuration
 @ConditionalOnClass(ServerInterceptor.class)
 public class GrpcAuthAutoConfiguration {
-
     private static final Logger log = LoggerFactory.getLogger(GrpcAuthAutoConfiguration.class);
 
     @Value("${hawkr.auth.skip-account-type-check:${SKIP_ACCOUNT_TYPE_CHECK:false}}")
     private boolean skipAccountTypeCheck;
 
-    // 內部身分 HMAC 簽章設定（#1366）。預設 permissive；enforcing 由 PR-C 純環境變數切換。
     @Value("${hawkr.auth.internal.mode:${INTERNAL_AUTH_MODE:permissive}}")
     private String internalAuthMode;
 
@@ -56,7 +44,6 @@ public class GrpcAuthAutoConfiguration {
         InternalAuthConfig.configure(
                 internalAuthMode, internalAuthSecret, internalAuthSecretPrev, internalAuthTsWindowSeconds);
 
-        // enforcing 缺 secret → fail-closed（沿用 #1396 StagedTokenService 模式，不明文 fallback）。
         if (InternalAuthConfig.isEnforcing() && !InternalAuthConfig.hasSecret()) {
             throw new IllegalStateException(
                     "internal-auth mode=enforcing 但缺 INTERNAL_SERVICE_HMAC_SECRET，拒絕啟動（fail-closed）");

@@ -1,0 +1,112 @@
+{
+ "mutants": [
+  {
+   "id": "deleted-collapses-to-declined-reason",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
+   "old": "WithReason(apperr.ReasonRfqRequesterDeleted)",
+   "new": "WithReason(apperr.ReasonRfqDeclinedBySeller)",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "why": "買家已刪除回成賣家已婉拒的 reason，各原因又合成共用 reason"
+  },
+  {
+   "id": "deadline-collapses-to-checkout-reason",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
+   "old": "WithReason(apperr.ReasonRfqResponseDeadlinePassed)",
+   "new": "WithReason(apperr.ReasonRfqCheckoutAlreadyActive)",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "why": "回價期限已過回成進行中成交的 reason"
+  },
+  {
+   "id": "swap-declined-and-deleted-priority",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
+   "old": "\tcase f.Declined:\n\t\treturn model.WriteClosedDeclined\n\tcase f.RequesterDeleted:\n\t\treturn model.WriteClosedRequesterDeleted\n",
+   "new": "\tcase f.RequesterDeleted:\n\t\treturn model.WriteClosedRequesterDeleted\n\tcase f.Declined:\n\t\treturn model.WriteClosedDeclined\n",
+   "test": "internal/modules/procurement/internal/sellerside ^TestWhenSeveralCausesHoldTheFirstInPriorityOrderWins$",
+   "why": "婉拒與買家已刪除的優先順序對調"
+  },
+  {
+   "id": "swap-deadline-and-active-priority",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
+   "old": "\tcase f.DeadlinePassed:\n\t\treturn model.WriteClosedDeadlinePassed\n\tcase f.ActiveAcceptance:\n\t\treturn model.WriteClosedActiveAcceptance\n",
+   "new": "\tcase f.ActiveAcceptance:\n\t\treturn model.WriteClosedActiveAcceptance\n\tcase f.DeadlinePassed:\n\t\treturn model.WriteClosedDeadlinePassed\n",
+   "test": "internal/modules/procurement/internal/sellerside ^TestWhenSeveralCausesHoldTheFirstInPriorityOrderWins$",
+   "why": "期限已過與進行中成交的優先順序對調"
+  },
+  {
+   "id": "detail-drops-closure-reason",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/read.go",
+   "old": "\t\tfacts.Declined = resp.WriteClosedAt != nil\n\t\tout.WriteClosedReason = facts.cause()",
+   "new": "\t\tfacts.Declined = resp.WriteClosedAt != nil",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "why": "詳情在有回價身分列時不帶停止寫入原因"
+  },
+  {
+   "id": "list-drops-closure-reason",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/read.go",
+   "old": "\t\t\titem.WriteClosedReason = facts.cause()\n",
+   "new": "",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "why": "清單不帶停止寫入原因"
+  },
+  {
+   "id": "list-ignores-declined",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/read.go",
+   "old": "facts.Declined = st.WriteClosedAt != nil",
+   "new": "facts.Declined = false",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "why": "清單看不到賣家已婉拒"
+  },
+  {
+   "id": "accept-declined-collapses-to-checkout-reason",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+   "old": "WithReason(apperr.ReasonRfqDeclinedBySeller)",
+   "new": "WithReason(apperr.ReasonRfqCheckoutAlreadyActive)",
+   "test": "internal/modules/procurement/internal/quote ^TestAcceptRejectsWhenTheSellerStoppedWriting$",
+   "why": "買家接受時賣家已婉拒回成別的 reason"
+  },
+  {
+   "id": "converter-drops-closure-reason",
+   "stack": "go",
+   "file": "backend/internal/httpapi/sellerprocurement/convert.go",
+   "old": "WithdrawnVersion: versionString(c.WithdrawnVersion), WriteClosedReason: reason,",
+   "new": "WithdrawnVersion: versionString(c.WithdrawnVersion), WriteClosedReason: pb.WriteClosedReason(0) + reason*0,",
+   "test": "internal/httpapi/sellerprocurement ^TestWithdrawDeclineAndReadsUseTheDerivedStore$",
+   "why": "結案狀態的停止寫入原因轉成 UNSPECIFIED"
+  },
+  {
+   "id": "converter-list-drops-closure-reason",
+   "stack": "go",
+   "file": "backend/internal/httpapi/sellerprocurement/convert.go",
+   "old": "\tif out.WriteClosedReason, err = writeClosedReasonToProto(it.WriteClosedReason); err != nil {",
+   "new": "\tif _, err = writeClosedReasonToProto(it.WriteClosedReason); err != nil {",
+   "test": "internal/httpapi/sellerprocurement ^TestReadModelsCarryTheWriteClosedReason$",
+   "why": "清單的轉換器丟掉原因"
+  },
+  {
+   "id": "read-model-skips-deadline-cause",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/read.go",
+   "old": "DeadlinePassed: deadlinePassed(v.payload, s.Now()), ",
+   "new": "",
+   "test": "internal/modules/procurement/internal/sellerside ^TestWhenSeveralCausesHoldTheFirstInPriorityOrderWins$",
+   "why": "詳情的讀取模型略過期限已過，與寫入錯誤指向不同原因"
+  },
+  {
+   "id": "list-skips-deadline-cause",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/read.go",
+   "old": "DeadlinePassed: deadlinePassed(v.payload, now), ",
+   "new": "",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "why": "清單的讀取模型略過期限已過"
+  }
+ ]
+}

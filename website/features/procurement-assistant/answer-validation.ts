@@ -5,11 +5,6 @@ const NUMERIC_LIMITS: Record<string, { label: string; max: number }> = {
 	budget_per_unit: { label: "單價預算", max: 10_000_000 },
 };
 
-/**
- * /answers 不經 LLM 抽取；quantity／budget_per_unit 會在後端直接 strconv.Atoi。
- * 因此「30 箱」在 /turns 可理解，在問題卡 /answers 卻是 422。前端在欄位旁先
- * 說清楚，仍以後端驗證為最後權威。
- */
 export function validateFreeTextAnswer(
 	slotKey: string,
 	value: string,

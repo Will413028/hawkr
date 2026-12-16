@@ -1,0 +1,256 @@
+{
+ "mutants": [
+  {
+   "id": "evidence-sweep-deletes-held",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/evidence/evidence.go",
+   "old": "if _, ok := free[row.ID]; !ok {",
+   "new": "if _, ok := free[row.ID]; !ok && len(free) < 0 {",
+   "test": "internal/platform/evidence ^TestSweepKeepsHeldSnapshotsAndDeletesTheRest$",
+   "why": "清理刪掉有 preservation hold 的快照"
+  },
+  {
+   "id": "evidence-sweep-skips-mark-deleted",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/evidence/evidence.go",
+   "old": "if err := r.Media.MarkDeleted(ctx, copies); err != nil {",
+   "new": "if err := error(nil); err != nil {",
+   "test": "internal/platform/evidence ^TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil$",
+   "why": "刪快照時不對 SECURE 副本呼叫 MarkDeleted"
+  },
+  {
+   "id": "evidence-sweep-no-copy-dedupe",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/evidence/evidence.go",
+   "old": "if id != uuid.Nil() && !slices.Contains(copies, id) {",
+   "new": "if id != uuid.Nil() && !slices.Contains(copies[:0], id) {",
+   "test": "internal/platform/evidence ^TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil$",
+   "why": "副本 ID 不去重"
+  },
+  {
+   "id": "evidence-sweep-passes-nil-copy-id",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/evidence/evidence.go",
+   "old": "if id != uuid.Nil() && !slices.Contains(copies, id) {",
+   "new": "if !slices.Contains(copies, id) {",
+   "test": "internal/platform/evidence ^TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil$",
+   "why": "把 nil UUID 當副本 ID 送去 MarkDeleted"
+  },
+  {
+   "id": "evidence-sweep-stops-after-first-batch",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/evidence/evidence.go",
+   "old": "\t\ttotal += int64(deleted)\n\t\tif scanned < BatchSize {\n\t\t\treturn total, nil\n\t\t}\n\t}\n}\n\nfunc (r Retention) batch",
+   "new": "\t\ttotal += int64(deleted)\n\t\tif scanned < BatchSize || scanned >= 0 {\n\t\t\treturn total, nil\n\t\t}\n\t}\n}\n\nfunc (r Retention) batch",
+   "test": "internal/platform/evidence ^TestSweepContinuesPastTheFirstBatchAndSkipsHeldRowsInEveryBatch$",
+   "why": "清理只處理第一批"
+  },
+  {
+   "id": "evidence-sweep-held-batch-ends-scan",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/evidence/evidence.go",
+   "old": "return len(rows), len(eligible), nil",
+   "new": "return len(eligible), len(eligible), nil",
+   "test": "internal/platform/evidence ^TestSweepOfAFullBatchOfHeldRowsStillReachesTheNextBatch$",
+   "why": "整批都有 hold 時以可刪筆數判斷是否還有下一批，後面的未保全快照永遠掃不到"
+  },
+  {
+   "id": "evidence-holds-place-skips-lock",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/evidence/evidence.go",
+   "old": "err := h.Lock(ctx, id)",
+   "new": "var err error",
+   "test": "internal/platform/evidence ^TestHoldsPlaceLocksAndRequiresTheSnapshot$",
+   "why": "掛 hold 時不鎖也不確認快照存在"
+  },
+  {
+   "id": "evidence-cleanup-timeout",
+   "stack": "go",
+   "file": "backend/internal/platform/evidence/jobs.go",
+   "old": "CleanupTimeout  = 30 * time.Minute",
+   "new": "CleanupTimeout  = time.Minute",
+   "test": "internal/platform/evidence ^TestCleanupWorkerRunsTheCleanupAndReportsItsError$",
+   "why": "清理 job 逾時縮短"
+  },
+  {
+   "id": "evidence-cleanup-unique-period",
+   "stack": "go",
+   "file": "backend/internal/platform/evidence/jobs.go",
+   "old": "cleanupUnique   = 12 * time.Hour",
+   "new": "cleanupUnique   = time.Hour",
+   "test": "internal/platform/evidence ^TestCleanupInsertOptsDeduplicatesWithinTwelveHours$",
+   "why": "清理 job 的唯一期間縮短"
+  },
+  {
+   "id": "catalog-screen-freeze-in-separate-tx",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/screen/screen.go",
+   "old": "err = s.d.DB.InTx(ctx, func(ctx context.Context) error {\n\t\tevidence, err := s.d.Freeze(ctx, p, byAsset, accountID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}",
+   "new": "var evidence seller.EvidenceSnapshotRef\n\tif err := s.d.DB.InTx(ctx, func(ctx context.Context) error {\n\t\tvar ferr error\n\t\tevidence, ferr = s.d.Freeze(ctx, p, byAsset, accountID)\n\t\treturn ferr\n\t}); err != nil {\n\t\treturn err\n\t}\n\terr = s.d.DB.InTx(ctx, func(ctx context.Context) error {",
+   "test": "internal/app ^TestScreenThatOpensNoReviewLeavesNoSnapshot$",
+   "why": "凍結與 Assess 分屬兩個 transaction，不開待審時快照已提交"
+  },
+  {
+   "id": "catalog-screen-none-commits",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/screen/screen.go",
+   "old": "return errNoReviewOpened\n",
+   "new": "return nil\n",
+   "test": "internal/app ^TestScreenThatOpensNoReviewLeavesNoSnapshot$",
+   "why": "不開待審時不回滾，快照與 SECURE 副本列留下"
+  },
+  {
+   "id": "social-screen-freeze-in-separate-tx",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/screen/screen.go",
+   "old": "err = s.d.DB.InTx(ctx, func(ctx context.Context) error {\n\t\tevidence, err := s.d.Freeze(ctx, p, byAsset, accountID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}",
+   "new": "var evidence seller.EvidenceSnapshotRef\n\tif err := s.d.DB.InTx(ctx, func(ctx context.Context) error {\n\t\tvar ferr error\n\t\tevidence, ferr = s.d.Freeze(ctx, p, byAsset, accountID)\n\t\treturn ferr\n\t}); err != nil {\n\t\treturn err\n\t}\n\terr = s.d.DB.InTx(ctx, func(ctx context.Context) error {",
+   "test": "internal/modules/social ^TestScreenThatOpensNoReviewLeavesNoSnapshotAndNoSecureCopy$",
+   "why": "凍結與 Assess 分屬兩個 transaction，不開待審時快照已提交"
+  },
+  {
+   "id": "social-screen-none-commits",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/screen/screen.go",
+   "old": "return errNoReviewOpened\n",
+   "new": "return nil\n",
+   "test": "internal/modules/social ^TestScreenThatOpensNoReviewLeavesNoSnapshotAndNoSecureCopy$",
+   "why": "不開待審時不回滾，快照與 SECURE 副本列留下"
+  },
+  {
+   "id": "catalog-match-review-hold-missing",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+   "old": "return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})",
+   "new": "_ = row\n\treturn nil",
+   "test": "internal/app ^TestOpenedReviewHoldsItsSnapshotAgainstCleanup$",
+   "why": "開待審時快照沒有掛 MATCH_REVIEW hold，清理會刪掉待審的證據"
+  },
+  {
+   "id": "social-match-review-hold-missing",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+   "old": "return s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})",
+   "new": "_ = id\n\treturn nil",
+   "test": "internal/modules/social ^TestOpenedReviewHoldsItsSnapshotAgainstCleanup$",
+   "why": "開待審時快照沒有掛 MATCH_REVIEW hold，清理會刪掉待審的證據"
+  },
+  {
+   "id": "buyer-cleanup-delete-is-noop",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
+   "old": "return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)\n\t}}",
+   "new": "return nil\n\t}}",
+   "test": "internal/modules/buyer/internal/evidence ^TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies$",
+   "why": "buyer 清理不刪快照列"
+  },
+  {
+   "id": "buyer-retention-wrong-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
+   "old": "pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerBuyer,",
+   "new": "pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerIM,",
+   "test": "internal/modules/buyer/internal/evidence ^TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies$",
+   "why": "buyer 清理用別的模組的 hold 判斷，自己的 hold 不被看見"
+  },
+  {
+   "id": "review-cleanup-delete-is-noop",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/evidence/evidence.go",
+   "old": "return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)\n\t}}",
+   "new": "return nil\n\t}}",
+   "test": "internal/modules/review/internal/evidence ^TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies$",
+   "why": "review 清理不刪快照列"
+  },
+  {
+   "id": "review-retention-wrong-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/evidence/evidence.go",
+   "old": "pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerReview,",
+   "new": "pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerIM,",
+   "test": "internal/modules/review/internal/evidence ^TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies$",
+   "why": "review 清理用別的模組的 hold 判斷，自己的 hold 不被看見"
+  },
+  {
+   "id": "im-cleanup-delete-is-noop",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/im/internal/evidence/evidence.go",
+   "old": "return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)\n\t}}",
+   "new": "return nil\n\t}}",
+   "test": "internal/modules/im/internal/evidence ^TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies$",
+   "why": "im 清理不刪快照列"
+  },
+  {
+   "id": "im-retention-wrong-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/im/internal/evidence/evidence.go",
+   "old": "pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerIM,",
+   "new": "pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerReview,",
+   "test": "internal/modules/im/internal/evidence ^TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies$",
+   "why": "im 清理用別的模組的 hold 判斷，自己的 hold 不被看見"
+  },
+  {
+   "id": "catalog-cleanup-delete-is-noop",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+   "old": "return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)\n\t}}",
+   "new": "return nil\n\t}}",
+   "test": "internal/app ^TestOpenedReviewHoldsItsSnapshotAgainstCleanup$",
+   "why": "catalog 清理不刪快照列"
+  },
+  {
+   "id": "catalog-retention-wrong-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+   "old": "pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerCatalog,",
+   "new": "pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerIM,",
+   "test": "internal/app ^TestOpenedReviewHoldsItsSnapshotAgainstCleanup$",
+   "why": "catalog 清理用別的模組的 hold 判斷，自己的 hold 不被看見"
+  },
+  {
+   "id": "social-cleanup-delete-is-noop",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+   "old": "return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)\n\t}}",
+   "new": "return nil\n\t}}",
+   "test": "internal/modules/social ^TestOpenedReviewHoldsItsSnapshotAgainstCleanup$",
+   "why": "social 清理不刪快照列"
+  },
+  {
+   "id": "social-retention-wrong-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+   "old": "pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerSocial,",
+   "new": "pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerIM,",
+   "test": "internal/modules/social ^TestOpenedReviewHoldsItsSnapshotAgainstCleanup$",
+   "why": "social 清理用別的模組的 hold 判斷，自己的 hold 不被看見"
+  },
+  {
+   "id": "review-purge-wrong-author",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/evidence/evidence.go",
+   "old": "AuthorID: buyerID, AfterID: after, MaxRows: limit",
+   "new": "AuthorID: buyerID + 1, AfterID: after, MaxRows: limit",
+   "test": "internal/modules/review/internal/evidence ^TestPurgeUnheldOfAuthorKeepsOtherAuthorsAndHeldSnapshots$",
+   "why": "review 清作者快照認錯作者"
+  },
+  {
+   "id": "im-purge-wrong-author",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/im/internal/evidence/evidence.go",
+   "old": "AuthorKind: string(kind), AuthorID: authorID, AfterID: after, MaxRows: limit",
+   "new": "AuthorKind: string(kind), AuthorID: authorID + 1, AfterID: after, MaxRows: limit",
+   "test": "internal/modules/im/internal/evidence ^TestPurgeUnheldOfAuthorKeepsOtherAuthorsAndHeldSnapshots$",
+   "why": "im 清作者快照認錯作者"
+  },
+  {
+   "id": "buyer-purge-ignores-buyer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
+   "old": "BuyerID: buyerID, AfterID: after, MaxRows: limit",
+   "new": "BuyerID: buyerID + 1, AfterID: after, MaxRows: limit",
+   "test": "internal/modules/buyer/internal/evidence ^TestPurgeForBuyerDeletesOnlyThatBuyersUnheldSnapshots$",
+   "why": "buyer 清買家快照認錯買家"
+  }
+ ]
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -66,8 +67,6 @@ func (m *Module) ActiveSessionsOfStore(ctx context.Context, storeID int64, now t
 	})
 }
 
-// 結束摘要的「履約、金流」計數以子字串比對動作（設計書 56 §8.1.0 的禁區清單）：要偵測的是只有封鎖被打穿之後才會出現
-// 的動作，名稱今天不存在，列舉登錄的 19 個動作只會得到恆為零的計數。
 var (
 	fulfillmentAreaTerms = []string{"fulfillment", "shipment", "cancel"}
 	financeAreaTerms     = []string{"refund", "payment", "finance"}
@@ -81,8 +80,6 @@ func likePatterns(terms []string) []string {
 	return out
 }
 
-// DelegationSessionSummary 回傳結束摘要（「結束本次代行？」的對話框；以 ID 查任意 session 與以 credential 查自己的
-// session 共用這一個）。
 func (m *Module) DelegationSessionSummary(ctx context.Context, id int64) (model.DelegationSummary, error) {
 	q := m.q(ctx)
 	s, err := delegationSessionRow(ctx, q, id)
@@ -96,7 +93,6 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id int64) (model.
 		return model.DelegationSummary{}, fmt.Errorf("delegation：計算代行摘要：%w", err)
 	}
 	now := m.d.Now()
-	// 三個候選取最早的：撤銷或主動結束的時刻、閒置逾時時的最後活動、hard 到期。都沒有時是現在（還在進行）。
 	end := now
 	if s.EndedAt != nil && s.EndedAt.Before(end) {
 		end = *s.EndedAt
@@ -122,14 +118,12 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id int64) (model.
 		OperationCount:         c.SucceededCount,
 		RiskOperationCount:     c.HighRiskCount,
 		PendingAuditCount:      c.PendingCount,
-		NotifiedSeller:         c.NotifiedCount > 0,
 		FulfillmentActionCount: c.FulfillmentCount,
 		FinanceActionCount:     c.FinanceCount,
 		AuditRetentionDays:     model.DelegationAuditRetentionDays,
 	}, nil
 }
 
-// DelegationSessions 列出代行（「這段期間誰代行了哪些店」）。整頁的狀態以同一個時刻推導。
 func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessionFilter, p model.DelegationPaging) (model.DelegationSessionPage, error) {
 	switch {
 	case f.AdminID != nil && *f.AdminID <= 0:
@@ -137,7 +131,6 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 	case f.StoreID != nil && *f.StoreID <= 0:
 		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, "targetStoreId 不正確")
 	case f.DisplayCode != "" && !validDisplayCode(f.DisplayCode):
-		// 打錯的代號回 9260，不是一頁空白（讀起來像「沒有這個代行」）。
 		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, "displayCode 格式不正確")
 	}
 	if err := model.ValidateRange(f.From, f.To); err != nil {
@@ -150,11 +143,15 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 	q := m.q(ctx)
 	rows, err := q.ListDelegationSessions(ctx, store.ListDelegationSessionsParams{
 		ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
-		RowOffset: p.Offset(), RowLimit: p.PageSize,
+		AfterCreatedAt: afterTime(p.After), AfterID: afterInt64(p.After),
+		RowOffset: p.Offset(), RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.DelegationSessionPage{}, fmt.Errorf("delegation：列出代行：%w", err)
 	}
+	rows, next := model.TrimPage(rows, p, func(r store.DelegationDelegatedOperationSession) model.PageKey {
+		return model.PageKey{CreatedAt: r.CreatedAt, ID: strconv.FormatInt(r.ID, 10)}
+	})
 	total, err := q.CountDelegationSessions(ctx, store.CountDelegationSessionsParams{
 		ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
 	})
@@ -162,7 +159,7 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 		return model.DelegationSessionPage{}, fmt.Errorf("delegation：計算代行數：%w", err)
 	}
 	now := m.d.Now()
-	page := model.DelegationSessionPage{Total: total, Paging: p, Sessions: []model.DelegationSession{}}
+	page := model.DelegationSessionPage{Total: total, Paging: p, Next: next, Sessions: []model.DelegationSession{}}
 	ids := make([]int64, 0, len(rows))
 	for _, r := range rows {
 		if r.RevokedByAdminID != nil {
@@ -181,7 +178,24 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 	return page, nil
 }
 
-// validDisplayCode 是 display_code 的形狀（DB 的 delegated_operation_sessions_display_code_check）。
+func afterTime(k *model.PageKey) *time.Time {
+	if k == nil {
+		return nil
+	}
+	return &k.CreatedAt
+}
+
+func afterInt64(k *model.PageKey) *int64 {
+	if k == nil {
+		return nil
+	}
+	id, err := strconv.ParseInt(k.ID, 10, 64)
+	if err != nil {
+		return nil
+	}
+	return &id
+}
+
 func validDisplayCode(s string) bool {
 	if len(s) != 17 || s[:4] != "OPS-" {
 		return false

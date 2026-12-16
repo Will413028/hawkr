@@ -12,99 +12,88 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 )
 
-// Audience 是文案的受眾。
 type Audience string
 
 const (
-	// AudDefault 是賣家與買家面。
 	AudDefault Audience = "default"
-	// AudStaff 是後台員工（只有 zh-TW）。
+
 	AudStaff Audience = "staff"
 )
 
 const staffLocale = "zh-TW"
 
-// ParamKind 是參數的型別。
 type ParamKind int
 
 const (
-	// ParamString 是已格式化的字串。
 	ParamString ParamKind = iota + 1
-	// ParamInteger 是整數。
+
 	ParamInteger
-	// ParamEnum 是只能用在 select 的列舉值。
+
 	ParamEnum
-	// ParamNoun 是名詞參數：以同語系、同受眾的目錄名詞填入。
+
 	ParamNoun
 )
 
-// Param 是函式的參數。
 type Param struct {
 	Name string
 	Kind ParamKind
 	Enum *EnumInfo
 }
 
-// Msg 是一則解析後的訊息。
 type Msg struct {
 	Text string
 	AST  *icu.Message
 }
 
-// Case 是一個 key（函式的一個值，或單一訊息）。
 type Case struct {
 	Key   *Key
 	Value string
-	// Msgs 是明確寫在來源檔的訊息：受眾 → 語系 → 訊息。
+
 	Msgs map[Audience]map[string]*Msg
-	// Params 是這則訊息宣告的參數。
+
 	Params map[string]Param
 }
 
-// FuncKind 是函式的種類。
 type FuncKind int
 
 const (
-	// FuncNoun 是 enum 值的名詞。
 	FuncNoun FuncKind = iota + 1
-	// FuncVariant 是依值的句子。
+
 	FuncVariant
-	// FuncSentence 是訊息句。
+
 	FuncSentence
-	// FuncUnknown 是 common.unknown。
+
 	FuncUnknown
-	// FuncError 是 common.error.*。
+
 	FuncError
 )
 
-// Func 是三端各生成一個 API 函式的單位。
 type Func struct {
 	ID      string
 	Kind    FuncKind
 	Enum    *EnumInfo
 	Variant string
-	// Params 是各 case 參數的聯集，依名稱排序。
+
 	Params []Param
 	Cases  []*Case
-	// Omit 是依受眾「沒有文字」的值。
+
 	Omit map[Audience]map[string]bool
-	// HasStaff 表示這個函式有 staff 受眾的訊息。
+
 	HasStaff bool
 }
 
-// Model 是通過驗證的目錄。
 type Model struct {
 	Schema *Schema
 	Config *Config
 	Funcs  []*Func
-	// Catalog 是來源檔（-write 要寫回的正規形式）。
+
 	Catalog map[string]*File
 	Modules []*ModuleModel
-	// Coverage 是非 required 語系的覆蓋率報告。
+	Reasons *EnumInfo
+
 	Coverage []string
 }
 
-// Inputs 是生成器的輸入。
 type Inputs struct {
 	Image                   *descriptorpb.FileDescriptorSet
 	Config                  *Config
@@ -113,16 +102,13 @@ type Inputs struct {
 	EnforceUnavailableShape bool
 }
 
-// ModuleInput 是一個模組的 text/ 目錄。
 type ModuleInput struct {
-	// Dir 是相對於 repo 根目錄的目錄，例如 backend/internal/modules/seller/internal/text。
 	Dir   string
 	Files map[string]*File
 }
 
 var paramName = regexp.MustCompile(`^[a-z][A-Za-z0-9]*$`)
 
-// reservedParams 是各目標語言裡會和生成碼的區域名稱或關鍵字相撞的參數名稱。
 var reservedParams = map[string]bool{
 	"v": true, "t": true, "l": true, "ok": true, "a": true, "values": true, "locale": true, "key": true, "code": true,
 	"value": true, "default": true, "func": true, "var": true, "type": true, "switch": true, "case": true,
@@ -150,7 +136,6 @@ func (e errList) err() error {
 	return errors.New(strings.Join(sorted, "\n"))
 }
 
-// Build 驗證輸入（§2.2）並建立模型。任何一條失敗都回錯誤，訊息逐行點名 key。
 func Build(in Inputs) (*Model, error) {
 	var errs errList
 	if err := validateConfig(in.Config); err != nil {
@@ -161,6 +146,7 @@ func Build(in Inputs) (*Model, error) {
 		return nil, err
 	}
 	m := &Model{Schema: schema, Config: in.Config, Catalog: in.Catalog}
+	m.Reasons, _ = schema.enumByName(errorReasonEnum)
 	if in.EnforceUnavailableShape {
 		for _, e := range schema.unavailableShapeErrors {
 			errs.addf("D-L2 形狀：%s", e)
@@ -169,6 +155,8 @@ func Build(in Inputs) (*Model, error) {
 	for _, loc := range in.Config.Locales {
 		if in.Catalog[loc] == nil {
 			errs.addf("catalog 缺少語系 %s 的來源檔", loc)
+		} else if len(in.Catalog[loc].Reasons) > 0 {
+			errs.addf("catalog/%s.json：reasons 段只屬於 %s 的伺服器句子集，不進共用文案目錄（client 只讀 LocalizedMessage）", loc, rpcTextDir)
 		}
 	}
 	if len(errs) > 0 {
@@ -180,12 +168,17 @@ func Build(in Inputs) (*Model, error) {
 	m.Funcs = b.sorted()
 	b.completeness(in)
 	b.coverage(in)
+	reasons, ok := schema.enumByName(errorReasonEnum)
+	if !ok {
+		errs.addf("image 沒有 %s", errorReasonEnum)
+	}
 	for _, mi := range in.Modules {
-		mm := buildModule(in.Config, mi, &errs)
+		mm := buildModule(in.Config, mi, reasons, &errs)
 		if mm != nil {
 			m.Modules = append(m.Modules, mm)
 		}
 	}
+	checkReasonSentences(in, reasons, &errs)
 	if err := errs.err(); err != nil {
 		return nil, err
 	}
@@ -230,12 +223,10 @@ func validateConfig(c *Config) error {
 }
 
 type builder struct {
-	m     *Model
-	errs  *errList
-	funcs map[string]*Func
-	// decls 是來源語系宣告的變體：FuncID → 宣告。
-	decls map[string]VariantDecl
-	// broken 是已經回報過錯誤的 key（語系|受眾|key）；完整性檢查不再為它們重複回報「缺」。
+	m      *Model
+	errs   *errList
+	funcs  map[string]*Func
+	decls  map[string]VariantDecl
 	broken map[string]bool
 }
 
@@ -292,11 +283,9 @@ func (b *builder) parseKey(where, raw string) *Key {
 	return k
 }
 
-// collect 讀所有語系的 key，建立函式與 case，並解析、驗證訊息。
 func (b *builder) collect(in Inputs) {
 	src := in.Catalog[in.Config.SourceLocale]
 	b.decls = map[string]VariantDecl{}
-	// 變體宣告。
 	for raw, d := range src.Variants {
 		k := b.parseVariantDecl(raw)
 		if k == nil {
@@ -327,7 +316,6 @@ func (b *builder) collect(in Inputs) {
 }
 
 func (b *builder) parseVariantDecl(raw string) *Key {
-	// 變體宣告的 key 是 <型別路徑>.<variant>：借用 ParseKey 的列舉解析，補一個假的值名。
 	i := strings.LastIndex(raw, ".")
 	if i < 0 {
 		b.errs.addf("variants %s：要是 <型別路徑>.<variant>", raw)
@@ -442,7 +430,6 @@ func (b *builder) declareParams(c *Case, where, raw string, e Entry) {
 	}
 }
 
-// recordUses 檢查訊息用到的參數與宣告一致（來源語系）或與來源語系相同（其他語系）、型別與用法相符、plural 分支合乎語系。
 func (b *builder) recordUses(in Inputs, c *Case, loc string, aud Audience, where, raw string, ast *icu.Message) {
 	uses, conflict := ast.Uses()
 	if conflict != "" {
@@ -460,7 +447,6 @@ func (b *builder) recordUses(in Inputs, c *Case, loc string, aud Audience, where
 			}
 		}
 	}
-	// 以來源語系預設受眾的宣告為準；staff 與其他語系的參數集合必須相同。
 	srcMsg, ok := in.Catalog[in.Config.SourceLocale].Default[raw]
 	if !ok {
 		srcMsg = in.Catalog[in.Config.SourceLocale].Staff[raw]
@@ -479,7 +465,6 @@ func (b *builder) recordUses(in Inputs, c *Case, loc string, aud Audience, where
 			b.errs.addf("%s %s：宣告了參數 %s 但訊息沒有用到（每個語系的參數集合必須與來源相同）", where, raw, name)
 		}
 	}
-	// 型別與用法。
 	for _, u := range uses {
 		p, ok := c.Params[u.Name]
 		if !ok {
@@ -525,7 +510,6 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// checkFuncs 檢查函式層級的一致性：參數聯集、名詞參數的目標、變體宣告與 omit。
 func (b *builder) checkFuncs() {
 	for _, f := range b.funcs {
 		union := map[string]Param{}
@@ -541,7 +525,6 @@ func (b *builder) checkFuncs() {
 			}
 		}
 		sort.Slice(f.Cases, func(i, j int) bool { return caseLess(f, f.Cases[i], f.Cases[j]) })
-		// 參數依在來源訊息裡第一次出現的順序排列（簽章讀起來和句子一致）。
 		for _, c := range f.Cases {
 			for _, msg := range []*Msg{c.Msgs[AudDefault][b.m.Config.SourceLocale], c.Msgs[AudStaff][staffLocale]} {
 				if msg == nil {
@@ -571,7 +554,6 @@ func (b *builder) checkFuncs() {
 			b.errs.addf("variants %s：宣告了變體但沒有任何 key", id)
 		}
 	}
-	// 名詞參數的目標必須是目錄裡沒有參數的名詞。
 	for _, f := range b.funcs {
 		for _, p := range f.Params {
 			if p.Kind != ParamNoun {
@@ -585,7 +567,6 @@ func (b *builder) checkFuncs() {
 			}
 		}
 	}
-	// omit 宣告的受眾與值。
 	for id, d := range b.decls {
 		for aud := range d.Omit {
 			a := Audience(aud)
@@ -647,12 +628,10 @@ func (b *builder) sorted() []*Func {
 	return out
 }
 
-// omitted 回這個受眾是否把 value 列為「沒有文字」。
 func (f *Func) omitted(a Audience, value string) bool {
 	return f.Omit[a][value]
 }
 
-// completeness 是 §2.2 第 3、4、7 條。
 func (b *builder) completeness(in Inputs) {
 	for _, loc := range in.Config.Required {
 		if b.funcs["common.unknown"] == nil || b.funcs["common.unknown"].Cases[0].Msgs[AudDefault][loc] == nil {
@@ -756,8 +735,6 @@ func (b *builder) coverage(in Inputs) {
 	}
 }
 
-// Effective 回受眾 a、語系 loc 在 case c 的有效訊息；沒有文字（omit）回 nil。
-// 非 required 語系缺 key 時退回來源語系的文字（§2.4）；staff 沒有的 key 退回預設受眾。
 func (f *Func) Effective(m *Model, c *Case, a Audience, loc string) *Msg {
 	src := m.Config.SourceLocale
 	if a == AudStaff {
@@ -776,4 +753,24 @@ func (f *Func) Effective(m *Model, c *Case, a Audience, loc string) *Msg {
 		return msg
 	}
 	return c.Msgs[AudDefault][src]
+}
+
+func checkReasonSentences(in Inputs, reasons *EnumInfo, errs *errList) {
+	if reasons == nil {
+		return
+	}
+	var rpc *ModuleInput
+	for i := range in.Modules {
+		if in.Modules[i].Dir == rpcTextDir {
+			rpc = &in.Modules[i]
+		}
+	}
+	for _, v := range reasons.Values {
+		name := string(v.Name())
+		for _, loc := range in.Config.Locales {
+			if rpc == nil || rpc.Files[loc] == nil || strings.TrimSpace(rpc.Files[loc].Reasons[name].Message) == "" {
+				errs.addf("%s/%s.json reasons.%s：ErrorReason 成員缺 %s 句子（每個非零成員在每個語系都要恰好一句）", rpcTextDir, loc, name, loc)
+			}
+		}
+	}
 }

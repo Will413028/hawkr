@@ -2,10 +2,11 @@
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"entry": [
 		"scripts/*.ts",
-		"lighthouserc.*.cjs",
 		"playwright*.config.ts",
 		"tests/**/*.{test,spec}.ts",
-		"tests/e2e/**/*.{ts,tsx}"
+		"tests/e2e/**/*.{ts,tsx}",
+		"{app,components,features,lib}/**/*.browser.test.tsx",
+		"tests/browser/**/*.{ts,tsx}"
 	],
 	"project": ["{app,components,features,lib,design-system,types}/**/*.{ts,tsx}"]
 }

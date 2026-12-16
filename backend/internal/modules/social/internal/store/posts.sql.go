@@ -12,11 +12,88 @@ import (
 	"uuid"
 )
 
+const bumpPostVersion = `-- name: BumpPostVersion :one
+UPDATE social.posts
+SET version = version + 1, updated_at = $1
+WHERE id = $2 AND deleted_at IS NULL AND version = $3
+RETURNING id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at
+`
+
+type BumpPostVersionParams struct {
+	Now             time.Time
+	ID              uuid.UUID
+	ExpectedVersion int64
+}
+
+func (q *Queries) BumpPostVersion(ctx context.Context, arg BumpPostVersionParams) (SocialPost, error) {
+	row := q.db.QueryRow(ctx, bumpPostVersion, arg.Now, arg.ID, arg.ExpectedVersion)
+	var i SocialPost
+	err := row.Scan(
+		&i.ID,
+		&i.StoreID,
+		&i.Body,
+		&i.ImageKey,
+		&i.ImageAssetID,
+		&i.ProductID,
+		&i.Status,
+		&i.PublishedAt,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const bumpPostVersions = `-- name: BumpPostVersions :exec
+UPDATE social.posts
+SET version = version + 1, updated_at = $1
+WHERE id = ANY($2::uuid[]) AND deleted_at IS NULL
+`
+
+type BumpPostVersionsParams struct {
+	Now time.Time
+	Ids []uuid.UUID
+}
+
+func (q *Queries) BumpPostVersions(ctx context.Context, arg BumpPostVersionsParams) error {
+	_, err := q.db.Exec(ctx, bumpPostVersions, arg.Now, arg.Ids)
+	return err
+}
+
+const countStorePostsByStatus = `-- name: CountStorePostsByStatus :many
+SELECT status, count(*)::bigint AS posts FROM social.posts WHERE store_id = $1 AND deleted_at IS NULL GROUP BY status
+`
+
+type CountStorePostsByStatusRow struct {
+	Status string
+	Posts  int64
+}
+
+func (q *Queries) CountStorePostsByStatus(ctx context.Context, storeID int64) ([]CountStorePostsByStatusRow, error) {
+	rows, err := q.db.Query(ctx, countStorePostsByStatus, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountStorePostsByStatusRow{}
+	for rows.Next() {
+		var i CountStorePostsByStatusRow
+		if err := rows.Scan(&i.Status, &i.Posts); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deletePostHashtags = `-- name: DeletePostHashtags :exec
 DELETE FROM social.post_hashtags WHERE post_id = $1
 `
 
-// 整批替換貼文的標籤（值的集合）：先刪再寫（兩個語句，同一個 transaction）。
 func (q *Queries) DeletePostHashtags(ctx context.Context, postID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deletePostHashtags, postID)
 	return err
@@ -34,7 +111,6 @@ type GetPostRow struct {
 	SocialPostStat SocialPostStat
 }
 
-// 任何狀態、沒有刪除的貼文與它的計數（店主與模組內部用；公開讀取走 GetPublicPost）。
 func (q *Queries) GetPost(ctx context.Context, id uuid.UUID) (GetPostRow, error) {
 	row := q.db.QueryRow(ctx, getPost, id)
 	var i GetPostRow
@@ -61,7 +137,6 @@ func (q *Queries) GetPost(ctx context.Context, id uuid.UUID) (GetPostRow, error)
 }
 
 const insertPost = `-- name: InsertPost :one
-
 INSERT INTO social.posts (id, store_id, body, image_key, image_asset_id, product_id, status, published_at, created_at, updated_at)
 VALUES (
     $1, $2, $3, $4, $5, $6,
@@ -75,15 +150,13 @@ type InsertPostParams struct {
 	StoreID      int64
 	Body         string
 	ImageKey     *string
-	ImageAssetID *string
-	ProductID    *int64
+	ImageAssetID *uuid.UUID
+	ProductID    *uuid.UUID
 	Status       string
 	PublishedAt  *time.Time
 	Now          time.Time
 }
 
-// 貼文的寫入與店主的讀取。帶「公開可讀」規則的讀取（單篇、動態牆、店家頁、標籤、熱門、建議）是 go-jet 建的，在 internal/reads，規則在
-// internal/visibility。
 func (q *Queries) InsertPost(ctx context.Context, arg InsertPostParams) (SocialPost, error) {
 	row := q.db.QueryRow(ctx, insertPost,
 		arg.ID,
@@ -134,6 +207,72 @@ func (q *Queries) InsertPostHashtag(ctx context.Context, arg InsertPostHashtagPa
 		arg.DisplayName,
 	)
 	return err
+}
+
+const listAdminPosts = `-- name: ListAdminPosts :many
+SELECT p.id, p.store_id, p.body, p.image_key, p.image_asset_id, p.product_id, p.status, p.published_at, p.version, p.created_at, p.updated_at, p.deleted_at, s.post_id, s.like_count, s.comment_count, s.view_count, s.share_count
+FROM social.posts p
+JOIN social.post_stats s ON s.post_id = p.id
+WHERE p.deleted_at IS NULL AND p.status <> 'DRAFT'
+  AND (NOT $1::boolean OR EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.post_id = p.id))
+  AND (p.created_at, p.id) < ($2::timestamptz, $3::uuid)
+ORDER BY p.created_at DESC, p.id DESC
+LIMIT $4
+`
+
+type ListAdminPostsParams struct {
+	TakenDown    bool
+	AfterCreated time.Time
+	AfterID      uuid.UUID
+	MaxRows      int32
+}
+
+type ListAdminPostsRow struct {
+	SocialPost     SocialPost
+	SocialPostStat SocialPostStat
+}
+
+func (q *Queries) ListAdminPosts(ctx context.Context, arg ListAdminPostsParams) ([]ListAdminPostsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminPosts,
+		arg.TakenDown,
+		arg.AfterCreated,
+		arg.AfterID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminPostsRow{}
+	for rows.Next() {
+		var i ListAdminPostsRow
+		if err := rows.Scan(
+			&i.SocialPost.ID,
+			&i.SocialPost.StoreID,
+			&i.SocialPost.Body,
+			&i.SocialPost.ImageKey,
+			&i.SocialPost.ImageAssetID,
+			&i.SocialPost.ProductID,
+			&i.SocialPost.Status,
+			&i.SocialPost.PublishedAt,
+			&i.SocialPost.Version,
+			&i.SocialPost.CreatedAt,
+			&i.SocialPost.UpdatedAt,
+			&i.SocialPost.DeletedAt,
+			&i.SocialPostStat.PostID,
+			&i.SocialPostStat.LikeCount,
+			&i.SocialPostStat.CommentCount,
+			&i.SocialPostStat.ViewCount,
+			&i.SocialPostStat.ShareCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listHashtagsOfPosts = `-- name: ListHashtagsOfPosts :many
@@ -199,7 +338,6 @@ type ListOwnPostsRow struct {
 	SocialPostStat SocialPostStat
 }
 
-// 店主看自己的貼文（含草稿與下架，不含刪除）：最新建立的在前。status 空字串不篩選。keyset：(created_at, id) 由大到小。
 func (q *Queries) ListOwnPosts(ctx context.Context, arg ListOwnPostsParams) ([]ListOwnPostsRow, error) {
 	rows, err := q.db.Query(ctx, listOwnPosts,
 		arg.StoreID,
@@ -245,10 +383,9 @@ func (q *Queries) ListOwnPosts(ctx context.Context, arg ListOwnPostsParams) ([]L
 }
 
 const lockPost = `-- name: LockPost :one
-SELECT id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at FROM social.posts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+SELECT id, store_id, body, image_key, image_asset_id, product_id, status, published_at, version, created_at, updated_at, deleted_at FROM social.posts WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE
 `
 
-// 鎖住貼文並回傳目前的狀態與圖（換圖、刪除與狀態轉移要依它判斷）；已刪除的貼文不回。
 func (q *Queries) LockPost(ctx context.Context, id uuid.UUID) (SocialPost, error) {
 	row := q.db.QueryRow(ctx, lockPost, id)
 	var i SocialPost
@@ -286,8 +423,6 @@ type SetPostStatusParams struct {
 	ExpectedVersion int64
 }
 
-// published_at 固定在第一次發布：轉成 PUBLISHED 時只在它還是 NULL 時設成現在，下架再發布沿用原值（動態牆的順序不能靠下架再發布來洗）；
-// 其他轉移不動它。已經是 PUBLISHED 時再發布是 Go 端的 no-op，不會呼叫這支。
 func (q *Queries) SetPostStatus(ctx context.Context, arg SetPostStatusParams) (SocialPost, error) {
 	row := q.db.QueryRow(ctx, setPostStatus,
 		arg.Status,
@@ -325,7 +460,6 @@ type SoftDeletePostParams struct {
 	ExpectedVersion int64
 }
 
-// 軟刪；已經刪除的 0 列（呼叫方不做副作用）。expected_version 為 0 表示不檢查版本。
 func (q *Queries) SoftDeletePost(ctx context.Context, arg SoftDeletePostParams) (int64, error) {
 	result, err := q.db.Exec(ctx, softDeletePost, arg.Now, arg.ID, arg.ExpectedVersion)
 	if err != nil {
@@ -350,14 +484,13 @@ type UpdatePostParams struct {
 	Body            string
 	ClearImage      bool
 	NewImageKey     *string
-	NewImageAssetID *string
-	ProductID       *int64
+	NewImageAssetID *uuid.UUID
+	ProductID       *uuid.UUID
 	Now             time.Time
 	ID              uuid.UUID
 	ExpectedVersion int64
 }
 
-// 版本不符回 0 列。圖：換新（new_image_key、new_image_asset_id 有值）、清掉（clear_image）或沿用。
 func (q *Queries) UpdatePost(ctx context.Context, arg UpdatePostParams) (SocialPost, error) {
 	row := q.db.QueryRow(ctx, updatePost,
 		arg.Body,

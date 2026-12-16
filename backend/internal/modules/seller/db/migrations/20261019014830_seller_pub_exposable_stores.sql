@@ -1,7 +1,3 @@
--- 曝光規則唯一的家搬進 seller 的 SQL（A′(i)，Will 2026-10-18；ADR 2026-09-24-go-modular-monolith 文末修訂的曝光規則段）：
--- 與時間無關的條件 store_requirement_flags（view）、「措施生效中」唯一的定義 effective_measures(at)、發布的讀取介面
--- pub_exposable_stores(at)。Atlas 社群版略過 view、函式與複合型別，這支 migration 是手寫的（`atlas migrate new`，單體規則 6）；
--- 定義與 schema.sql 相同（TestSchemaFileMatchesMigrations），註解見 schema.sql。
 CREATE VIEW seller.store_requirement_flags AS
 SELECT s.store_id,
        s.account_id,

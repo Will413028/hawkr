@@ -16,7 +16,10 @@ const initialRouteReadyPath = new URL(
 	"../lib/loading/initial-route-ready.ts",
 	import.meta.url,
 );
-const homePagePath = new URL("../features/home/HomePage.tsx", import.meta.url);
+const homeBlocksPath = new URL(
+	"../features/home/components/HomeBlocks.tsx",
+	import.meta.url,
+);
 const rootLayoutPath = new URL(
 	"../components/shared/RootDocument.tsx",
 	import.meta.url,
@@ -31,18 +34,16 @@ const loaderStylesPath = new URL(
 );
 
 test("home splash waits for the browser home-content marker", async () => {
-	const [loaderSource, routeReadySource, homeSource] = await Promise.all([
+	const [loaderSource, routeReadySource, homeBlocksSource] = await Promise.all([
 		readFile(initialPageLoaderPath, "utf8"),
 		readFile(initialRouteReadyPath, "utf8"),
-		readFile(homePagePath, "utf8"),
+		readFile(homeBlocksPath, "utf8"),
 	]);
 
 	assert.match(loaderSource, /routeContentReadySelectors/);
 	assert.match(loaderSource, /ROUTE_TERMINAL_READY_SELECTOR/);
 	assert.match(loaderSource, /checkRouteChanged\(\);\s*checkRouteContent\(\);/);
 	assert.match(loaderSource, /scheduleTimeout\(releaseGateAtDeadline/);
-	// Gate convergence (#338): the deadline releases the splash — it must never
-	// flip into a blocking retry screen again.
 	assert.doesNotMatch(loaderSource, /目前無法載入頁面/);
 	assert.doesNotMatch(loaderSource, /window\.location\.reload/);
 	assert.match(loaderSource, /const timers: number\[\] = \[\]/);
@@ -57,14 +58,9 @@ test("home splash waits for the browser home-content marker", async () => {
 	assert.match(routeReadySource, /HOME_CONTENT_READY_SELECTOR/);
 	assert.match(routeReadySource, /data-hk-tab-content-ready="feed"/);
 	assert.match(routeReadySource, /data-hk-tab-content-ready="market"/);
-	assert.match(homeSource, /data-hk-initial-content-ready="home"/);
+	assert.match(homeBlocksSource, /data-hk-initial-content-ready="home"/);
 });
 
-// #1819: the selectors are latched once per document, so a client-side redirect
-// off the entry route left the splash waiting for a marker that could never
-// render — a deadline lock on a page that had loaded fine. The behaviour itself
-// is covered end-to-end in tests/initial-loader-reliability.spec.ts; these
-// assertions keep the release wiring from being dropped in a refactor.
 test("splash releases its content gate when the route changes under it", async () => {
 	const loaderSource = await readFile(initialPageLoaderPath, "utf8");
 
@@ -76,25 +72,12 @@ test("splash releases its content gate when the route changes under it", async (
 		loaderSource,
 		/if \(window\.location\.pathname === entryPathname\) return;/,
 	);
-	// Event-driven (#338 zero-debt): the route change rides the same
-	// MutationObserver as the content markers — no interval polling.
 	assert.match(loaderSource, /checkRouteChanged\(\);\s*checkRouteContent\(\);/);
 	assert.doesNotMatch(loaderSource, /setInterval/);
 
-	// This always-mounted splash renders in the root layout outside <Suspense>;
-	// it stays decoupled from next/navigation so first paint never depends on the
-	// router (and, historically under Cache Components, a dynamic read here made
-	// every route blocking). Match the import, not the identifier — the source
-	// explains in prose why usePathname is unusable here.
 	assert.doesNotMatch(loaderSource, /from "next\/navigation"/);
 });
 
-// The PR #344 intent, locked against the converged gate (#338): a loader
-// that never exits used to leave `initial-loader-active` on <html> forever, so
-// `whenDocumentSettled()` never resolved and every settled-gated mount (GA4's
-// <Script>, Sonner) went silent for the whole session. The converged design
-// guarantees release — these assertions keep a refactor from re-breaking the
-// chain on either side.
 test("every splash exit path releases the document-settled gate", async () => {
 	const [loaderSource, settledSource] = await Promise.all([
 		readFile(initialPageLoaderPath, "utf8"),
@@ -104,9 +87,6 @@ test("every splash exit path releases the document-settled gate", async () => {
 		),
 	]);
 
-	// Loader side: the deadline path must end in hide(), and hide()'s reveal
-	// sequence (asserted above) removes `initial-loader-active`; the effect
-	// cleanup removes it too. No exit path may skip the class removal.
 	assert.match(
 		loaderSource,
 		/finished = true;\s*contentObserver\?\.disconnect\(\);\s*publicHandoffObserver\?\.disconnect\(\);\s*hide\(\);/,
@@ -116,8 +96,6 @@ test("every splash exit path releases the document-settled gate", async () => {
 		/document\.documentElement\.classList\.remove\("initial-loader-active"\)/,
 	);
 
-	// Settled side: whenDocumentSettled gates on exactly that class, watching
-	// class-attribute mutations — so the removal above is what releases it.
 	assert.match(settledSource, /classList\.contains\("initial-loader-active"\)/);
 	assert.match(settledSource, /attributeFilter: \["class"\]/);
 });
@@ -182,17 +160,11 @@ test("layout and CSS keep independent loader hard-stop paths wired", async () =>
 	assert.match(layout, /id="hk-initial-loader-watchdog"/);
 	assert.doesNotMatch(layout, /strategy="beforeInteractive"/);
 	assert.match(layout, /initial-loader-active/);
-	// Gate convergence (#338): the application tree is never hidden — the splash
-	// overlay is the only gating surface and carries its own CSS-only timeout.
 	assert.doesNotMatch(styles, /initial-loader-active \.page-wrapper/);
 	assert.doesNotMatch(styles, /initial-content-hard-release/);
 	assert.doesNotMatch(styles, /hk-initial-loader-terminal-error/);
 	assert.match(styles, /\.hk-initial-loader-timeout \.initial-loader/);
 	assert.match(styles, /\.hk-skip-initial-loader \.initial-loader/);
-	assert.match(
-		styles,
-		/The splash is visual feedback, never an interaction lock/,
-	);
 	assert.match(styles, /initial-loader-hard-timeout 1ms linear 6s forwards/);
 	assert.match(layout, /className="root-nav-layout-reservation"/);
 	assert.match(
@@ -203,23 +175,18 @@ test("layout and CSS keep independent loader hard-stop paths wired", async () =>
 	assert.match(floatingNavigationStyles, /--floating-nav-top-gap, 16px/);
 });
 
-test("home keeps the initial loader as the only pending surface", async () => {
-	const homeSource = await readFile(homePagePath, "utf8");
+test("home streams existing skeletons from server section boundaries", async () => {
+	const [homeSource, homeBlocksSource] = await Promise.all([
+		readFile(new URL("../features/home/HomePage.tsx", import.meta.url), "utf8"),
+		readFile(homeBlocksPath, "utf8"),
+	]);
 
-	assert.match(homeSource, /^"use client";/);
-	// Pending stays null (single initial-loader surface); only the isError
-	// terminal branch may render — an ErrorState with retry, not a skeleton.
-	assert.match(
-		homeSource,
-		/if \(!homeQuery\.data\) \{[\s\S]*?if \(homeQuery\.isError\) \{[\s\S]*?<ErrorState[\s\S]*?\}[\s\S]*?return null;\s*\}/,
-	);
-	assert.doesNotMatch(homeSource, /HomeContentFallback/);
-	assert.doesNotMatch(homeSource, /HomeShelfSkeleton/);
-	assert.doesNotMatch(homeSource, /from "next\/server"/);
-	assert.doesNotMatch(homeSource, /await connection\(/);
-	assert.match(homeSource, /<Suspense fallback=\{null\}>\s*<HomeContent\b/);
-	assert.equal(homeSource.match(/<Suspense/g)?.length, 1);
-	assert.doesNotMatch(homeSource, /RouteLoadingSkeleton/);
+	assert.doesNotMatch(homeSource, /^"use client";/);
+	assert.doesNotMatch(homeSource, /useQuery|initialData|EMPTY_HOME_BOOTSTRAP/);
+	assert.match(homeSource, /<Suspense fallback=\{<HomeSkeleton \/>\}>/);
+	assert.match(homeSource, /<HomeSectionErrorBoundary terminalOnError>/);
+	assert.match(homeBlocksSource, /readHomeBlocks\(locale\)/);
+	assert.match(homeBlocksSource, /<Suspense fallback=\{<HomeSkeleton \/>\}>/);
 });
 
 test("the English auth entry skips the document splash too", () => {

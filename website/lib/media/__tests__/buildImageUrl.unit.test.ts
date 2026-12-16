@@ -10,7 +10,6 @@ import {
 
 const MEDIA_BASE = "https://test-media.example.com";
 
-/** Force the media-gateway gate on/off by overriding the memoised env. */
 function setGate(
 	mediaBaseUrl: string,
 	flavor: "dev" | "prod" = getEnv().flavor,
@@ -20,7 +19,7 @@ function setGate(
 }
 
 afterEach(() => {
-	__setEnvForTest(null); // restore real env resolution
+	__setEnvForTest(null);
 });
 
 describe("buildImageUrl — no media origin configured", () => {
@@ -59,8 +58,6 @@ describe("buildImageUrl — no media origin configured", () => {
 			"/defaults/buyer_avatar.png",
 		);
 		expect(buildImageUrl("/brand/logo.svg", "avatar")).toBe("/brand/logo.svg");
-		// Any rooted path that is not a backend namespace is local — folders added
-		// to public/ later must work without touching the classifier.
 		expect(buildImageUrl("/generated/lucky-badge.png", "avatar")).toBe(
 			"/generated/lucky-badge.png",
 		);

@@ -11,13 +11,6 @@ interface UseSellerPostsResult {
 	loading: boolean;
 }
 
-/**
- * Seller's own posts count for the nav badge — shares the same queryKey as
- * SellerPostsClient's list query, so both read one cache entry.
- *
- * ⚠️ 店家鍵在代行下**不能**走 `useSellerSelf()`（那支在代行工作區不掛，見
- * `lib/seller-data/scope.tsx`），改由工作階段下發的 `scope.ownerStoreId` 提供。
- */
 export function useSellerPosts(options?: {
 	enabled?: boolean;
 }): UseSellerPostsResult {
@@ -26,9 +19,8 @@ export function useSellerPosts(options?: {
 	const { data: seller, loading: sellerLoading } = useSellerSelf();
 	const sellerId = scope.ownerStoreId ?? storeIdOf(seller);
 	const query = useQuery({
-		queryKey: scope.keys.posts(sellerId ?? "none", { pageSize: 50 }),
-		queryFn: () =>
-			scope.repos.posts.fetchSellerPosts(sellerId, { pageSize: 50 }),
+		queryKey: scope.keys.posts(sellerId ?? "none", { kind: "count" }),
+		queryFn: () => scope.repos.posts.fetchPostCount(),
 		enabled:
 			scope.canRead("posts", identity.activeRole === "seller") &&
 			Boolean(sellerId) &&
@@ -37,19 +29,11 @@ export function useSellerPosts(options?: {
 		refetchOnWindowFocus: true,
 	});
 	return {
-		count: query.data?.length ?? 0,
+		count: query.data ?? 0,
 		loading: sellerLoading || query.isLoading,
 	};
 }
 
-/**
- * Invalidate the seller's own posts list (all pageSize variants — the `{}`
- * slot partial-matches every variant, same trick as
- * `useInvalidateSellerProducts`) and refetch immediately even though no
- * `SellerPostsClient`/nav badge may be mounted yet — call after create /
- * update / delete, awaited before navigating back to /seller-center/posts,
- * so the list isn't served the pre-redirect 30s-staleTime cache.
- */
 export function useInvalidateSellerPosts(): () => Promise<void> {
 	const queryClient = useQueryClient();
 	const scope = useSellerDataScope();

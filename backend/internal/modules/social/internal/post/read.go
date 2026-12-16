@@ -35,7 +35,6 @@ type postRow struct {
 	stats store.SocialPostStat
 }
 
-// withTags 補上每篇貼文的標籤（一次批次讀取）。
 func (s *Service) withTags(ctx context.Context, rows []postRow) ([]model.Post, error) {
 	out := make([]model.Post, len(rows))
 	if len(rows) == 0 {
@@ -59,7 +58,6 @@ func (s *Service) withTags(ctx context.Context, rows []postRow) ([]model.Post, e
 	return out, nil
 }
 
-// Own 讀店家自己的貼文（任何狀態，不含刪除）；別家的貼文與不存在一樣回 NotFound。
 func (s *Service) Own(ctx context.Context, storeID int64, id uuid.UUID) (model.Post, error) {
 	row, err := s.q(ctx).GetPost(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && row.SocialPost.StoreID != storeID {
@@ -72,13 +70,64 @@ func (s *Service) Own(ctx context.Context, storeID int64, id uuid.UUID) (model.P
 	if err != nil {
 		return model.Post{}, err
 	}
+	if err := s.markTakedowns(ctx, posts); err != nil {
+		return model.Post{}, err
+	}
+	if err := s.markReadable(ctx, posts); err != nil {
+		return model.Post{}, err
+	}
 	return posts[0], nil
 }
 
-// viewerOf 是公開讀取的觀看者：呼叫者的買家身分；零值是未登入。
+func (s *Service) markReadable(ctx context.Context, posts []model.Post) error {
+	ids := make([]uuid.UUID, 0, len(posts))
+	for _, p := range posts {
+		if p.Status == model.StatusPublished {
+			ids = append(ids, p.ID)
+		}
+	}
+	readable, err := s.PublicIDs(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range posts {
+		posts[i].Readable = readable[posts[i].ID]
+	}
+	return nil
+}
+
+func markPublic(posts []model.Post) {
+	for i := range posts {
+		posts[i].Readable = true
+	}
+}
+
+func (s *Service) markTakedowns(ctx context.Context, posts []model.Post) error {
+	if len(posts) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(posts))
+	for i, p := range posts {
+		ids[i] = p.ID
+	}
+	rows, err := s.q(ctx).TakedownMeasuresOfPosts(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("social：讀取貼文的下架措施：%w", err)
+	}
+	byPost := make(map[uuid.UUID]uuid.UUID, len(rows))
+	for _, r := range rows {
+		byPost[*r.PostID] = r.MeasureID
+	}
+	for i := range posts {
+		if m, ok := byPost[posts[i].ID]; ok {
+			posts[i].TakedownMeasureID = &m
+		}
+	}
+	return nil
+}
+
 func viewerOf(c model.Caller) visibility.Viewer { return visibility.Viewer{BuyerID: c.BuyerID} }
 
-// Public 讀觀看者可讀的貼文（已發布、沒有刪除、店家可曝光、觀看者沒有封鎖這家店）；其他一律 NotFound（SD1）。讀取不計瀏覽數（RecordView 另外呼叫）。
 func (s *Service) Public(ctx context.Context, c model.Caller, id uuid.UUID) (model.Post, error) {
 	row, err := reads.One[reads.PostRow](ctx, s.d.DB.Conn(ctx), reads.GetPublicPost(id, s.d.Now().UTC(), viewerOf(c)))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -91,10 +140,25 @@ func (s *Service) Public(ctx context.Context, c model.Caller, id uuid.UUID) (mod
 	if err != nil {
 		return model.Post{}, err
 	}
+	markPublic(posts)
 	return posts[0], nil
 }
 
-// page 把多取一筆的結果切成一頁。
+func (s *Service) PublicIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	if len(ids) == 0 {
+		return map[uuid.UUID]bool{}, nil
+	}
+	rows, err := reads.Many[reads.IDRow](ctx, s.d.DB.Conn(ctx), reads.PublicPostIDs(ids, s.d.Now().UTC()))
+	if err != nil {
+		return nil, fmt.Errorf("social：批次讀取貼文的公開可讀性：%w", err)
+	}
+	out := make(map[uuid.UUID]bool, len(rows))
+	for _, r := range rows {
+		out[r.ID] = true
+	}
+	return out, nil
+}
+
 func page[R any](rows []R, size int32) ([]R, bool) {
 	if len(rows) > int(size) {
 		return rows[:size], true
@@ -107,6 +171,7 @@ func (s *Service) feedPage(ctx context.Context, rows []postRow, size int32, more
 	if err != nil {
 		return model.PostPage{}, err
 	}
+	markPublic(posts)
 	out := model.PostPage{Posts: posts}
 	if more {
 		last := rows[len(rows)-1].post
@@ -115,7 +180,6 @@ func (s *Service) feedPage(ctx context.Context, rows []postRow, size int32, more
 	return out, nil
 }
 
-// ListFeed 是動態牆：公開貼文，最新發布的在前（keyset，不回總數）。
 func (s *Service) ListFeed(ctx context.Context, c model.Caller, after *model.PostCursor, size int32) (model.PostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -134,7 +198,6 @@ func (s *Service) ListFeed(ctx context.Context, c model.Caller, after *model.Pos
 	return s.feedPage(ctx, pr, size, more)
 }
 
-// ListStore 是店家頁：該店公開的貼文。
 func (s *Service) ListStore(ctx context.Context, c model.Caller, storeID int64, after *model.PostCursor, size int32) (model.PostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -153,7 +216,6 @@ func (s *Service) ListStore(ctx context.Context, c model.Caller, storeID int64, 
 	return s.feedPage(ctx, pr, size, more)
 }
 
-// ListByHashtag 列出某個標籤的公開貼文。標籤正規化後是空的回空頁（不是錯誤）；字元集無效回 InvalidInput。
 func (s *Service) ListByHashtag(ctx context.Context, c model.Caller, tag string, after *model.PostCursor, size int32) (model.PostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -179,39 +241,65 @@ func (s *Service) ListByHashtag(ctx context.Context, c model.Caller, tag string,
 	return s.feedPage(ctx, pr, size, more)
 }
 
-// ListOwn 是店主自己的貼文（含草稿與下架）。status 為空字串不篩選，否則要是 PostStatus 的值。
-func (s *Service) ListOwn(ctx context.Context, storeID int64, status model.PostStatus, after *model.OwnPostCursor, size int32) (model.OwnPostPage, error) {
+func (s *Service) ListOwn(ctx context.Context, storeID int64, status model.PostStatus, after *model.CreatedPostCursor, size int32) (model.CreatedPostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
-		return model.OwnPostPage{}, err
+		return model.CreatedPostPage{}, err
 	}
 	if status != "" && !validStatus(status) {
-		return model.OwnPostPage{}, errInvalidStatus(ctx)
+		return model.CreatedPostPage{}, errInvalidStatus(ctx)
 	}
 	at, id := after.Key()
 	p := store.ListOwnPostsParams{StoreID: storeID, Status: string(status), AfterCreated: at, AfterID: id, MaxRows: size + 1}
 	rows, err := s.q(ctx).ListOwnPosts(ctx, p)
 	if err != nil {
-		return model.OwnPostPage{}, fmt.Errorf("social：列出自己的貼文：%w", err)
+		return model.CreatedPostPage{}, fmt.Errorf("social：列出自己的貼文：%w", err)
 	}
 	rows, more := page(rows, size)
 	pr := make([]postRow, len(rows))
 	for i, r := range rows {
 		pr[i] = postRow{r.SocialPost, r.SocialPostStat}
 	}
-	posts, err := s.withTags(ctx, pr)
+	return s.createdPage(ctx, pr, more)
+}
+
+func (s *Service) createdPage(ctx context.Context, rows []postRow, more bool) (model.CreatedPostPage, error) {
+	posts, err := s.withTags(ctx, rows)
 	if err != nil {
-		return model.OwnPostPage{}, err
+		return model.CreatedPostPage{}, err
 	}
-	out := model.OwnPostPage{Posts: posts}
+	if err := s.markTakedowns(ctx, posts); err != nil {
+		return model.CreatedPostPage{}, err
+	}
+	if err := s.markReadable(ctx, posts); err != nil {
+		return model.CreatedPostPage{}, err
+	}
+	out := model.CreatedPostPage{Posts: posts}
 	if more {
-		last := rows[len(rows)-1].SocialPost
-		out.Next = &model.OwnPostCursor{CreatedAt: last.CreatedAt, ID: last.ID}
+		last := rows[len(rows)-1].post
+		out.Next = &model.CreatedPostCursor{CreatedAt: last.CreatedAt, ID: last.ID}
 	}
 	return out, nil
 }
 
-// Top 是「本週主題」：最近發布的 30 篇公開貼文中瀏覽數最高的 n 篇（n 最多 30；同分以發布時間、ID 排），不分頁。
+func (s *Service) ListAdmin(ctx context.Context, f model.AdminPostFilter, after *model.CreatedPostCursor, size int32) (model.CreatedPostPage, error) {
+	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
+	if err != nil {
+		return model.CreatedPostPage{}, err
+	}
+	at, id := after.Key()
+	rows, err := s.q(ctx).ListAdminPosts(ctx, store.ListAdminPostsParams{TakenDown: f.TakenDown, AfterCreated: at, AfterID: id, MaxRows: size + 1})
+	if err != nil {
+		return model.CreatedPostPage{}, fmt.Errorf("social：後台列出貼文：%w", err)
+	}
+	rows, more := page(rows, size)
+	pr := make([]postRow, len(rows))
+	for i, r := range rows {
+		pr[i] = postRow{r.SocialPost, r.SocialPostStat}
+	}
+	return s.createdPage(ctx, pr, more)
+}
+
 func (s *Service) Top(ctx context.Context, c model.Caller, n int32) ([]model.Post, error) {
 	if n < 0 {
 		return nil, errNegative(ctx)
@@ -225,10 +313,14 @@ func (s *Service) Top(ctx context.Context, c model.Caller, n int32) ([]model.Pos
 	for i, r := range rows {
 		pr[i] = postRow{r.SocialPost, r.SocialPostStat}
 	}
-	return s.withTags(ctx, pr)
+	posts, err := s.withTags(ctx, pr)
+	if err != nil {
+		return nil, err
+	}
+	markPublic(posts)
+	return posts, nil
 }
 
-// SuggestHashtags 是標籤的建議（全域彙總，計數不依觀看者與封鎖）：公開貼文上名稱符合的標籤與貼文數（limit 預設 10、上限 20）。contains 為真是「包含」搜尋，否則是前綴。
 func (s *Service) SuggestHashtags(ctx context.Context, q string, contains bool, limit int32) ([]model.HashtagCount, error) {
 	pattern, ok, err := hashtag.SearchPattern(uitext.LocaleFrom(ctx), q, contains)
 	if err != nil || !ok {
@@ -249,8 +341,6 @@ func (s *Service) SuggestHashtags(ctx context.Context, q string, contains bool, 
 	return out, nil
 }
 
-// TrendingHashtags 是熱門標籤（全域彙總，計數不依觀看者與封鎖）：發布時間在 [from, to) 內的公開貼文上各標籤的貼文數（limit 預設 20、上限 50）。窗口最長
-// model.MaxTrendingWindow（30 天），超過是 InvalidInput。
 func (s *Service) TrendingHashtags(ctx context.Context, from, to time.Time, limit int32) ([]model.HashtagCount, error) {
 	if !from.Before(to) {
 		return nil, errBadWindow(ctx)

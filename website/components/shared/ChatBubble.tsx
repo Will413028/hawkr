@@ -4,14 +4,6 @@ import type * as React from "react";
 import NavBubbleLink from "@/components/shared/NavBubbleLink";
 import { useChatUnread } from "@/lib/chat/unread-context";
 
-/**
- * Navbar chat bubble — same skin as NotificationBell but pulls the
- * unread *messages* count rather than notifications.
- *
- * `prefetchOnIntent`: the messages route is heavy, so it is only prefetched
- * once the user shows intent (focus / hover / pointer-down). The gate itself
- * lives in NavBubbleLink so all three bubbles share one event surface.
- */
 const unreadLabel = (display: string) => `${display} 則未讀`;
 
 export default function ChatBubble({

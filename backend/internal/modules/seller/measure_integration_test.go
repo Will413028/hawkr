@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -30,7 +31,6 @@ func (f *fixture) openPeriods(t *testing.T) int64 {
 	return f.count(t, "SELECT count(*) FROM seller.suspension_periods WHERE ended_at IS NULL")
 }
 
-// waitForLockWaiters 等到至少 n 個連線在等列鎖：測試先自己拿住鎖，確定請求都卡住了才放開。
 func (f *fixture) waitForLockWaiters(t *testing.T, n int64) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
@@ -62,7 +62,6 @@ func expiryJobs(t *testing.T, f *fixture) map[string]time.Time {
 	return out
 }
 
-// 帳號任何一個消費者看到的停權：讀店家、能力缺 NOT_SUSPENDED、ActingStore 拒絕、後台清單的停權篩選。
 type consumers struct{ store, capability, acting, listed bool }
 
 func (f *fixture) consumersOf(t *testing.T, accountID int64, storeID int64) consumers {
@@ -96,8 +95,6 @@ func (f *fixture) wantSuspended(t *testing.T, label string, accountID, storeID i
 	}
 }
 
-// EffectiveMeasures（SQL）與 model.StateOf（讀取時推導）在邊界時間一致：開始的那一刻已經生效、結束的那一刻已經不生效，前後各
-// 1µs 也一致；沒有固定期間的 RISK 一直生效到被結束。
 func TestEffectiveMeasuresAndStateAgreeAtTheBoundaries(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -136,7 +133,6 @@ func TestEffectiveMeasuresAndStateAgreeAtTheBoundaries(t *testing.T) {
 	}
 }
 
-// 結束、撤銷、縮短之後，讀店家、能力的 NOT_SUSPENDED、ActingStore 與後台清單的停權篩選一起改變：它們是同一個推導。
 func TestSuspensionStateChangesTogetherEverywhere(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -168,7 +164,6 @@ func TestSuspensionStateChangesTogetherEverywhere(t *testing.T) {
 	_ = m
 }
 
-// 措施是唯一來源：資料庫裡沒有另外存一份效果的 suspensions 表。
 func TestThereIsNoSeparateSuspensionsTable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -180,7 +175,6 @@ func TestThereIsNoSeparateSuspensionsTable(t *testing.T) {
 	}
 }
 
-// 同一個帳號可以有多個 RISK 停權（舊的管理員停權一個帳號只能一筆）；停權期間是同一段，最後一個結束才發 StoreUnsuspended。
 func TestTwoRiskMeasuresOnOneAccountBothSucceedAndShareOnePeriod(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -204,8 +198,6 @@ func TestTwoRiskMeasuresOnOneAccountBothSucceedAndShareOnePeriod(t *testing.T) {
 	}
 }
 
-// 資料庫層的保證：裁定一定附理由、依據認定的措施一定有依據（commit 時檢查）、RISK 一定有複審期限、警告不能是 RISK、每個措施同時
-// 只有一筆待處理的請求。
 func TestMeasureSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -214,21 +206,20 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 	f.appeal(t, accountID, m, "誤判")
 	request := f.measureOf(t, m.ID).Appeal().ID
 	for name, sql := range map[string]string{
-		"接受不附理由":                "UPDATE seller.measure_requests SET state = 'ACCEPTED', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"駁回不附理由":                "UPDATE seller.measure_requests SET state = 'REJECTED', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"接受附空白理由":               "UPDATE seller.measure_requests SET state = 'ACCEPTED', decision_reason = '', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"結案帶理由":                 "UPDATE seller.measure_requests SET state = 'CLOSED', close_cause = 'REVOKED', decision_reason = 'x', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"待處理卻已有裁定者":             "UPDATE seller.measure_requests SET decided_by_admin_id = 1 WHERE id = $1",
-		"不認得的狀態":                "UPDATE seller.measure_requests SET state = 'WITHDRAWN' WHERE id = $1",
-		"第二筆待處理的請求":             "INSERT INTO seller.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, basis) SELECT uuidv7(), measure_id, kind, 'PENDING', 'x', revision, submitted_at, basis FROM seller.measure_requests WHERE id = $1",
-		"第二次申訴":                 "INSERT INTO seller.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis) SELECT uuidv7(), measure_id, kind, 'REJECTED', 'x', revision, submitted_at, 'x', 1, submitted_at, basis FROM seller.measure_requests WHERE id = $1",
-		"RISK 沒有複審期限":           "UPDATE seller.measures SET basis = 'RISK', risk_ground = 'FRAUD', lead_finding_id = NULL, review_by = NULL WHERE id = $1",
-		"撤銷沒有原因":                "UPDATE seller.measures SET status = 'REVOKED' WHERE id = $1",
-		"不認得的撤銷原因":              "UPDATE seller.measures SET status = 'REVOKED', revoked_reason = 'WHATEVER', revoked_by_admin_id = 1, revoked_at = now() WHERE id = $1",
-		"認定不能用 FINDING_REVOKED": "UPDATE seller.violations SET status = 'REVOKED', revoked_reason = 'FINDING_REVOKED', revoked_by_admin_id = 1, revoked_at = now() WHERE origin_measure_id = $1",
+		"接受不附理由":      "UPDATE seller.measure_requests SET state = 'ACCEPTED', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
+		"駁回不附理由":      "UPDATE seller.measure_requests SET state = 'REJECTED', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
+		"接受附空白理由":     "UPDATE seller.measure_requests SET state = 'ACCEPTED', decision_reason = '', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
+		"結案帶理由":       "UPDATE seller.measure_requests SET state = 'CLOSED', close_cause = 'REVOKED', decision_reason = 'x', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
+		"待處理卻已有裁定者":   "UPDATE seller.measure_requests SET decided_by_admin_id = 1 WHERE id = $1",
+		"不認得的狀態":      "UPDATE seller.measure_requests SET state = 'WITHDRAWN' WHERE id = $1",
+		"第二筆待處理的請求":   "INSERT INTO seller.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, basis) SELECT uuidv7(), measure_id, kind, 'PENDING', 'x', revision, submitted_at, basis FROM seller.measure_requests WHERE id = $1",
+		"第二次申訴":       "INSERT INTO seller.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis) SELECT uuidv7(), measure_id, kind, 'REJECTED', 'x', revision, submitted_at, 'x', 1, submitted_at, basis FROM seller.measure_requests WHERE id = $1",
+		"RISK 沒有複審期限": "UPDATE seller.measures SET basis = 'RISK', risk_ground = 'FRAUD', lead_finding_id = NULL, review_by = NULL WHERE id = $1",
+		"撤銷沒有原因":      "UPDATE seller.measures SET status = 'REVOKED' WHERE id = $1",
+		"不認得的撤銷原因":    "UPDATE seller.measures SET status = 'REVOKED', revoked_reason = 'WHATEVER', revoked_by_admin_id = 1, revoked_at = now() WHERE id = $1",
 	} {
 		id := any(request)
-		if name == "RISK 沒有複審期限" || name == "撤銷沒有原因" || name == "不認得的撤銷原因" || name == "認定不能用 FINDING_REVOKED" {
+		if name == "RISK 沒有複審期限" || name == "撤銷沒有原因" || name == "不認得的撤銷原因" {
 			id = m.ID
 		}
 		if _, err := f.db.Conn(ctx).Exec(ctx, sql, id); err == nil {
@@ -236,7 +227,6 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 		}
 	}
 
-	// 依據認定的措施在 commit 時一定要有依據的認定（主要依據在 measure_findings 裡）；警告不能是 RISK。
 	id := uuid.NewV7()
 	tx, err := f.db.Pool().Begin(ctx)
 	must(t, err)
@@ -276,7 +266,6 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 			t.Errorf("%s：要被 measures_statement_check 擋下：%v", name, err)
 		}
 	}
-	// 認定一定有建立它的措施（commit 時檢查）。
 	tx, err = f.db.Pool().Begin(ctx)
 	must(t, err)
 	defer func() { _ = tx.Rollback(ctx) }()
@@ -288,7 +277,87 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 	}
 }
 
-// 措施只能建在還沒關閉的 stint（盤點：舊的不檢查）。
+func TestSystemMeasureSchemaAcceptsAutomatedContentMatch(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	origin := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}}), policy.Harassment)
+	measureID := uuid.NewV7()
+	eventID := uuid.NewV7()
+	now := f.now
+	tx, err := f.db.Pool().Begin(ctx)
+	must(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	_, err = tx.Exec(ctx, `INSERT INTO seller.measures (
+		id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller, starts_at, current_revision,
+		derived_from_measure_id, derivation, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
+	) VALUES ($1, $2, $3, 'CONTENT_TAKEDOWN', 'CONTRACT', NULL, 'x', $4, 1, $5, 'CONTENT_MATCH', $6, $7, NULL, 'CONTENT_MATCH', TRUE, 'FULLY', $4, $4)`,
+		measureID, s.AccountID, s.StoreID, now, origin.ID, eventID, make([]byte, 32))
+	must(t, err)
+	_, err = tx.Exec(ctx, `INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, system_cause, created_at) VALUES ($1, 1, 'x', 'CONTENT_MATCH', $2)`, measureID, now)
+	must(t, err)
+	must(t, tx.Commit(ctx))
+	var valid bool
+	must(t, f.db.Conn(ctx).QueryRow(ctx, `SELECT created_by_admin_id IS NULL AND system_cause = 'CONTENT_MATCH' AND automated_detection AND automated_decision = 'FULLY' AND basis = 'CONTRACT' AND lead_finding_id IS NULL AND derived_from_measure_id = $2 FROM seller.measures WHERE id = $1`, measureID, origin.ID).Scan(&valid))
+	if !valid {
+		t.Fatal("CONTENT_MATCH 系統措施必須是全自動決策且沒有管理員作者")
+	}
+}
+
+func TestSystemMeasureCannotUseAutomatedDecisionNot(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	root := f.takedown(t, s.StoreID, []ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})
+	input := CreateContentMatchMeasureInput{
+		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, StatementToSeller: "比對命中",
+		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})},
+	}
+	var result CreateMeasureResult
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		result, err = f.module.CreateContentMatchMeasureInTx(ctx, input)
+		return err
+	}))
+	f.wantViolates(t, "系統措施不能標記為非自動決策", "measures_automated_check", "UPDATE seller.measures SET automated_decision = 'NOT' WHERE id = $1", result.Measure.ID)
+}
+
+func TestRevokerChecksRequireExactlyOneActor(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, s := f.open(t)
+	measure := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
+	f.wantViolates(t, "措施撤銷必須有一個撤銷者", "measures_revoked_check", "UPDATE seller.measures SET status = 'REVOKED', revoked_reason = 'OTHER', revoked_at = created_at, revoked_by_admin_id = NULL, revoked_by_system_cause = NULL WHERE id = $1", measure.ID)
+	f.wantViolates(t, "認定撤銷必須有一個撤銷者", "violations_revoked_check", "UPDATE seller.violations SET status = 'REVOKED', revoked_reason = 'OTHER', revoked_at = created_at, revoked_by_admin_id = NULL, revoked_by_system_cause = NULL WHERE id = $1", measure.Findings[0].ID)
+}
+
+func TestSystemActorCanRevokeMeasureWithPendingRequest(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	accountID, s := f.open(t)
+	measure := f.riskMeasure(t, s.StoreID, nil)
+	var err error
+	measure, err = f.module.RequestRemediation(ctx, RequestRemediationInput{
+		AccountID: accountID, MeasureID: measure.ID, ExpectedVersion: measure.SellerVersion(), Reason: "已完成改善",
+	})
+	must(t, err)
+	actor := MeasureActor{SystemCause: ptr(MeasureSystemCauseContentMatch)}
+	revoked, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{
+		MeasureID: measure.ID, Revoker: actor, ExpectedVersion: measure.Version, Reason: RevokeOther,
+	})
+	must(t, err)
+	if revoked.RevokedBy.SystemCause == nil || *revoked.RevokedBy.SystemCause != MeasureSystemCauseContentMatch {
+		t.Fatalf("system revoke actor was not saved: %+v", revoked.RevokedBy)
+	}
+	if len(revoked.Requests) != 1 || revoked.Requests[0].CloseCause == nil || *revoked.Requests[0].CloseCause != model.CloseCauseRevoked ||
+		revoked.Requests[0].Decider == nil || revoked.Requests[0].Decider.SystemCause == nil || *revoked.Requests[0].Decider.SystemCause != MeasureSystemCauseContentMatch {
+		t.Fatalf("revoked request did not inherit its measure actor: %+v", revoked.Requests)
+	}
+}
+
 func TestMeasureOnClosedStintIsRejected(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -304,7 +373,6 @@ func TestMeasureOnClosedStintIsRejected(t *testing.T) {
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityHigh}}},
 		"RISK 停權": {AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "y", Note: "x", ReviewBy: &review, Risk: &RiskBasis{Ground: RiskFraud}},
 	} {
-		// 店家存在而狀態不允許：failed_precondition，句子與 GetStore 的 create_measure_unavailabilities 同一個函式（StoreActionUnavailableText）。
 		if _, err := f.module.CreateMeasure(ctx, in); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), StoreActionUnavailableText(StoreReasonStoreClosed, StoreActionCreateMeasure).Text) {
 			t.Fatalf("%s on a closed stint: %v", name, err)
 		}
@@ -337,6 +405,7 @@ func TestCreateMeasureValidates(t *testing.T) {
 		"認定沒有任何一筆":       {Kind: MeasureWarning, Violation: &ViolationBasis{}},
 		"不認得的類別":         {Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: "X", Severity: SeverityLow}}},
 		"不認得的嚴重度":        {Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: "X"}}},
+		"店家措施新增社群認定":     {Kind: MeasureWarning, Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: SeverityLow}}},
 		"引用別的帳號的認定":      {Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID}}},
 		"引用不存在的認定":       {Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{uuid.NewV7()}}},
 		"重複引用":           {Kind: MeasureWarning, Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{foreignMeasure.Findings[0].ID, foreignMeasure.Findings[0].ID}}},
@@ -370,7 +439,6 @@ func TestCreateMeasureValidates(t *testing.T) {
 			t.Errorf("%s：%v", name, err)
 		}
 	}
-	// 引用的認定已撤銷也不行；不成立的通報不能成立認定（TestMeasureRejectsADismissedSourceReport）。
 	own := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
 	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: own.ID, ExpectedVersion: own.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
 	must(t, err)
@@ -381,7 +449,6 @@ func TestCreateMeasureValidates(t *testing.T) {
 	}
 }
 
-// 90 天內第 3 次 MEDIUM 升為 HIGH；撤銷的、90 天以前的不算。
 func TestEscalationThirdMediumWithinNinetyDays(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -411,7 +478,6 @@ func TestEscalationThirdMediumWithinNinetyDays(t *testing.T) {
 	}
 }
 
-// 升級以帳號計（新 stint 繼承舊 stint 的累計）：帳號在店 A 有兩筆 MEDIUM，關店、開店 B，第三筆 MEDIUM 升為 HIGH。
 func TestEscalationCountsTheAccountAcrossStints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -427,15 +493,12 @@ func TestEscalationCountsTheAccountAcrossStints(t *testing.T) {
 	if v := third.Findings[0]; v.Severity != SeverityHigh || v.EscalatedFrom == nil || v.AccountID != accountID || v.StoreID != b.StoreID {
 		t.Fatalf("關店重開不能讓升級歸零：%+v", v)
 	}
-	// 別的帳號不受影響。
 	_, other := f.open(t)
 	if m := f.violate(t, other.StoreID, SeverityMedium, MeasureWarning, nil); m.Findings[0].EscalatedFrom != nil {
 		t.Fatal("別的帳號的累計不能算進來")
 	}
 }
 
-// 兩個 MEDIUM 同時建立（帳號已有一個）：以帳號的鎖串行，剛好一個升級。測試先鎖住店家列，等兩個請求都在等鎖再放開，
-// 所以沒有鎖時兩個請求都在放開前算完數量，結果是沒有升級。
 func TestEscalationIsSerialisedByTheAccountLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -471,7 +534,6 @@ func TestEscalationIsSerialisedByTheAccountLock(t *testing.T) {
 	}
 }
 
-// 冪等的建立（request_id，AIP-155）：先查再驗證。
 func TestCreateMeasureRequestIDIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -491,7 +553,6 @@ func TestCreateMeasureRequestIDIsIdempotent(t *testing.T) {
 		t.Fatal("第一次不是重送")
 	}
 
-	// 同 id、同內容：回傳同一個措施、一列、事件一次；奈秒精度不同視為相同（正規化到微秒）。
 	nano := review.Add(300 * time.Nanosecond)
 	same := in
 	same.ReviewBy = &nano
@@ -504,7 +565,6 @@ func TestCreateMeasureRequestIDIsIdempotent(t *testing.T) {
 		t.Fatalf("measures=%d created=%d suspended=%d", n, len(created.all()), len(suspended.all()))
 	}
 
-	// 建立之後措施被改過：重送回傳措施「目前的狀態」與目前的 etag（AIP-155 的 stale-success 例外）。
 	statement := "改過的理由"
 	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: first.Measure.ID, AdminID: 8, ExpectedVersion: first.Measure.Version, StatementToSeller: &statement})
 	must(t, err)
@@ -512,25 +572,21 @@ func TestCreateMeasureRequestIDIsIdempotent(t *testing.T) {
 		t.Fatalf("重送回傳目前的狀態：%+v err=%v", r, err)
 	}
 
-	// 先建立、再關店、再同 id 重送：回傳原措施，不跑有狀態的驗證。
 	_, err = f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
 	if r, err := f.module.CreateMeasure(ctx, in); err != nil || !r.Replayed || r.Measure.ID != first.Measure.ID {
 		t.Fatalf("關店之後重送：%+v err=%v", r, err)
 	}
-	// 把複審期限推到過去（時間過了三十天）。
 	f.now = f.now.Add(40 * 24 * time.Hour)
 	if r, err := f.module.CreateMeasure(ctx, in); err != nil || !r.Replayed || r.Measure.ID != first.Measure.ID {
 		t.Fatalf("複審期限過了之後重送：%+v err=%v", r, err)
 	}
-	// 沒有 request_id 的同樣內容，這時候是新的請求：店家已關閉。
 	noID := in
 	noID.RequestID = nil
 	if _, err := f.module.CreateMeasure(ctx, noID); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("沒有 request_id 的請求照常驗證：%v", err)
 	}
 
-	// 同 id、不同內容：invalid_argument，欄位 RequestID。
 	different := in
 	different.StatementToSeller = "不一樣的理由"
 	_, err = f.module.CreateMeasure(ctx, different)
@@ -543,7 +599,6 @@ func TestCreateMeasureRequestIDIsIdempotent(t *testing.T) {
 	}
 }
 
-// request_id 的範圍是 (管理員, request_id)：另一位管理員用同一個 id 各自建立；驗證失敗不留紀錄，重送照常驗證。
 func TestCreateMeasureRequestIDIsScopedToTheAdminAndFailuresLeaveNoRecord(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -571,7 +626,6 @@ func TestCreateMeasureRequestIDIsScopedToTheAdminAndFailuresLeaveNoRecord(t *tes
 	}
 }
 
-// 兩個並行的相同請求（帶同一個 request_id）只寫一列：兩個都在鎖上等著，後到的撞到唯一索引後回到查詢，回傳原措施。
 func TestConcurrentCreateMeasureWithTheSameRequestIDWritesOneRow(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -610,7 +664,6 @@ func TestConcurrentCreateMeasureWithTheSameRequestIDWritesOneRow(t *testing.T) {
 	}
 }
 
-// cascade 建立：M1 建立認定 F（停權 30 天）；M2 建立認定 G 並引用 F（停權 30 天）。兩個措施同時生效。
 func (f *fixture) cascadeWorld(t *testing.T) (accountID int64, s Store, m1, m2 Measure) {
 	t.Helper()
 	accountID, s = f.open(t)
@@ -628,6 +681,30 @@ func (f *fixture) cascadeWorld(t *testing.T) (accountID int64, s Store, m1, m2 M
 	return accountID, s, m1, m2
 }
 
+func TestSuspensionCanCiteAnEnforcedCounterfeitFinding(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	originInput := f.warningFrom(s.StoreID)
+	originInput.Violation.Finding.Category = policy.Counterfeit
+	origin, err := f.module.CreateMeasure(ctx, originInput)
+	must(t, err)
+	status, _ := f.findingStatus(t, origin.Measure.Findings[0].ID)
+	if origin.Measure.Status != MeasureStatusEnforced || status != ViolationStatusEnforced {
+		t.Fatalf("COUNTERFEIT 認定要是已執行：%+v", origin.Measure)
+	}
+	ends := f.now.Add(30 * 24 * time.Hour)
+	suspension, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
+		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "累犯", Note: "內部紀錄", EndsAt: &ends,
+		Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{origin.Measure.Findings[0].ID}},
+	})
+	must(t, err)
+	if len(suspension.Measure.Findings) != 1 || suspension.Measure.Findings[0].ID != origin.Measure.Findings[0].ID || suspension.Measure.Findings[0].Category != policy.Counterfeit {
+		t.Fatalf("停權要成功引用已執行的 COUNTERFEIT 認定：%+v", suspension.Measure.Findings)
+	}
+}
+
 func (f *fixture) findingStatus(t *testing.T, id uuid.UUID) (ViolationStatus, *RevokeReason) {
 	t.Helper()
 	v, err := f.module.Violation(context.Background(), id)
@@ -635,7 +712,6 @@ func (f *fixture) findingStatus(t *testing.T, id uuid.UUID) (ViolationStatus, *R
 	return v.Status, v.RevokedReason
 }
 
-// 措施的跨表不變量：接受申覆 ⇔ APPEAL_ACCEPTED；FINDING_REVOKED ⇒ 依據裡有被撤銷的認定；撤銷的措施沒有待處理的請求。
 func (f *fixture) assertMeasureInvariants(t *testing.T) {
 	t.Helper()
 	for name, query := range map[string]string{
@@ -643,8 +719,8 @@ func (f *fixture) assertMeasureInvariants(t *testing.T) {
 			WHERE EXISTS (SELECT 1 FROM seller.measure_requests r WHERE r.measure_id = m.id AND r.kind = 'APPEAL' AND r.state = 'ACCEPTED') <> (m.revoked_reason IS NOT DISTINCT FROM 'APPEAL_ACCEPTED')`,
 		"接受補正 ⇒ 措施未撤銷、已結束": `SELECT count(*) FROM seller.measures m WHERE EXISTS (SELECT 1 FROM seller.measure_requests r WHERE r.measure_id = m.id AND r.kind = 'REMEDIATION' AND r.state = 'ACCEPTED')
 			AND (m.status <> 'ENFORCED' OR m.ends_at IS NULL)`,
-		"FINDING_REVOKED ⇒ 依據裡有被撤銷的認定": `SELECT count(*) FROM seller.measures m WHERE m.revoked_reason = 'FINDING_REVOKED'
-			AND NOT EXISTS (SELECT 1 FROM seller.measure_findings mf JOIN seller.violations v ON v.id = mf.violation_id WHERE mf.measure_id = m.id AND v.status = 'REVOKED')`,
+		"CASCADED measures 帶根措施":   `SELECT count(*) FROM seller.measures WHERE revoked_reason = 'CASCADED' AND revoked_cascade_from_measure_id IS NULL`,
+		"CASCADED violations 帶根措施": `SELECT count(*) FROM seller.violations WHERE revoked_reason = 'CASCADED' AND revoked_cascade_from_measure_id IS NULL`,
 		"撤銷的措施沒有待處理的請求": `SELECT count(*) FROM seller.measures m WHERE m.status = 'REVOKED'
 			AND EXISTS (SELECT 1 FROM seller.measure_requests r WHERE r.measure_id = m.id AND r.state = 'PENDING')`,
 	} {
@@ -654,8 +730,6 @@ func (f *fixture) assertMeasureInvariants(t *testing.T) {
 	}
 }
 
-// 連帶撤銷：F 由 M1 建立、被 M2 引用（M2 另引用 G 是自己的）；接受 M1 的申覆且 revoke_findings=true → M2 以 FINDING_REVOKED 撤銷、
-// 效果解除，StoreUnsuspended 只發一次（M1、M2 都是停權時），M2 自己建立的認定 G 仍生效。
 func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -663,6 +737,11 @@ func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding
 	unsuspended := record[StoreUnsuspended](f)
 	revokedEvents := record[MeasureRevoked](f)
 	accountID, s, m1, m2 := f.cascadeWorld(t)
+	m3Input := f.warningFrom(s.StoreID)
+	m3Input.Violation.CitedFindingIDs = []uuid.UUID{m2.Findings[0].ID}
+	m3Result, err := f.module.CreateMeasure(ctx, m3Input)
+	must(t, err)
+	m3 := m3Result.Measure
 	f.appeal(t, accountID, m1, "誤判")
 	admin := f.measureOf(t, m1.ID)
 	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{
@@ -673,15 +752,29 @@ func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding
 		t.Fatalf("accepted=%+v", accepted)
 	}
 	cascaded := f.measureOf(t, m2.ID)
-	if cascaded.Status != MeasureStatusRevoked || *cascaded.RevokedReason != RevokeFindingRevoked || *cascaded.RevokedByAdminID != 9 || cascaded.State != StateRevoked ||
+	if cascaded.Status != MeasureStatusRevoked || *cascaded.RevokedReason != RevokeCascaded || cascaded.RevokedBy.AdminID == nil || *cascaded.RevokedBy.AdminID != 9 || cascaded.State != StateRevoked ||
 		cascaded.Version != m2.Version+1 {
 		t.Fatalf("m2=%+v", cascaded)
+	}
+	if cascaded.RevokedCascadeFromMeasureID == nil || *cascaded.RevokedCascadeFromMeasureID != m1.ID {
+		t.Fatalf("m2 cascade root=%v want %s", cascaded.RevokedCascadeFromMeasureID, m1.ID)
 	}
 	if status, reason := f.findingStatus(t, m1.Findings[0].ID); status != ViolationStatusRevoked || *reason != RevokeAppealAccepted {
 		t.Fatalf("F=%s %v", status, reason)
 	}
-	if status, _ := f.findingStatus(t, m2.Findings[0].ID); status != ViolationStatusEnforced {
-		t.Fatalf("G 是 M2 自己建立的，不因為引用的 F 被撤銷而撤銷：%s", status)
+	for _, id := range []uuid.UUID{m2.Findings[0].ID, m3.Findings[0].ID} {
+		finding, err := f.module.Violation(ctx, id)
+		must(t, err)
+		if finding.Status != ViolationStatusRevoked || finding.RevokedReason == nil || *finding.RevokedReason != RevokeCascaded ||
+			finding.RevokedCascadeFromMeasureID == nil || *finding.RevokedCascadeFromMeasureID != m1.ID ||
+			finding.RevokedBy.AdminID == nil || *finding.RevokedBy.AdminID != 9 {
+			t.Fatalf("cascade finding=%+v root=%s", finding, m1.ID)
+		}
+	}
+	cascadedThird := f.measureOf(t, m3.ID)
+	if cascadedThird.Status != MeasureStatusRevoked || cascadedThird.RevokedReason == nil || *cascadedThird.RevokedReason != RevokeCascaded ||
+		cascadedThird.RevokedCascadeFromMeasureID == nil || *cascadedThird.RevokedCascadeFromMeasureID != m1.ID {
+		t.Fatalf("m3=%+v", cascadedThird)
 	}
 	if f.isSuspended(t, s.StoreID) {
 		t.Fatal("兩個措施都撤銷了，效果要解除")
@@ -693,13 +786,12 @@ func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding
 	for _, e := range revokedEvents.all() {
 		reasons[e.MeasureID] = e.Reason
 	}
-	if len(revokedEvents.all()) != 2 || reasons[m1.ID] != RevokeAppealAccepted || reasons[m2.ID] != RevokeFindingRevoked {
+	if len(revokedEvents.all()) != 3 || reasons[m1.ID] != RevokeAppealAccepted || reasons[m2.ID] != RevokeCascaded || reasons[m3.ID] != RevokeCascaded {
 		t.Fatalf("MeasureRevoked=%+v", revokedEvents.all())
 	}
 	f.assertMeasureInvariants(t)
 }
 
-// 被連帶撤銷的措施上待處理的申覆以 CLOSED 結案（不帶理由），發 MeasureRequestClosed。
 func TestCascadeClosesThePendingAppealOfTheRevokedMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -714,8 +806,8 @@ func TestCascadeClosesThePendingAppealOfTheRevokedMeasure(t *testing.T) {
 	}
 	got := f.measureOf(t, m2.ID)
 	appeal := got.Appeal()
-	if got.Status != MeasureStatusRevoked || *got.RevokedReason != RevokeFindingRevoked || appeal.State != RequestClosed || appeal.DecisionReason != nil ||
-		appeal.DecidedByAdminID == nil || *appeal.DecidedByAdminID != 9 || appeal.DecidedAt == nil || got.CanDecideAppeal() || got.CanAppeal() {
+	if got.Status != MeasureStatusRevoked || *got.RevokedReason != RevokeCascaded || appeal.State != RequestClosed || appeal.DecisionReason != nil ||
+		appeal.Decider == nil || appeal.Decider.AdminID == nil || *appeal.Decider.AdminID != 9 || appeal.DecidedAt == nil || got.CanDecideAppeal() || got.CanAppeal() {
 		t.Fatalf("m2=%+v appeal=%+v", got, appeal)
 	}
 	if events := closed.all(); len(events) != 1 || events[0].MeasureID != m2.ID || events[0].RequestID != appeal.ID {
@@ -741,8 +833,6 @@ func TestRevokeWithoutRevokeFindingsLeavesTheCitingMeasuresAlone(t *testing.T) {
 	_ = accountID
 }
 
-// 撤銷的輸入規則：原因不能空，也不能是系統寫入的三個值（模組自己擋，不依賴傳輸層的 AdminRevokeReason）；RISK 措施沒有自己建立的認定，revoke_findings 不能設；被撤銷的認定
-// 不計入升級。
 func TestRevokeInputRules(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -754,8 +844,7 @@ func TestRevokeInputRules(t *testing.T) {
 		"不認得的原因":        {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeReason("99")},
 		"沒有原因":          {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7},
 		"接受申訴只由裁定寫入":    {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeAppealAccepted},
-		"連帶撤銷的原因不能手動選":  {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeFindingRevoked},
-		"來源撤銷的原因不能手動選":  {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeSourceRevoked},
+		"連帶撤銷的原因不能手動選":  {MeasureID: warning.ID, ExpectedVersion: warning.Version, AdminID: 7, Reason: RevokeCascaded},
 		"RISK 沒有可撤銷的認定": {MeasureID: risk.ID, ExpectedVersion: risk.Version, AdminID: 7, Reason: RevokeOther, RevokeFindings: true},
 	} {
 		if _, err := f.module.RevokeMeasure(ctx, in); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -775,7 +864,6 @@ func TestRevokeInputRules(t *testing.T) {
 	}
 }
 
-// 已撤銷的措施：連「沒有任何改動」的修改也回已撤銷（直接看狀態，不靠原因清單的順序），不寫入；訊息說已撤銷。
 func TestUpdateRevokedMeasureIsRejectedEvenWhenNothingChanges(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -800,7 +888,6 @@ func TestUpdateRevokedMeasureIsRejectedEvenWhenNothingChanges(t *testing.T) {
 	}
 }
 
-// 撤銷自己建立的認定時，只撤銷自己建立的，引用來的不動；接受申覆 ⇔ APPEAL_ACCEPTED。
 func TestRevokeFindingsOnlyRevokesTheFindingsTheMeasureCreated(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -820,8 +907,6 @@ func TestRevokeFindingsOnlyRevokesTheFindingsTheMeasureCreated(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// can_revoke_findings 是 false（只引用別的措施建立的認定）時，revoke_findings=true 在撤銷與接受申覆都被拒絕，什麼都不寫；不帶 revoke_findings 照常撤銷。
-// 自己建立了認定的措施（m2）是 true。
 func TestRevokeFindingsIsRejectedWhenTheMeasureOnlyCitesOthersFindings(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -857,8 +942,6 @@ func TestRevokeFindingsIsRejectedWhenTheMeasureOnlyCitesOthersFindings(t *testin
 	f.assertMeasureInvariants(t)
 }
 
-// 每個動作的前置條件由 model.Measure 的 Can* 一份定義，API 的 can_* 與方法共用：對每個狀態（警告、停權；依據認定、風險類型；
-// 生效中、已結束、已撤銷；有無申覆）逐一嘗試每個動作，「方法成功」要等於「can_X」。
 func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1063,7 +1146,6 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 			return err
 		}, nil},
 	}
-	// 賣家的兩個請求被拒絕時，錯誤的訊息必須是可用性清單第一筆的句子（同一個函式）；可以做時清單是空的。
 	firstMessages := map[string]func(m Measure) string{
 		"賣家申訴": func(m Measure) string {
 			if us := m.AppealUnavailabilities(uitext.ZhTW); len(us) > 0 {
@@ -1111,7 +1193,6 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	}
 	f.now = base
 
-	// 必含的格。
 	_, ended := violation(MeasureSuspension, short())()
 	f.now = base.Add(2 * time.Hour)
 	ended = f.measureOf(t, ended.ID)
@@ -1131,6 +1212,63 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{MeasureID: active.ID, AdminID: 7, ExpectedVersion: active.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("依據認定的措施不能 End：%v", err)
 	}
+
+	supplementScenarios := []struct {
+		name  string
+		build func() SubmitReportResult
+	}{
+		{"沒有補充", func() SubmitReportResult { _, s := f.open(t); return f.reporterReport(t, s.StoreID) }},
+		{"差一則到上限", func() SubmitReportResult {
+			_, s := f.open(t)
+			r := f.reporterReport(t, s.StoreID)
+			for i := range MaxSupplements - 1 {
+				_, err := f.addSupplement(t, r.ReportID, fmt.Sprintf("補充 %d", i+1))
+				must(t, err)
+			}
+			return r
+		}},
+		{"已達上限", func() SubmitReportResult {
+			_, s := f.open(t)
+			r := f.reporterReport(t, s.StoreID)
+			for i := range MaxSupplements {
+				_, err := f.addSupplement(t, r.ReportID, fmt.Sprintf("補充 %d", i+1))
+				must(t, err)
+			}
+			return r
+		}},
+		{"已有結果", func() SubmitReportResult {
+			_, s := f.open(t)
+			r := f.reporterReport(t, s.StoreID)
+			f.mustResolve(t, r.ReportID, OutcomeInsufficient)
+			return r
+		}},
+		{"已有結果且已達上限", func() SubmitReportResult {
+			_, s := f.open(t)
+			r := f.reporterReport(t, s.StoreID)
+			for i := range MaxSupplements {
+				_, err := f.addSupplement(t, r.ReportID, fmt.Sprintf("補充 %d", i+1))
+				must(t, err)
+			}
+			f.mustResolve(t, r.ReportID, OutcomeInsufficient)
+			return r
+		}},
+	}
+	for _, sc := range supplementScenarios {
+		r := sc.build()
+		before, err := f.module.BuyerReport(ctx, reporterBuyer, r.ReportID)
+		must(t, err)
+		want := before.CanSupplement()
+		after, err := f.addSupplement(t, r.ReportID, "再補充")
+		if (err == nil) != want {
+			t.Errorf("補充／%s：can=%v，方法結果=%v", sc.name, want, err)
+		}
+		if err != nil && apperr.KindOf(err) != apperr.KindFailedPrecondition {
+			t.Errorf("補充／%s：被擋下要是 failed_precondition：%v", sc.name, err)
+		}
+		if err == nil && after.SupplementCount != len(before.Supplements)+1 {
+			t.Errorf("補充／%s：回傳的補充數 %d，預期 %d", sc.name, after.SupplementCount, len(before.Supplements)+1)
+		}
+	}
 }
 
 func errField(err error) []string {
@@ -1145,8 +1283,6 @@ func errField(err error) []string {
 	return out
 }
 
-// 結束時間的規則（G7）：新的結束時間必須晚於現在；沒有固定期間的 RISK 改成有期限算縮短、清除 RISK 的結束時間算延長；依據認定的
-// 停權不能清除；警告不能設。
 func TestEndTimeRules(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1166,7 +1302,6 @@ func TestEndTimeRules(t *testing.T) {
 		t.Errorf("依據認定的停權不能清除結束時間：%v", err)
 	}
 	warning := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
-	// 結束時間不能調的措施先走可用性：failed_precondition，LocalizedMessage 等於 API 對應動作的第一個原因的文字（一個事實一句話），不是另一句 invalid_argument。
 	unavailable := func(name string, m Measure, ends *time.Time, action MeasureAction) {
 		t.Helper()
 		_, err := update(m, ends)
@@ -1185,7 +1320,6 @@ func TestEndTimeRules(t *testing.T) {
 		t.Errorf("警告清除結束時間是沒有改變：%+v %v", same, err)
 	}
 
-	// RISK：無期限 → 有期限是縮短（凍結後仍可）；有期限 → 清除是延長（凍結後不可）。
 	accountID, rs := f.open(t)
 	risk := f.riskSuspend(t, rs.StoreID)
 	shortened, err := update(risk, ptr(f.now.Add(48*time.Hour)))
@@ -1214,7 +1348,6 @@ func TestEndTimeRules(t *testing.T) {
 	}
 }
 
-// 提出申覆起措施凍結：改理由與延長回 failed_precondition（不帶欄位）；縮短、End、重排複審仍可以；沒申覆過的照舊可改。
 func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1228,7 +1361,6 @@ func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 	must(t, err)
 	m := r.Measure
 
-	// 沒申覆過：延長與改理由都可以。
 	freeStatement := "沒申訴過可以改的理由"
 	free, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{
 		MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, StatementToSeller: &freeStatement, ChangeEndsAt: true, EndsAt: ptr(m.EndsAt.Add(48 * time.Hour)),
@@ -1255,7 +1387,6 @@ func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 			if apperr.KindOf(err) != apperr.KindFailedPrecondition || len(errField(err)) != 0 {
 				t.Fatalf("%s: %s must be failed_precondition without a field: %v", stage, name, err)
 			}
-			// 錯誤文字就是 API 回給 client 的那個原因的文字（同一個函式）。
 			reasons := cur.ActionUnavailableReasons(c.action)
 			var ae *apperr.Error
 			if len(reasons) == 0 || !errors.As(err, &ae) || ae.Message != ActionUnavailableText(reasons[0], c.action).Text {
@@ -1289,7 +1420,6 @@ func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 	}
 }
 
-// 兩種 etag（G10、G11）：寫註記兩種都不變；ScheduleMeasureReview 只改後台的；admin 改理由之後，賣家帶舊 etag 申覆回 VersionConflict。
 func TestSellerAndAdminEtagsFollowWhatEachSideSees(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1316,7 +1446,6 @@ func TestSellerAndAdminEtagsFollowWhatEachSideSees(t *testing.T) {
 	if seller.ReviewBy != nil && !seller.ReviewBy.Equal(newReview) {
 		t.Fatalf("seller=%+v", seller)
 	}
-	// admin 改理由 → 賣家的舊 etag 申覆衝突。
 	statement := "更新後的理由"
 	edited, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: risk.ID, AdminID: 9, ExpectedVersion: reviewed.Version, StatementToSeller: &statement})
 	must(t, err)
@@ -1331,8 +1460,6 @@ func TestSellerAndAdminEtagsFollowWhatEachSideSees(t *testing.T) {
 	}
 }
 
-// 複審期限：RISK 必填，建立與重排時落在 (now, now+30 天]；複審中的 RISK 進收件匣（review_due），只列 RISK、生效中、已進入複審的（review_by 前 24 小時進入，
-// 3cd D′11，成員是 seller.review_measure_review），依 review_by 舊到新；重排之後離開收件匣。
 func TestReviewDueListsOnlyDueActiveRiskMeasuresOldestFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1363,7 +1490,6 @@ func TestReviewDueListsOnlyDueActiveRiskMeasuresOldestFirst(t *testing.T) {
 	if got := due(); len(got) != 0 {
 		t.Fatalf("還沒進入複審（review_by 前 24 小時以前）：%v", got)
 	}
-	// 提前 24 小時進入：soon 的 review_by 在 1 天後，現在就在收件匣；later 還沒進入。
 	f.now = f.now.Add(12 * time.Hour)
 	if got := due(); !slices.Equal(got, []uuid.UUID{soon.ID}) {
 		t.Fatalf("review_by 前 24 小時進入，還沒到 review_by 也在：%v", got)
@@ -1397,7 +1523,6 @@ func TestReviewDueListsOnlyDueActiveRiskMeasuresOldestFirst(t *testing.T) {
 	_ = notDue
 }
 
-// review_due 與其他篩選一起套用（契約：每個篩選都生效）：店家、帳號、依據、申覆狀態、狀態都縮小到期收件匣的結果。
 func TestReviewDueAppliesEveryOtherFilterToo(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1455,7 +1580,6 @@ func TestReviewDueAppliesEveryOtherFilterToo(t *testing.T) {
 	}
 }
 
-// 結束沒有固定期間的 RISK 措施：StoreUnsuspended 一次、停權期間結束、身分快照清掉。
 func TestEndingAnOpenRiskMeasureEndsTheEffectAndDeletesItsIdentitySnapshot(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1463,13 +1587,13 @@ func TestEndingAnOpenRiskMeasureEndsTheEffectAndDeletesItsIdentitySnapshot(t *te
 	unsuspended := record[StoreUnsuspended](f)
 	ended := record[MeasureEnded](f)
 	accountID, s := f.open(t)
-	f.savedDraft(t, kycDraft(accountID, idA, bankAcct))
+	f.savedDraft(t, companyDraft(accountID, taxIDOne))
 	risk := f.riskSuspend(t, s.StoreID)
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id = $1", risk.ID); n == 0 {
 		t.Fatal("停權措施要快照身分")
 	}
 	f.endRisk(t, risk)
-	if got := unsuspended.all(); len(got) != 1 || f.openPeriods(t) != 0 || len(ended.all()) != 1 || ended.all()[0].MeasureID != risk.ID {
+	if got := unsuspended.all(); len(got) != 1 || f.openPeriods(t) != 0 || len(ended.all()) != 1 || ended.all()[0].MeasureID != risk.ID || ended.all()[0].RequestID != (uuid.UUID{}) {
 		t.Fatalf("unsuspended=%+v open=%d ended=%+v", got, f.openPeriods(t), ended.all())
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities"); n != 0 {
@@ -1480,7 +1604,6 @@ func TestEndingAnOpenRiskMeasureEndsTheEffectAndDeletesItsIdentitySnapshot(t *te
 	}
 }
 
-// 兩種依據的措施重疊時是同一段停權期間；一個結束另一個還在就不恢復。
 func TestRiskAndViolationMeasuresShareThePeriod(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1520,12 +1643,11 @@ func TestRiskAndViolationMeasuresShareThePeriod(t *testing.T) {
 		t.Fatalf("one continuous suspension must carry one period id: suspended=%+v unsuspended=%+v", suspended.all(), got)
 	}
 	detail := f.measureOf(t, v.ID)
-	if detail.Status != MeasureStatusRevoked || detail.State != StateRevoked || *detail.RevokedByAdminID != 9 || f.isSuspended(t, s.StoreID) {
+	if detail.Status != MeasureStatusRevoked || detail.State != StateRevoked || detail.RevokedBy.AdminID == nil || *detail.RevokedBy.AdminID != 9 || f.isSuspended(t, s.StoreID) {
 		t.Fatalf("revoked measure=%+v", detail)
 	}
 }
 
-// 到期由排在 ends_at 的 job 重算：到期後恢復、發 StoreUnsuspended；是否生效看傳入的時間；重跑是冪等的。
 func TestMeasureExpiryJobEnds(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1562,7 +1684,6 @@ func TestMeasureExpiryJobEnds(t *testing.T) {
 	must(t, f.module.ExpireMeasure(ctx, uuid.NewV7(), ends))
 }
 
-// 縮短結束時間會再排一個結束 job 並重算；已結束的措施不能延長（再限制要另立措施）；沒有改變不產生版本。
 func TestShorteningRecomputesAndAnEndedMeasureCannotBeExtended(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1600,7 +1721,6 @@ func TestShorteningRecomputesAndAnEndedMeasureCannotBeExtended(t *testing.T) {
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("改已結束措施的理由：%v %+v", err, same)
 	}
-	// 再限制：另立一個引用同一筆認定的新措施。
 	again, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
 		AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "再限制", Note: "n", EndsAt: &longer,
 		Violation: &ViolationBasis{CitedFindingIDs: []uuid.UUID{v.Findings[0].ID}},
@@ -1611,8 +1731,6 @@ func TestShorteningRecomputesAndAnEndedMeasureCannotBeExtended(t *testing.T) {
 	}
 }
 
-// 對帳掃描有進行中停權期間或此刻有生效中停權措施的帳號（已到期、期間已結束的措施雖然仍是 ENFORCED 也不掃；警告與已撤銷的
-// 不掃），並修補兩種不一致：有期間卻沒有生效中的措施（結束 job 沒跑）、有生效中的措施卻沒有期間。
 func TestReconcileScansOnlyAccountsWithAnOpenPeriodOrAnEffectiveSuspension(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1639,9 +1757,9 @@ func TestReconcileScansOnlyAccountsWithAnOpenPeriodOrAnEffectiveSuspension(t *te
 	must(t, err)
 
 	f.now = short.Add(time.Minute)
-	must(t, f.module.ExpireMeasure(ctx, h.ID, short)) // history 的結束 job 有跑
+	must(t, f.module.ExpireMeasure(ctx, h.ID, short))
 	if _, err := f.db.Conn(ctx).Exec(ctx, "DELETE FROM seller.suspension_periods WHERE store_id=$1 AND ended_at IS NULL", lostPeriod.StoreID); err != nil {
-		t.Fatal(err) // 模擬寫入的 transaction 之外出了差錯：有生效中的措施、沒有期間
+		t.Fatal(err)
 	}
 	suspendedBefore, unsuspendedBefore := len(suspended.all()), len(unsuspended.all())
 
@@ -1666,8 +1784,6 @@ func TestReconcileScansOnlyAccountsWithAnOpenPeriodOrAnEffectiveSuspension(t *te
 	}
 }
 
-// 措施的效果以帳號為單位，到期之後可以開店（讀取時推導，不必等結束 job）；舊 stint 上留著的停權期間由之後第一次重算結束，不會
-// 跟到新的 stint：新的 stint 再被停權時，舊的期間以 StoreUnsuspended 結束、新的 stint 開始自己的一段。
 func TestMeasureFollowsTheAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1702,7 +1818,6 @@ func TestMeasureFollowsTheAccount(t *testing.T) {
 	}
 }
 
-// 帳號所有 stint 都關閉時，停權期間留在那個 stint，到期之後結束；已結束的措施不能延長，所以帳號不會因此再次停權。
 func TestExpiryOnAnAccountWithoutAStintEndsThePeriodOnTheClosedStint(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1735,8 +1850,6 @@ func TestExpiryOnAnAccountWithoutAStintEndsThePeriodOnTheClosedStint(t *testing.
 	}
 }
 
-// 停權狀態不存：措施一到期，不必任何 job，讀店家、能力檢查、寫入與開店都已經看到恢復（ADR 2026-10-18-seller-governance-consolidated「考慮過的方案」的「停權狀態」）。
-// 到期的那一刻（now = ends_at）已經不生效。
 func TestSuspensionIsDerivedAtReadTimeWithoutAnyJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1774,8 +1887,6 @@ func TestSuspensionIsDerivedAtReadTimeWithoutAnyJob(t *testing.T) {
 	}
 }
 
-// worker 的時鐘比寫入措施的時鐘慢：job 在 ends_at 被取出，但 worker 的 now 還在 ends_at 之前。以 max(ends_at, now) 判斷，
-// 這一輪仍然結束停權期間（CR-3）；用 now 判斷會把剛到期的措施當成還生效，什麼都不做。
 func TestExpiryJobWithASlowWorkerClockStillEnds(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1793,7 +1904,6 @@ func TestExpiryJobWithASlowWorkerClockStillEnds(t *testing.T) {
 	}
 }
 
-// 措施後來延後：舊的結束 job 照樣在舊的 ends_at 執行，判斷時間是舊的 ends_at，新的結束時間更晚，措施繼續生效，期間不會被提早結束。
 func TestStaleExpiryJobAfterExtendingTheMeasureKeepsItEffective(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1813,7 +1923,6 @@ func TestStaleExpiryJobAfterExtendingTheMeasureKeepsItEffective(t *testing.T) {
 	}
 }
 
-// 接受申覆在同一個 transaction 撤銷措施並解除效果：事件失敗時全部回滾。
 func TestAppealAcceptEndsTheEffectInTheSameTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1822,8 +1931,7 @@ func TestAppealAcceptEndsTheEffectInTheSameTransaction(t *testing.T) {
 	unsuspended := record[StoreUnsuspended](f)
 	accountID, s, m := f.appealable(t)
 	appealed := f.appeal(t, accountID, m, " 已改善 ", "a1")
-	if appealed.Appeal() == nil || appealed.Appeal().State != RequestPending || appealed.Appeal().Reason != "已改善" || !appealed.CanDecideAppeal() ||
-		f.media.finalized[len(f.media.finalized)-1] != media.RefTypeGovernanceEvidence {
+	if appealed.Appeal() == nil || appealed.Appeal().State != RequestPending || appealed.Appeal().Reason != "已改善" || !appealed.CanDecideAppeal() {
 		t.Fatalf("appealed=%+v", appealed.Appeal())
 	}
 	admin := f.measureOf(t, m.ID)
@@ -1847,7 +1955,7 @@ func TestAppealAcceptEndsTheEffectInTheSameTransaction(t *testing.T) {
 	if rolledBack.Status != MeasureStatusEnforced || rolledBack.Appeal().State != RequestPending || !f.isSuspended(t, s.StoreID) || rolledBack.Version != admin.Version {
 		t.Fatalf("partial decide committed: %+v", rolledBack)
 	}
-	unsuspended.items = nil // 回滾的 transaction 裡發過的事件，handler 已經看過；只看成功的那一次
+	unsuspended.items = nil
 	failing = false
 	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
@@ -1924,8 +2032,6 @@ func TestAppealRules(t *testing.T) {
 	f.assertMeasureInvariants(t)
 }
 
-// 賣家看到帳號所有 stint 上的措施，新到舊，可依狀態篩選；admin 的措施列表以 keyset 翻頁並可依店家、帳號、狀態、依據、申覆篩選，
-// 待裁定的申覆依提出時間舊到新。
 func TestMeasureListsAcrossStintsAndFilters(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1998,7 +2104,6 @@ func TestMeasureListsAcrossStintsAndFilters(t *testing.T) {
 		t.Fatalf("all=%d byStore=%d byAccount=%d byBasis=%d appeals=%d", len(all.Items), len(byStore.Items), len(byAccount.Items), len(byBasis.Items), len(appeals.Items))
 	}
 
-	// 待裁定的申覆收件匣：依提出時間舊到新。
 	f.now = f.now.Add(time.Hour)
 	f.appeal(t, accountID, f.measureOf(t, suspension.ID), "晚的申訴")
 	f.now = f.now.Add(-time.Minute)
@@ -2018,7 +2123,6 @@ func TestMeasureListsAcrossStintsAndFilters(t *testing.T) {
 	}
 }
 
-// admin 的單筆與列表都帶店名（批次讀取，不依筆數多查），並帶各動作不能操作的原因。
 func TestAdminMeasuresCarryTheStoreNameAndActionReasons(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2052,7 +2156,6 @@ func TestAdminMeasuresCarryTheStoreNameAndActionReasons(t *testing.T) {
 		t.Fatalf("警告的原因：extend=%v update=%v revoke=%v", single.ExtendUnavailableReasons(), single.UpdateStatementUnavailableReasons(), single.RevokeUnavailableReasons())
 	}
 
-	// 寫入的回應也帶店名。
 	f.now = f.now.Add(time.Minute)
 	ends := f.now.Add(48 * time.Hour)
 	suspension := f.violate(t, a.StoreID, SeverityHigh, MeasureSuspension, &ends)
@@ -2069,11 +2172,10 @@ func TestAdminMeasuresCarryTheStoreNameAndActionReasons(t *testing.T) {
 		t.Fatalf("RevokeMeasure 回應店名=%q want=%q", revoked.StoreName, a.StoreName)
 	}
 
-	// 個資清理之後店名是 NULL，措施的店名是空字串（列表與單筆）。
 	if _, err := f.module.CloseCurrent(ctx, accountB); err != nil {
 		t.Fatal(err)
 	}
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 {
 		t.Fatalf("清理：n=%d err=%v", n, err)
 	}
@@ -2090,7 +2192,6 @@ func TestAdminMeasuresCarryTheStoreNameAndActionReasons(t *testing.T) {
 	}
 }
 
-// 賣家的措施列表帶期間與依據：停權有開始與結束，警告沒有結束時間；時間到了不改變列表看到的值也不改版本，調整結束時間與撤銷才改。
 func TestAccountMeasuresCarryThePeriodAndState(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2140,24 +2241,18 @@ func TestAccountMeasuresCarryThePeriodAndState(t *testing.T) {
 	}
 }
 
-// 通報與案件的資料庫保證：檢舉人剛好一種、已採取措施一定在案件裡、結果與時間成對、通報的店家與平台判定類別一定等於案件的（複合外鍵）、
-// 移動紀錄的通報與兩個案件是同一家店、措施的來源案件是同一家店的、註記剛好掛在案件或措施的其中一個、改嚴重度的改前改後只在案件的註記、
-// 同一家店同一個類別同時最多一個進行中的案件、佐證的位置在一筆通報全部佐證的張數之內。
-// 每個案例只違反一條約束，而且指名是哪一條（wantViolates）：只看「有錯誤」會把參數數量不符之類不是資料庫擋下的錯誤也當成通過，
-// 也會讓同時違反兩條約束的案例遮住其中一條（拿掉它測試仍然通過）。SQL 裡的 $1 是 s 的 store_id，直接代入文字（不用參數）。
 func TestReportSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
 	_, other := f.open(t)
-	f.anonymousReport(t, s.StoreID, "0912345678")
+	f.foodSafetyReport(t, s.StoreID, 9)
 	c, members := f.newCase(t, s.StoreID, policy.Fraud, SeverityLow, 2)
 	foreign, _ := f.newCase(t, other.StoreID, policy.Fraud, SeverityLow, 1)
-	foreignSecond, _ := f.newCase(t, other.StoreID, policy.Counterfeit, SeverityLow, 1) // 別家店的第二個案件：移動紀錄的來源與目標要不同
+	foreignSecond, _ := f.newCase(t, other.StoreID, policy.Counterfeit, SeverityLow, 1)
 	m := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
-	// 同一位買家再送一次：members[0] 有一則補充（下面的佐證用它）。
-	if r, err := f.module.SubmitReport(ctx, SubmitReportInput{StoreID: s.StoreID, ReporterBuyerID: *members[0].ReporterBuyerID, Category: policy.Fraud, Description: "補充"}); err != nil || !r.Supplemented {
+	if r, err := f.module.SubmitReport(ctx, SubmitReportInput{StoreID: s.StoreID, ReporterBuyerID: members[0].ReporterBuyerID, Category: policy.Fraud, Description: "補充"}); err != nil || !r.Supplemented {
 		t.Fatalf("supplement=%+v err=%v", r, err)
 	}
 	insertReport := "INSERT INTO seller.reports (id, store_id, category, description, created_at, updated_at, "
@@ -2165,27 +2260,23 @@ func TestReportSchemaConstraints(t *testing.T) {
 	storeID, otherStoreID := fmt.Sprint(s.StoreID), fmt.Sprint(other.StoreID)
 	report0, report1, caseID, foreignID, foreignSecondID, measureID := members[0].ID.String(), members[1].ID.String(), c.ID.String(), foreign.ID.String(), foreignSecond.ID.String(), m.ID.String()
 	for _, v := range []struct{ name, constraint, sql string }{
-		{"買家又留電話", "reports_reporter_check", insertReport + "reporter_buyer_id, reporter_phone) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, '0912345678')"},
-		{"只有姓名", "reports_reporter_check", insertReport + "reporter_name) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), '王')"},
-		{"email 大寫", "reports_reporter_email_check", insertReport + "reporter_email) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 'A@b.c')"},
+		{"檢舉人不是正數", "reports_reporter_check", insertReport + "reporter_buyer_id) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 0)"},
 		{"已採取措施而沒有案件", "reports_action_taken_check", insertReport + "reporter_buyer_id, outcome, resolved_at, resolved_by_admin_id) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, 'ACTION_TAKEN', now(), 1)"},
 		{"結果不認得", "reports_outcome_check", insertReport + "reporter_buyer_id, outcome, resolved_at, resolved_by_admin_id) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, 'VERIFIED', now(), 1)"},
 		{"有結果沒有時間", "reports_resolved_check", insertReport + "reporter_buyer_id, outcome) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, 'NO_VIOLATION')"},
 		{"有時間沒有結果", "reports_resolved_check", insertReport + "reporter_buyer_id, resolved_at, resolved_by_admin_id) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, now(), 1)"},
 		{"說明只有空白", "reports_resolved_check", insertReport + "reporter_buyer_id, outcome, resolved_at, resolved_by_admin_id, resolution_note) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, 'ABUSIVE', now(), 1, '')"},
-		{"補充計數是負的", "reports_counts_check", insertReport + "reporter_buyer_id, discarded_submissions) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, -1)"},
 		{"版本是 0", "reports_counts_check", insertReport + "reporter_buyer_id, version) VALUES (uuidv7(), $1, 'FRAUD', 'x', now(), now(), 5, 0)"},
 		{"類別是 PLATFORM_ABUSE（檢舉人不能選）", "reports_category_check", insertReport + "reporter_buyer_id) VALUES (uuidv7(), $1, 'PLATFORM_ABUSE', 'x', now(), now(), 5)"},
 		{"掛了案件沒有平台判定類別", "reports_triage_check", "UPDATE seller.reports SET case_id = (SELECT id FROM seller.cases WHERE store_id = $1 LIMIT 1) WHERE id = (SELECT id FROM seller.reports WHERE case_id IS NULL AND store_id = $1 LIMIT 1)"},
 		{"通報掛到別家店的案件", "reports_case_fkey", "UPDATE seller.reports SET case_id = '" + foreignID + "', assessed_category = 'FRAUD', triaged_at = now(), triaged_by_admin_id = 1 WHERE id = '" + report0 + "'"},
 		{"平台判定類別和案件的不同", "reports_case_fkey", "UPDATE seller.reports SET assessed_category = 'COUNTERFEIT' WHERE id = '" + report0 + "'"},
 		{"分案時間早於建立", "reports_triage_check", "UPDATE seller.reports SET triaged_at = created_at - interval '1 day' WHERE id = '" + report0 + "'"},
-		{"佐證的位置是負的", "report_evidence_position_check", "INSERT INTO seller.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ('" + report0 + "', 0, -1, 'a', 'k')"},
-		{"一次送出的佐證超過 5 張（位置 5）", "report_evidence_position_check", fmt.Sprintf("INSERT INTO seller.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ('%s', 0, %d, 'a', 'k')", report0, model.MaxEvidence)},
-		{"補充的佐證沒有指向補充", "report_evidence_supplement_check", "INSERT INTO seller.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ('" + report0 + "', 1, 0, 'a', 'k')"},
-		{"補充的佐證指向的補充不是這一次送出", "report_evidence_supplement_fkey", "INSERT INTO seller.report_evidence (report_id, submission_seq, position, supplement_id, asset_id, object_key) SELECT '" + report0 + "', 2, 0, id, 'a', 'k' FROM seller.report_supplements WHERE report_id = '" + report0 + "'"},
-		{"佐證的補充屬於別的通報", "report_evidence_supplement_fkey", "INSERT INTO seller.report_evidence (report_id, submission_seq, position, supplement_id, asset_id, object_key) SELECT '" + report1 + "', 1, 0, id, 'a', 'k' FROM (SELECT id FROM seller.report_supplements LIMIT 1) x"},
-		{"補充的比對方式不認得", "report_supplements_matched_by_check", "INSERT INTO seller.report_supplements (id, report_id, seq, description, matched_by, created_at) VALUES (uuidv7(), '" + report0 + "', 2, 'x', 'NAME', now())"},
+		{"佐證的位置是負的", "report_evidence_position_check", "INSERT INTO seller.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ('" + report0 + "', 0, -1, '019c0000-0000-7000-8000-0000000000a1', 'k')"},
+		{"一次送出的佐證超過 5 張（位置 5）", "report_evidence_position_check", fmt.Sprintf("INSERT INTO seller.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ('%s', 0, %d, '019c0000-0000-7000-8000-0000000000a1', 'k')", report0, model.MaxEvidence)},
+		{"補充的佐證沒有指向補充", "report_evidence_supplement_check", "INSERT INTO seller.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ('" + report0 + "', 1, 0, '019c0000-0000-7000-8000-0000000000a1', 'k')"},
+		{"補充的佐證指向的補充不是這一次送出", "report_evidence_supplement_fkey", "INSERT INTO seller.report_evidence (report_id, submission_seq, position, supplement_id, asset_id, object_key) SELECT '" + report0 + "', 2, 0, id, '019c0000-0000-7000-8000-0000000000a1', 'k' FROM seller.report_supplements WHERE report_id = '" + report0 + "'"},
+		{"佐證的補充屬於別的通報", "report_evidence_supplement_fkey", "INSERT INTO seller.report_evidence (report_id, submission_seq, position, supplement_id, asset_id, object_key) SELECT '" + report1 + "', 1, 0, id, '019c0000-0000-7000-8000-0000000000a1', 'k' FROM (SELECT id FROM seller.report_supplements LIMIT 1) x"},
 		{"補充超過 10 則", "report_supplements_seq_check", fmt.Sprintf("INSERT INTO seller.report_supplements (id, report_id, seq, description, created_at) VALUES (uuidv7(), '%s', %d, 'x', now())", report0, model.MaxSupplements+1)},
 		{"同一筆通報的補充序號重複", "report_supplements_report_seq_key", "INSERT INTO seller.report_supplements (id, report_id, seq, description, created_at) VALUES (uuidv7(), '" + report0 + "', 1, 'x', now())"},
 		{"補充是空的", "report_supplements_description_check", "INSERT INTO seller.report_supplements (id, report_id, seq, description, created_at) VALUES (uuidv7(), '" + report0 + "', 2, '', now())"},
@@ -2212,28 +2303,28 @@ func TestReportSchemaConstraints(t *testing.T) {
 	} {
 		f.wantViolates(t, v.name, v.constraint, strings.ReplaceAll(v.sql, "$1", storeID))
 	}
-	// 每次送出各自編號：原通報（第 0 次）與第 1 則補充各接受次內位置 0 到 4，同一次送出的同一個位置不能重複。
+	_, nullErr := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.reports (id, store_id, category, description, created_at, updated_at) VALUES (uuidv7(), $1, 'FOOD_SAFETY', 'x', now(), now())", s.StoreID)
+	var notNull *pgconn.PgError
+	if !errors.As(nullErr, &notNull) || notNull.Code != "23502" || notNull.ColumnName != "reporter_buyer_id" {
+		t.Errorf("reporter_buyer_id 為 NULL 的通報要被 NOT NULL 擋下：%v", nullErr)
+	}
 	for _, e := range []struct{ seq, position int }{{0, 0}, {0, model.MaxEvidence - 1}} {
-		if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ($1, $2, $3, 'a', 'k')", members[0].ID, e.seq, e.position); err != nil {
+		if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ($1, $2, $3, '019c0000-0000-7000-8000-0000000000a1', 'k')", members[0].ID, e.seq, e.position); err != nil {
 			t.Errorf("第 %d 次送出的位置 %d 的佐證要接受：%v", e.seq, e.position, err)
 		}
 	}
 	for _, position := range []int{0, model.MaxEvidence - 1} {
-		if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.report_evidence (report_id, submission_seq, position, supplement_id, asset_id, object_key) SELECT report_id, seq, $2, id, 'a', 'k' FROM seller.report_supplements WHERE report_id = $1 AND seq = 1", members[0].ID, position); err != nil {
+		if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.report_evidence (report_id, submission_seq, position, supplement_id, asset_id, object_key) SELECT report_id, seq, $2, id, '019c0000-0000-7000-8000-0000000000a1', 'k' FROM seller.report_supplements WHERE report_id = $1 AND seq = 1", members[0].ID, position); err != nil {
 			t.Errorf("補充的位置 %d 的佐證要接受：%v", position, err)
 		}
 	}
-	// 同一次送出的同一個位置不能重複（主鍵有 evidence_accesses 的外鍵依賴，wantViolates 的「拿掉再試」做不了，這裡只比對被擋下的約束）。
-	_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ($1, 0, 0, 'a', 'k')", members[0].ID)
+	_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.report_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ($1, 0, 0, '019c0000-0000-7000-8000-0000000000a1', 'k')", members[0].ID)
 	var pg *pgconn.PgError
 	if !errors.As(err, &pg) || pg.ConstraintName != "report_evidence_pkey" {
 		t.Errorf("同一次送出的同一個位置要被 report_evidence_pkey 擋下：%v", err)
 	}
 }
 
-// Recompute 先鎖住帳號的 stint 再讀措施（CR-1）。測試先拿住店家列的鎖，Recompute 卡在鎖上；這時候另一個交易撤銷了措施並
-// commit，放開鎖之後 Recompute 看到的必須是撤銷之後的措施：先讀再鎖的話，它拿著撤銷之前的措施判斷，開始一段沒有任何措施支撐
-// 的停權期間。
 func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2258,7 +2349,7 @@ func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- f.db.InTx(ctx, func(ctx context.Context) error {
-			return suspension.Recompute(ctx, store.New(f.db.Conn(ctx)), f.bus, f.jobs, f.exposures(), accountID, f.now)
+			return suspension.Recompute(ctx, store.New(f.db.Conn(ctx)), f.bus, f.jobs, accountID, f.now)
 		})
 	}()
 	f.waitForLockWaiters(t, 1)
@@ -2271,7 +2362,6 @@ func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 	}
 }
 
-// 申覆的資格是帳號擁有這筆措施，不是帳號現在有沒有店家（DR B-5）：所有 stint 都關閉的帳號照樣受處分（關店不解除），必須還能申覆。
 func TestAppealWorksForAnAccountWhoseStintsAreAllClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2297,9 +2387,6 @@ func TestAppealWorksForAnAccountWhoseStintsAreAllClosed(t *testing.T) {
 	}
 }
 
-// 撤銷、提出申覆、裁定申覆都依據管理員可以在狀態不變時改掉的內容（UpdateMeasure）：後台的版本必填，過時的版本回 VersionConflict、
-// 不寫入；賣家的申覆看賣家看得到的版本。不推斷重送：指令生效後帶舊版本再送一次，後台的指令一樣是 VersionConflict（不寫入、不重發
-// 事件），賣家重送同一個 etag 的申覆是「已申覆過」（failed_precondition，賣家的版本沒有因為申覆改變）。
 func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2320,7 +2407,6 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	}
 	accountID, _, m := f.appealable(t)
 
-	// 沒帶版本：InvalidInput，不寫入。
 	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, AdminID: 7, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("revoke 沒帶版本：%v", err)
 	}
@@ -2331,7 +2417,6 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 		t.Fatalf("decide 沒帶版本：%v", err)
 	}
 
-	// 過時的版本：撤銷、申覆都被擋下，措施不變。
 	updated := stale(m)
 	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Reason: RevokeOther}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("revoke 過時版本：%v", err)
@@ -2343,7 +2428,6 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 		t.Fatalf("被擋下的指令不能改版本：%d", got.Version)
 	}
 
-	// 申覆：成功之後賣家的 etag 沒有改變（內容沒變），重送是「已申覆過」；後台的版本加一、事件一次。
 	appealed := f.appeal(t, accountID, updated, "誤判")
 	if appealed.Version != updated.Version+1 || appealed.SellerVersion() != updated.SellerVersion() {
 		t.Fatalf("appealed version=%d seller=%d", appealed.Version, appealed.SellerVersion())
@@ -2355,7 +2439,6 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 		t.Fatalf("申訴重送不能寫入：version=%d events=%d", got.Version, len(submitted.all()))
 	}
 
-	// 裁定：管理員在申覆待裁定時縮短了結束時間，依舊版本的裁定被擋下。
 	shorter := appealed.EndsAt.Add(-time.Hour)
 	changed, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: appealed.Version, ChangeEndsAt: true, EndsAt: &shorter})
 	must(t, err)
@@ -2376,12 +2459,10 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	if got := f.measureOf(t, m.ID); got.Version != accepted.Version || len(decided.all()) != 1 || len(revokedEvents.all()) != 1 {
 		t.Fatalf("裁定重送不能寫入：version=%d decided=%d revoked=%d", got.Version, len(decided.all()), len(revokedEvents.all()))
 	}
-	// 帶目前的版本再裁定：沒有待裁定的申覆。
 	if _, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: accepted.Version, Outcome: RequestAccepted, Reason: "接受"}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("帶目前版本再裁定：%v", err)
 	}
 
-	// 撤銷：過時、重送。
 	_, s := f.open(t)
 	w := f.violate(t, s.StoreID, SeverityMedium, MeasureWarning, nil)
 	w2 := stale(w)
@@ -2402,8 +2483,7 @@ func TestMeasureCommandsRequireTheCurrentVersion(t *testing.T) {
 	}
 }
 
-// 申覆遇到後台改過的措施：賣家帶改動前的 etag 是衝突，不轉正新的佐證、不寫入。
-func TestStaleSellerEtagDoesNotFinalizeOrWrite(t *testing.T) {
+func TestStaleSellerEtagDoesNotConfirmOrWrite(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -2412,21 +2492,21 @@ func TestStaleSellerEtagDoesNotFinalizeOrWrite(t *testing.T) {
 	statement := "管理員改過的理由"
 	_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, StatementToSeller: &statement})
 	must(t, err)
-	finalized := len(f.media.finalized)
+	newToken, newAsset := f.stageSecure(t, media.Uploader{ID: accountID}, evidencePDF("new1"))
 	for _, in := range []SubmitAppealInput{
-		{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "誤判", EvidenceTokens: []string{"new1"}},
+		{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "誤判", EvidenceTokens: []string{newToken}},
 		{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "別的理由"},
 	} {
 		if _, err := f.module.SubmitAppeal(ctx, in); apperr.KindOf(err) != apperr.KindVersionConflict {
 			t.Fatalf("過時的 etag：%v", err)
 		}
 	}
-	if len(submitted.all()) != 0 || len(f.media.finalized) != finalized || f.count(t, "SELECT count(*) FROM seller.measure_requests") != 0 {
-		t.Fatal("過時的 etag 不能轉正佐證或寫入")
+	if len(submitted.all()) != 0 || f.count(t, "SELECT count(*) FROM seller.measure_requests") != 0 {
+		t.Fatal("過時的 etag 不能寫入")
 	}
+	f.wantAsset(t, newAsset, "STAGED")
 }
 
-// can_appeal 與 SubmitAppeal 的前置檢查是同一個規則：未撤銷且沒申覆過才為真；申覆提出後與撤銷後為假。
 func TestMeasureCanAppealFollowsTheSubmitAppealRule(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2455,7 +2535,6 @@ func TestMeasureCanAppealFollowsTheSubmitAppealRule(t *testing.T) {
 	}
 }
 
-// Postgres 只存到微秒：重送「目前的結束時間加 500ns」是同一個值，不能被當成延長（凍結時）或一次修改（沒凍結時）。
 func TestUpdateMeasureComparesEndTimeAtMicrosecondPrecision(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -2477,25 +2556,29 @@ func TestUpdateMeasureComparesEndTimeAtMicrosecondPrecision(t *testing.T) {
 	resend("appealed", f.measureOf(t, m.ID))
 }
 
-// 單張佐證的問題（空白、media 拒絕 token、不是機敏上傳）指到那一張（EvidenceTokens[i]），整個欄位的問題（張數上限）指 EvidenceTokens；
-// media 的內部錯誤照舊（不是 invalid_argument）。通報與申覆共用同一組檢查與轉正。
 func TestEvidenceFailuresPointAtTheFailingToken(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s, m := f.appealable(t)
 	f.everExposed(t, s.StoreID)
-	f.media.rejected = map[string]error{
-		"expired":  fmt.Errorf("mediaservice：轉正（code=404）：%w：%w", media.ErrStagedTokenRejected, apperr.InvalidInput("圖片無法使用，請重新上傳")),
-		"expired2": fmt.Errorf("mediaservice：轉正（code=404）：%w：%w", media.ErrStagedTokenRejected, apperr.InvalidInput("圖片無法使用，請重新上傳")),
-		"down":     errors.New("mediaservice：轉正失敗（code=500）"),
+	f.media.setFailConfirm("down", errors.New("media：確認失敗（內部錯誤）"))
+	stage := func(uploader media.Uploader, names []string) []string {
+		tokens := make([]string, len(names))
+		for i, name := range names {
+			tokens[i] = name
+			if strings.HasPrefix(name, "ok") {
+				tokens[i], _ = f.stageSecure(t, uploader, evidencePDF(name))
+			}
+		}
+		return tokens
 	}
-	submitReport := func(tokens ...string) error {
-		_, err := f.module.SubmitReport(ctx, SubmitReportInput{StoreID: s.StoreID, ReporterBuyerID: 5, AccountID: accountID + 1000, Category: policy.Fraud, Description: "附圖", EvidenceTokens: tokens})
+	submitReport := func(names ...string) error {
+		_, err := f.module.SubmitReport(ctx, SubmitReportInput{StoreID: s.StoreID, ReporterBuyerID: 5, AccountID: accountID + 1000, Category: policy.Fraud, Description: "附圖", EvidenceTokens: stage(media.Uploader{ID: accountID + 1000}, names)})
 		return err
 	}
-	submitAppeal := func(tokens ...string) error {
-		_, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: tokens})
+	submitAppeal := func(names ...string) error {
+		_, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: stage(media.Uploader{ID: accountID}, names)})
 		return err
 	}
 	fields := func(err error) []string {
@@ -2520,24 +2603,27 @@ func TestEvidenceFailuresPointAtTheFailingToken(t *testing.T) {
 				t.Errorf("%s／%s：欄位 = %v，預期 %v", name, c.name, got, c.want)
 			}
 		}
-		// 欄位錯誤的文字（進 log）仍留著 media 的原因（mediaservice 的 code 與訊息）。
-		if err := submit("ok", "expired"); err == nil || !strings.Contains(err.Error(), "mediaservice：轉正（code=404）") {
+		if err := submit("ok", "expired"); err == nil || !strings.Contains(err.Error(), "確認 EvidenceTokens[1]") {
 			t.Errorf("%s：缺少 media 的原因：%v", name, err)
 		}
 		if err := submit("ok", "down"); err == nil || apperr.KindOf(err) == apperr.KindInvalidInput {
 			t.Errorf("%s：media 的內部錯誤不能變成欄位錯誤：%v", name, err)
 		}
-		f.media.NotSecure = true
-		// 每張都轉正並檢查：兩張都不是機敏上傳時，兩張都回報。
-		if got := fields(submit("a", "b")); !slices.Equal(got, []string{"EvidenceTokens[0]", "EvidenceTokens[1]"}) {
+		var publicTokens []string
+		uploader := media.Uploader{ID: accountID + 1000}
+		if name == "申訴" {
+			uploader = media.Uploader{ID: accountID}
+		}
+		for range 2 {
+			token, _ := f.stagePublic(t, uploader)
+			publicTokens = append(publicTokens, token)
+		}
+		if got := fields(submit(publicTokens...)); !slices.Equal(got, []string{"EvidenceTokens[0]", "EvidenceTokens[1]"}) {
 			t.Errorf("%s：非機敏上傳欄位 = %v", name, got)
 		}
-		f.media.NotSecure = false
 	}
 }
 
-// measures、violations 的 account_id 是 stores.account_id 的複本：複合外鍵 (store_id, account_id) 讓資料庫保證兩者相等；
-// measure_requests 沒有讀者，不存帳號。
 func TestAccountCopiesAreHeldEqualToTheStoreByCompositeForeignKeys(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

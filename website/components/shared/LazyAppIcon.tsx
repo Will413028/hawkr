@@ -7,36 +7,38 @@ type AppIconComponent = typeof import("@/components/shared/AppIcon").default;
 
 let loadedIcon: AppIconComponent | null = null;
 let pendingIcon: Promise<AppIconComponent> | null = null;
+const listeners = new Set<() => void>();
 
 function loadAppIcon(): Promise<AppIconComponent> {
 	if (loadedIcon) return Promise.resolve(loadedIcon);
 	pendingIcon ??= import("@/components/shared/AppIcon").then((module) => {
 		loadedIcon = module.default;
+		for (const listener of listeners) listener();
 		return module.default;
 	});
 	return pendingIcon;
 }
 
-/**
- * `AppIcon` for modules that must not import the icon library statically
- * (the guest and buyer navbar entry). Until the chunk resolves an inert box of
- * the final size holds the layout, so nothing reflows when the glyph appears.
- */
+function subscribe(listener: () => void) {
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
+}
+
+const getSnapshot = () => loadedIcon;
+const getServerSnapshot = () => null;
+
 export default function LazyAppIcon(props: AppIconProps) {
-	const [Icon, setIcon] = React.useState<AppIconComponent | null>(
-		() => loadedIcon,
+	const Icon = React.useSyncExternalStore(
+		subscribe,
+		getSnapshot,
+		getServerSnapshot,
 	);
 
 	React.useEffect(() => {
-		if (Icon) return;
-		let mounted = true;
-		void loadAppIcon().then((component) => {
-			if (mounted) setIcon(() => component);
-		});
-		return () => {
-			mounted = false;
-		};
-	}, [Icon]);
+		void loadAppIcon();
+	}, []);
 
 	if (!Icon) {
 		const { size = 24, className, style } = props;

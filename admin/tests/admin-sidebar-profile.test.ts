@@ -18,19 +18,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import Sidebar from "../src/components/Layout/Sidebar";
 import { createAppQueryClient } from "../src/lib/query/client";
 
-/**
- * Sidebar 的管理員資料是伺服端狀態：以 connect-query 讀 IdentityAdminService.GetSession，放在 query cache，
- * 不寫進 localStorage。頭像顯示 email 第一個字，名稱顯示 email；角色固定是「平台管理員」。
- * 載入中與讀取失敗時顯示預設值。
- */
-
 type Session = MessageInitShape<typeof GetSessionResponseSchema>;
 
-/**
- * 後端的 GetSession：回一個 session、失敗（down），或還沒回應（pending，server render 不會發出請求）。
- * 先以同一個 transport 讓 query cache 走完 GetSession，再渲染 Sidebar；Sidebar 的 query key 若不是這個方法與
- * 請求，就讀不到 cache 裡的結果而停在預設值。
- */
 async function renderSidebar(backend: (() => Session) | "down" | "pending") {
 	let calls = 0;
 	const transport = createRouterTransport(({ service }) => {

@@ -69,10 +69,11 @@ test("PDP gallery prioritizes reusable previews and nearby detail while other de
 		/loading=\{first \? undefined : nearby \? "eager" : "lazy"\}/,
 	);
 	assert.match(galleryMain, /fetchPriority=\{active \? "high" : "low"\}/);
-	assert.match(galleryMain, /src=\{image\}/);
+	assert.match(galleryMain, /image=\{image\}/);
+	assert.match(galleryMain, /preset=\{previewPreset\}/);
 	assert.match(
-		galleryMain,
-		/preset=\{postCardPresetForMedia\(image, "card"\)\}/,
+		gallery,
+		/previewPreset = postCardPresetForMedia\(image\.uriTemplate, "card"\)/,
 	);
 	assert.doesNotMatch(galleryMain, /\bpreload=/);
 
@@ -83,17 +84,14 @@ test("PDP gallery prioritizes reusable previews and nearby detail while other de
 	assert.match(galleryDetail, /fetchPriority=\{active \? "high" : "low"\}/);
 	assert.doesNotMatch(galleryDetail, /\bpriority(?:=|\s)|\bpreload=/);
 
-	const galleryThumb = imageOpeningTag(galleryPath, "src={thumb}");
+	const galleryThumb = imageOpeningTag(galleryPath, "image={thumb}");
 	assert.match(
 		galleryThumb,
-		/preset=\{postCardPresetForMedia\(thumb, "card"\)\}/,
+		/preset=\{postCardPresetForMedia\(thumb\.uriTemplate, "card"\)\}/,
 	);
 	assert.match(galleryThumb, /loading="lazy"/);
 	assert.match(galleryThumb, /fetchPriority="low"/);
-	assertEager(
-		"features/product/ProductDetailLayout.tsx",
-		"src={resolveCdnUrl(rawSrc)}",
-	);
+	assertEager("features/product/ProductDetailLayout.tsx", "src={src}");
 	assertEager(
 		"features/product/components/ProductReviewsSection.tsx",
 		"src={textOrEmpty(review.avatar)}",
@@ -122,7 +120,7 @@ test("buyer list, cart, checkout, and order media never waits for scroll", () =>
 		],
 		[
 			"features/account/screens/reviews/ReviewedList.tsx",
-			"src={resolveCdnUrl(r.productImageKey)}",
+			'src={resolveCdnUrl(r.productImageUrl ?? "")}',
 		],
 		[
 			"features/account/screens/reviews/ReviewedList.tsx",
@@ -130,12 +128,8 @@ test("buyer list, cart, checkout, and order media never waits for scroll", () =>
 		],
 		["features/cart/components/CartProductTile.tsx", "src={imageSrc}"],
 		[
-			"features/cart/CartClient.tsx",
-			'src={ossImageUrl(item.image, "productThumb")}',
-		],
-		[
 			"features/checkout/screens/CheckoutClient.tsx",
-			"src={resolveCdnUrl(src)}",
+			'src={imageUri(src, "thumb") ?? ""}',
 		],
 		[
 			"features/account/screens/orders/OrderDetailClient.tsx",
@@ -158,7 +152,7 @@ test("buyer list, cart, checkout, and order media never waits for scroll", () =>
 		],
 		[
 			"features/cart/components/SellerGroupCard.tsx",
-			"src={group.sellerLogoUrl}",
+			"src={storeView?.logoUrl}",
 		],
 		["features/checkout/screens/CheckoutClient.tsx", "src={src}"],
 		[
@@ -176,7 +170,7 @@ test("seller management list media never waits for scroll", () => {
 	const surfaces = [
 		[
 			"features/seller-center/products/ProductsPage.tsx",
-			'src={ossImageUrl(p.main_image, "productThumb")}',
+			'src={imageUri(p.coverImage, "thumb")}',
 		],
 		[
 			"features/seller-center/posts/SellerPostsClient.tsx",

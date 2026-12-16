@@ -71,10 +71,10 @@ test("same-origin API proxy is limited to development and explicit Playwright bu
 test("API proxy preserves the configured gateway base, path, and query", () => {
 	assert.equal(
 		apiProxyTarget(
-			"http://localhost:3213/api/v1/public/products?page=2&page_size=12",
+			"http://localhost:3213/api/v1/public/caches/flush?page=2&page_size=12",
 			"https://test-api.example.com/api/v1",
 		),
-		"https://test-api.example.com/api/v1/public/products?page=2&page_size=12",
+		"https://test-api.example.com/api/v1/public/caches/flush?page=2&page_size=12",
 	);
 	assert.equal(
 		apiProxyTarget(
@@ -124,7 +124,7 @@ test("API proxy handler preserves its HTTP contract", async (t) => {
 				}) as typeof fetch;
 
 				const response = await GET(
-					new NextRequest("http://localhost:3213/api/v1/public/products"),
+					new NextRequest("http://localhost:3213/api/v1/public/caches/flush"),
 				);
 
 				assert.equal(response.status, 404);
@@ -143,7 +143,7 @@ test("API proxy handler preserves its HTTP contract", async (t) => {
 				}) as typeof fetch;
 
 				const response = await GET(
-					new NextRequest("https://example.com/api/v1/public/products"),
+					new NextRequest("https://example.com/api/v1/public/caches/flush"),
 				);
 
 				assert.equal(response.status, 404);
@@ -206,11 +206,9 @@ test("API proxy handler preserves its HTTP contract", async (t) => {
 
 				const request = () =>
 					new NextRequest(
-						"http://localhost:3213/api/v1/public/categories/tree?cache-test=1",
+						"http://localhost:3213/api/v1/public/caches/flush?cache-test=1",
 						{
 							headers: {
-								// Playwright APIRequestContext uses */* for fixture
-								// discovery, so it must share the same JSON snapshot.
 								accept: "*/*",
 								"accept-language": "zh-TW",
 							},
@@ -259,7 +257,7 @@ test("API proxy handler preserves its HTTP contract", async (t) => {
 
 				const credentialedRequest = () =>
 					new NextRequest(
-						"http://localhost:3213/api/v1/public/products?cache-test=2",
+						"http://localhost:3213/api/v1/public/caches/flush?cache-test=2",
 						{
 							headers: {
 								accept: "application/json",
@@ -276,14 +274,14 @@ test("API proxy handler preserves its HTTP contract", async (t) => {
 					'{"call":2}',
 				);
 
-				const cartRequest = () =>
+				const publicRequest = () =>
 					new NextRequest(
-						"http://localhost:3213/api/v1/public/carts/test-cart",
+						"http://localhost:3213/api/v1/public/tags/trending?cache-test=4",
 						{ headers: { accept: "application/json" } },
 					);
-				assert.equal(await (await GET(cartRequest())).text(), '{"call":3}');
-				assert.equal(await (await GET(cartRequest())).text(), '{"call":4}');
-				assert.equal(fetchCalls, 4);
+				assert.equal(await (await GET(publicRequest())).text(), '{"call":3}');
+				assert.equal(await (await GET(publicRequest())).text(), '{"call":3}');
+				assert.equal(fetchCalls, 3);
 			},
 		);
 
@@ -391,8 +389,6 @@ test("API proxy handler preserves its HTTP contract", async (t) => {
 });
 
 test("Connect proxy forwards the credentials and every Set-Cookie", async () => {
-	// 登入的憑證是同源的 `__Host-hk_session` cookie：本機代理要原樣轉給單體；回應的多個 Set-Cookie 逐筆傳回
-	// （new Headers 會把它們併成一個）。
 	const originalFetch = globalThis.fetch;
 	const originalNodeEnv = process.env.NODE_ENV;
 	const originalProxyFlag = process.env.PLAYWRIGHT_E2E_API_PROXY;
@@ -447,7 +443,6 @@ test("Connect proxy forwards the credentials and every Set-Cookie", async () => 
 	}
 });
 
-/** 本機代理的環境：NODE_ENV=production 加上 Playwright 的開關，與單體的位址。 */
 async function withLocalProxy(run: () => Promise<void>): Promise<void> {
 	const originalFetch = globalThis.fetch;
 	const originalNodeEnv = process.env.NODE_ENV;
@@ -472,7 +467,6 @@ async function withLocalProxy(run: () => Promise<void>): Promise<void> {
 	}
 }
 
-/** 單體發起登入的 302：Location 與兩個 Set-Cookie。 */
 function loginRedirect(): Response {
 	const headers = new Headers({
 		location: "https://accounts.google.com/o/oauth2/v2/auth?x=1",

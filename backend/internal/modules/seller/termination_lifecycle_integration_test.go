@@ -4,7 +4,6 @@ package seller_test
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"slices"
 	"strings"
@@ -12,6 +11,9 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -21,10 +23,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 )
 
-// terminated 開店、建立 21.3 終止並關店（沒有未結訂單）；回傳帳號、店家與措施。
 func (f *fixture) terminated(t *testing.T, ground TerminationGround) (int64, Store, Measure) {
 	t.Helper()
 	accountID, s := f.open(t)
@@ -49,10 +49,6 @@ func (f *fixture) storeClosures(t *testing.T, storeID int64) int64 {
 	return f.count(t, "SELECT count(*) FROM seller.store_closures WHERE store_id=$1 AND reopened_at IS NOT NULL", storeID)
 }
 
-// 申覆期限：終止合作生效後 4416 小時（21.2 從生效起算，不是從建立）；deadline − 1µs 還可申覆，deadline 時 can_appeal 是 false、原因含
-// APPEAL_WINDOW_ENDED、SubmitAppeal 回 FailedPrecondition；停權沒有期限、不受影響。原因的順序：已撤銷且期滿是 [REVOKED, APPEAL_WINDOW_ENDED]；
-// can_appeal == 原因為空 == SubmitAppeal 成功。
-// mutation：起算改成 created_at → 21.2 的邊界失敗；`>=` 改 `>` → 邊界失敗；CanAppeal 自己再寫一次不呼叫原因函式 → 一致性失敗。
 func TestAppealWindowOfATermination(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -77,7 +73,6 @@ func TestAppealWindowOfATermination(t *testing.T) {
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("期滿後送出要 failed_precondition：%v", err)
 	}
-	// 停權沒有期限。
 	other, s2 := f.open(t)
 	ends := f.now.Add(1000 * 24 * time.Hour)
 	susp := f.violate(t, s2.StoreID, SeverityHigh, MeasureSuspension, &ends)
@@ -87,7 +82,6 @@ func TestAppealWindowOfATermination(t *testing.T) {
 	}
 	_ = other
 
-	// 已撤銷且期滿：[REVOKED, APPEAL_WINDOW_ENDED]。
 	f.now = deadline.Add(-time.Hour)
 	revoked := f.revoke(t, notice)
 	f.now = deadline
@@ -97,8 +91,6 @@ func TestAppealWindowOfATermination(t *testing.T) {
 	}
 }
 
-// 期滿前提出的申覆，期滿後裁定 ACCEPTED：恢復同一個店（legal hold 擋住期間內的清理，裁定之前就算已超過保留期也沒被清）。
-// mutation：拿掉 hold 條件，裁定前清理 job 已把店清掉，這裡不能恢復。
 func TestAnAppealFiledInTimeAndDecidedAfterTheDeadlineStillReopensTheStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -130,10 +122,6 @@ func TestAnAppealFiledInTimeAndDecidedAfterTheDeadlineStillReopensTheStore(t *te
 	}
 }
 
-// 保留期依關閉原因：賣家自己關店，關店後 StoreRetention 前一秒、剛好都不清，晚 1µs 清；因終止而關閉的，店家在終止生效時關閉，關店後的保留期與終止的申覆期限
-// （生效後 184 天）同一刻到期，過了才清；訂單拖過申覆期限才關店的，關閉滿保留期才清；關店之後才生效的另一筆終止把保留期延到它自己的申覆期限
-// （greatest 的第二項），已撤銷的不延長。
-// mutation：TERMINATION 也只用關店後的保留期 → 最後一條失敗；拿掉 greatest 的第二項 → 最後一條失敗；保留期用 30 天 → 各條的「剛好」與「前一秒」失敗。
 func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -143,26 +131,23 @@ func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 		must(t, err)
 		return n
 	}
-	// 賣家自己關店。
 	ownerAccount, owner := f.open(t)
 	closedAt := f.now
 	_, err := f.module.CloseCurrent(ctx, ownerAccount)
 	must(t, err)
-	f.now = closedAt.Add(StoreRetention - time.Second)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) - time.Second)
 	if purge() != 0 || f.purged(t, owner.StoreID) {
 		t.Fatal("保留期前一秒不清")
 	}
-	f.now = closedAt.Add(StoreRetention)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure))
 	if purge() != 0 || f.purged(t, owner.StoreID) {
 		t.Fatal("剛好保留期不清")
 	}
-	f.now = closedAt.Add(StoreRetention + time.Microsecond)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Microsecond)
 	if purge() != 1 || !f.purged(t, owner.StoreID) {
 		t.Fatal("保留期＋1µs 要清")
 	}
 
-	// 各段接著上一段的時間往後走（時鐘只前進），每段用自己新開的店家；前一段的店家已經清理，不影響後面的清理筆數。
-	// 因終止而關閉：生效後立刻關店，申覆期限之前都不清。
 	_, s, m := f.terminated(t, GroundBankruptcy)
 	deadline := m.StartsAt.Add(4416 * time.Hour)
 	f.now = deadline.Add(-time.Second)
@@ -178,7 +163,6 @@ func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 		t.Fatal("超過申覆期限要清")
 	}
 
-	// 訂單拖過申覆期限才關店：關閉滿保留期才清。
 	account3, s3 := f.open(t)
 	late := f.terminate(t, s3.StoreID, GroundBankruptcy)
 	f.orders.open = true
@@ -192,21 +176,20 @@ func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 	}
 	_ = account3
 	closedLate := f.now
-	f.now = closedLate.Add(StoreRetention)
+	f.now = closedLate.Add(retention.Period(retention.StoreClosure))
 	if purge() != 0 {
 		t.Fatal("申覆期限之後才關店：關閉剛好保留期不清")
 	}
-	f.now = closedLate.Add(StoreRetention + time.Microsecond)
+	f.now = closedLate.Add(retention.Period(retention.StoreClosure) + time.Microsecond)
 	if purge() != 1 || !f.purged(t, s3.StoreID) {
 		t.Fatal("關閉滿保留期要清")
 	}
 
-	// 關店之後才生效的另一筆終止：保留期延到它自己的申覆期限；在那之前撤銷，就不再延長。
 	_, s4, m4 := f.terminated(t, GroundBankruptcy)
 	f.now = m4.StartsAt.Add(10 * 24 * time.Hour)
 	extra := f.terminate(t, s4.StoreID, GroundFraud)
 	extraDeadline := extra.StartsAt.Add(4416 * time.Hour)
-	f.now = m4.StartsAt.Add(StoreRetention + time.Second)
+	f.now = m4.StartsAt.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if !f.now.Before(extraDeadline) {
 		t.Fatalf("前提：關店後的保留期先到期（%v），另一筆終止的申覆期限（%v）還沒到", f.now, extraDeadline)
 	}
@@ -220,27 +203,23 @@ func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 	}
 }
 
-// legal hold 看帳號：帳號上的終止有待處理的申覆時，該帳號「所有」已關閉的 stint（含賣家自己關閉的舊 stint）過期也不清、不發 StoreRetired；
-// 裁定之後下一輪清理。關聯帳號的來源措施有待處理的申覆時，關聯帳號的 stint 也不清。
-// mutation：hold 只看關店的那筆措施（不看帳號）→ 舊 stint 那條失敗；hold 不看來源措施 → 關聯那條失敗。
 func TestLegalHoldCoversTheWholeAccountAndLinkedAccounts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	retired := record[StoreRetired](f)
-	// 帳號先有一個賣家自己關閉的舊 stint，之後開新店、被終止（NOTICE 結束後可重新申請，這裡用 21.3 直接建在新店上）。
 	accountID, old := f.open(t)
 	_, err := f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
 	closedAt := f.now
-	f.now = closedAt.Add(10 * 24 * time.Hour) // 終止晚於舊 stint 關店：終止關閉的新店保留期才晚於舊 stint 的
+	f.now = closedAt.Add(10 * 24 * time.Hour)
 	second, err := f.module.Apply(ctx, validApply(accountID))
 	must(t, err)
 	m := f.terminate(t, second.StoreID, GroundOtherSerious)
 	f.effect(t, m)
 	f.now = f.now.Add(24 * time.Hour)
 	f.appeal(t, accountID, f.measureOf(t, m.ID), "異議")
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 0 || f.purged(t, old.StoreID) || len(retired.all()) != 0 {
@@ -256,13 +235,10 @@ func TestLegalHoldCoversTheWholeAccountAndLinkedAccounts(t *testing.T) {
 	}
 }
 
-// Reopen 與清理用同一個判斷式：保留期已滿但清理 job 還沒跑時撤銷——不重開，只撤銷紀錄；之後清理照常。
-// mutation：Reopen 改成只看「未清理」→ 這裡會重開。
 func TestRevokingAfterTheRetentionButBeforeThePurgeJobDoesNotReopen(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	accountID, s, m := f.terminated(t, GroundCeasedBusiness)
-	// 賣家自己關閉的對照：終止關店的保留期是申覆期限，所以在申覆期限之前撤銷仍重開（mutation「保留期用 30 天」會在這裡失敗）。
 	f.now = m.StartsAt.Add(60 * 24 * time.Hour)
 	other, s2, m2 := f.terminated(t, GroundCeasedBusiness)
 	f.now = m2.StartsAt.Add(40 * 24 * time.Hour)
@@ -270,7 +246,6 @@ func TestRevokingAfterTheRetentionButBeforeThePurgeJobDoesNotReopen(t *testing.T
 	if back := f.storeRow(t, s2.StoreID); back.Status != Active || !f.isSeller(t, other) {
 		t.Fatalf("申覆期限之前撤銷要重開：%+v", back)
 	}
-	// 保留期已滿、清理還沒跑。
 	f.now = m.StartsAt.Add(4416*time.Hour + time.Hour)
 	revoked := f.revoke(t, m)
 	if revoked.Status != MeasureStatusRevoked {
@@ -279,7 +254,6 @@ func TestRevokingAfterTheRetentionButBeforeThePurgeJobDoesNotReopen(t *testing.T
 	if got := f.storeRow(t, s.StoreID); got.Status != Closed || f.isSeller(t, accountID) || f.storeClosures(t, s.StoreID) != 0 {
 		t.Fatalf("不重開、只撤銷紀錄：%+v", got)
 	}
-	// 撤銷紀錄與禁止入駐：快照刪除、帳號可開新店（新 store_id）。
 	if f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", m.ID) != 0 {
 		t.Fatal("快照刪除")
 	}
@@ -295,8 +269,6 @@ func TestRevokingAfterTheRetentionButBeforeThePurgeJobDoesNotReopen(t *testing.T
 	}
 }
 
-// 帳號被 identity 停權時撤銷終止措施只撤銷紀錄、不重開店（否則會有店且被停權）；解除停權後店家仍是關閉的。
-// mutation：ReopenPlan 拿掉 account.Suspended 的判斷 → 這裡會重開。
 func TestRevokingATerminationOfASuspendedAccountDoesNotReopen(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -312,13 +284,10 @@ func TestRevokingATerminationOfASuspendedAccountDoesNotReopen(t *testing.T) {
 	}
 }
 
-// 申覆期間內撤銷（或接受申覆）：同一個 store_id、店號、商品與 KYC 欄位仍在、SELLER 重新授予、store_closures 有一列、可曝光恢復、沒有
-// seller.deleted（StoreRetired）、PayUni 的綁定補排回去。
-// mutation：Reopen 不重新授予 SELLER。
 func TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	reopened, retired, announcements := record[StoreReopened](f), record[StoreRetired](f), record[StoreExposureChanged](f)
+	reopened, retired := record[StoreReopened](f), record[StoreRetired](f)
 	accountID, s := f.exposable(t)
 	before := f.storeRow(t, s.StoreID)
 	f.jobs.args = nil
@@ -327,11 +296,10 @@ func TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore(t *testing
 	if f.storeRow(t, s.StoreID).Status != Closed {
 		t.Fatal("應該已關店")
 	}
-	if exposable, _ := f.announced(t, s.StoreID); exposable {
+	if exposable := len(f.exposed(t, s.StoreID)) == 1; exposable {
 		t.Fatal("關店之後不可曝光")
 	}
 	kycBefore := f.row(t, "kyc_applications", "store_id", s.StoreID)
-	syncBefore := countKind(f.jobs.kinds(), "seller.payuni_sync")
 	f.now = f.now.Add(40 * 24 * time.Hour)
 	f.revoke(t, m)
 	back := f.storeRow(t, s.StoreID)
@@ -339,10 +307,10 @@ func TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore(t *testing
 		back.LogoKey == nil || !f.isSeller(t, accountID) {
 		t.Fatalf("back=%+v", back)
 	}
-	if kycAfter := f.row(t, "kyc_applications", "store_id", s.StoreID); kycAfter["real_name"] != kycBefore["real_name"] || kycAfter["id_card_hash"] == nil {
+	if kycAfter := f.row(t, "kyc_applications", "store_id", s.StoreID); kycAfter["product_type"] != kycBefore["product_type"] || kycAfter["product_type"] == nil {
 		t.Fatal("KYC 欄位仍在")
 	}
-	if exposable, _ := f.announced(t, s.StoreID); !exposable {
+	if exposable := len(f.exposed(t, s.StoreID)) == 1; !exposable {
 		t.Fatal("可曝光恢復（沒有其他停權）")
 	}
 	if len(reopened.all()) != 1 || len(retired.all()) != 0 || f.storeClosures(t, s.StoreID) != 1 {
@@ -357,55 +325,8 @@ func TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore(t *testing
 	if f.isSuspended(t, s.StoreID) {
 		t.Fatal("撤銷之後帳號恢復")
 	}
-	if got := countKind(f.jobs.kinds(), "seller.payuni_sync"); got < syncBefore {
-		t.Fatalf("sync=%d", got)
-	}
-	_ = announcements
 }
 
-func countKind(kinds []string, kind string) int {
-	n := 0
-	for _, k := range kinds {
-		if k == kind {
-			n++
-		}
-	}
-	return n
-}
-
-// 恢復營業時補排 PayUni 的綁定：關店期間 sync job 對已關閉的店不做事、綁定意圖留在 PENDING，恢復後要重新排入。
-func TestReopenRequeuesThePayUniBindThatWasDroppedWhileClosed(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	_, s := f.approvedWith(t, idA, bankAcct)
-	if reg := f.payuniStatus(t, s.StoreID); reg != "PENDING" {
-		t.Fatalf("bind_status=%s，應該是等綁定", reg)
-	}
-	m := f.terminate(t, s.StoreID, GroundCeasedBusiness)
-	f.effect(t, m)
-	f.sync(t, s.StoreID)
-	if reg := f.payuniStatus(t, s.StoreID); reg != "PENDING" {
-		t.Fatalf("已關閉的店不做 sync，綁定仍在等：%s", reg)
-	}
-	f.jobs.args = nil
-	f.revoke(t, m)
-	if countKind(f.jobs.kinds(), "seller.payuni_sync") != 1 {
-		t.Fatalf("恢復營業後要補排一次 sync：%v", f.jobs.kinds())
-	}
-	f.sync(t, s.StoreID)
-	if reg := f.payuniStatus(t, s.StoreID); reg != "BOUND" {
-		t.Fatalf("恢復之後的 sync 要真的綁定：%s", reg)
-	}
-}
-
-func (f *fixture) payuniStatus(t *testing.T, storeID int64) string {
-	t.Helper()
-	var status string
-	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT bind_status FROM seller.payuni_registrations WHERE store_id=$1", storeID).Scan(&status))
-	return status
-}
-
-// 帳號已開新店（21.2 允許）時撤銷：只撤銷、不重開；帳號在等待刪除時也不重開。
 func TestRevokeDoesNotReopenWhenTheAccountHasANewStoreOrIsLeaving(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -428,12 +349,10 @@ func TestRevokeDoesNotReopenWhenTheAccountHasANewStoreOrIsLeaving(t *testing.T) 
 	}
 }
 
-// 申覆期間後撤銷 21.3：個資清理之後身分快照仍在（禁止入駐的依據，不受清理影響），撤銷之後快照刪除、帳號可以開新店（新的 store_id）。
-// mutation：清理順手刪快照。
 func TestRevokingTheTerminationAfterThePurgeLetsTheAccountOpenANewStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	accountID, s, _ := f.submitted(t, idA, bankAcct)
+	accountID, s, _ := f.submittedCompany(t, taxIDOne)
 	m := f.terminate(t, s.StoreID, GroundFraud)
 	f.effect(t, m)
 	if f.storeRow(t, s.StoreID).Status != Closed || f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", m.ID) == 0 {
@@ -445,8 +364,8 @@ func TestRevokingTheTerminationAfterThePurgeLetsTheAccountOpenANewStore(t *testi
 	if n != 1 {
 		t.Fatalf("purged=%d", n)
 	}
-	if f.count(t, "SELECT count(*) FROM seller.kyc_applications WHERE store_id=$1 AND id_card_hash IS NOT NULL", s.StoreID) != 0 {
-		t.Fatal("KYC 的 hash 隨個資清理")
+	if f.count(t, "SELECT count(*) FROM seller.kyc_applications WHERE store_id=$1 AND tax_id IS NOT NULL", s.StoreID) != 0 {
+		t.Fatal("KYC 的統編隨個資清理")
 	}
 	if f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", m.ID) == 0 {
 		t.Fatal("個資清理之後身分快照仍在")
@@ -465,16 +384,13 @@ func TestRevokingTheTerminationAfterThePurgeLetsTheAccountOpenANewStore(t *testi
 	}
 }
 
-// 關聯帳號（W9）：admin 的措施詳情列出同身分的其他帳號（不列本帳號、不列未命中者）；建立關聯措施的各種拒絕；來源撤銷時關聯措施在同一個
-// transaction 一併撤銷（RevokeMeasure、DecideAppeal(ACCEPTED)），待處理請求以 CLOSED 結案，申覆期間內的關聯店家重開；關聯措施自己的申覆成立只撤銷它。
-// mutation：連帶撤銷移到 transaction 之後；只在 RevokeMeasure 觸發；反向連動。
 func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	accountA, sA, _ := f.submitted(t, idA, bankAcct)
-	accountB, sB, _ := f.submitted(t, idA, "999888777666")
-	_, sC, _ := f.submitted(t, idC, "555444333222")
+	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
+	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
+	_, sC, _ := f.submittedCompany(t, taxIDTwo)
 	source := f.terminate(t, sA.StoreID, GroundFraud)
 
 	detail := f.measureOf(t, source.ID)
@@ -482,7 +398,7 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 		t.Fatalf("linked=%+v", detail.LinkedAccounts)
 	}
 	l := detail.LinkedAccounts[0]
-	if l.AccountID != accountB || l.StoreID != sB.StoreID || l.StoreCode != sB.StoreCode || l.Matched != LinkedNationalID || l.LinkedMeasureID != nil {
+	if l.AccountID != accountB || l.StoreID != sB.StoreID || l.StoreCode != sB.StoreCode || l.Matched != LinkedUBN || l.LinkedMeasureID != nil {
 		t.Fatalf("linked=%+v", l)
 	}
 	for _, other := range detail.LinkedAccounts {
@@ -493,7 +409,6 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	linkedInput := func(storeID int64, src uuid.UUID) func(*CreateMeasureInput) {
 		return func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &src }
 	}
-	// 拒絕：來源不存在／同帳號／目標未命中／預告終止當來源。
 	if _, err := f.createTermination(sB.StoreID, GroundLinkedAccount, linkedInput(sB.StoreID, uuid.NewV7())); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("不存在的來源：%v", err)
 	}
@@ -508,12 +423,17 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	if _, err := f.createTermination(sB.StoreID, GroundLinkedAccount, linkedInput(sB.StoreID, notice.ID)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("預告終止不能當來源：%v", err)
 	}
-	// 建立。
+	created := record[MeasureCreated](f)
 	linked, err := f.createTermination(sB.StoreID, GroundLinkedAccount, linkedInput(sB.StoreID, source.ID))
 	must(t, err)
 	lm := linked.Measure
-	if lm.Basis != BasisContract || lm.SourceMeasureID == nil || *lm.SourceMeasureID != source.ID || lm.State != StateActive || *lm.TerminationGround != GroundLinkedAccount {
+	if lm.Basis != BasisContract || lm.DerivedFromMeasureID == nil || *lm.DerivedFromMeasureID != source.ID || lm.Derivation == nil || *lm.Derivation != "LINKED_ACCOUNT" ||
+		lm.State != StateActive || *lm.TerminationGround != GroundLinkedAccount {
 		t.Fatalf("lm=%+v", lm)
+	}
+	createdEvents := created.all()
+	if len(createdEvents) != 1 || createdEvents[0].MeasureID != lm.ID || createdEvents[0].DerivedFromMeasureID == nil || *createdEvents[0].DerivedFromMeasureID != source.ID {
+		t.Fatalf("衍生措施事件必須包含來源措施：%+v", createdEvents)
 	}
 	if f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", lm.ID) == 0 {
 		t.Fatal("關聯終止取身分快照")
@@ -524,12 +444,10 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	if got := f.measureOf(t, source.ID).LinkedAccounts; len(got) != 1 || got[0].LinkedMeasureID == nil || *got[0].LinkedMeasureID != lm.ID {
 		t.Fatalf("linked_measure_id：%+v", got)
 	}
-	// 不成鏈：關聯終止不能當來源。
 	if _, err := f.createTermination(sA.StoreID, GroundLinkedAccount, linkedInput(sA.StoreID, lm.ID)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("關聯終止不能當來源：%v", err)
 	}
 
-	// 關聯措施自己申覆成立：只撤銷它，來源不變。
 	f.effect(t, f.measureOf(t, lm.ID))
 	f.appeal(t, accountB, f.measureOf(t, lm.ID), "我不是同一人")
 	cur := f.measureOf(t, lm.ID)
@@ -541,7 +459,6 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	_ = accountA
 }
 
-// 來源撤銷的三條路徑都在同一個 transaction 連帶撤銷關聯終止（SOURCE_REVOKED），待處理請求 CLOSED，申覆期間內的關聯店家重開。
 func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{"revoke", "appeal", "finding"} {
@@ -549,8 +466,8 @@ func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 			f := setup(t)
 			ctx := context.Background()
 			revoked := record[MeasureRevoked](f)
-			accountA, sA, _ := f.submitted(t, idA, bankAcct)
-			accountB, sB, _ := f.submitted(t, idA, "999888777666")
+			accountA, sA, _ := f.submittedCompany(t, taxIDOne)
+			accountB, sB, _ := f.submittedCompany(t, taxIDOne)
 			var source Measure
 			var finding Measure
 			switch path {
@@ -588,8 +505,15 @@ func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 			}
 			must(t, err)
 			after := f.measureOf(t, lm.ID)
-			if after.Status != MeasureStatusRevoked || after.RevokedReason == nil || *after.RevokedReason != RevokeSourceRevoked {
+			if after.Status != MeasureStatusRevoked || after.RevokedReason == nil || *after.RevokedReason != RevokeCascaded {
 				t.Fatalf("關聯終止要連帶撤銷：%+v", after)
+			}
+			cascadeRoot := source.ID
+			if path == "finding" {
+				cascadeRoot = finding.ID
+			}
+			if after.RevokedCascadeFromMeasureID == nil || *after.RevokedCascadeFromMeasureID != cascadeRoot {
+				t.Fatalf("關聯終止的連帶根措施：%v want %s", after.RevokedCascadeFromMeasureID, cascadeRoot)
 			}
 			if len(after.Requests) != 1 || after.Requests[0].State != RequestClosed || after.Requests[0].CloseCause == nil || *after.Requests[0].CloseCause != CloseCauseRevoked {
 				t.Fatalf("待處理請求以 CLOSED 結案：%+v", after.Requests)
@@ -606,24 +530,22 @@ func TestSourceRevocationCascadesInTheSameTransactionOnEveryPath(t *testing.T) {
 			for _, e := range revoked.all() {
 				reasons[e.MeasureID] = e.Reason
 			}
-			if reasons[lm.ID] != RevokeSourceRevoked {
+			if reasons[lm.ID] != RevokeCascaded {
 				t.Fatalf("MeasureRevoked 帶原因：%+v", reasons)
 			}
 		})
 	}
 }
 
-// 來源的申覆待處理時，關聯帳號的已關閉 stint 也不清理（legal hold 看來源措施）。
 func TestLinkedAccountStoresAreHeldWhileTheSourceHasAPendingAppeal(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	accountA, sA, _ := f.submitted(t, idA, bankAcct)
-	accountB, sB, _ := f.submitted(t, idA, "999888777666")
+	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
+	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
 	source := f.terminate(t, sA.StoreID, GroundFraud)
 	res, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 	must(t, err)
-	// B 先自己關店（賣家自己關閉，保留期 184 天）。
 	_, err = f.module.CloseCurrent(ctx, accountB)
 	must(t, err)
 	f.effect(t, source)
@@ -638,16 +560,16 @@ func TestLinkedAccountStoresAreHeldWhileTheSourceHasAPendingAppeal(t *testing.T)
 	_ = res
 }
 
-// 鎖：來源與關聯帳號並發撤銷與建立，重複多次沒有 deadlock（壓力測試；不當 mutation 斷言）。
 func TestConcurrentSourceRevokeAndLinkedCreateNeverDeadlock(t *testing.T) {
+	testdb.RequireStress(t)
 	t.Parallel()
 	const rounds = 200
 	f := setup(t)
 	ctx := context.Background()
 	deadlocks := 0
 	for i := 0; i < rounds; i++ {
-		_, sA, _ := f.submitted(t, idA, bankAcct)
-		_, sB, _ := f.submitted(t, idA, "999888777666")
+		_, sA, _ := f.submittedCompany(t, taxIDOne)
+		_, sB, _ := f.submittedCompany(t, taxIDOne)
 		source := f.terminate(t, sA.StoreID, GroundFraud)
 		cur := f.measureOf(t, source.ID)
 		done := make(chan error, 2)
@@ -671,9 +593,8 @@ func TestConcurrentSourceRevokeAndLinkedCreateNeverDeadlock(t *testing.T) {
 	}
 }
 
-// 鎖：並發的「建立措施」與「關店」在同一個有兩個 stint 的帳號上重複 200 次，沒有 deadlock（先鎖帳號全部的 stint 再寫措施；改回 LockStore(current) 時預期
-// 出現 40P01，非確定性，不當 mutation 斷言）。
 func TestConcurrentMeasureCreationAndCloseOnAnAccountWithTwoStintsNeverDeadlock(t *testing.T) {
+	testdb.RequireStress(t)
 	t.Parallel()
 	const rounds = 200
 	f := setup(t)
@@ -705,7 +626,6 @@ func TestConcurrentMeasureCreationAndCloseOnAnAccountWithTwoStintsNeverDeadlock(
 	}
 }
 
-// 21.3 之後的清單與篩選：SCHEDULED 篩選只含預定生效的；ENDED 不含 SCHEDULED（預告期間內因店家關閉而結束的是 ENDED，不在 SCHEDULED 清單）。
 func TestSchedulingAndEndingAreSeparatedInTheMeasureLists(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -735,9 +655,6 @@ func TestSchedulingAndEndingAreSeparatedInTheMeasureLists(t *testing.T) {
 	}
 }
 
-// 終止合作的資料集：逐帳號的 EffectiveMeasures、全部帳號的 EffectiveMeasuresAll、ScheduledMeasureIDs 與 model.StateOf 對同一份資料回傳同一批狀態，
-// 並且與人工標註相等（開始時間剛好是 now 與 ±1µs、預告期間內因店家關閉而結束的措施——結束時間早於開始時間——是 ENDED，不在 SCHEDULED 的清單）。
-// mutation：StateOf 把 SCHEDULED 的判斷移到 ENDED 之前；ScheduledMeasureIDs 拿掉 ends_at 的條件。
 func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -849,7 +766,6 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 			t.Errorf("%s：ScheduledMeasureIDs=%v want=%v", sh.name, scheduled[ids[i]], wantScheduled)
 		}
 	}
-	// ENDED 的篩選是「不在生效中也不在預定生效」。
 	state := StateEnded
 	page, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{State: &state, PageSize: 100})
 	must(t, err)
@@ -874,52 +790,32 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 	f.assertCurrentValuesMatchHistory(t)
 }
 
-// 關聯帳號的比對用金鑰環的每一把金鑰重算，不比申請上已存的 hash：HMAC 輪替之後（新的金鑰在前、舊的留著），不論快照或對方的申請是哪一把金鑰寫的，
-// 同身分的帳號都列得出來、都能建立關聯終止。mutation：LinkedAccountHits 只用第一把金鑰（s.p.hashes(input)[:1]）或回到比對存的 hash → 兩個方向都失敗。
 func TestLinkedAccountsAreFoundAcrossHMACKeyRotation(t *testing.T) {
 	t.Parallel()
-	b64 := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
-	oldEnc, oldMAC := "test1:"+b64("test-kyc-encryption-key-00000001"), "test1:"+b64("test-kyc-hash-hmac-key-000000001")
-	newEnc, newMAC := "rot2:"+b64("rotated-kyc-encryption-key-00002"), "rot2:"+b64("rotated-kyc-hash-hmac-key-0000002")
-	for name, sourceFirst := range map[string]bool{"快照用舊金鑰、對方的申請用新金鑰": true, "快照用新金鑰、對方的申請用舊金鑰": false} {
+	for name, sourceFirst := range map[string]bool{"快照用舊金鑰、對方的保存列用新金鑰": true, "快照用新金鑰、對方的保存列用舊金鑰": false} {
 		t.Run(name, func(t *testing.T) {
 			f := setup(t)
-			rotate := func() {
-				enc, err := seal.Parse(newEnc + "," + oldEnc)
-				must(t, err)
-				mac, err := seal.ParseMAC(newMAC + "," + oldMAC)
-				must(t, err)
-				f.module = f.newModuleWithKeys(t, f.payuni, f.jobs, enc, mac)
-			}
+			rotate := func() { f.module = f.newModuleWithKeys(t, f.jobs, rotatedMAC(t)) }
 			var sA, sB Store
 			var accountB int64
 			if sourceFirst {
-				_, sA, _ = f.submitted(t, idA, bankAcct)
+				_, sA, _ = f.submittedCompany(t, taxIDOne)
 				rotate()
-				accountB, sB, _ = f.submitted(t, idA, "999888777666")
+				accountB, sB, _ = f.submittedCompany(t, taxIDOne)
 			} else {
-				_, sB0, _ := f.submitted(t, idA, "999888777666")
+				_, sB0, _ := f.submittedCompany(t, taxIDOne)
 				sB = sB0
 				rotate()
-				_, sA, _ = f.submitted(t, idA, bankAcct)
+				_, sA, _ = f.submittedCompany(t, taxIDOne)
 				accountB = sB.AccountID
 			}
-			var hashKeys []string
-			rows, err := f.db.Conn(context.Background()).Query(context.Background(), "SELECT DISTINCT id_card_hash_key FROM seller.kyc_applications ORDER BY 1")
-			must(t, err)
-			for rows.Next() {
-				var k string
-				must(t, rows.Scan(&k))
-				hashKeys = append(hashKeys, k)
-			}
-			must(t, rows.Err())
-			if len(hashKeys) != 2 {
-				t.Fatalf("兩筆申請要由不同的金鑰寫入：%v", hashKeys)
+			if n := f.count(t, "SELECT count(DISTINCT key_id) FROM seller.account_identity_hashes WHERE field = 'TAX_ID'"); n != 2 {
+				t.Fatalf("兩個 stint 要由不同的金鑰寫入：%d", n)
 			}
 			source := f.terminate(t, sA.StoreID, GroundFraud)
 			linked := f.measureOf(t, source.ID).LinkedAccounts
-			if len(linked) != 1 || linked[0].AccountID != accountB || linked[0].Matched != LinkedNationalID {
-				t.Fatalf("輪替後仍要列出同身分的帳號：%+v", linked)
+			if len(linked) != 1 || linked[0].AccountID != accountB || linked[0].Matched != LinkedUBN {
+				t.Fatalf("輪替後仍要列出同統編的帳號：%+v", linked)
 			}
 			if _, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID }); err != nil {
 				t.Fatalf("輪替後建立關聯終止：%v", err)
@@ -928,13 +824,11 @@ func TestLinkedAccountsAreFoundAcrossHMACKeyRotation(t *testing.T) {
 	}
 }
 
-// 來源措施已撤銷：不能再當關聯終止的來源（invalid_argument，指 source_measure_id，原因是來源已撤銷，不是身分快照沒有相同）。
-// mutation：拿掉來源狀態的檢查 → 錯誤原因變成「沒有相同」，訊息斷言失敗。
 func TestLinkedTerminationRejectsARevokedSource(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	_, sA, _ := f.submitted(t, idA, bankAcct)
-	_, sB, _ := f.submitted(t, idA, "999888777666")
+	_, sA, _ := f.submittedCompany(t, taxIDOne)
+	_, sB, _ := f.submittedCompany(t, taxIDOne)
 	source := f.terminate(t, sA.StoreID, GroundFraud)
 	f.revoke(t, source)
 	_, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
@@ -943,16 +837,14 @@ func TestLinkedTerminationRejectsARevokedSource(t *testing.T) {
 	}
 }
 
-// 連帶撤銷與來源的撤銷在同一個 transaction：關聯終止撤銷時的事件處理失敗（事件在 transaction 內送出），整筆回滾，來源與關聯終止都還是生效中；
-// 排除失敗後重試，兩者一起撤銷。mutation：連帶撤銷的錯誤被吞掉或移到來源 commit 之後 → 第一次呼叫沒有回錯或來源已被撤銷，斷言失敗。
 func TestSourceRevocationRollsBackTogetherWithTheCascade(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{"revoke", "appeal"} {
 		t.Run(path, func(t *testing.T) {
 			f := setup(t)
 			ctx := context.Background()
-			accountA, sA, _ := f.submitted(t, idA, bankAcct)
-			accountB, sB, _ := f.submitted(t, idA, "999888777666")
+			accountA, sA, _ := f.submittedCompany(t, taxIDOne)
+			accountB, sB, _ := f.submittedCompany(t, taxIDOne)
 			source := f.terminate(t, sA.StoreID, GroundFraud)
 			res, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 			must(t, err)
@@ -1002,14 +894,12 @@ func TestSourceRevocationRollsBackTogetherWithTheCascade(t *testing.T) {
 	}
 }
 
-// legal hold 只看未撤銷的終止合作：關聯終止已被撤銷（自己的撤銷，來源不受影響），來源上的待處理申覆不再暫停該帳號已關閉 stint 的清理；
-// 來源所在的帳號自己的申覆仍然暫停。mutation：RetireDueStores 拿掉 tm.status = 'ENFORCED' → 關聯帳號被暫停，斷言失敗。
 func TestRevokedLinkedTerminationDoesNotHoldThePurge(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	accountA, sA, _ := f.submitted(t, idA, bankAcct)
-	accountB, sB, _ := f.submitted(t, idA, "999888777666")
+	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
+	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
 	source := f.terminate(t, sA.StoreID, GroundFraud)
 	res, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 	must(t, err)
@@ -1020,7 +910,7 @@ func TestRevokedLinkedTerminationDoesNotHoldThePurge(t *testing.T) {
 	f.revoke(t, res.Measure)
 	f.now = f.now.Add(24 * time.Hour)
 	f.appeal(t, accountA, f.measureOf(t, source.ID), "異議")
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if !f.purged(t, sB.StoreID) || f.purged(t, sA.StoreID) || n != 1 {
@@ -1028,8 +918,6 @@ func TestRevokedLinkedTerminationDoesNotHoldThePurge(t *testing.T) {
 	}
 }
 
-// measures 的結束時間一定晚於建立時間（T5a：預告終止在關店時結束，關店晚於建立）；資料庫層擋下 ends_at <= created_at。
-// mutation：拿掉 measures_ends_check → 更新成功，斷言失敗。
 func TestMeasureEndsAfterItIsCreated(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

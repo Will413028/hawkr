@@ -53,6 +53,10 @@
       },
       "description": "留言超過字數上限（以字元計）。max 是上限。"
     },
+    "evidence.image_unavailable": {
+      "message": "內容圖片目前無法作為下架證據，請確認圖片仍可使用",
+      "description": "建立下架措施時，內容圖片已無法從 media 複製成證據副本。"
+    },
     "forum.delete_author_or_store_only": {
       "message": "只有作者或該店能刪除討論區留言",
       "description": "非作者也非該店刪除討論區留言。"
@@ -95,13 +99,13 @@
       "message": "不能同時換圖與清圖",
       "description": "修改貼文同時要求換圖與清圖。"
     },
-    "post.image_unusable": {
-      "message": "圖片無法使用，請重新上傳",
-      "description": "圖片 token 被 media 拒絕（過期、已用過或不屬於呼叫者）。"
-    },
     "post.not_found": {
       "message": "找不到這篇貼文",
-      "description": "貼文不存在、不是呼叫者可見的，或不屬於呼叫者的店家。"
+      "description": "貼文不存在、已刪除，或是別家店未公開（草稿、下架）的貼文；別家已發布的貼文改用 post.owner_only。"
+    },
+    "post.owner_only": {
+      "message": "這篇貼文屬於其他店家，無法修改",
+      "description": "已發布（公開可讀）的貼文被其他店家寫入。"
     },
     "post.product_invalid": {
       "message": "商品不合法",
@@ -131,6 +135,38 @@
       "message": "發布的貼文需要 1 張照片",
       "description": "發布貼文時沒有照片。"
     },
+    "post.publish_taken_down": {
+      "message": "被內容下架的貼文不能發布",
+      "description": "發布被內容下架措施下架的貼文（取消發布與刪除不受限）。"
+    },
+    "post.schedule_cancel_etag_required": {
+      "message": "取消排程必須帶讀取時的版本（etag）",
+      "description": "店主取消貼文的排程沒有帶 etag。"
+    },
+    "post.schedule_etag_required": {
+      "message": "排程發布必須帶讀取時的版本（etag）",
+      "description": "排程發布沒有帶 etag。"
+    },
+    "post.schedule_status_invalid": {
+      "message": "已發布的貼文不能排程",
+      "description": "對已經是公開的貼文排程發布（只有草稿與已下架的貼文能排程）。"
+    },
+    "post.schedule_taken_down": {
+      "message": "被內容下架的貼文不能排程",
+      "description": "對被內容下架措施下架的貼文排程發布。"
+    },
+    "post.schedule_time_out_of_range": {
+      "message": "排程的發布時間要在 {minutes} 分鐘到 {days} 天之後之間",
+      "params": {
+        "days": {
+          "type": "integer"
+        },
+        "minutes": {
+          "type": "integer"
+        }
+      },
+      "description": "排程發布的時間太近或太遠。minutes 是最短提前分鐘數（model.MinScheduleLead），days 是最長提前天數（model.MaxScheduleLead）。"
+    },
     "post.status_invalid": {
       "message": "貼文狀態不合法",
       "description": "貼文狀態不是已知的值。"
@@ -147,9 +183,9 @@
       "message": "修改貼文必須帶讀取時的版本（etag）",
       "description": "修改貼文沒有帶 etag。"
     },
-    "post.version_conflict": {
-      "message": "這篇貼文已被其他人修改，請對照最新的內容後再送出",
-      "description": "貼文的 etag 版本與資料庫不同（樂觀鎖衝突）。"
+    "post.update_taken_down": {
+      "message": "被內容下架的貼文不能修改",
+      "description": "修改被內容下架措施下架的貼文（取消發布與刪除不受限）。"
     },
     "post_body.community_rules": {
       "message": "內文不符社群守則",
@@ -196,6 +232,10 @@
     "reply.same_thread_only": {
       "message": "只能回覆同一串裡看得到的留言",
       "description": "回覆的對象不在同一串或看不到（留言與討論區留言共用）。"
+    },
+    "request.id_reused": {
+      "message": "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。",
+      "description": "新增留言或討論區發言：同一位互動者的 request_id 已經用在內容不同的請求（AIP-155）。"
     }
   },
   "staff": {
@@ -232,6 +272,10 @@
         }
       },
       "description": "還原沒有給原因或超過上限。max 是 model.MaxHideReasonRunes。"
+    },
+    "hide.source_mismatch": {
+      "message": "這則內容目前的隱藏不是由這個案件造成的，不能由它還原",
+      "description": "依案件還原時，未還原的隱藏來源參照與案件不同。"
     },
     "hide.source_ref_too_long": {
       "message": "來源參照不可超過 {max} 個字",

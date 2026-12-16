@@ -13,9 +13,11 @@ import (
 type IdentityAccount struct {
 	ID                int64
 	Email             *string
+	SelfEnteredEmail  *string
 	SuspendedAt       *time.Time
 	DeletedAt         *time.Time
 	DeletionPendingAt *time.Time
+	PreferredLocale   string
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
@@ -34,7 +36,6 @@ type IdentityAccountIdentity struct {
 type IdentityAccountRole struct {
 	AccountID int64
 	Role      string
-	SourceID  *int64
 	GrantedAt time.Time
 }
 

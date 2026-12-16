@@ -9,24 +9,7 @@ interface Props {
 	productId: string;
 }
 
-/**
- * Rendered in place of the PDP when `/public/products/{id}` 404s — i.e. the
- * product was unpublished/deleted but a buyer still has a stale link to it.
- *
- * The actions are context-aware via a `?from=` query param so the page speaks
- * the right language depending on where the dead link was clicked:
- *   - `from=recent` (瀏覽紀錄) → just point back to history; nothing to remove.
- *   - default / `from=favorites` (收藏) → offer a one-click remove of the dead
- *     favourite row so it stops showing up in the collection.
- *
- * `removeFavorite` is idempotent — when the product wasn't in the buyer's
- * favourites the backend silently 404s the DELETE, which we treat as "already
- * gone" rather than an error.
- */
 export default function ProductUnavailableView({ productId }: Props) {
-	// Read the origin on the client so the server render stays cache-friendly
-	// (this view only appears for the rare removed-product case). Defaults to
-	// the favourites flavour, then switches if the link came from history.
 	const [fromRecent, setFromRecent] = React.useState(false);
 	React.useEffect(() => {
 		if (typeof window === "undefined") return;
@@ -57,7 +40,7 @@ export default function ProductUnavailableView({ productId }: Props) {
 	};
 
 	return (
-		<main
+		<div
 			className="min-h-[60vh] grid place-items-center p-[var(--hkui-space-6)]"
 			data-hk-page-content-ready="product-detail"
 			data-hk-product-detail-id={productId}
@@ -117,6 +100,6 @@ export default function ProductUnavailableView({ productId }: Props) {
 					<Button href="/market/products">去逛逛商品</Button>
 				</div>
 			</div>
-		</main>
+		</div>
 	);
 }

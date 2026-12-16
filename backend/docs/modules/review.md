@@ -1,0 +1,24 @@
+# review 模組行為規格
+
+本文是單體 `review` 模組中 `ReplyReview` 行為的唯一來源；模組其他行為尚未收進本檔，見 `backend/internal/modules/review/CARRYOVER.md`。決策見 ADR `docs/adr/2026-11-23-review-im-crm-a6-execution-decisions.md` 5b 與其 2026-12-12 修訂。
+
+## 1. ReplyReview
+
+- 回覆一則評價，已有回覆時覆蓋。店家由評價所屬的店推導，請求不帶 `store_id`。需要賣家能力 `CAP_MARKETING`。
+- 評價不存在回 not_found。
+- 呼叫者不是那間店的店主（包含沒有店）：評價公開可讀回 permission_denied，評價不公開（被隱藏、作者已離開）回 not_found，不洩漏存在性。
+- 店主回覆此刻不能回覆的評價，依下列順序判斷，第一個成立的就是回應：
+  1. 作者已停用（離開）：not_found，不帶 reason。
+  2. 評價被平台隱藏：failed_precondition 與 `REVIEW_HIDDEN`。
+  3. 店家自己的回覆被措施下架（`REVIEW_REPLY` 內容下架）：failed_precondition 與 `REVIEW_REPLY_TAKEN_DOWN`。
+- 隱藏與下架同時成立時回 `REVIEW_HIDDEN`。
+- 診斷在鎖住評價列的同一個 transaction 內讀取，三個事實來自 `GetReviewForDiagnosis`；`ReplyToReview` 沒有更新到列但三個事實都不成立時是內部錯誤。
+
+## 2. CreateReview 的拒絕原因
+
+每個 reason 只有一個原因，句子在 `httpapi/rpc/internal/text`（`docs/adr/2026-12-12-error-sentence-belongs-to-reason.md`）：
+
+- 訂單不是已完成：`ORDER_NOT_REVIEWABLE`。
+- 超過評價期限：`REVIEW_WINDOW_EXPIRED`。
+- 訂單項目沒有商品（沒有商品 ID）：`REVIEW_ITEM_HAS_NO_PRODUCT`，不併入 `ORDER_NOT_REVIEWABLE`（訂單已完成時「完成後才能評價」會誤導）。
+- 同一個訂單項目已有評價：`REVIEW_ALREADY_EXISTS`。

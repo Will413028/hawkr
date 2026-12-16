@@ -18,23 +18,11 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * 2026-05-22 §5.3.10.2 StorePickupTimeoutScheduler 測試。
- *
- * <p>覆蓋：
- * <ul>
- *   <li>mapper 返回 case list → 每筆呼 autoCompleteFromAtStore</li>
- *   <li>單筆 throw exception 不中斷後續批次</li>
- *   <li>空 list 不呼叫 service</li>
- * </ul>
- */
 @ExtendWith(MockitoExtension.class)
 class StorePickupTimeoutSchedulerTest {
-
     @Mock private AfterSaleCaseMapper caseMapper;
     @Mock private ReturnReceiptService returnReceiptService;
 
-    /** 排程在 tx 外預解好的身分欄位（issue #2294 B5/B6）。 */
     private static final EventPrincipals OK = new EventPrincipals(42L, 55L);
 
     private AfterSalesProperties properties;
@@ -81,15 +69,12 @@ class StorePickupTimeoutSchedulerTest {
         when(returnReceiptService.autoCompleteFromAtStore("A002", OK)).thenReturn(true);
         when(returnReceiptService.autoCompleteFromAtStore("A003", OK)).thenReturn(false);
 
-        // 第一筆 throw 不應中斷 — A002 / A003 仍要被處理
         scheduler.checkStorePickupTimeout();
 
         verify(returnReceiptService).autoCompleteFromAtStore("A001", OK);
         verify(returnReceiptService).autoCompleteFromAtStore("A002", OK);
         verify(returnReceiptService).autoCompleteFromAtStore("A003", OK);
     }
-
-    // ==================== issue #2294 B6：反解必須在 tx 之外、且走 strict ====================
 
     @Test
     void resolvesPrincipalsBeforeEnteringTx() {
@@ -107,7 +92,6 @@ class StorePickupTimeoutSchedulerTest {
 
     @Test
     void principalResolutionFails_skipsCaseWithoutEnteringTx() {
-        // strict：不進 tx ⇒ status='26' 與 store_pickup_deadline_at 未變 ⇒ 下一 tick 重撈
         when(caseMapper.findStorePickupExpired(any(LocalDateTime.class), eq(200)))
                 .thenReturn(List.of("BAD", "A002"));
         when(returnReceiptService.resolvePrincipalsForCaseStrict("BAD"))

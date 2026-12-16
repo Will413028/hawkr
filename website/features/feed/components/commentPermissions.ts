@@ -1,24 +1,40 @@
-/**
- * Post-comment ownership checks, extracted out of `PostComments.tsx` so the
- * permission logic is unit-testable without rendering the component.
- *
- * Who wrote a comment is decided by the server: every comment and reply carries
- * `isMine` (the author is the viewer's buyer or store identity). The client
- * never compares ids, so a buyer and a store sharing the same number cannot be
- * confused.
- */
+import type { PostViewerState } from "@/lib/api/openapi-types";
+import type { Comment } from "@/lib/comments/repo";
+import type { SellerForumComment } from "@/lib/forum/repo";
 
-/** Content edits are author-only regardless of moderation rights — a post
- *  owner can remove someone else's comment but not rewrite it. */
-export function canEditComment(isMine: boolean): boolean {
-	return isMine;
+export function canEditComment(c: Pick<Comment, "viewerCanEdit">): boolean {
+	return c.viewerCanEdit;
 }
 
-/** Post owners (canModerate) may delete any comment on their own post;
- *  otherwise only the author may delete their own. */
-export function canDeleteComment(
-	isMine: boolean,
-	canModerate: boolean,
+export function canDeleteComment(c: Pick<Comment, "viewerCanDelete">): boolean {
+	return c.viewerCanDelete;
+}
+
+export function canReplyToComment(c: Pick<Comment, "viewerCanReply">): boolean {
+	return c.viewerCanReply;
+}
+
+export function canBlockCommentAuthor(
+	c: Pick<Comment, "isMine" | "viewerCanDelete">,
 ): boolean {
-	return canModerate || canEditComment(isMine);
+	return !c.isMine && c.viewerCanDelete;
+}
+
+export function canBlockForumAuthor(
+	c: Pick<SellerForumComment, "isMine" | "viewerCanDelete" | "authorKind">,
+): boolean {
+	return c.authorKind === "buyer" && canBlockCommentAuthor(c);
+}
+
+export function canComposeComment(
+	signedIn: boolean,
+	viewer: PostViewerState | undefined,
+): boolean {
+	return signedIn && viewer?.canComment === true;
+}
+
+export function storeActorName(
+	viewer: PostViewerState | undefined,
+): string | undefined {
+	return viewer?.actor?.kind === "store" ? viewer.actor.name : undefined;
 }

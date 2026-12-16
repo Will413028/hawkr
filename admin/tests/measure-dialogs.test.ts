@@ -23,11 +23,6 @@ import {
 } from "../src/app/admin/merchants/[id]/measure";
 import { SERVER_TEXT, why } from "./fixtures/measure-unavailability";
 
-/**
- * 措施詳情頁的對話框與註記區塊實際掛進 DOM 後的行為（router transport 回真的 protobuf 訊息）：
- * 修改措施的欄位限制與原因、送出鍵在沒改任何欄位時停用、版本衝突時保留輸入；裁定的選項、勾選與提示；內部註記的時間軸與新增。
- */
-
 const dom = new JSDOM("<!doctype html><body></body>", {
 	url: "http://localhost/",
 	pretendToBeVisual: true,
@@ -146,7 +141,7 @@ function mount(element: unknown, transport: unknown = transportWith({})) {
 	return {
 		queryClient,
 		mount: () => render(element),
-		/** 同一個根換上新的 props（例如重讀後的措施），元件狀態保留。 */
+
 		rerender: render,
 	};
 }
@@ -197,9 +192,6 @@ function measure(
 		...init,
 	});
 }
-
-// ---------------------------------------------------------------------------
-// 修改措施
 
 function updateElement(
 	m: ReturnType<typeof measure>,
@@ -346,7 +338,6 @@ test("修改措施：版本衝突後換上新的措施重送，update_mask 只�
 	await click("確認修改");
 	assert.equal(sent.length, 1);
 	assert.match(bodyText(), new RegExp(MEASURE_CONFLICT_TEXT, "u"));
-	// 呼叫端重讀：別的管理員在這之間改了理由，etag 變了。
 	const refreshed = measure({
 		etag: "e2",
 		statement: "別人改過的理由",
@@ -373,9 +364,6 @@ test("修改措施：版本衝突後換上新的措施重送，update_mask 只�
 	assert.equal(request.measure?.statement, undefined);
 	assert.equal(request.measure?.etag, "e2");
 });
-
-// ---------------------------------------------------------------------------
-// 裁定
 
 function openDecide(
 	kind: "appeal" | "remediation",
@@ -553,9 +541,6 @@ test("裁定：送出的內容帶結果、理由與一併撤銷的勾選；失�
 	await click("確認裁定");
 	assert.equal(sent.length, 2);
 });
-
-// ---------------------------------------------------------------------------
-// 內部註記
 
 test("內部註記：標題、說明、placeholder、按鈕；沒有註記時顯示「還沒有註記」", async () => {
 	const m = mount(

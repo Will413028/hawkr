@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# pre-push：只掃這次要推的 commit 範圍（離線、通常不到一秒），與 CI 用同一份設定與基準。
-# pre-commit 在 pre-push 階段提供 PRE_COMMIT_FROM_REF／PRE_COMMIT_TO_REF；
-# 新分支沒有遠端基準時（FROM 是空的或全 0）改掃 origin/dev..TO。
 set -euo pipefail
 
 if ! command -v gitleaks >/dev/null 2>&1; then
@@ -16,5 +13,5 @@ if [[ -z "$from" || "$from" =~ ^0+$ ]]; then
 fi
 range="${from:+$from..}$to"
 
-exec gitleaks git --config .gitleaks.toml --baseline-path .gitleaks-baseline.json \
-  --redact --no-banner --log-opts="$range" .
+exec gitleaks git --config .gitleaks.toml \
+  --redact --no-banner --log-opts="$range --not --remotes=origin" .

@@ -3,17 +3,12 @@ import Avatar from "@/components/shared/Avatar";
 import BrandLogo from "@/components/shared/BrandLogo";
 import Link from "@/components/shared/Link";
 import SellerCoverMedia from "@/features/seller/components/SellerCoverMedia";
-import {
-	getCachedSellerProducts,
-	getCachedSellerReviewStats,
-	getCachedSellerStats,
-	getCachedSellerStorefrontProducts,
-} from "@/lib/api/cached";
+import { getCachedStoreProducts } from "@/lib/api/cached";
 import { prerenderSafe } from "@/lib/api/prerender";
-import { mapProduct, type ProductRecord } from "@/lib/market/listFilters";
+import type { AppLocale } from "@/lib/intl/locales";
+import { productCardToItem } from "@/lib/market/productItem";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { sellerPath } from "@/lib/seo/urls";
-import { resolveSellerCardProductState } from "./product-state";
 import SellerCardProductRail from "./SellerCardProductRail";
 
 export interface SellerCardSeller {
@@ -24,15 +19,17 @@ export interface SellerCardSeller {
 	logo_url?: string;
 	name?: string;
 	prize?: string;
-	rating?: number | string;
 	storeCode?: string | number;
 	storeId?: string | number;
-	totalReviews?: number;
+
+	followerCount?: number;
+	reviewCount?: number;
+	ratingAverage?: number;
 }
 
 interface SellerCardPageProps {
 	seller: SellerCardSeller;
-	sellerId: string;
+	locale: AppLocale;
 }
 
 function sellerLocation(seller: SellerCardSeller): string {
@@ -43,56 +40,31 @@ function sellerLocation(seller: SellerCardSeller): string {
 
 export default async function SellerCardPage({
 	seller,
-	sellerId,
+	locale,
 }: SellerCardPageProps) {
 	const rawStoreId = String(seller.storeId ?? "").trim();
 	const storeId = /^[1-9]\d*$/.test(rawStoreId) ? rawStoreId : "";
-	const [reviewStats, publicStats, richProducts] = await Promise.all([
-		storeId
-			? getCachedSellerReviewStats(storeId).catch(prerenderSafe(null))
-			: Promise.resolve(null),
-		storeId
-			? getCachedSellerStats(storeId).catch(prerenderSafe(null))
-			: Promise.resolve(null),
-		storeId
-			? getCachedSellerStorefrontProducts(storeId, 1, 8).catch(
-					prerenderSafe(null),
-				)
-			: Promise.resolve(null),
-	]);
-
-	const leanProducts =
-		storeId && (!richProducts || richProducts.records.length === 0)
-			? await getCachedSellerProducts(storeId, 1, 8).catch(() => null)
-			: undefined;
-	const productState = resolveSellerCardProductState<ProductRecord>(
-		richProducts,
-		leanProducts
-			? { records: leanProducts.records as ProductRecord[] }
-			: leanProducts,
-	);
-
-	const products = productState.records.slice(0, 8).map(mapProduct);
+	const page = storeId
+		? await getCachedStoreProducts(storeId, 8, locale).catch(
+				prerenderSafe(null),
+			)
+		: null;
+	const products = (page?.items ?? []).map(productCardToItem);
+	const productStatus = !page
+		? "unavailable"
+		: products.length
+			? "loaded"
+			: "empty";
 	const name = seller.name?.trim() || "商家";
 	const description = seller.description?.trim() || "";
 	const location = sellerLocation(seller);
 	const prize = seller.prize?.trim() || "";
 	const avatarUrl = seller.logo_url?.trim() || "";
 	const coverUrl = seller.coverImage ? resolveCdnUrl(seller.coverImage) : "";
-	const storefrontHref = sellerPath(seller.storeCode, sellerId);
-	const avgRating = reviewStats
-		? Number(reviewStats.avgRating) || 0
-		: Number(seller.rating) || 0;
-	const totalReviews = reviewStats
-		? Number(reviewStats.totalCount) || 0
-		: Number(seller.totalReviews) || 0;
-	const followerCount = publicStats?.followers;
-	const followers =
-		typeof followerCount === "number" &&
-		Number.isFinite(followerCount) &&
-		followerCount >= 0
-			? followerCount
-			: null;
+	const storefrontHref = sellerPath(seller.storeCode);
+	const avgRating = seller.ratingAverage ?? 0;
+	const totalReviews = seller.reviewCount;
+	const followers = seller.followerCount ?? null;
 	return (
 		<div className="seller-card-page" data-seller-card-ready>
 			<article className="seller-public-card">
@@ -142,7 +114,7 @@ export default async function SellerCardPage({
 							<span>
 								<AppIcon name="star" size={15} fill />
 								<strong>{avgRating.toFixed(1)}</strong>
-								<small>{totalReviews} 則評價</small>
+								<small>{totalReviews ?? "—"} 則評價</small>
 							</span>
 						) : null}
 						{location ? (
@@ -177,7 +149,7 @@ export default async function SellerCardPage({
 				<SellerCardProductRail
 					products={products}
 					sellerName={name}
-					status={productState.status}
+					status={productStatus}
 				/>
 			</article>
 		</div>

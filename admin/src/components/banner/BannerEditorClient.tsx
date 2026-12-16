@@ -34,7 +34,10 @@ import {
 	VersionConflictNotice,
 } from "@/components/connect/FormFeedback";
 import { errorMessage } from "@/lib/error-text";
-import { uploadImageToMedia } from "@/services/media-upload";
+import {
+	MediaRejectedError,
+	uploadImageToMedia,
+} from "@/services/media-upload";
 import { imageUri } from "@/utils/image";
 
 interface BannerEditorClientProps {
@@ -44,11 +47,10 @@ interface BannerEditorClientProps {
 type ImageSlot = "preview" | "popup";
 
 interface ImageSlotState {
-	/** 使用者選的新圖；null 表示沿用現有的圖（修改）或還沒選（新增）。 */
 	file: File | null;
-	/** 顯示用：新圖的 blob URL，或現有圖的網址。 */
+
 	previewUrl: string;
-	/** 新圖上傳後的 staged token。版本衝突後重新送出時沿用，不必再上傳。 */
+
 	stagedToken: string;
 }
 
@@ -58,7 +60,6 @@ const emptySlot: ImageSlotState = {
 	stagedToken: "",
 };
 
-/** 修改時列進 update_mask 的欄位：表單上有的欄位（順序與上架狀態不在這裡改）。 */
 const FORM_FIELDS = [
 	"title",
 	"button_text",
@@ -103,17 +104,16 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 		null,
 	);
 	const [canvasJson, setCanvasJson] = useState("");
-	/** 讀取時拿到的版本；修改時帶回去，別人先改過就回版本衝突。 */
+
 	const [etag, setEtag] = useState("");
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 	const [formError, setFormError] = useState("");
-	/** 版本衝突時的最新版本，給使用者對照。 */
+
 	const [latest, setLatest] = useState<AdminBanner | null>(null);
 
 	const [preview, setPreview] = useState<ImageSlotState>(emptySlot);
 	const [popup, setPopup] = useState<ImageSlotState>(emptySlot);
 
-	/** 把伺服器的 banner 放進表單（載入時，或使用者選擇改用最新版本時）。 */
 	const fillForm = useCallback((b: AdminBanner) => {
 		setTitle(b.title);
 		setButtonText(b.buttonText);
@@ -172,7 +172,6 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 
 	const actionForm = { actionType, actionUrl, actionId };
 
-	/** 上傳新選的圖（已經上傳過的沿用 staged token），回傳 token；沿用現有的圖時回空字串。 */
 	const stagedTokenOf = async (
 		slot: ImageSlotState,
 		setter: React.Dispatch<React.SetStateAction<ImageSlotState>>,
@@ -184,7 +183,6 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 		return token;
 	};
 
-	/** 送出。overwriteEtag 是使用者在版本衝突後選擇以自己的內容覆蓋時，最新版本的 etag。 */
 	const handleSave = async (overwriteEtag?: string) => {
 		if (!title.trim()) {
 			alert("請輸入標題");
@@ -194,7 +192,6 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 			alert("請上傳 Banner 預覽圖與彈窗大圖");
 			return;
 		}
-		// 日期區間與點擊行為的值由伺服器檢查，錯誤標在對應的欄位上（規則只在伺服器一處）。
 
 		setSaving(true);
 		setFieldErrors({});
@@ -217,7 +214,6 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 				popupImageStagedToken: popupToken,
 			};
 			if (isEdit && id) {
-				// 只換有新圖的那一張：沿用的圖不列進 update_mask（ADR 2026-09-25-api-image-uri-template D5）。
 				const paths = [...FORM_FIELDS];
 				if (previewToken) paths.push("preview_image_staged_token");
 				if (popupToken) paths.push("popup_image_staged_token");
@@ -228,7 +224,6 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 			} else {
 				await client.createBanner({ banner: { ...banner, active: true } });
 			}
-			// 清單的 staleTime 是 30s，不失效就會在存檔後退回清單時繼續顯示改動前的資料。
 			queryClient.invalidateQueries({
 				queryKey: createConnectQueryKey({
 					schema: ContentAdminService.method.listBanners,
@@ -239,9 +234,12 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 		} catch (e) {
 			setUploading(false);
 			console.error("[BannerEditor] Save failed:", e);
+			if (e instanceof MediaRejectedError) {
+				setFormError(e.message);
+				return;
+			}
 			const failure = submitError(e, defaultErrorTextZhTW, method);
 			if (failure.kind === "conflict" && id) {
-				// 別人先改過：保留輸入，讀最新版本給使用者對照。
 				try {
 					const { banner } = await client.getBanner({ id });
 					setLatest(banner ?? null);
@@ -251,7 +249,6 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 			} else if (failure.kind === "fields") {
 				setFieldErrors(failure.fields);
 				setFormError(failure.message ?? "");
-				// 被拒的 staged token 不能再用，要重新上傳。
 				if (fieldMessage(failure.fields, "banner.preview_image_staged_token")) {
 					setPreview((prev) => ({ ...prev, stagedToken: "" }));
 				}
@@ -266,7 +263,6 @@ const BannerEditorClient: React.FC<BannerEditorClientProps> = ({ id }) => {
 		}
 	};
 
-	// 必填（標題、兩張圖）沒填就不讓按；值的格式與完整性交給伺服器。
 	const canSubmit = title.trim() && preview.previewUrl && popup.previewUrl;
 
 	if (loading) {

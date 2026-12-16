@@ -1,0 +1,78 @@
+# moderation 模組行為規格
+
+本文是單體 `moderation` 模組行為的唯一來源。社群內容、評價、聊天訊息與買家的檢舉：送出、案件與處置；證據由目標擁有模組保存。決策見計畫 `git show 6647cbfdc:./backend/docs/plans/2026-10-18-a7-social.md` 的 A7-D7、A7-D9、A7-D13、A7-D14、A7-D20 與 ADR `docs/adr/2026-10-29-account-suspension-and-moderation.md`。
+
+## 1. 範圍與公開介面
+
+- 根套件公開 `Module`：`SubmitReport`、`MyReports`、`DecideCase`、`ReverseHide`（撤銷已結案的 HIDE 決定，§3.1）、`Case`、`OpenReportCounts`（貼文在進行中案件裡的檢舉數，只算進行中案件，後台貼文列表 A7-2f-5 用）、`Cases`（後台列案件：狀態與對象種類篩選、`(opened_at, id)` 由大到小的 keyset，預設 20、上限 50）、`PurgeExpiredReports`、`AddWorkers`、`PeriodicJobs`，以及只靠 DB、buyer 與 job 佇列的 `Retention`（只處理檢舉說明、冪等紀錄與買家刪除事件；owner 證據清理由各擁有模組負責）。對外 API 是 `httpapi/moderation`：`ModerationAppService`（買家）與 `ModerationAdminService`（`ListCases`、`GetCase`、`DecideCase`、`ReverseHide`，權限 `moderation.cases.list`、`get`、`decide`、`reverse`）；`GetCase` 透過 owner API 讀取被檢舉版本；`DecideCase` 在結案的同一個 transaction 寫後台動作紀錄（`platform/adminaudit`，對象 `moderation_case`，detail 只放決定、處置、類別、對象種類與版本，不放理由文字）。後台待辦在 A7-1e.
+- 依賴 social、review、im、seller、buyer、`accountsuspension`；圖片複製、保全與清理由 owner 模組透過 media 完成。
+- 擁有的資料：`moderation.cases`、`reports`、`reporter_daily_counts`。`reports` 只保存證據擁有模組種類與 snapshot ID，不存證據內容；主鍵 UUIDv7，不建跨 schema FK。
+- `ListCases`、`GetCase`、`DecideCase`、`ReverseHide` 的案件回應都只在 `AuthorKind = STORE` 時設定 `store_id = AuthorID`；它指作者店，不是內容位置店。social 的 STORE author 要符合 `AuthorID = StoreID`。`GetCase` 一次讀取案件 snapshot。
+- 對象：貼文、留言、討論區留言、評價、聊天訊息（`content_id`）與買家（`buyer_id`）。另有店家對評價的回覆（`REVIEW_REPLY`，`content_id` 是評價 ID）。檢舉人是買家或店家（`reporter_buyer_id`、`reporter_store_id` 恰好一欄）：店家只能檢舉聊天訊息；評價、評價回覆與其他對象只有買家檢舉。
+- 發布：`moderation.pub_review_items(at)`（後台待辦，見 §7）；`db/objects.sql` 放函式與複合型別，`db/pub.sql` 是消費端 sqlc 讀的形狀。
+
+## 2. 送出檢舉（SubmitReport）
+
+- 輸入：檢舉人 `ReporterBuyerID`、對象、原因類別、選填說明（去頭尾空白，最多 500 字）。原因只能是 `policy.CommunityReporterSelectable()` 的八個值（SPAM、HARASSMENT、HATE、SEXUAL_CONTENT、MISLEADING_INFO、FOOD_SAFETY、FRAUD、OTHER）；seller 通報用的 `ReporterSelectable()` 不變。
+- 對象必須存在而且公開可讀（social、review、im 與 buyer 各自的公開讀取方法；歸屬只查一次），否則 NotFound（被隱藏的內容也回 NotFound，不洩漏）。
+- 不能檢舉自己：買家作者與買家對象比對帳號（同一帳號的歷史身分也算自己），店家作者比對店家所屬帳號；回 InvalidInput。
+- 順序：帶 `request_id` 時先查 (檢舉人, `request_id`)，既有請求回第一次結果（內容不同回 InvalidInput）；進行中案件已有該檢舉人時也回既有檢舉、不吃額度。新檢舉先做不鎖列的每日額度預檢，再讀對象與作者並由 owner 凍結證據（owner 列鎖在 moderation 案件列之前），建立 snapshot 與第一個 `REPORT_CASE` preservation hold，然後才鎖或插入案件列並重新檢查、增加額度。超額時整個 transaction 回滾，包括 snapshot、SECURE 副本與 preservation hold。掛入既有案件時 `version` 加一；已結案就重試，自己開的案件版本從 1 起。同一位檢舉人並行重送撞到唯一鍵時整筆回滾後重試。
+- 每日上限：每位檢舉人（買家與店家各自計數，上限相同）每個台北日（`platform/twtime.Day`）最多新增 20 筆，單一 upsert 原子地換日重算、未達上限才加一；到上限且是新檢舉回 ResourceExhausted，重試時間是到下一個台北午夜。
+- 案件：`INSERT … ON CONFLICT DO NOTHING` 之後讀進行中的案件；一個對象至多一個進行中案件（內容與買家兩個 partial UNIQUE），檢舉掛進它。結案後新檢舉開新案件。
+- 證據：social（POST、COMMENT、FORUM_ENTRY）、im（CHAT_MESSAGE）、review（REVIEW、REVIEW_REPLY）與 buyer（BUYER）在檢舉 transaction 內凍結版本，owner snapshot 以案件 ID 作 `capture_id` 並與首個 `REPORT_CASE` hold 原子提交；重報同案件、同版本重用快照。`reports` 只存 owner 種類與 snapshot ID。REVIEW 保存評分、本文、圖片與店家回覆；BUYER 保存顯示名稱與頭像；圖片由 owner 複製至 SECURE。im 凍結目標訊息與 seq 前後各 5 則，隱藏或抹除的前後文是墓碑，且檢舉人必須是對話一方。owner freeze 的 typed NotFound 由 moderation 映射為 `ReportContentNotFound` 或 `ReportBuyerNotFound`；不可用圖片也映射為 `ReportContentNotFound`。下架措施沿用案件指向的 snapshot，另加 `MEASURE` preservation hold。
+
+## 3. 處理案件（DecideCase）
+
+- 輸入：案件、管理員看到的版本、決定。`NO_VIOLATION` 不帶其他欄位；`VIOLATION` 帶認定類別、處置種類與給作者的理由（必填、最多 500 字）。
+- 處置種類與對象：`HIDE` 對留言、討論區留言、評價與聊天訊息（作者必須是買家：評價作者永遠是買家，聊天訊息的寄件方取自快照，店家寄的回 FailedPrecondition）；`WARN` 與 `BAN` 對留言、討論區留言、評價、聊天訊息與買家（作者必須是買家）；`TAKEDOWN` 對貼文、留言、討論區留言、聊天訊息與評價回覆（作者必須是店家；聊天訊息的寄件方取自快照，評價回覆的店家是評價所屬店家）。聊天訊息與評價回覆的下架措施建立時，im、review 的同 transaction 訂閱者鎖內容列並核對歸屬（不符回 `TakedownContentError`、措施回滾），可見性由讀取述詞 join `seller.pub_content_takedowns()`，不建複本；下架的訊息與 HIDE 一樣是墓碑，回覆下架只遮回覆（店家自己的視圖也遮）、評價照常。買家分支的類別限於 `CommunityAssessable()`，店家分支限於 `Assessable()`。
+- 內容已被刪除時：`HIDE` 視為成功（隱藏的目的已達成）、不呼叫擁有者、不寫隱藏紀錄，案件照常結案（評價被刪帳清除、擁有者回 NotFound 也一樣）；`TAKEDOWN` 用快照凍結的店家驗證歸屬並建立措施；`WARN` 與 `BAN` 針對作者，作者取自案件快照裡凍結的作者，不因作者刪掉內容而躲過。評價與聊天訊息的作者一律取快照凍結的作者，不回頭問擁有者。
+- 評價與聊天訊息的隱藏與還原不取擁有者的守門（`LockActive`、`LockNotClosed`、`LockNotRetired`）：守門擋的是停用身分產生新資料，處分不產生；取了反而讓已停用作者的處分失敗。
+- 買家分支：留言與討論區留言的 `HIDE`、全部對象的 `WARN` 呼叫 social（來源參照 `moderation:case:<案件 ID>`）；評價的 `HIDE` 呼叫 `review.Hide`、聊天訊息的 `HIDE` 呼叫 `im.Hide`（同一個來源參照）；`BAN` 先經 buyer 把買家轉成帳號再呼叫 `accountsuspension.Suspend`，有店的帳號回 `ACCOUNT_HAS_STORE`。
+- 店家分支：管理員指定店家，必須與 social 回報的作者店家與所屬店家一致，才呼叫 seller `CreateMeasureInTx` 建立內容下架措施（認定引用案件最早的 20 筆檢舉，`finding_moderation_reports`；備註寫真正的檢舉數）。
+- 全部在一個 transaction：處置之後最後才寫案件的決定；結案 UPDATE 以 `(id, version, closed_at IS NULL)` 轉移，0 列回 VersionConflict 並回滾處置；管理員讀到版本之後有新檢舉掛進來，版本已加一，結案就衝突，所以處置（含內容下架的來源檢舉）一定基於管理員看過的檢舉集合。案件已結案、不存在、內容已不存在各有明確的錯誤。
+- 案件結案是終態：不重開、不改判；HIDE 的更正是 §3.1 的撤銷，其他處置的更正在擁有處分的模組做。處置頁在讀取時查措施現況（seller API），不訂閱 `MeasureRevoked`。
+
+### 3.1 撤銷隱藏（ReverseHide）
+
+- 輸入：案件、管理員（`adminaudit.Actor`）、原因（1 到 500 字）。只對已結案、處置是 `HIDE`、還沒撤銷的案件：進行中、`WARN`／`BAN`／`TAKEDOWN`、不違規、已撤銷過都是 FailedPrecondition；不存在是 NotFound。
+- 案件維持結案、決定不改；`cases.reversed_at`、`reversed_by_admin_id`、`reverse_reason` 三欄同有同無（CHECK 只允許 HIDE 案件、撤銷不早於結案）。
+- 同一個 transaction：先讀案件（不鎖）、呼叫擁有內容的模組 `Restore`（review、im、social；帶來源參照 `moderation:case:<案件 id>`，只還原來源相同的未還原隱藏：沒有未還原的隱藏、或未還原的隱藏是別的案件造成的（`Hide` 冪等，後到的案件沿用先到那一筆）都回該模組的 FailedPrecondition、什麼都不寫；內容已被清除或刪除（擁有者回 NotFound）時視為成功，同 `Hide`，撤銷仍照常記下）、最後寫案件的撤銷欄位與 `adminaudit.Record`。鎖序 review／im／social → moderation，同 `Decide`。
+- 沿用別案隱藏的案件不能撤銷：HIDE 若沿用了別的案件已造成的隱藏（`Hide` 冪等），該案件的 ReverseHide 回 FailedPrecondition；只有造成這筆隱藏的案件能撤銷它，要還原需撤銷那個案件。稽核 detail 的 `restored` 記擁有者是否真的還原（內容已清除為 false）。
+- 對外：`ModerationAdminService.ReverseHide`，權限 `ModerationCasesReverse`（`moderation.cases.reverse`；一支方法一個權限，不與 `DecideCase` 共用），宣告 `audited`。
+
+## 4. 檢舉結果的推導
+
+檢舉不存結果：`Case` 回傳的每筆檢舉的結果由所屬案件的決定推導：案件進行中不設值（契約的 `outcome` 是 optional，`REPORT_OUTCOME_PENDING` 已刪並保留號碼與名稱），`VIOLATION` 與 `NO_VIOLATION` 照案件。不沿用 seller 的逐筆 outcome。
+
+## 5. 快照保留期
+
+`platform/preservation` 擁有跨模組的 holder holds。開案時的 `REPORT_CASE` hold 在結案 transaction 設為結案時間加保存理由表中適用的最晚 `APPEAL` 期限；措施引用同一快照時另有 `MEASURE` hold，撤銷或店家退場只更新該措施的 hold。seller 的 StoreRetired 路徑不能縮短仍開啟案件的 hold。moderation 每日清除檢舉說明與冪等紀錄；案件與檢舉列保留。
+
+owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 active preservation hold 的 snapshot，並對其 SECURE 副本呼叫 `MarkDeleted`。沒有 grace：最後一個 preservation hold 到期或釋放後，快照立即可刪。作者刪除、買家 PII 清除與社群／聊天店家退場 purge 也跳過 active-held 快照；social 與 im 的 `StoreRetired` 訂閱仍用來排內容 purge，與 evidence hold lifecycle 分開。
+
+檢舉人刪帳（買家的 `BuyerDeletionRequested`、`BuyerDeleted`，同 transaction 的訂閱者，含同一帳號的歷史身分）：清掉他全部檢舉的說明與 `reporter_daily_counts` 的列；檢舉列與 `reporter_buyer_id`（假名鍵）留著（A7-D21）。
+
+鎖順序：送出先做不鎖的 quota 預檢，再取得 owner 列鎖與凍結快照，最後才鎖 moderation case 並重查、增加 quota；超額回滾整筆交易。跨模組列依 backend 全域底層到上層的順序取得，並列出 FK 隱含鎖的影響（backend/AGENTS.md 規則 4）。結案先關閉案件列，再發布結案與稽核事件，`SetUntil` 最後更新 preservation holder。刪帳訂閱者在 accountdeletion 鎖完買家與店家之後才鎖 `reports`、`reporter_daily_counts`。
+
+## 6. 終態與觸發
+
+| 現在的做法 | 終態 | 觸發 |
+|---|---|---|
+| 一次處理只有一種處置 | 同一案件組合多種處置 | 產品要求同時隱藏與警告 |
+| 濫用檢舉人不逐筆標記 | 依 `NO_VIOLATION` 比例或「明顯無根據」的決定值限制檢舉人 | 營運回報濫用檢舉 |
+
+## 7. 後台待辦（pub_review_items）
+
+- `moderation.pub_review_items(at)` 一列是一個進行中案件（`cases.closed_at IS NULL`，與部分索引 `cases_open_by_time` 同一個判定式，和 `decision IS NULL` 等價，由 `cases_closed_together_check` 保證；A7-D14 一案一列）。沒有排序，reviewqueue 排序與分頁。
+- 欄位：`kind` 固定 `MODERATION_CASE`；`item_id` 與 `case_id` 是案件 ID（`item_id` 是它的文字）；`start_at`、`due_at`。
+- 期限（上線前的起始值）：從開案時間 `opened_at`（首筆檢舉的提交時間，`SubmitReport` 開案時寫入）起 72 小時，開始（轉黃）是期限前 24 小時，起始值取自 seller 非食安通報的分案期限，是 moderation 自己的值，沒有即時連動；社群類別沒有食安，不用 4 小時那一檔。時長只寫在 `db/objects.sql` 的 `review_moderation_case(at)`；`at` 由呼叫方傳入，不用 `now()`，期限與 `at` 無關。
+- 守門：`reviewqueue` 的 `TestModerationCasesAreInTheQueueExactlyWhenOpen`（每種領域狀態進不進待辦）、`TestCrossSourceKeysetPagingWithModeration`；`internal/app` 的 `TestPubContractsMatchMigrations` 比對 `pub.sql`。
+
+## 8. 我的檢舉的合併清單（`ListMyReports`，組裝在 `internal/httpapi/moderation`）
+
+- 呼叫者的全部檢舉（社群與店家）是一支清單，模組之間不互相依賴，所以合併不在任何模組：`httpapi/moderation` 的 `App.ListMyReports` 呼叫 moderation 的 `MyReports` 與 seller 的 `BuyerReports`（買家一律取自 session 的買家身分，只讀自己的），在 handler 內合併。店家檢舉的單筆讀取與補充在 `hawkr.seller.v1alpha1.SellerReportAppService`（`GetMyReport`、`AddReportSupplement`），不經這裡。
+- 排序：`(create_time 新到舊、社群在前、id 新到舊)`，三個鍵都相同的兩筆順序固定（`mergedReport.before`）。
+- 分頁：每頁兩邊各取 `size` 筆（模組以多取一筆判斷還有沒有下一頁，`Next` 非 nil 就是還有），合併後取前 `size` 筆。`page_size` 預設 20、上限取兩個來源上限的較小者。
+- 游標（`myReportsCursor`）是不透明 token，記兩個來源各自的下一頁位置與各自是否已取完（`CommunityDone`、`StoreDone`）：每個來源的游標只推進到「已輸出的最後一筆」，本頁取到但沒輸出的留給下一頁；來源只有在 `Next == nil` 而且取到的每一筆都已輸出時才算取完，取完的來源之後不再讀。token 綁 procedure 名稱與買家（`rpc.PageScope`），偽造的 token 回 invalid_argument。
+- 項目形狀：`MyReportItem` 是共用欄位（`id`、`category`、`description`、`create_time`、`resolve_time`）加 `oneof subject { community, store }`。社群的結果由案件的決定推導（§4），`resolve_time` 是案件結案時間；店家的 `store` 是完整的 `StoreReport`（結果與 `resolution_note` 是 seller 的），共用欄位由它複製而來，所以對店家檢舉在線上出現兩次（`step10f-3-design.md` H1b 接受的代價，盤點見 seller `CARRYOVER.md` 的 10f-1 段）。
+- 守門：`merge_test.go` 的 `TestListMyReportsInterleavesBothSourcesByTimeAcrossPages`、`TestListMyReportsOrdersTiesCommunityFirstThenIDDescending`、`TestListMyReportsOneSourceExhaustedStopsBeingRead`、`TestListMyReportsTailCrossingThePageBoundaryKeepsTheUnemittedSideCursor`、`TestListMyReportsRejectsForgedCursors`；`my_reports_integration_test.go` 的 `TestListMyReportsMergesTheRealModulesInterleavedOwnerOnly`。

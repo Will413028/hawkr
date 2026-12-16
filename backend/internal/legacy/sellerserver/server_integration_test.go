@@ -14,19 +14,21 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 
 	"connectrpc.com/connect"
 	"github.com/riverqueue/river"
 
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/agent"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	pu "github.com/Will413028/hawkr/backend/internal/platform/payuni"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -48,7 +50,6 @@ type noOrders struct{}
 
 func (noOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
 
-// noRegistry 是登記資料來源的替身：這個測試不送公司型申請，來源不會被呼叫。
 type noRegistry struct{}
 
 func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
@@ -57,17 +58,8 @@ func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, erro
 
 type noProducts struct{}
 
-func (noProducts) StoreIDs(context.Context, []int64) (map[int64]int64, error) {
-	return map[int64]int64{}, nil
-}
-
-// approvingPayUni 對綁定、同步與查詢都回成功，狀態是核准。
-type approvingPayUni struct{}
-
-func (approvingPayUni) BindMerchant(context.Context, pu.BindMerchantRequest) error     { return nil }
-func (approvingPayUni) UpdateMerchant(context.Context, pu.UpdateMerchantRequest) error { return nil }
-func (approvingPayUni) MerchantStatus(_ context.Context, merID string) (pu.MerchantStatus, error) {
-	return pu.MerchantStatus{MerID: merID, MerStatus: "1", MemberStatus: "1"}, nil
+func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
+	return map[uuid.UUID]int64{}, nil
 }
 
 type fakeRatings struct {
@@ -95,19 +87,6 @@ func (f fakeFollowers) SubscriberCounts(_ context.Context, ids []int64) (map[int
 	return out, nil
 }
 
-// noInvites 是不使用邀請方法的測試用的 Invites。
-type noInvites struct{}
-
-func (noInvites) EnsureInvite(context.Context, agent.EnsureInviteInput) (agent.IssuedInvite, error) {
-	return agent.IssuedInvite{}, errors.New("noInvites")
-}
-
-func (noInvites) MarkInviteDelivered(context.Context, uuid.UUID, string) error {
-	return errors.New("noInvites")
-}
-
-// slowRatings 永遠不回答，直到 ctx 結束；記下它收到的 ctx 有沒有期限、是不是因期限到了才結束。
-// 斷言看這兩個事實，不看牆鐘：「評分有自己的期限」是行為，經過幾毫秒取決於機器。
 type slowRatings struct{ seen *ratingCall }
 
 type ratingCall struct {
@@ -130,26 +109,38 @@ func (c *ratingCall) check(t *testing.T, what string) {
 	}
 }
 
-func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
+func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}))
+	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		migrate.Module{Name: "payment", Dir: payment.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}))
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{DB: d, Events: bus, Now: func() time.Time { return now }, Logger: log})
 	fake := media.NewFake()
-	fake.Key = func(refType, token string) string { return refType + "/" + token }
-	keys, mac := sealtest.Keys(t)
-	m := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: noJobs{}, Identity: id, Media: fake, Orders: noOrders{}, KYCKeys: keys, KYCMAC: mac,
-		PayUni: approvingPayUni{}, ProductStores: noProducts{}, Registry: noRegistry{}, StorefrontBaseURL: "https://store.example.invalid",
+	mac := sealtest.MAC(t)
+	provider := payment.NewFake()
+	provider.AutoActive = true
+	var m *seller.Module
+	clock := func() time.Time { return now }
+	payments := payment.New(payment.Deps{
+		DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: noJobs{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: noJobs{}, Now: clock, Logger: log}), Provider: provider,
+		Owners: ownerFunc(func(ctx context.Context, storeID int64) (bool, error) {
+			s, err := m.Store(ctx, storeID)
+			return err == nil && s.Status != seller.Closed, err
+		}), Now: clock, Logger: log,
+	})
+	m = seller.New(seller.Deps{
+		DB: d, Events: bus, Jobs: noJobs{}, Identity: id, Media: fake, Orders: noOrders{}, KYCMAC: mac,
+		Payment: payments, ProductStores: noProducts{}, Registry: noRegistry{},
 		Now: func() time.Time { return now }, Logger: log,
 	})
+	events.Subscribe(bus, m.OnPayoutAccountChanged)
 	account := func() int64 {
 		var accountID int64
-		for range 3 { // account_id 與 store_id 不同值，互換 ID 的缺陷才藏不住
-			if err := d.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&accountID); err != nil {
+		for range 3 {
+			if err := d.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (self_entered_email) VALUES ('seller@example.com') RETURNING id").Scan(&accountID); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -173,46 +164,47 @@ func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
 		must(err)
 		return accountID, s
 	}
-	exposable := func(name, idCard, bank string) (int64, seller.Store) {
+	exposable := func(name string) (int64, seller.Store) {
 		accountID, s := open(name)
 		str := func(v string) *string { return &v }
 		kind := seller.KYCIndividual
 		draft, err := m.SaveKYCDraft(ctx, seller.KYCDraftInput{
-			AccountID: accountID, SellerType: &kind, RealName: str("王小明"), BirthDate: str("1990-05-06"), IDCardNo: str(idCard),
-			EnglishName: str("Wang Farm"), BankName: str("臺灣銀行"), BankCode: str("004"), BankAccount: str(bank),
-			ProductType: str("蔬果"),
-			IDCardFront: &seller.KYCDocumentRef{StagedToken: "front"}, IDCardBack: &seller.KYCDocumentRef{StagedToken: "back"}, BankBook: &seller.KYCDocumentRef{StagedToken: "book"},
+			AccountID: accountID, SellerType: &kind, ProductType: str("蔬果"),
 		})
 		must(err)
 		sub, err := m.SubmitKYC(ctx, seller.SubmitKYCInput{AcceptedAgreements: seller.CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: draft.Version})
 		must(err)
 		_, err = m.ApproveKYC(ctx, seller.ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9})
 		must(err)
-		_, err = m.SyncPayUni(ctx, s.StoreID, false)
+		must(payments.EnsureAccount(ctx, s.StoreID, false))
+		_, err = payments.SyncAccount(ctx, s.StoreID)
 		must(err)
-		must(m.PollPayUni(ctx, s.StoreID, seller.PayUniSourcePoll))
 		cur, err := m.Store(ctx, s.StoreID)
 		must(err)
 		s, err = m.UpdateProfile(ctx, seller.UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: "logo", UploaderID: accountID})
 		must(err)
+		_, err = m.StampFirstExposed(ctx)
+		must(err)
 		return accountID, s
 	}
 
-	exposedAccount, exposed := exposable("範例小農", "A123456789", "012345678901")
+	exposedAccount, exposed := exposable("範例小農")
 	_, pending := open("剛開店")
-	suspendedAccount, suspended := exposable("被停權", "F131104093", "012345678902")
+	suspendedAccount, suspended := exposable("被停權")
 	review := now.Add(7 * 24 * time.Hour)
-	riskSuspend := func(storeID int64, ground seller.RiskGround) {
+	riskSuspend := func(storeID int64, ground seller.RiskGround) seller.Measure {
 		t.Helper()
-		if _, err := m.CreateMeasure(ctx, seller.CreateMeasureInput{
+		created, err := m.CreateMeasure(ctx, seller.CreateMeasureInput{
 			AdminID: 7, StoreID: storeID, Kind: seller.MeasureSuspension, StatementToSeller: "風險", Note: "內部紀錄", ReviewBy: &review,
 			Risk: &seller.RiskBasis{Ground: ground},
-		}); err != nil {
+		})
+		if err != nil {
 			t.Fatal(err)
 		}
+		return created.Measure
 	}
 	riskSuspend(suspended.StoreID, seller.RiskFulfillment)
-	_, deleting := exposable("等待刪除", "H200000000", "012345678904")
+	_, deleting := exposable("等待刪除")
 	if err := d.InTx(ctx, func(ctx context.Context) error { return m.BeginDeletion(ctx, deleting.StoreID) }); err != nil {
 		t.Fatal(err)
 	}
@@ -225,18 +217,30 @@ func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// 處分記在舊 stint、帳號目前的 stint 繼承停權：Apply 在停權中會拒絕，直接寫一個新 stint。
-	inheritedAccount, inheritedOld := exposable("舊店", "F222222222", "012345678905")
-	riskSuspend(inheritedOld.StoreID, seller.RiskSecurity)
+	inheritedAccount, inheritedOld := exposable("舊店")
+	inheritedMeasure := riskSuspend(inheritedOld.StoreID, seller.RiskSecurity)
 	if _, err := m.CloseCurrent(ctx, inheritedAccount); err != nil {
 		t.Fatal(err)
 	}
-	var inheritedNew int64
-	if err := d.Conn(ctx).QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES ($1, $2, '新店', $3, $3) RETURNING store_id`,
-		inheritedOld.StoreCode+1, inheritedAccount, now).Scan(&inheritedNew); err != nil {
+	_, err := m.Apply(ctx, seller.ApplyInput{
+		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: inheritedAccount, StoreName: "新店", ContactPhone: "0912345678", TownCode: "63000050", AddressDetail: "測試路二號",
+	})
+	var openingErr *apperr.Error
+	if !errors.As(err, &openingErr) || openingErr.Kind() != apperr.KindFailedPrecondition || openingErr.Reason != apperr.ReasonStoreOpeningSuspended {
+		t.Fatalf("apply during suspension: %v", err)
+	}
+	now = now.Add(time.Second)
+	if _, err := m.EndMeasure(ctx, seller.EndMeasureInput{AdminID: 7, MeasureID: inheritedMeasure.ID, ExpectedVersion: inheritedMeasure.Version}); err != nil {
 		t.Fatal(err)
 	}
-	_, governance := exposable("違規停權", "J223456789", "012345678906")
+	inherited, err := m.Apply(ctx, seller.ApplyInput{
+		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: inheritedAccount, StoreName: "新店", ContactPhone: "0912345678", TownCode: "63000050", AddressDetail: "測試路二號",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inheritedNew := inherited.StoreID
+	_, governance := exposable("違規停權")
 	ends := now.Add(30 * 24 * time.Hour)
 	if _, err := m.CreateMeasure(ctx, seller.CreateMeasureInput{
 		AdminID: 7, StoreID: governance.StoreID, Kind: seller.MeasureSuspension, StatementToSeller: "商品頁宣稱有機但沒有認證", Note: "內部紀錄", EndsAt: &ends,
@@ -244,17 +248,16 @@ func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	closedAccount, closed := exposable("已關店", "V223456789", "012345678903")
+	closedAccount, closed := exposable("已關店")
 	if _, err := m.CloseCurrent(ctx, closedAccount); err != nil {
 		t.Fatal(err)
 	}
-	// 同一個帳號關店後再開的新 stint：歷史與目前的 store_id 都要列出。
 	reopened, err := m.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: closedAccount, StoreName: "重新入駐", ContactPhone: "0912345678", TownCode: "63000050", AddressDetail: "測試路二號"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	s := New(m, fakeRatings{stats: map[int64]RatingStats{exposed.StoreID: {Count: 3, Average: 4.7727272727}}}, fakeFollowers{counts: map[int64]int64{exposed.StoreID: 5}}, noInvites{}, log)
+	s := New(m, fakeRatings{stats: map[int64]RatingStats{exposed.StoreID: {Count: 3, Average: 4.7727272727}}}, fakeFollowers{counts: map[int64]int64{exposed.StoreID: 5}}, log)
 	sid := func(v int64) string { return strconv.FormatInt(v, 10) }
 
 	t.Run("GetSeller", func(t *testing.T) {
@@ -268,38 +271,33 @@ func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
 		if e != nil || byAccount.Msg.GetData().GetStoreId() != sid(exposed.StoreID) {
 			t.Fatalf("%v %v", byAccount, e)
 		}
-		// 風險停權（舊的管理員停權）：lifecycle 與原因碼
 		r, e = s.GetSeller(ctx, connect.NewRequest(&pb.GetSellerRequest{StoreId: suspended.StoreID}))
 		if e != nil || r.Msg.GetData().GetLifecycleStatus() != "suspended" || r.Msg.GetData().GetSuspensionReasonCode() != "9603" {
 			t.Fatalf("%v %v", r, e)
 		}
-		// 已關閉：舊 server 的查詢濾掉 deleted_at，store_id 路徑是 404
 		r, e = s.GetSeller(ctx, connect.NewRequest(&pb.GetSellerRequest{StoreId: closed.StoreID}))
 		if e != nil || r.Msg.GetCode() != 404 || r.Msg.GetData() != nil {
 			t.Fatalf("%v %v", r, e)
 		}
-		// 沒有目前店家的帳號，與不是正數的 account_id（舊 server 一樣是 9233）
 		for _, accountID := range []int64{999999, 0, -1} {
 			r, e = s.GetSeller(ctx, connect.NewRequest(&pb.GetSellerRequest{AccountId: accountID}))
 			if e != nil || r.Msg.GetCode() != 9233 {
 				t.Fatalf("%d: %v %v", accountID, r, e)
 			}
 		}
-		// 等待刪除：不是 active，也不是已關閉
 		r, e = s.GetSeller(ctx, connect.NewRequest(&pb.GetSellerRequest{StoreId: deleting.StoreID}))
 		if e != nil || r.Msg.GetCode() != 0 || r.Msg.GetData().GetLifecycleStatus() != "pending_deletion" {
 			t.Fatalf("%v %v", r, e)
 		}
-		// 繼承的停權：lifecycle 是 suspended 時原因碼一定有（措施記在舊 stint）
 		r, e = s.GetSeller(ctx, connect.NewRequest(&pb.GetSellerRequest{StoreId: inheritedNew}))
-		if e != nil || r.Msg.GetData().GetLifecycleStatus() != "suspended" || r.Msg.GetData().GetSuspensionReasonCode() != "9603" {
+		if e != nil || r.Msg.GetData().GetLifecycleStatus() != "active" || r.Msg.GetData().GetSuspensionReasonCode() != "" {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
 	t.Run("GetSeller rating 是 best-effort", func(t *testing.T) {
 		slowSeen := &ratingCall{}
 		for name, ratings := range map[string]Ratings{"失敗": fakeRatings{err: errors.New("review down")}, "逾時": slowRatings{seen: slowSeen}} {
-			r, e := New(m, ratings, fakeFollowers{}, noInvites{}, log).GetSeller(ctx, connect.NewRequest(&pb.GetSellerRequest{StoreId: exposed.StoreID}))
+			r, e := New(m, ratings, fakeFollowers{}, log).GetSeller(ctx, connect.NewRequest(&pb.GetSellerRequest{StoreId: exposed.StoreID}))
 			if e != nil || r.Msg.GetCode() != 0 || r.Msg.GetData().GetStoreId() != sid(exposed.StoreID) || r.Msg.GetData().GetRating() != 0 {
 				t.Fatalf("%s：%v %v", name, r, e)
 			}
@@ -312,15 +310,13 @@ func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
 			r.Msg.GetData()[1].GetStoreId() != sid(exposed.StoreID) || r.Msg.GetData()[1].GetStoreCode() != sid(exposed.StoreCode) {
 			t.Fatalf("%v %v", r, e)
 		}
-		// 批次不讀評價（呼叫方不讀 rating）：即使 review 有資料也不填，也不呼叫它。
 		if r.Msg.GetData()[1].GetRating() != 0 {
 			t.Fatalf("rating=%v", r.Msg.GetData()[1].GetRating())
 		}
-		failing, e := New(m, fakeRatings{err: errors.New("review down")}, fakeFollowers{}, noInvites{}, log).GetSellerBatch(ctx, connect.NewRequest(&pb.GetSellerBatchRequest{StoreIds: []int64{exposed.StoreID}}))
+		failing, e := New(m, fakeRatings{err: errors.New("review down")}, fakeFollowers{}, log).GetSellerBatch(ctx, connect.NewRequest(&pb.GetSellerBatchRequest{StoreIds: []int64{exposed.StoreID}}))
 		if e != nil || len(failing.Msg.GetData()) != 1 {
 			t.Fatalf("%v %v", failing, e)
 		}
-		// 不是正數的 ID 當成不存在，不是輸入錯誤。
 		if r, e := s.GetSellerBatch(ctx, connect.NewRequest(&pb.GetSellerBatchRequest{StoreIds: []int64{0, -5, exposed.StoreID}})); e != nil || r.Msg.GetCode() != 0 || len(r.Msg.GetData()) != 1 {
 			t.Fatalf("%v %v", r, e)
 		}
@@ -340,7 +336,7 @@ func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
 			}
 		}
 		e1 := r.Msg.GetSellers()[exposed.StoreID]
-		if e1.GetPayuniMerId() != seller.FormatPayUniMerID(exposed.StoreCode) || e1.GetZipCode() != "100" || e1.GetAccountId() != exposedAccount || e1.GetSellerName() != "範例小農" {
+		if e1.GetPayuniMerId() != "" || e1.GetZipCode() != "100" || e1.GetAccountId() != exposedAccount || e1.GetSellerName() != "範例小農" {
 			t.Fatalf("%v", e1)
 		}
 	})
@@ -349,59 +345,38 @@ func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
 		if e != nil || r.Msg.GetPrincipals()[exposed.StoreID] != exposedAccount || len(r.Msg.GetPrincipals()) != 1 || !slices.Equal(r.Msg.GetUnresolvedIds(), []int64{closed.StoreID, 999999}) {
 			t.Fatalf("%v %v", r, e)
 		}
-		// 已關閉的 stint 是 unresolved：舊契約的「沒有存活的店家列」，舊 server 關店等於軟刪除。unresolved 的 ID 只在 unresolved_ids，
-		// 不在 principals 裡（單體的 store_id 與 account_id 是兩個序列，原樣回吐一定是錯的 account_id）。
 		for _, id := range []int64{closed.StoreID, 999999} {
 			if v, ok := r.Msg.GetPrincipals()[id]; ok {
 				t.Fatalf("unresolved id %d 出現在 principals：%d", id, v)
 			}
 		}
-		// 隨帳號刪除而關閉的 stint 也一樣，media 的擁有權比對與通知都依這個前提。
 		r, e = s.ResolvePrincipals(ctx, connect.NewRequest(&pb.ResolvePrincipalsRequest{Ids: []int64{deleted.StoreID, 0}}))
 		if e != nil || !slices.Equal(r.Msg.GetUnresolvedIds(), []int64{deleted.StoreID, 0}) || len(r.Msg.GetPrincipals()) != 0 {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
-	t.Run("GetSellerShippingProfile", func(t *testing.T) {
-		r, e := s.GetSellerShippingProfile(ctx, connect.NewRequest(&pb.GetSellerShippingProfileRequest{StoreId: exposed.StoreID}))
-		d := r.Msg.GetData()
-		if e != nil || d.GetContactEmail() != "owner@example.com" || d.GetZipCode() != "100" || d.GetMerId() != seller.FormatPayUniMerID(exposed.StoreCode) || d.GetSenderPhone() != "0912345678" {
-			t.Fatalf("%v %v", r, e)
-		}
-		// 已關閉的店找不到（舊 server 的 store_id 路徑濾掉 deleted_at）。
-		r, e = s.GetSellerShippingProfile(ctx, connect.NewRequest(&pb.GetSellerShippingProfileRequest{StoreId: closed.StoreID}))
-		if e != nil || r.Msg.GetCode() != 404 || r.Msg.GetData() != nil {
-			t.Fatalf("closed: %v %v", r, e)
-		}
-		// 沒有 KYC 申請的店也給店家的客服信箱（email 不經 KYC）。
-		r, e = s.GetSellerShippingProfile(ctx, connect.NewRequest(&pb.GetSellerShippingProfileRequest{StoreId: pending.StoreID}))
-		if e != nil || r.Msg.GetCode() != 0 || r.Msg.GetData().GetContactEmail() != "owner@example.com" {
-			t.Fatalf("%v %v", r, e)
-		}
-		// 商店電話是選填：沒有填電話的店仍回資料，contact_email 照給，不回 428。
-		noPhone, err := m.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: account(), StoreName: "沒填電話", TownCode: "63000050", AddressDetail: "測試路三號"})
-		must(err)
-		email := "nophone@example.com"
-		_, err = m.UpdateProfile(ctx, seller.UpdateProfileInput{StoreID: noPhone.StoreID, ExpectedVersion: noPhone.Version, SupportEmail: &email})
-		must(err)
-		r, e = s.GetSellerShippingProfile(ctx, connect.NewRequest(&pb.GetSellerShippingProfileRequest{StoreId: noPhone.StoreID}))
-		if e != nil || r.Msg.GetCode() != 0 || r.Msg.GetData().GetContactEmail() != email || r.Msg.GetData().GetSenderPhone() != "" || r.Msg.GetData().GetZipCode() != "100" {
-			t.Fatalf("no phone: %v %v", r, e)
-		}
-	})
 	t.Run("MatchCertificateHolder", func(t *testing.T) {
-		r, e := s.MatchCertificateHolder(ctx, connect.NewRequest(&pb.MatchCertificateHolderRequest{StoreId: exposed.StoreID, HolderName: " 王 小明 "}))
-		if e != nil || !r.Msg.GetMatched() || r.Msg.GetMatchedField() != "REAL_NAME" || !r.Msg.GetHasReference() {
+		companyName, taxID, companyKind := "範例小農有限公司", "33330333", seller.KYCCompany
+		companyAccount, company := open("公司店")
+		companyDraft, err := m.SaveKYCDraft(ctx, seller.KYCDraftInput{AccountID: companyAccount, SellerType: &companyKind, CompanyName: &companyName, TaxID: &taxID})
+		must(err)
+		companySub, err := m.SubmitKYC(ctx, seller.SubmitKYCInput{AcceptedAgreements: seller.CurrentKYCAcceptances(), AccountID: companyAccount, ExpectedVersion: companyDraft.Version})
+		must(err)
+		_, err = m.ApproveKYC(ctx, seller.ApproveKYCInput{ApplicationID: companySub.ID, ExpectedVersion: companySub.Version, AdminID: 9})
+		must(err)
+		r, e := s.MatchCertificateHolder(ctx, connect.NewRequest(&pb.MatchCertificateHolderRequest{StoreId: company.StoreID, HolderName: " 範例 小農有限公司 "}))
+		if e != nil || !r.Msg.GetMatched() || r.Msg.GetMatchedField() != "COMPANY_NAME" || !r.Msg.GetHasReference() {
 			t.Fatalf("%v %v", r, e)
 		}
-		r, e = s.MatchCertificateHolder(ctx, connect.NewRequest(&pb.MatchCertificateHolderRequest{StoreId: exposed.StoreID, HolderName: "別人有限公司"}))
+		r, e = s.MatchCertificateHolder(ctx, connect.NewRequest(&pb.MatchCertificateHolderRequest{StoreId: company.StoreID, HolderName: "別人有限公司"}))
 		if e != nil || r.Msg.GetMatched() || r.Msg.GetMatchedField() != "NONE" || !r.Msg.GetHasReference() {
 			t.Fatalf("%v %v", r, e)
 		}
-		// 沒有核准的申請：沒有基準。
-		r, e = s.MatchCertificateHolder(ctx, connect.NewRequest(&pb.MatchCertificateHolderRequest{StoreId: pending.StoreID, HolderName: "王小明"}))
-		if e != nil || r.Msg.GetMatched() || r.Msg.GetHasReference() {
-			t.Fatalf("%v %v", r, e)
+		for name, id := range map[string]int64{"個人賣家": exposed.StoreID, "沒有申請": pending.StoreID} {
+			r, e = s.MatchCertificateHolder(ctx, connect.NewRequest(&pb.MatchCertificateHolderRequest{StoreId: id, HolderName: "王小明"}))
+			if e != nil || r.Msg.GetMatched() || r.Msg.GetHasReference() {
+				t.Fatalf("%s：%v %v", name, r, e)
+			}
 		}
 	})
 	t.Run("ListPublicStoreIDsByCity", func(t *testing.T) {
@@ -431,7 +406,6 @@ func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
 		}
 	})
 	t.Run("GetSeller 認定停權", func(t *testing.T) {
-		// 與舊 handler 一致：只依據認定的停權是 suspended_governance，沒有原因碼（9601 到 9603 只屬於管理員停權）。
 		r, e := s.GetSeller(ctx, connect.NewRequest(&pb.GetSellerRequest{StoreId: governance.StoreID}))
 		if e != nil || r.Msg.GetCode() != 0 || r.Msg.GetData().GetLifecycleStatus() != "suspended_governance" || r.Msg.GetData().GetSuspensionReasonCode() != "" {
 			t.Fatalf("%v %v", r, e)
@@ -449,21 +423,19 @@ func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
 		if e != nil || d.GetStoreId() != sid(exposed.StoreID) || d.GetRating() != 4.77 || d.GetReviewCount() != 3 || d.GetFollowers() != 5 {
 			t.Fatalf("%v %v", r, e)
 		}
-		// 逐欄降級：評價讀不到，粉絲數照填；粉絲數讀不到，評價照填。
-		noRatings := New(m, fakeRatings{err: errors.New("review down")}, fakeFollowers{counts: map[int64]int64{exposed.StoreID: 5}}, noInvites{}, log)
+		noRatings := New(m, fakeRatings{err: errors.New("review down")}, fakeFollowers{counts: map[int64]int64{exposed.StoreID: 5}}, log)
 		r, e = noRatings.GetSellerStats(ctx, connect.NewRequest(&pb.GetSellerStatsRequest{StoreId: exposed.StoreID}))
 		if e != nil || r.Msg.GetCode() != 0 || r.Msg.GetData().GetFollowers() != 5 || r.Msg.GetData().GetRating() != 0 || r.Msg.GetData().GetReviewCount() != 0 {
 			t.Fatalf("評價失敗：%v %v", r, e)
 		}
-		// 評價逾時（slowRatings 不回答，只有期限能結束它）：粉絲數照填，評價欄位留 0。
 		slowSeen := &ratingCall{}
-		slow := New(m, slowRatings{seen: slowSeen}, fakeFollowers{counts: map[int64]int64{exposed.StoreID: 5}}, noInvites{}, log)
+		slow := New(m, slowRatings{seen: slowSeen}, fakeFollowers{counts: map[int64]int64{exposed.StoreID: 5}}, log)
 		r, e = slow.GetSellerStats(ctx, connect.NewRequest(&pb.GetSellerStatsRequest{StoreId: exposed.StoreID}))
 		if e != nil || r.Msg.GetCode() != 0 || r.Msg.GetData().GetFollowers() != 5 || r.Msg.GetData().GetRating() != 0 || r.Msg.GetData().GetReviewCount() != 0 {
 			t.Fatalf("評價逾時：%v %v", r, e)
 		}
 		slowSeen.check(t, "GetSellerStats")
-		noFollowers := New(m, fakeRatings{stats: map[int64]RatingStats{exposed.StoreID: {Count: 3, Average: 4.5}}}, fakeFollowers{err: errors.New("buyer down")}, noInvites{}, log)
+		noFollowers := New(m, fakeRatings{stats: map[int64]RatingStats{exposed.StoreID: {Count: 3, Average: 4.5}}}, fakeFollowers{err: errors.New("buyer down")}, log)
 		r, e = noFollowers.GetSellerStats(ctx, connect.NewRequest(&pb.GetSellerStatsRequest{StoreId: exposed.StoreID}))
 		if e != nil || r.Msg.GetCode() != 0 || r.Msg.GetData().GetFollowers() != 0 || r.Msg.GetData().GetRating() != 4.5 || r.Msg.GetData().GetReviewCount() != 3 {
 			t.Fatalf("粉絲數失敗：%v %v", r, e)
@@ -496,7 +468,6 @@ func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
 		if e != nil || r.Msg.GetAccountId() != suspendedAccount {
 			t.Fatalf("%v %v", r, e)
 		}
-		// 隨帳號刪除的店照舊回帳號（發票通知要送給它）。
 		if r, e := s.ResolveSellerAccountID(ctx, connect.NewRequest(&pb.ResolveSellerAccountIDRequest{StoreId: deleted.StoreID})); e != nil || r.Msg.GetAccountId() != deletedAccount {
 			t.Fatalf("%v %v", r, e)
 		}
@@ -517,4 +488,14 @@ func TestEveryLegacySellerRPCReadsTheModule(t *testing.T) {
 			}
 		}
 	})
+}
+
+type ownerFunc func(ctx context.Context, storeID int64) (bool, error)
+
+func (f ownerFunc) OwnerActive(ctx context.Context, storeID int64) (bool, error) {
+	return f(ctx, storeID)
+}
+
+func (ownerFunc) OwnerContactEmail(context.Context, int64) (string, bool, error) {
+	return "owner@example.com", true, nil
 }

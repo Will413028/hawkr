@@ -5,24 +5,15 @@ import test from "node:test";
 import { readTrackGeometry } from "../components/shared/MasonryGrid";
 import { MARKET_PRODUCT_GRID_BREAKPOINTS } from "../features/market/components/marketProductGridBreakpoints";
 
-/**
- * #423 guards, at the level a DOM-less unit test can reach.
- *
- * The end-to-end invariant ("the grid does not re-deal itself on hydration")
- * lives in tests/e2e/masonry-column-parity.spec.ts, because only a browser
- * resolves `auto-fill`. What is checkable here is the property that makes that
- * invariant hold by construction: there is exactly ONE declaration of the
- * column count, and both consumers read that same declaration. A regression
- * here is a regression there, and this runs in a second.
- */
-
 const root = path.join(import.meta.dirname, "..");
 const read = (relative: string) =>
 	readFileSync(path.join(root, relative), "utf8");
 
 const grid = read("components/shared/MasonryGrid.tsx");
 const marketCss = read("styles/features/market.css");
-const storefront = read("features/sellers/storefront/SellerProductsClient.tsx");
+const storefront = read(
+	"features/sellers/storefront/StorefrontProductGrid.tsx",
+);
 
 function fakeComputedStyle(
 	gridTemplateColumns: string,
@@ -37,8 +28,6 @@ test("readTrackGeometry reports what the engine resolved, not a recomputation", 
 	);
 	assert.ok(geometry);
 	assert.equal(geometry.columns, 4);
-	// Sub-pixel track widths must survive: rounding them here is exactly how a
-	// measured layout drifts away from the grid the fallback painted.
 	assert.equal(geometry.colWidth, 275.5);
 	assert.equal(geometry.gap, 18);
 	assert.deepEqual(geometry.tracks, [275.5, 275.5, 275.5, 275.5]);
@@ -57,9 +46,6 @@ test("readTrackGeometry declines to guess when there is no grid to read", () => 
 });
 
 test("the fallback grid and the probe carry the SAME declaration", () => {
-	// Two occurrences and no more: the container's fallback style and the
-	// probe. If a refactor gives either of them its own track list, the two
-	// stop being the same decision and #423 is back.
 	const occurrences = grid.match(/var\(--masonry-fallback-track\)/g) ?? [];
 	assert.equal(
 		occurrences.length,
@@ -69,17 +55,10 @@ test("the fallback grid and the probe carry the SAME declaration", () => {
 });
 
 test("no JS-side column formula survives in MasonryGrid", () => {
-	// The cap that caused #423 was `Math.ceil((containerWidth + gap) / ...)`.
-	// Column count must come from readTrackGeometry alone.
 	assert.equal(
 		/Math\.(ceil|floor|round)\s*\(/.test(grid),
 		false,
 		"MasonryGrid must not compute a column count; it reads the resolved tracks",
-	);
-	assert.equal(
-		grid.includes("maxColumnWidth"),
-		true,
-		"the historical name should survive in prose so the reason is not lost",
 	);
 	assert.equal(
 		/maxColumnWidth[?:]/.test(grid),

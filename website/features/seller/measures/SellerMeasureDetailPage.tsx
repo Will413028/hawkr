@@ -8,10 +8,6 @@ import { useSellerMeasure } from "@/lib/hooks/useSellerMeasures";
 import MeasureCard from "./MeasureCard";
 import { MEASURES_PATH } from "./measureDisplay";
 
-/**
- * 單筆措施（`/seller/measures/[measureId]`）。停權公告頁的每張卡連到這裡；內容與列表的卡片相同，申覆與解除請求入口也相同
- * （各連到自己的獨立頁）。措施與申覆以帳號為範圍，不在賣家中心外框裡。
- */
 export default function SellerMeasureDetailPage({
 	measureId,
 }: {

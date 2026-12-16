@@ -7,14 +7,6 @@ interface SellerSpotlightCardProps {
 	className?: string;
 }
 
-/**
- * Pointer-following highlight adapted from React Bits' SpotlightCard pattern.
- * The card remains fully visible without JavaScript; this layer only adds a
- * quiet desktop hover accent.
- *
- * Source: https://github.com/DavidHDev/react-bits
- * License: MIT + Commons Clause
- */
 export default function SellerSpotlightCard({
 	children,
 	className,

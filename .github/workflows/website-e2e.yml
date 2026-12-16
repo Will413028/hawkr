@@ -1,31 +1,14 @@
 name: website e2e
 
-# website 的 Playwright e2e（tests/e2e 等，server 回應全由 page.route 攔截）與 Storybook 互動測試。
-# 本機不跑瀏覽器測試（AGENTS.local.md），這支是它們唯一的執行位置。
-# admin 沒有 Playwright 或瀏覽器測試（admin/package.json 沒有相關依賴與指令），所以沒有對應的 admin-e2e。
-#
-# 視覺基準（`*-snapshots/` 目錄）不在版控：
-# - 找不到任何基準時，以 --update-snapshots 跑並把產生的基準當 artifact 上傳，由人下載後 commit，此時不以缺基準判失敗。
-# - 有基準時才逐像素比對，失敗時上傳 playwright-report（含差異圖）。
-
 on:
   pull_request:
     paths:
       - 'website/**'
       - 'api/**'
-      # 共用的 TS 生成碼與 Connect 執行期（import 自 @hawkr/api）。
       - 'packages/hawkr-api-ts/**'
-      # 共用的鄉鎮市區代碼表與查詢（import 自 @hawkr/twaddr）。
       - 'packages/hawkr-twaddr-ts/**'
-      # 共用文案目錄（import 自 @hawkr/ui-text）。
       - 'packages/hawkr-ui-text-ts/**'
-      # website 的測試直接讀 gateway 的 AG-UI golden fixture。
       - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
-      # design:check 比對兩支 App 的 theme 與 web 的 token 契約。
-      - 'buyer-app/lib/core/theme/**'
-      - 'seller-app/lib/core/theme/**'
-      # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
-      # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'patches/**'
@@ -38,19 +21,10 @@ on:
     paths:
       - 'website/**'
       - 'api/**'
-      # 共用的 TS 生成碼與 Connect 執行期（import 自 @hawkr/api）。
       - 'packages/hawkr-api-ts/**'
-      # 共用的鄉鎮市區代碼表與查詢（import 自 @hawkr/twaddr）。
       - 'packages/hawkr-twaddr-ts/**'
-      # 共用文案目錄（import 自 @hawkr/ui-text）。
       - 'packages/hawkr-ui-text-ts/**'
-      # website 的測試直接讀 gateway 的 AG-UI golden fixture。
       - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
-      # design:check 比對兩支 App 的 theme 與 web 的 token 契約。
-      - 'buyer-app/lib/core/theme/**'
-      - 'seller-app/lib/core/theme/**'
-      # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
-      # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'patches/**'
@@ -72,74 +46,42 @@ defaults:
     working-directory: website
 
 env:
-  LEFTHOOK: '0'
-  # 不得連到任何真的主機：未被 page.route 攔截的 SSR 請求打到 loopback 的丟棄埠，漏掉的 mock 會失敗而不是連出去。
   API_BASE_URL: http://127.0.0.1:9/api/v1
-  # NEXT_PUBLIC_* 在 build 時被字面替換，要與 playwright.config.ts 的 webServer 同源（預設 port 3000）。
   NEXT_PUBLIC_API_BASE_URL: http://localhost:3000/api/v1
   PLAYWRIGHT_E2E_API_PROXY: '1'
   NEXT_PUBLIC_DEV_OVERLAYS: 'off'
   NEXT_PUBLIC_GOOGLE_CLIENT_ID: e2e-dummy-client-id.apps.googleusercontent.com
   WEB_PROCUREMENT_RFQ_PRICE_RANGE_V1: 'true'
   WEB_PROCUREMENT_RFQ_APPROVAL_V1: 'true'
-  # 媒體 origin（測試用假網域，不指向任何真的主機）：沒設時 buildImageUrl 不組網址，e2e 的圖片全部缺席，
-  # Storybook 的描述編輯器圖片區塊也會判定資料無效而跳過（fixture 的 msw 攔的就是這個網域）。
   NEXT_PUBLIC_MEDIA_BASE_URL: https://test-media.example.com
+  SWC_NATIVE_BINDING_CACHE: /tmp/swc-native-binding-cache
 
 jobs:
   e2e:
     name: Playwright e2e (${{ matrix.shard }}/8)
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: ubuntu-24.04
-    # 官方映像已含瀏覽器與系統相依套件，省掉每次 apt 安裝（實測在 runner 上會卡十幾分鐘）。
-    container: mcr.microsoft.com/playwright:v1.59.1-noble@sha256:b0ab6f3cb99aa7803adbc14d9027ec1785fc6e433b97e134e0f8fe61683b6b53
+    container: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
     timeout-minutes: 30
-    # 596 個測試在單一 worker 約需數小時：以 --shard 切成 8 份，每份是獨立 job（自己 build、自己的 server）。
-    # 測試之間沒有共用狀態（每個 test 一個 browser context，伺服器回應全由 page.route 攔截），可以任意切分。
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install
-      # 映像的版本要和 lockfile 的 @playwright/test 相同，否則找不到瀏覽器；升級時兩邊一起改。
       - name: 確認 Playwright 版本與映像一致
-        run: test "$(pnpm exec playwright --version)" = "Version 1.59.1"
-      # CI 的 webServer 是 `pnpm start`，吃這一步 build 出的產物。
+        run: test "$(pnpm exec playwright --version)" = "Version 1.65.2"
       - run: pnpm run build
-      - name: 偵測視覺基準
-        id: baseline
-        run: |
-          if [ -n "$(find tests -type d -name '*-snapshots' -print -quit)" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::找不到視覺基準，本次以 --update-snapshots 產生並上傳 artifact（website-visual-baseline-<shard>，八份合起來才是完整基準）"
-          fi
-      # @live 的 spec 會打外部服務，不跑。
-      - name: e2e（比對基準）
-        if: steps.baseline.outputs.present == 'true'
+      - name: e2e
         env:
           SHARD: ${{ matrix.shard }}
         run: pnpm run test:e2e:hermetic --shard="${SHARD}/8"
-      - name: e2e（產生基準）
-        if: steps.baseline.outputs.present != 'true'
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: pnpm run test:e2e:hermetic --update-snapshots --shard="${SHARD}/8"
-      - name: 上傳視覺基準
-        if: steps.baseline.outputs.present != 'true' && always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: website-visual-baseline-${{ matrix.shard }}
-          path: website/tests/**/*-snapshots/
-          if-no-files-found: ignore
-          retention-days: 30
       - name: 上傳 Playwright 報告
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: website-playwright-report-${{ matrix.shard }}
           path: |
@@ -148,17 +90,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  storybook:
-    name: Storybook 互動測試
+  component-browser:
+    name: 元件 browser 測試
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: ubuntu-24.04
-    container: mcr.microsoft.com/playwright:v1.59.1-noble@sha256:b0ab6f3cb99aa7803adbc14d9027ec1785fc6e433b97e134e0f8fe61683b6b53
+    container: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install
-      # 映像的版本要和 lockfile 的 @playwright/test 相同，否則找不到瀏覽器；升級時兩邊一起改。
       - name: 確認 Playwright 版本與映像一致
-        run: test "$(pnpm exec playwright --version)" = "Version 1.59.1"
-      - run: pnpm run storybook:test
+        run: test "$(pnpm exec playwright --version)" = "Version 1.65.2"
+      - run: pnpm run test:browser

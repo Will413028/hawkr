@@ -55,7 +55,6 @@ func TestModuleSentences(t *testing.T) {
 			t.Errorf("text_gen.go 缺 %q\n%s", want, src)
 		}
 	}
-	// 來源檔也被正規化。
 	files, err := m.SourceFiles()
 	if err != nil || len(files[moduleDir+"/zh-TW.json"]) == 0 || string(files[moduleDir+"/en.json"]) != "{}\n" {
 		t.Errorf("模組來源檔：%v %q", err, files[moduleDir+"/en.json"])
@@ -79,7 +78,6 @@ func TestModuleEnglishOverridesAndPlural(t *testing.T) {
 			t.Errorf("text_gen.go 缺 %q", want)
 		}
 	}
-	// 有 en 的句子標 en；en 缺字的句子即使請求 en，也標實際使用的 zh-TW（ADR D3）。
 	if strings.Contains(src, `uitext.Message{Text: "這筆措施已撤銷", Locale: uitext.EN}`) {
 		t.Error("zh-TW 的文字不能標成 en")
 	}
@@ -88,8 +86,6 @@ func TestModuleEnglishOverridesAndPlural(t *testing.T) {
 	}
 }
 
-// 模組句子可以宣告 staff 受眾：只有 zh-TW，函式沒有語系參數，Message.Locale 固定 zh-TW；staff 的 en 文字、en 的 staff 段、
-// 同一句同時在 default 與 staff 都是錯誤（ADR D1：staff 受眾的文字只有 zh-TW）。
 func TestModuleStaffSentences(t *testing.T) {
 	staffEntry := Entry{
 		Message:     "{days, plural, other {建立後 {days} 天生效}}",
@@ -138,7 +134,6 @@ func TestModuleStaffSentences(t *testing.T) {
 	}), "termination.effect", "缺 description")
 }
 
-// §2.2 第 9 條：key 是 lower_snake 的點分路徑，其餘同 3–6。
 func TestModuleErrors(t *testing.T) {
 	mod := func(f func(map[string]*File)) func(*Inputs) {
 		return func(in *Inputs) {

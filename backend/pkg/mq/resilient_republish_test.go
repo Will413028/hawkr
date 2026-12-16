@@ -9,15 +9,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
-// mqConsumeCount reads the current mq_consume_total value for (queue, result),
-// so tests can assert the delta handleHandlerError produced without resetting
-// the shared package-level counter between table entries.
 func mqConsumeCount(queue, result string) float64 {
 	return testutil.ToFloat64(mqConsumeTotal.WithLabelValues(queue, result))
 }
 
-// fakePublisher records Publish calls and can be primed to fail, so
-// handleHandlerError's routing decisions are assertable without a live broker.
 type fakePublisher struct {
 	calls []publishCall
 	err   error
@@ -34,8 +29,6 @@ func (f *fakePublisher) Publish(exchange, key string, _, _ bool, msg amqp.Publis
 	return f.err
 }
 
-// fakeAck implements amqp.Acknowledger so we can observe whether the original
-// delivery was Ack'd or Nack'd (and with what requeue flag).
 type fakeAck struct {
 	acked   bool
 	nacked  bool
@@ -60,14 +53,11 @@ func deliveryWith(ack *fakeAck, rk string, retryCount int32) amqp.Delivery {
 	}
 }
 
-// (a) handler 失敗且 attempt < MaxRetries → republish 到 {Queue}.retry、rk 維持原 rk、
-// x-mq-retry-count +1、原訊息被 Ack（不得 Nack）。這是放大修復的核心：retry 打回
-// per-queue fanout 而非共用 topic exchange，避免對同 (exchange, rk) 綁定的其他 queue fan-out。
 func TestHandleHandlerError_RepublishToPerQueueRetryExchange(t *testing.T) {
 	pub := &fakePublisher{}
 	ack := &fakeAck{}
-	sub := Subscription{Exchange: "hawkr.shipping", Queue: "notification.buyer.delivered", MaxRetries: 3}
-	msg := deliveryWith(ack, "shipment.delivered", 1)
+	sub := Subscription{Exchange: "hawkr.review", Queue: "notification.buyer.review", MaxRetries: 3}
+	msg := deliveryWith(ack, "review.created", 1)
 	before := mqConsumeCount(sub.Queue, "retry")
 
 	handleHandlerError(pub, sub, msg, errors.New("handler failed"))
@@ -76,10 +66,10 @@ func TestHandleHandlerError_RepublishToPerQueueRetryExchange(t *testing.T) {
 		t.Fatalf("expected exactly 1 publish, got %d", len(pub.calls))
 	}
 	c := pub.calls[0]
-	if c.exchange != "notification.buyer.delivered.retry" {
+	if c.exchange != "notification.buyer.review.retry" {
 		t.Errorf("retry must target per-queue fanout exchange {Queue}.retry, got %q", c.exchange)
 	}
-	if c.key != "shipment.delivered" {
+	if c.key != "review.created" {
 		t.Errorf("original routing key must be preserved on republish, got %q", c.key)
 	}
 	if got := c.pub.Headers[retryHeaderKey]; got != int32(2) {
@@ -96,13 +86,11 @@ func TestHandleHandlerError_RepublishToPerQueueRetryExchange(t *testing.T) {
 	}
 }
 
-// (b) attempt >= MaxRetries → 顯式 publish 到 default exchange ""、routing key = {Queue}.dlq
-// （直投自身 DLQ，不經共用 {Exchange}.dlx）、原 rk 存 header、原訊息被 Ack。
 func TestHandleHandlerError_DeadLetterDirectToOwnDLQ(t *testing.T) {
 	pub := &fakePublisher{}
 	ack := &fakeAck{}
-	sub := Subscription{Exchange: "hawkr.shipping", Queue: "notification.buyer.delivered", MaxRetries: 3}
-	msg := deliveryWith(ack, "shipment.delivered", 3)
+	sub := Subscription{Exchange: "hawkr.review", Queue: "notification.buyer.review", MaxRetries: 3}
+	msg := deliveryWith(ack, "review.created", 3)
 	before := mqConsumeCount(sub.Queue, "dlq")
 
 	handleHandlerError(pub, sub, msg, errors.New("still failing"))
@@ -114,10 +102,10 @@ func TestHandleHandlerError_DeadLetterDirectToOwnDLQ(t *testing.T) {
 	if c.exchange != "" {
 		t.Errorf("direct DLQ publish must use the default exchange, got %q", c.exchange)
 	}
-	if c.key != "notification.buyer.delivered.dlq" {
+	if c.key != "notification.buyer.review.dlq" {
 		t.Errorf("direct DLQ publish routing key must equal the DLQ name, got %q", c.key)
 	}
-	if got := c.pub.Headers[originalRoutingKeyHeaderKey]; got != "shipment.delivered" {
+	if got := c.pub.Headers[originalRoutingKeyHeaderKey]; got != "review.created" {
 		t.Errorf("original routing key must be preserved in header, got %v", got)
 	}
 	if !ack.acked {
@@ -131,13 +119,11 @@ func TestHandleHandlerError_DeadLetterDirectToOwnDLQ(t *testing.T) {
 	}
 }
 
-// (c) 死信直投失敗 → fallback 走 Nack(false, false)（交回 broker 共用 DLX），不得 Ack、
-// 不得 requeue（requeue=true 會讓 poison message 回主 queue 無限重投）。
 func TestHandleHandlerError_DeadLetterFallbackToBrokerDLXOnPublishFailure(t *testing.T) {
 	pub := &fakePublisher{err: errors.New("channel closed")}
 	ack := &fakeAck{}
-	sub := Subscription{Exchange: "hawkr.shipping", Queue: "notification.buyer.delivered", MaxRetries: 3}
-	msg := deliveryWith(ack, "shipment.delivered", 3)
+	sub := Subscription{Exchange: "hawkr.review", Queue: "notification.buyer.review", MaxRetries: 3}
+	msg := deliveryWith(ack, "review.created", 3)
 	before := mqConsumeCount(sub.Queue, "dlq")
 
 	handleHandlerError(pub, sub, msg, errors.New("still failing"))
@@ -156,7 +142,6 @@ func TestHandleHandlerError_DeadLetterFallbackToBrokerDLXOnPublishFailure(t *tes
 	}
 }
 
-// MaxRetries == 0 保護：維持 legacy 無限 requeue，不得 publish（不啟用 retry/DLX）。
 func TestHandleHandlerError_LegacyRequeueWhenNoMaxRetries(t *testing.T) {
 	pub := &fakePublisher{}
 	ack := &fakeAck{}
@@ -177,7 +162,6 @@ func TestHandleHandlerError_LegacyRequeueWhenNoMaxRetries(t *testing.T) {
 	}
 }
 
-// retry republish 失敗（未達上限）→ fallback Nack(false, true) requeue，保訊息不丟。
 func TestHandleHandlerError_RetryRepublishFailureFallsBackToRequeue(t *testing.T) {
 	pub := &fakePublisher{err: errors.New("channel closed")}
 	ack := &fakeAck{}

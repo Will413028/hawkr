@@ -4,20 +4,28 @@ import (
 	"context"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 type Deps struct {
 	DB       *db.DB
+	Events   *events.Bus
 	Identity *identity.Module
-	// StoreState 讀店家此刻的狀態；讀取失敗回 seller 的錯誤，不是拒絕。
+	NewID    func() uuid.UUID
+
 	StoreState func(ctx context.Context, storeID int64) (model.StoreState, error)
-	Now        func() time.Time
-	Logger     *slog.Logger
+
+	CancelSchedules func(ctx context.Context, sessionIDs []int64) error
+
+	PendingScheduleSessionIDs func(ctx context.Context) ([]int64, error)
+	Now                       func() time.Time
+	Logger                    *slog.Logger
 }
 
 type Module struct{ d Deps }

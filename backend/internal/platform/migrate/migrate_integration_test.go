@@ -76,7 +76,7 @@ func TestApplyOnlyRunsNewMigrations(t *testing.T) {
 	if err := migrate.Apply(context.Background(), d, []migrate.Module{migrate.TestModule("shop", map[string]string{"001_init.sql": v1})}); err != nil {
 		t.Fatal(err)
 	}
-	// 若 001 被重跑，CREATE SCHEMA shop 會因 schema 已存在而失敗。
+
 	if err := migrate.Apply(context.Background(), d, []migrate.Module{migrate.TestModule("shop", map[string]string{"001_init.sql": v1, "002_add_name.sql": v2})}); err != nil {
 		t.Fatal(err)
 	}
@@ -164,13 +164,14 @@ func TestIsolationChecksCatchModulesThatLeaveTheirSchema(t *testing.T) {
 	cases := []struct {
 		name    string
 		sql     string
-		wantErr bool     // 套用本身就會失敗
-		foreign []string // 套用成功，但留下不屬於自己的物件
-		noOwn   bool     // 沒有建立自己的 schema
+		wantErr bool
+		foreign []string
+		noOwn   bool
 	}{
 		{name: "只碰自己的 schema", sql: v1},
 		{name: "把表建在 public", sql: "CREATE SCHEMA shop;\nCREATE TABLE public.leak (id int);", foreign: []string{"relation public.leak"}},
 		{name: "把 type 建在 public", sql: "CREATE SCHEMA shop;\nCREATE TYPE public.mood AS ENUM ('ok');", foreign: []string{"type public.mood"}},
+		{name: "平台安裝的擴充套件物件不算模組建的", sql: "CREATE SCHEMA shop;"},
 		{name: "建立別的模組的 schema", sql: "CREATE SCHEMA shop;\nCREATE SCHEMA other;", foreign: []string{"schema other"}},
 		{name: "跨 schema 的 FK", sql: "CREATE SCHEMA shop;\nCREATE TABLE shop.orders (seller_id bigint REFERENCES seller.stores (id));", wantErr: true},
 		{name: "沒有建立自己的 schema", sql: "SELECT 1;", noOwn: true},
@@ -256,9 +257,6 @@ func TestDescribeSchemaSeesEveryKindOfDifference(t *testing.T) {
 	}
 }
 
-// 單體規則 6 的函式檢查：`$$` 字串的函式（SQL 與 plpgsql）、回傳表或 view 整列的 BEGIN ATOMIC 函式（SETOF 與單列）都被列出；
-// 回傳 CREATE TYPE 的複合型別與純量的 BEGIN ATOMIC 函式不列出；觸發函式（RETURNS trigger，只能是 plpgsql 等程序語言）不列出；
-// 別的 schema 的函式不看。
 func TestFunctionsBreakingRule6ListsLooseBodiesAndWholeRowReturns(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -288,5 +286,20 @@ func TestFunctionsBreakingRule6ListsLooseBodiesAndWholeRowReturns(t *testing.T) 
 	want := []string{"loose_plpgsql：不是 BEGIN ATOMIC", "loose_sql：不是 BEGIN ATOMIC", "whole_row：回傳 shop.item_names 的整列", "whole_rows：回傳 shop.items 的整列"}
 	if !slices.Equal(got, want) {
 		t.Errorf("FunctionsBreakingRule6 = %q，要 %q", got, want)
+	}
+}
+
+func TestExtensionsAreInstalledBeforeModuleMigrations(t *testing.T) {
+	d := pg.NewDB(t)
+	sql := "CREATE SCHEMA shop;\nCREATE TABLE shop.items (name text NOT NULL);\n" +
+		"CREATE INDEX items_name_trgm ON shop.items USING gin (name public.gin_trgm_ops);"
+	if err := migrate.Apply(context.Background(), d, []migrate.Module{migrate.TestModule("shop", map[string]string{"001_init.sql": sql})}); err != nil {
+		t.Fatalf("migration 參照平台 extension 的 operator class 失敗：%v", err)
+	}
+	for _, e := range migrate.Extensions() {
+		var n int
+		if err := d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM pg_extension WHERE extname = $1", e).Scan(&n); err != nil || n != 1 {
+			t.Errorf("extension %s 沒有安裝（n=%d, err=%v）", e, n, err)
+		}
 	}
 }

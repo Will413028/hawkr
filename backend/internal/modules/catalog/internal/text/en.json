@@ -1,0 +1,16 @@
+{
+  "default": {
+    "evidence.image_unavailable": {
+      "message": "This product image is unavailable for takedown evidence. Check that the image is still available."
+    },
+    "gallery.active_requires_image": {
+      "message": "An active product needs at least one gallery image."
+    },
+    "stock.below_zero": {
+      "message": "The stock cannot go below 0 after the adjustment."
+    },
+    "stock.quantity_invalid": {
+      "message": "The stock quantity is not valid."
+    }
+  }
+}

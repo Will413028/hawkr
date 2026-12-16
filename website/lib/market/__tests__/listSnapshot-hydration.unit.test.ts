@@ -1,3 +1,4 @@
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { describe, expect, it, vi } from "vitest";
 import {
 	hydrationClientSnapshot,
@@ -16,22 +17,20 @@ const snapshot: MarketListSnapshot = {
 			name: "Snapshot product",
 			image: "",
 			sellerName: "Snapshot seller",
-			origin: "Taiwan",
 			price: "NT$ 100",
 			isOnSale: false,
-			hashtags: [],
-			unit: "份",
 			rating: null,
 			reviews: 0,
 			href: "/products/snapshot-product",
 			priceValue: 100,
-			createdAt: 1,
 			salesCount: 0,
+			availability: ProductAvailability.IN_STOCK,
 			isFavorited: false,
 		},
 	],
-	page: 2,
-	done: false,
+	version: 3,
+	nextPageToken: "snapshot-next",
+	originToken: "",
 	scrollY: 720,
 	savedAt: 1,
 };

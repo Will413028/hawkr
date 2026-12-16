@@ -11,11 +11,6 @@ import { commitDocumentNavigation } from "@/lib/navigation/document-location";
 import { closeMyStore } from "@/lib/seller/repo";
 import { hasCapability } from "@/lib/seller/store";
 
-/**
- * 商店設定頁底部的「關閉商店」。能不能關由 `capabilities` 的 ACCOUNT_CLOSE 決定（等待刪除時
- * 沒有，由刪除帳號的流程關閉）。關閉之後賣家角色移除、帳號與買家身分保留，所以成功後整頁重載，
- * 讓登入狀態與快取跟著重新建立。
- */
 export default function CloseStoreSection() {
 	const { data: my } = useSellerSelf();
 	const defaults = useDefaultErrorText();

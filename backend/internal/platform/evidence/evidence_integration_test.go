@@ -1,0 +1,343 @@
+//go:build integration
+
+package evidence_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/evidence"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+)
+
+var pg *testdb.Server
+
+func TestMain(m *testing.M) { testdb.Main(m, &pg) }
+
+var clock = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+
+type fakeMedia struct {
+	mu    sync.Mutex
+	calls [][]uuid.UUID
+	err   error
+}
+
+func (m *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.calls = append(m.calls, slices.Clone(ids))
+	return m.err
+}
+
+type world struct {
+	t     *testing.T
+	d     *db.DB
+	reg   *preservation.Registry
+	media *fakeMedia
+	ret   evidence.Retention
+}
+
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
+	if _, err := d.Pool().Exec(context.Background(), `CREATE TABLE evidence_rows (id uuid PRIMARY KEY, content bytea NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	reg := preservation.New(d, func() time.Time { return clock })
+	media := &fakeMedia{}
+	w := &world{t: t, d: d, reg: reg, media: media}
+	w.ret = evidence.Retention{
+		DB: d, Registry: reg, Owner: preservation.OwnerSocial, Media: media, Now: func() time.Time { return clock },
+		SecureIDs: func(raw []byte) ([]uuid.UUID, error) {
+			if len(raw) == 0 {
+				return nil, nil
+			}
+			var out []uuid.UUID
+			for off := 0; off+16 <= len(raw); off += 16 {
+				var id uuid.UUID
+				copy(id[:], raw[off:off+16])
+				out = append(out, id)
+			}
+			return out, nil
+		},
+		Delete: func(ctx context.Context, id uuid.UUID) error {
+			_, err := d.Conn(ctx).Exec(ctx, `DELETE FROM evidence_rows WHERE id = $1`, id)
+			return err
+		},
+	}
+	return w
+}
+
+func (w *world) insert(content ...uuid.UUID) uuid.UUID {
+	w.t.Helper()
+	id := uuid.NewV7()
+	var raw []byte
+	for _, c := range content {
+		raw = append(raw, c[:]...)
+	}
+	if raw == nil {
+		raw = []byte{}
+	}
+	if _, err := w.d.Pool().Exec(context.Background(), `INSERT INTO evidence_rows (id, content) VALUES ($1, $2)`, id, raw); err != nil {
+		w.t.Fatal(err)
+	}
+	return id
+}
+
+func (w *world) hold(id uuid.UUID, kind preservation.HolderKind, until *time.Time) {
+	w.t.Helper()
+	holder := preservation.Holder{Kind: kind, ID: uuid.NewV7()}
+	err := w.d.InTx(context.Background(), func(ctx context.Context) error {
+		if err := w.reg.Place(ctx, preservation.OwnerSocial, id, holder, func(context.Context, uuid.UUID) (bool, error) { return true, nil }); err != nil {
+			return err
+		}
+		if until != nil {
+			return w.reg.SetUntil(ctx, preservation.OwnerSocial, holder, *until)
+		}
+		return nil
+	})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *world) count() int {
+	w.t.Helper()
+	var n int
+	if err := w.d.Pool().QueryRow(context.Background(), `SELECT count(*) FROM evidence_rows`).Scan(&n); err != nil {
+		w.t.Fatal(err)
+	}
+	return n
+}
+
+func (w *world) exists(id uuid.UUID) bool {
+	w.t.Helper()
+	var n int
+	if err := w.d.Pool().QueryRow(context.Background(), `SELECT count(*) FROM evidence_rows WHERE id = $1`, id).Scan(&n); err != nil {
+		w.t.Fatal(err)
+	}
+	return n == 1
+}
+
+func (w *world) claim(ctx context.Context, _ time.Time, after uuid.UUID, limit int32) ([]evidence.Row, error) {
+	rows, err := w.d.Conn(ctx).Query(ctx, `SELECT id, content FROM evidence_rows WHERE id > $1 ORDER BY id FOR UPDATE SKIP LOCKED LIMIT $2`, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []evidence.Row
+	for rows.Next() {
+		var r evidence.Row
+		if err := rows.Scan(&r.ID, &r.Content); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func TestSweepKeepsHeldSnapshotsAndDeletesTheRest(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	held := w.insert(uuid.NewV7())
+	w.hold(held, preservation.HolderMatchReview, nil)
+	expired := w.insert()
+	past := clock.Add(-time.Hour)
+	w.hold(expired, preservation.HolderMeasure, &past)
+	future := w.insert()
+	later := clock.Add(time.Hour)
+	w.hold(future, preservation.HolderAuthorityOrder, &later)
+	free := w.insert()
+
+	n, err := w.ret.Sweep(context.Background(), w.claim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 {
+		t.Fatalf("deleted %d, want 2", n)
+	}
+	if !w.exists(held) || !w.exists(future) {
+		t.Fatalf("held snapshot was deleted: held=%v future=%v", w.exists(held), w.exists(future))
+	}
+	if w.exists(expired) || w.exists(free) {
+		t.Fatalf("unheld snapshot survived: expired=%v free=%v", w.exists(expired), w.exists(free))
+	}
+}
+
+func TestSweepMarksSecureCopiesDeletedOnceWithoutDuplicatesOrNil(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	a, b := uuid.NewV7(), uuid.NewV7()
+	heldCopy := uuid.NewV7()
+	held := w.insert(heldCopy)
+	w.hold(held, preservation.HolderReportCase, nil)
+	w.insert(a, b, a, uuid.Nil())
+	w.insert(a)
+
+	if _, err := w.ret.Sweep(context.Background(), w.claim); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.media.calls) != 1 {
+		t.Fatalf("MarkDeleted calls = %d, want 1", len(w.media.calls))
+	}
+	got := slices.Clone(w.media.calls[0])
+	slices.SortFunc(got, func(x, y uuid.UUID) int { return x.Compare(y) })
+	want := []uuid.UUID{a, b}
+	slices.SortFunc(want, func(x, y uuid.UUID) int { return x.Compare(y) })
+	if !slices.Equal(got, want) {
+		t.Fatalf("MarkDeleted ids = %v, want %v (no duplicates, no nil, nothing from held rows)", got, want)
+	}
+}
+
+func TestSweepWithoutSecureCopiesDoesNotTouchMedia(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.insert()
+	if _, err := w.ret.Sweep(context.Background(), w.claim); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.media.calls) != 0 || w.count() != 0 {
+		t.Fatalf("media calls = %d, rows left = %d", len(w.media.calls), w.count())
+	}
+}
+
+func TestSweepRollsTheBatchBackWhenMarkDeletedFails(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.media.err = errors.New("media down")
+	w.insert(uuid.NewV7())
+	w.insert()
+	if _, err := w.ret.Sweep(context.Background(), w.claim); err == nil {
+		t.Fatal("sweep swallowed the MarkDeleted failure")
+	}
+	if w.count() != 2 {
+		t.Fatalf("rows left = %d, want 2: a failed MarkDeleted must not lose the snapshots", w.count())
+	}
+}
+
+func TestSweepWithoutMediaFailsWhenCopiesExist(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.ret.Media = nil
+	w.insert(uuid.NewV7())
+	if _, err := w.ret.Sweep(context.Background(), w.claim); err == nil {
+		t.Fatal("sweep deleted snapshots whose secure copies it cannot release")
+	}
+	if w.count() != 1 {
+		t.Fatalf("rows left = %d, want 1", w.count())
+	}
+}
+
+func TestSweepContinuesPastTheFirstBatchAndSkipsHeldRowsInEveryBatch(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	total := evidence.BatchSize*2 + 50
+	var heldIDs []uuid.UUID
+	for i := 0; i < total; i++ {
+		id := w.insert()
+		if i%7 == 0 {
+			w.hold(id, preservation.HolderMatchReview, nil)
+			heldIDs = append(heldIDs, id)
+		}
+	}
+	n, err := w.ret.Sweep(context.Background(), w.claim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := int64(total - len(heldIDs)); n != want {
+		t.Fatalf("deleted %d, want %d", n, want)
+	}
+	if w.count() != len(heldIDs) {
+		t.Fatalf("rows left = %d, want the %d held ones", w.count(), len(heldIDs))
+	}
+}
+
+func TestSweepOfAFullBatchOfHeldRowsStillReachesTheNextBatch(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	for i := 0; i < evidence.BatchSize; i++ {
+		w.hold(w.insert(), preservation.HolderMeasure, nil)
+	}
+	free := w.insert()
+	if _, err := w.ret.Sweep(context.Background(), w.claim); err != nil {
+		t.Fatal(err)
+	}
+	if w.exists(free) {
+		t.Fatal("a full batch of held rows hid the unheld row behind it")
+	}
+}
+
+func TestSweepInTxRequiresTheCallersTransactionAndRollsBackWithIt(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	id := w.insert()
+	if _, err := w.ret.SweepInTx(context.Background(), w.claim); err == nil {
+		t.Fatal("SweepInTx ran without a transaction")
+	}
+	boom := errors.New("caller failed")
+	err := w.d.InTx(context.Background(), func(ctx context.Context) error {
+		n, err := w.ret.SweepInTx(ctx, w.claim)
+		if err != nil || n != 1 {
+			t.Fatalf("n=%d err=%v", n, err)
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) || !w.exists(id) {
+		t.Fatalf("the caller's rollback must restore the snapshot: err=%v exists=%v", err, w.exists(id))
+	}
+	if err := w.d.InTx(context.Background(), func(ctx context.Context) error {
+		_, err := w.ret.SweepInTx(ctx, w.claim)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if w.exists(id) {
+		t.Fatal("SweepInTx did not delete the unheld snapshot")
+	}
+}
+
+func TestHoldsPlaceLocksAndRequiresTheSnapshot(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	locked := 0
+	holds := evidence.Holds{Registry: w.reg, Owner: preservation.OwnerSocial, Lock: func(ctx context.Context, id uuid.UUID) error {
+		locked++
+		var got uuid.UUID
+		return w.d.Conn(ctx).QueryRow(ctx, `SELECT id FROM evidence_rows WHERE id = $1 FOR UPDATE`, id).Scan(&got)
+	}}
+	holder := preservation.Holder{Kind: preservation.HolderMatchReview, ID: uuid.NewV7()}
+	err := w.d.InTx(context.Background(), func(ctx context.Context) error {
+		return holds.Place(ctx, uuid.NewV7(), holder)
+	})
+	if apperr.KindOf(err) != apperr.KindNotFound || locked != 1 {
+		t.Fatalf("missing snapshot: err=%v locked=%d", err, locked)
+	}
+	id := w.insert()
+	if err := w.d.InTx(context.Background(), func(ctx context.Context) error { return holds.Place(ctx, id, holder) }); err != nil {
+		t.Fatal(err)
+	}
+	other := preservation.Holder{Kind: preservation.HolderReportCase, ID: uuid.NewV7()}
+	if err := w.d.InTx(context.Background(), func(ctx context.Context) error { return holds.Place(ctx, id, other) }); err != nil {
+		t.Fatal(err)
+	}
+	if locked != 3 {
+		t.Fatalf("locked = %d, want every Place to take the snapshot lock", locked)
+	}
+	var n int
+	if err := w.d.Pool().QueryRow(context.Background(), `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1`, id).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("holds = %d err=%v, want 2", n, err)
+	}
+	none := evidence.Holds{Registry: w.reg, Owner: preservation.OwnerSocial}
+	if err := w.d.InTx(context.Background(), func(ctx context.Context) error { return none.Place(ctx, id, holder) }); err == nil {
+		t.Fatal("Place without a lock function must fail")
+	}
+}

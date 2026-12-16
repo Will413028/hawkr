@@ -44,9 +44,9 @@ function Block({ block }: { block: LegalBlock }) {
 			return null;
 		case "h3":
 			return (
-				<h4 className="mt-[var(--space-4)] mb-[var(--space-2)] font-bold text-[color:var(--text-heading)]">
+				<h3 className="mt-[var(--space-4)] mb-[var(--space-2)] font-bold text-[color:var(--text-heading)]">
 					{block.text}
-				</h4>
+				</h3>
 			);
 		case "p":
 			return (
@@ -111,7 +111,6 @@ function Block({ block }: { block: LegalBlock }) {
 	}
 }
 
-/** 渲染投影的區塊；h2 是分節的邊界，由頁面切成 LegalPage 的 section，這裡不畫。 */
 export function LegalBlocks({ blocks }: { blocks: readonly LegalBlock[] }) {
 	return (
 		<>

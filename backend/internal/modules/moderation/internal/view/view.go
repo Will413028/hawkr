@@ -1,0 +1,226 @@
+package view
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+)
+
+func Case(r store.ModerationCase) model.Case {
+	t := model.Target{Kind: model.TargetKind(r.TargetKind)}
+	if r.ContentID != nil {
+		t.ContentID = *r.ContentID
+	}
+	if r.BuyerID != nil {
+		t.BuyerID = *r.BuyerID
+	}
+	c := model.Case{ID: r.ID, Target: t, Version: r.Version, OpenedAt: r.OpenedAt, DecidedByAdmin: r.DecidedByAdminID, ClosedAt: r.ClosedAt, MeasureID: r.MeasureID}
+	if r.Decision != nil {
+		d := model.Decision(*r.Decision)
+		c.Decision = &d
+	}
+	if r.DecisionCategory != nil {
+		p := policy.Category(*r.DecisionCategory)
+		c.Category = &p
+	}
+	if r.DecisionAction != nil {
+		a := model.Action(*r.DecisionAction)
+		c.Action = &a
+	}
+	if r.ReversedAt != nil && r.ReversedByAdminID != nil && r.ReverseReason != nil {
+		c.Reversal = &model.Reversal{At: *r.ReversedAt, AdminID: *r.ReversedByAdminID, Reason: *r.ReverseReason}
+	}
+	return c
+}
+
+func Report(r store.ModerationReport, decision *string) model.Report {
+	out := model.Report{
+		ID: r.ID, CaseID: r.CaseID, ReporterBuyerID: deref(r.ReporterBuyerID), ReporterStoreID: deref(r.ReporterStoreID), Category: policy.Category(r.Category),
+		EvidenceOwnerKind: r.EvidenceOwnerKind, EvidenceSnapshotID: r.EvidenceSnapshotID, CreatedAt: r.CreatedAt, Outcome: model.OutcomeOf(decision),
+	}
+	if r.Description != nil {
+		out.Description = *r.Description
+	}
+	return out
+}
+
+func Detail(ctx context.Context, q *store.Queries, id uuid.UUID) (model.CaseDetail, error) {
+	row, err := q.GetCase(ctx, id)
+	if err != nil {
+		return model.CaseDetail{}, err
+	}
+	reports, err := q.ReportsOfCase(ctx, id)
+	if err != nil {
+		return model.CaseDetail{}, err
+	}
+	out := model.CaseDetail{Case: Case(row), Reports: make([]model.Report, 0, len(reports))}
+	out.Case.ReportCount = int64(len(reports))
+	for _, r := range reports {
+		out.Reports = append(out.Reports, Report(r, row.Decision))
+	}
+	if len(reports) > 0 {
+		out.Case.EvidenceOwnerKind = reports[len(reports)-1].EvidenceOwnerKind
+		out.Case.EvidenceSnapshotID = reports[len(reports)-1].EvidenceSnapshotID
+	}
+	return out, nil
+}
+
+type Reader struct{ DB *db.DB }
+
+func (r Reader) Case(ctx context.Context, id uuid.UUID) (model.CaseDetail, error) {
+	d, err := Detail(ctx, store.New(r.DB.Conn(ctx)), id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.CaseDetail{}, apperr.NotFound("%s", text.CaseNotFound())
+	}
+	return d, err
+}
+
+func (r Reader) Cases(ctx context.Context, f model.CaseFilter, after *model.CaseCursor, size int32) (model.CasePage, error) {
+	if f.State != "" && !slices.Contains(model.CaseStates(), f.State) {
+		return model.CasePage{}, apperr.InvalidInputOn([]string{"State"}, "%s", text.CaseListStateInvalid())
+	}
+	if f.TargetKind != "" && !f.TargetKind.Valid() {
+		return model.CasePage{}, apperr.InvalidInputOn([]string{"TargetKind"}, "%s", text.CaseListKindInvalid())
+	}
+	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
+	if err != nil {
+		return model.CasePage{}, err
+	}
+	at, id := after.Key()
+	q := store.New(r.DB.Conn(ctx))
+	p := store.ListAllCasesParams{TargetKind: string(f.TargetKind), AfterOpened: at, AfterID: id, MaxRows: size + 1}
+	var rows []store.ModerationCase
+	switch f.State {
+	case model.CaseOpen:
+		rows, err = q.ListOpenCases(ctx, store.ListOpenCasesParams(p))
+	case model.CaseClosed:
+		rows, err = q.ListClosedCases(ctx, store.ListClosedCasesParams(p))
+	default:
+		rows, err = q.ListAllCases(ctx, p)
+	}
+	if err != nil {
+		return model.CasePage{}, fmt.Errorf("moderation：列出案件：%w", err)
+	}
+	rows, more := model.TrimPage(rows, size)
+	out := model.CasePage{Cases: make([]model.Case, len(rows))}
+	for i, row := range rows {
+		out.Cases[i] = Case(row)
+	}
+	if err := r.annotate(ctx, q, rows, out.Cases); err != nil {
+		return model.CasePage{}, err
+	}
+	if more {
+		last := rows[len(rows)-1]
+		out.Next = &model.CaseCursor{OpenedAt: last.OpenedAt, ID: last.ID}
+	}
+	return out, nil
+}
+
+func (r Reader) annotate(ctx context.Context, q *store.Queries, rows []store.ModerationCase, cases []model.Case) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	counts, err := q.ReportCountsOfCases(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("moderation：計算案件的檢舉數：%w", err)
+	}
+	reports := make(map[uuid.UUID]int64, len(counts))
+	for _, c := range counts {
+		reports[c.CaseID] = c.Reports
+	}
+	for i := range cases {
+		cases[i].ReportCount = reports[cases[i].ID]
+	}
+	latest, err := q.LatestEvidenceReportsOfCases(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("moderation：讀取案件的最新證據參照：%w", err)
+	}
+	byCase := make(map[uuid.UUID]store.LatestEvidenceReportsOfCasesRow, len(latest))
+	for _, row := range latest {
+		byCase[row.CaseID] = row
+	}
+	for i := range cases {
+		if row, ok := byCase[cases[i].ID]; ok {
+			cases[i].EvidenceOwnerKind = row.EvidenceOwnerKind
+			cases[i].EvidenceSnapshotID = row.EvidenceSnapshotID
+		}
+	}
+	return nil
+}
+
+func (r Reader) OpenReportCounts(ctx context.Context, postIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+	out := make(map[uuid.UUID]int64, len(postIDs))
+	if len(postIDs) == 0 {
+		return out, nil
+	}
+	rows, err := store.New(r.DB.Conn(ctx)).OpenReportCountsOfPosts(ctx, postIDs)
+	if err != nil {
+		return nil, fmt.Errorf("moderation：計算貼文的進行中檢舉數：%w", err)
+	}
+	for _, row := range rows {
+		out[*row.PostID] = row.Reports
+	}
+	return out, nil
+}
+
+func deref(p *int64) int64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+func (r Reader) CaseReporters(ctx context.Context, caseID uuid.UUID, side model.ReporterSide, afterID int64, size int32) (model.ReporterPage, error) {
+	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
+	if err != nil {
+		return model.ReporterPage{}, err
+	}
+	q := store.New(r.DB.Conn(ctx))
+	var rows []store.BuyerReportersOfCaseRow
+	switch side {
+	case model.ReporterSideBuyer:
+		rows, err = q.BuyerReportersOfCase(ctx, store.BuyerReportersOfCaseParams{CaseID: caseID, AfterID: afterID, MaxRows: size + 1})
+	case model.ReporterSideStore:
+		var stores []store.StoreReportersOfCaseRow
+		stores, err = q.StoreReportersOfCase(ctx, store.StoreReportersOfCaseParams{CaseID: caseID, AfterID: afterID, MaxRows: size + 1})
+		for _, s := range stores {
+			rows = append(rows, store.BuyerReportersOfCaseRow(s))
+		}
+	default:
+		return model.ReporterPage{}, fmt.Errorf("moderation：檢舉人的一邊 %q 不是 BUYER 或 STORE", side)
+	}
+	if err != nil {
+		return model.ReporterPage{}, fmt.Errorf("moderation：列出案件 %s 的檢舉人：%w", caseID, err)
+	}
+	rows, more := model.TrimPage(rows, size)
+	out := model.ReporterPage{Items: make([]model.Reporter, len(rows))}
+	for i, row := range rows {
+		out.Items[i] = model.Reporter{ReportID: row.ID}
+		if side == model.ReporterSideBuyer {
+			out.Items[i].BuyerID = row.ReporterID
+		} else {
+			out.Items[i].StoreID = row.ReporterID
+		}
+	}
+	if more {
+		out.Next = rows[len(rows)-1].ReporterID
+	}
+	return out, nil
+}

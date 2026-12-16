@@ -42,11 +42,6 @@ function nextStep(status: string, appealState?: string): string {
 	}
 }
 
-/**
- * Seller order-detail 售後案件 card. The actual processing happens on the
- * 售後處理 tab; this card surfaces the latest case + a deep link that opens
- * the case drawer there (?tab=aftersale&caseNo=…).
- */
 export function SellerOrderAfterSaleCard({
 	aftersale,
 }: {
@@ -91,8 +86,6 @@ export function SellerOrderAfterSaleCard({
 			</dl>
 			<Link
 				href={href}
-				// `.seller-orders__action` 的白字（0-1-0）會被 dark 的
-				// `body a:not([data-hkui-button])`（0-2-2）換成 `--color-ink-200`。
 				data-hkui-button=""
 				className="seller-orders__action seller-orders__action--primary mt-2"
 			>

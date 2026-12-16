@@ -10,14 +10,10 @@ import (
 )
 
 const (
-	testHashKey = "0123456789abcdef0123456789abcdef" // gitleaks:allow（虛構值 0123…）
+	testHashKey = "0123456789abcdef0123456789abcdef"
 	testHashIV  = "0123456789abcdef"
 )
 
-// newSearchStatusTestServer spins up a fake PAYUNi search_merchant_status
-// endpoint that returns plaintext (a raw PAYUNi-style query string) encrypted
-// the same way the real gateway does, so GetSellerStatus exercises its real
-// decrypt+parse path end to end.
 func newSearchStatusTestServer(t *testing.T, plaintext string) *httptest.Server {
 	t.Helper()
 	encrypted, err := EncryptString(plaintext, testHashKey, testHashIV)
@@ -69,24 +65,14 @@ func TestUpdateMerchantRequest_URLEncoding(t *testing.T) {
 	if !strings.Contains(decrypted, "MerID=HAWK999") || !strings.Contains(decrypted, "ContactMobile=0912345678") {
 		t.Fatalf("decrypted plaintext missing expected fields: %s", decrypted)
 	}
-	// Payment/Fee/Open/Close fields (issue #2806 Phase 2 deny-by-default
-	// allowlist) must never be encodable through this type at all — this
-	// test compiles only because UpdateMerchantRequest has no such fields,
-	// so there is nothing to assert their absence against beyond "the type
-	// doesn't have them" (verified by this file compiling).
 }
 
-// TestGetSellerStatus_DecodesKnownMerchantMemberChannelCodes covers issue
-// #2806 AC "search_merchant_status contract tests 覆蓋 merchant/member/channel
-// code" — a normal SUCCESS response with known MerStatus/MemberStatus and all
-// four channel statuses populated decodes into every SellerStatusResponse
-// field PAYUni's spec (docs #9/138) defines.
 func TestGetSellerStatus_DecodesKnownMerchantMemberChannelCodes(t *testing.T) {
 	plaintext := (url.Values{
 		"Status":       {"SUCCESS"},
 		"Message":      {"OK"},
 		"MerID":        {"HAWK123"},
-		"MerStatus":    {"1"}, // active, per PayuniMerchantVerificationStatus CodeMeta
+		"MerStatus":    {"1"},
 		"Reason":       {""},
 		"MemberStatus": {"1"},
 		"CREDIT":       {"1"},
@@ -113,18 +99,12 @@ func TestGetSellerStatus_DecodesKnownMerchantMemberChannelCodes(t *testing.T) {
 	}
 }
 
-// TestGetSellerStatus_ReasonEmptyForMemberStatusPendingInfo covers the
-// documented real scenario (issue #2806 已確認現況：MemberStatus=5 &&
-// Reason="") — Reason absent from PAYUni's response must decode as "", not
-// error or panic, so the caller can distinguish "no reason given" from
-// "provider explained the block".
 func TestGetSellerStatus_ReasonEmptyForMemberStatusPendingInfo(t *testing.T) {
 	plaintext := (url.Values{
 		"Status":       {"SUCCESS"},
 		"MerID":        {"HAWK123"},
 		"MerStatus":    {"2"},
 		"MemberStatus": {"5"},
-		// Reason intentionally omitted — PAYUni does not always send it.
 	}).Encode()
 
 	server := newSearchStatusTestServer(t, plaintext)
@@ -142,16 +122,11 @@ func TestGetSellerStatus_ReasonEmptyForMemberStatusPendingInfo(t *testing.T) {
 	}
 }
 
-// TestGetSellerStatus_UnknownMerStatusCodePassesThroughWithoutError covers
-// the issue's own callout that PAYUni may send MerStatus values outside the
-// documented enum (observed: "8"). The client must not validate against a
-// known-code allowlist — that decision belongs to the caller/mapper — so an
-// unrecognized code must decode successfully and pass through verbatim.
 func TestGetSellerStatus_UnknownMerStatusCodePassesThroughWithoutError(t *testing.T) {
 	plaintext := (url.Values{
 		"Status":       {"SUCCESS"},
 		"MerID":        {"HAWK123"},
-		"MerStatus":    {"8"}, // undocumented code PAYUni is known to send
+		"MerStatus":    {"8"},
 		"MemberStatus": {"99"},
 	}).Encode()
 
@@ -170,11 +145,6 @@ func TestGetSellerStatus_UnknownMerStatusCodePassesThroughWithoutError(t *testin
 	}
 }
 
-// TestGetSellerStatus_RawPreservesFieldsNotDecodedIntoStruct covers Raw's
-// documented purpose (client.go SellerStatusResponse doc comment): fields
-// PAYUni sends that the struct doesn't decode into named fields (e.g.
-// UnionPay, installment plans) must still survive in Raw for jsonb
-// persistence, not be silently dropped.
 func TestGetSellerStatus_RawPreservesFieldsNotDecodedIntoStruct(t *testing.T) {
 	plaintext := (url.Values{
 		"Status":    {"SUCCESS"},
@@ -199,7 +169,6 @@ func TestGetSellerStatus_RawPreservesFieldsNotDecodedIntoStruct(t *testing.T) {
 	if raw["UnionPay"] != "1" || raw["Inst3"] != "1" {
 		t.Fatalf("Raw dropped fields not decoded into the struct: %+v", raw)
 	}
-	// And still present for struct-decoded fields, since Raw preserves everything.
 	if raw["MerStatus"] != "1" {
 		t.Fatalf("Raw dropped a struct-decoded field too: %+v", raw)
 	}

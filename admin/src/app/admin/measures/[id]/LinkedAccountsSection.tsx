@@ -9,17 +9,16 @@ import Link from "next/link";
 import { Button } from "@/components/UI";
 import { linkedIdentityLabel } from "../../merchants/[id]/measure";
 
-/**
- * 「相同身分的其他帳號」（Measure.linked_accounts，只有單筆讀取帶）：店號連結、命中的身分類別，以及已建立的關聯終止或建立關聯終止的入口
- * （入口只看伺服器給的 can_create_linked_termination）。沒有命中時不顯示這個區塊。
- */
 export default function LinkedAccountsSection({
 	measure,
 	onCreateLinked,
+	onMarkReviewed,
 }: {
 	measure: Pick<Measure, "id" | "linkedAccounts">;
-	/** 從某一列建立關聯終止（來源是這筆措施）。 */
+
 	onCreateLinked: (sourceMeasureId: string, account: LinkedAccount) => void;
+
+	onMarkReviewed: (measureId: string, account: LinkedAccount) => void;
 }) {
 	if (measure.linkedAccounts.length === 0) return null;
 	return (
@@ -43,7 +42,7 @@ export default function LinkedAccountsSection({
 					</thead>
 					<tbody>
 						{measure.linkedAccounts.map((row) => (
-							<tr key={row.accountId}>
+							<tr key={row.accountId} id={`linked-account-${row.accountId}`}>
 								<td>{row.accountId}</td>
 								<td>
 									<Link href={`/admin/merchants/${row.storeId}`}>
@@ -67,8 +66,16 @@ export default function LinkedAccountsSection({
 										>
 											建立關聯終止
 										</Button>
-									) : (
+									) : row.sharedBankAccountPending ? null : (
 										"-"
+									)}
+									{row.sharedBankAccountPending && (
+										<Button
+											variant="outline"
+											onClick={() => onMarkReviewed(measure.id, row)}
+										>
+											標為已檢視
+										</Button>
 									)}
 								</td>
 							</tr>

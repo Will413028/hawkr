@@ -5,8 +5,150 @@ package uitext
 
 import "strconv"
 
-// BuyerGender 是 buyer.Gender 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) AdminCatalogCollectionKind(v string) (string, bool) {
+	switch v {
+	case "RULE":
+		return "規則集合", true
+	case "MANUAL":
+		return "人工集合", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationAuditOrigin(v string) (string, bool) {
+	switch v {
+	case "INTERACTIVE":
+		return "人工操作", true
+	case "SCHEDULED":
+		return "排程執行", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationAuthorizationAction(v string) (string, bool) {
+	switch v {
+	case "GRANT":
+		return "開通", true
+	case "REINSTATE":
+		return "重新開通", true
+	case "UPDATE":
+		return "調整", true
+	case "REVOKE":
+		return "撤回", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationAuthorizationSource(v string) (string, bool) {
+	switch v {
+	case "CONTRACT":
+		return "合作合約", true
+	case "TICKET":
+		return "工單", true
+	case "PLATFORM_POLICY":
+		return "平台政策", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationAuthorizationSourceReferenceHint(v string) (string, bool) {
+	switch v {
+	case "CONTRACT":
+		return "填合約編號", true
+	case "TICKET":
+		return "填工單或案件編號", true
+	case "PLATFORM_POLICY":
+		return "填政策文號", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationAuthorizationStatusFilter(v string) (string, bool) {
+	switch v {
+	case "EFFECTIVE":
+		return "生效中", true
+	case "INEFFECTIVE":
+		return "已撤回或到期", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationGrantOutcome(v string) (string, bool) {
+	switch v {
+	case "CREATED":
+		return "已開通", true
+	case "REINSTATED":
+		return "已重新開通", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationGrantOutcomeSavedNotice(v string) (string, bool) {
+	switch v {
+	case "CREATED":
+		return "已開通代行授權。", true
+	case "REINSTATED":
+		return "已重新開通代行授權。", true
+	}
+	return "", false
+}
+
+func (t Text) AdminDelegationPreflightDenial(v string) (string, bool) {
+	switch v {
+	case "ADMIN_NOT_ALLOWLISTED":
+		return "此管理員尚未開通代行營運，請洽有治理權限的管理員", true
+	case "STORE_NOT_DELEGABLE":
+		return "此店家目前不可代行", true
+	case "AUTHORIZATION_NOT_FOUND":
+		return "此店家尚未開通代行營運", true
+	case "AUTHORIZATION_REVOKED":
+		return "此店家的代行營運授權已撤回或已到期，請重新開通", true
+	case "CAPABILITY_DENIED":
+		return "目前不可代行", true
+	case "STORE_NOT_OPERABLE":
+		return "目前不可代行", true
+	case "STORE_CLOSED":
+		return "目前不可代行", true
+	case "ACTOR_BUSY":
+		return "您已有進行中的代行工作階段，請先結束", true
+	case "STORE_BUSY":
+		return "此店家已有其他管理員正在代行", true
+	}
+	return "", false
+}
+
+func (t Text) AdminModerationCaseReportOutcomeUnset() string {
+	if t.staff {
+		return "處理中"
+	}
+	if t.Locale() == EN {
+		return "Under review"
+	}
+	return "審核中"
+}
+
+func (t Text) AssistantAssistantTool(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "GET_MY_ORDERS":
+			return "Looking up your orders", true
+		case "GET_BUYER_ORDER_DETAIL":
+			return "Looking up the order details", true
+		case "TRACK_MY_PACKAGE":
+			return "Checking your package tracking", true
+		}
+	}
+	switch v {
+	case "GET_MY_ORDERS":
+		return "正在查詢你的訂單", true
+	case "GET_BUYER_ORDER_DETAIL":
+		return "正在查詢訂單詳情", true
+	case "TRACK_MY_PACKAGE":
+		return "正在查詢包裹物流", true
+	}
+	return "", false
+}
+
 func (t Text) BuyerGender(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -29,7 +171,13 @@ func (t Text) BuyerGender(v string) (string, bool) {
 	return "", false
 }
 
-// BuyerProfileGenderUnset 是 buyer.Profile.gender_unset 的文案。
+func (t Text) BuyerProfileDeletedName() string {
+	if t.Locale() == EN {
+		return "Deleted account"
+	}
+	return "已刪除帳號"
+}
+
 func (t Text) BuyerProfileGenderUnset() string {
 	if t.Locale() == EN {
 		return "Not set"
@@ -37,17 +185,150 @@ func (t Text) BuyerProfileGenderUnset() string {
 	return "尚未設定"
 }
 
-// CommonPolicyCategory 是 common.PolicyCategory 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CatalogHashtagMatch(v string) (string, bool) {
+	switch v {
+	case "ANY":
+		return "符合任一標籤", true
+	case "ALL":
+		return "符合全部標籤", true
+	}
+	return "", false
+}
+
+func (t Text) CatalogProductDiscontinuedNotice() string {
+	if t.Locale() == EN {
+		return "This item is no longer available"
+	}
+	return "此商品已停售"
+}
+
+func (t Text) CatalogProductAvailability(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "IN_STOCK":
+			return "In stock", true
+		case "OUT_OF_STOCK":
+			return "Sold out", true
+		case "DISCONTINUED":
+			return "Discontinued", true
+		}
+	}
+	switch v {
+	case "IN_STOCK":
+		return "有貨", true
+	case "OUT_OF_STOCK":
+		return "已售完", true
+	case "DISCONTINUED":
+		return "已停售", true
+	}
+	return "", false
+}
+
+func (t Text) CatalogProductSort(v string) (string, bool) {
+	switch v {
+	case "LATEST":
+		return "最新上架", true
+	case "PRICE_ASC":
+		return "價格低到高", true
+	case "PRICE_DESC":
+		return "價格高到低", true
+	case "SALES":
+		return "銷量最高", true
+	case "RATING":
+		return "評分最高", true
+	case "RELEVANCE":
+		return "推薦", true
+	}
+	return "", false
+}
+
+func (t Text) CatalogProductStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DRAFT":
+			return "Draft", true
+		case "ACTIVE":
+			return "Active", true
+		case "ARCHIVED":
+			return "Archived", true
+		}
+	}
+	switch v {
+	case "DRAFT":
+		return "草稿", true
+	case "ACTIVE":
+		return "上架中", true
+	case "ARCHIVED":
+		return "已下架", true
+	}
+	return "", false
+}
+
+func (t Text) ChatMessageUnsupportedKind() string {
+	if t.Locale() == EN {
+		return "Unsupported message"
+	}
+	return "不支援的訊息"
+}
+
+func (t Text) ChatPreviewErased() string {
+	if t.Locale() == EN {
+		return "This message has been removed"
+	}
+	return "此訊息已被移除"
+}
+
+func (t Text) ChatPreviewHidden() string {
+	if t.Locale() == EN {
+		return "This message has been hidden"
+	}
+	return "此訊息已被隱藏"
+}
+
+func (t Text) ChatPreviewImage() string {
+	if t.Locale() == EN {
+		return "Sent a photo"
+	}
+	return "傳送了一張圖片"
+}
+
 func (t Text) CommonPolicyCategory(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
+		case "FOOD_SAFETY":
+			return "Food safety", true
+		case "PROHIBITED_GOODS":
+			return "Illegal or prohibited goods", true
+		case "UNLICENSED_SALE":
+			return "Unlicensed sale", true
+		case "MISLEADING_INFO":
+			return "False or misleading information", true
+		case "FAKE_CERTIFICATION":
+			return "Fake certification", true
+		case "COUNTERFEIT":
+			return "Counterfeit goods", true
+		case "IP_INFRINGEMENT":
+			return "Intellectual property infringement", true
+		case "FRAUD":
+			return "Fraud or transaction manipulation", true
+		case "OFF_PLATFORM_TRADE":
+			return "Off-platform transactions", true
+		case "PRIVACY":
+			return "Misuse of personal data", true
+		case "IMPERSONATION":
+			return "Impersonation", true
+		case "PLATFORM_ABUSE":
+			return "Platform abuse", true
+		case "OTHER":
+			return "Other", true
 		case "SPAM":
 			return "Spam", true
 		case "HARASSMENT":
 			return "Harassment or bullying", true
 		case "HATE":
 			return "Hate or discriminatory speech", true
+		case "SEXUAL_CONTENT":
+			return "Sexual content", true
 		}
 	}
 	switch v {
@@ -83,11 +364,12 @@ func (t Text) CommonPolicyCategory(v string) (string, bool) {
 		return "騷擾或霸凌", true
 	case "HATE":
 		return "仇恨或歧視言論", true
+	case "SEXUAL_CONTENT":
+		return "色情或性相關內容", true
 	}
 	return "", false
 }
 
-// CommonStoreCardClosedStore 是 common.StoreCard.closed_store 的文案。
 func (t Text) CommonStoreCardClosedStore() string {
 	if t.Locale() == EN {
 		return "Closed store"
@@ -95,8 +377,6 @@ func (t Text) CommonStoreCardClosedStore() string {
 	return "已關閉的店家"
 }
 
-// CommonStoreCardStatus 是 common.StoreCardStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) CommonStoreCardStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -119,8 +399,6 @@ func (t Text) CommonStoreCardStatus(v string) (string, bool) {
 	return "", false
 }
 
-// CommonError 是 common.error 的文案。
-// 回傳的 Message.Locale 是實際使用的語系（缺字時是來源語系）；不認得的 code 回 (Message{}, false)，伺服器不顯示「未知」。
 func (t Text) CommonError(code string) (Message, bool) {
 	switch code {
 	case "ABORTED":
@@ -157,13 +435,1163 @@ func (t Text) CommonError(code string) (Message, bool) {
 	return Message{}, false
 }
 
-// CommonUnknown 是 common.unknown 的文案。
 func (t Text) CommonUnknown() string {
 	return "未知"
 }
 
-// SellerContentKind 是 seller.ContentKind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) CouponCampaignStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DRAFT":
+			return "Draft", true
+		case "ACTIVE":
+			return "Active", true
+		case "ENDED":
+			return "Ended", true
+		}
+	}
+	switch v {
+	case "DRAFT":
+		return "草稿", true
+	case "ACTIVE":
+		return "進行中", true
+	case "ENDED":
+		return "已結束", true
+	}
+	return "", false
+}
+
+func (t Text) CouponDiscountType(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "CASH":
+			return "Fixed amount", true
+		case "PERCENT":
+			return "Percentage", true
+		}
+	}
+	switch v {
+	case "CASH":
+		return "現金", true
+	case "PERCENT":
+		return "百分比", true
+	}
+	return "", false
+}
+
+func (t Text) CouponTargetType(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "ALL":
+			return "All buyers", true
+		case "MEMBER":
+			return "Members", true
+		case "DESIGNATED":
+			return "Designated list", true
+		case "COMPENSATION":
+			return "Compensation", true
+		}
+	}
+	switch v {
+	case "ALL":
+		return "全部", true
+	case "MEMBER":
+		return "會員", true
+	case "DESIGNATED":
+		return "指定名單", true
+	case "COMPENSATION":
+		return "系統補償", true
+	}
+	return "", false
+}
+
+func (t Text) CouponVoucherOrigin(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "CLAIM":
+			return "Claimed", true
+		case "GRANT":
+			return "Granted", true
+		case "COMPENSATION":
+			return "Compensation", true
+		}
+	}
+	switch v {
+	case "CLAIM":
+		return "買家領取", true
+	case "GRANT":
+		return "指定發放", true
+	case "COMPENSATION":
+		return "系統補償", true
+	}
+	return "", false
+}
+
+func (t Text) CouponVoucherStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "AVAILABLE":
+			return "Available", true
+		case "LOCKED":
+			return "Locked", true
+		case "REDEEMED":
+			return "Used", true
+		case "VOIDED":
+			return "Voided", true
+		}
+	}
+	switch v {
+	case "AVAILABLE":
+		return "可用", true
+	case "LOCKED":
+		return "鎖定", true
+	case "REDEEMED":
+		return "已用", true
+	case "VOIDED":
+		return "作廢", true
+	}
+	return "", false
+}
+
+func (t Text) CrmCustomerSort(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "FIRST_ORDER_TIME":
+			return "First order date", true
+		case "TOTAL_SPENT":
+			return "Total spent", true
+		case "ORDER_COUNT":
+			return "Order count", true
+		}
+	}
+	switch v {
+	case "FIRST_ORDER_TIME":
+		return "首購時間", true
+	case "TOTAL_SPENT":
+		return "消費金額", true
+	case "ORDER_COUNT":
+		return "訂單數", true
+	}
+	return "", false
+}
+
+func (t Text) CrmCustomerType(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "NORMAL":
+			return "Regular customer", true
+		case "VIP":
+			return "VIP", true
+		}
+	}
+	switch v {
+	case "NORMAL":
+		return "一般客戶", true
+	case "VIP":
+		return "VIP", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditAction(v string) (string, bool) {
+	switch v {
+	case "STOREFRONT_UPDATE":
+		return "更新店面資料", true
+	case "STOREFRONT_LOGO_UPDATE":
+		return "更新商店 Logo", true
+	case "STOREFRONT_COVER_UPDATE":
+		return "更新商店封面", true
+	case "PRODUCT_CREATE":
+		return "建立商品", true
+	case "PRODUCT_UPDATE":
+		return "編輯商品", true
+	case "PRODUCT_PUBLISH":
+		return "上架商品", true
+	case "PRODUCT_UNPUBLISH":
+		return "下架商品", true
+	case "PRODUCT_BATCH_UNPUBLISH":
+		return "批次下架商品", true
+	case "PRODUCT_DELETE":
+		return "刪除商品", true
+	case "PRODUCT_STOCK_ADJUST":
+		return "調整庫存", true
+	case "PRODUCT_STOCK_SET":
+		return "設定庫存", true
+	case "PRODUCT_DRAFT":
+		return "商品轉為草稿", true
+	case "POST_CREATE":
+		return "建立貼文", true
+	case "POST_UPDATE":
+		return "編輯貼文", true
+	case "POST_PUBLISH":
+		return "發布貼文", true
+	case "POST_UNPUBLISH":
+		return "下架貼文", true
+	case "POST_SCHEDULE":
+		return "排程發布貼文", true
+	case "ORDER_PII_REVEAL":
+		return "查看訂單完整收件資訊", true
+	case "STOREFRONT_READ":
+		return "查看店面內容", true
+	case "PRODUCT_READ":
+		return "查看商品", true
+	case "POST_READ":
+		return "查看貼文", true
+	case "ORDER_READ":
+		return "查看訂單", true
+	case "AUDIT_CORRECTION":
+		return "稽核補正（維運）", true
+	case "MEDIA_UPLOAD":
+		return "上傳檔案（被拒絕）", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditResourceType(v string) (string, bool) {
+	switch v {
+	case "STOREFRONT":
+		return "店面", true
+	case "PRODUCT":
+		return "商品", true
+	case "POST":
+		return "內容", true
+	case "ORDER":
+		return "訂單", true
+	case "MEDIA":
+		return "檔案", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditResult(v string) (string, bool) {
+	switch v {
+	case "PENDING":
+		return "結果未確認", true
+	case "SUCCEEDED":
+		return "成功", true
+	case "FAILED":
+		return "失敗", true
+	case "REPLAYED":
+		return "重送（重播）", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditResultDiffSummaryEmpty(v string) (string, bool) {
+	switch v {
+	case "PENDING":
+		return "結果未確認", true
+	case "SUCCEEDED":
+		return "無欄位差異", true
+	case "FAILED":
+		return "未寫入", true
+	case "REPLAYED":
+		return "無欄位差異", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditResultNoDiffNotice(v string) (string, bool) {
+	switch v {
+	case "PENDING":
+		return "結果尚未確認，這一筆沒有已確認的欄位差異。", true
+	case "SUCCEEDED":
+		return "這次操作沒有產生欄位差異。", true
+	case "FAILED":
+		return "這次操作未寫入，因此沒有欄位差異。", true
+	case "REPLAYED":
+		return "這次操作沒有產生欄位差異。", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationAuditResultPendingNotice(v string) (string, bool) {
+	switch v {
+	case "PENDING":
+		return "尚未收到結果確認，這一筆不計入成功數。", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationCapability(v string) (string, bool) {
+	switch v {
+	case "STOREFRONT_READ":
+		return "查看店面內容", true
+	case "STOREFRONT_WRITE":
+		return "編輯店面內容", true
+	case "PRODUCTS_READ":
+		return "查看商品", true
+	case "PRODUCTS_WRITE":
+		return "編輯商品", true
+	case "PRODUCTS_PUBLISH":
+		return "上架與下架商品", true
+	case "PRODUCTS_DELETE":
+		return "刪除商品", true
+	case "POSTS_READ":
+		return "查看貼文", true
+	case "POSTS_WRITE":
+		return "編輯貼文", true
+	case "POSTS_PUBLISH":
+		return "發布與下架貼文", true
+	case "ORDERS_READ":
+		return "查看訂單（唯讀）", true
+	case "MEDIA_UPLOAD":
+		return "上傳檔案", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationDelegationReason(v string) (string, bool) {
+	switch v {
+	case "SELLER_REQUEST":
+		return "賣家請求（管理員記錄）", true
+	case "PLATFORM_MAINTENANCE":
+		return "平台維護", true
+	case "CONTENT_GOVERNANCE":
+		return "內容治理", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationDelegationReasonSellerView(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "SELLER_REQUEST":
+			return "seller request", true
+		case "PLATFORM_MAINTENANCE":
+			return "platform maintenance", true
+		case "CONTENT_GOVERNANCE":
+			return "content governance", true
+		}
+	}
+	switch v {
+	case "SELLER_REQUEST":
+		return "賣家要求", true
+	case "PLATFORM_MAINTENANCE":
+		return "平台維護", true
+	case "CONTENT_GOVERNANCE":
+		return "內容治理", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationDelegationStatus(v string) (string, bool) {
+	switch v {
+	case "ACTIVE":
+		return "進行中", true
+	case "EXPIRED":
+		return "已結束", true
+	case "REVOKED":
+		return "已撤銷", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationDelegationStatusDurationUnknown(v string) (string, bool) {
+	switch v {
+	case "REVOKED":
+		return "未知（撤銷未記錄結束時刻）", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationDelegationStatusOpenEndText(v string) (string, bool) {
+	switch v {
+	case "ACTIVE":
+		return "尚未結束", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationRiskLevel(v string) (string, bool) {
+	switch v {
+	case "LOW":
+		return "一般", true
+	case "MEDIUM":
+		return "需留意", true
+	case "HIGH":
+		return "風險操作", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationRiskLevelOperationBadge(v string) (string, bool) {
+	switch v {
+	case "HIGH":
+		return "風險操作", true
+	}
+	return "", false
+}
+
+func (t Text) DelegationSellerDelegationState(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "ACTIVE":
+			return "In progress", true
+		case "ENDED":
+			return "Ended", true
+		case "EXPIRED":
+			return "Expired", true
+		case "REVOKED":
+			return "Revoked by the platform", true
+		}
+	}
+	switch v {
+	case "ACTIVE":
+		return "進行中", true
+	case "ENDED":
+		return "已結束", true
+	case "EXPIRED":
+		return "已到期", true
+	case "REVOKED":
+		return "已由平台撤銷", true
+	}
+	return "", false
+}
+
+func (t Text) DiscoveryHomeBlockKind(v string) (string, bool) {
+	switch v {
+	case "COLLECTION":
+		return "商品集合", true
+	case "RECOMMENDED_SELLERS":
+		return "推薦店家", true
+	case "POSTS":
+		return "店家動態", true
+	}
+	return "", false
+}
+
+func (t Text) MediaRejectReason(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "UNRECOGNIZED_FORMAT":
+			return "The file format was not recognized. Use a JPEG, PNG, WebP or GIF image.", true
+		case "SIZE_MISMATCH":
+			return "The file size does not match what was declared. Please upload it again.", true
+		case "CHECKSUM_MISMATCH":
+			return "The file was corrupted during upload. Please upload it again.", true
+		case "PROCESSING_FAILED":
+			return "The file could not be processed. Try a different image.", true
+		case "EXPIRED":
+			return "The upload timed out. Please upload it again.", true
+		}
+	}
+	switch v {
+	case "UNRECOGNIZED_FORMAT":
+		return "無法辨識檔案格式，請改用 JPEG、PNG、WebP 或 GIF 圖片。", true
+	case "SIZE_MISMATCH":
+		return "檔案大小與宣告的不一致，請重新上傳。", true
+	case "CHECKSUM_MISMATCH":
+		return "檔案在上傳過程中損毀，請重新上傳。", true
+	case "PROCESSING_FAILED":
+		return "檔案處理失敗，請換一張圖片再試。", true
+	case "EXPIRED":
+		return "上傳已逾時，請重新上傳。", true
+	}
+	return "", false
+}
+
+func (t Text) ModerationCommunityReportOutcomeUnset() string {
+	if t.Locale() == EN {
+		return "Under review"
+	}
+	return "審核中"
+}
+
+func (t Text) ModerationReportOutcome(v string) (string, bool) {
+	if t.staff {
+		switch v {
+		case "VIOLATION":
+			return "認定違規", true
+		case "NO_VIOLATION":
+			return "認定不違規", true
+		}
+		return "", false
+	}
+	if t.Locale() == EN {
+		switch v {
+		case "VIOLATION":
+			return "Resolved (violation)", true
+		case "NO_VIOLATION":
+			return "Resolved (no violation)", true
+		}
+	}
+	switch v {
+	case "VIOLATION":
+		return "已處理（違規）", true
+	case "NO_VIOLATION":
+		return "已處理（不違規）", true
+	}
+	return "", false
+}
+
+func (t Text) ModerationReportTargetKind(v string) (string, bool) {
+	if t.staff {
+		switch v {
+		case "POST":
+			return "貼文", true
+		case "COMMENT":
+			return "留言", true
+		case "FORUM_ENTRY":
+			return "討論區留言", true
+		case "BUYER":
+			return "買家", true
+		case "REVIEW":
+			return "評價", true
+		case "CHAT_MESSAGE":
+			return "聊天訊息", true
+		case "REVIEW_REPLY":
+			return "評價回覆", true
+		}
+		return "", false
+	}
+	if t.Locale() == EN {
+		switch v {
+		case "POST":
+			return "Post", true
+		case "COMMENT":
+			return "Comment", true
+		case "FORUM_ENTRY":
+			return "Forum post", true
+		case "BUYER":
+			return "User", true
+		case "REVIEW":
+			return "Review", true
+		case "CHAT_MESSAGE":
+			return "Chat message", true
+		case "REVIEW_REPLY":
+			return "Review reply", true
+		}
+	}
+	switch v {
+	case "POST":
+		return "貼文", true
+	case "COMMENT":
+		return "留言", true
+	case "FORUM_ENTRY":
+		return "討論區留言", true
+	case "BUYER":
+		return "使用者", true
+	case "REVIEW":
+		return "評價", true
+	case "CHAT_MESSAGE":
+		return "聊天訊息", true
+	case "REVIEW_REPLY":
+		return "評價回覆", true
+	}
+	return "", false
+}
+
+func (t Text) NotificationNotificationCategory(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "ORDER":
+			return "Orders", true
+		case "AFTERSALES":
+			return "Refunds and after-sales", true
+		case "PAYOUT":
+			return "Payouts", true
+		case "ACCOUNT":
+			return "Account and policy", true
+		case "CHAT":
+			return "Chat", true
+		case "REVIEW":
+			return "Reviews", true
+		case "COMMENT":
+			return "Comments", true
+		case "LIKE":
+			return "Likes", true
+		case "FOLLOW":
+			return "New followers", true
+		case "FOLLOWED_STORE_POST":
+			return "Posts from stores you follow", true
+		case "COUPON":
+			return "Coupons", true
+		case "RESTOCK":
+			return "Back in stock", true
+		case "ANNOUNCEMENT":
+			return "Announcements", true
+		case "PROCUREMENT":
+			return "Quote requests", true
+		}
+	}
+	switch v {
+	case "ORDER":
+		return "訂單", true
+	case "AFTERSALES":
+		return "退款與售後", true
+	case "PAYOUT":
+		return "撥款", true
+	case "ACCOUNT":
+		return "帳號與治理", true
+	case "CHAT":
+		return "聊天", true
+	case "REVIEW":
+		return "評價", true
+	case "COMMENT":
+		return "留言", true
+	case "LIKE":
+		return "讚", true
+	case "FOLLOW":
+		return "新的追蹤者", true
+	case "FOLLOWED_STORE_POST":
+		return "追蹤的店家發文", true
+	case "COUPON":
+		return "優惠券", true
+	case "RESTOCK":
+		return "補貨通知", true
+	case "ANNOUNCEMENT":
+		return "系統公告", true
+	case "PROCUREMENT":
+		return "詢價邀請", true
+	}
+	return "", false
+}
+
+func (t Text) NotificationNotificationChannel(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "INBOX":
+			return "Inbox", true
+		case "PUSH":
+			return "Push", true
+		case "EMAIL":
+			return "Email", true
+		}
+	}
+	switch v {
+	case "INBOX":
+		return "收件匣", true
+	case "PUSH":
+		return "推播", true
+	case "EMAIL":
+		return "Email", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentEarningsEntryStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PENDING":
+			return "Processing", true
+		case "COMPLETED":
+			return "Completed", true
+		case "FAILED":
+			return "Failed", true
+		}
+	}
+	switch v {
+	case "PENDING":
+		return "處理中", true
+	case "COMPLETED":
+		return "已完成", true
+	case "FAILED":
+		return "失敗", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentEarningsEntryType(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "TRANSFER":
+			return "Payout", true
+		case "REVERSAL":
+			return "Clawback", true
+		case "TOP_UP":
+			return "Top-up", true
+		}
+	}
+	switch v {
+	case "TRANSFER":
+		return "入帳", true
+	case "REVERSAL":
+		return "扣回", true
+	case "TOP_UP":
+		return "補差額", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentPaymentAccountStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "NOT_CREATED":
+			return "Preparing", true
+		case "UNDER_REVIEW":
+			return "Under review", true
+		case "ACTION_REQUIRED":
+			return "Setup needed", true
+		case "ENABLED":
+			return "Active", true
+		case "DISABLED":
+			return "Unavailable", true
+		}
+	}
+	switch v {
+	case "NOT_CREATED":
+		return "準備中", true
+	case "UNDER_REVIEW":
+		return "審核中", true
+	case "ACTION_REQUIRED":
+		return "待設定", true
+	case "ENABLED":
+		return "已啟用", true
+	case "DISABLED":
+		return "無法啟用", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentPaymentAnomalyKind(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PAYMENT":
+			return "Payment", true
+		case "TRANSFER":
+			return "Transfer", true
+		case "REFUND":
+			return "Refund", true
+		case "REVERSAL":
+			return "Recovery", true
+		case "TOPUP":
+			return "Top-up transfer", true
+		}
+	}
+	switch v {
+	case "PAYMENT":
+		return "付款", true
+	case "TRANSFER":
+		return "轉帳", true
+	case "REFUND":
+		return "退款", true
+	case "REVERSAL":
+		return "收回", true
+	case "TOPUP":
+		return "補差額轉帳", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentPaymentAnomalyOutcome(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "SUCCEEDED":
+			return "Provider executed it", true
+		case "FAILED":
+			return "Provider did not execute it", true
+		}
+	}
+	switch v {
+	case "SUCCEEDED":
+		return "金流商已執行", true
+	case "FAILED":
+		return "金流商沒有執行", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentPaymentAnomalyResolutionReason(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PROVIDER_EXECUTED_NOT_RECORDED":
+			return "Provider executed it, not recorded locally", true
+		case "PROVIDER_NOT_EXECUTED":
+			return "Provider did not execute the call", true
+		case "DUPLICATE":
+			return "Duplicate", true
+		case "OTHER":
+			return "Other", true
+		}
+	}
+	switch v {
+	case "PROVIDER_EXECUTED_NOT_RECORDED":
+		return "金流商已執行、本地沒記到", true
+	case "PROVIDER_NOT_EXECUTED":
+		return "金流商沒有執行", true
+	case "DUPLICATE":
+		return "重複", true
+	case "OTHER":
+		return "其他", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentPaymentRefundStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PENDING":
+			return "Pending", true
+		case "REFUNDING":
+			return "Refunding", true
+		case "SUCCEEDED":
+			return "Refunded", true
+		case "FAILED":
+			return "Refund failed", true
+		case "ANOMALY":
+			return "Needs review", true
+		}
+	}
+	switch v {
+	case "PENDING":
+		return "待送出", true
+	case "REFUNDING":
+		return "退款中", true
+	case "SUCCEEDED":
+		return "已退款", true
+	case "FAILED":
+		return "退款失敗", true
+	case "ANOMALY":
+		return "待人工處理", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentPaymentReversalStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "NONE":
+			return "Nothing to recover", true
+		case "WAITING":
+			return "Waiting", true
+		case "REVERSING":
+			return "Recovering", true
+		case "REVERSED":
+			return "Recovered", true
+		case "RELEASED":
+			return "Not recovered", true
+		case "ANOMALY":
+			return "Needs review", true
+		}
+	}
+	switch v {
+	case "NONE":
+		return "無需收回", true
+	case "WAITING":
+		return "等待收回", true
+	case "REVERSING":
+		return "收回中", true
+	case "REVERSED":
+		return "已收回", true
+	case "RELEASED":
+		return "不再收回", true
+	case "ANOMALY":
+		return "待人工處理", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentPaymentStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "CREATING":
+			return "Setting up", true
+		case "AWAITING_PAYMENT":
+			return "Awaiting payment", true
+		case "PROCESSING":
+			return "Processing", true
+		case "SUCCEEDED":
+			return "Paid", true
+		case "CANCELED":
+			return "Canceled", true
+		case "CREATE_FAILED":
+			return "Could not start", true
+		case "ANOMALY":
+			return "Needs review", true
+		}
+	}
+	switch v {
+	case "CREATING":
+		return "建立中", true
+	case "AWAITING_PAYMENT":
+		return "待付款", true
+	case "PROCESSING":
+		return "處理中", true
+	case "SUCCEEDED":
+		return "已付款", true
+	case "CANCELED":
+		return "已取消", true
+	case "CREATE_FAILED":
+		return "建立失敗", true
+	case "ANOMALY":
+		return "待人工處理", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentPaymentTopupStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "NONE":
+			return "No top-up", true
+		case "WAITING":
+			return "Waiting", true
+		case "SENDING":
+			return "Sending", true
+		case "DONE":
+			return "Topped up", true
+		case "RELEASED":
+			return "Not topped up", true
+		case "ANOMALY":
+			return "Needs review", true
+		}
+	}
+	switch v {
+	case "NONE":
+		return "無需補差額", true
+	case "WAITING":
+		return "等待補差額", true
+	case "SENDING":
+		return "補差額中", true
+	case "DONE":
+		return "已補差額", true
+	case "RELEASED":
+		return "不再補差額", true
+	case "ANOMALY":
+		return "待人工處理", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentPaymentTransferStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PENDING":
+			return "Pending", true
+		case "SUCCEEDED":
+			return "Transferred", true
+		case "FAILED":
+			return "Transfer failed", true
+		case "ANOMALY":
+			return "Needs review", true
+		}
+	}
+	switch v {
+	case "PENDING":
+		return "待轉帳", true
+	case "SUCCEEDED":
+		return "已轉帳", true
+	case "FAILED":
+		return "轉帳失敗", true
+	case "ANOMALY":
+		return "待人工處理", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentRequirementCollection(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PROVIDER":
+			return "Provider-hosted", true
+		case "PLATFORM":
+			return "Embedded on platform", true
+		}
+	}
+	switch v {
+	case "PROVIDER":
+		return "金流商收件（託管頁面）", true
+	case "PLATFORM":
+		return "平台收件（內嵌元件）", true
+	}
+	return "", false
+}
+
+func (t Text) ProcurementCancelDisposition(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "REQUESTED":
+			return "Stop requested. Wrapping up this round.", true
+		case "ALREADY_CANCELLED":
+			return "This round was already stopped, so nothing was sent again.", true
+		case "ALREADY_TERMINAL":
+			return "This round had already finished. Its completed result is still valid and was not voided by this stop.", true
+		case "TOO_LATE":
+			return "This round already finished and was sent, so it was too late to stop. Its completed result is still valid.", true
+		}
+	}
+	switch v {
+	case "REQUESTED":
+		return "已送出停止，正在收尾這一輪。", true
+	case "ALREADY_CANCELLED":
+		return "這一輪先前已經停止，這次沒有重複送出。", true
+	case "ALREADY_TERMINAL":
+		return "這一輪已經跑完了，已完成的結果仍然有效，沒有被這次停止作廢。", true
+	case "TOO_LATE":
+		return "這一輪已經完成並送出，來不及停止；已完成的結果仍然有效。", true
+	}
+	return "", false
+}
+
+func (t Text) ProcurementQuoteAcceptability(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "ACCEPTABLE":
+			return "Can be accepted", true
+		case "EXPIRED":
+			return "Past its validity period", true
+		case "WITHDRAWN":
+			return "Withdrawn by the seller", true
+		case "SUPERSEDED":
+			return "Replaced by a newer version", true
+		case "INELIGIBLE":
+			return "Not eligible to be accepted", true
+		}
+	}
+	switch v {
+	case "ACCEPTABLE":
+		return "可接受", true
+	case "EXPIRED":
+		return "已逾有效期", true
+	case "WITHDRAWN":
+		return "賣家已撤回", true
+	case "SUPERSEDED":
+		return "已被新版本取代", true
+	case "INELIGIBLE":
+		return "不符合接受資格", true
+	}
+	return "", false
+}
+
+func (t Text) ProcurementRejectionReason(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "EMPTY":
+			return "The content is empty", true
+		case "TRUNCATED":
+			return "Over the length limit, shortened", true
+		case "QUANTITY_RANGE":
+			return "The quantity is out of range", true
+		case "BUDGET_RANGE":
+			return "The budget per unit is out of range", true
+		case "UNIT_NOT_ALLOWED":
+			return "This unit is not supported", true
+		case "CITY_UNRECOGNIZED":
+			return "The city could not be recognized", true
+		case "DATE_FORMAT":
+			return "The date format is not valid", true
+		case "DATE_MISSING_YEAR":
+			return "The date is missing the year", true
+		case "DATE_PAST":
+			return "The date has already passed", true
+		case "DATE_TOO_FAR":
+			return "The date is too far ahead", true
+		case "RESOLUTION_NO_ITEM":
+			return "The item is missing or was rejected, so no item category can be set", true
+		case "RESOLUTION_NO_LABEL":
+			return "The item category has no name", true
+		case "RESOLUTION_UNKNOWN_KIND":
+			return "The way the item category was decided is unknown", true
+		}
+	}
+	switch v {
+	case "EMPTY":
+		return "內容是空的", true
+	case "TRUNCATED":
+		return "超過長度上限，已截斷", true
+	case "QUANTITY_RANGE":
+		return "數量不在可接受的範圍內", true
+	case "BUDGET_RANGE":
+		return "單價預算不在可接受的範圍內", true
+	case "UNIT_NOT_ALLOWED":
+		return "這個單位不支援", true
+	case "CITY_UNRECOGNIZED":
+		return "無法辨識這個縣市", true
+	case "DATE_FORMAT":
+		return "日期格式不正確", true
+	case "DATE_MISSING_YEAR":
+		return "日期缺少西元年份", true
+	case "DATE_PAST":
+		return "日期已經過了", true
+	case "DATE_TOO_FAR":
+		return "日期太久以後", true
+	case "RESOLUTION_NO_ITEM":
+		return "品項未確定，無法指定品項分類", true
+	case "RESOLUTION_NO_LABEL":
+		return "品項分類沒有名稱", true
+	case "RESOLUTION_UNKNOWN_KIND":
+		return "品項分類的判定方式不明", true
+	}
+	return "", false
+}
+
+func (t Text) ProcurementRunFailureReason(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "WORKER_LOST":
+			return "This round was interrupted. Please send it again.", true
+		case "SEARCH_FAILED":
+			return "The candidate search failed. Please search again.", true
+		case "TURN_PIPELINE_ERROR":
+			return "Something went wrong while processing this round. Please send it again.", true
+		case "MODEL_UNAVAILABLE":
+			return "Hawkr Agent can't reply right now. Please send it again later.", true
+		case "ITEM_CATEGORY_UNAVAILABLE":
+			return "The item category has changed. Please choose the item again.", true
+		case "ANSWER_REJECTED":
+			return "This answer could not be used. Please answer again.", true
+		}
+	}
+	switch v {
+	case "WORKER_LOST":
+		return "這一輪處理中斷了，請重新送出。", true
+	case "SEARCH_FAILED":
+		return "候選搜尋失敗，請重新搜尋。", true
+	case "TURN_PIPELINE_ERROR":
+		return "這一輪處理時發生錯誤，請重新送出。", true
+	case "MODEL_UNAVAILABLE":
+		return "Hawkr Agent 暫時無法回覆，請稍後重新送出。", true
+	case "ITEM_CATEGORY_UNAVAILABLE":
+		return "品項分類已調整，請重新選擇品項。", true
+	case "ANSWER_REJECTED":
+		return "這個回答無法採用，請重新回答。", true
+	}
+	return "", false
+}
+
+func (t Text) ReviewReviewRatingLabel1() string {
+	if t.Locale() == EN {
+		return "Very dissatisfied"
+	}
+	return "非常不滿意"
+}
+
+func (t Text) ReviewReviewRatingLabel2() string {
+	if t.Locale() == EN {
+		return "Dissatisfied"
+	}
+	return "不滿意"
+}
+
+func (t Text) ReviewReviewRatingLabel3() string {
+	if t.Locale() == EN {
+		return "Okay"
+	}
+	return "一般"
+}
+
+func (t Text) ReviewReviewRatingLabel4() string {
+	if t.Locale() == EN {
+		return "Satisfied"
+	}
+	return "滿意"
+}
+
+func (t Text) ReviewReviewRatingLabel5() string {
+	if t.Locale() == EN {
+		return "Very satisfied"
+	}
+	return "非常滿意"
+}
+
+func (t Text) ReviewReviewAuthorAnonymousName() string {
+	if t.Locale() == EN {
+		return "Anonymous member"
+	}
+	return "匿名會員"
+}
+
 func (t Text) SellerContentKind(v string) (string, bool) {
 	switch v {
 	case "POST":
@@ -172,44 +1600,106 @@ func (t Text) SellerContentKind(v string) (string, bool) {
 		return "留言", true
 	case "FORUM_ENTRY":
 		return "討論區留言", true
+	case "CHAT_MESSAGE":
+		return "聊天訊息", true
+	case "REVIEW_REPLY":
+		return "評價回覆", true
+	case "PRODUCT":
+		return "商品", true
 	}
 	return "", false
 }
 
-// SellerKYCField 是 seller.KYCField 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) SellerInquiryKind(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "RECORDS":
+			return "Provide records", true
+		case "EXPLANATION":
+			return "Provide an explanation", true
+		}
+	}
+	switch v {
+	case "RECORDS":
+		return "提供紀錄", true
+	case "EXPLANATION":
+		return "請說明", true
+	}
+	return "", false
+}
+
+func (t Text) SellerInquiryReplyChannel(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PHONE":
+			return "Phone", true
+		case "EMAIL":
+			return "Email", true
+		case "MESSAGING":
+			return "Messaging app", true
+		case "OTHER":
+			return "Other", true
+		case "SELLER_CENTER":
+			return "Seller Center", true
+		}
+	}
+	switch v {
+	case "PHONE":
+		return "電話", true
+	case "EMAIL":
+		return "電子信箱", true
+	case "MESSAGING":
+		return "通訊軟體", true
+	case "OTHER":
+		return "其他管道", true
+	case "SELLER_CENTER":
+		return "賣家中心", true
+	}
+	return "", false
+}
+
+func (t Text) SellerInquiryState(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "OPEN":
+			return "Awaiting reply", true
+		case "REPLIED":
+			return "Replied", true
+		case "WITHDRAWN":
+			return "Withdrawn", true
+		}
+	}
+	switch v {
+	case "OPEN":
+		return "待回覆", true
+	case "REPLIED":
+		return "已回覆", true
+	case "WITHDRAWN":
+		return "已撤回", true
+	}
+	return "", false
+}
+
+func (t Text) SellerKYCApplicationDecideTime(time string) string {
+	if t.Locale() == EN {
+		return "Approved at: " + time
+	}
+	return "核准時間：" + time
+}
+
+func (t Text) SellerKYCApplicationSubmitTime(time string) string {
+	if t.Locale() == EN {
+		return "Submitted at: " + time
+	}
+	return "送出時間：" + time
+}
+
 func (t Text) SellerKYCField(v string) (string, bool) {
 	switch v {
-	case "REAL_NAME":
-		return "真實姓名", true
-	case "BIRTH_DATE":
-		return "出生日期", true
-	case "ID_CARD_ISSUE_DATE":
-		return "發證日期", true
-	case "ID_CARD_ISSUE_TYPE":
-		return "發證類型", true
-	case "ID_CARD_ISSUE_LOCATION":
-		return "發證地點", true
-	case "ENGLISH_NAME":
-		return "英文姓名", true
-	case "BANK_NAME":
-		return "銀行名稱", true
-	case "BANK_CODE":
-		return "銀行代碼", true
-	case "BANK_ACCOUNT":
-		return "銀行帳號", true
 	case "PRODUCT_TYPE":
 		return "主要商品類型", true
 	case "WEBSITE_URL":
 		return "官方網站", true
-	case "ID_CARD_FRONT":
-		return "身分證正面照", true
-	case "ID_CARD_BACK":
-		return "身分證反面照", true
-	case "BANK_BOOK":
-		return "存摺封面", true
-	case "INDIVIDUAL_ID_CARD_NO":
-		return "身分證字號", true
 	case "BUSINESS_COMPANY_NAME":
 		return "公司名稱", true
 	case "BUSINESS_TAX_ID":
@@ -218,8 +1708,6 @@ func (t Text) SellerKYCField(v string) (string, bool) {
 		return "設立日期", true
 	case "BUSINESS_COMPANY_PHONE":
 		return "公司電話", true
-	case "BUSINESS_REP_ID_CARD_NO":
-		return "負責人身分證字號", true
 	case "BUSINESS_COMPANY_DOCUMENTS":
 		return "補充文件", true
 	case "BUSINESS_COMPANY_ADDRESS":
@@ -228,180 +1716,66 @@ func (t Text) SellerKYCField(v string) (string, bool) {
 	return "", false
 }
 
-// SellerKYCFlowStatus 是 seller.KYCFlowStatus 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
-func (t Text) SellerKYCFlowStatus(v string) (string, bool) {
+func (t Text) SellerKYCStatus(v string) (string, bool) {
 	if t.staff {
 		switch v {
-		case "NOT_STARTED":
-			return "尚未申請", true
 		case "DRAFT":
 			return "填寫中", true
 		case "SUBMITTED":
 			return "待審核", true
-		case "REJECTED":
-			return "已退回", true
-		case "BINDING":
-			return "PayUni 綁定中", true
-		case "BIND_FAILED":
-			return "待重新綁定", true
-		case "FORWARDED":
-			return "PayUni 審核中", true
-		case "UNDER_REVIEW":
-			return "PayUni 審核中", true
-		case "PENDING_INFO":
-			return "PayUni 待補件", true
 		case "APPROVED":
 			return "已核准", true
-		case "PAYUNI_REJECTED":
-			return "PayUni 審核未通過", true
+		case "REJECTED":
+			return "已退回", true
+		case "CANCELLED":
+			return "已取消", true
 		}
 		return "", false
 	}
+	if t.Locale() == EN {
+		switch v {
+		case "DRAFT":
+			return "Draft", true
+		case "SUBMITTED":
+			return "Under review", true
+		case "APPROVED":
+			return "Approved", true
+		case "REJECTED":
+			return "Needs changes", true
+		case "CANCELLED":
+			return "Cancelled", true
+		}
+	}
 	switch v {
-	case "NOT_STARTED":
-		return "待認證", true
 	case "DRAFT":
-		return "填寫中", true
+		return "草稿", true
 	case "SUBMITTED":
-		return "平台審核中", true
-	case "REJECTED":
-		return "未通過", true
-	case "BINDING":
-		return "PayUni 審核中", true
-	case "BIND_FAILED":
-		return "PayUni 建檔失敗，處理中", true
-	case "FORWARDED":
-		return "PayUni 審核中", true
-	case "UNDER_REVIEW":
-		return "PayUni 審核中", true
-	case "PENDING_INFO":
-		return "需補件", true
+		return "審核中", true
 	case "APPROVED":
 		return "已通過", true
-	case "PAYUNI_REJECTED":
-		return "PayUni 審核未通過", true
-	}
-	return "", false
-}
-
-// SellerKYCFlowStatusAction 是 seller.KYCFlowStatus.action 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
-func (t Text) SellerKYCFlowStatusAction(v string) (string, bool) {
-	switch v {
-	case "NOT_STARTED":
-		return "開始認證", true
-	case "DRAFT":
-		return "開始認證", true
-	case "SUBMITTED":
-		return "查看進度", true
 	case "REJECTED":
-		return "前往補件", true
-	case "BINDING":
-		return "查看進度", true
-	case "BIND_FAILED":
-		return "查看進度", true
-	case "FORWARDED":
-		return "查看進度", true
-	case "UNDER_REVIEW":
-		return "查看進度", true
-	case "PENDING_INFO":
-		return "前往補件", true
-	case "PAYUNI_REJECTED":
-		return "前往補件", true
+		return "需修改", true
+	case "CANCELLED":
+		return "已取消", true
 	}
 	return "", false
 }
 
-// SellerKYCFlowStatusBannerDescription 是 seller.KYCFlowStatus.banner_description 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
-func (t Text) SellerKYCFlowStatusBannerDescription(v string) (string, bool) {
-	switch v {
-	case "NOT_STARTED":
-		return "完成認證後才能正式收款、提領與配送設定。", true
-	case "DRAFT":
-		return "完成認證後才能正式收款、提領與配送設定。", true
-	case "SUBMITTED":
-		return "審核通過後將自動送出至 PayUni 進行金流審核。", true
-	case "REJECTED":
-		return "請查看退件原因並編輯後重新送出。", true
-	case "APPROVED":
-		return "可開始正式收款、提領與配送設定。", true
-	}
-	return "", false
-}
-
-// SellerKYCFlowStatusBannerTitle 是 seller.KYCFlowStatus.banner_title 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
-func (t Text) SellerKYCFlowStatusBannerTitle(v string) (string, bool) {
-	switch v {
-	case "NOT_STARTED":
-		return "尚未開始商家認證", true
-	case "DRAFT":
-		return "尚未開始商家認證", true
-	case "SUBMITTED":
-		return "平台審核中", true
-	case "REJECTED":
-		return "認證未通過", true
-	case "APPROVED":
-		return "商家認證已通過", true
-	}
-	return "", false
-}
-
-// SellerKYCFlowStatusGateHeading 是 seller.KYCFlowStatus.gate_heading 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
-func (t Text) SellerKYCFlowStatusGateHeading(v string) (string, bool) {
-	switch v {
-	case "NOT_STARTED":
-		return "尚未通過商家認證", true
-	case "DRAFT":
-		return "尚未通過商家認證", true
-	case "SUBMITTED":
-		return "商家認證審核中", true
-	case "REJECTED":
-		return "商家認證需要補件", true
-	case "APPROVED":
-		return "尚未通過商家認證", true
-	}
-	return "", false
-}
-
-// SellerKYCFlowStatusGateMessage 是 seller.KYCFlowStatus.gate_message 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
-func (t Text) SellerKYCFlowStatusGateMessage(v string, subject string) (string, bool) {
-	switch v {
-	case "NOT_STARTED":
-		return "請先完成商家認證，才能" + subject + "。", true
-	case "DRAFT":
-		return "請先完成商家認證，才能" + subject + "。", true
-	case "SUBMITTED":
-		return "你的商家認證平台審核中，通過後將自動送出至 PayUni 進行金流審核，完成後就能" + subject + "。", true
-	case "REJECTED":
-		return "認證未通過，請修改資料後重新送審。", true
-	case "APPROVED":
-		return "請先完成商家認證，才能" + subject + "。", true
-	}
-	return "", false
-}
-
-// SellerMeasureAppealDeadline 是 seller.Measure.appeal_deadline 的文案。
 func (t Text) SellerMeasureAppealDeadline(deadline string) string {
 	return "申覆期限：" + deadline
 }
 
-// SellerMeasureMetaKind 是 seller.Measure.meta_kind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureMetaKind(kind string) (string, bool) {
 	kindText, ok := t.SellerMeasureKind(kind)
 	if !ok {
 		return "", false
 	}
+	if t.Locale() == EN {
+		return "Measure: " + kindText, true
+	}
 	return "措施：" + kindText, true
 }
 
-// SellerMeasureMetaSeverity 是 seller.Measure.meta_severity 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureMetaSeverity(severity string) (string, bool) {
 	severityText, ok := t.SellerViolationSeverity(severity)
 	if !ok {
@@ -410,8 +1784,6 @@ func (t Text) SellerMeasureMetaSeverity(severity string) (string, bool) {
 	return "嚴重程度：" + severityText, true
 }
 
-// SellerMeasureMetaTerminationGround 是 seller.Measure.meta_termination_ground 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureMetaTerminationGround(ground string) (string, bool) {
 	groundText, ok := t.SellerTerminationGround(ground)
 	if !ok {
@@ -420,12 +1792,24 @@ func (t Text) SellerMeasureMetaTerminationGround(ground string) (string, bool) {
 	return "事由：" + groundText, true
 }
 
-// SellerMeasureRejectionCooldownWarning 是 seller.Measure.rejection_cooldown_warning 的文案。
 func (t Text) SellerMeasureRejectionCooldownWarning(days int) string {
 	return "若本次經駁回，將於 " + strconv.Itoa(days) + " 日內不得再提出解除請求"
 }
 
-// SellerMeasureSuspensionActiveOpen 是 seller.Measure.suspension_active_open 的文案。
+func (t Text) SellerMeasureRemovedContentsCleared() string {
+	if t.Locale() == EN {
+		return "The copy of this content was deleted after the retention period."
+	}
+	return "內容副本已超過保留期限並刪除。"
+}
+
+func (t Text) SellerMeasureRemovedContentsHeading() string {
+	if t.Locale() == EN {
+		return "Removed content"
+	}
+	return "下架的內容"
+}
+
 func (t Text) SellerMeasureSuspensionActiveOpen() string {
 	if t.Locale() == EN {
 		return "Suspended (no end date; under periodic review by the platform)"
@@ -433,7 +1817,6 @@ func (t Text) SellerMeasureSuspensionActiveOpen() string {
 	return "停權中（未定結束時間，平台定期複審）"
 }
 
-// SellerMeasureSuspensionActiveUntil 是 seller.Measure.suspension_active_until 的文案。
 func (t Text) SellerMeasureSuspensionActiveUntil(end string) string {
 	if t.Locale() == EN {
 		return "Suspended until " + end
@@ -441,7 +1824,6 @@ func (t Text) SellerMeasureSuspensionActiveUntil(end string) string {
 	return "停權中（至 " + end + "）"
 }
 
-// SellerMeasureSuspensionEnded 是 seller.Measure.suspension_ended 的文案。
 func (t Text) SellerMeasureSuspensionEnded(end string) string {
 	if t.Locale() == EN {
 		return "Ended on " + end
@@ -449,28 +1831,22 @@ func (t Text) SellerMeasureSuspensionEnded(end string) string {
 	return "已於 " + end + " 結束"
 }
 
-// SellerMeasureTerminationEffective 是 seller.Measure.termination_effective 的文案。
 func (t Text) SellerMeasureTerminationEffective(start string) string {
 	return "終止生效：" + start
 }
 
-// SellerMeasureTerminationEffectiveEnded 是 seller.Measure.termination_effective_ended 的文案。
 func (t Text) SellerMeasureTerminationEffectiveEnded(start string, end string) string {
 	return "終止生效：" + start + "，合作已於 " + end + " 結束"
 }
 
-// SellerMeasureTerminationNotice 是 seller.Measure.termination_notice 的文案。
 func (t Text) SellerMeasureTerminationNotice(start string) string {
 	return "平台已通知將於 " + start + " 終止合作。在此之前店家照常營業；如有異議，可提出申覆。"
 }
 
-// SellerMeasureTitleFallback 是 seller.Measure.title_fallback 的文案。
 func (t Text) SellerMeasureTitleFallback() string {
 	return "措施紀錄"
 }
 
-// SellerMeasureTitleRisk 是 seller.Measure.title_risk 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureTitleRisk(ground string) (string, bool) {
 	groundText, ok := t.SellerRiskGround(ground)
 	if !ok {
@@ -479,13 +1855,17 @@ func (t Text) SellerMeasureTitleRisk(ground string) (string, bool) {
 	return "風險：" + groundText, true
 }
 
-// SellerMeasureTitleRiskFallback 是 seller.Measure.title_risk_fallback 的文案。
 func (t Text) SellerMeasureTitleRiskFallback() string {
 	return "風險措施"
 }
 
-// SellerMeasureBasis 是 seller.MeasureBasis 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) SellerMeasureViewContentLink() string {
+	if t.Locale() == EN {
+		return "View post"
+	}
+	return "查看貼文"
+}
+
 func (t Text) SellerMeasureBasis(v string) (string, bool) {
 	switch v {
 	case "VIOLATION":
@@ -498,9 +1878,13 @@ func (t Text) SellerMeasureBasis(v string) (string, bool) {
 	return "", false
 }
 
-// SellerMeasureKind 是 seller.MeasureKind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureKind(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "CONTENT_TAKEDOWN":
+			return "Content removal", true
+		}
+	}
 	switch v {
 	case "WARNING":
 		return "警告", true
@@ -514,13 +1898,10 @@ func (t Text) SellerMeasureKind(v string) (string, bool) {
 	return "", false
 }
 
-// SellerMeasureRequestReplyNote 是 seller.MeasureRequest.reply_note 的文案。
 func (t Text) SellerMeasureRequestReplyNote(reason string) string {
 	return "平台回覆：" + reason
 }
 
-// SellerMeasureRequestKind 是 seller.MeasureRequestKind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureRequestKind(v string) (string, bool) {
 	switch v {
 	case "APPEAL":
@@ -531,8 +1912,6 @@ func (t Text) SellerMeasureRequestKind(v string) (string, bool) {
 	return "", false
 }
 
-// SellerMeasureRequestKindSubmittedNote 是 seller.MeasureRequestKind.submitted_note 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureRequestKindSubmittedNote(v string) (string, bool) {
 	switch v {
 	case "APPEAL":
@@ -543,8 +1922,6 @@ func (t Text) SellerMeasureRequestKindSubmittedNote(v string) (string, bool) {
 	return "", false
 }
 
-// SellerMeasureRequestState 是 seller.MeasureRequestState 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureRequestState(v string) (string, bool) {
 	if t.staff {
 		switch v {
@@ -572,8 +1949,6 @@ func (t Text) SellerMeasureRequestState(v string) (string, bool) {
 	return "", false
 }
 
-// SellerMeasureRequestStateWithKind 是 seller.MeasureRequestState.with_kind 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, bool) {
 	if t.staff {
 		switch v {
@@ -662,8 +2037,6 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, 
 	return "", false
 }
 
-// SellerMeasureState 是 seller.MeasureState 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerMeasureState(v string, kind string) (string, bool) {
 	switch v {
 	case "ISSUED":
@@ -689,32 +2062,166 @@ func (t Text) SellerMeasureState(v string, kind string) (string, bool) {
 	return "", false
 }
 
-// SellerPayUniState 是 seller.PayUniState 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
-func (t Text) SellerPayUniState(v string) (string, bool) {
+func (t Text) SellerOnboardingActionButton(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "EDIT_PROFILE":
+			return "Go to settings", true
+		case "SUBMIT_CERTIFICATION":
+			return "Go to seller verification", true
+		case "START_PAYMENT_ONBOARDING":
+			return "Go to payout account setup", true
+		case "CONTACT_SUPPORT":
+			return "Contact support", true
+		case "EDIT_SHIPPING_FEE":
+			return "Set shipping fee", true
+		}
+	}
 	switch v {
-	case "REVIEWING":
-		return "PayUni 審核中", true
-	case "PENDING_INFO":
-		return "PayUni 需要補件", true
-	case "FIXABLE":
-		return "PayUni 需要補件", true
-	case "FIX_VIA_SUPPORT":
-		return "PayUni 需要補件", true
+	case "EDIT_PROFILE":
+		return "去設定", true
+	case "SUBMIT_CERTIFICATION":
+		return "前往商家認證", true
+	case "START_PAYMENT_ONBOARDING":
+		return "前往設定收款帳戶", true
 	case "CONTACT_SUPPORT":
-		return "PayUni 申請未通過", true
-	case "RETRY_LATER":
-		return "PayUni 暫時無法處理", true
-	case "TERMINATED":
-		return "PayUni 收款帳戶已終止", true
-	case "APPROVED":
-		return "PayUni 收款已啟用", true
+		return "聯絡客服", true
+	case "EDIT_SHIPPING_FEE":
+		return "設定運費", true
 	}
 	return "", false
 }
 
-// SellerRevokeReason 是 seller.RevokeReason 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) SellerOnboardingTaskIdDescription(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PROFILE":
+			return "Store name, logo and location.", true
+		case "PLATFORM_REVIEW":
+			return "Platform review of your business details and tax ID.", true
+		case "PAYMENT_ACCOUNT":
+			return "Set up your identity and bank details with the payment provider.", true
+		case "SHIPPING_FEE":
+			return "Set a flat shipping fee and an optional free shipping threshold.", true
+		}
+	}
+	switch v {
+	case "PROFILE":
+		return "店名、logo 與所在地。", true
+	case "PLATFORM_REVIEW":
+		return "商家資料與統編的平台審核。", true
+	case "PAYMENT_ACCOUNT":
+		return "向金流商設定身分與銀行資料。", true
+	case "SHIPPING_FEE":
+		return "設定固定運費與免運門檻。", true
+	}
+	return "", false
+}
+
+func (t Text) SellerOnboardingTaskIdPanelDescription(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PROFILE":
+			return "To be found by buyers, your store needs a name, a logo and a location.", true
+		case "PLATFORM_REVIEW":
+			return "Once the platform review is approved, your store can go public and you can set up a payout account.", true
+		case "PAYMENT_ACCOUNT":
+			return "Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled.", true
+		case "SHIPPING_FEE":
+			return "Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout.", true
+		}
+	}
+	switch v {
+	case "PROFILE":
+		return "買家要看得到你的店，需要有店名、logo 與所在地。", true
+	case "PLATFORM_REVIEW":
+		return "平台審核通過後，店面才能公開，並開放設定收款帳戶。", true
+	case "PAYMENT_ACCOUNT":
+		return "身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。", true
+	case "SHIPPING_FEE":
+		return "設定固定運費與免運門檻，讓買家結帳前知道運費。", true
+	}
+	return "", false
+}
+
+func (t Text) SellerOnboardingTaskIdPanelTitle(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PROFILE":
+			return "Complete your store profile", true
+		case "PLATFORM_REVIEW":
+			return "Complete the platform review", true
+		case "PAYMENT_ACCOUNT":
+			return "Set up your payout account", true
+		case "SHIPPING_FEE":
+			return "Set up shipping fees", true
+		}
+	}
+	switch v {
+	case "PROFILE":
+		return "完成商店資料", true
+	case "PLATFORM_REVIEW":
+		return "完成平台審核", true
+	case "PAYMENT_ACCOUNT":
+		return "設定收款帳戶", true
+	case "SHIPPING_FEE":
+		return "設定運費", true
+	}
+	return "", false
+}
+
+func (t Text) SellerPaymentAccountPayoutsInactiveNote() string {
+	if t.Locale() == EN {
+		return "Payouts to your bank account are not enabled yet. The payment provider may ask you for more information."
+	}
+	return "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。"
+}
+
+func (t Text) SellerReportOutcome(v string) (string, bool) {
+	if t.staff {
+		switch v {
+		case "ACTION_TAKEN":
+			return "已採取措施", true
+		case "NO_VIOLATION":
+			return "未違規", true
+		case "INSUFFICIENT":
+			return "內容不足", true
+		case "DUPLICATE":
+			return "重複", true
+		case "ABUSIVE":
+			return "濫報", true
+		}
+		return "", false
+	}
+	if t.Locale() == EN {
+		switch v {
+		case "ACTION_TAKEN":
+			return "Resolved (action taken)", true
+		case "NO_VIOLATION":
+			return "Resolved (no violation)", true
+		case "INSUFFICIENT":
+			return "Resolved (insufficient information)", true
+		case "DUPLICATE":
+			return "Resolved (duplicate report)", true
+		case "ABUSIVE":
+			return "Resolved (not accepted)", true
+		}
+	}
+	switch v {
+	case "ACTION_TAKEN":
+		return "已處理（已採取措施）", true
+	case "NO_VIOLATION":
+		return "已處理（不違規）", true
+	case "INSUFFICIENT":
+		return "已處理（資料不足）", true
+	case "DUPLICATE":
+		return "已處理（重複檢舉）", true
+	case "ABUSIVE":
+		return "已處理（不受理）", true
+	}
+	return "", false
+}
+
 func (t Text) SellerRevokeReason(v string) (string, bool) {
 	switch v {
 	case "APPEAL_ACCEPTED":
@@ -725,16 +2232,12 @@ func (t Text) SellerRevokeReason(v string) (string, bool) {
 		return "主管機關或法院的決定", true
 	case "OTHER":
 		return "其他", true
-	case "FINDING_REVOKED":
-		return "依據的認定已撤銷", true
-	case "SOURCE_REVOKED":
-		return "關聯的終止已撤銷", true
+	case "CASCADED":
+		return "依據的處分已撤銷", true
 	}
 	return "", false
 }
 
-// SellerRiskGround 是 seller.RiskGround 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerRiskGround(v string) (string, bool) {
 	switch v {
 	case "TRANSACTION":
@@ -757,26 +2260,20 @@ func (t Text) SellerRiskGround(v string) (string, bool) {
 	return "", false
 }
 
-// SellerSellerPayUniFixFieldsHeading 是 seller.SellerPayUni.fix_fields_heading 的文案。
-func (t Text) SellerSellerPayUniFixFieldsHeading() string {
-	return "請修正以下資料"
-}
-
-// SellerSellerPayUniReasonHeading 是 seller.SellerPayUni.reason_heading 的文案。
-func (t Text) SellerSellerPayUniReasonHeading() string {
-	return "PayUni 的審核意見"
-}
-
-// SellerSellerRequirement 是 seller.SellerRequirement 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerSellerRequirement(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "ONBOARDING_COMPLETE":
+			return "Platform review and payout account both completed", true
+		}
+	}
 	switch v {
 	case "STORE_ACTIVE":
 		return "店家未關閉", true
 	case "NOT_SUSPENDED":
 		return "帳號未停權", true
-	case "KYC_APPROVED":
-		return "商家認證已通過", true
+	case "ONBOARDING_COMPLETE":
+		return "平台審核與收款帳戶都完成", true
 	case "STORE_NAME":
 		return "店名", true
 	case "LOGO":
@@ -789,8 +2286,6 @@ func (t Text) SellerSellerRequirement(v string) (string, bool) {
 	return "", false
 }
 
-// SellerStoreField 是 seller.StoreField 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerStoreField(v string) (string, bool) {
 	switch v {
 	case "ADDRESS":
@@ -807,8 +2302,13 @@ func (t Text) SellerStoreField(v string) (string, bool) {
 	return "", false
 }
 
-// SellerTerminationGround 是 seller.TerminationGround 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
+func (t Text) SellerStoreReportOutcomeUnset() string {
+	if t.Locale() == EN {
+		return "Under review"
+	}
+	return "審核中"
+}
+
 func (t Text) SellerTerminationGround(v string) (string, bool) {
 	switch v {
 	case "NOTICE":
@@ -837,8 +2337,6 @@ func (t Text) SellerTerminationGround(v string) (string, bool) {
 	return "", false
 }
 
-// SellerViolationSeverity 是 seller.ViolationSeverity 的文案。
-// 不認得的值、UNSPECIFIED、沒有文字的值回 ("", false)；伺服器不顯示「未知」。
 func (t Text) SellerViolationSeverity(v string) (string, bool) {
 	switch v {
 	case "LOW":
@@ -849,6 +2347,24 @@ func (t Text) SellerViolationSeverity(v string) (string, bool) {
 		return "高", true
 	case "CRITICAL":
 		return "嚴重", true
+	}
+	return "", false
+}
+
+func (t Text) SocialCommentStatePlaceholder(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DELETED":
+			return "This comment was deleted", true
+		case "HIDDEN":
+			return "This comment was hidden", true
+		}
+	}
+	switch v {
+	case "DELETED":
+		return "此留言已刪除", true
+	case "HIDDEN":
+		return "此留言已被隱藏", true
 	}
 	return "", false
 }

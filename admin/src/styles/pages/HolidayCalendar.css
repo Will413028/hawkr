@@ -1,12 +1,8 @@
-/* ========== 假日行事曆管理頁面樣式 ========== */
-
 .hcal-page {
 	font-family: "Inter", system-ui, -apple-system, sans-serif;
 	color: var(--gray-900);
 	-webkit-font-smoothing: antialiased;
 }
-
-/* ========== 區塊卡片 ========== */
 
 .hcal-card {
 	background: var(--white, #ffffff);
@@ -38,8 +34,6 @@
 	margin: 0 0 20px 0;
 	line-height: 1.6;
 }
-
-/* ========== 上傳 Dropzone ========== */
 
 .hcal-dropzone {
 	display: block;
@@ -78,8 +72,6 @@
 	font-weight: 600;
 	color: var(--gray-700);
 }
-
-/* ========== 本地解析預覽 ========== */
 
 .hcal-preview {
 	margin-top: 20px;
@@ -186,8 +178,6 @@
 	font-size: 14px;
 }
 
-/* ========== 動作列 / 結果回饋 ========== */
-
 .hcal-actions {
 	display: flex;
 	justify-content: flex-end;
@@ -213,8 +203,6 @@
 	background: var(--danger-bg, #ffebee);
 	color: var(--danger, #e7000b);
 }
-
-/* ========== 覆蓋現況 ========== */
 
 .hcal-coverage-summary {
 	display: flex;
@@ -281,8 +269,6 @@
 	display: block;
 	margin-bottom: 12px;
 }
-
-/* ========== 二次確認對話框 ========== */
 
 .hcal-confirm-stats {
 	display: flex;

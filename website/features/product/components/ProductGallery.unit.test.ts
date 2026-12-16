@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { create } from "@bufbuild/protobuf";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import {
 	act,
 	cleanup,
@@ -94,10 +96,20 @@ function detailAt(index: number): HTMLImageElement {
 	return image;
 }
 
+function apiImages(values: string[]) {
+	return values.map((value) =>
+		create(ImageSchema, {
+			uriTemplate: /^https?:/.test(value)
+				? value
+				: value.trim() && `${MEDIA_BASE}/i/{preset}/${value}`,
+		}),
+	);
+}
+
 function renderGallery(thumbnails = images) {
 	return render(
 		createElement(ProductGallery, {
-			thumbnails,
+			images: apiImages(thumbnails),
 			productName: "在地番茄",
 		}),
 	);
@@ -153,7 +165,7 @@ describe("ProductGallery measured media", () => {
 	it("renders only reusable previews before the browser measures the box", () => {
 		const html = renderToString(
 			createElement(ProductGallery, {
-				thumbnails: [images[0]],
+				images: apiImages([images[0]]),
 				productName: "在地番茄",
 			}),
 		);
@@ -179,37 +191,38 @@ describe("ProductGallery measured media", () => {
 	it.each([
 		{ width: 390, density: 3, preset: "detail" },
 		{ width: 700, density: 2, preset: "banner" },
-	])("uses $preset for a $width px box at $density x", ({
-		width,
-		density,
-		preset,
-	}) => {
-		galleryWidth = width;
-		vi.stubGlobal("devicePixelRatio", density);
-		renderGallery();
-		expect(details()).toHaveLength(8);
-		for (const [index, preview] of previews().entries()) {
-			if (index === 1) {
-				expect(preview.src).toBe(`${MEDIA_BASE}/i/motion/${images[index]}`);
-				expect(preview.parentElement?.querySelectorAll("img")).toHaveLength(1);
-				continue;
+	])(
+		"uses $preset for a $width px box at $density x",
+		({ width, density, preset }) => {
+			galleryWidth = width;
+			vi.stubGlobal("devicePixelRatio", density);
+			renderGallery();
+			expect(details()).toHaveLength(8);
+			for (const [index, preview] of previews().entries()) {
+				if (index === 1) {
+					expect(preview.src).toBe(`${MEDIA_BASE}/i/motion/${images[index]}`);
+					expect(preview.parentElement?.querySelectorAll("img")).toHaveLength(
+						1,
+					);
+					continue;
+				}
+				const detail = detailAt(index);
+				expect(detail.src).toBe(`${MEDIA_BASE}/i/${preset}/${images[index]}`);
+				expect(detail.getAttribute("data-priority")).toBe("false");
+				expect(detail.getAttribute("loading")).toBe(
+					index === 0 ? "eager" : "lazy",
+				);
+				expect(detail.getAttribute("fetchpriority")).toBe(
+					index === 0 ? "high" : "low",
+				);
 			}
-			const detail = detailAt(index);
-			expect(detail.src).toBe(`${MEDIA_BASE}/i/${preset}/${images[index]}`);
-			expect(detail.getAttribute("data-priority")).toBe("false");
-			expect(detail.getAttribute("loading")).toBe(
-				index === 0 ? "eager" : "lazy",
-			);
-			expect(detail.getAttribute("fetchpriority")).toBe(
-				index === 0 ? "high" : "low",
-			);
-		}
-		expect(
-			previews().filter(
-				(image) => image.getAttribute("data-priority") === "true",
-			),
-		).toHaveLength(1);
-	});
+			expect(
+				previews().filter(
+					(image) => image.getAttribute("data-priority") === "true",
+				),
+			).toHaveLength(1);
+		},
+	);
 
 	it("promotes selected images and their neighbors while retaining decoded images on return", () => {
 		renderGallery();
@@ -329,7 +342,6 @@ describe("ProductGallery measured media", () => {
 			expect(thumb.src).toContain(images[index]);
 		}
 		expect(thumbs[1].src).toBe(`${MEDIA_BASE}/i/motion/${images[1]}`);
-		// The square thumb derivative would crop the uploaded 4:3 image again.
 		expect(thumbs[0].src).toBe(`${MEDIA_BASE}/i/card/${images[0]}`);
 	});
 
@@ -354,7 +366,13 @@ describe("ProductGallery measured media", () => {
 	it("keeps controls available before loading, deduplicates and caps the gallery", () => {
 		render(
 			createElement(ProductGallery, {
-				thumbnails: ["", " ", images[0], ...images, "public/product/extra.jpg"],
+				images: apiImages([
+					"",
+					" ",
+					images[0],
+					...images,
+					"public/product/extra.jpg",
+				]),
 				productName: "在地番茄",
 				tags: ["在地", "當季"],
 			}),

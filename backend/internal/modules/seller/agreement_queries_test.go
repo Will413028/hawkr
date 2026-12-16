@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// agreement_acceptances 只追加：queries 裡沒有 DELETE、TRUNCATE；UPDATE 只允許一條，名稱是 PurgeAgreementSources，而且它只把
-// client_ip、user_agent 清成 NULL 並記下 pii_purged_at。寫入的 INSERT 沒有 ON CONFLICT（每次同意事件一列）。
 func TestAgreementAcceptancesAreAppendOnly(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("db", "queries", "*.sql"))
 	if err != nil || len(files) == 0 {
@@ -29,7 +27,6 @@ func TestAgreementAcceptancesAreAppendOnly(t *testing.T) {
 		}
 		for _, loc := range update.FindAllIndex(body, -1) {
 			stmt := string(body[loc[0]:loc[1]])
-			// 往前找這條語句所屬的 query 名稱。
 			names := regexp.MustCompile(`(?m)^-- name: (\w+)`).FindAllStringSubmatch(string(body[:loc[0]]), -1)
 			if len(names) == 0 || names[len(names)-1][1] != "PurgeAgreementSources" {
 				t.Errorf("%s 有不在允許清單的 UPDATE：%q", f, stmt)

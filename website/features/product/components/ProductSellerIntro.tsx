@@ -7,20 +7,15 @@ import { sellerPath } from "@/lib/seo/urls";
 interface ProductSellerIntroProps {
 	sellerId: string;
 	seller?: unknown;
-	/** 評價統計（avgRating/totalCount）— 不含訂閱數，別從這裡撈 followers。 */
+
 	sellerStats?: unknown;
-	/** `/public/sellers/{id}/stats` 的公開聚合 — 訂閱數（followers）唯一來源。 */
+
 	followerStats?: SellerStats | null;
 	productSeller?: unknown;
 	fallbackSeller?: unknown;
-	/**
-	 * Render the rating / subscriber numbers as a skeleton. Used as the
-	 * <Suspense> fallback while the seller + stats fetches stream in — the
-	 * identity (avatar / name / location) still renders from the embedded
-	 * `productSeller`, so only the numbers shimmer (no zero-flash).
-	 */
+
 	pending?: boolean;
-	/** Read-only seller storefront preview: show identity without navigation/chat. */
+
 	previewMode?: boolean;
 }
 
@@ -71,6 +66,17 @@ function numberOrZero(value: unknown): number {
 	return Number.isFinite(n) ? n : 0;
 }
 
+function firstNumber(...values: unknown[]): number | null {
+	for (const value of values) {
+		if (typeof value === "number" && Number.isFinite(value)) return value;
+		if (typeof value === "string" && value.trim() !== "") {
+			const n = Number(value);
+			if (Number.isFinite(n)) return n;
+		}
+	}
+	return null;
+}
+
 function SellerIdentity({
 	location,
 	name,
@@ -84,8 +90,8 @@ function SellerIdentity({
 	name: string;
 	avatarSrc: string;
 	rating: number;
-	totalReviews: number;
-	subscribers: number;
+	totalReviews: number | null;
+	subscribers: number | null;
 	pending: boolean;
 }) {
 	return (
@@ -120,7 +126,7 @@ function SellerIdentity({
 							<strong className="text-hk-ink-950 font-extrabold">
 								{rating.toFixed(1)}
 							</strong>
-							<span>({totalReviews})</span>
+							<span>({totalReviews ?? "—"})</span>
 						</span>
 					) : null}
 					{!pending ? (
@@ -129,7 +135,7 @@ function SellerIdentity({
 								<UsersIcon />
 							</span>
 							<strong className="text-hk-ink-950 font-extrabold">
-								{subscribers}
+								{subscribers ?? "—"}
 							</strong>
 							<span>位訂閱</span>
 						</span>
@@ -169,26 +175,14 @@ export default function ProductSellerIntro({
 		.filter(Boolean)
 		.join(" ");
 
-	// The storefront link is built from the seller's storeCode, not from
-	// `sellerId` (the store_id every product payload carries, and what the
-	// seller/stats reads are keyed by) — see `sellerPath`.
-	//
-	// 三個來源**同名**（backend#2235 之後全 camelCase）：`/public/sellers/{id}`
-	// 經 fetchSeller 正規化成 `storeCode`（lib/seller/repo.ts:112），商品 wire
-	// 內嵌的賣家區塊本來就是 `storeCode`。這裡以前兩種大小寫都讀，註解還寫著
-	// 「detail 是 snake_case」——那個前提已不成立。
 	const storefrontHref = sellerPath(
 		firstText(
 			sellerRecord.storeCode,
 			productSellerRecord.storeCode,
 			fallbackRecord.storeCode,
 		),
-		sellerId,
 	);
 
-	// B-238: seller identity uses the canonical display URL. fetchSeller 只吐
-	// `logoUrl`（非顯示用的 logoKey/logo/avatar 已在那裡被刪掉），商品 wire 的
-	// 內嵌賣家區塊也是 `logoUrl`。
 	const avatarSrc = firstText(
 		sellerRecord.logoUrl,
 		productSellerRecord.logoUrl,
@@ -212,23 +206,20 @@ export default function ProductSellerIntro({
 	const rating = numberOrZero(
 		statsRecord.avgRating || sellerRecord.rating || fallbackRecord.rating,
 	);
-	const totalReviews = numberOrZero(
-		statsRecord.totalCount ||
-			sellerRecord.totalReviews ||
-			sellerRecord.reviewCount ||
-			fallbackRecord.totalReviews,
+	const totalReviews = firstNumber(
+		statsRecord.totalCount,
+		sellerRecord.totalReviews,
+		sellerRecord.reviewCount,
+		fallbackRecord.totalReviews,
 	);
-	const subscribers = numberOrZero(followerStats?.followers);
+	const subscribers = firstNumber(followerStats?.followers);
 
 	return (
 		<aside
 			className="flex flex-col items-end gap-3 justify-self-end w-full max-w-[230px] text-right max-md:max-w-none max-md:pt-3.5 max-md:border-t max-md:border-hk-brand-secondary/30"
 			aria-label="商家資訊"
 		>
-			{/* The buyer PDP links identity to the storefront and keeps Chat
-			 * separate. Seller preview renders the same identity as plain content
-			 * and omits Chat so this public-data view cannot initiate a write flow. */}
-			{previewMode ? (
+			{previewMode || !storefrontHref ? (
 				<div className="flex w-full items-center justify-end gap-3 rounded-[14px] text-inherit">
 					<SellerIdentity
 						location={location}

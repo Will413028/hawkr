@@ -1,0 +1,1021 @@
+{
+  "mutants": [
+    {
+      "id": "retention-constant-binary-folding-disabled",
+      "stack": "go",
+      "file": "backend/internal/arch/retention_test.go",
+      "old": "\t\tv := constant.BinaryOp(l, x.Op, r)\n\t\tif v.Kind() == constant.Unknown {",
+      "new": "\t\treturn nil, false\n\t\tv := constant.BinaryOp(l, x.Op, r)\n\t\tif v.Kind() == constant.Unknown {",
+      "test": "internal/arch ^TestRetentionViolationsCatchesEquivalentExpressions$",
+      "why": "停用 BinaryExpr 常數折疊，等價保存期限運算式應由回歸測試擋下。"
+    },
+    {
+      "id": "retention-until-takes-earliest",
+      "stack": "go",
+      "file": "backend/internal/platform/retention/retention.go",
+      "old": "\t\tif !found || end.After(latest) {",
+      "new": "\t\tif !found || end.Before(latest) {",
+      "test": "internal/platform/retention ^TestUntilTakesTheLatestApplicableReason$",
+      "why": "理由表的多個適用理由取最早日期"
+    },
+    {
+      "id": "social-unavailable-image-not-field-error",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "return Snapshot{}, false, &EvidenceImageUnavailableError{ContentID: ref.ID}",
+      "new": "return Snapshot{}, false, fmt.Errorf(\"social: evidence image %s of content %s is unavailable: %w\", originalID, ref.ID, apperr.NotFound(\"media asset not found\"))",
+      "test": "internal/modules/social ^TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable$",
+      "why": "凍結證據圖無法複製時回裸 NotFound，措施建立沒有欄位錯誤"
+    },
+    {
+      "id": "seller-owner-contents-ignores-full",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/content_source.go",
+      "old": "\t\t\tbody := r.Content.Body\n\t\t\tif !full {\n\t\t\t\tbody = model.Excerpt(body)\n\t\t\t}\n\t\t\te := Evidence{State: model.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}\n\t\t\tif r.Kind == contentkind.ForumEntry {",
+      "new": "\t\t\tbody := r.Content.Body\n\t\t\tif true {\n\t\t\t\tbody = model.Excerpt(body)\n\t\t\t}\n\t\t\te := Evidence{State: model.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}\n\t\t\tif r.Kind == contentkind.ForumEntry {",
+      "test": "internal/httpapi/seller ^TestOwnerContentsUsesExcerptsForListsAndSnapshotsForDetail$",
+      "why": "OwnerContents 不依 full 選擇 excerpt 或完整快照路徑"
+    },
+    {
+      "id": "seller-owner-contents-calls-empty-review",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/content_source.go",
+      "old": "\tif len(reviewRefs) > 0 {\n\t\trows, err := o.review.EvidenceSnapshotsByIDs(ctx, reviewRefs)",
+      "new": "\tif true {\n\t\trows, err := o.review.EvidenceSnapshotsByIDs(ctx, reviewRefs)",
+      "test": "internal/httpapi/seller ^TestOwnerContentsQueriesOnlyInvolvedOwners$",
+      "why": "review measure evidence 查詢即使沒有 REVIEW_REPLY 內容也會呼叫 owner。"
+    },
+    {
+      "id": "measure-uses-content-at-takedown-time",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/handle/handle.go",
+      "old": "Contents: []seller.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}",
+      "new": "Contents: []seller.TakedownContent{{ContentRef: ref}}",
+      "test": "internal/modules/moderation ^TestTakedownAfterAuthorEditReferencesReportedVersion$",
+      "why": "措施改用下架當下內容，而不是檢舉當下的 owner 快照"
+    },
+    {
+      "id": "chat-report-freezes-only-target-message",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/im.go",
+      "old": "reported, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, in.Window)",
+      "new": "reported, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, 0)",
+      "test": "internal/modules/moderation ^TestChatReportFreezesContextWindow$",
+      "why": "聊天檢舉快照只保留目標訊息，漏掉前後各五則"
+    },
+    {
+      "id": "review-report-freezes-post-edit-content",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/evidence/evidence.go",
+      "old": "if r.Content != nil {\n\t\tcontent.Body = *r.Content\n\t}",
+      "new": "if r.Content != nil {\n\t\tcontent.Body = \"編輯後的評價\"\n\t}",
+      "test": "internal/modules/moderation ^TestReviewReportFreezesReviewAndReply$",
+      "why": "評價檢舉快照讀入作者編輯後的本文，而非檢舉時版本"
+    },
+    {
+      "id": "catalog-cleanup-ignores-preservation-holds",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/evidence/evidence.go",
+      "old": "if _, ok := free[row.ID]; !ok {",
+      "new": "if _, ok := free[row.ID]; ok && false {",
+      "test": "internal/app ^TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds$",
+      "why": "清理略過 active preservation hold，會刪除仍在保全的快照"
+    },
+    {
+      "id": "store-retirement-caps-report-case-holds",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/purge/purge.go",
+      "old": "preservation.Holder{Kind: preservation.HolderMeasure, ID: hold.measureID}",
+      "new": "preservation.Holder{Kind: preservation.HolderReportCase, ID: hold.measureID}",
+      "test": "internal/modules/moderation ^TestStoreRetirementKeepsOpenCaseHold$",
+      "why": "StoreRetired 更新 REPORT_CASE hold，會縮短正在使用的案件快照保全"
+    },
+    {
+      "id": "preservation-place-skips-snapshot-existence-check",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/preservation/preservation.go",
+      "old": "if !found {",
+      "new": "if !found && false {",
+      "test": "internal/platform/preservation ^TestPlaceOnMissingSnapshotFails$",
+      "why": "Place 不再驗證 owner snapshot 存在，缺失快照仍可寫入 holder"
+    },
+    {
+      "id": "snapshot-purge-omits-markdeleted",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/evidence/evidence.go",
+      "old": "if err := r.Media.MarkDeleted(ctx, copies); err != nil {",
+      "new": "if err := error(nil); len(copies) < 0 && err != nil {",
+      "test": "internal/app ^TestSecureCopyDeletedOnlyBySnapshotPurge$",
+      "why": "owner cleanup 刪除 evidence snapshot 時必須在同一 transaction 對其 SECURE 副本呼叫 MarkDeleted；省略後複本不會進入 DELETING。"
+    },
+    {
+      "id": "takedown-finding-must-apply-to-every-kind",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "!findingAppliesToContents(in.Violation.Finding.Category, in.Takedown.Contents)",
+      "new": "false",
+      "test": "internal/modules/seller ^TestTakedownFindingMustApplyToEveryContentKind$",
+      "why": "移除逐一檢查會讓 PRODUCT 上的 HARASSMENT 認定通過。"
+    },
+    {
+      "id": "takedown-finding-checks-only-first-kind",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "for _, content := range contents {",
+      "new": "for _, content := range contents[:1] {",
+      "test": "internal/modules/seller ^TestTakedownFindingMustApplyToEveryContentKind$",
+      "why": "只檢查第一個對象會讓 FOOD_SAFETY 用在混合的 PRODUCT 與 POST 下架上。"
+    },
+    {
+      "id": "store-measures-use-all-assessable-categories",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "categories := policy.StoreAssessable()",
+      "new": "categories := policy.Assessable()",
+      "test": "internal/modules/seller ^TestCreateMeasureValidates$",
+      "why": "店家措施若使用全部可認定類別，新增 SPAM 認定會通過。"
+    },
+    {
+      "id": "moderation-takedown-skips-category-applicability",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/handle/handle.go",
+      "old": "categoryAllowed = in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind))",
+      "new": "categoryAllowed = in.Category.Assessable() || contentkind.Kind(c.Target.Kind) == \"\"",
+      "test": "internal/modules/moderation ^TestTakedownCategoryMustApplyToTheTargetContentKind$",
+      "why": "下架決定略過目標內容種類檢查，POST 上的 FOOD_SAFETY 會被接受。"
+    },
+    {
+      "id": "seller-triage-accepts-community-only-category",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/governance/governance.go",
+      "old": "case !category.StoreAssessable():",
+      "new": "case false:",
+      "test": "internal/modules/seller ^TestTriageRejectsCommunityOnlyCategory$",
+      "why": "分案接受 HARASSMENT，店家案件的認定類別必須限於 StoreAssessable。"
+    },
+    {
+      "id": "authority-order-targets-event-skipped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/governance/authority.go",
+      "old": "if len(t.ProductIDs) > 0 {",
+      "new": "if false && len(t.ProductIDs) > 0 {",
+      "test": "internal/app ^TestUnknownProductInTargetsFailsRegistration$",
+      "why": "略過商品目標事件後，未知商品不再使來函登記 transaction 回滾。"
+    },
+    {
+      "id": "authority-order-hold-extension-event-omitted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/governance/authority.go",
+      "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: to}, model.AuthorityOrderCatalogSubscriber); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/app ^TestHoldExtendsWithAuthorityHoldUntil$",
+      "why": "延長來函期限但不通知 catalog，保全 holder 仍使用舊期限。"
+    },
+    {
+      "id": "authority-order-completion-extension-event-omitted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/governance/authority.go",
+      "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: hold}, model.AuthorityOrderCatalogSubscriber); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/app ^TestCompletingProviderOrderExtendsHold$",
+      "why": "完成調取資料時不通知 catalog，保全期限沒有延到實際提供資料後。"
+    },
+    {
+      "id": "authority-order-revoke-keeps-holder",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID})",
+      "new": "return nil",
+      "test": "internal/app ^TestRevokedAuthorityOrderReleasesHold$",
+      "why": "撤銷來函後沒有釋放商品快照的 AUTHORITY_ORDER holder。"
+    },
+    {
+      "id": "product-takedown-kind",
+      "stack": "admin",
+      "file": "admin/src/app/admin/posts/post-actions.ts",
+      "old": "return ContentKind.PRODUCT;",
+      "new": "return ContentKind.POST;",
+      "test": "tests/product-takedown-dialog.test.ts 商品下架送出 CONTENT_TAKEDOWN",
+      "why": "商品下架 request 的內容種類被換成 POST；request-shape 測試必須失敗。"
+    },
+    {
+      "id": "contentmatch-ended-linked-account-filter",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "WHERE linked_account_ids @> ARRAY[$2::bigint]\n      AND $3 = ANY(applicable_kinds)\n      AND (ends_at IS NULL OR ends_at > $1)",
+      "new": "WHERE linked_account_ids @> ARRAY[$2::bigint]\n      AND $3 = ANY(applicable_kinds)",
+      "test": "internal/platform/contentmatch ^TestCandidatesApplyMeasureAndRetentionTimeWithoutCleanup$",
+      "why": "措施結束後的保留期不可再把關聯帳號當候選；時間條件必須在清理 job 執行前也生效。"
+    },
+    {
+      "id": "contentmatch-cleanup-clears-linked-accounts",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "SET linked_account_ids = '{}'::bigint[]",
+      "new": "SET linked_account_ids = linked_account_ids",
+      "test": "internal/platform/contentmatch ^TestCleanupClearsExpiredLinkedAccountsAndDeletesExpiredEntries$",
+      "why": "措施結束後清理 job 必須實際刪除關聯帳號 ID，且重跑收斂。"
+    },
+    {
+      "id": "contentmatch-revoked-measure-deletes-bank-entry",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "DELETE FROM contentmatch.bank_entries WHERE measure_id = $1",
+      "new": "DELETE FROM contentmatch.bank_entries WHERE false AND measure_id = $1",
+      "test": "internal/platform/contentmatch ^TestMeasureEventsUpdateAndRevokeBankEntries$",
+      "why": "撤銷及申覆成立會發 MeasureRevoked，必須刪除該措施 bank 條目。"
+    },
+    {
+      "id": "media-sanitize-stores-pdq",
+      "stack": "go",
+      "file": "backend/internal/modules/media/internal/image/image.go",
+      "old": "return &hash, &quality, nil",
+      "new": "hash = pdq.Hash{}\n\tquality = 0\n\treturn &hash, &quality, nil",
+      "test": "internal/modules/media/internal/image ^TestSanitizeReturnsPDQFromWhiteFlattenedPixels$",
+      "why": "sanitize 必須帶回透明合成白底後的 PDQ hash 與 quality。"
+    },
+    {
+      "id": "media-animated-pdq-uses-first-frame",
+      "stack": "go",
+      "file": "backend/internal/modules/media/internal/image/image.go",
+      "old": "if err := pixels.ExtractArea(0, 0, pixels.Width(), frameHeight); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/media/internal/image ^TestAnimatedPDQUsesTheFirstFrame$",
+      "why": "動畫影像的 PDQ 必須只取第一格。"
+    },
+    {
+      "id": "media-copy-public-preserves-pdq",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/media/internal/upload/copy_public.go",
+      "old": "return s.stagePublic(ctx, uploader, data, src.ContentType, src.PdqHash, src.PdqQuality)",
+      "new": "return s.stagePublic(ctx, uploader, data, src.ContentType, nil, nil)",
+      "test": "internal/modules/media ^TestPutPublicStoresFingerprintAndCopyPublicPreservesIt$",
+      "why": "CopyPublic 必須複製來源 PUBLIC 資產的 PDQ 指紋與品質。"
+    },
+    {
+      "id": "catalog-takedown-registers-fingerprint",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "if err := s.registerFingerprints(ctx, event, p); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/app ^TestMeasureCreatedRegistersEligibleImageFingerprint$",
+      "why": "商品下架措施建立時要在同一 transaction 登記符合品質門檻的商品圖片指紋。"
+    },
+    {
+      "id": "catalog-takedown-skips-low-quality-fingerprint",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "if !ok || fingerprint.Quality <= 49 {",
+      "new": "if !ok {",
+      "test": "internal/app ^TestMeasureCreatedSkipsLowQualityImageFingerprint$",
+      "why": "品質 49 不登記、品質 50 登記。"
+    },
+    {
+      "id": "social-takedown-registers-fingerprint",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/social.go",
+      "old": "if err := m.evidence.RegisterFingerprints(ctx, e); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/social ^TestSocialTakedownRegistersEligiblePostFingerprint$",
+      "why": "貼文下架措施建立時要在同一 transaction 登記符合品質門檻的圖片指紋與標題。"
+    },
+    {
+      "id": "social-takedown-skips-low-quality-fingerprint",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "if !ok || fingerprint.Quality <= 49 {",
+      "new": "if !ok {",
+      "test": "internal/modules/social ^TestSocialTakedownSkipsLowQualityPostFingerprint$",
+      "why": "品質 49 不登記、品質 50 登記。"
+    },
+    {
+      "id": "seller-measure-hits-pushdown-preserves-hash-index",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261206000000_seller_identity_hash_hit_reuse.sql",
+      "old": "    SELECT s.measure_id, f.account_id, f.field, GREATEST(f.created_at, s.created_at)\n    FROM seller.measure_identity_sources(at) s\n    JOIN seller.account_identity_hashes f ON f.hash = s.hash AND f.key_id = s.key_id\n    WHERE s.kind = CASE f.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END;",
+      "new": "    SELECT h.*\n    FROM seller.identity_hash_hits(ARRAY(\n        SELECT ROW(s.measure_id, s.account_id, s.kind, s.key_id, s.hash, s.created_at)::seller.measure_identity_source\n        FROM seller.measure_identity_sources(at) s\n    )) h;",
+      "test": "internal/modules/seller ^TestLinkedAccountLookupUsesTheFingerprintHashIndex$",
+      "why": "把實際 migration 載入的身分措施命中函式改回先物化來源陣列的寫法，LinkedAccountHits 計畫不得丟失 account_identity_hashes_hash 索引。"
+    },
+    {
+      "id": "contentmatch-candidates-uses-linked-accounts-gin-index",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "WHERE linked_account_ids @> ARRAY[$2::bigint]",
+      "new": "WHERE $2 = ANY(linked_account_ids)",
+      "test": "internal/platform/contentmatch ^TestCandidatesUseLinkedAccountsGINIndex$",
+      "why": "候選查詢要以 linked_account_ids @> ARRAY[...] 走 bank_entries_linked GIN 索引。"
+    },
+    {
+      "id": "contentmatch-cleanup-clears-ended-with-index-range",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "AND ends_at > $1::timestamptz - INTERVAL '180 days'",
+      "new": "AND ends_at + INTERVAL '180 days' > $1",
+      "test": "internal/platform/contentmatch ^TestCleanupQueriesUseEndedEntriesIndexRanges$",
+      "why": "清除到期關聯帳號的下界必須保留在 bank_entries_ended 的 ends_at 索引條件。"
+    },
+    {
+      "id": "contentmatch-cleanup-deletes-expired-with-index-range",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "WHERE ends_at <= $1::timestamptz - INTERVAL '180 days'",
+      "new": "WHERE ends_at + INTERVAL '180 days' <= $1",
+      "test": "internal/platform/contentmatch ^TestCleanupQueriesUseEndedEntriesIndexRanges$",
+      "why": "刪除超過保留期的條件必須保留在 bank_entries_ended 的 ends_at 索引條件。"
+    },
+    {
+      "id": "app-drops-contentmatch-measure-subscribers",
+      "stack": "go-integration",
+      "file": "backend/internal/app/module_events.go",
+      "old": "\tsubscribeContentMatchMeasures(w.Bus, w.DB, w.ContentMatch)\n",
+      "new": "",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "組裝不再訂閱措施事件，撤銷或結束的措施不會關閉指紋庫條目"
+    },
+    {
+      "id": "app-drops-contentmatch-workers",
+      "stack": "go-integration",
+      "file": "backend/internal/app/app.go",
+      "old": "\tregistry.addWorkers(deps.ContentMatch.AddWorkers)\n",
+      "new": "",
+      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "why": "worker 沒註冊指紋庫清理 job，週期 job 會以未註冊 kind 失敗"
+    },
+    {
+      "id": "seller-contentmatch-measure-must-be-automated",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "automatedDetection := actor.SystemCause != nil || in.AutomatedDetection",
+      "new": "automatedDetection := false",
+      "test": "internal/modules/seller ^TestContentMatchMeasureUsesContractBasisAndDerivesFromSource$",
+      "why": "內容比對建立的系統措施必須標記為 automated。"
+    },
+    {
+      "id": "seller-contentmatch-measure-does-not-create-finding",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "RequestID: &requestID, StoreID: input.StoreID, Kind: model.MeasureContentTakedown,\n\t\tStatementToSeller:    input.StatementToSeller,",
+      "new": "RequestID: &requestID, StoreID: input.StoreID, Kind: model.MeasureContentTakedown,\n\t\tStatementToSeller: input.StatementToSeller,\n\t\tViolation: &model.ViolationBasis{Finding: &model.NewFinding{Category: policy.Spam, Severity: model.SeverityLow}},",
+      "test": "internal/modules/seller ^TestContentMatchMeasureUsesContractBasisAndDerivesFromSource$",
+      "why": "內容比對自動下架只能引用既有認定，不得在建立時新增認定。"
+    },
+    {
+      "id": "seller-contentmatch-measure-uses-match-event-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "requestID := input.MatchEventID",
+      "new": "requestID := uuid.NewV7()",
+      "test": "internal/modules/seller ^TestConcurrentContentMatchMeasureUsesMatchEventIDAsGlobalIdempotencyKey$",
+      "why": "比對事件 ID 必須是全域冪等鍵，並行重送只能建立一筆措施。"
+    },
+    {
+      "id": "seller-contentmatch-system-actor-is-output-as-system",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/governance_measures.go",
+      "old": "return &adminpb.MeasureActor{Actor: &adminpb.MeasureActor_SystemCause{SystemCause: rpc.EnumToProto[adminpb.MeasureSystemCause](*actor.SystemCause)}}",
+      "new": "return &adminpb.MeasureActor{Actor: &adminpb.MeasureActor_AdminId{AdminId: \"\"}}",
+      "test": "internal/httpapi/seller ^TestAdminMeasureOutputsContentMatchSystemActors$",
+      "why": "讀取系統建立的措施必須輸出 systemCause oneof，不能輸出管理員作者或空作者。"
+    },
+    {
+      "id": "admin-contentmatch-system-actor-has-label",
+      "stack": "admin",
+      "file": "admin/src/lib/measure-actor.ts",
+      "old": ": \"操作者：系統（內容比對）\";",
+      "new": ": \"-\";",
+      "test": "tests/measure-actor.test.ts 措施家族作者依 actor 型別共用顯示",
+      "why": "共用作者顯示函式必須為系統作者顯示內容比對原因與自動下架文案。"
+    },
+    {
+      "id": "seller-measure-request-admin-query-requires-partial-index-predicate",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/measures.sql.go",
+      "old": "WHERE created_by_admin_id = $1\n  AND system_cause IS NULL\n  AND request_id = $2",
+      "new": "WHERE created_by_admin_id IS NOT DISTINCT FROM $1::bigint\n  AND request_id = $2",
+      "test": "internal/modules/seller ^TestMeasureRequestReadsUseAuthorPartialIndexes$",
+      "why": "管理員冪等查詢須帶 partial index 的 system_cause IS NULL 條件。"
+    },
+    {
+      "id": "seller-contentmatch-replay-always-accepts-different-content",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "!bytes.Equal(row.RequestHash, hash)",
+      "new": "false",
+      "test": "internal/modules/seller ^TestContentMatchReplayWithDifferentContentsReturnsRequestIDInvalidInput$",
+      "why": "同事件同店家重送不同內容時必須依 request hash 拒絕並回報 RequestID。"
+    },
+    {
+      "id": "seller-measure-request-system-query-requires-partial-index-predicate",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/measures.sql.go",
+      "old": "WHERE system_cause = $1\n  AND request_id = $2",
+      "new": "WHERE system_cause IS NOT DISTINCT FROM $1::text\n  AND request_id = $2",
+      "test": "internal/modules/seller ^TestMeasureRequestReadsUseAuthorPartialIndexes$",
+      "why": "系統冪等查詢須讓 planner 能使用 system_cause IS NOT NULL partial index。"
+    },
+    {
+      "id": "seller-cascade-walks-derived-measures",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "derived, err := q.DerivedMeasuresOf(ctx, &id)",
+      "new": "derived, err := q.DerivedMeasuresOf(ctx, nil)",
+      "test": "internal/modules/seller ^TestSourceRevocationCascadesInTheSameTransactionOnEveryPath$",
+      "why": "來源撤銷必須沿衍生邊撤銷關聯帳號措施。"
+    },
+    {
+      "id": "seller-cascade-revokes-findings-owned-by-descendants",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "\t\t\t} else {\n\t\t\t\tcascadeFindings[finding.ID] = true\n\t\t\t}",
+      "new": "\t\t\t}",
+      "test": "internal/modules/seller ^TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding$",
+      "why": "連帶撤銷的衍生措施所建立的認定也必須一併撤銷。"
+    },
+    {
+      "id": "seller-cascade-records-original-root",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "CascadeFromMeasureID: rootID, Now: now,",
+      "new": "CascadeFromMeasureID: measures[0].ID, Now: now,",
+      "test": "internal/modules/seller ^TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding$",
+      "why": "CASCADED measures 與認定必須記錄最初觸發撤銷的根措施。"
+    },
+    {
+      "id": "seller-revoker-check-requires-one-actor",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
+      "old": "ADD CONSTRAINT measures_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 1)) AND",
+      "new": "ADD CONSTRAINT measures_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) IN (0, 1))) AND",
+      "test": "internal/modules/seller ^TestRevokerChecksRequireExactlyOneActor$",
+      "why": "撤銷的措施若沒有且只有一個撤銷者就必須被拒絕；測試分別驗證 measures 與 violations。"
+    },
+    {
+      "id": "seller-linked-source-unique-index-filters-derivation",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
+      "old": "CREATE UNIQUE INDEX measures_linked_source ON seller.measures (derived_from_measure_id, account_id)\n    WHERE derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED';",
+      "new": "CREATE UNIQUE INDEX measures_linked_source ON seller.measures (derived_from_measure_id, account_id)\n    WHERE status = 'ENFORCED';",
+      "test": "internal/modules/seller ^TestMeasuresLinkedSourceIndexExcludesContentMatchDerivations$",
+      "why": "linked-account 唯一索引不可限制同來源同帳號的多筆 CONTENT_MATCH 衍生措施。"
+    },
+    {
+      "id": "seller-system-automated-decision-cannot-be-not",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
+      "old": "ADD CONSTRAINT measures_automated_check CHECK (\n        (system_cause IS NOT NULL AND automated_detection AND automated_decision IN ('FULLY', 'PARTIALLY')) OR\n        (system_cause IS NULL AND automated_decision = 'NOT')\n    ),",
+      "new": "ADD CONSTRAINT measures_automated_check CHECK (\n        (system_cause IS NOT NULL AND automated_detection) OR\n        (system_cause IS NULL AND automated_decision = 'NOT')\n    ),",
+      "test": "internal/modules/seller ^TestSystemMeasureCannotUseAutomatedDecisionNot$",
+      "why": "有 system_cause 的措施不可把自動化決策標成 NOT。"
+    },
+    {
+      "id": "seller-violation-revoker-check-requires-one-actor",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261206130001_b4_5g1c_1.sql",
+      "old": "ADD CONSTRAINT violations_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 1)) AND",
+      "new": "ADD CONSTRAINT violations_revoked_check CHECK (\n        (status = 'REVOKED') = (revoked_at IS NOT NULL) AND\n        (revoked_at IS NULL) = (revoked_reason IS NULL) AND\n        ((revoked_at IS NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) = 0) OR\n         (revoked_at IS NOT NULL AND num_nonnulls(revoked_by_admin_id, revoked_by_system_cause) IN (0, 1))) AND",
+      "test": "internal/modules/seller ^TestRevokerChecksRequireExactlyOneActor$",
+      "why": "撤銷的措施若沒有且只有一個撤銷者就必須被拒絕；測試分別驗證 measures 與 violations。"
+    },
+    {
+      "id": "b4-5g1c2-candidates-ignore-applicable-kind",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "WHERE owner_account_id = $2\n      AND $3 = ANY(applicable_kinds)",
+      "new": "WHERE owner_account_id = $2\n      AND true",
+      "test": "internal/platform/contentmatch ^TestCandidatesFilterByApplicableContentKind$",
+      "why": "候選查詢忽略來源認定適用的內容種類。"
+    },
+    {
+      "id": "b4-5g1c2-linked-candidate-ignores-applicable-kind",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/internal/store/store.go",
+      "old": "WHERE linked_account_ids @> ARRAY[$2::bigint]\n      AND $3 = ANY(applicable_kinds)",
+      "new": "WHERE linked_account_ids @> ARRAY[$2::bigint]\n      AND true",
+      "test": "internal/platform/contentmatch ^TestCandidatesFilterLinkedAccountByApplicableContentKind$",
+      "why": "關聯帳號的候選查詢必須依新內容種類過濾適用類別。"
+    },
+    {
+      "id": "b4-5g1c2-bank-delete-cascades-match-event",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/db/migrations/20261206150000_contentmatch_match_events.sql",
+      "old": "bank_entry_id       UUID NOT NULL,",
+      "new": "bank_entry_id       UUID NOT NULL REFERENCES contentmatch.bank_entries (id) ON DELETE CASCADE,",
+      "test": "internal/platform/contentmatch ^TestMatchEventRetainedAfterEntryMeasureRevocation$",
+      "why": "bank 條目刪除時不應刪除不可變命中事件。"
+    },
+    {
+      "id": "b4-5g1c2-derived-entry-root-is-parent",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "\t\treturn *event.DerivedFromMeasureID",
+      "new": "\t\treturn event.MeasureID",
+      "test": "internal/modules/catalog/internal/evidence ^TestRegisterFingerprintsCarriesRootMeasureAndApplicableKinds$",
+      "why": "衍生措施的 bank 條目必須記錄根措施，而非自身 ID。"
+    },
+    {
+      "id": "b4-5g1c2-derived-measure-event-drops-source-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "DerivedFromMeasureID: row.DerivedFromMeasureID,",
+      "new": "DerivedFromMeasureID: nil,",
+      "test": "internal/modules/seller ^TestLinkedAccountsListCreateAndCascade$",
+      "why": "MeasureCreated 必須保留衍生措施的來源 ID。"
+    },
+    {
+      "id": "b4-5g1c2-measure-event-drops-primary-category",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "old": "PrimaryCategory: primaryCategory,",
+      "new": "PrimaryCategory: primaryCategory[:0],",
+      "test": "internal/modules/seller ^TestContentTakedownEventCarriesPrimaryCategoryFromLeadFinding$",
+      "why": "內容下架事件的主認定類別必須等於 lead finding 的類別。"
+    },
+    {
+      "id": "b4-5g1c2-social-derived-entry-root-is-parent",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "rootMeasureID = *event.DerivedFromMeasureID",
+      "new": "rootMeasureID = event.MeasureID",
+      "test": "internal/modules/social/internal/evidence ^TestRegisterFingerprintsCarriesRootMeasureAndApplicableKinds$",
+      "why": "社群衍生措施的 bank 條目必須記錄根措施，而非自身 ID。"
+    },
+    {
+      "id": "b4-5g1c2-register-unions-entry-kind",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/contentmatch/contentmatch.go",
+      "old": "applicableKinds = append(applicableKinds, in.ContentKind)",
+      "new": "applicableKinds = append(applicableKinds, applicableKinds...)",
+      "test": "internal/platform/contentmatch ^TestRegisterUnionsEntryKindIntoApplicableKinds$",
+      "why": "bank entry 的自身內容種類必須納入可比對種類，即使 lead category 不適用該種類。"
+    },
+    {
+      "id": "b4-5g1c3-confirm-skips-new-finding",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if len(owned) == 0 {",
+      "new": "if len(owned) < 0 {",
+      "test": "internal/modules/seller ^TestAssessRepostHighAndLowConfidenceAndResolve$",
+      "why": "首次確認高信心自動措施必須新增一筆認定。"
+    },
+    {
+      "id": "b4-5g1c3-release-skips-revoke-auto-measure",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if lockedReview.MeasureID != nil {\n\t\t\t\t\tif note != nil {",
+      "new": "if false {\n\t\t\t\t\tif note != nil {",
+      "test": "internal/modules/seller ^TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplicateFinding$",
+      "why": "放行高信心待審時必須撤銷自動下架措施，才能重開命中該措施的衍生審核。"
+    },
+    {
+      "id": "b4-5g1c3-overdue-review-excluded-from-queue",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261207000001_b4_5g1c_3_review_content_match_objects.sql",
+      "old": "WHERE r.status = 'OPEN' AND r.opened_at <= at;",
+      "new": "WHERE r.status = 'OPEN' AND r.opened_at <= at AND r.due_at > at;",
+      "test": "internal/modules/reviewqueue ^TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows$",
+      "why": "逾期但仍為 OPEN 的比對待審項目仍須出現在待辦佇列。"
+    },
+    {
+      "id": "b4-5g1c3-root-revoke-leaves-review-open",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "voidedReviews, err := q.VoidOpenMatchReviews(ctx, store.VoidOpenMatchReviewsParams{AffectedIds: measureIDs(affected), SkipID: skipReviewID, AdminID: adminID, SystemCause: systemCause, Now: &now})",
+      "new": "voidedReviews, err := []store.SellerMatchReview{}, error(nil)",
+      "test": "internal/modules/seller ^TestMatchReviewAppealRootRevokeAndOverdueOpenState$",
+      "why": "撤銷來源措施時必須將它的 OPEN 待審項目設為 VOIDED。"
+    },
+    {
+      "id": "b4-5g1c3-intermediate-release-skips-reopen",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "if err := q.ReopenMatchReviewsByIDs(ctx, store.ReopenMatchReviewsByIDsParams{Ids: lockedReviewIDs, OpenedAt: now, DueAt: dueAt}); err != nil {",
+      "new": "_ = dueAt\n\t\t\t\t\tif false {",
+      "test": "internal/modules/seller ^TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplicateFinding$",
+      "why": "撤銷中間內容下架時必須重開仍生效的衍生措施待審。"
+    },
+    {
+      "id": "b4-5g1c3-reviewqueue-drops-seller-content-match",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/reviewqueue/internal/store/items.sql.go",
+      "old": "FROM seller.pub_review_items($1::timestamptz) s",
+      "new": "FROM seller.pub_review_items($1::timestamptz) s WHERE false",
+      "test": "internal/modules/reviewqueue ^TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows$",
+      "why": "reviewqueue 必須保留 seller 發布的 CONTENT_MATCH 待審項目。"
+    },
+    {
+      "id": "b4-5g1c3-resolve-skips-admin-audit",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if err := s.d.Audit.Record(ctx, adminaudit.Entry{Actor: in.Actor, TargetType: \"match_review\", TargetID: lockedReview.ID.String(), Detail: detail}); err != nil {",
+      "new": "if err := func() error { _ = adminaudit.Entry{}; return nil }(); err != nil {",
+      "test": "internal/modules/seller ^TestAssessRepostHighAndLowConfidenceAndResolve$",
+      "why": "判定待審項目必須在同一交易寫入管理稽核紀錄。"
+    },
+    {
+      "id": "b4-5g1c3-resolve-ignores-pending-appeal",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "for _, request := range requests {\n\t\t\t\t\tif request.Kind == string(model.RequestKindAppeal) && request.State == string(model.RequestPending) {\n\t\t\t\t\t\treturn apperr.FailedPrecondition(\"%s\", text.ActionUnavailableAppealPending().Text)\n\t\t\t\t\t}\n\t\t\t\t}",
+      "new": "for _, request := range requests {\n\t\t\t\t\t_ = request\n\t\t\t\t\tif false {\n\t\t\t\t\t\treturn apperr.FailedPrecondition(\"%s\", text.ActionUnavailableAppealPending().Text)\n\t\t\t\t\t}\n\t\t\t\t}",
+      "test": "internal/modules/seller ^TestMatchReviewAppealRootRevokeAndOverdueOpenState$",
+      "why": "措施有待決申覆時不得判定內容比對待審。"
+    },
+    {
+      "id": "b4-5g1c4a-pub-open-match-reviews-empty",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/db/migrations/20261207120001_b4_5g1c_4a_objects.sql",
+      "old": "WHERE r.status = 'OPEN';",
+      "new": "WHERE r.status <> 'OPEN';",
+      "test": "internal/modules/seller ^TestPubOpenMatchReviewsExcludesClosedStatusesAndReleaseEmitsEvent$",
+      "why": "公開函式必須只發布 OPEN 待審項目。"
+    },
+    {
+      "id": "b4-5g1c4a-assess-skips-open-review-dedup",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if activeMeasureID != uuid.Nil() || hasOpen {",
+      "new": "if activeMeasureID != uuid.Nil() || (hasOpen && false) {",
+      "test": "internal/modules/seller ^TestAssessRepostSkipsDuplicateReviewAndActiveTakedownBeforeRecordingEvent$",
+      "why": "鎖後重檢 OPEN 待審避免重入寫入 match event 與重複待審列。"
+    },
+    {
+      "id": "b4-5g1c4a-assess-skips-match-review-opened-event",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if err := events.Publish(ctx, s.d.Events, model.MatchReviewOpened{\n\t\t\tEventID: uuid.NewV7(), OccurredAt: now, ReviewID: reviewID, StoreID: owner.StoreID, AccountID: owner.AccountID,\n\t\t\tContent: in.Content, MeasureID: nil, EvidenceSnapshots: openedSnapshots,\n\t\t}); err != nil {\n\t\t\treturn model.AssessRepostResult{}, err\n\t\t}",
+      "new": "if false { return model.AssessRepostResult{}, errors.New(\"skipped MatchReviewOpened\") }",
+      "test": "internal/modules/seller ^TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt$",
+      "why": "低信心待審事件讓內容擁有者凍結並回傳證據快照。"
+    },
+    {
+      "id": "b4-5g1c4a-confirm-drops-review-evidence-ref",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "Takedown:             &model.ContentTakedown{Contents: []model.TakedownContent{{ContentRef: model.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: evidenceRef}}},",
+      "new": "Takedown:             &model.ContentTakedown{Contents: []model.TakedownContent{{ContentRef: model.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: func() *model.EvidenceSnapshotRef { _ = evidenceRef; return nil }()}}},",
+      "test": "internal/modules/seller ^TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt$",
+      "why": "確認低信心待審要沿用待審時凍結的 evidence ref。"
+    },
+    {
+      "id": "b4-5g1c4a-release-leaks-match-review-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "if err := s.pres.Release(ctx, owner, preservation.Holder{Kind: preservation.HolderMatchReview, ID: lockedReview.ID}); err != nil {",
+      "new": "if err := func() error { _ = owner; _ = preservation.HolderMatchReview; return nil }(); err != nil {",
+      "test": "internal/modules/seller ^TestLowConfidenceMatchReviewReleaseReleasesHold$",
+      "why": "低信心待審以 Release 結案後要釋放 MATCH_REVIEW preservation hold。"
+    },
+    {
+      "id": "b4-5g1c4a-void-leaks-match-review-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "old": "if err := s.pres.Release(ctx, hold.owner, hold.holder); err != nil {",
+      "new": "if err := func() error { _ = hold; return nil }(); err != nil {",
+      "test": "internal/modules/seller ^TestMatchReviewAppealRootRevokeAndOverdueOpenState$",
+      "why": "根措施撤銷而作廢待審時要釋放 MATCH_REVIEW preservation hold。"
+    },
+    {
+      "id": "b4-5g1c4a-retire-leaks-match-review-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/purge/purge.go",
+      "old": "voidedReviews, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: retired, Now: &now})",
+      "new": "voidedReviews, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: []int64{}, Now: &now})",
+      "test": "internal/modules/seller ^TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold$",
+      "why": "StoreRetired 需作廢 OPEN 待審並釋放其 MATCH_REVIEW preservation hold。"
+    },
+    {
+      "id": "b4-5g1c4b-predicate-drops-open-review",
+      "stack": "go",
+      "file": "backend/internal/arch/catalogvis.go",
+      "old": " +\n\t\t\" AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = \" + alias + \".id)\"",
+      "new": "",
+      "test": "internal/arch ^TestCatalogBuyerQueriesMustCarryTheCanonicalPredicate$",
+      "why": "標準可見性條件必須含 OPEN 比對待審的排除。"
+    },
+    {
+      "id": "b4-5g1c4b-deduct-ignores-open-review",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/store/stock.sql.go",
+      "old": " AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)",
+      "new": "",
+      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
+      "why": "OPEN 待審中的商品不能被扣庫存（買家面可見性閘門）。"
+    },
+    {
+      "id": "b4-5g1c4b-activate-ignores-open-review",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "\t\tif pending {\n",
+      "new": "\t\tif pending && false {\n",
+      "test": "internal/modules/catalog ^TestOpenMatchReviewBlocksActivationWithoutWrites$",
+      "why": "已有 OPEN 待審時上架要擋回 CONTENT_MATCH_REVIEW_PENDING 且零寫入。"
+    },
+    {
+      "id": "b4-5g1c4b-activate-skips-screen",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "\t\tif err := s.d.Screen(ctx, productID, out.Version); err != nil {\n\t\t\treturn model.Product{}, err\n\t\t}\n\t\treturn out, delegatedactor.Publish(ctx, s.d.Events, model.ProductPublished",
+      "new": "\t\treturn out, delegatedactor.Publish(ctx, s.d.Events, model.ProductPublished",
+      "test": "internal/modules/catalog ^TestActivationAndContentEditsEnqueueScreenInTheWrite$",
+      "why": "轉 ACTIVE 要同交易排入篩選 job。"
+    },
+    {
+      "id": "b4-5g1c4b-image-edit-skips-screen",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "(cur.Title != p.title || !sameAssets(existing, p))",
+      "new": "(cur.Title != p.title)",
+      "test": "internal/modules/catalog ^TestActivationAndContentEditsEnqueueScreenInTheWrite$",
+      "why": "非草稿改圖也要排入篩選 job。"
+    },
+    {
+      "id": "b4-5g1c4b-screen-enqueued-outside-tx",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/screen/screen.go",
+      "old": "return e.jobs.Enqueue(ctx, args, &opts)",
+      "new": "return e.jobs.Enqueue(context.Background(), args, &opts)",
+      "test": "internal/app ^TestScreenJobIsEnqueuedOnlyWhenTheWriteCommits$",
+      "why": "篩選 job 要和商品寫入同交易，寫入回滾時 job 也不存在。"
+    },
+    {
+      "id": "b4-5g1c4b-worker-skips-assess",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/screen/screen.go",
+      "old": "\t\tresult, err := s.d.Assess(ctx, seller.AssessRepostInput{",
+      "new": "\t\tif true {\n\t\t\treturn nil\n\t\t}\n\t\tresult, err := s.d.Assess(ctx, seller.AssessRepostInput{",
+      "test": "internal/app ^TestScreenHighConfidenceRepostIsTakenDownAutomatically$",
+      "why": "命中時 worker 要呼叫 seller.AssessRepostInTx。"
+    },
+    {
+      "id": "b4-5g1c4b-snapshot-drops-pdq",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "out.PDQHash, out.PDQQuality = slices.Clone(fp.Hash[:]), &quality",
+      "new": "_, _ = fp, quality",
+      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
+      "why": "待審快照要凍結各圖 PDQ。"
+    },
+    {
+      "id": "b4-5g1c4b-confirm-reads-live-product",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "if ref, ok := event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: productID}]; ok {",
+      "new": "if ref, ok := event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: productID}]; ok && false {",
+      "test": "internal/app ^TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion$",
+      "why": "確認待審要沿用凍結快照與快照 PDQ，不讀現況商品。"
+    },
+    {
+      "id": "b4-5g1c4b-review-snapshot-not-held",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "\treturn s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})",
+      "new": "\t_ = row\n\treturn nil",
+      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
+      "why": "待審快照要掛 MATCH_REVIEW 保全。"
+    },
+    {
+      "id": "b4-5g1c4b-app-misses-review-opened",
+      "stack": "go-integration",
+      "file": "backend/internal/app/catalog.go",
+      "old": "\t\treturn module.OnMatchReviewOpened(ctx, event)",
+      "new": "\t\treturn nil",
+      "test": "internal/app ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct$",
+      "why": "app 要把 MatchReviewOpened 接給 catalog 凍結快照。"
+    },
+    {
+      "id": "b4-5g1c4b-assess-without-frozen-evidence",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/screen/screen.go",
+      "old": "Content: seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}, EvidenceRef: &evidence,",
+      "new": "Content: seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}, EvidenceRef: func() *seller.EvidenceSnapshotRef { _ = evidence; return nil }(),",
+      "test": "internal/app ^TestScreenFreezesTheScoredContentEvenWhenEditedBeforeAssessment$",
+      "why": "篩選要在評分當下凍結被計分的內容，並以 EvidenceRef 明確交給 seller；待審不得沒有快照。"
+    },
+    {
+      "id": "b4-5g1c4b-release-event-drops-evidence",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/measure/match_review.go",
+      "old": "Status: model.MatchReviewReleased, MeasureID: lockedReview.MeasureID, EvidenceRef: model.EvidenceRefOf(lockedReview.EvidenceOwnerKind, lockedReview.EvidenceSnapshotID),",
+      "new": "Status: model.MatchReviewReleased, MeasureID: lockedReview.MeasureID,",
+      "test": "internal/app ^TestReleasedHighConfidenceReviewDoesNotRescreenUnchangedContent$",
+      "why": "放行事件要帶待審的證據快照，catalog 才能比對內容是否變過；沒帶就會把管理員已放行的高信心內容再自動下架。"
+    },
+    {
+      "id": "b4-5g1c4b-release-never-rescreens",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/catalog.go",
+      "old": "\tif err != nil || !changed {\n\t\treturn err\n\t}",
+      "new": "\tif err != nil || !changed || true {\n\t\treturn err\n\t}",
+      "test": "internal/app ^TestReleasedReviewRescreensOnlyContentEditedWhileHidden$",
+      "why": "待審期間改過內容，放行時要重排篩選。"
+    },
+    {
+      "id": "b4-5g1c4b-release-always-rescreens",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
+      "old": "\tif frozen.Title != current.Title {",
+      "new": "\tif true {",
+      "test": "internal/app ^TestReleasedReviewRescreensOnlyContentEditedWhileHidden$",
+      "why": "內容沒改的放行不重排篩選，以免重複開同一筆待審。"
+    },
+    {
+      "id": "b4-5g1c4b-revoke-never-rescreens",
+      "stack": "go-integration",
+      "file": "backend/internal/app/catalog.go",
+      "old": "\t\treturn module.OnMeasureRevoked(ctx, event)",
+      "new": "\t\treturn nil",
+      "test": "internal/app ^TestRevokedTakedownRescreensContentEditedWhileHidden$",
+      "why": "下架期間改過內容，撤銷時要重排篩選。"
+    },
+    {
+      "id": "b4-5g1c4c-readable-ignores-open-review",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/visibility/visibility.go",
+      "old": "postNotTakenDown(p), postNotUnderMatchReview(p), ",
+      "new": "postNotTakenDown(p), ",
+      "test": "internal/modules/social ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
+      "why": "OPEN 比對待審中的貼文不得出現在公開讀取。"
+    },
+    {
+      "id": "b4-5g1c4c-publish-ignores-open-review",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/post.go",
+      "old": "\t\tif err := s.rejectIfUnderReview(ctx, row.ID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif row.Status == string(model.StatusPublished) {",
+      "new": "\t\tif row.Status == string(model.StatusPublished) {",
+      "test": "internal/modules/social ^TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites$",
+      "why": "有 OPEN 待審時發布（含重送）要擋回 CONTENT_MATCH_REVIEW_PENDING。"
+    },
+    {
+      "id": "b4-5g1c4c-schedule-ignores-open-review",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/schedule.go",
+      "old": "\t\tif err := s.rejectIfUnderReview(ctx, row.ID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+      "new": "",
+      "test": "internal/modules/social ^TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites$",
+      "why": "有 OPEN 待審時排程發布要擋回 CONTENT_MATCH_REVIEW_PENDING，不寫排程。"
+    },
+    {
+      "id": "b4-5g1c4c-publish-skips-screen",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/post.go",
+      "old": "\tif err := s.d.Screen(ctx, row.ID); err != nil {\n\t\treturn err\n\t}\n\treturn s.d.Cache.BustPost(ctx, row.ID, row.StoreID)",
+      "new": "\treturn s.d.Cache.BustPost(ctx, row.ID, row.StoreID)",
+      "test": "internal/modules/social ^TestPublishingWritesEnqueueScreenInTheWrite$",
+      "why": "發布要在同一 transaction 排篩選 job。"
+    },
+    {
+      "id": "b4-5g1c4c-create-publish-skips-screen",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/post.go",
+      "old": "\t\t\tif err := s.d.Screen(ctx, id); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n",
+      "new": "",
+      "test": "internal/modules/social ^TestPublishingWritesEnqueueScreenInTheWrite$",
+      "why": "建立即發布要在同一 transaction 排篩選 job。"
+    },
+    {
+      "id": "b4-5g1c4c-edit-screens-unconditionally",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/post.go",
+      "old": "if (newBody != nil && *newBody != row.Body) || (in.ClearImage && row.ImageAssetID != nil) || asset != nil {",
+      "new": "if true {",
+      "test": "internal/modules/social ^TestPublishingWritesEnqueueScreenInTheWrite$",
+      "why": "已發布貼文只有改內文或圖片才排篩選 job。"
+    },
+    {
+      "id": "b4-5g1c4c-freeze-drops-pdq",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "\t\t\timage.PDQHash, image.PDQQuality = slices.Clone(fp.Hash[:]), &quality",
+      "new": "\t\t\t_ = quality",
+      "test": "internal/modules/social ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
+      "why": "篩選凍結的快照要帶當下圖片的 PDQ。"
+    },
+    {
+      "id": "b4-5g1c4c-measure-ignores-frozen-snapshot",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "\t\tif ref, ok := event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentPost, ID: postID}]; ok && ref.OwnerKind == seller.EvidenceOwnerSocial {",
+      "new": "\t\tif ref, ok := event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentPost, ID: postID}]; ok && ref.OwnerKind == \"\" {",
+      "test": "internal/modules/social ^TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion$",
+      "why": "確認待審要從凍結快照登記指紋，不讀現況貼文。"
+    },
+    {
+      "id": "b4-5g1c4c-review-opened-skips-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/evidence/evidence.go",
+      "old": "\treturn s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})",
+      "new": "\t_ = id\n\treturn nil",
+      "test": "internal/modules/social ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
+      "why": "開待審要替凍結快照掛 MATCH_REVIEW 保全。"
+    },
+    {
+      "id": "b4-5g1c4c-since-ignored",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/screen/screen.go",
+      "old": "\t\tif err != nil || unchanged {\n\t\t\treturn err\n\t\t}",
+      "new": "\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\t_ = unchanged",
+      "test": "internal/modules/social ^TestScreenJobSinceSnapshotSkipsUnchangedPost$",
+      "why": "帶快照的篩選 job 在內容沒變時不重篩。"
+    },
+    {
+      "id": "b4-5g1c4c-closed-skips-rescreen",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/social.go",
+      "old": "\treturn m.screen.EnqueueSince(ctx, e.Content.ID, e.EvidenceRef)\n}",
+      "new": "\treturn nil\n}",
+      "test": "internal/modules/social ^TestReleasedReviewRescreensOnlyPostsEditedWhileHidden$",
+      "why": "放行後要排帶快照的篩選 job，待審期間改過的內容才會再被篩。"
+    },
+    {
+      "id": "b4-5g1c4c-screen-ignores-status",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/screen/screen.go",
+      "old": "model.PostStatus(p.Status) != model.StatusPublished || p.ImageAssetID == nil",
+      "new": "model.PostStatus(p.Status) == \"\" || p.ImageAssetID == nil",
+      "test": "internal/modules/social ^TestScreenSkipsUnpublishedAndDeletedPosts$",
+      "why": "未發布的貼文不篩選。"
+    },
+    {
+      "id": "b4-5g2-confirm-drops-finding",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/match-review.ts",
+      "old": "\t\tcategory: form.category,\n\t\tseverity: form.severity,\n\t\tstatement: form.statement.trim(),\n",
+      "new": "",
+      "test": "tests/match-review.test.ts ^確認重刊送出認定欄位與判定$",
+      "why": "確認重刊要把管理員選的認定欄位送出。"
+    },
+    {
+      "id": "b4-5g2-confirm-sends-release",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/match-review.ts",
+      "old": "decision: MatchReviewDecision.CONFIRM,",
+      "new": "decision: MatchReviewDecision.RELEASE,",
+      "test": "tests/match-review.test.ts ^確認重刊送出認定欄位與判定$",
+      "why": "確認按鈕送出的判定必須是 CONFIRM。"
+    },
+    {
+      "id": "b4-5g2-confirm-skips-category-applicability",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/match-review.ts",
+      "old": "!confirmCategoryOptions(review).includes(form.category)",
+      "new": "false",
+      "test": "tests/match-review.test.ts ^類別只能選適用這種內容的$",
+      "why": "確認重刊只能選適用內容種類的類別。"
+    },
+    {
+      "id": "b4-5g2-resolve-ignores-can-resolve",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/match-review.ts",
+      "old": "return review.canResolve && review.status === MatchReviewStatus.OPEN;",
+      "new": "return review.status === MatchReviewStatus.OPEN;",
+      "test": "tests/match-review.test.ts ^只有 OPEN 且可判定時顯示判定按鈕$",
+      "why": "沒有判定權限時不顯示判定按鈕。"
+    },
+    {
+      "id": "b4-5g2-queue-match-review-link",
+      "stack": "admin",
+      "file": "admin/src/app/admin/queue/queue-item.ts",
+      "old": "return `/admin/match-reviews/${subject.value}`;",
+      "new": "return undefined;",
+      "test": "tests/review-queue-page.test.ts ^itemHref：逐種（含錨點）$",
+      "why": "待辦的疑似重刊項目要連到待審頁。"
+    },
+    {
+      "id": "b4-5g2-website-connect-error-prefix",
+      "stack": "website",
+      "file": "website/lib/connect/error-text.ts",
+      "old": "if (err instanceof ConnectError) return errorText(err, defaults);",
+      "new": "",
+      "test": "lib/connect/__tests__/error-text.unit.test.ts Connect 錯誤顯示伺服器的在地化訊息",
+      "why": "Connect 錯誤要顯示伺服器的在地化訊息，不顯示帶代碼前綴的 message。"
+    },
+    {
+      "id": "b4-5g2-conflict-closes-resolvable-dialog",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/[id]/page.tsx",
+      "old": "if (result.kind === \"conflict\" && !stillResolvable) {",
+      "new": "if (result.kind === \"conflict\") {",
+      "test": "tests/match-review-page.test.ts ^版本衝突而重讀後仍可判定",
+      "why": "版本衝突但待審仍可判定時，對話框與輸入要留著。"
+    },
+    {
+      "id": "b4-5g2-website-empty-message-default",
+      "stack": "website",
+      "file": "website/lib/connect/error-text.ts",
+      "old": "return err instanceof Error && err.message",
+      "new": "return err instanceof Error",
+      "test": "lib/connect/__tests__/error-text.unit.test.ts 非 Connect 錯誤沿用原本的訊息",
+      "why": "沒有訊息的錯誤要顯示預設文字，不顯示空白。"
+    },
+    {
+      "id": "b4-5g2-resolve-skips-product-invalidation",
+      "stack": "admin",
+      "file": "admin/src/app/admin/match-reviews/[id]/page.tsx",
+      "old": "queryClient.invalidateQueries({ queryKey: [\"products\", \"detail\"] });",
+      "new": "",
+      "test": "tests/match-review-page.test.ts ^放行：",
+      "why": "判定會建立或撤銷下架措施，商品詳情要重讀。"
+    }
+  ]
+}

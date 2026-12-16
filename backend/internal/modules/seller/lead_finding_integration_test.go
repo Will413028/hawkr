@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// leadOf 直接讀措施的 lead_finding_id（主要依據），不經過讀取時的排序。
 func (f *fixture) leadOf(t *testing.T, measureID uuid.UUID) uuid.UUID {
 	t.Helper()
 	var lead uuid.UUID
@@ -23,14 +22,12 @@ func (f *fixture) leadOf(t *testing.T, measureID uuid.UUID) uuid.UUID {
 	return lead
 }
 
-// newFindingAt 在 f.now 往後一小時建立一筆指定嚴重度的認定（各由一個警告建立），回傳認定的 id；建立時間因此依呼叫順序遞增。
 func (f *fixture) newFindingAt(t *testing.T, storeID int64, severity Severity) uuid.UUID {
 	t.Helper()
 	f.now = f.now.Add(time.Hour)
 	return f.violate(t, storeID, severity, MeasureWarning, nil).Findings[0].ID
 }
 
-// citeOnly 只引用既有的認定（沒有新的認定）建立警告。
 func (f *fixture) citeOnly(storeID int64, cited []uuid.UUID, mutate func(*CreateMeasureInput)) (CreateMeasureResult, error) {
 	in := CreateMeasureInput{
 		AdminID: 7, StoreID: storeID, Kind: MeasureWarning, StatementToSeller: "y", Note: "x",
@@ -56,8 +53,6 @@ func permutationsOf(in []uuid.UUID) [][]uuid.UUID {
 	return out
 }
 
-// 只引用既有認定（沒有新的認定）時，主要依據是引用的認定中最嚴重的，同嚴重度取最新建立的；引用清單怎麼排都一樣
-// （CRITICAL > HIGH > MEDIUM > LOW；比較新但比較不嚴重的不會取代）。
 func TestLeadFindingOfACitedOnlyMeasureIsTheMostSevereThenTheNewestWhateverTheOrder(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -93,7 +88,6 @@ func TestLeadFindingOfACitedOnlyMeasureIsTheMostSevereThenTheNewestWhateverTheOr
 	}
 }
 
-// 有新的認定時，主要依據永遠是新的認定，引用的認定再嚴重也不取代它，引用清單的排列也不影響。
 func TestANewFindingIsAlwaysTheLead(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -117,7 +111,6 @@ func TestANewFindingIsAlwaysTheLead(t *testing.T) {
 	}
 }
 
-// 重大違約的終止合作（沒有新的認定，依據是引用的認定）：主要依據取引用的認定中最嚴重的，不取決於勾選的第一筆。
 func TestMaterialBreachLeadIsTheMostSevereCitedFindingNotTheFirstOne(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -126,7 +119,6 @@ func TestMaterialBreachLeadIsTheMostSevereCitedFindingNotTheFirstOne(t *testing.
 	critical := f.newFindingAt(t, s.StoreID, SeverityCritical)
 	high := f.newFindingAt(t, s.StoreID, SeverityHigh)
 	f.now = f.now.Add(8 * 24 * time.Hour)
-	// 第一筆是最輕的 LOW、最嚴重的 CRITICAL 在中間。
 	res, err := f.createTermination(s.StoreID, GroundMaterialBreach, func(in *CreateMeasureInput) {
 		in.Termination.Violation = &ViolationBasis{CitedFindingIDs: []uuid.UUID{low, critical, high}}
 	})
@@ -139,8 +131,6 @@ func TestMaterialBreachLeadIsTheMostSevereCitedFindingNotTheFirstOne(t *testing.
 	}
 }
 
-// 冪等：只引用既有認定時，同一個 request_id 帶同一組認定、任何排列（包含換了第一筆）都是同一個請求，回傳原本的措施（同一個主要依據）；
-// 少一筆或換一筆是不同的內容。
 func TestCreateMeasureRequestIDIgnoresTheOrderOfCitedFindingsWithoutANewFinding(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

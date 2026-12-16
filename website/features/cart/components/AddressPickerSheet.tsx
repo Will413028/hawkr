@@ -17,11 +17,6 @@ interface Props {
 	onClose: () => void;
 }
 
-/**
- * Bottom-sheet (mobile) / right-anchored dialog (desktop) for picking a
- * saved buyer address at cart-time. Tap a row to select + auto-close;
- * "新增地址" routes to /account/addresses/new with a redirect back to /cart.
- */
 export function AddressPickerSheet({
 	open,
 	addresses,

@@ -22,6 +22,12 @@ describe("twaddr", () => {
 		}
 	});
 
+	it("looks up a county by code and misses unknown codes", () => {
+		expect(countyByCode("63000")).toEqual({ code: "63000", name: "臺北市" });
+		expect(countyByCode("")).toBeUndefined();
+		expect(countyByCode("63000050")).toBeUndefined();
+	});
+
 	it("looks up by code with the MOI spelling", () => {
 		expect(townByCode("63000050")).toMatchObject({
 			name: "中正區",

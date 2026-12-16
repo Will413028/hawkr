@@ -1,19 +1,11 @@
 @import "./cart-typography.css";
 
-/* ============================================================
-   /cart — full-featured buyer shopping cart page
-   ============================================================ */
 
-/* Cart-scoped danger ramp. Values are the page's legacy crimson exactly as
- * shipped (NOT --hkui-danger, which resolves to the status danger #ea6021) — pulled
- * into one declaration so a future palette decision is a one-line change
- * instead of a 15-place hunt. Do not "fix" these to the hkui ramp without a
- * design sign-off: that visibly recolors every destructive control on /cart. */
 :root {
 	--cart-danger: #c0392b;
 	--cart-danger-rgb: 192 57 43;
 	--cart-danger-pressed: #a93226;
-	--cart-danger-deep: #b91c1c; /* shipping-error text (Tailwind red family) */
+	--cart-danger-deep: #b91c1c;
 	--cart-danger-on-dark: #f5a3a3;
 	--cart-danger-on-dark-soft: #f5b6b6;
 }
@@ -63,13 +55,8 @@
 	color: var(--cart-danger-on-dark-soft);
 }
 
-/* Per-seller free-shipping meter — kept as one stable block for both
-   "remaining amount" and "threshold reached" states so the card doesn't jump. */
 .cart-page__seller-group {
 	--cart-group-inline: 22px;
-	/* The tile grid reflows off THIS card's width (see the @container block at
-	 * the foot of the file), not the viewport — the cart column is far narrower
-	 * than the screen when the order-summary sidebar sits beside it. */
 	container-type: inline-size;
 }
 
@@ -172,136 +159,8 @@
 	overflow-wrap: anywhere;
 }
 
-.cart-page__group-threshold {
-	display: flex;
-	min-height: 76px;
-	flex-direction: column;
-	justify-content: center;
-	gap: 9px;
-	margin: 0 var(--cart-group-inline) 18px;
-	padding: 13px 16px;
-	border: 1px solid rgb(var(--color-brand-ink-rgb) / 0.1);
-	border-radius: 18px;
-	background: linear-gradient(
-		135deg,
-		rgb(var(--color-brand-primary-rgb) / 0.16),
-		rgb(var(--color-brand-ink-rgb) / 0.06)
-	);
-	box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.62);
-}
 
-.cart-page__group-threshold--hit {
-	border-color: rgb(var(--color-brand-secondary-rgb) / 0.28);
-	background: linear-gradient(
-		135deg,
-		rgb(var(--color-brand-primary-rgb) / 0.16),
-		rgb(var(--color-brand-secondary-rgb) / 0.17)
-	);
-}
 
-.cart-page__group-threshold-main {
-	display: flex;
-	min-height: 36px;
-	align-items: center;
-	gap: 12px;
-}
-
-.cart-page__group-meter-text {
-	display: block;
-	min-width: 0;
-	color: var(--ink-body);
-	font-size: var(--cart-type-support);
-	font-weight: var(--cart-weight-emphasis);
-	line-height: 1.4;
-}
-
-.cart-page__group-meter-text strong {
-	color: var(--color-brand-primary-strong);
-	font-weight: var(--cart-weight-emphasis);
-}
-
-.cart-page__group-meter-text small {
-	margin-left: 4px;
-	color: var(--ink-body);
-	font-size: var(--cart-type-support);
-	font-weight: var(--cart-weight-body);
-	line-height: calc(20 / 14);
-}
-
-.cart-page__group-meter-bar {
-	position: relative;
-	height: 6px;
-	border-radius: var(--radius-pill);
-	background: rgb(var(--color-brand-primary-rgb) / 0.14);
-	overflow: hidden;
-}
-
-.cart-page__group-meter-bar span {
-	display: block;
-	height: 100%;
-	background: linear-gradient(
-		90deg,
-		var(--color-brand-primary-strong),
-		var(--color-brand-primary)
-	);
-	transition: width 0.25s ease;
-}
-
-.cart-page__group-threshold--hit .cart-page__group-meter-text {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 2px 8px;
-	color: var(--color-brand-primary-strong);
-	font-weight: var(--cart-weight-emphasis);
-}
-
-.cart-page__group-free-hit-icon {
-	display: inline-grid;
-	place-items: center;
-	width: 28px;
-	height: 28px;
-	border: 1px solid rgb(var(--color-brand-secondary-rgb) / 0.32);
-	border-radius: var(--radius-circle);
-	background: color-mix(
-		in srgb,
-		var(--surface-card) 78%,
-		var(--color-brand-secondary)
-	);
-	box-shadow: 0 6px 14px rgb(var(--color-brand-ink-rgb) / 0.08);
-	flex: 0 0 auto;
-}
-
-.cart-page__group-free-hit-glyph {
-	width: 24px;
-	height: 24px;
-}
-
-[data-theme="dark"] .cart-page__group-threshold--hit {
-	border-color: rgb(var(--color-brand-secondary-rgb) / 0.22);
-	background: linear-gradient(
-		135deg,
-		rgb(var(--color-brand-secondary-rgb) / 0.16),
-		rgb(var(--color-brand-primary-rgb) / 0.14)
-	);
-	box-shadow:
-		inset 0 1px 0 rgb(255 255 255 / 0.08),
-		0 10px 24px rgb(0 0 0 / 0.14);
-}
-
-[data-theme="dark"]
-	.cart-page__group-threshold--hit
-	.cart-page__group-meter-text {
-	color: var(--color-brand-secondary);
-}
-
-[data-theme="dark"] .cart-page__group-free-hit-icon {
-	border-color: rgb(var(--color-brand-secondary-rgb) / 0.34);
-	background: rgb(var(--color-brand-ink-rgb) / 0.28);
-	box-shadow: 0 8px 18px rgb(0 0 0 / 0.2);
-}
-
-/* ───── Seller groups ───── */
 
 .cart-page__shop-icon {
 	width: 28px;
@@ -350,7 +209,6 @@
 	text-decoration: underline;
 }
 
-/* ───── Summary aside ───── */
 
 .cart-page__summary-action {
 	width: 100%;
@@ -385,7 +243,6 @@
 	transform: translateY(-1px);
 }
 
-/* ───── Totals ───── */
 
 .cart-page__checkout {
 	justify-content: center;
@@ -421,18 +278,10 @@
 	text-decoration: underline;
 }
 
-/* ============================================================
-   New cart components (Tile, Sheet, ShippingGroup, etc.)
-   ============================================================ */
 
-/* ───── Cart product tile ───── */
 
 .cart-tile {
 	display: grid;
-	/* body flexes; qty / total / actions size to their content and cluster on the
-	 * right. The qty column used to be `minmax(120px, 0.55fr)`, which both
-	 * stretched the stepper pill at wide widths AND starved the body column at
-	 * narrow ones (the temp label collapsed to one char per line). */
 	grid-template-columns: 44px 118px minmax(0, 1fr) auto auto auto;
 	gap: 16px;
 	align-items: center;
@@ -444,12 +293,6 @@
 	border-bottom: 0;
 }
 
-/* issue #1127：不可購買 row 視覺處理。
- * 用 background-color rgba 微暗 row（不用 opacity，避免 CSS cascade 把移除按鈕也蓋掉）。
- * 圖不灰階（對彩色食物 grayscale 變太黑太厚重）。
- * 視覺訊號：row 微暗背景 + 品名下方 badge「已下架」/「已售完」+ 庫存欄文字 +
- * checkbox/數量 disabled 視覺 + 「移除」按鈕紅色 vivid。
- */
 .cart-tile--off {
 	background-color: rgba(0, 0, 0, 0.04);
 }
@@ -474,9 +317,6 @@
 	width: 118px;
 	height: 88px;
 	border-radius: 14px;
-	/* Subtle tint while image loads — sage-tinted, not heavy beige, so
-	 * the thumbnail block doesn't read as a placeholder when the photo
-	 * is just slow to arrive. */
 	background: rgb(var(--color-brand-primary-rgb) / 0.08);
 	overflow: hidden;
 	display: flex;
@@ -607,7 +447,6 @@
 	display: inline-grid;
 	grid-template-columns: 44px 48px 44px;
 	align-items: center;
-	/* Stay at the stepper's intrinsic width — never stretch to fill the cell. */
 	justify-self: start;
 	border: 1px solid var(--border-soft);
 	border-radius: var(--radius-pill);
@@ -699,7 +538,6 @@
 	background: rgb(var(--cart-danger-rgb) / 0.08);
 }
 
-/* ───── Multi-seller + cold-chain warning banners ───── */
 
 .cart-page__multi-seller {
 	padding: 12px 16px;
@@ -710,7 +548,6 @@
 	font-size: var(--cart-type-support);
 }
 
-/* ───── Shipping method group (collapsible by carrier) ───── */
 
 .shipping-group {
 	display: flex;
@@ -718,129 +555,7 @@
 	gap: 8px;
 }
 
-.shipping-group__item {
-	border: 1px solid var(--border-soft);
-	border-radius: 14px;
-	background: var(--surface-card);
-	overflow: hidden;
-}
 
-.shipping-group__item--active {
-	border-color: var(--color-brand-primary-strong);
-	box-shadow: 0 0 0 1px var(--color-brand-primary-strong) inset;
-}
-
-.shipping-group__header {
-	display: grid;
-	grid-template-columns: 24px minmax(0, 1fr) 20px;
-	gap: 10px;
-	align-items: center;
-	width: 100%;
-	padding: 10px 12px;
-	background: transparent;
-	border: 0;
-	text-align: left;
-	cursor: pointer;
-	min-height: 48px;
-}
-
-.shipping-group__header:hover {
-	background: var(--surface-panel);
-}
-
-.shipping-group__icon {
-	width: 24px;
-	height: 24px;
-	object-fit: contain;
-	color: var(--ink-soft);
-}
-
-.shipping-group__head-text {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-
-.shipping-group__head-text strong {
-	color: var(--ink-heading);
-	font-size: var(--cart-type-body);
-	font-weight: var(--cart-weight-emphasis);
-	line-height: 1.5;
-}
-
-.shipping-group__head-text small {
-	color: var(--ink-body);
-	font-size: var(--cart-type-support);
-	font-weight: var(--cart-weight-body);
-	line-height: calc(20 / 14);
-}
-
-.shipping-group__chev {
-	color: var(--ink-soft);
-	transition: transform 0.2s ease;
-}
-
-.shipping-group__chev--open {
-	transform: rotate(180deg);
-}
-
-.shipping-group__body {
-	padding: 0 12px 12px;
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-}
-
-.shipping-group__row {
-	display: grid;
-	grid-template-columns: 20px minmax(0, 1fr);
-	gap: 10px;
-	align-items: center;
-	padding: 8px 10px;
-	border: 1px solid var(--border-soft);
-	border-radius: var(--radius-md);
-	background: var(--surface-page);
-	cursor: pointer;
-	min-height: 48px;
-}
-
-.shipping-group__row--active {
-	border-color: var(--color-brand-primary-strong);
-	background: rgb(var(--color-brand-primary-rgb) / 0.06);
-}
-
-.shipping-group__row input {
-	width: 18px;
-	height: 18px;
-	accent-color: var(--color-brand-primary-strong);
-	cursor: pointer;
-}
-
-.shipping-group__row-body strong {
-	display: block;
-	font-size: var(--cart-type-body);
-	color: var(--ink-heading);
-	font-weight: var(--cart-weight-emphasis);
-	line-height: 1.5;
-}
-
-.shipping-group__row-body small {
-	display: block;
-	color: var(--ink-body);
-	font-size: var(--cart-type-support);
-	font-weight: var(--cart-weight-body);
-	line-height: calc(20 / 14);
-}
-
-.shipping-group__row b {
-	color: var(--color-brand-primary-strong);
-	font-size: var(--cart-type-body);
-	font-weight: var(--cart-weight-emphasis);
-	grid-column: 2;
-	font-variant-numeric: tabular-nums;
-	line-height: 1.5;
-}
 
 .shipping-group__target {
 	display: flex;
@@ -886,7 +601,6 @@
 	line-height: calc(20 / 14);
 }
 
-/* ───── Coupon sheet rows ───── */
 
 .coupon-dialog {
 	--coupon-row-background: var(--hkui-surface);
@@ -919,8 +633,6 @@
 }
 
 [data-theme="dark"] .coupon-dialog {
-	/* Portal content can inherit the late light `--hkui-content*` aliases from
-	 * ui-kit.css. Keep this component on the canonical dark ramp. */
 	--coupon-row-background: var(--color-ink-900);
 	--coupon-row-hover-background: var(--color-ink-850);
 	--coupon-row-disabled-background: var(--color-ink-800);
@@ -1191,7 +903,6 @@
 	color: var(--cart-danger-on-dark);
 }
 
-/* ───── Coupon trigger button (in summary) ───── */
 
 .cart-page__coupon-trigger {
 	width: 100%;
@@ -1212,7 +923,6 @@
 	background: rgb(var(--color-brand-primary-rgb) / 0.06);
 }
 
-/* ───── Responsive ───── */
 
 @media (max-width: 960px) {
 	.cart-page__seller-group {
@@ -1223,9 +933,7 @@
 		min-width: 0;
 	}
 
-	.cart-page__group-threshold {
-		margin-bottom: 14px;
-	}
+
 }
 
 @media (max-width: 560px) {
@@ -1258,8 +966,6 @@
 	}
 }
 
-/* Keep the same coupon anatomy when a narrow dialog cannot fit a legible
- * details column beside the value. Loading rows use these production classes. */
 @media (max-width: 360px) {
 	.coupon-sheet__row {
 		grid-template-columns: minmax(0, 1fr) 22px;
@@ -1297,11 +1003,6 @@
 	}
 }
 
-/* Tile reflow keys off the seller card's OWN width, not the viewport. Below
- * ~780px the 6-column row can no longer give the body a usable width, so it
- * stacks into check | thumb | (body / qty+total / actions). This fires whether
- * the card is narrow because of a small screen OR because the order-summary
- * sidebar is taking half the desktop width. */
 @container (max-width: 780px) {
 	.cart-tile {
 		grid-template-columns: 44px 84px minmax(0, 1fr) auto;
@@ -1350,14 +1051,9 @@
 		white-space: normal;
 	}
 
-	.cart-page__group-threshold {
-		min-height: 84px;
-		padding-inline: 14px;
-	}
+
 }
 
-/* Keep quantity beside the product photo on phones. The photo yields width
- * before touch targets or text do; details keep the full card width below. */
 @container (max-width: 600px) {
 	.cart-tile {
 		grid-template-columns: 44px minmax(48px, 1fr) auto;

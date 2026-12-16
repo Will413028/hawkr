@@ -1,20 +1,11 @@
-/**
- * Pure derivation of the `/market/products` list view from URL params.
- *
- * Extracted from the former server page so the exact same logic runs (a) on the
- * server with empty params — producing the canonical no-filter first page that
- * ships in the ISR HTML (SEO body + ItemList JSON-LD) — and (b) on the client,
- * reactively, as the buyer changes filters via the URL. One source of truth for
- * chips / active states / hrefs / fetchParams guarantees the server default and
- * the client-filtered views stay visually identical.
- *
- * No server-only imports: safe to call in a client component.
- */
-
+import { catalogProductSort } from "@hawkr/ui-text/keys";
 import type { AppliedChip } from "@/features/market/components/AppliedFilters";
 import type { SidebarHashtagLink } from "@/features/market/products/MarketProductsListLayout";
+import { ProductSort } from "@/lib/catalog/public";
+import { optionalText, uiTextFor } from "@/lib/i18n/ui-text";
 import {
 	type CategoryNode,
+	FOLLOW_FETCH_PARAMS,
 	findCategoryId,
 	findCategoryNode,
 	type MarketFetchParams,
@@ -22,19 +13,18 @@ import {
 	normaliseCategorySelections,
 } from "@/lib/market/listFilters";
 
-const SORT_OPTIONS: Array<{ value: string; label: string }> = [
-	{ value: "推薦", label: "推薦" },
-	{ value: "最新上架", label: "最新上架" },
-	{ value: "銷量最高", label: "銷量最高" },
-	{ value: "價格低到高", label: "價格低到高" },
-	{ value: "價格高到低", label: "價格高到低" },
-	{ value: "評分最高", label: "評分最高" },
+const SORT_OPTIONS: Array<{ value: string; sort: ProductSort }> = [
+	{ value: "推薦", sort: ProductSort.RELEVANCE },
+	{ value: "最新上架", sort: ProductSort.LATEST },
+	{ value: "銷量最高", sort: ProductSort.SALES },
+	{ value: "價格低到高", sort: ProductSort.PRICE_ASC },
+	{ value: "價格高到低", sort: ProductSort.PRICE_DESC },
+	{ value: "評分最高", sort: ProductSort.RATING },
 ];
 
-/** Raw `/market/products` query params (all strings, as they arrive from the URL). */
 export interface MarketListParams {
 	q?: string;
-	/** Legacy single-value category param, merged with `categories` (csv). */
+
 	category?: string;
 	categories?: string;
 	priceMin?: string;
@@ -96,9 +86,6 @@ export function deriveMarketListView(
 ): MarketListView {
 	const { categoryList, trendingHashtags } = data;
 
-	// Merge legacy `category` + multi-select `categories` (csv), dedupe. Values
-	// may be stable ids or names from older links; canonicalisation happens once
-	// the category tree has loaded.
 	const requestedCategories: string[] = (() => {
 		const list: string[] = [];
 		const seen = new Set<string>();
@@ -124,7 +111,6 @@ export function deriveMarketListView(
 		rawTab === "follow" || rawTab === "nearby" ? rawTab : "recommend";
 	const isFollowTab = currentTab === "follow";
 
-	// Preserve other query params when changing one filter dimension.
 	const buildHref = (overrides: Record<string, string | undefined>) => {
 		const next = new URLSearchParams();
 		const merged = { ...params, ...overrides } as Record<
@@ -146,8 +132,6 @@ export function deriveMarketListView(
 		return buildHref({ hashtags: next.length ? next.join(",") : undefined });
 	};
 
-	// New category-picker writes stable ids. Older links that carry names are
-	// canonicalised here after the tree arrives, so both schemas keep working.
 	const currentCategories = normaliseCategorySelections(
 		categoryList,
 		requestedCategories,
@@ -159,16 +143,11 @@ export function deriveMarketListView(
 			currentHashtags.length ||
 			currentQuery,
 	);
-	// Resolve every selection token to a backend id, drop nulls, join as CSV.
-	const categoryIdCsv: string | undefined = (() => {
-		if (!currentCategories.length) return undefined;
-		const ids: string[] = [];
-		for (const token of currentCategories) {
-			const id = findCategoryId(categoryList, token);
-			if (id) ids.push(id);
-		}
-		return ids.length ? ids.join(",") : undefined;
-	})();
+	const categoryIds: string[] = [];
+	for (const token of currentCategories) {
+		const id = findCategoryId(categoryList, token);
+		if (id && !categoryIds.includes(id)) categoryIds.push(id);
+	}
 	const categoryParentByToken = new Map<string, string | null>();
 	for (const token of currentCategories) {
 		categoryParentByToken.set(
@@ -186,22 +165,27 @@ export function deriveMarketListView(
 	const priceMinNum = currentPriceMin ? Number(currentPriceMin) : undefined;
 	const priceMaxNum = currentPriceMax ? Number(currentPriceMax) : undefined;
 	const priceMinNumOpt =
-		priceMinNum !== undefined && Number.isFinite(priceMinNum)
+		priceMinNum !== undefined &&
+		Number.isSafeInteger(priceMinNum) &&
+		priceMinNum >= 0
 			? priceMinNum
 			: undefined;
 	const priceMaxNumOpt =
-		priceMaxNum !== undefined && Number.isFinite(priceMaxNum)
+		priceMaxNum !== undefined &&
+		Number.isSafeInteger(priceMaxNum) &&
+		priceMaxNum >= 0
 			? priceMaxNum
 			: undefined;
-	const fetchParams: MarketFetchParams = {
-		keyword: currentQuery,
-		categoryId: categoryIdCsv,
-		sort: mapSort(currentSort),
-		priceMin: priceMinNumOpt,
-		priceMax: priceMaxNumOpt,
-		hashtags: currentHashtags.length ? currentHashtags : undefined,
-		followedSellerOnly: isFollowTab || undefined,
-	};
+	const fetchParams: MarketFetchParams = isFollowTab
+		? FOLLOW_FETCH_PARAMS
+		: {
+				keyword: currentQuery,
+				...(categoryIds.length ? { categoryIds } : {}),
+				sort: mapSort(currentSort),
+				priceMin: priceMinNumOpt,
+				priceMax: priceMaxNumOpt,
+				hashtags: currentHashtags.length ? currentHashtags : undefined,
+			};
 
 	const hashtagLinks: SidebarHashtagLink[] = trendingHashtags.map((tag) => ({
 		name: tag.name,
@@ -210,7 +194,6 @@ export function deriveMarketListView(
 		active: currentHashtags.includes(tag.name),
 	}));
 
-	// Applied chips — order preserved: keyword → category → price → hashtags.
 	const appliedChips: AppliedChip[] = [];
 	if (currentQuery) {
 		appliedChips.push({
@@ -266,11 +249,18 @@ export function deriveMarketListView(
 		return qs ? `/market/products?${qs}` : "/market/products";
 	})();
 
-	const sortLinks = SORT_OPTIONS.map((opt) => ({
-		value: opt.value,
-		label: opt.label,
-		href: buildHref({ sort: opt.value === "推薦" ? undefined : opt.value }),
-	}));
+	const text = uiTextFor("zh-TW");
+	const sortLinks = SORT_OPTIONS.flatMap((opt) => {
+		const label = optionalText(text, catalogProductSort(opt.sort));
+		if (!label) return [];
+		return [
+			{
+				value: opt.value,
+				label,
+				href: buildHref({ sort: opt.value === "推薦" ? undefined : opt.value }),
+			},
+		];
+	});
 
 	return {
 		currentCategories,

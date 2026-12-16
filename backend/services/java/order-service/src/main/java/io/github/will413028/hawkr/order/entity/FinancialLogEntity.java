@@ -5,15 +5,9 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 資金流水表 Entity
- *
- * 冪等唯一性：(type, external_txn_id) UNIQUE
- */
 @Data
 @TableName("financial_logs")
 public class FinancialLogEntity {
-
     @TableId(type = IdType.INPUT, value = "log_id")
     private Long logId;
 

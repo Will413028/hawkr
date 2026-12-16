@@ -32,7 +32,6 @@ const GoogleGIcon = () => (
 	</svg>
 );
 
-/** LINE 的品牌圖示（官方綠色）。 */
 const LineIcon = () => (
 	<svg
 		width="20"
@@ -59,20 +58,13 @@ const PROVIDER_CONTENT: Record<
 interface Props {
 	provider: LoginProvider;
 	onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
-	/**
-	 * 設定時，這個登入方式在目前的瀏覽器（App 的內建瀏覽器）用不了：按鈕改為打開外部瀏覽器指引的
-	 * dialog，值是那個 dialog 是否開著。
-	 */
+
 	guideOpen?: boolean;
-	/** 取代預設的按鈕文字。 */
+
 	label?: string;
 	className?: string;
 }
 
-/**
- * 登入頁的社群登入按鈕。LINE 是共用的 `Button`；Google 是原生按鈕，只靠
- * `.hkui-login__oauth-btn` 的樣式（圖示與文字之間有間距，`Button` 沒有）。
- */
 export default function OAuthLoginButton({
 	provider,
 	onClick,

@@ -10,11 +10,6 @@ interface AgentTaskCardProps {
 	onAssign: () => void | Promise<void>;
 }
 
-/**
- * REQUIREMENT_READY 對應的真實下一步。這不是泛用 AI 建議卡：唯一 action 直接
- * 呼叫 POST /candidate-searches，並把 v5.0 的邊界（只找候選、不自動下單）放在
- * 指派按鈕旁，讓使用者知道自己正在授權哪一件事。
- */
 export default function AgentTaskCard({
 	pending = false,
 	onAssign,
@@ -50,17 +45,6 @@ export default function AgentTaskCard({
 					</div>
 					<span className="hawkr-agent-task-card__status">可指派</span>
 				</header>
-
-				<ul className="hawkr-agent-task-card__scope" aria-label="搜尋範圍">
-					<li>
-						<AppIcon name="bag" size={17} aria-hidden="true" />
-						<span>平台賣家</span>
-					</li>
-					<li>
-						<AppIcon name="discovery" size={17} aria-hidden="true" />
-						<span>外部業者</span>
-					</li>
-				</ul>
 
 				<footer className="hawkr-agent-task-card__footer">
 					<span>

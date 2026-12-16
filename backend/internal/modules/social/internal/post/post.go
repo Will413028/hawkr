@@ -1,12 +1,10 @@
-// Package post 是貼文的生命週期（DRAFT → PUBLISHED → UNPUBLISHED → PUBLISHED，刪除是軟刪）、hashtag 與公開讀取。店家身分的寫入都收
-// 已經解析好的 seller.Store，在這裡以 seller.Authorize 檢查能力（帳號路徑與代行路徑走同一個入口）：建立、編輯、發布要 CapMarketing，
-// 下架與刪除要 CapContentContract。
 package post
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -15,64 +13,63 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/hashtag"
-	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/mediaref"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/readcache"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/reads"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/textcheck"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// ProductVerifier 檢查貼文帶的商品：存在、上架中而且屬於這家店。它是跨行程的呼叫（B4 的 catalog 搬進單體前是舊的 product-service），
-// 所以在開 transaction 之前呼叫（單體規則 5 的精神）。
-//
-// 回傳 nil（合格）、ErrProductNotAvailable、ErrProductNotOwned，或其他錯誤（查詢失敗；不能當成商品不存在）。使用者面的句子由 social 的目錄給，
-// port 的實作不產生句子。
 type ProductVerifier interface {
-	VerifyProduct(ctx context.Context, productID, storeID int64) error
+	VerifyProduct(ctx context.Context, productID uuid.UUID, storeID int64) error
 }
 
-// 商品驗證的結果（port 回傳，verifyProduct 轉成使用者面的錯誤）。
 var (
 	ErrProductNotAvailable = errors.New("social：商品不存在或沒有上架")
 	ErrProductNotOwned     = errors.New("social：商品不屬於這家店")
 )
 
-// Deps 是貼文服務的依賴。
 type Deps struct {
 	DB       *db.DB
-	Media    media.Media
+	Media    model.Media
 	Jobs     jobs.Enqueuer
 	Events   *events.Bus
 	Products ProductVerifier
 	Cache    readcache.Cache
-	NewID    func() uuid.UUID
-	Now      func() time.Time
+
+	Cancel schedule.Canceler
+
+	Authorizers   map[model.ScheduleKind]model.ScheduleAuthorizer
+	HasOpenReview func(context.Context, uuid.UUID) (bool, error)
+	Screen        func(context.Context, uuid.UUID) error
+	NewID         func() uuid.UUID
+	Now           func() time.Time
+	Logger        *slog.Logger
 }
 
-// Service 是貼文的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 func versionConflict(ctx context.Context) error {
-	return apperr.VersionConflict("%s", text.PostVersionConflict(uitext.LocaleFrom(ctx)))
+	return apperr.VersionConflict("the post was modified since it was read")
 }
 
 func notFound(ctx context.Context) error {
 	return apperr.NotFound("%s", text.PostNotFound(uitext.LocaleFrom(ctx)))
 }
 
-// checkPublishable 是「公開中的貼文恰好一張圖、內文必填」唯一的檢查（舊 social 的 checkPublishable）：轉為 PUBLISHED 時與已發布的
-// 貼文被編輯時都要滿足；草稿可以不完整。
 func checkPublishable(ctx context.Context, body string, hasImage bool) error {
 	if !hasImage {
 		return apperr.InvalidInputOn([]string{"ImageToken"}, "%s", text.PostPublishImageRequired(uitext.LocaleFrom(ctx)))
@@ -83,11 +80,19 @@ func checkPublishable(ctx context.Context, body string, hasImage bool) error {
 	return nil
 }
 
-func (s *Service) verifyProduct(ctx context.Context, productID *int64, storeID int64) error {
+func requirePublishable(ctx context.Context, body string, hasImage bool) error {
+	err := checkPublishable(ctx, body, hasImage)
+	if err == nil {
+		return nil
+	}
+	return apperr.FailedPrecondition("%s", err.Error())
+}
+
+func (s *Service) verifyProduct(ctx context.Context, productID *uuid.UUID, storeID int64) error {
 	if productID == nil {
 		return nil
 	}
-	if *productID <= 0 {
+	if *productID == uuid.Nil() {
 		return apperr.InvalidInputOn([]string{"ProductID"}, "%s", text.PostProductInvalid(uitext.LocaleFrom(ctx)))
 	}
 	err := s.d.Products.VerifyProduct(ctx, *productID, storeID)
@@ -103,24 +108,15 @@ func (s *Service) verifyProduct(ctx context.Context, productID *int64, storeID i
 	}
 }
 
-// finalizeImage 把新上傳的圖轉正（不建立引用；上傳者是店家所屬的帳號）。沒有 token 回 nil。
-func (s *Service) finalizeImage(ctx context.Context, st seller.Store, token string) (*media.Asset, error) {
+func (s *Service) confirmImage(ctx context.Context, st seller.Store, token string) (*media.ConfirmedAsset, error) {
 	if token == "" {
 		return nil, nil
 	}
-	a, err := media.FinalizeField(ctx, s.d.Media, media.Uploader{ID: st.AccountID},
-		media.Field{Name: "ImageToken", Message: text.PostImageUnusable(uitext.LocaleFrom(ctx)).Text}, token, media.RefTypePost)
+	a, err := media.ConfirmField(ctx, s.d.Media, media.Uploader{ID: st.AccountID}, "ImageToken", token, media.VisibilityPublic)
 	if err != nil {
-		return nil, fmt.Errorf("social：轉正貼文圖片：%w", err)
+		return nil, err
 	}
 	return &a, nil
-}
-
-func candidates(a *media.Asset) []media.SyncCandidate {
-	if a == nil {
-		return nil
-	}
-	return []media.SyncCandidate{{Field: "ImageToken", AssetID: a.ID}}
 }
 
 func (s *Service) writeTags(ctx context.Context, q *store.Queries, postID uuid.UUID, tags []hashtag.Tag) error {
@@ -135,15 +131,63 @@ func (s *Service) writeTags(ctx context.Context, q *store.Queries, postID uuid.U
 	return nil
 }
 
-func (s *Service) publishedEvent(ctx context.Context, p store.SocialPost, now time.Time) error {
-	return events.Publish(ctx, s.d.Events, model.PostPublished{
+func (s *Service) publishedEvent(ctx context.Context, p store.SocialPost, now time.Time, origin model.PostOrigin, sc store.SocialPostSchedule, actor *delegatedactor.Actor) error {
+	e := model.PostPublished{
 		EventID: uuid.NewV7(), OccurredAt: now, PostID: p.ID, StoreID: p.StoreID,
-		Preview: model.TruncateRunes(p.Body, model.PreviewMaxRunes),
-	})
+		Preview: model.TruncateRunes(p.Body, model.PreviewMaxRunes), Version: p.Version, Origin: origin, Actor: actor,
+	}
+	if origin == model.OriginScheduled {
+		e.ScheduleID, e.ScheduledBy = sc.ID, model.ScheduledBy{Kind: model.ScheduleKind(sc.ScheduledByKind), Ref: sc.ScheduledByRef}
+	}
+	return delegatedactor.Publish(ctx, s.d.Events, e, actor)
 }
 
-// Create 新增貼文。Publish 為真時同一個動作發布（公開要件在這裡驗證），草稿不發 PostPublished（SD8）。
-func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePostInput) (model.Post, error) {
+func (s *Service) postWritten(p model.Post, actor *delegatedactor.Actor) model.PostWritten {
+	return model.PostWritten{
+		EventID: uuid.NewV7(), OccurredAt: s.d.Now().UTC(), PostID: p.ID, StoreID: p.StoreID,
+		Preview: model.TruncateRunes(p.Body, model.PreviewMaxRunes), Version: p.Version, Actor: actor,
+	}
+}
+
+func (s *Service) rowWritten(row store.SocialPost, actor *delegatedactor.Actor) model.PostWritten {
+	return s.postWritten(model.Post{ID: row.ID, StoreID: row.StoreID, Body: row.Body, Version: row.Version}, actor)
+}
+
+func (s *Service) publishLocked(ctx context.Context, q *store.Queries, row store.SocialPost, now time.Time, origin model.PostOrigin, sc store.SocialPostSchedule, actor *delegatedactor.Actor) error {
+	if err := requirePublishable(ctx, row.Body, row.ImageKey != nil); err != nil {
+		return err
+	}
+	upd, err := q.SetPostStatus(ctx, store.SetPostStatusParams{ID: row.ID, Status: string(model.StatusPublished), Now: now, ExpectedVersion: row.Version})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return versionConflict(ctx)
+	}
+	if err != nil {
+		return fmt.Errorf("social：發布貼文 %s：%w", row.ID, err)
+	}
+	if err := s.publishedEvent(ctx, upd, now, origin, sc, actor); err != nil {
+		return err
+	}
+	if err := s.d.Screen(ctx, row.ID); err != nil {
+		return err
+	}
+	return s.d.Cache.BustPost(ctx, row.ID, row.StoreID)
+}
+
+func (s *Service) rejectIfUnderReview(ctx context.Context, postID uuid.UUID) error {
+	if s.d.HasOpenReview == nil {
+		return errors.New("social：沒有設定重刊比對待審的查詢，不能發布或排程")
+	}
+	pending, err := s.d.HasOpenReview(ctx, postID)
+	if err != nil {
+		return fmt.Errorf("social：讀取貼文的重刊比對待審 %s：%w", postID, err)
+	}
+	if pending {
+		return apperr.FailedPrecondition("the post has a pending content match review").WithReason(apperr.ReasonContentMatchReviewPending)
+	}
+	return nil
+}
+
+func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePostInput, actor *delegatedactor.Actor) (model.Post, error) {
 	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
 		return model.Post{}, err
 	}
@@ -163,24 +207,21 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 	if err := s.verifyProduct(ctx, in.ProductID, st.StoreID); err != nil {
 		return model.Post{}, err
 	}
-	asset, err := s.finalizeImage(ctx, st, in.ImageToken)
-	if err != nil {
-		return model.Post{}, err
-	}
 	id := s.d.NewID()
-	ref := mediaref.PostRef(id)
 	now := s.d.Now().UTC()
 	params := store.InsertPostParams{ID: id, StoreID: st.StoreID, Body: body, ProductID: in.ProductID, Status: string(model.StatusDraft), Now: now}
 	if in.Publish {
 		params.Status, params.PublishedAt = string(model.StatusPublished), &now
 	}
-	if asset != nil {
-		params.ImageKey, params.ImageAssetID = &asset.ObjectKey, &asset.ID
-	}
+	var out model.Post
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if err := mediaref.Reject(ctx, q, ref, candidates(asset)...); err != nil {
+		asset, err := s.confirmImage(ctx, st, in.ImageToken)
+		if err != nil {
 			return err
+		}
+		if asset != nil {
+			params.ImageKey, params.ImageAssetID = &asset.ObjectKey, &asset.ID
 		}
 		row, err := q.InsertPost(ctx, params)
 		if err != nil {
@@ -189,49 +230,80 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 		if err := s.writeTags(ctx, q, id, tags); err != nil {
 			return err
 		}
-		if asset != nil {
-			if err := mediaref.Changed(ctx, q, s.d.Jobs, now, ref); err != nil {
-				return err
-			}
-		}
 		if in.Publish {
-			if err := s.publishedEvent(ctx, row, now); err != nil {
+			if err := s.publishedEvent(ctx, row, now, model.OriginDirect, store.SocialPostSchedule{}, actor.ForEvent("publish")); err != nil {
 				return err
 			}
-			return s.d.Cache.BustPost(ctx, id, st.StoreID)
+			if err := s.d.Screen(ctx, id); err != nil {
+				return err
+			}
+			if err := s.d.Cache.BustPost(ctx, id, st.StoreID); err != nil {
+				return err
+			}
 		}
-		return nil
+		if out, err = s.Own(ctx, st.StoreID, id); err != nil {
+			return err
+		}
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostCreated{PostWritten: s.postWritten(out, actor)}, actor)
 	})
 	if err != nil {
 		return model.Post{}, err
 	}
-	return s.Own(ctx, st.StoreID, id)
+	return out, nil
 }
 
-// lockOwned 鎖住貼文並確認屬於這家店；別家的貼文與不存在一樣回 NotFound。
 func (s *Service) lockOwned(ctx context.Context, q *store.Queries, storeID int64, id uuid.UUID) (store.SocialPost, error) {
 	row, err := q.LockPost(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && row.StoreID != storeID {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return store.SocialPost{}, notFound(ctx)
 	}
 	if err != nil {
 		return store.SocialPost{}, fmt.Errorf("social：鎖定貼文 %s：%w", id, err)
 	}
+	if row.StoreID != storeID {
+		return store.SocialPost{}, s.foreignWriteError(ctx, id)
+	}
 	return row, nil
 }
 
-// Update 修改貼文：Version 與目前的不符回 VersionConflict、不寫入。已發布的貼文被編輯後仍要滿足公開要件。
-func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePostInput) (model.Post, error) {
+func rejectIfTakenDown(ctx context.Context, q *store.Queries, postID uuid.UUID, msg uitext.Message) error {
+	down, err := q.PostIsTakenDown(ctx, &postID)
+	if err != nil {
+		return fmt.Errorf("social：讀取貼文的下架 %s：%w", postID, err)
+	}
+	if down {
+		return apperr.FailedPrecondition("%s", msg)
+	}
+	return nil
+}
+
+func (s *Service) foreignWriteError(ctx context.Context, id uuid.UUID) error {
+	pub, err := reads.One[reads.BoolRow](ctx, s.d.DB.Conn(ctx), reads.PostIsPublic(id, s.d.Now().UTC(), visibility.Viewer{}))
+	if err != nil {
+		return fmt.Errorf("social：判斷貼文 %s 是否公開：%w", id, err)
+	}
+	if pub.Value {
+		return apperr.PermissionDenied("%s", text.PostOwnerOnly(uitext.LocaleFrom(ctx)))
+	}
+	return notFound(ctx)
+}
+
+func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePostInput, actor *delegatedactor.Actor) (model.Post, error) {
 	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
 		return model.Post{}, err
 	}
 	if in.Version <= 0 {
 		return model.Post{}, apperr.InvalidInput("%s", text.PostUpdateEtagRequired(uitext.LocaleFrom(ctx)))
 	}
-	body, err := textcheck.Body(uitext.LocaleFrom(ctx), "Body", textcheck.PostBody, in.Body, model.MaxPostBodyRunes, false)
-	if err != nil {
-		return model.Post{}, err
+	var newBody *string
+	if in.Body != nil {
+		b, err := textcheck.Body(uitext.LocaleFrom(ctx), "Body", textcheck.PostBody, *in.Body, model.MaxPostBodyRunes, false)
+		if err != nil {
+			return model.Post{}, err
+		}
+		newBody = &b
 	}
+	var err error
 	var tags []hashtag.Tag
 	if in.Hashtags != nil {
 		if tags, err = hashtag.RequireSet(uitext.LocaleFrom(ctx), *in.Hashtags); err != nil {
@@ -241,38 +313,47 @@ func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePo
 	if in.ClearImage && in.ImageToken != "" {
 		return model.Post{}, apperr.InvalidInputOn([]string{"ClearImage"}, "%s", text.PostImageReplaceAndClear(uitext.LocaleFrom(ctx)))
 	}
-	cur, err := s.Own(ctx, st.StoreID, in.PostID)
-	if err != nil {
-		return model.Post{}, err
+	if in.SetProduct {
+		if err := s.verifyProduct(ctx, in.ProductID, st.StoreID); err != nil {
+			return model.Post{}, err
+		}
 	}
-	if cur.Version != in.Version {
-		return model.Post{}, versionConflict(ctx)
-	}
-	if err := s.verifyProduct(ctx, in.ProductID, st.StoreID); err != nil {
-		return model.Post{}, err
-	}
-	asset, err := s.finalizeImage(ctx, st, in.ImageToken)
-	if err != nil {
-		return model.Post{}, err
-	}
-	ref := mediaref.PostRef(in.PostID)
 	now := s.d.Now().UTC()
+	var out model.Post
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		row, err := s.lockOwned(ctx, q, st.StoreID, in.PostID)
 		if err != nil {
 			return err
 		}
-		if err := mediaref.Reject(ctx, q, ref, candidates(asset)...); err != nil {
+		if err := rejectIfTakenDown(ctx, q, row.ID, text.PostUpdateTakenDown(uitext.LocaleFrom(ctx))); err != nil {
 			return err
 		}
-		hasImage := row.ImageKey != nil && !in.ClearImage || asset != nil
-		if row.Status == string(model.StatusPublished) {
+		if row.Version != in.Version {
+			return versionConflict(ctx)
+		}
+		body, productID := row.Body, row.ProductID
+		if newBody != nil {
+			body = *newBody
+		}
+		if in.SetProduct {
+			productID = in.ProductID
+		}
+		hasImage := row.ImageKey != nil && !in.ClearImage || in.ImageToken != ""
+		scheduled, err := s.hasPendingSchedule(ctx, q, in.PostID)
+		if err != nil {
+			return err
+		}
+		if row.Status == string(model.StatusPublished) || scheduled {
 			if err := checkPublishable(ctx, body, hasImage); err != nil {
 				return err
 			}
 		}
-		params := store.UpdatePostParams{ID: in.PostID, Body: body, ProductID: in.ProductID, ClearImage: in.ClearImage, Now: now, ExpectedVersion: in.Version}
+		params := store.UpdatePostParams{ID: in.PostID, Body: body, ProductID: productID, ClearImage: in.ClearImage, Now: now, ExpectedVersion: in.Version}
+		asset, err := s.confirmImage(ctx, st, in.ImageToken)
+		if err != nil {
+			return err
+		}
 		if asset != nil {
 			params.NewImageKey, params.NewImageAssetID = &asset.ObjectKey, &asset.ID
 		}
@@ -288,30 +369,40 @@ func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePo
 				return err
 			}
 		}
-		if (asset != nil || in.ClearImage) && row.ImageAssetID != nil {
-			if err := mediaref.Changed(ctx, q, s.d.Jobs, now, ref, *row.ImageAssetID); err != nil {
-				return err
-			}
-		} else if asset != nil {
-			if err := mediaref.Changed(ctx, q, s.d.Jobs, now, ref); err != nil {
+		kept := row.ImageAssetID
+		if in.ClearImage {
+			kept = nil
+		}
+		if asset != nil {
+			kept = &asset.ID
+		}
+		if retired := media.RetiredAssets(media.AssetIDs(row.ImageAssetID), media.AssetIDs(kept)); len(retired) > 0 {
+			if err := s.d.Media.MarkDeleted(ctx, retired); err != nil {
 				return err
 			}
 		}
 		if upd.Status == string(model.StatusPublished) {
-			return s.d.Cache.BustPost(ctx, in.PostID, st.StoreID)
+			if (newBody != nil && *newBody != row.Body) || (in.ClearImage && row.ImageAssetID != nil) || asset != nil {
+				if err := s.d.Screen(ctx, in.PostID); err != nil {
+					return err
+				}
+			}
+			if err := s.d.Cache.BustPost(ctx, in.PostID, st.StoreID); err != nil {
+				return err
+			}
 		}
-		return nil
+		if out, err = s.Own(ctx, st.StoreID, in.PostID); err != nil {
+			return err
+		}
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostUpdated{PostWritten: s.postWritten(out, actor)}, actor)
 	})
 	if err != nil {
 		return model.Post{}, err
 	}
-	return s.Own(ctx, st.StoreID, in.PostID)
+	return out, nil
 }
 
-// Publish 發布貼文（草稿或下架的貼文轉為 PUBLISHED）。published_at 固定在第一次發布（動態牆的順序不能靠下架再發布來洗：
-// 下架後再發布沿用原值）；已經是 PUBLISHED 時是冪等的 no-op：不寫入、不發 PostPublished、不遞增 version、不清快取
-// （與 Unpublish 對已下架的冪等一致，所以也不檢查 version）。
-func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID, version int64) (model.Post, error) {
+func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) (model.Post, error) {
 	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
 		return model.Post{}, err
 	}
@@ -325,26 +416,26 @@ func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID
 		if err != nil {
 			return err
 		}
+		if err := rejectIfTakenDown(ctx, q, row.ID, text.PostPublishTakenDown(uitext.LocaleFrom(ctx))); err != nil {
+			return err
+		}
+		if err := s.rejectIfUnderReview(ctx, row.ID); err != nil {
+			return err
+		}
 		if row.Status == string(model.StatusPublished) {
-			return nil
+			w := s.rowWritten(row, actor)
+			return delegatedactor.Publish(ctx, s.d.Events, model.PostPublishRepeated{PostWritten: w}, actor)
 		}
 		if row.Version != version {
 			return versionConflict(ctx)
 		}
-		if err := checkPublishable(ctx, row.Body, row.ImageKey != nil); err != nil {
+		if _, err := s.d.Cancel.FromLockedPosts(ctx, []uuid.UUID{postID}, model.CancelReplaced, now, schedule.CallerBumps); err != nil {
 			return err
 		}
-		upd, err := q.SetPostStatus(ctx, store.SetPostStatusParams{ID: postID, Status: string(model.StatusPublished), Now: now, ExpectedVersion: version})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return versionConflict(ctx)
-		}
-		if err != nil {
-			return fmt.Errorf("social：發布貼文 %s：%w", postID, err)
-		}
-		if err := s.publishedEvent(ctx, upd, now); err != nil {
+		if err := s.publishLocked(ctx, q, row, now, model.OriginDirect, store.SocialPostSchedule{}, actor); err != nil {
 			return err
 		}
-		return s.d.Cache.BustPost(ctx, postID, st.StoreID)
+		return nil
 	})
 	if err != nil {
 		return model.Post{}, err
@@ -352,8 +443,7 @@ func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID
 	return s.Own(ctx, st.StoreID, postID)
 }
 
-// Unpublish 下架貼文（PUBLISHED 轉為 UNPUBLISHED；已經下架的冪等）。草稿沒有發布過，不能下架。
-func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UUID, version int64) (model.Post, error) {
+func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) (model.Post, error) {
 	if err := seller.Authorize(st, seller.CapContentContract); err != nil {
 		return model.Post{}, err
 	}
@@ -369,7 +459,8 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 		}
 		switch model.PostStatus(row.Status) {
 		case model.StatusUnpublished:
-			return nil
+			w := s.rowWritten(row, actor)
+			return delegatedactor.Publish(ctx, s.d.Events, model.PostUnpublishRepeated{PostWritten: w}, actor)
 		case model.StatusDraft:
 			return apperr.FailedPrecondition("%s", text.PostUnpublishDraft(uitext.LocaleFrom(ctx)))
 		case model.StatusPublished:
@@ -377,13 +468,18 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 		if row.Version != version {
 			return versionConflict(ctx)
 		}
-		if _, err := q.SetPostStatus(ctx, store.SetPostStatusParams{ID: postID, Status: string(model.StatusUnpublished), Now: now, ExpectedVersion: version}); err != nil {
+		upd, err := q.SetPostStatus(ctx, store.SetPostStatusParams{ID: postID, Status: string(model.StatusUnpublished), Now: now, ExpectedVersion: version})
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return versionConflict(ctx)
 			}
 			return fmt.Errorf("social：下架貼文 %s：%w", postID, err)
 		}
-		return s.d.Cache.BustPost(ctx, postID, st.StoreID)
+		if err := s.d.Cache.BustPost(ctx, postID, st.StoreID); err != nil {
+			return err
+		}
+		w := s.rowWritten(upd, actor)
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostUnpublished{PostWritten: w}, actor)
 	})
 	if err != nil {
 		return model.Post{}, err
@@ -391,23 +487,18 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 	return s.Own(ctx, st.StoreID, postID)
 }
 
-// Delete 軟刪貼文（已經刪除的冪等：不做副作用）。version 為 0 表示不檢查版本。軟刪保留內容與圖片引用（保留期還沒訂，見 CARRYOVER）。
-func (s *Service) Delete(ctx context.Context, st seller.Store, postID uuid.UUID, version int64) error {
+func (s *Service) DeleteOwn(ctx context.Context, st seller.Store, postID uuid.UUID, version int64) error {
 	if err := seller.Authorize(st, seller.CapContentContract); err != nil {
 		return err
 	}
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		row, err := q.LockPost(ctx, postID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
+		if _, err := s.lockOwned(ctx, q, st.StoreID, postID); err != nil {
+			return err
 		}
-		if err != nil {
-			return fmt.Errorf("social：鎖定貼文 %s：%w", postID, err)
-		}
-		if row.StoreID != st.StoreID {
-			return notFound(ctx)
+		if _, err := s.d.Cancel.FromLockedPosts(ctx, []uuid.UUID{postID}, model.CancelDeleted, now, schedule.CallerBumps); err != nil {
+			return err
 		}
 		n, err := q.SoftDeletePost(ctx, store.SoftDeletePostParams{ID: postID, Now: &now, ExpectedVersion: version})
 		if err != nil {

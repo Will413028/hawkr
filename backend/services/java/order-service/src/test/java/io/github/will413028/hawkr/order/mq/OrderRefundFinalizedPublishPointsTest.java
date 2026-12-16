@@ -39,22 +39,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code order.refund.finalized} 三個發布點（58 §6.3.2.3 E1/E2/E3）。
- *
- * <p>本事件是 invoice-service 判定「已開立的發票該作廢還是開折讓」的<b>唯一</b>輸入。
- * 缺一個發布點 ⇒ 該路徑的退款不會作廢也不會折讓 ⇒ 賣家對一筆已退款的訂單仍申報了銷售額，
- * 而且沒有任何訊號。多發一則 ⇒ 多一張無法撤回的折讓單。兩個方向都要守。
- *
- * <p><b>鑑別力</b>（變異測試已實跑，見 PR 說明）：
- * <ul>
- *   <li>拿掉 E1 的 {@code duplicate == false} 守衛 ⇒ {@link E1AfterSaleCase#duplicateDelivery_writesNoOutboxRow} 轉紅</li>
- *   <li>把 outbox 寫入改成直接 publish／移出交易 ⇒ 三個 {@code emits*} 全轉紅
- *       （並由 {@code OrderRefundFinalizedOutboxTxIT} 在真 DB 上守交易邊界）</li>
- * </ul>
- */
 class OrderRefundFinalizedPublishPointsTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static final String ORDER_NO = "O2026083000001";
@@ -72,7 +57,6 @@ class OrderRefundFinalizedPublishPointsTest {
         try {
             TsidUtil.init(300, 0);
         } catch (IllegalStateException ignored) {
-            // 已初始化
         }
     }
 
@@ -94,7 +78,6 @@ class OrderRefundFinalizedPublishPointsTest {
         o.setBuyerId(BUYER_ID);
         o.setTotalActualAmount(TOTAL_ACTUAL);
         o.setPaymentMethod("CREDIT_CARD");
-        // 刻意設成 0：全額退款路徑從不維護這一欄，讀它會把「已全退」誤判成「沒退過」
         o.setRefundTotalAmount(0L);
         return o;
     }
@@ -111,12 +94,9 @@ class OrderRefundFinalizedPublishPointsTest {
         return MAPPER.readTree(row.getPayload());
     }
 
-    // ==================== E1：售後退款完成 ====================
-
     @Nested
     @DisplayName("E1 AfterSalesRefundEventHandler.handleRefundCompleted")
     class E1AfterSaleCase {
-
         private AfterSalesRefundEventHandler handler;
 
         @BeforeEach
@@ -148,15 +128,9 @@ class OrderRefundFinalizedPublishPointsTest {
             assertThat(p.get("cumulative_refund_amount").asText()).isEqualTo("500");
         }
 
-        /**
-         * 🔴 本檔最貴的一條。aftersales 的 {@code RefundSyncWorker}（{@code @Scheduled} 每小時）
-         * 把任何 1 小時前的 DONE refund task 無限重發 ⇒ 守衛被拿掉的話，
-         * 同一筆退款每小時多發一則 ⇒ 下游每小時多開一張<b>無法撤回</b>的折讓單。
-         */
         @Test
         @DisplayName("重複投遞（duplicate == true）：零列 outbox")
         void duplicateDelivery_writesNoOutboxRow() {
-            // logRows == 0 ＝ financial_logs 的 (type, external_txn_id) 已存在 ＝ 重複投遞
             when(financialLogRepository.insertIdempotent(anyLong(), eq(ORDER_NO), anyString(), anyLong(), anyString()))
                     .thenReturn(0);
 
@@ -199,7 +173,6 @@ class OrderRefundFinalizedPublishPointsTest {
             handler.handleRefundCompleted(ORDER_NO,
                     AfterSalePlatformDecisionOutcome.FULL_REFUND, 1200L, "RFD_A2", "AS_9004");
 
-            // order().refundTotalAmount == 0；讀那一欄的話這裡會是 "0" ⇒ 發票端判成「沒退過」而不作廢
             assertThat(capturePayload().get("cumulative_refund_amount").asText()).isEqualTo("1200");
         }
 
@@ -221,12 +194,9 @@ class OrderRefundFinalizedPublishPointsTest {
         }
     }
 
-    // ==================== E2：訂單已取消卻收到付款 → 自動退款 ====================
-
     @Nested
     @DisplayName("E2 AutoRefundTxHandler.completeAutoRefund")
     class E2AutoRefund {
-
         private AutoRefundTxHandler handler;
 
         @BeforeEach
@@ -250,16 +220,11 @@ class OrderRefundFinalizedPublishPointsTest {
             assertThat(p.get("refund_source").asText()).isEqualTo(RefundSource.AUTO_REFUND.value());
             assertThat(p.get("refund_ref").asText()).isEqualTo("PAYUNI_RFD_77");
             assertThat(p.get("refund_amount").asText()).isEqualTo("1200");
-            // 僅 E1 有 refund_outcome；E2/E3 留 null（58 §6.3.2.3 payload 欄位表）
             assertThat(p.get("refund_outcome").isNull()).isTrue();
             assertThat(p.get("case_no").isNull()).isTrue();
             assertThat(p.get("cancel_id").isNull()).isTrue();
         }
 
-        /**
-         * E2 走的是 {@code handleCancelledOrderPayment}、從未發出過 {@code order.paid} ⇒ 沒有發票。
-         * 仍然要發：「每一筆落定的退款恰好發出一則」比「除了這一種以外都發」容易驗證得多。
-         */
         @Test
         @DisplayName("沒有發票的訂單也照發（不做『這筆有沒有票』的判斷，那是下游的事）")
         void emitsEvenWhenOrderNeverPaidEvent() {
@@ -274,12 +239,9 @@ class OrderRefundFinalizedPublishPointsTest {
         }
     }
 
-    // ==================== E3：賣家取消出貨 ====================
-
     @Nested
     @DisplayName("E3 SellerCancelRefundTxHandler.handleCancelCompleted")
     class E3SellerCancel {
-
         private SellerCancelRefundTxHandler handler;
 
         @BeforeEach
@@ -314,16 +276,6 @@ class OrderRefundFinalizedPublishPointsTest {
         }
 
         @Test
-        @DisplayName("need_refund_page 的清除收進同一事務（原本在 consumer 內、非交易性）")
-        void clearsNeedRefundPageInSameTx() {
-            when(financialLogRepository.sumAmountByType(anyString(), anyString())).thenReturn(TOTAL_ACTUAL);
-
-            handler.handleCancelCompleted(ORDER_NO, "CXL_556");
-
-            verify(orderRepository).updateNeedRefundPage(ORDER_NO, false);
-        }
-
-        @Test
         @DisplayName("cancel_id 為空 → fail-loud（它是 refund_ref 的唯一組成，共用鍵會讓多筆退款被當成同一筆）")
         void blankCancelId_failsLoud() {
             assertThatThrownBy(() -> handler.handleCancelCompleted(ORDER_NO, ""))
@@ -333,12 +285,9 @@ class OrderRefundFinalizedPublishPointsTest {
         }
     }
 
-    // ==================== payload 契約（58 §6.3.2.3 欄位表） ====================
-
     @Nested
     @DisplayName("payload 契約")
     class PayloadContract {
-
         @Test
         @DisplayName("欄位集合恰好等於 58 §6.3.2.3 的 15 欄（多一欄少一欄都轉紅）")
         void fieldSetMatchesSpecExactly() throws Exception {
@@ -354,8 +303,6 @@ class OrderRefundFinalizedPublishPointsTest {
                     "refund_ref", "refund_source", "refund_outcome", "refund_amount",
                     "order_total_actual_amount", "cumulative_refund_amount",
                     "case_no", "cancel_id", "payment_method", "refunded_at",
-                    // 58 §6.3.2.1：invoice-service 的 invoice_status_history.correlation_id 靠它，
-                    // 恆空時 ADM 稽核在最常查的那條鏈上就是死的，而且沒有任何訊號
                     "correlation_id");
         }
 
@@ -381,9 +328,6 @@ class OrderRefundFinalizedPublishPointsTest {
             JsonNode p = capturePayload();
             for (String key : new String[]{"occurred_at", "refunded_at"}) {
                 String v = p.get(key).asText();
-                // ⚠️ DateTimeUtils.formatIso8601 用 ISO_OFFSET_DATE_TIME，秒與奈秒同時為 0 時
-                // 會省略秒（"…T08:30Z"，非 RFC3339）。nowUtc() 帶微秒 ⇒ 實務上打不到，
-                // 但那個下界不是本層守得住的，已在交付回報列為設計書缺口。
                 assertThat(v).as("%s 必須帶 Z 且可被 RFC3339 解析", key)
                         .matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z");
                 assertThat(java.time.OffsetDateTime.parse(v)).isNotNull();
@@ -403,7 +347,6 @@ class OrderRefundFinalizedPublishPointsTest {
             String a = MAPPER.readTree(captor.getAllValues().get(0).getPayload()).get("event_id").asText();
             String b = MAPPER.readTree(captor.getAllValues().get(1).getPayload()).get("event_id").asText();
             assertThat(a).isNotEqualTo(b);
-            // 而 refund_ref 是穩定的 ⇒ 下游的 REFUND:{refund_ref} 去重才擋得住重發
             assertThat(MAPPER.readTree(captor.getAllValues().get(0).getPayload()).get("refund_ref").asText())
                     .isEqualTo(MAPPER.readTree(captor.getAllValues().get(1).getPayload()).get("refund_ref").asText());
         }

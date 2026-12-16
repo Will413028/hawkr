@@ -1,18 +1,6 @@
-/**
- * Shared record-mapping helpers for `/market/products`.
- *
- * Used by:
- *   - `features/market/products/MarketProductsListPage.tsx` (server)
- *   - `features/market/components/MarketProductsList.tsx`   (client load-more)
- *
- * Backend B-182 (May 2026) now accepts every filter on the server —
- * `price_min`, `price_max`, `store_ids`,
- * `hashtags`, `subscribed_only` — plus all 5 sort modes. The legacy
- * client-side `postFilterRecords` + `applySort` fallbacks were removed
- * once the server contract was confirmed; this file only keeps the
- * record-shape normalisers + the sidebar→wire sort mapping.
- */
-
+import { catalogProductSort } from "@hawkr/ui-text/keys";
+import { ProductAvailability, ProductSort } from "@/lib/catalog/public";
+import { uiTextFor } from "@/lib/i18n/ui-text";
 import {
 	getProductPriceDisplay,
 	type PriceFields,
@@ -24,12 +12,7 @@ import type { MarketProductItem } from "./types";
 export interface ProductRecord extends PriceFields {
 	id?: string | number;
 	name?: string;
-	/** §231 flat-pair contract: `imageKey`/`imageKeys` (bare objectKeys) are the
-	 *  SSOT. The `imageUrl`/`imageUrls` twins are
-	 *  `mediaurl.BuildURL(base, imageKey…)` (gateway product.go:323-326), i.e.
-	 *  derived from these very keys — they can never supply an image the keys
-	 *  lack, so they are deliberately not declared and must not be re-added as
-	 *  a fallback. */
+
 	imageKey?: string;
 	imageKeys?: string[];
 	seller?: {
@@ -37,10 +20,9 @@ export interface ProductRecord extends PriceFields {
 		city?: string;
 		storeId?: string | number;
 		id?: string | number;
-		/** Canonical storefront path segment (backend `586ac3ea7` added it to
-		 *  product list + detail). Present on the wire as camelCase. */
+
 		storeCode?: string | number;
-		/** B-238 canonical seller-logo display URL. */
+
 		logoUrl?: string;
 	};
 	sellerName?: string;
@@ -49,7 +31,7 @@ export interface ProductRecord extends PriceFields {
 	origin?: string;
 	price?: string | number;
 	hashtags?: string[] | Array<{ id?: string | number; name?: string }>;
-	/** Leaf category (lv2 on the list wire); see `lib/market/categoryGroups`. */
+
 	categoryId?: string | number;
 	categoryName?: string;
 	categoryLv2Id?: string | number;
@@ -62,22 +44,14 @@ export interface ProductRecord extends PriceFields {
 	created_at?: string | number;
 	salesCount?: string | number;
 	sales_count?: string | number;
-	/** `handler.ProductItem.stock` — 剩餘庫存 (sum across SKUs), string on the
-	 *  wire like everything else. */
+
 	stock?: string | number;
-	/** `handler.ProductItem.isFavorited` — whether the current buyer has
-	 *  favourited this product. Lets the card heart render correct state with
-	 *  no per-card request. */
+
 	isFavorited?: boolean;
-	/** `handler.ProductItem.favoriteCount` — 被收藏數 (how many buyers favourited
-	 *  this product). Pending backend support (B-192); when absent the card
-	 *  shows just the heart, no number. */
+
 	favoriteCount?: string | number;
 	favorite_count?: string | number;
-	/** `handler.ProductItem.isRestockSubscribed` — whether the current buyer
-	 *  has an ACTIVE restock subscription on this product (backend issue #1005
-	 *  / B-203, 39 §5.5b). Lets the sold-out card bell render correct state
-	 *  with no per-card request. */
+
 	isRestockSubscribed?: boolean;
 }
 
@@ -87,8 +61,6 @@ export interface CategoryNode {
 	children?: CategoryNode[];
 }
 
-/** Backend ships hashtags either as a plain string array or as
- * `{ id, name }` objects. Normalise to a deduped string list capped at 3. */
 export function normaliseHashtags(raw: ProductRecord["hashtags"]): string[] {
 	if (!Array.isArray(raw)) return [];
 	const out: string[] = [];
@@ -111,16 +83,11 @@ export function readSellerId(product: ProductRecord): string | undefined {
 	return String(raw);
 }
 
-/** The seller's canonical path segment, when the product wire carries one. */
 export function readSellerStoreCode(
 	product: ProductRecord,
 ): string | undefined {
 	const raw = String(product?.seller?.storeCode ?? "").trim();
 	return raw || undefined;
-}
-
-export function readDisplayOrigin(product: ProductRecord): string {
-	return product?.origin || "";
 }
 
 export function readPriceMin(product: ProductRecord): number | undefined {
@@ -166,44 +133,30 @@ export function mapProduct(
 
 	return {
 		id,
-		// Honest fallbacks only: a record missing name/price renders a neutral
-		// placeholder instead of leaking editorial mock data into the live list.
 		name: product?.name || "未命名商品",
-		// Empty when the product carries no image, so the card's <AppImage>
-		// renders the design-system ImageFallback (folder-image) rather than a
-		// branded stand-in.
-		// §231: the bare objectKey (SSOT) so <AppImage>/resolveCdnUrl can apply
-		// the right preset.
 		image: product?.imageKey || product?.imageKeys?.[0] || "",
 		sellerName: product?.seller?.name || product?.sellerName || "Hawkr 選品",
 		sellerAvatar: product?.seller?.logoUrl?.trim() || "",
 		sellerId: readSellerId(product),
 		sellerStoreCode: readSellerStoreCode(product),
-		// Real origin/city only — no "產地直送" placeholder. Empty string when
-		// the product carries no origin, so the card hides the "｜…" segment
-		// and shows just the seller name.
-		origin: readDisplayOrigin(product),
 		price: priceDisplay.effectiveText || "",
 		originalPrice: priceDisplay.originalText,
 		isOnSale: priceDisplay.isOnSale,
-		hashtags: normaliseHashtags(product?.hashtags),
 		...readCategory(product),
-		unit: product?.skuNames?.[0] || product?.unit || "",
 		rating: parseRating(product?.rating),
 		reviews: parseReviewCount(product?.reviewCount),
 		href: `/products/${id}`,
 		priceValue,
-		createdAt: readNumeric(product.createdAt),
 		salesCount: readNumeric(product.salesCount),
-		stock: readStock(product),
+		availability:
+			(readStock(product) ?? 1) > 0
+				? ProductAvailability.IN_STOCK
+				: ProductAvailability.OUT_OF_STOCK,
 		isFavorited: Boolean(product?.isFavorited),
 		favoriteCount: readFavoriteCount(product),
-		isRestockSubscribed: Boolean(product?.isRestockSubscribed),
 	};
 }
 
-/** Stock as a number, or `undefined` when the wire doesn't carry it — "0 stock"
- *  (完售) must stay distinguishable from "no data" (card hides the segment). */
 function readStock(product: ProductRecord): number | undefined {
 	const raw = product.stock;
 	if (raw === undefined || raw === null || raw === "") return undefined;
@@ -211,9 +164,6 @@ function readStock(product: ProductRecord): number | undefined {
 	return Number.isFinite(n) ? n : undefined;
 }
 
-/** Returns the favourite total as a number, or `undefined` when the wire
- *  doesn't carry it — so the card can tell "0 favourites" apart from "no data"
- *  and hide the number entirely until the backend ships favoriteCount (B-192). */
 function readFavoriteCount(product: ProductRecord): number | undefined {
 	const raw = product.favoriteCount ?? product.favorite_count;
 	if (raw === undefined || raw === null || raw === "") return undefined;
@@ -238,9 +188,6 @@ export function findCategoryId(
 	return undefined;
 }
 
-/** Resolve a category token from either the current stable-id URL schema or
- * the legacy name schema used by older inbound links. New UI writes ids so
- * duplicate labels such as "水耕" keep pointing at the exact branch selected. */
 export function findCategoryNode(
 	categories: CategoryNode[],
 	value: string,
@@ -259,8 +206,6 @@ export function findCategoryNode(
 	return undefined;
 }
 
-/** Canonicalise category URL values to ids while retaining unknown legacy
- * values. Unknown values stay visible/removable instead of silently vanishing. */
 export function normaliseCategorySelections(
 	categories: CategoryNode[],
 	values: string[],
@@ -279,37 +224,32 @@ export function normaliseCategorySelections(
 	return out;
 }
 
-export function mapSort(sort: string) {
-	switch (sort) {
-		case "最新上架":
-			return "LATEST";
-		case "銷量最高":
-			return "SALES";
-		case "價格低到高":
-			return "PRICE_ASC";
-		case "價格高到低":
-			return "PRICE_DESC";
-		case "評分最高":
-			return "RATING";
-		default:
-			return undefined;
-	}
+export function mapSort(sort: string): ProductSort | undefined {
+	const text = uiTextFor("zh-TW");
+	const options = [
+		ProductSort.LATEST,
+		ProductSort.SALES,
+		ProductSort.PRICE_ASC,
+		ProductSort.PRICE_DESC,
+		ProductSort.RATING,
+	];
+	return options.find((value) => {
+		const message = catalogProductSort(value);
+		return message !== undefined && text(message) === sort;
+	});
 }
 
-/** Params snapshot passed from server → client so the client can request
- * subsequent pages with the same filter state as the initial render. */
 export interface MarketFetchParams {
 	keyword: string;
-	categoryId?: string;
-	sort?: string;
+	categoryIds?: string[];
+	sort?: ProductSort;
 	priceMin?: number;
 	priceMax?: number;
 	hashtags?: string[];
-	/** B-183: viewer-aware filter — backend reads buyer JWT to filter
-	 * by either the buyer's favourited products (followedProductOnly)
-	 * or the buyer's followed sellers' entire catalogue
-	 * (followedSellerOnly). Either flag forces the client through the
-	 * BFF proxy so the HTTP-only Bearer token is injected. */
-	followedProductOnly?: boolean;
-	followedSellerOnly?: boolean;
+	followedStores?: boolean;
 }
+
+export const FOLLOW_FETCH_PARAMS: MarketFetchParams = {
+	keyword: "",
+	followedStores: true,
+};

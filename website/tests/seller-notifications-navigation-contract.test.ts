@@ -4,11 +4,6 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-/**
- * Source contracts for the seller notification inbox and its compact phone
- * entry points. Pixel geometry remains covered by the browser pass.
- */
-
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 function source(relativePath: string): string {
@@ -96,7 +91,7 @@ test("賣家通知頁使用通知中心標題與共用權威未讀數", () => {
 	assert.match(notificationsClient, /streamStatus/);
 	assert.doesNotMatch(
 		notificationsClient,
-		/list\.items\.filter\([^)]*!\s*[^)]*\.isRead/,
+		/list\.items\.filter\([^)]*!\s*[^)]*\.read/,
 	);
 });
 
@@ -105,18 +100,13 @@ test("通知 unread provider 以帳號與角色 fail closed 並隔離快取", ()
 		unreadContext,
 		/resetSignal\s*=\s*`\$\{identity\.accountId \?\? "anon"\}:\$\{activeRole \?\? "none"\}`/,
 	);
-	// 同一個啟用條件同時管未讀數與唯一的那條串流：兩處都讀它，不各寫一份。
 	assert.match(
 		unreadContext,
 		/const streamEnabled\s*=\s*signedIn\s*&&\s*identity\.accountId !== null\s*&&\s*activeRole !== null/s,
 	);
-	assert.equal(unreadContext.match(/enabled:\s*streamEnabled/g)?.length, 2);
-	assert.match(
-		unreadContext,
-		/accountId:\s*identity\.accountId \?\? undefined/,
-	);
-	assert.match(unreadContext, /role:\s*activeRole/);
-	assert.match(unreadContext, /onOtherWorkspaceNotification/);
+	assert.equal(unreadContext.match(/enabled:\s*streamEnabled/g)?.length, 1);
+	assert.match(unreadContext, /if \(!streamEnabled\)/);
+	assert.match(unreadContext, /audienceForRole\(activeRole \?\? "buyer"\)/);
 	assert.match(unreadContext, /invalidateNotificationLists/);
 });
 

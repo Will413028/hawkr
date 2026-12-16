@@ -19,7 +19,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// recorder 記下最後一次送出的 SQL 與參數，讓測試對「程式實際送出的查詢」做 EXPLAIN，不在測試裡另寫一份查詢。
 type recorder struct {
 	inner store.DBTX
 	sql   string
@@ -36,6 +35,7 @@ func (r *recorder) Query(ctx context.Context, sql string, args ...any) (pgx.Rows
 }
 
 func (r *recorder) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	r.sql, r.args = sql, args
 	return r.inner.QueryRow(ctx, sql, args...)
 }
 
@@ -55,9 +55,33 @@ func (f *fixture) explain(t *testing.T, r *recorder) string {
 	return strings.Join(lines, "\n")
 }
 
-// seedHistory 寫入大量已結束的停權（歷史）與少量此刻生效中的停權：historical 筆已結束的認定停權、timed 筆結束時間在未來的
-// 認定停權、open 筆沒有固定期間的 RISK，另有 expiredRisk 筆已結束但沒撤銷的 RISK（仍是 ENFORCED）、revokedRisk 筆沒有固定期間但
-// 已撤銷的 RISK；每個帳號各一家店。
+func TestMeasureRequestReadsUseAuthorPartialIndexes(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	adminID := int64(7)
+	cause := "CONTENT_MATCH"
+	requestID := uuid.NewV7()
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		if _, err := f.db.Conn(ctx).Exec(ctx, "SET LOCAL enable_seqscan = off"); err != nil {
+			return err
+		}
+		rec := &recorder{inner: f.db.Conn(ctx)}
+		q := store.New(rec)
+		_, _ = q.MeasureByAdminRequest(ctx, store.MeasureByAdminRequestParams{AdminID: &adminID, RequestID: &requestID})
+		adminPlan := f.explain(t, rec)
+		if !strings.Contains(adminPlan, "measures_request_admin") {
+			return fmt.Errorf("管理員查詢未使用 measures_request_admin：%s", adminPlan)
+		}
+		_, _ = q.MeasureBySystemRequest(ctx, store.MeasureBySystemRequestParams{SystemCause: &cause, RequestID: &requestID})
+		systemPlan := f.explain(t, rec)
+		if !strings.Contains(systemPlan, "measures_request_system") {
+			return fmt.Errorf("系統查詢未使用 measures_request_system：%s", systemPlan)
+		}
+		return nil
+	}))
+}
+
 func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, expiredRisk, revokedRisk int) {
 	t.Helper()
 	ctx := context.Background()
@@ -107,11 +131,6 @@ func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, e
 	}
 }
 
-// 「此刻生效中」的讀取量不隨歷史的認定停權成長：在 6 萬筆已結束的停權之上，對帳、後台清單的停權篩選與措施列表的
-// ACTIVE、ENDED 篩選用到預期的索引，而且沒有掃描措施或版本的整張表。結果也一致：EffectiveMeasuresAll 與逐帳號的
-// EffectiveMeasures 對同一個時間點回傳同一批措施。有固定期間與沒有固定期間的各用 measures 上的一個部分索引、都有 Index Cond：有固定期間的走
-// measures_active_timed（ends_at > now），沒有固定期間的走 measures_active_open（索引只含未撤銷也未結束的列；種子含已結束但沒撤銷的
-// RISK 與沒有固定期間但已撤銷的 RISK，它們不在索引裡）。
 func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -141,8 +160,6 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 			t.Errorf("EffectiveMeasuresAll 的計畫不得出現 %s（目前值只讀 measures）：\n%s", gone, plan)
 		}
 	}
-	// 已結束與已撤銷由索引排除（部分索引的條件與 Index Cond），不是讀出來再丟掉：Filter 不得出現時間或狀態。BitmapOr 上 planner 會留下
-	// `kind = ANY(...)` 的 Filter，它被兩個部分索引的條件蘊含，不會丟掉任何列。
 	if m := regexp.MustCompile(`Filter: [^\n]*(ends_at|starts_at|status)`).FindString(plan); m != "" {
 		t.Errorf("EffectiveMeasuresAll 不得以 Filter 排除已結束或已撤銷的列（%s）：\n%s", m, plan)
 	}
@@ -195,7 +212,6 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 	t.Logf("AccountsWithOpenPeriod：\n%s", plan)
 }
 
-// shapedMeasure 是資料集裡的一筆措施：revisions 依序是各版本的結束時間（nil 為沒有固定期間），最後一版是目前版本。
 type shapedMeasure struct {
 	name      string
 	account   int
@@ -207,9 +223,6 @@ type shapedMeasure struct {
 	want      bool
 }
 
-// 逐帳號的 EffectiveMeasures、全部帳號的 EffectiveMeasuresAll 與 model.StateOf 對同一份資料集回傳同一批生效中的措施（集合相等，
-// 不只筆數）：資料集含已撤銷、警告、結束時間剛好是 now、剛好晚 1µs、尚未開始、延長與縮短的多版本、沒有固定期間與已結束的 RISK，
-// 並且與人工標註的預期集合相等，三條路徑不會一起錯。
 func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -369,8 +382,6 @@ func labelled(cases []shapedMeasure, ids []string, set map[string]bool) []string
 	return out
 }
 
-// measures 的目前值（給賣家的理由、結束時間）與 measure_revisions 裡 current_revision 那一版的快照相同，而且版本連號：
-// 目前值與歷史由同一個寫入路徑維持一致（InsertMeasure、AdvanceMeasureRevision 的單一語句）。
 func (f *fixture) assertCurrentValuesMatchHistory(t *testing.T) {
 	t.Helper()
 	if n := f.count(t, `SELECT count(*) FROM seller.measures m LEFT JOIN seller.measure_revisions r ON r.measure_id = m.id AND r.revision = m.current_revision

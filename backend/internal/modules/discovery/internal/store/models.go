@@ -6,7 +6,22 @@ package store
 
 import (
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type DiscoveryHomeBlock struct {
+	Position     int32
+	Kind         string
+	CollectionID pgtype.UUID
+	Title        []byte
+	Intro        []byte
+}
+
+type DiscoveryHomeLayoutState struct {
+	Singleton bool
+	Version   int64
+}
 
 type DiscoveryRecomputeState struct {
 	Job                    string

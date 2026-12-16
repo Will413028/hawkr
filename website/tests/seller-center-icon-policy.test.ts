@@ -21,9 +21,7 @@ function source(path: string): string {
 
 test("seller-center feature code does not own SVG icon geometry", () => {
 	const files = filesUnder("features/seller-center");
-	const allowedGraphics = new Map([
-		["features/seller-center/inventory/InventoryPage.tsx", 1],
-	]);
+	const allowedGraphics = new Map([]);
 
 	for (const file of files) {
 		const relativePath = relative(ROOT, file);

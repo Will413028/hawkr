@@ -10,10 +10,14 @@ import {
 } from "@hawkr/api/connect/errors";
 import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
 import {
+	ContactEmailSource,
+	GetContactEmailResponseSchema,
+} from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import {
 	AppealUnavailableReason,
 	GetMyKYCResponseSchema,
 	GetMyStoreResponseSchema,
-	KYCFlowStatus,
+	KYCStatus,
 	MeasureBasis,
 	MeasureKind,
 	MeasureRequestCloseCause,
@@ -39,12 +43,6 @@ import {
 	SUSPENDED_SELLER_CAPABILITIES,
 } from "./e2e/helpers/mock-gateway";
 
-/**
- * e2e 的 Connect fixture 必須是契約的真實 wire 形狀（website-e2e-verify「Mock 必須是真實的 wire 形狀」）：
- * 這裡把 fixture 交給生成碼的 proto3 JSON 解析器，欄位名或列舉名寫錯會當場丟錯，而不是在瀏覽器裡
- * 悄悄變成空值。
- */
-
 test("myStoreJson parses as a GetMyStoreResponse with every field mapped", () => {
 	const message = fromJson(
 		GetMyStoreResponseSchema,
@@ -57,7 +55,7 @@ test("myStoreJson parses as a GetMyStoreResponse with every field mapped", () =>
 			address: { townCode: "66000290", addressDetail: "東關路一段 100 號" },
 			logoUriTemplate: "https://img.test/{preset}/logo.png",
 			etag: "e7",
-			missingRequirements: ["KYC_APPROVED", "LOGO"],
+			missingRequirements: ["ONBOARDING_COMPLETE", "LOGO"],
 		}),
 	);
 
@@ -75,15 +73,10 @@ test("myStoreJson parses as a GetMyStoreResponse with every field mapped", () =>
 		(status) => status.capability === SellerCapability.PUBLIC_LISTING,
 	);
 	assert.deepEqual(listing?.missing, [
-		SellerRequirement.KYC_APPROVED,
+		SellerRequirement.ONBOARDING_COMPLETE,
 		SellerRequirement.LOGO,
 	]);
 	assert.equal(listing?.active, false);
-	const shipping = message.capabilities.find(
-		(status) => status.capability === SellerCapability.SHIPPING_SETUP,
-	);
-	assert.equal(shipping?.active, false);
-	assert.deepEqual(shipping?.missing, [SellerRequirement.KYC_APPROVED]);
 	assert.equal(message.suspended, false);
 });
 
@@ -135,18 +128,28 @@ test("every capability the fixture names exists in the contract", () => {
 	);
 });
 
-test("the KYC flow fixture shape parses as a GetMyKYCResponse", () => {
+test("the KYC fixture shape parses as a GetMyKYCResponse", () => {
 	const message = fromJson(GetMyKYCResponseSchema, {
 		application: {
 			id: "1",
-			flow: { status: "KYC_FLOW_STATUS_APPROVED", identityLocked: true },
+			status: "KYC_STATUS_APPROVED",
 		},
 	});
+	assert.equal(message.application?.status, KYCStatus.KYC_STATUS_APPROVED);
+});
+
+test("the contact email fixture shape parses as a GetContactEmailResponse", () => {
+	const verified = fromJson(GetContactEmailResponseSchema, {
+		contactEmail: {
+			email: "seller@example.com",
+			source: "CONTACT_EMAIL_SOURCE_VERIFIED",
+		},
+	});
+	assert.equal(verified.contactEmail?.source, ContactEmailSource.VERIFIED);
 	assert.equal(
-		message.application?.flow?.status,
-		KYCFlowStatus.KYC_FLOW_STATUS_APPROVED,
+		fromJson(GetContactEmailResponseSchema, {}).contactEmail,
+		undefined,
 	);
-	assert.equal(message.application?.flow?.identityLocked, true);
 });
 
 test("the version-conflict error fixture is classified as VERSION_CONFLICT", () => {
@@ -238,10 +241,10 @@ test("measureJson parses as a Measure with every field mapped", () => {
 			state: "REVOKED",
 			createTime: "2026-10-01T02:00:00Z",
 			canAppeal: false,
-			revokeReason: "FINDING_REVOKED",
+			revokeReason: "CASCADED",
 		}),
 	);
-	assert.equal(revoked.revokeReason, RevokeReason.FINDING_REVOKED);
+	assert.equal(revoked.revokeReason, RevokeReason.CASCADED);
 	assert.equal(revoked.findings[0]?.id, "f1");
 });
 
@@ -347,7 +350,6 @@ test("measureJson maps the termination fields onto the wire shape the generated 
 			basis: "CONTRACT",
 			statement: "x",
 			state: "SCHEDULED",
-			// 生效時間刻意不是 createTime + 30 天（2026-11-04）：client 不能從建立時間推算。
 			period: { startTime: "2026-11-01T02:00:00Z" },
 			createTime: "2026-10-05T02:00:00Z",
 			canAppeal: false,
@@ -360,7 +362,7 @@ test("measureJson maps the termination fields onto the wire shape the generated 
 					message: "這筆措施有待處理的解除請求，審核完成後才能申覆",
 				},
 			],
-			revokeReason: "SOURCE_REVOKED",
+			revokeReason: "CASCADED",
 		}),
 	);
 	assert.equal(parsed.kind, MeasureKind.TERMINATION);
@@ -381,7 +383,7 @@ test("measureJson maps the termination fields onto the wire shape the generated 
 			],
 		],
 	);
-	assert.equal(parsed.revokeReason, RevokeReason.SOURCE_REVOKED);
+	assert.equal(parsed.revokeReason, RevokeReason.CASCADED);
 
 	const plain = measureJson({
 		id: "m5",

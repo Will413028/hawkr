@@ -1,0 +1,328 @@
+package media
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+)
+
+const (
+	delegatedAdminID = int64(41)
+	delegatedStoreID = int64(5)
+)
+
+type fakeSessions struct {
+	sessions  map[string]moddelegation.DelegationSession
+	denied    []moddelegation.DelegatedMethod
+	touched   []int64
+	storeErr  error
+	reads     int
+	readStore int64
+}
+
+func (f *fakeSessions) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, _ string, read func(context.Context, seller.Store) error) error {
+	if f.storeErr != nil {
+		f.denied = append(f.denied, c.Method)
+		return f.storeErr
+	}
+	f.reads++
+	id := c.Session.Target.StoreID
+	if f.readStore != 0 {
+		id = f.readStore
+	}
+	return read(ctx, seller.Store{StoreID: id})
+}
+
+func (f *fakeSessions) TouchDelegation(_ context.Context, id int64) error {
+	f.touched = append(f.touched, id)
+	return nil
+}
+
+func (f *fakeSessions) ResolveDelegation(_ context.Context, c string, _ bool) (moddelegation.DelegationSession, error) {
+	s, ok := f.sessions[c]
+	if !ok {
+		return moddelegation.DelegationSession{}, apperr.Unauthenticated("代行憑證無效")
+	}
+	return s, nil
+}
+
+func (f *fakeSessions) AuthorizeDelegated(_ context.Context, c moddelegation.DelegatedCaller) error {
+	if c.Session.Status != moddelegation.DelegationActive {
+		f.denied = append(f.denied, c.Method)
+		return apperr.FailedPrecondition("代行工作階段已撤銷或逾時")
+	}
+	if !slices.Contains(c.Session.Capabilities, c.Method.Capability) {
+		f.denied = append(f.denied, c.Method)
+		return apperr.PermissionDenied("此工作階段未取得執行該操作的能力")
+	}
+	return nil
+}
+
+type fakeRunner struct {
+	reads int
+	err   error
+}
+
+func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, _ string, read func(context.Context, seller.Store) error) error {
+	f.reads++
+	if f.err != nil {
+		return f.err
+	}
+	return read(ctx, seller.Store{StoreID: c.Session.Target.StoreID})
+}
+
+type fakeBegin struct {
+	who  media.Uploader
+	size int64
+	err  error
+
+	in    media.BeginInput
+	token string
+	state media.UploadStatus
+}
+
+func (f *fakeBegin) BeginUpload(_ context.Context, u media.Uploader, in media.BeginInput) (media.BeginResult, error) {
+	f.who, f.in = u, in
+	if f.err != nil {
+		return media.BeginResult{}, f.err
+	}
+	return media.BeginResult{Token: "pub", URL: "https://store.example/put", Headers: map[string]string{"Content-MD5": in.MD5}, ExpiresAt: time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)}, nil
+}
+
+func (f *fakeBegin) CompleteUpload(_ context.Context, u media.Uploader, token string) error {
+	f.who, f.token = u, token
+	return f.err
+}
+
+func (f *fakeBegin) GetUpload(_ context.Context, u media.Uploader, token string) (media.UploadStatus, error) {
+	f.who, f.token = u, token
+	return f.state, f.err
+}
+
+func (f *fakeBegin) BeginSecureUpload(_ context.Context, u media.Uploader, size int64) (media.SecureBeginResult, error) {
+	f.who, f.size = u, size
+	if f.err != nil {
+		return media.SecureBeginResult{}, f.err
+	}
+	return media.SecureBeginResult{Token: "tok", ChunkSize: media.SecureChunkSize, ChunkCount: 3, ExpiresAt: time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)}, nil
+}
+
+type delegatedEnv struct {
+	sessions *fakeSessions
+	runner   *fakeRunner
+	begin    *fakeBegin
+	client   mediav1alpha1connect.MediaAppServiceClient
+}
+
+func newDelegatedEnv(t *testing.T, caps ...moddelegation.Capability) *delegatedEnv {
+	t.Helper()
+	s := &fakeSessions{sessions: map[string]moddelegation.DelegationSession{
+		"cred": {ID: 9, Status: moddelegation.DelegationActive, Capabilities: caps,
+			Actor: moddelegation.DelegationActor{AdminID: delegatedAdminID}, Target: moddelegation.DelegationTarget{StoreID: delegatedStoreID}},
+	}}
+	r, b := &fakeRunner{}, &fakeBegin{}
+	in, err := httpdelegation.NewInterceptor(s, slog.New(slog.DiscardHandler), DelegatedDeclaration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newApp(b, r, nil)
+	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), in))
+	mux := http.NewServeMux()
+	mux.Handle(path, handler)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return &delegatedEnv{sessions: s, runner: r, begin: b, client: mediav1alpha1connect.NewMediaAppServiceClient(srv.Client(), srv.URL)}
+}
+
+func begin(e *delegatedEnv, cred string, size int64) (*connect.Response[pb.BeginSecureUploadResponse], error) {
+	req := connect.NewRequest(&pb.BeginSecureUploadRequest{Size: size})
+	if cred != "" {
+		req.Header().Set(httpdelegation.OperationSessionHeader, cred)
+	}
+	return e.client.BeginSecureUpload(context.Background(), req)
+}
+
+func TestDelegatedBeginSecureUploadWithoutTheCapabilityIsDenied(t *testing.T) {
+	e := newDelegatedEnv(t, moddelegation.CapabilityStorefrontWrite, moddelegation.CapabilityPostsWrite, moddelegation.CapabilityProductsWrite)
+	_, err := begin(e, "cred", 1024)
+	if connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("err = %v，預期 permission_denied", err)
+	}
+	if len(e.sessions.denied) != 1 || e.sessions.denied[0].Capability != moddelegation.CapabilityMediaUpload ||
+		e.sessions.denied[0].Action != moddelegation.AuditMediaUpload || e.sessions.denied[0].Resource != moddelegation.ResourceMedia {
+		t.Fatalf("被拒絕的宣告 = %+v", e.sessions.denied)
+	}
+	if e.begin.size != 0 || e.runner.reads != 0 {
+		t.Fatalf("被拒絕的請求不該開會話：size=%d reads=%d", e.begin.size, e.runner.reads)
+	}
+}
+
+func TestDelegatedBeginSecureUploadWithoutCredentialIsUnauthenticated(t *testing.T) {
+	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
+	for _, cred := range []string{"", "bad"} {
+		if _, err := begin(e, cred, 1024); connect.CodeOf(err) != connect.CodeUnauthenticated {
+			t.Errorf("憑證 %q：err = %v，預期 unauthenticated", cred, err)
+		}
+	}
+}
+
+func TestDelegatedBeginSecureUploadUploaderIsTheAdmin(t *testing.T) {
+	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
+	res, err := begin(e, "cred", 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.begin.who != (media.Uploader{ID: delegatedAdminID, Admin: true, Store: delegatedStoreID}) || e.begin.size != 4096 {
+		t.Fatalf("模組收到 uploader=%+v size=%d", e.begin.who, e.begin.size)
+	}
+	if res.Msg.GetStagedToken() != "tok" || res.Msg.GetChunkSize() != media.SecureChunkSize || res.Msg.GetChunkCount() != 3 || res.Msg.GetExpireTime() == nil {
+		t.Fatalf("回應 = %v", res.Msg)
+	}
+	if len(e.sessions.denied) != 0 {
+		t.Fatalf("放行的請求不該被拒絕：%+v", e.sessions.denied)
+	}
+}
+
+func TestDelegatedBeginSecureUploadErrors(t *testing.T) {
+	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
+	e.begin.err = media.ErrNoKeyring
+	if _, err := begin(e, "cred", 10); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("沒有金鑰環：err = %v，預期 unavailable", err)
+	}
+	e.begin.err = apperr.InvalidInputOn([]string{"size"}, "大小不合法")
+	if _, err := begin(e, "cred", 0); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("大小不合法：err = %v，預期 invalid_argument", err)
+	}
+	e.begin.err = nil
+	e.runner.err = errors.New("店家不可代行")
+	if _, err := begin(e, "cred", 10); err == nil {
+		t.Error("DelegatedRead 的拒絕要原樣回傳")
+	}
+}
+
+func TestDelegatedBeginSecureUploadWithoutModuleIsUnavailable(t *testing.T) {
+	s := &fakeSessions{sessions: map[string]moddelegation.DelegationSession{
+		"cred": {ID: 9, Status: moddelegation.DelegationActive, Capabilities: []moddelegation.Capability{moddelegation.CapabilityMediaUpload}},
+	}}
+	in, err := httpdelegation.NewInterceptor(s, slog.New(slog.DiscardHandler), DelegatedDeclaration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(newApp(nil, &fakeRunner{}, nil), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), in))
+	mux := http.NewServeMux()
+	mux.Handle(path, handler)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	req := connect.NewRequest(&pb.BeginSecureUploadRequest{Size: 1})
+	req.Header().Set(httpdelegation.OperationSessionHeader, "cred")
+	_, err = mediav1alpha1connect.NewMediaAppServiceClient(srv.Client(), srv.URL).BeginSecureUpload(context.Background(), req)
+	if connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("err = %v，預期 unavailable", err)
+	}
+}
+
+func withCred[T any](m *T, c *connect.Request[T]) *connect.Request[T] {
+	c.Header().Set(httpdelegation.OperationSessionHeader, "cred")
+	return c
+}
+
+func TestDelegatedPublicUploadUploaderIsTheAdminOnTheStore(t *testing.T) {
+	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
+	want := media.Uploader{ID: delegatedAdminID, Admin: true, Store: delegatedStoreID}
+	ctx := context.Background()
+
+	bres, err := e.client.BeginUpload(ctx, withCred(nil, connect.NewRequest(&pb.BeginUploadRequest{Size: 10, ContentType: "image/png", Md5: "AAAAAAAAAAAAAAAAAAAAAA=="})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.begin.who != want || e.begin.in.Size != 10 || e.begin.in.ContentType != "image/png" || e.begin.in.MD5 != "AAAAAAAAAAAAAAAAAAAAAA==" {
+		t.Fatalf("BeginUpload：uploader=%+v in=%+v", e.begin.who, e.begin.in)
+	}
+	if bres.Msg.GetStagedToken() != "pub" || bres.Msg.GetUploadUrl() != "https://store.example/put" || bres.Msg.GetUploadHeaders()["Content-MD5"] == "" || bres.Msg.GetExpireTime() == nil {
+		t.Fatalf("回應 = %v", bres.Msg)
+	}
+
+	e.begin.who = media.Uploader{}
+	if _, err := e.client.CompleteUpload(ctx, withCred(nil, connect.NewRequest(&pb.CompleteUploadRequest{StagedToken: "t1"}))); err != nil {
+		t.Fatal(err)
+	}
+	if e.begin.who != want || e.begin.token != "t1" {
+		t.Fatalf("CompleteUpload：uploader=%+v token=%q", e.begin.who, e.begin.token)
+	}
+
+	e.begin.who = media.Uploader{}
+	e.begin.state = media.UploadStatus{State: "REJECTED", RejectReason: "SIZE_MISMATCH", ExpiresAt: time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)}
+	gres, err := e.client.GetUpload(ctx, withCred(nil, connect.NewRequest(&pb.GetUploadRequest{StagedToken: "t2"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.begin.who != want || e.begin.token != "t2" {
+		t.Fatalf("GetUpload：uploader=%+v token=%q", e.begin.who, e.begin.token)
+	}
+	if gres.Msg.GetState() != pb.UploadState_UPLOAD_STATE_REJECTED || gres.Msg.RejectReason == nil || gres.Msg.GetRejectReason() != pb.RejectReason_REJECT_REASON_SIZE_MISMATCH || gres.Msg.GetExpireTime() == nil {
+		t.Fatalf("回應 = %v", gres.Msg)
+	}
+	if len(e.sessions.denied) != 0 {
+		t.Fatalf("放行的請求不該被拒絕：%+v", e.sessions.denied)
+	}
+}
+
+func TestDelegatedPublicUploadWithoutTheCapabilityIsDenied(t *testing.T) {
+	e := newDelegatedEnv(t, moddelegation.CapabilityPostsWrite)
+	ctx := context.Background()
+	calls := map[string]func() error{
+		"BeginUpload": func() error {
+			_, err := e.client.BeginUpload(ctx, withCred(nil, connect.NewRequest(&pb.BeginUploadRequest{Size: 1})))
+			return err
+		},
+		"CompleteUpload": func() error {
+			_, err := e.client.CompleteUpload(ctx, withCred(nil, connect.NewRequest(&pb.CompleteUploadRequest{StagedToken: "t"})))
+			return err
+		},
+		"GetUpload": func() error {
+			_, err := e.client.GetUpload(ctx, withCred(nil, connect.NewRequest(&pb.GetUploadRequest{StagedToken: "t"})))
+			return err
+		},
+	}
+	for name, call := range calls {
+		if connect.CodeOf(call()) != connect.CodePermissionDenied {
+			t.Errorf("%s 缺能力要 permission_denied", name)
+		}
+	}
+	if e.runner.reads != 0 || e.begin.token != "" || e.begin.in.Size != 0 {
+		t.Fatalf("被拒絕的請求不該進模組：%+v", e.begin)
+	}
+}
+
+func TestDelegatedPublicUploadWithoutCredentialIsUnauthenticated(t *testing.T) {
+	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
+	_, err := e.client.GetUpload(context.Background(), connect.NewRequest(&pb.GetUploadRequest{StagedToken: "t"}))
+	if connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestDelegatedPublicUploadModuleErrorsPassThrough(t *testing.T) {
+	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
+	e.begin.err = apperr.NotFound("暫存不存在")
+	_, err := e.client.CompleteUpload(context.Background(), withCred(nil, connect.NewRequest(&pb.CompleteUploadRequest{StagedToken: "x"})))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("err = %v", err)
+	}
+}

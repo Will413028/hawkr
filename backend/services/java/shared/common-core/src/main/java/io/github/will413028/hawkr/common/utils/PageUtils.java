@@ -6,36 +6,18 @@ import lombok.Data;
 import java.io.Serializable;
 import java.util.List;
 
-/**
- * Unified Pagination Response
- */
 @Data
 public class PageUtils implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    /**
-     * Total records
-     */
     private long totalCount;
 
-    /**
-     * Records per page
-     */
     private long pageSize;
 
-    /**
-     * Total pages
-     */
     private long totalPage;
 
-    /**
-     * Current page number
-     */
     private long currPage;
 
-    /**
-     * Data list
-     */
     private List<?> list;
 
     public PageUtils(IPage<?> page) {

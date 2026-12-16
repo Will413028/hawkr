@@ -8,22 +8,17 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a product's status changes (publish/unpublish).
- * Consumers: cart-service (handle unavailable products).
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class ProductStatusChangedEvent extends BaseEvent {
-
     private Long productId;
     private Long sellerAccountId;
-    private Integer oldStatus;  // 0=draft, 1=published, 2=delisted
+    private Integer oldStatus;
     private Integer newStatus;
-    private String reason;  // e.g., "out of stock", "seller request"
+    private String reason;
 
     public static ProductStatusChangedEvent create(Long productId, Long sellerAccountId,
                                                     Integer oldStatus, Integer newStatus, String reason) {

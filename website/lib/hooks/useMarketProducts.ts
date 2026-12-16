@@ -2,25 +2,24 @@
 
 import {
 	type InfiniteData,
+	skipToken,
 	useInfiniteQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 import * as React from "react";
-import { fetchProducts } from "@/lib/api";
-import { fetchCanonicalMarketRecords } from "@/lib/api/main-tab-pages";
+import { useAccountStatus } from "@/lib/auth/use-account-status";
 import { useListFreshnessScope } from "@/lib/hooks/useListFreshnessScope";
+import { writeLoadMoreUrlToken } from "@/lib/hooks/useLoadMoreList";
 import { useMainTabActivationRefresh } from "@/lib/hooks/useMainTabActivationRefresh";
+import { fetchMarketTokenPage } from "@/lib/market/fetchMarketPage";
+import { type FollowGate, followGate } from "@/lib/market/followGate";
 import {
 	type MarketHeadPage,
 	marketHeadRequiresReplacement,
 	mergeMarketHeadPages,
 	preserveMarketBuyerState,
 } from "@/lib/market/headRefresh";
-import {
-	type MarketFetchParams,
-	mapProduct,
-	type ProductRecord,
-} from "@/lib/market/listFilters";
+import type { MarketFetchParams } from "@/lib/market/listFilters";
 import type { MarketListSnapshot } from "@/lib/market/listSnapshot";
 import type { MarketProductItem } from "@/lib/market/types";
 import {
@@ -31,8 +30,9 @@ import { queryKeys } from "@/lib/query/keys";
 import { readMainTabRuntime } from "@/lib/state/main-tab-freshness-store";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-export type MarketProductsPage = MarketHeadPage;
-type MarketQueryData = InfiniteData<MarketProductsPage, number>;
+export type MarketProductsPage = MarketHeadPage & { nextPageToken: string };
+export type MarketPageParam = string;
+type MarketQueryData = InfiniteData<MarketProductsPage, MarketPageParam>;
 
 interface PendingMarketRefresh {
 	data: MarketQueryData;
@@ -44,22 +44,16 @@ interface PendingMarketRefresh {
 interface UseMarketProductsOptions {
 	initialProducts: MarketProductItem[];
 	initialDone: boolean;
+	initialNextPageToken?: string;
 	pageSize: number;
 	fetchParams: MarketFetchParams;
 	restoredSnapshot?: MarketListSnapshot | null;
+	originToken?: string;
+	syncUrl?: boolean;
 	enableActivationRefresh?: boolean;
-	/** Enable freshness checks for filtered/sorted/viewer-scoped lists without
-	 * switching their requests to the canonical endpoint. Preview stays opt-out. */
+
 	enableScopedActivationRefresh?: boolean;
-	/**
-	 * Whether `initialProducts` are the authoritative page-1 for `fetchParams`.
-	 * The canonical (no-filter) `/market/products` first page is server-rendered
-	 * into the ISR HTML (true); a client-applied filter passes false so the query
-	 * fetches its own page 1 instead of seeding from the canonical products of a
-	 * different key. A back-navigation snapshot always seeds regardless.
-	 * Defaults to true so existing callers (e.g. the seller import preview, which
-	 * seeds authoritative preview products) keep their current behaviour.
-	 */
+
 	seedInitialData?: boolean;
 }
 
@@ -76,16 +70,6 @@ function dedupeProducts(pages: MarketProductsPage[]) {
 	return products;
 }
 
-function marketPagesToReconcile(pages: MarketProductsPage[]): number[] {
-	const onlyPage = pages.length === 1 ? pages[0] : undefined;
-	if (onlyPage && onlyPage.page > 1) {
-		// Back-navigation stores all loaded products as one aggregate snapshot and
-		// keeps the last cursor in `page`. Rebuild 1..N, not only page N.
-		return Array.from({ length: onlyPage.page }, (_, index) => index + 1);
-	}
-	return Array.from(new Set(pages.map((page) => Math.max(1, page.page))));
-}
-
 function supersededRefreshError() {
 	return new DOMException("tab query changed", "AbortError");
 }
@@ -94,93 +78,76 @@ export function marketProductsListQueryKey(
 	fetchParams: MarketFetchParams,
 	pageSize: number,
 	accountId: string | null,
+	originToken = "",
 ) {
-	const viewerScope =
-		fetchParams.followedProductOnly || fetchParams.followedSellerOnly
-			? { viewerId: accountId ?? "anon" }
-			: {};
 	return queryKeys.products.list({
 		...fetchParams,
-		...viewerScope,
+		viewerId: fetchParams.followedStores ? accountId : undefined,
 		pageSize,
+		after: originToken || undefined,
 	});
 }
 
 export async function fetchMarketProductsPage({
 	fetchParams,
 	pageSize,
-	page,
+	pageToken,
 	signal,
 }: {
 	fetchParams: MarketFetchParams;
 	pageSize: number;
-	page: number;
+	pageToken: string;
 	signal?: AbortSignal;
 }): Promise<MarketProductsPage> {
-	const json = await fetchProducts(
-		fetchParams.keyword,
-		page,
+	const result = await fetchMarketTokenPage({
+		fetchParams,
 		pageSize,
-		fetchParams.categoryId,
-		fetchParams.sort,
-		{
-			hashtags: fetchParams.hashtags,
-			priceMin: fetchParams.priceMin,
-			priceMax: fetchParams.priceMax,
-			followedProductOnly: fetchParams.followedProductOnly,
-			followedSellerOnly: fetchParams.followedSellerOnly,
-			signal,
-		},
-	);
-	const rawRecords: ProductRecord[] =
-		(
-			json as {
-				data?: { records?: ProductRecord[] };
-				records?: ProductRecord[];
-			}
-		)?.data?.records ||
-		(json as { records?: ProductRecord[] })?.records ||
-		[];
-	const products = rawRecords.map((record, index) =>
-		mapProduct(record, (page - 1) * pageSize + index),
-	);
+		pageToken,
+		signal,
+	});
 	return {
-		products,
-		page,
-		hasMore: rawRecords.length >= pageSize,
+		products: result.products,
+		hasMore: result.nextPageToken !== "",
+		nextPageToken: result.nextPageToken,
 	};
 }
 
-export function nextMarketProductsPage(lastPage: MarketProductsPage) {
-	return lastPage.hasMore ? lastPage.page + 1 : undefined;
+export const FIRST_MARKET_PAGE: MarketPageParam = "";
+
+export function nextMarketProductsPage(
+	lastPage: MarketProductsPage,
+): MarketPageParam | undefined {
+	return lastPage.nextPageToken || undefined;
 }
 
 export function useMarketProducts({
 	initialProducts,
 	initialDone,
+	initialNextPageToken = "",
 	pageSize,
 	fetchParams,
 	restoredSnapshot,
+	originToken = "",
+	syncUrl = true,
 	enableActivationRefresh = false,
 	enableScopedActivationRefresh = false,
 	seedInitialData = true,
 }: UseMarketProductsOptions) {
-	const { accountId } = useQueryIdentity();
+	const { accountId, activeRole } = useQueryIdentity();
+	const status = useAccountStatus();
+	const gate: FollowGate = fetchParams.followedStores
+		? followGate(status, activeRole)
+		: "ready";
 	const queryClient = useQueryClient();
-	// Followed-only lists are viewer-specific (favourited products / followed
-	// sellers, resolved from the session cookie). Scope their cache key by viewer
-	// so one buyer's followed list can't be served to another on the same tab.
-	// The default (public) listing stays shared.
 	const queryKey = React.useMemo(
-		() => marketProductsListQueryKey(fetchParams, pageSize, accountId),
-		[fetchParams, pageSize, accountId],
+		() =>
+			marketProductsListQueryKey(fetchParams, pageSize, accountId, originToken),
+		[fetchParams, pageSize, accountId, originToken],
 	);
 	const queryGeneration = React.useMemo(
 		() => JSON.stringify(queryKey),
 		[queryKey],
 	);
-	// A restored snapshot belongs to the first complete query key seen by this
-	// mounted list. A filter/viewer change must fetch or reuse its own cache.
 	const restoreOriginRef = React.useRef({
 		generation: queryGeneration,
 		cacheUpdatedAt: queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0,
@@ -204,14 +171,12 @@ export function useMarketProducts({
 	const restored = restoreOriginRef.current.superseded
 		? null
 		: (restoredSnapshot ?? null);
-	const hasSeed = restored !== null || seedInitialData;
+	const hasSeed =
+		restored !== null ||
+		(originToken === "" &&
+			seedInitialData &&
+			(initialProducts.length > 0 || initialDone));
 	const seedProducts = restored?.products ?? initialProducts;
-	const seedPage = restored
-		? restored.page
-		: initialProducts.length === 0
-			? 0
-			: 1;
-	const seedDone = restored?.done ?? initialDone;
 	const queryGenerationRef = React.useRef(queryGeneration);
 	queryGenerationRef.current = queryGeneration;
 	const freshnessScope = useListFreshnessScope(queryKey);
@@ -231,61 +196,46 @@ export function useMarketProducts({
 		React.useState(false);
 	React.useLayoutEffect(() => setSnapshotResolutionReady(true), []);
 	const fetchPage = React.useCallback(
-		async (page: number, signal?: AbortSignal) => {
-			if (!enableActivationRefresh) {
-				return fetchMarketProductsPage({
-					fetchParams,
-					pageSize,
-					page,
-					signal,
-				});
-			}
-			const rawRecords = await fetchCanonicalMarketRecords(page, signal);
-			return {
-				products: rawRecords.map((record, index) =>
-					mapProduct(record, (page - 1) * pageSize + index),
-				),
-				page,
-				hasMore: rawRecords.length >= pageSize,
-			} satisfies MarketProductsPage;
-		},
-		[enableActivationRefresh, fetchParams, pageSize],
+		(pageToken: string, signal?: AbortSignal) =>
+			fetchMarketProductsPage({
+				fetchParams,
+				pageSize,
+				pageToken,
+				signal,
+			}),
+		[fetchParams, pageSize],
 	);
+	const seedNextPageToken = restored
+		? restored.nextPageToken
+		: initialDone
+			? ""
+			: initialNextPageToken;
 	const query = useInfiniteQuery({
 		queryKey,
-		queryFn: ({ pageParam, signal }) =>
-			fetchPage(Number(pageParam) || 1, signal),
-		initialPageParam: seedPage,
-		// Only seed when the products are authoritative for this key (canonical
-		// first page or a back-nav snapshot). A client-applied filter leaves this
-		// undefined so TanStack fetches page 1 for the new key instead of showing
-		// the canonical products under a filter that never matched them.
+		queryFn:
+			gate === "ready"
+				? ({ pageParam, signal }) => fetchPage(pageParam, signal)
+				: skipToken,
+		initialPageParam: originToken,
 		initialData: hasSeed
 			? {
 					pages: [
 						{
 							products: seedProducts,
-							page: seedPage,
-							hasMore: !seedDone,
+							hasMore: seedNextPageToken !== "",
+							nextPageToken: seedNextPageToken,
 						},
 					],
-					pageParams: [seedPage],
+					pageParams: [originToken],
 				}
 			: undefined,
 		initialDataUpdatedAt: hasSeed ? initialDataUpdatedAt : undefined,
 		getNextPageParam: nextMarketProductsPage,
-		// Tab activation uses a page-one commerce reconcile below. A normal
-		// infinite-query refetch would replay every page the buyer has loaded.
 		staleTime: Number.POSITIVE_INFINITY,
 		gcTime: 30 * 60 * 1000,
 		refetchOnMount: false,
 	});
 
-	// A hard document must hydrate from the SSR page-1 seed first. If a matching
-	// back-navigation snapshot arrives in the layout phase immediately after that
-	// commit, project it for the next render and synchronously replace the query
-	// cache before paint. This preserves appended pages/pagination without ever
-	// letting sessionStorage alter the HTML React initially hydrates.
 	const restoredData = React.useMemo(
 		() =>
 			restored
@@ -293,14 +243,14 @@ export function useMarketProducts({
 						pages: [
 							{
 								products: restored.products,
-								page: restored.page,
-								hasMore: !restored.done,
+								hasMore: restored.nextPageToken !== "",
+								nextPageToken: restored.nextPageToken,
 							},
 						],
-						pageParams: [restored.page],
+						pageParams: [originToken],
 					}
 				: null,
-		[restored],
+		[restored, originToken],
 	);
 	const appliedRestoredRef = React.useRef<MarketListSnapshot | null>(null);
 	const restorePending =
@@ -358,8 +308,6 @@ export function useMarketProducts({
 				) {
 					throw signal.reason ?? supersededRefreshError();
 				}
-				// A successful full reconciliation already includes page 1. This
-				// check belongs inside the queue, after the earlier work completes.
 				if (
 					onlyIfStale &&
 					Date.now() -
@@ -368,7 +316,7 @@ export function useMarketProducts({
 				) {
 					return;
 				}
-				const freshPage = await fetchPage(1, signal);
+				const freshPage = await fetchPage(originToken, signal);
 				if (
 					signal.aborted ||
 					queryGenerationRef.current !== expectedGeneration ||
@@ -383,7 +331,7 @@ export function useMarketProducts({
 				let newCount = 0;
 				let candidate: MarketQueryData = {
 					pages: [freshPage],
-					pageParams: [freshPage.page],
+					pageParams: [originToken],
 				};
 				queryClient.setQueryData<MarketQueryData>(queryKey, (current) => {
 					if (!current) return candidate;
@@ -393,7 +341,7 @@ export function useMarketProducts({
 					);
 					candidate = {
 						pages: freshPages,
-						pageParams: [freshPage.page],
+						pageParams: [originToken],
 					};
 					const first = current.pages[0];
 					requiresReplacement = marketHeadRequiresReplacement(
@@ -437,6 +385,7 @@ export function useMarketProducts({
 			queryClient,
 			queryGeneration,
 			queryKey,
+			originToken,
 			restored,
 		],
 	);
@@ -457,7 +406,17 @@ export function useMarketProducts({
 				const current = queryClient.getQueryData<MarketQueryData>(queryKey);
 				if (!current || current.pages.length === 0) return;
 				const rawFreshPages: MarketProductsPage[] = [];
-				for (const page of marketPagesToReconcile(current.pages)) {
+				let cursor: MarketPageParam | undefined = originToken;
+				const targetCount = current.pages.reduce(
+					(sum, page) => sum + page.products.length,
+					0,
+				);
+				let fetchedCount = 0;
+				while (
+					cursor !== undefined &&
+					(rawFreshPages.length < current.pages.length ||
+						fetchedCount < targetCount)
+				) {
 					if (
 						signal.aborted ||
 						queryGenerationRef.current !== expectedGeneration ||
@@ -466,7 +425,10 @@ export function useMarketProducts({
 					) {
 						throw signal.reason ?? supersededRefreshError();
 					}
-					rawFreshPages.push(await fetchPage(page, signal));
+					const fresh = await fetchPage(cursor, signal);
+					rawFreshPages.push(fresh);
+					fetchedCount += fresh.products.length;
+					cursor = nextMarketProductsPage(fresh);
 				}
 				if (
 					signal.aborted ||
@@ -482,7 +444,11 @@ export function useMarketProducts({
 				);
 				const candidate: MarketQueryData = {
 					pages: freshPages,
-					pageParams: freshPages.map((page) => page.page),
+					pageParams: freshPages.map((_, index) =>
+						index === 0
+							? originToken
+							: (freshPages[index - 1]?.nextPageToken ?? ""),
+					),
 				};
 				const requiresReplacement =
 					current.pages.length !== freshPages.length ||
@@ -534,6 +500,7 @@ export function useMarketProducts({
 			queryClient,
 			queryGeneration,
 			queryKey,
+			originToken,
 			restored,
 		],
 	);
@@ -543,7 +510,6 @@ export function useMarketProducts({
 		query.data !== undefined;
 	const fullActivationRefresh = useMainTabActivationRefresh({
 		scope: `${freshnessScope}:full`,
-		// Head updates and remounts must not extend the full-list deadline.
 		freshAt:
 			readMainTabRuntime(`${freshnessScope}:full`).lastSuccessAt ||
 			query.dataUpdatedAt,
@@ -591,8 +557,7 @@ export function useMarketProducts({
 		[restorePending, restoredData, queryPages],
 	);
 	const products = React.useMemo(() => dedupeProducts(pages), [pages]);
-	const lastPage = pages.at(-1);
-	const page = lastPage?.page ?? seedPage;
+	const nextPageToken = pages.at(-1)?.nextPageToken ?? "";
 	const refresh = React.useCallback(async () => {
 		const controller = new AbortController();
 		await refreshHead(controller.signal);
@@ -600,10 +565,17 @@ export function useMarketProducts({
 	const loadMore = React.useCallback(async () => {
 		await enqueueListWork(async () => {
 			if (!query.isFetchingNextPage && query.hasNextPage) {
-				await query.fetchNextPage();
+				const result = await query.fetchNextPage();
+				const token = (
+					result.data as MarketQueryData | undefined
+				)?.pageParams.at(-1);
+				if (syncUrl && !result.isError && token) {
+					writeLoadMoreUrlToken(token);
+				}
 			}
 		});
 	}, [
+		syncUrl,
 		enqueueListWork,
 		query.fetchNextPage,
 		query.hasNextPage,
@@ -612,13 +584,14 @@ export function useMarketProducts({
 
 	return {
 		products,
-		page,
+		nextPageToken,
+		originFailed: originToken !== "" && query.isError && pages.length === 0,
 		done: !query.hasNextPage,
 		loading: query.isFetchingNextPage,
-		// True while a filter's own page 1 is in flight and no products have
-		// arrived yet — lets the grid hold a placeholder instead of flashing the
-		// "no results" empty state before the client fetch resolves.
-		initialLoading: query.isPending,
+		initialLoading: gate === "ready" && query.isPending,
+		failed: gate === "ready" && query.isError && pages.length === 0,
+		retry: query.refetch,
+		followGate: gate,
 		refreshing:
 			activationRefresh.refreshing || fullActivationRefresh.refreshing,
 		hasPendingFresh: activePendingRefresh !== null,

@@ -16,14 +16,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/emailaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func errAccountNotFound(id int64) error { return apperr.NotFound("帳號 %d 不存在", id) }
 
-// Account 回傳帳號，含已刪除的墓碑。
 func (m *Service) Account(ctx context.Context, id int64) (model.Account, error) {
 	accounts, err := m.Accounts(ctx, []int64{id})
 	if err != nil {
@@ -35,7 +36,6 @@ func (m *Service) Account(ctx context.Context, id int64) (model.Account, error) 
 	return accounts[0], nil
 }
 
-// Accounts 回傳 ids 裡存在的帳號（含已刪除的墓碑），依 ID 排序；不存在的 ID 略過。
 func (m *Service) Accounts(ctx context.Context, ids []int64) ([]model.Account, error) {
 	q := m.q(ctx)
 	rows, err := q.GetAccounts(ctx, ids)
@@ -65,6 +65,88 @@ func (m *Service) Accounts(ctx context.Context, ids []int64) ([]model.Account, e
 	return out, nil
 }
 
+func (m *Service) ContactEmail(ctx context.Context, accountID int64) (model.ContactEmail, bool, error) {
+	r, err := m.q(ctx).GetAccount(ctx, accountID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.ContactEmail{}, false, errAccountNotFound(accountID)
+	}
+	if err != nil {
+		return model.ContactEmail{}, false, fmt.Errorf("identity：讀取帳號 %d：%w", accountID, err)
+	}
+	c, ok := contactEmail(r)
+	return c, ok, nil
+}
+
+func contactEmail(r store.IdentityAccount) (model.ContactEmail, bool) {
+	if r.DeletedAt != nil {
+		return model.ContactEmail{}, false
+	}
+	if email, ok := validEmail(r.Email); ok {
+		return model.ContactEmail{Address: email, Source: model.ContactEmailVerified}, true
+	}
+	if email, ok := validEmail(r.SelfEnteredEmail); ok {
+		return model.ContactEmail{Address: email, Source: model.ContactEmailSelfEntered}, true
+	}
+	return model.ContactEmail{}, false
+}
+
+func validEmail(raw *string) (string, bool) {
+	if raw == nil {
+		return "", false
+	}
+	return emailaddr.Normalize(*raw)
+}
+
+func (m *Service) PreferredLocale(ctx context.Context, accountID int64) (uitext.Locale, error) {
+	r, err := m.q(ctx).GetAccount(ctx, accountID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", errAccountNotFound(accountID)
+	}
+	if err != nil {
+		return "", fmt.Errorf("identity：讀取帳號 %d：%w", accountID, err)
+	}
+	return uitext.Locale(r.PreferredLocale), nil
+}
+
+func (m *Service) SetPreferredLocale(ctx context.Context, accountID int64, locale uitext.Locale) (bool, error) {
+	if !model.ValidLocale(locale) {
+		return false, apperr.InvalidInputOn([]string{"Locale"}, "不支援的語系 %q", locale)
+	}
+	n, err := m.q(ctx).SetPreferredLocale(ctx, store.SetPreferredLocaleParams{ID: accountID, Locale: string(locale), Now: m.d.Now()})
+	if err != nil {
+		return false, fmt.Errorf("identity：設定帳號 %d 的語系：%w", accountID, err)
+	}
+	return n > 0, nil
+}
+
+func (m *Service) SetSelfEnteredEmail(ctx context.Context, accountID int64, raw string) (model.ContactEmail, error) {
+	email, ok := emailaddr.Normalize(raw)
+	if !ok {
+		return model.ContactEmail{}, apperr.InvalidInputOn([]string{"Email"}, "電子信箱格式不正確，至多 %d 字", emailaddr.MaxLen)
+	}
+	var out model.ContactEmail
+	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := m.q(ctx)
+		r, err := lockLiveAccount(ctx, q, accountID)
+		if err != nil {
+			return err
+		}
+		if _, verified := validEmail(r.Email); verified {
+			return apperr.FailedPrecondition("帳號已有登入方式驗證過的信箱，不能另外填寫")
+		}
+		n, err := q.SetSelfEnteredEmail(ctx, store.SetSelfEnteredEmailParams{ID: accountID, SelfEnteredEmail: &email, Now: m.d.Now()})
+		if err != nil {
+			return fmt.Errorf("identity：設定帳號 %d 的聯絡信箱：%w", accountID, err)
+		}
+		if n != 1 {
+			return fmt.Errorf("identity：設定帳號 %d 的聯絡信箱：更新了 %d 列，預期 1", accountID, n)
+		}
+		out = model.ContactEmail{Address: email, Source: model.ContactEmailSelfEntered}
+		return nil
+	})
+	return out, err
+}
+
 func lifecycle(r store.IdentityAccount) model.Lifecycle {
 	switch {
 	case r.DeletedAt != nil:
@@ -83,7 +165,6 @@ func deref(s *string) string {
 	return *s
 }
 
-// GrantRole 授予角色。SourceID 是授予它的業務身分（store_id）；已有同角色時改指到它。
 func (m *Service) GrantRole(ctx context.Context, in model.GrantRoleInput) error {
 	if err := knownRole(in.Role); err != nil {
 		return err
@@ -97,8 +178,8 @@ func (m *Service) GrantRole(ctx context.Context, in model.GrantRoleInput) error 
 		if a.DeletionPendingAt != nil {
 			return apperr.FailedPrecondition("帳號正在刪除中，不能再授予角色")
 		}
-		if _, err := q.GrantAccountRole(ctx, store.GrantAccountRoleParams{
-			AccountID: in.AccountID, Role: string(in.Role), SourceID: in.SourceID, Now: m.d.Now(),
+		if err := q.GrantAccountRole(ctx, store.GrantAccountRoleParams{
+			AccountID: in.AccountID, Role: string(in.Role), Now: m.d.Now(),
 		}); err != nil {
 			return fmt.Errorf("identity：授予角色：%w", err)
 		}
@@ -106,8 +187,6 @@ func (m *Service) GrantRole(ctx context.Context, in model.GrantRoleInput) error 
 	})
 }
 
-// LockAccount 在呼叫者的 transaction 內鎖住存活的帳號，與授予、移除角色及刪帳號序列化；帳號已刪除時不鎖
-// （墓碑不再改變），從未存在時回 NotFound。
 func (m *Service) LockAccount(ctx context.Context, id int64) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("identity：LockAccount 必須在 transaction 內呼叫")
@@ -120,7 +199,24 @@ func (m *Service) LockAccount(ctx context.Context, id int64) error {
 	return err
 }
 
-// lockLiveAccount 鎖住存活的帳號；不存在或已刪除時回 NotFound。
+func (m *Service) ShareLockAccount(ctx context.Context, id int64) (deleted bool, err error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return false, errors.New("identity：ShareLockAccount 必須在 transaction 內呼叫")
+	}
+	_, err = m.q(ctx).ShareLockLiveAccount(ctx, id)
+	if err == nil {
+		return false, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return false, fmt.Errorf("identity：共享鎖定帳號：%w", err)
+	}
+	a, err := m.Account(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	return a.Deleted, nil
+}
+
 func lockLiveAccount(ctx context.Context, q *store.Queries, id int64) (store.IdentityAccount, error) {
 	a, err := q.LockLiveAccount(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -132,8 +228,6 @@ func lockLiveAccount(ctx context.Context, q *store.Queries, id int64) (store.Ide
 	return a, nil
 }
 
-// BeginDeletion 讓存活的帳號進入等待刪除（PENDING_DELETION）；已在等待時成功（冪等）。只由 accountdeletion 在它的
-// transaction 內、受理會等待未結訂單的申請時呼叫；之後 GrantRole 一律拒絕，直到刪除完成（DeleteAccount 清掉這個狀態）。
 func (m *Service) BeginDeletion(ctx context.Context, id int64) error {
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := m.q(ctx)
@@ -147,8 +241,6 @@ func (m *Service) BeginDeletion(ctx context.Context, id int64) error {
 	})
 }
 
-// RemoveRole 移除角色。帳號活著就是買家，所以移除角色永遠不刪帳號（刪帳由 accountdeletion 編排）。可以重試：帳號
-// 已經刪除時成功、不做任何事；從來不存在時回 NotFound。
 func (m *Service) RemoveRole(ctx context.Context, in model.RemoveRoleInput) error {
 	if err := knownRole(in.Role); err != nil {
 		return err
@@ -165,18 +257,13 @@ func (m *Service) RemoveRole(ctx context.Context, in model.RemoveRoleInput) erro
 		} else if err != nil {
 			return err
 		}
-		r, err := q.RevokeAccountRole(ctx, store.RevokeAccountRoleParams{AccountID: in.AccountID, Role: string(in.Role), SourceID: in.SourceID})
-		if err != nil {
+		if err := q.RevokeAccountRole(ctx, store.RevokeAccountRoleParams{AccountID: in.AccountID, Role: string(in.Role)}); err != nil {
 			return fmt.Errorf("identity：移除角色：%w", err)
-		}
-		if !r.Revoked && r.HadRole {
-			m.d.Logger.InfoContext(ctx, "identity：角色屬於較新的來源，不移除", "account_id", in.AccountID, "role", in.Role)
 		}
 		return nil
 	})
 }
 
-// knownRole 擋下不是角色的值（例如舊的 BUYER：買家不是角色）。
 func knownRole(r model.Role) error {
 	if !slices.Contains(model.Roles(), r) {
 		return apperr.InvalidInput("%q 不是可以授予或移除的角色", r)
@@ -195,9 +282,6 @@ func (m *Service) isDeleted(ctx context.Context, q *store.Queries, id int64) (bo
 	return a.DeletedAt != nil, nil
 }
 
-// SuspendAccount 永久停權帳號：同一個 transaction 寫停權紀錄與 accounts.suspended_at，並刪除該帳號全部的 session。停權者仍能重新登入，
-// 能做什麼由入口依動作的性質決定（A7-D17、A7-D18）。已經停權時不寫第二筆紀錄、不改理由，回傳原本的紀錄與 created=false。紀錄寫入失敗時
-// 整個 transaction 回滾，suspended_at 不變。
 func (m *Service) SuspendAccount(ctx context.Context, in model.SuspendInput) (rec model.AccountSuspension, created bool, err error) {
 	row, err := suspensionRow(in)
 	if err != nil {
@@ -241,8 +325,6 @@ func (m *Service) SuspendAccount(ctx context.Context, in model.SuspendInput) (re
 	return rec, created, nil
 }
 
-// UnsuspendAccount 手動解除停權：同一個 transaction 清 accounts.suspended_at，並把解除時間與原因記在目前的紀錄上。帳號沒有停權時
-// 成功、不做任何事，回傳 released=false。reason 必填，規則同 platform/auditreason。
 func (m *Service) UnsuspendAccount(ctx context.Context, accountID int64, reason string) (rec model.AccountSuspension, released bool, err error) {
 	reason, err = auditreason.Required(reason, "Reason")
 	if err != nil {
@@ -280,7 +362,6 @@ func (m *Service) UnsuspendAccount(ctx context.Context, accountID int64, reason 
 	return rec, released, nil
 }
 
-// CurrentSuspension 回傳帳號目前未解除的停權紀錄；沒有停權時 ok 是 false。帳號不存在回 NotFound。
 func (m *Service) CurrentSuspension(ctx context.Context, accountID int64) (rec model.AccountSuspension, ok bool, err error) {
 	q := m.q(ctx)
 	row, err := q.CurrentAccountSuspension(ctx, accountID)
@@ -296,7 +377,6 @@ func (m *Service) CurrentSuspension(ctx context.Context, accountID int64) (rec m
 	return suspensionOf(row), true, nil
 }
 
-// suspensionRow 驗證輸入並轉成寫入的參數：類別必須是政策分類的值，說明與來源參照去掉前後空白。
 func suspensionRow(in model.SuspendInput) (store.InsertAccountSuspensionParams, error) {
 	if !slices.Contains(policy.Values(), in.Category) {
 		return store.InsertAccountSuspensionParams{}, apperr.InvalidInputOn([]string{"Category"}, "停權的理由類別 %q 不是政策分類", in.Category)
@@ -317,7 +397,6 @@ func suspensionRow(in model.SuspendInput) (store.InsertAccountSuspensionParams, 
 	}, nil
 }
 
-// maxSourceRefRunes 是 account_suspensions.source_ref 的字數上限（CHECK 以 char_length，即字元數計）。
 const maxSourceRefRunes = 200
 
 func suspensionOf(r store.IdentityAccountSuspension) model.AccountSuspension {
@@ -328,7 +407,6 @@ func suspensionOf(r store.IdentityAccountSuspension) model.AccountSuspension {
 	}
 }
 
-// DeleteAccount 刪除帳號（`docs/modules/identity.md` §4）。已經刪除時成功（冪等）；從來不存在時回 NotFound。
 func (m *Service) DeleteAccount(ctx context.Context, accountID int64) error {
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := m.q(ctx)
@@ -346,8 +424,6 @@ func (m *Service) DeleteAccount(ctx context.Context, accountID int64) error {
 	})
 }
 
-// deleteAccount 在呼叫方的 transaction 內刪除已鎖定的帳號：解除未解除的停權紀錄（release_reason 為 ACCOUNT_DELETED），刪角色、全部 session 與登入身分，帳號只留沒有個資的墓碑（登入身分留作墓碑，
-// 同一個登入身分不會再建一個帳號），並發出 AccountDeleted；所有刪除路徑都經過這裡。
 func (m *Service) deleteAccount(ctx context.Context, q *store.Queries, a store.IdentityAccount) error {
 	now := m.d.Now()
 	if a.SuspendedAt != nil {
@@ -385,8 +461,6 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (m *Service) q(ctx context.Context) *store.Queries { return store.New(m.d.DB.Conn(ctx)) }
 
-// CreateDevAccount 建立一個沒有任何登入身分的帳號（發出 AccountCreated）並回傳 ID。dev 使用者以帳號 ID 識別，不建假的 account_identities。
-// 只給本機 dev token 與測試。
 func (m *Service) CreateDevAccount(ctx context.Context) (int64, error) {
 	var id int64
 	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -400,7 +474,6 @@ func (m *Service) CreateDevAccount(ctx context.Context) (int64, error) {
 	return id, err
 }
 
-// RequireDevAccount 確認帳號存在且未刪除；不存在回 NotFound，已刪除回 Unauthenticated。只給本機 dev token 與測試。
 func (m *Service) RequireDevAccount(ctx context.Context, accountID int64) error {
 	acct, err := m.q(ctx).GetAccount(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {

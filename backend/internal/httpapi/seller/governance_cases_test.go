@@ -32,10 +32,8 @@ func outcomesOf(r *adminpb.Report) []pb.ReportOutcome {
 	return out
 }
 
-// 通報的 can_*、available_outcomes 與 can_cite_as_source 取自模組的 Availability（不輸出原因）：待分案的可以分案、不能移動、不能設為已採取措施；
-// 案件裡有導出措施的可以設為已採取措施；被否定的結果與已關閉的店家不能當認定的來源。
 func TestReportCarriesTheModulesAvailabilityWithoutReasons(t *testing.T) {
-	awaiting := anonymousFoodSafetyReport()
+	awaiting := foodSafetyReport()
 	got := toReport(awaiting)
 	if !got.GetCanTriage() || got.GetCanMove() || !got.GetCanResolve() || !got.GetCanCiteAsSource() || got.GetState() != adminpb.ReportState_REPORT_STATE_AWAITING_TRIAGE ||
 		!slices.Equal(outcomesOf(got), []pb.ReportOutcome{
@@ -69,7 +67,6 @@ func TestReportCarriesTheModulesAvailabilityWithoutReasons(t *testing.T) {
 	}
 }
 
-// 案件的 can_*、decision_options 取自模組的 Availability；decision_options 帶結案時會帶入沒有結果的通報的結果（client 不自己對應）。
 func TestCaseCarriesTheModulesAvailabilityAndDecisionOptions(t *testing.T) {
 	for name, c := range map[string]struct {
 		facts   model.CaseFacts
@@ -95,7 +92,6 @@ func TestCaseCarriesTheModulesAvailabilityAndDecisionOptions(t *testing.T) {
 			t.Errorf("%s：進行中的案件 %v", name, got)
 		}
 	}
-	// 已結案：什麼決定都不能做、不能改嚴重度與連結措施。
 	closedAt, reason, decision := governanceNow, model.CaseClosedDecided, model.DecisionNoAction
 	closed := caseFixture(model.CaseFacts{Case: model.Case{ClosedAt: &closedAt, CloseReason: &reason, Decision: &decision}, StoreClosed: true})
 	got := toCase(closed)
@@ -104,7 +100,6 @@ func TestCaseCarriesTheModulesAvailabilityAndDecisionOptions(t *testing.T) {
 		got.GetCloseReason() != adminpb.CaseCloseReason_CASE_CLOSE_REASON_DECIDED || got.GetDecision() != adminpb.CaseDecision_CASE_DECISION_NO_ACTION {
 		t.Fatalf("已結案：%v", got)
 	}
-	// 以沒有通報關閉的案件沒有決定；店家已關閉時進行中的案件不能建立警告、停權與風險措施，仍可連結終止合作。
 	noReports := model.CaseClosedNoReports
 	got = toCase(caseFixture(model.CaseFacts{Case: model.Case{ClosedAt: &closedAt, CloseReason: &noReports}}))
 	if got.GetDecision() != adminpb.CaseDecision_CASE_DECISION_UNSPECIFIED {
@@ -116,9 +111,8 @@ func TestCaseCarriesTheModulesAvailabilityAndDecisionOptions(t *testing.T) {
 	}
 }
 
-// 回應從不帶原因：沒有任何欄位說「為什麼不能」（K4′：按鈕依 can_* 隱藏，不顯示原因）。
 func TestAvailabilityIsNeverSerializedAsReasons(t *testing.T) {
-	raw := protojson.Format(toCase(caseFixture(model.CaseFacts{}))) + protojson.Format(toReport(anonymousFoodSafetyReport()))
+	raw := protojson.Format(toCase(caseFixture(model.CaseFacts{}))) + protojson.Format(toReport(foodSafetyReport()))
 	var reasons []string
 	for _, b := range model.ReportBlockValues() {
 		reasons = append(reasons, string(b))
@@ -127,17 +121,15 @@ func TestAvailabilityIsNeverSerializedAsReasons(t *testing.T) {
 		reasons = append(reasons, string(b))
 	}
 	for _, reason := range reasons {
-		// 原因的代碼（NO_ACTION_BASIS、NEEDS_CASE…）與句子都不在回應裡；ACTION_TAKEN 是結果與決定的值，不是原因。
 		if reason != "ACTION_TAKEN" && strings.Contains(raw, reason) {
 			t.Errorf("回應不得帶原因 %s：%s", reason, raw)
 		}
 	}
 }
 
-// 改狀態的指令一律要帶 etag（決定依據通報或案件的內容，補充會在狀態不變時改變內容）；沒帶的請求不呼叫模組。
 func TestStateChangingReportAndCaseCommandsRequireAnEtag(t *testing.T) {
-	m := &governanceModule{report: anonymousFoodSafetyReport(), cases: caseFixture(model.CaseFacts{})}
-	h := NewGovernance(m, rpc.Images{})
+	m := &governanceModule{report: foodSafetyReport(), cases: caseFixture(model.CaseFacts{})}
+	h := NewTestGovernance(t, m)
 	ctx, id, caseID := adminCtx(7), uuid.NewV7().String(), uuid.NewV7().String()
 	for name, call := range map[string]func() error{
 		"triage": func() error {
@@ -166,17 +158,15 @@ func TestStateChangingReportAndCaseCommandsRequireAnEtag(t *testing.T) {
 			t.Fatalf("%s：沒有 etag 的指令不能呼叫模組", name)
 		}
 	}
-	// 不帶 etag 的是寫註記（只新增）。
 	if _, err := h.CreateCaseNote(ctx, connect.NewRequest(&adminpb.CreateCaseNoteRequest{CaseId: caseID, Note: &adminpb.GovernanceNote{Body: "x"}})); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// 分案與移動：去處（加入進行中的案件或開新案件）原樣轉給模組，由模組驗證意圖此刻仍然成立；被移動的原案件關閉會帶出來。
 func TestMoveReportReportsTheClosedSourceCase(t *testing.T) {
-	report := anonymousFoodSafetyReport()
+	report := foodSafetyReport()
 	m := &governanceModule{report: report, moveResult: model.MoveReportResult{Report: report, SourceCaseClosed: true}}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	got, err := h.MoveReport(adminCtx(3), connect.NewRequest(&adminpb.MoveReportRequest{
 		Id: report.ID.String(), AssessedCategory: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Etag: "9",
 		Target: &adminpb.CaseTarget{Target: &adminpb.CaseTarget_OpenNew{OpenNew: &adminpb.OpenNewCase{Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_MEDIUM}}},
@@ -189,7 +179,6 @@ func TestMoveReportReportsTheClosedSourceCase(t *testing.T) {
 	}
 }
 
-// 案件清單與詳情：篩選照轉給模組，page token 綁在篩選上；案件的移動與「有新的補充」依模組的值轉出。
 func TestListCasesBindsThePageTokenAndGetCaseCarriesMoves(t *testing.T) {
 	cursor := &model.CaseCursor{OpenedAt: governanceNow, ID: uuid.NewV7()}
 	c := caseFixture(model.CaseFacts{})
@@ -197,7 +186,7 @@ func TestListCasesBindsThePageTokenAndGetCaseCarriesMoves(t *testing.T) {
 	c.Moves = []model.ReportMove{{ReportID: uuid.NewV7(), FromCaseID: uuid.NewV7(), ToCaseID: c.ID, AdminID: 5, MovedAt: governanceNow}}
 	c.Availability = model.CaseFacts{Case: c.Case}.Availability()
 	m := &governanceModule{cases: c, casePage: model.AdminCasePage{Items: []model.AdminCase{c}, Next: cursor}}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	req := &adminpb.ListCasesRequest{State: adminpb.CaseState_CASE_STATE_OPEN, Category: commonpb.PolicyCategory_POLICY_CATEGORY_FOOD_SAFETY, StoreId: "12", PageSize: 2}
 	got, err := h.ListCases(adminCtx(1), connect.NewRequest(req))
 	if err != nil {
@@ -230,7 +219,6 @@ func TestListCasesBindsThePageTokenAndGetCaseCarriesMoves(t *testing.T) {
 	}
 }
 
-// 案件註記：管理員取自呼叫者、不帶 etag；page token 綁在案件上；改嚴重度的註記帶改前與改後，措施的註記不帶。
 func TestCaseNotesUseTheCallingAdminAndCarryTheSeverityChange(t *testing.T) {
 	caseID := uuid.NewV7()
 	cursor := &model.NoteCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
@@ -238,7 +226,7 @@ func TestCaseNotesUseTheCallingAdminAndCarryTheSeverityChange(t *testing.T) {
 		{ID: uuid.NewV7(), AdminID: 7, Body: "改嚴重度", CreatedAt: governanceNow, SeverityChange: &model.SeverityChange{From: model.SeverityMedium, To: model.SeverityHigh}},
 		{ID: uuid.NewV7(), AdminID: 8, Body: "一般註記", CreatedAt: governanceNow},
 	}, Next: cursor}}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	created, err := h.CreateCaseNote(adminCtx(42), connect.NewRequest(&adminpb.CreateCaseNoteRequest{
 		CaseId: caseID.String(), Note: &adminpb.GovernanceNote{
 			Body: "補充", CreatedByAdminId: "1", SeverityChange: &adminpb.SeverityChange{FromSeverity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW, ToSeverity: pb.ViolationSeverity_VIOLATION_SEVERITY_HIGH},
@@ -269,10 +257,9 @@ func TestCaseNotesUseTheCallingAdminAndCarryTheSeverityChange(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 建立措施與措施清單的新欄位：source_case_id 進模組輸入、格式不對不呼叫模組；兩個來源篩選綁在 page token 上。
 func TestSourceCaseAndReportFiltersReachTheModule(t *testing.T) {
 	m := &governanceModule{measure: riskMeasureFixture()}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	caseID, reportID := uuid.NewV7(), uuid.NewV7()
 	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{SourceCaseId: caseID.String(), SourceReportId: reportID.String()})); err != nil {
 		t.Fatal(err)
@@ -313,9 +300,6 @@ func TestSourceCaseAndReportFiltersReachTheModule(t *testing.T) {
 	}
 }
 
-// 建立措施帶的來源案件有問題（不存在或不是這家店的）時，模組以 SourceCaseID 回 invalid_argument；每一種措施的欄位對應都要把它指到請求的 source_case_id。
-// 少了對應，client 拿到的 invalid_argument 沒有 BadRequest，interceptor 還會以 error 等級記錄「欄位沒有附給 client」（handler 的 bug）。
-// 錯誤經過和線上相同的攔截器才轉成 connect 錯誤（欄位路徑在那裡對應）。模組端的欄位名由整合測試 TestCreateMeasureCanLinkAnyKindToAnOpenCaseOfTheSameStore 鎖住。
 func TestCreateMeasureSourceCaseErrorsPointAtSourceCaseIDForEveryKind(t *testing.T) {
 	finding := &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
@@ -338,7 +322,7 @@ func TestCreateMeasureSourceCaseErrorsPointAtSourceCaseIDForEveryKind(t *testing
 		}}}),
 	} {
 		m := &governanceModule{measure: riskMeasureFixture(), createErr: apperr.InvalidInputOn([]string{"SourceCaseID"}, "找不到這個案件。")}
-		h := NewGovernance(m, rpc.Images{})
+		h := NewTestGovernance(t, m)
 		var logs strings.Builder
 		call := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 			return h.CreateMeasure(ctx, connect.NewRequest(req))
@@ -357,10 +341,8 @@ func TestCreateMeasureSourceCaseErrorsPointAtSourceCaseIDForEveryKind(t *testing
 	}
 }
 
-// 伺服器輸出 client 本來要自己推導的東西（設計審查 #1、#4、#8）：每個可設定的結果帶 negates_source（同 Outcome.Negates）、生效的類別、分案與移動的去處
-// （有進行中的案件帶 id／嚴重度／etag，沒有就只有類別）、有沒有沒看過的補充（最新一則的編號大於看過的編號）。
 func TestReportCarriesTheDerivedFactsTheClientUsedToCompute(t *testing.T) {
-	awaiting := anonymousFoodSafetyReport()
+	awaiting := foodSafetyReport()
 	caseID := uuid.NewV7()
 	awaiting.SupplementCount, awaiting.LatestSupplementSeq, awaiting.SupplementsSeenSeq = 3, 3, 2
 	awaiting.Targets = []model.TriageTarget{
@@ -390,7 +372,6 @@ func TestReportCarriesTheDerivedFactsTheClientUsedToCompute(t *testing.T) {
 		targets[1].GetSeverity() != pb.ViolationSeverity_VIOLATION_SEVERITY_UNSPECIFIED {
 		t.Fatalf("targets=%v", targets)
 	}
-	// 在案件裡：生效的類別是平台判定類別（不是檢舉人選的）；補充看過之後沒有提醒。
 	assessed := policy.Fraud
 	inCase := awaiting.Report
 	inCase.AssessedCategory, inCase.SupplementsSeenSeq = &assessed, 3
@@ -400,12 +381,10 @@ func TestReportCarriesTheDerivedFactsTheClientUsedToCompute(t *testing.T) {
 	}
 }
 
-// 分案與移動的去處（oneof）：加入帶案件 id 與 etag、開新案件帶嚴重度；格式不對的案件 id 與 etag 是 invalid_argument（指到 target 底下的欄位）；
-// 沒有設去處的原樣交給模組，由它以 target 欄位錯誤回應（去處是否成立由模組在鎖內驗證）。
 func TestTriageAndMoveForwardTheExplicitTarget(t *testing.T) {
-	report := anonymousFoodSafetyReport()
+	report := foodSafetyReport()
 	m := &governanceModule{report: report, moveResult: model.MoveReportResult{Report: report}}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	caseID := uuid.NewV7()
 	join := func(id, etag string) *adminpb.CaseTarget {
 		return &adminpb.CaseTarget{Target: &adminpb.CaseTarget_Join{Join: &adminpb.JoinCase{CaseId: id, Etag: etag}}}
@@ -434,4 +413,18 @@ func TestTriageAndMoveForwardTheExplicitTarget(t *testing.T) {
 		Id: report.ID.String(), AssessedCategory: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Etag: "4", Target: join("x", "1"),
 	}))
 	wantInvalidArgument(t, err)
+}
+
+func TestToReportOutcomeIsUnsetUntilResolved(t *testing.T) {
+	report := foodSafetyReport()
+	if got := toReport(report); got.Outcome != nil || got.GetResolveTime() != nil {
+		t.Fatalf("未處理：outcome=%v resolve_time=%v", got.Outcome, got.GetResolveTime())
+	}
+	noViolation, resolvedAt := model.OutcomeNoViolation, report.CreatedAt
+	resolved := report.Report
+	resolved.Outcome, resolved.ResolvedAt = &noViolation, &resolvedAt
+	got := toReport(model.AdminReport{Report: resolved, Availability: model.ReportFacts{Report: resolved}.Availability()})
+	if got.Outcome == nil || got.GetOutcome() != pb.ReportOutcome_REPORT_OUTCOME_NO_VIOLATION || got.GetResolveTime() == nil {
+		t.Fatalf("已處理：outcome=%v resolve_time=%v", got.Outcome, got.GetResolveTime())
+	}
 }

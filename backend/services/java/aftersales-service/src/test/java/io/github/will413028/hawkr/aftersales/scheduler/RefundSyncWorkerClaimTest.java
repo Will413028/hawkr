@@ -25,17 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * issue #2294 L5：{@code RefundSyncWorker}（補發遺漏 MQ 通知）加上
- * <b>lease on {@code refund_tasks.resync_at}</b>——本 worker 原本<b>完全沒有搶佔</b>，
- * prod {@code replicas=2} 下同一則補發事件會被兩個 pod 各發一次。
- *
- * <p>本 worker 在本 issue 之前零測試，claim 閘門兩條分支都是新覆蓋。
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class RefundSyncWorkerClaimTest {
-
     @Mock private RefundTaskMapper refundTaskMapper;
     @Mock private AfterSaleCaseMapper caseMapper;
     @Mock private AfterSalesEventPublisherImpl eventPublisher;
@@ -73,20 +65,6 @@ class RefundSyncWorkerClaimTest {
         verify(eventPublisher, never()).publishCancelCompleted(anyString(), any());
     }
 
-    /**
-     * issue #2294 <b>R4-P1-2</b>：租約基準必須在<b>迴圈內、claim 當下</b>取，
-     * 不能像原實作那樣在 {@code syncRefundEvents()} 開頭（tick 起點）只算一次。
-     *
-     * <p>只算一次 ⇒ 全批共用同一個到期時間 ⇒ 第 k 筆的<b>有效</b>租約
-     * = {@code RESYNC_LEASE_HOURS} − (前 k−1 筆的耗時)，不變式退化成
-     * 「批次總耗時 &lt; 租約」——那條會隨 {@code LIMIT 50} 這個批量一起破，
-     * 是參數巧合不是結構保證。基準改在 claim 當下取之後，不變式降為
-     * 「<b>單筆</b>最壞耗時 &lt; 租約」，與批量無關。
-     *
-     * <p><b>鑑別方式</b>：讓第一筆 claim 之後的工作（{@code findStoreIdByCaseNo}）
-     * 耗掉一段可觀測的時間，再比較兩筆送進 claim 的租約。
-     * 基準在迴圈內 ⇒ 第二筆嚴格晚於第一筆；基準在迴圈外 ⇒ 兩者<b>完全相等</b>。
-     */
     @Test
     @DisplayName("R4-P1-2：租約基準取 claim 當下——後一筆的租約嚴格晚於前一筆（迴圈外只算一次會轉紅）")
     void leaseBaselineIsTakenPerItemNotPerTick() {

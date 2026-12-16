@@ -1,64 +1,64 @@
 proto_service,rpc,implementing_deployable,disposition
-AIAdminService,ListAiStylesForAdmin,ai-service,
-AIAdminService,CreateAiStyle,ai-service,
-AIAdminService,UpdateAiStyle,ai-service,
-AIAdminService,DeleteAiStyle,ai-service,
-AIAdminService,GetAiQuota,ai-service,
-AIAdminService,UpdateAiQuota,ai-service,
-AIAdminService,DeleteAiQuota,ai-service,
-AIAssistantService,SellerChat,ai-service,
-AIAssistantService,SellerOrders,ai-service,
-AIAssistantService,SellerInventory,ai-service,
-AIAssistantService,SellerPayment,ai-service,
-AIAssistantService,SellerPrice,ai-service,
-AIAssistantService,SellerProductListingChat,ai-service,
-AIAssistantService,SellerProductAutofill,ai-service,
-AIAssistantService,SellerLatestSession,ai-service,
-AIAssistantService,BuyerOrders,ai-service,
-AIAssistantService,BuyerTracking,ai-service,
-AIAssistantService,BuyerReturnPolicy,ai-service,
-AIAssistantService,BuyerSeasonal,ai-service,
-AIAssistantService,BuyerSellerMatch,ai-service,
-AIAssistantService,BuyerChat,ai-service,
-AIAssistantService,BuyerLatestSession,ai-service,
-AIImageService,TransformImage,ai-service,
-AIImageService,ListAiStyles,ai-service,
-AIProcurementService,SubmitTurn,ai-service,
-AIProcurementService,SubmitTurnStream,ai-service,
-AIProcurementService,GetSnapshot,ai-service,
-AIProcurementService,StartCandidateSearch,ai-service,
-AIProcurementService,GetCandidateSearch,ai-service,
-AIProcurementService,ToggleSelection,ai-service,
-AIProcurementService,SubmitAnswer,ai-service,
-AIProcurementService,Rewind,ai-service,
-AIProcurementService,PreviewRfqPrice,ai-service,
-AIProcurementService,ConfirmRfqSnapshot,ai-service,
-AIProcurementService,PreviewRfqPublication,ai-service,
-AIProcurementService,ExecuteRfqPublication,ai-service,
-AIProcurementService,GetRfqPublicationInviteSellerView,ai-service,
-AIProcurementService,ListConversations,ai-service,
-AIProcurementService,GetConversationMessages,ai-service,
-AIProcurementService,GetRuntimeSnapshot,ai-service,
-AIProcurementService,ListSellerPublications,ai-service,
-AIProcurementService,GetSellerPublication,ai-service,
-AIProcurementService,UpsertSellerResponseDraft,ai-service,
-AIProcurementService,GetVendorPortalResponseDraft,ai-service,
-AIProcurementService,UpsertVendorPortalResponseDraft,ai-service,
-AIProcurementService,SubmitVendorPortalResponse,ai-service,
-AIProcurementService,WithdrawVendorPortalResponse,ai-service,
-AIProcurementService,DeclineVendorPortalRfqPublication,ai-service,
-AIProcurementService,SubmitSellerResponse,ai-service,
-AIProcurementService,WithdrawSellerResponse,ai-service,
-AIProcurementService,DeclineRfqPublication,ai-service,
-AIProcurementService,ListSellerResponses,ai-service,
-AIProcurementService,PutShortlistEntry,ai-service,
-AIProcurementService,DeleteShortlistEntry,ai-service,
-AIProcurementService,AcceptSellerQuote,ai-service,
-AIProcurementService,RenameConversation,ai-service,
-AIProcurementService,DeleteConversation,ai-service,
-AIProcurementService,WatchRunEvents,ai-service,
-AIProcurementService,CancelRun,ai-service,
-AIProcurementService,ResumeRun,ai-service,
+AIAdminService,ListAiStylesForAdmin,ai-service,api: ImageAiAdminService.ListAiStylesForAdmin（admin Connect，modules/imageai，A9-4c）
+AIAdminService,CreateAiStyle,ai-service,api: ImageAiAdminService.CreateAiStyle（admin Connect，modules/imageai，A9-4c）
+AIAdminService,UpdateAiStyle,ai-service,api: ImageAiAdminService.UpdateAiStyle（admin Connect，modules/imageai，A9-4c）
+AIAdminService,DeleteAiStyle,ai-service,api: ImageAiAdminService.DeleteAiStyle（admin Connect，modules/imageai，A9-4c）
+AIAdminService,GetAiQuota,ai-service,api: ImageAiAdminService.GetAiQuota（admin Connect，modules/imageai，A9-4c）
+AIAdminService,UpdateAiQuota,ai-service,api: ImageAiAdminService.UpdateAiQuota（admin Connect，modules/imageai，A9-4c）
+AIAdminService,DeleteAiQuota,ai-service,api: ImageAiAdminService.DeleteAiQuota（admin Connect，modules/imageai，A9-4c）
+AIAssistantService,SellerChat,ai-service,removed: 賣家助理隨 A9-D2 刪除（單體的 assistant 只服務買家，無對應 RPC）
+AIAssistantService,SellerOrders,ai-service,removed: 賣家助理隨 A9-D2 刪除（單體的 assistant 只服務買家，無對應 RPC）
+AIAssistantService,SellerInventory,ai-service,removed: 賣家助理隨 A9-D2 刪除（單體的 assistant 只服務買家，無對應 RPC）
+AIAssistantService,SellerPayment,ai-service,removed: 賣家助理隨 A9-D2 刪除（單體的 assistant 只服務買家，無對應 RPC）
+AIAssistantService,SellerPrice,ai-service,removed: 隨 pricebook 刪除（0fca1761）
+AIAssistantService,SellerProductListingChat,ai-service,removed: 刊登助理隨 A9-D2 刪除
+AIAssistantService,SellerProductAutofill,ai-service,removed: product-autofill 隨 A9-D2 刪除
+AIAssistantService,SellerLatestSession,ai-service,removed: 賣家助理隨 A9-D2 刪除（單體的 assistant 只服務買家，無對應 RPC）
+AIAssistantService,BuyerOrders,ai-service,api: AssistantAppService.SendAssistantMessage 加 WatchAssistantTurn（topic ORDERS，modules/assistant，A9-D12）
+AIAssistantService,BuyerTracking,ai-service,api: AssistantAppService.SendAssistantMessage 加 WatchAssistantTurn（topic TRACKING，modules/assistant，A9-D12）
+AIAssistantService,BuyerReturnPolicy,ai-service,api: AssistantAppService.SendAssistantMessage 加 WatchAssistantTurn（topic RETURN_POLICY，固定文案進 text/*.json，modules/assistant）
+AIAssistantService,BuyerSeasonal,ai-service,removed: 隨 pricebook 刪除（0fca1761）
+AIAssistantService,BuyerSellerMatch,ai-service,removed: seller-match 隨 A9-D2 刪除
+AIAssistantService,BuyerChat,ai-service,api: AssistantAppService.SendAssistantMessage 加 WatchAssistantTurn（modules/assistant，A9-D12）
+AIAssistantService,BuyerLatestSession,ai-service,api: AssistantAppService.GetLatestAssistantSession（modules/assistant）
+AIImageService,TransformImage,ai-service,api: ImageAiAppService.TransformImage（Connect unary，modules/imageai，A9-4b）
+AIImageService,ListAiStyles,ai-service,api: ImageAiAppService.ListAiStyles（Connect unary，modules/imageai，A9-4b）
+AIProcurementService,SubmitTurn,ai-service,api: BuyerProcurementAppService.SubmitTurn（modules/procurement）
+AIProcurementService,SubmitTurnStream,ai-service,api: BuyerProcurementAppService.SubmitTurn 加 WatchRun（Connect server streaming，A9-D4）
+AIProcurementService,GetSnapshot,ai-service,api: BuyerProcurementAppService.GetSnapshot（modules/procurement）
+AIProcurementService,StartCandidateSearch,ai-service,api: BuyerProcurementAppService.StartCandidateSearch（modules/procurement）
+AIProcurementService,GetCandidateSearch,ai-service,api: BuyerProcurementAppService.GetCandidateSearch（modules/procurement）
+AIProcurementService,ToggleSelection,ai-service,api: BuyerProcurementAppService.ToggleSelection（modules/procurement）
+AIProcurementService,SubmitAnswer,ai-service,api: BuyerProcurementAppService.SubmitAnswer（modules/procurement）
+AIProcurementService,Rewind,ai-service,api: BuyerProcurementAppService.Rewind（modules/procurement）
+AIProcurementService,PreviewRfqPrice,ai-service,api: BuyerProcurementAppService.PreviewRfqPrice（modules/procurement，拿掉 pricebook 後的形狀）
+AIProcurementService,ConfirmRfqSnapshot,ai-service,removed: 確認快照隨 A9-D35 刪除，發布詢價直接用需求版本（PreviewRfqPublication、ExecuteRfqPublication）
+AIProcurementService,PreviewRfqPublication,ai-service,api: BuyerProcurementAppService.PreviewRfqPublication（modules/procurement）
+AIProcurementService,ExecuteRfqPublication,ai-service,api: BuyerProcurementAppService.ExecuteRfqPublication（modules/procurement；同 transaction 發布 RfqPublished，procurementrelay 轉成 notification 的邀請事件）
+AIProcurementService,GetRfqPublicationInviteSellerView,ai-service,removed: 站外業者入口隨 A9-D1 刪除
+AIProcurementService,ListConversations,ai-service,api: BuyerProcurementAppService.ListConversations（modules/procurement）
+AIProcurementService,GetConversationMessages,ai-service,api: BuyerProcurementAppService.GetConversationMessages（modules/procurement）
+AIProcurementService,GetRuntimeSnapshot,ai-service,api: BuyerProcurementAppService.GetRuntimeSnapshot（modules/procurement）
+AIProcurementService,ListSellerPublications,ai-service,api: SellerProcurementAppService.ListSellerPublications（modules/procurement）
+AIProcurementService,GetSellerPublication,ai-service,api: SellerProcurementAppService.GetSellerPublication（modules/procurement）
+AIProcurementService,UpsertSellerResponseDraft,ai-service,api: SellerProcurementAppService.UpsertSellerResponseDraft（modules/procurement）
+AIProcurementService,GetVendorPortalResponseDraft,ai-service,removed: 站外業者入口隨 A9-D1 刪除
+AIProcurementService,UpsertVendorPortalResponseDraft,ai-service,removed: 站外業者入口隨 A9-D1 刪除
+AIProcurementService,SubmitVendorPortalResponse,ai-service,removed: 站外業者入口隨 A9-D1 刪除
+AIProcurementService,WithdrawVendorPortalResponse,ai-service,removed: 站外業者入口隨 A9-D1 刪除
+AIProcurementService,DeclineVendorPortalRfqPublication,ai-service,removed: 站外業者入口隨 A9-D1 刪除
+AIProcurementService,SubmitSellerResponse,ai-service,api: SellerProcurementAppService.SubmitSellerResponse（modules/procurement）
+AIProcurementService,WithdrawSellerResponse,ai-service,api: SellerProcurementAppService.WithdrawSellerResponse（modules/procurement）
+AIProcurementService,DeclineRfqPublication,ai-service,api: SellerProcurementAppService.DeclineRfqPublication（modules/procurement）
+AIProcurementService,ListSellerResponses,ai-service,api: BuyerProcurementAppService.ListSellerResponses（modules/procurement）
+AIProcurementService,PutShortlistEntry,ai-service,api: BuyerProcurementAppService.PutShortlistEntry（modules/procurement）
+AIProcurementService,DeleteShortlistEntry,ai-service,api: BuyerProcurementAppService.DeleteShortlistEntry（modules/procurement）
+AIProcurementService,AcceptSellerQuote,ai-service,api: BuyerProcurementAppService.AcceptSellerQuote（modules/procurement；接受後建單 job 經 legacy ordering 的 CreateRfqOrder）
+AIProcurementService,RenameConversation,ai-service,api: BuyerProcurementAppService.RenameConversation（modules/procurement）
+AIProcurementService,DeleteConversation,ai-service,api: BuyerProcurementAppService.DeleteConversation（modules/procurement）
+AIProcurementService,WatchRunEvents,ai-service,api: BuyerProcurementAppService.WatchRun（Connect server streaming，A9-D4）
+AIProcurementService,CancelRun,ai-service,api: BuyerProcurementAppService.CancelRun（modules/procurement）
+AIProcurementService,ResumeRun,ai-service,api: BuyerProcurementAppService.ResumeRun（modules/procurement）
 AccountService,GoogleOAuth,account-service,http: IdentityPublicService.SignIn（Google）
 AccountService,AppleOAuth,account-service,http: IdentityPublicService.SignIn（Apple）
 AccountService,VerifyGoogleIdToken,account-service,removed: vendor portal 的 Google 驗證搬到單體 VendorPortalInviteeService.VerifySession（計畫 A3b 步驟 8i），舊 gateway 的 step_up 路由與 legacy 的實作一併刪除
@@ -70,7 +70,7 @@ AccountService,GetAccountInfo,account-service,api: identity.Account；舊服務�
 AccountService,GetAccountInfoBatch,account-service,api: identity.Accounts；舊服務經 internal/legacy/accountservice
 AccountService,CheckPhone,account-service,removed: 公開的手機檢查與 seller-app 的預先檢查刪除（Will 2026-09-27）
 AccountService,GetAccountByPhone,account-service,api: identity.AccountByPhone；舊服務經 internal/legacy/accountservice
-AccountService,BindSeller,account-service,api: identity.GrantRole（SELLER）；舊服務經 internal/legacy/accountservice
+AccountService,BindSeller,account-service,removed: 呼叫方 seller-service 已刪除，seller 在開店的同一個 transaction 內呼叫 identity.GrantRole（SELLER）；舊契約的 BindSeller 回 Unimplemented
 AccountService,BindBuyer,account-service,removed: 唯一的呼叫方是 buyer-service（已刪除）；買家不是角色（W5）
 AccountService,AdminLogin,account-service,removed: 管理員的密碼登入與 create-admin 刪除（Will 2026-09-27）
 AccountService,AdminGoogleLogin,account-service,http: IdentityPublicService.SignInAdmin
@@ -78,7 +78,7 @@ AccountService,SuspendAccount,account-service,api: identity.SuspendAccount（soc
 AccountService,UnsuspendAccount,account-service,removed: 唯一的呼叫方是後台的停權解除端點，已刪除（Will 2026-09-27）
 AccountService,ListAccountsForAdmin,account-service,http: IdentityAdminService.ListAccounts
 AccountService,GetAccountForAdmin,account-service,removed: 沒有 client，Will 2026-09-27
-AccountService,RemoveRole,account-service,api: identity.RemoveRole；舊服務經 internal/legacy/accountservice
+AccountService,RemoveRole,account-service,removed: 呼叫方 seller-service、buyer-service 已刪除，seller 在同一個 transaction 內呼叫 identity.RemoveRole；舊契約的 RemoveRole 回 Unimplemented
 AccountService,LinkConfirm,account-service,http: IdentityPublicService.ConfirmAccountLink
 AccountService,ListAuthProviders,account-service,removed: 綁定管理刪除，沒有 client，Will 2026-09-27
 AccountService,BindAuthProvider,account-service,removed: 綁定管理刪除，沒有 client，Will 2026-09-27
@@ -140,7 +140,7 @@ BuyerService,GetSubscriptionList,buyer-service,http: BuyerAppService.ListFollows
 BuyerService,SubscribeSeller,buyer-service,http: BuyerAppService.FollowStore
 BuyerService,UnsubscribeSeller,buyer-service,http: BuyerAppService.UnfollowStore
 BuyerService,CheckSubscription,buyer-service,http: BuyerAppService.CheckFollow
-BuyerService,GetSubscribersList,buyer-service,http: BuyerAppService.ListFollowers；social-service 經 internal/legacy/buyerserver（buyer.SubscribersOffset）
+BuyerService,GetSubscribersList,buyer-service,http: BuyerAppService.ListFollowers；legacy 的 buyer.SubscribersOffset 與 social-service 的呼叫端已於 A7-5 刪除
 BuyerService,GetSubscriberDashboardStats,buyer-service,api: buyer.SubscriberDashboardStats；seller-service 的 GetSellerStats（只讀粉絲總數）經 internal/legacy/buyerserver
 BuyerService,BatchGetSubscriberCounts,buyer-service,api: buyer.SubscriberCounts；seller-service 經 internal/legacy/buyerserver
 BuyerService,GetSavedItems,buyer-service,removed: 收藏中心的合併列表只為舊路由存在；client 改呼叫 ListFavorites、ListFollows
@@ -164,20 +164,20 @@ BuyerService,GetBuyerEntitlement,buyer-service,api: buyer.Entitlement；ai-servi
 BuyerService,AssignMembership,buyer-service,api: buyer.AssignMembership；沒有對外入口（後台 agent_entitlements 刪除，A3 計畫「不搬」）
 BuyerService,ListMembershipPlans,buyer-service,http: BuyerAdminService.ListMembershipPlans
 BuyerService,UpdateMembershipPlan,buyer-service,http: BuyerAdminService.UpdateMembershipPlan
-CartService,AddItem,cart-service,
-CartService,GetCart,cart-service,
-CartService,MergeCart,cart-service,
-CartService,SetItemQuantity,cart-service,
-CartService,CheckoutLock,cart-service,
-CartService,CheckoutUnlock,cart-service,
-CartService,RemoveItemsByCheckoutId,cart-service,
-CategoryService,GetCategoryTree,product-service,
-CategoryService,GetChildCategories,product-service,
-CategoryService,CreateCategory,product-service,
-CategoryService,CreateCategoryForAdmin,product-service,
-CategoryService,UpdateCategoryForAdmin,product-service,
-CategoryService,BatchSoftDeleteCategoryForAdmin,product-service,
-CategoryService,RestoreCategoryForAdmin,product-service,
+CartService,AddItem,cart-service,api: CartAppService.AddCartItem（app Connect，modules/cart，加總，B6 D5）
+CartService,GetCart,cart-service,api: CartAppService.GetCart（app Connect，modules/cart，即時讀 catalog，B6 D3／D4）
+CartService,MergeCart,cart-service,removed: 不做訪客購物車與合併（B6 D1）
+CartService,SetItemQuantity,cart-service,api: CartAppService.UpdateCartItemQuantity；數量 0 不刪，刪除改 RemoveCartItems（B6 D5）
+CartService,CheckoutLock,cart-service,removed: 購物車不上鎖，扣住歸 B8 ordering（B6 D2）
+CartService,CheckoutUnlock,cart-service,removed: 購物車不上鎖，扣住歸 B8 ordering（B6 D2）
+CartService,RemoveItemsByCheckoutId,cart-service,api: cart.RemovePurchased（in-process，ordering 在建單的 transaction 內扣件數，B6 D2 修訂）
+CategoryService,GetCategoryTree,product-service,http: catalog Public 分類樹（版本化種子，D8）；procurement 經模組 API
+CategoryService,GetChildCategories,product-service,removed: 無 client（B4 D5）
+CategoryService,CreateCategory,product-service,removed: 平台固定分類法，賣家不建分類（B4 D8）
+CategoryService,CreateCategoryForAdmin,product-service,removed: 分類不做即時 CRUD（B4 D8）
+CategoryService,UpdateCategoryForAdmin,product-service,removed: 分類不做即時 CRUD（B4 D8）
+CategoryService,BatchSoftDeleteCategoryForAdmin,product-service,removed: 分類不做即時 CRUD（B4 D8）
+CategoryService,RestoreCategoryForAdmin,product-service,removed: 分類不做即時 CRUD（B4 D8）
 ContentService,ListActiveBanners,content-service,http: ContentPublicService.ListLiveBanners
 ContentService,ListBanners,content-service,http: ContentAdminService.ListBanners
 ContentService,GetBanner,content-service,http: ContentAdminService.GetBanner
@@ -199,43 +199,43 @@ ContentService,GetRecipeForAdmin,content-service,http: ContentAdminService.GetRe
 ContentService,CreateRecipeForAdmin,content-service,http: ContentAdminService.CreateRecipe
 ContentService,UpdateRecipeForAdmin,content-service,http: ContentAdminService.UpdateRecipe（加上 etag）
 ContentService,DeleteRecipeForAdmin,content-service,http: ContentAdminService.DeleteRecipe
-CouponService,ListMyCoupons,coupon-service,
-CouponService,ListAvailableCoupons,coupon-service,
-CouponService,BuyerClaimCoupon,coupon-service,
-CouponService,ValidateCoupon,coupon-service,
-CouponService,ReserveCoupon,coupon-service,
-CouponService,ConsumeCoupon,coupon-service,
-CouponService,ReleaseCoupon,coupon-service,
-CouponService,SellerCreateTemplate,coupon-service,
-CouponService,SellerListTemplates,coupon-service,
-CouponService,SellerGetTemplateDetail,coupon-service,
-CouponService,SellerRevokeTemplate,coupon-service,
-CouponService,ListBuyerCouponsForSeller,coupon-service,
-CouponService,AdminCreateTemplate,coupon-service,
-CouponService,AdminPublishTemplate,coupon-service,
-CouponService,AdminDisableTemplate,coupon-service,
-CouponService,AdminIssueCoupons,coupon-service,
-CouponService,AdminDistributeTemplate,coupon-service,
-CouponService,AdminGrantCompensationCoupon,coupon-service,
-CouponService,AdminVoidInstance,coupon-service,
-CouponService,AdminUpdateSellerQuota,coupon-service,
-CouponService,GrantSellerCompensationCoupon,coupon-service,
-CrmService,GetCustomerList,crm-service,
-CrmService,GetCustomerStats,crm-service,
-CrmService,UpdateCustomerStatus,crm-service,
-CrmService,CreateTag,crm-service,
-CrmService,ListTags,crm-service,
-CrmService,UpdateTag,crm-service,
-CrmService,DeleteTag,crm-service,
-CrmService,AddCustomerTags,crm-service,
-CrmService,RemoveCustomerTag,crm-service,
-CrmService,GetCustomerTags,crm-service,
+CouponService,ListMyCoupons,coupon-service,api: CouponAppService.ListMyVouchers over coupon_vouchers (steps B7-2/B7-3; BD11/12/13)
+CouponService,ListAvailableCoupons,coupon-service,api: CouponAppService.ListClaimableCampaigns with qualification checks (steps B7-2/B7-3)
+CouponService,BuyerClaimCoupon,coupon-service,api: CouponAppService.ClaimCoupon (steps B7-2/B7-3)
+CouponService,ValidateCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient until B8 (D1)
+CouponService,ReserveCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient until B8 (D1)
+CouponService,ConsumeCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient until B8 (D1)
+CouponService,ReleaseCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient and CouponConsumptionWorker until B8 (D1)
+CouponService,SellerCreateTemplate,coupon-service,api: CouponAppService.CreateCampaign with atomic quota check and discount validation (steps B7-2/B7-3; BD15/32)
+CouponService,SellerListTemplates,coupon-service,api: CouponAppService.ListCampaigns (step B7-3)
+CouponService,SellerGetTemplateDetail,coupon-service,api: CouponAppService.GetCampaign (step B7-3)
+CouponService,SellerRevokeTemplate,coupon-service,api: CouponAppService.EndCampaign (D5; step B7-3)
+CouponService,ListBuyerCouponsForSeller,coupon-service,removed: seller-view branch removed per BD33; no replacement capability (step B7-3)
+CouponService,AdminCreateTemplate,coupon-service,api: CouponAdminService.CreateCampaign, audited with declared permission (step B7-3b)
+CouponService,AdminPublishTemplate,coupon-service,api: CouponAdminService.PublishCampaign, audited with declared permission (step B7-3b)
+CouponService,AdminDisableTemplate,coupon-service,api: CouponAdminService.EndCampaign per D5 and D6 (step B7-3b)
+CouponService,AdminIssueCoupons,coupon-service,api: CouponAdminService.GrantVouchers for designated buyers (D6; step B7-3b)
+CouponService,AdminDistributeTemplate,coupon-service,removed: merged into designated grant; immediate distribution is not retained (D6; step B7-3b)
+CouponService,AdminGrantCompensationCoupon,coupon-service,removed: not in D6 admin keep list; compensation remains on Java aftersales GrantSellerCompensationCoupon (D4/D6)
+CouponService,AdminVoidInstance,coupon-service,api: CouponAdminService.VoidVoucher (D6; step B7-3b)
+CouponService,AdminUpdateSellerQuota,coupon-service,api: CouponAdminService.SetSellerQuota (D6; step B7-3b)
+CouponService,GrantSellerCompensationCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java aftersales CouponGrpcClient until B9 (D1/D4)
+CrmService,GetCustomerList,crm-service,api: CrmAppService.ListCustomers
+CrmService,GetCustomerStats,crm-service,api: CrmAppService.GetCustomer
+CrmService,UpdateCustomerStatus,crm-service,api: CrmAppService.UpdateCustomer
+CrmService,CreateTag,crm-service,api: CrmAppService.CreateTag
+CrmService,ListTags,crm-service,api: CrmAppService.ListTags
+CrmService,UpdateTag,crm-service,api: CrmAppService.UpdateTag
+CrmService,DeleteTag,crm-service,api: CrmAppService.DeleteTag
+CrmService,AddCustomerTags,crm-service,api: CrmAppService.AddCustomerTags
+CrmService,RemoveCustomerTag,crm-service,api: CrmAppService.RemoveCustomerTag
+CrmService,GetCustomerTags,crm-service,api: CrmAppService.GetCustomer（標籤隨客戶回傳）
 CrmService,GetSellerStats,crm-service,removed: 唯一的呼叫方是 gateway 的賣家儀表板，已刪除（A3b 步驟 10c）；legacy 的實作已刪
 CrmService,GetSellerDashboardGrowth,crm-service,removed: 同上
-CrmService,SearchCustomersByTags,crm-service,
-CrmService,GetBuyerVipStatuses,crm-service,
-DelegationService,Preflight,account-service,api: identity.DelegationPreflight；gateway、social 經 internal/legacy/delegationservice
-DelegationService,CreateSession,account-service,api: identity.StartDelegation；gateway、social 經 internal/legacy/delegationservice
+CrmService,SearchCustomersByTags,crm-service,removed: 唯一呼叫方是 gateway 的標籤搜尋，A6-D18 W5 拿掉客戶列表的搜尋
+CrmService,GetBuyerVipStatuses,crm-service,api: crm.VIPStatuses（單體內呼叫，取代 legacy/crmservice）
+DelegationService,Preflight,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.PreflightDelegation（admin Connect）
+DelegationService,CreateSession,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation（admin Connect）
 DelegationService,RedeemHandoff,account-service,api: identity.RedeemDelegationHandoff；gateway、social 經 internal/legacy/delegationservice
 DelegationService,GetCurrentSession,account-service,api: identity.ResolveDelegation；gateway、social 經 internal/legacy/delegationservice
 DelegationService,EndSession,account-service,api: identity.EndDelegation；gateway、social 經 internal/legacy/delegationservice
@@ -245,149 +245,149 @@ DelegationService,RecordAuditIntent,account-service,api: identity.RecordDelegati
 DelegationService,ConfirmAuditResult,account-service,api: identity.ConfirmDelegationAudit；gateway、social 經 internal/legacy/delegationservice
 DelegationService,RecordAuditIntentBatch,account-service,api: identity.RecordDelegationAuditIntents；gateway、social 經 internal/legacy/delegationservice
 DelegationService,ConfirmAuditResultBatch,account-service,api: identity.ConfirmDelegationAudits；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ListAuditLogs,account-service,api: identity.DelegationAuditLogs；gateway、social 經 internal/legacy/delegationservice
+DelegationService,ListAuditLogs,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs（admin Connect）
 DelegationService,GetSessionSummary,account-service,api: identity.DelegationSessionSummary；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ListSessions,account-service,api: identity.DelegationSessions；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ListAllAuditLogs,account-service,api: identity.DelegationAuditLogs（不限 session）；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ListDelegationAuthorizations,account-service,api: identity.DelegationAuthorizations；gateway、social 經 internal/legacy/delegationservice
-DelegationService,GetDelegationAuthorization,account-service,api: identity.DelegationAuthorizationOfStore；gateway、social 經 internal/legacy/delegationservice
-DelegationService,GrantDelegationAuthorization,account-service,api: identity.GrantDelegationAuthorization；gateway、social 經 internal/legacy/delegationservice
-DelegationService,UpdateDelegationAuthorization,account-service,api: identity.UpdateDelegationAuthorization；gateway、social 經 internal/legacy/delegationservice
-DelegationService,RevokeDelegationAuthorization,account-service,api: identity.RevokeDelegationAuthorization；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ListDelegationAuthorizationHistory,account-service,api: identity.DelegationAuthorizationHistory；gateway、social 經 internal/legacy/delegationservice
-FulfillmentResponsibilityService,ProposeResponsibilityResolutionForAdmin,payment-service,
-FulfillmentResponsibilityService,ReviewResponsibilityResolutionForAdmin,payment-service,
-IMService,SendMessage,im-service,
-IMService,BroadcastMessage,im-service,
-IMService,IsUserOnline,im-service,
-IMService,GetConnectionStats,im-service,
-IMService,DisconnectUser,im-service,
-IMService,GetUnreadCount,im-service,
-IMService,GetChatHistory,im-service,
-IMService,GetConversations,im-service,
-IMService,MarkMessagesRead,im-service,
-IMService,MarkConversationRead,im-service,
-IMService,MarkAllRead,im-service,
-IMService,HideMessage,im-service,
-IMService,ChatStream,im-service,
-InvoiceService,ListBuyerInvoiceProfiles,invoice-service,
-InvoiceService,CreateBuyerInvoiceProfile,invoice-service,
-InvoiceService,UpdateBuyerInvoiceProfile,invoice-service,
-InvoiceService,DeleteBuyerInvoiceProfile,invoice-service,
-InvoiceService,SetDefaultBuyerInvoiceProfile,invoice-service,
-InvoiceService,GetOrderInvoice,invoice-service,
-InvoiceService,GetInvoiceDocument,invoice-service,
-InvoiceService,GetInvoiceDocumentFile,invoice-service,
-InvoiceService,ListBuyerInvoiceDocuments,invoice-service,
-InvoiceService,GetBuyerInvoiceDocument,invoice-service,
-InvoiceService,CreateInvoiceCorrection,invoice-service,
-InvoiceService,GetInvoiceCorrection,invoice-service,
-InvoiceService,CreateInvoiceComplaint,invoice-service,
-InvoiceService,ListOrderInvoiceComplaints,invoice-service,
-InvoiceService,GetInvoiceComplaint,invoice-service,
-InvoiceService,RejectInvoiceComplaintResponse,invoice-service,
-InvoiceService,WithdrawInvoiceComplaint,invoice-service,
-InvoiceService,ReopenInvoiceComplaint,invoice-service,
-InvoiceService,GetSellerInvoiceOverview,invoice-service,
-InvoiceService,GetSellerTaxProfile,invoice-service,
-InvoiceService,SaveSellerTaxProfileDraft,invoice-service,
-InvoiceService,SubmitSellerTaxProfile,invoice-service,
-InvoiceService,RequestSellerTaxExtension,invoice-service,
-InvoiceService,GetSelfIssueAttestation,invoice-service,
-InvoiceService,AcceptSelfIssueAttestation,invoice-service,
-InvoiceService,GetSellerProviderAccount,invoice-service,
-InvoiceService,PutSellerProviderCredentials,invoice-service,
-InvoiceService,VerifySellerProviderAccount,invoice-service,
-InvoiceService,ActivateSellerProviderAccount,invoice-service,
-InvoiceService,RotateSellerProviderCredentials,invoice-service,
-InvoiceService,GetSellerReceiptAuthorization,invoice-service,
-InvoiceService,ConfirmSellerReceiptAuthorization,invoice-service,
-InvoiceService,ListSellerInvoiceDocuments,invoice-service,
-InvoiceService,GetSellerInvoiceDocument,invoice-service,
-InvoiceService,ListSellerReceivedInvoiceDocuments,invoice-service,
-InvoiceService,ResendInvoiceNotification,invoice-service,
-InvoiceService,ResendBuyerInvoiceNotification,invoice-service,
-InvoiceService,GetSellerInvoiceJob,invoice-service,
-InvoiceService,ListOrderExternalIssuances,invoice-service,
-InvoiceService,ReportExternalIssuance,invoice-service,
-InvoiceService,ListSellerInvoiceComplaints,invoice-service,
-InvoiceService,GetSellerInvoiceComplaint,invoice-service,
-InvoiceService,RespondSellerInvoiceComplaint,invoice-service,
-InvoiceService,GetInvoiceOverviewForAdmin,invoice-service,
-InvoiceService,ListTaxReviewsForAdmin,invoice-service,
-InvoiceService,GetTaxReviewForAdmin,invoice-service,
-InvoiceService,DecideTaxReviewForAdmin,invoice-service,
-InvoiceService,DecideTaxExtensionForAdmin,invoice-service,
-InvoiceService,ListProviderAccountsForAdmin,invoice-service,
-InvoiceService,GetProviderAccountForAdmin,invoice-service,
-InvoiceService,HealthCheckProviderAccountForAdmin,invoice-service,
-InvoiceService,DeactivateProviderAccountForAdmin,invoice-service,
-InvoiceService,ReactivateProviderAccountForAdmin,invoice-service,
-InvoiceService,RevokeProviderAccountForAdmin,invoice-service,
-InvoiceService,ListProviderCutoversForAdmin,invoice-service,
-InvoiceService,ListInvoiceDocumentsForAdmin,invoice-service,
-InvoiceService,GetInvoiceDocumentForAdmin,invoice-service,
-InvoiceService,ResendInvoiceNotificationForAdmin,invoice-service,
-InvoiceService,ListInvoiceJobsForAdmin,invoice-service,
-InvoiceService,GetInvoiceJobForAdmin,invoice-service,
-InvoiceService,RetryInvoiceJobForAdmin,invoice-service,
-InvoiceService,CancelInvoiceJobForAdmin,invoice-service,
-InvoiceService,ResumeInvoiceDocumentForAdmin,invoice-service,
-InvoiceService,RequestManualUnlockForAdmin,invoice-service,
-InvoiceService,ApproveManualUnlockForAdmin,invoice-service,
-InvoiceService,ReportManualResultForAdmin,invoice-service,
-InvoiceService,CreateManualIssuanceForAdmin,invoice-service,
-InvoiceService,ListInvoiceComplaintsForAdmin,invoice-service,
-InvoiceService,GetInvoiceComplaintForAdmin,invoice-service,
-InvoiceService,ActOnInvoiceComplaintForAdmin,invoice-service,
-InvoiceService,ListInvoiceAuditLogsForAdmin,invoice-service,
-InvoiceService,ResolveOrderInvoiceModeInternal,invoice-service,
-InvoiceService,ValidateOrderInvoiceInputInternal,invoice-service,
-InvoiceService,GetSellerInvoiceCapabilitySimple,invoice-service,
-LogisticsFinanceService,GetSellerLogisticsFinanceSummary,payment-service,
-LogisticsFinanceService,ListSellerLogisticsReceivables,payment-service,
-LogisticsFinanceService,ListSellerLogisticsLedgerEntries,payment-service,
-LogisticsFinanceService,ListLogisticsReceivablesForAdmin,payment-service,
-LogisticsFinanceService,GetLogisticsReceivableForAdmin,payment-service,
-LogisticsFinanceService,ListLogisticsCollectionsForAdmin,payment-service,
-LogisticsFinanceService,ListLogisticsAdjustmentsForAdmin,payment-service,
-LogisticsFinanceService,ListProviderStatementsForAdmin,payment-service,
-LogisticsFinanceService,GetProviderStatementForAdmin,payment-service,
-LogisticsFinanceService,ListFulfillmentExceptionCasesForAdmin,payment-service,
-LogisticsFinanceService,GetFulfillmentExceptionCaseForAdmin,payment-service,
-MediaService,CreateUploadSession,media-service,
-MediaService,CompleteUploadSession,media-service,
-MediaService,FinalizeImages,media-service,
-MediaService,LinkImages,media-service,
-MediaService,UnlinkImages,media-service,
-MediaService,ReleaseReferences,media-service,
-MediaService,ServerUploadAndFinalize,media-service,
-MediaService,ServerUploadSecureAndFinalize,media-service,
-MediaService,ServerReadSecureAsset,media-service,
-MediaService,BatchGetAssetMetadata,media-service,
-MediaService,ImportDownloadAsset,media-service,
-MediaService,FinalizeImportAsset,media-service,
-MediaService,BindStagedAsset,media-service,
-MembershipBillingService,CreateMembershipSubscription,payment-service,
-MembershipBillingService,SuspendMembershipSubscription,payment-service,
-MembershipBillingService,RestartMembershipSubscription,payment-service,
-MembershipBillingService,EndMembershipSubscription,payment-service,
-NotificationService,GetNotificationPreferences,notification-service,
-NotificationService,UpdateNotificationPreference,notification-service,
-NotificationService,RegisterDeviceToken,notification-service,
-NotificationService,RemoveDeviceToken,notification-service,
-NotificationService,ReloadTemplates,notification-service,
-NotificationService,ListTemplates,notification-service,
-NotificationService,GetTemplate,notification-service,
-NotificationService,UpdateTemplateEnabled,notification-service,
-NotificationService,PreviewTemplate,notification-service,
-NotificationService,TestSendTemplate,notification-service,
-NotificationService,BroadcastAnnouncement,notification-service,
-NotificationService,ListNotifications,notification-service,
-NotificationService,GetUnreadCount,notification-service,
-NotificationService,MarkAsRead,notification-service,
-NotificationService,MarkAllAsRead,notification-service,
-NotificationService,DeleteNotifications,notification-service,
+DelegationService,ListSessions,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions（admin Connect）
+DelegationService,ListAllAuditLogs,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs（不限 session）（admin Connect）
+DelegationService,ListDelegationAuthorizations,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizations（admin Connect）
+DelegationService,GetDelegationAuthorization,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetAuthorization（admin Connect）
+DelegationService,GrantDelegationAuthorization,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.GrantAuthorization（admin Connect）
+DelegationService,UpdateDelegationAuthorization,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.UpdateAuthorization（admin Connect）
+DelegationService,RevokeDelegationAuthorization,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeAuthorization（admin Connect）
+DelegationService,ListDelegationAuthorizationHistory,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizationHistory（admin Connect）
+FulfillmentResponsibilityService,ProposeResponsibilityResolutionForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+FulfillmentResponsibilityService,ReviewResponsibilityResolutionForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+IMService,SendMessage,im-service,api: ChatAppService.SendMessage、SendMessageToStore、SendMessageToBuyer
+IMService,BroadcastMessage,im-service,removed: 沒有呼叫方（gateway 與 Java 都不呼叫），單體不提供廣播
+IMService,IsUserOnline,im-service,api: ChatAppService.GetPresence、GetStorePresence
+IMService,GetConnectionStats,im-service,removed: 沒有呼叫方；連線數由單體的 metrics 觀測
+IMService,DisconnectUser,im-service,removed: 沒有呼叫方；帳號刪除由 im.erase_party 清除資料，串流在驗證失效時結束
+IMService,GetUnreadCount,im-service,api: ChatAppService.GetUnreadCount、GetStoreUnreadCount
+IMService,GetChatHistory,im-service,api: ChatAppService.ListMessages
+IMService,GetConversations,im-service,api: ChatAppService.ListConversations、ListStoreConversations
+IMService,MarkMessagesRead,im-service,removed: 已讀以對話為單位（MarkConversationRead），不逐則標記
+IMService,MarkConversationRead,im-service,api: ChatAppService.MarkConversationRead
+IMService,MarkAllRead,im-service,api: ChatAppService.MarkAllRead、MarkAllStoreRead
+IMService,HideMessage,im-service,removed: 沒有呼叫方；訊息的檢舉與封鎖走 moderation 以參照處理（A6-D24）
+IMService,ChatStream,im-service,api: ChatAppService.StreamEvents、StreamStoreEvents
+InvoiceService,ListBuyerInvoiceProfiles,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,CreateBuyerInvoiceProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,UpdateBuyerInvoiceProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,DeleteBuyerInvoiceProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,SetDefaultBuyerInvoiceProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetOrderInvoice,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceDocument,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceDocumentFile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListBuyerInvoiceDocuments,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetBuyerInvoiceDocument,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,CreateInvoiceCorrection,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceCorrection,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,CreateInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListOrderInvoiceComplaints,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RejectInvoiceComplaintResponse,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,WithdrawInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ReopenInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerInvoiceOverview,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerTaxProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,SaveSellerTaxProfileDraft,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,SubmitSellerTaxProfile,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RequestSellerTaxExtension,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSelfIssueAttestation,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,AcceptSelfIssueAttestation,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerProviderAccount,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,PutSellerProviderCredentials,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,VerifySellerProviderAccount,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ActivateSellerProviderAccount,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RotateSellerProviderCredentials,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerReceiptAuthorization,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ConfirmSellerReceiptAuthorization,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListSellerInvoiceDocuments,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerInvoiceDocument,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListSellerReceivedInvoiceDocuments,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ResendInvoiceNotification,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ResendBuyerInvoiceNotification,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerInvoiceJob,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListOrderExternalIssuances,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ReportExternalIssuance,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListSellerInvoiceComplaints,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RespondSellerInvoiceComplaint,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceOverviewForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListTaxReviewsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetTaxReviewForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,DecideTaxReviewForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,DecideTaxExtensionForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListProviderAccountsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetProviderAccountForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,HealthCheckProviderAccountForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,DeactivateProviderAccountForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ReactivateProviderAccountForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RevokeProviderAccountForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListProviderCutoversForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListInvoiceDocumentsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceDocumentForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ResendInvoiceNotificationForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListInvoiceJobsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceJobForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RetryInvoiceJobForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,CancelInvoiceJobForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ResumeInvoiceDocumentForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,RequestManualUnlockForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ApproveManualUnlockForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ReportManualResultForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,CreateManualIssuanceForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListInvoiceComplaintsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetInvoiceComplaintForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ActOnInvoiceComplaintForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ListInvoiceAuditLogsForAdmin,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ResolveOrderInvoiceModeInternal,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,ValidateOrderInvoiceInputInternal,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+InvoiceService,GetSellerInvoiceCapabilitySimple,invoice-service,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+LogisticsFinanceService,GetSellerLogisticsFinanceSummary,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+LogisticsFinanceService,ListSellerLogisticsReceivables,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+LogisticsFinanceService,ListSellerLogisticsLedgerEntries,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+LogisticsFinanceService,ListLogisticsReceivablesForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+LogisticsFinanceService,GetLogisticsReceivableForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+LogisticsFinanceService,ListLogisticsCollectionsForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+LogisticsFinanceService,ListLogisticsAdjustmentsForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+LogisticsFinanceService,ListProviderStatementsForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+LogisticsFinanceService,GetProviderStatementForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+LogisticsFinanceService,ListFulfillmentExceptionCasesForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+LogisticsFinanceService,GetFulfillmentExceptionCaseForAdmin,payment-service,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the RPC is deleted
+MediaService,CreateUploadSession,media-service,api: Connect `hawkr.media.v1alpha1.MediaAppService.BeginUpload`（公開，回預簽 PUT）與 `BeginSecureUpload`（機敏），代行以 X-HK-Operation-Session 呼叫同一支 MediaAppService；模組方法 `media.Module.BeginUpload`／`BeginSecureUpload`（B1-2）
+MediaService,CompleteUploadSession,media-service,api: Connect `MediaAppService.CompleteUpload`（機敏檔改走 `PUT /api/files/secure_uploads/{token}/chunks/{index}`）；模組方法 `media.Module.CompleteUpload`、`PutSecureChunk`（B1-2）
+MediaService,FinalizeImages,media-service,api: `media.Module.Confirm`，擁有者在自己的 transaction 內呼叫，只新增認領列（B1-D1、B1-D25）
+MediaService,LinkImages,media-service,removed: 引用只在擁有者表，不再有 asset_reference（ADR 2026-10-03 的 2026-11-22 修訂；B1-5）
+MediaService,UnlinkImages,media-service,api: `media.Module.MarkDeleted`，被換掉的資產由擁有者在 transaction 內只新增刪除請求列，media 的套用 job 處理（B1-D9、B1-D25）
+MediaService,ReleaseReferences,media-service,api: `media.Module.MarkDeleted`，帳號刪除或終態時擁有者對自己列出的資產發刪除請求（B1-D9、B1-D25）
+MediaService,ServerUploadAndFinalize,media-service,api: `media.Module.PutPublic`（B1-D14）
+MediaService,ServerUploadSecureAndFinalize,media-service,api: `media.Module.PutSecure`（B1-D14）
+MediaService,ServerReadSecureAsset,media-service,api: `media.Module.ReadSecure`，擁有者先授權並記存取紀錄（ADR 2026-10-03 的 2026-10-04 修訂）
+MediaService,BatchGetAssetMetadata,media-service,removed: 擁有者以 `Confirm` 回傳的 `ConfirmedAsset`（資產 ID、object key、可見性、型別、大小）存自己的欄位，不再向 media 反查（盤點 1.1 第 10 列）
+MediaService,ImportDownloadAsset,media-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+MediaService,FinalizeImportAsset,media-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+MediaService,BindStagedAsset,media-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+MembershipBillingService,CreateMembershipSubscription,payment-service,removed: 會員計費流程從未上線（provider adapter 一律 UNSUPPORTED），proto 沒有這個 service，V17 已 drop 表，程式已刪（B2 盤點 §2a #30-33）
+MembershipBillingService,SuspendMembershipSubscription,payment-service,removed: 會員計費流程從未上線（provider adapter 一律 UNSUPPORTED），proto 沒有這個 service，V17 已 drop 表，程式已刪（B2 盤點 §2a #30-33）
+MembershipBillingService,RestartMembershipSubscription,payment-service,removed: 會員計費流程從未上線（provider adapter 一律 UNSUPPORTED），proto 沒有這個 service，V17 已 drop 表，程式已刪（B2 盤點 §2a #30-33）
+MembershipBillingService,EndMembershipSubscription,payment-service,removed: 會員計費流程從未上線（provider adapter 一律 UNSUPPORTED），proto 沒有這個 service，V17 已 drop 表，程式已刪（B2 盤點 §2a #30-33）
+NotificationService,GetNotificationPreferences,notification-service,api: notification 模組的 NotificationAppService.GetNotificationPreferences（A8-2b）
+NotificationService,UpdateNotificationPreference,notification-service,api: notification 模組的 NotificationAppService.UpdateNotificationPreference（A8-2b）
+NotificationService,RegisterDeviceToken,notification-service,api: notification 模組的 NotificationAppService.RegisterDeviceToken（A8-2b）
+NotificationService,RemoveDeviceToken,notification-service,api: notification 模組的 NotificationAppService.RemoveDeviceToken（A8-2b）
+NotificationService,ReloadTemplates,notification-service,removed: 模板退場，型別定義在程式碼（通知 ADR 2026-11-23 修訂、A8 D1）
+NotificationService,ListTemplates,notification-service,removed: 模板退場，後台不做模板編輯、預覽、試發（A8 範圍）
+NotificationService,GetTemplate,notification-service,removed: 模板退場，後台不做模板編輯、預覽、試發（A8 範圍）
+NotificationService,UpdateTemplateEnabled,notification-service,removed: 模板退場，缺陷 #8 隨之消失（A8 範圍）
+NotificationService,PreviewTemplate,notification-service,removed: 模板退場，後台不做模板編輯、預覽、試發（A8 範圍）
+NotificationService,TestSendTemplate,notification-service,removed: 試發路徑，缺陷 #21（A8 範圍）
+NotificationService,BroadcastAnnouncement,notification-service,api: NotificationAdminService 的後台公告（A8-2c）
+NotificationService,ListNotifications,notification-service,api: notification 模組的 NotificationAppService.ListNotifications（A8-2b）
+NotificationService,GetUnreadCount,notification-service,api: notification 模組的 NotificationAppService.GetUnreadCount（A8-2b）
+NotificationService,MarkAsRead,notification-service,api: notification 模組的 NotificationAppService.MarkAsRead（A8-2b）
+NotificationService,MarkAllAsRead,notification-service,api: notification 模組的 NotificationAppService.MarkAllAsRead（A8-2b）
+NotificationService,DeleteNotifications,notification-service,api: notification 模組的 NotificationAppService.DeleteNotifications（A8-2b）
 OrderService,CreateOrder,order-service,
 OrderService,CreateRfqOrder,order-service,
 OrderService,CancelOrder,order-service,
@@ -397,7 +397,6 @@ OrderService,GetOrder,order-service,
 OrderService,ConfirmReceipt,order-service,
 OrderService,GetSellerOrders,order-service,
 OrderService,GetSellerOrderDetail,order-service,
-OrderService,GetOrderByShipTradeNo,order-service,
 OrderService,GetOrderForReview,order-service,
 OrderService,GetOrderForShipping,order-service,
 OrderService,GetBuyerMerchantSummary,order-service,
@@ -410,7 +409,7 @@ OrderService,CheckoutShippingFee,order-service,
 OrderService,CheckoutPreview,order-service,
 OrderService,CheckoutConfirm,order-service,
 OrderService,GetOrderForPayment,order-service,
-OrderService,SnapshotPaymentInfo,order-service,
+OrderService,SnapshotPaymentInfo,order-service,removed: 唯一呼叫者 Java payment-service 已刪（B2 步驟 6），order 需要的付款方式由 payment.success 事件帶，RPC 與訊息一併從 proto 刪除
 OrderService,SearchOrders,order-service,
 OrderService,GetAdminOrderDetail,order-service,
 OrderService,GetSellerOrderStatusCounts,order-service,
@@ -420,314 +419,311 @@ OrderService,GetStorePeriodOrderStats,order-service,
 OrderService,GetSellerDashboardGrowth,order-service,removed: 唯一的呼叫方是 gateway 的賣家儀表板，已刪除（A3b 步驟 10c）；legacy 的實作已刪
 OrderService,RetryGrant,order-service,
 OrderService,ListAbnormalOrdersForAdmin,order-service,
-OrderService,GetOrderAggregates,order-service,
 OrderService,GetOrderInvoiceSnapshotInternal,order-service,
 OrderService,ReviseOrderInvoiceSnapshotInternal,order-service,
 OrderService,GetUberQuoteForCheckout,order-service,
-PaymentService,CreatePayment,payment-service,
-PaymentService,GetPayment,payment-service,
-PaymentService,GetPaymentHistory,payment-service,
-PaymentService,GetSellerPaymentHistory,payment-service,
-PaymentService,GetPublicPaymentStatus,payment-service,
-PaymentService,SyncPaymentStatus,payment-service,
-PaymentService,ClosePayment,payment-service,
-PaymentService,ClosePaymentByOrderNo,payment-service,
-PaymentService,GetActivePaymentStatusByOrderNo,payment-service,
-PaymentService,CreateRefund,payment-service,
-PaymentService,GetRefund,payment-service,
-PaymentService,GetRefundsByTradeNo,payment-service,
-PaymentService,GetPaymentReturnPage,payment-service,
-PaymentService,GetPaymentRedirectForm,payment-service,
-PaymentService,GrantPayment,payment-service,
-PaymentService,GetRefundPageUrl,payment-service,
-PaymentService,BatchGetProviderStatusByOrderIds,payment-service,
-PaymentService,BatchGetRefundProviderStatusByCaseIds,payment-service,
-PaymentService,BatchGetRefundProviderStatusByOrderIds,payment-service,
-PaymentService,HandlePaymentPageReturn,payment-service,
-PaymentService,SubmitAgentFee,payment-service,
-PaymentService,QueryAgentFee,payment-service,
-PaymentService,DecryptPayUniResult,payment-service,
-PaymentService,ValidateApplePayMerchant,payment-service,
-PaymentService,AckAtmRefundAccepted,payment-service,
-PaymentService,ListPaymentTransactionsForAdmin,payment-service,
-PaymentService,GetPaymentTransactionForAdmin,payment-service,
-PaymentService,ListRefundsForAdmin,payment-service,
-PaymentService,GetRefundForAdmin,payment-service,
-PaymentService,ListGrantsForAdmin,payment-service,
-PaymentService,GetPaymentFactsInternal,payment-service,
-PricebookService,GetMarketOverview,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,CreateMarketWatchTarget,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,DeleteMarketWatchTarget,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,GetObservedPrice,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,GetEstimatedItemPrice,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,GetForecastCurve,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,GetTrendSummary,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,SearchCropCatalog,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,SearchPriceableEntities,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,ListGroupCropOptions,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,GetSpatialSurface,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,GetRegionalComparison,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,ResolveCategoryMapping,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,UpsertCategoryMapping,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,ListCategoryMappingWorklist,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-PricebookService,GetCategoryPriceRollup,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，計畫 2026-10-27-ecommerce-scope-cut 步驟 6）
-ProductImportService,CreateImportJob,product-import-service,
-ProductImportService,ReuploadImportJobCsv,product-import-service,
-ProductImportService,ListImportJobs,product-import-service,
-ProductImportService,GetImportJob,product-import-service,
-ProductImportService,GetImportJobPreviewListing,product-import-service,
-ProductImportService,CancelImportJob,product-import-service,
-ProductImportService,CommitImportJob,product-import-service,
-ProductImportService,ListImportItems,product-import-service,
-ProductImportService,GetImportItem,product-import-service,
-ProductImportService,GetImportItemPreview,product-import-service,
-ProductImportService,UpdateImportItem,product-import-service,
-ProductImportService,RemoveImportItems,product-import-service,
-ProductImportService,RestoreImportItems,product-import-service,
-ProductImportService,RetryImportItemAssets,product-import-service,
-ProductImportService,BatchUpdateItemsShipping,product-import-service,
-ProductImportService,BatchUpdateItemsTargetStatus,product-import-service,
-ProductImportService,BatchUpdateItemsCategory,product-import-service,
-ProductImportService,GetCategoryConfirmationToken,product-import-service,
-ProductService,CreateProduct,product-service,
-ProductService,UpdateProduct,product-service,
-ProductService,GetProduct,product-service,
-ProductService,GetPublicProduct,product-service,
-ProductService,GetProductList,product-service,
-ProductService,GetProductForAdmin,product-service,
-ProductService,UpdateProductStatus,product-service,
-ProductService,UpdateSellerProductStatus,product-service,
-ProductService,BatchUpdateSellerProductStatus,product-service,
-ProductService,BatchGetSellerProductsForDelegation,product-service,
-ProductService,PurgeProductCache,product-service,
-ProductService,DeductStock,product-service,
-ProductService,RestoreStock,product-service,
-ProductService,GetStock,product-service,
-ProductService,GetProductSimple,product-service,
-ProductService,BatchGetSkuCartInfo,product-service,
-ProductService,BatchGetProductForCheckout,product-service,
-ProductService,GetProductsByIDs,product-service,
-ProductService,GetRelatedProducts,product-service,
-ProductService,DeleteProduct,product-service,
-ProductService,CalculateShippingOptions,product-service,
-ProductService,VerifyCertification,product-service,
-ProductService,SubmitProductCertification,product-service,
-ProductService,ListProductCertificationApplications,product-service,
-ProductService,WithdrawProductCertification,product-service,
-ProductService,ListProductCertificationApplicationsForAdmin,product-service,
-ProductService,GetProductCertificationApplicationForAdmin,product-service,
-ProductService,ListProductCertificationAuditLogsForAdmin,product-service,
-ProductService,ApproveProductCertificationForAdmin,product-service,
-ProductService,RejectProductCertificationForAdmin,product-service,
-ProductService,RevokeProductCertificationForAdmin,product-service,
-ProductService,ReverifyProductCertificationForAdmin,product-service,
-ProductService,ListProductsByCategoryForAdmin,product-service,
-ProductService,BatchChangeProductCategoryForAdmin,product-service,
-ProductService,SearchHashtags,product-service,
-ProductService,GetPopularHashtags,product-service,
-ProductService,GetPublicOriginsSummary,product-service,
-ProductService,GetPublicSellerCitiesSummary,product-service,
-ProductService,ListStoreIDsWithPublicProductsInternal,product-service,
-ProductService,ValidateLeafCategoryInternal,product-service,
-ProductService,CreateProductFromImportInternal,product-service,
-ProductService,BatchCheckSellerProductNames,product-service,
-ProductService,ValidateProductDraft,product-service,
-ProductService,GetProductsBriefInternal,product-service,
-RecommendationService,PersonalizedRecommend,ai-service,
-ReviewService,GetProductReviews,review-service,
-ReviewService,GetReview,review-service,
-ReviewService,ReplyReview,review-service,
-ReviewService,SubmitOrderReview,review-service,
-ReviewService,ListMyOrderReviews,review-service,
-ReviewService,GetSellerOrderReviews,review-service,
-ReviewService,GetSellerOrderReviewStats,review-service,
-ReviewService,ListStoreRatingStats,review-service,
-ReviewService,HideReview,review-service,
-SellerService,GetSeller,seller-service,
-SellerService,ResolveSellerAccountID,seller-service,
-SellerService,GetCurrentStoreID,seller-service,
-SellerService,GetSellerByMemberId,seller-service,
-SellerService,GetSellerByUserId,seller-service,
-SellerService,GetSellerBatch,seller-service,
-SellerService,ValidateSeller,seller-service,
-SellerService,GetSellerStats,seller-service,
-SellerService,RegisterPayuni,seller-service,
-SellerService,GetPayuniStatus,seller-service,
-SellerService,RetryPayuniRegistration,seller-service,
-SellerService,RefreshPayuniStatus,seller-service,
-SellerService,UpdateMerchantProfile,seller-service,
-SellerService,GetSellerPayuniConfig,seller-service,
-SellerService,MatchCertificateHolder,seller-service,
-SellerService,CreateSeller,seller-service,
-SellerService,UpdateSeller,seller-service,
-SellerService,UpdateSellerSEO,seller-service,
-SellerService,UpdateSellerFoodRegistration,seller-service,
-SellerService,CompleteOnboarding,seller-service,
-SellerService,UpdateLogo,seller-service,
-SellerService,UpdateCover,seller-service,
-SellerService,GetCertificationDraft,seller-service,
-SellerService,SaveCertificationDraft,seller-service,
-SellerService,SubmitCertification,seller-service,
-SellerService,CreateCertificationDraft,seller-service,
-SellerService,SaveCertificationProgress,seller-service,
-SellerService,CancelCertification,seller-service,
-SellerService,SubmitCertificationApplication,seller-service,
-SellerService,GetCertificationApplication,seller-service,
-SellerService,LookupBusinessRegistration,seller-service,
-SellerService,SuggestAddress,seller-service,
-SellerService,ValidateAddress,seller-service,
-SellerService,ApproveCertification,seller-service,
-SellerService,RejectCertification,seller-service,
-SellerService,GetCertificationReviews,seller-service,
-SellerService,ListSellersForAdmin,seller-service,
-SellerService,GetSellerStatsForAdmin,seller-service,
-SellerService,ListCertificationsForAdmin,seller-service,
-SellerService,GetCertificationApplicationForAdmin,seller-service,
-SellerService,BatchGetSellerMeta,seller-service,
-SellerService,ListPublicStoreIDsByCity,seller-service,
-SellerService,ListPublicStoresByCity,seller-service,
-SellerService,ResolvePrincipals,seller-service,
-SellerService,ListStoreIDsByAccount,seller-service,
-SellerService,GetSellerShippingProfile,seller-service,
-SellerService,RecordStoreVisit,seller-service,
-SellerService,GetStoreVisitors,seller-service,
-SellerService,RecordProductView,seller-service,
-SellerService,GetProductViewStats,seller-service,
+PaymentService,CreatePayment,payment-service,http: 買家 Connect PaymentService.CreatePayment（B2 步驟 5），經 payment 模組 API 與 provider port 建 Stripe PaymentIntent（transfer_group）；過渡期不經 legacy
+PaymentService,GetPayment,payment-service,http: 買家 Connect PaymentService.GetPayment（buyer 歸屬檢查，他人回 NOT_FOUND）
+PaymentService,GetPaymentHistory,payment-service,http: 買家 Connect 付款嘗試歷程（B2 步驟 5；預設保留，單一 PaymentIntent 下是否仍需多次嘗試歷程見盤點 Open items）
+PaymentService,GetSellerPaymentHistory,payment-service,http: 賣家付款歷程唯讀 Connect（跨店 NOT_FOUND、遮蔽 buyer PII；B2 步驟 5；預設保留，seller-app 仍呼叫）
+PaymentService,GetPublicPaymentStatus,payment-service,removed: gateway 只有 client 包裝、沒有任何 handler 呼叫（盤點 §2a #5）
+PaymentService,SyncPaymentStatus,payment-service,http: 買家 Connect PaymentService.SyncPaymentStatus（B2 步驟 5）：讀本地狀態並排 job 重讀 PaymentIntent，外部呼叫不在 transaction 內
+PaymentService,ClosePayment,payment-service,removed: 無 client 呼叫者；取消未完成付款由 ClosePaymentByOrderNo 的模組 API 承接
+PaymentService,ClosePaymentByOrderNo,payment-service,api: payment 模組 API 取消未完成 PaymentIntent（排 job 呼叫 Stripe）；過渡期由 internal/legacy/paymentserver 給 Java order（B2 步驟 4）
+PaymentService,GetActivePaymentStatusByOrderNo,payment-service,api: payment 模組 API 讀付款列；過渡期由 internal/legacy/paymentserver 給 Java order（B2 步驟 4）
+PaymentService,CreateRefund,payment-service,api: payment 模組 API RequestRefund（寫退款列加 River job，D4 並行退款、累計上限、呼叫端冪等鍵）；過渡期由 internal/legacy/paymentserver 給 aftersales 與 order（B2 步驟 4）
+PaymentService,GetRefund,payment-service,api: payment 模組 API 讀退款列；過渡期由 internal/legacy/paymentserver 給 aftersales（B2 步驟 4）
+PaymentService,GetRefundsByTradeNo,payment-service,removed: 外部無呼叫者（gateway REST 無 client），模組內以付款查退款
+PaymentService,GetPaymentReturnPage,payment-service,removed: PayUni 專屬（B2 計畫前提），Stripe 以 return_url、webhook inbox 取代
+PaymentService,GetPaymentRedirectForm,payment-service,removed: PayUni 專屬（B2 計畫前提），Stripe 以 return_url、webhook inbox 取代
+PaymentService,GrantPayment,payment-service,api: payment 模組 API 寫轉帳列並排 job（D1 separate charges and transfers、D6，Transfer 帶 source_transaction）；過渡期由 internal/legacy/paymentserver 給 Java order GrantPaymentWorker，B8 改 in-process（B2 步驟 4）
+PaymentService,GetRefundPageUrl,payment-service,removed: PayUni ATM 頁面版退款專屬，連同 aftersales 呼叫端刪除（B2 步驟 4）
+PaymentService,BatchGetProviderStatusByOrderIds,payment-service,api: payment 模組 API 批次讀付款列；過渡期由 internal/legacy/paymentserver 給 Java order（B2 步驟 4）
+PaymentService,BatchGetRefundProviderStatusByCaseIds,payment-service,api: payment 模組 API 批次讀退款列；過渡期由 internal/legacy/paymentserver 給 aftersales（B2 步驟 4）
+PaymentService,BatchGetRefundProviderStatusByOrderIds,payment-service,api: payment 模組 API 批次讀退款列；過渡期由 internal/legacy/paymentserver 給 Java order（B2 步驟 4）
+PaymentService,HandlePaymentPageReturn,payment-service,removed: PayUni 專屬（B2 計畫前提），Stripe 以 return_url、webhook inbox 取代
+PaymentService,DecryptPayUniResult,payment-service,removed: PayUni 專屬（aftersales 解密 ATM 結果），連同呼叫端刪除（B2 步驟 4）
+PaymentService,ValidateApplePayMerchant,payment-service,removed: Apple Pay merchant validation 由 Stripe 處理（D3 兩案皆刪）
+PaymentService,AckAtmRefundAccepted,payment-service,removed: PayUni ATM 退款受理專屬（Stripe 沒有台灣 ATM），連同呼叫端刪除（B2 步驟 4）
+PaymentService,ListPaymentTransactionsForAdmin,payment-service,http: admin Connect admin.payment ListPayments（宣告權限，B2 步驟 5）
+PaymentService,GetPaymentTransactionForAdmin,payment-service,http: admin Connect admin.payment GetPayment（B2 步驟 5）
+PaymentService,ListRefundsForAdmin,payment-service,http: admin Connect admin.payment ListRefunds（B2 步驟 5）
+PaymentService,GetRefundForAdmin,payment-service,http: admin Connect admin.payment GetRefund（B2 步驟 5）
+PaymentService,ListGrantsForAdmin,payment-service,http: admin Connect admin.payment ListTransfers（撥款頁改為轉帳列表，B2 步驟 5）
+PaymentService,GetPaymentFactsInternal,payment-service,api: payment 模組 API PaymentFacts；過渡期由 internal/legacy/paymentserver 給 invoice-service（B2 步驟 4）
+PricebookService,GetMarketOverview,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,CreateMarketWatchTarget,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,DeleteMarketWatchTarget,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,GetObservedPrice,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,GetEstimatedItemPrice,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,GetForecastCurve,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,GetTrendSummary,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,SearchCropCatalog,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,SearchPriceableEntities,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,ListGroupCropOptions,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,GetSpatialSurface,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,GetRegionalComparison,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,ResolveCategoryMapping,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,UpsertCategoryMapping,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,ListCategoryMappingWorklist,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+PricebookService,GetCategoryPriceRollup,pricebook-service,removed: 行情、預測與產地地圖不在一般電商範圍，pricebook-service 整個刪除（ADR 2026-10-27-general-ecommerce-scope-cut，執行計畫 2026-10-27-ecommerce-scope-cut 已刪除）
+ProductImportService,CreateImportJob,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,ReuploadImportJobCsv,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,ListImportJobs,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,GetImportJob,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,GetImportJobPreviewListing,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,CancelImportJob,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,CommitImportJob,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,ListImportItems,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,GetImportItem,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,GetImportItemPreview,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,UpdateImportItem,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,RemoveImportItems,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,RestoreImportItems,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,RetryImportItemAssets,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,BatchUpdateItemsShipping,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,BatchUpdateItemsTargetStatus,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,BatchUpdateItemsCategory,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductImportService,GetCategoryConfirmationToken,product-import-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductService,CreateProduct,product-service,http: catalog 賣家 App Connect 建立商品（B4-3）
+ProductService,UpdateProduct,product-service,http: catalog 賣家 App Connect 更新商品，etag（B4-3、D4）
+ProductService,GetProduct,product-service,http: catalog 賣家 App Connect 讀自己店的商品，店家由呼叫者推導（B4-3、D4）
+ProductService,GetPublicProduct,product-service,http: catalog Public Connect 商品頁（B4-3）
+ProductService,GetProductList,product-service,http: catalog Public／賣家 App／Admin 的列表與搜尋（B4-3、D15）；procurement 經模組 API
+ProductService,GetProductForAdmin,product-service,http: catalog Admin Connect 商品詳情（B4-3）
+ProductService,UpdateProductStatus,product-service,http: admin 強制下架改成商品限制措施（B4-5、D7）
+ProductService,UpdateSellerProductStatus,product-service,http: catalog 賣家 App 上下架 active／archived（B4-3、D16）
+ProductService,BatchUpdateSellerProductStatus,product-service,http: SellerCatalogAppService.BatchArchiveProducts（店主與代行共用，B4-6b2a3、D74）
+ProductService,BatchGetSellerProductsForDelegation,product-service,http: SellerCatalogAppService.ListMyProducts、GetMyProduct（店主與代行共用，B4-6b2a3、D74）
+ProductService,PurgeProductCache,product-service,removed: 無 client（B4 D5）
+ProductService,DeductStock,product-service,api: catalog 扣庫存（stock_movements 冪等，D2）；B8 前經 legacy/catalogserver（D1）
+ProductService,RestoreStock,product-service,api: catalog 依原扣減歸還（D2）；B8 前經 legacy/catalogserver 與 catalogconsumer（D1）
+ProductService,GetStock,product-service,removed: 無在用呼叫端（B4 D5、CD8；ai-service 隨 A9 刪，D12）
+ProductService,GetProductSimple,product-service,api: legacy/catalogserver 轉接 cart（D1），B6-5 刪
+ProductService,BatchGetSkuCartInfo,product-service,api: legacy/catalogserver 轉接 cart（D1），B6-5 刪
+ProductService,BatchGetProductForCheckout,product-service,api: catalog 結帳快照 API（D20），B8 前經 legacy/catalogserver
+ProductService,GetProductsByIDs,product-service,api: catalog 批次卡片，seller／social／buyer port 改接（B4-4）
+ProductService,GetRelatedProducts,product-service,removed: 無 client（B4 D5）
+ProductService,DeleteProduct,product-service,http: catalog 賣家 App 刪除＝deleted_at（B4-3、D16）
+ProductService,CalculateShippingOptions,product-service,removed: 運費試算不屬 catalog（B4 D10，B3 歸 seller）
+ProductService,VerifyCertification,product-service,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+ProductService,SubmitProductCertification,product-service,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+ProductService,ListProductCertificationApplications,product-service,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+ProductService,WithdrawProductCertification,product-service,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+ProductService,ListProductCertificationApplicationsForAdmin,product-service,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+ProductService,GetProductCertificationApplicationForAdmin,product-service,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+ProductService,ListProductCertificationAuditLogsForAdmin,product-service,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+ProductService,ApproveProductCertificationForAdmin,product-service,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+ProductService,RejectProductCertificationForAdmin,product-service,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+ProductService,RevokeProductCertificationForAdmin,product-service,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+ProductService,ReverifyProductCertificationForAdmin,product-service,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+ProductService,ListProductsByCategoryForAdmin,product-service,removed: 無 client（B4 D5）
+ProductService,BatchChangeProductCategoryForAdmin,product-service,removed: 無 client（B4 D5）
+ProductService,SearchHashtags,product-service,http: catalog Public hashtag 自動完成（B4-3、D14）
+ProductService,GetPopularHashtags,product-service,http: catalog Public 熱門 hashtag（B4-3、D14）
+ProductService,GetPublicOriginsSummary,product-service,removed: 無 client（B4 D5）
+ProductService,GetPublicSellerCitiesSummary,product-service,removed: 無 client（B4 D5）
+ProductService,ListStoreIDsWithPublicProductsInternal,product-service,api: catalog 模組 API 給 discovery（B4-4）
+ProductService,ValidateLeafCategoryInternal,product-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductService,CreateProductFromImportInternal,product-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductService,BatchCheckSellerProductNames,product-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductService,ValidateProductDraft,product-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+ProductService,GetProductsBriefInternal,product-service,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+RecommendationService,PersonalizedRecommend,ai-service,removed: 個人化推薦隨 A9-D2 刪除（gateway 固定傳匿名，沒有個人化接線，沒有 website 或 buyer-app 的消費者）
+ReviewService,GetProductReviews,review-service,api: ReviewPublicService.ListProductReviews
+ReviewService,GetReview,review-service,api: ReviewAppService.GetReview
+ReviewService,ReplyReview,review-service,api: ReviewAppService.ReplyReview
+ReviewService,SubmitOrderReview,review-service,api: ReviewAppService.CreateReview
+ReviewService,ListMyOrderReviews,review-service,api: ReviewAppService.ListMyReviews
+ReviewService,GetSellerOrderReviews,review-service,api: ReviewAppService.ListOwnStoreReviews、ReviewPublicService.ListStoreReviews
+ReviewService,GetSellerOrderReviewStats,review-service,api: ReviewPublicService.GetStoreReviewStats
+ReviewService,ListStoreRatingStats,review-service,api: review.StoreRatingStats（單體內呼叫，discovery 與 seller 讀店家評分）
+ReviewService,HideReview,review-service,removed: 評價的隱藏改走 moderation 的處理結果（review 訂閱，不另開 RPC）
+SellerService,GetSeller,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,ResolveSellerAccountID,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,GetCurrentStoreID,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,GetSellerByMemberId,seller-service,removed: 沒有呼叫方（seller-interface-inventory 標 NO CALLER；A3 不搬）
+SellerService,GetSellerByUserId,seller-service,removed: 沒有呼叫方（seller-interface-inventory 標 NO CALLER；A3 不搬）
+SellerService,GetSellerBatch,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,ValidateSeller,seller-service,removed: 沒有呼叫方（seller-interface-inventory 標 NO CALLER；A3 不搬）
+SellerService,GetSellerStats,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,RegisterPayuni,seller-service,removed: 沒有呼叫方（seller-interface-inventory 標 NO CALLER；A3 不搬）
+SellerService,GetPayuniStatus,seller-service,api: SellerAppService.GetMyPaymentAccount
+SellerService,RetryPayuniRegistration,seller-service,removed: 沒有呼叫方（seller-interface-inventory 標 NO CALLER；A3 不搬）
+SellerService,RefreshPayuniStatus,seller-service,api: SellerAppService.RefreshMyPaymentAccount
+SellerService,UpdateMerchantProfile,seller-service,api: SellerAppService.UpdateMyStore（金流商家資料併入店家資料，PayUni 同步由 seller 模組的 job 負責）
+SellerService,GetSellerPayuniConfig,seller-service,removed: 沒有呼叫方（seller-interface-inventory 標 NO CALLER；A3 不搬）
+SellerService,MatchCertificateHolder,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,CreateSeller,seller-service,api: SellerAppService.ApplyStore
+SellerService,UpdateSeller,seller-service,api: SellerAppService.UpdateMyStore
+SellerService,UpdateSellerSEO,seller-service,removed: 後台的 SEO 欄位不搬（seller CARRYOVER「完成新手引導」列）
+SellerService,UpdateSellerFoodRegistration,seller-service,api: SellerAppService.UpdateMyStore（食品業者登記是店家資料的欄位）
+SellerService,CompleteOnboarding,seller-service,api: SellerAppService.CompleteMyStoreOnboarding
+SellerService,UpdateLogo,seller-service,api: SellerAppService.UpdateMyStore（logo_staged_token）
+SellerService,UpdateCover,seller-service,api: SellerAppService.UpdateMyStore（cover_staged_token）
+SellerService,GetCertificationDraft,seller-service,removed: 舊版認證 API（Deprecated）；草稿讀取併入 SellerAppService.GetMyKYC
+SellerService,SaveCertificationDraft,seller-service,removed: 沒有呼叫方（seller-interface-inventory 標 NO CALLER；A3 不搬）
+SellerService,SubmitCertification,seller-service,removed: 沒有呼叫方（seller-interface-inventory 標 NO CALLER；A3 不搬）
+SellerService,CreateCertificationDraft,seller-service,api: SellerAppService.SaveKYCDraft
+SellerService,SaveCertificationProgress,seller-service,api: SellerAppService.SaveKYCDraft
+SellerService,CancelCertification,seller-service,api: SellerAppService.CancelKYC
+SellerService,SubmitCertificationApplication,seller-service,api: SellerAppService.SubmitKYC
+SellerService,GetCertificationApplication,seller-service,api: SellerAppService.GetMyKYC
+SellerService,LookupBusinessRegistration,seller-service,api: SellerAppService.LookupBusinessRegistration
+SellerService,SuggestAddress,seller-service,"removed: TGOS 地址查詢移除（A3 決定 9a）；gateway 的 /app/address/{suggestions,validate} 與兩支 App、website 的呼叫端隨 11b 刪除"
+SellerService,ValidateAddress,seller-service,"removed: TGOS 地址查詢移除（A3 決定 9a）；gateway 的 /app/address/{suggestions,validate} 與兩支 App、website 的呼叫端隨 11b 刪除"
+SellerService,ApproveCertification,seller-service,api: SellerAdminService.ApproveKYC
+SellerService,RejectCertification,seller-service,api: SellerAdminService.RejectKYC
+SellerService,GetCertificationReviews,seller-service,api: SellerAdminService.GetKYCApplication（審核紀錄併入申請）
+SellerService,ListSellersForAdmin,seller-service,api: SellerAdminService.ListStores
+SellerService,GetSellerStatsForAdmin,seller-service,api: SellerAdminService.GetStoreStats
+SellerService,ListCertificationsForAdmin,seller-service,api: SellerAdminService.ListKYCApplications
+SellerService,GetCertificationApplicationForAdmin,seller-service,api: SellerAdminService.GetKYCApplication
+SellerService,BatchGetSellerMeta,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,ListPublicStoreIDsByCity,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,ListPublicStoresByCity,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,ResolvePrincipals,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,ListStoreIDsByAccount,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,GetSellerShippingProfile,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,RecordStoreVisit,seller-service,removed: 不搬 seller_store_visitors 與它的讀取路由（A3 計畫）
+SellerService,GetStoreVisitors,seller-service,removed: 不搬 seller_store_visitors 與它的讀取路由（A3 計畫）
+SellerService,RecordProductView,seller-service,api: SellerPublicService.RecordProductView
+SellerService,GetProductViewStats,seller-service,api: SellerAppService.GetMyDashboard（儀表板讀 ProductViewsBetween）
 SellerService,GetRecommendedSellers,seller-service,api: discovery.RecommendedSellers（資格門檻＋品質分數＋每 15 分鐘重算，ADR 2026-10-03-recommended-sellers-scoring）；對外在 A3b 步驟 8
-SellerService,DeleteSellerAccount,seller-service,
-SellerService,CreateViolationReport,seller-service,
-SellerService,ListMyViolationReports,seller-service,
-SellerService,CreateFoodSafetyReport,seller-service,
-SellerService,SellerListMyViolations,seller-service,
-SellerService,SellerSubmitAppeal,seller-service,
-SellerService,SellerGetAppeal,seller-service,
-SellerService,GetPublicSellerViolations,seller-service,
-SellerService,AdminListViolationReports,seller-service,
-SellerService,AdminPatchSellerViolationReportStatus,seller-service,
-SellerService,AdminPatchFoodSafetyReportStatus,seller-service,
-SellerService,AdminAcknowledgeFoodSafetyReport,seller-service,
-SellerService,AdminGenerateFDAReport,seller-service,
-SellerService,AdminMarkFDAReported,seller-service,
-SellerService,AdminNotifySeller,seller-service,
-SellerService,AdminCreateViolation,seller-service,
-SellerService,AdminGetViolation,seller-service,
-SellerService,AdminUpdateViolation,seller-service,
-SellerService,AdminRevokeViolation,seller-service,
-SellerService,AdminDecideAppeal,seller-service,
-SellerService,SuspendSellerForAdmin,seller-service,
-SellerService,LiftSellerSuspensionForAdmin,seller-service,
-SellerService,ListSellerSuspensionsForAdmin,seller-service,
-SellerService,GetActiveSellerSuspensionForAdmin,seller-service,
-SellerService,AssignSellerMembershipPlan,seller-service,
-SellerService,GetSellerMembershipPlan,seller-service,
-SellerService,ListSellerMembershipPlans,seller-service,
-SellerService,UpdateSellerMembershipPlan,seller-service,
-SellerService,SearchSellerProspects,seller-service,
-SellerService,CreateSellerProspect,seller-service,
-SellerService,AdminListSellerProspects,seller-service,
-SellerService,AdminGetSellerProspect,seller-service,
-SellerService,AdminUpdateSellerProspect,seller-service,
-SellerService,AdminArchiveSellerProspect,seller-service,
-SellerService,AdminListDuplicateProspects,seller-service,
-SellerService,AdminMergeSellerProspects,seller-service,
-SellerService,AdminConvertSellerProspect,seller-service,
-SellerService,AdminUpdateSellerProspectMedia,seller-service,
-SellerService,AdminListProspectTaxIdMatches,seller-service,
-SellerService,AdminCreateProspectInvite,seller-service,
-SellerService,AdminRevokeProspectInvite,seller-service,
-SellerService,EnsureVendorPortalInvite,seller-service,api: agent.EnsureInvite（只對進行中的 prospect，ADR 2026-10-03-vendor-portal-invite-scoped-access）；notification 經 `internal/legacy/sellerserver` 的 legacy adapter（A3b 步驟 9b）
-SellerService,MarkVendorPortalInviteSecretDelivered,seller-service,api: agent.MarkInviteDelivered（帶寄出的 secret，過時不生效）；notification 經 `internal/legacy/sellerserver` 的 legacy adapter（A3b 步驟 9b），request 加 secret
-SellerService,ExchangeVendorPortalInvite,seller-service,removed: 無舊 gRPC 呼叫者，由單體的 VendorPortalPublicService 提供（agent.ExchangeInvite）；legacy 的實作已刪
-SellerService,ValidateVendorPortalSession,seller-service,removed: 無舊 gRPC 呼叫者，由單體入口直接呼叫 agent.ValidateSession；legacy 的實作已刪
-SellerService,StepUpVendorPortalSession,seller-service,removed: 無舊 gRPC 呼叫者，由單體 VendorPortalInviteeService.VerifySession（Google token 經 identity.VerifyGoogle 驗證）提供；legacy 的實作已刪
-SellerService,PreviewVendorPortalInvite,seller-service,removed: 無舊 gRPC 呼叫者，由單體 VendorPortalPublicService 提供（agent.PreviewInvite）；legacy 的實作已刪
-ShippingService,PrintCvsLabel,shipping-service,
-ShippingService,BatchPrintCvsLabel,shipping-service,
-ShippingService,GenerateHomeLabelPdf,shipping-service,
-ShippingService,BatchGenerateHomeLabelPdf,shipping-service,
-ShippingService,CallTcat,shipping-service,
-ShippingService,ConfirmCvsShipment,shipping-service,
-ShippingService,GetShipmentByOrderNo,shipping-service,
-ShippingService,GetShipmentsByOrderNos,shipping-service,
-ShippingService,BatchGetProviderStatusByOrderIds,shipping-service,
-ShippingService,QueryShipmentStatus,shipping-service,
-ShippingService,GetShipmentTracking,shipping-service,
-ShippingService,GetSellerShipmentTracking,shipping-service,
-ShippingService,OnboardCvsShipping,shipping-service,
-ShippingService,OnboardHomeDeliveryShipping,shipping-service,
-ShippingService,ListShippingOnboardings,shipping-service,
-ShippingService,GetShippingOnboarding,shipping-service,
-ShippingService,ToggleShippingOnboarding,shipping-service,
-ShippingService,ListSellerShippingMethods,shipping-service,
-ShippingService,AddBuyerStorePickup,shipping-service,
-ShippingService,UpdateBuyerStorePickup,shipping-service,
-ShippingService,ListBuyerStorePickups,shipping-service,
-ShippingService,DeleteBuyerStorePickup,shipping-service,
-ShippingService,GetStoreMapParams,shipping-service,
-ShippingService,GetStoreMapRedirectForm,shipping-service,
-ShippingService,DecryptStoreMapResult,shipping-service,
-ShippingService,GetSellerShippingConfig,shipping-service,
-ShippingService,GetShippingFeeConfigs,shipping-service,
-ShippingService,LookupShippingFee,shipping-service,
-ShippingService,CalculateShippingOptions,shipping-service,
-ShippingService,ValidateProductShipping,shipping-service,
-ShippingService,ImportHolidays,shipping-service,
-ShippingService,ImportHolidaysFromContent,shipping-service,
-ShippingService,GetHolidayCoverage,shipping-service,
-ShippingService,ListBusinessDays,shipping-service,
-ShippingService,GetHolidaysInternal,shipping-service,
-ShippingService,CreateReturnCvsShipment,shipping-service,
-ShippingService,CreateReturnHomeShipment,shipping-service,
-ShippingService,GetSellerReturnConfig,shipping-service,
-ShippingService,RetryReturnPrintLabel,shipping-service,
-ShippingService,LookupShipTradeNo,shipping-service,
-ShippingService,ListShipmentsForAdmin,shipping-service,
-ShippingService,GetShipmentForAdmin,shipping-service,
-ShippingService,ListSellerShipmentSettingsForAdmin,shipping-service,
-ShippingService,ListSellerShipmentAnomalies,shipping-service,
-ShippingService,GetSellerShipmentAnomalyStats,shipping-service,
-ShippingService,AcknowledgeShipmentAnomaly,shipping-service,
-ShippingService,IgnoreShipmentAnomaly,shipping-service,
-ShippingService,ListShipmentAnomaliesForAdmin,shipping-service,
-ShippingService,AcknowledgeShipmentAnomalyForAdmin,shipping-service,
-ShippingService,IgnoreShipmentAnomalyForAdmin,shipping-service,
-ShippingService,GetUberQuoteForCheckout,shipping-service,
-ShippingService,ValidateUberQuoteForCheckout,shipping-service,
-ShippingService,ListSellerUberDeliveries,shipping-service,
-ShippingService,GetSellerUberDelivery,shipping-service,
-ShippingService,ListUberDeliveriesForAdmin,shipping-service,
-ShippingService,GetUberDeliveryForAdmin,shipping-service,
-SocialService,GetPostList,social-service,
-SocialService,GetPostDetail,social-service,
-SocialService,CreatePost,social-service,
-SocialService,UpdatePost,social-service,
-SocialService,DeletePost,social-service,
-SocialService,UpdateSellerPostStatus,social-service,
-SocialService,TogglePostLike,social-service,
-SocialService,SharePost,social-service,
-SocialService,ReportPost,social-service,
-SocialService,ListMyPosts,social-service,
-SocialService,AdminListPosts,social-service,
-SocialService,AdminModeratePost,social-service,
-SocialService,SearchHashtags,social-service,
-SocialService,GetTrendingHashtags,social-service,
-SocialService,GetCommentList,social-service,
-SocialService,CreateComment,social-service,
-SocialService,UpdateComment,social-service,
-SocialService,DeleteComment,social-service,
-SocialService,ToggleCommentLike,social-service,
-SocialService,GetSellerForum,social-service,
-SocialService,GetForumReplies,social-service,
-SocialService,CreateForumComment,social-service,
-SocialService,ReplyForumComment,social-service,
-SocialService,UpdateForumComment,social-service,
-SocialService,DeleteForumComment,social-service,
-SocialService,SubmitReport,social-service,
-SocialService,ListMyReports,social-service,
-SocialService,BlockUser,social-service,
-SocialService,UnblockUser,social-service,
-SocialService,ListBlocks,social-service,
-SocialService,AdminListReports,social-service,
-SocialService,AdminGetReport,social-service,
-SocialService,AdminResolveReport,social-service,
-SocialService,AdminReopenReport,social-service,
+SellerService,DeleteSellerAccount,seller-service,api: SellerAppService.CloseMyStore；刪帳由 accountdeletion 呼叫 seller 模組
+SellerService,CreateViolationReport,seller-service,api: SellerReportAppService.CreateReport
+SellerService,ListMyViolationReports,seller-service,api: SellerReportAppService.GetMyReport
+SellerService,CreateFoodSafetyReport,seller-service,api: SellerReportAppService.CreateReport（食安是通報類別）
+SellerService,SellerListMyViolations,seller-service,api: SellerAppService.ListMyMeasures
+SellerService,SellerSubmitAppeal,seller-service,api: SellerAppService.SubmitAppeal
+SellerService,SellerGetAppeal,seller-service,api: SellerAppService.GetMyMeasure（申覆內嵌在措施）
+SellerService,GetPublicSellerViolations,seller-service,removed: 公開違規列表刪除（ADR 2026-10-18-seller-governance-consolidated）
+SellerService,AdminListViolationReports,seller-service,api: SellerGovernanceAdminService.ListReports
+SellerService,AdminPatchSellerViolationReportStatus,seller-service,api: SellerGovernanceAdminService.TriageReport、ResolveReport
+SellerService,AdminPatchFoodSafetyReportStatus,seller-service,api: SellerGovernanceAdminService.TriageReport、ResolveReport
+SellerService,AdminAcknowledgeFoodSafetyReport,seller-service,api: SellerGovernanceAdminService.TriageReport
+SellerService,AdminGenerateFDAReport,seller-service,api: SellerGovernanceAdminService（案件、措施與通報；ADR 2026-10-02-seller-governance-in-monolith）
+SellerService,AdminMarkFDAReported,seller-service,api: SellerGovernanceAdminService（案件、措施與通報；ADR 2026-10-02-seller-governance-in-monolith）
+SellerService,AdminNotifySeller,seller-service,api: SellerGovernanceAdminService（案件、措施與通報；ADR 2026-10-02-seller-governance-in-monolith）
+SellerService,AdminCreateViolation,seller-service,api: SellerGovernanceAdminService.DecideCase
+SellerService,AdminGetViolation,seller-service,api: SellerGovernanceAdminService.GetViolation
+SellerService,AdminUpdateViolation,seller-service,api: SellerGovernanceAdminService.ChangeCaseSeverity
+SellerService,AdminRevokeViolation,seller-service,api: SellerGovernanceAdminService.RevokeMeasure
+SellerService,AdminDecideAppeal,seller-service,api: SellerGovernanceAdminService.DecideAppeal
+SellerService,SuspendSellerForAdmin,seller-service,api: SellerGovernanceAdminService.CreateMeasure（停權是措施）
+SellerService,LiftSellerSuspensionForAdmin,seller-service,api: SellerGovernanceAdminService.RevokeMeasure
+SellerService,ListSellerSuspensionsForAdmin,seller-service,api: SellerGovernanceAdminService.ListMeasures
+SellerService,GetActiveSellerSuspensionForAdmin,seller-service,api: SellerAdminService.GetStore（生效中的措施在店家資料）
+SellerService,AssignSellerMembershipPlan,seller-service,removed: 賣家會員分級方案不搬（A3 決定 7）
+SellerService,GetSellerMembershipPlan,seller-service,removed: 賣家會員分級方案不搬（A3 決定 7）
+SellerService,ListSellerMembershipPlans,seller-service,removed: 賣家會員分級方案不搬（A3 決定 7）
+SellerService,UpdateSellerMembershipPlan,seller-service,removed: 賣家會員分級方案不搬（A3 決定 7）
+SellerService,SearchSellerProspects,seller-service,api: internal/legacy/sellerserver 以 Connect 提供，舊 Java／Go 服務仍呼叫（舊 REST 與 gRPC 隨最後一個呼叫方改寫後退場）
+SellerService,CreateSellerProspect,seller-service,api: SellerProspectAdminService.CreateProspect、PreviewProspect
+SellerService,AdminListSellerProspects,seller-service,api: SellerProspectAdminService.ListProspects
+SellerService,AdminGetSellerProspect,seller-service,api: SellerProspectAdminService.GetProspect
+SellerService,AdminUpdateSellerProspect,seller-service,api: SellerProspectAdminService.UpdateProspect
+SellerService,AdminArchiveSellerProspect,seller-service,api: SellerProspectAdminService.ArchiveProspect、RestoreProspect
+SellerService,AdminListDuplicateProspects,seller-service,api: SellerProspectAdminService.ListProspectDuplicates
+SellerService,AdminMergeSellerProspects,seller-service,api: SellerProspectAdminService.MergeProspects
+SellerService,AdminConvertSellerProspect,seller-service,api: SellerProspectAdminService.ConvertProspect
+SellerService,AdminUpdateSellerProspectMedia,seller-service,api: SellerProspectAdminService.UpdateProspect（logo_upload、cover_upload）
+SellerService,AdminListProspectTaxIdMatches,seller-service,api: SellerProspectAdminService.ListProspectTaxIDMatches
+SellerService,AdminCreateProspectInvite,seller-service,removed: 招商邀請子系統整套刪除（A3 步驟 7c）
+SellerService,AdminRevokeProspectInvite,seller-service,removed: 招商邀請子系統整套刪除（A3 步驟 7c）
+SellerService,EnsureVendorPortalInvite,seller-service,removed: 供應商入口隨 A9-D1 刪除（ADR 2026-11-19-ai-service-monolith-scope、A9-1a）
+SellerService,MarkVendorPortalInviteSecretDelivered,seller-service,removed: 供應商入口隨 A9-D1 刪除（ADR 2026-11-19-ai-service-monolith-scope、A9-1a）
+SellerService,ExchangeVendorPortalInvite,seller-service,removed: 供應商入口隨 A9-D1 刪除（ADR 2026-11-19-ai-service-monolith-scope、A9-1a）
+SellerService,ValidateVendorPortalSession,seller-service,removed: 供應商入口隨 A9-D1 刪除（ADR 2026-11-19-ai-service-monolith-scope、A9-1a）
+SellerService,StepUpVendorPortalSession,seller-service,removed: 供應商入口隨 A9-D1 刪除（ADR 2026-11-19-ai-service-monolith-scope、A9-1a）
+SellerService,PreviewVendorPortalInvite,seller-service,removed: 供應商入口隨 A9-D1 刪除（ADR 2026-11-19-ai-service-monolith-scope、A9-1a）
+ShippingService,PrintCvsLabel,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,BatchPrintCvsLabel,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GenerateHomeLabelPdf,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,BatchGenerateHomeLabelPdf,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,CallTcat,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,ConfirmCvsShipment,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetShipmentByOrderNo,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetShipmentsByOrderNos,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,BatchGetProviderStatusByOrderIds,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,QueryShipmentStatus,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetShipmentTracking,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetSellerShipmentTracking,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,OnboardCvsShipping,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,OnboardHomeDeliveryShipping,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,ListShippingOnboardings,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetShippingOnboarding,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,ToggleShippingOnboarding,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,ListSellerShippingMethods,shipping-service,removed: 運費改由 seller 運費設定（B3 步驟 2）
+ShippingService,AddBuyerStorePickup,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,UpdateBuyerStorePickup,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,ListBuyerStorePickups,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,DeleteBuyerStorePickup,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetStoreMapParams,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetStoreMapRedirectForm,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,DecryptStoreMapResult,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetSellerShippingConfig,shipping-service,removed: 運費改由 seller 運費設定（B3 步驟 2）
+ShippingService,GetShippingFeeConfigs,shipping-service,removed: 運費改由 seller 運費設定（B3 步驟 2）
+ShippingService,LookupShippingFee,shipping-service,removed: 運費改由 seller 運費設定（B3 步驟 2）
+ShippingService,CalculateShippingOptions,shipping-service,removed: 運費改由 seller 運費設定（B3 步驟 2）
+ShippingService,ValidateProductShipping,shipping-service,removed: 運費改由 seller 運費設定（B3 步驟 2）
+ShippingService,ImportHolidays,shipping-service,removed: no callers after holiday ownership moved to internal/platform/bizcalendar (plan B3)
+ShippingService,ImportHolidaysFromContent,shipping-service,removed: no callers after holiday ownership moved to internal/platform/bizcalendar (plan B3)
+ShippingService,GetHolidayCoverage,shipping-service,removed: no callers after holiday ownership moved to internal/platform/bizcalendar (plan B3)
+ShippingService,ListBusinessDays,shipping-service,removed: 營業日曆已移到 internal/platform/bizcalendar（B3），物流端的查詢沒有呼叫者
+ShippingService,GetHolidaysInternal,shipping-service,removed: no callers after holiday ownership moved to internal/platform/bizcalendar (plan B3)
+ShippingService,CreateReturnCvsShipment,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,CreateReturnHomeShipment,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetSellerReturnConfig,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,RetryReturnPrintLabel,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,LookupShipTradeNo,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,ListShipmentsForAdmin,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetShipmentForAdmin,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,ListSellerShipmentSettingsForAdmin,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,ListSellerShipmentAnomalies,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetSellerShipmentAnomalyStats,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,AcknowledgeShipmentAnomaly,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,IgnoreShipmentAnomaly,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,ListShipmentAnomaliesForAdmin,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,AcknowledgeShipmentAnomalyForAdmin,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,IgnoreShipmentAnomalyForAdmin,shipping-service,removed: 物流商退場，賣家自寄（ADR 2026-11-15 修訂 2026-11-24）；出貨記錄由 B8 ordering 重建
+ShippingService,GetUberQuoteForCheckout,shipping-service,removed: Uber 即時配送退場（ADR 2026-11-15 D4）
+ShippingService,ValidateUberQuoteForCheckout,shipping-service,removed: Uber 即時配送退場（ADR 2026-11-15 D4）
+ShippingService,ListSellerUberDeliveries,shipping-service,removed: Uber 即時配送退場（ADR 2026-11-15 D4）
+ShippingService,GetSellerUberDelivery,shipping-service,removed: Uber 即時配送退場（ADR 2026-11-15 D4）
+ShippingService,ListUberDeliveriesForAdmin,shipping-service,removed: Uber 即時配送退場（ADR 2026-11-15 D4）
+ShippingService,GetUberDeliveryForAdmin,shipping-service,removed: Uber 即時配送退場（ADR 2026-11-15 D4）
+SocialService,GetPostList,social-service,http: SocialPublicService.ListPosts（可帶店家篩選）
+SocialService,GetPostDetail,social-service,http: SocialPublicService.GetPost 與 SocialAppService.GetMyPost；代行讀取走 SocialAppService.GetMyPost 帶 X-HK-Operation-Session
+SocialService,CreatePost,social-service,http: SocialAppService.CreatePost；代行走 SocialAppService.CreatePost 帶 X-HK-Operation-Session
+SocialService,UpdatePost,social-service,http: SocialAppService.UpdatePost；代行走 SocialAppService.UpdatePost 帶 X-HK-Operation-Session
+SocialService,DeletePost,social-service,http: SocialAppService.DeletePost
+SocialService,UpdateSellerPostStatus,social-service,http: SocialAppService.PublishPost 與 UnpublishPost（兩個動作能力類別不同）；代行走 SocialAppService.PublishPost 與 UnpublishPost 帶 X-HK-Operation-Session
+SocialService,TogglePostLike,social-service,http: SocialAppService.LikePost 與 UnlikePost（toggle 改成冪等的 set／unset）
+SocialService,SharePost,social-service,http: SocialAppService.SharePost
+SocialService,ReportPost,social-service,removed: 與 SubmitReport 重複，併入 ModerationAppService.SubmitReport（target=POST，interface-inventory #9）
+SocialService,ListMyPosts,social-service,http: SocialAppService.ListMyPosts
+SocialService,AdminListPosts,social-service,http: SocialAdminService.ListPosts
+SocialService,AdminModeratePost,social-service,http: ModerationAdminService.DecideCase；作者是店家時改成 seller 措施「內容下架」，不再直接隱藏貼文（A7-D5′）
+SocialService,SearchHashtags,social-service,http: SocialPublicService.SuggestTags
+SocialService,GetTrendingHashtags,social-service,http: SocialPublicService.SuggestTrendingTags
+SocialService,GetCommentList,social-service,http: SocialPublicService.ListComments
+SocialService,CreateComment,social-service,http: SocialAppService.CreateComment（回覆帶 parent）
+SocialService,UpdateComment,social-service,http: SocialAppService.UpdateComment
+SocialService,DeleteComment,social-service,http: SocialAppService.DeleteComment
+SocialService,ToggleCommentLike,social-service,http: SocialAppService.LikeComment 與 UnlikeComment
+SocialService,GetSellerForum,social-service,http: SocialPublicService.ListForumEntries
+SocialService,GetForumReplies,social-service,http: SocialPublicService.ListForumEntries（parent 篩選）與 GetForumThread
+SocialService,CreateForumComment,social-service,http: SocialAppService.CreateForumEntry
+SocialService,ReplyForumComment,social-service,http: SocialAppService.CreateForumEntry（帶 parent；回覆只限店家，規則在伺服器）
+SocialService,UpdateForumComment,social-service,http: SocialAppService.UpdateForumEntry
+SocialService,DeleteForumComment,social-service,http: SocialAppService.DeleteForumEntry
+SocialService,SubmitReport,social-service,http: ModerationAppService.SubmitReport（對象是店家時建立 seller 通報，A7-D5′）
+SocialService,ListMyReports,social-service,http: ModerationAppService.ListMyReports
+SocialService,BlockUser,social-service,http: BuyerAppService.BlockAuthor 與 BlockStore；賣家端 SellerAppService.BlockBuyer（A7-D2）
+SocialService,UnblockUser,social-service,http: BuyerAppService.UnblockBuyer 與 UnblockStore；賣家端 SellerAppService.UnblockBuyer
+SocialService,ListBlocks,social-service,http: BuyerAppService.ListBlockedBuyers 與 ListBlockedStores；賣家端 SellerAppService.ListBlockedBuyers
+SocialService,AdminListReports,social-service,http: ModerationAdminService.ListCases
+SocialService,AdminGetReport,social-service,http: ModerationAdminService.GetCase
+SocialService,AdminResolveReport,social-service,http: ModerationAdminService.DecideCase（A7-D14 案件只存決定）
+SocialService,AdminReopenReport,social-service,removed: 案件結案後再檢舉開新案，沒有重開（A7-D28 第 3 點）

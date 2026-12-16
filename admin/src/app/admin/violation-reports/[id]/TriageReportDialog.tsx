@@ -26,17 +26,12 @@ import {
 interface TriageReportDialogProps {
 	report: Pick<Report, "id" | "category" | "etag" | "triageTargets">;
 	onClose: () => void;
-	/** 送出分案；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof TriageReportRequestSchema>,
 	) => Promise<void>;
 }
 
-/**
- * 分案：選平台判定類別，通報歸到這家店那個類別的案件（沒有進行中的案件就開一個，要選嚴重度）。
- * 可選的類別與每個類別的去處（加入哪個案件或開新案件）都來自伺服器隨通報給的 triage_targets；送出時把選的去處原樣放進請求，
- * 讀取之後別人動過那個案件，伺服器回版本衝突。
- */
 export default function TriageReportDialog({
 	report,
 	onClose,

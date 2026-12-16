@@ -26,16 +26,12 @@ import {
 interface MoveReportDialogProps {
 	report: Pick<Report, "id" | "etag" | "triageTargets">;
 	onClose: () => void;
-	/** 送出移動；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof MoveReportRequestSchema>,
 	) => Promise<void>;
 }
 
-/**
- * 移到其他案件：改這筆通報的平台判定類別，通報移到這家店那個類別的案件（沒有進行中的案件就開一個，要選嚴重度）。
- * 可選的類別（不含目前的類別）與每個類別的去處都來自伺服器隨通報給的 triage_targets；送出時把選的去處原樣放進請求。
- */
 export default function MoveReportDialog({
 	report,
 	onClose,

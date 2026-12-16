@@ -1,0 +1,108 @@
+syntax = "proto3";
+
+package hawkr.invoice;
+
+option go_package = "github.com/Will413028/hawkr/backend/internal/legacy/gen/invoice";
+option java_multiple_files = true;
+option java_package = "io.github.will413028.hawkr.invoice.grpc";
+option java_outer_classname = "InvoiceProto";
+
+service InvoiceService {
+    rpc ResolveOrderInvoiceModeInternal (ResolveOrderInvoiceModeInternalRequest) returns (ResolveOrderInvoiceModeInternalResponse);
+    rpc ValidateOrderInvoiceInputInternal (ValidateOrderInvoiceInputInternalRequest) returns (ValidateOrderInvoiceInputInternalResponse);
+}
+
+message InvoiceProfileInfo {
+    string profile_id = 1;
+    string carrier_type = 2;
+    string display_value = 3;
+    string buyer_tax_id = 4;
+    string buyer_name = 5;
+    bool is_default = 6;
+    string label = 7;
+    string created_at = 8;
+    string updated_at = 9;
+}
+
+message SellerIntakeLimit {
+    string order_count_used = 1;
+    string order_count_limit = 2;
+    string amount_used = 3;
+    string amount_limit = 4;
+    bool blocked = 5;
+}
+
+message InvoiceAmountBreakdown {
+    string product_amount = 1;
+    string shipping_amount = 2;
+    string discount_amount = 3;
+    string invoice_amount = 4;
+    string tax_category = 5;
+}
+
+message InvoiceDisclosure {
+    bool required = 1;
+    string terms_version = 2;
+    string title = 3;
+    string body = 4;
+}
+
+message InvoiceInputSpec {
+    string profile_id = 1;
+    string carrier_type = 2;
+    string value = 3;
+    string buyer_tax_id = 4;
+    string buyer_name = 5;
+    string email = 6;
+    bool save_as_default = 7;
+}
+
+message ResolveOrderInvoiceModeInternalRequest {
+    string store_id = 1;
+    string buyer_id = 2;
+    string product_amount = 3;
+    string shipping_amount = 4;
+    string discount_amount = 5;
+    string checkout_id = 6;
+}
+
+message ResolveOrderInvoiceModeInternalData {
+    string invoice_mode = 1;
+    string snapshot_version = 2;
+    string preview_expires_at = 3;
+    InvoiceAmountBreakdown amount = 4;
+    InvoiceDisclosure disclosure = 5;
+    InvoiceProfileInfo default_profile = 6;
+    SellerIntakeLimit intake_limit = 7;
+}
+
+message ResolveOrderInvoiceModeInternalResponse {
+    int32 code = 1;
+    string message = 2;
+    ResolveOrderInvoiceModeInternalData data = 3;
+}
+
+message ValidateOrderInvoiceInputInternalRequest {
+    string store_id = 1;
+    string buyer_id = 2;
+    string order_no = 3;
+    InvoiceInputSpec invoice = 4;
+    InvoiceAmountBreakdown amount = 5;
+    string snapshot_version = 6;
+    string idempotency_key = 7;
+}
+
+message ValidateOrderInvoiceInputInternalData {
+    bool valid = 1;
+    string snapshot_json = 2;
+    string resolved_carrier_type = 3;
+    string resolved_display_value = 4;
+    string invoice_mode = 5;
+    SellerIntakeLimit intake_limit = 6;
+}
+
+message ValidateOrderInvoiceInputInternalResponse {
+    int32 code = 1;
+    string message = 2;
+    ValidateOrderInvoiceInputInternalData data = 3;
+}

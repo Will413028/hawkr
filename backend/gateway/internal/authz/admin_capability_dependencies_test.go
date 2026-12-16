@@ -6,15 +6,6 @@ import (
 	"testing"
 )
 
-// 依賴閉包是 #2444 新增的業務規則，而它在 DB **沒有任何落點**：
-// chk_sda_capabilities_closed 的九個 CASE 是去重加總（PG 的 CHECK 不能用子查詢做
-// DISTINCT），不是依賴檢查。⇒ 只勾 products.write 不勾 products.read 的組合，DB 照收，
-// 而畫面上「編輯商品」這個入口會憑空少掉一半功能，零錯誤訊號。
-//
-// 保證因此只有兩層：本檔的 Go 測試，與 scripts/check-delegation-capability-closure.py
-// 的 Go ↔ golden 對拍。兩者都在 repo 內，兩者都必須有鑑別力。
-
-// parseDependencyGolden 讀 golden 檔並解析成 (capability, deps) 的有序清單。
 func parseDependencyGolden(t *testing.T) [][2]string {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/admin_capability_dependencies.golden")
@@ -36,8 +27,6 @@ func parseDependencyGolden(t *testing.T) [][2]string {
 	return out
 }
 
-// golden 與 Go 表逐行等值且順序一致。順序也比對的理由與九值那份相同：golden 是給人讀
-// 的副本，順序漂掉之後逐行比對就退化成集合比對，少一層保護。
 func TestAdminCapabilityDependenciesMatchGolden(t *testing.T) {
 	golden := parseDependencyGolden(t)
 	if len(golden) != len(AllAdminCapabilities) {
@@ -58,9 +47,6 @@ func TestAdminCapabilityDependenciesMatchGolden(t *testing.T) {
 	}
 }
 
-// 每一個 capability 都必須在兩張表內各有一筆。少了依賴那筆＝新增能力時沒有人被迫回答
-// 「它依賴什麼」；少了風險那筆＝勾選介面對它不顯示任何危險提示，而 orders.read 這種
-// 「唯讀但高風險」的項正是靠這個等級被看見的。
 func TestAdminCapabilityTablesCoverEveryCapability(t *testing.T) {
 	validRisks := map[string]struct{}{
 		AdminCapRiskLow: {}, AdminCapRiskMedium: {}, AdminCapRiskHigh: {},
@@ -80,8 +66,6 @@ func TestAdminCapabilityTablesCoverEveryCapability(t *testing.T) {
 	if len(adminCapabilityRisks) != len(AllAdminCapabilities) {
 		t.Errorf("風險表有 %d 條、capability 有 %d 個", len(adminCapabilityRisks), len(AllAdminCapabilities))
 	}
-	// 依賴項本身必須是九值之一，且不得自我依賴——自我依賴會讓閉包展開對它恆為
-	// 「缺自己」，任何含它的組合都送不出去。
 	for cap, deps := range adminCapabilityDependencies {
 		for _, d := range deps {
 			if !IsKnownAdmin(d) {
@@ -94,8 +78,6 @@ func TestAdminCapabilityTablesCoverEveryCapability(t *testing.T) {
 	}
 }
 
-// AdminCapabilityDependsOn 回傳副本：呼叫端拿去 append／排序都不得動到表本身。
-// 共用底層陣列的症狀是「某次請求之後，某個能力的依賴清單永久多了一項」。
 func TestAdminCapabilityDependsOnReturnsCopy(t *testing.T) {
 	got := AdminCapabilityDependsOn(AdminCapProductsPublish)
 	if len(got) != 2 {
@@ -105,14 +87,11 @@ func TestAdminCapabilityDependsOnReturnsCopy(t *testing.T) {
 	if again := AdminCapabilityDependsOn(AdminCapProductsPublish); again[0] != AdminCapProductsRead {
 		t.Fatalf("回傳值與表共用底層陣列，被呼叫端改壞了：%v", again)
 	}
-	// 無依賴者回空 slice 而不是 nil：呼叫端會序列化成 JSON 陣列，nil 變成 null 之後
-	// 前端對 dependsOn 做 .length 就炸。
 	if deps := AdminCapabilityDependsOn(AdminCapOrdersRead); deps == nil {
 		t.Fatal("無依賴的能力必須回空 slice，不得回 nil")
 	}
 }
 
-// R4／R5：閉包不齊時必須指名缺了什麼，而且是**全部**缺的，不是第一個。
 func TestMissingAdminCapabilityDependencies(t *testing.T) {
 	cases := []struct {
 		name string
@@ -162,8 +141,6 @@ func TestMissingAdminCapabilityDependencies(t *testing.T) {
 	}
 }
 
-// 閉包展開必須是遞移的：日後若有人把 publish 的依賴改成只寫 write（讓 read 由 write
-// 遞移而來），這支仍必須回報缺 read 與 write 兩項。直接讀表的實作會只回報 write。
 func TestMissingAdminCapabilityDependenciesIsTransitive(t *testing.T) {
 	original := adminCapabilityDependencies[AdminCapProductsPublish]
 	adminCapabilityDependencies[AdminCapProductsPublish] = []AdminCapability{AdminCapProductsWrite}

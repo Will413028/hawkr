@@ -1,19 +1,5 @@
 "use client";
 
-/**
- * 商城列表 Layout（client）— 把 SSR 派生資料與 client 互動分離。
- *
- * 設計目的：消除「server 商城列表」與「seller 預覽商城列表」雙份維護
- * 的問題。所有 sidebar / sort row 的 JSX 全部聚於此；caller 把 SSR 已
- * 算好的 chips / link maps / hidden field 值傳進來即可，本 layout 不
- * 再讀 searchParams。
- *
- * 預覽模式（previewMode=true）下：
- *   - 價格範圍 form 仍 action="/market/products"（與 sidebar 其餘 link 行為一致：
- *     點 chip / 認證 / hashtag 會跳到正式商城）
- *   - 不影響 MarketClientShell（tabs tap 抑制由 caller 傳 previewMode 進 Shell）
- */
-
 import * as React from "react";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
@@ -41,7 +27,6 @@ export interface MarketProductsListLayoutProps {
 	categories: CategoryNode[];
 	sellerStories: StoryItem[];
 
-	// 當前篩選狀態（hidden field 與 active 標記用）
 	currentCategories: string[];
 	currentPriceMin: string;
 	currentPriceMax: string;
@@ -52,24 +37,15 @@ export interface MarketProductsListLayoutProps {
 	fetchParams?: MarketFetchParams;
 	pageSize?: number;
 
-	// SSR 已展開的 chips / link maps
 	appliedChips: AppliedChip[];
 	clearAllHref: string;
 	sortLinks: Array<{ value: string; label: string; href: string }>;
 	hashtagLinks: SidebarHashtagLink[];
 
-	/**
-	 * The live route passes serialisable product props so this client boundary
-	 * owns the grid element. Passing a Server Component as a node slot here can
-	 * allocate a second postponed Fizz segment with the root navbar's id after a
-	 * Cache Components postpone (historical; cacheComponents is off now). Seller
-	 * preview remains fully client-owned and may
-	 * keep supplying its existing node.
-	 */
 	products?: MarketProductItem[];
 	initialDone?: boolean;
-	/** Whether `products` are the authoritative page-1 for `fetchParams`
-	 * (canonical/default), forwarded to the grid's query seed. Defaults to true. */
+	initialNextPageToken?: string;
+
 	seedInitialData?: boolean;
 	hasActiveFilters?: boolean;
 	productGrid?: React.ReactNode;
@@ -95,6 +71,7 @@ export default function MarketProductsListLayout({
 	hashtagLinks,
 	products,
 	initialDone,
+	initialNextPageToken,
 	seedInitialData = true,
 	hasActiveFilters = false,
 	productGrid,
@@ -153,6 +130,7 @@ export default function MarketProductsListLayout({
 				fetchParams={fetchParams}
 				pageSize={pageSize}
 				initialDone={initialDone}
+				initialNextPageToken={initialNextPageToken}
 				seedInitialData={seedInitialData}
 			/>
 		) : null);

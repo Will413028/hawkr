@@ -18,11 +18,6 @@ const UTM_QUERY_KEYS = new Set([
 	"utm_term",
 ]);
 
-/**
- * Manual campaign values are public URL input, so only reviewed categorical
- * tokens are retained. Google Ads campaign detail uses auto-tagging instead of
- * accepting arbitrary names, terms or content strings here.
- */
 const SAFE_UTM_VALUES: Readonly<Record<string, ReadonlySet<string>>> = {
 	utm_campaign: new Set([
 		"2609_hk",
@@ -68,10 +63,6 @@ const SAFE_CLICK_ID_VALUE =
 const SAFE_GAD_SOURCE_VALUE = /^[1-9]$/;
 const MAX_ATTRIBUTION_QUERY_LENGTH = 1024;
 
-/**
- * Exact app routes that cannot contain user-controlled path segments.
- * New routes deliberately fail closed to `/:unknown` until reviewed here.
- */
 const STATIC_ANALYTICS_ROUTES = new Set([
 	"/",
 	"/about",
@@ -79,6 +70,7 @@ const STATIC_ANALYTICS_ROUTES = new Set([
 	"/account/addresses",
 	"/account/addresses/new",
 	"/account/after-sales",
+	"/account/blocked",
 	"/account/coupons",
 	"/account/favorites",
 	"/account/help",
@@ -88,6 +80,7 @@ const STATIC_ANALYTICS_ROUTES = new Set([
 	"/account/orders",
 	"/account/profile",
 	"/account/recent",
+	"/account/reports",
 	"/account/reviews",
 	"/account/settings",
 	"/account/wallet",
@@ -95,8 +88,6 @@ const STATIC_ANALYTICS_ROUTES = new Set([
 	"/adm/unavailable",
 	"/cart",
 	"/checkout",
-	"/checkout/fail",
-	"/checkout/submitted",
 	"/checkout/success",
 	"/contact",
 	"/faq",
@@ -110,7 +101,6 @@ const STATIC_ANALYTICS_ROUTES = new Set([
 	"/search",
 	"/seller",
 	"/seller-center",
-	"/seller-center/ai",
 	"/seller-center/coupons",
 	"/seller-center/coupons/new",
 	"/seller-center/customers",
@@ -118,7 +108,6 @@ const STATIC_ANALYTICS_ROUTES = new Set([
 	"/seller-center/inventory",
 	"/seller-center/me",
 	"/seller-center/me/certifications",
-	"/seller-center/me/shipping",
 	"/seller-center/messages",
 	"/seller-center/notifications",
 	"/seller-center/notifications/preferences",
@@ -126,10 +115,11 @@ const STATIC_ANALYTICS_ROUTES = new Set([
 	"/seller-center/posts",
 	"/seller-center/posts/new",
 	"/seller-center/preview",
+	"/seller-center/preview/messages",
+	"/seller-center/preview/posts",
+	"/seller-center/preview/reviews",
 	"/seller-center/products",
-	"/seller-center/products/import",
 	"/seller-center/products/new",
-	"/seller-center/shipments/anomalies",
 	"/seller-center/suspended",
 	"/seller-center/wallet",
 	"/seller-guide",
@@ -163,26 +153,6 @@ const DYNAMIC_ROUTE_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
 		"/adm/:storeId/:area",
 	],
 	[
-		/^\/seller-center\/products\/import\/[^/]+\/items\/[^/]+(?:\/.*)?$/,
-		"/seller-center/products/import/:jobId/items/:itemId",
-	],
-	[
-		/^\/seller-product-import-preview\/[^/]+\/items\/[^/]+(?:\/.*)?$/,
-		"/seller-product-import-preview/:jobId/items/:itemId",
-	],
-	[
-		/^\/sellers\/[^/]+\/products\/[^/]+(?:\/.*)?$/,
-		"/sellers/:sellerId/products/:productId",
-	],
-	[
-		/^\/seller-center\/products\/import\/[^/]+(?:\/.*)?$/,
-		"/seller-center/products/import/:jobId",
-	],
-	[
-		/^\/seller-product-import-preview\/[^/]+(?:\/.*)?$/,
-		"/seller-product-import-preview/:jobId",
-	],
-	[
 		/^\/seller-center\/coupons\/[^/]+(?:\/.*)?$/,
 		"/seller-center/coupons/:couponId",
 	],
@@ -206,10 +176,6 @@ const DYNAMIC_ROUTE_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
 	],
 	[/^\/seller\/measures\/[^/]+$/, "/seller/measures/:measureId"],
 	[
-		/^\/seller-center\/preview\/[^/]+(?:\/.*)?$/,
-		"/seller-center/preview/:sellerId",
-	],
-	[
 		/^\/seller-center\/products\/[^/]+(?:\/.*)?$/,
 		"/seller-center/products/:productId",
 	],
@@ -217,6 +183,7 @@ const DYNAMIC_ROUTE_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/^\/account\/after-sales\/[^/]+(?:\/.*)?$/, "/account/after-sales/:caseNo"],
 	[/^\/account\/messages\/[^/]+(?:\/.*)?$/, "/account/messages/:targetId"],
 	[/^\/account\/orders\/[^/]+(?:\/.*)?$/, "/account/orders/:orderNo"],
+	[/^\/account\/reports\/[^/]+(?:\/.*)?$/, "/account/reports/:id"],
 	[/^\/account\/wallet\/[^/]+(?:\/.*)?$/, "/account/wallet/:sellerId"],
 	[/^\/orders\/[^/]+(?:\/.*)?$/, "/orders/:orderNo"],
 	[/^\/products\/[^/]+(?:\/.*)?$/, "/products/:productId"],
@@ -233,7 +200,7 @@ export function isAssistantAnalyticsRoute(rawPathname: string): boolean {
 
 export interface PageViewLocationInput {
 	pathname: string;
-	/** URLSearchParams.toString() output, without the leading question mark. */
+
 	query: string;
 	origin: string;
 }
@@ -251,9 +218,6 @@ function safeAttributionQuery(query: string): string {
 		if (!isUtm && !CLICK_ATTRIBUTION_QUERY_KEYS.has(key)) {
 			continue;
 		}
-		// Campaign values are user-controlled URL input. Manual UTM values must match
-		// a reviewed categorical allowlist; click IDs must match a provider-shaped
-		// grammar. Property-level email/query redaction remains a second defence.
 		if (!value || value.length > 256) continue;
 		if (EMAIL_LIKE_VALUE.test(value)) continue;
 		let safeValue = value;
@@ -288,11 +252,6 @@ function safeRoutePattern(pathname: string): string | null {
 	return null;
 }
 
-/**
- * Collapse route segments that may contain account or business identifiers. The routes are
- * classified on the locale-free path, and the page's language prefix is kept on the result
- * (`/en/products/:productId`), so reports can still split by language.
- */
 export function privacySafeRoutePathname(rawPathname: string): string {
 	const { prefix, pathname } = splitLocale(rawPathname);
 	const safe = privacySafeAppPathname(pathname);
@@ -309,8 +268,6 @@ function privacySafeAppPathname(pathname: string): string {
 		) {
 			return normalizedPathname;
 		}
-		// Only exact static paths are public. Collapse the complete remainder so a
-		// future nested route cannot accidentally expose a second identifier.
 		return `${ASSISTANT_ROUTE_ROOT}/:conversationId`;
 	}
 	if (STATIC_ANALYTICS_ROUTES.has(normalizedPathname))
@@ -318,7 +275,6 @@ function privacySafeAppPathname(pathname: string): string {
 	return safeRoutePattern(normalizedPathname) ?? "/:unknown";
 }
 
-/** Prevent identifiers embedded in dynamic-page titles from reaching GA. */
 export function privacySafePageTitle(title: string, pathname: string): string {
 	const safePathname = privacySafeRoutePathname(pathname);
 	if (
@@ -331,13 +287,6 @@ export function privacySafePageTitle(title: string, pathname: string): string {
 	return title.slice(0, 300);
 }
 
-/**
- * GA page-view location for every route.
- *
- * Only campaign-attribution query keys are retained. Account, checkout,
- * procurement, coupon and invitation parameters therefore cannot reach GA4,
- * and dynamic identifiers in known product routes are collapsed to templates.
- */
 export function privacySafePageViewLocation({
 	pathname,
 	query,
@@ -353,11 +302,6 @@ export function privacySafePageViewLocation({
 	};
 }
 
-/**
- * Referrers can carry the same sensitive query values as the current URL.
- * Same-origin referrers keep a templated path; cross-origin referrers keep only
- * their origin because an external path is outside our privacy contract.
- */
 export function privacySafePageReferrer(
 	referrer: string,
 	currentOrigin: string,
@@ -377,7 +321,6 @@ export function privacySafePageReferrer(
 	}
 }
 
-/** One normalized URL produces at most one page_view per component lifetime. */
 export function shouldTrackPageView(
 	lastPageLocation: string | null,
 	nextPageLocation: string,

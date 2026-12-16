@@ -2,10 +2,6 @@ import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import test from "node:test";
 
-/**
- * 措施收件匣與詳情頁的接線（讀原始碼的結構性不變式；行為由 measure-inbox／measure-actions／measure-dialogs 測試覆蓋）。
- */
-
 const LIST = "src/app/admin/measures/page.tsx";
 const DETAIL = "src/app/admin/measures/[id]/page.tsx";
 const exists = (path: string) =>
@@ -99,6 +95,7 @@ test("商家詳情的措施卡連到 /admin/measures/[id]，歷史顯示全部�
 	);
 	assert.match(history, /href=\{`\/admin\/measures\/\$\{m\.id\}`\}/u);
 	assert.match(history, /m\.requests\.map\(requestStateText\)/u);
+	assert.match(history, /measureActorText\(m\.revokedBy, "table"\)/u);
 	assert.doesNotMatch(history, /MeasureRequestKind\.APPEAL/u);
 });
 

@@ -9,26 +9,16 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ProcurementSlots } from "@/lib/api/openapi-types";
+import type {
+	ProcurementSlots,
+	PublishedRfqPublication,
+} from "@/features/procurement-assistant/types";
 import type { BuyerQuoteAcceptanceResponse } from "../buyer-quote-contract";
 import QuoteBatchSummary from "../QuoteBatchSummary";
-import {
-	type PublicationResultView,
-	publicationResultDataSchema,
-} from "../runtime-snapshot-contract";
 import type { RfqDealTruthCounts } from "../useRfqRuntimeSnapshot";
-
-/**
- * 稿 R-02 三區版面（issue #2538 A8 後半）。
- *
- * 這支測試的重心是**空狀態不得被藏起來或美化**：第三張卡是 v6.0 §V.11.4
- * 「Delivery truth」的視覺落地，沒有回價就得誠實顯示 0 筆、成交價格尚未成立、
- * 訂單尚未建立。順帶鎖住 D3：`CREATING_ORDER` 不得被寫成已成交或已下單。
- */
 
 afterEach(cleanup);
 
-/** 稿 R-02 ①的需求來源。legacy `QuoteBatch` 已從這個面板下架。 */
 const slots: ProcurementSlots = {
 	item: "蘋果",
 	quantity: 100,
@@ -41,21 +31,16 @@ function publicationWith(
 	counts: Partial<{
 		recipientCount: number;
 		queuedCount: number;
-		notSentCount: number;
 	}> = {},
-): PublicationResultView {
+): PublishedRfqPublication {
 	return {
-		artifactVersion: "3",
+		publicationId: "1234567890123456788",
+		version: "3",
 		publishedAt: "2026-08-20T12:36:00Z",
-		data: publicationResultDataSchema.parse({
-			publicationId: "1234567890123456788",
-			version: "1",
-			sellerFacingPayloadHash: "b".repeat(64),
-			recipientCount: 0,
-			queuedCount: 0,
-			notSentCount: 0,
-			...counts,
-		}),
+		recipientCount: 0,
+		queuedCount: 0,
+		sellerFacingHash: "b".repeat(64),
+		...counts,
 	};
 }
 
@@ -109,7 +94,6 @@ function mount(overrides: Partial<Props> = {}) {
 	};
 }
 
-/** 讀「目前交易真相」的某一列（dt 與 dd 同在一個 row 容器裡）。 */
 function truthValue(label: string): string {
 	const term = screen.getByText(label);
 	const row = term.parentElement as HTMLElement;
@@ -139,8 +123,6 @@ describe("① 詢價快照", () => {
 		expect(screen.queryByText("買家尚未指定")).toBeNull();
 	});
 
-	// budgetPerUnit 是買家私有預算（v6.0 §V.7 不得等同 buyerRequestedRange），
-	// 沒有伺服器給的希望詢價區間時整列不顯示，不得拿任何東西頂替。
 	it("沒有希望詢價區間就不顯示那一列，也不拿買家預算頂替", () => {
 		mount({ slots: { ...slots, budgetPerUnit: 70 } });
 		expect(screen.queryByText("希望詢價")).toBeNull();
@@ -150,8 +132,6 @@ describe("① 詢價快照", () => {
 	it("伺服器給了區間才顯示", () => {
 		mount({
 			buyerRequestedRange: {
-				currency: "TWD",
-				priceComponent: "GOODS_ONLY",
 				lowerBoundAmount: "58",
 				upperBoundAmount: "70",
 				basisQuantity: "1",
@@ -201,8 +181,6 @@ describe("① 詢價快照", () => {
 		expect(item.textContent).toContain("蘋果");
 	});
 
-	// 回覆期限的買家側來源隨 legacy quoteDeadline 一起下架；deliveryDate 是
-	// 交期不是回覆期限，不得拿它頂替。
 	it("沒有「截止」那一列，也不拿交期頂替", () => {
 		mount();
 		expect(screen.queryByText("截止")).toBeNull();
@@ -372,12 +350,6 @@ describe("CTA", () => {
 	});
 });
 
-/**
- * legacy `QuoteBatch` 下架後這一區塊改吃 publication 的三個 count。
- *
- * ⛔ 三個 count 是發布當下的意圖分布，不是投遞結果（後端刻意不放
- * `sentCount`），所以 `queuedCount` 不得被講成「已送出」。
- */
 describe("這次發布的收件人", () => {
 	function factValue(label: string): string {
 		const term = screen.getByText(label);
@@ -397,7 +369,6 @@ describe("這次發布的收件人", () => {
 			publication: publicationWith({
 				recipientCount: 5,
 				queuedCount: 4,
-				notSentCount: 1,
 			}),
 		});
 		expect(factValue("收件人")).toBe("5");
@@ -410,8 +381,6 @@ describe("這次發布的收件人", () => {
 			publication: publicationWith({ recipientCount: 5, queuedCount: 4 }),
 		});
 		const panel = screen.getByTestId("quote-batch-summary");
-		// 「已送達」只准出現在既有那句否定式界線句（「不代表通知或聯絡已送達」）
-		// 裡，所以這裡擋的是肯定式的說法。
 		expect(panel.textContent).not.toMatch(/已送出|已寄送|已通知/);
 		expect(
 			screen.getByText("這三個數字是發布當下的收件人分布，不是投遞結果。"),
@@ -426,11 +395,6 @@ describe("這次發布的收件人", () => {
 	});
 });
 
-/**
- * ⛔ 撤回入口已從這個面板移除：背後的 `quote-batches/{id}/withdraw` 是 doc 64
- * §7 明列退場的 legacy 端點，publication 側沒有對應的撤回。這一則擋的是「順手
- * 補一顆停用的按鈕」——那等於宣稱功能還在。
- */
 describe("撤回入口", () => {
 	it("面板上沒有任何撤回動作", () => {
 		mount();

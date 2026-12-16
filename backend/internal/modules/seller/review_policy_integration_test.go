@@ -7,22 +7,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-// 審閱政策（step10e-3d-design.md E10、§3.1）：每種待辦一支 seller.review_<種類>(at)，成員、開始與期限只寫在 SQL。
-// 這個檔的測試：逐種的表格（成員集合、開始、期限、邊界 ±1µs）、成員 ⇔ Go 判定式的資料集、依 ID 批次讀的計畫。
-
-// reviewKinds 是函式的種類與 SQL 函式名（設計 §1.3 的種類加 step10e-5a 的 PAYUNI_BIND_RETRY）。
 var reviewKinds = []struct{ kind, fn string }{
 	{"REPORT_TRIAGE", "review_report_triage"},
 	{"CASE_DECISION", "review_case_decision"},
@@ -33,27 +28,26 @@ var reviewKinds = []struct{ kind, fn string }{
 	{"MEASURE_LIFT_REQUEST", "review_measure_lift_request"},
 	{"MEASURE_REVIEW", "review_measure_review"},
 	{"KYC_APPLICATION", "review_kyc_application"},
-	{"PAYUNI_BIND_RETRY", "review_payuni_bind_retry"},
+	{"SHARED_BANK_ACCOUNT", "review_shared_bank_account"},
+	{"CONTENT_MATCH", "review_content_match"},
 }
 
-// reviewRow 是函式的一列（seller.review_item 的欄位）。
 type reviewRow struct {
-	Kind, ItemID                         string
-	ReportID, CaseID, InquiryID, OrderID *uuid.UUID
-	Position                             *int16
-	AccountID                            *int64
-	MeasureID, RequestID, KYCID          *uuid.UUID
-	StoreID                              *int64
-	StoreName                            *string
-	Start, Due                           *time.Time
+	Kind, ItemID                               string
+	ReportID, CaseID, InquiryID, OrderID       *uuid.UUID
+	Position                                   *int16
+	AccountID                                  *int64
+	MeasureID, RequestID, KYCID, MatchReviewID *uuid.UUID
+	StoreID                                    *int64
+	StoreName                                  *string
+	Start, Due                                 *time.Time
 }
 
-// reviewOf 以 at 呼叫一支審閱政策函式，依 item_id 排序。
 func (f *fixture) reviewOf(t *testing.T, fn string, at time.Time) []reviewRow {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := f.db.Conn(ctx).Query(ctx, `SELECT kind, item_id, report_id, case_id, inquiry_id, authority_order_id, target_position, account_id,
-		measure_id, request_id, kyc_application_id, store_id, store_name, start_at, due_at
+		measure_id, request_id, kyc_application_id, match_review_id, store_id, store_name, start_at, due_at
 		FROM seller.`+fn+`($1::timestamptz) ORDER BY item_id COLLATE "C"`, at)
 	must(t, err)
 	defer rows.Close()
@@ -61,20 +55,18 @@ func (f *fixture) reviewOf(t *testing.T, fn string, at time.Time) []reviewRow {
 	for rows.Next() {
 		var r reviewRow
 		must(t, rows.Scan(&r.Kind, &r.ItemID, &r.ReportID, &r.CaseID, &r.InquiryID, &r.OrderID, &r.Position, &r.AccountID,
-			&r.MeasureID, &r.RequestID, &r.KYCID, &r.StoreID, &r.StoreName, &r.Start, &r.Due))
+			&r.MeasureID, &r.RequestID, &r.KYCID, &r.MatchReviewID, &r.StoreID, &r.StoreName, &r.Start, &r.Due))
 		out = append(out, r)
 	}
 	must(t, rows.Err())
 	return out
 }
 
-// span 是一件待辦預期的開始與期限；store 是預期的店家（0 是沒有單一店家）。
 type span struct {
 	start, due time.Time
 	store      int64
 }
 
-// reviewSet 是函式在 at 的結果：item_id → 一列。
 func (f *fixture) reviewSet(t *testing.T, fn string, at time.Time) map[string]reviewRow {
 	t.Helper()
 	out := map[string]reviewRow{}
@@ -98,7 +90,6 @@ func (f *fixture) storeNameOf(t *testing.T, storeID int64) string {
 	return *name
 }
 
-// wantReview 比較函式在 at 的結果與預期：成員集合相等，每一列的種類、店家、開始與期限等於預期（時間精確到 µs，不用容差）。
 func (f *fixture) wantReview(t *testing.T, kind, fn string, at time.Time, want map[string]span) {
 	t.Helper()
 	got := f.reviewSet(t, fn, at)
@@ -140,40 +131,25 @@ func fmtTime(t *time.Time) string {
 	return t.Format(time.RFC3339Nano)
 }
 
-// taiwanID 產生格式與檢查碼都正確的身分證號（A + 性別碼 1 + 7 位序號 + 檢查碼；不是真實的人）。
-func taiwanID(serial int) string {
-	body := fmt.Sprintf("1%07d", serial)
-	sum := 1 // 'A' = 10：十位數 1 權重 1、個位數 0 權重 9
-	for i, c := range body {
-		sum += int(c-'0') * (8 - i)
-	}
-	return "A" + body + fmt.Sprint((10-sum%10)%10)
-}
-
-// submitKYCFor 為帳號建立並送出一份個人賣家的申請（身分證號與銀行帳號各用序號換一個），回傳送出的申請。
-func (f *fixture) submitKYCFor(t *testing.T, accountID int64, serial int) KYCApplication {
+func (f *fixture) submitKYCFor(t *testing.T, accountID int64) KYCApplication {
 	t.Helper()
-	d := f.savedDraft(t, kycDraft(accountID, taiwanID(serial), fmt.Sprintf("0123456789%02d", serial%100)))
+	d := f.savedDraft(t, kycDraft(accountID))
 	a, err := f.module.SubmitKYC(context.Background(), SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: d.Version})
 	must(t, err)
 	return a
 }
 
-// tick 讓時鐘前進 d（模組用同一個時鐘，之後建立的列從這一刻起算）。
 func (f *fixture) tick(d time.Duration) time.Time {
 	f.now = f.now.Add(d)
 	return f.now
 }
 
-// reviewWorld 是每一種待辦的成員，加上每一種「差一點不是」的反例。want 是世界建完的那一刻（at）函式預期的結果：種類 → item_id → 開始、期限與店家；
-// 預期的時間都是建立當下的時鐘加上設計 §1.3 的時長（字面值寫在這裡，不從 SQL 或 Go 常數讀，所以任一分支的時長改掉測試會失敗）。
 type reviewWorld struct {
 	f    *fixture
 	at   time.Time
 	want map[string]map[string]span
 
-	// 邊界與判定式比對用的對象。
-	openInquiry     uuid.UUID // 還沒結束、due_at 在 at 之後的詢問
+	openInquiry     uuid.UUID
 	openInquiryDue  time.Time
 	openInquiryCase uuid.UUID
 	withheld        struct {
@@ -182,17 +158,13 @@ type reviewWorld struct {
 		recheck  time.Time
 		store    int64
 	}
-	risks            []riskMember // 全部的 RISK 措施（複審用）
-	reviewSoon       riskMember   // 複審已進入的 RISK 措施（review_by 在建立後 20 小時，at 時還沒到）
-	reviewLater      riskMember   // 複審還沒進入的 RISK 措施（review_by 在建立後 60 小時，at 時進入時間還沒到）
+	risks            []riskMember
+	reviewSoon       riskMember
+	reviewLater      riskMember
 	appealID, liftID uuid.UUID
 	appealMeasure    uuid.UUID
 	liftMeasure      uuid.UUID
-	mootMeasure      uuid.UUID // 解除請求還是 PENDING、措施已結束
-
-	bindRetry           uuid.UUID // 綁定重試用完的待辦對象（申請 ID）
-	bindRetryStore      int64
-	bindRetryDraftStore int64 // 綁定重試用完、申請被改回草稿的店家：不是待辦
+	mootMeasure      uuid.UUID
 }
 
 type riskMember struct {
@@ -216,7 +188,6 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 		day  = 24 * time.Hour
 	)
 
-	// 待分案：食安 4 小時、其他類別 72 小時；已分案與已有結果的不是。
 	_, sR := f.open(t)
 	ra := f.reportBy(t, sR.StoreID, policy.Fraud)
 	add("REPORT_TRIAGE", ra.ID.String(), sR.StoreID, f.now, f.now.Add(72*hour))
@@ -226,7 +197,6 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	f.tick(hour)
 	f.mustResolve(t, f.reportBy(t, sR.StoreID, policy.Fraud).ID, OutcomeNoViolation)
 
-	// 待決定：每個嚴重度都有期限（逐一取自 SeverityValues，新增嚴重度而 SQL 的 CASE 沒有對應時，期限是 NULL 或這裡查不到時長，測試失敗）；已結案的不是。
 	_, sK := f.open(t)
 	severityDue := map[Severity]time.Duration{
 		SeverityCritical: 24 * hour, SeverityHigh: 72 * hour, SeverityMedium: 7 * day, SeverityLow: 14 * day,
@@ -251,7 +221,6 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	_, err := f.decide(t, closed.ID, DecisionNoAction, "")
 	must(t, err)
 
-	// 詢問：沒結束的案件不在待決定；回覆後的開始是「收到」的時間（不是記下的時間），管理員撤回後的開始是撤回時間。
 	_, sQ := f.open(t)
 	f.tick(hour)
 	open, _ := f.newCase(t, sQ.StoreID, policy.ProhibitedGoods, SeverityHigh, 1)
@@ -273,7 +242,6 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	must(t, err)
 	add("CASE_DECISION", withdrawn.ID.String(), sQ.StoreID, f.now, f.now.Add(7*day))
 
-	// 主管機關來函：沒完成也沒撤銷的；暫不告知的對象在確認日期（台北）到了之後進入，已告知與由措施告知的不是。
 	accountA, sA := f.open(t)
 	accountB, _ := f.open(t)
 	accountC, _ := f.open(t)
@@ -296,7 +264,6 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	must(t, err)
 	w.withheld.order, w.withheld.position, w.withheld.recheck, w.withheld.store = done.ID, 0, recheck, sA.StoreID
 
-	// 申覆與解除請求：待處理的；解除請求還要措施在生效中（措施已結束的不是，儲存的請求仍是 PENDING）。
 	f.tick(hour)
 	appealAccount, sAppeal, appealMeasure := f.appealable(t)
 	appealed := f.appeal(t, appealAccount, appealMeasure, "不成立")
@@ -310,7 +277,6 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	w.liftMeasure, w.liftID = liftMeasure.ID, lifted.Pending().ID
 	add("MEASURE_LIFT_REQUEST", w.liftID.String(), sLift.StoreID, f.now, f.now.Add(7*day))
 	f.tick(hour)
-	// 固定期間的 RISK 停權在世界建完之前到期：儲存的請求仍是 PENDING，但措施已不在生效中，推導為 CLOSED，不是待辦。
 	mootAccount, sMoot := f.open(t)
 	mootEnds := f.now.Add(2 * hour)
 	mootMeasure := f.riskMeasure(t, sMoot.StoreID, &mootEnds)
@@ -318,7 +284,6 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	must(t, err)
 	w.mootMeasure = mootMeasure.ID
 
-	// 複審：RISK、生效中、review_by 前 24 小時進入。建立後 20 小時到期的已進入，60 小時到期的（建立後 36 小時才進入）還沒；已結束的不是。
 	reviewRisk := func(in time.Duration) riskMember {
 		_, s := f.open(t)
 		review := f.now.Add(in)
@@ -334,54 +299,36 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	w.reviewSoon, w.reviewLater = reviewRisk(20*hour), reviewRisk(60*hour)
 	add("MEASURE_REVIEW", w.reviewSoon.id.String(), w.reviewSoon.store, w.reviewSoon.reviewBy.Add(-24*hour), w.reviewSoon.reviewBy)
 
-	// 商家認證：審核中的；草稿、被退回、已核准的不是。
 	f.tick(hour)
 	accountK1, sK1 := f.open(t)
-	k1 := f.submitKYCFor(t, accountK1, 106)
+	k1 := f.submitKYCFor(t, accountK1)
 	add("KYC_APPLICATION", k1.ID.String(), sK1.StoreID, f.now, f.now.Add(7*day))
 	accountK2, _ := f.open(t)
-	k2 := f.submitKYCFor(t, accountK2, 107)
+	k2 := f.submitKYCFor(t, accountK2)
 	f.reject(t, k2, anIssue()...)
 	accountK3, _ := f.open(t)
-	f.savedDraft(t, kycDraft(accountK3, taiwanID(108), "012345678908"))
-
-	// 重新綁定 PayUni：綁定重試用完（PAYUNI_UNAVAILABLE）、店家營運中、申請已核准的；開始是綁定失敗的時刻，期限 24 小時。
-	// 其他碼（資料不完整、PayUni 永久拒絕）、申請被改回草稿、店家已關閉、還在綁定、已綁定的都不是。
-	bindFailed := func(serial int, errs ...error) (int64, int64, KYCApplication) {
-		accountID, s := f.open(t)
-		k := f.submitKYCFor(t, accountID, serial)
-		must(t, approve(f, k))
-		f.payuni.bindErr = errs
-		_, err := f.module.SyncPayUni(ctx, s.StoreID, true)
-		must(t, err)
-		return accountID, s.StoreID, k
-	}
-	f.tick(hour)
-	_, sB1, kB1 := bindFailed(110, errNetwork)
-	w.bindRetry, w.bindRetryStore = kB1.ID, sB1
-	add("PAYUNI_BIND_RETRY", kB1.ID.String(), sB1, f.now, f.now.Add(24*hour))
-	f.tick(hour)
-	bindFailed(111, apiErr("AGENT03005"))
-	f.tick(hour)
-	_, sB3, kB3 := bindFailed(112, errNetwork)
-	_, err = f.db.Conn(ctx).Exec(ctx, `UPDATE seller.kyc_applications SET status = 'DRAFT', decided_at = NULL WHERE application_id = $1`, kB3.ID)
-	must(t, err)
-	w.bindRetryDraftStore = sB3
-	accountB4, _, _ := bindFailed(113, errNetwork)
-	_, err = f.module.CloseCurrent(ctx, accountB4)
-	must(t, err)
-	accountB5, sB5 := f.open(t)
-	kB5 := f.submitKYCFor(t, accountB5, 114)
-	must(t, approve(f, kB5))
-	_ = sB5
-	accountB6, sB6 := f.open(t)
-	kB6 := f.submitKYCFor(t, accountB6, 115)
-	must(t, approve(f, kB6))
-	f.payuni.bindErr = nil
-	_, err = f.module.SyncPayUni(ctx, sB6.StoreID, true)
-	must(t, err)
+	f.savedDraft(t, kycDraft(accountK3))
 
 	f.tick(hour)
+	_, sBankS := f.approvedWithFingerprints(t, fpShared)
+	f.approvedWithFingerprints(t, fpShared)
+	f.tick(hour)
+	bankMeasure := f.terminate(t, sBankS.StoreID, GroundFraud)
+	f.tick(hour)
+	accountBankO, sBankO := f.approvedWithFingerprints(t, fpShared)
+	f.approvedWithFingerprints(t, fpOther)
+	bankStart := f.firstFingerprintAt(t, sBankO.StoreID)
+	add("SHARED_BANK_ACCOUNT", bankMeasure.ID.String()+"/"+strconv.FormatInt(accountBankO, 10), sBankO.StoreID, bankStart, bankStart.Add(168*hour))
+
+	f.tick(hour)
+	matchReviewID := uuid.NewV7()
+	matchReviewDue := f.now.Add(24 * hour)
+	_, err = f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.match_reviews (
+    id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, status, opened_at, due_at, created_at, updated_at
+) VALUES ($1, $2, $3, $4, $5, 'PRODUCT', $6, 'OPEN', $7, $8, $7, $7)`,
+		matchReviewID, uuid.NewV7(), sBankO.StoreID, accountBankO, bankMeasure.ID, uuid.NewV7(), f.now, matchReviewDue)
+	must(t, err)
+	add("CONTENT_MATCH", matchReviewID.String(), sBankO.StoreID, f.now, matchReviewDue)
 	w.at = f.now
 	return w
 }
@@ -393,11 +340,8 @@ func riskOf(m Measure) riskMember {
 	return riskMember{id: m.ID, store: m.StoreID, reviewBy: *m.ReviewBy}
 }
 
-// day2026 是 2026 年某月某日的 DATE（UTC 午夜，Go 端 DATE 的形狀）。
 func day2026(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 0, time.UTC) }
 
-// 每一種函式一張表：成員集合、開始、期限與店家，反例（差一點不是）不在結果裡。時長的字面值寫在 newReviewWorld，不從 SQL 或 Go 常數讀：
-// mutation——任一分支的時長（食安 4 小時、其他 72 小時、四個嚴重度、詢問逾期 24 小時、7 天）改掉，這裡就失敗。
 func TestReviewFunctionsReturnTheDesignedMembersStartsAndDeadlines(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -407,7 +351,6 @@ func TestReviewFunctionsReturnTheDesignedMembersStartsAndDeadlines(t *testing.T)
 			f.wantReview(t, k.kind, k.fn, w.at, w.want[k.kind])
 		})
 	}
-	// 沒有空的種類：每一種至少有一個成員（複審的在 at 已進入；詢問逾期與告知的成員由邊界測試涵蓋，這兩種在 at 還沒有成員）。
 	for _, k := range reviewKinds {
 		if len(w.want[k.kind]) == 0 && k.kind != "CASE_INQUIRY_OVERDUE" && k.kind != "AUTHORITY_TARGET_NOTICE" {
 			t.Errorf("%s：世界裡沒有成員，反例沒有對照", k.kind)
@@ -415,8 +358,6 @@ func TestReviewFunctionsReturnTheDesignedMembersStartsAndDeadlines(t *testing.T)
 	}
 }
 
-// 邊界 ±1µs：詢問逾期（due_at 當下進入）、告知被指名者（確認日期的台北 00:00 進入）、複審（review_by 前 24 小時進入）、解除請求（措施的 ends_at 當下離開）。
-// mutation：把 <= 改成 <、台北日改成 UTC 日、24 小時改成 23 小時 59 分，各自讓一個斷言失敗。
 func TestReviewBoundariesAreExactToTheMicrosecond(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -428,7 +369,6 @@ func TestReviewBoundariesAreExactToTheMicrosecond(t *testing.T) {
 		return r, ok
 	}
 
-	// 詢問逾期：due_at 當下進入，開始是 due_at，期限再 24 小時。
 	due := w.openInquiryDue
 	id := w.openInquiry.String()
 	if _, ok := member("review_case_inquiry_overdue", due.Add(-us), id); ok {
@@ -444,7 +384,6 @@ func TestReviewBoundariesAreExactToTheMicrosecond(t *testing.T) {
 		}
 	}
 
-	// 告知被指名者：確認日期 10-05（台北）的 00:00 進入（不是 UTC 的 00:00，差 8 小時）；10-08 的那個對象晚進入。
 	midnight := time.Date(2026, 10, 5, 0, 0, 0, 0, twtime.Taipei)
 	item := fmt.Sprintf("%s/%05d", w.withheld.order, w.withheld.position)
 	for _, tt := range []struct {
@@ -454,7 +393,7 @@ func TestReviewBoundariesAreExactToTheMicrosecond(t *testing.T) {
 		{midnight.Add(-us), false},
 		{midnight, true},
 		{midnight.Add(us), true},
-		{time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC), true}, // UTC 的 10-05 00:00 已經是台北 08:00
+		{time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC), true},
 		{time.Date(2026, 10, 4, 15, 59, 59, 999999000, time.UTC), false},
 	} {
 		r, ok := member("review_authority_target_notice", tt.at, item)
@@ -466,7 +405,6 @@ func TestReviewBoundariesAreExactToTheMicrosecond(t *testing.T) {
 			t.Errorf("告知：%v 的開始 %v、期限 %v（預期 %v、%v）：%+v", tt.at, fmtTime(r.Start), fmtTime(r.Due), midnight, midnight.Add(72*time.Hour), r)
 		}
 	}
-	// 位置 1（確認日期 10-08、沒有指名店家）：10-08 的台北 00:00 才進入，店家欄是 NULL。
 	second := fmt.Sprintf("%s/%05d", w.withheld.order, 1)
 	secondMidnight := time.Date(2026, 10, 8, 0, 0, 0, 0, twtime.Taipei)
 	if _, ok := member("review_authority_target_notice", secondMidnight.Add(-us), second); ok {
@@ -475,12 +413,10 @@ func TestReviewBoundariesAreExactToTheMicrosecond(t *testing.T) {
 	if r, ok := member("review_authority_target_notice", secondMidnight, second); !ok || r.StoreID != nil || r.StoreName != nil || r.AccountID == nil {
 		t.Errorf("告知：位置 1 在 10-08 進入，沒有指名店家時 store 是 NULL、帳號有值：%+v", r)
 	}
-	// 已告知的對象（位置 2）永遠不是。
 	if _, ok := member("review_authority_target_notice", secondMidnight.Add(240*time.Hour), fmt.Sprintf("%s/%05d", w.withheld.order, 2)); ok {
 		t.Errorf("告知：已告知的對象不該進入")
 	}
 
-	// 複審：review_by 前 24 小時進入，之後仍在（review_by 過了也還在，直到措施結束或撤銷）。
 	risk := w.reviewLater
 	start := risk.reviewBy.Add(-24 * time.Hour)
 	rid := risk.id.String()
@@ -494,7 +430,6 @@ func TestReviewBoundariesAreExactToTheMicrosecond(t *testing.T) {
 		}
 	}
 
-	// 解除請求只在措施生效中：固定期間的 RISK 停權，ends_at 當下離開（effective_measures：ends_at > at）；進入時間是提出時間。
 	accountID, s := f.open(t)
 	ends := f.now.Add(10 * 24 * time.Hour)
 	m := f.riskMeasure(t, s.StoreID, &ends)
@@ -516,11 +451,6 @@ func TestReviewBoundariesAreExactToTheMicrosecond(t *testing.T) {
 	}
 }
 
-// goReviewSets 是逐種套用指令真正用的 Go 定義得到的成員（item_id 的集合）：Report.State()、Case.Open() 加 AwaitingSeller()、
-// CaseInquiry.Open() 加 DueAt、AuthorityOrder.Open、AuthorityOrderTarget 的告知欄位、
-// Measure.Pending／PendingRemediation、KYC 的 SUBMITTED，以及複審到期分頁（收件匣的成員）。
-// 正式程式沒有第二份成員規則，這些只在測試裡當比對的對象。時間用 f.now（模組的時鐘）。
-// 同時回傳待決定的案件（比對開始時間用）。
 func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool, decisionStarts map[string]time.Time) {
 	t.Helper()
 	ctx := context.Background()
@@ -538,7 +468,6 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool, d
 	for _, c := range f.allCases(t, CaseListInput{}) {
 		if c.Open() && !c.AwaitingSeller() {
 			sets["CASE_DECISION"][c.ID.String()] = true
-			// 開始時間由 fixture 的事實算：max(開案, 各詢問回覆收到或管理員撤回的時間)；不讀函式或 DecideDeadline（那是被比對的對象）。
 			start := c.OpenedAt
 			for _, i := range f.inquiriesOf(t, c.ID) {
 				if r := inquiryClockRestart(i); r != nil && r.After(start) {
@@ -562,6 +491,15 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool, d
 			after = page.Next
 		}
 	}
+	rows, err := f.db.Conn(ctx).Query(ctx, `SELECT id FROM seller.match_reviews WHERE status = 'OPEN' AND opened_at <= $1`, now)
+	must(t, err)
+	for rows.Next() {
+		var id uuid.UUID
+		must(t, rows.Scan(&id))
+		sets["CONTENT_MATCH"][id.String()] = true
+	}
+	must(t, rows.Err())
+	rows.Close()
 	var afterOrder *AuthorityCursor
 	for {
 		page, err := f.module.AuthorityOrders(ctx, AuthorityOrderListInput{PageSize: 3, After: afterOrder})
@@ -598,13 +536,28 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool, d
 		}
 		afterMeasure = page.Next
 	}
-	// 複審到期分頁：收件匣的成員，與 review_measure_review 讀同一支函式。
 	afterMeasure = nil
 	for {
 		page, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{PageSize: 2, ReviewDue: true, After: afterMeasure})
 		must(t, err)
 		for _, m := range page.Items {
 			sets["MEASURE_REVIEW"][m.ID.String()] = true
+		}
+		if page.Next == nil {
+			break
+		}
+		afterMeasure = page.Next
+	}
+	afterMeasure = nil
+	for {
+		page, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{PageSize: 3, After: afterMeasure})
+		must(t, err)
+		for _, m := range page.Items {
+			for _, l := range f.measureOf(t, m.ID).LinkedAccounts {
+				if l.SharedBankAccountPending {
+					sets["SHARED_BANK_ACCOUNT"][m.ID.String()+"/"+strconv.FormatInt(l.AccountID, 10)] = true
+				}
+			}
 		}
 		if page.Next == nil {
 			break
@@ -625,114 +578,9 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool, d
 		}
 		afterKYC = page.Next
 	}
-	// 重新綁定 PayUni：賣家看到的 PayUni 狀態是「等平台重新送出」（RETRY_LATER）的店家，店家營運中、申請已核准。
-	afterKYC = nil
-	for {
-		page, err := f.module.AdminKYCApplications(ctx, KYCListInput{PageSize: 3, After: afterKYC})
-		must(t, err)
-		for _, a := range page.Items {
-			if a.Status != KYCStatusApproved {
-				continue
-			}
-			mine, err := f.module.MyKYC(ctx, a.AccountID)
-			if apperr.KindOf(err) == apperr.KindNotFound {
-				continue
-			}
-			must(t, err)
-			if mine.PayUni != nil && mine.PayUni.State == PayUniState("RETRY_LATER") {
-				sets["PAYUNI_BIND_RETRY"][a.ID.String()] = true
-			}
-		}
-		if page.Next == nil {
-			break
-		}
-		afterKYC = page.Next
-	}
 	return sets, decisionStarts
 }
 
-// 重新綁定 PayUni 待辦的生命週期：開始時間是綁定失敗的時刻（失敗期間店家改地址推後的是 updated_at，不是開始時間）；管理員重新綁定後待辦消失；
-// 申請被改回草稿的店家不在待辦裡，管理員重新綁定被擋下（綁定 job 會把還沒審核的草稿送給 PayUni）。
-// mutation：把開始時間改讀 updated_at，改地址之後開始時間會往後跑；拿掉 Rebind 的申請檢查，草稿的店家會被重新綁定。
-func TestPayUniBindRetryStartIsTheFailureTimeAndEndsWithRebind(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	w := newReviewWorld(t, f)
-	ctx := context.Background()
-	rows := f.reviewOf(t, "review_payuni_bind_retry", w.at)
-	var before *reviewRow
-	for i := range rows {
-		if rows[i].KYCID != nil && *rows[i].KYCID == w.bindRetry {
-			before = &rows[i]
-		}
-	}
-	if before == nil {
-		t.Fatalf("待辦不在結果裡：%+v", rows)
-	}
-	f.tick(3 * time.Hour)
-	setAddress(f, t, w.bindRetryStore, "改過的地址")
-	if r := f.registration(t, w.bindRetryStore); !r.UpdatedAt.After(*before.Start) {
-		t.Fatalf("改地址應該推後 updated_at：%+v", r)
-	}
-	for _, r := range f.reviewOf(t, "review_payuni_bind_retry", f.now) {
-		if r.KYCID != nil && *r.KYCID == w.bindRetry && (!r.Start.Equal(*before.Start) || !r.Due.Equal(*before.Due)) {
-			t.Fatalf("改地址之後開始 %v、期限 %v，要維持 %v、%v", fmtTime(r.Start), fmtTime(r.Due), fmtTime(before.Start), fmtTime(before.Due))
-		}
-	}
-
-	_, err := f.module.RebindPayUni(ctx, RebindPayUniInput{StoreID: w.bindRetryDraftStore, AdminID: 9})
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "賣家正在修改商家認證，重新核准後會自動重新綁定。") {
-		t.Fatalf("申請被改回草稿時重新綁定要被擋下：%v", err)
-	}
-	if r := f.registration(t, w.bindRetryDraftStore); r.BindStatus != BindStatusFailed {
-		t.Fatalf("被擋下之後註冊不該改變：%+v", r)
-	}
-
-	if _, err := f.module.RebindPayUni(ctx, RebindPayUniInput{StoreID: w.bindRetryStore, AdminID: 9}); err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range f.reviewOf(t, "review_payuni_bind_retry", f.now) {
-		if r.KYCID != nil && *r.KYCID == w.bindRetry {
-			t.Fatalf("重新綁定之後待辦要消失：%+v", r)
-		}
-	}
-}
-
-// 後台待辦 PAYUNI_BIND_RETRY 與重新綁定的可用性是單向關係：待辦有列的店家，重新綁定此刻一定可做（原因清單是空的）。反過來不成立：其他綁定失敗的碼刻意不進待辦
-// （5a F16，客服接手）。資料集裡有一家申請被改回草稿的店家（bindRetryDraftStore）：它的原因是 KYC_NOT_APPROVED，不能在待辦裡。
-// mutation：review_payuni_bind_retry 拿掉 k.status = 'APPROVED' → 草稿的店家進待辦，這裡失敗。
-func TestBindRetryQueueIsASubsetOfRebindableStores(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	w := newReviewWorld(t, f)
-	ctx := context.Background()
-	rows := f.reviewOf(t, "review_payuni_bind_retry", w.at)
-	if len(rows) == 0 {
-		t.Fatal("資料集沒有任何重新綁定的待辦，斷言沒有意義")
-	}
-	for _, r := range rows {
-		view, err := f.module.PayUniRegistrationOf(ctx, *r.StoreID)
-		must(t, err)
-		if len(view.RebindUnavailable) != 0 {
-			t.Errorf("店家 %d 在待辦裡，重新綁定卻不能做：%v", *r.StoreID, view.RebindUnavailable)
-		}
-	}
-	// 夾具：被改回草稿的店家不在待辦，原因是申請不是已核准。
-	view, err := f.module.PayUniRegistrationOf(ctx, w.bindRetryDraftStore)
-	must(t, err)
-	if !slices.Equal(view.RebindUnavailable, []StoreActionUnavailableReason{StoreReasonKYCNotApproved}) {
-		t.Fatalf("draft store reasons=%v", view.RebindUnavailable)
-	}
-	for _, r := range rows {
-		if *r.StoreID == w.bindRetryDraftStore {
-			t.Fatalf("申請被改回草稿的店家不該在待辦裡：%+v", r)
-		}
-	}
-}
-
-// 成員 ⇔ Go 判定式：同一份資料集，逐種比較函式與判定式的成員集合；世界建完的那一刻（at）與一週後（詢問逾期、告知、複審都進入）各比一次。
-// 待決定的開始時間再與由開案與詢問的事實算出的值比（含管理員撤回、不含系統撤回）。
-// mutation：任一支函式的條件（例如詢問逾期的 <=、商家認證的店家狀態、解除請求的生效中）改掉，那一種的集合就不等於判定式的集合。
 func TestReviewMembersAgreeWithTheGoPredicates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -770,10 +618,6 @@ func TestReviewMembersAgreeWithTheGoPredicates(t *testing.T) {
 	}
 }
 
-// 依 ID 批次讀的計畫：`WHERE <對象鍵> = ANY(ids)` 推進到底層表（函式是單一 SELECT、被內聯），在底層表的掃描節點上就是條件（Index Cond，或資料集小、
-// planner 選了部分索引時的 Filter），而不是先算出全部再由外層過濾。函式沒有被內聯（Function Scan）或條件留在外層（Subquery Scan 的 Filter、
-// Join Filter）時，底層表的節點上看不到 `= ANY`。EXPLAIN 不跑函式；計畫形狀與 TestExposableStoresJoinProbesMeasuresByAccount 同一個理由。
-// mutation：把 review_report_triage 改成在函式內 UNION ALL 兩段、或改成 plpgsql，這裡失敗。
 func TestReviewDeadlinePushdown(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -787,7 +631,7 @@ func TestReviewDeadlinePushdown(t *testing.T) {
 		{"review_measure_lift_request", "request_id", "measure_requests", "id"},
 		{"review_measure_review", "measure_id", "measures", "id"},
 		{"review_kyc_application", "kyc_application_id", "kyc_applications", "application_id"},
-		{"review_payuni_bind_retry", "kyc_application_id", "kyc_applications", "application_id"},
+		{"review_content_match", "match_review_id", "match_reviews", "id"},
 	} {
 		var plan []byte
 		err := f.db.InTx(ctx, func(ctx context.Context) error {
@@ -816,7 +660,6 @@ func TestReviewDeadlinePushdown(t *testing.T) {
 	}
 }
 
-// planNodes 攤平 EXPLAIN (FORMAT JSON) 的全部計畫節點。
 func planNodes(t *testing.T, plan []byte) []map[string]any {
 	t.Helper()
 	var doc []struct {
@@ -840,7 +683,6 @@ func planNodes(t *testing.T, plan []byte) []map[string]any {
 	return out
 }
 
-// anyOn 比對計畫條件裡 `(<column> = ANY (` 的寫法。
 func anyOn(column string) *regexp.Regexp {
 	return regexp.MustCompile(`\(` + regexp.QuoteMeta(column) + ` = ANY \(`)
 }
@@ -863,14 +705,12 @@ func wantNoDeadline(t *testing.T, label string, got *Deadline) {
 	}
 }
 
-// 資源的 *_deadline 在義務還在時有值（開始與期限等於設計 §1.2 的值），義務結束後沒有；清單與單筆讀同一份。
 func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	const hour = time.Hour
 
-	// 通報：待分案有分案期限（食安 4 小時、其他 72 小時），分案後沒有。
 	_, sR := f.open(t)
 	food := f.reportBy(t, sR.StoreID, policy.FoodSafety)
 	fraud := f.reportBy(t, sR.StoreID, policy.Fraud)
@@ -891,7 +731,6 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	wantNoDeadline(t, "分案後的通報（分案的回應）", triaged.TriageDeadline)
 	opened := f.now
 
-	// 案件：待決定有決定期限（嚴重度 HIGH 72 小時），詢問期間沒有，回覆後從收到的時間重新起算；結案後沒有。
 	c := f.caseOf(t, *triaged.CaseID)
 	wantDeadline(t, "待決定", c.DecideDeadline, opened, opened.Add(72*hour))
 	f.tick(hour)
@@ -910,7 +749,6 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	must(t, err)
 	wantNoDeadline(t, "結案後的決定期限", decided.DecideDeadline)
 
-	// 主管機關來函：處理中有期限（收文到登記時存下的 due_at），完成後沒有。
 	accountA, _ := f.open(t)
 	f.tick(hour)
 	order := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountA}))
@@ -921,7 +759,6 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	wantNoDeadline(t, "完成的來函", done.Deadline)
 	wantNoDeadline(t, "完成的來函（重讀）", f.orderOf(t, order.ID).Deadline)
 
-	// 措施請求：待處理有裁定期限（7 天），裁定後沒有；複審：進入 review_by 前 24 小時後有，措施結束後沒有。
 	f.tick(hour)
 	appealAccount, _, appealable := f.appealable(t)
 	f.appeal(t, appealAccount, appealable, "不成立")
@@ -954,10 +791,9 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	wantNoDeadline(t, "結束的措施沒有複審期限", ended.ReviewDeadline)
 	wantNoDeadline(t, "結束的措施沒有複審期限（重讀）", f.measureOf(t, risk.Measure.ID).ReviewDeadline)
 
-	// 商家認證：審核中有期限（送出起算 7 天），核准後沒有。
 	f.tick(hour)
 	accountK, sK := f.open(t)
-	kyc := f.submitKYCFor(t, accountK, 301)
+	kyc := f.submitKYCFor(t, accountK)
 	submittedKYC := f.now
 	wantDeadline(t, "審核中的商家認證（送出的回應不帶，重讀）", mustStoreKYC(t, f, sK.StoreID).DecideDeadline, submittedKYC, submittedKYC.Add(7*24*hour))
 	f.tick(hour)
@@ -975,8 +811,6 @@ func mustStoreKYC(t *testing.T, f *fixture, storeID int64) KYCApplication {
 	return a
 }
 
-// inquiryClockRestart 是測試的 oracle：這筆詢問讓案件「待決定」重新起算的時間（回覆收到的時間，或管理員撤回的時間；系統撤回與還沒結束的是 nil）。
-// 正式程式的規則只在 SQL 的 seller.review_case_decision，這裡由 fixture 的事實直接寫出。
 func inquiryClockRestart(i AdminInquiry) *time.Time {
 	switch {
 	case i.Reply != nil:

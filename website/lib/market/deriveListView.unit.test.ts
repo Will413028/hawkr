@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ProductSort } from "@/lib/catalog/public";
+import { deriveMarketListView } from "@/lib/market/deriveListView";
+
+const catalogSortMessage = vi.hoisted(() =>
+	vi.fn((sort: number) => `sort-${sort}`),
+);
+const formatUiMessage = vi.hoisted(() =>
+	vi.fn((message: string) => `shared-${message}`),
+);
+
+vi.mock("@hawkr/ui-text/keys", () => ({
+	catalogProductSort: catalogSortMessage,
+}));
+
+vi.mock("@/lib/i18n/ui-text", () => ({
+	uiTextFor: () => formatUiMessage,
+	optionalText: (
+		format: (message: string) => string,
+		message: string | undefined,
+	) => (message ? format(message) : undefined),
+}));
+
+describe("deriveMarketListView", () => {
+	beforeEach(() => {
+		catalogSortMessage.mockClear();
+		formatUiMessage.mockClear();
+	});
+
+	it("gets every sort label from the shared ProductSort catalog", () => {
+		const result = deriveMarketListView(
+			{},
+			{ categoryList: [], trendingHashtags: [] },
+		);
+
+		expect(result.sortLinks.map((item) => item.label)).toEqual(
+			[
+				ProductSort.RELEVANCE,
+				ProductSort.LATEST,
+				ProductSort.SALES,
+				ProductSort.PRICE_ASC,
+				ProductSort.PRICE_DESC,
+				ProductSort.RATING,
+			].map((sort) => `shared-sort-${sort}`),
+		);
+		expect(catalogSortMessage.mock.calls).toEqual(
+			expect.arrayContaining(
+				[
+					ProductSort.RELEVANCE,
+					ProductSort.LATEST,
+					ProductSort.SALES,
+					ProductSort.PRICE_ASC,
+					ProductSort.PRICE_DESC,
+					ProductSort.RATING,
+				].map((sort) => [sort]),
+			),
+		);
+	});
+});

@@ -11,6 +11,7 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ProductSort } from "@/lib/catalog/public";
 import SearchForm from "./SearchForm";
 import SearchResultsClient from "./SearchResultsClient";
 
@@ -18,7 +19,8 @@ const mocks = vi.hoisted(() => ({
 	products: vi.fn(),
 	push: vi.fn(),
 }));
-vi.mock("@/lib/search/repo", () => ({
+vi.mock("@/lib/catalog/public", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/catalog/public")>()),
 	searchProducts: mocks.products,
 }));
 vi.mock("@/lib/navigation/use-observed-router", () => ({
@@ -99,8 +101,23 @@ function deferred<T>() {
 	return { promise, resolve, reject };
 }
 
+function card(id: string, title: string) {
+	return {
+		id,
+		title,
+		categoryId: "",
+		coverUrl: "",
+		minPrice: 100,
+		maxPrice: 100,
+		availability: 1,
+		salesCount: 0,
+		favoriteCount: 0,
+		reviewCount: 0,
+	};
+}
+
 type ProductResponse = {
-	records: Array<{ id: string; name: string }>;
+	items: ReturnType<typeof card>[];
 	total: number;
 };
 function submitSearch(input: HTMLElement) {
@@ -133,7 +150,7 @@ function renderResults(query = "芒果", sort = "推薦") {
 }
 beforeEach(() => {
 	vi.clearAllMocks();
-	mocks.products.mockResolvedValue({ records: [], total: 0 });
+	mocks.products.mockResolvedValue({ items: [], total: 0 });
 });
 afterEach(() => {
 	cleanup();
@@ -143,7 +160,7 @@ afterEach(() => {
 describe("search result continuity", () => {
 	it("retains cached cards when a background update fails, then retries", async () => {
 		mocks.products.mockResolvedValue({
-			records: [{ id: "mango", name: "快取芒果" }],
+			items: [card("mango", "快取芒果")],
 			total: 1,
 		});
 		const view = renderResults();
@@ -158,7 +175,7 @@ describe("search result continuity", () => {
 		expect(screen.getByTestId("product-mango")).toBeTruthy();
 		expect(document.querySelector(".route-product-grid-skeleton")).toBeNull();
 		mocks.products.mockResolvedValue({
-			records: [{ id: "new-mango", name: "更新芒果" }],
+			items: [card("new-mango", "更新芒果")],
 			total: 1,
 		});
 		fireEvent.click(screen.getByRole("button", { name: "重新載入搜尋結果" }));
@@ -167,8 +184,8 @@ describe("search result continuity", () => {
 	});
 
 	it("returns to a fresh keyword cache without requesting the same results again", async () => {
-		mocks.products.mockImplementation(({ q }: { q: string }) =>
-			Promise.resolve({ records: [{ id: q, name: q }], total: 1 }),
+		mocks.products.mockImplementation(({ query: q }: { query: string }) =>
+			Promise.resolve({ items: [card(q, q)], total: 1 }),
 		);
 		const view = renderResults();
 		await screen.findByTestId("product-芒果");
@@ -196,10 +213,9 @@ describe("search result continuity", () => {
 
 	it("shows all result text while reserving eager requests for the first product row", async () => {
 		mocks.products.mockResolvedValue({
-			records: Array.from({ length: 16 }, (_, index) => ({
-				id: String(index),
-				name: `商品 ${index}`,
-			})),
+			items: Array.from({ length: 16 }, (_, index) =>
+				card(String(index), `商品 ${index}`),
+			),
 			total: 16,
 		});
 		renderResults();
@@ -232,7 +248,7 @@ describe("search result continuity", () => {
 		renderResults();
 		await act(async () => {
 			products.resolve({
-				records: [{ id: "fixture-mango", name: "測試芒果" }],
+				items: [card("fixture-mango", "測試芒果")],
 				total: 12,
 			});
 		});
@@ -247,7 +263,7 @@ describe("search result continuity", () => {
 		renderResults();
 		expect(screen.queryByText(/沒有找到/)).toBeNull();
 		await act(async () => {
-			products.resolve({ records: [], total: 0 });
+			products.resolve({ items: [], total: 0 });
 		});
 		expect(await screen.findByText(/沒有找到「芒果」/)).toBeTruthy();
 		expect(screen.getByText("0")).toBeTruthy();
@@ -257,7 +273,7 @@ describe("search result continuity", () => {
 		const sorted = deferred<ProductResponse>();
 		mocks.products
 			.mockResolvedValueOnce({
-				records: [{ id: "fixture-mango", name: "測試芒果" }],
+				items: [card("fixture-mango", "測試芒果")],
 				total: 12,
 			})
 			.mockReturnValue(sorted.promise);
@@ -276,8 +292,7 @@ describe("search result continuity", () => {
 		mocks.products.mockReturnValue(new Promise(() => {}));
 		const view = renderResults();
 		await waitFor(() => expect(mocks.products).toHaveBeenCalledTimes(1));
-		const productOptions = mocks.products.mock.calls[0][0];
-		expect(productOptions.strict).toBe(true);
+		const productOptions = mocks.products.mock.calls[0][1];
 		expect(productOptions.signal).toBeInstanceOf(AbortSignal);
 		view.update("鳳梨");
 		await waitFor(() => expect(productOptions.signal.aborted).toBe(true));
@@ -286,21 +301,21 @@ describe("search result continuity", () => {
 	it("does not render an obsolete response if its transport resolves after cancellation", async () => {
 		const old = deferred<ProductResponse>();
 		const next = deferred<ProductResponse>();
-		mocks.products.mockImplementation(({ q }: { q: string }) =>
+		mocks.products.mockImplementation(({ query: q }: { query: string }) =>
 			q === "芒果" ? old.promise : next.promise,
 		);
 		const view = renderResults();
 		view.update("鳳梨");
 		await act(async () => {
 			next.resolve({
-				records: [{ id: "fixture-pineapple", name: "測試鳳梨" }],
+				items: [card("fixture-pineapple", "測試鳳梨")],
 				total: 1,
 			});
 		});
 		await screen.findByTestId("product-fixture-pineapple");
 		await act(async () => {
 			old.resolve({
-				records: [{ id: "fixture-mango", name: "過期測試芒果" }],
+				items: [card("fixture-mango", "過期測試芒果")],
 				total: 1,
 			});
 		});
@@ -382,5 +397,51 @@ describe("search draft continuity", () => {
 			React.createElement(SearchForm, { query: "芒", sort: "推薦" }),
 		);
 		expect(input.value).toBe("芒");
+	});
+});
+
+describe("search sort", () => {
+	it.each([
+		["推薦", ProductSort.RELEVANCE],
+		["最新上架", ProductSort.LATEST],
+		["銷量最高", ProductSort.SALES],
+		["價格低到高", ProductSort.PRICE_ASC],
+		["價格高到低", ProductSort.PRICE_DESC],
+	])("sends %s as its contract sort", async (label, sort) => {
+		renderResults("芒果", label);
+		await waitFor(() => expect(mocks.products).toHaveBeenCalled());
+		expect(mocks.products.mock.calls[0][0]).toEqual({
+			query: "芒果",
+			sort,
+			pageSize: 16,
+		});
+	});
+});
+
+describe("search total", () => {
+	it("marks a capped total as a lower bound", async () => {
+		mocks.products.mockResolvedValue({
+			items: [card("mango", "芒果")],
+			total: 1000,
+			totalIsLowerBound: true,
+		});
+		renderResults();
+		await screen.findByTestId("product-mango");
+		expect(screen.getByLabelText("搜尋結果").textContent).toContain(
+			"找到 1000+ 件商品",
+		);
+	});
+
+	it("shows an exact total without the lower-bound mark", async () => {
+		mocks.products.mockResolvedValue({
+			items: [card("mango", "芒果")],
+			total: 12,
+			totalIsLowerBound: false,
+		});
+		renderResults();
+		await screen.findByTestId("product-mango");
+		expect(screen.getByLabelText("搜尋結果").textContent).toContain(
+			"找到 12 件商品",
+		);
 	});
 });

@@ -11,21 +11,17 @@ const PAGE_SIZE = 100;
 
 export interface CaseReports {
 	view: CaseReportsView;
-	/** 已讀到的通報（所有頁）。 */
+
 	loaded: readonly Report[];
-	/** 建立措施預先勾選的來源通報：案件裡可以當來源的通報中最早的 20 筆（伺服器篩選，依建立時間舊到新）。 */
+
 	sourceReportIds: string[];
-	/** 可以當來源的通報超過 20 筆。 */
+
 	sourceOverflow: boolean;
-	/** 來源通報讀完了：可以開建立措施的對話框（對話框的初始值只在開啟時取一次）。 */
+
 	sourcesReady: boolean;
 	refetch: () => Promise<unknown>;
 }
 
-/**
- * 案件裡的通報（舊到新），一頁 100 筆。`scanSources` 時另讀伺服器篩出的「可以當認定來源」的通報（citable_as_source，同樣舊到新）第一頁 21 筆：
- * 超過 20 筆就是有更多，預先勾選的永遠是最早的 20 筆；client 不翻頁、不自己判斷哪些通報可以當來源。
- */
 export function useCaseReports(
 	caseId: string,
 	scanSources: boolean,

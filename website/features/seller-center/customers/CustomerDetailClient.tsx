@@ -5,12 +5,6 @@ import { BackLink } from "@/components/shared/BackLink";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import CustomerDetailPanel from "./CustomerDetailPanel";
 
-/**
- * Full-page CRM customer detail (`/seller-center/customers/[buyerId]`). The
- * body lives in {@link CustomerDetailPanel}, shared with the right-side drawer
- * on the customer list — this route stays as the deep-link / refresh / share
- * fallback.
- */
 export default function CustomerDetailClient({ buyerId }: { buyerId: string }) {
 	return (
 		<SellerPageShell

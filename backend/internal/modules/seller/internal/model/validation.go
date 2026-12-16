@@ -8,12 +8,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/emailaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/phone"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
 
-// Text 把輸入轉成儲存的值：去掉前後空白，空字串是 nil（沒有值）。
 func Text(value string) *string {
 	value = trimtext.Trim(value)
 	if value == "" {
@@ -22,7 +22,6 @@ func Text(value string) *string {
 	return &value
 }
 
-// Required 去掉前後空白後必須是 1 到 limit 字；field 是模組輸入的欄位名，name 是錯誤訊息裡的名稱。
 func Required(value string, limit int, field, name string) (string, error) {
 	value = trimtext.Trim(value)
 	if n := utf8.RuneCountInString(value); n == 0 || n > limit {
@@ -31,7 +30,6 @@ func Required(value string, limit int, field, name string) (string, error) {
 	return value, nil
 }
 
-// Optional 去掉前後空白，空字串是 nil；超過 limit 字回錯誤。
 func Optional(value string, limit int, field, name string) (*string, error) {
 	text := Text(value)
 	if text != nil && utf8.RuneCountInString(*text) > limit {
@@ -40,7 +38,6 @@ func Optional(value string, limit int, field, name string) (*string, error) {
 	return text, nil
 }
 
-// OneOf 要求 value 是 values 的其中一個。
 func OneOf[T ~string](value T, values []T, field, message string) error {
 	if !slices.Contains(values, value) {
 		return apperr.InvalidInputOn([]string{field}, "%s", message)
@@ -48,10 +45,8 @@ func OneOf[T ~string](value T, values []T, field, message string) error {
 	return nil
 }
 
-// NoteBodyMaxRunes 是內部註記內容的字數上限。
 const NoteBodyMaxRunes = 2000
 
-// NoteBody 驗證內部註記的內容：去掉前後空白後 1 到 NoteBodyMaxRunes 字（措施的註記與案件的註記共用；field 是模組輸入的欄位名）。
 func NoteBody(body, field string) (string, error) {
 	trimmed := trimtext.Trim(body)
 	if n := utf8.RuneCountInString(trimmed); n == 0 || n > NoteBodyMaxRunes {
@@ -60,7 +55,6 @@ func NoteBody(body, field string) (string, error) {
 	return trimmed, nil
 }
 
-// Deref 是 *string 的值，nil 是空字串。
 func Deref(s *string) string {
 	if s == nil {
 		return ""
@@ -68,7 +62,6 @@ func Deref(s *string) string {
 	return *s
 }
 
-// FirstNonEmpty 回傳第一個去掉空白後不是空字串的值（回傳原值，不去空白）；全部是空的回傳空字串。
 func FirstNonEmpty(values ...string) string {
 	for _, v := range values {
 		if strings.TrimSpace(v) != "" {
@@ -78,8 +71,6 @@ func FirstNonEmpty(values ...string) string {
 	return ""
 }
 
-// Normalize 驗證並正規化合併後的 profile：一次檢查全部欄位，任何一欄不合法就不寫入。與 DB 的 CHECK
-// 是同一組規則，DB 是保底。
 func Normalize(p *Profile) error {
 	p.StoreName = trimtext.Trim(p.StoreName)
 	if n := utf8.RuneCountInString(p.StoreName); n == 0 || n > 100 {
@@ -114,14 +105,11 @@ func Normalize(p *Profile) error {
 	return nil
 }
 
-// 店家聯絡欄位的長度上限就是 PayUni 的上限（代理商文件 §7.3：ContactName 20 字、MerEmail 50 字）：PayUni 是這些欄位唯一的去處，
-// 再接第二家金流商時重新評估（見 CARRYOVER）。
 const (
-	ContactNameMaxRunes  = 20
-	SupportEmailMaxRunes = 50
+	ContactNameMaxRunes  = 50
+	SupportEmailMaxRunes = emailaddr.MaxLen
 )
 
-// normalizeContact 驗證並正規化送給 PayUni 的聯絡資料：聯絡人姓名至多 20 字、聯絡人手機是 09 開頭的 10 碼、客服信箱格式正確。
 func normalizeContact(p *Profile) error {
 	if p.ContactName != nil {
 		name := trimtext.Trim(*p.ContactName)
@@ -138,8 +126,8 @@ func normalizeContact(p *Profile) error {
 		p.ContactMobile = &mobile
 	}
 	if p.SupportEmail != nil {
-		email, ok := NormalizeEmail(*p.SupportEmail)
-		if !ok || utf8.RuneCountInString(email) > SupportEmailMaxRunes {
+		email, ok := emailaddr.Normalize(*p.SupportEmail)
+		if !ok {
 			return apperr.InvalidInputOn([]string{"SupportEmail"}, "客服電子信箱格式不正確，至多 %d 字", SupportEmailMaxRunes)
 		}
 		p.SupportEmail = &email
@@ -147,7 +135,6 @@ func normalizeContact(p *Profile) error {
 	return nil
 }
 
-// normalizeAddress 驗證鄉鎮市區代碼與地址：代碼必須是現行的 8 碼鄉鎮市區代碼，地址要有鄉鎮市區。
 func normalizeAddress(p *Profile) error {
 	if p.TownCode != nil {
 		if _, ok := twaddr.TownByCode(*p.TownCode); !ok {
@@ -165,7 +152,6 @@ func normalizeAddress(p *Profile) error {
 	return nil
 }
 
-// websiteURL 只接受有主機的 http、https 網址，scheme 與主機轉成小寫（DB 的 stores_website_url_check 區分大小寫）。
 func websiteURL(raw string) (string, bool) {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -186,8 +172,6 @@ func maxRunes(value *string, limit int, field, message string) error {
 	return nil
 }
 
-// LikePattern 把使用者輸入的關鍵字轉成 ILIKE 的子字串樣式（SQL 要 ESCAPE '\'）：跳脫 \、% 與 _，兩端加 %；空白的關鍵字
-// 是 nil（不篩選）。
 func LikePattern(keyword string) *string {
 	keyword = strings.TrimSpace(keyword)
 	if keyword == "" {

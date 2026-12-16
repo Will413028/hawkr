@@ -6,16 +6,6 @@ import {
 	parseAnomalyHandoff,
 } from "../src/features/delegated-operations/anomaly-handoff";
 
-/**
- * 代行工作區 → 平台異常處置的交接（產品需求 §6.7）。
- *
- * 上游是 `hawkr-website` 的 `delegatedAnomalyUrl`，它組出
- * `/admin/anomalies?tab=orders&store_id=…&order_no=…&status=…`。**鍵名是跨 repo
- * 契約**：任何一個對不上，這裡照樣 200、照樣渲染，只是帶過來的訂單完全沒有落點，
- * 而畫面上看不出來（與 website `delegated-adm-rail-audit-entry.test.ts` 修掉的死
- * fragment 是同一種壞法）。兩邊各釘一支測試。
- */
-
 const PAGE = "src/app/admin/anomalies/page.tsx";
 
 function source(path: string): string {
@@ -25,10 +15,6 @@ function source(path: string): string {
 function q(search: string): URLSearchParams {
 	return new URLSearchParams(search);
 }
-
-/* ============================================================
-   一、parser
-   ============================================================ */
 
 test("四個鍵逐字讀進來", () => {
 	assert.deepEqual(
@@ -50,12 +36,11 @@ test("沒有參數就是一張乾淨的異常監控頁", () => {
 	assert.deepEqual(parseAnomalyHandoff(undefined), EMPTY_ANOMALY_HANDOFF);
 });
 
-test("tab 只收五個合法值，其餘退回 null 讓頁面用自己的預設", () => {
-	for (const key of ["shipping", "orders", "payments", "refunds", "grants"]) {
+test("tab 只收四個合法值，其餘退回 null 讓頁面用自己的預設", () => {
+	for (const key of ["orders", "payments", "refunds", "grants"]) {
 		assert.equal(parseAnomalyHandoff(q(`tab=${key}`)).tab, key);
 	}
-	// 猜一個近似值（例如把 orders 寫成 order）會落在一個操作者沒有要求的 tab 上。
-	for (const bad of ["order", "ORDERS", "", "../"]) {
+	for (const bad of ["shipping", "order", "ORDERS", "", "../"]) {
 		assert.equal(
 			parseAnomalyHandoff(q(`tab=${encodeURIComponent(bad)}`)).tab,
 			null,
@@ -80,10 +65,6 @@ test("空白字串與純空白一律當成沒帶", () => {
 	assert.equal(parsed.orderNo, null);
 });
 
-/* ============================================================
-   二、頁面真的用了它（parser 對了但沒接線＝白做）
-   ============================================================ */
-
 test("異常監控頁把交接參數接進 tab、查詢與畫面", () => {
 	const text = source(PAGE);
 	assert.match(
@@ -93,8 +74,8 @@ test("異常監控頁把交接參數接進 tab、查詢與畫面", () => {
 	);
 	assert.match(
 		text,
-		/useState<TabKey>\(handoff\.tab \?\? "shipping"\)/u,
-		"tab 沒有被套用 ⇒ 從訂單抽屜點過來會落在配送異常那一頁",
+		/useState<TabKey>\(handoff\.tab \?\? "orders"\)/u,
+		"tab 沒有被套用 ⇒ 從訂單抽屜點過來會落在預設 tab",
 	);
 	assert.match(
 		text,

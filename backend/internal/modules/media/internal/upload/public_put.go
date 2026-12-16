@@ -1,0 +1,117 @@
+package upload
+
+import (
+	"bytes"
+	"context"
+	"crypto/md5" //nolint:gosec // 暫存列的 declared_md5 欄位要求內容 MD5，不是安全用途
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/image"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+)
+
+type PublicPutResult struct {
+	Token       string
+	ContentType string
+	SizeBytes   int64
+	ExpiresAt   time.Time
+}
+
+func (s *Service) preparePublic(ctx context.Context, body io.Reader) (image.Result, error) {
+	data, err := io.ReadAll(&capReader{r: body, max: model.MaxPublicUploadSize})
+	if errors.Is(err, errTooLarge) {
+		return image.Result{}, apperr.InvalidInputOn([]string{"body"}, "%s", text.MediaPublicUploadTooLarge(loc(ctx), text.MediaPublicUploadTooLargeArgs{Max: int(model.MaxPublicUploadSize)}))
+	}
+	if err != nil {
+		return image.Result{}, fmt.Errorf("media：讀取公開上傳：%w", err)
+	}
+	if len(data) == 0 {
+		return image.Result{}, apperr.InvalidInputOn([]string{"body"}, "%s", text.MediaPublicContentEmpty(loc(ctx)))
+	}
+	release, err := acquire(ctx, s.publicSlots, true, nil)
+	if err != nil {
+		return image.Result{}, err
+	}
+	defer release()
+	res, err := sanitizePublic(ctx, data)
+	return res, publicErr(ctx, err)
+}
+
+func publicErr(ctx context.Context, err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case isImageRejection(err):
+		return apperr.InvalidInputOn([]string{"body"}, "%s", text.MediaPublicContentUnsupported(loc(ctx)))
+	case isProcessingFailure(err):
+		return fmt.Errorf("media：處理公開圖片失敗：%w", err)
+	}
+	return err
+}
+
+func (s *Service) PutPublic(ctx context.Context, uploader model.Uploader, body io.Reader) (PublicPutResult, error) {
+	if err := model.RequireNoTx(ctx); err != nil {
+		return PublicPutResult{}, err
+	}
+	if uploader.ID <= 0 {
+		return PublicPutResult{}, apperr.InvalidInputOn([]string{"uploader"}, "%s", text.MediaUploaderInvalid(loc(ctx)))
+	}
+	res, err := s.preparePublic(ctx, body)
+	if err != nil {
+		return PublicPutResult{}, err
+	}
+	hash, quality, err := fingerprintColumns(res.PDQHash, res.PDQQuality)
+	if err != nil {
+		return PublicPutResult{}, err
+	}
+	return s.stagePublic(ctx, uploader, res.Data, res.Format.ContentType(), hash, quality)
+}
+
+func (s *Service) stagePublic(ctx context.Context, uploader model.Uploader, data []byte, contentType string, pdqHash []byte, pdqQuality *int16) (PublicPutResult, error) {
+	sum := md5.Sum(data) //nolint:gosec // 暫存列的 declared_md5 欄位要求內容 MD5，不是安全用途
+	declaredMD5 := base64.StdEncoding.EncodeToString(sum[:])
+
+	size := int64(len(data))
+	now := s.d.Now()
+	uploadID, assetID, token := s.d.NewID(), s.d.NewID(), newToken()
+	tmpKey, finalKey := storage.NewKey(storage.PrefixTmp), storage.NewKey(storage.PrefixPublic)
+	expiresAt := now.Add(model.UploadTTL)
+
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := q.InsertUpload(ctx, store.InsertUploadParams{
+			ID: uploadID, TokenHash: hashToken(token), UploaderID: uploader.ID, UploaderAdmin: uploader.Admin,
+			Visibility: string(model.VisibilityPublic), DeclaredSize: size, DeclaredContentType: contentType, DeclaredMd5: &declaredMD5,
+			TmpKey: &tmpKey, ExpiresAt: expiresAt, Now: now,
+		}); err != nil {
+			return err
+		}
+		n, err := q.MarkUploadUploaded(ctx, store.MarkUploadUploadedParams{ID: uploadID, FinalKey: &finalKey, Now: now})
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return errLost
+		}
+		return nil
+	})
+	if err != nil {
+		return PublicPutResult{}, fmt.Errorf("media：建立公開暫存上傳：%w", err)
+	}
+	asset := store.InsertAssetParams{
+		ID: assetID, Visibility: string(model.VisibilityPublic), ObjectKey: finalKey, ContentType: contentType, SizeBytes: size,
+		PdqHash: pdqHash, PdqQuality: pdqQuality,
+	}
+	if err := s.commitDirect(ctx, uploadID, asset, bytes.NewReader(data), size, contentType); err != nil {
+		return PublicPutResult{}, err
+	}
+	return PublicPutResult{Token: token, ContentType: contentType, SizeBytes: size, ExpiresAt: expiresAt}, nil
+}

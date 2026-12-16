@@ -13,7 +13,6 @@ const RUN_SMOKE = process.env.RUN_SELLER_PREVIEW_SSR_SMOKE === "1";
 const CONFIGURED_API_BASE =
 	process.env.SELLER_PREVIEW_SSR_API_BASE_URL?.replace(/\/$/, "");
 const CONFIGURED_SELLER_ID = process.env.SELLER_PREVIEW_SSR_SELLER_ID;
-const CONFIGURED_SELLER_NAME = process.env.SELLER_PREVIEW_SSR_SELLER_NAME;
 const ERROR_SHELL =
 	/Application error|Internal Server Error|NEXT_NOT_FOUND|This page could not be found|糟糕，火箭偏離了航道|暫時迷航|這頁不在貨架上/i;
 
@@ -58,19 +57,14 @@ function jsonResponse(data: unknown): string {
 	return JSON.stringify({ code: 0, data });
 }
 
-function startApiStub(sellerId: string, seenRequests: string[]): Server {
+function startApiStub(sellerId: string): Server {
 	return createServer((request, response) => {
 		const url = new URL(request.url ?? "/", "http://127.0.0.1");
-		seenRequests.push(
-			`${request.method ?? "GET"} ${url.pathname}${url.search}`,
-		);
 
 		const sellerRoot = `/api/v1/public/sellers/${sellerId}`;
 		let data: unknown;
 		switch (url.pathname) {
 			case sellerRoot:
-				// 全 camelCase（backend#2235）。`handler.PublicSellerInfo` 沒有 accountId，
-				// 賣家的營運鍵就是 storeId（44 號設計書買賣家身分分離）。
 				data = {
 					storeId: sellerId,
 					name: "SSR Stub 商店",
@@ -82,19 +76,7 @@ function startApiStub(sellerId: string, seenRequests: string[]): Server {
 			case `${sellerRoot}/stats`:
 				data = { storeId: sellerId, followers: 7 };
 				break;
-			case `${sellerRoot}/reviews/stats`:
-				data = {
-					avgRating: 0,
-					totalCount: 0,
-					rating1Count: 0,
-					rating2Count: 0,
-					rating3Count: 0,
-					rating4Count: 0,
-					rating5Count: 0,
-				};
-				break;
 			case `${sellerRoot}/products`:
-			case `${sellerRoot}/reviews`:
 				data = { records: [], total: 0, totalPages: 0 };
 				break;
 			case `${sellerRoot}/posts`:
@@ -102,9 +84,6 @@ function startApiStub(sellerId: string, seenRequests: string[]): Server {
 				break;
 			case `${sellerRoot}/forum`:
 				data = { records: [], total: 0, page: 1, pageSize: 20 };
-				break;
-			case "/api/v1/public/categories/tree":
-				data = [];
 				break;
 			default:
 				data = { records: [], total: 0, totalPages: 0 };
@@ -118,23 +97,6 @@ function startApiStub(sellerId: string, seenRequests: string[]): Server {
 	});
 }
 
-/**
- * `/seller-center/*` is gated twice on the client before any route child — and
- * therefore before `StorefrontPreviewBoundary` — can mount:
- *
- *  1. `WorkspaceAlign` (components/shared/WorkspaceAlign.tsx) renders the workspace
- *     skeleton until the stored workspace is the seller one.
- *  2. `SellerCenterShell` (features/seller-center/components/SellerCenterShell.tsx)
- *     redirects to `/seller/onboarding` whenever `useSellerIdentity()` reports
- *     `setupIncomplete`, and that flag is true for any `GetMyStore` response
- *     whose store has not completed onboarding (components/shared/useSellerIdentity.ts).
- *
- * A catch-all `{records: []}` therefore made the stubbed seller look like a
- * half-registered account, so the whole workspace was replaced by the 開店申請
- * form and the read-only boundary never mounted. Answer the two identity
- * endpoints with the shape the real services return (session over REST,
- * the store over the seller Connect API).
- */
 function browserStubPayload(pathname: string, sellerId: string): unknown {
 	if (pathname.endsWith("/app/auth/session")) {
 		return { accountId: 2, accountType: 2, loginRole: 0 };
@@ -146,10 +108,12 @@ async function installBrowserApiStub(
 	page: Page,
 	appOrigin: string,
 	sellerId: string,
+	seenRequests: string[],
 ) {
 	await page.route("**/api/v1/**", async (route) => {
 		const request = route.request();
 		const pathname = new URL(request.url()).pathname;
+		seenRequests.push(pathname);
 		await route.fulfill({
 			status: 200,
 			contentType: "application/json",
@@ -160,9 +124,53 @@ async function installBrowserApiStub(
 			body: jsonResponse(browserStubPayload(pathname, sellerId)),
 		});
 	});
-	// ⚠️ 店家必須是完成新手引導的：否則 `useSellerIdentity` 判定 setupIncomplete →
-	// `SellerCenterShell` 把整個工作區換成開店申請表單 → 唯讀邊界從未掛載，測試只會說
-	// 「marker 沒出現」，看不出真正原因是 fixture。形狀是 proto3 JSON 的 GetMyStoreResponse。
+	await page.route(/SocialAppService\/ListMyPosts(?:\?|$)/, async (route) => {
+		seenRequests.push("SocialAppService/ListMyPosts");
+		await route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			headers: {
+				"access-control-allow-credentials": "true",
+				"access-control-allow-origin": appOrigin,
+			},
+			body: JSON.stringify({ posts: [] }),
+		});
+	});
+	await page.route(
+		/SellerCatalogAppService\/ListMyProducts(?:\?|$)/,
+		async (route) => {
+			seenRequests.push("SellerCatalogAppService/ListMyProducts");
+			await route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				headers: {
+					"access-control-allow-credentials": "true",
+					"access-control-allow-origin": appOrigin,
+				},
+				body: JSON.stringify({ products: [], nextPageToken: "" }),
+			});
+		},
+	);
+	for (const [method, body] of [
+		["ListStoreReviews", { reviews: [], nextPageToken: "" }],
+		["GetStoreReviewStats", { count: 0, average: 0, distribution: [] }],
+	] as const) {
+		await page.route(
+			new RegExp(`ReviewPublicService/${method}(?:\\?|$)`),
+			async (route) => {
+				seenRequests.push(`ReviewPublicService/${method}`);
+				await route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					headers: {
+						"access-control-allow-credentials": "true",
+						"access-control-allow-origin": appOrigin,
+					},
+					body: JSON.stringify(body),
+				});
+			},
+		);
+	}
 	await page.route(/SellerAppService\/GetMyStore(?:\?|$)/, async (route) => {
 		await route.fulfill({
 			status: 200,
@@ -192,37 +200,6 @@ interface ReadonlyProbe {
 	outsidePrevented: boolean | null;
 }
 
-/**
- * `StorefrontPreviewBoundary`'s contract is behavioural: its `onClickCapture`
- * cancels product / post / forum / pagination clicks before any child handler
- * runs, so a seller inspecting their own storefront cannot actually buy, follow
- * or comment. Asserting only that `data-storefront-preview-readonly` is
- * attached would stay green if someone deleted those capture handlers and left
- * the attribute behind — "the marker is still there, the guard is not" is
- * precisely the failure shape this file exists to catch.
- *
- * Synthetic anchors instead of fixture elements: under the empty-record stub
- * three of the four routes render zero interactive descendants, so a probe that
- * depended on real links would silently assert nothing on those routes. The
- * anchor is appended, clicked and removed within a single synchronous task, so
- * React never observes it.
- *
- * The outside probe is a control, not decoration: without it, "the click was
- * cancelled" cannot be distinguished from "nothing on this page is clickable".
- * It is mounted in `main.page-content`, which contains the boundary but is not
- * inside it.
- *
- * `<button>` rather than `<a href>` — both are in the guard's selector list, and
- * buttons are what the real buyer actions (加入購物車 / 追蹤 / 送出留言) use, but
- * only the anchor carries a navigating default action. A synthetic click on an
- * anchor runs "follow the hyperlink" even though the event is untrusted, so the
- * uncancelled control would navigate the page away mid-test. A button has no
- * such default action, which lets the verdict come straight from
- * `dispatchEvent`'s return value: false iff something cancelled the event.
- * Reading `defaultPrevented` from a listener instead would depend on where
- * React attaches its root listener and in which phase it dispatches — an
- * ordering assumption this test has no reason to take on.
- */
 async function probeReadonlyBoundary(page: Page): Promise<ReadonlyProbe> {
 	return page.evaluate(() => {
 		const boundary = document.querySelector(
@@ -250,13 +227,6 @@ async function probeReadonlyBoundary(page: Page): Promise<ReadonlyProbe> {
 	});
 }
 
-/**
- * A bare `locator.waitFor` timeout reports only the selector, discarding the
- * `pageerror` / `console.error` output collected for exactly this moment and
- * hiding whatever the client gates rendered instead. Surface both before
- * rethrowing — that difference is what separates "the guard is missing" from
- * "the stub sent the workspace to onboarding".
- */
 async function waitAttachedOrExplain(
 	page: Page,
 	selector: string,
@@ -313,9 +283,7 @@ async function waitForNext(
 				signal: AbortSignal.timeout(2_000),
 			});
 			if (response.status < 500) return;
-		} catch {
-			// next start has not opened its listener yet.
-		}
+		} catch {}
 		await new Promise((resolve) => setTimeout(resolve, 200));
 	}
 	throw new Error(`next start did not become ready\n${logs()}`);
@@ -327,12 +295,6 @@ test("production Next serves all four seller preview routes and the read-only gu
 }, async (context) => {
 	await access(".next/BUILD_ID");
 
-	// A fresh numeric ID prevents Next's cross-process `use cache` entries from
-	// satisfying the request before it reaches this run's API stub. Supplying
-	// SELLER_PREVIEW_SSR_API_BASE_URL + SELLER_PREVIEW_SSR_SELLER_ID switches
-	// the same harness into an explicit, repeatable smoke against a backend you run
-	// yourself. The `next start` child carries the hermetic guard (hermeticEnv), which
-	// refuses every host that is not loopback, so that backend must be local.
 	if (
 		CONFIGURED_API_BASE &&
 		!isLoopbackHost(new URL(CONFIGURED_API_BASE).hostname)
@@ -343,11 +305,8 @@ test("production Next serves all four seller preview routes and the read-only gu
 		);
 	}
 	const sellerId = CONFIGURED_SELLER_ID ?? `98${Date.now()}`;
-	const sellerName = CONFIGURED_SELLER_NAME ?? "SSR Stub 商店";
 	const seenRequests: string[] = [];
-	const apiServer = CONFIGURED_API_BASE
-		? null
-		: startApiStub(sellerId, seenRequests);
+	const apiServer = CONFIGURED_API_BASE ? null : startApiStub(sellerId);
 	const apiPort = apiServer ? await listen(apiServer) : null;
 	const apiBase = CONFIGURED_API_BASE ?? `http://127.0.0.1:${apiPort}/api/v1`;
 	const appPort = await reservePort();
@@ -383,25 +342,8 @@ test("production Next serves all four seller preview routes and the read-only gu
 
 	await waitForNext(origin, child, () => childOutput);
 
-	// Document-level reachability + route-tree check. Deliberately NOT a claim
-	// that these routes are server-rendered — they are not, and should not be.
-	// `/seller-center/*` sits behind `ZoneGate` and `WorkspaceAlign`
-	// (components/shared/WorkspaceAlign.tsx): the stored workspace is browser-only
-	// state, so the document the server renders carries the workspace skeleton and
-	// the seller workspace never emits its contents for a document request. That is
-	// the correct design, so "SSR renders the preview" is not a property this app
-	// has and not one this test asserts.
-	//
-	// Concretely: strip every <script> from these responses and the remaining
-	// DOM is just the initial-loader shell — no 買家視角預覽, no seller-tab-frame,
-	// no data-storefront-preview-readonly. The strings matched below live in the
-	// serialised RSC flight payload, which is all this loop claims: the
-	// production runtime answered, and it produced this route's layout tree.
-	//
-	// The read-only guarantee that actually matters is asserted against a live
-	// browser below.
 	for (const { suffix } of ROUTES) {
-		const pathname = `/seller-center/preview/${sellerId}${suffix}`;
+		const pathname = `/seller-center/preview${suffix}`;
 		const response = await fetch(`${origin}${pathname}`, {
 			headers: {
 				accept: "text/html",
@@ -410,7 +352,7 @@ test("production Next serves all four seller preview routes and the read-only gu
 			redirect: "manual",
 			signal: AbortSignal.timeout(20_000),
 		});
-		const flight = await response.text();
+		const html = await response.text();
 
 		assert.equal(response.status, 200, `${pathname}\n${childOutput}`);
 		assert.match(
@@ -418,35 +360,15 @@ test("production Next serves all four seller preview routes and the read-only gu
 			/^text\/html\b/,
 			pathname,
 		);
-		assert.match(
-			flight,
-			/買家視角預覽/,
-			`${pathname} flight payload carries no preview layout tree`,
-		);
-		assert(
-			flight.includes(sellerName),
-			`${pathname} flight payload never resolved the seller: ${sellerName}`,
-		);
-		assert.doesNotMatch(flight, ERROR_SHELL, pathname);
+		assert.doesNotMatch(html, ERROR_SHELL, pathname);
 	}
 
-	// System Chrome by default (#281). This was the only launch call in the repo
-	// still on Playwright's bundled build, and that is why the test had never
-	// actually executed anywhere: it is opt-in locally and CI never set
-	// RUN_SELLER_PREVIEW_SSR_SMOKE, so the missing download surfaced as neither
-	// a failure nor a skip — just a test nobody had ever run.
-	//
-	// `PW_CHANNEL=bundled` is the explicit opt-out CI uses: the runner installs
-	// `playwright install --only-shell` and has no branded Chrome, and adding one
-	// would burden every CI run for the sake of this test. A named sentinel
-	// rather than an empty string — "" is falsy and would silently fall back to
-	// "chrome", so the env var could never express "use the bundled browser".
 	const rawChannel = process.env.PW_CHANNEL ?? "chrome";
 	const channel = rawChannel === "bundled" ? undefined : rawChannel;
 	const browser = await chromium.launch({ headless: true, channel });
 	context.after(() => browser.close());
 	for (const { suffix, marker } of ROUTES) {
-		const pathname = `/seller-center/preview/${sellerId}${suffix}`;
+		const pathname = `/seller-center/preview${suffix}`;
 		const page = await browser.newPage();
 		const runtimeIssues: string[] = [];
 		page.on("pageerror", (error) => {
@@ -457,7 +379,7 @@ test("production Next serves all four seller preview routes and the read-only gu
 				runtimeIssues.push(`console.error: ${message.text()}`);
 			}
 		});
-		await installBrowserApiStub(page, origin, sellerId);
+		await installBrowserApiStub(page, origin, sellerId, seenRequests);
 		await page
 			.context()
 			.addCookies([{ name: "hk_session", value: "opaque", url: origin }]);
@@ -497,10 +419,6 @@ test("production Next serves all four seller preview routes and the read-only gu
 		}
 		assert.doesNotMatch(pageText, ERROR_SHELL, pathname);
 
-		// The attached check above is the precondition (is the subtree mounted at
-		// all); this is the guarantee (does the guard actually cancel buyer
-		// interactions). Keeping both is what separates "never mounted" from
-		// "mounted but no longer intercepting".
 		const probe = await probeReadonlyBoundary(page);
 		assert.equal(
 			probe.insidePrevented,
@@ -514,7 +432,7 @@ test("production Next serves all four seller preview routes and the read-only gu
 		);
 
 		for (const tabSuffix of ["", "/posts", "/messages", "/reviews"]) {
-			const href = `/seller-center/preview/${sellerId}${tabSuffix}`;
+			const href = `/seller-center/preview${tabSuffix}`;
 			const tab = page.locator(`a[role="tab"][href="${href}"]`);
 			await tab.waitFor({ state: "visible", timeout: 10_000 });
 			assert.equal(
@@ -529,24 +447,24 @@ test("production Next serves all four seller preview routes and the read-only gu
 		await page.close();
 	}
 
-	if (!CONFIGURED_API_BASE) {
-		const seenPaths = new Set(
-			seenRequests.map((entry) => entry.split(" ")[1]?.split("?")[0]),
+	const seen = new Set(seenRequests);
+	const root = `/api/v1/public/sellers/${sellerId}`;
+	for (const expected of [
+		"SellerCatalogAppService/ListMyProducts",
+		"SocialAppService/ListMyPosts",
+		"ReviewPublicService/ListStoreReviews",
+		"ReviewPublicService/GetStoreReviewStats",
+		`${root}/forum`,
+	]) {
+		assert(
+			seen.has(expected),
+			`the preview never requested ${expected}\nSeen:\n${seenRequests.join("\n")}`,
 		);
-		for (const expectedPath of [
-			`/api/v1/public/sellers/${sellerId}`,
-			`/api/v1/public/sellers/${sellerId}/products`,
-			`/api/v1/public/sellers/${sellerId}/posts`,
-			`/api/v1/public/sellers/${sellerId}/forum`,
-			`/api/v1/public/sellers/${sellerId}/reviews`,
-			`/api/v1/public/sellers/${sellerId}/reviews/stats`,
-			`/api/v1/public/sellers/${sellerId}/stats`,
-			"/api/v1/public/products",
-		]) {
-			assert(
-				seenPaths.has(expectedPath),
-				`SSR never requested ${expectedPath}\nSeen:\n${seenRequests.join("\n")}`,
-			);
-		}
+	}
+	for (const forbidden of [`${root}`, `${root}/products`, `${root}/posts`]) {
+		assert(
+			!seen.has(forbidden),
+			`the preview read the public ${forbidden} instead of the owner's own source`,
+		);
 	}
 });

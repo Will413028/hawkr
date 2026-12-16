@@ -1,4 +1,3 @@
--- Create "buyers" table
 CREATE TABLE "buyer"."buyers" (
   "buyer_id" bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
   "account_id" bigint NOT NULL,
@@ -21,9 +20,7 @@ CREATE TABLE "buyer"."buyers" (
   CONSTRAINT "buyers_pii_cleared_check" CHECK ((status = 'CLOSED'::text) OR (pii_cleared_at IS NULL)),
   CONSTRAINT "buyers_status_check" CHECK (status = ANY (ARRAY['ACTIVE'::text, 'PENDING_DELETION'::text, 'CLOSED'::text]))
 );
--- Create index "buyers_current" to table: "buyers"
 CREATE UNIQUE INDEX "buyers_current" ON "buyer"."buyers" ("account_id") WHERE (status <> 'CLOSED'::text);
--- Create "deletion_audits" table
 CREATE TABLE "buyer"."deletion_audits" (
   "id" uuid NOT NULL,
   "buyer_id" bigint NOT NULL,
@@ -36,7 +33,6 @@ CREATE TABLE "buyer"."deletion_audits" (
   CONSTRAINT "deletion_audits_buyer_id_fkey" FOREIGN KEY ("buyer_id") REFERENCES "buyer"."buyers" ("buyer_id") ON UPDATE NO ACTION ON DELETE NO ACTION,
   CONSTRAINT "deletion_audits_trigger_check" CHECK (trigger = ANY (ARRAY['BUYER_REQUEST'::text, 'ADMIN'::text, 'ACCOUNT_DELETED'::text]))
 );
--- Create "favorites" table
 CREATE TABLE "buyer"."favorites" (
   "buyer_id" bigint NOT NULL,
   "product_id" bigint NOT NULL,
@@ -44,7 +40,6 @@ CREATE TABLE "buyer"."favorites" (
   PRIMARY KEY ("buyer_id", "product_id"),
   CONSTRAINT "favorites_buyer_id_fkey" FOREIGN KEY ("buyer_id") REFERENCES "buyer"."buyers" ("buyer_id") ON UPDATE NO ACTION ON DELETE NO ACTION
 );
--- Create "membership_plans" table
 CREATE TABLE "buyer"."membership_plans" (
   "plan_code" text NOT NULL,
   "display_name" text NOT NULL,
@@ -57,7 +52,6 @@ CREATE TABLE "buyer"."membership_plans" (
   CONSTRAINT "membership_plans_limit_check" CHECK (monthly_answer_limit > 0),
   CONSTRAINT "membership_plans_price_check" CHECK (monthly_price_twd >= 0)
 );
--- Create "memberships" table
 CREATE TABLE "buyer"."memberships" (
   "id" uuid NOT NULL,
   "buyer_id" bigint NOT NULL,
@@ -78,11 +72,8 @@ CREATE TABLE "buyer"."memberships" (
   CONSTRAINT "memberships_source_check" CHECK (source = 'ADMIN'::text),
   CONSTRAINT "memberships_status_check" CHECK (status = ANY (ARRAY['ACTIVE'::text, 'SUPERSEDED'::text]))
 );
--- Create index "memberships_active" to table: "memberships"
 CREATE UNIQUE INDEX "memberships_active" ON "buyer"."memberships" ("buyer_id") WHERE (status = 'ACTIVE'::text);
--- Create index "memberships_request" to table: "memberships"
 CREATE UNIQUE INDEX "memberships_request" ON "buyer"."memberships" ("request_id");
--- Create "restock_subscriptions" table
 CREATE TABLE "buyer"."restock_subscriptions" (
   "buyer_id" bigint NOT NULL,
   "product_id" bigint NOT NULL,
@@ -90,9 +81,7 @@ CREATE TABLE "buyer"."restock_subscriptions" (
   PRIMARY KEY ("buyer_id", "product_id"),
   CONSTRAINT "restock_subscriptions_buyer_id_fkey" FOREIGN KEY ("buyer_id") REFERENCES "buyer"."buyers" ("buyer_id") ON UPDATE NO ACTION ON DELETE NO ACTION
 );
--- Create index "restock_product" to table: "restock_subscriptions"
 CREATE INDEX "restock_product" ON "buyer"."restock_subscriptions" ("product_id", "buyer_id");
--- Create "seller_subscriptions" table
 CREATE TABLE "buyer"."seller_subscriptions" (
   "buyer_id" bigint NOT NULL,
   "store_id" bigint NOT NULL,
@@ -100,9 +89,7 @@ CREATE TABLE "buyer"."seller_subscriptions" (
   PRIMARY KEY ("buyer_id", "store_id"),
   CONSTRAINT "seller_subscriptions_buyer_id_fkey" FOREIGN KEY ("buyer_id") REFERENCES "buyer"."buyers" ("buyer_id") ON UPDATE NO ACTION ON DELETE NO ACTION
 );
--- Create index "subscriptions_store" to table: "seller_subscriptions"
 CREATE INDEX "subscriptions_store" ON "buyer"."seller_subscriptions" ("store_id");
--- Create "shipping_addresses" table
 CREATE TABLE "buyer"."shipping_addresses" (
   "address_id" bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
   "buyer_id" bigint NOT NULL,
@@ -119,9 +106,7 @@ CREATE TABLE "buyer"."shipping_addresses" (
   CONSTRAINT "shipping_addresses_buyer_id_fkey" FOREIGN KEY ("buyer_id") REFERENCES "buyer"."buyers" ("buyer_id") ON UPDATE NO ACTION ON DELETE NO ACTION,
   CONSTRAINT "shipping_addresses_label_check" CHECK (label = ANY (ARRAY['HOME'::text, 'COMPANY'::text, 'OTHER'::text]))
 );
--- Create index "addresses_default" to table: "shipping_addresses"
 CREATE UNIQUE INDEX "addresses_default" ON "buyer"."shipping_addresses" ("buyer_id") WHERE is_default;
--- Create "visit_history" table
 CREATE TABLE "buyer"."visit_history" (
   "buyer_id" bigint NOT NULL,
   "product_id" bigint NOT NULL,

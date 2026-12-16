@@ -1,0 +1,227 @@
+//go:build integration
+
+package crm_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+)
+
+func (f *fixture) seedBuyerEverywhere(buyerID int64) {
+	f.t.Helper()
+	for i, store := range []int64{f.storeA, f.storeB} {
+		o := "ORD-" + sn(int(buyerID)) + "-" + sn(i)
+		f.mustOrder("evt-"+o, o, store, buyerID, 1000)
+		if _, err := f.partial("REF-"+o, o, store, buyerID, 100); err != nil {
+			f.t.Fatal(err)
+		}
+		if _, err := f.m.AddCustomerTags(context.Background(), store, buyerID, []string{"常客"}); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+}
+
+func (f *fixture) deleteBuyer(buyerID int64) {
+	f.t.Helper()
+	ctx := context.Background()
+	if err := f.owner.CloseForDeletion(ctx, buyerID); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f *fixture) retireStore(storeID int64) {
+	f.t.Helper()
+	if err := f.retireStoreErr(storeID); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f *fixture) retireStoreErr(storeID int64) error {
+	ctx := context.Background()
+	store, err := f.gate.Store(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	if _, err := f.gate.CloseCurrent(ctx, store.AccountID); err != nil {
+		return err
+	}
+	f.tick.Add(int64((retention.Period(retention.StoreClosure) + time.Second) / time.Second))
+	if _, err := f.gate.PurgePII(ctx); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (f *fixture) rowsOfBuyer(buyerID int64) int64 {
+	return f.scalar(`SELECT (SELECT count(*) FROM crm.customers WHERE buyer_id = $1)
+	  + (SELECT count(*) FROM crm.order_nets WHERE buyer_id = $1)
+	  + (SELECT count(*) FROM crm.ledger l JOIN crm.order_nets o USING (order_no) WHERE o.buyer_id = $1)
+	  + (SELECT count(*) FROM crm.customer_tags WHERE buyer_id = $1)`, buyerID)
+}
+
+func TestBuyerDeletionErasesOnlyThatBuyer(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	f.seedBuyerEverywhere(buyer1)
+	f.seedBuyerEverywhere(buyer2)
+	f.deleteBuyer(buyer1)
+	if n := f.q.count("crm.erase_party"); n != 1 {
+		t.Fatalf("排入 %d 個清除 job，預期 1", n)
+	}
+	if f.rowsOfBuyer(buyer1) == 0 {
+		t.Fatal("訂閱者在事件 transaction 內就改了客戶列（單體規則 4：只排 job）")
+	}
+	if err := f.m.ErasePartyData(context.Background(), "BUYER", buyer1); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.rowsOfBuyer(buyer1); n != 0 {
+		t.Fatalf("買家 1 還剩 %d 列", n)
+	}
+	if n := f.rowsOfBuyer(buyer2); n != 2+2+4+2 {
+		t.Fatalf("買家 2 的列數 %d 被動到（預期 客戶 2、單 2、ledger 4、貼標 2）", n)
+	}
+	if n := f.count("crm.tags"); n != 2 {
+		t.Fatalf("標籤 %d 個：買家刪帳不刪店家的標籤定義，預期 2", n)
+	}
+	if err := f.m.ErasePartyData(context.Background(), "BUYER", buyer1); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReplayAfterBuyerDeletionDoesNotRecreateRows(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	f.seedBuyerEverywhere(buyer1)
+	f.deleteBuyer(buyer1)
+	o := "ORD-" + sn(int(buyer1)) + "-0"
+	before := f.rowsOfBuyer(buyer1)
+	if ok, err := f.order("evt-early", o, f.storeA, buyer1, 1000); err != nil || ok {
+		t.Fatalf("抹除前重放 order.completed：recorded=%v err=%v，預期 false、nil", ok, err)
+	}
+	if after := f.rowsOfBuyer(buyer1); after != before {
+		t.Fatalf("抹除前的重放改了資料：%d -> %d", before, after)
+	}
+	if err := f.m.ErasePartyData(context.Background(), "BUYER", buyer1); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := f.order("evt-"+o, o, f.storeA, buyer1, 1000); err != nil || ok {
+		t.Fatalf("重放 order.completed：recorded=%v err=%v，預期 false、nil", ok, err)
+	}
+	if ok, err := f.partial("REF-"+o, o, f.storeA, buyer1, 100); err != nil || ok {
+		t.Fatalf("重放部分退款：recorded=%v err=%v", ok, err)
+	}
+	if ok, err := f.full("REF-FULL", o, f.storeA, buyer1); err != nil || ok {
+		t.Fatalf("重放全額退款：recorded=%v err=%v", ok, err)
+	}
+	if f.count("crm.customers")+f.count("crm.order_nets")+f.count("crm.ledger") != 0 {
+		t.Fatal("刪帳後的重放重建了資料")
+	}
+}
+
+func TestStoreRetirementErasesTheStore(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	f.seedBuyerEverywhere(buyer1)
+	f.seedBuyerEverywhere(buyer2)
+	f.retireStore(f.storeA)
+	if err := f.m.ErasePartyData(context.Background(), "STORE", f.storeA); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"crm.customers", "crm.order_nets", "crm.tags", "crm.customer_tags"} {
+		if n := f.scalar("SELECT count(*) FROM "+table+" WHERE store_id = $1", f.storeA); n != 0 {
+			t.Errorf("%s 還有店 A 的 %d 列", table, n)
+		}
+	}
+	if n := f.scalar("SELECT count(*) FROM crm.customers WHERE store_id = $1", f.storeB); n != 2 {
+		t.Fatalf("店 B 的客戶 %d，預期 2", n)
+	}
+	if n := f.scalar("SELECT count(*) FROM crm.ledger l JOIN crm.order_nets o USING (order_no) WHERE o.store_id = $1", f.storeB); n != 4 {
+		t.Fatalf("店 B 的 ledger %d，預期 4", n)
+	}
+	if ok, err := f.order("evt-again", "ORD-new", f.storeA, buyer1, 500); err != nil || ok {
+		t.Fatalf("退場店家的重放：recorded=%v err=%v", ok, err)
+	}
+	if n := f.scalar("SELECT count(*) FROM crm.customers WHERE store_id = $1", f.storeA); n != 0 {
+		t.Fatalf("退場後重建了 %d 個客戶", n)
+	}
+}
+
+func TestSweepRequeuesPartiesStillHoldingData(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	f.seedBuyerEverywhere(buyer1)
+	f.seedBuyerEverywhere(buyer2)
+	f.markInactive("BUYER", buyer1)
+	n, err := f.m.SweepErase(context.Background())
+	if err != nil || n != 1 {
+		t.Fatalf("掃到 %d 個身分 err=%v，預期 1（買家 2 沒有被停用）", n, err)
+	}
+	if got := f.q.count("crm.erase_party"); got != 1 {
+		t.Fatalf("補排 %d 個 job，預期 1", got)
+	}
+	if err := f.m.ErasePartyData(context.Background(), "BUYER", buyer1); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := f.m.SweepErase(context.Background()); err != nil || n != 0 {
+		t.Fatalf("清完後仍掃到 %d 個身分 err=%v", n, err)
+	}
+}
+
+func TestProjectionWaitsForConcurrentClosing(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	closing := make(chan struct{})
+	release := make(chan struct{})
+	txDone := make(chan error, 1)
+	go func() {
+		txDone <- f.db.InTx(ctx, func(ctx context.Context) error {
+			if err := f.owner.CloseForDeletion(ctx, buyer1); err != nil {
+				return err
+			}
+			close(closing)
+			<-release
+			return nil
+		})
+	}()
+	<-closing
+	type result struct {
+		ok  bool
+		err error
+	}
+	res := make(chan result, 1)
+	go func() {
+		ok, err := f.order("evt-1", "O1", f.storeA, buyer1, 1000)
+		res <- result{ok, err}
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for f.lockWaiters() == 0 {
+		select {
+		case r := <-res:
+			close(release)
+			if err := <-txDone; err != nil {
+				t.Error(err)
+			}
+			t.Fatalf("投影沒有等買家關閉的列鎖就結束了：recorded=%v err=%v", r.ok, r.err)
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("等不到投影卡在守門鎖上")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	close(release)
+	if err := <-txDone; err != nil {
+		t.Fatal(err)
+	}
+	r := <-res
+	if r.err != nil || r.ok {
+		t.Fatalf("recorded=%v err=%v，預期 false、nil（買家已關閉）", r.ok, r.err)
+	}
+	if f.count("crm.customers")+f.count("crm.order_nets")+f.count("crm.ledger") != 0 {
+		t.Fatal("投影在買家關閉之後仍寫入了資料")
+	}
+}

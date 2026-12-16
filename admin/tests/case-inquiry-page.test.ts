@@ -40,11 +40,6 @@ import {
 	withMessage,
 } from "./fixtures/report-fixtures";
 
-/**
- * 案件詳情頁的詢問賣家（3c-b-5）：詢問區塊的卡片與按鈕（只看伺服器的 can_*）、讀取失敗只影響詢問區塊、
- * 詢問／回覆（附件上傳）／撤回三個對話框的請求、頁首的等賣家與結案提示。
- */
-
 const Page = requireFromTest(
 	"../src/app/admin/violation-reports/cases/[id]/page",
 ).default as unknown;
@@ -107,7 +102,6 @@ function inquiry(
 	});
 }
 
-/** 請求的純資料（去掉 protobuf 的 $typeName），測試只看欄位。 */
 const plain = (value: unknown) =>
 	JSON.parse(
 		JSON.stringify(value, (key, v) => (key === "$typeName" ? undefined : v)),
@@ -140,8 +134,9 @@ test("詢問區塊：固定說明、空狀態、每筆一張卡（{種類}・{�
 	assert.match(bodyText(), /詢問賣家/u);
 	assert.match(
 		bodyText(),
-		/這裡只記下詢問；賣家端的畫面上線前，系統不會通知賣家，請另外聯絡賣家。詢問只寫你轉述的內容，不要附上通報原文或通報人的資料。/u,
+		/詢問只寫你轉述的內容，不要附上通報原文或通報人的資料。/u,
 	);
+	assert.doesNotMatch(bodyText(), /賣家端的畫面上線前/u);
 	assert.match(bodyText(), /還沒有詢問/u);
 	assert.ok(buttonByText("詢問賣家"), "頁首按鈕");
 
@@ -157,7 +152,6 @@ test("詢問區塊：固定說明、空狀態、每筆一張卡（{種類}・{�
 						state: CaseInquiryState.WITHDRAWN,
 						withdrawCause: CaseInquiryWithdrawCause.CASE_CLOSED,
 						withdrawTime: ts(T0),
-						// 伺服器只在 OPEN 時給 reply_deadline。
 						replyDeadline: undefined,
 					}),
 				],
@@ -182,7 +176,6 @@ test("詢問區塊：固定說明、空狀態、每筆一張卡（{種類}・{�
 		bodyText(),
 		/結案或撤回之後才收到的回覆，請寫在案件的內部註記。/u,
 	);
-	// 相對時間隨現在的時鐘變，這裡只看有走 DeadlineText（「剩…」或「已逾期…」）；已撤回的卡沒有期限（伺服器不給），顯示「-」。
 	assert.match(bodyText(), /期限(剩|已逾期) /u, "OPEN 的期限用相對時間");
 	assert.match(
 		bodyText(),
@@ -243,6 +236,34 @@ test("已回覆的卡：管道、收到的時間、記下、內容與附件連�
 		"不是後台檔案路徑的網址不給連結，只顯示名稱",
 	);
 	assert.match(bodyText(), /附件 2/u);
+});
+
+test("賣家在賣家中心的回覆：管道是賣家中心，顯示回覆的帳號，不顯示管理員記下的欄位", async () => {
+	await openPage(
+		transportWith({
+			getCase: () => ({ case: kase({}) }),
+			listCaseInquiries: () => ({
+				inquiries: [
+					inquiry({
+						state: CaseInquiryState.REPLIED,
+						reply: {
+							body: "我們已補上進貨單",
+							channel: CaseInquiryReplyChannel.SELLER_CENTER,
+							receiveTime: ts(T0),
+							recordTime: ts(T0),
+							repliedByAccountId: "3301",
+							evidence: [],
+						},
+					}),
+				],
+			}),
+		}),
+	);
+	assert.match(bodyText(), /賣家中心/u);
+	assert.match(bodyText(), /回覆的帳號/u);
+	assert.match(bodyText(), /帳號 3301/u);
+	assert.match(bodyText(), /我們已補上進貨單/u);
+	assert.doesNotMatch(bodyText(), /記下/u);
 });
 
 test("詢問讀取失敗：只影響詢問區塊，顯示失敗句與重試；重試成功後列出", async () => {
@@ -355,7 +376,6 @@ test("記下回覆：附件上傳成機敏檔再送出 staged token（依選檔�
 	);
 	await m.render({ settle: false });
 	const time = byId<HTMLInputElement>("record-inquiry-reply-time");
-	// 瀏覽器會把秒為 0 的值正規化成整分，所以只能看有開放秒的輸入（預設值精確到秒由 toLocalInputSeconds 的測試守）。
 	assert.equal(time.step, "1", "輸入框開放到秒");
 	await fill(
 		"record-inquiry-reply-channel",
@@ -527,10 +547,8 @@ test("記下回覆與撤回：已記過／已撤回時顯示橫幅（這次沒�
 	);
 	await click("撤回");
 	assert.match(bodyText(), /撤回詢問/u);
-	assert.match(
-		bodyText(),
-		/撤回之後賣家不必再回覆。賣家端的畫面上線前，請另外告知賣家。/u,
-	);
+	assert.match(bodyText(), /撤回之後賣家不必再回覆。/u);
+	assert.doesNotMatch(bodyText(), /賣家端的畫面上線前/u);
 	await submit("撤回");
 	await until(() => bodyText().includes("這筆詢問先前已撤回。"), "已撤回橫幅");
 });

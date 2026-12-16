@@ -27,7 +27,6 @@ func loadGolden(t *testing.T) []goldenCase {
 	return cases
 }
 
-// 共用 golden：期望值由 icu 參考格式器算出，Go 生成碼要全部相符（TS、Dart 各自斷言同一份檔）。
 func TestGoldenMatchesGeneratedCode(t *testing.T) {
 	cases := loadGolden(t)
 	nonNil := map[string]int{}
@@ -77,7 +76,6 @@ func TestGoldenCoversAudiencesAndLocales(t *testing.T) {
 	}
 }
 
-// en 沒有翻譯的 key 一律輸出 zh-TW 的文字（§2.4 缺字的行為）。
 func TestMissingEnglishFallsBackToChinese(t *testing.T) {
 	zh, _ := For(ZhTW).SellerMeasureKind("WARNING")
 	en, ok := For(EN).SellerMeasureKind("WARNING")
@@ -95,14 +93,12 @@ func TestUnknownValuesHaveNoText(t *testing.T) {
 			t.Errorf("SellerMeasureKind(%q) = %q, %v", v, got, ok)
 		}
 	}
-	// 名詞參數不認得時整個函式沒有文字，不拼出半句。
 	if got, ok := For(ZhTW).SellerMeasureTitleRisk("NOPE"); ok || got != "" {
 		t.Errorf("SellerMeasureTitleRisk(NOPE) = %q, %v", got, ok)
 	}
 	if got, ok := For(ZhTW).SellerMeasureTitleRisk("FRAUD"); !ok || got != "風險：詐欺" {
 		t.Errorf("SellerMeasureTitleRisk(FRAUD) = %q, %v", got, ok)
 	}
-	// 「停權中」只由 SUSPENSION 選出；不認得的 kind 與沒有指定的 kind（other）不能被說成停權中，內容下架尤其不能。
 	for kind, want := range map[string]string{"SUSPENSION": "停權中", "TERMINATION": "合作已終止", "NOPE": "生效中", "": "生效中", "CONTENT_TAKEDOWN": "生效中"} {
 		if got, _ := For(ZhTW).SellerMeasureState("ACTIVE", kind); got != want {
 			t.Errorf("ACTIVE + %q = %q，要 %q", kind, got, want)
@@ -119,7 +115,6 @@ func TestUnknownValuesHaveNoText(t *testing.T) {
 	}
 }
 
-// 政策分類（platform/policy）的每個值在目錄都有名稱，名稱是術語表「治理」的詞；舊的違規類別（ViolationCategory）沒有了。
 func TestEveryPolicyCategoryHasACatalogName(t *testing.T) {
 	names := map[policy.Category]string{}
 	for _, c := range policy.Values() {
@@ -145,14 +140,7 @@ func TestEveryPolicyCategoryHasACatalogName(t *testing.T) {
 	}
 }
 
-// 變體依受眾 omit：APPROVED 沒有 action；CLOSED 的請求狀態標籤只有 staff 有。
 func TestOmitByAudience(t *testing.T) {
-	if got, ok := For(ZhTW).SellerKYCFlowStatusAction("APPROVED"); ok {
-		t.Errorf("APPROVED 沒有 action，得到 %q", got)
-	}
-	if got, ok := For(ZhTW).SellerKYCFlowStatusAction("SUBMITTED"); !ok || got != "查看進度" {
-		t.Errorf("SUBMITTED action = %q, %v", got, ok)
-	}
 	if got, ok := For(ZhTW).SellerMeasureRequestStateWithKind("CLOSED", "APPEAL"); ok {
 		t.Errorf("賣家端不顯示 CLOSED，得到 %q", got)
 	}
@@ -161,11 +149,10 @@ func TestOmitByAudience(t *testing.T) {
 	}
 }
 
-// staff 的名詞與預設受眾不同；沒有 staff 的 enum，後台用預設受眾。
 func TestStaffAudience(t *testing.T) {
-	d, _ := For(ZhTW).SellerKYCFlowStatus("SUBMITTED")
-	s, _ := Staff().SellerKYCFlowStatus("SUBMITTED")
-	if d != "平台審核中" || s != "待審核" {
+	d, _ := For(ZhTW).SellerKYCStatus("SUBMITTED")
+	s, _ := Staff().SellerKYCStatus("SUBMITTED")
+	if d != "審核中" || s != "待審核" {
 		t.Errorf("default=%q staff=%q", d, s)
 	}
 	if got, _ := Staff().SellerMeasureKind("WARNING"); got != "警告" {
@@ -176,7 +163,6 @@ func TestStaffAudience(t *testing.T) {
 	}
 }
 
-// 整數參數三端都輸出十進位 ASCII、不分組（golden 也鎖了 TS、Dart）。
 func TestIntegerIsPlainDecimal(t *testing.T) {
 	got := For(ZhTW).SellerMeasureRejectionCooldownWarning(1234)
 	if !strings.Contains(got, " 1234 日") {
@@ -213,7 +199,6 @@ func TestLocaleSeam(t *testing.T) {
 	}
 }
 
-// 伺服器文字的時間版面只有 FormatDateTime 一處：台北時間、到分鐘；沒有核可版面的語系用預設語系的。
 func TestFormatDateTimeIsTaipeiMinutes(t *testing.T) {
 	at := time.Date(2026, 10, 1, 23, 30, 45, 0, time.UTC)
 	for _, l := range []Locale{ZhTW, EN, Locale("fr")} {
@@ -223,7 +208,6 @@ func TestFormatDateTimeIsTaipeiMinutes(t *testing.T) {
 	}
 }
 
-// Message.Locale 是實際使用的語系：en 缺字時退回 zh-TW，就必須標 zh-TW（ADR D3）；zh-TW 一律標 zh-TW。
 func TestCommonErrorReportsTheResolvedLocale(t *testing.T) {
 	zh, ok := For(ZhTW).CommonError("UNAUTHENTICATED")
 	if !ok || zh.Locale != ZhTW || zh.Text == "" {

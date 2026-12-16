@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// prospectModule 記下每個指令收到的輸入，回傳設定好的業者；err 非 nil 時指令回這個錯誤。
 type prospectModule struct {
 	ProspectModule
 	prospect model.Prospect
@@ -103,7 +102,6 @@ var prospectNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 
 func str(s string) *string { return &s }
 
-// fullProspect 是每個欄位都有值的業者（含單筆讀取才有的聯絡方式與分類）。
 func fullProspect() model.Prospect {
 	store, merged, creator, updater := int64(77), int64(5), int64(11), int64(12)
 	converted := prospectNow.Add(time.Hour)
@@ -128,8 +126,6 @@ func prospectHandler(t *testing.T, m *prospectModule) *Prospects {
 	return NewProspects(m, images)
 }
 
-// 逐欄位對照：模組的 Prospect 每個欄位都對應到 proto 的一個欄位；proto 的欄位除了 INPUT_ONLY 的上傳（只在請求）以外都要被填。
-// 沒有對應的欄位：模組的 Version 轉成 etag、LogoKey 與 CoverKey 轉成 Image，ConvertedAt 轉成 convert_time。
 func TestProspectMapperFillsEveryResponseField(t *testing.T) {
 	h := prospectHandler(t, &prospectModule{})
 	got, err := h.toProspect(fullProspect())
@@ -161,7 +157,6 @@ func TestProspectMapperFillsEveryResponseField(t *testing.T) {
 		!slices.Equal(got.GetCategoryIds(), []string{"c1", "c2"}) {
 		t.Fatalf("got=%v", got)
 	}
-	// 沒有值的欄位：空字串、不設，不是零值冒充有值。
 	empty, err := h.toProspect(model.Prospect{ID: 1, Version: 1, DisplayName: "x", VendorType: model.VendorIndividual, Status: model.ProspectStatusActive, OutreachStatus: model.OutreachNotContacted})
 	if err != nil {
 		t.Fatal(err)
@@ -170,13 +165,11 @@ func TestProspectMapperFillsEveryResponseField(t *testing.T) {
 		empty.GetMergedIntoId() != "" || empty.GetTaxId() != "" || empty.GetCreatedByAdminId() != "" || len(empty.GetContacts()) != 0 {
 		t.Fatalf("empty=%v", empty)
 	}
-	// 舊資料可能存完整網址：不能組進 URI template。
 	if _, err := h.toProspect(model.Prospect{LogoKey: str("https://x.example/a.jpg")}); apperr.KindOf(err) != apperr.KindUnavailable {
 		t.Fatalf("err=%v", err)
 	}
 }
 
-// 模組的每個欄位都在 proto 有對應：模組的值域與契約的列舉一一對應。
 func TestProspectEnumsMatchTheModule(t *testing.T) {
 	for name, mismatches := range map[string][]string{
 		"ProspectStatus": rpc.EnumMismatches[adminpb.ProspectStatus](model.ProspectStatusValues()),
@@ -193,7 +186,6 @@ func TestProspectEnumsMatchTheModule(t *testing.T) {
 	}
 }
 
-// 每個錯誤欄位對應都指到請求訊息裡真的存在的路徑（proto 改名時對應表要跟著改）。
 func TestProspectFieldPathsExistInTheRequests(t *testing.T) {
 	for name, c := range map[string]struct {
 		desc  protoreflect.MessageDescriptor
@@ -213,7 +205,6 @@ func TestProspectFieldPathsExistInTheRequests(t *testing.T) {
 	}
 }
 
-// 寫入的指令都用呼叫的管理員，ID 由字串解析，confirmed_distinct_prospect_ids 轉成整數。
 func TestProspectCommandsUseTheCallingAdmin(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -261,7 +252,6 @@ func TestProspectCommandsUseTheCallingAdmin(t *testing.T) {
 	}
 }
 
-// 格式不對的 ID 與沒有登入的管理員在呼叫模組之前就被擋下。
 func TestProspectCommandsRejectBadIDsBeforeTheModule(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -294,7 +284,6 @@ func TestProspectCommandsRejectBadIDsBeforeTheModule(t *testing.T) {
 	}
 }
 
-// Update、Archive、Merge（兩邊）、Convert 的 etag 必填：沒帶回 invalid_argument、不呼叫模組；Restore 不帶 etag。
 func TestProspectStateCommandsRequireAnEtagExceptRestore(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -312,7 +301,6 @@ func TestProspectStateCommandsRequireAnEtagExceptRestore(t *testing.T) {
 	if m.calls != 0 {
 		t.Fatalf("沒有 etag 的指令不能呼叫模組：%d", m.calls)
 	}
-	// 沒帶 etag 的錯誤指到 etag 欄位。
 	_, err = h.ArchiveProspect(ctx, connect.NewRequest(&adminpb.ArchiveProspectRequest{Id: "9"}))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "etag" {
@@ -326,9 +314,8 @@ func TestProspectStateCommandsRequireAnEtagExceptRestore(t *testing.T) {
 	}
 }
 
-// 版本衝突原樣轉出（ABORTED 與 VERSION_CONFLICT 由 rpc 的轉換點負責，wire 上的結果在 integration 測試）。
 func TestProspectVersionConflictPassesThroughAsTheModuleClassified(t *testing.T) {
-	m := &prospectModule{err: apperr.VersionConflict("業者已被修改")}
+	m := &prospectModule{err: apperr.VersionConflict("the prospect was modified")}
 	h := prospectHandler(t, m)
 	_, err := h.ArchiveProspect(adminCtx(1), connect.NewRequest(&adminpb.ArchiveProspectRequest{Id: "9", Etag: "1"}))
 	var ae *apperr.Error
@@ -337,9 +324,8 @@ func TestProspectVersionConflictPassesThroughAsTheModuleClassified(t *testing.T)
 	}
 }
 
-// 模組帶 reason 與 metadata 的錯誤原樣轉出（reason 由模組附上，傳輸層沒有特例；wire 上的 ErrorInfo 在 integration 測試）。
 func TestProspectModuleErrorsWithReasonPassThroughUnchanged(t *testing.T) {
-	matched := apperr.FailedPrecondition("相符").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7,12")
+	matched := apperr.FailedPrecondition("prospect match found").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7,12")
 	m := &prospectModule{err: matched}
 	h := prospectHandler(t, m)
 	valid := &adminpb.CreateProspectRequest{Prospect: &adminpb.Prospect{DisplayName: "x", VendorType: adminpb.VendorType_VENDOR_TYPE_INDIVIDUAL}}
@@ -356,8 +342,6 @@ func TestProspectModuleErrorsWithReasonPassThroughUnchanged(t *testing.T) {
 	}
 }
 
-// UpdateProspect 依 update_mask 只送選到的欄位：沒選到是保留（nil），選到卻沒有值是清掉；OUTPUT_ONLY、IDENTIFIER 與 etag
-// 列在 mask 裡也不當成資料。
 func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -366,7 +350,6 @@ func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 		_, err := h.UpdateProspect(adminCtx(9), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: p, UpdateMask: mask(paths...)}))
 		return err
 	}
-	// 只選 display_name 與 region：其他欄位即使請求裡有值也不送。
 	if err := update(&adminpb.Prospect{Id: "9", Etag: "4", DisplayName: "新名", Region: "花蓮", Category: "不採用", PriorityStars: 5}, "display_name", "region"); err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +359,6 @@ func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 		u.VendorType != nil || u.OutreachStatus != nil || u.ProductSummary != nil || u.Positioning != nil || u.ResearchSummary != nil || u.PriorityLetter != nil {
 		t.Fatalf("update=%+v", u)
 	}
-	// 選到卻沒有值：文字是空字串（清掉），聯絡方式與分類是空清單、星數是 0。
 	if err := update(&adminpb.Prospect{Id: "9", Etag: "4"}, "tax_id", "category", "contacts", "category_ids", "priority_stars"); err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +367,6 @@ func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 		u.CategoryIDs == nil || len(*u.CategoryIDs) != 0 || u.PriorityStars == nil || *u.PriorityStars != 0 || u.DisplayName != nil {
 		t.Fatalf("clear=%+v", u)
 	}
-	// 聯絡方式整批替換。
 	if err := update(&adminpb.Prospect{Id: "9", Etag: "4", Contacts: []*adminpb.ProspectContact{
 		{Kind: adminpb.ContactKind_CONTACT_KIND_EMAIL, Value: "a@example.com", Primary: true}, {Kind: adminpb.ContactKind_CONTACT_KIND_SOCIAL, Value: "@wang"},
 	}}, "contacts"); err != nil {
@@ -394,7 +375,6 @@ func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 	if c := *m.update.Contacts; len(c) != 2 || c[0] != (model.ContactPoint{Kind: model.ContactEmail, Value: "a@example.com", Primary: true}) || c[1].Kind != model.ContactSocial {
 		t.Fatalf("contacts=%+v", c)
 	}
-	// 沒帶 mask：只有有值的欄位。
 	_, err := h.UpdateProspect(adminCtx(9), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: &adminpb.Prospect{Id: "9", Etag: "4", Positioning: "高價"}}))
 	if err != nil {
 		t.Fatal(err)
@@ -402,7 +382,6 @@ func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 	if u = m.update; *u.Positioning != "高價" || u.DisplayName != nil || u.Contacts != nil || u.PriorityStars != nil {
 		t.Fatalf("implicit=%+v", u)
 	}
-	// OUTPUT_ONLY、IDENTIFIER、etag 列在 mask 裡也不回錯、不送。
 	if err := update(&adminpb.Prospect{Id: "9", Etag: "4", Status: adminpb.ProspectStatus_PROSPECT_STATUS_ARCHIVED, MergedIntoId: "3"}, "status", "merged_into_id", "id", "etag", "logo_image", "convert_time"); err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +389,6 @@ func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 	if u.ExpectedVersion != 4 || u.DisplayName != nil || u.VendorType != nil || u.OutreachStatus != nil || u.Logo != nil {
 		t.Fatalf("outputonly=%+v", u)
 	}
-	// 沒有任何可寫的欄位被選到也照送給模組（模組沒有改變時不寫入）。
 	calls := m.calls
 	wantInvalidArgument(t, update(&adminpb.Prospect{Id: "9", Etag: "4"}, "no_such_field"))
 	wantInvalidArgument(t, update(&adminpb.Prospect{Id: "9", Etag: "4"}, "contacts.value"))
@@ -420,7 +398,6 @@ func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 	}
 }
 
-// 列了 outreach_status 卻沒有值不能默默重設成 NOT_CONTACTED（模組把空值當成預設值）；有值時照送。
 func TestUpdateProspectNeverTreatsAnUnsetOutreachStatusAsAValue(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -438,7 +415,6 @@ func TestUpdateProspectNeverTreatsAnUnsetOutreachStatusAsAValue(t *testing.T) {
 	if got := m.update.OutreachStatus; got == nil || *got != model.OutreachInvited {
 		t.Fatalf("outreach=%v", got)
 	}
-	// 沒有值的 vendor_type 交給模組回報不合法，不當成有效值。
 	if err := send(&adminpb.Prospect{Id: "9", Etag: "4"}, "vendor_type"); err != nil {
 		t.Fatal(err)
 	}
@@ -447,7 +423,6 @@ func TestUpdateProspectNeverTreatsAnUnsetOutreachStatusAsAValue(t *testing.T) {
 	}
 }
 
-// INPUT_ONLY 的上傳：列進 mask 才送，帶 staged token 與來源網址；沒列就沿用；列了卻沒有上傳是自相矛盾；建立時不收。
 func TestUpdateProspectImageUploadsAreInputOnlyAndNeedTheMask(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -468,7 +443,6 @@ func TestUpdateProspectImageUploadsAreInputOnlyAndNeedTheMask(t *testing.T) {
 	if got := m.update; got.Logo == nil || got.Cover == nil || got.Cover.StagedToken != "tok-cover" || got.Cover.SourceURL != "" {
 		t.Fatalf("both=%+v %+v", got.Logo, got.Cover)
 	}
-	// 沒帶 mask：有上傳就換。
 	if _, err := h.UpdateProspect(adminCtx(9), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: &adminpb.Prospect{Id: "9", Etag: "4", CoverUpload: up}})); err != nil {
 		t.Fatal(err)
 	}
@@ -487,7 +461,6 @@ func TestUpdateProspectImageUploadsAreInputOnlyAndNeedTheMask(t *testing.T) {
 	}
 }
 
-// 清單的 page token 綁在篩選上；篩選照轉給模組；UNSPECIFIED 的篩選不送；解得開但內容不合法的 token 被拒絕。
 func TestListProspectsBindsThePageTokenToTheFilters(t *testing.T) {
 	cursor := &model.ProspectCursor{UpdatedAt: prospectNow, ProspectID: 9}
 	m := &prospectModule{page: model.ProspectPage{Items: []model.Prospect{fullProspect()}, Next: cursor}}
@@ -521,7 +494,6 @@ func TestListProspectsBindsThePageTokenToTheFilters(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 重複與統編對帳的 token 同樣要有效；回傳的每一筆帶兩邊或店家的欄位。
 func TestProspectPairListsMapEveryFieldAndRejectEmptyCursors(t *testing.T) {
 	left, right := fullProspect(), fullProspect()
 	right.ID = 10
@@ -559,7 +531,6 @@ func TestProspectPairListsMapEveryFieldAndRejectEmptyCursors(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 預覽把請求原樣交給模組，回傳比對的層級與命中的鍵。
 func TestPreviewProspectMapsTheMatches(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -577,7 +548,6 @@ func TestPreviewProspectMapsTheMatches(t *testing.T) {
 	}
 }
 
-// 標記配對用呼叫的管理員，不帶 etag；ID 格式不對在呼叫模組之前就被擋下；模組的錯誤（同一個 ID 等）照欄位對應。
 func TestMarkProspectsDistinctUsesTheCallingAdminAndValidatesIDs(t *testing.T) {
 	m := &prospectModule{}
 	h := prospectHandler(t, m)
@@ -608,7 +578,6 @@ func TestMarkProspectsDistinctUsesTheCallingAdminAndValidatesIDs(t *testing.T) {
 	}
 }
 
-// 建立時的上傳被拒絕時，錯誤指到實際設定的那一個欄位。
 func TestCreateProspectUploadRejectionNamesTheFieldThatWasSet(t *testing.T) {
 	h := prospectHandler(t, &prospectModule{})
 	up := &adminpb.ProspectImageUpload{StagedToken: "tok"}
@@ -624,7 +593,6 @@ func TestCreateProspectUploadRejectionNamesTheFieldThatWasSet(t *testing.T) {
 	}
 }
 
-// update_mask 的 "*" 選到所有可寫的欄位，包含上傳與 outreach_status，所以它們都必須有值；都有時全部送出。
 func TestUpdateProspectWildcardMaskRequiresUploadsAndOutreachStatus(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
@@ -656,7 +624,6 @@ func TestUpdateProspectWildcardMaskRequiresUploadsAndOutreachStatus(t *testing.T
 	}
 }
 
-// 模組的命中原因與契約的列舉一一對應：對不上的值轉成 UNSPECIFIED 會被這裡擋下。
 func TestMatchReasonsMatchTheContractEnum(t *testing.T) {
 	if got := rpc.EnumMismatches[adminpb.ProspectMatchReason](model.MatchReasonValues()); len(got) != 0 {
 		t.Fatalf("mismatches: %v", got)

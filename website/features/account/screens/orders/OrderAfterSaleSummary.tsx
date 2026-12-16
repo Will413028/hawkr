@@ -13,20 +13,9 @@ function reasonLabel(reason: string): string {
 }
 
 function formatDate(raw: string): string {
-	// 解不出來就把原字串照登（沿用原行為）。
 	return formatTaipeiDate(raw) || raw;
 }
 
-/**
- * Buyer order-detail "售後案件" block. Owns the after-sale CTA:
- *   - case exists → summary + 查看售後案件
- *   - no case + canRefund → hint + 申請退換貨
- *   - otherwise → nothing
- *
- * When `hideApplyCta` is set (e.g. the 已送達 action card already shows
- * 申請退換貨), the "no case + canRefund" apply block is suppressed so the
- * button isn't rendered twice; the existing-case summary still shows.
- */
 export function OrderAfterSaleSummary({
 	orderNo,
 	canRefund,
@@ -39,13 +28,10 @@ export function OrderAfterSaleSummary({
 	const { lookup, loading } = useMyAfterSales();
 	const aftersale = lookup.get(orderNo);
 
-	// Nothing to show and can't apply → render nothing (no empty noise).
 	if (!aftersale && !canRefund) return null;
-	// Still loading the list and there's no reason to apply yet — wait.
 	if (!aftersale && loading) return null;
 
 	if (!aftersale) {
-		// Apply CTA owned elsewhere (delivered action card) → stay silent.
 		if (hideApplyCta) return null;
 		return (
 			<section className="bg-content1 border border-divider rounded-hkui-lg p-5">

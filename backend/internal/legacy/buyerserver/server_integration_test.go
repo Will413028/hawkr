@@ -7,8 +7,10 @@ import (
 	"io"
 	"log/slog"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -16,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -29,13 +30,9 @@ func TestEveryLegacyBuyerRPCReadsTheModule(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	db := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}))
-	queue, err := jobs.NewInsertOnly(db)
-	if err != nil {
-		t.Fatal(err)
-	}
 	bus := events.NewBus()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	b := buyer.New(buyer.Deps{DB: db, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
+	b := buyer.New(buyer.Deps{DB: db, Events: bus, SKUs: foundSKUs{}, Now: time.Now, Logger: log})
 	var accountID int64
 	if err := db.Pool().QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&accountID); err != nil {
 		t.Fatal(err)
@@ -51,31 +48,20 @@ func TestEveryLegacyBuyerRPCReadsTheModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := b.AddFavorite(ctx, p.BuyerID, 11); err != nil {
+	product := uuid.NewV7()
+	if err := b.AddFavorite(ctx, p.BuyerID, product); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.Follow(ctx, p.BuyerID, 91); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.SubscribeRestock(ctx, p.BuyerID, 11); err != nil {
+	if err := b.SubscribeRestock(ctx, p.BuyerID, product, uuid.NewV7()); err != nil {
 		t.Fatal(err)
 	}
 	s := New(b)
 	t.Run("GetBuyerProfile", func(t *testing.T) {
 		r, e := s.GetBuyerProfile(ctx, connect.NewRequest(&pb.GetBuyerProfileRequest{AccountId: accountID}))
 		if e != nil || r.Msg.GetData().GetId() != strconv.FormatInt(p.BuyerID, 10) {
-			t.Fatalf("%v %v", r, e)
-		}
-	})
-	t.Run("GetBuyerProfileByBuyerID", func(t *testing.T) {
-		r, e := s.GetBuyerProfileByBuyerID(ctx, connect.NewRequest(&pb.GetBuyerProfileByBuyerIDRequest{BuyerId: p.BuyerID}))
-		if e != nil || r.Msg.GetData().GetAccountId() != strconv.FormatInt(accountID, 10) {
-			t.Fatalf("%v %v", r, e)
-		}
-	})
-	t.Run("GetAddressList", func(t *testing.T) {
-		r, e := s.GetAddressList(ctx, connect.NewRequest(&pb.GetAddressListRequest{BuyerId: p.BuyerID}))
-		if e != nil || len(r.Msg.GetData()) != 1 || r.Msg.GetData()[0].GetId() != strconv.FormatInt(a.AddressID, 10) {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
@@ -87,7 +73,7 @@ func TestEveryLegacyBuyerRPCReadsTheModule(t *testing.T) {
 	})
 	t.Run("ListFavoritedProductIds", func(t *testing.T) {
 		r, e := s.ListFavoritedProductIds(ctx, connect.NewRequest(&pb.ListFavoritedProductIdsRequest{BuyerId: p.BuyerID}))
-		if e != nil || len(r.Msg.GetProductIds()) != 1 || r.Msg.GetProductIds()[0] != 11 {
+		if e != nil || r.Msg.GetCode() != 0 || len(r.Msg.GetProductIds()) != 0 {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
@@ -108,15 +94,8 @@ func TestEveryLegacyBuyerRPCReadsTheModule(t *testing.T) {
 		if e != nil || r.Msg.GetPrincipals()[p.BuyerID] != accountID {
 			t.Fatalf("%v %v", r, e)
 		}
-		// 不存在的 ID 只在 unresolved_ids，不在 principals 裡（不回吐 buyer_id 冒充 account_id）。
 		r, e = s.ResolvePrincipals(ctx, connect.NewRequest(&pb.ResolvePrincipalsRequest{Ids: []int64{p.BuyerID, 999999}}))
 		if _, ok := r.Msg.GetPrincipals()[999999]; e != nil || ok || len(r.Msg.GetUnresolvedIds()) != 1 || r.Msg.GetUnresolvedIds()[0] != 999999 || len(r.Msg.GetPrincipals()) != 1 {
-			t.Fatalf("%v %v", r, e)
-		}
-	})
-	t.Run("BatchGetBuyerMetaByBuyerIDs", func(t *testing.T) {
-		r, e := s.BatchGetBuyerMetaByBuyerIDs(ctx, connect.NewRequest(&pb.BatchGetBuyerMetaByBuyerIDsRequest{BuyerIds: []int64{p.BuyerID}}))
-		if e != nil || r.Msg.GetBuyers()[p.BuyerID].GetNickname() != "買家甲" {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
@@ -132,41 +111,48 @@ func TestEveryLegacyBuyerRPCReadsTheModule(t *testing.T) {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
-	t.Run("GetSubscriberDashboardStats", func(t *testing.T) {
-		r, e := s.GetSubscriberDashboardStats(ctx, connect.NewRequest(&pb.GetSubscriberDashboardStatsRequest{StoreId: 91}))
-		if e != nil || r.Msg.GetTotal() != 1 {
-			t.Fatalf("%v %v", r, e)
-		}
-	})
-	t.Run("BatchGetSubscriberCounts", func(t *testing.T) {
-		r, e := s.BatchGetSubscriberCounts(ctx, connect.NewRequest(&pb.BatchGetSubscriberCountsRequest{StoreIds: []int64{91}}))
-		if e != nil || r.Msg.GetCounts()[91] != 1 {
+	t.Run("CheckFavorite on an integer product ID of the old product service", func(t *testing.T) {
+		r, e := s.CheckFavorite(ctx, connect.NewRequest(&pb.CheckFavoriteRequest{BuyerId: p.BuyerID, ProductId: "11"}))
+		if e != nil || r.Msg.GetCode() != 0 || r.Msg.GetFavorited() {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
 	t.Run("CheckFavorite", func(t *testing.T) {
-		r, e := s.CheckFavorite(ctx, connect.NewRequest(&pb.CheckFavoriteRequest{BuyerId: p.BuyerID, ProductId: "11"}))
+		r, e := s.CheckFavorite(ctx, connect.NewRequest(&pb.CheckFavoriteRequest{BuyerId: p.BuyerID, ProductId: product.String()}))
 		if e != nil || !r.Msg.GetFavorited() {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
 	t.Run("BatchCheckFavorites", func(t *testing.T) {
-		r, e := s.BatchCheckFavorites(ctx, connect.NewRequest(&pb.BatchCheckFavoritesRequest{BuyerId: p.BuyerID, ProductIds: []string{"11"}}))
-		if e != nil || len(r.Msg.GetFavoritedProductIds()) != 1 || r.Msg.GetFavoritedProductIds()[0] != "11" {
+		r, e := s.BatchCheckFavorites(ctx, connect.NewRequest(&pb.BatchCheckFavoritesRequest{BuyerId: p.BuyerID, ProductIds: []string{product.String(), "11"}}))
+		if e != nil || len(r.Msg.GetFavoritedProductIds()) != 1 || r.Msg.GetFavoritedProductIds()[0] != product.String() {
+			t.Fatalf("%v %v", r, e)
+		}
+	})
+	t.Run("BatchCheckFavorites with an upper-case product ID", func(t *testing.T) {
+		upper := strings.ToUpper(product.String())
+		r, e := s.BatchCheckFavorites(ctx, connect.NewRequest(&pb.BatchCheckFavoritesRequest{BuyerId: p.BuyerID, ProductIds: []string{upper}}))
+		if e != nil || len(r.Msg.GetFavoritedProductIds()) != 1 || r.Msg.GetFavoritedProductIds()[0] != upper {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
 	t.Run("BatchCheckRestockSubscriptions", func(t *testing.T) {
-		r, e := s.BatchCheckRestockSubscriptions(ctx, connect.NewRequest(&pb.BatchCheckRestockSubscriptionsRequest{BuyerId: p.BuyerID, ProductIds: []string{"11"}}))
-		if e != nil || !r.Msg.GetSubscribed()["11"] {
+		r, e := s.BatchCheckRestockSubscriptions(ctx, connect.NewRequest(&pb.BatchCheckRestockSubscriptionsRequest{BuyerId: p.BuyerID, ProductIds: []string{product.String(), "11"}}))
+		if e != nil || !r.Msg.GetSubscribed()[product.String()] || r.Msg.GetSubscribed()["11"] || len(r.Msg.GetSubscribed()) != 2 {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
-	t.Run("GetSubscribersList", func(t *testing.T) {
-		r, e := s.GetSubscribersList(ctx, connect.NewRequest(&pb.GetSubscribersListRequest{StoreId: 91}))
-		// id 是舊的追蹤列 ID；模組是複合鍵、沒有列 ID，所以不填，不以 buyer_id 冒充。
-		if e != nil || len(r.Msg.GetData()) != 1 || r.Msg.GetData()[0].GetBuyerId() != p.BuyerID || r.Msg.GetData()[0].GetId() != 0 {
+	t.Run("BatchCheckRestockSubscriptions with an upper-case product ID", func(t *testing.T) {
+		upper := strings.ToUpper(product.String())
+		r, e := s.BatchCheckRestockSubscriptions(ctx, connect.NewRequest(&pb.BatchCheckRestockSubscriptionsRequest{BuyerId: p.BuyerID, ProductIds: []string{upper}}))
+		if e != nil || !r.Msg.GetSubscribed()[upper] || len(r.Msg.GetSubscribed()) != 1 {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
+}
+
+type foundSKUs struct{}
+
+func (foundSKUs) LockForSubscription(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
 }

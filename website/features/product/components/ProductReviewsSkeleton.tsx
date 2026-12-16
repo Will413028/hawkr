@@ -7,7 +7,6 @@ import {
 const BONE =
 	"inline-block max-w-full rounded bg-hk-border-soft/60 animate-pulse motion-reduce:animate-none";
 
-/** Holds the same heading, avatar, rating and text line boxes as PDP reviews. */
 export default function ProductReviewsSkeleton() {
 	return (
 		<div className="mb-8" aria-busy="true" role="status">

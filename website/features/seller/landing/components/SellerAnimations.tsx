@@ -4,13 +4,6 @@ import type Lenis from "lenis";
 import type LenisSnap from "lenis/snap";
 import { useEffect } from "react";
 
-/**
- * One page-scoped motion controller for the public seller landing page.
- *
- * The server-rendered page remains complete without JavaScript. GSAP, Lenis,
- * and pointer physics are loaded only as progressive enhancement, while touch
- * and reduced-motion users keep the original native experience.
- */
 export default function SellerAnimations() {
 	useEffect(() => {
 		const root = document.querySelector<HTMLElement>(".seller-onboarding");

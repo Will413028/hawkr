@@ -22,7 +22,6 @@ func (noRatings) StoreRatingStats(context.Context, []int64) (map[int64]httpselle
 	return nil, nil
 }
 
-// Stats 是 httpapi.Deps.Stats 的測試替身：粉絲與評價都沒有資料（卡片與統計的欄位不設）。只給測試 import。
 func Stats(t testing.TB) *httpseller.StatsSource {
 	t.Helper()
 	s, err := httpseller.NewStatsSource(noFollowers{}, noRatings{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -32,7 +31,6 @@ func Stats(t testing.TB) *httpseller.StatsSource {
 	return s
 }
 
-// WebOrigin 是 httpapi.Deps.WebOrigin 的測試用網域。只給測試 import。
 func WebOrigin(t testing.TB) rpc.WebOrigin {
 	t.Helper()
 	w, err := rpc.NewWebOrigin("https://web.example.test")
@@ -40,4 +38,13 @@ func WebOrigin(t testing.TB) rpc.WebOrigin {
 		t.Fatal(err)
 	}
 	return w
+}
+
+func Images(t testing.TB) rpc.Images {
+	t.Helper()
+	i, err := rpc.NewImages("https://media.example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return i
 }

@@ -1,0 +1,263 @@
+path,類別,去向,子步驟
+`AGENTS.md`,指令檔,改：@hawkr/twaddr 描述改為「台灣地區資料集」,2b1
+`admin/next.config.ts`,依賴設定,保留：@hawkr/twaddr 仍為依賴,—
+`admin/package.json`,依賴設定,保留：@hawkr/twaddr 仍為依賴,—
+`admin/src/app/admin/merchants/[id]/store-detail.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`admin/src/app/admin/merchants/store-row.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`admin/tests/merchant-store-detail.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`admin/tests/merchant-store-row.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`api/hawkr/admin/seller/v1alpha1/seller.proto`,契約,改：引用 PostalAddress 處隨之改；`town_code` 改 region_code＋administrative_area＋locality（A4）,2b2
+`api/hawkr/buyer/v1alpha1/buyer.proto`,契約,改：引用 PostalAddress 處隨之改；`town_code` 改 region_code＋administrative_area＋locality（A4）,2b2
+`api/hawkr/common/v1alpha1/postal_address.proto`,契約,改：欄位改為 region_code、postal_code、administrative_area、locality、address_lines,2b2
+`api/hawkr/common/v1alpha1/store_card.proto`,契約,改：引用 PostalAddress 處隨之改；`town_code` 改 region_code＋administrative_area＋locality（A4）,2b2
+`api/hawkr/seller/v1alpha1/seller.proto`,契約,改：引用 PostalAddress 處隨之改；`town_code` 改 region_code＋administrative_area＋locality（A4）,2b2
+`backend/api/proto/order/order.proto`,Java 舊服務,刪：隨步驟 9 刪 Java 與其 proto,9
+`backend/api/proto/seller/seller.proto`,舊 seller gRPC 契約,保留：Java 還讀 town_code，2b3 的 legacy/sellerserver 由 TW 的 locality 轉出；步驟 9 隨 Java 刪除,9
+`backend/docs/detailed-design/03-order-service-detailed-design.md`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`backend/docs/detailed-design/09-aftersales-service-detailed-design.md`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`backend/docs/detailed-design/48-seo-optimization-detailed-design.md`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`backend/docs/detailed-design/56-delegated-operations-detailed-design.md`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`backend/docs/modules/ordering.md`,模組規格,改：收件地址欄位改國際模型與配送範圍檢查,2b5
+`backend/docs/modules/seller/lifecycle.md`,模組規格,改：店家／KYC 地址、公開位置、配送範圍,2b3
+`backend/docs/modules/seller/overview.md`,模組規格,改：店家／KYC 地址、公開位置、配送範圍,2b3
+`backend/docs/plans/2026-09-24-go-modular-monolith.md`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`backend/docs/plans/2026-09-24-go-modular-monolith/replicas.csv`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`backend/docs/plans/2026-12-16-b8-ordering.md`,計畫,保留（本計畫與附件）,—
+`backend/docs/plans/2026-12-16-b8-ordering/inventory/deferred.md`,計畫,保留（本計畫與附件）,—
+`backend/docs/plans/2026-12-16-b8-ordering/inventory/outbound.csv`,計畫,保留（本計畫與附件）,—
+`backend/docs/plans/2026-12-16-b8-ordering/inventory/tables.csv`,計畫,保留（本計畫與附件）,—
+`backend/gateway/internal/handler/admin_delegated_order.go`,舊 gateway,刪：隨步驟 9 刪 Java 結帳與代客下單,9
+`backend/gateway/internal/handler/delegation/diff.go`,舊 gateway,刪：隨步驟 9 刪 Java 結帳與代客下單,9
+`backend/infra/seed-data/01-account.sql`,seed,改：種子地址改新欄位,2b3
+`backend/internal/app/dev_seed.go`,seed,改：種子地址改新欄位,2b3
+`backend/internal/app/dev_seed_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/app/dev_seed_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/app/seller_relay_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/app/seller_views_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/buyer/app.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/httpapi/buyer/buyer_integration_test.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/httpapi/buyer/card_ratings_test.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/httpapi/catalog/handler_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/delegation/admin_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/discovery/public_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/seller.pb.go`,生成檔,重新生成,2b2（Go）／2b4（TS）
+`backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyer.pb.go`,生成檔,重新生成,2b2（Go）／2b4（TS）
+`backend/internal/httpapi/gen/hawkr/common/v1alpha1/postal_address.pb.go`,生成檔,重新生成,2b2（Go）／2b4（TS）
+`backend/internal/httpapi/gen/hawkr/common/v1alpha1/store_card.pb.go`,生成檔,重新生成,2b2（Go）／2b4（TS）
+`backend/internal/httpapi/gen/hawkr/seller/v1alpha1/seller.pb.go`,生成檔,重新生成,2b2（Go）／2b4（TS）
+`backend/internal/httpapi/review/review_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/seller/admin.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/httpapi/seller/admin_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/seller/admin_kyc.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/httpapi/seller/admin_kyc_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/seller/admin_kyc_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/seller/app.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/httpapi/seller/app_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/seller/card.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/httpapi/seller/dashboard_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/seller/kyc.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/httpapi/seller/kyc_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/seller/kyc_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/seller/public.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/httpapi/seller/public_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/seller/registry.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/httpapi/seller/seller_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/seller/stats_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/httpapi/social/owner_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/legacy/buyerserver/server.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/legacy/buyerserver/server_integration_test.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/legacy/buyerserver/server_test.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/legacy/delegationservice/server_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/legacy/gatewayproxy/business_identity_test.go`,舊 seller gRPC 契約,保留：Java 還讀 town_code，2b3 的 legacy/sellerserver 由 TW 的 locality 轉出；步驟 9 隨 Java 刪除,9
+`backend/internal/legacy/gen/order/order.pb.go`,Java 舊服務,刪：隨步驟 9 刪 Java 與其 proto,9
+`backend/internal/legacy/gen/seller/seller.pb.go`,舊 seller gRPC 契約,保留：Java 還讀 town_code，2b3 的 legacy/sellerserver 由 TW 的 locality 轉出；步驟 9 隨 Java 刪除,9
+`backend/internal/legacy/sellerserver/server.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/legacy/sellerserver/server_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/legacy/sellerserver/server_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/buyer/CARRYOVER.md`,沿用盤點,改：地址列的結論改寫成國際模型,2b2/2b3（依模組）
+`backend/internal/modules/buyer/buyer_integration_test.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/modules/buyer/db/migrations/20261004072327_address_town_code.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/buyer/db/migrations/atlas.sum`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/buyer/db/queries/shipping_addresses.sql`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/modules/buyer/db/schema.sql`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/modules/buyer/internal/address/address.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/modules/buyer/internal/address/address_test.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/modules/buyer/internal/model/model.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/modules/buyer/internal/store/models.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/modules/buyer/internal/store/shipping_addresses.sql.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/modules/buyer/version_integration_test.go`,buyer,改：收貨地址 schema、驗證改經 postaladdr、Connect 對應,2b2
+`backend/internal/modules/delegation/delegated_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/delegation/delegation_integration_scenarios_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/im/fixture_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/notification/content_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/procurement/carryover/domain.md`,沿用盤點,改：地址列的結論改寫成國際模型,6a
+`backend/internal/modules/procurement/internal/slots/normalize.go`,procurement,改：縣市正規化改輸出 region_code＋administrative_area（D8 詢價 agent 只見國家／行政區／城市）,6a
+`backend/internal/modules/procurement/internal/slots/slots_test.go`,procurement,改：縣市正規化改輸出 region_code＋administrative_area（D8 詢價 agent 只見國家／行政區／城市）,6a
+`backend/internal/modules/seller/carryover/core-1.md`,沿用盤點,改：地址列的結論改寫成國際模型,2b2/2b3（依模組）
+`backend/internal/modules/seller/carryover/core-3.md`,沿用盤點,改：地址列的結論改寫成國際模型,2b2/2b3（依模組）
+`backend/internal/modules/seller/carryover/core-4.md`,沿用盤點,改：地址列的結論改寫成國際模型,2b2/2b3（依模組）
+`backend/internal/modules/seller/carryover/transport-1.md`,沿用盤點,改：地址列的結論改寫成國際模型,2b2/2b3（依模組）
+`backend/internal/modules/seller/carryover/transport-2.md`,沿用盤點,改：地址列的結論改寫成國際模型,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261001160141_seller_core.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261002133159_seller_kyc.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261002143416_seller_pii_purge.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261006205752_kyc_registration_checks.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261006231005_kyc_company_type_drop.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261007072959_seller_contact_to_store.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261009125225_seller_drop_store_seo.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261015074826_seller_termination.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261019014830_seller_pub_exposable_stores.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261019175942_seller_two_stage_cleanup_and_revoke.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261114055147_seller_payment_onboarding_schema.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/migrations/20261114055304_seller_payment_onboarding_objects.sql`,migration,保留（歷史 migration）；新 migration 由 atlas diff 產生,2b2/2b3（依模組）
+`backend/internal/modules/seller/db/objects.sql`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/db/queries/exposure.sql`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/db/queries/kyc.sql`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/db/queries/kyc_registration.sql`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/db/queries/purge.sql`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/db/queries/stores.sql`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/db/schema.sql`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/exposure_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/exposure_plan_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/exposure_rule_dataset_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/internal/devseed/authority_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/internal/devseed/devseed.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/devseed/devseed_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/internal/kyc/convert.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/kyc/diff.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/kyc/draft.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/kyc/registrycheck.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/model/capability.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/model/capability_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/internal/model/card.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/model/exposure.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/model/exposure_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/internal/model/kyc.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/model/kyc_registration.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/model/kyc_registration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/internal/model/model.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/model/onboarding.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/model/onboarding_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/internal/model/store_action_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/internal/model/store_fields.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/model/store_fields_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/internal/model/validation.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/onboarding/onboarding.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/profile/profile.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/stint/stint.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/store/exposure.sql.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/store/kyc.sql.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/store/kyc_registration.sql.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/store/models.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/store/purge.sql.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/internal/store/stores.sql.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/kyc_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/kyc_registry_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/public_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/purge_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/purge_stages_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/seller.go`,seller,改：店家、KYC、商工登記比對的地址欄位改國際模型（A2 限 TW）；公開位置三欄（A4）,2b3
+`backend/internal/modules/seller/seller_integration_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/modules/seller/stores_queries_test.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/internal/platform/twaddr/generate.go`,平台資料,保留為台灣資料集；新增依 A3 的鍵查詢與郵遞區號推導，供 postaladdr 的 TW 規則使用,2b1
+`backend/internal/platform/twaddr/moi-towns.csv`,平台資料,保留為台灣資料集；新增依 A3 的鍵查詢與郵遞區號推導，供 postaladdr 的 TW 規則使用,2b1
+`backend/internal/platform/twaddr/postal-codes.csv`,平台資料,保留為台灣資料集；新增依 A3 的鍵查詢與郵遞區號推導，供 postaladdr 的 TW 規則使用,2b1
+`backend/internal/platform/twaddr/towns_gen.go`,平台資料,保留為台灣資料集；新增依 A3 的鍵查詢與郵遞區號推導，供 postaladdr 的 TW 規則使用,2b1
+`backend/internal/platform/twaddr/twaddr.go`,平台資料,保留為台灣資料集；新增依 A3 的鍵查詢與郵遞區號推導，供 postaladdr 的 TW 規則使用,2b1
+`backend/internal/platform/twaddr/twaddr_test.go`,平台資料,保留為台灣資料集；新增依 A3 的鍵查詢與郵遞區號推導，供 postaladdr 的 TW 規則使用,2b1
+`backend/internal/platform/uitext/catalog/zh-TW.json`,文案目錄,改：`SELLER_REQUIREMENT_TOWN_CODE` 改名為地址要件；重新生成,2b2
+`backend/internal/platform/uitext/catalog_gen.go`,文案目錄,改：`SELLER_REQUIREMENT_TOWN_CODE` 改名為地址要件；重新生成,2b2
+`backend/internal/platform/uitext/testdata/golden.gen.json`,文案目錄,改：`SELLER_REQUIREMENT_TOWN_CODE` 改名為地址要件；重新生成,2b2
+`backend/internal/testkit/sellerfixture/exposure.go`,測試與 fixture,改：店家地址 fixture 改新欄位,2b3
+`backend/pkg/proto/order/order.pb.go`,Java 舊服務,刪：隨步驟 9 刪 Java 與其 proto,9
+`backend/pkg/proto/seller/seller.pb.go`,舊 seller gRPC 契約,保留：Java 還讀 town_code，2b3 的 legacy/sellerserver 由 TW 的 locality 轉出；步驟 9 隨 Java 刪除,9
+`backend/pkg/twaddr/city.go`,舊 gateway,刪：隨步驟 9 刪 Java 結帳與代客下單,9
+`backend/pkg/twaddr/city_test.go`,舊 gateway,刪：隨步驟 9 刪 Java 結帳與代客下單,9
+`backend/pkg/twaddr/postal_code.go`,舊 gateway,刪：隨步驟 9 刪 Java 結帳與代客下單,9
+`backend/services/java/aftersales-service/src/main/java/io/github/will413028/hawkr/aftersales/entity/AfterSaleCaseEntity.java`,Java 舊服務,刪：隨步驟 9 刪 Java 與其 proto,9
+`backend/services/java/aftersales-service/src/main/java/io/github/will413028/hawkr/aftersales/grpc/AfterSalesGrpcService.java`,Java 舊服務,刪：隨步驟 9 刪 Java 與其 proto,9
+`backend/services/java/aftersales-service/src/main/java/io/github/will413028/hawkr/aftersales/service/AfterSaleCaseService.java`,Java 舊服務,刪：隨步驟 9 刪 Java 與其 proto,9
+`backend/services/java/aftersales-service/src/main/resources/db/migration/V1__init_aftersales_tables.sql`,Java 舊服務,刪：隨步驟 9 刪 Java 與其 proto,9
+`backend/services/java/order-service/src/main/java/io/github/will413028/hawkr/order/grpc/converter/OrderProtoConverter.java`,Java 舊服務,刪：隨步驟 9 刪 Java 與其 proto,9
+`backend/services/java/shared/java-proto/src/main/proto/order/order.proto`,Java 舊服務,刪：隨步驟 9 刪 Java 與其 proto,9
+`backend/services/java/shared/java-proto/src/main/proto/seller/seller.proto`,Java 舊服務,刪：隨步驟 9 刪 Java 與其 proto,9
+`docs/adr/2026-10-03-public-store-identity-and-visibility.md`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`docs/adr/2026-10-04-address-town-code.md`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`docs/adr/2026-10-09-store-seo-platform-generated.md`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`docs/adr/2026-11-20-ai-service-a9-execution-decisions.md`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`docs/adr/2026-12-06-ios-only-swift-single-app.md`,歷史文件,保留（歷史；現行規則以國際地址 ADR 為準）,—
+`docs/adr/2026-12-16-international-postal-address-model.md`,文件,保留（本 ADR）,—
+`packages/hawkr-api-ts/src/gen/hawkr/admin/seller/v1alpha1/seller_pb.ts`,生成檔,重新生成,2b2（Go）／2b4（TS）
+`packages/hawkr-api-ts/src/gen/hawkr/buyer/v1alpha1/buyer_pb.ts`,生成檔,重新生成,2b2（Go）／2b4（TS）
+`packages/hawkr-api-ts/src/gen/hawkr/common/v1alpha1/postal_address_pb.ts`,生成檔,重新生成,2b2（Go）／2b4（TS）
+`packages/hawkr-api-ts/src/gen/hawkr/common/v1alpha1/store_card_pb.ts`,生成檔,重新生成,2b2（Go）／2b4（TS）
+`packages/hawkr-api-ts/src/gen/hawkr/seller/v1alpha1/seller_pb.ts`,生成檔,重新生成,2b2（Go）／2b4（TS）
+`packages/hawkr-api-ts/tests/field-mask.test.ts`,TS 測試,改：field mask 範例改新欄位,2b4
+`packages/hawkr-twaddr-ts/README.md`,TS 台灣資料,保留為台灣資料集；查詢補依 A3 鍵的函式,2b1
+`packages/hawkr-twaddr-ts/biome.json`,TS 台灣資料,保留為台灣資料集；查詢補依 A3 鍵的函式,2b1
+`packages/hawkr-twaddr-ts/package.json`,TS 台灣資料,保留為台灣資料集；查詢補依 A3 鍵的函式,2b1
+`packages/hawkr-twaddr-ts/src/lookup.ts`,TS 台灣資料,保留為台灣資料集；查詢補依 A3 鍵的函式,2b1
+`packages/hawkr-twaddr-ts/src/twaddr.gen.ts`,TS 台灣資料,保留為台灣資料集；查詢補依 A3 鍵的函式,2b1
+`packages/hawkr-twaddr-ts/tests/lookup.test.ts`,TS 台灣資料,保留為台灣資料集；查詢補依 A3 鍵的函式,2b1
+`packages/hawkr-ui-text-ts/src/keys.gen.ts`,文案目錄,改：`SELLER_REQUIREMENT_TOWN_CODE` 改名為地址要件；重新生成,2b2
+`packages/hawkr-ui-text-ts/src/messages/en.gen.json`,文案目錄,改：`SELLER_REQUIREMENT_TOWN_CODE` 改名為地址要件；重新生成,2b2
+`packages/hawkr-ui-text-ts/src/messages/zh-TW.gen.json`,文案目錄,改：`SELLER_REQUIREMENT_TOWN_CODE` 改名為地址要件；重新生成,2b2
+`packages/hawkr-ui-text-ts/src/zh-tw.gen.ts`,文案目錄,改：`SELLER_REQUIREMENT_TOWN_CODE` 改名為地址要件；重新生成,2b2
+`packages/hawkr-ui-text-ts/tests/golden-calls.gen.ts`,文案目錄,改：`SELLER_REQUIREMENT_TOWN_CODE` 改名為地址要件；重新生成,2b2
+`packages/hawkr-ui-text-ts/tests/golden.gen.json`,文案目錄,改：`SELLER_REQUIREMENT_TOWN_CODE` 改名為地址要件；重新生成,2b2
+`pnpm-lock.yaml`,依賴設定,保留：@hawkr/twaddr 仍為依賴,—
+`pnpm-workspace.yaml`,依賴設定,保留：@hawkr/twaddr 仍為依賴,—
+`website/features/account/screens/addresses/AddressFormClient.tsx`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/account/screens/addresses/AddressesClient.tsx`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/account/screens/addresses/TownFields.tsx`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/cart/components/Cart.browser.test.tsx`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/cart/components/SellerGroupCard.tsx`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/delegated-operations/products/DelegatedProductPreviewPage.tsx`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/feed/nearbyStories.unit.test.ts`,website,改：只對 region_code=TW 用縣市中心（A4）,2b4
+`website/features/feed/recommendedStories.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/feed/recommendedStories.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/home/components/HomeCompactSearchExperience.tsx`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/product/detailView.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/product/detailView.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/seller-center/profile/SellerProfileClient.tsx`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/seller-center/profile/SellerProfileClient.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/seller-center/profile/certifications/CertificationsClient.tsx`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/seller-center/profile/certifications/CertificationsClient.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/seller/onboarding/SellerOnboardingClient.tsx`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/features/seller/onboarding/SellerOnboardingClient.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/addresses/__tests__/schema.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/addresses/repo.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/addresses/repo.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/addresses/schema.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/catalog/public.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/catalog/public.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/discovery/home-blocks.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/discovery/recommended.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/discovery/recommended.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/market/productItem.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/kyc.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/kyc.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/public-store.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/public-store.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/repo.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/repo.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/store-contact-saver.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/store-contact-saver.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/store-form.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/store-form.unit.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/store-location.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/lib/seller/storefront-preview.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/next.config.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/package.json`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/tests/e2e/cart-image-fallback.spec.ts`,website e2e,改：mock 回應改新欄位,2b4
+`website/tests/e2e/cart-seller-selection.spec.ts`,website e2e,改：mock 回應改新欄位,2b4
+`website/tests/e2e/helpers/mock-gateway.ts`,website e2e,改：mock 回應改新欄位,2b4
+`website/tests/e2e/protected-dynamic-routes.spec.ts`,website e2e,改：mock 回應改新欄位,2b4
+`website/tests/e2e/seller-dashboard-onboarding-actions.spec.ts`,website e2e,改：mock 回應改新欄位,2b4
+`website/tests/e2e/seller-termination-notice.spec.ts`,website e2e,改：mock 回應改新欄位,2b4
+`website/tests/e2e/seller-unavailability-messages.spec.ts`,website e2e,改：mock 回應改新欄位,2b4
+`website/tests/seller-e2e-fixtures.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/tests/seller-link-canonical.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/tests/seller-onboarding-chrome.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4
+`website/tests/seller-onboarding-persistence.test.ts`,client,改：表單與顯示改國際模型，TW 用 twaddr 選單（版面不變；新增欄位需 Will 確認畫面）,2b4

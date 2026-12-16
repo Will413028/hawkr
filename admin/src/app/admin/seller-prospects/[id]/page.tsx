@@ -26,11 +26,6 @@ import {
 	type MaterialSymbolName,
 } from "@hawkr/icons/material-symbol";
 
-/**
- * 站外業者詳情頁：頁面持有唯一的 `prospect`（含 etag），文字表單、圖片區塊、封存還原與轉成店家都以它的 etag 寫入，
- * 成功後以回應換掉它。只有進行中的業者可以換圖、儲存編輯與轉成店家；其他狀態欄位唯讀顯示並附狀態說明。
- */
-
 function statusBadgeVariant(status: ProspectStatus): BadgeVariant {
 	switch (status) {
 		case ProspectStatus.ACTIVE:
@@ -38,26 +33,17 @@ function statusBadgeVariant(status: ProspectStatus): BadgeVariant {
 		case ProspectStatus.CONVERTED:
 			return "info";
 		default:
-			return "gray"; // ARCHIVED 與未知值都算「不是進行中」，同列表頁的判斷
+			return "gray";
 	}
 }
 
 interface LockNotice {
-	/** 「已入駐」是好消息，不該套用「已封存／已被合併」那種警示紅；其餘兩種維持既有的鎖定紅。 */
 	tone: "success" | "danger";
 	icon: MaterialSymbolName;
 	title: string;
 	text: ReactNode;
 }
 
-/**
- * 三種鎖定狀態的說明，優先序：已入駐 > 已合併 > 已封存；同一筆只顯示排序最前面的一種。
- *
- * 不用 `GovernanceNoticeBanner`：它的 `text` 是純字串，容不下「已入駐，見〈商家詳情頁〉」這種需要內嵌連結的內容，
- * 改直接用它背後的兩個 class：`adm-authorization-notice`（綠色，已入駐是好消息）在 `DelegatedOperations.css`，
- * `audit-notice`（紅色，連同 `-icon`／`-content`／`-title`／`-text`，已封存與已被合併是「這一列現在不能做什麼事」）
- * 在 `src/app/globals.css`（全域載入）。
- */
 function buildLockNotice(prospect: Prospect): LockNotice | null {
 	if (prospect.status === ProspectStatus.CONVERTED) {
 		return {
@@ -152,7 +138,6 @@ export default function SellerProspectDetailPage() {
 	}
 
 	const lockNotice = buildLockNotice(prospect);
-	// 只有進行中的業者可以編輯、換圖與轉成店家；封存的可以還原，被合併的不能。
 	const canEdit = prospect.status === ProspectStatus.ACTIVE;
 	const canArchive = canEdit;
 	const canRestore =
@@ -181,7 +166,6 @@ export default function SellerProspectDetailPage() {
 					</div>
 				</div>
 				{(canArchive || canRestore) && (
-					// 兩者互斥，同一顆按鈕依當下狀態切換文案／icon，不必疊兩顆各自判斷。
 					<div className="detail-header-actions">
 						<Button
 							variant="outline"
@@ -205,9 +189,6 @@ export default function SellerProspectDetailPage() {
 			)}
 
 			{lockNotice?.tone === "success" ? (
-				// `.adm-authorization-notice`（DelegatedOperations.css）：icon 必須是
-				// 直接子層的圖示 svg，同 GovernanceNoticeBanner 自己 success 分支的形狀。
-				// 這個 class 沒有另外的 title／text 二段式樣式，所以標題用 <strong> 內嵌。
 				<div className="adm-authorization-notice" role="status">
 					<MaterialSymbol name={lockNotice.icon} />
 					<div>
@@ -252,8 +233,6 @@ export default function SellerProspectDetailPage() {
 			</div>
 
 			{canEdit && (
-				// `key={prospect.id}`：同一個 route 換到另一筆（例如從列表頁點另一列）不會整頁重新 mount，
-				// 沒有這個 key 的話上一筆的搜尋輸入與已選定的店家會帶到這一筆，讓人對著錯的業者按下確認。
 				<ConvertPanel
 					key={prospect.id}
 					prospect={prospect}

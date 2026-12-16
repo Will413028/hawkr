@@ -16,11 +16,30 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
+	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
@@ -33,26 +52,24 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
-	"github.com/Will413028/hawkr/backend/internal/modules/agent"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"uuid"
 )
 
-// adminOrders 是買家側與店家側未結訂單 port 的替身（同一個實作，與正式組裝相同）。
 type adminOrders struct {
 	mu                    sync.Mutex
 	buyerOpen, storeOpen  bool
@@ -63,6 +80,10 @@ func (o *adminOrders) set(buyerOpen, storeOpen bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.buyerOpen, o.storeOpen = buyerOpen, storeOpen
+}
+
+func (o *adminOrders) OpenOrderBetween(context.Context, int64, int64) (bool, error) {
+	return false, nil
 }
 
 func (o *adminOrders) HasOpenOrders(_ context.Context, buyerID int64) (bool, error) {
@@ -80,43 +101,39 @@ func (o *adminOrders) HasOpenStoreOrders(_ context.Context, storeID int64) (bool
 }
 
 type adminFixture struct {
-	admin adminsellerconnect.SellerAdminServiceClient
-	// governance 是措施的 client（管理員）：GetMeasure 帶關聯帳號與各自的終止合作生效時機。
-	governance adminsellerconnect.SellerGovernanceAdminServiceClient
-	// prospects 是商家名單的 client：管理員、一般帳號、沒有登入；admin 用 GET 讀取（NO_SIDE_EFFECTS）。
-	prospects         adminsellerconnect.SellerProspectAdminServiceClient
-	prospectsCustomer adminsellerconnect.SellerProspectAdminServiceClient
-	prospectsAnon     adminsellerconnect.SellerProspectAdminServiceClient
-	customer          adminsellerconnect.SellerAdminServiceClient
-	anonymous         adminsellerconnect.SellerAdminServiceClient
-	identityAdmin     adminidentityconnect.IdentityAdminServiceClient
-	identityOther     adminidentityconnect.IdentityAdminServiceClient
-	identityAnon      adminidentityconnect.IdentityAdminServiceClient
-	module            *seller.Module
-	social            *social.Module
-	id                *identity.Module
-	deletion          *accountdeletion.Module
-	db                *db.DB
-	bus               *events.Bus
-	orders            *adminOrders
-	dev               *identity.DevAuth
-	adminID           int64
-	customerID        int64
-	users             int
-	server            *httptest.Server
-	adminToken        string
-	customerToken     string
-	// otherAdminToken 是另一位管理員的 token（授權是一位管理員的，不能互相借用）。
-	otherAdminToken string
-	// media 是證件圖片的替身（機敏讀取只有 (object_key, ref_type, ref_id) 全等讀得到）。
-	media *media.Fake
-	// registry 是模組的登記資料來源（公司型申請送件時的查詢快照）的替身：回應照順序消耗，沒有排定的是查無。
-	registry *moduleRegistry
-	// skew 讓模組的時鐘往前走（不 sleep）：授權過期的測試用。
-	skew atomic.Int64
+	admin              adminsellerconnect.SellerAdminServiceClient
+	governance         adminsellerconnect.SellerGovernanceAdminServiceClient
+	governanceCustomer adminsellerconnect.SellerGovernanceAdminServiceClient
+	governanceAnon     adminsellerconnect.SellerGovernanceAdminServiceClient
+	prospects          adminsellerconnect.SellerProspectAdminServiceClient
+	prospectsCustomer  adminsellerconnect.SellerProspectAdminServiceClient
+	prospectsAnon      adminsellerconnect.SellerProspectAdminServiceClient
+	customer           adminsellerconnect.SellerAdminServiceClient
+	anonymous          adminsellerconnect.SellerAdminServiceClient
+	identityAdmin      adminidentityconnect.IdentityAdminServiceClient
+	identityOther      adminidentityconnect.IdentityAdminServiceClient
+	identityAnon       adminidentityconnect.IdentityAdminServiceClient
+	module             *seller.Module
+	matcher            *contentmatch.Module
+	social             *social.Module
+	id                 *identity.Module
+	deletion           *accountdeletion.Module
+	db                 *db.DB
+	bus                *events.Bus
+	orders             *adminOrders
+	dev                *identity.DevAuth
+	adminID            int64
+	customerID         int64
+	users              int
+	server             *httptest.Server
+	adminToken         string
+	customerToken      string
+	otherAdminToken    string
+	media              *stagedMedia
+	registry           *moduleRegistry
+	skew               atomic.Int64
 }
 
-// now 是模組的時鐘：真實時間加上 skew。
 func (f *adminFixture) now() time.Time { return time.Now().Add(time.Duration(f.skew.Load())) }
 
 func setupAdmin(t *testing.T) *adminFixture {
@@ -125,7 +142,9 @@ func setupAdmin(t *testing.T) *adminFixture {
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()},
-		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "social", Dir: social.Migrations()},
+		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
+		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}, migrate.Module{Name: "social", Dir: social.Migrations()},
+		migrate.Module{Name: "moderation", Dir: moderation.Migrations()}, migrate.Module{Name: "review", Dir: review.Migrations()}, migrate.Module{Name: "im", Dir: im.Migrations()},
 	))
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {
@@ -137,32 +156,43 @@ func setupAdmin(t *testing.T) *adminFixture {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
+	audit := adminaudit.New(d, f.now)
+	calendar := bizcalendar.New(d, audit)
+	matcher := contentmatch.New(d, f.now, uuid.NewV7)
+	calendarStart := time.Date(f.now().Year()-1, time.January, 1, 0, 0, 0, 0, time.UTC)
+	calendarEnd := time.Date(f.now().Year()+1, time.December, 31, 0, 0, 0, 0, time.UTC)
+	if _, err := d.Conn(ctx).Exec(ctx, `INSERT INTO bizcalendar.days (day, holiday, note)
+SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
+FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart, calendarEnd); err != nil {
+		t.Fatal(err)
+	}
 	id := identity.New(identity.Deps{DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: time.Now, Logger: log})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
-	// 與正式組裝相同：買家在建帳的 transaction 內由 AccountCreated 建立。
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	orders := &adminOrders{}
-	kycKeys, kycMAC := sealtest.Keys(t)
-	// 轉正回以 token 命名的資產（asset-<token>），object key 是 <ref_type>/<token>。
-	mediaFake := media.NewFake()
-	mediaFake.Key = func(refType, token string) string { return refType + "/" + token }
+	kycMAC := sealtest.MAC(t)
+	sellerMedia := newStagedMedia()
 	m := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: mediaFake, Orders: orders, KYCKeys: kycKeys, KYCMAC: kycMAC,
-		ProductStores: noProducts{}, Registry: f.registry, Now: f.now, Logger: log,
+		DB: d, Events: bus, Jobs: queue, Identity: id, Media: sellerMedia, Orders: orders, KYCMAC: kycMAC,
+		ProductStores: noProducts{}, Registry: f.registry, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit,
+		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: f.now, Logger: log}),
 	})
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Now: time.Now, Logger: log})
+	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
 	socialModule := social.New(social.Deps{
-		DB: d, Events: bus, Media: mediaFake, Jobs: queue, Buyers: buyers, Stores: m, StoreBlocks: m, NewID: uuid.NewV7, Now: f.now, Logger: log,
+		DB: d, Events: bus, Media: sellerMedia, Fingerprints: media.NewFake(), Jobs: queue, Buyers: buyers, Stores: m, StoreBlocks: m, NewID: uuid.NewV7, Now: f.now, Logger: log,
+		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: delegation.NewScheduleAuthorizer(delegationDeps)},
 	})
+	delegationDeps.Social = socialModule
 	events.Subscribe(bus, socialModule.OnMeasureCreated)
 	events.Subscribe(bus, socialModule.OnMeasureRevoked)
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := httpapi.NewHandler(httpapi.Deps{
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegation.Deps{DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, Agent: &agent.Module{}, ReviewQueue: &reviewqueue.Module{},
+		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, IM: im.New(im.Deps{DB: d, Orders: orders, Buyers: buyers, Stores: m, Now: f.now, NewID: uuid.NewV7}), BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -191,9 +221,11 @@ func setupAdmin(t *testing.T) *adminFixture {
 	}
 	characterize.GrantAdminOwner(t, id, adminToken)
 	characterize.GrantAdminOwner(t, id, otherAdminToken)
-	f.server, f.adminToken, f.customerToken, f.otherAdminToken, f.media = server, adminToken, customerToken, otherAdminToken, mediaFake
+	f.server, f.adminToken, f.customerToken, f.otherAdminToken, f.media = server, adminToken, customerToken, otherAdminToken, sellerMedia
 	f.admin = adminsellerconnect.NewSellerAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
 	f.governance = adminsellerconnect.NewSellerGovernanceAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
+	f.governanceCustomer = adminsellerconnect.NewSellerGovernanceAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
+	f.governanceAnon = adminsellerconnect.NewSellerGovernanceAdminServiceClient(server.Client(), server.URL)
 	f.customer = adminsellerconnect.NewSellerAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
 	f.prospects = adminsellerconnect.NewSellerProspectAdminServiceClient(server.Client(), server.URL, append(clientOptions(adminToken), connect.WithHTTPGet())...)
 	f.prospectsCustomer = adminsellerconnect.NewSellerProspectAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
@@ -202,12 +234,11 @@ func setupAdmin(t *testing.T) *adminFixture {
 	f.identityAdmin = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
 	f.identityOther = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
 	f.identityAnon = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL)
-	f.module, f.social, f.id, f.deletion, f.db, f.bus, f.orders, f.dev = m, socialModule, id, deletion, d, bus, orders, dev
+	f.module, f.matcher, f.social, f.id, f.deletion, f.db, f.bus, f.orders, f.dev = m, matcher, socialModule, id, deletion, d, bus, orders, dev
 	f.adminID, f.customerID = authenticatedAdmin.Principal.ID, authenticatedCustomer.Principal.ID
 	return f
 }
 
-// newSeller 建立一個帳號（買家在建帳時建立），並為它開店；name 是店名。
 func (f *adminFixture) newSeller(t *testing.T, name string) (int64, seller.Store) {
 	t.Helper()
 	f.users++
@@ -217,6 +248,9 @@ func (f *adminFixture) newSeller(t *testing.T, name string) (int64, seller.Store
 	}
 	authenticated, err := f.id.Authenticate(context.Background(), token)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.id.SetSelfEnteredEmail(context.Background(), authenticated.Principal.ID, "seller@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	s, err := f.module.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: authenticated.Principal.ID, StoreName: name, TownCode: "63000050", AddressDetail: "測試路一號"})
@@ -242,7 +276,6 @@ func (f *adminFixture) scan(t *testing.T, dest any, query string, args ...any) {
 
 func sid(id int64) string { return strconv.FormatInt(id, 10) }
 
-// 後台的 service 只有管理員能呼叫：沒有登入是 unauthenticated，買家帳號是 permission_denied，而且什麼都不會被寫入。
 func TestAdminServicesRejectCustomersAndVisitorsAndWriteNothing(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -283,7 +316,6 @@ func TestAdminServicesRejectCustomersAndVisitorsAndWriteNothing(t *testing.T) {
 			t.Fatalf("%s DeleteAccount: err=%v want=%v", name, err, want)
 		}
 	}
-	// 什麼都沒有被動到。
 	got, err := f.module.Store(ctx, victim.StoreID)
 	if err != nil {
 		t.Fatal(err)
@@ -299,8 +331,6 @@ func TestAdminServicesRejectCustomersAndVisitorsAndWriteNothing(t *testing.T) {
 	}
 }
 
-// 終止合作生效後系統關店：後台的店家讀取帶關店的紀錄（原因 TERMINATION 與造成關店的措施，沒有管理員與理由——它們在措施裡），清單預設不含已關閉的，
-// 明列才有。後台沒有直接關店的方法。
 func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -328,7 +358,6 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 		slices.Contains(grounds, pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT) {
 		t.Fatalf("開著的店可以建立終止（含預告、不含關聯帳號）：%v", grounds)
 	}
-	// 每個可建立的終止合作一筆（事由不重複），只有預告終止是排程生效：生效時間是讀取當下加 30 日、說明句逐字（含台北時間），其他事由立即生效、不帶時間。
 	seen := map[pb.TerminationGround]bool{}
 	for _, o := range got.Msg.GetAvailableTerminations() {
 		if seen[o.GetGround()] {
@@ -338,7 +367,6 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 		if o.GetExplanation().GetLocale() != "zh-TW" {
 			t.Fatalf("事由 %v 的說明句語系 = %q，期望 zh-TW", o.GetGround(), o.GetExplanation().GetLocale())
 		}
-		// 依據的需求與說明句都由事由決定（model.TerminationGround.ViolationRequirement、TerminationEffect.Message）。
 		wantReq := adminsellerpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_OPTIONAL
 		if o.GetGround() == pb.TerminationGround_TERMINATION_GROUND_NOTICE {
 			wantReq = adminsellerpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_FORBIDDEN
@@ -433,7 +461,7 @@ func TestListStoresPagesOverConnectAndGetStoreCarriesTheKYCSummary(t *testing.T)
 		}
 		for _, item := range resp.Msg.GetStores() {
 			got = append(got, item.GetStore().GetId())
-			if item.GetKycFlowStatus() != pb.KYCFlowStatus_KYC_FLOW_STATUS_NOT_STARTED || item.GetSuspended() {
+			if item.KycStatus != nil || item.GetSuspended() {
 				t.Fatalf("item=%+v", item)
 			}
 		}
@@ -444,19 +472,16 @@ func TestListStoresPagesOverConnectAndGetStoreCarriesTheKYCSummary(t *testing.T)
 	if !slices.Equal(got, want) {
 		t.Fatalf("got=%v want=%v", got, want)
 	}
-	// 換了篩選就不能沿用 token。
 	first, err := f.admin.ListStores(ctx, connect.NewRequest(&adminsellerpb.ListStoresRequest{PageSize: 2}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.admin.ListStores(ctx, connect.NewRequest(&adminsellerpb.ListStoresRequest{PageSize: 2, Query: "店", PageToken: first.Msg.GetNextPageToken()}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
-	// 草稿不能當篩選。
 	_, err = f.admin.ListStores(ctx, connect.NewRequest(&adminsellerpb.ListStoresRequest{KycStatus: pb.KYCStatus_KYC_STATUS_DRAFT}))
 	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "kyc_status" {
 		t.Fatalf("field=%q", field)
 	}
-	// 「待審核」不是儲存的狀態：SUBMITTED 被拒絕，要用 kyc_awaiting_review（待辦的成員，與 kyc_awaiting_review_stores 同一個）。
 	_, err = f.admin.ListStores(ctx, connect.NewRequest(&adminsellerpb.ListStoresRequest{KycStatus: pb.KYCStatus_KYC_STATUS_SUBMITTED}))
 	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "kyc_status" {
 		t.Fatalf("field=%q", field)
@@ -465,7 +490,6 @@ func TestListStoresPagesOverConnectAndGetStoreCarriesTheKYCSummary(t *testing.T)
 	if err != nil || len(awaiting.Msg.GetStores()) != 0 {
 		t.Fatalf("awaiting=%v err=%v", awaiting.Msg, err)
 	}
-	// 營運中的店：代行的店家狀態原因是空的（空不表示能代行，授權在 preflight）。
 	first0, err := f.admin.ListStores(ctx, connect.NewRequest(&adminsellerpb.ListStoresRequest{PageSize: 1}))
 	if err != nil || len(first0.Msg.GetStores()) != 1 || len(first0.Msg.GetStores()[0].GetDelegationUnavailabilities()) != 0 {
 		t.Fatalf("delegation=%v err=%v", first0.Msg, err)
@@ -475,18 +499,12 @@ func TestListStoresPagesOverConnectAndGetStoreCarriesTheKYCSummary(t *testing.T)
 		t.Fatalf("stats=%+v err=%v", stats, err)
 	}
 
-	// KYC 摘要：沒有送出過的申請（沒有、草稿）不設；送出之後有。
 	accountID, s := f.newSeller(t, "有申請的店")
 	noKYC, err := f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
 	if err != nil || noKYC.Msg.GetKyc() != nil {
 		t.Fatalf("kyc=%+v err=%v", noKYC.Msg.GetKyc(), err)
 	}
-	draft, err := f.module.SaveKYCDraft(ctx, seller.KYCDraftInput{
-		AccountID: accountID, SellerType: ptr(seller.KYCIndividual), RealName: ptr("王小明"), BirthDate: ptr("1990-05-06"), IDCardNo: ptr("A123456789"),
-		EnglishName: ptr("Wang Farm"), BankName: ptr("臺灣銀行"), BankCode: ptr("004"), BankAccount: ptr("012345678901"),
-		ProductType: ptr("蔬果"),
-		IDCardFront: &seller.KYCDocumentRef{StagedToken: "front"}, IDCardBack: &seller.KYCDocumentRef{StagedToken: "back"}, BankBook: &seller.KYCDocumentRef{StagedToken: "book"},
-	})
+	draft, err := f.module.SaveKYCDraft(ctx, seller.KYCDraftInput{AccountID: accountID, SellerType: ptr(seller.KYCIndividual), ProductType: ptr("蔬果")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,18 +520,16 @@ func TestListStoresPagesOverConnectAndGetStoreCarriesTheKYCSummary(t *testing.T)
 		t.Fatal(err)
 	}
 	k := withKYC.Msg.GetKyc()
-	// 審核期限：審核中才有，開始是送出時間，期限 7 天（seller.review_kyc_application）。
 	if d := k.GetDecideDeadline(); !d.GetStartTime().AsTime().Equal(k.GetSubmitTime().AsTime()) || !d.GetDueTime().AsTime().Equal(k.GetSubmitTime().AsTime().Add(7*24*time.Hour)) {
 		t.Fatalf("decide_deadline=%+v submit_time=%v", d, k.GetSubmitTime())
 	}
-	if k.GetApplicationId() != submitted.ID.String() || k.GetStatus() != pb.KYCStatus_KYC_STATUS_SUBMITTED || k.GetFlowStatus() != pb.KYCFlowStatus_KYC_FLOW_STATUS_SUBMITTED || k.GetSubmitTime() == nil || k.GetDecideTime() != nil {
+	if k.GetApplicationId() != submitted.ID.String() || k.GetStatus() != pb.KYCStatus_KYC_STATUS_SUBMITTED || k.GetSubmitTime() == nil || k.GetDecideTime() != nil {
 		t.Fatalf("kyc=%+v", k)
 	}
 	listed, err := f.admin.ListStores(ctx, connect.NewRequest(&adminsellerpb.ListStoresRequest{KycAwaitingReview: true}))
 	if err != nil || len(listed.Msg.GetStores()) != 1 || listed.Msg.GetStores()[0].GetStore().GetId() != sid(s.StoreID) {
 		t.Fatalf("listed=%+v err=%v", listed, err)
 	}
-	// 不存在的店，與格式錯誤的 id。
 	_, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: "987654"}))
 	wantCode(t, err, connect.CodeNotFound, "")
 	_, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: "not-a-number"}))
@@ -549,7 +565,6 @@ func (f *adminFixture) deletionState(t *testing.T, accountID, storeID int64) del
 	return out
 }
 
-// DeleteAccount：以管理員為申請者，買家、店家與帳號在同一個 transaction 內關閉與刪除，申請紀錄記下管理員與理由。
 func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -579,14 +594,12 @@ func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *te
 	if err != nil || closed.Closure == nil || closed.Closure.By != seller.ClosedByDeletion {
 		t.Fatalf("closure=%+v err=%v", closed.Closure, err)
 	}
-	// 重送：帳號已經刪除，回已刪除，不再多一筆申請。
 	again, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "重送"}))
 	if err != nil || again.Msg.GetState() != identitypb.DeleteAccountResponse_DELETION_STATE_DELETED {
 		t.Fatalf("again=%+v err=%v", again, err)
 	}
 }
 
-// 有未結訂單時帳號、買家與店家一起進入等待（管理員也不能略過），店家等待期間連管理員也不能單獨關店。
 func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -605,7 +618,6 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	if got.accountDeleted || got.storeStatus != seller.PendingDeletion || !got.sellerRole || got.buyerStatus == "CLOSED" || got.requests != 1 || got.attempts != 1 {
 		t.Fatalf("state=%+v", got)
 	}
-	// 再申請一次：仍是等待，申請紀錄追加一筆，流程只有一筆。
 	again, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "再試"}))
 	if err != nil || again.Msg.GetState() != identitypb.DeleteAccountResponse_DELETION_STATE_PENDING_ORDERS {
 		t.Fatalf("again=%+v err=%v", again, err)
@@ -613,7 +625,6 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	if got := f.deletionState(t, accountID, s.StoreID); got.requests != 1 || got.attempts != 2 {
 		t.Fatalf("state=%+v", got)
 	}
-	// 最後一筆訂單完成：流程完成，同一個 transaction 關店與刪帳號。
 	f.orders.set(false, false)
 	state, err := f.deletion.CompletePending(ctx, accountID)
 	if err != nil || state != accountdeletion.Completed {
@@ -624,7 +635,6 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	}
 }
 
-// 同一個 transaction：關店的最後一步失敗（StoreClosed 的訂閱者回錯誤）時，買家、店家、帳號與申請紀錄整個回滾。
 func TestDeleteAccountRollsEverythingBackWhenAParticipantFails(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -730,9 +740,7 @@ func (f *adminFixture) suspendWithRisk(t *testing.T, storeID int64) uuid.UUID {
 	return res.Measure.ID
 }
 
-// 措施記在舊 stint、帳號目前的 stint 繼承停權時，後台的 GetStore 仍帶出生效中的措施，ListStores 的 suspended 篩選與列上的
-// suspended 與它一致；措施被撤銷之後三者一起變。
-func TestGetStoreAndListStoresShowTheEffectiveMeasureRecordedOnAnEarlierStint(t *testing.T) {
+func TestGetStoreAndListStoresShowNoSuspensionAfterAnEarlierStintMeasureEnds(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
 	ctx := context.Background()
@@ -742,20 +750,33 @@ func TestGetStoreAndListStoresShowTheEffectiveMeasureRecordedOnAnEarlierStint(t 
 	if _, err := f.module.CloseCurrent(ctx, accountID); err != nil {
 		t.Fatal(err)
 	}
-	var newID int64
-	if err := f.db.Conn(ctx).QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES ($1, $2, '新店', now(), now()) RETURNING store_id`,
-		old.StoreCode+1, accountID).Scan(&newID); err != nil {
+	_, err := f.module.Apply(ctx, seller.ApplyInput{
+		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: "新店", TownCode: "63000050", AddressDetail: "測試路一號",
+	})
+	var openErr *apperr.Error
+	if !errors.As(err, &openErr) || openErr.Kind() != apperr.KindFailedPrecondition || openErr.Reason != apperr.ReasonStoreOpeningSuspended {
+		t.Fatalf("apply during suspension: %v", err)
+	}
+	measure, err := f.module.Measure(ctx, id)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.store_exposures (store_id) VALUES ($1)", newID); err != nil {
+	if _, err := f.module.EndMeasure(ctx, seller.EndMeasureInput{AdminID: f.adminID, MeasureID: id, ExpectedVersion: measure.Version}); err != nil {
 		t.Fatal(err)
 	}
+	newStore, err := f.module.Apply(ctx, seller.ApplyInput{
+		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: "新店", TownCode: "63000050", AddressDetail: "測試路一號",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	newID := newStore.StoreID
 	got, err := f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(newID)}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	measures := got.Msg.GetActiveMeasures()
-	if len(measures) != 1 || measures[0].GetId() != id.String() || measures[0].GetState() != pb.MeasureState_MEASURE_STATE_ACTIVE {
+	if len(measures) != 0 {
 		t.Fatalf("active_measures=%v", measures)
 	}
 	suspendedList := func(filter bool) []string {
@@ -773,14 +794,15 @@ func TestGetStoreAndListStoresShowTheEffectiveMeasureRecordedOnAnEarlierStint(t 
 		slices.Sort(ids)
 		return ids
 	}
-	if suspended := suspendedList(true); !slices.Contains(suspended, sid(newID)) || slices.Contains(suspended, sid(bystander.StoreID)) {
+	if suspended := suspendedList(true); slices.Contains(suspended, sid(newID)) || slices.Contains(suspended, sid(bystander.StoreID)) {
 		t.Fatalf("suspended=%v", suspended)
 	}
-	if free := suspendedList(false); slices.Contains(free, sid(newID)) || !slices.Contains(free, sid(bystander.StoreID)) {
+	if free := suspendedList(false); !slices.Contains(free, sid(newID)) || !slices.Contains(free, sid(bystander.StoreID)) {
 		t.Fatalf("not suspended=%v", free)
 	}
-	if _, err := f.module.RevokeMeasure(ctx, seller.RevokeMeasureInput{AdminID: f.adminID, MeasureID: id, ExpectedVersion: 1, Reason: seller.RevokeAdminCorrection}); err != nil {
-		t.Fatal(err)
+	historical, err := f.governance.GetMeasure(ctx, connect.NewRequest(&adminsellerpb.GetMeasureRequest{Id: id.String()}))
+	if err != nil || historical.Msg.GetMeasure().GetState() != pb.MeasureState_MEASURE_STATE_ENDED {
+		t.Fatalf("historical=%v err=%v", historical, err)
 	}
 	after, err := f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(newID)}))
 	if err != nil || len(after.Msg.GetActiveMeasures()) != 0 {
@@ -791,7 +813,6 @@ func TestGetStoreAndListStoresShowTheEffectiveMeasureRecordedOnAnEarlierStint(t 
 	}
 }
 
-// GetStore 的 active_measures 只帶生效中的停權措施：已結束、已撤銷、尚未開始以外的警告都不在；兩個並存的停權措施都帶出。
 func TestGetStoreListsEveryEffectiveSuspensionOfTheAccountAndNothingElse(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -826,7 +847,6 @@ func TestGetStoreListsEveryEffectiveSuspensionOfTheAccountAndNothingElse(t *test
 	}
 }
 
-// terminationGrounds 是 GetStore 回應可建立的終止合作的事由（依回應順序）。
 func terminationGrounds(r *adminsellerpb.GetStoreResponse) []pb.TerminationGround {
 	out := make([]pb.TerminationGround, 0, len(r.GetAvailableTerminations()))
 	for _, o := range r.GetAvailableTerminations() {
@@ -835,19 +855,15 @@ func terminationGrounds(r *adminsellerpb.GetStoreResponse) []pb.TerminationGroun
 	return out
 }
 
-// 措施詳情的關聯帳號帶「建立關聯終止」的生效時機：可以建立的那列有 termination_option（事由 LINKED_ACCOUNT、立即生效不帶時間、zh-TW 的說明句逐字），
-// 已建立關聯終止的那列（不能再建立）不設。
-// mutation：toLinkedAccount 不設 TerminationOption → 可建立的那列斷言失敗；toTerminationOption 不帶 Explanation → 說明句斷言失敗；
-// linkedAccounts 對不能建立的列也填效果 → 已建立的那列斷言失敗。
 func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
 	ctx := context.Background()
 	_, sA := f.newSeller(t, "來源店")
-	_, sB := f.newSeller(t, "同身分的店")
-	_, sC := f.newSeller(t, "同身分的另一店")
-	for i, s := range []seller.Store{sA, sB, sC} {
-		f.submitKYC(t, s.StoreID, "A123456789", []string{"012345678901", "999888777666", "555444333222"}[i])
+	_, sB := f.newSeller(t, "同統編的店")
+	_, sC := f.newSeller(t, "同統編的另一店")
+	for _, s := range []seller.Store{sA, sB, sC} {
+		f.submitKYC(t, s.StoreID, "33330333")
 	}
 	source, err := f.module.CreateMeasure(ctx, seller.CreateMeasureInput{
 		AdminID: f.adminID, StoreID: sA.StoreID, Kind: seller.MeasureTermination, StatementToSeller: "終止合作", Note: "內部",
@@ -896,17 +912,13 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 	}
 }
 
-// submitKYC 為店家所屬的帳號存草稿並送出申請（身分證號與銀行帳號由參數給，同一個身分證號的帳號互為關聯帳號）。
-func (f *adminFixture) submitKYC(t *testing.T, storeID int64, idCard, bank string) {
+func (f *adminFixture) submitKYC(t *testing.T, storeID int64, taxID string) {
 	t.Helper()
 	ctx := context.Background()
 	var accountID int64
 	f.scan(t, &accountID, "SELECT account_id FROM seller.stores WHERE store_id=$1", storeID)
 	draft, err := f.module.SaveKYCDraft(ctx, seller.KYCDraftInput{
-		AccountID: accountID, SellerType: ptr(seller.KYCIndividual), RealName: ptr("王小明"), BirthDate: ptr("1990-05-06"), IDCardNo: ptr(idCard),
-		EnglishName: ptr("Wang Farm"), BankName: ptr("臺灣銀行"), BankCode: ptr("004"), BankAccount: ptr(bank),
-		ProductType: ptr("蔬果"),
-		IDCardFront: &seller.KYCDocumentRef{StagedToken: "front"}, IDCardBack: &seller.KYCDocumentRef{StagedToken: "back"}, BankBook: &seller.KYCDocumentRef{StagedToken: "book"},
+		AccountID: accountID, SellerType: ptr(seller.KYCCompany), CompanyName: ptr("範例小農有限公司"), TaxID: ptr(taxID), ProductType: ptr("蔬果"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -916,7 +928,6 @@ func (f *adminFixture) submitKYC(t *testing.T, storeID int64, idCard, bank strin
 	}
 }
 
-// 內容下架經 Connect 建立：對象與社群類別的認定寫進模組、回應帶對象與不可延長／結束的原因；重送同一個 request_id 回原本那筆；不合格的對象在模組被拒絕，欄位路徑指到 content_takedown。
 func TestAdminCreatesAContentTakedownOverConnect(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)

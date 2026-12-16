@@ -7,7 +7,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AppleDomainVerification serves the Apple Pay domain verification file.
 // @Summary      Apple Pay 網域驗證
 // @Description  提供 Apple Pay 網域驗證檔案，用於 Apple Developer 驗證
 // @Tags         基礎設施 (Infra)

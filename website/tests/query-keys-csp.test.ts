@@ -10,11 +10,11 @@ const testDir = dirname(fileURLToPath(import.meta.url));
 const projectRoot = dirname(testDir);
 
 test("private query keys tolerate missing identity during auth hydration", () => {
-	assert.deepEqual(queryKeys.checkout.storePickups(undefined as never), [
+	assert.deepEqual(queryKeys.checkout.validation(undefined as never), [
 		"checkout",
 		"anon",
 		"none",
-		"store-pickups",
+		"validation",
 		{},
 	]);
 	assert.deepEqual(queryKeys.checkout.cart(null as never), [
@@ -26,7 +26,7 @@ test("private query keys tolerate missing identity during auth hydration", () =>
 	]);
 });
 
-test("CSP allowlist covers Apple Pay fonts and the API origins", () => {
+test("CSP allowlist covers the API origins", () => {
 	const policy = buildContentSecurityPolicy({
 		appConnectOrigins: ["https://api.example.org"],
 		uploadOrigins: [],
@@ -40,7 +40,6 @@ test("CSP allowlist covers Apple Pay fonts and the API origins", () => {
 		!policy.includes("cloudflareinsights"),
 		"Cloudflare Web Analytics is not part of the Vercel deployment",
 	);
-	assert.ok(sources("font-src").includes("https://applepay.cdn-apple.com"));
 	assert.ok(sources("connect-src").includes("https://api.example.org"));
 	assert.ok(sources("style-src").includes("https://accounts.google.com"));
 	assert.ok(sources("style-src-elem").includes("https://accounts.google.com"));

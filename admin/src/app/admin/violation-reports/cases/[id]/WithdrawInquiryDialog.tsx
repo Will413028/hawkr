@@ -10,11 +10,10 @@ import { INQUIRY_FAILED_TEXT } from "../../inquiry-actions";
 interface WithdrawInquiryDialogProps {
 	inquiry: CaseInquiry;
 	onClose: () => void;
-	/** 撤回；reject 時對話框留在原地並就地顯示原因。 */
+
 	onConfirm: (inquiryId: string) => Promise<void>;
 }
 
-/** 撤回詢問（J12、J13）：撤回之後賣家不必再回覆；賣家端的畫面上線前，要另外告知賣家。 */
 export default function WithdrawInquiryDialog({
 	inquiry,
 	onClose,
@@ -53,7 +52,7 @@ export default function WithdrawInquiryDialog({
 			}
 		>
 			<p className="adm-operation-field-note" id="withdraw-inquiry-note">
-				撤回之後賣家不必再回覆。賣家端的畫面上線前，請另外告知賣家。
+				撤回之後賣家不必再回覆。
 			</p>
 			<GovernanceNoticeBanner
 				notice={error ? { tone: "error", text: error } : null}

@@ -1,4 +1,3 @@
--- Create "delegated_operation_sessions" table
 CREATE TABLE "delegation"."delegated_operation_sessions" (
   "id" bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
   "display_code" text NOT NULL,
@@ -80,23 +79,14 @@ END))),
   CONSTRAINT "delegated_operation_sessions_second_precision_check" CHECK ((issued_at = date_trunc('second'::text, issued_at)) AND (expires_at = date_trunc('second'::text, expires_at)) AND (last_active_at = date_trunc('second'::text, last_active_at))),
   CONSTRAINT "delegated_operation_sessions_status_check" CHECK (status = ANY (ARRAY['active'::text, 'revoked'::text]))
 );
--- Create index "idx_delegated_operation_sessions_actor_created_at" to table: "delegated_operation_sessions"
 CREATE INDEX "idx_delegated_operation_sessions_actor_created_at" ON "delegation"."delegated_operation_sessions" ("actor_admin_id", "created_at" DESC);
--- Create index "idx_delegated_operation_sessions_store_created_at" to table: "delegated_operation_sessions"
 CREATE INDEX "idx_delegated_operation_sessions_store_created_at" ON "delegation"."delegated_operation_sessions" ("target_store_id", "created_at" DESC);
--- Create index "uidx_delegated_operation_sessions_active_actor" to table: "delegated_operation_sessions"
 CREATE UNIQUE INDEX "uidx_delegated_operation_sessions_active_actor" ON "delegation"."delegated_operation_sessions" ("actor_admin_id") WHERE ((status = 'active'::text) AND (ended_at IS NULL));
--- Create index "uidx_delegated_operation_sessions_active_store" to table: "delegated_operation_sessions"
 CREATE UNIQUE INDEX "uidx_delegated_operation_sessions_active_store" ON "delegation"."delegated_operation_sessions" ("target_store_id") WHERE ((status = 'active'::text) AND (ended_at IS NULL));
--- Create index "uidx_delegated_operation_sessions_actor_idempotency" to table: "delegated_operation_sessions"
 CREATE UNIQUE INDEX "uidx_delegated_operation_sessions_actor_idempotency" ON "delegation"."delegated_operation_sessions" ("actor_admin_id", "idempotency_key");
--- Create index "uidx_delegated_operation_sessions_credential_hash" to table: "delegated_operation_sessions"
 CREATE UNIQUE INDEX "uidx_delegated_operation_sessions_credential_hash" ON "delegation"."delegated_operation_sessions" ("credential_hash");
--- Create index "uidx_delegated_operation_sessions_display_code" to table: "delegated_operation_sessions"
 CREATE UNIQUE INDEX "uidx_delegated_operation_sessions_display_code" ON "delegation"."delegated_operation_sessions" ("display_code");
--- Create index "uidx_delegated_operation_sessions_handoff_code_hash" to table: "delegated_operation_sessions"
 CREATE UNIQUE INDEX "uidx_delegated_operation_sessions_handoff_code_hash" ON "delegation"."delegated_operation_sessions" ("handoff_code_hash") WHERE (handoff_code_hash IS NOT NULL);
--- Create "admin_operation_audit_logs" table
 CREATE TABLE "delegation"."admin_operation_audit_logs" (
   "id" uuid NOT NULL,
   "session_id" bigint NOT NULL,
@@ -144,17 +134,11 @@ CREATE TABLE "delegation"."admin_operation_audit_logs" (
   CONSTRAINT "admin_operation_audit_logs_result_check" CHECK (result = ANY (ARRAY['PENDING'::text, 'SUCCEEDED'::text, 'FAILED'::text])),
   CONSTRAINT "admin_operation_audit_logs_risk_level_check" CHECK (risk_level = ANY (ARRAY['low'::text, 'medium'::text, 'high'::text]))
 );
--- Create index "idx_admin_operation_audit_logs_actor_created_at" to table: "admin_operation_audit_logs"
 CREATE INDEX "idx_admin_operation_audit_logs_actor_created_at" ON "delegation"."admin_operation_audit_logs" ("actor_admin_id", "created_at" DESC);
--- Create index "idx_admin_operation_audit_logs_pending" to table: "admin_operation_audit_logs"
 CREATE INDEX "idx_admin_operation_audit_logs_pending" ON "delegation"."admin_operation_audit_logs" ("created_at") WHERE (result = 'PENDING'::text);
--- Create index "idx_admin_operation_audit_logs_session_created_at" to table: "admin_operation_audit_logs"
 CREATE INDEX "idx_admin_operation_audit_logs_session_created_at" ON "delegation"."admin_operation_audit_logs" ("session_id", "created_at" DESC);
--- Create index "idx_admin_operation_audit_logs_store_created_at" to table: "admin_operation_audit_logs"
 CREATE INDEX "idx_admin_operation_audit_logs_store_created_at" ON "delegation"."admin_operation_audit_logs" ("target_store_id", "created_at" DESC);
--- Create index "uidx_admin_operation_audit_logs_idempotency" to table: "admin_operation_audit_logs"
 CREATE UNIQUE INDEX "uidx_admin_operation_audit_logs_idempotency" ON "delegation"."admin_operation_audit_logs" ("session_id", "idempotency_key") WHERE (idempotency_key IS NOT NULL);
--- Create "seller_delegation_authorizations" table
 CREATE TABLE "delegation"."seller_delegation_authorizations" (
   "id" uuid NOT NULL,
   "target_store_id" bigint NULL,
@@ -215,11 +199,8 @@ END))),
   CONSTRAINT "seller_delegation_authorizations_source_check" CHECK (source = ANY (ARRAY['contract'::text, 'ticket'::text, 'platform_policy'::text])),
   CONSTRAINT "seller_delegation_authorizations_source_reference_check" CHECK ((char_length(source_reference) >= 4) AND (char_length(source_reference) <= 200) AND (source_reference ~ '[0-9]'::text))
 );
--- Create index "uidx_seller_delegation_authorizations_global" to table: "seller_delegation_authorizations"
 CREATE UNIQUE INDEX "uidx_seller_delegation_authorizations_global" ON "delegation"."seller_delegation_authorizations" (((target_store_id IS NULL))) WHERE (target_store_id IS NULL);
--- Create index "uidx_seller_delegation_authorizations_store" to table: "seller_delegation_authorizations"
 CREATE UNIQUE INDEX "uidx_seller_delegation_authorizations_store" ON "delegation"."seller_delegation_authorizations" ("target_store_id") WHERE (target_store_id IS NOT NULL);
--- Create "delegation_authorization_audit_logs" table
 CREATE TABLE "delegation"."delegation_authorization_audit_logs" (
   "id" uuid NOT NULL,
   "authorization_id" uuid NOT NULL,
@@ -243,7 +224,5 @@ CREATE TABLE "delegation"."delegation_authorization_audit_logs" (
   CONSTRAINT "delegation_authorization_audit_logs_action_check" CHECK (action = ANY (ARRAY['GRANT'::text, 'REINSTATE'::text, 'UPDATE'::text, 'REVOKE'::text])),
   CONSTRAINT "delegation_authorization_audit_logs_reason_check" CHECK ((char_length(operation_reason) >= 1) AND (char_length(operation_reason) <= 200))
 );
--- Create index "idx_delegation_authorization_audit_logs_store_created_at" to table: "delegation_authorization_audit_logs"
 CREATE INDEX "idx_delegation_authorization_audit_logs_store_created_at" ON "delegation"."delegation_authorization_audit_logs" ("target_store_id", "created_at" DESC);
--- Create index "uidx_delegation_authorization_audit_logs_idempotency" to table: "delegation_authorization_audit_logs"
 CREATE UNIQUE INDEX "uidx_delegation_authorization_audit_logs_idempotency" ON "delegation"."delegation_authorization_audit_logs" ("authorization_id", "idempotency_key") WHERE (idempotency_key IS NOT NULL);

@@ -26,7 +26,6 @@ export const TAIWAN_CITY_CENTERS: Record<string, { lat: number; lng: number }> =
 		澎湖縣: { lat: 23.5711, lng: 119.5793 },
 	};
 
-/** 縣市名稱對上 TAIWAN_CITY_CENTERS 的鍵：內政部寫法「臺」換成「台」。 */
 export function normalizeCity(value?: string): string {
 	return (value ?? "").trim().replaceAll("臺", "台");
 }
@@ -51,7 +50,6 @@ function storyPoint(item: StoryItem) {
 	return city ? TAIWAN_CITY_CENTERS[city] : undefined;
 }
 
-/** 依與目前位置的距離由近到遠排；沒有縣市或認不得縣市的排在最後，彼此維持原順序。 */
 export function sortNearbyStories(
 	items: StoryItem[],
 	current: { lat: number; lng: number },

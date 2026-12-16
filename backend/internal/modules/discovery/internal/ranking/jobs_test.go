@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// 重算每 15 分鐘、啟動即執行；同一個間隔內的排程與重啟合併，單次上限小於間隔。
 func TestPeriodicConfiguration(t *testing.T) {
 	periodicJobs := New(Deps{}).PeriodicJobs()
 	if len(periodicJobs) != 1 {

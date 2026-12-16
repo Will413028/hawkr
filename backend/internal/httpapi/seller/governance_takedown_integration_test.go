@@ -26,7 +26,6 @@ type seededContent struct {
 	buyerEntry, deletedEntry              uuid.UUID
 }
 
-// seedContent 直接寫 social 的列（店家身分的貼文、留言、討論區留言）：這組測試要的是內容存在而且屬於這家店，不經 social 的寫入規則。
 func (f *adminFixture) seedContent(t *testing.T, storeID int64) seededContent {
 	t.Helper()
 	c := seededContent{post: uuid.NewV7(), comment: uuid.NewV7(), entry: uuid.NewV7(), buyerComment: uuid.NewV7(), deletedPost: uuid.NewV7(),
@@ -86,7 +85,6 @@ func (f *adminFixture) count(t *testing.T, sql string, args ...any) int64 {
 	return n
 }
 
-// 內容下架由 social 的同 transaction 訂閱者核對：別家店的內容、買家寫的內容、已刪除與不存在的內容都被拒絕，欄位路徑指到那一則，措施與複本都不存在。
 func TestCreateContentTakedownRejectsContentOfAnotherStoreOrMissing(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -122,7 +120,6 @@ func TestCreateContentTakedownRejectsContentOfAnotherStoreOrMissing(t *testing.T
 	}
 }
 
-// 經 Connect 建立：social 的複本與旗標在同一個 transaction 改變；撤銷措施後複本刪除、旗標恢復。
 func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -145,6 +142,25 @@ func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T
 	if n := f.count(t, "SELECT count(*) FROM social.forum_entries WHERE id = $1 AND NOT counted", c.entry); n != 1 {
 		t.Fatal("討論區留言的旗標要同 transaction 變成不計入")
 	}
+	mid := created.Msg.GetMeasure().GetId()
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND evidence_owner_kind = 'SOCIAL' AND evidence_snapshot_id IS NOT NULL", mid); n != 3 {
+		t.Fatalf("三則內容都由 social 在措施當下存快照：%d", n)
+	}
+	if n := f.count(t, `SELECT count(*) FROM seller.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
+		WHERE mc.measure_id = $1 AND mc.content_kind = 'POST' AND e.content->>'body' = '貼文' AND e.content->>'post_id' = $2`, mid, c.post.String()); n != 1 {
+		t.Fatal("貼文的本文與連結")
+	}
+	if n := f.count(t, `SELECT count(*) FROM seller.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
+		WHERE mc.measure_id = $1 AND mc.content_kind = 'COMMENT' AND e.content->>'body' = '留言' AND e.content->>'post_id' = $2`, mid, c.post.String()); n != 1 {
+		t.Fatal("留言連到所屬貼文")
+	}
+	if n := f.count(t, `SELECT count(*) FROM seller.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
+		WHERE mc.measure_id = $1 AND mc.content_kind = 'FORUM_ENTRY' AND e.content->>'body' = '討論' AND e.store_id = $2`, mid, s.StoreID); n != 1 {
+		t.Fatal("討論區留言屬於店家的討論串")
+	}
+	if got := created.Msg.GetMeasure().GetContentBodies(); len(got) != 3 {
+		t.Fatalf("後台回應帶三則全文：%v", got)
+	}
 	id := uuid.MustParse(created.Msg.GetMeasure().GetId())
 	if _, err := f.module.RevokeMeasure(ctx, seller.RevokeMeasureInput{AdminID: f.adminID, MeasureID: id, ExpectedVersion: 1, Reason: seller.RevokeAdminCorrection}); err != nil {
 		t.Fatal(err)
@@ -160,7 +176,6 @@ func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T
 	}
 }
 
-// 呼叫方的 transaction 回滾：措施與 social 的複本都不存在（CreateMeasureInTx 加入呼叫方的 transaction，social 的訂閱者在同一個 transaction）。
 func TestContentTakedownRollsBackWithTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
@@ -172,7 +187,9 @@ func TestContentTakedownRollsBackWithTheCallersTransaction(t *testing.T) {
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
 		if _, err := f.module.CreateMeasureInTx(ctx, seller.CreateMeasureInput{
 			AdminID: f.adminID, StoreID: s.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "內部紀錄", Violation: &finding,
-			Takedown: &seller.ContentTakedown{Contents: []seller.ContentRef{{Kind: seller.ContentPost, ID: c.post}, {Kind: seller.ContentComment, ID: c.comment}}},
+			Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{
+				takedownSnapshot(seller.ContentRef{Kind: seller.ContentPost, ID: c.post}), takedownSnapshot(seller.ContentRef{Kind: seller.ContentComment, ID: c.comment}),
+			}},
 		}); err != nil {
 			return err
 		}
@@ -203,8 +220,7 @@ func (f *adminFixture) countIn(ctx context.Context, sql string) int64 {
 	return n
 }
 
-// 不經 admin handler 的入口（CreateMeasureInTx，之後的 moderation）一樣被擋：歸屬核對在 social 的訂閱者，不在 handler。
-func TestContentTakedownThroughCreateInTxRejectsContentThatIsNotTheStoresOwn(t *testing.T) {
+func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T) {
 	t.Parallel()
 	f := setupAdmin(t)
 	ctx := context.Background()
@@ -212,27 +228,42 @@ func TestContentTakedownThroughCreateInTxRejectsContentThatIsNotTheStoresOwn(t *
 	_, other := f.newSeller(t, "別家的店")
 	mine, theirs := f.seedContent(t, target.StoreID), f.seedContent(t, other.StoreID)
 	finding := seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}}
-	for name, ref := range map[string]seller.ContentRef{
-		"別家店的貼文":  {Kind: seller.ContentPost, ID: theirs.post},
-		"買家的留言":   {Kind: seller.ContentComment, ID: mine.buyerComment},
-		"已刪除的貼文":  {Kind: seller.ContentPost, ID: mine.deletedPost},
-		"不存在的討論區": {Kind: seller.ContentForumEntry, ID: uuid.NewV7()},
-	} {
-		err := f.db.InTx(ctx, func(ctx context.Context) error {
+	create := func(ref seller.ContentRef) error {
+		return f.db.InTx(ctx, func(ctx context.Context) error {
 			_, err := f.module.CreateMeasureInTx(ctx, seller.CreateMeasureInput{
 				AdminID: f.adminID, StoreID: target.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "內部紀錄", Violation: &finding,
-				Takedown: &seller.ContentTakedown{Contents: []seller.ContentRef{ref}},
+				Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{takedownSnapshot(ref)}},
 			})
 			return err
 		})
-		if err == nil {
+	}
+	for name, ref := range map[string]seller.ContentRef{
+		"別家店的貼文": {Kind: seller.ContentPost, ID: theirs.post},
+		"買家的留言":  {Kind: seller.ContentComment, ID: mine.buyerComment},
+	} {
+		if err := create(ref); err == nil {
 			t.Fatalf("%s：應被拒絕", name)
 		}
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.measures"); n != 0 {
 		t.Fatalf("被拒絕後不該有措施：%d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
-		t.Fatalf("被拒絕後不該有複本：%d", n)
+	for name, ref := range map[string]seller.ContentRef{
+		"自家已刪除的貼文": {Kind: seller.ContentPost, ID: mine.deletedPost},
+		"已清除的討論區":  {Kind: seller.ContentForumEntry, ID: uuid.NewV7()},
+	} {
+		if err := create(ref); err != nil {
+			t.Fatalf("%s：應成立：%v", name, err)
+		}
 	}
+	if n := f.count(t, "SELECT count(*) FROM seller.measures"); n != 2 {
+		t.Fatalf("措施 %d 個，預期 2", n)
+	}
+	if n := f.count(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
+		t.Fatalf("沒有公開可見的內容，不該有複本：%d", n)
+	}
+}
+
+func takedownSnapshot(ref seller.ContentRef) seller.TakedownContent {
+	return seller.TakedownContent{ContentRef: ref}
 }

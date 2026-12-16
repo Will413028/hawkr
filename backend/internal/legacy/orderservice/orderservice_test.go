@@ -20,7 +20,6 @@ type fakeOrders struct {
 	spending *orderpb.GetBuyerOrdersForSellerResponse
 	err      error
 
-	// 店家端：orders、counts 是回應，ordersErr、countsErr 是傳輸錯誤，seen 記下收到的請求。
 	orders    *orderpb.GetSellerOrdersResponse
 	counts    *orderpb.GetSellerOrderStatusCountsResponse
 	ordersErr error
@@ -123,7 +122,7 @@ func TestParsedMerchantSummaryAndSpendingRecords(t *testing.T) {
 }
 
 func TestOpenStatusesCoverCodeMetaOrderStatus(t *testing.T) {
-	md, err := os.ReadFile("../../../docs/代碼管理（CodeMeta）/業務狀態碼.md")
+	md, err := os.ReadFile("../../../docs/codemeta/business-status-codes.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +169,6 @@ func TestHasOpenStoreOrders(t *testing.T) {
 		wantError    bool
 		wantCountsRC int
 	}{
-		// 0 待付款不在 GetSellerOrderStatusCounts 的四桶裡，只有未結篩選的 GetSellerOrders 看得到。
 		{name: "unpaid order blocks", orders: sellerOrdersResponse("1", "0"), want: true},
 		{name: "shipped order blocks", orders: sellerOrdersResponse("3", "30"), want: true},
 		{name: "delivered not yet confirmed blocks", orders: sellerOrdersResponse("1", "40"), want: true},
@@ -207,7 +205,6 @@ func TestHasOpenStoreOrders(t *testing.T) {
 	}
 }
 
-// 篩選條件必須含 0（待付款）與每一個未結狀態，且不含任何已結的狀態：它是這個檢查的核心。
 func TestStoreOrderFilterIsExactlyTheOpenStatuses(t *testing.T) {
 	if openStatusFilter != "0,10,20,30,32,35,40" {
 		t.Fatalf("filter=%q", openStatusFilter)

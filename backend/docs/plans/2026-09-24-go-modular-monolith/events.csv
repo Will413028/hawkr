@@ -33,119 +33,118 @@ aftersales.platform_decision.made,aftersales.events,aftersales-service,notificat
 aftersales.platform_decision.made,aftersales.events,aftersales-service,order-service,order.aftersales.countdown,pause/resume order 60h auto-complete countdown,yes,STATE,
 aftersales.refund.awaiting_buyer_page,aftersales.events,aftersales-service,notification-service,notification.aftersales,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
 aftersales.refund.awaiting_buyer_page,aftersales.events,aftersales-service,order-service,order.aftersales.awaiting.buyer.page,mark order awaiting buyer ATM refund page,yes,STATE,
-aftersales.refund.completed,aftersales.events,aftersales-service,crm-service,crm.aftersales.refund.completed,deduct CRM customer total_spent,yes,PROJECTION,
+aftersales.refund.completed,aftersales.events,aftersales-service,crm-service,crm.aftersales.refund.completed,deduct CRM customer total_spent,yes,PROJECTION,job: crmconsumer 訂閱 RabbitMQ（queue hawkr.monolith.crm.refund.completed）驗證後排 legacy.crm_refund_completed job（唯一鍵是退款冪等鍵，不是 event_id），job 向舊訂單服務解析買家與店家後呼叫 crm.RecordRefund；ordering 搬進單體時隨投影退場
 aftersales.refund.completed,aftersales.events,aftersales-service,notification-service,notification.aftersales,"push+inbox notification (buyer:visible,seller:silent)",yes,SIDE_EFFECT,
 aftersales.refund.completed,aftersales.events,aftersales-service,order-service,order.aftersales.refund.completed,apply aftersales refund to order + emit order.refund.finalized,yes,STATE,
 account.deleted,hawkr.account,account-service,buyer-service,buyer.account.deleted,release buyer avatar media refs,yes,STATE,call: accountdeletion 在刪帳的 transaction 內呼叫 buyer.CloseForDeletion；頭像的 media 參照由 River job（buyer.release_avatar）釋放
-account.deleted,hawkr.account,account-service,im-service,im.account.deleted,cleanup account chat data,yes,STATE,
-account.deleted,hawkr.account,account-service,notification-service,notification.account.deleted,purge account inbox/devices,yes,STATE,
-account.deleted,hawkr.account,account-service,seller-service,seller.account.deleted,release seller logo/cover media refs,yes,STATE,
-buyer.deleted,hawkr.buyer,buyer-service,coupon-service,coupon.buyer.deleted,cleanup buyer coupons,yes,STATE,
-buyer.deleted,hawkr.buyer,buyer-service,crm-service,crm.buyer.deleted,cleanup CRM buyer data,yes,STATE,
-buyer.deleted,hawkr.buyer,buyer-service,im-service,im.buyer.deleted,cleanup buyer chat data,yes,STATE,
-buyer.deleted,hawkr.buyer,buyer-service,notification-service,notification.buyer.deleted,purge buyer inbox/devices,yes,STATE,
-buyer.deleted,hawkr.buyer,buyer-service,social-service,social.buyer.deleted,cleanup buyer posts/comments,yes,STATE,
-buyer.favorite.added,hawkr.buyer,buyer-service,notification-service,notification.buyer,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-buyer.favorite.added,hawkr.buyer,buyer-service,product-service,product.buyer.favorite.added,sync product favorite count,yes,PROJECTION,
-buyer.favorite.removed,hawkr.buyer,buyer-service,product-service,product.buyer.favorite.removed,sync product favorite count,yes,PROJECTION,
-comment.created,hawkr.content,social-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
-comment.created,hawkr.content,social-service,notification-service,notification.content,"push+inbox notification (buyer:visible,seller:visible)",yes,SIDE_EFFECT,
-comment.deleted,hawkr.content,social-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
-comment.like_changed,hawkr.content,social-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
-comment.like_changed,hawkr.content,social-service,notification-service,notification.content,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-comment.replied,hawkr.content,social-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
-comment.replied,hawkr.content,social-service,notification-service,notification.content,"push+inbox notification (buyer:visible,seller:visible)",yes,SIDE_EFFECT,
-comment.updated,hawkr.content,social-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
-counter.delta,hawkr.content,social-service,social-service,social.counter.delta,apply post/comment counters,yes,PROJECTION,
-follow.added,hawkr.content,buyer-service,notification-service,notification.content,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-post.created,hawkr.content,social-service,notification-service,notification.content,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
-post.hidden_by_platform,hawkr.content,social-service,notification-service,notification.content,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-post.liked,hawkr.content,social-service,notification-service,notification.content,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-product.viewed,hawkr.content,buyer-service,notification-service,notification.content,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-product.viewed,hawkr.content,buyer-service,seller-service,seller.product.viewed,record product view analytics (best-effort),yes,SIDE_EFFECT,
-delegation.operation.completed,hawkr.delegation,account-service,notification-service,notification.delegation,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-chat.message.sent,hawkr.im,im-service,notification-service,notification.im,"push+inbox notification (buyer:visible,seller:visible)",yes,SIDE_EFFECT,
-invoice.allowance.issued,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
-invoice.complaint.created,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-invoice.complaint.overdue,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-invoice.complaint.responded,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
-invoice.issue_failed,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-invoice.issued,hawkr.invoice,invoice-service,notification-service,notification.invoice,"push+inbox notification (buyer:visible,seller:silent)",yes,SIDE_EFFECT,
-invoice.operation.review_required,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-invoice.receipt.issued,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
-invoice.reissued,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
-invoice.resolved_externally,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
-invoice.seller_tax_profile.status_changed,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-invoice.voided,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
-coupon.expiring,hawkr.marketing,coupon-service,notification-service,notification.marketing,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
-import.asset.download.internal,hawkr.media,media-service,media-service,media.import.asset.download.internal,internal asset download worker,yes,STATE,
-import.asset.downloaded,hawkr.media,media-service,product-import-service,product.import.media.callback,media download result callback,yes,STATE,
-merchant.verification.approved,hawkr.merchant,seller-service,notification-service,notification.merchant,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-merchant.verification.forwarded,hawkr.merchant,seller-service,notification-service,notification.merchant,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-merchant.verification.pending_info,hawkr.merchant,seller-service,notification-service,notification.merchant,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-merchant.verification.rejected,hawkr.merchant,seller-service,notification-service,notification.merchant,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-merchant.verification.under_review,hawkr.merchant,seller-service,notification-service,notification.merchant,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
+account.deleted,hawkr.account,account-service,im-service,im.account.deleted,cleanup account chat data,yes,STATE,call: im 不訂閱 account.deleted；帳號刪除經 buyer 關閉發 BuyerDeleted，im 訂閱它並排 im.erase_party
+account.deleted,hawkr.account,account-service,notification-service,notification.account.deleted,purge account inbox/devices,yes,STATE,in-tx-event: notification 訂閱 identity.AccountDeleted 排個資清除 job（A8-1c）；舊 wire 與 hawkr.account 已刪（A8-7a）
+account.deleted,hawkr.account,account-service,seller-service,seller.account.deleted,release seller logo/cover media refs,yes,STATE,call: accountdeletion 在刪帳申請流程呼叫 seller 模組（accountdeletion.Deps.Seller）；seller 模組已在單體內，取消這個訂閱；logo、封面不隨帳號刪除事件釋放，店家關閉保留，個資清理（退場）的同一個 transaction 內 MarkDeleted（seller CARRYOVER；TestCloseKeepsTheImagesUntilThePurgeReleasesThem）
+buyer.deleted,hawkr.buyer,buyer-service,coupon-service,coupon.buyer.deleted,cleanup buyer coupons,yes,STATE,in-tx-event: coupon subscribes to buyer.BuyerDeleted and removes buyer-owned coupon data in the same transaction (B7-4b/D8)
+buyer.deleted,hawkr.buyer,buyer-service,crm-service,crm.buyer.deleted,cleanup CRM buyer data,yes,STATE,in-tx-event: crm 訂閱 buyer.BuyerDeleted，同 transaction 排 crm.erase_party job
+buyer.deleted,hawkr.buyer,buyer-service,im-service,im.buyer.deleted,cleanup buyer chat data,yes,STATE,in-tx-event: im 訂閱 buyer.BuyerDeleted 與 StoreRetired，同 transaction 排 im.erase_party job
+buyer.deleted,hawkr.buyer,buyer-service,notification-service,notification.buyer.deleted,purge buyer inbox/devices,yes,STATE,in-tx-event: notification 訂閱 buyer.BuyerDeleted 排個資清除 job（A8-1c）
+buyer.deleted,hawkr.buyer,buyer-service,social-service,social.buyer.deleted,cleanup buyer posts/comments,yes,STATE,in-tx-event: social 訂閱 buyer.BuyerDeletionRequested 與 BuyerDeleted，同 transaction 記 inactive_authors 並 Enqueue 清除 job（A7-D11）
+buyer.favorite.added,hawkr.buyer,buyer-service,notification-service,notification.buyer,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 收藏不通知賣家，不做型別（A8 D3）
+buyer.favorite.added,hawkr.buyer,buyer-service,product-service,product.buyer.favorite.added,sync product favorite count,yes,PROJECTION,in-tx-event: buyer 的收藏事件在同 transaction 由 catalog 訂閱更新收藏數（B4 D3）；buyerrelay 轉發刪（B4-4）
+buyer.favorite.removed,hawkr.buyer,buyer-service,product-service,product.buyer.favorite.removed,sync product favorite count,yes,PROJECTION,in-tx-event: 同 buyer.favorite.added（B4 D3）
+comment.created,hawkr.content,social-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,removed: 留言 SSE 隨 gateway 社群路由刪除，留言不即時推（A7-D10 不做、Q3）
+comment.created,hawkr.content,social-service,notification-service,notification.content,"push+inbox notification (buyer:visible,seller:visible)",yes,SIDE_EFFECT,in-tx-event: social.CommentCreated 在寫入的 transaction 內發布，internal/legacy/socialrelay 補欄位轉成舊 wire 送 notification；notification 搬進單體（A8）後改為直接訂閱
+comment.deleted,hawkr.content,social-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,removed: 留言 SSE 隨 gateway 社群路由刪除，留言不即時推（A7-D10 不做、Q3）；pkg/mq 的建構子已於 82369b78 移除，relay 不轉送
+comment.like_changed,hawkr.content,social-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,removed: 留言 SSE 隨 gateway 社群路由刪除，留言不即時推（A7-D10 不做、Q3）
+comment.like_changed,hawkr.content,social-service,notification-service,notification.content,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: social.CommentLiked（只送 LIKE） 在寫入的 transaction 內發布，internal/legacy/socialrelay 補欄位轉成舊 wire 送 notification；notification 搬進單體（A8）後改為直接訂閱
+comment.replied,hawkr.content,social-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,removed: 留言 SSE 隨 gateway 社群路由刪除，留言不即時推（A7-D10 不做、Q3）
+comment.replied,hawkr.content,social-service,notification-service,notification.content,"push+inbox notification (buyer:visible,seller:visible)",yes,SIDE_EFFECT,in-tx-event: social.CommentReplied 在寫入的 transaction 內發布，internal/legacy/socialrelay 補欄位轉成舊 wire 送 notification；notification 搬進單體（A8）後改為直接訂閱
+comment.updated,hawkr.content,social-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,removed: 留言 SSE 隨 gateway 社群路由刪除，留言不即時推（A7-D10 不做、Q3）；pkg/mq 的建構子已於 82369b78 移除，relay 不轉送
+counter.delta,hawkr.content,social-service,social-service,social.counter.delta,apply post/comment counters,yes,PROJECTION,removed: 計數改由 stats 表與 trigger 維護（A7-D11），SD17 接受事件退場
+follow.added,hawkr.content,buyer-service,notification-service,notification.content,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: notification 訂閱 buyer.SellerFollowed，型別 store_followed、聚合鍵 follow:{store_id}（A8-3b）
+post.created,hawkr.content,social-service,notification-service,notification.content,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,in-tx-event: social.PostPublished（發布才發，SD8） 在寫入的 transaction 內發布，internal/legacy/socialrelay 補欄位轉成舊 wire 送 notification；notification 搬進單體（A8）後改為直接訂閱
+post.hidden_by_platform,hawkr.content,social-service,notification-service,notification.content,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: seller 模組在建立內容下架措施的 transaction 內發布 seller.MeasureCreated，internal/legacy/socialrelay 對措施的每則貼文轉成舊 wire 送 notification；notification 搬進單體（A8）後改為直接訂閱
+post.liked,hawkr.content,social-service,notification-service,notification.content,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: social.PostLiked 在寫入的 transaction 內發布，internal/legacy/socialrelay 補欄位轉成舊 wire 送 notification；notification 搬進單體（A8）後改為直接訂閱
+product.viewed,hawkr.content,buyer-service,notification-service,notification.content,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 每次瀏覽通知賣家不做（A8 D3），wire 於 A8-3d1 刪除
+product.viewed,hawkr.content,buyer-service,seller-service,seller.product.viewed,record product view analytics (best-effort),yes,SIDE_EFFECT,call: cmd/hawkr 把 buyer 的 ProductViewed 轉進 seller 的瀏覽計數（internal/modules/seller/views.go），由彙總 job 解析商品所屬店家
+chat.message.sent,hawkr.im,im-service,notification-service,notification.im,"push+inbox notification (buyer:visible,seller:visible)",yes,SIDE_EFFECT,in-tx-event: im.MessageSent 在送出訊息的 transaction 內發布，internal/legacy/imrelay 的 OnMessageSent 同 transaction 排 legacy.im_message_sent job，worker 組舊 wire 再送 hawkr.im/chat.message.sent；notification 搬進單體（A8）後刪 relay
+invoice.allowance.issued,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+invoice.complaint.created,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+invoice.complaint.overdue,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+invoice.complaint.responded,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+invoice.issue_failed,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+invoice.issued,hawkr.invoice,invoice-service,notification-service,notification.invoice,"push+inbox notification (buyer:visible,seller:silent)",yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+invoice.operation.review_required,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+invoice.receipt.issued,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+invoice.reissued,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+invoice.resolved_externally,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+invoice.seller_tax_profile.status_changed,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+invoice.voided,hawkr.invoice,invoice-service,notification-service,notification.invoice,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,removed: 發票退場，ADR docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md
+coupon.expiring,hawkr.marketing,coupon-service,notification-service,notification.marketing,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,removed: replaced by in-process coupon.VoucherExpiring published with the coupon transaction and consumed by notification (D7; B7-4c/A8-3)
+import.asset.download.internal,hawkr.media,media-service,media-service,media.import.asset.download.internal,internal asset download worker,yes,STATE,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+import.asset.downloaded,hawkr.media,media-service,product-import-service,product.import.media.callback,media download result callback,yes,STATE,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+merchant.verification.approved,hawkr.merchant,seller-service,notification-service,notification.merchant,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: notification 訂閱 seller.KYCApproved，型別 kyc_approved（A8-3c）；舊事件沒有發送端（A8 缺陷 #23）
+merchant.verification.forwarded,hawkr.merchant,seller-service,notification-service,notification.merchant,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 單體沒有對應的 KYC 事件，舊事件也沒有發送端（A8 缺陷 #23、event-adjudication §8.3#5）
+merchant.verification.pending_info,hawkr.merchant,seller-service,notification-service,notification.merchant,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 單體沒有對應的 KYC 事件，舊事件也沒有發送端（A8 缺陷 #23、event-adjudication §8.3#5）
+merchant.verification.rejected,hawkr.merchant,seller-service,notification-service,notification.merchant,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: notification 訂閱 seller.KYCRejected，型別 kyc_rejected（A8-3c）；舊事件沒有發送端（A8 缺陷 #23）
+merchant.verification.under_review,hawkr.merchant,seller-service,notification-service,notification.merchant,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 賣家自己送出的申請，自我通知無意義（A8 event-adjudication §8.3#5a）
 notification.inbox.new,hawkr.notification,notification-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
 notification.unread_changed,hawkr.notification,notification-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
 order.cancelled,hawkr.order,order-service,invoice-service,invoice.order.cancelled,record order cancelled for invoice read path,yes,PROJECTION,
 order.cancelled,hawkr.order,order-service,notification-service,notification.order,"push+inbox notification (buyer:visible,buyer:visible,seller:silent)",yes,SIDE_EFFECT,
-order.cancelled,hawkr.order,order-service,product-service,product.order.cancelled,restore stock on cancellation,yes,STATE,
-order.completed,hawkr.order,order-service,ai-service,ai_service.order.completed,update ranking facts,yes,PROJECTION,
+order.cancelled,hawkr.order,order-service,product-service,product.order.cancelled,restore stock on cancellation,yes,STATE,call: B8 前由 legacy/catalogconsumer 轉呼叫 catalog 依原扣減歸還（B4 D1、D2）；B8 由 ordering 同 transaction 呼叫
+order.completed,hawkr.order,order-service,ai-service,ai_service.order.completed,update ranking facts,yes,PROJECTION,removed: ai-service 的排名事實投影已刪（migration 20261028100000_drop_seller_ranking_facts）
 order.completed,hawkr.order,order-service,buyer-service,buyer.order.completed,complete pending buyer account deletion,yes,STATE,job: 單體的 legacy consumer（queue hawkr.monolith.buyer.order.completed，取代 buyer.order.completed）排 River job 呼叫 accountdeletion.CompletePending，另有每小時對帳；order 搬進單體時改成模組事件
-order.completed,hawkr.order,order-service,crm-service,crm.order.completed,accumulate CRM customer total_spent,yes,PROJECTION,
+order.completed,hawkr.order,order-service,crm-service,crm.order.completed,accumulate CRM customer total_spent,yes,PROJECTION,job: internal/legacy/crmconsumer 訂閱 RabbitMQ（queue hawkr.monolith.crm.order.completed）驗證後排 legacy.crm_order_completed job，job 呼叫 crm.RecordOrderCompleted 入帳（event_id 冪等）；ordering 搬進單體時改讀 ordering 的 pub_* 並刪此 consumer（計畫 A6「延後」第 2 條）
 order.completed,hawkr.order,order-service,notification-service,notification.order,"silent data push (buyer:silent,seller:silent)",yes,SIDE_EFFECT,
 order.paid,hawkr.order,order-service,invoice-service,invoice.order.paid,auto-issue e-invoice after payment,yes,STATE,
 order.paid,hawkr.order,order-service,notification-service,notification.order,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
 order.paid,hawkr.order,order-service,shipping-service,shipping.order.paid,create shipment after order paid (FL-1),yes,STATE,
 order.receipt.confirmed,hawkr.order,order-service,shipping-service,shipping.order.receipt.confirmed,close shipment on buyer receipt confirm,yes,STATE,
 order.refund.finalized,hawkr.order,order-service,invoice-service,invoice.order.refund.finalized,issue allowance/void invoice on final refund,yes,STATE,
-order.sales.accumulated,hawkr.order,order-service,product-service,product.order.sales.accumulated,accumulate product sales_count,yes,PROJECTION,
+order.sales.accumulated,hawkr.order,order-service,product-service,product.order.sales.accumulated,accumulate product sales_count,yes,PROJECTION,call: B8 前由 legacy/catalogconsumer 以 order_no 冪等加銷量（B4 D3）；B8 由 ordering 在訂單完成的同 transaction 呼叫
 order.shipment.create_requested,hawkr.order,order-service,shipping-service,shipping.shipment.create_requested,backstop retry create shipment,yes,STATE,
 order.shipment.creation_failed,hawkr.order,order-service,aftersales-service,aftersales.shipment.creation_failed,system-cancel order after shipment create timeout,yes,STATE,
 payout.completed,hawkr.order,order-service,notification-service,notification.order,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-product.certification.approved,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-product.certification.rejected,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-product.certification.revoked,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-product.certification.verify.requested,hawkr.product,product-service,product-service,product.certification.verify,background certification verification,yes,STATE,
-product.restock,hawkr.product,product-service,buyer-service,buyer.product.restock,fan-out restock subscribers -> product.restock.target,yes,SIDE_EFFECT,job: 單體的 legacy consumer（queue hawkr.monolith.buyer.product.restock，取代 buyer.product.restock）以 event_id 為 River 唯一 job，分批送出 product.restock.target；catalog 搬進單體時改成模組事件
-product.restock.target,hawkr.product,buyer-service,notification-service,notification.product,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
-asset.download,hawkr.product.import,product-import-service,product-import-service,product.import.asset.download,import job pipeline step,yes,STATE,
-commit,hawkr.product.import,product-import-service,product-import-service,product.import.commit,import job pipeline step,yes,STATE,
-csv.parse,hawkr.product.import,product-import-service,product-import-service,product.import.csv.parse,import job pipeline step,yes,STATE,
-gc.expire_job,hawkr.product.import,product-import-service,media-service,media.product.import.gc.expire_job,GC media of expired import job,yes,STATE,
-html.fetch,hawkr.product.import,product-import-service,product-import-service,product.import.html.fetch,import job pipeline step,yes,STATE,
-review.created,hawkr.review,review-service,notification-service,notification.review,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-review.created,hawkr.review,review-service,order-service,order.review.created,mark order reviewed + review snapshot,yes,PROJECTION,
-review.created,hawkr.review,review-service,product-service,product.review.stats,overwrite product rating/review_count,yes,PROJECTION,
-review.created,hawkr.review,review-service,seller-service,seller.review.created,overwrite seller rating aggregate,yes,PROJECTION,
-review.hidden,hawkr.review,review-service,product-service,product.review.stats,overwrite product rating/review_count,yes,PROJECTION,
-review.hidden,hawkr.review,review-service,seller-service,seller.review.hidden,overwrite seller rating aggregate,yes,PROJECTION,
+product.certification.approved,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut；B4 CD11、6c 刪除）
+product.certification.rejected,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut；B4 CD11、6c 刪除）
+product.certification.revoked,hawkr.product,product-service,notification-service,notification.product,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut；B4 CD11、6c 刪除）
+product.certification.verify.requested,hawkr.product,product-service,product-service,product.certification.verify,background certification verification,yes,STATE,removed: 範圍裁切（認證，ADR 2026-10-27-general-ecommerce-scope-cut）
+product.restock,hawkr.product,product-service,buyer-service,buyer.product.restock,fan-out restock subscribers -> product.restock.target,yes,SIDE_EFFECT,in-tx-event: catalog 補貨時發模組事件，buyer 同 transaction 排 fan-out job（B4-3）；legacy consumer 與 queue 刪（B4-4）
+product.restock.target,hawkr.product,buyer-service,notification-service,notification.product,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,in-tx-event: notification 的 product_restocked 經 buyer.RestockTargeted fan-out（A8-3b、D28）；舊 wire 於 A8-3d1 刪除
+asset.download,hawkr.product.import,product-import-service,product-import-service,product.import.asset.download,import job pipeline step,yes,STATE,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+commit,hawkr.product.import,product-import-service,product-import-service,product.import.commit,import job pipeline step,yes,STATE,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+csv.parse,hawkr.product.import,product-import-service,product-import-service,product.import.csv.parse,import job pipeline step,yes,STATE,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+gc.expire_job,hawkr.product.import,product-import-service,media-service,media.product.import.gc.expire_job,GC media of expired import job,yes,STATE,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+html.fetch,hawkr.product.import,product-import-service,product-import-service,product.import.html.fetch,import job pipeline step,yes,STATE,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+review.created,hawkr.review,review-service,notification-service,notification.review,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: review.ReviewCreated 在 submit 的 transaction 內發布，internal/legacy/reviewrelay 的 OnReviewCreated 同 transaction 排 legacy.review_created job，worker 在 transaction 外讀現況組舊 wire 再排 rabbitmq.PublishArgs 送 hawkr.review/review.created；notification 搬進單體（A8）後刪 relay
+review.created,hawkr.review,review-service,order-service,order.review.created,mark order reviewed + review snapshot,yes,PROJECTION,in-tx-event: review.ReviewCreated 在 submit 的 transaction 內發布，internal/legacy/reviewrelay 的 OnReviewCreated 同 transaction 排 legacy.review_created job，worker 在 transaction 外讀現況組舊 wire 再排 rabbitmq.PublishArgs 送 hawkr.review/review.created（wire 形狀不變，Java order 的 ReviewEventConsumer 照舊消費）；ordering 搬進單體時改 in-process 並刪 relay
+review.created,hawkr.review,review-service,product-service,product.review.stats,overwrite product rating/review_count,yes,PROJECTION,call: review 在同 transaction 呼叫 catalog SetRating 傳重算後的絕對值（B4 D3）；reviewrelay 轉發刪（B4-4）
+review.created,hawkr.review,review-service,seller-service,seller.review.created,overwrite seller rating aggregate,yes,PROJECTION,removed: 單體 seller 不存評分，單體不新增 review.created 的 consumer（internal/legacy/sellerrelay/relay.go:12）；wire 仍由 reviewrelay 送出，舊 seller-service 的 consumer 隨該目錄刪除；replicas.csv 的 sellers.rating 已 removed
+review.hidden,hawkr.review,review-service,product-service,product.review.stats,overwrite product rating/review_count,yes,PROJECTION,call: 同 review.created（B4 D3）
+review.hidden,hawkr.review,review-service,seller-service,seller.review.hidden,overwrite seller rating aggregate,yes,PROJECTION,removed: 同 review.created→seller-service（單體 seller 不存評分，不新增 consumer；舊 consumer 隨 seller-service 目錄刪除）
 seller.deleted,hawkr.seller,seller-service,gateway,gateway.sse.<pod> (dynamic),invalidate store resolver cache,yes,PROJECTION,
-seller.deleted,hawkr.seller,seller-service,im-service,im.seller.deleted,cleanup seller chat data,yes,STATE,
-seller.deleted,hawkr.seller,seller-service,notification-service,notification.seller.deleted,purge seller inbox/devices,yes,STATE,
-seller.deleted,hawkr.seller,seller-service,pricebook-service,pricebook.seller.deleted,cleanup market-watch data,yes,STATE,
-seller.deleted,hawkr.seller,seller-service,product-service,product.seller.deleted,delist seller products,yes,STATE,
-seller.deleted,hawkr.seller,seller-service,social-service,social.seller.deleted,cleanup seller posts/comments/media,yes,STATE,
-seller.membership_changed,hawkr.seller,seller-service,ai-service,ai_service.seller.membership_changed,update ranking facts,yes,PROJECTION,
+seller.deleted,hawkr.seller,seller-service,im-service,im.seller.deleted,cleanup seller chat data,yes,STATE,"in-tx-event: im 訂閱 seller.StoreRetired（cmd/hawkr/im.go 的 events.Subscribe(bus, m.OnStoreRetired)），同 transaction 排 im.erase_party job 抹除店家身分寄出的訊息；舊 wire 的 seller.deleted 仍由 sellerrelay 送給其他未搬遷的消費者，im 不再收"
+seller.deleted,hawkr.seller,seller-service,notification-service,notification.seller.deleted,purge seller inbox/devices,yes,STATE,in-tx-event: notification 訂閱 seller.StoreRetired 排個資清除 job（A8-1c）
+seller.deleted,hawkr.seller,seller-service,pricebook-service,pricebook.seller.deleted,cleanup market-watch data,yes,STATE,removed: pricebook-service 已刪除
+seller.deleted,hawkr.seller,seller-service,product-service,product.seller.deleted,delist seller products,yes,STATE,removed: catalog 可見性改讀 seller.pub_exposable_stores(at)，不複製店家狀態（B4 D7）
+seller.deleted,hawkr.seller,seller-service,social-service,social.seller.deleted,cleanup seller posts/comments/media,yes,STATE,in-tx-event: social 訂閱 seller 的 OnStoreRetired，同 transaction 只 Enqueue 清除 job（M23，TestStoreRetirementEnqueuesAnIdempotentPurge）
+seller.membership_changed,hawkr.seller,seller-service,ai-service,ai_service.seller.membership_changed,update ranking facts,yes,PROJECTION,removed: ai-service 的排名事實投影已刪（migration 20261028100000_drop_seller_ranking_facts）
 seller.onboarded,hawkr.seller,seller-service,gateway,gateway.sse.<pod> (dynamic),invalidate store resolver cache,yes,PROJECTION,
-seller.profile.changed,hawkr.seller,seller-service,cart-service,cart.seller.profile.changed,evict seller:meta cache,yes,PROJECTION,
-seller.suspended,hawkr.seller,seller-service,coupon-service,coupon.seller.suspended,disable seller coupon templates,yes,STATE,
-seller.suspended,hawkr.seller,seller-service,im-service,im.seller.suspended,force-disconnect seller WS,yes,SIDE_EFFECT,
-seller.suspended,hawkr.seller,seller-service,notification-service,notification.seller,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
+seller.profile.changed,hawkr.seller,seller-service,cart-service,cart.seller.profile.changed,evict seller:meta cache,yes,PROJECTION,removed: cart 不快取店家資料，店家卡片每次讀取時組裝；queue 與 sellerrelay 的發布在 B6-5 刪（B6 D6–D8）
+seller.suspended,hawkr.seller,seller-service,coupon-service,coupon.seller.suspended,disable seller coupon templates,yes,STATE,removed: coupon does not subscribe to StoreSuspended; qualification checks current seller suspension state through the seller port (D8)
+seller.suspended,hawkr.seller,seller-service,im-service,im.seller.suspended,force-disconnect seller WS,yes,SIDE_EFFECT,removed: im 不訂閱 seller.StoreSuspended；聊天串流只讀不需強制斷線，送出時 write/send.go 以 sender.Store.Suspended() 逐則擋下（modules/im/CARRYOVER.md H16）
+seller.suspended,hawkr.seller,seller-service,notification-service,notification.seller,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: notification 訂閱 seller.StoreSuspended，型別 store_suspended（A8-3c）
 seller.suspended,hawkr.seller,seller-service,order-service,order.seller.suspended,cancel seller pending-payment orders,yes,STATE,
-seller.suspended,hawkr.seller,seller-service,product-service,product.seller.suspended,deactivate seller products (reversible),yes,STATE,
-seller.unsuspended,hawkr.seller,seller-service,coupon-service,coupon.seller.unsuspended,restore seller coupon templates,yes,STATE,
-seller.unsuspended,hawkr.seller,seller-service,notification-service,notification.seller,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-seller.unsuspended,hawkr.seller,seller-service,product-service,product.seller.unsuspended,restore seller products,yes,STATE,
+seller.suspended,hawkr.seller,seller-service,product-service,product.seller.suspended,deactivate seller products (reversible),yes,STATE,removed: 同 seller.deleted（B4 D7）
+seller.unsuspended,hawkr.seller,seller-service,coupon-service,coupon.seller.unsuspended,restore seller coupon templates,yes,STATE,removed: coupon does not subscribe to StoreUnsuspended; eligibility resumes from current seller state through the seller port (D8)
+seller.unsuspended,hawkr.seller,seller-service,notification-service,notification.seller,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: notification 訂閱 seller.StoreUnsuspended，型別 store_unsuspended（A8-3c）
+seller.unsuspended,hawkr.seller,seller-service,product-service,product.seller.unsuspended,restore seller products,yes,STATE,removed: 同 seller.deleted（B4 D7）
 seller.after_sale.updated,hawkr.seller_workspace,aftersales-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
 seller.order.updated,hawkr.seller_workspace,order-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
-fulfillment.responsibility.finalized,hawkr.shipping,payment-service,order-service,order.fulfillment.responsibility_finalized,order -> DELIVERY_FAILED_NO_REFUND(54) + payout task,yes,STATE,
-fulfillment.responsibility.finalized,hawkr.shipping,payment-service,payment-service,payment.fulfillment.responsibility_finalized,settle seller receivable for logistics leg,yes,STATE,
-logistics.cost.incurred,hawkr.shipping,shipping-service,payment-service,payment.logistics.cost_incurred,record logistics cost (finance durable join),yes,STATE,
+fulfillment.responsibility.finalized,hawkr.shipping,payment-service,order-service,order.fulfillment.responsibility_finalized,order -> DELIVERY_FAILED_NO_REFUND(54) + payout task,yes,STATE,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the event producer and consumers are deleted
+fulfillment.responsibility.finalized,hawkr.shipping,payment-service,payment-service,payment.fulfillment.responsibility_finalized,settle seller receivable for logistics leg,yes,STATE,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the event producer and consumers are deleted
+logistics.cost.incurred,hawkr.shipping,shipping-service,payment-service,payment.logistics.cost_incurred,record logistics cost (finance durable join),yes,STATE,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the event producer and consumers are deleted
 shipment.anomaly.detected,hawkr.shipping,aftersales-service;shipping-service,notification-service,notification.shipping,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-shipment.created,hawkr.shipping,shipping-service,notification-service,notification.shipping,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
+shipment.created,hawkr.shipping,shipping-service,notification-service,notification.shipping,push+inbox notification (seller:visible),yes,SIDE_EFFECT,removed: 買賣家自行出貨通知由 B8 ordering 依出貨記錄重建（ADR 2026-11-15 修訂 2026-11-24）
 shipment.created,hawkr.shipping,shipping-service,order-service,order.shipping.created,copy shipment_no/label/shipping_status onto order,yes,PROJECTION,
-shipment.delivered,hawkr.shipping,shipping-service,notification-service,notification.shipping,"push+inbox notification (buyer:visible,seller:silent)",yes,SIDE_EFFECT,
+shipment.delivered,hawkr.shipping,shipping-service,notification-service,notification.shipping,"push+inbox notification (buyer:visible,seller:silent)",yes,SIDE_EFFECT,removed: 買賣家自行出貨通知由 B8 ordering 依出貨記錄重建（ADR 2026-11-15 修訂 2026-11-24）
 shipment.delivered,hawkr.shipping,shipping-service,order-service,order.shipping.delivered,mark order delivered (CAS) + emit order.delivered,yes,STATE,
 shipment.label.updated,hawkr.shipping,shipping-service,aftersales-service,aftersales.shipping.label,snapshot return-label codes onto aftersale case,yes,PROJECTION,
 shipment.label.updated,hawkr.shipping,shipping-service,order-service,order.shipping.label,copy CVS label codes onto order,yes,PROJECTION,
@@ -153,44 +152,44 @@ shipment.photo.updated,hawkr.shipping,shipping-service,order-service,order.shipp
 shipment.processing.cleared,hawkr.shipping,shipping-service,order-service,order.shipment.processing.cleared,clear order processing_deadline,yes,STATE,
 shipment.processing.timeout,hawkr.shipping,shipping-service,aftersales-service,aftersales.shipment.processing.timeout,system-cancel after seller processing timeout,yes,STATE,
 shipment.return.status_changed,hawkr.shipping,shipping-service,aftersales-service,aftersales.shipping.return.status,advance return case state,yes,STATE,
-shipment.status.changed,hawkr.shipping,shipping-service,notification-service,notification.shipping,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,
+shipment.status.changed,hawkr.shipping,shipping-service,notification-service,notification.shipping,push+inbox notification (buyer:visible),yes,SIDE_EFFECT,removed: 買賣家自行出貨通知由 B8 ordering 依出貨記錄重建（ADR 2026-11-15 修訂 2026-11-24）
 shipment.status.changed,hawkr.shipping,shipping-service,order-service,order.shipping.status,advance order status from shipping status,yes,STATE,
 payment.closed,payment.events,payment-service,order-service,order.payment.result,drive order payment state (paid/failed/expired/closed/conflict),yes,STATE,
-payment.conflict,payment.events,payment-service,order-service,order.payment.result,drive order payment state (paid/failed/expired/closed/conflict),yes,STATE,
+payment.conflict,payment.events,payment-service,order-service,order.payment.result,drive order payment state (paid/failed/expired/closed/conflict),yes,STATE,removed: 單體不保留 CONFLICT 狀態與 payment.conflict（B2 計畫前提）；遲到的成功由 payment 排自動全額退款 job（D5）
 payment.expired,payment.events,payment-service,order-service,order.payment.result,drive order payment state (paid/failed/expired/closed/conflict),yes,STATE,
 payment.failed,payment.events,payment-service,order-service,order.payment.result,drive order payment state (paid/failed/expired/closed/conflict),yes,STATE,
-payment.rescue.refund_completed,payment.events,payment-service,notification-service,notification.payment,push+inbox notification (buyer:normal),yes,SIDE_EFFECT,
-payment.rescue.refund_initiated,payment.events,payment-service,payment-service,payment.rescue.refund.queue,execute rescue (duplicate-payment) refund,yes,STATE,
+payment.rescue.refund_completed,payment.events,payment-service,notification-service,notification.payment,push+inbox notification (buyer:normal),yes,SIDE_EFFECT,removed: PayUni rescue 流程（B2 計畫前提）；通知改訂閱模組事件 AutoRefundCompleted（D5，A8 notification）
+payment.rescue.refund_initiated,payment.events,payment-service,payment-service,payment.rescue.refund.queue,execute rescue (duplicate-payment) refund,yes,STATE,removed: PayUni rescue 流程（B2 計畫前提）；D5 以自動全額退款 job 取代，完成時發模組事件 AutoRefundCompleted 給 A8 notification
 payment.success,payment.events,payment-service,order-service,order.payment.result,drive order payment state (paid/failed/expired/closed/conflict),yes,STATE,
 refund.failed,payment.events,payment-service,aftersales-service,aftersales.payment.refund.result,apply refund result to refund_tasks/case,yes,STATE,
 refund.failed,payment.events,payment-service,order-service,order.refund.result,apply refund result to order,yes,STATE,
 refund.succeeded,payment.events,payment-service,aftersales-service,aftersales.payment.refund.result,apply refund result to refund_tasks/case,yes,STATE,
 refund.succeeded,payment.events,payment-service,order-service,order.refund.result,apply refund result to order,yes,STATE,
-payuni.payment.recurring,payuni.events,payuni-webhook-service,payment-service,payment.payuni.membership.recurring,apply PayUni recurring (membership) charge,yes,STATE,
-payuni.payment.uop,payuni.events,payuni-webhook-service,payment-service,payment.payuni.webhook,apply PayUni payment webhook to transaction,yes,STATE,
-payuni.refund.accepted,payuni.events,payuni-webhook-service,payment-service,payment.payuni.refund.accepted,record PayUni ATM refund accepted,yes,STATE,
-payuni.refund.notify,payuni.events,payuni-webhook-service,payment-service,payment.payuni.refund.notify,apply PayUni ATM refund result,yes,STATE,
-payuni.shipping.status,payuni.events,payuni-webhook-service,shipping-service,shipping.payuni.webhook,apply PayUni logistics status webhook,yes,STATE,
+payuni.payment.recurring,payuni.events,payuni-webhook-service,payment-service,payment.payuni.membership.recurring,apply PayUni recurring (membership) charge,yes,STATE,removed: 會員定期扣款從未上線，程式裡沒有 consumer；PayUni 金流由 Stripe 取代（B2 步驟 6）
+payuni.payment.uop,payuni.events,payuni-webhook-service,payment-service,payment.payuni.webhook,apply PayUni payment webhook to transaction,yes,STATE,removed: PayUni 付款通知由 Stripe webhook inbox 取代（B2 步驟 6）
+payuni.refund.accepted,payuni.events,payuni-webhook-service,payment-service,payment.payuni.refund.accepted,record PayUni ATM refund accepted,yes,STATE,removed: PayUni ATM 退款不做，Stripe 退款狀態走 webhook inbox（B2 步驟 6）
+payuni.refund.notify,payuni.events,payuni-webhook-service,payment-service,payment.payuni.refund.notify,apply PayUni ATM refund result,yes,STATE,removed: PayUni ATM 退款不做，Stripe 退款狀態走 webhook inbox（B2 步驟 6）
+payuni.shipping.status,payuni.events,payuni-webhook-service,shipping-service,shipping.payuni.webhook,apply PayUni logistics status webhook,yes,STATE,removed: PayUni 物流 webhook 退場
 payuni.unknown.fallback,payuni.events,payuni-webhook-service,aftersales-service,aftersales.payuni.unknown.fallback,conservative fail on unknown webhook (refund side),yes,STATE,
-payuni.unknown.fallback,payuni.events,payuni-webhook-service,payment-service,payment.payuni.unknown.fallback,conservative fail on unknown webhook (payment side),yes,STATE,
-uber.shipping.status,payuni.events,payuni-webhook-service,shipping-service,shipping.uber.webhook,apply Uber Direct delivery status webhook,yes,STATE,
-procurement.rfq_publication_invite.created,procurement.events,ai-service,notification-service,notification.procurement,push+inbox notification (seller:visible),yes,SIDE_EFFECT,
-procurement.rfq_publication_invite.external_created,procurement.events,ai-service,notification-service,notification.procurement,email invite to external vendor,yes,SIDE_EFFECT,
-seller.review.result,seller.events,payuni-webhook-service,seller-service,seller.review.result,apply PayUni merchant (agent) review result,yes,STATE,call: seller 模組 ReceivePayUniNotification 以 event_key 排入唯一的 River job，套用成只追加的觀測（ExecuteTime 較新才更新狀態）；consumer 是 internal/legacy/sellerconsumer，接進 worker 在 A3b 步驟 9
-seller.governance.appeal_decided,hawkr.governance,seller-service,notification-service,,seller governance notice (doc); exchange not provisioned,producer-only,SIDE_EFFECT,
-seller.governance.notify.assist_investigation,hawkr.governance,seller-service,notification-service,,seller governance notice (doc); exchange not provisioned,producer-only,SIDE_EFFECT,
-seller.governance.notify.temporary_takedown_self_check,hawkr.governance,seller-service,notification-service,,seller governance notice (doc); exchange not provisioned,producer-only,SIDE_EFFECT,
-seller.governance.violation_created,hawkr.governance,seller-service,notification-service,,seller governance notice (doc); exchange not provisioned,producer-only,SIDE_EFFECT,
-seller.governance.violation_revoked,hawkr.governance,seller-service,notification-service,,seller governance notice (doc); exchange not provisioned,producer-only,SIDE_EFFECT,
+payuni.unknown.fallback,payuni.events,payuni-webhook-service,payment-service,payment.payuni.unknown.fallback,conservative fail on unknown webhook (payment side),yes,STATE,removed: PayUni webhook 不再進 payment，Stripe webhook inbox 依事件類型處理（B2 步驟 6）
+uber.shipping.status,payuni.events,payuni-webhook-service,shipping-service,shipping.uber.webhook,apply Uber Direct delivery status webhook,yes,STATE,removed: Uber 即時配送退場（ADR 2026-11-15 D4）
+procurement.rfq_publication_invite.created,procurement.events,ai-service,notification-service,notification.procurement,push+inbox notification (seller:visible),yes,SIDE_EFFECT,job: procurementrelay（internal/legacy/procurementrelay）在發布詢價的 transaction 內為每個邀請排 River job，worker 送出同一則事件（wire 形狀不變，inviteId 與 publicationId 值改為 UUID）；notification 的消費端到 A8-3
+procurement.rfq_publication_invite.external_created,procurement.events,ai-service,notification-service,notification.procurement,email invite to external vendor,yes,SIDE_EFFECT,removed: 站外業者路線隨 A9-D1 刪除，relay 不轉送
+seller.review.result,seller.events,payuni-webhook-service,seller-service,seller.review.result,apply PayUni merchant (agent) review result,yes,STATE,removed: 單體不再接 PayUni 的審核通知（收款開通 ADR D18，刪除 internal/legacy/sellerconsumer 與 seller 模組的 ReceivePayUniNotification）；收款帳戶的狀態改由 payment 模組收金流商的 account.updated webhook
+seller.governance.appeal_decided,hawkr.governance,seller-service,notification-service,,seller governance notice (doc); exchange not provisioned,producer-only,SIDE_EFFECT,removed: 文件上的事件，程式裡從來沒有、exchange 未建；申覆結果由 notification 的 store_measure_request_decided 通知（A8-3c）
+seller.governance.notify.assist_investigation,hawkr.governance,seller-service,notification-service,,seller governance notice (doc); exchange not provisioned,producer-only,SIDE_EFFECT,removed: 文件上的事件，程式裡從來沒有、exchange 未建；單體沒有對應事件，不做（A8 D3）
+seller.governance.notify.temporary_takedown_self_check,hawkr.governance,seller-service,notification-service,,seller governance notice (doc); exchange not provisioned,producer-only,SIDE_EFFECT,removed: 文件上的事件，程式裡從來沒有、exchange 未建；內容下架由 store_content_taken_down 通知（A8-3c）
+seller.governance.violation_created,hawkr.governance,seller-service,notification-service,,seller governance notice (doc); exchange not provisioned,producer-only,SIDE_EFFECT,removed: 文件上的事件，程式裡從來沒有、exchange 未建；措施由 store_measure_issued 通知（A8-3c）
+seller.governance.violation_revoked,hawkr.governance,seller-service,notification-service,,seller governance notice (doc); exchange not provisioned,producer-only,SIDE_EFFECT,removed: 文件上的事件，程式裡從來沒有、exchange 未建；撤銷由 store_measure_revoked 通知（A8-3c）
 order.delivered,hawkr.order,order-service,notification-service,notification.order,delivered-notification push claimed in doc §3.7; no template => dropped,producer-only,SIDE_EFFECT,
-job.commit_finished,hawkr.product.import,product-import-service,notification-service,,import finished push (doc); no binding/queue => unroutable,producer-only,SIDE_EFFECT,
-job.parsed,hawkr.product.import,product-import-service,notification-service,,import parsed push (doc); no binding/queue => unroutable,producer-only,SIDE_EFFECT,
-fulfillment.responsibility.unresolved,hawkr.shipping,payment-service,notification-service,notification.shipping,ops/seller alert claimed in doc; no template => dropped,producer-only,SIDE_EFFECT,
-payment.membership.buyer.failed,payment.events,payment-service,buyer-service,buyer.membership.payment.result,"apply membership charge result (buyer); consumer inferred from queue name, not implemented",producer-only,STATE,
-payment.membership.buyer.success,payment.events,payment-service,buyer-service,buyer.membership.payment.result,"apply membership charge result (buyer); consumer inferred from queue name, not implemented",producer-only,STATE,
-payment.membership.seller.failed,payment.events,payment-service,seller-service,seller.membership.payment.result,"apply membership charge result (seller); consumer inferred from queue name, not implemented",producer-only,STATE,
-payment.membership.seller.success,payment.events,payment-service,seller-service,seller.membership.payment.result,"apply membership charge result (seller); consumer inferred from queue name, not implemented",producer-only,STATE,
-coupon.issued,hawkr.marketing,coupon-service,notification-service,notification.marketing,coupon issued push (template enabled; CouponEventPublisher.publishCouponIssued has no caller),consumer-only,SIDE_EFFECT,
+job.commit_finished,hawkr.product.import,product-import-service,notification-service,,import finished push (doc); no binding/queue => unroutable,producer-only,SIDE_EFFECT,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+job.parsed,hawkr.product.import,product-import-service,notification-service,,import parsed push (doc); no binding/queue => unroutable,producer-only,SIDE_EFFECT,removed: 商品匯入整個刪除，Will 2026-11-15 範圍裁切（ADR 2026-10-27-general-ecommerce-scope-cut 的 2026-11-15 修訂）
+fulfillment.responsibility.unresolved,hawkr.shipping,payment-service,notification-service,notification.shipping,ops/seller alert claimed in doc; no template => dropped,producer-only,SIDE_EFFECT,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the event producer and consumers are deleted
+payment.membership.buyer.failed,payment.events,payment-service,buyer-service,buyer.membership.payment.result,"apply membership charge result (buyer); consumer inferred from queue name, not implemented",producer-only,STATE,removed: 會員計費流程從未上線，程式裡沒有 consumer，payment 不再產生（V17 已 drop 表）
+payment.membership.buyer.success,payment.events,payment-service,buyer-service,buyer.membership.payment.result,"apply membership charge result (buyer); consumer inferred from queue name, not implemented",producer-only,STATE,removed: 會員計費流程從未上線，程式裡沒有 consumer，payment 不再產生（V17 已 drop 表）
+payment.membership.seller.failed,payment.events,payment-service,seller-service,seller.membership.payment.result,"apply membership charge result (seller); consumer inferred from queue name, not implemented",producer-only,STATE,removed: 會員計費流程從未上線，程式裡沒有 consumer，payment 不再產生（V17 已 drop 表）
+payment.membership.seller.success,payment.events,payment-service,seller-service,seller.membership.payment.result,"apply membership charge result (seller); consumer inferred from queue name, not implemented",producer-only,STATE,removed: 會員計費流程從未上線，程式裡沒有 consumer，payment 不再產生（V17 已 drop 表）
+coupon.issued,hawkr.marketing,coupon-service,notification-service,notification.marketing,coupon issued push (template enabled; CouponEventPublisher.publishCouponIssued has no caller),consumer-only,SIDE_EFFECT,removed: publisher has no caller and event is not retained; notification template removed (BD27/D6)
 order.cancelled,hawkr.order,order-service,recurring-service,,cancel recurring cycle + refund decision,doc-only,STATE,
 order.completed,hawkr.order,order-service,recurring-service,,recurring cycle linkage on completion,doc-only,STATE,
 order.fulfillment.failed,hawkr.order,order-service,aftersales-service,,system-cancel shipment on fulfillment failure,doc-only,STATE,

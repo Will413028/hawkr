@@ -88,7 +88,6 @@ func TestVerifyReturnsTheClaims(t *testing.T) {
 	if c != want {
 		t.Fatalf("= %+v", c)
 	}
-	// email_verified 可能是字串。
 	c, err = v.Verify(context.Background(), is.sign(t, map[string]any{"email_verified": "true"}))
 	if err != nil || !c.EmailVerified {
 		t.Fatalf("= %+v, %v", c, err)
@@ -115,7 +114,6 @@ func TestVerifyReturnsNonceAndIssuedAt(t *testing.T) {
 	}
 }
 
-// iat 在未來的容忍度是 claimLeeway（5 秒）：超過就由解析拒絕，不另外放寬。
 func TestIssuedAtInTheFutureBeyondTheLeewayIsRejected(t *testing.T) {
 	is := newIssuer(t)
 	v := is.verifier(t)

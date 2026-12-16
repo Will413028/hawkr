@@ -4,6 +4,7 @@ package reviewqueue_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"net/url"
 	"slices"
@@ -15,25 +16,39 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-// setup 給這支測試一個套用了 seller migration 的 database（本模組沒有自己的 schema，讀 seller 發布的 pub_review_items，函式建在 seller 的表上）。
 func setup(t *testing.T) (*db.DB, *reviewqueue.Module) {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "seller", Dir: seller.Migrations()}))
+	d := pg.NewDB(t, testdb.Migrations(
+		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
+		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		migrate.Module{Name: "payment", Dir: payment.Migrations()},
+		migrate.Module{Name: "social", Dir: social.Migrations()},
+		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
+		migrate.Module{Name: "moderation", Dir: moderation.Migrations()},
+	))
 	return d, reviewqueue.New(reviewqueue.Deps{DB: d})
 }
 
-// base 是測試固定的時間起點；測試不讀時鐘（now 一律是注入的值）。
 var reporterSeq atomic.Int64
 
 var base = time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
@@ -45,44 +60,42 @@ func must(t *testing.T, err error) {
 	}
 }
 
-// seedStore 建一個店家（直接寫 seller 的表：本模組的測試只需要 pub_review_items 讀得到的事實，不經 seller 的指令）。
 func seedStore(t *testing.T, d *db.DB, n int, name string) int64 {
 	t.Helper()
 	ctx := context.Background()
-	var id int64
-	must(t, d.Conn(ctx).QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $4) RETURNING store_id`, 2600000000+int64(n), 1000+int64(n), name, base).Scan(&id))
+	accountID, err := sellerfixture.NewAccount(ctx, d, base)
+	must(t, err)
+	id, err := sellerfixture.ExposableStoreNamed(ctx, d, accountID, base, name+fmt.Sprint(n))
+	must(t, err)
 	return id
 }
 
-// seedReport 建一份待分案的通報（REPORT_TRIAGE：開始是 created_at，期限是 +72 小時，食安 +4 小時）。
 func seedReport(t *testing.T, d *db.DB, storeID int64, category string, created time.Time) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
-	id := uuid.NewV7()
-	// 每份通報一個檢舉人：同一個買家對同一家店同一天只能有一份（reports_buyer_daily）。
 	buyer := reporterSeq.Add(1)
-	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO seller.reports (id, store_id, category, description, reporter_buyer_id, created_at, updated_at)
-		VALUES ($1, $2, $3, '測試', $4, $5, $5)`, id, storeID, category, buyer, created)
+	module, err := sellerfixture.NewModule(d, func() time.Time { return created })
 	must(t, err)
-	return id
+	report, err := module.SubmitReport(ctx, seller.SubmitReportInput{StoreID: storeID, Category: policy.Category(category), Description: "測試", ReporterBuyerID: buyer})
+	must(t, err)
+	return report.ReportID
 }
 
-// seedOrder 建一件處理中的主管機關來函（AUTHORITY_ORDER：開始是 received_at，期限是 due_at；沒有單一店家）。
 func seedOrder(t *testing.T, d *db.DB, no int, received, due time.Time) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
-	id := uuid.NewV7()
-	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO seller.authority_orders (id, agency, document_no, received_at, kind, summary, due_at, hold_until, registered_at, registered_by_admin_id)
-		VALUES ($1, '測試機關', $2, $3, 'OTHER', '測試', $4, $5, $3, 1)`, id, fmt.Sprintf("測字第%d號", no), received, due, received.Add(184*24*time.Hour))
+	accountID, err := sellerfixture.NewAccount(ctx, d, received)
 	must(t, err)
-	return id
+	module, err := sellerfixture.NewModule(d, func() time.Time { return received })
+	must(t, err)
+	result, err := module.CreateAuthorityOrder(ctx, seller.CreateAuthorityOrderInput{
+		AdminID: 1, Agency: "測試機關", DocumentNo: fmt.Sprintf("測字第%d號", no), ReceivedAt: received,
+		Kind: seller.AuthorityOther, Summary: "測試", Targets: []seller.AuthorityTargetInput{{AccountID: accountID}}, DueAt: &due,
+	})
+	must(t, err)
+	return result.Order.ID
 }
 
-// world 建一份含期限相同、開始時間也相同、跨種類的待辦：
-//   - 通報（一般 72 小時）created 在 T，與來函 received T、due T+72h：兩個種類的期限與開始時間都相同，只靠種類分先後；
-//   - 同一個 (期限, 開始) 的多件同種類：靠 item_id 分先後；
-//   - 期限相同、開始時間不同；期限不同；食安通報（4 小時）的期限落在別件的期限之間。
 func world(t *testing.T, d *db.DB) {
 	t.Helper()
 	store := seedStore(t, d, 1, "範例小農")
@@ -95,18 +108,17 @@ func world(t *testing.T, d *db.DB) {
 	for range 3 {
 		seedReport(t, d, other, "OTHER", T)
 	}
-	seedReport(t, d, store, "OTHER", T.Add(time.Hour))             // 期限 T+73h
-	seedReport(t, d, other, "FOOD_SAFETY", T.Add(68*time.Hour))    // 期限 T+72h，開始 T+68h：期限相同、開始時間不同
-	seedReport(t, d, other, "FOOD_SAFETY", T.Add(68*time.Hour))    // 同上，與上一件完全相同
-	seedReport(t, d, store, "FOOD_SAFETY", T.Add(2*time.Hour))     // 期限 T+6h
-	seedOrder(t, d, 100, T.Add(-24*time.Hour), T.Add(6*time.Hour)) // 期限 T+6h，開始 T-24h：與上一件期限相同，開始較早
-	seedOrder(t, d, 101, T.Add(2*time.Hour), T.Add(6*time.Hour))   // 期限 T+6h，開始 T+2h：與食安通報 (T+6h, T+2h) 完全相同、種類不同
-	seedOrder(t, d, 102, T.Add(2*time.Hour), T.Add(6*time.Hour))   // 同上，同種類的第二件
+	seedReport(t, d, store, "OTHER", T.Add(time.Hour))
+	seedReport(t, d, other, "FOOD_SAFETY", T.Add(68*time.Hour))
+	seedReport(t, d, other, "FOOD_SAFETY", T.Add(68*time.Hour))
+	seedReport(t, d, store, "FOOD_SAFETY", T.Add(2*time.Hour))
+	seedOrder(t, d, 100, T.Add(-24*time.Hour), T.Add(6*time.Hour))
+	seedOrder(t, d, 101, T.Add(2*time.Hour), T.Add(6*time.Hour))
+	seedOrder(t, d, 102, T.Add(2*time.Hour), T.Add(6*time.Hour))
 	seedOrder(t, d, 103, T.Add(100*time.Hour), T.Add(240*time.Hour))
 	seedReport(t, d, store, "OTHER", T.Add(500*time.Hour))
 }
 
-// reference 是 pub_review_items 在 now 的全部列，由 Go 以位元組順序排成全序（不經過本模組的 SQL）。
 func reference(t *testing.T, d *db.DB, now time.Time) []reviewqueue.Item {
 	t.Helper()
 	ctx := context.Background()
@@ -152,7 +164,6 @@ func ident(items []reviewqueue.Item) []string {
 	return out
 }
 
-// pageAll 以 size 逐頁讀完（游標取自上一頁最後一列），回傳依序拼起來的列與頁數。
 func pageAll(t *testing.T, m *reviewqueue.Module, now time.Time, kinds []reviewqueue.Kind, size int32) ([]reviewqueue.Item, int) {
 	t.Helper()
 	var (
@@ -176,9 +187,6 @@ func pageAll(t *testing.T, m *reviewqueue.Module, now time.Time, kinds []reviewq
 	}
 }
 
-// 翻頁不漏不重：每頁 1、2、3、7 筆，資料含期限相同、開始時間也相同、跨種類的列；逐頁讀完的序列等於 pub_review_items 依全序排好的序列。
-// mutation：ORDER BY 或 keyset 的 row-value 少掉 item_id，同一個 (期限, 開始, 種類) 的多件就會在頁界重複或漏掉，這裡失敗（見 TestOrderingIsBytewiseNotLocale
-// 對 item_id 的 COLLATE "C" 的 mutation；N＋1 的 mutation 在 handler 的測試）。
 func TestListPagesWithoutGapsOrDuplicates(t *testing.T) {
 	t.Parallel()
 	d, m := setup(t)
@@ -208,7 +216,6 @@ func TestListPagesWithoutGapsOrDuplicates(t *testing.T) {
 			t.Errorf("每頁 %d：%d 頁，預期 %d 頁", size, pages, wantPages)
 		}
 	}
-	// 一次讀完與逐頁一致，列的內容（店家與店名）也與來源相同。
 	all, err := m.List(context.Background(), now, reviewqueue.Kinds(), nil, int32(len(want)))
 	must(t, err)
 	if !slices.Equal(ident(all), ident(want)) {
@@ -221,7 +228,6 @@ func TestListPagesWithoutGapsOrDuplicates(t *testing.T) {
 	}
 }
 
-// kinds 篩選：每一種單獨篩選的集合等於全部裡那一種的集合（順序同全序）；空的 kinds 沒有結果（展開成全部是呼叫端的事）。
 func TestListFiltersByKinds(t *testing.T) {
 	t.Parallel()
 	d, m := setup(t)
@@ -253,7 +259,6 @@ func TestListFiltersByKinds(t *testing.T) {
 	}
 }
 
-// 輸入的檢查：limit 要正數、種類要有效（空字串與未知的值不是種類）、游標要是真的位置。
 func TestListRejectsInvalidInput(t *testing.T) {
 	t.Parallel()
 	_, m := setup(t)
@@ -298,28 +303,39 @@ func TestListRejectsInvalidInput(t *testing.T) {
 	}
 }
 
-// 模組認得的種類與來源一致：seller 的 10 支函式各自的 kind 字面值，集合等於模組的 Kinds（加來源的種類時沒有同步 model.Kinds，這裡失敗）。
-// 查詢以 kinds 篩選，所以來源多出模組不認得的種類時，那些列在執行期不會出現在結果裡、也不報錯，只有這個測試（測試期）看得到。
 func TestKindsMatchTheSource(t *testing.T) {
 	t.Parallel()
 	d, _ := setup(t)
 	ctx := context.Background()
 	fns := []string{
-		"review_report_triage", "review_case_decision", "review_case_inquiry_overdue", "review_authority_order",
-		"review_authority_target_notice", "review_measure_appeal", "review_measure_lift_request", "review_measure_review",
-		"review_kyc_application", "review_payuni_bind_retry",
+		"seller.review_report_triage", "seller.review_case_decision", "seller.review_case_inquiry_overdue", "seller.review_authority_order",
+		"seller.review_authority_target_notice", "seller.review_measure_appeal", "seller.review_measure_lift_request", "seller.review_measure_review",
+		"seller.review_kyc_application", "seller.review_shared_bank_account", "seller.review_content_match", "payment.pub_review_items", "moderation.review_moderation_case",
 	}
 	var sourceKinds []string
-	// 每支函式的 kind 字面值：從函式定義裡讀（pg_get_functiondef 的第一個 SELECT 字面值）。
 	for _, fn := range fns {
 		var def string
-		must(t, d.Conn(ctx).QueryRow(ctx, `SELECT pg_get_functiondef(('seller.'||$1||'(timestamptz)')::regprocedure)`, fn).Scan(&def))
-		i := strings.Index(def, "SELECT '")
-		j := strings.Index(def[i+8:], "'")
-		if i < 0 || j < 0 {
+		must(t, d.Conn(ctx).QueryRow(ctx, `SELECT pg_get_functiondef(($1||'(timestamptz)')::regprocedure)`, fn).Scan(&def))
+		rest, found := def, 0
+		for {
+			i := strings.Index(rest, "SELECT '")
+			if i < 0 {
+				break
+			}
+			j := strings.Index(rest[i+8:], "'")
+			if j < 0 {
+				t.Fatalf("%s：讀不到 kind 字面值", fn)
+			}
+			sourceKinds = append(sourceKinds, rest[i+8:i+8+j])
+			found++
+			rest = rest[i+8+j:]
+			if fn != "payment.pub_review_items" {
+				break
+			}
+		}
+		if found == 0 {
 			t.Fatalf("%s：讀不到 kind 字面值", fn)
 		}
-		sourceKinds = append(sourceKinds, def[i+8:i+8+j])
 	}
 	slices.Sort(sourceKinds)
 	var known []string
@@ -328,16 +344,14 @@ func TestKindsMatchTheSource(t *testing.T) {
 	}
 	slices.Sort(known)
 	if !slices.Equal(sourceKinds, known) {
-		t.Errorf("seller 的 10 支函式發布的 kind %v，模組認得的 %v", sourceKinds, known)
+		t.Errorf("seller、payment 與 moderation 的函式發布的 kind %v，模組認得的 %v", sourceKinds, known)
 	}
 }
 
-// setupICU 給這支測試一個預設 collation 是 ICU 語言排序（en-US）的 database，套用了與 setup 相同的 migration（只有 seller 的）。
-// 測試用的 Postgres 預設是 C 系的 collation，位元組順序與資料庫的預設順序相同，COLLATE "C" 有沒有寫都看不出來。
 func setupICU(t *testing.T) (*db.DB, *reviewqueue.Module) {
 	t.Helper()
 	ctx := context.Background()
-	adminURL := pg.NewURL(t) // 一個空的 database，只借它的連線建立另一個 database
+	adminURL := pg.NewURL(t)
 	admin, err := pgx.Connect(ctx, adminURL)
 	must(t, err)
 	t.Cleanup(func() { _ = admin.Close(context.WithoutCancel(ctx)) })
@@ -354,15 +368,10 @@ func setupICU(t *testing.T) (*db.DB, *reviewqueue.Module) {
 	d, err := db.Open(ctx, db.Config{URL: u.String(), MaxConns: 5, ConnectRetryBudget: 10 * time.Second})
 	must(t, err)
 	t.Cleanup(d.Close)
-	must(t, migrate.Apply(ctx, d, []migrate.Module{{Name: "seller", Dir: seller.Migrations()}}))
+	must(t, migrate.Apply(ctx, d, []migrate.Module{{Name: "seller", Dir: seller.Migrations()}, {Name: "payment", Dir: payment.Migrations()}, {Name: "moderation", Dir: moderation.Migrations()}}))
 	return d, reviewqueue.New(reviewqueue.Deps{DB: d})
 }
 
-// 全序是位元組順序，不是資料庫的 collation：在預設 collation 是 ICU 語言排序的 database 裡（a < A < b < B），query 的 ORDER BY 與 keyset 的
-// row-value 比較沒有 COLLATE "C" 時依語言排序，逐頁讀完的序列不等於位元組順序（A < B < a < b），翻頁在頁界漏掉或重複。
-// mutation：拿掉 ORDER BY 或 keyset 任一處的 item_id 的 COLLATE "C"，這裡失敗。kind 的 COLLATE "C" 不在內：現在的 kind 值在預設與 C collation
-// 下順序相同，拿掉它這裡抓不到（實測）；保留它是為了與 item_id 一致、不依賴資料庫的 collation。觸發：新增的 kind 值若與既有值在
-// collation 下順序不同（例如 '_' 對字母的位置），這支 ICU 測試要加入跨種類的列。
 func TestOrderingIsBytewiseNotLocale(t *testing.T) {
 	t.Parallel()
 	d, m := setupICU(t)
@@ -372,11 +381,10 @@ func TestOrderingIsBytewiseNotLocale(t *testing.T) {
 		LANGUAGE sql STABLE
 		BEGIN ATOMIC
 		    SELECT 'REPORT_TRIAGE'::text, v.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
-		           NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint, NULL::text, at, at
+		           NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint, NULL::text, at, at
 		    FROM (VALUES ('B'), ('a'), ('A'), ('b'), ('a-1'), ('a/1'), ('ab'), ('Ab'), ('_x'), ('1')) AS v(id);
 		END`)
 	must(t, err)
-	// 前提：這個 database 的語言排序真的與位元組順序不同（否則測試是空轉）。
 	var locale, bytewise []string
 	for _, q := range []struct {
 		dst   *[]string
@@ -395,7 +403,7 @@ func TestOrderingIsBytewiseNotLocale(t *testing.T) {
 		t.Fatalf("語言排序與位元組順序相同（%v），測試沒有鑑別力", locale)
 	}
 	want := slices.Clone(bytewise)
-	slices.Sort(want) // Go 的字串比較就是位元組順序
+	slices.Sort(want)
 	if !slices.Equal(bytewise, want) {
 		t.Fatalf("COLLATE \"C\" 的順序 %v 不是位元組順序 %v", bytewise, want)
 	}
@@ -407,6 +415,216 @@ func TestOrderingIsBytewiseNotLocale(t *testing.T) {
 		}
 		if !slices.Equal(ids, want) {
 			t.Errorf("每頁 %d：逐頁讀完 %v，位元組順序 %v", size, ids, want)
+		}
+	}
+}
+
+func TestPaymentItemsAreMergedIntoTheQueue(t *testing.T) {
+	t.Parallel()
+	d, m := setup(t)
+	ctx := context.Background()
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, provider, requirement_collection, create_failed_at, created_at, updated_at)
+		VALUES (42, 'fake', 'PROVIDER', $1, $1, $1)`, base)
+	must(t, err)
+	items, err := m.List(ctx, base.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
+	must(t, err)
+	if len(items) != 1 || items[0].Kind != reviewqueue.PaymentAccountCreateFailed || items[0].ItemID != "42" || items[0].StoreID == nil || *items[0].StoreID != 42 ||
+		items[0].StoreName != "" || !items[0].Due.Equal(base.Add(24*time.Hour)) {
+		t.Fatalf("items=%+v", items)
+	}
+}
+
+func TestPaymentPurgeStuckItemsAreMergedIntoTheQueue(t *testing.T) {
+	t.Parallel()
+	d, m := setup(t)
+	ctx := context.Background()
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, provider, requirement_collection, create_called_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, created_at, updated_at)
+		VALUES (43, 'fake', 'PROVIDER', $1, $1, $1, 'provider_refused：test', $1, $1)`, base)
+	must(t, err)
+	items, err := m.List(ctx, base.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
+	must(t, err)
+	if len(items) != 1 || items[0].Kind != reviewqueue.PaymentAccountPurgeStuck || items[0].ItemID != "43" || items[0].StoreID == nil || *items[0].StoreID != 43 ||
+		!items[0].Start.Equal(base) || !items[0].Due.Equal(base.Add(24*time.Hour)) {
+		t.Fatalf("items=%+v", items)
+	}
+}
+
+type modCase struct {
+	id       uuid.UUID
+	opened   time.Time
+	reports  int
+	target   string
+	decision string
+}
+
+func seedCase(t *testing.T, d *db.DB, c modCase, contentID *uuid.UUID, buyerID *int64) {
+	t.Helper()
+	ctx := context.Background()
+	switch c.decision {
+	case "":
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, buyer_id, opened_at) VALUES ($1, $2, $3, $4, $5)`,
+			c.id, c.target, contentID, buyerID, c.opened)
+		must(t, err)
+	case "VIOLATION":
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, buyer_id, opened_at, decision, decision_category, decision_action, decided_by_admin_id, closed_at)
+			VALUES ($1, $2, $3, $4, $5::timestamptz, 'VIOLATION', 'SPAM', 'WARN', 1, $5::timestamptz + interval '1 hour')`, c.id, c.target, contentID, buyerID, c.opened)
+		must(t, err)
+	case "NO_VIOLATION":
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, buyer_id, opened_at, decision, decided_by_admin_id, closed_at)
+			VALUES ($1, $2, $3, $4, $5::timestamptz, 'NO_VIOLATION', 1, $5::timestamptz + interval '1 hour')`, c.id, c.target, contentID, buyerID, c.opened)
+		must(t, err)
+	default:
+		t.Fatalf("不認得的決定 %q", c.decision)
+	}
+	owner, snapshotID := "SOCIAL", uuid.NewV7()
+	if buyerID != nil {
+		owner = "BUYER"
+		hash := sha256.Sum256([]byte(c.id.String()))
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO buyer.evidence_snapshots
+			(id, capture_id, content_kind, content_id, buyer_id, captured_at, content, content_sha256, created_at)
+			VALUES ($1, $2, 'BUYER', $3, $3, $4, '{"display_name":"測試買家"}'::jsonb, $5, $4)`, snapshotID, c.id, *buyerID, c.opened, hash[:])
+		must(t, err)
+	} else {
+		hash := sha256.Sum256([]byte(c.id.String()))
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO social.evidence_snapshots
+			(id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at)
+			VALUES ($1, $2, $3, $4, 1, 'STORE', 1, $5, '{"body":"測試內容"}'::jsonb, $6, $5)`, snapshotID, c.id, c.target, *contentID, c.opened, hash[:])
+		must(t, err)
+	}
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO preservation.holds (owner_module, snapshot_id, holder_kind, holder_id, placed_at) VALUES ($1, $2, 'REPORT_CASE', $3, $4)`, map[string]string{"SOCIAL": "social", "BUYER": "buyer"}[owner], snapshotID, c.id, c.opened)
+	must(t, err)
+	for i := 0; i < c.reports; i++ {
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, category, evidence_owner_kind, evidence_snapshot_id, created_at) VALUES ($1, $2, $3, 'SPAM', $4, $5, $6)`,
+			uuid.NewV7(), c.id, reporterSeq.Add(1), owner, snapshotID, c.opened.Add(time.Duration(i)*time.Minute))
+		must(t, err)
+	}
+}
+
+func moderationWorld(t *testing.T, d *db.DB) (open, other []modCase) {
+	t.Helper()
+	post, comment, entry, reused := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	buyerA, buyerB := int64(501), int64(502)
+	mk := func(opened time.Time, reports int, target, decision string) modCase {
+		return modCase{id: uuid.NewV7(), opened: opened, reports: reports, target: target, decision: decision}
+	}
+	openOne := mk(base.Add(1*time.Hour), 1, "POST", "")
+	openMany := mk(base.Add(2*time.Hour), 4, "COMMENT", "")
+	closedViolation := mk(base.Add(3*time.Hour), 2, "FORUM_ENTRY", "VIOLATION")
+	closedNo := mk(base.Add(4*time.Hour), 1, "COMMENT", "NO_VIOLATION")
+	reopened := mk(base.Add(30*time.Hour), 2, "FORUM_ENTRY", "")
+	buyerOpen := mk(base.Add(5*time.Hour), 3, "BUYER", "")
+	buyerClosed := mk(base.Add(6*time.Hour), 1, "BUYER", "NO_VIOLATION")
+	buyerReopened := mk(base.Add(40*time.Hour), 1, "BUYER", "")
+	seedCase(t, d, openOne, &post, nil)
+	seedCase(t, d, openMany, &comment, nil)
+	seedCase(t, d, closedViolation, &entry, nil)
+	seedCase(t, d, closedNo, &reused, nil)
+	seedCase(t, d, reopened, &entry, nil)
+	seedCase(t, d, buyerOpen, nil, &buyerA)
+	seedCase(t, d, buyerClosed, nil, &buyerB)
+	seedCase(t, d, buyerReopened, nil, &buyerB)
+	return []modCase{openOne, openMany, reopened, buyerOpen, buyerReopened}, []modCase{closedViolation, closedNo, buyerClosed}
+}
+
+func TestModerationCasesAreInTheQueueExactlyWhenOpen(t *testing.T) {
+	t.Parallel()
+	d, m := setup(t)
+	ctx := context.Background()
+	open, other := moderationWorld(t, d)
+	now := base.Add(100 * time.Hour)
+	items, err := m.List(ctx, now, []reviewqueue.Kind{reviewqueue.ModerationCase}, nil, 100)
+	must(t, err)
+	got := map[string]reviewqueue.Item{}
+	for _, it := range items {
+		got[it.ItemID] = it
+	}
+	if len(got) != len(items) || len(items) != len(open) {
+		t.Fatalf("待辦 %d 件，預期進行中的 %d 件：%+v", len(items), len(open), items)
+	}
+	for _, c := range open {
+		it, ok := got[c.id.String()]
+		if !ok {
+			t.Errorf("進行中的案件 %s（%s、%d 筆檢舉）不在待辦", c.id, c.target, c.reports)
+			continue
+		}
+		due := c.opened.Add(72 * time.Hour)
+		if it.Kind != reviewqueue.ModerationCase || it.CaseID == nil || *it.CaseID != c.id || it.StoreID != nil || it.StoreName != "" ||
+			!it.Due.Equal(due) || !it.Start.Equal(due.Add(-24*time.Hour)) {
+			t.Errorf("案件 %s 的列 %+v，預期期限 %v、開始 %v", c.id, it, due, due.Add(-24*time.Hour))
+		}
+	}
+	for _, c := range other {
+		if _, ok := got[c.id.String()]; ok {
+			t.Errorf("結案的案件 %s（%s）在待辦裡", c.id, c.decision)
+		}
+	}
+	for i := 1; i < len(items); i++ {
+		if items[i-1].Due.After(items[i].Due) {
+			t.Errorf("沒有依期限排序：%v", ident(items))
+		}
+	}
+}
+
+func TestModerationCaseDeadlineDoesNotDependOnAt(t *testing.T) {
+	t.Parallel()
+	d, m := setup(t)
+	ctx := context.Background()
+	open, _ := moderationWorld(t, d)
+	for _, at := range []time.Time{base.Add(-time.Hour), base.Add(3 * time.Hour), base.Add(1000 * time.Hour)} {
+		items, err := m.List(ctx, at, []reviewqueue.Kind{reviewqueue.ModerationCase}, nil, 100)
+		must(t, err)
+		if len(items) != len(open) {
+			t.Errorf("at=%v：待辦 %d 件，預期 %d", at, len(items), len(open))
+		}
+	}
+}
+
+func TestCrossSourceKeysetPagingWithModeration(t *testing.T) {
+	t.Parallel()
+	d, m := setup(t)
+	ctx := context.Background()
+	store := seedStore(t, d, 1, "範例小農")
+	open, _ := moderationWorld(t, d)
+	seedReport(t, d, store, "OTHER", base.Add(1*time.Hour))
+	seedReport(t, d, store, "OTHER", base.Add(2*time.Hour))
+	seedReport(t, d, store, "FOOD_SAFETY", base.Add(69*time.Hour))
+	for i, at := range []time.Time{base.Add(49 * time.Hour), base.Add(50 * time.Hour)} {
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, provider, requirement_collection, create_failed_at, created_at, updated_at)
+			VALUES ($1, 'fake', 'PROVIDER', $2, $2, $2)`, int64(900+i), at)
+		must(t, err)
+	}
+	now := base.Add(200 * time.Hour)
+	var want []reviewqueue.Item
+	want = append(want, reference(t, d, now)...)
+	rows, err := d.Conn(ctx).Query(ctx, `SELECT kind, item_id, start_at, due_at FROM payment.pub_review_items($1::timestamptz) UNION ALL SELECT kind, item_id, start_at, due_at FROM moderation.pub_review_items($1::timestamptz)`, now)
+	must(t, err)
+	for rows.Next() {
+		var kind, id string
+		var it reviewqueue.Item
+		must(t, rows.Scan(&kind, &id, &it.Start, &it.Due))
+		it.Kind, it.ItemID = reviewqueue.Kind(kind), id
+		want = append(want, it)
+	}
+	must(t, rows.Err())
+	rows.Close()
+	slices.SortFunc(want, func(a, b reviewqueue.Item) int {
+		return cmpAll(a.Due.Compare(b.Due), a.Start.Compare(b.Start), strings.Compare(string(a.Kind), string(b.Kind)), strings.Compare(a.ItemID, b.ItemID))
+	})
+	if len(want) != 3+2+len(open) {
+		t.Fatalf("參考序列 %d 列，預期 %d：%v", len(want), 3+2+len(open), ident(want))
+	}
+	for _, size := range []int32{1, 2, 3, 5} {
+		got, _ := pageAll(t, m, now, reviewqueue.Kinds(), size)
+		if !slices.Equal(ident(got), ident(want)) {
+			t.Errorf("每頁 %d 筆：\n得到 %v\n預期 %v", size, ident(got), ident(want))
+		}
+		seen := map[string]bool{}
+		for _, it := range got {
+			k := string(it.Kind) + "/" + it.ItemID
+			if seen[k] {
+				t.Errorf("每頁 %d 筆：%s 重複", size, k)
+			}
+			seen[k] = true
 		}
 	}
 }

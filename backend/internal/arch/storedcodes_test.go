@@ -7,15 +7,10 @@ import (
 	"testing"
 )
 
-// storedCodeExceptions 是 CHECK 值清單允許小寫的例外，每一筆都要有理由；沒有被任何 schema.sql 用到的筆數會讓測試失敗（過期的例外不留）。
 var storedCodeExceptions = []StoredCodeException{
-	{"delegation", "delegated_operation_sessions_capabilities_check", "能力是「資源.動作」的權限識別字（storefront.read），是 gateway 與 admin 的 allow-list 成員，不是列舉代碼；對外契約的形式"},
-	{"delegation", "admin_operation_audit_logs_capability_check", "同上：能力的權限識別字"},
-	{"delegation", "seller_delegation_authorizations_capabilities_check", "同上：能力的權限識別字"},
+	{"identity", "accounts_preferred_locale_check", "值是 BCP 47 語系標籤（zh-TW、en），與 uitext.Locale、Accept-Language 的協商結果同形（多語系 ADR D1 指定欄位與值域），不是列舉代碼"},
 	{"seller", "kyc_registration_checks_fields_check", "值是欄位路徑（business.company_name），對應 proto 的欄位名，不是列舉代碼"},
 	{"seller", "kyc_review_issues_field_check", "同上：欄位路徑，審核退件指向的表單欄位"},
-	{"seller", "kyc_review_issues_asset_check", "同上：欄位路徑（id_card_front 等），限制哪些欄位可以掛證件圖片"},
-	{"content", "banners_action_check", "待改（另案）：action_type 的 popup、url、product、post 是代碼，要連同 Go 型別、proto 與 admin／client 的對應一起改成 UPPER_SNAKE；本次只收 delegation"},
 }
 
 func TestStoredCodesInChecksAreUpperSnake(t *testing.T) {
@@ -86,7 +81,6 @@ func TestCheckStoredCodeCaseFlagsLowercaseValueLists(t *testing.T) {
 			t.Errorf("%s 被誤判：%v", name, got)
 		}
 	}
-	// 例外以（模組、constraint）為鍵並登記使用。
 	ex := []StoredCodeException{{"m", "c", "理由"}}
 	used := map[StoredCodeException]bool{}
 	if got := CheckStoredCodeCase("m", "schema.sql", "CREATE TABLE s.t (v TEXT, CONSTRAINT c CHECK (v IN ('x')));", ex, used); len(got) != 0 || !used[ex[0]] {

@@ -17,11 +17,12 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/jackc/pgx/v5"
 )
 
-// terminate 以指定事由建立終止合作（預設不帶認定；MATERIAL_BREACH 與 LINKED_ACCOUNT 用 createTermination 另給）。
 func (f *fixture) terminate(t *testing.T, storeID int64, ground TerminationGround) Measure {
 	t.Helper()
 	r, err := f.createTermination(storeID, ground, nil)
@@ -47,13 +48,11 @@ func (f *fixture) storeRow(t *testing.T, storeID int64) Store {
 	return s
 }
 
-// effect 跑一次終止生效的 job（內容）。
 func (f *fixture) effect(t *testing.T, m Measure) {
 	t.Helper()
 	must(t, f.module.EffectTermination(context.Background(), m.ID))
 }
 
-// terminationJobs 是排入的終止生效 job：測量 id 與排程時間。
 func (f *fixture) terminationJobs(measureID uuid.UUID) (scheduled []time.Time) {
 	f.jobs.mu.Lock()
 	defer f.jobs.mu.Unlock()
@@ -69,6 +68,31 @@ func (f *fixture) terminationJobs(measureID uuid.UUID) (scheduled []time.Time) {
 	return scheduled
 }
 
+func TestInsertMeasureReturnsLinkedSourceUniqueViolation(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, sourceStore := f.open(t)
+	source := f.terminate(t, sourceStore.StoreID, GroundFraud)
+	sourceID := source.ID
+	adminID := int64(7)
+	ground := string(GroundLinkedAccount)
+	derivation := "LINKED_ACCOUNT"
+	insert := func() error {
+		_, err := store.New(f.db.Conn(context.Background())).InsertMeasure(context.Background(), store.InsertMeasureParams{
+			ID: uuid.NewV7(), AccountID: source.AccountID, StoreID: sourceStore.StoreID,
+			Kind: string(MeasureTermination), Basis: string(BasisContract), StatementToSeller: "終止合作",
+			StartsAt: f.now, TerminationGround: &ground, DerivedFromMeasureID: &sourceID, Derivation: &derivation,
+			AdminID: &adminID, AutomatedDecision: "NOT", Now: f.now,
+		})
+		return err
+	}
+	must(t, insert())
+	err := insert()
+	if err == nil || errors.Is(err, pgx.ErrNoRows) || constraintOf(err) != "measures_linked_source" {
+		t.Fatalf("linked source 衝突須傳回唯一鍵錯誤而非 ErrNoRows：%v", err)
+	}
+}
+
 func constraintOf(err error) string {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
@@ -77,9 +101,6 @@ func constraintOf(err error) string {
 	return ""
 }
 
-// 21.2：建立後是 SCHEDULED，period.start_time 是建立時間加 720 小時（30 日），此時帳號不受限制、沒有 StoreSuspended；到了開始時間 job 讓它生效：
-// ACTIVE、StoreSuspended 發一次（重跑不再發）；沒有未結訂單才關店，並隨店家關閉結束預告終止（系統作者、MeasureEnded）。
-// mutation：NoticePeriod 改回 336 小時，期間與 CHECK 都失敗；StateOf 拿掉 SCHEDULED 分支，第一個斷言失敗。
 func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -90,7 +111,7 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 	m := f.terminate(t, s.StoreID, GroundNotice)
 	starts := f.now.Add(720 * time.Hour)
 	if m.State != StateScheduled || !m.StartsAt.Equal(starts) || m.Basis != BasisContract || m.TerminationGround == nil || *m.TerminationGround != GroundNotice ||
-		m.EndsAt != nil || m.ReviewBy != nil || m.SourceMeasureID != nil {
+		m.EndsAt != nil || m.ReviewBy != nil || m.DerivedFromMeasureID != nil {
 		t.Fatalf("m=%+v", m)
 	}
 	if d := m.AppealDeadline(); d == nil || !d.Equal(starts.Add(4416*time.Hour)) {
@@ -114,7 +135,6 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 		t.Fatalf("SCHEDULED 清單=%+v", stores.Items)
 	}
 
-	// 生效的前一刻：job 提早（時鐘慢）也以 starts_at 為準；有未結訂單時只暫停營業、不關店。
 	f.orders.open = true
 	f.now = starts.Add(-time.Microsecond)
 	if got := f.measureOf(t, m.ID).State; got != StateScheduled {
@@ -133,7 +153,6 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 		t.Fatalf("有未結訂單不關店：%+v", got)
 	}
 
-	// 沒有未結訂單才關店；預告終止隨關店結束，系統作者。
 	f.orders.open = false
 	f.effect(t, m)
 	closed := f.storeRow(t, s.StoreID)
@@ -145,7 +164,7 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 		t.Fatalf("after=%+v", after)
 	}
 	last := after.Revisions[1]
-	if last.AdminID != nil || last.SystemCause == nil || *last.SystemCause != RevisionStoreClosed || last.StatementToSeller != "終止合作" {
+	if last.Author.AdminID != nil || last.Author.SystemCause == nil || *last.Author.SystemCause != MeasureSystemCauseStoreClosed || last.StatementToSeller != "終止合作" {
 		t.Fatalf("系統版本：%+v", last)
 	}
 	if got := ended.all(); len(got) != 1 || got[0].MeasureID != m.ID {
@@ -159,7 +178,6 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 	}
 }
 
-// 資料庫的 CHECK 擋下各種不合法的組合（每一列只違反一條，所以回報的約束名稱就是那一條）。
 func TestTerminationSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -171,9 +189,9 @@ func TestTerminationSchemaConstraints(t *testing.T) {
 		tx, err := f.db.Pool().Begin(ctx)
 		must(t, err)
 		defer func() { _ = tx.Rollback(ctx) }()
-		if _, err = tx.Exec(ctx, `INSERT INTO seller.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, termination_ground, source_measure_id, statement_to_seller, ends_at,
+		if _, err = tx.Exec(ctx, `INSERT INTO seller.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, termination_ground, derived_from_measure_id, derivation, statement_to_seller, ends_at,
 				current_revision, created_by_admin_id, created_at, updated_at, starts_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, 'x', $10, 1, 1, $11::timestamptz, $11::timestamptz, $11::timestamptz + $12::interval)`,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, CASE WHEN NULLIF($8, '') = 'LINKED_ACCOUNT' THEN 'LINKED_ACCOUNT' END, 'x', $10, 1, 1, $11::timestamptz, $11::timestamptz, $11::timestamptz + $12::interval)`,
 			id, accountID, s.StoreID, kind, basis, riskGround, review, ground, source, ends, f.now, fmt.Sprintf("%d hours", int(startsOffset.Hours()))); err != nil {
 			return err
 		}
@@ -190,8 +208,8 @@ func TestTerminationSchemaConstraints(t *testing.T) {
 		"預告終止的開始時間是建立加 336 小時":  {insert("TERMINATION", "CONTRACT", "NOTICE", 336*time.Hour, nil, nil, nil, nil), "measures_starts_check"},
 		"21.3 的開始時間不是建立時間":      {insert("TERMINATION", "CONTRACT", "CEASED_BUSINESS", time.Hour, nil, nil, nil, nil), "measures_starts_check"},
 		"停權的開始時間不是建立時間":         {insert("SUSPENSION", "RISK", "", time.Hour, "FRAUD", future, nil, nil), "measures_starts_check"},
-		"關聯帳號沒有來源措施":            {insert("TERMINATION", "CONTRACT", "LINKED_ACCOUNT", 0, nil, nil, nil, nil), "measures_source_check"},
-		"非關聯帳號卻有來源措施":           {insert("TERMINATION", "CONTRACT", "CEASED_BUSINESS", 0, nil, nil, source.ID, nil), "measures_source_check"},
+		"關聯帳號沒有來源措施":            {insert("TERMINATION", "CONTRACT", "LINKED_ACCOUNT", 0, nil, nil, nil, nil), "measures_derivation_check"},
+		"非關聯帳號卻有來源措施":           {insert("TERMINATION", "CONTRACT", "CEASED_BUSINESS", 0, nil, nil, source.ID, nil), "measures_derivation_check"},
 		"重大違約不是 VIOLATION":      {insert("TERMINATION", "CONTRACT", "MATERIAL_BREACH", 0, nil, nil, nil, nil), "measures_breach_check"},
 		"終止沒有事由":                {insert("TERMINATION", "CONTRACT", "", 0, nil, nil, nil, nil), "measures_termination_check"},
 		"停權卻有終止事由":              {insert("SUSPENSION", "RISK", "CEASED_BUSINESS", 0, "FRAUD", future, nil, nil), "measures_termination_check"},
@@ -201,13 +219,11 @@ func TestTerminationSchemaConstraints(t *testing.T) {
 			t.Errorf("%s：要被 %s 擋下：%v", name, tc.want, tc.err)
 		}
 	}
-	// 合法的形狀可以寫入（延遲的外鍵在 commit 才檢查，這裡 rollback）。
 	if err := insert("TERMINATION", "CONTRACT", "CEASED_BUSINESS", 0, nil, nil, nil, nil); err != nil {
 		t.Errorf("合法形狀：%v", err)
 	}
 }
 
-// 建立時的驗證：終止合作不接受結束時間與複審期限，事由與依據要對應，重大違約要引用夠久的認定，只有關聯帳號帶來源措施。
 func TestCreateTerminationValidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -237,7 +253,6 @@ func TestCreateTerminationValidates(t *testing.T) {
 			t.Errorf("%s：err=%v fields=%v，要 invalid_input 指 %s", name, err, errField(err), tc.field)
 		}
 	}
-	// 句子本身也釘住：事由名稱來自共用文案目錄（後台受眾），契約限定的事由兩個都要有。
 	for ground, want := range map[TerminationGround]string{
 		GroundNotice:        "預告終止（第 21.2 條）只能依據契約條款，不可以帶認定",
 		GroundLinkedAccount: "關聯帳號只能依據契約條款，不可以帶認定",
@@ -257,13 +272,11 @@ func TestCreateTerminationValidates(t *testing.T) {
 	}
 }
 
-// 21.3 立即生效：建立就停權（StoreSuspended），而且逐措施在建立時取身分快照——帳號已因其他措施停權時也要有（不靠 Recompute 的轉換）。
-// mutation：把 RecordIdentities 改成跟著 Recompute 的轉換，已停權帳號上的第二個措施沒有快照。
 func TestImmediateTerminationSuspendsAtOnceAndSnapshotsTheIdentityPerMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	suspended := record[StoreSuspended](f)
-	accountID, s, _ := f.submitted(t, idA, bankAcct)
+	accountID, s, _ := f.submittedCompany(t, taxIDOne)
 	f.suspend(t, s.StoreID)
 	if len(suspended.all()) != 1 {
 		t.Fatal("先有一個風險停權")
@@ -279,8 +292,7 @@ func TestImmediateTerminationSuspendsAtOnceAndSnapshotsTheIdentityPerMeasure(t *
 		t.Fatal("已因其他措施停權的帳號上建立的 21.3 終止要有身分快照")
 	}
 	_ = accountID
-	// 預告終止從頭到尾沒有快照。
-	_, s2, _ := f.submitted(t, idB, bankAcct)
+	_, s2, _ := f.submitted(t)
 	notice := f.terminate(t, s2.StoreID, GroundNotice)
 	f.now = f.now.Add(721 * time.Hour)
 	f.orders.open = true
@@ -290,7 +302,6 @@ func TestImmediateTerminationSuspendsAtOnceAndSnapshotsTheIdentityPerMeasure(t *
 	}
 }
 
-// 生效中的終止在沒有未結訂單時關店，closed_by 是 TERMINATION 並指向措施；有未結訂單或查詢失敗都不關（fail-closed）。
 func TestTerminationClosesTheStoreOnlyWithoutOpenOrdersAndFailsClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -320,7 +331,6 @@ func TestTerminationClosesTheStoreOnlyWithoutOpenOrdersAndFailsClosed(t *testing
 	if got := f.measureOf(t, m.ID); got.State != StateActive || got.EndsAt != nil {
 		t.Fatalf("21.3 關店後措施仍生效、沒有結束時間：%+v", got)
 	}
-	// 重跑沒有副作用。
 	versionBefore := f.storeRow(t, s.StoreID).Version
 	f.effect(t, m)
 	if f.storeRow(t, s.StoreID).Version != versionBefore {
@@ -328,8 +338,6 @@ func TestTerminationClosesTheStoreOnlyWithoutOpenOrdersAndFailsClosed(t *testing
 	}
 }
 
-// 競態：訂單檢查之後、關店 transaction 之前措施被撤銷——關店 transaction 內重讀措施，不關。
-// mutation：拿掉 closeTerminated 內的重讀（stateOf 判斷），這裡會關店。
 func TestTerminationRechecksTheMeasureInsideTheClosingTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -349,8 +357,6 @@ func TestTerminationRechecksTheMeasureInsideTheClosingTransaction(t *testing.T) 
 	}
 }
 
-// 帳號在等待刪除：job 視為終局、成功結束、不關店；刪帳以 ACCOUNT_DELETION 關店，21.3 維持。
-// mutation：job 不判斷等待刪除，會回 FailedPrecondition 重試（這裡斷言 job 成功結束）。
 func TestTerminationOfAnAccountWaitingForDeletionIsTerminalAndTheDeletionClosesIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -372,7 +378,6 @@ func TestTerminationOfAnAccountWaitingForDeletionIsTerminalAndTheDeletionClosesI
 	f.effect(t, m)
 }
 
-// job 遺失時只靠每小時的掃描，結果相同；已排的 job 與掃描都跑過也相同（冪等）。
 func TestReconcileTerminationsCoversALostJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -388,13 +393,11 @@ func TestReconcileTerminationsCoversALostJob(t *testing.T) {
 	if closed.Status != Closed || closed.Closure == nil || *closed.Closure.MeasureID != m.ID || f.isSeller(t, accountID) {
 		t.Fatalf("closed=%+v", closed)
 	}
-	// 沒有目前 stint 的帳號不掃。
 	scanned, err = f.module.ReconcileTerminations(ctx)
 	must(t, err)
 	if scanned != 0 {
 		t.Fatalf("已關店的帳號不再掃描：%d", scanned)
 	}
-	// 事件加速：店家的訂單結案。
 	_, s2 := f.open(t)
 	m2 := f.terminate(t, s2.StoreID, GroundBankruptcy)
 	f.orders.open = true
@@ -409,8 +412,6 @@ func TestReconcileTerminationsCoversALostJob(t *testing.T) {
 	}
 }
 
-// 21.2 在單一關店路徑結束：預告期間內賣家自己關店、生效後賣家自己關店、刪帳關店，措施都結束（系統作者、MeasureEnded），帳號（未刪者）可以開新店。
-// mutation：只在 termination job 寫 ends_at（不在 close()）——前兩者失敗。
 func TestNoticeEndsOnEveryPathThatClosesTheStore(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -442,7 +443,7 @@ func TestNoticeEndsOnEveryPathThatClosesTheStore(t *testing.T) {
 			if got.State != StateEnded || got.EndsAt == nil || !got.EndsAt.Equal(f.now) || len(got.Revisions) != 2 {
 				t.Fatalf("got=%+v", got)
 			}
-			if r := got.Revisions[1]; r.AdminID != nil || r.SystemCause == nil || *r.SystemCause != RevisionStoreClosed {
+			if r := got.Revisions[1]; r.Author.AdminID != nil || r.Author.SystemCause == nil || *r.Author.SystemCause != MeasureSystemCauseStoreClosed {
 				t.Fatalf("revision=%+v", r)
 			}
 			if len(ended.all()) != 1 {
@@ -460,12 +461,11 @@ func TestNoticeEndsOnEveryPathThatClosesTheStore(t *testing.T) {
 	}
 }
 
-// 21.3：關店之後同帳號開店被擋，別的帳號以同一個身分證號送 KYC 被擋（既有的 stint.Derive 與身分快照），措施仍是 ACTIVE。
 func TestMaterialTerminationBlocksReapplicationAndTheSameIdentityElsewhere(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	accountID, s, _ := f.submitted(t, idA, bankAcct)
+	accountID, s, _ := f.submittedCompany(t, taxIDOne)
 	m := f.terminate(t, s.StoreID, GroundFraud)
 	f.effect(t, m)
 	if f.storeRow(t, s.StoreID).Status != Closed {
@@ -475,17 +475,16 @@ func TestMaterialTerminationBlocksReapplicationAndTheSameIdentityElsewhere(t *te
 		t.Fatalf("21.3 之後同帳號開店要被擋：%v", err)
 	}
 	other, _ := f.open(t)
-	draft := f.savedDraft(t, kycDraft(other, idA, "999888777666"))
+	draft := f.savedDraft(t, companyDraft(other, taxIDOne))
 	_, err := f.module.SubmitKYC(ctx, SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: other, ExpectedVersion: draft.Version})
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("別的帳號以同一個身分證號送 KYC 要被擋：%v", err)
+		t.Fatalf("別的帳號以同一個統編送 KYC 要被擋：%v", err)
 	}
 	if got := f.measureOf(t, m.ID); got.State != StateActive {
 		t.Fatalf("state=%s", got.State)
 	}
 }
 
-// 沒有目前 stint 的帳號可以建 21.3（只禁止入駐，store_id 取最近的 stint）；預告終止只能建在開著的店（NotFound）；較舊的 stint 不行。
 func TestTerminationOnAnAccountWithoutACurrentStint(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -500,7 +499,6 @@ func TestTerminationOnAnAccountWithoutACurrentStint(t *testing.T) {
 	if m.State != StateActive || m.StoreID != first.StoreID || m.AccountID != accountID {
 		t.Fatalf("m=%+v", m)
 	}
-	// 開了新店（沒有被擋的帳號）：舊的 stint 不再是最近的。
 	f2 := setup(t)
 	account2, a := f2.open(t)
 	_, err = f2.module.CloseCurrent(ctx, account2)
@@ -515,8 +513,6 @@ func TestTerminationOnAnAccountWithoutACurrentStint(t *testing.T) {
 	}
 }
 
-// MATERIAL_BREACH（條款 21.3 第 1 款）：引用的認定要至少一筆未撤銷、建立它的措施已存在 7 日以上。
-// mutation：拿掉「未撤銷」條件；把 7 天改成 0。
 func TestMaterialBreachNeedsAFindingOlderThanSevenDays(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -539,7 +535,6 @@ func TestMaterialBreachNeedsAFindingOlderThanSevenDays(t *testing.T) {
 	if res.Measure.Basis != BasisViolation || len(res.Measure.Findings) != 1 || res.Measure.Findings[0].ID != finding || res.Measure.State != StateActive {
 		t.Fatalf("m=%+v", res.Measure)
 	}
-	// 已撤銷的認定不算。
 	_, s2 := f.open(t)
 	warn2 := f.violate(t, s2.StoreID, SeverityLow, MeasureWarning, nil)
 	f.now = f.now.Add(8 * 24 * time.Hour)
@@ -553,7 +548,6 @@ func TestMaterialBreachNeedsAFindingOlderThanSevenDays(t *testing.T) {
 	}
 }
 
-// 有狀態的 DB 約束：關店紀錄 store_closures 的形狀。
 func TestStoreClosuresSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -573,8 +567,6 @@ func TestStoreClosuresSchemaConstraints(t *testing.T) {
 	}
 }
 
-// stores.status 是 CLOSED ⇔ 恰有一列目前的 store_closures，由資料庫在 commit 時保證（stores_current_closure_check、兩個可延遲的複合外鍵）。
-// mutation：拿掉 stores_current_closure_fkey、store_closures_current_fkey 或 stores_current_closure_check → 對應的反例被接受，測試失敗。
 func TestDatabaseGuaranteesClosedIffOneCurrentClosure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -639,9 +631,6 @@ func TestDatabaseGuaranteesClosedIffOneCurrentClosure(t *testing.T) {
 	}
 }
 
-// 關店的唯一一份紀錄是 store_closures：stores.status 是 CLOSED 的 stint 恰有一筆目前的紀錄（reopened_at 為 NULL），不是的沒有；每一條關店與恢復的路徑
-// （賣家自己、終止合作與恢復、隨帳號刪除）之後都成立。
-// mutation：close 不寫 OpenStoreClosure → 關店後的檢查失敗；Reopen 不結束目前的紀錄（EndStoreClosure）→ 恢復後的檢查失敗。
 func TestClosedStoresHaveExactlyOneCurrentClosure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

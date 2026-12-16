@@ -3,6 +3,7 @@
 package seller_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"strings"
@@ -16,24 +17,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// reportWithEvidence 建立一筆附 n 張佐證的通報（登入的買家），佐證的內容放進 media 的替身。
-func (f *fixture) reportWithEvidence(t *testing.T, storeID, ownerAccountID int64, tokens ...string) Report {
+func (f *fixture) reportWithEvidence(t *testing.T, storeID, ownerAccountID int64, names ...string) Report {
 	t.Helper()
 	f.everExposed(t, storeID)
+	reporter := ownerAccountID + 1000
 	r, err := f.module.SubmitReport(context.Background(), SubmitReportInput{
-		// 檢舉人（上傳者）的帳號不能是店家自己的帳號：不能檢舉自己的店。
-		StoreID: storeID, ReporterBuyerID: 5, AccountID: ownerAccountID + 1000, Category: policy.FoodSafety,
-		Description: "附圖", EvidenceTokens: tokens,
+		StoreID: storeID, ReporterBuyerID: 5, AccountID: reporter, Category: policy.FoodSafety,
+		Description: "附圖", EvidenceTokens: f.evidence(t, media.Uploader{ID: reporter}, names...),
 	})
 	must(t, err)
-	ref := media.Ref{Type: media.RefTypeGovernanceEvidence, ID: r.Report.ID.String()}
-	for i, e := range r.Report.Evidence {
-		f.media.PutSecure(e.ObjectKey, ref, media.SecureAsset{Data: []byte(tokens[i]), ContentType: "image/jpeg"})
-	}
 	return *r.Report
 }
 
-// appealable 建立一個帳號、店家與一個可以申覆的措施（依據認定的 30 天停權）。
 func (f *fixture) appealable(t *testing.T) (int64, Store, Measure) {
 	t.Helper()
 	accountID, s := f.open(t)
@@ -41,34 +36,32 @@ func (f *fixture) appealable(t *testing.T) (int64, Store, Measure) {
 	return accountID, s, f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
 }
 
-// appeal 以賣家讀到的版本對措施提出申覆。
-func (f *fixture) appeal(t *testing.T, accountID int64, m Measure, reason string, tokens ...string) Measure {
+func (f *fixture) appeal(t *testing.T, accountID int64, m Measure, reason string, names ...string) Measure {
 	t.Helper()
 	got, err := f.module.SubmitAppeal(context.Background(), SubmitAppealInput{
-		AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: reason, EvidenceTokens: tokens,
+		AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: reason, EvidenceTokens: f.evidence(t, media.Uploader{ID: accountID}, names...),
 	})
 	must(t, err)
 	return got
 }
 
-// 佐證必須是機敏上傳（Will 2026-10-04，8g）：media 回報 is_secure=false 的轉正在寫入之前就被拒絕（invalid_argument，欄位是
-// 那一張 EvidenceTokens[i]），通報與申覆都不寫入。
 func TestEvidenceMustBeSecureAssets(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s, m := f.appealable(t)
 	f.everExposed(t, s.StoreID)
-	f.media.NotSecure = true
+	reportToken, reportAsset := f.stagePublic(t, media.Uploader{ID: accountID + 1000})
+	appealToken, appealAsset := f.stagePublic(t, media.Uploader{ID: accountID})
 	_, err := f.module.SubmitReport(ctx, SubmitReportInput{
 		StoreID: s.StoreID, ReporterBuyerID: 5, AccountID: accountID + 1000, Category: policy.Fraud, Description: "附圖",
-		EvidenceTokens: []string{"p1"},
+		EvidenceTokens: []string{reportToken},
 	})
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) == 0 || ae.FieldViolations()[0].Field != "EvidenceTokens[0]" {
 		t.Fatalf("report：%v", err)
 	}
-	if _, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: []string{"p2"}}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: []string{appealToken}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("appeal：%v", err)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.reports"); n != 0 {
@@ -77,14 +70,15 @@ func TestEvidenceMustBeSecureAssets(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_requests"); n != 0 {
 		t.Fatalf("被拒絕的申訴不能留下：%d", n)
 	}
-	f.media.NotSecure = false
-	if _, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: []string{"p2"}}); err != nil {
+	f.wantAsset(t, reportAsset, "STAGED")
+	f.wantAsset(t, appealAsset, "STAGED")
+	secure, secureAsset := f.stageSecure(t, media.Uploader{ID: accountID}, evidencePDF("p2"))
+	if _, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: []string{secure}}); err != nil {
 		t.Fatalf("機敏的佐證可以送：%v", err)
 	}
+	f.wantAsset(t, secureAsset, "ACTIVE")
 }
 
-// 佐證的讀取：先寫讀取紀錄（誰、哪一張、實際送出的 asset ID），commit 之後才讀 media；通報以通報 ID、申覆以請求 ID 定址，位置
-// 沒有佐證、紀錄不存在、種類與 ID 對不上都是 NotFound，而且不留紀錄、不問 media；紀錄寫不進去就不讀；media 失敗時紀錄仍在。
 func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -94,8 +88,6 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	f.appeal(t, accountID, m, "已改善", "a0")
 	appealed := f.measureOf(t, m.ID)
 	request := appealed.Appeal().ID
-	f.media.PutSecure(appealed.Appeal().Evidence[0].ObjectKey, media.Ref{Type: media.RefTypeGovernanceEvidence, ID: request.String()},
-		media.SecureAsset{Data: []byte("a0"), ContentType: "application/pdf"})
 
 	for name, in := range map[string]ReadEvidenceInput{
 		"位置沒有佐證":     {AdminID: 9, Kind: EvidenceReport, RefID: report.ID, Position: 2},
@@ -117,13 +109,13 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 
 	got, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: report.ID, Position: 1})
 	must(t, err)
-	if string(got.Data) != "r1" || got.ContentType != "image/jpeg" {
-		t.Fatalf("report evidence=%q %s", got.Data, got.ContentType)
+	if !bytes.Equal(fileData(t, got), evidencePDF("r1")) || got.ContentType != "application/pdf" {
+		t.Fatalf("report evidence type=%s", got.ContentType)
 	}
 	got, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 11, Kind: EvidenceRequest, RefID: request, Position: 0})
 	must(t, err)
-	if string(got.Data) != "a0" || got.ContentType != "application/pdf" {
-		t.Fatalf("appeal evidence=%q %s", got.Data, got.ContentType)
+	if !bytes.Equal(fileData(t, got), evidencePDF("a0")) || got.ContentType != "application/pdf" {
+		t.Fatalf("appeal evidence type=%s", got.ContentType)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.evidence_accesses WHERE report_id = $1 AND request_id IS NULL AND position = 1 AND admin_id = 9 AND accessed_at = $2",
 		report.ID, f.now); n != 1 {
@@ -133,30 +125,26 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 		t.Fatalf("appeal access rows=%d", n)
 	}
 
-	// 讀取紀錄寫不進去：不讀、不回傳。
 	_, err = f.db.Conn(ctx).Exec(ctx, "ALTER TABLE seller.evidence_accesses ADD CONSTRAINT test_no_writes CHECK (false) NOT VALID")
 	must(t, err)
 	calls := f.readSecureCalls()
 	got, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: report.ID, Position: 0})
-	if err == nil || len(got.Data) != 0 || f.readSecureCalls() != calls {
-		t.Fatalf("紀錄寫不進去就不能讀：err=%v data=%q", err, got.Data)
+	if err == nil || got.Body != nil || f.readSecureCalls() != calls {
+		t.Fatalf("紀錄寫不進去就不能讀：err=%v", err)
 	}
 	_, err = f.db.Conn(ctx).Exec(ctx, "ALTER TABLE seller.evidence_accesses DROP CONSTRAINT test_no_writes")
 	must(t, err)
 
-	// media 讀失敗：紀錄還在，錯誤原樣交回。
-	f.media.FailReadSecure = errors.New("media down")
+	f.media.setFailRead(errors.New("media down"))
 	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: report.ID, Position: 0}); err == nil {
 		t.Fatal("media 失敗要回錯誤")
 	}
-	f.media.FailReadSecure = nil
+	f.media.setFailRead(nil)
 	if n := f.count(t, "SELECT count(*) FROM seller.evidence_accesses"); n != 3 {
 		t.Fatalf("accesses=%d", n)
 	}
 }
 
-// media 讀不到佐證的三種結果（與 KYC 證件相同）：引用的同步還沒結算（ErrFileNotSynced）、同步過了卻讀不到（資料不一致，
-// ErrFileMissing）、不是機敏資產（media.ErrNotSecure 原樣）。三種都先寫了讀取紀錄。
 func TestEvidenceReadFailuresAreDistinguished(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -165,32 +153,32 @@ func TestEvidenceReadFailuresAreDistinguished(t *testing.T) {
 	f.everExposed(t, s.StoreID)
 	r, err := f.module.SubmitReport(ctx, SubmitReportInput{
 		StoreID: s.StoreID, ReporterBuyerID: 5, AccountID: accountID + 1000, Category: policy.Fraud, Description: "附圖",
-		EvidenceTokens: []string{"x0"},
+		EvidenceTokens: f.evidence(t, media.Uploader{ID: accountID + 1000}, "x0"),
 	})
 	must(t, err)
 	read := func() error {
 		_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: r.ReportID, Position: 0})
 		return err
 	}
-	if err := read(); !errors.Is(err, ErrFileNotSynced) || errors.Is(err, ErrFileMissing) {
-		t.Fatalf("同步還沒結算：%v", err)
+	if err := read(); err != nil {
+		t.Fatalf("正常讀取：%v", err)
 	}
-	f.syncMedia(t, media.Ref{Type: media.RefTypeGovernanceEvidence, ID: r.ReportID.String()})
-	if err := read(); !errors.Is(err, ErrFileMissing) || errors.Is(err, ErrFileNotSynced) {
-		t.Fatalf("同步過了還讀不到：%v", err)
+	var evidenceAsset uuid.UUID
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT asset_id FROM seller.report_evidence WHERE report_id = $1", r.ReportID).Scan(&evidenceAsset))
+	f.markAssetDeleted(t, ctx, evidenceAsset)
+	if err := read(); !errors.Is(err, ErrFileMissing) {
+		t.Fatalf("media 說沒有：%v", err)
 	}
-	f.media.FailReadSecure = media.ErrNotSecure
+	f.media.setFailRead(media.ErrNotSecure)
 	if err := read(); !errors.Is(err, media.ErrNotSecure) || errors.Is(err, ErrFileMissing) || apperr.KindOf(err) == apperr.KindNotFound {
 		t.Fatalf("不是機敏資產：%v", err)
 	}
-	f.media.FailReadSecure = nil
+	f.media.setFailRead(nil)
 	if n := f.count(t, "SELECT count(*) FROM seller.evidence_accesses"); n != 3 {
 		t.Fatalf("三次嘗試都要有紀錄：%d", n)
 	}
 }
 
-// 措施的版本（Will 2026-10-11）：建立時寫第 1 版；每次實際改了賣家看得到的內容（理由、結束時間）就在同一個 transaction 寫下一版，
-// 記完整的內容、誰、何時；沒有改變、版本衝突、被拒絕的修改都不產生版本。version 與 current_revision 各加一。
 func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -243,7 +231,7 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	}
 	got := f.measureOf(t, v.ID)
 	if len(got.Revisions) != 3 || got.Revisions[0].StatementToSeller != v.StatementToSeller || got.Revisions[2].StatementToSeller != statement ||
-		!got.Revisions[0].EndsAt.Equal(ends) || !got.Revisions[1].EndsAt.Equal(longer) || got.Revisions[1].AdminID == nil || *got.Revisions[1].AdminID != 8 {
+		!got.Revisions[0].EndsAt.Equal(ends) || !got.Revisions[1].EndsAt.Equal(longer) || got.Revisions[1].Author.AdminID == nil || *got.Revisions[1].Author.AdminID != 8 {
 		t.Fatalf("revisions=%+v", got.Revisions)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE id = $1 AND statement_to_seller = $2 AND ends_at = $3 AND current_revision = 3", v.ID, statement, longer); n != 1 {
@@ -266,7 +254,6 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	}
 }
 
-// 申覆的版本必須是措施真的有的那一版（外鍵）；申覆提出時複製當下的 current_revision，之後 admin 再改也不變。
 func TestAppealRecordsTheRevisionItWasSubmittedAgainst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -280,7 +267,6 @@ func TestAppealRecordsTheRevisionItWasSubmittedAgainst(t *testing.T) {
 	if appealed.Appeal().Revision != 2 || appealed.CurrentRevision != 2 {
 		t.Fatalf("appeal revision=%d current=%d", appealed.Appeal().Revision, appealed.CurrentRevision)
 	}
-	// 提出申覆起措施凍結，申覆之後只能縮短結束時間，這也產生新的一版。
 	shorter := appealed.EndsAt.Add(-time.Hour)
 	admin := f.measureOf(t, v.ID)
 	third, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: v.ID, AdminID: 8, ExpectedVersion: admin.Version, ChangeEndsAt: true, EndsAt: &shorter})
@@ -302,8 +288,6 @@ func TestAppealRecordsTheRevisionItWasSubmittedAgainst(t *testing.T) {
 	}
 }
 
-// 內部註記（Will 2026-10-11）：建立措施時第一則必填；之後只新增，不能改也不能刪，舊到新；寫註記不動措施的 version 與
-// current_revision，賣家與後台依舊 etag 的寫入不受影響；已撤銷的措施也可以寫，不存在的措施 NotFound。
 func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -361,13 +345,11 @@ func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 	if got := notes(); after.Version != v.Version || after.CurrentRevision != v.CurrentRevision || !after.UpdatedAt.Equal(v.UpdatedAt) || len(got) != 2 || got[0].Body != "內部紀錄" || got[1].ID != note.ID {
 		t.Fatalf("寫註記不能改 version、current_revision 與 updated_at，舊到新：version %d → %d notes=%+v", v.Version, after.Version, got)
 	}
-	// 賣家讀到註記之前的 etag 照樣可以申覆；後台讀到註記之前的 etag 照樣可以裁定。
 	appealed := f.appeal(t, accountID, v, "誤判")
 	adminView := f.measureOf(t, v.ID)
 	if adminView.Version != v.Version+1 || appealed.Version != v.Version+1 {
 		t.Fatalf("appealed.Version=%d", appealed.Version)
 	}
-	// 申覆中、撤銷之後都可以繼續寫。
 	decided, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: v.ID, AdminID: 7, ExpectedVersion: adminView.Version, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
 	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: v.ID, AdminID: 9, Body: "已撤銷之後的說明"}); err != nil {
@@ -376,13 +358,11 @@ func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 	if final := f.measureOf(t, v.ID); final.Version != decided.Version || len(notes()) != 3 {
 		t.Fatalf("final=%+v notes=%d", final, len(notes()))
 	}
-	// 只新增：資料庫沒有更新與刪除的 API，模組也沒有；這裡只確認 id 之外沒有可以重複的鍵（同一則不會寫兩次）。
 	if n := f.count(t, "SELECT count(DISTINCT note_id) FROM seller.governance_notes WHERE measure_id = $1", v.ID); n != 3 {
 		t.Fatalf("notes=%d", n)
 	}
 }
 
-// 讀取紀錄必須屬於一筆通報或一筆請求，並指向存在的佐證。
 func TestEvidenceAccessesRequireAnOwnerAndExistingEvidence(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -393,21 +373,18 @@ func TestEvidenceAccessesRequireAnOwnerAndExistingEvidence(t *testing.T) {
 	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.evidence_accesses (access_id, report_id, request_id, position, admin_id, accessed_at) VALUES (uuidv7(), NULL, NULL, 0, 1, now())"); err == nil {
 		t.Fatal("讀取紀錄必須屬於一筆通報或一筆請求")
 	}
-	// 讀取紀錄以外鍵指向佐證列本身：沒有那一張佐證就寫不進去（這筆申覆沒有佐證）。
 	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.evidence_accesses (access_id, request_id, position, admin_id, accessed_at) VALUES (uuidv7(), $1, 0, 1, now())", request); err == nil {
 		t.Fatal("讀取紀錄必須指向存在的佐證")
 	}
 }
 
-// 通報的對象只能是曾經公開過的店：從沒公開過的店與不存在的店同一個 NotFound（匿名入口不能探測店家 ID），什麼都不寫；曾經公開
-// 過、之後關閉的店照樣可以通報。
 func TestOnlyStoresThatWereEverPublicCanBeReported(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	submit := func(storeID int64) error {
-		_, err := f.module.SubmitReport(ctx, SubmitReportInput{StoreID: storeID, Phone: "0912345678", Category: policy.FoodSafety, Description: "x"})
+		_, err := f.module.SubmitReport(ctx, SubmitReportInput{StoreID: storeID, ReporterBuyerID: 7, Category: policy.FoodSafety, Description: "x"})
 		return err
 	}
 	never, missing := submit(s.StoreID), submit(s.StoreID+1000)
@@ -426,7 +403,6 @@ func TestOnlyStoresThatWereEverPublicCanBeReported(t *testing.T) {
 	}
 }
 
-// 建立措施與寫註記的回應取資料庫存下的值：時鐘有奈秒時，timestamptz 只存到微秒，回應若用時鐘的值，之後的讀取就會不一樣。
 func TestMeasureCreateAndNoteResponsesEqualTheStoredRows(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -440,7 +416,7 @@ func TestMeasureCreateAndNoteResponsesEqualTheStoredRows(t *testing.T) {
 		t.Fatalf("revisions created=%+v read=%+v", created.Revisions, read.Revisions)
 	}
 	cr, rr := created.Revisions[0], read.Revisions[0]
-	if cr.Revision != rr.Revision || cr.StatementToSeller != rr.StatementToSeller || !sameAdmin(cr.AdminID, rr.AdminID) ||
+	if cr.Revision != rr.Revision || cr.StatementToSeller != rr.StatementToSeller || !sameAdmin(cr.Author.AdminID, rr.Author.AdminID) ||
 		!cr.CreatedAt.Equal(rr.CreatedAt) || (cr.EndsAt == nil) != (rr.EndsAt == nil) || (cr.EndsAt != nil && !cr.EndsAt.Equal(*rr.EndsAt)) {
 		t.Fatalf("建立的第 1 版與之後讀到的不同：\n created %+v\n read    %+v", cr, rr)
 	}

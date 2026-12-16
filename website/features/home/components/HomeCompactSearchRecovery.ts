@@ -4,7 +4,6 @@ const DRAFT_KEY = "hk:home-search:technical-reload";
 const DRAFT_TTL_MS = 60_000;
 type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-/** Only checkpoint during the existing stale-chunk self-heal, never normal navigation. */
 export function saveSearchDraftForTechnicalReload(
 	storage: DraftStorage,
 	path: string,
@@ -20,12 +19,9 @@ export function saveSearchDraftForTechnicalReload(
 			`${DRAFT_KEY}:${scope}`,
 			JSON.stringify({ ...draft, path, savedAt: now }),
 		);
-	} catch {
-		// Storage may be blocked. Never obstruct the existing recovery mechanism.
-	}
+	} catch {}
 }
 
-/** One shot, same URL, one minute. No account data and no durable search history. */
 export function consumeSearchDraftAfterTechnicalReload(
 	storage: DraftStorage,
 	path: string,

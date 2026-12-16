@@ -27,8 +27,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// fakeAuth 以 token 決定結果：good 是賣家（每個帳號都是買家），new 是這個請求剛建立的帳號（沒有另外申請的角色），admin 是管理員，
-// dead 是無效的 token，denied 是不能登入後台的使用者，boom 是資料庫答不出來。
 type fakeAuth struct{}
 
 var entryNow = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
@@ -58,13 +56,12 @@ func (fakeAuth) Authenticate(_ context.Context, token string) (identity.Authenti
 
 var entrySessionID = uuid.MustParse("01930000-0000-7000-8000-000000000001")
 
-// 認證用的 session 與憑證的來源放進 ctx，給 SignOut、ListSessions、RevokeSession 用；沒有 session 的呼叫者（管理員）ctx 沒有。
 func TestSessionMiddlewarePutsTheSessionAndItsCredentialSourceInContext(t *testing.T) {
 	t.Parallel()
 	var got rpc.Session
 	var ok bool
 	probe := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got, ok = rpc.SessionFrom(r.Context()) })
-	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), probe)
+	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), nil, probe)
 	for name, tc := range map[string]struct {
 		credential func(*http.Request)
 		want       bool
@@ -85,7 +82,6 @@ func TestSessionMiddlewarePutsTheSessionAndItsCredentialSourceInContext(t *testi
 	}
 }
 
-// caller 回報 ctx 裡的呼叫者與限流身分，給中介層的測試看。
 var caller = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 	p, ok := rpc.PrincipalFrom(r.Context())
 	_, _ = fmt.Fprintf(w, "principal=%v ok=%v subject=%s", p.ID, ok, rpc.SubjectFrom(r.Context()))
@@ -108,14 +104,13 @@ func entry(t *testing.T, legacy http.Handler, services ...service) http.Handler 
 	return h
 }
 
-// entryWithAuth 與 entry 相同，但認證用 fakeAuth（Deps.Identity 是具體型別，所以直接包 withSession 的那一層）。
 func entryWithAuth(t *testing.T, legacy http.Handler) http.Handler {
 	t.Helper()
 	inner := http.NewServeMux()
 	inner.Handle("/api/v1/", legacy)
 	inner.Handle("/hawkr.identity.v1alpha1.IdentityAppService/", legacy)
 	inner.Handle("/hawkr.buyer.v1alpha1.BuyerAppService/", legacy)
-	return withSession(fakeAuth{}, slog.New(slog.DiscardHandler), inner)
+	return withSession(fakeAuth{}, slog.New(slog.DiscardHandler), nil, inner)
 }
 
 func do(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
@@ -142,28 +137,24 @@ func TestSessionMiddleware(t *testing.T) {
 			t.Fatalf("有效的 token = %q，Set-Cookie %q", rec.Body, rec.Header().Get("Set-Cookie"))
 		}
 	}
-	// Connect 不讀 X-Active-Role（ADR 2026-10-07-connect-without-perspective）：帶不帶它，認證的結果都一樣。
 	plain := do(h, withBearer("good")).Body.String()
 	r := withBearer("good")
 	r.Header.Set("X-Active-Role", "SELLER")
 	if rec := do(h, r); rec.Body.String() != plain {
 		t.Fatalf("帶 X-Active-Role 的結果 = %q，不帶是 %q", rec.Body, plain)
 	}
-	// 兩者都帶時以 Bearer 為準（後台的 BFF 帶 Bearer，瀏覽器的 cookie 可能也在）。
 	r = withCookie("dead")
 	r.Header.Set("Authorization", "Bearer good")
 	if rec := do(h, r); !strings.Contains(rec.Body.String(), "ok=true") {
 		t.Fatalf("Bearer 應該優先：%q", rec.Body)
 	}
 
-	// 無效的 token：以訪客繼續，不改 cookie。
 	for _, r := range []*http.Request{withCookie("dead"), withBearer("dead")} {
 		if rec := do(h, r); !strings.Contains(rec.Body.String(), "ok=false") || rec.Header().Get("Set-Cookie") != "" {
 			t.Fatalf("無效的 token = %q，Set-Cookie %q", rec.Body, rec.Header().Get("Set-Cookie"))
 		}
 	}
 
-	// #2511：憑證只從 session cookie 與 Authorization: Bearer 讀，query、token header、其他 scheme、舊的 cookie 都不讀。
 	for _, r := range []*http.Request{
 		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/app/buyers/me?token=good", nil),
 		func() *http.Request {
@@ -179,7 +170,6 @@ func TestSessionMiddleware(t *testing.T) {
 		}
 	}
 
-	// 建帳事件已建立買家；入口不解析 buyer_id（buyer handler 自己查），角色 hint 不會觸發寫入。
 	newBuyerRequest := func() *http.Request {
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hawkr.buyer.v1alpha1.BuyerAppService/GetProfile", nil)
 		r.Header.Set("Authorization", "Bearer new")
@@ -191,9 +181,8 @@ func TestSessionMiddleware(t *testing.T) {
 	r = newBuyerRequest()
 	r.Header.Set("X-Active-Role", "SELLER")
 	do(h, r)
-	do(h, withBearer("good")) // 不是新帳號：不在中介層建
+	do(h, withBearer("good"))
 
-	// 後台的使用者不是允許的帳號：回 403 與模組的文字，不以訪客繼續。
 	rec := do(h, withBearer("denied"))
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "不能登入後台") {
 		t.Fatalf("REST 的 403 = %d %q", rec.Code, rec.Body)
@@ -205,7 +194,6 @@ func TestSessionMiddleware(t *testing.T) {
 		t.Fatalf("Connect 的 403 = %d %q", rec.Code, rec.Body)
 	}
 
-	// 模組沒給文字時：REST 與 Connect 都用共用文案目錄的 PERMISSION_DENIED（傳輸層同一個 code 只有一份文字）。
 	want := rpc.CommonText(t.Context(), connect.CodePermissionDenied).Text
 	if want != "無權操作" {
 		t.Fatalf("目錄的 PERMISSION_DENIED = %q", want)
@@ -220,7 +208,6 @@ func TestSessionMiddleware(t *testing.T) {
 		t.Fatalf("Connect 的 403（模組沒給文字）= %d %q", rec.Code, rec.Body)
 	}
 
-	// 資料庫答不出來時回 503，不當成訪客（否則 client 會把使用者登出）。
 	rec = do(h, withCookie("boom"))
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"code":503`) {
 		t.Fatalf("REST 的 503 = %d %q", rec.Code, rec.Body)
@@ -282,7 +269,7 @@ func TestCSRF(t *testing.T) {
 		{"只有 Origin、不是自己的", "/api/v1/app/orders", "", "https://evil.example", http.StatusForbidden},
 		{"自己的 web", "/api/v1/app/orders", "cross-site", testOrigin, http.StatusOK},
 		{"App 與伺服器（沒有 Sec-Fetch-Site 與 Origin）", "/api/v1/app/orders", "", "", http.StatusOK},
-		{"金流的瀏覽器回跳", "/payment/return", "cross-site", "https://payuni.example", http.StatusOK},
+		{"金流的瀏覽器回跳", "/payment/return", "cross-site", "https://pay.example", http.StatusOK},
 	}
 	for _, c := range cases {
 		if got := post(c.path, c.site, c.origin); got != c.want {
@@ -328,9 +315,9 @@ func TestRateLimitSubject(t *testing.T) {
 }
 
 func TestConnectIsRateLimitedByTier(t *testing.T) {
-	if !slices.Equal(tiersOf("/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners"), []rateTier{tierPublic}) ||
-		!slices.Equal(tiersOf("/hawkr.identity.v1alpha1.IdentityAppService/GetSession"), []rateTier{tierDefault}) ||
-		!slices.Equal(tiersOf("/hawkr.admin.content.v1alpha1.ContentAdminService/ListBanners"), []rateTier{tierDefault}) {
+	if tierOf("/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners") != tierPublic ||
+		tierOf("/hawkr.identity.v1alpha1.IdentityAppService/GetSession") != tierDefault ||
+		tierOf("/hawkr.admin.content.v1alpha1.ContentAdminService/ListBanners") != tierDefault {
 		t.Fatal("級別對錯了")
 	}
 	if tierPublic.limit("s:ssr") != 12000 || tierPublic.limit("v:1.2.3.4") != 600 || tierDefault.limit("s:ssr") != 300 {
@@ -356,8 +343,6 @@ func TestConnectIsRateLimitedByTier(t *testing.T) {
 	}
 }
 
-// 檔案回應（/api/files/）與 Connect 同一條入口鏈：經過限流（級別同後台的 Connect 方法），超過額度回 429 加 Retry-After，不是 Connect 的錯誤
-// 格式，也不可快取；額度內的請求到達 handler。
 func TestFileRoutesAreRateLimitedAndNeverFallThroughToTheLegacyGateway(t *testing.T) {
 	const pattern = "GET /api/files/app/test/{id}"
 	var served int
@@ -381,13 +366,11 @@ func TestFileRoutesAreRateLimitedAndNeverFallThroughToTheLegacyGateway(t *testin
 	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" || rec.Header().Get("Cache-Control") != "private, no-store" || served != tierDefault.visitor {
 		t.Fatalf("超過額度 = %d retry-after=%q cache=%q served=%d", rec.Code, rec.Header().Get("Retry-After"), rec.Header().Get("Cache-Control"), served)
 	}
-	// 沒有註冊的 /api/files/ 路徑不會落到舊 gateway（前綴只有 /api/v1/ 等）。
 	if rec := do(h, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/files/app/unknown", nil)); rec.Code == http.StatusTeapot {
 		t.Fatal("/api/files/ 不能轉給 gateway")
 	}
 }
 
-// 轉給 gateway 的 WebSocket 與 SSE 經過入口的整條中介層（tracing、CSRF、session）之後仍然可以 upgrade、逐筆送出。
 func TestLegacyStreamsSurviveTheMiddlewareChain(t *testing.T) {
 	legacy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -446,7 +429,6 @@ func TestLegacyStreamsSurviveTheMiddlewareChain(t *testing.T) {
 	}
 }
 
-// 入口開新的 trace：client 帶來的 traceparent 不接續（L265），每個請求的 trace id 都不同。
 func TestEntryStartsItsOwnTrace(t *testing.T) {
 	h := entry(t, caller)
 	const clientTrace = "4bf92f3577b34da6a3ce929d0e0e4736"
@@ -467,7 +449,7 @@ func TestEntryStartsItsOwnTrace(t *testing.T) {
 
 func TestAuthenticatedRateSubjectOverridesOriginAndIP(t *testing.T) {
 	keys := OriginAuth{Main: []byte("main-secret")}
-	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, caller))
+	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), nil, withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, caller))
 	for _, tc := range []struct{ token, want string }{{"good", "a:7"}, {"admin", "m:3"}, {"dead", "v:192.0.2.1"}} {
 		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/app/buyers/me", nil)
 		r.RemoteAddr = "192.0.2.1:1234"
@@ -485,7 +467,6 @@ func TestAuthenticatedRateSubjectOverridesOriginAndIP(t *testing.T) {
 	}
 }
 
-// 連線端 IP 放進 ctx 的來源只有一個（ClientIP.of，與限流身分同一套）：訪客與已登入的請求都有；已登入時限流身分換成 a:<ID>，IP 仍在。
 func TestClientIPIsInTheContextForGuestsAndSignedInRequests(t *testing.T) {
 	var got string
 	probe := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -506,7 +487,7 @@ func TestClientIPIsInTheContextForGuestsAndSignedInRequests(t *testing.T) {
 		"沒有設定 header 時不讀 header": {ClientIP{}, "198.51.100.4", "", "192.0.2.1", "v:192.0.2.1"},
 	} {
 		got = ""
-		h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), withSubject(OriginAuth{}, c.clientIP, func() time.Time { return entryNow }, probe))
+		h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), nil, withSubject(OriginAuth{}, c.clientIP, func() time.Time { return entryNow }, probe))
 		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/app/buyers/me", nil)
 		r.RemoteAddr = "192.0.2.1:1234"
 		if c.header != "" {
@@ -522,7 +503,6 @@ func TestClientIPIsInTheContextForGuestsAndSignedInRequests(t *testing.T) {
 	}
 }
 
-// 每條 /api/files/admin/ 路由都要宣告目錄裡的權限，其他路由不得宣告權限；宣告不合法時 assemble 失敗（不能啟動）。
 func TestFileRoutesMustDeclareAnAdminPermission(t *testing.T) {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	for name, route := range map[string]fileRoute{
@@ -537,5 +517,24 @@ func TestFileRoutesMustDeclareAnAdminPermission(t *testing.T) {
 	valid := fileRoute{pattern: "GET /api/files/admin/x/{id}", handler: ok, permission: adminperm.SellerKYCDocumentsGet}
 	if _, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, nil, valid); err != nil {
 		t.Fatalf("合法的宣告：%v", err)
+	}
+}
+
+func TestSessionFailureResponsesNegotiateTheLocale(t *testing.T) {
+	h := entryWithAuth(t, caller)
+	for name, path := range map[string]string{
+		"REST":    "/api/v1/app/buyers/me",
+		"Connect": "/hawkr.identity.v1alpha1.IdentityAppService/GetSession",
+	} {
+		for status, token := range map[int]string{http.StatusServiceUnavailable: "boom", http.StatusForbidden: "denied-bare"} {
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader("{}"))
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Authorization", "Bearer "+token)
+			r.Header.Set("Accept-Language", "en")
+			rec := do(h, r)
+			if rec.Code != status || !slices.Contains(rec.Header().Values("Vary"), "Accept-Language") {
+				t.Errorf("%s %d：status=%d Vary=%v", name, status, rec.Code, rec.Header().Values("Vary"))
+			}
+		}
 	}
 }

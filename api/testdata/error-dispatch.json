@@ -1,5 +1,5 @@
 {
-  "_說明": "Connect 錯誤的分派情境表（ADR backend/docs/adr/2026-09-25-api-error-model.md 的 D7）。四個 client 的分類器都以這份表測試，結果必須相同。input.method.idempotency 是 proto 的 idempotency_level（NO_SIDE_EFFECTS、IDEMPOTENT、UNKNOWN），requestId 表示請求帶了 AIP-155 的 request_id。input.error.noResponse 表示沒有收到伺服器的回應（連線失敗、斷線），由各平台的轉接層判斷。expected.action：ignore、retry、reauthenticate、reason、fields、message；message 為 null 表示顯示該 code 的預設文字。",
+  "_說明": "Connect 錯誤的分派情境表（ADR docs/adr/2026-09-25-api-error-model.md 的 D7）。四個 client 的分類器都以這份表測試，結果必須相同。input.method.idempotency 是 proto 的 idempotency_level（NO_SIDE_EFFECTS、IDEMPOTENT、UNKNOWN），requestId 表示請求帶了 AIP-155 的 request_id。input.error.noResponse 表示沒有收到伺服器的回應（連線失敗、斷線），由各平台的轉接層判斷。expected.action：ignore、retry、reauthenticate、reason、fields、message；message 為 null 表示顯示該 code 的預設文字。",
   "scenarios": [
     {
       "name": "canceled 不處理",
@@ -72,6 +72,21 @@
       "expected": {"action": "reason", "reason": "VERSION_CONFLICT", "message": "banner 已被其他人修改，請對照最新的內容後再送出"}
     },
     {
+      "name": "同一個 request_id 仍在處理中：帶 request_id 的寫入照 RetryInfo 重試",
+      "input": {"method": {"idempotency": "UNKNOWN", "requestId": true}, "error": {"code": "aborted", "errorInfo": {"reason": "REQUEST_IN_PROGRESS", "domain": "hawkr"}, "localizedMessage": "資料已被其他人修改，請重新整理後再試", "retryDelayMs": 1000}},
+      "expected": {"action": "retry", "retryDelayMs": 1000}
+    },
+    {
+      "name": "同一個 request_id 仍在處理中：沒帶 request_id 不重試，走 reason",
+      "input": {"method": {"idempotency": "UNKNOWN", "requestId": false}, "error": {"code": "aborted", "errorInfo": {"reason": "REQUEST_IN_PROGRESS", "domain": "hawkr"}, "localizedMessage": "資料已被其他人修改，請重新整理後再試", "retryDelayMs": 1000}},
+      "expected": {"action": "reason", "reason": "REQUEST_IN_PROGRESS", "message": "資料已被其他人修改，請重新整理後再試"}
+    },
+    {
+      "name": "同一個 request_id 帶了不同內容走 IDEMPOTENCY_KEY_REUSED",
+      "input": {"method": {"idempotency": "UNKNOWN", "requestId": true}, "error": {"code": "invalid_argument", "errorInfo": {"reason": "IDEMPOTENCY_KEY_REUSED", "domain": "hawkr"}, "localizedMessage": "請求的內容不正確"}},
+      "expected": {"action": "reason", "reason": "IDEMPOTENCY_KEY_REUSED", "message": "請求的內容不正確"}
+    },
+    {
       "name": "已經有人建立也是 VERSION_CONFLICT",
       "input": {"method": {"idempotency": "UNKNOWN", "requestId": false}, "error": {"code": "already_exists", "errorInfo": {"reason": "VERSION_CONFLICT", "domain": "hawkr"}, "localizedMessage": "已經有人建立了"}},
       "expected": {"action": "reason", "reason": "VERSION_CONFLICT", "message": "已經有人建立了"}
@@ -90,6 +105,16 @@
       "name": "賣家停權（D10）：permission_denied 加 SELLER_SUSPENDED 是認得的 reason",
       "input": {"method": {"idempotency": "UNKNOWN", "requestId": false}, "error": {"code": "permission_denied", "errorInfo": {"reason": "SELLER_SUSPENDED", "domain": "hawkr"}, "localizedMessage": "您的賣家帳號已停權，無法執行此操作"}},
       "expected": {"action": "reason", "reason": "SELLER_SUSPENDED", "message": "您的賣家帳號已停權，無法執行此操作"}
+    },
+    {
+      "name": "帳號停權（A7-D17）：permission_denied 加 ACCOUNT_SUSPENDED 是認得的 reason",
+      "input": {"method": {"idempotency": "UNKNOWN", "requestId": true}, "error": {"code": "permission_denied", "errorInfo": {"reason": "ACCOUNT_SUSPENDED", "domain": "hawkr"}, "localizedMessage": "帳號已停權，無法執行這個操作"}},
+      "expected": {"action": "reason", "reason": "ACCOUNT_SUSPENDED", "message": "帳號已停權，無法執行這個操作"}
+    },
+    {
+      "name": "帳號已有店家：failed_precondition 加 ACCOUNT_HAS_STORE 是認得的 reason",
+      "input": {"method": {"idempotency": "UNKNOWN", "requestId": false}, "error": {"code": "failed_precondition", "errorInfo": {"reason": "ACCOUNT_HAS_STORE", "domain": "hawkr"}, "localizedMessage": "這個帳號已經有店家"}},
+      "expected": {"action": "reason", "reason": "ACCOUNT_HAS_STORE", "message": "這個帳號已經有店家"}
     },
     {
       "name": "賣家停權的 reason 在別的 domain 不認得，顯示該 code 的預設文字",

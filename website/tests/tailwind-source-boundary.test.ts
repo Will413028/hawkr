@@ -10,8 +10,6 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const GLOBALS = join(ROOT, "styles/globals.css");
 const RUNTIME_ROOTS = ["app", "components", "features", "lib"] as const;
 
-// If automatic repository scanning is accidentally restored, this test file is
-// itself a source candidate and this otherwise-unused color will enter the CSS.
 const TEST_ONLY_SENTINEL = "bg-[#010203]";
 
 let compiledGlobals: Promise<Result> | undefined;
@@ -204,7 +202,7 @@ test("the restricted scan keeps runtime class maps and imported HeroUI apply out
 		[".toggle-button", "position", "relative"],
 		[".color-swatch-picker", "display", "flex"],
 		[".slider", "display", "grid"],
-		[".switch", "display", "inline-flex"],
+		[".switch__content", "display", "inline-flex"],
 	] as const) {
 		const rules = rulesFor(result.root, selector);
 		assert.ok(rules.length > 0, `${selector} HeroUI component CSS is missing`);

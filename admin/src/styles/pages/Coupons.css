@@ -1,0 +1,150 @@
+.coupon-tabs {
+	display: flex;
+	gap: 8px;
+	margin-bottom: 20px;
+	border-bottom: 1px solid var(--admin-border);
+}
+
+.coupon-tabs button {
+	min-height: 44px;
+	padding: 10px 16px;
+	border: 0;
+	border-bottom: 3px solid transparent;
+	background: transparent;
+	color: var(--admin-body);
+	cursor: pointer;
+}
+
+.coupon-tabs button[aria-selected="true"] {
+	border-bottom-color: var(--admin-primary-strong);
+	color: var(--admin-primary-strong);
+	font-weight: 700;
+}
+
+.coupon-filters,
+.coupon-buyer-search {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 12px;
+	margin-bottom: 20px;
+}
+
+.coupon-filters label,
+.coupon-buyer-search label,
+.coupon-form-grid > label,
+.coupon-quota-form > label {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 170px;
+	color: var(--admin-body);
+	font-weight: 600;
+}
+
+.coupon-buyer-search input {
+	width: min(320px, 100%);
+}
+
+.coupon-pagination {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	margin-top: 20px;
+}
+
+.coupon-form-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
+
+.coupon-form-grid .coupon-full-row {
+	grid-column: 1 / -1;
+}
+
+.coupon-form-grid fieldset {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	border: 0;
+	padding: 0;
+}
+
+.coupon-form-grid fieldset label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+}
+
+.coupon-form-grid fieldset input[type="number"] {
+	max-width: 180px;
+}
+
+.coupon-stats-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.coupon-stats-grid div {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 14px;
+	border: 1px solid var(--admin-border);
+	border-radius: var(--admin-radius-control);
+	background: var(--admin-paper);
+}
+
+.coupon-stats-grid strong {
+	font-size: 20px;
+	font-variant-numeric: tabular-nums;
+}
+
+.coupon-detail-actions,
+.coupon-quota-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 12px;
+}
+
+.coupon-quota-form p,
+.coupon-quota-form [role="alert"] {
+	flex-basis: 100%;
+}
+
+.coupon-designated-list {
+	max-height: 240px;
+	margin: 0;
+	padding-inline-start: 24px;
+	overflow: auto;
+	word-break: break-all;
+}
+
+.coupon-page-state {
+	display: grid;
+	justify-items: center;
+	gap: 12px;
+	padding: 36px 16px;
+	color: var(--admin-body);
+}
+
+@media (max-width: 640px) {
+	.coupon-form-grid,
+	.coupon-stats-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.coupon-filters,
+	.coupon-filters label,
+	.coupon-buyer-search,
+	.coupon-buyer-search input {
+		width: 100%;
+	}
+}

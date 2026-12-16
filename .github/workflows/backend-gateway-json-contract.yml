@@ -1,12 +1,5 @@
 name: backend gateway JSON contract
 
-# gateway 的對外 JSON 與契約一致：
-#   Check A：對外 JSON key 還在用帶角色前綴的 account_id 舊名（刻意保留的登記在 baseline）
-#   Check B：OpenAPI 規格（backend/api/openapi/openapi.yaml）宣告的欄位與 handler 實際吐的 key 對不上
-#   路由覆蓋：gin 註冊的路由都在規格裡，規格裡的端點都有路由（gateway/internal/router/openapi_coverage_test.go）
-# 都是棘輪：只准收緊，修好了要更新 baseline 或清單鎖住新低點。
-# 由 backend/.github/workflows/gateway-json-contract.yml 搬來。
-
 on:
   pull_request:
     paths: &gw_paths
@@ -37,17 +30,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - name: 安裝 PyYAML（讀規格）
         run: pip install pyyaml==6.0.2
       - name: Contract check
         run: python3 scripts/gateway-json-contract-check.py --stats
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: always()
         with:
           go-version-file: backend/.go-version

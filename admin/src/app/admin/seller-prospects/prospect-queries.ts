@@ -23,10 +23,6 @@ const listKeys = () => [
 	}),
 ];
 
-/**
- * 站外業者的 Connect 查詢快取。寫入成功後呼叫 `written`：詳情以寫入的回應直接換掉（不重讀），清單頁與兩張統計卡
- * 的清單失效重讀。合併讓輸家退場時另呼叫 `retired`：輸家的詳情查詢失效重讀。
- */
 export function useProspectCache(): {
 	written: (prospect?: Prospect) => void;
 	retired: (id: string) => void;

@@ -1,68 +1,69 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
+import { CustomerType } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
 import { useDrawerMutated } from "@/components/shared/Drawer";
 import Link from "@/components/shared/Link";
+import { ScrollableTableRegion } from "@/components/shared/ScrollableTableRegion";
 import Button from "@/components/ui/Button";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
+import { useCrmStoreId } from "@/lib/hooks/useCrmStoreId";
 import {
 	useCustomerDetail,
 	useInvalidateCustomerDetail,
 } from "@/lib/hooks/useCustomerDetail";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { STATUS_LABEL } from "@/lib/orders/types";
 import {
+	customerTypeClass,
+	customerTypeText,
 	type SellerCustomer,
-	type SellerCustomerType,
 	updateCustomerType,
-} from "@/lib/seller/repo";
+} from "@/lib/seller/crm";
 import { useChatDrawerStore } from "@/lib/state/chat-drawer-store";
 import CustomerTagEditor from "./CustomerTagEditor";
 
-const CLASS_OPTIONS: Array<{
-	value: SellerCustomerType;
-	label: string;
-	loadingLabel: string;
-}> = [
-	{ value: "normal", label: "一般", loadingLabel: "設為一般客戶中…" },
-	{ value: "vip", label: "VIP", loadingLabel: "設為 VIP 客戶中…" },
-	{ value: "blocklist", label: "黑名單", loadingLabel: "加入黑名單中…" },
-];
+const CLASS_OPTIONS: CustomerType[] = [CustomerType.NORMAL, CustomerType.VIP];
 
-/**
- * VIP / 黑名單 / 一般 三態切換 — `PATCH …/customers/{id}` with `customer_type`.
- * Optimistic; rolls back on failure. Mirrors the app's customer classification.
- */
 function CustomerClassControl({
 	buyerId,
 	initial,
 	onChanged,
 }: {
 	buyerId: string | number;
-	initial: SellerCustomerType;
+	initial: CustomerType;
 	onChanged?: () => void;
 }) {
-	const [value, setValue] = React.useState<SellerCustomerType>(initial);
-	const [pendingType, setPendingType] =
-		React.useState<SellerCustomerType | null>(null);
+	const { storeId } = useCrmStoreId();
+	const defaults = useDefaultErrorText();
+	const ut = useUiText();
+	const t = useTranslations("sellerCenter.customers");
+	const [value, setValue] = React.useState<CustomerType>(initial);
+	const [pendingType, setPendingType] = React.useState<CustomerType | null>(
+		null,
+	);
+	const [error, setError] = React.useState<string | null>(null);
 
-	// Keep in sync when the detail load resolves a different class than the
-	// optimistic summary the drawer opened with.
 	React.useEffect(() => {
 		setValue(initial);
 	}, [initial]);
 
-	const pick = async (next: SellerCustomerType) => {
-		if (next === value || pendingType !== null) return;
+	const pick = async (next: CustomerType) => {
+		if (next === value || pendingType !== null || !storeId) return;
 		const prev = value;
 		setValue(next);
 		setPendingType(next);
+		setError(null);
 		try {
-			await updateCustomerType(buyerId, next);
+			await updateCustomerType(storeId, String(buyerId), next);
 			onChanged?.();
-		} catch {
+		} catch (e) {
 			setValue(prev);
+			setError(errorText(e, defaults));
 		} finally {
 			setPendingType(null);
 		}
@@ -73,83 +74,68 @@ function CustomerClassControl({
 			<legend className="visually-hidden">客戶分類</legend>
 			{CLASS_OPTIONS.map((opt) => (
 				<Button
-					key={opt.value}
+					key={opt}
 					type="button"
 					variant="light"
 					color="default"
 					size="sm"
-					className={`seller-customer-detail__class-btn h-auto px-[10px] py-[3px] is-${opt.value}${
-						value === opt.value ? " is-active" : ""
+					className={`seller-customer-detail__class-btn h-auto px-[10px] py-[3px] ${customerTypeClass(opt)}${
+						value === opt ? " is-active" : ""
 					}`}
-					aria-pressed={value === opt.value}
-					onClick={() => void pick(opt.value)}
-					disabled={pendingType !== null}
-					isLoading={pendingType === opt.value}
-					loadingLabel={opt.loadingLabel}
+					aria-pressed={value === opt}
+					onClick={() => void pick(opt)}
+					disabled={pendingType !== null || !storeId}
+					isLoading={pendingType === opt}
+					loadingLabel={t("updatingCategory")}
 				>
-					{opt.label}
+					{customerTypeText(ut, opt)}
 				</Button>
 			))}
+			{error && (
+				<p className="seller-customers__error" role="alert">
+					{error}
+				</p>
+			)}
 		</fieldset>
 	);
 }
 
-/** Format a unix timestamp (seconds or ms) as Taipei wall-clock date-time.
- *  Unit detection lives in `toEpochMs`, so this no longer carries its own copy. */
 function formatOrderTime(ts?: number): string {
 	return formatTaipeiDateTime(ts) || "—";
 }
 
 interface Props {
 	buyerId: string | number;
-	/** List-row data for an instant header before the detail request resolves
-	 * (used when the panel opens inside the customer-list drawer). */
+
 	summary?: SellerCustomer | null;
 }
 
-/**
- * The CRM customer-detail body — profile + classification + tags + stats +
- * purchase history. Rendered both as a full page (wrapped in SellerPageShell)
- * and inside the right-side drawer on the customer list, so a seller can flick
- * between customers without leaving the list.
- */
 export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 	const { data, loading, error } = useCustomerDetail(buyerId);
 	const invalidateDetail = useInvalidateCustomerDetail();
 	const openChat = useChatDrawerStore((state) => state.openChat);
-	// 抽屜模式：即時通知父頁清單同步（分類 / 標籤變更）；全頁模式為 no-op。
 	const { notify } = useDrawerMutated();
 	const detail = data?.detail ?? null;
 	const orders = data?.orders ?? [];
 	const orderTotal = data?.orderTotal ?? 0;
 
-	// After a classification / tag mutation, refetch this customer's detail so a
-	// reopen shows the new state, then notify the host list behind the drawer to
-	// re-sync its rows immediately (#1247: no longer deferred to drawer close).
 	const handleMutate = React.useCallback(() => {
 		void invalidateDetail(buyerId);
 		notify();
 	}, [buyerId, invalidateDetail, notify]);
 
-	// Prefer freshly-loaded detail; fall back to the summary so the drawer header
-	// is populated immediately on open.
 	const name = detail?.name || summary?.name || "客戶";
 	const avatar = detail?.avatar ?? summary?.avatar;
-	const phone = detail?.phone ?? summary?.phone;
 	const totalSpent = Number(detail?.totalSpent ?? summary?.totalSpent ?? 0);
 	const orderCount = detail?.orderCount ?? summary?.orderCount ?? orderTotal;
-	const classType = detail?.customerType ?? summary?.customerType ?? "normal";
+	const classType =
+		detail?.customerType ?? summary?.customerType ?? CustomerType.NORMAL;
 
 	return (
 		<div className="seller-customer-detail__panel">
 			<div className="seller-customer-detail__panel-actions">
 				<Link
 					href={`/seller-center/coupons/new?buyerId=${buyerId}&buyerName=${encodeURIComponent(name)}`}
-					// `.seller-orders__action` 自帶 `--hkui-primary` 實心底＋
-					// `--hkui-primary-foreground` 白字（0-1-0）；dark 的
-					// `body a:not([data-hkui-button])`（0-2-2）會把白字換成 `--color-ink-200`。
-					// 旁邊那顆同款的「傳訊息」是 `<button>`，不受影響 ⇒ 少了這個標記
-					// 就會變成同一排兩顆鈕字色不同。
 					data-hkui-button=""
 					className="seller-orders__action seller-customer-detail__action-primary"
 				>
@@ -189,11 +175,6 @@ export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 							onChanged={handleMutate}
 						/>
 					</div>
-					<div className="seller-customer-detail__meta">
-						{phone && <span>{phone}</span>}
-						{detail?.email && <span>{detail.email}</span>}
-						{detail?.address && <span>{detail.address}</span>}
-					</div>
 					<CustomerTagEditor
 						buyerId={buyerId}
 						initialTags={detail?.tags ?? summary?.tags}
@@ -222,13 +203,6 @@ export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 					<strong>NT$ {Math.round(totalSpent).toLocaleString()}</strong>
 					<small>累計消費</small>
 				</div>
-				<div className="seller-inventory__stat">
-					<span className="seller-inventory__stat-icon is-secondary">
-						<AppIcon name="ticket" />
-					</span>
-					<strong>{(detail?.couponCount ?? 0).toLocaleString()}</strong>
-					<small>持有優惠券</small>
-				</div>
 			</section>
 
 			<div className="seller-card seller-customers__card">
@@ -236,7 +210,7 @@ export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 					<h2>購買紀錄</h2>
 					<span>{orderTotal.toLocaleString()} 筆</span>
 				</div>
-				<div className="seller-orders__table-wrap">
+				<ScrollableTableRegion label="購買紀錄表格">
 					<table className="seller-customers__table seller-customers__table--mini">
 						<thead>
 							<tr>
@@ -251,6 +225,12 @@ export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 								<tr>
 									<td colSpan={4} className="seller-orders__empty">
 										載入中…
+									</td>
+								</tr>
+							) : error && data === null ? (
+								<tr>
+									<td colSpan={4} className="seller-orders__empty">
+										{error}
 									</td>
 								</tr>
 							) : orders.length === 0 ? (
@@ -284,7 +264,7 @@ export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 							)}
 						</tbody>
 					</table>
-				</div>
+				</ScrollableTableRegion>
 			</div>
 		</div>
 	);

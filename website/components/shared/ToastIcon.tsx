@@ -29,7 +29,6 @@ const TOAST_ICON_NAMES: Record<ToastIconKind, AppIconName> = {
 	system: "notification",
 };
 
-/** Glyph for the Hawkr toast system; colour comes from `currentColor` so semantic toast colours and dark mode stay token-driven. */
 export default function ToastIcon({
 	kind,
 	size = 20,

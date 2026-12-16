@@ -6,19 +6,18 @@ import { useState } from "react";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
+import { measureActorText } from "@/lib/measure-actor";
 import { GovernanceNoticeBanner } from "./GovernanceNotice";
 import { measureBasisText } from "./measure";
 import { END_HINT_TEXT } from "./store-detail";
 
 interface EndMeasureDialogProps {
-	/** 要結束的措施（生效中、`can_end` 為真的那一筆）；結束帶它的 etag。 */
 	measure: Measure;
 	onClose: () => void;
-	/** 送出結束；reject 時對話框留在原地並就地顯示原因。 */
+
 	onConfirm: () => Promise<void>;
 }
 
-/** 結束措施的確認框（只有風險依據的停權能結束）。版面沿用商家詳情既有的 modal 寫法。 */
 export default function EndMeasureDialog({
 	measure,
 	onClose,
@@ -71,7 +70,7 @@ export default function EndMeasureDialog({
 				<div>依據：{measureBasisText(measure)}</div>
 				<div>給賣家的理由：{measure.statement || "-"}</div>
 				<div>建立時間：{createdAt}</div>
-				<div>操作者 ID：{measure.createdByAdminId || "-"}</div>
+				<div>{measureActorText(measure.creator)}</div>
 			</div>
 			<p className="suspension-lift-hint">{END_HINT_TEXT}</p>
 			<GovernanceNoticeBanner

@@ -1,0 +1,97 @@
+//go:build integration
+
+package crm_test
+
+import (
+	"context"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+)
+
+func (f *fixture) lockWaiters() int64 {
+	f.t.Helper()
+	return f.scalar("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+}
+
+func TestTagWriteInFlightAcrossStoreRetirementLeavesNothing(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+
+	blocker, err := f.db.Pool().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer blocker.Rollback(ctx) //nolint:errcheck
+	if _, err := blocker.Exec(ctx, "INSERT INTO crm.tags (id, store_id, name, created_at, updated_at) VALUES ($1, $2, '卡住', $3, $3)", uuid.New(), f.storeB, epoch); err != nil {
+		t.Fatal(err)
+	}
+
+	written := make(chan error, 1)
+	go func() {
+		_, err := f.m.CreateTag(ctx, f.storeB, "卡住")
+		written <- err
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	waitUntil := func(what string, ok func() bool) {
+		for !ok() {
+			select {
+			case err := <-written:
+				t.Fatalf("%s：寫入已提前結束（%v）", what, err)
+			default:
+			}
+			if time.Now().After(deadline) {
+				t.Fatal(what)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	waitUntil("寫入沒有卡在標籤的唯一鍵上", func() bool { return f.lockWaiters() >= 1 })
+
+	retired := make(chan error, 1)
+	go func() { retired <- f.retireStoreErr(f.storeB) }()
+	erased := false
+	erase := func() {
+		if err := f.m.ErasePartyData(ctx, "STORE", f.storeB); err != nil {
+			t.Error(err)
+		}
+		erased = true
+	}
+	for !erased {
+		select {
+		case err := <-retired:
+			if err != nil {
+				t.Fatal(err)
+			}
+			erase()
+			retired <- nil
+		default:
+			if f.lockWaiters() >= 2 {
+				goto release
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("退場既沒有提交也沒有等在守門鎖上")
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+release:
+	if err := blocker.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-written; err != nil && apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("寫入：%v", err)
+	}
+	if err := <-retired; err != nil {
+		t.Fatal(err)
+	}
+	if !erased {
+		erase()
+	}
+	if n := f.scalar("SELECT count(*) FROM crm.tags WHERE store_id = $1", f.storeB); n != 0 {
+		t.Fatalf("店家退場並抹除之後還留下 %d 個標籤", n)
+	}
+}

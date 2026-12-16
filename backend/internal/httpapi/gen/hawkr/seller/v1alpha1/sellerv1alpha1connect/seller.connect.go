@@ -3,7 +3,7 @@
 // Source: hawkr/seller/v1alpha1/seller.proto
 
 // seller 模組給前台的 API：賣家自己的店家（申請開店、店家資料、logo 與封面、新手引導、關店）、店家的粉絲、
-// 身分認證（KYC）與 PayUni 子商店、統一編號的登記資料查詢，以及措施與申覆（SellerAppService）；任何人都能讀的店面與
+// 身分認證（KYC）、統一編號的登記資料查詢，以及措施與申覆（SellerAppService）；任何人都能讀的店面與
 // 店家卡片，以及商品瀏覽的訪客打點（SellerPublicService）。後台的 API 在 hawkr.admin.seller.v1alpha1。
 //
 // ID 是不透明的字串；過渡期店家的 ID 是十進位整數字串，client 不解析、不轉數字
@@ -51,12 +51,24 @@ const (
 	// SellerAppServiceGetMyStoreProcedure is the fully-qualified name of the SellerAppService's
 	// GetMyStore RPC.
 	SellerAppServiceGetMyStoreProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyStore"
+	// SellerAppServiceGetMyOnboardingProcedure is the fully-qualified name of the SellerAppService's
+	// GetMyOnboarding RPC.
+	SellerAppServiceGetMyOnboardingProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyOnboarding"
+	// SellerAppServiceRefreshMyPaymentAccountProcedure is the fully-qualified name of the
+	// SellerAppService's RefreshMyPaymentAccount RPC.
+	SellerAppServiceRefreshMyPaymentAccountProcedure = "/hawkr.seller.v1alpha1.SellerAppService/RefreshMyPaymentAccount"
 	// SellerAppServiceUpdateMyStoreProcedure is the fully-qualified name of the SellerAppService's
 	// UpdateMyStore RPC.
 	SellerAppServiceUpdateMyStoreProcedure = "/hawkr.seller.v1alpha1.SellerAppService/UpdateMyStore"
 	// SellerAppServiceCompleteMyStoreOnboardingProcedure is the fully-qualified name of the
 	// SellerAppService's CompleteMyStoreOnboarding RPC.
 	SellerAppServiceCompleteMyStoreOnboardingProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CompleteMyStoreOnboarding"
+	// SellerAppServiceGetMyShippingFeeProcedure is the fully-qualified name of the SellerAppService's
+	// GetMyShippingFee RPC.
+	SellerAppServiceGetMyShippingFeeProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyShippingFee"
+	// SellerAppServiceSaveMyShippingFeeProcedure is the fully-qualified name of the SellerAppService's
+	// SaveMyShippingFee RPC.
+	SellerAppServiceSaveMyShippingFeeProcedure = "/hawkr.seller.v1alpha1.SellerAppService/SaveMyShippingFee"
 	// SellerAppServiceListMyFollowersProcedure is the fully-qualified name of the SellerAppService's
 	// ListMyFollowers RPC.
 	SellerAppServiceListMyFollowersProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyFollowers"
@@ -78,6 +90,18 @@ const (
 	// SellerAppServiceCancelKYCProcedure is the fully-qualified name of the SellerAppService's
 	// CancelKYC RPC.
 	SellerAppServiceCancelKYCProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CancelKYC"
+	// SellerAppServiceGetMyPaymentAccountProcedure is the fully-qualified name of the
+	// SellerAppService's GetMyPaymentAccount RPC.
+	SellerAppServiceGetMyPaymentAccountProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyPaymentAccount"
+	// SellerAppServiceListMyEarningsProcedure is the fully-qualified name of the SellerAppService's
+	// ListMyEarnings RPC.
+	SellerAppServiceListMyEarningsProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyEarnings"
+	// SellerAppServiceGetMyOrderEarningsProcedure is the fully-qualified name of the SellerAppService's
+	// GetMyOrderEarnings RPC.
+	SellerAppServiceGetMyOrderEarningsProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyOrderEarnings"
+	// SellerAppServiceCreatePaymentOnboardingSessionProcedure is the fully-qualified name of the
+	// SellerAppService's CreatePaymentOnboardingSession RPC.
+	SellerAppServiceCreatePaymentOnboardingSessionProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CreatePaymentOnboardingSession"
 	// SellerAppServiceLookupBusinessRegistrationProcedure is the fully-qualified name of the
 	// SellerAppService's LookupBusinessRegistration RPC.
 	SellerAppServiceLookupBusinessRegistrationProcedure = "/hawkr.seller.v1alpha1.SellerAppService/LookupBusinessRegistration"
@@ -93,6 +117,24 @@ const (
 	// SellerAppServiceRequestRemediationProcedure is the fully-qualified name of the SellerAppService's
 	// RequestRemediation RPC.
 	SellerAppServiceRequestRemediationProcedure = "/hawkr.seller.v1alpha1.SellerAppService/RequestRemediation"
+	// SellerAppServiceListMyInquiriesProcedure is the fully-qualified name of the SellerAppService's
+	// ListMyInquiries RPC.
+	SellerAppServiceListMyInquiriesProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyInquiries"
+	// SellerAppServiceGetMyInquiryProcedure is the fully-qualified name of the SellerAppService's
+	// GetMyInquiry RPC.
+	SellerAppServiceGetMyInquiryProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyInquiry"
+	// SellerAppServiceReplyToInquiryProcedure is the fully-qualified name of the SellerAppService's
+	// ReplyToInquiry RPC.
+	SellerAppServiceReplyToInquiryProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ReplyToInquiry"
+	// SellerAppServiceBlockBuyerProcedure is the fully-qualified name of the SellerAppService's
+	// BlockBuyer RPC.
+	SellerAppServiceBlockBuyerProcedure = "/hawkr.seller.v1alpha1.SellerAppService/BlockBuyer"
+	// SellerAppServiceUnblockBuyerProcedure is the fully-qualified name of the SellerAppService's
+	// UnblockBuyer RPC.
+	SellerAppServiceUnblockBuyerProcedure = "/hawkr.seller.v1alpha1.SellerAppService/UnblockBuyer"
+	// SellerAppServiceListBlockedBuyersProcedure is the fully-qualified name of the SellerAppService's
+	// ListBlockedBuyers RPC.
+	SellerAppServiceListBlockedBuyersProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListBlockedBuyers"
 	// SellerPublicServiceGetStoreProcedure is the fully-qualified name of the SellerPublicService's
 	// GetStore RPC.
 	SellerPublicServiceGetStoreProcedure = "/hawkr.seller.v1alpha1.SellerPublicService/GetStore"
@@ -123,12 +165,34 @@ type SellerAppServiceClient interface {
 	GetMyStoreOpening(context.Context, *connect.Request[v1alpha1.GetMyStoreOpeningRequest]) (*connect.Response[v1alpha1.GetMyStoreOpeningResponse], error)
 	// GetMyStore 回傳呼叫者的店家，連同停權與每個能力的狀態（含缺的條件）。停權與等待刪除的店家照樣回傳。
 	GetMyStore(context.Context, *connect.Request[v1alpha1.GetMyStoreRequest]) (*connect.Response[v1alpha1.GetMyStoreResponse], error)
+	// GetMyOnboarding 回傳呼叫者店家的開通任務：依序的必要任務（商店資料、平台審核、收款帳戶、運費設定）與開通閘門 complete。運費設定不影響閘門。任務的狀態、下一步與文字
+	// 都由伺服器推導（client 只呈現，不組合 GetMyKYC、GetMyPaymentAccount、GetMyStore 推導）。平台審核、收款帳戶與運費設定各自讀取自己的來源：單一來源讀不到
+	// 只讓該項是 UNKNOWN，方法本身不因此失敗。只讀本地的狀態，不呼叫金流商；要最新的收款帳戶狀態先呼叫 RefreshMyPaymentAccount 再讀。
+	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀（client 以 GetMyStore 的停權狀態導向公告頁），已關閉的店家回 not_found。
+	GetMyOnboarding(context.Context, *connect.Request[v1alpha1.GetMyOnboardingRequest]) (*connect.Response[v1alpha1.GetMyOnboardingResponse], error)
+	// RefreshMyPaymentAccount 同步向金流商重讀呼叫者店家的收款帳戶並更新快取（之後讀 GetMyOnboarding）。client 自動呼叫：進入認證頁、從金流商的開通頁面回來、App 回到前景時，賣家沒有手動重新整理的按鈕。
+	// 同一帳戶上次讀取在 10 秒內就不呼叫金流商：快取已經涵蓋那次讀取就直接成功；那次讀取失敗或還在進行中就回 resource_exhausted，
+	// 帶 google.rpc.RetryInfo（窗的剩餘時間，至少 1 秒），client 照它重試，不會把失敗當成成功。還沒有外部帳戶時什麼都不做、回成功；
+	// 沒有設定收款開通回 failed_precondition。金流商暫時讀不到回 unavailable（client 可以重試）；金流商沒有這個帳戶回 failed_precondition。
+	// 需要賣家能力 CAP_STOREFRONT_WRITE（會呼叫金流商，是店面設定的一部分）：停權與等待刪除的店家回 permission_denied（SELLER_SUSPENDED）與 failed_precondition。
+	// 重複呼叫與一次的結果相同，所以是 IDEMPOTENT，可以自動重試。
+	RefreshMyPaymentAccount(context.Context, *connect.Request[v1alpha1.RefreshMyPaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshMyPaymentAccountResponse], error)
 	// UpdateMyStore 修改店家資料的欄位（update_mask），含 logo 與封面（logo_staged_token、
 	// cover_staged_token）。換圖與文字欄位在同一個版本條件下一起寫入，任何一項失敗都不會寫入；沒有任何欄位改變時
 	// 不寫入，etag 不變。
 	UpdateMyStore(context.Context, *connect.Request[v1alpha1.UpdateMyStoreRequest]) (*connect.Response[v1alpha1.UpdateMyStoreResponse], error)
 	// CompleteMyStoreOnboarding 標記新手引導完成；已經完成時不改變任何東西（etag 仍要相符）。
 	CompleteMyStoreOnboarding(context.Context, *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error)
+	// GetMyShippingFee 回傳呼叫者店家的運費設定；還沒設定時回 not_found。
+	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+	GetMyShippingFee(context.Context, *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error)
+	// SaveMyShippingFee 建立或覆寫呼叫者店家的運費設定。設定是店家的單例資源（沒有 Create，也沒有 ID）：店家還沒有設定時，
+	// 不帶 etag 的呼叫建立它；已經有設定時 etag 必填，沒帶 etag 回 already_exists、與目前的版本不符回 aborted，兩者的
+	// ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：保留輸入、顯示最新版本）。設定只有三個欄位且互相搭配（門檻
+	// 要大於 0 才有意義），所以整組覆寫、沒有 update_mask；內容與目前相同時不寫入，etag 不變。任何一欄不合法都不會寫入，
+	// 欄位錯誤逐欄位列在 BadRequest。不帶配送方式：出貨只有賣家自寄。
+	// 需要賣家能力 CAP_STOREFRONT_WRITE：停權與等待刪除的店家不能寫入。
+	SaveMyShippingFee(context.Context, *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error)
 	// ListMyFollowers 列出追蹤呼叫者店家的買家，新到舊。
 	ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error)
 	// GetMyDashboard 回傳呼叫者店家的首頁儀表板：最近 7 個完整的台北日曆日（不含今天）與前一個 7 日的銷售、粉絲、商品
@@ -144,22 +208,39 @@ type SellerAppServiceClient interface {
 	// 店家還沒有申請時，不帶 etag 的呼叫建立它（subject 必須設定其中一支）；已經有申請時 etag 必填，沒帶 etag 回
 	// already_exists、與目前的版本不符回 aborted，兩者的 ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：
 	// 保留輸入、顯示最新版本）。被退回的申請在這裡回到草稿重新編輯。全部欄位先驗證才寫入，任何一欄不合法都不會寫入。
-	// 送出（SubmitKYC）才檢查必填欄位與證件是否齊全。流程狀態 can_resubmit 為 false 時回 failed_precondition，訊息是
-	// KYCFlow.resubmit_unavailabilities 的第一句。
+	// 送出（SubmitKYC）才檢查必填欄位與證件是否齊全。只有草稿與被退回的申請能儲存；審核中與已核准的回 failed_precondition。
 	SaveKYCDraft(context.Context, *connect.Request[v1alpha1.SaveKYCDraftRequest]) (*connect.Response[v1alpha1.SaveKYCDraftResponse], error)
-	// GetMyKYC 回傳呼叫者店家目前的 KYC 申請（身分證號與銀行帳號只有遮蔽後的值）與流程狀態。還沒有申請（或申請已取消）
+	// GetMyKYC 回傳呼叫者店家目前的 KYC 申請。還沒有申請（或申請已取消）
 	// 時回 not_found。
 	GetMyKYC(context.Context, *connect.Request[v1alpha1.GetMyKYCRequest]) (*connect.Response[v1alpha1.GetMyKYCResponse], error)
-	// SubmitKYC 送出申請給管理員審核。草稿，以及流程狀態 can_resubmit 為 true 的申請（被退回的、PayUni 拒絕或綁定失敗而且賣家能自己修正的）都能直接送出，
-	// 不必先儲存；can_resubmit 為 false 的狀態回 failed_precondition，訊息是 KYCFlow.resubmit_unavailabilities 的第一句。必填欄位與證件齊全、身分沒有命中別的帳號生效中的處分。缺少的欄位回
-	// invalid_argument，BadRequest 的每個 field 是 KYCApplication 的欄位路徑（real_name、id_card_front、business.tax_id……，與 KYCField 一對一）。申請本身齊全之後，
-	// PayUni 綁定需要的店家資料（地址、聯絡人姓名與手機、客服電子信箱）還有缺漏時回 failed_precondition（店家的狀態不在請求裡），
-	// client 讀 GetMyKYC 的 missing_store_fields 取得缺哪些，以 UpdateMyStore 補齊。 身分比對沒有通過時回
+	// SubmitKYC 送出申請給管理員審核。草稿與被退回的申請都能直接送出，
+	// 不必先儲存；審核中與已核准的申請回 failed_precondition。必填欄位與證件齊全、身分沒有命中別的帳號生效中的處分。缺少的欄位回
+	// invalid_argument，BadRequest 的每個 field 是 KYCApplication 的欄位路徑（business.tax_id、business.company_documents……，與 KYCField 一對一）。申請本身齊全之後，
+	// 店家的必填資料（地址、客服電子信箱）還有缺漏時回 failed_precondition（店家的狀態不在請求裡），
+	// client 讀 GetMyKYC 的 missing_store_fields 取得缺哪些，以 UpdateMyStore 補齊。帳號沒有聯絡信箱（IdentityAppService.GetContactEmail 沒有回信箱）時回
+	// failed_precondition 與 ErrorReason CONTACT_EMAIL_REQUIRED，client 引導在 IdentityAppService.SetContactEmail 填一個再重送。 身分比對沒有通過時回
 	// failed_precondition，訊息固定，不透露是哪個欄位或哪個帳號。每個帳號每小時最多送出 5 次，超過回
 	// resource_exhausted（帶 RetryInfo）。
 	SubmitKYC(context.Context, *connect.Request[v1alpha1.SubmitKYCRequest]) (*connect.Response[v1alpha1.SubmitKYCResponse], error)
 	// CancelKYC 取消草稿或審核中的申請；取消之後可以重新建立。
 	CancelKYC(context.Context, *connect.Request[v1alpha1.CancelKYCRequest]) (*connect.Response[v1alpha1.CancelKYCResponse], error)
+	// GetMyPaymentAccount 回傳呼叫者店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
+	// 店家還沒有收款帳戶（平台審核還沒核准，或沒有設定收款開通）時回 not_found。
+	GetMyPaymentAccount(context.Context, *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error)
+	// ListMyEarnings 列出呼叫者店家的入帳帳本，新到舊：平台轉給店家的款項（TRANSFER）、退款時收回的款項（REVERSAL，負數）與補差額（TOP_UP）。
+	// 一列對應一張訂單的一次轉入、收回或補差額，不含付款、退款本身與撥款到銀行（撥款由金流商處理，不在帳本內）。order_no 篩單一訂單
+	// （別家店的訂單編號沒有列，回空清單）；from_time（含）與 to_time（不含）篩列的記錄時間，任何一個不設就是不限。from_time 不早於 to_time 回 invalid_argument。
+	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+	ListMyEarnings(context.Context, *connect.Request[v1alpha1.ListMyEarningsRequest]) (*connect.Response[v1alpha1.ListMyEarningsResponse], error)
+	// GetMyOrderEarnings 回傳呼叫者店家一張訂單的入帳列（新到舊，一張訂單的列數很少，不分頁）與已完成列的淨額，給訂單詳情頁。
+	// 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何列時回空清單與淨額 0。
+	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+	GetMyOrderEarnings(context.Context, *connect.Request[v1alpha1.GetMyOrderEarningsRequest]) (*connect.Response[v1alpha1.GetMyOrderEarningsResponse], error)
+	// CreatePaymentOnboardingSession 為呼叫者店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
+	// 短效連結，賣家開瀏覽器完成後回到 destination 與請求語系（Accept-Language）決定的頁面；連結過期時回到同一目的地的重新取得入口），或內嵌元件
+	// （embedded，初始化元件用的憑證）。只有帳戶的收款方式是平台收件、金流商支援、而且 embedded_runtimes 含對應的執行環境時才回內嵌，其餘一律回託管連結。
+	// 外部帳戶還沒有建立（狀態是 NOT_CREATED）、帳戶已被停用（DISABLED）或沒有設定收款開通時回 failed_precondition。每次呼叫都產生新的 session，不冪等。
+	CreatePaymentOnboardingSession(context.Context, *connect.Request[v1alpha1.CreatePaymentOnboardingSessionRequest]) (*connect.Response[v1alpha1.CreatePaymentOnboardingSessionResponse], error)
 	// LookupBusinessRegistration 以統一編號查經濟部商業司的公開登記資料，給 KYC 表單帶入公司資料。查無這個統編不是錯誤：
 	// 回應沒有 registration；資料來源暫時無法使用回 unavailable，畫面退回手動填寫。每個帳號每分鐘最多查 10 次，超過回
 	// resource_exhausted（帶 RetryInfo）。
@@ -182,6 +263,24 @@ type SellerAppServiceClient interface {
 	// （VERSION_CONFLICT）；提出請求不改變 etag，所以請求已經生效後再送一次（包含重送同一個請求）回 failed_precondition，不寫入。
 	// 措施不是生效中、不是 RISK 依據、在冷卻期內、已有待處理的請求，或已撤銷時回 failed_precondition。不要求賣家角色。
 	RequestRemediation(context.Context, *connect.Request[v1alpha1.RequestRemediationRequest]) (*connect.Response[v1alpha1.RequestRemediationResponse], error)
+	// ListMyInquiries 列出平台對呼叫者帳號所有店家發的詢問（案件上的提供紀錄或請說明），新到舊，含等回覆、已回覆（含管理員記下的系統外回覆）與已撤回（唯讀）。
+	// 以帳號為範圍，不要求賣家角色或店家營運中：店家關閉後詢問開放中仍可回覆。state 篩選此刻的狀態；UNSPECIFIED 不篩。pending_reply_count 是帳號待回覆
+	// （OPEN，逾期仍算）的總數，不受篩選與分頁影響，給導覽列徽章用（要只取數字時 page_size 取 1）。詢問只帶管理員轉述的說明，不含通報原文、佐證與檢舉人。
+	ListMyInquiries(context.Context, *connect.Request[v1alpha1.ListMyInquiriesRequest]) (*connect.Response[v1alpha1.ListMyInquiriesResponse], error)
+	// GetMyInquiry 回傳呼叫者帳號的一筆詢問。不屬於這個帳號的詢問與不存在的詢問都回 not_found。
+	GetMyInquiry(context.Context, *connect.Request[v1alpha1.GetMyInquiryRequest]) (*connect.Response[v1alpha1.GetMyInquiryResponse], error)
+	// ReplyToInquiry 回覆自己店家的詢問（內容加最多 5 份附件），回覆之後詢問結束；一則詢問一次回覆，要補資料由平台另發詢問。已回覆（含管理員記下的）與
+	// 已撤回回 failed_precondition，重送同一個請求也一樣（不寫入）。逾期後仍可回覆，直到撤回或案件結案。不屬於這個帳號的詢問回 not_found。
+	// 附件是機敏檔（先以機敏上傳取得 staged token），回覆之後賣家不讀回已上傳的附件，只看得到數量。不要求賣家角色。
+	ReplyToInquiry(context.Context, *connect.Request[v1alpha1.ReplyToInquiryRequest]) (*connect.Response[v1alpha1.ReplyToInquiryResponse], error)
+	// BlockBuyer 以呼叫者店家的身分封鎖一位買家：該買家不能在這家店留言、討論區發言與按讚，仍看得到店家的公開內容。買家以留言或討論區留言的
+	// 參照指定，參照要在呼叫者店家的內容裡讀得到，否則回 not_found；作者不是買家（是店家）回 invalid_argument；作者是店主本人的買家身分回
+	// invalid_argument。已經封鎖時也成功，changed 為 false。賣家能力 CAP_CONTENT_CONTRACT（封鎖是保護動作，停權時仍可做）。
+	BlockBuyer(context.Context, *connect.Request[v1alpha1.BlockBuyerRequest]) (*connect.Response[v1alpha1.BlockBuyerResponse], error)
+	// UnblockBuyer 解除呼叫者店家對買家的封鎖；沒有封鎖時也成功，changed 為 false。賣家能力 CAP_CONTENT_CONTRACT。
+	UnblockBuyer(context.Context, *connect.Request[v1alpha1.UnblockBuyerRequest]) (*connect.Response[v1alpha1.UnblockBuyerResponse], error)
+	// ListBlockedBuyers 列出呼叫者店家封鎖的買家，新到舊。賣家能力 CAP_CONTENT_CONTRACT。
+	ListBlockedBuyers(context.Context, *connect.Request[v1alpha1.ListBlockedBuyersRequest]) (*connect.Response[v1alpha1.ListBlockedBuyersResponse], error)
 }
 
 // NewSellerAppServiceClient constructs a client for the hawkr.seller.v1alpha1.SellerAppService
@@ -215,6 +314,20 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getMyOnboarding: connect.NewClient[v1alpha1.GetMyOnboardingRequest, v1alpha1.GetMyOnboardingResponse](
+			httpClient,
+			baseURL+SellerAppServiceGetMyOnboardingProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyOnboarding")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		refreshMyPaymentAccount: connect.NewClient[v1alpha1.RefreshMyPaymentAccountRequest, v1alpha1.RefreshMyPaymentAccountResponse](
+			httpClient,
+			baseURL+SellerAppServiceRefreshMyPaymentAccountProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("RefreshMyPaymentAccount")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 		updateMyStore: connect.NewClient[v1alpha1.UpdateMyStoreRequest, v1alpha1.UpdateMyStoreResponse](
 			httpClient,
 			baseURL+SellerAppServiceUpdateMyStoreProcedure,
@@ -226,6 +339,19 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			baseURL+SellerAppServiceCompleteMyStoreOnboardingProcedure,
 			connect.WithSchema(sellerAppServiceMethods.ByName("CompleteMyStoreOnboarding")),
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		getMyShippingFee: connect.NewClient[v1alpha1.GetMyShippingFeeRequest, v1alpha1.GetMyShippingFeeResponse](
+			httpClient,
+			baseURL+SellerAppServiceGetMyShippingFeeProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyShippingFee")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		saveMyShippingFee: connect.NewClient[v1alpha1.SaveMyShippingFeeRequest, v1alpha1.SaveMyShippingFeeResponse](
+			httpClient,
+			baseURL+SellerAppServiceSaveMyShippingFeeProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("SaveMyShippingFee")),
 			connect.WithClientOptions(opts...),
 		),
 		listMyFollowers: connect.NewClient[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse](
@@ -273,6 +399,33 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(sellerAppServiceMethods.ByName("CancelKYC")),
 			connect.WithClientOptions(opts...),
 		),
+		getMyPaymentAccount: connect.NewClient[v1alpha1.GetMyPaymentAccountRequest, v1alpha1.GetMyPaymentAccountResponse](
+			httpClient,
+			baseURL+SellerAppServiceGetMyPaymentAccountProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyPaymentAccount")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listMyEarnings: connect.NewClient[v1alpha1.ListMyEarningsRequest, v1alpha1.ListMyEarningsResponse](
+			httpClient,
+			baseURL+SellerAppServiceListMyEarningsProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("ListMyEarnings")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getMyOrderEarnings: connect.NewClient[v1alpha1.GetMyOrderEarningsRequest, v1alpha1.GetMyOrderEarningsResponse](
+			httpClient,
+			baseURL+SellerAppServiceGetMyOrderEarningsProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyOrderEarnings")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		createPaymentOnboardingSession: connect.NewClient[v1alpha1.CreatePaymentOnboardingSessionRequest, v1alpha1.CreatePaymentOnboardingSessionResponse](
+			httpClient,
+			baseURL+SellerAppServiceCreatePaymentOnboardingSessionProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("CreatePaymentOnboardingSession")),
+			connect.WithClientOptions(opts...),
+		),
 		lookupBusinessRegistration: connect.NewClient[v1alpha1.LookupBusinessRegistrationRequest, v1alpha1.LookupBusinessRegistrationResponse](
 			httpClient,
 			baseURL+SellerAppServiceLookupBusinessRegistrationProcedure,
@@ -305,28 +458,83 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(sellerAppServiceMethods.ByName("RequestRemediation")),
 			connect.WithClientOptions(opts...),
 		),
+		listMyInquiries: connect.NewClient[v1alpha1.ListMyInquiriesRequest, v1alpha1.ListMyInquiriesResponse](
+			httpClient,
+			baseURL+SellerAppServiceListMyInquiriesProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("ListMyInquiries")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getMyInquiry: connect.NewClient[v1alpha1.GetMyInquiryRequest, v1alpha1.GetMyInquiryResponse](
+			httpClient,
+			baseURL+SellerAppServiceGetMyInquiryProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyInquiry")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		replyToInquiry: connect.NewClient[v1alpha1.ReplyToInquiryRequest, v1alpha1.ReplyToInquiryResponse](
+			httpClient,
+			baseURL+SellerAppServiceReplyToInquiryProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("ReplyToInquiry")),
+			connect.WithClientOptions(opts...),
+		),
+		blockBuyer: connect.NewClient[v1alpha1.BlockBuyerRequest, v1alpha1.BlockBuyerResponse](
+			httpClient,
+			baseURL+SellerAppServiceBlockBuyerProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("BlockBuyer")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		unblockBuyer: connect.NewClient[v1alpha1.UnblockBuyerRequest, v1alpha1.UnblockBuyerResponse](
+			httpClient,
+			baseURL+SellerAppServiceUnblockBuyerProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("UnblockBuyer")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		listBlockedBuyers: connect.NewClient[v1alpha1.ListBlockedBuyersRequest, v1alpha1.ListBlockedBuyersResponse](
+			httpClient,
+			baseURL+SellerAppServiceListBlockedBuyersProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("ListBlockedBuyers")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // sellerAppServiceClient implements SellerAppServiceClient.
 type sellerAppServiceClient struct {
-	applyStore                 *connect.Client[v1alpha1.ApplyStoreRequest, v1alpha1.ApplyStoreResponse]
-	getMyStoreOpening          *connect.Client[v1alpha1.GetMyStoreOpeningRequest, v1alpha1.GetMyStoreOpeningResponse]
-	getMyStore                 *connect.Client[v1alpha1.GetMyStoreRequest, v1alpha1.GetMyStoreResponse]
-	updateMyStore              *connect.Client[v1alpha1.UpdateMyStoreRequest, v1alpha1.UpdateMyStoreResponse]
-	completeMyStoreOnboarding  *connect.Client[v1alpha1.CompleteMyStoreOnboardingRequest, v1alpha1.CompleteMyStoreOnboardingResponse]
-	listMyFollowers            *connect.Client[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse]
-	getMyDashboard             *connect.Client[v1alpha1.GetMyDashboardRequest, v1alpha1.GetMyDashboardResponse]
-	closeMyStore               *connect.Client[v1alpha1.CloseMyStoreRequest, v1alpha1.CloseMyStoreResponse]
-	saveKYCDraft               *connect.Client[v1alpha1.SaveKYCDraftRequest, v1alpha1.SaveKYCDraftResponse]
-	getMyKYC                   *connect.Client[v1alpha1.GetMyKYCRequest, v1alpha1.GetMyKYCResponse]
-	submitKYC                  *connect.Client[v1alpha1.SubmitKYCRequest, v1alpha1.SubmitKYCResponse]
-	cancelKYC                  *connect.Client[v1alpha1.CancelKYCRequest, v1alpha1.CancelKYCResponse]
-	lookupBusinessRegistration *connect.Client[v1alpha1.LookupBusinessRegistrationRequest, v1alpha1.LookupBusinessRegistrationResponse]
-	listMyMeasures             *connect.Client[v1alpha1.ListMyMeasuresRequest, v1alpha1.ListMyMeasuresResponse]
-	getMyMeasure               *connect.Client[v1alpha1.GetMyMeasureRequest, v1alpha1.GetMyMeasureResponse]
-	submitAppeal               *connect.Client[v1alpha1.SubmitAppealRequest, v1alpha1.SubmitAppealResponse]
-	requestRemediation         *connect.Client[v1alpha1.RequestRemediationRequest, v1alpha1.RequestRemediationResponse]
+	applyStore                     *connect.Client[v1alpha1.ApplyStoreRequest, v1alpha1.ApplyStoreResponse]
+	getMyStoreOpening              *connect.Client[v1alpha1.GetMyStoreOpeningRequest, v1alpha1.GetMyStoreOpeningResponse]
+	getMyStore                     *connect.Client[v1alpha1.GetMyStoreRequest, v1alpha1.GetMyStoreResponse]
+	getMyOnboarding                *connect.Client[v1alpha1.GetMyOnboardingRequest, v1alpha1.GetMyOnboardingResponse]
+	refreshMyPaymentAccount        *connect.Client[v1alpha1.RefreshMyPaymentAccountRequest, v1alpha1.RefreshMyPaymentAccountResponse]
+	updateMyStore                  *connect.Client[v1alpha1.UpdateMyStoreRequest, v1alpha1.UpdateMyStoreResponse]
+	completeMyStoreOnboarding      *connect.Client[v1alpha1.CompleteMyStoreOnboardingRequest, v1alpha1.CompleteMyStoreOnboardingResponse]
+	getMyShippingFee               *connect.Client[v1alpha1.GetMyShippingFeeRequest, v1alpha1.GetMyShippingFeeResponse]
+	saveMyShippingFee              *connect.Client[v1alpha1.SaveMyShippingFeeRequest, v1alpha1.SaveMyShippingFeeResponse]
+	listMyFollowers                *connect.Client[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse]
+	getMyDashboard                 *connect.Client[v1alpha1.GetMyDashboardRequest, v1alpha1.GetMyDashboardResponse]
+	closeMyStore                   *connect.Client[v1alpha1.CloseMyStoreRequest, v1alpha1.CloseMyStoreResponse]
+	saveKYCDraft                   *connect.Client[v1alpha1.SaveKYCDraftRequest, v1alpha1.SaveKYCDraftResponse]
+	getMyKYC                       *connect.Client[v1alpha1.GetMyKYCRequest, v1alpha1.GetMyKYCResponse]
+	submitKYC                      *connect.Client[v1alpha1.SubmitKYCRequest, v1alpha1.SubmitKYCResponse]
+	cancelKYC                      *connect.Client[v1alpha1.CancelKYCRequest, v1alpha1.CancelKYCResponse]
+	getMyPaymentAccount            *connect.Client[v1alpha1.GetMyPaymentAccountRequest, v1alpha1.GetMyPaymentAccountResponse]
+	listMyEarnings                 *connect.Client[v1alpha1.ListMyEarningsRequest, v1alpha1.ListMyEarningsResponse]
+	getMyOrderEarnings             *connect.Client[v1alpha1.GetMyOrderEarningsRequest, v1alpha1.GetMyOrderEarningsResponse]
+	createPaymentOnboardingSession *connect.Client[v1alpha1.CreatePaymentOnboardingSessionRequest, v1alpha1.CreatePaymentOnboardingSessionResponse]
+	lookupBusinessRegistration     *connect.Client[v1alpha1.LookupBusinessRegistrationRequest, v1alpha1.LookupBusinessRegistrationResponse]
+	listMyMeasures                 *connect.Client[v1alpha1.ListMyMeasuresRequest, v1alpha1.ListMyMeasuresResponse]
+	getMyMeasure                   *connect.Client[v1alpha1.GetMyMeasureRequest, v1alpha1.GetMyMeasureResponse]
+	submitAppeal                   *connect.Client[v1alpha1.SubmitAppealRequest, v1alpha1.SubmitAppealResponse]
+	requestRemediation             *connect.Client[v1alpha1.RequestRemediationRequest, v1alpha1.RequestRemediationResponse]
+	listMyInquiries                *connect.Client[v1alpha1.ListMyInquiriesRequest, v1alpha1.ListMyInquiriesResponse]
+	getMyInquiry                   *connect.Client[v1alpha1.GetMyInquiryRequest, v1alpha1.GetMyInquiryResponse]
+	replyToInquiry                 *connect.Client[v1alpha1.ReplyToInquiryRequest, v1alpha1.ReplyToInquiryResponse]
+	blockBuyer                     *connect.Client[v1alpha1.BlockBuyerRequest, v1alpha1.BlockBuyerResponse]
+	unblockBuyer                   *connect.Client[v1alpha1.UnblockBuyerRequest, v1alpha1.UnblockBuyerResponse]
+	listBlockedBuyers              *connect.Client[v1alpha1.ListBlockedBuyersRequest, v1alpha1.ListBlockedBuyersResponse]
 }
 
 // ApplyStore calls hawkr.seller.v1alpha1.SellerAppService.ApplyStore.
@@ -344,6 +552,16 @@ func (c *sellerAppServiceClient) GetMyStore(ctx context.Context, req *connect.Re
 	return c.getMyStore.CallUnary(ctx, req)
 }
 
+// GetMyOnboarding calls hawkr.seller.v1alpha1.SellerAppService.GetMyOnboarding.
+func (c *sellerAppServiceClient) GetMyOnboarding(ctx context.Context, req *connect.Request[v1alpha1.GetMyOnboardingRequest]) (*connect.Response[v1alpha1.GetMyOnboardingResponse], error) {
+	return c.getMyOnboarding.CallUnary(ctx, req)
+}
+
+// RefreshMyPaymentAccount calls hawkr.seller.v1alpha1.SellerAppService.RefreshMyPaymentAccount.
+func (c *sellerAppServiceClient) RefreshMyPaymentAccount(ctx context.Context, req *connect.Request[v1alpha1.RefreshMyPaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshMyPaymentAccountResponse], error) {
+	return c.refreshMyPaymentAccount.CallUnary(ctx, req)
+}
+
 // UpdateMyStore calls hawkr.seller.v1alpha1.SellerAppService.UpdateMyStore.
 func (c *sellerAppServiceClient) UpdateMyStore(ctx context.Context, req *connect.Request[v1alpha1.UpdateMyStoreRequest]) (*connect.Response[v1alpha1.UpdateMyStoreResponse], error) {
 	return c.updateMyStore.CallUnary(ctx, req)
@@ -352,6 +570,16 @@ func (c *sellerAppServiceClient) UpdateMyStore(ctx context.Context, req *connect
 // CompleteMyStoreOnboarding calls hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding.
 func (c *sellerAppServiceClient) CompleteMyStoreOnboarding(ctx context.Context, req *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error) {
 	return c.completeMyStoreOnboarding.CallUnary(ctx, req)
+}
+
+// GetMyShippingFee calls hawkr.seller.v1alpha1.SellerAppService.GetMyShippingFee.
+func (c *sellerAppServiceClient) GetMyShippingFee(ctx context.Context, req *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error) {
+	return c.getMyShippingFee.CallUnary(ctx, req)
+}
+
+// SaveMyShippingFee calls hawkr.seller.v1alpha1.SellerAppService.SaveMyShippingFee.
+func (c *sellerAppServiceClient) SaveMyShippingFee(ctx context.Context, req *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error) {
+	return c.saveMyShippingFee.CallUnary(ctx, req)
 }
 
 // ListMyFollowers calls hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers.
@@ -389,6 +617,27 @@ func (c *sellerAppServiceClient) CancelKYC(ctx context.Context, req *connect.Req
 	return c.cancelKYC.CallUnary(ctx, req)
 }
 
+// GetMyPaymentAccount calls hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount.
+func (c *sellerAppServiceClient) GetMyPaymentAccount(ctx context.Context, req *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error) {
+	return c.getMyPaymentAccount.CallUnary(ctx, req)
+}
+
+// ListMyEarnings calls hawkr.seller.v1alpha1.SellerAppService.ListMyEarnings.
+func (c *sellerAppServiceClient) ListMyEarnings(ctx context.Context, req *connect.Request[v1alpha1.ListMyEarningsRequest]) (*connect.Response[v1alpha1.ListMyEarningsResponse], error) {
+	return c.listMyEarnings.CallUnary(ctx, req)
+}
+
+// GetMyOrderEarnings calls hawkr.seller.v1alpha1.SellerAppService.GetMyOrderEarnings.
+func (c *sellerAppServiceClient) GetMyOrderEarnings(ctx context.Context, req *connect.Request[v1alpha1.GetMyOrderEarningsRequest]) (*connect.Response[v1alpha1.GetMyOrderEarningsResponse], error) {
+	return c.getMyOrderEarnings.CallUnary(ctx, req)
+}
+
+// CreatePaymentOnboardingSession calls
+// hawkr.seller.v1alpha1.SellerAppService.CreatePaymentOnboardingSession.
+func (c *sellerAppServiceClient) CreatePaymentOnboardingSession(ctx context.Context, req *connect.Request[v1alpha1.CreatePaymentOnboardingSessionRequest]) (*connect.Response[v1alpha1.CreatePaymentOnboardingSessionResponse], error) {
+	return c.createPaymentOnboardingSession.CallUnary(ctx, req)
+}
+
 // LookupBusinessRegistration calls
 // hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration.
 func (c *sellerAppServiceClient) LookupBusinessRegistration(ctx context.Context, req *connect.Request[v1alpha1.LookupBusinessRegistrationRequest]) (*connect.Response[v1alpha1.LookupBusinessRegistrationResponse], error) {
@@ -415,6 +664,36 @@ func (c *sellerAppServiceClient) RequestRemediation(ctx context.Context, req *co
 	return c.requestRemediation.CallUnary(ctx, req)
 }
 
+// ListMyInquiries calls hawkr.seller.v1alpha1.SellerAppService.ListMyInquiries.
+func (c *sellerAppServiceClient) ListMyInquiries(ctx context.Context, req *connect.Request[v1alpha1.ListMyInquiriesRequest]) (*connect.Response[v1alpha1.ListMyInquiriesResponse], error) {
+	return c.listMyInquiries.CallUnary(ctx, req)
+}
+
+// GetMyInquiry calls hawkr.seller.v1alpha1.SellerAppService.GetMyInquiry.
+func (c *sellerAppServiceClient) GetMyInquiry(ctx context.Context, req *connect.Request[v1alpha1.GetMyInquiryRequest]) (*connect.Response[v1alpha1.GetMyInquiryResponse], error) {
+	return c.getMyInquiry.CallUnary(ctx, req)
+}
+
+// ReplyToInquiry calls hawkr.seller.v1alpha1.SellerAppService.ReplyToInquiry.
+func (c *sellerAppServiceClient) ReplyToInquiry(ctx context.Context, req *connect.Request[v1alpha1.ReplyToInquiryRequest]) (*connect.Response[v1alpha1.ReplyToInquiryResponse], error) {
+	return c.replyToInquiry.CallUnary(ctx, req)
+}
+
+// BlockBuyer calls hawkr.seller.v1alpha1.SellerAppService.BlockBuyer.
+func (c *sellerAppServiceClient) BlockBuyer(ctx context.Context, req *connect.Request[v1alpha1.BlockBuyerRequest]) (*connect.Response[v1alpha1.BlockBuyerResponse], error) {
+	return c.blockBuyer.CallUnary(ctx, req)
+}
+
+// UnblockBuyer calls hawkr.seller.v1alpha1.SellerAppService.UnblockBuyer.
+func (c *sellerAppServiceClient) UnblockBuyer(ctx context.Context, req *connect.Request[v1alpha1.UnblockBuyerRequest]) (*connect.Response[v1alpha1.UnblockBuyerResponse], error) {
+	return c.unblockBuyer.CallUnary(ctx, req)
+}
+
+// ListBlockedBuyers calls hawkr.seller.v1alpha1.SellerAppService.ListBlockedBuyers.
+func (c *sellerAppServiceClient) ListBlockedBuyers(ctx context.Context, req *connect.Request[v1alpha1.ListBlockedBuyersRequest]) (*connect.Response[v1alpha1.ListBlockedBuyersResponse], error) {
+	return c.listBlockedBuyers.CallUnary(ctx, req)
+}
+
 // SellerAppServiceHandler is an implementation of the hawkr.seller.v1alpha1.SellerAppService
 // service.
 type SellerAppServiceHandler interface {
@@ -429,12 +708,34 @@ type SellerAppServiceHandler interface {
 	GetMyStoreOpening(context.Context, *connect.Request[v1alpha1.GetMyStoreOpeningRequest]) (*connect.Response[v1alpha1.GetMyStoreOpeningResponse], error)
 	// GetMyStore 回傳呼叫者的店家，連同停權與每個能力的狀態（含缺的條件）。停權與等待刪除的店家照樣回傳。
 	GetMyStore(context.Context, *connect.Request[v1alpha1.GetMyStoreRequest]) (*connect.Response[v1alpha1.GetMyStoreResponse], error)
+	// GetMyOnboarding 回傳呼叫者店家的開通任務：依序的必要任務（商店資料、平台審核、收款帳戶、運費設定）與開通閘門 complete。運費設定不影響閘門。任務的狀態、下一步與文字
+	// 都由伺服器推導（client 只呈現，不組合 GetMyKYC、GetMyPaymentAccount、GetMyStore 推導）。平台審核、收款帳戶與運費設定各自讀取自己的來源：單一來源讀不到
+	// 只讓該項是 UNKNOWN，方法本身不因此失敗。只讀本地的狀態，不呼叫金流商；要最新的收款帳戶狀態先呼叫 RefreshMyPaymentAccount 再讀。
+	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀（client 以 GetMyStore 的停權狀態導向公告頁），已關閉的店家回 not_found。
+	GetMyOnboarding(context.Context, *connect.Request[v1alpha1.GetMyOnboardingRequest]) (*connect.Response[v1alpha1.GetMyOnboardingResponse], error)
+	// RefreshMyPaymentAccount 同步向金流商重讀呼叫者店家的收款帳戶並更新快取（之後讀 GetMyOnboarding）。client 自動呼叫：進入認證頁、從金流商的開通頁面回來、App 回到前景時，賣家沒有手動重新整理的按鈕。
+	// 同一帳戶上次讀取在 10 秒內就不呼叫金流商：快取已經涵蓋那次讀取就直接成功；那次讀取失敗或還在進行中就回 resource_exhausted，
+	// 帶 google.rpc.RetryInfo（窗的剩餘時間，至少 1 秒），client 照它重試，不會把失敗當成成功。還沒有外部帳戶時什麼都不做、回成功；
+	// 沒有設定收款開通回 failed_precondition。金流商暫時讀不到回 unavailable（client 可以重試）；金流商沒有這個帳戶回 failed_precondition。
+	// 需要賣家能力 CAP_STOREFRONT_WRITE（會呼叫金流商，是店面設定的一部分）：停權與等待刪除的店家回 permission_denied（SELLER_SUSPENDED）與 failed_precondition。
+	// 重複呼叫與一次的結果相同，所以是 IDEMPOTENT，可以自動重試。
+	RefreshMyPaymentAccount(context.Context, *connect.Request[v1alpha1.RefreshMyPaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshMyPaymentAccountResponse], error)
 	// UpdateMyStore 修改店家資料的欄位（update_mask），含 logo 與封面（logo_staged_token、
 	// cover_staged_token）。換圖與文字欄位在同一個版本條件下一起寫入，任何一項失敗都不會寫入；沒有任何欄位改變時
 	// 不寫入，etag 不變。
 	UpdateMyStore(context.Context, *connect.Request[v1alpha1.UpdateMyStoreRequest]) (*connect.Response[v1alpha1.UpdateMyStoreResponse], error)
 	// CompleteMyStoreOnboarding 標記新手引導完成；已經完成時不改變任何東西（etag 仍要相符）。
 	CompleteMyStoreOnboarding(context.Context, *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error)
+	// GetMyShippingFee 回傳呼叫者店家的運費設定；還沒設定時回 not_found。
+	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+	GetMyShippingFee(context.Context, *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error)
+	// SaveMyShippingFee 建立或覆寫呼叫者店家的運費設定。設定是店家的單例資源（沒有 Create，也沒有 ID）：店家還沒有設定時，
+	// 不帶 etag 的呼叫建立它；已經有設定時 etag 必填，沒帶 etag 回 already_exists、與目前的版本不符回 aborted，兩者的
+	// ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：保留輸入、顯示最新版本）。設定只有三個欄位且互相搭配（門檻
+	// 要大於 0 才有意義），所以整組覆寫、沒有 update_mask；內容與目前相同時不寫入，etag 不變。任何一欄不合法都不會寫入，
+	// 欄位錯誤逐欄位列在 BadRequest。不帶配送方式：出貨只有賣家自寄。
+	// 需要賣家能力 CAP_STOREFRONT_WRITE：停權與等待刪除的店家不能寫入。
+	SaveMyShippingFee(context.Context, *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error)
 	// ListMyFollowers 列出追蹤呼叫者店家的買家，新到舊。
 	ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error)
 	// GetMyDashboard 回傳呼叫者店家的首頁儀表板：最近 7 個完整的台北日曆日（不含今天）與前一個 7 日的銷售、粉絲、商品
@@ -450,22 +751,39 @@ type SellerAppServiceHandler interface {
 	// 店家還沒有申請時，不帶 etag 的呼叫建立它（subject 必須設定其中一支）；已經有申請時 etag 必填，沒帶 etag 回
 	// already_exists、與目前的版本不符回 aborted，兩者的 ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：
 	// 保留輸入、顯示最新版本）。被退回的申請在這裡回到草稿重新編輯。全部欄位先驗證才寫入，任何一欄不合法都不會寫入。
-	// 送出（SubmitKYC）才檢查必填欄位與證件是否齊全。流程狀態 can_resubmit 為 false 時回 failed_precondition，訊息是
-	// KYCFlow.resubmit_unavailabilities 的第一句。
+	// 送出（SubmitKYC）才檢查必填欄位與證件是否齊全。只有草稿與被退回的申請能儲存；審核中與已核准的回 failed_precondition。
 	SaveKYCDraft(context.Context, *connect.Request[v1alpha1.SaveKYCDraftRequest]) (*connect.Response[v1alpha1.SaveKYCDraftResponse], error)
-	// GetMyKYC 回傳呼叫者店家目前的 KYC 申請（身分證號與銀行帳號只有遮蔽後的值）與流程狀態。還沒有申請（或申請已取消）
+	// GetMyKYC 回傳呼叫者店家目前的 KYC 申請。還沒有申請（或申請已取消）
 	// 時回 not_found。
 	GetMyKYC(context.Context, *connect.Request[v1alpha1.GetMyKYCRequest]) (*connect.Response[v1alpha1.GetMyKYCResponse], error)
-	// SubmitKYC 送出申請給管理員審核。草稿，以及流程狀態 can_resubmit 為 true 的申請（被退回的、PayUni 拒絕或綁定失敗而且賣家能自己修正的）都能直接送出，
-	// 不必先儲存；can_resubmit 為 false 的狀態回 failed_precondition，訊息是 KYCFlow.resubmit_unavailabilities 的第一句。必填欄位與證件齊全、身分沒有命中別的帳號生效中的處分。缺少的欄位回
-	// invalid_argument，BadRequest 的每個 field 是 KYCApplication 的欄位路徑（real_name、id_card_front、business.tax_id……，與 KYCField 一對一）。申請本身齊全之後，
-	// PayUni 綁定需要的店家資料（地址、聯絡人姓名與手機、客服電子信箱）還有缺漏時回 failed_precondition（店家的狀態不在請求裡），
-	// client 讀 GetMyKYC 的 missing_store_fields 取得缺哪些，以 UpdateMyStore 補齊。 身分比對沒有通過時回
+	// SubmitKYC 送出申請給管理員審核。草稿與被退回的申請都能直接送出，
+	// 不必先儲存；審核中與已核准的申請回 failed_precondition。必填欄位與證件齊全、身分沒有命中別的帳號生效中的處分。缺少的欄位回
+	// invalid_argument，BadRequest 的每個 field 是 KYCApplication 的欄位路徑（business.tax_id、business.company_documents……，與 KYCField 一對一）。申請本身齊全之後，
+	// 店家的必填資料（地址、客服電子信箱）還有缺漏時回 failed_precondition（店家的狀態不在請求裡），
+	// client 讀 GetMyKYC 的 missing_store_fields 取得缺哪些，以 UpdateMyStore 補齊。帳號沒有聯絡信箱（IdentityAppService.GetContactEmail 沒有回信箱）時回
+	// failed_precondition 與 ErrorReason CONTACT_EMAIL_REQUIRED，client 引導在 IdentityAppService.SetContactEmail 填一個再重送。 身分比對沒有通過時回
 	// failed_precondition，訊息固定，不透露是哪個欄位或哪個帳號。每個帳號每小時最多送出 5 次，超過回
 	// resource_exhausted（帶 RetryInfo）。
 	SubmitKYC(context.Context, *connect.Request[v1alpha1.SubmitKYCRequest]) (*connect.Response[v1alpha1.SubmitKYCResponse], error)
 	// CancelKYC 取消草稿或審核中的申請；取消之後可以重新建立。
 	CancelKYC(context.Context, *connect.Request[v1alpha1.CancelKYCRequest]) (*connect.Response[v1alpha1.CancelKYCResponse], error)
+	// GetMyPaymentAccount 回傳呼叫者店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
+	// 店家還沒有收款帳戶（平台審核還沒核准，或沒有設定收款開通）時回 not_found。
+	GetMyPaymentAccount(context.Context, *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error)
+	// ListMyEarnings 列出呼叫者店家的入帳帳本，新到舊：平台轉給店家的款項（TRANSFER）、退款時收回的款項（REVERSAL，負數）與補差額（TOP_UP）。
+	// 一列對應一張訂單的一次轉入、收回或補差額，不含付款、退款本身與撥款到銀行（撥款由金流商處理，不在帳本內）。order_no 篩單一訂單
+	// （別家店的訂單編號沒有列，回空清單）；from_time（含）與 to_time（不含）篩列的記錄時間，任何一個不設就是不限。from_time 不早於 to_time 回 invalid_argument。
+	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+	ListMyEarnings(context.Context, *connect.Request[v1alpha1.ListMyEarningsRequest]) (*connect.Response[v1alpha1.ListMyEarningsResponse], error)
+	// GetMyOrderEarnings 回傳呼叫者店家一張訂單的入帳列（新到舊，一張訂單的列數很少，不分頁）與已完成列的淨額，給訂單詳情頁。
+	// 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何列時回空清單與淨額 0。
+	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+	GetMyOrderEarnings(context.Context, *connect.Request[v1alpha1.GetMyOrderEarningsRequest]) (*connect.Response[v1alpha1.GetMyOrderEarningsResponse], error)
+	// CreatePaymentOnboardingSession 為呼叫者店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
+	// 短效連結，賣家開瀏覽器完成後回到 destination 與請求語系（Accept-Language）決定的頁面；連結過期時回到同一目的地的重新取得入口），或內嵌元件
+	// （embedded，初始化元件用的憑證）。只有帳戶的收款方式是平台收件、金流商支援、而且 embedded_runtimes 含對應的執行環境時才回內嵌，其餘一律回託管連結。
+	// 外部帳戶還沒有建立（狀態是 NOT_CREATED）、帳戶已被停用（DISABLED）或沒有設定收款開通時回 failed_precondition。每次呼叫都產生新的 session，不冪等。
+	CreatePaymentOnboardingSession(context.Context, *connect.Request[v1alpha1.CreatePaymentOnboardingSessionRequest]) (*connect.Response[v1alpha1.CreatePaymentOnboardingSessionResponse], error)
 	// LookupBusinessRegistration 以統一編號查經濟部商業司的公開登記資料，給 KYC 表單帶入公司資料。查無這個統編不是錯誤：
 	// 回應沒有 registration；資料來源暫時無法使用回 unavailable，畫面退回手動填寫。每個帳號每分鐘最多查 10 次，超過回
 	// resource_exhausted（帶 RetryInfo）。
@@ -488,6 +806,24 @@ type SellerAppServiceHandler interface {
 	// （VERSION_CONFLICT）；提出請求不改變 etag，所以請求已經生效後再送一次（包含重送同一個請求）回 failed_precondition，不寫入。
 	// 措施不是生效中、不是 RISK 依據、在冷卻期內、已有待處理的請求，或已撤銷時回 failed_precondition。不要求賣家角色。
 	RequestRemediation(context.Context, *connect.Request[v1alpha1.RequestRemediationRequest]) (*connect.Response[v1alpha1.RequestRemediationResponse], error)
+	// ListMyInquiries 列出平台對呼叫者帳號所有店家發的詢問（案件上的提供紀錄或請說明），新到舊，含等回覆、已回覆（含管理員記下的系統外回覆）與已撤回（唯讀）。
+	// 以帳號為範圍，不要求賣家角色或店家營運中：店家關閉後詢問開放中仍可回覆。state 篩選此刻的狀態；UNSPECIFIED 不篩。pending_reply_count 是帳號待回覆
+	// （OPEN，逾期仍算）的總數，不受篩選與分頁影響，給導覽列徽章用（要只取數字時 page_size 取 1）。詢問只帶管理員轉述的說明，不含通報原文、佐證與檢舉人。
+	ListMyInquiries(context.Context, *connect.Request[v1alpha1.ListMyInquiriesRequest]) (*connect.Response[v1alpha1.ListMyInquiriesResponse], error)
+	// GetMyInquiry 回傳呼叫者帳號的一筆詢問。不屬於這個帳號的詢問與不存在的詢問都回 not_found。
+	GetMyInquiry(context.Context, *connect.Request[v1alpha1.GetMyInquiryRequest]) (*connect.Response[v1alpha1.GetMyInquiryResponse], error)
+	// ReplyToInquiry 回覆自己店家的詢問（內容加最多 5 份附件），回覆之後詢問結束；一則詢問一次回覆，要補資料由平台另發詢問。已回覆（含管理員記下的）與
+	// 已撤回回 failed_precondition，重送同一個請求也一樣（不寫入）。逾期後仍可回覆，直到撤回或案件結案。不屬於這個帳號的詢問回 not_found。
+	// 附件是機敏檔（先以機敏上傳取得 staged token），回覆之後賣家不讀回已上傳的附件，只看得到數量。不要求賣家角色。
+	ReplyToInquiry(context.Context, *connect.Request[v1alpha1.ReplyToInquiryRequest]) (*connect.Response[v1alpha1.ReplyToInquiryResponse], error)
+	// BlockBuyer 以呼叫者店家的身分封鎖一位買家：該買家不能在這家店留言、討論區發言與按讚，仍看得到店家的公開內容。買家以留言或討論區留言的
+	// 參照指定，參照要在呼叫者店家的內容裡讀得到，否則回 not_found；作者不是買家（是店家）回 invalid_argument；作者是店主本人的買家身分回
+	// invalid_argument。已經封鎖時也成功，changed 為 false。賣家能力 CAP_CONTENT_CONTRACT（封鎖是保護動作，停權時仍可做）。
+	BlockBuyer(context.Context, *connect.Request[v1alpha1.BlockBuyerRequest]) (*connect.Response[v1alpha1.BlockBuyerResponse], error)
+	// UnblockBuyer 解除呼叫者店家對買家的封鎖；沒有封鎖時也成功，changed 為 false。賣家能力 CAP_CONTENT_CONTRACT。
+	UnblockBuyer(context.Context, *connect.Request[v1alpha1.UnblockBuyerRequest]) (*connect.Response[v1alpha1.UnblockBuyerResponse], error)
+	// ListBlockedBuyers 列出呼叫者店家封鎖的買家，新到舊。賣家能力 CAP_CONTENT_CONTRACT。
+	ListBlockedBuyers(context.Context, *connect.Request[v1alpha1.ListBlockedBuyersRequest]) (*connect.Response[v1alpha1.ListBlockedBuyersResponse], error)
 }
 
 // NewSellerAppServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -517,6 +853,20 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	sellerAppServiceGetMyOnboardingHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetMyOnboardingProcedure,
+		svc.GetMyOnboarding,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyOnboarding")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceRefreshMyPaymentAccountHandler := connect.NewUnaryHandler(
+		SellerAppServiceRefreshMyPaymentAccountProcedure,
+		svc.RefreshMyPaymentAccount,
+		connect.WithSchema(sellerAppServiceMethods.ByName("RefreshMyPaymentAccount")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	sellerAppServiceUpdateMyStoreHandler := connect.NewUnaryHandler(
 		SellerAppServiceUpdateMyStoreProcedure,
 		svc.UpdateMyStore,
@@ -528,6 +878,19 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		svc.CompleteMyStoreOnboarding,
 		connect.WithSchema(sellerAppServiceMethods.ByName("CompleteMyStoreOnboarding")),
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceGetMyShippingFeeHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetMyShippingFeeProcedure,
+		svc.GetMyShippingFee,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyShippingFee")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceSaveMyShippingFeeHandler := connect.NewUnaryHandler(
+		SellerAppServiceSaveMyShippingFeeProcedure,
+		svc.SaveMyShippingFee,
+		connect.WithSchema(sellerAppServiceMethods.ByName("SaveMyShippingFee")),
 		connect.WithHandlerOptions(opts...),
 	)
 	sellerAppServiceListMyFollowersHandler := connect.NewUnaryHandler(
@@ -575,6 +938,33 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		connect.WithSchema(sellerAppServiceMethods.ByName("CancelKYC")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sellerAppServiceGetMyPaymentAccountHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetMyPaymentAccountProcedure,
+		svc.GetMyPaymentAccount,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyPaymentAccount")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceListMyEarningsHandler := connect.NewUnaryHandler(
+		SellerAppServiceListMyEarningsProcedure,
+		svc.ListMyEarnings,
+		connect.WithSchema(sellerAppServiceMethods.ByName("ListMyEarnings")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceGetMyOrderEarningsHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetMyOrderEarningsProcedure,
+		svc.GetMyOrderEarnings,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyOrderEarnings")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceCreatePaymentOnboardingSessionHandler := connect.NewUnaryHandler(
+		SellerAppServiceCreatePaymentOnboardingSessionProcedure,
+		svc.CreatePaymentOnboardingSession,
+		connect.WithSchema(sellerAppServiceMethods.ByName("CreatePaymentOnboardingSession")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sellerAppServiceLookupBusinessRegistrationHandler := connect.NewUnaryHandler(
 		SellerAppServiceLookupBusinessRegistrationProcedure,
 		svc.LookupBusinessRegistration,
@@ -607,6 +997,47 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		connect.WithSchema(sellerAppServiceMethods.ByName("RequestRemediation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sellerAppServiceListMyInquiriesHandler := connect.NewUnaryHandler(
+		SellerAppServiceListMyInquiriesProcedure,
+		svc.ListMyInquiries,
+		connect.WithSchema(sellerAppServiceMethods.ByName("ListMyInquiries")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceGetMyInquiryHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetMyInquiryProcedure,
+		svc.GetMyInquiry,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyInquiry")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceReplyToInquiryHandler := connect.NewUnaryHandler(
+		SellerAppServiceReplyToInquiryProcedure,
+		svc.ReplyToInquiry,
+		connect.WithSchema(sellerAppServiceMethods.ByName("ReplyToInquiry")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceBlockBuyerHandler := connect.NewUnaryHandler(
+		SellerAppServiceBlockBuyerProcedure,
+		svc.BlockBuyer,
+		connect.WithSchema(sellerAppServiceMethods.ByName("BlockBuyer")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceUnblockBuyerHandler := connect.NewUnaryHandler(
+		SellerAppServiceUnblockBuyerProcedure,
+		svc.UnblockBuyer,
+		connect.WithSchema(sellerAppServiceMethods.ByName("UnblockBuyer")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceListBlockedBuyersHandler := connect.NewUnaryHandler(
+		SellerAppServiceListBlockedBuyersProcedure,
+		svc.ListBlockedBuyers,
+		connect.WithSchema(sellerAppServiceMethods.ByName("ListBlockedBuyers")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.seller.v1alpha1.SellerAppService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SellerAppServiceApplyStoreProcedure:
@@ -615,10 +1046,18 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 			sellerAppServiceGetMyStoreOpeningHandler.ServeHTTP(w, r)
 		case SellerAppServiceGetMyStoreProcedure:
 			sellerAppServiceGetMyStoreHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetMyOnboardingProcedure:
+			sellerAppServiceGetMyOnboardingHandler.ServeHTTP(w, r)
+		case SellerAppServiceRefreshMyPaymentAccountProcedure:
+			sellerAppServiceRefreshMyPaymentAccountHandler.ServeHTTP(w, r)
 		case SellerAppServiceUpdateMyStoreProcedure:
 			sellerAppServiceUpdateMyStoreHandler.ServeHTTP(w, r)
 		case SellerAppServiceCompleteMyStoreOnboardingProcedure:
 			sellerAppServiceCompleteMyStoreOnboardingHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetMyShippingFeeProcedure:
+			sellerAppServiceGetMyShippingFeeHandler.ServeHTTP(w, r)
+		case SellerAppServiceSaveMyShippingFeeProcedure:
+			sellerAppServiceSaveMyShippingFeeHandler.ServeHTTP(w, r)
 		case SellerAppServiceListMyFollowersProcedure:
 			sellerAppServiceListMyFollowersHandler.ServeHTTP(w, r)
 		case SellerAppServiceGetMyDashboardProcedure:
@@ -633,6 +1072,14 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 			sellerAppServiceSubmitKYCHandler.ServeHTTP(w, r)
 		case SellerAppServiceCancelKYCProcedure:
 			sellerAppServiceCancelKYCHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetMyPaymentAccountProcedure:
+			sellerAppServiceGetMyPaymentAccountHandler.ServeHTTP(w, r)
+		case SellerAppServiceListMyEarningsProcedure:
+			sellerAppServiceListMyEarningsHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetMyOrderEarningsProcedure:
+			sellerAppServiceGetMyOrderEarningsHandler.ServeHTTP(w, r)
+		case SellerAppServiceCreatePaymentOnboardingSessionProcedure:
+			sellerAppServiceCreatePaymentOnboardingSessionHandler.ServeHTTP(w, r)
 		case SellerAppServiceLookupBusinessRegistrationProcedure:
 			sellerAppServiceLookupBusinessRegistrationHandler.ServeHTTP(w, r)
 		case SellerAppServiceListMyMeasuresProcedure:
@@ -643,6 +1090,18 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 			sellerAppServiceSubmitAppealHandler.ServeHTTP(w, r)
 		case SellerAppServiceRequestRemediationProcedure:
 			sellerAppServiceRequestRemediationHandler.ServeHTTP(w, r)
+		case SellerAppServiceListMyInquiriesProcedure:
+			sellerAppServiceListMyInquiriesHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetMyInquiryProcedure:
+			sellerAppServiceGetMyInquiryHandler.ServeHTTP(w, r)
+		case SellerAppServiceReplyToInquiryProcedure:
+			sellerAppServiceReplyToInquiryHandler.ServeHTTP(w, r)
+		case SellerAppServiceBlockBuyerProcedure:
+			sellerAppServiceBlockBuyerHandler.ServeHTTP(w, r)
+		case SellerAppServiceUnblockBuyerProcedure:
+			sellerAppServiceUnblockBuyerHandler.ServeHTTP(w, r)
+		case SellerAppServiceListBlockedBuyersProcedure:
+			sellerAppServiceListBlockedBuyersHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -664,12 +1123,28 @@ func (UnimplementedSellerAppServiceHandler) GetMyStore(context.Context, *connect
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyStore is not implemented"))
 }
 
+func (UnimplementedSellerAppServiceHandler) GetMyOnboarding(context.Context, *connect.Request[v1alpha1.GetMyOnboardingRequest]) (*connect.Response[v1alpha1.GetMyOnboardingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyOnboarding is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) RefreshMyPaymentAccount(context.Context, *connect.Request[v1alpha1.RefreshMyPaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshMyPaymentAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.RefreshMyPaymentAccount is not implemented"))
+}
+
 func (UnimplementedSellerAppServiceHandler) UpdateMyStore(context.Context, *connect.Request[v1alpha1.UpdateMyStoreRequest]) (*connect.Response[v1alpha1.UpdateMyStoreResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.UpdateMyStore is not implemented"))
 }
 
 func (UnimplementedSellerAppServiceHandler) CompleteMyStoreOnboarding(context.Context, *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) GetMyShippingFee(context.Context, *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyShippingFee is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) SaveMyShippingFee(context.Context, *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.SaveMyShippingFee is not implemented"))
 }
 
 func (UnimplementedSellerAppServiceHandler) ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error) {
@@ -700,6 +1175,22 @@ func (UnimplementedSellerAppServiceHandler) CancelKYC(context.Context, *connect.
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CancelKYC is not implemented"))
 }
 
+func (UnimplementedSellerAppServiceHandler) GetMyPaymentAccount(context.Context, *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) ListMyEarnings(context.Context, *connect.Request[v1alpha1.ListMyEarningsRequest]) (*connect.Response[v1alpha1.ListMyEarningsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.ListMyEarnings is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) GetMyOrderEarnings(context.Context, *connect.Request[v1alpha1.GetMyOrderEarningsRequest]) (*connect.Response[v1alpha1.GetMyOrderEarningsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyOrderEarnings is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) CreatePaymentOnboardingSession(context.Context, *connect.Request[v1alpha1.CreatePaymentOnboardingSessionRequest]) (*connect.Response[v1alpha1.CreatePaymentOnboardingSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CreatePaymentOnboardingSession is not implemented"))
+}
+
 func (UnimplementedSellerAppServiceHandler) LookupBusinessRegistration(context.Context, *connect.Request[v1alpha1.LookupBusinessRegistrationRequest]) (*connect.Response[v1alpha1.LookupBusinessRegistrationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration is not implemented"))
 }
@@ -718,6 +1209,30 @@ func (UnimplementedSellerAppServiceHandler) SubmitAppeal(context.Context, *conne
 
 func (UnimplementedSellerAppServiceHandler) RequestRemediation(context.Context, *connect.Request[v1alpha1.RequestRemediationRequest]) (*connect.Response[v1alpha1.RequestRemediationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.RequestRemediation is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) ListMyInquiries(context.Context, *connect.Request[v1alpha1.ListMyInquiriesRequest]) (*connect.Response[v1alpha1.ListMyInquiriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.ListMyInquiries is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) GetMyInquiry(context.Context, *connect.Request[v1alpha1.GetMyInquiryRequest]) (*connect.Response[v1alpha1.GetMyInquiryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyInquiry is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) ReplyToInquiry(context.Context, *connect.Request[v1alpha1.ReplyToInquiryRequest]) (*connect.Response[v1alpha1.ReplyToInquiryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.ReplyToInquiry is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) BlockBuyer(context.Context, *connect.Request[v1alpha1.BlockBuyerRequest]) (*connect.Response[v1alpha1.BlockBuyerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.BlockBuyer is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) UnblockBuyer(context.Context, *connect.Request[v1alpha1.UnblockBuyerRequest]) (*connect.Response[v1alpha1.UnblockBuyerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.UnblockBuyer is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) ListBlockedBuyers(context.Context, *connect.Request[v1alpha1.ListBlockedBuyersRequest]) (*connect.Response[v1alpha1.ListBlockedBuyersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.ListBlockedBuyers is not implemented"))
 }
 
 // SellerPublicServiceClient is a client for the hawkr.seller.v1alpha1.SellerPublicService service.

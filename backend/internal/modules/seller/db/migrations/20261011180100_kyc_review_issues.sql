@@ -1,6 +1,4 @@
--- Modify "kyc_reviews" table
 ALTER TABLE "seller"."kyc_reviews" DROP CONSTRAINT "kyc_reviews_required_fields_check", ADD CONSTRAINT "kyc_reviews_internal_note_check" CHECK ((internal_note IS NULL) OR ((action = 'REJECT'::text) AND ((char_length(internal_note) >= 1) AND (char_length(internal_note) <= 1000)))), DROP COLUMN "required_fields", ADD COLUMN "internal_note" text NULL;
--- Create "kyc_review_issues" table
 CREATE TABLE "seller"."kyc_review_issues" (
   "issue_id" uuid NOT NULL,
   "review_id" uuid NOT NULL,

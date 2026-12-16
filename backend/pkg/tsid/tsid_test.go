@@ -7,28 +7,6 @@ import (
 	"time"
 )
 
-// TestGenerator_SequenceOverflowRollsToNextMillisecond is a white-box test:
-// it constructs a *generator directly (rather than going through
-// NewGenerator()) with seq primed two calls away from the 2^22 overflow
-// boundary, so the busy-wait/rollover branch at the bottom of next()
-// (tsid.go) is exercised deterministically. Reaching that branch by driving
-// NewGenerator()'s public function alone would require ~4.19M calls landing
-// in a single millisecond — three orders of magnitude above this package's
-// measured throughput (~1-1.5M ops/s with the mutex), so it's not something
-// the black-box tests above can trigger reliably.
-//
-// Runs on a timeout-guarded goroutine: if the rollover logic ever regresses
-// into an infinite spin, the test fails fast instead of hanging the whole
-// suite.
-//
-// lastMs for the primed generator is NOT taken from an independent
-// time.Now() read in the test — that raced against next()'s own internal
-// clock read across a millisecond boundary (flaky under -race, where
-// instrumentation overhead widens the window between the two reads; caught
-// by `go test -race -run TestGenerator_SequenceOverflowRollsToNextMillisecond
-// -count=300`, reproduced roughly once per run). Instead, a real seed call
-// through next() records the generator's own view of "now" as lastMs, so
-// there is only ever one clock read establishing that value.
 func TestGenerator_SequenceOverflowRollsToNextMillisecond(t *testing.T) {
 	done := make(chan struct{})
 	var (
@@ -40,23 +18,13 @@ func TestGenerator_SequenceOverflowRollsToNextMillisecond(t *testing.T) {
 		defer close(done)
 
 		g := &generator{}
-		// Seed call: takes the normal path (zero-value lastMs/seq), so the
-		// resulting id's timestamp portion is exactly what g itself
-		// recorded as lastMs — no separately-read wall clock involved.
 		seedID = g.next()
 		lastMsAtStart = seedID >> 22
 
-		// Prime seq to two calls away from overflow, in-place on the same
-		// instance that just made the seed call, so lastMs is still that
-		// self-recorded value.
 		g.seq = (1 << 22) - 2
 
-		// seq: (1<<22)-2 -> (1<<22)-1, same millisecond, no overflow yet.
 		firstID = g.next()
-		// seq: (1<<22)-1 -> (1<<22), hits the overflow branch: busy-waits
-		// for the next millisecond, then resets seq to 0.
 		secondID = g.next()
-		// first call after rollover: should be seq=1 in the new millisecond.
 		thirdID = g.next()
 	}()
 
@@ -73,9 +41,6 @@ func TestGenerator_SequenceOverflowRollsToNextMillisecond(t *testing.T) {
 	if firstTs != lastMsAtStart {
 		t.Fatalf("pre-overflow call: expected timestamp %d, got %d", lastMsAtStart, firstTs)
 	}
-	// The overflow call must have genuinely waited for wall-clock time to
-	// advance past lastMs, not fabricated a value while still in the same
-	// millisecond.
 	if secondTs <= lastMsAtStart {
 		t.Fatalf("overflow call did not roll to a later millisecond: lastMsAtStart=%d secondTs=%d", lastMsAtStart, secondTs)
 	}
@@ -84,8 +49,6 @@ func TestGenerator_SequenceOverflowRollsToNextMillisecond(t *testing.T) {
 		t.Fatalf("expected seq to reset to 0 right after overflow, got %d", secondSeq)
 	}
 
-	// Subsequent calls stay in (or move past) that same later millisecond,
-	// with seq continuing to increment from 0.
 	if thirdTs < secondTs {
 		t.Fatalf("timestamp regressed after overflow: secondTs=%d thirdTs=%d", secondTs, thirdTs)
 	}
@@ -104,13 +67,6 @@ func TestGenerator_SequenceOverflowRollsToNextMillisecond(t *testing.T) {
 	}
 }
 
-// TestNewGenerator_SingleGeneratorRapidCallsUnique reproduces the original
-// batch-import collision scenario: a single generator
-// called tightly in a loop with no delay, so most calls land in the same
-// millisecond (or a handful of adjacent ones). With the old pure-random
-// design this had a near-100% collision probability at this volume
-// (birthday paradox over a 2^22 space); the per-millisecond sequence
-// counter must make every value unique.
 func TestNewGenerator_SingleGeneratorRapidCallsUnique(t *testing.T) {
 	gen := NewGenerator()
 
@@ -129,9 +85,6 @@ func TestNewGenerator_SingleGeneratorRapidCallsUnique(t *testing.T) {
 	}
 }
 
-// TestNewGenerator_NonDecreasing asserts that IDs produced by a single
-// generator instance never go backwards, preserving the time-sortable
-// property the package promises.
 func TestNewGenerator_NonDecreasing(t *testing.T) {
 	gen := NewGenerator()
 
@@ -146,10 +99,6 @@ func TestNewGenerator_NonDecreasing(t *testing.T) {
 	}
 }
 
-// TestNewGenerator_ConcurrentUnique drives many goroutines against the same
-// generator instance concurrently (simulating concurrent HTTP/gRPC request
-// handlers each minting an ID) and asserts global uniqueness across all of
-// them. Must also pass under `go test -race`.
 func TestNewGenerator_ConcurrentUnique(t *testing.T) {
 	gen := NewGenerator()
 
@@ -187,11 +136,6 @@ func TestNewGenerator_ConcurrentUnique(t *testing.T) {
 	}
 }
 
-// TestNewGenerator_TimestampSanity asserts the timestamp portion of a
-// generated ID (id >> 22) matches wall-clock time at the moment of the
-// call within a generous tolerance, proving the sequence-counter rework
-// didn't break time-sortability. This is a sanity bound (loose window),
-// not a performance/latency assertion.
 func TestNewGenerator_TimestampSanity(t *testing.T) {
 	gen := NewGenerator()
 
@@ -206,9 +150,6 @@ func TestNewGenerator_TimestampSanity(t *testing.T) {
 	}
 }
 
-// TestNewGenerator_SortedOrderMatchesCallOrder is a redundant but cheap
-// cross-check on top of TestNewGenerator_NonDecreasing: sorting all ids
-// from a single generator should not reorder them relative to call order.
 func TestNewGenerator_SortedOrderMatchesCallOrder(t *testing.T) {
 	gen := NewGenerator()
 

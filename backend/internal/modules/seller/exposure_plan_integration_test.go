@@ -12,25 +12,19 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 )
 
-// makeSeededStoresExposable 讓 seedHistory 的店家（store_code > 2900000000）滿足與時間無關的曝光條件：logo、鄉鎮市區、核准的 KYC 申請、
-// 綁定且核准的 PayUni 註冊。是否可曝光只剩帳號有沒有生效中的措施。
 func (f *fixture) makeSeededStoresExposable(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		c := f.db.Conn(ctx)
 		for _, stmt := range []string{
-			`UPDATE seller.stores SET logo_key = 'logo/' || store_id, logo_asset_id = 'asset-' || store_id, town_code = '63000010'
+			`UPDATE seller.stores SET logo_key = 'logo/' || store_id, logo_asset_id = uuidv7(), town_code = '63000010'
 				WHERE store_code > 2900000000`,
-			`INSERT INTO seller.kyc_applications (application_id, store_id, status, seller_type, real_name, english_name, bank_name, bank_code,
-					bank_account_enc, bank_account_hash, bank_account_hash_key, id_card_no_enc, id_card_hash, id_card_hash_key,
-					submitted_at, submission_seq, decided_at, created_at, updated_at)
-				SELECT md5('kyc' || store_id)::uuid, store_id, 'APPROVED', 'INDIVIDUAL', 'x', 'x', 'x', '004',
-				       '\x01', sha256(('b' || store_id)::bytea), 'k', '\x01', sha256(('i' || store_id)::bytea), 'k', $1, 1, $1, $1, $1
+			`INSERT INTO seller.kyc_applications (application_id, store_id, status, seller_type, submitted_at, submission_seq, decided_at, created_at, updated_at)
+				SELECT md5('kyc' || store_id)::uuid, store_id, 'APPROVED', 'INDIVIDUAL', $1, 1, $1, $1, $1
 				FROM seller.stores WHERE store_code > 2900000000`,
-			`INSERT INTO seller.payuni_registrations (store_id, mer_id, application_id, bind_status, bound_at, outcome, status_observed_at,
-					created_at, updated_at)
-				SELECT store_id, 'HAWK' || store_id, md5('kyc' || store_id)::uuid, 'BOUND', $1, 'APPROVED', $1, $1, $1
+			`INSERT INTO seller.payout_capabilities (store_id, provider, transfers_active, updated_at)
+				SELECT store_id, 'fake', true, $1
 				FROM seller.stores WHERE store_code > 2900000000`,
 		} {
 			var args []any
@@ -43,13 +37,12 @@ func (f *fixture) makeSeededStoresExposable(t *testing.T) {
 		}
 		return nil
 	}))
-	for _, table := range []string{"stores", "kyc_applications", "payuni_registrations"} {
+	for _, table := range []string{"stores", "kyc_applications"} {
 		_, err := f.db.Conn(ctx).Exec(ctx, "ANALYZE seller."+table)
 		must(t, err)
 	}
 }
 
-// measureScans 回傳 EXPLAIN (FORMAT JSON) 計畫裡每個讀 seller.measures 的節點（掃描方式、索引、Index Cond）。
 func measureScans(t *testing.T, plan []byte) []map[string]any {
 	t.Helper()
 	var doc []struct {
@@ -76,13 +69,6 @@ func measureScans(t *testing.T, plan []byte) []map[string]any {
 	return out
 }
 
-// 上層模組 join pub_exposable_stores 的標準寫法（db/pub.sql 的用法：`EXISTS (... pub_exposable_stores($now) e WHERE e.store_id = p.store_id)`）
-// 與 seller 自己的 exposure.Classify（ExposableStoreIDs）讀 measures 時以帳號為鍵：外層小時，每個讀 measures 的節點都是 measures_enforced_suspension
-// 上以外層 account_id 為 Index Cond 的探測；外層大（2000 筆商品、3000 家店）時 planner 可以改成 hash anti join，生效集合只讀一次。
-// 任何情況下都不能把沒有帳號條件的 measures 掃描重複執行（EXPLAIN ANALYZE 的 loops），不重掃全平台的生效中措施（審查實測：UNION ALL 兩段時帳號條件推不進去，成本是外層列數 × 全平台
-// 生效中的措施）。種子：3000 家可曝光條件都滿足的店、6 萬筆已結束的停權、1500 筆生效中；商品 49 與 2000 筆兩種外層。
-// mutation：effective_measures 改回 UNION ALL 兩段 → 外層小的兩個查詢出現沒有 account_id 的 measures_active_timed、measures_active_open 掃描，
-// 而且每個探測執行一次，失敗。
 func TestExposableStoresJoinProbesMeasuresByAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -144,13 +130,10 @@ func TestExposableStoresJoinProbesMeasuresByAccount(t *testing.T) {
 			cond := strings.Join(indexConds(s), " ")
 			probed := strings.Contains(cond, "account_id = ")
 			loops, _ := s["Actual Loops"].(float64)
-			// 以帳號探測（measures_enforced_suspension 上 account_id 為 Index Cond），或整個生效集合只讀一次（外層很大時 hash anti join
-			// 合理）；不能是沒有帳號條件的掃描被重複執行（UNION ALL 時每個探測重掃全平台的生效中措施）。
 			if !probed && loops > 1 {
 				t.Errorf("%s：讀 measures 沒有以外層的 account_id 為 Index Cond，卻執行了 %v 次（%v，Index Cond %q）：\n%s",
 					name, loops, s["Node Type"], cond, plan)
 			}
-			// 外層小（49 筆商品、Classify 的 100 家）時一定是以帳號探測。
 			if !strings.Contains(name, "2000") && (!probed || !strings.Contains(cond, "measures_enforced_suspension")) {
 				t.Errorf("%s：讀 measures 要是 measures_enforced_suspension 上以外層的 account_id 為 Index Cond 的探測，實際是 %v（%q）：\n%s",
 					name, s["Node Type"], cond, plan)
@@ -159,7 +142,6 @@ func TestExposableStoresJoinProbesMeasuresByAccount(t *testing.T) {
 	}
 }
 
-// indexConds 回傳節點與它底下的 Bitmap Index Scan 的「索引名稱: Index Cond」。
 func indexConds(n map[string]any) []string {
 	var out []string
 	if c, ok := n["Index Cond"].(string); ok {

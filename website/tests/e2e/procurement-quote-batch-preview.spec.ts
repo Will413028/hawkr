@@ -1,79 +1,59 @@
 import { expect, test } from "@playwright/test";
+import { ABORT_REQUEST } from "./helpers/mock-procurement-connect";
 import {
-	RFQ_PREVIEW_HASH,
+	pricePreviewData,
 	setupRfqPriceReview,
 } from "./helpers/mock-procurement-rfq";
 
 test.describe("procurement assistant — RFQ price preview recovery", {
 	tag: ["@ui"],
 }, () => {
-	test("a lost preview response retries the exact same command identity", async ({
+	test("a lost preview response retries the exact same request", async ({
 		page,
 	}) => {
 		test.setTimeout(45_000);
 		const bodies: Array<Record<string, unknown>> = [];
+		let responseLost = true;
 		await setupRfqPriceReview(page, {
-			previewHandler: (route) => {
-				bodies.push(route.request().postDataJSON() as Record<string, unknown>);
-				if (bodies.length === 1) return route.abort("failed");
-				return route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body: JSON.stringify({
-						code: 0,
-						data: {
-							pricePreviewId: "1234567890123456801",
-							version: "1",
-							buyerRequestedRange: {
-								currency: "TWD",
-								priceComponent: "GOODS_ONLY",
-								lowerBoundAmount: "30",
-								upperBoundAmount: "42",
-								basisQuantity: "1",
-								basisUnit: "KG",
-							},
-							payloadHash: RFQ_PREVIEW_HASH,
-							quoteTotalRange: null,
-						},
-					}),
-				});
+			previewHandler: (request) => {
+				bodies.push(request);
+				if (responseLost) return ABORT_REQUEST;
+				return pricePreviewData();
 			},
 		});
 
 		await expect(
-			page.getByText(/連線中斷，無法確認這次操作的結果/),
+			page.getByRole("heading", { name: "目前無法完成價格確認" }),
 		).toBeVisible();
+		responseLost = false;
+		const lostAttempts = bodies.length;
 		await page.getByRole("button", { name: "以原操作重試" }).click();
 		await expect(page.getByText("你設定的希望詢價區間")).toBeVisible();
-		expect(bodies).toHaveLength(2);
-		expect(bodies[1]).toEqual(bodies[0]);
+		expect(bodies).toHaveLength(lostAttempts + 1);
+		for (const body of bodies) expect(body).toEqual(bodies[0]);
 	});
 
-	test("a malformed 2xx response fails closed and keeps the same retry identity", async ({
+	test("a malformed 2xx response fails closed and offers no retry", async ({
 		page,
 	}) => {
 		test.setTimeout(45_000);
 		const bodies: Array<Record<string, unknown>> = [];
 		await setupRfqPriceReview(page, {
-			previewHandler: (route) => {
-				bodies.push(route.request().postDataJSON() as Record<string, unknown>);
-				return route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body: JSON.stringify({ code: 0, data: { version: "1" } }),
-				});
+			previewHandler: (request) => {
+				bodies.push(request);
+				return {};
 			},
 		});
-		expect(bodies[1]?.clientRequestId).not.toBe(bodies[0]?.clientRequestId);
 
 		await expect(
-			page.getByText(/價格服務回傳不完整，無法確認這次操作的結果/),
+			page.getByRole("heading", { name: "目前無法完成價格確認" }),
 		).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "檢視不可變 RFQ 快照" }),
 		).toBeDisabled();
-		await page.getByRole("button", { name: "以原操作重試" }).click();
-		await expect.poll(() => bodies.length).toBe(2);
-		expect(bodies[1]).toEqual(bodies[0]);
+		await expect(
+			page.getByRole("button", { name: "以原操作重試" }),
+		).toHaveCount(0);
+		expect(bodies).toHaveLength(1);
 	});
 });

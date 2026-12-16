@@ -1,4 +1,3 @@
-/** Shares the coupon row grid so lead, details and radio stay aligned at 560px. */
 export function CouponSelectionSkeleton() {
 	return (
 		<div className="coupon-dialog__section" role="status" aria-busy="true">

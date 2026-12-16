@@ -4,7 +4,6 @@ import test from "node:test";
 import { Role } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
 import {
 	KYCStatus,
-	PayUniBindStatus,
 	StoreStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
@@ -21,18 +20,12 @@ import {
 	textSearchRequest,
 } from "../src/lib/store-search";
 
-/**
- * 商家清單的篩選分頁 → ListStores 請求欄位（決策簡報 D4 第 1 點、K2、K4）與登入信箱的兩段查詢（K5）。
- * 這裡釘的是「哪個分頁送哪個欄位」；契約本身（欄位語意）由 proto 與後端測試守。
- */
-
 test("篩選分頁對應的請求欄位（D4 第 1 點）", () => {
 	const expected: Record<FilterTab, object> = {
 		all: {},
 		approved: { kycStatus: KYCStatus.KYC_STATUS_APPROVED },
 		pending: { kycAwaitingReview: true },
 		rejected: { kycStatus: KYCStatus.KYC_STATUS_REJECTED },
-		rebind: { payuniBindStatus: PayUniBindStatus.FAILED },
 		suspended: { suspended: true },
 		closed: { status: StoreStatus.CLOSED },
 	};
@@ -86,11 +79,14 @@ test("沒有值的 query、accountId、pageToken 不放進請求", () => {
 	);
 });
 
-test("網址的 filter：不認得的值（含舊版的 active、forwarded）回到全部", () => {
+test("網址的 filter：不認得的值（含舊版的 active、forwarded、rebind）回到全部，沒有「待重新綁定」分頁", () => {
+	assert.equal(parseFilterTab("rebind"), "all");
+	assert.equal((FILTER_TABS as readonly string[]).includes("rebind"), false);
 	assert.equal(parseFilterTab("suspended"), "suspended");
 	assert.equal(parseFilterTab("pending"), "pending");
 	for (const legacy of [
 		"active",
+		"rebind",
 		"forwarded",
 		"forward_failed",
 		"monthly",

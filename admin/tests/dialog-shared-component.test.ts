@@ -3,13 +3,6 @@ import { readFile } from "node:fs/promises";
 import test, { afterEach } from "node:test";
 import { dom, React, requireFromTest } from "./fixtures/dom-harness";
 
-/**
- * 共用 Dialog（src/components/UI/Dialog.tsx）的行為：後台所有對話框的 a11y 都由它一處保證，
- * 所以這裡直接把它掛進 DOM 驗 WAI-ARIA APG modal dialog 的每一項，而不是掃各對話框的原始碼。
- * 「沒有人繞過它」由 dialog-skeleton-guard.test.ts 守。
- */
-
-// JSDOM 不排版，offsetParent 恆為 null，useFocusTrap 會把每個元素都當成看不見。
 Object.defineProperty(dom.window.HTMLElement.prototype, "offsetParent", {
 	configurable: true,
 	get(this: HTMLElement) {
@@ -38,7 +31,6 @@ afterEach(async () => {
 	doc.body.style.overflow = "";
 });
 
-/** 在 body 底下放一個「背景」：觸發鈕與一段頁面內容，再掛載對話框。 */
 async function mountWith(dialog: (onClose: () => void) => unknown) {
 	const page = doc.createElement("main");
 	const trigger = doc.createElement("button");
@@ -105,7 +97,7 @@ async function key(key: string, shiftKey = false) {
 }
 
 const panel = () => doc.querySelector('[role="dialog"]') as HTMLElement;
-/** 面板的版面子項（不含最後那組 toast live region）。 */
+
 const chrome = (el: Element) =>
 	[...el.children].filter((c) => !c.classList.contains("adm-toast-host"));
 
@@ -416,15 +408,12 @@ test("堆疊：Tab 循環只由最上層處理，下層的 focus trap 不介入"
 	const [low, top] = [
 		...doc.querySelectorAll('[role="dialog"]'),
 	] as HTMLElement[];
-	// 上層開啟後焦點在上層第一個可聚焦元素（標題列的關閉鍵）。
 	assert.ok(top.contains(doc.activeElement), "焦點在上層");
 	const lowLast = doc.getElementById("low-last") as HTMLElement;
-	// 對下層的最後一個元素送 Tab：下層不是最上層，不得把焦點繞回下層第一個元素。
 	lowLast.focus();
 	const before = doc.activeElement;
 	await key("Tab");
 	assert.equal(doc.activeElement, before, "下層的 trap 不處理 Tab");
-	// 上層自己的最後一個元素 Tab 會繞回上層第一個。
 	(doc.getElementById("top-last") as HTMLElement).focus();
 	await key("Tab");
 	assert.ok(
@@ -435,12 +424,7 @@ test("堆疊：Tab 循環只由最上層處理，下層的 focus trap 不介入"
 	assert.ok(!low.contains(doc.activeElement));
 });
 
-/**
- * 捲動結構的另一半在 CSS：面板限高並排成直欄，標題列與動作列不縮，只有內容區捲動。
- * 沒有這幾條，DOM 結構對了也不會捲（高內容會把動作列推出視窗）。
- */
 test("CSS：兩套面板都限高、直欄，只有內容區 overflow-y: auto", async () => {
-	/** 規則的選擇器清單含這個選擇器（逐項比對）者，宣告串在一起。 */
 	const declarations = (css: string, selector: string) => {
 		const noComments = css.replace(/\/\*[\s\S]*?\*\//gu, "");
 		let out = "";
@@ -497,8 +481,6 @@ test("CSS：兩套面板都限高、直欄，只有內容區 overflow-y: auto", 
 });
 
 test("樣式不依賴祖先：沒有任何 CSS 規則把對話框骨架限定在某個頁面祖先底下", async () => {
-	// 對話框 portal 到 body，不在頁面的 DOM 子樹裡；`.某頁 .modal-content` 這種規則一律不會命中。
-	// 對話框的樣式只能用骨架自己的 class（.modal-*、.adm-operation-dialog-*）。
 	const { readdir } = await import("node:fs/promises");
 	const files = (await readdir("src", { recursive: true, withFileTypes: true }))
 		.filter((e) => e.isFile() && e.name.endsWith(".css"))
@@ -515,8 +497,6 @@ test("樣式不依賴祖先：沒有任何 CSS 規則把對話框骨架限定在
 		for (const m of css.matchAll(/([^{}]+)\{/gu)) {
 			for (const selector of m[1].split(",")) {
 				const compounds = selector.trim().split(/\s*[>+~]\s*|\s+/u);
-				// 第一個複合選擇器是對話框骨架 class，才是「自己的規則」；骨架出現在後面的位置，
-				// 而且前面有不屬於骨架的祖先 ⇒ 依賴祖先。
 				const classesOf = (c: string) =>
 					[...c.matchAll(/\.([\w-]+)/gu)].map((x) => x[1]);
 				const first = classesOf(compounds[0]);
@@ -532,7 +512,6 @@ test("樣式不依賴祖先：沒有任何 CSS 規則把對話框骨架限定在
 	assert.deepEqual(offenders, []);
 });
 
-/** 兩個並列的對話框（a、b），可個別開關；b 在 a 之後掛載＝最上層。 */
 async function mountPair() {
 	const page = doc.createElement("main");
 	page.textContent = "頁面";
@@ -691,7 +670,6 @@ test("堆疊：外層與它的內層在同一個 commit 掛載（內層 effect �
 	assert.equal(isInert(inner), false, "最上層的內層不能 inert");
 	await key("Escape");
 	assert.deepEqual(closes, ["內層"], "Escape 只關內層");
-	// 內層與外層同在一個 commit 一起卸載後，隔離完整還原。
 	await React.act(async () => root.unmount());
 	assert.equal(doc.body.style.overflow, "");
 });
@@ -708,7 +686,6 @@ const { ToastProvider, useToast } = requireFromTest(
 	};
 };
 
-/** 掛一個 ToastProvider，底下可選地放對話框；回傳 showToast。 */
 async function mountToast(dialogs: unknown[] = []) {
 	let api: ReturnType<typeof useToast> | undefined;
 	const Probe = () => {
@@ -734,7 +711,6 @@ async function mountToast(dialogs: unknown[] = []) {
 const regionOf = (name: "status" | "alert", within: ParentNode = doc) =>
 	within.querySelector(`[data-toast-region="${name}"]`) as HTMLElement;
 
-/** 這個元素自己與祖先都沒有 inert／aria-hidden。 */
 const reachable = (el: Element) => {
 	for (let n: Element | null = el; n; n = n.parentElement) {
 		if (isInert(n) || n.getAttribute("aria-hidden") === "true") return false;
@@ -801,7 +777,6 @@ test("toast：對話框開著時進最上層對話框面板內的 live region，
 		"訊息必須在 aria-modal 面板內，面板外的內容可能不進無障礙樹",
 	);
 	assert.equal(reachable(region), true);
-	// body 那份不該同時顯示。
 	const bodyHost = [...doc.body.children].find((c) =>
 		c.hasAttribute("data-modal-exempt"),
 	) as HTMLElement;
@@ -842,7 +817,6 @@ test("toast：手機導覽抽屜是最上層的 modal 時，進抽屜內的 live
 	const { useModalStack } = requireFromTest("../src/lib/a11y") as {
 		useModalStack: (ref: unknown, enabled?: boolean) => unknown;
 	};
-	// 與 admin layout 相同的接法：導覽層登記進 modal 堆疊，抽屜（aria-modal 的 aside）裡放 ToastRegions。
 	const { useRef } = requireFromTest("react") as {
 		useRef: <T>(v: T) => { current: T };
 	};

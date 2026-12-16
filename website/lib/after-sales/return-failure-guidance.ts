@@ -11,11 +11,6 @@ interface ReturnFailureGuidanceInput {
 	providerStatus?: string;
 }
 
-/**
- * Turn return-logistics failures into seller-facing guidance. This mirrors the
- * seller shipment failure pattern: show cause, next steps, and useful links
- * instead of only exposing a provider message.
- */
 export function returnFailureGuidance(
 	input: ReturnFailureGuidanceInput,
 ): ShipmentErrorGuidance {

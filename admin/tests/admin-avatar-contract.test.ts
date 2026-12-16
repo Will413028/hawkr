@@ -2,28 +2,6 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { buildImageUrl } from "../src/utils/media";
 
-/**
- * 買家頭像欄位在 admin 用到的兩支列表端點上的 wire 契約：
- *   `GET /api/v1/admin/after_sales/appeals`（爭議列表 → disputes/page.tsx）
- *   `GET /api/v1/admin/orders`（商家詳情的訂單分頁 → merchants/[id]/page.tsx）
- *
- * 49 §6.6 把同一張買家頭像的九個對外名字收斂成扁平成對的 `avatarKey`／`avatarUrl`
- * （admin 這邊原本叫 `buyerAvatarKey`／`buyerAvatarUrl`）。名字改了而前端沒跟＝
- * 取值恆為 undefined、頭像變成佔位字母，而 TypeScript 不會有任何意見——介面是
- * 我們自己宣告的。所以這裡的斷言同樣分兩種：
- *   正向 — 新名取得到值，且頁面的取值運算（buildImageUrl(key, "avatar")）產出正確 URL
- *   反向 — 舊名在 wire 上**確實不存在**（否則「兩個名字都讀」的相容層照樣會通過）
- *
- * 兩份 fixture 是實打回應原文（2026-08-05，
- * `curl -H "Authorization: Bearer <admin JWT>" http://127.0.0.1:19900/...`）：
- * 本機建置的 gateway（含收斂 commit）經 SSH 通道接 dev cluster 的
- * aftersales-service / order-service，因為該 commit 當時尚未部署到 test-api。
- * 為了讓檔案能讀，records 只保留前兩筆、訂單的 items 已裁掉（本檔不驗那些欄位）。
- *
- * 範圍誠實標註：本檔驗的是 wire 形狀與取值運算，**不是**畫面渲染——本 repo 沒有
- * React component 測試 harness（tests/ 全是 node:test 純函式）。
- */
-
 const MEDIA_BASE = "https://test-media.example.com";
 const originalGate = process.env.NEXT_PUBLIC_MEDIA_BASE_URL;
 
@@ -32,7 +10,6 @@ afterEach(() => {
 	else delete process.env.NEXT_PUBLIC_MEDIA_BASE_URL;
 });
 
-// GET /api/v1/admin/after_sales/appeals?appeal_state=all&page=1&page_size=3
 const APPEAL_LIST_BODY = {
 	data: {
 		records: [
@@ -81,7 +58,6 @@ const APPEAL_LIST_BODY = {
 	code: 0,
 } as const;
 
-// GET /api/v1/admin/orders?page=1&page_size=2（items 已裁掉，本檔不驗）
 const ADMIN_ORDERS_BODY = {
 	data: {
 		records: [
@@ -132,8 +108,6 @@ const ADMIN_ORDERS_BODY = {
 	code: 0,
 } as const;
 
-// 收斂掉的舊名，一個都不准回到 wire 上。與 backend
-// gateway/internal/handler/avatar_jsonkey_test.go 的 banned 清單同一份意圖。
 const BANNED_AVATAR_KEYS = [
 	"buyerAvatarKey",
 	"buyerAvatarUrl",
@@ -168,7 +142,6 @@ test("爭議列表每筆的買家頭像是扁平成對 avatarKey/avatarUrl", () 
 		assertFlatAvatarPair(r, `appeal ${r.caseNo}`);
 		assert.ok(r.avatarKey.length > 0);
 		assert.ok(r.avatarUrl.includes(`/i/original/${r.avatarKey}`));
-		// 同一筆裡賣家 logo 維持 logoKey/logoUrl —— 拉平不該讓兩個主體撞名。
 		assert.notEqual(r.avatarKey, r.logoKey);
 	}
 });
@@ -190,8 +163,6 @@ test("merchants 頁的取值運算：avatarKey 過 buildImageUrl 拿到 avatar p
 		buildImageUrl(o.avatarKey, "avatar"),
 		`${MEDIA_BASE}/i/avatar/${o.avatarKey}`,
 	);
-	// 讀 avatarUrl 會拿到 /i/original/ 原圖再被剝回 key，繞一圈才回到同一張圖；
-	// 這條釘住「該讀 Key 不該讀 Url」的理由，而不只是宣告它。
 	assert.equal(
 		buildImageUrl(o.avatarUrl, "avatar"),
 		`${MEDIA_BASE}/i/avatar/${o.avatarKey}`,

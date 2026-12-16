@@ -1,26 +1,38 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
-import { type CustomerTag, fetchSellerTags } from "@/lib/seller/repo";
+import { type CustomerTag, listTags } from "@/lib/seller/crm";
+import { useCrmStoreId } from "./useCrmStoreId";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-/**
- * The seller's whole tag pool (`/app/sellers/me/tags`) — powers the customer-
- * list filter chips and the tag-editor suggestions. Both mount at once while the
- * customer drawer is open, so they share one identity-scoped cache entry instead
- * of each firing its own `fetchSellerTags` (a genuine read dedup, unlike the
- * params-keyed customer list). Read-only and non-critical: a failure resolves to
- * an empty pool so the rest of the page keeps working.
- */
-export function useSellerTags(): CustomerTag[] {
+const NO_TAGS: CustomerTag[] = [];
+
+interface UseSellerTagsResult {
+	tags: CustomerTag[];
+
+	error: string | null;
+}
+
+export function useSellerTags(): UseSellerTagsResult {
 	const identity = useQueryIdentity();
+	const { storeId, error: storeError } = useCrmStoreId();
+	const defaults = useDefaultErrorText();
 	const query = useQuery({
 		queryKey: queryKeys.seller.tags(identity),
-		queryFn: fetchSellerTags,
-		enabled: identity.activeRole === "seller",
+		queryFn: () => listTags(storeId as string),
+		enabled: identity.activeRole === "seller" && Boolean(storeId),
 		staleTime: 60_000,
 	});
-	return useMemo(() => query.data ?? [], [query.data]);
+	const failure = storeError ?? query.error;
+	return useMemo(
+		() => ({
+			tags: query.data ?? NO_TAGS,
+			error: failure ? errorText(failure, defaults) : null,
+		}),
+		[query.data, failure, defaults],
+	);
 }

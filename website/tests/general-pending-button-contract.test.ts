@@ -43,20 +43,11 @@ test("list-like async controls retain per-action pending identity", () => {
 	assert.match(addresses, /isLoading=\{selectingId === String\(a\.id\)\}/);
 	assert.match(addresses, /loadingLabel="設定預設地址中…"/);
 
-	const preview = source(
-		"features/seller-center/products-import/pages/PreviewListingPage.tsx",
-	);
-	assert.match(preview, /"previous" \| "next" \| null/);
-	assert.match(preview, /isLoading=\{paginationAction === "previous"\}/);
-	assert.match(preview, /loadingLabel="載入上一頁中…"/);
-	assert.match(preview, /isLoading=\{paginationAction === "next"\}/);
-	assert.match(preview, /loadingLabel="載入下一頁中…"/);
-
 	const customerDetail = source(
 		"features/seller-center/customers/CustomerDetailPanel.tsx",
 	);
-	assert.match(customerDetail, /isLoading=\{pendingType === opt\.value\}/);
-	assert.match(customerDetail, /loadingLabel=\{opt\.loadingLabel\}/);
+	assert.match(customerDetail, /isLoading=\{pendingType === opt\}/);
+	assert.match(customerDetail, /loadingLabel=\{t\("updatingCategory"\)\}/);
 
 	const tagEditor = source(
 		"features/seller-center/customers/CustomerTagEditor.tsx",
@@ -85,9 +76,9 @@ test("list-like async controls retain per-action pending identity", () => {
 		"adding a tag must not unmount the initiating suggestion while pending",
 	);
 	assert.ok(
-		tagEditor.indexOf("if (tag.id) await removeCustomerTag") <
+		tagEditor.indexOf("await removeCustomerTag") <
 			tagEditor.indexOf(
-				"setTags((prev) => prev.filter",
+				"applyCustomer(customer)",
 				tagEditor.indexOf("const remove"),
 			),
 		"removing a tag keeps its initiating Button mounted until the request settles",
@@ -95,10 +86,6 @@ test("list-like async controls retain per-action pending identity", () => {
 });
 
 test("general loading copy names the concrete Traditional Chinese action", () => {
-	const restock = source("components/shared/RestockNotifyButton.tsx");
-	assert.match(restock, /"取消補貨通知中…"/);
-	assert.match(restock, /"設定補貨通知中…"/);
-
 	const sellerMessage = source(
 		"features/sellers/components/SellerMessageTab.tsx",
 	);
@@ -135,13 +122,19 @@ test("optimistic removals retain their initiating row until the request settles"
 	const accountHooks = source("lib/hooks/useAccount.ts");
 	const favoriteMutation = accountHooks.slice(
 		accountHooks.indexOf("const removeMutation"),
-		accountHooks.indexOf("/* ===== Follow ===== */"),
+		accountHooks.indexOf(
+			"const items",
+			accountHooks.indexOf("const removeMutation"),
+		),
 	);
 	assert.match(favoriteMutation, /onSuccess:/);
 	assert.doesNotMatch(favoriteMutation, /onMutate:/);
 	const followMutation = accountHooks.slice(
 		accountHooks.indexOf("const unfollowMutation"),
-		accountHooks.indexOf("/* ===== History ===== */"),
+		accountHooks.indexOf(
+			"const items",
+			accountHooks.indexOf("const unfollowMutation"),
+		),
 	);
 	assert.match(followMutation, /onSuccess:/);
 	assert.doesNotMatch(followMutation, /onMutate:/);

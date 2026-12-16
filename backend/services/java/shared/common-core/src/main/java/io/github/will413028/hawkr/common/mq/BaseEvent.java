@@ -10,15 +10,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Base class for all MQ events
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 public class BaseEvent {
-
     private String eventId;
     private String eventType;
     private String version;
@@ -27,9 +23,6 @@ public class BaseEvent {
     private String correlationId;
     private Map<String, String> metadata;
 
-    /**
-     * Initialize common fields for a new event
-     */
     public void initializeEvent(String eventType, String source) {
         this.eventId = UUID.randomUUID().toString();
         this.eventType = eventType;
@@ -39,9 +32,6 @@ public class BaseEvent {
         this.metadata = new HashMap<>();
     }
 
-    /**
-     * Create a new event with common fields initialized
-     */
     public static BaseEvent create(String eventType, String source) {
         return BaseEvent.builder()
                 .eventId(UUID.randomUUID().toString())

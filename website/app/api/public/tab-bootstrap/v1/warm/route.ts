@@ -1,10 +1,12 @@
+import { MARKET_INITIAL_PAGE_SIZE } from "@/features/market/components/MarketProductsSection";
 import {
 	getCachedCategoryTree,
 	getCachedHotProducts,
+	getCachedMarketFirstPage,
 	getCachedPopularHashtags,
-	getCachedProductsFirstPage,
 	getCachedRecommendedSellers,
 } from "@/lib/api/cached";
+import { requestLocale } from "@/lib/intl/request-locale";
 
 type WarmableTab = "feed" | "market" | "search";
 
@@ -12,20 +14,10 @@ function isWarmableTab(value: string | null): value is WarmableTab {
 	return value === "feed" || value === "market" || value === "search";
 }
 
-/**
- * Data-only idle warmer for the anonymous main tabs.
- *
- * `router.prefetch()` remains reserved for hover/focus intent because those
- * signals provide real dwell time before navigation. Idle warming uses this
- * endpoint; touch pointer-down starts no speculative request so the following
- * click owns the connection. Market/Search fill the exact safe Cache-Components
- * entries used by their canonical landings. `feed` stays accepted for older
- * clients but is a no-op: its bounded direct gateway response is private and
- * cannot warm browser or Cache Components state, so speculative reads would
- * only duplicate the real navigation.
- */
 export async function GET(request: Request) {
-	const tab = new URL(request.url).searchParams.get("tab");
+	const params = new URL(request.url).searchParams;
+	const tab = params.get("tab");
+	const locale = requestLocale(params);
 	if (!isWarmableTab(tab)) {
 		return Response.json(
 			{ code: 400, message: "invalid tab" },
@@ -37,16 +29,17 @@ export async function GET(request: Request) {
 	}
 
 	if (tab === "feed") {
-		// Backward-compatible no-op for already-loaded clients.
 	} else if (tab === "market") {
 		await Promise.all([
-			getCachedProductsFirstPage(100).catch(() => null),
-			getCachedCategoryTree().catch(() => null),
-			getCachedPopularHashtags(8).catch(() => null),
+			getCachedMarketFirstPage(MARKET_INITIAL_PAGE_SIZE, locale).catch(
+				() => null,
+			),
+			getCachedCategoryTree(locale).catch(() => null),
+			getCachedPopularHashtags(8, locale).catch(() => null),
 			getCachedRecommendedSellers(12).catch(() => null),
 		]);
 	} else {
-		await getCachedHotProducts(8).catch(() => null);
+		await getCachedHotProducts(8, locale).catch(() => null);
 	}
 
 	return new Response(null, {

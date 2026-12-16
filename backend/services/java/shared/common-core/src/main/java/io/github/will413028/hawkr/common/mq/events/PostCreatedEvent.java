@@ -10,24 +10,19 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.List;
 
-/**
- * Event published when a post is created.
- * Consumers: notification-service (notify followers).
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class PostCreatedEvent extends BaseEvent {
-
     private Long postId;
     private Long authorId;
     private String authorName;
     private String content;
     private List<String> imageUrls;
-    private List<Long> productIds;  // Tagged products
-    private Integer visibility;  // 0=public, 1=followers only
+    private List<Long> productIds;
+    private Integer visibility;
 
     public static PostCreatedEvent create(Long postId, Long authorId, String authorName,
                                            String content, List<String> imageUrls,

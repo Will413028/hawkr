@@ -1,14 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import { mockGuestSession } from "./helpers/mock-gateway";
 import { installProviderMocks } from "./helpers/mock-gsi";
 
-/**
- * 語系路由（ADR 2026-10-17 D1）：zh-TW 在 `/…`、en 在 `/en/…`，URL 是唯一的語系來源。
- *
- * 這份 spec 跑在 dev flavor 的建置上（本機與 CI 的 E2E 都是），dev flavor 路由全部支援的語系，
- * 所以 `/en` 在這裡存在；prod flavor 只路由已發佈的語系（`/en` 回 404），那一半由 `lib/intl` 的單元測試
- * 鎖住。這份 spec 不登入（不設 session cookie），所以受保護頁只測「被導到哪裡」。
- */
 test.describe("locale routing", { tag: ["@ui"] }, () => {
 	test.beforeEach(async ({ page }) => {
 		await installProviderMocks(page);
@@ -43,7 +37,6 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 			"content",
 			"en_US",
 		);
-		// the page itself is still the zh-TW text until the English copy exists
 		await expect(page.locator("main")).toContainText("常見問題");
 	});
 
@@ -127,6 +120,7 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 		const problems: string[] = [];
 		const hydration =
 			/hydrat|react\.dev\/errors\/(?:418|419|422|423|425)|Minified React error #(?:418|419|422|423|425)/i;
+		captureHydrationDiagnostics(page);
 		page.on("console", (message) => {
 			if (message.type() === "error" && hydration.test(message.text())) {
 				problems.push(message.text());
@@ -198,13 +192,10 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 	}) => {
 		const health = await request.get("/api/health");
 		expect(health.status()).toBe(200);
-		// `/en/api/health` is not a route
 		expect((await request.get("/en/api/health")).status()).toBe(404);
-		// platform files that are not pages
 		expect((await request.get("/apple-app-site-association")).status()).toBe(
 			200,
 		);
-		// the delegated workspace has its own zh-TW root layout
 		const adm = await request.get("/adm/unavailable");
 		expect(adm.status()).toBe(200);
 		expect(await adm.text()).toMatch(/<html[^>]*\blang="zh-TW"/);
@@ -222,7 +213,6 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 		]) {
 			expect((await request.get(path)).status(), path).toBe(404);
 		}
-		// an asset-looking tail does not take a guarded page out of the guard
 		const guarded = await request.get("/account/orders/HK-1.png", {
 			maxRedirects: 0,
 		});
@@ -230,7 +220,6 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 		expect(new URL(guarded.headers().location ?? "", "http://x").pathname).toBe(
 			"/login",
 		);
-		// generated root files and public/ files
 		for (const path of [
 			"/robots.txt",
 			"/sitemap.xml",
@@ -245,7 +234,6 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 		page,
 	}) => {
 		await page.goto("/en/faq");
-		// the footer streams in after the document: wait for it, then read every link
 		await expect(
 			page.locator('footer a[href="/en/about"]').first(),
 		).toBeVisible();
@@ -254,7 +242,6 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 			.evaluateAll((anchors) =>
 				anchors.map((anchor) => anchor.getAttribute("href") ?? ""),
 			);
-		// Pages only: staff, API and platform paths and files are not localized.
 		const notPages =
 			/^\/(?:api|adm|_next|\.well-known)(?:\/|$)|\.[A-Za-z0-9]{1,8}$/;
 		const pages = hrefs.filter(
@@ -265,7 +252,6 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 			"links that would drop the reader into the zh-TW site",
 		).toEqual([]);
 		expect(pages.length, "page links found").toBeGreaterThan(12);
-		// the home link is the bare locale, not /
 		expect(pages).toContain("/en");
 	});
 
@@ -295,7 +281,6 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 		page,
 	}) => {
 		await page.goto("/en/faq");
-		// 手機版導覽列的登入連結與桌機版是不同元素，只取看得到的那一個。
 		const login = page.locator('a[href^="/en/login"]:visible').first();
 		await expect(login).toHaveAttribute("data-hk-hard-navigation", "");
 		await login.click();

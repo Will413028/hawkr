@@ -13,14 +13,6 @@ interface NotificationBellProps {
 	onMouseEnter?: React.MouseEventHandler<HTMLAnchorElement>;
 }
 
-/**
- * Wraps an icon link with a live unread-count badge sourced from the active
- * session's notification feed. Renders nothing extra when count is 0 — keeps
- * the navbar quiet for empty inboxes.
- *
- * The host chrome (classes, 44px floor, event surface, count live region)
- * lives in NavBubbleLink, shared with CartBubble and ChatBubble.
- */
 const unreadLabel = (display: string) => `${display} 則未讀`;
 
 export default function NotificationBell({

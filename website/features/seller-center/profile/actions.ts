@@ -12,11 +12,6 @@ function validSellerCacheId(value: string | undefined): value is string {
 	return Boolean(value && /^\d{1,20}$/.test(value));
 }
 
-/**
- * 伺服器端確認這個請求帶著有效的 session：把訪客的 `__Host-hk_session` 轉送給單體的 GetSession（GET，
- * 唯讀；D6，ADR 2026-10-30-identity-self-hosted-federated-login）。沒有 cookie、單體說沒登入或答不出來，
- * 都不放行。
- */
 async function hasLiveSession(): Promise<boolean> {
 	const cookie = await sessionCookieHeader();
 	if (!cookie) return false;
@@ -27,17 +22,10 @@ async function hasLiveSession(): Promise<boolean> {
 		).getSession({});
 		return Boolean(res.account?.id);
 	} catch {
-		// 「沒登入」與「單體暫時答不出來」都不放行；後者讓使用者重試。
 		return false;
 	}
 }
 
-/**
- * Seller profile writes happen against the gateway, while the public
- * storefront is cached by both the internal account id and canonical
- * store-code route. Expire both immediately after a successful own-profile
- * update so the next storefront request reads the new public profile.
- */
 export async function revalidateOwnSellerProfile(input: {
 	accountId?: string;
 	storeCode?: string;

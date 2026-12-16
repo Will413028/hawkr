@@ -36,12 +36,6 @@ function subscribe(onStoreChange: () => void): () => void {
 	return () => mediaQuery.removeEventListener("change", onStoreChange);
 }
 
-/**
- * The seller post page keeps separate desktop and phone layouts in the DOM.
- * Resolve the active breakpoint after hydration so only the visible layout is
- * allowed to mount remote media; a server snapshot of null prevents an eager
- * image request from the wrong layout during hydration.
- */
 export function useSellerPostsViewport(): SellerPostsViewport {
 	return React.useSyncExternalStore(
 		subscribe,

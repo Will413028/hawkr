@@ -8,20 +8,15 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a user removes a like
- * Consumers: (internal analytics)
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class LikeRemovedEvent extends BaseEvent {
-
     private Long likeId;
     private Long likerId;
-    private String targetType;  // POST, COMMENT
+    private String targetType;
     private Long targetId;
 
     public static LikeRemovedEvent create(Long likeId, Long likerId, String targetType, Long targetId) {

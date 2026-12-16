@@ -32,7 +32,7 @@ type BuyerBuyer struct {
 	Phone         *string
 	Gender        *string
 	Avatar        *string
-	AvatarAssetID *string
+	AvatarAssetID *uuid.UUID
 	BirthDate     pgtype.Date
 	City          *string
 	Job           *string
@@ -42,57 +42,29 @@ type BuyerBuyer struct {
 	PiiClearedAt  *time.Time
 }
 
+type BuyerEvidenceSnapshot struct {
+	ID            uuid.UUID
+	CaptureID     uuid.UUID
+	ContentKind   string
+	ContentID     int64
+	BuyerID       int64
+	CapturedAt    time.Time
+	Content       []byte
+	ContentSha256 []byte
+	CreatedAt     time.Time
+}
+
 type BuyerFavorite struct {
 	BuyerID   int64
-	ProductID int64
+	ProductID uuid.UUID
 	CreatedAt time.Time
-}
-
-type BuyerMediaRefSync struct {
-	RefType   string
-	RefID     string
-	Seq       int64
-	SyncedSeq int64
-	UpdatedAt time.Time
-}
-
-type BuyerMembership struct {
-	ID          uuid.UUID
-	BuyerID     int64
-	PlanCode    string
-	PeriodStart time.Time
-	PeriodEnd   time.Time
-	Source      string
-	Status      string
-	RequestID   string
-	GrantedBy   *int64
-	Note        string
-	CreatedAt   time.Time
-}
-
-type BuyerMembershipPlan struct {
-	PlanCode           string
-	DisplayName        string
-	MonthlyAnswerLimit int32
-	MonthlyPriceTwd    int64
-	IsPurchasable      bool
-	Version            int64
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
 }
 
 type BuyerRestockSubscription struct {
 	BuyerID   int64
-	ProductID int64
+	SkuID     uuid.UUID
+	ProductID uuid.UUID
 	CreatedAt time.Time
-}
-
-type BuyerRetiredAsset struct {
-	RefType    string
-	RefID      string
-	AssetID    string
-	RetiredAt  time.Time
-	UnlinkedAt *time.Time
 }
 
 type BuyerSellerSubscription struct {
@@ -116,6 +88,6 @@ type BuyerShippingAddress struct {
 
 type BuyerVisitHistory struct {
 	BuyerID   int64
-	ProductID int64
+	ProductID uuid.UUID
 	VisitedAt time.Time
 }

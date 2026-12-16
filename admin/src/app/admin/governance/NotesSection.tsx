@@ -18,7 +18,6 @@ import {
 } from "@/lib/keyset-pages";
 import { severityChangeText } from "./notes";
 
-/** 一頁註記（舊到新）的讀取結果；措施與案件各自的 ListXxxNotes 都符合這個形狀。 */
 export interface NotesQuery {
 	data: { notes: GovernanceNote[]; nextPageToken: string } | undefined;
 	isLoading: boolean;
@@ -29,28 +28,22 @@ export interface NotesQuery {
 }
 
 export interface NotesCreate {
-	/** 新增一則註記；失敗時 reject，成功後呼叫端負責讓清單重讀。 */
 	create: (body: string) => Promise<unknown>;
 	isPending: boolean;
 }
 
 export interface NotesSectionProps {
-	/** 區塊標題的 id；同一頁上每個註記區各自一個。 */
 	titleId: string;
-	/** 輸入框的 id。 */
+
 	bodyId: string;
-	/** 註記掛在哪個資源上（措施或案件的 id），原樣傳給下面兩個 hook。 */
+
 	scopeId: string;
-	/** 讀一頁註記的 hook：每次渲染以同樣的順序呼叫。 */
+
 	useNotes: (scopeId: string, pageToken: string) => NotesQuery;
-	/** 新增註記的 hook。 */
+
 	useCreateNote: (scopeId: string) => NotesCreate;
 }
 
-/**
- * 內部註記：只新增的時間軸（舊到新），只有後台看得到。寫註記不經 etag、不改它掛的資源的版本，所以與其他操作互不影響。
- * 措施與案件共用這個區塊，各自給自己的讀取與新增；改嚴重度時寫的註記在標頭列出改前與改後。
- */
 export default function NotesSection({
 	titleId,
 	bodyId,

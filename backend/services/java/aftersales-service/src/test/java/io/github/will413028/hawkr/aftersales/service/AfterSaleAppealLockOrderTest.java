@@ -35,23 +35,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * backend#3262 P0 <b>生產端</b>的協定守衛：{@code submitAppeal} 必須
- * 「先持鎖、再判定資格、然後才做任何耗時的事」。
- *
- * <p>撥款閘門那一半（消費端）由 {@code AfterSalePayoutHoldServiceTest} /
- * {@code AfterSalePayoutHoldBoundaryTest} / {@code AfterSalePayoutHoldLockProtocolIT} 守著。
- * 兩半缺一，順序保證就不成立：
- * <ul>
- *   <li>鎖<b>晚於</b>資格判定 ⇒ 判定通過到上鎖之間仍有窗口，閘門探不到 ⇒ P0 復活</li>
- *   <li>資格判定用的是<b>非持鎖</b>那一次讀 ⇒ 判定基於可能已過期的值，且與鎖無因果關係</li>
- *   <li>媒體 RPC 排在鎖<b>之前</b>再重檢 ⇒ 交易自己跑得慢就把買家合法取得的申訴權利打掉（禁止）</li>
- * </ul>
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AfterSaleAppealLockOrderTest {
-
     private static final Long BUYER_ID = 1001L;
     private static final String CASE_NO = "AS-ORDER";
 
@@ -84,14 +70,11 @@ class AfterSaleAppealLockOrderTest {
         return c;
     }
 
-    /** 擁有權那一次讀（非持鎖）永遠回「看起來完全合格」，以突顯資格判定實際採信的是哪一份。 */
     private void ownershipReadLooksEligible() {
         when(caseService.getCaseForBuyer(eq(BUYER_ID), eq(CASE_NO)))
                 .thenReturn(aCase(AfterSaleAppealState.NONE.value(),
                         DateTimeUtils.nowUtc().minusHours(1)));
     }
-
-    // ==================== 資格判定必須採信「持鎖那一份」 ====================
 
     @Test
     @DisplayName("持鎖重讀顯示已申訴 ⇒ 拒絕（證明 A2 採信的是持鎖讀，不是擁有權那次讀）")
@@ -113,7 +96,7 @@ class AfterSaleAppealLockOrderTest {
         ownershipReadLooksEligible();
         when(caseMapper.selectByCaseNoForUpdate(CASE_NO))
                 .thenReturn(aCase(AfterSaleAppealState.NONE.value(),
-                        DateTimeUtils.nowUtc().minusHours(100)));   // QA 重現用的時序
+                        DateTimeUtils.nowUtc().minusHours(100)));
 
         AfterSalesBusinessException ex = assertThrows(AfterSalesBusinessException.class,
                 () -> service.submitAppeal(BUYER_ID, CASE_NO, "R", "D", List.of()));
@@ -133,8 +116,6 @@ class AfterSaleAppealLockOrderTest {
         assertEquals(GrpcResponseCode.AFTERSALE_NOT_FOUND.code(), ex.code());
     }
 
-    // ==================== 順序：鎖 → 判定 → 耗時工作 → CAS ====================
-
     @Test
     @DisplayName("順序不變式：持鎖 → （資格判定）→ media RPC → CAS，media 絕不得排在持鎖之前")
     void lockIsTakenBeforeAnyExpensiveWork() {
@@ -147,8 +128,6 @@ class AfterSaleAppealLockOrderTest {
         service.submitAppeal(BUYER_ID, CASE_NO, "R", "D", List.of("tok1"));
 
         InOrder order = inOrder(caseMapper, evidenceService);
-        // 鎖必須第一個發生：它之後的一切（含無界的 media RPC）都被這把鎖保護著，
-        // 撥款閘門在這段期間探測會取不到鎖 ⇒ fail-closed。
         order.verify(caseMapper).selectByCaseNoForUpdate(CASE_NO);
         order.verify(evidenceService).finalizeAndInsert(eq(CASE_NO), eq(BUYER_ID), any(), anyString());
         order.verify(caseMapper).markAppealed(eq(CASE_NO), any(), anyString(), anyString());
@@ -160,7 +139,7 @@ class AfterSaleAppealLockOrderTest {
         ownershipReadLooksEligible();
         when(caseMapper.selectByCaseNoForUpdate(CASE_NO))
                 .thenReturn(aCase(AfterSaleAppealState.NONE.value(),
-                        DateTimeUtils.nowUtc().minusHours(71).minusMinutes(59)));   // 剩約 1 分鐘
+                        DateTimeUtils.nowUtc().minusHours(71).minusMinutes(59)));
         when(caseMapper.markAppealed(eq(CASE_NO), any(), anyString(), anyString())).thenReturn(1);
 
         assertEquals(CASE_NO, service.submitAppeal(BUYER_ID, CASE_NO, "R", "D", List.of()));

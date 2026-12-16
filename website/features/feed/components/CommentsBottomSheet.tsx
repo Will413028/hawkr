@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import PostComments from "./PostComments";
 
 interface Props {
-	postId: number | string | null;
+	postId: string | null;
 	open: boolean;
 	onClose: () => void;
 }
@@ -13,12 +13,6 @@ interface Props {
 const DISMISS_RATIO = 0.25;
 const DISMISS_VELOCITY = 0.6;
 
-/**
- * Mobile bottom sheet for feed comments — mirrors IG's reels comment UX.
- * The pager surface stays mounted underneath; the sheet's full-bleed
- * scrim swallows pointer events so the pager doesn't react to drags
- * happening inside the sheet.
- */
 export default function CommentsBottomSheet({ postId, open, onClose }: Props) {
 	const [mounted, setMounted] = React.useState(false);
 	const [dragY, setDragY] = React.useState(0);
@@ -53,15 +47,12 @@ export default function CommentsBottomSheet({ postId, open, onClose }: Props) {
 		setDragging(true);
 		try {
 			e.currentTarget.setPointerCapture(e.pointerId);
-		} catch {
-			// older WebKit: ignore
-		}
+		} catch {}
 	};
 
 	const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
 		const g = gestureRef.current;
 		if (!g || e.pointerId !== g.pointerId) return;
-		// Only allow drag DOWN; ignore drag-up (no expand-beyond-sheet).
 		setDragY(Math.max(0, e.clientY - g.startY));
 	};
 
@@ -74,9 +65,7 @@ export default function CommentsBottomSheet({ postId, open, onClose }: Props) {
 			if (e.currentTarget.hasPointerCapture(e.pointerId)) {
 				e.currentTarget.releasePointerCapture(e.pointerId);
 			}
-		} catch {
-			// noop
-		}
+		} catch {}
 		const dy = Math.max(0, e.clientY - g.startY);
 		const dt = Math.max(performance.now() - g.startTime, 1);
 		const velocity = dy / dt;

@@ -10,14 +10,8 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 倒數對帳兜底（03 §5.8.7）。
- * 每日掃 paused 超過 {@code STALLED_DAYS} 天的訂單，反查 AfterSales 確認是否需要恢復。
- * 防止 MQ 事件遺失導致訂單永久卡暫停。
- */
 @Component
 public class CountdownRecoveryWorker {
-
     private static final ObsLogger log = ObsLogger.forClass(CountdownRecoveryWorker.class);
 
     private static final int STALLED_DAYS = 7;
@@ -32,9 +26,6 @@ public class CountdownRecoveryWorker {
         this.countdownService = countdownService;
     }
 
-    /**
-     * 每日 03:00 UTC 掃描。
-     */
     @Scheduled(cron = "${hawkr.order.countdown-recovery-scan-cron:0 0 3 * * ?}", zone = "UTC")
     public void scan() {
         LocalDateTime threshold = DateTimeUtils.nowUtc().minusDays(STALLED_DAYS);

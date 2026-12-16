@@ -7,13 +7,11 @@ import (
 	"strings"
 )
 
-// Package 是一個套件與它 import 的套件（含測試檔的 import）。
 type Package struct {
 	ImportPath string
 	Imports    []string
 }
 
-// Violation 是一條違反依賴規則的紀錄。Import 為空代表違規的是套件本身的位置。
 type Violation struct {
 	Package string
 	Import  string
@@ -30,14 +28,16 @@ func (v Violation) String() string {
 type layer int
 
 const (
-	layerExternal   layer = iota // 單體 module 以外：標準庫與第三方
-	layerCmd                     // cmd/...：組裝點，可以接任何東西
-	layerPlatform                // internal/platform/...
-	layerModuleAPI               // internal/modules/<名稱>：模組的公開 API
-	layerModuleImpl              // internal/modules/<名稱>/...：模組的實作
-	layerLegacy                  // internal/legacy/...：遷移期的暫時轉接
-	layerHTTPAPI                 // internal/httpapi/...：對外 HTTP 入口
-	layerArch                    // internal/arch：本檢查
+	layerExternal layer = iota
+	layerCmd
+	layerCmdHawkr
+	layerApp
+	layerPlatform
+	layerModuleAPI
+	layerModuleImpl
+	layerLegacy
+	layerHTTPAPI
+	layerArch
 	layerUnknown
 )
 
@@ -52,12 +52,17 @@ func locate(importPath string) location {
 	}
 	parts := strings.Split(strings.TrimPrefix(strings.TrimPrefix(importPath, ModulePath), "/"), "/")
 	if parts[0] == "cmd" {
+		if len(parts) > 1 && parts[1] == "hawkr" {
+			return location{layer: layerCmdHawkr}
+		}
 		return location{layer: layerCmd}
 	}
 	if len(parts) < 2 || parts[0] != "internal" {
 		return location{layer: layerUnknown}
 	}
 	switch parts[1] {
+	case "app":
+		return location{layer: layerApp}
 	case "platform":
 		return location{layer: layerPlatform}
 	case "legacy":
@@ -79,7 +84,6 @@ func locate(importPath string) location {
 	return location{layer: layerUnknown}
 }
 
-// Check 回傳 pkgs 違反依賴規則之處。modulesOnDisk 是 internal/modules 底下實際存在的目錄名。
 func Check(pkgs []Package, deps map[string][]string, modulesOnDisk []string) []Violation {
 	var out []Violation
 	for _, m := range modulesOnDisk {
@@ -90,7 +94,7 @@ func Check(pkgs []Package, deps map[string][]string, modulesOnDisk []string) []V
 	for _, p := range pkgs {
 		from := locate(p.ImportPath)
 		if from.layer == layerUnknown {
-			out = append(out, Violation{Package: p.ImportPath, Rule: "套件不在任何已知的層：cmd、internal/{platform,modules/<名稱>,legacy,httpapi,arch}"})
+			out = append(out, Violation{Package: p.ImportPath, Rule: "套件不在任何已知的層：cmd、internal/{app,platform,modules/<名稱>,legacy,httpapi,arch}"})
 			continue
 		}
 		for _, imp := range p.Imports {
@@ -107,7 +111,6 @@ func Check(pkgs []Package, deps map[string][]string, modulesOnDisk []string) []V
 	return out
 }
 
-// CheckInternal 檢查根套件與模組內部 package 的依賴圖。
 func CheckInternal(pkgs []Package, graphs map[string]InternalGraph, modulesOnDisk []string) []Violation {
 	var out []Violation
 	packagesOnDisk := make(map[string]bool, len(pkgs))
@@ -180,7 +183,6 @@ func CheckInternal(pkgs []Package, graphs map[string]InternalGraph, modulesOnDis
 	return out
 }
 
-// ValidateInternalGraphs 檢查圖的節點、邊與環。
 func ValidateInternalGraphs(graphs map[string]InternalGraph) []string {
 	var problems []string
 	for m, graph := range graphs {
@@ -196,6 +198,17 @@ func forbidden(from, to location, deps map[string][]string) string {
 	switch from.layer {
 	case layerCmd, layerArch:
 		return ""
+	case layerCmdHawkr:
+		if to.layer != layerApp {
+			return "cmd/hawkr 只能依賴 internal/app"
+		}
+	case layerApp:
+		switch to.layer {
+		case layerPlatform, layerModuleAPI, layerLegacy, layerHTTPAPI:
+			return ""
+		case layerExternal, layerCmd, layerCmdHawkr, layerApp, layerModuleImpl, layerArch, layerUnknown:
+			return "internal/app 只能依賴 platform、模組公開 API、legacy 與 httpapi"
+		}
 	case layerPlatform:
 		if to.layer != layerPlatform {
 			return "platform 只能依賴 platform"
@@ -215,7 +228,7 @@ func forbidden(from, to location, deps map[string][]string) string {
 				return fmt.Sprintf("依賴表不允許模組 %s 依賴 %s", from.module, to.module)
 			}
 			return ""
-		case layerExternal, layerCmd, layerLegacy, layerHTTPAPI, layerArch, layerUnknown:
+		case layerExternal, layerCmd, layerCmdHawkr, layerApp, layerLegacy, layerHTTPAPI, layerArch, layerUnknown:
 			return "模組只能依賴 platform 與依賴表允許的模組"
 		default:
 			return "模組只能依賴 platform 與依賴表允許的模組"
@@ -233,7 +246,6 @@ func forbidden(from, to location, deps map[string][]string) string {
 	return ""
 }
 
-// ValidateTable 檢查依賴表本身：依賴的對象必須存在、不得依賴自己、不得重複、不得有環。
 func ValidateTable(deps map[string][]string) []string {
 	var problems []string
 	names := make([]string, 0, len(deps))

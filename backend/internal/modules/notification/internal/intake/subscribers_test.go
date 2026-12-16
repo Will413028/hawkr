@@ -1,0 +1,195 @@
+package intake
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
+)
+
+var tokenPurgeSubscribers = []string{"PurgeTokensOnSuspended", "PurgeTokensOnAccountDeleted"}
+
+var majorVersion = regexp.MustCompile(`^v[0-9]+$`)
+
+func importNames(f *ast.File) map[string]string {
+	out := map[string]string{}
+	for _, imp := range f.Imports {
+		p, err := strconv.Unquote(imp.Path.Value)
+		if err != nil {
+			continue
+		}
+		name := path.Base(p)
+		if majorVersion.MatchString(name) {
+			name = path.Base(path.Dir(p))
+		}
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		out[name] = p
+	}
+	return out
+}
+
+func calls(fn *ast.FuncDecl, imports map[string]string) []string {
+	var out []string
+	ast.Inspect(fn.Body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		switch f := call.Fun.(type) {
+		case *ast.SelectorExpr:
+			if x, ok := f.X.(*ast.Ident); ok {
+				if p, ok := imports[x.Name]; ok {
+					out = append(out, p+"."+f.Sel.Name)
+					return true
+				}
+			}
+			out = append(out, "."+f.Sel.Name)
+		case *ast.Ident:
+			out = append(out, f.Name)
+		}
+		return true
+	})
+	return out
+}
+
+func funcs(t *testing.T, file string) ([]*ast.FuncDecl, map[string]string) {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []*ast.FuncDecl
+	for _, d := range f.Decls {
+		if fn, ok := d.(*ast.FuncDecl); ok {
+			out = append(out, fn)
+		}
+	}
+	return out, importNames(f)
+}
+
+func TestSynchronousSubscribersOnlyAccept(t *testing.T) {
+	files, err := filepath.Glob("subscribers*.go")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("找不到 subscribers*.go（%v）", err)
+	}
+	total, helpers := 0, 0
+	for _, file := range slices.DeleteFunc(files, func(f string) bool { return strings.HasSuffix(f, "_test.go") || f == "subscribers_governance.go" }) {
+		fns, imports := funcs(t, file)
+		for _, fn := range fns {
+			if slices.Contains(pureSubscriberHelpers, fn.Name.Name) {
+				helpers++
+				if got := calls(fn, imports); len(got) != 0 {
+					t.Errorf("%s 的純函式 helper %s 呼叫了 %v；免檢的 helper 不准呼叫任何函式", file, fn.Name.Name, got)
+				}
+				continue
+			}
+			if slices.Contains(tokenPurgeSubscribers, fn.Name.Name) {
+				continue
+			}
+			total++
+			got := slices.DeleteFunc(calls(fn, imports), func(c string) bool { return slices.Contains(pureSubscriberHelpers, c) })
+			if len(got) != 1 || got[0] != ".Accept" {
+				t.Errorf("%s 的 %s 呼叫了 %v；同步訂閱者只准呼叫 Accept", file, fn.Name.Name, got)
+			}
+		}
+	}
+	if total == 0 {
+		t.Fatal("subscribers*.go 沒有訂閱者")
+	}
+	if helpers != len(pureSubscriberHelpers) {
+		t.Fatalf("subscribers*.go 只有 %d 個免檢 helper，預期 %d", helpers, len(pureSubscriberHelpers))
+	}
+}
+
+var pureSubscriberHelpers = []string{"partyOf"}
+
+func TestAcceptOnlyInsertsTheIntentAndEnqueues(t *testing.T) {
+	const store = "github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
+	allowed := []string{
+		".Lookup", ".IdempotencyKey", ".OccurredAt", ".NewID", ".InsertIntent", ".Conn", ".Now", ".Enqueue",
+		"fmt.Errorf", "encoding/json.Marshal", "errors.Is", store + ".New",
+	}
+	fns, imports := funcs(t, "intake.go")
+	for _, fn := range fns {
+		if fn.Name.Name != "Accept" {
+			continue
+		}
+		for _, c := range calls(fn, imports) {
+			if !slices.Contains(allowed, c) {
+				t.Errorf("Accept 呼叫了 %s，不在同步路徑的允許清單 %v", c, allowed)
+			}
+		}
+		return
+	}
+	t.Fatal("找不到 Accept")
+}
+
+func TestAcceptAllowListResolvesPackages(t *testing.T) {
+	src := "package x\n\nimport (\n\t\"fmt\"\n\t\"github.com/Will413028/hawkr/backend/internal/modules/seller\"\n\tpgx \"github.com/jackc/pgx/v5\"\n)\n\n" +
+		"func Accept() { _ = seller.New(); _ = fmt.Errorf(\"x\"); _ = pgx.Connect(); s.d.Lookup() }\n"
+	f, err := parser.ParseFile(token.NewFileSet(), "x.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn := f.Decls[1].(*ast.FuncDecl)
+	got := calls(fn, importNames(f))
+	want := []string{"github.com/Will413028/hawkr/backend/internal/modules/seller.New", "fmt.Errorf", "github.com/jackc/pgx/v5.Connect", ".Lookup"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("calls = %v，預期 %v", got, want)
+	}
+}
+
+func TestTokenPurgeSubscribersOnlyDeleteTokens(t *testing.T) {
+	fns, imports := funcs(t, "subscribers.go")
+	seen := 0
+	for _, fn := range fns {
+		if !slices.Contains(tokenPurgeSubscribers, fn.Name.Name) {
+			continue
+		}
+		seen++
+		if got := calls(fn, imports); len(got) != 1 || got[0] != ".deleteAccountTokens" {
+			t.Errorf("%s 呼叫了 %v；token 清除訂閱者只准呼叫 deleteAccountTokens", fn.Name.Name, got)
+		}
+	}
+	if seen != len(tokenPurgeSubscribers) {
+		t.Fatalf("subscribers.go 只有 %d 個白名單訂閱者，預期 %d", seen, len(tokenPurgeSubscribers))
+	}
+	const store = "github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
+	allowed := []string{".Conn", store + ".New", ".DeleteDeviceTokensByAccount", "fmt.Errorf"}
+	helpers, himports := funcs(t, "tokens.go")
+	for _, fn := range helpers {
+		for _, c := range calls(fn, himports) {
+			if !slices.Contains(allowed, c) {
+				t.Errorf("%s 呼叫了 %s，不在 token 清除的允許清單 %v", fn.Name.Name, c, allowed)
+			}
+		}
+	}
+}
+
+func TestPartyOfDoesNotGuessTheSide(t *testing.T) {
+	for _, c := range []struct {
+		kind social.ActorKind
+		want registry.Party
+	}{
+		{social.ActorBuyer, registry.Party{Side: model.AudienceBuyer, ID: 5}},
+		{social.ActorStore, registry.Party{Side: model.AudienceStore, ID: 5}},
+		{social.ActorKind(""), registry.Party{ID: 5}},
+		{social.ActorKind("ADMIN"), registry.Party{ID: 5}},
+	} {
+		if got := partyOf(c.kind, 5); got != c.want {
+			t.Errorf("partyOf(%q) = %+v，預期 %+v", c.kind, got, c.want)
+		}
+	}
+}

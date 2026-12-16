@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/order/orderconnect"
 )
 
-// fakeStats 依序回傳 pages，並記下每次請求。
 type fakeStats struct {
 	orderconnect.OrderServiceClient
 	pages []*orderpb.ListStoreOrderStatsResponse
@@ -29,7 +28,7 @@ func (f *fakeStats) ListStoreOrderStats(ctx context.Context, req *connect.Reques
 	}
 	i := len(f.seen) - 1
 	if i >= len(f.pages) {
-		i = len(f.pages) - 1 // 最後一頁重複回，用來測保險
+		i = len(f.pages) - 1
 	}
 	return connect.NewResponse(f.pages[i]), nil
 }
@@ -97,7 +96,6 @@ func TestStoreOrderStatsRejectsBadInput(t *testing.T) {
 	}
 }
 
-// 舊服務游標不前進時，不會無限翻頁：重複的店先擋下。
 func TestStoreOrderStatsStuckCursorTerminates(t *testing.T) {
 	f := &fakeStats{pages: []*orderpb.ListStoreOrderStatsResponse{
 		{Stats: []*orderpb.StoreOrderStats{stat("1", 1, 1, 0)}, NextAfterStoreId: "1"},

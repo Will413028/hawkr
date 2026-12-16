@@ -17,12 +17,11 @@ const LABEL_CLASS: Record<AfterSaleStepState, string> = {
 
 interface Props {
 	status: string;
-	/** `compact` = order-detail summary block; `expanded` = full detail page. */
+
 	size?: "compact" | "expanded";
 	className?: string;
 }
 
-/** 4-step after-sale progress: 售後申請 → 賣家審核 → 退貨/退款 → 完成. */
 export function AfterSaleProgress({
 	status,
 	size = "expanded",

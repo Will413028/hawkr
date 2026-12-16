@@ -16,8 +16,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// ==================== router ====================
-
 func setupOrderRouter(h *Holder) *gin.Engine {
 	r := gin.New()
 	app := r.Group("/api/v1/app")
@@ -33,15 +31,11 @@ func setupOrderRouter(h *Holder) *gin.Engine {
 	return r
 }
 
-// setupAdminSearchOrdersRouter：SearchOrders 是 admin-only 端點，handler 本身
-// 不驗證身分（沿用既有慣例，見 ListAbnormalOrdersForAdmin），故不掛 fakeJWTAuth。
 func setupAdminSearchOrdersRouter(h *Holder) *gin.Engine {
 	r := gin.New()
 	r.GET("/api/v1/admin/orders", h.SearchOrders)
 	return r
 }
-
-// ==================== GetMyOrders ====================
 
 func TestGetMyOrders_Success(t *testing.T) {
 	mock := &mockOrderServiceClient{
@@ -99,7 +93,6 @@ func TestGetMyOrders_Success(t *testing.T) {
 	if first["orderNo"] != "ORD20260301001" {
 		t.Errorf("orderNo = %v, want ORD20260301001", first["orderNo"])
 	}
-	// Verify canonical logoKey/logoUrl camelCase fields (49 §6.1)
 	if got := first["logoKey"]; got != "public/seller/123/avatar.jpg" {
 		t.Errorf("logoKey = %v, want %q", got, "public/seller/123/avatar.jpg")
 	}
@@ -107,8 +100,6 @@ func TestGetMyOrders_Success(t *testing.T) {
 		t.Errorf("logoUrl = %v, want a non-empty built URL", got)
 	}
 }
-
-// ==================== GetMyOrderStatusCounts ====================
 
 func TestGetMyOrderStatusCounts_Success(t *testing.T) {
 	mock := &mockOrderServiceClient{
@@ -159,7 +150,6 @@ func TestGetMyOrderStatusCounts_Success(t *testing.T) {
 func TestGetMyOrderStatusCounts_Empty(t *testing.T) {
 	mock := &mockOrderServiceClient{
 		GetMyOrderStatusCountsFn: func(ctx context.Context, in *orderpb.GetMyOrderStatusCountsRequest, opts ...grpc.CallOption) (*orderpb.GetMyOrderStatusCountsResponse, error) {
-			// Total 留 proto3 預設空字串，驗 gateway 兜 "0"（正常鏈路 order-service 0 筆時明確回 "0"）
 			return &orderpb.GetMyOrderStatusCountsResponse{Code: 0, Message: "success"}, nil
 		},
 	}
@@ -212,14 +202,11 @@ func TestGetMyOrders_Unauthorized(t *testing.T) {
 	h := &Holder{}
 	router := setupOrderRouter(h)
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/app/orders", nil)
-	// No X-Account-Id header
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
 	assertHTTPStatus(t, w, http.StatusUnauthorized)
 }
-
-// ==================== GetOrder ====================
 
 func TestGetOrder_Success(t *testing.T) {
 	mock := &mockOrderServiceClient{
@@ -285,8 +272,6 @@ func TestGetOrder_NotFound(t *testing.T) {
 	assertCode(t, resp, 404)
 }
 
-// TestGetOrderDetail_SellerLogoURLField proves order detail exposes
-// canonical camelCase logoKey/logoUrl (49 §6.1 / issue #1782).
 func TestGetOrderDetail_SellerLogoURLField(t *testing.T) {
 	mock := &mockOrderServiceClient{
 		GetOrderFn: func(ctx context.Context, in *orderpb.GetOrderRequest, opts ...grpc.CallOption) (*orderpb.GetOrderResponse, error) {
@@ -311,8 +296,6 @@ func TestGetOrderDetail_SellerLogoURLField(t *testing.T) {
 		t.Errorf("logoKey = %v, want %q", got, "public/seller/42/logo.png")
 	}
 }
-
-// ==================== CancelOrder ====================
 
 func TestCancelOrder_Success(t *testing.T) {
 	mock := &mockOrderServiceClient{
@@ -365,11 +348,8 @@ func TestCancelOrder_GrpcError(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
-	// Non-gRPC error → GrpcErr maps to ServiceUnavailable (503)
 	assertHTTPStatus(t, w, http.StatusServiceUnavailable)
 }
-
-// ==================== ConfirmReceipt ====================
 
 func TestConfirmReceipt_Success(t *testing.T) {
 	mock := &mockOrderServiceClient{
@@ -427,6 +407,46 @@ func TestGetMyOrders_SellerView_UsesResolvedSurrogate(t *testing.T) {
 	assertHTTPStatus(t, w, http.StatusOK)
 	if captured == nil || captured.StoreId != 7001 {
 		t.Errorf("StoreId = %+v, want 7001 (resolved surrogate, not login id 99)", captured)
+	}
+}
+
+func TestGetMyOrders_SellerView_BuyerIDIsTheCRMSurrogateNotAnAccountID(t *testing.T) {
+	var captured *orderpb.GetSellerOrdersRequest
+	orderMock := &mockOrderServiceClient{
+		GetSellerOrdersFn: func(ctx context.Context, in *orderpb.GetSellerOrdersRequest, opts ...grpc.CallOption) (*orderpb.GetSellerOrdersResponse, error) {
+			captured = in
+			return &orderpb.GetSellerOrdersResponse{Code: 0, Meta: &orderpb.PageMeta{TotalItems: "0", CurrentPage: "1"}}, nil
+		},
+	}
+	h := &Holder{Order: grpcclient.NewOrderClientForTest(orderMock), Store: storeResolverForTest(7001), BuyerID: buyerResolverForTest(5555)}
+	r := setupOrderRouter(h)
+
+	req, _ := http.NewRequest("GET", "/api/v1/app/orders?view=seller&buyer_id=8001", nil)
+	req.Header.Set("X-Account-Id", "99")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	assertHTTPStatus(t, w, http.StatusOK)
+	if captured == nil || captured.BuyerId != "8001" || captured.StoreId != 7001 {
+		t.Errorf("request = %+v, want BuyerId 8001 (CRM surrogate as-is) and StoreId 7001", captured)
+	}
+}
+
+func TestGetMyOrders_SellerView_InvalidBuyerIDIs400AndNeverReachesOrderService(t *testing.T) {
+	orderMock := &mockOrderServiceClient{
+		GetSellerOrdersFn: func(ctx context.Context, in *orderpb.GetSellerOrdersRequest, opts ...grpc.CallOption) (*orderpb.GetSellerOrdersResponse, error) {
+			t.Fatal("order-service must not be called with an invalid buyer_id")
+			return nil, nil
+		},
+	}
+	h := &Holder{Order: grpcclient.NewOrderClientForTest(orderMock), Store: storeResolverForTest(7001), BuyerID: buyerResolverForTest(5555)}
+	r := setupOrderRouter(h)
+	for _, raw := range []string{"abc", "0", "-1"} {
+		req, _ := http.NewRequest("GET", "/api/v1/app/orders?view=seller&buyer_id="+raw, nil)
+		req.Header.Set("X-Account-Id", "99")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		assertHTTPStatus(t, w, http.StatusBadRequest)
 	}
 }
 
@@ -492,8 +512,6 @@ func TestGetOrder_SellerView_NoCurrentSeller403(t *testing.T) {
 	assertHTTPStatus(t, w, http.StatusForbidden)
 	assertCode(t, parseJSON(t, w.Body), 403)
 }
-
-// ==================== ② buyer store-stint re-key: surrogate pinning ====================
 
 func TestCreateOrder_UsesResolvedBuyerID(t *testing.T) {
 	var captured *orderpb.CreateOrderRequest
@@ -609,7 +627,6 @@ func TestGetOrder_UsesResolvedBuyerID(t *testing.T) {
 	}
 }
 
-// ② IDOR-critical: same as GetOrder.
 func TestCancelOrder_UsesResolvedBuyerID(t *testing.T) {
 	var captured *orderpb.CancelOrderRequest
 	orderMock := &mockOrderServiceClient{
@@ -632,7 +649,6 @@ func TestCancelOrder_UsesResolvedBuyerID(t *testing.T) {
 	}
 }
 
-// ② IDOR-critical: same as GetOrder.
 func TestConfirmReceipt_UsesResolvedBuyerID(t *testing.T) {
 	var captured *orderpb.ConfirmReceiptRequest
 	orderMock := &mockOrderServiceClient{
@@ -652,32 +668,6 @@ func TestConfirmReceipt_UsesResolvedBuyerID(t *testing.T) {
 	assertHTTPStatus(t, w, http.StatusOK)
 	if captured == nil || captured.BuyerId != 8001 {
 		t.Errorf("BuyerId = %+v, want 8001 (resolved buyer_id, not JWT account_id 100)", captured)
-	}
-}
-
-func TestGetMyOrders_SellerView_BuyerFilter_ResolvesTarget(t *testing.T) {
-	var captured *orderpb.GetSellerOrdersRequest
-	orderMock := &mockOrderServiceClient{
-		GetSellerOrdersFn: func(ctx context.Context, in *orderpb.GetSellerOrdersRequest, opts ...grpc.CallOption) (*orderpb.GetSellerOrdersResponse, error) {
-			captured = in
-			return &orderpb.GetSellerOrdersResponse{Code: 0, Meta: &orderpb.PageMeta{TotalItems: "0", CurrentPage: "1"}}, nil
-		},
-	}
-	h := &Holder{
-		Order:   grpcclient.NewOrderClientForTest(orderMock),
-		Store:   storeResolverForTest(7001),
-		BuyerID: buyerResolverForTest(8001),
-	}
-	r := setupOrderRouter(h)
-
-	req, _ := http.NewRequest("GET", "/api/v1/app/orders?view=seller&buyer_id=42", nil)
-	req.Header.Set("X-Account-Id", "99")
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
-
-	assertHTTPStatus(t, w, http.StatusOK)
-	if captured == nil || captured.BuyerId != "8001" {
-		t.Errorf("BuyerId = %+v, want \"8001\" (resolved surrogate, not raw 42)", captured)
 	}
 }
 
@@ -723,14 +713,11 @@ func TestSearchOrders_NoBuyerFilter_PassesThroughEmpty(t *testing.T) {
 	}
 }
 
-// 49 §5.3 #3：訂單詳情出貨/收貨照片、評論附圖，proto 值為 objectKey，
-// Gateway 回 {語意}Keys（裸 key）+ {語意}Urls（BuildURL 組），值形正確且對存量完整 URL passthrough。
 func TestConvertOrderDetail_PhotoAndReviewDualField(t *testing.T) {
 	const base = "https://test-media.example.com"
 	d := &orderpb.OrderDetailView{
-		OrderNo:           "O1",
-		ShipmentPhotoKeys: []string{"public/shipping/1/a.jpg"},
-		ReceiptPhotoKeys:  []string{"public/order/1/r.jpg", "https://lh3.googleusercontent.com/x"},
+		OrderNo:          "O1",
+		ReceiptPhotoKeys: []string{"public/order/1/r.jpg", "https://lh3.googleusercontent.com/x"},
 		Review: &orderpb.OrderReviewView{
 			Rating:    "5",
 			ImageKeys: []string{"public/review/1/i.jpg"},
@@ -738,13 +725,6 @@ func TestConvertOrderDetail_PhotoAndReviewDualField(t *testing.T) {
 	}
 	r := convertOrderDetail(d, base)
 
-	if len(r.ShipmentPhotoKeys) != 1 || r.ShipmentPhotoKeys[0] != "public/shipping/1/a.jpg" {
-		t.Errorf("ShipmentPhotoKeys = %v, want bare key", r.ShipmentPhotoKeys)
-	}
-	if len(r.ShipmentPhotoUrls) != 1 || r.ShipmentPhotoUrls[0] != base+"/i/original/public/shipping/1/a.jpg" {
-		t.Errorf("ShipmentPhotoUrls = %v, want composed URL", r.ShipmentPhotoUrls)
-	}
-	// 收貨照片：本平台 key 組 URL；外部 http（Google）passthrough 不重複組
 	if r.ReceiptPhotoUrls[0] != base+"/i/original/public/order/1/r.jpg" {
 		t.Errorf("ReceiptPhotoUrls[0] = %q, want composed", r.ReceiptPhotoUrls[0])
 	}
@@ -759,14 +739,6 @@ func TestConvertOrderDetail_PhotoAndReviewDualField(t *testing.T) {
 	}
 }
 
-// TestGetMyOrders_PageParamParsing_Unaffected is a characterization test, not a
-// bug-reproduction test: pagination.NormalizePage (called right after the parse,
-// order.go:647) already clamps page<=0 to 1 and pageSize<=0 to defaultLimit, so
-// a non-numeric/negative page/page_size here already resolves to the correct
-// default today — strconv.Atoi's discarded-error zero value lands inside
-// NormalizePage's <=0 branch by coincidence. This test proves the
-// ParsePageParam conversion in this task doesn't change that outcome; it is
-// expected to PASS both before and after the refactor.
 func TestGetMyOrders_PageParamParsing_Unaffected(t *testing.T) {
 	tests := []struct {
 		name     string

@@ -11,29 +11,20 @@ import {
 } from "./orderStatusTimelineModel";
 
 interface OrderStatusTimelineProps {
-	/** Order's current status (matches the keys in STATUS_LABEL). */
 	status: string;
-	/**
-	 * Optional event log keyed by status. When provided, the matching step
-	 * shows the timestamp underneath the label so buyers/sellers see when
-	 * each milestone happened.
-	 */
+
 	events?: Partial<Record<string, number>>;
 	cancelReason?: string;
 	cancelByRole?: string;
 	cancelRemark?: string;
-	/** Latest after-sale case. When present, render the after-sale progress rail. */
+
 	aftersale?: AfterSaleCase | null;
-	/** Backend shipping method code or legacy label, e.g. 3001 / HOME_DELIVERY / 黑貓宅急便. */
+
 	shippingMethod?: string | null;
-	/** Compact mode is used inside seller after-sale rows. */
+
 	variant?: "default" | "compact";
 }
 
-/**
- * Statuses that terminate the timeline outside the normal flow. Cancellation
- * still uses the rail so the stopped step can be shown as 已取消.
- */
 const TERMINAL_VARIANTS: Record<
 	string,
 	{ label: string; tone: "danger" | "warning"; icon: string; detail?: string }
@@ -243,11 +234,6 @@ function TimelineDotIcon({
 	);
 }
 
-/**
- * Horizontal step rail for the order detail page header. Pure
- * presentational. Caller passes the current status string and optionally
- * a timestamp lookup.
- */
 export default function OrderStatusTimeline({
 	status,
 	events,
@@ -376,8 +362,6 @@ function AfterSaleStatusTimeline({
 			{steps.map((step, i) => {
 				const isDone = i < currentIdx;
 				const isCurrent = i === currentIdx;
-				// 拒絕/取消時 afterSaleSteps 會把停住的那步標成 failed —— 比照
-				// CancelledOrderTimeline 的紅色樣式呈現「流程止於此」。
 				const isFailed = isCurrent && step.state === "failed";
 				const tone: Tone = isDone ? "done" : isCurrent ? "current" : "idle";
 				const dotStep: TimelineIconStep = {
@@ -394,9 +378,6 @@ function AfterSaleStatusTimeline({
 						aria-current={isCurrent ? "step" : undefined}
 					>
 						<span
-							// stepDot.current 是空字串（實色圓底由 stepDotClass 依 step
-							// 提供）—— 直接讀 stepDot 會讓進行中那步沒有圓底、而圖示又
-							// 塗成白色 = 在淺色面板上隱形（售後詳情「狀態不見」bug）。
 							className={`relative z-[1] grid size-[30px] place-items-center rounded-full text-[0.8125rem] font-bold ${isFailed ? cancelledCurrentDotClass : stepDotClass(tone, step.key)}`}
 							aria-hidden="true"
 						>
@@ -580,6 +561,5 @@ function formatTimelineStamp(value?: number | string): string | undefined {
 	return formatDate(d);
 }
 
-// 秒／毫秒判別與台北時區位移都在 `formatTaipeiMonthDayTime` 裡。
 const formatStamp = formatTaipeiMonthDayTime;
 const formatDate = formatTaipeiMonthDayTime;

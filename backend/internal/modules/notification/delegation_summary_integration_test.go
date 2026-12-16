@@ -1,0 +1,34 @@
+//go:build integration
+
+package notification
+
+import (
+	"slices"
+	"testing"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+)
+
+func TestDelegationSessionEndedSendsOneSummaryPerSession(t *testing.T) {
+	f := setupGovernance(t, nil)
+	owner, storeID := f.storeOwner(t)
+	ended := func(sessionID int64) delegation.SessionEnded {
+		return delegation.SessionEnded{
+			EventID: uuid.NewV7(), OccurredAt: governanceAt, SessionID: sessionID, StoreID: storeID, SellerAccountID: owner,
+			Reason: delegation.ReasonSellerRequest, EndReason: delegation.EndedByOperator, ReadCount: 3, ChangeCount: 2, RevealCount: 1,
+		}
+	}
+	emit(t, f, ended(41))
+	emit(t, f, ended(41))
+	if got := f.inboxTypes(t, owner); !slices.Equal(got, []string{"delegation_session_ended"}) {
+		t.Fatalf("同一個 session 重送只有一則摘要：%v", got)
+	}
+	if got := f.channels(t, owner); !slices.Equal(got, []string{"EMAIL", "PUSH"}) {
+		t.Fatalf("摘要走站內、推播與 email：%v", got)
+	}
+	emit(t, f, ended(42))
+	if got := f.inboxTypes(t, owner); !slices.Equal(got, []string{"delegation_session_ended", "delegation_session_ended"}) {
+		t.Fatalf("另一個 session 是另一則：%v", got)
+	}
+}

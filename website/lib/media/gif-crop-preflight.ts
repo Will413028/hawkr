@@ -22,23 +22,18 @@ export interface GifPreflightResult {
 	height: number;
 	frameCount: number;
 	decodedPixels: number;
-	/** Inclusive cumulative patch pixels, used to budget the selected decode prefix. */
+
 	decodedPixelPrefixes: number[];
-	/** Raw GIF delays, in milliseconds; zero-delay frames stay zero. */
+
 	frameDelaysMs: number[];
 	durationMs: number;
-	/** -1 omits the loop extension; 0 means infinite looping. */
+
 	loopCount: number;
 }
 
 const GIF_HEADER_BYTES = 6;
 const LOGICAL_SCREEN_DESCRIPTOR_BYTES = 7;
 
-/**
- * Structural scan with only a bounded delay list before gifuct builds its tree.
- * It rejects descriptor/extension bombs and reads loop metadata only from a
- * real application extension, never from matching bytes inside image payloads.
- */
 export function preflightAnimatedGif(buffer: ArrayBuffer): GifPreflightResult {
 	if (buffer.byteLength > GIF_CROP_MAX_BYTES) {
 		throw new GifPreflightError(
@@ -137,7 +132,7 @@ export function preflightAnimatedGif(buffer: ArrayBuffer): GifPreflightResult {
 		resourceLimit();
 	}
 	const logicalPacked = readByte();
-	skip(2); // background colour index + pixel aspect ratio
+	skip(2);
 	const hasGlobalColorTable = skipColorTable(logicalPacked);
 
 	let sawTrailer = false;
@@ -158,9 +153,9 @@ export function preflightAnimatedGif(buffer: ArrayBuffer): GifPreflightResult {
 
 			if (label === 0xf9) {
 				if (firstBlockLength !== 4) invalid();
-				skip(1); // packed disposal/transparency flags
+				skip(1);
 				pendingDelayMs = readUint16() * 10;
-				skip(1); // transparent colour index
+				skip(1);
 				if (readByte() !== 0) invalid();
 				continue;
 			}
@@ -171,10 +166,7 @@ export function preflightAnimatedGif(buffer: ArrayBuffer): GifPreflightResult {
 				applicationId = readAscii(firstBlockLength);
 			} else {
 				skip(firstBlockLength);
-				// A plain-text rendering block consumes the preceding GCE too.
 				if (label === 0x01) pendingDelayMs = 0;
-				// Comment/unknown extensions are themselves a sub-block chain.
-				// A zero-sized first block already terminated that chain.
 				if (firstBlockLength === 0) continue;
 			}
 

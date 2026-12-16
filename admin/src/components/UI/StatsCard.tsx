@@ -16,20 +16,9 @@ export interface StatsCardProps {
 	value: string | number;
 	icon?: MaterialSymbolName;
 	variant?: StatCardVariant;
-	valueClassName?: string; // Optional class for value styling
+	valueClassName?: string;
 }
 
-/**
- * Shared StatCard component matching Figma design system.
- * Features a flag-shaped icon hanging from the top-right corner.
- *
- * Variants:
- * - store: Gray (#565656) - for total/general stats
- * - warning: Orange (#EE964B) - for pending items
- * - danger: Red (#E7000B) - for rejected/critical items
- * - success: Green (status success) - for approved/active items
- * - trending: Gray (#565656) - for trending/growth stats
- */
 const StatsCard: React.FC<StatsCardProps> = ({
 	label,
 	value,
@@ -37,7 +26,6 @@ const StatsCard: React.FC<StatsCardProps> = ({
 	variant = "store",
 	valueClassName,
 }) => {
-	// Determine if value should be colored (warning and danger variants)
 	const valueColorClass =
 		variant === "warning" || variant === "danger" ? variant : "";
 

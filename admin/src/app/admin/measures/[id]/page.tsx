@@ -70,7 +70,6 @@ const actionRowStyle = {
 	gap: 8,
 } as const;
 
-/** 措施詳情：待處理的請求、措施內容、依據的認定、版本紀錄、相同身分的其他帳號、內部註記，以及依伺服器 can_* 顯示的操作列。 */
 export default function MeasureDetailPage() {
 	const router = useRouter();
 	const params = useParams<{ id: string }>();
@@ -89,7 +88,6 @@ export default function MeasureDetailPage() {
 	});
 	const measure = detail.data?.measure;
 
-	// 寫入成功後措施（詳情、清單、註記）與店家（active_measures）整組失效。
 	const invalidate = () => {
 		const keys = [
 			createConnectQueryKey({
@@ -123,11 +121,10 @@ export default function MeasureDetailPage() {
 		onSuccess: invalidate,
 	});
 	const createMeasure = useMutation(G.createMeasure, { onSuccess: invalidate });
+	const markLinkedAccountReviewed = useMutation(G.markLinkedAccountReviewed, {
+		onSuccess: invalidate,
+	});
 
-	/**
-	 * 送出措施的操作。VERSION_CONFLICT（別人先改過這個措施）時 runAction 先重讀措施再回 conflict：這裡丟出錯誤讓對話框
-	 * 留在原地、保留輸入並顯示說明，之後再送帶的是重讀後的 etag；其他失敗丟出伺服器的訊息。成功才關閉對話框。
-	 */
 	const run = async (
 		call: () => Promise<unknown>,
 		fallback: string,
@@ -311,6 +308,23 @@ export default function MeasureDetailPage() {
 				onCreateLinked={(sourceMeasureId, account) =>
 					setLinkedTarget({ sourceMeasureId, account })
 				}
+				onMarkReviewed={async (measureId, account) => {
+					try {
+						await markLinkedAccountReviewed.mutateAsync({
+							measureId,
+							accountId: account.accountId,
+						});
+						setNotice(null);
+					} catch (caught) {
+						setNotice({
+							tone: "error",
+							text: connectErrorText(
+								caught,
+								"標為已檢視失敗；請確認網路狀態後再試一次。",
+							),
+						});
+					}
+				}}
 			/>
 			<MeasureNotesSection measureId={measure.id} />
 

@@ -14,10 +14,10 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 )
 
-// purgeHold 停住一次清理：某一段清理的第一個語句鎖住候選之後（hook）停在那裡，直到 release。
 type purgeHold struct {
 	locked  chan struct{}
 	proceed chan struct{}
@@ -26,13 +26,11 @@ type purgeHold struct {
 	err     error
 }
 
-// holdPurgeAfterCandidates 在背景跑一次 PurgePII，停在第一段清理（退場）「候選已鎖住、再判斷之前」；回傳時清理已經停在那裡。
 func (f *fixture) holdPurgeAfterCandidates(t *testing.T) *purgeHold {
 	t.Helper()
 	return f.holdPurgeStage(t, f.module.SetPurgeAfterCandidates)
 }
 
-// holdPurgeStageTwoAfterCandidates 同上，停在第二段清理（個資）。
 func (f *fixture) holdPurgeStageTwoAfterCandidates(t *testing.T) *purgeHold {
 	t.Helper()
 	return f.holdPurgeStage(t, f.module.SetPurgeAfterPurgeCandidates)
@@ -61,7 +59,6 @@ func (f *fixture) holdPurgeStage(t *testing.T, set func(func())) *purgeHold {
 	return h
 }
 
-// release 放行清理並等它結束。
 func (h *purgeHold) release(t *testing.T) {
 	t.Helper()
 	close(h.proceed)
@@ -73,13 +70,11 @@ func (h *purgeHold) release(t *testing.T) {
 	must(t, h.err)
 }
 
-// lockWaiters 是此刻在等鎖的連線數。
 func (f *fixture) lockWaiters(t *testing.T) int64 {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
 }
 
-// waitBlocked 等到有一條連線在等鎖，或 done 結束（沒有被擋住）；回傳是否被擋住。
 func (f *fixture) waitBlocked(t *testing.T, done <-chan struct{}) bool {
 	t.Helper()
 	deadline := time.After(10 * time.Second)
@@ -97,9 +92,6 @@ func (f *fixture) waitBlocked(t *testing.T, done <-chan struct{}) bool {
 	}
 }
 
-// 清理鎖住候選之後再判斷一次：寫入 hold 的一方（這裡是終止措施的待處理申覆，最壞的情形：不鎖店家列）在第一個語句開始之後 commit，
-// 第二個語句的新快照看得到它，這家店不清（step10e-3cb §2.4 情形 2、§7.3）。
-// mutation：拿掉 purgeBatch 的再判斷（直接清第一次的候選）→ 店家被清，斷言失敗。
 func TestPurgeRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -108,44 +100,39 @@ func TestPurgeRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	_, err := f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
 	closedAt := f.now
-	f.now = closedAt.Add(10 * 24 * time.Hour) // 終止晚於舊 stint 關店：申覆期限（生效後 184 天）才晚於保留期（關店後 184 天，同值）
+	f.now = closedAt.Add(10 * 24 * time.Hour)
 	second, err := f.module.Apply(ctx, validApply(accountID))
 	must(t, err)
 	m := f.terminate(t, second.StoreID, GroundOtherSerious)
 	f.effect(t, m)
-	f.now = closedAt.Add(StoreRetention + time.Hour) // 舊 stint 關閉超過保留期，終止的申覆期限還沒到
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 
-	writer, err := f.db.Pool().Begin(ctx) // 連線 B：插入待處理的申覆，不鎖店家列、不 commit
+	writer, err := f.db.Pool().Begin(ctx)
 	must(t, err)
 	defer func() { _ = writer.Rollback(ctx) }()
 	_, err = writer.Exec(ctx, `INSERT INTO seller.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, basis)
 		SELECT gen_random_uuid(), id, 'APPEAL', 'PENDING', '異議', current_revision, $2, basis FROM seller.measures WHERE id = $1`, m.ID, f.now)
 	must(t, err)
 
-	h := f.holdPurgeAfterCandidates(t) // 連線 A：第一個語句看不到 B 的插入，鎖住舊 stint
-	must(t, writer.Commit(ctx))        // B 在 A 的第一個語句之後 commit
+	h := f.holdPurgeAfterCandidates(t)
+	must(t, writer.Commit(ctx))
 	h.release(t)
 	if h.n != 0 || f.purged(t, old.StoreID) {
 		t.Fatalf("再判斷看到 hold，舊 stint 不能被清（n=%d）", h.n)
 	}
 }
 
-// pushBackAppealDeadline 以另一條連線 commit 一個「帳號上更晚才生效的終止合作」（把唯一一筆終止的 starts_at 與 created_at 移到現在），讓時間條件
-// （關店後 hours 與帳號上最晚的申覆期限，RetireDueStores 的 due_after）變成不成立；它不碰店家列，所以不被清理鎖住的候選擋住。
 func (f *fixture) pushBackAppealDeadline(t *testing.T, measureID any) {
 	t.Helper()
 	_, err := f.db.Pool().Exec(context.Background(), "UPDATE seller.measures SET starts_at = $2, created_at = $2 WHERE id = $1", measureID, f.now)
 	must(t, err)
 }
 
-// 退場（第一段）鎖住候選之後再判斷一次「時間」條件：第一個語句開始之後才 commit 的、讓申覆期限往後的寫入（帳號上更晚生效的終止，不鎖店家列），
-// 第二個語句的新快照看得到，這家店這一輪不退場。
-// mutation：拿掉 retireBatch 第二次 RetireDueStores（直接用第一次的候選）→ 店家被退場，斷言失敗。
 func TestRetireRechecksTheDueTimeAfterLockingTheCandidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, s, m := f.terminated(t, GroundCeasedBusiness)
-	f.now = m.StartsAt.Add(4416*time.Hour + time.Hour) // 申覆期限與關店後的期間都已過：到期
+	f.now = m.StartsAt.Add(4416*time.Hour + time.Hour)
 	h := f.holdPurgeAfterCandidates(t)
 	f.pushBackAppealDeadline(t, m.ID)
 	h.release(t)
@@ -154,14 +141,12 @@ func TestRetireRechecksTheDueTimeAfterLockingTheCandidates(t *testing.T) {
 	}
 }
 
-// 個資清理（第二段）同上：退場之後、鎖住候選之後才 commit 的更晚的申覆期限，第二次 RetireDueStores（第二段）看得到，這一輪不清。
-// mutation：拿掉 purgeBatch 第二次 RetireDueStores（直接用第一次的候選）→ 個資被清，斷言失敗。
 func TestPurgeRechecksTheDueTimeAfterLockingTheCandidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, s, m := f.terminated(t, GroundCeasedBusiness)
 	f.now = m.StartsAt.Add(4416*time.Hour + time.Hour)
-	h := f.holdPurgeStageTwoAfterCandidates(t) // 同一輪先退場（第一段，到期時間相同），再停在第二段
+	h := f.holdPurgeStageTwoAfterCandidates(t)
 	f.pushBackAppealDeadline(t, m.ID)
 	h.release(t)
 	if !f.retired(t, s.StoreID) {
@@ -172,18 +157,15 @@ func TestPurgeRechecksTheDueTimeAfterLockingTheCandidates(t *testing.T) {
 	}
 }
 
-// 退場（第一段清理）先鎖住店家、申覆等鎖：申覆醒來時店家已退場，即使申覆這一方的時鐘比清理早（多實例的時鐘差，仍在期限前），
-// 也要回「申覆期限已過」，不能在已退場的店家上留下待處理的申覆（§2.4 的第二個窗）。
-// mutation：拿掉 submitRequest 鎖後的 retired_at 檢查 → 申覆成功、留下待處理的申覆，斷言失敗（結果不依賴時鐘）。
 func TestAppealAfterTheRetirementLockedTheStoreSeesItRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s, m := f.terminated(t, GroundCeasedBusiness)
 	deadline := m.StartsAt.Add(4416 * time.Hour)
-	keys, mac := sealtest.Keys(t)
-	early := f.newModuleClock(t, f.payuni, f.jobs, keys, mac, func() time.Time { return deadline.Add(-time.Hour) })
-	f.now = deadline.Add(time.Millisecond) // A 的時鐘：申覆期限已過，清理到期
+	mac := sealtest.MAC(t)
+	early := f.newModuleClock(t, f.jobs, mac, func() time.Time { return deadline.Add(-time.Hour) })
+	f.now = deadline.Add(time.Millisecond)
 
 	h := f.holdPurgeAfterCandidates(t)
 	var appealErr error
@@ -208,8 +190,6 @@ func TestAppealAfterTheRetirementLockedTheStoreSeesItRetired(t *testing.T) {
 	}
 }
 
-// 帳號早先自己關閉、已退場的舊 stint，不影響之後新店被終止的申覆：申覆期限內的申覆照常成功（鎖後的 retired_at 檢查只看措施所在的店家）。
-// mutation：把檢查擴到帳號全部的 stint → 這裡申覆被拒，斷言失敗。
 func TestAppealStillWorksWhenAnOlderStintOfTheAccountWasRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -234,9 +214,6 @@ func TestAppealStillWorksWhenAnOlderStintOfTheAccountWasRetired(t *testing.T) {
 	}
 }
 
-// 停權沒有申覆期限，「已退場 ⇒ 申覆期限已過」不成立：賣家自己關店、關店 30 天後退場，帳號層級的停權仍然生效，申覆照常成功
-// （鎖後的 retired_at 檢查只用在 closed_by 是 TERMINATION 的店家上的終止合作）。
-// mutation：把檢查放寬回「措施所在店家只要已退場就拒絕」→ 申覆被拒，斷言失敗。
 func TestSuspensionAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -261,9 +238,6 @@ func TestSuspensionAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *testing.
 	}
 }
 
-// 預告期間內賣家自己關店（closed_by 是 ACCOUNT_OWNER，退場只看關店後 30 天、不看申覆期限）：退場時終止的申覆期限（生效後 4416 小時）還沒到，
-// 「已退場」不能證明期限已過，申覆照常成功（與讀取模型的 canAppeal 一致）。
-// mutation：同上。
 func TestNoticeTerminationAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -289,30 +263,33 @@ func TestNoticeTerminationAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *t
 	}
 }
 
-// 關聯終止的來源申覆要鎖被關聯帳號的店家列：A（被關聯帳號的舊 stint 的退場）鎖住候選之後，對來源措施的申覆被擋在被關聯帳號的店家列上，
-// 等退場 commit 才繼續（申覆太晚，被關聯帳號的舊 stint 已依期限退場，來源的申覆照常成功，§2.4 情形 3 與第三個窗的第 4 點）；申覆 commit 之後
-// legal hold 成立，同一次清理的第二段不清被關聯帳號的個資。
-// mutation：申覆只鎖來源帳號 → 申覆沒被擋住，斷言失敗；StoreHolds 不看關聯終止的來源 → 第二段把個資清掉，斷言失敗。
 func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	accountA, sA, _ := f.submitted(t, idA, bankAcct)
-	accountB, sB, _ := f.submitted(t, idA, "999888777666")
+	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
+	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
 	_, err := f.module.CloseCurrent(ctx, accountB)
 	must(t, err)
 	closedAt := f.now
-	f.now = closedAt.Add(10 * 24 * time.Hour) // 來源的終止晚於 B 關店：來源的申覆期限（生效後 184 天）才晚於 B 的保留期（關店後 184 天，同值）
+	f.now = closedAt.Add(10 * 24 * time.Hour)
 	source := f.terminate(t, sA.StoreID, GroundFraud)
 	_, err = f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 	must(t, err)
 	f.effect(t, source)
-	f.now = closedAt.Add(StoreRetention + time.Hour) // B 的舊 stint 關閉超過保留期；來源的申覆期限還沒到
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 
+	done := make(chan struct{})
+	f.module.SetPurgeBeforePurgeBatch(func() {
+		select {
+		case <-done:
+		case <-time.After(20 * time.Second):
+		}
+	})
+	t.Cleanup(func() { f.module.SetPurgeBeforePurgeBatch(nil) })
 	h := f.holdPurgeAfterCandidates(t)
 	cur := f.measureOf(t, source.ID)
 	var appealErr error
-	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		_, appealErr = f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountA, MeasureID: source.ID, ExpectedVersion: cur.SellerVersion(), Reason: "異議"})
@@ -332,24 +309,21 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	}
 }
 
-// 反方向：申覆先鎖住（來源與被關聯帳號的店家列），清理的第一個語句 SKIP LOCKED 跳過被關聯帳號的舊 stint，不被擋住也不清；
-// 申覆 commit 之後 hold 成立，下一次清理仍不清（§2.4 情形 3、§7.3 的「B 先鎖住、A 跳過」）。
-// mutation：申覆預讀與重讀都不含被關聯帳號（只鎖來源帳號）→ 清理沒被跳過，舊 stint 被清，斷言失敗。
 func TestLinkedSourceAppealLockedFirstMakesThePurgeSkipTheLinkedAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	accountA, sA, _ := f.submitted(t, idA, bankAcct)
-	accountB, sB, _ := f.submitted(t, idA, "999888777666")
+	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
+	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
 	_, err := f.module.CloseCurrent(ctx, accountB)
 	must(t, err)
 	closedAt := f.now
-	f.now = closedAt.Add(10 * 24 * time.Hour) // 來源的終止晚於 B 關店：來源的申覆期限（生效後 184 天）才晚於 B 的保留期（關店後 184 天，同值）
+	f.now = closedAt.Add(10 * 24 * time.Hour)
 	source := f.terminate(t, sA.StoreID, GroundFraud)
 	_, err = f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 	must(t, err)
 	f.effect(t, source)
-	f.now = closedAt.Add(StoreRetention + time.Hour)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Hour)
 
 	locked, proceed, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var once sync.Once
@@ -408,15 +382,12 @@ func TestLinkedSourceAppealLockedFirstMakesThePurgeSkipTheLinkedAccount(t *testi
 	}
 }
 
-// retryScope：不加鎖的預讀之後、鎖之前剛好新增一筆以這筆措施為來源的關聯終止（另一個帳號），重讀發現超出已鎖的範圍，整個 transaction 重來，
-// 第二次預讀就含新帳號並鎖住它。
-// mutation：retryScope 不重試（第一個 errScopeChanged 就回）→ 申覆失敗；預讀不含關聯帳號且不重讀 → 第二次沒有鎖到新帳號，NOWAIT 斷言失敗。
 func TestAppealRetriesWhenALinkedTerminationAppearsAfterThePreRead(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	accountA, sA, _ := f.submitted(t, idA, bankAcct)
-	_, sB, _ := f.submitted(t, idA, "999888777666")
+	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
+	_, sB, _ := f.submittedCompany(t, taxIDOne)
 	source := f.terminate(t, sA.StoreID, GroundFraud)
 	f.effect(t, source)
 	f.now = f.now.Add(24 * time.Hour)
@@ -425,13 +396,12 @@ func TestAppealRetriesWhenALinkedTerminationAppearsAfterThePreRead(t *testing.T)
 	var lockErr error
 	f.module.SetRequestHooks(func() {
 		preReads++
-		if preReads == 1 { // 第一次預讀之後、鎖之前：新增關聯終止（自己的 transaction，commit）
+		if preReads == 1 {
 			_, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 			must(t, err)
 		}
 	}, func() {
 		locks++
-		// 鎖都成功之後：被關聯帳號的店家列要已被這個 transaction 鎖住（另一條連線 NOWAIT 拿不到）
 		conn, err := f.db.Pool().Begin(ctx)
 		must(t, err)
 		defer func() { _ = conn.Rollback(ctx) }()
@@ -454,9 +424,6 @@ func TestAppealRetriesWhenALinkedTerminationAppearsAfterThePreRead(t *testing.T)
 	}
 }
 
-// 不加鎖的預讀之後、鎖之前，這筆終止的店家被清理、終止又被撤銷（清理不重開已清理的店家，關店紀錄還在）：申覆的失敗原因要和讀模型同一個順序
-// （REVOKED 先於 APPEAL_WINDOW_ENDED），不能因為「已清理」先回「申覆期限已過」。
-// mutation：把鎖後的 pii_purged_at 檢查移回可用性檢查之前 → 回的是「申覆期限已過」，斷言失敗。
 func TestAppealOfARevokedTerminationOnAPurgedStoreReportsRevokedFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

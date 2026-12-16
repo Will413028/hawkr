@@ -9,15 +9,6 @@ import {
 	writeEndPendingSessionId,
 } from "../features/delegated-operations/state/end-pending-latch";
 
-/**
- * 「結束結果不明」的封鎖必須活過一次 document load。
- *
- * 伺服器在結束未獲證明時刻意不清 credential、不終止工作階段，所以封鎖若只是一個
- * React state，操作者按 F5 就會回到可寫入的工作區 —— fail-closed 保證整個消失。
- * 本檔守兩件事：① 旗標的語意（什麼情況鎖、什麼情況放）② provider 真的接了它
- * （沒有執行環境可以渲染 provider，所以第二件靠原始碼契約守）。
- */
-
 function fakeStore(initial: Record<string, string> = {}) {
 	const data = new Map(Object.entries(initial));
 	return {
@@ -35,10 +26,8 @@ function fakeStore(initial: Record<string, string> = {}) {
 test("F5 之後封鎖仍然成立（本檔的核心）", () => {
 	const store = fakeStore();
 
-	// document #1：按下「結束代行」，回應沒有證明終止。
 	writeEndPendingSessionId("SESSION-1", store);
 
-	// document #2：重新整理，記憶體那一半全沒了，只剩 sessionStorage。
 	const pendingSessionId = readEndPendingSessionId(store);
 	assert.equal(
 		isEndLatched({
@@ -54,7 +43,6 @@ test("換一個工作階段就解除封鎖（唯一需要的出路）", () => {
 	const store = fakeStore();
 	writeEndPendingSessionId("SESSION-1", store);
 
-	// 操作者回 ADM 撤銷後重建，新的 sessionId 對不上舊旗標。
 	assert.equal(
 		isEndLatched({
 			blockedInMemory: false,
@@ -82,7 +70,6 @@ test("記憶體旗標單獨成立；沒有旗標或還沒拿到 summary 時不�
 		}),
 		false,
 	);
-	// summary 還沒回來：畫面此刻是「正在確認…」，不該由這裡蓋一層看不懂的理由。
 	assert.equal(
 		isEndLatched({
 			blockedInMemory: false,
@@ -122,11 +109,6 @@ test("沒有 storage 時三支都不得 throw（SSR／私密模式）", () => {
 	assert.doesNotThrow(() => clearEndPendingSessionId(hostile));
 });
 
-/**
- * 上面全是純函式，provider 把它們全部拔掉照樣綠 —— 而那正是這個 bug 的原樣。
- * 沒有 DOM 測試環境可以渲染 provider（vitest 跑 node、tests/ 只有
- * renderToStaticMarkup），所以接線由原始碼契約守。
- */
 test("provider 真的接了持久化封鎖", () => {
 	const source = readFileSync(
 		new URL(
@@ -137,13 +119,9 @@ test("provider 真的接了持久化封鎖", () => {
 	);
 
 	for (const needle of [
-		// 掛載時讀回上一輪 document 的旗標
 		"readEndPendingSessionId()",
-		// 按下結束、結果未證明 → 寫進 sessionStorage
 		"writeEndPendingSessionId(",
-		// 結束被證明 → 清掉
 		"clearEndPendingSessionId()",
-		// 封鎖的推導只有這一個來源
 		"isEndLatched({",
 	]) {
 		assert.ok(
@@ -152,8 +130,6 @@ test("provider 真的接了持久化封鎖", () => {
 		);
 	}
 
-	// 畫面狀態與寫入閘門都必須讀 isEndLatched 的結果，不能任一邊繞回舊的
-	// writesBlockedByEnd（繞回去＝那一邊 F5 後就解鎖）。
 	const blockedOnlyUses = source.match(/writesBlockedByEnd/g) ?? [];
 	assert.equal(
 		blockedOnlyUses.length,

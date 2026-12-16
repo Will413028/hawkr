@@ -10,7 +10,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// identityEcho 回傳中介層交給下游的身分：往下游的 header、gin ctx 與 gRPC 用的 Go context。
 type identityEcho struct {
 	HeaderAccountID   string `json:"headerAccountId"`
 	HeaderAccountType string `json:"headerAccountType"`
@@ -71,7 +70,6 @@ func decodeEcho(t *testing.T, w *httptest.ResponseRecorder) identityEcho {
 	return e
 }
 
-// 單體帶的身分 header 重建成與過去相同的 gin ctx、往下游的 header 與 gRPC 的 Go context。
 func TestJWTAuth_TrustsMonolithIdentityHeaders(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -84,11 +82,8 @@ func TestJWTAuth_TrustsMonolithIdentityHeaders(t *testing.T) {
 		{"seller", map[string]string{"X-Account-Id": "101", "X-Account-Type": "2", "X-Login-Role": "2"}, 2, 2, "2"},
 		{"dual in buyer view", map[string]string{"X-Account-Id": "101", "X-Account-Type": "3", "X-Login-Role": "1"}, 3, 1, "1"},
 		{"dual in seller view", map[string]string{"X-Account-Id": "101", "X-Account-Type": "3", "X-Login-Role": "2"}, 3, 2, "2"},
-		// 沒有角色的帳號：單體不設 X-Login-Role。
 		{"no roles", map[string]string{"X-Account-Id": "101", "X-Account-Type": "0"}, 0, 0, "0"},
-		// 管理員：單體送 4；管理員沒有買家或賣家的視角，往下游與過去一樣是 0。
 		{"admin", map[string]string{"X-Account-Id": "101", "X-Account-Type": "4", "X-Login-Role": "4"}, 4, 0, "0"},
-		// 帳號沒有的角色不往下游傳：單一角色的帳號取它唯一的角色，其餘落到 0。
 		{"role not held, single role", map[string]string{"X-Account-Id": "101", "X-Account-Type": "1", "X-Login-Role": "2"}, 1, 1, "1"},
 		{"role not a role", map[string]string{"X-Account-Id": "101", "X-Account-Type": "3", "X-Login-Role": "7"}, 3, 0, "0"},
 	}
@@ -114,7 +109,6 @@ func TestJWTAuth_TrustsMonolithIdentityHeaders(t *testing.T) {
 	}
 }
 
-// X-Active-Role 由單體解析成 X-Login-Role，不會傳到 gateway；即使出現也不影響視角。
 func TestJWTAuth_IgnoresActiveRoleHint(t *testing.T) {
 	e := decodeEcho(t, serveWithHeaders(identityEchoRouter(JWTAuth()), map[string]string{
 		"X-Account-Id": "101", "X-Account-Type": "3", "X-Login-Role": "1", "X-Active-Role": "2",
@@ -124,7 +118,6 @@ func TestJWTAuth_IgnoresActiveRoleHint(t *testing.T) {
 	}
 }
 
-// 沒有身分 header，或不合契約時一律 401；gateway 不再讀 Bearer、token 或 cookie。
 func TestJWTAuth_RejectsMissingOrMalformedIdentity(t *testing.T) {
 	cases := map[string]map[string]string{
 		"none":                    {},
@@ -155,7 +148,6 @@ func TestJWTAuth_RejectsMissingOrMalformedIdentity(t *testing.T) {
 	}
 }
 
-// OptionalJWTAuth：有身分時套用，沒有或不合契約時當成訪客，一律不中斷；不合契約的 header 不往下游傳。
 func TestOptionalJWTAuth(t *testing.T) {
 	r := identityEchoRouter(OptionalJWTAuth())
 

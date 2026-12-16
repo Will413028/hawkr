@@ -2,11 +2,7 @@ package io.github.will413028.hawkr.order.exception;
 
 import java.util.List;
 
-/**
- * 庫存不足（含結構化明細）
- */
 public class InsufficientStockException extends RuntimeException {
-
     private final List<Item> items;
 
     public InsufficientStockException(String message) {
@@ -23,8 +19,5 @@ public class InsufficientStockException extends RuntimeException {
         return items;
     }
 
-    /**
-     * 庫存不足的 SKU 明細
-     */
     public record Item(String skuId, String requestedQty, String availableQty) {}
 }

@@ -15,13 +15,10 @@ interface SellerSubscribeButtonProps {
 	className?: string;
 	label: React.ReactNode;
 	activeLabel?: React.ReactNode;
-	/** Buyer-view preview preserves the buyer CTA appearance without writing. */
+
 	previewMode?: boolean;
 }
 
-/** Minimum ms between two effective taps. The optimistic flip means there is
- *  no `disabled` dim to block a fast double-tap, so this absorbs the natural
- *  human double-tap window before a second POST/DELETE can fire. */
 const CLICK_THROTTLE_MS = 350;
 
 export default function SellerSubscribeButton({
@@ -33,7 +30,9 @@ export default function SellerSubscribeButton({
 }: SellerSubscribeButtonProps) {
 	const { status } = useAuth();
 	const setFollowed = useSetFollowedSeller();
-	const { active, toggle, pending } = useSellerSubscription(sellerId);
+	const { active, toggle, pending } = useSellerSubscription(sellerId, {
+		enabled: !previewMode,
+	});
 	const [notice, setNotice] = React.useState<string | null>(null);
 	const lastClickAtRef = React.useRef(0);
 	const loginPayload = React.useMemo(
@@ -58,8 +57,6 @@ export default function SellerSubscribeButton({
 
 	const runToggle = React.useCallback(async () => {
 		const next = !active;
-		// Bridge the shared set so sibling follow chips (home/market) agree
-		// immediately; `toggle()` owns the authoritative per-seller cache.
 		setFollowed(sellerId, next);
 		try {
 			const result = await toggle();
@@ -86,8 +83,6 @@ export default function SellerSubscribeButton({
 		lastClickAtRef.current = now;
 		if (pending) return;
 
-		// Role comes from the gate's post-hydration snapshot — the render-time
-		// value is stale when the click happened before the session resolved.
 		authGate(({ activeRole: resolvedRole }) => {
 			if (resolvedRole !== "buyer") {
 				setNotice("請切換到買家帳號後再訂閱商家。");
@@ -121,8 +116,6 @@ export default function SellerSubscribeButton({
 				<AppIcon
 					name="notification"
 					size={18}
-					/* Match the label colour per state: cream on the filled 訂閱
-					   pill, sage on the outlined 已訂閱 pill. */
 					style={{
 						color: active
 							? "var(--hkui-primary)"

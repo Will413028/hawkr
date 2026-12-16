@@ -1,0 +1,56 @@
+//go:build integration
+
+package catalog
+
+import (
+	"testing"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+)
+
+func TestRetiredStoreProductsSoftDeletedAndTheirImagesMarkedDeleted(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	retired, retiredAcct := f.store()
+	other, otherAcct := f.store()
+	in := f.input("退場")
+	in.Gallery = []Image{{Token: "r1"}}
+	in.Description = []Block{{Kind: BlockImage, Image: &Image{Token: "r2"}}}
+	gone := f.create(retired, retiredAcct, in)
+	gone2 := f.create(retired, retiredAcct, f.input("退場二"))
+	kept := f.create(other, otherAcct, f.input("留下"))
+
+	n, err := f.m.PurgeRetiredStore(f.ct, retired)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 {
+		t.Fatalf("purged %d products, want 2", n)
+	}
+	for _, id := range []any{gone.ID, gone2.ID} {
+		if c := f.count(`SELECT count(*) FROM catalog.products WHERE id = $1 AND deleted_at IS NOT NULL`, id); c != 1 {
+			t.Fatalf("product %v is not soft-deleted", id)
+		}
+		if c := f.count(`SELECT count(*) FROM catalog.product_skus WHERE product_id = $1 AND deleted_at IS NULL`, id); c != 0 {
+			t.Fatalf("product %v keeps %d live SKUs", id, c)
+		}
+	}
+	for _, a := range []string{"r1", "r2"} {
+		if !f.media.IsDeleted(media.AssetFor(a)) {
+			t.Fatalf("image %s of a retired store's product is not marked deleted", a)
+		}
+	}
+	if c := f.count(`SELECT count(*) FROM catalog.products WHERE id = $1 AND deleted_at IS NULL`, kept.ID); c != 1 {
+		t.Fatal("another store's product was deleted")
+	}
+	for _, img := range kept.Gallery {
+		if f.media.IsDeleted(img.AssetID) {
+			t.Fatal("another store's image was marked deleted")
+		}
+	}
+
+	again, err := f.m.PurgeRetiredStore(f.ct, retired)
+	if err != nil || again != 0 {
+		t.Fatalf("rerun purged %d, err %v; want 0", again, err)
+	}
+}

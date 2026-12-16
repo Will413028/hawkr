@@ -1,4 +1,3 @@
--- Create "accounts" table
 CREATE TABLE "identity"."accounts" (
   "id" bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
   "email" text NULL,
@@ -11,9 +10,7 @@ CREATE TABLE "identity"."accounts" (
   CONSTRAINT "accounts_live_check" CHECK (((deleted_at IS NULL) AND (phone IS NOT NULL)) OR ((deleted_at IS NOT NULL) AND (email IS NULL) AND (phone IS NULL) AND (suspended_at IS NULL))),
   CONSTRAINT "accounts_phone_check" CHECK (phone ~ '^09[0-9]{8}$'::text)
 );
--- Create index "uidx_accounts_email" to table: "accounts"
 CREATE UNIQUE INDEX "uidx_accounts_email" ON "identity"."accounts" ("email");
--- Create "apple_token_revocations" table
 CREATE TABLE "identity"."apple_token_revocations" (
   "id" uuid NOT NULL,
   "client_id" text NOT NULL,
@@ -21,7 +18,6 @@ CREATE TABLE "identity"."apple_token_revocations" (
   "created_at" timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY ("id")
 );
--- Create "phone_codes" table
 CREATE TABLE "identity"."phone_codes" (
   "id" uuid NOT NULL,
   "phone" text NOT NULL,
@@ -36,11 +32,8 @@ CREATE TABLE "identity"."phone_codes" (
   CONSTRAINT "phone_codes_code_check" CHECK (code ~ '^[0-9]{6}$'::text),
   CONSTRAINT "phone_codes_phone_check" CHECK (phone ~ '^09[0-9]{8}$'::text)
 );
--- Create index "idx_phone_codes_phone_created_at" to table: "phone_codes"
 CREATE INDEX "idx_phone_codes_phone_created_at" ON "identity"."phone_codes" ("phone", "created_at");
--- Create index "idx_phone_codes_subject_created_at" to table: "phone_codes"
 CREATE INDEX "idx_phone_codes_subject_created_at" ON "identity"."phone_codes" ("subject", "created_at");
--- Create "account_roles" table
 CREATE TABLE "identity"."account_roles" (
   "account_id" bigint NOT NULL,
   "role" text NOT NULL,
@@ -50,7 +43,6 @@ CREATE TABLE "identity"."account_roles" (
   CONSTRAINT "account_roles_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "identity"."accounts" ("id") ON UPDATE NO ACTION ON DELETE NO ACTION,
   CONSTRAINT "account_roles_role_check" CHECK (role = ANY (ARRAY['BUYER'::text, 'SELLER'::text]))
 );
--- Create "link_tokens" table
 CREATE TABLE "identity"."link_tokens" (
   "token_hash" bytea NOT NULL,
   "account_id" bigint NOT NULL,
@@ -63,7 +55,6 @@ CREATE TABLE "identity"."link_tokens" (
   CONSTRAINT "link_tokens_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "identity"."accounts" ("id") ON UPDATE NO ACTION ON DELETE NO ACTION,
   CONSTRAINT "link_tokens_provider_check" CHECK (provider = ANY (ARRAY['GOOGLE'::text, 'APPLE'::text]))
 );
--- Create "oauth_links" table
 CREATE TABLE "identity"."oauth_links" (
   "provider" text NOT NULL,
   "subject" text NOT NULL,
@@ -76,9 +67,7 @@ CREATE TABLE "identity"."oauth_links" (
   CONSTRAINT "oauth_links_apple_token_check" CHECK (((apple_client_id IS NULL) AND (apple_refresh_token IS NULL)) OR ((provider = 'APPLE'::text) AND (apple_client_id IS NOT NULL) AND (apple_refresh_token IS NOT NULL))),
   CONSTRAINT "oauth_links_provider_check" CHECK (provider = ANY (ARRAY['GOOGLE'::text, 'APPLE'::text]))
 );
--- Create index "idx_oauth_links_account_id" to table: "oauth_links"
 CREATE INDEX "idx_oauth_links_account_id" ON "identity"."oauth_links" ("account_id");
--- Create "admins" table
 CREATE TABLE "identity"."admins" (
   "id" bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
   "google_subject" text NOT NULL,
@@ -87,9 +76,7 @@ CREATE TABLE "identity"."admins" (
   "updated_at" timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY ("id")
 );
--- Create index "uidx_admins_google_subject" to table: "admins"
 CREATE UNIQUE INDEX "uidx_admins_google_subject" ON "identity"."admins" ("google_subject");
--- Create "sessions" table
 CREATE TABLE "identity"."sessions" (
   "token_hash" bytea NOT NULL,
   "account_id" bigint NULL,
@@ -105,7 +92,5 @@ CREATE TABLE "identity"."sessions" (
   CONSTRAINT "sessions_expiry_check" CHECK (expires_at <= absolute_expires_at),
   CONSTRAINT "sessions_principal_check" CHECK (((account_id IS NOT NULL) AND (admin_id IS NULL)) OR ((account_id IS NULL) AND (admin_id IS NOT NULL) AND (client = 'WEB'::text)))
 );
--- Create index "idx_sessions_account_id" to table: "sessions"
 CREATE INDEX "idx_sessions_account_id" ON "identity"."sessions" ("account_id");
--- Create index "idx_sessions_admin_id" to table: "sessions"
 CREATE INDEX "idx_sessions_admin_id" ON "identity"."sessions" ("admin_id");

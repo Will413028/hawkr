@@ -35,27 +35,10 @@ import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * backend#3262 撥款 hold 在<b>真實 PostgreSQL</b> 上的行為。
- *
- * <p>為什麼要真 DB：{@link GrantPaymentTaskRepositoryPayoutHoldSqlTest} 只看得到 SQL 的形狀，
- * 看不到「推遲之後這一列到底還會不會被 {@code findPendingTasks} 撈出來」——而那正是本修法
- * 「撥款被擋住」與「窗過之後自動放行」兩個保證的機制本體。SQL 形狀對、候選述詞沒把時間算進去，
- * 形狀測試照樣全綠而撥款照撥。
- *
- * <p>覆蓋（對應 issue Regression Case）：
- * <ul>
- *   <li><b>Case C/F</b> 兩個 replica 同時處理同一筆：claim 只有一個成功；推遲 CAS 只有一個成功</li>
- *   <li><b>Case E</b> 推遲時點到了之後，任務<b>必然</b>重新進候選（不永久 block）</li>
- *   <li><b>Case G</b> crash 後任務停在 PROCESSING：租約到期即可重新 claim，重新過閘</li>
- *   <li>推遲不動 {@code retry_count}（等待不得被誤計為失敗）</li>
- * </ul>
- */
 @SpringBootTest(classes = GrantPaymentPayoutHoldIT.MinimalConfig.class)
 @Testcontainers
 @Tag("integration")
 class GrantPaymentPayoutHoldIT {
-
     private static final String ORDER_NO = "O3262IT0001";
     private static final long TASK_ID = 900000000000001L;
 
@@ -106,7 +89,6 @@ class GrantPaymentPayoutHoldIT {
         jdbc.update("DELETE FROM grant_payment_tasks");
     }
 
-    /** 建一筆全新的 PENDING 撥款任務（＝訂單完成同事務建立的形狀：next_retry_time 為 NULL）。 */
     private void freshTask() {
         jdbc.update("""
                 INSERT INTO grant_payment_tasks (task_id, order_no, confirm_type, status, retry_count, max_retry_count)
@@ -121,8 +103,6 @@ class GrantPaymentPayoutHoldIT {
     private List<Long> candidateIds() {
         return repo.findPendingTasks(20).stream().map(GrantPaymentTaskEntity::getTaskId).toList();
     }
-
-    // ==================== 核心保證：推遲之後撈不到，時間到又撈得到 ====================
 
     @Test
     @DisplayName("新建任務立即是候選（＝修復前 30 秒內撥款的那條路徑，本測試錨定它沒被改壞）")
@@ -152,7 +132,6 @@ class GrantPaymentPayoutHoldIT {
     void deferredTaskReturnsAfterHoldExpires() {
         freshTask();
         repo.claimTask(TASK_ID, DateTimeUtils.nowUtc().plusSeconds(120));
-        // 推到「1 秒前」＝模擬 hold 已到期（不 sleep，直接把時點放在過去）
         repo.deferForPayoutHold(TASK_ID, DateTimeUtils.nowUtc().minusSeconds(1), "payout hold: expired");
 
         assertThat(candidateIds())
@@ -172,8 +151,6 @@ class GrantPaymentPayoutHoldIT {
         assertThat(row().getRetryCount()).isEqualTo(7);
     }
 
-    // ==================== Case F：多副本競態 ====================
-
     @Test
     @DisplayName("Case F：兩個 replica 同時 claim ⇒ 只有一個拿到租約（既有 lease CAS，本修法未破壞）")
     void concurrentClaimOnlyOneWins() throws Exception {
@@ -190,9 +167,7 @@ class GrantPaymentPayoutHoldIT {
     void lateDeferAfterClaimLostIsRejected() {
         freshTask();
         repo.claimTask(TASK_ID, DateTimeUtils.nowUtc().plusSeconds(120));
-        // pod A 推遲成功 → 列回到 PENDING
         assertThat(repo.deferForPayoutHold(TASK_ID, DateTimeUtils.nowUtc().plusHours(1), "A")).isEqualTo(1);
-        // pod B（同一輪的落後者）再推一次 → status 已非 PROCESSING ⇒ 0
         assertThat(repo.deferForPayoutHold(TASK_ID, DateTimeUtils.nowUtc().plusHours(9), "B")).isZero();
         assertThat(row().getLastError()).isEqualTo("A");
     }
@@ -209,13 +184,10 @@ class GrantPaymentPayoutHoldIT {
         assertThat(results.stream().filter(r -> r == 1).count()).isEqualTo(1);
     }
 
-    // ==================== Case G：crash / restart ====================
-
     @Test
     @DisplayName("Case G：pod 在閘門與撥款之間 crash（列停在 PROCESSING）⇒ 租約到期後可重新 claim，重新過閘")
     void crashedTaskIsReclaimableAfterLeaseExpiry() {
         freshTask();
-        // 模擬 crash：claim 過、租約已過期、狀態停在 PROCESSING
         jdbc.update("""
                 UPDATE grant_payment_tasks
                    SET status = ?, next_retry_time = NOW() - INTERVAL '1 second'
@@ -237,11 +209,8 @@ class GrantPaymentPayoutHoldIT {
         repo.claimTask(TASK_ID, DateTimeUtils.nowUtc().plusSeconds(120));
         repo.deferForPayoutHold(TASK_ID, DateTimeUtils.nowUtc().plusHours(72), "payout hold");
 
-        // 重啟＝重新掃候選，沒有任何記憶體狀態參與判定
         assertThat(candidateIds()).isEmpty();
     }
-
-    // ==================== admin 救濟與閘門的關係 ====================
 
     @Test
     @DisplayName("admin resetForRetry 收不到被 hold 住的 PENDING 任務（不會意外把 hold 解除）")
@@ -264,8 +233,6 @@ class GrantPaymentPayoutHoldIT {
 
         assertThat(repo.resetForRetry(ORDER_NO)).isEqualTo(1);
         assertThat(candidateIds()).containsExactly(TASK_ID);
-        // 回到候選只代表 worker 會處理它；worker 的第一件事是 claim → 反查資格
-        // （順序由 GrantPaymentWorkerPayoutHoldTest.gateSitsBetweenClaimAndPayment 守）
     }
 
     private List<Integer> runConcurrently(Callable<Integer> a, Callable<Integer> b) throws Exception {

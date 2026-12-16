@@ -13,7 +13,7 @@ import (
 )
 
 const adminReports = `-- name: AdminReports :many
-SELECT r.id, r.store_id, r.product_id, r.order_no, r.category, r.description, r.reporter_buyer_id, r.reporter_phone, r.reporter_email, r.reporter_name, r.contact_erased_at, r.case_id, r.assessed_category, r.triaged_at, r.triaged_by_admin_id, r.outcome, r.resolved_at, r.resolved_by_admin_id, r.resolution_note, r.discarded_submissions, r.supplements_seen_seq, r.version, r.created_at, r.updated_at,
+SELECT r.id, r.store_id, r.product_id, r.order_no, r.category, r.description, r.reporter_buyer_id, r.case_id, r.assessed_category, r.triaged_at, r.triaged_by_admin_id, r.outcome, r.resolved_at, r.resolved_by_admin_id, r.resolution_note, r.supplements_seen_seq, r.version, r.created_at, r.updated_at,
        s.store_name AS store_name,
        (s.status = 'CLOSED')::bool AS store_closed,
        (SELECT count(*) FROM seller.report_supplements p WHERE p.report_id = r.id)::int AS supplement_count,
@@ -58,9 +58,6 @@ type AdminReportsRow struct {
 	LatestSupplementAt  interface{}
 }
 
-// admin 的通報清單：新到舊（keyset），篩選條件為 NULL 時不篩。state 是處理狀態（與 model.Report.State 同一個定義，由資料集測試鎖住）；
-// category 是生效的類別（案件裡的是平台判定類別，其他是檢舉人選的）；citable_as_source 只留此刻可以當認定來源的通報（店家沒有關閉、結果沒有否定它；
-// 與 model.ReportFacts.Availability 的 CiteAsSource 同一個定義，由資料集測試鎖住）。
 func (q *Queries) AdminReports(ctx context.Context, arg AdminReportsParams) ([]AdminReportsRow, error) {
 	rows, err := q.db.Query(ctx, adminReports,
 		arg.State,
@@ -87,10 +84,6 @@ func (q *Queries) AdminReports(ctx context.Context, arg AdminReportsParams) ([]A
 			&i.SellerReport.Category,
 			&i.SellerReport.Description,
 			&i.SellerReport.ReporterBuyerID,
-			&i.SellerReport.ReporterPhone,
-			&i.SellerReport.ReporterEmail,
-			&i.SellerReport.ReporterName,
-			&i.SellerReport.ContactErasedAt,
 			&i.SellerReport.CaseID,
 			&i.SellerReport.AssessedCategory,
 			&i.SellerReport.TriagedAt,
@@ -99,7 +92,6 @@ func (q *Queries) AdminReports(ctx context.Context, arg AdminReportsParams) ([]A
 			&i.SellerReport.ResolvedAt,
 			&i.SellerReport.ResolvedByAdminID,
 			&i.SellerReport.ResolutionNote,
-			&i.SellerReport.DiscardedSubmissions,
 			&i.SellerReport.SupplementsSeenSeq,
 			&i.SellerReport.Version,
 			&i.SellerReport.CreatedAt,
@@ -121,7 +113,7 @@ func (q *Queries) AdminReports(ctx context.Context, arg AdminReportsParams) ([]A
 }
 
 const adminReportsQueue = `-- name: AdminReportsQueue :many
-SELECT r.id, r.store_id, r.product_id, r.order_no, r.category, r.description, r.reporter_buyer_id, r.reporter_phone, r.reporter_email, r.reporter_name, r.contact_erased_at, r.case_id, r.assessed_category, r.triaged_at, r.triaged_by_admin_id, r.outcome, r.resolved_at, r.resolved_by_admin_id, r.resolution_note, r.discarded_submissions, r.supplements_seen_seq, r.version, r.created_at, r.updated_at,
+SELECT r.id, r.store_id, r.product_id, r.order_no, r.category, r.description, r.reporter_buyer_id, r.case_id, r.assessed_category, r.triaged_at, r.triaged_by_admin_id, r.outcome, r.resolved_at, r.resolved_by_admin_id, r.resolution_note, r.supplements_seen_seq, r.version, r.created_at, r.updated_at,
        s.store_name AS store_name,
        (s.status = 'CLOSED')::bool AS store_closed,
        (SELECT count(*) FROM seller.report_supplements p WHERE p.report_id = r.id)::int AS supplement_count,
@@ -166,7 +158,6 @@ type AdminReportsQueueRow struct {
 	LatestSupplementAt  interface{}
 }
 
-// 同 AdminReports，但舊到新（keyset）：待分案與案件成員的處理順序（等最久的在最前面）。
 func (q *Queries) AdminReportsQueue(ctx context.Context, arg AdminReportsQueueParams) ([]AdminReportsQueueRow, error) {
 	rows, err := q.db.Query(ctx, adminReportsQueue,
 		arg.State,
@@ -193,10 +184,6 @@ func (q *Queries) AdminReportsQueue(ctx context.Context, arg AdminReportsQueuePa
 			&i.SellerReport.Category,
 			&i.SellerReport.Description,
 			&i.SellerReport.ReporterBuyerID,
-			&i.SellerReport.ReporterPhone,
-			&i.SellerReport.ReporterEmail,
-			&i.SellerReport.ReporterName,
-			&i.SellerReport.ContactErasedAt,
 			&i.SellerReport.CaseID,
 			&i.SellerReport.AssessedCategory,
 			&i.SellerReport.TriagedAt,
@@ -205,7 +192,6 @@ func (q *Queries) AdminReportsQueue(ctx context.Context, arg AdminReportsQueuePa
 			&i.SellerReport.ResolvedAt,
 			&i.SellerReport.ResolvedByAdminID,
 			&i.SellerReport.ResolutionNote,
-			&i.SellerReport.DiscardedSubmissions,
 			&i.SellerReport.SupplementsSeenSeq,
 			&i.SellerReport.Version,
 			&i.SellerReport.CreatedAt,
@@ -238,14 +224,13 @@ type BumpReportVersionParams struct {
 	ID  uuid.UUID
 }
 
-// 補充存下之後讓通報的版本前進：之前讀到這筆通報的分案、設定結果與移動會撞版本，後台重讀才看得到補充。
 func (q *Queries) BumpReportVersion(ctx context.Context, arg BumpReportVersionParams) error {
 	_, err := q.db.Exec(ctx, bumpReportVersion, arg.Now, arg.ID)
 	return err
 }
 
 const buyerReports = `-- name: BuyerReports :many
-SELECT id, store_id, product_id, order_no, category, description, reporter_buyer_id, reporter_phone, reporter_email, reporter_name, contact_erased_at, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, discarded_submissions, supplements_seen_seq, version, created_at, updated_at
+SELECT id, store_id, product_id, order_no, category, description, reporter_buyer_id, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, supplements_seen_seq, version, created_at, updated_at
 FROM seller.reports
 WHERE reporter_buyer_id = $1::bigint
   AND (
@@ -263,7 +248,6 @@ type BuyerReportsParams struct {
 	PageSize       int32
 }
 
-// 登入的檢舉人自己的通報，新到舊（keyset）。
 func (q *Queries) BuyerReports(ctx context.Context, arg BuyerReportsParams) ([]SellerReport, error) {
 	rows, err := q.db.Query(ctx, buyerReports,
 		arg.BuyerID,
@@ -286,10 +270,6 @@ func (q *Queries) BuyerReports(ctx context.Context, arg BuyerReportsParams) ([]S
 			&i.Category,
 			&i.Description,
 			&i.ReporterBuyerID,
-			&i.ReporterPhone,
-			&i.ReporterEmail,
-			&i.ReporterName,
-			&i.ContactErasedAt,
 			&i.CaseID,
 			&i.AssessedCategory,
 			&i.TriagedAt,
@@ -298,7 +278,6 @@ func (q *Queries) BuyerReports(ctx context.Context, arg BuyerReportsParams) ([]S
 			&i.ResolvedAt,
 			&i.ResolvedByAdminID,
 			&i.ResolutionNote,
-			&i.DiscardedSubmissions,
 			&i.SupplementsSeenSeq,
 			&i.Version,
 			&i.CreatedAt,
@@ -315,7 +294,7 @@ func (q *Queries) BuyerReports(ctx context.Context, arg BuyerReportsParams) ([]S
 }
 
 const duplicateBuyerReport = `-- name: DuplicateBuyerReport :one
-SELECT id, store_id, product_id, order_no, category, description, reporter_buyer_id, reporter_phone, reporter_email, reporter_name, contact_erased_at, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, discarded_submissions, supplements_seen_seq, version, created_at, updated_at
+SELECT id, store_id, product_id, order_no, category, description, reporter_buyer_id, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, supplements_seen_seq, version, created_at, updated_at
 FROM seller.reports
 WHERE reporter_buyer_id = $1::bigint AND store_id = $2 AND category = $3 AND outcome IS NULL
   AND (created_at AT TIME ZONE 'Asia/Taipei')::date = ($4::timestamptz AT TIME ZONE 'Asia/Taipei')::date
@@ -328,7 +307,6 @@ type DuplicateBuyerReportParams struct {
 	Now      time.Time
 }
 
-// 登入的檢舉人在同一個台北日對同一個店家、同一個類別已有、還沒有結果的通報（與 reports_buyer_daily 同一個條件）。
 func (q *Queries) DuplicateBuyerReport(ctx context.Context, arg DuplicateBuyerReportParams) (SellerReport, error) {
 	row := q.db.QueryRow(ctx, duplicateBuyerReport,
 		arg.BuyerID,
@@ -345,10 +323,6 @@ func (q *Queries) DuplicateBuyerReport(ctx context.Context, arg DuplicateBuyerRe
 		&i.Category,
 		&i.Description,
 		&i.ReporterBuyerID,
-		&i.ReporterPhone,
-		&i.ReporterEmail,
-		&i.ReporterName,
-		&i.ContactErasedAt,
 		&i.CaseID,
 		&i.AssessedCategory,
 		&i.TriagedAt,
@@ -357,183 +331,12 @@ func (q *Queries) DuplicateBuyerReport(ctx context.Context, arg DuplicateBuyerRe
 		&i.ResolvedAt,
 		&i.ResolvedByAdminID,
 		&i.ResolutionNote,
-		&i.DiscardedSubmissions,
 		&i.SupplementsSeenSeq,
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
-}
-
-const duplicateContactReport = `-- name: DuplicateContactReport :one
-SELECT r.id, r.store_id, r.product_id, r.order_no, r.category, r.description, r.reporter_buyer_id, r.reporter_phone, r.reporter_email, r.reporter_name, r.contact_erased_at, r.case_id, r.assessed_category, r.triaged_at, r.triaged_by_admin_id, r.outcome, r.resolved_at, r.resolved_by_admin_id, r.resolution_note, r.discarded_submissions, r.supplements_seen_seq, r.version, r.created_at, r.updated_at,
-       (CASE
-          WHEN r.reporter_phone = $1::text AND r.reporter_email = $2::text THEN 'BOTH'
-          WHEN r.reporter_phone = $1::text THEN 'PHONE'
-          ELSE 'EMAIL'
-        END)::text AS matched_by
-FROM seller.reports r
-WHERE r.store_id = $3 AND r.reporter_buyer_id IS NULL AND r.outcome IS NULL
-  AND (r.reporter_phone = $1::text OR r.reporter_email = $2::text)
-  AND date_trunc('week', r.created_at AT TIME ZONE 'Asia/Taipei') = date_trunc('week', $4::timestamptz AT TIME ZONE 'Asia/Taipei')
-ORDER BY r.created_at, r.id
-LIMIT 1
-`
-
-type DuplicateContactReportParams struct {
-	Phone   *string
-	Email   *string
-	StoreID int64
-	Now     time.Time
-}
-
-type DuplicateContactReportRow struct {
-	SellerReport SellerReport
-	MatchedBy    string
-}
-
-// 匿名的同一支電話或同一個 email 在同一個台北 ISO 週對同一個店家已有、還沒有結果的通報（與 reports_phone_weekly、reports_email_weekly 同一個條件）。
-// matched_by 是這次送出和它比對到的方式：電話與 email 都相同是 BOTH，否則是相同的那一個。
-func (q *Queries) DuplicateContactReport(ctx context.Context, arg DuplicateContactReportParams) (DuplicateContactReportRow, error) {
-	row := q.db.QueryRow(ctx, duplicateContactReport,
-		arg.Phone,
-		arg.Email,
-		arg.StoreID,
-		arg.Now,
-	)
-	var i DuplicateContactReportRow
-	err := row.Scan(
-		&i.SellerReport.ID,
-		&i.SellerReport.StoreID,
-		&i.SellerReport.ProductID,
-		&i.SellerReport.OrderNo,
-		&i.SellerReport.Category,
-		&i.SellerReport.Description,
-		&i.SellerReport.ReporterBuyerID,
-		&i.SellerReport.ReporterPhone,
-		&i.SellerReport.ReporterEmail,
-		&i.SellerReport.ReporterName,
-		&i.SellerReport.ContactErasedAt,
-		&i.SellerReport.CaseID,
-		&i.SellerReport.AssessedCategory,
-		&i.SellerReport.TriagedAt,
-		&i.SellerReport.TriagedByAdminID,
-		&i.SellerReport.Outcome,
-		&i.SellerReport.ResolvedAt,
-		&i.SellerReport.ResolvedByAdminID,
-		&i.SellerReport.ResolutionNote,
-		&i.SellerReport.DiscardedSubmissions,
-		&i.SellerReport.SupplementsSeenSeq,
-		&i.SellerReport.Version,
-		&i.SellerReport.CreatedAt,
-		&i.SellerReport.UpdatedAt,
-		&i.MatchedBy,
-	)
-	return i, err
-}
-
-const eraseExpiredContacts = `-- name: EraseExpiredContacts :many
-UPDATE seller.reports
-SET reporter_phone = NULL,
-    reporter_email = NULL,
-    reporter_name = NULL,
-    contact_erased_at = $1::timestamptz,
-    updated_at = $1::timestamptz
-WHERE id IN (
-    SELECT r.id
-    FROM seller.reports r
-    WHERE r.reporter_buyer_id IS NULL AND r.contact_erased_at IS NULL
-      AND (r.created_at < $2::timestamptz
-           OR (r.resolved_at IS NOT NULL AND r.created_at < $3::timestamptz AND r.resolved_at < $4::timestamptz))
-    ORDER BY r.created_at
-    LIMIT $5
-    FOR UPDATE SKIP LOCKED
-)
-RETURNING (NOT (resolved_at IS NOT NULL AND created_at < $3::timestamptz AND resolved_at < $4::timestamptz))::bool AS capped
-`
-
-type EraseExpiredContactsParams struct {
-	Now            time.Time
-	CapCutoff      time.Time
-	CreatedCutoff  time.Time
-	ResolvedCutoff time.Time
-	BatchSize      int32
-}
-
-// 把清除時間已到的匿名通報的聯絡欄位清成 NULL，一次最多 batch_size 筆；回傳每筆清掉的通報是否只靠絕對上限（capped）清的。清除時間有兩條：
-// 一是有結果的，greatest(建立 + 90 天, 結果 + 30 天)；二是絕對上限，建立滿 365 天（created_at < cap_cutoff），不論有沒有結果。依 created_at 掃描。
-func (q *Queries) EraseExpiredContacts(ctx context.Context, arg EraseExpiredContactsParams) ([]bool, error) {
-	rows, err := q.db.Query(ctx, eraseExpiredContacts,
-		arg.Now,
-		arg.CapCutoff,
-		arg.CreatedCutoff,
-		arg.ResolvedCutoff,
-		arg.BatchSize,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []bool{}
-	for rows.Next() {
-		var capped bool
-		if err := rows.Scan(&capped); err != nil {
-			return nil, err
-		}
-		items = append(items, capped)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const evidenceAssets = `-- name: EvidenceAssets :many
-SELECT asset_id FROM seller.report_evidence WHERE report_id = $1
-UNION ALL
-SELECT asset_id FROM seller.measure_request_evidence WHERE request_id = $1
-UNION ALL
-SELECT asset_id FROM seller.case_inquiry_reply_evidence WHERE inquiry_id = $1
-`
-
-// 以 ref_id（通報、請求或詢問的 ID）登記的佐證中，業務列目前指著的 asset（同步 job 讀的）。
-func (q *Queries) EvidenceAssets(ctx context.Context, refID uuid.UUID) ([]string, error) {
-	rows, err := q.db.Query(ctx, evidenceAssets, refID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var asset_id string
-		if err := rows.Scan(&asset_id); err != nil {
-			return nil, err
-		}
-		items = append(items, asset_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const incrementDiscardedSubmissions = `-- name: IncrementDiscardedSubmissions :exec
-UPDATE seller.reports
-SET discarded_submissions = discarded_submissions + 1,
-    updated_at = $1
-WHERE id = $2
-`
-
-type IncrementDiscardedSubmissionsParams struct {
-	Now time.Time
-	ID  uuid.UUID
-}
-
-// 補充已達上限、內容沒有存下的匿名送出：只加計數，不動版本（沒有存下任何會影響後台判斷的內容）。
-func (q *Queries) IncrementDiscardedSubmissions(ctx context.Context, arg IncrementDiscardedSubmissionsParams) error {
-	_, err := q.db.Exec(ctx, incrementDiscardedSubmissions, arg.Now, arg.ID)
-	return err
 }
 
 const insertEvidenceAccess = `-- name: InsertEvidenceAccess :exec
@@ -551,7 +354,6 @@ type InsertEvidenceAccessParams struct {
 	Now           time.Time
 }
 
-// 佐證的讀取紀錄：在讀取之前寫入；report_id 與 request_id 剛好一個，連同 position（通報的另加 submission_seq）指向那一張佐證。
 func (q *Queries) InsertEvidenceAccess(ctx context.Context, arg InsertEvidenceAccessParams) error {
 	_, err := q.db.Exec(ctx, insertEvidenceAccess,
 		arg.AccessID,
@@ -567,16 +369,16 @@ func (q *Queries) InsertEvidenceAccess(ctx context.Context, arg InsertEvidenceAc
 
 const insertReport = `-- name: InsertReport :one
 INSERT INTO seller.reports (
-    id, store_id, product_id, order_no, category, description, reporter_buyer_id, reporter_phone, reporter_email,
-    reporter_name, created_at, updated_at
+    id, store_id, product_id, order_no, category, description, reporter_buyer_id,
+    created_at, updated_at
 )
 VALUES (
     $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10,
-    $11, $11
+    $7,
+    $8, $8
 )
 ON CONFLICT DO NOTHING
-RETURNING id, store_id, product_id, order_no, category, description, reporter_buyer_id, reporter_phone, reporter_email, reporter_name, contact_erased_at, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, discarded_submissions, supplements_seen_seq, version, created_at, updated_at
+RETURNING id, store_id, product_id, order_no, category, description, reporter_buyer_id, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, supplements_seen_seq, version, created_at, updated_at
 `
 
 type InsertReportParams struct {
@@ -586,14 +388,10 @@ type InsertReportParams struct {
 	OrderNo         *string
 	Category        string
 	Description     string
-	ReporterBuyerID *int64
-	ReporterPhone   *string
-	ReporterEmail   *string
-	ReporterName    *string
+	ReporterBuyerID int64
 	Now             time.Time
 }
 
-// 新增通報；違反任一個去重的 UNIQUE（只比對還沒有結果的通報）時不寫入、回 0 列（不讓 transaction 失效），由呼叫方讀出既有的那一筆。
 func (q *Queries) InsertReport(ctx context.Context, arg InsertReportParams) (SellerReport, error) {
 	row := q.db.QueryRow(ctx, insertReport,
 		arg.ID,
@@ -603,9 +401,6 @@ func (q *Queries) InsertReport(ctx context.Context, arg InsertReportParams) (Sel
 		arg.Category,
 		arg.Description,
 		arg.ReporterBuyerID,
-		arg.ReporterPhone,
-		arg.ReporterEmail,
-		arg.ReporterName,
 		arg.Now,
 	)
 	var i SellerReport
@@ -617,10 +412,6 @@ func (q *Queries) InsertReport(ctx context.Context, arg InsertReportParams) (Sel
 		&i.Category,
 		&i.Description,
 		&i.ReporterBuyerID,
-		&i.ReporterPhone,
-		&i.ReporterEmail,
-		&i.ReporterName,
-		&i.ContactErasedAt,
 		&i.CaseID,
 		&i.AssessedCategory,
 		&i.TriagedAt,
@@ -629,7 +420,6 @@ func (q *Queries) InsertReport(ctx context.Context, arg InsertReportParams) (Sel
 		&i.ResolvedAt,
 		&i.ResolvedByAdminID,
 		&i.ResolutionNote,
-		&i.DiscardedSubmissions,
 		&i.SupplementsSeenSeq,
 		&i.Version,
 		&i.CreatedAt,
@@ -648,11 +438,10 @@ type InsertReportEvidenceParams struct {
 	SubmissionSeq int16
 	Position      int32
 	SupplementID  *uuid.UUID
-	AssetID       string
+	AssetID       uuid.UUID
 	ObjectKey     string
 }
 
-// 一次送出的第 position 張佐證（submission_seq 0 是原通報、1..10 是補充；position 0..4，DB 保證每次送出最多 5 張）。
 func (q *Queries) InsertReportEvidence(ctx context.Context, arg InsertReportEvidenceParams) error {
 	_, err := q.db.Exec(ctx, insertReportEvidence,
 		arg.ReportID,
@@ -666,9 +455,9 @@ func (q *Queries) InsertReportEvidence(ctx context.Context, arg InsertReportEvid
 }
 
 const insertReportSupplement = `-- name: InsertReportSupplement :one
-INSERT INTO seller.report_supplements (id, report_id, seq, description, matched_by, created_at)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, report_id, description, matched_by, seq, created_at
+INSERT INTO seller.report_supplements (id, report_id, seq, description, created_at)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, report_id, description, seq, created_at
 `
 
 type InsertReportSupplementParams struct {
@@ -676,18 +465,15 @@ type InsertReportSupplementParams struct {
 	ReportID    uuid.UUID
 	Seq         int16
 	Description string
-	MatchedBy   *string
 	Now         time.Time
 }
 
-// 補充：去重期間內同一位檢舉人的重複送出併入原通報（呼叫方已鎖住通報並確認沒有結果、沒有超過上限）。matched_by 只有匿名的補充有。
 func (q *Queries) InsertReportSupplement(ctx context.Context, arg InsertReportSupplementParams) (SellerReportSupplement, error) {
 	row := q.db.QueryRow(ctx, insertReportSupplement,
 		arg.ID,
 		arg.ReportID,
 		arg.Seq,
 		arg.Description,
-		arg.MatchedBy,
 		arg.Now,
 	)
 	var i SellerReportSupplement
@@ -695,7 +481,6 @@ func (q *Queries) InsertReportSupplement(ctx context.Context, arg InsertReportSu
 		&i.ID,
 		&i.ReportID,
 		&i.Description,
-		&i.MatchedBy,
 		&i.Seq,
 		&i.CreatedAt,
 	)
@@ -703,13 +488,12 @@ func (q *Queries) InsertReportSupplement(ctx context.Context, arg InsertReportSu
 }
 
 const lockReport = `-- name: LockReport :one
-SELECT id, store_id, product_id, order_no, category, description, reporter_buyer_id, reporter_phone, reporter_email, reporter_name, contact_erased_at, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, discarded_submissions, supplements_seen_seq, version, created_at, updated_at
+SELECT id, store_id, product_id, order_no, category, description, reporter_buyer_id, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, supplements_seen_seq, version, created_at, updated_at
 FROM seller.reports
 WHERE id = $1
 FOR UPDATE
 `
 
-// 鎖定通報，序列化 admin 對它的處理與補充。
 func (q *Queries) LockReport(ctx context.Context, id uuid.UUID) (SellerReport, error) {
 	row := q.db.QueryRow(ctx, lockReport, id)
 	var i SellerReport
@@ -721,10 +505,6 @@ func (q *Queries) LockReport(ctx context.Context, id uuid.UUID) (SellerReport, e
 		&i.Category,
 		&i.Description,
 		&i.ReporterBuyerID,
-		&i.ReporterPhone,
-		&i.ReporterEmail,
-		&i.ReporterName,
-		&i.ContactErasedAt,
 		&i.CaseID,
 		&i.AssessedCategory,
 		&i.TriagedAt,
@@ -733,7 +513,6 @@ func (q *Queries) LockReport(ctx context.Context, id uuid.UUID) (SellerReport, e
 		&i.ResolvedAt,
 		&i.ResolvedByAdminID,
 		&i.ResolutionNote,
-		&i.DiscardedSubmissions,
 		&i.SupplementsSeenSeq,
 		&i.Version,
 		&i.CreatedAt,
@@ -743,14 +522,13 @@ func (q *Queries) LockReport(ctx context.Context, id uuid.UUID) (SellerReport, e
 }
 
 const lockReports = `-- name: LockReports :many
-SELECT id, store_id, product_id, order_no, category, description, reporter_buyer_id, reporter_phone, reporter_email, reporter_name, contact_erased_at, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, discarded_submissions, supplements_seen_seq, version, created_at, updated_at
+SELECT id, store_id, product_id, order_no, category, description, reporter_buyer_id, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, supplements_seen_seq, version, created_at, updated_at
 FROM seller.reports
 WHERE id = ANY($1::uuid[])
 ORDER BY id
 FOR UPDATE
 `
 
-// 依 id 升序鎖定一批通報（鎖順序：店家列、通報列、案件列、措施列；多筆通報依 id 升序）。
 func (q *Queries) LockReports(ctx context.Context, ids []uuid.UUID) ([]SellerReport, error) {
 	rows, err := q.db.Query(ctx, lockReports, ids)
 	if err != nil {
@@ -768,10 +546,6 @@ func (q *Queries) LockReports(ctx context.Context, ids []uuid.UUID) ([]SellerRep
 			&i.Category,
 			&i.Description,
 			&i.ReporterBuyerID,
-			&i.ReporterPhone,
-			&i.ReporterEmail,
-			&i.ReporterName,
-			&i.ContactErasedAt,
 			&i.CaseID,
 			&i.AssessedCategory,
 			&i.TriagedAt,
@@ -780,7 +554,6 @@ func (q *Queries) LockReports(ctx context.Context, ids []uuid.UUID) ([]SellerRep
 			&i.ResolvedAt,
 			&i.ResolvedByAdminID,
 			&i.ResolutionNote,
-			&i.DiscardedSubmissions,
 			&i.SupplementsSeenSeq,
 			&i.Version,
 			&i.CreatedAt,
@@ -801,12 +574,9 @@ UPDATE seller.reports r
 SET supplements_seen_seq = (SELECT max(p.seq) FROM seller.report_supplements p WHERE p.report_id = r.id)
 WHERE r.id = $1 AND r.outcome IS NULL
   AND EXISTS (SELECT 1 FROM seller.report_supplements p WHERE p.report_id = r.id AND p.seq > r.supplements_seen_seq)
-RETURNING id, store_id, product_id, order_no, category, description, reporter_buyer_id, reporter_phone, reporter_email, reporter_name, contact_erased_at, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, discarded_submissions, supplements_seen_seq, version, created_at, updated_at
+RETURNING id, store_id, product_id, order_no, category, description, reporter_buyer_id, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, supplements_seen_seq, version, created_at, updated_at
 `
 
-// 記下管理員看過這筆通報此刻的全部補充（把 supplements_seen_seq 設成最新一則的編號）；呼叫方已鎖住通報並比對過版本。**不改 version 與 updated_at**
-// （已讀標記不讓 etag 前進，不會讓別處讀到的 etag 過時）。只在還沒有結果、而且存在編號大於已看過的補充時寫入，否則 0 列（冪等）；
-// 條件與 model.Report.HasUnseenSupplements 同一個定義。
 func (q *Queries) MarkReportSupplementsSeen(ctx context.Context, id uuid.UUID) (SellerReport, error) {
 	row := q.db.QueryRow(ctx, markReportSupplementsSeen, id)
 	var i SellerReport
@@ -818,10 +588,6 @@ func (q *Queries) MarkReportSupplementsSeen(ctx context.Context, id uuid.UUID) (
 		&i.Category,
 		&i.Description,
 		&i.ReporterBuyerID,
-		&i.ReporterPhone,
-		&i.ReporterEmail,
-		&i.ReporterName,
-		&i.ContactErasedAt,
 		&i.CaseID,
 		&i.AssessedCategory,
 		&i.TriagedAt,
@@ -830,7 +596,6 @@ func (q *Queries) MarkReportSupplementsSeen(ctx context.Context, id uuid.UUID) (
 		&i.ResolvedAt,
 		&i.ResolvedByAdminID,
 		&i.ResolutionNote,
-		&i.DiscardedSubmissions,
 		&i.SupplementsSeenSeq,
 		&i.Version,
 		&i.CreatedAt,
@@ -847,7 +612,7 @@ SET case_id = $1::uuid,
     version = r.version + 1,
     updated_at = $3::timestamptz
 WHERE r.id = $4 AND r.version = $5::bigint AND r.case_id IS NOT NULL AND r.outcome IS NULL
-RETURNING id, store_id, product_id, order_no, category, description, reporter_buyer_id, reporter_phone, reporter_email, reporter_name, contact_erased_at, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, discarded_submissions, supplements_seen_seq, version, created_at, updated_at
+RETURNING id, store_id, product_id, order_no, category, description, reporter_buyer_id, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, supplements_seen_seq, version, created_at, updated_at
 `
 
 type MoveReportParams struct {
@@ -858,7 +623,6 @@ type MoveReportParams struct {
 	ExpectedVersion int64
 }
 
-// 移到其他案件（改平台判定類別）：分案的時間與人不變；只在進行中的案件裡、還沒有結果、版本相符時寫入，否則 0 列。
 func (q *Queries) MoveReport(ctx context.Context, arg MoveReportParams) (SellerReport, error) {
 	row := q.db.QueryRow(ctx, moveReport,
 		arg.CaseID,
@@ -876,10 +640,6 @@ func (q *Queries) MoveReport(ctx context.Context, arg MoveReportParams) (SellerR
 		&i.Category,
 		&i.Description,
 		&i.ReporterBuyerID,
-		&i.ReporterPhone,
-		&i.ReporterEmail,
-		&i.ReporterName,
-		&i.ContactErasedAt,
 		&i.CaseID,
 		&i.AssessedCategory,
 		&i.TriagedAt,
@@ -888,7 +648,6 @@ func (q *Queries) MoveReport(ctx context.Context, arg MoveReportParams) (SellerR
 		&i.ResolvedAt,
 		&i.ResolvedByAdminID,
 		&i.ResolutionNote,
-		&i.DiscardedSubmissions,
 		&i.SupplementsSeenSeq,
 		&i.Version,
 		&i.CreatedAt,
@@ -898,7 +657,7 @@ func (q *Queries) MoveReport(ctx context.Context, arg MoveReportParams) (SellerR
 }
 
 const reportByID = `-- name: ReportByID :one
-SELECT id, store_id, product_id, order_no, category, description, reporter_buyer_id, reporter_phone, reporter_email, reporter_name, contact_erased_at, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, discarded_submissions, supplements_seen_seq, version, created_at, updated_at
+SELECT id, store_id, product_id, order_no, category, description, reporter_buyer_id, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, supplements_seen_seq, version, created_at, updated_at
 FROM seller.reports
 WHERE id = $1
 `
@@ -914,10 +673,6 @@ func (q *Queries) ReportByID(ctx context.Context, id uuid.UUID) (SellerReport, e
 		&i.Category,
 		&i.Description,
 		&i.ReporterBuyerID,
-		&i.ReporterPhone,
-		&i.ReporterEmail,
-		&i.ReporterName,
-		&i.ContactErasedAt,
 		&i.CaseID,
 		&i.AssessedCategory,
 		&i.TriagedAt,
@@ -926,7 +681,6 @@ func (q *Queries) ReportByID(ctx context.Context, id uuid.UUID) (SellerReport, e
 		&i.ResolvedAt,
 		&i.ResolvedByAdminID,
 		&i.ResolutionNote,
-		&i.DiscardedSubmissions,
 		&i.SupplementsSeenSeq,
 		&i.Version,
 		&i.CreatedAt,
@@ -936,7 +690,7 @@ func (q *Queries) ReportByID(ctx context.Context, id uuid.UUID) (SellerReport, e
 }
 
 const reportDetails = `-- name: ReportDetails :many
-SELECT r.id, r.store_id, r.product_id, r.order_no, r.category, r.description, r.reporter_buyer_id, r.reporter_phone, r.reporter_email, r.reporter_name, r.contact_erased_at, r.case_id, r.assessed_category, r.triaged_at, r.triaged_by_admin_id, r.outcome, r.resolved_at, r.resolved_by_admin_id, r.resolution_note, r.discarded_submissions, r.supplements_seen_seq, r.version, r.created_at, r.updated_at,
+SELECT r.id, r.store_id, r.product_id, r.order_no, r.category, r.description, r.reporter_buyer_id, r.case_id, r.assessed_category, r.triaged_at, r.triaged_by_admin_id, r.outcome, r.resolved_at, r.resolved_by_admin_id, r.resolution_note, r.supplements_seen_seq, r.version, r.created_at, r.updated_at,
        s.store_name AS store_name,
        (s.status = 'CLOSED')::bool AS store_closed,
        (SELECT count(*) FROM seller.report_supplements p WHERE p.report_id = r.id)::int AS supplement_count,
@@ -957,7 +711,6 @@ type ReportDetailsRow struct {
 	LatestSupplementAt  interface{}
 }
 
-// 一批通報加上讀取時要的店家與補充摘要（單筆讀取、命令的回應與匯出用）：店名（個資清理之後是 NULL）、店家是否已關閉、補充數、最新補充的編號（latest_supplement_seq，「有新的補充」比它與 supplements_seen_seq）與最新補充的時間。
 func (q *Queries) ReportDetails(ctx context.Context, ids []uuid.UUID) ([]ReportDetailsRow, error) {
 	rows, err := q.db.Query(ctx, reportDetails, ids)
 	if err != nil {
@@ -975,10 +728,6 @@ func (q *Queries) ReportDetails(ctx context.Context, ids []uuid.UUID) ([]ReportD
 			&i.SellerReport.Category,
 			&i.SellerReport.Description,
 			&i.SellerReport.ReporterBuyerID,
-			&i.SellerReport.ReporterPhone,
-			&i.SellerReport.ReporterEmail,
-			&i.SellerReport.ReporterName,
-			&i.SellerReport.ContactErasedAt,
 			&i.SellerReport.CaseID,
 			&i.SellerReport.AssessedCategory,
 			&i.SellerReport.TriagedAt,
@@ -987,7 +736,6 @@ func (q *Queries) ReportDetails(ctx context.Context, ids []uuid.UUID) ([]ReportD
 			&i.SellerReport.ResolvedAt,
 			&i.SellerReport.ResolvedByAdminID,
 			&i.SellerReport.ResolutionNote,
-			&i.SellerReport.DiscardedSubmissions,
 			&i.SellerReport.SupplementsSeenSeq,
 			&i.SellerReport.Version,
 			&i.SellerReport.CreatedAt,
@@ -1015,7 +763,6 @@ WHERE report_id = $1
 ORDER BY submission_seq, position
 `
 
-// 一筆通報的佐證，依送出的順序、次內位置；API 的「第 n 張」就是這個順序。
 func (q *Queries) ReportEvidence(ctx context.Context, reportID uuid.UUID) ([]SellerReportEvidence, error) {
 	rows, err := q.db.Query(ctx, reportEvidence, reportID)
 	if err != nil {
@@ -1050,7 +797,6 @@ WHERE report_id = ANY($1::uuid[])
 ORDER BY report_id, submission_seq, position
 `
 
-// 一批通報的佐證，依通報、送出的順序、次內位置。
 func (q *Queries) ReportEvidenceOf(ctx context.Context, reportIds []uuid.UUID) ([]SellerReportEvidence, error) {
 	rows, err := q.db.Query(ctx, reportEvidenceOf, reportIds)
 	if err != nil {
@@ -1084,7 +830,6 @@ FROM seller.finding_reports
 WHERE report_id = ANY($1::uuid[])
 `
 
-// 這些通報裡，哪些是某個認定的來源（finding_reports）：認定的來源通報不能移到其他案件。
 func (q *Queries) ReportFindingSources(ctx context.Context, reportIds []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, reportFindingSources, reportIds)
 	if err != nil {
@@ -1106,13 +851,12 @@ func (q *Queries) ReportFindingSources(ctx context.Context, reportIds []uuid.UUI
 }
 
 const reportSupplements = `-- name: ReportSupplements :many
-SELECT id, report_id, description, matched_by, seq, created_at
+SELECT id, report_id, description, seq, created_at
 FROM seller.report_supplements
 WHERE report_id = ANY($1::uuid[])
-ORDER BY report_id, created_at, id
+ORDER BY report_id, seq
 `
 
-// 一批通報的補充，依通報、舊到新。
 func (q *Queries) ReportSupplements(ctx context.Context, reportIds []uuid.UUID) ([]SellerReportSupplement, error) {
 	rows, err := q.db.Query(ctx, reportSupplements, reportIds)
 	if err != nil {
@@ -1126,7 +870,6 @@ func (q *Queries) ReportSupplements(ctx context.Context, reportIds []uuid.UUID) 
 			&i.ID,
 			&i.ReportID,
 			&i.Description,
-			&i.MatchedBy,
 			&i.Seq,
 			&i.CreatedAt,
 		); err != nil {
@@ -1163,10 +906,9 @@ type ResolveCaseReportsParams struct {
 type ResolveCaseReportsRow struct {
 	ID              uuid.UUID
 	StoreID         int64
-	ReporterBuyerID *int64
+	ReporterBuyerID int64
 }
 
-// 案件結案時，還沒有結果的成員全部帶入預設結果與說明；回傳帶入的通報（發 ReportResolved 用）。呼叫方已鎖住案件與全部成員。
 func (q *Queries) ResolveCaseReports(ctx context.Context, arg ResolveCaseReportsParams) ([]ResolveCaseReportsRow, error) {
 	rows, err := q.db.Query(ctx, resolveCaseReports,
 		arg.Outcome,
@@ -1202,7 +944,7 @@ SET outcome = $1::text,
     version = version + 1,
     updated_at = $2::timestamptz
 WHERE id = $5 AND version = $6::bigint AND outcome IS NULL
-RETURNING id, store_id, product_id, order_no, category, description, reporter_buyer_id, reporter_phone, reporter_email, reporter_name, contact_erased_at, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, discarded_submissions, supplements_seen_seq, version, created_at, updated_at
+RETURNING id, store_id, product_id, order_no, category, description, reporter_buyer_id, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, supplements_seen_seq, version, created_at, updated_at
 `
 
 type ResolveReportParams struct {
@@ -1214,7 +956,6 @@ type ResolveReportParams struct {
 	ExpectedVersion int64
 }
 
-// 設定結果；只在還沒有結果、版本相符時寫入，否則 0 列。有了結果的通報不再提醒補充（Report.HasUnseenSupplements），所以不記 supplements_seen_seq。
 func (q *Queries) ResolveReport(ctx context.Context, arg ResolveReportParams) (SellerReport, error) {
 	row := q.db.QueryRow(ctx, resolveReport,
 		arg.Outcome,
@@ -1233,10 +974,6 @@ func (q *Queries) ResolveReport(ctx context.Context, arg ResolveReportParams) (S
 		&i.Category,
 		&i.Description,
 		&i.ReporterBuyerID,
-		&i.ReporterPhone,
-		&i.ReporterEmail,
-		&i.ReporterName,
-		&i.ContactErasedAt,
 		&i.CaseID,
 		&i.AssessedCategory,
 		&i.TriagedAt,
@@ -1245,7 +982,6 @@ func (q *Queries) ResolveReport(ctx context.Context, arg ResolveReportParams) (S
 		&i.ResolvedAt,
 		&i.ResolvedByAdminID,
 		&i.ResolutionNote,
-		&i.DiscardedSubmissions,
 		&i.SupplementsSeenSeq,
 		&i.Version,
 		&i.CreatedAt,
@@ -1271,9 +1007,6 @@ type ReviewReportTriageByIDsRow struct {
 	DueAt    time.Time
 }
 
-// 這些通報的「待分案」開始時間與期限（資源的 triage_deadline）。規則只有 seller.review_report_triage(at)（objects.sql），這裡只選它的結果；
-// 不是待分案的通報沒有列。函式內聯後 `report_id = ANY` 成為 reports 主鍵的 Index Cond（TestReviewDeadlinePushdown 鎖住）。
-// 輸出欄位的轉型是給 sqlc 的（它不型別化複合型別函式的輸出欄位，沒有轉型會在生成時報 column does not exist）。
 func (q *Queries) ReviewReportTriageByIDs(ctx context.Context, arg ReviewReportTriageByIDsParams) ([]ReviewReportTriageByIDsRow, error) {
 	rows, err := q.db.Query(ctx, reviewReportTriageByIDs, arg.At, arg.Ids)
 	if err != nil {
@@ -1307,6 +1040,38 @@ func (q *Queries) SupplementCount(ctx context.Context, reportID uuid.UUID) (int3
 	return column_1, err
 }
 
+const supplementCounts = `-- name: SupplementCounts :many
+SELECT report_id, count(*)::int AS supplement_count
+FROM seller.report_supplements
+WHERE report_id = ANY($1::uuid[])
+GROUP BY report_id
+`
+
+type SupplementCountsRow struct {
+	ReportID        uuid.UUID
+	SupplementCount int32
+}
+
+func (q *Queries) SupplementCounts(ctx context.Context, reportIds []uuid.UUID) ([]SupplementCountsRow, error) {
+	rows, err := q.db.Query(ctx, supplementCounts, reportIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SupplementCountsRow{}
+	for rows.Next() {
+		var i SupplementCountsRow
+		if err := rows.Scan(&i.ReportID, &i.SupplementCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const triageReport = `-- name: TriageReport :one
 UPDATE seller.reports r
 SET case_id = $1::uuid,
@@ -1317,7 +1082,7 @@ SET case_id = $1::uuid,
     version = r.version + 1,
     updated_at = $3::timestamptz
 WHERE r.id = $5 AND r.version = $6::bigint AND r.case_id IS NULL AND r.outcome IS NULL
-RETURNING id, store_id, product_id, order_no, category, description, reporter_buyer_id, reporter_phone, reporter_email, reporter_name, contact_erased_at, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, discarded_submissions, supplements_seen_seq, version, created_at, updated_at
+RETURNING id, store_id, product_id, order_no, category, description, reporter_buyer_id, case_id, assessed_category, triaged_at, triaged_by_admin_id, outcome, resolved_at, resolved_by_admin_id, resolution_note, supplements_seen_seq, version, created_at, updated_at
 `
 
 type TriageReportParams struct {
@@ -1329,7 +1094,6 @@ type TriageReportParams struct {
 	ExpectedVersion int64
 }
 
-// 分案：掛到案件並記下平台判定類別與分案的人、時間；只在還沒有案件也沒有結果、版本相符時寫入，否則 0 列。
 func (q *Queries) TriageReport(ctx context.Context, arg TriageReportParams) (SellerReport, error) {
 	row := q.db.QueryRow(ctx, triageReport,
 		arg.CaseID,
@@ -1348,10 +1112,6 @@ func (q *Queries) TriageReport(ctx context.Context, arg TriageReportParams) (Sel
 		&i.Category,
 		&i.Description,
 		&i.ReporterBuyerID,
-		&i.ReporterPhone,
-		&i.ReporterEmail,
-		&i.ReporterName,
-		&i.ContactErasedAt,
 		&i.CaseID,
 		&i.AssessedCategory,
 		&i.TriagedAt,
@@ -1360,7 +1120,6 @@ func (q *Queries) TriageReport(ctx context.Context, arg TriageReportParams) (Sel
 		&i.ResolvedAt,
 		&i.ResolvedByAdminID,
 		&i.ResolutionNote,
-		&i.DiscardedSubmissions,
 		&i.SupplementsSeenSeq,
 		&i.Version,
 		&i.CreatedAt,

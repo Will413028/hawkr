@@ -1,14 +1,5 @@
 name: backend monolith
 
-# Go modular monolith（backend/ 根 module）的檢查：gofmt、vet、race test（含 internal/arch
-# 的依賴方向檢查）、帶 integration tag 的測試（testcontainers 起真的 Postgres，
-# 含每個模組的 schema 隔離與 schema.sql 和 migration 的一致性）、Connect、sqlc、jet、CodeMeta 生成物
-# drift（sqlc 另外確認 query 參照別的模組時生成會失敗）、go mod tidy drift。
-# 遷移計畫：backend/docs/plans/2026-09-24-go-modular-monolith.md。
-#
-# GOWORK=off：單體必須能獨立建置，不能靠 go.work 借用舊服務的 module。
-# 每一步都 if: always()，前面失敗也照跑，一次看到全部問題。
-
 on:
   pull_request:
     paths: &monolith_paths
@@ -21,16 +12,16 @@ on:
       - 'backend/internal/**'
       - 'backend/Makefile'
       - 'backend/scripts/gen-sqlc.sh'
-      - 'backend/docs/代碼管理（CodeMeta）/**'
+      - 'backend/scripts/integration-packages.py'
+      - 'backend/scripts/test_integration_packages.py'
+      - 'backend/docs/codemeta/**'
       - 'backend/pkg/media/ref_type.go'
       - 'website/lib/codemeta/generated.ts'
       - 'admin/src/lib/codemeta/generated.ts'
-      - 'buyer-app/lib/core/codemeta/code_meta.dart'
-      - 'seller-app/lib/core/codemeta/code_meta.dart'
       - 'backend/buf.gen.connect.yaml'
       - 'backend/buf.gen.legacy.yaml'
       - 'backend/api/proto/media/**'
-      - 'backend/tests/contract/golden/event_payload_keys.json'
+      - 'backend/infra/mq/topology/topology.yaml'
       - 'api/**'
       - '.github/workflows/backend-monolith.yml'
   push:
@@ -54,14 +45,20 @@ env:
 
 jobs:
   lint:
-    name: golangci-lint（一般／integration）
+    name: golangci-lint（${{ matrix.tags == '' && '一般' || matrix.tags }}）
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        tags: ['', integration]
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - name: 安裝 libvips（media 模組以 cgo 連結）
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/.go-version
           cache-dependency-path: backend/go.sum
@@ -73,27 +70,101 @@ jobs:
         with:
           version: ${{ steps.golangci.outputs.version }}
           working-directory: backend
-          args: --config=.golangci.monolith.yml ./cmd/... ./internal/...
-      - name: golangci-lint（integration tag）
-        if: always()
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+          args: --config=.golangci.monolith.yml --build-tags=${{ matrix.tags }} ./cmd/... ./internal/...
+
+  integration:
+    name: integration test（testcontainers）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout PR history
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: ${{ steps.golangci.outputs.version }}
-          working-directory: backend
-          args: --config=.golangci.monolith.yml --build-tags=integration ./cmd/... ./internal/...
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout default history
+        if: github.event_name != 'pull_request' || github.base_ref == 'main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: integration package selector tests
+        run: python3 -m unittest scripts/test_integration_packages.py
+      - name: 安裝 libvips（media 模組以 cgo 連結）
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/.go-version
+          cache: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-monolith-integration-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-monolith-integration-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}-
+            go-monolith-integration-${{ runner.os }}-
+      - name: 讀取 PR 改動路徑
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git -c core.quotepath=false diff --name-only --no-renames "origin/$BASE_REF"...HEAD > "$RUNNER_TEMP/changed-files"
+      - name: integration test（testcontainers）
+        env:
+          TESTCONTAINERS_RYUK_RECONNECTION_TIMEOUT: 15m
+          HAWKR_STRESS_TESTS: ${{ (github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
+        run: |
+          args=()
+          if [[ -f "$RUNNER_TEMP/changed-files" ]]; then
+            args+=(--changed-files "$RUNNER_TEMP/changed-files")
+          fi
+          python3 scripts/integration-packages.py "${args[@]}" > "$RUNNER_TEMP/integration-packages"
+          mapfile -t pkgs < "$RUNNER_TEMP/integration-packages"
+          echo "integration packages: ${#pkgs[@]}"
+          if [[ ${#args[@]} -gt 0 && ${#pkgs[@]} -eq 0 ]]; then
+            echo "no affected integration packages; skipping go test"
+            exit 0
+          fi
+          go test -race -timeout 15m -tags integration "${pkgs[@]}"
+      - name: 刪掉 7 天沒用到的 build cache
+        if: always() && github.event_name == 'push'
+        run: |
+          du -sh ~/.cache/go-build
+          find ~/.cache/go-build -type f -mtime +7 -delete
+          du -sh ~/.cache/go-build
+      - name: 存 Go 快取（只有 main、dev 的 push）
+        if: always() && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-monolith-integration-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}-${{ github.sha }}
 
   check:
     name: gofmt／vet／test／tidy
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - name: 安裝 libvips（media 模組以 cgo 連結）
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/.go-version
-          cache-dependency-path: backend/go.sum
+          cache: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-monolith-check-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-monolith-check-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}-
+            go-monolith-check-${{ runner.os }}-
 
       - name: gofmt -l
         run: |
@@ -104,29 +175,29 @@ jobs:
             exit 1
           fi
 
-      - name: go vet（含 integration tag 的測試檔）
+      - name: go vet（含 integration、gateway tag 的測試檔）
         if: always()
         run: |
           go vet ./...
           go vet -tags integration ./...
+          go vet -tags gateway ./internal/httpapi/...
 
-      - name: go test -race（含依賴方向檢查）
+      - name: go test（含依賴方向檢查）
         if: always()
         run: go test -race ./...
-
-      - name: integration test（testcontainers）
-        if: always()
-        run: go test -race -timeout 15m -tags integration ./...
 
       - name: 讀取 buf 的版本
         if: always()
         id: buf
         run: echo "version=$(cat ../api/.buf-version)" >> "$GITHUB_OUTPUT"
-      - uses: bufbuild/buf-action@85aebf73123b5c15fd5528aaecbf9129cddf7fa7 # v1.6.0
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         if: always()
         with:
           version: ${{ steps.buf.outputs.version }}
           setup_only: true
+      - name: Legacy proto lint
+        if: always()
+        run: buf lint internal/legacy/proto
       - name: Connect 生成物 drift
         if: always()
         run: |
@@ -147,9 +218,7 @@ jobs:
             echo "::error::模組的 sqlc 生成物與 db/ 不一致，請在本機跑 make sqlc 後 commit"
             exit 1
           fi
-          # 故意違規的 fixture：query 參照別的模組的 schema，生成必須失敗（ADR D3 的機械檢查）。
           image=$(sed -n 's/^IMAGE="\(.*\)"$/\1/p' scripts/gen-sqlc.sh)
-          # 比對錯誤訊息，不只看 exit code：別的原因（例如 image 拉不到）失敗不算數。
           out=$(docker run --rm -v "$PWD/internal/arch/testdata/sqlc-foreign-schema:/work" -w /work "$image" generate 2>&1 || true)
           echo "$out"
           if ! grep -q 'schema "seller" does not exist' <<<"$out"; then
@@ -170,14 +239,13 @@ jobs:
       - name: CodeMeta 生成物 drift
         if: always()
         run: |
-          "./docs/代碼管理（CodeMeta）/scripts/generate.sh" --go --go-media --web --admin --flutter
+          "./docs/codemeta/scripts/generate.sh" --go --go-media --web --admin
           paths=(internal/platform/codemeta internal/modules/media pkg/media
-            ../website/lib/codemeta/generated.ts ../admin/src/lib/codemeta/generated.ts
-            ../buyer-app/lib/core/codemeta/code_meta.dart ../seller-app/lib/core/codemeta/code_meta.dart)
+            ../website/lib/codemeta/generated.ts ../admin/src/lib/codemeta/generated.ts)
           if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
             git status --short -- "${paths[@]}"
             git diff --stat -- "${paths[@]}"
-            echo "::error::CodeMeta 生成物與 docs/代碼管理（CodeMeta）不一致，請在本機跑 generate.sh --go --go-media --web --admin --flutter 後 commit"
+            echo "::error::CodeMeta 生成物與 docs/codemeta不一致，請在本機跑 generate.sh --go --go-media --web --admin 後 commit"
             exit 1
           fi
 
@@ -191,3 +259,17 @@ jobs:
             echo "::error::go mod tidy 產生了變更，請在本機跑 go mod tidy 後 commit"
             exit 1
           fi
+      - name: 刪掉 7 天沒用到的 build cache
+        if: always() && github.event_name == 'push'
+        run: |
+          du -sh ~/.cache/go-build
+          find ~/.cache/go-build -type f -mtime +7 -delete
+          du -sh ~/.cache/go-build
+      - name: 存 Go 快取（只有 main、dev 的 push）
+        if: always() && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-monolith-check-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}-${{ github.sha }}

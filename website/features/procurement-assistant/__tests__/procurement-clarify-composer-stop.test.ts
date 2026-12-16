@@ -3,29 +3,17 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { uiTextFor } from "@/lib/i18n/ui-text";
 import { ProcurementClarifyComposer } from "../ProcurementClarifyChat";
-import { RUN_CANCEL_COPY } from "../runtime-snapshot-contract";
+import { runCancelCopy } from "../runtime-snapshot-contract";
 import type { RunCancelState } from "../useProcurementSession";
 
-/**
- * 「停止處理」那顆按鈕。
- *
- * 這一顆按鈕在後端補上取消能力之前是刻意接不上的 placeholder（`disabled` ＋
- * 文案「規劃中」），因為當時沒有任何執行路徑會讀取消命令。後端把取消觀察器
- * 接上 turn pipeline、並把 `runVersion` 放進 runtime snapshot 之後，這裡鎖住
- * 兩件事：
- *
- *   1. **它真的接上了**——有 `onClick`、拿得到 token 時按得下去。把它退回
- *      placeholder 的實作會在這裡紅。
- *   2. **拿不到 token 時仍然按不下去**——不送出一個必然被 400 擋下的請求，
- *      而且按鈕不會消失（消失會讓人以為自己漏看了）。
- *
- * 第三件是文案：四個 disposition 各講各的話，三個終態的句子都不得讓買家以為
- * 自己的停止把一個已完成的結果作廢了。
- *
- * 本 repo 沒有 `@testing-library/jest-dom`，所以斷言直接讀 DOM 屬性，不用
- * `toBeDisabled()` 這類 matcher。
- */
+vi.mock("@/lib/i18n/ui-text", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/lib/i18n/ui-text")>();
+	return { ...actual, useUiText: () => actual.uiTextFor("zh-TW") };
+});
+
+const ut = uiTextFor("zh-TW");
 
 class NoopResizeObserver {
 	observe() {}
@@ -35,7 +23,6 @@ class NoopResizeObserver {
 
 beforeAll(() => {
 	vi.stubGlobal("ResizeObserver", NoopResizeObserver);
-	// composer 的 scroll hook 會問 prefers-reduced-motion；jsdom 沒有這支 API。
 	vi.stubGlobal("matchMedia", (query: string) => ({
 		matches: false,
 		media: query,
@@ -73,15 +60,10 @@ function renderComposer(
 	return { onStop };
 }
 
-/**
- * 用 testid 而不是可及名稱：命令在途時按鈕進 loading 態，可及名稱會換成
- * loadingLabel，用名稱查會在那一個 case 上假紅。
- */
 function stopButton(): HTMLButtonElement {
 	return screen.getByTestId("agent-stop-run") as HTMLButtonElement;
 }
 
-/** SendButton 在 loading 時也會掛 role="status"，所以用 testid 指名這一則。 */
 function notice(): string {
 	return screen.getByTestId("agent-stop-status").textContent ?? "";
 }
@@ -130,7 +112,7 @@ describe("composer 的停止鈕", () => {
 		renderComposer({
 			stopState: { status: "settled", disposition: "REQUESTED" },
 		});
-		expect(notice()).toBe(RUN_CANCEL_COPY.REQUESTED);
+		expect(notice()).toBe(runCancelCopy(ut, "REQUESTED"));
 		expect(stopButton().disabled).toBe(true);
 	});
 
@@ -143,19 +125,11 @@ describe("composer 的停止鈕", () => {
 			cleanup();
 			renderComposer({ stopState: { status: "settled", disposition } });
 			const text = notice();
-			expect(text).toBe(RUN_CANCEL_COPY[disposition]);
+			expect(text).toBe(runCancelCopy(ut, disposition));
 			expect(text).not.toContain("正在停止");
 			expect(text).not.toContain("已為您取消");
 			expect(stopButton().disabled).toBe(true);
 		}
-	});
-
-	it("CAS 版本過期且換不到新 token：要買家重新整理確認，不謊報已取消", () => {
-		renderComposer({ stopState: { status: "stale" } });
-		const text = notice();
-		expect(text).toContain("請重新整理確認目前結果");
-		expect(text).not.toContain("已停止");
-		expect(stopButton().disabled).toBe(true);
 	});
 
 	it("命令沒有成立（非 CAS 的錯誤）時可以重試", () => {

@@ -12,21 +12,10 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Arrays;
 import java.util.Map;
 
-/**
- * Base Controller with common CRUD operations
- * Reduces code duplication across 40+ controllers
- *
- * @param <S> Service type
- * @param <T> Entity type
- */
 public abstract class BaseController<S extends IService<T>, T> {
-
     @Autowired
     protected S baseService;
 
-    /**
-     * Paginated list query
-     */
     @GetMapping("/list")
     public R list(@RequestParam Map<String, Object> params) {
         IPage<T> page = getPage(params);
@@ -35,45 +24,30 @@ public abstract class BaseController<S extends IService<T>, T> {
         return R.ok().put("page", new PageUtils(result));
     }
 
-    /**
-     * Get entity by ID
-     */
     @GetMapping("/info/{id}")
     public R info(@PathVariable("id") Long id) {
         T entity = baseService.getById(id);
         return R.ok().put("data", entity);
     }
 
-    /**
-     * Save new entity
-     */
     @PostMapping("/save")
     public R save(@RequestBody T entity) {
         baseService.save(entity);
         return R.ok();
     }
 
-    /**
-     * Update entity
-     */
     @PutMapping("/update")
     public R update(@RequestBody T entity) {
         baseService.updateById(entity);
         return R.ok();
     }
 
-    /**
-     * Delete entities by IDs
-     */
     @DeleteMapping("/delete")
     public R delete(@RequestBody Long[] ids) {
         baseService.removeByIds(Arrays.asList(ids));
         return R.ok();
     }
 
-    /**
-     * Build pagination from request params
-     */
     protected IPage<T> getPage(Map<String, Object> params) {
         long currPage = 1;
         long limit = 10;
@@ -88,9 +62,6 @@ public abstract class BaseController<S extends IService<T>, T> {
         return new Page<>(currPage, limit);
     }
 
-    /**
-     * Build query wrapper - override in subclass for custom filtering
-     */
     protected QueryWrapper<T> getQueryWrapper(Map<String, Object> params) {
         return new QueryWrapper<>();
     }

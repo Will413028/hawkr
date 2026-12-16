@@ -28,9 +28,6 @@ func runGrpcErr(t *testing.T, err error) (int, int32, string) {
 	return w.Code, env.Code, env.Message
 }
 
-// 領域服務的 delegation.Validate 以 InvalidArgument / PermissionDenied ＋ "[NNNN] "
-// 前綴回傳 9260 / 9262。不解析前綴，業務碼在 HTTP 層整個掉光，前端只剩一個沒有恢復
-// 指引的通用 400／403。
 func TestGrpcErrRestoresDelegationBizCodes(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -43,9 +40,7 @@ func TestGrpcErrRestoresDelegationBizCodes(t *testing.T) {
 		{"InvalidArgument 帶 9260", codes.InvalidArgument, "[9260] 代行操作原因為必填", http.StatusBadRequest, bizcode.DelegationInvalidCommand, "代行操作原因為必填"},
 		{"PermissionDenied 帶 9262", codes.PermissionDenied, "[9262] 此工作階段未取得該能力", http.StatusForbidden, bizcode.DelegationCapabilityDenied, "此工作階段未取得該能力"},
 		{"PermissionDenied 帶 9275", codes.PermissionDenied, "[9275] 資源不屬於代行對象", http.StatusForbidden, bizcode.DelegationResourceNotOwned, "資源不屬於代行對象"},
-		// 登錄表決定 status：同一個 gRPC 分支也可以吐 422，這正是 §6.5.2 要的分流。
 		{"PermissionDenied 帶 9272 走登錄表的 422", codes.PermissionDenied, "[9272] 店家狀態不允許代行", http.StatusUnprocessableEntity, bizcode.DelegationStoreNotOperable, "店家狀態不允許代行"},
-		// 無前綴時逐位元維持既有行為。
 		{"InvalidArgument 無前綴", codes.InvalidArgument, "bad request", http.StatusBadRequest, 400, "bad request"},
 		{"PermissionDenied 無前綴", codes.PermissionDenied, "forbidden", http.StatusForbidden, 403, "forbidden"},
 	}
@@ -87,7 +82,6 @@ func TestStatusForBizCode(t *testing.T) {
 		}
 	}
 
-	// 未登錄者塌縮 409（含刻意不登錄的四個衝突碼與 9279）。
 	for _, code := range []int32{
 		bizcode.DelegationResourceVersionConflict,
 		bizcode.DelegationIdempotencyKeyReused,
@@ -101,23 +95,11 @@ func TestStatusForBizCode(t *testing.T) {
 		}
 	}
 
-	// 9276 的 HTTP 是 200 且走 response.Biz，刻意不進這張「業務拒絕」表。
 	if _, listed := bizHTTPStatus[bizcode.DelegationBatchPartialFailed]; listed {
 		t.Error("9276 不得登錄進 bizHTTPStatus")
 	}
 }
 
-// TestBizHTTPStatus_NoServerErrorStatuses 守住這張表唯一的可用性硬前提：**登錄值一律
-// 4xx**。
-//
-// 這不是風格偏好。Cloudflare 站在 Gateway 前面，origin 回 5xx 時它會把整個 body 換掉：
-// 叢集內直打 gateway 拿到 `{"code":9280,…}` ＋ `application/json`，同一支端點經 CF 變成
-// `error code: 502` ＋ `text/plain` ⇒ 前端 `response.json()` 直接拋錯，**業務碼永遠送不
-// 到前端**，而這張表存在的全部理由就是把業務碼送到前端。9280 曾登錄成 502，正是這個形狀。
-//
-// 反向的顧慮（C12：404／503 被讀成「此環境尚未部署代行營運服務」並讓入口永久隱藏）只約束
-// 那兩個碼，不構成回頭選 5xx 的理由——4xx 的語意是「這一次請求出了事」而不是「這個服務不
-// 存在」。上游不可用要表達「依賴的下游失敗」時用 424 Failed Dependency。
 func TestBizHTTPStatus_NoServerErrorStatuses(t *testing.T) {
 	for code, status := range bizHTTPStatus {
 		if status >= 500 {

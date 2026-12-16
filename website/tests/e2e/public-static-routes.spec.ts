@@ -4,6 +4,8 @@ import {
 	discoverAppPageRoutes,
 	discoverPermanentRedirects,
 } from "./helpers/app-route-inventory";
+import { expectNoAxeViolations } from "./helpers/axe";
+import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import {
 	fulfillConnectError,
 	GET_SESSION_URL,
@@ -11,6 +13,7 @@ import {
 } from "./helpers/mock-gateway";
 import { installProviderMocks } from "./helpers/mock-gsi";
 import { assertNoResidualLoading } from "./helpers/page-stability";
+import { gotoStreamed } from "./helpers/streamed-navigation";
 
 const LOADER_KEY = "hawkr:initial-loader-seen";
 const PERMANENT_REDIRECT_SOURCES = new Set(
@@ -26,9 +29,6 @@ const PUBLIC_STATIC_ROUTES = discoverAppPageRoutes({
 const EXPECTED_PUBLIC_STATIC_ROUTES = [
 	"/",
 	"/about",
-	// 代行交接失敗的落地頁（56 號 §4.5）。它必須匿名可達——兌換失敗的人正好就是
-	// 沒有工作階段的人，擋掉他等於讓失敗無處落地。頁面本身只有兩段固定文案、
-	// 不透傳 gateway 的 message，也不帶任何賣家資料。
 	"/adm/unavailable",
 	"/cart",
 	"/contact",
@@ -42,24 +42,15 @@ const EXPECTED_PUBLIC_STATIC_ROUTES = [
 	"/return-policy",
 	"/search",
 	"/seller",
+	"/seller-app/payment-return",
 	"/seller-guide",
 	"/seller-terms",
 	"/seller/onboarding",
 	"/seller/pricing",
 	"/terms",
 	"/user-policy",
-	// 站外業者的邀請信落地頁（#2539 E1）。匿名可達是刻意的——收到邀請的人正好
-	// 就是沒有平台帳號的人。沒有 fragment 裡的 secret 時它只顯示「連結無效」，
-	// 不呼叫任何端點，也不帶任何買家或賣家資料。
-	"/vendor/rfq",
 ] as const;
 
-/**
- * These pages are canonical App Router entries, but a direct guest visit cannot
- * render their guarded workflow without state created on the previous step.
- * Keep each intentional client redirect explicit so a new surprise redirect
- * cannot silently weaken the smoke test.
- */
 const EXPECTED_FINAL_PATHNAME: Partial<Record<string, string>> = {
 	"/payment/return": "/login",
 	"/seller/onboarding": "/login",
@@ -92,13 +83,12 @@ function attachRuntimeMonitors(page: Page, baseURL: string): string[] {
 	const issues: string[] = [];
 	const appOrigin = new URL(baseURL).origin;
 
+	captureHydrationDiagnostics(page);
 	page.on("pageerror", (error) => {
 		issues.push(`pageerror: ${error.stack || error.message}`);
 	});
 	page.on("console", (message) => {
 		if (message.type() !== "error") return;
-		// The browser logs a failed fetch's status as a console error; the guest
-		// session probe's 401 is the answer "no session", not a broken page.
 		if (
 			message.text().includes("status of 401") &&
 			isGetSessionUrl(message.location().url)
@@ -109,7 +99,6 @@ function attachRuntimeMonitors(page: Page, baseURL: string): string[] {
 	});
 	page.on("response", (response) => {
 		if (response.status() < 400) return;
-		// A guest's GetSession probe answers 401 `unauthenticated` (guest, not broken).
 		if (
 			response.status() === 401 &&
 			response.request().method() === "GET" &&
@@ -134,9 +123,6 @@ function attachRuntimeMonitors(page: Page, baseURL: string): string[] {
 		} catch {
 			return;
 		}
-		// Chromium aborts superseded fetches when a guard redirects or a query
-		// observer is disposed during navigation. The destination document is
-		// still verified below; only completed HTTP failures are actionable.
 		if (/net::ERR_ABORTED|cancelled/i.test(failure)) {
 			return;
 		}
@@ -156,8 +142,6 @@ async function prepareGuestPage(page: Page): Promise<GuestPageState> {
 	await page.addInitScript((loaderKey) => {
 		sessionStorage.setItem(loaderKey, "1");
 	}, LOADER_KEY);
-	// The session cookie is HttpOnly, so every page load asks GetSession; a guest
-	// gets `unauthenticated`. The monitors above exempt exactly this probe.
 	await page.route(GET_SESSION_URL, (route) => {
 		if (route.request().method() !== "GET") {
 			void route.fallback();
@@ -275,8 +259,7 @@ async function assertPublicStaticRoute(
 	guestState: GuestPageState,
 ) {
 	const runtimeIssues = attachRuntimeMonitors(page, baseURL);
-	const response = await page.goto(route, {
-		waitUntil: "domcontentloaded",
+	const response = await gotoStreamed(page, route, {
 		timeout: 25_000,
 	});
 	expect(response, `${route} returned no document response`).toBeTruthy();
@@ -309,13 +292,6 @@ async function assertPublicStaticRoute(
 		})
 		.toBe(expectedPathname);
 
-	// Scope marker lookups to the visible route tree. While React streams a
-	// route, the same subtree transiently exists twice: once relocated into
-	// place under <main> and once inside the body-level `<div hidden id="S:…">`
-	// staging container it streamed into (~200ms until cleanup). An unscoped
-	// strict locator that polls inside that window fails instantly with a
-	// strict-mode violation. The app filters the same way — PageTransition's
-	// isCurrentTabContentReady ignores markers under a [hidden] ancestor.
 	if (expectedPathname === route && READY_SELECTOR[route]) {
 		await expect(
 			page.locator(`main.page-content ${READY_SELECTOR[route]}`),
@@ -348,6 +324,7 @@ async function assertPublicStaticRoute(
 	);
 	await assertNoResidualLoading(page, route);
 	await assertRenderedLinksSafe(page, route);
+	await expectNoAxeViolations(page, route);
 }
 
 test.describe("canonical public static route browser health", {
@@ -363,16 +340,6 @@ test.describe("canonical public static route browser health", {
 		expect(PUBLIC_STATIC_ROUTES).toHaveLength(22);
 	});
 
-	// EVERY route here is `@live`, including the ones that render nothing but
-	// static copy (`/terms`, `/privacy`, `/faq`…). Measured, not assumed: with
-	// API_BASE_URL pointed at a closed port, all 21 fail — the shared guest
-	// chrome client-fetches `/public/categories/tree`, `/public/hashtags/popular`,
-	// `/public/tags/trending` and `/public/posts` on every guest-facing document,
-	// and this suite counts any same-origin >=400 as a page-health failure. So a
-	// legal page's "does it load cleanly" check is coupled to the shared dev
-	// backend just as tightly as the storefront's. That coupling — UI intent,
-	// live dependency — is the thing recorded fixtures are meant to cut
-	// (hawkr-website#369), and it is four endpoints wide, not three specs wide.
 	for (const route of PUBLIC_STATIC_ROUTES) {
 		test(`${route} hard-loads, hydrates, and renders safe links`, {
 			tag: ["@live"],

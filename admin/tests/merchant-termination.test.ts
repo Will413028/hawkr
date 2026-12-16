@@ -44,12 +44,6 @@ import {
 	validateTermination,
 } from "../src/app/admin/merchants/[id]/measure";
 
-/**
- * 終止合作（2c-3）的 admin 邏輯：標籤表窮舉 enum（新增值時失敗）、建立終止的驗證與請求、說明文字、request_id 的鍵、
- * 預定終止與申覆期限的呈現、關聯終止的可建立條件。時間都由測試傳入，不讀時鐘。
- */
-
-/** 建立終止可選的事由（伺服器給的清單的內容：enum 去掉 UNSPECIFIED 與 LINKED_ACCOUNT）。 */
 const SELECTABLE_GROUNDS: readonly TerminationGround[] = Object.values(
 	TerminationGround,
 ).filter(
@@ -65,7 +59,6 @@ function numericValues<T extends object>(e: T): number[] {
 	return Object.values(e).filter((v): v is number => typeof v === "number");
 }
 
-/** 標籤表必須有 enum 每個非 0 值的文字（0 是 UNSPECIFIED，不是有效值），而且表裡沒有多餘的鍵。 */
 function assertExhaustive(
 	name: string,
 	table: Record<number, string>,
@@ -85,7 +78,6 @@ function assertExhaustive(
 	);
 }
 
-/** 文字取自共用文案目錄的 enum：每個非 UNSPECIFIED 的值都查得到文字（不是「未知」），新增值時這裡會失敗。 */
 function assertCatalogCovers(
 	name: string,
 	labelOf: (value: never) => string,
@@ -104,7 +96,6 @@ function assertCatalogCovers(
 	assert.equal(labelOf(9999 as never), "未知", `${name}：不認得的值是「未知」`);
 }
 
-/** validateTermination 的錯誤（沒有錯誤是 undefined）。 */
 function errorOf(form: TerminationForm): string | undefined {
 	return validateTermination(form).error;
 }
@@ -121,7 +112,6 @@ function option(
 	});
 }
 
-/** 一般事由（店家詳情的 available_terminations）選到的終止合作。 */
 function available(
 	ground: TerminationGround,
 	violationRequirement: TerminationViolationRequirement,
@@ -134,7 +124,6 @@ function available(
 	};
 }
 
-/** 關聯帳號（LinkedAccount.termination_option）選到的終止合作。 */
 function linked(sourceMeasureId: string): TerminationChoice {
 	return {
 		from: "linked",
@@ -158,7 +147,6 @@ function form(patch: Partial<TerminationForm> = {}): TerminationForm {
 	};
 }
 
-/** 已選到終止合作的輸入（buildCreateTermination 與 terminationRequestKey 的參數）。 */
 function ready(
 	patch: Partial<TerminationForm> & { choice: TerminationChoice },
 ): TerminationForm & { choice: TerminationChoice } {
@@ -181,7 +169,7 @@ test("文字窮舉 enum：種類、依據、終止事由、撤銷原因（共用
 	);
 });
 
-test("標籤文字照 proto 註解的標籤：終止合作、預定生效、契約條款、事由、SOURCE_REVOKED", () => {
+test("標籤文字照 proto 註解的標籤：終止合作、預定生效、契約條款、事由、CASCADED", () => {
 	assert.equal(measureKindLabel(MeasureKind.TERMINATION), "終止合作");
 	assert.equal(
 		measureStateBadge(MeasureState.SCHEDULED, MeasureKind.TERMINATION).label,
@@ -204,18 +192,10 @@ test("標籤文字照 proto 註解的標籤：終止合作、預定生效、契�
 		terminationGroundLabel(TerminationGround.LINKED_ACCOUNT),
 		"關聯帳號",
 	);
-	assert.equal(
-		revokeReasonLabel(RevokeReason.SOURCE_REVOKED),
-		"關聯的終止已撤銷",
-	);
+	assert.equal(revokeReasonLabel(RevokeReason.CASCADED), "依據的處分已撤銷");
 	assert.deepEqual(
-		[
-			LinkedIdentity.NATIONAL_ID,
-			LinkedIdentity.UBN,
-			LinkedIdentity.RESPONSIBLE_PERSON_ID,
-			LinkedIdentity.BANK_ACCOUNT,
-		].map(linkedIdentityLabel),
-		["身分證號", "統編", "負責人身分證號", "銀行帳號"],
+		[LinkedIdentity.UBN, LinkedIdentity.BANK_ACCOUNT].map(linkedIdentityLabel),
+		["統編", "銀行帳號"],
 	);
 	assert.equal(terminationGroundLabel(TerminationGround.UNSPECIFIED), "未知");
 	assert.equal(linkedIdentityLabel(LinkedIdentity.UNSPECIFIED), "未知");
@@ -228,7 +208,7 @@ test("狀態徽章：SCHEDULED 是警示色，不是停權中的紅色", () => {
 	);
 });
 
-test("依據文字：終止帶事由（契約依據與重大違約的違規依據），種類 UNSPECIFIED 與錯置的 CONTRACT 回「未知」", () => {
+test("依據文字：終止帶事由，內容比對下架接受契約依據，其他錯置的 CONTRACT 回「未知」", () => {
 	const base = { riskGround: RiskGround.UNSPECIFIED };
 	assert.equal(
 		measureBasisText({
@@ -251,6 +231,15 @@ test("依據文字：終止帶事由（契約依據與重大違約的違規依�
 	assert.equal(
 		measureBasisText({
 			...base,
+			kind: MeasureKind.CONTENT_TAKEDOWN,
+			basis: MeasureBasis.CONTRACT,
+			terminationGround: TerminationGround.UNSPECIFIED,
+		}),
+		"內容下架・契約條款",
+	);
+	assert.equal(
+		measureBasisText({
+			...base,
 			kind: MeasureKind.SUSPENSION,
 			basis: MeasureBasis.CONTRACT,
 			terminationGround: TerminationGround.UNSPECIFIED,
@@ -269,13 +258,13 @@ test("依據文字：終止帶事由（契約依據與重大違約的違規依�
 	);
 });
 
-test("撤銷詳情：連帶撤銷顯示「關聯的終止已撤銷」", () => {
+test("撤銷詳情：連帶撤銷顯示「依據的處分已撤銷」", () => {
 	assert.equal(
 		revokeDetailText({
 			state: MeasureState.REVOKED,
 			revokeTime: timestampFromDate(NOW),
-			revokeReason: RevokeReason.SOURCE_REVOKED,
-		})?.endsWith("・關聯的終止已撤銷"),
+			revokeReason: RevokeReason.CASCADED,
+		})?.endsWith("・依據的處分已撤銷"),
 		true,
 	);
 });
@@ -317,7 +306,6 @@ test("驗證：依據的認定依選項的需求，不依事由：REQUIRED 至�
 		errorOf(choice(TerminationViolationRequirement.FORBIDDEN, [])),
 		undefined,
 	);
-	// 不比較事由：重大違約若伺服器說 OPTIONAL，就是選填。
 	assert.equal(
 		errorOf(
 			choice(
@@ -342,7 +330,6 @@ test("請求：事由是選項的 ground，依據只帶選項要的欄位，沒�
 		ready({
 			statement: "  店家已停業 ",
 			note: " 電話確認\n",
-			// 選填而沒選：不送 violation。
 			choice: available(
 				TerminationGround.CEASED_BUSINESS,
 				TerminationViolationRequirement.OPTIONAL,
@@ -373,7 +360,6 @@ test("請求：事由是選項的 ground，依據只帶選項要的欄位，沒�
 			),
 		}),
 	);
-	// 引用的認定是集合：排序後送出（勾選順序是 f2、f1）。
 	assert.deepEqual(breach.measure, {
 		case: "termination",
 		value: {
@@ -382,7 +368,6 @@ test("請求：事由是選項的 ground，依據只帶選項要的欄位，沒�
 		},
 	});
 
-	// 選填而有選：送出；需求是 FORBIDDEN 時殘留的勾選不送（伺服器會拒絕）。
 	assert.deepEqual(
 		buildCreateTermination(
 			"rid",
@@ -527,7 +512,6 @@ test("引用的認定是集合：換勾選順序（取消再勾回）是同一�
 			},
 		},
 	);
-	// 不同的集合還是不同的請求。
 	assert.notEqual(
 		terminationRequestKey("100", breach(["f1", "f2"])),
 		terminationRequestKey("100", breach(["f1", "f3"])),
@@ -537,7 +521,6 @@ test("引用的認定是集合：換勾選順序（取消再勾回）是同一�
 		terminationRequestKey("100", breach(["f1", "f2", "f3"])),
 	);
 
-	// 重送：同一組認定換了順序，沿用上一次的 request_id。
 	let n = 0;
 	const generate = () => `id-${++n}`;
 	const sent = requestIdFor(
@@ -553,7 +536,6 @@ test("引用的認定是集合：換勾選順序（取消再勾回）是同一�
 		),
 		sent,
 	);
-	// 呼叫端的清單不被改動。
 	const selection = ["f3", "f1", "f2"];
 	buildCreateTermination("rid", "100", breach(selection));
 	terminationRequestKey("100", breach(selection));
@@ -576,14 +558,12 @@ test("說明文字（T7）：第一則取伺服器給的完整說明句（生效
 		),
 		["伺服器的重大違約句", TERMINATION_COMMON_TEXT],
 	);
-	// 關聯帳號不再有 client 寫的來源說明：條件在伺服器的句子裡。
 	assert.deepEqual(
 		terminationExplanation(
 			withMessage(TerminationGround.LINKED_ACCOUNT, "伺服器的關聯句"),
 		),
 		["伺服器的關聯句", TERMINATION_COMMON_TEXT],
 	);
-	// 伺服器沒給說明句：沒有第一則，client 不補。
 	assert.deepEqual(
 		terminationExplanation(
 			option(
@@ -684,7 +664,6 @@ test("終止合作的可用性全來自伺服器：旗標與可選事由缺一�
 		canCreate: false,
 		options: [],
 	});
-	// 已關閉的店：伺服器只給第 21.3 條事由，預告不在內；旗標為真就有入口，下拉只有這些（整筆選項帶說明句與依據的需求）。
 	assert.deepEqual(
 		terminationAvailability({
 			canCreateTermination: true,
@@ -711,7 +690,6 @@ test("終止合作的可用性全來自伺服器：旗標與可選事由缺一�
 		false,
 		"旗標為真但沒有可選事由：不留沒有選項的入口",
 	);
-	// 順序照伺服器給的，不重排；只丟掉沒有顯示文字的事由（UNSPECIFIED、不認得的值）。
 	assert.deepEqual(
 		availableTerminationOptions([
 			option(

@@ -1,4 +1,3 @@
--- Create "recompute_state" table
 CREATE TABLE "discovery"."recompute_state" (
   "job" text NOT NULL,
   "last_attempt_started_at" timestamptz NOT NULL,
@@ -11,7 +10,6 @@ CREATE TABLE "discovery"."recompute_state" (
   CONSTRAINT "recompute_state_job_check" CHECK (job ~ '^[a-z][a-z_]{0,39}$'::text),
   CONSTRAINT "recompute_state_success_check" CHECK (((last_succeeded_started_at IS NULL) AND (last_succeeded_at IS NULL)) OR ((last_succeeded_started_at IS NOT NULL) AND (last_succeeded_at >= last_succeeded_started_at) AND (last_succeeded_started_at <= last_attempt_started_at)))
 );
--- Create "seller_scores" table
 CREATE TABLE "discovery"."seller_scores" (
   "store_id" bigint NOT NULL,
   "score" double precision NOT NULL,
@@ -38,5 +36,4 @@ CREATE TABLE "discovery"."seller_scores" (
   CONSTRAINT "seller_scores_store_check" CHECK (store_id > 0),
   CONSTRAINT "seller_scores_version_check" CHECK (formula_version >= 1)
 );
--- Create index "seller_scores_rank_idx" to table: "seller_scores"
 CREATE INDEX "seller_scores_rank_idx" ON "discovery"."seller_scores" ("score" DESC, "exposable_since" DESC, "store_id" DESC);

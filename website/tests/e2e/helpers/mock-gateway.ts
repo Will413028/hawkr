@@ -2,32 +2,8 @@ import type { Page, Route } from "@playwright/test";
 import { ACTIVE_ROLE_STORAGE_KEY } from "../../../lib/auth/active-role";
 import { signInWithSessionCookie } from "./session-cookie";
 
-/**
- * Server mocks for the e2e.
- *
- * Every server call is intercepted so tests run without a real backend. The
- * signed-in account comes from the monolith's identity Connect API
- * (hawkr.identity.v1alpha1, ADR 2026-10-30-identity-self-hosted-federated-login); the
- * not-yet-migrated REST stays under `/api/v1`. `API` is a `**`-prefixed glob
- * so it matches whether the browser base is the dev same-origin proxy
- * (`/api/v1`) or an absolute origin.
- *
- * The credential is the HttpOnly `__Host-hk_session` cookie: the middleware only lets a
- * guarded path through when it is present, and the server asks GetSession on every
- * request (it is the only reader of the cookie). `session: "identity"` therefore sets a cookie
- * that carries the account (helpers/session-cookie.ts), which the e2e webServer's fake upstream
- * (helpers/fake-session-upstream.ts) turns into the GetSession answer; every other mode sets no
- * cookie, so the server treats the visitor as a guest. `page.route` cannot answer GetSession:
- * the browser never calls it.
- */
 const API = "**/api/v1";
 
-/**
- * Seed the localStorage active role (the workspace a signed-in browser last
- * used; lib/auth/active-role.ts).
- *
- * Must run before any app code, hence addInitScript rather than an evaluate.
- */
 export async function seedStoredActiveRole(
 	page: Page,
 	role: "buyer" | "seller",
@@ -39,26 +15,18 @@ export async function seedStoredActiveRole(
 				if (sessionStorage.getItem(seededKey) === "1") return;
 				localStorage.setItem(key, value);
 				sessionStorage.setItem(seededKey, "1");
-			} catch {
-				// A browser that refuses storage simply has no stored role.
-			}
+			} catch {}
 		},
 		[ACTIVE_ROLE_STORAGE_KEY, role] as const,
 	);
 }
 
 export interface MockIdentity {
-	/** 帳號 ID：opaque 的字串（GetSession 的 `account.id`）。 */
 	accountId: string;
-	/** 帳號的角色：有 "seller" 時 GetSession 的 `account.roles` 列 ROLE_SELLER（每個帳號都是買家，"buyer" 只是說明）。 */
+
 	roles: ReadonlyArray<"buyer" | "seller">;
 }
 
-/**
- * identity 的 Connect 方法。e2e 的 browser base 是與頁面同源的 `http://localhost:PORT/api/v1`，
- * Connect 打同源的第一方路徑（lib/connect/transport.ts 的 FIRST_PARTY_CONNECT_PATH）：
- * `/api/connect/{package.Service}/{Method}`（NO_SIDE_EFFECTS 的 GetSession 以 GET 呼叫、帶 query）。
- */
 function identityMethod(service: string, method: string): RegExp {
 	return new RegExp(
 		`/api/connect/hawkr\\.identity\\.v1alpha1\\.${service}/${method}(?:\\?|$)`,
@@ -69,33 +37,87 @@ export const GET_SESSION_URL = identityMethod(
 	"GetSession",
 );
 
+export const GET_CONTACT_EMAIL_URL = identityMethod(
+	"IdentityAppService",
+	"GetContactEmail",
+);
+
 export const LIST_LINKED_IDENTITIES_URL = identityMethod(
 	"IdentityAppService",
 	"ListLinkedIdentities",
 );
 
-/** 這個 URL 是 session 的探測（GetSession）嗎。 */
 export function isGetSessionUrl(url: string): boolean {
 	return GET_SESSION_URL.test(url);
 }
 
-/**
- * SellerAppService 的 Connect 方法：與 identity 同樣打 `/api/connect/{package.Service}/{Method}`，
- * NO_SIDE_EFFECTS 的方法（GetMyStore、GetMyKYC）以 GET 呼叫、帶 query。
- */
 function sellerMethod(method: string): RegExp {
 	return new RegExp(
 		`/api/connect/hawkr\\.seller\\.v1alpha1\\.SellerAppService/${method}(?:\\?|$)`,
 	);
 }
 export const GET_MY_STORE_URL = sellerMethod("GetMyStore");
+
+export function couponMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.coupon\\.v1alpha1\\.CouponAppService/${method}(?:\\?|$)`,
+	);
+}
+
+export function catalogPublicMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.catalog\\.v1alpha1\\.CatalogPublicService/${method}(?:\\?|$)`,
+	);
+}
+
+export function sellerCatalogMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.catalog\\.v1alpha1\\.SellerCatalogAppService/${method}(?:\\?|$)`,
+	);
+}
+
+export function socialMethod(
+	service: "SocialPublicService" | "SocialAppService",
+	method: string,
+): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.social\\.v1alpha1\\.${service}/${method}(?:\\?|$)`,
+	);
+}
+
+export function connectRequestMessage(route: Route): Record<string, unknown> {
+	const request = route.request();
+	if (request.method() === "GET") {
+		const raw = new URL(request.url()).searchParams.get("message");
+		return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+	}
+	return (request.postDataJSON() as Record<string, unknown> | null) ?? {};
+}
+
+export function paymentMethod(method: "CreatePayment" | "GetPayment"): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.payment\\.v1alpha1\\.PaymentAppService/${method}(?:\\?|$)`,
+	);
+}
 export const GET_MY_KYC_URL = sellerMethod("GetMyKYC");
+export const GET_MY_PAYMENT_ACCOUNT_URL = sellerMethod("GetMyPaymentAccount");
+export const GET_MY_SHIPPING_FEE_URL = sellerMethod("GetMyShippingFee");
+export const SAVE_MY_SHIPPING_FEE_URL = sellerMethod("SaveMyShippingFee");
+export const GET_MY_ONBOARDING_URL = sellerMethod("GetMyOnboarding");
+export const REFRESH_MY_PAYMENT_ACCOUNT_URL = sellerMethod(
+	"RefreshMyPaymentAccount",
+);
 export const UPDATE_MY_STORE_URL = sellerMethod("UpdateMyStore");
 export const GET_MY_DASHBOARD_URL = sellerMethod("GetMyDashboard");
 export const LIST_MY_MEASURES_URL = sellerMethod("ListMyMeasures");
+export const LIST_MY_INQUIRIES_URL = sellerMethod("ListMyInquiries");
+export const LIST_MY_REPORTS_URL =
+	/\/api\/connect\/hawkr\.moderation\.v1alpha1\.ModerationAppService\/ListMyReports(?:\?|$)/;
+export const GET_MY_REPORT_URL =
+	/\/api\/connect\/hawkr\.seller\.v1alpha1\.SellerReportAppService\/GetMyReport(?:\?|$)/;
+export const LIST_BLOCKED_BUYERS_URL = sellerMethod("ListBlockedBuyers");
 export const GET_MY_STORE_OPENING_URL = sellerMethod("GetMyStoreOpening");
 
-/** 健康的店家（營業中、沒有停權）此刻擁有的全部能力（seller.proto 的 SellerCapability）。 */
 export const ALL_SELLER_CAPABILITIES = [
 	"ACCOUNT_SELF_READ",
 	"STOREFRONT_WRITE",
@@ -108,13 +130,9 @@ export const ALL_SELLER_CAPABILITIES = [
 	"CHAT_READ",
 	"NOTIFICATION",
 	"ACCOUNT_CLOSE",
-	"INVOICE_MANAGE",
-	"INVOICE_TAX_REMEDY",
-	"SHIPPING_SETUP",
 ] as const;
 export type MockSellerCapability = (typeof ALL_SELLER_CAPABILITIES)[number];
 
-/** 停權時伺服器仍授予的能力（backend `grantedWhenSuspended`）。 */
 export const SUSPENDED_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
 	"ACCOUNT_SELF_READ",
 	"ORDER_FULFILL",
@@ -124,10 +142,8 @@ export const SUSPENDED_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
 	"NOTIFICATION",
 	"CONTENT_CONTRACT",
 	"ACCOUNT_CLOSE",
-	"INVOICE_TAX_REMEDY",
 ];
 
-/** 等待刪除時：沒有經營類（店面設定、商品、行銷、發票管理）與關店。 */
 export const PENDING_DELETION_SELLER_CAPABILITIES: readonly MockSellerCapability[] =
 	[
 		"ACCOUNT_SELF_READ",
@@ -137,23 +153,21 @@ export const PENDING_DELETION_SELLER_CAPABILITIES: readonly MockSellerCapability
 		"CHAT_SEND",
 		"CHAT_READ",
 		"NOTIFICATION",
-		"INVOICE_TAX_REMEDY",
 	];
 
 export type MockSellerRequirement =
 	| "STORE_ACTIVE"
 	| "NOT_SUSPENDED"
-	| "KYC_APPROVED"
+	| "ONBOARDING_COMPLETE"
 	| "STORE_NAME"
 	| "LOGO"
 	| "TOWN_CODE"
 	| "NOT_PENDING_DELETION";
 
-/** SellerRequirement 的數字順序（seller.proto）；伺服器的 `missing` 依它排列。 */
 const SELLER_REQUIREMENT_ORDER: readonly MockSellerRequirement[] = [
 	"STORE_ACTIVE",
 	"NOT_SUSPENDED",
-	"KYC_APPROVED",
+	"ONBOARDING_COMPLETE",
 	"STORE_NAME",
 	"LOGO",
 	"TOWN_CODE",
@@ -181,47 +195,30 @@ export interface MockStore {
 	address?: { townCode: string; addressDetail: string };
 	prize?: string;
 	websiteUrl?: string;
-	/** 預設 true（已完成新手引導）。 */
+
 	onboardingCompleted?: boolean;
 	status?: "ACTIVE" | "PENDING_DELETION";
-	/** 預設 "e1"。 */
+
 	etag?: string;
 	logoUriTemplate?: string;
-	/** 有生效中的停權措施（`GetMyStoreResponse.suspended`）；原因與期間看 `ListMyMeasures`。 */
+
 	suspended?: boolean;
-	/** 啟用的能力；預設是全部（物流建店在缺 KYC_APPROVED 時不啟用）。 */
+
 	capabilities?: readonly MockSellerCapability[];
-	/** 店家狀態 PUBLIC_LISTING 還沒滿足的條件；預設沒有缺。 */
+
 	missingRequirements?: readonly MockSellerRequirement[];
 }
 
-/**
- * 沒有啟用的能力缺的條件，照伺服器的規則（backend `model.CapabilitiesOf`）：停權缺 NOT_SUSPENDED，物流建店
- * 缺 KYC_APPROVED，等待刪除缺 NOT_PENDING_DELETION；測試單獨拿掉某個能力、其他狀態都正常時，缺 NOT_SUSPENDED
- * 當作代表（契約要求沒有啟用的能力至少缺一項）。
- */
-function missingOfInactive(
-	store: MockStore,
-	capability: MockSellerCapability,
-	publicListingMissing: readonly MockSellerRequirement[],
-): MockSellerRequirement[] {
+function missingOfInactive(store: MockStore): MockSellerRequirement[] {
 	const missing: MockSellerRequirement[] = [];
 	if (store.suspended) missing.push("NOT_SUSPENDED");
-	if (
-		capability === "SHIPPING_SETUP" &&
-		publicListingMissing.includes("KYC_APPROVED")
-	) {
-		missing.push("KYC_APPROVED");
-	}
 	if (store.status === "PENDING_DELETION") missing.push("NOT_PENDING_DELETION");
 	return inRequirementOrder(missing.length > 0 ? missing : ["NOT_SUSPENDED"]);
 }
 
-/** proto3 JSON 的 GetMyStoreResponse（seller.proto）。 */
 export function myStoreJson(store: MockStore) {
 	const missing = inRequirementOrder(store.missingRequirements ?? []);
 	const granted = new Set(store.capabilities ?? ALL_SELLER_CAPABILITIES);
-	if (missing.includes("KYC_APPROVED")) granted.delete("SHIPPING_SETUP");
 	return {
 		store: {
 			id: store.id,
@@ -242,7 +239,6 @@ export function myStoreJson(store: MockStore) {
 			status: `STORE_STATUS_${store.status ?? "ACTIVE"}`,
 			etag: store.etag ?? "e1",
 		},
-		// proto3 JSON 不輸出預設值 false。
 		...(store.suspended ? { suspended: true } : {}),
 		capabilities: [
 			...ALL_SELLER_CAPABILITIES.map((c) => ({
@@ -250,9 +246,7 @@ export function myStoreJson(store: MockStore) {
 				active: granted.has(c),
 				missing: granted.has(c)
 					? []
-					: missingOfInactive(store, c, missing).map(
-							(r) => `SELLER_REQUIREMENT_${r}`,
-						),
+					: missingOfInactive(store).map((r) => `SELLER_REQUIREMENT_${r}`),
 			})),
 			{
 				capability: "SELLER_CAPABILITY_PUBLIC_LISTING",
@@ -265,7 +259,7 @@ export function myStoreJson(store: MockStore) {
 
 export interface MockMeasureFinding {
 	id: string;
-	/** 政策分類中認定可用的值（common.PolicyCategory 去掉 POLICY_CATEGORY_ 前綴；OTHER 只給檢舉人選，認定沒有）。 */
+
 	category: "FOOD_SAFETY" | "FAKE_CERTIFICATION" | "FRAUD" | "MISLEADING_INFO";
 	severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 	createTime: string;
@@ -273,18 +267,17 @@ export interface MockMeasureFinding {
 
 export interface MockMeasureRequest {
 	id: string;
-	/** 申覆或解除請求（seller.proto MeasureRequest.kind）。 */
+
 	kind: "APPEAL" | "REMEDIATION";
 	state: "PENDING" | "ACCEPTED" | "REJECTED" | "CLOSED";
 	reason: string;
 	submitTime: string;
 	decisionReason?: string;
 	decideTime?: string;
-	/** 只有 state 是 CLOSED 時設（seller.proto MeasureRequest.close_cause）。 */
+
 	closeCause?: "REVOKED" | "ENDED";
 }
 
-/** proto3 JSON 的 `seller.v1alpha1.MeasureRequest`；列舉用完整名稱，沒設的欄位不輸出。 */
 function measureRequestJson(request: MockMeasureRequest) {
 	return {
 		id: request.id,
@@ -318,20 +311,17 @@ export interface MockMeasure {
 		| "EXTERNAL_ORDER";
 	statement: string;
 	state: "ISSUED" | "SCHEDULED" | "ACTIVE" | "ENDED" | "REVOKED";
-	/** 警告不設；沒有 endTime 表示由平台定期複審。 */
+
 	period?: { startTime: string; endTime?: string };
-	/** 申覆與解除請求的紀錄，新到舊；state 是伺服器算好的生效狀態。 */
+
 	requests?: readonly MockMeasureRequest[];
 	createTime: string;
-	/** 預設 "m1"。 */
+
 	etag?: string;
 	canAppeal: boolean;
-	/** 預設 false（proto3 預設值不輸出）。 */
+
 	canRequestRemediation?: boolean;
-	/**
-	 * 不能請求解除的原因與伺服器組好的句子，依優先序排好；能請求時是空的（proto3 空 repeated 不輸出）。
-	 * 形狀是 `RemediationUnavailability { reason, message: google.rpc.LocalizedMessage }`。
-	 */
+
 	remediationUnavailabilities?: readonly MockUnavailability<
 		| "REMEDIATION_PENDING"
 		| "APPEAL_PENDING"
@@ -339,12 +329,12 @@ export interface MockMeasure {
 		| "NOT_RISK"
 		| "NOT_ACTIVE"
 	>[];
-	/** 冷卻期的結束時間（RFC 3339）；只在冷卻期內設。 */
+
 	nextRemediationTime?: string;
-	/** 下一個請求若被駁回會開始的冷卻期長度（秒）；不設表示沒有冷卻。proto3 JSON 的 Duration 是 "604800s"。 */
+
 	rejectionCooldownSeconds?: number;
-	revokeReason?: "APPEAL_ACCEPTED" | "FINDING_REVOKED" | "SOURCE_REVOKED";
-	/** 終止合作（kind 是 TERMINATION）的事由；其他種類不設。 */
+	revokeReason?: "APPEAL_ACCEPTED" | "CASCADED";
+
 	terminationGround?:
 		| "NOTICE"
 		| "MATERIAL_BREACH"
@@ -357,27 +347,19 @@ export interface MockMeasure {
 		| "PLATFORM_SECURITY"
 		| "OTHER_SERIOUS"
 		| "LINKED_ACCOUNT";
-	/** 終止合作的申覆期限（RFC 3339）；其他種類不設。 */
+
 	appealDeadlineTime?: string;
-	/**
-	 * 不能申覆的原因與伺服器組好的句子，依優先序排好；能申覆時是空的（proto3 空 repeated 不輸出）。
-	 * 形狀是 `AppealUnavailability { reason, message: google.rpc.LocalizedMessage }`。
-	 */
+
 	appealUnavailabilities?: readonly MockUnavailability<
 		"REVOKED" | "ALREADY_APPEALED" | "APPEAL_WINDOW_ENDED" | "REQUEST_PENDING"
 	>[];
 }
 
-/**
- * 伺服器回的一筆「不能做」的原因（`*Unavailability`）：`reason` 給 client 分支，`message` 是伺服器組好的一句話
- * （`google.rpc.LocalizedMessage`，locale 是實際用的語系）。不給 `message` 就不輸出該欄位（伺服器沒帶句子）。
- */
 export interface MockUnavailability<R extends string> {
 	reason: R;
 	message?: string;
 }
 
-/** 轉成 proto3 JSON；`prefix` 是列舉值的完整名稱前綴（例如 `APPEAL_UNAVAILABLE_REASON_`）。 */
 function unavailabilityJson<R extends string>(
 	prefix: string,
 	u: MockUnavailability<R>,
@@ -390,7 +372,6 @@ function unavailabilityJson<R extends string>(
 	};
 }
 
-/** proto3 JSON 的 `seller.v1alpha1.Measure`（seller.proto）；列舉用完整名稱，沒設的欄位不輸出。 */
 export function measureJson(measure: MockMeasure) {
 	return {
 		id: measure.id,
@@ -453,50 +434,255 @@ export function measureJson(measure: MockMeasure) {
 	};
 }
 
-export type MockKycFlowStatus =
+export type MockKycStatus =
 	| "NOT_STARTED"
 	| "DRAFT"
 	| "SUBMITTED"
 	| "REJECTED"
-	| "BINDING"
-	| "BIND_FAILED"
-	| "FORWARDED"
-	| "UNDER_REVIEW"
-	| "PENDING_INFO"
-	| "APPROVED"
-	| "PAYUNI_REJECTED";
+	| "APPROVED";
 
-/**
- * proto3 JSON 的 GetMyKYCResponse：只放流程狀態（`application.flow`）。NOT_STARTED 在真實契約上是
- * not_found，這裡用同樣的錯誤回應（client 把它讀成「還沒開始」）。
- */
-export interface MockSellerPayUni {
-	state:
-		| "REVIEWING"
-		| "PENDING_INFO"
-		| "FIXABLE"
-		| "FIX_VIA_SUPPORT"
-		| "CONTACT_SUPPORT"
-		| "RETRY_LATER"
-		| "TERMINATED"
-		| "APPROVED";
-	/** 伺服器的狀態說明（APPROVED 沒有）。 */
-	explanation?: string;
-	reason?: string;
-	fixFields?: string[];
-	fixStoreFields?: string[];
+export type MockOnboardingState =
+	| "COMPLETED"
+	| "ACTION_REQUIRED"
+	| "IN_PROGRESS"
+	| "LOCKED"
+	| "UNKNOWN";
+
+export type MockOnboardingAction =
+	| "NONE"
+	| "EDIT_PROFILE"
+	| "SUBMIT_CERTIFICATION"
+	| "START_PAYMENT_ONBOARDING"
+	| "CONTACT_SUPPORT"
+	| "EDIT_SHIPPING_FEE";
+
+export interface MockOnboardingTask {
+	id: "PROFILE" | "PLATFORM_REVIEW" | "PAYMENT_ACCOUNT" | "SHIPPING_FEE";
+	state: MockOnboardingState;
+	action: MockOnboardingAction;
+	title: string;
+	status: string;
+}
+
+export type MockPaymentAccountStatus =
+	| "NOT_CREATED"
+	| "UNDER_REVIEW"
+	| "ACTION_REQUIRED"
+	| "ENABLED"
+	| "DISABLED";
+
+const ONBOARDING_TITLE = {
+	PROFILE: "商店資料",
+	PLATFORM_REVIEW: "平台審核",
+	PAYMENT_ACCOUNT: "收款帳戶",
+	SHIPPING_FEE: "運費設定",
+} as const;
+
+function task(
+	id: MockOnboardingTask["id"],
+	state: MockOnboardingState,
+	action: MockOnboardingAction,
+	status: string,
+): MockOnboardingTask {
+	return { id, state, action, title: ONBOARDING_TITLE[id], status };
+}
+
+export function onboardingOf(flow: {
+	status: MockKycStatus;
+	paymentAccount?: { status: MockPaymentAccountStatus };
+}): MockOnboardingTask[] {
+	const profile = task(
+		"PROFILE",
+		"COMPLETED",
+		"NONE",
+		"店名、logo 與所在地都已填寫。",
+	);
+	const locked = task(
+		"PAYMENT_ACCOUNT",
+		"LOCKED",
+		"NONE",
+		"平台審核通過後才能設定收款帳戶。",
+	);
+	const shippingFee = task(
+		"SHIPPING_FEE",
+		"ACTION_REQUIRED",
+		"EDIT_SHIPPING_FEE",
+		"尚未設定運費。",
+	);
+	switch (flow.status) {
+		case "NOT_STARTED":
+			return [
+				profile,
+				task(
+					"PLATFORM_REVIEW",
+					"ACTION_REQUIRED",
+					"SUBMIT_CERTIFICATION",
+					"還沒有送出商家認證申請。",
+				),
+				locked,
+				shippingFee,
+			];
+		case "DRAFT":
+			return [
+				profile,
+				task(
+					"PLATFORM_REVIEW",
+					"ACTION_REQUIRED",
+					"SUBMIT_CERTIFICATION",
+					"商家認證申請還是草稿，尚未送出。",
+				),
+				locked,
+				shippingFee,
+			];
+		case "REJECTED":
+			return [
+				profile,
+				task(
+					"PLATFORM_REVIEW",
+					"ACTION_REQUIRED",
+					"SUBMIT_CERTIFICATION",
+					"商家認證申請需要修改，修改後請重新送出。",
+				),
+				locked,
+				shippingFee,
+			];
+		case "SUBMITTED":
+			return [
+				profile,
+				task(
+					"PLATFORM_REVIEW",
+					"IN_PROGRESS",
+					"NONE",
+					"商家認證申請審核中，你不需要做任何事。",
+				),
+				locked,
+				shippingFee,
+			];
+		case "APPROVED": {
+			const review = task(
+				"PLATFORM_REVIEW",
+				"COMPLETED",
+				"NONE",
+				"商家認證已通過。",
+			);
+			switch (flow.paymentAccount?.status ?? "ENABLED") {
+				case "ENABLED":
+					return [
+						profile,
+						review,
+						task("PAYMENT_ACCOUNT", "COMPLETED", "NONE", "收款帳戶已啟用。"),
+						shippingFee,
+					];
+				case "ACTION_REQUIRED":
+					return [
+						profile,
+						review,
+						task(
+							"PAYMENT_ACCOUNT",
+							"ACTION_REQUIRED",
+							"START_PAYMENT_ONBOARDING",
+							"提供身分與銀行資料後即可開始收款。資料由金流商收集，平台不經手。",
+						),
+						shippingFee,
+					];
+				case "UNDER_REVIEW":
+					return [
+						profile,
+						review,
+						task(
+							"PAYMENT_ACCOUNT",
+							"IN_PROGRESS",
+							"NONE",
+							"金流商審核中，你不需要做任何事。",
+						),
+						shippingFee,
+					];
+				case "DISABLED":
+					return [
+						profile,
+						review,
+						task(
+							"PAYMENT_ACCOUNT",
+							"ACTION_REQUIRED",
+							"CONTACT_SUPPORT",
+							"金流商目前無法啟用你的收款帳戶，請聯絡客服。",
+						),
+						shippingFee,
+					];
+				default:
+					return [
+						profile,
+						review,
+						task(
+							"PAYMENT_ACCOUNT",
+							"IN_PROGRESS",
+							"NONE",
+							"正在建立收款帳戶，通常幾分鐘內完成。",
+						),
+						shippingFee,
+					];
+			}
+		}
+	}
+}
+
+export async function mockMyOnboarding(
+	page: Page,
+	tasks: MockOnboardingTask[] | "error",
+): Promise<void> {
+	await page.route(GET_MY_ONBOARDING_URL, (route) => {
+		if (tasks === "error") {
+			void fulfillConnectError(route, "internal", "mock onboarding failure");
+			return;
+		}
+		void fulfillConnect(route, {
+			tasks: tasks.map((t) => ({
+				id: `ONBOARDING_TASK_ID_${t.id}`,
+				state: `ONBOARDING_TASK_STATE_${t.state}`,
+				action: `ONBOARDING_ACTION_${t.action}`,
+				title: { locale: "zh-TW", message: t.title },
+				status: { locale: "zh-TW", message: t.status },
+			})),
+			complete: tasks
+				.filter((t) => t.id === "PLATFORM_REVIEW" || t.id === "PAYMENT_ACCOUNT")
+				.every((t) => t.state === "COMPLETED"),
+		});
+	});
 }
 
 export async function mockMyKyc(
 	page: Page,
 	flow: {
-		status: MockKycFlowStatus;
-		identityLocked?: boolean;
-		canResubmit?: boolean;
-		payuni?: MockSellerPayUni;
-		resubmitUnavailabilities?: { reason: string; message: string }[];
+		status: MockKycStatus;
+		paymentAccount?: {
+			status: MockPaymentAccountStatus;
+			payoutsActive?: boolean;
+		};
+		contactEmail?: {
+			email: string;
+			source: "VERIFIED" | "SELF_ENTERED";
+		} | null;
+
+		onboarding?: MockOnboardingTask[] | "error";
 	},
 ): Promise<void> {
+	await page.route(GET_CONTACT_EMAIL_URL, (route) => {
+		const contact =
+			flow.contactEmail === undefined
+				? { email: "seller@example.com", source: "VERIFIED" as const }
+				: flow.contactEmail;
+		void fulfillConnect(
+			route,
+			contact
+				? {
+						contactEmail: {
+							email: contact.email,
+							source: `CONTACT_EMAIL_SOURCE_${contact.source}`,
+						},
+					}
+				: {},
+		);
+	});
 	await page.route(GET_MY_KYC_URL, (route) => {
 		if (flow.status === "NOT_STARTED") {
 			void fulfillConnectError(route, "not_found", "尚未申請");
@@ -505,47 +691,47 @@ export async function mockMyKyc(
 		void fulfillConnect(route, {
 			application: {
 				id: "1",
-				flow: {
-					status: `KYC_FLOW_STATUS_${flow.status}`,
-					identityLocked: flow.identityLocked ?? false,
-					// 伺服器的值：草稿與被退回一律能重送。
-					canResubmit:
-						flow.canResubmit ??
-						(flow.status === "DRAFT" || flow.status === "REJECTED"),
-					...(flow.payuni
-						? {
-								payuni: {
-									state: `PAY_UNI_STATE_${flow.payuni.state}`,
-									...(flow.payuni.explanation
-										? {
-												explanation: {
-													locale: "zh-TW",
-													message: flow.payuni.explanation,
-												},
-											}
-										: {}),
-									reason: flow.payuni.reason ?? "",
-									fixFields: flow.payuni.fixFields ?? [],
-									fixStoreFields: flow.payuni.fixStoreFields ?? [],
-								},
-							}
-						: {}),
-					resubmitUnavailabilities: (flow.resubmitUnavailabilities ?? []).map(
-						(u) => ({
-							reason: `KYC_RESUBMIT_UNAVAILABLE_REASON_${u.reason}`,
-							message: { locale: "zh-TW", message: u.message },
-						}),
-					),
-				},
+				status: `KYC_STATUS_${flow.status}`,
+			},
+		});
+	});
+	await mockMyOnboarding(page, flow.onboarding ?? onboardingOf(flow));
+	await page.route(GET_MY_SHIPPING_FEE_URL, (route) => {
+		void fulfillConnectError(route, "not_found", "尚未設定運費", undefined, [
+			errorInfoDetail("SHIPPING_FEE_NOT_CONFIGURED"),
+		]);
+	});
+	await page.route(SAVE_MY_SHIPPING_FEE_URL, (route) => {
+		const settings = connectRequestMessage(route).settings;
+		void fulfillConnect(route, {
+			settings: {
+				...(typeof settings === "object" && settings !== null
+					? (settings as Record<string, unknown>)
+					: {}),
+				etag: "shipping-fee-v1",
+			},
+		});
+	});
+	await page.route(REFRESH_MY_PAYMENT_ACCOUNT_URL, (route) => {
+		void fulfillConnect(route, {});
+	});
+	await page.route(GET_MY_PAYMENT_ACCOUNT_URL, (route) => {
+		const account =
+			flow.paymentAccount ??
+			(flow.status === "APPROVED" ? { status: "ENABLED" as const } : null);
+		if (!account) {
+			void fulfillConnectError(route, "not_found", "尚無收款帳戶");
+			return;
+		}
+		void fulfillConnect(route, {
+			account: {
+				status: `PAYMENT_ACCOUNT_STATUS_${account.status}`,
+				payoutsActive: account.payoutsActive ?? account.status === "ENABLED",
 			},
 		});
 	});
 }
 
-/**
- * proto3 JSON 的 `Dashboard`：int64 是字串、沒有給的區塊就是沒設（不是 0）。
- * 期間固定為 2026-09-30 至 2026-10-06（前期 9/23 至 9/29）。
- */
 export interface MockDashboard {
 	revenue?: { current: number; previous: number };
 	productViews?: { current: number; previous: number };
@@ -590,7 +776,6 @@ function dashboardJson(d: MockDashboard) {
 	};
 }
 
-/** 以固定的儀表板回應 GetMyDashboard。 */
 export async function mockMyDashboard(
 	page: Page,
 	dashboard: MockDashboard,
@@ -600,7 +785,6 @@ export async function mockMyDashboard(
 	});
 }
 
-/** ListMyMeasures 的 `state` 篩選：NO_SIDE_EFFECTS 以 GET 帶 query `message`（JSON），也接受 POST 的 JSON body。 */
 function listMeasuresStateOf(route: Route): string {
 	const request = route.request();
 	let raw: string | null = null;
@@ -615,16 +799,11 @@ function listMeasuresStateOf(route: Route): string {
 }
 
 export interface MeasuresMock {
-	/** 換掉之後讀到的措施（已載入的頁面要重新整理或重新查詢才會看到）。 */
 	set: (measures: readonly MockMeasure[]) => void;
-	/** 每次 ListMyMeasures 帶的 `state`（完整列舉名）。 */
+
 	readonly requestedStates: () => readonly string[];
 }
 
-/**
- * ListMyMeasures：預設空；依請求的 `state` 篩選（UNSPECIFIED 不篩），與伺服器一樣只回狀態相符的措施。
- * 後註冊的 route 會蓋過 setupGatewayMocks 的預設（空）。
- */
 export async function mockMyMeasures(
 	page: Page,
 	initial: readonly MockMeasure[] = [],
@@ -649,18 +828,12 @@ export async function mockMyMeasures(
 	};
 }
 
-/** seller.proto 的 StoreOpeningUnavailableReason（proto3 JSON 用完整列舉名）。 */
 export type MockStoreOpeningReason =
 	| "TERMINATED"
 	| "SUSPENDED"
 	| "ACCOUNT_DELETING"
 	| "STORE_EXISTS";
 
-/**
- * GetMyStoreOpening（NO_SIDE_EFFECTS，GET）：預設可以開店（can_apply_store=true、沒有原因）；給原因就是不能開店，
- * 原因與伺服器組好的句子照給的順序（伺服器已排好優先序）。形狀是 `StoreOpeningUnavailability { reason, message }`。
- * proto3 JSON 省略預設值：false 的 canApplyStore 與空陣列都不出現。後註冊的 route 會蓋過 setupGatewayMocks 的預設。
- */
 export async function mockStoreOpening(
 	page: Page,
 	unavailabilities: readonly MockUnavailability<MockStoreOpeningReason>[] = [],
@@ -682,7 +855,6 @@ export async function mockStoreOpening(
 	return { getCount: () => count };
 }
 
-/** 以固定的店家回應 GetMyStore；回傳目前的 GetMyStore 呼叫次數。 */
 export async function mockMyStore(
 	page: Page,
 	store: MockStore,
@@ -708,7 +880,6 @@ const CONNECT_ERROR_STATUS = {
 	unavailable: 503,
 } as const;
 
-/** 單一長度前綴字串欄位的 protobuf 編碼（欄位號小於 16、字串短於 128 位元組）。 */
 function stringField(fieldNumber: number, text: string): Buffer {
 	return Buffer.concat([
 		Buffer.from([(fieldNumber << 3) | 2, Buffer.byteLength(text)]),
@@ -723,10 +894,6 @@ function errorDetail(type: string, ...fields: Buffer[]) {
 	};
 }
 
-/**
- * `google.rpc.ErrorInfo{reason, domain: "hawkr"}` 的 Connect JSON 錯誤細節（`type` 加 base64 的
- * protobuf 編碼）。reason 是 `ErrorReason` 的名稱（error_reason.proto）。
- */
 export function errorInfoDetail(reason: string) {
 	return errorDetail(
 		"google.rpc.ErrorInfo",
@@ -735,7 +902,6 @@ export function errorInfoDetail(reason: string) {
 	);
 }
 
-/** `google.rpc.LocalizedMessage{locale, message}`：伺服器給使用者看的文字。 */
 export function localizedMessageDetail(message: string) {
 	return errorDetail(
 		"google.rpc.LocalizedMessage",
@@ -744,10 +910,6 @@ export function localizedMessageDetail(message: string) {
 	);
 }
 
-/**
- * BuyerAppService 的 Connect 方法：與 identity 同樣打 `/api/connect/{package.Service}/{Method}`，
- * NO_SIDE_EFFECTS 的方法（Get*、List*）以 GET 呼叫、帶 query。
- */
 function buyerMethod(method: string): RegExp {
 	return new RegExp(
 		`/api/connect/hawkr\\.buyer\\.v1alpha1\\.BuyerAppService/${method}(?:\\?|$)`,
@@ -756,7 +918,18 @@ function buyerMethod(method: string): RegExp {
 export const GET_PROFILE_URL = buyerMethod("GetProfile");
 export const LIST_ADDRESSES_URL = buyerMethod("ListAddresses");
 
-/** proto3 JSON 的買家 `Address`（buyer.proto）；`townCode` 是內政部 8 碼鄉鎮市區代碼。 */
+function cartMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.cart\\.v1alpha1\\.CartAppService/${method}(?:\\?|$)`,
+	);
+}
+
+async function mockCartDefaults(page: Page): Promise<void> {
+	await page.route(cartMethod("GetCart"), (route) => {
+		void fulfillConnect(route, { cart: { groups: [], totalQuantity: 0 } });
+	});
+}
+
 export interface MockBuyerAddress {
 	id: string;
 	receiverName: string;
@@ -766,7 +939,6 @@ export interface MockBuyerAddress {
 	defaultAddress?: boolean;
 }
 
-/** 以固定的收貨地址清單回應 ListAddresses（單頁，不帶 next_page_token）。 */
 export async function mockBuyerAddresses(
 	page: Page,
 	addresses: readonly MockBuyerAddress[],
@@ -789,7 +961,6 @@ export async function mockBuyerAddresses(
 	});
 }
 
-/** 店家卡片（common.v1alpha1.StoreCard）的 JSON 線上形狀；status 用列舉名稱字串。 */
 export interface MockStoreCard {
 	id: string;
 	storeCode?: string;
@@ -800,12 +971,6 @@ export interface MockStoreCard {
 		| "STORE_CARD_STATUS_CLOSED";
 }
 
-/**
- * 公開的店家卡片讀取（SellerPublicService.BatchGetStores 與 DiscoveryPublicService.SuggestRecommendedSellers）：
- * 預設都沒有卡片，沒有被個別 mock 蓋過時不會打到沒有後端的同源代理而 502。
- * BatchGetStores 是 NO_SIDE_EFFECTS 的 GET，ids 在 query 的 `message`（JSON）裡；只回請求到的、有給卡片的店，
- * 與伺服器「沒有卡片的店不在結果裡」一致。較晚註冊的 route 會蓋過這裡。
- */
 export async function mockStoreCards(
 	page: Page,
 	cards: readonly MockStoreCard[] = [],
@@ -828,11 +993,6 @@ export async function mockStoreCards(
 	);
 }
 
-/**
- * 登入頁面共用的買家資料讀取（個人資料與帳號選單、收藏、追蹤、造訪、會員卡、地址）：
- * 預設都回空清單，沒有被個別 mock 蓋過時不會打到沒有後端的同源代理而 502。
- * 較晚註冊的 route 會蓋過這裡。
- */
 async function mockBuyerDefaults(page: Page, accountId: string) {
 	await page.route(GET_PROFILE_URL, (route) => {
 		void fulfillConnect(route, {
@@ -845,6 +1005,8 @@ async function mockBuyerDefaults(page: Page, accountId: string) {
 		["ListFavorites", { favorites: [], nextPageToken: "", totalSize: 0 }],
 		["ListFollows", { follows: [], nextPageToken: "", totalSize: 0 }],
 		["ListVisits", { visits: [], nextPageToken: "" }],
+		["ListBlockedStores", { blockedStores: [], nextPageToken: "" }],
+		["ListBlockedBuyers", { blockedBuyers: [], nextPageToken: "" }],
 	];
 	for (const [method, body] of empty) {
 		await page.route(buyerMethod(method), (route) => {
@@ -853,7 +1015,52 @@ async function mockBuyerDefaults(page: Page, accountId: string) {
 	}
 }
 
-/** 以 Connect 的錯誤（JSON）回應：HTTP 狀態碼依 code，body 是 `{code, message}`（加上 details）。 */
+function crmMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.crm\\.v1alpha1\\.CrmAppService/${method}(?:\\?|$)`,
+	);
+}
+
+async function mockCrmDefaults(page: Page): Promise<void> {
+	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+		["ListCustomers", { customers: [], nextPageToken: "" }],
+		["ListTags", { tags: [] }],
+	];
+	for (const [method, body] of empty) {
+		await page.route(crmMethod(method), (route) => {
+			void fulfillConnect(route, body);
+		});
+	}
+}
+
+export async function mockCouponDefaults(
+	page: Page,
+	role: "buyer" | "seller",
+): Promise<void> {
+	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> =
+		role === "buyer"
+			? [
+					["ListMyVouchers", { vouchers: [], nextPageToken: "" }],
+					["ListClaimableCampaigns", { campaigns: [], nextPageToken: "" }],
+				]
+			: [
+					[
+						"ListCampaigns",
+						{
+							campaigns: [],
+							nextPageToken: "",
+							maxActiveCampaigns: 5,
+							activeCampaigns: 0,
+						},
+					],
+				];
+	for (const [method, body] of empty) {
+		await page.route(couponMethod(method), (route) => {
+			void fulfillConnect(route, body);
+		});
+	}
+}
+
 export function fulfillConnectError(
 	route: Route,
 	code: keyof typeof CONNECT_ERROR_STATUS,
@@ -869,18 +1076,12 @@ export function fulfillConnectError(
 	});
 }
 
-/**
- * 訪客：GetSession 回 `unauthenticated`。不經 mockGateway 的 spec 用它；沒 mock 時請求落到打不通的
- * API，是網路錯誤（SESSION_UNAVAILABLE），導覽列依設計顯示骨架而不是訪客的登入連結
- * （lib/auth/auth-rail.ts）。
- */
 export async function mockGuestSession(page: Page): Promise<void> {
 	await page.route(GET_SESSION_URL, (route) => {
 		void fulfillConnectError(route, "unauthenticated");
 	});
 }
 
-/** 以 Connect 的成功（JSON）回應。 */
 export function fulfillConnect(
 	route: Route,
 	body: unknown = {},
@@ -895,36 +1096,231 @@ export function fulfillConnect(
 }
 
 export interface GatewayMockOptions {
-	/** Account GetSession answers with. */
 	identity?: MockIdentity;
-	/**
-	 * "identity" sets a session cookie carrying `identity`, which the fake upstream answers GetSession
-	 * with; default (omitted) and "guest" set no cookie (a visitor).
-	 */
+
 	session?: "identity" | "guest";
-	/**
-	 * 賣家登入後的開店判斷：App 讀 GetMyStore。設定時以它 mock 那支（true → 店家還沒完成新手引導，
-	 * false → 已完成）；呼叫端自己註冊的 GetMyStore route 較晚加入，會蓋過這裡。
-	 */
+
 	needsOnboarding?: boolean;
-	/** GetMyStoreOpening 的不能開店原因與伺服器句子（依序）；預設空 = can_apply_store 為 true。 */
+
 	storeOpeningUnavailabilities?: readonly MockUnavailability<MockStoreOpeningReason>[];
-	/** ListMyMeasures 的措施；預設沒有。要中途換用 `mockMyMeasures`。 */
+
 	measures?: readonly MockMeasure[];
-	/** HTTP status for the generic /app/** catch-all. Default 200; use 401 to drive AUTH_EXPIRED. */
+
 	appStatus?: number;
 }
 
 export interface GatewayMockState {
-	/** X-Active-Role seen on the most recent generic /app/** request. */
 	appActiveRole: string | null;
 }
 
-/**
- * Intercept the server. Route order matters: Playwright runs the LAST-added
- * matching handler first, so the generic /app/** catch-all is registered FIRST
- * and the specific routes AFTER it (they win for exact paths).
- */
+async function mockReviewDefaults(page: Page): Promise<void> {
+	const empty: Array<[string, unknown]> = [
+		["ReviewAppService/ListMyReviews", { reviews: [], nextPageToken: "" }],
+		["ReviewPublicService/ListProductReviews", { reviews: [] }],
+		["ReviewPublicService/ListStoreReviews", { reviews: [] }],
+		[
+			"ReviewPublicService/GetProductReviewStats",
+			{ count: 0, average: 0, distribution: [] },
+		],
+		[
+			"ReviewPublicService/GetStoreReviewStats",
+			{ count: 0, average: 0, distribution: [] },
+		],
+	];
+	for (const [method, body] of empty) {
+		await page.route(
+			new RegExp(`/api/connect/hawkr\\.review\\.v1alpha1\\.${method}(?:\\?|$)`),
+			(route) => {
+				void fulfillConnect(route, body);
+			},
+		);
+	}
+}
+
+function chatMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.chat\\.v1alpha1\\.ChatAppService/${method}(?:\\?|$)`,
+	);
+}
+
+export interface MockChatConversation {
+	id: string;
+	peerId: string;
+	peerName: string;
+	unreadCount?: number;
+	lastText?: string;
+}
+
+export async function mockChatConversations(
+	page: Page,
+	side: "buyer" | "store",
+	rows: readonly MockChatConversation[],
+): Promise<void> {
+	const conversations = rows.map((r) => ({
+		id: r.id,
+		...(side === "buyer"
+			? { store: { id: r.peerId, name: r.peerName } }
+			: { buyer: { id: r.peerId, name: r.peerName } }),
+		unreadCount: String(r.unreadCount ?? 0),
+		lastMessageTime: "2026-09-05T00:00:00Z",
+		...(r.lastText
+			? { preview: { kind: "MESSAGE_KIND_TEXT", text: r.lastText } }
+			: {}),
+		peerReadSeq: "0",
+	}));
+	await page.route(
+		chatMethod(
+			side === "buyer" ? "ListConversations" : "ListStoreConversations",
+		),
+		(route) => {
+			void fulfillConnect(route, { conversations, nextPageToken: "" });
+		},
+	);
+}
+
+function fulfillConnectStreamError(
+	route: Route,
+	code: string,
+	message: string,
+): Promise<void> {
+	const payload = Buffer.from(JSON.stringify({ error: { code, message } }));
+	const frame = Buffer.alloc(5 + payload.length);
+	frame.writeUInt8(0x02, 0);
+	frame.writeUInt32BE(payload.length, 1);
+	payload.copy(frame, 5);
+	return route.fulfill({
+		status: 200,
+		contentType: "application/connect+json",
+		body: frame,
+	});
+}
+
+async function mockProcurementDefaults(page: Page): Promise<void> {
+	await page.route(
+		/\/api\/connect\/hawkr\.procurement\.v1alpha1\.BuyerProcurementAppService\/ListConversations(?:\?|$)/,
+		(route) => {
+			void fulfillConnect(route, { conversations: [], nextPageToken: "" });
+		},
+	);
+}
+
+async function mockChatDefaults(page: Page): Promise<void> {
+	const empty: Array<[string, unknown]> = [
+		["ListConversations", { conversations: [], nextPageToken: "" }],
+		["ListStoreConversations", { conversations: [], nextPageToken: "" }],
+		["ListMessages", { messages: [], hasMore: false, peerReadSeq: "0" }],
+		["GetUnreadCount", { unreadCount: "0" }],
+		["GetStoreUnreadCount", { unreadCount: "0" }],
+		["GetPresence", { presences: [] }],
+		["GetStorePresence", { presences: [] }],
+		["MarkConversationRead", {}],
+		["MarkAllRead", {}],
+		["MarkAllStoreRead", {}],
+	];
+	for (const [method, body] of empty) {
+		await page.route(chatMethod(method), (route) => {
+			void fulfillConnect(route, body);
+		});
+	}
+	for (const method of ["StreamEvents", "StreamStoreEvents"]) {
+		await page.route(chatMethod(method), (route) => {
+			void fulfillConnectStreamError(
+				route,
+				"not_found",
+				"mock: no chat stream",
+			);
+		});
+	}
+}
+
+async function mockNotificationDefaults(page: Page): Promise<void> {
+	const unary: Array<[string, unknown]> = [
+		["ListInboxItems", { items: [], nextPageToken: "", totalSize: 0 }],
+		["GetUnreadCount", { unreadCount: 0 }],
+		["MarkInboxItemRead", {}],
+		["MarkAllInboxItemsRead", { updatedCount: 0 }],
+		["BatchDeleteInboxItems", {}],
+		["GetNotificationPreferences", { entries: [] }],
+	];
+	for (const [method, body] of unary) {
+		await page.route(
+			new RegExp(
+				`/api/connect/hawkr\\.notification\\.v1alpha1\\.NotificationAppService/${method}(?:\\?|$)`,
+			),
+			(route) => {
+				void fulfillConnect(route, body);
+			},
+		);
+	}
+	let served = false;
+	await page.route(
+		/\/api\/connect\/hawkr\.notification\.v1alpha1\.NotificationAppService\/WatchNotifications(?:\?|$)/,
+		(route) => {
+			if (served) return;
+			served = true;
+			const envelope = (flags: number, json: unknown): Buffer => {
+				const payload = Buffer.from(JSON.stringify(json));
+				const frame = Buffer.alloc(5 + payload.length);
+				frame.writeUInt8(flags, 0);
+				frame.writeUInt32BE(payload.length, 1);
+				payload.copy(frame, 5);
+				return frame;
+			};
+			void route.fulfill({
+				status: 200,
+				contentType: "application/connect+json",
+				body: Buffer.concat([
+					envelope(0x00, { inbox: { unreadCount: 0 } }),
+					envelope(0x02, {}),
+				]),
+			});
+		},
+	);
+}
+
+export function delegationMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.delegation\\.v1alpha1\\.DelegationAppService/${method}(?:\\?|$)`,
+	);
+}
+
+async function mockSellerCatalogDefaults(page: Page): Promise<void> {
+	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+		["CountMyProducts", { count: "0", defaultLowStockThreshold: 5 }],
+		["ListMyProducts", { products: [], nextPageToken: "" }],
+	];
+	for (const [method, body] of empty) {
+		await page.route(sellerCatalogMethod(method), (route) => {
+			void fulfillConnect(route, body);
+		});
+	}
+	await page.route(delegationMethod("ListMyDelegationSessions"), (route) => {
+		void fulfillConnect(route, { sessions: [], nextPageToken: "" });
+	});
+}
+
+async function mockSocialDefaults(page: Page): Promise<void> {
+	const empty: Array<[RegExp, unknown]> = [
+		[socialMethod("SocialPublicService", "ListPosts"), { posts: [] }],
+		[
+			socialMethod("SocialPublicService", "SuggestTrendingPosts"),
+			{ posts: [] },
+		],
+		[socialMethod("SocialPublicService", "SuggestTrendingTags"), { tags: [] }],
+		[socialMethod("SocialPublicService", "SuggestTags"), { tags: [] }],
+		[socialMethod("SocialAppService", "ListMyPosts"), { posts: [] }],
+		[
+			socialMethod("SocialAppService", "GetStoreSocialSummary"),
+			{ postCounts: [], scheduledPostCount: "0" },
+		],
+	];
+	for (const [url, body] of empty) {
+		await page.route(url, (route) => {
+			void fulfillConnect(route, body);
+		});
+	}
+}
+
 export async function setupGatewayMocks(
 	page: Page,
 	opts: GatewayMockOptions = {},
@@ -936,7 +1332,6 @@ export async function setupGatewayMocks(
 	const appStatus = opts.appStatus ?? 200;
 	const state: GatewayMockState = { appActiveRole: null };
 
-	// 1. Generic authed catch-all (registered first → lowest priority).
 	await page.route(`${API}/app/**`, (route) => {
 		state.appActiveRole = route.request().headers()["x-active-role"] ?? null;
 		route.fulfill({
@@ -950,7 +1345,6 @@ export async function setupGatewayMocks(
 		});
 	});
 
-	// 2. 賣家登入後的開店判斷（GetMyStore）。
 	if (opts.needsOnboarding !== undefined) {
 		const needsOnboarding = opts.needsOnboarding;
 		await page.route(GET_MY_STORE_URL, (route) => {
@@ -964,25 +1358,55 @@ export async function setupGatewayMocks(
 		});
 	}
 
-	// 2a. 買家資料與賣家儀表板的讀取：預設回空，個別 mock 較晚註冊會蓋過。
 	await mockBuyerDefaults(page, identity.accountId);
+	await mockCartDefaults(page);
 	await mockStoreCards(page);
 	await mockMyDashboard(page, {});
+	await mockSocialDefaults(page);
+	await mockReviewDefaults(page);
+	await mockChatDefaults(page);
+	await mockProcurementDefaults(page);
+	await mockNotificationDefaults(page);
+	await mockCrmDefaults(page);
+	await mockSellerCatalogDefaults(page);
 
-	// 2b. 措施與申覆（ListMyMeasures）：預設空。
 	await mockMyMeasures(page, opts.measures ?? []);
 
-	// 2c. 開店可用性（GetMyStoreOpening）：預設可以開店。
+	await page.route(LIST_MY_INQUIRIES_URL, (route) => {
+		void fulfillConnect(route, {});
+	});
+
+	await page.route(LIST_MY_REPORTS_URL, (route) => {
+		void fulfillConnect(route, {});
+	});
+	await page.route(GET_MY_REPORT_URL, (route) => {
+		void fulfillConnect(route, {
+			report: {
+				id: "route-report-1",
+				storeId: "route-store-1",
+				category: "POLICY_CATEGORY_FRAUD",
+				description: "路由測試檢舉內容",
+				createTime: "2026-01-01T00:00:00Z",
+			},
+			supplements: [],
+			evidence: [],
+			canSupplement: true,
+			supplementMax: 10,
+		});
+	});
+
+	await page.route(LIST_BLOCKED_BUYERS_URL, (route) => {
+		void fulfillConnect(route, {});
+	});
+
 	await mockStoreOpening(page, opts.storeOpeningUnavailabilities ?? []);
 
-	// 2d. 已連結的登入方式（ListLinkedIdentities，設定頁的「登入方式」）：預設只連結 Google。
 	await page.route(LIST_LINKED_IDENTITIES_URL, (route) => {
 		void fulfillConnect(route, {
 			identities: [{ provider: "LOGIN_PROVIDER_GOOGLE" }],
 		});
 	});
 
-	// 3. The signed-in account: the session cookie carries it to the server's GetSession.
 	if (opts.session === "identity") {
 		await signInWithSessionCookie(page, identity);
 	}

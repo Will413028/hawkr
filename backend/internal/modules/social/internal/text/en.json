@@ -1,1 +1,7 @@
-{}
+{
+  "default": {
+    "evidence.image_unavailable": {
+      "message": "This content image is unavailable for takedown evidence. Check that the image is still available."
+    }
+  }
+}

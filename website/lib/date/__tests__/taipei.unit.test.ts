@@ -12,23 +12,7 @@ import {
 	toEpochMs,
 } from "../taipei";
 
-/**
- * Regression: hawkr-website#374 — 全站日期原本走
- * `new Date(x).toLocaleDateString("zh-TW")`，同一個 instant 的輸出跟著 runtime
- * 時區飄：
- *   - server render 的頁面（賣家評價第一頁）→ Workers(UTC) vs 瀏覽器時區文字不同
- *     → React #418，量大到把 Sentry ingest 打成 429。
- *   - server 算完才序列化下傳的頁面（PDP 評價）→ 沒有 mismatch，但全部使用者看到
- *     UTC 日期，台北使用者在跨日窗口看到差一天 —— 資料正確性缺陷。
- *
- * 這支測試釘住「輸出與 runtime 時區脫鉤」：
- *  - 反向驗證段先證明舊寫法真的會飄（否則本測試沒有守住任何東西）
- *  - 正向段釘住固定台北日期字串；以 `TZ=<任意值> vitest` 跑都必須一致
- */
-
-// 2026-07-30T16:30:00Z：UTC 是 7/30、台北是 7/31 —— 跨日窗口的代表值。
 const CROSS_MIDNIGHT_ISO = "2026-07-30T16:30:00Z";
-// 2026-07-30T02:00:00Z：UTC 與台北同一天 —— 對照組。
 const SAME_DAY_ISO = "2026-07-30T02:00:00Z";
 
 describe("反向驗證：舊寫法（locale + runtime 時區）確實會飄", () => {
@@ -41,7 +25,6 @@ describe("反向驗證：舊寫法（locale + runtime 時區）確實會飄", ()
 			timeZone: "Asia/Taipei",
 		}).format(instant);
 
-		// 這就是 #374 的來源：UTC runtime 與台北使用者看到的日期不同。
 		expect(asUtc).not.toBe(asTaipei);
 	});
 });
@@ -56,15 +39,12 @@ describe("formatTaipeiDate", () => {
 	});
 
 	it("以 UTC 欄位計算，因此不呼叫任何 local-time getter", () => {
-		// 若實作誤用 getFullYear/getMonth/getDate，把 process.env.TZ 換掉就會炸。
-		// 這裡直接以「同一 instant 的多種輸入型別」交叉核對輸出恆等。
 		const iso = CROSS_MIDNIGHT_ISO;
 		const ms = new Date(iso).getTime();
 
 		expect(formatTaipeiDate(iso)).toBe("2026/07/31");
 		expect(formatTaipeiDate(ms)).toBe("2026/07/31");
 		expect(formatTaipeiDate(new Date(iso))).toBe("2026/07/31");
-		// unix 秒（評價 / 優惠券 / 客戶列表的 wire 形狀）與純數字字串（會員卡明細）
 		expect(formatTaipeiDate(Math.floor(ms / 1000))).toBe("2026/07/31");
 		expect(formatTaipeiDate(String(ms))).toBe("2026/07/31");
 		expect(formatTaipeiDate(String(Math.floor(ms / 1000)))).toBe("2026/07/31");
@@ -75,11 +55,8 @@ describe("formatTaipeiDate", () => {
 	});
 
 	it("台北時間的月／年邊界不會被偏移算錯", () => {
-		// 2025-12-31T16:00:00Z = 2026-01-01 00:00 台北
 		expect(formatTaipeiDate("2025-12-31T16:00:00Z")).toBe("2026/01/01");
-		// 2026-01-31T16:00:00Z = 2026-02-01 00:00 台北
 		expect(formatTaipeiDate("2026-01-31T16:00:00Z")).toBe("2026/02/01");
-		// 閏年 2/29 也在偏移後成立
 		expect(formatTaipeiDate("2028-02-28T16:00:00Z")).toBe("2028/02/29");
 	});
 
@@ -122,14 +99,8 @@ describe("formatTaipeiIsoDate（YYYY-MM-DD，表單控制項的值）", () => {
 	});
 });
 
-/**
- * #391：16 個「日期＋時間」呼叫點原本散落三種 `toLocaleString("zh-TW", …)` 變體
- * （`2026/7/30 下午3:05:09` / `2026/7/30 15:05:09` / `2026/07/30 下午03:05`），
- * 全部收斂到下面這三個具名輸出。時間部分一律 24 小時制、補零、不含秒。
- */
 describe("formatTaipeiDateTime（YYYY/MM/DD HH:mm）", () => {
 	it("跨日窗口的日期與時間都以台北牆上時間計算", () => {
-		// 16:30Z → 台北 00:30（隔天）：日期進位、時間歸零附近，兩邊同時驗證。
 		expect(formatTaipeiDateTime(CROSS_MIDNIGHT_ISO)).toBe("2026/07/31 00:30");
 	});
 
@@ -138,7 +109,6 @@ describe("formatTaipeiDateTime（YYYY/MM/DD HH:mm）", () => {
 	});
 
 	it("24 小時制、時分補零，且不含秒", () => {
-		// 舊寫法在這個 instant 會產出 `2026/7/30 下午3:05:09`（依 runtime 而定）。
 		expect(formatTaipeiDateTime("2026-07-30T07:05:09Z")).toBe(
 			"2026/07/30 15:05",
 		);
@@ -198,11 +168,6 @@ describe("formatTaipeiMonthDay（M月D日）", () => {
 	});
 });
 
-/**
- * #391 第二輪：另外 23 個渲染點原本用 `getFullYear` / `getHours` 家族自己組字串
- * （不呼叫 `Intl`，所以躲過第一輪的護欄，但輸出照樣跟著瀏覽器時區跑）。
- * 下面兩個 formatter 與 `taipeiParts` 逃生門是那一輪的收斂目標。
- */
 describe("formatTaipeiShortDate（M/D，不補零）", () => {
 	it("跨日窗口取台北當日", () => {
 		expect(formatTaipeiShortDate(CROSS_MIDNIGHT_ISO)).toBe("7/31");
@@ -237,7 +202,6 @@ describe("formatTaipeiTime（HH:mm）", () => {
 
 describe("taipeiParts（自訂排版用的逃生門）", () => {
 	it("回傳台北牆上時間的年月日時分與星期", () => {
-		// 2026-07-30T16:30:00Z → 台北 2026/07/31 00:30，2026-07-31 是週五(5)。
 		expect(taipeiParts(CROSS_MIDNIGHT_ISO)).toEqual({
 			year: 2026,
 			month: 7,
@@ -249,7 +213,6 @@ describe("taipeiParts（自訂排版用的逃生門）", () => {
 	});
 
 	it("weekday 以台北的日期為準，不是 UTC 的日期", () => {
-		// 同一個 instant 在 UTC 還是 7/30（週四=4），台北已跨到 7/31（週五=5）。
 		expect(new Date(CROSS_MIDNIGHT_ISO).getUTCDay()).toBe(4);
 		expect(taipeiParts(CROSS_MIDNIGHT_ISO)?.weekday).toBe(5);
 	});
@@ -280,8 +243,6 @@ describe("taipeiParts（自訂排版用的逃生門）", () => {
 
 describe("反向驗證：四個輸出都與 runtime 時區脫鉤", () => {
 	it("以 UTC 欄位計算，所以 process.env.TZ 換掉不會改變輸出", () => {
-		// 這一段是「守住了什麼」的證明：舊寫法在 UTC runtime 會產出 7/30，
-		// 這裡四個輸出全部固定在台北的 7/31 —— 與 vitest 進程的 TZ 無關。
 		const asUtcText = new Intl.DateTimeFormat("zh-TW", {
 			timeZone: "UTC",
 			dateStyle: "short",
@@ -297,9 +258,6 @@ describe("反向驗證：四個輸出都與 runtime 時區脫鉤", () => {
 	});
 
 	it("反向對照：local-time getter 在 UTC runtime 下會產出不同的日／時", () => {
-		// 這是 #391 第二輪要根除的寫法。vitest 進程的 TZ 由外部指定，這裡只斷言
-		// 「兩者在非台北 runtime 下不相等」——TZ=Asia/Taipei 時本來就會相等，
-		// 所以用 UTC 欄位當固定的對照組，不依賴進程 TZ。
 		const d = new Date(CROSS_MIDNIGHT_ISO);
 		const utcRendered = `${d.getUTCFullYear()}/${String(
 			d.getUTCMonth() + 1,
@@ -311,7 +269,6 @@ describe("反向驗證：四個輸出都與 runtime 時區脫鉤", () => {
 });
 
 describe("toEpochMs（秒／毫秒判別收斂點）", () => {
-	// 期望值一律由 ISO 反推，不寫死憑印象的 epoch 數字。
 	const MS = Date.parse(CROSS_MIDNIGHT_ISO);
 	const SECONDS = Math.floor(MS / 1000);
 

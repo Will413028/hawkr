@@ -1,4 +1,3 @@
--- Create "account_suspensions" table
 CREATE TABLE "identity"."account_suspensions" (
   "id" uuid NOT NULL DEFAULT uuidv7(),
   "account_id" bigint NOT NULL,
@@ -18,10 +17,7 @@ CREATE TABLE "identity"."account_suspensions" (
   CONSTRAINT "account_suspensions_release_reason_check" CHECK ((release_reason IS NULL) OR ((char_length(release_reason) >= 1) AND (char_length(release_reason) <= 1000) AND (release_reason !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text))),
   CONSTRAINT "account_suspensions_source_ref_check" CHECK ((source_ref IS NULL) OR ((char_length(source_ref) >= 1) AND (char_length(source_ref) <= 200) AND (source_ref !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text)))
 );
--- Create index "idx_account_suspensions_account_id_suspended_at" to table: "account_suspensions"
 CREATE INDEX "idx_account_suspensions_account_id_suspended_at" ON "identity"."account_suspensions" ("account_id", "suspended_at" DESC);
--- Create index "uidx_account_suspensions_active" to table: "account_suspensions"
 CREATE UNIQUE INDEX "uidx_account_suspensions_active" ON "identity"."account_suspensions" ("account_id") WHERE (released_at IS NULL);
--- Backfill suspension records for accounts suspended before this table existed
 INSERT INTO "identity"."account_suspensions" ("account_id", "reason_category", "suspended_at")
 SELECT "id", 'OTHER', "suspended_at" FROM "identity"."accounts" WHERE "suspended_at" IS NOT NULL;

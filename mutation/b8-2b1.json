@@ -1,0 +1,17 @@
+{"mutants": [
+  {"id": "tw-county-prefix-check-removed", "stack": "go", "file": "backend/internal/platform/postaladdr/postaladdr.go",
+   "old": "case countyOK && town.CountyCode != county.Code:",
+   "new": "case countyOK && town.CountyCode != county.Code && false:",
+   "test": "internal/platform/postaladdr ^TestTWCountyTownMismatchRejected$",
+   "why": "拿掉 TW 縣市與鄉鎮前綴一致檢查，縣市與鄉鎮不符的地址會被放行"},
+  {"id": "seller-policy-allows-non-tw", "stack": "go", "file": "backend/internal/platform/postaladdr/postaladdr.go",
+   "old": "return Policy{valid: true, minLines: 0, regions: []string{regionTW}}",
+   "new": "return Policy{valid: true, minLines: 0, regions: append(EnabledRegions(), \"US\")}",
+   "test": "internal/platform/postaladdr ^TestSellerRejectsNonTW$",
+   "why": "ForSeller 放行非 TW 國家（A2 只收台灣店家地址）"},
+  {"id": "tw-postal-code-not-derived", "stack": "go", "file": "backend/internal/platform/postaladdr/postaladdr.go",
+   "old": "out.PostalCode = town.PostalCode",
+   "new": "out.PostalCode = a.PostalCode",
+   "test": "internal/platform/postaladdr ^TestTWPostalCodeRequestValueIsIgnored$",
+   "why": "郵遞區號沿用請求值，不由鄉鎮推導（A3）"}
+]}

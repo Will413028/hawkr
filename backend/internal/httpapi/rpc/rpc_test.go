@@ -33,10 +33,7 @@ func TestAudienceFollowsTheServiceName(t *testing.T) {
 		{"/hawkr.content.v1alpha1.ContentPublicService/", AudiencePublic, true},
 		{"/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder", AudienceApp, true},
 		{"/hawkr.admin.content.v1alpha1.ContentAdminService/UpdateBanner", AudienceAdmin, true},
-		{"/hawkr.agent.v1alpha1.VendorPortalInviteeService/GetSession", AudienceInvitee, true},
-		{"/hawkr.agent.v1alpha1.VendorPortalInviteeService/", AudienceInvitee, true},
-		{"/hawkr.admin.agent.v1alpha1.VendorPortalInviteeService/GetSession", 0, false},
-		// 後台的 service 不在 hawkr.admin.*，或 hawkr.admin.* 裡放了別的 service：名稱錯了就不掛。
+		{"/hawkr.ordering.v1alpha1.OrderingInviteeService/GetOrder", 0, false},
 		{"/hawkr.content.v1alpha1.ContentAdminService/UpdateBanner", 0, false},
 		{"/hawkr.admin.content.v1alpha1.ContentPublicService/ListLiveBanners", 0, false},
 		{"/hawkr.content.v1alpha1.ContentService/GetBanner", 0, false},
@@ -54,7 +51,6 @@ func TestAuthorizeChecksTheCallerAgainstTheAudience(t *testing.T) {
 		public = "/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners"
 		app    = "/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder"
 		admin  = "/hawkr.admin.content.v1alpha1.ContentAdminService/GetBanner"
-		invite = "/hawkr.agent.v1alpha1.VendorPortalInviteeService/GetSession"
 	)
 	buyer := &identity.Principal{Kind: identity.PrincipalAccount, ID: 7}
 	staff := &identity.Principal{Kind: identity.PrincipalAdmin, ID: 7}
@@ -62,18 +58,15 @@ func TestAuthorizeChecksTheCallerAgainstTheAudience(t *testing.T) {
 		name      string
 		procedure string
 		caller    *identity.Principal
-		want      connect.Code // 0 表示通過
+		want      connect.Code
 	}{
 		{"public 不需要身分", public, nil, 0},
 		{"public 帶了身分也通過", public, buyer, 0},
-		{"invitee 不讀身分，憑證在 service 自己的 interceptor", invite, nil, 0},
-		{"invitee 帶了身分也通過", invite, buyer, 0},
 		{"admin 沒有身分", admin, nil, connect.CodeUnauthenticated},
 		{"admin 是買家", admin, buyer, connect.CodePermissionDenied},
 		{"admin 是管理員", admin, staff, 0},
 		{"app 沒有身分", app, nil, connect.CodeUnauthenticated},
 		{"app 是帳號", app, buyer, 0},
-		// 管理員與帳號的 ID 各自發號：同號的管理員不能當成帳號。
 		{"app 是同號的管理員", app, staff, connect.CodePermissionDenied},
 		{"不符合命名規則", "/hawkr.content.v1alpha1.ContentService/GetBanner", staff, connect.CodePermissionDenied},
 	}
@@ -94,7 +87,6 @@ func TestAuthorizeChecksTheCallerAgainstTheAudience(t *testing.T) {
 	}
 }
 
-// detailsOf 取出錯誤的 ErrorInfo.reason、LocalizedMessage 的文字與 BadRequest 的欄位路徑。
 func detailsOf(t *testing.T, err *connect.Error) (reason, localized string, fields []string) {
 	t.Helper()
 	for _, d := range err.Details() {
@@ -137,9 +129,9 @@ func TestToConnectMapsErrors(t *testing.T) {
 	}{
 		{"InvalidInput", apperr.InvalidInput("標題必填"), connect.CodeInvalidArgument, "", "標題必填", false},
 		{"包過一層的 NotFound", fmt.Errorf("讀取：%w", apperr.NotFound("食譜不存在")), connect.CodeNotFound, "", "食譜不存在", false},
-		{"VersionConflict 帶業務原因", apperr.VersionConflict("已被修改"), connect.CodeAborted, "VERSION_CONFLICT", "已被修改", false},
-		{"AlreadyExists 帶模組給的原因", apperr.AlreadyExists("已經有人建立").WithReason(apperr.ReasonVersionConflict),
-			connect.CodeAlreadyExists, "VERSION_CONFLICT", "已經有人建立", false},
+		{"VersionConflict 帶業務原因", apperr.VersionConflict("modified"), connect.CodeAborted, "VERSION_CONFLICT", "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", false},
+		{"AlreadyExists 帶模組給的原因", apperr.AlreadyExists("already exists").WithReason(apperr.ReasonVersionConflict),
+			connect.CodeAlreadyExists, "VERSION_CONFLICT", "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", false},
 		{"AlreadyExists 沒有原因", apperr.AlreadyExists("名稱重複"), connect.CodeAlreadyExists, "", "名稱重複", false},
 		{"FailedPrecondition", apperr.FailedPrecondition("已達上限"), connect.CodeFailedPrecondition, "", "已達上限", false},
 		{"Unauthenticated", apperr.Unauthenticated("登入已失效"), connect.CodeUnauthenticated, "", "登入已失效", false},
@@ -147,8 +139,6 @@ func TestToConnectMapsErrors(t *testing.T) {
 		{"Unavailable", apperr.Unavailable("此登入方式目前無法使用"), connect.CodeUnavailable, "", "此登入方式目前無法使用", false},
 		{"ResourceExhausted", apperr.ResourceExhausted(0, "今天的次數已用完"), connect.CodeResourceExhausted, "", "今天的次數已用完", false},
 		{"沒有分類：訊息固定、不外洩", errors.New("pq: connection refused 10.0.0.3"), connect.CodeInternal, "", "", true},
-		// 下游 client 回的錯誤（例如 media-service 的 unauthenticated）不能原樣轉給 client：App 會把它當成
-		// 自己的登入失效而登出使用者。
 		{"下游的 Connect 錯誤變成 internal", fmt.Errorf("content：轉正圖片：%w", downstream), connect.CodeInternal, "", "", true},
 		{"傳輸層的錯誤：只給開發者看", Error(connect.CodeInvalidArgument, "id %q 不是有效的 ID", "x"), connect.CodeInvalidArgument, "", "", false},
 		{"傳輸層的錯誤：給使用者看", userError(connect.CodeUnauthenticated, CommonText(context.Background(), connect.CodeUnauthenticated)), connect.CodeUnauthenticated, "", "未登入", false},
@@ -176,7 +166,6 @@ func TestToConnectMapsErrors(t *testing.T) {
 	}
 }
 
-// ErrorInfo.metadata 只在 Metadata 有值時出現，沒有設定時是空的。
 func TestMetadataReachesErrorInfoOnlyWhenSet(t *testing.T) {
 	metadata := func(err error) map[string]string {
 		t.Helper()
@@ -192,11 +181,11 @@ func TestMetadataReachesErrorInfoOnlyWhenSet(t *testing.T) {
 		t.Fatal("沒有 ErrorInfo")
 		return nil
 	}
-	with := apperr.FailedPrecondition("相符").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7")
+	with := apperr.FailedPrecondition("prospect match found").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7")
 	if got := metadata(with); len(got) != 1 || got["prospectIds"] != "3,7" {
 		t.Fatalf("metadata = %v", got)
 	}
-	if got := metadata(apperr.VersionConflict("過期")); len(got) != 0 {
+	if got := metadata(apperr.VersionConflict("expired")); len(got) != 0 {
 		t.Fatalf("沒有設定 Metadata 的錯誤不應帶 metadata：%v", got)
 	}
 }
@@ -265,8 +254,6 @@ func TestFieldPathsMapModuleFields(t *testing.T) {
 	}
 }
 
-// BadRequest 只屬於 invalid_argument：欄位只能在建立時帶、分類建立後不能改，所以其他分類不可能帶欄位，
-// 也就不會有 BadRequest。
 func TestOnlyInvalidArgumentCarriesFieldViolations(t *testing.T) {
 	paths := FieldPaths{"EndsAt": "end_time"}
 	got := toConnect(context.Background(), WithFieldPaths(apperr.InvalidInputOn([]string{"EndsAt"}, "不合法"), paths))
@@ -291,8 +278,6 @@ func TestCheckFieldPathsFindsMissingPaths(t *testing.T) {
 	}
 }
 
-// apperr 的 Reason 與契約的 ErrorReason 雙向一致（ADR 2026-09-25-api-error-model）：Go 宣告的每個 reason
-// 都在 proto，proto 的每個值（UNSPECIFIED 除外）也都有 Go 的 reason。
 func TestReasonsMatchTheContract(t *testing.T) {
 	var goNames []string
 	for _, r := range apperr.Reasons() {
@@ -436,7 +421,6 @@ func TestApplyUpdateMask(t *testing.T) {
 	}
 }
 
-// codeOf 是 client 收到的錯誤碼：經過唯一的轉換點之後的 code。
 func codeOf(err error) connect.Code {
 	ce := toConnect(context.Background(), err).err
 	if ce == nil {
@@ -445,7 +429,6 @@ func codeOf(err error) connect.Code {
 	return ce.Code()
 }
 
-// LocalizedMessage 的 locale 取自文字本身（實際使用的語系），不接受另外傳入。
 func TestLocalizedMessageCarriesTheMessageLocale(t *testing.T) {
 	for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
 		got := LocalizedMessage(uitext.Message{Text: "文字", Locale: l})
@@ -455,7 +438,6 @@ func TestLocalizedMessageCarriesTheMessageLocale(t *testing.T) {
 	}
 }
 
-// 傳輸層的文字只有共用文案目錄一個來源；請求語系是 en 但目錄沒有 en 的文字時，LocalizedMessage 標的是實際使用的 zh-TW，不是 en。
 func TestTransportTextComesFromTheCatalogWithTheResolvedLocale(t *testing.T) {
 	want := map[connect.Code]string{
 		connect.CodeUnauthenticated:   "未登入",
@@ -494,6 +476,121 @@ func TestTransportTextComesFromTheCatalogWithTheResolvedLocale(t *testing.T) {
 			if m, ok := v.(*errdetails.LocalizedMessage); ok && m.GetLocale() != "zh-TW" {
 				t.Errorf("逾時的 LocalizedMessage locale = %q", m.GetLocale())
 			}
+		}
+	}
+}
+
+func TestSameNameFieldMapping(t *testing.T) {
+	withPageSize := (&adminpb.ListBannersRequest{}).ProtoReflect().Descriptor()
+	noMatch := (&timestamppb.Timestamp{}).ProtoReflect().Descriptor()
+	pageSize := func() error { return apperr.InvalidInputOn([]string{"PageSize"}, "不合法") }
+	cases := []struct {
+		name     string
+		err      error
+		want     []string
+		unmapped []string
+	}{
+		{"請求有同名欄位：自動對應", &requestError{err: pageSize(), desc: withPageSize}, []string{"page_size"}, nil},
+		{"請求沒有同名欄位：維持沒對應", &requestError{err: pageSize(), desc: noMatch}, nil, []string{"PageSize"}},
+		{"沒有請求訊息：維持沒對應", pageSize(), nil, []string{"PageSize"}},
+		{"明列的對應優先於自動規則", &requestError{err: WithFieldPaths(pageSize(), FieldPaths{"PageSize": "max_results"}), desc: withPageSize}, []string{"max_results"}, nil},
+		{"索引欄位不套用自動規則", &requestError{err: apperr.InvalidInputOn([]string{"PageSize[1]"}, "不合法"), desc: withPageSize}, nil, []string{"PageSize[1]"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := toConnect(context.Background(), c.err)
+			_, _, fields := detailsOf(t, got.err)
+			if fmt.Sprint(fields) != fmt.Sprint(c.want) || fmt.Sprint(got.unmapped) != fmt.Sprint(c.unmapped) {
+				t.Fatalf("欄位 = %v、沒對應到 %v，預期 %v、%v", fields, got.unmapped, c.want, c.unmapped)
+			}
+		})
+	}
+}
+
+func TestSnakeCase(t *testing.T) {
+	for in, want := range map[string]string{"PageSize": "page_size", "RequestID": "request_id", "ID": "id", "StoreID": "store_id", "Body": "body", "OrderNo": "order_no", "URLPath": "url_path"} {
+		if got := snakeCase(in); got != want {
+			t.Errorf("snakeCase(%q) = %q，預期 %q", in, got, want)
+		}
+	}
+}
+
+func TestRequireAccount(t *testing.T) {
+	ctx := context.Background()
+	if _, err := RequireAccount(ctx); !errors.Is(err, ErrNoPrincipal) || !toConnect(ctx, err).internal {
+		t.Errorf("沒有呼叫者：err = %v，預期沒有分類的 ErrNoPrincipal（internal）", err)
+	}
+	admin := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	_, err := RequireAccount(admin)
+	if connect.CodeOf(toConnect(admin, err).err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "需要顧客帳號") {
+		t.Errorf("管理員：err = %v，預期 PermissionDenied「需要顧客帳號」", err)
+	}
+	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, ID: 7})
+	if p, err := RequireAccount(acct); err != nil || p.ID != 7 {
+		t.Errorf("顧客帳號：%+v, %v", p, err)
+	}
+}
+
+func TestRequireAdmin(t *testing.T) {
+	ctx := context.Background()
+	if _, err := RequireAdmin(ctx); !errors.Is(err, ErrNoPrincipal) || !toConnect(ctx, err).internal {
+		t.Errorf("沒有呼叫者：err = %v，預期沒有分類的 ErrNoPrincipal（internal）", err)
+	}
+	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, ID: 7})
+	_, err := RequireAdmin(acct)
+	if connect.CodeOf(toConnect(acct, err).err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "需要管理員") {
+		t.Errorf("顧客帳號：err = %v，預期 PermissionDenied「需要管理員」", err)
+	}
+	admin := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	if id, err := RequireAdmin(admin); err != nil || id != 1 {
+		t.Errorf("管理員：%d, %v", id, err)
+	}
+}
+
+func localesOf(t *testing.T, err *connect.Error) (message string, locales []string) {
+	t.Helper()
+	for _, d := range err.Details() {
+		v, derr := d.Value()
+		if derr != nil {
+			t.Fatal(derr)
+		}
+		switch m := v.(type) {
+		case *errdetails.LocalizedMessage:
+			message = m.GetMessage()
+			locales = append(locales, "message:"+m.GetLocale())
+		case *errdetails.BadRequest:
+			for _, f := range m.GetFieldViolations() {
+				locales = append(locales, f.GetField()+":"+f.GetLocalizedMessage().GetLocale())
+			}
+		}
+	}
+	return message, locales
+}
+
+func TestAppErrLocalizedMessageKeepsTheMessageLocale(t *testing.T) {
+	en := uitext.Message{Text: "The prompt is too long", Locale: uitext.EN}
+	ctx := uitext.WithLocale(context.Background(), uitext.EN)
+	msg, locales := localesOf(t, toConnect(ctx, apperr.InvalidInputOn([]string{"Prompt"}, "%s", en)).err)
+	if msg != en.Text || !slices.Equal(locales, []string{"message:en"}) {
+		t.Fatalf("en：message = %q，locales = %v", msg, locales)
+	}
+	ce := toConnect(ctx, WithFieldPaths(apperr.InvalidInputOn([]string{"Prompt"}, "%s", en), FieldPaths{"Prompt": "prompt"})).err
+	_, locales = localesOf(t, ce)
+	if !slices.Equal(locales, []string{"message:en", "prompt:en"}) {
+		t.Fatalf("en 欄位：locales = %v", locales)
+	}
+	_, locales = localesOf(t, toConnect(ctx, apperr.NotFound("%s", "找不到")).err)
+	if !slices.Equal(locales, []string{"message:zh-TW"}) {
+		t.Fatalf("字面值：locales = %v", locales)
+	}
+}
+
+func TestCommonFailureKeepsTheRequestLocale(t *testing.T) {
+	for l, want := range map[uitext.Locale]string{uitext.EN: "zh-TW", uitext.ZhTW: "zh-TW"} {
+		ctx := uitext.WithLocale(context.Background(), l)
+		msg, locales := localesOf(t, toConnect(ctx, CommonFailure(ctx, connect.CodePermissionDenied)).err)
+		if want := []string{"message:" + want}; !slices.Equal(locales, want) || msg != CommonText(ctx, connect.CodePermissionDenied).Text {
+			t.Errorf("%s：message = %q，locales = %v", l, msg, locales)
 		}
 	}
 }

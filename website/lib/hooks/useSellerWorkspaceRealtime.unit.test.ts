@@ -4,12 +4,14 @@ import { act, cleanup, render } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	NOTIFICATION_STREAM_RESYNC_EVENT,
-	SELLER_WORKSPACE_EVENT,
+	SELLER_WORKSPACE_SIGNAL_EVENT,
+	type SellerWorkspaceSignalEventDetail,
 } from "@/lib/notifications/events";
+import type { SseConnectionStatus } from "@/lib/sse/client";
 
 const mocks = vi.hoisted(() => ({
 	invalidateQueries: vi.fn(),
+	status: { value: "idle" as string },
 }));
 
 vi.mock("@tanstack/react-query", () => ({
@@ -19,38 +21,64 @@ vi.mock("./useQueryIdentity", () => {
 	const identity = { accountId: "acc-1", activeRole: "seller" };
 	return { useQueryIdentity: () => identity };
 });
+vi.mock("@/lib/notifications/unread-context", () => ({
+	useNotificationStreamStatus: () => mocks.status.value,
+}));
+vi.mock("@/lib/notifications/watch", () => ({
+	watchNotifications: () => {
+		throw new Error("the hook must not open its own stream");
+	},
+}));
 
 import {
 	SELLER_WORKSPACE_DEBOUNCE_MS,
 	useSellerWorkspaceRealtime,
 } from "./useSellerWorkspaceRealtime";
 
-function Subscriber() {
-	useSellerWorkspaceRealtime();
+let lastStatus: SseConnectionStatus = "idle";
+function Subscriber({ enabled = true }: { enabled?: boolean }) {
+	lastStatus = useSellerWorkspaceRealtime(enabled);
 	return null;
 }
 
-const FAMILIES_PER_INVALIDATION = 6;
-const workspaceEvent = () =>
+const FAMILIES_PER_INVALIDATION = 4;
+const emit = (kind: SellerWorkspaceSignalEventDetail["kind"]) =>
 	window.dispatchEvent(
-		new CustomEvent(SELLER_WORKSPACE_EVENT, {
-			detail: { kind: "order", orderNo: "O1" },
-		}),
+		new CustomEvent(SELLER_WORKSPACE_SIGNAL_EVENT, { detail: { kind } }),
 	);
-const resync = () =>
-	window.dispatchEvent(new CustomEvent(NOTIFICATION_STREAM_RESYNC_EVENT));
+const workspaceEvent = () => emit("change");
+const reconnected = () => emit("reconnected");
 
 describe("useSellerWorkspaceRealtime", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
 		mocks.invalidateQueries.mockClear();
+		mocks.status.value = "idle";
+		lastStatus = "idle";
 	});
 	afterEach(() => {
 		cleanup();
 		vi.useRealTimers();
 	});
 
-	it("連續的賣家事件合併成一次失效（debounce）", () => {
+	it("不自己開串流，連線狀態取自 provider 的單一串流", () => {
+		mocks.status.value = "connected";
+		render(React.createElement(Subscriber));
+		expect(lastStatus).toBe("connected");
+	});
+
+	it("enabled 為 false 時不回應事件，狀態為 idle", () => {
+		mocks.status.value = "connected";
+		render(React.createElement(Subscriber, { enabled: false }));
+		act(() => {
+			workspaceEvent();
+			vi.advanceTimersByTime(SELLER_WORKSPACE_DEBOUNCE_MS * 2);
+		});
+		expect(mocks.invalidateQueries).not.toHaveBeenCalled();
+		expect(lastStatus).toBe("idle");
+	});
+
+	it("連續的賣家工作區訊號合併成一次失效（debounce）", () => {
 		render(React.createElement(Subscriber));
 		act(() => {
 			workspaceEvent();
@@ -91,11 +119,11 @@ describe("useSellerWorkspaceRealtime", () => {
 		}
 	});
 
-	it("resync 立即完整失效，並取消還在等的 debounce", () => {
+	it("重連後立即完整失效，並取消還在等的 debounce", () => {
 		render(React.createElement(Subscriber));
 		act(() => {
 			workspaceEvent();
-			resync();
+			reconnected();
 		});
 		expect(mocks.invalidateQueries).toHaveBeenCalledTimes(
 			FAMILIES_PER_INVALIDATION,
@@ -115,7 +143,7 @@ describe("useSellerWorkspaceRealtime", () => {
 		act(() => {
 			vi.advanceTimersByTime(SELLER_WORKSPACE_DEBOUNCE_MS * 2);
 			workspaceEvent();
-			resync();
+			reconnected();
 			vi.advanceTimersByTime(SELLER_WORKSPACE_DEBOUNCE_MS * 2);
 		});
 		expect(mocks.invalidateQueries).not.toHaveBeenCalled();

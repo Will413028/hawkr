@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { AnimateHeight } from "@/components/shared/AnimateHeight";
 import AppImage from "@/components/shared/AppImage";
@@ -143,8 +144,6 @@ function actionStateLead(status: string): string {
 	switch (status) {
 		case AFTER_SALE_STATUS.RETURN_FAILED:
 			return "退貨尚未完成，先確認物流原因，再由客服協助安排同原物流退貨。";
-		case AFTER_SALE_STATUS.REFUNDING:
-			return "退款已送出，等待金流完成；若需買家填寫退款帳戶，流程會先暫停。";
 		case AFTER_SALE_STATUS.CLOSED:
 			return "此案件已完成，處理結果與退款資訊可於紀錄中查核。";
 		case AFTER_SALE_STATUS.REJECTED:
@@ -160,11 +159,10 @@ function actionStateLead(status: string): string {
 
 interface Props {
 	open: boolean;
-	/** The list-row case (instant header data before detail loads). */
+
 	summary: AfterSaleCase | null;
 	onClose: () => void;
-	/** 抽屜內任一決策（同意 / 拒絕 / 部分退款 / 確認收貨）成功後即時通知父頁重新
-	 * 同步售後清單 + 訂單資料，與 onClose 正交（#1247）。 */
+
 	onMutated: () => void | Promise<void>;
 }
 
@@ -177,9 +175,6 @@ export function AfterSaleDecisionDrawer({
 	const caseNo = summary?.caseNo ?? "";
 	const orderNo = summary?.orderNo ?? "";
 
-	// Case detail (+ arbitration once appeal-locked), keyed by caseNo and gated
-	// on the drawer being open. The summary row supplies header data until it
-	// resolves; confirm-receipt invalidates it instead of an imperative reload.
 	const {
 		data,
 		loading,
@@ -195,9 +190,6 @@ export function AfterSaleDecisionDrawer({
 	const [error, setError] = React.useState<string | null>(null);
 	const [result, setResult] = React.useState<string | null>(null);
 
-	// Decision form fields
-	// Return logistics must match the original order shipping method. Sellers
-	// should not choose a different return method here.
 	const [originalReturnMethod, setOriginalReturnMethod] = React.useState<
 		string | null
 	>(null);
@@ -215,12 +207,8 @@ export function AfterSaleDecisionDrawer({
 		detail?.refundableAmount || summary?.refundableAmount || 0,
 	);
 
-	// Form/validation errors are local; detail-load errors come from the query.
 	const displayError = error ?? detailError;
 
-	// Reset the decision form each time the drawer opens for a case, and read
-	// the original order logistics once. Return shipping must stay identical to
-	// that original method, so this is read-only form state.
 	React.useEffect(() => {
 		if (!(open && caseNo)) return;
 		let cancelled = false;
@@ -253,7 +241,6 @@ export function AfterSaleDecisionDrawer({
 		};
 	}, [open, caseNo, orderNo]);
 
-	// Default the full-refund amount once we know the refundable ceiling.
 	React.useEffect(() => {
 		if (selected === AfterSaleResolutionType.FULL_REFUND_NO_RETURN) {
 			setRefundAmount(String(refundable));
@@ -261,9 +248,6 @@ export function AfterSaleDecisionDrawer({
 	}, [selected, refundable]);
 
 	const status = detail?.status ?? summary?.status ?? "";
-	// Once the buyer escalates to a platform appeal, the case is locked by
-	// arbitration — the seller can no longer resolve/confirm it unilaterally
-	// (the backend rejects such calls). Gate all seller actions on this.
 	const isUnderAppeal = afterSaleIsUnderAppeal(detail?.appealState);
 	const isAppealResolved = afterSaleIsAppealResolved(detail?.appealState);
 	const canResolve = afterSaleCanResolve(status, detail?.appealState);
@@ -373,7 +357,6 @@ export function AfterSaleDecisionDrawer({
 			>
 				{!summary ? null : (
 					<div className="flex flex-col gap-4">
-						{/* Header */}
 						<div className="flex items-start justify-between gap-3">
 							<div className="min-w-0">
 								<p className="text-sm font-bold text-foreground break-all">
@@ -414,7 +397,6 @@ export function AfterSaleDecisionDrawer({
 							</section>
 						) : null}
 
-						{/* Buyer application */}
 						<section>
 							<h3 className="text-sm font-semibold text-foreground mb-2">
 								買家申請
@@ -442,12 +424,6 @@ export function AfterSaleDecisionDrawer({
 							) : null}
 						</section>
 
-						{/* Seller inspection evidence — `evidence[]` tagged
-						    AfterSaleEvidenceType.INSPECTION_PHOTO ("8602"), uploaded by the
-						    seller at confirm-receipt. The buyer detail page has always had
-						    its own block; the seller had no render point at all, so the
-						    photos backing an inspection deduction were invisible to the
-						    person who took it (#430 A3-c). */}
 						{detail?.sellerPhotos && detail.sellerPhotos.length > 0 ? (
 							<section>
 								<h3 className="text-sm font-semibold text-foreground mb-2">
@@ -457,7 +433,6 @@ export function AfterSaleDecisionDrawer({
 							</section>
 						) : null}
 
-						{/* Order snapshot */}
 						{detail?.items && detail.items.length > 0 ? (
 							<section>
 								<h3 className="text-sm font-semibold text-foreground mb-2">
@@ -508,7 +483,6 @@ export function AfterSaleDecisionDrawer({
 							</div>
 						) : null}
 
-						{/* Decision area */}
 						{loading ? (
 							<p className="text-sm text-foreground-soft">載入中…</p>
 						) : result ? (
@@ -561,8 +535,6 @@ export function AfterSaleDecisionDrawer({
 									})}
 								</div>
 
-								{/* Per-decision fields — animated height so switching CTAs
-								    glides instead of yanking the footer buttons around. */}
 								<AnimateHeight className="mt-2">
 									{selected === AfterSaleResolutionType.RETURN_REFUND ? (
 										<section className="rounded-hkui-md border border-divider bg-content2 px-3 py-2">
@@ -600,8 +572,7 @@ export function AfterSaleDecisionDrawer({
 									{selected ===
 									AfterSaleResolutionType.FULL_REFUND_NO_RETURN ? (
 										<p className="text-sm text-hk-body bg-content2 rounded-hkui-md px-3 py-2">
-											將全額退款 {money(String(refundable))}
-											。信用卡原路退回；ATM 付款需買家於退款頁填寫銀行帳號。
+											將全額退款 {money(String(refundable))}。
 										</p>
 									) : null}
 
@@ -736,6 +707,7 @@ function AfterSaleActionStateCard({
 	detail: AfterSaleDetail | null;
 	resolution: AfterSaleResolution | null;
 }) {
+	const t = useTranslations("sellerCenter.afterSales");
 	const refundTaskStatus = detail?.refundProgress?.refundTaskStatus;
 	const refundStatusLabel = refundTaskStatus
 		? (REFUND_TASK_STATUS_LABEL[refundTaskStatus] ?? refundTaskStatus)
@@ -758,7 +730,10 @@ function AfterSaleActionStateCard({
 		status === AFTER_SALE_STATUS.RETURN_FAILED ||
 		status === AFTER_SALE_STATUS.RETURN_RECEIVED;
 	const resolutionValue = resolution ? resolutionLabel(resolution) : "";
-	const lead = actionStateLead(status);
+	const lead =
+		status === AFTER_SALE_STATUS.REFUNDING
+			? t("refundingLead")
+			: actionStateLead(status);
 	const failureGuidance =
 		status === AFTER_SALE_STATUS.RETURN_FAILED
 			? returnFailureGuidance({
@@ -779,12 +754,6 @@ function AfterSaleActionStateCard({
 		returnShipmentNo ? { label: "退貨單號", value: returnShipmentNo } : null,
 		refundAmount ? { label: "退款金額", value: money(refundAmount) } : null,
 		refundStatusLabel ? { label: "退款進度", value: refundStatusLabel } : null,
-		detail?.refundProgress?.estimatedRefundDate
-			? {
-					label: "預估退款",
-					value: detail.refundProgress.estimatedRefundDate,
-				}
-			: null,
 	].filter((row): row is { label: string; value: string } =>
 		Boolean(row?.value),
 	);
@@ -808,11 +777,6 @@ function AfterSaleActionStateCard({
 						</React.Fragment>
 					))}
 				</dl>
-			) : null}
-			{detail?.refundProgress?.needRefundPage ? (
-				<p className="m-0 mt-3 rounded-hkui-md bg-warning-50 px-3 py-2 text-xs font-semibold text-warning-800">
-					等待買家填寫退款帳戶後，退款才會繼續執行。
-				</p>
 			) : null}
 			{failureGuidance ? (
 				<div className="mt-3 border-t border-danger-200 pt-3 text-danger-700">

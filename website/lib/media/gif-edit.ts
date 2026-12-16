@@ -10,7 +10,6 @@ import {
 } from "@/lib/media/gif-timing";
 
 export interface GifEditSettings {
-	/** Omit to preserve source frames using their browser playback duration. */
 	maxFps?: number;
 	startTimeMs?: number;
 	endTimeMs?: number;
@@ -20,7 +19,7 @@ export interface GifEditMetadata {
 	width: number;
 	height: number;
 	frameCount: number;
-	/** One loop at browser playback speed, including short-delay normalization. */
+
 	durationMs: number;
 }
 
@@ -31,12 +30,11 @@ export interface GifPlannedFrame {
 
 export interface GifEditPlan {
 	frames: GifPlannedFrame[];
-	/** Composite from source frame zero through here, including skipped frames. */
+
 	decodeThroughIndex: number;
 	durationMs: number;
 }
 
-/** Reads bounded structure and timing without loading a GIF decoder or encoder. */
 export async function inspectGifFile(
 	file: File,
 	signal?: AbortSignal,
@@ -62,7 +60,6 @@ export async function inspectGifFile(
 	return { width, height, frameCount, durationMs };
 }
 
-/** Keep short slices visible when adjacent holds can share their duration. */
 function makeHoldsPlayable(
 	frames: readonly GifPlannedFrame[],
 ): GifPlannedFrame[] {
@@ -84,8 +81,6 @@ function makeHoldsPlayable(
 					? next
 					: null;
 		if (donor) {
-			// Moving one boundary by 10 ms preserves both authored poses and the
-			// selected duration, without triggering the browser's 100 ms clamp.
 			donor.delayMs -= missingDelayMs;
 			frame.delayMs += missingDelayMs;
 			index += 1;
@@ -96,20 +91,12 @@ function makeHoldsPlayable(
 			next.delayMs += frame.delayMs;
 			playable.splice(index, 1);
 		} else {
-			// The selected-range check normally catches this before planning.
 			throw new Error("GIF 至少需保留 0.02 秒，請延長選取範圍。");
 		}
 	}
 	return playable;
 }
 
-/**
- * Plan output frames on the browser playback timeline, including its 0/10 ms
- * GIF delay normalization. Sampled and clipped holds never trigger the browser's
- * minimum-delay expansion, preserving the selected playback duration.
- * The compositor must still decode intervening source frames: GIF patches and
- * disposal can affect a later retained frame even when they are never encoded.
- */
 export function planGifEdits(
 	frameDelaysMs: readonly number[],
 	settings: GifEditSettings = {},
@@ -139,7 +126,6 @@ export function planGifEdits(
 	) {
 		throw new Error("請填寫有效的 GIF 開始與結束時間。");
 	}
-	// GIF stores delays in centiseconds. Snap boundaries once, never per frame.
 	const startTimeMs = Math.round(requestedStart / 10) * 10;
 	const endTimeMs = Math.round(requestedEnd / 10) * 10;
 	if (
@@ -169,16 +155,12 @@ export function planGifEdits(
 			if (maxFps === undefined) {
 				frames.push({ sourceFrameIndex, delayMs: clippedDelayMs });
 			} else if (nextSampleTimeMs < clipEnd) {
-				// Sample within a source hold too: dropping a frame merely because its
-				// start precedes a tick could otherwise hide a long still pose entirely.
 				if (frames.length > 0) {
 					frames[frames.length - 1].delayMs =
 						nextSampleTimeMs - lastRetainedTimeMs;
 				}
 				frames.push({ sourceFrameIndex, delayMs: 0 });
 				lastRetainedTimeMs = nextSampleTimeMs;
-				// Jump directly past all sampling ticks inside this same source frame.
-				// No repeated frames and no loop proportional to a long GIF delay.
 				const elapsedCentiseconds = (clipEnd - startTimeMs) / 10;
 				const nextTick =
 					Math.floor(((elapsedCentiseconds - 1) * maxFps) / 100) + 1;

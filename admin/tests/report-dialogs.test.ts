@@ -18,8 +18,8 @@ import {
 	ViolationSeverity,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
-	ASSESSABLE_CATEGORIES,
 	policyCategoryText,
+	STORE_ASSESSABLE_CATEGORIES,
 } from "../src/lib/policy-category";
 import {
 	bodyText,
@@ -36,11 +36,6 @@ import {
 	until,
 } from "./fixtures/dom-harness";
 import { kase, outcome, report, target } from "./fixtures/report-fixtures";
-
-/**
- * 商家通報的六個對話框實際掛進 DOM 後的行為（router transport 回真的 protobuf 訊息）：開啟時讀什麼、讀完之前能不能送出、
- * 選項只來自伺服器、驗證訊息、送出的請求形狀、失敗時保留輸入並就地顯示原因、Escape 關閉。
- */
 
 const Triage = requireFromTest(
 	"../src/app/admin/violation-reports/[id]/TriageReportDialog",
@@ -68,7 +63,6 @@ function transportWith(handlers: Handlers): Transport {
 	});
 }
 
-/** 前 n 次呼叫以網路層失敗回應（像 fetch 斷線：connect-es 把 TypeError 包成 ConnectError），之後交給原本的 transport。 */
 function failingFirst(inner: Transport, times: number): Transport {
 	let remaining = times;
 	return {
@@ -114,18 +108,11 @@ function pick(id: string, value: number | string) {
 	});
 }
 
-// ---------------------------------------------------------------------------
-// 分案
-
 const FOOD = PolicyCategory.FOOD_SAFETY;
 const FRAUD = PolicyCategory.FRAUD;
 
-/**
- * 伺服器隨通報給的去處（triage_targets）：每個平台判定類別一筆；食安已有進行中的案件（高、3 筆通報、etag c-9），其餘會開新案件。
- * `except` 是移動時不含的目前類別。
- */
 function serverTargets(except?: PolicyCategory) {
-	return ASSESSABLE_CATEGORIES.filter((c) => c !== except).map((c) =>
+	return STORE_ASSESSABLE_CATEGORIES.filter((c) => c !== except).map((c) =>
 		c === FOOD
 			? target(c, {
 					caseId: "c-food",
@@ -154,7 +141,6 @@ function triageProps(overrides: Record<string, unknown> = {}) {
 	};
 }
 
-/** 分案與移動不再讀案件清單：去處隨通報來，對話框一開啟就能用，沒有載入與讀取失敗的狀態。 */
 const caseListReads: unknown[] = [];
 const noReads = transportWith({
 	listCases: ((req: unknown) => {
@@ -171,7 +157,7 @@ test("分案：不讀案件清單；一開啟就能送出，類別選項只列�
 	assert.equal(buttonByText("確認分案")?.disabled, false);
 	assert.deepEqual(
 		optionTexts("triage-report-category").slice(1),
-		ASSESSABLE_CATEGORIES.map((c) => policyCategoryText(c)),
+		STORE_ASSESSABLE_CATEGORIES.map((c) => policyCategoryText(c)),
 	);
 });
 
@@ -304,9 +290,6 @@ test("分案：送出中不能用 Escape 或取消關閉", async () => {
 	assert.ok(buttonByText("取消")?.disabled);
 });
 
-// ---------------------------------------------------------------------------
-// 移到其他案件
-
 test("移動：新的類別只列伺服器給的去處（不含目前的類別）；已有進行中的案件就加入、沒有就要選嚴重度；請求帶 etag", async () => {
 	const requests: unknown[] = [];
 	const targets = [
@@ -357,9 +340,6 @@ test("移動：新的類別只列伺服器給的去處（不含目前的類別�
 	assert.match(bodyText(), /沒有進行中的案件，分案後會開一個新案件/u);
 	assert.ok(maybeById("move-report-severity"));
 });
-
-// ---------------------------------------------------------------------------
-// 設定結果
 
 function resolveReport(
 	patch: Parameters<typeof report>[0] = {},
@@ -542,9 +522,6 @@ test("設定結果：措施還在讀的時候不能送出", async () => {
 	assert.ok(buttonByText("確認設定")?.disabled);
 });
 
-// ---------------------------------------------------------------------------
-// 結案
-
 function decideCase(patch: Parameters<typeof kase>[0] = {}) {
 	return kase({
 		etag: "c-reread",
@@ -689,9 +666,6 @@ test("結案：沒有還沒結果的通報時，帶入說明只說不能重開",
 	assert.doesNotMatch(bodyText(), /還沒有結果的 0 筆/u);
 	assert.match(bodyText(), /結案後不能重開。/u);
 });
-
-// ---------------------------------------------------------------------------
-// 改嚴重度
 
 test("改嚴重度：要選嚴重度、不能和目前相同、原因必填；請求帶原因與 etag", async () => {
 	const requests: unknown[] = [];

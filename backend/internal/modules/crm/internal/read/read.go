@@ -1,0 +1,289 @@
+package read
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+type Stores interface {
+	Store(ctx context.Context, storeID int64) (seller.Store, error)
+}
+
+type Deps struct {
+	DB     *db.DB
+	Stores Stores
+}
+
+type Service struct{ d Deps }
+
+func New(d Deps) *Service { return &Service{d: d} }
+
+func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
+
+func (s *Service) authorize(ctx context.Context, storeID int64, notFound func(context.Context) error) error {
+	st, err := s.d.Stores.Store(ctx, storeID)
+	if err == nil {
+		err = seller.Authorize(st, model.RequiredCapability)
+	}
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return notFound(ctx)
+	}
+	return err
+}
+
+func customerNotFound(ctx context.Context) error {
+	return model.WithReason(apperr.NotFound("%s", text.CrmCustomerNotFound(uitext.LocaleFrom(ctx))), model.ReasonCustomerNotFound)
+}
+
+func tagNotFound(ctx context.Context) error {
+	return model.WithReason(apperr.NotFound("%s", text.CrmTagNotFound(uitext.LocaleFrom(ctx))), model.ReasonTagNotFound)
+}
+
+func pageSize(size int32) int32 {
+	switch {
+	case size <= 0:
+		return model.DefaultPageSize
+	case size > model.MaxPageSize:
+		return model.MaxPageSize
+	}
+	return size
+}
+
+type row struct {
+	StoreID      int64
+	BuyerID      int64
+	CustomerType string
+	TotalSpent   int64
+	OrderCount   int32
+	FirstOrderAt time.Time
+}
+
+func toCustomer(r row) model.Customer {
+	return model.Customer{
+		StoreID: r.StoreID, BuyerID: r.BuyerID, Type: model.CustomerType(r.CustomerType),
+		TotalSpent: r.TotalSpent, OrderCount: r.OrderCount, FirstOrderAt: r.FirstOrderAt, Tags: []model.Tag{},
+	}
+}
+
+func (s *Service) ListCustomers(ctx context.Context, in model.CustomerListInput) (model.CustomerPage, error) {
+	if in.StoreID <= 0 {
+		return model.CustomerPage{}, fmt.Errorf("crm：店家 %d 不是正整數", in.StoreID)
+	}
+	if !in.Sort.Valid() {
+		return model.CustomerPage{}, fmt.Errorf("crm：未知的排序欄位 %d", in.Sort)
+	}
+	if err := s.authorize(ctx, in.StoreID, customerNotFound); err != nil {
+		return model.CustomerPage{}, err
+	}
+	var typ *string
+	if in.Type != nil {
+		if !in.Type.Valid() {
+			return model.CustomerPage{}, apperr.InvalidInputOn([]string{"CustomerType"}, "%s", text.CrmCustomerTypeInvalid(uitext.LocaleFrom(ctx)))
+		}
+		v := string(*in.Type)
+		typ = &v
+	}
+	if in.After != nil && in.After.BuyerID <= 0 {
+		return model.CustomerPage{}, fmt.Errorf("crm：游標的 buyer_id %d 不是正整數", in.After.BuyerID)
+	}
+	n := pageSize(in.Size)
+	rows, err := s.list(ctx, in, typ, n+1)
+	if err != nil {
+		return model.CustomerPage{}, err
+	}
+	var next *model.CustomerCursor
+	if len(rows) > int(n) {
+		rows = rows[:n]
+		last := rows[n-1]
+		next = &model.CustomerCursor{BuyerID: last.BuyerID}
+		switch in.Sort {
+		case model.SortTotalSpent:
+			next.Number = last.TotalSpent
+		case model.SortOrderCount:
+			next.Number = int64(last.OrderCount)
+		case model.SortFirstOrderAt:
+			next.At = last.FirstOrderAt
+		}
+	}
+	page := model.CustomerPage{Customers: make([]model.Customer, len(rows)), Next: next}
+	buyerIDs := make([]int64, len(rows))
+	index := make(map[int64]int, len(rows))
+	for i, r := range rows {
+		page.Customers[i] = toCustomer(r)
+		buyerIDs[i] = r.BuyerID
+		index[r.BuyerID] = i
+	}
+	if len(rows) == 0 {
+		return page, nil
+	}
+	tags, err := s.q(ctx).ListCustomerTags(ctx, store.ListCustomerTagsParams{StoreID: in.StoreID, BuyerIds: buyerIDs})
+	if err != nil {
+		return model.CustomerPage{}, err
+	}
+	for _, t := range tags {
+		i := index[t.BuyerID]
+		page.Customers[i].Tags = append(page.Customers[i].Tags, model.Tag{ID: t.ID, Name: t.Name})
+	}
+	return page, nil
+}
+
+func (s *Service) list(ctx context.Context, in model.CustomerListInput, typ *string, limit int32) ([]row, error) {
+	q := s.q(ctx)
+	var afterBuyer *int64
+	var afterNum *int64
+	var afterAt *time.Time
+	if in.After != nil {
+		b := in.After.BuyerID
+		afterBuyer = &b
+		afterNum = &in.After.Number
+		afterAt = &in.After.At
+	}
+	switch in.Sort {
+	case model.SortTotalSpent:
+		if in.Desc {
+			rs, err := q.ListCustomersBySpentDesc(ctx, store.ListCustomersBySpentDescParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+			return convert(rs, err, func(r store.ListCustomersBySpentDescRow) row { return row(r) })
+		}
+		rs, err := q.ListCustomersBySpentAsc(ctx, store.ListCustomersBySpentAscParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+		return convert(rs, err, func(r store.ListCustomersBySpentAscRow) row { return row(r) })
+	case model.SortOrderCount:
+		if in.Desc {
+			rs, err := q.ListCustomersByOrdersDesc(ctx, store.ListCustomersByOrdersDescParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+			return convert(rs, err, func(r store.ListCustomersByOrdersDescRow) row { return row(r) })
+		}
+		rs, err := q.ListCustomersByOrdersAsc(ctx, store.ListCustomersByOrdersAscParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterNum, AfterBuyer: afterBuyer, MaxRows: limit})
+		return convert(rs, err, func(r store.ListCustomersByOrdersAscRow) row { return row(r) })
+	case model.SortFirstOrderAt:
+		if in.Desc {
+			rs, err := q.ListCustomersByFirstOrderDesc(ctx, store.ListCustomersByFirstOrderDescParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterAt, AfterBuyer: afterBuyer, MaxRows: limit})
+			return convert(rs, err, func(r store.ListCustomersByFirstOrderDescRow) row { return row(r) })
+		}
+		rs, err := q.ListCustomersByFirstOrderAsc(ctx, store.ListCustomersByFirstOrderAscParams{StoreID: in.StoreID, CustomerType: typ, TagID: in.TagID, AfterKey: afterAt, AfterBuyer: afterBuyer, MaxRows: limit})
+		return convert(rs, err, func(r store.ListCustomersByFirstOrderAscRow) row { return row(r) })
+	}
+	return nil, fmt.Errorf("crm：未知的排序欄位 %d", in.Sort)
+}
+
+func convert[R any](rs []R, err error, f func(R) row) ([]row, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := make([]row, len(rs))
+	for i, r := range rs {
+		out[i] = f(r)
+	}
+	return out, nil
+}
+
+func (s *Service) GetCustomer(ctx context.Context, storeID, buyerID int64) (model.Customer, error) {
+	if storeID <= 0 || buyerID <= 0 {
+		return model.Customer{}, fmt.Errorf("crm：店家 %d 或買家 %d 不是正整數", storeID, buyerID)
+	}
+	if err := s.authorize(ctx, storeID, customerNotFound); err != nil {
+		return model.Customer{}, err
+	}
+	q := s.q(ctx)
+	r, err := q.GetCustomer(ctx, store.GetCustomerParams{StoreID: storeID, BuyerID: buyerID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Customer{}, customerNotFound(ctx)
+	}
+	if err != nil {
+		return model.Customer{}, err
+	}
+	c := toCustomer(row(r))
+	tags, err := q.ListCustomerTags(ctx, store.ListCustomerTagsParams{StoreID: storeID, BuyerIds: []int64{buyerID}})
+	if err != nil {
+		return model.Customer{}, err
+	}
+	for _, t := range tags {
+		c.Tags = append(c.Tags, model.Tag{ID: t.ID, Name: t.Name})
+	}
+	return c, nil
+}
+
+func (s *Service) CustomersAmong(ctx context.Context, storeID int64, buyerIDs []int64) (map[int64]bool, error) {
+	if storeID <= 0 {
+		return nil, fmt.Errorf("crm：店家 %d 不是正整數", storeID)
+	}
+	if len(buyerIDs) > model.MaxBuyerIDs {
+		return nil, fmt.Errorf("crm：買家 %d 位超過上限 %d", len(buyerIDs), model.MaxBuyerIDs)
+	}
+	for _, id := range buyerIDs {
+		if id <= 0 {
+			return nil, fmt.Errorf("crm：買家 %d 不是正整數", id)
+		}
+	}
+	if err := s.authorize(ctx, storeID, customerNotFound); err != nil {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(buyerIDs))
+	if len(buyerIDs) == 0 {
+		return out, nil
+	}
+	ids, err := s.q(ctx).ListCustomerBuyerIDs(ctx, store.ListCustomerBuyerIDsParams{StoreID: storeID, BuyerIds: buyerIDs})
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
+func (s *Service) ListTags(ctx context.Context, storeID int64) ([]model.Tag, error) {
+	if storeID <= 0 {
+		return nil, fmt.Errorf("crm：店家 %d 不是正整數", storeID)
+	}
+	if err := s.authorize(ctx, storeID, tagNotFound); err != nil {
+		return nil, err
+	}
+	rs, err := s.q(ctx).ListTags(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.Tag, len(rs))
+	for i, r := range rs {
+		out[i] = model.Tag{ID: r.ID, Name: r.Name}
+	}
+	return out, nil
+}
+
+func (s *Service) VIPStatuses(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error) {
+	if len(storeIDs) == 0 {
+		return map[int64]bool{}, nil
+	}
+	if buyerID <= 0 {
+		return nil, fmt.Errorf("crm：買家 %d 不是正整數", buyerID)
+	}
+	invalid := apperr.InvalidInputOn([]string{"StoreIDs"}, "%s", text.CrmStoreIdsInvalid(uitext.LocaleFrom(ctx), text.CrmStoreIdsInvalidArgs{Max: model.MaxStoreIDs}))
+	if len(storeIDs) > model.MaxStoreIDs {
+		return nil, invalid
+	}
+	out := make(map[int64]bool, len(storeIDs))
+	for _, id := range storeIDs {
+		if id <= 0 {
+			return nil, invalid
+		}
+		out[id] = false
+	}
+	vip, err := s.q(ctx).ListVIPStores(ctx, store.ListVIPStoresParams{BuyerID: buyerID, StoreIds: storeIDs})
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range vip {
+		out[id] = true
+	}
+	return out, nil
+}

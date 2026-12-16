@@ -28,12 +28,12 @@ type ContentBanner struct {
 	ButtonText          string
 	PreviewImageKey     string
 	PopupImageKey       string
-	PreviewImageAssetID string
-	PopupImageAssetID   string
+	PreviewImageAssetID uuid.UUID
+	PopupImageAssetID   uuid.UUID
 	CanvasJson          string
-	// 點擊行為（設計書 25）：popup、url、product、post；沒有預設值
+	// 點擊行為（設計書 25）：POPUP、URL、PRODUCT、POST；沒有預設值
 	ActionType string
-	// 點擊行為的值：url 的網址、product 與 post 的 ID；popup 是空字串
+	// 點擊行為的值：URL 的網址、PRODUCT 與 POST 的 ID；POPUP 是空字串
 	ActionTarget string
 	DisplayOrder int32
 	IsActive     bool
@@ -43,20 +43,4 @@ type ContentBanner struct {
 	Version   int64
 	CreatedAt time.Time
 	UpdatedAt time.Time
-}
-
-type ContentMediaRefSync struct {
-	RefType   string
-	RefID     string
-	Seq       int64
-	SyncedSeq int64
-	UpdatedAt time.Time
-}
-
-type ContentRetiredAsset struct {
-	RefType    string
-	RefID      string
-	AssetID    string
-	RetiredAt  time.Time
-	UnlinkedAt *time.Time
 }

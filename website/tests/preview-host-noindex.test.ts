@@ -6,20 +6,11 @@ import { __setFlavorForTest } from "../lib/config/flavor";
 import { isCanonicalHost } from "../lib/seo/canonical-host";
 import { compiledMatcher } from "./helpers/middleware-matcher";
 
-// The prod flavor requires the browser API base on the web origin; a relative base is.
 process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
-
-/** 登入與否只看 session cookie 在不在（middleware.ts）。 */
 
 const PROD_ORIGIN = "https://example.com";
 const PREVIEW_HOST = "hawkr-git-main-example.vercel.app";
 
-/**
- * Put the process into the ONE configuration this feature exists for: a
- * launched production build (`seoIndexable = true`), where `next.config.ts`'s
- * blanket `X-Robots-Tag` is absent and middleware is the only thing that can
- * tell the preview host from the real one.
- */
 function applyLaunchedProdEnv() {
 	__setFlavorForTest("prod");
 	__setEnvForTest(null);
@@ -53,7 +44,6 @@ test("preview and look-alike hosts are not canonical", () => {
 	for (const host of [
 		PREVIEW_HOST,
 		"hawkr-abc123-example.vercel.app",
-		// Suffix/prefix look-alikes: a substring match would wrongly admit these.
 		"evil-example.com",
 		"example.com.attacker.example",
 		"web-dev.example.com",
@@ -65,8 +55,6 @@ test("preview and look-alike hosts are not canonical", () => {
 			`${host || "<empty>"} must not be treated as canonical`,
 		);
 	}
-	// A request with no Host header at all is an unidentifiable client, not a
-	// licence to index.
 	assert.equal(isCanonicalHost(null, PROD_ORIGIN), false);
 });
 
@@ -83,24 +71,20 @@ test("any *.vercel.app host is non-canonical, even when it is the configured web
 			`${host} must not be indexable`,
 		);
 	}
-	// The rule is a suffix match on a label boundary, not a substring match.
 	assert.equal(
 		isCanonicalHost("vercel.app.example.com", "https://vercel.app.example.com"),
 		true,
 	);
 });
 
-/**
- * The header is what search engines actually obey, so assert on a real
- * middleware invocation rather than on the predicate alone — and assert BOTH
- * directions. The negative case is the load-bearing one: a bug that de-indexed
- * `example.com` would remove the whole site from Google, which is far worse
- * than the leak this change closes.
- */
 async function xRobotsTagFor(host: string): Promise<string | null> {
 	applyLaunchedProdEnv();
 	try {
 		const { siteMiddleware } = await import("../middleware");
+		const { __resetStorefrontGuardMemoForTest } = await import(
+			"../lib/seller/storefront-guard"
+		);
+		__resetStorefrontGuardMemoForTest();
 		const response = await siteMiddleware(
 			new NextRequest(`https://${host}/`, { headers: { host } }),
 		);
@@ -119,11 +103,6 @@ test("a launched prod build leaves the canonical host indexable", async () => {
 	assert.equal(await xRobotsTagFor("www.example.com"), null);
 });
 
-/**
- * The matcher is half the fix: the header can only be added to requests
- * middleware actually sees. Before #355 it saw six prefixes, so the home page —
- * the page most likely to be indexed — was never reachable by this code.
- */
 function matcherRegex(): RegExp {
 	return compiledMatcher();
 }
@@ -140,7 +119,6 @@ test("middleware covers every page route, including the ones it never saw before
 		"/account/orders",
 		"/checkout/confirm",
 		"/seller-center/dashboard",
-		"/seller-product-import-preview/1",
 	]) {
 		assert.ok(regex.test(pathname), `${pathname} 應納入 middleware`);
 	}
@@ -149,7 +127,7 @@ test("middleware covers every page route, including the ones it never saw before
 test("middleware stays off the asset layer and the API proxy", () => {
 	const regex = matcherRegex();
 	for (const pathname of [
-		"/api/v1/public/products",
+		"/api/v1/public/caches/flush",
 		"/api/csp-report",
 		"/adm/api/orders/1",
 		"/_next/static/chunks/main.js",
@@ -157,7 +135,6 @@ test("middleware stays off the asset layer and the API proxy", () => {
 		"/_next/data/x/y.json",
 		"/brand/logo-mark.svg",
 		"/placeholders/a/b.png",
-		"/templates/jobs.csv",
 		"/robots.txt",
 		"/sitemap.xml",
 		"/icon.svg",
@@ -168,8 +145,6 @@ test("middleware stays off the asset layer and the API proxy", () => {
 });
 
 test("a path that only looks like an asset is judged like any other unknown path", () => {
-	// Nothing serves these, so left to the router they would reach the dynamic [locale] route:
-	// a 404 that ISR stores per URL, and for a guarded [param] route no login guard at all.
 	const regex = matcherRegex();
 	for (const pathname of [
 		"/favicon.ico",
@@ -188,42 +163,30 @@ test("a path that only looks like an asset is judged like any other unknown path
 	}
 });
 
-/**
- * The matcher went from six literal prefixes to a site-wide pattern, so the
- * redirects that lived behind those prefixes have to be shown still working —
- * and shown working THROUGH the new wrapper, since every response now passes
- * through it on its way out.
- *
- * The storefront 308 is the one that cannot be exercised against dev today:
- * every seller there has `store_code == store_id`, so the backend never asks
- * for a redirect. Stubbing the lookup at the network boundary is what makes the
- * branch reachable at all.
- */
 async function middlewareFor(
 	pathname: string,
 	host: string,
-	storeCode: string | null,
+	storeExists: boolean,
 ) {
 	applyLaunchedProdEnv();
 	const realFetch = globalThis.fetch;
 	globalThis.fetch = (async (input: RequestInfo | URL) => {
 		const url = String(input instanceof Request ? input.url : input);
-		if (!url.includes("/sellers/")) return realFetch(input as RequestInfo);
-		return new Response(
-			JSON.stringify({
-				code: 0,
-				message: "success",
-				data: { storeCode },
-			}),
-			{ status: 200, headers: { "content-type": "application/json" } },
-		);
+		if (!url.includes("SellerPublicService/GetStore")) {
+			return realFetch(input as RequestInfo);
+		}
+		return storeExists
+			? new Response(
+					JSON.stringify({ store: { id: "9", storeCode: "2600000001" } }),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				)
+			: new Response(JSON.stringify({ code: "not_found", message: "x" }), {
+					status: 404,
+					headers: { "content-type": "application/json" },
+				});
 	}) as typeof fetch;
 	try {
 		const { siteMiddleware } = await import("../middleware");
-		const { __resetSellerStoreCodeMemoForTest } = await import(
-			"../lib/seller/canonical-redirect"
-		);
-		__resetSellerStoreCodeMemoForTest();
 		return await siteMiddleware(
 			new NextRequest(`https://${host}${pathname}`, { headers: { host } }),
 		);
@@ -233,17 +196,13 @@ async function middlewareFor(
 	}
 }
 
-test("the storefront canonical 308 still fires, and carries the host verdict", async () => {
+test("the storefront 404 still fires, and carries the host verdict", async () => {
 	const response = await middlewareFor(
-		"/sellers/2685914682/reviews",
-		PREVIEW_HOST,
-		"2600000001",
-	);
-	assert.equal(response.status, 308);
-	assert.equal(
-		new URL(response.headers.get("location") as string).pathname,
 		"/sellers/2600000001/reviews",
+		PREVIEW_HOST,
+		false,
 	);
+	assert.equal(response.status, 404);
 	assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
 });
 
@@ -260,7 +219,6 @@ test("the login bounce still fires for a guarded path on the canonical host", as
 		assert.equal(location.pathname, "/login");
 		assert.equal(location.searchParams.get("role"), "buyer");
 		assert.equal(location.searchParams.get("redirect"), "/account/orders");
-		// Canonical host — the redirect must NOT be de-indexed.
 		assert.equal(response.headers.get("x-robots-tag"), null);
 	} finally {
 		reset();

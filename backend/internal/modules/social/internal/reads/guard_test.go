@@ -17,10 +17,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/querycheck"
 )
 
-// viewers 是每支 query 都要檢查的觀看者：匿名與登入的買家（封鎖加入後語句文字會不同）。
 var viewers = []visibility.Viewer{visibility.Anonymous, {BuyerID: 42}}
 
-// 單體規則 2：渲染出來的 SQL 只能參照 social 自己的表，函式只能是 social 的、內建的，或依賴表允許的 <擁有者>.pub_*。
 func TestRenderedQueriesStayInsideTheModuleBoundary(t *testing.T) {
 	owners := pubOwners(t)
 	for _, e := range reads.Registry() {
@@ -37,7 +35,6 @@ func TestRenderedQueriesStayInsideTheModuleBoundary(t *testing.T) {
 	}
 }
 
-// pubOwners 是 social 可以呼叫 pub_* 的擁有者：pubsql 目錄下每個生成檔一個（cmd/jetgen 只為 internal/arch 的依賴表允許的擁有者生成）。
 func pubOwners(t *testing.T) []string {
 	t.Helper()
 	files, err := filepath.Glob("../pubsql/*.go")
@@ -51,7 +48,6 @@ func pubOwners(t *testing.T) []string {
 	return out
 }
 
-// 規則裡的固定代碼是 SQL 常數，不是 bind 參數：`$1` 無法證明 partial index 的述詞，generic plan 會退成 Seq Scan（59 ms 對 0.7 ms）。
 func TestRuleCodesAreInlineConstants(t *testing.T) {
 	codes := []string{"PUBLISHED", "DRAFT", "UNPUBLISHED", "BUYER", "STORE", "VISIBLE", "DELETED", "HIDDEN"}
 	for _, e := range reads.Registry() {
@@ -64,7 +60,6 @@ func TestRuleCodesAreInlineConstants(t *testing.T) {
 			}
 		}
 	}
-	// 公開貼文的 query 一定含 'PUBLISHED' 常數（partial index posts_feed 的述詞）。
 	for _, name := range []string{"ListFeedPosts", "ListStorePublicPosts", "ListHashtagPosts", "GetPublicPost", "TopPosts", "TrendingHashtags"} {
 		e := entry(t, name)
 		q, _ := e.Build(visibility.Anonymous).Sql()
@@ -85,8 +80,6 @@ func entry(t *testing.T, name string) reads.Entry {
 	return reads.Entry{}
 }
 
-// keyset 的游標條件只能是單一列比較（generic plan 下是 Index Cond）；`NOT has_cursor OR (…)` 這種布林開關是 Filter，成本隨游標深度成正比
-// （step-1a-perf/README.md）。第一頁由 Go 給方向的極值游標。
 func TestKeysetQueriesCompareOneRowAndHaveNoBooleanSwitch(t *testing.T) {
 	rowCmp := regexp.MustCompile(`ROW\([\w.]+, [\w.]+\) [<>] ROW\(\$\d+::timestamp with time zone, \$\d+::uuid\)`)
 	sw := regexp.MustCompile(`(?i)has_cursor|\$\d+::boolean\s+OR\b|\bOR\s+\$\d+::boolean`)
@@ -111,7 +104,6 @@ func TestKeysetQueriesCompareOneRowAndHaveNoBooleanSwitch(t *testing.T) {
 	}
 }
 
-// parseDir 解析目錄裡的非測試 Go 檔。
 func parseDir(t *testing.T, dir string) map[string]*ast.File {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -136,8 +128,6 @@ func parseDir(t *testing.T, dir string) map[string]*ast.File {
 	return out
 }
 
-// social/internal 底下，原始 SQL 的逃生口（jet 的 CustomExpression、Token、Raw*、NewTable）只能出現在 pubsql 的生成檔；
-// jet 自己的生成檔與 store（sqlc）不算。其他地方要寫 SQL 就走 sqlc，要用 pub_* 就改 db/pub.sql 與 make jet。
 func TestRawSQLEscapesOnlyAppearInGeneratedPubWrappers(t *testing.T) {
 	escapes := []string{"CustomExpression", "Token", "NewTable", "Raw", "RawBool", "RawInt", "RawFloat", "RawString", "RawTime", "RawTimez",
 		"RawTimestamp", "RawTimestampz", "RawDate", "RawBytea", "RawStatement", "RawArgs"}
@@ -156,7 +146,6 @@ func TestRawSQLEscapesOnlyAppearInGeneratedPubWrappers(t *testing.T) {
 	}
 }
 
-// 公開表（posts、comments、forum_entries）只經 visibility 的入口取得：其他套件引用 jet 的 table.Posts 等於繞過規則。
 func TestPublicTablesAreOnlyReachedThroughVisibility(t *testing.T) {
 	guarded := []string{"Posts", "Comments", "ForumEntries"}
 	skip := []string{"visibility", "jet"}
@@ -194,7 +183,6 @@ func TestPublicTablesAreOnlyReachedThroughVisibility(t *testing.T) {
 	}
 }
 
-// reads 裡每個回傳 jet 語句的匯出函式都要登記（守門測試逐支檢查登記的 query；沒登記就沒有邊界、形狀與 golden 的保護）。
 func TestEveryQueryIsRegistered(t *testing.T) {
 	registered := map[string]bool{}
 	for _, e := range reads.Registry() {

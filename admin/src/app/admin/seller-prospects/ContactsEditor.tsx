@@ -15,10 +15,6 @@ import {
 	setPrimaryContact,
 } from "@/lib/seller-prospects";
 
-/**
- * 聯絡方式的編輯器：每列一個類型與值，同一種類型有多個時選一個主要的（規則在 `@/lib/seller-prospects`，
- * 這裡只接事件）。
- */
 export default function ContactsEditor({
 	idPrefix,
 	rows,

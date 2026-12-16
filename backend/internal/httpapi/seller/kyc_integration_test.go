@@ -14,7 +14,6 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
-	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
@@ -31,8 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// 測試用的身分證號（格式與檢查碼都正確，不是真實的人）。
-const testID = "A123456789"
+const testTaxID = "33330333"
 
 type fakeRegistry struct {
 	reg   gcis.Registration
@@ -46,20 +44,25 @@ func (r *fakeRegistry) Lookup(context.Context, string) (gcis.Registration, bool,
 	return r.reg, r.found, r.err
 }
 
-var draftPaths = []string{
-	"individual.id_card_no", "real_name", "birth_date", "english_name", "bank_name", "bank_code", "bank_account",
-	"product_type", "id_card_front", "id_card_back", "bank_book",
-}
+var draftPaths = []string{"individual", "product_type", "website_url"}
 
-// completeDraft 是一份完整、合法的個人賣家草稿請求。
-func completeDraft(idNo string) *pb.SaveKYCDraftRequest {
+func completeDraft() *pb.SaveKYCDraftRequest {
 	return &pb.SaveKYCDraftRequest{
 		Application: &pb.KYCApplication{
-			Subject:  &pb.KYCApplication_Individual{Individual: &pb.IndividualKYC{IdCardNo: idNo}},
-			RealName: "王小明", BirthDate: &date.Date{Year: 1990, Month: 5, Day: 6}, EnglishName: "Wang Farm", BankName: "臺灣銀行", BankCode: "004", BankAccount: "012345678901", ProductType: "蔬果",
-			IdCardFront: &pb.KYCDocument{StagedToken: "front"}, IdCardBack: &pb.KYCDocument{StagedToken: "back"}, BankBook: &pb.KYCDocument{StagedToken: "book"},
+			Subject:     &pb.KYCApplication_Individual{Individual: &pb.IndividualKYC{}},
+			ProductType: "蔬果", WebsiteUrl: "https://farm.example.com",
 		},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: draftPaths},
+	}
+}
+
+func companyDraftRequest(taxID string) *pb.SaveKYCDraftRequest {
+	return &pb.SaveKYCDraftRequest{
+		Application: &pb.KYCApplication{
+			Subject:     &pb.KYCApplication_Business{Business: &pb.BusinessKYC{CompanyName: "範例小農有限公司", TaxId: taxID}},
+			ProductType: "蔬果",
+		},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"business.company_name", "business.tax_id", "product_type"}},
 	}
 }
 
@@ -72,7 +75,6 @@ func saveDraft(t *testing.T, c sellerconnect.SellerAppServiceClient, req *pb.Sav
 	return resp.Msg.GetApplication()
 }
 
-// detailTypes 回傳錯誤帶的 details 型別名稱。
 func detailTypes(t *testing.T, err error) []string {
 	t.Helper()
 	var ce *connect.Error
@@ -104,8 +106,6 @@ func hasRetryInfo(t *testing.T, err error) bool {
 	return false
 }
 
-// 草稿、送出與取消：沒有申請時 GetMyKYC 是 not_found；建立（不帶 etag）與修改（帶 etag，mask 選到的欄位）；身分證號與
-// 銀行帳號只有遮蔽後的值；證件只有位置；過期的 etag 是 VERSION_CONFLICT；取消之後又回到沒有申請。
 func TestKYCDraftSubmitAndCancel(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -114,10 +114,9 @@ func TestKYCDraftSubmitAndCancel(t *testing.T) {
 	_, err := f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{}))
 	wantCode(t, err, connect.CodeNotFound, "")
 
-	created := saveDraft(t, f.app, completeDraft(testID))
-	if created.GetId() == "" || created.GetStatus() != pb.KYCStatus_KYC_STATUS_DRAFT || created.GetEtag() == "" || created.GetIndividual().GetIdCardNoMasked() != "A1******89" ||
-		created.GetBankAccountMasked() != "********8901" || created.GetIndividual().GetIdCardNo() != "" || created.GetBankAccount() != "" || created.GetBirthDate().GetYear() != 1990 ||
-		created.GetIdCardFront().GetAssetId() != "asset-front" || created.GetBankBook().GetDownloadUri() != "/api/v1/app/media/secure_download/asset-book" || created.GetFlow().GetStatus() != pb.KYCFlowStatus_KYC_FLOW_STATUS_DRAFT {
+	created := saveDraft(t, f.app, completeDraft())
+	if created.GetId() == "" || created.GetStatus() != pb.KYCStatus_KYC_STATUS_DRAFT || created.GetEtag() == "" || created.GetIndividual() == nil ||
+		created.GetProductType() != "蔬果" || created.GetWebsiteUrl() != "https://farm.example.com" {
 		t.Fatalf("created=%v", created)
 	}
 	got, err := f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{}))
@@ -125,43 +124,41 @@ func TestKYCDraftSubmitAndCancel(t *testing.T) {
 		t.Fatalf("got=%v err=%v", got, err)
 	}
 
-	// 沒有帶 etag 又已經有申請：already_exists（VERSION_CONFLICT），不是再建一份；帶過期的 etag 才是 aborted。
-	_, err = f.app.SaveKYCDraft(ctx, connect.NewRequest(completeDraft(testID)))
+	_, err = f.app.SaveKYCDraft(ctx, connect.NewRequest(completeDraft()))
 	wantCode(t, err, connect.CodeAlreadyExists, "VERSION_CONFLICT")
 
-	// 只改 mask 選到的欄位；沒選到的（銀行、證號）不動，清掉的欄位（english_name）回到空。
 	updated := saveDraft(t, f.app, &pb.SaveKYCDraftRequest{
-		Application: &pb.KYCApplication{Etag: created.GetEtag(), RealName: "王大明", ProductType: "不在 mask"},
-		UpdateMask:  &fieldmaskpb.FieldMask{Paths: []string{"real_name", "english_name"}},
+		Application: &pb.KYCApplication{Etag: created.GetEtag(), ProductType: "水果", WebsiteUrl: "https://不在-mask.example.com"},
+		UpdateMask:  &fieldmaskpb.FieldMask{Paths: []string{"product_type"}},
 	})
-	if updated.GetRealName() != "王大明" || updated.GetEnglishName() != "" || updated.GetProductType() != "蔬果" || updated.GetIndividual().GetIdCardNoMasked() != "A1******89" ||
-		updated.GetEtag() == created.GetEtag() {
+	if updated.GetProductType() != "水果" || updated.GetWebsiteUrl() != "https://farm.example.com" || updated.GetEtag() == created.GetEtag() {
 		t.Fatalf("updated=%v", updated)
 	}
+	cleared := saveDraft(t, f.app, &pb.SaveKYCDraftRequest{
+		Application: &pb.KYCApplication{Etag: updated.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"website_url"}},
+	})
+	if cleared.GetWebsiteUrl() != "" || cleared.GetProductType() != "水果" {
+		t.Fatalf("cleared=%v", cleared)
+	}
 	_, err = f.app.SaveKYCDraft(ctx, connect.NewRequest(&pb.SaveKYCDraftRequest{
-		Application: &pb.KYCApplication{Etag: created.GetEtag(), RealName: "過期的"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"real_name"}},
+		Application: &pb.KYCApplication{Etag: created.GetEtag(), ProductType: "過期的"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"product_type"}},
 	}))
 	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
 
-	// 日期不合法：整筆不寫入，錯誤指向請求的欄位。
 	_, err = f.app.SaveKYCDraft(ctx, connect.NewRequest(&pb.SaveKYCDraftRequest{
-		Application: &pb.KYCApplication{Etag: updated.GetEtag(), BirthDate: &date.Date{Year: 2999, Month: 1, Day: 1}, RealName: "不該寫入"},
-		UpdateMask:  &fieldmaskpb.FieldMask{Paths: []string{"birth_date", "real_name"}},
+		Application: &pb.KYCApplication{Etag: cleared.GetEtag(), WebsiteUrl: "ftp://x", ProductType: "不該寫入"},
+		UpdateMask:  &fieldmaskpb.FieldMask{Paths: []string{"website_url", "product_type"}},
 	}))
-	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "application.birth_date" {
+	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "application.website_url" {
 		t.Fatalf("field=%q", field)
 	}
-	if got, _ := f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{})); got.Msg.GetApplication().GetRealName() != "王大明" {
+	if got, _ := f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{})); got.Msg.GetApplication().GetProductType() != "水果" {
 		t.Fatalf("不合法的請求留下了部分寫入：%v", got)
 	}
 
-	// 補回清掉的英文名稱（送出要求必填欄位齊全）。
-	restored := saveDraft(t, f.app, &pb.SaveKYCDraftRequest{
-		Application: &pb.KYCApplication{Etag: updated.GetEtag(), EnglishName: "Wang Farm"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"english_name"}},
-	})
+	restored := cleared
 	submitted, err := f.app.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: restored.GetEtag(), AcceptedAgreements: kycAgreementsPB()}))
-	if err != nil || submitted.Msg.GetApplication().GetStatus() != pb.KYCStatus_KYC_STATUS_SUBMITTED || submitted.Msg.GetApplication().GetSubmitTime() == nil ||
-		submitted.Msg.GetApplication().GetFlow().GetStatus() != pb.KYCFlowStatus_KYC_FLOW_STATUS_SUBMITTED {
+	if err != nil || submitted.Msg.GetApplication().GetStatus() != pb.KYCStatus_KYC_STATUS_SUBMITTED || submitted.Msg.GetApplication().GetSubmitTime() == nil {
 		t.Fatalf("submitted=%v err=%v", submitted, err)
 	}
 	_, err = f.app.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{}))
@@ -173,35 +170,28 @@ func TestKYCDraftSubmitAndCancel(t *testing.T) {
 	if err != nil || cancelled.Msg.GetApplication().GetStatus() != pb.KYCStatus_KYC_STATUS_CANCELLED {
 		t.Fatalf("cancelled=%v err=%v", cancelled, err)
 	}
-	// 取消的回應與重讀一致：重讀是「沒有申請」（not_found，client 當成 NOT_STARTED、可以開始＝能重送、沒有原因、沒有 PayUni 狀態）。
-	if flow := cancelled.Msg.GetApplication().GetFlow(); flow.GetStatus() != pb.KYCFlowStatus_KYC_FLOW_STATUS_NOT_STARTED || !flow.GetCanResubmit() ||
-		flow.GetIdentityLocked() || len(flow.GetResubmitUnavailabilities()) != 0 || flow.GetPayuni() != nil {
-		t.Fatalf("取消的回應與「沒有申請」的重讀不一致：%v", flow)
-	}
 	_, err = f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{}))
 	wantCode(t, err, connect.CodeNotFound, "")
 }
 
-// 沒有店家的帳號、停權的店家：KYC 的方法依宣告的能力被擋下。
-func TestKYCAndPayUniFollowTheDeclaredCapabilities(t *testing.T) {
+func TestKYCFollowsTheDeclaredCapabilities(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	_, err := f.other.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{}))
 	wantCode(t, err, connect.CodeNotFound, "")
-	_, err = f.other.SaveKYCDraft(ctx, connect.NewRequest(completeDraft(testID)))
+	_, err = f.other.SaveKYCDraft(ctx, connect.NewRequest(completeDraft()))
 	wantCode(t, err, connect.CodeNotFound, "")
 	_, err = f.other.LookupBusinessRegistration(ctx, connect.NewRequest(&pb.LookupBusinessRegistrationRequest{TaxId: "33330333"}))
 	wantCode(t, err, connect.CodeNotFound, "")
 
 	f.applyComplete(t, f.app)
-	draft := saveDraft(t, f.app, completeDraft(testID))
+	draft := saveDraft(t, f.app, completeDraft())
 	f.suspendStore(t, f.storeID(t))
-	// 停權：讀自己的申請仍可以，寫入與統編查詢不行。
 	if _, err := f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{})); err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.app.SaveKYCDraft(ctx, connect.NewRequest(&pb.SaveKYCDraftRequest{Application: &pb.KYCApplication{Etag: draft.GetEtag(), RealName: "x"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"real_name"}}}))
+	_, err = f.app.SaveKYCDraft(ctx, connect.NewRequest(&pb.SaveKYCDraftRequest{Application: &pb.KYCApplication{Etag: draft.GetEtag(), ProductType: "x"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"product_type"}}}))
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
 	_, err = f.app.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: draft.GetEtag(), AcceptedAgreements: kycAgreementsPB()}))
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
@@ -211,13 +201,12 @@ func TestKYCAndPayUniFollowTheDeclaredCapabilities(t *testing.T) {
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
 }
 
-// 身分比對沒有通過（別的帳號有生效中處分的身分）時回固定的文案：沒有欄位、原因或帳號的細節，details 只有給使用者看的文字。
 func TestSubmitKYCIdentityConflictIsGeneric(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	f.applyComplete(t, f.other)
-	theirs := saveDraft(t, f.other, completeDraft(testID))
+	theirs := saveDraft(t, f.other, companyDraftRequest(testTaxID))
 	if _, err := f.other.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: theirs.GetEtag(), AcceptedAgreements: kycAgreementsPB()})); err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +217,7 @@ func TestSubmitKYCIdentityConflictIsGeneric(t *testing.T) {
 	f.suspendStore(t, theirStore.StoreID)
 
 	f.applyComplete(t, f.app)
-	mine := saveDraft(t, f.app, completeDraft(testID))
+	mine := saveDraft(t, f.app, companyDraftRequest(testTaxID))
 	_, err = f.app.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: mine.GetEtag(), AcceptedAgreements: kycAgreementsPB()}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "")
 	var ce *connect.Error
@@ -241,7 +230,7 @@ func TestSubmitKYCIdentityConflictIsGeneric(t *testing.T) {
 	if ce.Message() != "failed_precondition: 無法通過認證，請聯絡客服" && ce.Message() != "無法通過認證，請聯絡客服" {
 		t.Fatalf("message=%q", ce.Message())
 	}
-	for _, leak := range []string{testID, "身分證", "統編", "停權", strconv.FormatInt(f.otherID, 10)} {
+	for _, leak := range []string{testTaxID, "身分證", "統編", "停權", strconv.FormatInt(f.otherID, 10)} {
 		if strings.Contains(ce.Error(), leak) {
 			t.Fatalf("錯誤洩漏了 %q：%v", leak, ce)
 		}
@@ -251,21 +240,17 @@ func TestSubmitKYCIdentityConflictIsGeneric(t *testing.T) {
 	}
 }
 
-// SubmitKYC 每個帳號每小時最多 5 次（在入口，不論結果）：第 6 次是 resource_exhausted 帶 RetryInfo，handler 與模組不被呼叫；
-// 別的帳號有自己的額度。
-// 同意的文件不對時，錯誤到 client 手上的樣子：版本落後是 failed_precondition 加 reason AGREEMENT_OUTDATED；種類不對是
-// invalid_argument，欄位指向 accepted_agreements。兩者都不送出，之後帶對的同意照樣能送出同一份草稿。
 func TestSubmitKYCAgreementErrorsReachTheClient(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	f.applyComplete(t, f.app)
-	draft := saveDraft(t, f.app, completeDraft(testID))
+	draft := saveDraft(t, f.app, completeDraft())
 	outdated := kycAgreementsPB()
-	outdated[1].Version = "2026-01-01"
+	outdated[0].Version = "2026-01-01"
 	_, err := f.app.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: draft.GetEtag(), AcceptedAgreements: outdated}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "AGREEMENT_OUTDATED")
-	for name, in := range map[string][]*pb.AgreementAcceptance{"沒有": nil, "缺一種": kycAgreementsPB()[:1], "開店的種類": pbAcceptances(seller.CurrentApplyAcceptances())} {
+	for name, in := range map[string][]*pb.AgreementAcceptance{"沒有": nil, "開店的種類": pbAcceptances(seller.CurrentApplyAcceptances())} {
 		_, err = f.app.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: draft.GetEtag(), AcceptedAgreements: in}))
 		if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "accepted_agreements" {
 			t.Fatalf("%s：field=%q", name, field)
@@ -282,8 +267,7 @@ func TestSubmitKYCIsRateLimitedPerAccount(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	f.applyComplete(t, f.app)
-	draft := saveDraft(t, f.app, completeDraft(testID))
-	// 過期的 etag：每次都是版本衝突，仍然計一次。
+	draft := saveDraft(t, f.app, completeDraft())
 	stale := &pb.SubmitKYCRequest{Etag: "99", AcceptedAgreements: kycAgreementsPB()}
 	for i := range 5 {
 		_, err := f.app.SubmitKYC(ctx, connect.NewRequest(stale))
@@ -300,15 +284,13 @@ func TestSubmitKYCIsRateLimitedPerAccount(t *testing.T) {
 	if got, _ := f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{})); got.Msg.GetApplication().GetStatus() != pb.KYCStatus_KYC_STATUS_DRAFT {
 		t.Fatalf("超過額度的請求不該到達模組：%v", got)
 	}
-	// 別的帳號不受影響。
 	f.applyComplete(t, f.other)
-	theirs := saveDraft(t, f.other, completeDraft("F131104093"))
+	theirs := saveDraft(t, f.other, completeDraft())
 	if _, err := f.other.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: theirs.GetEtag(), AcceptedAgreements: kycAgreementsPB()})); err != nil {
 		t.Fatalf("別的帳號被限流：%v", err)
 	}
 }
 
-// 統編查詢：查無是沒有 registration 的回應，不可用是 unavailable；每個帳號每分鐘最多 10 次。
 func TestLookupBusinessRegistration(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -338,7 +320,6 @@ func TestLookupBusinessRegistration(t *testing.T) {
 	wantCode(t, err, connect.CodeUnavailable, "")
 	f.registry.err = nil
 	callsBefore := f.registry.calls
-	// 格式錯與檢查碼錯都不打外部（但在入口計了額度）。
 	for _, bad := range []string{"abc", "12345678"} {
 		_, err = f.app.LookupBusinessRegistration(ctx, connect.NewRequest(&pb.LookupBusinessRegistrationRequest{TaxId: bad}))
 		if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "tax_id" {
@@ -348,7 +329,6 @@ func TestLookupBusinessRegistration(t *testing.T) {
 	if f.registry.calls != callsBefore {
 		t.Fatalf("格式或檢查碼不合的統編查了資料來源：%d 次", f.registry.calls-callsBefore)
 	}
-	// 到目前為止 5 次（含兩次格式與檢查碼錯誤，它們在入口就計了）；再 5 次用完 10 次的額度。
 	for range 5 {
 		if _, err := lookup(); err != nil {
 			t.Fatal(err)
@@ -361,20 +341,15 @@ func TestLookupBusinessRegistration(t *testing.T) {
 	}
 }
 
-// PayUni：核准之前 GetMyKYC 的流程沒有 payuni；核准後讀得到賣家看到的狀態與要處理的事（KYCFlow.payuni）；送給 PayUni 的聯絡資料是店家的
-// 欄位，以 UpdateMyStore 修改（過期的 etag 是 VERSION_CONFLICT，改了就登記同步），停權時仍可以讀、不能改。
-func TestMyPayUniReadAndStoreContactUpdate(t *testing.T) {
+func TestApprovedKYCCannotBeResubmittedAndStoreContactUpdate(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	f.applyComplete(t, f.app)
-	draft := saveDraft(t, f.app, completeDraft(testID))
+	draft := saveDraft(t, f.app, completeDraft())
 	submitted, err := f.app.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: draft.GetEtag(), AcceptedAgreements: kycAgreementsPB()}))
 	if err != nil {
 		t.Fatal(err)
-	}
-	if submitted.Msg.GetApplication().GetFlow().GetPayuni() != nil {
-		t.Fatalf("送審中不該有 PayUni 狀態：%v", submitted.Msg.GetApplication().GetFlow())
 	}
 	version, err := strconv.ParseInt(submitted.Msg.GetApplication().GetEtag(), 10, 64)
 	if err != nil {
@@ -390,37 +365,19 @@ func TestMyPayUniReadAndStoreContactUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fl := got.Msg.GetApplication().GetFlow(); fl.GetPayuni().GetState() != pb.PayUniState_PAY_UNI_STATE_REVIEWING || fl.GetPayuni().GetExplanation().GetMessage() == "" ||
-		fl.GetCanResubmit() || len(fl.GetResubmitUnavailabilities()) != 1 ||
-		fl.GetResubmitUnavailabilities()[0].GetReason() != pb.KYCResubmitUnavailableReason_KYC_RESUBMIT_UNAVAILABLE_REASON_PAYUNI_REVIEWING {
-		t.Fatalf("核准之後 job 還沒有執行：flow=%v", fl)
+	if got.Msg.GetApplication().GetStatus() != pb.KYCStatus_KYC_STATUS_APPROVED {
+		t.Fatalf("status=%v", got.Msg.GetApplication().GetStatus())
 	}
-	// 測試沒有設定 PayUni：背景程序（這裡直接呼叫它的內容）把綁定記為失敗，問題是 PAYUNI_NOT_CONFIGURED（聯絡客服）。
-	if _, err := f.module.SyncPayUni(ctx, f.storeID(t), true); err != nil {
-		t.Fatal(err)
-	}
-	got, err = f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	flow := got.Msg.GetApplication().GetFlow()
-	// 有註冊之後，PayUni 必填的店家欄位不能清掉：欄位違規指向 store.contact_name。
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
-		Store: &pb.Store{Etag: f.get(t).GetStore().GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"contact_name"}},
+	approvedEtag := got.Msg.GetApplication().GetEtag()
+	_, err = f.app.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: approvedEtag, AcceptedAgreements: kycAgreementsPB()}))
+	wantCode(t, err, connect.CodeFailedPrecondition, "")
+	_, err = f.app.SaveKYCDraft(ctx, connect.NewRequest(&pb.SaveKYCDraftRequest{
+		Application: &pb.KYCApplication{Etag: approvedEtag, ProductType: "水果"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"product_type"}},
 	}))
-	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "store.contact_name" {
-		t.Fatalf("清掉必填欄位：field=%q err=%v", field, err)
-	}
-	if flow.GetStatus() != pb.KYCFlowStatus_KYC_FLOW_STATUS_BIND_FAILED || flow.GetPayuni().GetState() != pb.PayUniState_PAY_UNI_STATE_CONTACT_SUPPORT ||
-		flow.GetPayuni().GetExplanation().GetLocale() != "zh-TW" || flow.GetPayuni().GetReason() != "" || len(flow.GetPayuni().GetFixFields()) != 0 ||
-		flow.GetCanResubmit() || len(flow.GetResubmitUnavailabilities()) != 1 ||
-		flow.GetResubmitUnavailabilities()[0].GetReason() != pb.KYCResubmitUnavailableReason_KYC_RESUBMIT_UNAVAILABLE_REASON_PAYUNI_CONTACT_SUPPORT {
-		t.Fatalf("flow=%v", flow)
-	}
-	// 不能重送時 SaveKYCDraft 與 SubmitKYC 回的 failed_precondition 是原因清單的第一句。
-	_, err = f.app.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: got.Msg.GetApplication().GetEtag(), AcceptedAgreements: kycAgreementsPB()}))
-	if wantCode(t, err, connect.CodeFailedPrecondition, ""); !strings.Contains(err.Error(), flow.GetResubmitUnavailabilities()[0].GetMessage().GetMessage()) {
-		t.Fatalf("submit err=%v", err)
+	wantCode(t, err, connect.CodeFailedPrecondition, "")
+	if again, err := f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{})); err != nil || again.Msg.GetApplication().GetStatus() != pb.KYCStatus_KYC_STATUS_APPROVED ||
+		again.Msg.GetApplication().GetEtag() != approvedEtag {
+		t.Fatalf("被擋下的寫入不該改動申請：%v err=%v", again, err)
 	}
 
 	store := f.get(t).GetStore()
@@ -442,7 +399,7 @@ func TestMyPayUniReadAndStoreContactUpdate(t *testing.T) {
 	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
 	for field, in := range map[string]*pb.Store{
 		"store.contact_mobile": {ContactMobile: "123"}, "store.support_email": {SupportEmail: "not-an-email"},
-		"store.contact_name": {ContactName: "這個聯絡人的名字實在是太長了所以超過二十個字的上限"},
+		"store.contact_name": {ContactName: strings.Repeat("字", 51)},
 	} {
 		in.Etag = after.GetEtag()
 		path := strings.TrimPrefix(field, "store.")
@@ -452,17 +409,32 @@ func TestMyPayUniReadAndStoreContactUpdate(t *testing.T) {
 		}
 	}
 
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+		Store: &pb.Store{Etag: after.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"support_email"}},
+	}))
+	if got := wantCode(t, err, connect.CodeInvalidArgument, ""); got != "store.support_email" {
+		t.Fatalf("清客服信箱：field=%q", got)
+	}
+	cleared, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+		Store: &pb.Store{Etag: after.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"contact_name", "contact_mobile"}},
+	}))
+	if err != nil {
+		t.Fatalf("已核准時清聯絡人姓名與手機：%v", err)
+	}
+	if c := cleared.Msg.GetStore(); c.GetContactName() != "" || c.GetContactMobile() != "" || c.GetSupportEmail() != "owner@example.com" {
+		t.Fatalf("cleared=%v", c)
+	}
+
 	f.suspendStore(t, f.storeID(t))
 	if _, err := f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{})); err != nil {
-		t.Fatalf("停權時讀 PayUni 狀態：%v", err)
+		t.Fatalf("停權時讀自己的申請：%v", err)
 	}
 	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
-		Store: &pb.Store{Etag: after.GetEtag(), ContactName: "停權中"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"contact_name"}},
+		Store: &pb.Store{Etag: cleared.Msg.GetStore().GetEtag(), ContactName: "停權中"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"contact_name"}},
 	}))
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
 }
 
-// suspendStore 以管理員的身分對店家建立沒有固定期間的 RISK 停權（模組的操作，Connect 的後台方法另有測試）。
 func (f *fixture) suspendStore(t *testing.T, storeID int64) seller.Measure {
 	t.Helper()
 	review := time.Now().Add(7 * 24 * time.Hour)
@@ -476,7 +448,6 @@ func (f *fixture) suspendStore(t *testing.T, storeID int64) seller.Measure {
 	return res.Measure
 }
 
-// createMeasure 以管理員的身分在呼叫者的店家上建立一個依據認定的措施：警告，或七天的停權（模組的操作）。
 func (f *fixture) createMeasure(t *testing.T, kind seller.MeasureKind) string {
 	t.Helper()
 	in := seller.CreateMeasureInput{
@@ -494,8 +465,6 @@ func (f *fixture) createMeasure(t *testing.T, kind seller.MeasureKind) string {
 	return res.Measure.ID.String()
 }
 
-// 所有店家都已關閉、沒有賣家角色的帳號仍然查得到自己的措施並提出申覆（申覆方法豁免賣家角色）；別的帳號讀不到它的措施，
-// 讀、申覆都是 not_found，與不存在的措施完全相同。
 func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -521,7 +490,6 @@ func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T)
 		t.Fatalf("got=%v err=%v", got, err)
 	}
 
-	// 別的帳號（沒有店家、不是賣家）：列表是空的，讀與申覆都與不存在的措施相同。
 	otherList, err := f.other.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{}))
 	if err != nil || len(otherList.Msg.GetMeasures()) != 0 {
 		t.Fatalf("別的帳號看到了措施：%v err=%v", otherList, err)
@@ -537,7 +505,6 @@ func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T)
 		t.Fatalf("別人的措施與不存在的措施回應不同：%v / %v", theirRead, missing)
 	}
 
-	// 單張佐證被 media 拒絕：BadRequest 的欄位帶那一張的索引（AIP-193），張數上限則指整個欄位。
 	_, err = f.app.SubmitAppeal(ctx, connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: id, Etag: got.Msg.GetMeasure().GetEtag(), Reason: "x", EvidenceStagedTokens: []string{"evidence", "expired-1"}}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
 	if fields := badRequestFields(t, err); !slices.Equal(fields, []string{"evidence_staged_tokens[1]"}) {
@@ -563,8 +530,6 @@ func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T)
 	}
 }
 
-// 停權中的賣家（認定的停權）：經營類的寫入被擋下，措施與申覆照樣可以；GetMyStore 的 suspended 為真，停權的內容讀
-// ListMyMeasures(state=ACTIVE)。
 func TestASuspendedSellerCanStillAppeal(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -592,9 +557,6 @@ func TestASuspendedSellerCanStillAppeal(t *testing.T) {
 	}
 }
 
-// 申覆與後台的撤銷、裁定都要帶讀到的 etag（ADR 2026-09-25-optimistic-concurrency-etag 2026-10-04 修訂）：沒帶是 invalid_argument，
-// 管理員在這之間修改了措施（UpdateMeasure）是 aborted 加 VERSION_CONFLICT；後台的指令生效後帶舊 etag 再送一次也是 aborted（不推斷
-// 重送）；賣家的 etag 只隨賣家看得到的版本改變，申覆生效後重送同一個 etag 是 failed_precondition（已申覆過）。
 func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -654,7 +616,7 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 		t.Fatal("申訴重送不能寫入")
 	}
 
-	gov := httpsellerpkg.NewGovernance(f.module, rpc.Images{})
+	gov := httpsellerpkg.NewTestGovernance(t, f.module)
 	admin := rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
 	decide := func(etag string) (*connect.Response[adminpb.DecideAppealResponse], error) {
 		return gov.DecideAppeal(admin, connect.NewRequest(&adminpb.DecideAppealRequest{
@@ -663,7 +625,6 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	}
 	_, err = decide("")
 	wantKind(t, err, apperr.KindInvalidInput)
-	// 提出申覆起措施凍結，申覆之後唯一還能讓 etag 前進的修改是縮短結束時間（停權七天，縮成一天）。
 	stored, err := f.module.Measure(ctx, measureID)
 	if err != nil {
 		t.Fatal(err)
@@ -707,7 +668,6 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	}
 }
 
-// badRequestFields 回傳錯誤的 BadRequest 違規的欄位路徑。
 func badRequestFields(t *testing.T, err error) []string {
 	t.Helper()
 	var ce *connect.Error
@@ -730,7 +690,6 @@ func badRequestFields(t *testing.T, err error) []string {
 	return out
 }
 
-// 送出時缺少的每一項都對應到 KYCApplication 的欄位（BadRequest 的違規），client 才知道缺什麼；個人與企業賣家缺的項目不同。
 func TestSubmitKYCReportsEveryMissingItemAsAFieldViolation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -741,45 +700,24 @@ func TestSubmitKYCReportsEveryMissingItemAsAFieldViolation(t *testing.T) {
 		UpdateMask:  &fieldmaskpb.FieldMask{Paths: []string{"individual"}},
 	})
 	_, err := f.app.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: individual.GetEtag(), AcceptedAgreements: kycAgreementsPB()}))
-	wantCode(t, err, connect.CodeInvalidArgument, "")
-	want := []string{"bank_account", "bank_code", "bank_name", "bank_book", "english_name", "id_card_back", "id_card_front", "individual.id_card_no", "real_name"}
-	slices.Sort(want)
-	wantStore := []string{"store.contact_mobile", "store.contact_name", "store.support_email"}
-	if got := badRequestFields(t, err); !slices.Equal(got, want) {
-		t.Fatalf("個人賣家缺少的欄位（只有申請自己的欄位，店家的缺項不是欄位違規）：got=%v want=%v", got, want)
-	}
-	// 申請的檢視帶同一份清單（missing_fields 與 missing_store_fields），送出只在真的送審時才需要用到額度。
-	if got := missingPaths(individual); !slices.Equal(got, want) {
-		t.Fatalf("missing_fields 與送出的違規不一致：got=%v want=%v", got, want)
-	}
-	if got := missingStorePaths(individual); !slices.Equal(got, wantStore) {
-		t.Fatalf("missing_store_fields 與送出的違規不一致：got=%v want=%v", got, wantStore)
-	}
-	if mine, err := f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{})); err != nil || !slices.Equal(missingPaths(mine.Msg.GetApplication()), want) ||
-		!slices.Equal(missingStorePaths(mine.Msg.GetApplication()), wantStore) {
-		t.Fatalf("GetMyKYC：err=%v mine=%v", err, mine)
-	}
-	// 申請本身齊全、店家資料還缺：failed_precondition（不是欄位違規），缺哪些看 missing_store_fields；補齊之後才能送出。
-	full := saveDraft(t, f.app, &pb.SaveKYCDraftRequest{
-		Application: &pb.KYCApplication{
-			Etag: individual.GetEtag(), Subject: &pb.KYCApplication_Individual{Individual: &pb.IndividualKYC{IdCardNo: testID}},
-			RealName: "王小明", BirthDate: &date.Date{Year: 1990, Month: 5, Day: 6}, EnglishName: "Wang Farm", BankName: "臺灣銀行", BankCode: "004",
-			BankAccount: "012345678901", IdCardFront: &pb.KYCDocument{StagedToken: "front"}, IdCardBack: &pb.KYCDocument{StagedToken: "back"},
-			BankBook: &pb.KYCDocument{StagedToken: "book"},
-		},
-		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{
-			"individual.id_card_no", "real_name", "birth_date", "english_name", "bank_name", "bank_code", "bank_account", "id_card_front", "id_card_back", "bank_book",
-		}},
-	})
-	_, err = f.app.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: full.GetEtag(), AcceptedAgreements: kycAgreementsPB()}))
+	wantStore := []string{"store.support_email"}
 	wantCode(t, err, connect.CodeFailedPrecondition, "")
 	if got := badRequestFields(t, err); len(got) != 0 {
 		t.Fatalf("店家資料缺項不該帶欄位違規：%v", got)
 	}
-	// 店家資料補齊之後，缺項只剩申請自己的欄位。
+	if got := missingPaths(individual); len(got) != 0 {
+		t.Fatalf("個人賣家的 missing_fields=%v，預期空", got)
+	}
+	if got := missingStorePaths(individual); !slices.Equal(got, wantStore) {
+		t.Fatalf("missing_store_fields 與送出的結果不一致：got=%v want=%v", got, wantStore)
+	}
+	if mine, err := f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{})); err != nil || len(missingPaths(mine.Msg.GetApplication())) != 0 ||
+		!slices.Equal(missingStorePaths(mine.Msg.GetApplication()), wantStore) {
+		t.Fatalf("GetMyKYC：err=%v mine=%v", err, mine)
+	}
 	filled := f.fillContact(t, f.app)
 	if got := missingStorePaths(saveDraft(t, f.app, &pb.SaveKYCDraftRequest{
-		Application: &pb.KYCApplication{Etag: full.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"product_type"}},
+		Application: &pb.KYCApplication{Etag: individual.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"product_type"}},
 	})); len(got) != 0 || filled.GetContactName() == "" {
 		t.Fatalf("補齊聯絡資料之後 missing_store_fields=%v store=%v", got, filled)
 	}
@@ -792,20 +730,21 @@ func TestSubmitKYCReportsEveryMissingItemAsAFieldViolation(t *testing.T) {
 	_, err = f.other.SubmitKYC(ctx, connect.NewRequest(&pb.SubmitKYCRequest{Etag: company.GetEtag(), AcceptedAgreements: kycAgreementsPB()}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
 	got := badRequestFields(t, err)
-	for _, field := range []string{"business.company_name", "business.tax_id", "business.rep_id_card_no", "id_card_front"} {
+	for _, field := range []string{"business.company_name", "business.tax_id"} {
 		if !slices.Contains(got, field) {
 			t.Fatalf("企業賣家缺少的欄位沒有 %s：%v", field, got)
 		}
 	}
-	if slices.Contains(got, "individual.id_card_no") {
-		t.Fatalf("企業賣家不需要個人的身分證號：%v", got)
+	for _, absent := range []string{"individual.id_card_no", "business.rep_id_card_no", "real_name", "bank_account", "id_card_front", "bank_book"} {
+		if slices.Contains(got, absent) {
+			t.Fatalf("送出不再要求 %s：%v", absent, got)
+		}
 	}
 	if !slices.Equal(missingPaths(company), got) {
 		t.Fatalf("企業賣家的 missing_fields 與送出的違規不一致：%v / %v", missingPaths(company), got)
 	}
 }
 
-// missingPaths 是申請的 missing_fields 對應的欄位路徑（排序）。
 func missingStorePaths(a *pb.KYCApplication) []string {
 	var out []string
 	for _, f := range a.GetMissingStoreFields() {
@@ -830,63 +769,68 @@ func missingPaths(a *pb.KYCApplication) []string {
 	return out
 }
 
-// 證件是狀態：換掉單張的位置、以 asset_id 保留現有的、清掉一張；回應帶有授權的下載網址，不帶 staged token。
 func TestKYCDocumentsAreStateOverConnect(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	f.applyComplete(t, f.app)
-	created := saveDraft(t, f.app, completeDraft(testID))
+	req := companyDraftRequest(testTaxID)
+	req.Application.GetBusiness().CompanyDocuments = []*pb.KYCDocument{{StagedToken: "co1"}, {StagedToken: "co2"}}
+	req.UpdateMask.Paths = append(req.UpdateMask.Paths, "business.company_documents")
+	created := saveDraft(t, f.app, req)
+	docs := created.GetBusiness().GetCompanyDocuments()
+	if len(docs) != 2 || docs[0].GetAssetId() != assetFor("co1").String() || docs[1].GetAssetId() != assetFor("co2").String() {
+		t.Fatalf("created documents=%v", docs)
+	}
 	next := saveDraft(t, f.app, &pb.SaveKYCDraftRequest{
 		Application: &pb.KYCApplication{
-			Etag: created.GetEtag(), IdCardFront: &pb.KYCDocument{StagedToken: "front2"}, IdCardBack: &pb.KYCDocument{AssetId: created.GetIdCardBack().GetAssetId()},
+			Etag: created.GetEtag(),
+			Subject: &pb.KYCApplication_Business{Business: &pb.BusinessKYC{
+				CompanyDocuments: []*pb.KYCDocument{{StagedToken: "co3"}, {AssetId: docs[1].GetAssetId()}},
+			}},
 		},
-		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"id_card_front", "id_card_back", "bank_book"}},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"business.company_documents"}},
 	})
-	if next.GetIdCardFront().GetAssetId() != "asset-front2" || next.GetIdCardBack().GetAssetId() != created.GetIdCardBack().GetAssetId() || next.GetBankBook() != nil {
-		t.Fatalf("documents: front=%v back=%v book=%v", next.GetIdCardFront(), next.GetIdCardBack(), next.GetBankBook())
+	got := next.GetBusiness().GetCompanyDocuments()
+	if len(got) != 2 || got[0].GetAssetId() != assetFor("co3").String() || got[1].GetAssetId() != docs[1].GetAssetId() || got[0].GetStagedToken() != "" {
+		t.Fatalf("documents=%v", got)
 	}
-	if next.GetIdCardFront().GetDownloadUri() != "/api/v1/app/media/secure_download/asset-front2" {
-		t.Fatalf("download uri=%q", next.GetIdCardFront().GetDownloadUri())
+	if got[0].GetDownloadUri() != "/api/files/seller/kyc/0" {
+		t.Fatalf("download uri=%q", got[0].GetDownloadUri())
 	}
-	// 指定的現有圖片不是這份申請目前的證件。
 	_, err := f.app.SaveKYCDraft(ctx, connect.NewRequest(&pb.SaveKYCDraftRequest{
-		Application: &pb.KYCApplication{Etag: next.GetEtag(), IdCardFront: &pb.KYCDocument{AssetId: "asset-of-someone-else"}},
-		UpdateMask:  &fieldmaskpb.FieldMask{Paths: []string{"id_card_front"}},
+		Application: &pb.KYCApplication{Etag: next.GetEtag(), Subject: &pb.KYCApplication_Business{Business: &pb.BusinessKYC{CompanyDocuments: []*pb.KYCDocument{{AssetId: "asset-of-someone-else"}}}}},
+		UpdateMask:  &fieldmaskpb.FieldMask{Paths: []string{"business.company_documents"}},
 	}))
-	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "application.id_card_front" {
+	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "application.business.company_documents[0]" {
 		t.Fatalf("field=%q", field)
 	}
 }
 
-// update_mask 是 "*"：個人與企業賣家都能用（不適用的欄位沒有值時不算有提供）。
 func TestSaveKYCDraftWildcardMaskOverConnect(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	f.applyComplete(t, f.app)
-	req := completeDraft(testID)
+	req := completeDraft()
 	req.UpdateMask = &fieldmaskpb.FieldMask{Paths: []string{"*"}}
-	if got := saveDraft(t, f.app, req); got.GetIndividual() == nil || got.GetBusiness() != nil || got.GetRealName() != "王小明" || got.GetIndividual().GetIdCardNoMasked() == "" {
+	if got := saveDraft(t, f.app, req); got.GetIndividual() == nil || got.GetBusiness() != nil || got.GetProductType() != "蔬果" {
 		t.Fatalf("個人賣家：%v", got)
 	}
 	f.applyComplete(t, f.other)
 	company := saveDraft(t, f.other, &pb.SaveKYCDraftRequest{
 		Application: &pb.KYCApplication{
-			RealName: "王小明",
+			ProductType: "蔬果",
 			Subject: &pb.KYCApplication_Business{Business: &pb.BusinessKYC{
-				CompanyName: "範例小農有限公司", TaxId: "33330333", RepIdCardNo: "X223456789", CompanyDocuments: []*pb.KYCDocument{{StagedToken: "co1"}},
+				CompanyName: "範例小農有限公司", TaxId: testTaxID, CompanyDocuments: []*pb.KYCDocument{{StagedToken: "co1"}},
 			}},
 		},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"*"}},
 	})
-	if company.GetBusiness().GetCompanyName() != "範例小農有限公司" || company.GetIndividual() != nil || company.GetBusiness().GetRepIdCardNoMasked() == "" ||
-		len(company.GetBusiness().GetCompanyDocuments()) != 1 {
+	if company.GetBusiness().GetCompanyName() != "範例小農有限公司" || company.GetIndividual() != nil || len(company.GetBusiness().GetCompanyDocuments()) != 1 {
 		t.Fatalf("企業賣家：%v", company)
 	}
 }
 
-// 宣告的能力與模組實際檢查的能力一致：宣告允許的狀態，模組不能再以別的能力拒絕（宣告表是唯一的決定處，模組的檢查是深度
-// 防禦，不能比宣告更嚴也不能是另一個）。
 func TestDeclaredCapabilitiesMatchWhatTheModuleEnforces(t *testing.T) {
 	t.Parallel()
 	procedures := []string{
@@ -898,7 +842,7 @@ func TestDeclaredCapabilitiesMatchWhatTheModuleEnforces(t *testing.T) {
 			f := setup(t)
 			ctx := context.Background()
 			f.applyComplete(t, f.app)
-			draft := saveDraft(t, f.app, completeDraft(testID))
+			draft := saveDraft(t, f.app, completeDraft())
 			switch state {
 			case "suspended":
 				f.suspendStore(t, f.storeID(t))
@@ -914,7 +858,7 @@ func TestDeclaredCapabilitiesMatchWhatTheModuleEnforces(t *testing.T) {
 			}
 			calls := map[string]func() error{
 				sellerconnect.SellerAppServiceSaveKYCDraftProcedure: func() error {
-					_, err := f.app.SaveKYCDraft(ctx, connect.NewRequest(&pb.SaveKYCDraftRequest{Application: &pb.KYCApplication{Etag: draft.GetEtag(), RealName: "改"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"real_name"}}}))
+					_, err := f.app.SaveKYCDraft(ctx, connect.NewRequest(&pb.SaveKYCDraftRequest{Application: &pb.KYCApplication{Etag: draft.GetEtag(), ProductType: "改"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"product_type"}}}))
 					return err
 				},
 				sellerconnect.SellerAppServiceGetMyKYCProcedure: func() error {
@@ -947,14 +891,13 @@ func TestDeclaredCapabilitiesMatchWhatTheModuleEnforces(t *testing.T) {
 	}
 }
 
-// 切換賣家型態：設定另一支並且 update_mask 列到它的欄位，原本那一支專屬的欄位一併清掉；統編的檢查碼與登記資料查詢同一個規則。
 func TestSaveKYCDraftSwitchesTheSellerTypeAndValidatesTheTaxID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	f.applyComplete(t, f.app)
-	created := saveDraft(t, f.app, completeDraft(testID))
-	if created.GetIndividual().GetIdCardNoMasked() == "" {
+	created := saveDraft(t, f.app, completeDraft())
+	if created.GetIndividual() == nil || created.GetBusiness() != nil {
 		t.Fatalf("created=%v", created)
 	}
 	bad := &pb.SaveKYCDraftRequest{
@@ -970,13 +913,11 @@ func TestSaveKYCDraftSwitchesTheSellerTypeAndValidatesTheTaxID(t *testing.T) {
 	if switched.GetIndividual() != nil || switched.GetBusiness().GetTaxId() != "33330333" || switched.GetBusiness().GetCompanyName() != "某某有限公司" {
 		t.Fatalf("switched=%v", switched)
 	}
-	// 個人專屬的身分證號隨型態切換清掉；共用的欄位保留。
-	if switched.GetRealName() != "王小明" || slices.Contains(missingPaths(switched), "real_name") || !slices.Contains(missingPaths(switched), "business.rep_id_card_no") {
+	if switched.GetProductType() != "蔬果" || len(missingPaths(switched)) != 0 {
 		t.Fatalf("switched=%v missing=%v", switched, missingPaths(switched))
 	}
 }
 
-// wantKind 確認錯誤是模組的指定種類（直接呼叫 handler 時還沒經過 interceptor 轉成 Connect 的錯誤）。
 func wantKind(t *testing.T, err error, kind apperr.Kind) {
 	t.Helper()
 	if apperr.KindOf(err) != kind {
@@ -984,7 +925,6 @@ func wantKind(t *testing.T, err error, kind apperr.Kind) {
 	}
 }
 
-// kycAgreementsPB 是 SubmitKYC 要求的同意（現行版本）。
 func kycAgreementsPB() []*pb.AgreementAcceptance {
 	return pbAcceptances(seller.CurrentKYCAcceptances())
 }
@@ -997,8 +937,6 @@ func pbAcceptances(in []seller.AgreementAcceptance) []*pb.AgreementAcceptance {
 	return out
 }
 
-// 賣家看到的停權（GetMyStore.suspended、能力 NOT_SUSPENDED）與後台看到的（ListStores 的 suspended 篩選與列上的 suspended）
-// 來自同一份措施：RISK 措施生效時四者同為停權，結束或撤銷後四者同時解除。
 func TestSuspendedFlagCapabilityAndAdminListChangeTogetherOnEndAndRevoke(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -2,7 +2,6 @@ import type { MarketProductItem } from "@/lib/market/types";
 
 export interface MarketHeadPage {
 	products: MarketProductItem[];
-	page: number;
 	hasMore: boolean;
 }
 
@@ -16,7 +15,7 @@ function withFreshCommerceFields(
 		originalPrice: fresh.originalPrice,
 		isOnSale: fresh.isOnSale,
 		priceValue: fresh.priceValue,
-		stock: fresh.stock,
+		availability: fresh.availability,
 		salesCount: fresh.salesCount,
 		favoriteCount: fresh.favoriteCount,
 		rating: fresh.rating,
@@ -38,14 +37,13 @@ function presentationFingerprint(product: MarketProductItem): string {
 		favoriteCount: _favoriteCount,
 		isFavorited: _isFavorited,
 		isOnSale: _isOnSale,
-		isRestockSubscribed: _isRestockSubscribed,
 		originalPrice: _originalPrice,
 		price: _price,
 		priceValue: _priceValue,
 		rating: _rating,
 		reviews: _reviews,
 		salesCount: _salesCount,
-		stock: _stock,
+		availability: _availability,
 		...presentation
 	} = product;
 	return JSON.stringify(presentation);
@@ -65,12 +63,10 @@ export function marketHeadRequiresReplacement(
 	});
 }
 
-/** Anonymous list refreshes may replace public fields, but never overwrite the
- * buyer-local favourite/restock state already held in the client cache. */
-export function preserveMarketBuyerState(
-	freshPages: MarketHeadPage[],
+export function preserveMarketBuyerState<P extends MarketHeadPage>(
+	freshPages: P[],
 	currentPages: MarketHeadPage[],
-): MarketHeadPage[] {
+): P[] {
 	const currentById = new Map(
 		currentPages
 			.flatMap((page) => page.products)
@@ -84,22 +80,16 @@ export function preserveMarketBuyerState(
 			return {
 				...fresh,
 				isFavorited: current.isFavorited,
-				isRestockSubscribed: current.isRestockSubscribed,
 			};
 		}),
 	}));
 }
 
-/**
- * Price/stock/sale fields reconcile immediately, but order is preserved.
- * Newly ranked products stay pending until the list is at the top or the buyer
- * accepts the "new products" pill; this avoids moving a product under a tap.
- */
-export function mergeMarketHeadPages(
-	pages: MarketHeadPage[],
+export function mergeMarketHeadPages<P extends MarketHeadPage>(
+	pages: P[],
 	freshProducts: MarketProductItem[],
 	prependNew: boolean,
-): { pages: MarketHeadPage[]; newProducts: MarketProductItem[] } {
+): { pages: P[]; newProducts: MarketProductItem[] } {
 	const existingIds = new Set(
 		pages.flatMap((page) => page.products.map((product) => product.id)),
 	);
@@ -120,9 +110,6 @@ export function mergeMarketHeadPages(
 		return { pages: updatedPages, newProducts };
 	}
 
-	// Keep all loaded products. Repacking into the old fixed page sizes would
-	// silently discard the tail while page metadata still advances to the next
-	// cursor, making those products impossible to recover without a full reset.
 	return {
 		pages: updatedPages.map((page, index) =>
 			index === 0

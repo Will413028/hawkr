@@ -66,67 +66,25 @@ import {
 } from "@/lib/media/seller-cover";
 import { cn } from "@/lib/utils/cn";
 
-/**
- * Instagram-style crop step for photo uploads.
- *
- * The crop frame stays fixed while the photo pans (drag) and zooms (wheel /
- * pinch / slider); the dimmed area outside the frame is the part of the
- * upload that will not be shown. A preview strip underneath renders the
- * same crop onto every real surface it will appear on (product card 4:3,
- * PDP 1:1, circular avatars, …) so users see the final visible range
- * before the file is uploaded.
- *
- * Feed it a queue of Files: each confirmed (or skipped) file is emitted
- * through `onCropped` and rides the existing staged-upload pipeline —
- * no backend changes involved. Closing mid-queue drops the remaining files.
- *
- * PROPOSED (needs the owner's sign-off) — split this module.
- * One ~2.4k-line component currently switches between FIVE editors through
- * four booleans on the crop config (`postEditor` / `sellerCoverEditor` /
- * `productEditor` / `avatarEditor` / generic), and the render is a five-way
- * nested ternary. Every consumer pays for all five plus react-easy-crop and
- * the HeroUI colour pickers. Suggested shape, no behaviour change:
- *   components/ui/image-crop/
- *     ImageCropDialog.tsx        — queue, Dialog shell, confirm / skip / close,
- *                                  processing + error state, editor selection
- *     useCropQueue.ts            — file queue, decode, natural size, cropReady
- *     editors/PostImageEditor.tsx        (ratio band, custom W:H, GIF branch)
- *     editors/SellerCoverEditor.tsx      (fill mode, background colour)
- *     editors/ProductImageEditor.tsx     (contain zoom, pan transform)
- *     editors/AvatarEditor.tsx           (fit switch, logo drag, backgrounds)
- *     editors/GenericCropEditor.tsx      (plain Cropper + zoom)
- *     SurfacePreviewStrip.tsx    — the shared canvas preview row
- * Each editor is then `next/dynamic`-loaded from the shell so a page that only
- * uploads avatars never ships the post/GIF path. Out of scope for this pass:
- * the five editors share ~15 pieces of state and the preview-draw effect, so
- * the split needs its own review rather than riding an a11y/token sweep.
- */
-
 export interface CropSurfacePreview {
 	label: string;
-	/** Aspect ratio of the destination surface (w / h). */
+
 	aspect: number;
-	/** How the final surface places the image. Defaults to cover. */
+
 	fit?: "cover" | "contain";
-	/** Rendered preview height in px. Defaults to 84. */
+
 	size?: number;
 	circle?: boolean;
 }
 
 export interface CropAspectOption {
 	label: string;
-	/** Frame aspect (w / h). */
+
 	aspect: number;
 }
 
-/** Canonical frame shared by the editor viewport and the feed-card preview. */
 export const POST_FEED_ASPECT = 4 / 3;
 
-/**
- * Feed-post ratio band supported by Hawkr's post editor. The upload keeps
- * the shape the seller chooses while the surface preview shows how the fixed
- * 4:3 feed card will frame it. Ordered tall → wide for predictable scanning.
- */
 export const POST_ASPECT_OPTIONS: ReadonlyArray<CropAspectOption> = [
 	{ label: "4:5 直式", aspect: 4 / 5 },
 	{ label: "1:1 方形", aspect: 1 },
@@ -138,7 +96,6 @@ export const POST_MIN_ASPECT = 4 / 5;
 export const POST_MAX_ASPECT = 1.91;
 type PostAspectMode = "original" | "preset" | "custom";
 
-/** Parse the second-level custom W:H control without guessing invalid input. */
 export function parseCustomAspectInput(
 	widthInput: string,
 	heightInput: string,
@@ -159,16 +116,6 @@ export function parseCustomAspectInput(
 	return aspect;
 }
 
-/**
- * The option closest to a photo's own shape, used as the per-file default so
- * the uploader usually never touches the control.
- *
- * Distance is measured in log space: a linear `|a - b|` would put 4:5 (0.8)
- * 0.2 from square but 4:3 (1.33) only 0.33 away while 1.91 sits 0.91 out, so
- * every portrait photo would drift toward the wider option. In log space a
- * ratio and its reciprocal are equidistant from square, which is what "closest
- * shape" means to a human.
- */
 export function closestAspectOption(
 	options: ReadonlyArray<CropAspectOption>,
 	naturalAspect: number,
@@ -188,28 +135,23 @@ export function closestAspectOption(
 }
 
 export interface CropConfig {
-	/** Crop frame aspect (w / h), or "original" to keep the photo's own. */
 	aspect: number | "original";
-	/**
-	 * When present the dialog renders a ratio picker. Generic configs default to
-	 * `closestAspectOption`; the post editor starts from the original photo.
-	 * `aspect` stays the fallback for files that fail to decode.
-	 */
+
 	aspectOptions?: ReadonlyArray<CropAspectOption>;
 	shape?: "rect" | "circle";
-	/** Destination surfaces rendered in the live preview strip. */
+
 	surfaces?: CropSurfacePreview[];
-	/** Shows a "使用原圖" action that forwards the file untouched. */
+
 	allowSkip?: boolean;
-	/** Enables the seller-cover fill-mode and background-colour editor. */
+
 	sellerCoverEditor?: boolean;
-	/** Enables full-image-first framing on the canonical 4:3 product canvas. */
+
 	productEditor?: boolean;
-	/** Enables portrait fill and complete-logo modes on a canonical canvas. */
+
 	avatarEditor?: boolean;
-	/** Enables the image-first, progressively disclosed post crop experience. */
+
 	postEditor?: boolean;
-	/** Long-side cap for the encoded output (px). */
+
 	maxOutput?: number;
 	title?: string;
 	description?: string;
@@ -226,8 +168,6 @@ export type CropPreset =
 
 export const CROP_PRESETS: Record<CropPreset, CropConfig> = {
 	product: {
-		// Every product surface shows 4:3. Keep that shared canvas, but default
-		// to fitting the complete upload inside it so packaging and text survive.
 		aspect: PRODUCT_IMAGE_ASPECT,
 		productEditor: true,
 		title: "調整商品圖片",
@@ -242,11 +182,6 @@ export const CROP_PRESETS: Record<CropPreset, CropConfig> = {
 		],
 	},
 	post: {
-		// Frame ratio is the uploader's choice (see POST_ASPECT_OPTIONS); 4:3
-		// remains the fallback for undecodable files. The surfaces below are
-		// destination shapes and stay fixed — the feed grid is a uniform 4:3
-		// board, so the preview has to show the further crop a tall or wide
-		// choice will take there.
 		aspect: POST_FEED_ASPECT,
 		aspectOptions: POST_ASPECT_OPTIONS,
 		postEditor: true,
@@ -331,12 +266,11 @@ const AVATAR_FIT_TOGGLE_CLASS =
 const IMAGE_CROP_EXIT_CONTENT_MS = 450;
 
 export interface ImageCropDialogProps {
-	/** Pending queue. Empty array = dialog closed. */
 	files: File[];
 	crop: CropPreset | CropConfig;
-	/** Fires once per file, in order, with the cropped (or skipped) File. */
+
 	onCropped: (file: File, index: number) => void;
-	/** Queue finished, or the user dismissed mid-way (remaining files drop). */
+
 	onClose: () => void;
 }
 
@@ -360,9 +294,6 @@ export function ImageCropDialog({
 	} | null>(null);
 	const [cropPos, setCropPos] = React.useState<Point>({ x: 0, y: 0 });
 	const [zoom, setZoom] = React.useState(1);
-	// Explicit ratio override for the CURRENT file only — cleared per file so
-	// each photo re-defaults to its own closest shape instead of inheriting the
-	// previous one's choice.
 	const [pickedAspect, setPickedAspect] = React.useState<number | null>(null);
 	const [postAspectMode, setPostAspectMode] =
 		React.useState<PostAspectMode>("original");
@@ -434,9 +365,6 @@ export function ImageCropDialog({
 	} | null>(null);
 
 	const open = files.length > 0;
-	// Callers clear `files` as soon as close starts. Keep the last queue just
-	// beyond the shared Dialog fallback so the image/title do not turn into an
-	// empty loading state while the panel is visibly easing out.
 	React.useEffect(() => {
 		if (files.length > 0) {
 			setDisplayFiles(files);
@@ -485,8 +413,6 @@ export function ImageCropDialog({
 		return () => cancelAnimationFrame(frame);
 	}, [gifPreview, gifPreviewUrl]);
 
-	// An animation preview is valid only for the exact authored crop/settings.
-	// Drop it on interaction, including before the cropper reports new pixels.
 	React.useEffect(() => {
 		if (
 			gifPreviewState &&
@@ -508,12 +434,10 @@ export function ImageCropDialog({
 		};
 	}, [current, open]);
 
-	// New queue → start over from the first file.
 	React.useEffect(() => {
 		if (files.length > 0) setIndex(0);
 	}, [files]);
 
-	// Load the current file for the cropper and the preview strip.
 	React.useEffect(() => {
 		if (!current) return;
 		let cancelled = false;
@@ -562,8 +486,6 @@ export function ImageCropDialog({
 					nextAlphaAnalysis = analyzeImageAlpha(img);
 					setAlphaAnalysis(nextAlphaAnalysis);
 				} catch {
-					// Alpha inspection is only a fitting hint. Decoding and manual
-					// controls remain available when a browser cannot read pixels.
 					setAlphaAnalysis(null);
 				}
 				if (
@@ -593,9 +515,6 @@ export function ImageCropDialog({
 	}, [current, isAvatarEditor, isProductEditor, isSellerCoverEditor]);
 
 	const aspectOptions = config.aspectOptions;
-	// Generic aspect-option configs retain their closest-shape default. The post
-	// editor deliberately starts from the original photo and reveals presets on
-	// demand instead.
 	const autoAspect = React.useMemo(() => {
 		if (!aspectOptions?.length || naturalAspect === null) return null;
 		return closestAspectOption(aspectOptions, naturalAspect)?.aspect ?? null;
@@ -843,9 +762,6 @@ export function ImageCropDialog({
 		);
 	}, [appliedCustomAspectLabel, aspectOptions, pickedAspect, postAspectMode]);
 
-	// Switching ratio re-frames the photo, so drop the pan/zoom the uploader set
-	// against the old frame — keeping them leaves the subject off-centre in a
-	// box that no longer matches what they were aiming at.
 	const handlePickAspect = React.useCallback(
 		(next: number, mode: PostAspectMode = "preset") => {
 			setPickedAspect(next);
@@ -856,8 +772,6 @@ export function ImageCropDialog({
 			setPostCustomAspectOpen(false);
 			setCustomAspectError(null);
 			setProcessingError(null);
-			// react-easy-crop reports geometry asynchronously after the aspect prop
-			// changes. Never let Confirm consume the previous frame in that gap.
 			areaRef.current = null;
 			setCropReady(false);
 		},
@@ -1022,8 +936,6 @@ export function ImageCropDialog({
 				return;
 			}
 
-			// Cover-fit matches every destination that intentionally fills its frame,
-			// including product media and seller storefront banners.
 			if (cropAspect > targetAspect) {
 				sw = area.height * targetAspect;
 				sx = area.x + (area.width - sw) / 2;
@@ -1094,9 +1006,6 @@ export function ImageCropDialog({
 			setProcessingError(gifEditor.error ?? "正在讀取動畫資料，請稍候。");
 			return;
 		}
-		// Legacy presets can still preserve their explicit "use original" escape
-		// hatch. A post crop is an authored choice, so an unavailable frame must
-		// stay recoverable in place instead of silently uploading different pixels.
 		if (
 			decodeFailed ||
 			!imageRef.current ||
@@ -1176,7 +1085,6 @@ export function ImageCropDialog({
 							(gifDimensions.width < requestedSize.width ||
 								gifDimensions.height < requestedSize.height),
 					);
-					// Let the seller review a smaller automatic result before applying it.
 					requirePreview ||= autoResized;
 				}
 			} else {
@@ -1236,7 +1144,6 @@ export function ImageCropDialog({
 				);
 				return;
 			}
-			// Other crop presets retain their existing best-effort fallback.
 			onCropped(current, index);
 			advance();
 		} finally {
@@ -1270,10 +1177,6 @@ export function ImageCropDialog({
 			}}
 			isDismissable={!isPostEditor || !processing}
 			showCloseButton={!isPostEditor || !processing}
-			// 裁切一定是「某個介面裡的下一步」，所以它必須是最上層：ImageUploader
-			// 也出現在出貨對話框（.shipment-dialog，z-index 1300）裡，用 Dialog 預設
-			// 的 1200 會被壓在底下 —— 露在外面的按鈕按下去等於點到出貨對話框的
-			// backdrop，父層直接關掉、照片也丟了（7-11「送出照片」因此完全按不到）。
 			overlayClassName={cn("z-[1400]", isPostEditor && "max-sm:p-0")}
 			className={
 				isPostEditor
@@ -1347,8 +1250,6 @@ export function ImageCropDialog({
 							onClick={() => {
 								setCropPos({ x: 0, y: 0 });
 								setZoom(1);
-								// Back to the ratio auto-picked from the photo, not to the
-								// preset's fallback — "reset" means "as it opened".
 								setPickedAspect(null);
 								if (isSellerCoverEditor) {
 									setCoverFillMode(suggestedCoverFillMode);
@@ -1543,7 +1444,6 @@ export function ImageCropDialog({
 										aria-valuemax={100}
 										aria-valuenow={Math.round((processingProgress ?? 0) * 100)}
 									>
-										{/* scaleX, not width: width animates layout. */}
 										<div
 											className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-200 ease-out motion-reduce:transition-none"
 											style={{
@@ -2047,9 +1947,6 @@ export function ImageCropDialog({
 									event.stopPropagation();
 									return;
 								}
-								// react-easy-crop supports primary and middle-button panning.
-								// Block right-drag from entering that path, while preserving the
-								// browser's native context menu.
 								if (event.button === 2) {
 									event.stopPropagation();
 								} else if (event.button === 1) {
@@ -2158,10 +2055,6 @@ export function ImageCropDialog({
 									className="relative isolate overflow-hidden rounded-[22px] border border-hk-border-soft bg-hk-surface-muted [box-shadow:var(--page-crop-lens-shell-shadow)]"
 									data-avatar-fit-mode={avatarFitMode}
 								>
-									{/* The two translucent-white background literals below are pinned by
-									    tests/image-crop-presets.test.ts, which asserts the exact class
-									    string; everything else on this lens is tokenised. See the
-									    PROPOSED note on splitting this file for the follow-up. */}
 									<span
 										aria-hidden="true"
 										data-avatar-fit-indicator="true"

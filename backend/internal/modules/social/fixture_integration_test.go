@@ -5,8 +5,11 @@ package social_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	goimage "image"
+	"image/png"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -16,46 +19,133 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/post"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-// queue 記錄排入的 job（必須在 transaction 內，與真正的 jobs.Client 相同）。
+type autoMedia struct {
+	*media.Module
+	mu              sync.Mutex
+	tokens          map[string]string
+	afterSecureCopy func(uuid.UUID) error
+}
+
+func (m *autoMedia) Confirm(ctx context.Context, u media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
+	key := fmt.Sprintf("%d/%s", u.ID, token)
+	m.mu.Lock()
+	real, ok := m.tokens[key]
+	if !ok {
+		var body bytes.Buffer
+		if err := png.Encode(&body, goimage.NewNRGBA(goimage.Rect(0, 0, 4, 4))); err != nil {
+			m.mu.Unlock()
+			return media.ConfirmedAsset{}, err
+		}
+		put, err := m.PutPublic(context.Background(), u, &body)
+		if err != nil {
+			m.mu.Unlock()
+			return media.ConfirmedAsset{}, err
+		}
+		real = put.Token
+		m.tokens[key] = real
+	}
+	m.mu.Unlock()
+	return m.Module.Confirm(ctx, u, real, want)
+}
+
+func (m *autoMedia) CopyToSecure(ctx context.Context, uploader media.Uploader, source uuid.UUID) (uuid.UUID, error) {
+	copyID, err := m.Module.CopyToSecure(ctx, uploader, source)
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	m.mu.Lock()
+	after := m.afterSecureCopy
+	m.afterSecureCopy = nil
+	m.mu.Unlock()
+	if after != nil {
+		if err := after(copyID); err != nil {
+			return uuid.Nil(), err
+		}
+	}
+	return copyID, nil
+}
+
+func (f *fixture) assetState(t *testing.T, id uuid.UUID) string {
+	t.Helper()
+	st, err := media.AssetStateOf(context.Background(), f.db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(st)
+}
+
+func (f *fixture) postAsset(t *testing.T, postID uuid.UUID) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT image_asset_id FROM social.posts WHERE id=$1", postID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
 type queue struct {
 	mu   sync.Mutex
 	args []river.JobArgs
+	opts []*river.InsertOpts
 }
 
-func (q *queue) Enqueue(ctx context.Context, args river.JobArgs, _ *river.InsertOpts) error {
+func (q *queue) Enqueue(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("enqueue outside transaction")
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.args = append(q.args, args)
+	q.opts = append(q.opts, opts)
 	return nil
 }
 
 func (q *queue) reset() {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.args = nil
+	q.args, q.opts = nil, nil
 }
 
-// revalidations 回傳目前排入的失效 job 的 tag 清單。
+func (q *queue) scheduledJobs() map[uuid.UUID]time.Time {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	out := map[uuid.UUID]time.Time{}
+	for i, a := range q.args {
+		if j, ok := a.(post.PublishScheduledArgs); ok {
+			var at time.Time
+			if q.opts[i] != nil {
+				at = q.opts[i].ScheduledAt
+			}
+			out[j.ScheduleID] = at
+		}
+	}
+	return out
+}
+
 func (q *queue) revalidations() [][]string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -80,11 +170,11 @@ func (q *queue) kinds() []string {
 
 type products struct {
 	mu    sync.Mutex
-	owner map[int64]int64 // 商品 → 店家
+	owner map[uuid.UUID]int64
 	err   error
 }
 
-func (p *products) VerifyProduct(_ context.Context, productID, storeID int64) error {
+func (p *products) VerifyProduct(_ context.Context, productID uuid.UUID, storeID int64) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.err != nil {
@@ -100,15 +190,64 @@ func (p *products) VerifyProduct(_ context.Context, productID, storeID int64) er
 	return nil
 }
 
+type scheduleAuth struct {
+	mu    sync.Mutex
+	err   error
+	calls []social.ScheduledPublish
+}
+
+func (a *scheduleAuth) AuthorizeScheduledPublish(_ context.Context, p social.ScheduledPublish) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.calls = append(a.calls, p)
+	return a.err
+}
+
+func (a *scheduleAuth) set(err error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.err = err
+}
+
+func (a *scheduleAuth) asked() []social.ScheduledPublish {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]social.ScheduledPublish(nil), a.calls...)
+}
+
+type eventLog struct {
+	mu        sync.Mutex
+	published []social.PostPublished
+	canceled  []social.PostScheduleCanceled
+}
+
+func (e *eventLog) publishedEvents() []social.PostPublished {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return append([]social.PostPublished(nil), e.published...)
+}
+
+func (e *eventLog) canceledEvents() []social.PostScheduleCanceled {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return append([]social.PostScheduleCanceled(nil), e.canceled...)
+}
+
 type fixture struct {
-	db       *db.DB
-	module   *social.Module
-	buyers   *buyer.Module
-	sellers  *seller.Reader
-	bus      *events.Bus
-	jobs     *queue
-	media    *media.Fake
-	products *products
+	db           *db.DB
+	module       *social.Module
+	deletion     *accountdeletion.Module
+	sellerMod    *seller.Module
+	buyers       *buyer.Module
+	sellers      *seller.Reader
+	bus          *events.Bus
+	jobs         *queue
+	media        *media.Module
+	posts        *autoMedia
+	contentmatch *contentmatch.Module
+	products     *products
+	deleg        *scheduleAuth
+	events       *eventLog
 
 	mu   sync.Mutex
 	now  time.Time
@@ -116,7 +255,11 @@ type fixture struct {
 	logs syncBuffer
 }
 
-// syncBuffer 收集模組的 log（並行安全），測試用它檢查 warn。
+type pendingStoreOrders struct{}
+
+func (pendingStoreOrders) HasOpenOrders(context.Context, int64) (bool, error)      { return false, nil }
+func (pendingStoreOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return true, nil }
+
 type syncBuffer struct {
 	mu sync.Mutex
 	b  bytes.Buffer
@@ -149,31 +292,69 @@ func (f *fixture) advance(d time.Duration) {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	database := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
+		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
+		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
 		migrate.Module{Name: "social", Dir: social.Migrations()},
+		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
+		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 	))
 	f := &fixture{
-		db: database, bus: events.NewBus(), jobs: &queue{}, media: media.NewFake(),
-		products: &products{owner: map[int64]int64{}},
-		now:      time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC),
+		db: database, bus: events.NewBus(), jobs: &queue{},
+		products: &products{owner: map[uuid.UUID]int64{}}, deleg: &scheduleAuth{}, events: &eventLog{},
+		now: time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC),
 	}
-	f.media.Key = func(_, token string) string { return "post/" + token + ".jpg" }
 	logger := slog.New(slog.NewTextHandler(&f.logs, nil))
-	f.buyers = buyer.New(buyer.Deps{DB: database, Events: f.bus, Jobs: f.jobs, Media: f.media, Now: f.clock, Logger: logger})
+	ring, err := media.ParseKeyring("k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.media = media.New(media.Deps{DB: database, Jobs: f.jobs, Store: media.NewMemoryStore(), Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
+	f.posts = &autoMedia{Module: f.media, tokens: map[string]string{}}
+	f.buyers = buyer.New(buyer.Deps{DB: database, Events: f.bus, Media: f.media, Now: f.clock, Logger: logger})
 	f.sellers = seller.NewReader(database, f.clock)
+	f.sellerMod, err = sellerfixture.NewModuleWithContentMatch(database, f.bus, f.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.contentmatch = contentmatch.New(database, f.clock, uuid.NewV7)
 	f.module = social.New(social.Deps{
-		DB: database, Events: f.bus, Media: f.media, Jobs: f.jobs, Buyers: f.buyers, Stores: f.sellers, StoreBlocks: storeBlocksFromTable{database}, Products: f.products,
-		NewID: uuid.NewV7, Now: f.clock, Logger: logger,
+		DB: database, Events: f.bus, Media: f.posts, Fingerprints: f.media, ContentMatch: f.contentmatch, MeasureLinkedAccountIDs: f.sellerMod.MeasureLinkedAccountIDs,
+		Jobs: f.jobs, Buyers: f.buyers, Stores: f.sellers, StoreBlocks: storeBlocksFromTable{database}, Products: f.products,
+		MatchCandidates: f.contentmatch, AssessRepost: f.sellerMod.AssessRepostInTx,
+		HasOpenMatchReview: func(ctx context.Context, postID uuid.UUID) (bool, error) {
+			return f.sellerMod.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
+		},
+		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
+			st, err := f.sellerMod.Store(ctx, storeID)
+			return st.AccountID, err
+		},
+		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: f.deleg},
+		NewID:               uuid.NewV7, Now: f.clock, Logger: logger,
+	})
+	events.Subscribe(f.bus, func(_ context.Context, e social.PostPublished) error {
+		f.events.mu.Lock()
+		defer f.events.mu.Unlock()
+		f.events.published = append(f.events.published, e)
+		return nil
+	})
+	f.deletion = accountdeletion.New(accountdeletion.Deps{
+		DB: database, Identity: identity.New(identity.Deps{DB: database, Events: f.bus, Now: f.clock}),
+		Buyer: f.buyers, Seller: f.sellerMod, Orders: pendingStoreOrders{}, Now: f.clock,
+	})
+	events.Subscribe(f.bus, func(_ context.Context, e social.PostScheduleCanceled) error {
+		f.events.mu.Lock()
+		defer f.events.mu.Unlock()
+		f.events.canceled = append(f.events.canceled, e)
+		return nil
 	})
 	events.Subscribe(f.bus, f.module.OnBuyerDeletionRequested)
 	events.Subscribe(f.bus, f.module.OnBuyerDeleted)
 	events.Subscribe(f.bus, f.module.OnStoreRetired)
-	// 測試只關心 social 讀 seller 的 pub_exposable_stores：把 KYC 與 PayUni 的表放寬成可以直接寫最小的列（它們自己的規則在 seller 的測試）。
-	f.exec(t, `DO $$ DECLARE r record; BEGIN
-		FOR r IN SELECT conrelid::regclass AS t, conname FROM pg_constraint
-		         WHERE conrelid IN ('seller.kyc_applications'::regclass, 'seller.payuni_registrations'::regclass) AND contype = 'c'
-		LOOP EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', r.t, r.conname); END LOOP; END $$`)
 	return f
 }
 
@@ -195,31 +376,38 @@ func (f *fixture) scalar(t *testing.T, sql string, args ...any) int64 {
 
 func (f *fixture) next() int64 { return f.ids.Add(1) + 100 }
 
-// exposableStore 建一家可以公開曝光的店（直接寫 seller 的表，最小的列），回傳 store_id 與帳號。
 func (f *fixture) exposableStore(t *testing.T) (storeID, accountID int64) {
 	t.Helper()
-	accountID = f.next()
-	f.exec(t, `INSERT INTO seller.stores (store_code, account_id, store_name, logo_key, logo_asset_id, town_code, created_at, updated_at)
-		VALUES ($1, $2, '測試店', 'logo/k', 'logo-asset', '63000010', $3, $3)`, accountID, accountID, f.clock())
-	storeID = f.scalar(t, "SELECT store_id FROM seller.stores WHERE account_id = $1", accountID)
-	f.exec(t, `INSERT INTO seller.kyc_applications (application_id, store_id, status, seller_type, created_at, updated_at, decided_at)
-		VALUES ($3, $1, 'APPROVED', 'INDIVIDUAL', $2, $2, $2)`, storeID, f.clock(), uuid.NewV7())
-	f.exec(t, `INSERT INTO seller.payuni_registrations (store_id, mer_id, application_id, bind_status, bound_at, outcome, status_observed_at, created_at, updated_at)
-		SELECT $1::bigint, 'HAWK' || $1::bigint::text, application_id, 'BOUND', $2, 'APPROVED', $2, $2, $2 FROM seller.kyc_applications WHERE store_id = $1::bigint`, storeID, f.clock())
+	ctx := context.Background()
+	var err error
+	if accountID, err = sellerfixture.NewAccount(ctx, f.db, f.clock()); err != nil {
+		t.Fatal(err)
+	}
+	if storeID, err = sellerfixture.ExposableStore(ctx, f.db, accountID, f.clock()); err != nil {
+		t.Fatal(err)
+	}
 	return storeID, accountID
 }
 
-// setExposable 讓店家回到可曝光（true）或不可曝光（false，KYC 退回）。
 func (f *fixture) setExposable(t *testing.T, storeID int64, ok bool) {
 	t.Helper()
-	status := "APPROVED"
-	if !ok {
-		status = "REJECTED"
+	if err := sellerfixture.SetPayoutCapability(context.Background(), f.db, storeID, f.clock(), ok); err != nil {
+		t.Fatal(err)
 	}
-	f.exec(t, "UPDATE seller.kyc_applications SET status = $2 WHERE store_id = $1", storeID, status)
 }
 
-// store 讀出店家（已推導條件），作為店家身分的呼叫者。
+func (f *fixture) beginAccountDeletion(t *testing.T, accountID int64) {
+	t.Helper()
+	ctx := context.Background()
+	if err := f.buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "店家"}); err != nil {
+		t.Fatal(err)
+	}
+	state, err := f.deletion.Request(ctx, accountdeletion.RequestInput{AccountID: accountID, Requester: accountdeletion.AccountOwner})
+	if err != nil || state != accountdeletion.PendingOrders {
+		t.Fatalf("刪帳申請 state=%s err=%v，預期等待未完成訂單", state, err)
+	}
+}
+
 func (f *fixture) store(t *testing.T, storeID int64) seller.Store {
 	t.Helper()
 	s, err := f.sellers.Store(context.Background(), storeID)
@@ -235,7 +423,6 @@ func (f *fixture) asStore(t *testing.T, storeID int64) social.Caller {
 	return social.Caller{Store: &s}
 }
 
-// newBuyer 建一位營運中的買家。
 func (f *fixture) newBuyer(t *testing.T) buyer.Profile {
 	t.Helper()
 	id := f.next()
@@ -251,12 +438,11 @@ func (f *fixture) newBuyer(t *testing.T) buyer.Profile {
 
 func (f *fixture) asBuyer(p buyer.Profile) social.Caller { return social.Caller{BuyerID: p.BuyerID} }
 
-// publishedPost 建一篇已發布的貼文（圖是新上傳的 token）。
 func (f *fixture) publishedPost(t *testing.T, storeID int64, body string, tags ...string) social.Post {
 	t.Helper()
 	p, err := f.module.CreatePost(context.Background(), f.store(t, storeID), social.CreatePostInput{
 		Body: body, ImageToken: fmt.Sprintf("tok-%d", f.next()), Hashtags: tags, Publish: true,
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +475,6 @@ type (
 
 func uuidNew() uuid.UUID { return uuid.NewV7() }
 
-// storeBlocksFromTable 是 social 的店家封鎖檢查在測試裡的替身：直接讀 seller.store_blocks（seller 自己的封鎖規則由 seller 的測試驗證）。
 type storeBlocksFromTable struct{ db *db.DB }
 
 func (s storeBlocksFromTable) StoreBlocksBuyer(ctx context.Context, storeID, buyerID int64) (bool, error) {
@@ -297,3 +482,5 @@ func (s storeBlocksFromTable) StoreBlocksBuyer(ctx context.Context, storeID, buy
 	err := s.db.Conn(ctx).QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM seller.store_blocks WHERE store_id = $1 AND buyer_id = $2)", storeID, buyerID).Scan(&blocked)
 	return blocked, err
 }
+
+func ptr[T any](v T) *T { return &v }

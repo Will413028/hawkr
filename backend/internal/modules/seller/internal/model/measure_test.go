@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -51,7 +52,6 @@ func TestStateOfAtTheBoundaries(t *testing.T) {
 	}
 }
 
-// 不認得的種類不能默默落進任何時間分支（包括 ACTIVE）。
 func TestStateOfPanicsOnAnUnknownKind(t *testing.T) {
 	for _, kind := range []MeasureKind{"", "SUSPEND", "termination"} {
 		func() {
@@ -68,28 +68,24 @@ func TestStateOfPanicsOnAnUnknownKind(t *testing.T) {
 	}
 }
 
-// 常數與 SQL 的 CHECK、RetireDueStores 的 hours 參數是同一組數字。
 func TestTerminationTimeConstants(t *testing.T) {
-	if NoticePeriod != 720*time.Hour || AppealWindow != 4416*time.Hour || StoreRetention != 4416*time.Hour || MaterialBreachCure != 7*24*time.Hour {
-		t.Fatalf("notice=%s window=%s retention=%s cure=%s", NoticePeriod, AppealWindow, StoreRetention, MaterialBreachCure)
+	if NoticePeriod != 720*time.Hour || AppealWindow != 4416*time.Hour || retention.Period(retention.StoreClosure) != 4416*time.Hour || MaterialBreachCure != 7*24*time.Hour {
+		t.Fatalf("notice=%s window=%s retention=%s cure=%s", NoticePeriod, AppealWindow, retention.Period(retention.StoreClosure), MaterialBreachCure)
 	}
-	if AppealWindowHours != 4416 || StoreRetentionHours != 4416 || StoreRetireAfter != 720*time.Hour || StoreRetireAfterHours != 720 {
-		t.Fatalf("hours=%d/%d/%d", AppealWindowHours, StoreRetentionHours, StoreRetireAfterHours)
+	if AppealWindowHours != 4416 || retention.Hours(retention.StoreClosure) != 4416 || StoreRetireAfter != 720*time.Hour || StoreRetireAfterHours != 720 {
+		t.Fatalf("hours=%d/%d/%d", AppealWindowHours, retention.Hours(retention.StoreClosure), StoreRetireAfterHours)
 	}
 	if AppealWindow < 184*24*time.Hour {
 		t.Fatalf("申覆期間 %s 短於任何連續六個曆月的最大長度（184 天）", AppealWindow)
 	}
-	// 關店後的個資保留期不短於任何連續六個曆月的最大長度（詐欺犯罪危害防制條例第 37 條第 1 項的六個月）：最長的六個曆月（7～12 月、12～5 月）是 184 天。
-	if StoreRetention < 184*24*time.Hour {
-		t.Fatalf("保留期 %s 短於任何連續六個曆月的最大長度（184 天）", StoreRetention)
+	if retention.Period(retention.StoreClosure) < 184*24*time.Hour {
+		t.Fatalf("保留期 %s 短於任何連續六個曆月的最大長度（184 天）", retention.Period(retention.StoreClosure))
 	}
-	// 防詐保存期（D3）：5 年，不短於任何連續五個曆年（最長 1826 天），而且是 StoreRetention 之外的另一個常數。
-	if IdentityHashRetention != 1826*24*time.Hour || IdentityHashRetentionHours != 43824 {
-		t.Fatalf("防詐保存期 %s／%d", IdentityHashRetention, IdentityHashRetentionHours)
+	if retention.Period(retention.IdentityHash) != 1826*24*time.Hour || retention.Hours(retention.IdentityHash) != 43824 {
+		t.Fatalf("防詐保存期 %s／%d", retention.Period(retention.IdentityHash), retention.Hours(retention.IdentityHash))
 	}
 }
 
-// 銀行帳號命中只列出，不能當關聯終止的依據；其他三種可以。
 func TestOnlyBankAccountHitsAreListOnly(t *testing.T) {
 	for _, id := range LinkedIdentityValues() {
 		if got, want := id.CountsAsGround(), id != LinkedBankAccount; got != want {
@@ -184,7 +180,6 @@ func TestRemediationCooldownCountsRejectionsOfEveryKind(t *testing.T) {
 		cause := CloseCauseEnded
 		return MeasureRequest{Kind: RequestKindRemediation, State: RequestClosed, DecidedAt: &decided, CloseCause: &cause}
 	}
-	// 新到舊：n 次駁回，第一次是申覆，其餘是解除請求；最近一次在 read 前 1 天。
 	build := func(n int, extra ...MeasureRequest) []MeasureRequest {
 		var out []MeasureRequest
 		for i := n; i >= 1; i-- {
@@ -279,25 +274,23 @@ func TestRemediationCooldownFieldsOnlyOnActiveRiskMeasures(t *testing.T) {
 	}
 }
 
-// 請求對外的狀態只有 EffectiveRequest 一個推導點：措施已不在生效中而儲存為 PENDING 的解除請求輸出 CLOSED（ENDED），結案時間是措施的結束時間、沒有
-// 裁定的管理員；其餘（生效中措施上的解除請求、已結束措施上的申覆、已裁定的請求）照儲存值；輸入不被修改。
 func TestEffectiveRequestClosesAMootRemediationAtTheMeasureEnd(t *testing.T) {
 	read := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
 	ends := read.Add(-time.Hour)
 	submitted := read.Add(-48 * time.Hour)
 	admin, reason := int64(9), "舊的"
-	pendingRemediation := MeasureRequest{Kind: RequestKindRemediation, State: RequestPending, SubmittedAt: submitted, DecidedByAdminID: &admin, DecisionReason: &reason}
+	pendingRemediation := MeasureRequest{Kind: RequestKindRemediation, State: RequestPending, SubmittedAt: submitted, Decider: &MeasureActor{AdminID: &admin}, DecisionReason: &reason}
 	pendingAppeal := MeasureRequest{Kind: RequestKindAppeal, State: RequestPending, SubmittedAt: submitted}
-	rejected := MeasureRequest{Kind: RequestKindRemediation, State: RequestRejected, SubmittedAt: submitted, DecidedAt: &ends, DecidedByAdminID: &admin, DecisionReason: &reason}
+	rejected := MeasureRequest{Kind: RequestKindRemediation, State: RequestRejected, SubmittedAt: submitted, DecidedAt: &ends, Decider: &MeasureActor{AdminID: &admin}, DecisionReason: &reason}
 
 	ended := Measure{Status: MeasureStatusEnforced, State: StateEnded, Basis: BasisRisk, EndsAt: &ends, ReadAt: read,
 		Requests: []MeasureRequest{pendingRemediation, rejected}}
 	got := ended.EffectiveRequests()
 	if g := got[0]; g.State != RequestClosed || g.CloseCause == nil || *g.CloseCause != CloseCauseEnded || g.DecidedAt == nil || !g.DecidedAt.Equal(ends) ||
-		g.DecidedByAdminID != nil || g.DecisionReason != nil || g.Kind != RequestKindRemediation {
+		g.Decider == nil || g.Decider.SystemCause == nil || *g.Decider.SystemCause != MeasureSystemCauseMeasureEnded || g.DecisionReason != nil || g.Kind != RequestKindRemediation {
 		t.Errorf("已結束措施上待處理的補正：%+v", g)
 	}
-	if g := got[1]; g.State != RequestRejected || g.DecidedByAdminID == nil || g.CloseCause != nil {
+	if g := got[1]; g.State != RequestRejected || g.Decider == nil || g.Decider.AdminID == nil || g.CloseCause != nil {
 		t.Errorf("已裁定的請求照儲存值：%+v", g)
 	}
 	if ended.Requests[0].State != RequestPending || ended.Requests[0].CloseCause != nil || ended.Requests[0].DecidedAt != nil {
@@ -324,8 +317,6 @@ func TestEffectiveRequestClosesAMootRemediationAtTheMeasureEnd(t *testing.T) {
 	}
 }
 
-// can_request_remediation 與 remediation_unavailable_reasons 來自同一份規則：每一格（狀態、依據、待處理的請求、冷卻）空清單 ⇔ 可以請求，
-// 原因依優先序（依據、狀態、待處理的請求、冷卻），而且與不經推導、直接照規則寫的期望相同。
 func TestRemediationUnavailableReasonsAgreeWithCanRequestRemediationOnEveryCell(t *testing.T) {
 	day := 24 * time.Hour
 	read := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
@@ -366,7 +357,6 @@ func TestRemediationUnavailableReasonsAgreeWithCanRequestRemediationOnEveryCell(
 						name += "/冷卻"
 					}
 
-					// 期望：照規則逐條寫。已結束措施上待處理的解除請求沒有標的，不算待處理。
 					var want []RemediationUnavailableReason
 					if basis != BasisRisk {
 						want = append(want, ReasonNotRisk)
@@ -398,7 +388,6 @@ func TestRemediationUnavailableReasonsAgreeWithCanRequestRemediationOnEveryCell(
 	}
 }
 
-// 伺服器句子用到的名詞（終止事由、風險類型）由共用文案目錄供應：model 的每個值在每個語系與受眾都要查得到，新增值而目錄沒有文字就紅。
 func TestCatalogCoversModuleValues(t *testing.T) {
 	audiences := map[string]uitext.Text{
 		"zh-TW":    uitext.For(uitext.ZhTW),
@@ -425,7 +414,6 @@ func TestCatalogCoversModuleValues(t *testing.T) {
 	}
 }
 
-// 不能申覆的原因的順序與邊界：已撤銷、已申覆過、申覆期間已過（終止合作，讀取時間 ≥ 期限）、有待處理的請求；CanAppeal 就是原因為空。
 func TestAppealUnavailableReasons(t *testing.T) {
 	start := time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC)
 	deadline := start.Add(AppealWindow)
@@ -466,8 +454,6 @@ func TestAppealUnavailableReasons(t *testing.T) {
 	}
 }
 
-// 終止事由的可用性（建立終止合作的前置條件）：開著的店所有事由（關聯帳號除外，它要來源措施）；已關閉的店沒有預告終止，其他事由只在帳號最近的 stint；
-// 已關閉而且不是最近的 stint 時都不行。
 func TestAvailableTerminationGroundsByTarget(t *testing.T) {
 	var all, noNotice []TerminationGround
 	for _, g := range TerminationGroundValues() {
@@ -499,7 +485,6 @@ func TestAvailableTerminationGroundsByTarget(t *testing.T) {
 	}
 }
 
-// 關聯終止的來源與可用性：來源要是仍生效、第 21.3 條事由的終止合作、在另一個帳號；可用性再加上沒有生效中的關聯終止與目標店家允許。
 func TestLinkedTerminationAvailability(t *testing.T) {
 	ground := func(g TerminationGround) *TerminationGround { return &g }
 	eligible := LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: ground(GroundFraud), AccountID: 1}
@@ -537,7 +522,6 @@ func TestLinkedTerminationAvailability(t *testing.T) {
 	}
 }
 
-// ApplyStore 的前置條件：終止先於停權（終止撤銷之前，解除停權也開不了店），原因各自帶 reason 與正確的訊息。
 func TestOpeningBlockSeparatesTerminationFromSuspension(t *testing.T) {
 	suspension := EffectiveMeasure{MeasureID: uuid.NewV7(), Kind: MeasureSuspension}
 	termination := EffectiveMeasure{MeasureID: uuid.NewV7(), Kind: MeasureTermination}
@@ -550,10 +534,10 @@ func TestOpeningBlockSeparatesTerminationFromSuspension(t *testing.T) {
 		want apperr.Reason
 		text string
 	}{
-		{"停權", SanctionedBy(suspension), apperr.ReasonStoreOpeningSuspended, "帳號停權中，解除停權前不能開店"},
-		{"終止", SanctionedBy(termination), apperr.ReasonStoreOpeningTerminated, "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。"},
-		{"停權加終止", SanctionedBy(suspension, termination), apperr.ReasonStoreOpeningTerminated, "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。"},
-		{"沒有推導過（fail-closed）", nil, apperr.ReasonStoreOpeningSuspended, "帳號停權中，解除停權前不能開店"},
+		{"停權", SanctionedBy(suspension), apperr.ReasonStoreOpeningSuspended, "account is suspended"},
+		{"終止", SanctionedBy(termination), apperr.ReasonStoreOpeningTerminated, "account has an effective termination"},
+		{"停權加終止", SanctionedBy(suspension, termination), apperr.ReasonStoreOpeningTerminated, "account has an effective termination"},
+		{"沒有推導過（fail-closed）", nil, apperr.ReasonStoreOpeningSuspended, "account is suspended"},
 	} {
 		var ae *apperr.Error
 		err := OpeningBlock(uitext.ZhTW, OpeningState{AccountActive: true, Sanctions: tc.s})
@@ -563,8 +547,6 @@ func TestOpeningBlockSeparatesTerminationFromSuspension(t *testing.T) {
 	}
 }
 
-// 開店入口的原因清單：依優先序（終止合作、停權、帳號正在刪除、已有店家），終止與停權同時存在時兩個都列、終止在前；只有終止時不再標成停權；
-// 沒有推導過（nil）時 fail-closed 標成停權。可以開店 ⇔ 清單為空。
 func TestOpeningBlockersAreOrderedAndExact(t *testing.T) {
 	suspension := EffectiveMeasure{MeasureID: uuid.NewV7(), Kind: MeasureSuspension}
 	termination := EffectiveMeasure{MeasureID: uuid.NewV7(), Kind: MeasureTermination}
@@ -600,7 +582,6 @@ func TestOpeningBlockersAreOrderedAndExact(t *testing.T) {
 	}
 }
 
-// 空值或不認得的原因不是「已有店家」：Err 回沒有分類的錯誤，不當成任何一種有效的原因。
 func TestUnknownOpeningBlockerIsNotAValidReason(t *testing.T) {
 	for _, b := range []OpeningBlocker{"", "SOMETHING_ELSE"} {
 		err := b.Err(uitext.ZhTW)
@@ -610,7 +591,6 @@ func TestUnknownOpeningBlockerIsNotAValidReason(t *testing.T) {
 	}
 }
 
-// legacyActionPredicates 是改成原因清單之前的四個布林判斷，逐字照舊；資料集測試用它當對照，鎖住「哪些狀態允許哪個動作」沒有改變。
 func legacyActionPredicates(m Measure) (update, extend, shorten, revoke bool) {
 	update = m.Status == MeasureStatusEnforced && (m.State == StateIssued || m.State == StateActive || m.State == StateScheduled) && m.Appeal() == nil && m.PendingRemediation() == nil
 	extend = m.Kind == MeasureSuspension && m.State == StateActive && m.Appeal() == nil && m.PendingRemediation() == nil
@@ -627,7 +607,6 @@ func TestActionUnavailableReasonsAgreeWithTheLegacyPredicatesOnEveryCell(t *test
 		kind   MeasureKind
 		state  MeasureState
 	}
-	// 只取 StateOf 推得出的組合：撤銷一定是 REVOKED，沒有限制效果的種類（警告、內容下架）未撤銷一定是 ISSUED，停權與終止不會是 ISSUED。
 	var cells []cell
 	for _, kind := range MeasureKindValues() {
 		cells = append(cells, cell{MeasureStatusRevoked, kind, StateRevoked})
@@ -693,13 +672,10 @@ func TestActionUnavailableReasonsAgreeWithTheLegacyPredicatesOnEveryCell(t *test
 	}
 }
 
-// legacyCanEnd 是改成原因清單之前的結束判斷：只限生效中的 RISK 措施，而且沒有待處理的解除請求；加上內容下架一律不能結束（它沒有結束入口，
-// 本來也不會有 ACTIVE 與 RISK，這裡明列是為了讓全部格子的驗證涵蓋這個種類）。
 func legacyCanEnd(m Measure) bool {
 	return m.Kind != MeasureContentTakedown && m.State == StateActive && m.Basis == BasisRisk && m.PendingRemediation() == nil
 }
 
-// 結束的原因清單與舊判斷在每一格都一致（空 ⇔ 可以結束），清單的內容與順序也固定：這是 can_end、End 的前置檢查與 end_unavailabilities 的同一個規則。
 func TestEndUnavailableReasonsAgreeWithTheLegacyPredicateOnEveryCell(t *testing.T) {
 	read := time.Date(2026, 10, 16, 12, 0, 0, 0, time.UTC)
 	pendingRemediation := []MeasureRequest{{Kind: RequestKindRemediation, State: RequestPending}}
@@ -733,7 +709,6 @@ func TestEndUnavailableReasonsAgreeWithTheLegacyPredicateOnEveryCell(t *testing.
 	if checked != len(MeasureKindValues())*3*5*2 {
 		t.Fatalf("checked=%d", checked)
 	}
-	// 內容與順序（獨立於實作的預期表）。
 	active := Measure{Kind: MeasureSuspension, Basis: BasisRisk, Status: MeasureStatusEnforced, State: StateActive, ReadAt: read}
 	for name, tc := range map[string]struct {
 		m    Measure
@@ -751,13 +726,11 @@ func TestEndUnavailableReasonsAgreeWithTheLegacyPredicateOnEveryCell(t *testing.
 			t.Errorf("%s：%v，要 %v", name, got, tc.want)
 		}
 	}
-	// 違規依據的句子與原本 admin 狀態卡寫死的字相同（搬到伺服器，不是新文案）。
 	if got := ActionUnavailableText(ActionReasonViolationBasis, MeasureActionEnd).Text; got != "因違規處分停權；違規認定只供查閱，撤銷要對這個措施進行。" {
 		t.Errorf("違規依據的句子：%q", got)
 	}
 }
 
-// 文字：每個有效原因至少在一個動作下有句子；UNSPECIFIED 與不認得的原因、凍結搭配不會凍結的動作都不是有效組合（空字串）；每句有主詞，不含 client 的導覽名稱。
 func TestActionUnavailableTextCoversEveryValidCombination(t *testing.T) {
 	for _, r := range MeasureActionUnavailableReasonValues() {
 		any := false
@@ -860,7 +833,6 @@ func TestActionUnavailableReasonsAreExactAndOrdered(t *testing.T) {
 	}
 }
 
-// CanRevokeFindings：依據是 VIOLATION，而且措施自己建立（發動措施是它）了至少一筆尚未撤銷的認定；只引用別人的、或自己的都已撤銷、或不是 VIOLATION 都不行。
 func TestCanRevokeFindings(t *testing.T) {
 	id, other := uuid.NewV7(), uuid.NewV7()
 	own := Violation{OriginMeasureID: id, Status: ViolationStatusEnforced}
@@ -887,7 +859,6 @@ func TestCanRevokeFindings(t *testing.T) {
 	}
 }
 
-// 員工看到的原因句與核可的字逐字相同（句子在模組文字來源的 staff 受眾），語系只有 zh-TW。
 func TestActionUnavailableTextIsTheApprovedStaffSentences(t *testing.T) {
 	for _, tc := range []struct {
 		reason MeasureActionUnavailableReason
@@ -926,7 +897,6 @@ func TestContentTakedownIsNotRestrictiveAndHasNoEndTime(t *testing.T) {
 	}
 }
 
-// 內容下架解除只走申覆：結束不可用（依據是違規認定），申覆可用；補正解除請求只限 RISK 依據，內容下架不會有。
 func TestContentTakedownIsReleasedOnlyThroughAppeal(t *testing.T) {
 	read := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	m := Measure{Kind: MeasureContentTakedown, Status: MeasureStatusEnforced, State: StateIssued, Basis: BasisViolation, ReadAt: read}
@@ -949,22 +919,41 @@ func TestContentTakedownIsReleasedOnlyThroughAppeal(t *testing.T) {
 
 func TestValidateContentTargetsRules(t *testing.T) {
 	id := func(n byte) uuid.UUID { var u uuid.UUID; u[15] = n; return u }
+	post := func(kind ContentKind, n byte) TakedownContent {
+		return TakedownContent{ContentRef: ContentRef{kind, id(n)}}
+	}
+	with := func(c TakedownContent, f func(*TakedownContent)) []TakedownContent {
+		f(&c)
+		return []TakedownContent{c}
+	}
+	evidenceID := id(77)
 	tests := []struct {
 		name string
-		in   []ContentRef
+		in   []TakedownContent
 		ok   bool
 	}{
-		{"一則貼文", []ContentRef{{ContentPost, id(1)}}, true},
-		{"三種內容各一", []ContentRef{{ContentPost, id(1)}, {ContentComment, id(2)}, {ContentForumEntry, id(3)}}, true},
-		{"同一個 id 不同種類不算重複", []ContentRef{{ContentPost, id(1)}, {ContentComment, id(1)}}, true},
+		{"一則貼文", []TakedownContent{post(ContentPost, 1)}, true},
+		{"三種內容各一", []TakedownContent{post(ContentPost, 1), post(ContentComment, 2), post(ContentForumEntry, 3)}, true},
+		{"同一個 id 不同種類不算重複", []TakedownContent{post(ContentPost, 1), post(ContentComment, 1)}, true},
 		{"空", nil, false},
-		{"重複", []ContentRef{{ContentPost, id(1)}, {ContentPost, id(1)}}, false},
-		{"未知種類", []ContentRef{{"STORE", id(1)}}, false},
-		{"空 ID", []ContentRef{{ContentPost, uuid.Nil()}}, false},
-		{"超過上限", func() []ContentRef {
-			var out []ContentRef
+		{"重複", []TakedownContent{post(ContentPost, 1), post(ContentPost, 1)}, false},
+		{"未知種類", []TakedownContent{post("STORE", 1)}, false},
+		{"空 ID", []TakedownContent{post(ContentPost, 0)}, false},
+		{"聊天目標帶 owner 證據參照", with(post(ContentChatMessage, 1), func(c *TakedownContent) {
+			c.EvidenceRef = &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerIM, SnapshotID: evidenceID}
+		}), true},
+		{"owner 證據參照為空 UUID", with(post(ContentChatMessage, 1), func(c *TakedownContent) {
+			c.EvidenceRef = &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerIM, SnapshotID: uuid.Nil()}
+		}), false},
+		{"商品", []TakedownContent{{ContentRef: ContentRef{ContentProduct, id(1)}}}, true},
+		{"商品與貼文混合", []TakedownContent{{ContentRef: ContentRef{ContentProduct, id(1)}}, post(ContentPost, 2)}, true},
+		{"商品不能帶 owner 證據參照", with(post(ContentProduct, 1), func(c *TakedownContent) {
+			c.EvidenceRef = &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: evidenceID}
+		}), false},
+		{"超過上限", func() []TakedownContent {
+			var out []TakedownContent
 			for i := range MaxTakedownContents + 1 {
-				out = append(out, ContentRef{ContentPost, id(byte(i + 1))})
+				out = append(out, post(ContentPost, byte(i+1)))
 			}
 			return out
 		}(), false},
@@ -974,5 +963,44 @@ func TestValidateContentTargetsRules(t *testing.T) {
 		if (err == nil) != tt.ok {
 			t.Errorf("%s：%v", tt.name, err)
 		}
+	}
+}
+
+func TestExcerptTruncatesAtRunesAndMarksOnlyWhenLonger(t *testing.T) {
+	exact := strings.Repeat("字", ExcerptRunes)
+	tests := []struct{ name, body, want string }{
+		{"空", "", ""},
+		{"剛好上限不加省略號", exact, exact},
+		{"超過一個字元加省略號", exact + "x", exact + "…"},
+		{"以字元而非位元組計", strings.Repeat("😀", ExcerptRunes+5), strings.Repeat("😀", ExcerptRunes) + "…"},
+		{"短文原樣", "短", "短"},
+	}
+	for _, tt := range tests {
+		if got := Excerpt(tt.body); got != tt.want {
+			t.Errorf("%s：got %q", tt.name, got)
+		}
+	}
+}
+
+func uid(n byte) uuid.UUID { var u uuid.UUID; u[15] = n; return u }
+
+func TestValidateContentRefsChecksShapeWithoutSnapshots(t *testing.T) {
+	ref := func(k ContentKind, n byte) ContentRef { return ContentRef{Kind: k, ID: uid(n)} }
+	for name, tc := range map[string]struct {
+		in []ContentRef
+		ok bool
+	}{
+		"一則": {[]ContentRef{ref(ContentPost, 1)}, true}, "空": {nil, false}, "重複": {[]ContentRef{ref(ContentPost, 1), ref(ContentPost, 1)}, false},
+		"未知種類": {[]ContentRef{ref("STORE", 1)}, false}, "空 ID": {[]ContentRef{{Kind: ContentPost}}, false},
+	} {
+		if err := ValidateContentRefs("Takedown.Contents", tc.in); (err == nil) != tc.ok {
+			t.Errorf("%s：%v", name, err)
+		}
+	}
+}
+
+func TestSnapshotStateValuesAreAllValuid(t *testing.T) {
+	if got := SnapshotStateValues(); len(got) != 3 {
+		t.Fatalf("%v", got)
 	}
 }

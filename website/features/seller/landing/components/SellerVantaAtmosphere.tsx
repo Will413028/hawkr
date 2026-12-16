@@ -62,9 +62,7 @@ export default function SellerVantaAtmosphere() {
 							zoom: 0.72,
 						}) as VantaEffect;
 					})
-					.catch(() => {
-						// The original CSS gradient remains the complete fallback.
-					});
+					.catch(() => {});
 			},
 			{ rootMargin: "240px 0px" },
 		);

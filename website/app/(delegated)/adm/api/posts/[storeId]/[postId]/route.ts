@@ -1,10 +1,16 @@
-import { forwardDelegated, numericSegment } from "../../../_forward";
-
-/**
- * 單一貼文（§6.1.9）：
- * - `GET`   → `GET /admin/sellers/{storeId}/posts/{postId}`（`posts.read`）
- * - `PATCH` → `PATCH /admin/sellers/{storeId}/posts/{postId}`（`posts.write`）
- */
+import {
+	forwardDelegatedConnect,
+	numericSegment,
+	postIdSegment,
+} from "../../../_forward";
+import {
+	bodyRecord,
+	etagOf,
+	mutationDto,
+	postDto,
+	requestIdOf,
+	updateFields,
+} from "../../_post-wire";
 
 type RouteContext = { params: Promise<{ storeId: string; postId: string }> };
 
@@ -13,11 +19,19 @@ export async function GET(
 	context: RouteContext,
 ): Promise<Response> {
 	const { storeId, postId } = await context.params;
-	return forwardDelegated(request, () => ({
-		method: "GET",
-		path: `/admin/sellers/${numericSegment(storeId)}/posts/${numericSegment(postId)}`,
-		timeout: "mutation",
-	}));
+	return forwardDelegatedConnect(request, () => {
+		const pathStoreId = numericSegment(storeId);
+		const id = postIdSegment(postId);
+		return {
+			storeId: pathStoreId,
+			method: "GET",
+			timeout: "mutation",
+			build: () => async (client, options) => {
+				const message = await client.getMyPost({ postId: id }, options);
+				return message.post ? postDto(message.post) : null;
+			},
+		};
+	});
 }
 
 export async function PATCH(
@@ -25,9 +39,25 @@ export async function PATCH(
 	context: RouteContext,
 ): Promise<Response> {
 	const { storeId, postId } = await context.params;
-	return forwardDelegated(request, () => ({
-		method: "PATCH",
-		path: `/admin/sellers/${numericSegment(storeId)}/posts/${numericSegment(postId)}`,
-		timeout: "mutation",
-	}));
+	return forwardDelegatedConnect(request, () => {
+		const pathStoreId = numericSegment(storeId);
+		const id = postIdSegment(postId);
+		return {
+			storeId: pathStoreId,
+			method: "PATCH",
+			timeout: "mutation",
+			build: (input) => {
+				const body = bodyRecord(input);
+				const requestId = requestIdOf(input);
+				const { post, updateMask } = updateFields(id, etagOf(body), body);
+				return async (client, options) => {
+					const message = await client.updatePost(
+						{ requestId, post, updateMask },
+						options,
+					);
+					return mutationDto(message.post);
+				};
+			},
+		};
+	});
 }

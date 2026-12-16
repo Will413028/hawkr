@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
 import type {
 	Favorite,
 	Follow,
@@ -20,12 +21,13 @@ import { useAccountStatus } from "@/lib/auth/use-account-status";
 import {
 	type CouponItem,
 	claimCoupon,
-	fetchAvailableCoupons,
+	fetchClaimableCampaigns,
 	fetchMyCoupons,
 	type MyCouponItem,
 } from "@/lib/coupons/repo";
 import { fetchFavorites, removeFavorite } from "@/lib/favorites/repo";
 import { fetchFollowing, setSellerFollow } from "@/lib/follow/repo";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { fetchMemberCards } from "@/lib/member-cards/repo";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import {
@@ -56,11 +58,6 @@ function useBuyerQueryScope() {
 	};
 }
 
-/**
- * Load-more controls shared by the buyer cursor lists. A tap while the next
- * page is in flight is ignored (`cancelRefetch: false`), so double taps never
- * request the same page twice.
- */
 function cursorListControls(
 	status: AuthStatus,
 	query: Pick<
@@ -84,17 +81,14 @@ function cursorListControls(
 	};
 }
 
-/* ===== Coupons ===== */
-
 interface CouponState {
 	my: MyCouponItem[];
 	available: CouponItem[];
 }
 
-const EMPTY_COUPONS: CouponState = { my: [], available: [] };
-
 export function useCoupons() {
 	const { identity, status, scope } = useBuyerQueryScope();
+	const defaults = useDefaultErrorText();
 	const signedIn = status === "signedIn";
 	const queryClient = useQueryClient();
 	const queryKey = queryKeys.buyer.coupons(identity, scope);
@@ -103,15 +97,15 @@ export function useCoupons() {
 		queryFn: accountQueryFn(status, async (): Promise<CouponState> => {
 			const [my, available] = await Promise.all([
 				fetchMyCoupons({ pageSize: 50 }),
-				fetchAvailableCoupons({ pageSize: 50 })
-					.then((r) => r.records)
+				fetchClaimableCampaigns({ pageSize: 50 })
+					.then((campaigns) => campaigns)
 					.catch(() => []),
 			]);
 			return { my, available };
 		}),
 	});
 	const claimMutation = useMutation({
-		mutationFn: (id: number | string) => claimCoupon(id),
+		mutationFn: (id: string) => claimCoupon(id),
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey });
 		},
@@ -130,17 +124,15 @@ export function useCoupons() {
 		my,
 		available,
 		loading: accountQueryPending(status, query.isPending),
-		error: errorMessage(query.error, "載入優惠券失敗"),
+		error: query.error ? errorText(query.error, defaults) : null,
 		refresh: async () => {
 			await query.refetch();
 		},
-		claim: async (id: number | string) => {
+		claim: async (id: string) => {
 			await claimMutation.mutateAsync(id);
 		},
 	};
 }
-
-/* ===== Favorites ===== */
 
 export function useFavorites(options: { enabled?: boolean } = {}) {
 	const { identity, status, scope } = useBuyerQueryScope();
@@ -159,9 +151,6 @@ export function useFavorites(options: { enabled?: boolean } = {}) {
 	});
 	const removeMutation = useMutation({
 		mutationFn: (productId: number | string) => removeFavorite(productId),
-		// Keep the initiating row mounted while the request is pending so its
-		// Button can expose the shared branded loading state. Remove it only after
-		// the backend confirms success; a failure therefore needs no visual rollback.
 		onSuccess: async (_result, productId) => {
 			await queryClient.cancelQueries({ queryKey });
 			queryClient.setQueryData<
@@ -200,8 +189,6 @@ export function useFavorites(options: { enabled?: boolean } = {}) {
 	};
 }
 
-/* ===== Follow ===== */
-
 export function useFollowing(options: { enabled?: boolean } = {}) {
 	const { identity, status, scope } = useBuyerQueryScope();
 	const signedIn = status === "signedIn";
@@ -219,8 +206,6 @@ export function useFollowing(options: { enabled?: boolean } = {}) {
 	});
 	const unfollowMutation = useMutation({
 		mutationFn: ({ id }: { id: number | string }) => setSellerFollow(id, false),
-		// As with favourites, retain the row until success so the initiating
-		// control remains visible and can be locked against duplicate requests.
 		onSuccess: async (_result, { id }) => {
 			await queryClient.cancelQueries({ queryKey });
 			queryClient.setQueryData<
@@ -259,8 +244,6 @@ export function useFollowing(options: { enabled?: boolean } = {}) {
 		unfollow,
 	};
 }
-
-/* ===== History ===== */
 
 export function useHistory() {
 	const { identity, status, scope } = useBuyerQueryScope();
@@ -316,8 +299,6 @@ export function useHistory() {
 	};
 }
 
-/* ===== Member cards (會員卡) ===== */
-
 export function useMemberCards() {
 	const { identity, status, scope } = useBuyerQueryScope();
 	const signedIn = status === "signedIn";
@@ -344,17 +325,6 @@ export function useMemberCards() {
 	};
 }
 
-/* ===== Profile ===== */
-
-/**
- * `enabled` lets a caller that doesn't always need the buyer profile skip the
- * `/app/buyers/me` request entirely (a seller-only account 403s that endpoint).
- * Defaults to `true` so existing callers are unaffected.
- *
- * The header's nickname and avatar come from the server's session answer, so every
- * successful profile change (`save`, `updateAvatar`) asks the server again via
- * `router.refresh()`.
- */
 export function useProfile(options: { enabled?: boolean } = {}) {
 	const { identity, status } = useBuyerQueryScope();
 	const signedIn = status === "signedIn";

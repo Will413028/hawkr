@@ -8,8 +8,7 @@ interface EmptyStatePanelProps {
 	description: string;
 	className?: string;
 	iconSize?: number;
-	/** Heading level for the title. Default `h2`; pass `h3` when the empty state
-	 *  sits inside a section that already owns an `h2`. */
+
 	titleAs?: "h2" | "h3" | "h4";
 }
 

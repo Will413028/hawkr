@@ -1,6 +1,3 @@
-// Package content 是 content 模組的 Connect handler：前台的 hawkr.content.v1alpha1 與後台的
-// hawkr.admin.content.v1alpha1。這裡只做欄位的轉換與分頁 token、field mask 這類傳輸層的事，
-// 業務規則在 internal/modules/content。
 package content
 
 import (
@@ -14,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
 )
 
-// Public 實作 ContentPublicService。
 type Public struct {
 	m      *content.Module
 	images rpc.Images
@@ -22,7 +18,6 @@ type Public struct {
 
 var _ contentv1alpha1connect.ContentPublicServiceHandler = (*Public)(nil)
 
-// NewPublic 建立前台的 handler。
 func NewPublic(m *content.Module, images rpc.Images) *Public {
 	return &Public{m: m, images: images}
 }

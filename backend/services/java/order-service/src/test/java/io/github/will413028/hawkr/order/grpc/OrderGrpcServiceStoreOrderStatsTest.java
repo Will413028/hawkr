@@ -3,13 +3,12 @@ package io.github.will413028.hawkr.order.grpc;
 import io.github.will413028.hawkr.common.config.MediaUrlProperties;
 import io.github.will413028.hawkr.common.utils.code.GrpcResponseCode;
 import io.github.will413028.hawkr.order.checkout.CheckoutService;
-import io.github.will413028.hawkr.order.checkout.client.CheckoutCouponGrpcClient;
+import io.github.will413028.hawkr.order.service.CouponReleaseService;
 import io.github.will413028.hawkr.order.checkout.client.SellerGrpcClient;
 import io.github.will413028.hawkr.order.entity.StoreOrderStatsResult;
 import io.github.will413028.hawkr.order.grpc.client.BuyerGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.MediaGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.PaymentGrpcClient;
-import io.github.will413028.hawkr.order.grpc.client.ShippingGrpcClient;
 import io.github.will413028.hawkr.order.mq.OrderEventPublisher;
 import io.github.will413028.hawkr.order.repository.GrantPaymentTaskRepository;
 import io.github.will413028.hawkr.order.repository.OrderItemRepository;
@@ -32,20 +31,18 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** ListStoreOrderStats 的參數驗證、預設頁大小與欄位映射。 */
 class OrderGrpcServiceStoreOrderStatsTest {
-
     private final OrderService orderService = mock(OrderService.class);
 
     private OrderGrpcService buildService() {
         return new OrderGrpcService(orderService, mock(CheckoutService.class),
-                mock(CheckoutCouponGrpcClient.class), mock(OrderRepository.class),
-                mock(OrderItemRepository.class), mock(ShippingGrpcClient.class),
+                mock(CouponReleaseService.class), mock(OrderRepository.class),
+                mock(OrderItemRepository.class),
                 mock(PaymentGrpcClient.class), mock(SellerGrpcClient.class),
                 mock(BuyerGrpcClient.class), mock(MediaGrpcClient.class),
                 mock(MediaUrlProperties.class), mock(GrantPaymentTaskRepository.class),
                 mock(io.github.will413028.hawkr.order.repository.OrderInvoiceSnapshotRepository.class),
-                mock(OrderEventPublisher.class), "");
+                mock(OrderEventPublisher.class));
     }
 
     @SuppressWarnings("unchecked")

@@ -22,8 +22,6 @@ import {
 	GIF_CROP_MAX_EDGE as PROTOCOL_MAX_EDGE,
 } from "@/lib/media/gif-crop-protocol";
 
-// Keep these limits visible to upload UI/tests without making the worker import
-// this browser-facing module (which would create a worker bundle cycle).
 export const GIF_CROP_MAX_BYTES = PROTOCOL_MAX_BYTES;
 export const GIF_CROP_MAX_EDGE = PROTOCOL_MAX_EDGE;
 
@@ -40,7 +38,7 @@ export class GifCropError extends Error {
 export interface AnimatedGifCropOptions extends GifEditSettings {
 	containAspect: number;
 	maxOutput?: number;
-	/** Retry smaller output sizes to fit upload limits; crop, time and FPS stay fixed. */
+
 	autoFit?: boolean;
 	signal?: AbortSignal;
 	onProgress?: (progress: number) => void;
@@ -61,11 +59,6 @@ function assertCropArea(area: CropAreaPixels): void {
 	}
 }
 
-/**
- * Rebuild an animated GIF using the seller-authored crop and transparent 4:3
- * padding. The worker never uploads anything; its one returned File continues
- * through the existing Media Service staged-upload lifecycle.
- */
 export async function cropAnimatedGifFile(
 	file: File,
 	area: CropAreaPixels,
@@ -127,7 +120,6 @@ export async function cropAnimatedGifFile(
 	for (let attempt = 0; attempt < outputSizes.length; attempt += 1) {
 		if (options.signal?.aborted) throw abortError();
 		if (attempt > 0) {
-			// Each attempt transfers ownership and terminates its worker before retry.
 			buffer = await normalized.arrayBuffer();
 			if (options.signal?.aborted) throw abortError();
 		}
@@ -141,9 +133,7 @@ export async function cropAnimatedGifFile(
 			if (options.signal?.aborted) throw abortError();
 			try {
 				options.onProgress?.(1);
-			} catch {
-				// Presentation callbacks must not discard a completed output.
-			}
+			} catch {}
 			return result;
 		} catch (error) {
 			if (options.signal?.aborted) throw abortError();
@@ -183,9 +173,7 @@ function runWorkerAttempt(
 		const reportProgress = (progress: number) => {
 			try {
 				options.onProgress?.(progress);
-			} catch {
-				// A presentation callback must never strand the processing promise.
-			}
+			} catch {}
 		};
 		const settleReject = (error: unknown) => {
 			if (settled) return;

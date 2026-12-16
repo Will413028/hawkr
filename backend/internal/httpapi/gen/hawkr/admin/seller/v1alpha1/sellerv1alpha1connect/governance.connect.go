@@ -6,7 +6,7 @@
 // 通報與案件分開。一筆通報是一位檢舉人的一次送出（含之後的補充）；同一家店、同一個平台判定類別，同時最多一個進行中的案件。
 // 通報先分案（判定類別並掛到案件，或不開案件直接設定結果），案件再由一次決定結案；記內部註記、
 // 導出措施（警告、停權與終止合作，依據是認定、風險類型或契約條款）。措施與它依據的認定、申覆的訊息在 measure.proto。
-// 檢舉人送出檢舉在 hawkr.seller.v1alpha1 的 SellerReportAppService、SellerReportPublicService；賣家看措施與申覆在 SellerAppService。
+// 檢舉人送出檢舉在 hawkr.seller.v1alpha1 的 SellerReportAppService；賣家看措施與申覆在 SellerAppService。
 //
 // 狀態的推進是指令（TriageReport、ResolveReport、MoveReport、DecideCase、ChangeCaseSeverity、CreateCaseInquiry、RecordCaseInquiryReply、WithdrawCaseInquiry、CompleteAuthorityOrder、ExtendAuthorityOrderHold、RecordAuthorityTargetNotice），不是改欄位：每個指令只在前置條件成立時
 // 可以做，其餘回 failed_precondition（訊息是第一個原因的句子）；能不能做看回應裡的 can_*、available_outcomes 與 decision_options（同一個函式，
@@ -116,6 +116,12 @@ const (
 	// SellerGovernanceAdminServiceGetMeasureProcedure is the fully-qualified name of the
 	// SellerGovernanceAdminService's GetMeasure RPC.
 	SellerGovernanceAdminServiceGetMeasureProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/GetMeasure"
+	// SellerGovernanceAdminServiceGetMatchReviewProcedure is the fully-qualified name of the
+	// SellerGovernanceAdminService's GetMatchReview RPC.
+	SellerGovernanceAdminServiceGetMatchReviewProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/GetMatchReview"
+	// SellerGovernanceAdminServiceResolveMatchReviewProcedure is the fully-qualified name of the
+	// SellerGovernanceAdminService's ResolveMatchReview RPC.
+	SellerGovernanceAdminServiceResolveMatchReviewProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ResolveMatchReview"
 	// SellerGovernanceAdminServiceListMeasuresProcedure is the fully-qualified name of the
 	// SellerGovernanceAdminService's ListMeasures RPC.
 	SellerGovernanceAdminServiceListMeasuresProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ListMeasures"
@@ -131,6 +137,9 @@ const (
 	// SellerGovernanceAdminServiceScheduleMeasureReviewProcedure is the fully-qualified name of the
 	// SellerGovernanceAdminService's ScheduleMeasureReview RPC.
 	SellerGovernanceAdminServiceScheduleMeasureReviewProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ScheduleMeasureReview"
+	// SellerGovernanceAdminServiceMarkLinkedAccountReviewedProcedure is the fully-qualified name of the
+	// SellerGovernanceAdminService's MarkLinkedAccountReviewed RPC.
+	SellerGovernanceAdminServiceMarkLinkedAccountReviewedProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/MarkLinkedAccountReviewed"
 	// SellerGovernanceAdminServiceDecideAppealProcedure is the fully-qualified name of the
 	// SellerGovernanceAdminService's DecideAppeal RPC.
 	SellerGovernanceAdminServiceDecideAppealProcedure = "/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/DecideAppeal"
@@ -161,7 +170,7 @@ const (
 // hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService service.
 type SellerGovernanceAdminServiceClient interface {
 	// ListReports 是通報的清單，可依處理狀態、生效的類別、店家與案件篩選。預設新到舊；state 是 AWAITING_TRIAGE 或指定 case_id 時依建立時間舊到新
-	// （待分案與案件成員的處理順序）。清單的通報不帶 contact、evidence 與 supplements（GetReport 才有）。
+	// （待分案與案件成員的處理順序）。清單的通報不帶 evidence 與 supplements（GetReport 才有）。
 	ListReports(context.Context, *connect.Request[v1alpha1.ListReportsRequest]) (*connect.Response[v1alpha1.ListReportsResponse], error)
 	// GetReport 讀一筆通報，含補充、佐證與 etag；can_* 與 available_outcomes 是此刻能做的動作。
 	GetReport(context.Context, *connect.Request[v1alpha1.GetReportRequest]) (*connect.Response[v1alpha1.GetReportResponse], error)
@@ -192,12 +201,12 @@ type SellerGovernanceAdminServiceClient interface {
 	// CreateCaseInquiry 對案件的賣家發一筆詢問（提供紀錄或請說明，有期限；詢問只帶管理員轉述的說明，不附通報原文、佐證與檢舉人）。每個案件同時最多
 	// 一筆還沒結束的詢問；案件結案後、店家的個資已依保留期限清除後不能發（關店不擋）。建立讓案件的 etag 前進，案件進入「等賣家」（awaiting_seller），
 	// 不在「待決定」。不帶 etag；request_id 選填（AIP-155）：同一位管理員以同一個 request_id 重送，回傳原本那一筆，內容不同回 invalid_argument。
-	// 賣家端的畫面上線（10f）之前，系統不會通知賣家，請管理員另外聯絡。
+	// 詢問建立後即出現在賣家中心，賣家在那裡回覆；推播與 email 由通知功能處理。
 	CreateCaseInquiry(context.Context, *connect.Request[v1alpha1.CreateCaseInquiryRequest]) (*connect.Response[v1alpha1.CreateCaseInquiryResponse], error)
 	// ListCaseInquiries 列出案件的詢問，舊到新。案件不存在回 not_found。
 	ListCaseInquiries(context.Context, *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error)
 	// RecordCaseInquiryReply 記下系統外收到的賣家回覆（管道、收到的時間、內容與最多 5 份附件），記下之後這筆詢問就結束；要再問，另發一筆詢問。
-	// 收到的時間不早於詢問建立、不晚於現在；案件的「待決定」從這個時間重新起算。附件是機敏檔（先以機敏上傳取得 staged token）。已經記過時回原本那一則
+	// 收到的時間不早於詢問建立、不晚於現在；案件的「待決定」從這個時間重新起算。管道不能選 SELLER_CENTER（那是賣家自己在賣家中心的回覆），選了回 invalid_argument。附件是機敏檔（先以機敏上傳取得 staged token）。已經記過時回原本那一則
 	// （already_recorded）；詢問已撤回回 failed_precondition。不帶 etag。
 	RecordCaseInquiryReply(context.Context, *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error)
 	// WithdrawCaseInquiry 撤回還沒回覆的詢問（賣家不必再回覆）。案件因決定或通報都移走而結案時，還沒結束的詢問由系統撤回（withdraw_cause 是 CASE_CLOSED）。
@@ -237,6 +246,8 @@ type SellerGovernanceAdminServiceClient interface {
 	CreateMeasure(context.Context, *connect.Request[v1alpha1.CreateMeasureRequest]) (*connect.Response[v1alpha1.CreateMeasureResponse], error)
 	// GetMeasure 讀一筆措施，含全部版本（revisions，舊到新）、依據的認定與申覆的佐證。內部註記不內嵌，用 ListMeasureNotes 讀。
 	GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error)
+	GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error)
+	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
 	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
 	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
 	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。source_case_id 只列某個案件導出的措施，source_report_id 只列依據的認定以某筆通報為來源的措施。
@@ -252,15 +263,19 @@ type SellerGovernanceAdminServiceClient interface {
 	EndMeasure(context.Context, *connect.Request[v1alpha1.EndMeasureRequest]) (*connect.Response[v1alpha1.EndMeasureResponse], error)
 	// RevokeMeasure 撤銷措施並在同一個 transaction 解除它的效果。etag 必填。申覆待裁定時回 failed_precondition（先裁定申覆）；
 	// 已撤銷的回 failed_precondition。revoke_findings 為 true 時撤銷這個措施自己建立的認定，並連帶撤銷引用那些認定的其他措施
-	// （原因 FINDING_REVOKED，待處理的請求以 CLOSED 結案）；只在措施的 can_revoke_findings 為 true 時可以設（否則回 invalid_argument）。reason 不可以是 APPEAL_ACCEPTED、
-	// FINDING_REVOKED 或 SOURCE_REVOKED。撤銷終止合作：同一個 transaction 恢復同一個店家的條件是，店家是因終止合作而關閉的、造成關店的那一筆（在這次撤銷之後）已撤銷、
+	// （原因 CASCADED，待處理的請求以 CLOSED 結案）；只在措施的 can_revoke_findings 為 true 時可以設（否則回 invalid_argument）。reason 不可以是 APPEAL_ACCEPTED、
+	// CASCADED。撤銷終止合作：同一個 transaction 恢復同一個店家的條件是，店家是因終止合作而關閉的、造成關店的那一筆（在這次撤銷之後）已撤銷、
 	// 撤銷之後帳號沒有仍生效中的終止（預定生效的預告不算）、還沒到保留期（關店後 184 天，與帳號上未撤銷的終止的最晚申覆期限〔生效後 184 天〕，取較晚者）而且沒有被個資清理；
 	// 帳號已另開新店則只撤銷。不符合時只撤銷紀錄與禁止入駐（例如先撤銷造成關店的那一筆、帳號另有生效中的終止時店家仍關閉，等最後一筆也撤銷才恢復）。撤銷來源終止時，以它為來源的關聯終止在同一個
-	// transaction 一併撤銷（SOURCE_REVOKED）。etag 與目前的版本不符一律回 aborted（VERSION_CONFLICT），不寫入。
+	// transaction 一併撤銷（CASCADED）。etag 與目前的版本不符一律回 aborted（VERSION_CONFLICT），不寫入。
 	RevokeMeasure(context.Context, *connect.Request[v1alpha1.RevokeMeasureRequest]) (*connect.Response[v1alpha1.RevokeMeasureResponse], error)
 	// ScheduleMeasureReview 重新排定 RISK 措施的複審期限（落在現在之後、30 天以內），並在同一個 transaction 寫一則內部註記（note
 	// 必填）。只限生效中的 RISK 停權。後台的 etag 改變、賣家的 etag 不變。
 	ScheduleMeasureReview(context.Context, *connect.Request[v1alpha1.ScheduleMeasureReviewRequest]) (*connect.Response[v1alpha1.ScheduleMeasureReviewResponse], error)
+	// MarkLinkedAccountReviewed 把措施詳情上的一個關聯帳號標為已檢視（處置「共用銀行帳號」待辦）：這一對（措施、帳號）此後不再出現在待辦（SHARED_BANK_ACCOUNT）。
+	// 這一對必須是銀行帳號 fingerprint 命中的關聯帳號，措施或命中不存在回 not_found。冪等：已標過回成功、不改原來的時間與管理員。不改 measures，所以不帶 etag，
+	// 措施的 etag 不變。權限是獨立的 seller.measures.review_linked_account（adminauth 一支方法一個權限）。
+	MarkLinkedAccountReviewed(context.Context, *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error)
 	// DecideAppeal 裁定措施的申覆：ACCEPTED 在同一個 transaction 撤銷措施並解除效果（revoke_findings 為 true 時一併撤銷認定；終止合作的
 	// 恢復店家與關聯終止的連帶撤銷同 RevokeMeasure）；終止合作期滿前提出的申覆，期滿後仍可裁定；
 	// REJECTED 措施不變。兩者都必須附理由，賣家看得到。只有待處理的申覆可以。etag 必填；etag 不符（包含裁定已經生效後再帶舊
@@ -449,6 +464,19 @@ func NewSellerGovernanceAdminServiceClient(httpClient connect.HTTPClient, baseUR
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getMatchReview: connect.NewClient[v1alpha1.GetMatchReviewRequest, v1alpha1.GetMatchReviewResponse](
+			httpClient,
+			baseURL+SellerGovernanceAdminServiceGetMatchReviewProcedure,
+			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("GetMatchReview")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		resolveMatchReview: connect.NewClient[v1alpha1.ResolveMatchReviewRequest, v1alpha1.ResolveMatchReviewResponse](
+			httpClient,
+			baseURL+SellerGovernanceAdminServiceResolveMatchReviewProcedure,
+			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ResolveMatchReview")),
+			connect.WithClientOptions(opts...),
+		),
 		listMeasures: connect.NewClient[v1alpha1.ListMeasuresRequest, v1alpha1.ListMeasuresResponse](
 			httpClient,
 			baseURL+SellerGovernanceAdminServiceListMeasuresProcedure,
@@ -478,6 +506,13 @@ func NewSellerGovernanceAdminServiceClient(httpClient connect.HTTPClient, baseUR
 			httpClient,
 			baseURL+SellerGovernanceAdminServiceScheduleMeasureReviewProcedure,
 			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ScheduleMeasureReview")),
+			connect.WithClientOptions(opts...),
+		),
+		markLinkedAccountReviewed: connect.NewClient[v1alpha1.MarkLinkedAccountReviewedRequest, v1alpha1.MarkLinkedAccountReviewedResponse](
+			httpClient,
+			baseURL+SellerGovernanceAdminServiceMarkLinkedAccountReviewedProcedure,
+			connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("MarkLinkedAccountReviewed")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
 		decideAppeal: connect.NewClient[v1alpha1.DecideAppealRequest, v1alpha1.DecideAppealResponse](
@@ -560,11 +595,14 @@ type sellerGovernanceAdminServiceClient struct {
 	revokeAuthorityOrder        *connect.Client[v1alpha1.RevokeAuthorityOrderRequest, v1alpha1.RevokeAuthorityOrderResponse]
 	createMeasure               *connect.Client[v1alpha1.CreateMeasureRequest, v1alpha1.CreateMeasureResponse]
 	getMeasure                  *connect.Client[v1alpha1.GetMeasureRequest, v1alpha1.GetMeasureResponse]
+	getMatchReview              *connect.Client[v1alpha1.GetMatchReviewRequest, v1alpha1.GetMatchReviewResponse]
+	resolveMatchReview          *connect.Client[v1alpha1.ResolveMatchReviewRequest, v1alpha1.ResolveMatchReviewResponse]
 	listMeasures                *connect.Client[v1alpha1.ListMeasuresRequest, v1alpha1.ListMeasuresResponse]
 	updateMeasure               *connect.Client[v1alpha1.UpdateMeasureRequest, v1alpha1.UpdateMeasureResponse]
 	endMeasure                  *connect.Client[v1alpha1.EndMeasureRequest, v1alpha1.EndMeasureResponse]
 	revokeMeasure               *connect.Client[v1alpha1.RevokeMeasureRequest, v1alpha1.RevokeMeasureResponse]
 	scheduleMeasureReview       *connect.Client[v1alpha1.ScheduleMeasureReviewRequest, v1alpha1.ScheduleMeasureReviewResponse]
+	markLinkedAccountReviewed   *connect.Client[v1alpha1.MarkLinkedAccountReviewedRequest, v1alpha1.MarkLinkedAccountReviewedResponse]
 	decideAppeal                *connect.Client[v1alpha1.DecideAppealRequest, v1alpha1.DecideAppealResponse]
 	decideRemediation           *connect.Client[v1alpha1.DecideRemediationRequest, v1alpha1.DecideRemediationResponse]
 	createMeasureNote           *connect.Client[v1alpha1.CreateMeasureNoteRequest, v1alpha1.CreateMeasureNoteResponse]
@@ -703,6 +741,17 @@ func (c *sellerGovernanceAdminServiceClient) GetMeasure(ctx context.Context, req
 	return c.getMeasure.CallUnary(ctx, req)
 }
 
+// GetMatchReview calls hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetMatchReview.
+func (c *sellerGovernanceAdminServiceClient) GetMatchReview(ctx context.Context, req *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error) {
+	return c.getMatchReview.CallUnary(ctx, req)
+}
+
+// ResolveMatchReview calls
+// hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ResolveMatchReview.
+func (c *sellerGovernanceAdminServiceClient) ResolveMatchReview(ctx context.Context, req *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error) {
+	return c.resolveMatchReview.CallUnary(ctx, req)
+}
+
 // ListMeasures calls hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListMeasures.
 func (c *sellerGovernanceAdminServiceClient) ListMeasures(ctx context.Context, req *connect.Request[v1alpha1.ListMeasuresRequest]) (*connect.Response[v1alpha1.ListMeasuresResponse], error) {
 	return c.listMeasures.CallUnary(ctx, req)
@@ -727,6 +776,12 @@ func (c *sellerGovernanceAdminServiceClient) RevokeMeasure(ctx context.Context, 
 // hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ScheduleMeasureReview.
 func (c *sellerGovernanceAdminServiceClient) ScheduleMeasureReview(ctx context.Context, req *connect.Request[v1alpha1.ScheduleMeasureReviewRequest]) (*connect.Response[v1alpha1.ScheduleMeasureReviewResponse], error) {
 	return c.scheduleMeasureReview.CallUnary(ctx, req)
+}
+
+// MarkLinkedAccountReviewed calls
+// hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MarkLinkedAccountReviewed.
+func (c *sellerGovernanceAdminServiceClient) MarkLinkedAccountReviewed(ctx context.Context, req *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error) {
+	return c.markLinkedAccountReviewed.CallUnary(ctx, req)
 }
 
 // DecideAppeal calls hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.DecideAppeal.
@@ -775,7 +830,7 @@ func (c *sellerGovernanceAdminServiceClient) ListViolations(ctx context.Context,
 // hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService service.
 type SellerGovernanceAdminServiceHandler interface {
 	// ListReports 是通報的清單，可依處理狀態、生效的類別、店家與案件篩選。預設新到舊；state 是 AWAITING_TRIAGE 或指定 case_id 時依建立時間舊到新
-	// （待分案與案件成員的處理順序）。清單的通報不帶 contact、evidence 與 supplements（GetReport 才有）。
+	// （待分案與案件成員的處理順序）。清單的通報不帶 evidence 與 supplements（GetReport 才有）。
 	ListReports(context.Context, *connect.Request[v1alpha1.ListReportsRequest]) (*connect.Response[v1alpha1.ListReportsResponse], error)
 	// GetReport 讀一筆通報，含補充、佐證與 etag；can_* 與 available_outcomes 是此刻能做的動作。
 	GetReport(context.Context, *connect.Request[v1alpha1.GetReportRequest]) (*connect.Response[v1alpha1.GetReportResponse], error)
@@ -806,12 +861,12 @@ type SellerGovernanceAdminServiceHandler interface {
 	// CreateCaseInquiry 對案件的賣家發一筆詢問（提供紀錄或請說明，有期限；詢問只帶管理員轉述的說明，不附通報原文、佐證與檢舉人）。每個案件同時最多
 	// 一筆還沒結束的詢問；案件結案後、店家的個資已依保留期限清除後不能發（關店不擋）。建立讓案件的 etag 前進，案件進入「等賣家」（awaiting_seller），
 	// 不在「待決定」。不帶 etag；request_id 選填（AIP-155）：同一位管理員以同一個 request_id 重送，回傳原本那一筆，內容不同回 invalid_argument。
-	// 賣家端的畫面上線（10f）之前，系統不會通知賣家，請管理員另外聯絡。
+	// 詢問建立後即出現在賣家中心，賣家在那裡回覆；推播與 email 由通知功能處理。
 	CreateCaseInquiry(context.Context, *connect.Request[v1alpha1.CreateCaseInquiryRequest]) (*connect.Response[v1alpha1.CreateCaseInquiryResponse], error)
 	// ListCaseInquiries 列出案件的詢問，舊到新。案件不存在回 not_found。
 	ListCaseInquiries(context.Context, *connect.Request[v1alpha1.ListCaseInquiriesRequest]) (*connect.Response[v1alpha1.ListCaseInquiriesResponse], error)
 	// RecordCaseInquiryReply 記下系統外收到的賣家回覆（管道、收到的時間、內容與最多 5 份附件），記下之後這筆詢問就結束；要再問，另發一筆詢問。
-	// 收到的時間不早於詢問建立、不晚於現在；案件的「待決定」從這個時間重新起算。附件是機敏檔（先以機敏上傳取得 staged token）。已經記過時回原本那一則
+	// 收到的時間不早於詢問建立、不晚於現在；案件的「待決定」從這個時間重新起算。管道不能選 SELLER_CENTER（那是賣家自己在賣家中心的回覆），選了回 invalid_argument。附件是機敏檔（先以機敏上傳取得 staged token）。已經記過時回原本那一則
 	// （already_recorded）；詢問已撤回回 failed_precondition。不帶 etag。
 	RecordCaseInquiryReply(context.Context, *connect.Request[v1alpha1.RecordCaseInquiryReplyRequest]) (*connect.Response[v1alpha1.RecordCaseInquiryReplyResponse], error)
 	// WithdrawCaseInquiry 撤回還沒回覆的詢問（賣家不必再回覆）。案件因決定或通報都移走而結案時，還沒結束的詢問由系統撤回（withdraw_cause 是 CASE_CLOSED）。
@@ -851,6 +906,8 @@ type SellerGovernanceAdminServiceHandler interface {
 	CreateMeasure(context.Context, *connect.Request[v1alpha1.CreateMeasureRequest]) (*connect.Response[v1alpha1.CreateMeasureResponse], error)
 	// GetMeasure 讀一筆措施，含全部版本（revisions，舊到新）、依據的認定與申覆的佐證。內部註記不內嵌，用 ListMeasureNotes 讀。
 	GetMeasure(context.Context, *connect.Request[v1alpha1.GetMeasureRequest]) (*connect.Response[v1alpha1.GetMeasureResponse], error)
+	GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error)
+	ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error)
 	// ListMeasures 列出措施，新到舊。收件匣的排序，優先序是 review_due 是 true 時依 review_by 舊到新，其次 request_state 是 PENDING
 	// 時依請求（申覆與解除請求合在同一個收件匣）提出時間舊到新；篩選條件可以組合，其餘條件都是 AND。
 	// 清單的措施不帶請求的佐證與 revisions（GetMeasure 才有）。source_case_id 只列某個案件導出的措施，source_report_id 只列依據的認定以某筆通報為來源的措施。
@@ -866,15 +923,19 @@ type SellerGovernanceAdminServiceHandler interface {
 	EndMeasure(context.Context, *connect.Request[v1alpha1.EndMeasureRequest]) (*connect.Response[v1alpha1.EndMeasureResponse], error)
 	// RevokeMeasure 撤銷措施並在同一個 transaction 解除它的效果。etag 必填。申覆待裁定時回 failed_precondition（先裁定申覆）；
 	// 已撤銷的回 failed_precondition。revoke_findings 為 true 時撤銷這個措施自己建立的認定，並連帶撤銷引用那些認定的其他措施
-	// （原因 FINDING_REVOKED，待處理的請求以 CLOSED 結案）；只在措施的 can_revoke_findings 為 true 時可以設（否則回 invalid_argument）。reason 不可以是 APPEAL_ACCEPTED、
-	// FINDING_REVOKED 或 SOURCE_REVOKED。撤銷終止合作：同一個 transaction 恢復同一個店家的條件是，店家是因終止合作而關閉的、造成關店的那一筆（在這次撤銷之後）已撤銷、
+	// （原因 CASCADED，待處理的請求以 CLOSED 結案）；只在措施的 can_revoke_findings 為 true 時可以設（否則回 invalid_argument）。reason 不可以是 APPEAL_ACCEPTED、
+	// CASCADED。撤銷終止合作：同一個 transaction 恢復同一個店家的條件是，店家是因終止合作而關閉的、造成關店的那一筆（在這次撤銷之後）已撤銷、
 	// 撤銷之後帳號沒有仍生效中的終止（預定生效的預告不算）、還沒到保留期（關店後 184 天，與帳號上未撤銷的終止的最晚申覆期限〔生效後 184 天〕，取較晚者）而且沒有被個資清理；
 	// 帳號已另開新店則只撤銷。不符合時只撤銷紀錄與禁止入駐（例如先撤銷造成關店的那一筆、帳號另有生效中的終止時店家仍關閉，等最後一筆也撤銷才恢復）。撤銷來源終止時，以它為來源的關聯終止在同一個
-	// transaction 一併撤銷（SOURCE_REVOKED）。etag 與目前的版本不符一律回 aborted（VERSION_CONFLICT），不寫入。
+	// transaction 一併撤銷（CASCADED）。etag 與目前的版本不符一律回 aborted（VERSION_CONFLICT），不寫入。
 	RevokeMeasure(context.Context, *connect.Request[v1alpha1.RevokeMeasureRequest]) (*connect.Response[v1alpha1.RevokeMeasureResponse], error)
 	// ScheduleMeasureReview 重新排定 RISK 措施的複審期限（落在現在之後、30 天以內），並在同一個 transaction 寫一則內部註記（note
 	// 必填）。只限生效中的 RISK 停權。後台的 etag 改變、賣家的 etag 不變。
 	ScheduleMeasureReview(context.Context, *connect.Request[v1alpha1.ScheduleMeasureReviewRequest]) (*connect.Response[v1alpha1.ScheduleMeasureReviewResponse], error)
+	// MarkLinkedAccountReviewed 把措施詳情上的一個關聯帳號標為已檢視（處置「共用銀行帳號」待辦）：這一對（措施、帳號）此後不再出現在待辦（SHARED_BANK_ACCOUNT）。
+	// 這一對必須是銀行帳號 fingerprint 命中的關聯帳號，措施或命中不存在回 not_found。冪等：已標過回成功、不改原來的時間與管理員。不改 measures，所以不帶 etag，
+	// 措施的 etag 不變。權限是獨立的 seller.measures.review_linked_account（adminauth 一支方法一個權限）。
+	MarkLinkedAccountReviewed(context.Context, *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error)
 	// DecideAppeal 裁定措施的申覆：ACCEPTED 在同一個 transaction 撤銷措施並解除效果（revoke_findings 為 true 時一併撤銷認定；終止合作的
 	// 恢復店家與關聯終止的連帶撤銷同 RevokeMeasure）；終止合作期滿前提出的申覆，期滿後仍可裁定；
 	// REJECTED 措施不變。兩者都必須附理由，賣家看得到。只有待處理的申覆可以。etag 必填；etag 不符（包含裁定已經生效後再帶舊
@@ -1058,6 +1119,19 @@ func NewSellerGovernanceAdminServiceHandler(svc SellerGovernanceAdminServiceHand
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	sellerGovernanceAdminServiceGetMatchReviewHandler := connect.NewUnaryHandler(
+		SellerGovernanceAdminServiceGetMatchReviewProcedure,
+		svc.GetMatchReview,
+		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("GetMatchReview")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerGovernanceAdminServiceResolveMatchReviewHandler := connect.NewUnaryHandler(
+		SellerGovernanceAdminServiceResolveMatchReviewProcedure,
+		svc.ResolveMatchReview,
+		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ResolveMatchReview")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sellerGovernanceAdminServiceListMeasuresHandler := connect.NewUnaryHandler(
 		SellerGovernanceAdminServiceListMeasuresProcedure,
 		svc.ListMeasures,
@@ -1087,6 +1161,13 @@ func NewSellerGovernanceAdminServiceHandler(svc SellerGovernanceAdminServiceHand
 		SellerGovernanceAdminServiceScheduleMeasureReviewProcedure,
 		svc.ScheduleMeasureReview,
 		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("ScheduleMeasureReview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerGovernanceAdminServiceMarkLinkedAccountReviewedHandler := connect.NewUnaryHandler(
+		SellerGovernanceAdminServiceMarkLinkedAccountReviewedProcedure,
+		svc.MarkLinkedAccountReviewed,
+		connect.WithSchema(sellerGovernanceAdminServiceMethods.ByName("MarkLinkedAccountReviewed")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
 	sellerGovernanceAdminServiceDecideAppealHandler := connect.NewUnaryHandler(
@@ -1189,6 +1270,10 @@ func NewSellerGovernanceAdminServiceHandler(svc SellerGovernanceAdminServiceHand
 			sellerGovernanceAdminServiceCreateMeasureHandler.ServeHTTP(w, r)
 		case SellerGovernanceAdminServiceGetMeasureProcedure:
 			sellerGovernanceAdminServiceGetMeasureHandler.ServeHTTP(w, r)
+		case SellerGovernanceAdminServiceGetMatchReviewProcedure:
+			sellerGovernanceAdminServiceGetMatchReviewHandler.ServeHTTP(w, r)
+		case SellerGovernanceAdminServiceResolveMatchReviewProcedure:
+			sellerGovernanceAdminServiceResolveMatchReviewHandler.ServeHTTP(w, r)
 		case SellerGovernanceAdminServiceListMeasuresProcedure:
 			sellerGovernanceAdminServiceListMeasuresHandler.ServeHTTP(w, r)
 		case SellerGovernanceAdminServiceUpdateMeasureProcedure:
@@ -1199,6 +1284,8 @@ func NewSellerGovernanceAdminServiceHandler(svc SellerGovernanceAdminServiceHand
 			sellerGovernanceAdminServiceRevokeMeasureHandler.ServeHTTP(w, r)
 		case SellerGovernanceAdminServiceScheduleMeasureReviewProcedure:
 			sellerGovernanceAdminServiceScheduleMeasureReviewHandler.ServeHTTP(w, r)
+		case SellerGovernanceAdminServiceMarkLinkedAccountReviewedProcedure:
+			sellerGovernanceAdminServiceMarkLinkedAccountReviewedHandler.ServeHTTP(w, r)
 		case SellerGovernanceAdminServiceDecideAppealProcedure:
 			sellerGovernanceAdminServiceDecideAppealHandler.ServeHTTP(w, r)
 		case SellerGovernanceAdminServiceDecideRemediationProcedure:
@@ -1316,6 +1403,14 @@ func (UnimplementedSellerGovernanceAdminServiceHandler) GetMeasure(context.Conte
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetMeasure is not implemented"))
 }
 
+func (UnimplementedSellerGovernanceAdminServiceHandler) GetMatchReview(context.Context, *connect.Request[v1alpha1.GetMatchReviewRequest]) (*connect.Response[v1alpha1.GetMatchReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.GetMatchReview is not implemented"))
+}
+
+func (UnimplementedSellerGovernanceAdminServiceHandler) ResolveMatchReview(context.Context, *connect.Request[v1alpha1.ResolveMatchReviewRequest]) (*connect.Response[v1alpha1.ResolveMatchReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ResolveMatchReview is not implemented"))
+}
+
 func (UnimplementedSellerGovernanceAdminServiceHandler) ListMeasures(context.Context, *connect.Request[v1alpha1.ListMeasuresRequest]) (*connect.Response[v1alpha1.ListMeasuresResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ListMeasures is not implemented"))
 }
@@ -1334,6 +1429,10 @@ func (UnimplementedSellerGovernanceAdminServiceHandler) RevokeMeasure(context.Co
 
 func (UnimplementedSellerGovernanceAdminServiceHandler) ScheduleMeasureReview(context.Context, *connect.Request[v1alpha1.ScheduleMeasureReviewRequest]) (*connect.Response[v1alpha1.ScheduleMeasureReviewResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.ScheduleMeasureReview is not implemented"))
+}
+
+func (UnimplementedSellerGovernanceAdminServiceHandler) MarkLinkedAccountReviewed(context.Context, *connect.Request[v1alpha1.MarkLinkedAccountReviewedRequest]) (*connect.Response[v1alpha1.MarkLinkedAccountReviewedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService.MarkLinkedAccountReviewed is not implemented"))
 }
 
 func (UnimplementedSellerGovernanceAdminServiceHandler) DecideAppeal(context.Context, *connect.Request[v1alpha1.DecideAppealRequest]) (*connect.Response[v1alpha1.DecideAppealResponse], error) {

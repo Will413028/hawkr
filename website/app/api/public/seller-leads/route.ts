@@ -235,11 +235,6 @@ async function readBodyWithLimit(request: Request) {
 	return { ok: true as const, text };
 }
 
-/**
- * Public seller-interest intake. The browser talks only to this same-origin
- * boundary; this handler validates and forwards to the existing Google Form.
- * No lead fields are logged or returned.
- */
 export async function POST(request: Request) {
 	if (!isSameOrigin(request)) {
 		return jsonError(
@@ -319,9 +314,6 @@ export async function POST(request: Request) {
 	}
 	await upstream.body?.cancel().catch(() => undefined);
 
-	// Unlike a browser no-cors request, a server-side response has an observable
-	// status. Only an explicit successful response from the fixed Google Forms
-	// destination is treated as accepted.
 	if (upstream.type === "opaque" || !upstream.ok) {
 		return jsonError(
 			502,

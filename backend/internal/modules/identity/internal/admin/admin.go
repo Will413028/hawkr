@@ -16,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// Admin 回傳管理員。
 func (m *Service) Admin(ctx context.Context, id int64) (model.Admin, error) {
 	a, err := m.q(ctx).GetAdmin(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -28,7 +27,6 @@ func (m *Service) Admin(ctx context.Context, id int64) (model.Admin, error) {
 	return model.Admin{ID: a.ID, Email: a.Email}, nil
 }
 
-// Admins 以一次查詢回傳存在的管理員；不存在的 ID 不會出現在結果中。
 func (m *Service) Admins(ctx context.Context, ids []int64) (map[int64]model.Admin, error) {
 	admins := make(map[int64]model.Admin, len(ids))
 	if len(ids) == 0 {

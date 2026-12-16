@@ -1,21 +1,38 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import {
+	AuthorizationSource,
+	GrantOutcome,
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import {
+	AuditAction,
+	AuditResult,
+	Capability,
+	DelegationStatus,
+	RiskLevel,
+} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import {
 	auditConfirmationText,
 	delegationScopeDelta,
 	sessionDurationText,
 	sessionEndText,
 } from "../src/features/delegated-operations/format";
-import { delegatedAuditResourceDisplay } from "../src/features/delegated-operations/labels";
+import {
+	auditActionText,
+	auditDiffSummaryEmptyText,
+	auditNoDiffNoticeText,
+	auditPendingNoticeText,
+	authorizationSourceHint,
+	delegatedAuditResourceDisplay,
+	grantSavedText,
+	riskBadgeText,
+	sessionOpenEndText,
+} from "../src/features/delegated-operations/labels";
 
-/**
- * 稽核列的「目標資源」必須指得回一個對象。
- *
- * `resourceName` 不保證有值（建立類在 intent 之前沒有 pre-image；訂單面的
- * `resource_id` 存不下 `O` 開頭的訂單編號；遭拒的讀取列根本沒讀到名稱），而
- * 只畫一個「—」是在宣稱「這一列沒有目標」——即使 API 明明回了 `resourceId`。
- */
+const ENDED = timestampFromDate(new Date("2026-08-16T12:14:53Z"));
+
 test("有名稱時顯示名稱", () => {
 	assert.equal(
 		delegatedAuditResourceDisplay({
@@ -40,10 +57,6 @@ test("兩者都沒有才是「—」", () => {
 	);
 });
 
-/**
- * 列表列與稽核內容對話框顯示同一列稽核紀錄的同一格。兩處各寫一份必然漂移成兩種說法，
- * 而讀的人會以為那是兩筆不同的紀錄。
- */
 test("列表與稽核內容對話框共用同一支顯示函式，不各自寫 fallback", async () => {
 	for (const file of [
 		"src/features/delegated-operations/components/SessionAuditConsole.tsx",
@@ -54,11 +67,6 @@ test("列表與稽核內容對話框共用同一支顯示函式，不各自寫 f
 		assert.doesNotMatch(source, /entry\.resourceName\s*\|\|/u, file);
 	}
 });
-
-/**
- * 工作階段摘要不得自我矛盾。以下兩組守的是**畫面上並陳的兩句話不能互相打架**，
- * 那是稽核頁最貴的失效模式：讀的人拿它當舉證，而它在騙人。
- */
 
 test("零筆紀錄不得宣稱「均已確認」——那是對空集合的全稱宣稱", () => {
 	assert.equal(
@@ -79,12 +87,10 @@ test("有紀錄且都已確認才說「所有結果均已確認」（成功或�
 		auditConfirmationText({ operationCount: 3, pendingAuditCount: 0 }, 0),
 		"所有結果均已確認",
 	);
-	// 全部失敗也是「有紀錄」：不必等 operationCount 非零才承認做過事。
 	assert.equal(
 		auditConfirmationText({ operationCount: 0, pendingAuditCount: 0 }, 2),
 		"所有結果均已確認",
 	);
-	// 成功數非零時不必等失敗查詢回來就答得出來。
 	assert.equal(
 		auditConfirmationText({ operationCount: 3, pendingAuditCount: 0 }, null),
 		"所有結果均已確認",
@@ -98,10 +104,6 @@ test("有未確認一律優先報幾筆，不被「有紀錄」蓋掉", () => {
 	);
 });
 
-/**
- * 這一列的措辭與表格「變更摘要」欄的「未寫入」主語不同（前者是稽核列的結果確認、
- * 後者是領域寫入）。兩個「寫入」並陳過一次，讀的人無從分辨哪個是哪個。
- */
 test("稽核狀態的任何文案都不含「寫入」，避免與變更摘要欄的「未寫入」撞語意", () => {
 	const cases: Array<
 		[{ operationCount: number; pendingAuditCount: number }, number | null]
@@ -122,59 +124,84 @@ test("稽核狀態的任何文案都不含「寫入」，避免與變更摘要�
 	}
 });
 
-test("表格「變更摘要」欄的 FAILED 文案仍是「未寫入」（衝突只由稽核狀態那一側讓開）", async () => {
-	const source = await readFile(
-		"src/features/delegated-operations/components/SessionAuditConsole.tsx",
-		"utf8",
+test("只由單一列舉值決定的句子來自共用目錄", () => {
+	assert.equal(auditDiffSummaryEmptyText(AuditResult.FAILED), "未寫入");
+	assert.equal(auditDiffSummaryEmptyText(AuditResult.PENDING), "結果未確認");
+	assert.equal(auditDiffSummaryEmptyText(AuditResult.SUCCEEDED), "無欄位差異");
+	assert.equal(
+		auditNoDiffNoticeText(AuditResult.FAILED),
+		"這次操作未寫入，因此沒有欄位差異。",
 	);
-	assert.match(source, /case "FAILED":\s*\n\s*return "未寫入";/u);
+	assert.equal(
+		auditPendingNoticeText(AuditResult.PENDING),
+		"尚未收到結果確認，這一筆不計入成功數。",
+	);
+	assert.equal(auditPendingNoticeText(AuditResult.FAILED), undefined);
+	assert.equal(riskBadgeText(RiskLevel.HIGH), "風險操作");
+	assert.equal(riskBadgeText(RiskLevel.MEDIUM), undefined);
+	assert.equal(grantSavedText(GrantOutcome.REINSTATED), "已重新開通代行授權。");
+	assert.equal(grantSavedText(GrantOutcome.CREATED), "已開通代行授權。");
+	assert.equal(
+		authorizationSourceHint(AuthorizationSource.CONTRACT),
+		"填合約編號",
+	);
+	assert.equal(
+		authorizationSourceHint(AuthorizationSource.TICKET),
+		"填工單或案件編號",
+	);
+	assert.equal(
+		authorizationSourceHint(AuthorizationSource.PLATFORM_POLICY),
+		"填政策文號",
+	);
+	assert.equal(sessionOpenEndText(DelegationStatus.ACTIVE), "尚未結束");
+	assert.equal(sessionOpenEndText(DelegationStatus.REVOKED), undefined);
 });
 
 test("已撤銷／已到期但沒有 endedAt 時，不得宣稱「尚未結束」", () => {
-	assert.equal(sessionEndText(null, "revoked"), "已撤銷（未記錄時刻）");
-	assert.equal(sessionEndText(null, "expired"), "已結束（未記錄時刻）");
+	assert.equal(
+		sessionEndText(undefined, DelegationStatus.REVOKED),
+		"已撤銷（未記錄時刻）",
+	);
+	assert.equal(
+		sessionEndText(undefined, DelegationStatus.EXPIRED),
+		"已結束（未記錄時刻）",
+	);
 });
 
 test("真的還在進行時才說「尚未結束」；有 endedAt 一律顯示時刻", () => {
-	assert.equal(sessionEndText(null, "active"), "尚未結束");
+	assert.equal(sessionEndText(undefined, DelegationStatus.ACTIVE), "尚未結束");
+	assert.notEqual(sessionEndText(ENDED, DelegationStatus.REVOKED), "尚未結束");
 	assert.notEqual(
-		sessionEndText("2026-08-16T12:14:53Z", "revoked"),
-		"尚未結束",
-	);
-	assert.notEqual(
-		sessionEndText("2026-08-16T12:14:53Z", "revoked"),
+		sessionEndText(ENDED, DelegationStatus.REVOKED),
 		"已撤銷（未記錄時刻）",
 	);
 });
 
-/**
- * 「工作時長」與「結束時間」是同一個前提的兩半：後端的 duration 只有在右端接不到
- * 任何一個位於過去的候選時才會退回 `now`，而唯一會發生這件事的狀態組合是「已撤銷
- * 且沒有結束時刻」（撤銷不讓 `expires_at` 提前）。推導寫在 `sessionDurationText`。
- */
-
 test("已撤銷但沒有 endedAt 時，工作時長不得印出一個以「現在」為右端的秒數", () => {
 	assert.equal(
-		sessionDurationText(48, null, "revoked"),
+		sessionDurationText(48, undefined, DelegationStatus.REVOKED),
 		"未知（撤銷未記錄結束時刻）",
 	);
 });
 
 test("右端釘得住的三種情形照印秒數，不因為守門而漏掉真的量得到的時長", () => {
-	// 撤銷有寫 ended_at（現行 RevokeSession 的行為）。
 	assert.equal(
-		sessionDurationText(48, "2026-08-16T12:22:45Z", "revoked"),
+		sessionDurationText(48, ENDED, DelegationStatus.REVOKED),
 		"48 秒",
 	);
-	// 已到期＝兩支到期述詞至少一支成立，右端必在過去，即使 ended_at 還沒被寫上。
-	assert.equal(sessionDurationText(900, null, "expired"), "15 分 0 秒");
-	// 進行中本來就該以 now 為右端，這一列問的正是「目前已經進行多久」。
-	assert.equal(sessionDurationText(48, null, "active"), "48 秒");
+	assert.equal(
+		sessionDurationText(900, undefined, DelegationStatus.EXPIRED),
+		"15 分 0 秒",
+	);
+	assert.equal(
+		sessionDurationText(48, undefined, DelegationStatus.ACTIVE),
+		"48 秒",
+	);
 });
 
 test("同一組輸入下，兩列不得一列說時刻沒記、另一列照報一個量過的秒數", () => {
-	const end = sessionEndText(null, "revoked");
-	const duration = sessionDurationText(48, null, "revoked");
+	const end = sessionEndText(undefined, DelegationStatus.REVOKED);
+	const duration = sessionDurationText(48, undefined, DelegationStatus.REVOKED);
 	assert.match(end, /未記錄時刻/u);
 	assert.doesNotMatch(
 		duration,
@@ -183,89 +210,72 @@ test("同一組輸入下，兩列不得一列說時刻沒記、另一列照報�
 	);
 });
 
-/**
- * 上面四支只驗純函式。JSX 那一半要單獨守：把 `<strong>` 改回直接印
- * `durationSeconds`，純函式測試照樣全綠，而畫面回到修前。
- */
 test("摘要卡的工作時長走 sessionDurationText，且三個參數都傳", async () => {
 	const source = await readFile(
 		"src/features/delegated-operations/components/SessionAuditConsole.tsx",
 		"utf8",
 	);
-	// 先剝註解：本次修改在那一列上方留了一段解釋，函式名寫在裡面。
 	const code = source
 		.replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/gu, "")
 		.replace(/\/\*[\s\S]*?\*\//gu, "")
 		.replace(/^[ \t]*\/\/.*$/gmu, "");
 	assert.match(
 		code,
-		/sessionDurationText\(\s*report\.durationSeconds,\s*report\.endedAt,\s*report\.status,?\s*\)/u,
+		/sessionDurationText\(\s*report\.durationSeconds,\s*session\.endTime,\s*session\.status,?\s*\)/u,
 		"工作時長沒有同時吃進 endedAt 與 status ⇒ 它無從得知右端是不是 now",
 	);
-	// 本地重新實作一份格式化＝繞過守門的最短路徑。
 	assert.doesNotMatch(code, /function formatDuration\b/u);
 });
 
-/**
- * 授權變更歷程的「範圍變更」欄。
- *
- * 修前印的是兩份完整清單（`before.join("、") → after.join("、")`）：九項全開的列光
- * after 就約 50 字，連同 before 超過 110 字折成四五行，而同列其餘欄位只有一兩行
- * （`vertical-align: top` ⇒ 列高取最高者），整張表高度參差；更要命的是集合減法丟給
- * 讀的人自己做，而這張表存在的理由正是「誰在什麼時候把範圍改成什麼樣」。
- *
- * 鑑別力優先：五種輸入必須給出五種不同結果，全部壓成同一句與什麼都不算沒有差別。
- */
 test("範圍差異：新增／移除／同時增減／未變／首次開通各自算得出來", () => {
+	const { PRODUCTS_READ, PRODUCTS_WRITE, POSTS_READ, ORDERS_READ } = Capability;
 	assert.deepEqual(
-		delegationScopeDelta(
-			["products.read"],
-			["products.read", "products.write"],
-		),
-		{ added: ["products.write"], removed: [] },
+		delegationScopeDelta([PRODUCTS_READ], [PRODUCTS_READ, PRODUCTS_WRITE]),
+		{ added: [PRODUCTS_WRITE], removed: [] },
+	);
+	assert.deepEqual(
+		delegationScopeDelta([PRODUCTS_READ, PRODUCTS_WRITE], [PRODUCTS_READ]),
+		{ added: [], removed: [PRODUCTS_WRITE] },
 	);
 	assert.deepEqual(
 		delegationScopeDelta(
-			["products.read", "products.write"],
-			["products.read"],
+			[PRODUCTS_READ, POSTS_READ],
+			[PRODUCTS_READ, ORDERS_READ],
 		),
-		{ added: [], removed: ["products.write"] },
+		{ added: [ORDERS_READ], removed: [POSTS_READ] },
 	);
-	assert.deepEqual(
-		delegationScopeDelta(
-			["products.read", "posts.read"],
-			["products.read", "orders.read"],
-		),
-		{ added: ["orders.read"], removed: ["posts.read"] },
-	);
-	assert.deepEqual(delegationScopeDelta(["products.read"], ["products.read"]), {
+	assert.deepEqual(delegationScopeDelta([PRODUCTS_READ], [PRODUCTS_READ]), {
 		added: [],
 		removed: [],
 	});
-	// 首次開通：before 為空 ⇒ 全部算新增（呼叫端據 before.length === 0 再標「首次開通」，
-	// 否則九項全列成「新增」會看不出這是開通不是擴權）。
-	assert.deepEqual(
-		delegationScopeDelta([], ["products.read", "products.write"]),
-		{ added: ["products.read", "products.write"], removed: [] },
-	);
-	// 撤回：after 為空。與「未變更」必須分得開。
-	assert.deepEqual(delegationScopeDelta(["products.read"], []), {
+	assert.deepEqual(delegationScopeDelta([], [PRODUCTS_READ, PRODUCTS_WRITE]), {
+		added: [PRODUCTS_READ, PRODUCTS_WRITE],
+		removed: [],
+	});
+	assert.deepEqual(delegationScopeDelta([PRODUCTS_READ], []), {
 		added: [],
-		removed: ["products.read"],
+		removed: [PRODUCTS_READ],
 	});
 });
 
 test("順序沿用來源陣列，不另行排序", () => {
 	assert.deepEqual(
-		delegationScopeDelta([], ["posts.publish", "products.read", "orders.read"])
-			.added,
-		["posts.publish", "products.read", "orders.read"],
+		delegationScopeDelta(
+			[],
+			[
+				Capability.POSTS_PUBLISH,
+				Capability.PRODUCTS_READ,
+				Capability.ORDERS_READ,
+			],
+		).added,
+		[
+			Capability.POSTS_PUBLISH,
+			Capability.PRODUCTS_READ,
+			Capability.ORDERS_READ,
+		],
 	);
 });
 
-/**
- * 純函式綠不代表畫面用了它：把 `<td>` 改回兩份完整清單，上面幾支照樣全過。
- */
 test("歷程表的範圍欄走差異呈現，且完整清單有地方可看", async () => {
 	const source = await readFile(
 		"src/features/delegated-operations/components/MerchantDelegationAuthorizationPanel.tsx",
@@ -277,28 +287,16 @@ test("歷程表的範圍欄走差異呈現，且完整清單有地方可看", as
 		.replace(/^[ \t]*\/\/.*$/gmu, "");
 	assert.match(code, /delegationScopeDelta\(before, after\)/u);
 	assert.match(code, /<ScopeChangeCell/u);
-	// 修前那個形狀：兩份完整清單並排。回退到它就轉紅。
 	assert.doesNotMatch(
 		code,
 		/capabilitiesBefore\s*\n?\s*\.map\(delegationCapabilityLabel\)/u,
 		"範圍欄又把 before 完整清單直接印進儲存格",
 	);
-	// 差異隱藏了 after 全集，展開面板是它的歸宿；沒有它就等於把資訊刪掉。
 	assert.match(code, /查看完整範圍/u);
 	assert.match(code, /aria-expanded=\{expanded\}/u);
-	// 「未變更」不得畫成「—」：那與「首次開通」（before 為空）在畫面上長得一樣。
 	assert.match(code, /範圍未變更/u);
 });
 
-/**
- * 兩張稽核表的「理由」欄。兩邊的病相反，同一個 class 一起治：
- *   稽核台（第 4 欄）沒有任何寬度保護 ⇒ 被 `.adm-audit-col-summary` 的 width:100%
- *   擠成一字一行；授權歷程表（td:last-child）反而吃到 nowrap ⇒ 200 字的理由被拉成
- *   一整行、把整張表推進橫捲。
- *
- * ⚠️ 選擇器必須帶 `td`：`.adm-audit-table td:last-child` 是 (0,2,1)，只寫
- * `.adm-audit-col-reason`（0,1,0）會輸給它，`white-space` 那半靜默失效。
- */
 test("理由欄有自己的下限與換行規則，且兩張表都掛上了", async () => {
 	const [css, console_, panel] = await Promise.all([
 		readFile("src/styles/pages/DelegatedOperations.css", "utf8"),
@@ -320,8 +318,6 @@ test("理由欄有自己的下限與換行規則，且兩張表都掛上了", as
 	);
 	assert.match(rule[0], /min-width: var\(--adm-audit-reason-min\)/u);
 	assert.match(rule[0], /white-space: normal/u);
-	// 變數只宣告在 `.adm-audit-table-wrap`（兩張表都在它之下）。多一份就多一個會漂移
-	// 的數字；少了它 var() 解析不到，整條規則靜默失效。
 	const declarations = [
 		...css.matchAll(/--adm-audit-reason-min:\s*(\d+)px;/gu),
 	];
@@ -349,5 +345,18 @@ test("理由欄有自己的下限與換行規則，且兩張表都掛上了", as
 			/<th[^>]*className="adm-audit-col-reason"/u,
 			`${name} 的 <th> 沒掛 .adm-audit-col-reason ⇒ 表頭與內容欄寬各自為政`,
 		);
+	}
+});
+
+test("商品刪除、庫存調整、庫存設定、存為草稿各自顯示共用文案目錄的中文標籤", () => {
+	const expected: Array<[AuditAction, string]> = [
+		[AuditAction.PRODUCT_DELETE, "刪除商品"],
+		[AuditAction.PRODUCT_STOCK_ADJUST, "調整庫存"],
+		[AuditAction.PRODUCT_STOCK_SET, "設定庫存"],
+		[AuditAction.PRODUCT_DRAFT, "商品轉為草稿"],
+		[AuditAction.MEDIA_UPLOAD, "上傳檔案（被拒絕）"],
+	];
+	for (const [action, label] of expected) {
+		assert.equal(auditActionText(action), label);
 	}
 });

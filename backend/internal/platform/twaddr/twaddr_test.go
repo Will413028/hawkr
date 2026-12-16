@@ -25,7 +25,6 @@ func readCSV(t *testing.T, path string) [][]string {
 	return rows[1:]
 }
 
-// 表的大小是來源的 22 個縣市、368 個鄉鎮市區；代碼唯一，鄉鎮市區代碼的前 5 碼是它的縣市代碼，每個都有郵遞區號。
 func TestTableMatchesSource(t *testing.T) {
 	if n := len(Towns()); n != 368 {
 		t.Fatalf("towns=%d, want 368", n)
@@ -65,7 +64,6 @@ func TestTableMatchesSource(t *testing.T) {
 	}
 }
 
-// 下拉選單的順序：鄉鎮市區依郵遞區號（同號依代碼），縣市依其最小的郵遞區號先後出現。
 func TestOrderByPostalCode(t *testing.T) {
 	all := Towns()
 	for i := 1; i < len(all); i++ {
@@ -113,6 +111,23 @@ func TestSplit(t *testing.T) {
 		code, detail, ok := Split(in)
 		if code != want[0] || detail != want[1] || ok != (want[0] != "") {
 			t.Errorf("Split(%q) = (%q, %q, %v)，預期 %v", in, code, detail, ok, want)
+		}
+	}
+}
+
+func TestCountyByCode(t *testing.T) {
+	c, ok := CountyByCode("63000")
+	if !ok || c != (County{Code: "63000", Name: "臺北市"}) {
+		t.Fatalf("got %+v %v", c, ok)
+	}
+	for _, code := range []string{"", "6300", "63000050", "99999"} {
+		if _, ok := CountyByCode(code); ok {
+			t.Fatalf("%q should miss", code)
+		}
+	}
+	for _, c := range Counties() {
+		if got, ok := CountyByCode(c.Code); !ok || got != c {
+			t.Fatalf("county %+v not found", c)
 		}
 	}
 }

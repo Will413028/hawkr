@@ -7,12 +7,7 @@ interface LoginShellProps {
 	subtitle?: React.ReactNode;
 	children: React.ReactNode;
 	footer?: React.ReactNode;
-	/**
-	 * Optional decorative slot rendered above the eyebrow — typically an
-	 * icon that gives the auth surface visual identity. Sits
-	 * inside the panel so the panel chrome (rounded corners, shadow)
-	 * frames it together with the heading.
-	 */
+
 	hero?: React.ReactNode;
 }
 
@@ -25,7 +20,7 @@ export default function LoginShell({
 	hero,
 }: LoginShellProps) {
 	return (
-		<main className="hkui-login">
+		<div className="hkui-login">
 			<div className="hkui-login__panel">
 				{hero && <div className="hkui-login__hero">{hero}</div>}
 				{eyebrow && <span className="hkui-login__eyebrow">{eyebrow}</span>}
@@ -36,6 +31,6 @@ export default function LoginShell({
 
 				{footer && <div className="hkui-login__footer">{footer}</div>}
 			</div>
-		</main>
+		</div>
 	);
 }

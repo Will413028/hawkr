@@ -13,23 +13,15 @@ import {
 	validateReason,
 } from "./store-detail";
 
-/**
- * 刪除整個帳號（買家與店家，IdentityAdminService.DeleteAccount）。理由寫入刪除申請紀錄，送出前必填。
- *
- * 結果有兩種（契約）：DELETED 是立即刪除，畫面講完再由使用者按「返回商家列表」；PENDING_ORDERS 是帳號還有
- * 未完成的訂單，帳號留著、等最後一筆訂單完成後自動刪除，畫面留在商家詳情（onDone 會重讀店家）。
- * 只讓店家退出（帳號留著）請建立終止合作的措施（CreateTerminationDialog）。
- */
-
 interface SellerAccountDeleteDialogProps {
 	storeName: string;
-	/** 登入信箱（ListAccounts 找到的那一筆）；沒有信箱時不顯示該列。 */
+
 	accountEmail: AccountEmail;
 	accountId: string;
 	onClose: () => void;
-	/** 送出刪除；回傳契約的結果。reject 時對話框留在原地並就地顯示原因。 */
+
 	onConfirm: (reason: string) => Promise<DeleteAccountResponse_DeletionState>;
-	/** 使用者在結果畫面按下完成；DELETED 時離開本頁，PENDING_ORDERS 時留在本頁。 */
+
 	onDone: (state: DeleteAccountResponse_DeletionState) => void;
 }
 
@@ -67,7 +59,6 @@ export default function SellerAccountDeleteDialog({
 			const state = await onConfirm(reason.trim());
 			const result = deletionOutcome(state);
 			if (!result) {
-				// 契約的結果沒有 UNSPECIFIED；收到它就不能宣告成功。
 				setError("伺服器沒有回報刪除的結果，請重新整理確認帳號的狀態。");
 				setSubmitting(false);
 				return;
@@ -115,10 +106,8 @@ export default function SellerAccountDeleteDialog({
 			closeLabel="關閉刪除賣家帳號視窗"
 			hideClose={Boolean(outcome)}
 			onClose={onClose}
-			// 已有結果之後 Escape 不再是「取消」，只剩下完成按鈕一條路（關閉鍵本來就已隱藏）。
 			busy={submitting || Boolean(outcome)}
 			ariaBusy={submitting}
-			// `noValidate`（Dialog 固定開啟）：必填由 validateReason 統一擋，與提示文字一致（原生氣泡會搶先出現）。
 			form={outcome ? undefined : { onSubmit: handleSubmit }}
 			footer={
 				outcome ? (

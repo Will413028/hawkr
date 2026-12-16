@@ -1,11 +1,8 @@
-/* ========== Merchant Certification Detail - Figma Design Match ========== */
-
 .certification-detail-page {
 	padding: 0;
 	font-family: "Inter", system-ui, -apple-system, sans-serif;
 }
 
-/* Loading & Error States */
 .loading-container,
 .error-container {
 	display: flex;
@@ -37,7 +34,6 @@
 	margin-bottom: 16px;
 }
 
-/* ========== Header Card ========== */
 .detail-header {
 	display: flex;
 	flex-direction: row;
@@ -86,7 +82,6 @@
 	color: #374151;
 }
 
-/* Avatar: 80px round per Figma */
 .merchant-avatar {
 	width: 80px;
 	height: 80px;
@@ -136,7 +131,6 @@
 	margin: 0;
 }
 
-/* Header Meta Row */
 .header-meta {
 	display: flex;
 	align-items: center;
@@ -155,7 +149,6 @@
 	color: #9ca3af;
 }
 
-/* Header Action Buttons - Figma style */
 .header-actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -164,26 +157,6 @@
 	flex-shrink: 0;
 }
 
-/* 左側識別區只拿「剩下的」寬度，不再把溢出推出卡片外。
- *
- * `.header-actions` 是 `flex-shrink: 0`（刻意：按鈕不該被壓成兩個字），所以它一旦變寬，
- * 全部壓力都轉給 `.header-left`；而 `.header-left` 的 flex 自動最小尺寸是 min-content
- * （約 418px：頭像＋返回鍵＋最長那一欄 meta），撐不下時整個 header 就溢出卡片右緣，
- * 被切掉的是最右邊的「刪除帳號」。實測：代行失敗的錯誤帶掛進這一列時店名折成
- * 「十八養／場」、六個 meta 欄各自折行、分隔的「·」孤立成一行，`SOME_UNKNOWN_CODE_XYZ`
- * 那張連「刪除帳號」整顆都不見。
- *
- * `flex: 1 1 0` 把它的 hypothetical main size 從 max-content 降為 0，`min-width: 0`
- * 解除自動最小尺寸 ⇒ 它永遠恰好等於「容器寬 − 操作列寬」，溢出在結構上不可能發生。
- * 無錯誤帶時的版面與修前逐像素相同（操作列 flex-shrink: 0 ⇒ 分配結果不變），
- * 這條只是兜底：真正防止錯誤帶無限變寬的上限在 `DelegatedOperations.css` 的
- * `.adm-operation-entry`，兩者是一組。
- *
- * ⚠️ 不用 flex-wrap 換行：`.header-left` 的 max-content 是那排 meta 攤成一行的寬度
- * （>1300px），永遠大於容器 ⇒ 換行會**無條件**把操作列踢到第二行，連正常狀態也一起改。
- *
- * 選擇器綁 `.certification-detail-page`：`.detail-header` 這個類名在 `globals.css`
- * 另有一份給商品詳情頁用（那頁子元素叫 `.detail-header-left/-actions`），不該被波及。 */
 .certification-detail-page .header-left {
 	flex: 1 1 0;
 	min-width: 0;
@@ -239,7 +212,6 @@
 	cursor: not-allowed;
 }
 
-/* ========== Delete Account / Close Store Buttons (destructive outline) ========== */
 .btn-delete-account,
 .btn-close-store {
 	display: flex;
@@ -263,7 +235,6 @@
 	background: #fef2f2;
 }
 
-/* ========== Approved Stats Row ========== */
 .approved-stats-row {
 	display: flex;
 	gap: 24px;
@@ -317,7 +288,6 @@
 	color: black;
 }
 
-/* ========== Approved Tabs ========== */
 .approved-tabs {
 	display: flex;
 	gap: 12px;
@@ -360,7 +330,6 @@
 	color: black;
 }
 
-/* ========== Audit Notice - Yellow/Orange Banner ========== */
 .audit-notice {
 	display: flex;
 	align-items: flex-start;
@@ -405,7 +374,6 @@
 	font-weight: 600;
 }
 
-/* 審核失敗 - 紅色版本 */
 .audit-notice.rejected {
 	background: #fef2f2;
 	border-color: #fecaca;
@@ -423,80 +391,9 @@
 	color: #e7000b;
 }
 
-/* ========== Payment Status Card ========== */
-.payment-status-card {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	padding: 20px 24px;
-	background: white;
-	border: 1px solid #dadada;
-	border-radius: 15px;
-	margin-bottom: 20px;
-	box-shadow: 0px 4px 4px rgba(0, 0, 0, 0.1);
-}
-
-.payment-left {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	min-width: 0;
-}
-
-.payuni-logo-text {
-	display: inline-flex;
-	align-items: center;
-	height: 28px;
-	flex-shrink: 0;
-	font-size: 16px;
-	font-weight: 700;
-	color: #374151;
-}
-
-.payment-info {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-
-.payment-label {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px;
-	font-size: 14px;
-	font-weight: 500;
-	color: #374151;
-}
-
 .payment-desc {
 	font-size: 13px;
 	color: #6b7280;
-}
-
-.payuni-reason-text {
-	color: #b45309;
-	font-weight: 500;
-	white-space: pre-wrap;
-}
-
-.payuni-sync-meta {
-	color: #9ca3af;
-	font-size: 12px;
-}
-
-.payment-merchant-id {
-	font-size: 12px;
-	color: #9ca3af;
-}
-
-@media (max-width: 640px) {
-	.payment-left {
-		flex-direction: column;
-		align-items: flex-start;
-	}
 }
 
 .btn-account-status {
@@ -515,7 +412,6 @@
 	flex-shrink: 0;
 }
 
-/* ========== Content Grid ========== */
 .detail-content-grid {
 	display: grid;
 	grid-template-columns: 55% 1fr;
@@ -529,7 +425,6 @@
 	gap: 20px;
 }
 
-/* ========== Detail Card - tokens ========== */
 .detail-card {
 	background: white;
 	border: 1px solid #dadada;
@@ -538,14 +433,6 @@
 	box-shadow: 0px 2px 20px rgba(0, 0, 0, 0.04);
 }
 
-/* PayUni 聯絡資訊 card 是 detail-content-grid 之外的獨立區塊（跟 payment-status-card
-   同層），不像其他 .detail-card 靠 .detail-left-column 的 flex gap 取得間距，需要
-   自己的 margin-bottom——沿用本頁其他獨立區塊（.payment-status-card）的同一個值。 */
-.payuni-contact-card {
-	margin-bottom: 20px;
-}
-
-/* Section Title - header bar */
 .section-title {
 	display: flex;
 	align-items: center;
@@ -569,14 +456,12 @@
 	padding: 16px 24px 24px;
 }
 
-/* ========== Info Grid ========== */
 .info-grid {
 	display: grid;
 	grid-template-columns: repeat(2, 1fr);
 	gap: 12px;
 }
 
-/* Field Container - tokens */
 .info-field {
 	display: flex;
 	flex-direction: column;
@@ -603,36 +488,6 @@
 	color: black;
 }
 
-/* ========== ID Card Grid ========== */
-.id-card-grid {
-	display: grid;
-	grid-template-columns: repeat(2, 1fr);
-	gap: 16px;
-}
-
-.id-card-item {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-}
-
-.id-card-image {
-	width: 100%;
-	aspect-ratio: 1.6;
-	border-radius: 12px;
-	overflow: hidden;
-	background: #f3f4f6;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.id-card-image img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-}
-
 .id-card-placeholder {
 	width: 100%;
 	height: 100%;
@@ -653,19 +508,6 @@
 	font-size: 13px;
 }
 
-.id-card-footer {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-}
-
-.id-card-label {
-	font-size: 14px;
-	color: #565656;
-	font-weight: 500;
-}
-
-/* ========== Document List ========== */
 .document-list {
 	display: flex;
 	flex-direction: column;
@@ -680,21 +522,6 @@
 	background: white;
 	border-radius: 10px;
 	border: 1px solid #dadada;
-}
-
-.document-image {
-	width: 120px;
-	height: 80px;
-	border-radius: 10px;
-	overflow: hidden;
-	background: #f3f4f6;
-	flex-shrink: 0;
-}
-
-.document-image img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
 }
 
 .document-info {
@@ -739,7 +566,6 @@
 	font-size: 14px;
 }
 
-/* Empty state for documents */
 .empty-state-small {
 	display: flex;
 	flex-direction: column;
@@ -758,9 +584,6 @@
 	font-size: 14px;
 }
 
-/* 治理操作結果提示（取代原生 alert）。外觀完全沿用 `DelegatedOperations.css` 的
-   `.adm-authorization-notice` / `.adm-operation-error`，這裡只補外距——那兩個 class
-   原本都長在有 `gap` 的 flex/grid 容器裡，換到這兩個位置就沒有間距來源了。 */
 .certification-detail-page > .adm-authorization-notice,
 .certification-detail-page > .adm-operation-error {
 	margin-bottom: 20px;
@@ -796,7 +619,6 @@
 	box-shadow: 0 0 0 3px rgb(var(--color-ink-900-rgb) / 0.1);
 }
 
-/* ========== Responsive ========== */
 @media (max-width: 1024px) {
 	.detail-content-grid {
 		grid-template-columns: 1fr;
@@ -842,13 +664,8 @@
 	.info-field.full-width {
 		grid-column: span 1;
 	}
-
-	.id-card-grid {
-		grid-template-columns: 1fr;
-	}
 }
 
-/* ========== Tab Content Card ========== */
 .tab-content-card {
 	background: white;
 	border: 1px solid #dadada;
@@ -857,7 +674,6 @@
 	box-shadow: 0px 4px 4px rgba(0, 0, 0, 0.1);
 }
 
-/* ========== Tab Table ========== */
 .tab-table {
 	width: 100%;
 	border-collapse: collapse;
@@ -891,7 +707,6 @@
 	border-bottom: none;
 }
 
-/* Product thumbnail in table */
 .product-thumb {
 	width: 80px;
 	height: 60px;
@@ -900,16 +715,15 @@
 	background: #f3f4f6;
 }
 
-/* Table action buttons */
 .tab-table-actions {
 	display: flex;
 	gap: 8px;
 	align-items: center;
 }
 
-.btn-force-unpublish {
-	border: 1.5px solid #e7000b;
-	color: #e7000b;
+.btn-product-takedown {
+	border: 1.5px solid var(--admin-danger);
+	color: var(--admin-danger);
 	background: transparent;
 	border-radius: 8px;
 	padding: 4px 10px;
@@ -920,8 +734,8 @@
 	white-space: nowrap;
 }
 
-.btn-force-unpublish:hover {
-	background: #fef2f2;
+.btn-product-takedown:hover {
+	background: var(--admin-danger-soft);
 }
 
 .btn-view-item {
@@ -941,7 +755,6 @@
 	background: var(--admin-primary-strong-hover);
 }
 
-/* ========== Order Buyer Cell ========== */
 .order-buyer {
 	display: flex;
 	align-items: center;
@@ -969,14 +782,12 @@
 	object-fit: cover;
 }
 
-/* ========== Order Logistics Cell ========== */
 .order-logistics {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
 }
 
-/* ========== Order Status Cell ========== */
 .order-status-cell {
 	display: flex;
 	flex-direction: column;
@@ -988,7 +799,6 @@
 	color: #6b7280;
 }
 
-/* ========== Tab Empty State ========== */
 .tab-empty-state {
 	display: flex;
 	flex-direction: column;
@@ -1008,7 +818,6 @@
 	color: #565656;
 }
 
-/* ========== Lightbox 圖片放大預覽 ========== */
 .lightbox-overlay {
 	position: fixed;
 	top: 0;
@@ -1063,7 +872,6 @@
 	text-align: center;
 }
 
-/* ========== 賣家停權（Governance） ========== */
 .btn-suspend-seller {
 	display: flex;
 	align-items: center;
@@ -1091,7 +899,6 @@
 	cursor: not-allowed;
 }
 
-/* 停權狀態卡:沿用 audit-notice.rejected 紅色語彙,右側掛解除按鈕 */
 .suspension-banner {
 	align-items: center;
 }
@@ -1137,35 +944,6 @@
 	margin: 0;
 }
 
-/* ========== KYC：顯示全文列、商業登記（GCIS）並列、審核紀錄 ========== */
-.kyc-reveal-bar {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	flex-wrap: wrap;
-	padding: 12px 20px;
-	margin-bottom: 20px;
-	background: var(--admin-paper);
-	border: 1px solid var(--admin-border);
-	border-radius: var(--admin-radius-card);
-}
-
-.kyc-reveal-actions {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-
-.kyc-reveal-text {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	font-size: 14px;
-	color: var(--admin-body);
-}
-
-/* 商業登記（GCIS）並列：沿用 info-grid／info-field，只多一列欄頭與間距。 */
 .kyc-gcis {
 	margin-top: 20px;
 	display: flex;
@@ -1199,13 +977,6 @@
 
 .kyc-gcis-requery {
 	margin-top: 8px;
-}
-
-.kyc-document-open {
-	display: block;
-	width: 100%;
-	height: 100%;
-	cursor: zoom-in;
 }
 
 .kyc-review-list {
@@ -1285,4 +1056,77 @@
 	max-width: 320px;
 	font-size: 13px;
 	color: var(--admin-warning);
+}
+
+.payment-account-card {
+	margin-bottom: 20px;
+}
+
+.payment-account-id {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	word-break: break-all;
+}
+
+.payment-account-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-top: 16px;
+}
+
+.onboarding-summary-card {
+	margin-bottom: 20px;
+}
+
+.onboarding-task-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.onboarding-task {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+}
+
+.onboarding-task-icon {
+	flex-shrink: 0;
+	margin-top: 2px;
+	font-size: 20px;
+}
+
+.onboarding-task-title {
+	font-weight: 600;
+}
+
+.onboarding-task-status {
+	color: var(--admin-muted-aa);
+}
+
+.onboarding-task--success .onboarding-task-icon {
+	color: var(--admin-success);
+}
+
+.onboarding-task--warning .onboarding-task-icon {
+	color: var(--admin-warning);
+}
+
+.onboarding-task--info .onboarding-task-icon {
+	color: var(--admin-info);
+}
+
+.onboarding-task--muted .onboarding-task-icon,
+.onboarding-task--unknown .onboarding-task-icon {
+	color: var(--admin-muted-aa);
+}
+
+.payment-account-failed {
+	color: var(--admin-warning);
+	font-weight: 500;
 }

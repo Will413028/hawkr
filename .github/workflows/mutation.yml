@@ -1,0 +1,176 @@
+name: mutation
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'mutation/**'
+      - 'scripts/mutation/**'
+      - '.github/workflows/mutation.yml'
+  pull_request:
+    paths:
+      - 'mutation/**'
+      - 'scripts/mutation/**'
+      - '.github/workflows/mutation.yml'
+  workflow_dispatch:
+    inputs:
+      manifests:
+        description: 要跑的清單路徑（以空白分隔，可用萬用字元）
+        required: false
+        default: 'mutation/*.json'
+        type: string
+
+concurrency:
+  group: mutation-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  API_BASE_URL: http://127.0.0.1:9/api/v1
+  NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:9/api/v1
+
+jobs:
+  plan:
+    name: 選清單與 stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      manifests: ${{ steps.pick.outputs.manifests }}
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: 決定要跑的清單與 stack
+        id: pick
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MANIFESTS: ${{ inputs.manifests }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            # shellcheck disable=SC2206
+            manifests=(${INPUT_MANIFESTS:-mutation/*.json})
+          else
+            base="$PR_BASE_SHA"
+            if [[ "$EVENT_NAME" == "push" ]]; then base="$PUSH_BEFORE_SHA"; fi
+            if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              echo "no comparable base ($base), running every manifest"
+              manifests=(mutation/*.json)
+            else
+              git diff --name-only "$base" HEAD > "$RUNNER_TEMP/changed"
+              manifests=()
+              while IFS= read -r f; do
+                if [[ "$f" =~ ^mutation/[^/]+\.json$ && -f "$f" ]]; then manifests+=("$f"); fi
+              done < "$RUNNER_TEMP/changed"
+              if grep -qE '^(scripts/mutation/|\.github/workflows/mutation\.yml$)' "$RUNNER_TEMP/changed"; then
+                while IFS= read -r f; do
+                  manifests+=("$f")
+                done < <(python3 - <<'PY'
+          import glob, json
+          def kind_of(s):
+              if s.startswith("ts-package:") or s in ("website", "admin"):
+                  return "pnpm"
+              return "go-integration" if s.startswith("go-integration") else "go"
+          best = {}
+          for path in sorted(glob.glob("mutation/*.json")):
+              with open(path, encoding="utf-8") as fh:
+                  muts = json.load(fh).get("mutants", [])
+              for k in {kind_of(m["stack"]) for m in muts}:
+                  if k not in best or (len(muts), path) < best[k]:
+                      best[k] = (len(muts), path)
+          for _, path in sorted(set(best.values()), key=lambda x: x[1]):
+              print(path)
+          PY
+                )
+              fi
+              if [[ ${#manifests[@]} -gt 1 ]]; then
+                mapfile -t manifests < <(printf '%s\n' "${manifests[@]}" | awk '!seen[$0]++')
+              fi
+            fi
+          fi
+          echo "manifests: ${manifests[*]:-(none)}"
+          if [[ ${#manifests[@]} -eq 0 && "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "::error::manifests 輸入沒有對到任何清單：${INPUT_MANIFESTS:-mutation/*.json}"
+            exit 1
+          fi
+          if [[ ${#manifests[@]} -eq 0 ]]; then
+            echo 'manifests=' >> "$GITHUB_OUTPUT"
+            echo 'matrix={"include":[]}' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          counts="$(python3 scripts/mutation/run.py --stack-counts "${manifests[@]}")"
+          echo "manifests=${manifests[*]}" >> "$GITHUB_OUTPUT"
+          COUNTS="$counts" python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, math, os
+          PER_SHARD = 60
+          include = []
+          for s, n in sorted(json.loads(os.environ["COUNTS"]).items()):
+              if s.startswith("ts-package:") or s in ("website", "admin"):
+                kind, app, module = "pnpm", "", ""
+              else:
+                kind, app = "go", ""
+                module = s.split(":", 1)[1] if ":" in s else "backend"
+              shards = math.ceil(n / PER_SHARD) if kind == "go" else 1
+              for k in range(1, shards + 1):
+                  shard = f"{k}/{shards}" if shards > 1 else ""
+                  include.append({"stack": s, "kind": kind, "app": app, "module": module, "shard": shard})
+          print("matrix=" + json.dumps({"include": include}))
+          PY
+
+  mutate:
+    name: mutation (${{ matrix.stack }}${{ matrix.shard != '' && format(' {0}', matrix.shard) || '' }})
+    needs: plan
+    if: needs.plan.outputs.manifests != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 安裝 libvips（media 模組以 cgo 連結）
+        if: matrix.kind == 'go'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.kind == 'go'
+        with:
+          go-version-file: backend/.go-version
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+
+      - uses: ./.github/actions/pnpm-install
+        if: matrix.kind == 'pnpm'
+
+      - name: 跑 mutation（${{ matrix.stack }}）
+        env:
+          STACK: ${{ matrix.stack }}
+          MANIFESTS: ${{ needs.plan.outputs.manifests }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          # shellcheck disable=SC2086
+          python3 scripts/mutation/run.py --stack "$STACK" ${SHARD:+--shard "$SHARD"} $MANIFESTS
+
+  gate:
+    name: gate (mutation)
+    if: always()
+    needs: [plan, mutate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job succeeded or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "a needed job ended with: $r"; exit 1 ;; esac
+          done

@@ -1,8 +1,3 @@
--- 刪除食品業者登錄與食安案件的轉報（ADR 2026-10-27-general-ecommerce-scope-cut D3）：刪 food_registrations、case_referrals、
--- case_referral_replies、同意紀錄的 FOOD_REGISTRATION_NOTICE 與 food_registration_id、cases 只給轉報用的複合唯一鍵與索引，以及待辦的
--- CASE_FDA_REFERRAL、FOOD_REGISTRATION 兩種。review_item 與 pub_review_item 少了 food_registration_id，複合型別不能刪欄位後保留依賴，
--- 所以依賴它們的函式全部 drop 再建。手寫（`atlas migrate new`，單體規則 6）；定義與 objects.sql 相同（TestSchemaFileMatchesMigrations），
--- 註解見 objects.sql。系統從未上線，沒有要保留的資料。
 DROP FUNCTION seller.pub_review_items(timestamptz);
 DROP FUNCTION seller.review_report_triage(timestamptz);
 DROP FUNCTION seller.review_case_decision(timestamptz);

@@ -26,8 +26,6 @@ func (f *fixture) suspend(t *testing.T) {
 	}
 }
 
-// relogin 以新登入取得 session 並換掉 fixture 的 client。停權在同一個 transaction 刪該帳號全部的 session，原 session 隨即失效；
-// 停權的帳號仍可登入（ADR identity-self-hosted-federated-login、A7-D18），所以要重新登入才看得到停權中的狀態。
 func (f *fixture) relogin(t *testing.T) {
 	t.Helper()
 	tok, err := f.id.DevSession(context.Background(), f.accountID)
@@ -39,7 +37,6 @@ func (f *fixture) relogin(t *testing.T) {
 	f.identity = identityconnect.NewIdentityAppServiceClient(f.http, f.base, clientOptions(tok)...)
 }
 
-// 停權的帳號仍能登入：GetSession 成功並顯示停權中，讀取成功，公開方法成功，寫入回 ACCOUNT_SUSPENDED；解除之後恢復。
 func TestSuspendedAccountHasRestrictedAccess(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -65,7 +62,7 @@ func TestSuspendedAccountHasRestrictedAccess(t *testing.T) {
 	if _, err := public.GetSellerAgreements(ctx, connect.NewRequest(&sellerpb.GetSellerAgreementsRequest{})); err != nil {
 		t.Fatalf("停權的帳號呼叫公開方法 = %v", err)
 	}
-	_, err = f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: "11"}))
+	_, err = f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: "0190a000-0000-7000-8000-000000000011"}))
 	wantCode(t, err, connect.CodePermissionDenied, "ACCOUNT_SUSPENDED")
 	_, err = f.app.CreateAddress(ctx, connect.NewRequest(&pb.CreateAddressRequest{Address: address("王小明收件人")}))
 	wantCode(t, err, connect.CodePermissionDenied, "ACCOUNT_SUSPENDED")
@@ -82,7 +79,6 @@ func TestSuspendedAccountHasRestrictedAccess(t *testing.T) {
 	}
 }
 
-// 停權的帳號可以刪除自己的帳號（自助）。
 func TestSuspendedAccountCanDeleteItself(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

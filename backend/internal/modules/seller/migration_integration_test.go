@@ -15,17 +15,150 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 )
 
-// 在已經有申請的資料庫上套用 KYC 登記資料查詢的 migration：它先加 submission_seq、把已送件的申請（送出、核准、退回）回填成 1，
-// 才加「送件過的申請 ≥ 1」的 CHECK，所以套用成功；草稿與已取消的維持 0，之後重新查詢插入的查詢列（submission_seq 取申請的值）合法。
+func TestMeasureCascadeMigrationBackfillsReachableRevocationHistory(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := pg.NewDB(t)
+	must(t, migrate.InstallExtensions(ctx, d))
+	files, err := fs.Glob(Migrations(), "*.sql")
+	must(t, err)
+	target := slices.IndexFunc(files, func(name string) bool { return strings.HasSuffix(name, "_b4_5g1c_1.sql") })
+	if target < 0 {
+		t.Fatalf("找不到 g1c1 migration：%v", files)
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := d.Pool().Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range files[:target] {
+		body, err := fs.ReadFile(Migrations(), name)
+		must(t, err)
+		exec(string(body))
+	}
+	var storeID int64
+	must(t, d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at)
+		VALUES (2600000601, 8601, 'migration fixture', '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z') RETURNING store_id`).Scan(&storeID))
+	conn, err := d.Pool().Acquire(ctx)
+	must(t, err)
+	defer conn.Release()
+	_, err = conn.Exec(ctx, "BEGIN")
+	must(t, err)
+	committed := false
+	defer func() {
+		if !committed {
+			if _, err := conn.Exec(context.Background(), "ROLLBACK"); err != nil {
+				t.Errorf("rollback migration fixture: %v", err)
+			}
+		}
+	}()
+	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	later := at.Add(time.Hour)
+	ids := make(map[string]uuid.UUID)
+	for _, name := range []string{"root", "linked1", "linked2", "origin1", "origin2", "findingCascade"} {
+		ids[name] = uuid.NewV7()
+	}
+	insertMeasure := `INSERT INTO seller.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller,
+		status, version, current_revision, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id,
+		revoked_at, starts_at, termination_ground, source_measure_id, automated)
+		VALUES ($1, 8601, $2, $3, $4, $5, 'migration fixture', $6, 1, 1, 7, $7, $7, $8, $9, $10, $7, $11, $12, false)`
+	insertRevision := `INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ($1, 1, 'migration fixture', 7, $2)`
+	for _, row := range []struct {
+		name, kind, basis, status string
+		lead                      *uuid.UUID
+		reason                    *string
+		revokedAt                 *time.Time
+		ground                    *string
+		source                    *uuid.UUID
+	}{
+		{name: "root", kind: "TERMINATION", basis: "CONTRACT", status: "REVOKED", reason: strPtr("OTHER"), revokedAt: &at, ground: strPtr("FRAUD")},
+		{name: "linked1", kind: "TERMINATION", basis: "CONTRACT", status: "REVOKED", reason: strPtr("SOURCE_REVOKED"), revokedAt: &at, ground: strPtr("LINKED_ACCOUNT"), source: uuidPtr(ids, "root")},
+		{name: "linked2", kind: "TERMINATION", basis: "CONTRACT", status: "REVOKED", reason: strPtr("SOURCE_REVOKED"), revokedAt: &at, ground: strPtr("LINKED_ACCOUNT"), source: uuidPtr(ids, "linked1")},
+		{name: "origin1", kind: "WARNING", basis: "VIOLATION", status: "REVOKED", lead: uuidPtr(ids, "origin1"), reason: strPtr("OTHER"), revokedAt: &at},
+		{name: "origin2", kind: "WARNING", basis: "VIOLATION", status: "REVOKED", lead: uuidPtr(ids, "origin2"), reason: strPtr("OTHER"), revokedAt: &later},
+		{name: "findingCascade", kind: "WARNING", basis: "VIOLATION", status: "REVOKED", lead: uuidPtr(ids, "findingCascade"), reason: strPtr("FINDING_REVOKED"), revokedAt: &at},
+	} {
+		var lead any
+		if row.lead != nil {
+			lead = *row.lead
+		}
+		var revokedAt any
+		if row.revokedAt != nil {
+			revokedAt = *row.revokedAt
+		}
+		var reason any
+		if row.reason != nil {
+			reason = *row.reason
+		}
+		var ground any
+		if row.ground != nil {
+			ground = *row.ground
+		}
+		var source any
+		if row.source != nil {
+			source = *row.source
+		}
+		_, err = conn.Exec(ctx, insertMeasure, ids[row.name], storeID, row.kind, row.basis, lead, row.status, at, reason, int64(7), revokedAt, ground, source)
+		must(t, err)
+		_, err = conn.Exec(ctx, insertRevision, ids[row.name], at)
+		must(t, err)
+	}
+	for _, row := range []struct {
+		name, status, reason string
+		origin               string
+		revokedAt            time.Time
+	}{
+		{name: "origin1", status: "REVOKED", reason: "OTHER", origin: "origin1", revokedAt: at},
+		{name: "origin2", status: "REVOKED", reason: "OTHER", origin: "origin2", revokedAt: later},
+		{name: "findingCascade", status: "REVOKED", reason: "OTHER", origin: "findingCascade", revokedAt: at},
+	} {
+		_, err = conn.Exec(ctx, `INSERT INTO seller.violations (id, store_id, account_id, origin_measure_id, category, severity,
+			status, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at)
+			VALUES ($1, $2, 8601, $3, 'FRAUD', 'LOW', $4, 7, $5, $5, $6, 7, $7)`,
+			ids[row.name], storeID, ids[row.origin], row.status, at, row.reason, row.revokedAt)
+		must(t, err)
+	}
+	for _, pair := range [][2]string{{"origin1", "origin1"}, {"origin2", "origin2"}, {"findingCascade", "findingCascade"}, {"findingCascade", "origin1"}, {"findingCascade", "origin2"}} {
+		_, err = conn.Exec(ctx, "INSERT INTO seller.measure_findings (measure_id, violation_id) VALUES ($1, $2)", ids[pair[0]], ids[pair[1]])
+		must(t, err)
+	}
+	_, err = conn.Exec(ctx, "COMMIT")
+	must(t, err)
+	committed = true
+	body, err := fs.ReadFile(Migrations(), files[target])
+	must(t, err)
+	exec(string(body))
+	for _, name := range []string{"linked1", "linked2"} {
+		var got uuid.UUID
+		must(t, d.Pool().QueryRow(ctx, "SELECT revoked_cascade_from_measure_id FROM seller.measures WHERE id = $1", ids[name]).Scan(&got))
+		if got != ids["root"] {
+			t.Errorf("%s root = %s, want %s", name, got, ids["root"])
+		}
+	}
+	var got uuid.UUID
+	must(t, d.Pool().QueryRow(ctx, "SELECT revoked_cascade_from_measure_id FROM seller.measures WHERE id = $1", ids["findingCascade"]).Scan(&got))
+	if got != ids["origin1"] {
+		t.Fatalf("finding cascade root = %s, want timestamp-matched origin %s", got, ids["origin1"])
+	}
+}
+
+func strPtr(s string) *string { return &s }
+
+func uuidPtr(ids map[string]uuid.UUID, name string) *uuid.UUID {
+	id := ids[name]
+	return &id
+}
+
 func TestRegistrationChecksMigrationBackfillsSubmissionSeqOfExistingApplications(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	d := pg.NewDB(t)
 	files, err := fs.Glob(Migrations(), "*.sql")
 	must(t, err)
-	// 以檔名找到這個 migration，套用到它的前一個；它之後新增的 migration 與這個測試無關。
 	at := slices.IndexFunc(files, func(name string) bool { return strings.HasSuffix(name, "_kyc_registration_checks.sql") })
 	if at < 0 {
 		t.Fatalf("找不到 kyc_registration_checks 的 migration：%v", files)
@@ -44,7 +177,6 @@ func TestRegistrationChecksMigrationBackfillsSubmissionSeqOfExistingApplications
 	for _, name := range files[:at] {
 		exec(body(name))
 	}
-	// 套用之前，各種狀態的申請（一個店家一筆；送件過的帶完整的必填欄位）。
 	statuses := []string{"DRAFT", "SUBMITTED", "APPROVED", "REJECTED", "CANCELLED"}
 	for i, status := range statuses {
 		exec("INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES ($1, $2, 'x', now(), now())", 2600000100+i, 500+i)
@@ -70,7 +202,6 @@ func TestRegistrationChecksMigrationBackfillsSubmissionSeqOfExistingApplications
 			t.Errorf("%s 的 submission_seq=%d，預期 %d", status, got, want)
 		}
 	}
-	// 回填的輪次可以直接用：已核准的申請插入查詢列（取申請的 submission_seq）合法；草稿的是 0，被 CHECK 擋下。
 	exec(`INSERT INTO seller.kyc_registration_checks (check_id, application_id, seq, request_kind, requested_at, submission_seq)
 		SELECT uuidv7(), application_id, 1, 'SUBMIT', now(), submission_seq FROM seller.kyc_applications WHERE status = 'APPROVED'`)
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO seller.kyc_registration_checks (check_id, application_id, seq, request_kind, requested_at, submission_seq)
@@ -79,8 +210,6 @@ func TestRegistrationChecksMigrationBackfillsSubmissionSeqOfExistingApplications
 	}
 }
 
-// 在已有 company_type 與含它的比對、退回紀錄的資料庫上套用刪除 company_type 的 migration：先把紀錄裡的欄位名清掉，
-// 才收緊 CHECK，所以套用成功；其他欄位名與其餘資料保留，欄位本身不存在了。
 func TestKYCCompanyTypeDropMigrationCleansExistingRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -147,8 +276,6 @@ func TestKYCCompanyTypeDropMigrationCleansExistingRows(t *testing.T) {
 	}
 }
 
-// 在已有 KYC 申請與 PayUni 註冊副本的資料庫上套用「聯絡資料併進店家」的 migration：舊的聯絡欄位刪除（系統還沒上線，資料不搬到店家，
-// 本機資料由 dev seed 提供），店家的新欄位是 NULL，退回紀錄裡舊的欄位名被清掉，新的 CHECK 生效（信箱至多 50 字，PayUni 的上限）。
 func TestContactToStoreMigrationDropsTheOldCopiesAndTightensTheChecks(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -214,8 +341,6 @@ func TestContactToStoreMigrationDropsTheOldCopiesAndTightensTheChecks(t *testing
 	exec("UPDATE seller.stores SET support_email = repeat('a', 38) || '@example.com' WHERE store_code = 2600000301")
 }
 
-// 逐項問題的 migration 套用在已有退回紀錄的資料庫上：審核紀錄保留（理由、動作都在），舊的 required_fields 欄位刪除（系統還沒上線，
-// 舊的欄位名不轉成問題），新的內部備註是 NULL、問題表是空的，之後的 CHECK 生效。
 func TestKYCReviewIssuesMigrationKeepsReviewsAndDropsRequiredFields(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -263,8 +388,6 @@ func TestKYCReviewIssuesMigrationKeepsReviewsAndDropsRequiredFields(t *testing.T
 		VALUES (uuidv7(), '0199cccc-0000-7000-8000-000000000002', 0, 'bank_book', 'MISSING', '請補存摺')`)
 }
 
-// 在已有登記資料查詢（含還在 PENDING 的舊列）的資料庫上套用加 deadline_at 的 migration：既有的列回填 requested_at 加 15 分鐘，
-// 才設 NOT NULL 與 CHECK，所以套用成功；之後不帶期限的插入被擋下，掃描用的部分索引存在。
 func TestRegistryDeadlineMigrationBackfillsExistingChecks(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -321,9 +444,6 @@ func TestRegistryDeadlineMigrationBackfillsExistingChecks(t *testing.T) {
 	}
 }
 
-// 在已有違規、修改紀錄與申覆的資料庫上套用註記與版本表的 migration：回填不比對時鐘，由 violation_changes 的版本序列重建。
-// 七種資料形狀：沒改過的；申覆之前改過（含只改內部說明的修改，它不產生版本）；申覆之後又改過；只改過內部說明的；駁回申覆之後又被撤銷的；接受申覆（撤銷包在裁定裡）；沒申覆就被直接撤銷的。
-// 每個違規斷言回填的版本（賣家可見的完整內容與作者、時間）、註記（內部說明的歷史）與申覆的版本。
 func TestViolationNotesRevisionsMigrationBackfillsFromTheChangeRecords(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -370,7 +490,6 @@ func TestViolationNotesRevisionsMigrationBackfillsFromTheChangeRecords(t *testin
 				appeal_decided_by_admin_id = 6, appeal_decided_at = $3, status = 'REVOKED', revoked_reason = 'OTHER', revoked_by_admin_id = 6, revoked_at = $4
 				WHERE id = $1`, id, ts(3, 0), ts(4, 0), ts(6, 0))
 		case "ACCEPTED":
-			// 接受申覆的撤銷包在裁定那一次，不另外加一。
 			exec(`UPDATE seller.violations SET appeal_status = 'ACCEPTED', appeal_reason = 'r', appeal_submitted_at = $2, appeal_decision_reason = 'yes',
 				appeal_decided_by_admin_id = 6, appeal_decided_at = $3, status = 'REVOKED', revoked_reason = 'APPEAL_ACCEPTED', revoked_by_admin_id = 6, revoked_at = $3
 				WHERE id = $1`, id, ts(3, 0), ts(4, 0))
@@ -387,29 +506,22 @@ func TestViolationNotesRevisionsMigrationBackfillsFromTheChangeRecords(t *testin
 	pt := func(v time.Time) *time.Time { return &v }
 	e0, e1 := ts(20, 0), ts(25, 0)
 
-	// A：沒改過。
 	violation("never", 1, 1, "d0", "s0", e0, "")
-	// B：版本 2 改理由與到期時間，版本 3 只改內部說明，版本 4 是申覆（待裁定）。
 	violation("before", 2, 4, "d1", "s1", e1, "PENDING")
 	change("before", 2, 11, ts(2, 1), nil, text("s0"), pt(e0), pt(e1))
 	change("before", 3, 12, ts(2, 2), text("d0"), nil, nil, nil)
-	// C：版本 2 改理由，版本 3 是申覆、版本 4 是駁回，版本 5 改理由與到期時間，版本 6 只改內部說明。
 	violation("after", 3, 6, "d2", "s2", e1, "REJECTED")
 	change("after", 2, 11, ts(2, 1), nil, text("s0"), nil, nil)
 	change("after", 5, 13, ts(5, 1), nil, text("s1"), pt(e0), pt(e1))
 	change("after", 6, 14, ts(5, 2), text("d0"), nil, nil, nil)
-	// D：只改過兩次內部說明。
 	violation("notes", 4, 3, "d2", "s0", e0, "")
 	change("notes", 2, 15, ts(2, 3), text("d0"), nil, nil, nil)
 	change("notes", 3, 16, ts(2, 4), text("d1"), nil, nil, nil)
-	// E：版本 2 改理由，版本 3 是申覆、版本 4 是駁回，版本 5 是 admin 撤銷（駁回之後的直接撤銷也加一）。
 	violation("revoked", 5, 5, "d0", "s1", e0, "REJECTED_THEN_REVOKED")
 	change("revoked", 2, 11, ts(2, 1), nil, text("s0"), nil, nil)
 
-	// F：版本 2 改理由，版本 3 是申覆、版本 4 是接受申覆（撤銷包在裡面，不再加一）。
 	violation("accepted", 6, 4, "d0", "s1", e0, "ACCEPTED")
 	change("accepted", 2, 11, ts(2, 1), nil, text("s0"), nil, nil)
-	// G：版本 2 改理由，版本 3 是沒有申覆的 admin 直接撤銷。
 	violation("direct", 7, 3, "d0", "s1", e0, "REVOKED_NO_APPEAL")
 	change("direct", 2, 11, ts(2, 1), nil, text("s0"), nil, nil)
 
@@ -487,9 +599,6 @@ func TestViolationNotesRevisionsMigrationBackfillsFromTheChangeRecords(t *testin
 	}
 }
 
-// 回填的前提是 version 的每一次加一都有 violation_changes 解釋：version 從 20261002120004 起就有，violation_changes 要到
-// 20261004021301 才出現，兩者之間的修改沒有紀錄，會被當成申覆而回填出錯誤的歷史。遇到對不上的違規，migration 整個失敗並列出
-// 違規的 ID，什麼都不寫（同一個 transaction）；解釋得了的違規不受影響。
 func TestViolationNotesRevisionsMigrationRefusesVersionsItCannotExplain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -522,13 +631,10 @@ func TestViolationNotesRevisionsMigrationRefusesVersionsItCannotExplain(t *testi
 		must(t, exec(`INSERT INTO seller.violations (id, store_id, category, severity, penalty, description, statement_to_seller, version, created_by_admin_id, created_at, updated_at)
 			SELECT $1, store_id, 'FRAUD', 'HIGH', 'WARNING', 'd', 's', $2, 5, $3, $3 FROM seller.stores WHERE store_code = $4`, id, version, at0, 2800000000+store))
 	}
-	// 解釋得了：版本 2 有修改紀錄。
 	violation("explained", 1, 2)
 	must(t, exec(`INSERT INTO seller.violation_changes (change_id, violation_id, version, admin_id, changed_at, statement_before) VALUES (uuidv7(), $1, 2, 11, $2, 's0')`, ids["explained"], at0))
-	// 解釋不了：版本是 3，卻只有版本 2 的修改紀錄（版本 3 的修改發生在 violation_changes 出現之前，或紀錄遺失）。
 	violation("gap", 2, 3)
 	must(t, exec(`INSERT INTO seller.violation_changes (change_id, violation_id, version, admin_id, changed_at, statement_before) VALUES (uuidv7(), $1, 2, 11, $2, 's0')`, ids["gap"], at0))
-	// 解釋不了：版本是 2，沒有任何修改紀錄、也沒有申覆。
 	violation("bare", 3, 2)
 
 	err = exec(body(files[at]))
@@ -552,7 +658,6 @@ func TestViolationNotesRevisionsMigrationRefusesVersionsItCannotExplain(t *testi
 	}
 }
 
-// beforeMeasuresMigration 套用「措施」migration 之前的全部 migration，回傳資料庫與套用那個 migration 的函式。
 func beforeMeasuresMigration(t *testing.T) (*db.DB, func() error) {
 	t.Helper()
 	d := pg.NewDB(t)
@@ -578,7 +683,6 @@ func beforeMeasuresMigration(t *testing.T) (*db.DB, func() error) {
 	}
 }
 
-// legacyViolation 是套用措施的 migration 之前的一筆違規：版本、處分、申覆、佐證與身分快照。
 type legacyViolation struct {
 	name, penalty, status string
 	storeID               int64
@@ -657,9 +761,6 @@ func insertLegacyViolation(t *testing.T, d *db.DB, id uuid.UUID, c legacyViolati
 	must(t, tx.Commit(ctx))
 }
 
-// 在已有違規、處分、申覆與佐證的資料庫上套用措施的 migration：違規 1:1 回填成措施（id、版本、時間、撤銷紀錄照搬，認定留在
-// violations），申覆搬成請求（id 沿用違規 ID；接受時沒附理由的補上照實描述的佔位文字），版本、註記、佐證與身分快照改掛措施，
-// 讀取紀錄改指請求，舊的處分表刪除。
 func TestMeasuresMigrationBackfillsViolationsOneToOneWithTheirIDs(t *testing.T) {
 	t.Parallel()
 	d, apply := beforeMeasuresMigration(t)
@@ -778,7 +879,6 @@ func TestMeasuresMigrationBackfillsViolationsOneToOneWithTheirIDs(t *testing.T) 
 	if n := countOf(t, d, "SELECT count(*) FROM seller.suspension_periods WHERE store_id = $1 AND ended_at IS NULL", store2); n != 1 {
 		t.Errorf("停權期間不動：%d", n)
 	}
-	// 回填之後「生效中」的推導（EffectiveMeasures 的定義）：未撤銷、已開始、結束時間在未來的停權：active 與 rejected。
 	if n := countOf(t, d, `SELECT count(*) FROM seller.measures m
 		WHERE m.status = 'ENFORCED' AND m.kind = 'SUSPENSION' AND m.created_at <= now() AND (m.ends_at IS NULL OR m.ends_at > now())`); n != 2 {
 		t.Errorf("生效中的停權=%d，預期 active 與 rejected", n)
@@ -800,8 +900,6 @@ func countOf(t *testing.T, d *db.DB, sql string, args ...any) int64 {
 	return n
 }
 
-// 既有的管理員停權列（含已解除的）沒有誠實可用的風險類型（W2）：migration 整個失敗並列出每一個 ID，什麼都不改；清掉這些列
-// 之後可以重跑。
 func TestMeasuresMigrationRefusesAdminSuspensionRowsAndListsTheirIDs(t *testing.T) {
 	t.Parallel()
 	d, apply := beforeMeasuresMigration(t)
@@ -842,8 +940,6 @@ func TestMeasuresMigrationRefusesAdminSuspensionRowsAndListsTheirIDs(t *testing.
 	}
 }
 
-// 違規與它的處分列對不上就整個失敗並列出違規 ID，不寫出錯誤的歷史：結束時間與目前版本不一致、解除與否與違規是否撤銷不一致、
-// 停權的違規沒有處分、警告卻有處分、停權沒有結束時間（依據認定的停權一定有結束時間）。
 func TestMeasuresMigrationRefusesViolationsWhoseSanctionDoesNotMatch(t *testing.T) {
 	t.Parallel()
 	d, apply := beforeMeasuresMigration(t)
@@ -892,7 +988,6 @@ func TestMeasuresMigrationRefusesViolationsWhoseSanctionDoesNotMatch(t *testing.
 	}
 }
 
-// 警告的目前版本不該有結束時間（警告沒有期間）：只有這一個條件不成立時（沒有處分列），migration 也要失敗並列出違規 ID。
 func TestMeasuresMigrationRefusesWarningWhoseCurrentRevisionHasAnEndTime(t *testing.T) {
 	t.Parallel()
 	d, apply := beforeMeasuresMigration(t)
@@ -921,8 +1016,6 @@ func TestMeasuresMigrationRefusesWarningWhoseCurrentRevisionHasAnEndTime(t *test
 	}
 }
 
-// 解除請求的 migration 套用在已有請求的資料庫上：basis 由措施回填（複合外鍵之後要求兩者一致）、既有的 CLOSED 回填成 REVOKED（它們都是措施
-// 撤銷時結案的，都有 admin），待處理與其他狀態的 close_cause 維持空；之後解除請求才能寫入（只限 RISK）。
 func TestRemediationMigrationBackfillsBasisAndCloseCause(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1008,8 +1101,6 @@ func TestRemediationMigrationBackfillsBasisAndCloseCause(t *testing.T) {
 		VALUES (uuidv7(), '00000000-0000-7000-8000-000000000001', 'REMEDIATION', 'PENDING', 'r', 1, now(), 'RISK')`)
 }
 
-// 終止合作的 migration：既有的管理員關店列（closed_by = 'ADMIN'）沒有對應的終止措施，整個 migration 失敗並列出 store_id（先例：suspensions.source = 'ADMIN'）；
-// 處理掉之後套用成功：既有措施的 starts_at 回填成 created_at，其他關店不動、管理員與理由欄位消失。
 func TestTerminationMigrationRefusesAdminClosedStoresAndBackfillsStartsAt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1084,8 +1175,6 @@ func TestTerminationMigrationRefusesAdminClosedStoresAndBackfillsStartsAt(t *tes
 	}
 }
 
-// 關店紀錄併入 store_closures 的 migration：既有已關閉的 stint 回填一列目前的紀錄（closed_at 是原本的 deleted_at、原因與措施照搬），
-// 已恢復的歷史列照舊，營業中的 stint 沒有目前的列；stores 的三個關店欄位消失、一個 stint 只能有一列目前的紀錄。
 func TestStoreClosuresMigrationBackfillsTheCurrentClosure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1151,8 +1240,6 @@ func TestStoreClosuresMigrationBackfillsTheCurrentClosure(t *testing.T) {
 	}
 }
 
-// 身分比對索引的 migration：既有申請已存的 hash 與金鑰 ID 回填成一列（欄位對應：身分證號、負責人身分證號、統編、銀行帳號），沒有值的欄位沒有列；
-// 之後換鑰新增的金鑰由 RehashKYCIdentities 補。
 func TestKYCIdentityHashesMigrationBackfillsTheStoredHashes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1198,8 +1285,141 @@ func TestKYCIdentityHashesMigrationBackfillsTheStoredHashes(t *testing.T) {
 	}
 }
 
-// 政策分類的 migration（platform/policy）：UNAUTHORIZED_SALE 在通報與認定都改名 UNLICENSED_SALE，其他值不動；通報的 CHECK 不再接受
-// PLATFORM_ABUSE、認定的 CHECK 不再接受 OTHER。認定的類別是 OTHER 的列沒有誠實的對應，整個 migration 失敗並列出認定的 ID，什麼都不改。
+func TestPaymentOnboardingSquashedMigrationDeletesRetiredRowsAndKeepsTheRest(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := pg.NewDB(t)
+	files, err := fs.Glob(Migrations(), "*.sql")
+	must(t, err)
+	at := slices.IndexFunc(files, func(name string) bool { return strings.HasSuffix(name, "_seller_payment_onboarding_drop_objects.sql") })
+	if at < 1 {
+		t.Fatalf("找不到 seller_payment_onboarding_drop_objects 的 migration：%v", files)
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		_, err := d.Pool().Exec(ctx, sql, args...)
+		must(t, err)
+	}
+	apply := func(names []string) {
+		t.Helper()
+		for _, name := range names {
+			raw, err := fs.ReadFile(Migrations(), name)
+			must(t, err)
+			exec(string(raw))
+		}
+	}
+	apply(files[:at])
+	exec("INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES (2600000710, 941, 'x', now(), now())")
+	exec(`INSERT INTO seller.kyc_applications (application_id, store_id, status, seller_type, real_name, created_at, updated_at)
+		SELECT '0199dddd-0000-7000-8000-000000000001', store_id, 'DRAFT', 'INDIVIDUAL', '王小明', now(), now() FROM seller.stores WHERE store_code = 2600000710`)
+	for _, slot := range []string{"ID_CARD_FRONT", "ID_CARD_BACK", "BANK_BOOK", "COMPANY_DOCUMENT"} {
+		exec(`INSERT INTO seller.kyc_documents (application_id, slot, position, asset_id, object_key) VALUES ('0199dddd-0000-7000-8000-000000000001', $1, 0, $2, 'secure/k')`, slot, "asset-"+slot)
+	}
+	exec(`INSERT INTO seller.kyc_reviews (review_id, application_id, action, reviewer_admin_id, reason, decided_at) VALUES
+		('0199dddd-0000-7000-8000-000000000010', '0199dddd-0000-7000-8000-000000000001', 'SUBMIT', NULL, NULL, now()),
+		('0199dddd-0000-7000-8000-000000000002', '0199dddd-0000-7000-8000-000000000001', 'REJECT', 1, '補件', now()),
+		('0199dddd-0000-7000-8000-000000000011', '0199dddd-0000-7000-8000-000000000001', 'REBIND', 1, NULL, now())`)
+	for i, field := range []string{"real_name", "bank_book", "product_type", "business.tax_id"} {
+		exec(`INSERT INTO seller.kyc_review_issues (issue_id, review_id, position, field, code, message) VALUES (uuidv7(), '0199dddd-0000-7000-8000-000000000002', $1, $2, 'MISSING', 'x')`, i, field)
+	}
+	exec(`INSERT INTO seller.kyc_review_issues (issue_id, review_id, position, field, code, message) VALUES (uuidv7(), '0199dddd-0000-7000-8000-000000000011', 0, 'product_type', 'MISSING', 'x')`)
+	exec(`INSERT INTO seller.agreement_acceptances (store_id, kind, version, account_id, accepted_at, submission_review_id)
+		SELECT store_id, k.kind, 'v1', account_id, now(), k.review_id::uuid
+		FROM seller.stores, (VALUES
+			('SELLER_TERMS', NULL),
+			('KYC_PRIVACY_NOTICE', '0199dddd-0000-7000-8000-000000000010'),
+			('PAYUNI_TERMS', '0199dddd-0000-7000-8000-000000000010')
+		) AS k(kind, review_id) WHERE store_code = 2600000710`)
+	exec(`INSERT INTO seller.agreement_acceptances (store_id, kind, version, account_id, accepted_at, submission_review_id)
+		SELECT store_id, 'KYC_PRIVACY_NOTICE', 'v1', account_id, now(), '0199dddd-0000-7000-8000-000000000011' FROM seller.stores WHERE store_code = 2600000710`)
+	for _, field := range []string{"ID_CARD_NO", "REP_ID_CARD_NO", "BANK_ACCOUNT", "TAX_ID"} {
+		exec(`INSERT INTO seller.account_identity_hashes (source_store_id, field, key_id, hash, account_id, created_at)
+			SELECT store_id, $1, 'k1', sha256(convert_to($1::text, 'UTF8')), account_id, now() FROM seller.stores WHERE store_code = 2600000710`, field)
+	}
+	tx, err := d.Pool().Begin(ctx)
+	must(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	for _, stmt := range []string{
+		`INSERT INTO seller.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement_to_seller, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
+		SELECT '0199dddd-0000-7000-8000-000000000004', account_id, store_id, 'SUSPENSION', 'RISK', 'FRAUD', now() + interval '1 day', 'x', 1, 1, now(), now(), now() FROM seller.stores WHERE store_code = 2600000710`,
+		`INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ('0199dddd-0000-7000-8000-000000000004', 1, 'x', 1, now())`,
+	} {
+		_, err := tx.Exec(ctx, stmt)
+		must(t, err)
+	}
+	must(t, tx.Commit(ctx))
+	for _, kind := range []string{"ID_CARD", "TAX_ID", "BANK_ACCOUNT"} {
+		exec(`INSERT INTO seller.measure_identities (measure_id, kind, key_id, hash) VALUES ('0199dddd-0000-7000-8000-000000000004', $1, 'k1', sha256(convert_to($1::text, 'UTF8')))`, kind)
+	}
+	exec(`INSERT INTO seller.kyc_reveals (reveal_id, application_id, admin_id, reason, revealed_at, expires_at)
+		VALUES ('0199dddd-0000-7000-8000-000000000003', '0199dddd-0000-7000-8000-000000000001', 9, '核對', now(), now() + interval '15 minutes')`)
+	exec(`INSERT INTO seller.kyc_document_accesses (access_id, application_id, reveal_id, slot, position, asset_id, accessed_at)
+		VALUES (uuidv7(), '0199dddd-0000-7000-8000-000000000001', '0199dddd-0000-7000-8000-000000000003', 'ID_CARD_FRONT', 0, 'asset-ID_CARD_FRONT', now())`)
+
+	apply(files[at:])
+
+	count := func(sql string, args ...any) int {
+		t.Helper()
+		var n int
+		must(t, d.Pool().QueryRow(ctx, sql, args...).Scan(&n))
+		return n
+	}
+	column := func(sql string) []string {
+		t.Helper()
+		var out []string
+		rows, err := d.Pool().Query(ctx, sql)
+		must(t, err)
+		defer rows.Close()
+		for rows.Next() {
+			var v string
+			must(t, rows.Scan(&v))
+			out = append(out, v)
+		}
+		must(t, rows.Err())
+		return out
+	}
+	if got := column(`SELECT (asset_id = md5('asset-COMPANY_DOCUMENT')::uuid)::text FROM seller.kyc_documents`); !slices.Equal(got, []string{"true"}) {
+		t.Errorf("只剩公司文件：%v", got)
+	}
+	if got := column(`SELECT field FROM seller.kyc_review_issues ORDER BY position`); !slices.Equal(got, []string{"product_type", "business.tax_id"}) {
+		t.Errorf("留下仍有效欄位的退回問題，重新綁定審核的問題隨審核刪除：%v", got)
+	}
+	if got := column(`SELECT action FROM seller.kyc_reviews ORDER BY action`); !slices.Equal(got, []string{"REJECT", "SUBMIT"}) {
+		t.Errorf("重新綁定的審核紀錄刪掉，其餘留下：%v", got)
+	}
+	if got := column(`SELECT kind FROM seller.agreement_acceptances ORDER BY kind`); !slices.Equal(got, []string{"KYC_PRIVACY_NOTICE", "SELLER_TERMS"}) {
+		t.Errorf("收款商條款的同意與掛在重新綁定審核上的同意刪掉，其餘留下：%v", got)
+	}
+	if got := column(`SELECT field FROM seller.account_identity_hashes ORDER BY field`); !slices.Equal(got, []string{"TAX_ID"}) {
+		t.Errorf("防詐保存在舊欄位裡只留統編：%v", got)
+	}
+	if got := column(`SELECT kind FROM seller.measure_identities ORDER BY kind`); !slices.Equal(got, []string{"BANK_ACCOUNT", "TAX_ID"}) {
+		t.Errorf("措施的身分快照刪掉 ID_CARD，留下統編與銀行帳號：%v", got)
+	}
+	if n := count(`SELECT count(*) FROM seller.kyc_applications`); n != 1 {
+		t.Errorf("申請本身留下：%d", n)
+	}
+	if n := count(`SELECT count(*) FROM seller.kyc_document_accesses`); n != 0 {
+		t.Errorf("舊的讀取紀錄掛在被刪的授權上，清空：%d", n)
+	}
+	if n := count(`SELECT count(*) FROM information_schema.tables WHERE table_schema = 'seller' AND table_name IN ('kyc_reveals', 'kyc_identity_hashes')`); n != 0 {
+		t.Errorf("授權表與申請的 hash 表應該刪除：%d", n)
+	}
+	if n := count(`SELECT count(*) FROM information_schema.columns WHERE table_schema = 'seller' AND table_name = 'kyc_applications' AND column_name IN ('real_name', 'id_card_no_enc', 'bank_account_enc', 'tax_id_hash')`); n != 0 {
+		t.Errorf("被刪的欄位：%d", n)
+	}
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO seller.kyc_documents (application_id, position, asset_id, object_key) VALUES ('0199dddd-0000-7000-8000-000000000001', 0, uuidv7(), 'secure/d')`); err == nil {
+		t.Error("主鍵是 (申請, 位置)，同位置第二張應該被擋下")
+	}
+	exec(`INSERT INTO seller.kyc_document_accesses (access_id, application_id, admin_id, position, asset_id, accessed_at) VALUES (uuidv7(), '0199dddd-0000-7000-8000-000000000001', 9, 0, uuidv7(), now())`)
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO seller.kyc_review_issues (issue_id, review_id, position, field, code, message) VALUES (uuidv7(), '0199dddd-0000-7000-8000-000000000002', 9, 'real_name', 'MISSING', 'x')`); err == nil {
+		t.Error("被刪的欄位不能再當退回的欄位")
+	}
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO seller.kyc_reviews (review_id, application_id, action, reviewer_admin_id, decided_at) VALUES (uuidv7(), '0199dddd-0000-7000-8000-000000000001', 'REBIND', 1, now())`); err == nil {
+		t.Error("REBIND 不再是審核動作")
+	}
+}
+
 func TestPolicyCategoryMigrationRenamesTheValueAndRefusesOtherFindings(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1223,7 +1443,6 @@ func TestPolicyCategoryMigrationRenamesTheValueAndRefusesOtherFindings(t *testin
 		must(t, exec(body(name)))
 	}
 	must(t, exec("INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES (2600000700, 941, 'x', now(), now())"))
-	// 認定的建立措施（origin_measure）與這個 migration 無關：丟掉外鍵，免得為了認定先造措施。
 	must(t, exec("ALTER TABLE seller.violations DROP CONSTRAINT violations_origin_measure_fkey"))
 	report := func(buyer int64, category string) {
 		t.Helper()
@@ -1237,7 +1456,7 @@ func TestPolicyCategoryMigrationRenamesTheValueAndRefusesOtherFindings(t *testin
 	}
 	report(1, "UNAUTHORIZED_SALE")
 	report(2, "FRAUD")
-	report(3, "OTHER") // 通報的 OTHER 是檢舉人選的，合法，不動
+	report(3, "OTHER")
 	finding("0199aaaa-0000-7000-8000-000000000001", "UNAUTHORIZED_SALE")
 	finding("0199aaaa-0000-7000-8000-000000000002", "FRAUD")
 	otherFinding := "0199aaaa-0000-7000-8000-000000000003"
@@ -1259,7 +1478,6 @@ func TestPolicyCategoryMigrationRenamesTheValueAndRefusesOtherFindings(t *testin
 		t.Fatalf("失敗的 migration 不能改任何列：UNAUTHORIZED_SALE 剩 %d 列，預期 2 列", n)
 	}
 
-	// 人工處理掉 OTHER 的認定之後可以重跑。
 	must(t, exec("DELETE FROM seller.violations WHERE id = $1::uuid", otherFinding))
 	must(t, exec(body(files[at])))
 	for _, table := range []string{"reports", "violations"} {
@@ -1276,7 +1494,6 @@ func TestPolicyCategoryMigrationRenamesTheValueAndRefusesOtherFindings(t *testin
 		t.Errorf("通報的 OTHER 要保留：%d", n)
 	}
 
-	// 兩個 CHECK 各接受自己的子集：通報不接受 PLATFORM_ABUSE，認定不接受 OTHER；舊值兩邊都不再接受。
 	for name, tt := range map[string]struct {
 		sql      string
 		accepted bool
@@ -1294,8 +1511,6 @@ func TestPolicyCategoryMigrationRenamesTheValueAndRefusesOtherFindings(t *testin
 	}
 }
 
-// 通報與案件分開（seller_report_cases）之前的資料庫：套用到它的前一個 migration 為止，備好 A、B 兩家店；apply 套用 seller_report_cases。
-// 通報用舊的狀態機（PENDING／INVESTIGATING／VERIFIED／DISMISSED）寫入，時間以 2026-10-01 起算的小時表示（0：沒有）。
 type beforeReportCasesDB struct {
 	t     *testing.T
 	d     *db.DB
@@ -1341,23 +1556,21 @@ func reportCasesTime(hour int) time.Time {
 
 type legacyReport struct {
 	ID           string
-	Store        int64  // stores.store_code
-	Category     string // 政策分類的值
-	Status       string // 舊的狀態
-	Severity     string // 空字串：NULL
-	AckHour      int    // 確認收件的時間；0：沒有
+	Store        int64
+	Category     string
+	Status       string
+	Severity     string
+	AckHour      int
 	AckBy        int64
-	ResolvedHour int // 結案（成立或不成立）的時間；0：沒有
+	ResolvedHour int
 	ResolvedBy   int64
-	Note         string // resolution_note；空字串：NULL
-	FDA          string // "<channel>/<reference_no>"；空字串：沒有轉報
+	Note         string
+	FDA          string
 	FDAHour      int
 	FDABy        int64
-	UpdatedHour  int // 0：和建立時間（第 1 小時）相同
+	UpdatedHour  int
 }
 
-// insert 寫入一筆舊格式的通報。建立時間是第 1 小時、通報人是一個各自不同的登入買家（避開每日去重的唯一索引）；調查中與成立的通報
-// 記調查時間（確認收件後 1 小時），符合舊的 reports_status_times_check。
 func (b *beforeReportCasesDB) insert(r legacyReport) {
 	b.t.Helper()
 	b.buyer++
@@ -1404,9 +1617,6 @@ func (b *beforeReportCasesDB) insert(r legacyReport) {
 		hour(r.FDAHour), channel, reference, num(r.FDABy), reportCasesTime(1), reportCasesTime(updated)))
 }
 
-// 每種舊狀態逐欄斷言設計 §2.3 的表：同店同類別的進行中通報合併成一個案件（嚴重度取最嚴重的、開案取最早的確認收件並在同時間取 id 小的、
-// updated_at 取成員最晚的）、OTHER 類別的確認收件與調查中退回待分案、查證屬實每筆一個已結案的案件、不成立只留結果、FDA 轉報搬到案件；
-// 既有措施的 source_case_id 是 NULL，配合要求與佐證不動，舊欄位消失，所有通報 version = 1、discarded_submissions = 0。
 func TestReportCasesMigrationMapsEveryStatus(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1414,34 +1624,24 @@ func TestReportCasesMigrationMapsEveryStatus(t *testing.T) {
 	const A, B = reportCasesStoreA, reportCasesStoreB
 	id := func(n int) string { return fmt.Sprintf("0199cccc-0000-7000-8000-%012d", n) }
 	for _, r := range []legacyReport{
-		// 1：待處理而沒確認收件 → 待分案。
 		{ID: id(1), Store: A, Category: "FRAUD", Status: "PENDING"},
-		// 2、3、4：同店同類別的三筆進行中（待處理已確認收件、調查中）→ 一個案件。2、3 的確認收件時間相同：開案者取 id 小的 2（管理員 12），不是管理員編號小的 3（管理員 11）。
 		{ID: id(2), Store: A, Category: "FRAUD", Status: "PENDING", Severity: "LOW", AckHour: 10, AckBy: 12, UpdatedHour: 20},
 		{ID: id(3), Store: A, Category: "FRAUD", Status: "INVESTIGATING", Severity: "HIGH", AckHour: 10, AckBy: 11, UpdatedHour: 30},
 		{ID: id(4), Store: A, Category: "FRAUD", Status: "PENDING", Severity: "MEDIUM", AckHour: 15, AckBy: 13, UpdatedHour: 25},
-		// 5、6：類別是 OTHER 的已確認收件與調查中 → 待分案（確認收件與嚴重度不留：它們從沒判定過政策類別）。
 		{ID: id(5), Store: A, Category: "OTHER", Status: "PENDING", Severity: "MEDIUM", AckHour: 10, AckBy: 14},
 		{ID: id(6), Store: A, Category: "OTHER", Status: "INVESTIGATING", Severity: "HIGH", AckHour: 11, AckBy: 14},
-		// 7、8：查證屬實，每筆一個已結案的案件（兩筆同店同類別，不合併）。
 		{ID: id(7), Store: A, Category: "FRAUD", Status: "VERIFIED", Severity: "CRITICAL", AckHour: 5, AckBy: 15, ResolvedHour: 40, ResolvedBy: 21, Note: "v1"},
 		{ID: id(8), Store: A, Category: "FRAUD", Status: "VERIFIED", Severity: "LOW", AckHour: 6, AckBy: 16, ResolvedHour: 41, ResolvedBy: 22},
-		// 9、10：不成立 → 沒有案件，結果是未違規；結案者與說明保留。
 		{ID: id(9), Store: A, Category: "FRAUD", Status: "DISMISSED", Severity: "LOW", AckHour: 7, AckBy: 17, ResolvedHour: 42, ResolvedBy: 23, Note: "d1"},
 		{ID: id(10), Store: A, Category: "COUNTERFEIT", Status: "DISMISSED", ResolvedHour: 43, ResolvedBy: 24},
-		// 11、12：食安類別的進行中，11 有 FDA 轉報 → 一個案件，轉報搬到案件。
 		{ID: id(11), Store: A, Category: "FOOD_SAFETY", Status: "INVESTIGATING", Severity: "HIGH", AckHour: 8, AckBy: 18, FDA: "HOTLINE_1919/F-1", FDAHour: 9, FDABy: 31, UpdatedHour: 50},
 		{ID: id(12), Store: A, Category: "FOOD_SAFETY", Status: "PENDING", Severity: "LOW", AckHour: 9, AckBy: 19, UpdatedHour: 45},
-		// 13：食安類別查證屬實並有 FDA 轉報 → 已結案的案件帶轉報。
 		{ID: id(13), Store: A, Category: "FOOD_SAFETY", Status: "VERIFIED", Severity: "MEDIUM", AckHour: 3, AckBy: 20, ResolvedHour: 44, ResolvedBy: 25, Note: "v3", FDA: "ONLINE_FORM/F-2", FDAHour: 4, FDABy: 32},
-		// 14：另一家店同類別 → 自己的案件；updated_at 早於確認收件（舊資料可以），案件的 updated_at 取確認收件的時間（案件的 CHECK 要求不早於開案）。
 		{ID: id(14), Store: B, Category: "FRAUD", Status: "PENDING", Severity: "MEDIUM", AckHour: 12, AckBy: 26},
-		// 15：另一家店沒確認收件 → 待分案。
 		{ID: id(15), Store: B, Category: "PROHIBITED_GOODS", Status: "PENDING"},
 	} {
 		b.insert(r)
 	}
-	// 既有的措施（以前沒有案件，導出關係由認定推導）、配合要求（在進案件的通報上）、佐證。
 	tx, err := b.d.Pool().Begin(ctx)
 	must(t, err)
 	defer func() { _ = tx.Rollback(ctx) }()
@@ -1503,7 +1703,7 @@ func TestReportCasesMigrationMapsEveryStatus(t *testing.T) {
 		return int(p.Sub(reportCasesTime(0)) / time.Hour)
 	}
 	type wantReport struct {
-		group        int // 同一個案件的通報用同一個代表編號；0：沒有案件
+		group        int
 		assessed     string
 		triagedHour  int
 		triagedBy    int64
@@ -1588,7 +1788,6 @@ func TestReportCasesMigrationMapsEveryStatus(t *testing.T) {
 		referral           *wantReferral
 	}
 	wantCases := map[int]wantCase{
-		// 嚴重度取最嚴重的 HIGH、開案取最早的確認收件（第 10 小時，id 小的 2 的管理員 12）、updated_at 取成員最晚的（第 30 小時）。
 		2:  {store: A, category: "FRAUD", severity: "HIGH", openedHour: 10, openedBy: 12, updatedHour: 30},
 		7:  {store: A, category: "FRAUD", severity: "CRITICAL", openedHour: 5, openedBy: 15, closedHour: 40, closedBy: 21, decision: "ACTION_TAKEN", note: "v1", updatedHour: 40},
 		8:  {store: A, category: "FRAUD", severity: "LOW", openedHour: 6, openedBy: 16, closedHour: 41, closedBy: 22, decision: "ACTION_TAKEN", updatedHour: 41},
@@ -1629,7 +1828,6 @@ func TestReportCasesMigrationMapsEveryStatus(t *testing.T) {
 		case w.referral == nil && err == nil:
 			t.Errorf("通報 %d 的案件不該有轉報：%s/%s", rep, channel, reference)
 		case w.referral == nil:
-			// 沒有轉報（no rows）。
 		case err != nil:
 			t.Errorf("通報 %d 的案件要有轉報 %+v：%v", rep, *w.referral, err)
 		case channel != w.referral.channel || reference != w.referral.reference || hourOf(&referredAt) != w.referral.hour || admin != w.referral.admin:
@@ -1640,14 +1838,12 @@ func TestReportCasesMigrationMapsEveryStatus(t *testing.T) {
 		t.Errorf("轉報 %d 筆，預期 2（11 與 13 各一）", n)
 	}
 
-	// 轉換後的資料符合模型的不變量：進行中的案件至少有一筆通報，決定採取措施的案件至少有一筆「已採取措施」的通報（I1、I4 的資料面）。
 	if n := countOf(t, b.d, "SELECT count(*) FROM seller.cases c WHERE NOT EXISTS (SELECT 1 FROM seller.reports r WHERE r.case_id = c.id)"); n != 0 {
 		t.Errorf("%d 個案件沒有任何通報", n)
 	}
 	if n := countOf(t, b.d, "SELECT count(*) FROM seller.cases c WHERE c.decision = 'ACTION_TAKEN' AND NOT EXISTS (SELECT 1 FROM seller.reports r WHERE r.case_id = c.id AND r.outcome = 'ACTION_TAKEN')"); n != 0 {
 		t.Errorf("%d 個決定採取措施的案件沒有「已採取措施」的通報", n)
 	}
-	// 既有措施的 source_case_id 是 NULL；配合要求與佐證不動（supplement_id 是 NULL）；舊欄位消失。
 	if n := countOf(t, b.d, "SELECT count(*) FROM seller.measures WHERE source_case_id IS NULL"); n != 1 {
 		t.Errorf("既有措施的 source_case_id 應該是 NULL：%d 筆，預期 1", n)
 	}
@@ -1663,8 +1859,6 @@ func TestReportCasesMigrationMapsEveryStatus(t *testing.T) {
 	}
 }
 
-// 沒有誠實的轉換就不寫（W2 先例）：R-a 到 R-d 各一個反例，migration 整個失敗並列出每一個該處理的通報 ID（不列沒問題的），什麼都不改；
-// 人工處理掉那些列之後可以重跑。
 func TestReportCasesMigrationRefusesRowsWithoutAnHonestCase(t *testing.T) {
 	t.Parallel()
 	const A, B = reportCasesStoreA, reportCasesStoreB
@@ -1675,17 +1869,17 @@ func TestReportCasesMigrationRefusesRowsWithoutAnHonestCase(t *testing.T) {
 	}
 	for name, tt := range map[string]struct {
 		rows    []legacyReport
-		coop    []int // 掛配合要求的通報
-		refused []int // 必須被列出的通報（依 id 排序）
-		spared  []int // 不能被列出的通報
+		coop    []int
+		refused []int
+		spared  []int
 	}{
 		"R-a 查證屬實而類別是 OTHER": {
 			rows: []legacyReport{
 				{ID: id(1), Store: A, Category: "OTHER", Status: "VERIFIED", Severity: "LOW", AckHour: 3, AckBy: 7, ResolvedHour: 9, ResolvedBy: 8},
 				{ID: id(2), Store: A, Category: "FRAUD", Status: "VERIFIED", Severity: "LOW", AckHour: 3, AckBy: 7, ResolvedHour: 9, ResolvedBy: 8},
-				{ID: id(3), Store: A, Category: "OTHER", Status: "DISMISSED", ResolvedHour: 9, ResolvedBy: 8},            // OTHER 的不成立：只留結果
-				{ID: id(4), Store: A, Category: "OTHER", Status: "PENDING", Severity: "LOW", AckHour: 3, AckBy: 7},       // OTHER 的已確認收件：退回待分案
-				{ID: id(5), Store: A, Category: "OTHER", Status: "INVESTIGATING", Severity: "LOW", AckHour: 3, AckBy: 7}, // OTHER 的調查中：退回待分案
+				{ID: id(3), Store: A, Category: "OTHER", Status: "DISMISSED", ResolvedHour: 9, ResolvedBy: 8},
+				{ID: id(4), Store: A, Category: "OTHER", Status: "PENDING", Severity: "LOW", AckHour: 3, AckBy: 7},
+				{ID: id(5), Store: A, Category: "OTHER", Status: "INVESTIGATING", Severity: "LOW", AckHour: 3, AckBy: 7},
 			},
 			refused: []int{1},
 			spared:  []int{2, 3, 4, 5},
@@ -1694,8 +1888,8 @@ func TestReportCasesMigrationRefusesRowsWithoutAnHonestCase(t *testing.T) {
 			rows: []legacyReport{
 				fda(legacyReport{ID: id(1), Store: A, Category: "FOOD_SAFETY", Status: "DISMISSED", ResolvedHour: 9, ResolvedBy: 8}),
 				fda(legacyReport{ID: id(2), Store: A, Category: "FOOD_SAFETY", Status: "PENDING"}),
-				fda(legacyReport{ID: id(3), Store: B, Category: "FOOD_SAFETY", Status: "PENDING", Severity: "LOW", AckHour: 3, AckBy: 7}), // 已確認收件：進案件
-				{ID: id(4), Store: A, Category: "FOOD_SAFETY", Status: "DISMISSED", ResolvedHour: 9, ResolvedBy: 8},                       // 沒有轉報
+				fda(legacyReport{ID: id(3), Store: B, Category: "FOOD_SAFETY", Status: "PENDING", Severity: "LOW", AckHour: 3, AckBy: 7}),
+				{ID: id(4), Store: A, Category: "FOOD_SAFETY", Status: "DISMISSED", ResolvedHour: 9, ResolvedBy: 8},
 			},
 			refused: []int{1, 2},
 			spared:  []int{3, 4},
@@ -1704,9 +1898,9 @@ func TestReportCasesMigrationRefusesRowsWithoutAnHonestCase(t *testing.T) {
 			rows: []legacyReport{
 				fda(legacyReport{ID: id(1), Store: A, Category: "FOOD_SAFETY", Status: "INVESTIGATING", Severity: "LOW", AckHour: 3, AckBy: 7}),
 				fda(legacyReport{ID: id(2), Store: A, Category: "FOOD_SAFETY", Status: "PENDING", Severity: "LOW", AckHour: 4, AckBy: 7}),
-				fda(legacyReport{ID: id(3), Store: B, Category: "FOOD_SAFETY", Status: "PENDING", Severity: "LOW", AckHour: 3, AckBy: 7}),                                  // 另一家店：各自的案件
-				fda(legacyReport{ID: id(4), Store: A, Category: "FOOD_SAFETY", Status: "VERIFIED", Severity: "LOW", AckHour: 3, AckBy: 7, ResolvedHour: 9, ResolvedBy: 8}), // 查證屬實：自己的已結案案件，不合併
-				{ID: id(5), Store: A, Category: "FOOD_SAFETY", Status: "PENDING", Severity: "LOW", AckHour: 5, AckBy: 7},                                                   // 合併進同一個案件但沒有轉報
+				fda(legacyReport{ID: id(3), Store: B, Category: "FOOD_SAFETY", Status: "PENDING", Severity: "LOW", AckHour: 3, AckBy: 7}),
+				fda(legacyReport{ID: id(4), Store: A, Category: "FOOD_SAFETY", Status: "VERIFIED", Severity: "LOW", AckHour: 3, AckBy: 7, ResolvedHour: 9, ResolvedBy: 8}),
+				{ID: id(5), Store: A, Category: "FOOD_SAFETY", Status: "PENDING", Severity: "LOW", AckHour: 5, AckBy: 7},
 			},
 			refused: []int{1, 2},
 			spared:  []int{3, 4, 5},
@@ -1717,9 +1911,9 @@ func TestReportCasesMigrationRefusesRowsWithoutAnHonestCase(t *testing.T) {
 				{ID: id(2), Store: A, Category: "FRAUD", Status: "PENDING"},
 				{ID: id(3), Store: A, Category: "OTHER", Status: "PENDING", Severity: "LOW", AckHour: 3, AckBy: 7},
 				{ID: id(4), Store: A, Category: "OTHER", Status: "INVESTIGATING", Severity: "LOW", AckHour: 3, AckBy: 7},
-				{ID: id(5), Store: A, Category: "FRAUD", Status: "PENDING", Severity: "LOW", AckHour: 3, AckBy: 7},                                  // 進案件
-				{ID: id(6), Store: A, Category: "FRAUD", Status: "VERIFIED", Severity: "LOW", AckHour: 3, AckBy: 7, ResolvedHour: 9, ResolvedBy: 8}, // 進已結案的案件
-				{ID: id(7), Store: A, Category: "FRAUD", Status: "DISMISSED", ResolvedHour: 9, ResolvedBy: 8},                                       // 不成立但沒有配合要求
+				{ID: id(5), Store: A, Category: "FRAUD", Status: "PENDING", Severity: "LOW", AckHour: 3, AckBy: 7},
+				{ID: id(6), Store: A, Category: "FRAUD", Status: "VERIFIED", Severity: "LOW", AckHour: 3, AckBy: 7, ResolvedHour: 9, ResolvedBy: 8},
+				{ID: id(7), Store: A, Category: "FRAUD", Status: "DISMISSED", ResolvedHour: 9, ResolvedBy: 8},
 			},
 			coop:    []int{1, 2, 3, 4, 5, 6},
 			refused: []int{1, 2, 3, 4},
@@ -1754,7 +1948,6 @@ func TestReportCasesMigrationRefusesRowsWithoutAnHonestCase(t *testing.T) {
 					t.Errorf("沒問題的通報 %s 不該被列出：%v", spared, err)
 				}
 			}
-			// 失敗的 migration 什麼都不改：新表沒有建起來、舊欄位還在、通報數不變。
 			if n := countOf(t, b.d, "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'seller' AND c.relname IN ('cases', 'case_referrals', 'report_supplements', 'report_case_moves')"); n != 0 {
 				t.Errorf("失敗的 migration 留下了 %d 張新表", n)
 			}
@@ -1765,7 +1958,6 @@ func TestReportCasesMigrationRefusesRowsWithoutAnHonestCase(t *testing.T) {
 				t.Errorf("通報 %d 筆，預期 %d", n, len(tt.rows))
 			}
 
-			// 人工處理掉被列出的通報（連同它們的配合要求）之後可以重跑。
 			must(t, b.exec("DELETE FROM seller.report_cooperation_requests WHERE report_id = ANY($1::uuid[])", ids(tt.refused)))
 			must(t, b.exec("DELETE FROM seller.reports WHERE id = ANY($1::uuid[])", ids(tt.refused)))
 			if err := b.apply(); err != nil {
@@ -1778,9 +1970,6 @@ func TestReportCasesMigrationRefusesRowsWithoutAnHonestCase(t *testing.T) {
 	}
 }
 
-// 佐證改以「第幾次送出」編號的 migration（設計審查 #7）：舊的佐證位置在整筆通報內連號（補充的接在原通報後面，每次送出的張數不一定是 5 的倍數），
-// 新的鍵是 (通報, 第幾次送出, 次內位置)。補充依建立時間編號 1..n；佐證在各自那次送出內從 0 重新編號；讀取紀錄跟著換成新的鍵，仍指向同一張佐證；
-// 請求（申覆）的佐證讀取紀錄不動。
 func TestSubmissionSeqMigrationRenumbersEvidenceWithinEachSubmission(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1808,12 +1997,10 @@ func TestSubmissionSeqMigrationRenumbersEvidenceWithinEachSubmission(t *testing.
 		exec(`INSERT INTO seller.reports (id, store_id, category, description, reporter_buyer_id, created_at, updated_at)
 			SELECT $1::uuid, store_id, 'FRAUD', 'x', $2::bigint, $3::timestamptz, $3::timestamptz FROM seller.stores WHERE store_code = 2600000803`, id, 2000+i, reportCasesTime(1))
 	}
-	// 補充的建立時間故意和 id 的順序相反：編號依建立時間。
 	for n, hour := range map[int]int{3: 2, 2: 3, 1: 4} {
 		exec(`INSERT INTO seller.report_supplements (id, report_id, description, created_at) VALUES ($1::uuid, $2::uuid, 'x', $3::timestamptz)`, supplement(n), report, reportCasesTime(hour))
 	}
 	exec(`INSERT INTO seller.report_supplements (id, report_id, description, created_at) VALUES ($1::uuid, $2::uuid, 'x', $3::timestamptz)`, supplement(9), other, reportCasesTime(2))
-	// 原通報 2 張（位置 0、1）；最早的補充（id 3）3 張（2、3、4）；第二則（id 2）沒有佐證；最晚的（id 1）1 張（5）。
 	evidence := func(reportID string, position int, supplementID *string) {
 		exec(`INSERT INTO seller.report_evidence (report_id, position, supplement_id, asset_id, object_key) VALUES ($1::uuid, $2, $3::uuid, $4, 'k')`,
 			reportID, position, supplementID, fmt.Sprintf("%s-%d", reportID[len(reportID)-2:], position))
@@ -1827,7 +2014,6 @@ func TestSubmissionSeqMigrationRenumbersEvidenceWithinEachSubmission(t *testing.
 	evidence(report, 5, &s1)
 	evidence(other, 0, nil)
 	evidence(other, 1, &s9)
-	// 讀取紀錄：通報的第 3 張（補充的第 2 張）與第 5 張，以及另一筆通報的第 1 張。
 	access := func(n int) string { return fmt.Sprintf("0199dddd-0000-7000-8000-0000000002%02d", n) }
 	for n, a := range []struct {
 		reportID string
@@ -1865,13 +2051,11 @@ func TestSubmissionSeqMigrationRenumbersEvidenceWithinEachSubmission(t *testing.
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("佐證 %v，預期 %v", got, want)
 	}
-	// 補充依建立時間編號：id 3（最早）是 1，id 2 是 2，id 1 是 3。
 	for n, seq := range map[int]int{3: 1, 2: 2, 1: 3, 9: 1} {
 		if c := countOf(t, d, "SELECT count(*) FROM seller.report_supplements WHERE id = $1::uuid AND seq = $2", supplement(n), seq); c != 1 {
 			t.Errorf("補充 %d 的 seq 不是 %d", n, seq)
 		}
 	}
-	// 讀取紀錄跟著換鍵、仍指向同一張佐證（asset 相同）。
 	for n, want := range map[int]string{1: "01-3", 2: "01-5", 3: "02-1"} {
 		var asset string
 		must(t, d.Pool().QueryRow(ctx, `SELECT e.asset_id FROM seller.evidence_accesses a JOIN seller.report_evidence e
@@ -1883,8 +2067,6 @@ func TestSubmissionSeqMigrationRenumbersEvidenceWithinEachSubmission(t *testing.
 	}
 }
 
-// 「已看過的補充」標記從時間改成編號的 migration：舊標記之前（含同一時間）建立的補充中最大的編號就是新標記；從沒記過的是 0；
-// 舊標記晚於全部補充的是最後一則的編號；沒有補充的是 0。舊欄位移除，新欄位的範圍由 CHECK 擋住（0..10）。
 func TestSupplementsSeenSeqMigrationConvertsTheTimeMarkerToTheLatestSeenSupplement(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1908,7 +2090,6 @@ func TestSupplementsSeenSeqMigrationConvertsTheTimeMarkerToTheLatestSeenSuppleme
 	exec("INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES (2600000804, 954, 'x', now(), now())")
 	report := func(n int) string { return fmt.Sprintf("0199eeee-0000-7000-8000-0000000000%02d", n) }
 	supplement := func(r, n int) string { return fmt.Sprintf("0199eeee-0000-7000-8000-00000001%02d%02d", r, n) }
-	// r1：標記落在第 2 則與第 3 則之間；r2：標記與第 2 則同一時間；r3：從沒記過；r4：標記晚於全部；r5：沒有補充但有標記。
 	seen := map[int]*time.Time{}
 	at2 := reportCasesTime(3)
 	late := reportCasesTime(9)
@@ -1943,8 +2124,6 @@ func TestSupplementsSeenSeqMigrationConvertsTheTimeMarkerToTheLatestSeenSuppleme
 	}
 }
 
-// 配合要求（report_cooperation_requests）的退場（3c-b，B22）：舊的配合要求沒有給賣家的說明與期限，不能誠實地轉成詢問，所以有列時 migration 失敗並列出通報 ID
-// （表與列都不動），沒有列才刪表。
 func TestCooperationRequestsMigrationRefusesExistingRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1990,8 +2169,6 @@ func TestCooperationRequestsMigrationRefusesExistingRows(t *testing.T) {
 	}
 }
 
-// 轉報 v2（3c-b-2）：既有的轉報列一律成為已轉報（REFERRED），追蹤日期是 NULL，欄名改成 recorded_at、recorded_by_admin_id，
-// 之後可以記回覆；不轉報的列要有原因、沒有管道。
 func TestCaseReferralV2KeepsExistingReferralsAsReferred(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -2016,7 +2193,6 @@ func TestCaseReferralV2KeepsExistingReferralsAsReferred(t *testing.T) {
 	for _, id := range []string{first, second} {
 		must(t, exec(`INSERT INTO seller.cases (id, store_id, category, severity, opened_at, opened_by_admin_id, updated_at)
 			SELECT $1::uuid, store_id, 'FOOD_SAFETY', 'LOW', now() - interval '2 days', 1, now() - interval '2 days' FROM seller.stores WHERE store_code = 2600000950`, id))
-		// 同一家店同類別只有一個進行中的案件：第一個先結案。
 		if id == first {
 			must(t, exec(`UPDATE seller.cases SET closed_at = now() - interval '1 day', closed_by_admin_id = 1, close_reason = 'NO_REPORTS' WHERE id = $1::uuid`, id))
 		}

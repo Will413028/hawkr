@@ -2,7 +2,6 @@ package twaddr
 
 import "strings"
 
-// TaiwanCities is the canonical 22-city/county display order used by public filters.
 var TaiwanCities = []string{
 	"基隆市", "台北市", "新北市", "桃園市", "新竹市", "新竹縣", "苗栗縣",
 	"台中市", "彰化縣", "南投縣", "雲林縣", "嘉義市", "嘉義縣", "台南市",
@@ -38,13 +37,11 @@ var canonicalCities = func() map[string]string {
 	return m
 }()
 
-// CanonicalCity normalizes supported 台/臺 aliases and rejects non-Taiwan values.
 func CanonicalCity(city string) (string, bool) {
 	canonical, ok := canonicalCities[strings.TrimSpace(city)]
 	return canonical, ok
 }
 
-// CityCode returns the stable ISO 3166-2:TW subdivision code for a city alias.
 func CityCode(city string) (string, bool) {
 	canonical, ok := CanonicalCity(city)
 	if !ok {
@@ -54,13 +51,11 @@ func CityCode(city string) (string, bool) {
 	return code, ok
 }
 
-// CityFromCode resolves an ISO 3166-2:TW code case-insensitively.
 func CityFromCode(code string) (string, bool) {
 	city, ok := citiesByCode[strings.ToUpper(strings.TrimSpace(code))]
 	return city, ok
 }
 
-// CityAliases returns persisted spellings accepted for a canonical city during legacy backfill rollout.
 func CityAliases(canonical string) []string {
 	switch canonical {
 	case "台北市":

@@ -21,30 +21,21 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// 主管機關來函（step10e-reports-brief R5、設計 step10e-3cb-design §3.2）：登記、完成、延長保存與記下告知。
-//
-// 鎖順序：被指名帳號的店家列（stint.LockAccounts，account_id 升序、帳號內依 store_id）→ 來函列。登記、完成與延長都先鎖被指名帳號的店家列，讓寫入保存條件的一方
-// 和個資清理（RetireDueStores 鎖同一組店家列）在同一組列上競爭——這是 §2.4「鎖住之後再判斷一次」的證明所需要的前提。
-// 來函列只由完成、延長與記下告知鎖（FOR UPDATE）；建立措施只讀來函與對象（來函建立後對象不變），不鎖。
-// 登記與完成不檢查店家狀態：已關閉、已清理的店家也可以被指名，逐家的涵蓋狀態照實顯示。
-
-// Accounts 是登記來函時驗證被指名的帳號存在需要的 identity 公開 API（含已刪除的墓碑：帳號存在過，來函照樣要登記與回覆）。
 type Accounts interface {
 	Account(context.Context, int64) (identity.Account, error)
 }
 
-// ConflictTargetAuthorityOrder 是完成、延長保存與記下告知帶的來函 etag 過時（版本衝突的 conflictTarget）。
 const ConflictTargetAuthorityOrder = "authority_order"
 
 func errAuthorityOrderVersion() error {
-	return apperr.VersionConflict("%s", text.AuthorityOrderVersionConflict().Text).WithMetadata(ConflictTargetKey, ConflictTargetAuthorityOrder)
+	return apperr.VersionConflict("authority order was modified").WithMetadata(ConflictTargetKey, ConflictTargetAuthorityOrder)
 }
 
-// errAuthorityOrderNotFound 是來函不存在：文字是共用文案目錄 Connect code NOT_FOUND 的預設文字，固定取 zh-TW（同 errInquiryNotFound）。
 func errAuthorityOrderNotFound() error {
 	m, _ := uitext.For(uitext.ZhTW).CommonError("NOT_FOUND")
 	return apperr.NotFound("%s", m.Text)
@@ -57,14 +48,12 @@ func authorityBlocked(blocks []model.AuthorityOrderBlock) error {
 	return apperr.FailedPrecondition("%s", blocks[0].Text().Text)
 }
 
-// targetField 是第 i 個對象的欄位名（FieldPaths 把 "Targets[].AccountID" 對到 "targets[].account_id"）。
 func targetField(i int, name string) string {
 	return fmt.Sprintf("Targets[%d].%s", i, name)
 }
 
 func ptrTime(t time.Time) *time.Time { return &t }
 
-// toAuthorityOrder 把來函列與它的對象列組成模型；店家範圍（Stores）與延長歷史由 readAuthorityOrders 另外載入。
 func toAuthorityOrder(row store.SellerAuthorityOrder) model.AuthorityOrder {
 	o := model.AuthorityOrder{
 		ID: row.ID, Agency: row.Agency, DocumentNo: row.DocumentNo, ReceivedAt: row.ReceivedAt, Kind: model.AuthorityOrderKind(row.Kind),
@@ -82,7 +71,10 @@ func toAuthorityOrder(row store.SellerAuthorityOrder) model.AuthorityOrder {
 
 func toAuthorityTarget(row store.SellerAuthorityOrderTarget) model.AuthorityOrderTarget {
 	t := model.AuthorityOrderTarget{
-		Position: int(row.Position), AccountID: row.AccountID, StoreID: row.StoreID, ProductIDs: slices.Clone(row.ProductIds),
+		Position: int(row.Position), AccountID: row.AccountID, StoreID: row.StoreID, ProductIDs: make([]string, len(row.ProductIds)),
+	}
+	for i, id := range row.ProductIds {
+		t.ProductIDs[i] = id.String()
 	}
 	if t.ProductIDs == nil {
 		t.ProductIDs = []string{}
@@ -96,8 +88,6 @@ func toAuthorityTarget(row store.SellerAuthorityOrderTarget) model.AuthorityOrde
 	return t
 }
 
-// readAuthorityOrders 把一批來函列變成後台的檢視：每批固定幾支查詢（對象、對象範圍內的店家，要求時再加延長歷史），並附上此刻可以做的動作。
-// 對象依來函與位置；每個對象的店家逐家列出涵蓋狀態（以 now 推導），帳號在 seller 沒有店家時 NoSellerData 為 true。
 func readAuthorityOrders(ctx context.Context, q *store.Queries, rows []store.SellerAuthorityOrder, withExtensions bool, now time.Time) ([]model.AdminAuthorityOrder, error) {
 	out := make([]model.AdminAuthorityOrder, len(rows))
 	if len(rows) == 0 {
@@ -144,7 +134,6 @@ func readAuthorityOrders(ctx context.Context, q *store.Queries, rows []store.Sel
 			})
 		}
 	}
-	// 處理期限（Deadline）：成員、開始與期限只在 seller.review_authority_order(at)（db/objects.sql）；已完成或撤銷的來函不在結果裡。
 	deadlines, err := q.ReviewAuthorityOrderByIDs(ctx, store.ReviewAuthorityOrderByIDsParams{At: now, Ids: ids})
 	if err != nil {
 		return nil, err
@@ -163,7 +152,6 @@ func readAuthorityOrders(ctx context.Context, q *store.Queries, rows []store.Sel
 	return out, nil
 }
 
-// readAuthorityOrder 讀一份來函的後台檢視（含延長歷史）；在 q 的連線上執行，所以可以在指令的 transaction 裡讀自己寫的。
 func readAuthorityOrder(ctx context.Context, q *store.Queries, id uuid.UUID, now time.Time) (model.AdminAuthorityOrder, error) {
 	row, err := q.AuthorityOrderByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -179,8 +167,6 @@ func readAuthorityOrder(ctx context.Context, q *store.Queries, id uuid.UUID, now
 	return views[0], nil
 }
 
-// authorityRequestHash 是正規化後的登記輸入（不含 request_id；時間已截到微秒）以固定欄位順序編碼的 SHA-256：冪等重送比對「內容是否相同」的唯一定義，
-// 同 inquiryRequestHash。對象依輸入順序編碼（位置是對象的身分）；沒有指定期限時編碼 "-"。
 func authorityRequestHash(in model.CreateAuthorityOrderInput, agency, documentNo, summary string, targets []model.AuthorityTargetInput, due *time.Time) []byte {
 	h := sha256.New()
 	put := func(parts ...string) {
@@ -204,8 +190,6 @@ func authorityRequestHash(in model.CreateAuthorityOrderInput, agency, documentNo
 	return h.Sum(nil)
 }
 
-// validateTargets 檢查對象清單的形狀（個數、帳號、商品、重複與重疊），回傳正規化後的清單（商品去空白、略過空的、去重）。
-// 帳號是否存在與店家是否屬於帳號是有狀態的檢查，在後面。
 func validateTargets(in []model.AuthorityTargetInput) ([]model.AuthorityTargetInput, error) {
 	if n := len(in); n < 1 || n > model.MaxAuthorityTargets {
 		return nil, invalidOn("Targets", text.AuthorityOrderTargetsCount())
@@ -239,8 +223,15 @@ func validateTargets(in []model.AuthorityTargetInput) ([]model.AuthorityTargetIn
 		seen[k] = true
 		products := make([]string, 0, len(t.ProductIDs))
 		for _, p := range t.ProductIDs {
-			if p = strings.TrimSpace(p); p != "" && !slices.Contains(products, p) {
-				products = append(products, p)
+			if p = strings.TrimSpace(p); p != "" {
+				id, err := uuid.Parse(p)
+				if err != nil {
+					return nil, invalidOn(targetField(i, "ProductIDs"), text.AuthorityOrderProductIdInvalid())
+				}
+				canonical := id.String()
+				if !slices.Contains(products, canonical) {
+					products = append(products, canonical)
+				}
 			}
 		}
 		if len(products) > model.MaxAuthorityTargetProducts {
@@ -265,10 +256,6 @@ func distinctAccounts(targets []model.AuthorityTargetInput) []int64 {
 	return slices.Compact(ids)
 }
 
-// CreateAuthorityOrder 登記主管機關的一份來函。冪等重送（帶 request_id）先於有狀態的驗證：同一位管理員、同一個 request_id、同樣的內容回傳原本那一份（AIP-155
-// 的 stale success 例外），內容不同回 InvalidInput；鎖住被指名的帳號之後再查一次。帳號存在與否在 transaction 外問 identity；transaction 內先依 account_id 升序鎖住
-// 被指名帳號的店家列（沒有店家的帳號沒有列可鎖，也沒有資料要保存），再取現在（登記時間因此晚於任何先 commit 的清理）、檢查收文時間與店家屬於帳號。保存期限定為收文後 AuthorityHold。
-// 不發事件：沒有消費者。
 func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAuthorityOrderInput) (model.CreateAuthorityOrderResult, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.CreateAuthorityOrderResult{}, err
@@ -310,7 +297,6 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAutho
 	if in.RequestID != nil {
 		hash = authorityRequestHash(in, agency, documentNo, summary, targets, due)
 	}
-	// 帳號是否存在：transaction 外問 identity（identity 有自己的連線），不存在的帳號不鎖也不寫。
 	for i, t := range targets {
 		if i > 0 && slices.ContainsFunc(targets[:i], func(p model.AuthorityTargetInput) bool { return p.AccountID == t.AccountID }) {
 			continue
@@ -332,7 +318,6 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAutho
 		if err := stint.LockAccounts(ctx, q, distinctAccounts(targets)); err != nil {
 			return err
 		}
-		// 兩個同一個 request_id 的並行重送：後到的在店家列上等到先到的 commit，再查一次就找到它。
 		if replayed, ok, err := s.replayAuthorityOrder(ctx, q, in.AdminID, in.RequestID, hash); err != nil || ok {
 			result = replayed
 			return err
@@ -358,7 +343,6 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAutho
 			HoldUntil: model.DefaultHoldUntil(receivedAt), Now: now, AdminID: in.AdminID, RequestID: in.RequestID, RequestHash: hash,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			// 同一個 (管理員, request_id) 在上面兩次查詢之後才出現：鎖住店家列之後不可能，除非它屬於別的對象（內容不同）。
 			replayed, ok, rerr := s.replayAuthorityOrder(ctx, q, in.AdminID, in.RequestID, hash)
 			if rerr != nil {
 				return rerr
@@ -373,13 +357,23 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAutho
 			return err
 		}
 		for i, t := range targets {
+			productIDs, err := uuidIDs(t.ProductIDs)
+			if err != nil {
+				return err
+			}
 			if err := q.InsertAuthorityOrderTarget(ctx, store.InsertAuthorityOrderTargetParams{
-				OrderID: row.ID, Position: int16(i), AccountID: t.AccountID, StoreID: t.StoreID, ProductIds: t.ProductIDs,
+				OrderID: row.ID, Position: int16(i), AccountID: t.AccountID, StoreID: t.StoreID, ProductIds: productIDs,
 			}); err != nil {
 				return err
 			}
+			if len(t.ProductIDs) > 0 {
+				if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderTargetsRecorded{
+					OrderID: row.ID, AccountID: t.AccountID, StoreID: t.StoreID, ProductIDs: productIDs, HoldUntil: row.HoldUntil,
+				}, model.AuthorityOrderCatalogSubscriber); err != nil {
+					return &model.AuthorityOrderTargetEventError{TargetPosition: i, Err: err}
+				}
+			}
 		}
-		// 鎖住店家列之後讀到的清理狀態是事實快照（不比較時鐘）：這時已清理的店家就是「登記之前已清除」。
 		if err := q.InsertAuthorityOrderPrepurgedStores(ctx, row.ID); err != nil {
 			return err
 		}
@@ -390,7 +384,18 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAutho
 	return result, err
 }
 
-// replayAuthorityOrder 查 (管理員, request_id)：命中且內容相同回傳來函目前的狀態；內容不同回 InvalidInput；沒帶 request_id 或沒命中回 false。
+func uuidIDs(ids []string) ([]uuid.UUID, error) {
+	out := make([]uuid.UUID, len(ids))
+	for i, id := range ids {
+		parsed, err := uuid.Parse(id)
+		if err != nil {
+			return nil, fmt.Errorf("seller: invalid product id %q after target validation: %w", id, err)
+		}
+		out[i] = parsed
+	}
+	return out, nil
+}
+
 func (s *Service) replayAuthorityOrder(ctx context.Context, q *store.Queries, adminID int64, requestID *uuid.UUID, hash []byte) (model.CreateAuthorityOrderResult, bool, error) {
 	if requestID == nil {
 		return model.CreateAuthorityOrderResult{}, false, nil
@@ -409,8 +414,6 @@ func (s *Service) replayAuthorityOrder(ctx context.Context, q *store.Queries, ad
 	return model.CreateAuthorityOrderResult{Order: view, Replayed: true}, true, err
 }
 
-// lockedAuthorityOrder 是指令鎖住來函之後的狀態：先讀來函與對象（不鎖）找出被指名的帳號，依 account_id 升序鎖住它們的店家列（lockAccounts 為 false 的指令
-// 不鎖），再鎖來函列並比對版本。鎖住店家列之後才取 now（呼叫方自己取），讓個資清理與這個指令的時間先後和鎖的先後一致。
 func (s *Service) lockedAuthorityOrder(ctx context.Context, q *store.Queries, id uuid.UUID, expected int64, lockAccounts bool) (model.AuthorityOrder, error) {
 	if _, err := q.AuthorityOrderByID(ctx, id); errors.Is(err, pgx.ErrNoRows) {
 		return model.AuthorityOrder{}, errAuthorityOrderNotFound()
@@ -447,7 +450,6 @@ func (s *Service) lockedAuthorityOrder(ctx context.Context, q *store.Queries, id
 	return order, nil
 }
 
-// noticeValue 是驗證過的告知，要寫進對象列。
 type noticeValue struct {
 	kind       model.AuthorityNoticeKind
 	notifiedAt *time.Time
@@ -455,9 +457,6 @@ type noticeValue struct {
 	recheckOn  *time.Time
 }
 
-// validateNotice 檢查一個對象的告知輸入並正規化：Kind 之外的欄位只看對應的種類（已告知看告知的時間，暫不告知看確認日期），其餘忽略。
-// 已告知的時間必須在 [收文, now]；暫不告知必須有確認日期；由措施告知只限暫停帳號與限制或移除商品的來函，而且這個對象已有這份來函導出的措施（derived 是導出的措施所在的
-// 帳號與店家，與 ListMeasures(source_authority_order_id) 同一個定義）。allowed 是這次接受的種類。
 func validateNotice(order model.AuthorityOrder, target model.AuthorityOrderTarget, in model.AuthorityNoticeInput, allowed []model.AuthorityNoticeKind, now time.Time, derived []store.AuthorityOrderMeasureTargetsRow, field string) (noticeValue, error) {
 	if !slices.Contains(allowed, in.Kind) {
 		return noticeValue{}, invalidOn(field+".Kind", text.AuthorityOrderTargetNoticeRequired())
@@ -494,9 +493,6 @@ func validateNotice(order model.AuthorityOrder, target model.AuthorityOrderTarge
 	return v, nil
 }
 
-// CompleteAuthorityOrder 標記來函完成：處理摘要、每個對象的告知（剛好一筆，依 targets 的位置），調取資料的來函可以帶實際提供資料的時間（不設是現在，必須在 [收文, 現在]），
-// 保存期限延到「提供時間＋AuthorityHold」（比目前晚才延，記一列 DATA_PROVIDED；取收文與提供兩者較晚的，設計 Q5 (b)）。完成不解除保存。etag 必須相符。
-// 鎖順序：被指名帳號的店家列 → 來函列。已完成回 failed_precondition。
 func (s *Service) CompleteAuthorityOrder(ctx context.Context, in model.CompleteAuthorityOrderInput) (model.AdminAuthorityOrder, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.AdminAuthorityOrder{}, err
@@ -560,6 +556,9 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in model.CompleteA
 			}); err != nil {
 				return err
 			}
+			if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: hold}, model.AuthorityOrderCatalogSubscriber); err != nil {
+				return err
+			}
 		}
 		result, err = readAuthorityOrder(ctx, q, in.ID, now)
 		return err
@@ -567,7 +566,6 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in model.CompleteA
 	return result, err
 }
 
-// targetNotices 檢查完成來函的每個對象的告知：剛好每個對象一筆（位置 0 到 n-1，不缺漏、不重複），並驗證每一筆；回傳依位置的清單。
 func (s *Service) targetNotices(ctx context.Context, q *store.Queries, order model.AuthorityOrder, in []model.TargetNoticeInput, now time.Time) ([]noticeValue, error) {
 	if len(in) != len(order.Targets) {
 		return nil, invalidOn("TargetNotices", text.AuthorityOrderTargetNoticeRequired())
@@ -598,9 +596,6 @@ func (s *Service) targetNotices(ctx context.Context, q *store.Queries, order mod
 	return out, nil
 }
 
-// ExtendAuthorityOrderHold 延長保存期限（只能延長：新值必須晚於目前，否則 failed_precondition），在同一個 transaction 追加一列 ADMIN 的延長歷史（前值、新值、原因、作者）。
-// 已撤銷登記的來函不能延長（Availability().ExtendHold）。已完成或已到期的來函也能延長：資料可能還沒被清（店家還開著，或剛到期而清理還沒跑），訴訟也可能在完成之後才發生；逐家的涵蓋狀態照實顯示已清理的店家。
-// 鎖順序：被指名帳號的店家列 → 來函列。
 func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in model.ExtendAuthorityOrderHoldInput) (model.AdminAuthorityOrder, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.AdminAuthorityOrder{}, err
@@ -634,15 +629,15 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in model.ExtendA
 		}); err != nil {
 			return err
 		}
+		if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: to}, model.AuthorityOrderCatalogSubscriber); err != nil {
+			return err
+		}
 		result, err = readAuthorityOrder(ctx, q, in.ID, now)
 		return err
 	})
 	return result, err
 }
 
-// RecordAuthorityTargetNotice 記下暫不告知的對象後來的告知：改成已告知，或寫新的確認日期。只有目前是暫不告知的對象能改（Availability().RecordNotice，
-// API 的 can_record_notice 是同一份）；被取代的值在同一個 transaction 寫進歷史
-// （誰、何時取代的）。讓來函的版本前進。不鎖店家列：不改保存。
 func (s *Service) RecordAuthorityTargetNotice(ctx context.Context, in model.RecordAuthorityTargetNoticeInput) (model.AdminAuthorityOrder, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.AdminAuthorityOrder{}, err
@@ -693,10 +688,6 @@ func (s *Service) RecordAuthorityTargetNotice(ctx context.Context, in model.Reco
 	return result, err
 }
 
-// RevokeAuthorityOrder 撤銷登記錯誤的來函（Availability().Revoke：還沒完成、還沒撤銷），必須附原因；撤銷之後保存解除（StoreHolds 不看已撤銷的來函）、
-// 不在處理中、不能再當作措施的來源，紀錄（時間、管理員、原因）保留。etag 必須相符。冪等以管理員為範圍：這份來函已由同一位管理員撤銷時回傳目前的紀錄與
-// AlreadyRevoked（重送，不比較 etag 與原因）；已由別的管理員撤銷或已完成回 failed_precondition（先問能不能撤銷、再比 etag，與其他指令同序，所以拿撤銷之前的 etag 的第二位管理員得到 failed_precondition）。不鎖店家列：解除保存只會讓清理更早可以進行，清理在鎖住候選之後才問保存，
-// 看到的是撤銷之前或之後的其中一個，兩者都正確。鎖順序：來函列（建立措施以 FOR SHARE 讀同一列，所以撤銷與建立措施串行）。
 func (s *Service) RevokeAuthorityOrder(ctx context.Context, in model.RevokeAuthorityOrderInput) (model.RevokeAuthorityOrderResult, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.RevokeAuthorityOrderResult{}, err
@@ -734,6 +725,9 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in model.RevokeAutho
 		} else if err != nil {
 			return err
 		}
+		if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderRevoked{OrderID: in.ID}, model.AuthorityOrderCatalogSubscriber); err != nil {
+			return err
+		}
 		view, err := readAuthorityOrder(ctx, q, in.ID, now)
 		result = model.RevokeAuthorityOrderResult{Order: view}
 		return err
@@ -741,7 +735,6 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in model.RevokeAutho
 	return result, err
 }
 
-// AuthorityOrder 是一份來函的後台檢視（含對象逐家的涵蓋狀態、告知與延長歷史）；不存在回 NotFound。
 func (s *Service) AuthorityOrder(ctx context.Context, id uuid.UUID) (model.AdminAuthorityOrder, error) {
 	var out model.AdminAuthorityOrder
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -752,7 +745,6 @@ func (s *Service) AuthorityOrder(ctx context.Context, id uuid.UUID) (model.Admin
 	return out, err
 }
 
-// AuthorityOrders 是來函清單：OPEN 依期限舊到新，其餘依收文時間新到舊（keyset）；多讀一筆判斷有沒有下一頁。清單的來函帶對象與涵蓋狀態，不帶延長歷史。
 func (s *Service) AuthorityOrders(ctx context.Context, in model.AuthorityOrderListInput) (model.AdminAuthorityOrderPage, error) {
 	size, err := pageSize(in.PageSize)
 	if err != nil {
@@ -803,7 +795,6 @@ func (s *Service) AuthorityOrders(ctx context.Context, in model.AuthorityOrderLi
 	return page, err
 }
 
-// civilDay 把 t 的年月日（t 所在時區的日曆日）取成 UTC 午夜的 time.Time；零值仍是零值。client 傳來的日期已經是這個形狀，這裡只是不信任呼叫端。
 func civilDay(t time.Time) time.Time {
 	if t.IsZero() {
 		return t

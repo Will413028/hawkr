@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.4.13/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
 	"vcs": {
 		"enabled": false,
 		"clientKind": "git",
@@ -18,7 +18,8 @@
 			"!!scripts/card-playground.html",
 			"!!lib/codemeta/generated.ts",
 			"!!lib/media/image-presets.generated.ts",
-			"!!features/legal/documents/*.gen.ts"
+			"!!features/legal/documents/*.gen.ts",
+			"!!lib/seller/agreements.gen.ts"
 		]
 	},
 	"formatter": {
@@ -28,16 +29,22 @@
 	"linter": {
 		"enabled": true,
 		"rules": {
-			"recommended": true,
+			"preset": "recommended",
 			"correctness": {
 				"useHookAtTopLevel": "error",
 				"noInvalidPositionAtImportRule": "off",
 				"useExhaustiveDependencies": {
 					"level": "error",
 					"options": {
-						"hooks": [{ "name": "useResettableError", "stableResult": [1] }]
+						"hooks": [
+							{
+								"name": "useResettableError",
+								"stableResult": [1]
+							}
+						]
 					}
-				}
+				},
+				"usePlaywrightValidDescribeCallback": "off"
 			}
 		}
 	},
@@ -46,8 +53,7 @@
 			"includes": [
 				"app/(delegated)/**",
 				"features/delegated-operations/**",
-				"features/seller-center/**",
-				"!features/seller-center/products-import/**"
+				"features/seller-center/**"
 			],
 			"linter": {
 				"rules": {
@@ -77,17 +83,17 @@
 			"quoteStyle": "double"
 		}
 	},
-	"css": {
-		"parser": {
-			"tailwindDirectives": true
-		}
-	},
 	"assist": {
 		"enabled": true,
 		"actions": {
 			"source": {
 				"organizeImports": "on"
 			}
+		}
+	},
+	"markdown": {
+		"formatter": {
+			"enabled": false
 		}
 	}
 }

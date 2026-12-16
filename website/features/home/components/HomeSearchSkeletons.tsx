@@ -1,6 +1,5 @@
 const BONE = "animate-pulse rounded bg-default-100 motion-reduce:animate-none";
 
-/** Mirrors the loaded product list's gutter, row gap and typography boxes. */
 export function HomeSearchProductSkeleton() {
 	return (
 		<ul
@@ -35,7 +34,6 @@ export function HomeSearchProductSkeleton() {
 	);
 }
 
-/** Shared chunk fallback: same columns and section geometry as the live panel. */
 export function HomeSearchPanelSkeleton({ hasQuery }: { hasQuery: boolean }) {
 	return (
 		<div

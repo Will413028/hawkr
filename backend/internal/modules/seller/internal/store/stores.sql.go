@@ -38,9 +38,6 @@ type AdminStoreStatsRow struct {
 	NewThisMonth      int32
 }
 
-// 後台的店家統計，一句查詢、同一個 snapshot：目前的店家（營運中與等待刪除）的總數、依目前那一筆還沒取消的 KYC 申請狀態的核准與退回家數、
-// 商家認證申請在後台待辦裡的家數（kyc_awaiting_review：與待辦、商家清單的「待審核」分頁同一個成員 seller.review_kyc_application），
-// 以及台北本月（[month_start, month_end)）新開的家數。
 func (q *Queries) AdminStoreStats(ctx context.Context, arg AdminStoreStatsParams) (AdminStoreStatsRow, error) {
 	row := q.db.QueryRow(ctx, adminStoreStats, arg.Now, arg.MonthStart, arg.MonthEnd)
 	var i AdminStoreStatsRow
@@ -55,7 +52,7 @@ func (q *Queries) AdminStoreStats(ctx context.Context, arg AdminStoreStatsParams
 }
 
 const adminStores = `-- name: AdminStores :many
-SELECT st.store_id, st.store_code, st.account_id, st.status, st.version, st.store_name, st.description, st.logo_key, st.logo_asset_id, st.cover_key, st.cover_asset_id, st.contact_phone, st.contact_name, st.contact_mobile, st.support_email, st.town_code, st.address_detail, st.prize, st.website_url, st.onboarding_completed, st.created_at, st.updated_at, st.pii_purged_at, st.first_exposed_at, st.current_closed_at, st.retired_at
+SELECT st.store_id, st.store_code, st.account_id, st.status, st.version, st.store_name, st.description, st.logo_key, st.logo_asset_id, st.cover_key, st.cover_asset_id, st.contact_phone, st.contact_name, st.contact_mobile, st.support_email, st.town_code, st.address_detail, st.prize, st.website_url, st.onboarding_completed, st.created_at, st.updated_at, st.public_updated_at, st.pii_purged_at, st.first_exposed_at, st.current_closed_at, st.retired_at
 FROM seller.stores st
 WHERE st.status = ANY($1::text[])
   AND ($2::bigint IS NULL OR st.account_id = $2::bigint)
@@ -77,22 +74,15 @@ WHERE st.status = ANY($1::text[])
     EXISTS (SELECT 1 FROM seller.review_kyc_application($7::timestamptz) r WHERE r.store_id = st.store_id)
   )
   AND (
-    $8::text IS NULL OR
-    EXISTS (
-      SELECT 1 FROM seller.payuni_registrations r
-      WHERE r.store_id = st.store_id AND r.bind_status = $8::text
-    )
+    $8::bool IS NULL OR
+    (st.account_id = ANY($9::bigint[])) = $8::bool
   )
   AND (
-    $9::bool IS NULL OR
-    (st.account_id = ANY($10::bigint[])) = $9::bool
-  )
-  AND (
-    $11::timestamptz IS NULL OR
-    (st.created_at, st.store_id) < ($11::timestamptz, $12::bigint)
+    $10::timestamptz IS NULL OR
+    (st.created_at, st.store_id) < ($10::timestamptz, $11::bigint)
   )
 ORDER BY st.created_at DESC, st.store_id DESC
-LIMIT $13
+LIMIT $12
 `
 
 type AdminStoresParams struct {
@@ -103,7 +93,6 @@ type AdminStoresParams struct {
 	KycStatus         *string
 	KycAwaitingReview bool
 	Now               time.Time
-	BindStatus        *string
 	Suspended         *bool
 	SuspendedAccounts []int64
 	AfterCreatedAt    *time.Time
@@ -111,10 +100,6 @@ type AdminStoresParams struct {
 	PageSize          int32
 }
 
-// 後台的店家清單：生命週期（呼叫方一定給至少一個）、名稱或電話（ILIKE，呼叫方已跳脫 % _ \）或 store_code 相同、帳號、
-// 目前那一筆還沒取消的 KYC 申請的狀態、PayUni 註冊的綁定狀態（儲存的事實），新到舊的 keyset。停權不在這裡判斷：它的定義
-// 只有 EffectiveMeasures 一處，呼叫方先以它取得生效中停權措施的帳號（suspended_accounts），suspended 為 true 只列這些帳號的
-// 店家、false 只列不在其中的。
 func (q *Queries) AdminStores(ctx context.Context, arg AdminStoresParams) ([]SellerStore, error) {
 	rows, err := q.db.Query(ctx, adminStores,
 		arg.Statuses,
@@ -124,7 +109,6 @@ func (q *Queries) AdminStores(ctx context.Context, arg AdminStoresParams) ([]Sel
 		arg.KycStatus,
 		arg.KycAwaitingReview,
 		arg.Now,
-		arg.BindStatus,
 		arg.Suspended,
 		arg.SuspendedAccounts,
 		arg.AfterCreatedAt,
@@ -161,6 +145,7 @@ func (q *Queries) AdminStores(ctx context.Context, arg AdminStoresParams) ([]Sel
 			&i.OnboardingCompleted,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PublicUpdatedAt,
 			&i.PiiPurgedAt,
 			&i.FirstExposedAt,
 			&i.CurrentClosedAt,
@@ -190,8 +175,6 @@ type CloseStoreParams struct {
 	StoreID int64
 }
 
-// 關閉 stint：釋放「目前」的位置。關店可逆，logo 與封面留著（連同 media 的引用），到個資清理才釋放（PurgeStores）。關店的紀錄由呼叫方同一個
-// transaction 以 OpenStoreClosure 寫入 store_closures（關店紀錄只有那一處），now 與它相同：current_closed_at 指向那一列。
 func (q *Queries) CloseStore(ctx context.Context, arg CloseStoreParams) error {
 	_, err := q.db.Exec(ctx, closeStore, arg.Now, arg.StoreID)
 	return err
@@ -207,7 +190,7 @@ VALUES (
     $6, $7, $8, $9, $9
 )
 ON CONFLICT (store_code) DO NOTHING
-RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 `
 
 type CreateStoreParams struct {
@@ -222,8 +205,6 @@ type CreateStoreParams struct {
 	Now           time.Time
 }
 
-// 建立新的 stint；store_code 撞號時不寫入、回 0 列，由呼叫方換一個代碼重試。帳號已有目前的 stint 時違反
-// stores_current_account（呼叫方先鎖帳號再檢查，所以只在不變量被破壞時發生）。
 func (q *Queries) CreateStore(ctx context.Context, arg CreateStoreParams) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, createStore,
 		arg.StoreCode,
@@ -260,6 +241,7 @@ func (q *Queries) CreateStore(ctx context.Context, arg CreateStoreParams) (Selle
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -269,12 +251,11 @@ func (q *Queries) CreateStore(ctx context.Context, arg CreateStoreParams) (Selle
 }
 
 const currentStore = `-- name: CurrentStore :one
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE account_id = $1 AND status <> 'CLOSED'
 `
 
-// 讀取帳號目前的 stint（status 不是 CLOSED）。
 func (q *Queries) CurrentStore(ctx context.Context, accountID int64) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, currentStore, accountID)
 	var i SellerStore
@@ -301,6 +282,7 @@ func (q *Queries) CurrentStore(ctx context.Context, accountID int64) (SellerStor
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -315,7 +297,6 @@ FROM seller.store_closures
 WHERE store_id = ANY($1::bigint[]) AND reopened_at IS NULL
 `
 
-// 這些 stint 目前的關店紀錄（已關閉的才有）。
 func (q *Queries) CurrentStoreClosures(ctx context.Context, storeIds []int64) ([]SellerStoreClosure, error) {
 	rows, err := q.db.Query(ctx, currentStoreClosures, storeIds)
 	if err != nil {
@@ -354,7 +335,6 @@ type EndStoreClosureParams struct {
 	StoreID int64
 }
 
-// 結束目前的關店紀錄（恢復營業）；沒有目前的紀錄時 0 列。
 func (q *Queries) EndStoreClosure(ctx context.Context, arg EndStoreClosureParams) (int64, error) {
 	result, err := q.db.Exec(ctx, endStoreClosure, arg.Now, arg.StoreID)
 	if err != nil {
@@ -364,63 +344,57 @@ func (q *Queries) EndStoreClosure(ctx context.Context, arg EndStoreClosureParams
 }
 
 const exposedStoresAfter = `-- name: ExposedStoresAfter :many
-SELECT s.store_id, s.store_code, s.account_id, s.status, s.version, s.store_name, s.description, s.logo_key, s.logo_asset_id, s.cover_key, s.cover_asset_id, s.contact_phone, s.contact_name, s.contact_mobile, s.support_email, s.town_code, s.address_detail, s.prize, s.website_url, s.onboarding_completed, s.created_at, s.updated_at, s.pii_purged_at, s.first_exposed_at, s.current_closed_at, s.retired_at, e.exposable_changed_at AS exposure_changed_at
-FROM seller.store_exposures e
-JOIN seller.stores s ON s.store_id = e.store_id
-WHERE e.exposable AND e.store_id > $1::bigint
-ORDER BY e.store_id
-LIMIT $2::int
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+FROM seller.stores s
+WHERE s.store_id > $1::bigint
+  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)
+ORDER BY s.store_id
+LIMIT $3::int
 `
 
 type ExposedStoresAfterParams struct {
 	AfterStoreID int64
+	At           time.Time
 	BatchSize    int32
 }
 
-type ExposedStoresAfterRow struct {
-	SellerStore       SellerStore
-	ExposureChangedAt *time.Time
-}
-
-// 最後公告為可曝光的 stint，依 store_id 取 after 之後的一批，連同公告時間（exposure_changed_at，公開資料的更新時間之一）。
-// 只是候選：公告落後現況時，呼叫方仍以 exposure.Classify（seller.pub_exposable_stores）的判定為準，這裡不套規則。給公開清單（ListPublicStores）。
-func (q *Queries) ExposedStoresAfter(ctx context.Context, arg ExposedStoresAfterParams) ([]ExposedStoresAfterRow, error) {
-	rows, err := q.db.Query(ctx, exposedStoresAfter, arg.AfterStoreID, arg.BatchSize)
+func (q *Queries) ExposedStoresAfter(ctx context.Context, arg ExposedStoresAfterParams) ([]SellerStore, error) {
+	rows, err := q.db.Query(ctx, exposedStoresAfter, arg.AfterStoreID, arg.At, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ExposedStoresAfterRow{}
+	items := []SellerStore{}
 	for rows.Next() {
-		var i ExposedStoresAfterRow
+		var i SellerStore
 		if err := rows.Scan(
-			&i.SellerStore.StoreID,
-			&i.SellerStore.StoreCode,
-			&i.SellerStore.AccountID,
-			&i.SellerStore.Status,
-			&i.SellerStore.Version,
-			&i.SellerStore.StoreName,
-			&i.SellerStore.Description,
-			&i.SellerStore.LogoKey,
-			&i.SellerStore.LogoAssetID,
-			&i.SellerStore.CoverKey,
-			&i.SellerStore.CoverAssetID,
-			&i.SellerStore.ContactPhone,
-			&i.SellerStore.ContactName,
-			&i.SellerStore.ContactMobile,
-			&i.SellerStore.SupportEmail,
-			&i.SellerStore.TownCode,
-			&i.SellerStore.AddressDetail,
-			&i.SellerStore.Prize,
-			&i.SellerStore.WebsiteUrl,
-			&i.SellerStore.OnboardingCompleted,
-			&i.SellerStore.CreatedAt,
-			&i.SellerStore.UpdatedAt,
-			&i.SellerStore.PiiPurgedAt,
-			&i.SellerStore.FirstExposedAt,
-			&i.SellerStore.CurrentClosedAt,
-			&i.SellerStore.RetiredAt,
-			&i.ExposureChangedAt,
+			&i.StoreID,
+			&i.StoreCode,
+			&i.AccountID,
+			&i.Status,
+			&i.Version,
+			&i.StoreName,
+			&i.Description,
+			&i.LogoKey,
+			&i.LogoAssetID,
+			&i.CoverKey,
+			&i.CoverAssetID,
+			&i.ContactPhone,
+			&i.ContactName,
+			&i.ContactMobile,
+			&i.SupportEmail,
+			&i.TownCode,
+			&i.AddressDetail,
+			&i.Prize,
+			&i.WebsiteUrl,
+			&i.OnboardingCompleted,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PublicUpdatedAt,
+			&i.PiiPurgedAt,
+			&i.FirstExposedAt,
+			&i.CurrentClosedAt,
+			&i.RetiredAt,
 		); err != nil {
 			return nil, err
 		}
@@ -432,34 +406,14 @@ func (q *Queries) ExposedStoresAfter(ctx context.Context, arg ExposedStoresAfter
 	return items, nil
 }
 
-const imageAssets = `-- name: ImageAssets :one
-SELECT logo_asset_id, cover_asset_id
-FROM seller.stores
-WHERE store_id = $1
-`
-
-type ImageAssetsRow struct {
-	LogoAssetID  *string
-	CoverAssetID *string
-}
-
-// 同步 job 讀的：店家目前的 logo、封面 asset（沒有圖時是 NULL；關店可逆，已關閉的 stint 到個資清理才釋放，欄位就是引用的來源）。
-func (q *Queries) ImageAssets(ctx context.Context, storeID int64) (ImageAssetsRow, error) {
-	row := q.db.QueryRow(ctx, imageAssets, storeID)
-	var i ImageAssetsRow
-	err := row.Scan(&i.LogoAssetID, &i.CoverAssetID)
-	return i, err
-}
-
 const latestStoreOfAccount = `-- name: LatestStoreOfAccount :one
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE account_id = $1
 ORDER BY store_id DESC
 LIMIT 1
 `
 
-// 帳號最近的 stint（store_id 最大的；含已關閉的）。
 func (q *Queries) LatestStoreOfAccount(ctx context.Context, accountID int64) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, latestStoreOfAccount, accountID)
 	var i SellerStore
@@ -486,6 +440,7 @@ func (q *Queries) LatestStoreOfAccount(ctx context.Context, accountID int64) (Se
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -494,16 +449,52 @@ func (q *Queries) LatestStoreOfAccount(ctx context.Context, accountID int64) (Se
 	return i, err
 }
 
+const listLiveStoreAccounts = `-- name: ListLiveStoreAccounts :many
+SELECT store_id, account_id
+FROM seller.stores
+WHERE retired_at IS NULL AND store_id > $1
+ORDER BY store_id
+LIMIT $2
+`
+
+type ListLiveStoreAccountsParams struct {
+	AfterStoreID int64
+	PageSize     int32
+}
+
+type ListLiveStoreAccountsRow struct {
+	StoreID   int64
+	AccountID int64
+}
+
+func (q *Queries) ListLiveStoreAccounts(ctx context.Context, arg ListLiveStoreAccountsParams) ([]ListLiveStoreAccountsRow, error) {
+	rows, err := q.db.Query(ctx, listLiveStoreAccounts, arg.AfterStoreID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveStoreAccountsRow{}
+	for rows.Next() {
+		var i ListLiveStoreAccountsRow
+		if err := rows.Scan(&i.StoreID, &i.AccountID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAccountStores = `-- name: LockAccountStores :many
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE account_id = $1
 ORDER BY store_id
 FOR UPDATE
 `
 
-// 鎖住帳號全部的 stint（含已關閉的），固定依 store_id 的順序，避免兩個重算互鎖。停權的推導與期間的寫入都在這個鎖
-// 之後才讀處分。
 func (q *Queries) LockAccountStores(ctx context.Context, accountID int64) ([]SellerStore, error) {
 	rows, err := q.db.Query(ctx, lockAccountStores, accountID)
 	if err != nil {
@@ -536,6 +527,7 @@ func (q *Queries) LockAccountStores(ctx context.Context, accountID int64) ([]Sel
 			&i.OnboardingCompleted,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PublicUpdatedAt,
 			&i.PiiPurgedAt,
 			&i.FirstExposedAt,
 			&i.CurrentClosedAt,
@@ -552,13 +544,12 @@ func (q *Queries) LockAccountStores(ctx context.Context, accountID int64) ([]Sel
 }
 
 const lockStore = `-- name: LockStore :one
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE store_id = $1
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
-// 鎖定指定 stint，序列化它的寫入。
 func (q *Queries) LockStore(ctx context.Context, storeID int64) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, lockStore, storeID)
 	var i SellerStore
@@ -585,6 +576,49 @@ func (q *Queries) LockStore(ctx context.Context, storeID int64) (SellerStore, er
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
+		&i.PiiPurgedAt,
+		&i.FirstExposedAt,
+		&i.CurrentClosedAt,
+		&i.RetiredAt,
+	)
+	return i, err
+}
+
+const lockStoreKeyShare = `-- name: LockStoreKeyShare :one
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+FROM seller.stores
+WHERE store_id = $1
+FOR KEY SHARE
+`
+
+func (q *Queries) LockStoreKeyShare(ctx context.Context, storeID int64) (SellerStore, error) {
+	row := q.db.QueryRow(ctx, lockStoreKeyShare, storeID)
+	var i SellerStore
+	err := row.Scan(
+		&i.StoreID,
+		&i.StoreCode,
+		&i.AccountID,
+		&i.Status,
+		&i.Version,
+		&i.StoreName,
+		&i.Description,
+		&i.LogoKey,
+		&i.LogoAssetID,
+		&i.CoverKey,
+		&i.CoverAssetID,
+		&i.ContactPhone,
+		&i.ContactName,
+		&i.ContactMobile,
+		&i.SupportEmail,
+		&i.TownCode,
+		&i.AddressDetail,
+		&i.Prize,
+		&i.WebsiteUrl,
+		&i.OnboardingCompleted,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -605,7 +639,6 @@ type MarkPendingDeletionParams struct {
 	StoreID int64
 }
 
-// 店家隨帳號刪除進入等待；只從 ACTIVE 轉移。
 func (q *Queries) MarkPendingDeletion(ctx context.Context, arg MarkPendingDeletionParams) error {
 	_, err := q.db.Exec(ctx, markPendingDeletion, arg.Now, arg.StoreID)
 	return err
@@ -623,8 +656,6 @@ type OpenStoreClosureParams struct {
 	ClosedByMeasureID *uuid.UUID
 }
 
-// 記下這一次關店（目前的紀錄：reopened_at 為 NULL；一個 stint 同時最多一筆）。closed_by 是關閉的原因，終止合作另記造成關店的措施
-// （store_closures_measure_check）。
 func (q *Queries) OpenStoreClosure(ctx context.Context, arg OpenStoreClosureParams) error {
 	_, err := q.db.Exec(ctx, openStoreClosure,
 		arg.StoreID,
@@ -642,7 +673,7 @@ SET status = 'ACTIVE',
     updated_at = $1,
     version = version + 1
 WHERE store_id = $2 AND status = 'CLOSED' AND retired_at IS NULL
-RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 `
 
 type ReopenStoreParams struct {
@@ -650,9 +681,6 @@ type ReopenStoreParams struct {
 	StoreID int64
 }
 
-// 恢復營業：CLOSED → ACTIVE。只作用於還沒退場的列（退場之後下游已刪除，不能恢復）；是否在保留期內由呼叫方以 RetireDueStores 與 StoreHolds 判斷
-// （清理與恢復共用同一個判斷式）。
-// 目前那筆關店紀錄由呼叫方同一個 transaction 以 EndStoreClosure 補上 reopened_at。
 func (q *Queries) ReopenStore(ctx context.Context, arg ReopenStoreParams) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, reopenStore, arg.Now, arg.StoreID)
 	var i SellerStore
@@ -679,6 +707,7 @@ func (q *Queries) ReopenStore(ctx context.Context, arg ReopenStoreParams) (Selle
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -688,12 +717,11 @@ func (q *Queries) ReopenStore(ctx context.Context, arg ReopenStoreParams) (Selle
 }
 
 const storeByCode = `-- name: StoreByCode :one
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE store_code = $1
 `
 
-// 以 store_code 讀取指定 stint，包含已關閉的；是否可公開曝光由 exposure.Classify（seller.pub_exposable_stores）判斷，這裡不過濾。
 func (q *Queries) StoreByCode(ctx context.Context, storeCode int64) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, storeByCode, storeCode)
 	var i SellerStore
@@ -720,6 +748,7 @@ func (q *Queries) StoreByCode(ctx context.Context, storeCode int64) (SellerStore
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -729,12 +758,11 @@ func (q *Queries) StoreByCode(ctx context.Context, storeCode int64) (SellerStore
 }
 
 const storeByID = `-- name: StoreByID :one
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE store_id = $1
 `
 
-// 讀取指定 stint，包含已關閉的。
 func (q *Queries) StoreByID(ctx context.Context, storeID int64) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, storeByID, storeID)
 	var i SellerStore
@@ -761,6 +789,7 @@ func (q *Queries) StoreByID(ctx context.Context, storeID int64) (SellerStore, er
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -776,7 +805,6 @@ WHERE store_id = $1
 ORDER BY closed_at
 `
 
-// 一個 stint 的關店歷史（含目前這一次），舊到新。
 func (q *Queries) StoreClosures(ctx context.Context, storeID int64) ([]SellerStoreClosure, error) {
 	rows, err := q.db.Query(ctx, storeClosures, storeID)
 	if err != nil {
@@ -804,38 +832,6 @@ func (q *Queries) StoreClosures(ctx context.Context, storeID int64) ([]SellerSto
 	return items, nil
 }
 
-const storeExposureChangedAt = `-- name: StoreExposureChangedAt :many
-SELECT store_id, exposable_changed_at
-FROM seller.store_exposures
-WHERE store_id = ANY($1::bigint[])
-`
-
-type StoreExposureChangedAtRow struct {
-	StoreID            int64
-	ExposableChangedAt *time.Time
-}
-
-// 這些店家最後公告的時間（還沒公告過的是 NULL），不鎖；唯讀。
-func (q *Queries) StoreExposureChangedAt(ctx context.Context, storeIds []int64) ([]StoreExposureChangedAtRow, error) {
-	rows, err := q.db.Query(ctx, storeExposureChangedAt, storeIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []StoreExposureChangedAtRow{}
-	for rows.Next() {
-		var i StoreExposureChangedAtRow
-		if err := rows.Scan(&i.StoreID, &i.ExposableChangedAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const storeIDsByAccount = `-- name: StoreIDsByAccount :many
 SELECT store_id
 FROM seller.stores
@@ -843,8 +839,6 @@ WHERE account_id = $1
 ORDER BY store_id
 `
 
-// 帳號全部的 stint（含已關閉的），依 store_id；唯讀，不鎖（LockAccountStores 是寫入流程的鎖）。只給 legacy 的個資清除 consumer
-// 列舉歷史 store_id。
 func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error) {
 	rows, err := q.db.Query(ctx, storeIDsByAccount, accountID)
 	if err != nil {
@@ -866,12 +860,11 @@ func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int
 }
 
 const storesByIDs = `-- name: StoresByIDs :many
-SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+SELECT store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores
 WHERE store_id = ANY($1::bigint[])
 `
 
-// 批次讀取指定 stint（含已關閉的），不存在的 ID 略過；是否可公開曝光由 exposure.Classify（seller.pub_exposable_stores）判斷，這裡不過濾。
 func (q *Queries) StoresByIDs(ctx context.Context, storeIds []int64) ([]SellerStore, error) {
 	rows, err := q.db.Query(ctx, storesByIDs, storeIds)
 	if err != nil {
@@ -904,6 +897,7 @@ func (q *Queries) StoresByIDs(ctx context.Context, storeIds []int64) ([]SellerSt
 			&i.OnboardingCompleted,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PublicUpdatedAt,
 			&i.PiiPurgedAt,
 			&i.FirstExposedAt,
 			&i.CurrentClosedAt,
@@ -924,20 +918,20 @@ UPDATE seller.stores
 SET cover_key = $1,
     cover_asset_id = $2,
     updated_at = $3,
+    public_updated_at = CASE WHEN cover_key IS DISTINCT FROM $1 THEN $3 ELSE public_updated_at END,
     version = version + 1
 WHERE store_id = $4 AND version = $5 AND status <> 'CLOSED'
-RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 `
 
 type UpdateCoverParams struct {
 	CoverKey        *string
-	CoverAssetID    *string
+	CoverAssetID    *uuid.UUID
 	Now             time.Time
 	StoreID         int64
 	ExpectedVersion int64
 }
 
-// 寫入已轉正的封面 object key；版本不符時 0 列。
 func (q *Queries) UpdateCover(ctx context.Context, arg UpdateCoverParams) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, updateCover,
 		arg.CoverKey,
@@ -970,6 +964,7 @@ func (q *Queries) UpdateCover(ctx context.Context, arg UpdateCoverParams) (Selle
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -983,20 +978,20 @@ UPDATE seller.stores
 SET logo_key = $1,
     logo_asset_id = $2,
     updated_at = $3,
+    public_updated_at = CASE WHEN logo_key IS DISTINCT FROM $1 THEN $3 ELSE public_updated_at END,
     version = version + 1
 WHERE store_id = $4 AND version = $5 AND status <> 'CLOSED'
-RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 `
 
 type UpdateLogoParams struct {
 	LogoKey         *string
-	LogoAssetID     *string
+	LogoAssetID     *uuid.UUID
 	Now             time.Time
 	StoreID         int64
 	ExpectedVersion int64
 }
 
-// 寫入已轉正的 logo object key；版本不符時 0 列。
 func (q *Queries) UpdateLogo(ctx context.Context, arg UpdateLogoParams) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, updateLogo,
 		arg.LogoKey,
@@ -1029,6 +1024,7 @@ func (q *Queries) UpdateLogo(ctx context.Context, arg UpdateLogoParams) (SellerS
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,
@@ -1051,9 +1047,13 @@ SET store_name = $1::text,
     website_url = $10,
     onboarding_completed = $11,
     updated_at = $12,
+    public_updated_at = CASE
+        WHEN (store_name, description, town_code, prize, website_url)
+            IS DISTINCT FROM ($1::text, $2, $7, $9, $10)
+        THEN $12 ELSE public_updated_at END,
     version = version + 1
 WHERE store_id = $13 AND version = $14 AND status <> 'CLOSED'
-RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+RETURNING store_id, store_code, account_id, status, version, store_name, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, town_code, address_detail, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 `
 
 type UpdateProfileParams struct {
@@ -1073,7 +1073,6 @@ type UpdateProfileParams struct {
 	ExpectedVersion     int64
 }
 
-// 寫入已在列鎖內合併的 profile 欄位；版本不符時 0 列。
 func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, updateProfile,
 		arg.StoreName,
@@ -1115,6 +1114,7 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (S
 		&i.OnboardingCompleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
 		&i.PiiPurgedAt,
 		&i.FirstExposedAt,
 		&i.CurrentClosedAt,

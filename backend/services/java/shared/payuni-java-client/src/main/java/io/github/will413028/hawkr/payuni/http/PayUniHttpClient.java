@@ -11,17 +11,7 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-/**
- * PayUni HTTP 底層客戶端
- * <p>
- * 負責：加密參數 → 組裝 Form POST → 發送 HTTP → 解析回應 → 驗簽解密。
- * 代理商模式下所有請求自動帶 IsPlatForm=1。
- * <p>
- * 稽核：每個入口（callApi / callAgentApi / callApiHtml）以「可變 context 累加器 + finally 單次觸發」
- * 保證每次 exchange 恰好觸發一次 {@link PayUniRequestLogger#onExchange}，成功與各類失敗路徑皆不遺漏、不重複。
- */
 public class PayUniHttpClient {
-
     private static final Logger log = LoggerFactory.getLogger(PayUniHttpClient.class);
 
     private final PayUniCryptoService cryptoService;
@@ -45,15 +35,10 @@ public class PayUniHttpClient {
                 .build();
     }
 
-    /**
-     * 注入 audit logger（服務啟動時透過 PayUniConfig 設定）。
-     * 預設為 NOOP，無 logger 時不影響行為。
-     */
     public void setRequestLogger(PayUniRequestLogger logger) {
         this.requestLogger = logger != null ? logger : PayUniRequestLogger.NOOP;
     }
 
-    /** 於 finally 觸發一次；吞掉實作端例外，不阻斷 PayUni 主流程。 */
     private void safeOnExchange(PayUniExchangeContext ctx) {
         try {
             requestLogger.onExchange(ctx);
@@ -62,15 +47,6 @@ public class PayUniHttpClient {
         }
     }
 
-    /**
-     * 呼叫 PayUni API（代理商模式，Form POST）
-     *
-     * @param merId   子商家 ID
-     * @param path    API 路徑（如 "/api/atm"）
-     * @param params  內層業務參數
-     * @param version API 版本
-     * @return 解析後的回應
-     */
     public PayUniApiResponse callApi(String merId, String path, Map<String, String> params, String version) {
         log.info("PayUni API 請求: path={}, merId={}, version={}, params={}", path, merId, version, params);
         long t0 = System.currentTimeMillis();
@@ -122,7 +98,7 @@ public class PayUniHttpClient {
             ctx.setErrorCode("IO_EXCEPTION");
             ctx.setErrorMessage(e.getMessage());
             if (ctx.getHttpStatus() == null) {
-                ctx.setHttpStatus(0); // 連線層失敗（未取得 HTTP 狀態）；200 後讀 body 失敗保留原狀態碼
+                ctx.setHttpStatus(0);
             }
             throw new PayUniApiException("PayUni API 呼叫失敗: " + path, e);
         } finally {
@@ -131,14 +107,6 @@ public class PayUniHttpClient {
         }
     }
 
-    /**
-     * 呼叫 PayUni 代理商級別 API（外層使用 AgentID 而非 MerID）
-     *
-     * 與 callApi() 不同：
-     * - 外層使用 AgentID 而非 MerID
-     * - 不帶 IsPlatForm
-     * 適用於撥款指示等代理商專用 API（/api/trade/grant 等）。
-     */
     public PayUniApiResponse callAgentApi(String agentId, String path, Map<String, String> params, String version) {
         log.info("PayUni Agent API 請求: path={}, agentId={}, version={}, params={}", path, agentId, version, params);
         long t0 = System.currentTimeMillis();
@@ -189,7 +157,7 @@ public class PayUniHttpClient {
             ctx.setErrorCode("IO_EXCEPTION");
             ctx.setErrorMessage(e.getMessage());
             if (ctx.getHttpStatus() == null) {
-                ctx.setHttpStatus(0); // 連線層失敗（未取得 HTTP 狀態）；200 後讀 body 失敗保留原狀態碼
+                ctx.setHttpStatus(0);
             }
             throw new PayUniApiException("PayUni Agent API 呼叫失敗: " + path, e);
         } finally {
@@ -198,15 +166,6 @@ public class PayUniHttpClient {
         }
     }
 
-    /**
-     * 呼叫 PayUni API，回傳原始 HTML 字串（適用於 print_label 等非 JSON 回應的 API）
-     *
-     * @param merId   子商家 ID
-     * @param path    API 路徑
-     * @param params  內層業務參數
-     * @param version API 版本
-     * @return 原始 HTML 回應字串
-     */
     public String callApiHtml(String merId, String path, Map<String, String> params, String version) {
         log.info("PayUni API 請求 (HTML): path={}, merId={}, version={}, params={}", path, merId, version, params);
         long t0 = System.currentTimeMillis();
@@ -247,7 +206,6 @@ public class PayUniHttpClient {
 
                 String html = body.string();
                 log.info("PayUni API 回應 (HTML): path={}, length={}", path, html.length());
-                // HTML 回應無 parseResponse（無解密內層）；response_raw 記 HTML 全文（不截斷）。
                 ctx.setRawResponseBody(html);
                 return html;
             }
@@ -257,7 +215,7 @@ public class PayUniHttpClient {
             ctx.setErrorCode("IO_EXCEPTION");
             ctx.setErrorMessage(e.getMessage());
             if (ctx.getHttpStatus() == null) {
-                ctx.setHttpStatus(0); // 連線層失敗（未取得 HTTP 狀態）；200 後讀 body 失敗保留原狀態碼
+                ctx.setHttpStatus(0);
             }
             throw new PayUniApiException("PayUni API 呼叫失敗: " + path, e);
         } finally {
@@ -266,30 +224,20 @@ public class PayUniHttpClient {
         }
     }
 
-    /**
-     * 取得 PayUni base URL（供組合圖片完整 URL 使用）
-     */
     public String getBaseUrl() {
         return baseUrl;
     }
 
-    /**
-     * 取得加密服務（供建立 UPP 表單資料等場景使用）
-     */
     public PayUniCryptoService getCryptoService() {
         return cryptoService;
     }
 
-    /** 把 parseResponse 的外層 status/message 與解密內層帶入稽核 context（不改變 parseResponse 對外行為）。 */
     private void captureParsed(PayUniExchangeContext ctx, PayUniApiResponse parsed) {
         ctx.setOuterStatus(parsed.status());
         ctx.setOuterMessage(parsed.message());
         ctx.setDecryptedPayload(parsed.decryptedData());
     }
 
-    /**
-     * 解析 PayUni API 回應（JSON → 驗簽 → 解密）
-     */
     private PayUniApiResponse parseResponse(String responseBody) {
         try {
             Map<String, Object> raw = objectMapper.readValue(responseBody, new TypeReference<>() {});
@@ -315,7 +263,6 @@ public class PayUniHttpClient {
                 }
             }
 
-            // 物流 API 外層無 Message，從解密資料補充
             if (message == null && decryptedData != null && decryptedData.containsKey("Message")) {
                 message = decryptedData.get("Message");
             }

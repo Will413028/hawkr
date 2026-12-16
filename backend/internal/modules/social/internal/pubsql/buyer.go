@@ -4,7 +4,6 @@ package pubsql
 
 import . "github.com/go-jet/jet/v2/postgres"
 
-// BuyerBlockedBuyersHasBlockerBuyerID 是 EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers(…) AS pub WHERE pub.blocker_buyer_id = blockerBuyerID [AND (and…)])。and 放在子查詢裡。
 func BuyerBlockedBuyersHasBlockerBuyerID(blockerBuyerID IntegerExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers("), Token(") AS pub WHERE pub.blocker_buyer_id ="), blockerBuyerID}
 	for _, a := range and {
@@ -14,7 +13,6 @@ func BuyerBlockedBuyersHasBlockerBuyerID(blockerBuyerID IntegerExpression, and .
 	return BoolExp(CustomExpression(parts...))
 }
 
-// BuyerBlockedBuyersHasBlockedBuyerID 是 EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers(…) AS pub WHERE pub.blocked_buyer_id = blockedBuyerID [AND (and…)])。and 放在子查詢裡。
 func BuyerBlockedBuyersHasBlockedBuyerID(blockedBuyerID IntegerExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers("), Token(") AS pub WHERE pub.blocked_buyer_id ="), blockedBuyerID}
 	for _, a := range and {
@@ -24,7 +22,6 @@ func BuyerBlockedBuyersHasBlockedBuyerID(blockedBuyerID IntegerExpression, and .
 	return BoolExp(CustomExpression(parts...))
 }
 
-// BuyerBlockedStoresHasBlockerBuyerID 是 EXISTS (SELECT 1 FROM buyer.pub_blocked_stores(…) AS pub WHERE pub.blocker_buyer_id = blockerBuyerID [AND (and…)])。and 放在子查詢裡。
 func BuyerBlockedStoresHasBlockerBuyerID(blockerBuyerID IntegerExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM buyer.pub_blocked_stores("), Token(") AS pub WHERE pub.blocker_buyer_id ="), blockerBuyerID}
 	for _, a := range and {
@@ -34,7 +31,6 @@ func BuyerBlockedStoresHasBlockerBuyerID(blockerBuyerID IntegerExpression, and .
 	return BoolExp(CustomExpression(parts...))
 }
 
-// BuyerBlockedStoresHasStoreID 是 EXISTS (SELECT 1 FROM buyer.pub_blocked_stores(…) AS pub WHERE pub.store_id = storeID [AND (and…)])。and 放在子查詢裡。
 func BuyerBlockedStoresHasStoreID(storeID IntegerExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM buyer.pub_blocked_stores("), Token(") AS pub WHERE pub.store_id ="), storeID}
 	for _, a := range and {

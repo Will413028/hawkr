@@ -26,19 +26,74 @@ func takedownContents(n int) []ContentRef {
 	return out
 }
 
+func targetsOf(refs []ContentRef) []TakedownContent {
+	out := make([]TakedownContent, len(refs))
+	for i, r := range refs {
+		out[i] = TakedownContent{ContentRef: r}
+	}
+	return out
+}
+
+func refsOf(contents []MeasureContent) []ContentRef {
+	out := make([]ContentRef, len(contents))
+	for i, c := range contents {
+		out[i] = c.ContentRef
+	}
+	return out
+}
+
 func (f *fixture) takedownFrom(storeID int64, contents []ContentRef) CreateMeasureInput {
+	return f.takedownWith(storeID, targetsOf(contents))
+}
+
+func (f *fixture) takedownWith(storeID int64, contents []TakedownContent) CreateMeasureInput {
+	return f.takedownWithCategory(storeID, contents, policy.Spam)
+}
+
+func (f *fixture) takedownWithCategory(storeID int64, contents []TakedownContent, category policy.Category) CreateMeasureInput {
 	return CreateMeasureInput{
 		AdminID: 7, StoreID: storeID, Kind: MeasureContentTakedown, StatementToSeller: "貼文含垃圾訊息", Note: "內部紀錄",
-		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: SeverityLow}},
+		Violation: &ViolationBasis{Finding: &NewFinding{Category: category, Severity: SeverityLow}},
 		Takedown:  &ContentTakedown{Contents: contents},
 	}
 }
 
 func (f *fixture) takedown(t *testing.T, storeID int64, contents []ContentRef) Measure {
 	t.Helper()
-	r, err := f.module.CreateMeasure(context.Background(), f.takedownFrom(storeID, contents))
+	return f.takedownTargets(t, storeID, targetsOf(contents))
+}
+
+func (f *fixture) takedownTargets(t *testing.T, storeID int64, contents []TakedownContent) Measure {
+	return f.takedownTargetsWithCategory(t, storeID, contents, policy.Spam)
+}
+
+func (f *fixture) takedownTargetsWithCategory(t *testing.T, storeID int64, contents []TakedownContent, category policy.Category) Measure {
+	t.Helper()
+	r, err := f.module.CreateMeasure(context.Background(), f.takedownWithCategory(storeID, contents, category))
 	must(t, err)
 	return r.Measure
+}
+
+func TestTakedownFindingMustApplyToEveryContentKind(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, s := f.open(t)
+	product := ContentRef{Kind: ContentProduct, ID: uuid.NewV7()}
+	post := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+	for name, test := range map[string]struct {
+		category policy.Category
+		contents []ContentRef
+	}{
+		"product rejects HARASSMENT":     {policy.Harassment, []ContentRef{product}},
+		"mixed kinds reject FOOD_SAFETY": {policy.FoodSafety, []ContentRef{product, post}},
+	} {
+		in := f.takedownFrom(s.StoreID, test.contents)
+		in.Violation.Finding.Category = test.category
+		_, err := f.module.CreateMeasure(context.Background(), in)
+		if apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(errField(err), []string{"Violation.Finding.Category"}) {
+			t.Errorf("%s：要在認定類別欄位回 invalid_argument：%v", name, err)
+		}
+	}
 }
 
 func sortedContents(refs []ContentRef) []ContentRef {
@@ -62,10 +117,10 @@ func TestCreateContentTakedownStoresTargetsAndDoesNotRestrictTheAccount(t *testi
 	if m.Kind != MeasureContentTakedown || m.Basis != BasisViolation || m.State != StateIssued || m.EndsAt != nil || !m.StartsAt.Equal(m.CreatedAt) {
 		t.Fatalf("措施 %+v", m)
 	}
-	if got := f.measureOf(t, m.ID).Contents; !slices.Equal(got, sortedContents(contents)) {
+	if got := refsOf(f.measureOf(t, m.ID).Contents); !slices.Equal(got, sortedContents(contents)) {
 		t.Fatalf("讀回的對象 %v，預期 %v", got, sortedContents(contents))
 	}
-	if !slices.Equal(m.Contents, sortedContents(contents)) {
+	if !slices.Equal(refsOf(m.Contents), sortedContents(contents)) {
 		t.Fatalf("建立的回應帶對象 %v", m.Contents)
 	}
 	if m.Findings[0].Category != policy.Spam {
@@ -84,6 +139,41 @@ func TestCreateContentTakedownStoresTargetsAndDoesNotRestrictTheAccount(t *testi
 	}
 }
 
+func TestContentTakedownEventCarriesPrimaryCategoryFromLeadFinding(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name     string
+		cited    bool
+		category policy.Category
+	}{
+		{name: "new finding", category: policy.Spam},
+		{name: "cited finding", cited: true, category: policy.Harassment},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			_, s := f.open(t)
+			content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+			var in CreateMeasureInput
+			if test.cited {
+				source := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]ContentRef{content}), test.category)
+				in = f.takedownFrom(s.StoreID, []ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})
+				in.Violation = &ViolationBasis{CitedFindingIDs: []uuid.UUID{source.Findings[0].ID}}
+			} else {
+				in = f.takedownWithCategory(s.StoreID, targetsOf([]ContentRef{content}), test.category)
+			}
+			created := record[MeasureCreated](f)
+			result, err := f.module.CreateMeasure(context.Background(), in)
+			must(t, err)
+			events := created.all()
+			findings := result.Measure.Findings
+			if len(events) != 1 || len(findings) == 0 || events[0].MeasureID != result.Measure.ID || events[0].PrimaryCategory != findings[0].Category {
+				t.Fatalf("MeasureCreated category must match lead finding: events=%+v findings=%+v", events, findings)
+			}
+		})
+	}
+}
+
 func TestCreateContentTakedownValidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -93,13 +183,15 @@ func TestCreateContentTakedownValidates(t *testing.T) {
 	review := f.now.Add(24 * time.Hour)
 	dup := takedownContents(1)
 	for name, mutate := range map[string]func(in *CreateMeasureInput){
-		"沒有對象":    func(in *CreateMeasureInput) { in.Takedown = nil },
-		"對象為空":    func(in *CreateMeasureInput) { in.Takedown.Contents = nil },
-		"對象重複":    func(in *CreateMeasureInput) { in.Takedown.Contents = append(slices.Clone(dup), dup...) },
-		"對象超過上限":  func(in *CreateMeasureInput) { in.Takedown.Contents = takedownContents(21) },
-		"對象種類不合法": func(in *CreateMeasureInput) { in.Takedown.Contents = []ContentRef{{Kind: "STORE", ID: uuid.NewV7()}} },
-		"有結束時間":   func(in *CreateMeasureInput) { in.EndsAt = &ends },
-		"有複審期限":   func(in *CreateMeasureInput) { in.ReviewBy = &review },
+		"沒有對象":   func(in *CreateMeasureInput) { in.Takedown = nil },
+		"對象為空":   func(in *CreateMeasureInput) { in.Takedown.Contents = nil },
+		"對象重複":   func(in *CreateMeasureInput) { in.Takedown.Contents = targetsOf(append(slices.Clone(dup), dup...)) },
+		"對象超過上限": func(in *CreateMeasureInput) { in.Takedown.Contents = targetsOf(takedownContents(21)) },
+		"對象種類不合法": func(in *CreateMeasureInput) {
+			in.Takedown.Contents = targetsOf([]ContentRef{{Kind: "STORE", ID: uuid.NewV7()}})
+		},
+		"有結束時間": func(in *CreateMeasureInput) { in.EndsAt = &ends },
+		"有複審期限": func(in *CreateMeasureInput) { in.ReviewBy = &review },
 		"依據風險類型": func(in *CreateMeasureInput) {
 			in.Violation = nil
 			in.Risk = &RiskBasis{Ground: RiskFraud}
@@ -141,10 +233,10 @@ func TestContentTakedownSchemaConstraints(t *testing.T) {
 		basis          string
 		endsAt, starts *time.Time
 	}{
-		"有結束時間":  {"VIOLATION", &ends, nil},
-		"未來才生效":  {"VIOLATION", nil, &future},
-		"依據風險類型": {"RISK", nil, nil},
-		"依據契約條款": {"CONTRACT", nil, nil},
+		"有結束時間":                 {"VIOLATION", &ends, nil},
+		"未來才生效":                 {"VIOLATION", nil, &future},
+		"依據風險類型":                {"RISK", nil, nil},
+		"非 CONTENT_MATCH 的契約依據": {"CONTRACT", nil, nil},
 	} {
 		var pgErr *pgconn.PgError
 		err := insert(c.basis, c.endsAt, c.starts)
@@ -153,6 +245,22 @@ func TestContentTakedownSchemaConstraints(t *testing.T) {
 		}
 	}
 	m := f.takedown(t, s.StoreID, takedownContents(1))
+	contentMatchID, matchEventID := uuid.NewV7(), uuid.NewV7()
+	tx, err := f.db.Pool().Begin(ctx)
+	must(t, err)
+	_, err = tx.Exec(ctx, `INSERT INTO seller.measures (
+		id, account_id, store_id, kind, basis, lead_finding_id, statement_to_seller, starts_at, current_revision,
+		derived_from_measure_id, derivation, request_id, request_hash, created_by_admin_id, system_cause,
+		automated_detection, automated_decision, created_at, updated_at
+	) VALUES ($1, $2, $3, 'CONTENT_TAKEDOWN', 'CONTRACT', NULL, 'x', $4, 1, $5, 'CONTENT_MATCH', $6, $7, NULL, 'CONTENT_MATCH', TRUE, 'FULLY', $4, $4)`,
+		contentMatchID, accountID, s.StoreID, f.now, m.ID, matchEventID, make([]byte, 32))
+	must(t, err)
+	_, err = tx.Exec(ctx, `INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, system_cause, created_at) VALUES ($1, 1, 'x', 'CONTENT_MATCH', $2)`, contentMatchID, f.now)
+	must(t, err)
+	must(t, tx.Commit(ctx))
+	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE id = $1 AND basis = 'CONTRACT' AND derivation = 'CONTENT_MATCH'", contentMatchID); n != 1 {
+		t.Fatalf("CONTENT_MATCH 契約自動下架應符合 schema：%d", n)
+	}
 	for name, sql := range map[string]string{
 		"不認得的內容種類": "INSERT INTO seller.measure_contents (measure_id, content_kind, content_id) VALUES ($1, 'STORE', uuidv7())",
 		"同一個對象兩次":  "INSERT INTO seller.measure_contents (measure_id, content_kind, content_id) SELECT measure_id, content_kind, content_id FROM seller.measure_contents WHERE measure_id = $1",
@@ -188,24 +296,53 @@ func TestPubContentTakedownsListsOnlyActiveTakedownTargets(t *testing.T) {
 	}
 	first := takedownContents(2)
 	m1 := f.takedown(t, s.StoreID, first)
-	shared := []ContentRef{first[0]}
-	m2 := f.takedown(t, s.StoreID, shared)
 	f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
 	got := list()
-	if len(got) != 2 || got[first[0]] != 2 || got[first[1]] != 1 {
-		t.Fatalf("兩個措施下架同一則內容時各一列：%v", got)
+	if len(got) != 2 || got[first[0]] != 1 || got[first[1]] != 1 {
+		t.Fatalf("兩則內容各一列：%v", got)
 	}
 	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m1.ID, ExpectedVersion: m1.Version, AdminID: 7, Reason: RevokeAdminCorrection})
 	must(t, err)
-	got = list()
-	if len(got) != 1 || got[first[0]] != 1 {
-		t.Fatalf("撤銷後只剩另一個措施的對象：%v", got)
-	}
-	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m2.ID, ExpectedVersion: m2.Version, AdminID: 7, Reason: RevokeAdminCorrection})
-	must(t, err)
 	if got := list(); len(got) != 0 {
-		t.Fatalf("全部撤銷後是空的：%v", got)
+		t.Fatalf("撤銷後是空的：%v", got)
 	}
+}
+
+func TestSecondActiveTakedownOfTheSameContentIsRejected(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	contents := takedownContents(2)
+	m1 := f.takedown(t, s.StoreID, contents)
+	before := f.count(t, "SELECT count(*) FROM seller.measures")
+	overlap := f.takedownFrom(s.StoreID, []ContentRef{takedownContents(1)[0], contents[1]})
+	_, err := f.module.CreateMeasure(ctx, overlap)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonContentTakedownActive {
+		t.Fatalf("重疊的下架要回 FailedPrecondition 與 CONTENT_TAKEDOWN_ACTIVE：%v", err)
+	}
+	err = f.db.InTx(ctx, func(ctx context.Context) error {
+		_, err := f.module.CreateMeasureInTx(ctx, overlap)
+		return err
+	})
+	if !errors.As(err, &ae) || ae.Reason != apperr.ReasonContentTakedownActive {
+		t.Fatalf("CreateInTx 同樣被拒：%v", err)
+	}
+	if after := f.count(t, "SELECT count(*) FROM seller.measures"); after != before {
+		t.Fatalf("被拒的建立不留措施：%d -> %d", before, after)
+	}
+	got, err := f.module.ActiveTakedownOfContent(ctx, contents[1])
+	must(t, err)
+	if got == nil || *got != m1.ID {
+		t.Fatalf("ActiveTakedownOfContent %v，預期 %v", got, m1.ID)
+	}
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m1.ID, ExpectedVersion: m1.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+	must(t, err)
+	if got, err := f.module.ActiveTakedownOfContent(ctx, contents[1]); err != nil || got != nil {
+		t.Fatalf("撤銷後沒有生效中的措施：%v %v", got, err)
+	}
+	f.takedown(t, s.StoreID, contents)
 }
 
 func TestContentTakedownIsReleasedOnlyThroughAppealAndRevokeEventsCarryTheTargets(t *testing.T) {
@@ -224,8 +361,8 @@ func TestContentTakedownIsReleasedOnlyThroughAppealAndRevokeEventsCarryTheTarget
 	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: &ends}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("內容下架不能設結束時間：%v", err)
 	}
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeSourceRevoked}); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("SOURCE_REVOKED 只由連帶撤銷寫入：%v", err)
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeCascaded}); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("CASCADED 只由連帶撤銷寫入：%v", err)
 	}
 	if n := len(revoked.all()); n != 0 {
 		t.Fatalf("被拒絕的撤銷不發事件：%d", n)
@@ -284,12 +421,11 @@ func TestCascadeRevokeOfATakedownCitingARevokedFindingEmitsTheTargets(t *testing
 			cascaded = append(cascaded, e)
 		}
 	}
-	if len(cascaded) != 1 || cascaded[0].Reason != RevokeFindingRevoked || !slices.Equal(sortedContents(cascaded[0].Contents), sortedContents(contents)) {
+	if len(cascaded) != 1 || cascaded[0].Reason != RevokeCascaded || !slices.Equal(sortedContents(cascaded[0].Contents), sortedContents(contents)) {
 		t.Fatalf("連帶撤銷的內容下架要帶對象：%+v", cascaded)
 	}
 }
 
-// 內容對象在建立後不可修訂：UpdateMeasure 改理由時對象原封不動，沒有別的入口能改它；要改就撤銷再建立。
 func TestUpdatingATakedownNeverChangesItsTargets(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -300,7 +436,7 @@ func TestUpdatingATakedownNeverChangesItsTargets(t *testing.T) {
 	statement := "更新後的理由"
 	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, StatementToSeller: &statement})
 	must(t, err)
-	if updated.StatementToSeller != statement || !slices.Equal(updated.Contents, sortedContents(contents)) {
+	if updated.StatementToSeller != statement || !slices.Equal(refsOf(updated.Contents), sortedContents(contents)) {
 		t.Fatalf("%+v", updated)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1", m.ID); n != int64(len(contents)) {
@@ -308,7 +444,6 @@ func TestUpdatingATakedownNeverChangesItsTargets(t *testing.T) {
 	}
 }
 
-// 認定的升級規則只有一條累計：社群類別的 MEDIUM 認定照樣計入，同帳號 90 天內第 3 次 MEDIUM 升為 HIGH。
 func TestEscalationCountsCommunityCategoryFindings(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -381,7 +516,6 @@ func sortedUUIDs(ids []uuid.UUID) []uuid.UUID {
 	return out
 }
 
-// CreateMeasureInTx 加入呼叫方的 transaction：呼叫方回滾時措施、認定、對象與事件的效果都不存在。
 func TestCreateMeasureInTxJoinsTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -419,7 +553,7 @@ func TestCreateMeasureInTxJoinsTheCallersTransaction(t *testing.T) {
 		return err
 	})
 	must(t, err)
-	if got := f.measureOf(t, kept.ID); got.CreatedByAdminID != 7 || got.Kind != MeasureContentTakedown {
+	if got := f.measureOf(t, kept.ID); got.Creator.AdminID == nil || *got.Creator.AdminID != 7 || got.Kind != MeasureContentTakedown {
 		t.Fatalf("呼叫方 commit 後措施存在，建立者是傳入的管理員：%+v", got)
 	}
 }
@@ -454,7 +588,6 @@ func TestCreateMeasureInTxRejectsRequestIDAndMissingTransaction(t *testing.T) {
 	}
 }
 
-// CreateMeasureInTx 走同一個鎖順序：先鎖目標帳號的 stint，之後的檢查（升級計數）因此串行。
 func TestConcurrentCreateMeasureInTxSerialisesEscalation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -491,7 +624,6 @@ func TestConcurrentCreateMeasureInTxSerialisesEscalation(t *testing.T) {
 	}
 }
 
-// 同一個 (管理員, request_id) 用在不同帳號的店家上並行送出：剛好一筆成功，另一筆回 InvalidInput，而且失敗的那筆沒有留下認定或註記（回滾）。
 func TestConcurrentCreateMeasureWithTheSameRequestIDOnDifferentAccountsLeavesNothingOfTheLoser(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -532,7 +664,6 @@ func TestConcurrentCreateMeasureWithTheSameRequestIDOnDifferentAccountsLeavesNot
 	}
 }
 
-// 列表的 state 篩選與 StateOf 一致：未撤銷的內容下架是 ISSUED，撤銷後是 REVOKED，不會出現在 ACTIVE。
 func TestMeasureListStateFilterAgreesWithStateOfForTakedowns(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

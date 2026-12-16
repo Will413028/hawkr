@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// checkReason 的錯誤訊息來自 social/internal/text 的目錄（後台員工受眾，只有 zh-TW）。
 func TestCheckReasonMessagesComeFromCatalog(t *testing.T) {
 	cases := []struct {
 		name                  string

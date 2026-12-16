@@ -15,8 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// oracle 是計數的另一份獨立寫法（手寫 SQL，與 internal/visibility、reads 的重算語句和 trigger 都不同）：貼文的留言數含回覆，只算沒有刪除、沒有未還原的隱藏、
-// 作者不是已停用的買家的留言。
 func (f *fixture) expectedCommentCount(t *testing.T, postID uuidT) int64 {
 	t.Helper()
 	return f.scalar(t, `SELECT count(*) FROM social.comments c
@@ -26,7 +24,6 @@ func (f *fixture) expectedCommentCount(t *testing.T, postID uuidT) int64 {
 		  AND NOT (c.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = c.actor_id AND b.status <> 'ACTIVE'))`, postID)
 }
 
-// assertStatsMatchTheDataset 對全部的 stats 列，檢查 trigger 維護的值等於從列算出的值（獨立的 SQL），而且重算沒有發現漂移。
 func (f *fixture) assertStatsMatchTheDataset(t *testing.T, label string) {
 	t.Helper()
 	ctx := context.Background()
@@ -69,8 +66,6 @@ func (f *fixture) assertStatsMatchTheDataset(t *testing.T, label string) {
 	}
 }
 
-// 計數的資料集測試：任意一串寫入（留言、回覆、刪除、隱藏、還原、讚、取消讚、分享、討論區、清除 job）之後，stats 等於重算函式（與獨立的 SQL）
-// 的結果。固定種子，每一步都檢查。
 func TestStatsMatchTheDatasetAfterRandomWrites(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -129,7 +124,7 @@ func TestStatsMatchTheDatasetAfterRandomWrites(t *testing.T) {
 			if c.Actor.Kind == social.ActorBuyer {
 				caller = buyers[indexOf(profiles, c.Actor.ID)]
 			}
-			step("刪除", f.module.DeleteComment(ctx, caller, c.ID))
+			step("刪除", f.module.DeleteComment(ctx, caller, c.ID, 0))
 		case op == 5 && len(comments) > 0:
 			c := comments[rng.IntN(len(comments))]
 			if c.Actor.Kind != social.ActorBuyer {
@@ -189,7 +184,6 @@ func TestStatsMatchTheDatasetAfterRandomWrites(t *testing.T) {
 				step("討論區回覆", ignoreNotFound(err))
 			}
 		case op == 11 && i > 60 && len(purged) < 2:
-			// 買家刪帳：申請（進入刪除中，可見性由 pub 擋住）之後 job 清除並重算。
 			bi := pick()
 			if purged[bi] {
 				continue
@@ -210,7 +204,6 @@ func TestStatsMatchTheDatasetAfterRandomWrites(t *testing.T) {
 	}
 }
 
-// ignoreNotFound 吞掉資料集的隨機操作遇到的業務拒絕（目標已不可見、身分不符等）；其他錯誤照回。
 func ignoreNotFound(err error) error {
 	if slices.Contains([]apperr.Kind{apperr.KindNotFound, apperr.KindPermissionDenied, apperr.KindInvalidInput, apperr.KindFailedPrecondition}, kindOf(err)) {
 		return nil
@@ -227,7 +220,6 @@ func indexOf(ps []buyerP, id int64) int {
 	return 0
 }
 
-// 重算與並行按讚不互蓋：重算先鎖 stats 列再計數，並行的加減在它前後各自成立，最後 stats 等於列數、重算沒有漂移。
 func TestRecountDoesNotOverwriteConcurrentLikes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -264,7 +256,6 @@ func TestRecountDoesNotOverwriteConcurrentLikes(t *testing.T) {
 	f.assertStatsMatchTheDataset(t, "並行之後")
 }
 
-// 每日對帳：故意改壞 stats，job 修回並記下漂移（warn log）；瀏覽數不在對帳範圍。
 func TestReconcileOverwritesDriftAndLogsIt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -273,7 +264,7 @@ func TestReconcileOverwritesDriftAndLogsIt(t *testing.T) {
 	p := f.publishedPost(t, storeID, "貼文")
 	b := f.newBuyer(t)
 	mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "留言"}))
-	mustV[bool](t)(f.module.RecordView(ctx, p.ID, social.Viewer{AccountID: 1}))
+	mustV[bool](t)(f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{AccountID: 1}))
 	rep, err := f.module.Reconcile(ctx)
 	must(t, err)
 	if rep.Drifted != 0 || strings.Contains(f.logs.String(), "漂移") {
@@ -294,8 +285,6 @@ func TestReconcileOverwritesDriftAndLogsIt(t *testing.T) {
 	}
 }
 
-// DR-A1：全量重算是分批的集合語句。1,201 篇貼文跨三批（一批 500 列），每一批都有被改壞的列：全部被修回、報告的數量與前後值正確、
-// 沒有漂移的列不被寫入（xmin 不變）；再跑一次沒有漂移。
 func TestRecountAllIsBatchedAndOverwritesOnlyDriftedRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -307,7 +296,6 @@ func TestRecountAllIsBatchedAndOverwritesOnlyDriftedRows(t *testing.T) {
 	b := f.newBuyer(t)
 	mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "留言"}))
 	mustV[bool](t)(f.module.LikePost(ctx, b.BuyerID, p.ID))
-	// 依 post_id 的順序（不含有留言的那篇），在第 1、501、1001、1200 列各改壞一列：落在三批的開頭、結尾與中間。
 	f.exec(t, `WITH ranked AS (SELECT post_id, row_number() OVER (ORDER BY post_id) AS rn FROM social.post_stats WHERE post_id <> $1)
 		UPDATE social.post_stats s SET like_count = 5, share_count = 2 FROM ranked r
 		WHERE r.post_id = s.post_id AND r.rn IN (1, 501, 1001, 1200)`, p.ID)
@@ -332,7 +320,6 @@ func TestRecountAllIsBatchedAndOverwritesOnlyDriftedRows(t *testing.T) {
 		}
 	}
 	f.assertStatsMatchTheDataset(t, "分批重算")
-	// 沒有漂移的列沒有被寫入。
 	var changed int
 	for id, x := range xminBefore {
 		var now string

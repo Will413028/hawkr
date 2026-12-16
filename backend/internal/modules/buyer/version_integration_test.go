@@ -4,8 +4,9 @@ package buyer_test
 
 import (
 	"context"
-	"fmt"
+	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -81,7 +82,6 @@ func TestAddressKeysetPaging(t *testing.T) {
 	ctx := context.Background()
 	p := profile(t, f, 1)
 	input := buyer.AddressInput{BuyerID: p.BuyerID, ReceiverName: "王小明", ReceiverPhone: "0912345678", TownCode: "63000050", AddressDetail: "忠孝東路一號"}
-	// 上限 20 筆（W4）以內，頁大小取不整除的 7，走完三頁。
 	for range buyer.MaxAddresses {
 		_, err := f.module.AddAddress(ctx, input)
 		must(t, err)
@@ -110,42 +110,12 @@ func TestAddressKeysetPaging(t *testing.T) {
 	}
 }
 
-func TestPlanVersionCAS(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	plans, err := f.module.ListPlans(ctx)
-	must(t, err)
-	if len(plans) == 0 {
-		t.Fatal("missing seed plans")
-	}
-	plan := plans[0]
-	limit := plan.MonthlyAnswerLimit + 1
-	updated, err := f.module.UpdatePlan(ctx, buyer.UpdatePlanInput{PlanCode: plan.PlanCode, ExpectedVersion: plan.Version, MonthlyAnswerLimit: &limit})
-	must(t, err)
-	if updated.Version != plan.Version+1 {
-		t.Fatalf("version=%d", updated.Version)
-	}
-	stale := limit + 1
-	_, err = f.module.UpdatePlan(ctx, buyer.UpdatePlanInput{PlanCode: plan.PlanCode, ExpectedVersion: plan.Version, MonthlyAnswerLimit: &stale})
-	if apperr.KindOf(err) != apperr.KindVersionConflict {
-		t.Fatalf("stale plan error=%v", err)
-	}
-	plans, err = f.module.ListPlans(ctx)
-	must(t, err)
-	for _, got := range plans {
-		if got.PlanCode == plan.PlanCode && (got.MonthlyAnswerLimit != limit || got.Version != updated.Version) {
-			t.Fatalf("stale plan write applied: %+v", got)
-		}
-	}
-}
-
 func TestAvatarVersionCAS(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	p := profile(t, f, 1)
-	token := "staged"
+	token, _ := stageAvatar(t, f, p.AccountID)
 	updated, err := f.module.UpdateProfile(ctx, buyer.UpdateProfileInput{
 		BuyerID:           p.BuyerID,
 		ExpectedVersion:   p.Version,
@@ -155,17 +125,17 @@ func TestAvatarVersionCAS(t *testing.T) {
 	if updated.Version != p.Version+1 {
 		t.Fatalf("version=%d", updated.Version)
 	}
-	before := fmt.Sprint(f.media.Calls())
+	next, nextAsset := stageAvatar(t, f, p.AccountID)
 	_, err = f.module.UpdateProfile(ctx, buyer.UpdateProfileInput{
 		BuyerID:           p.BuyerID,
 		ExpectedVersion:   p.Version,
-		AvatarStagedToken: &token,
+		AvatarStagedToken: &next,
 	})
 	if apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("stale avatar error=%v", err)
 	}
-	if fmt.Sprint(f.media.Calls()) != before {
-		t.Fatal("stale avatar promoted")
+	if got := assetState(t, f, nextAsset); got != "STAGED" {
+		t.Fatalf("stale avatar confirmed the new asset: %s", got)
 	}
 }
 
@@ -175,7 +145,6 @@ func TestNoOpUpdateDoesNotBumpVersion(t *testing.T) {
 	ctx := context.Background()
 	p := profile(t, f, 1)
 
-	// Profile no-op 更新：值沒有變動時不遞增版本
 	sameProfile, err := f.module.UpdateProfile(ctx, buyer.UpdateProfileInput{
 		BuyerID:         p.BuyerID,
 		ExpectedVersion: p.Version,
@@ -186,7 +155,6 @@ func TestNoOpUpdateDoesNotBumpVersion(t *testing.T) {
 		t.Fatalf("profile version bumped on no-op: got %d, want %d", sameProfile.Version, p.Version)
 	}
 
-	// Address no-op 更新：值沒有變動時不遞增版本
 	addr, err := f.module.AddAddress(ctx, buyer.AddressInput{
 		BuyerID:       p.BuyerID,
 		ReceiverName:  "測試人",
@@ -217,7 +185,7 @@ func TestAvatarAndTextInOneUpdate(t *testing.T) {
 	ctx := context.Background()
 	p := profile(t, f, 1)
 	newName := "新暱稱"
-	token := "staged-combined"
+	token, _ := stageAvatar(t, f, p.AccountID)
 	updated, err := f.module.UpdateProfile(ctx, buyer.UpdateProfileInput{
 		BuyerID:           p.BuyerID,
 		ExpectedVersion:   p.Version,
@@ -225,12 +193,20 @@ func TestAvatarAndTextInOneUpdate(t *testing.T) {
 		AvatarStagedToken: &token,
 	})
 	must(t, err)
-	if updated.DisplayName != "新暱稱" || updated.Avatar == nil || *updated.Avatar != "avatar/staged-combined" {
+	if updated.DisplayName != "新暱稱" || updated.Avatar == nil || !strings.HasPrefix(*updated.Avatar, "public/") {
 		t.Fatalf("avatar + text update incomplete: %+v", updated)
 	}
 	if updated.Version != p.Version+2 {
-		// text update bumps version by 1, avatar update bumps version by 1 in the same transaction
 		t.Fatalf("expected version %d, got %d", p.Version+2, updated.Version)
+	}
+	ds, err := f.module.BatchDisplay(ctx, []int64{p.BuyerID})
+	must(t, err)
+	var stored uuid.UUID
+	if err := f.database.Conn(ctx).QueryRow(ctx, "SELECT avatar_asset_id FROM buyer.buyers WHERE buyer_id = $1", p.BuyerID).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if len(ds) != 1 || ds[0].AvatarAssetID == nil || *ds[0].AvatarAssetID != stored {
+		t.Fatalf("BatchDisplay avatar asset = %v, want %v", ds, stored)
 	}
 }
 

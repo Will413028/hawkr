@@ -1,11 +1,5 @@
 name: legal generated diff
 
-# 守住賣家入駐文件的單一來源與各端生成物同步：
-#   來源：website/docs/legal/{seller-terms.md,seller-kyc-notice.md,seller-agreements.json}
-#   生成：website/scripts/generate-legal.ts 輸出 website/features/legal/documents/*.gen.ts 與
-#         backend/internal/modules/seller/internal/model/agreement_gen.go（CurrentAgreements）。
-# 重新生成後與工作樹比對，有差異就失敗；不得手改生成檔。
-
 on:
   pull_request:
     paths: &legal_paths
@@ -13,6 +7,7 @@ on:
       - 'website/scripts/generate-legal.ts'
       - 'website/scripts/legal-markdown.ts'
       - 'website/features/legal/documents/**'
+      - 'website/lib/seller/agreements.gen.ts'
       - 'backend/internal/modules/seller/internal/model/agreement_gen.go'
       - '.github/workflows/legal-generated-diff.yml'
   push:
@@ -33,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install
@@ -47,11 +42,12 @@ jobs:
           set -euo pipefail
           if ! git diff --exit-code -- \
             website/features/legal/documents \
+            website/lib/seller/agreements.gen.ts \
             backend/internal/modules/seller/internal/model/agreement_gen.go; then
             echo "::error::賣家入駐文件的生成物與正本不同步：在 website 執行 pnpm run gen:legal 後一併提交"
             exit 1
           fi
-          if [ -n "$(git ls-files --others --exclude-standard -- website/features/legal/documents backend/internal/modules/seller/internal/model)" ]; then
+          if [ -n "$(git ls-files --others --exclude-standard -- website/features/legal/documents website/lib/seller backend/internal/modules/seller/internal/model)" ]; then
             echo "::error::重新生成多出未提交的檔案：在 website 執行 pnpm run gen:legal 後一併提交"
             exit 1
           fi

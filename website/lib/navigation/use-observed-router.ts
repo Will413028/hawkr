@@ -13,14 +13,6 @@ import {
 	cancelProgrammaticRouteMotion,
 } from "@/lib/navigation/programmatic-route-motion";
 
-/**
- * Semantic wrapper for direct App Router calls.
- *
- * Link clicks declare their component/action at the shared anchor layer.
- * Programmatic navigation has no DOM target, so callers use this hook to attach
- * stable ownership before Next emits the global router-transition start signal.
- * The returned object remains AppRouterInstance-compatible.
- */
 export function useObservedRouter(componentId: string) {
 	const router = useRouter();
 
@@ -71,9 +63,6 @@ export function useObservedRouter(componentId: string) {
 				);
 				return router.forward();
 			},
-			// Refresh keeps the same route and is not a navigation intent. In
-			// particular, a refresh immediately following push/replace must not
-			// supersede the still-pending destination transaction.
 			refresh: () => {
 				return router.refresh();
 			},

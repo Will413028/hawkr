@@ -6,13 +6,7 @@ import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * PayUniWebhookEnvelope 單元測試
- *
- * 覆蓋：標準 envelope、裸 payload、欄位缺失、空 body、payloadField 便利方法
- */
 class PayUniWebhookEnvelopeTest {
-
     @Test
     void parseStandardEnvelope() {
         String json = """
@@ -54,7 +48,6 @@ class PayUniWebhookEnvelopeTest {
 
     @Test
     void parseRawPayload() {
-        // 裸 payload：沒有 eventId，整個 JSON 視為 payload
         String json = """
                 {
                   "MerID": "HAWK9",
@@ -65,12 +58,10 @@ class PayUniWebhookEnvelopeTest {
                 """;
         PayUniWebhookEnvelope env = PayUniWebhookEnvelope.parse(json.getBytes(StandardCharsets.UTF_8));
 
-        // envelope 欄位為空
         assertEquals("", env.eventId());
         assertEquals("", env.provider());
         assertEquals("", env.webhookType());
 
-        // payload 正確取出
         assertEquals("HAWK9", env.payloadField("MerID"));
         assertEquals("S002", env.payloadField("ShipTradeNo"));
         assertEquals("Print", env.payloadField("ApiType"));
@@ -82,7 +73,7 @@ class PayUniWebhookEnvelopeTest {
                 {
                   "event_id": "def-456",
                   "provider": "PAYUNI",
-                  "webhook_type": "PAYMENT_UOP"
+                  "webhook_type": "SHIPPING_STATUS"
                 }
                 """;
         PayUniWebhookEnvelope env = PayUniWebhookEnvelope.parse(json.getBytes(StandardCharsets.UTF_8));
@@ -98,7 +89,7 @@ class PayUniWebhookEnvelopeTest {
                 {
                   "event_id": "ghi-789",
                   "provider": "PAYUNI",
-                  "webhook_type": "PAYMENT_UOP",
+                  "webhook_type": "SHIPPING_STATUS",
                   "payload": null,
                   "meta": null
                 }
@@ -141,13 +132,12 @@ class PayUniWebhookEnvelopeTest {
     }
 
     @Test
-    void parsePaymentUopEnvelope() {
-        // 模擬實際的付款結果 envelope
+    void parseShippingStatusEnvelope() {
         String json = """
                 {
                   "event_id": "pay-001",
                   "provider": "PAYUNI",
-                  "webhook_type": "PAYMENT_UOP",
+                  "webhook_type": "SHIPPING_STATUS",
                   "mer_id": "HAWK9",
                   "event_key": "HAWK9:TRD123:1:1000",
                   "occurred_at": "2026-03-18T10:00:00",
@@ -162,13 +152,12 @@ class PayUniWebhookEnvelopeTest {
                 """;
         PayUniWebhookEnvelope env = PayUniWebhookEnvelope.parse(json.getBytes(StandardCharsets.UTF_8));
 
-        assertEquals("PAYMENT_UOP", env.webhookType());
+        assertEquals("SHIPPING_STATUS", env.webhookType());
         assertEquals("TRD123", env.payloadField("MerTradeNo"));
         assertEquals("UNI456", env.payloadField("TradeNo"));
         assertEquals("1", env.payloadField("TradeStatus"));
         assertEquals("1000", env.payloadField("TradeAmt"));
 
-        // payload() 作為完整 Map 使用
         assertEquals(4, env.payload().size());
     }
 }

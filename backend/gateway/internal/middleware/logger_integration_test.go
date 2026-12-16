@@ -14,8 +14,6 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 )
 
-// End-to-end: the Logger middleware must redact secrets in BOTH the request
-// body it captures and the response body it echoes into the access log.
 func TestLogger_RedactsRequestAndResponseBodies(t *testing.T) {
 	core, logs := observer.New(zap.InfoLevel)
 	restore := zap.ReplaceGlobals(zap.New(core))
@@ -51,12 +49,9 @@ func TestLogger_RedactsRequestAndResponseBodies(t *testing.T) {
 			t.Fatalf("secret %q leaked into access log: req=%q resp=%q", leak, reqLogged, respLogged)
 		}
 	}
-	// #2506: phone is general PII and must now default to redacted — this
-	// assertion is the direct regression test for the issue's finding.
 	if strings.Contains(reqLogged, "0912345678") {
 		t.Fatalf("PII phone field leaked into req_body: %q", reqLogged)
 	}
-	// Non-sensitive fields must still survive for the log to stay useful.
 	if !strings.Contains(reqLogged, "700123456") {
 		t.Fatalf("benign accountId field lost from req_body: %q", reqLogged)
 	}
@@ -70,7 +65,7 @@ func TestLogger_BoundsRequestReadButPreservesFullBodyForHandler(t *testing.T) {
 	r := gin.New()
 	r.Use(middleware.Logger())
 
-	fullBody := strings.Repeat("x", 5<<20) // 5MiB — larger than scanLimit (16KB)
+	fullBody := strings.Repeat("x", 5<<20)
 	var gotLen int
 	r.POST("/upload", func(c *gin.Context) {
 		b, err := io.ReadAll(c.Request.Body)
@@ -116,13 +111,6 @@ func TestLogger_ResponseControllerCanSetDeadline(t *testing.T) {
 	}
 }
 
-// Behind Cloudflare the access log's ip must resolve from CF-Connecting-IP
-// (attested by CF, not client-controllable), never the left-most
-// X-Forwarded-For which any caller can forge. TrustedPlatform mirrors the
-// production wiring in infrastructure.newEngine. The XFF chain is still
-// captured in its own field (bounded to headerValueLogLimit, same as every
-// other client-controlled header — see TestLogger_XFFTruncatedToHeaderLimit)
-// for audit/forensics.
 func TestLogger_ClientIPFromCloudflareNotForgedXFF(t *testing.T) {
 	core, logs := observer.New(zap.InfoLevel)
 	restore := zap.ReplaceGlobals(zap.New(core))
@@ -135,8 +123,8 @@ func TestLogger_ClientIPFromCloudflareNotForgedXFF(t *testing.T) {
 	r.GET("/ping", func(c *gin.Context) { c.Status(http.StatusOK) })
 
 	req, _ := http.NewRequest(http.MethodGet, "/ping", nil)
-	req.Header.Set("X-Forwarded-For", "203.0.113.77")  // attacker-forged
-	req.Header.Set("CF-Connecting-IP", "198.51.100.5") // CF-attested real client
+	req.Header.Set("X-Forwarded-For", "203.0.113.77")
+	req.Header.Set("CF-Connecting-IP", "198.51.100.5")
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 
@@ -156,9 +144,6 @@ func TestLogger_ClientIPFromCloudflareNotForgedXFF(t *testing.T) {
 	}
 }
 
-// #2506: Authorization is a full bearer credential; unlike client-controlled
-// metadata headers it is never partially useful for debugging, so it must be
-// fully redacted, not just prefix-truncated.
 func TestLogger_AuthorizationFullyRedacted(t *testing.T) {
 	core, logs := observer.New(zap.InfoLevel)
 	restore := zap.ReplaceGlobals(zap.New(core))
@@ -182,14 +167,11 @@ func TestLogger_AuthorizationFullyRedacted(t *testing.T) {
 	if auth != "[REDACTED]" {
 		t.Fatalf("auth field must be exactly %q, got %q", "[REDACTED]", auth)
 	}
-	if strings.Contains(auth, "eyJhbGciOiJIUzI1NiJ9") { // gitleaks:allow（測試用的假 token）
+	if strings.Contains(auth, "eyJhbGciOiJIUzI1NiJ9") {
 		t.Fatalf("JWT prefix leaked into auth field: %q", auth)
 	}
 }
 
-// #2506: X-Forwarded-For is client-controlled and must be bounded the same
-// way X-App-Version/-Type/-Platform already are — no more "raw chain kept
-// for audit" exception.
 func TestLogger_XFFTruncatedToHeaderLimit(t *testing.T) {
 	core, logs := observer.New(zap.InfoLevel)
 	restore := zap.ReplaceGlobals(zap.New(core))

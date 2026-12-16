@@ -17,9 +17,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** getStorePeriodOrderStats 的口徑與窗序：狀態集合與各店統計、營收排名共用同一份常數，逐窗查詢並依輸入順序回傳（時間窗與營收在 SQL，見 StorePeriodOrderStatsIT）。 */
 class OrderServiceStorePeriodOrderStatsTest {
-
     private static StorePeriodOrderStatsResult row(long orders, long buyers, long revenue) {
         StorePeriodOrderStatsResult r = new StorePeriodOrderStatsResult();
         r.setQualifyingOrders(orders);

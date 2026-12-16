@@ -1,0 +1,91 @@
+# catalog 模組的沿用盤點
+
+<!-- 決策紀錄：不放進 AGENTS.md，因為 AGENTS.md 每次在這個目錄工作都會載入。模組現行的規則寫在 AGENTS.md。 -->
+
+## 沿用盤點
+
+product-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模組完成的定義」）：ID 方案、extension、套件、共用 helper、舊的檢查邏輯、schema 慣例、CodeMeta 的值域與錯誤碼。從零設計會不同的，完成前提出來決定。對外 API（舊 gateway 的 handler）的機制在下一節。
+
+表內 CD1–CD11 是 B4 計畫附件 `defects.md` 的缺陷編號（附件已刪除，歷史見 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog/defects.md`）；每個缺陷的處置都已落在對應列與 `backend/docs/modules/catalog.md`。
+
+<!-- 空的那一列要換成真正的內容：TestEveryMovedModuleHasACarryOverAudit 在任何一格空白時失敗。 -->
+
+| 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
+|---|---|---|---|---|
+| ID 方案：`product.id`、`hashtag.id` 用應用層 TSID，`product_sku.id` 用 BIGSERIAL | 跨進程不撞號；SKU id 不可枚舉 | 不成立：同一聚合兩種方案（CD10）；SKU id 外流到 cart、order 可被枚舉；TSID 沒有 node 位元 | 實體用應用層 UUIDv7，值的集合沒有 ID（ADR row-identity-by-data-kind） | D6：分類、商品、SKU 主鍵 UUIDv7（`Deps.NewID`）；hashtag、選項值、圖片引用是值的集合，用複合主鍵 |
+| `status` VARCHAR(4) CodeMeta 數字碼（4001 草稿、4002 審核中〔預設〕、4003 未啟用、4004 啟用）＋`deleted_at`、`seller_deleted_at` | 賣家上下架；刪除後訂單與評價仍引用 | 狀態成立；預審不成立：沒有營運人員審，商品會永遠卡在審核中；CodeMeta 已凍結 | draft／active／archived 由賣家切換，不預審，違規事後治理（Shopify、蝦皮） | D16：`DRAFT`／`ACTIVE`／`ARCHIVED`（text＋CHECK，UPPER_SNAKE）；刪除是 `deleted_at`，列保留；`first_published_at` 保留，`ACTIVE` 必有它（`products_first_published_check`）；`seller_deleted_at` 不帶（D7：別人的狀態不複製進商品，可見性在讀取時 AND 店家可曝光與限制措施） |
+| 庫存：`stock_transaction` 先查再扣、最後寫帳本；歸還用呼叫方帶的品項與數量（`StockService`） | 同一筆訂單重送只扣一次；取消時依原扣減歸還 | 需求成立；寫法不成立：併發雙扣（CD1）、歸還量信任呼叫方（CD2） | 帳本以冪等鍵 UNIQUE，先插帳本再條件扣減；歸還依原扣減（Shopify inventory adjustments） | D2：`stock_operations`（冪等鍵 UNIQUE）＋`stock_movements`（有號 delta）；扣減 `UPDATE … WHERE stock_qty >= n`；歸還只帶原扣減的鍵，累計不超過原扣減、先鎖原扣減列；重送內容不同回 `ErrIdempotencyKeyReused`；SKU 依 ID 升序鎖定；回歸測試 `TestConcurrentSameKeyDeductsOnce`、`TestRestoreFollowsTheOriginalDeduction`（mutation `b4-2.json`） |
+| `stock_transaction`、`sales_count_event_dedup` 無清理，持續成長（CD5） | 庫存稽核；±1 計數去重 | 稽核成立；去重不成立：D3 改成同 transaction 更新與絕對值 | 帳本是稽核依據，量小時保留 | 去重表不建；`stock_movements` 只增不改、保留不清理（接受，B4 計畫 CD5） |
+| 分類：`category` 自參照三層＋軟刪＋CodeMeta 狀態，admin 審核頁（CD11 打不存在的路由）；種子只有「蔬菜」「水果」「肉類」三筆（`V1__init_product_schema.sql:230-232`） | 商品掛分類、依分類瀏覽 | 不成立：沒有營運人員做分類審核；種子是食品電商遺留 | 平台擁有固定分類法，賣家只選葉節點；分類變更是營運發佈的資料版本（Shopify、Google、蝦皮） | D8：`catalog.categories` 兩層、名稱 `LocalizedText`（JSONB，必有 zh-TW）、`shopify_taxonomy_id` 對照；版本化 migration 種子（10 個頂層、52 個葉節點，`taxonomy-draft.md`）；沒有執行期寫入、沒有審核頁；商品只能掛葉節點（`IsLeafCategory`）；種子 ID 由 Shopify ID 決定，各環境相同 |
+| 商品上的分類三層 ID 與名稱快照 `cat_l1..l3_name` | 列表與訂單顯示分類名稱 | 不成立：分類是平台資料，讀時 join 即可；訂單快照是訂單自己的事 | 訂單行凍結名稱與單價；分類名稱不反正規化到商品 | D20：商品只存 `category_id`；快照由結帳用的商品快照 API 提供（B4-4） |
+| hashtag：`hashtag` 實體表＋`product_hashtag` 關聯；hashtag 是請求的明確清單，伺服器驗證上限 10 | 標籤搜尋、熱門、自動完成 | 實體表不成立：違反 ADR row-identity-by-data-kind；明確欄位輸入成立，沿用：Java 的 `CreateProductDTO.hashtags` 是明確清單，伺服器驗證上限 10 個、每個至多 40 字元（`HashtagInputValidator.java:12`、`:14`、`:35`，`ProductService.java:206`），不是從描述抽取 | 商品 tag 是值集合，明確欄位輸入（與 Java 相同，沿用）；熱門由查詢聚合（Shopify tags） | D14：`product_hashtags(product_id, name, display_name, position)`；正規化規則與 social 共用一份（B4-2b 抽到 `platform`）；商品用明確欄位 `hashtag_inputs`（沿用 Java 的明確清單）；各自聚合，不與貼文合併（Will 2026-11-24） |
+| 價格：`price`＋`sale_price`（CHECK `0 < sale_price < price`）＋商品上 6 個 min／max 反正規化欄 | 顯示售價與原價、列表價格區間 | 成立；6 欄不成立：維護點多；限時特價是促銷的事 | `price`＋`compareAtPrice`；價格區間反正規化在商品上，同 transaction 重算 | D19：SKU `price`＋`compare_at_price`（`skus_compare_at_check`：大於售價）；商品 `min_price`／`max_price`（B4-2b 在 SKU 寫入時重算）；限時特價延後到促銷 |
+| 規格：SKU 只有自由文字 `sku_name`＋`unit` | 一個商品多個規格 | 不成立：買家無法依規格篩選、賣家可建重複規格、client 畫不出選擇器 | 0–2 個選項軸，SKU 是值的組合，組合唯一（Shopify variants、蝦皮規格） | D18：`product_option_axes`／`product_option_values`；`product_skus` 的 `option1_value`、`option2_value`，`skus_combination_key` 對未刪除的 SKU 唯一；沒有選項的商品有一個預設 SKU（兩個選項值都是 NULL） |
+| SKU 的 `shipping_method` JSONB（溫層、免運門檻、運費負擔者）、`restricted_category_codes`、商品的 `certifications`、`shipping_methods` | 運費與配送方式；範圍裁切前的食品與認證 | 不成立：運費規則歸 seller 的運費設定（B3，D10）；溫層與認證已裁切（ADR general-ecommerce-scope-cut） | 運費規則屬物流設定，商品只記實體屬性 | 不帶：catalog 不存配送方式、重量尺寸，不依賴運費設定（D10，Will 2026-11-24） |
+| 圖片：`product.gallery` JSONB；描述 `description` JSONB blocks 內含圖片 | 商品圖庫與描述的圖文 | 圖片需求成立；JSONB 內嵌圖片不成立：引用只存在擁有者的表（ADR media-references-owner-side） | 有序資產引用清單；描述是結構化區塊（Shopify product media、Portable Text） | D17：`product_images(product_id, kind, position, asset_id, object_key, alt)`，`kind` 是 `GALLERY`／`DESCRIPTION`；描述是四種區塊（段落、圖片、清單、表格）的 JSON，圖片區塊以 `asset_id` 指向 `product_images`；儲存時 `Confirm`、移除時同 transaction `MarkDeleted`（B4-2b） |
+| `searchable_text` ILIKE `%t%`，每個搜尋詞命中記 1 分加總成 `hit_count`（Java `ProductRepository.java:36-46`、`:78-84`），已有 partial GIN trigram 索引 `idx_product_search_trgm`（`V1__init_product_schema.sql:88-90`，`WHERE deleted_at IS NULL`） | 商品搜尋 | 成立；索引不是問題（Java 已有，不是無索引全表掃描）；不成立的是相關度與欄位：排序只數命中詞、不看相似度，`searchable_text` 不含選項軸與分類名稱 | 百萬列以下用 `pg_trgm`；量測觸發才換搜尋引擎（GitLab、Discourse） | D15：`searchable_text` 欄由寫入端組（標題、描述文字、hashtag、選項軸名稱與值、分類名稱；B4-3a 加入選項）；B4-3a 的搜尋與賣家關鍵字查詢一起建 `pg_trgm` 擴充與 GIN trigram 索引（`ILIKE` 命中、`word_similarity` 排相關度）。`pg_trgm` 由平台擁有（`internal/platform/migrate` 的 `extensions`，`Apply` 先裝；Atlas 的 dev database 由 `make atlas-diff` 先裝），索引由 Atlas 從 schema.sql 產生進 migration `product_api_support`，模組不寫 `CREATE EXTENSION`；排序用 `CASE` 算鍵、沒有索引，量測觸發才換 |
+| `version` 欄（V16、V17）與 `expectedVersion` 409 | 並發修改偵測 | 成立；欄位不成立：ADR optimistic-concurrency-etag 規定用 etag | etag（If-Match 語意） | D4、B4-3a：欄位叫 `content_version`（起始 1），對外是 etag（`Etag`／`ParseEtag`）；只在賣家可編輯的內容與狀態改變時加一，庫存、銷量、收藏數、評分、價格區間重算都不加（Shopify 商品與庫存是不同資源）；`UpdateProduct`、`SetProductStatus` 必帶版本，`DeleteProduct` 選填 |
+| `idempotency_request` 表＋`IdempotencyCleanupJob`；`FavoriteEventDedupCleanupJob` | 寫入重送冪等 | 不成立：D4 規定寫入帶 `request_id`；去重表隨 D3 消失 | 請求冪等鍵（Stripe） | 不帶表與清理 job：模組層不存冪等鍵或請求雜湊（B4-3a 建立商品與賣家庫存調整的模組層鍵與請求雜湊由 B4-6b2a3b2 刪除）；防重送只在 API 層單一的 `platform/idempotency`（D79），到期由它的週期 job 清除 |
+
+## 傳輸層的沿用盤點
+
+舊 gateway 的 handler 與 gRPC 的機制，以機制為單位（認證與身分、錯誤、分頁、快取、請求大小、限流、trace、下游呼叫的逾時與重試）。新的對外 API 照〈API 設計規範（Connect）〉。
+
+| 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
+|---|---|---|---|---|
+| `store_id` 由請求帶（CD9），gateway 在代操作時覆寫；失敗時以帳號 ID 當 `store_id` | 賣家只能動自己的店 | 不成立：帳號 ID 與店家 ID 撞值可讀到他店商品 | 店家身分來自憑證（Shopify Admin API） | D4：賣家 API 不收 `store_id`，由呼叫者推導；B4-3 實作，回歸測試跨店讀取回 not_found |
+| 一套 REST 路由涵蓋公開、買家、賣家、後台 | 依角色授權 | 不成立：權限宣告混雜 | 依角色分 service（API 設計規範 Connect） | D4：Public、Buyer、Seller、Admin、Delegated 各一支 service（B4-3） |
+| 商品與分類的 Redis 快取、`DELETE /admin/products/cache` | 降低讀取延遲 | 不成立：同進程直接查 DB，沒有量測 | 沒有量測前不加快取 | 不帶（D5：沒有 client 呼叫的端點隨 Java 刪） |
+
+## 與 product-service 的差異
+
+資料沒有搬移（系統從未上線），schema 是新的 baseline。
+
+- ID：UUIDv7（Java 是 TSID 與 BIGSERIAL）。
+- 狀態：`DRAFT`／`ACTIVE`／`ARCHIVED`＋`deleted_at`（Java 是 4001–4004，預設「審核中」）。
+- 庫存：`stock_operations`＋`stock_movements` 帳本（Java 的 `stock_transaction`），冪等鍵 UNIQUE；歸還依原扣減。
+- 分類：兩層、版本化種子、`LocalizedText` 名稱、Shopify 對照（Java 三層可編輯、種子三筆）。
+- 規格：0–2 個選項軸，SKU 是組合；價格 `price`＋`compare_at_price`（Java 自由文字規格、`price`＋`sale_price`）。
+- 沒有：`certifications`、溫層、`shipping_methods`、`seller_deleted_at`、`version`（改叫 `content_version`）、分類名稱快照、`idempotency_request`（改成 `request_id`）。
+- 賣家設定庫存（B4-3a）：`SetStock(quantity, expected)` 比對預期值的條件式 `UPDATE`，Java 沒有；低庫存門檻（每商品選填，預設 5）、關鍵字搜尋與賣家清單 `query`、後台游標列表與總數、公開單筆含 ARCHIVED 也是 B4-3a 新增，Java 的列表是 offset 與 ILIKE。
+- 賣家調整庫存（B4-2b）：`AdjustStock` 以冪等鍵與有號 delta 記 `ADJUST` 操作，條件式更新、限定自己店家，既有 SKU 的庫存只由 stock 改（Java 沒有對應的專用方法）。
+- 商品寫入（B4-2b）：整體取代；SKU 以選項值的組合辨識（Java 以 ID），組合在就更新價格、庫存不動；選項軸與值整組重寫。
+- 描述：四種結構化區塊（段落、圖片、清單、表格），圖片區塊只存 `asset_id`（Java 的 `table_json`／`list_json` 是不解析的字串）；上限見 `internal/model/product.go`。
+- hashtag：明確欄位輸入沿用 Java（`CreateProductDTO.hashtags`，上限 10）；變的是正規化在 `platform/hashtag` 與 social 同一份，標籤不再是實體表。
+- 圖片引用：catalog 只釋放自己的媒體引用（編輯移除圖片、店家退場時 `MarkDeleted`）；刪除商品列保留。訂單快照用到的圖片要在結帳時登記訂單自己的媒體引用（ADR `docs/adr/2026-10-03-media-references-owner-side.md`），這是 B8 ordering 的需求，不由 catalog 替訂單保留圖片。
+- 計數與補貨（B4-3b）：`SetRating` 傳絕對值、由 review 的評分 worker 在 `LockProduct` 鎖住商品列的 transaction 內呼叫（D3，B4-4e 起非同步），沒有版本欄；Java 的 `ReviewStatsService` 以事件累計。銷量以 `sales_orders`（`order_no` 去重）冪等，必要條件是 Java order 的 MQ 會重送，B8 之後退場。補貨通知（D26）是新增：Java 只有賣家以外的路徑會通知、賣家補庫存不通知（視為缺陷）；實作是 transactional outbox 的 polling publisher（前例 media 的刪除請求表）：同 transaction 寫 `catalog.restock_queue`，River 週期 worker 經 `platform/workqueue` 以 `SKIP LOCKED` 認領、寫租約與每批的 claim token、在 transaction 外通知，失敗同列退避、5 次後 `failed_at` 停手（不刪）。必要條件：通知 port 不能在寫庫存的 transaction 內呼叫（單體規則 5），又不能因 crash 或下游失敗而漏掉；處理中的新轉換靠 `seq`（遞增序號）加 claim token 比對（完成只在兩者都沒變時刪，否則重新排、`due_at` 設成現在加 `RerunDelay`（restock 5 分鐘、評分 0）、`attempts` 保留），所以不需要 River 唯一鍵、標記或 job id 綁定（先前的每 SKU job 加 `restock_pending` 標記方案已移除）。切成 ACTIVE 對每個沒刪除的 SKU 都排、不讀庫存，避免與另一個 SKU 的 0 到正庫存並行時雙方互相看不到而漏通知。商品與 SKU 刪除的清訂閱不再用佇列表：刪除的 transaction 內插一個依 `sku_id` 唯一的 River job（`catalog.restock_purge_sku`），見下方待補缺口表。不以店家恢復曝光觸發（Will 2026-11-27）。
+
+## 待補的缺口
+
+| 缺口 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
+|---|---|---|---|---|
+| 補貨佇列的認領、租約、退避與 `failed_at` 政策各模組各寫一份（restock 與 review 的評分佇列重複） | 同表輪詢的 polling publisher：同 transaction 寫列、併發 worker 不重複處理、crash 後租約過了接手、失敗退避、處理中的新請求不遺失 | 需求成立；三份手寫副本不成立：兩份政策已分歧（restock 無 claim token、完成與失敗不同 transaction），租約短於處理時間時另一個 worker 會刪掉別人處理中的列 | 單一個擁有政策的小套件，各表的 SQL 留在擁有模組（transactional outbox 的 polling publisher，如 Debezium outbox、River 之前的自建佇列） | B4-7b（Will 2026-12-14）：`internal/platform/workqueue` 擁有迴圈（排空到沒有列；嘗試次數模型對齊 River v0.44 的 job executor 與 CHANGELOG：處理前先在自己的 statement 以 claim token 為條件提交 `attempts + 1`，所以當機或卡住的項目由租約過期重新認領，已累計的一次就是重試上限；每項在 `context.WithTimeout(父 ctx, ItemTimeout)` 內執行，逾時與 handler 錯誤一樣記失敗、退避、`attempts` 達 5 設 `failed_at`；關機（只看父 ctx 的 `Err()`，不比對錯誤內容）在 Begin、handler 或 Commit 任一階段發生，該項放掉：`attempts` 還原成處理前的值、立刻到期、清 claim token；每項開始前剩餘時間不足 `ItemTimeout` 加停手餘裕就停止並把沒開始的列放掉，所以 run job 期限不會砍斷處理中的項目）、認領批次、租約（建構時檢查比最長執行時間長、`ItemTimeout` 比租約短）、退避與次數、`failed_at`、處理中到新請求後的重排（`due_at` 現在加各佇列的 `RerunDelay`、`attempts` 還原成處理前的值）、處理與完成同 transaction（`Tx` 有給才用）、失敗另開 transaction 用 `context.WithoutCancel`；`restock_queue` 對齊評分佇列改用 `seq` 與 claim token（migration `restock_queue_seq_token`），因通知 port 必須在 transaction 外（`FanOut` 在 transaction 內回 FailedPrecondition），restock 不給 `Tx`，完成是處理後的單句 SQL（通知一次性訂閱，重處理安全）。各佇列的週期 run job 以 `jobs.UniqueByArgs(1)` 在未完成時唯一（排除 completed，完成後下一個週期可再排；`TestRestockRunJobIsUniqueWhileUnfinished`、`TestRatingRunJobIsUniqueWhileUnfinished`）。守門：`workqueue_test.go`、`TestRestockRearmDueNowKeepsTheAttemptsOfTheRow`、`TestRestockTransitionWhileTheRowIsClaimedIsNotLost`、`TestRestockStartCountsTheAttemptBeforeNotifyAndACrashedRowIsReclaimedWithIt`、`TestRestockShutdownReleasesTheRowWithItsAttemptsRestoredAndDueNow`；mutation `mutation/b4-7b.json` |
+| 清訂閱用另一張同形佇列表 `restock_purge_queue` | 商品或 SKU 刪除後，該 SKU 的補貨訂閱最後要清掉；不能在刪除的 transaction 內呼叫 buyer（鎖序與規則 5） | 需求成立；專用佇列表不成立：沒有合併或處理中請求要保留的語意（刪除不可逆，重複請求等價），一張表加一套認領只為這件事 | 同 transaction 排一個依參數唯一的 job（Outbox 加 River 的 `InsertTx`、`UniqueOpts.ByArgs`） | B4-7b：刪除的 transaction 內 `Jobs.Enqueue` 插 `catalog.restock_purge_sku`（`jobs.UniqueByArgs(10)`，依 `sku_id`），worker 呼叫 `PurgeSKUSubscriptions`；`UniqueOpts.ByState` 含 running，重複請求被丟棄可接受，因為刪除不可逆、新訂閱被下一列的守衛擋下；表以 migration 刪除。守門：`TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction`（真的 River client） |
+| 買家補貨訂閱與 SKU 刪除的競態：訂閱先在 httpapi 無鎖讀 catalog，再另開 transaction 寫 buyer，期間 SKU 被刪且已清訂閱就留下孤兒訂閱（Step 0 發現，舊佇列表也有） | 刪除之後不能再有該 SKU 的訂閱 | 不成立（修補前）；修補後成立 | 在寫入的 transaction 內對被引用的列取共享鎖並確認存在（`FOR SHARE`），擁有者刪除時的 UPDATE 與它互斥 | B4-7b：`catalog.LockSKUForSubscription` 在呼叫方 transaction 內 `FOR SHARE` 鎖 SKU 列並確認未刪、屬於該商品；`internal/app` 的 `catalogSKUGuard` 接給 buyer 的 `SKUs` port（buyer 不 import catalog），buyer 訂閱的順序是鎖買家列、守衛、寫入（`platform/lockorder` 的 buyer 在 catalog 之前）。httpapi 的無鎖預檢保留，因為只有它帶 `RESTOCK_SKU_IN_STOCK`、`RESTOCK_PRODUCT_DISCONTINUED` 的原因碼；守衛只負責不留孤兒。守門：`TestSubscribeHoldingTheSKULockBlocksTheDeleteAndThePurgeThenRemovesTheSubscription`、`TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription` |
+| 店家退場（`seller.StoreRetired`）時清理該店商品與商品圖片 | 退場店家的商品與目前引用圖片要標記刪除；evidence snapshots 與 SECURE 複本受 preservation 保護（D45） | 已補（B4-6a） | 事件 transaction 內排工作（transactional outbox），worker 分批處理（social 退場清理同形） | `OnStoreRetired` 在事件 transaction 內排 `catalog.purge_retired_store`（依店家唯一），worker 每批 200 筆鎖商品、軟刪商品與 SKU、清補貨訂閱、對引用圖片 `MarkDeleted`，重跑收斂；不碰 evidence snapshots 與 SECURE 複本。守門：`TestRetiredStoreProductsSoftDeletedAndTheirImagesMarkedDeleted`、`TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers` |
+| 五個擁有快照的模組（buyer、review、im、catalog、social）各抄一份 evidence 清理（認領、略過有 hold 的、`MarkDeleted`、刪列、24 小時 River 週期 job）與 hold 包裝，與 catalog、social 的 `UnheldGrace` | 快照表、claim SQL 與內容型別各模組自己擁有（D37、D39、D43、D45）；清理政策只有一份 | 資料與 SQL 成立；五份抄寫不成立：政策已經漂移（`UnheldGrace` 只在兩份、review 的 `MarkDeleted` 沒去重）；grace 本身不成立：它掩蓋重刊篩選的凍結與開待審分屬兩個交易 | 擁有者各自存資料，政策放共用函式庫（Vault、Purview 的保全是中央登記、內容留在來源系統） | B4-7e：`internal/platform/evidence`（`Retention.Sweep`／`SweepInTx`、`Holds`、River 週期 job 與 worker helper、`ImageUnavailableError[M]`）；模組只留 claim 與刪列的 SQL、SECURE 複本 ID 抽取與內容型別。刪 `UnheldGrace`：重刊篩選把凍結與 `AssessRepostInTx` 放同一個交易，`AssessActionNone` 以哨兵錯誤整筆回滾，開待審時 `MatchReviewOpened` 訂閱者在同一交易掛 `MATCH_REVIEW` hold。守門：`TestSweepKeepsHeldSnapshotsAndDeletesTheRest`、`TestScreenThatOpensNoReviewLeavesNoSnapshot`（catalog）、`TestScreenThatOpensNoReviewLeavesNoSnapshotAndNoSecureCopy`（social）、`mutation/b4-7e.json` |
+| 集合（`collection`）的版本欄是整數 `Version`，與商品的 etag 機制並列 | 後台並發修改偵測 | 成立；兩套寫法不成立：ADR optimistic-concurrency-etag D1 涵蓋所有 client 讀取後修改的資源 | 資源帶 etag，由版本欄產生（AIP-154） | B4-7f：不改程式。`version` 只是 DB 欄（ADR D4）；對外 `Collection.etag` 與 Update、Delete 的必填 `etag` 已與商品同一做法（`catalog.Etag(c.Version)`、`rpc.RequiredVersionField`）。守門：`httpapi/catalog/collections_test.go` |
+| 篩選服務建構後才用 `Bind` 補兩個依賴、每次執行用 `Ready()` 檢查六個 | 篩選 worker 需要商品讀取與凍結函式；商品服務需要排 job 的函式 | 需求成立；後補不成立：失敗要到 job 執行才出現 | 建構子注入，缺依賴在啟動失敗 | B4-7f：循環是 screen→product→screen.Enqueue；拆成只含 jobs 的 `screen.Enqueuer`（先建、交給 product）與最後建構的 `screen.Service`（注入 Products、Freeze），`Bind`／`Ready` 刪除，`screen.New` 缺依賴即 panic。守門：`TestNewRequiresEveryScreenDependency`、`mutation/b4-7f.json` |
+| `catalog.screen_product` 每次寫入都排一個 job，沒有唯一性 | 同一份內容只需篩一次；執行中被編輯的內容要再篩 | 需求成立；River 的唯一性必含 running 狀態，只依商品 ID 會丟掉執行中的編輯 | 唯一鍵帶資源版本：同版本同內容去重，新版本另有 job | B4-7f：args 帶 `product_id` 與寫入當下的 `version`（與 etag 同一版本，轉 ACTIVE 與編輯都在同交易取 `out.Version`；結案後重篩取現行版本並另帶觸發者 `trigger`〔結案的待審 ID 或撤銷的措施 ID〕，因為篩選結果還取決於待審與下架狀態：同版本的 job 若在待審未結時執行並回 None，結案觸發的重篩不能被執行中的同版本 job 去重），`jobs.UniqueByArgs(0)`。舊版本的 job 看到較新內容就篩較新內容，之後同版本的 job 由回滾路徑無害地去重。守門：`TestScreenJobsAreUniqueByProductAndVersion`、`mutation/b4-7f.json` |
+| `Holds.PlaceLocked` 信任呼叫者已持有快照列鎖，三個模組 10 處呼叫 | 掛 hold 時快照列不能被同時清理刪掉 | 需求成立；約定不成立：鎖是否持有沒有檢查 | 唯一入口自己取鎖 | B4-7f：`PlaceLocked` 刪除，所有呼叫（共 16 處）改用 `Holds.Place`，它一律對模組的快照列 `FOR UPDATE`（同交易重複鎖同一列不改鎖序）。守門：`TestHoldsPlaceLocksAndRequiresTheSnapshot`、`mutation/b4-7f.json` |
+| 庫存調整與設定的代行稽核列沒有 SKU 與數量 | 後台稽核畫面要看出哪個規格、庫存從多少變多少 | 成立 | 稽核帶變更前後的值 | B4-7f：`ProductStockAdjusted`／`ProductStockSet` 帶 `StockChange{SkuID, QuantityBefore, QuantityAfter}`，delegation 寫進稽核列既有的 `changed_fields`（`sku_id`、`stock_quantity`），重送列沿用第一次的內容；後台 AuditLog 本來就回傳 `changed_fields`，不改 schema 與 proto。守門：`TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction`、`TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems` |
+
+## 通知事件的裁決
+
+Java product-service 對外發的事件只有 `ProductEventPublisher` 的五個（`backend/services/java/product-service/src/main/java/io/github/will413028/hawkr/product/mq/ProductEventPublisher.java`，取自刪除前一版 `605fdbea6^`）。逐一裁決；`events.csv` 的 product-service 列有同樣的去向。
+
+| Java 發的事件 | 來源（行） | 裁決 |
+|---|---|---|
+| `product.certification.verify.requested` | `:26` | 刪：範圍裁切（ADR `2026-10-27-general-ecommerce-scope-cut`），認證整套刪除（B4-6c） |
+| `product.certification.approved` | `:35` | 刪：同上，通知模板一併不帶 |
+| `product.certification.rejected` | `:40` | 刪：同上 |
+| `product.certification.revoked` | `:45` | 刪：同上 |
+| `product.restock` | `:86`、`:108` | 保留為 catalog 的補貨轉換：同 transaction 寫 `restock_queue`，worker 呼叫 buyer 的補貨 fan-out，發 `buyer.RestockTargeted`，notification 訂閱後發 `product_restocked`（D26、D28）。Java 只有賣家以外的路徑會通知，賣家補庫存不通知，新實作不分來源 |
+
+賣家店家狀態事件（`seller.deleted`、`seller.suspended`、`seller.unsuspended`）是 Java 消費的，不是它發的；catalog 改成讀取時查可見性（D7），不裁決為通知。
+
+## 延後到 B8 的殘留
+
+| 項目 | 現況 | 擁有者與移除條件 |
+|---|---|---|
+| `ShippingTemperature`（CodeMeta 與 `api/proto/product/product.proto` 的 `temperature`） | Java order-service 結帳仍讀（`ProductGrpcClient`、`BatchGetProductForCheckout`），catalog 不存溫層 | 擁有者 B8（ordering）；移除條件：Java order-service 刪除，屆時刪 CodeMeta 的 `ShippingTemperature`、`product.proto` 與 `services/java/shared/java-proto` 的 `temperature` 欄位 |

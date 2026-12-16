@@ -41,7 +41,6 @@ func TestStripSessionCredentials(t *testing.T) {
 	}
 }
 
-// 轉出的請求沒有 Bearer 與 session cookie，其他 cookie 還在，身分只來自單體解析的 header。
 func TestForwardedRequestCarriesNoSessionCredential(t *testing.T) {
 	t.Parallel()
 	gw := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

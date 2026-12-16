@@ -1,6 +1,6 @@
 # seller/internal/views
 
-商品瀏覽數的記錄與彙總。
+商品瀏覽數的記錄與彙總。規格：`backend/docs/modules/seller/operations.md`。
 
 ## 不變量
 

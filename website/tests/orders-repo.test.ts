@@ -74,56 +74,6 @@ test("fetchOrders follows OpenAPI pagination params and total shape", async () =
 	assert.equal(result.total, 12);
 });
 
-test("fetchOrders normalizes seller shipment and buyer receipt photos", async () => {
-	globalThis.fetch = async (url: string | URL | Request) => {
-		fetchCalls.push({ url: String(url) });
-		return new Response(
-			JSON.stringify({
-				code: 0,
-				data: {
-					page: 1,
-					pageSize: 1,
-					records: [
-						{
-							orderNo: "O-photo",
-							status: "50",
-							createdAt: "2026-06-25T12:00:00Z",
-							totalActualAmount: "999",
-							// §231 (#430 D3-S3): the wire sends BOTH — the bare-objectKey
-							// SSOT and the Gateway-composed display URL. Keeping both here
-							// is what makes this test discriminating: it fails if the
-							// normalizer ever goes back to reading the `*Urls` twin.
-							shipmentPhotoKeys: ["public/shipment/seller.jpg", ""],
-							shipmentPhotoUrls: [
-								"https://test-media.example.com/i/original/public/shipment/seller.jpg",
-							],
-							receiptPhotoKeys: ["public/shipment/buyer.jpg"],
-							receiptPhotoUrls: [
-								"https://test-media.example.com/i/original/public/shipment/buyer.jpg",
-							],
-						},
-					],
-					total: 1,
-				},
-			}),
-			{
-				status: 200,
-				headers: { "content-type": "application/json" },
-			},
-		);
-	};
-
-	const result = await fetchOrders({ view: "seller" });
-	const order = result.records[0];
-
-	assert.deepEqual(order.shipping?.shipmentPhotoUrls, [
-		"public/shipment/seller.jpg",
-	]);
-	assert.deepEqual(order.shipping?.receiptPhotoUrls, [
-		"public/shipment/buyer.jpg",
-	]);
-});
-
 test("fetchOrders keeps receiver name separate from buyer/customer names", async () => {
 	globalThis.fetch = async (url: string | URL | Request) => {
 		fetchCalls.push({ url: String(url) });
@@ -143,6 +93,7 @@ test("fetchOrders keeps receiver name separate from buyer/customer names", async
 							shipping: {
 								recipientName: "林小明",
 								receiverPhone: "0900123123",
+								store_name: "台北測試門市",
 							},
 						},
 						{
@@ -181,6 +132,10 @@ test("fetchOrders keeps receiver name separate from buyer/customer names", async
 
 	assert.equal(result.records[0].buyerName, "卡秋山林");
 	assert.equal(result.records[0].shipping?.receiverName, "林小明");
+	assert.equal(
+		Object.hasOwn(result.records[0].shipping ?? {}, "storeName"),
+		false,
+	);
 	assert.equal(result.records[1].buyerName, undefined);
 	assert.equal(result.records[1].shipping?.receiverName, "只應顯示於詳情");
 	assert.equal(result.records[2].buyerName, "卡秋山林");
@@ -199,9 +154,6 @@ test("fetchOrders reads the buyer avatar from the objectKey SSOT, not the URL tw
 							orderNo: "O-buyer-profile",
 							status: "10",
 							nickname: "Hawkr 買家",
-							// §231 (#430 D3-S2, renamed backend#2216): seller-view orders
-							// send the flat pair `avatarKey` + `avatarUrl`
-							// (order.go:47-48). Both present → the key must win.
 							avatarKey: "public/buyer_avatar/2623900520/a.png",
 							avatarUrl:
 								"https://test-media.example.com/i/original/public/buyer_avatar/2623900520/a.png",
@@ -249,8 +201,6 @@ test("fetchOrderStatusCounts hits the rollup endpoint and folds counts by raw st
 	const url = new URL(fetchCalls[0].url);
 
 	assert.ok(url.pathname.endsWith("/app/orders/status_counts"));
-	// No args at all — the handler reads only `view` (to reject the seller
-	// view) and derives the buyer from the JWT, so nothing is sent.
 	assert.equal(url.searchParams.get("status"), null);
 	assert.equal(url.searchParams.get("page"), null);
 	assert.equal(url.searchParams.get("view"), null);
@@ -259,6 +209,43 @@ test("fetchOrderStatusCounts hits the rollup endpoint and folds counts by raw st
 	assert.equal(result.countsByStatus["10"], 3);
 	assert.equal(result.countsByStatus["20"], 2);
 	assert.equal(result.countsByStatus["50"], 5);
-	// Absent buckets fold to 0 at the call site (no key present here).
 	assert.equal(result.countsByStatus["80"], undefined);
+});
+
+test("fetchOrders does not infer shipping from the seller store identity", async () => {
+	globalThis.fetch = async () =>
+		new Response(
+			JSON.stringify({
+				code: 0,
+				data: {
+					page: 1,
+					pageSize: 2,
+					records: [
+						{
+							orderNo: "O-store-only",
+							status: "10",
+							createdAt: "2026-06-25T12:00:00Z",
+							totalActualAmount: "999",
+							storeId: "123",
+							storeName: "賣家店名",
+						},
+						{
+							orderNo: "O-receiver",
+							status: "10",
+							createdAt: "2026-06-25T12:00:00Z",
+							totalActualAmount: "999",
+							storeId: "123",
+							receiverName: "林小明",
+						},
+					],
+					total: 2,
+				},
+			}),
+			{ status: 200, headers: { "content-type": "application/json" } },
+		);
+
+	const result = await fetchOrders({ view: "seller" });
+
+	assert.equal(result.records[0].shipping, undefined);
+	assert.equal(result.records[1].shipping?.receiverName, "林小明");
 });

@@ -36,27 +36,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * {@code order.refund.finalized} 真的落在<b>呼叫端既有的交易裡</b>（58 §6.3.2.3 硬性約束 1）。
- *
- * <p>為什麼要真 DB：Mockito 測得出「有沒有呼叫 {@code outboxMapper.insert}」，測不出
- * 「那一列會不會跟著 rollback 一起消失」。而這正是本約束的全部內容——直接 publish 或
- * {@code REQUIRES_NEW} 都會讓「交易 rollback 但事件已發出」變成可能，
- * 那在退款上等於一張<b>無法撤回</b>的折讓單。
- *
- * <p><b>兩支測試合起來才有鑑別力，缺一不可</b>：
- * <ul>
- *   <li>{@link #commitPath_persistsOutboxRow} —— 改成直接 publish（不寫 outbox）⇒ 轉紅</li>
- *   <li>{@link #rollbackPath_leavesNoOutboxRow} —— 把寫入移出交易（{@code REQUIRES_NEW}／
- *       另開連線／afterCommit 之外的任何逃逸）⇒ 轉紅</li>
- * </ul>
- * 只留前者，「把 outbox 換成 publish 之後再補一行 insert」照樣全綠。
- */
 @SpringBootTest(classes = OrderRefundFinalizedOutboxTxIT.MinimalConfig.class)
 @Testcontainers
 @Tag("integration")
 class OrderRefundFinalizedOutboxTxIT {
-
     private static final String ORDER_NO = "O9900000001";
     private static final long STORE_ID = 2685914682L;
     private static final long BUYER_ID = 2623900520L;
@@ -76,7 +59,6 @@ class OrderRefundFinalizedOutboxTxIT {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-        // application.yml 的 spring.flyway.* 指向本機真實 hawkr_order；不覆寫會跑到那裡去
         registry.add("spring.flyway.url", POSTGRES::getJdbcUrl);
         registry.add("spring.flyway.user", POSTGRES::getUsername);
         registry.add("spring.flyway.password", POSTGRES::getPassword);
@@ -98,7 +80,6 @@ class OrderRefundFinalizedOutboxTxIT {
     })
     @MapperScan("io.github.will413028.hawkr.order.repository")
     static class MinimalConfig {
-
         @Bean
         OrderRefundFinalizedOutboxWriter refundFinalizedOutboxWriter(
                 OrderRepository orderRepository,
@@ -123,10 +104,6 @@ class OrderRefundFinalizedOutboxTxIT {
         }
     }
 
-    /**
-     * 模擬「同一交易的後續步驟炸掉」：REQUIRED 傳播讓 handler 併入本交易，
-     * 這裡一拋例外，handler 寫下的每一列都必須消失。
-     */
     @Service
     static class FailingCaller {
         private final SellerCancelRefundTxHandler handler;
@@ -147,7 +124,6 @@ class OrderRefundFinalizedOutboxTxIT {
         try {
             TsidUtil.init(300, 0);
         } catch (IllegalStateException ignored) {
-            // 已初始化
         }
     }
 
@@ -181,7 +157,6 @@ class OrderRefundFinalizedOutboxTxIT {
                 "SELECT payload FROM order_outbox WHERE aggregate_id = ?", String.class, ORDER_NO))
                 .contains("\"refund_ref\":\"AS_CANCEL_CXL_IT_1\"")
                 .contains("\"refund_source\":\"SELLER_CANCEL\"");
-        // E3 同時補上了那筆從來沒被寫過的資金流水
         assertThat(financialLogCount()).isEqualTo(1);
     }
 

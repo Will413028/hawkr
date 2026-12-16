@@ -17,8 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
 )
 
-// rowFields 攤平 row struct（內嵌的 struct 展開）成「pgx 對應用的欄位名 → 型別」，規則同 pgx.RowToStructByName：有 db tag 用 tag，
-// 沒有就用欄位名去掉底線後不分大小寫比對。
 type rowField struct {
 	key string
 	typ reflect.Type
@@ -46,7 +44,6 @@ func rowFields(t reflect.Type) []rowField {
 
 func normalizeColumn(s string) string { return strings.ToLower(strings.ReplaceAll(s, "_", "")) }
 
-// scansInto：Postgres 欄位型別（OID）可以掃進 Go 型別（指標算它指向的型別；Describe 看不出欄位可不可以是 NULL，所以指標或非指標都接受）。
 func scansInto(oid uint32, t reflect.Type) bool {
 	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -56,6 +53,8 @@ func scansInto(oid uint32, t reflect.Type) bool {
 		return t.Kind() == reflect.String
 	case pgtype.Int2OID, pgtype.Int4OID, pgtype.Int8OID:
 		return slices.Contains([]reflect.Kind{reflect.Int16, reflect.Int32, reflect.Int64, reflect.Int}, t.Kind())
+	case pgtype.ByteaOID:
+		return t == reflect.TypeOf([]byte(nil))
 	case pgtype.BoolOID:
 		return t.Kind() == reflect.Bool
 	case pgtype.UUIDOID:
@@ -66,9 +65,6 @@ func scansInto(oid uint32, t reflect.Type) bool {
 	return false
 }
 
-// 結果的形狀（sqlc 在生成時給的保證，改成 go-jet 後由這個測試在 go test 時給）：每支登記的 query 對測試資料庫 Describe（只問 Postgres 這句
-// 回什麼欄位，不執行、不需要資料），欄位名稱與型別必須和 row struct 一一對應。pgx 的 RowToStructByName 在零列時不會檢查，
-// 所以這裡不靠執行。
 func TestRegisteredQueriesDescribeTheirRowStructs(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

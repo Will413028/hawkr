@@ -1,4 +1,3 @@
-// Package follow 提供追蹤關聯與粉絲統計。
 package follow
 
 import (
@@ -16,22 +15,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 	Now    func() time.Time
 }
 
-// Service 此子領域的 use case 容器。
 type Service struct {
 	deps Deps
 }
 
-// New 建立服務，外部依賴由組裝點提供。
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-// Add 新增追蹤，pending 不允許；重複追蹤不發布事件。
 func (service *Service) Add(ctx context.Context, buyerID, id int64) error {
 	if err := model.Positive(buyerID, id); err != nil {
 		return err
@@ -57,7 +52,6 @@ func (service *Service) Add(ctx context.Context, buyerID, id int64) error {
 	})
 }
 
-// List 以時間與店家 ID 分頁列出追蹤。
 func (service *Service) List(ctx context.Context, input model.ListInput) (model.Page, error) {
 	if input.After != nil {
 		if err := model.Positive(input.After.ID); err != nil {
@@ -92,7 +86,6 @@ func (service *Service) List(ctx context.Context, input model.ListInput) (model.
 	return model.PageOf(items, count), nil
 }
 
-// Remove 移除追蹤，重複操作沒有副作用。
 func (service *Service) Remove(ctx context.Context, buyerID, id int64) error {
 	if err := model.Positive(buyerID, id); err != nil {
 		return err
@@ -111,7 +104,6 @@ func (service *Service) Remove(ctx context.Context, buyerID, id int64) error {
 	})
 }
 
-// Check 查詢是否追蹤店家。
 func (service *Service) Check(ctx context.Context, buyerID, id int64) (bool, error) {
 	if err := model.Positive(buyerID, id); err != nil {
 		return false, err
@@ -119,7 +111,6 @@ func (service *Service) Check(ctx context.Context, buyerID, id int64) (bool, err
 	return store.New(service.deps.DB.Conn(ctx)).CheckFollow(ctx, store.CheckFollowParams{BuyerID: buyerID, StoreID: id})
 }
 
-// BatchCheck 批次查詢追蹤狀態，輸入最多 100 個 ID。
 func (service *Service) BatchCheck(ctx context.Context, buyerID int64, ids []int64) (map[int64]bool, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return nil, err
@@ -138,7 +129,6 @@ func (service *Service) BatchCheck(ctx context.Context, buyerID int64, ids []int
 	return result, nil
 }
 
-// Count 計算買家追蹤的店家數。
 func (service *Service) Count(ctx context.Context, buyerID int64) (int64, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return 0, err
@@ -146,7 +136,6 @@ func (service *Service) Count(ctx context.Context, buyerID int64) (int64, error)
 	return store.New(service.deps.DB.Conn(ctx)).FollowCount(ctx, buyerID)
 }
 
-// IDs 列出全部追蹤店家 ID。
 func (service *Service) IDs(ctx context.Context, buyerID int64) ([]int64, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return nil, err
@@ -158,7 +147,6 @@ func (service *Service) IDs(ctx context.Context, buyerID int64) ([]int64, error)
 	return result, nil
 }
 
-// Subscribers 以追蹤時間與 buyer_id 分頁列出粉絲。
 func (service *Service) Subscribers(ctx context.Context, input model.SubscribersInput) (model.Page, error) {
 	if input.After != nil {
 		if err := model.Positive(input.After.ID); err != nil {
@@ -193,26 +181,6 @@ func (service *Service) Subscribers(ctx context.Context, input model.Subscribers
 	return model.PageOf(result, count), nil
 }
 
-// SubscribersOffset 僅供 legacy social-service 的頁碼契約使用。
-func (service *Service) SubscribersOffset(ctx context.Context, storeID int64, offset, limit int32) ([]model.Item, error) {
-	if err := model.Positive(storeID); err != nil {
-		return nil, err
-	}
-	if offset < 0 || offset > 100000 || limit < 1 || limit > 100 {
-		return nil, apperr.InvalidInput("粉絲分頁超出範圍")
-	}
-	rows, err := store.New(service.deps.DB.Conn(ctx)).SubscribersOffset(ctx, store.SubscribersOffsetParams{StoreID: storeID, PageLimit: limit, PageOffset: offset})
-	if err != nil {
-		return nil, err
-	}
-	items := make([]model.Item, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, model.Item{ID: row.BuyerID, Time: row.CreatedAt})
-	}
-	return items, nil
-}
-
-// SubscriberCounts 批次回傳粉絲數，沒有粉絲的店家為零。
 func (service *Service) SubscriberCounts(ctx context.Context, ids []int64) (map[int64]int64, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
@@ -231,7 +199,6 @@ func (service *Service) SubscriberCounts(ctx context.Context, ids []int64) (map[
 	return result, err
 }
 
-// SubscriberStats 回傳粉絲總數與每個時間窗內的新增數，一句查詢。
 func (service *Service) SubscriberStats(ctx context.Context, storeID int64, windows []model.TimeWindow) (model.SubscriberStats, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.SubscriberStats{}, err
@@ -256,6 +223,23 @@ func (service *Service) SubscriberStats(ctx context.Context, storeID int64, wind
 	out := model.SubscriberStats{Total: rows[0].Total, New: make([]int64, len(rows))}
 	for i, row := range rows {
 		out.New[i] = row.NewCount
+	}
+	return out, nil
+}
+
+func (service *Service) ListLiveFollowerAccounts(ctx context.Context, storeID, afterBuyerID int64, limit int, followedBy time.Time) ([]model.AccountRef, error) {
+	if storeID <= 0 || afterBuyerID < 0 || limit < 1 || limit > model.MaxLiveAccountsPage || followedBy.IsZero() {
+		return nil, apperr.InvalidInput("追蹤者分頁參數不合法")
+	}
+	rows, err := store.New(service.deps.DB.Conn(ctx)).ListLiveFollowerAccounts(ctx, store.ListLiveFollowerAccountsParams{
+		StoreID: storeID, AfterBuyerID: afterBuyerID, FollowedBy: followedBy, PageSize: int32(limit), //nolint:gosec // 上面已限制在 1 到 1000
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.AccountRef, len(rows))
+	for i, r := range rows {
+		out[i] = model.AccountRef{BuyerID: r.BuyerID, AccountID: r.AccountID}
 	}
 	return out, nil
 }

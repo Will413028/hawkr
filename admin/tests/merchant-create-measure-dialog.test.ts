@@ -18,13 +18,6 @@ import {
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import { QueryClient } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
-import { measureInitialFromSuggestion } from "../src/app/admin/merchants/[id]/violation-measure";
-
-/**
- * 建立措施對話框（CreateMeasureDialog，違規依據的警告與停權）實際掛進 DOM 後的行為，用 router transport 回真的 protobuf 訊息：
- * 來源通報只列這家店、伺服器說可以當來源的（canCiteAsSource）；從通報詳情開啟時預先勾選；沒有第一則註記不送出；停權必填結束時間；
- * 送出的請求形狀；request_id 重送沿用、改內容換新、重開是新的。
- */
 
 const dom = new JSDOM("<!doctype html><body></body>", {
 	url: "http://localhost/",
@@ -91,10 +84,6 @@ type Violation = {
 
 const STORE_ID = "100";
 
-/**
- * 一筆通報。client 只看伺服器推導的 `canCiteAsSource`（能不能當認定的來源），不看結果；fixture 帶結果只是讓資料像真的，
- * 並且能造出「還沒有結果、但不能當來源」的通報（例如店家已關閉）來證明 client 不看結果。
- */
 function report(
 	id: string,
 	canCiteAsSource: boolean,
@@ -111,13 +100,12 @@ function report(
 	};
 }
 
-/** 還沒有結果，可以當來源。 */
 const NO_OUTCOME_ID = "0190a000-0000-7000-8000-000000000001";
-/** 已採取措施，可以當來源。 */
+
 const ACTION_TAKEN_ID = "0190a000-0000-7000-8000-000000000002";
-/** 未違規，不能當來源。 */
+
 const NO_VIOLATION_ID = "0190a000-0000-7000-8000-000000000003";
-/** 還沒有結果、但 canCiteAsSource = false（店家已關閉）：client 不看結果，所以也不列。 */
+
 const BLOCKED_ID = "0190a000-0000-7000-8000-000000000005";
 const FINDING_ID = "0190a000-0000-7000-8000-0000000000f1";
 
@@ -177,7 +165,6 @@ async function settle(m: { queryClient: QueryClient }) {
 		return (
 			queries.length > 0 &&
 			m.queryClient.isFetching() === 0 &&
-			// 停用的查詢（帳號還不知道時的 skipToken）會一直停在 pending，不算還沒完成。
 			queries.every(
 				(q) => q.state.status !== "pending" || q.state.fetchStatus === "idle",
 			)
@@ -195,7 +182,6 @@ async function settle(m: { queryClient: QueryClient }) {
 	});
 }
 
-/** 反覆讓 React 與查詢跑一輪，直到條件成立（最多 5 秒）。 */
 async function until(done: () => boolean, what: string) {
 	const deadline = Date.now() + 5000;
 	while (!done()) {
@@ -208,23 +194,21 @@ async function until(done: () => boolean, what: string) {
 
 interface Seen {
 	listReports: Array<{ storeId: string }>;
-	/** 每次 ListReports 帶的 page_token（第一頁是空字串）。 */
+
 	listReportTokens: string[];
 	listViolations: Array<{ accountId: string; status: number }>;
-	/** GetStore 被呼叫的次數。 */
+
 	getStore: number;
 }
 
-/** 一頁通報；nextPageToken 沒給就是最後一頁。 */
 interface ReportPage {
 	reports: ReturnType<typeof report>[];
 	nextPageToken?: string;
 }
 
 interface Scenario {
-	/** 每次 GetStore 的結果：ok 回店家、empty 回沒有店家、fail 回 unavailable、hang 一直不回應；用完之後都是 ok。 */
 	store?: Array<"ok" | "empty" | "fail" | "hang">;
-	/** 依 page_token 回傳的通報頁；沒給是預設的四筆通報、沒有下一頁。 */
+
 	reportPages?: Record<string, ReportPage>;
 }
 
@@ -322,7 +306,7 @@ function openDialog(
 		seen,
 		queryClient,
 		unmount,
-		/** settle 為 false 時不等查詢完成（有查詢一直不回應的情境）。 */
+
 		mount: async ({ settle: wait = true }: { settle?: boolean } = {}) => {
 			await React.act(async () => {
 				root.render(
@@ -533,73 +517,6 @@ test("停權：結束時間必填且晚於現在，請求是 suspension.basis.vi
 	await d.unmount();
 });
 
-test("從發票的停權建議開啟：種類、結束時間與理由已預填、類別沒有預填；預填的值可以改，送出的是改過的值", async () => {
-	const initial = measureInitialFromSuggestion(
-		{
-			suggestedSuspendDays: "14",
-			suggestedReason: "90 天內第 3 件發票違規，建議停權 14 天",
-		},
-		new Date(),
-	);
-	const d = openDialog(["ok"], { initial });
-	await d.mount();
-	assert.equal(
-		(byId("create-violation-measure-kind") as HTMLSelectElement).value,
-		"suspension",
-	);
-	assert.equal(
-		(byId("create-violation-measure-end-time") as HTMLInputElement).value,
-		initial.measure?.case === "suspension"
-			? initial.measure.endTime
-			: undefined,
-	);
-	assert.equal(
-		(byId("create-violation-measure-statement") as HTMLTextAreaElement).value,
-		initial.statement,
-	);
-	// 類別與嚴重度不預填：只補上其餘必填欄位仍送不出去。
-	assert.equal(
-		(byId("create-violation-measure-category") as HTMLSelectElement).value,
-		String(PolicyCategory.UNSPECIFIED),
-	);
-	await React.act(async () => {
-		setValue(
-			byId("create-violation-measure-severity"),
-			String(ViolationSeverity.HIGH),
-		);
-		setValue(byId("create-violation-measure-note"), "發票申訴判定違規");
-	});
-	await click("確認建立");
-	assert.equal(d.requests.length, 0, "沒選類別不得送出");
-	assert.match(bodyText(), /請選擇類別/u);
-	// 預填的每一欄都可以改，送出的是改過的值。
-	await React.act(async () => {
-		setValue(
-			byId("create-violation-measure-category"),
-			String(PolicyCategory.FRAUD),
-		);
-		setValue(byId("create-violation-measure-statement"), "改過的理由");
-		setValue(byId("create-violation-measure-end-time"), "2099-01-01T00:00");
-	});
-	await click("確認建立");
-	assert.equal(d.requests.length, 1);
-	const req = d.requests[0];
-	assert.equal(req?.statement, "改過的理由");
-	assert.equal(req?.measure?.case, "suspension");
-	assert.equal(
-		req?.measure?.value?.basis?.value?.finding?.category,
-		PolicyCategory.FRAUD,
-	);
-	const end = req?.measure?.value?.endTime;
-	assert.ok(end);
-	assert.equal(
-		timestampDate(end as Timestamp).getTime(),
-		Date.parse("2099-01-01T00:00:00+08:00"),
-		"結束時間是改過之後的台北時間",
-	);
-	await d.unmount();
-});
-
 test("沒有預填時沒有任何欄位被預填（常駐的「建立措施」）", async () => {
 	const d = openDialog(["ok"]);
 	await d.mount();
@@ -615,37 +532,6 @@ test("沒有預填時沒有任何欄位被預填（常駐的「建立措施」�
 		(byId("create-violation-measure-category") as HTMLSelectElement).value,
 		String(PolicyCategory.UNSPECIFIED),
 	);
-	await d.unmount();
-});
-
-test("預填的內容也是 request_id 的一部分：失敗後原樣重送沿用同一個 request_id，改過預填的理由換新的", async () => {
-	const initial = measureInitialFromSuggestion(
-		{ suggestedSuspendDays: "7", suggestedReason: "建議理由" },
-		new Date(),
-	);
-	const d = openDialog(["fail", "fail", "ok"], { initial });
-	await d.mount();
-	await React.act(async () => {
-		setValue(
-			byId("create-violation-measure-category"),
-			String(PolicyCategory.FRAUD),
-		);
-		setValue(
-			byId("create-violation-measure-severity"),
-			String(ViolationSeverity.LOW),
-		);
-		setValue(byId("create-violation-measure-note"), "註記");
-	});
-	await click("確認建立");
-	await click("確認建立");
-	assert.equal(d.requests.length, 2);
-	assert.equal(d.requests[1]?.requestId, d.requests[0]?.requestId);
-	await React.act(async () => {
-		setValue(byId("create-violation-measure-statement"), "建議理由，已修改");
-	});
-	await click("確認建立");
-	assert.equal(d.requests.length, 3);
-	assert.notEqual(d.requests[2]?.requestId, d.requests[0]?.requestId);
 	await d.unmount();
 });
 
@@ -801,7 +687,6 @@ test("來源通報與引用的認定換勾選順序（取消再勾回）是同�
 	await toggle(FINDING_ID);
 	await click("確認建立");
 	assert.equal(d.requests.length, 1);
-	// 取消勾選再勾回：集合不變，勾選順序變成 PENDING、VERIFIED。
 	await toggle(ACTION_TAKEN_ID);
 	await toggle(ACTION_TAKEN_ID);
 	await click("確認建立");

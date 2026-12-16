@@ -10,7 +10,9 @@ function source(relativePath: string) {
 test("seller landing adds Scroll World before the untouched original story", () => {
 	const landing = source("features/seller/landing/SellerLandingPage.tsx");
 	const openingIndex = landing.indexOf("<SellerRecruitmentScrollWorld");
-	const mainIndex = landing.indexOf("<main");
+	const mainIndex = landing.search(
+		/<div\s+key="seller-landing"\s+className=\{`seller-onboarding hkh-page/,
+	);
 	const originalHeroIndex = landing.indexOf(
 		'className="seller-hero seller-snap-section"',
 	);
@@ -18,11 +20,11 @@ test("seller landing adds Scroll World before the untouched original story", () 
 	assert.ok(openingIndex > -1, "Scroll World should be rendered");
 	assert.ok(
 		openingIndex < mainIndex,
-		"Scroll World should sit before the old main",
+		"Scroll World should sit before the old page root",
 	);
 	assert.ok(
 		mainIndex < originalHeroIndex,
-		"the original seller hero should remain inside its existing main",
+		"the original seller hero should remain inside its existing page root",
 	);
 	assert.match(
 		landing,
@@ -182,10 +184,6 @@ test("seller process shows web screen placeholders in a mobile snap row", () => 
 	assert.match(landing, /<AppImage/);
 	assert.match(landing, /width=\{1040\}/);
 	assert.match(landing, /height=\{650\}/);
-	// Eager, not lazy: the long-page stability E2E gate requires every image on
-	// this landing page to materialise before scroll (see SellerShowcaseImageWarmer
-	// + eager carousel slides). A lazy process image fetched only on scroll, which
-	// the gate rejects as an unscheduled request.
 	assert.match(landing, /loading="eager"/);
 	assert.match(landing, /商家名稱、所在地、寄件地址與商店介紹/);
 	assert.doesNotMatch(landing, /基本資料、商品類型與產地/);
@@ -195,7 +193,7 @@ test("seller process shows web screen placeholders in a mobile snap row", () => 
 	assert.match(styles, /\.process-steps::-webkit-scrollbar/);
 });
 
-test("seller feature overview is a transparent nine-category icon directory", () => {
+test("seller feature overview is a transparent eight-category icon directory", () => {
 	const landing = source("features/seller/landing/SellerLandingPage.tsx");
 	const overview = source(
 		"features/seller/landing/components/SellerFeatureOverview.tsx",
@@ -215,14 +213,13 @@ test("seller feature overview is a transparent nine-category icon directory", ()
 			"商品管理",
 			"庫存管理",
 			"訂單管理",
-			"出貨與售後",
 			"顧客經營",
 			"內容與優惠",
 			"訊息與通知",
 			"營運管理",
 		],
 	);
-	assert.equal(SELLER_FEATURE_OVERVIEW.length, 9);
+	assert.equal(SELLER_FEATURE_OVERVIEW.length, 8);
 	assert.deepEqual(
 		SELLER_FEATURE_OVERVIEW.map((group) => group.icon),
 		[
@@ -230,7 +227,6 @@ test("seller feature overview is a transparent nine-category icon directory", ()
 			"products",
 			"inventory",
 			"orders",
-			"fulfillment",
 			"customers",
 			"content",
 			"messages",
@@ -239,7 +235,7 @@ test("seller feature overview is a transparent nine-category icon directory", ()
 	);
 	assert.equal(
 		new Set(SELLER_FEATURE_OVERVIEW.map((group) => group.id)).size,
-		9,
+		8,
 		"every chapter target should have a unique id",
 	);
 
@@ -260,11 +256,10 @@ test("seller feature overview is a transparent nine-category icon directory", ()
 	).join("\n");
 	for (const transparentLimit of [
 		"市集內店面，不是獨立網站",
-		"服務商開通",
 		"只供補貨判斷參考",
 		"已結束",
 		"站內訊息",
-		"PayUni",
+		"金流商",
 		"不提供提款操作",
 	]) {
 		assert.match(publicCopy, new RegExp(transparentLimit));

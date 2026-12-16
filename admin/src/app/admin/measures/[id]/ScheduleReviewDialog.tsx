@@ -13,11 +13,10 @@ import { type ScheduleForm, validateSchedule } from "../measure-actions";
 
 interface ScheduleReviewDialogProps {
 	onClose: () => void;
-	/** 送出延後；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
+
 	onConfirm: (form: ScheduleForm) => Promise<void>;
 }
 
-/** 延後複審：新的複審期限（現在之後、30 天內）與為什麼延後（內部註記，必填）。 */
 export default function ScheduleReviewDialog({
 	onClose,
 	onConfirm,

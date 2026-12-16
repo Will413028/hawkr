@@ -14,7 +14,7 @@ import {
 	LogoutRevokeFailedError,
 	SESSION_UNAVAILABLE,
 } from "../api/auth";
-import { AUTH_EXPIRED_EVENT } from "../api/client";
+import { ACCOUNT_SUSPENDED_EVENT, AUTH_EXPIRED_EVENT } from "../api/client";
 import {
 	canUsePerspective,
 	effectiveActiveRole,
@@ -62,24 +62,13 @@ type AuthIdentityState =
 	| { status: "signedIn"; identity: Identity }
 	| { status: Exclude<AuthStatus, "signedIn">; identity: null };
 
-/**
- * `status` 是 `unknown`（伺服器的答案還沒到：靜態外殼與第一次 client render 都是它）、
- * `guest | signedIn | unavailable`。`unavailable` 是單體暫時答不出來（B-199）：不是登出，
- * `identity` 為 null 但不能當成訪客。沒有「是否登入」的布林：`unknown` 與 `guest` 都會讓它是 false，
- * 把還沒回答當成訪客；要分支就明寫 `status`。
- */
 type AuthContextValue = AuthIdentityState & {
-	/** 帳號有 ROLE_SELLER。每個登入的帳號都是買家，所以沒有 hasBuyer：看 `status === "signedIn"`。 */
 	hasSeller: boolean;
 	activeRole: RoleSlot | null;
-	/** `confirmed`：剛由伺服器確認的身分（開店完成後的 GetSession），用它判斷能不能切，不看載入頁面時的身分。 */
+
 	switchRole: (next: RoleSlot, confirmed?: Identity) => boolean;
 	startSellerOnboarding: (redirect?: string) => void;
-	/**
-	 * 撤銷 session、清本機私有資料，再整頁導向 `to`（預設首頁；`replace` 不留歷史）。身分改變的事件都以
-	 * 換文件收尾，所以進行中的舊答案不會讓舊身分回來。同時的呼叫合併成一次；撤銷失敗時 reject（已跳 toast），
-	 * 什麼都不改，可以再呼叫。
-	 */
+
 	signOut: (to?: string, replace?: boolean) => Promise<void>;
 };
 
@@ -96,16 +85,6 @@ function resolveActiveRole(identity: Identity | null): RoleSlot | null {
 	return active;
 }
 
-/**
- * 登入狀態的唯一來源是伺服器：根 layout 不 await `verifySession()`，把 promise 交給這裡。
- * Provider 不 suspend：promise 在 effect 內接收，結果出來前 `status` 是 `unknown`，所以 `{children}`
- * 留在靜態外殼內，server HTML 與第一次 client render 一致（都是 `unknown`）。
- * 憑證是 HttpOnly cookie，JS 讀不到，所以 client 不再自己問單體；顯示用的暱稱與頭像也在同一個答案裡。
- * client 不持有自己的身分：改變身分的事件（登出、401、結束 session、完成開店）都整頁導向新文件，
- * 新文件的一次 server render 讀事件之後的 cookie；舊文件卸載會中止進行中的請求。
- * 其餘 `router.refresh()` 的答案由最新的 promise 取代舊答案（同帳號或訪客變登入）。
- * 暫時不可用的答案不取代已有的答案。
- */
 export function AuthProvider({
 	session,
 	children,
@@ -124,9 +103,11 @@ export function AuthProvider({
 		null,
 	);
 	const leaving = React.useRef(false);
+	const suspensionRefreshPending = React.useRef(false);
 	React.useEffect(() => {
 		let live = true;
 		const adopt = (next: SessionState) => {
+			suspensionRefreshPending.current = false;
 			if (!live || leaving.current) return;
 			setServerSession((current) =>
 				next.status === "unavailable" && current ? current : next,
@@ -141,7 +122,6 @@ export function AuthProvider({
 		serverSession?.status === "signedIn" ? serverSession.identity : null;
 	const latestIdentity = React.useRef(identity);
 	latestIdentity.current = identity;
-	// 工作區：只有 localStorage 知道賣家上次停在哪個工作區，effect 之後才讀它；之前用伺服器答案的預設值。
 	const [storedActive, setActive] = React.useState<RoleSlot | null>(null);
 	const active = identity
 		? (storedActive ?? effectiveActiveRole(identity, null))
@@ -172,9 +152,7 @@ export function AuthProvider({
 
 	const leaveDocument = React.useCallback(
 		async (to: string | null, replace: boolean, onCancelled?: () => void) => {
-			// 換文件前的空檔：舊答案不能再改這個文件的身分。
 			leaving.current = true;
-			// beforeunload 的提示被使用者取消時文件留下來，要讓這個文件繼續接收伺服器的答案。
 			const onBeforeUnload = (event: BeforeUnloadEvent) => {
 				if (!event.defaultPrevented) return;
 				setTimeout(() => {
@@ -185,9 +163,7 @@ export function AuthProvider({
 			window.addEventListener("beforeunload", onBeforeUnload, { once: true });
 			try {
 				await teardownPrivateCache();
-			} catch {
-				// 清不掉也要換文件：留著舊文件才是風險。
-			}
+			} catch {}
 			if (to === null) window.location.reload();
 			else commitDocumentNavigation(to, replace);
 		},
@@ -270,8 +246,6 @@ export function AuthProvider({
 						tags: { trigger_path: templatePath(detail?.path) },
 					});
 				}
-				// 單體說 unauthenticated：session 已經不在（過期、撤銷、帳號停權或刪除）。文件上沒有身分可清
-				// （根層不是 signedIn，也沒有掛著由伺服器確認身分的受保護區）就不換文件，否則只會循環。
 				if (statusRef.current !== "signedIn" && mountedZones.current === 0) {
 					return;
 				}
@@ -287,6 +261,18 @@ export function AuthProvider({
 		return () => window.removeEventListener(AUTH_EXPIRED_EVENT, listener);
 	}, [leaveDocument]);
 
+	React.useEffect(() => {
+		const listener = () => {
+			if (statusRef.current !== "signedIn") return;
+			if (latestIdentity.current?.suspension) return;
+			if (suspensionRefreshPending.current) return;
+			suspensionRefreshPending.current = true;
+			refreshFromServer();
+		};
+		window.addEventListener(ACCOUNT_SUSPENDED_EVENT, listener);
+		return () => window.removeEventListener(ACCOUNT_SUSPENDED_EVENT, listener);
+	}, [refreshFromServer]);
+
 	const peerView = React.useRef({ status, accountId: identity?.accountId });
 	peerView.current = { status, accountId: identity?.accountId };
 	const channelRef = React.useRef<SessionChannel | null>(null);
@@ -295,7 +281,6 @@ export function AuthProvider({
 		const channel = openSessionChannel((announcement) => {
 			const action = peerAction(announcement, peerView.current);
 			if (action === "refresh") refreshFromServer();
-			// 這個分頁已登入而別的分頁換了帳號或登出：整頁重載，不讓舊身分留在畫面上。
 			if (action === "reload") void leaveDocument(null, true);
 		});
 		channelRef.current = channel;
@@ -325,7 +310,6 @@ export function AuthProvider({
 		return () => window.removeEventListener("storage", onStorage);
 	}, [identity]);
 
-	// 從 bfcache 還原的已登入頁面沒有重新問伺服器，可能還帶著登出前的身分；訪客頁沒有身分要清，留給 bfcache。
 	React.useEffect(() => {
 		const onPageShow = (event: PageTransitionEvent) => {
 			if (event.persisted && statusRef.current === "signedIn") {
@@ -366,7 +350,6 @@ export function AuthProvider({
 			const run = apiLogout().then(
 				() =>
 					leaveDocument(to, replace, () => {
-						// 工作階段已撤銷、文件被留下：放行下一次登出，並請伺服器重答（訪客）。
 						signingOut.current = undefined;
 						refreshFromServer();
 					}),

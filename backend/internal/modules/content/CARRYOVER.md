@@ -1,6 +1,6 @@
 # content 模組的沿用盤點
 
-從 content-service 沿用的每個機制重新判斷的結論（遷移計畫「模組完成的定義」），以及與 content-service 的差異。模組現行的職責、資料與不變量在同目錄的 `AGENTS.md`，行為規格在 `docs/modules/content.md`。
+從 content-service 沿用的每個機制重新判斷的結論（遷移計畫「模組完成的定義」），以及與 content-service 的差異。模組現行的職責、資料與不變量在同目錄的 `AGENTS.md`，行為規格在 `backend/docs/modules/content.md`。
 
 ## 沿用盤點
 
@@ -10,17 +10,17 @@ content-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 |---|---|---|---|---|
 | 主鍵用 TSID（`go-pkg/tsid`）與 `BIGSERIAL` | 多個資料庫各自發號，靠 node 編號避免撞號 | 不成立：單一資料庫、多個 process 寫入，也沒有 node 編號 | UUIDv7（RFC 9562） | 改 UUIDv7（ADR `2026-09-25-row-identity-by-data-kind.md`） |
 | 沿用圖片時 client 送 key，只檢查格式（`go-pkg/mediaurl.ValidateObjectKey`） | 契約裡有 key，client 送來的 key 只可能格式錯 | 不成立：對外契約沒有 key（ADR `2026-09-25-api-image-uri-template.md` D1），格式對的 key 也可能屬於別筆資料 | 更新只表達「換新或不換」，不在 mask 裡的欄位不變（AIP-134） | 寫入只帶新圖的 staged token，空字串表示沿用；沿用的 key 由模組取自自己讀到的現有資料 |
-| 圖片的順序契約：先轉正並登記引用、再寫業務列、之後釋放舊引用（`go-pkg/media`） | media 在另一個服務，不能和業務列同一個 transaction | 登記與釋放引用的先後要由擁有業務列的一方序列化；「先登記、後釋放」加 keep 快照在並發下會刪掉剛登記的引用 | 引用與業務列同一個 transaction（Active Storage）；引用在別的系統時，以單一寫入者序列化並只精確移除被取代的資產 | `Finalize` 在 transaction 外、不建立引用；業務列存 asset ID，新增、換圖、刪除在 transaction 內記退場並排入 `content.media_sync`，job 是唯一的寫入者（`docs/adr/2026-10-03-media-references-owner-side.md`）；B1 後引用與業務列同一個 transaction，job 與退場表消失 |
-| 釋放舊引用在 commit 之後同步呼叫、失敗只記 log | 釋放要在業務列寫入之後 | 不成立：同步呼叫失敗就永遠漏放；原本否決 job 的理由（job 延遲拉長競態窗口）在單一寫入者之下不存在 | 在寫入的 transaction 內排入帶重試、以目前狀態收斂的 job | 改為同步 job（上一列）：寫入者不 Link、不 Unlink，延遲只影響「新圖多久被登記」，受 7 天寬限約束，不影響已登記引用的安全 |
+| 圖片的順序契約：先轉正並登記引用、再寫業務列、之後釋放舊引用（`go-pkg/media`） | media 在另一個服務，不能和業務列同一個 transaction | 登記與釋放引用的先後要由擁有業務列的一方序列化；「先登記、後釋放」加 keep 快照在並發下會刪掉剛登記的引用 | 引用與業務列同一個 transaction（Active Storage）；引用在別的系統時，以單一寫入者序列化並只精確移除被取代的資產 | B1-5b 刪除 `internal/mediaref`、`content.media_sync`／`media_sweep`、`media_ref_sync`、`retired_assets`：新增、換圖在 banner 寫入的 transaction 內 `Confirm`，換圖與刪除時被換掉或終態的資產 `MarkDeleted`（`internal/images`、`internal/banner`），資產 ID 欄位是 UUID |
+| 釋放舊引用在 commit 之後同步呼叫、失敗只記 log | 釋放要在業務列寫入之後 | 不成立：同步呼叫失敗就永遠漏放；原本否決 job 的理由（job 延遲拉長競態窗口）在單一寫入者之下不存在 | 在寫入的 transaction 內排入帶重試、以目前狀態收斂的 job | 不再有引用與釋放：`MarkDeleted` 與業務列同一個 transaction，實體刪除由 media 的 job 做 |
 | banner 只換一張圖時不釋放舊引用 | 保留名單只認 asset ID，業務列只存 object key | 不成立：業務列存 asset ID 之後，被換掉的那一張可以精確退場 | 精確解除被取代的資產 | 兩張圖各自比對：被換掉的記成退場、沿用的不動（`TestUpdateBannerRetiresExactlyTheReplacedImages`） |
-| 逐位置比對決定哪張圖退場（舊的 `ReleaseReferences` 以 keep 名單，等同逐位置語意） | banner 兩張圖用同一個 ref | 不成立：預覽與彈窗可以是同一個資產，換掉其中一張時舊資產仍被另一張指著，退場它會讓同步失敗 | 以集合表示 ref 的資產：退場 = 寫入前的集合減寫入後的集合 | `images.Retired(old, after)` 取集合差並去重，刪除用同一個函式（`TestSharedAssetAcrossBannerColumnsIsNotRetiredWhileStillPointedAt`、`TestRetiredIsASetDifferenceAcrossAllSlotsOfTheRef`） |
+| 逐位置比對決定哪張圖退場（舊的 `ReleaseReferences` 以 keep 名單，等同逐位置語意） | banner 兩張圖用同一個 ref | 不成立：預覽與彈窗可以是同一個資產，換掉其中一張時舊資產仍被另一張指著，退場它會讓同步失敗 | 以集合表示 ref 的資產：退場 = 寫入前的集合減寫入後的集合 | `media.RetiredAssets(old, after)`（media 公開的共用 helper，seller、buyer 同用）取集合差並去重，刪除用同一個函式（`TestSharedAssetAcrossBannerColumnsIsNotRetiredWhileStillPointedAt`、`TestRetiredAssetsAcrossAllSlotsOfTheRef`、`TestRetiredAssetsIsADeduplicatedSetDifference`） |
 | asset ID 欄位允許 NULL（相容舊列、不 backfill） | 上線前的開發資料沒有 asset ID | 不成立：系統從未上線，沒有相容性約束（根 AGENTS.md） | 欄位依不變式宣告：與 key 成對、`NOT NULL`（buyer 的 `buyers_avatar_asset_check` 是先例） | `preview_image_asset_id`、`popup_image_asset_id` 都是 `NOT NULL`，不 backfill，本機舊列的開發資料庫重灌（`TestImageKeysAndAssetIDsArePaired`） |
 | 點擊行為存成 JSONB（`banners.action`），完整性只在 Go 端檢查 | admin 經 gateway 送來整段 JSON 字串，原樣存下 | 不成立：契約是 proto 的 `oneof`，四種變體固定 | 固定的變體用欄位加 CHECK，不變量由 DB 保證（PostgreSQL 設計規範 §六：JSONB 要說明為何不用欄位） | 改成 `action_type`、`action_target` 加 `banners_action_check`（migration `banner_action_columns`） |
 | 點擊行為的 url 只檢查非空 | 後台填的網址一定合法 | 不成立：url 只能是 http、https，不檢查等於讓後台對 App 觸發任意 scheme；同模組的商店網址已在寫入端限制 scheme | 寫入端限制 scheme | 模組只收 http、https（`BannerAction.validate`），DB 的 CHECK 是第二道 |
-| 點擊行為的商品、貼文 ID 只檢查非空，不確認存在 | 擁有者模組能被查詢 | 不成立：catalog、social 還是舊服務，ID 格式也會隨它們搬進單體從 TSID 改成 UUID | 經擁有者模組的公開 API 確認存在（ADR D2） | 現在只檢查非空；catalog、social 搬進單體時，依賴表加上它們並以公開 API 確認存在 |
+| 點擊行為的商品、貼文 ID 只檢查非空，不確認存在 | 擁有者模組能被查詢 | 貼文：不成立，social 已在單體（ID 是 UUID，不再是 TSID）。商品：成立到 catalog 搬進單體 | 經擁有者模組的公開 API 確認（ADR D2）；貼文要「公開可讀」而不只是存在（A7-D28 第 7 點） | 貼文：建立與換掉目標時經 `social.PubliclyReadablePosts` 確認，非 UUID 或不可讀回 InvalidInput（`TestCreateBannerRejectsAPostTargetThatIsNotPubliclyReadable`）；前台 `ListLiveBanners` 一次批次查詢，隱藏目標已不公開可讀的 banner（A7-D23 O5，`TestPublicReadHidesBannersWhosePostIsNoLongerReadable`）。商品：現在只檢查非空，catalog 搬進單體時依賴表加上它並以公開 API 確認 |
 | 商店網址 `store_url` 可為 NULL，NULL 表示沒有設定 | 需要區分 NULL 與空字串 | 不成立：沒有地方區分，proto 也以空字串表示沒有設定 | 「沒有設定」只有一種表示法 | 改 `NOT NULL DEFAULT ''`（同一個 migration） |
 | 站點文案 `site_contents` 的後台 CRUD | 前台有地方讀 | 不成立：website 的 `lib/site-content` 已退役並被 `check-architecture.ts` 禁止 import，App 沒讀，gateway 也沒有公開的 endpoint。唯一的讀取方是 gateway 的退貨文案 SSE（key `return-policy`，沒有值時退回 ai-service 的固定文案 `ReturnPolicyFacts`），盤點時漏列；後台頁刪除後已經寫不進值 | 同上 | 拿掉（Will 2026-09-25，同一個 migration）；admin 的文案頁在試點步驟 6 刪除，退貨文案 SSE 在刪除 content-service 時改成一律由 ai-service 回固定文案。真的需要以 key 管理文案時，連讀取端一起設計 |
-| 並發修改：最後寫入者獲勝（舊設計書 50 §7.4 與 content-service 時期的 App 版本門檻設計，不加樂觀鎖） | 修改頻率低，而且衝突無害 | 不成立：頻率低只讓衝突少見；整筆覆寫會靜默蓋掉別人的修改，換圖時還會讓 GC 刪掉正在顯示的圖 | 資源帶 etag，修改時比對（Google AIP-154、RFC 9110 的 `If-Match`） | 改成 etag（ADR `2026-09-25-optimistic-concurrency-etag.md`，Will 2026-09-25 決定）：`version` 欄與條件式 UPDATE（migration `etag_versions`），見 `docs/modules/content.md` §4 |
+| 並發修改：最後寫入者獲勝（舊設計書 50 §7.4 與 content-service 時期的 App 版本門檻設計，不加樂觀鎖） | 修改頻率低，而且衝突無害 | 不成立：頻率低只讓衝突少見；整筆覆寫會靜默蓋掉別人的修改，換圖時還會讓 GC 刪掉正在顯示的圖 | 資源帶 etag，修改時比對（Google AIP-154、RFC 9110 的 `If-Match`） | 改成 etag（ADR `2026-09-25-optimistic-concurrency-etag.md`，Will 2026-09-25 決定）：`version` 欄與條件式 UPDATE（migration `etag_versions`），見 `backend/docs/modules/content.md` §4 |
 | 版本門檻的 upsert（`ON CONFLICT DO UPDATE`） | 設定只有一份，覆寫無害 | 不成立：兩個人同時設定時，後寫入的一方靜默蓋掉前一方 | 以 key 建立只建立、修改帶版本（ADR 的 D3；RFC 9110 的 `If-None-Match: *` 與 `If-Match`） | 拆成 `CreateAppVersionGate` 與 `UpdateAppVersionGate` |
 | 次要索引：`banners` 的 `(is_active, display_order)` | 表大到全表掃描太慢 | 不成立：由後台維護、筆數少 | 小表不建次要索引，等 EXPLAIN 證明需要 | 拿掉（migration `drop_unmeasured_indexes`）；EXPLAIN 顯示需要時再加 |
 | 分頁用頁碼加 `OFFSET`（`go-pkg/pagination`） | 前端以頁碼跳頁、需要總數 | 不成立：沒有畫面跳頁或讀總數，後台清單寫死第一頁 | 對外用不透明的 page token（Google AIP-158）；內部用 keyset，翻頁途中有新增或刪除也不重複、不漏 | 模組收上一頁最後一筆的排序鍵（`BannerCursor`），多取一筆判斷有沒有下一頁；token 的編碼在 http 層。每頁筆數照 AIP-158（0 用預設值、超過上限以上限計、負數是錯誤）。不回總數 |
@@ -58,7 +58,7 @@ content-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 
 - 食譜功能已刪除（ADR `docs/adr/2026-10-27-general-ecommerce-scope-cut.md`），表由 migration `drop_recipes` 移除。
 - 拿掉 `banners.click_count`：從來沒有被遞增，也沒有對外暴露，而且每次修改 banner 都被寫回 0。
-- 點擊行為從 JSONB 的 `banners.action` 改成 `action_type`、`action_target` 兩欄加 CHECK；url 只接受 http、https（原本只檢查非空）。
+- 點擊行為從 JSONB 的 `banners.action` 改成 `action_type`、`action_target` 兩欄加 CHECK；url 只接受 http、https（原本只檢查非空）。儲存的代碼是 UPPER_SNAKE（`POPUP`、`URL`、`PRODUCT`、`POST`，migration `banner_action_upper_snake`）。
 - `banners.id`（TSID）改成應用層產生的 UUIDv7，不設 DEFAULT（ADR `2026-09-25-row-identity-by-data-kind.md`）。
 - 排序不再拿 ID 代表建立時間：banner 依 `display_order, created_at`，ID 只當最後的 tiebreaker。
 - 文字欄位從 `VARCHAR(n)` 改成 `text`，長度上限只留 banner 按鈕文字的 12 字（原本 DB 與寫入端都是 100，後台編輯器限 12）。

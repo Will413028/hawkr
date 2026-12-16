@@ -36,12 +36,6 @@ import { useProspectMatchRetry } from "./use-prospect-match-retry";
 import "@/styles/pages/DelegatedOperations.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
-/**
- * 站外業者建立對話框，含即時查重：名稱、統編與聯絡方式停打後送 `PreviewProspect`（不寫入），命中列在表單下方。
- * 送出時伺服器還會再比對一次；撞到相符的業者（`PROSPECT_MATCH_FOUND`）就開 `ProspectMatchDialog`，確認都不是同一家後
- * 帶全部 ID 重送。
- */
-
 const DEBOUNCE_MS = 300;
 const CREATE_FAILED_TEXT = "建檔失敗，請確認欄位後再試一次。";
 const PREVIEW_FAILED_TEXT =
@@ -105,7 +99,6 @@ export default function CreateProspectDialog({
 	);
 	const matches: ProspectMatch[] =
 		debouncedRequest !== null ? (preview.data?.matches ?? []) : [];
-	// 統編相同（T1）幾乎確定是同一家，排最前面。
 	const sortedMatches = [...matches].sort(
 		(a, b) =>
 			Number(b.tier === ProspectMatchTier.T1_TAX_ID) -

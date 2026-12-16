@@ -10,24 +10,18 @@ import lombok.experimental.SuperBuilder;
 
 import java.math.BigDecimal;
 
-/**
- * Event published when a new product is created.
- * Consumers: (none currently — search-service was retired in 2026-06;
- *  search is now served by product-service)
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class ProductCreatedEvent extends BaseEvent {
-
     private Long productId;
     private Long sellerAccountId;
     private String productName;
     private Long categoryId;
     private BigDecimal price;
-    private Integer status;  // 0=draft, 1=published
+    private Integer status;
 
     public static ProductCreatedEvent create(Long productId, Long sellerAccountId, String productName,
                                               Long categoryId, BigDecimal price, Integer status) {

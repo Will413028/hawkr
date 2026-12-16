@@ -27,35 +27,24 @@ export type FeedFilterMode = "all" | "followed";
 
 interface InfiniteFeedProps {
 	initialPosts: PostListItem[];
-	/** Public feed opts in; seller storefronts keep their existing eager policy. */
+
 	progressiveImages?: boolean;
 	initialPage?: number;
-	/** Explicit continuation state for a deep-linked post. It seeds the viewer
-	 * immediately, then lets its existing near-end loader fetch page 1. */
-	initialHasMore?: boolean;
+
+	initialNextPageToken?: string;
 	pageSize?: number;
 	sellerId?: number | string;
 	hashtag?: string;
 	initialSeedFailed?: boolean;
-	/** Set by routes whose server render already fetched page one for this
-	 * scope (seller posts), so the seed is kept instead of being refetched. */
+
 	initialPostsMatchQuery?: boolean;
 	hasActiveFilter?: boolean;
-	/**
-	 * `"all"` shows every fetched post; `"followed"` keeps only posts
-	 * whose `sellerId` is in `followedIds`. Filter runs client-side
-	 * because `/public/posts` doesn't accept a subscribed query
-	 * (tracked in docs/backend-issues/feed-subscribed.md).
-	 */
+
 	filterMode?: FeedFilterMode;
 	activeTab?: FeedListSnapshotTab;
-	/** Post id from a deep link (e.g. /feed?post=123 from the megamenu's
-	 *  本週主題 card). When this id is present in `visiblePosts`, the
-	 *  detail viewer opens to it on mount. Fires once per id. */
+
 	initialPostId?: string;
-	/** Deep-linked post fetched on the client (ISR route reads `?post` without a
-	 *  server render). Prepended to the visible list so the viewer can open it
-	 *  even when it is not part of the canonical feed page. */
+
 	deepLinkPost?: PostListItem | null;
 	restoredSnapshot?: FeedListSnapshot | null;
 }
@@ -64,7 +53,7 @@ export default function InfiniteFeed({
 	initialPosts,
 	progressiveImages = false,
 	initialPage = 1,
-	initialHasMore,
+	initialNextPageToken,
 	pageSize = 12,
 	sellerId,
 	hashtag,
@@ -87,6 +76,7 @@ export default function InfiniteFeed({
 	const {
 		posts,
 		page,
+		nextPageToken,
 		loading,
 		initialLoading,
 		error,
@@ -100,7 +90,7 @@ export default function InfiniteFeed({
 	} = useFeedPosts({
 		initialPosts,
 		initialPage,
-		initialHasMore,
+		initialNextPageToken,
 		pageSize,
 		sellerId,
 		hashtag,
@@ -122,15 +112,12 @@ export default function InfiniteFeed({
 		try {
 			await refresh();
 		} catch {
-			// Keep the explicit error state visible; the next tap retries in place.
 		} finally {
 			setManualRetrying(false);
 		}
 	}, [manualRetrying, refresh]);
 	const openPostId = useFeedUiStore((state) => state.openPostId);
 	const setOpenPostId = useFeedUiStore((state) => state.setOpenPostId);
-	// Box of the tapped card's thumbnail, in viewport px. The viewer scales the
-	// whole detail surface out of this box on open (and back into it on close).
 	const [openOrigin, setOpenOrigin] = React.useState<OpenOriginRect | null>(
 		null,
 	);
@@ -159,19 +146,28 @@ export default function InfiniteFeed({
 	const snapshotStateRef = React.useRef({
 		posts,
 		page,
+		nextPageToken,
 		done,
 		activeTab,
 		filterMode,
 	});
-	snapshotStateRef.current = { posts, page, done, activeTab, filterMode };
+	snapshotStateRef.current = {
+		posts,
+		page,
+		nextPageToken,
+		done,
+		activeTab,
+		filterMode,
+	};
 	const saveSnapshot = React.useCallback(() => {
-		const { posts, page, done, activeTab, filterMode } =
+		const { posts, page, nextPageToken, done, activeTab, filterMode } =
 			snapshotStateRef.current;
 		if (typeof window === "undefined" || posts.length === 0) return;
 		saveFeedListSnapshot({
 			key: window.location.pathname + window.location.search,
 			posts,
 			page,
+			nextPageToken,
 			done,
 			scrollY: window.scrollY,
 			activeTab,
@@ -195,9 +191,6 @@ export default function InfiniteFeed({
 			const anchor = event.target.closest<HTMLAnchorElement>("a[href]");
 			if (!anchor) return;
 			const href = anchor.getAttribute("href") ?? "";
-			// 進詳情（返回時還原）與底部 Tab 切走（切回時像 App Tab 原地接續，
-			// 見 PageTransition 的 TAB_ROOTS）都要存快照；還原端以 key 精確比對
-			// 且有 5 分鐘時效，對不上就自動作廢，多存無害。
 			const isDetailNav = /^\/(products|sellers)\//.test(href);
 			const isTabNav = href === "/" || href === "/market" || href === "/search";
 			if (!isDetailNav && !isTabNav) return;
@@ -213,9 +206,6 @@ export default function InfiniteFeed({
 			filterMode !== "followed" || !followedIds
 				? posts
 				: posts.filter((p) => followedIds.has(String(p.sellerId)));
-		// A client deep link (`/feed?post=`) may target a post outside the
-		// canonical page; surface it at the top so the viewer can open it and it
-		// reads as a normal card behind the viewer, matching the old server seed.
 		if (!deepLinkPost) return scoped;
 		if (scoped.some((p) => String(p.id) === String(deepLinkPost.id)))
 			return scoped;
@@ -235,18 +225,11 @@ export default function InfiniteFeed({
 		setOpenOrigin(mediaRect ? toOriginRect(mediaRect) : null);
 	};
 
-	// The viewer animates its own close (shrink back into the card) and calls
-	// this once the tween finishes. We refresh the origin to the *currently*
-	// active post's card so paging inside the viewer still shrinks to the right
-	// place; the lookup happens inside the viewer via `data-feed-card-id`.
 	const closeViewer = () => {
 		setOpenOrigin(null);
 		setOpenPostId(null);
 	};
 
-	// Deep-link support: open the viewer on `initialPostId` as soon as
-	// the post appears in `visiblePosts`. Fires once per id so the user
-	// can close the viewer without it re-opening on every re-render.
 	const openedDeepLinkRef = React.useRef<string | null>(null);
 	React.useEffect(() => {
 		if (!initialPostId) return;
@@ -258,9 +241,6 @@ export default function InfiniteFeed({
 		}
 	}, [initialPostId, setOpenPostId, visiblePosts]);
 
-	// Empty-state copy when the followed filter yields no matches.
-	// Wait for the follow set to load before showing it so we don't
-	// flash "no posts" before the first /subscriptions response.
 	const isFollowFilterActive = filterMode === "followed";
 	const showFollowEmpty =
 		isFollowFilterActive &&

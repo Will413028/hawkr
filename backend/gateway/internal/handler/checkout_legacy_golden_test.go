@@ -22,51 +22,8 @@ import (
 	"google.golang.org/grpc/test/bufconn"
 )
 
-// ---------------------------------------------------------------------------
-// 這個檔案問一個問題：**結帳被打壞了沒有？**
-// ---------------------------------------------------------------------------
-//
-// 既有的 checkout_preservedata_e2e_test.go 斷言的是「形狀對不對」——它自己寫下
-// 期望值，然後檢查回應符合期望。那證明得了「現在的行為符合我認為正確的樣子」，
-// 證明不了「現在的行為與改動之前逐位元相同」。兩者的差別正是回歸測試的全部價值：
-// 期望值是我寫的，我如果對舊行為的理解本身就錯了，斷言會跟著錯。
-//
-// 所以本檔不寫期望值，改成**兩套 stack 跑同一份 proto fake，比對 body bytes**：
-//
-//	legacy  ＝ 改動前的 gateway：interceptor 對 preserveData 碼無條件 return nil
-//	          ＋ 完全沒有 bizcarrier.Middleware（⇒ response 層的 guard 全程 no-op）
-//	current ＝ 現在的 gateway：production 的 EnvelopeGuardInterceptor ＋ bizcarrier.Middleware
-//
-// legacy 那半邊的 interceptor 是從 `git diff gateway/internal/grpc/
-// envelope_guard_interceptor.go` 的**被刪除行**逐行抄回來的（見 legacyEnvelopeGuard
-// 的註解），不是我對舊行為的印象。
-//
-// 第三套 stack（noCarrier ＝ production interceptor 但沒掛 middleware）是
-// **Arm 失敗的劇本**：它不是假想的，它就是「有人把 r.Use(bizcarrier.Middleware())
-// 移到 SetupRoutes 之後」「有人在另一個 engine 上掛了結帳路由」「有人把 checkout
-// 的 RPC 改成吃 detached context」這三件事共同的可觀測結果。本檔把那個結果的
-// **實際 body** 記下來，讓「降級有多痛」不再是形容詞。
-
-// ---------------------------------------------------------------------------
-// legacy replica
-// ---------------------------------------------------------------------------
-
-// legacyPreserveData 是改動前 envelopeCodePreserveData 名單裡與結帳有關的三個碼。
-// 本檔只餵這三個碼與 0，所以複製這三筆就足以忠實重現舊行為；其餘碼走下面的
-// fallback（與舊碼同一支 `{FailedPrecondition, preserveBizCode:true}`）。
 var legacyPreserveData = map[int32]bool{4001: true, 4091: true, 4092: true}
 
-// legacyEnvelopeGuard 是改動**前**的 EnvelopeGuardInterceptor。
-//
-// 逐行對照 `git diff` 的被刪除行：
-//
-//	if !ok || resp.GetCode() == 0 { return nil }        // 合成一條，且沒有 Disarm
-//	code := resp.GetCode()
-//	msg  := ...
-//	if envelopeCodePreserveData[code] { return nil }    // 🔴 無條件，沒有 Arm
-//	mapping, found := envelopeCodeToGRPC[code]
-//	if !found { mapping = {FailedPrecondition, preserveBizCode:true} }
-//	...
 func legacyEnvelopeGuard() gogrpc.UnaryClientInterceptor {
 	return func(ctx context.Context, method string, req, reply any,
 		cc *gogrpc.ClientConn, invoker gogrpc.UnaryInvoker, opts ...gogrpc.CallOption) error {
@@ -89,16 +46,10 @@ func legacyEnvelopeGuard() gogrpc.UnaryClientInterceptor {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// 可腳本化的 order-service 替身（四支結帳 RPC 全含）
-// ---------------------------------------------------------------------------
-
 type checkoutScript struct {
-	preview     *orderpb.CheckoutPreviewResponse
-	confirm     *orderpb.CheckoutConfirmResponse
-	validate    *orderpb.CheckoutValidateResponse
-	shippingFee *orderpb.CheckoutShippingFeeResponse
-	// byCheckoutID 讓同一台 server 依請求內容回不同腳本，供併發污染測試使用。
+	preview      *orderpb.CheckoutPreviewResponse
+	confirm      *orderpb.CheckoutConfirmResponse
+	validate     *orderpb.CheckoutValidateResponse
 	byCheckoutID map[string]*orderpb.CheckoutConfirmResponse
 }
 
@@ -124,16 +75,12 @@ func (g *checkoutGoldenServer) CheckoutValidate(context.Context, *orderpb.Checko
 	return g.s.validate, nil
 }
 
-func (g *checkoutGoldenServer) CheckoutShippingFee(context.Context, *orderpb.CheckoutShippingFeeRequest) (*orderpb.CheckoutShippingFeeResponse, error) {
-	return g.s.shippingFee, nil
-}
-
 type stackMode int
 
 const (
-	stackLegacy    stackMode = iota // 改動前
-	stackCurrent                    // 改動後（production 接線）
-	stackNoCarrier                  // 改動後但 carrier 缺席 ⇒ Arm 回 false
+	stackLegacy stackMode = iota
+	stackCurrent
+	stackNoCarrier
 )
 
 func newCheckoutGoldenRouter(t *testing.T, s *checkoutScript, mode stackMode) http.Handler {
@@ -168,15 +115,12 @@ func newCheckoutGoldenRouter(t *testing.T, s *checkoutScript, mode stackMode) ht
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	if mode == stackCurrent {
-		// production 掛在 newEngine 的全域鏈上（infrastructure/di.go）；
-		// legacy 沒有它，noCarrier 刻意不掛。
 		r.Use(bizcarrier.Middleware())
 	}
 	app := r.Group("/api/v1/app/checkout")
 	app.Use(fakeJWTAuth())
 	{
 		app.POST("/validate", h.CheckoutValidate)
-		app.POST("/shipping_fee", h.CheckoutShippingFee)
 		app.POST("/preview", h.CheckoutPreview)
 		app.POST("/confirm", h.CheckoutConfirm)
 	}
@@ -191,16 +135,12 @@ func goldenPOST(t *testing.T, r http.Handler, path string, body map[string]any) 
 	}
 	req := httptest.NewRequest(http.MethodPost, "/api/v1"+path, bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
-	// 🔴 fakeJWTAuth 靠這個 header 認人；漏掉的話每一條請求都在 handler 之前就被
-	// 401 擋掉，而「401 vs 401」逐位元相同 —— 本檔第一版就是這樣 12/12 全綠地
-	// 什麼都沒測到（量測要有鑑別力）。assertReachedHandler 是為此加的護欄。
 	req.Header.Set("X-Account-Id", "100")
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	return w
 }
 
-// assertReachedHandler 擋住「兩邊都被 middleware 攔掉，於是逐位元相同」這種假綠。
 func assertReachedHandler(t *testing.T, w *httptest.ResponseRecorder, who string) {
 	t.Helper()
 	if w.Code == http.StatusUnauthorized || w.Code == http.StatusNotFound {
@@ -209,13 +149,7 @@ func assertReachedHandler(t *testing.T, w *httptest.ResponseRecorder, who string
 	}
 }
 
-// ---------------------------------------------------------------------------
-// fixtures（形狀全部來自 api/proto/order/order.proto，不是手寫的「我以為的」回應）
-// ---------------------------------------------------------------------------
-
 func goldenUnavailable() []*orderpb.UnavailableItem {
-	// 四個 reason 全覆蓋：proto 的註解列的就是這四個
-	// （DELISTED / OUT_OF_STOCK / INSUFFICIENT_STOCK / LOOKUP_FAILED）。
 	return []*orderpb.UnavailableItem{
 		{SkuId: "510", SkuName: "有機高麗菜", Reason: "INSUFFICIENT_STOCK", RequestedQty: "5", AvailableQty: "2"},
 		{SkuId: "511", SkuName: "溫室小黃瓜", Reason: "OUT_OF_STOCK", RequestedQty: "1", AvailableQty: "0"},
@@ -240,11 +174,6 @@ func goldenPreviewOK() *orderpb.CheckoutPreviewResponse {
 		TotalShippingFee:    "55",
 		TotalDiscount:       "0",
 		TotalActualAmount:   "1055",
-		PaymentMerId:        "HAWK2685914682",
-		AvailablePaymentMethods: []*orderpb.AvailablePaymentMethod{
-			{PaymentType: "2004", Eligible: true},
-			{PaymentType: "2001", Eligible: false, IneligibleReason: "2102"},
-		},
 	}}
 }
 
@@ -258,23 +187,19 @@ func goldenConfirmOK() *orderpb.CheckoutConfirmResponse {
 
 func goldenPreviewReq() map[string]any {
 	return map[string]any{
-		"shippingMethod": "3002", "deliveryTemp": "3201", "receiverZipCode": "100",
-		"items": []map[string]any{{"skuId": "510", "quantity": "5", "productId": "875563677398107445"}},
+		"deliveryTemp": "3201",
+		"items":        []map[string]any{{"skuId": "510", "quantity": "5", "productId": "875563677398107445"}},
 	}
 }
 
 func goldenConfirmReq(checkoutID string) map[string]any {
 	return map[string]any{
-		"checkoutId": checkoutID, "shippingMethod": "3002", "deliveryTemp": "3201",
-		"receiverZipCode": "100", "recipientName": "測試買家", "recipientPhone": "0912345678",
+		"checkoutId": checkoutID, "deliveryTemp": "3201",
+		"recipientName": "測試買家", "recipientPhone": "0912345678",
 		"shippingAddress": "台北市中正區測試路1號",
 		"items":           []map[string]any{{"skuId": "510", "quantity": "5", "productId": "875563677398107445"}},
 	}
 }
-
-// ---------------------------------------------------------------------------
-// 主測試：legacy vs current 逐位元
-// ---------------------------------------------------------------------------
 
 type goldenCase struct {
 	name   string
@@ -286,10 +211,9 @@ type goldenCase struct {
 func checkoutGoldenCases() []goldenCase {
 	base := func() *checkoutScript {
 		return &checkoutScript{
-			preview:     goldenPreviewOK(),
-			confirm:     goldenConfirmOK(),
-			validate:    &orderpb.CheckoutValidateResponse{Code: 0, Message: "success", Data: &orderpb.CheckoutValidateData{Valid: true}},
-			shippingFee: &orderpb.CheckoutShippingFeeResponse{Code: 0, Message: "success", Data: &orderpb.CheckoutShippingFeeData{}},
+			preview:  goldenPreviewOK(),
+			confirm:  goldenConfirmOK(),
+			validate: &orderpb.CheckoutValidateResponse{Code: 0, Message: "success", Data: &orderpb.CheckoutValidateData{Valid: true}},
 		}
 	}
 	return []goldenCase{
@@ -350,8 +274,7 @@ func checkoutGoldenCases() []goldenCase {
 			},
 		},
 		{
-			// 🔴 checkout.go:641 的判斷式沒有 `resp.Code != 0`，所以這是熱路徑上
-			// 唯一真的到得了 `response.Biz(c, 0, ...)` 的地方（第十種繞道的形狀）。
+
 			name: "confirm/code0但PriceChanged已填（Biz(c,0,...)）", path: "/app/checkout/confirm", body: goldenConfirmReq("c1"),
 			script: func() *checkoutScript {
 				s := base()
@@ -384,21 +307,9 @@ func checkoutGoldenCases() []goldenCase {
 				return s
 			},
 		},
-		{
-			name: "shipping_fee/4091", path: "/app/checkout/shipping_fee",
-			body: map[string]any{"shippingMethod": "3002", "deliveryTemp": "3201", "receiverZipCode": "100",
-				"items": []map[string]any{{"skuId": "510", "quantity": "5", "productId": "8"}}},
-			script: func() *checkoutScript {
-				s := base()
-				s.shippingFee = &orderpb.CheckoutShippingFeeResponse{Code: 4091, Message: "運費已變動"}
-				return s
-			},
-		},
 	}
 }
 
-// TestCheckout_LegacyVsCurrent_ByteIdentical 是本檔的主張本體：
-// 對每一個腳本，改動前後的 HTTP status／Content-Type／body bytes 必須完全相同。
 func TestCheckout_LegacyVsCurrent_ByteIdentical(t *testing.T) {
 	for _, tc := range checkoutGoldenCases() {
 		t.Run(tc.name, func(t *testing.T) {
@@ -421,14 +332,6 @@ func TestCheckout_LegacyVsCurrent_ByteIdentical(t *testing.T) {
 	}
 }
 
-// TestCheckout_PreserveDataCodesMustStayHTTP200 把前端的硬需求寫成機械斷言。
-//
-// 買家 App 的 Dio 實例（hawkr_buyer/lib/core/networking/dio_provider.dart 的
-// `Dio(BaseOptions(...))`）**沒有設 validateStatus** ⇒ 沿用 Dio 預設「只接受 2xx」。
-// 結帳的三個業務碼一旦變成 4xx，Dio 會丟 DioException，
-// checkout_payment_sheet.dart 的 `catch (e)` 直接顯示「訂單建立失敗，請稍後再試」，
-// 而 `_handleConfirmError` 裡 4001／4091／4092 的三個分支永遠到不了。
-// ⇒ 「HTTP 200」對這三個碼不是風格偏好，是前端能不能顯示正確對話框的前提。
 func TestCheckout_PreserveDataCodesMustStayHTTP200(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -466,18 +369,6 @@ func TestCheckout_PreserveDataCodesMustStayHTTP200(t *testing.T) {
 	}
 }
 
-// TestCheckout_CarrierAbsent_IsACatastrophicDowngrade 把 Arm 失敗的劇本跑出來。
-//
-// 這不是「假設有一天」——它是三件事共同的可觀測結果：
-// ① r.Use(bizcarrier.Middleware()) 被移到 SetupRoutes 之後（gin 在註冊路由當下才
-//
-//	複製 handler chain，移到後面等於對已註冊的路由完全不生效）
-//
-// ② 結帳路由被掛到另一個 engine 上
-// ③ 有人把 h.Order.CheckoutX(c.Request.Context(), …) 改成吃 detached context
-//
-// 本測試只斷言「它與 legacy 不同」＋把實際 body 印出來，不斷言某個特定字串——
-// 重點是讓降級的代價有具體數字，而不是形容詞。
 func TestCheckout_CarrierAbsent_IsACatastrophicDowngrade(t *testing.T) {
 	mk := func() *checkoutScript {
 		return &checkoutScript{preview: &orderpb.CheckoutPreviewResponse{Code: 4001, Message: "商品不可購買",
@@ -504,12 +395,6 @@ func TestCheckout_CarrierAbsent_IsACatastrophicDowngrade(t *testing.T) {
 	}
 }
 
-// TestCheckout_ConcurrentRequestsDoNotCrossContaminate：carrier 的容器是「單一 HTTP
-// 請求」這件事，用併發實測而不是讀 code 推論。
-//
-// 一條 4001、一條成功，同時打同一個 router。若 holder 不是 per-request（例如哪天被
-// 改成 per-connection 或 package 級變數），成功那條會被改寫成 4001 —— 那正是
-// 「買家什麼都沒買錯，卻被告知商品不可購買」。
 func TestCheckout_ConcurrentRequestsDoNotCrossContaminate(t *testing.T) {
 	s := &checkoutScript{
 		byCheckoutID: map[string]*orderpb.CheckoutConfirmResponse{

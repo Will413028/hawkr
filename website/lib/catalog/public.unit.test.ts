@@ -1,0 +1,179 @@
+import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
+import {
+	HashtagMatch,
+	ProductSort,
+	ProductSummarySchema,
+} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import {
+	StoreCardSchema,
+	StoreCardStatus,
+} from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const client = vi.hoisted(() => ({
+	listProducts: vi.fn(),
+	searchProducts: vi.fn(),
+	getProduct: vi.fn(),
+	suggestProductNames: vi.fn(),
+	suggestHashtags: vi.fn(),
+	suggestTrendingHashtags: vi.fn(),
+	listCategories: vi.fn(),
+}));
+const transport = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/connect/catalog", () => ({
+	catalogPublicClient: (opts: unknown) => {
+		transport(opts);
+		return client;
+	},
+}));
+
+const {
+	getProduct,
+	listProducts,
+	searchProducts,
+	suggestHashtags,
+	toProductCard,
+	trendingHashtags,
+} = await import("./public");
+
+beforeEach(() => {
+	vi.resetAllMocks();
+});
+
+describe("catalog public reads", () => {
+	it("sends the filter as the contract shape and keeps the signal out of the transport", async () => {
+		client.listProducts.mockResolvedValue({ products: [], nextPageToken: "" });
+		const signal = new AbortController().signal;
+		await listProducts(
+			{
+				filter: {
+					categoryIds: ["c1"],
+					priceMin: 100,
+					priceMax: 0,
+					hashtags: ["芒果"],
+					matchAllHashtags: true,
+					storeIds: ["s1"],
+				},
+				sort: ProductSort.SALES,
+				pageSize: 24,
+				pageToken: "tok",
+			},
+			{ locale: "en", visitorIp: "203.0.113.8", signal },
+		);
+		expect(transport).toHaveBeenCalledWith({
+			locale: "en",
+			visitorIp: "203.0.113.8",
+		});
+		expect(client.listProducts).toHaveBeenCalledWith(
+			{
+				filter: {
+					categoryIds: ["c1"],
+					priceMin: BigInt(100),
+					priceMax: BigInt(0),
+					hashtags: ["芒果"],
+					hashtagMatch: HashtagMatch.ALL,
+					storeIds: ["s1"],
+				},
+				sort: ProductSort.SALES,
+				pageSize: 24,
+				pageToken: "tok",
+			},
+			{ signal },
+		);
+	});
+
+	it("leaves unset prices out and matches any hashtag by default", async () => {
+		client.listProducts.mockResolvedValue({ products: [], nextPageToken: "" });
+		await listProducts({});
+		const [req] = client.listProducts.mock.calls[0];
+		expect(req.filter).not.toHaveProperty("priceMin");
+		expect(req.filter).not.toHaveProperty("priceMax");
+		expect(req.filter.hashtagMatch).toBe(HashtagMatch.ANY);
+		expect(req.sort).toBe(ProductSort.UNSPECIFIED);
+		expect(req.pageToken).toBe("");
+	});
+
+	it("returns the search page with its token and the total's lower-bound flag", async () => {
+		client.searchProducts.mockResolvedValue({
+			products: [create(ProductSummarySchema, { id: "p1", title: "芒果" })],
+			nextPageToken: "next",
+			totalSize: 1000,
+			totalSizeIsLowerBound: true,
+		});
+		const page = await searchProducts({ query: "芒果", pageToken: "prev" });
+		expect(client.searchProducts.mock.calls[0][0]).toMatchObject({
+			query: "芒果",
+			pageToken: "prev",
+		});
+		expect(page).toMatchObject({
+			nextPageToken: "next",
+			total: 1000,
+			totalIsLowerBound: true,
+		});
+		expect(page.items.map((p) => p.id)).toEqual(["p1"]);
+	});
+
+	it("maps NOT_FOUND to null and rethrows other errors", async () => {
+		client.getProduct.mockRejectedValueOnce(
+			new ConnectError("gone", Code.NotFound),
+		);
+		await expect(getProduct("p1")).resolves.toBeNull();
+		const outage = new ConnectError("down", Code.Unavailable);
+		client.getProduct.mockRejectedValueOnce(outage);
+		await expect(getProduct("p1")).rejects.toBe(outage);
+	});
+
+	it("searches hashtags by substring and converts counts to numbers", async () => {
+		client.suggestHashtags.mockResolvedValue({
+			hashtags: [{ name: "芒果", display: "芒果", productCount: BigInt(12) }],
+		});
+		client.suggestTrendingHashtags.mockResolvedValue({
+			hashtags: [{ name: "鳳梨", display: "鳳梨", productCount: BigInt(3) }],
+		});
+		await expect(
+			suggestHashtags("芒", { contains: true, maxResults: 10 }),
+		).resolves.toEqual([{ name: "芒果", display: "芒果", productCount: 12 }]);
+		expect(client.suggestHashtags.mock.calls[0][0]).toEqual({
+			query: "芒",
+			contains: true,
+			maxResults: 10,
+		});
+		await expect(trendingHashtags(5)).resolves.toEqual([
+			{ name: "鳳梨", display: "鳳梨", productCount: 3 },
+		]);
+		expect(client.suggestTrendingHashtags.mock.calls[0][0]).toEqual({
+			maxResults: 5,
+		});
+	});
+
+	it("shows the store on a card only while it is open", () => {
+		const store = (status: StoreCardStatus) =>
+			create(StoreCardSchema, {
+				id: "s1",
+				storeCode: "abc",
+				name: " 小農 ",
+				townCode: "63000010",
+				status,
+			});
+		const open = toProductCard(
+			create(ProductSummarySchema, {
+				id: "p1",
+				store: store(StoreCardStatus.OPEN),
+			}),
+		);
+		expect(open.store).toMatchObject({ id: "s1", name: "小農" });
+		for (const status of [
+			StoreCardStatus.UNSPECIFIED,
+			...Object.values(StoreCardStatus).filter(
+				(v): v is StoreCardStatus =>
+					typeof v === "number" && v !== StoreCardStatus.OPEN,
+			),
+		]) {
+			const card = toProductCard(
+				create(ProductSummarySchema, { id: "p1", store: store(status) }),
+			);
+			expect(card.store).toBeUndefined();
+		}
+	});
+});

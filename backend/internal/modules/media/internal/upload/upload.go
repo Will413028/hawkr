@@ -1,0 +1,404 @@
+package upload
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"log/slog"
+	"mime"
+	"strings"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/image"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/secure"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+type Deps struct {
+	DB    *db.DB
+	Jobs  jobs.Enqueuer
+	Store storage.Store
+
+	Process ProcessFunc
+	NewID   func() uuid.UUID
+	Now     func() time.Time
+	Logger  *slog.Logger
+
+	Keyring *secure.Keyring
+}
+
+type Service struct {
+	d                  Deps
+	secureSlots        chan struct{}
+	publicSlots        chan struct{}
+	afterRewrapUploads func(context.Context)
+}
+
+func New(d Deps) *Service {
+	if d.DB == nil || d.Jobs == nil || d.Store == nil || d.Process == nil || d.NewID == nil || d.Now == nil {
+		panic("media/upload：DB、Jobs、Store、Process、NewID 與 Now 是必要的")
+	}
+	if model.PresignTTL > model.UploadTTL {
+		panic("media/upload：預簽網址的有效期不得超過暫存 TTL")
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Service{
+		d:           d,
+		secureSlots: make(chan struct{}, model.SecureUploadConcurrency),
+		publicSlots: make(chan struct{}, model.PublicPutConcurrency),
+	}
+}
+
+func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
+
+type BeginInput struct {
+	Size        int64
+	ContentType string
+
+	MD5 string
+}
+
+type BeginResult struct {
+	ID        uuid.UUID
+	Token     string
+	URL       string
+	Headers   map[string]string
+	ExpiresAt time.Time
+}
+
+type Status struct {
+	State        model.UploadState
+	RejectReason model.RejectReason
+	ExpiresAt    time.Time
+}
+
+type ConfirmedAsset struct {
+	ID uuid.UUID
+
+	ObjectKey   string
+	Visibility  model.Visibility
+	ContentType string
+	SizeBytes   int64
+}
+
+const tokenBytes = 32
+
+func hashToken(token string) []byte {
+	h := sha256.Sum256([]byte(token))
+	return h[:]
+}
+
+func newToken() string {
+	var b [tokenBytes]byte
+	_, _ = rand.Read(b[:])
+	return base64.RawURLEncoding.EncodeToString(b[:])
+}
+
+func wellFormed(token string) bool {
+	return len(token) == base64.RawURLEncoding.EncodedLen(tokenBytes) && !strings.ContainsAny(token, "+/=")
+}
+
+func normalizeContentType(ct string) (string, bool) {
+	mt, _, err := mime.ParseMediaType(ct)
+	if err != nil {
+		return "", false
+	}
+	if mt == "image/jpg" {
+		mt = image.JPEG.ContentType()
+	}
+	for _, f := range []image.Format{image.JPEG, image.PNG, image.WebP, image.GIF} {
+		if f.ContentType() == mt {
+			return mt, true
+		}
+	}
+	return "", false
+}
+
+func loc(ctx context.Context) uitext.Locale { return uitext.LocaleFrom(ctx) }
+
+func validate(ctx context.Context, in BeginInput) (BeginInput, error) {
+	if in.Size <= 0 {
+		return in, apperr.InvalidInputOn([]string{"size"}, "%s", text.MediaUploadSizeZero(loc(ctx)))
+	}
+	if in.Size > model.MaxPublicUploadSize {
+		return in, apperr.InvalidInputOn([]string{"size"}, "%s", text.MediaUploadSizeTooLarge(loc(ctx), text.MediaUploadSizeTooLargeArgs{Max: int(model.MaxPublicUploadSize)}))
+	}
+	ct, ok := normalizeContentType(in.ContentType)
+	if !ok {
+		return in, apperr.InvalidInputOn([]string{"content_type"}, "%s", text.MediaUploadContentTypeUnsupported(loc(ctx)))
+	}
+	in.ContentType = ct
+	sum, err := base64.StdEncoding.DecodeString(in.MD5)
+	if err != nil || len(sum) != 16 {
+		return in, apperr.InvalidInputOn([]string{"md5"}, "%s", text.MediaUploadMd5Invalid(loc(ctx)))
+	}
+	return in, nil
+}
+
+func notFound(ctx context.Context) error {
+	return apperr.NotFound("%s", text.MediaUploadNotFound(loc(ctx)))
+}
+
+func checkUploader(ctx context.Context, u model.Uploader) error {
+	if u.ID <= 0 || u.Store != 0 && !u.Admin {
+		return apperr.InvalidInputOn([]string{"uploader"}, "%s", text.MediaUploaderInvalid(loc(ctx)))
+	}
+	return nil
+}
+
+func delegatedStore(u model.Uploader) *int64 {
+	if u.Store == 0 {
+		return nil
+	}
+	return &u.Store
+}
+
+func storeOf(row store.MediaStagedUpload) int64 {
+	if row.DelegatedStoreID == nil {
+		return 0
+	}
+	return *row.DelegatedStoreID
+}
+
+func ownedBy(row store.MediaStagedUpload, u model.Uploader) bool {
+	return row.UploaderID == u.ID && row.UploaderAdmin == u.Admin && storeOf(row) == u.Store
+}
+
+func (s *Service) own(ctx context.Context, uploader model.Uploader, token string) (store.MediaStagedUpload, error) {
+	if !wellFormed(token) {
+		return store.MediaStagedUpload{}, notFound(ctx)
+	}
+	row, err := s.q(ctx).GetUploadByTokenHash(ctx, hashToken(token))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.MediaStagedUpload{}, notFound(ctx)
+	}
+	if err != nil {
+		return store.MediaStagedUpload{}, fmt.Errorf("media：讀取暫存上傳：%w", err)
+	}
+	if !ownedBy(row, uploader) {
+		return store.MediaStagedUpload{}, notFound(ctx)
+	}
+	return row, nil
+}
+
+func (s *Service) Begin(ctx context.Context, uploader model.Uploader, in BeginInput) (BeginResult, error) {
+	if err := model.RequireNoTx(ctx); err != nil {
+		return BeginResult{}, err
+	}
+	if uploader.ID <= 0 {
+		return BeginResult{}, apperr.InvalidInputOn([]string{"uploader"}, "%s", text.MediaUploaderInvalid(loc(ctx)))
+	}
+	in, err := validate(ctx, in)
+	if err != nil {
+		return BeginResult{}, err
+	}
+	now := s.d.Now()
+	id, token, tmpKey := s.d.NewID(), newToken(), storage.NewKey(storage.PrefixTmp)
+	presigned, err := s.d.Store.PresignPut(ctx, storage.PresignPutInput{
+		Key: tmpKey, ContentLength: in.Size, ContentType: in.ContentType, ContentMD5: in.MD5, Expires: model.PresignTTL,
+	})
+	if err != nil {
+		return BeginResult{}, fmt.Errorf("media：預簽上傳網址：%w", err)
+	}
+	expiresAt := now.Add(model.UploadTTL)
+	err = s.q(ctx).InsertUpload(ctx, store.InsertUploadParams{
+		ID: id, TokenHash: hashToken(token), UploaderID: uploader.ID, UploaderAdmin: uploader.Admin,
+		Visibility: string(model.VisibilityPublic), DeclaredSize: in.Size, DeclaredContentType: in.ContentType, DeclaredMd5: &in.MD5,
+		TmpKey: &tmpKey, ExpiresAt: expiresAt, Now: now,
+	})
+	if err != nil {
+		return BeginResult{}, fmt.Errorf("media：建立暫存上傳：%w", err)
+	}
+	return BeginResult{ID: id, Token: token, URL: presigned.URL, Headers: presigned.Headers, ExpiresAt: expiresAt}, nil
+}
+
+func (s *Service) Complete(ctx context.Context, uploader model.Uploader, token string) error {
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		row, err := s.own(ctx, uploader, token)
+		if err != nil {
+			return err
+		}
+		now := s.d.Now()
+		finalKey := storage.NewKey(storage.PrefixPublic)
+		n, err := s.q(ctx).MarkUploadUploaded(ctx, store.MarkUploadUploadedParams{ID: row.ID, FinalKey: &finalKey, Now: now})
+		if err != nil {
+			return fmt.Errorf("media：標記已上傳：%w", err)
+		}
+		if n == 1 {
+			return s.enqueueProcess(ctx, row.ID)
+		}
+		cur, err := s.q(ctx).GetUpload(ctx, row.ID)
+		if err != nil {
+			return fmt.Errorf("media：重讀暫存上傳：%w", err)
+		}
+		if st := model.UploadState(cur.State); st == model.StatePending || st == model.StateDeleting || st == model.StateDeleted {
+			return apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+		}
+		return nil
+	})
+}
+
+func (s *Service) Get(ctx context.Context, uploader model.Uploader, token string) (Status, error) {
+	row, err := s.own(ctx, uploader, token)
+	if err != nil {
+		return Status{}, err
+	}
+	view, err := s.q(ctx).GetUploadView(ctx, row.ID)
+	if err != nil {
+		return Status{}, fmt.Errorf("media：讀取暫存上傳：%w", err)
+	}
+	st := Status{State: model.UploadState(view.State), ExpiresAt: view.ExpiresAt}
+	if view.Confirmed {
+		st.State = model.StateConfirmed
+	}
+	if view.RejectReason != nil {
+		st.RejectReason = model.RejectReason(*view.RejectReason)
+	}
+	return st, nil
+}
+
+func (s *Service) Confirm(ctx context.Context, uploader model.Uploader, token string, want model.Visibility) (ConfirmedAsset, error) {
+	if err := model.RequireTx(ctx); err != nil {
+		return ConfirmedAsset{}, err
+	}
+	row, err := s.own(ctx, uploader, token)
+	if err != nil {
+		return ConfirmedAsset{}, err
+	}
+	if model.Visibility(row.Visibility) != want {
+		return ConfirmedAsset{}, visibilityMismatch(ctx, want)
+	}
+	assetID, err := s.q(ctx).ClaimUpload(ctx, store.ClaimUploadParams{ID: row.ID, Now: s.d.Now()})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return ConfirmedAsset{}, fmt.Errorf("media：確認暫存上傳：%w", err)
+	}
+	if err == nil {
+		if assetID == nil {
+			return ConfirmedAsset{}, fmt.Errorf("media：READY 的暫存上傳 %s 沒有資產", row.ID)
+		}
+		return s.assetOf(ctx, *assetID, false)
+	}
+	claim, err := s.q(ctx).GetClaim(ctx, row.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		cur, err := s.q(ctx).GetUpload(ctx, row.ID)
+		if err != nil {
+			return ConfirmedAsset{}, fmt.Errorf("media：重讀暫存上傳：%w", err)
+		}
+		return ConfirmedAsset{}, notConfirmable(ctx, cur, s.d.Now())
+	}
+	if err != nil {
+		return ConfirmedAsset{}, fmt.Errorf("media：讀取認領：%w", err)
+	}
+	if model.ClaimKind(claim.Kind) == model.ClaimReclaimed {
+		return ConfirmedAsset{}, apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+	}
+	if !claim.Here {
+		return ConfirmedAsset{}, model.MarkConfirmedElsewhere(apperr.FailedPrecondition("%s", text.MediaUploadAlreadyUsed(loc(ctx))))
+	}
+	if claim.AssetID == nil {
+		return ConfirmedAsset{}, fmt.Errorf("media：暫存上傳 %s 的 CONFIRMED 認領沒有資產", row.ID)
+	}
+	return s.assetOf(ctx, *claim.AssetID, true)
+}
+
+func visibilityMismatch(ctx context.Context, want model.Visibility) error {
+	if want == model.VisibilitySecure {
+		return apperr.InvalidInput("%s", text.MediaVisibilitySecureRequired(loc(ctx)).Text)
+	}
+	return apperr.InvalidInput("%s", text.MediaVisibilityPublicRequired(loc(ctx)).Text)
+}
+
+func notConfirmable(ctx context.Context, row store.MediaStagedUpload, now time.Time) error {
+	switch model.UploadState(row.State) {
+	case model.StateRejected:
+		return apperr.FailedPrecondition("%s", text.MediaUploadRejected(loc(ctx)))
+	case model.StateDeleting, model.StateDeleted:
+		return apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+	case model.StateReady:
+		if !row.ExpiresAt.After(now) {
+			return apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+		}
+		return apperr.FailedPrecondition("%s", text.MediaUploadProcessing(loc(ctx)))
+	case model.StatePending, model.StateUploading, model.StateUploaded, model.StateConfirmed:
+		return apperr.FailedPrecondition("%s", text.MediaUploadNotReady(loc(ctx)))
+	}
+	return apperr.FailedPrecondition("%s", text.MediaUploadNotReady(loc(ctx)))
+}
+
+func (s *Service) assetOf(ctx context.Context, assetID uuid.UUID, requireActive bool) (ConfirmedAsset, error) {
+	a, err := s.q(ctx).GetAssetView(ctx, assetID)
+	if err != nil {
+		return ConfirmedAsset{}, fmt.Errorf("media：讀取資產：%w", err)
+	}
+	if requireActive && deriveState(a) != model.AssetActive {
+		return ConfirmedAsset{}, apperr.FailedPrecondition("%s", text.MediaAssetUnavailable(loc(ctx)))
+	}
+	return ConfirmedAsset{ID: a.ID, ObjectKey: a.ObjectKey, Visibility: model.Visibility(a.Visibility), ContentType: a.ContentType, SizeBytes: a.SizeBytes}, nil
+}
+
+func deriveState(a store.GetAssetViewRow) model.AssetState {
+	return model.DeriveAssetState(model.AssetState(a.State), a.Confirmed, a.DeleteRequested)
+}
+
+func (s *Service) AssetState(ctx context.Context, assetID uuid.UUID) (model.AssetState, error) {
+	return AssetStateOf(ctx, s.d.DB, assetID)
+}
+
+func AssetStateOf(ctx context.Context, d *db.DB, assetID uuid.UUID) (model.AssetState, error) {
+	a, err := store.New(d.Conn(ctx)).GetAssetView(ctx, assetID)
+	if err != nil {
+		return "", err
+	}
+	return deriveState(a), nil
+}
+
+func CountAssetsInState(ctx context.Context, d *db.DB, want model.AssetState) (int, error) {
+	ids, err := store.New(d.Conn(ctx)).ListAssetIDs(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, id := range ids {
+		got, err := AssetStateOf(ctx, d, id)
+		if err != nil {
+			return 0, err
+		}
+		if got == want {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func acquire(ctx context.Context, slots chan struct{}, wait bool, busy error) (func(), error) {
+	release := func() { <-slots }
+	if !wait {
+		select {
+		case slots <- struct{}{}:
+			return release, nil
+		default:
+			return nil, busy
+		}
+	}
+	select {
+	case slots <- struct{}{}:
+		return release, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}

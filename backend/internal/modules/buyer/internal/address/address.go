@@ -1,4 +1,3 @@
-// Package address 提供地址與預設地址管理。
 package address
 
 import (
@@ -19,33 +18,21 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	DB  *db.DB
 	Now func() time.Time
 }
 
-// Service 此子領域的 use case 容器。
 type Service struct {
 	deps Deps
 }
 
-// New 建立服務，外部依賴由組裝點提供。
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-// Validate 驗證提供的欄位並正規化電話。
 func Validate(input *model.AddressInput) error {
 	input.ReceiverName = strings.TrimSpace(input.ReceiverName)
-	count := 0
-	for _, character := range input.ReceiverName {
-		if character <= 127 {
-			count++
-		} else {
-			count += 2
-		}
-	}
-	if count < 4 || count > 30 {
-		return apperr.InvalidInputOn([]string{"ReceiverName"}, "收件人姓名長度必須為 4 到 30")
+	if n := utf8.RuneCountInString(input.ReceiverName); n < 1 || n > 100 {
+		return apperr.InvalidInputOn([]string{"ReceiverName"}, "收件人姓名長度必須為 1 到 100 個字")
 	}
 	input.ReceiverPhone = phone.NormalizeToLocal(input.ReceiverPhone)
 	if !phone.Valid(input.ReceiverPhone) {
@@ -76,7 +63,6 @@ func toAddress(addressRow store.BuyerShippingAddress) model.Address {
 	}
 }
 
-// List 列出買家的全部地址，預設地址優先。
 func (service *Service) List(ctx context.Context, buyerID int64) ([]model.Address, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return nil, err
@@ -92,7 +78,6 @@ func (service *Service) List(ctx context.Context, buyerID int64) ([]model.Addres
 	return result, err
 }
 
-// Page 依預設標記、更新時間及地址 ID 取一頁。
 func (service *Service) Page(ctx context.Context, input model.AddressListInput) (model.AddressPage, error) {
 	if err := model.Positive(input.BuyerID); err != nil {
 		return model.AddressPage{}, err
@@ -123,7 +108,6 @@ func (service *Service) Page(ctx context.Context, input model.AddressListInput) 
 	return page, nil
 }
 
-// Get 讀取買家擁有的地址；不存在或不屬於該買家均回 NotFound。
 func (service *Service) Get(ctx context.Context, buyerID, addressID int64) (model.Address, error) {
 	if err := model.Positive(buyerID, addressID); err != nil {
 		return model.Address{}, err
@@ -135,7 +119,6 @@ func (service *Service) Get(ctx context.Context, buyerID, addressID int64) (mode
 	return toAddress(addressRow), nil
 }
 
-// Add 新增地址，第一筆自動成為預設。
 func (service *Service) Add(ctx context.Context, input model.AddressInput) (model.Address, error) {
 	if err := model.Positive(input.BuyerID); err != nil {
 		return model.Address{}, err
@@ -153,8 +136,6 @@ func (service *Service) Add(ctx context.Context, input model.AddressInput) (mode
 		if err != nil {
 			return err
 		}
-		// 已鎖住買家，筆數不會在檢查與寫入之間改變。上限是要等狀態被修正（先刪掉一筆）的前提條件，不是輸入錯誤
-		// （〈API 設計規範（Connect）〉§八）。
 		if len(rows) >= model.MaxAddresses {
 			return apperr.FailedPrecondition("收貨地址最多 %d 筆，請先刪除不用的地址", model.MaxAddresses)
 		}
@@ -181,7 +162,6 @@ func (service *Service) Add(ctx context.Context, input model.AddressInput) (mode
 	return toAddress(result), nil
 }
 
-// Update 修改地址；原預設不因 IsDefault=false 而清空。
 func (service *Service) Update(ctx context.Context, input model.AddressInput) (model.Address, error) {
 	if err := model.Positive(input.BuyerID, input.AddressID); err != nil {
 		return model.Address{}, err
@@ -203,7 +183,7 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 			return addressError(err)
 		}
 		if old.Version != input.ExpectedVersion {
-			return apperr.VersionConflict("地址已被修改")
+			return apperr.VersionConflict("the address was modified")
 		}
 		def := input.IsDefault || old.IsDefault
 		changed := old.ReceiverName != input.ReceiverName ||
@@ -232,7 +212,7 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 			Version:       input.ExpectedVersion,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.VersionConflict("地址已被修改")
+			return apperr.VersionConflict("the address was modified")
 		}
 		return err
 	})
@@ -242,7 +222,6 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 	return toAddress(result), nil
 }
 
-// Delete 刪除地址；刪除預設時以最近更新的剩餘地址遞補。
 func (service *Service) Delete(ctx context.Context, buyerID, addressID, expectedVersion int64) error {
 	if err := model.Positive(buyerID, addressID); err != nil {
 		return err
@@ -258,7 +237,7 @@ func (service *Service) Delete(ctx context.Context, buyerID, addressID, expected
 		}
 		if _, err := queries.DeleteAddress(ctx, store.DeleteAddressParams{BuyerID: buyerID, AddressID: addressID, CheckVersion: expectedVersion != 0, ExpectedVersion: expectedVersion}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.VersionConflict("地址已被修改")
+				return apperr.VersionConflict("the address was modified")
 			}
 			return err
 		}

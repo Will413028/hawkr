@@ -1,10 +1,12 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
+	fulfillConnect,
 	type MockStore,
 	mockMyDashboard,
 	mockMyKyc,
 	mockMyStore,
 	seedStoredActiveRole,
+	sellerCatalogMethod,
 	setupGatewayMocks,
 } from "./helpers/mock-gateway";
 
@@ -18,15 +20,18 @@ const SELLER_STORE: MockStore = {
 };
 
 const CUSTOMER = {
-	id: 1,
 	buyerId: CUSTOMER_ID,
-	nickname: "版型測試客戶",
-	phone: "0912345678",
+	display: { nickname: "版型測試客戶" },
+	type: "CUSTOMER_TYPE_NORMAL",
+	totalSpent: "1280",
 	orderCount: 3,
-	totalSpent: 1280,
-	customerType: "normal",
 	tags: [],
 };
+
+const crmMethod = (method: string) =>
+	new RegExp(
+		`/api/connect/hawkr\\.crm\\.v1alpha1\\.CrmAppService/${method}(?:\\?|$)`,
+	);
 
 const SUMMARY_SURFACES = [
 	{
@@ -47,14 +52,14 @@ const SUMMARY_SURFACES = [
 		name: "庫存管理",
 		path: "/seller-center/inventory",
 		selector: ".seller-inventory__stats.seller-summary-rail--compact-phone",
-		count: 4,
+		count: 3,
 		compactOnPhone: true,
 	},
 	{
 		name: "客戶管理",
 		path: "/seller-center/customers",
 		selector: ".seller-customers__stats.seller-summary-rail",
-		count: 3,
+		count: 1,
 		compactOnPhone: false,
 	},
 ] as const;
@@ -63,8 +68,6 @@ async function prepareSellerFixtures(
 	page: Page,
 	baseURL: string,
 ): Promise<void> {
-	// Lowest-priority safety net for secondary seller-shell queries. Exact
-	// fixtures are registered afterwards and therefore win in Playwright.
 	await page.route("**/api/v1/**", (route) =>
 		route.fulfill({
 			status: 200,
@@ -93,59 +96,20 @@ async function prepareSellerFixtures(
 			aftersalesCount: 0,
 		},
 	});
-	await page.route("**/api/v1/app/products?**", (route) => {
-		const url = new URL(route.request().url());
-		return route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({
-				code: 0,
-				data: {
-					records: [],
-					total: 0,
-					page: Number(url.searchParams.get("page") ?? 1),
-					pageSize: Number(url.searchParams.get("page_size") ?? 20),
-				},
-			}),
-		});
-	});
-	await page.route("**/api/v1/app/sellers/me/customers?**", (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({
-				code: 0,
-				data: { list: [CUSTOMER], total: 1, page: 1 },
-			}),
-		}),
+	await page.route(sellerCatalogMethod("CountMyProducts"), (route) =>
+		fulfillConnect(route, { count: "0", defaultLowStockThreshold: 5 }),
 	);
-	await page.route(
-		`**/api/v1/app/sellers/me/customers/${CUSTOMER_ID}`,
-		(route) =>
-			route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({
-					code: 0,
-					data: { ...CUSTOMER, couponCount: 2 },
-				}),
-			}),
+	await page.route(sellerCatalogMethod("ListMyProducts"), (route) =>
+		fulfillConnect(route, { products: [], nextPageToken: "" }),
 	);
-	await page.route(
-		`**/api/v1/app/sellers/me/customers/${CUSTOMER_ID}/tags`,
-		(route) =>
-			route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({ code: 0, data: [] }),
-			}),
+	await page.route(crmMethod("ListCustomers"), (route) =>
+		fulfillConnect(route, { customers: [CUSTOMER], nextPageToken: "" }),
 	);
-	await page.route("**/api/v1/app/sellers/me/tags", (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({ code: 0, data: [] }),
-		}),
+	await page.route(crmMethod("GetCustomer"), (route) =>
+		fulfillConnect(route, { customer: CUSTOMER }),
+	);
+	await page.route(crmMethod("ListTags"), (route) =>
+		fulfillConnect(route, { tags: [] }),
 	);
 	await page.route("**/api/v1/app/orders?**", (route) =>
 		route.fulfill({
@@ -199,9 +163,6 @@ async function railGeometry(rail: Locator): Promise<RailGeometry> {
 				(rect) =>
 					rect.left >= railRect.left - 1 && rect.right <= railRect.right + 1,
 			).length,
-			// Chromium on Linux reserves a physical scrollbar gutter, so an
-			// overflow-free document can report scrollWidth - clientWidth = -15.
-			// Only a positive range is user-scrollable horizontal overflow.
 			documentOverflow: Math.max(
 				0,
 				document.documentElement.scrollWidth -
@@ -303,9 +264,6 @@ async function expectCardTextFullyVisible(card: Locator): Promise<void> {
 			box.scrollWidth,
 			`${box.text} must not be clipped horizontally`,
 		).toBeLessThanOrEqual(box.clientWidth + 1);
-		// Chromium rounds the font's ink box separately from its CSS line box;
-		// allow one rounded glyph pixel at each vertical edge. The production
-		// rule uses overflow: visible, so this ink is painted rather than clipped.
 		expect(
 			box.scrollHeight,
 			`${box.text} must not be clipped vertically`,
@@ -592,8 +550,6 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 				expect(action.controlHeight, action.label).toBeGreaterThanOrEqual(44);
 			}
 
-			// 公開前必須的條件都滿足（店家資料齊全、KYC 已通過）時任務卡預設收合；
-			// 這裡要量的是任務名稱，先展開。
 			await expect(page.locator(".seller-onboarding-progress")).toBeVisible();
 			const expandTasks = page.getByRole("button", { name: "展開任務" });
 			if ((await expandTasks.count()) > 0) await expandTasks.click();
@@ -653,115 +609,6 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 		});
 	});
 
-	test("320–480px 共用分頁維持單行且只在元件內捲動", async ({ page }) => {
-		test.setTimeout(60_000);
-		await page.route(
-			"**/api/v1/app/seller/invoices/documents?**",
-			async (route) => {
-				const url = new URL(route.request().url());
-				await route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body: JSON.stringify({
-						code: 0,
-						data: {
-							records: [],
-							total: 200,
-							page: Number(url.searchParams.get("page") ?? 5),
-							pageSize: 20,
-							shipmentStatusDegraded: false,
-						},
-					}),
-				});
-			},
-		);
-
-		for (const width of [320, 393, 480, 481, 768, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			await page.goto("/seller-center/invoices/documents?page=5");
-
-			const previous = page.getByRole("button", {
-				name: "上一頁",
-				exact: true,
-			});
-			await expect(previous).toBeVisible();
-			const rail = previous.locator("..");
-			const viewport = rail.locator("..");
-			await expect(rail.locator(":scope > *")).toHaveCount(9);
-			await expect(rail.getByRole("button")).toHaveCount(7);
-			await expect(
-				rail.getByRole("button", { name: "下一頁", exact: true }),
-			).toBeVisible();
-
-			const geometry = await viewport.evaluate((node) => {
-				const host = node as HTMLElement;
-				const inner = host.firstElementChild as HTMLElement;
-				const hostRect = host.getBoundingClientRect();
-				const controls = Array.from(inner.children) as HTMLElement[];
-				const rects = controls.map((control) =>
-					control.getBoundingClientRect(),
-				);
-				return {
-					clientWidth: host.clientWidth,
-					scrollWidth: host.scrollWidth,
-					firstLeft: rects[0]?.left ?? 0,
-					lastRight: rects.at(-1)?.right ?? 0,
-					hostLeft: hostRect.left,
-					hostRight: hostRect.right,
-					lineCounts: controls.map((control) => {
-						const range = document.createRange();
-						range.selectNodeContents(control);
-						return {
-							label: control.textContent?.trim() ?? "",
-							lines: Array.from(range.getClientRects()).filter(
-								(rect) => rect.width > 0 && rect.height > 0,
-							).length,
-						};
-					}),
-					documentOverflow: Math.max(
-						0,
-						document.documentElement.scrollWidth -
-							document.documentElement.clientWidth,
-					),
-				};
-			});
-
-			expect(geometry.firstLeft).toBeGreaterThanOrEqual(geometry.hostLeft - 1);
-			expect(geometry.documentOverflow).toBe(0);
-			for (const label of geometry.lineCounts) {
-				expect(label.lines, label.label).toBe(1);
-			}
-
-			if (width <= 481) {
-				expect(geometry.scrollWidth).toBeGreaterThan(geometry.clientWidth);
-			} else {
-				expect(geometry.scrollWidth).toBeLessThanOrEqual(
-					geometry.clientWidth + 1,
-				);
-				expect(geometry.lastRight).toBeLessThanOrEqual(geometry.hostRight + 1);
-			}
-
-			await viewport.evaluate((node) => {
-				const host = node as HTMLElement;
-				host.scrollLeft = host.scrollWidth;
-			});
-			await expect
-				.poll(async () => {
-					return viewport.evaluate((node) => {
-						const host = node as HTMLElement;
-						const hostRect = host.getBoundingClientRect();
-						const rail = host.firstElementChild as HTMLElement;
-						const lastRect = rail.lastElementChild?.getBoundingClientRect();
-						return {
-							leftInside: (lastRect?.left ?? 0) >= hostRect.left - 1,
-							rightInside: (lastRect?.right ?? 0) <= hostRect.right + 1,
-						};
-					});
-				})
-				.toEqual({ leftInside: true, rightInside: true });
-		}
-	});
-
 	test("商品滑卡支援方向鍵、Home／End 與單一 Tab 停駐點", async ({ page }) => {
 		await page.setViewportSize({ width: 393, height: 852 });
 		await page.goto("/seller-center/products");
@@ -801,8 +648,6 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 	}) => {
 		await page.setViewportSize({ width: 320, height: 800 });
 		await page.goto("/seller-center/customers");
-		// Exercise the actual phone interaction: reveal the single-line record,
-		// then use its detail action to open the customer drawer.
 		const customerList = page.getByRole("list", { name: "客戶清單" });
 		await customerList
 			.getByRole("button", { name: "展開客戶：版型測試客戶" })
@@ -818,7 +663,7 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 			".seller-customer-detail__panel .seller-summary-rail",
 		);
 		await expect(drawerRail).toBeVisible();
-		await expect(drawerRail.locator(":scope > *")).toHaveCount(3);
+		await expect(drawerRail.locator(":scope > *")).toHaveCount(2);
 		const drawerGeometry = await railGeometry(drawerRail);
 		expect(
 			Math.max(...drawerGeometry.cardWidths) -

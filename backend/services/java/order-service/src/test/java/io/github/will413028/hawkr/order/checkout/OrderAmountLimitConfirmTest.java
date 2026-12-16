@@ -1,0 +1,165 @@
+package io.github.will413028.hawkr.order.checkout;
+
+import io.github.will413028.hawkr.common.grpc.PrincipalResolution;
+import io.github.will413028.hawkr.order.TestIds;
+import io.github.will413028.hawkr.common.utils.code.GrpcResponseCode;
+import io.github.will413028.hawkr.common.utils.code.ShippingTemperature;
+import io.github.will413028.hawkr.order.checkout.CheckoutValidator.ValidationResult;
+import io.github.will413028.hawkr.coupon.grpc.CouponValidateResult;
+import io.github.will413028.hawkr.order.checkout.client.CheckoutCouponGrpcClient;
+import io.github.will413028.hawkr.order.checkout.client.SellerGrpcClient;
+import io.github.will413028.hawkr.order.service.CouponReleaseService;
+import io.github.will413028.hawkr.order.exception.OrderBusinessException;
+import io.github.will413028.hawkr.order.grpc.CheckoutInvoiceRequest;
+import io.github.will413028.hawkr.order.grpc.CheckoutItem;
+import io.github.will413028.hawkr.order.grpc.CheckoutConfirmRequest;
+import io.github.will413028.hawkr.invoice.grpc.ValidateOrderInvoiceInputInternalResponse;
+import io.github.will413028.hawkr.order.grpc.client.BuyerGrpcClient;
+import io.github.will413028.hawkr.order.grpc.client.InvoiceGrpcClient;
+import io.github.will413028.hawkr.order.grpc.client.ProductGrpcClient;
+import io.github.will413028.hawkr.order.service.OrderService;
+import io.github.will413028.hawkr.product.grpc.BatchGetProductForCheckoutResponse;
+import io.github.will413028.hawkr.product.grpc.ProductForCheckoutInfo;
+import io.github.will413028.hawkr.seller.grpc.SellerMeta;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class OrderAmountLimitConfirmTest {
+    private static final long STORE_ID = 2685914682L;
+    private static final long BUYER_ID = 2623900520L;
+    private static final String SKU_ID = TestIds.id(5001L).toString();
+    private static final String CHECKOUT_ID = "CHK-LIMIT-1";
+    private static final String TEMP = ShippingTemperature.CHILLED.value();
+
+    @Mock private ProductGrpcClient productGrpcClient;
+    @Mock private SellerGrpcClient sellerGrpcClient;
+    @Mock private InvoiceGrpcClient invoiceGrpcClient;
+    @Mock private BuyerGrpcClient buyerGrpcClient;
+    @Mock private CheckoutValidator checkoutValidator;
+    @Mock private OrderService orderService;
+    @Mock private CheckoutCouponGrpcClient couponGrpcClient;
+    @Mock private CouponReleaseService couponReleaseService;
+    @Mock private StringRedisTemplate redisTemplate;
+    @Mock private ValueOperations<String, String> valueOperations;
+
+    private static final String ORDER_NO = "O20260830001";
+
+    private CheckoutService service;
+    private OrderPolicySnapshot snapshotPolicy;
+
+    @BeforeEach
+    void setUp() {
+        when(productGrpcClient.batchGetProductForCheckout(anyList()))
+                .thenReturn(BatchGetProductForCheckoutResponse.newBuilder()
+                        .putData(SKU_ID, ProductForCheckoutInfo.newBuilder()
+                                .setProductId(TestIds.id(9001L).toString())
+                                .setSkuName("大")
+                                .setProductName("蘋果禮盒")
+                                .setStoreId(String.valueOf(STORE_ID))
+                                .setListPrice("199999")
+                                .setStockQty("10")
+                                .setIsActive(true)
+                                .build())
+                        .build());
+        when(sellerGrpcClient.resolvePrincipals(anyList()))
+                .thenReturn(PrincipalResolution.allResolved(Map.of(STORE_ID, STORE_ID)));
+        when(buyerGrpcClient.resolvePrincipals(anyList()))
+                .thenReturn(PrincipalResolution.allResolved(Map.of(BUYER_ID, BUYER_ID)));
+        when(sellerGrpcClient.getSellerMeta(anyLong())).thenReturn(SellerMeta.newBuilder()
+                .setSellerName("測試賣家")
+                .setCanAcceptOrders(true)
+                .build());
+        when(checkoutValidator.validate(anyList()))
+                .thenReturn(new ValidationResult(true, java.util.Set.of(TEMP), List.of()));
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(orderService.createOrderFromCheckout(any())).thenReturn("O20260830001");
+
+        when(invoiceGrpcClient.validateOrderInvoiceInput(any()))
+                .thenReturn(ValidateOrderInvoiceInputInternalResponse.newBuilder().setCode(0).build());
+
+        service = new CheckoutService(productGrpcClient, sellerGrpcClient, buyerGrpcClient,
+                couponGrpcClient, invoiceGrpcClient, checkoutValidator, orderService,
+                new OrderPolicyResolver(), redisTemplate, couponReleaseService, null);
+
+        snapshotPolicy = new OrderPolicyResolver().resolve();
+    }
+
+    private static CheckoutConfirmRequest.Builder baseRequest(String quantity) {
+        return CheckoutConfirmRequest.newBuilder()
+                .setBuyerId(BUYER_ID)
+                .setCheckoutId(CHECKOUT_ID)
+                .addItems(CheckoutItem.newBuilder()
+                        .setSkuId(SKU_ID).setProductId(TestIds.id(9001L).toString()).setQuantity(quantity).build())
+                .setDeliveryTemp(TEMP)
+                .setRecipientName("王小明")
+                .setRecipientPhone("0912345678")
+                .setShippingAddress("台北市中正區測試路1號");
+    }
+
+    @Test
+    @DisplayName("訂單金額等於上限（199,999）→ 放行建單")
+    void amountEqualToLimitPasses() {
+        when(valueOperations.getAndDelete(anyString())).thenReturn(
+                service.buildPriceSnapshot(199_999L, 0L, 0L, 199_999L, snapshotPolicy));
+
+        service.confirm(baseRequest("1").build());
+
+        verify(orderService).createOrderFromCheckout(any());
+    }
+
+    @Test
+    @DisplayName("訂單金額超過上限（200,000）→ ORDER_AMOUNT_EXCEEDS_LIMIT，不建單")
+    void amountAboveLimitIsRejected() {
+        when(productGrpcClient.batchGetProductForCheckout(anyList()))
+                .thenReturn(BatchGetProductForCheckoutResponse.newBuilder()
+                        .putData(SKU_ID, ProductForCheckoutInfo.newBuilder()
+                                .setProductId(TestIds.id(9001L).toString())
+                                .setSkuName("大")
+                                .setProductName("蘋果禮盒")
+                                .setStoreId(String.valueOf(STORE_ID))
+                                .setListPrice("200000")
+                                .setStockQty("10")
+                                .setIsActive(true)
+                                .build())
+                        .build());
+        when(valueOperations.getAndDelete(anyString())).thenReturn(
+                service.buildPriceSnapshot(200_000L, 0L, 0L, 200_000L, snapshotPolicy));
+
+        assertThatThrownBy(() -> service.confirm(baseRequest("1").build()))
+                .isInstanceOf(OrderBusinessException.class)
+                .satisfies(e -> assertThat(((OrderBusinessException) e).code())
+                        .isEqualTo(GrpcResponseCode.ORDER_AMOUNT_EXCEEDS_LIMIT.code()));
+
+        verify(orderService, never()).createOrderFromCheckout(any());
+    }
+
+    @Test
+    @DisplayName("上限常數是 199,999（invoice-service A20 MaxAmount 與它一致）")
+    void limitConstantMatchesInvoiceMaxAmount() {
+        assertThat(OrderAmountLimit.ORDER_MAX_AMOUNT).isEqualTo(199_999L);
+    }
+}

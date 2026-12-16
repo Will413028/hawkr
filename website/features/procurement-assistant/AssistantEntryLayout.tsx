@@ -4,7 +4,6 @@ import AppIcon from "@/components/shared/AppIcon";
 export const ASSISTANT_ENTRY_LAYOUT =
 	"flex min-h-11 items-center gap-3 rounded-hk-lg border border-hk-primary-border bg-hk-primary-subtle px-3 py-2.5 text-left text-hk-heading";
 
-/** Keeps the known query text and line wrapping identical before/after import. */
 export function AssistantEntryContent({
 	query = "",
 	mark,
@@ -38,7 +37,6 @@ export function AssistantEntryContent({
 	);
 }
 
-/** Inert entry shell while the search experience code loads; no auth or assets. */
 export function AssistantEntrySkeleton({ query = "" }: { query?: string }) {
 	return (
 		<div

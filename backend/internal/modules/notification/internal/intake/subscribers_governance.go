@@ -1,0 +1,192 @@
+package intake
+
+import (
+	"context"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
+)
+
+func (s *Service) OnStoreSuspended(ctx context.Context, e seller.StoreSuspended) error {
+	return s.Accept(ctx, "store_suspended", registry.StoreSuspendedParams{StoreID: e.StoreID, PeriodID: e.PeriodID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnStoreUnsuspended(ctx context.Context, e seller.StoreUnsuspended) error {
+	return s.Accept(ctx, "store_unsuspended", registry.StoreUnsuspendedParams{StoreID: e.StoreID, PeriodID: e.PeriodID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
+	name, params, ok := measureCreatedIntent(e)
+	if !ok {
+		return nil
+	}
+	return s.Accept(ctx, name, params)
+}
+
+func (s *Service) OnMeasureRevised(ctx context.Context, e seller.MeasureRevised) error {
+	return s.Accept(ctx, "store_measure_revised", registry.StoreMeasureRevisedParams{StoreID: e.StoreID, MeasureID: e.MeasureID, Revision: e.Revision, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnMeasureEnded(ctx context.Context, e seller.MeasureEnded) error {
+	if !measureEndedNotified(e) {
+		return nil
+	}
+	return s.Accept(ctx, "store_measure_ended", registry.StoreMeasureStateParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
+	if !measureRevokedNotified(e) {
+		return nil
+	}
+	return s.Accept(ctx, "store_measure_revoked", registry.StoreMeasureStateParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnMeasureRequestDecided(ctx context.Context, e seller.MeasureRequestDecided) error {
+	name, params, err := requestDecidedIntent(e)
+	if err != nil {
+		return err
+	}
+	return s.Accept(ctx, name, params)
+}
+
+func (s *Service) OnKYCApproved(ctx context.Context, e seller.KYCApproved) error {
+	return s.Accept(ctx, "kyc_approved", registry.KYCDecisionParams{StoreID: e.StoreID, ApplicationID: e.ApplicationID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnKYCRejected(ctx context.Context, e seller.KYCRejected) error {
+	return s.Accept(ctx, "kyc_rejected", registry.KYCDecisionParams{StoreID: e.StoreID, ApplicationID: e.ApplicationID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnCaseInquiryCreated(ctx context.Context, e seller.CaseInquiryCreated) error {
+	return s.Accept(ctx, "store_case_inquiry", registry.StoreCaseInquiryParams{
+		StoreID: e.StoreID, InquiryID: e.InquiryID, Kind: string(e.Kind), DueAt: e.DueAt, OccurredAt: e.OccurredAt,
+	})
+}
+
+func (s *Service) OnStorePendingDeletion(ctx context.Context, e seller.StorePendingDeletion) error {
+	return s.Accept(ctx, "store_pending_deletion", registry.StorePendingDeletionParams{StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {
+	return s.Accept(ctx, "buyer_deletion_requested", registry.BuyerDeletionRequestedParams{BuyerID: e.BuyerID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnSellerReportReceived(ctx context.Context, e seller.ReportReceived) error {
+	return s.Accept(ctx, "report_received", registry.ReportReceivedParams{
+		ReportSource: registry.ReportSourceSeller, ReportID: e.ReportID, SupplementID: e.SupplementID, BuyerID: e.ReporterBuyerID, OccurredAt: e.OccurredAt,
+	})
+}
+
+func (s *Service) OnSellerReportResolved(ctx context.Context, e seller.ReportResolved) error {
+	return s.Accept(ctx, "seller_report_resolved", registry.SellerReportResolvedParams{
+		ReportID: e.ReportID, BuyerID: e.ReporterBuyerID, Outcome: string(e.Outcome), OccurredAt: e.OccurredAt,
+	})
+}
+
+func (s *Service) OnModerationReportReceived(ctx context.Context, e moderation.ReportReceived) error {
+	name, params, err := moderationReportReceivedIntent(e)
+	if err != nil {
+		return err
+	}
+	return s.Accept(ctx, name, params)
+}
+
+func (s *Service) OnCaseClosed(ctx context.Context, e moderation.CaseClosedEvent) error {
+	for _, parent := range registry.ModerationCaseClosedParents {
+		if err := s.Accept(ctx, parent, registry.ModerationCaseClosedParams{CaseID: e.CaseID, Outcome: string(e.Outcome), OccurredAt: e.OccurredAt}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) OnContentHidden(ctx context.Context, e social.ContentHidden) error {
+	buyerID, ok := socialAuthorBuyer(e.Author)
+	if !ok {
+		return nil
+	}
+	return s.Accept(ctx, "content_hidden", registry.ContentHiddenParams{
+		SanctionID: e.SanctionID, BuyerID: buyerID, Source: registry.ContentSourceSocial, Category: e.Category, AppealPath: e.AppealPath, OccurredAt: e.OccurredAt,
+	})
+}
+
+func (s *Service) OnContentRestored(ctx context.Context, e social.ContentRestored) error {
+	buyerID, ok := socialAuthorBuyer(e.Author)
+	if !ok {
+		return nil
+	}
+	return s.Accept(ctx, "content_restored", registry.ContentRestoredParams{SanctionID: e.SanctionID, BuyerID: buyerID, Source: registry.ContentSourceSocial, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnBuyerWarned(ctx context.Context, e social.BuyerWarned) error {
+	return s.Accept(ctx, "author_warned", registry.AuthorWarnedParams{
+		SanctionID: e.SanctionID, BuyerID: e.BuyerID, Category: e.Category, AppealPath: e.AppealPath, OccurredAt: e.OccurredAt,
+	})
+}
+
+func (s *Service) OnReviewHidden(ctx context.Context, e review.ReviewHidden) error {
+	return s.Accept(ctx, "content_hidden", registry.ContentHiddenParams{
+		SanctionID: e.SanctionID, BuyerID: e.BuyerID, Source: registry.ContentSourceReview, Category: e.Category, AppealPath: e.AppealPath, OccurredAt: e.OccurredAt,
+	})
+}
+
+func (s *Service) OnReviewRestored(ctx context.Context, e review.ReviewRestored) error {
+	return s.Accept(ctx, "content_restored", registry.ContentRestoredParams{SanctionID: e.SanctionID, BuyerID: e.BuyerID, Source: registry.ContentSourceReview, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnMessageHidden(ctx context.Context, e im.MessageHidden) error {
+	buyerID, ok := messageAuthorBuyer(e.AuthorKind, e.AuthorID)
+	if !ok {
+		return nil
+	}
+	return s.Accept(ctx, "content_hidden", registry.ContentHiddenParams{
+		SanctionID: e.SanctionID, BuyerID: buyerID, Source: registry.ContentSourceMessage, Category: e.Category, AppealPath: e.AppealPath, OccurredAt: e.OccurredAt,
+	})
+}
+
+func (s *Service) OnMessageRestored(ctx context.Context, e im.MessageRestored) error {
+	buyerID, ok := messageAuthorBuyer(e.AuthorKind, e.AuthorID)
+	if !ok {
+		return nil
+	}
+	return s.Accept(ctx, "content_restored", registry.ContentRestoredParams{SanctionID: e.SanctionID, BuyerID: buyerID, Source: registry.ContentSourceMessage, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnPayoutAccountChanged(ctx context.Context, e payment.PayoutAccountChanged) error {
+	if !e.FirstActivation {
+		return nil
+	}
+	return s.Accept(ctx, "payout_account_activated", registry.PayoutAccountActivatedParams{StoreID: e.StoreID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnPayoutDeadlineApproaching(ctx context.Context, e payment.PayoutDeadlineApproaching) error {
+	return s.Accept(ctx, "payout_account_deadline", registry.PayoutAccountDeadlineParams{
+		StoreID: e.StoreID, Deadline: e.Deadline, Tier: string(e.Tier), OccurredAt: e.OccurredAt,
+	})
+}
+
+func (s *Service) OnRfqPublished(ctx context.Context, e procurement.RfqPublished) error {
+	for _, invite := range e.Invites {
+		if err := s.Accept(ctx, "rfq_invited", registry.RfqInvitedParams{
+			StoreID: invite.StoreID, PublicationID: e.PublicationID, InviteID: invite.InviteID, OccurredAt: e.PublishedAt,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) OnDelegationSessionEnded(ctx context.Context, e delegation.SessionEnded) error {
+	return s.Accept(ctx, "delegation_session_ended", registry.DelegationSessionEndedParams{
+		StoreID: e.StoreID, SessionID: e.SessionID, Reason: string(e.Reason), EndKind: delegationEndKind(e.EndReason),
+		ReadCount: e.ReadCount, ChangeCount: e.ChangeCount, RevealCount: e.RevealCount, OccurredAt: e.OccurredAt,
+	})
+}

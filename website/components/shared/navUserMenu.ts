@@ -1,22 +1,5 @@
 import { cn } from "@/lib/utils/cn";
 
-/**
- * Shared user-menu dropdown classes (步驟 6). The `.site-nav-user__menu*` panel
- * is rendered by THREE places — Navbar.tsx's BuyerMenu + SellerMenu and
- * RoleAwareNavbar.tsx's SellerAccountMenu — so its Tailwind lives here as one
- * source to avoid drift (the notifBell.ts pattern).
- *
- * BEM classes are kept as hooks: the computed-style gate selects on them, and
- * the leaf rules still in navigation-shell.css (`.site-nav-user__menu-header
- * strong`/`span`, `.site-nav-user__menu-icon`, the `[aria-hidden]` icon spans)
- * key off them — those ungated leaves are intentionally NOT migrated.
- *
- * Dark colours use `!`: menu items are `<a role="menuitem">`, which is in the
- * unlayered dark-link `color:inherit` exception in 01-tokens-theme.css, so a
- * plain utility loses. The panel keeps a real `backdrop-filter: blur(20px)`
- * (unlike the pills, whose computed backdrop is `none` from a cascade override)
- * — emitted as an arbitrary property so the computed string matches.
- */
 export const SITE_NAV_USER_MENU = cn(
 	"site-nav-user__menu absolute top-[calc(100%+8px)] right-0 z-[60] min-w-[260px] p-2 rounded-[24px]",
 	"bg-[rgba(255,255,255,0.92)] dark:bg-hk-ink-900",

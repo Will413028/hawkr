@@ -1,14 +1,18 @@
 "use client";
 
+import {
+	type Authorization,
+	AuthorizationSource,
+	DelegationAdminService,
+	GrantOutcome,
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import type { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type FormEvent, useState } from "react";
 import { Button, Dialog } from "@/components/UI";
 import {
-	DELEGATION_AUTHORIZATION_SOURCES,
 	DELEGATION_REASON_MAX_LENGTH,
 	DELEGATION_SOURCE_REFERENCE_MAX_LENGTH,
-	type DelegationAuthorization,
-	type DelegationAuthorizationSource,
 	type DelegationCapabilityCatalog,
 	delegationCapabilityRequiredBy,
 	deselectDelegationCapability,
@@ -21,34 +25,26 @@ import {
 	unknownDelegationCapabilities,
 } from "@/features/delegated-operations/authorization";
 import {
-	DELEGATED_AUDIT_RISK_LABELS,
-	DELEGATION_AUTHORIZATION_SOURCE_HINTS,
-	DELEGATION_AUTHORIZATION_SOURCE_LABELS,
-	delegationCapabilityLabel,
+	authorizationSourceHint,
+	authorizationSourceText,
+	capabilityListText,
+	capabilityText,
+	grantSavedText,
+	riskLevelText,
 } from "@/features/delegated-operations/labels";
+import { errorMessage } from "@/lib/error-text";
+import { keepsRequestId, useDelegationClient } from "../client";
 import {
-	createDelegatedOperationIdempotencyKey,
-	delegationAuthorizationErrorText,
-	grantDelegationAuthorization,
-	updateDelegationAuthorization,
-} from "@/services/delegated-operations";
+	buildGrantAuthorizationRequest,
+	buildUpdateAuthorizationRequest,
+	createRequestId,
+} from "../requests";
 
-/**
- * 開通／調整代行授權範圍。
- *
- * 骨架沿用 `OperationPreflightDialog`：loading／blocked／表單三個狀態互斥，**blocked
- * 不會退化成一個看起來可以送出的表單**。這裡 blocked 的成因只有一個——拿不到能力
- * 目錄。目錄是依賴閉包的唯一權威（`GET …/capabilities`），沒有它就無從決定「勾了
- * A 要不要連帶勾 B」，而猜錯的兩種結果（畫面擋掉合法組合／放行後被 9287 拒絕）都
- * 不會有任何東西轉紅。因此是 fail-closed：不開表單，不退回本地表。
- *
- * ⚠️ 送出走 `fetch`（同源、不跨 host），與 `OperationPreflightDialog` 的原生表單
- * 導覽不同——那一支是因為跨 host 的 303 只有瀏覽器跟得動。
- *
- * ⚠️ 冪等鍵：**內容改變就換一把**（那是另一個請求，不該被上一個請求的冪等結果
- * 接住），但**送出失敗不換**（開通可能已經生效而回應沒送到，換鍵會讓後端把重試當成
- * 第二次開通並回 9285）。
- */
+const AUTHORIZATION_SOURCES = [
+	AuthorizationSource.CONTRACT,
+	AuthorizationSource.TICKET,
+	AuthorizationSource.PLATFORM_POLICY,
+] as const;
 
 interface CatalogLoadError {
 	title: string;
@@ -56,12 +52,11 @@ interface CatalogLoadError {
 }
 
 interface DelegationAuthorizationDialogProps {
-	/** grant ＝ 首建或復權（後端以同一支作答，實際分支由回應的 outcome 回報）。 */
 	mode: "grant" | "update";
 	storeId: string;
 	storeName: string;
-	/** 目前這一列（可能是已撤回的舊列）。grant 模式僅供對照，不預填範圍。 */
-	current: DelegationAuthorization | null;
+
+	current: Authorization | null;
 	catalog?: DelegationCapabilityCatalog;
 	catalogLoading: boolean;
 	catalogError?: CatalogLoadError;
@@ -70,12 +65,8 @@ interface DelegationAuthorizationDialogProps {
 	onSaved: (message: string) => void;
 }
 
-function safeIdempotencyKey(): string {
-	try {
-		return createDelegatedOperationIdempotencyKey();
-	} catch {
-		return "";
-	}
+function safeRequestId(): string {
+	return createRequestId() ?? "";
 }
 
 export default function DelegationAuthorizationDialog({
@@ -90,23 +81,21 @@ export default function DelegationAuthorizationDialog({
 	onClose,
 	onSaved,
 }: DelegationAuthorizationDialogProps) {
+	const client = useDelegationClient();
 	const isUpdate = mode === "update";
 
-	const [source, setSource] = useState<DelegationAuthorizationSource | "">(
-		isUpdate && current ? current.source : "",
+	const [source, setSource] = useState<AuthorizationSource | 0>(
+		isUpdate && current ? current.source : 0,
 	);
 	const [sourceReference, setSourceReference] = useState(
 		isUpdate && current ? current.sourceReference : "",
 	);
-	/**
-	 * 首次開通（含復權）一律從空集合開始 —— 設計書「首批一律最小必要子集」。預填上
-	 * 一次的範圍會讓「復權」實際上變成「原樣還原」，而撤回的理由往往正是範圍太寬。
-	 */
-	const [selected, setSelected] = useState<string[]>(
-		isUpdate && current ? current.grantedCapabilities : [],
+
+	const [selected, setSelected] = useState<Capability[]>(
+		isUpdate && current ? [...current.capabilities] : [],
 	);
 	const [unlimited, setUnlimited] = useState(
-		isUpdate && current ? current.effectiveUntil === null : true,
+		isUpdate && current ? current.effectiveUntil === undefined : true,
 	);
 	const [effectiveUntilLocal, setEffectiveUntilLocal] = useState(
 		isUpdate && current
@@ -116,14 +105,14 @@ export default function DelegationAuthorizationDialog({
 	const [operationReason, setOperationReason] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
-	const [idempotencyKey, setIdempotencyKey] = useState(safeIdempotencyKey);
-	const renewIdempotencyKey = () => setIdempotencyKey(safeIdempotencyKey());
+	const [requestId, setRequestId] = useState(safeRequestId);
+	const renewRequestId = () => setRequestId(safeRequestId());
 
 	const waitingForCatalog = catalogLoading || (!catalog && !catalogError);
 	const selectedSet = new Set(selected);
 	const requiredBy = catalog
 		? delegationCapabilityRequiredBy(catalog, selected)
-		: new Map<string, string[]>();
+		: new Map<Capability, Capability[]>();
 	const missing = catalog
 		? missingDelegationCapabilityDependencies(catalog, selected)
 		: [];
@@ -132,11 +121,11 @@ export default function DelegationAuthorizationDialog({
 		: [];
 
 	const touch = () => {
-		renewIdempotencyKey();
+		renewRequestId();
 		setError(null);
 	};
 
-	const toggleCapability = (value: string) => {
+	const toggleCapability = (value: Capability) => {
 		if (!catalog) return;
 		setSelected((previous) =>
 			selectedSet.has(value)
@@ -173,17 +162,13 @@ export default function DelegationAuthorizationDialog({
 			return;
 		}
 		if (unknown.length > 0) {
-			// 版本落差：既有授權列帶著本版目錄沒有的能力。靜默送出會把它們一併撤掉，
-			// 而畫面從未顯示過它們 —— 操作者不會知道自己縮小了範圍。
 			setError(
 				`目前的授權含有這個版本無法辨識的能力（${unknown.join("、")}），已停止送出，請聯絡技術人員確認 ADM 版本。`,
 			);
 			return;
 		}
 		if (missing.length > 0) {
-			setError(
-				`能力相依關係不完整，還缺少：${missing.map(delegationCapabilityLabel).join("、")}。`,
-			);
+			setError(`能力相依關係不完整，還缺少：${capabilityListText(missing)}。`);
 			return;
 		}
 		if (!isDelegationOperationReason(operationReason)) {
@@ -197,49 +182,45 @@ export default function DelegationAuthorizationDialog({
 			setError("請填寫有效的到期時間，或改選「無期限」。");
 			return;
 		}
-		if (!idempotencyKey) {
+		if (!requestId) {
 			setError("瀏覽器無法建立安全的操作識別碼，請更新瀏覽器後再試。");
 			return;
 		}
 
 		setError(null);
 		setSubmitting(true);
-		const scope = {
+		const input = {
+			requestId,
+			storeId,
 			source,
 			sourceReference: sourceReference.trim(),
-			grantedCapabilities: selected,
-			effectiveUntil,
+			capabilities: selected,
+			effectiveUntil: effectiveUntil ?? undefined,
 			operationReason: operationReason.trim(),
 		};
+		const updateRequest = buildUpdateAuthorizationRequest(input);
+		const grantRequest = buildGrantAuthorizationRequest(input);
 		try {
 			if (isUpdate) {
-				await updateDelegationAuthorization({
-					storeId,
-					scope,
-					idempotencyKey,
-				});
+				await client.updateAuthorization(updateRequest);
 				onSaved("已更新代行授權範圍。");
 				return;
 			}
-			const granted = await grantDelegationAuthorization({
-				storeId,
-				scope,
-				idempotencyKey,
-			});
-			// created／reinstated 由伺服端依實際走到的 CAS 分支填入，不由這裡推定
-			// ——畫面說「已重新開通」而後端其實是首建，兩者的稽核意義不同。
-			onSaved(
-				granted.outcome === "reinstated"
-					? "已重新開通代行授權。"
-					: "已開通代行授權。",
-			);
+			const granted = await client.grantAuthorization(grantRequest);
+			onSaved(grantSavedText(granted.outcome));
 		} catch (caught) {
-			setError(
-				delegationAuthorizationErrorText(
+			if (
+				!keepsRequestId(
 					caught,
-					"授權設定失敗，請重試；重試會沿用同一次請求。",
-				),
-			);
+					isUpdate
+						? DelegationAdminService.method.updateAuthorization
+						: DelegationAdminService.method.grantAuthorization,
+					isUpdate ? updateRequest : grantRequest,
+				)
+			) {
+				renewRequestId();
+			}
+			setError(errorMessage(caught));
 			setSubmitting(false);
 		}
 	};
@@ -307,7 +288,7 @@ export default function DelegationAuthorizationDialog({
 							</span>
 							<strong>
 								{current
-									? current.revokedAt
+									? current.revokeTime
 										? "已撤回"
 										: current.effective
 											? "授權中"
@@ -316,7 +297,7 @@ export default function DelegationAuthorizationDialog({
 							</strong>
 							<span>
 								{current
-									? `${current.grantedCapabilities.length} 項能力 · ${current.grantedCapabilities.map(delegationCapabilityLabel).join("、")}`
+									? `${current.capabilities.length} 項能力 · ${capabilityListText(current.capabilities)}`
 									: "這家店還沒有任何代行授權紀錄。"}
 							</span>
 							{!isUpdate && current ? (
@@ -329,7 +310,7 @@ export default function DelegationAuthorizationDialog({
 						<legend>授權依據（必選）</legend>
 						<p>「憑什麼授權這家店」必須指得出一份可查的東西。</p>
 						<div className="adm-operation-reason-grid">
-							{DELEGATION_AUTHORIZATION_SOURCES.map((option) => (
+							{AUTHORIZATION_SOURCES.map((option) => (
 								<label
 									className={`adm-operation-reason-card${source === option ? " is-selected" : ""}`}
 									key={option}
@@ -346,12 +327,8 @@ export default function DelegationAuthorizationDialog({
 										required
 									/>
 									<span>
-										<strong>
-											{DELEGATION_AUTHORIZATION_SOURCE_LABELS[option]}
-										</strong>
-										<small>
-											{DELEGATION_AUTHORIZATION_SOURCE_HINTS[option]}
-										</small>
+										<strong>{authorizationSourceText(option)}</strong>
+										<small>{authorizationSourceHint(option)}</small>
 									</span>
 								</label>
 							))}
@@ -404,31 +381,26 @@ export default function DelegationAuthorizationDialog({
 						</div>
 						<div className="adm-authorization-capability-list">
 							{catalog.capabilities.map((descriptor) => {
-								const dependents = requiredBy.get(descriptor.value) ?? [];
+								const dependents = requiredBy.get(descriptor.capability) ?? [];
 								const locked = dependents.length > 0;
-								const checked = selectedSet.has(descriptor.value);
+								const checked = selectedSet.has(descriptor.capability);
 								const dependentNames = dependents
-									.map(delegationCapabilityLabel)
+									.map(capabilityText)
 									.join("」、「");
 								return (
 									<label
 										className={`adm-authorization-capability${checked ? " is-selected" : ""}${locked ? " is-locked" : ""}`}
-										key={descriptor.value}
+										key={descriptor.capability}
 									>
 										<input
 											type="checkbox"
 											checked={checked}
 											disabled={locked || submitting}
-											onChange={() => toggleCapability(descriptor.value)}
+											onChange={() => toggleCapability(descriptor.capability)}
 										/>
 										<span>
-											<strong>
-												{delegationCapabilityLabel(descriptor.value)}
-											</strong>
-											<small>
-												{descriptor.value} ·{" "}
-												{DELEGATED_AUDIT_RISK_LABELS[descriptor.risk]}
-											</small>
+											<strong>{capabilityText(descriptor.capability)}</strong>
+											<small>{riskLevelText(descriptor.riskLevel)}</small>
 											{locked ? (
 												<em>
 													由「{dependentNames}」連帶；要取消它，請先取消「

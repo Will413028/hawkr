@@ -1,14 +1,14 @@
-// Package social 是 social 模組的公開 API：貼文、留言、讚、店家討論區、hashtag、計數、瀏覽與分享、買家的社群處分與隱藏。
-//
-// 職責、擁有的資料與不變量見同目錄的 AGENTS.md，行為規格見 docs/modules/social.md。互動者 (kind, id) 由伺服器依資源歸屬推導（model.Caller）；店家身分的寫入收已經解析好的
-// seller.Store，能力在模組內以 seller.Authorize 檢查。
 package social
 
 import (
 	"context"
 	"embed"
+	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 	"uuid"
 
@@ -20,108 +20,161 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/actor"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/comment"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/engage"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/forum"
-	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/mediaref"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/post"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/readcache"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/sanction"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/screen"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
+
+type EvidenceImageUnavailableError = evidence.EvidenceImageUnavailableError
+
+func EvidenceImageUnavailableText(ctx context.Context) string {
+	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
+}
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
 var migrationFiles embed.FS
 
-// Migrations 回傳本模組的 migration，給 cmd/hawkr 登記。
 func Migrations() fs.FS {
 	sub, err := fs.Sub(migrationFiles, "db/migrations")
 	if err != nil {
-		panic(err) // 只有 embed 的路徑寫錯才會發生，編譯後的 binary 不可能遇到
+		panic(err)
 	}
 	return sub
 }
 
-// Buyers 是買家身分的檢查需要的 buyer 公開 API（買家要是營運中）。
 type Buyers = actor.Buyers
 
-// Stores 是讀店家（快取失效要 store_code）的 seller 公開 API。
 type Stores = readcache.Stores
 
-// StoreBlocks 是店家封鎖檢查（買家身分對某店的寫入）需要的 seller 公開 API：只有判斷「店家是否封鎖了買家」的方法。
 type StoreBlocks = actor.StoreBlocks
 
-// ProductVerifier 檢查貼文帶的商品：存在、上架中而且屬於這家店。它是跨行程的呼叫（B4 前的 product-service），在 transaction 之前呼叫；
-// 由 cmd/hawkr 注入。
 type ProductVerifier = post.ProductVerifier
 
-// 商品驗證 port 的結果（port 的實作回傳它們，句子由 social 的目錄給）。
+type FingerprintReader interface {
+	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+}
+
+type ContentMatcher interface {
+	Register(context.Context, db.DBTX, contentmatch.Registration) error
+}
+
+type MatchCandidates = screen.CandidateSource
+
+type MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
+
 var (
 	ErrProductNotAvailable = post.ErrProductNotAvailable
 	ErrProductNotOwned     = post.ErrProductNotOwned
 )
 
-// Deps 是模組需要的外部依賴，全部在組裝點提供。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
-	Media  media.Media
-	Jobs   jobs.Enqueuer
-	Buyers Buyers
-	Stores Stores
-	// StoreBlocks 檢查店家是否封鎖了買家；正式組裝傳 seller.Module。
+
+	Media                   model.Media
+	Fingerprints            FingerprintReader
+	ContentMatch            ContentMatcher
+	MeasureLinkedAccountIDs MeasureLinkedAccountIDs
+	Jobs                    jobs.Enqueuer
+	HasOpenMatchReview      func(context.Context, uuid.UUID) (bool, error)
+	MatchCandidates         MatchCandidates
+	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
+	StoreAccount            func(context.Context, int64) (int64, error)
+	Buyers                  Buyers
+	Stores                  Stores
+
 	StoreBlocks StoreBlocks
 	Products    ProductVerifier
-	// NewID 產生實體的主鍵，組裝點給 uuid.NewV7（ADR 2026-09-25-row-identity-by-data-kind）。
+
+	ScheduleAuthorizers map[ScheduleKind]ScheduleAuthorizer
+
 	NewID func() uuid.UUID
-	// Now 是目前時間；測試注入固定值。
+
 	Now    func() time.Time
 	Logger *slog.Logger
 }
 
 type (
-	Post            = model.Post
-	PostStatus      = model.PostStatus
-	PostStats       = model.PostStats
-	Hashtag         = model.Hashtag
-	HashtagCount    = model.HashtagCount
-	PostCursor      = model.PostCursor
-	OwnPostCursor   = model.OwnPostCursor
-	PostPage        = model.PostPage
-	OwnPostPage     = model.OwnPostPage
-	CreatePostInput = model.CreatePostInput
-	UpdatePostInput = model.UpdatePostInput
-	Actor           = model.Actor
-	ActorKind       = model.ActorKind
-	Caller          = model.Caller
-	Comment         = model.Comment
-	CommentState    = model.CommentState
-	CommentCursor   = model.CommentCursor
-	CommentPage     = model.CommentPage
-	CommentInput    = model.CommentInput
-	ForumEntry      = model.ForumEntry
-	ForumPage       = model.ForumPage
-	ForumInput      = model.ForumInput
-	Target          = model.Target
-	TargetKind      = model.TargetKind
-	HideInput       = model.HideInput
-	RestoreInput    = model.RestoreInput
-	Hide            = model.Hide
-	WarnInput       = model.WarnInput
-	Sanction        = model.Sanction
-	SanctionKind    = model.SanctionKind
-	SanctionCursor  = model.SanctionCursor
-	SanctionPage    = model.SanctionPage
-	HiddenContent   = model.HiddenContent
-	HiddenCursor    = model.HiddenCursor
-	HiddenPage      = model.HiddenPage
-	ContentOwner    = model.ContentOwner
-	// TakedownContentError 是內容下架的對象不成立（不存在、已刪除、不是措施的店家寫的）；OnMeasureCreated 回這個錯誤讓措施回滾。
+	Post              = model.Post
+	PostStatus        = model.PostStatus
+	PostStats         = model.PostStats
+	Hashtag           = model.Hashtag
+	HashtagCount      = model.HashtagCount
+	PostCursor        = model.PostCursor
+	CreatedPostCursor = model.CreatedPostCursor
+	PostPage          = model.PostPage
+	CreatedPostPage   = model.CreatedPostPage
+	AdminPostFilter   = model.AdminPostFilter
+	CreatePostInput   = model.CreatePostInput
+	UpdatePostInput   = model.UpdatePostInput
+	Actor             = model.Actor
+	ActorKind         = model.ActorKind
+	Caller            = model.Caller
+	Comment           = model.Comment
+	CommentState      = model.CommentState
+	CommentCursor     = model.CommentCursor
+	CommentPage       = model.CommentPage
+	CommentInput      = model.CommentInput
+	StoreSummary      = model.StoreSummary
+
+	Schedule           = model.Schedule
+	ScheduledPost      = model.ScheduledPost
+	ScheduleKind       = model.ScheduleKind
+	ScheduleState      = model.ScheduleState
+	CancelReason       = model.CancelReason
+	ScheduledBy        = model.ScheduledBy
+	SchedulePostInput  = model.SchedulePostInput
+	ScheduleCursor     = model.ScheduleCursor
+	SchedulePage       = model.SchedulePage
+	ScheduledPublish   = model.ScheduledPublish
+	ScheduleAuthorizer = model.ScheduleAuthorizer
+	PostOrigin         = model.PostOrigin
+	ForumEntry         = model.ForumEntry
+	ForumPage          = model.ForumPage
+	ForumInput         = model.ForumInput
+	Target             = model.Target
+	TargetKind         = model.TargetKind
+	HideInput          = model.HideInput
+	RestoreInput       = model.RestoreInput
+	Hide               = model.Hide
+	WarnInput          = model.WarnInput
+	Sanction           = model.Sanction
+	SanctionKind       = model.SanctionKind
+	SanctionCursor     = model.SanctionCursor
+	SanctionPage       = model.SanctionPage
+	HiddenContent      = model.HiddenContent
+	HiddenCursor       = model.HiddenCursor
+	HiddenPage         = model.HiddenPage
+	ContentOwner       = model.ContentOwner
+	ContentAuthor      = model.ContentAuthor
+	ForumThread        = model.ForumThread
+	ForumThreadView    = model.ForumThreadView
+	LinkAvailability   = model.LinkAvailability
+
 	TakedownContentError = stats.TakedownContentError
 	Viewer               = engage.Viewer
+	EvidenceSnapshot     = evidence.Snapshot
+	EvidenceExcerpt      = evidence.Excerpt
+	EvidenceContent      = evidence.Content
+	EvidenceImage        = evidence.Image
+	EvidenceRef          = evidence.Ref
+	EvidenceFreezeInput  = evidence.FreezeInput
 	RecountReport        = stats.Report
 	CountDrift           = stats.Drift
 )
@@ -139,33 +192,69 @@ const (
 	TargetForumEntry  = model.TargetForumEntry
 	TargetPost        = model.TargetPost
 	SanctionWarning   = model.SanctionWarning
-	// MaxTopPosts 是 TopPosts 能回的篇數上限。
+
 	MaxTopPosts = model.MaxTopPosts
+
+	DefaultTrendingWindow = model.DefaultTrendingWindow
+
+	ScheduleByOwner      = model.ScheduleByOwner
+	ScheduleByDelegation = model.ScheduleByDelegation
+	SchedulePending      = model.SchedulePending
+	SchedulePublished    = model.SchedulePublished
+	ScheduleCanceled     = model.ScheduleCanceled
+	CancelAuthorityLost  = model.CancelAuthorityLost
+	CancelDeleted        = model.CancelDeleted
+	CancelTakenDown      = model.CancelTakenDown
+	CancelNotPublishable = model.CancelNotPublishable
+	CancelRetryExhausted = model.CancelRetryExhausted
+	CancelExpired        = model.CancelExpired
+	CancelReplaced       = model.CancelReplaced
+	CancelOwnerCanceled  = model.CancelOwnerCanceled
+	OriginDirect         = model.OriginDirect
+	OriginScheduled      = model.OriginScheduled
+
+	MinScheduleLead = model.MinScheduleLead
+	MaxScheduleLead = model.MaxScheduleLead
+
+	ScheduleExpiry = model.ScheduleExpiry
 )
 
-// PostStatusValues 回傳全部貼文狀態。
-func PostStatusValues() []PostStatus { return model.PostStatusValues() }
+type ScheduleAuthorizerFunc func(ctx context.Context, p ScheduledPublish) error
 
-// ActorKindValues 回傳全部互動者種類。
-func ActorKindValues() []ActorKind { return model.ActorKindValues() }
-
-// SanctionKindValues 回傳全部處分種類。
-func SanctionKindValues() []SanctionKind { return model.SanctionKindValues() }
-
-// Module 是 social 模組。
-type Module struct {
-	post      *post.Service
-	comment   *comment.Service
-	forum     *forum.Service
-	engage    *engage.Service
-	sanction  *sanction.Service
-	stats     *stats.Service
-	purge     *purge.Service
-	mediaSync *media.RefSyncer
-	jobs      jobs.Enqueuer
+func (f ScheduleAuthorizerFunc) AuthorizeScheduledPublish(ctx context.Context, p ScheduledPublish) error {
+	return f(ctx, p)
 }
 
-// New 建立模組。
+var ErrScheduleDenied = model.ErrScheduleDenied
+
+func ScheduleKindValues() []ScheduleKind { return model.ScheduleKindValues() }
+
+func ScheduleStateValues() []ScheduleState { return model.ScheduleStateValues() }
+
+func CancelReasonValues() []CancelReason { return model.CancelReasonValues() }
+
+func PostStatusValues() []PostStatus { return model.PostStatusValues() }
+
+func ActorKindValues() []ActorKind { return model.ActorKindValues() }
+
+func SanctionKindValues() []SanctionKind { return model.SanctionKindValues() }
+
+type Module struct {
+	post     *post.Service
+	comment  *comment.Service
+	forum    *forum.Service
+	engage   *engage.Service
+	sanction *sanction.Service
+	evidence *evidence.Service
+	stats    *stats.Service
+	purge    *purge.Service
+	screen   *screen.Service
+	cache    readcache.Cache
+	jobs     jobs.Enqueuer
+	cancel   schedule.Canceler
+	now      func() time.Time
+}
+
 func New(d Deps) *Module {
 	if d.Now == nil || d.NewID == nil {
 		panic("social: Now 與 NewID 是必要的")
@@ -178,239 +267,294 @@ func New(d Deps) *Module {
 	}
 	actors := actor.Resolver{Buyers: d.Buyers, Blocks: d.StoreBlocks}
 	cache := readcache.Cache{Jobs: d.Jobs, Stores: d.Stores}
-	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache})
+	authorizers := map[ScheduleKind]ScheduleAuthorizer{ScheduleByOwner: post.OwnerAuthorizer(d.Stores)}
+	maps.Copy(authorizers, d.ScheduleAuthorizers)
+	if err := post.ValidateAuthorizers(authorizers); err != nil {
+		panic(err)
+	}
+	cancel := schedule.Canceler{DB: d.DB, Events: d.Events}
+	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache, Cancel: cancel})
+	sanctions := sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now})
+	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, sanctions, d.Now, d.NewID)
+	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Unchanged: ev.Unchanged, Now: d.Now})
 	return &Module{
-		post:      post.New(post.Deps{DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, NewID: d.NewID, Now: d.Now}),
-		comment:   comment.New(comment.Deps{DB: d.DB, Events: d.Events, Actors: actors, NewID: d.NewID, Now: d.Now}),
-		forum:     forum.New(forum.Deps{DB: d.DB, Actors: actors, NewID: d.NewID, Now: d.Now}),
-		engage:    engage.New(engage.Deps{DB: d.DB, Events: d.Events, Actors: actors, Now: d.Now}),
-		sanction:  sanction.New(sanction.Deps{DB: d.DB, Cache: cache, NewID: d.NewID, Now: d.Now}),
-		stats:     st,
-		purge:     purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Stats: st, Cache: cache, Now: d.Now}),
-		mediaSync: mediaref.NewSyncer(d.DB, d.Media, d.Jobs, d.Now, d.Logger),
-		jobs:      d.Jobs,
+		post: post.New(post.Deps{
+			DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, Cancel: cancel, Authorizers: authorizers,
+			HasOpenReview: d.HasOpenMatchReview, Screen: sc.Enqueue, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		}),
+		screen:   sc,
+		cache:    cache,
+		comment:  comment.New(comment.Deps{DB: d.DB, Events: d.Events, Actors: actors, NewID: d.NewID, Now: d.Now}),
+		forum:    forum.New(forum.Deps{DB: d.DB, Actors: actors, NewID: d.NewID, Now: d.Now}),
+		engage:   engage.New(engage.Deps{DB: d.DB, Events: d.Events, Actors: actors, Now: d.Now}),
+		sanction: sanctions,
+		evidence: ev,
+		stats:    st,
+		purge:    purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stats: st, Cache: cache, Cancel: cancel, Evidence: ev, Now: d.Now}),
+		jobs:     d.Jobs,
+		cancel:   cancel,
+		now:      d.Now,
 	}
 }
 
-// CreatePost 新增貼文；店家要有 CapMarketing。Publish 為真時同一個動作發布（公開要件在這裡驗證）。
-func (m *Module) CreatePost(ctx context.Context, store seller.Store, in CreatePostInput) (Post, error) {
-	return m.post.Create(ctx, store, in)
+func (m *Module) CreatePost(ctx context.Context, store seller.Store, in CreatePostInput, actor *delegatedactor.Actor) (Post, error) {
+	return m.post.Create(ctx, store, in, actor)
 }
 
-// UpdatePost 修改貼文（帶讀取時的版本）；店家要有 CapMarketing。
-func (m *Module) UpdatePost(ctx context.Context, store seller.Store, in UpdatePostInput) (Post, error) {
-	return m.post.Update(ctx, store, in)
+func (m *Module) UpdatePost(ctx context.Context, store seller.Store, in UpdatePostInput, actor *delegatedactor.Actor) (Post, error) {
+	return m.post.Update(ctx, store, in, actor)
 }
 
-// PublishPost 發布貼文；店家要有 CapMarketing。
-func (m *Module) PublishPost(ctx context.Context, store seller.Store, postID uuid.UUID, version int64) (Post, error) {
-	return m.post.Publish(ctx, store, postID, version)
+func (m *Module) PublishPost(ctx context.Context, store seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) (Post, error) {
+	return m.post.Publish(ctx, store, postID, version, actor)
 }
 
-// UnpublishPost 下架貼文；店家要有 CapContentContract。
-func (m *Module) UnpublishPost(ctx context.Context, store seller.Store, postID uuid.UUID, version int64) (Post, error) {
-	return m.post.Unpublish(ctx, store, postID, version)
+func (m *Module) UnpublishPost(ctx context.Context, store seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) (Post, error) {
+	return m.post.Unpublish(ctx, store, postID, version, actor)
 }
 
-// DeletePost 軟刪貼文（冪等）；店家要有 CapContentContract。version 為 0 表示不檢查版本。
-func (m *Module) DeletePost(ctx context.Context, store seller.Store, postID uuid.UUID, version int64) error {
-	return m.post.Delete(ctx, store, postID, version)
+func (m *Module) DeleteOwnPost(ctx context.Context, store seller.Store, postID uuid.UUID, version int64) error {
+	return m.post.DeleteOwn(ctx, store, postID, version)
 }
 
-// OwnPost 讀店家自己的貼文（任何狀態）。
+func (m *Module) SchedulePost(ctx context.Context, store seller.Store, in SchedulePostInput, actor *delegatedactor.Actor) (ScheduledPost, error) {
+	return m.post.Schedule(ctx, store, in, actor)
+}
+
+func (m *Module) CancelPostSchedule(ctx context.Context, store seller.Store, postID uuid.UUID, version int64) (int64, error) {
+	return m.post.CancelSchedule(ctx, store, postID, version)
+}
+
+func (m *Module) CancelScheduledBy(ctx context.Context, kind ScheduleKind, refs []string, reason CancelReason) ([]uuid.UUID, error) {
+	if err := checkCancelArgs(kind, reason); err != nil {
+		return nil, err
+	}
+	return m.cancel.ByScheduler(ctx, kind, refs, reason, m.now().UTC())
+}
+
+func (m *Module) CancelDelegatedSchedulesOfStore(ctx context.Context, storeID int64, reason CancelReason) ([]uuid.UUID, error) {
+	if err := checkCancelArgs(ScheduleByDelegation, reason); err != nil {
+		return nil, err
+	}
+	return m.cancel.OfStoreByKind(ctx, storeID, ScheduleByDelegation, reason, m.now().UTC())
+}
+
+func (m *Module) PendingSchedulerRefs(ctx context.Context, kind ScheduleKind) ([]string, error) {
+	return m.post.PendingSchedulerRefs(ctx, kind)
+}
+
+func checkCancelArgs(kind ScheduleKind, reason CancelReason) error {
+	if !slices.Contains(ScheduleKindValues(), kind) {
+		return fmt.Errorf("social：不認得的排程發起者種類 %q", kind)
+	}
+	if !slices.Contains(CancelReasonValues(), reason) {
+		return fmt.Errorf("social：不認得的排程取消原因 %q", reason)
+	}
+	return nil
+}
+
+func (m *Module) ListPendingSchedules(ctx context.Context, storeID int64, after *ScheduleCursor, size int32) (SchedulePage, error) {
+	return m.post.ListPendingSchedules(ctx, storeID, after, size)
+}
+
+func (m *Module) PublishScheduledAttempt(ctx context.Context, scheduleID uuid.UUID, final bool) error {
+	return m.post.RunScheduledAttempt(ctx, scheduleID, final)
+}
+
+func (m *Module) PublishScheduled(ctx context.Context, scheduleID uuid.UUID) error {
+	return m.post.RunScheduled(ctx, scheduleID)
+}
+
+func (m *Module) MyPost(ctx context.Context, store seller.Store, id uuid.UUID) (Post, error) {
+	return m.post.Mine(ctx, store, id)
+}
+
+func (m *Module) ListMyPosts(ctx context.Context, store seller.Store, status PostStatus, after *CreatedPostCursor, size int32) (CreatedPostPage, error) {
+	return m.post.ListMine(ctx, store, status, after, size)
+}
+
+func (m *Module) StoreSocialSummary(ctx context.Context, store seller.Store) (StoreSummary, error) {
+	return m.post.Summary(ctx, store)
+}
+
+func (m *Module) ListStoreComments(ctx context.Context, store seller.Store, postID *uuid.UUID, unreplied bool, after *CommentCursor, size int32) (CommentPage, error) {
+	return m.comment.ListForStore(ctx, store, postID, unreplied, after, size)
+}
+
 func (m *Module) OwnPost(ctx context.Context, storeID int64, id uuid.UUID) (Post, error) {
 	return m.post.Own(ctx, storeID, id)
 }
 
-// PublicPost 讀觀看者可讀的貼文（c.BuyerID 是觀看者，0 是未登入；觀看者封鎖的店的貼文讀不到）；其他一律 NotFound。讀取不計瀏覽數（RecordView 另外呼叫）。
 func (m *Module) PublicPost(ctx context.Context, c Caller, id uuid.UUID) (Post, error) {
 	return m.post.Public(ctx, c, id)
 }
 
-// ListFeed 是動態牆（觀看者可讀的貼文，最新發布的在前；c.BuyerID 封鎖的店不出現，過濾在分頁之前）。
+func (m *Module) PubliclyReadablePosts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return m.post.PublicIDs(ctx, ids)
+}
+
 func (m *Module) ListFeed(ctx context.Context, c Caller, after *PostCursor, size int32) (PostPage, error) {
 	return m.post.ListFeed(ctx, c, after, size)
 }
 
-// ListStorePosts 是店家頁的貼文。
 func (m *Module) ListStorePosts(ctx context.Context, c Caller, storeID int64, after *PostCursor, size int32) (PostPage, error) {
 	return m.post.ListStore(ctx, c, storeID, after, size)
 }
 
-// ListHashtagPosts 列出某個標籤的觀看者可讀的貼文。
 func (m *Module) ListHashtagPosts(ctx context.Context, c Caller, tag string, after *PostCursor, size int32) (PostPage, error) {
 	return m.post.ListByHashtag(ctx, c, tag, after, size)
 }
 
-// ListOwnPosts 是店主自己的貼文（含草稿與下架）；status 為空字串不篩選。
-func (m *Module) ListOwnPosts(ctx context.Context, storeID int64, status PostStatus, after *OwnPostCursor, size int32) (OwnPostPage, error) {
+func (m *Module) ListOwnPosts(ctx context.Context, storeID int64, status PostStatus, after *CreatedPostCursor, size int32) (CreatedPostPage, error) {
 	return m.post.ListOwn(ctx, storeID, status, after, size)
 }
 
-// TopPosts 是「本週主題」：最近發布的 30 篇觀看者可讀的貼文中瀏覽數最高的 n 篇（n 最多 30，同分以發布時間、ID 排），不分頁。
+func (m *Module) ListAdminPosts(ctx context.Context, f AdminPostFilter, after *CreatedPostCursor, size int32) (CreatedPostPage, error) {
+	return m.post.ListAdmin(ctx, f, after, size)
+}
+
 func (m *Module) TopPosts(ctx context.Context, c Caller, n int32) ([]Post, error) {
 	return m.post.Top(ctx, c, n)
 }
 
-// SuggestHashtags 是標籤的建議（前綴，或 contains 為真時包含）。全域彙總，不依觀看者。
 func (m *Module) SuggestHashtags(ctx context.Context, q string, contains bool, limit int32) ([]HashtagCount, error) {
 	return m.post.SuggestHashtags(ctx, q, contains, limit)
 }
 
-// TrendingHashtags 是熱門標籤：發布時間在 [from, to) 內的公開貼文上各標籤的貼文數。全域彙總，不依觀看者。
 func (m *Module) TrendingHashtags(ctx context.Context, from, to time.Time, limit int32) ([]HashtagCount, error) {
 	return m.post.TrendingHashtags(ctx, from, to, limit)
 }
 
-// CreateComment 新增留言或回覆（互動者依貼文歸屬推導；回覆只限貼文所屬的店家）。
 func (m *Module) CreateComment(ctx context.Context, c Caller, in CommentInput) (Comment, error) {
 	return m.comment.Create(ctx, c, in)
 }
 
-// UpdateComment 修改自己的留言（被隱藏的不能修改）。
-func (m *Module) UpdateComment(ctx context.Context, c Caller, id uuid.UUID, body string) (Comment, error) {
-	return m.comment.Update(ctx, c, id, body)
+func (m *Module) UpdateComment(ctx context.Context, c Caller, id uuid.UUID, version int64, body string) (Comment, error) {
+	return m.comment.Update(ctx, c, id, version, body)
 }
 
-// DeleteComment 刪除留言：作者或貼文所屬的店；冪等。
-func (m *Module) DeleteComment(ctx context.Context, c Caller, id uuid.UUID) error {
-	return m.comment.Delete(ctx, c, id)
+func (m *Module) DeleteComment(ctx context.Context, c Caller, id uuid.UUID, version int64) error {
+	return m.comment.Delete(ctx, c, id, version)
 }
 
-// ListComments 列出貼文的頂層留言（刪除或隱藏而底下有可見回覆的是佔位項目；與 c.BuyerID 任一方向有個人封鎖的買家的留言連同回覆整則不出現，不留佔位）；
-// 店主讀自己的貼文不必公開，也不套個人封鎖。
 func (m *Module) ListComments(ctx context.Context, c Caller, postID uuid.UUID, after *CommentCursor, size int32) (CommentPage, error) {
 	return m.comment.ListTopLevel(ctx, c, postID, after, size)
 }
 
-// ListReplies 列出頂層留言的回覆。
-func (m *Module) ListReplies(ctx context.Context, c Caller, parentID uuid.UUID, after *CommentCursor, size int32) (CommentPage, error) {
-	return m.comment.ListReplies(ctx, c, parentID, after, size)
+func (m *Module) ListReplies(ctx context.Context, c Caller, postID, parentID uuid.UUID, after *CommentCursor, size int32) (CommentPage, error) {
+	return m.comment.ListReplies(ctx, c, postID, parentID, after, size)
 }
 
-// CreateForumEntry 在店家的討論區新增留言或回覆。
 func (m *Module) CreateForumEntry(ctx context.Context, c Caller, in ForumInput) (ForumEntry, error) {
 	return m.forum.Create(ctx, c, in)
 }
 
-// UpdateForumEntry 修改自己的討論區留言。
-func (m *Module) UpdateForumEntry(ctx context.Context, c Caller, id uuid.UUID, body string) (ForumEntry, error) {
-	return m.forum.Update(ctx, c, id, body)
+func (m *Module) UpdateForumEntry(ctx context.Context, c Caller, id uuid.UUID, version int64, body string) (ForumEntry, error) {
+	return m.forum.Update(ctx, c, id, version, body)
 }
 
-// DeleteForumEntry 刪除討論區留言：作者或該店；冪等。
-func (m *Module) DeleteForumEntry(ctx context.Context, c Caller, id uuid.UUID) error {
-	return m.forum.Delete(ctx, c, id)
+func (m *Module) DeleteForumEntry(ctx context.Context, c Caller, id uuid.UUID, version int64) error {
+	return m.forum.Delete(ctx, c, id, version)
 }
 
-// ListForumEntries 列出店家討論區的頂層留言（觀看者封鎖了這家店，或與作者任一方向有個人封鎖時，對應的內容不出現；店主讀自己的討論區不套個人封鎖）。
 func (m *Module) ListForumEntries(ctx context.Context, c Caller, storeID int64, after *CommentCursor, size int32) (ForumPage, error) {
 	return m.forum.ListTopLevel(ctx, c, storeID, after, size)
 }
 
-// ListForumReplies 列出頂層討論區留言的回覆。
-func (m *Module) ListForumReplies(ctx context.Context, c Caller, parentID uuid.UUID, after *CommentCursor, size int32) (ForumPage, error) {
-	return m.forum.ListReplies(ctx, c, parentID, after, size)
+func (m *Module) GetForumThread(ctx context.Context, c Caller, storeID int64, threadID uuid.UUID, size int32) (ForumThreadView, error) {
+	return m.forum.GetThread(ctx, c, storeID, threadID, size)
 }
 
-// LikePost 對公開可讀的貼文按讚（買家）；已經按過回 false。
+func (m *Module) ListForumReplies(ctx context.Context, c Caller, storeID int64, parentID uuid.UUID, after *CommentCursor, size int32) (ForumPage, error) {
+	return m.forum.ListReplies(ctx, c, storeID, parentID, after, size)
+}
+
 func (m *Module) LikePost(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error) {
 	return m.engage.LikePost(ctx, buyerID, postID)
 }
 
-// UnlikePost 取消讚；沒有按過回 false。
 func (m *Module) UnlikePost(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error) {
 	return m.engage.UnlikePost(ctx, buyerID, postID)
 }
 
-// PostsLikedBy 回傳買家按過讚的貼文（批次）。
 func (m *Module) PostsLikedBy(ctx context.Context, buyerID int64, postIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return m.engage.PostsLikedBy(ctx, buyerID, postIDs)
 }
 
-// LikeComment 對公開可讀的留言按讚。
 func (m *Module) LikeComment(ctx context.Context, c Caller, commentID uuid.UUID) (bool, error) {
 	return m.engage.LikeComment(ctx, c, commentID)
 }
 
-// UnlikeComment 取消留言的讚。
 func (m *Module) UnlikeComment(ctx context.Context, c Caller, commentID uuid.UUID) (bool, error) {
 	return m.engage.UnlikeComment(ctx, c, commentID)
 }
 
-// CommentsLikedBy 回傳互動者按過讚的留言（批次）。
 func (m *Module) CommentsLikedBy(ctx context.Context, a Actor, commentIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return m.engage.CommentsLikedBy(ctx, a, commentIDs)
 }
 
-// RecordShare 記一次分享（買家；同一位買家同一篇只算一次）。
 func (m *Module) RecordShare(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error) {
 	return m.engage.RecordShare(ctx, buyerID, postID)
 }
 
-// RecordView 記一次瀏覽（只計公開可讀的貼文；同一篇、同一個台北日、同一個觀看者只算一次；匿名沒有 IP 時不計）。回傳這次有沒有計入。
-// 店主與代行的讀取由呼叫方不呼叫。
-func (m *Module) RecordView(ctx context.Context, postID uuid.UUID, v Viewer) (bool, error) {
-	return m.engage.RecordView(ctx, postID, v)
+func (m *Module) RecordView(ctx context.Context, c Caller, postID uuid.UUID, v Viewer) (bool, error) {
+	return m.engage.RecordView(ctx, c, postID, v)
 }
 
-// ContentOwner 回傳內容的歸屬（存在、作者、所屬店家、是否公開可讀），給 moderation 在建立處分前驗證。
+func (m *Module) CommentForRelay(ctx context.Context, id uuid.UUID) (Comment, error) {
+	return m.comment.ForRelay(ctx, id)
+}
+
 func (m *Module) ContentOwner(ctx context.Context, t Target) (ContentOwner, error) {
 	return m.sanction.Owner(ctx, t)
 }
 
-// Hide 隱藏一則買家寫的留言或討論區留言（會在 moderation 的 transaction 內被呼叫）；已有未還原的隱藏時回既有的（冪等）。
+func (m *Module) ContentAuthorFor(ctx context.Context, c Caller, t Target) (ContentAuthor, error) {
+	return m.sanction.AuthorFor(ctx, c, t)
+}
+
+func (m *Module) AvailableLinks(ctx context.Context, postIDs []uuid.UUID, threads []ForumThread) (LinkAvailability, error) {
+	return m.sanction.AvailableLinks(ctx, postIDs, threads)
+}
+
 func (m *Module) Hide(ctx context.Context, in HideInput) (Hide, error) {
 	return m.sanction.Hide(ctx, in)
 }
 
-// Restore 是管理員更正：還原目前的隱藏，內容立即可見。
 func (m *Module) Restore(ctx context.Context, in RestoreInput) (Hide, error) {
 	return m.sanction.Restore(ctx, in)
 }
 
-// Warn 對買家寫一筆警告。
 func (m *Module) Warn(ctx context.Context, in WarnInput) (Sanction, error) {
 	return m.sanction.Warn(ctx, in)
 }
 
-// MySanctions 是買家自己的處分紀錄。
 func (m *Module) MySanctions(ctx context.Context, buyerID int64, after *SanctionCursor, size int32) (SanctionPage, error) {
 	return m.sanction.MySanctions(ctx, buyerID, after, size)
 }
 
-// MyHiddenContent 是買家自己被隱藏的內容與理由。
 func (m *Module) MyHiddenContent(ctx context.Context, buyerID int64, after *HiddenCursor, size int32) (HiddenPage, error) {
 	return m.sanction.MyHiddenContent(ctx, buyerID, after, size)
 }
 
-// RecountAll 對全部可重算的計數跑重算與覆寫並回報漂移（手動全量重算：子命令 social-recount；改了計數定義的 migration 在同一步跑一次）。
 func (m *Module) RecountAll(ctx context.Context) (RecountReport, error) {
 	return m.stats.RecountAll(ctx)
 }
 
-// Reconcile 是每日對帳：全量重算，漂移不為 0 時記 warn log。它是 social.reconcile_counts job 的內容，給 worker 與測試呼叫。
 func (m *Module) Reconcile(ctx context.Context) (RecountReport, error) { return m.stats.Reconcile(ctx) }
 
-// PurgeBuyerContent 清除買家的社群內容（軟刪留言與討論區留言、刪讚與分享、重算計數）。它是 social.purge_buyer_content job 的內容，
-// 給 worker 與測試呼叫；冪等。
 func (m *Module) PurgeBuyerContent(ctx context.Context, buyerID int64) error {
 	return m.purge.PurgeBuyer(ctx, buyerID)
 }
 
-// PurgeStoreContent 清除退場店家的社群內容（軟刪貼文並釋放圖片引用、軟刪討論區留言與店家身分的留言、重算計數）。它是
-// social.purge_store_content job 的內容；冪等。
 func (m *Module) PurgeStoreContent(ctx context.Context, storeID int64) error {
 	return m.purge.PurgeStore(ctx, storeID)
 }
 
-// CleanupViews 清掉瀏覽去重用的舊 salt 與去重列。它是 social.cleanup_views job 的內容。
+func (m *Module) SweepPurge(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }
+
 func (m *Module) CleanupViews(ctx context.Context) error { return m.purge.CleanupViews(ctx) }
 
-// OnBuyerDeletionRequested 是買家進入刪除中時同 transaction 的訂閱者（單體規則 4 的原子狀態變更）：把「這位買家不再營運中」記進自己的 inactive_authors，
-// 並讓他的內容在同一個 transaction 重新求值（旗標與計數一起改，資料庫與 API 的讀取立即看不到他的內容，沒有 job 的延遲），再排實體清除的 job；網站的快取頁由這個 job 失效（同 transaction 排入、立即可跑，晚秒級，快取 TTL 保底）。
-// 事實的複本是 social 自己的列（buyer 擁有事實，buyer.pub_inactive_buyers 留給每日對帳核對）；鎖的順序 identity → buyer → seller → social：
-// 訂閱者在買家的事件裡鎖 social 的列，所以 accountdeletion 在派發事件之前先鎖完買家與店家（TestDeletionLocksBuyerAndSellerBeforeSocialRows 量這個順序）。
 func (m *Module) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {
 	if _, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt); err != nil {
 		return err
@@ -418,8 +562,6 @@ func (m *Module) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDele
 	return purge.EnqueueBuyer(ctx, m.jobs, e.BuyerID)
 }
 
-// OnBuyerDeleted 是買家關閉時同 transaction 的訂閱者：同 OnBuyerDeletionRequested（冪等）。沒有開啟中的訂單時買家直接從營運中關閉，
-// 只發這個事件、沒有 BuyerDeletionRequested，所以兩個事件都要訂、都要寫複本與排清除 job（TestDirectCloseStillHidesUncountsAndPurges）。
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
 	if _, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt); err != nil {
 		return err
@@ -427,57 +569,163 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 	return purge.EnqueueBuyer(ctx, m.jobs, e.BuyerID)
 }
 
-// OnMeasureCreated 是 seller 建立措施時同 transaction 的訂閱者（單體規則 4 的原子狀態變更）：只處理內容下架（Contents 不空），把對象寫進自己的
-// content_takedowns，讓被下架的留言與討論區留言重新求值，並排受影響的貼文與店面頁的快取失效（貼文的公開讀取直接探測複本）。內容不存在、已刪除或不是措施的店家寫的時回 *TakedownContentError（歸屬核對在這裡，每條建立入口共用），
-// 措施跟著回滾。鎖的順序 identity → buyer → seller → social：訂閱者在 seller 的事件裡鎖 social 的列。
 func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
-	if len(e.Contents) == 0 {
+	if e.Kind != seller.MeasureContentTakedown {
 		return nil
 	}
-	return m.stats.ApplyTakedowns(ctx, e.MeasureID, e.StoreID, e.OccurredAt, takedownContents(e.Contents))
+	contents := takedownContents(e.Contents)
+	if len(contents) == 0 {
+		return nil
+	}
+	var refs []evidence.Ref
+	for _, c := range contents {
+		if _, referenced := e.EvidenceSnapshots[seller.ContentRef{Kind: c.Kind, ID: c.ID}]; !referenced {
+			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
+		}
+	}
+	if len(refs) > 0 && e.EvidenceSnapshots == nil {
+		return errors.New("social: MeasureCreated evidence references must be writable")
+	}
+	if err := m.stats.ApplyTakedowns(ctx, e.MeasureID, e.StoreID, e.OccurredAt, contents); err != nil {
+		return err
+	}
+	if err := m.evidence.RegisterFingerprints(ctx, e); err != nil {
+		return err
+	}
+	for ref, evidenceRef := range e.EvidenceSnapshots {
+		if evidenceRef.OwnerKind == seller.EvidenceOwnerSocial && ref.Kind.Social() {
+			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", e.MeasureID); err != nil {
+				return err
+			}
+		}
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: e.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: e.MeasureID}, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		ref := seller.ContentRef{Kind: seller.ContentKind(row.Kind), ID: row.ContentID}
+		e.EvidenceSnapshots[ref] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerSocial, SnapshotID: row.ID}
+	}
+	return nil
 }
 
-// OnMeasureRevoked 是 seller 撤銷措施時同 transaction 的訂閱者：刪除該措施的複本並讓內容重新求值，內容立即回到公開讀取。同一則內容被另一個未撤銷的措施
-// 下架時仍然隱藏。
+func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {
+	_, err := m.evidence.Freeze(ctx, in)
+	return evidenceFreezeError(ctx, err)
+}
+
+func (m *Module) FreezeEvidenceSnapshots(ctx context.Context, in EvidenceFreezeInput) ([]EvidenceSnapshot, error) {
+	rows, err := m.evidence.Freeze(ctx, in)
+	return rows, evidenceFreezeError(ctx, err)
+}
+
+func evidenceFreezeError(ctx context.Context, err error) error {
+	if errors.Is(err, evidence.ErrReportTargetNotFound) {
+		return apperr.NotFound("%s", text.HideContentNotFound())
+	}
+	return err
+}
+
+func (m *Module) EvidenceSnapshots(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.Snapshots(ctx, ids)
+}
+
+func (m *Module) EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.SnapshotsByIDs(ctx, ids)
+}
+
+func (m *Module) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holderKind string, holderID uuid.UUID) error {
+	return m.evidence.HoldEvidenceSnapshot(ctx, id, holderKind, holderID)
+}
+
+func (m *Module) EvidenceExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
+	return m.evidence.Excerpts(ctx, ids, excerptRunes)
+}
+
+func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
+
 func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
-	if len(e.Contents) == 0 {
+	contents := takedownContents(e.Contents)
+	if len(contents) == 0 {
 		return nil
 	}
-	return m.stats.ReleaseTakedowns(ctx, e.MeasureID)
+	if err := m.stats.ReleaseTakedowns(ctx, e.MeasureID); err != nil {
+		return err
+	}
+	for _, ref := range e.Contents {
+		if ref.Kind != seller.ContentPost {
+			continue
+		}
+		var snapshot *seller.EvidenceSnapshotRef
+		if s, ok := e.EvidenceSnapshots[ref]; ok {
+			snapshot = &s
+		}
+		if err := m.screen.EnqueueSince(ctx, ref.ID, snapshot); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (m *Module) OnMatchReviewOpened(ctx context.Context, e seller.MatchReviewOpened) error {
+	if e.Content.Kind != seller.ContentPost {
+		return nil
+	}
+	if err := m.evidence.OnMatchReviewOpened(ctx, e); err != nil {
+		return err
+	}
+	return m.cache.BustPost(ctx, e.Content.ID, e.StoreID)
+}
+
+func (m *Module) OnMatchReviewClosed(ctx context.Context, e seller.MatchReviewClosed) error {
+	if e.Content.Kind != seller.ContentPost {
+		return nil
+	}
+	if err := m.cache.BustPost(ctx, e.Content.ID, e.StoreID); err != nil {
+		return err
+	}
+	if e.Status != seller.MatchReviewReleased && e.Status != seller.MatchReviewVoided {
+		return nil
+	}
+	return m.screen.EnqueueSince(ctx, e.Content.ID, e.EvidenceRef)
+}
+
+func (m *Module) ScreenPost(ctx context.Context, postID uuid.UUID, since *seller.EvidenceSnapshotRef) error {
+	return m.screen.Screen(ctx, postID, since)
+}
+
+func (m *Module) AddScreenWorkers(workers *river.Workers) {
+	if err := m.screen.Ready(); err != nil {
+		panic(err.Error())
+	}
+	screen.AddWorkers(workers, m.screen)
 }
 
 func takedownContents(refs []seller.ContentRef) []stats.Content {
-	out := make([]stats.Content, len(refs))
-	for i, r := range refs {
-		out[i] = stats.Content{Kind: r.Kind, ID: r.ID}
+	var out []stats.Content
+	for _, r := range refs {
+		if r.Kind.Social() || !r.Kind.Valid() {
+			out = append(out, stats.Content{Kind: r.Kind, ID: r.ID})
+		}
 	}
 	return out
 }
 
-// OnStoreRetired 是店家退場時同 transaction 的訂閱者：只排清除 job；可見性由 seller.pub_exposable_stores 在讀取時擋住。
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
 	return purge.EnqueueStore(ctx, m.jobs, e.StoreID)
 }
 
-// SyncMedia 同步一個 media ref（貼文圖，ref_id 是貼文的 UUID）的引用：Link 貼文目前的圖，Unlink 退場的圖。它是 social.media_sync job
-// 的內容，給 worker 與測試呼叫；回傳是否要再跑一輪。
-func (m *Module) SyncMedia(ctx context.Context, ref media.Ref) (media.SyncResult, error) {
-	return m.mediaSync.Sync(ctx, ref)
-}
-
-// SweepMedia 執行 media 引用的保底掃描；回傳補排的 ref 數。它是 social.media_sweep job 的內容。
-func (m *Module) SweepMedia(ctx context.Context) (int, error) { return m.mediaSync.Sweep(ctx) }
-
-// AddWorkers 登記本模組的 River worker：media 引用、清除、瀏覽資料清理與每日對帳。
 func (m *Module) AddWorkers(workers *river.Workers) {
-	mediaref.AddWorkers(workers, m.mediaSync)
 	purge.AddWorkers(workers, m.purge)
+	evidence.AddWorkers(workers, m.evidence)
 	stats.AddWorkers(workers, m.stats)
+	post.AddWorkers(workers, m.post)
 }
 
-// PeriodicJobs 回傳週期 job：media 引用的保底掃描、瀏覽資料清理、每日對帳。
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	out := mediaref.PeriodicJobs()
-	out = append(out, purge.PeriodicJobs()...)
-	return append(out, stats.PeriodicJobs()...)
+	return slices.Concat(purge.PeriodicJobs(), stats.PeriodicJobs(), evidence.PeriodicJobs())
 }

@@ -15,19 +15,15 @@ scrape_configs:
         refresh_interval: 5s
 
     relabel_configs:
-      # 提取容器名稱
       - source_labels: ['__meta_docker_container_name']
         regex: '/(.*)'
         target_label: 'container_name'
 
-      # 提取 compose service 名稱
       - source_labels: ['__meta_docker_container_label_com_docker_compose_service']
         target_label: 'service'
 
-      # 提取 project
       - source_labels: ['__meta_docker_container_label_com_docker_compose_project']
         target_label: 'project'
 
-      # 添加環境（monitoring VM 上的監控服務本身）
       - replacement: 'monitoring'
         target_label: 'environment'

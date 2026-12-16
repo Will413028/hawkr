@@ -2,7 +2,6 @@ package io.github.will413028.hawkr.order.service;
 
 import io.github.will413028.hawkr.common.utils.code.GrpcResponseCode;
 import io.github.will413028.hawkr.common.utils.code.OrderCancelReason;
-import io.github.will413028.hawkr.order.checkout.client.CheckoutCouponGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.PaymentGrpcClient;
 import io.github.will413028.hawkr.order.mq.PaymentEventHandler;
 import io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoResponse;
@@ -25,25 +24,17 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * PENDING_PAYMENT 訂單系統批次取消共用編排測試（03 §5.1a.2 / §8.5）。
- *
- * 覆蓋 gate 各分支：PAID 收斂跳過、確定非 PAID 照舊取消、付款真相未知（RPC 失敗／非成功碼）
- * fail-safe 保守跳過（MQ-01），以及 CAS 0 rows 已被他流程處理。此防護於付款逾時與賣家停權批次
- * 取消兩路徑共用（cancelReason 只是透傳參數，不影響防護本身）。
- */
 @ExtendWith(MockitoExtension.class)
 class OrderExpiryCancellationServiceTest {
-
     @Mock PaymentGrpcClient paymentGrpcClient;
     @Mock PaymentEventHandler paymentEventHandler;
-    @Mock CheckoutCouponGrpcClient checkoutCouponGrpcClient;
+    @Mock CouponReleaseService couponReleaseService;
 
     private static final String ORDER_NO = "O400280260";
 
     private OrderExpiryCancellationService newService() {
         return new OrderExpiryCancellationService(
-                paymentGrpcClient, paymentEventHandler, checkoutCouponGrpcClient);
+                paymentGrpcClient, paymentEventHandler, couponReleaseService);
     }
 
     @Test
@@ -55,7 +46,7 @@ class OrderExpiryCancellationServiceTest {
                 .setAmount("1000")
                 .setPayTime("")
                 .setPaymentType("CREDIT_CARD")
-                .setStatus("1") // PaymentTransactionStatus.PAID
+                .setStatus("1")
                 .build();
         GetActivePaymentStatusByOrderNoResponse response = GetActivePaymentStatusByOrderNoResponse.newBuilder()
                 .setCode(GrpcResponseCode.SUCCESS.code())
@@ -73,7 +64,7 @@ class OrderExpiryCancellationServiceTest {
     }
 
     @Test
-    @DisplayName("非已付款（查無交易）→ 照舊走 CAS 取消（庫存歸還已於 cancelExpiredOrderInTx 內落 outbox）+ best-effort 釋券")
+    @DisplayName("非已付款（查無交易）→ 照舊走 CAS 取消（庫存歸還已於 cancelExpiredOrderInTx 內落 outbox）+ 釋券（寫入重試任務）")
     void cancelsWhenNotPaid() {
         GetActivePaymentStatusByOrderNoResponse response = GetActivePaymentStatusByOrderNoResponse.newBuilder()
                 .setCode(GrpcResponseCode.SUCCESS.code())
@@ -90,8 +81,7 @@ class OrderExpiryCancellationServiceTest {
 
         assertTrue(cancelled);
         verify(paymentEventHandler).cancelExpiredOrderInTx(ORDER_NO, OrderCancelReason.SELLER_SUSPENDED.value());
-        // 庫存歸還已改為 cancelExpiredOrderInTx 事務內落 order.cancelled outbox（#1368），此處只驗 best-effort 釋券
-        verify(checkoutCouponGrpcClient).releaseCoupon("coupon-1", ORDER_NO);
+        verify(couponReleaseService).release(ORDER_NO, "coupon-1");
     }
 
     @Test
@@ -103,9 +93,8 @@ class OrderExpiryCancellationServiceTest {
         boolean cancelled = newService().cancelPendingOrder(ORDER_NO, OrderCancelReason.PAYMENT_TIMEOUT.value());
 
         assertFalse(cancelled);
-        // fail-safe：gate 無法判定付款真相 → 不進 CAS 取消，交由下輪 PaymentDeadlineScheduler 重掃自癒
         verify(paymentEventHandler, never()).cancelExpiredOrderInTx(anyString(), anyString());
-        verify(checkoutCouponGrpcClient, never()).releaseCoupon(anyString(), anyString());
+        verify(couponReleaseService, never()).release(anyString(), any());
     }
 
     @Test
@@ -120,7 +109,7 @@ class OrderExpiryCancellationServiceTest {
 
         assertFalse(cancelled);
         verify(paymentEventHandler, never()).cancelExpiredOrderInTx(anyString(), anyString());
-        verify(checkoutCouponGrpcClient, never()).releaseCoupon(anyString(), anyString());
+        verify(couponReleaseService, never()).release(anyString(), any());
     }
 
     @Test
@@ -136,7 +125,6 @@ class OrderExpiryCancellationServiceTest {
         boolean cancelled = newService().cancelPendingOrder(ORDER_NO, OrderCancelReason.SELLER_SUSPENDED.value());
 
         assertFalse(cancelled);
-        // CAS 0 rows → cancelExpiredOrderInTx 內既不改狀態也不落 outbox，且不做 TX 外釋券補償
-        verify(checkoutCouponGrpcClient, never()).releaseCoupon(anyString(), anyString());
+        verify(couponReleaseService, never()).release(anyString(), any());
     }
 }

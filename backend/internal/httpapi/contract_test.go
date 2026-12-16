@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -10,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 )
 
 var (
@@ -17,7 +18,6 @@ var (
 	protoService = regexp.MustCompile(`(?m)^service\s+(\w+)\s*\{`)
 )
 
-// contractServices 列出根目錄 api/ 宣告的每個 service 全名。
 func contractServices(t *testing.T) []string {
 	t.Helper()
 	var out []string
@@ -48,7 +48,7 @@ func contractServices(t *testing.T) []string {
 
 func TestEveryServiceInTheContractIsMounted(t *testing.T) {
 	var mounted []string
-	services, err := connectServices(Deps{Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Logger: slog.New(slog.DiscardHandler)})
+	services, err := connectServices(Deps{Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,8 @@ func TestEveryServiceInTheContractIsMounted(t *testing.T) {
 		mounted = append(mounted, strings.Trim(s.path, "/"))
 	}
 	slices.Sort(mounted)
-	if want := contractServices(t); !slices.Equal(mounted, want) {
+	want := contractServices(t)
+	if !slices.Equal(mounted, want) {
 		t.Fatalf("單體掛的 service = %v，api/ 宣告的 = %v", mounted, want)
 	}
 }

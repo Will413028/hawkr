@@ -36,9 +36,7 @@ test("共用手機清單預設全收合，而且任何時候只保留一筆展�
 });
 
 test("收合列外高 58px，文字層級與觸控尺寸遵守賣家中心規格", () => {
-	const sharedStyles = css.slice(
-		css.indexOf("Shared seller-center phone disclosure contract"),
-	);
+	const sharedStyles = css.slice(css.indexOf(".seller-mobile-disclosure {"));
 	assert.match(
 		sharedStyles,
 		/\.seller-mobile-disclosure\s*\{[\s\S]*?border:\s*1px/s,
@@ -81,11 +79,6 @@ test("賣家中心的主要紀錄頁共用同一套手機 disclosure，而不是
 		"features/seller-center/coupons/SellerCouponsClient.tsx",
 		"features/account/screens/notifications/NotificationsClient.tsx",
 		"features/seller/measures/SellerMeasuresPage.tsx",
-		"features/seller-center/invoices/SellerInvoiceOverviewPage.tsx",
-		"features/seller-center/invoices/documents/SellerInvoiceDocumentsPage.tsx",
-		"features/seller-center/invoices/documents/SellerReceivedInvoicesPanel.tsx",
-		"features/seller-center/invoices/appeals/SellerInvoiceAppealsPage.tsx",
-		"features/seller-center/products-import/pages/JobsListPage.tsx",
 		"features/seller-center/wallet/WalletClient.tsx",
 	];
 
@@ -101,7 +94,7 @@ test("商店預覽只收合賣家提示，買家實際看到的內容仍維持�
 		"features/seller-center/preview/SellerStorefrontPreviewBanner.tsx",
 	);
 	const layout = source(
-		"app/[locale]/(seller)/seller-center/preview/[id]/layout.tsx",
+		"features/seller-center/preview/SellerStorefrontPreviewFrame.tsx",
 	);
 	assert.match(banner, /seller-mobile-disclosure-desktop/);
 	assert.match(banner, /<SellerMobileDisclosureList/);

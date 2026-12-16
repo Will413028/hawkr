@@ -6,23 +6,26 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var appNow = time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 
-// appModule 照 identity 模組的契約實作 App 登入與 session 管理：nonce 單次使用，session 屬於帳號。
 type appModule struct {
 	nonces   map[string]bool
 	consumed []string
@@ -34,6 +37,14 @@ type appModule struct {
 	revoked  []uuid.UUID
 	listErr  error
 	linked   map[int64][]identity.LinkedIdentity
+
+	suspension    identity.AccountSuspension
+	suspended     bool
+	suspensionErr error
+
+	contacts   map[int64]identity.ContactEmail
+	contactErr error
+	setCalls   []string
 }
 
 func newAppModule() *appModule { return &appModule{nonces: map[string]bool{"nonce-1": true}} }
@@ -78,6 +89,24 @@ func (m *appModule) ListLinkedIdentities(_ context.Context, accountID int64) ([]
 	return m.linked[accountID], m.listErr
 }
 
+func (m *appModule) ContactEmail(_ context.Context, accountID int64) (identity.ContactEmail, bool, error) {
+	c, ok := m.contacts[accountID]
+	return c, ok, m.contactErr
+}
+
+func (m *appModule) SetSelfEnteredEmail(_ context.Context, accountID int64, email string) (identity.ContactEmail, error) {
+	m.setCalls = append(m.setCalls, email)
+	if m.contactErr != nil {
+		return identity.ContactEmail{}, m.contactErr
+	}
+	c := identity.ContactEmail{Address: email, Source: identity.ContactEmailSelfEntered}
+	if m.contacts == nil {
+		m.contacts = map[int64]identity.ContactEmail{}
+	}
+	m.contacts[accountID] = c
+	return c, nil
+}
+
 func (m *appModule) RevokeSession(_ context.Context, accountID int64, id identity.SessionID) error {
 	for i, s := range m.sessions {
 		if s.ID == id && s.AccountID == accountID {
@@ -89,11 +118,14 @@ func (m *appModule) RevokeSession(_ context.Context, accountID int64, id identit
 	return apperr.NotFound("session 不存在")
 }
 
+func (m *appModule) CurrentSuspension(context.Context, int64) (identity.AccountSuspension, bool, error) {
+	return m.suspension, m.suspended, m.suspensionErr
+}
+
 func (m *appModule) Account(context.Context, int64) (identity.Account, error) {
 	return identity.Account{}, nil
 }
 
-// appVerifier 驗證 ID token：只有 "good-token" 有效，nonce 必須等於 wantNonce。
 type appVerifier struct {
 	p        identity.Provider
 	identity identity.ProviderIdentity
@@ -125,7 +157,6 @@ type appEnv struct {
 	logs     *bytes.Buffer
 }
 
-// fakeProfiles 是買家模組的公開讀取：回 profile，或回 err。
 type fakeProfiles struct {
 	profile buyer.Profile
 	err     error
@@ -158,7 +189,6 @@ func newAppEnv(t *testing.T) *appEnv {
 	return e
 }
 
-// kindOf 回傳錯誤的分類；傳輸層自己判斷的 invalid_argument（rpc.Error）不是 apperr，以 Connect 的錯誤碼字串辨認。
 func kindOf(err error) apperr.Kind {
 	if strings.HasPrefix(err.Error(), "invalid_argument") {
 		return apperr.KindInvalidInput
@@ -187,6 +217,26 @@ func TestExchangeIdTokenIssuesAnAppSession(t *testing.T) {
 	}
 	if len(e.m.logins) != 1 || e.m.logins[0].Client != identity.ClientApp || e.m.logins[0].Identity.Subject != "g-1" || e.m.logins[0].PreviousToken != "" {
 		t.Fatalf("logins = %+v", e.m.logins)
+	}
+}
+
+func TestExchangeIdTokenRecordsOnlyARequestedLocale(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		ctx  context.Context
+		want uitext.Locale
+	}{
+		"帶 en":  {uitext.WithRequestedLocale(t.Context(), uitext.EN), uitext.EN},
+		"只有預設值": {uitext.WithLocale(t.Context(), uitext.ZhTW), ""},
+		"沒有語系":  {t.Context(), ""},
+	} {
+		e := newAppEnv(t)
+		if _, err := e.public.ExchangeIdToken(tc.ctx, exchangeRequest(pb.LoginProvider_LOGIN_PROVIDER_GOOGLE, "good-token", "nonce-1")); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.m.logins[0].Locale; got != tc.want {
+			t.Errorf("%s：Login 的 Locale = %q，預期 %q", name, got, tc.want)
+		}
 	}
 }
 
@@ -371,6 +421,14 @@ func TestHandlersRefuseARequestWithoutASession(t *testing.T) {
 			_, err := e.app.RevokeSession(withPrincipalOnly, connect.NewRequest(&pb.RevokeSessionRequest{}))
 			return err
 		},
+		"GetContactEmail": func() error {
+			_, err := e.app.GetContactEmail(withPrincipalOnly, connect.NewRequest(&pb.GetContactEmailRequest{}))
+			return err
+		},
+		"SetContactEmail": func() error {
+			_, err := e.app.SetContactEmail(withPrincipalOnly, connect.NewRequest(&pb.SetContactEmailRequest{}))
+			return err
+		},
 	} {
 		if err := call(); err == nil || apperr.KindOf(err) != apperr.KindInternal && !strings.Contains(err.Error(), "interceptor") {
 			t.Errorf("%s：err = %v，沒有 session 是組裝錯誤", name, err)
@@ -430,7 +488,7 @@ func sessionAt(account int64, created time.Time, last time.Time) identity.Sessio
 func TestListSessionsMarksTheCurrentOneAndSkipsExpiredOnes(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	oldest := sessionAt(42, appNow.Add(-30*24*time.Hour), appNow.Add(-20*24*time.Hour)) // 閒置超過 7 天
+	oldest := sessionAt(42, appNow.Add(-30*24*time.Hour), appNow.Add(-20*24*time.Hour))
 	idle := sessionAt(42, appNow.Add(-3*24*time.Hour), appNow.Add(-2*time.Hour))
 	cur := sessionAt(42, appNow.Add(-time.Hour), appNow.Add(-time.Minute))
 	cur.Client = identity.ClientApp
@@ -459,7 +517,6 @@ func TestListSessionsPagesWithoutRepeatsOrGaps(t *testing.T) {
 	for i := range 5 {
 		all = append(all, sessionAt(42, appNow.Add(-time.Duration(i)*time.Hour), appNow))
 	}
-	// 同一時間建立的兩個：以 ID 排序。
 	same := appNow.Add(-10 * time.Hour)
 	a, b := sessionAt(42, same, appNow), sessionAt(42, same, appNow)
 	if a.ID.Compare(b.ID) < 0 {
@@ -575,6 +632,9 @@ func TestEnumsMatchTheContract(t *testing.T) {
 	if m := rpc.EnumMismatches[pb.ClientKind](identity.ClientKinds()); len(m) != 0 {
 		t.Error(m)
 	}
+	if m := rpc.EnumMismatches[pb.ContactEmailSource]([]identity.ContactEmailSource{identity.ContactEmailVerified, identity.ContactEmailSelfEntered}); len(m) != 0 {
+		t.Error(m)
+	}
 }
 
 func TestListLinkedIdentitiesReturnsOnlyTheCallersOwn(t *testing.T) {
@@ -680,5 +740,97 @@ func TestGetSessionTreatsAClosedBuyerRecordAsExpected(t *testing.T) {
 	}
 	if strings.Contains(e.logs.String(), "level=ERROR") {
 		t.Fatalf("closed buyer record logged as an error: %q", e.logs.String())
+	}
+}
+
+func TestGetContactEmailReturnsTheCallersOwnWithItsSource(t *testing.T) {
+	t.Parallel()
+	e := newAppEnv(t)
+	e.m.contacts = map[int64]identity.ContactEmail{
+		42: {Address: "v@example.com", Source: identity.ContactEmailVerified},
+		43: {Address: "s@example.com", Source: identity.ContactEmailSelfEntered},
+	}
+	for account, want := range map[int64]*pb.ContactEmail{
+		42: {Email: "v@example.com", Source: pb.ContactEmailSource_CONTACT_EMAIL_SOURCE_VERIFIED},
+		43: {Email: "s@example.com", Source: pb.ContactEmailSource_CONTACT_EMAIL_SOURCE_SELF_ENTERED},
+		99: nil,
+	} {
+		resp, err := e.app.GetContactEmail(callerContext(t, account, uuid.New(), rpc.CredentialBearer), connect.NewRequest(&pb.GetContactEmailRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := resp.Msg.GetContactEmail(); !proto.Equal(got, want) {
+			t.Errorf("帳號 %d：contact_email = %v，預期 %v", account, got, want)
+		}
+	}
+}
+
+func TestSetContactEmailPassesTheInputAndMapsTheField(t *testing.T) {
+	t.Parallel()
+	e := newAppEnv(t)
+	resp, err := e.app.SetContactEmail(callerContext(t, 42, uuid.New(), rpc.CredentialBearer), connect.NewRequest(&pb.SetContactEmailRequest{Email: "me@example.com"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (&pb.ContactEmail{Email: "me@example.com", Source: pb.ContactEmailSource_CONTACT_EMAIL_SOURCE_SELF_ENTERED}); !proto.Equal(resp.Msg.GetContactEmail(), want) {
+		t.Errorf("contact_email = %v", resp.Msg.GetContactEmail())
+	}
+	if !slices.Equal(e.m.setCalls, []string{"me@example.com"}) {
+		t.Errorf("模組收到 %v", e.m.setCalls)
+	}
+	e.m.contactErr = apperr.InvalidInputOn([]string{"Email"}, "bad")
+	_, err = e.app.SetContactEmail(callerContext(t, 42, uuid.New(), rpc.CredentialBearer), connect.NewRequest(&pb.SetContactEmailRequest{Email: "x"}))
+	if err == nil {
+		t.Fatal("模組的錯誤要原樣回傳")
+	}
+	if missing := rpc.CheckFieldPaths((&pb.SetContactEmailRequest{}).ProtoReflect().Descriptor(), setContactEmailPaths); len(missing) > 0 {
+		t.Errorf("對應表指向不存在的請求欄位：%v", missing)
+	}
+}
+
+func TestGetSessionCarriesTheSuspensionCategoryAndReason(t *testing.T) {
+	t.Parallel()
+	e := newAppEnv(t)
+	e.m.suspended = true
+	e.m.suspension = identity.AccountSuspension{Category: "HARASSMENT", Reason: "重複騷擾其他買家"}
+	at := appNow.Add(-time.Hour)
+	ctx := rpc.WithSuspension(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), at)
+	resp, err := e.app.GetSession(ctx, connect.NewRequest(&pb.GetSessionRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := resp.Msg.GetSuspension()
+	if s == nil || !s.GetSuspendedAt().AsTime().Equal(at) || s.GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT || s.GetReason() != "重複騷擾其他買家" {
+		t.Fatalf("suspension = %v", s)
+	}
+}
+
+func TestGetSessionKeepsTheSuspensionTimeWhenTheRecordCannotBeRead(t *testing.T) {
+	t.Parallel()
+	e := newAppEnv(t)
+	e.m.suspensionErr = apperr.Unavailable("identity down")
+	at := appNow.Add(-time.Hour)
+	ctx := rpc.WithSuspension(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), at)
+	resp, err := e.app.GetSession(ctx, connect.NewRequest(&pb.GetSessionRequest{}))
+	if err != nil {
+		t.Fatalf("讀不到停權紀錄不能讓登入狀態失敗：%v", err)
+	}
+	s := resp.Msg.GetSuspension()
+	if s == nil || !s.GetSuspendedAt().AsTime().Equal(at) || s.GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_UNSPECIFIED || s.GetReason() != "" {
+		t.Fatalf("只帶停權時間：%v", s)
+	}
+	if !strings.Contains(e.logs.String(), "level=ERROR") {
+		t.Fatalf("讀取失敗要記 log：%q", e.logs.String())
+	}
+}
+
+func TestGetSessionWithoutASuspensionDoesNotReadTheRecord(t *testing.T) {
+	t.Parallel()
+	e := newAppEnv(t)
+	e.m.suspended = true
+	e.m.suspension = identity.AccountSuspension{Category: "SPAM"}
+	resp, err := e.app.GetSession(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), connect.NewRequest(&pb.GetSessionRequest{}))
+	if err != nil || resp.Msg.Suspension != nil {
+		t.Fatalf("沒有停權：%v %v", err, resp.Msg.GetSuspension())
 	}
 }

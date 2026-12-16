@@ -9,16 +9,10 @@ import (
 	"testing"
 )
 
-// 舊 publisher 的 struct 在另一個 Go module（pkg、seller-service），單體不能 import：這裡讀它們的原始碼，逐欄位比對 json tag
-// （欄位名、omitempty、,string）與 Go 型別，relay 的 payload struct 只要和舊的有一個欄位不同就失敗。
-const (
-	mqEvents  = "../../../pkg/mq/events.go"
-	merchants = "../../../services/seller-service/internal/domain/merchant_verification_outbox.go"
-)
+const mqEvents = "../../../pkg/mq/events.go"
 
 type wireField struct{ typ, tag string }
 
-// oldFields 展開舊 struct 的欄位（內嵌的 struct 一併展開）：json key 對應型別與 tag 選項。
 func oldFields(t *testing.T, path, name string) map[string]wireField {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -69,7 +63,6 @@ func types(e ast.Expr) string {
 	return "?"
 }
 
-// normalize 把舊碼的具名字串型別（EventType）視為 string。
 func normalize(typ string) string {
 	if typ == "EventType" {
 		return "string"
@@ -98,14 +91,9 @@ func TestPayloadsMatchTheLegacyStructs(t *testing.T) {
 		path, old string
 		mine      reflect.Type
 	}{
-		"seller.deleted":          {mqEvents, "SellerDeletedEvent", reflect.TypeOf(sellerDeleted{})},
-		"seller.suspended":        {mqEvents, "SellerSuspendedEvent", reflect.TypeOf(sellerSuspended{})},
-		"seller.unsuspended":      {mqEvents, "SellerUnsuspendedEvent", reflect.TypeOf(sellerUnsuspended{})},
-		"seller.profile.changed":  {mqEvents, "SellerProfileChangedEvent", reflect.TypeOf(sellerProfileChanged{})},
-		"merchant.verification.*": {merchants, "MerchantVerificationCompletedEvent", reflect.TypeOf(merchantVerification{})},
+		"seller.suspended": {mqEvents, "SellerSuspendedEvent", reflect.TypeOf(sellerSuspended{})},
 	} {
 		want, got := oldFields(t, c.path, c.old), newFields(c.mine)
-		// 舊 BaseEvent 的 correlation_id、metadata 是 omitempty 的空值，從不出現在 wire 上（下面的測試守住這個前提）。
 		delete(want, "correlation_id")
 		delete(want, "metadata")
 		if !reflect.DeepEqual(want, got) {
@@ -114,32 +102,6 @@ func TestPayloadsMatchTheLegacyStructs(t *testing.T) {
 	}
 }
 
-// 新的 seller.exposure.changed 沒有舊 publisher：它的形狀是 BaseEvent 加三個欄位，Java 的派工依此實作。
-func TestExposureChangedIsTheBaseEventPlusTheAnnouncement(t *testing.T) {
-	want := oldFields(t, mqEvents, "BaseEvent")
-	want["store_id"] = wireField{typ: "int64"}
-	want["exposable"] = wireField{typ: "bool"}
-	want["exposure_version"] = wireField{typ: "int64"}
-	// BaseEvent 的 correlation_id、metadata 是空值，omitempty 之下不出現，relay 的 baseEvent 不帶它們。
-	delete(want, "correlation_id")
-	delete(want, "metadata")
-	got := newFields(reflect.TypeOf(sellerExposureChanged{}))
-	for k, v := range got {
-		if v.tag != "" {
-			t.Errorf("%s: unexpected tag option %q", k, v.tag)
-		}
-	}
-	for k, v := range want {
-		v.tag = ""
-		want[k] = v
-	}
-	if !reflect.DeepEqual(want, got) {
-		t.Errorf("exposure.changed fields\n want %v\n got  %v", want, got)
-	}
-}
-
-// 舊的 BaseEvent 帶 correlation_id 與 metadata（omitempty）：relay 的 baseEvent 少了這兩個，是因為舊 publisher 從來不設它們
-// （NewBaseEvent 只給空 map，空 map 在 omitempty 之下不輸出）。這個測試守住「舊的 omitempty」這個前提。
 func TestLegacyBaseEventOmitsTheKeysTheRelayDoesNotCarry(t *testing.T) {
 	old := oldFields(t, mqEvents, "BaseEvent")
 	mine := newFields(reflect.TypeOf(baseEvent{}))

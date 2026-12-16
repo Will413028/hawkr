@@ -27,11 +27,6 @@ import {
 } from "./fixtures/dom-harness";
 import { ts, withMessage } from "./fixtures/report-fixtures";
 
-/**
- * 待辦頁（設計 step10e-3d §4.1、§5 #100–#114）：篩選送出的 kinds、換篩選回第一頁、欄位與店家欄、期限（固定 now）、
- * 空狀態、讀取失敗與重試、分頁、30 秒更新的設定、連結與三個錨點。
- */
-
 const NOW = new Date("2026-10-20T04:00:00Z");
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -100,8 +95,8 @@ const ALL_KIND_VALUES = (
 	) as ReviewQueueItemKind[]
 ).filter((v) => v !== ReviewQueueItemKind.UNSPECIFIED);
 
-test("itemHref：12 種逐種（含錨點）", () => {
-	const cases: [Init, string][] = [
+test("itemHref：逐種（含錨點）", () => {
+	const cases: [Init, string | undefined][] = [
 		[
 			{
 				kind: ReviewQueueItemKind.REPORT_TRIAGE,
@@ -182,13 +177,41 @@ test("itemHref：12 種逐種（含錨點）", () => {
 		],
 		[
 			{
-				kind: ReviewQueueItemKind.PAYUNI_BIND_RETRY,
+				kind: ReviewQueueItemKind.PAYMENT_ACCOUNT_CREATE_FAILED,
+				subject: { case: "paymentAccount", value: { storeId: "57" } },
+			},
+			"/admin/merchants/57#payment-account",
+		],
+		[
+			{
+				kind: ReviewQueueItemKind.SHARED_BANK_ACCOUNT,
 				subject: {
-					case: "kycApplication",
-					value: { storeId: "56", applicationId: "a2" },
+					case: "sharedBankAccount",
+					value: { measureId: "m9", accountId: "901" },
 				},
 			},
-			"/admin/merchants/56#kyc",
+			"/admin/measures/m9#linked-account-901",
+		],
+		[
+			{
+				kind: ReviewQueueItemKind.PAYMENT_ACCOUNT_PURGE_STUCK,
+				subject: { case: "paymentAccount", value: { storeId: "57" } },
+			},
+			"/admin/merchants/57#payment-account",
+		],
+		[
+			{
+				kind: ReviewQueueItemKind.MODERATION_CASE,
+				subject: { case: "moderationCaseId", value: "mc1" },
+			},
+			"/admin/moderation/cases/mc1",
+		],
+		[
+			{
+				kind: ReviewQueueItemKind.CONTENT_MATCH,
+				subject: { case: "matchReviewId", value: "mr1" },
+			},
+			"/admin/match-reviews/mr1",
 		],
 	];
 	assert.equal(cases.length, ALL_KIND_VALUES.length, "每種都有一筆");
@@ -205,7 +228,6 @@ test("種類標籤：涵蓋 enum 的每個非 UNSPECIFIED 值；UNSPECIFIED 不�
 	}
 	assert.equal(Object.keys(QUEUE_KIND_TEXT).length, ALL_KIND_VALUES.length);
 	assert.equal(queueKindText(ReviewQueueItemKind.UNSPECIFIED), undefined);
-	// §5 #104a–k 逐字：改錯任一字都要失敗。
 	const expected: [ReviewQueueItemKind, string][] = [
 		[ReviewQueueItemKind.REPORT_TRIAGE, "分案通報"],
 		[ReviewQueueItemKind.CASE_DECISION, "決定案件"],
@@ -216,7 +238,11 @@ test("種類標籤：涵蓋 enum 的每個非 UNSPECIFIED 值；UNSPECIFIED 不�
 		[ReviewQueueItemKind.MEASURE_LIFT_REQUEST, "裁定解除請求"],
 		[ReviewQueueItemKind.MEASURE_REVIEW, "複審停權"],
 		[ReviewQueueItemKind.KYC_APPLICATION, "審核商家認證"],
-		[ReviewQueueItemKind.PAYUNI_BIND_RETRY, "重新綁定 PayUni"],
+		[ReviewQueueItemKind.PAYMENT_ACCOUNT_CREATE_FAILED, "重試建立收款帳戶"],
+		[ReviewQueueItemKind.SHARED_BANK_ACCOUNT, "共用銀行帳號"],
+		[ReviewQueueItemKind.PAYMENT_ACCOUNT_PURGE_STUCK, "處理無法關閉的收款帳戶"],
+		[ReviewQueueItemKind.MODERATION_CASE, "決定社群檢舉案件"],
+		[ReviewQueueItemKind.CONTENT_MATCH, "審核疑似重刊內容"],
 	];
 	assert.equal(expected.length, ALL_KIND_VALUES.length);
 	for (const [kind, text] of expected) {
@@ -323,7 +349,7 @@ test("篩選：所有種類送空陣列、單選送一個；換篩選回第一�
 	);
 	await click("下一頁 ");
 	await until(() => requests.at(-1)?.pageToken === "t2", "第二頁");
-	assert.match(bodyText(), /第 2 頁/u);
+	await until(() => /第 2 頁/u.test(bodyText()), "第 2 頁的頁碼");
 	await React.act(async () => {
 		setValue(select, String(ReviewQueueItemKind.KYC_APPLICATION));
 	});
@@ -335,7 +361,7 @@ test("篩選：所有種類送空陣列、單選送一個；換篩選回第一�
 	assert.deepEqual(requests.at(-1)?.kinds, [
 		ReviewQueueItemKind.KYC_APPLICATION,
 	]);
-	assert.match(bodyText(), /第 1 頁/u);
+	await until(() => /第 1 頁/u.test(bodyText()), "第 1 頁的頁碼");
 	await React.act(async () => {
 		setValue(select, "");
 	});

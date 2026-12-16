@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -16,7 +17,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-// 已關閉的買家再收到關閉或進入等待（重送、遲到的訂單結論）時不動作，也不影響其他買家。
 func TestDeletionOfClosedBuyerIsNoOp(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -74,21 +74,21 @@ func TestRestockBatchesAndRollback(t *testing.T) {
 	for accountID := int64(1); accountID <= 5; accountID++ {
 		buyer := profile(t, fixture, accountID)
 		buyerIDs = append(buyerIDs, buyer.BuyerID)
-		must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, 10))
+		must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, pid(10), skuOf(10)))
 	}
 	firstPage, err := fixture.module.ListRestock(ctx, RestockListInput{BuyerID: buyerIDs[0]})
 	must(t, err)
-	if len(firstPage.Items) != 1 || firstPage.Items[0].ProductID != 10 {
+	if len(firstPage.Items) != 1 || firstPage.Items[0].ProductID != pid(10) || firstPage.Items[0].SKUID != skuOf(10) {
 		t.Fatal(firstPage)
 	}
 	for _, productID := range []int64{11, 12} {
-		must(t, fixture.module.SubscribeRestock(ctx, buyerIDs[0], productID))
+		must(t, fixture.module.SubscribeRestock(ctx, buyerIDs[0], pid(productID), skuOf(productID)))
 	}
 	var cursor *RestockCursor
 	for _, expected := range []int64{12, 11, 10} {
 		page, err := fixture.module.ListRestock(ctx, RestockListInput{BuyerID: buyerIDs[0], PageSize: 1, After: cursor})
 		must(t, err)
-		if len(page.Items) != 1 || page.Items[0].ProductID != expected {
+		if len(page.Items) != 1 || page.Items[0].ProductID != pid(expected) || page.Items[0].SKUID != skuOf(expected) {
 			t.Fatalf("restock cursor skipped a product: %+v", page)
 		}
 		cursor = page.Next
@@ -97,7 +97,7 @@ func TestRestockBatchesAndRollback(t *testing.T) {
 		t.Fatal("restock cursor should end")
 	}
 	for _, productID := range []int64{11, 12} {
-		must(t, fixture.module.UnsubscribeRestock(ctx, buyerIDs[0], productID))
+		must(t, fixture.module.UnsubscribeRestock(ctx, buyerIDs[0], skuOf(productID)))
 	}
 	targeted := 0
 	reject := true
@@ -108,31 +108,31 @@ func TestRestockBatchesAndRollback(t *testing.T) {
 		targeted++
 		return nil
 	})
-	more, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: 10, Limit: 2, OccurredAt: fixture.now})
-	if err == nil || more || count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE product_id=10") != 5 {
+	_, more, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(10), SKUID: skuOf(10), Limit: 2, OccurredAt: fixture.now})
+	if err == nil || more || count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE sku_id=$1", skuOf(10)) != 5 {
 		t.Fatal("failed event did not roll back subscriptions", more, err)
 	}
 	reject = false
 	for index, expectedMore := range []bool{true, true, false} {
 		before := targeted
-		more, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: 10, Limit: 2, OccurredAt: fixture.now})
+		_, more, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(10), SKUID: skuOf(10), Limit: 2, OccurredAt: fixture.now})
 		must(t, err)
 		if more != expectedMore || targeted-before > 2 || targeted != min((index+1)*2, 5) {
 			t.Fatalf("batch %d: more=%v targeted=%d", index, more, targeted)
 		}
 	}
-	more, err = fixture.module.FanOut(ctx, FanOutInput{ProductID: 10, Limit: 2, OccurredAt: fixture.now})
+	_, more, err = fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(10), SKUID: skuOf(10), Limit: 2, OccurredAt: fixture.now})
 	must(t, err)
 	if more || targeted != 5 || count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions") != 0 {
 		t.Fatal("fanout retained history or repeated events")
 	}
-	must(t, fixture.module.SubscribeRestock(ctx, buyerIDs[0], 10))
-	must(t, fixture.module.UnsubscribeRestock(ctx, buyerIDs[0], 10))
+	must(t, fixture.module.SubscribeRestock(ctx, buyerIDs[0], pid(10), skuOf(10)))
+	must(t, fixture.module.UnsubscribeRestock(ctx, buyerIDs[0], skuOf(10)))
 	if count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions") != 0 {
 		t.Fatal("unsubscribe retained history")
 	}
 	err = fixture.database.InTx(ctx, func(ctx context.Context) error {
-		_, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: 10, Limit: 2, OccurredAt: fixture.now})
+		_, _, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(10), SKUID: skuOf(10), Limit: 2, OccurredAt: fixture.now})
 		return err
 	})
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -140,7 +140,6 @@ func TestRestockBatchesAndRollback(t *testing.T) {
 	}
 }
 
-// 總數與每個時間窗的新增數來自同一句查詢：窗左閉右開、以追蹤時間計，窗可以重疊，只算指定的店，取消追蹤的不再計入。
 func TestSubscriberStatsCountsEachWindowHalfOpenForTheStore(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -154,13 +153,13 @@ func TestSubscriberStatsCountsEachWindowHalfOpenForTheStore(t *testing.T) {
 		at    time.Time
 		store int64
 	}{
-		{previous.Start.Add(-time.Second), 20}, // 兩個窗之外
-		{previous.Start, 20},                   // 前期起點：前期
-		{start.Add(-time.Second), 20},          // 前期終點前一秒：前期
-		{start, 20},                            // 當期起點：當期
-		{end.Add(-time.Second), 20},            // 當期終點前一秒：當期
-		{end, 20},                              // 當期終點：窗外
-		{start.Add(time.Hour), 21},             // 別家店
+		{previous.Start.Add(-time.Second), 20},
+		{previous.Start, 20},
+		{start.Add(-time.Second), 20},
+		{start, 20},
+		{end.Add(-time.Second), 20},
+		{end, 20},
+		{start.Add(time.Hour), 21},
 	} {
 		fixture.now = follow.at
 		buyer := profile(t, fixture, int64(index+1))
@@ -172,13 +171,11 @@ func TestSubscriberStatsCountsEachWindowHalfOpenForTheStore(t *testing.T) {
 	if got.Total != 6 || len(got.New) != 2 || got.New[0] != 2 || got.New[1] != 2 {
 		t.Fatalf("stats=%+v, want total 6 and new [2 2] in request order", got)
 	}
-	// 窗的順序就是回傳的順序，也可以重疊與重複。
 	got, err = fixture.module.SubscriberStats(ctx, 20, []TimeWindow{previous, current, {Start: previous.Start, End: end}, previous})
 	must(t, err)
 	if got.Total != 6 || len(got.New) != 4 || got.New[0] != 2 || got.New[1] != 2 || got.New[2] != 4 || got.New[3] != 2 {
 		t.Fatalf("overlapping windows: %+v", got)
 	}
-	// 沒有追蹤的區間是 0，不是沒有列；沒有粉絲的店總數也是 0。
 	got, err = fixture.module.SubscriberStats(ctx, 20, []TimeWindow{{Start: end.AddDate(0, 0, 7), End: end.AddDate(0, 0, 14)}})
 	must(t, err)
 	if got.Total != 6 || len(got.New) != 1 || got.New[0] != 0 {
@@ -216,17 +213,15 @@ func TestReadErrorsReturnNilCollections(t *testing.T) {
 	assertNil(principals, err)
 	addresses, err := fixture.module.ListAddresses(ctx, buyer.BuyerID)
 	assertNil(addresses, err)
-	favorites, err := fixture.module.BatchCheckFavorites(ctx, buyer.BuyerID, []int64{10})
+	favorites, err := fixture.module.BatchCheckFavorites(ctx, buyer.BuyerID, []uuid.UUID{pid(10)})
 	assertNil(favorites, err)
-	restock, err := fixture.module.BatchCheckRestock(ctx, buyer.BuyerID, []int64{10})
+	restock, err := fixture.module.BatchCheckRestock(ctx, buyer.BuyerID, []uuid.UUID{pid(10)})
 	assertNil(restock, err)
 	counts, err := fixture.module.SubscriberCounts(ctx, []int64{20})
 	assertNil(counts, err)
 	if stats, err := fixture.module.SubscriberStats(ctx, 20, []TimeWindow{{Start: time.Unix(1, 0), End: time.Unix(2, 0)}}); err == nil || stats.New != nil || stats.Total != 0 {
 		t.Fatalf("failed read returned stats: %+v, %v", stats, err)
 	}
-	plans, err := fixture.module.ListPlans(ctx)
-	assertNil(plans, err)
 }
 
 func TestMissingAddressNamesCorrectEntity(t *testing.T) {
@@ -259,7 +254,7 @@ func waitForBuyerLock(ctx context.Context, fixture *fixture) error {
 SELECT EXISTS (
     SELECT 1 FROM pg_stat_activity
     WHERE datname = current_database() AND wait_event_type = 'Lock'
-      AND query LIKE '%-- name: LockBuyer :one%'
+      AND query LIKE '%-- name: LockBuyerForTransition :one%'
 )`).Scan(&waiting)
 		if err != nil {
 			return err

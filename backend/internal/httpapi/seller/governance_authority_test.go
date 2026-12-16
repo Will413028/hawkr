@@ -2,6 +2,7 @@ package seller
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -18,11 +19,13 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-// authorityModule 記下來函指令收到的輸入，回傳設定好的結果。
 type authorityModule struct {
 	GovernanceModule
 	create   model.CreateAuthorityOrderInput
@@ -77,14 +80,13 @@ func authorityFixture(completed bool) model.AdminAuthorityOrder {
 	recheck := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
 	o := model.AuthorityOrder{
 		ID: uuid.NewV7(), Agency: "衛生局", DocumentNo: "字第 1 號", ReceivedAt: governanceNow, Kind: model.AuthorityDataRequest, Summary: "調取", DueAt: governanceNow.Add(72 * time.Hour),
-		HoldUntil: governanceNow.Add(model.AuthorityHold), RegisteredAt: governanceNow, RegisteredByAdminID: 7, Version: 3,
+		HoldUntil: governanceNow.Add(retention.Period(retention.AuthorityOrder)), RegisteredAt: governanceNow, RegisteredByAdminID: 7, Version: 3,
 		Targets: []model.AuthorityOrderTarget{
 			{AccountID: 5, StoreID: &store, ProductIDs: []string{"p1"}, Stores: []model.AuthorityTargetStore{{StoreID: 12, StoreName: &name, Coverage: model.CoverageHeld}}},
 			{Position: 1, AccountID: 6, NoSellerData: true},
 		},
 		HoldExtensions: []model.AuthorityHoldExtension{{From: governanceNow, To: governanceNow.Add(time.Hour), Cause: model.HoldExtensionAdmin, Reason: "訴訟", AdminID: 9, CreatedAt: governanceNow}},
 	}
-	// 處理期限由模組的讀取路徑填入（seller.review_authority_order）：處理中才有，已完成的沒有。
 	if !completed {
 		o.Deadline = &model.Deadline{Start: o.ReceivedAt, Due: o.DueAt}
 	}
@@ -131,8 +133,6 @@ func TestAuthorityFieldPathsExistInTheRequests(t *testing.T) {
 	}
 }
 
-// 來函只輸出契約的欄位：期限只在處理中有；can_* 取自 Availability（不輸出原因）；對象逐家列出涵蓋狀態與店名；沒有店家的帳號標 no_seller_data；
-// 只有指名單一店家時 store_name 有值；etag 是版本；延長歷史與告知。
 func TestAuthorityOrderCarriesDueCoverageAndNotice(t *testing.T) {
 	open := toAuthorityOrder(authorityFixture(false))
 	if open.GetState() != adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_OPEN || !open.GetDeadline().GetStartTime().AsTime().Equal(governanceNow) ||
@@ -161,7 +161,7 @@ func TestAuthorityOrderCarriesDueCoverageAndNotice(t *testing.T) {
 
 func TestCreateAuthorityOrderParsesTargetsAndRequestID(t *testing.T) {
 	m := &authorityModule{order: authorityFixture(false)}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	req := uuid.NewV4()
 	due := governanceNow.Add(5 * 24 * time.Hour)
 	_, err := h.CreateAuthorityOrder(adminCtx(42), connect.NewRequest(&adminpb.CreateAuthorityOrderRequest{
@@ -194,28 +194,58 @@ func TestCreateAuthorityOrderParsesTargetsAndRequestID(t *testing.T) {
 	}
 }
 
-// 模組的欄位錯誤（含索引欄位）指到請求的路徑。
+func TestCreateAuthorityOrderMapsCatalogErrorsToTargetProductIDs(t *testing.T) {
+	bad := uuid.NewV7()
+	for name, cause := range map[string]error{
+		"unknown product":   &catalog.TakedownContentError{Kind: contentkind.Product, ID: bad},
+		"unavailable image": &catalog.EvidenceImageUnavailableError{ContentID: bad},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := &authorityModule{err: &model.AuthorityOrderTargetEventError{TargetPosition: 1, Err: fmt.Errorf("synchronous subscriber: %w", cause)}}
+			h := NewTestGovernance(t, m)
+			req := &adminpb.CreateAuthorityOrderRequest{
+				Targets: []*adminpb.AuthorityOrderTarget{
+					{AccountId: "5", ProductIds: []string{bad.String()}},
+					{AccountId: "6", ProductIds: []string{bad.String()}},
+				},
+			}
+			var logs strings.Builder
+			wrapped := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+				return h.CreateAuthorityOrder(ctx, connect.NewRequest(req))
+			})
+			_, err := wrapped(adminCtx(42), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceCreateAuthorityOrderProcedure, msg: req})
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("code=%s, err=%v, want invalid_argument", connect.CodeOf(err), err)
+			}
+			if fields := reportErrFields(t, err); !slices.Equal(fields, []string{"targets[1].product_ids"}) {
+				t.Fatalf("fields=%v, want targets[1].product_ids", fields)
+			}
+		})
+	}
+}
+
 func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 	m := &authorityModule{order: authorityFixture(false)}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	id := uuid.NewV7().String()
 	type call func(ctx context.Context) error
 	cases := []struct {
 		procedure string
 		call      call
+		req       proto.Message
 		fields    map[string]string
 	}{
 		{sellerv1alpha1connect.SellerGovernanceAdminServiceCreateAuthorityOrderProcedure, func(ctx context.Context) error {
 			_, err := h.CreateAuthorityOrder(ctx, connect.NewRequest(&adminpb.CreateAuthorityOrderRequest{}))
 			return err
-		}, map[string]string{
+		}, &adminpb.CreateAuthorityOrderRequest{}, map[string]string{
 			"Agency": "agency", "DocumentNo": "document_no", "ReceivedAt": "receive_time", "Kind": "kind", "Summary": "summary", "DueAt": "due_time", "RequestID": "request_id",
 			"Targets": "targets", "Targets[0].AccountID": "targets[0].account_id", "Targets[1].StoreID": "targets[1].store_id", "Targets[2].ProductIDs": "targets[2].product_ids",
 		}},
 		{sellerv1alpha1connect.SellerGovernanceAdminServiceCompleteAuthorityOrderProcedure, func(ctx context.Context) error {
 			_, err := h.CompleteAuthorityOrder(ctx, connect.NewRequest(&adminpb.CompleteAuthorityOrderRequest{Id: id, Etag: "1"}))
 			return err
-		}, map[string]string{
+		}, &adminpb.CompleteAuthorityOrderRequest{}, map[string]string{
 			"ResolutionSummary": "resolution_summary", "ProvideTime": "provide_time", "TargetNotices": "target_notices", "TargetNotices[1]": "target_notices[1]",
 			"TargetNotices[1].Notice.Kind": "target_notices[1].notice.kind", "TargetNotices[0].Notice.NotifiedAt": "target_notices[0].notice.notify_time",
 			"TargetNotices[0].Notice.RecheckOn": "target_notices[0].notice.recheck_date", "TargetNotices[0].Notice.Note": "target_notices[0].notice.note",
@@ -223,11 +253,11 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 		{sellerv1alpha1connect.SellerGovernanceAdminServiceExtendAuthorityOrderHoldProcedure, func(ctx context.Context) error {
 			_, err := h.ExtendAuthorityOrderHold(ctx, connect.NewRequest(&adminpb.ExtendAuthorityOrderHoldRequest{Id: id, Etag: "1", HoldUntil: timestamppb.New(governanceNow)}))
 			return err
-		}, map[string]string{"Reason": "reason", "HoldUntil": "hold_until"}},
+		}, &adminpb.ExtendAuthorityOrderHoldRequest{}, map[string]string{"Reason": "reason", "HoldUntil": "hold_until"}},
 		{sellerv1alpha1connect.SellerGovernanceAdminServiceRecordAuthorityTargetNoticeProcedure, func(ctx context.Context) error {
 			_, err := h.RecordAuthorityTargetNotice(ctx, connect.NewRequest(&adminpb.RecordAuthorityTargetNoticeRequest{Id: id, Etag: "1"}))
 			return err
-		}, map[string]string{
+		}, &adminpb.RecordAuthorityTargetNoticeRequest{}, map[string]string{
 			"TargetPosition": "target_position", "Notice.Kind": "notice.kind", "Notice.RecheckOn": "notice.recheck_date", "Notice.NotifiedAt": "notice.notify_time", "Notice.Note": "notice.note",
 		}},
 	}
@@ -238,7 +268,7 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 			wrapped := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 				return nil, c.call(ctx)
 			})
-			_, err := wrapped(adminCtx(42), fakeRequest{procedure: c.procedure})
+			_, err := wrapped(adminCtx(42), fakeRequest{procedure: c.procedure, msg: c.req})
 			if got := reportErrFields(t, err); !slices.Equal(got, []string{path}) || strings.Contains(logs.String(), "欄位沒有附給 client") {
 				t.Errorf("%s %s：BadRequest 的欄位 %v，要 [%s]；log=%s", c.procedure, module, got, path, logs.String())
 			}
@@ -246,10 +276,9 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 	}
 }
 
-// 完成、延長與記下告知都要 etag；告知的日期與時間轉成模組的形狀；暫不告知的日期不是有效日期時交給模組（零值）。
 func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 	m := &authorityModule{order: authorityFixture(true)}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	id := uuid.NewV7()
 	at := governanceNow.Add(-time.Hour)
 	provide := governanceNow.Add(-2 * time.Hour)
@@ -316,11 +345,10 @@ func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 	}
 }
 
-// 來函清單的 page token 綁篩選（狀態與帳號）：換了篩選從第一頁開始。
 func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
 	cursor := &model.AuthorityCursor{At: governanceNow, ID: uuid.NewV7()}
 	m := &authorityModule{page: model.AdminAuthorityOrderPage{Items: []model.AdminAuthorityOrder{authorityFixture(false)}, Next: cursor}}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	req := &adminpb.ListAuthorityOrdersRequest{PageSize: 2, State: adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_OPEN, AccountId: "5"}
 	got, err := h.ListAuthorityOrders(adminCtx(1), connect.NewRequest(req))
 	if err != nil {
@@ -346,10 +374,9 @@ func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
 	}
 }
 
-// 建立措施帶來源來函：解析成 UUID 放進輸入，認定引用的來函同；不是 UUID 回 invalid_argument。
 func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 	m := &measureCapture{}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	order, cited := uuid.NewV7(), uuid.NewV7()
 	_, _ = h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
 		StoreId: "12", Statement: "x", Note: "n", SourceAuthorityOrderId: order.String(),
@@ -392,10 +419,9 @@ func (m *measureCapture) AdminMeasures(_ context.Context, in model.AdminMeasureL
 	return model.MeasurePage{}, nil
 }
 
-// 清單的 page token 也綁來源來函：換一份來函從第一頁開始。
 func TestListMeasuresPageTokenIsBoundToTheSourceAuthorityOrder(t *testing.T) {
 	m := &measureCapture{}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	order := uuid.NewV7()
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
 		"MEASURE_BASIS_UNSPECIFIED", "MEASURE_REQUEST_STATE_UNSPECIFIED", "MEASURE_REQUEST_KIND_UNSPECIFIED", "false", "", "", order.String())
@@ -407,8 +433,6 @@ func TestListMeasuresPageTokenIsBoundToTheSourceAuthorityOrder(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 撤銷登記與可用性的輸出：can_* 與 *_unavailabilities 取自同一個 Availability，句子與指令被擋下時的錯誤同一個函式；撤銷的時間、管理員與原因；
-// 每家店的建立措施入口；指令把 id、etag、原因交給模組，already_revoked 照回。
 func TestAuthorityOrderCarriesRevocationAndServerDerivedAvailability(t *testing.T) {
 	o := authorityFixture(true)
 	o.Targets[0].Stores[0].CanCreateMeasure, o.Targets[0].Stores[0].CanCreateTermination = false, true
@@ -430,7 +454,7 @@ func TestAuthorityOrderCarriesRevocationAndServerDerivedAvailability(t *testing.
 	}
 
 	revoked := authorityFixture(false)
-	revoked.Deadline = nil // 撤銷後函式不再回這份來函，讀取路徑不填
+	revoked.Deadline = nil
 	at := governanceNow.Add(time.Hour)
 	revoked.Revoked = &model.AuthorityRevocation{At: at, AdminID: 9, Reason: "登記錯誤"}
 	revoked.Availability = revoked.AuthorityOrder.Availability()
@@ -441,7 +465,7 @@ func TestAuthorityOrderCarriesRevocationAndServerDerivedAvailability(t *testing.
 	}
 
 	m := &authorityModule{order: authorityFixture(false)}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	id := m.order.ID.String()
 	resp, err := h.RevokeAuthorityOrder(adminCtx(42), connect.NewRequest(&adminpb.RevokeAuthorityOrderRequest{Id: id, Etag: "3", Reason: "登記錯誤"}))
 	if err != nil {

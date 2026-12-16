@@ -13,13 +13,7 @@ import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * List<String> ↔ PostgreSQL JSONB TypeHandler
- *
- * 用於 orders.shipment_photo_urls 等 JSONB string array 欄位
- */
 public class StringListTypeHandler extends BaseTypeHandler<List<String>> {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final TypeReference<List<String>> TYPE_REF = new TypeReference<>() {};
 

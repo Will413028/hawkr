@@ -9,11 +9,11 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 const pendingBatchSize int32 = 100
 
-// Reconcile 按 account_id 掃描待辦；單筆失敗不阻斷同批或後續批次。
 func (s *Service) Reconcile(ctx context.Context) error {
 	var cursor int64
 	var failures []error
@@ -39,7 +39,7 @@ type ReconcileArgs struct{}
 func (ReconcileArgs) Kind() string { return "accountdeletion.reconcile" }
 
 func (ReconcileArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{UniqueOpts: river.UniqueOpts{ByPeriod: time.Hour}}
+	return jobs.SweepOpts(time.Hour)
 }
 
 type reconcileWorker struct {

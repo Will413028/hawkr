@@ -5,7 +5,6 @@ package uitext
 
 import "strings"
 
-// goldenCase 是 testdata/golden.gen.json 的一筆。
 type goldenCase struct {
 	Key      string         `json:"key"`
 	Fn       string         `json:"fn"`
@@ -26,7 +25,6 @@ func goldenInt(c goldenCase, name string) int {
 	return int(n)
 }
 
-// goldenEnum 把 golden 的值名轉成模組的值：UNSPECIFIED 是空字串，其餘去掉前綴。
 func goldenEnum(name, prefix string) string {
 	if strings.HasSuffix(name, "UNSPECIFIED") {
 		return ""
@@ -34,13 +32,54 @@ func goldenEnum(name, prefix string) string {
 	return strings.TrimPrefix(name, prefix)
 }
 
-// goldenCall 呼叫 c.Fn 對應的生成函式；ok 是 false 表示「沒有文字」。
 func goldenCall(t Text, c goldenCase) (string, bool) {
 	switch c.Fn {
+	case "admin.catalog.CollectionKind":
+		return t.AdminCatalogCollectionKind(goldenEnum(c.Value, "COLLECTION_KIND_"))
+	case "admin.delegation.AuditOrigin":
+		return t.AdminDelegationAuditOrigin(goldenEnum(c.Value, "AUDIT_ORIGIN_"))
+	case "admin.delegation.AuthorizationAction":
+		return t.AdminDelegationAuthorizationAction(goldenEnum(c.Value, "AUTHORIZATION_ACTION_"))
+	case "admin.delegation.AuthorizationSource":
+		return t.AdminDelegationAuthorizationSource(goldenEnum(c.Value, "AUTHORIZATION_SOURCE_"))
+	case "admin.delegation.AuthorizationSource.reference_hint":
+		return t.AdminDelegationAuthorizationSourceReferenceHint(goldenEnum(c.Value, "AUTHORIZATION_SOURCE_"))
+	case "admin.delegation.AuthorizationStatusFilter":
+		return t.AdminDelegationAuthorizationStatusFilter(goldenEnum(c.Value, "AUTHORIZATION_STATUS_FILTER_"))
+	case "admin.delegation.GrantOutcome":
+		return t.AdminDelegationGrantOutcome(goldenEnum(c.Value, "GRANT_OUTCOME_"))
+	case "admin.delegation.GrantOutcome.saved_notice":
+		return t.AdminDelegationGrantOutcomeSavedNotice(goldenEnum(c.Value, "GRANT_OUTCOME_"))
+	case "admin.delegation.PreflightDenial":
+		return t.AdminDelegationPreflightDenial(goldenEnum(c.Value, "PREFLIGHT_DENIAL_"))
+	case "admin.moderation.CaseReport.outcome_unset":
+		return t.AdminModerationCaseReportOutcomeUnset(), true
+	case "assistant.AssistantTool":
+		return t.AssistantAssistantTool(goldenEnum(c.Value, "ASSISTANT_TOOL_"))
 	case "buyer.Gender":
 		return t.BuyerGender(goldenEnum(c.Value, "GENDER_"))
+	case "buyer.Profile.deleted_name":
+		return t.BuyerProfileDeletedName(), true
 	case "buyer.Profile.gender_unset":
 		return t.BuyerProfileGenderUnset(), true
+	case "catalog.HashtagMatch":
+		return t.CatalogHashtagMatch(goldenEnum(c.Value, "HASHTAG_MATCH_"))
+	case "catalog.Product.discontinued_notice":
+		return t.CatalogProductDiscontinuedNotice(), true
+	case "catalog.ProductAvailability":
+		return t.CatalogProductAvailability(goldenEnum(c.Value, "PRODUCT_AVAILABILITY_"))
+	case "catalog.ProductSort":
+		return t.CatalogProductSort(goldenEnum(c.Value, "PRODUCT_SORT_"))
+	case "catalog.ProductStatus":
+		return t.CatalogProductStatus(goldenEnum(c.Value, "PRODUCT_STATUS_"))
+	case "chat.Message.unsupported_kind":
+		return t.ChatMessageUnsupportedKind(), true
+	case "chat.Preview.erased":
+		return t.ChatPreviewErased(), true
+	case "chat.Preview.hidden":
+		return t.ChatPreviewHidden(), true
+	case "chat.Preview.image":
+		return t.ChatPreviewImage(), true
 	case "common.PolicyCategory":
 		return t.CommonPolicyCategory(goldenEnum(c.Value, "POLICY_CATEGORY_"))
 	case "common.StoreCard.closed_store":
@@ -52,22 +91,124 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return m.Text, ok
 	case "common.unknown":
 		return t.CommonUnknown(), true
+	case "coupon.CampaignStatus":
+		return t.CouponCampaignStatus(goldenEnum(c.Value, "CAMPAIGN_STATUS_"))
+	case "coupon.DiscountType":
+		return t.CouponDiscountType(goldenEnum(c.Value, "DISCOUNT_TYPE_"))
+	case "coupon.TargetType":
+		return t.CouponTargetType(goldenEnum(c.Value, "TARGET_TYPE_"))
+	case "coupon.VoucherOrigin":
+		return t.CouponVoucherOrigin(goldenEnum(c.Value, "VOUCHER_ORIGIN_"))
+	case "coupon.VoucherStatus":
+		return t.CouponVoucherStatus(goldenEnum(c.Value, "VOUCHER_STATUS_"))
+	case "crm.CustomerSort":
+		return t.CrmCustomerSort(goldenEnum(c.Value, "CUSTOMER_SORT_"))
+	case "crm.CustomerType":
+		return t.CrmCustomerType(goldenEnum(c.Value, "CUSTOMER_TYPE_"))
+	case "delegation.AuditAction":
+		return t.DelegationAuditAction(goldenEnum(c.Value, "AUDIT_ACTION_"))
+	case "delegation.AuditResourceType":
+		return t.DelegationAuditResourceType(goldenEnum(c.Value, "AUDIT_RESOURCE_TYPE_"))
+	case "delegation.AuditResult":
+		return t.DelegationAuditResult(goldenEnum(c.Value, "AUDIT_RESULT_"))
+	case "delegation.AuditResult.diff_summary_empty":
+		return t.DelegationAuditResultDiffSummaryEmpty(goldenEnum(c.Value, "AUDIT_RESULT_"))
+	case "delegation.AuditResult.no_diff_notice":
+		return t.DelegationAuditResultNoDiffNotice(goldenEnum(c.Value, "AUDIT_RESULT_"))
+	case "delegation.AuditResult.pending_notice":
+		return t.DelegationAuditResultPendingNotice(goldenEnum(c.Value, "AUDIT_RESULT_"))
+	case "delegation.Capability":
+		return t.DelegationCapability(goldenEnum(c.Value, "CAPABILITY_"))
+	case "delegation.DelegationReason":
+		return t.DelegationDelegationReason(goldenEnum(c.Value, "DELEGATION_REASON_"))
+	case "delegation.DelegationReason.seller_view":
+		return t.DelegationDelegationReasonSellerView(goldenEnum(c.Value, "DELEGATION_REASON_"))
+	case "delegation.DelegationStatus":
+		return t.DelegationDelegationStatus(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+	case "delegation.DelegationStatus.duration_unknown":
+		return t.DelegationDelegationStatusDurationUnknown(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+	case "delegation.DelegationStatus.open_end_text":
+		return t.DelegationDelegationStatusOpenEndText(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+	case "delegation.RiskLevel":
+		return t.DelegationRiskLevel(goldenEnum(c.Value, "RISK_LEVEL_"))
+	case "delegation.RiskLevel.operation_badge":
+		return t.DelegationRiskLevelOperationBadge(goldenEnum(c.Value, "RISK_LEVEL_"))
+	case "delegation.SellerDelegationState":
+		return t.DelegationSellerDelegationState(goldenEnum(c.Value, "SELLER_DELEGATION_STATE_"))
+	case "discovery.HomeBlockKind":
+		return t.DiscoveryHomeBlockKind(goldenEnum(c.Value, "HOME_BLOCK_KIND_"))
+	case "media.RejectReason":
+		return t.MediaRejectReason(goldenEnum(c.Value, "REJECT_REASON_"))
+	case "moderation.CommunityReport.outcome_unset":
+		return t.ModerationCommunityReportOutcomeUnset(), true
+	case "moderation.ReportOutcome":
+		return t.ModerationReportOutcome(goldenEnum(c.Value, "REPORT_OUTCOME_"))
+	case "moderation.ReportTargetKind":
+		return t.ModerationReportTargetKind(goldenEnum(c.Value, "REPORT_TARGET_KIND_"))
+	case "notification.NotificationCategory":
+		return t.NotificationNotificationCategory(goldenEnum(c.Value, "NOTIFICATION_CATEGORY_"))
+	case "notification.NotificationChannel":
+		return t.NotificationNotificationChannel(goldenEnum(c.Value, "NOTIFICATION_CHANNEL_"))
+	case "payment.EarningsEntryStatus":
+		return t.PaymentEarningsEntryStatus(goldenEnum(c.Value, "EARNINGS_ENTRY_STATUS_"))
+	case "payment.EarningsEntryType":
+		return t.PaymentEarningsEntryType(goldenEnum(c.Value, "EARNINGS_ENTRY_TYPE_"))
+	case "payment.PaymentAccountStatus":
+		return t.PaymentPaymentAccountStatus(goldenEnum(c.Value, "PAYMENT_ACCOUNT_STATUS_"))
+	case "payment.PaymentAnomalyKind":
+		return t.PaymentPaymentAnomalyKind(goldenEnum(c.Value, "PAYMENT_ANOMALY_KIND_"))
+	case "payment.PaymentAnomalyOutcome":
+		return t.PaymentPaymentAnomalyOutcome(goldenEnum(c.Value, "PAYMENT_ANOMALY_OUTCOME_"))
+	case "payment.PaymentAnomalyResolutionReason":
+		return t.PaymentPaymentAnomalyResolutionReason(goldenEnum(c.Value, "PAYMENT_ANOMALY_RESOLUTION_REASON_"))
+	case "payment.PaymentRefundStatus":
+		return t.PaymentPaymentRefundStatus(goldenEnum(c.Value, "PAYMENT_REFUND_STATUS_"))
+	case "payment.PaymentReversalStatus":
+		return t.PaymentPaymentReversalStatus(goldenEnum(c.Value, "PAYMENT_REVERSAL_STATUS_"))
+	case "payment.PaymentStatus":
+		return t.PaymentPaymentStatus(goldenEnum(c.Value, "PAYMENT_STATUS_"))
+	case "payment.PaymentTopupStatus":
+		return t.PaymentPaymentTopupStatus(goldenEnum(c.Value, "PAYMENT_TOPUP_STATUS_"))
+	case "payment.PaymentTransferStatus":
+		return t.PaymentPaymentTransferStatus(goldenEnum(c.Value, "PAYMENT_TRANSFER_STATUS_"))
+	case "payment.RequirementCollection":
+		return t.PaymentRequirementCollection(goldenEnum(c.Value, "REQUIREMENT_COLLECTION_"))
+	case "procurement.CancelDisposition":
+		return t.ProcurementCancelDisposition(goldenEnum(c.Value, "CANCEL_DISPOSITION_"))
+	case "procurement.QuoteAcceptability":
+		return t.ProcurementQuoteAcceptability(goldenEnum(c.Value, "QUOTE_ACCEPTABILITY_"))
+	case "procurement.RejectionReason":
+		return t.ProcurementRejectionReason(goldenEnum(c.Value, "REJECTION_REASON_"))
+	case "procurement.RunFailureReason":
+		return t.ProcurementRunFailureReason(goldenEnum(c.Value, "RUN_FAILURE_REASON_"))
+	case "review.Review.rating_label_1":
+		return t.ReviewReviewRatingLabel1(), true
+	case "review.Review.rating_label_2":
+		return t.ReviewReviewRatingLabel2(), true
+	case "review.Review.rating_label_3":
+		return t.ReviewReviewRatingLabel3(), true
+	case "review.Review.rating_label_4":
+		return t.ReviewReviewRatingLabel4(), true
+	case "review.Review.rating_label_5":
+		return t.ReviewReviewRatingLabel5(), true
+	case "review.ReviewAuthor.anonymous_name":
+		return t.ReviewReviewAuthorAnonymousName(), true
 	case "seller.ContentKind":
 		return t.SellerContentKind(goldenEnum(c.Value, "CONTENT_KIND_"))
+	case "seller.InquiryKind":
+		return t.SellerInquiryKind(goldenEnum(c.Value, "INQUIRY_KIND_"))
+	case "seller.InquiryReplyChannel":
+		return t.SellerInquiryReplyChannel(goldenEnum(c.Value, "INQUIRY_REPLY_CHANNEL_"))
+	case "seller.InquiryState":
+		return t.SellerInquiryState(goldenEnum(c.Value, "INQUIRY_STATE_"))
+	case "seller.KYCApplication.decide_time":
+		return t.SellerKYCApplicationDecideTime(goldenString(c, "time")), true
+	case "seller.KYCApplication.submit_time":
+		return t.SellerKYCApplicationSubmitTime(goldenString(c, "time")), true
 	case "seller.KYCField":
 		return t.SellerKYCField(goldenEnum(c.Value, "KYC_FIELD_"))
-	case "seller.KYCFlowStatus":
-		return t.SellerKYCFlowStatus(goldenEnum(c.Value, "KYC_FLOW_STATUS_"))
-	case "seller.KYCFlowStatus.action":
-		return t.SellerKYCFlowStatusAction(goldenEnum(c.Value, "KYC_FLOW_STATUS_"))
-	case "seller.KYCFlowStatus.banner_description":
-		return t.SellerKYCFlowStatusBannerDescription(goldenEnum(c.Value, "KYC_FLOW_STATUS_"))
-	case "seller.KYCFlowStatus.banner_title":
-		return t.SellerKYCFlowStatusBannerTitle(goldenEnum(c.Value, "KYC_FLOW_STATUS_"))
-	case "seller.KYCFlowStatus.gate_heading":
-		return t.SellerKYCFlowStatusGateHeading(goldenEnum(c.Value, "KYC_FLOW_STATUS_"))
-	case "seller.KYCFlowStatus.gate_message":
-		return t.SellerKYCFlowStatusGateMessage(goldenEnum(c.Value, "KYC_FLOW_STATUS_"), goldenString(c, "subject"))
+	case "seller.KYCStatus":
+		return t.SellerKYCStatus(goldenEnum(c.Value, "KYC_STATUS_"))
 	case "seller.Measure.appeal_deadline":
 		return t.SellerMeasureAppealDeadline(goldenString(c, "deadline")), true
 	case "seller.Measure.meta_kind":
@@ -78,6 +219,10 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.SellerMeasureMetaTerminationGround(goldenEnum(goldenString(c, "ground"), "TERMINATION_GROUND_"))
 	case "seller.Measure.rejection_cooldown_warning":
 		return t.SellerMeasureRejectionCooldownWarning(goldenInt(c, "days")), true
+	case "seller.Measure.removed_contents_cleared":
+		return t.SellerMeasureRemovedContentsCleared(), true
+	case "seller.Measure.removed_contents_heading":
+		return t.SellerMeasureRemovedContentsHeading(), true
 	case "seller.Measure.suspension_active_open":
 		return t.SellerMeasureSuspensionActiveOpen(), true
 	case "seller.Measure.suspension_active_until":
@@ -96,6 +241,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.SellerMeasureTitleRisk(goldenEnum(goldenString(c, "ground"), "RISK_GROUND_"))
 	case "seller.Measure.title_risk_fallback":
 		return t.SellerMeasureTitleRiskFallback(), true
+	case "seller.Measure.view_content_link":
+		return t.SellerMeasureViewContentLink(), true
 	case "seller.MeasureBasis":
 		return t.SellerMeasureBasis(goldenEnum(c.Value, "MEASURE_BASIS_"))
 	case "seller.MeasureKind":
@@ -112,24 +259,34 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.SellerMeasureRequestStateWithKind(goldenEnum(c.Value, "MEASURE_REQUEST_STATE_"), goldenEnum(goldenString(c, "kind"), "MEASURE_REQUEST_KIND_"))
 	case "seller.MeasureState":
 		return t.SellerMeasureState(goldenEnum(c.Value, "MEASURE_STATE_"), goldenEnum(goldenString(c, "kind"), "MEASURE_KIND_"))
-	case "seller.PayUniState":
-		return t.SellerPayUniState(goldenEnum(c.Value, "PAY_UNI_STATE_"))
+	case "seller.OnboardingAction.button":
+		return t.SellerOnboardingActionButton(goldenEnum(c.Value, "ONBOARDING_ACTION_"))
+	case "seller.OnboardingTaskId.description":
+		return t.SellerOnboardingTaskIdDescription(goldenEnum(c.Value, "ONBOARDING_TASK_ID_"))
+	case "seller.OnboardingTaskId.panel_description":
+		return t.SellerOnboardingTaskIdPanelDescription(goldenEnum(c.Value, "ONBOARDING_TASK_ID_"))
+	case "seller.OnboardingTaskId.panel_title":
+		return t.SellerOnboardingTaskIdPanelTitle(goldenEnum(c.Value, "ONBOARDING_TASK_ID_"))
+	case "seller.PaymentAccount.payouts_inactive_note":
+		return t.SellerPaymentAccountPayoutsInactiveNote(), true
+	case "seller.ReportOutcome":
+		return t.SellerReportOutcome(goldenEnum(c.Value, "REPORT_OUTCOME_"))
 	case "seller.RevokeReason":
 		return t.SellerRevokeReason(goldenEnum(c.Value, "REVOKE_REASON_"))
 	case "seller.RiskGround":
 		return t.SellerRiskGround(goldenEnum(c.Value, "RISK_GROUND_"))
-	case "seller.SellerPayUni.fix_fields_heading":
-		return t.SellerSellerPayUniFixFieldsHeading(), true
-	case "seller.SellerPayUni.reason_heading":
-		return t.SellerSellerPayUniReasonHeading(), true
 	case "seller.SellerRequirement":
 		return t.SellerSellerRequirement(goldenEnum(c.Value, "SELLER_REQUIREMENT_"))
 	case "seller.StoreField":
 		return t.SellerStoreField(goldenEnum(c.Value, "STORE_FIELD_"))
+	case "seller.StoreReport.outcome_unset":
+		return t.SellerStoreReportOutcomeUnset(), true
 	case "seller.TerminationGround":
 		return t.SellerTerminationGround(goldenEnum(c.Value, "TERMINATION_GROUND_"))
 	case "seller.ViolationSeverity":
 		return t.SellerViolationSeverity(goldenEnum(c.Value, "VIOLATION_SEVERITY_"))
+	case "social.CommentState.placeholder":
+		return t.SocialCommentStatePlaceholder(goldenEnum(c.Value, "COMMENT_STATE_"))
 	}
 	return "", false
 }

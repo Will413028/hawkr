@@ -1,6 +1,6 @@
 # seller/internal/closing
 
-關店與恢復營業。
+關店與恢復營業。規格：`backend/docs/modules/seller/lifecycle.md`。
 
 ## 不變量
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { postalCodeByTownCode } from "@hawkr/twaddr/lookup";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import AppImage from "@/components/shared/AppImage";
@@ -10,51 +9,63 @@ import ZoneUnavailable from "@/components/shared/ZoneUnavailable";
 import Button from "@/components/ui/Button";
 import {
 	cartSellerKeyOf,
+	cartStoreIdForGroup,
 	reconcileCartSelection,
 	selectCartItem,
 	selectCartSeller,
 } from "@/features/cart/cartSelection";
 import { useCartUiStore } from "@/features/cart/cartUiStore";
 import { AddressPickerSheet } from "@/features/cart/components/AddressPickerSheet";
+import { AddressTargetRow } from "@/features/cart/components/AddressTargetRow";
 import {
 	CartRowOperationContext,
 	type CartRowPendingAction,
 } from "@/features/cart/components/CartProductTile";
 import { CouponSelectionSheet } from "@/features/cart/components/CouponSelectionSheet";
 import { SellerGroupCard } from "@/features/cart/components/SellerGroupCard";
-import { ShippingMethodGroup } from "@/features/cart/components/ShippingMethodGroup";
-import { StorePickupPickerSheet } from "@/features/cart/components/StorePickupPickerSheet";
-import { getCartCouponAvailability } from "@/features/cart/couponAvailability";
-import { type Address, addressText } from "@/lib/addresses/repo";
+import { addressText } from "@/lib/addresses/repo";
 import { trackRemoveFromCart, trackViewCart } from "@/lib/analytics/events";
 import { useAuth } from "@/lib/auth/context";
-import { type CartItem, parsePriceValue } from "@/lib/cart";
-import { getSavedItems, removeSavedItem, saveItem } from "@/lib/cart/saved";
+import type { CartLine } from "@/lib/cart";
+import {
+	getSavedItems,
+	removeSavedItem,
+	type SavedCartItem,
+	saveItem,
+} from "@/lib/cart/saved";
+import { resolveDeliveryTemp } from "@/lib/checkout/delivery-temp";
 import { writeCheckoutDraft } from "@/lib/checkout/draft";
-import { isFreeShippingForSubtotal } from "@/lib/checkout/free-shipping";
-import {
-	type AvailableShippingOption,
-	calculateShippingFee,
-} from "@/lib/checkout/repo";
-import {
-	isShippingDestinationReady,
-	shippingDestinationKind,
-} from "@/lib/checkout/shipping-requirements";
-import { formatUnitLabel, ShippingMethod } from "@/lib/codemeta/enums";
+import { checkoutValidationBlock } from "@/lib/checkout/validation-block";
+import { getCartCouponAvailability } from "@/lib/coupons/availability";
 import type { CartAvailableCoupon } from "@/lib/coupons/repo";
 import { useAddresses } from "@/lib/hooks/useAddresses";
 import { useCart } from "@/lib/hooks/useCart";
 import { useCartCoupons } from "@/lib/hooks/useCartCoupons";
-import { useShippingOptions } from "@/lib/hooks/useShippingOptions";
-import { useStorePickups } from "@/lib/hooks/useStorePickups";
-import { ossImageUrl } from "@/lib/media/cdn";
-import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
+import { useCheckoutValidation } from "@/lib/hooks/useCheckoutValidation";
+import { imageUri } from "@/lib/media/image";
 import { CartPageHeader } from "./components/CartPageHeader";
 
-const STALE_VALIDATE_MS = 60_000;
+export function clampCartQuantity(
+	quantity: number,
+	maxQuantity: number,
+): number {
+	return Math.max(0, Math.min(maxQuantity, Math.floor(quantity)));
+}
 
-function ntFormat(n: number) {
-	return `NT$ ${Math.max(0, Math.round(n)).toLocaleString()}`;
+const STALE_VALIDATE_MS = 60_000;
+const ADDRESS_PROMPT = "請選擇收件地址";
+const VALIDATION_FAILED = "物流驗證失敗";
+const CHECKOUT_NOT_SYNCED = "結帳資料尚未同步完成，請再試一次";
+const CART_TOTAL_LOADING = "計算中…";
+
+function ntFormat(n: number | bigint) {
+	const value =
+		typeof n === "bigint"
+			? n < BigInt(0)
+				? BigInt(0)
+				: n
+			: Math.max(0, Math.round(n));
+	return `NT$ ${new Intl.NumberFormat("zh-TW").format(value)}`;
 }
 
 function readStringField(value: unknown, keys: string[]) {
@@ -67,10 +78,6 @@ function readStringField(value: unknown, keys: string[]) {
 		if (next != null && String(next) !== "") return String(next);
 	}
 	return "";
-}
-
-function addressZipCode(address: Pick<Address, "townCode">) {
-	return postalCodeByTownCode(address.townCode);
 }
 
 function sameSelection(
@@ -89,30 +96,15 @@ function sameSelection(
 export default function CartClient() {
 	const { status: authStatus } = useAuth();
 	const signedIn = authStatus === "signedIn";
-	const cart = useCart();
-	const { views: storeViews } = useStoreCardViews(
-		cart.itemsBySeller.map((group) => group.sellerStoreId),
-	);
 	const [mounted, setMounted] = React.useState(false);
-	const [saved, setSaved] = React.useState<CartItem[]>([]);
+	const [saved, setSaved] = React.useState<SavedCartItem[]>([]);
 
-	// This client boundary can hydrate later than AuthProvider/Navbar under
-	// streamed SSR. By then the shared auth/cart query may already be settled,
-	// while the server HTML for this boundary still contains the loading state.
-	// Keep the first client render deterministic, then reveal the resolved cart
-	// only after the persisted UI + save-for-later state have been read.
-	//
-	// cartUiStore uses skipHydration for the same reason: localStorage must never
-	// influence the server render or the first client render (React #418).
 	React.useEffect(() => {
 		let active = true;
 		const hydrateBrowserState = async () => {
 			try {
 				await useCartUiStore.persist.rehydrate();
-			} catch {
-				// Storage can be unavailable in restricted/private browser contexts.
-				// The in-memory defaults still produce a fully usable cart.
-			}
+			} catch {}
 			if (!active) return;
 			setSaved(getSavedItems());
 			setMounted(true);
@@ -123,16 +115,7 @@ export default function CartClient() {
 		};
 	}, []);
 
-	const viewCartFiredRef = React.useRef(false);
-	React.useEffect(() => {
-		if (viewCartFiredRef.current) return;
-		if (cart.loading || cart.items.length === 0) return;
-		viewCartFiredRef.current = true;
-		trackViewCart(cart.items);
-	}, [cart.loading, cart.items]);
-
 	const addresses = useAddresses();
-	const storePickups = useStorePickups();
 
 	const selectionInitializedRef = React.useRef(false);
 	const clearCartPendingRef = React.useRef(false);
@@ -150,28 +133,14 @@ export default function CartClient() {
 	const couponSheetOpen = useCartUiStore((state) => state.couponSheetOpen);
 	const lastValidateAt = useCartUiStore((state) => state.lastValidateAt);
 	const note = useCartUiStore((state) => state.note);
-	const preciseShippingFee = useCartUiStore(
-		(state) => state.preciseShippingFee,
-	);
 	const selected = useCartUiStore((state) => state.selected);
 	const selectedAddressId = useCartUiStore((state) => state.selectedAddressId);
-	const selectedPickupId = useCartUiStore((state) => state.selectedPickupId);
-	const shippingDeliveryTemp = useCartUiStore(
-		(state) => state.shippingDeliveryTemp,
-	);
-	const shippingFeeLoading = useCartUiStore(
-		(state) => state.shippingFeeLoading,
-	);
-	const shippingMethod = useCartUiStore((state) => state.shippingMethod);
-	const shippingRefreshNonce = useCartUiStore(
-		(state) => state.shippingRefreshNonce,
-	);
-	const storePickupPickerOpen = useCartUiStore(
-		(state) => state.storePickupPickerOpen,
+	const validationRefreshNonce = useCartUiStore(
+		(state) => state.validationRefreshNonce,
 	);
 	const clearCoupon = useCartUiStore((state) => state.clearCoupon);
-	const requestShippingRefresh = useCartUiStore(
-		(state) => state.requestShippingRefresh,
+	const requestValidationRefresh = useCartUiStore(
+		(state) => state.requestValidationRefresh,
 	);
 	const setAddressPickerOpen = useCartUiStore(
 		(state) => state.setAddressPickerOpen,
@@ -183,30 +152,29 @@ export default function CartClient() {
 	);
 	const setLastValidateAt = useCartUiStore((state) => state.setLastValidateAt);
 	const setNote = useCartUiStore((state) => state.setNote);
-	const setPreciseShippingFee = useCartUiStore(
-		(state) => state.setPreciseShippingFee,
-	);
 	const setSelected = useCartUiStore((state) => state.setSelected);
 	const setSelectedAddressId = useCartUiStore(
 		(state) => state.setSelectedAddressId,
 	);
-	const setSelectedPickupId = useCartUiStore(
-		(state) => state.setSelectedPickupId,
+	const selectedSkuIds = React.useMemo(
+		() =>
+			Object.entries(selected)
+				.filter(([, isSelected]) => isSelected)
+				.map(([skuId]) => skuId)
+				.sort(),
+		[selected],
 	);
-	const setShippingFeeLoading = useCartUiStore(
-		(state) => state.setShippingFeeLoading,
-	);
-	const setShippingSelection = useCartUiStore(
-		(state) => state.setShippingSelection,
-	);
-	const setStorePickupPickerOpen = useCartUiStore(
-		(state) => state.setStorePickupPickerOpen,
-	);
+	const cart = useCart(selectedSkuIds);
 	const [editingQty, setEditingQty] = React.useState<Record<string, string>>(
 		{},
 	);
-
-	/* ───── Save-for-later sync ───── */
+	const viewCartFiredRef = React.useRef(false);
+	React.useEffect(() => {
+		if (viewCartFiredRef.current) return;
+		if (cart.loading || cart.items.length === 0) return;
+		viewCartFiredRef.current = true;
+		trackViewCart(cart.groups);
+	}, [cart.loading, cart.items.length, cart.groups]);
 
 	React.useEffect(() => {
 		const onChange = () => setSaved(getSavedItems());
@@ -216,70 +184,56 @@ export default function CartClient() {
 		};
 	}, []);
 
-	/* Reconcile persisted choices once and preserve deliberate deselection. */
 	React.useEffect(() => {
 		if (!mounted || cart.loading) return;
-		// useCart can expose an empty placeholder before its first response.
-		// Do not consume the initial choice or erase persisted choices there.
 		if (!selectionInitializedRef.current && cart.items.length === 0) return;
 		const prev = useCartUiStore.getState().selected;
 		const next = reconcileCartSelection(
-			cart.items,
+			cart.groups,
 			prev,
 			!selectionInitializedRef.current,
 		);
 		selectionInitializedRef.current = true;
 		if (!sameSelection(prev, next)) setSelected(next);
-	}, [cart.items, cart.loading, mounted, setSelected]);
+	}, [cart.groups, cart.items.length, cart.loading, mounted, setSelected]);
 
-	/* ───── 不可購買商品改由 CartProductTile 反灰呈現（後端 issue #1127）。 ─────
-	 * 舊版的「自動移除 + toast」邏輯已下線，避免：
-	 *  - 兩端（web / iOS）行為不一致
-	 *  - user agency 缺失：購物車莫名少一件造成困惑
-	 *  - 賣家補貨後無法救回
-	 * 反灰由 CartProductTile 讀 item.purchasable / item.unavailableReason 處理。
-	 */
-
-	/* ───── Active seller (single-seller checkout enforcement) ───── */
-
+	const activeGroupIndex = React.useMemo(
+		() =>
+			cart.groups.findIndex((group) =>
+				group.lines.some((line) => selected[line.skuId]),
+			),
+		[cart.groups, selected],
+	);
+	const activeGroup =
+		activeGroupIndex < 0 ? null : cart.groups[activeGroupIndex];
 	const activeSellerKey = React.useMemo<string | null>(() => {
-		for (const it of cart.items) {
-			if (selected[it.id]) return cartSellerKeyOf(it);
-		}
-		return null;
-	}, [cart.items, selected]);
+		return activeGroup ? cartSellerKeyOf(activeGroup, activeGroupIndex) : null;
+	}, [activeGroup, activeGroupIndex]);
 
-	// 保留使用者目前勾選；不可購買商品不計入結帳，可從商品列逐項移除。
 	const selectedItems = React.useMemo(
 		() =>
-			cart.items.filter(
-				(it) =>
-					selected[it.id] &&
-					(activeSellerKey == null || cartSellerKeyOf(it) === activeSellerKey),
+			cart.groups.flatMap((group, groupIndex) =>
+				activeSellerKey !== null &&
+				cartSellerKeyOf(group, groupIndex) !== activeSellerKey
+					? []
+					: group.lines.filter((line) => selected[line.skuId]),
 			),
-		[cart.items, selected, activeSellerKey],
+		[cart.groups, selected, activeSellerKey],
 	);
 
-	// 結帳用：從 selectedItems 排除不可購買 row（issue #1127）。
 	const selectedPurchasableItems = React.useMemo(
-		() => selectedItems.filter((it) => it.purchasable !== false),
+		() => selectedItems.filter((item) => !item.unavailability),
 		[selectedItems],
 	);
 
-	const itemsSubtotal = React.useMemo(
-		() =>
-			selectedPurchasableItems.reduce(
-				(s, it) => s + it.priceValue * it.quantity,
-				0,
-			),
-		[selectedPurchasableItems],
-	);
+	const itemsSubtotal = activeGroup?.selectedSubtotal ?? BigInt(0);
+	const couponOrderAmount = cart.selectionPreviewReady
+		? itemsSubtotal
+		: BigInt(0);
 	const selectedCount = selectedPurchasableItems.reduce(
 		(s, it) => s + it.quantity,
 		0,
 	);
-
-	/* ───── Aggregate shipping options + auto-default ───── */
 
 	const checkoutItems = React.useMemo(
 		() =>
@@ -292,80 +246,31 @@ export default function CartClient() {
 				})),
 		[selectedPurchasableItems],
 	);
-	const shippingState = useShippingOptions(
+	const validation = useCheckoutValidation(
 		checkoutItems,
 		signedIn && checkoutItems.length > 0,
-		shippingRefreshNonce,
+		validationRefreshNonce,
 	);
-	const shippingOptions: AvailableShippingOption[] = React.useMemo(
-		() => shippingState.options ?? [],
-		[shippingState.options],
-	);
-	// Stamp lastValidateAt only after a successful validate result. APP blocks
-	// checkout when the validate snapshot is older than 60 seconds.
+	const deliveryTemp = resolveDeliveryTemp(validation.deliveryTempIntersection);
+	const validationBlock = validation.loading
+		? null
+		: checkoutValidationBlock({
+				valid: validation.valid,
+				deliveryTemp,
+				validationErrors: validation.validationErrors,
+				fallback: VALIDATION_FAILED,
+			});
 	React.useEffect(() => {
-		if (!shippingState.loading && shippingState.options !== null) {
+		if (!validation.loading && validation.deliveryTempIntersection !== null) {
 			setLastValidateAt(Date.now());
 		}
-	}, [shippingState.loading, shippingState.options, setLastValidateAt]);
-
-	React.useEffect(() => {
-		if (shippingOptions.length === 0) {
-			if (shippingMethod !== "" || shippingDeliveryTemp !== "") {
-				setShippingSelection("", "");
-			}
-			return;
-		}
-		// Drop the persisted selection when neither (method, temp) tuple
-		// nor the bare method exists in the latest options — default to
-		// the first option's full identity.
-		const exactMatch = shippingOptions.some(
-			(o) =>
-				o.shippingMethod === shippingMethod &&
-				(o.deliveryTemp ?? "") === shippingDeliveryTemp,
-		);
-		if (!exactMatch) {
-			const methodMatch = shippingOptions.find(
-				(o) => o.shippingMethod === shippingMethod,
-			);
-			const fallback = methodMatch ?? shippingOptions[0];
-			setShippingSelection(
-				fallback.shippingMethod,
-				fallback.deliveryTemp ?? "",
-			);
-		}
 	}, [
-		shippingOptions,
-		shippingMethod,
-		shippingDeliveryTemp,
-		setShippingSelection,
+		validation.loading,
+		validation.deliveryTempIntersection,
+		setLastValidateAt,
 	]);
 
-	const selectedShipping = React.useMemo<AvailableShippingOption | undefined>(
-		() =>
-			shippingOptions.find(
-				(o) =>
-					o.shippingMethod === shippingMethod &&
-					(o.deliveryTemp ?? "") === shippingDeliveryTemp,
-			) ?? shippingOptions.find((o) => o.shippingMethod === shippingMethod),
-		[shippingOptions, shippingMethod, shippingDeliveryTemp],
-	);
-	const isStorePickup =
-		shippingMethod === ShippingMethod.SEVEN_ELEVEN_STORE_PICKUP;
-	const isHomeDelivery = shippingMethod === ShippingMethod.TAQBIN;
-	const freeShippingHit = isFreeShippingForSubtotal(
-		selectedShipping,
-		itemsSubtotal,
-	);
-
-	/* ───── Default address / pickup auto-pick ───── */
-
 	React.useEffect(() => {
-		// Keep an existing selection only if it still points at a saved address.
-		// selectedAddressId is persisted to localStorage, so a stale id (an
-		// address that was deleted/recreated, or one from a previous account)
-		// must NOT block auto-pick — otherwise the cart shows "請選擇收件地址"
-		// even though a default exists.
 		if (
 			selectedAddressId != null &&
 			addresses.addresses.some((a) => a.id === selectedAddressId)
@@ -384,131 +289,13 @@ export default function CartClient() {
 		setSelectedAddressId,
 	]);
 
-	React.useEffect(() => {
-		// Same stale-persisted-id guard as the address effect above.
-		if (
-			selectedPickupId != null &&
-			storePickups.pickups.some((p) => p.id === selectedPickupId)
-		) {
-			return;
-		}
-		if (storePickups.defaultPickup) {
-			setSelectedPickupId(storePickups.defaultPickup.id);
-		} else if (storePickups.pickups.length > 0) {
-			setSelectedPickupId(storePickups.pickups[0].id);
-		}
-	}, [
-		storePickups.pickups,
-		storePickups.defaultPickup,
-		selectedPickupId,
-		setSelectedPickupId,
-	]);
-
 	const selectedAddress = React.useMemo(
 		() => addresses.addresses.find((a) => a.id === selectedAddressId) ?? null,
 		[addresses.addresses, selectedAddressId],
 	);
-	const selectedPickup = React.useMemo(
-		() => storePickups.pickups.find((p) => p.id === selectedPickupId) ?? null,
-		[storePickups.pickups, selectedPickupId],
-	);
-
-	/* ───── Precise shipping fee (home delivery only) ───── */
-
-	const baseShippingFee = selectedShipping?.fee ?? 0;
-	const shippingFee = React.useMemo(() => {
-		if (selectedItems.length === 0) return 0;
-		if (freeShippingHit) return 0;
-		if (isHomeDelivery && preciseShippingFee != null) return preciseShippingFee;
-		return baseShippingFee;
-	}, [
-		selectedItems.length,
-		freeShippingHit,
-		isHomeDelivery,
-		preciseShippingFee,
-		baseShippingFee,
-	]);
-
-	// Serialized signature of everything the precise fee was computed FOR.
-	// Keyed by value (not array identity) so unrelated re-renders don't
-	// invalidate, but any address / method / temp / basket change does —
-	// the fetch effect below early-returns while `preciseShippingFee` is
-	// set, so without this reset the cart kept showing the fee quoted for
-	// the previous selection.
-	const preciseFeeKey = React.useMemo(
-		() =>
-			[
-				selectedAddressId ?? "",
-				selectedShipping?.shippingMethod ?? "",
-				selectedShipping?.deliveryTemp ?? "",
-				checkoutItems
-					.map((it) => `${it.skuId ?? it.productId}x${it.quantity}`)
-					.join(","),
-			].join("|"),
-		[selectedAddressId, selectedShipping, checkoutItems],
-	);
-	React.useEffect(() => {
-		void preciseFeeKey;
-		setPreciseShippingFee(null);
-	}, [preciseFeeKey, setPreciseShippingFee]);
-
-	React.useEffect(() => {
-		// Invariant: effect 不打 fetch 時 shippingFeeLoading 必為 false。任何
-		// 早期 return 都要先清掉 loading,否則前一輪 in-flight fetch 被
-		// cancelled 守衛攔下後,UI 會永卡「計算中」。新增 early-return 條件
-		// 時也必須沿用此 invariant。
-		if (
-			!isHomeDelivery ||
-			!selectedAddress ||
-			!selectedShipping ||
-			selectedItems.length === 0 ||
-			preciseShippingFee != null
-		) {
-			setShippingFeeLoading(false);
-			return;
-		}
-		const zipCode = addressZipCode(selectedAddress);
-		if (!zipCode) {
-			setShippingFeeLoading(false);
-			return;
-		}
-		let cancelled = false;
-		setShippingFeeLoading(true);
-		void calculateShippingFee({
-			items: checkoutItems,
-			shippingMethod: selectedShipping.shippingMethod,
-			deliveryTemp: selectedShipping.deliveryTemp ?? "",
-			receiverZipCode: zipCode,
-		})
-			.then((r) => {
-				if (cancelled) return;
-				setPreciseShippingFee(r.shippingFee);
-			})
-			.catch(() => {
-				// Stick with estimate; surface only when checkout fails.
-			})
-			.finally(() => {
-				if (!cancelled) setShippingFeeLoading(false);
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [
-		isHomeDelivery,
-		selectedAddress,
-		selectedShipping,
-		selectedItems.length,
-		preciseShippingFee,
-		checkoutItems,
-		setPreciseShippingFee,
-		setShippingFeeLoading,
-	]);
-
-	/* ───── ErrorCode-specific reactions ───── */
-
 	const reportedErrorRef = React.useRef<string>("");
 	React.useEffect(() => {
-		const errs = shippingState.validationErrors;
+		const errs = validation.validationErrors;
 		if (errs.length === 0) return;
 		const codes = errs.map((e) => e.errorCode);
 		const sig = `${codes.join(",")}|${errs[0].errorMessage}`;
@@ -531,20 +318,14 @@ export default function CartClient() {
 			actionLabel: "查看購物車",
 			actionHref: "/cart",
 		});
-		// Auto-reload cart for stock/off-shelf/self-purchase resolutions.
 		if (isStock || isOffShelf || isSelfPurchase) {
 			void cart.refresh();
 		}
-	}, [shippingState.validationErrors, cart.refresh]);
+	}, [validation.validationErrors, cart.refresh]);
 
-	// 46 §7.2：賣家停權（9241）是硬擋整個 validate 呼叫的 thrown error，不會進
-	// 上面的 validationErrors[] 陣列，所以獨立一支 effect 處理。「已自結帳移除」
-	// 是既定文案；實際上目前僅擋下這次驗證（backend 尚無 cart 列表級即時反映機
-	// 制，見 CartProductTile 的 DELISTED fallback），refresh() 讓商品下架連動
-	// （若已跑完）在購物車立刻可見。
 	const reportedSuspensionRef = React.useRef(false);
 	React.useEffect(() => {
-		if (shippingState.errorCode !== 9241) {
+		if (validation.errorCode !== 9241) {
 			reportedSuspensionRef.current = false;
 			return;
 		}
@@ -557,27 +338,25 @@ export default function CartClient() {
 			actionHref: "/cart",
 		});
 		void cart.refresh();
-	}, [shippingState.errorCode, cart.refresh]);
-
-	/* ───── Cart-context coupons ───── */
+	}, [validation.errorCode, cart.refresh]);
 
 	const cartCoupons = useCartCoupons({
-		storeId: activeSellerKey,
-		orderAmount: itemsSubtotal,
+		storeId: cartStoreIdForGroup(activeGroup),
+		orderAmount: couponOrderAmount,
+		selectedCoupon: coupon,
+		onUnusable: clearCoupon,
 	});
 	const usableCouponCount = React.useMemo(
 		() =>
 			cartCoupons.coupons.filter(
 				(candidate) =>
 					getCartCouponAvailability(candidate, {
-						orderAmount: itemsSubtotal,
-						shippingFee,
+						orderAmount: couponOrderAmount,
 					}).usable,
 			).length,
-		[cartCoupons.coupons, itemsSubtotal, shippingFee],
+		[cartCoupons.coupons, couponOrderAmount],
 	);
 
-	// Reconcile applied coupon when seller changes / threshold lost.
 	const activeCoupon = React.useMemo(() => {
 		if (!coupon) return null;
 		const match = cartCoupons.coupons.find(
@@ -587,30 +366,19 @@ export default function CartClient() {
 		);
 		if (!match) return null;
 		return getCartCouponAvailability(match, {
-			orderAmount: itemsSubtotal,
-			shippingFee,
+			orderAmount: couponOrderAmount,
 		}).usable
 			? match
 			: null;
-	}, [coupon, cartCoupons.coupons, itemsSubtotal, shippingFee]);
+	}, [coupon, cartCoupons.coupons, couponOrderAmount]);
 
 	const discount = React.useMemo(() => {
-		if (!activeCoupon) return 0;
+		if (!activeCoupon) return BigInt(0);
 		return activeCoupon.estimatedDiscount;
 	}, [activeCoupon]);
 
-	const grandTotal = Math.max(0, itemsSubtotal + shippingFee - discount);
-
-	const shippingFeeLabel =
-		selectedPurchasableItems.length === 0
-			? "—"
-			: shippingState.loading || shippingFeeLoading
-				? "計算中…"
-				: shippingFee !== 0
-					? ntFormat(shippingFee)
-					: "免運";
-
-	/* ───── Handlers ───── */
+	const grandTotal =
+		couponOrderAmount > discount ? couponOrderAmount - discount : BigInt(0);
 
 	const selectionIsBusy = () =>
 		clearCartPendingRef.current ||
@@ -620,80 +388,91 @@ export default function CartClient() {
 	const toggleGroup = (sellerKey: string, next: boolean) => {
 		if (selectionIsBusy()) return;
 		if (next && activeSellerKey !== sellerKey) clearCoupon();
-		setSelected((prev) => selectCartSeller(cart.items, prev, sellerKey, next));
+		setSelected((prev) => selectCartSeller(cart.groups, prev, sellerKey, next));
 	};
 
-	const toggleItem = (item: CartItem, next: boolean) => {
+	const toggleItem = (item: CartLine, next: boolean) => {
 		if (selectionIsBusy()) return;
-		if (next && activeSellerKey !== cartSellerKeyOf(item)) clearCoupon();
-		setSelected((prev) => selectCartItem(cart.items, prev, item, next));
+		const groupIndex = cart.groups.findIndex((candidate) =>
+			candidate.lines.some((line) => line.skuId === item.skuId),
+		);
+		const group = groupIndex < 0 ? undefined : cart.groups[groupIndex];
+		if (next && group && activeSellerKey !== cartSellerKeyOf(group, groupIndex))
+			clearCoupon();
+		setSelected((prev) => selectCartItem(cart.groups, prev, item, next));
 	};
 
 	const onChangeQty = (id: string, raw: string) => {
-		// Draft only — the mutation happens on commit (blur / Enter).
-		// Mutating per keystroke turned typing "15" into qty 1 then 15, and
-		// an emptied field into qty 0, which the cart API treats as REMOVE
-		// (the buyer just selected-all to retype the number).
 		setEditingQty((m) => ({ ...m, [id]: raw }));
 	};
 
 	const commitQty = async (id: string) => {
 		const raw = editingQty[id];
-		setEditingQty((m) => {
-			const next = { ...m };
-			delete next[id];
-			return next;
-		});
 		if (raw == null) return;
-		const item = cart.items.find((it) => it.id === id);
-		if (!item) return;
-		const parsed = Math.floor(Number(raw));
-		// Empty/garbage/zero input reverts to the current quantity (the draft
-		// is cleared above, so the field snaps back). Removal stays on the
-		// explicit 移除/stepper paths, which confirm first.
-		if (raw.trim() === "" || !Number.isFinite(parsed) || parsed < 1) return;
-		const max = item.stockQty != null ? item.stockQty : 999;
-		if (max < 1) return;
-		const clamped = Math.min(parsed, Math.min(999, max));
-		if (clamped !== item.quantity) await cart.updateQty(id, clamped);
-		if (clamped < parsed) {
-			emitCartToast({
-				message: `「${item.name}」目前僅剩 ${clamped} 件`,
-				actionLabel: "知道了",
-				actionHref: "/cart",
+		const item = cart.items.find((it) => it.skuId === id);
+		const clearEditingQuantity = () =>
+			setEditingQty((current) => {
+				const next = { ...current };
+				delete next[id];
+				return next;
 			});
-		}
-	};
-
-	const directUpdateQty = async (item: CartItem, n: number) => {
-		const max = item.stockQty != null ? item.stockQty : 999;
-		const clamped = Math.max(0, Math.min(max, n));
-		if (clamped === 0) {
-			// Stepper "−" at qty 1: confirm like the explicit 移除 button —
-			// a silent delete here was inconsistent and easy to fat-finger.
-			if (!window.confirm(`確定要從購物車移除「${item.name}」？`)) return;
-			trackRemoveFromCart(item);
-			await cart.remove(item.id);
+		if (!item) {
+			clearEditingQuantity();
 			return;
 		}
-		await cart.updateQty(item.id, clamped);
-		if (clamped !== n) {
-			emitCartToast({
-				message: `「${item.name}」目前僅剩 ${clamped} 件`,
-				actionLabel: "知道了",
-				actionHref: "/cart",
-			});
+		const parsed = Math.floor(Number(raw));
+		if (
+			raw.trim() === "" ||
+			!Number.isFinite(parsed) ||
+			parsed < 1 ||
+			item.maxQuantity < 1
+		) {
+			clearEditingQuantity();
+			return;
 		}
+		const clamped = clampCartQuantity(parsed, item.maxQuantity);
+		if (clamped !== item.quantity) await cart.updateQty(id, clamped);
+		clearEditingQuantity();
 	};
 
-	const handleSaveForLater = async (item: CartItem) => {
-		const outcome = await cart.remove(item.id);
+	const directUpdateQty = async (item: CartLine, n: number) => {
+		const clamped = clampCartQuantity(n, item.maxQuantity);
+		if (clamped === 0) {
+			if (!window.confirm(`確定要從購物車移除「${item.title}」？`)) return;
+			const group = cart.groups.find((candidate) =>
+				candidate.lines.some((line) => line.skuId === item.skuId),
+			);
+			trackRemoveFromCart(item, group?.store?.name);
+			await cart.remove(item.skuId);
+			return;
+		}
+		await cart.updateQty(item.skuId, clamped);
+	};
+
+	const handleSaveForLater = async (item: CartLine) => {
+		const outcome = await cart.remove(item.skuId);
 		if (!outcome.ok) return;
-		saveItem(item);
+		const group = cart.groups.find((candidate) =>
+			candidate.lines.some((line) => line.skuId === item.skuId),
+		);
+		saveItem({
+			id: item.skuId,
+			skuId: item.skuId,
+			productId: item.productId,
+			name: item.title,
+			price: item.price?.toString(),
+			quantity: item.quantity,
+			image: imageUri(item.image, "thumb"),
+			unit: item.skuName,
+			sellerName: group?.store?.name,
+			sellerStoreId: group?.store?.id,
+			sellerLogoUrl: imageUri(group?.store?.logo, "avatar"),
+			href: item.productId ? `/products/${item.productId}` : undefined,
+		});
 		setSaved(getSavedItems());
 	};
 
-	const handleMoveBackToCart = async (item: CartItem) => {
+	const handleMoveBackToCart = async (item: SavedCartItem) => {
 		if (savedRestorePendingRef.current.has(item.id)) return;
 		savedRestorePendingRef.current.add(item.id);
 		setSavedRestorePendingById((current) => ({
@@ -701,21 +480,7 @@ export default function CartClient() {
 			[item.id]: true,
 		}));
 		try {
-			const outcome = await cart.add({
-				id: item.id,
-				skuId: item.skuId,
-				productId: item.productId,
-				name: item.name,
-				price: item.price,
-				image: item.image,
-				unit: item.unit,
-				href: item.href,
-				status: item.status,
-				sellerName: item.sellerName,
-				sellerStoreId: item.sellerStoreId,
-				sellerLogoUrl: item.sellerLogoUrl,
-				quantity: item.quantity,
-			});
+			const outcome = await cart.add(item.skuId, item.quantity);
 			if (outcome.ok) {
 				removeSavedItem(item.id);
 				setSaved(getSavedItems());
@@ -728,7 +493,6 @@ export default function CartClient() {
 				return next;
 			});
 		}
-		// useCart 已 surfaceError 處理失敗訊息
 	};
 
 	const runRowOperation = React.useCallback(
@@ -793,52 +557,29 @@ export default function CartClient() {
 			instanceId: target.instanceId,
 			title: target.title ?? target.name,
 			kind: target.kind,
-			estimatedDiscount: target.estimatedDiscount,
 			storeId: target.applicableStoreId ?? "",
 		});
 	};
 
 	const handleClearCoupon = () => clearCoupon();
 
-	/* ───── Stale revalidate before checkout ───── */
-
 	const checkoutHref = signedIn ? "/checkout" : "/login?redirect=/checkout";
-	// 🔴 未知配送方式一律 fail-closed。舊寫法三元的最後一支是
-	// `: true` —— 語意等於「沒見過的配送方式就不用選收件地址也不用選門市」，
-	// 於是 3005 商家自送可以直接進結帳。
-	const addressReady = isShippingDestinationReady(shippingMethod, {
-		hasAddress: selectedAddress != null,
-		hasStorePickup: selectedPickup != null,
-	});
-	// `addressReady` 為 false 的三種原因各有自己的話術。未知配送方式**不能**
-	// 借用「請選擇收件地址」—— 那句話會叫使用者去做一件解決不了問題的事。
-	//
-	// 🔴 話術與開哪個選取器都錨在 `shippingDestinationKind`，**不再各自用
-	// `isHomeDelivery`／`isStorePickup` 推一次**：那兩個旗標是「是不是黑貓／7-11」，
-	// 而這裡問的是「要哪一種收件目標」。
-	const destinationKind = shippingDestinationKind(shippingMethod);
-	const addressPromptLabel =
-		destinationKind === "store-pickup"
-			? "請選擇取貨門市"
-			: destinationKind === "address"
-				? "請選擇收件地址"
-				: "此配送方式尚未開放，請改選其他配送方式";
+	const addressReady = selectedAddress != null;
 	const canCheckout =
 		signedIn &&
 		selectedPurchasableItems.length > 0 &&
 		!selectionBusy &&
-		selectedShipping != null &&
+		deliveryTemp != null &&
 		addressReady &&
-		!shippingState.loading &&
-		!shippingState.error &&
-		!shippingFeeLoading &&
+		!validation.loading &&
+		!validation.error &&
+		validation.valid === true &&
 		!selectedPurchasableItems.some((it) => !it.skuId || it.productId == null);
 
 	const writeFrozenCheckoutDraft = React.useCallback(() => {
-		if (!activeSellerKey || !selectedShipping) return false;
-		// 收件／取貨目標齊備才寫草稿。`addressReady` 對未知配送方式回 false，
-		// 所以這裡不會再放行一張「既無地址也無門市」的草稿到結帳頁。
-		if (!addressReady) return false;
+		if (!activeSellerKey || deliveryTemp == null || !selectedAddress) {
+			return false;
+		}
 		const firstItem = selectedPurchasableItems[0];
 		if (!firstItem) return false;
 		writeCheckoutDraft({
@@ -847,44 +588,23 @@ export default function CartClient() {
 			validateAt: lastValidateAt,
 			seller: {
 				key: activeSellerKey,
-				name: firstItem.sellerName ?? "未指定賣家",
-				logoUrl: firstItem.sellerLogoUrl,
+				name: activeGroup?.store?.name ?? "",
+				logoUrl: imageUri(activeGroup?.store?.logo, "avatar"),
 			},
 			selectedSkuIds: selectedPurchasableItems.map((it) => it.skuId),
-			shipping: {
-				method: selectedShipping.shippingMethod,
-				deliveryTemp: selectedShipping.deliveryTemp ?? "",
-				label: selectedShipping.label || "運送方式",
-				fee: shippingFee,
+			deliveryTemp,
+			recipient: {
+				id: selectedAddress.id,
+				name: readStringField(selectedAddress, [
+					"receiverName",
+					"receiverName",
+				]),
+				phone: readStringField(selectedAddress, [
+					"receiverPhone",
+					"receiverPhone",
+				]),
+				line: addressText(selectedAddress),
 			},
-			recipient:
-				// 判準是「這個配送方式要不要地址」，不是「它是不是黑貓」。
-				destinationKind === "address" && selectedAddress
-					? {
-							id: selectedAddress.id,
-							name: readStringField(selectedAddress, [
-								"receiverName",
-								"receiverName",
-							]),
-							phone: readStringField(selectedAddress, [
-								"receiverPhone",
-								"receiverPhone",
-							]),
-							line: addressText(selectedAddress),
-							zipCode: addressZipCode(selectedAddress),
-						}
-					: undefined,
-			storePickup:
-				isStorePickup && selectedPickup
-					? {
-							id: selectedPickup.id,
-							storeId: selectedPickup.storeId,
-							storeName: selectedPickup.storeName,
-							storeAddress: selectedPickup.storeAddress,
-							receiverName: selectedPickup.receiverName,
-							receiverPhone: selectedPickup.receiverPhone,
-						}
-					: undefined,
 			coupon:
 				coupon && activeCoupon
 					? {
@@ -892,27 +612,22 @@ export default function CartClient() {
 							instanceId: coupon.instanceId,
 							title: coupon.title,
 							kind: String(coupon.kind ?? activeCoupon.kind ?? "discount"),
-							estimatedDiscount: discount,
 						}
 					: undefined,
 			note: note.trim(),
 		});
 		return true;
 	}, [
-		addressReady,
 		activeSellerKey,
+		activeGroup?.store?.logo,
+		activeGroup?.store?.name,
 		activeCoupon,
 		coupon,
-		destinationKind,
-		discount,
-		isStorePickup,
+		deliveryTemp,
 		lastValidateAt,
 		note,
 		selectedAddress,
 		selectedPurchasableItems,
-		selectedPickup,
-		selectedShipping,
-		shippingFee,
 	]);
 
 	const handleCheckoutClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -922,30 +637,25 @@ export default function CartClient() {
 				emitCartToast({ message: "購物車更新中，請稍候再試", tone: "error" });
 			} else if (selectedPurchasableItems.length === 0) {
 				emitCartToast({ message: "請先選取本店可購買的商品", tone: "error" });
-			} else if (!selectedShipping) {
-				emitCartToast({ message: "請等待運送方式載入", tone: "error" });
-			} else if (shippingState.loading || shippingFeeLoading) {
+			} else if (validation.loading) {
 				emitCartToast({
-					message: "正在同步物流與運費，請稍候再試",
+					message: CHECKOUT_NOT_SYNCED,
 					tone: "error",
 				});
-			} else if (shippingState.error) {
-				emitCartToast({ message: shippingState.error, tone: "error" });
+			} else if (validation.error) {
+				emitCartToast({ message: validation.error, tone: "error" });
+			} else if (validationBlock) {
+				emitCartToast({ message: validationBlock, tone: "error" });
 			} else if (
 				selectedPurchasableItems.some((it) => !it.skuId || it.productId == null)
 			) {
 				emitCartToast({ message: "商品資料同步中，請稍後再試", tone: "error" });
 			} else if (!addressReady) {
 				emitCartToast({
-					message: addressPromptLabel,
+					message: ADDRESS_PROMPT,
 					tone: "error",
 				});
-				// 未知配送方式沒有對應的選取器可開 —— 不猜一個開下去。
-				if (destinationKind === "store-pickup") {
-					setStorePickupPickerOpen(true);
-				} else if (destinationKind === "address") {
-					setAddressPickerOpen(true);
-				}
+				setAddressPickerOpen(true);
 			}
 			return;
 		}
@@ -956,22 +666,18 @@ export default function CartClient() {
 				message: "正在重新驗證商品資訊，請稍候再試",
 				tone: "error",
 			});
-			requestShippingRefresh();
+			requestValidationRefresh();
 			return;
 		}
 		if (!writeFrozenCheckoutDraft()) {
 			e.preventDefault();
 			emitCartToast({
-				message: "結帳資料尚未同步完成，請再試一次",
+				message: CHECKOUT_NOT_SYNCED,
 				tone: "error",
 			});
 		}
 	};
 
-	/* ───── Renders ───── */
-
-	// While auth is still hydrating from cookie/storage, hold the loader so we
-	// don't briefly render either the logged-in cart or the guest gate.
 	if (!mounted || authStatus === "unknown") {
 		return (
 			<section className="flex flex-col gap-7 mb-8">
@@ -1092,7 +798,7 @@ export default function CartClient() {
 				/>
 				{cart.error ? (
 					<p className="hkui-login__hint hkui-login__hint--error" role="alert">
-						{cart.error.message}
+						{cart.error}
 						<button
 							type="button"
 							className="cart-page__link-btn"
@@ -1103,42 +809,23 @@ export default function CartClient() {
 						</button>
 					</p>
 				) : null}
-				{cart.banner ? (
-					<p
-						className={`hkui-login__hint hkui-login__hint--${cart.banner.kind}`}
-						role="status"
-					>
-						{cart.banner.text}
-						<button
-							type="button"
-							className="cart-page__link-btn"
-							style={{ marginLeft: 8 }}
-							onClick={cart.dismissBanner}
-						>
-							知道了
-						</button>
-					</p>
-				) : null}
-
 				<div className="grid grid-cols-[minmax(0,1fr)_minmax(320px,380px)] items-start gap-6 max-[960px]:grid-cols-1">
 					<div className="flex flex-col gap-5">
 						<CartRowOperationContext.Provider value={rowOperationCoordinator}>
 							<div className="flex flex-col gap-4">
-								{cart.itemsBySeller.map((group) => {
-									const groupKey = cartSellerKeyOf(group);
+								{cart.groups.map((group, groupIndex) => {
+									const groupKey = cartSellerKeyOf(group, groupIndex);
 									const isLocked =
 										activeSellerKey != null && activeSellerKey !== groupKey;
 									return (
 										<SellerGroupCard
 											key={groupKey}
 											group={group}
-											storeView={storeViews.get(group.sellerStoreId)}
 											groupKey={groupKey}
 											isLocked={isLocked}
-											signedIn={signedIn}
 											selectionBusy={selectionBusy}
+											selectionPreviewReady={cart.selectionPreviewReady}
 											selected={selected}
-											preferredMethod={shippingMethod}
 											editingQty={editingQty}
 											onToggleGroup={toggleGroup}
 											onToggleItem={toggleItem}
@@ -1148,10 +835,12 @@ export default function CartClient() {
 											onSaveForLater={handleSaveForLater}
 											onRemove={async (item) => {
 												if (
-													window.confirm(`確定要從購物車移除「${item.name}」？`)
+													window.confirm(
+														`確定要從購物車移除「${item.title}」？`,
+													)
 												) {
-													trackRemoveFromCart(item);
-													await cart.remove(item.id);
+													trackRemoveFromCart(item, group.store?.name);
+													await cart.remove(item.skuId);
 												}
 											}}
 										/>
@@ -1204,7 +893,7 @@ export default function CartClient() {
 							{selectedItems.length > 0 ? (
 								<>
 									<strong className="cart-type-subtitle">
-										{selectedItems[0].sellerName || "本店"}
+										{activeGroup?.store?.name ?? "本店"}
 									</strong>
 									<span className="cart-type-support">
 										本次結帳 {selectedCount} 件商品
@@ -1221,74 +910,35 @@ export default function CartClient() {
 						</div>
 
 						<section className="rounded-hk-lg border border-hk-border-soft bg-hk-surface-page p-3.5">
-							<h3 className="m-0 mb-2.5 cart-type-subtitle text-hk-heading">
-								運送方式
-							</h3>
-							{shippingState.loading && shippingOptions.length === 0 ? (
-								<p className="cart-page__summary-foot">計算可用運送方式…</p>
-							) : shippingState.validationErrors.length > 0 ? (
+							{validation.validationErrors.length > 0 ? (
 								<ul className="cart-page__shipping-errors">
-									{shippingState.validationErrors.map((e) => (
+									{validation.validationErrors.map((e) => (
 										<li key={`${e.errorCode}-${e.errorMessage}`}>
 											{e.errorMessage}
 										</li>
 									))}
 								</ul>
 							) : null}
-							{shippingState.error ? (
+							{validation.error ? (
 								<p
 									className="hkui-login__hint hkui-login__hint--error"
 									role="alert"
 								>
-									{shippingState.error}
+									{validation.error}
 								</p>
 							) : null}
-							{shippingOptions.length === 0 ? (
-								selectedItems.length === 0 && signedIn ? (
-									<div
-										className="flex flex-col items-center gap-2.5"
-										role="note"
-									>
-										<p className="cart-page__summary-foot">
-											請先從店家區塊勾選商品，才會計算可用運送方式
-										</p>
-									</div>
-								) : (
-									<p className="cart-page__summary-foot">
-										{!signedIn
-											? "登入後可查看可用運送方式"
-											: selectedPurchasableItems.some(
-														(it) => it.productId == null,
-													)
-												? "商品資料同步中⋯如持續顯示，請移除後重新加入購物車"
-												: "目前選擇的商品沒有合適的運送方式，請調整購物車內容"}
-									</p>
-								)
-							) : (
-								<>
-									<ShippingMethodGroup
-										options={shippingOptions}
-										selectedMethod={shippingMethod}
-										selectedDeliveryTemp={shippingDeliveryTemp}
-										onSelect={setShippingSelection}
-										addressLabel={
-											selectedAddress ? addressText(selectedAddress) : null
-										}
-										storePickupLabel={
-											selectedPickup
-												? `${selectedPickup.storeName} (店號 ${selectedPickup.storeId})`
-												: null
-										}
-										onPickAddress={() => setAddressPickerOpen(true)}
-										onPickStorePickup={() => setStorePickupPickerOpen(true)}
-										addressRequired={isHomeDelivery}
-										storePickupRequired={isStorePickup}
-									/>
-									{shippingFeeLoading ? (
-										<p className="cart-page__summary-foot">計算精準運費中…</p>
-									) : null}
-								</>
-							)}
+							{signedIn && selectedPurchasableItems.length > 0 ? (
+								<AddressTargetRow
+									label="收件地址"
+									line={
+										selectedAddress
+											? addressText(selectedAddress)
+											: ADDRESS_PROMPT
+									}
+									missing={!selectedAddress}
+									onClick={() => setAddressPickerOpen(true)}
+								/>
+							) : null}
 						</section>
 
 						<section className="rounded-hk-lg border border-hk-border-soft bg-hk-surface-page p-3.5">
@@ -1368,21 +1018,12 @@ export default function CartClient() {
 									商品小計（{selectedCount} 件）
 								</dt>
 								<dd className="m-0 cart-type-amount text-hk-heading">
-									{ntFormat(itemsSubtotal)}
+									{cart.selectionPreviewReady
+										? ntFormat(itemsSubtotal)
+										: CART_TOTAL_LOADING}
 								</dd>
 							</div>
-							<div className="flex items-baseline justify-between gap-3">
-								<dt className="m-0 cart-type-body text-hk-body">
-									運費
-									{isHomeDelivery && preciseShippingFee == null ? (
-										<small className="cart-type-support"> 估算</small>
-									) : null}
-								</dt>
-								<dd className="m-0 cart-type-amount text-hk-heading">
-									{shippingFeeLabel}
-								</dd>
-							</div>
-							{discount > 0 ? (
+							{discount > BigInt(0) ? (
 								<div className="flex items-baseline justify-between gap-3">
 									<dt className="m-0 cart-type-body text-hk-body">折抵</dt>
 									<dd className="m-0 cart-type-amount text-[#c0392b]">
@@ -1395,8 +1036,8 @@ export default function CartClient() {
 									應付金額
 								</dt>
 								<dd className="m-0 cart-type-total text-hk-primary-strong">
-									{shippingState.loading || shippingFeeLoading
-										? "計算中…"
+									{!cart.selectionPreviewReady || validation.loading
+										? CART_TOTAL_LOADING
 										: ntFormat(grandTotal)}
 								</dd>
 							</div>
@@ -1419,15 +1060,13 @@ export default function CartClient() {
 													(it) => !it.skuId || it.productId == null,
 												)
 											? "商品資料同步中"
-											: shippingState.loading || shippingFeeLoading
+											: validation.loading
 												? "物流計算中"
-												: shippingState.error
-													? "物流驗證失敗"
-													: !selectedShipping
-														? "請選擇運送方式"
-														: !addressReady
-															? addressPromptLabel
-															: `結帳本店商品（${selectedCount} 件）`
+												: validation.error || validationBlock
+													? VALIDATION_FAILED
+													: !addressReady
+														? ADDRESS_PROMPT
+														: `結帳本店商品（${selectedCount} 件）`
 								: "登入後結帳"}
 						</Link>
 
@@ -1448,25 +1087,11 @@ export default function CartClient() {
 				onClose={() => setAddressPickerOpen(false)}
 			/>
 
-			<StorePickupPickerSheet
-				open={storePickupPickerOpen}
-				pickups={storePickups.pickups}
-				selectedId={selectedPickupId}
-				loading={storePickups.loading}
-				error={storePickups.error}
-				onSelect={(id) => setSelectedPickupId(id)}
-				onCreate={async (body) => {
-					await storePickups.create(body);
-				}}
-				onClose={() => setStorePickupPickerOpen(false)}
-			/>
-
 			<CouponSelectionSheet
 				open={couponSheetOpen}
 				coupons={cartCoupons.coupons}
 				selectedTemplateId={coupon?.templateId ?? null}
-				orderAmount={itemsSubtotal}
-				shippingFee={shippingFee}
+				orderAmount={couponOrderAmount}
 				loading={cartCoupons.loading}
 				error={cartCoupons.error}
 				onSelect={(c) => {
@@ -1488,8 +1113,8 @@ function SavedForLater({
 	restorePendingById,
 	disabled,
 }: {
-	items: CartItem[];
-	onRestore: (item: CartItem) => Promise<void>;
+	items: SavedCartItem[];
+	onRestore: (item: SavedCartItem) => Promise<void>;
 	onDelete: (id: string) => void;
 	restorePendingById: Readonly<Record<string, boolean | undefined>>;
 	disabled?: boolean;
@@ -1514,9 +1139,8 @@ function SavedForLater({
 						<div className="flex size-16 items-center justify-center overflow-hidden rounded-hk-md bg-hk-surface-card">
 							{item.image ? (
 								// eslint-disable-next-line @next/next/no-img-element
-								// biome-ignore lint/performance/noImgElement: backend cart thumbnail
 								<img
-									src={ossImageUrl(item.image, "productThumb")}
+									src={item.image}
 									alt={item.name}
 									loading="eager"
 									className="size-full object-cover"
@@ -1546,13 +1170,11 @@ function SavedForLater({
 								</strong>
 							)}
 							<small className="cart-type-support text-hk-muted">
-								{formatUnitLabel(item.unit)}
+								{item.unit}
 								{item.sellerName ? `｜${item.sellerName}` : ""}
 							</small>
 							<b className="cart-type-amount text-hk-primary-strong">
-								{item.priceValue
-									? `NT$ ${parsePriceValue(item.price).toLocaleString()}`
-									: "價格確認中"}
+								{item.price ? ntFormat(BigInt(item.price)) : "價格確認中"}
 							</b>
 						</div>
 						<div className="inline-flex flex-col gap-1.5 max-[560px]:col-span-full max-[560px]:flex-row max-[560px]:justify-end">
@@ -1588,10 +1210,6 @@ function SavedForLater({
 	);
 }
 
-/**
- * Cart icon shown above the empty-cart copy. Same icon as the navbar's
- * `購物車` action so it feels familiar.
- */
 function CartEmptyIcon() {
 	return (
 		<div

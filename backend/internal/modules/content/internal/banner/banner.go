@@ -5,23 +5,24 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/images"
-	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/mediaref"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/validation"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
@@ -30,12 +31,25 @@ type Service struct {
 	images *images.Service
 }
 
+type Social interface {
+	PubliclyReadablePosts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error)
+}
+
+var _ Social = (*social.Module)(nil)
+
+type Products interface {
+	PublicProduct(ctx context.Context, productID uuid.UUID, at time.Time) (catalog.Product, error)
+}
+
+var _ Products = (*catalog.Module)(nil)
+
 type Deps struct {
-	DB    *db.DB
-	Media media.Media
-	Jobs  jobs.Enqueuer
-	NewID func() uuid.UUID
-	Now   func() time.Time
+	DB       *db.DB
+	Social   Social
+	Products Products
+	Media    model.Media
+	NewID    func() uuid.UUID
+	Now      func() time.Time
 }
 
 func New(d Deps) *Service {
@@ -46,10 +60,6 @@ func (m *Service) q(ctx context.Context) *store.Queries {
 	return store.New(m.d.DB.Conn(ctx))
 }
 
-// validate 要求行為完整：型別合法，而且帶著該型別需要的值。
-//
-// 修改 banner 是整筆覆寫，空的或不完整的行為必須在寫入端拒絕。url 只接受 http、https，
-// 避免後台對 App 觸發任意 scheme。
 func validateAction(a model.BannerAction) error {
 	switch a.Type {
 	case model.BannerActionPopup:
@@ -76,7 +86,54 @@ func validateAction(a model.BannerAction) error {
 	}
 }
 
-// normalized 去掉 popup 不該有的值（表單殘留）。
+func hasEntityTarget(a model.BannerAction) bool {
+	return a.Type == model.BannerActionPost || a.Type == model.BannerActionProduct
+}
+
+func canonicalEntityTarget(a model.BannerAction) (model.BannerAction, uuid.UUID, error) {
+	if !hasEntityTarget(a) {
+		return a, uuid.UUID{}, nil
+	}
+	id, err := uuid.Parse(strings.TrimSpace(a.Target))
+	if err != nil {
+		what := "商品"
+		if a.Type == model.BannerActionPost {
+			what = "貼文"
+		}
+		return a, uuid.UUID{}, apperr.InvalidInputOn([]string{"Action.Target"}, "%s ID 格式不正確", what)
+	}
+	a.Target = id.String()
+	return a, id, nil
+}
+
+func (m *Service) checkEntityTarget(ctx context.Context, a model.BannerAction, id uuid.UUID) error {
+	if a.Type == model.BannerActionProduct {
+		return m.checkProductTarget(ctx, id)
+	}
+	return m.checkPostTarget(ctx, id)
+}
+
+func (m *Service) checkProductTarget(ctx context.Context, id uuid.UUID) error {
+	if _, err := m.d.Products.PublicProduct(ctx, id, m.d.Now()); err != nil {
+		if errors.Is(err, catalog.ErrProductNotFound) {
+			return apperr.InvalidInputOn([]string{"Action.Target"}, "找不到這個商品，或商品目前不公開")
+		}
+		return fmt.Errorf("content：確認 banner 的商品目標 %s：%w", id, err)
+	}
+	return nil
+}
+
+func (m *Service) checkPostTarget(ctx context.Context, id uuid.UUID) error {
+	readable, err := m.d.Social.PubliclyReadablePosts(ctx, []uuid.UUID{id})
+	if err != nil {
+		return fmt.Errorf("content：確認 banner 的貼文目標 %s：%w", id, err)
+	}
+	if !readable[id] {
+		return apperr.InvalidInputOn([]string{"Action.Target"}, "找不到這則貼文，或貼文目前不公開")
+	}
+	return nil
+}
+
 func normalizeAction(a model.BannerAction) model.BannerAction {
 	if a.Type == model.BannerActionPopup {
 		return model.BannerAction{Type: a.Type}
@@ -84,16 +141,12 @@ func normalizeAction(a model.BannerAction) model.BannerAction {
 	return a
 }
 
-// maxButtonTextRunes 是 banner 按鈕文字的上限（字元數），與後台 banner 編輯器的輸入上限相同。
 const maxButtonTextRunes = 12
 
-// banner 清單每頁筆數的預設值與上限。
 const (
 	defaultBannerPage = 50
 	maxBannerPage     = 100
-	// maxActiveBanners 是啟用中的 banner 上限，上架時檢查。遠小於前台 ListLiveBanners 的預設頁大小，client
-	// 讀第一頁就拿到全部；兩個人同時上架可能超過一兩則，仍在一頁之內。
-	maxActiveBanners = 20
+	maxActiveBanners  = 20
 )
 
 func validateInput(in model.BannerInput) error {
@@ -103,14 +156,12 @@ func validateInput(in model.BannerInput) error {
 	if utf8.RuneCountInString(in.ButtonText) > maxButtonTextRunes {
 		return apperr.InvalidInputOn([]string{"ButtonText"}, "按鈕文字不可超過 %d 個字", maxButtonTextRunes)
 	}
-	// 排程是 [開始, 結束)：結束的那一刻就下架，所以結束必須晚於開始。
 	if in.StartsAt != nil && in.EndsAt != nil && !in.EndsAt.After(*in.StartsAt) {
 		return apperr.InvalidInputOn([]string{"EndsAt"}, "結束時間必須晚於開始時間")
 	}
 	return validateAction(in.Action)
 }
 
-// ListBanners 回傳一頁 banner（後台，含停用的），依顯示順序。after 為 nil 表示第一頁。
 func (m *Service) ListBanners(ctx context.Context, after *model.BannerCursor, size int32) (model.BannerPage, error) {
 	size, err := pagination.PageSize(size, defaultBannerPage, maxBannerPage)
 	if err != nil {
@@ -127,7 +178,6 @@ func (m *Service) ListBanners(ctx context.Context, after *model.BannerCursor, si
 	return toBannerPage(rows, size), nil
 }
 
-// ListLiveBanners 回傳前台此刻要顯示的一頁 banner：啟用中，而且在顯示期間內。after 為 nil 表示第一頁。
 func (m *Service) ListLiveBanners(ctx context.Context, after *model.BannerCursor, size int32) (model.BannerPage, error) {
 	size, err := pagination.PageSize(size, defaultBannerPage, maxBannerPage)
 	if err != nil {
@@ -141,10 +191,44 @@ func (m *Service) ListLiveBanners(ctx context.Context, after *model.BannerCursor
 	if err != nil {
 		return model.BannerPage{}, fmt.Errorf("content：列出顯示中的 banner：%w", err)
 	}
-	return toBannerPage(rows, size), nil
+	page := toBannerPage(rows, size)
+	page.Banners, err = m.dropUnreadablePostTargets(ctx, page.Banners)
+	if err != nil {
+		return model.BannerPage{}, err
+	}
+	return page, nil
 }
 
-// toBannerPage 把多取一筆的結果切成一頁：多出來的那筆存在，就表示還有下一頁。
+func (m *Service) dropUnreadablePostTargets(ctx context.Context, banners []model.Banner) ([]model.Banner, error) {
+	if !slices.ContainsFunc(banners, isPostBanner) {
+		return banners, nil
+	}
+	var ids []uuid.UUID
+	for _, b := range banners {
+		if isPostBanner(b) {
+			ids = append(ids, postBannerTarget(b))
+		}
+	}
+	readable, err := m.d.Social.PubliclyReadablePosts(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("content：確認 banner 的貼文目標：%w", err)
+	}
+	out := make([]model.Banner, 0, len(banners))
+	for _, b := range banners {
+		if isPostBanner(b) {
+			if !readable[postBannerTarget(b)] {
+				continue
+			}
+		}
+		out = append(out, b)
+	}
+	return out, nil
+}
+
+func postBannerTarget(b model.Banner) uuid.UUID { return uuid.MustParse(b.Action.Target) }
+
+func isPostBanner(b model.Banner) bool { return b.Action.Type == model.BannerActionPost }
+
 func toBannerPage(rows []store.ContentBanner, size int32) model.BannerPage {
 	var next *model.BannerCursor
 	if len(rows) > int(size) {
@@ -159,7 +243,6 @@ func toBannerPage(rows []store.ContentBanner, size int32) model.BannerPage {
 	return model.BannerPage{Banners: banners, Next: next}
 }
 
-// Banner 回傳一則 banner。
 func (m *Service) Banner(ctx context.Context, id uuid.UUID) (model.Banner, error) {
 	row, err := m.q(ctx).GetBanner(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -171,7 +254,6 @@ func (m *Service) Banner(ctx context.Context, id uuid.UUID) (model.Banner, error
 	return toBanner(row), nil
 }
 
-// CreateBanner 新增 banner。預覽圖與彈窗圖都必須是新上傳的圖。
 func (m *Service) CreateBanner(ctx context.Context, adminID int64, in model.BannerInput) (model.Banner, error) {
 	if in.PreviewImageToken == "" || in.PopupImageToken == "" {
 		var fields []string
@@ -183,9 +265,18 @@ func (m *Service) CreateBanner(ctx context.Context, adminID int64, in model.Bann
 		}
 		return model.Banner{}, apperr.InvalidInputOn(fields, "新增 banner 必須上傳預覽圖與彈窗圖")
 	}
-	// 先驗證再轉正：驗證失敗時不該讓圖片掛在一則永遠不會建立的 banner 上。
 	if err := validateInput(in); err != nil {
 		return model.Banner{}, err
+	}
+	canonical, targetID, err := canonicalEntityTarget(in.Action)
+	if err != nil {
+		return model.Banner{}, err
+	}
+	in.Action = canonical
+	if hasEntityTarget(canonical) {
+		if err := m.checkEntityTarget(ctx, canonical, targetID); err != nil {
+			return model.Banner{}, err
+		}
 	}
 	if in.IsActive {
 		if err := m.checkActiveBannerLimit(ctx, uuid.UUID{}); err != nil {
@@ -193,20 +284,15 @@ func (m *Service) CreateBanner(ctx context.Context, adminID int64, in model.Bann
 		}
 	}
 	id := m.d.NewID()
-	ref := mediaref.BannerRef(id)
-	resolved, err := m.images.Resolve(ctx, adminID, ref.Type,
-		images.NewSlot("PreviewImageToken", "預覽圖", in.PreviewImageToken, ""), images.NewSlot("PopupImageToken", "彈窗圖", in.PopupImageToken, ""))
-	if err != nil {
-		return model.Banner{}, err
-	}
 	action := normalizeAction(in.Action)
 	var row store.ContentBanner
 	err = m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := m.q(ctx)
-		if err := mediaref.Reject(ctx, q, ref, images.NewCandidates(resolved...)...); err != nil {
+		resolved, err := m.images.Confirm(ctx, adminID,
+			images.NewSlot("PreviewImageToken", in.PreviewImageToken, ""), images.NewSlot("PopupImageToken", in.PopupImageToken, ""))
+		if err != nil {
 			return err
 		}
-		var err error
 		row, err = q.InsertBanner(ctx, store.InsertBannerParams{
 			ID:                  id,
 			Title:               in.Title,
@@ -220,13 +306,13 @@ func (m *Service) CreateBanner(ctx context.Context, adminID int64, in model.Bann
 			IsActive:            in.IsActive,
 			StartDate:           in.StartsAt,
 			EndDate:             in.EndsAt,
-			PreviewImageAssetID: resolved[0].Asset.ID,
-			PopupImageAssetID:   resolved[1].Asset.ID,
+			PreviewImageAssetID: *resolved[0].AssetID,
+			PopupImageAssetID:   *resolved[1].AssetID,
 		})
 		if err != nil {
 			return fmt.Errorf("content：新增 banner：%w", err)
 		}
-		return mediaref.Changed(ctx, q, m.d.Jobs, m.d.Now().UTC(), ref)
+		return nil
 	})
 	if err != nil {
 		return model.Banner{}, err
@@ -234,10 +320,6 @@ func (m *Service) CreateBanner(ctx context.Context, adminID int64, in model.Bann
 	return toBanner(row), nil
 }
 
-// UpdateBanner 整筆覆寫 banner。每張圖可以換新（staged token）或沿用現在的圖（空字串）。
-//
-// version 是讀取時拿到的版本，與目前的不符就回 VersionConflict、不寫入。轉正新圖之前先比對一次，
-// 少一些注定被拒的轉正；最後以條件式 UPDATE 為準。
 func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInput) (model.Banner, error) {
 	if err := validation.RequireVersion(" banner ", input.Version); err != nil {
 		return model.Banner{}, err
@@ -252,17 +334,28 @@ func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInpu
 	if cur.Version != input.Version {
 		return model.Banner{}, bannerConflict()
 	}
-	// 只有「上架」這個動作要檢查上限；已經上架的 banner 修改其他欄位不受影響。
+	if input.Banner.Action != cur.Action {
+		canonical, targetID, err := canonicalEntityTarget(input.Banner.Action)
+		if err != nil {
+			return model.Banner{}, err
+		}
+		input.Banner.Action = canonical
+		if canonical != cur.Action && hasEntityTarget(canonical) {
+			if err := m.checkEntityTarget(ctx, canonical, targetID); err != nil {
+				return model.Banner{}, err
+			}
+		}
+	}
 	if input.Banner.IsActive && !cur.IsActive {
 		if err := m.checkActiveBannerLimit(ctx, input.ID); err != nil {
 			return model.Banner{}, err
 		}
 	}
-	ref := mediaref.BannerRef(input.ID)
-	resolved, err := m.images.Resolve(ctx, input.AdminID, ref.Type,
-		images.NewSlot("PreviewImageToken", "預覽圖", input.Banner.PreviewImageToken, cur.PreviewImageKey),
-		images.NewSlot("PopupImageToken", "彈窗圖", input.Banner.PopupImageToken, cur.PopupImageKey))
-	if err != nil {
+	slots := []images.Slot{
+		images.NewSlot("PreviewImageToken", input.Banner.PreviewImageToken, cur.PreviewImageKey),
+		images.NewSlot("PopupImageToken", input.Banner.PopupImageToken, cur.PopupImageKey),
+	}
+	if err := images.Require(ctx, slots...); err != nil {
 		return model.Banner{}, err
 	}
 	action := normalizeAction(input.Banner.Action)
@@ -276,7 +369,8 @@ func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInpu
 		if err != nil {
 			return fmt.Errorf("content：鎖定 banner %s：%w", input.ID, err)
 		}
-		if err := mediaref.Reject(ctx, q, ref, images.NewCandidates(resolved...)...); err != nil {
+		resolved, err := m.images.Confirm(ctx, input.AdminID, slots...)
+		if err != nil {
 			return err
 		}
 		row, err = q.UpdateBanner(ctx, store.UpdateBannerParams{
@@ -292,8 +386,8 @@ func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInpu
 			IsActive:            input.Banner.IsActive,
 			StartDate:           input.Banner.StartsAt,
 			EndDate:             input.Banner.EndsAt,
-			PreviewImageAssetID: resolved[0].AssetPtr(),
-			PopupImageAssetID:   resolved[1].AssetPtr(),
+			PreviewImageAssetID: resolved[0].AssetID,
+			PopupImageAssetID:   resolved[1].AssetID,
 			ExpectedVersion:     input.Version,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -302,12 +396,12 @@ func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInpu
 		if err != nil {
 			return fmt.Errorf("content：修改 banner %s：%w", input.ID, err)
 		}
-		if len(images.NewAssetIDs(resolved...)) == 0 {
+		if !images.HasNew(resolved...) {
 			return nil
 		}
-		before := []string{old.PreviewImageAssetID, old.PopupImageAssetID}
-		retired := images.Retired(before, images.After(before, resolved...))
-		return mediaref.Changed(ctx, q, m.d.Jobs, m.d.Now().UTC(), ref, retired...)
+		before := []uuid.UUID{old.PreviewImageAssetID, old.PopupImageAssetID}
+		retired := media.RetiredAssets(before, images.After(before, resolved...))
+		return m.d.Media.MarkDeleted(ctx, retired)
 	})
 	if err != nil {
 		return model.Banner{}, err
@@ -315,8 +409,6 @@ func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInpu
 	return toBanner(row), nil
 }
 
-// DeleteBanner 刪除 banner，並把它的圖記成退場、排入引用的同步（終態：沒有列的 ref 沒有目前的資產）。version 為 0 表示
-// 不檢查版本；不為 0 時必須與目前的相符。
 func (m *Service) DeleteBanner(ctx context.Context, id uuid.UUID, version int64) error {
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := m.q(ctx)
@@ -334,12 +426,10 @@ func (m *Service) DeleteBanner(ctx context.Context, id uuid.UUID, version int64)
 		if n == 0 {
 			return m.bannerWriteMissed(ctx, id)
 		}
-		retired := images.Retired([]string{old.PreviewImageAssetID, old.PopupImageAssetID}, nil)
-		return mediaref.Changed(ctx, q, m.d.Jobs, m.d.Now().UTC(), mediaref.BannerRef(id), retired...)
+		return m.d.Media.MarkDeleted(ctx, media.RetiredAssets([]uuid.UUID{old.PreviewImageAssetID, old.PopupImageAssetID}, nil))
 	})
 }
 
-// bannerWriteMissed 在條件式的修改或刪除沒有碰到任何列時，分辨是 banner 不存在還是版本不符。
 func (m *Service) bannerWriteMissed(ctx context.Context, id uuid.UUID) error {
 	if _, err := m.Banner(ctx, id); err != nil {
 		return err
@@ -347,7 +437,6 @@ func (m *Service) bannerWriteMissed(ctx context.Context, id uuid.UUID) error {
 	return bannerConflict()
 }
 
-// checkActiveBannerLimit 在上架前確認啟用中的 banner（不含 except）還沒到上限。
 func (m *Service) checkActiveBannerLimit(ctx context.Context, except uuid.UUID) error {
 	n, err := m.q(ctx).CountActiveBanners(ctx, except)
 	if err != nil {
@@ -360,7 +449,7 @@ func (m *Service) checkActiveBannerLimit(ctx context.Context, except uuid.UUID) 
 }
 
 func bannerConflict() error {
-	return apperr.VersionConflict("這則 banner 已被其他人修改，請對照最新的內容後再送出")
+	return apperr.VersionConflict("the banner was modified by someone else")
 }
 
 func toBanner(r store.ContentBanner) model.Banner {

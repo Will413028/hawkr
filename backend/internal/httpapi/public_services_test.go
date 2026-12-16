@@ -3,25 +3,31 @@ package httpapi
 import (
 	"context"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/discovery"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1/discoveryv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	socialconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
-	"github.com/Will413028/hawkr/backend/internal/modules/agent"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	discoverymod "github.com/Will413028/hawkr/backend/internal/modules/discovery"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type publicModule struct{}
@@ -43,7 +49,17 @@ func (publicModule) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCa
 	return out, nil
 }
 
-func (publicModule) RecordProductView(context.Context, int64) error { return nil }
+func (publicModule) RecordProductView(context.Context, uuid.UUID) error { return nil }
+
+func (publicModule) HomeLayout(context.Context) (discoverymod.HomeLayout, error) {
+	return discoverymod.HomeLayout{}, nil
+}
+
+type emptyCatalogProducts struct{}
+
+func (emptyCatalogProducts) CollectionFirstPage(context.Context, uuid.UUID, int32) ([]*catalogpb.ProductSummary, string, error) {
+	return nil, "", nil
+}
 
 type publicFollowers struct{}
 
@@ -77,7 +93,7 @@ func publicEntry(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discoveryPublic, err := discovery.NewPublic(publicRanking{}, publicModule{}, publicFollowers{}, stats, rpc.Images{}, nil)
+	discoveryPublic, err := discovery.NewPublic(publicRanking{}, publicModule{}, emptyCatalogProducts{}, publicModule{}, publicFollowers{}, stats, rpc.Images{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,8 +108,6 @@ func connectGET(t *testing.T, procedure, message string) *http.Request {
 	return httptest.NewRequestWithContext(t.Context(), http.MethodGet, procedure+"?"+q.Encode(), nil)
 }
 
-// 店面與店家卡片、推薦排行是沒有副作用的讀取：以 GET 服務，回應是 public, no-cache 加 ETag，沒變時回 304，CDN 與 website 才能
-// 快取它們；拿掉 NO_SIDE_EFFECTS 時 connect-go 對 GET 回 405，這個測試就失敗。
 func TestPublicReadsAreServedAsCacheableGETs(t *testing.T) {
 	h := publicEntry(t)
 	for name, c := range map[string]struct{ procedure, message string }{
@@ -102,6 +116,7 @@ func TestPublicReadsAreServedAsCacheableGETs(t *testing.T) {
 		"BatchGetStores":            {sellerv1alpha1connect.SellerPublicServiceBatchGetStoresProcedure, `{"ids":["1","2"]}`},
 		"GetSellerAgreements":       {sellerv1alpha1connect.SellerPublicServiceGetSellerAgreementsProcedure, `{}`},
 		"SuggestRecommendedSellers": {discoveryv1alpha1connect.DiscoveryPublicServiceSuggestRecommendedSellersProcedure, `{}`},
+		"ListHomeBlocks":            {discoveryv1alpha1connect.DiscoveryPublicServiceListHomeBlocksProcedure, `{}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			rec := do(h, connectGET(t, c.procedure, c.message))
@@ -124,14 +139,13 @@ func TestPublicReadsAreServedAsCacheableGETs(t *testing.T) {
 	}
 }
 
-// 寫入不是 GET：RecordProductView 只收 POST，而且不快取。
 func TestRecordProductViewIsAnUncachedPOST(t *testing.T) {
 	h := publicEntry(t)
 	procedure := sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure
-	if rec := do(h, connectGET(t, procedure, `{"productId":"1"}`)); rec.Code == http.StatusOK {
+	if rec := do(h, connectGET(t, procedure, `{"productId":"0190a000-0000-7000-8000-000000000001"}`)); rec.Code == http.StatusOK {
 		t.Fatalf("GET 呼叫了寫入的方法：%d", rec.Code)
 	}
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, procedure, strings.NewReader(`{"productId":"1"}`))
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, procedure, strings.NewReader(`{"productId":"0190a000-0000-7000-8000-000000000001"}`))
 	r.Header.Set("Content-Type", "application/json")
 	rec := do(h, r)
 	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "private, no-store" {
@@ -139,13 +153,11 @@ func TestRecordProductViewIsAnUncachedPOST(t *testing.T) {
 	}
 }
 
-// 商品瀏覽的打點是匿名的公開寫入：每個來源 IP 有自己較低的額度（tierProductView），超過回 resource_exhausted；其他公開讀取
-// 不受影響。
 func TestRecordProductViewIsLimitedPerSourceIP(t *testing.T) {
 	h := publicEntry(t)
 	procedure := sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure
 	post := func(ip string) *httptest.ResponseRecorder {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, procedure, strings.NewReader(`{"productId":"1"}`))
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, procedure, strings.NewReader(`{"productId":"0190a000-0000-7000-8000-000000000001"}`))
 		r.Header.Set("Content-Type", "application/json")
 		r.RemoteAddr = ip + ":4000"
 		return do(h, r)
@@ -171,9 +183,21 @@ func TestRecordProductViewIsLimitedPerSourceIP(t *testing.T) {
 	}
 }
 
-// 統計組裝（評價）與排行是店面頁與推薦排行的必要依賴：沒有它們，組裝時就失敗，不是在請求時才回錯誤。
+func TestRecordPostViewHasItsOwnLowerQuota(t *testing.T) {
+	tier := tierOf(socialconnect.SocialPublicServiceRecordPostViewProcedure)
+	if tier != tierPostView {
+		t.Fatalf("級別 = %+v，預期 %s", tier, tierPostView.name)
+	}
+	if tierPostView.name == tierProductView.name || tierPostView.visitor >= tierPublic.visitor {
+		t.Fatalf("tierPostView = %+v 應獨立計數而且低於 tierPublic（%d）", tierPostView, tierPublic.visitor)
+	}
+	if got := tierOf(socialconnect.SocialPublicServiceGetPostProcedure); got != tierPublic {
+		t.Fatalf("讀取貼文不該有打點的額度：%+v", got)
+	}
+}
+
 func TestNewHandlerRequiresDiscoveryAndStats(t *testing.T) {
-	deps := Deps{Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}}), Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}}
+	deps := Deps{Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}}
 	withRatings := deps
 	withRatings.Stats = characterize.Stats(t)
 	if _, err := NewHandler(withRatings); err == nil || !strings.Contains(err.Error(), "Discovery") {
@@ -186,23 +210,21 @@ func TestNewHandlerRequiresDiscoveryAndStats(t *testing.T) {
 	}
 }
 
-// 後台待辦的 handler 需要 ReviewQueue：組裝漏接時啟動就失敗，不是第一個請求才 nil pointer panic。
 func TestNewHandlerRequiresReviewQueue(t *testing.T) {
 	deps := Deps{
-		Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}}), Deletion: &accountdeletion.Module{}, Seller: &seller.Module{},
-		Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: struct{ httpseller.DashboardOrders }{}, Discovery: &discoverymod.Module{}, Agent: &agent.Module{},
+		Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{},
+		Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), DashboardOrders: struct{ httpseller.DashboardOrders }{}, Discovery: &discoverymod.Module{},
 	}
 	if _, err := NewHandler(deps); err == nil || !strings.Contains(err.Error(), "ReviewQueue") {
 		t.Fatalf("沒有 ReviewQueue：err=%v", err)
 	}
 }
 
-// GetSession 的顯示資料與買家區都讀 Buyer：漏接時啟動就失敗，不是 GetSession 第一次被呼叫時 nil pointer panic。
 func TestNewHandlerRequiresBuyer(t *testing.T) {
 	deps := Deps{
-		Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}}), Deletion: &accountdeletion.Module{}, Seller: &seller.Module{},
-		Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: struct{ httpseller.DashboardOrders }{}, Discovery: &discoverymod.Module{}, Agent: &agent.Module{},
-		ReviewQueue: &reviewqueue.Module{}, Social: &social.Module{},
+		Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{},
+		Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), DashboardOrders: struct{ httpseller.DashboardOrders }{}, Discovery: &discoverymod.Module{},
+		ReviewQueue: &reviewqueue.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Social: &social.Module{},
 	}
 	if _, err := NewHandler(deps); err == nil || !strings.Contains(err.Error(), "Buyer") {
 		t.Fatalf("沒有 Buyer：err=%v", err)

@@ -9,10 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// TestInfraRoutes_MetricsNotPublic covers B-1420: /metrics used to share the
-// public Gin engine with the rest of the API, so anyone could read Prometheus
-// metrics via the public Ingress. It now runs on a separate internal listener
-// (infrastructure.startMetrics), so the public engine must not know this path.
 func TestInfraRoutes_MetricsNotPublic(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	h := &handler.Holder{}

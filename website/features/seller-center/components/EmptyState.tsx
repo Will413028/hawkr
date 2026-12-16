@@ -1,10 +1,3 @@
-/**
- * Empty state — single centred message used inside seller-center cards
- * when a list is empty or loading. Replaces the inline `.seller-empty`
- * div that the dashboard / orders / inventory / customers pages all
- * spell out.
- */
-
 import type * as React from "react";
 
 export interface EmptyStateProps {

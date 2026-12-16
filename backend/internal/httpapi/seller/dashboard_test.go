@@ -22,32 +22,26 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-// dashSources 同時是儀表板的三個來源。每個來源可以注入錯誤、卡住直到逾時，或回傳指定的值；
-// 每個 goroutine 只寫自己那一組欄位（銷售、訂單狀態、粉絲、瀏覽數各一組），所以不需要鎖。
 type dashSources struct {
-	// 銷售
-	sales       []SalesStats
-	salesErr    error
-	salesHangs  bool
-	salesWindow []SalesWindow
-	salesStore  int64
-	// 訂單狀態
-	counts      OrderStatusCounts
-	countsErr   error
-	countsHangs bool
-	// 粉絲
+	sales           []SalesStats
+	salesErr        error
+	salesHangs      bool
+	salesWindow     []SalesWindow
+	salesStore      int64
+	counts          OrderStatusCounts
+	countsErr       error
+	countsHangs     bool
 	followers       buyer.SubscriberStats
 	followersErr    error
 	followersHangs  bool
 	followerWindows []buyer.TimeWindow
 	followerStore   int64
 	followerCalls   int
-	// 瀏覽數
-	viewsCurrent int64
-	viewsPrev    int64
-	viewsErr     error
-	viewsHangs   bool
-	viewRanges   [][2]time.Time
+	viewsCurrent    int64
+	viewsPrev       int64
+	viewsErr        error
+	viewsHangs      bool
+	viewRanges      [][2]time.Time
 }
 
 func hang(ctx context.Context) error {
@@ -93,7 +87,6 @@ func (f *dashSources) ProductViewsBetween(ctx context.Context, _ int64, start, e
 	return f.viewsPrev, nil
 }
 
-// healthy 回傳每個欄位都不同的來源，欄位對調時測試會看出來。
 func healthy() *dashSources {
 	return &dashSources{
 		sales:        []SalesStats{{Orders: 12, Customers: 7, Revenue: 1000}, {Orders: 10, Customers: 6, Revenue: 900}},
@@ -104,7 +97,7 @@ func healthy() *dashSources {
 	}
 }
 
-var clockAtTaipeiDayBoundary = time.Date(2026, 10, 4, 0, 30, 0, 0, twtime.Taipei) // = 2026-10-03 16:30 UTC
+var clockAtTaipeiDayBoundary = time.Date(2026, 10, 4, 0, 30, 0, 0, twtime.Taipei)
 
 func dashboardHandler(t *testing.T, src *dashSources, now time.Time) *App {
 	return mustApp(t, &fakeModule{}, nil, rpc.Images{}, Dashboard{
@@ -149,7 +142,6 @@ func TestGetMyDashboardMapsEverySectionFromTheRightSource(t *testing.T) {
 	}
 }
 
-// 台北日的界線：00:30（UTC 還是前一天）以台北的今天為準，期間不含今天。
 func TestDashboardPeriodsFollowTheTaipeiDayAndPassTheSameWindowsToEveryPort(t *testing.T) {
 	for _, tc := range []struct {
 		name                         string
@@ -198,7 +190,6 @@ func TestDashboardPeriodsFollowTheTaipeiDayAndPassTheSameWindowsToEveryPort(t *t
 	}
 }
 
-// 每一個區塊獨立：它的來源失敗、逾時、回傳不合法或放不進 int32 的值時，只有它不設，其他區塊照樣有值，方法本身仍然成功。
 func TestEachDashboardSectionIsIndependentlyUnsetWhenItsSourceIsUnusable(t *testing.T) {
 	boom := errors.New("down")
 	tooBig := int64(math.MaxInt32) + 1
@@ -259,7 +250,6 @@ func TestEachDashboardSectionIsIndependentlyUnsetWhenItsSourceIsUnusable(t *test
 	}
 }
 
-// 四個來源全部壞掉：方法仍然成功，只剩期間。
 func TestDashboardWithEveryDownstreamFailingStillSucceedsWithOnlyThePeriods(t *testing.T) {
 	boom := errors.New("down")
 	src := &dashSources{salesErr: boom, countsErr: boom, followersErr: boom, viewsErr: boom}
@@ -272,7 +262,6 @@ func TestDashboardWithEveryDownstreamFailingStillSucceedsWithOnlyThePeriods(t *t
 	}
 }
 
-// 真的是 0 就是 0：成立訂單、粉絲與瀏覽都是 0 的店家，區塊有設、數字是 0。
 func TestDashboardReportsARealZeroAsZero(t *testing.T) {
 	src := &dashSources{sales: []SalesStats{{}, {}}, followers: buyer.SubscriberStats{New: []int64{0, 0}}}
 	d := getDashboard(t, dashboardHandler(t, src, clockAtTaipeiDayBoundary))
@@ -284,7 +273,6 @@ func TestDashboardReportsARealZeroAsZero(t *testing.T) {
 	}
 }
 
-// int32 的邊界：剛好放得進的值照樣回傳。
 func TestDashboardAcceptsTheLargestInt32(t *testing.T) {
 	src := healthy()
 	src.viewsCurrent = math.MaxInt32
@@ -294,7 +282,6 @@ func TestDashboardAcceptsTheLargestInt32(t *testing.T) {
 	}
 }
 
-// handler 沒有宣告能力時 ctx 裡沒有店家，回沒有分類的錯誤，不去讀任何來源。
 func TestGetMyDashboardWithoutAStoreInTheContextIsAnInternalError(t *testing.T) {
 	src := healthy()
 	_, err := dashboardHandler(t, src, clockAtTaipeiDayBoundary).GetMyDashboard(context.Background(), connect.NewRequest(&pb.GetMyDashboardRequest{}))
@@ -306,8 +293,6 @@ func TestGetMyDashboardWithoutAStoreInTheContextIsAnInternalError(t *testing.T) 
 	}
 }
 
-// 儀表板要 CapMarketing（行銷經營）：停權與等待刪除的店家沒有這個能力，營運中的有。停權的拒絕帶 SELLER_SUSPENDED 由
-// seller_integration_test 的 TestSuspendedSellerCanReadAndCloseButNotWrite 經完整的 interceptor 驗證。
 func TestDashboardNeedsMarketingWhichSuspendedAndPendingDeletionStoresLack(t *testing.T) {
 	d, ok := declarations[sellerv1alpha1connect.SellerAppServiceGetMyDashboardProcedure]
 	if !ok || d.capability != model.CapMarketing {
@@ -324,7 +309,7 @@ func TestDashboardNeedsMarketingWhichSuspendedAndPendingDeletionStoresLack(t *te
 		"已關閉":  {model.Closed, false, false},
 	} {
 		store := model.Store{Status: tc.status, Sanctions: sanctionsOf(tc.suspended), Conditions: model.Conditions{
-			Derived: true, Active: tc.status != model.Closed, NotPendingDeletion: tc.status != model.PendingDeletion, KYCApproved: true,
+			Derived: true, Active: tc.status != model.Closed, NotPendingDeletion: tc.status != model.PendingDeletion, KYCApproved: true, TransfersActive: true,
 			StoreName: true, Logo: true, TownCode: true,
 		}}
 		if got := slices.Contains(model.ActiveCapabilities(model.CapabilitiesOf(store)), d.capability); got != tc.want {

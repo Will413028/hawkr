@@ -3,7 +3,24 @@
 		"error": "發生錯誤，請稍後再試",
 		"success": "操作成功",
 		"loading": "處理中…",
+		"retry": "重試",
 		"memberFallback": "會員"
+	},
+	"procurementAssistant": {
+		"candidateSearchLabel": "搜尋候選",
+		"candidateSearchPlaceholder": "搜尋候選或條件",
+		"candidateTableLabel": "候選資料",
+		"candidateNoMatch": "沒有符合篩選的候選",
+		"searchProgressTitle": "搜尋候選供應商",
+		"missingSellerFacingHash": "這個畫面沒有取得詢價內容的比對權杖，接受請求一定會被伺服器拒絕。請回到詢價流程重新載入。",
+		"priceConfirmedNext": "價格已確認，接著確認要發給誰",
+		"recipientsNotFixed": "正式發布時才會固定邀請對象。",
+		"snapshotApprovalHint": "確認後會以這一版需求與希望區間準備發布核准。",
+		"sellerCount": "賣家 {count} 家",
+		"demoFlag": "買家那半全部是真的：需求、收件名單，出價區間也真的送去伺服器試算。賣家那半是本機狀態，不會送出、不會通知任何人。",
+		"demoFinalizeFailed": "定稿失敗。多半是這份需求版本已經變了。重新整理再試。",
+		"demoPriceHelp": "理想價是你希望成交的單價；可接受區間是你願意讓步的範圍。定稿時區間會送進伺服器做價格試算，試算不會寫入任何資料。",
+		"demoBoundary": "按下去只會呼叫價格試算，不寫入任何資料，也不會通知任何賣家——發布詢價是發布核准的事，本 demo 不呼叫。"
 	},
 	"validation": {
 		"required": "此欄位必填",
@@ -24,9 +41,131 @@
 		}
 	},
 	"navigation": {},
-	"product": {},
-	"seller": {},
-	"order": {},
+	"product": {
+		"reviewsUnavailable": {
+			"title": "商品評價",
+			"body": "評價暫時無法載入，請稍後再試。",
+			"reload": "重新載入"
+		},
+		"detail": {
+			"skuDefault": "預設",
+			"skuIndexed": "規格 {n}",
+			"uncategorized": "未分類",
+			"similarProducts": "看看類似商品"
+		},
+		"card": {
+			"addToCart": "加入購物車：{name}",
+			"chooseVariant": "選擇規格",
+			"chooseVariantLabel": "選擇規格：{name}",
+			"previewLabel": "預覽模式：{name}"
+		}
+	},
+	"seller": {
+		"notFound": "找不到賣家",
+		"messagesTitle": "{name} 的留言",
+		"posts": {
+			"suspendedNotice": "店家目前受平台措施限制，動態只能下架或刪除。",
+			"commentsNotice": {
+				"storeNotPublic": "店家目前不公開，買家看不到這些留言。",
+				"unpublished": "這則動態已下架，買家看不到這些留言。",
+				"platformTakedown": "這則動態已被平台下架，買家看不到留言。"
+			}
+		},
+		"comments": {
+			"blockAction": "封鎖此人",
+			"blockTitle": "封鎖「{name}」？",
+			"blockDescription": "封鎖後，對方將無法在你的貼文與討論區留言、按讚，也無法傳送訊息給你；對方仍看得到你公開的內容，評價不受影響。你可以隨時在「封鎖名單」解除封鎖。",
+			"blocked": "已封鎖「{name}」"
+		},
+		"inquiries": {
+			"title": "平台詢問",
+			"subtitle": "查看平台的詢問並回覆；請在期限內回覆。",
+			"pendingSummary": "{count} 則詢問待回覆",
+			"filterLabel": "詢問狀態",
+			"filter": {
+				"all": "全部"
+			},
+			"createdAt": "{time} 發出",
+			"deadline": {
+				"due": "請於 {time} 前回覆",
+				"overdue": "回覆期限 {time}，已逾期；現在回覆仍然有效",
+				"overdueChip": "已逾期"
+			},
+			"empty": {
+				"title": "目前沒有詢問",
+				"description": "平台對案件有問題要問你時，會出現在這裡。"
+			},
+			"viewAndReply": "查看並回覆",
+			"viewDetail": "查看詳情",
+			"backToList": "查看全部平台詢問",
+			"detailTitle": "平台詢問",
+			"messageHeading": "平台的詢問",
+			"notFound": {
+				"title": "找不到這則詢問",
+				"description": "這則詢問不存在，或不屬於目前的帳號。"
+			},
+			"loadFailed": {
+				"title": "詢問載入失敗"
+			},
+			"retry": "重試",
+			"withdrawn": "平台已撤回這則詢問，不需要再回覆。",
+			"withdrawnAt": "平台已在 {time} 撤回這則詢問，不需要再回覆。",
+			"reply": {
+				"heading": "你的回覆",
+				"bodyLabel": "回覆內容",
+				"bodyPlaceholder": "請說明或提供平台要求的內容。",
+				"tooLong": "回覆內容太長，請精簡後再送出",
+				"evidenceLabel": "附件（選填）",
+				"evidenceHint": "附件是機敏檔案，送出後只有平台看得到，你不會在這裡再看到它們。",
+				"submit": "送出回覆",
+				"submitting": "回覆送出中…",
+				"submitted": "回覆已送出",
+				"closed": "這則詢問已無法回覆，已載入最新狀態",
+				"viaSellerCenter": "你已在賣家中心回覆",
+				"offSystem": "平台已記錄你在系統外的回覆（{channel}）",
+				"receivedAt": "{time} 收到回覆",
+				"attachmentCount": "附件 {count} 個"
+			},
+			"error": {
+				"title": "平台詢問載入時出了點狀況",
+				"description": "這個頁面沒有載入成功，你的帳號資料都安全。再試一次，或回到平台詢問。",
+				"home": "回平台詢問"
+			}
+		},
+		"storefront": {
+			"loadMore": "載入更多",
+			"loadingMore": "載入更多商品中…",
+			"unavailable": "商品暫時載入不到，請稍後再試。",
+			"fromStart": "從第一件商品看起",
+			"previewUnavailableTitle": "目前無法預覽這項商品",
+			"previewUnavailableBody": "請稍後再試。"
+		},
+		"delegationActivity": {
+			"title": "代行紀錄",
+			"navLabel": "代行紀錄",
+			"subtitle": "平台人員為處理你的店家事務，曾進入你的店家。每次都留有紀錄。",
+			"emptyTitle": "目前沒有任何平台人員代行過你的店家",
+			"emptyDescription": "之後若有，會在這裡逐筆列出",
+			"retry": "重試",
+			"expand": "查看動作",
+			"collapse": "收合動作",
+			"actionsLabel": "動作（新到舊）",
+			"noActions": "這次代行沒有留下動作",
+			"loadMoreSessions": "載入更多代行紀錄",
+			"loadMoreActions": "載入更多動作",
+			"staffName": "{name}（平台人員）",
+			"reason": "理由：{reason}",
+			"caseReference": "案件：{code}",
+			"periodActive": "{start} 開始",
+			"periodRange": "{start} 至 {end}",
+			"counts": "讀 {reads} / 改 {changes} / 看完整個資 {reveals}"
+		}
+	},
+	"order": {
+		"checkout": {
+			"incompleteDeliveryDetails": "配送資料不完整，請回購物車重新選擇收件地址。"
+		}
+	},
 	"home": {
 		"merchants": {
 			"localMerchants": "在地商家",
@@ -34,10 +173,402 @@
 		}
 	},
 	"account": {
+		"addresses": {
+			"defaultAddressSubtitle": "這裡顯示你目前的預設宅配地址，結帳時會自動帶入。點「管理」可切換預設或新增。"
+		},
 		"signInMethods": {
 			"title": "登入方式",
 			"linked": "已連結",
 			"link": "連結"
+		},
+		"suspension": {
+			"bannerTitle": "帳號已停權，部分功能受限",
+			"bannerLink": "查看詳情",
+			"sectionTitle": "帳號受限",
+			"date": "停權日期",
+			"category": "類別",
+			"reason": "說明",
+			"note": "停權期間可以瀏覽，無法下單、留言、按讚、追蹤或修改資料。"
+		},
+		"menu": {
+			"blocked": "封鎖名單"
+		},
+		"blocked": {
+			"title": "封鎖名單",
+			"loading": "載入中...",
+			"retry": "重試",
+			"viewMore": "查看更多",
+			"unblock": "解除封鎖",
+			"cancel": "取消",
+			"emptyTitle": "尚無封鎖的使用者",
+			"emptyDescription": "你封鎖的店家與買家會顯示在這裡。",
+			"stores": "店家",
+			"buyers": "買家",
+			"unblockTitle": "解除封鎖「{name}」？",
+			"unblockBody": "解除後，你與對方的貼文、討論區與訊息將恢復互通。"
+		},
+		"reviews": {
+			"loadMoreFailed": "載入更多評價失敗，請稍後再試。",
+			"retry": "重試"
+		},
+		"messages": {
+			"peerCustomer": "客戶",
+			"peerSeller": "賣家"
 		}
+	},
+	"feed": {
+		"comments": {
+			"composeAsStore": "以「{storeName}」身分留言…",
+			"replyAsStore": "以「{storeName}」身分回覆…",
+			"composePlaceholder": "寫下你的留言…",
+			"replyToName": "回覆 {name}…",
+			"replyPlaceholder": "寫下你的回覆…",
+			"selfAlt": "我",
+			"deleted": "此留言已刪除",
+			"hidden": "此留言已被隱藏"
+		}
+	},
+	"report": {
+		"menuLabel": "更多動作",
+		"menuItem": "檢舉",
+		"titleStore": "檢舉店家",
+		"titleProduct": "檢舉商品",
+		"titleReview": "檢舉評價",
+		"titleMessage": "檢舉訊息",
+		"targetProduct": "檢舉商品：{name}",
+		"loginTitle": "登入後即可檢舉",
+		"loginDescription": "檢舉需要先登入，登入後即可送出。",
+		"loginAction": "登入 / 註冊",
+		"category": "類別",
+		"categoryPlaceholder": "請選擇類別",
+		"description": "說明",
+		"descriptionPlaceholder": "請描述你遇到的情形",
+		"descriptionOptional": "說明（選填）",
+		"blockConfirm": "封鎖",
+		"blocking": "封鎖中…",
+		"blockStoreDescription": "封鎖後，你將看不到這家店的貼文與討論區，雙方也無法互傳訊息。可隨時在「封鎖名單」解除。",
+		"orderNo": "訂單編號（選填）",
+		"evidence": "佐證圖片（選填）",
+		"evidenceHint": "最多 {max} 張",
+		"submit": "送出檢舉",
+		"submitting": "送出中…",
+		"cancel": "取消",
+		"close": "完成",
+		"received": "已收到檢舉，處理結果可在「我的檢舉」查看",
+		"errorCategoryRequired": "請選擇類別",
+		"errorDescriptionRequired": "請填寫說明",
+		"errorDescriptionTooLong": "說明最多 {max} 字",
+		"errorOrderNoTooLong": "訂單編號最多 {max} 字",
+		"uploadingWait": "圖片上傳中，請稍候",
+		"myReportsTitle": "我的檢舉",
+		"myReportsEmpty": "尚無檢舉紀錄",
+		"loading": "載入中…",
+		"loadMore": "載入更多",
+		"retry": "重試",
+		"reasonLine": "原因：{category}",
+		"orderNoLine": "訂單編號：{orderNo}",
+		"detailTitle": "檢舉詳情",
+		"backToList": "返回我的檢舉",
+		"resolutionNote": "平台說明",
+		"yourReport": "你的檢舉",
+		"evidenceCount": "已附 {count} 張佐證",
+		"supplementsHeading": "補充說明（{count}/{max}）",
+		"supplementButton": "補充說明",
+		"supplementTitle": "補充說明",
+		"supplementPlaceholder": "請補充檢舉的原因與經過",
+		"supplementSubmit": "送出補充說明",
+		"supplementReceived": "已收到補充說明"
+	},
+	"sellerShippingFee": {
+		"title": "運費設定",
+		"metadataTitle": "運費設定 — 賣家中心",
+		"loading": "載入運費設定中…",
+		"loadFailed": "無法載入運費設定",
+		"retry": "重新載入",
+		"flatFee": "固定運費（每筆訂單）NT$",
+		"threshold": "免運門檻（選填）NT$",
+		"thresholdHelp": "商品小計達到門檻免運；運費 0 時不能設",
+		"handlingDays": "處理天數",
+		"handlingDaysHelp": "付款後幾天內出貨",
+		"days": "{days} 天",
+		"save": "儲存",
+		"saving": "儲存運費設定中…",
+		"configured": "已設定運費",
+		"versionConflict": "運費設定已被其他裝置更新，請對照最新內容後再儲存。",
+		"latestWithThreshold": "目前最新：NT${flatFee}／滿 NT${threshold} 免運／{days} 天",
+		"latestWithoutThreshold": "目前最新：NT${flatFee}／{days} 天",
+		"latestUnconfigured": "目前最新：尚未設定運費"
+	},
+	"sellerCenter": {
+		"products": {
+			"skuShipping": {
+				"unconfiguredCarrier": "（黑貓，未設定）"
+			},
+			"batchUnpublishConfirm": "將下架 {count} 件商品，確定嗎？",
+			"searchPlaceholder": "搜尋商品名稱、標籤或分類...",
+			"batchUnpublished": "已下架 {count} 件商品。",
+			"batchConflict": "部分商品剛被更新或不在上架狀態，清單已重新整理，請重新選取後再試。",
+			"actionConflict": "這個商品剛被更新，清單已重新整理，請確認後再操作。",
+			"price": {
+				"title": "調整價格",
+				"action": "價格",
+				"price": "售價 (NT$)",
+				"compareAt": "劃線價 (NT$)",
+				"defaultSku": "預設規格",
+				"save": "儲存",
+				"saving": "儲存中…",
+				"invalid": "價格需為整數。",
+				"conflict": "這個商品剛被更新，已重新載入最新內容，請確認價格後再儲存。",
+				"loadFailed": "商品載入失敗，請稍後再試。"
+			},
+			"preview": "預覽",
+			"previewHint": "以買家視角預覽這個商品（不會送出任何變更）"
+		},
+		"customers": {
+			"loading": "載入中…",
+			"loadMore": "載入更多",
+			"loadingMoreCustomers": "載入更多客戶中…",
+			"filter": "目前篩選：{label}",
+			"selectSegment": "全選此分群",
+			"updatingCategory": "更新分類中…",
+			"loaded": "已載入 {count} 位客戶，還有更多"
+		},
+		"afterSales": {
+			"refundingLead": "退款已送出，等待金流完成。"
+		},
+		"inventory": {
+			"title": "庫存管理",
+			"subtitle": "監控商品庫存，逐規格就地調整",
+			"searchPlaceholder": "搜尋商品名稱…",
+			"searchLabel": "搜尋庫存",
+			"refresh": "重新整理",
+			"refreshing": "重新整理中…",
+			"export": "匯出",
+			"summaryLabel": "庫存摘要",
+			"statTotal": "總商品數",
+			"statLow": "庫存偏低",
+			"statOut": "規格售完",
+			"shown": "顯示 {count} 件",
+			"filterLabel": "篩選庫存狀態",
+			"filterAll": "全部",
+			"filterLow": "僅庫存偏低",
+			"filterOut": "僅有規格售完",
+			"tableTitle": "商品庫存",
+			"tableLabel": "庫存表格",
+			"colName": "商品名稱",
+			"colTotalStock": "總庫存",
+			"colThreshold": "低庫存門檻",
+			"colStatus": "狀態",
+			"colActions": "操作",
+			"untitled": "未命名商品",
+			"adjust": "調整庫存",
+			"collapse": "收合",
+			"loading": "載入庫存中…",
+			"loadMore": "載入更多",
+			"loadingMore": "載入更多商品中…",
+			"listLabel": "商品庫存清單",
+			"mobileItemLabel": "庫存商品「{name}」",
+			"stockUnits": "{count} 件",
+			"defaultSku": "預設規格",
+			"level": {
+				"out": "售完",
+				"low": "偏低",
+				"ok": "正常"
+			},
+			"decrease": "{name} 庫存減 1",
+			"increase": "{name} 庫存加 1",
+			"quantityOf": "{name} 的庫存數量",
+			"set": "設定",
+			"saving": "儲存中…",
+			"mismatch": "這個規格的庫存剛被更新，現在是 {current} 件，沒有套用你的變更，請確認後再調整。",
+			"loadFailed": "規格載入失敗，請稍後再試。",
+			"loadingSkus": "載入規格中…"
+		}
+	},
+	"content": {
+		"faqMetaDescription": "Hawkr 常見問題一次解答：從註冊登入、下單流程與付款方式，到配送到貨時間、退換貨與售後處理，以及賣家入駐流程、帳號設定等常見疑問，全部整理在這裡。無論你是第一次採買的買家或想上架的賣家，都能更快上手平台操作，安心採買與販售每一天的新鮮食材。",
+		"faqVipQuestion": "如何將客戶設為VIP？",
+		"faqVipAnswer": "進入「客戶管理」點選客戶開啟詳情，使用上方分類按鈕即可設定為一般或VIP。",
+		"faqVipStepPick": "使用上方分類按鈕選擇一般／VIP。",
+		"guideCustomerFilter": "用「全部」「VIP」切換類型，並可以依標籤篩選與排序。",
+		"guideCustomerClass": "用「客戶分類」設定「一般」或「VIP」。",
+		"overviewCustomerClass": "分類為一般顧客或 VIP，並使用自訂標籤篩選"
+	},
+	"payment": {
+		"submit": "確認付款",
+		"submitting": "付款處理中…",
+		"preparing": "準備付款中…",
+		"confirming": "確認付款中…",
+		"confirmingHint": "我們正在確認付款結果，請不要關閉這個頁面。",
+		"notCompleted": "付款未完成，請再試一次。",
+		"retry": "重新付款",
+		"anomaly": "這筆付款需要人工處理，請聯絡客服並提供訂單編號。",
+		"timeout": "付款結果還在確認中，請稍後到「我的訂單」查看。",
+		"viewOrders": "查看我的訂單",
+		"orderNo": "訂單編號",
+		"succeeded": "付款成功，正在導向訂單頁。",
+		"title": "付款"
+	},
+	"market": {
+		"follow": {
+			"guestTitle": "登入後查看追蹤店家的新品",
+			"guestDescription": "追蹤喜歡的店家，他們上架的商品會依時間排在這裡。",
+			"guestAction": "登入 / 註冊",
+			"switchRoleTitle": "切換到買家帳號後查看",
+			"switchRoleDescription": "追蹤店家的新品只在買家帳號提供。",
+			"errorTitle": "暫時無法載入追蹤店家的商品",
+			"errorDescription": "請稍後再試一次。",
+			"retry": "重試"
+		}
+	},
+	"productEditor": {
+		"loading": "商品資料載入中",
+		"back": "返回",
+		"titleCreate": "新增商品",
+		"titleEdit": "編輯商品",
+		"readOnly": "本次工作階段沒有編輯商品的能力，只能檢視內容。",
+		"untitled": "未命名商品",
+		"basic": {
+			"title": "基本資訊",
+			"description": "商品名稱、分類與標籤，買家最先看到的內容。",
+			"name": "商品名稱",
+			"nameCount": "{count} / {max} 字",
+			"categoryGroup": "商品分類（大類）",
+			"categoryLeaf": "商品分類（細項）",
+			"categoryPlaceholder": "請選擇",
+			"categoriesFailed": "分類載入失敗，請重新整理頁面。",
+			"hashtags": "標籤",
+			"hashtagsHint": "以空白或逗號分隔，最多 {max} 個。"
+		},
+		"gallery": {
+			"title": "圖片",
+			"description": "第一張會作為主圖，最多 {max} 張。",
+			"hint": "JPEG / PNG / WebP，最大 10 MB，最多 {max} 張，第 1 張為主圖。",
+			"limit": "已達上限 {max} 張",
+			"imageAlt": "第 {n} 張",
+			"main": "主圖",
+			"makeMain": "設為主圖",
+			"earlier": "向前",
+			"later": "向後",
+			"remove": "移除",
+			"dismiss": "關閉",
+			"progress": "上傳進度",
+			"aiEnhance": "AI 美化後上傳"
+		},
+		"description": {
+			"title": "商品描述",
+			"description": "依序加入段落、圖片、項目清單與表格。",
+			"type": {
+				"paragraph": "段落",
+				"image": "圖片",
+				"list": "項目清單",
+				"table": "表格"
+			},
+			"add": {
+				"paragraph": "加入段落",
+				"image": "加入圖片",
+				"list": "加入項目清單",
+				"table": "加入表格"
+			},
+			"paragraph": "段落內容",
+			"imageAlt": "圖片替代文字（選填）",
+			"listItem": "項目 {n}",
+			"removeListItem": "移除項目 {n}",
+			"addListItem": "新增項目",
+			"cell": "第 {row} 列第 {col} 欄",
+			"removeRow": "移除第 {n} 列",
+			"addRow": "新增列",
+			"addColumn": "新增欄",
+			"removeColumn": "移除最後一欄",
+			"moveUp": "上移",
+			"moveDown": "下移",
+			"removeBlock": "移除此區塊"
+		},
+		"options": {
+			"title": "規格與價格",
+			"description": "最多兩個選項軸；沒有選項軸時只有一個預設規格。",
+			"axisTitle": "選項軸 {n}",
+			"axisName": "選項名稱",
+			"axisNamePlaceholder": "例如：顏色",
+			"valueLabel": "選項值 {n}",
+			"removeValue": "移除選項值 {n}",
+			"addValue": "新增選項值",
+			"removeAxis": "移除此選項軸",
+			"addAxis": "新增選項軸",
+			"skuTitle": "規格組合（{count}）",
+			"defaultSku": "預設規格",
+			"price": "售價（元）",
+			"compareAt": "原價（元，選填）",
+			"stockCurrent": "目前庫存",
+			"stockInitial": "初始庫存",
+			"stockLockedHint": "既有規格的庫存請到庫存頁調整。",
+			"noCombinations": "請先為選項軸填入選項值。"
+		},
+		"advanced": {
+			"title": "進階設定",
+			"description": "依商品特性選填。",
+			"lowStock": "低庫存提醒門檻",
+			"lowStockHint": "庫存小於或等於此數且大於 0 時提醒，0 到 {max}；留空使用平台預設值。"
+		},
+		"loadFailure": {
+			"notFoundTitle": "找不到這個商品",
+			"notFoundBody": "這個商品可能已被刪除，或不屬於這家店。",
+			"failedTitle": "商品資料載入失敗",
+			"failedBody": "請確認網路連線後再試一次。",
+			"back": "回到商品列表",
+			"retry": "重新載入"
+		},
+		"conflict": {
+			"message": "這個商品已被其他人修改，請重新載入最新內容後再編輯。",
+			"reload": "重新載入最新版本",
+			"keepMine": "保留我的內容並套用最新版本"
+		},
+		"actions": {
+			"save": "儲存",
+			"cancel": "取消",
+			"publish": "上架",
+			"unpublish": "下架"
+		},
+		"issues": {
+			"galleryRequiredForActive": "上架中的商品至少需要一張主圖。",
+			"titleRequired": "請輸入商品名稱。",
+			"titleMax": "商品名稱不得超過 {max} 字。",
+			"categoryRequired": "請選擇商品分類。",
+			"hashtagsMax": "標籤最多 {max} 個。",
+			"galleryMax": "主圖最多 {max} 張。",
+			"axesMax": "選項軸最多 {max} 個。",
+			"blocksMax": "描述區塊最多 {max} 個。",
+			"descriptionImagesMax": "描述圖片最多 {max} 張。",
+			"descriptionRunesMax": "描述文字合計不得超過 {max} 字。",
+			"paragraphEmpty": "描述第 {n} 個區塊的段落不得為空。",
+			"blockImageMissing": "描述第 {n} 個區塊還沒有上傳圖片。",
+			"altMax": "描述第 {n} 個區塊的替代文字不得超過 {max} 字。",
+			"listItemsMax": "描述第 {n} 個區塊的項目最多 {max} 項。",
+			"listItemEmpty": "描述第 {n} 個區塊有空白的項目。",
+			"listItemRunesMax": "描述第 {n} 個區塊的項目每項不得超過 {max} 字。",
+			"tableRowsMax": "描述第 {n} 個區塊的表格最多 {max} 列。",
+			"tableCellsMax": "描述第 {n} 個區塊的表格最多 {max} 欄。",
+			"tableRagged": "描述第 {n} 個區塊的表格每列欄數必須相同。",
+			"tableCellEmpty": "描述第 {n} 個區塊的表格有空白的儲存格。",
+			"tableCellRunesMax": "描述第 {n} 個區塊的表格每格不得超過 {max} 字。",
+			"axisNameRequired": "請輸入選項軸 {n} 的名稱。",
+			"axisNameMax": "選項軸 {n} 的名稱不得超過 {max} 字。",
+			"axisNameDuplicate": "選項軸 {n} 的名稱與其他選項軸重複。",
+			"axisValuesMax": "選項軸 {n} 的選項值最多 {max} 個。",
+			"axisValueRequired": "選項軸 {n} 有空白的選項值。",
+			"axisValueDuplicate": "選項軸 {n} 的選項值「{value}」重複。",
+			"axisValueMax": "選項軸 {n} 的選項值每個不得超過 {max} 字。",
+			"skusMax": "規格組合最多 {max} 個。",
+			"priceInvalid": "規格「{sku}」的售價必須是大於 0 的整數。",
+			"compareAtInvalid": "規格「{sku}」的原價必須是大於售價的整數。",
+			"stockInvalid": "規格「{sku}」的庫存必須是 0 或正整數。",
+			"lowStockInvalid": "低庫存提醒門檻必須是 0 到 {max} 的整數。"
+		},
+		"progress": {
+			"save": "儲存中…",
+			"publish": "上架中…",
+			"unpublish": "下架中…"
+		},
+		"uploadingHint": "圖片上傳中，完成後才能儲存"
 	}
 }

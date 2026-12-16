@@ -14,15 +14,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 退回的逐項問題（model.KYCIssue）：退回時寫入（kyc_review_issues），賣家在寫入申請時由同一個 transaction 比對新舊值標成
-// 已處理（resolved_at），讀取時只列最近一次退回、賣家還沒處理的那些。審核紀錄不存欄位值，所以「改過沒有」只比寫入前後的列。
-
-// issueField 是 Reject 的輸入錯誤指到的欄位路徑（模組輸入的欄位名，索引寫成 [i]）。
 func issueField(i int, name string) string { return fmt.Sprintf("Issues[%d].%s", i, name) }
 
-// validateIssues 檢查退回的問題清單與申請無關的部分：至少一項；欄位是 KYCFieldNames 的路徑、原因碼在值集合內、說明去掉前後空白
-// 後 1 到 MaxKYCIssueMessage 字、非文件類的欄位不帶 asset ID；文件類的欄位依原因碼：UNREADABLE、EXPIRED、MISMATCH、INVALID 必須帶
-// asset ID（問題出在某一張文件上），MISSING 不可以帶（缺的是整個位置），OTHER 兩者皆可。回傳正規化（去空白）後的清單。
 func validateIssues(in []model.KYCIssue) ([]model.KYCIssue, error) {
 	if len(in) == 0 {
 		return nil, apperr.InvalidInputOn([]string{"Issues"}, "退回至少要指出一個問題")
@@ -41,7 +34,14 @@ func validateIssues(in []model.KYCIssue) ([]model.KYCIssue, error) {
 			return nil, apperr.InvalidInputOn([]string{issueField(i, "Message")}, "說明必填，最多 %d 字", model.MaxKYCIssueMessage)
 		}
 		asset := strings.TrimSpace(issue.DocumentAssetID)
-		_, isDocument := model.KYCFieldDocumentSlot(issue.Field)
+		if asset != "" {
+			id, err := uuid.Parse(asset)
+			if err != nil {
+				return nil, apperr.InvalidInputOn([]string{issueField(i, "DocumentAssetID")}, "文件 ID 格式不正確")
+			}
+			asset = id.String()
+		}
+		isDocument := model.IsDocumentField(issue.Field)
 		switch {
 		case asset != "" && !isDocument:
 			return nil, apperr.InvalidInputOn([]string{issueField(i, "DocumentAssetID")}, "只有文件類的欄位可以指到一張文件")
@@ -55,8 +55,6 @@ func validateIssues(in []model.KYCIssue) ([]model.KYCIssue, error) {
 	return out, nil
 }
 
-// checkIssuesAgainstApplication 檢查問題指到的是這份申請實際有的東西：欄位適用於申請的賣家型態；指到的文件是申請目前的文件，
-// 而且在欄位對應的位置。
 func checkIssuesAgainstApplication(issues []model.KYCIssue, sellerType model.KYCSellerType, docs []store.SellerKycDocument) error {
 	for i, issue := range issues {
 		if !slices.Contains(model.IssuableFields(sellerType), issue.Field) {
@@ -65,10 +63,7 @@ func checkIssuesAgainstApplication(issues []model.KYCIssue, sellerType model.KYC
 		if issue.DocumentAssetID == "" {
 			continue
 		}
-		slot, _ := model.KYCFieldDocumentSlot(issue.Field)
-		onApplication := slices.ContainsFunc(docs, func(d store.SellerKycDocument) bool {
-			return d.AssetID == issue.DocumentAssetID && d.Slot == string(slot)
-		})
+		onApplication := slices.ContainsFunc(docs, func(d store.SellerKycDocument) bool { return d.AssetID.String() == issue.DocumentAssetID })
 		if !onApplication {
 			return apperr.InvalidInputOn([]string{issueField(i, "DocumentAssetID")}, "指定的文件不是這份申請在這個欄位目前的文件")
 		}
@@ -76,7 +71,6 @@ func checkIssuesAgainstApplication(issues []model.KYCIssue, sellerType model.KYC
 	return nil
 }
 
-// insertIssues 把退回的問題寫在審核紀錄底下，順序就是 position。
 func insertIssues(ctx context.Context, q *store.Queries, reviewID uuid.UUID, issues []model.KYCIssue) error {
 	for i, issue := range issues {
 		params := store.InsertKYCReviewIssueParams{
@@ -84,7 +78,11 @@ func insertIssues(ctx context.Context, q *store.Queries, reviewID uuid.UUID, iss
 			Field: issue.Field, Code: string(issue.Code), Message: issue.Message,
 		}
 		if issue.DocumentAssetID != "" {
-			params.DocumentAssetID = &issue.DocumentAssetID
+			id, err := uuid.Parse(issue.DocumentAssetID)
+			if err != nil {
+				return err
+			}
+			params.DocumentAssetID = &id
 		}
 		if err := q.InsertKYCReviewIssue(ctx, params); err != nil {
 			return err
@@ -94,10 +92,9 @@ func insertIssues(ctx context.Context, q *store.Queries, reviewID uuid.UUID, iss
 }
 
 func toIssue(row store.SellerKycReviewIssue) model.KYCIssue {
-	return model.KYCIssue{Field: row.Field, DocumentAssetID: model.Deref(row.DocumentAssetID), Code: model.KYCIssueCode(row.Code), Message: row.Message}
+	return model.KYCIssue{Field: row.Field, DocumentAssetID: assetText(row.DocumentAssetID), Code: model.KYCIssueCode(row.Code), Message: row.Message}
 }
 
-// issuesByReview 把整份申請的問題依審核紀錄分組（保持 position 的順序）。
 func issuesByReview(rows []store.SellerKycReviewIssue) map[uuid.UUID][]model.KYCIssue {
 	out := map[uuid.UUID][]model.KYCIssue{}
 	for _, row := range rows {
@@ -106,20 +103,14 @@ func issuesByReview(rows []store.SellerKycReviewIssue) map[uuid.UUID][]model.KYC
 	return out
 }
 
-// pendingRejection 是賣家要處理的那次退回：審核紀錄（依時間排序）去掉 REBIND（管理員對已核准申請的動作）之後，最後一筆是 REJECT；
-// 重新送出、核准、取消都會留下之後的紀錄，所以那之後就沒有了。
 func pendingRejection(reviews []store.SellerKycReview) *store.SellerKycReview {
 	i := len(reviews) - 1
-	for i >= 0 && reviews[i].Action == string(model.ReviewRebind) {
-		i--
-	}
 	if i < 0 || reviews[i].Action != string(model.ReviewReject) {
 		return nil
 	}
 	return &reviews[i]
 }
 
-// outstandingIssues 是賣家還沒處理的問題：只算要處理的那次退回（pendingRejection）裡還沒標成已處理的。
 func outstandingIssues(reviews []store.SellerKycReview, rows []store.SellerKycReviewIssue) []model.KYCIssue {
 	out := []model.KYCIssue{}
 	r := pendingRejection(reviews)
@@ -134,34 +125,33 @@ func outstandingIssues(reviews []store.SellerKycReview, rows []store.SellerKycRe
 	return out
 }
 
-// assetIDs 回傳某個位置的 asset ID（排序，順序不算）。
-func assetIDs(docs []store.SellerKycDocument, slot string) []string {
-	var out []string
+func assetText(id *uuid.UUID) string {
+	if id == nil {
+		return ""
+	}
+	return id.String()
+}
+
+func sortedAssetTexts(docs []store.SellerKycDocument) []string {
+	out := make([]string, 0, len(docs))
 	for _, d := range docs {
-		if d.Slot == slot {
-			out = append(out, d.AssetID)
-		}
+		out = append(out, d.AssetID.String())
 	}
 	slices.Sort(out)
 	return out
 }
 
-// issueResolved 回報一個問題在這次寫入之後是不是已處理：非文件類的欄位是值有變；文件類的欄位指到一張文件時是那張文件不在了
-// （移除或替換），沒有指到特定一張時是那個位置的文件組成變了。
 func issueResolved(field, assetID string, changed map[string]bool, before, after []store.SellerKycDocument) bool {
-	slot, isDocument := model.KYCFieldDocumentSlot(field)
 	switch {
-	case !isDocument:
+	case !model.IsDocumentField(field):
 		return changed[field]
 	case assetID != "":
-		return !slices.ContainsFunc(after, func(d store.SellerKycDocument) bool { return d.AssetID == assetID })
+		return !slices.ContainsFunc(after, func(d store.SellerKycDocument) bool { return d.AssetID.String() == assetID })
 	default:
-		return !slices.Equal(assetIDs(before, string(slot)), assetIDs(after, string(slot)))
+		return !slices.Equal(sortedAssetTexts(before), sortedAssetTexts(after))
 	}
 }
 
-// resolveIssues 在寫入申請的同一個 transaction 內，把還沒處理的問題中這次寫入處理掉的標上時間：欄位用寫入路徑回報的 diff，
-// 文件用寫入前後的證件（before、after）。
 func resolveIssues(ctx context.Context, q *store.Queries, applicationID uuid.UUID, now time.Time, diff draftDiff, docsBefore, docsAfter []store.SellerKycDocument) error {
 	open, err := q.UnresolvedKYCReviewIssues(ctx, applicationID)
 	if err != nil || len(open) == 0 {
@@ -169,7 +159,7 @@ func resolveIssues(ctx context.Context, q *store.Queries, applicationID uuid.UUI
 	}
 	var resolved []uuid.UUID
 	for _, issue := range open {
-		if issueResolved(issue.Field, model.Deref(issue.DocumentAssetID), diff.fields, docsBefore, docsAfter) {
+		if issueResolved(issue.Field, assetText(issue.DocumentAssetID), diff.fields, docsBefore, docsAfter) {
 			resolved = append(resolved, issue.IssueID)
 		}
 	}

@@ -18,12 +18,6 @@ import { matchReasonsText } from "@/lib/seller-prospects";
 import { useProspectCache } from "../prospect-queries";
 import "@/styles/pages/DelegatedOperations.css";
 
-/**
- * 疑似重複的一對標記為「不是同一家」的確認框。`MarkProspectsDistinct` 不帶 etag（決定的是身分、不是內容）且冪等。
- * 成功或失敗後清單都失效重讀：有一筆不再是進行中（failed_precondition）或不存在（not_found）時，伺服器的句子顯示在框內，
- * 清單重讀後那一對由伺服器決定是否還在。
- */
-
 const TEXT = {
 	title: "確定這兩筆不是同一家嗎？",
 	body: "標記後這一對不會再出現在疑似重複清單，之後修改或還原也不會再因為它們相符而提醒。標記無法在畫面上取消，也不會再提示這兩筆可以合併，請確認後再送出。",

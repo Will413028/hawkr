@@ -9,7 +9,6 @@ export const AVATAR_OUTPUT = {
 
 export const AVATAR_LOGO_SAFE_INSET = 0.15;
 
-/** Logo mode starts at 100%; users may zoom out while keeping the whole mark visible. */
 export const AVATAR_LOGO_MIN_SCALE = 0.6;
 
 export const AVATAR_BACKGROUND_PRESETS = [
@@ -51,11 +50,6 @@ export interface AlphaAnalysis {
 	visibleBoundsAreaRatio: number;
 }
 
-/**
- * Finds the visible alpha bounds without treating antialiased edge pixels as
- * empty. This is intentionally a pure helper so fitting decisions stay
- * covered in Node tests as well as in the browser editor.
- */
 export function analyzeAlphaPixels(
 	pixels: ArrayLike<number>,
 	width: number,
@@ -114,7 +108,6 @@ export function analyzeAlphaPixels(
 	};
 }
 
-/** Samples a local upload and maps its alpha bounds back to natural pixels. */
 export function analyzeImageAlpha(
 	image: HTMLImageElement,
 	maxSampleSide = 256,
@@ -171,10 +164,6 @@ export function analyzeImageAlpha(
 	};
 }
 
-/**
- * Transparent or visibly sparse uploads behave like logos, so they start in
- * complete-image mode instead of being enlarged and clipped like a portrait.
- */
 export function shouldUseAvatarLogoFit(
 	sourceType: string,
 	analysis: AlphaAnalysis,
@@ -218,11 +207,6 @@ export function calculateAvatarLogoRect(
 	};
 }
 
-/**
- * Largest scale that keeps every corner of the visible logo inside the final
- * circular mask. Wide and tall marks can safely grow a little more than square
- * ones, while the default 15% inset remains the initial 100% framing.
- */
 export function calculateAvatarLogoMaxScale(
 	sourceWidth: number,
 	sourceHeight: number,
@@ -242,11 +226,6 @@ export function calculateAvatarLogoMaxScale(
 	return Math.max(1, radius / halfDiagonal);
 }
 
-/**
- * Keeps a panned/scaled logo completely inside the circular output. The radial
- * clamp is deliberately conservative: every corner stays inside the mask, so
- * the editor can promise "完整顯示" without preview/output drift.
- */
 export function constrainAvatarLogoTransform(
 	sourceWidth: number,
 	sourceHeight: number,
@@ -344,7 +323,6 @@ export interface DrawAvatarOptions {
 	targetHeight?: number;
 }
 
-/** Paints the canonical square file. The circular ring stays in CSS. */
 export function drawAvatarImage(
 	ctx: CanvasRenderingContext2D,
 	image: CanvasImageSource,

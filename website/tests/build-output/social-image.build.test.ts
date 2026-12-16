@@ -4,16 +4,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { metaFromHtml } from "../seo/_helpers";
 
-/**
- * The share picture, read from the files `next build` wrote (`pnpm run test:build-output`, run after the build).
- *
- * `app/opengraph-image.tsx` is a file convention: Next folds it into the metadata of the segment whose directory
- * holds it (`app/`), and the root layouts (`app/[locale]/`, `app/(delegated)/`) sit one segment below, where their
- * `openGraph` replaces the parent's resolved one. A page that declares no `openGraph` of its own therefore only
- * has a picture because `buildRootMetadata` names it. tests/seo-social-image.test.ts guards the cause; this guards
- * the effect in the prerendered HTML, which is where Next's merge and its twitter fallback actually ran.
- * (tests/seo/social-image.seo.spec.ts does the same against a running server, in the SEO gate.)
- */
 const APP = fileURLToPath(new URL("../../.next/server/app/", import.meta.url));
 
 function page(file: string): string {
@@ -24,10 +14,8 @@ function page(file: string): string {
 	return readFileSync(`${APP}${file}`, "utf8");
 }
 
-/** Prerendered pages that declare no `openGraph` of their own, so they inherit the root layout's. */
 const INHERITING = ["zh-TW/cart.html", "zh-TW/account/addresses.html"];
 
-/** A prerendered page that declares its own `openGraph` and names the card through `socialImages()`. */
 const DECLARING = ["zh-TW/about.html", "zh-TW/faq.html"];
 
 for (const file of [...INHERITING, ...DECLARING]) {

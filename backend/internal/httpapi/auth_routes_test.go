@@ -19,8 +19,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// authModule 與 authProvider 是 web 登入路由的最小替身：這裡驗的是入口中介層對 /api/auth/* 的處理，不是登入流程本身
-// （後者在 httpapi/identity 的測試與 integration 測試）。
 type authModule struct{}
 
 func (authModule) BeginLoginFlow(context.Context, identity.LoginFlowInput) (identity.LoginFlowStart, error) {
@@ -90,8 +88,6 @@ func (suspendedAccountAuth) Authenticate(context.Context, string) (identity.Auth
 	return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, ID: 7}, SuspendedAt: &at}, nil
 }
 
-// /api/auth/* 是純 HTTP 的 GET 路由：不是 Connect 的 procedure，所以 withSession 的動作性質判斷（customerEffects）不套用，停權的帳號也能到登入頁
-// （GET 放行）；任何會寫入的 method 都到不了它們。路由的清單來自 WebLogin.Routes()，每家 provider 一組 start、callback。
 func TestAuthRoutesAreGetOnlyAndOutsideTheEffectDeclarations(t *testing.T) {
 	t.Parallel()
 	w := webLogin(t)
@@ -103,7 +99,7 @@ func TestAuthRoutesAreGetOnlyAndOutsideTheEffectDeclarations(t *testing.T) {
 	for _, route := range routes {
 		inner.Handle(route.Pattern, route.Handler)
 	}
-	h := withSession(suspendedAccountAuth{}, slog.New(slog.DiscardHandler), inner)
+	h := withSession(suspendedAccountAuth{}, slog.New(slog.DiscardHandler), nil, inner)
 	for _, route := range routes {
 		method, path, _ := strings.Cut(route.Pattern, " ")
 		if method != http.MethodGet || !strings.HasPrefix(path, httpidentity.AuthPathPrefix) {
@@ -135,7 +131,6 @@ func TestAuthRoutesAreGetOnlyAndOutsideTheEffectDeclarations(t *testing.T) {
 	}
 }
 
-// /api/auth/* 每個連線端 IP 一分鐘 30 個請求（start 與 callback 共用一個計數器）；超過回 429 加 Retry-After，不可快取；另一個 IP 與下一個時間窗不受影響。
 func TestAuthRoutesAreRateLimitedPerClientIP(t *testing.T) {
 	t.Parallel()
 	now := entryNow
@@ -162,7 +157,6 @@ func TestAuthRoutesAreRateLimitedPerClientIP(t *testing.T) {
 	}
 }
 
-// 限流以連線端 IP 計，不信 origin-auth 的身分：持有 SSR 身分的請求（代表很多人）也在同一個 IP 的額度內。
 func TestAuthRateLimitIgnoresOriginAuthSubjects(t *testing.T) {
 	t.Parallel()
 	h := authEntry(t, func() time.Time { return entryNow })
@@ -188,9 +182,6 @@ func TestGatewayProxyStripsTheSameCookieTheMonolithSets(t *testing.T) {
 	}
 }
 
-// 只有宣告 NO_SIDE_EFFECTS 的 procedure 能走 GET，不論憑證在 cookie 或 Bearer（ADR 2026-10-30-identity-self-hosted-federated-login D6、D7）：這條由
-// connect-go 執行（沒有宣告的 procedure 收到 GET 回 405，handler 不會被呼叫），effects 與 proto 宣告的一致由
-// TestEffectDeclarationsAgreeWithTheIdempotencyLevels 守。登出、連結、終止 session 用 GET 被拒。
 func TestGETOnAWriteProcedureNeverReachesTheHandler(t *testing.T) {
 	t.Parallel()
 	app, err := httpidentity.NewApp(nil, nil, nil, time.Now, &buyer.Module{}, rpc.Images{}, nil)
@@ -200,7 +191,7 @@ func TestGETOnAWriteProcedureNeverReachesTheHandler(t *testing.T) {
 	path, handler := identityconnect.NewIdentityAppServiceHandler(app)
 	inner := http.NewServeMux()
 	mount(inner, path, handler)
-	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), inner)
+	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), nil, inner)
 	credentials := map[string]func(*http.Request){
 		"cookie": func(r *http.Request) { r.AddCookie(&http.Cookie{Name: rpc.SessionCookie, Value: "good"}) },
 		"Bearer": func(r *http.Request) { r.Header.Set("Authorization", "Bearer good") },

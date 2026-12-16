@@ -7,7 +7,6 @@ package store
 
 import (
 	"context"
-	"time"
 
 	"uuid"
 )
@@ -27,7 +26,6 @@ type DeleteTakedownContentsParams struct {
 	ForumEntryIds []uuid.UUID
 }
 
-// 對帳刪除多出來的列：一個措施底下的指定內容。
 func (q *Queries) DeleteTakedownContents(ctx context.Context, arg DeleteTakedownContentsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteTakedownContents,
 		arg.MeasureID,
@@ -61,26 +59,18 @@ WHERE NOT EXISTS (
       AND ((t.content_kind = 'POST' AND c.post_id = t.content_id)
         OR (t.content_kind = 'COMMENT' AND c.comment_id = t.content_id)
         OR (t.content_kind = 'FORUM_ENTRY' AND c.forum_entry_id = t.content_id)))
-ORDER BY c.measure_id, c.created_at
+ORDER BY c.measure_id, c.post_id, c.comment_id, c.forum_entry_id
 `
 
-type ExtraTakedownsRow struct {
-	MeasureID    uuid.UUID
-	PostID       *uuid.UUID
-	CommentID    *uuid.UUID
-	ForumEntryID *uuid.UUID
-}
-
-// 複本有、seller 此刻沒有生效中的內容下架（撤銷時訂閱者漏了）：每日對帳刪除。
-func (q *Queries) ExtraTakedowns(ctx context.Context) ([]ExtraTakedownsRow, error) {
+func (q *Queries) ExtraTakedowns(ctx context.Context) ([]SocialContentTakedown, error) {
 	rows, err := q.db.Query(ctx, extraTakedowns)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ExtraTakedownsRow{}
+	items := []SocialContentTakedown{}
 	for rows.Next() {
-		var i ExtraTakedownsRow
+		var i SocialContentTakedown
 		if err := rows.Scan(
 			&i.MeasureID,
 			&i.PostID,
@@ -97,88 +87,159 @@ func (q *Queries) ExtraTakedowns(ctx context.Context) ([]ExtraTakedownsRow, erro
 	return items, nil
 }
 
-const insertActiveTakedowns = `-- name: InsertActiveTakedowns :execrows
-INSERT INTO social.content_takedowns (measure_id, post_id, comment_id, forum_entry_id, created_at)
+const goneTakedownContents = `-- name: GoneTakedownContents :many
+SELECT 'POST'::text AS content_kind, p::uuid AS content_id FROM unnest($1::uuid[]) AS p
+WHERE NOT EXISTS (SELECT 1 FROM social.posts AS x WHERE x.id = p AND x.deleted_at IS NULL)
+UNION ALL
+SELECT 'COMMENT'::text, c::uuid FROM unnest($2::uuid[]) AS c
+WHERE NOT EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND x.deleted_at IS NULL)
+UNION ALL
+SELECT 'FORUM_ENTRY'::text, f::uuid FROM unnest($3::uuid[]) AS f
+WHERE NOT EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND x.deleted_at IS NULL)
+ORDER BY 1, 2
+`
+
+type GoneTakedownContentsParams struct {
+	PostIds       []uuid.UUID
+	CommentIds    []uuid.UUID
+	ForumEntryIds []uuid.UUID
+}
+
+type GoneTakedownContentsRow struct {
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+func (q *Queries) GoneTakedownContents(ctx context.Context, arg GoneTakedownContentsParams) ([]GoneTakedownContentsRow, error) {
+	rows, err := q.db.Query(ctx, goneTakedownContents, arg.PostIds, arg.CommentIds, arg.ForumEntryIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GoneTakedownContentsRow{}
+	for rows.Next() {
+		var i GoneTakedownContentsRow
+		if err := rows.Scan(&i.ContentKind, &i.ContentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const insertActiveTakedowns = `-- name: InsertActiveTakedowns :many
+INSERT INTO social.content_takedowns (measure_id, post_id, comment_id, forum_entry_id)
 SELECT t.measure_id,
        CASE WHEN t.content_kind = 'POST' THEN t.content_id END,
        CASE WHEN t.content_kind = 'COMMENT' THEN t.content_id END,
-       CASE WHEN t.content_kind = 'FORUM_ENTRY' THEN t.content_id END,
-       $1::timestamptz
-FROM seller.pub_content_takedowns() AS t
-WHERE t.measure_id = $2::uuid
-  AND ((t.content_kind = 'POST' AND t.content_id = ANY($3::uuid[]))
-    OR (t.content_kind = 'COMMENT' AND t.content_id = ANY($4::uuid[]))
-    OR (t.content_kind = 'FORUM_ENTRY' AND t.content_id = ANY($5::uuid[])))
+       CASE WHEN t.content_kind = 'FORUM_ENTRY' THEN t.content_id END
+FROM seller.pub_lock_content_takedowns($1::uuid) AS t
+WHERE (t.content_kind = 'POST' AND t.content_id = ANY($2::uuid[]))
+   OR (t.content_kind = 'COMMENT' AND t.content_id = ANY($3::uuid[]))
+   OR (t.content_kind = 'FORUM_ENTRY' AND t.content_id = ANY($4::uuid[]))
 ON CONFLICT DO NOTHING
+RETURNING post_id, comment_id, forum_entry_id
 `
 
 type InsertActiveTakedownsParams struct {
-	CreatedAt     time.Time
 	MeasureID     uuid.UUID
 	PostIds       []uuid.UUID
 	CommentIds    []uuid.UUID
 	ForumEntryIds []uuid.UUID
 }
 
-// 對帳補漏：只寫此刻 seller.pub_content_takedowns() 仍生效的列（在寫入的語句裡再看一次，讀到「缺」的清單之後措施才被撤銷時不寫回）。冪等：已有的列略過。
-func (q *Queries) InsertActiveTakedowns(ctx context.Context, arg InsertActiveTakedownsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertActiveTakedowns,
-		arg.CreatedAt,
+type InsertActiveTakedownsRow struct {
+	PostID       *uuid.UUID
+	CommentID    *uuid.UUID
+	ForumEntryID *uuid.UUID
+}
+
+func (q *Queries) InsertActiveTakedowns(ctx context.Context, arg InsertActiveTakedownsParams) ([]InsertActiveTakedownsRow, error) {
+	rows, err := q.db.Query(ctx, insertActiveTakedowns,
 		arg.MeasureID,
 		arg.PostIds,
 		arg.CommentIds,
 		arg.ForumEntryIds,
 	)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []InsertActiveTakedownsRow{}
+	for rows.Next() {
+		var i InsertActiveTakedownsRow
+		if err := rows.Scan(&i.PostID, &i.CommentID, &i.ForumEntryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const insertTakedowns = `-- name: InsertTakedowns :execrows
-
-INSERT INTO social.content_takedowns (measure_id, post_id, comment_id, forum_entry_id, created_at)
-SELECT $1::uuid, p, NULL::uuid, NULL::uuid, $2::timestamptz FROM unnest($3::uuid[]) AS p
+const insertTakedowns = `-- name: InsertTakedowns :many
+INSERT INTO social.content_takedowns (measure_id, post_id, comment_id, forum_entry_id)
+SELECT $1::uuid, p, NULL::uuid, NULL::uuid FROM unnest($2::uuid[]) AS p
 UNION ALL
-SELECT $1::uuid, NULL::uuid, c, NULL::uuid, $2::timestamptz FROM unnest($4::uuid[]) AS c
+SELECT $1::uuid, NULL::uuid, c, NULL::uuid FROM unnest($3::uuid[]) AS c
 UNION ALL
-SELECT $1::uuid, NULL::uuid, NULL::uuid, f, $2::timestamptz FROM unnest($5::uuid[]) AS f
+SELECT $1::uuid, NULL::uuid, NULL::uuid, f FROM unnest($4::uuid[]) AS f
 ON CONFLICT DO NOTHING
+RETURNING post_id, comment_id, forum_entry_id
 `
 
 type InsertTakedownsParams struct {
 	MeasureID     uuid.UUID
-	CreatedAt     time.Time
 	PostIds       []uuid.UUID
 	CommentIds    []uuid.UUID
 	ForumEntryIds []uuid.UUID
 }
 
-// 內容下架的複本（schema.sql 的 content_takedowns）：訂閱者在 seller 建立與撤銷內容下架措施的同一個 transaction 寫入，每日對帳雙向核對 seller.pub_content_takedowns()。
-// 冪等：(措施, 內容) 已經有的列略過。內容不存在時外鍵失敗，措施的建立跟著回滾。
-func (q *Queries) InsertTakedowns(ctx context.Context, arg InsertTakedownsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertTakedowns,
+type InsertTakedownsRow struct {
+	PostID       *uuid.UUID
+	CommentID    *uuid.UUID
+	ForumEntryID *uuid.UUID
+}
+
+func (q *Queries) InsertTakedowns(ctx context.Context, arg InsertTakedownsParams) ([]InsertTakedownsRow, error) {
+	rows, err := q.db.Query(ctx, insertTakedowns,
 		arg.MeasureID,
-		arg.CreatedAt,
 		arg.PostIds,
 		arg.CommentIds,
 		arg.ForumEntryIds,
 	)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []InsertTakedownsRow{}
+	for rows.Next() {
+		var i InsertTakedownsRow
+		if err := rows.Scan(&i.PostID, &i.CommentID, &i.ForumEntryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const invalidTakedownContents = `-- name: InvalidTakedownContents :many
 SELECT 'POST'::text AS content_kind, p::uuid AS content_id FROM unnest($1::uuid[]) AS p
-WHERE NOT EXISTS (SELECT 1 FROM social.posts AS x WHERE x.id = p AND x.store_id = $2::bigint AND x.deleted_at IS NULL)
+WHERE EXISTS (SELECT 1 FROM social.posts AS x WHERE x.id = p AND x.store_id <> $2::bigint)
 UNION ALL
 SELECT 'COMMENT'::text, c::uuid FROM unnest($3::uuid[]) AS c
-WHERE NOT EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND x.actor_kind = 'STORE' AND x.actor_id = $2::bigint AND x.deleted_at IS NULL)
+WHERE EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND NOT (x.actor_kind = 'STORE' AND x.actor_id = $2::bigint))
 UNION ALL
 SELECT 'FORUM_ENTRY'::text, f::uuid FROM unnest($4::uuid[]) AS f
-WHERE NOT EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND x.actor_kind = 'STORE' AND x.actor_id = $2::bigint AND x.deleted_at IS NULL)
+WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'STORE' AND x.actor_id = $2::bigint))
 ORDER BY 1, 2
 `
 
@@ -194,7 +255,6 @@ type InvalidTakedownContentsRow struct {
 	ContentID   uuid.UUID
 }
 
-// 內容下架的歸屬核對（建立措施的同一個 transaction，留言與討論區留言的列已經鎖住）：回傳不存在、已刪除、或不是該店家自己寫的內容。貼文的作者是它所屬的店家。
 func (q *Queries) InvalidTakedownContents(ctx context.Context, arg InvalidTakedownContentsParams) ([]InvalidTakedownContentsRow, error) {
 	rows, err := q.db.Query(ctx, invalidTakedownContents,
 		arg.PostIds,
@@ -220,11 +280,39 @@ func (q *Queries) InvalidTakedownContents(ctx context.Context, arg InvalidTakedo
 	return items, nil
 }
 
+const lockActiveTakedownsOfMeasure = `-- name: LockActiveTakedownsOfMeasure :many
+SELECT content_kind, content_id FROM seller.pub_lock_content_takedowns($1::uuid)
+`
+
+type LockActiveTakedownsOfMeasureRow struct {
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+func (q *Queries) LockActiveTakedownsOfMeasure(ctx context.Context, measureID uuid.UUID) ([]LockActiveTakedownsOfMeasureRow, error) {
+	rows, err := q.db.Query(ctx, lockActiveTakedownsOfMeasure, measureID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockActiveTakedownsOfMeasureRow{}
+	for rows.Next() {
+		var i LockActiveTakedownsOfMeasureRow
+		if err := rows.Scan(&i.ContentKind, &i.ContentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockCommentsByID = `-- name: LockCommentsByID :many
 SELECT id FROM social.comments WHERE id = ANY($1::uuid[]) ORDER BY id FOR NO KEY UPDATE
 `
 
-// 依 ID 由小到大鎖住內容列（FOR NO KEY UPDATE 在排序之後依序取鎖），之後才改複本與求值。
 func (q *Queries) LockCommentsByID(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockCommentsByID, ids)
 	if err != nil {
@@ -283,7 +371,6 @@ WHERE NOT EXISTS (
 ORDER BY t.measure_id, t.content_kind, t.content_id
 `
 
-// seller 發布的「此刻生效中的內容下架」裡，複本還沒有、而且內容在 social 存在的（漂移）：每日對帳補上。內容不存在的略過（插入會違反外鍵）。
 func (q *Queries) MissingTakedowns(ctx context.Context) ([]SellerPubContentTakedown, error) {
 	rows, err := q.db.Query(ctx, missingTakedowns)
 	if err != nil {
@@ -328,6 +415,37 @@ func (q *Queries) TakedownForumStores(ctx context.Context, ids []uuid.UUID) ([]i
 	return items, nil
 }
 
+const takedownMeasuresOfPosts = `-- name: TakedownMeasuresOfPosts :many
+SELECT post_id, measure_id FROM social.content_takedowns
+WHERE post_id = ANY($1::uuid[])
+ORDER BY post_id
+`
+
+type TakedownMeasuresOfPostsRow struct {
+	PostID    *uuid.UUID
+	MeasureID uuid.UUID
+}
+
+func (q *Queries) TakedownMeasuresOfPosts(ctx context.Context, postIds []uuid.UUID) ([]TakedownMeasuresOfPostsRow, error) {
+	rows, err := q.db.Query(ctx, takedownMeasuresOfPosts, postIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TakedownMeasuresOfPostsRow{}
+	for rows.Next() {
+		var i TakedownMeasuresOfPostsRow
+		if err := rows.Scan(&i.PostID, &i.MeasureID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const takedownPostStores = `-- name: TakedownPostStores :many
 SELECT p.id, p.store_id FROM social.posts AS p WHERE p.id = ANY($1::uuid[])
 UNION
@@ -345,7 +463,6 @@ type TakedownPostStoresRow struct {
 	StoreID int64
 }
 
-// 受影響的貼文與它們的店家：直接下架的貼文，加上被下架的留言所屬的貼文（留言的快取在貼文頁）。
 func (q *Queries) TakedownPostStores(ctx context.Context, arg TakedownPostStoresParams) ([]TakedownPostStoresRow, error) {
 	rows, err := q.db.Query(ctx, takedownPostStores, arg.PostIds, arg.CommentIds)
 	if err != nil {

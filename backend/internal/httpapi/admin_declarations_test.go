@@ -15,11 +15,11 @@ import (
 	_ "google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
+	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 )
 
-// 實際掛載的 admin service 與宣告表一一對應：connectServices 啟動時比對，Procedures 的數量就是掛載的方法數。
 func TestMountedAdminServicesMatchTheDeclarations(t *testing.T) {
-	services, err := connectServices(Deps{Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Logger: slog.New(slog.DiscardHandler)})
+	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,12 +31,11 @@ func TestMountedAdminServicesMatchTheDeclarations(t *testing.T) {
 	for _, d := range descriptors {
 		methods += d.Methods().Len()
 	}
-	if len(descriptors) != 7 || methods != len(adminauth.Procedures()) {
+	if len(descriptors) != 17 || methods != len(adminauth.Procedures()) {
 		t.Fatalf("掛載 %d 個 admin service、%d 支方法；宣告 %d 支", len(descriptors), methods, len(adminauth.Procedures()))
 	}
 }
 
-// 掛上一個宣告表沒有它的方法的 admin service，connectServices 的比對必須失敗（新增第 7 個 AdminService 沒補宣告的情境）。
 func TestMountedAdminServiceWithoutDeclarationsIsRejected(t *testing.T) {
 	const pkg = "hawkr.admin.fakeundeclared.v1alpha1"
 	fd, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
@@ -60,7 +59,7 @@ func TestMountedAdminServiceWithoutDeclarationsIsRejected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	real, err := connectServices(Deps{Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Logger: slog.New(slog.DiscardHandler)})
+	real, err := connectServices(Deps{Catalog: &modcatalog.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,13 +69,11 @@ func TestMountedAdminServiceWithoutDeclarationsIsRejected(t *testing.T) {
 		t.Fatalf("掛了沒有宣告的 admin service：err=%v", err)
 	}
 
-	// 沒有 descriptor 的 admin service 也不能啟動。
 	err = checkAdminDeclarations([]service{{path: "/hawkr.admin.nodescriptor.v1alpha1.NoneAdminService/", handler: http.NotFoundHandler()}})
 	if err == nil || !strings.Contains(err.Error(), "找不到 admin service") {
 		t.Fatalf("沒有 descriptor：err=%v", err)
 	}
 
-	// 宣告了但沒有掛載的方法（少掛一個 service）同樣失敗。
 	if err := checkAdminDeclarations(real[:1]); err == nil {
 		t.Fatal("少掛 admin service 卻沒有失敗")
 	}

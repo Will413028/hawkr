@@ -79,7 +79,6 @@ describe("localizeHref", () => {
 	});
 
 	it("the default language leaves every href exactly as it was written", () => {
-		// zh-TW hrefs pass through untouched: no normalizing.
 		for (const href of [
 			"/",
 			"/faq/",
@@ -167,7 +166,6 @@ describe("localizeHref", () => {
 			"/icon.svg",
 			"/placeholders/avatar.svg",
 			"/brand/wordmark.svg",
-			"/templates/hawkr_import_template.csv",
 			"/_next/static/chunks/main.js",
 		]) {
 			expect(localizeHref(href, "en"), href).toBe(href);

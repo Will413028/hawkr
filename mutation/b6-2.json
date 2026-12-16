@@ -1,0 +1,49 @@
+{
+ "mutants": [
+  {
+   "id": "insufficient-stock-ignored",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/model/purchase.go",
+   "old": "\t\tif s.StockQty < quantity {\n",
+   "new": "\t\tif false {\n",
+   "test": "internal/modules/catalog ^TestPurchasabilityJudgesEachSkuAgainstTheRequestedQuantity$",
+   "why": "要求數量超過庫存仍判為可買：購物車與結帳放行買不到的數量。"
+  },
+  {
+   "id": "missing-sku-purchasable",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/catalog.go",
+   "old": "\t\tout[id] = snapshots[id].Purchase(quantity)\n",
+   "new": "\t\tsnapshot, ok := snapshots[id]\n\t\tif !ok {\n\t\t\tout[id] = Purchase{Status: PurchaseOK}\n\t\t\tcontinue\n\t\t}\n\t\tout[id] = snapshot.Purchase(quantity)\n",
+   "test": "internal/modules/catalog ^TestPurchasabilityJudgesEachSkuAgainstTheRequestedQuantity$",
+   "why": "查不到的 SKU 當成可買：購物車裡已不存在的規格會進到結帳。"
+  },
+  {
+   "id": "stock-before-visibility",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/model/purchase.go",
+   "old": "\tif !s.Active {\n\t\treturn Purchase{Status: PurchaseNotPurchasable}\n\t}\n",
+   "new": "\tif !s.Active && availability != AvailabilityOutOfStock {\n\t\treturn Purchase{Status: PurchaseNotPurchasable}\n\t}\n",
+   "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
+   "why": "隱藏且零庫存的 SKU 回缺貨而非不可購買：買家會收到錯誤原因並可能等待不存在的補貨。"
+  },
+  {
+   "id": "zero-quantity-accepted",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/catalog.go",
+   "old": "\t\tif quantity < 1 {\n",
+   "new": "\t\tif quantity < 0 {\n",
+   "test": "internal/modules/catalog ^TestPurchasabilityRejectsBadInput$",
+   "why": "數量 0 被當成合法要求，判斷結果失去意義。"
+  },
+  {
+   "id": "invisible-sku-purchasable",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/model/purchase.go",
+   "old": "\tif !s.Active {\n",
+   "new": "\tif false {\n",
+   "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
+   "why": "不可見的商品判為可買：補貨通知與購物車都把下架商品當成有貨。"
+  }
+ ]
+}

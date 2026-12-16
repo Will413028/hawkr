@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// ProspectModule 是後台商家名單 handler 使用的模組方法（ADR 2026-10-04-prospect-contact-points-and-matching）。
 type ProspectModule interface {
 	Prospects(context.Context, model.ProspectListInput) (model.ProspectPage, error)
 	CreateProspect(context.Context, model.CreateProspectInput) (model.Prospect, error)
@@ -34,7 +33,6 @@ type ProspectModule interface {
 	MarkProspectsDistinct(context.Context, model.MarkProspectsDistinctInput) error
 }
 
-// Prospects 是 SellerProspectAdminService 的 handler。授權（管理員、每支方法的權限）由 adminauth 的 interceptor 檢查。
 type Prospects struct {
 	m      ProspectModule
 	images rpc.Images
@@ -42,12 +40,10 @@ type Prospects struct {
 
 var _ sellerv1alpha1connect.SellerProspectAdminServiceHandler = (*Prospects)(nil)
 
-// NewProspects 建立後台商家名單的 handler；images 給 logo 與封面。
 func NewProspects(m ProspectModule, images rpc.Images) *Prospects {
 	return &Prospects{m: m, images: images}
 }
 
-// 模組輸入的欄位對應到請求的路徑。
 var (
 	prospectFieldPaths = rpc.FieldPaths{
 		"DisplayName": "prospect.display_name", "VendorType": "prospect.vendor_type", "OutreachStatus": "prospect.outreach_status",
@@ -109,7 +105,6 @@ func (h *Prospects) toProspect(p model.Prospect) (*adminpb.Prospect, error) {
 	return out, nil
 }
 
-// toContacts 把請求的聯絡方式轉成模組的輸入；類型 UNSPECIFIED 轉成空字串，由模組回報不合法。
 func toContacts(in []*adminpb.ProspectContact) []model.ContactPoint {
 	out := make([]model.ContactPoint, len(in))
 	for i, c := range in {
@@ -118,7 +113,6 @@ func toContacts(in []*adminpb.ProspectContact) []model.ContactPoint {
 	return out
 }
 
-// confirmedDistinct 解析請求的 confirmed_distinct_prospect_ids；格式不對的錯誤指到那一個元素（path[i]）。
 func confirmedDistinct(raw []string, path string) ([]int64, error) {
 	var out []int64
 	for i, s := range raw {
@@ -132,7 +126,6 @@ func confirmedDistinct(raw []string, path string) ([]int64, error) {
 	return out, nil
 }
 
-// optionalText 是建立時的文字欄位：空字串是沒有值。
 func optionalText(s string) *string {
 	if s == "" {
 		return nil
@@ -179,7 +172,7 @@ func (h *Prospects) ListProspects(ctx context.Context, req *connect.Request[admi
 }
 
 func (h *Prospects) CreateProspect(ctx context.Context, req *connect.Request[adminpb.CreateProspectRequest]) (*connect.Response[adminpb.CreateProspectResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -253,11 +246,8 @@ func (h *Prospects) GetProspect(ctx context.Context, req *connect.Request[adminp
 	return connect.NewResponse(&adminpb.GetProspectResponse{Prospect: p}), nil
 }
 
-// UpdateProspect 走 API 設計規範 §七的第二種做法：Prospect 有 INPUT_ONLY 的欄位（logo_upload、cover_upload），目前的上傳不在
-// 請求裡，不能先合併再整筆送。可寫的欄位集合取自 proto 的 descriptor（rpc.WritableFields），這裡沒有欄位清單：沒選到的欄位是
-// nil（保留），選到卻沒有值的欄位是清掉；etag 只是版本，不是可寫的資料。
 func (h *Prospects) UpdateProspect(ctx context.Context, req *connect.Request[adminpb.UpdateProspectRequest]) (*connect.Response[adminpb.UpdateProspectResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -294,7 +284,6 @@ func (h *Prospects) UpdateProspect(ctx context.Context, req *connect.Request[adm
 		in.VendorType = &v
 	}
 	if has("outreach_status") {
-		// 模組把空值當成「回到 NOT_CONTACTED」，所以明列 mask 卻沒有值要在這裡擋下，不能默默重設進度。
 		v := rpc.EnumFromProto[model.OutreachStatus](msg.GetOutreachStatus())
 		if v == "" {
 			return nil, rpc.RequiredField("prospect.outreach_status", "update_mask 列了 outreach_status，必須設定它的值")
@@ -331,7 +320,6 @@ func (h *Prospects) UpdateProspect(ctx context.Context, req *connect.Request[adm
 		if !has(image.path) {
 			continue
 		}
-		// 圖片是狀態、但沒有「清掉」的操作（業者的圖只會被換，或隨封存與合併釋放）：列進 mask 卻沒有上傳是自相矛盾。
 		if image.upload == nil {
 			return nil, rpc.RequiredField("prospect."+image.path, "update_mask 列了 "+image.path+"，必須帶上傳的 staged_token")
 		}
@@ -349,7 +337,7 @@ func (h *Prospects) UpdateProspect(ctx context.Context, req *connect.Request[adm
 }
 
 func (h *Prospects) ArchiveProspect(ctx context.Context, req *connect.Request[adminpb.ArchiveProspectRequest]) (*connect.Response[adminpb.ArchiveProspectResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -373,7 +361,7 @@ func (h *Prospects) ArchiveProspect(ctx context.Context, req *connect.Request[ad
 }
 
 func (h *Prospects) RestoreProspect(ctx context.Context, req *connect.Request[adminpb.RestoreProspectRequest]) (*connect.Response[adminpb.RestoreProspectResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -397,7 +385,7 @@ func (h *Prospects) RestoreProspect(ctx context.Context, req *connect.Request[ad
 }
 
 func (h *Prospects) MergeProspects(ctx context.Context, req *connect.Request[adminpb.MergeProspectsRequest]) (*connect.Response[adminpb.MergeProspectsResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -432,7 +420,7 @@ func (h *Prospects) MergeProspects(ctx context.Context, req *connect.Request[adm
 }
 
 func (h *Prospects) ConvertProspect(ctx context.Context, req *connect.Request[adminpb.ConvertProspectRequest]) (*connect.Response[adminpb.ConvertProspectResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -521,7 +509,7 @@ func (h *Prospects) ListProspectTaxIDMatches(ctx context.Context, req *connect.R
 }
 
 func (h *Prospects) MarkProspectsDistinct(ctx context.Context, req *connect.Request[adminpb.MarkProspectsDistinctRequest]) (*connect.Response[adminpb.MarkProspectsDistinctResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}

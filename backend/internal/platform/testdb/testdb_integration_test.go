@@ -27,8 +27,6 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-// atlasModule 建一個帶正確 atlas.sum 的模組。sum 的算法同 Atlas（migrate 自己的測試逐位元比對過）；
-// 這裡算錯的話 migrate.Apply 會拒絕，測試直接失敗，不會默默通過。
 func atlasModule(name string, files map[string]string) migrate.Module {
 	names := make([]string, 0, len(files))
 	fsys := fstest.MapFS{}
@@ -72,7 +70,6 @@ func count(t *testing.T, d *db.DB, sql string, args ...any) int {
 	return n
 }
 
-// 每支測試拿到 template 的一份複本：schema 與 migration 紀錄都在，資料互不相見；template 本身只能複製、不能連。
 func TestEachDatabaseIsAnIsolatedCopyOfTheTemplate(t *testing.T) {
 	t.Parallel()
 	step := testdb.Migrations(atlasModule("shop", map[string]string{"001_init.sql": v1}))
@@ -95,8 +92,6 @@ func TestEachDatabaseIsAnIsolatedCopyOfTheTemplate(t *testing.T) {
 	}
 }
 
-// migration 改了就是另一個 template：拿到的是新的 schema，不是先前建好的舊 template。改動包括同一個檔案裡
-// 長度不變的內容（items → itemz）與新增的檔案。
 func TestChangedMigrationsBuildANewTemplate(t *testing.T) {
 	t.Parallel()
 	const tables = "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'shop' AND table_name = $1 AND column_name = $2"
@@ -113,7 +108,6 @@ func TestChangedMigrationsBuildANewTemplate(t *testing.T) {
 	}
 }
 
-// 同一個 template 的第一次使用同時來自很多支平行測試：只建一次，每支都拿到完整的複本。
 func TestConcurrentFirstUseBuildsTheTemplateOnce(t *testing.T) {
 	t.Parallel()
 	step := testdb.Migrations(atlasModule("shop", map[string]string{"001_init.sql": v1, "002_add_name.sql": v2, "003_more.sql": "CREATE TABLE shop.more (id int);"}))
@@ -128,7 +122,6 @@ func TestConcurrentFirstUseBuildsTheTemplateOnce(t *testing.T) {
 	}
 }
 
-// 沒有 step 的是空的 database（測 migration 本身用）。
 func TestNoStepsGivesAnEmptyDatabase(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t)
@@ -137,16 +130,13 @@ func TestNoStepsGivesAnEmptyDatabase(t *testing.T) {
 	}
 }
 
-// 跨行程：另一個套件行程（沒有共用的行程內狀態，只共用 container）同時第一次用到同一個 template，
-// 靠 advisory lock 排隊，只建一次；沒有 lock 的話 CREATE DATABASE 會撞名。
-// 內容帶時間戳：每次執行都是新的 template，-count=N 也會真的建。
 func TestTemplateBuildAcrossProcessesIsSerializedByAdvisoryLock(t *testing.T) {
 	t.Parallel()
 	step := testdb.Migrations(atlasModule("shop", map[string]string{"001_init.sql": v1, "002_add_name.sql": v2, "003_cross.sql": fmt.Sprintf("CREATE TABLE shop.cross_process_%d (id int);", time.Now().UnixNano())}))
 	for i := range 6 {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			t.Parallel()
-			d := pg.Peer().NewDB(t, step) // 每個 Peer 有自己的 sync.Once 表，等於另一個行程
+			d := pg.Peer().NewDB(t, step)
 			if n := count(t, d, "SELECT count(*) FROM platform.schema_migrations WHERE module = 'shop'"); n != 3 {
 				t.Fatalf("migration 紀錄 = %d 列，預期 3", n)
 			}
@@ -171,7 +161,6 @@ func TestTemplateBuildAcrossProcessesIsSerializedByAdvisoryLock(t *testing.T) {
 	})
 }
 
-// 前一個行程建到一半就結束（database 在、沒標成 template、裡面有殘缺的內容）：下一個使用者 DROP 後重建。
 func TestHalfBuiltTemplateIsRebuilt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -198,7 +187,6 @@ func TestHalfBuiltTemplateIsRebuilt(t *testing.T) {
 	}
 }
 
-// 找到的共用 container 在用到之前被回收：第一次失敗，重試一次起一個新的；兩次都失敗才回錯誤。
 func TestStartRetriesOnceWhenTheSharedContainerVanishes(t *testing.T) {
 	ctx := context.Background()
 	calls := 0
@@ -221,5 +209,47 @@ func TestStartRetriesOnceWhenTheSharedContainerVanishes(t *testing.T) {
 	})
 	if err == nil || calls != 2 {
 		t.Fatalf("兩次都失敗應該回錯誤且只試兩次：calls=%d err=%v", calls, err)
+	}
+}
+
+func TestNewDBReportsATransactionThatLocksALowerModuleAfterAHigherOne(t *testing.T) {
+	t.Parallel()
+	var got []string
+	t.Run("transactions", func(t *testing.T) {
+		d := pg.NewDBReporting(t, func(args ...any) { got = append(got, fmt.Sprint(args...)) })
+		ctx := context.Background()
+		for _, sql := range []string{
+			"CREATE SCHEMA identity",
+			"CREATE SCHEMA seller",
+			"CREATE TABLE identity.accounts (id int PRIMARY KEY, n int NOT NULL DEFAULT 0)",
+			"CREATE TABLE seller.stores (id int PRIMARY KEY, n int NOT NULL DEFAULT 0)",
+			"INSERT INTO identity.accounts (id) VALUES (1)",
+			"INSERT INTO seller.stores (id) VALUES (1)",
+		} {
+			if _, err := d.Conn(ctx).Exec(ctx, sql); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run := func(first, second string) {
+			t.Helper()
+			err := d.InTx(ctx, func(ctx context.Context) error {
+				if _, err := d.Conn(ctx).Exec(ctx, first); err != nil {
+					return err
+				}
+				_, err := d.Conn(ctx).Exec(ctx, second)
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		run("SELECT 1 FROM identity.accounts WHERE id = 1 FOR UPDATE", "UPDATE seller.stores SET n = n + 1 WHERE id = 1")
+		run("SELECT 1 FROM seller.stores WHERE id = 1 FOR UPDATE", "UPDATE identity.accounts SET n = n + 1 WHERE id = 1")
+	})
+	if len(got) != 1 {
+		t.Fatalf("reports = %q，預期只有倒序的那一個 transaction", got)
+	}
+	if !strings.Contains(got[0], "先鎖 seller.stores（FOR UPDATE") || !strings.Contains(got[0], "再等 identity.accounts（UPDATE") {
+		t.Fatalf("report = %q", got[0])
 	}
 }

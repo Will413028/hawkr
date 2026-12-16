@@ -31,7 +31,6 @@ function bffRequest(
 	return handler(request, { params: Promise.resolve({ path }) });
 }
 
-/** 記下送往後端的請求；回應可以帶 Set-Cookie。 */
 function captureUpstream(setCookies: string[] = []) {
 	const seen: { headers?: Headers; calls: number } = { calls: 0 };
 	globalThis.fetch = (async (_input, init) => {
@@ -47,11 +46,6 @@ function captureUpstream(setCookies: string[] = []) {
 	return seen;
 }
 
-/**
- * PAYUni 相關 admin 呼叫走一般 /api/v1/admin/** BFF，不吃 seller token/cookie/
- * delegated session——issue #2806 spec §3.6 把這條列為已驗證為真的不變量，這支
- * 測試把它從「讀碼確認」升級成「回歸鎖」。
- */
 test("general BFF rejects a request carrying a reserved delegated-operation header", async () => {
 	const upstream = captureUpstream();
 	const response = await bffRequest(["api", "v1", "admin", "sellers", "42"], {
@@ -63,9 +57,6 @@ test("general BFF rejects a request carrying a reserved delegated-operation head
 	assert.equal(upstream.calls, 0);
 });
 
-/**
- * BFF 轉送 Access JWT；瀏覽器的 Authorization header 與 cookie 都不轉。
- */
 test("general BFF sends the Access JWT as Bearer and forwards no browser credential", async () => {
 	const upstream = captureUpstream();
 

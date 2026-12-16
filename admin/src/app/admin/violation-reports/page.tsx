@@ -52,7 +52,6 @@ function timeCell(
 	return value ? formatDateTimeShort(timestampDate(value)) : "-";
 }
 
-/** 商家通報：待分案｜案件｜所有通報。篩選與排序都由伺服器決定，這裡不重排；每 30 秒自動更新。 */
 export default function ViolationReportsPage() {
 	const [tab, setTab] = useState<ReportListTab>(REPORT_LIST_TABS[0]);
 	const [filters, setFilters] = useState<ReportListFilters>(NO_FILTERS);

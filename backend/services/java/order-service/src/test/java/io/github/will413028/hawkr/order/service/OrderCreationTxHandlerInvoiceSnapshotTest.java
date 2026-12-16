@@ -1,6 +1,7 @@
 package io.github.will413028.hawkr.order.service;
 
 import io.github.will413028.hawkr.common.utils.TsidUtil;
+import io.github.will413028.hawkr.order.TestIds;
 import io.github.will413028.hawkr.common.utils.code.InvoiceCarrierSelectionMode;
 import io.github.will413028.hawkr.common.utils.code.InvoiceDocumentKind;
 import io.github.will413028.hawkr.order.checkout.InvoiceIntakeResolver;
@@ -28,27 +29,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 發票快照必須與 {@code orders} / {@code order_items} <b>同一個建單交易</b>寫入
- * （58 號 §6.2.4 order-service ③⑤、§7.1.2 步驟 1）。
- *
- * <p><b>為什麼「同一交易」是靠 {@code @Transactional} 的載體位置守的</b>：
- * {@link OrderCreationTxHandler#createOrderInTxExtended} 是那個載體
- * （{@code OrderService.createOrder} 走 bean 呼叫，不是 self-invocation，§11.1）。
- * 只要 insert 發生在這個方法內，它就與 orders 同生共死；插到方法外、或搬到付款成功之後，
- * 就變成兩件可以各自成立／失敗的事。
- *
- * <p><b>鑑別力</b>（本檔要抓的兩個變異）：
- * <ul>
- *   <li>把 {@code insertInvoiceSnapshot} 從 {@code createOrderInTxExtended} 拿掉、搬到
- *       {@code PaymentEventHandler}（＝付款之後）⇒ {@link #snapshotIsWrittenInsideTheOrderCreationTransaction}
- *       與 {@link #legacyCreateOrderPathAlsoWritesADefaultSnapshot} 一起轉紅</li>
- *   <li>把 {@code @Transactional} 從 {@code createOrderInTxExtended} 拿掉 ⇒
- *       {@link #bothCreationPathsCarryTheTransactionalAnnotation} 轉紅（那會讓三張表的寫入非原子）</li>
- * </ul>
- */
 class OrderCreationTxHandlerInvoiceSnapshotTest {
-
     private OrderRepository orderRepository;
     private OrderItemRepository orderItemRepository;
     private StockTxRecordRepository stockTxRecordRepository;
@@ -60,7 +41,6 @@ class OrderCreationTxHandlerInvoiceSnapshotTest {
         try {
             TsidUtil.init(300, 0);
         } catch (IllegalStateException ignored) {
-            // 已初始化
         }
     }
 
@@ -81,17 +61,16 @@ class OrderCreationTxHandlerInvoiceSnapshotTest {
 
     private static List<OrderService.CreateOrderItemParam> items() {
         return List.of(new OrderService.CreateOrderItemParam(
-                5001L, "Apple", 2, 500L, 500L, 0L, "key/a.jpg", 9001L, "Apple Box"));
+                TestIds.id(5001L), "Apple", 2, 500L, 500L, 0L, "key/a.jpg", TestIds.id(9001L), "Apple Box"));
     }
 
     private String createExtended(InvoiceIntakeResolver.Snapshot snapshot) {
         return handler.createOrderInTxExtended(
-                100L, 2001L, items(), 1000L, 1060L, "STX1", "CHK1",
-                "3201", "3001", 60L, "BUYER",
+                100L, 2001L, items(), 1000L, 1000L, "STX1", "CHK1",
+                "3201", 0L,
                 "王小明", "0912345678", "台北市中正區忠孝東路一段 1 號", "",
-                "", "", "", "TAIPEI", "台北市", "中正區",
-                0, "HAWK2001", 0L, snapshot,
-                new io.github.will413028.hawkr.order.checkout.OrderPolicyResolver().resolve("3001"));
+                "", "HAWK2001", 0L, snapshot,
+                new io.github.will413028.hawkr.order.checkout.OrderPolicyResolver().resolve());
     }
 
     @Test
@@ -142,8 +121,8 @@ class OrderCreationTxHandlerInvoiceSnapshotTest {
     @DisplayName("購物車外建單（gRPC CreateOrder）也落一列缺省快照——否則那條路徑的每張訂單都會誤觸發 invoice 端的 fail-loud")
     void legacyCreateOrderPathAlsoWritesADefaultSnapshot() {
         handler.createOrderInTx(100L, 2001L, items(), 1000L, 1000L,
-                "STX2", "CHK2", "3201", "3001", 0L, "BUYER",
-                new io.github.will413028.hawkr.order.checkout.OrderPolicyResolver().resolve("3001"));
+                "STX2", "CHK2", "3201",
+                new io.github.will413028.hawkr.order.checkout.OrderPolicyResolver().resolve());
 
         ArgumentCaptor<OrderInvoiceSnapshotEntity> captor =
                 ArgumentCaptor.forClass(OrderInvoiceSnapshotEntity.class);

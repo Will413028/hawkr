@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { PostListItem } from "../lib/api/openapi-types.ts";
 import {
 	type FeedHeadPage,
@@ -38,24 +39,26 @@ function post(id: string, likeCount: number): PostListItem {
 	};
 }
 
-function product(id: string, price: string, stock: number): MarketProductItem {
+function product(
+	id: string,
+	price: string,
+	available: boolean,
+): MarketProductItem {
 	return {
 		id,
 		name: `product-${id}`,
 		image: "",
 		sellerName: "Seller",
-		origin: "Taiwan",
 		price,
 		isOnSale: false,
-		hashtags: [],
-		unit: "份",
 		rating: null,
 		reviews: 0,
 		href: `/products/${id}`,
 		priceValue: Number(price),
-		createdAt: 0,
 		salesCount: 0,
-		stock,
+		availability: available
+			? ProductAvailability.IN_STOCK
+			: ProductAvailability.OUT_OF_STOCK,
 		isFavorited: true,
 		favoriteCount: 1,
 	};
@@ -165,13 +168,13 @@ test("feed head refresh updates existing cards and buffers new ids without repla
 });
 
 test("market head refresh reconciles commerce fields without moving cards until accepted", () => {
-	const oldA = product("a", "100", 8);
-	const oldB = product("b", "200", 4);
+	const oldA = product("a", "100", true);
+	const oldB = product("b", "200", true);
 	const pages: MarketHeadPage[] = [
 		{ products: [oldA, oldB], page: 1, hasMore: true },
 	];
 	const freshA = {
-		...product("a", "80", 0),
+		...product("a", "80", false),
 		name: "renamed-by-stale-list",
 		isFavorited: false,
 		favoriteCount: 9,
@@ -180,7 +183,7 @@ test("market head refresh reconciles commerce fields without moving cards until 
 	};
 	const pending = mergeMarketHeadPages(
 		pages,
-		[product("new", "50", 5), freshA],
+		[product("new", "50", true), freshA],
 		false,
 	);
 	assert.deepEqual(
@@ -188,7 +191,10 @@ test("market head refresh reconciles commerce fields without moving cards until 
 		["a", "b"],
 	);
 	assert.equal(pending.pages[0].products[0].price, "80");
-	assert.equal(pending.pages[0].products[0].stock, 0);
+	assert.equal(
+		pending.pages[0].products[0].availability,
+		ProductAvailability.OUT_OF_STOCK,
+	);
 	assert.equal(pending.pages[0].products[0].favoriteCount, 9);
 	assert.equal(pending.pages[0].products[0].name, oldA.name);
 	assert.equal(
@@ -213,7 +219,7 @@ test("market head refresh reconciles commerce fields without moving cards until 
 	assert.equal(applied.pages[0].hasMore, true);
 	assert.equal(
 		marketHeadRequiresReplacement(pages[0].products, [
-			{ ...oldA, price: "80", stock: 0 },
+			{ ...oldA, price: "80", availability: ProductAvailability.OUT_OF_STOCK },
 			oldB,
 		]),
 		false,

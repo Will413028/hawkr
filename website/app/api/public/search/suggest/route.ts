@@ -1,22 +1,26 @@
+import { suggestProductNames } from "@/lib/catalog/public";
 import { getVisitorIp } from "@/lib/http/visitor-ip";
-import { fetchSuggestions } from "@/lib/search/repo";
+import { requestLocale } from "@/lib/intl/request-locale";
+import {
+	clampSearchQuery,
+	type SearchSuggestBffResponse,
+} from "@/lib/search/bff";
 
-/**
- * Same-origin BFF proxy for keyword autocomplete. The browser can't hit the
- * backend `/public/search/suggest` directly (no CORS allow-origin for the
- * web host), so the homepage search popover calls this route instead. Server
- * runs `fetchSuggestions` (which reaches the backend with the server-side
- * API base) and returns the normalised list.
- */
+const MAX_SUGGESTIONS = 10;
+
 export async function GET(request: Request) {
-	const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";
-	if (!q) return Response.json({ suggestions: [] });
-	// This proxy calls the gateway on one visitor's behalf, so it is charged to
-	// that visitor rather than to the site's shared SSR subject (backend#2264).
-	let suggestions: Awaited<ReturnType<typeof fetchSuggestions>>;
+	const params = new URL(request.url).searchParams;
+	const q = clampSearchQuery(params.get("q") ?? "");
+	if (!q) {
+		return Response.json({
+			suggestions: [],
+		} satisfies SearchSuggestBffResponse);
+	}
+	let names: string[];
 	try {
-		suggestions = await fetchSuggestions(q, getVisitorIp(request), {
-			strict: true,
+		names = await suggestProductNames(q, MAX_SUGGESTIONS, {
+			locale: requestLocale(params),
+			visitorIp: getVisitorIp(request) ?? undefined,
 			signal: request.signal,
 		});
 	} catch {
@@ -25,10 +29,14 @@ export async function GET(request: Request) {
 			{ status: 502, headers: { "cache-control": "no-store" } },
 		);
 	}
-	return Response.json(
-		{ suggestions },
-		// Brief shared cache — keystrokes for the same prefix dedupe at the
-		// CDN/edge without making typeahead feel stale.
-		{ headers: { "cache-control": "public, max-age=30" } },
-	);
+	const seen = new Set<string>();
+	const suggestions = names.flatMap((name) => {
+		const trimmed = name.trim();
+		if (!trimmed || seen.has(trimmed)) return [];
+		seen.add(trimmed);
+		return [trimmed];
+	});
+	return Response.json({ suggestions } satisfies SearchSuggestBffResponse, {
+		headers: { "cache-control": "public, max-age=30" },
+	});
 }

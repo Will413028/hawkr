@@ -1,12 +1,15 @@
-import { forwardDelegated, numericSegment } from "../../../../_forward";
-
-/**
- * `POST /adm/api/posts/{storeId}/{postId}/publish` →
- * `POST /admin/sellers/{storeId}/posts/{postId}/publish`（`posts.publish`，§6.1.9）。
- *
- * 排程發布（`scheduledPublishAt`）也走這一支；稽核 action 由後端依 body 決定
- * （`POST_PUBLISH`／`POST_SCHEDULE`），前端不區分端點。
- */
+import {
+	forwardDelegatedConnect,
+	numericSegment,
+	postIdSegment,
+} from "../../../../_forward";
+import {
+	bodyRecord,
+	etagOf,
+	mutationDto,
+	requestIdOf,
+	scheduleOf,
+} from "../../../_post-wire";
 
 type RouteContext = { params: Promise<{ storeId: string; postId: string }> };
 
@@ -15,9 +18,35 @@ export async function POST(
 	context: RouteContext,
 ): Promise<Response> {
 	const { storeId, postId } = await context.params;
-	return forwardDelegated(request, () => ({
-		method: "POST",
-		path: `/admin/sellers/${numericSegment(storeId)}/posts/${numericSegment(postId)}/publish`,
-		timeout: "mutation",
-	}));
+	return forwardDelegatedConnect(request, () => {
+		const pathStoreId = numericSegment(storeId);
+		const pathPostId = postIdSegment(postId);
+		return {
+			storeId: pathStoreId,
+			method: "POST",
+			timeout: "mutation",
+			build: (input) => {
+				const body = bodyRecord(input);
+				const requestId = requestIdOf(input);
+				const etag = etagOf(body);
+				const publishTime = scheduleOf(body);
+				if (publishTime !== undefined) {
+					return async (client, options) => {
+						const message = await client.schedulePost(
+							{ requestId, postId: pathPostId, etag, publishTime },
+							options,
+						);
+						return mutationDto(message.post);
+					};
+				}
+				return async (client, options) => {
+					const message = await client.publishPost(
+						{ requestId, postId: pathPostId, etag },
+						options,
+					);
+					return mutationDto(message.post);
+				};
+			},
+		};
+	});
 }

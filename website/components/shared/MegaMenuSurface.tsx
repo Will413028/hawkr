@@ -3,22 +3,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils/cn";
 
-/**
- * The shared panel card. Triggers swap `activeItem` while the panel stays
- * open, so the card's box changes size between contents.
- *
- * It used to animate that with `transition-[width,height]` driven by a
- * ResizeObserver→setState loop: layout thrashing by construction (every frame
- * of the morph invalidated the layout that the observer then re-measured), and
- * the two animated properties are exactly the two you must never animate. The
- * size transition is gone — the card is `w-fit` and takes its content's box
- * immediately — and the content swap is carried by an opacity crossfade on the
- * inner div instead, which composites.
- *
- * The inner div is `w-max` (not `w-fit`) on desktop so a wide panel is not
- * capped by a narrower sibling's intrinsic width.
- */
-
 const SURFACE_LAYOUT =
 	"pointer-events-auto w-fit max-w-[calc(100vw-32px)] mt-2 overflow-hidden";
 
@@ -28,7 +12,6 @@ const SURFACE_CHROME =
 const SURFACE_CHROME_DARK =
 	"dark:bg-none dark:backdrop-blur-[28px] dark:backdrop-saturate-[1.4] dark:text-(--hk-text-body)";
 
-/** ≤768px the card goes full-bleed: no radius, no side/top border, no shadow. */
 const SURFACE_MOBILE =
 	"max-[768px]:mt-0 max-[768px]:max-w-full max-[768px]:w-full max-[768px]:rounded-none max-[768px]:border-x-0 max-[768px]:border-t-0 max-[768px]:shadow-none";
 
@@ -46,17 +29,15 @@ export default function MegaMenuSurface({
 	onFocus,
 }: {
 	children: React.ReactNode;
-	/** Changes when the rendered panel changes; drives the crossfade. */
+
 	contentKey?: string;
 	onMouseEnter: () => void;
 	onMouseLeave: () => void;
 	onFocus: () => void;
 }) {
-	// Start each content at 0 and raise it on the next frame, so a swap reads as
-	// a crossfade rather than a hard cut. No layout is touched.
 	const [shown, setShown] = React.useState(false);
 	React.useEffect(() => {
-		void contentKey; // the swap itself is the trigger; nothing else is read
+		void contentKey;
 		setShown(false);
 		const frame = requestAnimationFrame(() => setShown(true));
 		return () => cancelAnimationFrame(frame);

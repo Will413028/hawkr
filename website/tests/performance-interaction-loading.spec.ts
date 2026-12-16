@@ -7,7 +7,12 @@ import {
 	type Route,
 	test,
 } from "@playwright/test";
-import { mockGuestSession } from "./e2e/helpers/mock-gateway";
+import {
+	catalogPublicMethod,
+	connectRequestMessage,
+	mockGuestSession,
+	socialMethod,
+} from "./e2e/helpers/mock-gateway";
 
 const REPO_ROOT = process.cwd();
 const CHUNK_ROOT = path.join(REPO_ROOT, ".next/static/chunks");
@@ -90,14 +95,6 @@ function requestedAny(requested: Set<string>, candidates: string[]): boolean {
 	);
 }
 
-function gatewayData(route: Route, data: unknown) {
-	return route.fulfill({
-		status: 200,
-		contentType: "application/json",
-		body: JSON.stringify({ code: 0, data }),
-	});
-}
-
 function rawData(route: Route, data: unknown) {
 	return route.fulfill({
 		status: 200,
@@ -124,39 +121,39 @@ async function installInteractionFixtures(
 	};
 
 	await mockGuestSession(page);
-	await page.route(/\/api\/v1\/public\/categories\/tree(?:\?|$)/, (route) => {
+	await page.route(catalogPublicMethod("ListCategories"), (route) => {
 		note("menuCategories", route);
-		return gatewayData(route, [{ id: "12", name: "葉菜類", children: [] }]);
+		return rawData(route, {
+			categories: [{ id: "12", name: "葉菜類", children: [] }],
+		});
 	});
-	await page.route(/\/api\/v1\/public\/hashtags\/popular(?:\?|$)/, (route) => {
-		const limit = new URL(route.request().url()).searchParams.get("limit");
-		if (limit === "5") note("menuHashtags", route);
-		else if (limit === "12") note("searchHashtags", route);
+	await page.route(catalogPublicMethod("SuggestTrendingHashtags"), (route) => {
+		const limit = connectRequestMessage(route).maxResults;
+		if (limit === 5) note("menuHashtags", route);
+		else if (limit === 12) note("searchHashtags", route);
 		else return route.fallback();
-		return gatewayData(route, {
-			records: [{ hashtag: "當季", count: "3" }],
+		return rawData(route, {
+			hashtags: [{ name: "當季", display: "當季", productCount: "3" }],
 		});
 	});
-	await page.route(/\/api\/v1\/public\/posts(?:\?|$)/, (route) => {
-		const url = new URL(route.request().url());
-		if (url.searchParams.get("page_size") !== "30") return route.fallback();
-		note("menuPosts", route);
-		return gatewayData(route, {
-			page: 1,
-			pageSize: 30,
-			total: 0,
-			records: [],
-		});
-	});
-	await page.route(/\/api\/v1\/public\/tags\/trending(?:\?|$)/, (route) => {
-		const limit = new URL(route.request().url()).searchParams.get("limit");
-		if (limit !== "5") return route.fallback();
-		note("menuTrending", route);
-		return gatewayData(route, {
-			items: [{ hashtag: "產地", count: "4" }],
-		});
-	});
-	// content 走 Connect（gateway 根目錄的 /{service}/{method}，回應是訊息本身的 JSON）。
+	await page.route(
+		socialMethod("SocialPublicService", "SuggestTrendingPosts"),
+		(route) => {
+			if (connectRequestMessage(route).maxResults !== 5)
+				return route.fallback();
+			note("menuPosts", route);
+			return rawData(route, { posts: [] });
+		},
+	);
+	await page.route(
+		socialMethod("SocialPublicService", "SuggestTrendingTags"),
+		(route) => {
+			if (connectRequestMessage(route).maxResults !== 5)
+				return route.fallback();
+			note("menuTrending", route);
+			return rawData(route, { tags: [{ name: "產地", postCount: "4" }] });
+		},
+	);
 	await page.route(
 		/\/ContentPublicService\/ListLiveBanners(?:\?|$)/,
 		(route) => {
@@ -168,14 +165,28 @@ async function installInteractionFixtures(
 	await page.route(/\/api\/public\/search\/suggest(?:\?|$)/, (route) => {
 		note("searchSuggest", route);
 		return rawData(route, {
-			suggestions: [{ keyword: "小白菜", category: "葉菜類" }],
+			suggestions: ["小白菜"],
 		});
 	});
 	await page.route(/\/api\/public\/search\/products(?:\?|$)/, (route) => {
 		note("searchProducts", route);
 		return rawData(route, {
-			records: [{ id: "1001", name: "小白菜", price: "45" }],
+			items: [
+				{
+					id: "1001",
+					title: "小白菜",
+					categoryId: "12",
+					coverUrl: "",
+					minPrice: 45,
+					maxPrice: 45,
+					availability: 1,
+					salesCount: 0,
+					favoriteCount: 0,
+					reviewCount: 0,
+				},
+			],
 			total: 1,
+			totalIsLowerBound: false,
 		});
 	});
 
@@ -235,7 +246,6 @@ test.describe("interaction-only navbar resources", { tag: ["@ui"] }, () => {
 		const fixtureRequests = await installInteractionFixtures(page);
 
 		await openHome(page);
-		// Include the full idle W30, so a delayed timer cannot hide startup work.
 		await page.waitForTimeout(30_000);
 
 		expect(allInteractionRequests(fixtureRequests)).toEqual([]);
@@ -254,8 +264,6 @@ test.describe("interaction-only navbar resources", { tag: ["@ui"] }, () => {
 		await openHome(page);
 		expect(requestedAny(requestedJs, menuChunks)).toBe(false);
 
-		// 2026-09-10：觸發鈕不再宣告 aria-haspopup（面板不是 menu），改以
-		// aria-expanded + aria-controls 表達關係。
 		const firstTrigger = navbar(page).locator("a[aria-expanded]").first();
 		await navbar(page).getByRole("link", { name: "回到 Hawkr 首頁" }).focus();
 		await page.keyboard.press("Tab");
@@ -327,8 +335,6 @@ test.describe("interaction-only navbar resources", { tag: ["@ui"] }, () => {
 		for (const width of [841, 1024, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
 			await openHome(page);
-			// A full navigation retains the mouse position. Start outside the nav
-			// so every viewport exercises an actual pointer entry after hydration.
 			await page.mouse.move(0, 899);
 			await menuTrigger(page).hover();
 			const surface = page.locator(
@@ -470,8 +476,6 @@ test.describe("interaction-only navbar resources", { tag: ["@ui"] }, () => {
 			await installInteractionFixtures(page);
 			const chunks = deferredChunkPaths(INTERACTION_MARKERS[kind]);
 			await openHome(page);
-			// Exercise the local fallback after the existing one-shot recovery has
-			// already been used. Production listeners stay installed and unchanged.
 			await page.evaluate(() =>
 				sessionStorage.setItem("__chunk_reload_at", String(Date.now())),
 			);

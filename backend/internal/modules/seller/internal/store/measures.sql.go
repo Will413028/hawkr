@@ -13,8 +13,7 @@ import (
 )
 
 const accountMeasures = `-- name: AccountMeasures :many
-
-SELECT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.source_measure_id, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_at, m.source_authority_order_id
+SELECT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id
 FROM seller.measures m
 WHERE m.account_id = $1
   AND ($2::text IS NULL
@@ -41,9 +40,6 @@ type AccountMeasuresParams struct {
 	PageSize     int32
 }
 
-// 措施列表的 state 篩選：ACTIVE 與 ENDED 用同一個交易取得的 EffectiveMeasures 結果（active_ids）；「生效中」的 SQL 定義是 seller.effective_measures(at)（EffectiveMeasures
-// 指定帳號、EffectiveMeasuresAll 全部帳號都讀它），與 model.StateOf 的一致由 TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset 鎖住；ISSUED、REVOKED 只看儲存的欄位。
-// 賣家自己的措施：帳號所有 stint 上的（效果以帳號為單位），新到舊（keyset）；
 func (q *Queries) AccountMeasures(ctx context.Context, arg AccountMeasuresParams) ([]SellerMeasure, error) {
 	rows, err := q.db.Query(ctx, accountMeasures,
 		arg.AccountID,
@@ -74,7 +70,8 @@ func (q *Queries) AccountMeasures(ctx context.Context, arg AccountMeasuresParams
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.TerminationGround,
-			&i.SourceMeasureID,
+			&i.DerivedFromMeasureID,
+			&i.Derivation,
 			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
@@ -82,11 +79,16 @@ func (q *Queries) AccountMeasures(ctx context.Context, arg AccountMeasuresParams
 			&i.RequestID,
 			&i.RequestHash,
 			&i.CreatedByAdminID,
+			&i.SystemCause,
+			&i.AutomatedDetection,
+			&i.AutomatedDecision,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 			&i.SourceAuthorityOrderID,
 		); err != nil {
 			return nil, err
@@ -99,8 +101,48 @@ func (q *Queries) AccountMeasures(ctx context.Context, arg AccountMeasuresParams
 	return items, nil
 }
 
+const activeTakedownOfContent = `-- name: ActiveTakedownOfContent :one
+SELECT measure_id
+FROM seller.measure_contents
+WHERE content_kind = $1 AND content_id = $2 AND measure_status = 'ENFORCED'
+`
+
+type ActiveTakedownOfContentParams struct {
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+func (q *Queries) ActiveTakedownOfContent(ctx context.Context, arg ActiveTakedownOfContentParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, activeTakedownOfContent, arg.ContentKind, arg.ContentID)
+	var measure_id uuid.UUID
+	err := row.Scan(&measure_id)
+	return measure_id, err
+}
+
+const activeTakedownOfContents = `-- name: ActiveTakedownOfContents :one
+SELECT EXISTS (
+    SELECT 1
+    FROM seller.measure_contents c
+    JOIN generate_series(1, cardinality($1::uuid[])) AS i
+        ON c.content_kind = ($2::text[])[i] AND c.content_id = ($1::uuid[])[i]
+    WHERE c.measure_status = 'ENFORCED'
+)
+`
+
+type ActiveTakedownOfContentsParams struct {
+	Ids   []uuid.UUID
+	Kinds []string
+}
+
+func (q *Queries) ActiveTakedownOfContents(ctx context.Context, arg ActiveTakedownOfContentsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, activeTakedownOfContents, arg.Ids, arg.Kinds)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const adminMeasures = `-- name: AdminMeasures :many
-SELECT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.source_measure_id, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_at, m.source_authority_order_id
+SELECT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id
 FROM seller.measures m
 WHERE ($1::bigint IS NULL OR m.store_id = $1)
   AND ($2::bigint IS NULL OR m.account_id = $2)
@@ -155,9 +197,6 @@ type AdminMeasuresParams struct {
 	PageSize               int32
 }
 
-// admin 的措施列表，新到舊（keyset），篩選條件為 NULL 時不篩；request_state 篩選的是請求對外的狀態（model.Measure.EffectiveRequest：措施已不在
-// active_ids 而儲存為 PENDING 的解除請求算 CLOSED），所以 request_state 不為 NULL 時 active_ids 一定是 EffectiveMeasures 的結果；
-// 與推導的一致由 TestListMeasuresByRequestStateAgreesWithEffectiveRequest 鎖住。
 func (q *Queries) AdminMeasures(ctx context.Context, arg AdminMeasuresParams) ([]SellerMeasure, error) {
 	rows, err := q.db.Query(ctx, adminMeasures,
 		arg.StoreID,
@@ -195,7 +234,8 @@ func (q *Queries) AdminMeasures(ctx context.Context, arg AdminMeasuresParams) ([
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.TerminationGround,
-			&i.SourceMeasureID,
+			&i.DerivedFromMeasureID,
+			&i.Derivation,
 			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
@@ -203,11 +243,16 @@ func (q *Queries) AdminMeasures(ctx context.Context, arg AdminMeasuresParams) ([
 			&i.RequestID,
 			&i.RequestHash,
 			&i.CreatedByAdminID,
+			&i.SystemCause,
+			&i.AutomatedDetection,
+			&i.AutomatedDecision,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 			&i.SourceAuthorityOrderID,
 		); err != nil {
 			return nil, err
@@ -221,7 +266,7 @@ func (q *Queries) AdminMeasures(ctx context.Context, arg AdminMeasuresParams) ([
 }
 
 const adminMeasuresPendingRequests = `-- name: AdminMeasuresPendingRequests :many
-SELECT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.source_measure_id, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_at, m.source_authority_order_id, q.submitted_at AS sort_at
+SELECT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, q.submitted_at AS sort_at
 FROM seller.measures m
 JOIN seller.measure_requests q ON q.measure_id = m.id AND q.state = 'PENDING'
   AND (q.kind = 'APPEAL' OR m.id = ANY($1::uuid[]))
@@ -277,8 +322,6 @@ type AdminMeasuresPendingRequestsRow struct {
 	SortAt        time.Time
 }
 
-// 待處理請求的收件匣（申覆與解除請求合在一條查詢）：依請求提出時間舊到新（等最久的在最前面）；sort_at 是 keyset 的位置。解除請求只在措施生效中
-// （active_ids，EffectiveMeasures 的結果）才算待處理，與 model.Measure.EffectiveRequest 同義。
 func (q *Queries) AdminMeasuresPendingRequests(ctx context.Context, arg AdminMeasuresPendingRequestsParams) ([]AdminMeasuresPendingRequestsRow, error) {
 	rows, err := q.db.Query(ctx, adminMeasuresPendingRequests,
 		arg.ActiveIds,
@@ -315,7 +358,8 @@ func (q *Queries) AdminMeasuresPendingRequests(ctx context.Context, arg AdminMea
 			&i.SellerMeasure.StartsAt,
 			&i.SellerMeasure.EndsAt,
 			&i.SellerMeasure.TerminationGround,
-			&i.SellerMeasure.SourceMeasureID,
+			&i.SellerMeasure.DerivedFromMeasureID,
+			&i.SellerMeasure.Derivation,
 			&i.SellerMeasure.SourceCaseID,
 			&i.SellerMeasure.Status,
 			&i.SellerMeasure.Version,
@@ -323,11 +367,16 @@ func (q *Queries) AdminMeasuresPendingRequests(ctx context.Context, arg AdminMea
 			&i.SellerMeasure.RequestID,
 			&i.SellerMeasure.RequestHash,
 			&i.SellerMeasure.CreatedByAdminID,
+			&i.SellerMeasure.SystemCause,
+			&i.SellerMeasure.AutomatedDetection,
+			&i.SellerMeasure.AutomatedDecision,
 			&i.SellerMeasure.CreatedAt,
 			&i.SellerMeasure.UpdatedAt,
 			&i.SellerMeasure.RevokedReason,
 			&i.SellerMeasure.RevokedByAdminID,
+			&i.SellerMeasure.RevokedBySystemCause,
 			&i.SellerMeasure.RevokedAt,
+			&i.SellerMeasure.RevokedCascadeFromMeasureID,
 			&i.SellerMeasure.SourceAuthorityOrderID,
 			&i.SortAt,
 		); err != nil {
@@ -342,7 +391,7 @@ func (q *Queries) AdminMeasuresPendingRequests(ctx context.Context, arg AdminMea
 }
 
 const adminMeasuresReviewDue = `-- name: AdminMeasuresReviewDue :many
-SELECT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.source_measure_id, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_at, m.source_authority_order_id, m.review_by AS sort_at
+SELECT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.review_by AS sort_at
 FROM seller.measures m
 WHERE m.id IN (SELECT r.measure_id FROM seller.review_measure_review($1::timestamptz) r)
   AND ($2::bigint IS NULL OR m.store_id = $2)
@@ -404,9 +453,6 @@ type AdminMeasuresReviewDueRow struct {
 	SortAt        *time.Time
 }
 
-// 複審到期的收件匣：成員只讀 seller.review_measure_review(now)（objects.sql，後台待辦的 MEASURE_REVIEW 也讀它）：RISK、生效中、
-// now 不早於 review_by 前 24 小時（3cd D′11）；依 review_by 舊到新。其餘篩選（店家、帳號、依據、請求、狀態）照列表的語意一併套用，
-// active_ids（EffectiveMeasures 的結果）只給請求與狀態篩選。
 func (q *Queries) AdminMeasuresReviewDue(ctx context.Context, arg AdminMeasuresReviewDueParams) ([]AdminMeasuresReviewDueRow, error) {
 	rows, err := q.db.Query(ctx, adminMeasuresReviewDue,
 		arg.Now,
@@ -445,7 +491,8 @@ func (q *Queries) AdminMeasuresReviewDue(ctx context.Context, arg AdminMeasuresR
 			&i.SellerMeasure.StartsAt,
 			&i.SellerMeasure.EndsAt,
 			&i.SellerMeasure.TerminationGround,
-			&i.SellerMeasure.SourceMeasureID,
+			&i.SellerMeasure.DerivedFromMeasureID,
+			&i.SellerMeasure.Derivation,
 			&i.SellerMeasure.SourceCaseID,
 			&i.SellerMeasure.Status,
 			&i.SellerMeasure.Version,
@@ -453,11 +500,16 @@ func (q *Queries) AdminMeasuresReviewDue(ctx context.Context, arg AdminMeasuresR
 			&i.SellerMeasure.RequestID,
 			&i.SellerMeasure.RequestHash,
 			&i.SellerMeasure.CreatedByAdminID,
+			&i.SellerMeasure.SystemCause,
+			&i.SellerMeasure.AutomatedDetection,
+			&i.SellerMeasure.AutomatedDecision,
 			&i.SellerMeasure.CreatedAt,
 			&i.SellerMeasure.UpdatedAt,
 			&i.SellerMeasure.RevokedReason,
 			&i.SellerMeasure.RevokedByAdminID,
+			&i.SellerMeasure.RevokedBySystemCause,
 			&i.SellerMeasure.RevokedAt,
+			&i.SellerMeasure.RevokedCascadeFromMeasureID,
 			&i.SellerMeasure.SourceAuthorityOrderID,
 			&i.SortAt,
 		); err != nil {
@@ -472,7 +524,7 @@ func (q *Queries) AdminMeasuresReviewDue(ctx context.Context, arg AdminMeasuresR
 }
 
 const adminViolations = `-- name: AdminViolations :many
-SELECT id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at
+SELECT id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
 FROM seller.violations v
 WHERE ($1::bigint IS NULL OR v.store_id = $1)
   AND ($2::bigint IS NULL OR v.account_id = $2)
@@ -494,7 +546,6 @@ type AdminViolationsParams struct {
 	PageSize       int32
 }
 
-// admin 的認定列表，新到舊（keyset），篩選條件為 NULL 時不篩。
 func (q *Queries) AdminViolations(ctx context.Context, arg AdminViolationsParams) ([]SellerViolation, error) {
 	rows, err := q.db.Query(ctx, adminViolations,
 		arg.StoreID,
@@ -525,7 +576,9 @@ func (q *Queries) AdminViolations(ctx context.Context, arg AdminViolationsParams
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 		); err != nil {
 			return nil, err
 		}
@@ -546,12 +599,12 @@ WITH advanced AS (
         updated_at = $3,
         version = version + 1
     WHERE id = $4 AND version = $5 AND status = 'ENFORCED'
-    RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
+    RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 ), history AS (
     INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
     SELECT id, current_revision, statement_to_seller, ends_at, $6::bigint, $7::text, updated_at FROM advanced
 )
-SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id FROM advanced
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id FROM advanced
 `
 
 type AdvanceMeasureRevisionParams struct {
@@ -565,37 +618,40 @@ type AdvanceMeasureRevisionParams struct {
 }
 
 type AdvanceMeasureRevisionRow struct {
-	ID                     uuid.UUID
-	AccountID              int64
-	StoreID                int64
-	Kind                   string
-	Basis                  string
-	RiskGround             *string
-	LeadFindingID          *uuid.UUID
-	ReviewBy               *time.Time
-	StatementToSeller      string
-	StartsAt               time.Time
-	EndsAt                 *time.Time
-	TerminationGround      *string
-	SourceMeasureID        *uuid.UUID
-	SourceCaseID           *uuid.UUID
-	Status                 string
-	Version                int64
-	CurrentRevision        int32
-	RequestID              *uuid.UUID
-	RequestHash            []byte
-	CreatedByAdminID       int64
-	CreatedAt              time.Time
-	UpdatedAt              time.Time
-	RevokedReason          *string
-	RevokedByAdminID       *int64
-	RevokedAt              *time.Time
-	SourceAuthorityOrderID *uuid.UUID
+	ID                          uuid.UUID
+	AccountID                   int64
+	StoreID                     int64
+	Kind                        string
+	Basis                       string
+	RiskGround                  *string
+	LeadFindingID               *uuid.UUID
+	ReviewBy                    *time.Time
+	StatementToSeller           string
+	StartsAt                    time.Time
+	EndsAt                      *time.Time
+	TerminationGround           *string
+	DerivedFromMeasureID        *uuid.UUID
+	Derivation                  *string
+	SourceCaseID                *uuid.UUID
+	Status                      string
+	Version                     int64
+	CurrentRevision             int32
+	RequestID                   *uuid.UUID
+	RequestHash                 []byte
+	CreatedByAdminID            *int64
+	SystemCause                 *string
+	AutomatedDetection          bool
+	AutomatedDecision           string
+	CreatedAt                   time.Time
+	UpdatedAt                   time.Time
+	RevokedReason               *string
+	RevokedByAdminID            *int64
+	RevokedBySystemCause        *string
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
+	SourceAuthorityOrderID      *uuid.UUID
 }
 
-// 前進到下一版（版本不符或已撤銷時 0 列）：目前值（給賣家的理由、結束時間）寫進 measures，同一個語句把新一版的快照追加到
-// measure_revisions（current_revision 的外鍵延遲到 commit 才檢查）。呼叫方傳入完整的下一版內容，沒改的欄位也要帶原值。作者是管理員（admin_id），
-// 或系統（system_cause，沒有管理員：店家關閉時結束預告終止）；兩者剛好一個（measure_revisions_author_check）。
 func (q *Queries) AdvanceMeasureRevision(ctx context.Context, arg AdvanceMeasureRevisionParams) (AdvanceMeasureRevisionRow, error) {
 	row := q.db.QueryRow(ctx, advanceMeasureRevision,
 		arg.StatementToSeller,
@@ -620,7 +676,8 @@ func (q *Queries) AdvanceMeasureRevision(ctx context.Context, arg AdvanceMeasure
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.TerminationGround,
-		&i.SourceMeasureID,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
 		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
@@ -628,11 +685,16 @@ func (q *Queries) AdvanceMeasureRevision(ctx context.Context, arg AdvanceMeasure
 		&i.RequestID,
 		&i.RequestHash,
 		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RevokedReason,
 		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
 		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
 		&i.SourceAuthorityOrderID,
 	)
 	return i, err
@@ -643,26 +705,31 @@ UPDATE seller.measures
 SET status = 'REVOKED',
     revoked_reason = $1::text,
     revoked_by_admin_id = $2::bigint,
-    revoked_at = $3::timestamptz,
-    updated_at = $3::timestamptz,
+    revoked_by_system_cause = $3::text,
+    revoked_at = $4::timestamptz,
+    updated_at = $4::timestamptz,
+    revoked_cascade_from_measure_id = $5::uuid,
     version = version + 1
-WHERE id = ANY($4::uuid[]) AND status = 'ENFORCED'
-RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
+WHERE id = ANY($6::uuid[]) AND status = 'ENFORCED'
+RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 `
 
 type CascadeRevokeMeasuresParams struct {
-	Reason  string
-	AdminID int64
-	Now     time.Time
-	Ids     []uuid.UUID
+	Reason               string
+	AdminID              *int64
+	SystemCause          *string
+	Now                  time.Time
+	CascadeFromMeasureID uuid.UUID
+	Ids                  []uuid.UUID
 }
 
-// 連帶撤銷的措施：依據的認定被撤銷（FINDING_REVOKED）或來源的終止被撤銷（SOURCE_REVOKED），原因由呼叫方給；不帶版本（呼叫方已鎖住帳號與這些措施）。
 func (q *Queries) CascadeRevokeMeasures(ctx context.Context, arg CascadeRevokeMeasuresParams) ([]SellerMeasure, error) {
 	rows, err := q.db.Query(ctx, cascadeRevokeMeasures,
 		arg.Reason,
 		arg.AdminID,
+		arg.SystemCause,
 		arg.Now,
+		arg.CascadeFromMeasureID,
 		arg.Ids,
 	)
 	if err != nil {
@@ -685,7 +752,8 @@ func (q *Queries) CascadeRevokeMeasures(ctx context.Context, arg CascadeRevokeMe
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.TerminationGround,
-			&i.SourceMeasureID,
+			&i.DerivedFromMeasureID,
+			&i.Derivation,
 			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
@@ -693,11 +761,16 @@ func (q *Queries) CascadeRevokeMeasures(ctx context.Context, arg CascadeRevokeMe
 			&i.RequestID,
 			&i.RequestHash,
 			&i.CreatedByAdminID,
+			&i.SystemCause,
+			&i.AutomatedDetection,
+			&i.AutomatedDecision,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 			&i.SourceAuthorityOrderID,
 		); err != nil {
 			return nil, err
@@ -729,7 +802,6 @@ type CaseNotesParams struct {
 	PageSize       int32
 }
 
-// 案件的內部註記，舊到新（keyset，AIP-158）；after_* 為 NULL 時從頭開始。
 func (q *Queries) CaseNotes(ctx context.Context, arg CaseNotesParams) ([]SellerGovernanceNote, error) {
 	rows, err := q.db.Query(ctx, caseNotes,
 		arg.CaseID,
@@ -775,8 +847,6 @@ WHERE m.id = r.measure_id AND r.measure_id = ANY($1::uuid[]) AND r.kind = 'REMED
 RETURNING r.id, r.measure_id, r.kind, r.state, r.reason, r.revision, r.submitted_at, r.decision_reason, r.decided_by_admin_id, r.decided_at, r.basis, r.close_cause
 `
 
-// 措施已結束而失去標的的待處理解除請求，以 CLOSED（ENDED）結案：系統結案沒有 admin，結案時間是措施的結束時間（不是現在），讓結案前後
-// model.Measure.EffectiveRequest 的輸出相同。
 func (q *Queries) CloseEndedRemediations(ctx context.Context, measureIds []uuid.UUID) ([]SellerMeasureRequest, error) {
 	rows, err := q.db.Query(ctx, closeEndedRemediations, measureIds)
 	if err != nil {
@@ -821,12 +891,11 @@ RETURNING id, measure_id, kind, state, reason, revision, submitted_at, decision_
 `
 
 type CloseRequestsParams struct {
-	AdminID    int64
+	AdminID    *int64
 	Now        time.Time
 	MeasureIds []uuid.UUID
 }
 
-// 措施撤銷時，把這些措施上待處理的請求結案（不帶理由，原因 REVOKED，帶執行撤銷的 admin）。
 func (q *Queries) CloseRequests(ctx context.Context, arg CloseRequestsParams) ([]SellerMeasureRequest, error) {
 	rows, err := q.db.Query(ctx, closeRequests, arg.AdminID, arg.Now, arg.MeasureIds)
 	if err != nil {
@@ -872,8 +941,6 @@ type CountRecentMediumViolationsParams struct {
 	Since     time.Time
 }
 
-// 升級規則的計數：帳號自 since 起未撤銷、原本是 MEDIUM 的認定（帳號所有 stint 一起算）。呼叫方已鎖住帳號的全部 stint，
-// 計數與新增之間不會插入別筆。
 func (q *Queries) CountRecentMediumViolations(ctx context.Context, arg CountRecentMediumViolationsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countRecentMediumViolations, arg.AccountID, arg.Since)
 	var count int64
@@ -899,7 +966,6 @@ type DecideRequestParams struct {
 	ID      uuid.UUID
 }
 
-// 裁定待處理的請求（接受或駁回，理由必填）；不是 PENDING 時 0 列。
 func (q *Queries) DecideRequest(ctx context.Context, arg DecideRequestParams) (SellerMeasureRequest, error) {
 	row := q.db.QueryRow(ctx, decideRequest,
 		arg.State,
@@ -926,6 +992,66 @@ func (q *Queries) DecideRequest(ctx context.Context, arg DecideRequestParams) (S
 	return i, err
 }
 
+const derivedMeasuresOf = `-- name: DerivedMeasuresOf :many
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
+FROM seller.measures
+WHERE derived_from_measure_id = $1 AND status = 'ENFORCED'
+ORDER BY id
+`
+
+func (q *Queries) DerivedMeasuresOf(ctx context.Context, derivedFromMeasureID *uuid.UUID) ([]SellerMeasure, error) {
+	rows, err := q.db.Query(ctx, derivedMeasuresOf, derivedFromMeasureID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerMeasure{}
+	for rows.Next() {
+		var i SellerMeasure
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.StoreID,
+			&i.Kind,
+			&i.Basis,
+			&i.RiskGround,
+			&i.LeadFindingID,
+			&i.ReviewBy,
+			&i.StatementToSeller,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.TerminationGround,
+			&i.DerivedFromMeasureID,
+			&i.Derivation,
+			&i.SourceCaseID,
+			&i.Status,
+			&i.Version,
+			&i.CurrentRevision,
+			&i.RequestID,
+			&i.RequestHash,
+			&i.CreatedByAdminID,
+			&i.SystemCause,
+			&i.AutomatedDetection,
+			&i.AutomatedDecision,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RevokedReason,
+			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
+			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
+			&i.SourceAuthorityOrderID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const findingReportIDs = `-- name: FindingReportIDs :many
 SELECT violation_id, report_id
 FROM seller.finding_reports
@@ -933,7 +1059,6 @@ WHERE violation_id = ANY($1::uuid[])
 ORDER BY violation_id, report_id
 `
 
-// 一批認定的來源通報，依認定、通報 id 排序。
 func (q *Queries) FindingReportIDs(ctx context.Context, violationIds []uuid.UUID) ([]SellerFindingReport, error) {
 	rows, err := q.db.Query(ctx, findingReportIDs, violationIds)
 	if err != nil {
@@ -964,7 +1089,6 @@ type InsertFindingModerationReportsParams struct {
 	ReportIds   []uuid.UUID
 }
 
-// 認定的來源 moderation 檢舉（不透明的外部參照，沒有 FK；與 InsertViolation 同一個 transaction）。
 func (q *Queries) InsertFindingModerationReports(ctx context.Context, arg InsertFindingModerationReportsParams) error {
 	_, err := q.db.Exec(ctx, insertFindingModerationReports, arg.ViolationID, arg.ReportIds)
 	return err
@@ -980,7 +1104,6 @@ type InsertFindingReportsParams struct {
 	ReportIds   []uuid.UUID
 }
 
-// 認定的來源通報（與 InsertViolation 同一個 transaction；呼叫方已依 id 升序鎖住這些通報並驗證過）。
 func (q *Queries) InsertFindingReports(ctx context.Context, arg InsertFindingReportsParams) error {
 	_, err := q.db.Exec(ctx, insertFindingReports, arg.ViolationID, arg.ReportIds)
 	return err
@@ -1003,8 +1126,6 @@ type InsertGovernanceNoteParams struct {
 	Now          time.Time
 }
 
-// 措施或案件的內部註記（剛好一個，CHECK 保證）：只新增，沒有更新與刪除；不動 measures 與 cases，所以不改 version。措施或案件不存在時外鍵擋下（23503）。
-// 改案件嚴重度時寫的那則註記帶改前與改後（severity_from、severity_to）。RETURNING：回應用資料庫存下的值（timestamptz 只到微秒），與之後讀到的完全相同。
 func (q *Queries) InsertGovernanceNote(ctx context.Context, arg InsertGovernanceNoteParams) (SellerGovernanceNote, error) {
 	row := q.db.QueryRow(ctx, insertGovernanceNote,
 		arg.NoteID,
@@ -1034,21 +1155,21 @@ const insertMeasure = `-- name: InsertMeasure :one
 WITH created AS (
     INSERT INTO seller.measures (
         id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
-        termination_ground, source_measure_id, source_case_id, source_authority_order_id, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at
+        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
     )
     VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
-        $12, $13, $14, $15,
-        1, $16, $17, $18, $19, $19
+        $12, $13, $14, $15, $16,
+        1, $17, $18, $19, $20, $21, $22, $23, $23
     )
-    ON CONFLICT (created_by_admin_id, request_id) WHERE request_id IS NOT NULL DO NOTHING
-    RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
+    RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 ), history AS (
-    INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, created_at)
-    SELECT id, current_revision, statement_to_seller, ends_at, created_by_admin_id, created_at FROM created
+    INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement_to_seller, ends_at, created_by_admin_id, system_cause, created_at FROM created
 )
-SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id FROM created
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id FROM created
 `
 
 type InsertMeasureParams struct {
@@ -1064,48 +1185,54 @@ type InsertMeasureParams struct {
 	StartsAt               time.Time
 	EndsAt                 *time.Time
 	TerminationGround      *string
-	SourceMeasureID        *uuid.UUID
+	DerivedFromMeasureID   *uuid.UUID
+	Derivation             *string
 	SourceCaseID           *uuid.UUID
 	SourceAuthorityOrderID *uuid.UUID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
-	AdminID                int64
+	AdminID                *int64
+	SystemCause            *string
+	AutomatedDetection     bool
+	AutomatedDecision      string
 	Now                    time.Time
 }
 
 type InsertMeasureRow struct {
-	ID                     uuid.UUID
-	AccountID              int64
-	StoreID                int64
-	Kind                   string
-	Basis                  string
-	RiskGround             *string
-	LeadFindingID          *uuid.UUID
-	ReviewBy               *time.Time
-	StatementToSeller      string
-	StartsAt               time.Time
-	EndsAt                 *time.Time
-	TerminationGround      *string
-	SourceMeasureID        *uuid.UUID
-	SourceCaseID           *uuid.UUID
-	Status                 string
-	Version                int64
-	CurrentRevision        int32
-	RequestID              *uuid.UUID
-	RequestHash            []byte
-	CreatedByAdminID       int64
-	CreatedAt              time.Time
-	UpdatedAt              time.Time
-	RevokedReason          *string
-	RevokedByAdminID       *int64
-	RevokedAt              *time.Time
-	SourceAuthorityOrderID *uuid.UUID
+	ID                          uuid.UUID
+	AccountID                   int64
+	StoreID                     int64
+	Kind                        string
+	Basis                       string
+	RiskGround                  *string
+	LeadFindingID               *uuid.UUID
+	ReviewBy                    *time.Time
+	StatementToSeller           string
+	StartsAt                    time.Time
+	EndsAt                      *time.Time
+	TerminationGround           *string
+	DerivedFromMeasureID        *uuid.UUID
+	Derivation                  *string
+	SourceCaseID                *uuid.UUID
+	Status                      string
+	Version                     int64
+	CurrentRevision             int32
+	RequestID                   *uuid.UUID
+	RequestHash                 []byte
+	CreatedByAdminID            *int64
+	SystemCause                 *string
+	AutomatedDetection          bool
+	AutomatedDecision           string
+	CreatedAt                   time.Time
+	UpdatedAt                   time.Time
+	RevokedReason               *string
+	RevokedByAdminID            *int64
+	RevokedBySystemCause        *string
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
+	SourceAuthorityOrderID      *uuid.UUID
 }
 
-// 新增措施：目前值寫進 measures，同一個語句追加第 1 版的歷史快照（SQL:2011 系統版本表：目前值與歷史由同一個寫入路徑維持一致）。
-// 依據與 current_revision 的外鍵延遲到 commit 才檢查（依據在同一個 transaction 稍後寫入）。starts_at 由呼叫方算（停權與立即生效的終止是 now，
-// 預告終止是 now 加 720 小時；CHECK 保證）。同一個 (管理員, request_id) 已存在時 0 列（DO NOTHING，不丟 23505）：呼叫方已鎖住目標帳號的 stint 並查過
-// request_id，所以只有目標不同帳號的並行請求會走到這裡，再讀既有那筆比對內容。
 func (q *Queries) InsertMeasure(ctx context.Context, arg InsertMeasureParams) (InsertMeasureRow, error) {
 	row := q.db.QueryRow(ctx, insertMeasure,
 		arg.ID,
@@ -1120,12 +1247,16 @@ func (q *Queries) InsertMeasure(ctx context.Context, arg InsertMeasureParams) (I
 		arg.StartsAt,
 		arg.EndsAt,
 		arg.TerminationGround,
-		arg.SourceMeasureID,
+		arg.DerivedFromMeasureID,
+		arg.Derivation,
 		arg.SourceCaseID,
 		arg.SourceAuthorityOrderID,
 		arg.RequestID,
 		arg.RequestHash,
 		arg.AdminID,
+		arg.SystemCause,
+		arg.AutomatedDetection,
+		arg.AutomatedDecision,
 		arg.Now,
 	)
 	var i InsertMeasureRow
@@ -1142,7 +1273,8 @@ func (q *Queries) InsertMeasure(ctx context.Context, arg InsertMeasureParams) (I
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.TerminationGround,
-		&i.SourceMeasureID,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
 		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
@@ -1150,31 +1282,45 @@ func (q *Queries) InsertMeasure(ctx context.Context, arg InsertMeasureParams) (I
 		&i.RequestID,
 		&i.RequestHash,
 		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RevokedReason,
 		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
 		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
 		&i.SourceAuthorityOrderID,
 	)
 	return i, err
 }
 
 const insertMeasureContents = `-- name: InsertMeasureContents :exec
-INSERT INTO seller.measure_contents (measure_id, content_kind, content_id)
-SELECT $1, ($2::text[])[i], ($3::uuid[])[i]
+INSERT INTO seller.measure_contents (measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id)
+SELECT $1::uuid, ($2::text[])[i], ($3::uuid[])[i],
+       NULLIF(($4::text[])[i], ''),
+       NULLIF(($5::uuid[])[i], '00000000-0000-0000-0000-000000000000'::uuid)
 FROM generate_series(1, cardinality($3::uuid[])) AS i
 `
 
 type InsertMeasureContentsParams struct {
-	MeasureID uuid.UUID
-	Kinds     []string
-	Ids       []uuid.UUID
+	MeasureID           uuid.UUID
+	Kinds               []string
+	Ids                 []uuid.UUID
+	EvidenceOwnerKinds  []string
+	EvidenceSnapshotIds []uuid.UUID
 }
 
-// 內容下架措施的對象（與 InsertMeasure 同一個 transaction；種類與 ID 是平行陣列，呼叫方已驗證形狀）。
 func (q *Queries) InsertMeasureContents(ctx context.Context, arg InsertMeasureContentsParams) error {
-	_, err := q.db.Exec(ctx, insertMeasureContents, arg.MeasureID, arg.Kinds, arg.Ids)
+	_, err := q.db.Exec(ctx, insertMeasureContents,
+		arg.MeasureID,
+		arg.Kinds,
+		arg.Ids,
+		arg.EvidenceOwnerKinds,
+		arg.EvidenceSnapshotIds,
+	)
 	return err
 }
 
@@ -1210,7 +1356,6 @@ type InsertMeasureRequestParams struct {
 	MeasureID uuid.UUID
 }
 
-// basis 由措施帶入（複合外鍵 measure_requests_measure_basis_fkey 與 CHECK 保證解除請求只掛在風險措施上）。
 func (q *Queries) InsertMeasureRequest(ctx context.Context, arg InsertMeasureRequestParams) (SellerMeasureRequest, error) {
 	row := q.db.QueryRow(ctx, insertMeasureRequest,
 		arg.ID,
@@ -1238,6 +1383,300 @@ func (q *Queries) InsertMeasureRequest(ctx context.Context, arg InsertMeasureReq
 	return i, err
 }
 
+const insertMeasureWithAdminRequest = `-- name: InsertMeasureWithAdminRequest :one
+WITH created AS (
+    INSERT INTO seller.measures (
+        id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
+        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
+    )
+    VALUES (
+        $1, $2, $3, $4, $5, $6,
+        $7, $8, $9, $10, $11,
+        $12, $13, $14, $15, $16,
+        1, $17, $18, $19, $20, $21, $22, $23, $23
+    )
+    ON CONFLICT (created_by_admin_id, request_id) WHERE system_cause IS NULL DO NOTHING
+    RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
+), history AS (
+    INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement_to_seller, ends_at, created_by_admin_id, system_cause, created_at FROM created
+)
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id FROM created
+`
+
+type InsertMeasureWithAdminRequestParams struct {
+	ID                     uuid.UUID
+	AccountID              int64
+	StoreID                int64
+	Kind                   string
+	Basis                  string
+	RiskGround             *string
+	LeadFindingID          *uuid.UUID
+	ReviewBy               *time.Time
+	StatementToSeller      string
+	StartsAt               time.Time
+	EndsAt                 *time.Time
+	TerminationGround      *string
+	DerivedFromMeasureID   *uuid.UUID
+	Derivation             *string
+	SourceCaseID           *uuid.UUID
+	SourceAuthorityOrderID *uuid.UUID
+	RequestID              *uuid.UUID
+	RequestHash            []byte
+	AdminID                *int64
+	SystemCause            *string
+	AutomatedDetection     bool
+	AutomatedDecision      string
+	Now                    time.Time
+}
+
+type InsertMeasureWithAdminRequestRow struct {
+	ID                          uuid.UUID
+	AccountID                   int64
+	StoreID                     int64
+	Kind                        string
+	Basis                       string
+	RiskGround                  *string
+	LeadFindingID               *uuid.UUID
+	ReviewBy                    *time.Time
+	StatementToSeller           string
+	StartsAt                    time.Time
+	EndsAt                      *time.Time
+	TerminationGround           *string
+	DerivedFromMeasureID        *uuid.UUID
+	Derivation                  *string
+	SourceCaseID                *uuid.UUID
+	Status                      string
+	Version                     int64
+	CurrentRevision             int32
+	RequestID                   *uuid.UUID
+	RequestHash                 []byte
+	CreatedByAdminID            *int64
+	SystemCause                 *string
+	AutomatedDetection          bool
+	AutomatedDecision           string
+	CreatedAt                   time.Time
+	UpdatedAt                   time.Time
+	RevokedReason               *string
+	RevokedByAdminID            *int64
+	RevokedBySystemCause        *string
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
+	SourceAuthorityOrderID      *uuid.UUID
+}
+
+func (q *Queries) InsertMeasureWithAdminRequest(ctx context.Context, arg InsertMeasureWithAdminRequestParams) (InsertMeasureWithAdminRequestRow, error) {
+	row := q.db.QueryRow(ctx, insertMeasureWithAdminRequest,
+		arg.ID,
+		arg.AccountID,
+		arg.StoreID,
+		arg.Kind,
+		arg.Basis,
+		arg.RiskGround,
+		arg.LeadFindingID,
+		arg.ReviewBy,
+		arg.StatementToSeller,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.TerminationGround,
+		arg.DerivedFromMeasureID,
+		arg.Derivation,
+		arg.SourceCaseID,
+		arg.SourceAuthorityOrderID,
+		arg.RequestID,
+		arg.RequestHash,
+		arg.AdminID,
+		arg.SystemCause,
+		arg.AutomatedDetection,
+		arg.AutomatedDecision,
+		arg.Now,
+	)
+	var i InsertMeasureWithAdminRequestRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.StoreID,
+		&i.Kind,
+		&i.Basis,
+		&i.RiskGround,
+		&i.LeadFindingID,
+		&i.ReviewBy,
+		&i.StatementToSeller,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.TerminationGround,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
+		&i.SourceCaseID,
+		&i.Status,
+		&i.Version,
+		&i.CurrentRevision,
+		&i.RequestID,
+		&i.RequestHash,
+		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RevokedReason,
+		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
+		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
+		&i.SourceAuthorityOrderID,
+	)
+	return i, err
+}
+
+const insertMeasureWithSystemRequest = `-- name: InsertMeasureWithSystemRequest :one
+WITH created AS (
+    INSERT INTO seller.measures (
+        id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
+        termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
+        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
+    )
+    VALUES (
+        $1, $2, $3, $4, $5, $6,
+        $7, $8, $9, $10, $11,
+        $12, $13, $14, $15, $16,
+        1, $17, $18, $19, $20, $21, $22, $23, $23
+    )
+    ON CONFLICT (system_cause, request_id) WHERE system_cause IS NOT NULL DO NOTHING
+    RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
+), history AS (
+    INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, ends_at, admin_id, system_cause, created_at)
+    SELECT id, current_revision, statement_to_seller, ends_at, created_by_admin_id, system_cause, created_at FROM created
+)
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id FROM created
+`
+
+type InsertMeasureWithSystemRequestParams struct {
+	ID                     uuid.UUID
+	AccountID              int64
+	StoreID                int64
+	Kind                   string
+	Basis                  string
+	RiskGround             *string
+	LeadFindingID          *uuid.UUID
+	ReviewBy               *time.Time
+	StatementToSeller      string
+	StartsAt               time.Time
+	EndsAt                 *time.Time
+	TerminationGround      *string
+	DerivedFromMeasureID   *uuid.UUID
+	Derivation             *string
+	SourceCaseID           *uuid.UUID
+	SourceAuthorityOrderID *uuid.UUID
+	RequestID              *uuid.UUID
+	RequestHash            []byte
+	AdminID                *int64
+	SystemCause            *string
+	AutomatedDetection     bool
+	AutomatedDecision      string
+	Now                    time.Time
+}
+
+type InsertMeasureWithSystemRequestRow struct {
+	ID                          uuid.UUID
+	AccountID                   int64
+	StoreID                     int64
+	Kind                        string
+	Basis                       string
+	RiskGround                  *string
+	LeadFindingID               *uuid.UUID
+	ReviewBy                    *time.Time
+	StatementToSeller           string
+	StartsAt                    time.Time
+	EndsAt                      *time.Time
+	TerminationGround           *string
+	DerivedFromMeasureID        *uuid.UUID
+	Derivation                  *string
+	SourceCaseID                *uuid.UUID
+	Status                      string
+	Version                     int64
+	CurrentRevision             int32
+	RequestID                   *uuid.UUID
+	RequestHash                 []byte
+	CreatedByAdminID            *int64
+	SystemCause                 *string
+	AutomatedDetection          bool
+	AutomatedDecision           string
+	CreatedAt                   time.Time
+	UpdatedAt                   time.Time
+	RevokedReason               *string
+	RevokedByAdminID            *int64
+	RevokedBySystemCause        *string
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
+	SourceAuthorityOrderID      *uuid.UUID
+}
+
+func (q *Queries) InsertMeasureWithSystemRequest(ctx context.Context, arg InsertMeasureWithSystemRequestParams) (InsertMeasureWithSystemRequestRow, error) {
+	row := q.db.QueryRow(ctx, insertMeasureWithSystemRequest,
+		arg.ID,
+		arg.AccountID,
+		arg.StoreID,
+		arg.Kind,
+		arg.Basis,
+		arg.RiskGround,
+		arg.LeadFindingID,
+		arg.ReviewBy,
+		arg.StatementToSeller,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.TerminationGround,
+		arg.DerivedFromMeasureID,
+		arg.Derivation,
+		arg.SourceCaseID,
+		arg.SourceAuthorityOrderID,
+		arg.RequestID,
+		arg.RequestHash,
+		arg.AdminID,
+		arg.SystemCause,
+		arg.AutomatedDetection,
+		arg.AutomatedDecision,
+		arg.Now,
+	)
+	var i InsertMeasureWithSystemRequestRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.StoreID,
+		&i.Kind,
+		&i.Basis,
+		&i.RiskGround,
+		&i.LeadFindingID,
+		&i.ReviewBy,
+		&i.StatementToSeller,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.TerminationGround,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
+		&i.SourceCaseID,
+		&i.Status,
+		&i.Version,
+		&i.CurrentRevision,
+		&i.RequestID,
+		&i.RequestHash,
+		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RevokedReason,
+		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
+		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
+		&i.SourceAuthorityOrderID,
+	)
+	return i, err
+}
+
 const insertRequestEvidence = `-- name: InsertRequestEvidence :exec
 INSERT INTO seller.measure_request_evidence (request_id, position, asset_id, object_key)
 VALUES ($1, $2, $3, $4)
@@ -1246,7 +1685,7 @@ VALUES ($1, $2, $3, $4)
 type InsertRequestEvidenceParams struct {
 	RequestID uuid.UUID
 	Position  int32
-	AssetID   string
+	AssetID   uuid.UUID
 	ObjectKey string
 }
 
@@ -1269,7 +1708,7 @@ VALUES (
     $1, $2, $3, $4, $5,
     $6, $7, $8, $9, $9
 )
-RETURNING id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at
+RETURNING id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
 `
 
 type InsertViolationParams struct {
@@ -1284,7 +1723,6 @@ type InsertViolationParams struct {
 	Now             time.Time
 }
 
-// 認定只由建立措施的 transaction 寫入（origin_measure_id 是那個措施；與 measure_findings 的複合外鍵延遲到 commit 才檢查）。
 func (q *Queries) InsertViolation(ctx context.Context, arg InsertViolationParams) (SellerViolation, error) {
 	row := q.db.QueryRow(ctx, insertViolation,
 		arg.ID,
@@ -1312,7 +1750,9 @@ func (q *Queries) InsertViolation(ctx context.Context, arg InsertViolationParams
 		&i.UpdatedAt,
 		&i.RevokedReason,
 		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
 		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
 	)
 	return i, err
 }
@@ -1320,11 +1760,10 @@ func (q *Queries) InsertViolation(ctx context.Context, arg InsertViolationParams
 const linkedMeasureAccounts = `-- name: LinkedMeasureAccounts :many
 SELECT DISTINCT account_id
 FROM seller.measures
-WHERE source_measure_id = ANY($1::uuid[]) AND status = 'ENFORCED'
+WHERE derived_from_measure_id = ANY($1::uuid[]) AND derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED'
 ORDER BY account_id
 `
 
-// 以這些措施為來源、仍未撤銷的關聯終止所在的帳號（撤銷來源之前先依 account_id 升序鎖住它們，不加鎖讀取；鎖住之後 LockLinkedMeasures 再讀一次）。
 func (q *Queries) LinkedMeasureAccounts(ctx context.Context, sourceIds []uuid.UUID) ([]int64, error) {
 	rows, err := q.db.Query(ctx, linkedMeasureAccounts, sourceIds)
 	if err != nil {
@@ -1348,66 +1787,31 @@ func (q *Queries) LinkedMeasureAccounts(ctx context.Context, sourceIds []uuid.UU
 const linkedMeasureExists = `-- name: LinkedMeasureExists :one
 SELECT EXISTS (
     SELECT 1 FROM seller.measures
-    WHERE source_measure_id = $1 AND account_id = $2 AND status = 'ENFORCED'
+    WHERE derived_from_measure_id = $1 AND derivation = 'LINKED_ACCOUNT' AND account_id = $2 AND status = 'ENFORCED'
 )
 `
 
 type LinkedMeasureExistsParams struct {
-	SourceMeasureID *uuid.UUID
-	AccountID       int64
+	DerivedFromMeasureID *uuid.UUID
+	AccountID            int64
 }
 
-// 這個帳號是否已有以這筆措施為來源、仍生效的關聯終止（measures_linked_source 的檢查版；呼叫方已鎖住來源與目標帳號）。
 func (q *Queries) LinkedMeasureExists(ctx context.Context, arg LinkedMeasureExistsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, linkedMeasureExists, arg.SourceMeasureID, arg.AccountID)
+	row := q.db.QueryRow(ctx, linkedMeasureExists, arg.DerivedFromMeasureID, arg.AccountID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
 }
 
 const linkedMeasuresOf = `-- name: LinkedMeasuresOf :many
-SELECT id, account_id
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 FROM seller.measures
-WHERE source_measure_id = $1 AND status = 'ENFORCED'
-`
-
-type LinkedMeasuresOfRow struct {
-	ID        uuid.UUID
-	AccountID int64
-}
-
-// 以這筆措施為來源、仍未撤銷的關聯終止（admin 的關聯帳號區塊顯示 linked_measure_id）。
-func (q *Queries) LinkedMeasuresOf(ctx context.Context, sourceMeasureID *uuid.UUID) ([]LinkedMeasuresOfRow, error) {
-	rows, err := q.db.Query(ctx, linkedMeasuresOf, sourceMeasureID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []LinkedMeasuresOfRow{}
-	for rows.Next() {
-		var i LinkedMeasuresOfRow
-		if err := rows.Scan(&i.ID, &i.AccountID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const lockLinkedMeasures = `-- name: LockLinkedMeasures :many
-SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
-FROM seller.measures
-WHERE source_measure_id = ANY($1::uuid[]) AND status = 'ENFORCED'
+WHERE derived_from_measure_id = $1 AND derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED'
 ORDER BY id
-FOR UPDATE
 `
 
-// 以這些措施為來源、仍未撤銷的關聯終止，鎖住（呼叫方已鎖住這些帳號全部的 stint）；來源撤銷時連帶撤銷它們。
-func (q *Queries) LockLinkedMeasures(ctx context.Context, sourceIds []uuid.UUID) ([]SellerMeasure, error) {
-	rows, err := q.db.Query(ctx, lockLinkedMeasures, sourceIds)
+func (q *Queries) LinkedMeasuresOf(ctx context.Context, sourceID *uuid.UUID) ([]SellerMeasure, error) {
+	rows, err := q.db.Query(ctx, linkedMeasuresOf, sourceID)
 	if err != nil {
 		return nil, err
 	}
@@ -1428,7 +1832,8 @@ func (q *Queries) LockLinkedMeasures(ctx context.Context, sourceIds []uuid.UUID)
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.TerminationGround,
-			&i.SourceMeasureID,
+			&i.DerivedFromMeasureID,
+			&i.Derivation,
 			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
@@ -1436,11 +1841,16 @@ func (q *Queries) LockLinkedMeasures(ctx context.Context, sourceIds []uuid.UUID)
 			&i.RequestID,
 			&i.RequestHash,
 			&i.CreatedByAdminID,
+			&i.SystemCause,
+			&i.AutomatedDetection,
+			&i.AutomatedDecision,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 			&i.SourceAuthorityOrderID,
 		); err != nil {
 			return nil, err
@@ -1453,8 +1863,42 @@ func (q *Queries) LockLinkedMeasures(ctx context.Context, sourceIds []uuid.UUID)
 	return items, nil
 }
 
+const lockActiveMeasureEvidenceRefsByStore = `-- name: LockActiveMeasureEvidenceRefsByStore :many
+SELECT m.id AS measure_id, c.evidence_owner_kind
+FROM seller.measures m
+JOIN seller.measure_contents c ON c.measure_id = m.id
+WHERE m.store_id = ANY($1::bigint[]) AND m.kind = 'CONTENT_TAKEDOWN' AND m.status = 'ENFORCED' AND c.evidence_owner_kind IS NOT NULL
+ORDER BY m.id, c.evidence_owner_kind
+FOR UPDATE OF m
+`
+
+type LockActiveMeasureEvidenceRefsByStoreRow struct {
+	MeasureID         uuid.UUID
+	EvidenceOwnerKind *string
+}
+
+func (q *Queries) LockActiveMeasureEvidenceRefsByStore(ctx context.Context, storeIds []int64) ([]LockActiveMeasureEvidenceRefsByStoreRow, error) {
+	rows, err := q.db.Query(ctx, lockActiveMeasureEvidenceRefsByStore, storeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockActiveMeasureEvidenceRefsByStoreRow{}
+	for rows.Next() {
+		var i LockActiveMeasureEvidenceRefsByStoreRow
+		if err := rows.Scan(&i.MeasureID, &i.EvidenceOwnerKind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockMeasure = `-- name: LockMeasure :one
-SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 FROM seller.measures
 WHERE id = $1
 FOR UPDATE
@@ -1476,7 +1920,8 @@ func (q *Queries) LockMeasure(ctx context.Context, id uuid.UUID) (SellerMeasure,
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.TerminationGround,
-		&i.SourceMeasureID,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
 		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
@@ -1484,18 +1929,137 @@ func (q *Queries) LockMeasure(ctx context.Context, id uuid.UUID) (SellerMeasure,
 		&i.RequestID,
 		&i.RequestHash,
 		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RevokedReason,
 		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
 		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
+		&i.SourceAuthorityOrderID,
+	)
+	return i, err
+}
+
+const lockMeasuresForRevoke = `-- name: LockMeasuresForRevoke :many
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
+FROM seller.measures
+WHERE id = ANY($1::uuid[])
+ORDER BY id
+FOR UPDATE
+`
+
+func (q *Queries) LockMeasuresForRevoke(ctx context.Context, ids []uuid.UUID) ([]SellerMeasure, error) {
+	rows, err := q.db.Query(ctx, lockMeasuresForRevoke, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerMeasure{}
+	for rows.Next() {
+		var i SellerMeasure
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.StoreID,
+			&i.Kind,
+			&i.Basis,
+			&i.RiskGround,
+			&i.LeadFindingID,
+			&i.ReviewBy,
+			&i.StatementToSeller,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.TerminationGround,
+			&i.DerivedFromMeasureID,
+			&i.Derivation,
+			&i.SourceCaseID,
+			&i.Status,
+			&i.Version,
+			&i.CurrentRevision,
+			&i.RequestID,
+			&i.RequestHash,
+			&i.CreatedByAdminID,
+			&i.SystemCause,
+			&i.AutomatedDetection,
+			&i.AutomatedDecision,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RevokedReason,
+			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
+			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
+			&i.SourceAuthorityOrderID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const measureByAdminRequest = `-- name: MeasureByAdminRequest :one
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
+FROM seller.measures
+WHERE created_by_admin_id = $1
+  AND system_cause IS NULL
+  AND request_id = $2
+`
+
+type MeasureByAdminRequestParams struct {
+	AdminID   *int64
+	RequestID *uuid.UUID
+}
+
+func (q *Queries) MeasureByAdminRequest(ctx context.Context, arg MeasureByAdminRequestParams) (SellerMeasure, error) {
+	row := q.db.QueryRow(ctx, measureByAdminRequest, arg.AdminID, arg.RequestID)
+	var i SellerMeasure
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.StoreID,
+		&i.Kind,
+		&i.Basis,
+		&i.RiskGround,
+		&i.LeadFindingID,
+		&i.ReviewBy,
+		&i.StatementToSeller,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.TerminationGround,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
+		&i.SourceCaseID,
+		&i.Status,
+		&i.Version,
+		&i.CurrentRevision,
+		&i.RequestID,
+		&i.RequestHash,
+		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RevokedReason,
+		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
+		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
 		&i.SourceAuthorityOrderID,
 	)
 	return i, err
 }
 
 const measureByID = `-- name: MeasureByID :one
-SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 FROM seller.measures
 WHERE id = $1
 `
@@ -1516,7 +2080,8 @@ func (q *Queries) MeasureByID(ctx context.Context, id uuid.UUID) (SellerMeasure,
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.TerminationGround,
-		&i.SourceMeasureID,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
 		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
@@ -1524,30 +2089,35 @@ func (q *Queries) MeasureByID(ctx context.Context, id uuid.UUID) (SellerMeasure,
 		&i.RequestID,
 		&i.RequestHash,
 		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RevokedReason,
 		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
 		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
 		&i.SourceAuthorityOrderID,
 	)
 	return i, err
 }
 
-const measureByRequest = `-- name: MeasureByRequest :one
-SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
+const measureBySystemRequest = `-- name: MeasureBySystemRequest :one
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 FROM seller.measures
-WHERE created_by_admin_id = $1 AND request_id = $2
+WHERE system_cause = $1
+  AND request_id = $2
 `
 
-type MeasureByRequestParams struct {
-	AdminID   int64
-	RequestID *uuid.UUID
+type MeasureBySystemRequestParams struct {
+	SystemCause *string
+	RequestID   *uuid.UUID
 }
 
-// 冪等重送的查詢：範圍是 (管理員, request_id)。
-func (q *Queries) MeasureByRequest(ctx context.Context, arg MeasureByRequestParams) (SellerMeasure, error) {
-	row := q.db.QueryRow(ctx, measureByRequest, arg.AdminID, arg.RequestID)
+func (q *Queries) MeasureBySystemRequest(ctx context.Context, arg MeasureBySystemRequestParams) (SellerMeasure, error) {
+	row := q.db.QueryRow(ctx, measureBySystemRequest, arg.SystemCause, arg.RequestID)
 	var i SellerMeasure
 	err := row.Scan(
 		&i.ID,
@@ -1562,7 +2132,8 @@ func (q *Queries) MeasureByRequest(ctx context.Context, arg MeasureByRequestPara
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.TerminationGround,
-		&i.SourceMeasureID,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
 		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
@@ -1570,34 +2141,91 @@ func (q *Queries) MeasureByRequest(ctx context.Context, arg MeasureByRequestPara
 		&i.RequestID,
 		&i.RequestHash,
 		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RevokedReason,
 		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
 		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
 		&i.SourceAuthorityOrderID,
 	)
 	return i, err
 }
 
+const measureContentRefs = `-- name: MeasureContentRefs :many
+SELECT content_kind, content_id, evidence_owner_kind, evidence_snapshot_id
+FROM seller.measure_contents
+WHERE measure_id = $1
+ORDER BY content_kind COLLATE "C", content_id
+`
+
+type MeasureContentRefsRow struct {
+	ContentKind        string
+	ContentID          uuid.UUID
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
+}
+
+func (q *Queries) MeasureContentRefs(ctx context.Context, measureID uuid.UUID) ([]MeasureContentRefsRow, error) {
+	rows, err := q.db.Query(ctx, measureContentRefs, measureID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MeasureContentRefsRow{}
+	for rows.Next() {
+		var i MeasureContentRefsRow
+		if err := rows.Scan(
+			&i.ContentKind,
+			&i.ContentID,
+			&i.EvidenceOwnerKind,
+			&i.EvidenceSnapshotID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const measureContents = `-- name: MeasureContents :many
-SELECT measure_id, content_kind, content_id
+SELECT measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id
 FROM seller.measure_contents
 WHERE measure_id = ANY($1::uuid[])
 ORDER BY measure_id, content_kind COLLATE "C", content_id
 `
 
-// 一批措施的內容下架對象，依措施、種類、ID 排序（種類以位元組順序，不依 collation）。
-func (q *Queries) MeasureContents(ctx context.Context, measureIds []uuid.UUID) ([]SellerMeasureContent, error) {
+type MeasureContentsRow struct {
+	MeasureID          uuid.UUID
+	ContentKind        string
+	ContentID          uuid.UUID
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
+}
+
+func (q *Queries) MeasureContents(ctx context.Context, measureIds []uuid.UUID) ([]MeasureContentsRow, error) {
 	rows, err := q.db.Query(ctx, measureContents, measureIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SellerMeasureContent{}
+	items := []MeasureContentsRow{}
 	for rows.Next() {
-		var i SellerMeasureContent
-		if err := rows.Scan(&i.MeasureID, &i.ContentKind, &i.ContentID); err != nil {
+		var i MeasureContentsRow
+		if err := rows.Scan(
+			&i.MeasureID,
+			&i.ContentKind,
+			&i.ContentID,
+			&i.EvidenceOwnerKind,
+			&i.EvidenceSnapshotID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1609,7 +2237,7 @@ func (q *Queries) MeasureContents(ctx context.Context, measureIds []uuid.UUID) (
 }
 
 const measureFindings = `-- name: MeasureFindings :many
-SELECT mf.measure_id, v.id, v.store_id, v.account_id, v.category, v.severity, v.escalated_from, v.status, v.origin_measure_id, v.created_by_admin_id, v.created_at, v.updated_at, v.revoked_reason, v.revoked_by_admin_id, v.revoked_at
+SELECT mf.measure_id, v.id, v.store_id, v.account_id, v.category, v.severity, v.escalated_from, v.status, v.origin_measure_id, v.created_by_admin_id, v.created_at, v.updated_at, v.revoked_reason, v.revoked_by_admin_id, v.revoked_by_system_cause, v.revoked_at, v.revoked_cascade_from_measure_id
 FROM seller.measure_findings mf
 JOIN seller.violations v ON v.id = mf.violation_id
 JOIN seller.measures m ON m.id = mf.measure_id
@@ -1622,8 +2250,6 @@ type MeasureFindingsRow struct {
 	SellerViolation SellerViolation
 }
 
-// 一批措施的依據認定；每個措施的主要依據（lead_finding_id，建立時由規則決定：有新的認定是新的認定，否則是最嚴重、同嚴重度最新的引用認定）排第一，
-// 其餘依建立時間。
 func (q *Queries) MeasureFindings(ctx context.Context, measureIds []uuid.UUID) ([]MeasureFindingsRow, error) {
 	rows, err := q.db.Query(ctx, measureFindings, measureIds)
 	if err != nil {
@@ -1648,7 +2274,9 @@ func (q *Queries) MeasureFindings(ctx context.Context, measureIds []uuid.UUID) (
 			&i.SellerViolation.UpdatedAt,
 			&i.SellerViolation.RevokedReason,
 			&i.SellerViolation.RevokedByAdminID,
+			&i.SellerViolation.RevokedBySystemCause,
 			&i.SellerViolation.RevokedAt,
+			&i.SellerViolation.RevokedCascadeFromMeasureID,
 		); err != nil {
 			return nil, err
 		}
@@ -1679,7 +2307,6 @@ type MeasureNotesParams struct {
 	PageSize       int32
 }
 
-// 內部註記，舊到新（keyset，AIP-158）；after_* 為 NULL 時從頭開始。
 func (q *Queries) MeasureNotes(ctx context.Context, arg MeasureNotesParams) ([]SellerGovernanceNote, error) {
 	rows, err := q.db.Query(ctx, measureNotes,
 		arg.MeasureID,
@@ -1721,7 +2348,6 @@ WHERE measure_id = $1
 ORDER BY revision
 `
 
-// 版本歷史（含目前那一版），舊到新。
 func (q *Queries) MeasureRevisions(ctx context.Context, measureID uuid.UUID) ([]SellerMeasureRevision, error) {
 	rows, err := q.db.Query(ctx, measureRevisions, measureID)
 	if err != nil {
@@ -1761,7 +2387,6 @@ type MeasureStoreNamesRow struct {
 	StoreName *string
 }
 
-// 一批措施的店名（store_id 去重後的批次讀取）；個資清理之後 store_name 是 NULL。
 func (q *Queries) MeasureStoreNames(ctx context.Context, storeIds []int64) ([]MeasureStoreNamesRow, error) {
 	rows, err := q.db.Query(ctx, measureStoreNames, storeIds)
 	if err != nil {
@@ -1783,7 +2408,7 @@ func (q *Queries) MeasureStoreNames(ctx context.Context, storeIds []int64) ([]Me
 }
 
 const measuresByIDs = `-- name: MeasuresByIDs :many
-SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 FROM seller.measures
 WHERE id = ANY($1::uuid[])
 ORDER BY id
@@ -1811,7 +2436,8 @@ func (q *Queries) MeasuresByIDs(ctx context.Context, ids []uuid.UUID) ([]SellerM
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.TerminationGround,
-			&i.SourceMeasureID,
+			&i.DerivedFromMeasureID,
+			&i.Derivation,
 			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
@@ -1819,11 +2445,16 @@ func (q *Queries) MeasuresByIDs(ctx context.Context, ids []uuid.UUID) ([]SellerM
 			&i.RequestID,
 			&i.RequestHash,
 			&i.CreatedByAdminID,
+			&i.SystemCause,
+			&i.AutomatedDetection,
+			&i.AutomatedDecision,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 			&i.SourceAuthorityOrderID,
 		); err != nil {
 			return nil, err
@@ -1837,7 +2468,7 @@ func (q *Queries) MeasuresByIDs(ctx context.Context, ids []uuid.UUID) ([]SellerM
 }
 
 const measuresCitingFindings = `-- name: MeasuresCitingFindings :many
-SELECT DISTINCT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.source_measure_id, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_at, m.source_authority_order_id
+SELECT DISTINCT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id
 FROM seller.measure_findings mf
 JOIN seller.measures m ON m.id = mf.measure_id
 WHERE mf.violation_id = ANY($1::uuid[]) AND m.status = 'ENFORCED' AND m.id <> $2
@@ -1849,7 +2480,6 @@ type MeasuresCitingFindingsParams struct {
 	ExceptID     uuid.UUID
 }
 
-// 引用這些認定、仍未撤銷的措施（撤銷認定時連帶撤銷它們）；排除發動的措施。
 func (q *Queries) MeasuresCitingFindings(ctx context.Context, arg MeasuresCitingFindingsParams) ([]SellerMeasure, error) {
 	rows, err := q.db.Query(ctx, measuresCitingFindings, arg.ViolationIds, arg.ExceptID)
 	if err != nil {
@@ -1872,7 +2502,8 @@ func (q *Queries) MeasuresCitingFindings(ctx context.Context, arg MeasuresCiting
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.TerminationGround,
-			&i.SourceMeasureID,
+			&i.DerivedFromMeasureID,
+			&i.Derivation,
 			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
@@ -1880,11 +2511,16 @@ func (q *Queries) MeasuresCitingFindings(ctx context.Context, arg MeasuresCiting
 			&i.RequestID,
 			&i.RequestHash,
 			&i.CreatedByAdminID,
+			&i.SystemCause,
+			&i.AutomatedDetection,
+			&i.AutomatedDecision,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 			&i.SourceAuthorityOrderID,
 		); err != nil {
 			return nil, err
@@ -1898,7 +2534,7 @@ func (q *Queries) MeasuresCitingFindings(ctx context.Context, arg MeasuresCiting
 }
 
 const measuresWithEndedRemediation = `-- name: MeasuresWithEndedRemediation :many
-SELECT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.source_measure_id, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_at, m.source_authority_order_id
+SELECT m.id, m.account_id, m.store_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement_to_seller, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.source_case_id, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id
 FROM seller.measures m
 WHERE m.status = 'ENFORCED' AND m.kind = 'SUSPENSION' AND m.id <> ALL($1::uuid[])
   AND ($2::bigint IS NULL OR m.account_id = $2)
@@ -1911,9 +2547,6 @@ type MeasuresWithEndedRemediationParams struct {
 	AccountID *int64
 }
 
-// 已結束（停權措施、不在 active_ids）而仍有待處理解除請求的措施；active_ids 是同一個 transaction 內 EffectiveMeasures 的結果（「生效中」的
-// 定義只有那一處）；account_id 為 NULL 時不限帳號。解除請求只在措施生效中才有標的，措施的結案掃描與 SubmitAppeal 以外的路徑用它找到
-// 要結案的措施（時效，不是正確性：對外的狀態由 model.Measure.EffectiveRequest 推導，寫入路徑各自強制不變量）。
 func (q *Queries) MeasuresWithEndedRemediation(ctx context.Context, arg MeasuresWithEndedRemediationParams) ([]SellerMeasure, error) {
 	rows, err := q.db.Query(ctx, measuresWithEndedRemediation, arg.ActiveIds, arg.AccountID)
 	if err != nil {
@@ -1936,7 +2569,8 @@ func (q *Queries) MeasuresWithEndedRemediation(ctx context.Context, arg Measures
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.TerminationGround,
-			&i.SourceMeasureID,
+			&i.DerivedFromMeasureID,
+			&i.Derivation,
 			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
@@ -1944,11 +2578,16 @@ func (q *Queries) MeasuresWithEndedRemediation(ctx context.Context, arg Measures
 			&i.RequestID,
 			&i.RequestHash,
 			&i.CreatedByAdminID,
+			&i.SystemCause,
+			&i.AutomatedDetection,
+			&i.AutomatedDecision,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 			&i.SourceAuthorityOrderID,
 		); err != nil {
 			return nil, err
@@ -1962,14 +2601,13 @@ func (q *Queries) MeasuresWithEndedRemediation(ctx context.Context, arg Measures
 }
 
 const openNoticeTerminations = `-- name: OpenNoticeTerminations :many
-SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
+SELECT id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 FROM seller.measures
 WHERE account_id = $1 AND status = 'ENFORCED' AND kind = 'TERMINATION' AND termination_ground = 'NOTICE' AND ends_at IS NULL
 ORDER BY id
 FOR UPDATE
 `
 
-// 帳號上未結束的預告終止（termination_ground = NOTICE，ENFORCED，尚未結束：SCHEDULED 或 ACTIVE）；店家關閉時結束它們（條款 21.2）。
 func (q *Queries) OpenNoticeTerminations(ctx context.Context, accountID int64) ([]SellerMeasure, error) {
 	rows, err := q.db.Query(ctx, openNoticeTerminations, accountID)
 	if err != nil {
@@ -1992,7 +2630,8 @@ func (q *Queries) OpenNoticeTerminations(ctx context.Context, accountID int64) (
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.TerminationGround,
-			&i.SourceMeasureID,
+			&i.DerivedFromMeasureID,
+			&i.Derivation,
 			&i.SourceCaseID,
 			&i.Status,
 			&i.Version,
@@ -2000,11 +2639,16 @@ func (q *Queries) OpenNoticeTerminations(ctx context.Context, accountID int64) (
 			&i.RequestID,
 			&i.RequestHash,
 			&i.CreatedByAdminID,
+			&i.SystemCause,
+			&i.AutomatedDetection,
+			&i.AutomatedDecision,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 			&i.SourceAuthorityOrderID,
 		); err != nil {
 			return nil, err
@@ -2018,13 +2662,12 @@ func (q *Queries) OpenNoticeTerminations(ctx context.Context, accountID int64) (
 }
 
 const originFindings = `-- name: OriginFindings :many
-SELECT id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at
+SELECT id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
 FROM seller.violations
 WHERE origin_measure_id = $1 AND status = 'ENFORCED'
 ORDER BY created_at, id
 `
 
-// 措施自己建立、仍生效的認定（撤銷措施並要求撤銷依據時，撤銷的就是它們）。
 func (q *Queries) OriginFindings(ctx context.Context, originMeasureID uuid.UUID) ([]SellerViolation, error) {
 	rows, err := q.db.Query(ctx, originFindings, originMeasureID)
 	if err != nil {
@@ -2048,7 +2691,9 @@ func (q *Queries) OriginFindings(ctx context.Context, originMeasureID uuid.UUID)
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 		); err != nil {
 			return nil, err
 		}
@@ -2075,7 +2720,6 @@ type QualifyingCitedFindingsParams struct {
 	OlderThan time.Time
 }
 
-// MATERIAL_BREACH（條款 21.3 第 1 款）引用的認定中，未撤銷、屬於這個帳號、而且建立它的措施早於 older_than（至少已存在 7 日）的。
 func (q *Queries) QualifyingCitedFindings(ctx context.Context, arg QualifyingCitedFindingsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, qualifyingCitedFindings, arg.Ids, arg.AccountID, arg.OlderThan)
 	if err != nil {
@@ -2135,7 +2779,6 @@ WHERE measure_id = ANY($1::uuid[])
 ORDER BY measure_id, submitted_at DESC, id DESC
 `
 
-// 一批措施上的請求，新到舊。
 func (q *Queries) RequestsByMeasures(ctx context.Context, measureIds []uuid.UUID) ([]SellerMeasureRequest, error) {
 	rows, err := q.db.Query(ctx, requestsByMeasures, measureIds)
 	if err != nil {
@@ -2176,7 +2819,6 @@ WHERE request_id = ANY($1::uuid[])
 ORDER BY request_id, position
 `
 
-// 一批請求的佐證（讀取單筆措施時一次載入全部請求的佐證）。
 func (q *Queries) RequestsEvidence(ctx context.Context, requestIds []uuid.UUID) ([]SellerMeasureRequestEvidence, error) {
 	rows, err := q.db.Query(ctx, requestsEvidence, requestIds)
 	if err != nil {
@@ -2219,8 +2861,6 @@ type ReviewMeasureAppealByIDsRow struct {
 	DueAt     time.Time
 }
 
-// 這些措施請求（申覆）的裁定開始時間與期限（資源的 decide_deadline）。規則只有 seller.review_measure_appeal(at)（objects.sql）；不是待處理的請求沒有列。
-// 輸出欄位的轉型是給 sqlc 的（它不型別化複合型別函式的輸出欄位，沒有轉型會在生成時報 column does not exist）。
 func (q *Queries) ReviewMeasureAppealByIDs(ctx context.Context, arg ReviewMeasureAppealByIDsParams) ([]ReviewMeasureAppealByIDsRow, error) {
 	rows, err := q.db.Query(ctx, reviewMeasureAppealByIDs, arg.At, arg.Ids)
 	if err != nil {
@@ -2258,9 +2898,6 @@ type ReviewMeasureLiftRequestByIDsRow struct {
 	DueAt     time.Time
 }
 
-// 這些措施請求（解除請求）的裁定開始時間與期限（資源的 decide_deadline）。規則只有 seller.review_measure_lift_request(at)（objects.sql）；
-// 不是待處理、或措施已不在生效中的請求沒有列。
-// 輸出欄位的轉型是給 sqlc 的（它不型別化複合型別函式的輸出欄位，沒有轉型會在生成時報 column does not exist）。
 func (q *Queries) ReviewMeasureLiftRequestByIDs(ctx context.Context, arg ReviewMeasureLiftRequestByIDsParams) ([]ReviewMeasureLiftRequestByIDsRow, error) {
 	rows, err := q.db.Query(ctx, reviewMeasureLiftRequestByIDs, arg.At, arg.Ids)
 	if err != nil {
@@ -2298,9 +2935,6 @@ type ReviewMeasureReviewByIDsRow struct {
 	DueAt     time.Time
 }
 
-// 這些措施的複審開始時間與期限（資源的 review_deadline）。規則只有 seller.review_measure_review(at)（objects.sql）；不是風險類型、不在生效中、
-// 或還沒到 review_by 前 24 小時的措施沒有列。
-// 輸出欄位的轉型是給 sqlc 的（它不型別化複合型別函式的輸出欄位，沒有轉型會在生成時報 column does not exist）。
 func (q *Queries) ReviewMeasureReviewByIDs(ctx context.Context, arg ReviewMeasureReviewByIDsParams) ([]ReviewMeasureReviewByIDsRow, error) {
 	rows, err := q.db.Query(ctx, reviewMeasureReviewByIDs, arg.At, arg.Ids)
 	if err != nil {
@@ -2326,26 +2960,28 @@ UPDATE seller.measures
 SET status = 'REVOKED',
     revoked_reason = $1::text,
     revoked_by_admin_id = $2::bigint,
-    revoked_at = $3::timestamptz,
-    updated_at = $3::timestamptz,
+    revoked_by_system_cause = $3::text,
+    revoked_at = $4::timestamptz,
+    updated_at = $4::timestamptz,
     version = version + 1
-WHERE id = $4 AND version = $5 AND status = 'ENFORCED'
-RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
+WHERE id = $5 AND version = $6 AND status = 'ENFORCED'
+RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 `
 
 type RevokeMeasureParams struct {
 	Reason          string
-	AdminID         int64
+	AdminID         *int64
+	SystemCause     *string
 	Now             time.Time
 	ID              uuid.UUID
 	ExpectedVersion int64
 }
 
-// ENFORCED → REVOKED（admin 撤銷或接受申覆）；版本不符或已撤銷時 0 列。
 func (q *Queries) RevokeMeasure(ctx context.Context, arg RevokeMeasureParams) (SellerMeasure, error) {
 	row := q.db.QueryRow(ctx, revokeMeasure,
 		arg.Reason,
 		arg.AdminID,
+		arg.SystemCause,
 		arg.Now,
 		arg.ID,
 		arg.ExpectedVersion,
@@ -2364,7 +3000,8 @@ func (q *Queries) RevokeMeasure(ctx context.Context, arg RevokeMeasureParams) (S
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.TerminationGround,
-		&i.SourceMeasureID,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
 		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
@@ -2372,11 +3009,16 @@ func (q *Queries) RevokeMeasure(ctx context.Context, arg RevokeMeasureParams) (S
 		&i.RequestID,
 		&i.RequestHash,
 		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RevokedReason,
 		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
 		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
 		&i.SourceAuthorityOrderID,
 	)
 	return i, err
@@ -2387,25 +3029,30 @@ UPDATE seller.violations
 SET status = 'REVOKED',
     revoked_reason = $1::text,
     revoked_by_admin_id = $2::bigint,
-    revoked_at = $3::timestamptz,
-    updated_at = $3::timestamptz
-WHERE id = ANY($4::uuid[]) AND status = 'ENFORCED'
-RETURNING id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at
+    revoked_by_system_cause = $3::text,
+    revoked_at = $4::timestamptz,
+    updated_at = $4::timestamptz,
+    revoked_cascade_from_measure_id = $5::uuid
+WHERE id = ANY($6::uuid[]) AND status = 'ENFORCED'
+RETURNING id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
 `
 
 type RevokeViolationsParams struct {
-	Reason  string
-	AdminID int64
-	Now     time.Time
-	Ids     []uuid.UUID
+	Reason               string
+	AdminID              *int64
+	SystemCause          *string
+	Now                  time.Time
+	CascadeFromMeasureID *uuid.UUID
+	Ids                  []uuid.UUID
 }
 
-// 撤銷一批認定（連同它們的措施撤銷時）；已撤銷的不動。
 func (q *Queries) RevokeViolations(ctx context.Context, arg RevokeViolationsParams) ([]SellerViolation, error) {
 	rows, err := q.db.Query(ctx, revokeViolations,
 		arg.Reason,
 		arg.AdminID,
+		arg.SystemCause,
 		arg.Now,
+		arg.CascadeFromMeasureID,
 		arg.Ids,
 	)
 	if err != nil {
@@ -2429,7 +3076,9 @@ func (q *Queries) RevokeViolations(ctx context.Context, arg RevokeViolationsPara
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 		); err != nil {
 			return nil, err
 		}
@@ -2447,7 +3096,7 @@ SET review_by = $1::timestamptz,
     updated_at = $2,
     version = version + 1
 WHERE id = $3 AND version = $4 AND status = 'ENFORCED' AND basis = 'RISK'
-RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
+RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 `
 
 type SetMeasureReviewParams struct {
@@ -2457,7 +3106,6 @@ type SetMeasureReviewParams struct {
 	ExpectedVersion int64
 }
 
-// 重排複審期限（RISK）：後台版本加一，賣家的版本（current_revision）與目前值不變。
 func (q *Queries) SetMeasureReview(ctx context.Context, arg SetMeasureReviewParams) (SellerMeasure, error) {
 	row := q.db.QueryRow(ctx, setMeasureReview,
 		arg.ReviewBy,
@@ -2479,7 +3127,8 @@ func (q *Queries) SetMeasureReview(ctx context.Context, arg SetMeasureReviewPara
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.TerminationGround,
-		&i.SourceMeasureID,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
 		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
@@ -2487,11 +3136,16 @@ func (q *Queries) SetMeasureReview(ctx context.Context, arg SetMeasureReviewPara
 		&i.RequestID,
 		&i.RequestHash,
 		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RevokedReason,
 		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
 		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
 		&i.SourceAuthorityOrderID,
 	)
 	return i, err
@@ -2502,7 +3156,7 @@ UPDATE seller.measures
 SET updated_at = $1,
     version = version + 1
 WHERE id = $2 AND version = $3 AND status = 'ENFORCED'
-RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, source_measure_id, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at, source_authority_order_id
+RETURNING id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, source_case_id, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id
 `
 
 type TouchMeasureParams struct {
@@ -2511,7 +3165,6 @@ type TouchMeasureParams struct {
 	ExpectedVersion int64
 }
 
-// 不改賣家看得到的版本、但後台看到的狀態改變時（請求提出或駁回）：後台版本加一。版本不符或已撤銷時 0 列。
 func (q *Queries) TouchMeasure(ctx context.Context, arg TouchMeasureParams) (SellerMeasure, error) {
 	row := q.db.QueryRow(ctx, touchMeasure, arg.Now, arg.ID, arg.ExpectedVersion)
 	var i SellerMeasure
@@ -2528,7 +3181,8 @@ func (q *Queries) TouchMeasure(ctx context.Context, arg TouchMeasureParams) (Sel
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.TerminationGround,
-		&i.SourceMeasureID,
+		&i.DerivedFromMeasureID,
+		&i.Derivation,
 		&i.SourceCaseID,
 		&i.Status,
 		&i.Version,
@@ -2536,18 +3190,23 @@ func (q *Queries) TouchMeasure(ctx context.Context, arg TouchMeasureParams) (Sel
 		&i.RequestID,
 		&i.RequestHash,
 		&i.CreatedByAdminID,
+		&i.SystemCause,
+		&i.AutomatedDetection,
+		&i.AutomatedDecision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.RevokedReason,
 		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
 		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
 		&i.SourceAuthorityOrderID,
 	)
 	return i, err
 }
 
 const violationByID = `-- name: ViolationByID :one
-SELECT id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at
+SELECT id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
 FROM seller.violations
 WHERE id = $1
 `
@@ -2569,13 +3228,15 @@ func (q *Queries) ViolationByID(ctx context.Context, id uuid.UUID) (SellerViolat
 		&i.UpdatedAt,
 		&i.RevokedReason,
 		&i.RevokedByAdminID,
+		&i.RevokedBySystemCause,
 		&i.RevokedAt,
+		&i.RevokedCascadeFromMeasureID,
 	)
 	return i, err
 }
 
 const violationsByIDs = `-- name: ViolationsByIDs :many
-SELECT id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_at
+SELECT id, store_id, account_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
 FROM seller.violations
 WHERE id = ANY($1::uuid[])
 ORDER BY id
@@ -2604,7 +3265,9 @@ func (q *Queries) ViolationsByIDs(ctx context.Context, ids []uuid.UUID) ([]Selle
 			&i.UpdatedAt,
 			&i.RevokedReason,
 			&i.RevokedByAdminID,
+			&i.RevokedBySystemCause,
 			&i.RevokedAt,
+			&i.RevokedCascadeFromMeasureID,
 		); err != nil {
 			return nil, err
 		}

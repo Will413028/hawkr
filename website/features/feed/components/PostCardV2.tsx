@@ -6,7 +6,6 @@ import AuthGateWaitModal from "@/components/shared/AuthGateWaitModal";
 import Avatar from "@/components/shared/Avatar";
 import Button from "@/components/ui/Button";
 import type { PostListItem } from "@/lib/api/openapi-types";
-import { FALLBACK_POST_IMAGE } from "@/lib/api/posts";
 import { useAuthGate } from "@/lib/auth/useAuthGate";
 import { usePostInteractions } from "@/lib/hooks/useSocial";
 import {
@@ -14,7 +13,8 @@ import {
 	postCardPresetForMedia,
 	resolveCdnUrl,
 } from "@/lib/media/cdn";
-import { normalizePostTag } from "@/lib/post-tags/repo";
+import { FALLBACK_POST_IMAGE } from "@/lib/posts/repo";
+import { normalizePostTag } from "@/lib/posts/tags";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 import HashtagText from "./HashtagText";
 
@@ -29,17 +29,15 @@ function firstHashtag(content: string | null | undefined): string | null {
 
 interface PostCardProps {
 	post: PostListItem;
-	/**
-	 * Page-level lists reserve eager loading for a small visible row;
-	 * lower and appended cards keep native lazy loading.
-	 */
+
 	imageLoading?: "eager" | "lazy";
-	/** Reserve preload/high priority for the single card expected to be LCP. */
+
 	imagePriority?: boolean;
-	/** `mediaRect` is the on-screen box of the card's thumbnail at click time,
-	 *  used to seed the open zoom animation (FeedHeroZoom). */
+
 	onOpen?: (post: PostListItem, mediaRect?: DOMRect) => void;
 	onLike?: (post: PostListItem, next: boolean) => void;
+
+	readOnly?: boolean;
 }
 
 const HeartIcon = ({ filled }: { filled?: boolean }) => (
@@ -70,6 +68,7 @@ const PostCardV2 = React.memo(function PostCardV2({
 	imagePriority = false,
 	onOpen,
 	onLike,
+	readOnly = false,
 }: PostCardProps) {
 	const mediaRef = React.useRef<HTMLDivElement>(null);
 	const {
@@ -92,11 +91,6 @@ const PostCardV2 = React.memo(function PostCardV2({
 	);
 	const openLoginRequired = useLoginRequiredOverlay(loginPayload);
 	const { authGate, authWaiting } = useAuthGate(openLoginRequired);
-	// Stale wire data is common here: the DB keeps post image URLs whose OSS
-	// files have since been purged, so the CDN 404s. Swap to the placeholder
-	// via STATE (a new src through next/image), not by mutating img.src —
-	// the optimizer's srcset outranks src, so a direct mutation leaves the
-	// browser stuck on the dead srcset entries and the card stays broken.
 	const [imageFailed, setImageFailed] = React.useState(false);
 	const fallbackImage = buildImageUrl(FALLBACK_POST_IMAGE, "card");
 	const imageSrc =
@@ -106,9 +100,6 @@ const PostCardV2 = React.memo(function PostCardV2({
 
 	const toggleLike = (e: React.MouseEvent) => {
 		e.stopPropagation();
-		// Liking writes to the buyer's account, so gate it behind login —
-		// guests get the login prompt instead of an optimistic like that
-		// would silently fail server-side.
 		authGate(() => {
 			const next = !liked;
 			onLike?.(post, next);
@@ -150,8 +141,6 @@ const PostCardV2 = React.memo(function PostCardV2({
 						loading={imagePriority ? undefined : imageLoading}
 						fetchPriority={imagePriority ? undefined : "low"}
 						sizes="(max-width: 768px) 50vw, 320px"
-						// Once we're already showing the placeholder, let AppImage's
-						// built-in "圖片無法顯示" fallback take over on a second failure.
 						onError={
 							imageSrc === fallbackImage
 								? undefined
@@ -173,25 +162,35 @@ const PostCardV2 = React.memo(function PostCardV2({
 						}
 						return <span className="hkui-feed-card__badge">動態</span>;
 					})()}
-					<Button
-						type="button"
-						variant="light"
-						color="default"
-						size="sm"
-						isIconOnly
-						className={`hkui-feed-card__like h-auto w-auto${liked ? " is-liked" : ""}`}
-						onClick={toggleLike}
-						/* Optimistic-only, same as the detail viewer — see the note there. */
-						aria-pressed={liked}
-						disabled={authWaiting}
-						aria-busy={likeBusy || authWaiting || undefined}
-						aria-label={liked ? "取消按讚" : "按讚"}
-					>
-						<span className="inline-flex items-center gap-px">
-							<HeartIcon filled={liked} />
-							{likeCount > 0 && <span>{formatCount(likeCount)}</span>}
+					{readOnly ? (
+						<span
+							className={`hkui-feed-card__like h-auto w-auto${liked ? " is-liked" : ""}`}
+						>
+							<span className="inline-flex items-center gap-px">
+								<HeartIcon filled={liked} />
+								{likeCount > 0 && <span>{formatCount(likeCount)}</span>}
+							</span>
 						</span>
-					</Button>
+					) : (
+						<Button
+							type="button"
+							variant="light"
+							color="default"
+							size="sm"
+							isIconOnly
+							className={`hkui-feed-card__like h-auto w-auto${liked ? " is-liked" : ""}`}
+							onClick={toggleLike}
+							aria-pressed={liked}
+							disabled={authWaiting}
+							aria-busy={likeBusy || authWaiting || undefined}
+							aria-label={liked ? "取消按讚" : "按讚"}
+						>
+							<span className="inline-flex items-center gap-px">
+								<HeartIcon filled={liked} />
+								{likeCount > 0 && <span>{formatCount(likeCount)}</span>}
+							</span>
+						</Button>
+					)}
 				</div>
 
 				<div className="hkui-feed-card__body">
@@ -220,7 +219,7 @@ const PostCardV2 = React.memo(function PostCardV2({
 					</div>
 				</div>
 			</div>
-			<AuthGateWaitModal open={authWaiting} />
+			{readOnly ? null : <AuthGateWaitModal open={authWaiting} />}
 		</>
 	);
 });

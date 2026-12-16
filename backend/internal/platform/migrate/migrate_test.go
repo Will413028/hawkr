@@ -1,13 +1,15 @@
 package migrate
 
 import (
+	"io/fs"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
 )
 
-// testModule 建一個以 files 為內容的模組，並替它算好正確的 atlas.sum。
 func testModule(name string, files map[string]string) Module {
 	fsys := fstest.MapFS{}
 	var list []file
@@ -29,7 +31,6 @@ func sortFiles(fs []file) {
 	}
 }
 
-// testdata/atlas-generated 是 content-service 由 Atlas 產生的 migration 目錄原樣複製過來的。
 func TestSumMatchesWhatAtlasGenerates(t *testing.T) {
 	files, err := load(Module{Name: "content", Dir: os.DirFS("testdata/atlas-generated")})
 	if err != nil {
@@ -82,5 +83,44 @@ func TestDirectiveOnlyReadsTheFileHeader(t *testing.T) {
 		if got := directive([]byte(body)); got != want {
 			t.Errorf("directive(%q) = %q，預期 %q", body, got, want)
 		}
+	}
+}
+
+func TestExtensionsSQLInstallsEveryPlatformExtension(t *testing.T) {
+	want := ""
+	for _, e := range Extensions() {
+		want += "CREATE EXTENSION IF NOT EXISTS " + e + " WITH SCHEMA public;\n"
+	}
+	if got := ExtensionsSQL(); got != want || !strings.Contains(got, "pg_trgm") {
+		t.Fatalf("ExtensionsSQL = %q，預期 %q（含 pg_trgm，catalog 商品搜尋 D15）", got, want)
+	}
+}
+
+var createExtension = regexp.MustCompile(`(?im)^\s*CREATE\s+EXTENSION\b`)
+
+func TestModulesDoNotCreateExtensions(t *testing.T) {
+	roots := []string{"../../modules", "../../platform"}
+	checked := 0
+	for _, root := range roots {
+		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".sql") || !strings.Contains(filepath.ToSlash(p), "/db/") {
+				return err
+			}
+			body, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			checked++
+			if createExtension.Match(body) {
+				t.Errorf("%s 含 CREATE EXTENSION：extension 只在 internal/platform/migrate 的 extensions 宣告", p)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if checked == 0 {
+		t.Fatal("沒有找到任何模組的 SQL，守門沒有意義")
 	}
 }

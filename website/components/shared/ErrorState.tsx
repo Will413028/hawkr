@@ -14,23 +14,13 @@ interface ErrorStateProps {
 	reset: () => void;
 	title?: string;
 	description?: React.ReactNode;
-	/** Secondary escape hatch — defaults to the home page. */
+
 	homeHref?: string;
 	homeLabel?: string;
-	/**
-	 * 已知/預期的失敗態（如首頁 gateway-down 空態）傳 false 關閉 Sentry 上報
-	 * ——transport 對該類 5xx 已經報過，boundary 再報一次只會分裂 grouping。
-	 */
+
 	reportToSentry?: boolean;
 }
 
-/**
- * Shared visual for segment error boundaries (app/[locale]/error.tsx and the
- * commerce-specific one). A warning icon in the porthole, retry + escape actions, and the digest for support reports.
- *
- * The chrome (disc / eyebrow / heading / pill row) lives in
- * `StatusPageLayout`, shared with `NotFoundView`.
- */
 export default function ErrorState({
 	error,
 	reset,
@@ -47,11 +37,6 @@ export default function ErrorState({
 	reportToSentry = true,
 }: ErrorStateProps) {
 	React.useEffect(() => {
-		// Surface the real error for debugging/monitoring; the buyer-facing
-		// copy stays generic. React errors caught by a boundary never reach
-		// window.onerror, so without the explicit capture the client side of
-		// this page is invisible in Sentry（近 14 天 0 筆 client render error
-		// 不是沒發生，是沒上報）.
 		console.error(error);
 		if (reportToSentry) Sentry.captureException(error);
 	}, [error, reportToSentry]);

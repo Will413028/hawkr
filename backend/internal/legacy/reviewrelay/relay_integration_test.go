@@ -1,0 +1,56 @@
+//go:build integration
+
+package reviewrelay
+
+import (
+	"context"
+	"testing"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+)
+
+var pg *testdb.Server
+
+func TestMain(m *testing.M) { testdb.Main(m, &pg) }
+
+func TestRelayRetryEnqueuesOnePublishJobPerEvent(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := pg.NewDB(t, testdb.Jobs())
+	queue, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, reviews := newFixture()
+	w.Jobs = queue
+
+	createdArgs := ReviewCreatedArgs{eventFields: eventFields{EventID: "event-created", Occurred: occurredAt}, ReviewID: reviewID.String()}
+	for range 2 {
+		if err := w.reviewCreated(ctx, createdArgs); err != nil {
+			t.Fatal(err)
+		}
+		reviews.store[91] = review.StoreStats{Count: 121, Average: 4.5}
+	}
+
+	rows, err := d.Pool().Query(ctx, `SELECT args->>'event_id', args->>'routing_key' FROM river.river_job WHERE kind = 'legacy.rabbitmq_publish' ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got [][2]string
+	for rows.Next() {
+		var id, key string
+		if err := rows.Scan(&id, &key); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, [2]string{id, key})
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != [2]string{"event-created", "review.created"} {
+		t.Fatalf("publish jobs = %v，預期 1 個 event-created", got)
+	}
+}

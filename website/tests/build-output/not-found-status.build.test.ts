@@ -6,13 +6,6 @@ import test, { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import { hermeticEnv } from "../helpers/hermetic-env";
 
-/**
- * The HTTP status of an unknown id, from `next start` on the build in `.next` (`pnpm run test:build-output`,
- * run after the build). With the session read in a hole instead of a root `<Suspense>`, `notFound()` must
- * still run before the first byte is streamed, or the 404 body would ship with a 200.
- *
- * The upstream is a loopback fake: unknown products and sellers answer 404, everything else an empty list.
- */
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 let upstream: http.Server;

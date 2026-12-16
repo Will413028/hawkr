@@ -14,16 +14,6 @@ import Link from "@/components/shared/Link";
 import SiteBackgroundToggle from "@/components/shared/SiteBackgroundToggle";
 import TextScaleToggle from "@/components/shared/TextScaleToggle";
 
-/**
- * Footer for the seller workspace (/seller-center/*). Deliberately distinct
- * from the buyer Footer: SellerWorkspaceLock confines sellers to the
- * workspace, so this only links to seller-center destinations plus the
- * universal legal/help pages (allowlisted in SellerWorkspaceLock). No buyer
- * storefront links — those would just bounce back to the dashboard.
- *
- * Shared chrome (classes + footer bottom) lives in footerChrome.ts /
- * FooterBottom.tsx so the two footers cannot drift apart again.
- */
 const workspaceLinks = [
 	{ label: "賣家總覽", href: "/seller-center/dashboard" },
 	{ label: "商品管理", href: "/seller-center/products" },
@@ -48,7 +38,6 @@ export default function SellerFooter() {
 			<div
 				className={`${FOOTER_SHELL} flex justify-between gap-x-20 gap-y-8 max-[960px]:flex-col max-[960px]:gap-y-8`}
 			>
-				{/* Brand column */}
 				<div className="max-[960px]:min-w-0 max-w-[320px] max-[960px]:max-w-none">
 					<BrandLogo tone="light" className={FOOTER_BRAND_LOGO} />
 					<p className={FOOTER_BRAND_TAGLINE}>賣家中心 · 經營你的線上商店。</p>
@@ -59,14 +48,11 @@ export default function SellerFooter() {
 						supports@example.com
 					</a>
 					<SiteBackgroundToggle />
-					{/* mt-2 keeps the 8px minimum between adjacent touch targets —
-					    `.site-background-control` above it declares the same gap. */}
+
 					<TextScaleToggle className="mt-2" />
 				</div>
 
-				{/* Link columns grouped together on the right */}
 				<div className="flex gap-20 max-[960px]:gap-12 max-[560px]:grid max-[560px]:grid-cols-2 max-[560px]:gap-x-3 max-[560px]:gap-y-[18px]">
-					{/* Workspace column */}
 					<div className="max-[960px]:min-w-0">
 						<h2 className={FOOTER_HEADING}>
 							<span className={FOOTER_HEADING_DOT} />
@@ -83,7 +69,6 @@ export default function SellerFooter() {
 						</ul>
 					</div>
 
-					{/* Support column */}
 					<div className="max-[960px]:min-w-0">
 						<h2 className={FOOTER_HEADING}>
 							<span className={FOOTER_HEADING_DOT} />

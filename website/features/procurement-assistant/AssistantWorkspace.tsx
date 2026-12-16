@@ -3,8 +3,8 @@
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { Drawer } from "@/components/shared/Drawer";
-import { Button, Chip } from "@/components/ui";
-import type { ProcurementCandidate } from "@/lib/api/openapi-types";
+import { Button } from "@/components/ui";
+import type { ProcurementCandidate } from "@/features/procurement-assistant/types";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
 import { useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
 import Link from "@/lib/intl/native-link";
@@ -16,7 +16,6 @@ import AgentTaskPanel from "./AgentTaskPanel";
 import { activityLabel, lastRunningActivity } from "./activity";
 import { deriveMotionState } from "./agent-motion";
 import { validateFreeTextAnswer } from "./answer-validation";
-import { LANE_LABEL } from "./CandidateBrowser";
 import CandidateCanvas from "./CandidateCanvas";
 import { AGENT_CAPABILITIES_OFF, type AgentCapabilities } from "./capabilities";
 import { ENTRY_COMPOSER_PLACEHOLDER } from "./entry-content";
@@ -81,16 +80,6 @@ function LoadingShell() {
 function CandidateDetail({ candidate }: { candidate: ProcurementCandidate }) {
 	return (
 		<div className="assistant-candidate-detail">
-			<div className="assistant-candidate-detail__status">
-				<Chip
-					variant="flat"
-					color={candidate.lane === "PLATFORM" ? "primary" : "warning"}
-					size="sm"
-				>
-					{LANE_LABEL[candidate.lane]}
-				</Chip>
-				<span>比對分數 {candidate.score}</span>
-			</div>
 			<section>
 				<h3>已確認</h3>
 				{candidate.matchedFacts.length > 0 ? (
@@ -113,7 +102,7 @@ function CandidateDetail({ candidate }: { candidate: ProcurementCandidate }) {
 						{candidate.unverifiableFacts.map((fact) => (
 							<li key={fact.key} data-status="pending">
 								<AppIcon name="clock" size={17} aria-hidden="true" />
-								<span>{fact.reason}</span>
+								<span>{fact.description}</span>
 							</li>
 						))}
 					</ul>
@@ -167,8 +156,6 @@ export default function AssistantWorkspace({
 	const [panelOpen, setPanelOpen] = React.useState(false);
 	const [resultInteractionLocked, setResultInteractionLocked] =
 		React.useState(false);
-	// ⛔ 掛載與可見性共用這一個值。原本掛載條件自己寫了一份（有吃 publication）、
-	// hasResults 又寫了一份（沒吃），於是重整後面板掛得起來卻永遠是 hidden。
 	const hasResults = hasProcurementResults(session);
 	const needsRequirementRefresh =
 		session.stage === "candidates" && !session.candidateSet;
@@ -369,8 +356,7 @@ export default function AssistantWorkspace({
 	};
 
 	const candidateTotal = session.candidateSet
-		? session.candidateSet.candidates.platform.length +
-			session.candidateSet.candidates.external.length
+		? session.candidateSet.candidates.length
 		: 0;
 
 	const questionNeedsUnitPick = questionHasUnitOptions(session.question);
@@ -478,9 +464,6 @@ export default function AssistantWorkspace({
 			value={draft}
 			onValueChange={handleDraftChange}
 			inputRef={composerInputRef}
-			// 停止鈕的三個 prop 都由 session 供給：run 身分與 CAS token 只有伺服器
-			// 的 runtime snapshot 給得出來，composer 自己打 API 會讓同一個畫面
-			// 出現第二套執行狀態。activeRun 為 null 時按鈕維持不可用。
 			canStop={Boolean(session.activeRun)}
 			stopState={session.cancelState}
 			onStop={() => void session.cancelActiveRun()}
@@ -551,7 +534,7 @@ export default function AssistantWorkspace({
 				>
 					<AppIcon name="arrow-left" size={20} aria-hidden="true" />
 				</Link>
-				{}
+
 				<div className="thread-page__head-meta">
 					<h1>Hawkr Agent</h1>
 					<span className="thread-page__head-status" data-state="assistant">
@@ -587,13 +570,6 @@ export default function AssistantWorkspace({
 				}}
 			>
 				<ul className="thread-page__list">
-					{}
-					{process.env.NODE_ENV !== "production" && session.streamFallback ? (
-						<li className="thread-page__notice" role="status">
-							思考步驟未即時顯示：{session.streamFallback}（僅開發環境提示）
-						</li>
-					) : null}
-
 					<ProcurementClarifyChat
 						turns={session.turns}
 						restoredSummary={session.restoredSummary}
@@ -614,12 +590,6 @@ export default function AssistantWorkspace({
 							/>
 						}
 						question={canClarify ? session.question : null}
-						cropDisambiguation={session.cropDisambiguation}
-						onChooseCropDisambiguation={
-							session.pendingInterrupt
-								? (option) => void session.resume({ optionId: option.optionId })
-								: undefined
-						}
 						onPickOption={(option) => void session.submitAnswer(option)}
 						onSubmitFreeText={({ slotKey, freeText }) =>
 							void session.submitAnswer({ slotKey, freeText })
@@ -652,7 +622,6 @@ export default function AssistantWorkspace({
 						</li>
 					) : null}
 
-					{}
 					{session.stage === "ready" &&
 					!session.question &&
 					!isProcessing &&
@@ -670,7 +639,7 @@ export default function AssistantWorkspace({
 							<p>
 								找到 {candidateTotal} 筆可能符合的候選資料，已整理在工作台。
 							</p>
-							{}
+
 							{!resultsVisible ? (
 								<Button
 									variant="bordered"
@@ -689,14 +658,13 @@ export default function AssistantWorkspace({
 						</li>
 					) : null}
 
-					{}
 					{session.error ? (
 						<li
 							className="thread-page__bubble thread-page__bubble--card hawkr-agent-phase1__artifact-bubble assistant-invalidated"
 							role="alert"
 						>
 							<AppIcon name="warning" size={20} aria-hidden="true" />
-							{}
+
 							<div>
 								<strong>{session.error.code}</strong>
 								<p>{session.error.detail}</p>
@@ -739,7 +707,7 @@ export default function AssistantWorkspace({
 			data-panel={resultsVisible ? "open" : "closed"}
 		>
 			{thread}
-			{}
+
 			<div
 				className="sr-only"
 				role="status"
@@ -770,7 +738,6 @@ export default function AssistantWorkspace({
 						onInteractionLockChange={setResultInteractionLocked}
 						headingRef={candidateHeadingRef}
 						onPreviewRfqPrice={session.previewRfqPrice}
-						onConfirmRfqSnapshot={session.confirmRfqSnapshot}
 						onPreviewRfqPublication={session.previewRfqPublication}
 						onExecuteRfqPublication={session.executeRfqPublication}
 						onRefreshSnapshot={session.refreshCurrentSnapshot}

@@ -1,0 +1,214 @@
+package rfq
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfqhash"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/search"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+)
+
+type PreviewPublicationInput struct {
+	BuyerID                                        int64
+	RequestID, ClientRequestID, ExpectedRevisionID uuid.UUID
+	LowerBoundAmount, UpperBoundAmount             int64
+	BuyerNote                                      string
+	CandidateSetID                                 uuid.UUID
+	SelectedCandidateIDs                           []uuid.UUID
+	ResponseDeadline                               *time.Time
+}
+
+func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationInput) (model.PublicationPreview, error) {
+	note, err := checkInput(in)
+	if err != nil {
+		return model.PublicationPreview{}, err
+	}
+	var out model.PublicationPreview
+	err = s.DB.InTx(ctx, func(ctx context.Context) error {
+		q := store.New(s.DB.Conn(ctx))
+		var err error
+		if out, err = replayApproval(ctx, q, in, note); err != nil || out.ApprovalID != (uuid.UUID{}) {
+			return err
+		}
+		now := s.Now()
+		if in.ResponseDeadline != nil && DeadlinePassed(*in.ResponseDeadline, now) {
+			return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回價期限不得早於今天")
+		}
+		req, rev, err := lockRequest(ctx, q, in.BuyerID, in.RequestID, in.ExpectedRevisionID)
+		if err != nil {
+			return err
+		}
+		if _, err := quote(rev, in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
+			return err
+		}
+		set, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: in.CandidateSetID, RequestID: in.RequestID, BuyerID: in.BuyerID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.NotFound("找不到這個候選集")
+		}
+		if err != nil {
+			return fmt.Errorf("rfq：讀取候選集：%w", err)
+		}
+		effective, err := search.IsEffective(ctx, q, req, in.BuyerID, set.ID)
+		if err != nil {
+			return err
+		}
+		if !effective {
+			return versionConflict(msgCandidateSetStalePreview, TargetCandidateSet)
+		}
+		stores, err := resolveStores(ctx, q, in)
+		if err != nil {
+			return err
+		}
+		if err := s.checkStores(ctx, in.BuyerID, stores); err != nil {
+			return err
+		}
+		a := store.InsertApprovalParams{
+			ID: uuid.NewV7(), BuyerID: &in.BuyerID, RequestID: in.RequestID, RequestRevisionID: rev.ID,
+			RangeLowerAmount: in.LowerBoundAmount, RangeUpperAmount: in.UpperBoundAmount, BuyerNote: note, CandidateSetID: in.CandidateSetID,
+			SchemaVersion: rfqhash.SchemaV1, ClientRequestID: in.ClientRequestID, Now: now, ExpiresAt: now.Add(ApprovalTTL),
+		}
+		if in.ResponseDeadline != nil {
+			d := dateOnly(*in.ResponseDeadline)
+			a.ResponseDeadline = &d
+		}
+		n, err := q.InsertApproval(ctx, a)
+		if err != nil {
+			return fmt.Errorf("rfq：寫入發布核准：%w", err)
+		}
+		if n == 0 {
+			if out, err = replayApproval(ctx, q, in, note); err != nil || out.ApprovalID != (uuid.UUID{}) {
+				return err
+			}
+			return fmt.Errorf("rfq：發布核准的冪等鍵衝突卻讀不到列")
+		}
+		for i, id := range stores {
+			if err := q.InsertApprovalRecipient(ctx, store.InsertApprovalRecipientParams{ApprovalID: a.ID, Position: int32(i), StoreID: id}); err != nil { //nolint:gosec // 位置不超過候選數
+				return fmt.Errorf("rfq：寫入核准的受眾：%w", err)
+			}
+		}
+		row, err := q.GetApproval(ctx, store.GetApprovalParams{ID: a.ID, RequestID: in.RequestID, BuyerID: &in.BuyerID})
+		if err != nil {
+			return fmt.Errorf("rfq：讀回發布核准：%w", err)
+		}
+		out, err = previewOfApproval(ctx, q, in.BuyerID, row)
+		return err
+	})
+	return out, err
+}
+
+func checkInput(in PreviewPublicationInput) (string, error) {
+	if err := checkRange(in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
+		return "", err
+	}
+	note := trimtext.Trim(in.BuyerNote)
+	if utf8.RuneCountInString(note) > MaxBuyerNoteRunes {
+		return "", apperr.InvalidInputOn([]string{"BuyerNote"}, "補充說明最多 %d 個字", MaxBuyerNoteRunes)
+	}
+	return note, checkAudienceShape(in)
+}
+
+func DeadlinePassed(deadline, now time.Time) bool { return dateOnly(deadline).Before(twtime.Day(now)) }
+
+func checkAudienceShape(in PreviewPublicationInput) error {
+	if in.ResponseDeadline != nil && in.ResponseDeadline.IsZero() {
+		return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回價期限不是合法的日期")
+	}
+	if in.CandidateSetID == (uuid.UUID{}) {
+		return apperr.InvalidInputOn([]string{"CandidateSetID"}, "要帶候選集")
+	}
+	if len(in.SelectedCandidateIDs) == 0 {
+		return apperr.InvalidInputOn([]string{"SelectedCandidateIDs"}, "至少要選一個候選")
+	}
+	seen := make(map[uuid.UUID]bool, len(in.SelectedCandidateIDs))
+	for i, id := range in.SelectedCandidateIDs {
+		if seen[id] {
+			return apperr.InvalidInputOn([]string{apperr.IndexedField("SelectedCandidateIDs", i)}, "候選重複")
+		}
+		seen[id] = true
+	}
+	return nil
+}
+
+func resolveStores(ctx context.Context, q *store.Queries, in PreviewPublicationInput) ([]int64, error) {
+	candidates, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: in.CandidateSetID, BuyerID: in.BuyerID})
+	if err != nil {
+		return nil, fmt.Errorf("rfq：讀取候選：%w", err)
+	}
+	byID := make(map[uuid.UUID]int64, len(candidates))
+	for _, c := range candidates {
+		byID[c.ID] = c.StoreID
+	}
+	out := make([]int64, 0, len(in.SelectedCandidateIDs))
+	for i, id := range in.SelectedCandidateIDs {
+		storeID, ok := byID[id]
+		if !ok {
+			return nil, apperr.InvalidInputOn([]string{apperr.IndexedField("SelectedCandidateIDs", i)}, "這個候選不在候選集裡")
+		}
+		out = append(out, storeID)
+	}
+	return out, nil
+}
+
+func replayApproval(ctx context.Context, q *store.Queries, in PreviewPublicationInput, note string) (model.PublicationPreview, error) {
+	a, err := q.GetApprovalByClientRequest(ctx, store.GetApprovalByClientRequestParams{BuyerID: &in.BuyerID, ClientRequestID: in.ClientRequestID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.PublicationPreview{}, nil
+	}
+	if err != nil {
+		return model.PublicationPreview{}, fmt.Errorf("rfq：讀取發布核准的冪等鍵：%w", err)
+	}
+	if a.RequestID != in.RequestID || a.RequestRevisionID != in.ExpectedRevisionID || a.RangeLowerAmount != in.LowerBoundAmount || a.RangeUpperAmount != in.UpperBoundAmount ||
+		a.BuyerNote != note || !sameDate(a.ResponseDeadline, in.ResponseDeadline) || a.CandidateSetID != in.CandidateSetID {
+		return model.PublicationPreview{}, idempotencyMismatch()
+	}
+	c, err := compile(ctx, q, in.BuyerID, a)
+	if err != nil {
+		return model.PublicationPreview{}, err
+	}
+	stores, err := resolveStores(ctx, q, in)
+	var bad *apperr.Error
+	if errors.As(err, &bad) {
+		return model.PublicationPreview{}, idempotencyMismatch()
+	}
+	if err != nil {
+		return model.PublicationPreview{}, err
+	}
+	if !slices.Equal(stores, c.storeIDs) {
+		return model.PublicationPreview{}, idempotencyMismatch()
+	}
+	return approvalPreviewOf(a, c), nil
+}
+
+func sameDate(stored, in *time.Time) bool {
+	if stored == nil || in == nil {
+		return stored == nil && in == nil
+	}
+	return dateOnly(*stored).Equal(dateOnly(*in))
+}
+
+func previewOfApproval(ctx context.Context, q *store.Queries, buyerID int64, a store.ProcurementRfqPublicationApproval) (model.PublicationPreview, error) {
+	c, err := compile(ctx, q, buyerID, a)
+	if err != nil {
+		return model.PublicationPreview{}, err
+	}
+	return approvalPreviewOf(a, c), nil
+}
+
+func approvalPreviewOf(a store.ProcurementRfqPublicationApproval, c compiled) model.PublicationPreview {
+	return model.PublicationPreview{
+		ApprovalID: a.ID, ApprovalVersion: a.Version, AudienceHash: c.audienceHash, SellerFacingHash: c.sellerHash, Payload: c.payload,
+		ExpiresAt: a.ExpiresAt, RecipientCount: int32(len(c.storeIDs)), //nolint:gosec // 受眾數不超過候選數
+	}
+}

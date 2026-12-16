@@ -11,16 +11,14 @@ import (
 	"google.golang.org/grpc"
 )
 
-// SellerClient is the gRPC client for seller service
 type SellerClient struct {
 	conn   *grpc.ClientConn
-	client pb.SellerServiceClient // Reusing SellerServiceClient as proto is shared
+	client pb.SellerServiceClient
 }
 
-// NewSellerClient creates a new seller gRPC client
 func NewSellerClient() (*SellerClient, error) {
-	host := getEnvOrDefault("SELLER_SERVICE_HOST", "127.0.0.1")
-	port := getEnvOrDefault("SELLER_SERVICE_GRPC_PORT", "9941")
+	host := getEnvOrDefault("LEGACY_SELLER_GRPC_HOST", "127.0.0.1")
+	port := getEnvOrDefault("LEGACY_SELLER_GRPC_PORT", "9941")
 	target := fmt.Sprintf("%s:%s", host, port)
 
 	conn, err := grpcclient.Dial(target, DefaultDialOpts()...)
@@ -36,7 +34,6 @@ func NewSellerClient() (*SellerClient, error) {
 	}, nil
 }
 
-// Close closes the gRPC connection
 func (c *SellerClient) Close() error {
 	if c.conn != nil {
 		return c.conn.Close()
@@ -44,7 +41,6 @@ func (c *SellerClient) Close() error {
 	return nil
 }
 
-// GetSellerByAccountID gets seller info by account ID.
 func (c *SellerClient) GetSellerByAccountID(ctx context.Context, accountID int64) (*pb.SellerResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -64,21 +60,12 @@ func (c *SellerClient) CurrentStoreID(ctx context.Context, accountID int64) (int
 	return resp.StoreId, nil
 }
 
-// GetSellerByStoreID resolves a store by its PK surrogate（② public namespace）。
 func (c *SellerClient) GetSellerByStoreID(ctx context.Context, storeID int64) (*pb.SellerResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	return c.client.GetSeller(ctx, &pb.GetSellerRequest{StoreId: storeID})
 }
 
-// GetSellerStatsByStoreID：② public /sellers/:id/stats|rating PK 變體。
-func (c *SellerClient) GetSellerStatsByStoreID(ctx context.Context, storeID int64) (*pb.SellerStatsResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	return c.client.GetSellerStats(ctx, &pb.GetSellerStatsRequest{StoreId: storeID})
-}
-
-// GetSellerBatch gets seller info for multiple store IDs.
 func (c *SellerClient) GetSellerBatch(ctx context.Context, storeIDs []int64) (*pb.SellerBatchResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -88,51 +75,8 @@ func (c *SellerClient) GetSellerBatch(ctx context.Context, storeIDs []int64) (*p
 	})
 }
 
-// BatchGetSellerMeta 讀店家此刻的可曝光與曾公開過的旗標（公開評價的父資源檢查、買家聊天對象檢查）。
 func (c *SellerClient) BatchGetSellerMeta(ctx context.Context, storeIDs []int64) (*pb.BatchGetSellerMetaResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	return c.client.BatchGetSellerMeta(ctx, &pb.BatchGetSellerMetaRequest{StoreIds: storeIDs})
-}
-
-// ==================== Delete ====================
-
-// ==================== Store Visitors ====================
-
-// RecordStoreVisit records a buyer visiting a seller's store page (fire-and-forget 呼叫，錯誤可忽略)
-func (c *SellerClient) RecordStoreVisit(ctx context.Context, storeID, visitorBuyerID int64) error {
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-
-	_, err := c.client.RecordStoreVisit(ctx, &pb.RecordStoreVisitRequest{
-		StoreId:        storeID,
-		VisitorBuyerId: visitorBuyerID,
-	})
-	return err
-}
-
-// ==================== Recommended Sellers ====================
-
-// GetRecommendedSellers gets recommended sellers from seller service
-func (c *SellerClient) GetRecommendedSellers(ctx context.Context, limit int32) (*pb.GetRecommendedSellersResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-
-	return c.client.GetRecommendedSellers(ctx, &pb.GetRecommendedSellersRequest{
-		Limit: limit,
-	})
-}
-
-// SuggestAddress 地址模糊搜尋（proxy 至 seller 模組的 geocode ACL）。
-func (c *SellerClient) SuggestAddress(ctx context.Context, county, district, query string) (*pb.SuggestAddressResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	return c.client.SuggestAddress(ctx, &pb.SuggestAddressRequest{County: county, District: district, Query: query})
-}
-
-// ValidateAddress 地址嚴格驗證（proxy 至 seller 模組的 geocode ACL）。
-func (c *SellerClient) ValidateAddress(ctx context.Context, address string) (*pb.ValidateAddressResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	return c.client.ValidateAddress(ctx, &pb.ValidateAddressRequest{Address: address})
 }

@@ -2,14 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { productSeoTitle, SITE_NAME } from "../lib/seo/metadata";
 
-/**
- * The product <title> rule, asserted against literal expected strings — the
- * same reason tests/store-seo-summary.test.ts exists. The AST guard in
- * tests/seo-title-brand-suffix.test.ts stands in for runtime data with a
- * placeholder, so it could never see the one data case that shipped: a seller
- * whose name IS the brand.
- */
-
 test("a third-party seller gets product, seller, brand — once each", () => {
 	assert.equal(
 		productSeoTitle(
@@ -21,8 +13,6 @@ test("a third-party seller gets product, seller, brand — once each", () => {
 });
 
 test("the platform's own store does not repeat the brand", () => {
-	// Regression pin: prod served `「範例」Hawkr x 東河文旦 | Hawkr | Hawkr`
-	// because the seller segment and the brand segment were the same string.
 	const title = productSeoTitle(
 		{
 			name: "「範例」Hawkr x 東河文旦",
@@ -39,7 +29,6 @@ test("the platform's own store does not repeat the brand", () => {
 });
 
 test("a product whose name already carries the brand still keeps its own name", () => {
-	// Only an ADJACENT duplicate collapses; the name is the seller's wording.
 	assert.equal(
 		productSeoTitle({ name: "Hawkr", sellerName: "Hawkr" }, "zh-TW"),
 		"Hawkr",

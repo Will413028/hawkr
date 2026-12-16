@@ -1,4 +1,69 @@
 {
+  "admin": {
+    "catalog": {
+      "CollectionKind": {
+        "COLLECTION_KIND_MANUAL": "人工集合",
+        "COLLECTION_KIND_RULE": "規則集合"
+      }
+    },
+    "delegation": {
+      "AuditOrigin": {
+        "AUDIT_ORIGIN_INTERACTIVE": "人工操作",
+        "AUDIT_ORIGIN_SCHEDULED": "排程執行"
+      },
+      "AuthorizationAction": {
+        "AUTHORIZATION_ACTION_GRANT": "開通",
+        "AUTHORIZATION_ACTION_REINSTATE": "重新開通",
+        "AUTHORIZATION_ACTION_REVOKE": "撤回",
+        "AUTHORIZATION_ACTION_UPDATE": "調整"
+      },
+      "AuthorizationSource": {
+        "AUTHORIZATION_SOURCE_CONTRACT": "合作合約",
+        "AUTHORIZATION_SOURCE_PLATFORM_POLICY": "平台政策",
+        "AUTHORIZATION_SOURCE_TICKET": "工單",
+        "reference_hint": {
+          "AUTHORIZATION_SOURCE_CONTRACT": "填合約編號",
+          "AUTHORIZATION_SOURCE_PLATFORM_POLICY": "填政策文號",
+          "AUTHORIZATION_SOURCE_TICKET": "填工單或案件編號"
+        }
+      },
+      "AuthorizationStatusFilter": {
+        "AUTHORIZATION_STATUS_FILTER_EFFECTIVE": "生效中",
+        "AUTHORIZATION_STATUS_FILTER_INEFFECTIVE": "已撤回或到期"
+      },
+      "GrantOutcome": {
+        "GRANT_OUTCOME_CREATED": "已開通",
+        "GRANT_OUTCOME_REINSTATED": "已重新開通",
+        "saved_notice": {
+          "GRANT_OUTCOME_CREATED": "已開通代行授權。",
+          "GRANT_OUTCOME_REINSTATED": "已重新開通代行授權。"
+        }
+      },
+      "PreflightDenial": {
+        "PREFLIGHT_DENIAL_ACTOR_BUSY": "您已有進行中的代行工作階段，請先結束",
+        "PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED": "此管理員尚未開通代行營運，請洽有治理權限的管理員",
+        "PREFLIGHT_DENIAL_AUTHORIZATION_NOT_FOUND": "此店家尚未開通代行營運",
+        "PREFLIGHT_DENIAL_AUTHORIZATION_REVOKED": "此店家的代行營運授權已撤回或已到期，請重新開通",
+        "PREFLIGHT_DENIAL_CAPABILITY_DENIED": "目前不可代行",
+        "PREFLIGHT_DENIAL_STORE_BUSY": "此店家已有其他管理員正在代行",
+        "PREFLIGHT_DENIAL_STORE_CLOSED": "目前不可代行",
+        "PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE": "此店家目前不可代行",
+        "PREFLIGHT_DENIAL_STORE_NOT_OPERABLE": "目前不可代行"
+      }
+    },
+    "moderation": {
+      "CaseReport": {
+        "outcome_unset": "Under review"
+      }
+    }
+  },
+  "assistant": {
+    "AssistantTool": {
+      "ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL": "Looking up the order details",
+      "ASSISTANT_TOOL_GET_MY_ORDERS": "Looking up your orders",
+      "ASSISTANT_TOOL_TRACK_MY_PACKAGE": "Checking your package tracking"
+    }
+  },
   "buyer": {
     "Gender": {
       "GENDER_FEMALE": "Female",
@@ -6,27 +71,66 @@
       "GENDER_OTHER": "Other"
     },
     "Profile": {
+      "deleted_name": "Deleted account",
       "gender_unset": "Not set"
+    }
+  },
+  "catalog": {
+    "HashtagMatch": {
+      "HASHTAG_MATCH_ALL": "符合全部標籤",
+      "HASHTAG_MATCH_ANY": "符合任一標籤"
+    },
+    "Product": {
+      "discontinued_notice": "This item is no longer available"
+    },
+    "ProductAvailability": {
+      "PRODUCT_AVAILABILITY_DISCONTINUED": "Discontinued",
+      "PRODUCT_AVAILABILITY_IN_STOCK": "In stock",
+      "PRODUCT_AVAILABILITY_OUT_OF_STOCK": "Sold out"
+    },
+    "ProductSort": {
+      "PRODUCT_SORT_LATEST": "最新上架",
+      "PRODUCT_SORT_PRICE_ASC": "價格低到高",
+      "PRODUCT_SORT_PRICE_DESC": "價格高到低",
+      "PRODUCT_SORT_RATING": "評分最高",
+      "PRODUCT_SORT_RELEVANCE": "推薦",
+      "PRODUCT_SORT_SALES": "銷量最高"
+    },
+    "ProductStatus": {
+      "PRODUCT_STATUS_ACTIVE": "Active",
+      "PRODUCT_STATUS_ARCHIVED": "Archived",
+      "PRODUCT_STATUS_DRAFT": "Draft"
+    }
+  },
+  "chat": {
+    "Message": {
+      "unsupported_kind": "Unsupported message"
+    },
+    "Preview": {
+      "erased": "This message has been removed",
+      "hidden": "This message has been hidden",
+      "image": "Sent a photo"
     }
   },
   "common": {
     "PolicyCategory": {
-      "POLICY_CATEGORY_COUNTERFEIT": "仿冒商品",
-      "POLICY_CATEGORY_FAKE_CERTIFICATION": "假認證",
-      "POLICY_CATEGORY_FOOD_SAFETY": "食品安全",
-      "POLICY_CATEGORY_FRAUD": "詐欺或操縱交易",
+      "POLICY_CATEGORY_COUNTERFEIT": "Counterfeit goods",
+      "POLICY_CATEGORY_FAKE_CERTIFICATION": "Fake certification",
+      "POLICY_CATEGORY_FOOD_SAFETY": "Food safety",
+      "POLICY_CATEGORY_FRAUD": "Fraud or transaction manipulation",
       "POLICY_CATEGORY_HARASSMENT": "Harassment or bullying",
       "POLICY_CATEGORY_HATE": "Hate or discriminatory speech",
-      "POLICY_CATEGORY_IMPERSONATION": "冒用或誤導交易主體",
-      "POLICY_CATEGORY_IP_INFRINGEMENT": "侵害智慧財產權",
-      "POLICY_CATEGORY_MISLEADING_INFO": "不實或誤導資訊",
-      "POLICY_CATEGORY_OFF_PLATFORM_TRADE": "繞過平台交易",
-      "POLICY_CATEGORY_OTHER": "其他",
-      "POLICY_CATEGORY_PLATFORM_ABUSE": "干擾或濫用平台",
-      "POLICY_CATEGORY_PRIVACY": "不當使用個人資料",
-      "POLICY_CATEGORY_PROHIBITED_GOODS": "違法或禁售商品",
+      "POLICY_CATEGORY_IMPERSONATION": "Impersonation",
+      "POLICY_CATEGORY_IP_INFRINGEMENT": "Intellectual property infringement",
+      "POLICY_CATEGORY_MISLEADING_INFO": "False or misleading information",
+      "POLICY_CATEGORY_OFF_PLATFORM_TRADE": "Off-platform transactions",
+      "POLICY_CATEGORY_OTHER": "Other",
+      "POLICY_CATEGORY_PLATFORM_ABUSE": "Platform abuse",
+      "POLICY_CATEGORY_PRIVACY": "Misuse of personal data",
+      "POLICY_CATEGORY_PROHIBITED_GOODS": "Illegal or prohibited goods",
+      "POLICY_CATEGORY_SEXUAL_CONTENT": "Sexual content",
       "POLICY_CATEGORY_SPAM": "Spam",
-      "POLICY_CATEGORY_UNLICENSED_SALE": "未經許可販售"
+      "POLICY_CATEGORY_UNLICENSED_SALE": "Unlicensed sale"
     },
     "StoreCard": {
       "closed_store": "Closed store"
@@ -55,95 +159,388 @@
     },
     "unknown": "未知"
   },
+  "coupon": {
+    "CampaignStatus": {
+      "CAMPAIGN_STATUS_ACTIVE": "Active",
+      "CAMPAIGN_STATUS_DRAFT": "Draft",
+      "CAMPAIGN_STATUS_ENDED": "Ended"
+    },
+    "DiscountType": {
+      "DISCOUNT_TYPE_CASH": "Fixed amount",
+      "DISCOUNT_TYPE_PERCENT": "Percentage"
+    },
+    "TargetType": {
+      "TARGET_TYPE_ALL": "All buyers",
+      "TARGET_TYPE_COMPENSATION": "Compensation",
+      "TARGET_TYPE_DESIGNATED": "Designated list",
+      "TARGET_TYPE_MEMBER": "Members"
+    },
+    "VoucherOrigin": {
+      "VOUCHER_ORIGIN_CLAIM": "Claimed",
+      "VOUCHER_ORIGIN_COMPENSATION": "Compensation",
+      "VOUCHER_ORIGIN_GRANT": "Granted"
+    },
+    "VoucherStatus": {
+      "VOUCHER_STATUS_AVAILABLE": "Available",
+      "VOUCHER_STATUS_LOCKED": "Locked",
+      "VOUCHER_STATUS_REDEEMED": "Used",
+      "VOUCHER_STATUS_VOIDED": "Voided"
+    }
+  },
+  "crm": {
+    "CustomerSort": {
+      "CUSTOMER_SORT_FIRST_ORDER_TIME": "First order date",
+      "CUSTOMER_SORT_ORDER_COUNT": "Order count",
+      "CUSTOMER_SORT_TOTAL_SPENT": "Total spent"
+    },
+    "CustomerType": {
+      "CUSTOMER_TYPE_NORMAL": "Regular customer",
+      "CUSTOMER_TYPE_VIP": "VIP"
+    }
+  },
+  "delegation": {
+    "AuditAction": {
+      "AUDIT_ACTION_AUDIT_CORRECTION": "稽核補正（維運）",
+      "AUDIT_ACTION_MEDIA_UPLOAD": "上傳檔案（被拒絕）",
+      "AUDIT_ACTION_ORDER_PII_REVEAL": "查看訂單完整收件資訊",
+      "AUDIT_ACTION_ORDER_READ": "查看訂單",
+      "AUDIT_ACTION_POST_CREATE": "建立貼文",
+      "AUDIT_ACTION_POST_PUBLISH": "發布貼文",
+      "AUDIT_ACTION_POST_READ": "查看貼文",
+      "AUDIT_ACTION_POST_SCHEDULE": "排程發布貼文",
+      "AUDIT_ACTION_POST_UNPUBLISH": "下架貼文",
+      "AUDIT_ACTION_POST_UPDATE": "編輯貼文",
+      "AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH": "批次下架商品",
+      "AUDIT_ACTION_PRODUCT_CREATE": "建立商品",
+      "AUDIT_ACTION_PRODUCT_DELETE": "刪除商品",
+      "AUDIT_ACTION_PRODUCT_DRAFT": "商品轉為草稿",
+      "AUDIT_ACTION_PRODUCT_PUBLISH": "上架商品",
+      "AUDIT_ACTION_PRODUCT_READ": "查看商品",
+      "AUDIT_ACTION_PRODUCT_STOCK_ADJUST": "調整庫存",
+      "AUDIT_ACTION_PRODUCT_STOCK_SET": "設定庫存",
+      "AUDIT_ACTION_PRODUCT_UNPUBLISH": "下架商品",
+      "AUDIT_ACTION_PRODUCT_UPDATE": "編輯商品",
+      "AUDIT_ACTION_STOREFRONT_COVER_UPDATE": "更新商店封面",
+      "AUDIT_ACTION_STOREFRONT_LOGO_UPDATE": "更新商店 Logo",
+      "AUDIT_ACTION_STOREFRONT_READ": "查看店面內容",
+      "AUDIT_ACTION_STOREFRONT_UPDATE": "更新店面資料"
+    },
+    "AuditResourceType": {
+      "AUDIT_RESOURCE_TYPE_MEDIA": "檔案",
+      "AUDIT_RESOURCE_TYPE_ORDER": "訂單",
+      "AUDIT_RESOURCE_TYPE_POST": "內容",
+      "AUDIT_RESOURCE_TYPE_PRODUCT": "商品",
+      "AUDIT_RESOURCE_TYPE_STOREFRONT": "店面"
+    },
+    "AuditResult": {
+      "AUDIT_RESULT_FAILED": "失敗",
+      "AUDIT_RESULT_PENDING": "結果未確認",
+      "AUDIT_RESULT_REPLAYED": "重送（重播）",
+      "AUDIT_RESULT_SUCCEEDED": "成功",
+      "diff_summary_empty": {
+        "AUDIT_RESULT_FAILED": "未寫入",
+        "AUDIT_RESULT_PENDING": "結果未確認",
+        "AUDIT_RESULT_REPLAYED": "無欄位差異",
+        "AUDIT_RESULT_SUCCEEDED": "無欄位差異"
+      },
+      "no_diff_notice": {
+        "AUDIT_RESULT_FAILED": "這次操作未寫入，因此沒有欄位差異。",
+        "AUDIT_RESULT_PENDING": "結果尚未確認，這一筆沒有已確認的欄位差異。",
+        "AUDIT_RESULT_REPLAYED": "這次操作沒有產生欄位差異。",
+        "AUDIT_RESULT_SUCCEEDED": "這次操作沒有產生欄位差異。"
+      },
+      "pending_notice": {
+        "AUDIT_RESULT_PENDING": "尚未收到結果確認，這一筆不計入成功數。"
+      }
+    },
+    "Capability": {
+      "CAPABILITY_MEDIA_UPLOAD": "上傳檔案",
+      "CAPABILITY_ORDERS_READ": "查看訂單（唯讀）",
+      "CAPABILITY_POSTS_PUBLISH": "發布與下架貼文",
+      "CAPABILITY_POSTS_READ": "查看貼文",
+      "CAPABILITY_POSTS_WRITE": "編輯貼文",
+      "CAPABILITY_PRODUCTS_DELETE": "刪除商品",
+      "CAPABILITY_PRODUCTS_PUBLISH": "上架與下架商品",
+      "CAPABILITY_PRODUCTS_READ": "查看商品",
+      "CAPABILITY_PRODUCTS_WRITE": "編輯商品",
+      "CAPABILITY_STOREFRONT_READ": "查看店面內容",
+      "CAPABILITY_STOREFRONT_WRITE": "編輯店面內容"
+    },
+    "DelegationReason": {
+      "DELEGATION_REASON_CONTENT_GOVERNANCE": "內容治理",
+      "DELEGATION_REASON_PLATFORM_MAINTENANCE": "平台維護",
+      "DELEGATION_REASON_SELLER_REQUEST": "賣家請求（管理員記錄）",
+      "seller_view": {
+        "DELEGATION_REASON_CONTENT_GOVERNANCE": "content governance",
+        "DELEGATION_REASON_PLATFORM_MAINTENANCE": "platform maintenance",
+        "DELEGATION_REASON_SELLER_REQUEST": "seller request"
+      }
+    },
+    "DelegationStatus": {
+      "DELEGATION_STATUS_ACTIVE": "進行中",
+      "DELEGATION_STATUS_EXPIRED": "已結束",
+      "DELEGATION_STATUS_REVOKED": "已撤銷",
+      "duration_unknown": {
+        "DELEGATION_STATUS_REVOKED": "未知（撤銷未記錄結束時刻）"
+      },
+      "open_end_text": {
+        "DELEGATION_STATUS_ACTIVE": "尚未結束"
+      }
+    },
+    "RiskLevel": {
+      "RISK_LEVEL_HIGH": "風險操作",
+      "RISK_LEVEL_LOW": "一般",
+      "RISK_LEVEL_MEDIUM": "需留意",
+      "operation_badge": {
+        "RISK_LEVEL_HIGH": "風險操作"
+      }
+    },
+    "SellerDelegationState": {
+      "SELLER_DELEGATION_STATE_ACTIVE": "In progress",
+      "SELLER_DELEGATION_STATE_ENDED": "Ended",
+      "SELLER_DELEGATION_STATE_EXPIRED": "Expired",
+      "SELLER_DELEGATION_STATE_REVOKED": "Revoked by the platform"
+    }
+  },
+  "discovery": {
+    "HomeBlockKind": {
+      "HOME_BLOCK_KIND_COLLECTION": "商品集合",
+      "HOME_BLOCK_KIND_POSTS": "店家動態",
+      "HOME_BLOCK_KIND_RECOMMENDED_SELLERS": "推薦店家"
+    }
+  },
+  "media": {
+    "RejectReason": {
+      "REJECT_REASON_CHECKSUM_MISMATCH": "The file was corrupted during upload. Please upload it again.",
+      "REJECT_REASON_EXPIRED": "The upload timed out. Please upload it again.",
+      "REJECT_REASON_PROCESSING_FAILED": "The file could not be processed. Try a different image.",
+      "REJECT_REASON_SIZE_MISMATCH": "The file size does not match what was declared. Please upload it again.",
+      "REJECT_REASON_UNRECOGNIZED_FORMAT": "The file format was not recognized. Use a JPEG, PNG, WebP or GIF image."
+    }
+  },
+  "moderation": {
+    "CommunityReport": {
+      "outcome_unset": "Under review"
+    },
+    "ReportOutcome": {
+      "REPORT_OUTCOME_NO_VIOLATION": "Resolved (no violation)",
+      "REPORT_OUTCOME_VIOLATION": "Resolved (violation)"
+    },
+    "ReportTargetKind": {
+      "REPORT_TARGET_KIND_BUYER": "User",
+      "REPORT_TARGET_KIND_CHAT_MESSAGE": "Chat message",
+      "REPORT_TARGET_KIND_COMMENT": "Comment",
+      "REPORT_TARGET_KIND_FORUM_ENTRY": "Forum post",
+      "REPORT_TARGET_KIND_POST": "Post",
+      "REPORT_TARGET_KIND_REVIEW": "Review",
+      "REPORT_TARGET_KIND_REVIEW_REPLY": "Review reply"
+    }
+  },
+  "notification": {
+    "NotificationCategory": {
+      "NOTIFICATION_CATEGORY_ACCOUNT": "Account and policy",
+      "NOTIFICATION_CATEGORY_AFTERSALES": "Refunds and after-sales",
+      "NOTIFICATION_CATEGORY_ANNOUNCEMENT": "Announcements",
+      "NOTIFICATION_CATEGORY_CHAT": "Chat",
+      "NOTIFICATION_CATEGORY_COMMENT": "Comments",
+      "NOTIFICATION_CATEGORY_COUPON": "Coupons",
+      "NOTIFICATION_CATEGORY_FOLLOW": "New followers",
+      "NOTIFICATION_CATEGORY_FOLLOWED_STORE_POST": "Posts from stores you follow",
+      "NOTIFICATION_CATEGORY_LIKE": "Likes",
+      "NOTIFICATION_CATEGORY_ORDER": "Orders",
+      "NOTIFICATION_CATEGORY_PAYOUT": "Payouts",
+      "NOTIFICATION_CATEGORY_PROCUREMENT": "Quote requests",
+      "NOTIFICATION_CATEGORY_RESTOCK": "Back in stock",
+      "NOTIFICATION_CATEGORY_REVIEW": "Reviews"
+    },
+    "NotificationChannel": {
+      "NOTIFICATION_CHANNEL_EMAIL": "Email",
+      "NOTIFICATION_CHANNEL_INBOX": "Inbox",
+      "NOTIFICATION_CHANNEL_PUSH": "Push"
+    }
+  },
+  "payment": {
+    "EarningsEntryStatus": {
+      "EARNINGS_ENTRY_STATUS_COMPLETED": "Completed",
+      "EARNINGS_ENTRY_STATUS_FAILED": "Failed",
+      "EARNINGS_ENTRY_STATUS_PENDING": "Processing"
+    },
+    "EarningsEntryType": {
+      "EARNINGS_ENTRY_TYPE_REVERSAL": "Clawback",
+      "EARNINGS_ENTRY_TYPE_TOP_UP": "Top-up",
+      "EARNINGS_ENTRY_TYPE_TRANSFER": "Payout"
+    },
+    "PaymentAccountStatus": {
+      "PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED": "Setup needed",
+      "PAYMENT_ACCOUNT_STATUS_DISABLED": "Unavailable",
+      "PAYMENT_ACCOUNT_STATUS_ENABLED": "Active",
+      "PAYMENT_ACCOUNT_STATUS_NOT_CREATED": "Preparing",
+      "PAYMENT_ACCOUNT_STATUS_UNDER_REVIEW": "Under review"
+    },
+    "PaymentAnomalyKind": {
+      "PAYMENT_ANOMALY_KIND_PAYMENT": "Payment",
+      "PAYMENT_ANOMALY_KIND_REFUND": "Refund",
+      "PAYMENT_ANOMALY_KIND_REVERSAL": "Recovery",
+      "PAYMENT_ANOMALY_KIND_TOPUP": "Top-up transfer",
+      "PAYMENT_ANOMALY_KIND_TRANSFER": "Transfer"
+    },
+    "PaymentAnomalyOutcome": {
+      "PAYMENT_ANOMALY_OUTCOME_FAILED": "Provider did not execute it",
+      "PAYMENT_ANOMALY_OUTCOME_SUCCEEDED": "Provider executed it"
+    },
+    "PaymentAnomalyResolutionReason": {
+      "PAYMENT_ANOMALY_RESOLUTION_REASON_DUPLICATE": "Duplicate",
+      "PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER": "Other",
+      "PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED": "Provider executed it, not recorded locally",
+      "PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": "Provider did not execute the call"
+    },
+    "PaymentRefundStatus": {
+      "PAYMENT_REFUND_STATUS_ANOMALY": "Needs review",
+      "PAYMENT_REFUND_STATUS_FAILED": "Refund failed",
+      "PAYMENT_REFUND_STATUS_PENDING": "Pending",
+      "PAYMENT_REFUND_STATUS_REFUNDING": "Refunding",
+      "PAYMENT_REFUND_STATUS_SUCCEEDED": "Refunded"
+    },
+    "PaymentReversalStatus": {
+      "PAYMENT_REVERSAL_STATUS_ANOMALY": "Needs review",
+      "PAYMENT_REVERSAL_STATUS_NONE": "Nothing to recover",
+      "PAYMENT_REVERSAL_STATUS_RELEASED": "Not recovered",
+      "PAYMENT_REVERSAL_STATUS_REVERSED": "Recovered",
+      "PAYMENT_REVERSAL_STATUS_REVERSING": "Recovering",
+      "PAYMENT_REVERSAL_STATUS_WAITING": "Waiting"
+    },
+    "PaymentStatus": {
+      "PAYMENT_STATUS_ANOMALY": "Needs review",
+      "PAYMENT_STATUS_AWAITING_PAYMENT": "Awaiting payment",
+      "PAYMENT_STATUS_CANCELED": "Canceled",
+      "PAYMENT_STATUS_CREATE_FAILED": "Could not start",
+      "PAYMENT_STATUS_CREATING": "Setting up",
+      "PAYMENT_STATUS_PROCESSING": "Processing",
+      "PAYMENT_STATUS_SUCCEEDED": "Paid"
+    },
+    "PaymentTopupStatus": {
+      "PAYMENT_TOPUP_STATUS_ANOMALY": "Needs review",
+      "PAYMENT_TOPUP_STATUS_DONE": "Topped up",
+      "PAYMENT_TOPUP_STATUS_NONE": "No top-up",
+      "PAYMENT_TOPUP_STATUS_RELEASED": "Not topped up",
+      "PAYMENT_TOPUP_STATUS_SENDING": "Sending",
+      "PAYMENT_TOPUP_STATUS_WAITING": "Waiting"
+    },
+    "PaymentTransferStatus": {
+      "PAYMENT_TRANSFER_STATUS_ANOMALY": "Needs review",
+      "PAYMENT_TRANSFER_STATUS_FAILED": "Transfer failed",
+      "PAYMENT_TRANSFER_STATUS_PENDING": "Pending",
+      "PAYMENT_TRANSFER_STATUS_SUCCEEDED": "Transferred"
+    },
+    "RequirementCollection": {
+      "REQUIREMENT_COLLECTION_PLATFORM": "Embedded on platform",
+      "REQUIREMENT_COLLECTION_PROVIDER": "Provider-hosted"
+    }
+  },
+  "procurement": {
+    "CancelDisposition": {
+      "CANCEL_DISPOSITION_ALREADY_CANCELLED": "This round was already stopped, so nothing was sent again.",
+      "CANCEL_DISPOSITION_ALREADY_TERMINAL": "This round had already finished. Its completed result is still valid and was not voided by this stop.",
+      "CANCEL_DISPOSITION_REQUESTED": "Stop requested. Wrapping up this round.",
+      "CANCEL_DISPOSITION_TOO_LATE": "This round already finished and was sent, so it was too late to stop. Its completed result is still valid."
+    },
+    "QuoteAcceptability": {
+      "QUOTE_ACCEPTABILITY_ACCEPTABLE": "Can be accepted",
+      "QUOTE_ACCEPTABILITY_EXPIRED": "Past its validity period",
+      "QUOTE_ACCEPTABILITY_INELIGIBLE": "Not eligible to be accepted",
+      "QUOTE_ACCEPTABILITY_SUPERSEDED": "Replaced by a newer version",
+      "QUOTE_ACCEPTABILITY_WITHDRAWN": "Withdrawn by the seller"
+    },
+    "RejectionReason": {
+      "REJECTION_REASON_BUDGET_RANGE": "The budget per unit is out of range",
+      "REJECTION_REASON_CITY_UNRECOGNIZED": "The city could not be recognized",
+      "REJECTION_REASON_DATE_FORMAT": "The date format is not valid",
+      "REJECTION_REASON_DATE_MISSING_YEAR": "The date is missing the year",
+      "REJECTION_REASON_DATE_PAST": "The date has already passed",
+      "REJECTION_REASON_DATE_TOO_FAR": "The date is too far ahead",
+      "REJECTION_REASON_EMPTY": "The content is empty",
+      "REJECTION_REASON_QUANTITY_RANGE": "The quantity is out of range",
+      "REJECTION_REASON_RESOLUTION_NO_ITEM": "The item is missing or was rejected, so no item category can be set",
+      "REJECTION_REASON_RESOLUTION_NO_LABEL": "The item category has no name",
+      "REJECTION_REASON_RESOLUTION_UNKNOWN_KIND": "The way the item category was decided is unknown",
+      "REJECTION_REASON_TRUNCATED": "Over the length limit, shortened",
+      "REJECTION_REASON_UNIT_NOT_ALLOWED": "This unit is not supported"
+    },
+    "RunFailureReason": {
+      "RUN_FAILURE_REASON_ANSWER_REJECTED": "This answer could not be used. Please answer again.",
+      "RUN_FAILURE_REASON_ITEM_CATEGORY_UNAVAILABLE": "The item category has changed. Please choose the item again.",
+      "RUN_FAILURE_REASON_MODEL_UNAVAILABLE": "Hawkr Agent can't reply right now. Please send it again later.",
+      "RUN_FAILURE_REASON_SEARCH_FAILED": "The candidate search failed. Please search again.",
+      "RUN_FAILURE_REASON_TURN_PIPELINE_ERROR": "Something went wrong while processing this round. Please send it again.",
+      "RUN_FAILURE_REASON_WORKER_LOST": "This round was interrupted. Please send it again."
+    }
+  },
+  "review": {
+    "Review": {
+      "rating_label_1": "Very dissatisfied",
+      "rating_label_2": "Dissatisfied",
+      "rating_label_3": "Okay",
+      "rating_label_4": "Satisfied",
+      "rating_label_5": "Very satisfied"
+    },
+    "ReviewAuthor": {
+      "anonymous_name": "Anonymous member"
+    }
+  },
   "seller": {
     "ContentKind": {
+      "CONTENT_KIND_CHAT_MESSAGE": "聊天訊息",
       "CONTENT_KIND_COMMENT": "留言",
       "CONTENT_KIND_FORUM_ENTRY": "討論區留言",
-      "CONTENT_KIND_POST": "貼文"
+      "CONTENT_KIND_POST": "貼文",
+      "CONTENT_KIND_PRODUCT": "商品",
+      "CONTENT_KIND_REVIEW_REPLY": "評價回覆"
+    },
+    "InquiryKind": {
+      "INQUIRY_KIND_EXPLANATION": "Provide an explanation",
+      "INQUIRY_KIND_RECORDS": "Provide records"
+    },
+    "InquiryReplyChannel": {
+      "INQUIRY_REPLY_CHANNEL_EMAIL": "Email",
+      "INQUIRY_REPLY_CHANNEL_MESSAGING": "Messaging app",
+      "INQUIRY_REPLY_CHANNEL_OTHER": "Other",
+      "INQUIRY_REPLY_CHANNEL_PHONE": "Phone",
+      "INQUIRY_REPLY_CHANNEL_SELLER_CENTER": "Seller Center"
+    },
+    "InquiryState": {
+      "INQUIRY_STATE_OPEN": "Awaiting reply",
+      "INQUIRY_STATE_REPLIED": "Replied",
+      "INQUIRY_STATE_WITHDRAWN": "Withdrawn"
+    },
+    "KYCApplication": {
+      "decide_time": "Approved at: {time}",
+      "submit_time": "Submitted at: {time}"
     },
     "KYCField": {
-      "KYC_FIELD_BANK_ACCOUNT": "銀行帳號",
-      "KYC_FIELD_BANK_BOOK": "存摺封面",
-      "KYC_FIELD_BANK_CODE": "銀行代碼",
-      "KYC_FIELD_BANK_NAME": "銀行名稱",
-      "KYC_FIELD_BIRTH_DATE": "出生日期",
       "KYC_FIELD_BUSINESS_COMPANY_ADDRESS": "公司地址",
       "KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS": "補充文件",
       "KYC_FIELD_BUSINESS_COMPANY_NAME": "公司名稱",
       "KYC_FIELD_BUSINESS_COMPANY_PHONE": "公司電話",
       "KYC_FIELD_BUSINESS_COMPANY_REGISTER_DATE": "設立日期",
-      "KYC_FIELD_BUSINESS_REP_ID_CARD_NO": "負責人身分證字號",
       "KYC_FIELD_BUSINESS_TAX_ID": "統一編號",
-      "KYC_FIELD_ENGLISH_NAME": "英文姓名",
-      "KYC_FIELD_ID_CARD_BACK": "身分證反面照",
-      "KYC_FIELD_ID_CARD_FRONT": "身分證正面照",
-      "KYC_FIELD_ID_CARD_ISSUE_DATE": "發證日期",
-      "KYC_FIELD_ID_CARD_ISSUE_LOCATION": "發證地點",
-      "KYC_FIELD_ID_CARD_ISSUE_TYPE": "發證類型",
-      "KYC_FIELD_INDIVIDUAL_ID_CARD_NO": "身分證字號",
       "KYC_FIELD_PRODUCT_TYPE": "主要商品類型",
-      "KYC_FIELD_REAL_NAME": "真實姓名",
       "KYC_FIELD_WEBSITE_URL": "官方網站"
     },
-    "KYCFlowStatus": {
-      "KYC_FLOW_STATUS_APPROVED": "已通過",
-      "KYC_FLOW_STATUS_BINDING": "PayUni 審核中",
-      "KYC_FLOW_STATUS_BIND_FAILED": "PayUni 建檔失敗，處理中",
-      "KYC_FLOW_STATUS_DRAFT": "填寫中",
-      "KYC_FLOW_STATUS_FORWARDED": "PayUni 審核中",
-      "KYC_FLOW_STATUS_NOT_STARTED": "待認證",
-      "KYC_FLOW_STATUS_PAYUNI_REJECTED": "PayUni 審核未通過",
-      "KYC_FLOW_STATUS_PENDING_INFO": "需補件",
-      "KYC_FLOW_STATUS_REJECTED": "未通過",
-      "KYC_FLOW_STATUS_SUBMITTED": "平台審核中",
-      "KYC_FLOW_STATUS_UNDER_REVIEW": "PayUni 審核中",
-      "action": {
-        "KYC_FLOW_STATUS_BINDING": "查看進度",
-        "KYC_FLOW_STATUS_BIND_FAILED": "查看進度",
-        "KYC_FLOW_STATUS_DRAFT": "開始認證",
-        "KYC_FLOW_STATUS_FORWARDED": "查看進度",
-        "KYC_FLOW_STATUS_NOT_STARTED": "開始認證",
-        "KYC_FLOW_STATUS_PAYUNI_REJECTED": "前往補件",
-        "KYC_FLOW_STATUS_PENDING_INFO": "前往補件",
-        "KYC_FLOW_STATUS_REJECTED": "前往補件",
-        "KYC_FLOW_STATUS_SUBMITTED": "查看進度",
-        "KYC_FLOW_STATUS_UNDER_REVIEW": "查看進度"
-      },
-      "banner_description": {
-        "KYC_FLOW_STATUS_APPROVED": "可開始正式收款、提領與配送設定。",
-        "KYC_FLOW_STATUS_DRAFT": "完成認證後才能正式收款、提領與配送設定。",
-        "KYC_FLOW_STATUS_NOT_STARTED": "完成認證後才能正式收款、提領與配送設定。",
-        "KYC_FLOW_STATUS_REJECTED": "請查看退件原因並編輯後重新送出。",
-        "KYC_FLOW_STATUS_SUBMITTED": "審核通過後將自動送出至 PayUni 進行金流審核。"
-      },
-      "banner_title": {
-        "KYC_FLOW_STATUS_APPROVED": "商家認證已通過",
-        "KYC_FLOW_STATUS_DRAFT": "尚未開始商家認證",
-        "KYC_FLOW_STATUS_NOT_STARTED": "尚未開始商家認證",
-        "KYC_FLOW_STATUS_REJECTED": "認證未通過",
-        "KYC_FLOW_STATUS_SUBMITTED": "平台審核中"
-      },
-      "gate_heading": {
-        "KYC_FLOW_STATUS_APPROVED": "尚未通過商家認證",
-        "KYC_FLOW_STATUS_DRAFT": "尚未通過商家認證",
-        "KYC_FLOW_STATUS_NOT_STARTED": "尚未通過商家認證",
-        "KYC_FLOW_STATUS_REJECTED": "商家認證需要補件",
-        "KYC_FLOW_STATUS_SUBMITTED": "商家認證審核中"
-      },
-      "gate_message": {
-        "KYC_FLOW_STATUS_APPROVED": "請先完成商家認證，才能{subject}。",
-        "KYC_FLOW_STATUS_DRAFT": "請先完成商家認證，才能{subject}。",
-        "KYC_FLOW_STATUS_NOT_STARTED": "請先完成商家認證，才能{subject}。",
-        "KYC_FLOW_STATUS_REJECTED": "認證未通過，請修改資料後重新送審。",
-        "KYC_FLOW_STATUS_SUBMITTED": "你的商家認證平台審核中，通過後將自動送出至 PayUni 進行金流審核，完成後就能{subject}。"
-      }
+    "KYCStatus": {
+      "KYC_STATUS_APPROVED": "Approved",
+      "KYC_STATUS_CANCELLED": "Cancelled",
+      "KYC_STATUS_DRAFT": "Draft",
+      "KYC_STATUS_REJECTED": "Needs changes",
+      "KYC_STATUS_SUBMITTED": "Under review"
     },
     "Measure": {
       "appeal_deadline": "申覆期限：{deadline}",
-      "meta_kind": "措施：{kind}",
+      "meta_kind": "Measure: {kind}",
       "meta_severity": "嚴重程度：{severity}",
       "meta_termination_ground": "事由：{ground}",
       "rejection_cooldown_warning": "{days, plural, other {若本次經駁回，將於 {days} 日內不得再提出解除請求}}",
+      "removed_contents_cleared": "The copy of this content was deleted after the retention period.",
+      "removed_contents_heading": "Removed content",
       "suspension_active_open": "Suspended (no end date; under periodic review by the platform)",
       "suspension_active_until": "Suspended until {end}",
       "suspension_ended": "Ended on {end}",
@@ -152,7 +549,8 @@
       "termination_notice": "平台已通知將於 {start} 終止合作。在此之前店家照常營業；如有異議，可提出申覆。",
       "title_fallback": "措施紀錄",
       "title_risk": "風險：{ground}",
-      "title_risk_fallback": "風險措施"
+      "title_risk_fallback": "風險措施",
+      "view_content_link": "View post"
     },
     "MeasureBasis": {
       "MEASURE_BASIS_CONTRACT": "契約條款",
@@ -160,7 +558,7 @@
       "MEASURE_BASIS_VIOLATION": "違規認定"
     },
     "MeasureKind": {
-      "MEASURE_KIND_CONTENT_TAKEDOWN": "內容下架",
+      "MEASURE_KIND_CONTENT_TAKEDOWN": "Content removal",
       "MEASURE_KIND_SUSPENSION": "停權",
       "MEASURE_KIND_TERMINATION": "終止合作",
       "MEASURE_KIND_WARNING": "警告"
@@ -194,23 +592,51 @@
       "MEASURE_STATE_REVOKED": "已撤銷",
       "MEASURE_STATE_SCHEDULED": "預定生效"
     },
-    "PayUniState": {
-      "PAY_UNI_STATE_APPROVED": "PayUni 收款已啟用",
-      "PAY_UNI_STATE_CONTACT_SUPPORT": "PayUni 申請未通過",
-      "PAY_UNI_STATE_FIXABLE": "PayUni 需要補件",
-      "PAY_UNI_STATE_FIX_VIA_SUPPORT": "PayUni 需要補件",
-      "PAY_UNI_STATE_PENDING_INFO": "PayUni 需要補件",
-      "PAY_UNI_STATE_RETRY_LATER": "PayUni 暫時無法處理",
-      "PAY_UNI_STATE_REVIEWING": "PayUni 審核中",
-      "PAY_UNI_STATE_TERMINATED": "PayUni 收款帳戶已終止"
+    "OnboardingAction": {
+      "button": {
+        "ONBOARDING_ACTION_CONTACT_SUPPORT": "Contact support",
+        "ONBOARDING_ACTION_EDIT_PROFILE": "Go to settings",
+        "ONBOARDING_ACTION_EDIT_SHIPPING_FEE": "Set shipping fee",
+        "ONBOARDING_ACTION_START_PAYMENT_ONBOARDING": "Go to payout account setup",
+        "ONBOARDING_ACTION_SUBMIT_CERTIFICATION": "Go to seller verification"
+      }
+    },
+    "OnboardingTaskId": {
+      "description": {
+        "ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": "Set up your identity and bank details with the payment provider.",
+        "ONBOARDING_TASK_ID_PLATFORM_REVIEW": "Platform review of your business details and tax ID.",
+        "ONBOARDING_TASK_ID_PROFILE": "Store name, logo and location.",
+        "ONBOARDING_TASK_ID_SHIPPING_FEE": "Set a flat shipping fee and an optional free shipping threshold."
+      },
+      "panel_description": {
+        "ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": "Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled.",
+        "ONBOARDING_TASK_ID_PLATFORM_REVIEW": "Once the platform review is approved, your store can go public and you can set up a payout account.",
+        "ONBOARDING_TASK_ID_PROFILE": "To be found by buyers, your store needs a name, a logo and a location.",
+        "ONBOARDING_TASK_ID_SHIPPING_FEE": "Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout."
+      },
+      "panel_title": {
+        "ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": "Set up your payout account",
+        "ONBOARDING_TASK_ID_PLATFORM_REVIEW": "Complete the platform review",
+        "ONBOARDING_TASK_ID_PROFILE": "Complete your store profile",
+        "ONBOARDING_TASK_ID_SHIPPING_FEE": "Set up shipping fees"
+      }
+    },
+    "PaymentAccount": {
+      "payouts_inactive_note": "Payouts to your bank account are not enabled yet. The payment provider may ask you for more information."
+    },
+    "ReportOutcome": {
+      "REPORT_OUTCOME_ABUSIVE": "Resolved (not accepted)",
+      "REPORT_OUTCOME_ACTION_TAKEN": "Resolved (action taken)",
+      "REPORT_OUTCOME_DUPLICATE": "Resolved (duplicate report)",
+      "REPORT_OUTCOME_INSUFFICIENT": "Resolved (insufficient information)",
+      "REPORT_OUTCOME_NO_VIOLATION": "Resolved (no violation)"
     },
     "RevokeReason": {
       "REVOKE_REASON_ADMIN_CORRECTION": "平台更正",
       "REVOKE_REASON_APPEAL_ACCEPTED": "申覆成立",
+      "REVOKE_REASON_CASCADED": "依據的處分已撤銷",
       "REVOKE_REASON_EXTERNAL_DECISION": "主管機關或法院的決定",
-      "REVOKE_REASON_FINDING_REVOKED": "依據的認定已撤銷",
-      "REVOKE_REASON_OTHER": "其他",
-      "REVOKE_REASON_SOURCE_REVOKED": "關聯的終止已撤銷"
+      "REVOKE_REASON_OTHER": "其他"
     },
     "RiskGround": {
       "RISK_GROUND_EXTERNAL_ORDER": "主管機關或司法機關的要求",
@@ -222,15 +648,11 @@
       "RISK_GROUND_SECURITY": "資安",
       "RISK_GROUND_TRANSACTION": "交易風險"
     },
-    "SellerPayUni": {
-      "fix_fields_heading": "請修正以下資料",
-      "reason_heading": "PayUni 的審核意見"
-    },
     "SellerRequirement": {
-      "SELLER_REQUIREMENT_KYC_APPROVED": "商家認證已通過",
       "SELLER_REQUIREMENT_LOGO": "logo",
       "SELLER_REQUIREMENT_NOT_PENDING_DELETION": "店家未在刪除中",
       "SELLER_REQUIREMENT_NOT_SUSPENDED": "帳號未停權",
+      "SELLER_REQUIREMENT_ONBOARDING_COMPLETE": "Platform review and payout account both completed",
       "SELLER_REQUIREMENT_STORE_ACTIVE": "店家未關閉",
       "SELLER_REQUIREMENT_STORE_NAME": "店名",
       "SELLER_REQUIREMENT_TOWN_CODE": "所在地"
@@ -241,6 +663,9 @@
       "STORE_FIELD_CONTACT_NAME": "聯絡人姓名",
       "STORE_FIELD_CONTACT_PHONE": "商店電話",
       "STORE_FIELD_SUPPORT_EMAIL": "客服電子信箱"
+    },
+    "StoreReport": {
+      "outcome_unset": "Under review"
     },
     "TerminationGround": {
       "TERMINATION_GROUND_BANKRUPTCY": "破產",
@@ -260,6 +685,14 @@
       "VIOLATION_SEVERITY_HIGH": "高",
       "VIOLATION_SEVERITY_LOW": "低",
       "VIOLATION_SEVERITY_MEDIUM": "中"
+    }
+  },
+  "social": {
+    "CommentState": {
+      "placeholder": {
+        "COMMENT_STATE_DELETED": "This comment was deleted",
+        "COMMENT_STATE_HIDDEN": "This comment was hidden"
+      }
     }
   }
 }

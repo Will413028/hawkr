@@ -15,8 +15,6 @@ import { useOrder } from "@/lib/hooks/useOrders";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 
-/** codemeta RefundReason — the after-sale create endpoint takes a reason code,
- * not free text. Subtitles clarify what each code covers. */
 const REASON_OPTIONS: Array<{
 	value: RefundReasonValue;
 	subtitle: string;
@@ -49,19 +47,20 @@ export default function ReturnClient({ orderNo }: { orderNo: string }) {
 
 	if (loading && !order) {
 		return (
-			<main className="returns-page">
+			<div className="returns-page">
+				<h1 className="sr-only">申請退換貨</h1>
 				<p>載入中…</p>
-			</main>
+			</div>
 		);
 	}
 
 	if (!order) {
 		return (
-			<main className="returns-page">
+			<div className="returns-page">
 				<SellerPageShell title="申請退換貨">
 					<p className="text-danger-700 text-sm font-semibold">找不到訂單</p>
 				</SellerPageShell>
-			</main>
+			</div>
 		);
 	}
 
@@ -97,7 +96,7 @@ export default function ReturnClient({ orderNo }: { orderNo: string }) {
 
 	if (caseNo) {
 		return (
-			<main className="returns-page">
+			<div className="returns-page">
 				<SellerPageShell title="申請退換貨" subtitle={`訂單 #${orderNo}`}>
 					<div className="relative w-full bg-content1/90 border border-divider rounded-3xl p-10 px-7 pb-8 text-center flex flex-col items-center gap-3 shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_18px_40px_-22px_rgb(var(--color-ink-700-rgb)/0.28),0_6px_18px_-12px_rgb(var(--color-ink-950-rgb)/0.18)] backdrop-blur-md overflow-hidden dark:bg-content1/86 animate-checkout-pop before:absolute before:inset-x-0 before:top-0 before:h-[140px] before:pointer-events-none before:z-0 before:bg-gradient-to-b before:from-success-50 before:to-transparent">
 						<span
@@ -133,12 +132,12 @@ export default function ReturnClient({ orderNo }: { orderNo: string }) {
 						</div>
 					</div>
 				</SellerPageShell>
-			</main>
+			</div>
 		);
 	}
 
 	return (
-		<main className="returns-page">
+		<div className="returns-page">
 			<SellerPageShell
 				title="申請退換貨"
 				subtitle={`訂單 #${orderNo}`}
@@ -153,7 +152,6 @@ export default function ReturnClient({ orderNo }: { orderNo: string }) {
 					</Button>
 				}
 			>
-				{/* 1 · 訂單摘要 — 售後以整張訂單為案件，不再逐項勾選 */}
 				<section className="bg-content1 border border-divider p-[18px] mb-4 shadow-hk-card">
 					<header className="flex items-center justify-between gap-3 mb-3">
 						<h2 className="text-base font-bold text-foreground">訂單摘要</h2>
@@ -207,7 +205,6 @@ export default function ReturnClient({ orderNo }: { orderNo: string }) {
 					</div>
 				</section>
 
-				{/* 2 · 問題描述 */}
 				<section className="bg-content1 border border-divider p-[18px] mb-4 shadow-hk-card">
 					<h2 className="text-base font-bold text-foreground mb-4">問題描述</h2>
 					<ul className="list-none m-0 p-0 flex flex-col gap-2 mb-4">
@@ -261,7 +258,6 @@ export default function ReturnClient({ orderNo }: { orderNo: string }) {
 					</div>
 				</section>
 
-				{/* 3 · 照片證據 */}
 				<section className="bg-content1 border border-divider p-[18px] mb-4 shadow-hk-card">
 					<h2 className="text-base font-bold text-foreground mb-1">照片證據</h2>
 					<p className="text-xs text-foreground-soft mb-3">
@@ -299,6 +295,6 @@ export default function ReturnClient({ orderNo }: { orderNo: string }) {
 					</Button>
 				</div>
 			</SellerPageShell>
-		</main>
+		</div>
 	);
 }

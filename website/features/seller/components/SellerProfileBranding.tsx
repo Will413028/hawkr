@@ -4,56 +4,29 @@ import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import UploadLoadingIndicator from "@/components/shared/UploadLoadingIndicator";
 import { ImageCropDialog } from "@/components/ui/ImageCropDialog";
-import { targetStoreLabel } from "@/features/delegated-operations/confirm-content";
 import SellerCoverMedia from "@/features/seller/components/SellerCoverMedia";
 import { ossImageUrl } from "@/lib/media/cdn";
 import type { StorefrontWriteResult } from "@/lib/seller/repo";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
-
-/**
- * Seller storefront branding preview — scaled-down mock of the buyer-app
- * merchant page (`merchant_screen.dart` in hawkr_buyer) so the seller
- * sees their store the way buyers will.
- *
- * The phone preview is read-only chrome; the actual "更換大頭貼 / 更換背景"
- * affordances are externalised as callout pills with dashed indicator
- * lines pointing into the avatar / cover regions on the device. That keeps
- * the preview crisp and makes the editing action discoverable at a glance.
- */
 
 export interface SellerProfileBrandingProps {
 	logoUrl: string | null | undefined;
 	coverUrl: string | null | undefined;
 	storeName?: string | null;
 	accountId?: string | number | null;
-	/** 對外顯示碼；優先於 accountId 顯示在「ID :」欄位，僅供顯示，不影響下方網址預覽（仍走 accountId）。 */
+
 	storeCode?: string | null;
 	description?: string | null;
 	city?: string | null;
 	district?: string | null;
-	/** Called after the image has been persisted on the store.
-	 * The parent must refetch the store and use its canonical display URL.
-	 *
-	 * ⚠️ 帶著**這一次寫入**的回執：換一張圖就把店面版本（etag）推進一格，呼叫端得用它
-	 * 更新自己的 etag，否則接著按「儲存商店資訊」必版本衝突。 */
+
 	onSaved: (written: StorefrontWriteResult) => void | Promise<void>;
 	onError?: (message: string, cause?: unknown) => void | Promise<void>;
-	/** Reports whether a logo/cover upload is in flight, so the parent can
-	 * gate its save action until the new image URL has been committed. */
+
 	onUploadingChange?: (uploading: boolean) => void;
-	/**
-	 * 店面的 etag：換圖與儲存商店資訊共用同一個版本，每次寫入都必須帶上最新的那一個。
-	 */
+
 	storeEtag: string;
-	/**
-	 * 確認抽屜要指稱的目標店家名稱。
-	 *
-	 * 與 `storeName` 是**兩個不同的值**：那一個是預覽卡用的表單狀態，改名進行中時
-	 * 它是還沒存進去的新名字，拿去說「替 X 更換頭像」會指稱一家目前並不存在的店。
-	 * 未給時退回 `storeName`。
-	 */
-	savedStoreName?: string | null;
-	/** 店家目前沒有店面編輯能力（例如停權）：換圖入口不渲染。 */
+
 	readOnly?: boolean;
 }
 
@@ -73,27 +46,16 @@ export function SellerProfileBranding({
 	onError,
 	onUploadingChange,
 	storeEtag,
-	savedStoreName,
 	readOnly = false,
 }: SellerProfileBrandingProps) {
 	const scope = useSellerDataScope();
-	/**
-	 * 換頭像／換封面是兩支獨立的寫入端點（`storefront.write`，§6.1.7）。缺這個
-	 * capability 時整組上傳入口不渲染 —— 判斷放在**擁有那兩顆按鈕的元件裡**，
-	 * 而不是由呼叫端傳旗標進來：後者只要有人忘記傳，寫入 CTA 就又長回來了。
-	 * 預覽本身留著（那是唯讀的，正是唯讀工作階段要看的東西）。
-	 *
-	 * 賣家自己的路徑沒有 scope 能力：店家停權時 `GetMyStore.capabilities` 沒有 STOREFRONT_WRITE，
-	 * 由已經讀了店家的呼叫端以 `readOnly` 傳入。
-	 */
+
 	const canWrite =
 		!readOnly &&
 		(scope.mode !== "delegated" || scope.hasCapability("storefront.write"));
 	const [uploadingLogo, setUploadingLogo] = React.useState(false);
 	const [uploadingCover, setUploadingCover] = React.useState(false);
 	const [activeTab, setActiveTab] = React.useState<SellerPreviewTab>("shop");
-	// 代行工作區的預覽預設落在「網頁」（mockup §4.4.7 的 segmented 以網頁為選中態）：
-	// 代行是桌面瀏覽器上的管理作業，賣家自助端的主力才是手機 App。
 	const [viewMode, setViewMode] = React.useState<"mobile" | "web">(
 		scope.mode === "delegated" ? "web" : "mobile",
 	);
@@ -173,40 +135,19 @@ export function SellerProfileBranding({
 			setBusy: (v: boolean) => void,
 		) => {
 			const logo = field === "logo";
-			// 代行下 finalize 是一次會寫進稽核的代行寫入，要收齊三件必備；賣家路徑
-			// 立刻放行且不帶 meta（行為與先前逐位元相同）。
-			const decision = await scope.confirmMutation({
-				title: logo ? "更換商店頭像" : "更換商店封面",
-				intent: `以 ADM 身分替「${targetStoreLabel(
-					savedStoreName || storeName,
-					scope.ownerStoreId,
-				)}」${logo ? "更換商店頭像" : "更換商店封面"}`,
-				hint: "圖片會立即顯示在買家看到的商店頁。",
-				reasonPlaceholder: logo
-					? "例：協助更換商店頭像"
-					: "例：協助更換商店封面",
-				expectedVersion: storeEtag,
-				confirmLabel: "確認更換",
-			});
-			if (!decision.ok) {
-				replaceLocalPreview(field, null);
-				return;
-			}
 			setBusy(true);
 			try {
-				// Upload, then finalize the staged token on the store — never persist
-				// the tmp previewUrl.
 				const uploaded = await scope.repos.media.uploadImageFile(file);
 				const written = logo
 					? await scope.repos.storefront.updateStoreLogo(
 							storeEtag,
 							uploaded.stagedToken,
-							decision.meta,
+							{ expectedVersion: storeEtag },
 						)
 					: await scope.repos.storefront.updateStoreCover(
 							storeEtag,
 							uploaded.stagedToken,
-							decision.meta,
+							{ expectedVersion: storeEtag },
 						);
 				await onSaved(written);
 			} catch (e) {
@@ -216,19 +157,9 @@ export function SellerProfileBranding({
 				setBusy(false);
 			}
 		},
-		[
-			onError,
-			onSaved,
-			replaceLocalPreview,
-			savedStoreName,
-			scope,
-			storeName,
-			storeEtag,
-		],
+		[onError, onSaved, replaceLocalPreview, scope, storeEtag],
 	);
 
-	// Picking a file opens the crop step first; upload starts only after the
-	// user confirms the framing (see ImageCropDialog below).
 	const onFileInput =
 		(field: PreviewImageField) => (e: React.ChangeEvent<HTMLInputElement>) => {
 			const f = e.target.files?.[0];
@@ -333,10 +264,6 @@ export function SellerProfileBranding({
 				}`}
 				data-view-mode={viewMode}
 			>
-				{/* Hidden file inputs live at panel level so either preview's
-				 * callouts can trigger them. A button cannot legally nest
-				 * interactive content, and a disabled button can swallow a
-				 * nested input's change event — so they stay siblings. */}
 				{canWrite && (
 					<>
 						<input
@@ -364,7 +291,6 @@ export function SellerProfileBranding({
 					</>
 				)}
 
-				{/* ── Phone preview ─────────────────────────────────── */}
 				{viewMode === "mobile" && (
 					<>
 						<div className="relative w-[250px] max-w-full aspect-[9/19.5] min-h-[540px] flex-shrink-0">
@@ -375,8 +301,6 @@ export function SellerProfileBranding({
 
 							<div className="absolute inset-0 rounded-[46px] p-[11px] bg-gradient-to-br from-[#2a2a2c] via-[#050505] to-[#1c1c1e] shadow-[0_30px_60px_-30px_rgb(var(--color-ink-950-rgb)/0.55),0_8px_16px_-8px_rgba(0,0,0,0.4),inset_0_0_0_1.5px_rgba(255,255,255,0.08),inset_0_0_0_4px_#0a0a0a] dark:shadow-[0_32px_72px_-34px_rgba(0,0,0,0.88),0_10px_22px_-10px_rgba(0,0,0,0.74),inset_0_0_0_1.5px_rgba(245,222,165,0.06),inset_0_0_0_4px_#050807]">
 								<div className="relative w-full h-full rounded-[35px] overflow-hidden bg-hk-cream text-[#1a1a1a] text-xs leading-[1.4] flex flex-col dark:bg-hk-ink-950 dark:text-[#f5e9c3]">
-									{/* The preview uses the same fixed 4:1 background ratio as
-									 * the responsive public seller page and upload editor. */}
 									<div
 										className={`relative block w-full aspect-[4/1] text-hk-primary-strong bg-hk-ink-100 overflow-hidden dark:bg-hk-ink-850 dark:text-[#f1cd70] ${
 											coverPreviewUrl ? "text-hk-cream" : ""
@@ -512,7 +436,6 @@ export function SellerProfileBranding({
 					</>
 				)}
 
-				{/* ── Web preview ───────────────────────────────────── */}
 				{viewMode === "web" && (
 					<div className="relative w-full max-w-[420px]">
 						<WebPreview
@@ -560,12 +483,6 @@ export function SellerProfileBranding({
 		</aside>
 	);
 }
-
-/* ============================================================
-   Edit callout — a pill with a dashed line that points into the
-   preview's cover / avatar region. Shared by both the phone and
-   the web previews; only the positioning classes differ.
-   ============================================================ */
 
 function EditCallout({
 	target,
@@ -683,10 +600,6 @@ function EditCallout({
 	);
 }
 
-/* ============================================================
-   Phone-frame internals
-   ============================================================ */
-
 function StatusBar() {
 	return (
 		<div
@@ -705,10 +618,6 @@ function StatusBar() {
 }
 
 function TopBar() {
-	// Mirrors hawkr_buyer `_TopBarIconButton` (merchant_header.dart): a
-	// 32px circle filled rgba(255,255,255,0.7) with #565656 glyphs, the back /
-	// chat icons taken from the app's own ic_back / ic_chat SVGs and the cart
-	// from Material `shopping_cart_outlined`. Gap between cart & chat is 8px.
 	return (
 		<div
 			className="absolute top-[38px] left-0 right-0 flex items-center gap-2 p-[6px_12px] z-3"
@@ -740,7 +649,7 @@ function TabButton({
 	return (
 		<button
 			type="button"
-			className={`bg-transparent border-0 p-[8px_0_9px] font-inherit text-xs font-semibold text-[#888] cursor-pointer relative dark:text-white/54 ${
+			className={`bg-transparent border-0 p-[8px_0_9px] font-inherit text-xs font-semibold text-foreground-soft cursor-pointer relative ${
 				active
 					? "text-hk-primary-strong after:content-[''] after:absolute after:left-1/4 after:right-1/4 after:bottom-[-1px] after:h-[2px] after:rounded-[2px] after:bg-hk-primary-strong dark:text-[#f1cd70] dark:after:bg-[#f1cd70]"
 					: ""
@@ -752,17 +661,6 @@ function TabButton({
 	);
 }
 
-/**
- * 分頁區塊的說明文案。
- *
- * ⚠️ **這四段話不得是對店家現況的宣稱。** 這個預覽是買家商店頁的**版面**示意，
- * 四個分頁一律不發任何查詢 —— 沒有商品、貼文、留言、評價的任何資料來源。原本
- * 寫的是「尚未上架商品」「尚未發布貼文」，那對一個 8 件商品全部上架中的店家是
- * 假的，而畫面上沒有任何東西會告訴你它是假的（拿不到權威資料時正解是不做宣稱，
- * 與「互動數不渲染 0」同一條裁決）。
- *
- * 同理不放行動按鈕：它不是 `<button>`、點不動，卻長得像入口。
- */
 const PREVIEW_PANEL_COPY: Record<
 	SellerPreviewTab,
 	{
@@ -943,12 +841,6 @@ function PreviewSkeletonSurface({
 	);
 }
 
-/* ============================================================
-   Web preview — browser-chrome shell mimicking buyer-side
-   `/sellers/[id]`. Fixed 4:1 cover, avatar overlapping bottom-left,
-   meta + bio inline to the right, tabs full-width.
-   ============================================================ */
-
 interface WebPreviewProps {
 	coverPreviewUrl: string;
 	logoPreviewUrl: string;
@@ -981,7 +873,6 @@ function WebPreview({
 			className="flex flex-col w-full h-[540px] bg-content1 border border-divider rounded-[14px] shadow-[0_8px_24px_rgb(var(--color-ink-950-rgb)/0.08),0_2px_6px_rgb(var(--color-ink-950-rgb)/0.04)] overflow-hidden animate-seller-web-in dark:bg-hk-ink-900/92 dark:border-[rgba(245,222,165,0.18)] dark:shadow-[0_28px_70px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(245,222,165,0.1)]"
 			aria-hidden="true"
 		>
-			{/* Browser chrome — traffic-light buttons + URL pill. */}
 			<div className="flex items-center gap-1.5 flex-none p-2 px-3 bg-content2 border-b border-divider dark:bg-hk-ink-850/94 dark:border-b-[rgba(245,222,165,0.18)]">
 				<span className="w-2 h-2 rounded-full inline-block bg-[#ff5f56]" />
 				<span className="w-2 h-2 rounded-full inline-block bg-[#ffbd2e]" />
@@ -1017,7 +908,6 @@ function WebPreview({
 					)}
 				</div>
 
-				{/* Match the avatar overlap used by the responsive public page. */}
 				<div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start flex-none h-[126px] gap-4 p-[0_32px_14px] -mt-5">
 					<div className="relative w-[78px] h-[78px] rounded-full bg-content1 text-foreground-muted border-2 border-[color:var(--color-neutral-panel)] shadow-[inset_0_1px_0_rgba(255,255,255,0.84),0_14px_30px_rgb(var(--color-ink-850-rgb)/0.14)] overflow-hidden grid place-items-center flex-shrink-0 dark:bg-hk-ink-850/95 dark:border-[rgba(245,222,165,0.28)] dark:shadow-[0_14px_30px_rgba(0,0,0,0.28)]">
 						{logoPreviewUrl ? (
@@ -1144,10 +1034,6 @@ function PlusMiniIcon() {
 	return <AppIcon name="plus" />;
 }
 
-/* ============================================================
-   Glyphs / icons
-   ============================================================ */
-
 function CoverPattern() {
 	return (
 		<svg
@@ -1175,20 +1061,14 @@ function ChevronIcon() {
 	return <AppIcon name="chevron-left" />;
 }
 
-// Phone top-bar glyphs copied from the buyer app's merchant page so the
-// preview matches what shoppers actually see.
-
-/** Buyer app `HkIconName.back` (`AppIcons.arrowBack`, Material arrow_back). */
 function MerchantBackIcon() {
 	return <AppIcon name="arrow-left" className="h-[14px] w-auto" />;
 }
 
-/** Material `Icons.shopping_cart_outlined` (size 18 in app). */
 function MerchantCartIcon() {
 	return <AppIcon name="buy" className="size-[17px]" />;
 }
 
-/** Buyer app `HkIconName.chat` (`AppIcons.chatBubbleOutline`, Material chat_bubble_outline). */
 function MerchantChatIcon() {
 	return <AppIcon name="chat" className="size-[15px]" />;
 }

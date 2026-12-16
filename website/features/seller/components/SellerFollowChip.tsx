@@ -11,17 +11,6 @@ import {
 } from "@/lib/hooks/useFollowedSellers";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
-/**
- * Compact follow CTA for seller cards (home 推薦商家 rail, market seller
- * grid). Same backend follow as the storefront's SellerSubscribeButton —
- * this replaced a localStorage-only ToggleActionButton that never actually
- * followed anyone (audit 2026-06, High A1).
- *
- * State comes from the per-seller follow query; the cards mounted in one
- * render are checked together by one batch request, not a per-card fan-out.
- */
-
-/** Mirrors SellerSubscribeButton: absorbs the human double-tap window. */
 const CLICK_THROTTLE_MS = 350;
 
 interface SellerFollowChipProps {
@@ -63,7 +52,6 @@ export default function SellerFollowChip({
 		return () => window.clearTimeout(timer);
 	}, [roleNotice]);
 
-	// Local toggle wins (it is the freshest), then the shared set, then 未追蹤.
 	const active = localActive ?? followedFlag ?? false;
 
 	const handleClick = () => {
@@ -83,8 +71,6 @@ export default function SellerFollowChip({
 			setFollowed(sellerId, !previous);
 			void (async () => {
 				try {
-					// toggleFollow re-checks server state first, so a stale shared
-					// set can't cause a double-subscribe error.
 					const next = await toggleFollow(sellerId, "seller");
 					setLocalActive(next);
 					setFollowed(sellerId, next);

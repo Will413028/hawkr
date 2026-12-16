@@ -8,26 +8,21 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a chat message is sent
- * Consumers: notification-service (push notification if offline), analytics-service
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class ChatMessageSentEvent extends BaseEvent {
-
     private Long messageId;
     private Long conversationId;
     private Long senderId;
     private String senderName;
     private Long receiverId;
-    private String messageType;  // TEXT, IMAGE, ORDER_CARD, PRODUCT_CARD
+    private String messageType;
     private String content;
-    private Long orderId;  // For order-related chats
-    private Long productId;  // For product inquiry chats
+    private Long orderId;
+    private Long productId;
 
     public static ChatMessageSentEvent create(Long messageId, Long conversationId, Long senderId,
                                                String senderName, Long receiverId, String messageType,

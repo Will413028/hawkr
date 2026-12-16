@@ -1,0 +1,85 @@
+{
+ "mutants": [
+  {
+   "id": "copy-completion-ignores-deleted-copy",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/upload/copy_secure.go",
+   "old": "\t\tif model.AssetState(state) != model.AssetStaged {\n\t\t\tabandoned = true",
+   "new": "\t\tif false && model.AssetState(state) != model.AssetStaged {\n\t\t\tabandoned = true",
+   "test": "internal/modules/media ^TestCopyToSecureAbandonsWhenTheCopyIsDeletedMidCopy$",
+   "why": "複製完成的 transaction 不再檢查副本資產狀態：複製中被刪除的副本被記上段、物件留下，測試要紅。"
+  },
+  {
+   "id": "copy-abandon-skips-orphan-record",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/upload/copy_secure.go",
+   "old": "if recordErr := s.q(ctx).InsertOrphanObject(ctx, store.InsertOrphanObjectParams{ObjectKey: key, Now: s.d.Now()}); recordErr != nil {",
+   "new": "if recordErr := error(nil); recordErr != nil {",
+   "test": "internal/modules/media ^TestCopyToSecureAbandonRecordsObjectsItCouldNotDeleteAndGCRetries$",
+   "why": "放棄複製時刪不掉的物件不記入遺留清單：物件永遠遺留，測試要紅。"
+  },
+  {
+   "id": "gc-skips-orphan-retry",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/reclaim/reclaim.go",
+   "old": "if err := s.deleteOrphanObjects(ctx); err != nil {",
+   "new": "if err := error(nil); err != nil {",
+   "test": "internal/modules/media ^TestCopyToSecureAbandonRecordsObjectsItCouldNotDeleteAndGCRetries$",
+   "why": "刪除 job 不再重試遺留清單：物件仍在，測試要紅。"
+  },
+  {
+   "id": "orphan-record-never-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/reclaim/reclaim.go",
+   "old": "s.q(ctx).DeleteOrphanObject(ctx, key)",
+   "new": "error(nil)",
+   "test": "internal/modules/media ^TestCopyToSecureAbandonRecordsObjectsItCouldNotDeleteAndGCRetries$",
+   "why": "遺留物件刪除成功後不移除記錄：清單永遠不清，測試要紅。"
+  },
+  {
+   "id": "copy-requests-restart-from-head",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/upload/copy_secure.go",
+   "old": "\t\tif len(rows) < rewrapBatch {\n",
+   "new": "\t\tif len(rows) < rewrapBatch*2 {\n",
+   "test": "internal/modules/media ^TestProcessCopiesReachesALaterRequestPastAFailingHead$",
+   "why": "ProcessCopies 只處理第一頁：排在一整頁持續失敗的請求之後的請求餓死，測試要紅。"
+  },
+  {
+   "id": "fail-copy-skips-deletion-request",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/upload/copy_secure.go",
+   "old": "if _, err := q.RequestDeletions(ctx, store.RequestDeletionsParams{Ids: []uuid.UUID{r.AssetID}, Now: failedAt}); err != nil {",
+   "new": "if _, err := error(nil), error(nil); err != nil {",
+   "test": "internal/modules/media ^TestCopyToSecureAbandonsTheRequestWhenTheOriginalIsGone$",
+   "why": "放棄的複製不請求刪除副本資產：副本資產永遠停在 STAGED 且算 ACTIVE，測試要紅。"
+  },
+  {
+   "id": "copy-status-failed-reads-completed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/upload/copy_secure.go",
+   "old": "\tcase r.FailedAt != nil:\n\t\treturn model.CopyFailed, nil",
+   "new": "\tcase r.FailedAt != nil:\n\t\treturn model.CopyCompleted, nil",
+   "test": "internal/modules/media ^TestCopyToSecureAbandonsTheRequestWhenTheOriginalIsGone$",
+   "why": "CopyStatus 把失敗的複製報成完成，測試要紅。"
+  },
+  {
+   "id": "orphan-retry-deletes-referenced-chunk",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/reclaim/reclaim.go",
+   "old": "\t\t\tif !referenced {\n",
+   "new": "\t\t\tif !referenced || referenced {\n",
+   "test": "internal/modules/media ^TestReclaimSkipsReferencedSecureCopyChunks$",
+   "why": "遺留清單重試不先確認段是否被引用：已完成副本的段物件被刪，測試要紅。"
+  },
+  {
+   "id": "reclaim-includes-secure-copies",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/store/uploads.sql.go",
+   "old": "WHERE ((u.state IN ('PENDING', 'UPLOADING', 'READY', 'REJECTED') AND u.expires_at <= $1)\n    OR (u.state = 'UPLOADED' AND u.expires_at <= $2))\n  AND (u.expires_at, u.id) > ($3::timestamptz, $4::uuid)\n  AND NOT EXISTS (SELECT 1 FROM media.upload_claims AS c WHERE c.upload_id = u.id)",
+   "new": "WHERE (u.expires_at <= $1 OR (u.state = 'UPLOADED' AND u.expires_at <= $2))\n  AND (u.expires_at, u.id) > ($3::timestamptz, $4::uuid)",
+   "test": "internal/modules/media ^TestReclaimSkipsExpiredConfirmedSecureCopyUpload$",
+   "why": "候選查詢把過期且已確認的 SECURE upload 列為 GC 候選；測試直接要求它不出現在回收查詢結果中。"
+  }
+ ]
+}

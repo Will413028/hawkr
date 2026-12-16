@@ -18,6 +18,8 @@ import (
 
 type fakeAdminModule struct {
 	AdminModule
+	byIDs    []model.Store
+	idsAsked [][]int64
 	stores   model.Store
 	list     model.StoreListInput
 	listPage model.StorePage
@@ -30,14 +32,17 @@ func (f *fakeAdminModule) AdminStores(_ context.Context, in model.StoreListInput
 	return f.listPage, nil
 }
 
+func (f *fakeAdminModule) StoresByIDs(_ context.Context, ids []int64) ([]model.Store, error) {
+	f.idsAsked = append(f.idsAsked, ids)
+	return f.byIDs, nil
+}
+
 func adminCtx(id int64) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: id})
 }
 
-func newTestAdmin(m AdminModule) *Admin { return NewAdmin(m, rpc.Images{}) }
+func newTestAdmin(m AdminModule) *Admin { return NewAdmin(m, rpc.Images{}, nil, fakeLinks{}, nil) }
 
-// wantInvalidArgument 確認請求被當成 client 的錯拒絕：handler 回的是模組的 invalid_input，或傳輸層的 invalid_argument（interceptor
-// 之後都是 invalid_argument）；沒帶或讀不懂的 etag 是 etag 的規則（API 設計規範（Connect）§七），傳輸層以 version_conflict 回。
 func wantInvalidArgument(t *testing.T, err error) {
 	t.Helper()
 	if err == nil {
@@ -64,7 +69,6 @@ func TestAdminMethodsRejectMalformedIDs(t *testing.T) {
 	}
 }
 
-// 篩選條件換了就不能沿用上一頁的 token（API 設計規範（Connect）§六）。
 func TestListStoresPageTokenIsBoundToItsFilters(t *testing.T) {
 	cursor := &model.StoreCursor{CreatedAt: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), StoreID: 5}
 	m := &fakeAdminModule{listPage: model.StorePage{Items: []model.StoreListItem{{Store: currentStore()}}, Next: cursor}}
@@ -88,7 +92,6 @@ func TestListStoresPageTokenIsBoundToItsFilters(t *testing.T) {
 		"other status":  {Query: "小農", Status: pb.StoreStatus_STORE_STATUS_CLOSED, PageToken: token},
 		"other kyc":     {Query: "小農", KycStatus: pb.KYCStatus_KYC_STATUS_APPROVED, PageToken: token},
 		"other account": {Query: "小農", AccountId: "7", PageToken: token},
-		"other bind":    {Query: "小農", PayuniBindStatus: pb.PayUniBindStatus_PAY_UNI_BIND_STATUS_FAILED, PageToken: token},
 		"suspended":     {Query: "小農", Suspended: ptr(false), PageToken: token},
 	} {
 		_, err := h.ListStores(adminCtx(1), connect.NewRequest(req))
@@ -97,7 +100,6 @@ func TestListStoresPageTokenIsBoundToItsFilters(t *testing.T) {
 		}
 		wantInvalidArgument(t, err)
 	}
-	// 同一組篩選、但解得開卻不完整的位置也不能用。
 	scope := sellerv1alpha1connect.SellerAdminServiceListStoresProcedure + "\x00x\x00\x00" + pb.KYCStatus_KYC_STATUS_UNSPECIFIED.String()
 	_, err = h.ListStores(adminCtx(1), connect.NewRequest(&adminpb.ListStoresRequest{Query: "x", PageToken: rpc.TokenFor(scope, &model.StoreCursor{})}))
 	wantInvalidArgument(t, err)
@@ -120,15 +122,15 @@ func TestListStoresMapsFiltersAndLeavesUnspecifiedUnfiltered(t *testing.T) {
 	if len(m.list.Statuses) != 1 || m.list.Statuses[0] != model.Closed || m.list.KYCStatus == nil || *m.list.KYCStatus != model.KYCStatusSubmitted {
 		t.Fatalf("list=%+v", m.list)
 	}
-	if m.list.AccountID != nil || m.list.PayUniBindStatus != nil || m.list.Suspended != nil {
+	if m.list.AccountID != nil || m.list.Suspended != nil {
 		t.Fatalf("沒有設定的篩選不能出現在模組的輸入：%+v", m.list)
 	}
 	if _, err := h.ListStores(adminCtx(1), connect.NewRequest(&adminpb.ListStoresRequest{
-		AccountId: "7", PayuniBindStatus: pb.PayUniBindStatus_PAY_UNI_BIND_STATUS_FAILED, Suspended: ptr(false),
+		AccountId: "7", Suspended: ptr(false),
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if m.list.AccountID == nil || *m.list.AccountID != 7 || m.list.PayUniBindStatus == nil || *m.list.PayUniBindStatus != model.BindStatusFailed ||
+	if m.list.AccountID == nil || *m.list.AccountID != 7 ||
 		m.list.Suspended == nil || *m.list.Suspended {
 		t.Fatalf("list=%+v", m.list)
 	}
@@ -141,5 +143,36 @@ func TestListStoresMapsFiltersAndLeavesUnspecifiedUnfiltered(t *testing.T) {
 func TestAdminEnumsMatchTheModule(t *testing.T) {
 	if got := rpc.EnumMismatches[adminpb.StoreCloser](model.ClosedByValues()); len(got) != 0 {
 		t.Fatalf("StoreCloser：%v", got)
+	}
+}
+
+func TestBatchGetStoresRejectsBadIDLists(t *testing.T) {
+	h := newTestAdmin(&fakeAdminModule{})
+	many := make([]string, maxBatchStores+1)
+	for i := range many {
+		many[i] = "1"
+	}
+	for name, ids := range map[string][]string{"empty": nil, "malformed": {"1", "x"}, "too many": many} {
+		t.Run(name, func(t *testing.T) {
+			_, err := h.BatchGetStores(adminCtx(1), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: ids}))
+			wantInvalidArgument(t, err)
+		})
+	}
+}
+
+func TestBatchGetStoresReturnsTheModuleOrder(t *testing.T) {
+	first, second := currentStore(), currentStore()
+	first.StoreID, second.StoreID = 21, 22
+	m := &fakeAdminModule{byIDs: []model.Store{second, first}}
+	res, err := newTestAdmin(m).BatchGetStores(adminCtx(1), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: []string{"22", "21"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.idsAsked) != 1 || len(m.idsAsked[0]) != 2 || m.idsAsked[0][0] != 22 || m.idsAsked[0][1] != 21 {
+		t.Fatalf("ids = %v", m.idsAsked)
+	}
+	got := res.Msg.GetStores()
+	if len(got) != 2 || got[0].GetId() != "22" || got[1].GetId() != "21" {
+		t.Fatalf("stores = %v", got)
 	}
 }

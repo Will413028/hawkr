@@ -1,8 +1,7 @@
-// Package comment 是貼文的留言：兩層（回覆的父一律壓成頂層）、作者本人編輯（被隱藏的內容不能編輯）、作者或貼文所屬店刪除（冪等），
-// 與列表（頂層留言不可見而底下有可見的回覆時回佔位項目）。互動者 (kind, id) 由伺服器依貼文歸屬推導，不存作者名稱與頭像快照。
 package comment
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -26,7 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Deps 是留言服務的依賴。
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
@@ -35,17 +33,18 @@ type Deps struct {
 	Now    func() time.Time
 }
 
-// Service 是留言的 use case。
 type Service struct{ d Deps }
 
-// New 建立服務。
 func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-// postIsPublic 回貼文對觀看者是不是公開可讀（草稿與下架的貼文、店家不可曝光、觀看者封鎖了這家店時都不是）。
 func (s *Service) postIsPublic(ctx context.Context, postID uuid.UUID, now time.Time, v visibility.Viewer) (bool, error) {
 	return reads.Flag(ctx, s.d.DB.Conn(ctx), reads.PostIsPublic(postID, now, v))
+}
+
+func versionConflict(ctx context.Context) error {
+	return apperr.VersionConflict("the comment was modified since it was read")
 }
 
 func commentNotFound(ctx context.Context) error {
@@ -55,19 +54,44 @@ func postNotFound(ctx context.Context) error {
 	return apperr.NotFound("%s", text.PostNotFound(uitext.LocaleFrom(ctx)))
 }
 
-func authorOf(c store.SocialComment) model.Actor {
-	return model.Actor{Kind: model.ActorKind(c.ActorKind), ID: c.ActorID}
-}
+func authorOf(c store.SocialComment) model.Actor { return model.ActorFrom(c.ActorKind, c.ActorID) }
 
-func visibleComment(c store.SocialComment) model.Comment {
+func visibleComment(c store.SocialComment, postStore int64) model.Comment {
 	return model.Comment{
 		ID: c.ID, PostID: c.PostID, ParentID: c.ParentID, ReplyToID: c.ReplyToID, State: model.CommentVisible,
 		Actor: authorOf(c), Body: model.BodyText(c.Body), CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		Version: c.Version, StoreID: postStore,
 	}
 }
 
-// Create 新增留言或回覆。貼文要公開可讀（草稿與下架的貼文不能留言）。回覆只限貼文所屬的店家（舊 social 的規則）；回覆的父一律壓成
-// 頂層，reply_to 只接受同篇同一串（父本身或父底下的回覆）、沒有刪除、沒有隱藏、作者沒有停用的留言（SD4），沒給時是父留言。
+func (s *Service) withStats(ctx context.Context, q *store.Queries, c model.Caller, out model.Comment) (model.Comment, error) {
+	counts, err := q.GetCommentCounts(ctx, out.ID)
+	if err != nil {
+		return model.Comment{}, fmt.Errorf("social：讀取留言的計數 %s：%w", out.ID, err)
+	}
+	out.Likes, out.ReplyCount = counts.LikeCount, counts.ReplyCount
+	if a, ok := actor.ForViewer(c, out.StoreID); ok && out.State == model.CommentVisible {
+		liked, err := q.CommentsLikedBy(ctx, store.CommentsLikedByParams{ActorKind: string(a.Kind), ActorID: a.ID, CommentIds: []uuid.UUID{out.ID}})
+		if err != nil {
+			return model.Comment{}, fmt.Errorf("social：讀取留言的讚：%w", err)
+		}
+		out.LikedByMe = len(liked) > 0
+	}
+	return out, nil
+}
+
+func (s *Service) currentOf(ctx context.Context, q *store.Queries, c model.Caller, row store.SocialComment, postStore int64) (model.Comment, error) {
+	st, err := reads.One[reads.StateRow](ctx, s.d.DB.Conn(ctx), reads.CommentState(row.ID))
+	if err != nil {
+		return model.Comment{}, fmt.Errorf("social：讀取留言的狀態 %s：%w", row.ID, err)
+	}
+	out := visibleComment(row, postStore)
+	if out.State = model.CommentState(st.State); out.State != model.CommentVisible {
+		out.Actor, out.Body = model.Actor{}, ""
+	}
+	return s.withStats(ctx, q, c, out)
+}
+
 func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentInput) (model.Comment, error) {
 	body, err := textcheck.Body(uitext.LocaleFrom(ctx), "Body", textcheck.Comment, in.Body, model.MaxCommentBodyRunes, true)
 	if err != nil {
@@ -78,9 +102,15 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentIn
 	}
 	now := s.d.Now().UTC()
 	var created store.SocialComment
+	var replayed model.Comment
+	var isReplay bool
 	var postStore int64
 	var replyTo *store.SocialComment
 	var a model.Actor
+	var hash []byte
+	if in.RequestID != nil {
+		hash = model.RequestHash("comment", in.PostID.String(), model.OptionalID(in.ParentID), model.OptionalID(in.ReplyToID), body)
+	}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		post, err := q.GetPost(ctx, in.PostID)
@@ -101,6 +131,13 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentIn
 		}
 		a, err = s.d.Actors.ForWrite(ctx, c, postStore, seller.CapMarketing)
 		if err != nil {
+			return err
+		}
+		if row, ok, err := s.replay(ctx, q, a, in.RequestID, hash); err != nil || ok {
+			if err == nil {
+				isReplay = true
+				replayed, err = s.currentOf(ctx, q, c, row, postStore)
+			}
 			return err
 		}
 		var parentID *uuid.UUID
@@ -141,8 +178,20 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentIn
 		}
 		created, err = q.InsertComment(ctx, store.InsertCommentParams{
 			ID: s.d.NewID(), PostID: in.PostID, ParentID: parentID, ReplyToID: replyToID,
-			ActorKind: string(a.Kind), ActorID: a.ID, Body: body, Now: now,
+			ActorKind: string(a.Kind), ActorID: a.ID, Body: body, Now: now, RequestID: in.RequestID, RequestHash: hash,
 		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			row, ok, rerr := s.replay(ctx, q, a, in.RequestID, hash)
+			if rerr != nil {
+				return rerr
+			}
+			if !ok {
+				return fmt.Errorf("social：留言的 request_id %s 衝突，卻查不到原本那一則", in.RequestID)
+			}
+			isReplay = true
+			replayed, rerr = s.currentOf(ctx, q, c, row, postStore)
+			return rerr
+		}
 		if err != nil {
 			return fmt.Errorf("social：新增留言：%w", err)
 		}
@@ -160,21 +209,41 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentIn
 	if err != nil {
 		return model.Comment{}, err
 	}
-	return visibleComment(created), nil
+	if isReplay {
+		replayed.PostReadable = true
+		return replayed, nil
+	}
+	out := visibleComment(created, postStore)
+	out.PostReadable = true
+	return out, nil
 }
 
-// Update 修改留言：只限作者本人；被隱藏的留言作者不能編輯（SD7）；已刪除的留言是 NotFound。
-func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, newText string) (model.Comment, error) {
+func (s *Service) replay(ctx context.Context, q *store.Queries, a model.Actor, requestID *uuid.UUID, hash []byte) (store.SocialComment, bool, error) {
+	if requestID == nil {
+		return store.SocialComment{}, false, nil
+	}
+	row, err := q.CommentByRequest(ctx, store.CommentByRequestParams{ActorKind: string(a.Kind), ActorID: a.ID, RequestID: requestID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.SocialComment{}, false, nil
+	}
+	if err != nil {
+		return store.SocialComment{}, false, fmt.Errorf("social：讀取留言的 request_id %s：%w", requestID, err)
+	}
+	if !bytes.Equal(row.RequestHash, hash) {
+		return store.SocialComment{}, false, apperr.InvalidInputOn([]string{"RequestID"}, "%s", text.RequestIdReused(uitext.LocaleFrom(ctx)))
+	}
+	return row, true, nil
+}
+
+func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, version int64, newText string) (model.Comment, error) {
 	body, err := textcheck.Body(uitext.LocaleFrom(ctx), "Body", textcheck.Comment, newText, model.MaxCommentBodyRunes, true)
 	if err != nil {
 		return model.Comment{}, err
 	}
 	now := s.d.Now().UTC()
-	var updated store.SocialComment
+	var updated model.Comment
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		// 鎖的順序 identity → buyer → seller → social：作者與歸屬在鎖之前用不加鎖的讀取確認（作者不會變），買家列的共享鎖先於留言列的鎖。
-		// 反過來（先鎖留言、再鎖買家）會與刪帳申請（持有買家列的排他鎖，再由訂閱者鎖作者的內容）互相等待而死結（A7-1a R3）。
 		pre, err := q.GetComment(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) || err == nil && pre.SocialComment.DeletedAt != nil {
 			return commentNotFound(ctx)
@@ -203,21 +272,32 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, newT
 		if hidden {
 			return apperr.FailedPrecondition("%s", text.CommentEditHidden(uitext.LocaleFrom(ctx)))
 		}
-		updated, err = q.UpdateCommentBody(ctx, store.UpdateCommentBodyParams{ID: id, Body: body, Now: now})
+		if row.SocialComment.Version != version {
+			return versionConflict(ctx)
+		}
+		row2, err := q.UpdateCommentBody(ctx, store.UpdateCommentBodyParams{ID: id, Body: body, Now: now})
 		if err != nil {
 			return fmt.Errorf("social：修改留言 %s：%w", id, err)
+		}
+		updated, err = s.withStats(ctx, q, c, visibleComment(row2, row.PostStoreID))
+		if err != nil {
+			return err
+		}
+		if c.OwnsStore(row.PostStoreID) {
+			updated.PostReadable, err = reads.Flag(ctx, s.d.DB.Conn(ctx), reads.PostIsPublic(row.SocialComment.PostID, now, visibility.Anonymous))
+			if err != nil {
+				return fmt.Errorf("social：讀取貼文 %s：%w", row.SocialComment.PostID, err)
+			}
 		}
 		return nil
 	})
 	if err != nil {
 		return model.Comment{}, err
 	}
-	return visibleComment(updated), nil
+	return updated, nil
 }
 
-// Delete 刪除留言（軟刪）：作者本人，或貼文所屬的店。已經刪除的冪等（不做副作用，SD5）。店家身分的刪除（刪自己的，或刪別人的）要
-// CapContentContract。
-func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID) error {
+func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, version int64) error {
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
@@ -236,6 +316,9 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID) erro
 		if row.SocialComment.DeletedAt != nil {
 			return nil
 		}
+		if version != 0 && row.SocialComment.Version != version {
+			return versionConflict(ctx)
+		}
 		if ownsPost || row.SocialComment.ActorKind == string(model.ActorStore) {
 			if err := seller.Authorize(*c.Store, seller.CapContentContract); err != nil {
 				return err
@@ -251,7 +334,7 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID) erro
 func toComment(r reads.CommentRow) model.Comment {
 	out := model.Comment{
 		ID: r.ID, PostID: r.PostID, ParentID: r.ParentID, ReplyToID: r.ReplyToID, State: model.CommentState(r.State),
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Likes: r.LikeCount, ReplyCount: r.ReplyCount,
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Version: r.Version, Likes: r.LikeCount, ReplyCount: r.ReplyCount,
 	}
 	if out.State == model.CommentVisible {
 		out.Actor = model.Actor{Kind: model.ActorKind(r.ActorKind), ID: r.ActorID}
@@ -260,10 +343,10 @@ func toComment(r reads.CommentRow) model.Comment {
 	return out
 }
 
-// scope 是讀取留言時對貼文的要求：公開讀取要貼文對觀看者公開可讀（觀看者封鎖了這家店時讀不到）；店主讀自己的貼文不必公開，也不套個人封鎖。
 type scope struct {
-	ownerStore int64 // > 0：店主讀取
+	ownerStore int64
 	post       store.GetPostRow
+	readable   bool
 }
 
 func (s *Service) scope(ctx context.Context, c model.Caller, postID uuid.UUID) (scope, error) {
@@ -276,7 +359,11 @@ func (s *Service) scope(ctx context.Context, c model.Caller, postID uuid.UUID) (
 		return scope{}, fmt.Errorf("social：讀取貼文 %s：%w", postID, err)
 	}
 	if c.OwnsStore(post.SocialPost.StoreID) {
-		return scope{ownerStore: post.SocialPost.StoreID, post: post}, nil
+		readable, err := s.postIsPublic(ctx, postID, s.d.Now().UTC(), visibility.Anonymous)
+		if err != nil {
+			return scope{}, fmt.Errorf("social：讀取貼文 %s：%w", postID, err)
+		}
+		return scope{ownerStore: post.SocialPost.StoreID, post: post, readable: readable}, nil
 	}
 	ok, err := s.postIsPublic(ctx, postID, s.d.Now().UTC(), actor.ViewerFor(c, post.SocialPost.StoreID))
 	if err != nil {
@@ -285,23 +372,24 @@ func (s *Service) scope(ctx context.Context, c model.Caller, postID uuid.UUID) (
 	if !ok {
 		return scope{}, postNotFound(ctx)
 	}
-	return scope{post: post}, nil
+	return scope{post: post, readable: true}, nil
 }
 
-func (s *Service) finish(ctx context.Context, c model.Caller, sc scope, rows []reads.CommentRow, size int32) (model.CommentPage, error) {
+func (s *Service) finish(ctx context.Context, c model.Caller, storeID int64, rows []reads.CommentRow, size int32, readable func(postID uuid.UUID) bool) (model.CommentPage, error) {
 	more := len(rows) > int(size)
 	if more {
 		rows = rows[:size]
 	}
-	out := model.CommentPage{Comments: make([]model.Comment, len(rows))}
+	out := model.CommentPage{Comments: make([]model.Comment, len(rows)), StoreID: storeID}
 	ids := make([]uuid.UUID, 0, len(rows))
 	for i, r := range rows {
 		out.Comments[i] = toComment(r)
+		out.Comments[i].PostReadable = readable(r.PostID)
 		if out.Comments[i].State == model.CommentVisible {
 			ids = append(ids, r.ID)
 		}
 	}
-	if a, ok := actor.ForViewer(c, sc.post.SocialPost.StoreID); ok && len(ids) > 0 {
+	if a, ok := actor.ForViewer(c, storeID); ok && len(ids) > 0 {
 		liked, err := s.q(ctx).CommentsLikedBy(ctx, store.CommentsLikedByParams{ActorKind: string(a.Kind), ActorID: a.ID, CommentIds: ids})
 		if err != nil {
 			return model.CommentPage{}, fmt.Errorf("social：讀取留言的讚：%w", err)
@@ -321,8 +409,6 @@ func (s *Service) finish(ctx context.Context, c model.Caller, sc scope, rows []r
 	return out, nil
 }
 
-// ListTopLevel 列出貼文的頂層留言（依建立時間由舊到新的 keyset，不回總數）。公開讀取要貼文公開可讀（草稿與下架的貼文的留言讀不到，
-// SD2）；貼文所屬的店主讀自己的貼文不必公開。頂層留言刪除或被隱藏而底下有可見的回覆時回佔位項目。
 func (s *Service) ListTopLevel(ctx context.Context, c model.Caller, postID uuid.UUID, after *model.CommentCursor, size int32) (model.CommentPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
@@ -344,24 +430,81 @@ func (s *Service) ListTopLevel(ctx context.Context, c model.Caller, postID uuid.
 	if err != nil {
 		return model.CommentPage{}, fmt.Errorf("social：列出留言：%w", err)
 	}
-	return s.finish(ctx, c, sc, rows, size)
+	return s.finish(ctx, c, sc.post.SocialPost.StoreID, rows, size, func(uuid.UUID) bool { return sc.readable })
 }
 
-// ListReplies 列出頂層留言的回覆（父留言可以已刪除或被隱藏：回覆照常顯示）。規則同 ListTopLevel。
-func (s *Service) ListReplies(ctx context.Context, c model.Caller, parentID uuid.UUID, after *model.CommentCursor, size int32) (model.CommentPage, error) {
+func (s *Service) ListForStore(ctx context.Context, st seller.Store, postID *uuid.UUID, unreplied bool, after *model.CommentCursor, size int32) (model.CommentPage, error) {
+	if err := seller.Authorize(st, model.StoreReadCapability); err != nil {
+		return model.CommentPage{}, err
+	}
+	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
+	if err != nil {
+		return model.CommentPage{}, err
+	}
+	if postID != nil {
+		row, err := s.q(ctx).GetPost(ctx, *postID)
+		if errors.Is(err, pgx.ErrNoRows) || err == nil && row.SocialPost.StoreID != st.StoreID {
+			return model.CommentPage{}, postNotFound(ctx)
+		}
+		if err != nil {
+			return model.CommentPage{}, fmt.Errorf("social：讀取貼文 %s：%w", *postID, err)
+		}
+	}
+	at, id := after.Key()
+	pg := reads.CommentPage{AfterCreated: at, AfterID: id, Limit: int64(size) + 1}
+	var stmt reads.Stmt = reads.ListStoreTopLevelComments(st.StoreID, postID, pg)
+	if unreplied {
+		stmt = reads.ListStoreUnrepliedComments(st.StoreID, postID, pg)
+	}
+	rows, err := reads.Many[reads.CommentRow](ctx, s.d.DB.Conn(ctx), stmt)
+	if err != nil {
+		return model.CommentPage{}, fmt.Errorf("social：列出店家的留言：%w", err)
+	}
+	c := model.Caller{Store: &st}
+	readable, err := s.readablePosts(ctx, rows)
+	if err != nil {
+		return model.CommentPage{}, err
+	}
+	return s.finish(ctx, c, st.StoreID, rows, size, func(id uuid.UUID) bool { return readable[id] })
+}
+
+func (s *Service) readablePosts(ctx context.Context, rows []reads.CommentRow) (map[uuid.UUID]bool, error) {
+	seen := map[uuid.UUID]bool{}
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, r := range rows {
+		if !seen[r.PostID] {
+			seen[r.PostID] = true
+			ids = append(ids, r.PostID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	found, err := reads.Many[reads.IDRow](ctx, s.d.DB.Conn(ctx), reads.PublicPostIDs(ids, s.d.Now().UTC()))
+	if err != nil {
+		return nil, fmt.Errorf("social：批次讀取貼文的公開可讀性：%w", err)
+	}
+	out := make(map[uuid.UUID]bool, len(found))
+	for _, r := range found {
+		out[r.ID] = true
+	}
+	return out, nil
+}
+
+func (s *Service) ListReplies(ctx context.Context, c model.Caller, postID, parentID uuid.UUID, after *model.CommentCursor, size int32) (model.CommentPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.CommentPage{}, err
 	}
 	q := s.q(ctx)
 	parent, err := q.GetComment(ctx, parentID)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && parent.SocialComment.ParentID != nil {
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && (parent.SocialComment.ParentID != nil || parent.SocialComment.PostID != postID) {
 		return model.CommentPage{}, commentNotFound(ctx)
 	}
 	if err != nil {
 		return model.CommentPage{}, fmt.Errorf("social：讀取留言 %s：%w", parentID, err)
 	}
-	sc, err := s.scope(ctx, c, parent.SocialComment.PostID)
+	sc, err := s.scope(ctx, c, postID)
 	if err != nil {
 		return model.CommentPage{}, err
 	}
@@ -377,5 +520,17 @@ func (s *Service) ListReplies(ctx context.Context, c model.Caller, parentID uuid
 	if err != nil {
 		return model.CommentPage{}, fmt.Errorf("social：列出回覆：%w", err)
 	}
-	return s.finish(ctx, c, sc, rows, size)
+	return s.finish(ctx, c, sc.post.SocialPost.StoreID, rows, size, func(uuid.UUID) bool { return sc.readable })
+}
+
+func (s *Service) ForRelay(ctx context.Context, id uuid.UUID) (model.Comment, error) {
+	q := s.q(ctx)
+	row, err := q.GetComment(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Comment{}, commentNotFound(ctx)
+	}
+	if err != nil {
+		return model.Comment{}, fmt.Errorf("social：讀取留言 %s：%w", id, err)
+	}
+	return s.withStats(ctx, q, model.Caller{}, visibleComment(row.SocialComment, row.PostStoreID))
 }

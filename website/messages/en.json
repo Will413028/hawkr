@@ -3,7 +3,24 @@
 		"error": "Something went wrong. Please try again later.",
 		"success": "Done",
 		"loading": "Processing…",
+		"retry": "Retry",
 		"memberFallback": "Member"
+	},
+	"procurementAssistant": {
+		"candidateSearchLabel": "Search candidates",
+		"candidateSearchPlaceholder": "Search candidates or criteria",
+		"candidateTableLabel": "Candidate data",
+		"candidateNoMatch": "No candidates match the filter",
+		"searchProgressTitle": "Searching for candidate suppliers",
+		"missingSellerFacingHash": "This screen did not receive the verification token for the inquiry content, so the server will reject any accept request. Go back to the inquiry flow and reload.",
+		"priceConfirmedNext": "Price confirmed. Next, confirm who it goes to",
+		"recipientsNotFixed": "Invited sellers are fixed only when the inquiry is officially published.",
+		"snapshotApprovalHint": "After you confirm, this version of the requirements and target range is used to prepare publication approval.",
+		"sellerCount": "{count, plural, one {# seller} other {# sellers}}",
+		"demoFlag": "The buyer half is real: the requirement, the recipient list, and the offer range are all sent to the server for a price preview. The seller half is local state; nothing is sent and nobody is notified.",
+		"demoFinalizeFailed": "Could not finalize. The requirement version has most likely changed. Refresh and try again.",
+		"demoPriceHelp": "The ideal price is the unit price you want to close at; the acceptable range is how far you are willing to give. When you finalize, the range is sent to the server for a price preview, which writes no data.",
+		"demoBoundary": "Pressing this only runs the price preview. It writes no data and notifies no seller. Publishing an inquiry is a publication-approval matter and this demo does not call it."
 	},
 	"validation": {
 		"required": "This field is required",
@@ -24,9 +41,131 @@
 		}
 	},
 	"navigation": {},
-	"product": {},
-	"seller": {},
-	"order": {},
+	"product": {
+		"reviewsUnavailable": {
+			"title": "Product reviews",
+			"body": "Reviews could not be loaded right now. Please try again later.",
+			"reload": "Reload"
+		},
+		"detail": {
+			"skuDefault": "Default",
+			"skuIndexed": "Option {n}",
+			"uncategorized": "Uncategorized",
+			"similarProducts": "See similar items"
+		},
+		"card": {
+			"addToCart": "Add to cart: {name}",
+			"chooseVariant": "Choose options",
+			"chooseVariantLabel": "Choose options: {name}",
+			"previewLabel": "Preview: {name}"
+		}
+	},
+	"seller": {
+		"notFound": "Seller not found",
+		"messagesTitle": "{name}'s messages",
+		"posts": {
+			"suspendedNotice": "Your store is currently restricted by a platform measure. Posts can only be unpublished or deleted.",
+			"commentsNotice": {
+				"storeNotPublic": "Your store is not public right now, so buyers cannot see these comments.",
+				"unpublished": "This post is unpublished, so buyers cannot see these comments.",
+				"platformTakedown": "This post was taken down by the platform, so buyers cannot see its comments."
+			}
+		},
+		"comments": {
+			"blockAction": "Block this person",
+			"blockTitle": "Block “{name}”?",
+			"blockDescription": "Once blocked, this person can no longer comment on or like your posts and forum, or message you. They can still see your public content, and reviews are not affected. You can unblock them anytime in Blocked list.",
+			"blocked": "Blocked “{name}”"
+		},
+		"inquiries": {
+			"title": "Platform inquiries",
+			"subtitle": "See the questions the platform has about a case and reply. Please reply by the deadline.",
+			"pendingSummary": "{count, plural, one {# inquiry is} other {# inquiries are}} waiting for your reply",
+			"filterLabel": "Inquiry status",
+			"filter": {
+				"all": "All"
+			},
+			"createdAt": "Sent {time}",
+			"deadline": {
+				"due": "Reply by {time}",
+				"overdue": "Reply was due {time} and is overdue; replying now still counts",
+				"overdueChip": "Overdue"
+			},
+			"empty": {
+				"title": "No inquiries",
+				"description": "When the platform has a question about a case, it appears here."
+			},
+			"viewAndReply": "View and reply",
+			"viewDetail": "View details",
+			"backToList": "All inquiries",
+			"detailTitle": "Platform inquiry",
+			"messageHeading": "The platform's inquiry",
+			"notFound": {
+				"title": "Inquiry not found",
+				"description": "This inquiry does not exist or does not belong to this account."
+			},
+			"loadFailed": {
+				"title": "Could not load the inquiry"
+			},
+			"retry": "Retry",
+			"withdrawn": "The platform withdrew this inquiry. No reply is needed.",
+			"withdrawnAt": "The platform withdrew this inquiry on {time}. No reply is needed.",
+			"reply": {
+				"heading": "Your reply",
+				"bodyLabel": "Reply",
+				"bodyPlaceholder": "Explain or provide what the platform asked for.",
+				"tooLong": "The reply is too long. Shorten it and try again",
+				"evidenceLabel": "Attachments (optional)",
+				"evidenceHint": "Attachments are sensitive files. Only the platform can see them after you send, and you will not see them here again.",
+				"submit": "Send reply",
+				"submitting": "Sending reply…",
+				"submitted": "Reply sent",
+				"closed": "This inquiry can no longer be replied to. The latest status is loaded",
+				"viaSellerCenter": "You replied in Seller Center",
+				"offSystem": "The platform recorded your reply made outside the system ({channel})",
+				"receivedAt": "Reply received {time}",
+				"attachmentCount": "{count, plural, one {# attachment} other {# attachments}}"
+			},
+			"error": {
+				"title": "Something went wrong loading platform inquiries",
+				"description": "This page did not load. Your account data is safe. Try again, or go back to platform inquiries.",
+				"home": "Back to platform inquiries"
+			}
+		},
+		"storefront": {
+			"loadMore": "Load more",
+			"loadingMore": "Loading more products…",
+			"unavailable": "Products are unavailable right now. Please try again later.",
+			"fromStart": "Back to the first products",
+			"previewUnavailableTitle": "This product can't be previewed right now",
+			"previewUnavailableBody": "Please try again later."
+		},
+		"delegationActivity": {
+			"title": "Delegation activity",
+			"navLabel": "Delegation activity",
+			"subtitle": "Platform staff entered your store to handle store matters. Every visit is recorded.",
+			"emptyTitle": "No platform staff have operated your store",
+			"emptyDescription": "If they ever do, each session will be listed here",
+			"retry": "Retry",
+			"expand": "View actions",
+			"collapse": "Hide actions",
+			"actionsLabel": "Actions (newest first)",
+			"noActions": "No actions were recorded in this session",
+			"loadMoreSessions": "Load more sessions",
+			"loadMoreActions": "Load more actions",
+			"staffName": "{name} (platform staff)",
+			"reason": "Reason: {reason}",
+			"caseReference": "Case: {code}",
+			"periodActive": "Started {start}",
+			"periodRange": "{start} to {end}",
+			"counts": "Read {reads} / Changed {changes} / Viewed full personal details {reveals}"
+		}
+	},
+	"order": {
+		"checkout": {
+			"incompleteDeliveryDetails": "Delivery details are incomplete. Return to your cart and select a shipping address again."
+		}
+	},
 	"home": {
 		"merchants": {
 			"localMerchants": "Local shop",
@@ -34,10 +173,402 @@
 		}
 	},
 	"account": {
+		"addresses": {
+			"defaultAddressSubtitle": "Your current default home delivery address appears here and is filled in automatically at checkout. Select “Manage” to change the default or add an address."
+		},
 		"signInMethods": {
 			"title": "Sign-in methods",
 			"linked": "Linked",
 			"link": "Link"
+		},
+		"suspension": {
+			"bannerTitle": "Your account is suspended; some features are limited",
+			"bannerLink": "View details",
+			"sectionTitle": "Account restricted",
+			"date": "Suspension date",
+			"category": "Category",
+			"reason": "Explanation",
+			"note": "While suspended you can browse, but you cannot place orders, comment, like, follow or edit your data."
+		},
+		"menu": {
+			"blocked": "Blocked list"
+		},
+		"blocked": {
+			"title": "Blocked list",
+			"loading": "Loading...",
+			"retry": "Retry",
+			"viewMore": "View more",
+			"unblock": "Unblock",
+			"cancel": "Cancel",
+			"emptyTitle": "No blocked users",
+			"emptyDescription": "Stores and buyers you block will appear here.",
+			"stores": "Stores",
+			"buyers": "Buyers",
+			"unblockTitle": "Unblock \"{name}\"?",
+			"unblockBody": "After unblocking, your posts, forums and messages will be visible to each other again."
+		},
+		"reviews": {
+			"loadMoreFailed": "Could not load more reviews. Please try again later.",
+			"retry": "Retry"
+		},
+		"messages": {
+			"peerCustomer": "Customer",
+			"peerSeller": "Seller"
 		}
+	},
+	"feed": {
+		"comments": {
+			"composeAsStore": "Comment as “{storeName}”…",
+			"replyAsStore": "Reply as “{storeName}”…",
+			"composePlaceholder": "Write a comment…",
+			"replyToName": "Reply to {name}…",
+			"replyPlaceholder": "Write a reply…",
+			"selfAlt": "Me",
+			"deleted": "This comment was deleted",
+			"hidden": "This comment was hidden"
+		}
+	},
+	"report": {
+		"menuLabel": "More actions",
+		"menuItem": "Report",
+		"titleStore": "Report store",
+		"titleProduct": "Report product",
+		"titleReview": "Report review",
+		"titleMessage": "Report message",
+		"targetProduct": "Reporting product: {name}",
+		"loginTitle": "Sign in to report",
+		"loginDescription": "Reporting requires you to sign in first.",
+		"loginAction": "Sign in / Sign up",
+		"category": "Category",
+		"categoryPlaceholder": "Select a category",
+		"description": "Details",
+		"descriptionPlaceholder": "Describe what happened",
+		"descriptionOptional": "Details (optional)",
+		"blockConfirm": "Block",
+		"blocking": "Blocking...",
+		"blockStoreDescription": "After blocking, you will no longer see this store's posts or forum, and neither of you can message the other. You can unblock anytime in Blocked list.",
+		"orderNo": "Order number (optional)",
+		"evidence": "Evidence photos (optional)",
+		"evidenceHint": "Up to {max}",
+		"submit": "Submit report",
+		"submitting": "Submitting...",
+		"cancel": "Cancel",
+		"close": "Done",
+		"received": "Report received. You can follow the result under My Reports.",
+		"errorCategoryRequired": "Select a category",
+		"errorDescriptionRequired": "Enter the details",
+		"errorDescriptionTooLong": "Details can be at most {max} characters",
+		"errorOrderNoTooLong": "Order number can be at most {max} characters",
+		"uploadingWait": "Photos are uploading, please wait",
+		"myReportsTitle": "My reports",
+		"myReportsEmpty": "No reports yet",
+		"loading": "Loading...",
+		"loadMore": "Load more",
+		"retry": "Retry",
+		"reasonLine": "Reason: {category}",
+		"orderNoLine": "Order number: {orderNo}",
+		"detailTitle": "Report details",
+		"backToList": "Back to My reports",
+		"resolutionNote": "Platform note",
+		"yourReport": "Your report",
+		"evidenceCount": "{count, plural, one {# evidence photo} other {# evidence photos}} attached",
+		"supplementsHeading": "Additional details ({count}/{max})",
+		"supplementButton": "Add details",
+		"supplementTitle": "Add details",
+		"supplementPlaceholder": "Add what led to the report and what happened",
+		"supplementSubmit": "Submit details",
+		"supplementReceived": "Additional details received"
+	},
+	"sellerShippingFee": {
+		"title": "Shipping fee settings",
+		"metadataTitle": "Shipping fee settings — Seller Center",
+		"loading": "Loading shipping fee settings…",
+		"loadFailed": "Could not load shipping fee settings",
+		"retry": "Reload",
+		"flatFee": "Flat fee per order (NT$)",
+		"threshold": "Free shipping threshold (optional, NT$)",
+		"thresholdHelp": "Shipping is free when the item subtotal reaches the threshold. Not available when the fee is 0.",
+		"handlingDays": "Handling time",
+		"handlingDaysHelp": "Ship within this many days after payment",
+		"days": "{days} days",
+		"save": "Save",
+		"saving": "Saving shipping fee settings…",
+		"configured": "Shipping fee configured",
+		"versionConflict": "Shipping fee settings were updated on another device. Compare the latest settings before saving again.",
+		"latestWithThreshold": "Latest: NT${flatFee} / free shipping at NT${threshold} / {days} days",
+		"latestWithoutThreshold": "Latest: NT${flatFee} / {days} days",
+		"latestUnconfigured": "Latest: no shipping fee is configured"
+	},
+	"sellerCenter": {
+		"products": {
+			"skuShipping": {
+				"unconfiguredCarrier": "(TA-Q-BIN, not configured)"
+			},
+			"batchUnpublishConfirm": "Unpublish {count} products?",
+			"searchPlaceholder": "Search by name, tag or category...",
+			"batchUnpublished": "Unpublished {count} products.",
+			"batchConflict": "Some products were just updated or are not published. The list was refreshed; select again and retry.",
+			"actionConflict": "This product was just updated. The list was refreshed; check it and try again.",
+			"price": {
+				"title": "Adjust prices",
+				"action": "Prices",
+				"price": "Price (NT$)",
+				"compareAt": "Compare-at price (NT$)",
+				"defaultSku": "Default option",
+				"save": "Save",
+				"saving": "Saving…",
+				"invalid": "Prices must be whole numbers.",
+				"conflict": "This product was just updated. The latest version is loaded; check the prices and save again.",
+				"loadFailed": "Could not load the product. Try again later."
+			},
+			"preview": "Preview",
+			"previewHint": "Preview this product as a buyer (nothing is sent)"
+		},
+		"customers": {
+			"loading": "Loading…",
+			"loadMore": "Load more",
+			"loadingMoreCustomers": "Loading more customers…",
+			"filter": "Current filter: {label}",
+			"selectSegment": "Select this segment",
+			"updatingCategory": "Updating category…",
+			"loaded": "{count} customers loaded, more available"
+		},
+		"afterSales": {
+			"refundingLead": "The refund has been submitted and is waiting for the payment provider."
+		},
+		"inventory": {
+			"title": "Inventory",
+			"subtitle": "Watch stock and adjust it per option in place",
+			"searchPlaceholder": "Search product names…",
+			"searchLabel": "Search inventory",
+			"refresh": "Refresh",
+			"refreshing": "Refreshing…",
+			"export": "Export",
+			"summaryLabel": "Inventory summary",
+			"statTotal": "Products",
+			"statLow": "Low stock",
+			"statOut": "Sold out",
+			"shown": "Showing {count}",
+			"filterLabel": "Filter by stock status",
+			"filterAll": "All",
+			"filterLow": "Low stock only",
+			"filterOut": "Sold-out option only",
+			"tableTitle": "Product stock",
+			"tableLabel": "Inventory table",
+			"colName": "Product",
+			"colTotalStock": "Total stock",
+			"colThreshold": "Low-stock threshold",
+			"colStatus": "Status",
+			"colActions": "Actions",
+			"untitled": "Untitled product",
+			"adjust": "Adjust stock",
+			"collapse": "Collapse",
+			"loading": "Loading inventory…",
+			"loadMore": "Load more",
+			"loadingMore": "Loading more products…",
+			"listLabel": "Product inventory list",
+			"mobileItemLabel": "Inventory product \"{name}\"",
+			"stockUnits": "{count} in stock",
+			"defaultSku": "Default option",
+			"level": {
+				"out": "Sold out",
+				"low": "Low",
+				"ok": "OK"
+			},
+			"decrease": "Decrease stock of {name} by 1",
+			"increase": "Increase stock of {name} by 1",
+			"quantityOf": "Stock quantity of {name}",
+			"set": "Set",
+			"saving": "Saving…",
+			"mismatch": "The stock of this option was just updated and is now {current}. Your change was not applied; check it and adjust again.",
+			"loadFailed": "Could not load the options. Try again later.",
+			"loadingSkus": "Loading options…"
+		}
+	},
+	"content": {
+		"faqMetaDescription": "Answers to common Hawkr questions in one place: signing up and logging in, ordering and payment, delivery times, returns and after-sales, seller onboarding and account settings. Whether you are buying for the first time or want to list your products, you can get started on the platform faster.",
+		"faqVipQuestion": "How do I mark a customer as VIP?",
+		"faqVipAnswer": "Open Customer Management, select a customer to open the details, and use the category buttons at the top to set Regular or VIP.",
+		"faqVipStepPick": "Use the category buttons at the top to choose Regular / VIP.",
+		"guideCustomerFilter": "Switch between All and VIP, and filter or sort by tag.",
+		"guideCustomerClass": "Use Customer Category to set Regular or VIP.",
+		"overviewCustomerClass": "Classify customers as Regular or VIP and filter by custom tags"
+	},
+	"payment": {
+		"submit": "Pay now",
+		"submitting": "Processing payment…",
+		"preparing": "Preparing payment…",
+		"confirming": "Confirming payment…",
+		"confirmingHint": "We are confirming the payment result. Please keep this page open.",
+		"notCompleted": "The payment was not completed. Please try again.",
+		"retry": "Pay again",
+		"anomaly": "This payment needs manual review. Please contact support with your order number.",
+		"timeout": "The payment result is still being confirmed. Please check My orders shortly.",
+		"viewOrders": "View my orders",
+		"orderNo": "Order number",
+		"succeeded": "Payment received. Taking you to your order.",
+		"title": "Payment"
+	},
+	"market": {
+		"follow": {
+			"guestTitle": "Log in to see new items from stores you follow",
+			"guestDescription": "Follow stores you like and their new listings appear here, newest first.",
+			"guestAction": "Log in / Sign up",
+			"switchRoleTitle": "Switch to your buyer account to see this",
+			"switchRoleDescription": "New items from followed stores are available on buyer accounts.",
+			"errorTitle": "Couldn't load items from stores you follow",
+			"errorDescription": "Please try again in a moment.",
+			"retry": "Try again"
+		}
+	},
+	"productEditor": {
+		"loading": "Loading product",
+		"back": "Back",
+		"titleCreate": "New product",
+		"titleEdit": "Edit product",
+		"readOnly": "This session cannot edit products, so the content is view-only.",
+		"untitled": "Untitled product",
+		"basic": {
+			"title": "Basics",
+			"description": "Name, category and hashtags, the first things buyers see.",
+			"name": "Product name",
+			"nameCount": "{count} / {max} characters",
+			"categoryGroup": "Category (group)",
+			"categoryLeaf": "Category (subcategory)",
+			"categoryPlaceholder": "Select",
+			"categoriesFailed": "Categories failed to load. Reload the page.",
+			"hashtags": "Hashtags",
+			"hashtagsHint": "Separate with spaces or commas, up to {max}."
+		},
+		"gallery": {
+			"title": "Images",
+			"description": "The first image is the cover, up to {max} images.",
+			"hint": "JPEG / PNG / WebP, up to 10 MB each, up to {max} images; the first is the cover.",
+			"limit": "Limit of {max} images reached",
+			"imageAlt": "Image {n}",
+			"main": "Cover",
+			"makeMain": "Make cover",
+			"earlier": "Move earlier",
+			"later": "Move later",
+			"remove": "Remove",
+			"dismiss": "Dismiss",
+			"progress": "Upload progress",
+			"aiEnhance": "Enhance with AI and upload"
+		},
+		"description": {
+			"title": "Description",
+			"description": "Add paragraphs, images, bullet lists and tables in order.",
+			"type": {
+				"paragraph": "Paragraph",
+				"image": "Image",
+				"list": "Bullet list",
+				"table": "Table"
+			},
+			"add": {
+				"paragraph": "Add paragraph",
+				"image": "Add image",
+				"list": "Add bullet list",
+				"table": "Add table"
+			},
+			"paragraph": "Paragraph text",
+			"imageAlt": "Image alt text (optional)",
+			"listItem": "Item {n}",
+			"removeListItem": "Remove item {n}",
+			"addListItem": "Add item",
+			"cell": "Row {row}, column {col}",
+			"removeRow": "Remove row {n}",
+			"addRow": "Add row",
+			"addColumn": "Add column",
+			"removeColumn": "Remove last column",
+			"moveUp": "Move up",
+			"moveDown": "Move down",
+			"removeBlock": "Remove block"
+		},
+		"options": {
+			"title": "Options and pricing",
+			"description": "Up to two option axes; with none, the product has a single default variant.",
+			"axisTitle": "Option axis {n}",
+			"axisName": "Option name",
+			"axisNamePlaceholder": "For example: Color",
+			"valueLabel": "Value {n}",
+			"removeValue": "Remove value {n}",
+			"addValue": "Add value",
+			"removeAxis": "Remove this axis",
+			"addAxis": "Add option axis",
+			"skuTitle": "Variants ({count})",
+			"defaultSku": "Default variant",
+			"price": "Price (TWD)",
+			"compareAt": "Compare-at price (TWD, optional)",
+			"stockCurrent": "Current stock",
+			"stockInitial": "Initial stock",
+			"stockLockedHint": "Adjust stock of existing variants on the inventory page.",
+			"noCombinations": "Add values to the option axes first."
+		},
+		"advanced": {
+			"title": "Advanced",
+			"description": "Optional, depending on the product.",
+			"lowStock": "Low-stock alert threshold",
+			"lowStockHint": "Alerts when stock is at or below this number and above 0; 0 to {max}. Leave empty for the platform default."
+		},
+		"loadFailure": {
+			"notFoundTitle": "Product not found",
+			"notFoundBody": "The product may have been deleted or does not belong to this store.",
+			"failedTitle": "Could not load the product",
+			"failedBody": "Check your connection and try again.",
+			"back": "Back to products",
+			"retry": "Reload"
+		},
+		"conflict": {
+			"message": "Someone else changed this product. Reload the latest content before editing.",
+			"reload": "Reload",
+			"keepMine": "Keep my edits on the latest version"
+		},
+		"actions": {
+			"save": "Save",
+			"cancel": "Cancel",
+			"publish": "Publish",
+			"unpublish": "Unpublish"
+		},
+		"issues": {
+			"galleryRequiredForActive": "A published product needs at least one image.",
+			"titleRequired": "Enter a product name.",
+			"titleMax": "The product name is limited to {max} characters.",
+			"categoryRequired": "Select a category.",
+			"hashtagsMax": "Up to {max} hashtags.",
+			"galleryMax": "Up to {max} images.",
+			"axesMax": "Up to {max} option axes.",
+			"blocksMax": "Up to {max} description blocks.",
+			"descriptionImagesMax": "Up to {max} description images.",
+			"descriptionRunesMax": "The description text is limited to {max} characters in total.",
+			"paragraphEmpty": "Description block {n}: the paragraph is empty.",
+			"blockImageMissing": "Description block {n}: no image uploaded yet.",
+			"altMax": "Description block {n}: alt text is limited to {max} characters.",
+			"listItemsMax": "Description block {n}: up to {max} items.",
+			"listItemEmpty": "Description block {n}: an item is empty.",
+			"listItemRunesMax": "Description block {n}: each item is limited to {max} characters.",
+			"tableRowsMax": "Description block {n}: up to {max} rows.",
+			"tableCellsMax": "Description block {n}: up to {max} columns.",
+			"tableRagged": "Description block {n}: every row needs the same number of columns.",
+			"tableCellEmpty": "Description block {n}: a table cell is empty.",
+			"tableCellRunesMax": "Description block {n}: each cell is limited to {max} characters.",
+			"axisNameRequired": "Enter a name for option axis {n}.",
+			"axisNameMax": "The name of option axis {n} is limited to {max} characters.",
+			"axisNameDuplicate": "The name of option axis {n} duplicates another axis.",
+			"axisValuesMax": "Option axis {n}: up to {max} values.",
+			"axisValueRequired": "Option axis {n} has an empty value.",
+			"axisValueDuplicate": "Option axis {n}: the value \"{value}\" is duplicated.",
+			"axisValueMax": "Option axis {n}: each value is limited to {max} characters.",
+			"skusMax": "Up to {max} variants.",
+			"priceInvalid": "Variant \"{sku}\": the price must be an integer above 0.",
+			"compareAtInvalid": "Variant \"{sku}\": the compare-at price must be an integer above the price.",
+			"stockInvalid": "Variant \"{sku}\": stock must be 0 or a positive integer.",
+			"lowStockInvalid": "The low-stock threshold must be an integer from 0 to {max}."
+		},
+		"progress": {
+			"save": "Saving…",
+			"publish": "Publishing…",
+			"unpublish": "Unpublishing…"
+		},
+		"uploadingHint": "Images are still uploading. Save once they finish."
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -21,7 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// testStats 建立測試用的 StatsSource（來源與 logger 都是必要的）。
 func testStats(followers FollowerCounts, ratings Ratings) *StatsSource {
 	s, err := NewStatsSource(followers, ratings, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -39,7 +39,7 @@ type fakePublic struct {
 	byCode   int64
 	cards    []model.StoreCard
 	cardIDs  []int64
-	viewed   []int64
+	viewed   []uuid.UUID
 	viewErr  error
 }
 
@@ -58,7 +58,7 @@ func (f *fakePublic) StoreCards(_ context.Context, ids []int64) ([]model.StoreCa
 	return f.cards, nil
 }
 
-func (f *fakePublic) RecordProductView(_ context.Context, id int64) error {
+func (f *fakePublic) RecordProductView(_ context.Context, id uuid.UUID) error {
 	f.viewed = append(f.viewed, id)
 	return f.viewErr
 }
@@ -142,7 +142,6 @@ func TestGetStoreReadsByStoreCodeAndExposesOnlyThePublicFields(t *testing.T) {
 	}
 }
 
-// 店面本身讀得到時，粉絲與評價各自讀取失敗不是 0：欄位不設，client 才分得出「沒有」與「讀不到」；另一邊照樣給。
 func TestGetStoreStatsDistinguishAFailedReadFromZero(t *testing.T) {
 	unavailable := errors.New("upstream unavailable")
 	cases := map[string]struct {
@@ -263,7 +262,6 @@ func viewCtx(signedIn bool) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 }
 
-// 只計訪客：登入的呼叫者收到成功但不計數（買家的瀏覽由 buyer 的 ProductViewed 計入）。
 func TestRecordProductViewCountsOnlyGuests(t *testing.T) {
 	for name, c := range map[string]struct {
 		signedIn bool
@@ -272,10 +270,10 @@ func TestRecordProductViewCountsOnlyGuests(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			m := &fakePublic{}
 			h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})
-			if _, err := h.RecordProductView(viewCtx(c.signedIn), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "42"})); err != nil {
+			if _, err := h.RecordProductView(viewCtx(c.signedIn), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0190a000-0000-7000-8000-00000000002a"})); err != nil {
 				t.Fatal(err)
 			}
-			if len(m.viewed) != c.want || (c.want == 1 && m.viewed[0] != 42) {
+			if len(m.viewed) != c.want || (c.want == 1 && m.viewed[0] != uuid.MustParse("0190a000-0000-7000-8000-00000000002a")) {
 				t.Fatalf("viewed=%v, want %d", m.viewed, c.want)
 			}
 		})
@@ -285,7 +283,7 @@ func TestRecordProductViewCountsOnlyGuests(t *testing.T) {
 func TestRecordProductViewRejectsABadIDAndReportsWriteFailures(t *testing.T) {
 	m := &fakePublic{viewErr: errors.New("db down")}
 	h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})
-	for _, bad := range []string{"", "x", "0", "-1"} {
+	for _, bad := range []string{"", "x", "0", "-1", "42", "00000000000000000000000000000001"} {
 		if _, err := h.RecordProductView(viewCtx(false), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: bad})); !isInvalidArgument(err) && apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("product_id %q err=%v", bad, err)
 		}
@@ -293,14 +291,13 @@ func TestRecordProductViewRejectsABadIDAndReportsWriteFailures(t *testing.T) {
 	if len(m.viewed) != 0 {
 		t.Fatalf("不合法的 id 不該寫入：%v", m.viewed)
 	}
-	if _, err := h.RecordProductView(viewCtx(false), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "5"})); err == nil {
+	if _, err := h.RecordProductView(viewCtx(false), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0190a000-0000-7000-8000-000000000005"})); err == nil {
 		t.Fatal("寫入失敗要回錯誤")
 	}
 }
 
 func protoName(s string) protoreflect.Name { return protoreflect.Name(s) }
 
-// ratingsThatHang 開始讀取之後一直等到 ctx 結束；deadline 記下它收到的時間上限。
 type ratingsThatHang struct {
 	started  chan struct{}
 	deadline chan time.Duration
@@ -315,7 +312,6 @@ func (r ratingsThatHang) StoreRatingStats(ctx context.Context, _ []int64) (map[i
 	return nil, ctx.Err()
 }
 
-// followersAfter 等到評價的讀取已經開始才回答：兩項統計是同時讀的，序列讀取時它等不到而逾時。
 type followersAfter struct{ started chan struct{} }
 
 func (f followersAfter) SubscriberCounts(ctx context.Context, _ []int64) (map[int64]int64, error) {
@@ -327,7 +323,6 @@ func (f followersAfter) SubscriberCounts(ctx context.Context, _ []int64) (map[in
 	}
 }
 
-// 一項統計很慢時店面不被它拖住：每項統計有自己的 statsBudget（deadline），逾時只讓那一項不設，另一項照樣給；兩項同時讀。
 func TestGetStoreStatsAreReadInParallelEachUnderItsOwnBudget(t *testing.T) {
 	started := make(chan struct{})
 	ratings := ratingsThatHang{started: started, deadline: make(chan time.Duration, 1)}
@@ -348,7 +343,6 @@ func TestGetStoreStatsAreReadInParallelEachUnderItsOwnBudget(t *testing.T) {
 	}
 }
 
-// 四份入駐文件都回傳，依契約的數字順序，版本就是模組常數表的現行值，網址一律是絕對網址（站內路徑接在網站網域後面，本來就是絕對的原樣）；不需要登入（ctx 沒有呼叫者），也不讀店家。
 func TestGetSellerAgreementsReturnsTheCurrentVersionsInProtoOrder(t *testing.T) {
 	h, err := NewPublic(&fakePublic{}, testStats(fakeFollowerCounts{}, fakeRatings{}), rpc.Images{}, mustWebOrigin(t))
 	if err != nil {
@@ -362,7 +356,6 @@ func TestGetSellerAgreementsReturnsTheCurrentVersionsInProtoOrder(t *testing.T) 
 	wantKinds := []pb.AgreementKind{
 		pb.AgreementKind_AGREEMENT_KIND_SELLER_TERMS,
 		pb.AgreementKind_AGREEMENT_KIND_KYC_PRIVACY_NOTICE,
-		pb.AgreementKind_AGREEMENT_KIND_PAYUNI_TERMS,
 	}
 	if len(got) != len(wantKinds) {
 		t.Fatalf("agreements=%v", got)
@@ -380,8 +373,8 @@ func TestGetSellerAgreementsReturnsTheCurrentVersionsInProtoOrder(t *testing.T) 
 		}
 	}
 	want := map[pb.AgreementKind]string{
-		pb.AgreementKind_AGREEMENT_KIND_SELLER_TERMS: testWebOrigin + "/seller-terms",
-		pb.AgreementKind_AGREEMENT_KIND_PAYUNI_TERMS: "https://www.payuni.com.tw/terms",
+		pb.AgreementKind_AGREEMENT_KIND_SELLER_TERMS:       testWebOrigin + "/seller-terms",
+		pb.AgreementKind_AGREEMENT_KIND_KYC_PRIVACY_NOTICE: testWebOrigin + "/privacy#seller-kyc-notice",
 	}
 	for _, a := range got {
 		if w, ok := want[a.GetKind()]; ok && a.GetUrl() != w {

@@ -1,16 +1,8 @@
-go 1.27.1
+go 1.27.4
 
 use (
 	.
 	./gateway
 	./monitoring/discord-webhook-gateway
 	./pkg
-	./services/ai-service
-	./services/crm-service
-	./services/im-service
-	./services/invoice-service
-	./services/notification-service
-	./services/review-service
-	./services/seller-service
-	./services/social-service
 )

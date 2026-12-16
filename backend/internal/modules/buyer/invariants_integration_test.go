@@ -4,7 +4,6 @@ package buyer_test
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -75,26 +74,24 @@ func TestProfilePartialUpdateAndPendingWrites(t *testing.T) {
 	_, err = fixture.module.UpdateAddress(ctx, input)
 	must(t, err)
 	must(t, fixture.module.DeleteAddress(ctx, buyer.BuyerID, address.AddressID, 0))
-	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, 10))
+	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(10)))
 	must(t, fixture.module.ClearVisits(ctx, buyer.BuyerID))
-	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, 10))
-	must(t, fixture.module.UnsubscribeRestock(ctx, buyer.BuyerID, 10))
-	_, err = fixture.module.AssignMembership(ctx, AssignMembershipInput{BuyerID: buyer.BuyerID, PlanCode: "basic", RequestID: "pending"})
-	must(t, err)
+	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, pid(10), skuOf(10)))
+	must(t, fixture.module.UnsubscribeRestock(ctx, buyer.BuyerID, skuOf(10)))
 	current, err := fixture.module.Profile(ctx, buyer.AccountID)
 	must(t, err)
-	token := "token"
+	token, _ := stageAvatar(t, fixture, buyer.AccountID)
 	updatedAvatar, err := fixture.module.UpdateProfile(ctx, UpdateProfileInput{
 		BuyerID:           buyer.BuyerID,
 		ExpectedVersion:   current.Version,
 		AvatarStagedToken: &token,
 	})
 	must(t, err)
-	if updatedAvatar.Avatar == nil || *updatedAvatar.Avatar != "avatar/token" {
+	if updatedAvatar.Avatar == nil || !strings.HasPrefix(*updatedAvatar.Avatar, "public/") {
 		t.Fatal(updatedAvatar)
 	}
 	for _, write := range []func() error{
-		func() error { return fixture.module.AddFavorite(ctx, buyer.BuyerID, 10) },
+		func() error { return fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(10)) },
 		func() error { return fixture.module.Follow(ctx, buyer.BuyerID, 10) },
 	} {
 		if err := write(); apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -168,7 +165,7 @@ func TestLongSuggestedNicknameAndClosedPrincipals(t *testing.T) {
 	}
 }
 
-func TestSeededEntitlementAndPlanErrors(t *testing.T) {
+func TestDefaultEntitlementQuota(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
@@ -177,21 +174,6 @@ func TestSeededEntitlementAndPlanErrors(t *testing.T) {
 	must(t, err)
 	if entitlement.PlanCode != "free" || entitlement.MonthlyAnswerLimit != 100 {
 		t.Fatal(entitlement)
-	}
-	_, err = fixture.module.AssignMembership(ctx, AssignMembershipInput{BuyerID: buyer.BuyerID, PlanCode: "missing", RequestID: "invalid"})
-	var domainError *apperr.Error
-	if apperr.KindOf(err) != apperr.KindInvalidInput || !errors.As(err, &domainError) || len(domainError.FieldViolations()) != 1 || domainError.FieldViolations()[0].Field != "plan_code" {
-		t.Fatalf("assign unknown plan: %v", err)
-	}
-	_, err = fixture.module.UpdatePlan(ctx, UpdatePlanInput{PlanCode: "missing", MonthlyAnswerLimit: ptr(int32(100))})
-	if apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("update unknown plan: %v", err)
-	}
-	_, err = fixture.database.Conn(ctx).Exec(ctx, "DELETE FROM buyer.membership_plans WHERE plan_code='free'")
-	must(t, err)
-	_, err = fixture.module.Entitlement(ctx, buyer.BuyerID)
-	if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(err.Error(), "會員方案") || strings.Contains(err.Error(), "買家資料") {
-		t.Fatalf("missing plan mislabeled: %v", err)
 	}
 }
 
@@ -224,13 +206,12 @@ func TestDeletionPIIBoundaries(t *testing.T) {
 	}
 }
 
-// 關閉買家的副作用：補貨取消、BuyerDeleted 恰好一次（時間是關閉當下）、排一個頭像釋放；重送不重複。
 func TestCloseForDeletionEffects(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
 	buyer := profile(t, fixture, 1)
-	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, 10))
+	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, pid(10), skuOf(10)))
 	var deleted []BuyerDeleted
 	events.Subscribe(fixture.bus, func(_ context.Context, event BuyerDeleted) error {
 		deleted = append(deleted, event)
@@ -244,41 +225,6 @@ func TestCloseForDeletionEffects(t *testing.T) {
 	}
 	if count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE buyer_id=$1", buyer.BuyerID) != 0 {
 		t.Fatal("closing left restock active")
-	}
-	if len(fixture.jobs.args) != 1 || fixture.jobs.args[0].Kind() != "buyer.media_sync" {
-		t.Fatal("closing did not enqueue exactly one avatar release", fixture.jobs.args)
-	}
-}
-
-func TestConcurrentMembershipRequestAcrossBuyers(t *testing.T) {
-	t.Parallel()
-	fixture := setup(t)
-	ctx := context.Background()
-	first, second := profile(t, fixture, 1), profile(t, fixture, 2)
-	start := make(chan struct{})
-	results := make(chan error, 2)
-	for _, buyerID := range []int64{first.BuyerID, second.BuyerID} {
-		go func() {
-			<-start
-			_, err := fixture.module.AssignMembership(ctx, AssignMembershipInput{BuyerID: buyerID, PlanCode: "basic", RequestID: "shared"})
-			results <- err
-		}()
-	}
-	close(start)
-	var succeeded, rejected int
-	for range 2 {
-		err := <-results
-		switch {
-		case err == nil:
-			succeeded++
-		case apperr.KindOf(err) == apperr.KindInvalidInput:
-			rejected++
-		default:
-			t.Fatal(err)
-		}
-	}
-	if succeeded != 1 || rejected != 1 || count(t, fixture, "SELECT count(*) FROM buyer.memberships WHERE request_id='shared'") != 1 {
-		t.Fatalf("succeeded=%d rejected=%d", succeeded, rejected)
 	}
 }
 
@@ -312,12 +258,12 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 		timestamps["buyer.deleted"] = event.OccurredAt
 		return nil
 	})
-	must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, 10))
+	must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(10)))
 	must(t, fixture.module.Follow(ctx, buyer.BuyerID, 20))
-	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, 10))
-	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, 10))
+	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(10)))
+	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, pid(10), skuOf(10)))
 	{
-		_, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: 10, Limit: 100, OccurredAt: fixture.now})
+		_, _, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(10), SKUID: skuOf(10), Limit: 100, OccurredAt: fixture.now})
 		must(t, err)
 	}
 	must(t, fixture.module.CloseForDeletion(ctx, buyer.BuyerID))

@@ -3,14 +3,19 @@
 package buyer_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/binary"
 	"errors"
-	"fmt"
+	goimage "image"
+	"image/png"
 	"io"
 	"log/slog"
 	"regexp"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -24,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -32,11 +38,10 @@ var pg *testdb.Server
 func TestMain(module *testing.M) { testdb.Main(module, &pg) }
 
 type queue struct {
-	mu   sync.Mutex
-	args []river.JobArgs
-	opts []*river.InsertOpts
-	fail bool
-	// outsideOK 允許在 transaction 外排入（保底掃描沒有業務寫入，不在 transaction 內）。
+	mu        sync.Mutex
+	args      []river.JobArgs
+	opts      []*river.InsertOpts
+	fail      bool
 	outsideOK bool
 }
 
@@ -54,36 +59,90 @@ func (queue *queue) Enqueue(ctx context.Context, first river.JobArgs, opts *rive
 	return nil
 }
 
+type markDeletedFailer struct {
+	*media.Module
+	fail *atomic.Bool
+}
+
+func (m *markDeletedFailer) MarkDeleted(ctx context.Context, ids []uuid.UUID) error {
+	if err := m.Module.MarkDeleted(ctx, ids); err != nil {
+		return err
+	}
+	if m.fail.Load() {
+		return errors.New("mark deleted failed after insert")
+	}
+	return nil
+}
+
 type fixture struct {
-	database *db.DB
-	module   *Module
-	bus      *events.Bus
-	jobs     *queue
-	media    *media.Fake
-	now      time.Time
+	database        *db.DB
+	module          *Module
+	bus             *events.Bus
+	jobs            *queue
+	failMarkDeleted atomic.Bool
+	media           *media.Module
+	now             time.Time
 }
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "buyer", Dir: Migrations()}))
+	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "media", Dir: media.Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}, migrate.Module{Name: "buyer", Dir: Migrations()}))
 	fixture := &fixture{
 		database: database,
 		bus:      events.NewBus(),
 		jobs:     &queue{},
 		now:      time.Date(2026, 1, 31, 12, 0, 0, 0, time.UTC),
 	}
-	fixture.media = media.NewFake()
-	fixture.media.Key = func(_, token string) string { return "avatar/" + token }
+	fixture.media = media.New(media.Deps{
+		DB:      database,
+		Jobs:    fixture.jobs,
+		Store:   media.NewMemoryStore(),
+		Keyring: testKeyring(t),
+		NewID:   uuid.NewV7,
+		Now:     func() time.Time { return fixture.now },
+		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
 	fixture.module = New(Deps{
 		DB:             database,
 		Events:         fixture.bus,
-		Jobs:           fixture.jobs,
-		Media:          fixture.media,
+		Media:          &markDeletedFailer{Module: fixture.media, fail: &fixture.failMarkDeleted},
+		SKUs:           foundSKUs{},
 		Now:            func() time.Time { return fixture.now },
 		NicknameNumber: func() int { return 42 },
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	return fixture
+}
+
+func testKeyring(t *testing.T) *media.Keyring {
+	t.Helper()
+	ring, err := media.ParseKeyring("k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	must(t, err)
+	return ring
+}
+
+func pngBytes(t *testing.T) []byte {
+	t.Helper()
+	var body bytes.Buffer
+	must(t, png.Encode(&body, goimage.NewNRGBA(goimage.Rect(0, 0, 4, 4))))
+	return body.Bytes()
+}
+
+func stageAvatar(t *testing.T, fixture *fixture, accountID int64) (string, uuid.UUID) {
+	t.Helper()
+	put, err := fixture.media.PutPublic(context.Background(), media.Uploader{ID: accountID}, bytes.NewReader(pngBytes(t)))
+	must(t, err)
+	var assetID uuid.UUID
+	must(t, fixture.database.Conn(context.Background()).QueryRow(context.Background(),
+		"SELECT asset_id FROM media.staged_uploads WHERE token_hash = sha256($1::bytea)", put.Token).Scan(&assetID))
+	return put.Token, assetID
+}
+
+func assetState(t *testing.T, fixture *fixture, assetID uuid.UUID) string {
+	t.Helper()
+	st, err := media.AssetStateOf(context.Background(), fixture.database, assetID)
+	must(t, err)
+	return string(st)
 }
 
 func must(t *testing.T, err error) {
@@ -118,8 +177,6 @@ func addressInput(buyerID int64) AddressInput {
 	}
 }
 
-// 一個帳號一生只有一個買家（W3）：建帳事件建立並授予一次；重送或關閉後再建都違反 buyers_account，
-// 回錯誤讓建帳整筆回滾，不重讀、不建第二個 stint。
 func TestAccountCreatedCreatesTheOnlyBuyer(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -148,7 +205,7 @@ func TestAccountCreatedCreatesTheOnlyBuyer(t *testing.T) {
 	}
 	ds, err := fixture.module.BatchDisplay(ctx, []int64{buyer.BuyerID})
 	must(t, err)
-	if len(ds) != 1 || ds[0].DisplayName != nil || ds[0].Avatar != nil || !ds[0].Deleted {
+	if len(ds) != 1 || ds[0].DisplayName != nil || ds[0].Avatar != nil || ds[0].AvatarAssetID != nil || !ds[0].Deleted {
 		t.Fatal(ds)
 	}
 }
@@ -183,11 +240,11 @@ func TestIdempotentEvents(t *testing.T) {
 		return check(ctx, event.EventID)
 	})
 	for range 2 {
-		must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, 11))
+		must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(11)))
 		must(t, fixture.module.Follow(ctx, buyer.BuyerID, 21))
 	}
 	for range 2 {
-		must(t, fixture.module.RemoveFavorite(ctx, buyer.BuyerID, 11))
+		must(t, fixture.module.RemoveFavorite(ctx, buyer.BuyerID, pid(11)))
 	}
 	if added != 1 || removed != 1 || followed != 1 {
 		t.Fatalf("added=%d removed=%d followed=%d; duplicates must not publish", added, removed, followed)
@@ -202,12 +259,12 @@ func TestDeletionLifecycle(t *testing.T) {
 	_, err := fixture.module.AddAddress(ctx, addressInput(buyer.BuyerID))
 	must(t, err)
 	for _, id := range []int64{11, 12} {
-		must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, id))
+		must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(id)))
 	}
 	must(t, fixture.module.Follow(ctx, buyer.BuyerID, 21))
-	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, 11))
-	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, 11))
-	removed := map[int64]bool{}
+	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(11)))
+	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, pid(11), skuOf(11)))
+	removed := map[uuid.UUID]bool{}
 	deleted := 0
 	events.Subscribe(fixture.bus, func(_ context.Context, event FavoriteRemoved) error {
 		removed[event.ProductID] = true
@@ -224,14 +281,14 @@ func TestDeletionLifecycle(t *testing.T) {
 		t.Fatal("pending closed the stint")
 	}
 	must(t, fixture.module.BeginDeletion(ctx, buyer.BuyerID))
-	for _, fn := range []func() error{func() error { return fixture.module.AddFavorite(ctx, buyer.BuyerID, 13) }, func() error { return fixture.module.Follow(ctx, buyer.BuyerID, 22) }} {
+	for _, fn := range []func() error{func() error { return fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(13)) }, func() error { return fixture.module.Follow(ctx, buyer.BuyerID, 22) }} {
 		if err = fn(); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Fatal(err)
 		}
 	}
 	must(t, fixture.module.CloseForDeletion(ctx, buyer.BuyerID))
 	must(t, fixture.module.CloseForDeletion(ctx, buyer.BuyerID))
-	if deleted != 1 || len(removed) != 2 || !removed[11] || !removed[12] {
+	if deleted != 1 || len(removed) != 2 || !removed[pid(11)] || !removed[pid(12)] {
 		t.Fatalf("deleted=%d favorite events=%v", deleted, removed)
 	}
 	for _, table := range []string{"shipping_addresses", "favorites", "seller_subscriptions", "visit_history"} {
@@ -242,8 +299,8 @@ func TestDeletionLifecycle(t *testing.T) {
 	if count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE buyer_id=$1", buyer.BuyerID) != 0 {
 		t.Fatal("restock active after close")
 	}
-	if len(fixture.jobs.args) != 1 || fixture.jobs.args[0].Kind() != "buyer.media_sync" {
-		t.Fatal(fixture.jobs.args)
+	if len(fixture.jobs.args) != 0 {
+		t.Fatalf("沒有頭像的買家關閉不得排任何 job：%v", fixture.jobs.args)
 	}
 	secondBuyer := profile(t, fixture, 8)
 	must(t, fixture.module.CloseForDeletion(ctx, secondBuyer.BuyerID))
@@ -252,8 +309,6 @@ func TestDeletionLifecycle(t *testing.T) {
 	}
 }
 
-// 每個買家最多 MaxAddresses（20）筆地址（W4）：第 21 筆回 FailedPrecondition 且不寫入；刪掉一筆後可再新增。
-// 預設頁大小就是上限，一頁即完整清單。
 func TestAddressCap(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -399,52 +454,35 @@ func TestRestockFanOutNotifiesOnce(t *testing.T) {
 		return nil
 	})
 	for _, id := range []int64{first.BuyerID, first.BuyerID, second.BuyerID} {
-		must(t, fixture.module.SubscribeRestock(ctx, id, 11))
+		must(t, fixture.module.SubscribeRestock(ctx, id, pid(11), skuOf(11)))
 	}
 	{
-		_, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: 11, Limit: 100, OccurredAt: fixture.now})
+		_, _, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(11), SKUID: skuOf(11), Limit: 100, OccurredAt: fixture.now})
 		must(t, err)
 	}
 	{
-		_, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: 11, Limit: 100, OccurredAt: fixture.now})
+		_, _, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(11), SKUID: skuOf(11), Limit: 100, OccurredAt: fixture.now})
 		must(t, err)
 	}
 	if targeted[first.BuyerID] != 1 || targeted[second.BuyerID] != 1 {
 		t.Fatal(targeted)
 	}
-	checks, err := fixture.module.BatchCheckRestock(ctx, first.BuyerID, []int64{11})
+	checks, err := fixture.module.BatchCheckRestock(ctx, first.BuyerID, []uuid.UUID{pid(11)})
 	must(t, err)
-	if checks[11] {
+	if checks[pid(11)] {
 		t.Fatal("notified still active")
 	}
 }
 
-func TestMembershipIdempotency(t *testing.T) {
+func TestEntitlementIsFreePlanWithRollingPeriod(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
 	buyer := profile(t, fixture, 1)
-	other := profile(t, fixture, 2)
-	var err error
-	input := AssignMembershipInput{BuyerID: buyer.BuyerID, PlanCode: "basic", RequestID: "request-1"}
-	first, err := fixture.module.AssignMembership(ctx, input)
+	first, err := fixture.module.Entitlement(ctx, buyer.BuyerID)
 	must(t, err)
-	second, err := fixture.module.AssignMembership(ctx, input)
-	must(t, err)
-	if first != second {
-		t.Fatal(first, second)
-	}
-	input.PlanCode = "premium"
-	if _, err = fixture.module.AssignMembership(ctx, input); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatal("same key different plan accepted", err)
-	}
-	input.PlanCode = "basic"
-	input.BuyerID = other.BuyerID
-	if _, err = fixture.module.AssignMembership(ctx, input); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatal("same key different buyer accepted", err)
-	}
-	if count(t, fixture, "SELECT count(*) FROM buyer.memberships") != 1 {
-		t.Fatal("idempotency added rows")
+	if first.PlanCode != "free" || !first.PeriodStart.Equal(buyer.CreatedAt) {
+		t.Fatal(first)
 	}
 	fixture.now = fixture.now.AddDate(0, 0, 31)
 	ent, err := fixture.module.Entitlement(ctx, buyer.BuyerID)
@@ -454,67 +492,105 @@ func TestMembershipIdempotency(t *testing.T) {
 	}
 }
 
-func TestAvatarOrder(t *testing.T) {
-	t.Parallel()
-	fixture := setup(t)
-	ctx := context.Background()
-	buyer := profile(t, fixture, 98)
-	token := "staged"
-	updated, err := fixture.module.UpdateProfile(ctx, UpdateProfileInput{
-		BuyerID:           buyer.BuyerID,
-		ExpectedVersion:   buyer.Version,
-		AvatarStagedToken: &token,
-	})
-	must(t, err)
-	if updated.Avatar == nil || *updated.Avatar != "avatar/staged" {
-		t.Fatal(updated)
-	}
-	if len(fixture.jobs.args) != 1 || fixture.jobs.args[0].Kind() != "buyer.media_sync" {
-		t.Fatalf("reference registration must be a sync job: %v", fixture.jobs.args)
-	}
-	ref := media.Ref{Type: media.RefTypeBuyerAvatar, ID: fmt.Sprint(buyer.BuyerID)}
-	if got := fixture.media.Referenced(ref); len(got) != 0 {
-		t.Fatalf("a write must not create references: %v", got)
-	}
-	if _, err := fixture.module.SyncMedia(ctx, ref); err != nil {
-		t.Fatal(err)
-	}
-	if got := fixture.media.Referenced(ref); fmt.Sprint(got) != "[asset-staged]" {
-		t.Fatalf("references after sync = %v", got)
-	}
-	must(t, fixture.database.InTx(ctx, func(ctx context.Context) error {
-		_, err := fixture.module.UpdateProfile(ctx, UpdateProfileInput{
-			BuyerID:           buyer.BuyerID,
-			ExpectedVersion:   updated.Version,
-			AvatarStagedToken: &token,
-		})
-		if apperr.KindOf(err) != apperr.KindFailedPrecondition {
-			t.Fatalf("nested avatar=%v", err)
-		}
-		return nil
-	}))
-}
-
-func TestEventAndJobFailureRollBack(t *testing.T) {
+func TestEventFailuresRollBack(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
 	buyer := profile(t, fixture, 1)
 	events.Subscribe(fixture.bus, func(context.Context, FavoriteAdded) error { return errors.New("reject event") })
-	if err := fixture.module.AddFavorite(ctx, buyer.BuyerID, 1); err == nil {
+	if err := fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(1)); err == nil {
 		t.Fatal("event rejection lost")
 	}
 	if count(t, fixture, "SELECT count(*) FROM buyer.favorites") != 0 {
 		t.Fatal("favorite survived event failure")
 	}
-	fixture.jobs.fail = true
+	events.Subscribe(fixture.bus, func(context.Context, BuyerDeleted) error { return errors.New("reject close event") })
 	if err := fixture.module.CloseForDeletion(ctx, buyer.BuyerID); err == nil {
-		t.Fatal("job rejection lost")
+		t.Fatal("close event rejection lost")
 	}
 	buyer, err := fixture.module.Profile(ctx, 1)
 	must(t, err)
 	if buyer.Status != Active {
-		t.Fatal("close survived job failure")
+		t.Fatal("close survived event failure")
+	}
+}
+
+func TestRestockFanOutIsPerSKU(t *testing.T) {
+	t.Parallel()
+	fixture := setup(t)
+	ctx := context.Background()
+	first := profile(t, fixture, 1)
+	second := profile(t, fixture, 2)
+	var got []RestockTargeted
+	events.Subscribe(fixture.bus, func(_ context.Context, event RestockTargeted) error {
+		got = append(got, event)
+		return nil
+	})
+	must(t, fixture.module.SubscribeRestock(ctx, first.BuyerID, pid(11), skuOf(1)))
+	must(t, fixture.module.SubscribeRestock(ctx, second.BuyerID, pid(11), skuOf(2)))
+	must(t, fixture.module.SubscribeRestock(ctx, first.BuyerID, pid(11), skuOf(2)))
+	must(t, fixture.module.SubscribeRestock(ctx, first.BuyerID, pid(11), skuOf(1)))
+	if n := count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions"); n != 3 {
+		t.Fatalf("subscriptions=%d, want 3 (一個買家一個 SKU 一列)", n)
+	}
+	_, more, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(11), SKUID: skuOf(1), Limit: 100, ProductName: "蘋果", ImageKey: "public/apple", OccurredAt: fixture.now})
+	must(t, err)
+	if more || len(got) != 1 || got[0].BuyerID != first.BuyerID || got[0].SKUID != skuOf(1) || got[0].ProductID != pid(11) || got[0].ProductName != "蘋果" {
+		t.Fatalf("more=%v events=%+v, want only the first buyer for SKU 1", more, got)
+	}
+	if n := count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE sku_id=$1", skuOf(2)); n != 2 {
+		t.Fatalf("other SKU subscriptions=%d, want 2 untouched", n)
+	}
+	if n := count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE sku_id=$1", skuOf(1)); n != 0 {
+		t.Fatalf("notified SKU subscriptions=%d, want 0 (一次性)", n)
+	}
+	checks, err := fixture.module.BatchCheckRestock(ctx, first.BuyerID, []uuid.UUID{pid(11), pid(12)})
+	must(t, err)
+	if !checks[pid(11)] || checks[pid(12)] {
+		t.Fatalf("product-level check=%v, want product 11 still subscribed via SKU 2", checks)
+	}
+}
+
+func TestPurgeRestockSKUs(t *testing.T) {
+	t.Parallel()
+	fixture := setup(t)
+	ctx := context.Background()
+	first := profile(t, fixture, 1)
+	second := profile(t, fixture, 2)
+	for _, buyer := range []int64{first.BuyerID, second.BuyerID} {
+		must(t, fixture.module.SubscribeRestock(ctx, buyer, pid(11), skuOf(1)))
+		must(t, fixture.module.SubscribeRestock(ctx, buyer, pid(11), skuOf(2)))
+		must(t, fixture.module.SubscribeRestock(ctx, buyer, pid(12), skuOf(3)))
+	}
+	for range 2 {
+		must(t, fixture.module.PurgeRestockSKUs(ctx, []uuid.UUID{skuOf(1), skuOf(3), skuOf(99)}))
+	}
+	must(t, fixture.module.PurgeRestockSKUs(ctx, nil))
+	if n := count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions"); n != 2 {
+		t.Fatalf("subscriptions=%d, want only SKU 2 of the two buyers", n)
+	}
+	if n := count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE sku_id=$1", skuOf(2)); n != 2 {
+		t.Fatalf("SKU 2 subscriptions=%d, want 2", n)
+	}
+}
+
+func TestVisitsRoundTripUUIDProductIDs(t *testing.T) {
+	t.Parallel()
+	fixture := setup(t)
+	ctx := context.Background()
+	buyer := profile(t, fixture, 1)
+	products := []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
+	for _, id := range []uuid.UUID{products[0], products[1], products[0]} {
+		must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, id))
+	}
+	page, err := fixture.module.ListVisits(ctx, ProductListInput{BuyerID: buyer.BuyerID})
+	must(t, err)
+	seen := map[uuid.UUID]bool{}
+	for _, item := range page.Items {
+		seen[item.ID] = true
+	}
+	if len(page.Items) != 2 || !seen[products[0]] || !seen[products[1]] {
+		t.Fatalf("visits=%+v, want both products once", page.Items)
 	}
 }
 
@@ -530,7 +606,7 @@ func TestSchemaConstraints(t *testing.T) {
 			t.Fatal("DB accepted invalid enum/invariant", sql)
 		}
 	}
-	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, 11))
+	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, pid(11), skuOf(11)))
 	if _, err = fixture.database.Conn(ctx).Exec(ctx, "UPDATE buyer.restock_subscriptions SET status='bad' WHERE buyer_id=$1", buyer.BuyerID); err == nil {
 		t.Fatal("invalid restock status")
 	}
@@ -547,30 +623,39 @@ func TestKeysetPaginationAndVisits(t *testing.T) {
 		return nil
 	})
 	for _, id := range []int64{1, 2, 3} {
-		must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, id))
-		must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, id))
+		must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(id)))
+		must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(id)))
 	}
-	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, 1))
+	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(1)))
 	if views != 4 {
 		t.Fatal(views)
 	}
-	page, err := fixture.module.ListFavorites(ctx, ListInput{BuyerID: buyer.BuyerID, PageSize: 2})
+	page, err := fixture.module.ListFavorites(ctx, ProductListInput{BuyerID: buyer.BuyerID, PageSize: 2})
 	must(t, err)
-	if len(page.Items) != 2 || page.Items[0].ID != 3 || page.Next == nil {
+	if len(page.Items) != 2 || page.Items[0].ID != pid(3) || page.Next == nil {
 		t.Fatal(page)
 	}
-	page, err = fixture.module.ListFavorites(ctx, ListInput{BuyerID: buyer.BuyerID, PageSize: 2, After: page.Next})
+	page, err = fixture.module.ListFavorites(ctx, ProductListInput{BuyerID: buyer.BuyerID, PageSize: 2, After: page.Next})
 	must(t, err)
-	if len(page.Items) != 1 || page.Items[0].ID != 1 || page.Next != nil {
+	if len(page.Items) != 1 || page.Items[0].ID != pid(1) || page.Next != nil {
 		t.Fatal(page)
 	}
 	must(t, fixture.module.ClearVisits(ctx, buyer.BuyerID))
-	visits, err := fixture.module.ListVisits(ctx, ListInput{BuyerID: buyer.BuyerID})
+	visits, err := fixture.module.ListVisits(ctx, ProductListInput{BuyerID: buyer.BuyerID})
 	must(t, err)
 	if len(visits.Items) != 0 {
 		t.Fatal(visits)
 	}
 }
+
+func pid(n int64) uuid.UUID {
+	var id uuid.UUID
+	binary.BigEndian.PutUint64(id[8:], uint64(n))
+	id[0] = 0x01
+	return id
+}
+
+func skuOf(n int64) uuid.UUID { return pid(1000 + n) }
 
 func stringsOf[T ~string](values []T) []string {
 	out := make([]string, len(values))
@@ -590,8 +675,6 @@ func TestEnumChecksMatchGo(t *testing.T) {
 	}{
 		{"buyers", "buyers_status_check", stringsOf(StatusValues())},
 		{"buyers", "buyers_gender_check", stringsOf(GenderValues())},
-		{"memberships", "memberships_source_check", stringsOf(MembershipSourceValues())},
-		{"memberships", "memberships_status_check", stringsOf(MembershipStatusValues())},
 	} {
 		for _, value := range tt.values {
 			if !regexp.MustCompile(`^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$`).MatchString(value) {
@@ -613,47 +696,10 @@ func TestEnumChecksMatchGo(t *testing.T) {
 	}
 }
 
-func TestMembershipWriteAndDBConstraints(t *testing.T) {
-	t.Parallel()
-	fixture := setup(t)
-	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
-	var err error
-	zero := int32(0)
-	negative := int64(-1)
-	for _, input := range []UpdatePlanInput{{PlanCode: "free", MonthlyAnswerLimit: &zero}, {PlanCode: "free", MonthlyPriceTWD: &negative}, {PlanCode: "free"}} {
-		if _, err = fixture.module.UpdatePlan(ctx, input); apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Fatal("invalid plan accepted", err)
-		}
-	}
-	if _, err := fixture.module.Plan(ctx, "missing"); apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("missing plan=%v", err)
-	}
-	largePrice := int64(1 << 31)
-	updated, err := fixture.module.UpdatePlan(ctx, UpdatePlanInput{PlanCode: "basic", MonthlyPriceTWD: &largePrice})
-	if err != nil || updated.MonthlyPriceTWD != largePrice {
-		t.Fatalf("price=%+v err=%v", updated, err)
-	}
-	read, err := fixture.module.Plan(ctx, "basic")
-	if err != nil || read.MonthlyPriceTWD != largePrice {
-		t.Fatalf("plan=%+v err=%v", read, err)
-	}
-	_, err = fixture.module.AssignMembership(ctx, AssignMembershipInput{BuyerID: buyer.BuyerID, PlanCode: "free", RequestID: "one"})
-	must(t, err)
-	for _, stmt := range []string{"UPDATE buyer.memberships SET source='invalid' WHERE buyer_id=$1", "UPDATE buyer.memberships SET source='SYSTEM_DEFAULT' WHERE buyer_id=$1", "UPDATE buyer.memberships SET request_id='' WHERE buyer_id=$1", "UPDATE buyer.memberships SET status='invalid' WHERE buyer_id=$1", "UPDATE buyer.memberships SET period_end=period_start WHERE buyer_id=$1"} {
-		if _, err = fixture.database.Conn(ctx).Exec(ctx, stmt, buyer.BuyerID); err == nil {
-			t.Fatal("DB accepted", stmt)
-		}
-	}
-	_, err = fixture.database.Conn(ctx).Exec(ctx, "INSERT INTO buyer.memberships(id,buyer_id,plan_code,period_start,period_end,source,status,request_id,created_at) VALUES ($1,$2,'free',$3,$4,'ADMIN','ACTIVE','two',$3)", uuid.NewV7(), buyer.BuyerID, fixture.now, fixture.now.AddDate(0, 1, 0))
-	if err == nil {
-		t.Fatal("DB accepted two active memberships")
-	}
-	_, err = fixture.module.AssignMembership(ctx, AssignMembershipInput{BuyerID: buyer.BuyerID, PlanCode: "free", RequestID: "two"})
-	must(t, err)
-	if count(t, fixture, "SELECT count(*) FROM buyer.memberships WHERE buyer_id=$1 AND status='ACTIVE'", buyer.BuyerID) != 1 {
-		t.Fatal("assignment did not supersede")
-	}
-}
-
 func ptr[T any](value T) *T { return &value }
+
+type foundSKUs struct{}
+
+func (foundSKUs) LockForSubscription(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
+}

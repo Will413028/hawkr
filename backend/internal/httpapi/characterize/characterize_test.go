@@ -9,7 +9,6 @@ import (
 	"connectrpc.com/connect"
 )
 
-// Probe 要記下 Errorf，也要在 Fatalf 時停下情境：突變測試靠它判斷情境抓到了錯的資料。
 func TestProbeRecordsFailuresAndStopsAtFatal(t *testing.T) {
 	reached := false
 	s := Scenario[int]{Name: "x", Run: func(_ context.Context, t T, _ int) {
@@ -48,7 +47,6 @@ func TestErrorsMapToTheSameKinds(t *testing.T) {
 			t.Errorf("HTTP %d → %v，預期 %v", c.status, err, c.kind)
 		}
 	}
-	// envelope 的 code 優先於 HTTP status（gateway 的業務錯誤常回 200 帶非 0 的 code）。
 	if err := RESTKind(http.StatusOK, http.StatusNotFound); !errors.Is(err, ErrNotFound) {
 		t.Errorf("code 404 → %v", err)
 	}

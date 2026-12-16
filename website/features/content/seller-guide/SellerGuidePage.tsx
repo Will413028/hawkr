@@ -5,11 +5,6 @@ import ContentIcon from "@/features/content/shared/ContentIcon";
 import { useAuth } from "@/lib/auth/context";
 import { sellerGuideChapters } from "@/lib/content/seller-guide-data";
 
-/**
- * Seller guide as a plain text manual: every chapter and step is on the page
- * (searchable, copyable, readable by screen readers). The content is
- * `lib/content/seller-guide-data.ts`.
- */
 export default function SellerGuidePage() {
 	const { activeRole, status } = useAuth();
 	const frameWidthClass =
@@ -49,23 +44,28 @@ export default function SellerGuidePage() {
 					{sellerGuideChapters.map((chapter) => {
 						const chapterHeadingId = `guide-text-${chapter.id}`;
 						return (
-							<section key={chapter.id} aria-labelledby={chapterHeadingId}>
-								<div className="mb-4 flex items-center gap-3">
-									<span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-[var(--color-primary)] text-hk-inverse">
-										<ContentIcon icon={chapter.icon} />
-									</span>
-									<div className="min-w-0">
-										<h2
-											id={chapterHeadingId}
-											className="m-0 font-[var(--font-chinese)] text-[length:var(--text-xl)] font-bold leading-7 text-[var(--ink-body)]"
-										>
-											{chapter.name}
-										</h2>
-										<p className="m-0 font-[var(--font-chinese)] text-[length:var(--text-sm)] leading-6 text-hk-body">
-											{chapter.items.length} 個主題
-										</p>
+							<section
+								key={chapter.id}
+								aria-labelledby={chapter.name ? chapterHeadingId : undefined}
+							>
+								{chapter.name ? (
+									<div className="mb-4 flex items-center gap-3">
+										<span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-[var(--color-primary)] text-hk-inverse">
+											<ContentIcon icon={chapter.icon} />
+										</span>
+										<div className="min-w-0">
+											<h2
+												id={chapterHeadingId}
+												className="m-0 font-[var(--font-chinese)] text-[length:var(--text-xl)] font-bold leading-7 text-[var(--ink-body)]"
+											>
+												{chapter.name}
+											</h2>
+											<p className="m-0 font-[var(--font-chinese)] text-[length:var(--text-sm)] leading-6 text-hk-body">
+												{chapter.items.length} 個主題
+											</p>
+										</div>
 									</div>
-								</div>
+								) : null}
 
 								<div className="flex flex-col gap-4">
 									{chapter.items.map((item) => (

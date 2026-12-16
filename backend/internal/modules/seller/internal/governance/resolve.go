@@ -16,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// resultNote 驗證給檢舉人的結果說明（選填，最多 2000 字）並去掉前後空白；空字串是沒有說明（nil）。
 func resultNote(note string) (*string, error) {
 	trimmed := model.Text(note)
 	if trimmed != nil && utf8.RuneCountInString(*trimmed) > model.NoteBodyMaxRunes {
@@ -25,8 +24,6 @@ func resultNote(note string) (*string, error) {
 	return trimmed, nil
 }
 
-// Resolve 設定通報的結果（已採取措施、未違規、內容不足、重複、濫報）；結果設定後不能修改。已採取措施只能設在案件裡的通報，而且案件要有導出的措施或已有成員的結果是已採取措施；
-// 還沒分案的通報可以直接設定其他四個結果（不開案件）。鎖順序：店家列 → 通報列（比對版本）→ 案件列（有案件時），在鎖住之後以 Availability().Resolve 判斷；發出 ReportResolved。
 func (s *Service) Resolve(ctx context.Context, in model.ResolveReportInput) (model.AdminReport, error) {
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.AdminReport{}, err

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Button } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
+import { measureActorText } from "@/lib/measure-actor";
 import { unavailableLabels } from "@/lib/unavailability";
 import {
 	appealDeadlineText,
@@ -29,10 +30,6 @@ function timeText(value: Measure["createTime"]): string {
 	return value ? formatDateTimeShort(timestampDate(value)) : "-";
 }
 
-/**
- * 停權中的紅色狀態卡，一個生效中的措施一張。風險依據：風險類型、給賣家的理由、建立時間與操作者 ID、結束時間與複審期限，
- * 以及結束入口（措施的 `can_end` 為真才有；不能結束時顯示 `end_unavailabilities` 的第一個原因，例如違規依據的措施要撤銷）。每一張都連到措施詳情頁（/admin/measures/[id]）。
- */
 function ActiveMeasureCard({
 	measure,
 	endPending,
@@ -40,7 +37,6 @@ function ActiveMeasureCard({
 }: ActiveMeasureCardProps) {
 	const appealDeadline = appealDeadlineText(measure);
 	const endTime = endTimeText(measure);
-	// 不能結束時（例如依據違規認定的停權）顯示伺服器給的第一個原因，client 不自己寫句子。
 	const endReason = measure.canEnd
 		? undefined
 		: unavailableLabels(measure.endUnavailabilities)[0];
@@ -59,7 +55,8 @@ function ActiveMeasureCard({
 					給賣家的理由：{measure.statement || "-"}
 					<br />
 					建立時間：{timeText(measure.createTime)}
-					{" · "}操作者 ID：{measure.createdByAdminId || "-"}
+					{" · "}
+					{measureActorText(measure.creator)}
 					{measure.period?.startTime && (
 						<>
 							<br />
@@ -107,10 +104,6 @@ function ActiveMeasureCard({
 	);
 }
 
-/**
- * 預定終止（「預定終止：{日期時間}」）：帳號範圍、state=SCHEDULED 的終止措施（ListMeasures），顯示在停權狀態區上方。
- * 沒有預定終止時不渲染；讀取失敗要說出來（不能因為讀不到就當成沒有）並可重試。
- */
 export function ScheduledTerminationNotice({
 	accountId,
 }: {
@@ -148,10 +141,6 @@ export function ScheduledTerminationNotice({
 	);
 }
 
-/**
- * 停權狀態區：GetStore.active_measures 的每一個措施各一張卡（帳號此刻全部生效中的，含跨 stint 繼承的）。
- * 頁面不自己決定有幾張卡；結束的開關只看店家閘與措施自己的 `can_end`。
- */
 export function ActiveMeasureCards({
 	active,
 	endPending,

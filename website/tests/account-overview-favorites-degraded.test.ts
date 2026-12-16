@@ -5,10 +5,9 @@ import {
 	type Favorite,
 	FavoriteSchema,
 } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-
-/** The overview rail shows active products and reserves its empty state for an empty collection. */
 
 function favorite(id: string, deleted = false): Favorite {
 	return create(FavoriteSchema, {
@@ -18,7 +17,9 @@ function favorite(id: string, deleted = false): Favorite {
 			image: deleted
 				? undefined
 				: { uriTemplate: "https://media.example/i/{preset}/product.png" },
-			available: !deleted,
+			availability: deleted
+				? ProductAvailability.UNSPECIFIED
+				: ProductAvailability.IN_STOCK,
 			deleted,
 		},
 	});
@@ -77,13 +78,11 @@ async function renderOverview(items: Favorite[]): Promise<string> {
 			useOrderStatusCounts: () => ({ counts: {} }),
 		},
 	});
-	// 常買賣家的店家卡片自己讀 React Query；這個測試不渲染它（卡片呈現另有單元測試）。
 	mock.module("@/lib/seller/useStoreCardViews", {
 		exports: {
 			useStoreCardViews: () => ({ views: new Map(), settled: false }),
 		},
 	});
-	// 措施與申覆入口自己讀 React Query；這個測試不渲染它（入口另有單元測試）。
 	mock.module("@/features/seller/measures/MeasuresAccountEntry", {
 		exports: { default: () => null },
 	});

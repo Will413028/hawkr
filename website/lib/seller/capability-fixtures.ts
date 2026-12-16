@@ -1,8 +1,3 @@
-/**
- * 單元測試用的 `GetMyStoreResponse.capabilities` 組裝：照 proto 的形狀（`CapabilityStatus`）建出
- * 啟用的能力與店家的公開曝光狀態，測試不必各自拼 wire 形狀。
- */
-
 import { create } from "@bufbuild/protobuf";
 import {
 	type CapabilityStatus,
@@ -11,7 +6,6 @@ import {
 	type SellerRequirement,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 
-/** 這些能力都啟用（沒有缺項）。 */
 export function activeStatuses(
 	capabilities: readonly SellerCapability[],
 ): CapabilityStatus[] {
@@ -20,7 +14,6 @@ export function activeStatuses(
 	);
 }
 
-/** 店家狀態 `PUBLIC_LISTING`：缺的條件為空才啟用。 */
 export function publicListingStatus(
 	missing: readonly SellerRequirement[],
 ): CapabilityStatus {
@@ -31,16 +24,9 @@ export function publicListingStatus(
 	});
 }
 
-/**
- * 一整組能力狀態：`granted` 啟用，其餘的能力都沒啟用並缺 `missing`（伺服器的契約：沒啟用的能力至少缺一項）。
- * `extraMissing` 可以替個別能力指定不同的缺項（例如物流建店缺 KYC_APPROVED）。
- */
 export function capabilityStatuses(
 	granted: readonly SellerCapability[],
 	missing: readonly SellerRequirement[],
-	extraMissing: Partial<
-		Record<SellerCapability, readonly SellerRequirement[]>
-	> = {},
 ): CapabilityStatus[] {
 	const all = Object.values(SellerCapability).filter(
 		(v): v is SellerCapability =>
@@ -53,7 +39,7 @@ export function capabilityStatuses(
 		return create(CapabilityStatusSchema, {
 			capability,
 			active,
-			missing: active ? [] : [...(extraMissing[capability] ?? missing)],
+			missing: active ? [] : [...missing],
 		});
 	});
 }

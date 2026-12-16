@@ -20,7 +20,7 @@ test("a locale other than the default is published only after every launch block
 		assert.deepEqual(
 			LAUNCH_BLOCKERS,
 			[],
-			`${surface} publishes ${added.join(", ")} while lib/intl/locales.ts LAUNCH_BLOCKERS is not empty: finish them first (plan 2026-09-29-a3-buyer-seller.md, I-web-0 "發佈 en 之前").`,
+			`${surface} publishes ${added.join(", ")} while lib/intl/locales.ts LAUNCH_BLOCKERS is not empty: finish them first (plan git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md, I-web-0 "發佈 en 之前").`,
 		);
 	}
 });

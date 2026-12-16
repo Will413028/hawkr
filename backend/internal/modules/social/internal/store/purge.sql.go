@@ -75,7 +75,6 @@ type ListActorCommentLikeBatchRow struct {
 	PostID    uuid.UUID
 }
 
-// 互動者（買家或店家）的留言讚；帶回留言的所屬貼文，給快取失效。
 func (q *Queries) ListActorCommentLikeBatch(ctx context.Context, arg ListActorCommentLikeBatchParams) ([]ListActorCommentLikeBatchRow, error) {
 	rows, err := q.db.Query(ctx, listActorCommentLikeBatch, arg.ActorKind, arg.ActorID, arg.MaxRows)
 	if err != nil {
@@ -105,7 +104,6 @@ type ListBuyerLikedPostBatchParams struct {
 	MaxRows int32
 }
 
-// 先列出再刪除：清除 job 要先依固定順序鎖 stats 列，才能開始刪（counts-brief.md §4.6）。
 func (q *Queries) ListBuyerLikedPostBatch(ctx context.Context, arg ListBuyerLikedPostBatchParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listBuyerLikedPostBatch, arg.BuyerID, arg.MaxRows)
 	if err != nil {
@@ -155,8 +153,84 @@ func (q *Queries) ListBuyerSharedPostBatch(ctx context.Context, arg ListBuyerSha
 	return items, nil
 }
 
-const lockBuyerCommentBatch = `-- name: LockBuyerCommentBatch :many
+const listInactiveBuyersWithSocialContent = `-- name: ListInactiveBuyersWithSocialContent :many
+SELECT ib.buyer_id FROM buyer.pub_inactive_buyers() AS ib
+WHERE ib.buyer_id > $1::bigint
+  AND (
+    EXISTS (SELECT 1 FROM social.comments c WHERE c.actor_kind = 'BUYER' AND c.actor_id = ib.buyer_id AND (c.deleted_at IS NULL OR c.body IS NOT NULL))
+    OR EXISTS (SELECT 1 FROM social.forum_entries e WHERE e.actor_kind = 'BUYER' AND e.actor_id = ib.buyer_id AND (e.deleted_at IS NULL OR e.body IS NOT NULL))
+    OR EXISTS (SELECT 1 FROM social.post_likes l WHERE l.buyer_id = ib.buyer_id)
+    OR EXISTS (SELECT 1 FROM social.post_shares s WHERE s.buyer_id = ib.buyer_id)
+    OR EXISTS (SELECT 1 FROM social.comment_likes cl WHERE cl.actor_kind = 'BUYER' AND cl.actor_id = ib.buyer_id)
+  )
+ORDER BY ib.buyer_id
+LIMIT $2
+`
 
+type ListInactiveBuyersWithSocialContentParams struct {
+	AfterID int64
+	MaxRows int32
+}
+
+func (q *Queries) ListInactiveBuyersWithSocialContent(ctx context.Context, arg ListInactiveBuyersWithSocialContentParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listInactiveBuyersWithSocialContent, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRetiredStoresWithSocialContent = `-- name: ListRetiredStoresWithSocialContent :many
+SELECT rs.store_id FROM seller.pub_retired_stores() AS rs
+WHERE rs.store_id > $1::bigint
+  AND (
+    EXISTS (SELECT 1 FROM social.posts p WHERE p.store_id = rs.store_id AND (p.deleted_at IS NULL OR p.image_asset_id IS NOT NULL))
+    OR EXISTS (SELECT 1 FROM social.comments c WHERE c.actor_kind = 'STORE' AND c.actor_id = rs.store_id AND c.deleted_at IS NULL)
+    OR EXISTS (SELECT 1 FROM social.forum_entries e WHERE e.deleted_at IS NULL AND (e.store_id = rs.store_id OR (e.actor_kind = 'STORE' AND e.actor_id = rs.store_id)))
+    OR EXISTS (SELECT 1 FROM social.comment_likes cl WHERE cl.actor_kind = 'STORE' AND cl.actor_id = rs.store_id)
+  )
+ORDER BY rs.store_id
+LIMIT $2
+`
+
+type ListRetiredStoresWithSocialContentParams struct {
+	AfterID int64
+	MaxRows int32
+}
+
+func (q *Queries) ListRetiredStoresWithSocialContent(ctx context.Context, arg ListRetiredStoresWithSocialContentParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listRetiredStoresWithSocialContent, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var store_id int64
+		if err := rows.Scan(&store_id); err != nil {
+			return nil, err
+		}
+		items = append(items, store_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockBuyerCommentBatch = `-- name: LockBuyerCommentBatch :many
 SELECT id, post_id, parent_id FROM social.comments
 WHERE actor_kind = 'BUYER' AND actor_id = $1 AND deleted_at IS NULL
 ORDER BY id
@@ -175,8 +249,6 @@ type LockBuyerCommentBatchRow struct {
 	ParentID *uuid.UUID
 }
 
-// 買家刪帳與店家退場的清除 job 用的批次寫入。可見性在 job 跑之前已經由 pub_* 在讀取時擋住；這裡是實體清除，冪等：以「還沒刪除」與
-// 「還存在」為述詞，重跑只處理剩下的。
 func (q *Queries) LockBuyerCommentBatch(ctx context.Context, arg LockBuyerCommentBatchParams) ([]LockBuyerCommentBatchRow, error) {
 	rows, err := q.db.Query(ctx, lockBuyerCommentBatch, arg.BuyerID, arg.MaxRows)
 	if err != nil {
@@ -255,7 +327,6 @@ type LockStoreCommentBatchRow struct {
 	ParentID *uuid.UUID
 }
 
-// 店家身分寫的留言。店家身分只會出現在它自己的貼文下（actor.ForWrite），所以也等於它的貼文底下店家寫的留言；以作者條件找，不依賴這個寫入規則。
 func (q *Queries) LockStoreCommentBatch(ctx context.Context, arg LockStoreCommentBatchParams) ([]LockStoreCommentBatchRow, error) {
 	rows, err := q.db.Query(ctx, lockStoreCommentBatch, arg.StoreID, arg.MaxRows)
 	if err != nil {
@@ -295,7 +366,6 @@ type LockStoreForumEntryBatchRow struct {
 	ParentID *uuid.UUID
 }
 
-// 討論區的容器是店家：該店討論區的全部留言（含買家寫的）。店家身分的留言也只會在自己的討論區，作者條件是不依賴寫入規則的後備。
 func (q *Queries) LockStoreForumEntryBatch(ctx context.Context, arg LockStoreForumEntryBatchParams) ([]LockStoreForumEntryBatchRow, error) {
 	rows, err := q.db.Query(ctx, lockStoreForumEntryBatch, arg.StoreID, arg.MaxRows)
 	if err != nil {
@@ -331,10 +401,9 @@ type LockStorePostBatchParams struct {
 
 type LockStorePostBatchRow struct {
 	ID           uuid.UUID
-	ImageAssetID *string
+	ImageAssetID *uuid.UUID
 }
 
-// 店家的貼文：還沒刪除的，或已經軟刪但圖片引用還在的（軟刪保留引用，退場時一起釋放）。
 func (q *Queries) LockStorePostBatch(ctx context.Context, arg LockStorePostBatchParams) ([]LockStorePostBatchRow, error) {
 	rows, err := q.db.Query(ctx, lockStorePostBatch, arg.StoreID, arg.MaxRows)
 	if err != nil {
@@ -367,14 +436,13 @@ type PurgePostBatchParams struct {
 	Ids []uuid.UUID
 }
 
-// 軟刪（已經刪除的保留原時間）並清掉圖片欄位（引用由同步 job 釋放）。
 func (q *Queries) PurgePostBatch(ctx context.Context, arg PurgePostBatchParams) error {
 	_, err := q.db.Exec(ctx, purgePostBatch, arg.Now, arg.Ids)
 	return err
 }
 
 const scrubBuyerCommentBodyBatch = `-- name: ScrubBuyerCommentBodyBatch :execrows
-UPDATE social.comments SET body = NULL
+UPDATE social.comments SET body = NULL, version = version + 1, request_id = NULL, request_hash = NULL
 WHERE id IN (
     SELECT t.id FROM social.comments t
     WHERE t.actor_kind = 'BUYER' AND t.actor_id = $1 AND t.deleted_at IS NOT NULL AND t.body IS NOT NULL
@@ -389,8 +457,6 @@ type ScrubBuyerCommentBodyBatchParams struct {
 	MaxRows int32
 }
 
-// 買家刪帳的清除：把他已刪除的留言的內文設為 NULL（保留列，討論串結構與佔位項目還在；comments_scrubbed_check 保證 NULL 只出現在已刪除的列）。
-// 冪等：只處理還有內文的列，重跑只處理剩下的。不動 updated_at（不是使用者的修改）。
 func (q *Queries) ScrubBuyerCommentBodyBatch(ctx context.Context, arg ScrubBuyerCommentBodyBatchParams) (int64, error) {
 	result, err := q.db.Exec(ctx, scrubBuyerCommentBodyBatch, arg.BuyerID, arg.MaxRows)
 	if err != nil {
@@ -400,7 +466,7 @@ func (q *Queries) ScrubBuyerCommentBodyBatch(ctx context.Context, arg ScrubBuyer
 }
 
 const scrubBuyerForumEntryBodyBatch = `-- name: ScrubBuyerForumEntryBodyBatch :execrows
-UPDATE social.forum_entries SET body = NULL
+UPDATE social.forum_entries SET body = NULL, version = version + 1, request_id = NULL, request_hash = NULL
 WHERE id IN (
     SELECT t.id FROM social.forum_entries t
     WHERE t.actor_kind = 'BUYER' AND t.actor_id = $1 AND t.deleted_at IS NOT NULL AND t.body IS NOT NULL
@@ -424,7 +490,7 @@ func (q *Queries) ScrubBuyerForumEntryBodyBatch(ctx context.Context, arg ScrubBu
 }
 
 const softDeleteCommentBatch = `-- name: SoftDeleteCommentBatch :exec
-UPDATE social.comments SET deleted_at = $1, updated_at = $1
+UPDATE social.comments SET deleted_at = $1, version = version + 1, updated_at = $1
 WHERE id = ANY($2::uuid[]) AND deleted_at IS NULL
 `
 
@@ -439,7 +505,7 @@ func (q *Queries) SoftDeleteCommentBatch(ctx context.Context, arg SoftDeleteComm
 }
 
 const softDeleteForumEntryBatch = `-- name: SoftDeleteForumEntryBatch :exec
-UPDATE social.forum_entries SET deleted_at = $1, updated_at = $1
+UPDATE social.forum_entries SET deleted_at = $1, version = version + 1, updated_at = $1
 WHERE id = ANY($2::uuid[]) AND deleted_at IS NULL
 `
 

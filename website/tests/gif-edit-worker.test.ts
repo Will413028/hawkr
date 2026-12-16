@@ -13,7 +13,6 @@ const codecs = createRequire(import.meta.url)(
 	"gifenc",
 ) as typeof import("gifenc");
 
-/** Pixel-exact canvas subset for tiny unscaled fixtures; codecs remain real. */
 class TinyImageData {
 	constructor(
 		readonly data: Uint8ClampedArray,
@@ -142,9 +141,9 @@ function patchAnimation(disposal: number): ArrayBuffer {
 		if (index === 0) header = bytes.slice(0, 13 + tableBytes);
 		const palette = bytes.slice(13, 13 + tableBytes);
 		const body = bytes.slice(13 + tableBytes, -1);
-		assert.equal(body[8], 0x2c); // GCE followed by image descriptor
+		assert.equal(body[8], 0x2c);
 		body[9] = frame.left;
-		body[17] = 0x80 | (bytes[10] & 7); // give each patch its own palette
+		body[17] = 0x80 | (bytes[10] & 7);
 		return [...body.slice(0, 18), ...palette, ...body.slice(18)];
 	});
 	const loop = [
@@ -177,7 +176,6 @@ function repeatedAnimation(
 	return new Uint8Array(encoder.bytes()).buffer;
 }
 
-/** A small first patch followed by valid, highly compressible large patches. */
 function largeDescriptorAnimation(frameCount: number): ArrayBuffer {
 	const encoder = codecs.GIFEncoder();
 	encoder.writeFrame(new Uint8Array(1600 * 1500), 1600, 1500, {
@@ -256,7 +254,6 @@ test("worker composites edits and budgets selected work before decoding", async 
 		await t.test(
 			"high-colour canvas readback uses bounded bins and retains valid colour and transparent padding",
 			() => {
-				// Represents the high-colour RGBA produced by smooth browser downscaling.
 				const width = 128;
 				const height = 96;
 				const rgba = new Uint8ClampedArray(width * height * 4);
@@ -417,7 +414,7 @@ test("worker composites edits and budgets selected work before decoding", async 
 					const output = preflightAnimatedGif(result.buffer);
 					assert.equal(output.durationMs, "maxFps" in settings ? 7240 : 200);
 					assert.equal(output.frameCount, "maxFps" in settings ? 87 : 5);
-					assert.equal(decodeCalls, 180); // includes the trimmed/sampled leading patches
+					assert.equal(decodeCalls, 180);
 				}
 				responses.length = 0;
 				decodeCalls = 0;
@@ -491,7 +488,6 @@ test("worker composites edits and budgets selected work before decoding", async 
 				);
 				assert.equal(parseCalls, 0);
 				assert.equal(decodeCalls, 0);
-				// The same source is editable when the chosen early prefix is small.
 				responses.length = 0;
 				scope.onmessage?.({
 					data: {

@@ -23,13 +23,12 @@ import {
 interface ChangeCaseSeverityDialogProps {
 	kase: Pick<Case, "id" | "severity" | "etag">;
 	onClose: () => void;
-	/** 送出修改；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof ChangeCaseSeverityRequestSchema>,
 	) => Promise<void>;
 }
 
-/** 改嚴重度：新的嚴重度與原因（寫成案件的一則內部註記，註記標頭記下改前與改後）。 */
 export default function ChangeCaseSeverityDialog({
 	kase,
 	onClose,

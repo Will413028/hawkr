@@ -7,7 +7,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// AssertGRPCCode 驗證 error 的 gRPC 狀態碼是否符合預期。
 func AssertGRPCCode(tb testing.TB, err error, want codes.Code) {
 	tb.Helper()
 	if err == nil {

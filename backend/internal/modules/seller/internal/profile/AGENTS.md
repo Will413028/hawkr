@@ -1,6 +1,6 @@
 # seller/internal/profile
 
-店家 profile 的寫入。
+店家 profile 的寫入。規格：`backend/docs/modules/seller/overview.md`。
 
 ## 不變量
 

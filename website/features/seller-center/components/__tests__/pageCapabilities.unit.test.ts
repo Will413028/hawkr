@@ -14,7 +14,6 @@ import {
 	capabilityStatuses,
 	publicListingStatus,
 } from "@/lib/seller/capability-fixtures";
-import { shippingGateOf } from "@/lib/seller/store";
 import {
 	capabilityOfPage,
 	isBlockedByCapabilities,
@@ -25,7 +24,6 @@ import { SELLER_FOOTER_ITEMS, SELLER_NAV_GROUPS } from "../sellerNav";
 
 const C = SellerCapability;
 
-/** 停權時伺服器仍授予的能力（backend `grantedWhenSuspended`）。 */
 const SUSPENDED = [
 	C.ACCOUNT_SELF_READ,
 	C.ORDER_FULFILL,
@@ -35,10 +33,8 @@ const SUSPENDED = [
 	C.NOTIFICATION,
 	C.CONTENT_CONTRACT,
 	C.ACCOUNT_CLOSE,
-	C.INVOICE_TAX_REMEDY,
 ];
 
-/** 等待刪除時：沒有經營類（店面設定、商品、行銷、發票管理）與關店。 */
 const PENDING_DELETION = [
 	C.ACCOUNT_SELF_READ,
 	C.ORDER_FULFILL,
@@ -47,7 +43,6 @@ const PENDING_DELETION = [
 	C.CHAT_SEND,
 	C.CHAT_READ,
 	C.NOTIFICATION,
-	C.INVOICE_TAX_REMEDY,
 ];
 
 const ALL = Object.values(C).filter(
@@ -91,6 +86,32 @@ describe("每個賣家中心路由都宣告了需要的能力", () => {
 	});
 });
 
+describe("封鎖名單頁", () => {
+	it("需要 CONTENT_CONTRACT，沒有這個能力時不開放", () => {
+		expect(capabilityOfPage("/seller-center/blocked-buyers")).toBe(
+			C.CONTENT_CONTRACT,
+		);
+		expect(
+			isPageAvailable(
+				"/seller-center/blocked-buyers",
+				ALL.filter((c) => c !== C.CONTENT_CONTRACT),
+			),
+		).toBe(false);
+	});
+});
+
+describe("封鎖名單的側欄入口", () => {
+	it("在「財務與設定」群組，連到封鎖名單頁，頁面能力與頁面本身一致", () => {
+		const group = SELLER_NAV_GROUPS.find((g) => g.heading === "財務與設定");
+		const item = group?.items.find(
+			(i) => i.href === "/seller-center/blocked-buyers",
+		);
+		expect(item?.label).toBe("封鎖名單");
+		expect(isDeclaredPage("/seller-center/blocked-buyers")).toBe(true);
+		expect(capabilityOfPage(item?.href ?? "")).toBe(C.CONTENT_CONTRACT);
+	});
+});
+
 describe("isPageAvailable", () => {
 	it("停權時伺服器授予的能力涵蓋的頁面開放", () => {
 		for (const path of [
@@ -98,15 +119,12 @@ describe("isPageAvailable", () => {
 			"/seller-center/orders/O123",
 			"/seller-center/notifications",
 			"/seller-center/notifications/preferences",
+			"/seller-center/posts",
+			"/seller-center/blocked-buyers",
 			"/seller-center/suspended",
 			"/seller-center/me",
 			"/seller-center/messages",
 			"/seller-center/messages/T1",
-			"/seller-center/shipments/anomalies",
-			"/seller-center/invoices/tax-status",
-			"/seller-center/invoices/self-issue-terms",
-			"/seller-center/invoices/appeals",
-			"/seller-center/invoices/appeals/C123",
 		]) {
 			expect(isPageAvailable(path, SUSPENDED), path).toBe(true);
 		}
@@ -118,18 +136,14 @@ describe("isPageAvailable", () => {
 			"/seller-center/products",
 			"/seller-center/products/new",
 			"/seller-center/inventory",
-			"/seller-center/posts",
+			"/seller-center/posts/new",
+			"/seller-center/posts/P1/edit",
 			"/seller-center/wallet",
 			"/seller-center/coupons",
 			"/seller-center/customers",
-			"/seller-center/ai",
 			"/seller-center/preview",
 			"/seller-center/me/certifications",
 			"/seller-center/me/shipping",
-			"/seller-center/invoices",
-			"/seller-center/invoices/documents",
-			"/seller-center/invoices/jobs/J1",
-			"/seller-center/invoices/D123",
 		]) {
 			expect(isPageAvailable(path, SUSPENDED), path).toBe(false);
 		}
@@ -171,10 +185,10 @@ describe("isPageAvailable", () => {
 
 	it("商店設定頁只比對本身：子路徑各有各的能力", () => {
 		expect(capabilityOfPage("/seller-center/me")).toBe(C.ACCOUNT_CLOSE);
-		expect(capabilityOfPage("/seller-center/me/shipping")).toBe(
-			C.PRODUCT_MANAGE,
-		);
 		expect(capabilityOfPage("/seller-center/me/certifications")).toBe(
+			C.STOREFRONT_WRITE,
+		);
+		expect(capabilityOfPage("/seller-center/me/shipping")).toBe(
 			C.STOREFRONT_WRITE,
 		);
 	});
@@ -201,19 +215,6 @@ describe("isBlockedByCapabilities", () => {
 		suspended: true,
 		capabilities: capabilityStatuses(SUSPENDED, [R.NOT_SUSPENDED]),
 	});
-	// 營業中、沒停權，只是認證還沒核准：物流建店缺 KYC_APPROVED，其他能力都有。
-	const kycPending = create(GetMyStoreResponseSchema, {
-		store: store(StoreStatus.ACTIVE),
-		capabilities: [
-			...capabilityStatuses(
-				ALL.filter((c) => c !== C.SHIPPING_SETUP),
-				[],
-				{ [C.SHIPPING_SETUP]: [R.KYC_APPROVED] },
-			),
-			publicListingStatus([R.KYC_APPROVED]),
-		],
-	});
-	// 認證已核准但被停權：物流建店只缺 NOT_SUSPENDED（不再缺 KYC_APPROVED）。
 	const kycApprovedSuspended = create(GetMyStoreResponseSchema, {
 		store: store(StoreStatus.ACTIVE),
 		suspended: true,
@@ -238,7 +239,7 @@ describe("isBlockedByCapabilities", () => {
 			store: store(StoreStatus.ACTIVE),
 			capabilities: capabilityStatuses(
 				ALL.filter((c) => c !== C.MARKETING),
-				[R.KYC_APPROVED],
+				[R.ONBOARDING_COMPLETE],
 			),
 		});
 		expect(isBlockedByCapabilities(lacksOnlyKyc, "/seller-center/posts")).toBe(
@@ -246,27 +247,16 @@ describe("isBlockedByCapabilities", () => {
 		);
 	});
 
-	it("認證未核准：物流頁留在原頁（主要讀取是 PRODUCT_MANAGE），建店由頁內依 SHIPPING_SETUP 閘門", () => {
-		expect(
-			isBlockedByCapabilities(kycPending, "/seller-center/me/shipping"),
-		).toBe(false);
-		expect(isBlockedByCapabilities(kycPending, "/seller-center/products")).toBe(
-			false,
-		);
-		expect(shippingGateOf(kycPending)).toBe("certification");
-	});
-
 	it("認證已核准但被停權：只有主要能力缺 NOT_SUSPENDED 的頁面導向公告頁", () => {
 		expect(
 			isBlockedByCapabilities(
 				kycApprovedSuspended,
-				"/seller-center/me/shipping",
+				"/seller-center/me/certifications",
 			),
 		).toBe(true);
 		expect(
 			isBlockedByCapabilities(kycApprovedSuspended, "/seller-center/orders"),
 		).toBe(false);
-		expect(shippingGateOf(kycApprovedSuspended)).toBe("suspended");
 	});
 
 	it("等待刪除與停權的店家：缺能力的頁面導向公告頁，仍有能力的頁面與公告頁不擋", () => {
@@ -276,7 +266,6 @@ describe("isBlockedByCapabilities", () => {
 		expect(
 			isBlockedByCapabilities(pendingDeletion, "/seller-center/orders"),
 		).toBe(false);
-		expect(shippingGateOf(pendingDeletion)).toBe("pending_deletion");
 		expect(isBlockedByCapabilities(suspended, "/seller-center/products")).toBe(
 			true,
 		);

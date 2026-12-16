@@ -3,18 +3,13 @@ import Link from "@/components/shared/Link";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import TextScaleControl from "@/components/shared/TextScaleControl";
 import ThemeToggle from "@/components/shared/ThemeToggle";
+import AccountRestrictedSection from "./AccountRestrictedSection";
 import DeleteAccountSection from "./DeleteAccountSection";
 import SignInMethodsSection from "./SignInMethodsSection";
 import { DISPLAY_ROW } from "./settings-row";
 
 export const metadata = { title: "設定" };
 
-/**
- * 顯示 rows（`DISPLAY_ROW`）carry a control instead of a link. This page stays a Server Component; the two
- * controls, the sign-in methods and the delete-account section are the only client islands on it.
- */
-
-/** `extra` is an optional client island rendered inside the section's card, after its item list. */
 export const SECTIONS: readonly {
 	group: string;
 	items: readonly { label: string; href: string; desc: string }[];
@@ -85,12 +80,13 @@ export const SECTIONS: readonly {
 
 export default function Page() {
 	return (
-		<main className="settings-page">
+		<div className="settings-page">
 			<SellerPageShell
 				title="設定"
 				subtitle="一站管理你的帳號、購物偏好、通知設定。"
 			>
 				<div className="flex flex-col gap-4">
+					<AccountRestrictedSection />
 					<section className="seller-card">
 						<header className="seller-card__head">
 							<h2>顯示</h2>
@@ -152,6 +148,6 @@ export default function Page() {
 					<DeleteAccountSection />
 				</div>
 			</SellerPageShell>
-		</main>
+		</div>
 	);
 }

@@ -74,8 +74,6 @@ diagnostic_body_logging:
 	}
 }
 
-// #2506 whole-branch review Fix E.1: syntactically broken YAML must fail
-// closed — loadDiagnosticBodyLoggingRules returns nil, not a partial parse.
 func TestLoadDiagnosticBodyLoggingRules_MalformedYAMLReturnsNil(t *testing.T) {
 	writeDiagnosticConfig(t, `
 diagnostic_body_logging:
@@ -90,11 +88,6 @@ diagnostic_body_logging:
 	}
 }
 
-// #2506 whole-branch review Fix E.2 (proves Fix D.1): an unknown/misspelled
-// key ("field:" instead of "fields:") is syntactically valid YAML that would
-// have parsed successfully — with Fields left empty — under the old
-// non-strict yaml.Unmarshal. UnmarshalStrict must turn it into a parse error
-// instead, so this asserts nil, not a rule with empty Fields.
 func TestLoadDiagnosticBodyLoggingRules_UnknownKeyReturnsNil(t *testing.T) {
 	writeDiagnosticConfig(t, `
 diagnostic_body_logging:
@@ -109,9 +102,6 @@ diagnostic_body_logging:
 	}
 }
 
-// #2506 whole-branch review Fix E.3: route matching must be METHOD+path, not
-// path-only — a rule scoped to POST must not activate for a GET to the same
-// path.
 func TestDiagnosticOverrideActive_MethodMismatchDoesNotMatch(t *testing.T) {
 	future := time.Now().Add(1 * time.Hour).UTC().Format(time.RFC3339)
 	writeDiagnosticConfig(t, `
@@ -142,10 +132,6 @@ diagnostic_body_logging:
 	}
 }
 
-// #2506 whole-branch review Fix E.4 (proves Fix D.2): a rule with no fields
-// scoped ("fields: []") must not activate the diagnostic override at all —
-// otherwise it would flip prod onto the full dev/staging body-buffering path
-// while claiming to scope nothing, exposing the entire base allowedKeys set.
 func TestDiagnosticOverrideActive_EmptyFieldsRuleDoesNotActivate(t *testing.T) {
 	future := time.Now().Add(1 * time.Hour).UTC().Format(time.RFC3339)
 	writeDiagnosticConfig(t, `

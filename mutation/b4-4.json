@@ -1,0 +1,346 @@
+{
+ "mutants": [
+  {
+   "id": "server-deduct-drops-idempotency-key",
+   "stack": "go",
+   "file": "backend/internal/legacy/catalogserver/server.go",
+   "old": "err := s.catalog.DeductStock(ctx, m.GetStockTxId(), items)",
+   "new": "err := s.catalog.DeductStock(ctx, \"\", items)",
+   "test": "internal/legacy/catalogserver ^TestDeductIsIdempotentOnStockTxID$",
+   "why": "DeductStock 不傳 stock_tx_id 當冪等鍵：同一個 stock_tx_id 重送沒有被擋下（catalog 收到空鍵就拒絕），冪等測試要紅。"
+  },
+  {
+   "id": "server-restore-shares-the-deduct-key",
+   "stack": "go",
+   "file": "backend/internal/legacy/catalogserver/server.go",
+   "old": "err := s.catalog.RestoreStock(ctx, RestoreKey(m.GetStockTxId()), m.GetStockTxId(), items)",
+   "new": "err := s.catalog.RestoreStock(ctx, m.GetStockTxId(), m.GetStockTxId(), items)",
+   "test": "internal/legacy/catalogserver ^TestRestoreIsIdempotentOnStockTxID$",
+   "why": "歸還的冪等鍵與扣減同一個 stock_tx_id：鍵空間撞上原扣減（冪等鍵全域唯一），歸還被當成鍵重用而失敗，歸還冪等測試要紅。"
+  },
+  {
+   "id": "consumer-drops-the-restore-call",
+   "stack": "go",
+   "file": "backend/internal/legacy/catalogconsumer/consumer.go",
+   "old": "\terr := c.Catalog.RestoreStock(ctx, catalogserver.RestoreKey(e.StockTxID), e.StockTxID, items)\n",
+   "new": "\t_ = catalogserver.RestoreKey(e.StockTxID)\n\tvar err error\n",
+   "test": "internal/legacy/catalogconsumer ^TestCancelledOrderRestoresStockOnceWhenResent$",
+   "why": "order.cancelled 的 consumer 不呼叫歸還：取消的訂單庫存沒有還回去，取消訂單還庫存測試要紅。"
+  },
+  {
+   "id": "snapshot-skips-the-archived-check",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/product/export.go",
+   "old": "Active: r.ProductVisible && !r.SkuDeleted,",
+   "new": "Active: !r.SkuDeleted,",
+   "test": "internal/modules/catalog ^TestCheckoutSnapshotReportsArchivedAndDeletedSkuAsInactive$",
+   "why": "結帳快照不看商品可見性：下架與草稿商品的 SKU 被判成可購買，快照測試要紅。"
+  },
+  {
+   "id": "snapshot-ignores-deleted-flag",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/product/export.go",
+   "old": "deleted := r.ProductDeleted || r.SkuDeleted",
+   "new": "deleted := false",
+   "test": "internal/modules/catalog ^TestCheckoutSnapshotReportsArchivedAndDeletedSkuAsInactive$",
+   "why": "結帳快照不看已刪除：已刪除的商品或 SKU 被判成可購買，快照測試要紅。"
+  },
+  {
+   "id": "content-drops-the-product-existence-check",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/content/internal/banner/banner.go",
+   "old": "\tif a.Type == model.BannerActionProduct {\n\t\treturn m.checkProductTarget(ctx, id)\n\t}\n",
+   "new": "\tif a.Type == model.BannerActionProduct {\n\t\treturn nil\n\t}\n",
+   "test": "internal/modules/content ^TestCreateBannerRequiresTheProductToBePubliclyVisible$",
+   "why": "banner 的商品目標不經 catalog 確認：合法 UUID 但不存在的商品被收下，不存在商品的 banner 被拒測試要紅。"
+  },
+  {
+   "id": "procurement-search-ignores-the-cursor",
+   "stack": "go",
+   "file": "backend/internal/app/procurement.go",
+   "old": "\tpg, err := p.catalog.ListPublicProducts(ctx, p.now(), f, catalog.SortSales, cursor, searchPageSize)\n",
+   "new": "\t_ = cursor\n\tpg, err := p.catalog.ListPublicProducts(ctx, p.now(), f, catalog.SortSales, nil, searchPageSize)\n",
+   "test": "internal/app ^TestProductSearchKeysetPagesNeitherRepeatNorSkip$",
+   "why": "採購的商品搜尋 adapter 忽略游標、永遠回第一頁：翻頁重複同一批商品，keyset 翻頁不重不漏測試要紅。"
+  },
+  {
+   "id": "candidate-search-never-advances-the-cursor",
+   "stack": "go",
+   "file": "backend/internal/modules/procurement/internal/candidate/candidate.go",
+   "old": "\t\tafter = pg.Next\n",
+   "new": "\t\t_ = pg.Next\n",
+   "test": "internal/modules/procurement/internal/candidate ^TestSearchStopsAfterMaxPages$",
+   "why": "候選搜尋的翻頁迴圈不帶上一頁的游標：每頁都要第一頁，翻頁游標測試要紅。"
+  },
+  {
+   "id": "procurement-search-cursor-encode-drops-the-key",
+   "stack": "go",
+   "file": "backend/internal/app/procurement.go",
+   "old": "strconv.FormatInt(c.Key, 10) + \":\" + c.ID.String()",
+   "new": "\"0:\" + c.ID.String()",
+   "test": "internal/app ^(TestSearchCursorRoundTripKeepsKeyAndID|TestProductSearchKeysetPagesNeitherRepeatNorSkip)$",
+   "why": "搜尋游標編碼丟掉排序鍵：下一頁的位置只剩 ID，往返測試與依 (鍵, ID) 排序的翻頁測試要紅。"
+  },
+  {
+   "id": "procurement-search-cursor-decode-drops-the-key",
+   "stack": "go",
+   "file": "backend/internal/app/procurement.go",
+   "old": "return &catalog.ListCursor{Key: k, ID: u}, nil",
+   "new": "_ = k\n\treturn &catalog.ListCursor{Key: 0, ID: u}, nil",
+   "test": "internal/app ^(TestSearchCursorRoundTripKeepsKeyAndID|TestProductSearchKeysetPagesNeitherRepeatNorSkip)$",
+   "why": "搜尋游標解碼丟掉排序鍵：往返測試與翻頁測試要紅。"
+  },
+  {
+   "id": "content-update-drops-the-product-existence-check",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/content/internal/banner/banner.go",
+   "old": "\t\tif canonical != cur.Action && hasEntityTarget(canonical) {\n\t\t\tif err := m.checkEntityTarget(ctx, canonical, targetID); err != nil {\n\t\t\t\treturn model.Banner{}, err\n\t\t\t}\n\t\t}\n",
+   "new": "\t\t_ = targetID\n",
+   "test": "internal/modules/content ^TestUpdateBannerChecksTheProductOnlyWhenTheTargetChanges$",
+   "why": "更新 banner 換目標時不確認商品：改成合法 UUID 但不存在的商品被收下，更新路徑的拒絕測試要紅。"
+  },
+  {
+   "id": "favorite-count-subscriber-leaves-the-transaction",
+   "stack": "go-integration",
+   "file": "backend/internal/app/catalog.go",
+   "old": "err := module.AddFavorite(ctx, e.ProductID)",
+   "new": "err := module.AddFavorite(context.Background(), e.ProductID)",
+   "test": "internal/app ^TestFavoriteCountFollowsTheFavoriteRowInTheSameTransaction$",
+   "why": "收藏數訂閱改用不帶 transaction 的 context：之後的訂閱者讓收藏回滾時收藏數仍然加一，同 transaction 的測試要紅。"
+  },
+  {
+   "id": "favorite-count-subscription-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/app/catalog.go",
+   "old": "err := module.AddFavorite(ctx, e.ProductID)",
+   "new": "var err error",
+   "test": "internal/app ^TestFavoriteCountFollowsTheFavoriteRowInTheSameTransaction$",
+   "why": "收藏事件不更新 catalog 的收藏數：收藏後計數仍是 0，收藏數測試要紅。"
+  },
+  {
+   "id": "restock-fanout-notifies-by-product",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
+   "old": "    WHERE pending.sku_id = $1\n",
+   "new": "    WHERE pending.product_id = (SELECT any_sub.product_id FROM buyer.restock_subscriptions AS any_sub WHERE any_sub.sku_id = $1 LIMIT 1)\n",
+   "test": "internal/modules/buyer ^TestRestockFanOutIsPerSKU$",
+   "why": "補貨通知依商品而不是 SKU 找訂閱（生成碼的 SQL）：同商品其他 SKU 的訂閱者也被通知並刪除，SKU 粒度測試要紅。"
+  },
+  {
+   "id": "restock-fanout-by-product-through-the-catalog-adapter",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
+   "old": "    WHERE pending.sku_id = $1\n",
+   "new": "    WHERE pending.product_id = (SELECT any_sub.product_id FROM buyer.restock_subscriptions AS any_sub WHERE any_sub.sku_id = $1 LIMIT 1)\n",
+   "test": "internal/app ^TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions$",
+   "why": "同上，經 catalog 的 NotifyRestocked 接線：同商品另一個 SKU 的訂閱被通知或被刪，接線的 SKU 測試要紅。"
+  },
+  {
+   "id": "restock-purge-deletes-every-subscription",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
+   "old": "DELETE FROM buyer.restock_subscriptions WHERE sku_id = ANY($1::uuid[])",
+   "new": "DELETE FROM buyer.restock_subscriptions WHERE sku_id = ANY($1::uuid[]) OR true",
+   "test": "internal/modules/buyer ^TestPurgeRestockSKUs$",
+   "why": "清訂閱刪掉全部 SKU 的訂閱而不只是指定的 SKU：留下的 SKU 訂閱數測試要紅。"
+  },
+  {
+   "id": "restock-subscribe-accepted-while-in-stock",
+   "stack": "go-integration",
+   "file": "backend/internal/httpapi/buyer/lists.go",
+   "old": "\tif sku.Availability == catalog.AvailabilityInStock {\n",
+   "new": "\tif false {\n",
+   "test": "internal/httpapi/buyer ^TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock$",
+   "why": "有貨的規格仍接受補貨訂閱：RESTOCK_SKU_IN_STOCK 的拒絕測試要紅。"
+  },
+  {
+   "id": "buyer-skus-reports-sold-out-as-in-stock",
+   "stack": "go-integration",
+   "file": "backend/internal/app/buyer_ports.go",
+   "old": "availability = catalog.AvailabilityOutOfStock",
+   "new": "availability = catalog.AvailabilityInStock",
+   "test": "internal/app ^TestBuyerSkusReportsStockFromTheCatalogSnapshot$",
+   "why": "規格有貨的判斷不看 catalog 的可買（庫存與店家可曝光）：缺貨的規格被當成有貨，缺貨規格的測試要紅。"
+  },
+  {
+   "id": "buyer-skus-ignores-viewability",
+   "stack": "go-integration",
+   "file": "backend/internal/app/buyer_ports.go",
+   "old": "!found || !card.Visible {",
+   "new": "!found || card.ID == uuid.Nil() {",
+   "test": "internal/app ^TestBuyerSkusDoesNotFindTheSKUOfAnUnexposableStore$",
+   "why": "補貨訂閱不看商品對買家是否可瀏覽：不可曝光店家的規格仍被找到，該測試要紅。"
+  },
+  {
+   "id": "restock-list-drops-sku-id",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/restock/restock.go",
+   "old": "\t\t\tSKUID:     row.SkuID,\n",
+   "new": "",
+   "test": "internal/modules/buyer ^TestRestockBatchesAndRollback$",
+   "why": "補貨訂閱清單漏帶 sku_id：回應的 sku_id 為零值、下一頁游標無效，游標翻頁測試要紅。"
+  },
+  {
+   "id": "notify-restocked-spins-on-an-empty-batch",
+   "stack": "go",
+   "file": "backend/internal/app/catalog.go",
+   "old": "\t\tif notified == 0 {",
+   "new": "\t\tif notified < 0 {",
+   "test": "internal/app ^TestNotifyRestockedFailsWhenABatchMakesNoProgress$",
+   "why": "一批處理 0 筆而 more 仍為真時不回錯誤：會空轉到鎖釋放，測試要紅。"
+  },
+  {
+   "id": "legacy-batch-check-keys-by-normalized-uuid",
+   "stack": "go",
+   "file": "backend/internal/legacy/buyerserver/overlay.go",
+   "old": "parsed = append(parsed, parsedID{raw: value, id: id})",
+   "new": "parsed = append(parsed, parsedID{raw: id.String(), id: id})",
+   "test": "internal/legacy/buyerserver ^TestParseUUIDsKeepsTheCallersRawString$",
+   "why": "批次查詢的回應以解析後的小寫 UUID 為 key：大寫輸入對不上，原字串保留的測試要紅。"
+  },
+  {
+   "id": "social-verify-product-skips-ownership",
+   "stack": "go-integration",
+   "file": "backend/internal/app/social.go",
+   "old": "\tcase card.StoreID != storeID:\n\t\treturn social.ErrProductNotOwned\n",
+   "new": "\tcase false && card.StoreID != storeID:\n\t\treturn social.ErrProductNotOwned\n",
+   "test": "internal/app ^TestSocialProductsVerifiesCatalogProductAndStoreOwnership$",
+   "why": "social 的商品驗證略過店家歸屬比對：他店上架商品被當成自家商品收下，他店商品被拒的測試要紅。"
+  },
+  {
+   "id": "review-submit-drops-pending-row",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/write/write.go",
+   "old": "\t\tif err := rows.RequestRatingRecompute(ctx, q, now, item.ProductID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "new": "",
+   "test": "internal/modules/review ^TestSubmitRequestsRatingRecomputeAndWorkerProjectsIt$",
+   "why": "提交評價時不登記評分待重算：沒有佇列列，worker 不會重算，測試要紅。"
+  },
+  {
+   "id": "review-hide-drops-pending-row",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/write/write.go",
+   "old": "\treturn rows.RequestRatingRecompute(ctx, q, s.d.Now().UTC(), productID)\n",
+   "new": "\t_ = q\n\treturn nil\n",
+   "test": "internal/modules/review ^TestRD3HideCanBeRestoredAndHiddenAgain$",
+   "why": "隱藏與還原評價時不登記評分待重算：catalog 的評分在隱藏後不會更新，測試要紅。"
+  },
+  {
+   "id": "review-purge-drops-pending-row",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/purge/purge.go",
+   "old": "\t\tif err := rows.RequestRatingRecompute(ctx, q, s.d.Now().UTC(), distinctProductIDs(products)...); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "new": "",
+   "test": "internal/modules/review ^TestPurgeRequestsProductRatingRecomputePerProduct$",
+   "why": "刪帳清除評價時不登記評分待重算：沒有佇列列，測試要紅。"
+  },
+  {
+   "id": "rating-finish-ignores-seq",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/store/rating_queue.sql.go",
+   "old": "DELETE FROM review.rating_recompute_queue WHERE product_id = $1 AND seq = $2 AND claim_token = $3::uuid",
+   "new": "DELETE FROM review.rating_recompute_queue WHERE product_id = $1 AND $2::bigint IS NOT NULL AND claim_token = $3::uuid",
+   "test": "internal/modules/review ^TestRequestArrivingWhileProcessingIsNotLost$",
+   "why": "完成時不比對序號就刪列：處理中到的新請求被一起刪掉（lost update），測試要紅。"
+  },
+  {
+   "id": "rating-worker-skips-catalog-lock",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/rating/rating.go",
+   "old": "\tcur, err := s.d.Catalog.LockProduct(ctx, productID)\n\tif err != nil {\n\t\treturn err\n\t}\n",
+   "new": "\tvar cur catalog.Rating\n",
+   "test": "internal/app ^TestRatingProjectionIsSerializedByCatalogLockAgainstStaleLeaseOwner$",
+   "why": "worker 不先鎖 catalog 商品列：租約逾期被接手時兩個 worker 並行，先讀統計的舊值在後寫入時覆蓋較新的評分，併發覆蓋測試（真的 catalog）要紅。"
+  },
+  {
+   "id": "rating-not-found-is-retried",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/rating/rating.go",
+   "old": "\t\tif !errors.Is(err, catalog.ErrProductNotFound) {\n\t\t\treturn err\n\t\t}\n",
+   "new": "\t\tif !errors.Is(err, catalog.ErrProductNotFound) || true {\n\t\t\treturn err\n\t\t}\n",
+   "test": "internal/modules/review ^TestReviewSucceedsWhenProductIsMissingAndWorkerDropsTheRow$",
+   "why": "商品不存在也當成失敗重試：待重算列留在表上（含失敗次數），測試要紅。"
+  },
+  {
+   "id": "rating-unchanged-still-writes",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/rating/rating.go",
+   "old": "\tif cur.Average == st.AvgRating && cur.Count == count {\n",
+   "new": "\tif false {\n",
+   "test": "internal/modules/review ^TestUnchangedRatingIsNotWrittenNorBusted$",
+   "why": "統計與目前相同仍寫入並清快取：全量對帳會製造寫入與失效，測試要紅。"
+  },
+  {
+   "id": "rating-reconcile-ignores-products",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/store/rating_queue.sql.go",
+   "old": "    WHERE r.product_id > $1::uuid\n",
+   "new": "    WHERE r.product_id > $1::uuid AND false\n",
+   "test": "internal/modules/review ^TestReconcileFixesDriftFromDeactivatedBuyer$",
+   "why": "全量對帳不登記任何商品：買家停用造成的評分偏差不會被補正，測試要紅。"
+  },
+  {
+   "id": "rating-worker-drops-store-bust",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/rating/rating.go",
+   "old": "\treturn s.bust(ctx, cur.StoreID, productID)\n",
+   "new": "\treturn s.d.Jobs.Enqueue(ctx, revalidate.Args{Tags: []string{revalidate.ProductTag(productID)}}, nil)\n",
+   "test": "internal/modules/review ^TestProductCacheIsBustedAfterSetRating$",
+   "why": "worker 只清商品頁、不清店家頁的快取 tag：店家頁商品卡的評分與則數維持舊值，測試要紅。"
+  },
+  {
+   "id": "rating-claim-ignores-priority",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/store/rating_queue.sql.go",
+   "old": "    ORDER BY priority, due_at, product_id\n",
+   "new": "    ORDER BY due_at, product_id\n",
+   "test": "internal/modules/review ^TestLiveRequestIsClaimedBeforeReconcileBacklogAndRunDrainsAllBatches$",
+   "why": "認領不分優先序：到期更早的對帳登記列排在即時請求之前，即時請求要等整批對帳待辦，測試要紅。"
+  },
+  {
+   "id": "rating-run-claims-single-batch",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "\tfor !q.stopping(ctx) {\n",
+   "new": "\tfor first := true; first && !q.stopping(ctx); first = false {\n",
+   "test": "internal/modules/review ^TestLiveRequestIsClaimedBeforeReconcileBacklogAndRunDrainsAllBatches$",
+   "why": "一輪 Run 只認領一批（BatchSize）：超過一批的待辦要等下一個 30 秒週期，一輪結束後佇列沒清空，測試要紅。"
+  },
+  {
+   "id": "rating-reconcile-resets-stopped-row",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/store/rating_queue.sql.go",
+   "old": "    WHERE q.failed_at IS NULL)\n",
+   "new": ")\n",
+   "test": "internal/modules/review ^TestReconcileDoesNotResetStoppedRowButLiveRequestDoes$",
+   "why": "對帳的 ON CONFLICT 也更新已停手的列（seq 加一、重新到期）：永遠失敗的商品每小時被對帳救活重試，測試要紅。"
+  },
+  {
+   "id": "rating-fail-uses-canceled-context",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/workqueue/workqueue.go",
+   "old": "\tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.FailTimeout)\n\tdefer cancel()\n\tvar errs []error",
+   "new": "\tctx, cancel := context.WithTimeout(ctx, q.cfg.FailTimeout)\n\tdefer cancel()\n\tvar errs []error",
+   "test": "internal/modules/review ^TestShutdownDuringProjectionReleasesTheRowWithItsAttemptsRestored$",
+   "why": "放掉項目沿用已取消的 ctx：關機時租約沒有放掉、attempts 沒有還原，測試要紅。"
+  },
+  {
+   "id": "rating-finish-ignores-claim-token",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/store/rating_queue.sql.go",
+   "old": "WHERE product_id = $1 AND seq = $2 AND claim_token = $3::uuid",
+   "new": "WHERE product_id = $1 AND seq = $2 AND $3::uuid IS NOT NULL",
+   "test": "internal/modules/review ^TestStaleLeaseOwnerCannotFinishOrFailTheRow$/^finish$",
+   "why": "完成不核對 claim_token：租約已被接手的舊 worker 把新擁有者的列刪掉，測試要紅。"
+  },
+  {
+   "id": "rating-fail-ignores-claim-token",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/store/rating_queue.sql.go",
+   "old": "WHERE product_id = $4 AND seq = $5 AND claim_token = $6::uuid",
+   "new": "WHERE product_id = $4 AND seq = $5 AND $6::uuid IS NOT NULL",
+   "test": "internal/modules/review ^TestStaleLeaseOwnerCannotFinishOrFailTheRow$/^fail$",
+   "why": "失敗不核對 claim_token：租約已被接手的舊 worker 在新擁有者的列上記失敗並放掉租約，測試要紅。"
+  }
+ ]
+}

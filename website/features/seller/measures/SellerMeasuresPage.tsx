@@ -26,10 +26,6 @@ function measureKey(measure: SellerMeasure): string {
 	return measure.id;
 }
 
-/**
- * 賣家措施與申覆自助頁（`/seller/measures`）：全部措施的列表，掛在側欄「財務與設定」群組（停權公告的每張卡連到單筆措施頁）。
- * 措施與申覆以帳號為範圍，不在賣家中心外框裡：店家全關的帳號沒有賣家角色，一樣要讀得到。申覆與解除請求是獨立頁。
- */
 export default function SellerMeasuresPage() {
 	const ut = useUiText();
 	const { records, loading, error } = useSellerMeasures();

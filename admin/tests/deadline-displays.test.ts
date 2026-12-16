@@ -29,24 +29,18 @@ import {
 } from "./fixtures/dom-harness";
 import { kase, ts } from "./fixtures/report-fixtures";
 
-/**
- * 既有頁面的期限顯示（設計 step10e-3d-design §4.2、§4.3，文案 #122–128）：每個位置都有
- * 「未逾期」「逾期（danger）」「沒有期限（-）」三種。現在固定在 2026-10-20 12:00（台北），測試不讀時鐘。
- */
-
 const NOW = new Date("2026-10-20T04:00:00Z");
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const h = React.createElement;
 const idle = () => createRouterTransport(() => {});
 
-/** 剩 2 天：2026/10/22 12:00 到期，整段 3 天，剩下的時間大於四分之一，沒有色階。 */
 const upcoming = () =>
 	create(DeadlineSchema, {
 		startTime: ts(new Date(NOW.getTime() - DAY)),
 		dueTime: ts(new Date(NOW.getTime() + 2 * DAY)),
 	});
-/** 已逾期 3 小時：2026/10/20 09:00 到期。 */
+
 const overdue = () =>
 	create(DeadlineSchema, {
 		startTime: ts(new Date(NOW.getTime() - 5 * DAY)),
@@ -79,6 +73,9 @@ const { PendingRequestSection } = requireFromTest(
 ) as { PendingRequestSection: unknown };
 const MeasureInbox = requireFromTest("../src/app/admin/measures/page")
 	.default as unknown;
+const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
+	ToastProvider: unknown;
+};
 const MerchantDetail = requireFromTest("../src/app/admin/merchants/[id]/page")
 	.default as unknown;
 
@@ -248,7 +245,7 @@ test("#126 商家詳情的 KYC：審核期限；沒有期限是「-」；沒有�
 		] as const) {
 			navigation.params = { id: "9" };
 			const m = mount(
-				h(MerchantDetail),
+				h(ToastProvider, null, h(MerchantDetail)),
 				createRouterTransport(({ service }) => {
 					service(SellerAdminService, {
 						getStore: () => storeWith(kyc),

@@ -114,4 +114,20 @@ describe("addressFormSchema", () => {
 			);
 		}
 	});
+	it("accepts one-character and long receiver names; the length cap is the server's", () => {
+		const base = {
+			receiverPhone: "0912-345-678",
+			countyCode: "63000",
+			townCode: "63000020",
+			detail: "信義路一段 1 號",
+			isDefault: false,
+		};
+		expect(
+			addressFormSchema.safeParse({ ...base, receiverName: "王" }).success,
+		).toBe(true);
+		expect(
+			addressFormSchema.safeParse({ ...base, receiverName: "王".repeat(100) })
+				.success,
+		).toBe(true);
+	});
 });

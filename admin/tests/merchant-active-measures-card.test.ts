@@ -7,6 +7,7 @@ import {
 	type Measure,
 	MeasureActionUnavailabilitySchema,
 	MeasureActionUnavailableReason,
+	MeasureActorSchema,
 	MeasureSchema,
 	ViolationSchema,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
@@ -17,14 +18,6 @@ import {
 	MeasureState,
 	RiskGround,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-
-/**
- * 商家詳情的停權狀態卡實際渲染出來的 HTML（ActiveMeasureCards，GetStore.active_measures）。
- *
- * 守的是：結束按鈕只由措施自己的 `can_end` 決定；違規依據的措施沒有結束按鈕，
- * 只連到它依據的違規（可能不只一筆）；風險依據的措施顯示風險類型、給賣家的理由與複審期限，沒有結束時間時說明由平台定期複審。
- * 清單中的每一筆都要畫出來。寫法與 delegated-operation-entry-gating.test.ts 相同（renderToStaticMarkup），不是拿 regex 掃源碼。
- */
 
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
@@ -62,7 +55,6 @@ function renderCards(
 	);
 }
 
-/** 狀態區每一張卡的 HTML（依 DOM 順序）。 */
 function cardsOf(html: string): string[] {
 	return html.split('class="audit-notice rejected suspension-banner"').slice(1);
 }
@@ -80,7 +72,9 @@ function risk(patch: MessageInitShape<typeof MeasureSchema> = {}): Measure {
 		riskGround: RiskGround.FRAUD,
 		statement: "疑似詐欺，先行停權",
 		state: MeasureState.ACTIVE,
-		createdByAdminId: "9",
+		creator: create(MeasureActorSchema, {
+			actor: { case: "adminId", value: "9" },
+		}),
 		createTime: timestampFromDate(new Date("2026-10-01T00:00:00Z")),
 		reviewBy: timestampFromDate(new Date("2026-10-08T00:00:00Z")),
 		etag: "v1",
@@ -97,7 +91,6 @@ function violation(id: string, findingIds: string[]): Measure {
 		basis: MeasureBasis.VIOLATION,
 		state: MeasureState.ACTIVE,
 		canEnd: false,
-		// 句子由伺服器給（model.ActionUnavailableText，VIOLATION_BASIS）；client 不寫。
 		endUnavailabilities: [
 			create(MeasureActionUnavailabilitySchema, {
 				reason: MeasureActionUnavailableReason.VIOLATION_BASIS,
@@ -188,7 +181,6 @@ test("卡片標題取自目錄、依措施的 state 與 kind：生效中的停�
 		)[0] ?? "";
 	assert.match(termination, /合作已終止/u);
 	assert.match(termination, /申覆期限：2026\/10\/19 10:00/u);
-	// 標題照 state，不寫死 ACTIVE：預定生效的終止合作不是「合作已終止」。
 	const scheduled =
 		cardsOf(
 			renderCards([
@@ -229,14 +221,12 @@ test("違規依據的停權和其他措施一樣列依據、理由與時間，�
 	assert.match(card, /依據：/u);
 	assert.match(card, /給賣家的理由：/u);
 	assert.match(card, new RegExp(VIOLATION_TEXT, "u"));
-	// 沒有給原因時仍相信 can_end=false，顯示通用文字，不自己寫句子。
 	const bare =
 		cardsOf(
 			renderCards([risk({ canEnd: false, endUnavailabilities: [] })]),
 		)[0] ?? "";
 	assert.match(bare, /目前不能操作/u);
 	assert.doesNotMatch(bare, new RegExp(VIOLATION_TEXT, "u"));
-	// 可以結束時沒有原因句。
 	assert.doesNotMatch(cardsOf(renderCards([risk()]))[0] ?? "", /目前不能操作/u);
 	for (const path of [
 		"src/app/admin/merchants/[id]/ActiveMeasuresCard.tsx",

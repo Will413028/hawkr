@@ -3,45 +3,79 @@ package rpc
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"strconv"
 	"time"
 
 	"connectrpc.com/connect"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 單一請求的處理時間。client 以 Connect-Timeout-Ms 帶自己的 deadline；沒帶時用預設值，
-// 超過上限時以上限計，避免沒有 deadline 的請求一直佔著資料庫連線。只套用在 unary：串流的長度
-// 由各方法自己決定。
 const (
 	defaultTimeout = 15 * time.Second
 	maxTimeout     = 60 * time.Second
 )
 
-// NewInterceptor 回傳每個 Connect handler 都要掛的 interceptor。一個 interceptor 依序做完：
-// 授權（依 service 的使用者類別；呼叫者由入口的認證中介層放進 ctx）→ 逾時 → 呼叫 handler → 錯誤轉換 →
-// log，所以 log 看得到最後回給 client 的錯誤碼，授權失敗也會被記錄。
-func NewInterceptor(log *slog.Logger) connect.Interceptor {
-	return &interceptor{log: log}
+const OperationSessionHeader = "X-HK-Operation-Session"
+
+type Delegable map[string]bool
+
+func NewDelegable(procedures ...string) Delegable {
+	set := make(Delegable, len(procedures))
+	for _, p := range procedures {
+		set[p] = true
+	}
+	return set
+}
+
+func (d Delegable) Delegated(r *http.Request) bool {
+	return r.Header.Get(OperationSessionHeader) != "" && d[r.URL.Path]
+}
+
+func NewInterceptor(log *slog.Logger, delegable ...string) connect.Interceptor {
+	return &interceptor{log: log, delegable: NewDelegable(delegable...)}
 }
 
 type interceptor struct {
-	log *slog.Logger
+	log       *slog.Logger
+	delegable Delegable
+}
+
+func (i *interceptor) authorize(ctx context.Context, procedure string, header http.Header) error {
+	if header.Get(OperationSessionHeader) != "" {
+		if audience, _ := AudienceOf(procedure); audience == AudienceApp {
+			if i.delegable[procedure] {
+				return nil
+			}
+			return userError(connect.CodePermissionDenied, CommonText(ctx, connect.CodePermissionDenied))
+		}
+	}
+	return authorize(ctx, procedure)
 }
 
 func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 		start := time.Now()
 		procedure := req.Spec().Procedure
+		ctx, varies := withRequestLocale(ctx, procedure, req.Header())
 		ctx, cancel := bounded(ctx)
 		defer cancel()
-		err := authorize(ctx, procedure)
+		err := i.authorize(ctx, procedure, req.Header())
 		var resp connect.AnyResponse
 		if err == nil {
 			resp, err = next(ctx, req)
 		}
-		return resp, i.finish(ctx, procedure, start, err)
+		err = i.finish(ctx, procedure, start, withRequest(err, req.Any()))
+		if varies {
+			if err != nil {
+				markErrVary(err)
+			} else if resp != nil {
+				markVary(resp.Header())
+			}
+		}
+		return resp, err
 	}
 }
 
@@ -53,7 +87,11 @@ func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		start := time.Now()
 		procedure := conn.Spec().Procedure
-		err := authorize(ctx, procedure)
+		ctx, varies := withRequestLocale(ctx, procedure, conn.RequestHeader())
+		if varies {
+			markVary(conn.ResponseHeader())
+		}
+		err := i.authorize(ctx, procedure, conn.RequestHeader())
 		if err == nil {
 			err = next(ctx, conn)
 		}
@@ -61,7 +99,6 @@ func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 	}
 }
 
-// finish 把錯誤轉成 Connect 的錯誤，並為每個請求記一筆 log。沒有分類的錯誤只有 log 看得到原因。
 func (i *interceptor) finish(ctx context.Context, procedure string, start time.Time, err error) error {
 	markLogged(ctx)
 	c := toConnect(ctx, err)
@@ -77,6 +114,9 @@ func (i *interceptor) finish(ctx context.Context, procedure string, start time.T
 	if len(c.unmapped) > 0 {
 		i.log.ErrorContext(ctx, "rpc：欄位沒有附給 client：欄位沒有對應到請求的路徑（handler 要以 rpc.WithFieldPaths 補上）", append(attrs, "fields", c.unmapped)...)
 	}
+	if c.unrendered != (apperr.Reason{}) {
+		i.log.ErrorContext(ctx, "rpc：reason 產不出句子（缺句子或缺佔位符需要的 metadata），回通用句", append(attrs, "reason", c.unrendered.String())...)
+	}
 	switch {
 	case ce == nil:
 		i.log.InfoContext(ctx, "rpc", append(attrs, "code", "ok")...)
@@ -89,7 +129,6 @@ func (i *interceptor) finish(ctx context.Context, procedure string, start time.T
 	return ce
 }
 
-// bounded 在 client 沒帶 deadline 時套用預設值，帶了但超過上限時縮到上限。
 func bounded(ctx context.Context) (context.Context, context.CancelFunc) {
 	limit := defaultTimeout
 	if d, ok := ctx.Deadline(); ok {
@@ -101,7 +140,6 @@ func bounded(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, limit)
 }
 
-// principalLabel 是給 log 的呼叫者，例如 account:7、admin:3（兩者的 ID 各自發號，要連同類型才能識別）。
 func principalLabel(p identity.Principal) string {
 	if p.Kind == identity.PrincipalAdmin {
 		return "admin:" + strconv.FormatInt(p.ID, 10)

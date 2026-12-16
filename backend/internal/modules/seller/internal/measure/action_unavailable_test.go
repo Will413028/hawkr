@@ -9,8 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 被拒絕的動作回 failed_precondition，LocalizedMessage（apperr 的 Message）等於原因清單第一項的文字，也就是 API 的 MeasureActionUnavailability.message
-// 用的同一句；清單為空時退回通用文字。
 func TestActionUnavailableErrorSaysTheFirstReasonText(t *testing.T) {
 	read := time.Date(2026, 10, 16, 12, 0, 0, 0, time.UTC)
 	type cell struct {

@@ -15,8 +15,6 @@ func queueNames(subs []Subscription) []string {
 	return out
 }
 
-// 一個 queue 的 args mismatch(406 PRECONDITION_FAILED) 只能跳過它自己，
-// 不可拖垮其餘 subscription（這正是 31s 重投迴圈的成因：共用 channel 被單一 406 拆掉）。
 func TestPartitionConsumable_SkipsPreconditionFailed(t *testing.T) {
 	subs := []Subscription{{Queue: "q1"}, {Queue: "bad"}, {Queue: "q3"}}
 	declare := func(sub Subscription) error {
@@ -36,7 +34,6 @@ func TestPartitionConsumable_SkipsPreconditionFailed(t *testing.T) {
 	}
 }
 
-// 非 406 的 declare 錯誤（連線層級）應中止整條連線、觸發重連——不可被當成「跳過單一 queue」吞掉。
 func TestPartitionConsumable_AbortsOnNonPrecondition(t *testing.T) {
 	subs := []Subscription{{Queue: "q1"}, {Queue: "q2"}}
 	declare := func(sub Subscription) error {
@@ -51,7 +48,6 @@ func TestPartitionConsumable_AbortsOnNonPrecondition(t *testing.T) {
 	}
 }
 
-// 全部 queue 都 406 時應回報「無可消費 subscription」錯誤（觸發重連退避），而非靜默空跑。
 func TestPartitionConsumable_AllSkipped(t *testing.T) {
 	subs := []Subscription{{Queue: "q1"}, {Queue: "q2"}}
 	declare := func(sub Subscription) error {
@@ -71,7 +67,6 @@ func TestIsPreconditionFailed(t *testing.T) {
 	if !isPreconditionFailed(&amqp.Error{Code: amqp.PreconditionFailed}) {
 		t.Error("raw *amqp.Error PRECONDITION_FAILED should be detected")
 	}
-	// 包裝過的 error 也要認得（connectAndConsume 會 fmt.Errorf %w 包裝）
 	wrapped := errors.Join(errors.New("ctx"), &amqp.Error{Code: amqp.PreconditionFailed})
 	if !isPreconditionFailed(wrapped) {
 		t.Error("wrapped PRECONDITION_FAILED should be detected")

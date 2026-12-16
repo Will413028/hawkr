@@ -1,0 +1,331 @@
+package model
+
+import (
+	"slices"
+	"time"
+
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+)
+
+const (
+	DailyReportLimit = 20
+
+	MaxDescriptionRunes = 500
+
+	MaxSourceReports = 20
+
+	MaxTextRunes = 500
+
+	ChatContextWindow = 5
+)
+
+type TargetKind string
+
+const (
+	TargetPost       TargetKind = "POST"
+	TargetComment    TargetKind = "COMMENT"
+	TargetForumEntry TargetKind = "FORUM_ENTRY"
+	TargetBuyer      TargetKind = "BUYER"
+
+	TargetReview      TargetKind = "REVIEW"
+	TargetChatMessage TargetKind = "CHAT_MESSAGE"
+
+	TargetReviewReply TargetKind = "REVIEW_REPLY"
+)
+
+func TargetKinds() []TargetKind {
+	return []TargetKind{TargetPost, TargetComment, TargetForumEntry, TargetBuyer, TargetReview, TargetChatMessage, TargetReviewReply}
+}
+
+func (k TargetKind) Valid() bool { return slices.Contains(TargetKinds(), k) }
+
+type Target struct {
+	Kind      TargetKind
+	ContentID uuid.UUID
+	BuyerID   int64
+}
+
+func (t Target) ContentIDPtr() *uuid.UUID {
+	if t.Kind == TargetBuyer {
+		return nil
+	}
+	return &t.ContentID
+}
+
+func (t Target) BuyerIDPtr() *int64 {
+	if t.Kind != TargetBuyer {
+		return nil
+	}
+	return &t.BuyerID
+}
+
+func (t Target) Validate() bool {
+	if !t.Kind.Valid() {
+		return false
+	}
+	if t.Kind == TargetBuyer {
+		return t.BuyerID > 0 && t.ContentID == uuid.UUID{}
+	}
+	return t.ContentID != uuid.UUID{} && t.BuyerID == 0
+}
+
+type Decision string
+
+const (
+	DecisionViolation Decision = "VIOLATION"
+
+	DecisionNoViolation Decision = "NO_VIOLATION"
+)
+
+type Action string
+
+const (
+	ActionHide Action = "HIDE"
+
+	ActionWarn Action = "WARN"
+
+	ActionBan Action = "BAN"
+
+	ActionTakedown Action = "TAKEDOWN"
+)
+
+func Actions() []Action { return []Action{ActionHide, ActionWarn, ActionBan, ActionTakedown} }
+
+func (a Action) AllowedOn(k TargetKind) bool {
+	switch a {
+	case ActionHide:
+		return k == TargetComment || k == TargetForumEntry || k == TargetReview || k == TargetChatMessage
+	case ActionWarn, ActionBan:
+		return k == TargetComment || k == TargetForumEntry || k == TargetBuyer || k == TargetReview || k == TargetChatMessage
+	case ActionTakedown:
+		return k == TargetPost || k == TargetComment || k == TargetForumEntry || k == TargetChatMessage || k == TargetReviewReply
+	}
+	return false
+}
+
+func (a Action) BuyerContentCategoryAllowed(c policy.Category) bool {
+	return a != ActionTakedown && c.CommunityAssessable()
+}
+
+func (a Action) TakedownCategoryAllowed(c policy.Category, kind contentkind.Kind) bool {
+	return a == ActionTakedown && c.AppliesTo(kind)
+}
+
+type Outcome string
+
+const (
+	OutcomeNone Outcome = ""
+
+	OutcomeViolation Outcome = "VIOLATION"
+
+	OutcomeNoViolation Outcome = "NO_VIOLATION"
+)
+
+func OutcomeOf(decision *string) Outcome {
+	switch {
+	case decision == nil:
+		return OutcomeNone
+	case Decision(*decision) == DecisionViolation:
+		return OutcomeViolation
+	default:
+		return OutcomeNoViolation
+	}
+}
+
+type Case struct {
+	ID             uuid.UUID
+	Target         Target
+	Version        int64
+	OpenedAt       time.Time
+	Decision       *Decision
+	Category       *policy.Category
+	Action         *Action
+	DecidedByAdmin *int64
+	ClosedAt       *time.Time
+
+	ReportCount        int64
+	MeasureID          *uuid.UUID
+	StoreID            *int64
+	EvidenceOwnerKind  string
+	EvidenceSnapshotID uuid.UUID
+
+	Reversal *Reversal
+}
+
+type Reversal struct {
+	At      time.Time
+	AdminID int64
+	Reason  string
+}
+
+type Report struct {
+	ID     uuid.UUID
+	CaseID uuid.UUID
+
+	ReporterBuyerID    int64
+	ReporterStoreID    int64
+	Category           policy.Category
+	Description        string
+	EvidenceOwnerKind  string
+	EvidenceSnapshotID uuid.UUID
+	CreatedAt          time.Time
+	Outcome            Outcome
+}
+
+type SubmitInput struct {
+	ReporterBuyerID int64
+	ReporterStoreID int64
+	Target          Target
+	Category        policy.Category
+	Description     string
+
+	RequestID *uuid.UUID
+}
+
+type SubmitResult struct {
+	Report  Report
+	Case    Case
+	Created bool
+}
+
+type DecideInput struct {
+	CaseID  uuid.UUID
+	Version int64
+
+	Actor    adminaudit.Actor
+	Decision Decision
+
+	Category policy.Category
+	Action   Action
+	Text     string
+	Severity string
+}
+
+type ReverseInput struct {
+	CaseID uuid.UUID
+
+	Actor  adminaudit.Actor
+	Reason string
+}
+
+type CaseDetail struct {
+	Case    Case
+	Reports []Report
+}
+
+const (
+	DefaultPageSize int32 = 20
+	MaxPageSize     int32 = 50
+)
+
+type ReportItem struct {
+	Report   Report
+	Target   Target
+	ClosedAt *time.Time
+}
+
+var (
+	cursorTimeMax = time.Date(9999, 12, 31, 23, 59, 59, 999999000, time.UTC)
+	cursorIDMax   = uuid.UUID{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
+)
+
+func TrimPage[T any](rows []T, size int32) (page []T, more bool) {
+	if len(rows) > int(size) {
+		return rows[:size], true
+	}
+	return rows, false
+}
+
+type ReportCursor struct {
+	CreatedAt time.Time
+	ID        uuid.UUID
+}
+
+func (c ReportCursor) Valid() bool { return !c.CreatedAt.IsZero() && c.ID != uuid.UUID{} }
+
+func (c *ReportCursor) Key() (time.Time, uuid.UUID) {
+	if c == nil {
+		return cursorTimeMax, cursorIDMax
+	}
+	return c.CreatedAt, c.ID
+}
+
+type ReportPage struct {
+	Items []ReportItem
+	Next  *ReportCursor
+}
+
+type CaseState string
+
+const (
+	CaseOpen   CaseState = "OPEN"
+	CaseClosed CaseState = "CLOSED"
+)
+
+func CaseStates() []CaseState { return []CaseState{CaseOpen, CaseClosed} }
+
+type CaseFilter struct {
+	State      CaseState
+	TargetKind TargetKind
+}
+
+type CaseCursor struct {
+	OpenedAt time.Time
+	ID       uuid.UUID
+}
+
+func (c CaseCursor) Valid() bool { return !c.OpenedAt.IsZero() && c.ID != uuid.UUID{} }
+
+func (c *CaseCursor) Key() (time.Time, uuid.UUID) {
+	if c == nil {
+		return cursorTimeMax, cursorIDMax
+	}
+	return c.OpenedAt, c.ID
+}
+
+type CasePage struct {
+	Cases []Case
+	Next  *CaseCursor
+}
+
+type ReportReceived struct {
+	EventID         uuid.UUID
+	OccurredAt      time.Time
+	ReportID        uuid.UUID
+	CaseID          uuid.UUID
+	Target          Target
+	ReporterBuyerID int64
+	ReporterStoreID int64
+	Category        policy.Category
+}
+
+type CaseClosedEvent struct {
+	EventID    uuid.UUID
+	OccurredAt time.Time
+	CaseID     uuid.UUID
+	TargetKind TargetKind
+	Outcome    Outcome
+	Category   *policy.Category
+}
+
+type Reporter struct {
+	ReportID uuid.UUID
+	BuyerID  int64
+	StoreID  int64
+}
+
+type ReporterSide string
+
+const (
+	ReporterSideBuyer ReporterSide = "BUYER"
+	ReporterSideStore ReporterSide = "STORE"
+)
+
+type ReporterPage struct {
+	Items []Reporter
+	Next  int64
+}

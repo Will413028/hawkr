@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
+import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQuery } from "@tanstack/react-query";
@@ -14,10 +15,6 @@ interface OrderStats {
 	totalOrders: number;
 }
 
-interface ProductStats {
-	totalProducts: number;
-}
-
 interface OrdersResponse {
 	code: number;
 	data: {
@@ -26,20 +23,9 @@ interface OrdersResponse {
 	};
 }
 
-interface ProductsResponse {
-	code: number;
-	data: {
-		total: number;
-		products: unknown[];
-	};
-}
-
 const Analytics: React.FC = () => {
 	const { environment } = useEnvironment();
 
-	// environment 進 queryKey 是刻意的 refetch trigger（api 層由 environmentService
-	// singleton 取 gateway URL，切環境須重載）。訂單與商品兩個 stat 各自
-	// try/catch 隔離：任一掛掉不影響其他已成功的數字。商家數走 Connect（下面的 storeStats）。
 	const {
 		data,
 		isLoading: loading,
@@ -48,7 +34,6 @@ const Analytics: React.FC = () => {
 		queryKey: ["analytics", "stats", { env: environment }],
 		queryFn: async () => {
 			let orderStats: OrderStats | null = null;
-			let productStats: ProductStats | null = null;
 
 			try {
 				const ordersRes = await api.get<OrdersResponse>(
@@ -61,29 +46,21 @@ const Analytics: React.FC = () => {
 				console.error("Failed to fetch order stats:", e);
 			}
 
-			try {
-				const productsRes = await api.get<ProductsResponse>(
-					"/api/v1/admin/products?page=1&page_size=1",
-				);
-				if (productsRes && productsRes.code === 0) {
-					productStats = { totalProducts: productsRes.data?.total || 0 };
-				}
-			} catch (e) {
-				console.error("Failed to fetch product stats:", e);
-			}
-
-			return { orderStats, productStats };
+			return { orderStats };
 		},
 	});
 	const storeStats = useConnectQuery(
 		SellerAdminService.method.getStoreStats,
 		{},
 	);
+	const productStats = useConnectQuery(
+		CatalogAdminService.method.getProductStats,
+		{},
+	);
 	const merchantStats = storeStats.data
 		? { totalMerchants: storeStats.data.totalStores }
 		: null;
 	const orderStats = data?.orderStats ?? null;
-	const productStats = data?.productStats ?? null;
 
 	return (
 		<div>
@@ -99,6 +76,7 @@ const Analytics: React.FC = () => {
 						onClick={() => {
 							void refetch();
 							void storeStats.refetch();
+							void productStats.refetch();
 						}}
 					>
 						<MaterialSymbol name="refresh" /> 刷新
@@ -106,7 +84,6 @@ const Analytics: React.FC = () => {
 				</div>
 			</div>
 
-			{/* 核心統計 */}
 			<div className="stats-row">
 				<StatCard
 					label="總訂單數"
@@ -126,13 +103,16 @@ const Analytics: React.FC = () => {
 				/>
 				<StatCard
 					label="總商品數"
-					value={productStats?.totalProducts ?? "--"}
+					value={formatStat(
+						productStats.data?.totalProducts,
+						productStats.isLoading,
+						productStats.isError,
+					)}
 					icon="shopping_bag"
 					variant="success"
 				/>
 			</div>
 
-			{/* 商家與會員統計 */}
 			<div className="grid-2 mb-24">
 				<div className="card">
 					<div className="card-header">
@@ -203,7 +183,6 @@ const Analytics: React.FC = () => {
 				</div>
 			</div>
 
-			{/* 商品概覽 */}
 			<div className="card mb-24">
 				<div className="card-header">
 					<h3>
@@ -211,7 +190,7 @@ const Analytics: React.FC = () => {
 					</h3>
 				</div>
 				<div className="card-body">
-					{loading ? (
+					{loading || productStats.isLoading ? (
 						<div
 							style={{ textAlign: "center", padding: "40px", color: "#6b7280" }}
 						>
@@ -221,11 +200,13 @@ const Analytics: React.FC = () => {
 								style={{ fontSize: "24px" }}
 							/>
 						</div>
-					) : productStats ? (
+					) : productStats.data ? (
 						<div className="order-status-grid">
 							<div className="status-card total">
 								<MaterialSymbol name="shopping_bag" />
-								<div className="status-count">{productStats.totalProducts}</div>
+								<div className="status-count">
+									{productStats.data.totalProducts}
+								</div>
 								<div className="status-label">總商品數</div>
 							</div>
 							<div className="status-card completed">
@@ -266,7 +247,6 @@ const Analytics: React.FC = () => {
 				</div>
 			</div>
 
-			{/* 營收趨勢 */}
 			<div className="card">
 				<div className="card-header">
 					<h3>

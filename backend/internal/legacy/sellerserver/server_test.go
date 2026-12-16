@@ -62,13 +62,11 @@ func TestLocationDerivesFromTheTownCode(t *testing.T) {
 	}
 }
 
-// 兩個能力欄位的真值：上架閘（can_manage_products）只看店家的營運狀態與停權，結帳閘（can_accept_orders）看可公開曝光。
 func TestSellerMetaTruthTable(t *testing.T) {
 	active := seller.Store{Status: seller.Active, Sanctions: seller.NoSanctions(), StoreID: 7, StoreCode: 2600000001, AccountID: 3, LogoKey: text("logo")}
 	active.StoreName = "範例小農"
 	active.TownCode = text("63000050")
-	// seller 讀出的條件（Store.Conditions）；各列只改測試要的那一項。
-	active.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, StoreName: true, Logo: true, TownCode: true}
+	active.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, TownCode: true}
 	ground := seller.RiskFraud
 	with := func(f func(s *seller.Store)) seller.Store { s := active; f(&s); return s }
 	for _, tc := range []struct {
@@ -83,7 +81,7 @@ func TestSellerMetaTruthTable(t *testing.T) {
 		}), false, false, false},
 		{"等待刪除", with(func(s *seller.Store) { s.Status, s.Conditions.NotPendingDeletion = seller.PendingDeletion, false }), false, false, false},
 		{"已關閉", with(func(s *seller.Store) { s.Status, s.Conditions.Active = seller.Closed, false; s.LogoKey = nil }), false, false, false},
-		{"KYC 或 PayUni 未核准：可以先上架、不能結帳", with(func(s *seller.Store) { s.Conditions.KYCApproved = false }), false, true, false},
+		{"收款帳戶未啟用：可以先上架、不能結帳", with(func(s *seller.Store) { s.Conditions.TransfersActive = false }), false, true, false},
 		{"缺 logo：可以先上架、不能結帳", with(func(s *seller.Store) { s.LogoKey, s.Conditions.Logo = nil, false }), false, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -102,12 +100,19 @@ func TestSellerMetaTruthTable(t *testing.T) {
 	}
 	m := sellerMeta(seller.StoreExposure{Store: active, Exposable: true})
 	want := &pb.SellerMeta{
-		AccountId: 3, SellerName: "範例小農", LogoKey: "logo", ZipCode: "100", PayuniMerId: "HAWK2600000001", CanAcceptOrders: true,
+		AccountId: 3, SellerName: "範例小農", LogoKey: "logo", ZipCode: "100", CanAcceptOrders: true,
 		CanManageProducts: true, City: "台北市", District: "中正區", StoreId: "7", StoreCode: "2600000001",
 	}
 	if m.GetAccountId() != want.AccountId || m.GetSellerName() != want.SellerName || m.GetLogoKey() != want.LogoKey || m.GetZipCode() != want.ZipCode ||
-		m.GetPayuniMerId() != want.PayuniMerId || m.GetCity() != want.City || m.GetDistrict() != want.District || m.GetStoreId() != want.StoreId || m.GetStoreCode() != want.StoreCode {
+		m.GetPayuniMerId() != "" || m.GetCity() != want.City || m.GetDistrict() != want.District || m.GetStoreId() != want.StoreId || m.GetStoreCode() != want.StoreCode {
 		t.Fatalf("%v, want %v", m, want)
+	}
+}
+
+func TestPayUniMerchantIDIsEmpty(t *testing.T) {
+	s := seller.Store{Status: seller.Active, Sanctions: seller.NoSanctions(), StoreID: 7, StoreCode: 2600000001, AccountID: 3, StoreName: "範例小農"}
+	if got := sellerMeta(seller.StoreExposure{Store: s, Exposable: true}).GetPayuniMerId(); got != "" {
+		t.Errorf("SellerMeta.payuni_mer_id=%q", got)
 	}
 }
 
@@ -124,8 +129,6 @@ func TestSellerInfoRoundsTheRatingAndFillsTheLocation(t *testing.T) {
 	}
 }
 
-// 舊契約的 22 縣市：ISO 代碼與正規名稱照舊 pkg/twaddr 的表（逐筆列出，不由程式推導）；縣市代碼必須是 platform/twaddr 現行的縣市而且
-// 名稱相同（臺視為台）；順序是固定的顯示順序。
 func TestCitiesMatchTheLegacyTableAndTheCountyCodes(t *testing.T) {
 	legacy := []struct{ name, iso string }{
 		{"基隆市", "TW-KEE"}, {"台北市", "TW-TPE"}, {"新北市", "TW-NWT"}, {"桃園市", "TW-TAO"}, {"新竹市", "TW-HSZ"}, {"新竹縣", "TW-HSQ"},

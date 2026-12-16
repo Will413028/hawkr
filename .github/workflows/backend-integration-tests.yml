@@ -1,24 +1,9 @@
 name: backend integration tests
 
-# Go 模組帶 //go:build integration 的測試：testcontainers 跑真 postgres，
-# 斷言 mock 驗不到的 SQL 行為。
-# 由 backend/.github/workflows/integration-tests.yml 搬來，差異：
-#   - 原本各模組串成一條 needs 鏈（self-hosted 共用一台 VM，平行跑會把記憶體榨乾），
-#     hosted runner 每個 job 各自一台，改成 matrix 平行
-#   - 只跑這次動到的模組；動到 pkg（所有服務的共用模組）就全跑
-#   - 直接從 Docker Hub 拉映像，不再經 ghcr 鏡像
-
 on:
   pull_request:
     paths: &integration_paths
       - 'backend/pkg/**'
-      - 'backend/services/seller-service/**'
-      - 'backend/services/ai-service/**'
-      - 'backend/services/crm-service/**'
-      - 'backend/services/notification-service/**'
-      - 'backend/services/social-service/**'
-      - 'backend/services/im-service/**'
-      - 'backend/services/invoice-service/**'
       - '.github/workflows/backend-integration-tests.yml'
   push:
     branches: [main, dev]
@@ -38,24 +23,16 @@ jobs:
     outputs:
       modules: ${{ steps.modules.outputs.modules }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           filters: |
             all:
               - 'backend/pkg/**'
               - '.github/workflows/backend-integration-tests.yml'
-            seller-service: ['backend/services/seller-service/**']
-            ai-service: ['backend/services/ai-service/**']
-            crm-service: ['backend/services/crm-service/**']
-            notification-service: ['backend/services/notification-service/**']
-            social-service: ['backend/services/social-service/**']
-            im-service: ['backend/services/im-service/**']
-            invoice-service: ['backend/services/invoice-service/**']
-      # 手動觸發、或動到 pkg／本 workflow 時全跑。
       - name: Resolve modules to test
         id: modules
         env:
@@ -63,7 +40,7 @@ jobs:
           CHANGES: ${{ steps.filter.outputs.changes }}
         run: |
           set -euo pipefail
-          services='["seller-service","ai-service","crm-service","notification-service","social-service","im-service","invoice-service"]'
+          services='[]'
           if [ "$ALL" = "true" ]; then
             modules=$(jq -c '["pkg"] + map("services/" + .)' <<<"$services")
           else
@@ -75,7 +52,7 @@ jobs:
   integration:
     name: ${{ matrix.module }} integration
     needs: changes
-    if: needs.changes.outputs.modules != '[]'
+    if: needs.changes.outputs.modules != '[]' && (github.event_name != 'pull_request' || github.base_ref == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -86,10 +63,10 @@ jobs:
       run:
         working-directory: backend/${{ matrix.module }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/.go-version
           cache-dependency-path: backend/**/go.sum

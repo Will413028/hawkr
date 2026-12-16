@@ -8,12 +8,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// FlushAllCaches 清除所有服務的 Redis 快取
 // @Summary      清除所有服務快取
-// @Description  清除 product/cart/coupon 所有 Redis 快取（開發用，無需驗證，僅 local/dev 環境註冊）
+// @Description  清除所有 Redis 快取（開發用，無需驗證，僅 local/dev 環境註冊）
 // @Tags         開發工具 (Dev)
 // @Produce      json
-// @Success      200  {object}  object{code=int,message=string,data=object{product=int,cart=int,coupon=int,total=int}}
+// @Success      200  {object}  object{code=int,message=string,data=object{address=int,seller=int,favorite=int,total=int}}
 // @Failure      503  {object}  object{code=int,message=string}
 // @Router       /public/caches/flush [post]
 func (h *Holder) FlushAllCaches(c *gin.Context) {
@@ -32,12 +31,11 @@ func (h *Holder) FlushAllCaches(c *gin.Context) {
 	response.OK(c, result)
 }
 
-// FlushServiceCache 清除指定服務的 Redis 快取
 // @Summary      清除指定服務快取
-// @Description  依服務名稱清除對應 Redis 快取（可用值：product, cart, coupon, address, seller, favorite）
+// @Description  依服務名稱清除對應 Redis 快取（可用值：address, seller, favorite）
 // @Tags         開發工具 (Dev)
 // @Produce      json
-// @Param        service  path  string  true  "服務名稱（product/cart/coupon/address/seller/favorite）"
+// @Param        service  path  string  true  "服務名稱（address/seller/favorite）"
 // @Success      200  {object}  object{code=int,message=string,data=object{total=int}}
 // @Failure      400  {object}  object{code=int,message=string}
 // @Failure      503  {object}  object{code=int,message=string}

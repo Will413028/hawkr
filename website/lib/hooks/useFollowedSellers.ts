@@ -22,20 +22,12 @@ export interface FollowedSellersState {
 	ready: boolean;
 }
 
-/**
- * Check only sellers in the loaded feed pages. Each seller is its own query
- * (shared with `useIsFollowedSeller`), so a new feed page checks only its new
- * sellers and the already-checked ones keep their answer.
- */
 export function useFollowedSellers(
 	enabled: boolean,
 	sellerIds: Array<string | number>,
 ): FollowedSellersState {
 	const { activeRole, status } = useAuth();
 	const identity = useQueryIdentity();
-	// Keyed by content, not by array identity: callers derive `sellerIds` from
-	// their posts on every render, and a new `ids` would re-run `combine` and
-	// hand back a new `ids` Set, re-running everything downstream of it.
 	const idsKey = [...new Set(sellerIds.map(String).filter(Boolean))].join(",");
 	const ids = React.useMemo(() => (idsKey ? idsKey.split(",") : []), [idsKey]);
 	const shouldFetch = enabled && activeRole === "buyer";
@@ -88,9 +80,7 @@ export function useIsFollowedSeller(
 			for (const key of Object.keys(localStorage)) {
 				if (key.startsWith(LEGACY_FLAG_PREFIX)) localStorage.removeItem(key);
 			}
-		} catch {
-			// Storage may be blocked; these flags were only cosmetic.
-		}
+		} catch {}
 	}, []);
 	const query = useQuery({
 		queryKey: queryKeys.buyer.subscription(identity, id),

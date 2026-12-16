@@ -5,7 +5,6 @@ package seller_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"regexp"
@@ -20,26 +19,32 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"uuid"
 )
 
 var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-// queue 記下排入的 job，並確認排入發生在 transaction 內。
 type queue struct {
 	mu   sync.Mutex
 	args []river.JobArgs
@@ -71,64 +76,6 @@ func (q *queue) kinds() []string {
 	return out
 }
 
-// images 是 media 的替身（media.Fake 的引用語意），記下轉正的 ref 類型，並確認媒體呼叫都在 transaction 外。
-type images struct {
-	*media.Fake
-	mu        sync.Mutex
-	finalized []string
-	// uploaders 是每次成功轉正的上傳者（與 finalized 同序）。
-	uploaders []media.Uploader
-	// onFinalize 在轉正之後執行，用來製造「轉正之後、寫入之前」的交錯。
-	onFinalize func()
-	// rejected 是 media 拒絕轉正的 token 與回的錯誤（無效、過期或不屬於這個帳號的 token）。
-	rejected map[string]error
-}
-
-func (i *images) Finalize(ctx context.Context, u media.Uploader, token, refType string) (media.Asset, error) {
-	i.mu.Lock()
-	rejected := i.rejected[token]
-	i.mu.Unlock()
-	if rejected != nil {
-		return media.Asset{}, rejected
-	}
-	asset, err := i.Fake.Finalize(ctx, u, token, refType)
-	if err != nil {
-		return asset, err
-	}
-	i.mu.Lock()
-	i.finalized = append(i.finalized, refType)
-	i.uploaders = append(i.uploaders, u)
-	hook := i.onFinalize
-	i.onFinalize = nil
-	i.mu.Unlock()
-	if hook != nil {
-		hook()
-	}
-	return asset, nil
-}
-
-func newImages() *images {
-	fake := media.NewFake()
-	fake.Key = func(refType, token string) string { return refType + "/" + token }
-	return &images{Fake: fake}
-}
-
-// sync 執行 ref 的同步 job 一輪。
-func (f *fixture) syncMedia(t *testing.T, ref media.Ref) media.SyncResult {
-	t.Helper()
-	res, err := f.module.SyncMedia(context.Background(), ref)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return res
-}
-
-func (f *fixture) storeRef(refType string, id int64) media.Ref {
-	return media.Ref{Type: refType, ID: strconv.FormatInt(id, 10)}
-}
-
-// storeOrders 是店家未結訂單 port 的替身：open、err 決定回答，calls 記下被問的 store_id，onCall 在查詢時執行一次（鎖外），
-// 並確認查詢發生在 transaction 外（遠端呼叫不得在交易內）。
 type storeOrders struct {
 	mu     sync.Mutex
 	open   bool
@@ -153,7 +100,6 @@ func (o *storeOrders) HasOpenStoreOrders(ctx context.Context, storeID int64) (bo
 	return open, err
 }
 
-// logBuf 收集模組的 log，測試用來確認什麼情況下會記 error。
 type logBuf struct {
 	mu sync.Mutex
 	b  strings.Builder
@@ -178,11 +124,15 @@ type fixture struct {
 	module   *Module
 	bus      *events.Bus
 	jobs     *queue
-	media    *images
-	payuni   *fakePayUni
+	media    *mediaProbe
+	payment  *payment.Fake
+	payments *payment.Module
 	orders   *storeOrders
 	products *fakeProductStores
 	registry *fakeRegistry
+	calendar *bizcalendar.Store
+	matcher  *contentmatch.Module
+	audit    *adminaudit.Log
 	now      time.Time
 	codes    []int64
 	nextCode int64
@@ -191,36 +141,81 @@ type fixture struct {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "seller", Dir: Migrations()},
+		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		migrate.Module{Name: "payment", Dir: payment.Migrations()}, migrate.Module{Name: "media", Dir: media.Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()}, migrate.Module{Name: "seller", Dir: Migrations()},
 	))
-	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, media: newImages(), payuni: &fakePayUni{t: t}, orders: &storeOrders{}, products: &fakeProductStores{}, registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
+	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, payment: payment.NewFake(), orders: &storeOrders{}, products: &fakeProductStores{}, registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
+	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderTargetsRecorded) error { return nil })
+	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderHoldExtended) error { return nil })
+	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderRevoked) error { return nil })
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	clock := func() time.Time { return f.now }
+	f.audit = adminaudit.New(d, clock)
+	f.calendar = bizcalendar.New(d, f.audit)
+	f.matcher = contentmatch.New(d, clock, uuid.NewV7)
+	_, err := d.Conn(context.Background()).Exec(context.Background(), `INSERT INTO bizcalendar.days (day, holiday, note)
+SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
+FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) AS d`)
+	if err != nil {
+		t.Fatal(err)
+	}
 	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
-	f.module = f.newModule(t, f.payuni, f.jobs)
+	f.payments = payment.New(payment.Deps{
+		DB: d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: f.jobs, Now: clock, Logger: log}), Provider: f.payment,
+		Owners: fixtureOwners{f}, Now: clock, Logger: log,
+	})
+	f.media = f.newMedia(t)
+	f.module = f.newModule(t, f.jobs)
+	events.Subscribe(f.bus, func(ctx context.Context, e payment.PayoutAccountChanged) error {
+		return f.module.OnPayoutAccountChanged(ctx, e)
+	})
 	return f
 }
 
-// newModule 在同一個 DB 上組一個 seller 模組：PayUni 的 client 與 job 的排入可以換（沒有設定 PayUni、真的 River）。
-func (f *fixture) newModule(t *testing.T, client PayUniClient, jc jobs.ReportingEnqueuer) *Module {
-	t.Helper()
-	kycKeys, kycMAC := sealtest.Keys(t)
-	return f.newModuleWithKeys(t, client, jc, kycKeys, kycMAC)
+type fixtureOwners struct{ f *fixture }
+
+func (o fixtureOwners) OwnerActive(ctx context.Context, storeID int64) (bool, error) {
+	s, err := o.f.module.Store(ctx, storeID)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return false, nil
+	}
+	return err == nil && s.Status != Closed, err
 }
 
-// newModuleWithKeys 同 newModule，KYC 的金鑰環由呼叫方給（測試金鑰輪替）。
-func (f *fixture) newModuleWithKeys(t *testing.T, client PayUniClient, jc jobs.ReportingEnqueuer, kycKeys *seal.Keyring, kycMAC *seal.MAC) *Module {
-	t.Helper()
-	return f.newModuleClock(t, client, jc, kycKeys, kycMAC, func() time.Time { return f.now })
+func (o fixtureOwners) OwnerContactEmail(ctx context.Context, storeID int64) (string, bool, error) {
+	s, err := o.f.module.Store(ctx, storeID)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	c, ok, err := o.f.identity.ContactEmail(ctx, s.AccountID)
+	if err != nil || !ok {
+		return "", false, err
+	}
+	return c.Address, true, nil
 }
 
-// newModuleClock 同 newModuleWithKeys，時鐘由呼叫方給（測試多實例的時鐘差）。
-func (f *fixture) newModuleClock(t *testing.T, client PayUniClient, jc jobs.ReportingEnqueuer, kycKeys *seal.Keyring, kycMAC *seal.MAC, now func() time.Time) *Module {
+func (f *fixture) newModule(t *testing.T, jc jobs.ReportingEnqueuer) *Module {
+	t.Helper()
+	kycMAC := sealtest.MAC(t)
+	return f.newModuleWithKeys(t, jc, kycMAC)
+}
+
+func (f *fixture) newModuleWithKeys(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC *seal.MAC) *Module {
+	t.Helper()
+	return f.newModuleClock(t, jc, kycMAC, func() time.Time { return f.now })
+}
+
+func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC *seal.MAC, now func() time.Time) *Module {
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	return New(Deps{
-		DB: f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Orders: f.orders, KYCKeys: kycKeys, KYCMAC: kycMAC, PayUni: client, ProductStores: f.products, Registry: f.registry,
-		StorefrontBaseURL: "https://store.example.invalid",
-		Now:               now, Logger: log,
+		DB: f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Orders: f.orders, KYCMAC: kycMAC, Payment: f.payments, ProductStores: f.products, Registry: f.registry,
+		Now: now, Logger: log, Calendar: f.calendar, ContentMatch: f.matcher, Audit: f.audit,
 		StoreCode: func(now time.Time) (int64, error) {
 			if len(f.codes) > 0 {
 				code := f.codes[0]
@@ -233,11 +228,6 @@ func (f *fixture) newModuleClock(t *testing.T, client PayUniClient, jc jobs.Repo
 	})
 }
 
-// exposures 是和模組同一組依賴的可曝光公告，給直接呼叫內部套件的測試用。
-func (f *fixture) exposures() *exposure.Service {
-	return exposure.New(exposure.Deps{Events: f.bus})
-}
-
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
@@ -247,13 +237,12 @@ func must(t *testing.T, err error) {
 
 func ptr[T any](v T) *T { return &v }
 
-// account 建立一個帳號。先多建兩個，讓 account_id 與第一個 store_id 不同值：互換 ID 的缺陷才藏不住。
 func (f *fixture) account(t *testing.T) int64 {
 	t.Helper()
 	ctx := context.Background()
 	var id int64
 	for range 3 {
-		must(t, f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&id))
+		must(t, f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (self_entered_email) VALUES ('seller@example.com') RETURNING id").Scan(&id))
 	}
 	return id
 }
@@ -290,7 +279,6 @@ func (f *fixture) open(t *testing.T) (int64, Store) {
 	return accountID, s
 }
 
-// setContact 直接寫入送出 KYC 需要的店家聯絡資料（開店不帶這三欄）；不經模組，店家的版本與事件不變，測試的版本與事件計數不受影響。
 func (f *fixture) setContact(t *testing.T, storeID int64) {
 	t.Helper()
 	_, err := f.db.Conn(context.Background()).Exec(context.Background(),
@@ -298,7 +286,6 @@ func (f *fixture) setContact(t *testing.T, storeID int64) {
 	must(t, err)
 }
 
-// NewReader 只要資料庫就讀得到店家（運維子命令的 delegation 依賴），讀到的與 Module.Store 相同，包含已關閉的店與不存在（NotFound）。
 func TestReaderReadsTheSameStoreAsTheModuleWithOnlyTheDatabase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -348,7 +335,6 @@ func TestApplyCreatesStoreGrantsSellerAndPublishes(t *testing.T) {
 	}
 }
 
-// 回歸（盤點 §4、§6-1）：舊流程先建店、授予 SELLER，之後才驗證縣市。任何一欄不合法都不能留下店家或角色。
 func TestApplyValidatesEverythingBeforeWriting(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -379,7 +365,6 @@ func TestApplyValidatesEverythingBeforeWriting(t *testing.T) {
 	}
 }
 
-// 回歸（盤點 §4）：舊流程在介紹、縣市、得獎紀錄都沒填時，靜默丟掉行政區與地址。
 func TestApplyKeepsDistrictAndAddressWithoutOtherFields(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -441,7 +426,6 @@ func TestApplyRetriesStoreCodeCollision(t *testing.T) {
 	}
 }
 
-// 回歸（盤點 §4）：舊的 UpdateProfile 是整筆覆寫，沒帶的電話會被清成空字串。
 func TestUpdateProfileKeepsOmittedFieldsAndClearsExplicitEmpty(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -482,45 +466,41 @@ func TestUpdateProfileKeepsOmittedFieldsAndClearsExplicitEmpty(t *testing.T) {
 	}
 }
 
-// 文字驗證失敗的換圖請求不消耗 staged token：沒有轉正，用同一個 token 修正後重送成功。
 func TestRejectedProfileUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, ContactPhone: ptr("not-a-phone"), LogoToken: "logo1", UploaderID: accountID})
+	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
+	_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, ContactPhone: ptr("not-a-phone"), LogoToken: token, UploaderID: accountID})
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)
 	}
-	if len(f.media.finalized) != 0 {
-		t.Fatalf("token finalized by a rejected request: %v", f.media.finalized)
-	}
-	updated, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, ContactPhone: ptr("0912345678"), LogoToken: "logo1", UploaderID: accountID})
+	f.wantAsset(t, asset, "STAGED")
+	updated, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, ContactPhone: ptr("0912345678"), LogoToken: token, UploaderID: accountID})
 	must(t, err)
-	if len(f.media.finalized) != 1 || updated.LogoKey == nil {
-		t.Fatalf("retry: finalized=%v store=%+v", f.media.finalized, updated)
+	f.wantAsset(t, asset, "ACTIVE")
+	if updated.LogoKey == nil {
+		t.Fatalf("retry: store=%+v", updated)
 	}
 }
 
-// 其他的前置拒絕（版本、能力）同樣發生在轉正之前。
-func TestStaleVersionAndSuspensionRejectBeforeFinalize(t *testing.T) {
+func TestStaleVersionAndSuspensionRejectBeforeConfirm(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version + 5, LogoToken: "logo1", UploaderID: accountID}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version + 5, LogoToken: token, UploaderID: accountID}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("err=%v", err)
 	}
 	f.suspend(t, s.StoreID)
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: "logo1", UploaderID: accountID}); err == nil {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}); err == nil {
 		t.Fatal("suspended store accepted a logo")
 	}
-	if len(f.media.finalized) != 0 {
-		t.Fatalf("finalized=%v", f.media.finalized)
-	}
+	f.wantAsset(t, asset, "STAGED")
 }
 
-// 完成新手引導只設旗標：已存的值不再通過現行驗證（這裡是不在內政部表裡的鄉鎮市區代碼）也能完成；重送冪等，版本要相符。
 func TestCompleteOnboardingDoesNotRevalidateStoredFields(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -552,12 +532,8 @@ func TestUpdateProfileVersionCAS(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var changed int
-	events.Subscribe(f.bus, func(context.Context, StoreProfileChanged) error {
-		changed++
-		return nil
-	})
 	_, s := f.open(t)
+	base := f.jobs.count(revalidate.Args{}.Kind())
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, Prize: ptr("金牌")}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("missing version: %v", err)
 	}
@@ -569,87 +545,84 @@ func TestUpdateProfileVersionCAS(t *testing.T) {
 	}
 	current, err := f.module.Store(ctx, s.StoreID)
 	must(t, err)
-	if *current.Prize != "金牌" || current.Version != s.Version+1 || changed != 1 {
-		t.Fatalf("store=%+v changed=%d", current, changed)
+	if *current.Prize != "金牌" || current.Version != s.Version+1 || f.jobs.count(revalidate.Args{}.Kind())-base != 1 {
+		t.Fatalf("store=%+v revalidations=%d", current, f.jobs.count(revalidate.Args{}.Kind())-base)
 	}
 }
 
-func TestImagesLinkByStoreIDAndUseVersion(t *testing.T) {
+func TestImagesAreConfirmedWithTheStoreRowAndUseVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	withLogo, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: "logo1", UploaderID: accountID})
+	logoToken, logo := f.stagePublic(t, media.Uploader{ID: accountID})
+	coverToken, cover := f.stagePublic(t, media.Uploader{ID: accountID})
+	withLogo, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: logoToken, UploaderID: accountID})
 	must(t, err)
-	if withLogo.LogoKey == nil || *withLogo.LogoKey != media.RefTypeSellerLogo+"/logo1" || withLogo.Version != s.Version+1 {
+	if withLogo.LogoKey == nil || *withLogo.LogoKey != f.objectKey(t, logo) || withLogo.Version != s.Version+1 {
 		t.Fatalf("store=%+v", withLogo)
 	}
-	logoRef := f.storeRef(media.RefTypeSellerLogo, s.StoreID)
-	if f.media.finalized[0] != media.RefTypeSellerLogo || len(f.media.Referenced(logoRef)) != 0 ||
-		!slices.Contains(f.jobs.kinds(), "seller.media_sync") {
-		t.Fatalf("finalized=%+v references=%v jobs=%v", f.media.finalized, f.media.Referenced(logoRef), f.jobs.kinds())
+	f.wantAsset(t, logo, "ACTIVE")
+	if got := f.storeAssets(t, s.StoreID); got.logo == nil || *got.logo != logo || got.cover != nil {
+		t.Fatalf("assets=%+v", got)
 	}
-	f.syncMedia(t, logoRef)
-	if got := f.media.Referenced(logoRef); fmt.Sprint(got) != "[asset-logo1]" {
-		t.Fatalf("references=%v", got)
+	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, CoverToken: coverToken, UploaderID: accountID})
+	if apperr.KindOf(err) != apperr.KindVersionConflict {
+		t.Fatalf("stale cover: %v", err)
 	}
-	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, CoverToken: "cover1", UploaderID: accountID})
-	if apperr.KindOf(err) != apperr.KindVersionConflict || len(f.media.finalized) != 1 {
-		t.Fatalf("stale cover: %v finalized=%d", err, len(f.media.finalized))
-	}
-	withCover, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: withLogo.Version, CoverToken: "cover1", UploaderID: accountID})
+	f.wantAsset(t, cover, "STAGED")
+	withCover, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: withLogo.Version, CoverToken: coverToken, UploaderID: accountID})
 	must(t, err)
 	if withCover.CoverKey == nil || *withCover.LogoKey != *withLogo.LogoKey {
 		t.Fatalf("store=%+v", withCover)
 	}
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: withCover.Version, LogoToken: "x", UploaderID: accountID})
-		if apperr.KindOf(err) != apperr.KindFailedPrecondition {
-			t.Fatalf("image change inside a transaction: %v", err)
-		}
-		return nil
-	}))
+	f.wantAsset(t, cover, "ACTIVE")
+	f.wantAsset(t, logo, "ACTIVE")
 }
 
-// 文字欄位、logo 與封面在同一個版本條件的 transaction 一起寫入：衝突時三者都沒有寫入，轉正的引用靠收斂釋放。
 func TestProfileAndImagesAreWrittenInOneVersionedTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
+	up := media.Uploader{ID: accountID}
+	logo1Token, logo1 := f.stagePublic(t, up)
+	coverToken, cover := f.stagePublic(t, up)
 	updated, err := f.module.UpdateProfile(ctx, UpdateProfileInput{
-		StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌"), LogoToken: "logo1", CoverToken: "cover1", UploaderID: accountID,
+		StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌"), LogoToken: logo1Token, CoverToken: coverToken, UploaderID: accountID,
 	})
 	must(t, err)
 	if *updated.Prize != "金牌" || updated.LogoKey == nil || updated.CoverKey == nil || updated.Version <= s.Version {
 		t.Fatalf("store=%+v", updated)
 	}
-	if fmt.Sprint(f.media.finalized) != fmt.Sprint([]string{media.RefTypeSellerLogo, media.RefTypeSellerCover}) {
-		t.Fatalf("finalized=%+v", f.media.finalized)
-	}
-	// 沒有文字欄位改變時，換圖照樣寫入。
-	only, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: updated.Version, LogoToken: "logo2", UploaderID: accountID})
+	f.wantAsset(t, logo1, "ACTIVE")
+	f.wantAsset(t, cover, "ACTIVE")
+	logo2Token, logo2 := f.stagePublic(t, up)
+	only, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: updated.Version, LogoToken: logo2Token, UploaderID: accountID})
 	must(t, err)
-	if *only.LogoKey != media.RefTypeSellerLogo+"/logo2" || *only.CoverKey != *updated.CoverKey {
+	if *only.LogoKey != f.objectKey(t, logo2) || *only.CoverKey != *updated.CoverKey {
 		t.Fatalf("store=%+v", only)
 	}
+	f.wantAsset(t, logo2, "ACTIVE")
+	f.wantAsset(t, logo1, "DELETING")
+	f.wantAsset(t, cover, "ACTIVE")
 
-	f.media.onFinalize = func() {
-		_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: only.Version, Prize: ptr("銅牌")})
-		must(t, err)
-	}
-	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: only.Version, Prize: ptr("銀牌"), LogoToken: "logo3", UploaderID: accountID})
+	bumped, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: only.Version, Prize: ptr("銅牌")})
+	must(t, err)
+	logo3Token, logo3 := f.stagePublic(t, up)
+	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: only.Version, Prize: ptr("銀牌"), LogoToken: logo3Token, UploaderID: accountID})
 	if apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("err=%v", err)
 	}
 	current, err := f.module.Store(ctx, s.StoreID)
 	must(t, err)
-	if *current.Prize != "銅牌" || *current.LogoKey != *only.LogoKey {
+	if *current.Prize != "銅牌" || *current.LogoKey != *only.LogoKey || current.Version != bumped.Version {
 		t.Fatalf("conflicting update left a partial write: %+v", current)
 	}
+	f.wantAsset(t, logo3, "STAGED")
+	f.wantAsset(t, logo2, "ACTIVE")
 }
 
-// 空字串沿用現在的圖；只有空白的 token 是 InvalidInput，指向對應的模組欄位，而且不轉正任何圖。
 func TestWhitespaceStagedTokenIsInvalidInput(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -662,56 +635,45 @@ func TestWhitespaceStagedTokenIsInvalidInput(t *testing.T) {
 		in.StoreID, in.ExpectedVersion, in.UploaderID = s.StoreID, s.Version, accountID
 		_, err := f.module.UpdateProfile(ctx, in)
 		var ae *apperr.Error
-		if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != field || len(f.media.finalized) != 0 {
-			t.Fatalf("%s: err=%v finalized=%d", field, err, len(f.media.finalized))
+		if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != field {
+			t.Fatalf("%s: err=%v", field, err)
 		}
 	}
 }
 
-// 關店可逆：logo 與封面連同 media 的引用留到個資清理才釋放（記成退場並排入同步），關店本身不排入引用的同步。
 func TestCloseKeepsTheImagesUntilThePurgeReleasesThem(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	withLogo, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: "logo1", UploaderID: accountID})
+	up := media.Uploader{ID: accountID}
+	logoToken, logo := f.stagePublic(t, up)
+	coverToken, cover := f.stagePublic(t, up)
+	withLogo, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: logoToken, UploaderID: accountID})
 	must(t, err)
-	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: withLogo.Version, CoverToken: "cover1", UploaderID: accountID})
+	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: withLogo.Version, CoverToken: coverToken, UploaderID: accountID})
 	must(t, err)
-	for _, ref := range []media.Ref{f.storeRef(media.RefTypeSellerLogo, s.StoreID), f.storeRef(media.RefTypeSellerCover, s.StoreID)} {
-		f.syncMedia(t, ref)
-	}
-	f.jobs.args = nil
 	closed, err := f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
-	if closed.LogoKey == nil || closed.CoverKey == nil || slices.Contains(f.jobs.kinds(), "seller.media_sync") {
-		t.Fatalf("closed=%+v jobs=%v", closed, f.jobs.kinds())
+	if closed.LogoKey == nil || closed.CoverKey == nil {
+		t.Fatalf("closed=%+v", closed)
 	}
-	for _, ref := range []media.Ref{f.storeRef(media.RefTypeSellerLogo, s.StoreID), f.storeRef(media.RefTypeSellerCover, s.StoreID)} {
-		f.syncMedia(t, ref)
-		if got := f.media.Referenced(ref); len(got) != 1 {
-			t.Fatalf("%s 的引用在關店之後仍在：%v", ref.Type, got)
-		}
-	}
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.wantAsset(t, logo, "ACTIVE")
+	f.wantAsset(t, cover, "ACTIVE")
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
-	if n != 1 || !slices.Contains(f.jobs.kinds(), "seller.media_sync") {
-		t.Fatalf("n=%d jobs=%v", n, f.jobs.kinds())
+	if n != 1 {
+		t.Fatalf("n=%d", n)
 	}
 	purged := f.storeRow(t, s.StoreID)
 	if purged.LogoKey != nil || purged.CoverKey != nil {
 		t.Fatalf("清理釋放 logo 與封面：%+v", purged)
 	}
-	for _, ref := range []media.Ref{f.storeRef(media.RefTypeSellerLogo, s.StoreID), f.storeRef(media.RefTypeSellerCover, s.StoreID)} {
-		f.syncMedia(t, ref)
-		if got := f.media.Referenced(ref); len(got) != 0 {
-			t.Fatalf("%s 的引用清理之後要全部解除：%v", ref.Type, got)
-		}
-	}
+	f.wantAsset(t, logo, "DELETING")
+	f.wantAsset(t, cover, "DELETING")
 }
 
-// RISK 停權與結束：事件、同一段停權期間、結束後的冪等。
 func TestRiskSuspensionAndEnd(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -754,7 +716,6 @@ func TestRiskSuspensionAndEnd(t *testing.T) {
 	}
 }
 
-// 停權檢查每次讀 DB：停權回 PermissionDenied；讀取失敗時回錯誤，不可當成沒有停權（取代舊 gateway 的 fail-open）。
 func TestActingStoreFailsClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -787,7 +748,6 @@ func TestActingStoreFailsClosed(t *testing.T) {
 	}
 }
 
-// 停權的賣家仍可以自己關店（能力檢查 ADR 的 CAP_ACCOUNT_CLOSE；舊流程回誤導的 9204）。
 func TestSuspendedSellerCanCloseStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -887,7 +847,6 @@ func stringsOf[T ~string](values []T) []string {
 	return out
 }
 
-// 儲存的代碼是 UPPER_SNAKE，DB 的 CHECK 與 Go 的值集合相同（CodeMeta 退場 ADR D3）；縣市的 CHECK 與驗證用的表相同。
 func TestChecksMatchGo(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -904,14 +863,16 @@ func TestChecksMatchGo(t *testing.T) {
 		{"measures", "measures_status_check", stringsOf(model.MeasureStatusValues()), true},
 		{"measures", "measures_revoked_reason_check", stringsOf(RevokeReasonValues()), true},
 		{"measures", "measures_termination_ground_check", stringsOf(TerminationGroundValues()), true},
-		{"measure_revisions", "measure_revisions_system_cause_check", stringsOf(RevisionSystemCauseValues()), true},
+		{"measures", "measures_system_cause_check", stringsOf(MeasureCreatorSystemCauseValues()), true},
+		{"measure_revisions", "measure_revisions_system_cause_check", stringsOf(MeasureRevisionSystemCauseValues()), true},
 		{"store_closures", "store_closures_closed_by_check", stringsOf(ClosedByValues()), true},
 		{"measure_requests", "measure_requests_kind_check", stringsOf(model.RequestKindValues()), true},
 		{"measure_requests", "measure_requests_state_check", stringsOf(RequestStateValues()), true},
 		{"measure_requests", "measure_requests_close_cause_check", stringsOf(RequestCloseCauseValues()), true},
+		{"match_reviews", "match_reviews_status_check", stringsOf(MatchReviewStatusValues()), true},
+		{"match_reviews", "match_reviews_admin_check", stringsOf(MeasureSystemCauseValues()), true},
 		{"reports", "reports_category_check", stringsOf(policy.ReporterSelectable()), true},
 		{"reports", "reports_outcome_check", stringsOf(OutcomeValues()), true},
-		{"report_supplements", "report_supplements_matched_by_check", stringsOf(SupplementMatchValues()), true},
 		{"cases", "cases_category_check", stringsOf(policy.Assessable()), true},
 		{"cases", "cases_severity_check", stringsOf(SeverityValues()), true},
 		{"cases", "cases_close_check", append(stringsOf(CaseCloseReasonValues()), stringsOf(DecisionValues())...), true},
@@ -924,7 +885,7 @@ func TestChecksMatchGo(t *testing.T) {
 		{"violations", "violations_category_check", stringsOf(policy.Assessable()), true},
 		{"violations", "violations_severity_check", stringsOf(SeverityValues()), true},
 		{"violations", "violations_status_check", stringsOf(ViolationStatusValues()), true},
-		{"violations", "violations_revoked_reason_check", slices.DeleteFunc(stringsOf(RevokeReasonValues()), func(v string) bool { return v == "FINDING_REVOKED" || v == "SOURCE_REVOKED" }), true},
+		{"violations", "violations_revoked_reason_check", stringsOf(RevokeReasonValues()), true},
 		{"prospects", "prospects_status_check", stringsOf(ProspectStatusValues()), true},
 		{"prospects", "prospects_vendor_type_check", stringsOf(VendorTypeValues()), true},
 		{"prospects", "prospects_outreach_check", stringsOf(OutreachStatusValues()), true},
@@ -949,11 +910,9 @@ func TestChecksMatchGo(t *testing.T) {
 			t.Fatalf("%s: DB=%v Go=%v", tt.name, actual, values)
 		}
 	}
-	// 數字的界限：DB 的 CHECK 與 Go 的常數是同一個值。通報佐證的鍵是 (通報, 第幾次送出, 次內位置)：次內位置 0 到 MaxEvidence-1（每次送出最多 5 張）、
-	// 第幾次送出 0（原通報）到 MaxSupplements，補充的 seq 是 1 到 MaxSupplements。
 	for _, tt := range []struct {
 		table, name, column string
-		lower, upper        int // 欄位 >= lower AND 欄位 <= upper
+		lower, upper        int
 	}{
 		{"report_evidence", "report_evidence_position_check", "position", 0, model.MaxEvidence - 1},
 		{"report_evidence", "report_evidence_submission_check", "submission_seq", 0, model.MaxSupplements},
@@ -977,8 +936,6 @@ func TestChecksMatchGo(t *testing.T) {
 	}
 }
 
-// 登記資料比對的欄位：DB 的 kyc_registration_checks_fields_check 對 mismatched_fields 與 unverifiable_fields 各列一份允許的
-// 欄位，兩份都要與 Go 的 RegistrationComparedFields 相同。
 func TestRegistrationFieldsCheckMatchesGo(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1003,8 +960,6 @@ func TestRegistrationFieldsCheckMatchesGo(t *testing.T) {
 	}
 }
 
-// 停權的效果以帳號為單位（W-A）：關店不解除停權，先前 stint 上未解除的停權讓開店失敗；已關閉的 stint 上的停權可以
-// 解除，結束的停權期間與開始時同一個 PeriodID，之後才能重新開店。
 func TestSuspensionFollowsTheAccountAcrossStints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1041,8 +996,6 @@ func TestSuspensionFollowsTheAccountAcrossStints(t *testing.T) {
 	}
 }
 
-// 能力由生命週期與停權推導（W-B）：停權時不能改店面（PermissionDenied），等待刪除時不能做經營類的事、也不能自己關店
-// （FailedPrecondition），履約類的能力照樣有。
 func TestCapabilitiesGateStoreWrites(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1052,9 +1005,11 @@ func TestCapabilitiesGateStoreWrites(t *testing.T) {
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}); apperr.KindOf(err) != apperr.KindPermissionDenied {
 		t.Fatalf("suspended profile write: %v", err)
 	}
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: "x", UploaderID: accountID}); apperr.KindOf(err) != apperr.KindPermissionDenied || len(f.media.finalized) != 0 {
-		t.Fatalf("suspended logo write: %v finalized=%d", err, len(f.media.finalized))
+	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}); apperr.KindOf(err) != apperr.KindPermissionDenied {
+		t.Fatalf("suspended logo write: %v", err)
 	}
+	f.wantAsset(t, asset, "STAGED")
 	if _, err := f.module.ActingStore(ctx, accountID, CapOrderFulfill); err != nil {
 		t.Fatalf("suspended seller must still fulfil: %v", err)
 	}
@@ -1069,7 +1024,7 @@ func TestCapabilitiesGateStoreWrites(t *testing.T) {
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: pending.StoreID, ExpectedVersion: pending.Version, Prize: ptr("金牌")}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("pending profile write: %v", err)
 	}
-	for _, c := range []Capability{CapProductManage, CapStorefrontWrite, CapMarketing, CapInvoiceManage, CapAccountClose} {
+	for _, c := range []Capability{CapProductManage, CapStorefrontWrite, CapMarketing, CapAccountClose} {
 		if _, err := f.module.ActingStore(ctx, pendingAccount, c); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Fatalf("pending store got %s: %v", c, err)
 		}
@@ -1084,17 +1039,12 @@ func TestCapabilitiesGateStoreWrites(t *testing.T) {
 	}
 }
 
-// 合併後沒有任何改變的更新不寫入：版本不變、不發事件；過期的版本照樣衝突（審查 CR-F4）。
 func TestUpdateProfileWithoutChangesIsANoOp(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var changed int
-	events.Subscribe(f.bus, func(context.Context, StoreProfileChanged) error {
-		changed++
-		return nil
-	})
 	_, s := f.open(t)
+	base := f.jobs.count(revalidate.Args{}.Kind())
 	for _, in := range []UpdateProfileInput{{}, {StoreName: ptr(s.StoreName), TownCode: ptr("63000050")}} {
 		in.StoreID, in.ExpectedVersion = s.StoreID, s.Version
 		same, err := f.module.UpdateProfile(ctx, in)
@@ -1103,35 +1053,47 @@ func TestUpdateProfileWithoutChangesIsANoOp(t *testing.T) {
 			t.Fatalf("no-op bumped the version: %+v", same)
 		}
 	}
-	if changed != 0 {
-		t.Fatalf("no-op emitted %d events", changed)
+	if n := f.jobs.count(revalidate.Args{}.Kind()) - base; n != 0 {
+		t.Fatalf("no-op enqueued %d revalidations", n)
 	}
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version + 1}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("stale version: %v", err)
 	}
 }
 
-// 轉正之後寫入失敗（這裡是版本衝突）：轉正沒有建立引用，所以沒有補償路徑，也沒有任何引用或排入的同步 job。
-func TestImageFailureAfterFinalizeLeavesNoReference(t *testing.T) {
+func TestStoreImagesMustBePublicAssets(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	accountID, s := f.open(t)
+	token, asset := f.stageSecure(t, media.Uploader{ID: accountID}, evidencePDF("logo"))
+	_, err := f.module.UpdateProfile(context.Background(), UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID})
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "LogoToken" {
+		t.Fatalf("機敏檔當 logo：%v", err)
+	}
+	f.wantAsset(t, asset, "STAGED")
+	if got := f.storeAssets(t, s.StoreID); got.logo != nil {
+		t.Fatalf("logo 寫入了：%+v", got)
+	}
+}
+
+func TestImageFailureAfterConfirmRollsBackTheConfirm(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	f.media.onFinalize = func() {
-		if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}); err != nil {
-			t.Error(err)
-		}
+	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}); err != nil {
+		t.Fatal(err)
 	}
 	f.jobs.args = nil
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: "logo1", UploaderID: accountID}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("err=%v", err)
 	}
-	if kinds := f.jobs.kinds(); slices.Contains(kinds, "seller.media_sync") {
-		t.Fatalf("失敗的寫入不該排入同步：%v", kinds)
+	if kinds := f.jobs.kinds(); len(kinds) != 0 {
+		t.Fatalf("失敗的寫入不該排入 job：%v", kinds)
 	}
-	if got := f.media.Referenced(f.storeRef(media.RefTypeSellerLogo, s.StoreID)); len(got) != 0 {
-		t.Fatalf("引用 = %v", got)
-	}
+	f.wantAsset(t, asset, "STAGED")
 	current, err := f.module.Store(ctx, s.StoreID)
 	must(t, err)
 	if current.LogoKey != nil {

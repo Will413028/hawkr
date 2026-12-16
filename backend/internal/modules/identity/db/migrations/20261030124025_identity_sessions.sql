@@ -1,6 +1,4 @@
--- Modify "accounts" table
 ALTER TABLE "identity"."accounts" ALTER COLUMN "clerk_user_id" DROP NOT NULL;
--- Create "app_login_nonces" table
 CREATE TABLE "identity"."app_login_nonces" (
   "nonce_hash" bytea NOT NULL,
   "created_at" timestamptz NOT NULL,
@@ -9,9 +7,7 @@ CREATE TABLE "identity"."app_login_nonces" (
   CONSTRAINT "app_login_nonces_expires_check" CHECK (expires_at > created_at),
   CONSTRAINT "app_login_nonces_nonce_hash_check" CHECK (octet_length(nonce_hash) = 32)
 );
--- Create index "idx_app_login_nonces_expires_at" to table: "app_login_nonces"
 CREATE INDEX "idx_app_login_nonces_expires_at" ON "identity"."app_login_nonces" ("expires_at");
--- Create "account_identities" table
 CREATE TABLE "identity"."account_identities" (
   "provider" text NOT NULL,
   "subject" text NOT NULL,
@@ -27,9 +23,7 @@ CREATE TABLE "identity"."account_identities" (
   CONSTRAINT "account_identities_subject_check" CHECK (char_length(subject) >= 1),
   CONSTRAINT "account_identities_verified_check" CHECK ((NOT email_verified) OR (email IS NOT NULL))
 );
--- Create index "idx_account_identities_account_id" to table: "account_identities"
 CREATE INDEX "idx_account_identities_account_id" ON "identity"."account_identities" ("account_id");
--- Create "login_flows" table
 CREATE TABLE "identity"."login_flows" (
   "state_hash" bytea NOT NULL,
   "provider" text NOT NULL,
@@ -48,9 +42,7 @@ CREATE TABLE "identity"."login_flows" (
   CONSTRAINT "login_flows_return_path_check" CHECK ((return_path ~~ '/%'::text) AND (return_path !~~ '//%'::text) AND (return_path !~~ '/\\%'::text)),
   CONSTRAINT "login_flows_state_hash_check" CHECK (octet_length(state_hash) = 32)
 );
--- Create index "idx_login_flows_expires_at" to table: "login_flows"
 CREATE INDEX "idx_login_flows_expires_at" ON "identity"."login_flows" ("expires_at");
--- Create "sessions" table
 CREATE TABLE "identity"."sessions" (
   "id" uuid NOT NULL DEFAULT uuidv7(),
   "token_hash" bytea NOT NULL,
@@ -66,7 +58,5 @@ CREATE TABLE "identity"."sessions" (
   CONSTRAINT "sessions_times_check" CHECK ((last_used_at >= created_at) AND (absolute_expires_at > created_at) AND (auth_time >= created_at)),
   CONSTRAINT "sessions_token_hash_check" CHECK (octet_length(token_hash) = 32)
 );
--- Create index "idx_sessions_account_id" to table: "sessions"
 CREATE INDEX "idx_sessions_account_id" ON "identity"."sessions" ("account_id");
--- Create index "uidx_sessions_token_hash" to table: "sessions"
 CREATE UNIQUE INDEX "uidx_sessions_token_hash" ON "identity"."sessions" ("token_hash");

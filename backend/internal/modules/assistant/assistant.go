@@ -1,0 +1,152 @@
+package assistant
+
+import (
+	"context"
+	"embed"
+	"io/fs"
+	"iter"
+	"time"
+
+	adkmodel "google.golang.org/adk/v2/model"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/adksession"
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/feature"
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/history"
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/turn"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+)
+
+//go:embed db/migrations/*.sql db/migrations/atlas.sum
+var migrationFiles embed.FS
+
+func Migrations() fs.FS {
+	sub, err := fs.Sub(migrationFiles, "db/migrations")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+type Deps struct {
+	DB *db.DB
+
+	LLM adkmodel.LLM
+
+	Orders OrderReader
+
+	Now func() time.Time
+}
+
+type Module struct {
+	feature  *feature.Service
+	sessions *adksession.Service
+	turns    *turn.Executor
+}
+
+func New(d Deps) *Module {
+	sessions := adksession.New(d.DB)
+	if d.Now == nil {
+		d.Now = time.Now //nolint:forbidigo // assigns the clock dependency without calling it
+	}
+	return &Module{
+		feature:  feature.New(feature.Deps{}),
+		sessions: sessions,
+		turns:    turn.New(turn.Config{Sessions: sessions, Model: d.LLM, Orders: d.Orders, Now: d.Now}),
+	}
+}
+
+func (m *Module) Shutdown(ctx context.Context) error { return m.turns.Shutdown(ctx) }
+
+func (m *Module) SubmitTurn(ctx context.Context, in SubmitTurnInput) (TurnRef, error) {
+	return m.turns.Submit(ctx, in)
+}
+
+func (m *Module) WatchTurn(ctx context.Context, buyerID int64, turnID, cursor string) (iter.Seq2[TurnEvent, error], error) {
+	return m.turns.Watch(ctx, buyerID, turnID, cursor)
+}
+
+func (m *Module) AbortTurn(buyerID int64, turnID string) { m.turns.Abort(buyerID, turnID) }
+
+func (m *Module) LatestSession(ctx context.Context, buyerID int64) (History, error) {
+	return history.Latest(ctx, m.sessions, buyerID)
+}
+
+type OrderReader = buyeragent.Orders
+
+var ErrOrderNotFound = buyeragent.ErrOrderNotFound
+
+type (
+	BuyerOrder       = buyeragent.Order
+	BuyerOrderDetail = buyeragent.OrderDetail
+)
+
+type (
+	SubmitTurnInput = turn.SubmitInput
+	TurnRef         = turn.Ref
+	TurnEvent       = model.Event
+)
+
+type (
+	History = model.History
+	Message = model.Message
+	Role    = model.Role
+)
+
+const (
+	RoleUser      = model.RoleUser
+	RoleAssistant = model.RoleAssistant
+)
+
+type Topic = model.Topic
+
+const (
+	TopicOrders       = model.TopicOrders
+	TopicTracking     = model.TopicTracking
+	TopicReturnPolicy = model.TopicReturnPolicy
+	TopicChat         = model.TopicChat
+)
+
+type Tool = model.Tool
+
+const (
+	ToolGetMyOrders         = model.ToolGetMyOrders
+	ToolGetBuyerOrderDetail = model.ToolGetBuyerOrderDetail
+	ToolTrackMyPackage      = model.ToolTrackMyPackage
+	ToolCount               = model.ToolCount
+)
+
+type LimitError = model.LimitError
+
+type (
+	EventKind   = model.EventKind
+	FailureKind = model.FailureKind
+)
+
+const (
+	EventText       = model.EventText
+	EventToolResult = model.EventToolResult
+	EventFinished   = model.EventFinished
+	EventError      = model.EventError
+)
+
+const (
+	FailureNoOutput    = model.FailureNoOutput
+	FailureInterrupted = model.FailureInterrupted
+)
+
+var (
+	ErrInvalidTopic        = model.ErrInvalidTopic
+	ErrMessageRequired     = model.ErrMessageRequired
+	ErrSessionNotFound     = model.ErrSessionNotFound
+	ErrSessionCreate       = model.ErrSessionCreate
+	ErrTurnInProgress      = model.ErrTurnInProgress
+	ErrTurnNotFound        = model.ErrTurnNotFound
+	ErrCursorAhead         = model.ErrCursorAhead
+	ErrOuterTx             = model.ErrOuterTx
+	ErrTooManyTurns        = model.ErrTooManyTurns
+	ErrRateLimited         = model.ErrRateLimited
+	ErrShuttingDown        = model.ErrShuttingDown
+	ErrIdempotencyMismatch = model.ErrIdempotencyMismatch
+)

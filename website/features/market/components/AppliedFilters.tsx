@@ -4,23 +4,16 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "@/components/shared/Link";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 
-/**
- * One removable applied-filter chip. Shape is fully serializable so the
- * server component can compute every href / label and hand the list across
- * the RSC boundary — this client only owns the animation.
- */
 export interface AppliedChip {
-	/** Stable identity across navigations so AnimatePresence can match enter /
-	 * exit (e.g. `cat-鳳梨`, `price`). */
 	key: string;
 	kind: "keyword" | "category" | "price" | "hashtag";
-	/** Small grey prefix (關鍵字 / 分類 / 價格 …). Omitted for hashtag chips. */
+
 	label?: string;
-	/** Main chip text. For `hashtag` it is the raw tag name (rendered with #). */
+
 	value: string;
-	/** L1 parent name for a category chip → renders "水果 › 鳳梨". */
+
 	crumb?: string;
-	/** Href that removes just this filter. */
+
 	href: string;
 	ariaLabel: string;
 }
@@ -30,17 +23,6 @@ interface AppliedFiltersProps {
 	clearAllHref: string;
 }
 
-/**
- * Animated "已選篩選" summary. Static appearance is byte-for-byte the same as
- * the old server-rendered `<section>` (same class names / markup); the only
- * addition is Framer Motion so toggling a filter glides the sidebar instead
- * of snapping it — the height jump used to shove every control below it,
- * which read as jitter (see issue #860 discussion).
- *
- * Stays mounted at the same tree position across server navigations, so the
- * component's Framer state survives each filter toggle and the open/close +
- * chip add/remove animations actually fire.
- */
 export default function AppliedFilters({
 	chips,
 	clearAllHref,
@@ -49,8 +31,6 @@ export default function AppliedFilters({
 	const router = useObservedRouter("market_applied_filters");
 	const hasChips = chips.length > 0;
 
-	// Easing matches the sidebar chevron / popover transitions already in
-	// market-products-list.css for a consistent feel.
 	const ease = [0.16, 1, 0.3, 1] as const;
 
 	return (
@@ -59,9 +39,6 @@ export default function AppliedFilters({
 				<motion.div
 					key="applied"
 					layout={reduceMotion ? false : "position"}
-					// `marginBottom: -24` cancels the sidebar body's `gap: 24px`
-					// while collapsed, so an empty sidebar shows no residual gap —
-					// keeping the resting layout identical to before.
 					initial={
 						reduceMotion ? false : { height: 0, opacity: 0, marginBottom: -24 }
 					}

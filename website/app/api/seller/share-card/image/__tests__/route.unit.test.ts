@@ -9,8 +9,6 @@ function requestFor(imageUrl: string): NextRequest {
 	return new NextRequest(`${PROXY}?url=${encodeURIComponent(imageUrl)}`);
 }
 
-/** Stub global fetch so an allowed upstream returns a tiny image — proves the
- *  request cleared the host allowlist without touching the network/MSW. */
 function stubImageFetch(): ReturnType<typeof vi.fn> {
 	const mock = vi.fn(async () => {
 		return new Response(new Uint8Array([1, 2, 3]), {
@@ -50,9 +48,7 @@ describe("share-card image proxy host allowlist", () => {
 		"https://evil.example/public/seller/1/logo.jpg",
 		"https://media.example.org.evil.example/a.jpg",
 		"https://evil-media.example.org/a.jpg",
-		// the origin's scheme is part of the match
 		"http://media.example.org/public/seller/1/logo.jpg",
-		// another media-looking host is not ours unless it is the configured one
 		"https://test-media.example.com/public/seller/1/logo.jpg",
 		"https://media.example.com/public/seller/1/logo.jpg",
 	])("rejects %s with 400 and never fetches upstream", async (url) => {

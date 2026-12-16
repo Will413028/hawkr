@@ -1,8 +1,7 @@
 import { stripLocale } from "@/lib/intl/paths";
 
-/** Shared ownership for pre-start and in-flight navigation recovery. No telemetry dependency. */
 export const NAVIGATION_WATCHDOG_MS = 10_000;
-/** Main-tab Flight streams need the existing longer budget under slow mobile networks. */
+
 export const MAIN_TAB_NAVIGATION_WATCHDOG_MS = 20_000;
 const RECOVERY_STORAGE_KEY = "__hk_navigation_recovery_used";
 const MAIN_TAB_PATHS = new Set([
@@ -61,9 +60,7 @@ export function cancelNavigationRecovery(): void {
 function emitLifecycle(event: NavigationLifecycleEvent): void {
 	try {
 		lifecycleObserver?.(event);
-	} catch {
-		/* Observability cannot own navigation. */
-	}
+	} catch {}
 }
 
 function cancelForLifecycle(event: NavigationLifecycleEvent): void {
@@ -72,9 +69,7 @@ function cancelForLifecycle(event: NavigationLifecycleEvent): void {
 	emitLifecycle(event);
 	try {
 		notify?.(event.reason);
-	} catch {
-		/* Observability is fail-open. */
-	}
+	} catch {}
 }
 
 export function observeNavigationLifecycle(
@@ -101,8 +96,6 @@ export function observeNavigationLifecycle(
 	let keyboardClickDeadline = 0;
 	let keyboardGesture: "Enter" | " " | null = null;
 	const interaction = (event: Event) => {
-		// Capture listeners run before a click/key handler creates its NEW intent.
-		// Installing them from that handler cannot cancel the originating event.
 		if (!event.isTrusted) return;
 		if (event.type === "click") {
 			const detail = (event as MouseEvent).detail;
@@ -117,9 +110,6 @@ export function observeNavigationLifecycle(
 			pointerGesture = false;
 			keyboardClickDeadline = 0;
 			keyboardGesture = null;
-			// A swipe can navigate in pointerup; Enter can navigate in keydown.
-			// Their subsequent release/activation click is the SAME user action.
-			// A standalone assistive-technology click still starts a new action.
 			if (samePointerGesture || sameKeyboardGesture) return;
 		} else if (event.type === "pointerdown") {
 			pointerGesture = true;
@@ -132,16 +122,12 @@ export function observeNavigationLifecycle(
 			keyboardClickDeadline = keyboardGesture ? performance.now() + 1_500 : 0;
 			pointerGesture = false;
 		}
-		// A beforeunload prompt can cancel an attempted document navigation with
-		// no subsequent pagehide/pageshow. A new visible interaction starts fresh.
 		if (!documentPageHidden && document.visibilityState !== "hidden")
 			documentLeaving = false;
 		recoveryUsed = false;
 		try {
 			window.sessionStorage.removeItem(RECOVERY_STORAGE_KEY);
-		} catch {
-			/* optional */
-		}
+		} catch {}
 		cancelForLifecycle({ reason: "interaction" });
 	};
 	for (const type of ["pointerdown", "click", "keydown", "input"]) {
@@ -170,7 +156,6 @@ export function observeNavigationLifecycle(
 	listen(window, "pageshow", (event) => {
 		documentLeaving = false;
 		documentPageHidden = false;
-		// A BFCache restore must not revive a timeout from the document's previous visit.
 		cancelForLifecycle({
 			reason: "pageshow",
 			persisted: (event as PageTransitionEvent).persisted,
@@ -204,14 +189,11 @@ export function releaseFailedDocumentNavigation(): void {
 	if (!documentPageHidden) documentLeaving = false;
 }
 
-/** One automatic recovery per user navigation chain, including across documents. */
 export function claimNavigationRecovery(): boolean {
 	if (recoveryUsed || documentLeaving) return false;
 	try {
 		if (window.sessionStorage.getItem(RECOVERY_STORAGE_KEY)) return false;
 		window.sessionStorage.setItem(RECOVERY_STORAGE_KEY, "1");
-		// Some restricted stores silently discard writes. Without a durable marker,
-		// skip automatic recovery; an explicit user navigation still works normally.
 		if (window.sessionStorage.getItem(RECOVERY_STORAGE_KEY) !== "1")
 			return false;
 	} catch {
@@ -242,9 +224,7 @@ export function scheduleNavigationRecovery(options: {
 						? "offline"
 						: "hidden",
 			);
-		} catch {
-			/* optional */
-		}
+		} catch {}
 		return;
 	}
 	const token = generation;

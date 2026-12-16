@@ -1,9 +1,11 @@
 /** @vitest-environment jsdom */
 
+import { RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ProcurementCandidateSearch } from "@/lib/api/openapi-types";
+import type { ProcurementCandidateSearch } from "@/features/procurement-assistant/types";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import AgentTaskPanel from "./AgentTaskPanel";
 import type { AgentActivityEvent } from "./activity";
 
@@ -45,8 +47,8 @@ const searchRows: AgentActivityEvent[] = [
 	},
 	{
 		rowId: "9003",
-		code: "SEARCH_EXTERNAL",
-		label: "查看外部業者",
+		code: "READ_SELLER",
+		label: "讀取賣家資料",
 		status: "RUNNING",
 		parentRowId: "9001",
 		text: "",
@@ -77,6 +79,7 @@ function renderPanel(
 ) {
 	return render(
 		React.createElement(AgentTaskPanel, { ...baseProps, ...overrides }),
+		{ wrapper: IntlTestWrapper },
 	);
 }
 
@@ -88,18 +91,17 @@ function visibleRowIds() {
 }
 
 describe("AgentTaskPanel 當前回合的處理 surface", () => {
-	it.each([
-		"clarifying",
-		"ready",
-		"candidates",
-	] as const)("%s 階段沒有待處理回合時，不呈現舊列或任務空狀態", (stage) => {
-		const { container } = renderPanel({
-			stage,
-			liveActivity: [row],
-			searchActivity: searchRows,
-		});
-		expect(container.childElementCount).toBe(0);
-	});
+	it.each(["clarifying", "ready", "candidates"] as const)(
+		"%s 階段沒有待處理回合時，不呈現舊列或任務空狀態",
+		(stage) => {
+			const { container } = renderPanel({
+				stage,
+				liveActivity: [row],
+				searchActivity: searchRows,
+			});
+			expect(container.childElementCount).toBe(0);
+		},
+	);
 
 	it("尚未收到公開步驟時只中性等待，沒有虛構進度或額外 live region", () => {
 		const { container } = renderPanel({ pending: true });
@@ -181,15 +183,14 @@ describe("AgentTaskPanel 搜尋狀態", () => {
 		expect(container.querySelector('[role="status"], [aria-live]')).toBeNull();
 	});
 
-	it("沒有搜尋事件時以輪詢的真實 lane 狀態呈現，不回放 turn 列", () => {
+	it("沒有搜尋事件時以輪詢的真實搜尋狀態呈現，不回放 turn 列", () => {
 		const candidateSet: ProcurementCandidateSearch = {
 			requestId: "request-1",
 			runId: "run-1",
 			candidateSetId: "candidates-1",
 			status: "RUNNING",
-			platformLaneStatus: "SUCCEEDED",
-			externalLaneStatus: "PENDING",
-			candidates: { platform: [], external: [] },
+			failureReason: RunFailureReason.UNSPECIFIED,
+			candidates: [],
 		};
 		const { rerender } = renderPanel({ pending: true, liveActivity: [row] });
 		rerender(
@@ -200,29 +201,27 @@ describe("AgentTaskPanel 搜尋狀態", () => {
 			}),
 		);
 		expect(screen.getByText("正在搜尋候選")).toBeTruthy();
-		expect(screen.getByText("已完成")).toBeTruthy();
-		expect(screen.getByText("外部業者")).toBeTruthy();
+		expect(screen.getByText("搜尋候選供應商")).toBeTruthy();
+		expect(screen.getAllByText("搜尋中").length).toBeGreaterThan(0);
 		expect(screen.queryByTestId("agent-activity-rail")).toBeNull();
 		expect(screen.queryByText("理解採購需求")).toBeNull();
 	});
 
-	it.each([
-		{ searchActivity: searchRows },
-		{ searchActivity: [] },
-	])("搜尋事件與輪詢降級都提供可操作的連線重試入口 %#", ({
-		searchActivity,
-	}) => {
-		const retry = vi.fn();
-		renderPanel({
-			stage: "searching",
-			searchActivity,
-			pollError: true,
-			onRetryPolling: retry,
-		});
-		expect(screen.getByRole("alert")).toBeTruthy();
-		fireEvent.click(screen.getByRole("button", { name: "重試" }));
-		expect(retry).toHaveBeenCalledTimes(1);
-	});
+	it.each([{ searchActivity: searchRows }, { searchActivity: [] }])(
+		"搜尋事件與輪詢降級都提供可操作的連線重試入口 %#",
+		({ searchActivity }) => {
+			const retry = vi.fn();
+			renderPanel({
+				stage: "searching",
+				searchActivity,
+				pollError: true,
+				onRetryPolling: retry,
+			});
+			expect(screen.getByRole("alert")).toBeTruthy();
+			fireEvent.click(screen.getByRole("button", { name: "重試" }));
+			expect(retry).toHaveBeenCalledTimes(1);
+		},
+	);
 
 	it("搜尋完成移除思考，重新搜尋不繼承前次列", () => {
 		const { rerender } = renderPanel({

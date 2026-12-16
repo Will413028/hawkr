@@ -56,7 +56,6 @@ func TestWorkPostsTagsWithTheSecret(t *testing.T) {
 	}
 }
 
-// 5xx 與 429 是暫時的，交給 River 退避重試；其他非 2xx 是設定錯誤，重試也不會好。
 func TestWorkRetriesOnlyTransientStatuses(t *testing.T) {
 	for _, c := range []struct {
 		status int
@@ -67,8 +66,8 @@ func TestWorkRetriesOnlyTransientStatuses(t *testing.T) {
 		{http.StatusServiceUnavailable, true},
 		{http.StatusTooManyRequests, true},
 		{http.StatusBadRequest, false},
-		{http.StatusUnauthorized, false}, // secret 不符
-		{http.StatusNotFound, false},     // 網址設錯
+		{http.StatusUnauthorized, false},
+		{http.StatusNotFound, false},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			http.Error(w, "x", c.status)
@@ -90,7 +89,7 @@ func TestWorkRetriesConnectionErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	addr := ln.Addr().String()
-	_ = ln.Close() // 沒有人在聽：連線被拒
+	_ = ln.Close()
 
 	err = NewWorker(Config{BaseURL: "http://" + addr, Secret: "x"}, quietLogger()).Work(context.Background(), job("post:1"))
 	if err == nil || isCancel(err) {
@@ -101,10 +100,10 @@ func TestWorkRetriesConnectionErrors(t *testing.T) {
 func TestWorkRetriesTimeouts(t *testing.T) {
 	release := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		<-release // 一直不回應，直到測試結束
+		<-release
 	}))
 	defer srv.Close()
-	defer close(release) // 先於 srv.Close 執行：Close 會等所有 handler 返回
+	defer close(release)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -127,7 +126,6 @@ func TestWorkIsANoOpWhenDisabled(t *testing.T) {
 	}
 }
 
-// 重試用 River 預設的退避（NextRetry 回零值），次數讓最後一次落在貼文相關快取最長的 TTL 之內。
 func TestRetriesBackOffWithinTheCacheTTL(t *testing.T) {
 	if got := (Args{}).InsertOpts().MaxAttempts; got != 5 {
 		t.Fatalf("MaxAttempts = %d，預期 5", got)
@@ -145,5 +143,12 @@ func TestPostTagIsAnEntityTagWebsiteAccepts(t *testing.T) {
 	}
 	if !regexp.MustCompile(`^(?:product|seller|post|category|hashtag):[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`).MatchString(tag) {
 		t.Errorf("%q 不符合 website 的 ENTITY_TAG（revalidate-request.ts）", tag)
+	}
+}
+
+func TestProductTagUsesTheCatalogUUID(t *testing.T) {
+	id := uuid.MustParse("0192f3a4-7b1c-7d2e-8f3a-000000000700")
+	if got, want := ProductTag(id), "product:0192f3a4-7b1c-7d2e-8f3a-000000000700"; got != want {
+		t.Errorf("ProductTag(%v) = %q，預期 %q", id, got, want)
 	}
 }

@@ -4,23 +4,9 @@ import io.github.will413028.hawkr.common.obs.util.IdGenerator;
 import io.github.will413028.hawkr.common.obs.util.Preconditions;
 import org.slf4j.MDC;
 
-/**
- * Manages observability context for the current thread.
- * Handles correlation_id, request_id, and event with support for nested scopes.
- * All values are synchronized to MDC for structured logging.
- */
 public final class ObsContext {
-
     private static final ThreadLocal<ContextState> THREAD_LOCAL = new ThreadLocal<>();
 
-    /**
-     * Opens a new observability scope with data from the carrier.
-     * If correlationId is missing, generates a new UUID v4.
-     * Supports nested scopes - closing restores the previous state.
-     *
-     * @param carrier the carrier containing observability data
-     * @return a scope that must be closed to restore the previous state
-     */
     public ObsScope open(ObsCarrier carrier) {
         ContextState prevState = THREAD_LOCAL.get();
 
@@ -44,13 +30,6 @@ public final class ObsContext {
         return new DefaultObsScope(prevState);
     }
 
-    /**
-     * Opens a scope with a specific event name.
-     * Does not generate correlation_id - that is only done by open().
-     *
-     * @param event the event name (must not be blank)
-     * @return a scope that must be closed to restore the previous state
-     */
     public ObsScope withEvent(String event) {
         Preconditions.requireNotBlank(event, "event must not be blank");
 
@@ -69,42 +48,21 @@ public final class ObsContext {
         return new DefaultObsScope(prevState);
     }
 
-    /**
-     * Gets the current correlation_id or null if not set.
-     *
-     * @return correlation_id or null
-     */
     public String getCorrelationIdOrNull() {
         ContextState state = THREAD_LOCAL.get();
         return (state != null) ? state.correlationId() : null;
     }
 
-    /**
-     * Gets the current request_id or null if not set.
-     *
-     * @return request_id or null
-     */
     public String getRequestIdOrNull() {
         ContextState state = THREAD_LOCAL.get();
         return (state != null) ? state.requestId() : null;
     }
 
-    /**
-     * Gets the current event or null if not set.
-     *
-     * @return event or null
-     */
     public String getEventOrNull() {
         ContextState state = THREAD_LOCAL.get();
         return (state != null) ? state.event() : null;
     }
 
-    /**
-     * Internal method to force set correlation_id when it's missing in outbound interceptors.
-     * This updates both the ThreadLocal state and MDC without creating a new scope.
-     *
-     * @param correlationId the correlation_id to set
-     */
     public void forceSetCorrelationId(String correlationId) {
         ContextState prevState = THREAD_LOCAL.get();
         ContextState nextState;
@@ -147,7 +105,6 @@ public final class ObsContext {
     }
 
     private final class DefaultObsScope implements ObsScope {
-
         private final ContextState prevState;
 
         DefaultObsScope(ContextState prevState) {

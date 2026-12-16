@@ -12,7 +12,7 @@
 
 ## 1. 概觀
 
-- **範圍**：登入端買家／賣家的通報（app 的 `/app/violation_reports` 端點，會帶通報人選的類別）與食安的匿名通報；設計見 `docs/modules/seller.md` §7（通報與案件）。
+- **範圍**：登入端買家／賣家的通報（app 的 `/app/violation_reports` 端點，會帶通報人選的類別）與食安的匿名通報；設計見 `backend/docs/modules/seller.md` §7（通報與案件）。
 - **三個概念**：
   - **通報**：一個人的一次反映；平台分案時判定類別，最後有一個結果（已採取措施、未違規、內容不足、重複、濫報）。
   - **案件**：同一家店、同一類別、進行中的通報集合，嚴重度在案件上；一個案件一次決定（採取措施／不採取措施）。
@@ -124,7 +124,7 @@
 
 | 結果 | 動作 |
 |---|---|
-| `ACCEPTED` | 撤銷措施（撤銷原因 `APPEAL_ACCEPTED`，只由裁定寫入）；停權的效果隨之解除。`revoke_findings=true` 時一併撤銷該措施自己建立的認定，並連帶撤銷引用這些認定的其他措施（原因 `FINDING_REVOKED`），那些措施上待處理的申訴由平台結案；只在措施的 `can_revoke_findings` 為 true（依據認定、而且自己建立了至少一筆尚未撤銷的認定）時可以設，否則伺服器回 `invalid_argument`（`RevokeMeasure` 同一條規則；管理員撤銷時的原因只能是 `ADMIN_CORRECTION`、`EXTERNAL_DECISION`、`OTHER`，契約的 `AdminRevokeReason` 只有這三個值） |
+| `ACCEPTED` | 撤銷措施（撤銷原因 `APPEAL_ACCEPTED`，只由裁定寫入）；停權的效果隨之解除。`revoke_findings=true` 時一併撤銷該措施自己建立的認定，並連帶撤銷引用這些認定的其他措施及其建立的認定（原因 `CASCADED`），那些措施上待處理的申訴由平台結案；只在措施的 `can_revoke_findings` 為 true（依據認定、而且自己建立了至少一筆尚未撤銷的認定）時可以設，否則伺服器回 `invalid_argument`（`RevokeMeasure` 同一條規則；管理員撤銷時的原因只能是 `ADMIN_CORRECTION`、`EXTERNAL_DECISION`、`OTHER`，契約的 `AdminRevokeReason` 只有這三個值） |
 | `REJECTED` | 措施維持 |
 
 申訴待裁定時不能用 `RevokeMeasure` 撤銷該措施，只能經 `DecideAppeal`。

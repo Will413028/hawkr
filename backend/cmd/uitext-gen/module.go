@@ -7,25 +7,50 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext/icu"
 )
 
-// ModuleModel 是一個模組 text/ 目錄的句子（§2.6）。
 type ModuleModel struct {
 	Dir  string
 	Keys []*ModuleKey
-	// Files 是正規化後的來源檔（語系 → 檔），給 -write 用。
+
 	Files map[string]*File
 }
 
-// ModuleKey 是模組的一句：key 是 lower_snake 的點分路徑。
 type ModuleKey struct {
 	Key    string
+	GoName string
 	Params []Param
 	Msgs   map[string]*Msg
-	// Staff 表示這句的受眾是後台員工：宣告在來源語系檔的 staff 段，只有 zh-TW（ADR D1）。
-	Staff bool
+
+	Staff  bool
+	Reason string
 }
 
-// buildModule 驗證並建立模組句子（§2.2 第 9 條：key 是 lower_snake 的點分路徑，其餘同 3–6）。
-func buildModule(cfg *Config, mi ModuleInput, errs *errList) *ModuleModel {
+const reasonKeyPrefix = "reasons."
+
+const reasonDispatchName = "Reason"
+
+func reasonKey(name string) string { return reasonKeyPrefix + name }
+
+func reasonGoName(name string) string { return "Reason" + pascal(strings.ToLower(name)) }
+
+func localeEntries(f *File, loc string) map[string]Entry {
+	entries := map[string]Entry{}
+	for key, e := range f.Default {
+		entries[key] = e
+	}
+	if loc == staffLocale {
+		for key, e := range f.Staff {
+			if _, dup := entries[key]; !dup {
+				entries[key] = e
+			}
+		}
+	}
+	for name, e := range f.Reasons {
+		entries[reasonKey(name)] = e
+	}
+	return entries
+}
+
+func buildModule(cfg *Config, mi ModuleInput, reasons *EnumInfo, errs *errList) *ModuleModel {
 	mm := &ModuleModel{Dir: mi.Dir, Files: mi.Files}
 	src := mi.Files[cfg.SourceLocale]
 	if src == nil {
@@ -40,6 +65,14 @@ func buildModule(cfg *Config, mi ModuleInput, errs *errList) *ModuleModel {
 	for loc, f := range mi.Files {
 		if len(f.Variants) > 0 {
 			errs.addf("%s/%s.json：模組句子沒有 variants", mi.Dir, loc)
+		}
+		if len(f.Reasons) > 0 && mi.Dir != rpcTextDir {
+			errs.addf("%s/%s.json：reasons 段只在 %s（每個 ErrorReason 的句子都放 rpc 的伺服器句子集）", mi.Dir, loc, rpcTextDir)
+		}
+		for name := range f.Reasons {
+			if !isReasonMember(reasons, name) {
+				errs.addf("%s/%s.json reasons %s：不是 ErrorReason 的非零成員", mi.Dir, loc, name)
+			}
 		}
 		if len(f.Staff) > 0 && loc != staffLocale {
 			errs.addf("%s/%s.json：staff 句子只有 %s（ADR D1：staff 受眾的文字只有 zh-TW）", mi.Dir, loc, staffLocale)
@@ -65,22 +98,41 @@ func buildModule(cfg *Config, mi ModuleInput, errs *errList) *ModuleModel {
 		srcEntries[key] = e
 		isStaff[key] = true
 	}
+	for name, e := range src.Reasons {
+		key := reasonKey(name)
+		keys = append(keys, key)
+		srcEntries[key] = e
+	}
 	sort.Strings(keys)
+	goNames := map[string]string{reasonDispatchName: "（reason 查表）"}
 	for _, key := range keys {
 		e := srcEntries[key]
 		where := mi.Dir + "/" + cfg.SourceLocale + ".json " + key
+		reason, isReason := strings.CutPrefix(key, reasonKeyPrefix)
+		isReason = isReason && src.Reasons != nil && hasEntry(src.Reasons, reason)
 		okKey := true
-		for _, seg := range strings.Split(key, ".") {
-			if !lowerSnake.MatchString(seg) {
-				errs.addf("%s：key 要是 lower_snake 的點分路徑（%q 不合）", where, seg)
-				okKey = false
-				break
+		if !isReason {
+			for _, seg := range strings.Split(key, ".") {
+				if !lowerSnake.MatchString(seg) {
+					errs.addf("%s：key 要是 lower_snake 的點分路徑（%q 不合）", where, seg)
+					okKey = false
+					break
+				}
 			}
 		}
 		if !okKey {
 			continue
 		}
-		mk := &ModuleKey{Key: key, Msgs: map[string]*Msg{}, Staff: isStaff[key]}
+		mk := &ModuleKey{Key: key, GoName: pascal(key), Msgs: map[string]*Msg{}, Staff: isStaff[key]}
+		if isReason {
+			mk.Reason = reason
+			mk.GoName = reasonGoName(reason)
+		}
+		if prev, dup := goNames[mk.GoName]; dup {
+			errs.addf("%s：產生的函式名 %s 與 %s 相同", where, mk.GoName, prev)
+			continue
+		}
+		goNames[mk.GoName] = key
 		byKey[key] = mk
 		mm.Keys = append(mm.Keys, mk)
 		if strings.TrimSpace(e.Description) == "" {
@@ -110,18 +162,7 @@ func buildModule(cfg *Config, mi ModuleInput, errs *errList) *ModuleModel {
 			}
 			continue
 		}
-		entries := f.Default
-		if loc == staffLocale {
-			entries = map[string]Entry{}
-			for key, e := range f.Default {
-				entries[key] = e
-			}
-			for key, e := range f.Staff {
-				if _, dup := entries[key]; !dup {
-					entries[key] = e
-				}
-			}
-		}
+		entries := localeEntries(f, loc)
 		for key, e := range entries {
 			where := mi.Dir + "/" + loc + ".json " + key
 			mk := byKey[key]
@@ -196,4 +237,21 @@ func checkModuleUses(where, loc string, mk *ModuleKey, src Entry, ast *icu.Messa
 			errs.addf("%s：宣告了參數 %s 但訊息沒有用到（每個語系的參數集合必須與來源相同）", where, name)
 		}
 	}
+}
+
+func hasEntry(m map[string]Entry, k string) bool {
+	_, ok := m[k]
+	return ok
+}
+
+func isReasonMember(reasons *EnumInfo, name string) bool {
+	if reasons == nil {
+		return false
+	}
+	for _, v := range reasons.Values {
+		if string(v.Name()) == name {
+			return true
+		}
+	}
+	return false
 }

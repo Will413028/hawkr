@@ -8,9 +8,6 @@ import {
 	spriteMotion,
 } from "../features/procurement-assistant/agent-motion";
 
-/** 搜尋期間的公開進度留在主對話區，與正式回覆分層。
- * 右側只放成果；桌機與手機都必須直接看得到目前狀態，不用另外打開面板。
- * 公開列、動畫與 screen reader 播報仍由相同的當前 run 資料決定。 */
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 function read(rel: string): string {

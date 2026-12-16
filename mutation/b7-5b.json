@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "checkout-coupon-template-id",
+      "stack": "website",
+      "file": "website/lib/checkout/repo.ts",
+      "old": "couponTemplateId: body.couponTemplateId",
+      "new": "couponTemplateId: \"\"",
+      "test": "lib/checkout/coupon-template-id.unit.test.ts preserves the selected coupon campaign id",
+      "why": "確保結帳把選中券的活動 ID 送在 couponTemplateId。"
+    },
+    {
+      "id": "claim-campaign-id",
+      "stack": "website",
+      "file": "website/lib/coupons/repo.ts",
+      "old": "await couponAppClient().claimCoupon({ campaignId });",
+      "new": "await couponAppClient().claimCoupon({ campaignId: \"wrong-campaign\" });",
+      "test": "lib/coupons/repo.unit.test.ts sends the selected campaign id",
+      "why": "確保 ClaimCoupon 的 campaign_id 使用呼叫端選定的活動 ID。"
+    },
+    {
+      "id": "percent-max-amount-required",
+      "stack": "website",
+      "file": "website/features/seller-center/coupons/CouponFormClient.tsx",
+      "old": "if (!Number.isInteger(cap) || cap <= 0)",
+      "new": "if (Number.isInteger(cap) && cap <= 0)",
+      "test": "features/seller-center/coupons/CouponFormClient.unit.test.ts percent campaign without max amount cannot be submitted",
+      "why": "確保百分比活動缺少折抵上限時，表單不會送出建立請求。"
+    },
+    {
+      "id": "coupon-store-scope-uses-presence",
+      "stack": "website",
+      "file": "website/features/account/screens/coupons/CouponsClient.tsx",
+      "old": "c.hasStore ?",
+      "new": "Boolean(storeName) ?",
+      "test": "features/account/screens/coupons/CouponsClient.unit.test.ts store-scoped coupon without a name shows the closed-store label",
+      "why": "確保店家券的範圍依 StoreCard 存在判斷，不會因店名缺少而誤顯示成平台券。"
+    },
+    {
+      "id": "seller-campaign-requires-public-card",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if !fact.FirstExposed {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
+      "new": "if false {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
+      "test": "internal/modules/coupon ^TestCreateCampaignRequiresFirstExposure$",
+      "why": "確保賣家建立限店活動前會拒絕沒有公開名片的店家。"
+    },
+    {
+      "id": "compensation-requires-public-card",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if !fact.FirstExposed {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
+      "new": "if false {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
+      "test": "internal/modules/coupon ^TestIssueCompensationRequiresFirstExposure$",
+      "why": "確保補償券發放前會拒絕沒有公開名片的店家。"
+    },
+    {
+      "id": "campaign-conversion-requires-store-field",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/convert.go",
+      "old": "out.Store = card",
+      "new": "out.Store = nil",
+      "test": "internal/httpapi/coupon ^TestToCampaignDoesNotInventMissingStoreCard$",
+      "why": "確保活動轉換時沿用實際存在的店家名片，缺少時不合成名片。"
+    },
+    {
+      "id": "claim-requires-public-card",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if !fact.FirstExposed {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
+      "new": "if false {\n\t\treturn model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
+      "test": "internal/modules/coupon ^TestClaimRequiresFirstExposure$",
+      "why": "確保買家用活動 ID 領券時也不能在店家失去公開名片後新取得店家券。"
+    }
+  ]
+}

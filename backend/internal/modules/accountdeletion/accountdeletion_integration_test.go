@@ -13,6 +13,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 
 	"github.com/riverqueue/river"
@@ -21,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -34,17 +36,31 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-// testQueue 吞掉排入的 job：這些測試不執行 job。
-type testQueue struct{}
+type testQueue struct {
+	mu    sync.Mutex
+	kinds map[string]int
+}
 
-func (*testQueue) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
+func (q *testQueue) Enqueue(_ context.Context, args river.JobArgs, _ *river.InsertOpts) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.kinds == nil {
+		q.kinds = map[string]int{}
+	}
+	q.kinds[args.Kind()]++
+	return nil
+}
+
+func (q *testQueue) count(kind string) int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.kinds[kind]
+}
 
 func (*testQueue) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (bool, error) {
 	return true, nil
 }
 
-// noProducts 是商品 port 的替身：這裡的測試不彙總瀏覽事件。
-// noRegistry 是登記資料來源的替身：這個測試不送公司型申請，來源不會被呼叫。
 type noRegistry struct{}
 
 func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
@@ -53,18 +69,10 @@ func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, erro
 
 type noProducts struct{}
 
-func (noProducts) StoreIDs(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
-
-type testMedia struct{}
-
-func (testMedia) Finalize(context.Context, media.Uploader, string, string) (media.Asset, error) {
-	return media.Asset{}, errors.New("not used")
+func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
+	return nil, nil
 }
-func (testMedia) Link(context.Context, media.Ref, []string) error   { return nil }
-func (testMedia) Unlink(context.Context, media.Ref, []string) error { return nil }
 
-// testOrders 是訂單 port 的替身：買家側（open、err）與店家側（storeOpen、storeErr）各自設定。onStoreCall 在店家側的查詢
-// 時執行一次（鎖外），用來製造「查完訂單、進交易之前」的交錯。
 type testOrders struct {
 	mu          sync.Mutex
 	open        bool
@@ -113,7 +121,6 @@ type fixture struct {
 
 func setup(t *testing.T) *fixture { return setupWith(t) }
 
-// setupWith 是 setup 加上額外要套用 migration 的模組（訂閱者模組的測試用）。
 func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(append([]migrate.Module{{Name: "identity", Dir: identity.Migrations()}, {Name: "buyer", Dir: buyer.Migrations()}, {Name: "seller", Dir: seller.Migrations()}, {Name: "accountdeletion", Dir: Migrations()}}, extra...)...))
@@ -121,15 +128,14 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	queue := &testQueue{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	b := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
-	kycKeys, kycMAC := sealtest.Keys(t)
+	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
-	sl := seller.New(seller.Deps{KYCKeys: kycKeys, KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: testMedia{}, Orders: orders, ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log})
+	sl := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: media.NewFake(), Orders: orders, ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})})
 	m := New(Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }
 
-// account 走正式的建帳事件建立帳號與它唯一的買家。
 func (f *fixture) account(t *testing.T) (int64, int64) {
 	t.Helper()
 	ctx := context.Background()
@@ -144,7 +150,6 @@ func (f *fixture) account(t *testing.T) (int64, int64) {
 	return id, p.BuyerID
 }
 
-// accountWithoutBuyer 直接寫入帳號、不建買家，只用來製造被破壞的不變量。
 func (f *fixture) accountWithoutBuyer(t *testing.T) int64 {
 	t.Helper()
 	ctx := context.Background()
@@ -185,8 +190,6 @@ func TestRequestClosedDeletesAccountAndCompletes(t *testing.T) {
 	}
 }
 
-// 買家刪帳時兩個方向的封鎖都刪：buyer 擁有的（他發起的兩種，以及以他為對象的買家封鎖買家）與 seller 擁有的（各店對他的封鎖）；
-// 無關的封鎖不受影響。拿掉 closeParticipants 對 Seller.ClearBlocksAgainstBuyer 的呼叫，各店對他的封鎖會留下，這個測試失敗。
 func TestRequestClosedDeletesBlocksInBothDirections(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -249,7 +252,6 @@ func TestAlreadyDeletedRepeatsCompleted(t *testing.T) {
 	}
 }
 
-// 若移除 partial UNIQUE，此測試的 DB 插入斷言會失敗。
 func TestPendingRequestUniqueAndRepeatedRequest(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -304,7 +306,6 @@ func TestCompletePendingChecksOrdersAgain(t *testing.T) {
 	}
 }
 
-// 沒有待辦的帳號不必對訂單發 RPC：先確認待辦存在，才查未結訂單。
 func TestCompletePendingWithoutARequestDoesNotQueryOrders(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -331,8 +332,6 @@ func TestOrdersErrorWritesNothing(t *testing.T) {
 	}
 }
 
-// 查完買家訂單之後、進交易之前帳號才開店：交易前沒有把店家納入查詢，交易內讀到店家就不寫入、要求重試。拿掉交易內的
-// 店家比對，這次交錯會在沒查過店家訂單的情況下刪帳並關店。
 func TestStoreOpenedBetweenOrdersReadAndTransactionWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -351,7 +350,6 @@ func TestStoreOpenedBetweenOrdersReadAndTransactionWritesNothing(t *testing.T) {
 	}
 }
 
-// grantSellerBeforeLock 在 transaction 取得帳號鎖之前授予 SELLER，模擬交易外讀取之後、鎖定之前的交錯。
 type grantSellerBeforeLock struct {
 	inner     *identity.Module
 	accountID int64
@@ -373,7 +371,6 @@ func (g *grantSellerBeforeLock) DeleteAccount(ctx context.Context, id int64) err
 	return g.inner.DeleteAccount(ctx, id)
 }
 
-// 交易外讀帳號時還沒有 SELLER，取得帳號鎖之前才授予（沒有店家）：交易內的成對檢查回 internal，不刪帳、不寫入。
 func TestSellerGrantedBeforeTransactionLockIsNotDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -431,7 +428,6 @@ func TestConcurrentRequestsReuseOneProcessRow(t *testing.T) {
 	}
 }
 
-// 帳號活著 ⇔ 買家活著；若把沒有買家的帳號當成「無 buyer participant」刪帳，這裡會觀察到刪帳或寫入。
 func TestAccountWithoutBuyerIsInternalError(t *testing.T) {
 	t.Parallel()
 	cases := map[string]func(*fixture, int64){
@@ -469,7 +465,6 @@ func TestAccountWithoutBuyerIsInternalError(t *testing.T) {
 	}
 }
 
-// 若週期工作遇錯就停止，後面可完成的帳號仍會維持 pending。
 func TestReconcileBatchesAndContinuesAfterError(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -500,7 +495,6 @@ func TestReconcileBatchesAndContinuesAfterError(t *testing.T) {
 	}
 }
 
-// 若重送時跳過 attempt insert，此測試的第二筆計數會失敗。
 func TestAdminAttemptAfterOwnerPendingIsRecorded(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -577,7 +571,6 @@ func TestRequestConstraints(t *testing.T) {
 func ptrTime(v time.Time) *time.Time { return &v }
 func ptrInt(v int64) *int64          { return &v }
 
-// store 以正式的開店流程為帳號開一間店。
 func (f *fixture) store(t *testing.T, accountID int64) seller.Store {
 	t.Helper()
 	s, err := f.seller.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: "測試小店"})
@@ -610,8 +603,6 @@ func adminRequest(accountID int64) RequestInput {
 	return RequestInput{AccountID: accountID, Requester: Admin, OperatorAdminID: &adminID, Reason: "管理員刪除帳號"}
 }
 
-// 管理員刪除整個帳號時，店家是參與者：關店、關閉買家、刪帳號在同一個 transaction（拿掉 seller 的關閉，
-// 店家會留在 ACTIVE）。
 func TestAdminRequestClosesStoreBuyerAndAccountTogether(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -630,7 +621,6 @@ func TestAdminRequestClosesStoreBuyerAndAccountTogether(t *testing.T) {
 	}
 }
 
-// 停權的賣家仍可以被管理員刪除（舊流程要求 IsActive，回誤導的 9204）。
 func TestAdminRequestDeletesSuspendedSeller(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -650,7 +640,6 @@ func TestAdminRequestDeletesSuspendedSeller(t *testing.T) {
 	}
 }
 
-// 有未結訂單時買家與店家一起進入等待；訂單結束後完成申請，兩者在同一個 transaction 關閉並刪帳號。
 func TestAdminPendingIncludesStoreAndCompletesIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -682,7 +671,6 @@ func TestAdminPendingIncludesStoreAndCompletesIt(t *testing.T) {
 	}
 }
 
-// 帳號等待刪除時不能開店（identity 的 GrantRole 拒絕，開店整筆回滾），所以「等待期間才開的店」不會出現。
 func TestStoreCannotOpenWhileAccountPendingDeletion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -711,8 +699,6 @@ func TestStoreCannotOpenWhileAccountPendingDeletion(t *testing.T) {
 	}
 }
 
-// 回歸（審查 CR-F1）：店家隨管理員的申請進入等待後，賣家不能自己關店（等待刪除的店家沒有 CapAccountClose），帳號也
-// 不能再開店，所以「關店再開一間、完成申請卡住」的狀態做不出來；完成申請照樣關閉那間店。
 func TestPendingStoreCannotBeClosedOrReplacedByOwner(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -735,7 +721,6 @@ func TestPendingStoreCannotBeClosedOrReplacedByOwner(t *testing.T) {
 	}
 }
 
-// 有 SELLER 卻沒有店家是不變量被破壞（關店與移除 SELLER 同一個 transaction）：回 internal，不寫入、不刪帳。
 func TestSellerRoleWithoutStoreIsInternalError(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -759,15 +744,13 @@ func TestSellerRoleWithoutStoreIsInternalError(t *testing.T) {
 	}
 }
 
-// 有店家卻沒有 SELLER 是不變量被破壞（開店與授予同一個 transaction），不論角色都讀店家才查得出來（審查 CR-F2）：
-// 回 internal，不寫入、不刪帳。
 func TestStoreWithoutSellerRoleIsInternalError(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	id, _ := f.account(t)
-	s := f.store(t, id)
-	if err := f.identity.RemoveRole(ctx, identity.RemoveRoleInput{AccountID: id, Role: identity.RoleSeller, SourceID: &s.StoreID}); err != nil {
+	f.store(t, id)
+	if err := f.identity.RemoveRole(ctx, identity.RemoveRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 		t.Fatal(err)
 	}
 	for _, in := range []RequestInput{{AccountID: id, Requester: AccountOwner}, adminRequest(id)} {
@@ -778,8 +761,6 @@ func TestStoreWithoutSellerRoleIsInternalError(t *testing.T) {
 	}
 }
 
-// 店家是商家的訂單與買家的訂單一樣阻擋管理員刪帳號：買家沒有未結訂單、店家有，買家與店家一起進入等待，不刪帳號；店家
-// 的訂單結清之後完成。拿掉管理員路徑的店家檢查，第一段會直接刪帳號。
 func TestAdminRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -800,7 +781,6 @@ func TestAdminRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	if f.storeStatus(t, s.StoreID) != seller.PendingDeletion || f.buyerStatus(t, buyerID) != "PENDING_DELETION" {
 		t.Fatalf("store=%s buyer=%s", f.storeStatus(t, s.StoreID), f.buyerStatus(t, buyerID))
 	}
-	// 還沒結清：重送與完成都維持等待。
 	if state, err = f.module.CompletePending(ctx, id); err != nil || state != PendingOrders {
 		t.Fatalf("still open: %s %v", state, err)
 	}
@@ -816,7 +796,6 @@ func TestAdminRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	}
 }
 
-// 買家那一側已經有未結訂單時不必再問店家（結果相同）；買家側結清之後，店家側仍會擋住 CompletePending。
 func TestCompletePendingChecksTheStoreAfterTheBuyerSideClears(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -840,7 +819,6 @@ func TestCompletePendingChecksTheStoreAfterTheBuyerSideClears(t *testing.T) {
 	}
 }
 
-// 店家側查詢失敗時 fail-closed：管理員的申請不寫入，等待中的完成也不刪。
 func TestStoreOrdersErrorFailsClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -873,8 +851,6 @@ func TestStoreOrdersErrorFailsClosed(t *testing.T) {
 	}
 }
 
-// 帳號本人的申請與管理員的申請一樣把店家當參與者：沒有未結訂單時，關閉買家、關閉店家、刪帳號在同一個 transaction，並且
-// 用 store_id 問店家的訂單。拿掉本人路徑的店家參與，店家會留在 ACTIVE 或申請被拒絕。
 func TestOwnerRequestClosesStoreBuyerAndAccountTogether(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -896,7 +872,6 @@ func TestOwnerRequestClosesStoreBuyerAndAccountTogether(t *testing.T) {
 	}
 }
 
-// 店家側有未結訂單時，本人的申請讓帳號、買家與店家一起進入等待（買家側沒有訂單）；店家結清之後 CompletePending 完成。
 func TestOwnerRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -932,8 +907,6 @@ func TestOwnerRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	}
 }
 
-// 查完店家的訂單之後、進交易之前，店家關閉又重新入駐：查到的訂單不屬於現在的店家，申請不寫入、要求重試。拿掉交易內的
-// 同一個 stint 比對，這個交錯會直接刪帳號。
 func TestStoreReplacedAfterTheOrdersCheckWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -960,9 +933,4 @@ func TestStoreReplacedAfterTheOrdersCheckWritesNothing(t *testing.T) {
 	if err != nil || current.StoreID == first.StoreID || current.Status != seller.Active {
 		t.Fatalf("current=%+v err=%v", current, err)
 	}
-}
-
-// ReadSecure 實作 media.Media；這些測試不讀機敏資產。
-func (testMedia) ReadSecure(context.Context, string, media.Ref) (media.SecureAsset, error) {
-	return media.SecureAsset{}, errors.New("not used")
 }

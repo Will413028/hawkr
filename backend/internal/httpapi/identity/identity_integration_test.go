@@ -17,6 +17,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/go-jose/go-jose/v4"
@@ -31,17 +32,29 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
-	"github.com/Will413028/hawkr/backend/internal/modules/agent"
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
+	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -58,16 +71,14 @@ type fixture struct {
 	buyers *buyer.Module
 
 	mu       sync.Mutex
-	accounts map[string]int64 // customerToken 的名稱 → 帳號 ID：同一個名稱是同一個帳號
+	accounts map[string]int64
 }
 
 type options struct {
 	access identity.AdminVerifier
-	// legacy 是轉給舊 gateway 的 handler；nil 時不掛。
 	legacy http.Handler
 }
 
-// setup 起 identity 與單體的入口，後台的身分用本機金鑰簽的 dev token，顧客的身分是 dev session。
 func setup(t *testing.T, o options) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
@@ -75,10 +86,6 @@ func setup(t *testing.T, o options) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 	))
-	jc, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
 	dev, err := identity.NewDevAuth(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -93,12 +100,11 @@ func setup(t *testing.T, o options) *fixture {
 		DB: d, Events: bus, Providers: providers,
 		Now: time.Now, Logger: log,
 	})
-	// 與正式組裝相同：buyer 在建帳的 transaction 內建立買家並授予 BUYER（cmd/hawkr 的 subscribeBuyerLifecycle）。
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log})
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	del := delegation.New(delegation.Deps{DB: d, Identity: m, Events: bus, Seller: &seller.Module{}, Now: time.Now, Logger: log})
+	del := delegation.New(delegation.Deps{DB: d, Identity: m, Events: bus, NewID: uuid.NewV7, Seller: &seller.Module{}, Social: noSchedules{}, Now: time.Now, Logger: log})
 	events.Subscribe(bus, del.OnAdminRoleRevoked)
-	h, err := httpapi.NewHandler(httpapi.Deps{Buyer: buyers, Social: &social.Module{}, Legacy: o.legacy, LegacyPrefixes: []string{"/api/v1/"}, Ready: d.Ping, Identity: m, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, Agent: &agent.Module{}, ReviewQueue: &reviewqueue.Module{}, Delegation: del, Origins: []string{"https://web.example"}, Logger: log})
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Buyer: buyers, Social: &social.Module{}, Legacy: o.legacy, LegacyPrefixes: []string{"/api/v1/"}, Ready: d.Ping, Identity: m, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Delegation: del, Origins: []string{"https://web.example"}, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,8 +134,6 @@ func (f *fixture) customerToken(t *testing.T, user string) string {
 		if id, err = f.m.DevNewAccount(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		// dev 帳號沒有登入身分，所以沒有 email；後台列表與 email 篩選讀 accounts.email（provider 回報的 email 的位置），這裡直接寫入，
-		// 讓測試以 user 名稱認得帳號。
 		if _, err := f.db.Pool().Exec(t.Context(), `UPDATE identity.accounts SET email = $1 WHERE id = $2`, user+"@dev.localhost", id); err != nil {
 			t.Fatal(err)
 		}
@@ -170,8 +174,6 @@ func wantCode(t *testing.T, err error, code connect.Code) {
 	}
 }
 
-// 建帳就是買家（ADR 2026-09-30-account-created-provisions-buyer）：第一次 GetSession 建帳時同一個 transaction 就有
-// 買家；買家不是角色（W5），roles 是空的。帶 X-Active-Role: SELLER 首次登入也一樣：Connect 不讀它，帳號還不是賣家。
 func TestGetSessionCreatesTheAccountAsABuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t, options{})
@@ -202,14 +204,12 @@ func TestGetSessionCreatesTheAccountAsABuyer(t *testing.T) {
 	if err := f.db.Pool().QueryRow(ctx, `SELECT count(*) FROM buyer.buyers`).Scan(&buyers); err != nil || buyers != 2 {
 		t.Fatalf("買家列數 = %d, %v", buyers, err)
 	}
-	// 再次登入不會再建。
 	if _, err := f.app(headers("Authorization", "Bearer "+f.customerToken(t, "dev_buyer"))).GetSession(ctx, connect.NewRequest(&pb.GetSessionRequest{})); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.db.Pool().QueryRow(ctx, `SELECT count(*) FROM buyer.buyers`).Scan(&buyers); err != nil || buyers != 2 {
 		t.Fatalf("再次登入後買家列數 = %d, %v", buyers, err)
 	}
-	// 成為賣家之後：roles 只列 SELLER；Connect 不讀 X-Active-Role，帶不帶回應都一樣。
 	seller := f.customerToken(t, "dev_seller")
 	s, err := f.app(headers("Authorization", "Bearer "+seller)).GetSession(ctx, connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil {
@@ -248,7 +248,7 @@ func TestConnectIgnoresTheOldSessionCookieAndCrossOriginWriteIsDenied(t *testing
 	}
 	crossSite := f.app(headers("Authorization", "Bearer "+tok, "Sec-Fetch-Site", "cross-site", "Origin", "https://evil.example"))
 	_, err = crossSite.SignOut(ctx, connect.NewRequest(&pb.SignOutRequest{}))
-	wantCode(t, err, connect.CodePermissionDenied) // CSRF（http.CrossOriginProtection）回 403
+	wantCode(t, err, connect.CodePermissionDenied)
 	sameOrigin := f.app(headers("Authorization", "Bearer "+tok, "Sec-Fetch-Site", "same-origin"))
 	if _, err := sameOrigin.SignOut(ctx, connect.NewRequest(&pb.SignOutRequest{})); err != nil {
 		t.Fatalf("同源的寫入 = %v", err)
@@ -263,7 +263,6 @@ func TestServicesAreSeparatedByAudience(t *testing.T) {
 	wantCode(t, err, connect.CodeUnauthenticated)
 	_, err = f.app(headers("Authorization", "Bearer not-a-token")).GetSession(ctx, connect.NewRequest(&pb.GetSessionRequest{}))
 	wantCode(t, err, connect.CodeUnauthenticated)
-	// 管理員不能呼叫登入後（買家、賣家）的 service；買家不能呼叫後台。
 	_, err = f.app(headers("Authorization", "Bearer "+f.adminToken(t, "dev_ops"))).GetSession(ctx, connect.NewRequest(&pb.GetSessionRequest{}))
 	wantCode(t, err, connect.CodePermissionDenied)
 	_, err = f.admin(headers("Authorization", "Bearer "+f.customerToken(t, "dev_buyer"))).ListAccounts(ctx, connect.NewRequest(&adminpb.ListAccountsRequest{}))
@@ -357,7 +356,6 @@ func TestAdminSessionAccountListAndSignOut(t *testing.T) {
 	if a := s.Msg.GetAdmin(); err != nil || a.GetEmail() != "dev_ops@dev.localhost" {
 		t.Fatalf("管理員的 session = %v, %v", s, err)
 	}
-	// 每個帳號都是買家：不帶角色篩選（ROLE_UNSPECIFIED）就是全部的買家。
 	page, err := admin.ListAccounts(ctx, connect.NewRequest(&adminpb.ListAccountsRequest{PageSize: 2}))
 	if err != nil || len(page.Msg.GetAccounts()) != 2 || page.Msg.GetTotalSize() != 3 || page.Msg.GetNextPageToken() == "" {
 		t.Fatalf("第一頁 = %v, %v", page, err)
@@ -375,16 +373,15 @@ func TestAdminSessionAccountListAndSignOut(t *testing.T) {
 	}
 	_, err = f.db.Pool().Exec(ctx, `INSERT INTO delegation.delegated_operation_sessions (
 		display_code, credential_hash, actor_admin_id, actor_display_name, target_store_id,
-		target_seller_account_id, target_store_name, reason_code, reason_label, capabilities,
-		issued_at, expires_at, last_active_at, status, idempotency_key, create_request_id, create_correlation_id
+		target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities,
+		issued_at, expires_at, last_active_at, status, create_request_id, create_correlation_id
 	) VALUES ('OPS-0000000000001', decode(repeat('11', 32), 'hex'), $1, 'ops', 1, 2, 'store',
-		'SELLER_REQUEST', 'seller request', ARRAY['products.read'],
+		'SELLER_REQUEST', 'seller request', 'HK-2026-0001', ARRAY['PRODUCTS_READ'],
 		date_trunc('second', now()), date_trunc('second', now()) + interval '30 minutes',
-		date_trunc('second', now()), 'ACTIVE', 'signout-test', 'signout-test', 'signout-test')`, adminID)
+		date_trunc('second', now()), 'ACTIVE', 'signout-test', 'signout-test')`, adminID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// email 完全相符（不分大小寫）：只找到那一個帳號。
 	exact, err := admin.ListAccounts(ctx, connect.NewRequest(&adminpb.ListAccountsRequest{Email: " DEV_A@dev.localhost "}))
 	if err != nil || len(exact.Msg.GetAccounts()) != 1 || exact.Msg.GetAccounts()[0].GetEmail() != "dev_a@dev.localhost" || exact.Msg.GetTotalSize() != 1 {
 		t.Fatalf("email 完全相符 = %v, %v", exact, err)
@@ -392,22 +389,22 @@ func TestAdminSessionAccountListAndSignOut(t *testing.T) {
 	if none, err := admin.ListAccounts(ctx, connect.NewRequest(&adminpb.ListAccountsRequest{Email: "dev_a@dev"})); err != nil || len(none.Msg.GetAccounts()) != 0 {
 		t.Fatalf("email 部分相符不該命中 = %v, %v", none, err)
 	}
-	// 換了 email 篩選也不能沿用 page token。
 	_, err = admin.ListAccounts(ctx, connect.NewRequest(&adminpb.ListAccountsRequest{PageSize: 2, Email: "x@y.z", PageToken: page.Msg.GetNextPageToken()}))
 	wantCode(t, err, connect.CodeInvalidArgument)
-	// 換了篩選就不能沿用 page token。
 	_, err = admin.ListAccounts(ctx, connect.NewRequest(&adminpb.ListAccountsRequest{PageSize: 2, Query: "x", PageToken: page.Msg.GetNextPageToken()}))
 	wantCode(t, err, connect.CodeInvalidArgument)
-	// 登出前撤銷代行；沒有代行時也成功。
 	if _, err := admin.SignOut(ctx, connect.NewRequest(&adminpb.SignOutRequest{})); err != nil {
 		t.Fatal(err)
 	}
-	var status, reason string
-	if err := f.db.Pool().QueryRow(ctx, `SELECT status, revoke_reason FROM delegation.delegated_operation_sessions WHERE actor_admin_id = $1`, adminID).Scan(&status, &reason); err != nil {
+	var status string
+	var reason *string
+	var ended, clamped bool
+	if err := f.db.Pool().QueryRow(ctx, `SELECT status, revoke_reason, ended_at IS NOT NULL, expires_at < issued_at + interval '30 minutes'
+		FROM delegation.delegated_operation_sessions WHERE actor_admin_id = $1`, adminID).Scan(&status, &reason, &ended, &clamped); err != nil {
 		t.Fatal(err)
 	}
-	if status != "REVOKED" || reason != "admin_logout" {
-		t.Fatalf("登出後代行狀態 = %s, %s", status, reason)
+	if status != "ACTIVE" || reason != nil || !ended || !clamped {
+		t.Fatalf("登出後代行是結束（有 ended_at、expires_at 被夾短），不是撤銷：status=%s reason=%v ended=%v clamped=%v", status, reason, ended, clamped)
 	}
 }
 
@@ -418,7 +415,6 @@ func TestEnumsMatchTheModule(t *testing.T) {
 	}
 }
 
-// noDashboardOrders 是這個測試不讀儀表板的訂單時的替身：NewHandler 要求提供儀表板訂單的來源。
 type noDashboardOrders struct{}
 
 func (noDashboardOrders) SalesStats(context.Context, int64, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
@@ -429,7 +425,6 @@ func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderS
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
-// GetAccount 以 ID 讀一個存活的帳號；不存在與已刪除（墓碑）的都回 not_found，與 ListAccounts 只列存活帳號一致。
 func TestAdminGetAccountFindsALiveAccountAndHidesTheDeadOnes(t *testing.T) {
 	t.Parallel()
 	f := setup(t, options{})
@@ -454,16 +449,12 @@ func TestAdminGetAccountFindsALiveAccountAndHidesTheDeadOnes(t *testing.T) {
 	if aID == "" {
 		t.Fatalf("列表裡找不到 dev_a：%v", page.Msg.GetAccounts())
 	}
-	// 存在：回傳的是同一個帳號。
 	got, err := admin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: aID}))
 	if err != nil || got.Msg.GetAccount().GetId() != aID || got.Msg.GetAccount().GetEmail() != "dev_a@dev.localhost" {
 		t.Fatalf("存活的帳號 = %v, %v", got, err)
 	}
-	// 不存在。
 	_, err = admin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: "999999999"}))
 	wantCode(t, err, connect.CodeNotFound)
-	// 已刪除：墓碑由 identity.DeleteAccount 寫入（accountdeletion 完成刪除時呼叫的也是它）。這個套件的 fixture 把 accountdeletion
-	// 接成零值替身，所以不走刪除申請的 HTTP 路徑；刪除流程本身由 accountdeletion 與 httpapi/seller 的整合測試守。
 	id, err := strconv.ParseInt(aID, 10, 64)
 	if err != nil {
 		t.Fatal(err)
@@ -473,4 +464,18 @@ func TestAdminGetAccountFindsALiveAccountAndHidesTheDeadOnes(t *testing.T) {
 	}
 	_, err = admin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: aID}))
 	wantCode(t, err, connect.CodeNotFound)
+}
+
+type noSchedules struct{}
+
+func (noSchedules) CancelScheduledBy(context.Context, social.ScheduleKind, []string, social.CancelReason) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (noSchedules) CancelDelegatedSchedulesOfStore(context.Context, int64, social.CancelReason) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (noSchedules) PendingSchedulerRefs(context.Context, social.ScheduleKind) ([]string, error) {
+	return nil, nil
 }

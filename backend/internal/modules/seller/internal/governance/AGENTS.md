@@ -1,6 +1,6 @@
 # seller/internal/governance
 
-通報、案件與詢問。
+通報、案件與詢問。規格：`backend/docs/modules/seller/governance.md`。
 
 ## 不變量
 

@@ -22,13 +22,6 @@ function connectionInfo(): NetworkInformationLike | undefined {
 	);
 }
 
-/**
- * Only the editorial landing is a Server Component data surface. Keyword
- * products own their freshness in Query; refreshing this RSC tree
- * cannot update them. Keep the bridge mounted but disabled during keywords so
- * returning to the landing retains its previous activation timestamp.
- * React Activity also retains these refs while tearing hidden effects down.
- */
 export default function SearchFreshnessBridge({
 	scope,
 	staleMs,
@@ -41,8 +34,6 @@ export default function SearchFreshnessBridge({
 	const router = useObservedRouter("search_freshness");
 	const [isPending, startTransition] = React.useTransition();
 	const scopeRef = React.useRef(scope);
-	// The landing tree arrived with the route even if a keyword initially hides
-	// it. Starting its age here also covers a first visit to `/search?q=...`.
 	const lastActivatedAtRef = React.useRef(Date.now());
 	const lastAttemptAtRef = React.useRef(0);
 

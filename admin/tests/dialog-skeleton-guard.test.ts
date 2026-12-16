@@ -7,23 +7,8 @@ import {
 	scanSource,
 } from "./fixtures/dialog-skeleton-scan";
 
-/**
- * 後台的對話框只有一個出處：src/components/UI/Dialog.tsx。
- *
- * 任何其他檔案出現對話框的骨架（`role` 為 dialog／alertdialog、`aria-modal`、`*-modal-overlay`、
- * `*-modal-content`、`adm-operation-dialog*` class，或直接呼叫 focus trap／Escape／背景隔離的 hooks）＝又有一份
- * 複製品，它的 focus trap、Escape、背景 inert 與還焦就沒有人看管。新增對話框用 `<Dialog>`，不要改這份清單。
- *
- * 偵測用 TypeScript compiler API 解析 .ts／.tsx（字串字面值、`{"…"}`、樣板字串、`clsx("…")`、條件式、
- * 字串相接、物件屬性、`setAttribute` 都看得到），不是掃文字；.css 掃 class 選擇器。
- * 這是「掃全 src/」而不是檔名清單：舊的清單測試在新增對話框卻忘了登記時照樣全綠（58A 陷阱 T26）。
- */
 const SHARED = "src/components/UI/Dialog.tsx";
 
-/**
- * 骨架字樣出現在這些檔案是正當的，而且**只允許列出的種類**（其餘種類照樣算違規）：
- * 整個檔案豁免會讓這些檔案日後多長出一份自己的對話框也看不見。
- */
 const EXEMPT_SOURCE: Record<string, { why: string; kinds: Finding["kind"][] }> =
 	{
 		[SHARED]: {
@@ -48,7 +33,6 @@ const EXEMPT_SOURCE: Record<string, { why: string; kinds: Finding["kind"][] }> =
 		},
 	};
 
-/** 這些樣式表定義對話框骨架 class 是正當的（Dialog 自己 import 的那幾份）。 */
 const EXEMPT_CSS: Record<string, string> = {
 	"src/styles/AdminVisualRefresh.css":
 		"共用 Dialog 的 standard／side 骨架（.modal-*）樣式的唯一出處，含 Dialog 根字型",
@@ -124,7 +108,6 @@ test("對照組：共用 Dialog 與豁免項真的命中偵測，過期的豁免
 	}
 });
 
-/** 審查列出的繞過寫法，每一種都必須被抓到。 */
 const EVASIONS: Record<
 	string,
 	{ file: string; code: string; kind: Finding["kind"] }

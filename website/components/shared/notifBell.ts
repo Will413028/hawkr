@@ -1,14 +1,3 @@
-/**
- * Shared skin for the notif-bell primitive (icon + unread badge), rendered by
- * NotificationBell and ChatBubble. Single source of truth so the two renderings
- * can't drift.
- *
- * The `notif-bell__inner` / `notif-bell__badge` class names are retained as
- * hooks: host-context overrides still live in CSS (`navigation-final.css` for
- * `.site-nav-action`, `navigation-shell.css` for `.seller-header__icon-btn`)
- * and target these selectors. Those host layers migrate in later knives.
- */
-
 export const NOTIF_BELL_INNER =
 	"notif-bell__inner relative inline-flex items-center gap-2";
 

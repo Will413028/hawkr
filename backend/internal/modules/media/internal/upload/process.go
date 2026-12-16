@@ -1,0 +1,196 @@
+package upload
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+)
+
+type ProcessInput struct {
+	UploadID            uuid.UUID
+	Visibility          model.Visibility
+	TmpKey              string
+	FinalKey            string
+	DeclaredSize        int64
+	DeclaredContentType string
+	DeclaredMD5         string
+}
+
+type ProcessResult struct {
+	SizeBytes   int64
+	ContentType string
+	PDQHash     []byte
+	PDQQuality  *int16
+}
+
+type ProcessFunc func(ctx context.Context, in ProcessInput) (ProcessResult, error)
+
+const MaxAttempts = model.ProcessMaxAttempts
+
+const ProcessTimeout = model.ProcessTimeout
+
+type ProcessArgs struct {
+	UploadID uuid.UUID `json:"upload_id" river:"unique"`
+}
+
+func (ProcessArgs) Kind() string { return "media.process_upload" }
+
+func (ProcessArgs) InsertOpts() river.InsertOpts {
+	opts := jobs.UniqueByArgs(MaxAttempts)
+	opts.Queue = model.ProcessQueue
+	return opts
+}
+
+func (s *Service) enqueueProcess(ctx context.Context, id uuid.UUID) error {
+	opts := ProcessArgs{}.InsertOpts()
+	return s.d.Jobs.Enqueue(ctx, ProcessArgs{UploadID: id}, &opts)
+}
+
+func (s *Service) Process(ctx context.Context, id uuid.UUID, attempt, maxAttempts int) error {
+	if err := model.RequireNoTx(ctx); err != nil {
+		return err
+	}
+	row, err := s.q(ctx).GetUpload(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("media：讀取暫存上傳：%w", err)
+	}
+	if model.UploadState(row.State) != model.StateUploaded || row.FinalKey == nil {
+		return nil
+	}
+	if row.DeclaredContentType == nil {
+		return fmt.Errorf("media：暫存上傳 %s 沒有宣告的型別", row.ID)
+	}
+	pin := ProcessInput{
+		UploadID: row.ID, Visibility: model.Visibility(row.Visibility), FinalKey: *row.FinalKey,
+		DeclaredSize: row.DeclaredSize, DeclaredContentType: *row.DeclaredContentType,
+	}
+	if row.TmpKey != nil {
+		pin.TmpKey = *row.TmpKey
+	}
+	if row.DeclaredMd5 != nil {
+		pin.DeclaredMD5 = *row.DeclaredMd5
+	}
+	res, err := s.d.Process(ctx, pin)
+	if err == nil {
+		if res.ContentType == "" || res.SizeBytes < 0 {
+			s.d.Logger.ErrorContext(ctx, "media：處理函式回傳不合法的結果，標記拒絕", "upload_id", row.ID)
+			return s.reject(ctx, row.ID, model.RejectProcessingFailed)
+		}
+		return s.finish(ctx, row, res)
+	}
+	var perm *model.PermanentError
+	switch {
+	case errors.As(err, &perm) && perm.Reason.Valid():
+		return s.reject(ctx, row.ID, perm.Reason)
+	case errors.Is(ctx.Err(), context.Canceled):
+		return fmt.Errorf("media：處理暫存上傳 %s 被中斷：%w", row.ID, err)
+	case attempt >= maxAttempts:
+		s.d.Logger.ErrorContext(ctx, "media：處理重試用盡，標記拒絕", "upload_id", row.ID, "error", err)
+		return s.reject(ctx, row.ID, model.RejectProcessingFailed)
+	default:
+		return fmt.Errorf("media：處理暫存上傳 %s：%w", row.ID, err)
+	}
+}
+
+var errLost = errors.New("media：暫存列已不是 UPLOADED 或已過期")
+
+func (s *Service) finish(ctx context.Context, row store.MediaStagedUpload, res ProcessResult) error {
+	assetID := s.d.NewID()
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		now := s.d.Now()
+		q := s.q(ctx)
+		if err := q.InsertAsset(ctx, store.InsertAssetParams{
+			ID: assetID, Visibility: row.Visibility, ObjectKey: *row.FinalKey, ContentType: res.ContentType, SizeBytes: res.SizeBytes,
+			PdqHash: res.PDQHash, PdqQuality: res.PDQQuality, Now: now,
+		}); err != nil {
+			return fmt.Errorf("media：建立資產：%w", err)
+		}
+		n, err := q.MarkUploadReady(ctx, store.MarkUploadReadyParams{ID: row.ID, AssetID: &assetID, Now: now})
+		if err != nil {
+			return fmt.Errorf("media：標記就緒：%w", err)
+		}
+		if n == 0 {
+			return errLost
+		}
+		return nil
+	})
+	switch {
+	case err == nil:
+		if row.TmpKey == nil {
+			return nil
+		}
+		if err := s.d.Store.Delete(ctx, *row.TmpKey); err != nil {
+			s.d.Logger.WarnContext(ctx, "media：刪除暫存物件失敗，留給 bucket lifecycle", "upload_id", row.ID, "error", err)
+		}
+		return nil
+	case errors.Is(err, errLost):
+		return s.lost(ctx, row)
+	default:
+		return err
+	}
+}
+
+func (s *Service) lost(ctx context.Context, row store.MediaStagedUpload) error {
+	cur, err := s.q(ctx).GetUpload(ctx, row.ID)
+	missing := errors.Is(err, pgx.ErrNoRows)
+	if err != nil && !missing {
+		return fmt.Errorf("media：重讀暫存上傳：%w", err)
+	}
+	uploaded := false
+	if !missing {
+		switch model.UploadState(cur.State) {
+		case model.StateReady, model.StateConfirmed:
+			return nil
+		case model.StateUploaded:
+			uploaded = true
+		case model.StatePending, model.StateUploading, model.StateRejected, model.StateDeleting, model.StateDeleted:
+		}
+	}
+	if err := s.d.Store.Delete(ctx, *row.FinalKey); err != nil {
+		if !uploaded {
+			return fmt.Errorf("media：刪除未被資產採用的正式物件：%w", err)
+		}
+		s.d.Logger.WarnContext(ctx, "media：刪除未被資產採用的正式物件失敗，留給 GC", "upload_id", row.ID, "error", err)
+	}
+	if uploaded {
+		return s.reject(ctx, row.ID, model.RejectExpired)
+	}
+	return nil
+}
+
+func (s *Service) reject(ctx context.Context, id uuid.UUID, reason model.RejectReason) error {
+	ctx = context.WithoutCancel(ctx)
+	r := string(reason)
+	if _, err := s.q(ctx).MarkUploadRejected(ctx, store.MarkUploadRejectedParams{ID: id, Reason: &r, Now: s.d.Now()}); err != nil {
+		return fmt.Errorf("media：標記拒絕：%w", err)
+	}
+	return nil
+}
+
+type processWorker struct {
+	river.WorkerDefaults[ProcessArgs]
+	svc *Service
+}
+
+func (w *processWorker) Work(ctx context.Context, job *river.Job[ProcessArgs]) error {
+	return w.svc.Process(ctx, job.Args.UploadID, job.Attempt, job.MaxAttempts)
+}
+
+func (w *processWorker) Timeout(*river.Job[ProcessArgs]) time.Duration { return ProcessTimeout }
+
+func AddWorkers(workers *river.Workers, s *Service) {
+	river.AddWorker(workers, &processWorker{svc: s})
+	river.AddWorker(workers, &copyWorker{svc: s})
+}

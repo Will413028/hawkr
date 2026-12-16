@@ -16,24 +16,12 @@ interface MarketProductsListClientProps {
 	sellerStories: StoryItem[];
 	trendingHashtags: Array<{ name: string; label?: string }>;
 	pageSize: number;
-	/** Canonical (no-filter) page-1 products, server-rendered into the ISR HTML. */
+
 	defaultProducts: MarketProductItem[];
 	defaultInitialDone: boolean;
+	defaultNextPageToken: string;
 }
 
-/**
- * Client owner of `/market/products`'s filter state.
- *
- * The route is ISR: the server renders the canonical first page (the SEO body +
- * ItemList JSON-LD) with no request-time input, and this component reads the
- * filter params from the URL — via `useUrlSearchParams`, not `useSearchParams`
- * (which would bail the route out of static rendering) — and derives the exact
- * same view the server used to produce with the same pure function. On the
- * server and the first client render the URL is param-less, so the canonical
- * view hydrates without mismatch; the real params are read on mount and on every
- * subsequent filter change, re-deriving chips / active states / hrefs and
- * handing the grid new `fetchParams` that it fetches client-side.
- */
 export default function MarketProductsListClient({
 	categoryList,
 	sellerStories,
@@ -41,6 +29,7 @@ export default function MarketProductsListClient({
 	pageSize,
 	defaultProducts,
 	defaultInitialDone,
+	defaultNextPageToken,
 }: MarketProductsListClientProps) {
 	const search = useUrlSearchParams();
 	const params: MarketListParams = React.useMemo(
@@ -65,12 +54,6 @@ export default function MarketProductsListClient({
 		[params, categoryList, trendingHashtags],
 	);
 
-	// Only the canonical (no-filter, default sort, recommend tab) page carries an
-	// authoritative SSR product seed. Everything else resolves its own page 1 on
-	// the client:
-	//   - follow tab       → seed an empty page so the grid's mount loadMore
-	//                         fetches the buyer-scoped page 1 (no double fetch)
-	//   - any other filter  → no seed; the grid fetches page 1 for the new key
 	const isCanonical =
 		!view.hasActiveFilters &&
 		!view.isFollowTab &&
@@ -78,13 +61,16 @@ export default function MarketProductsListClient({
 		view.currentTab === "recommend";
 	let products = defaultProducts;
 	let initialDone = defaultInitialDone;
+	let initialNextPageToken = defaultNextPageToken;
 	let seedInitialData = true;
 	if (view.isFollowTab) {
 		products = [];
 		initialDone = false;
+		initialNextPageToken = "";
 	} else if (!isCanonical) {
 		products = [];
 		initialDone = false;
+		initialNextPageToken = "";
 		seedInitialData = false;
 	}
 
@@ -107,6 +93,7 @@ export default function MarketProductsListClient({
 			hashtagLinks={view.hashtagLinks}
 			products={products}
 			initialDone={initialDone}
+			initialNextPageToken={initialNextPageToken}
 			seedInitialData={seedInitialData}
 			hasActiveFilters={view.hasActiveFilters}
 		/>

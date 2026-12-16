@@ -1,66 +1,56 @@
+import type { DescService } from "@bufbuild/protobuf";
+import {
+	type Client,
+	Code,
+	ConnectError,
+	createClient,
+} from "@connectrpc/connect";
+import { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { getEnv } from "@/lib/config/env";
+import {
+	connectBaseUrl,
+	DELEGATED_BATCH_TIMEOUT_MS,
+	publicTransport,
+} from "@/lib/connect/transport";
 
-/**
- * 代行 BFF 唯一的上游轉送點（56 號 §4.5 L1040）。
- *
- * 形狀對照 `hawkr-admin` 的 `server/upstream.ts`（那份已過九支契約測試），
- * 三處刻意不同：
- * 1. **逾時參數化**而非模組級常數（§7.3.1 三檔：session 10s／單筆 mutation 15s／
- *    批次 60s）。admin 那支只有 session 端點，一個常數夠用；這裡不夠。
- * 2. **不接受瀏覽器的 `Headers` 物件**：授權語境不能從瀏覽器夾帶進來，能送到
- *    gateway 的 header 是下面這份寫死的 allow-list。
- * 3. **回應的 `message` 一律不透傳**，只留 `code` 與 `traceId`：同一個碼在兩個
- *    地方各有一份文案就會漂移，而使用者看到的字串由前端自己決定。
- *
- * ⚠️ 這支檔案在 `scripts/check-transport.ts` 的 ALLOWLIST 內（唯一被允許自組
- * gateway URL 的代行檔案）。**不要再開第二支** —— 「只有一個轉送點」正是代行區
- * 最需要的保證，而那份 allowlist 就是它的機械保證：任何第二支自己組 URL 的
- * route 會讓 gate 轉紅。
- */
-
-/** §7.3.1 三檔逾時預算。媒體 upload session 兩支歸 mutation 檔。 */
 const TIMEOUT_MS: Record<DelegatedUpstreamTimeout, number> = {
 	session: 10_000,
 	mutation: 15_000,
-	batch: 60_000,
+	batch: DELEGATED_BATCH_TIMEOUT_MS,
+	file: 100_000,
 };
 
-export type DelegatedUpstreamTimeout = "session" | "mutation" | "batch";
+export type DelegatedUpstreamTimeout =
+	| "session"
+	| "mutation"
+	| "batch"
+	| "file";
 
 export interface DelegatedUpstreamRequest {
 	method: "GET" | "POST" | "PATCH" | "DELETE";
-	/** Gateway 路徑（`/api/v1` 之後），一條路徑對一條 gateway 路徑。 */
+
 	path: string;
 	timeout: DelegatedUpstreamTimeout;
-	/** operation credential；S6 兌換這一支刻意不帶。 */
+
 	credential?: string | null;
 	idempotencyKey?: string | null;
-	/**
-	 * 管理員的真實位址（`x-real-ip`，Vercel 邊緣寫的、client 設不了）。
-	 * 不帶會讓簽章的 `p` 變成 `ssr`，整個 ADM 的代行流量共用一個限流桶。
-	 */
+
 	visitorIp?: string | null;
 	json?: unknown;
 }
 
 export interface DelegatedUpstreamResult {
-	/** HTTP 傳輸成功且業務碼為 0。 */
 	ok: boolean;
 	status: number;
-	/** 業務碼；上游沒回可解析的 envelope 時為 null。 */
+
 	code: number | null;
 	data: unknown;
 	traceId: string | null;
 }
 
-/** BFF 自己的失敗碼（字串），與 gateway 的 int32 業務碼刻意不同型別。 */
 export const UPSTREAM_FAILURE = "UPSTREAM_FAILURE" as const;
 
 export class DelegatedUpstreamUnavailableError extends Error {
-	/**
-	 * 逾時與其他網路失敗要分得出來：逾時的那一半**後端可能已經寫入**（504，操作者
-	 * 必須以同一把 `Idempotency-Key` 重試而不是重填表單），連不上的那一半沒有。
-	 */
 	readonly timedOut: boolean;
 
 	constructor(cause?: unknown) {
@@ -68,8 +58,9 @@ export class DelegatedUpstreamUnavailableError extends Error {
 		this.name = "DelegatedUpstreamUnavailableError";
 		this.cause = cause;
 		this.timedOut =
-			cause instanceof Error &&
-			(cause.name === "TimeoutError" || cause.name === "AbortError");
+			(cause instanceof ConnectError && cause.code === Code.DeadlineExceeded) ||
+			(cause instanceof Error &&
+				(cause.name === "TimeoutError" || cause.name === "AbortError"));
 	}
 }
 
@@ -81,11 +72,7 @@ export async function callDelegatedUpstream(
 	request: DelegatedUpstreamRequest,
 ): Promise<DelegatedUpstreamResult> {
 	const url = `${getEnv().serverApiBase}${request.path}`;
-	// 恰五個名字（§4.5 L1040），下面四個條件式各補一個。多送一個都是在擴大
-	// 「瀏覽器能影響上游語境的面積」，即使那個 header 現在看起來無害。
 	const headers = new Headers({
-		// Gateway 的 CSRF guard 對所有 unsafe method 都要求它；GET 帶著也無害，
-		// 而少一個分支就少一個「這支忘了帶」的失敗形狀。
 		"X-Requested-With": "XMLHttpRequest",
 	});
 	if (request.credential) {
@@ -97,9 +84,6 @@ export async function callDelegatedUpstream(
 	if (request.json !== undefined) {
 		headers.set("Content-Type", "application/json");
 	}
-	// 簽章失敗回 null 是設計上的 fail-open（gateway 驗不過就退回 peer address）。
-	// 不得因為代行是敏感路徑就改成 throw：那會讓「沒設 ORIGIN_AUTH_SECRET 的環境」
-	// 整個工作區不能用，而它本來只是少了一層限流身分。
 	const { signOriginAuth, ORIGIN_AUTH_HEADER } = await import(
 		"@/lib/api/origin-auth.server"
 	);
@@ -118,9 +102,6 @@ export async function callDelegatedUpstream(
 			body:
 				request.json === undefined ? undefined : JSON.stringify(request.json),
 			cache: "no-store",
-			// §6.1.0 明令上游不得回 3xx。跟隨重導會讓一個設定錯誤（例：反代把
-			// /admin/* 導去登入頁）以 200 ＋ 一份不是 envelope 的 body 抵達，看起來
-			// 像「上游回了怪東西」；manual 讓它以 3xx 現形，由呼叫端判成上游失敗。
 			redirect: "manual",
 			signal: AbortSignal.timeout(TIMEOUT_MS[request.timeout]),
 		});
@@ -149,7 +130,145 @@ export async function callDelegatedUpstream(
 	};
 }
 
-/** 轉給瀏覽器的回應：只有 code／data／traceId，never message。 */
+export interface DelegatedFileRequest {
+	method: "GET" | "PUT";
+
+	path: string;
+	timeout: DelegatedUpstreamTimeout;
+	credential: string;
+	visitorIp?: string | null;
+
+	body?: ArrayBuffer;
+}
+
+export async function callDelegatedFile(
+	request: DelegatedFileRequest,
+): Promise<Response> {
+	const url = `${connectBaseUrl(false)}${request.path}`;
+	const headers = new Headers({
+		"X-HK-Operation-Session": request.credential,
+	});
+	if (request.body !== undefined) {
+		headers.set("Content-Type", "application/octet-stream");
+		headers.set("Content-Length", String(request.body.byteLength));
+	}
+	const { signOriginAuth, ORIGIN_AUTH_HEADER } = await import(
+		"@/lib/api/origin-auth.server"
+	);
+	const attestation = await signOriginAuth({
+		method: request.method,
+		url,
+		visitorIp: request.visitorIp ?? undefined,
+	});
+	if (attestation) headers.set(ORIGIN_AUTH_HEADER, attestation);
+	try {
+		return await fetch(url, {
+			method: request.method,
+			headers,
+			body: request.body,
+			cache: "no-store",
+			redirect: "manual",
+			signal: AbortSignal.timeout(TIMEOUT_MS[request.timeout]),
+		});
+	} catch (error) {
+		throw new DelegatedUpstreamUnavailableError(error);
+	}
+}
+
+export interface DelegatedRpcRequest {
+	procedure: string;
+	timeout: DelegatedUpstreamTimeout;
+	credential: string;
+	visitorIp?: string | null;
+	contentType: string;
+	protocolVersion: string | null;
+	acceptLanguage: string | null;
+	clientTimeoutMs?: number | null;
+	body: ArrayBuffer;
+}
+
+export function clampTimeoutMs(
+	ceilingMs: number,
+	clientTimeoutMs: number | null | undefined,
+): number {
+	if (
+		clientTimeoutMs === null ||
+		clientTimeoutMs === undefined ||
+		!Number.isFinite(clientTimeoutMs) ||
+		clientTimeoutMs <= 0
+	) {
+		return ceilingMs;
+	}
+	return Math.min(ceilingMs, Math.floor(clientTimeoutMs));
+}
+
+export async function assertDelegatedTarget(request: {
+	credential: string;
+	storeId: string;
+	visitorIp?: string | null;
+}): Promise<DelegatedUpstreamResult | null> {
+	const current = await callDelegatedUpstream({
+		method: "GET",
+		path: "/admin/delegated-operations/current",
+		timeout: "session",
+		credential: request.credential,
+		visitorIp: request.visitorIp,
+	});
+	if (!current.ok) return current;
+	if (targetStoreIdOf(current.data) !== request.storeId) {
+		return {
+			ok: false,
+			status: 403,
+			code: 9262,
+			data: null,
+			traceId: current.traceId,
+		};
+	}
+	return null;
+}
+
+export async function callDelegatedRpc(
+	request: DelegatedRpcRequest,
+): Promise<Response> {
+	const url = `${connectBaseUrl(false)}${request.procedure}`;
+	const headers = new Headers({
+		"X-HK-Operation-Session": request.credential,
+		"Content-Type": request.contentType,
+	});
+	if (request.protocolVersion !== null) {
+		headers.set("Connect-Protocol-Version", request.protocolVersion);
+	}
+	if (request.acceptLanguage !== null) {
+		headers.set("Accept-Language", request.acceptLanguage);
+	}
+	const timeoutMs = clampTimeoutMs(
+		TIMEOUT_MS[request.timeout],
+		request.clientTimeoutMs,
+	);
+	headers.set("Connect-Timeout-Ms", String(timeoutMs));
+	const { signOriginAuth, ORIGIN_AUTH_HEADER } = await import(
+		"@/lib/api/origin-auth.server"
+	);
+	const attestation = await signOriginAuth({
+		method: "POST",
+		url,
+		visitorIp: request.visitorIp ?? undefined,
+	});
+	if (attestation) headers.set(ORIGIN_AUTH_HEADER, attestation);
+	try {
+		return await fetch(url, {
+			method: "POST",
+			headers,
+			body: request.body,
+			cache: "no-store",
+			redirect: "manual",
+			signal: AbortSignal.timeout(timeoutMs),
+		});
+	} catch (error) {
+		throw new DelegatedUpstreamUnavailableError(error);
+	}
+}
+
 export function delegatedJson(
 	body: { code: number | string; data?: unknown; traceId?: string | null },
 	status: number,
@@ -162,4 +281,82 @@ export function delegatedJson(
 		},
 		{ status, headers: { "Cache-Control": "private, no-store" } },
 	);
+}
+
+export function targetStoreIdOf(data: unknown): string | null {
+	if (!isRecord(data) || !isRecord(data.target)) return null;
+	const storeId = data.target.storeId;
+	return typeof storeId === "string" && storeId !== "" ? storeId : null;
+}
+
+export async function callDelegatedConnect<
+	S extends DescService = typeof SocialAppService,
+>(request: {
+	service?: S;
+
+	call: (
+		client: Client<S>,
+		options: { headers: Headers; timeoutMs: number },
+	) => Promise<unknown>;
+	timeout: DelegatedUpstreamTimeout;
+	credential: string;
+
+	storeId?: string;
+	visitorIp?: string | null;
+}): Promise<DelegatedUpstreamResult> {
+	if (request.storeId !== undefined) {
+		const mismatch = await assertDelegatedTarget({
+			credential: request.credential,
+			storeId: request.storeId,
+			visitorIp: request.visitorIp,
+		});
+		if (mismatch) return mismatch;
+	}
+	const client = createClient(
+		(request.service ?? SocialAppService) as S,
+		publicTransport({
+			locale: "zh-TW",
+			visitorIp: request.visitorIp ?? undefined,
+		}),
+	);
+	const headers = new Headers({ "X-HK-Operation-Session": request.credential });
+	try {
+		const data = await request.call(client, {
+			headers,
+			timeoutMs: TIMEOUT_MS[request.timeout],
+		});
+		return { ok: true, status: 200, code: 0, data, traceId: null };
+	} catch (raw) {
+		const error = ConnectError.from(raw);
+		const failure = connectFailure(error);
+		if (failure === null) throw new DelegatedUpstreamUnavailableError(raw);
+		return { ok: false, data: null, traceId: null, ...failure };
+	}
+}
+
+function connectFailure(
+	error: ConnectError,
+): { status: number; code: number } | null {
+	switch (error.code) {
+		case Code.Unauthenticated:
+			return { status: 401, code: 9271 };
+		case Code.PermissionDenied:
+			return { status: 403, code: 9262 };
+		case Code.NotFound:
+			return { status: 404, code: 9275 };
+		case Code.InvalidArgument:
+			return { status: 400, code: 9260 };
+		case Code.Aborted:
+			return { status: 409, code: 9266 };
+		case Code.ResourceExhausted:
+			return { status: 429, code: 9273 };
+		case Code.FailedPrecondition:
+			return { status: 409, code: 9280 };
+		case Code.Unavailable:
+		case Code.DeadlineExceeded:
+		case Code.Canceled:
+			return null;
+		default:
+			return { status: 502, code: 9280 };
+	}
 }

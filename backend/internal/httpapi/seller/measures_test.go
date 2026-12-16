@@ -28,18 +28,17 @@ func measureFixture() model.Measure {
 	ground := model.RiskFraud
 	return model.Measure{
 		ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000002"), AccountID: 7, StoreID: 11, Kind: model.MeasureSuspension, Basis: model.BasisRisk,
-		RiskGround: &ground, ReviewBy: &end, Status: model.MeasureStatusEnforced, Version: 9, CurrentRevision: 2, CreatedByAdminID: 7771, CreatedAt: at, StartsAt: at,
+		RiskGround: &ground, ReviewBy: &end, Status: model.MeasureStatusEnforced, Version: 9, CurrentRevision: 2, Creator: model.MeasureActor{AdminID: int64Ptr(7771)}, CreatedAt: at, StartsAt: at,
 		StatementToSeller: "商品說明不實", EndsAt: &end, State: model.StateActive,
 		Findings: []model.Violation{{ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000003"), Category: policy.MisleadingInfo, Severity: model.SeverityMedium, CreatedByAdminID: 7772, CreatedAt: at}},
 		Requests: []model.MeasureRequest{{
 			ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000004"), Kind: model.RequestKindAppeal, State: model.RequestRejected, Reason: "我沒有",
-			SubmittedAt: at, DecisionReason: &decision, DecidedAt: &at, DecidedByAdminID: int64Ptr(7773),
+			SubmittedAt: at, DecisionReason: &decision, DecidedAt: &at, Decider: &model.MeasureActor{AdminID: int64Ptr(7773)},
 		}},
-		Revisions: []model.MeasureRevision{{Revision: 1, StatementToSeller: "舊的理由不可外流", AdminID: int64Ptr(7774), CreatedAt: at}},
+		Revisions: []model.MeasureRevision{{Revision: 1, StatementToSeller: "舊的理由不可外流", Author: model.MeasureActor{AdminID: int64Ptr(7774)}, CreatedAt: at}},
 	}
 }
 
-// 賣家只看到給賣家的理由、依據的認定與期間；內部註記、複審期限與管理員的識別不對外，etag 由賣家看得到的版本產生。
 func TestMeasureResponseOmitsInternalFields(t *testing.T) {
 	m := measureFixture()
 	out := toMeasure(uitext.ZhTW, m)
@@ -59,7 +58,6 @@ func TestMeasureResponseOmitsInternalFields(t *testing.T) {
 	}
 }
 
-// can_appeal 取自模組的共用判斷（與 SubmitAppeal 的前置檢查同一個規則），不由 state 與 appeal 在傳輸層推導。
 func TestMeasureCanAppealIsTheModulesSharedRule(t *testing.T) {
 	base := measureFixture()
 	base.Requests = nil
@@ -78,7 +76,6 @@ func TestMeasureCanAppealIsTheModulesSharedRule(t *testing.T) {
 	}
 }
 
-// 期間：警告沒有；停權帶開始與結束，沒有固定期間時不設結束。
 func TestMeasureResponseCarriesThePeriod(t *testing.T) {
 	m := measureFixture()
 	period := toMeasure(uitext.ZhTW, m).GetPeriod()
@@ -95,7 +92,17 @@ func TestMeasureResponseCarriesThePeriod(t *testing.T) {
 	}
 }
 
-// 措施與申覆以登入的帳號為範圍：模組收到的是呼叫者的帳號 ID（不是店家的）；page token 只對同一個帳號與同一組篩選有效。
+func TestSellerMeasureOutputsCascadeRoots(t *testing.T) {
+	root := uuid.MustParse("0192f1c0-0000-7000-8000-000000000099")
+	m := measureFixture()
+	m.RevokedCascadeFromMeasureID = &root
+	m.Findings[0].RevokedCascadeFromMeasureID = &root
+	out := toMeasure(uitext.ZhTW, m)
+	if out.GetRevokedCascadeFromMeasureId() != root.String() || out.GetFindings()[0].GetRevokedCascadeFromMeasureId() != root.String() {
+		t.Fatalf("cascade roots not mapped: %v", out)
+	}
+}
+
 func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	v := measureFixture()
 	m := &kycModule{measure: v, listOut: model.MeasurePage{Items: []model.Measure{v}, Next: &model.MeasureCursor{SortAt: v.CreatedAt, ID: v.ID}}}
@@ -131,14 +138,12 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	}
 }
 
-// 解除請求：請求照轉給模組（帳號是登入的呼叫者）、etag 必填；回應帶解除請求紀錄（新到舊，不帶佐證與裁定的管理員）、可否請求解除、冷卻的結束時間與
-// 下一次被駁回會開始的冷卻長度（都由模組推導，不在傳輸層算）。
 func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 	v := measureFixture()
 	read := v.CreatedAt.Add(time.Hour)
 	rejected := func(n int, at time.Time, kind model.RequestKind) model.MeasureRequest {
 		reason := "不足"
-		return model.MeasureRequest{ID: measureTestID(n), Kind: kind, State: model.RequestRejected, Reason: "r", SubmittedAt: at, DecisionReason: &reason, DecidedAt: &at, DecidedByAdminID: int64Ptr(7775)}
+		return model.MeasureRequest{ID: measureTestID(n), Kind: kind, State: model.RequestRejected, Reason: "r", SubmittedAt: at, DecisionReason: &reason, DecidedAt: &at, Decider: &model.MeasureActor{AdminID: int64Ptr(7775)}}
 	}
 	closeCause := model.CloseCauseEnded
 	v.ReadAt = read
@@ -242,12 +247,10 @@ func TestMeasureMethodsRejectMalformedIDsAndMissingPrincipals(t *testing.T) {
 
 func int64Ptr(v int64) *int64 { return &v }
 
-// 賣家看到的終止合作：事由、申覆期限與不能申覆的原因由伺服器給；期間的開始時間是 starts_at（預告終止在未來）。期限那一刻起 can_appeal 是 false、
-// 原因含 APPEAL_WINDOW_ENDED；來源措施 id 不輸出（那是另一個帳號的措施）。
 func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 	m := terminationFixture(model.GroundNotice, model.BasisContract)
 	source := uuid.NewV7()
-	m.SourceMeasureID = &source
+	m.DerivedFromMeasureID = &source
 	out := toMeasure(uitext.ZhTW, m)
 	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION || out.GetBasis() != pb.MeasureBasis_MEASURE_BASIS_CONTRACT || out.GetState() != pb.MeasureState_MEASURE_STATE_SCHEDULED ||
 		out.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_NOTICE || !out.GetCanAppeal() || len(out.GetAppealUnavailabilities()) != 0 {
@@ -290,12 +293,14 @@ func containsAdminID(text string) bool {
 	return false
 }
 
-// 內容下架的對象給賣家看（賣家據此知道申覆的是哪些內容），其他種類沒有。
 func TestMeasureResponseCarriesTheTakedownContents(t *testing.T) {
 	m := measureFixture()
 	post, comment := uuid.MustParse("0192f1c0-0000-7000-8000-0000000000a1"), uuid.MustParse("0192f1c0-0000-7000-8000-0000000000a2")
 	m.Kind = model.MeasureContentTakedown
-	m.Contents = []model.ContentRef{{Kind: model.ContentPost, ID: post}, {Kind: model.ContentComment, ID: comment}}
+	m.Contents = []model.MeasureContent{
+		{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: post}},
+		{ContentRef: model.ContentRef{Kind: model.ContentComment, ID: comment}},
+	}
 	got := toMeasure(uitext.ZhTW, m).GetContents()
 	if len(got) != 2 || got[0].GetKind() != pb.ContentKind_CONTENT_KIND_POST || got[0].GetId() != post.String() ||
 		got[1].GetKind() != pb.ContentKind_CONTENT_KIND_COMMENT || got[1].GetId() != comment.String() {

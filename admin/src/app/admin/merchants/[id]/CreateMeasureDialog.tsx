@@ -9,8 +9,8 @@ import { useRef, useState } from "react";
 import { Button, Dialog } from "@/components/UI";
 import { actionErrorText } from "@/lib/connect-action";
 import {
-	ASSESSABLE_CATEGORIES,
 	policyCategoryText,
+	STORE_ASSESSABLE_CATEGORIES,
 } from "@/lib/policy-category";
 import CitedFindingsField, {
 	type CitedFindingsAccount,
@@ -41,31 +41,22 @@ import {
 } from "./violation-measure";
 
 interface CreateMeasureDialogProps {
-	/** 要建立措施的店家（CreateMeasureRequest.store_id）；來源通報與可引用的認定都以它（及它的帳號）為範圍。 */
 	storeId: string;
-	/** 從案件建立時的案件 id（CreateMeasureRequest.source_case_id）：措施記為這個案件導出的措施，頂端說明。 */
+
 	sourceCaseId?: string;
-	/** 從主管機關來函建立時的來函（CreateMeasureRequest.source_authority_order_id）：措施記為這份來函導出的措施，頂端說明（M2）。 */
+
 	sourceAuthorityOrder?: { id: string; documentNo: string };
-	/**
-	 * 開啟時的初始值（發票申訴的停權建議帶種類、結束時間與理由；通報詳情帶預先勾選的來源通報）。只是起點：每一欄都可以改，
-	 * 必填的檢查照常，沒有預填的類別仍要選。
-	 */
+
 	initial?: CreateMeasureInitial;
-	/** 來源通報欄下面的說明（例如預先勾選的通報不只一頁、只勾了最早的 20 筆）。 */
+
 	sourceReportsNote?: string;
 	onClose: () => void;
-	/** 送出建立；reject 時對話框留在原地並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof CreateMeasureRequestSchema>,
 	) => Promise<void>;
 }
 
-/**
- * 建立措施的確認框（違規依據的警告與停權）。掛在商家詳情與發票申訴頁（之後也掛在通報詳情）。骨架沿用 CreateRiskMeasureDialog：
- * request_id（AIP-155）在對話框開啟時才產生，同一份內容重送沿用同一個（網路失敗後再按一次不會建立第二個措施），內容改過換新的，
- * 關閉再開啟是新的對話框。新認定（類別、嚴重度、來源通報）一定有；一併引用的既有認定選填。
- */
 export default function CreateMeasureDialog({
 	storeId,
 	sourceCaseId,
@@ -76,7 +67,6 @@ export default function CreateMeasureDialog({
 	onConfirm,
 }: CreateMeasureDialogProps) {
 	const requestIdRef = useRef<RequestIdSlot | null>(null);
-	// 可引用的認定屬於店家的帳號，帳號從店家詳情讀；讀取中或失敗時「依據的認定」欄顯示那個狀態（失敗可重試），不是整欄消失。
 	const store = useStoreDetail(storeId);
 	const accountId = store.data?.store?.accountId ?? "";
 	const account: CitedFindingsAccount =
@@ -252,7 +242,7 @@ export default function CreateMeasureDialog({
 				}}
 			>
 				<option value={PolicyCategory.UNSPECIFIED}>請選擇</option>
-				{ASSESSABLE_CATEGORIES.map((option) => (
+				{STORE_ASSESSABLE_CATEGORIES.map((option) => (
 					<option key={option} value={option}>
 						{policyCategoryText(option)}
 					</option>

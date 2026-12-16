@@ -21,21 +21,20 @@ test("the card exposes one full-card product link without nesting controls", asy
 
 	assert.equal(
 		source.match(/href=\{product\.href\}/g)?.length,
-		1,
-		"each card should have exactly one primary product anchor",
+		3,
+		"each card has one primary product anchor plus the sold-out restock and choose-variant entries that route to the same page",
 	);
+	assert.match(source, /<RestockNotifyButton[^>]*href=\{product\.href\}/);
 	assert.match(source, /data-market-product-primary-link=""/);
 	assert.match(source, /className="absolute inset-0 z-10/);
 	assert.match(source, /aria-label=\{`查看商品：\$\{product\.name\}`\}/);
 	assert.match(source, /className="absolute[^"]*z-20[^"]*"/);
-	// The seller anchor sits above the full-card link and points at the
-	// CANONICAL storefront segment — see tests/seller-link-canonical.test.ts.
+	assert.match(source, /href=\{sellerHref\}/);
 	assert.match(
 		source,
-		/href=\{sellerPath\(product\.sellerStoreCode, product\.sellerId\)\}/,
+		/const sellerHref = sellerPath\(product\.sellerStoreCode\);/,
 	);
 	assert.match(source, /className="relative z-20 flex min-w-0/);
-	assert.match(source, /market-product-card__qty relative z-20/);
 	assert.match(source, /market-product-card__cart-btn relative z-20/);
 });
 

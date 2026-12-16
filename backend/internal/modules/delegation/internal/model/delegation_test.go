@@ -10,26 +10,31 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func strp(s string) *string { return &s }
-
-func TestCapabilitiesAreTheClosedNine(t *testing.T) {
-	want := []Capability{
-		"storefront.read", "storefront.write", "products.read", "products.write", "products.publish",
-		"posts.read", "posts.write", "posts.publish", "orders.read",
+func TestCapabilitiesAreTheClosedEleven(t *testing.T) {
+	defaults := []Capability{
+		"STOREFRONT_READ", "STOREFRONT_WRITE", "PRODUCTS_READ", "PRODUCTS_WRITE", "PRODUCTS_PUBLISH",
+		"POSTS_READ", "POSTS_WRITE", "POSTS_PUBLISH", "ORDERS_READ", "MEDIA_UPLOAD",
 	}
-	if got := Capabilities(); !slices.Equal(got, want) {
+	all := slices.Insert(slices.Clone(defaults), 5, "PRODUCTS_DELETE")
+	if got := Capabilities(); !slices.Equal(got, all) {
 		t.Fatalf("Capabilities() = %v", got)
 	}
-	for _, c := range []Capability{"STOREFRONT.READ", "orders.write", "payments.read", ""} {
+	if got := DefaultCapabilities(); !slices.Equal(got, defaults) {
+		t.Fatalf("DefaultCapabilities() = %v", got)
+	}
+	if !CapabilityProductsDelete.Valid() {
+		t.Error("products.delete 應是可授權的能力")
+	}
+	for _, c := range []Capability{"STOREFRONT.READ", "ORDERS_WRITE", "payments.read", ""} {
 		if c.Valid() {
-			t.Errorf("%q 不在封閉的九個值內", c)
+			t.Errorf("%q 不在封閉的十一個值內", c)
 		}
 	}
 }
 
 func TestAuditActionRules(t *testing.T) {
-	if n := len(AuditActions()); n != 19 {
-		t.Fatalf("登錄的動作 %d 個，預期 19", n)
+	if n := len(AuditActions()); n != 24 {
+		t.Fatalf("登錄的動作 %d 個，預期 24", n)
 	}
 	cases := []struct {
 		action AuditAction
@@ -38,9 +43,12 @@ func TestAuditActionRules(t *testing.T) {
 	}{
 		{AuditProductUpdate, RiskMedium, "編輯商品"},
 		{AuditProductPublish, RiskHigh, "上架商品"},
+		{AuditProductDelete, RiskHigh, "刪除商品"},
+		{AuditProductStockAdjust, RiskMedium, "調整庫存"},
+		{AuditProductStockSet, RiskMedium, "設定庫存"},
+		{AuditProductDraft, RiskHigh, "商品轉為草稿"},
 		{AuditOrderPIIReveal, RiskHigh, "查看訂單完整收件資訊"},
-		{AuditOrderRead, RiskLow, "查看訂單（被拒絕）"},
-		// 沒有登錄的動作：風險 fail closed 成 high，標籤回傳原值。
+		{AuditOrderRead, RiskLow, "查看訂單"},
 		{"ORDER_REFUND_APPROVE", RiskHigh, "ORDER_REFUND_APPROVE"},
 	}
 	for _, c := range cases {
@@ -55,15 +63,6 @@ func TestAuditActionRules(t *testing.T) {
 	}
 }
 
-func TestNotifySellerIsImpossibleForReadsRevealsAndCorrections(t *testing.T) {
-	never := []AuditAction{AuditStorefrontRead, AuditProductRead, AuditPostRead, AuditOrderRead, AuditOrderPIIReveal, AuditCorrection}
-	for _, a := range AuditActions() {
-		if want := !slices.Contains(never, a); a.MayNotifySeller() != want {
-			t.Errorf("%s.MayNotifySeller() = %v，預期 %v", a, a.MayNotifySeller(), want)
-		}
-	}
-}
-
 func TestReasons(t *testing.T) {
 	opts := DelegationReasonOptions()
 	if len(opts) != 3 || opts[0].Code != ReasonSellerRequest || opts[0].Label != "賣家請求（管理員記錄）" {
@@ -74,7 +73,6 @@ func TestReasons(t *testing.T) {
 			t.Errorf("%+v", o)
 		}
 	}
-	// 不認得的理由沒有標籤（不會被當成標籤存起來），而且要案件編號（fail closed）。
 	if r := DelegationReason("seller_request"); r.Label() != "" || !r.CaseReferenceRequired() {
 		t.Fatal("不認得的理由")
 	}
@@ -84,8 +82,8 @@ func TestReasons(t *testing.T) {
 }
 
 func TestValidateCaseReference(t *testing.T) {
-	ok := []*string{nil, strp("HK-1"), strp("案件 2026-0927"), strp(strings.Repeat("1", 200))}
-	bad := []*string{strp(""), strp("HK1"), strp("沒有數字的編號"), strp(strings.Repeat("1", 201)), strp("HK-1\nX")}
+	ok := []string{"HK-1", "案件 2026-0927", strings.Repeat("1", 200)}
+	bad := []string{"", " HK-1", "HK-1 ", "HK1", "沒有數字的編號", strings.Repeat("1", 201), "HK-1\nX"}
 	for _, r := range ok {
 		if err := ValidateCaseReference(r); err != nil {
 			t.Errorf("%v：%v", r, err)
@@ -93,7 +91,7 @@ func TestValidateCaseReference(t *testing.T) {
 	}
 	for _, r := range bad {
 		if d, ok := DelegationDenialOf(ValidateCaseReference(r)); !ok || d.Denial != DenialInvalidCommand {
-			t.Errorf("%q 應該是 9260", *r)
+			t.Errorf("%v 應該是 9260", r)
 		}
 	}
 }
@@ -145,5 +143,14 @@ func TestEveryDenialIsClassified(t *testing.T) {
 		if got, ok := DelegationDenialOf(err); !ok || got.Denial != d || got.Message() != "x" {
 			t.Errorf("DelegationDenialOf(%d) = %+v", d, got)
 		}
+	}
+}
+
+func TestMediaUploadAuditIsDenialOnly(t *testing.T) {
+	if !AuditMediaUpload.Known() || !AuditMediaUpload.DenialOnly() || AuditMediaUpload.IsRead() || AuditMediaUpload.RiskLevel() != RiskLow {
+		t.Fatalf("MEDIA_UPLOAD 規則不符：known=%v denial=%v isRead=%v risk=%v", AuditMediaUpload.Known(), AuditMediaUpload.DenialOnly(), AuditMediaUpload.IsRead(), AuditMediaUpload.RiskLevel())
+	}
+	if !ResourceMedia.Valid() || !CapabilityMediaUpload.Valid() {
+		t.Fatal("MEDIA 資源與 media.upload 能力必須在封閉集合內")
 	}
 }

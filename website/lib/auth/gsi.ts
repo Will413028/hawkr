@@ -1,9 +1,3 @@
-/**
- * Google Identity Services loader. Loads the GSI client script once and
- * resolves the idToken (the `credential` in the callback) for a given button
- * container. No popup chain — GSI renders a declarative button.
- */
-
 export const GSI_SRC = "https://accounts.google.com/gsi/client";
 export const GSI_LOAD_TIMEOUT_MS = 8_000;
 export const GSI_RETRY_BACKOFF_MS = [750] as const;
@@ -73,7 +67,7 @@ export interface GsiLoadOptions {
 }
 
 interface GsiCredentialResponse {
-	credential: string; // the Google ID token (JWT)
+	credential: string;
 }
 
 interface GoogleAccountsId {
@@ -208,9 +202,6 @@ export function loadGsi(options: GsiLoadOptions = {}): Promise<GsiLoadResult> {
 	}
 	if (loadState === "loading" && loadPromise) return loadPromise;
 
-	// A previously successful script lost its API (for example after an SDK
-	// bootstrap that fired load before exposing `google.accounts.id`). Never
-	// keep returning that fulfilled promise: discard the stale node and rebuild.
 	if (loadState === "ready") {
 		loadState = "idle";
 		loadPromise = null;
@@ -224,9 +215,6 @@ export function loadGsi(options: GsiLoadOptions = {}): Promise<GsiLoadResult> {
 	loadPromise = (async () => {
 		let firstFailureStage: GsiFailureStage | undefined;
 		for (let attempt = 1; attempt <= retryBackoffMs.length + 1; attempt += 1) {
-			// A timed-out/removed script can still finish evaluating, or another
-			// caller may have supplied GSI during the backoff. Reuse that API
-			// instead of appending a duplicate script or reporting a false failure.
 			if (firstFailureStage && hasGsiApi()) {
 				loadState = "ready";
 				return {
@@ -283,10 +271,7 @@ export function loadGsi(options: GsiLoadOptions = {}): Promise<GsiLoadResult> {
 
 export interface GsiRenderOptions {
 	signal?: AbortSignal;
-	/**
-	 * 寫進 ID token 的 `nonce`（OIDC Core §3.2.2.1）：呼叫端要把 token 綁在某個 session 上時，由伺服器
-	 * 給、原樣交給 GSI，伺服器驗 token 時比對。沒有給就不帶。
-	 */
+
 	nonce?: string;
 }
 
@@ -297,7 +282,6 @@ function throwIfAborted(signal?: AbortSignal): void {
 	throw error;
 }
 
-/** Initialise GSI with a credential (idToken) callback and render its button into `el`. */
 export async function renderGoogleButton(
 	el: HTMLElement,
 	clientId: string,
@@ -332,13 +316,6 @@ export async function renderGoogleButton(
 			cause: error,
 		});
 	}
-	// `width` is the only GSI knob that controls the click target's pixel
-	// width. The visible button on top is fluid (100% of container), so we
-	// pin the iframe width to the parent's measured width — falling back to
-	// 400 (GSI's max) when measurement is unavailable. shape/theme are
-	// invisible (the iframe sits at opacity:0 under our custom button), but
-	// "large" keeps the click target ~40px so it covers the 52px CTA's
-	// vertical centre comfortably.
 	const measured = Math.min(400, Math.round(el.getBoundingClientRect().width));
 	throwIfAborted(options.signal);
 	try {
@@ -358,7 +335,6 @@ export async function renderGoogleButton(
 	return loadResult;
 }
 
-/** Test-only reset for the module-level promise, timer, and owned script. */
 export function __resetGsiForTest(): void {
 	if (activeTimeout) {
 		clearTimeout(activeTimeout);

@@ -1,9 +1,10 @@
+import zhTW from "../../messages/zh-TW.json";
 export interface FaqItem {
 	q: string;
 	a: string;
-	/** Optional highlighted reminder / limitation shown under the answer. */
+
 	note?: string;
-	/** Optional ordered, detailed operation steps shown under the answer. */
+
 	steps?: string[];
 	open?: boolean;
 }
@@ -12,13 +13,12 @@ export interface FaqCategory {
 	id: string;
 	name: string;
 	icon: string;
-	/** Which audience this category belongs to (drives the 買家/賣家 switch). */
+
 	audience: "buyer" | "seller";
 	items: FaqItem[];
 }
 
 export const faqCategories: FaqCategory[] = [
-	// ───────────────────────── 買家 BUYER ─────────────────────────
 	{
 		id: "buyer-account",
 		name: "帳號與登入",
@@ -94,10 +94,6 @@ export const faqCategories: FaqCategory[] = [
 				a: "目前支援信用卡線上付款與超商付款等方式，實際可用方式以結帳頁顯示為準。",
 			},
 			{
-				q: "商品與運費發票由誰開立？",
-				a: "消費者端的商品及運費，由賣家作為發票銷售人，依實際交易內容及金額開立全額發票給買家；發票所載銷售人名稱及統一編號應為賣家資料。統一另依其與賣家間的合作契約及結算資料開立相應發票給賣家。取消、退款或折讓時，消費者端發票由賣家辦理；如依上游契約及結算關係影響統一原開立的發票，則由統一另行辦理。",
-			},
-			{
 				q: "如何使用優惠券？",
 				a: "結帳時於「優惠券」欄位選擇已領取且符合條件的優惠券即可折抵。",
 				steps: [
@@ -131,15 +127,6 @@ export const faqCategories: FaqCategory[] = [
 			{
 				q: "有哪些配送方式？",
 				a: "依賣家設定提供黑貓宅配到府或7-11超商取貨。",
-			},
-			{
-				q: "如何查詢物流進度？",
-				a: "進入「我的訂單」開啟訂單詳情，即可查看最新配送狀態與物流單號。",
-				steps: [
-					"進入「我的訂單」。",
-					"點選要查詢的訂單。",
-					"在訂單詳情查看物流狀態與單號。",
-				],
 			},
 			{
 				q: "超商取貨要注意什麼？",
@@ -239,7 +226,6 @@ export const faqCategories: FaqCategory[] = [
 			},
 		],
 	},
-	// ───────────────────────── 賣家 SELLER ─────────────────────────
 	{
 		id: "store",
 		name: "店舖管理",
@@ -352,21 +338,7 @@ export const faqCategories: FaqCategory[] = [
 				q: "如何處理退貨申請？",
 				a: "在「訂單管理」>「退貨申請」中查看顧客的退貨請求，審核後可選擇同意或拒絕。",
 			},
-			{
-				q: "如何為訂單安排出貨？",
-				a: "進入「訂單管理」開啟待出貨訂單，依配送方式點「預約出貨」（黑貓）或「預約取號」（7-11），完成後即可列印託運單並等待取件。",
-				steps: [
-					"進入「訂單管理」開啟待出貨訂單。",
-					"黑貓：點「預約出貨」並選擇出貨日。",
-					"7-11：點「預約取號」。",
-					"下載並列印託運單PDF。",
-					"等待物流取件或交貨。",
-				],
-			},
-			{
-				q: "託運單可以重複列印嗎？有期限嗎？",
-				a: "可在訂單詳情點「下載寄件單PDF」重複列印；託運單自建立起4天內有效，逾期請重新取號。",
-			},
+
 			{
 				q: "可以取消訂單嗎？",
 				a: "僅「待出貨」狀態的訂單可由賣家取消。於訂單詳情點「取消訂單」並填寫原因，系統會自動退款給買家。",
@@ -401,7 +373,7 @@ export const faqCategories: FaqCategory[] = [
 			},
 			{
 				q: "為什麼還不能收款？",
-				a: "需先完成商家認證，系統會自動代為向PayUni建立收款帳戶；待PayUni審核通過後即可正式收款。",
+				a: "需先完成商家認證；平台審核通過後，系統會建立收款帳戶，再到金流商完成收款設定即可正式收款。",
 			},
 			{
 				q: "在哪裡查看交易明細？",
@@ -424,12 +396,12 @@ export const faqCategories: FaqCategory[] = [
 				a: "在「顧客管理」>「訂閱者」中可查看關注您店舖的用戶列表。",
 			},
 			{
-				q: "如何將客戶設為VIP或黑名單？",
-				a: "進入「客戶管理」點選客戶開啟詳情，使用上方分類按鈕即可設定為一般、VIP或黑名單。",
+				q: zhTW.content.faqVipQuestion,
+				a: zhTW.content.faqVipAnswer,
 				steps: [
 					"進入「客戶管理」。",
 					"點選客戶開啟詳情。",
-					"使用上方分類按鈕選擇一般／VIP／黑名單。",
+					zhTW.content.faqVipStepPick,
 				],
 			},
 			{
@@ -512,10 +484,6 @@ export const faqCategories: FaqCategory[] = [
 				a: "進入「設定」>「通知設定」，可自訂訂單通知、聊天通知、行銷活動等通知開關。",
 			},
 			{
-				q: "哪些通知無法關閉？",
-				a: "為確保不漏接出貨狀況，「配送異常通知」為賣家強制開啟、無法關閉；其餘類別皆可自由開關。",
-			},
-			{
 				q: "買家與賣家的通知設定相同嗎？",
 				a: "不同。通知設定會依目前身分（買家／賣家）分別套用，互不影響。",
 			},
@@ -551,12 +519,6 @@ export const faqCategories: FaqCategory[] = [
 	},
 ];
 
-/**
- * Top-level nav items.
- * `panel` (optional) drives the Mastercard-style mega menu: a full-width
- * panel that slides down from the navbar on hover/focus, with grouped
- * columns of links + an optional rich feature card on the right.
- */
 export interface NavMegaLink {
 	label: string;
 	href: string;
@@ -567,12 +529,7 @@ export interface NavMegaLink {
 export interface NavMegaColumn {
 	title: string;
 	links: NavMegaLink[];
-	/**
-	 * When set, MegaMenu ignores the static `links` and renders the
-	 * matching dynamic list passed in via its `dynamicLinks` prop.
-	 * Lets the column's heading + position stay static while the
-	 * items come from the backend (categories tree, trending tags).
-	 */
+
 	source?: "categories" | "hashtags";
 }
 
@@ -591,19 +548,9 @@ export interface NavItem {
 	panel?: {
 		columns: NavMegaColumn[];
 		feature?: NavMegaFeature;
-		/**
-		 * When true, the megamenu renders a <BannerCarousel> in the right
-		 * slot (in place of `feature`). Heading defaults to "最新消息".
-		 * Banners come from ContentPublicService.ListLiveBanners — see `lib/banners/repo.ts`.
-		 */
+
 		banners?: boolean;
-		/**
-		 * When true, the right slot renders the week's most-viewed post
-		 * (eyebrow + image + content snippet + view count). Fed by
-		 * `MegaMenuDynamicLinks.topPost` — SSR-prefetched in layout via
-		 * `fetchTopWeeklyPost`. Mutually exclusive with `banners` /
-		 * `feature`.
-		 */
+
 		weeklyPost?: boolean;
 	};
 }
@@ -613,11 +560,6 @@ export const navItems: NavItem[] = [
 		label: "Hawkr 動態",
 		href: "/feed",
 		panel: {
-			// 熱門 hashtag column is the only entry here — its links get
-			// injected client-side by Navbar's `withTrendingHashtags` from
-			// /public/tags/trending. The right slot renders the week's
-			// most-viewed post (see `weeklyPost` below) so nothing on this
-			// panel is hardcoded — all content is backed by real data.
 			columns: [
 				{
 					title: "熱門 hashtag",
@@ -631,19 +573,10 @@ export const navItems: NavItem[] = [
 		label: "Hawkr 市集",
 		href: "/market/products",
 		panel: {
-			// Both columns render dynamic data prefetched by the root layout
-			// — categories from /public/categories/tree (first level),
-			// hashtags from /public/tags/trending (sorted by post count
-			// desc). Static `links` stay empty; MegaMenu fills them from
-			// its `dynamicLinks` prop at render time. Empty source data =
-			// column skipped entirely (no hardcoded fallback).
 			columns: [
 				{ title: "商品分類", links: [], source: "categories" },
 				{ title: "熱門 hashtag", links: [], source: "hashtags" },
 			],
-			// Right slot renders a <BannerCarousel size="compact"> with
-			// heading "最新消息" — replaces both the old 產地專區 column
-			// and the 主題活動 feature card in one go.
 			banners: true,
 		},
 	},

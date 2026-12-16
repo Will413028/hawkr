@@ -97,12 +97,6 @@ const smoothstep = (edge0: number, edge1: number, value: number) => {
 	return x * x * (3 - 2 * x);
 };
 
-/**
- * 舞台是釘在 navbar 下方的（`.srw-sticky` 的 `top`），而且比視窗矮一個
- * navbar 淨空，所以進度不能再用「世界高度 − 視窗高度」硬算。這裡直接量：
- * `start` 是舞台開始被釘住的捲動位置，`span` 是它被釘住期間能走的距離。
- * 兩者都從實際幾何推出來，之後調 CSS 偏移也不會讓影片 scrub 失準。
- */
 const readPinMetrics = (world: HTMLElement, sticky: HTMLElement) => {
 	const rect = world.getBoundingClientRect();
 	const pinTop = Number.parseFloat(window.getComputedStyle(sticky).top) || 0;
@@ -170,9 +164,7 @@ export default function SellerRecruitmentScrollWorld({
 		try {
 			if (sessionStorage.getItem("seller-scroll-world-hint-seen")) return;
 			sessionStorage.setItem("seller-scroll-world-hint-seen", "1");
-		} catch {
-			// If session storage is unavailable, show once for this page mount.
-		}
+		} catch {}
 
 		setShowScrollHint(true);
 	}, []);
@@ -242,9 +234,6 @@ export default function SellerRecruitmentScrollWorld({
 				const copy = copyRefs.current[index];
 				if (copy) {
 					copy.style.opacity = copyOpacity.toFixed(4);
-					// 這段位移是給浮在畫面上的文案卡用的。收尾那一幕是滿版卡面，
-					// 位移只會讓舞台底色從它上下緣露出一條約 8px 的異色（深色模式
-					// 更明顯），所以滿版的那一幕只淡入、不位移。
 					if (sceneData.kind !== "end") {
 						copy.style.transform = `translate3d(0, ${(0.5 - local) * 20}px, 0)`;
 					}

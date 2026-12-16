@@ -12,7 +12,6 @@ function reasonLabel(reason: string): string {
 }
 
 function formatDate(raw: string): string {
-	// 解不出來就把原字串照登（沿用原行為）。
 	return formatTaipeiDate(raw) || raw;
 }
 
@@ -22,14 +21,13 @@ function formatDateTime(raw: string): string {
 
 interface Props {
 	aftersale: AfterSaleCase;
-	/** Wraps the whole card in a link (buyer list). */
+
 	href?: string;
-	/** Footer actions (seller mobile cards put CTAs here). */
+
 	footer?: React.ReactNode;
 	className?: string;
 }
 
-/** Shared after-sale case card — buyer history list + seller mobile cards. */
 export function AfterSaleCaseCard({
 	aftersale,
 	href,

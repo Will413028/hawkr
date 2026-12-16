@@ -11,6 +11,7 @@ import {
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import { ReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
+import { SELLER_CREATE_REPORT_REQUEST_CATEGORY } from "@hawkr/ui-text/accepted";
 import {
 	CASE_STATE_FILTERS,
 	caseColumnText,
@@ -29,14 +30,9 @@ import {
 } from "../src/app/admin/violation-reports/report-list";
 import {
 	ALL_CATEGORIES,
-	ASSESSABLE_CATEGORIES,
-	REPORTER_CATEGORIES,
+	STORE_ASSESSABLE_CATEGORIES,
 } from "../src/lib/policy-category";
 import { report, T0, ts } from "./fixtures/report-fixtures";
-
-/**
- * 商家通報清單的純邏輯：三個分頁各自送給伺服器的請求與篩選、類別選項、空狀態文字、欄位文字。
- */
 
 const [AWAITING, CASES, ALL] = REPORT_LIST_TABS;
 
@@ -49,8 +45,8 @@ test("三個分頁：待分案｜案件｜所有通報，各自的來源與類�
 			["all-reports", "所有通報", "reports"],
 		],
 	);
-	assert.equal(AWAITING.categories, REPORTER_CATEGORIES);
-	assert.equal(CASES.categories, ASSESSABLE_CATEGORIES);
+	assert.equal(AWAITING.categories, SELLER_CREATE_REPORT_REQUEST_CATEGORY);
+	assert.equal(CASES.categories, STORE_ASSESSABLE_CATEGORIES);
 	assert.equal(ALL.categories, ALL_CATEGORIES);
 	assert.equal(AWAITING.categories.length, 12);
 	assert.equal(CASES.categories.length, 12);
@@ -65,7 +61,6 @@ test("待分案分頁：ListReports 只列 AWAITING_TRIAGE；沒有篩選時不�
 		pageToken: "",
 		pageSize: 20,
 	});
-	// 請求要是契約接得住的形狀。
 	assert.doesNotThrow(() => create(ListReportsRequestSchema, req));
 });
 
@@ -177,7 +172,7 @@ test("案件欄：「案件 {id}」，沒有案件是「-」", () => {
 });
 
 test("通報的狀態徽章：待分案 warning、處理中 info、已採取措施 success、其他結果 gray；文字是名稱", () => {
-	const badge = (state: ReportState, outcome = ReportOutcome.UNSPECIFIED) =>
+	const badge = (state: ReportState, outcome?: ReportOutcome) =>
 		reportStatusBadge({ state, outcome });
 	assert.deepEqual(badge(ReportState.AWAITING_TRIAGE), {
 		label: "待分案",
@@ -233,7 +228,6 @@ test("分案期限：伺服器沒有輸出就是「-」；有期限時從伺服�
 		return { text, tone };
 	};
 	assert.deepEqual(shown(report({}), now(0)), { text: "-", tone: "" });
-	// 開始時間用 triageDeadline.startTime，不是通報的 createTime（createTime 在這裡故意設得很早）。
 	const r = report({
 		createTime: ts(now(-100 * HOUR)),
 		triageDeadline: { startTime: ts(now(0)), dueTime: due },

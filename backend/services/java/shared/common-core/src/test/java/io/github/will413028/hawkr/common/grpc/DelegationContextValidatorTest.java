@@ -8,12 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/**
- * 56 §6.2.4 的等價性 fixture E1–E13。Go 側 {@code pkg/delegation} 跑同一組；
- * 兩份有任一步不同就會出現分裂授權，而各自的測試都會通過。
- */
 class DelegationContextValidatorTest {
-
     private static final long STORE_ID = 2685914682L;
 
     private static DelegationContext.Builder full() {

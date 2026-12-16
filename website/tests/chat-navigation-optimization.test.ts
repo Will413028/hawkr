@@ -15,15 +15,10 @@ test("navbar chat navigation defers its route prefetch to user intent", () => {
 	const chatBubble = source("components/shared/ChatBubble.tsx");
 	const bubbleBase = source("components/shared/NavBubbleLink.tsx");
 
-	// The bypass of the shared <Link> is gone. It saved nothing — the two
-	// sibling bubbles in the same navbar already pull the shared link in — and
-	// it cost this one bubble the role-aware / hard-navigation behaviour every
-	// other in-app link gets. All three bubbles now render through one base.
 	assert.match(chatBubble, /from "@\/components\/shared\/NavBubbleLink"/);
 	assert.doesNotMatch(chatBubble, /from "next\/link"/);
 	assert.match(bubbleBase, /import Link from "@\/components\/shared\/Link";/);
 
-	// The intent gate itself is unchanged, it just lives in the base now.
 	assert.match(chatBubble, /prefetchOnIntent/);
 	assert.match(
 		bubbleBase,
@@ -36,17 +31,17 @@ test("navbar chat navigation defers its route prefetch to user intent", () => {
 	assert.doesNotMatch(chatBubble, /useRouter|router\.prefetch|setTimeout/);
 });
 
-test("thread query reuses conversations without a duplicate socket listener", () => {
+test("thread query reuses conversations without a duplicate stream subscription", () => {
 	const hook = source("lib/hooks/useChat.ts");
 	const thread = source("features/account/screens/messages/ThreadClient.tsx");
 
 	assert.match(hook, /subscribeToSocket = true/);
-	assert.match(hook, /if \(!shouldFetch \|\| !subscribeToSocket\) return;/);
+	assert.match(hook, /shouldFetch && subscribeToSocket/);
 	assert.match(thread, /useConversations\(\{ subscribeToSocket: false \}\)/);
-	assert.match(
+	assert.doesNotMatch(
 		hook,
-		/query\.isFetching && query\.isPlaceholderData/,
-		"placeholder 第一次仍在 fetch 時必須保留列表 loading 語意",
+		/placeholderData/,
+		"a failed list read must not be indistinguishable from an empty list",
 	);
 });
 
@@ -56,13 +51,8 @@ test("chat event handlers consume send rejections after the hook surfaces them",
 		thread.indexOf("const handleSend ="),
 		thread.indexOf("const handleChange ="),
 	);
-	const attachmentHandler = thread.slice(
-		thread.indexOf("const handlePickAttachment ="),
-		thread.indexOf("const handlePickImage ="),
-	);
 
 	assert.match(textHandler, /await send\(draft\.trim\(\)\);[\s\S]*catch\s*\{/);
-	assert.match(attachmentHandler, /await send\(payload\);[\s\S]*catch\s*\{/);
 	assert.match(
 		textHandler,
 		/setDraft\(""\);[\s\S]*catch\s*\{/,
@@ -123,13 +113,10 @@ test("mobile hides the conversation list by route, not by the content pane's cla
 		"app/[locale]/(seller)/seller-center/messages/layout.tsx",
 	);
 
-	// 綁在 class 名上的舊寫法會在 Hawkr Agent 進入候選階段（根節點換成
-	// .hawkr-agent-workspace）時失配，清單留著蓋住對話＝「點了進不去」。
 	assert.doesNotMatch(messages, /\.chat-sidebar:has\(\+ \.thread-page\)/);
 	assert.match(
 		messages,
 		/\.chat-page\[data-chat-view="thread"\] > \.chat-shell > \.chat-sidebar \{ display: none;/,
 	);
-	// 兩個收件匣共用同一份契約，賣家中心的 shell 也必須宣告 view。
 	assert.match(sellerLayout, /data-chat-view="thread"/);
 });

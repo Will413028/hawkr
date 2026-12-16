@@ -23,11 +23,10 @@ interface DecideMeasureRequestDialogProps {
 	kind: DecideKind;
 	measure: Measure;
 	onClose: () => void;
-	/** 送出裁定；reject 時對話框留在原地、保留輸入並就地顯示原因（版本衝突時呼叫端已重讀措施）。 */
+
 	onConfirm: (form: DecideForm) => Promise<void>;
 }
 
-/** 裁定申覆或解除請求：結果（接受／駁回）、理由（必填，賣家看得到）。 */
 export default function DecideMeasureRequestDialog({
 	kind,
 	measure,
@@ -67,7 +66,6 @@ export default function DecideMeasureRequestDialog({
 
 	const showRevokeFindings =
 		kind === "appeal" && accept === true && measure.canRevokeFindings;
-	// 理由太長時按鈕停用，原因就地顯示（不是無聲地停用）；空的理由由必填標記與停用的按鈕表達。
 	const reasonError = reason.trim() === "" ? undefined : validateDecision(form);
 	const shownError = error ?? reasonError ?? null;
 

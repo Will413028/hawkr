@@ -20,14 +20,14 @@
 - 同一個 (provider, subject) 並發的第一次登入只建一個帳號：`account_identities` 的主鍵 `(provider, subject)` 加同一個 transaction。沒有 email（LINE 使用者可以拒給）也照樣建帳。登入遇到已刪除帳號留下的墓碑身分時被拒絕，不再建帳號。
 - 建帳不授予任何業務角色。建帳的 transaction 內發布 `AccountCreated`，buyer 模組訂閱並在同一個 transaction 內建立買家（ADR `docs/adr/2026-09-30-account-created-provisions-buyer.md`）。
 - `accounts.email` 是 provider 回報的已驗證 email，每次登入更新，作通知的寄件地址，也給後台顯示與搜尋；不是識別、不唯一，沒有已驗證 email 時保持原值。
+- `accounts.preferred_locale`（`TEXT NOT NULL DEFAULT 'zh-TW'`，CHECK 在支援清單 zh-TW、en 內；多語系 ADR D1）是帳號最後一次生效的 UI 語系，伺服器非同步產生的文字（推播、email）依它組字。模組 `PreferredLocale` 讀；`SetPreferredLocale` 只在與目前的值不同時寫（已刪除或不存在的帳號不動），由 notification 的 `RegisterDeviceToken` 在同一個 transaction 呼叫；App 登入（`LoginInput.Locale`，空字串不動）也更新。守門：`TestPreferredLocaleDefaultsAndUpdatesOnlyWhenItDiffers`、`TestPreferredLocaleRejectsUnsupportedAndMissingAccounts`、`TestPreferredLocaleIsNotUpdatedOnATombstone`、`TestLoginRecordsTheRequestLocale`、`TestCodeValueChecksMatchTheGoTypes`。
+- `accounts.self_entered_email` 是帳號自己填的聯絡信箱（D23 2026-11-03 修訂；賣家送審要有聯絡信箱）：未驗證，不是寄件地址（通知只寄已驗證的 `email`，通知 ADR 決策 8），不寫進 `account_identities`，不是自動連結的依據。`SetContactEmail`（模組 `SetSelfEnteredEmail`）只在帳號沒有可用的已驗證 email 時可設，有的話 `FAILED_PRECONDITION`；已驗證的 `email` 沒有格式 CHECK，不通過 `emailaddr.Normalize` 的視為沒有（讀取、設定、送審、核准都是這一條規則，回正規化後的值）；格式同 `emailaddr.Normalize`（去空白、小寫、至多 254 字）。`GetContactEmail`（模組 `ContactEmail`）回聯絡信箱與來源：可用的已驗證 `email` 優先，沒有才用自填的，都沒有時不帶；兩者停權的帳號都能讀，設定是寫入（停權時 `ACCOUNT_SUSPENDED`）。刪帳清為 NULL（`accounts_deleted_check`）。守門：`TestContactEmailPrefersTheVerifiedEmail`、`TestSetSelfEnteredEmail`、`TestDeletionClearsTheSelfEnteredEmail`、`TestSelfEnteredEmailIsNotAnAutoLinkAnchor`、`TestInvalidVerifiedEmailIsTreatedAsAbsent`、單元 `TestContactEmailRule`。
 
 ## 3. 帳號角色
 
 - 角色只有 `SELLER`，帳號另外申請，由 seller 授予與移除；移除角色不刪帳號。買家不是角色：帳號活著就是買家。
 - 不是角色的值（例如 `BUYER`）授予或移除都回 InvalidInput；DB CHECK `account_roles_role_check` 只允許 `SELLER`。
-- `account_roles.source_id` 是移除 SELLER 時的柵欄：移除帶來源，目前的授予屬於較新的來源就不移除。
-  - 授予帶來源（該次開店的 `store_id`）；帳號已有同角色時 `source_id` 改指到這次授予帶的值，值相同則沒有變化（回傳 0 列）。授予不帶來源也會把既有的來源改成 NULL，呼叫方永遠帶當下的來源。
-  - 移除的條件是目前的授予沒有來源、或來源等於呼叫帶的來源，比對在同一句 `DELETE` 內。被柵欄擋下時（有角色但沒有移除）呼叫端視為成功，帳號保留。
+- `account_roles` 只記 `(account_id, role, granted_at)`，沒有來源欄位：授予與移除都由 seller 在開店與關店的同一個 transaction 內呼叫，不會亂序。授予已有的角色不變；移除沒有的角色成功、不做任何事。
 - 授予、移除角色與刪帳號都先鎖住帳號列。
 
 ## 4. 停權、刪除與生命週期
@@ -66,14 +66,14 @@
 - Connect 沒有視角（ADR `docs/adr/2026-10-07-connect-without-perspective.md`）；「正在看哪個工作區」是 client 的 UI 狀態，本模組不認識視角。
 - `X-Active-Role` 只有舊 REST 送：`internal/legacy/gatewayproxy` 讀它，以 `internal/legacy/accounttype.OfLoginRole` 推導 `X-Login-Role` 給舊 gateway。
 - 舊契約的 `account_type` bitmask（買家 1、賣家 2、管理員 4）只在 `internal/legacy/accounttype` 合成：存活的帳號一定有買家位元，有 `SELLER` 時加賣家位元；`X-Account-Type`、`X-Login-Role` 與 legacy `AccountService` 回傳的 `account_type` 都來自它。單體內只有角色。
-- legacy `AccountService.RemoveRole`（`internal/legacy/accountservice`，給還沒搬的服務）只移除 `SELLER`：`ROLE_BUYER` 與未指定的角色回 InvalidInput；`source_id` 為 0 表示沒有帶來源；移除不刪帳號，`account_fully_deleted` 恆為 false。
+- legacy `AccountService.RemoveRole` 與 `BindSeller`（`internal/legacy/accountservice`）回 Unimplemented，`BindBuyer` 亦同：只有 seller 模組隨店家開關授予與移除 `SELLER`，舊契約的呼叫不能繞過店家改角色。
 
 ## 7. 登入方式與 provider 設定
 
 - 只提供 Google 與 LINE；不提供 Sign in with Apple（Will 2026-10-30，ADR 自建登入）。Apple Pay 是付款，與登入無關。
 - web：單體提供 `GET /api/auth/{google,line}/start` 與 `/api/auth/{google,line}/callback`（純 HTTP，每家獨立路徑防 mix-up，經 website 的同源反代到達）。start 寫一列暫存的登入流程（`state`、PKCE verifier、`nonce`、預期 provider、返回網址，10 分鐘、單次使用）並設短效的 `__Host-hk_login` cookie；callback 比對該 cookie、暫存列與 `state`，Google 的授權回應缺 `iss` 一律拒絕，換 code 後驗 ID token（Google 以 JWKS；LINE 的 web ID token 以 channel secret 驗 HS256），成功時換發新 session 並設 `__Host-hk_session`（httpOnly、Secure、`SameSite=Lax`，Max-Age 等於絕對逾時 90 天），失敗回登入頁並附固定的錯誤代碼。返回網址只收 `/` 開頭且不是 `//` 的站內路徑。
 - App：原生 SDK 取得 ID token 後走 §1 的 `IssueAppLoginNonce`／`ExchangeIdToken`。
-- 設定（環境變數名稱；值不進版控）：`GOOGLE_WEB_CLIENT_ID` 與 `GOOGLE_WEB_CLIENT_SECRET`（Google 的 web OAuth client）、`LINE_CHANNEL_ID` 與 `LINE_CHANNEL_SECRET`（LINE Login channel）各自整組選填，只設一個是設定錯誤，沒設定的 provider 其 start 回 404；redirect URI 是 `PUBLIC_WEB_ORIGIN` 加 `/api/auth/{google,line}/callback`，要登記在各家的 console。`GOOGLE_APP_CLIENT_IDS` 是 App 原生登入的 Google ID token 的 `azp` 允許清單，空的時候 Google 的 App 登入不啟用。`GOOGLE_CLIENT_IDS` 只用於 vendor portal 的 step-up 驗證，與登入無關。後台：`CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_ADMIN_AUD`。
+- 設定（環境變數名稱；值不進版控）：`GOOGLE_WEB_CLIENT_ID` 與 `GOOGLE_WEB_CLIENT_SECRET`（Google 的 web OAuth client）、`LINE_CHANNEL_ID` 與 `LINE_CHANNEL_SECRET`（LINE Login channel）各自整組選填，只設一個是設定錯誤，沒設定的 provider 其 start 回 404；redirect URI 是 `PUBLIC_WEB_ORIGIN` 加 `/api/auth/{google,line}/callback`，要登記在各家的 console。`GOOGLE_APP_CLIENT_IDS` 是 App 原生登入的 Google ID token 的 `azp` 允許清單，空的時候 Google 的 App 登入不啟用。後台：`CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_ADMIN_AUD`。
 - 本機可以不設這些：顧客用 §8 的 dev session，後台用 dev admin token。要用真的 Google／LINE 登入驗收時，在啟動 `make serve` 的 shell 匯出上面的變數（Makefile 不讀檔），並在各家 console 登記 `http://localhost:3000/api/auth/{google,line}/callback`（`PUBLIC_WEB_ORIGIN` 的本機預設是 `http://localhost:3000`）。
 
 ## 8. 本機開發與測試登入（DevAuth）
@@ -86,7 +86,7 @@
 
 schema `identity`（`db/schema.sql`）：
 
-- `accounts`：登入的 principal。主鍵目前是 IDENTITY（過渡期，對外可列舉）；`email` 是寄件地址，不是識別。
+- `accounts`：登入的 principal。主鍵目前是 IDENTITY（過渡期，對外可列舉）；`email` 是寄件地址，不是識別；`self_entered_email` 是自填、未驗證的聯絡信箱。
 - `account_roles`：`(account_id, role)`，role 只允許 `SELLER`。
 - `admins`：管理員，與帳號是不同的 principal；`access_subject` 是 Access JWT 的 `sub`（UNIQUE），`email` 是首次登入時的顯示快照。
 - `admin_roles`：`(admin_id, role)`，role 的 CHECK 只允許 `OWNER`。
@@ -107,7 +107,7 @@ schema `identity`（`db/schema.sql`）：
 - Google 自動連結信任 `hd`：Workspace 管理員刪除使用者後，同一個地址的新 `sub` 會自動連到舊帳號（ADR 自建登入「已知限制」）。
 - 賣家 CRM 以手機找顧客（legacy 的 `GetAccountByPhone`）一律回「找不到」：帳號沒有手機。
 - 外部 Access 登出不會自動撤銷代行。
-- 代行資格與撤回時的工作階段撤銷由 delegation 管理（`docs/modules/delegation.md` §7）。
+- 代行資格與撤回時的工作階段撤銷由 delegation 管理（`backend/docs/modules/delegation.md` §7）。
 
 ## 11. 模組內部結構
 

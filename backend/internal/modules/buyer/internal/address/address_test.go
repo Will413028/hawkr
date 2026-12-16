@@ -11,7 +11,7 @@ func TestRecipientName(t *testing.T) {
 	for _, tt := range []struct {
 		name string
 		ok   bool
-	}{{"王明", true}, {"John", true}, {"王", false}, {"Joe", false}, {strings.Repeat("王", 15), true}, {strings.Repeat("王", 16), false}, {strings.Repeat("a", 30), true}, {strings.Repeat("a", 31), false}, {"  ", false}} {
+	}{{"王", true}, {"A", true}, {"  ", false}, {"", false}, {strings.Repeat("王", 100), true}, {strings.Repeat("王", 101), false}, {strings.Repeat("a", 100), true}, {strings.Repeat("a", 101), false}, {"John Smith", true}} {
 		input := model.AddressInput{
 			ReceiverName:  tt.name,
 			ReceiverPhone: "+886912345678",
@@ -33,13 +33,13 @@ func TestTownCodeValidation(t *testing.T) {
 		code string
 		ok   bool
 	}{
-		{"63000050", true}, // 臺北市中正區
-		{"65000010", true}, // 新北市板橋區
+		{"63000050", true},
+		{"65000010", true},
 		{"", false},
 		{"invalid", false},
 		{"00000000", false},
-		{"1234567", false},   // 7 碼
-		{"123456789", false}, // 9 碼
+		{"1234567", false},
+		{"123456789", false},
 	} {
 		input := model.AddressInput{
 			ReceiverName:  "王小明",

@@ -6,7 +6,6 @@ import (
 	"uuid"
 )
 
-// Sorted 是鎖多列 stats 的固定順序：去重、依 ID 由小到大，不依輸入的順序（清除 job 不能依 Go 的 map 迭代順序鎖）。
 func TestSortedIsDeduplicatedAndIndependentOfInputOrder(t *testing.T) {
 	a, b, c := uuid.MustParse("00000000-0000-7000-8000-000000000001"), uuid.MustParse("00000000-0000-7000-8000-000000000002"), uuid.MustParse("ffffffff-0000-7000-8000-000000000003")
 	want := []uuid.UUID{a, b, c}

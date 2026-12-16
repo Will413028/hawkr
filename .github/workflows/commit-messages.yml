@@ -1,10 +1,5 @@
 name: commit messages
 
-# commit message 的 Conventional Commits 檢查。本機由 pre-commit 在 commit 時擋下
-# （.pre-commit-config.yaml）；這支是後備：沒裝 hook 的 clone、GitHub 網頁上的編輯，
-# 都在這裡被發現。規則與本機相同，都在 scripts/check-commit-msg.py。
-# 直接 push 到 dev 時，這裡只能事後回報，擋不住已經推上去的 commit。
-
 on:
   pull_request:
   push:
@@ -24,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -44,7 +39,22 @@ jobs:
                git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             range="$BEFORE..$SHA"
           else
-            # 新分支、手動觸發或 before 不存在時，只檢查這一個 commit。
             range="$SHA^!"
           fi
           python3 scripts/check-commit-msg.py --range "$range"
+
+  gate:
+    name: gate (commit-messages)
+    if: always()
+    needs: [check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job succeeded or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "a needed job ended with: $r"; exit 1 ;; esac
+          done

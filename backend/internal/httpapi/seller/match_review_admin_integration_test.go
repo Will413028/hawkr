@@ -1,0 +1,118 @@
+//go:build integration
+
+package seller_test
+
+import (
+	"context"
+	"testing"
+	"uuid"
+
+	"connectrpc.com/connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
+	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
+)
+
+func TestAdminMatchReviewGetResolvePermissionsAndAudit(t *testing.T) {
+	t.Parallel()
+	f := setupAdmin(t)
+	ctx := context.Background()
+	_, source := f.newSeller(t, "來源店")
+	_, target := f.newSeller(t, "目標店")
+	sourceContent := f.seedContent(t, source.StoreID)
+	targetContent := f.seedContent(t, target.StoreID)
+	rootResult, err := f.governance.CreateMeasure(ctx, connect.NewRequest(f.takedownRequest(source.StoreID, &pb.ContentRef{
+		Kind: pb.ContentKind_CONTENT_KIND_POST, Id: sourceContent.post.String(),
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootID := uuid.MustParse(rootResult.Msg.GetMeasure().GetId())
+	candidateID := uuid.NewV7()
+	var hash pdq.Hash
+	hash[0] = 0x73
+	registration := contentmatch.Registration{
+		ID: candidateID, MeasureID: rootID, RootMeasureID: rootID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
+		ContentKind: contentkind.Post, ContentID: sourceContent.post, OwnerAccountID: source.AccountID,
+		Fingerprint: hash, Quality: 92, Title: "示範貼文", CreatedAt: f.now(),
+	}
+	if err := f.db.InTx(ctx, func(tx context.Context) error {
+		return f.matcher.Register(tx, f.db.Conn(tx), registration)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var assessed seller.AssessRepostResult
+	if err := f.db.InTx(ctx, func(tx context.Context) error {
+		var err error
+		assessed, err = f.module.AssessRepostInTx(tx, seller.AssessRepostInput{
+			StoreID: target.StoreID, Content: seller.ContentRef{Kind: seller.ContentPost, ID: targetContent.post},
+			Candidate: contentmatch.Candidate{
+				ID: candidateID, MeasureID: rootID, RootMeasureID: rootID, ContentKind: registration.ContentKind,
+				ContentID: registration.ContentID, OwnerAccountID: registration.OwnerAccountID,
+				Fingerprint: hash, Quality: registration.Quality, Title: registration.Title,
+			},
+			PDQDistance: 18, TitleJaccard: 0.5,
+		})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if assessed.Review == nil {
+		t.Fatal("assessment did not create a review")
+	}
+	reviewID := assessed.Review.ID.String()
+	for name, client := range map[string]adminsellerconnect.SellerGovernanceAdminServiceClient{
+		"customer": f.governanceCustomer, "anonymous": f.governanceAnon,
+	} {
+		_, err := client.GetMatchReview(ctx, connect.NewRequest(&adminpb.GetMatchReviewRequest{Id: reviewID}))
+		if err == nil {
+			t.Fatalf("%s could read a match review", name)
+		}
+		want := connect.CodePermissionDenied
+		if name == "anonymous" {
+			want = connect.CodeUnauthenticated
+		}
+		if connect.CodeOf(err) != want {
+			t.Fatalf("%s get code=%s, want %s: %v", name, connect.CodeOf(err), want, err)
+		}
+	}
+	got, err := f.governance.GetMatchReview(ctx, connect.NewRequest(&adminpb.GetMatchReviewRequest{Id: reviewID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Msg.GetReview().GetId() != reviewID || got.Msg.GetReview().GetStatus() != adminpb.MatchReviewStatus_MATCH_REVIEW_STATUS_OPEN ||
+		got.Msg.GetReview().GetStoreId() != sid(target.StoreID) || got.Msg.GetReview().GetSourceMeasureId() != rootID.String() ||
+		got.Msg.GetReview().GetEntryMeasureId() != rootID.String() || got.Msg.GetReview().GetContentId() != targetContent.post.String() || !got.Msg.GetReview().GetCanResolve() {
+		t.Fatalf("GetMatchReview = %+v", got.Msg.GetReview())
+	}
+	resolve := func(etag string) (*connect.Response[adminpb.ResolveMatchReviewResponse], error) {
+		return f.governance.ResolveMatchReview(ctx, connect.NewRequest(&adminpb.ResolveMatchReviewRequest{
+			Id: reviewID, Etag: etag, Decision: adminpb.MatchReviewDecision_MATCH_REVIEW_DECISION_CONFIRM,
+			Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_UNSPECIFIED,
+		}))
+	}
+	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE target_type = 'match_review' AND target_id = $1", reviewID); n != 0 {
+		t.Fatalf("review was audited before resolve: %d", n)
+	}
+	if _, err := resolve("999"); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("stale resolve error=%v", err)
+	}
+	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE target_type = 'match_review' AND target_id = $1", reviewID); n != 0 {
+		t.Fatalf("version-conflict transaction wrote audit: %d", n)
+	}
+	resolved, err := resolve(got.Msg.GetReview().GetEtag())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved.Msg.GetReview().GetStatus() != adminpb.MatchReviewStatus_MATCH_REVIEW_STATUS_CONFIRMED || resolved.Msg.GetMeasure() == nil {
+		t.Fatalf("resolved response = %+v", resolved.Msg)
+	}
+	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE target_type = 'match_review' AND target_id = $1", reviewID); n != 1 {
+		t.Fatalf("successful resolve audit rows=%d", n)
+	}
+}

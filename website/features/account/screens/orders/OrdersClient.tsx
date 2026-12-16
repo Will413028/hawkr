@@ -37,7 +37,7 @@ const PILL_ACTIVE =
 interface StatusTab {
 	value: string;
 	label: string;
-	/** Backend `/app/orders?status=` accepts codemeta CSV values. */
+
 	statusCsv?: string;
 }
 
@@ -91,8 +91,6 @@ function normalizeStatusTab(value: string | null | undefined) {
 	return tab?.value ?? "";
 }
 
-/** `?status=` 讀取走 nuqs：接受 tab value 或 legacy codemeta CSV（normalize
- * 成 tab value），未知值落回預設「全部」。寫入維持 `<Link>` 導覽。 */
 const statusTabParser = createParser({
 	parse: (value) => normalizeStatusTab(value),
 	serialize: (value: string) => value,
@@ -112,9 +110,6 @@ function hrefForStatusTab(
 	return query ? `/account/orders?${query}` : "/account/orders";
 }
 
-// Stable list of statusCsv keys to feed `useOrderStatusCounts`. Defined
-// at module scope so the hook's dep-key digest stays the same across
-// renders.
 const COUNT_KEYS: ReadonlyArray<string> = STATUS_TABS.map(
 	(tab) => tab.statusCsv ?? "",
 );
@@ -136,7 +131,7 @@ export default function OrdersClient() {
 		: `總共 ${list.total} 筆訂單。點訂單可操作下一步或查看詳情。`;
 
 	return (
-		<main className="orders-page">
+		<div className="orders-page">
 			<SellerPageShell
 				title="我的訂單"
 				subtitle={subtitle}
@@ -148,14 +143,12 @@ export default function OrdersClient() {
 							return (
 								<Link
 									aria-current={active ? "page" : undefined}
-									aria-selected={active}
 									className={[PILL_BASE, active ? PILL_ACTIVE : PILL_INACTIVE]
 										.filter(Boolean)
 										.join(" ")}
 									href={hrefForStatusTab(t.value, searchParams)}
 									key={t.value || "all"}
 									prefetch={false}
-									role="tab"
 								>
 									{t.label}
 									{typeof count === "number" && count > 0 ? (
@@ -213,7 +206,7 @@ export default function OrdersClient() {
 					void afterSales.refresh();
 				}}
 			/>
-		</main>
+		</div>
 	);
 }
 

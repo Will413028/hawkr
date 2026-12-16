@@ -1,0 +1,202 @@
+{
+ "mutants": [
+  {
+   "id": "sessions-list-ignores-the-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_sessions.sql.go",
+   "old": "WHERE target_store_id = $1\n  AND ($2::timestamptz IS NULL\n       OR (created_at, id) < ($2::timestamptz, $3::bigint))\nORDER BY created_at DESC, id DESC\nLIMIT $4",
+   "new": "WHERE $1::bigint > 0\n  AND ($2::timestamptz IS NULL\n       OR (created_at, id) < ($2::timestamptz, $3::bigint))\nORDER BY created_at DESC, id DESC\nLIMIT $4",
+   "test": "internal/modules/delegation ^TestStoreActivityShowsOnlyThatStoresSessionsAndActions$",
+   "why": "the seller session list stops filtering by the caller's store"
+  },
+  {
+   "id": "session-lookup-ignores-the-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_sessions.sql.go",
+   "old": "WHERE id = $1 AND target_store_id = $2\n`",
+   "new": "WHERE id = $1 AND $2::bigint > 0\n`",
+   "test": "internal/modules/delegation ^TestStoreActivityShowsOnlyThatStoresSessionsAndActions$",
+   "why": "another store's session id opens its action list"
+  },
+  {
+   "id": "finish-sends-no-summary",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/session/finish.go",
+   "old": "\t\tfor _, r := range rows {",
+   "new": "\t\tfor _, r := range rows[:0] {",
+   "test": "internal/modules/delegation ^TestEverySessionEndPathSendsExactlyOneSummary$",
+   "why": "finishing a session no longer publishes the summary event"
+  },
+  {
+   "id": "finish-drops-the-ended-at-guard",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_sessions.sql.go",
+   "old": "WHERE status = 'ACTIVE' AND ended_at IS NULL\n  AND ($9::bigint IS NULL OR id = $9::bigint)",
+   "new": "WHERE status = 'ACTIVE'\n  AND ($9::bigint IS NULL OR id = $9::bigint)",
+   "test": "internal/modules/delegation ^TestEverySessionEndPathSendsExactlyOneSummary$",
+   "why": "finishing an already ended session transitions it again, so the summary is sent twice"
+  },
+  {
+   "id": "sweep-does-not-end-expired-sessions",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/session/finish.go",
+   "old": "m.finish(ctx, finishInput{Scope: scopeStale})",
+   "new": "m.finish(ctx, finishInput{Scope: scopeLive})",
+   "test": "internal/modules/delegation ^TestEverySessionEndPathSendsExactlyOneSummary$",
+   "why": "the expiry sweep stops ending expired sessions"
+  },
+  {
+   "id": "summary-key-is-not-the-session",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/internal/registry/governance.go",
+   "old": "IdempotencyKey:    func(p DelegationSessionEndedParams) string { return strconv.FormatInt(p.SessionID, 10) },",
+   "new": "IdempotencyKey:    func(p DelegationSessionEndedParams) string { return uuid.NewV7().String() },",
+   "test": "internal/modules/notification ^TestDelegationSessionEndedSendsOneSummaryPerSession$",
+   "why": "a replayed session end creates a second summary notification"
+  },
+  {
+   "id": "website-next-page-drops-the-token",
+   "stack": "website",
+   "file": "website/features/seller-delegation-activity/repo.ts",
+   "old": "pageSize: params.pageSize ?? DELEGATION_SESSIONS_PAGE_SIZE,\n\t\tpageToken: params.pageToken ?? \"\",",
+   "new": "pageSize: params.pageSize ?? DELEGATION_SESSIONS_PAGE_SIZE,\n\t\tpageToken: \"\",",
+   "test": "features/seller-delegation-activity/repo.unit.test.ts sends the previous page token to get the next page",
+   "why": "the next page request stops carrying the previous page token"
+  },
+  {
+   "id": "successful-read-writes-no-audit",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/delegated.go",
+   "old": "\tif !c.Method.Action.IsRead() {\n\t\treturn nil",
+   "new": "\tif true {\n\t\treturn nil",
+   "test": "internal/modules/delegation ^TestSucceededDelegatedReadLeavesOneAuditRowAndCountsInTheSummary$",
+   "why": "a successful delegated read leaves no audit row, so the activity page and the summary read count stay zero"
+  },
+  {
+   "id": "new-without-events-does-not-fail",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/delegation.go",
+   "old": "\tif d.Events == nil {\n\t\tpanic(\"delegation: missing dependency Events\")",
+   "new": "\tif false {\n\t\tpanic(\"delegation: missing dependency Events\")",
+   "test": "internal/modules/delegation ^TestNewFailsAtConstructionWithoutEventsOrIDs$",
+   "why": "New accepts a missing event bus and only fails when a session ends"
+  },
+  {
+   "id": "revoked-notice-uses-the-expired-title",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/internal/registry/governance.go",
+   "old": "Title: text.DelegationSessionEndedRevokedTitle(l),",
+   "new": "Title: text.DelegationSessionEndedExpiredTitle(l),",
+   "test": "internal/modules/notification/internal/registry ^TestGoldenGovernanceRendering$",
+   "why": "a revoked session's summary reads with the expiry sentence"
+  },
+  {
+   "id": "revoked-end-reason-maps-to-ended",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/internal/intake/governance_intents.go",
+   "old": "\tcase r.Revokes():\n\t\treturn registry.DelegationEndKindRevoked",
+   "new": "\tcase r.Revokes():\n\t\treturn registry.DelegationEndKindExpired",
+   "test": "internal/modules/notification/internal/intake ^TestDelegationEndKindSplitsExpiredAndRevoked$",
+   "why": "a revoked session is summarised as expired"
+  },
+  {
+   "id": "deauthorized-end-reason-maps-to-ended",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/internal/intake/governance_intents.go",
+   "old": "\tcase r.Revokes():\n\t\treturn registry.DelegationEndKindRevoked",
+   "new": "\tcase r == delegation.EndRevoked:\n\t\treturn registry.DelegationEndKindRevoked",
+   "test": "internal/modules/notification/internal/intake ^TestDelegationEndKindSplitsExpiredAndRevoked$",
+   "why": "a session ended by deauthorization or authorization revoke is summarised as ended although it is stored as revoked"
+  },
+  {
+   "id": "activity-page-loads-actions-before-expanding",
+   "stack": "website",
+   "file": "website/features/seller-delegation-activity/DelegationActivityPage.tsx",
+   "old": "{open ? (\n\t\t\t\t<div id={panelId}>",
+   "new": "{true ? (\n\t\t\t\t<div id={panelId}>",
+   "test": "features/seller-delegation-activity/DelegationActivityPage.unit.test.ts loads actions only when a row is expanded",
+   "why": "the activity page fetches every session's actions up front instead of on expand"
+  },
+  {
+   "id": "activity-page-never-loads-actions",
+   "stack": "website",
+   "file": "website/features/seller-delegation-activity/DelegationActivityPage.tsx",
+   "old": "listDelegationActions(sessionId, { pageToken: pageParam }),",
+   "new": "Promise.resolve({ actions: [], nextPageToken: \"\" }),",
+   "test": "features/seller-delegation-activity/DelegationActivityPage.unit.test.ts loads actions only when a row is expanded",
+   "why": "expanding a session never calls ListMyDelegationActions"
+  },
+  {
+   "id": "offline-cli-bus-has-no-notification-subscription",
+   "stack": "go-integration",
+   "file": "backend/internal/app/delegation.go",
+   "old": "\tsubscribeNotification(bus, newNotificationOffline(d, id, jc, log))\n",
+   "new": "\t_ = newNotificationOffline\n",
+   "test": "internal/app ^TestAdminRoleCLIRevokeEndsRunningDelegations$",
+   "why": "the offline CLI revokes a session but nobody subscribes to SessionEnded, so the seller never gets the summary"
+  },
+  {
+   "id": "admin-operation-count-includes-reads",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_audit_logs.sql.go",
+   "old": "WHERE result = 'SUCCEEDED' AND action NOT LIKE '%\\_READ')",
+   "new": "WHERE result = 'SUCCEEDED')",
+   "test": "internal/modules/delegation ^TestAdminOperationCountAndDefaultListExcludeSucceededReads$",
+   "why": "the admin operation count grows with every read"
+  },
+  {
+   "id": "admin-default-list-includes-succeeded-reads",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_audit_logs.sql.go",
+   "old": "  AND ($4::text <> '' OR NOT (a.result = 'SUCCEEDED' AND a.action LIKE '%\\_READ'))\n",
+   "new": "",
+   "test": "internal/modules/delegation ^TestAdminOperationCountAndDefaultListExcludeSucceededReads$",
+   "why": "the admin audit list is flooded by successful reads by default"
+  },
+  {
+   "id": "gateway-successful-order-detail-records-nothing",
+   "stack": "go:backend/gateway",
+   "file": "backend/gateway/internal/handler/admin_delegated_order.go",
+   "old": "if denial := orch.RecordReadSuccess(c.Request.Context(), req.readSuccess(\"order\", orderNo)); denial != nil {",
+   "new": "if denial := (*delegation.Denial)(nil); denial != nil {",
+   "test": "internal/handler ^TestDelegatedReadsRecordOneSucceededAuditRowPerRequest$",
+   "why": "a successful delegated order detail read through the legacy gateway leaves no audit row"
+  },
+  {
+   "id": "action-time-drops-the-date",
+   "stack": "website",
+   "file": "website/features/seller-delegation-activity/display.ts",
+   "old": "\t\t? formatTaipeiTime(action.at)\n\t\t: formatTaipeiMonthDayTime(action.at);",
+   "new": "\t\t? formatTaipeiTime(action.at)\n\t\t: formatTaipeiTime(action.at);",
+   "test": "features/seller-delegation-activity/DelegationActivityPage.unit.test.ts shows the date on actions written on a later day",
+   "why": "an action written days after the session start shows only the clock time"
+  },
+  {
+   "id": "monolith-single-read-drops-the-resource-id-catalog",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/seller.go",
+   "old": "SellerCatalogAppServiceGetMyProductProcedure, id.String(), func",
+   "new": "SellerCatalogAppServiceGetMyProductProcedure, \"\", func",
+   "test": "internal/httpapi/catalog ^TestSingleReadPassesTheProductIDAndListsPassNone$",
+   "why": "a delegated product detail read is audited without the product id"
+  },
+  {
+   "id": "monolith-single-read-drops-the-resource-id-social",
+   "stack": "go",
+   "file": "backend/internal/httpapi/social/owner.go",
+   "old": "h.read(ctx, id.String(), func",
+   "new": "h.read(ctx, \"\", func",
+   "test": "internal/httpapi/social ^TestSingleReadPassesThePostIDAndListsPassNone$",
+   "why": "a delegated post detail read is audited without the post id"
+  },
+  {
+   "id": "read-audit-ignores-the-resource-id",
+   "stack": "go",
+   "file": "backend/internal/modules/delegation/delegated.go",
+   "old": "ResourceType: c.Method.Resource, ResourceID: resourceID,",
+   "new": "ResourceType: c.Method.Resource,",
+   "test": "internal/modules/delegation ^TestDelegatedReadRecordsDenialsAndSkipsTheRead$",
+   "why": "the success audit row of a read carries no resource id"
+  }
+ ]
+}

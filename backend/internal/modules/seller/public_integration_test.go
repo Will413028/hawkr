@@ -11,13 +11,12 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	pu "github.com/Will413028/hawkr/backend/internal/platform/payuni"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-// reconcile 跑一次可曝光的對帳，回傳掃描的店家數。
-func (f *fixture) reconcile(t *testing.T) int {
+func (f *fixture) stampFirstExposed(t *testing.T) int {
 	t.Helper()
-	n, err := f.module.ReconcileExposure(context.Background())
+	n, err := f.module.StampFirstExposed(context.Background())
 	must(t, err)
 	return n
 }
@@ -61,7 +60,6 @@ func TestPublicStoreByCodeReturnsAnExposableStore(t *testing.T) {
 	}
 }
 
-// 每一個不可曝光的條件都讓店面頁讀不到；不存在與不可曝光是同一個錯誤，不洩漏哪些店存在。
 func TestPublicStoreByCodeHidesEveryStoreThatIsNotExposable(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -89,7 +87,7 @@ func TestPublicStoreByCodeHidesEveryStoreThatIsNotExposable(t *testing.T) {
 			return s
 		},
 		"kyc not approved": func(t *testing.T, f *fixture) Store {
-			accountID, s, _ := f.submitted(t, idA, bankAcct)
+			accountID, s, _ := f.submitted(t)
 			f.logoed(t, accountID, s)
 			return s
 		},
@@ -98,15 +96,14 @@ func TestPublicStoreByCodeHidesEveryStoreThatIsNotExposable(t *testing.T) {
 			f.logoed(t, accountID, s)
 			return s
 		},
-		"payuni not approved": func(t *testing.T, f *fixture) Store {
-			accountID, s := f.boundStore(t)
+		"payment account not enabled": func(t *testing.T, f *fixture) Store {
+			accountID, s := f.approvedStore(t)
 			f.logoed(t, accountID, s)
 			return s
 		},
 		"missing logo": func(t *testing.T, f *fixture) Store {
-			_, s := f.boundStore(t)
-			f.payuni.status = pu.MerchantStatus{MerStatus: "1", MemberStatus: "1"}
-			must(t, f.module.PollPayUni(ctx, s.StoreID, PayUniSourcePoll))
+			_, s := f.approvedStore(t)
+			f.setPayment(t, s.StoreID, enabledSnapshot)
 			return s
 		},
 	}
@@ -126,7 +123,6 @@ func TestPublicStoreByCodeHidesEveryStoreThatIsNotExposable(t *testing.T) {
 	}
 }
 
-// store_id 是連號、可以逐號列舉，不是店面頁的鍵：拿一家公開店的 store_id 當 store_code 讀不到它。
 func TestPublicStoreByCodeDoesNotAcceptTheStoreID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -144,7 +140,6 @@ func TestPublicStoreByCodeDoesNotAcceptTheStoreID(t *testing.T) {
 	}
 }
 
-// 追蹤等需要完整店家資料的地方與探索共用曝光規則：PublicStores 與 ExposableStores 在每種情況下挑出同一批店家。
 func TestPublicStoresSelectTheSameStoresAsExposableStores(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -179,19 +174,19 @@ func TestStoreCardsReturnEveryEverExposedStoreWithItsStatus(t *testing.T) {
 	_, deleting := f.exposable(t)
 	closer, closed := f.exposable(t)
 	_, rejected := f.exposable(t)
+	f.stampFirstExposed(t)
 	f.suspend(t, suspended.StoreID)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, deleting.StoreID) }))
 	_, err := f.module.CloseCurrent(ctx, closer)
 	must(t, err)
 	f.now = f.now.Add(time.Hour)
-	f.payuni.status = pu.MerchantStatus{MerStatus: "1", MemberStatus: "8"}
-	must(t, f.module.PollPayUni(ctx, rejected.StoreID, PayUniSourceRefresh))
+	f.setPayment(t, rejected.StoreID, rejectedSnapshot)
 	for name, c := range map[string]struct {
 		store  Store
 		status CardStatus
 	}{
 		"open": {open, CardOpen}, "suspended": {suspended, CardPaused}, "pending deletion": {deleting, CardPaused},
-		"closed": {closed, CardClosed}, "payuni rejected later": {rejected, CardPaused},
+		"closed": {closed, CardClosed}, "payment account rejected later": {rejected, CardPaused},
 	} {
 		got := f.card(t, c.store.StoreID)
 		if got.TownCode == nil || c.store.TownCode == nil || *got.TownCode != *c.store.TownCode {
@@ -209,18 +204,18 @@ func TestStoreCardsReturnEveryEverExposedStoreWithItsStatus(t *testing.T) {
 	}
 }
 
-// 個資清除之後（店家關閉滿保留期）卡片仍然存在，但所在地與店名都是 nil（DB 是 NULL），不是殘留的舊值。
 func TestStoreCardsHaveNoTownOrNameAfterThePersonalDataIsPurged(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	closer, s := f.exposable(t)
+	f.stampFirstExposed(t)
 	if before := f.card(t, s.StoreID); before.TownCode == nil || before.Name == nil {
 		t.Fatalf("清除之前卡片有所在地與店名：%+v", before)
 	}
 	_, err := f.module.CloseCurrent(ctx, closer)
 	must(t, err)
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 1 {
@@ -232,14 +227,13 @@ func TestStoreCardsHaveNoTownOrNameAfterThePersonalDataIsPurged(t *testing.T) {
 	}
 }
 
-// 空窗：對帳還沒追上時（時間造成的變化），此刻可曝光的店照樣有卡片（OPEN）；曾經公開但時間還沒被記下就被停權的店沒有。
-// 時間欄位有值的店，之後不可曝光也有卡片。寫入路徑一律當場記下時間，所以這裡直接清掉時間來模擬那個空窗。
 func TestStoreCardsCoverTheStampLag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, exposable := f.exposable(t)
 	_, stamped := f.exposable(t)
 	_, lagging := f.exposable(t)
+	f.stampFirstExposed(t)
 	_, err := f.db.Conn(context.Background()).Exec(context.Background(), "UPDATE seller.stores SET first_exposed_at = NULL WHERE store_id = $1", lagging.StoreID)
 	must(t, err)
 	if f.firstExposedAt(t, lagging.StoreID) != nil {
@@ -248,15 +242,24 @@ func TestStoreCardsCoverTheStampLag(t *testing.T) {
 	if got := f.card(t, lagging.StoreID); got.Status != CardOpen {
 		t.Fatalf("job 還沒追上的可曝光店 card=%+v, want OPEN", got)
 	}
+	facts, err := f.module.StoreFacts(context.Background(), lagging.StoreID)
+	must(t, err)
+	if !facts.FirstExposed || facts.Suspended {
+		t.Fatalf("stamp lag facts=%+v，應有公開卡且未停權", facts)
+	}
 	f.suspend(t, lagging.StoreID)
 	if got := f.cardIDs(t, lagging.StoreID); len(got) != 0 {
 		t.Fatalf("沒被記下的店被停權之後不該有卡片：%v", got)
+	}
+	facts, err = f.module.StoreFacts(context.Background(), lagging.StoreID)
+	must(t, err)
+	if facts.FirstExposed || !facts.Suspended {
+		t.Fatalf("stamp lag 結束後 facts=%+v，應沒有公開卡且已停權", facts)
 	}
 	f.suspend(t, stamped.StoreID)
 	if got := f.card(t, stamped.StoreID); got.Status != CardPaused {
 		t.Fatalf("已記下時間的店被停權 card=%+v, want PAUSED", got)
 	}
-	// 時間欄位是唯一的依據：直接寫入也一樣（不經過 job）。
 	_, direct := f.open(t)
 	_, err = f.db.Conn(context.Background()).Exec(context.Background(), "UPDATE seller.stores SET first_exposed_at = $2 WHERE store_id = $1", direct.StoreID, f.now)
 	must(t, err)
@@ -266,55 +269,52 @@ func TestStoreCardsCoverTheStampLag(t *testing.T) {
 	_ = exposable
 }
 
-// first_exposed_at 只在公告為可曝光時記下（當場，不等對帳），已有的時間不覆寫；不可曝光的店沒有時間。
 func TestFirstExposedAtIsStampedWhenTheStoreBecomesExposableAndNeverOverwritten(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 	f := setup(t)
 	_, first := f.exposable(t)
 	_, unfinished := f.open(t)
-	accountID, pending := f.boundStore(t)
+	accountID, pending := f.approvedStore(t)
 	firstAt := f.now
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	if at := f.firstExposedAt(t, first.StoreID); at == nil || !at.Equal(firstAt) {
 		t.Fatalf("first=%v, want %v", at, firstAt)
 	}
-	for name, id := range map[string]int64{"unfinished": unfinished.StoreID, "payuni pending": pending.StoreID} {
+	for name, id := range map[string]int64{"unfinished": unfinished.StoreID, "payment account pending": pending.StoreID} {
 		if f.firstExposedAt(t, id) != nil {
 			t.Errorf("%s 不可曝光，不該有時間", name)
 		}
 	}
 	f.now = f.now.Add(time.Hour)
-	f.payuni.status = pu.MerchantStatus{MerStatus: "1", MemberStatus: "1"}
-	must(t, f.module.PollPayUni(ctx, pending.StoreID, PayUniSourcePoll))
+	f.setPayment(t, pending.StoreID, enabledSnapshot)
 	if at := f.firstExposedAt(t, pending.StoreID); at != nil {
-		t.Fatalf("PayUni 核准但還沒有 logo，不該有時間：%v", at)
+		t.Fatalf("收款帳戶啟用但還沒有 logo，不該有時間：%v", at)
 	}
 	f.logoed(t, accountID, pending)
 	secondAt := f.now
+	f.stampFirstExposed(t)
 	if at := f.firstExposedAt(t, pending.StoreID); at == nil || !at.Equal(secondAt) {
 		t.Fatalf("pending=%v, want %v", at, secondAt)
 	}
 	f.now = f.now.Add(time.Hour)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	if at := f.firstExposedAt(t, first.StoreID); at == nil || !at.Equal(firstAt) {
 		t.Fatalf("已有的時間被覆寫：%v, want %v", at, firstAt)
 	}
 }
 
-// store_id 連號可列舉：從沒公開過的店（還沒申請、審核中、被退回、管理員核准但 PayUni 還沒核准）不回卡片；不存在的略過，重複的只回一次，依輸入順序。
 func TestStoreCardsOmitStoresThatWereNeverExposed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	_, approved := f.exposable(t)
 	_, noApplication := f.open(t)
-	_, inReview, _ := f.submitted(t, idA, bankAcct)
-	_, rejected, sub := f.submitted(t, idA, bankAcct)
+	_, inReview, _ := f.submitted(t)
+	_, rejected, sub := f.submitted(t)
 	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Issues: anIssue(), Reason: "證件模糊"})
 	must(t, err)
-	_, approvedPending := f.boundStore(t)
-	f.reconcile(t)
+	_, approvedPending := f.approvedStore(t)
+	f.stampFirstExposed(t)
 	ids := []int64{noApplication.StoreID, inReview.StoreID, rejected.StoreID, approvedPending.StoreID, approved.StoreID}
 	if got := f.cardIDs(t, ids...); !slices.Equal(got, []int64{approved.StoreID}) {
 		t.Fatalf("cards=%v, want only the exposed store %d", got, approved.StoreID)
@@ -325,19 +325,18 @@ func TestStoreCardsOmitStoresThatWereNeverExposed(t *testing.T) {
 	}
 }
 
-// 個資清除之後卡片沒有店名（不是空字串，也不是墓碑文字：「已關閉的店家」由 client 顯示），狀態仍是已關閉。
 func TestStoreCardHasNoNameAfterThePIIPurge(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	accountID, s := f.exposable(t)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	_, err := f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
 	if got := f.card(t, s.StoreID); got.Name == nil {
 		t.Fatalf("清除之前應該有店名：%+v", got)
 	}
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if _, err := f.module.PurgePII(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -365,22 +364,19 @@ func TestStoreCardsValidateTheBatch(t *testing.T) {
 	}
 }
 
-// OPEN 就是此刻可以公開曝光（同一個規則）：曾經公開、之後 PayUni 被拒絕的店是 PAUSED，不是 OPEN；OPEN 的卡片一定讀得到店面、
-// 也可以被追蹤（PublicStores），PAUSED 的都不行。
 func TestAnOpenCardIsExactlyAnExposableStore(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	_, open := f.exposable(t)
 	_, rejected := f.exposable(t)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	f.now = f.now.Add(time.Hour)
-	f.payuni.status = pu.MerchantStatus{MerStatus: "1", MemberStatus: "8"}
-	must(t, f.module.PollPayUni(ctx, rejected.StoreID, PayUniSourceRefresh))
+	f.setPayment(t, rejected.StoreID, rejectedSnapshot)
 	if got := f.card(t, rejected.StoreID); got.Status != CardPaused || got.Name == nil {
-		t.Fatalf("PayUni 被拒絕的店 card=%+v, want PAUSED", got)
+		t.Fatalf("收款帳戶被停用的店 card=%+v, want PAUSED", got)
 	}
-	_, unfinished := f.boundStore(t)
+	_, unfinished := f.approvedStore(t)
 	for _, c := range []struct {
 		store  Store
 		status CardStatus
@@ -432,7 +428,6 @@ func (f *fixture) listAllPublic(t *testing.T, size int32) []int64 {
 	return nil
 }
 
-// hiddenWorld 建立三家可曝光的店，夾著每一種不可曝光的店（id 交錯），回傳可曝光的與不可曝光的 store_id。
 func (f *fixture) hiddenWorld(t *testing.T) (visible, hidden []int64) {
 	t.Helper()
 	ctx := context.Background()
@@ -446,7 +441,7 @@ func (f *fixture) hiddenWorld(t *testing.T) (visible, hidden []int64) {
 	_, suspended := f.exposable(t)
 	_, c := f.exposable(t)
 	f.suspend(t, suspended.StoreID)
-	accountID, notApproved, _ := f.submitted(t, idB, "012345678902")
+	accountID, notApproved, _ := f.submitted(t)
 	f.logoed(t, accountID, notApproved)
 	_, unfinished := f.open(t)
 	return []int64{a.StoreID, b.StoreID, c.StoreID}, []int64{closed.StoreID, deleting.StoreID, suspended.StoreID, notApproved.StoreID, unfinished.StoreID}
@@ -486,7 +481,7 @@ func TestListPublicStoresPagesAreFullWhenHiddenStoresSitBetweenVisibleOnes(t *te
 	}
 }
 
-func TestListPublicStoresReadsOnlyStoresWithAnAnnouncedExposure(t *testing.T) {
+func TestListPublicStoresPagesOverOnlyExposableStores(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
@@ -501,16 +496,16 @@ func TestListPublicStoresReadsOnlyStoresWithAnAnnouncedExposure(t *testing.T) {
 	must(t, err)
 	_, b := f.exposable(t)
 	first := f.listPublic(t, 1, nil)
-	if len(first.Items) != 1 || first.Items[0].StoreID != a.StoreID || first.Next == nil {
+	if len(first.Items) != 1 || first.Items[0].StoreID != a.StoreID || first.Next == nil || first.Next.StoreID != a.StoreID {
 		t.Fatalf("first=%+v", first)
 	}
 	second := f.listPublic(t, 1, first.Next)
 	if len(second.Items) != 1 || second.Items[0].StoreID != b.StoreID || second.Next != nil {
-		t.Fatalf("沒有公告列的店不是候選，不影響頁數：%+v", second)
+		t.Fatalf("不可曝光的店不是候選，不影響頁數：%+v", second)
 	}
 }
 
-func TestListPublicStoresDropsAStoreThatStoppedBeingExposableSinceTheLastAnnouncement(t *testing.T) {
+func TestListPublicStoresFillsEveryPageBecauseTheRuleFiltersInSQL(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
@@ -519,90 +514,41 @@ func TestListPublicStoresDropsAStoreThatStoppedBeingExposableSinceTheLastAnnounc
 	_, c := f.exposable(t)
 	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET status='PENDING_DELETION' WHERE store_id=$1", b.StoreID)
 	must(t, err)
-	if exposable, _ := f.announced(t, b.StoreID); !exposable {
-		t.Fatal("測試前提：b 最後公告的值仍是可曝光")
+	if len(f.exposed(t, b.StoreID)) != 0 {
+		t.Fatal("測試前提：b 現在不可曝光")
 	}
-	first := f.listPublic(t, 2, nil)
-	if len(first.Items) != 1 || first.Items[0].StoreID != a.StoreID || first.Next == nil || first.Next.StoreID != b.StoreID {
-		t.Fatalf("一頁可以少於 page_size，cursor 是最後一個候選（含被濾掉的）：%+v", first)
+	first := f.listPublic(t, 1, nil)
+	if len(first.Items) != 1 || first.Items[0].StoreID != a.StoreID || first.Next == nil || first.Next.StoreID != a.StoreID {
+		t.Fatalf("first=%+v", first)
 	}
-	second := f.listPublic(t, 2, first.Next)
+	second := f.listPublic(t, 1, first.Next)
 	if len(second.Items) != 1 || second.Items[0].StoreID != c.StoreID || second.Next != nil {
 		t.Fatalf("second=%+v", second)
 	}
 	alone := f.listPublic(t, 1, &PublicStoreCursor{StoreID: a.StoreID})
-	if len(alone.Items) != 0 || alone.Next == nil || alone.Next.StoreID != b.StoreID {
-		t.Fatalf("整頁都被濾掉時仍要給 next：%+v", alone)
+	if len(alone.Items) != 1 || alone.Items[0].StoreID != c.StoreID {
+		t.Fatalf("游標之後的下一個可曝光店要直接在這一頁：%+v", alone)
 	}
 	if got := f.listAllPublic(t, 1); !slices.Equal(got, []int64{a.StoreID, c.StoreID}) {
 		t.Fatalf("listAll=%v", got)
 	}
 }
 
-func TestListPublicStoresShowsAStoreAgainOnceItsExposureIsAnnounced(t *testing.T) {
+func TestListPublicStoresShowsAStoreAgainOnceItIsExposableAgain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	_, a := f.exposable(t)
 	_, b := f.exposable(t)
 	m := f.suspend(t, b.StoreID)
-	f.reconcile(t)
 	if got := f.listAllPublic(t, 10); !slices.Equal(got, []int64{a.StoreID}) {
 		t.Fatalf("停權的店不列出：%v", got)
 	}
-	before, err := f.module.PublicStoreByCode(ctx, a.StoreCode)
-	must(t, err)
 	f.now = f.now.Add(time.Hour)
-	_, err = f.lift(ctx, m)
+	_, err := f.lift(ctx, m)
 	must(t, err)
-	f.reconcile(t)
-	var listed *PublicStore
-	for _, s := range f.listPublic(t, 10, nil).Items {
-		if s.StoreID == b.StoreID {
-			listed = &s
-		}
-	}
-	if listed == nil {
-		t.Fatal("恢復並公告之後要重新列出")
-	}
-	byCode, err := f.module.PublicStoreByCode(ctx, b.StoreCode)
-	must(t, err)
-	if !listed.UpdateTime.Equal(byCode.UpdateTime) || !listed.UpdateTime.Equal(f.now) {
-		t.Fatalf("重新曝光時 update_time 要前進到公告時間：list=%v byCode=%v want=%v", listed.UpdateTime, byCode.UpdateTime, f.now)
-	}
-	if !before.UpdateTime.Before(f.now) {
-		t.Fatalf("其他店的 update_time 不動：%v", before.UpdateTime)
-	}
-}
-
-func TestReannounceDoesNotMoveUpdateTimeButAFlipDoes(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	f := setup(t)
-	_, a := f.exposable(t)
-	before, err := f.module.PublicStoreByCode(ctx, a.StoreCode)
-	must(t, err)
-	f.now = f.now.Add(time.Hour)
-	n, err := f.module.ReannounceExposures(ctx)
-	must(t, err)
-	if n == 0 {
-		t.Fatal("全量重新公告沒有公告任何店")
-	}
-	after, err := f.module.PublicStoreByCode(ctx, a.StoreCode)
-	must(t, err)
-	if !after.UpdateTime.Equal(before.UpdateTime) {
-		t.Fatalf("重發同一個公告值不該動 update_time：%v -> %v", before.UpdateTime, after.UpdateTime)
-	}
-	m := f.suspend(t, a.StoreID)
-	f.reconcile(t)
-	f.now = f.now.Add(time.Hour)
-	_, err = f.lift(ctx, m)
-	must(t, err)
-	f.reconcile(t)
-	flipped, err := f.module.PublicStoreByCode(ctx, a.StoreCode)
-	must(t, err)
-	if !flipped.UpdateTime.Equal(f.now) {
-		t.Fatalf("公告值翻轉要把 update_time 前進到 %v，got %v", f.now, flipped.UpdateTime)
+	if got := f.listAllPublic(t, 10); !slices.Equal(got, []int64{a.StoreID, b.StoreID}) {
+		t.Fatalf("恢復之後要重新列出：%v", got)
 	}
 }
 
@@ -665,25 +611,75 @@ func TestListPublicStoresValidatesPaging(t *testing.T) {
 	}
 }
 
-func TestPublicStoreCarriesTheLatestUpdateTime(t *testing.T) {
+func TestPublicUpdateTimeMovesOnlyWhenPublicContentChanges(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	accountID, a := f.exposable(t)
+	updateTime := func() time.Time {
+		t.Helper()
+		s, err := f.module.PublicStoreByCode(ctx, a.StoreCode)
+		must(t, err)
+		return s.UpdateTime
+	}
+	save := func(in UpdateProfileInput) {
+		t.Helper()
+		cur, err := f.module.Store(ctx, a.StoreID)
+		must(t, err)
+		in.StoreID, in.ExpectedVersion, in.UploaderID = a.StoreID, cur.Version, accountID
+		_, err = f.module.UpdateProfile(ctx, in)
+		must(t, err)
+	}
+	str := func(v string) *string { return &v }
+	start := updateTime()
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{ContactName: str("李大華"), ContactMobile: str("0987654321"), SupportEmail: str("other@example.com")})
+	if row := f.storeRow(t, a.StoreID); !row.UpdatedAt.Equal(f.now) {
+		t.Fatalf("測試前提：聯絡資料要真的寫入，updated_at=%v want %v", row.UpdatedAt, f.now)
+	}
+	if got := updateTime(); !got.Equal(start) {
+		t.Fatalf("非公開欄位改變不動 update_time：%v -> %v", start, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{})
+	if got := updateTime(); !got.Equal(start) {
+		t.Fatalf("內容沒變的儲存不動 update_time：%v -> %v", start, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	m := f.suspend(t, a.StoreID)
+	f.now = f.now.Add(time.Hour)
+	_, err := f.lift(ctx, m)
+	must(t, err)
+	if got := updateTime(); !got.Equal(start) {
+		t.Fatalf("停權與恢復不動 update_time：%v -> %v", start, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{Description: str("新的介紹")})
+	if got := updateTime(); !got.Equal(f.now) {
+		t.Fatalf("公開欄位改變要把 update_time 前進到 %v，got %v", f.now, got)
+	}
+	f.now = f.now.Add(time.Hour)
+	save(UpdateProfileInput{CoverToken: f.logoToken(t, accountID)})
+	if got := updateTime(); !got.Equal(f.now) {
+		t.Fatalf("換封面要把 update_time 前進到 %v，got %v", f.now, got)
+	}
+}
+
+func TestPublicStoreUpdateTimeIsTheLastPublicEditOrTheCreation(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	_, plain := f.exposable(t)
-	var updatedAt time.Time
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT updated_at FROM seller.stores WHERE store_id=$1", plain.StoreID).Scan(&updatedAt))
+	var createdAt time.Time
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT created_at FROM seller.stores WHERE store_id=$1", plain.StoreID).Scan(&createdAt))
 	for name, c := range map[string]struct {
-		firstExposedAt, announcedAt *time.Time
-		want                        time.Time
+		publicUpdatedAt *time.Time
+		want            time.Time
 	}{
-		"first exposure later than the last edit": {ptr(updatedAt.Add(time.Hour)), ptr(updatedAt), updatedAt.Add(time.Hour)},
-		"first exposure earlier":                  {ptr(updatedAt.Add(-time.Hour)), ptr(updatedAt.Add(-time.Hour)), updatedAt},
-		"not recorded yet":                        {nil, ptr(updatedAt.Add(-time.Hour)), updatedAt},
-		"announced after everything else":         {ptr(updatedAt.Add(time.Hour)), ptr(updatedAt.Add(2 * time.Hour)), updatedAt.Add(2 * time.Hour)},
+		"edited after creation": {ptr(createdAt.Add(time.Hour)), createdAt.Add(time.Hour)},
+		"never edited":          {nil, createdAt},
 	} {
-		_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET first_exposed_at=$2 WHERE store_id=$1", plain.StoreID, c.firstExposedAt)
-		must(t, err)
-		_, err = f.db.Conn(ctx).Exec(ctx, "UPDATE seller.store_exposures SET exposable_changed_at=$2 WHERE store_id=$1", plain.StoreID, c.announcedAt)
+		_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET public_updated_at=$2 WHERE store_id=$1", plain.StoreID, c.publicUpdatedAt)
 		must(t, err)
 		byCode, err := f.module.PublicStoreByCode(ctx, plain.StoreCode)
 		must(t, err)
@@ -700,17 +696,15 @@ func TestPublicStoreCarriesTheLatestUpdateTime(t *testing.T) {
 	}
 }
 
-// StoreCards 與 StoresWithExposure（legacy 的 has_public_card）用同一條可見性規則：同一批店，有卡片就是 HasPublicCard，OPEN 就是 Exposable。
 func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	_, rejected := f.exposable(t)
 	visible, hidden := f.hiddenWorld(t)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	f.now = f.now.Add(time.Hour)
-	f.payuni.status = pu.MerchantStatus{MerStatus: "1", MemberStatus: "8"}
-	must(t, f.module.PollPayUni(ctx, rejected.StoreID, PayUniSourceRefresh))
+	f.setPayment(t, rejected.StoreID, rejectedSnapshot)
 	ids := slices.Concat(visible, hidden, []int64{rejected.StoreID})
 	exposures, err := f.module.StoresWithExposure(ctx, ids)
 	must(t, err)
@@ -719,6 +713,16 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	}
 	cards, err := f.module.StoreCards(ctx, ids)
 	must(t, err)
+	missingID := int64(9_999_999_999)
+	factsByID := make(map[int64]StoreFacts, len(ids)+1)
+	for _, id := range append(slices.Clone(ids), missingID) {
+		facts, err := f.module.StoreFacts(ctx, id)
+		must(t, err)
+		factsByID[id] = facts
+	}
+	if factsByID[missingID] != (StoreFacts{StoreID: missingID}) {
+		t.Fatalf("missing store facts=%+v", factsByID[missingID])
+	}
 	byID := make(map[int64]StoreCard, len(cards))
 	for _, c := range cards {
 		byID[c.StoreID] = c
@@ -726,8 +730,12 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	var withCard, withoutCard int
 	for _, e := range exposures {
 		card, hasCard := byID[e.Store.StoreID]
+		facts := factsByID[e.Store.StoreID]
 		if e.HasPublicCard != hasCard || e.Exposable != (hasCard && card.Status == CardOpen) {
 			t.Errorf("store %d：HasPublicCard=%v Exposable=%v，card=%+v（有卡片 %v）", e.Store.StoreID, e.HasPublicCard, e.Exposable, card, hasCard)
+		}
+		if !facts.Exists || facts.Closed != (e.Store.Status == Closed) || facts.Suspended != e.Store.Suspended() || facts.PendingDeletion != !e.Store.Conditions.NotPendingDeletion || facts.FirstExposed != hasCard {
+			t.Errorf("store %d：facts=%+v，exposure=%+v card=%v", e.Store.StoreID, facts, e, hasCard)
 		}
 		if hasCard {
 			withCard++
@@ -737,5 +745,39 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	}
 	if withCard == 0 || withoutCard == 0 {
 		t.Fatalf("測試要同時涵蓋有卡片（%d）與沒有卡片（%d）的店", withCard, withoutCard)
+	}
+	facts, err := f.module.StoreFacts(ctx, visible[0])
+	must(t, err)
+	if !facts.Exists || !facts.FirstExposed || facts.Suspended {
+		t.Fatalf("single store facts=%+v", facts)
+	}
+}
+
+func TestStoreFactsReportsPendingDeletion(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	accountID, st := f.open(t)
+	f.beginDeletion(t, accountID, st.StoreID)
+	facts, err := f.module.StoreFacts(ctx, st.StoreID)
+	must(t, err)
+	if !facts.Exists || !facts.PendingDeletion || facts.Suspended {
+		t.Fatalf("pending-deletion store facts = %+v", facts)
+	}
+}
+
+func TestStoreFactsUsesPublicCardDuringExposureStampLag(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	_, st := f.exposable(t)
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET first_exposed_at = NULL WHERE store_id = $1", st.StoreID)
+	must(t, err)
+	facts, err := f.module.StoreFacts(ctx, st.StoreID)
+	must(t, err)
+	cards, err := f.module.StoreCards(ctx, []int64{st.StoreID})
+	must(t, err)
+	if !facts.Exists || !facts.FirstExposed || len(cards) != 1 || cards[0].StoreID != st.StoreID {
+		t.Fatalf("unstamped exposable store facts=%+v cards=%+v", facts, cards)
 	}
 }

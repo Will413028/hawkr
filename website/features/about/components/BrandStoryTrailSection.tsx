@@ -1,12 +1,5 @@
 import BrandLogo from "@/components/shared/BrandLogo";
 
-/**
- * 品牌使命 3 卡 — copied from HomePage's `.story-trail` section so the
- * /about page can render the trust narrative independently. PR3 will
- * thin HomePage and let it import this same component instead of the
- * duplicate inline JSX. Classnames intentionally preserved to inherit
- * the existing CSS in `styles/features/home.css`.
- */
 export default function BrandStoryTrailSection() {
 	return (
 		<section className="story-trail">

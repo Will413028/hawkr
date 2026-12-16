@@ -12,11 +12,6 @@ import { compiledMatcher } from "./helpers/middleware-matcher";
 
 const publicDir = fileURLToPath(new URL("../public", import.meta.url));
 
-/**
- * The matcher keeps `public/`'s top-level directories out of the middleware (something serves them),
- * and nothing else. If it listed fewer, `next start` and dev would rewrite their files to `/zh-TW/…`
- * and 404 them; if it listed more, a page route of that name would never see the middleware.
- */
 test("the matcher's public/ directory list is exactly the directories under public/", () => {
 	const listed = config.matcher[0].match(
 		/\(\?:((?:[A-Za-z]+\|)+[A-Za-z]+)\)\//,
@@ -39,7 +34,6 @@ test("public/ holds no root-level file the matcher would send through the middle
 		.filter((entry) => entry.isFile())
 		.map((entry) => entry.name)
 		.sort();
-	// The association file is in NON_LOCALIZED_EXACT.
 	assert.deepEqual(rootFiles, ["apple-app-site-association"]);
 });
 
@@ -72,7 +66,6 @@ test("the navigation layer's file lists are the matcher's: what the middleware s
 		[...GENERATED_ROOT_FILES].map((file) => file.slice(1)).sort(),
 		files[1].replaceAll("\\", "").split("|").sort(),
 	);
-	// and behaviorally, through the compiled expression: a path the matcher leaves out is not a page
 	const regex = compiledMatcher();
 	for (const path of [
 		"/robots.txt",
@@ -81,7 +74,6 @@ test("the navigation layer's file lists are the matcher's: what the middleware s
 		"/icon.svg",
 		"/placeholders/products/1.png",
 		"/brand/wordmark.svg",
-		"/templates/x.csv",
 		"/_next/static/x.js",
 		"/api/v1/x",
 	]) {

@@ -6,15 +6,9 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 庫存交易協調表 Entity
- *
- * 用途：記錄 Deduct/Restore 操作快照與狀態，支援崩潰復原
- */
 @Data
 @TableName(value = "stock_tx_records", autoResultMap = true)
 public class StockTxRecordEntity {
-
     @TableId(type = IdType.INPUT, value = "stock_tx_id")
     private String stockTxId;
 
@@ -24,9 +18,6 @@ public class StockTxRecordEntity {
 
     private String status;
 
-    /**
-     * items 快照（sku_id + qty），JSONB
-     */
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String payloadSnapshot;
 

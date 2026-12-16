@@ -1,4 +1,3 @@
-// Package stint 提供買家 stint 鎖定與狀態檢查。
 package stint
 
 import (
@@ -9,7 +8,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Require 鎖定存活 stint；active 為 true 時拒絕 pending。
 func Require(ctx context.Context, queries *store.Queries, id int64, active bool) (store.BuyerBuyer, error) {
 	if err := model.Positive(id); err != nil {
 		return store.BuyerBuyer{}, err
@@ -27,8 +25,6 @@ func Require(ctx context.Context, queries *store.Queries, id int64, active bool)
 	return buyerRow, nil
 }
 
-// RequireActiveShared 以共享鎖確認 stint 是營運中：BeginDeletion 的排他鎖要等持有共享鎖的 transaction 提交才拿得到，
-// 拿到之後才開始的寫入會看到買家已不是營運中。已關閉回 NotFound，刪除中回 FailedPrecondition。
 func RequireActiveShared(ctx context.Context, queries *store.Queries, id int64) error {
 	if err := model.Positive(id); err != nil {
 		return err
@@ -46,7 +42,20 @@ func RequireActiveShared(ctx context.Context, queries *store.Queries, id int64) 
 	return nil
 }
 
-// Profile 將儲存的 stint 轉成公開 profile。
+func RequireNotClosedShared(ctx context.Context, queries *store.Queries, id int64) error {
+	if err := model.Positive(id); err != nil {
+		return err
+	}
+	buyerRow, err := queries.LockBuyerShared(ctx, id)
+	if err != nil {
+		return model.Error(err)
+	}
+	if buyerRow.Status == string(model.Closed) || buyerRow.PiiClearedAt != nil {
+		return apperr.NotFound("買家已關閉")
+	}
+	return nil
+}
+
 func Profile(buyerRow store.BuyerBuyer) model.Profile {
 	profile := model.Profile{
 		BuyerID:      buyerRow.BuyerID,

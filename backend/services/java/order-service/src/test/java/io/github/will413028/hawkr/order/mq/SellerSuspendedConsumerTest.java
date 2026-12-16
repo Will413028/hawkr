@@ -21,13 +21,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 賣家停權批次取消掃描必須用事件的 store_id，不是 accountId（帳號重開店後兩者會分岔）——
- * 比照 coupon-service 同名測試（Plan C Phase 1 Task 2 已修過的同款 bug，order-service 當時漏掉）。
- */
 @ExtendWith(MockitoExtension.class)
 class SellerSuspendedConsumerTest {
-
     @Mock OrderRepository orderRepository;
     @Mock OrderExpiryCancellationService orderExpiryCancellationService;
     @Mock Channel channel;

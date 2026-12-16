@@ -1,7 +1,7 @@
 import SellerPostsPage, {
 	generateMetadata,
 } from "@/features/sellers/posts/SellerPostsPage";
-import { getCachedSeller } from "@/lib/api/cached";
+import { getCachedStore } from "@/lib/api/cached";
 import { sellerStaticParams } from "@/lib/api/static-params";
 
 export { generateMetadata };
@@ -14,12 +14,10 @@ export const generateStaticParams = sellerStaticParams;
 
 export default async function Page(props: Props) {
 	const { id } = await props.params;
-	const seller = await getCachedSeller(id);
+	const seller = await getCachedStore(id);
 	const name = seller?.name ?? "商家";
 	return (
 		<>
-			{/* Keep exactly one semantic heading in the atomic route subtree.
-			    SellerProfileV2 renders the same visible name as a non-heading. */}
 			<h1 className="sr-only">{name}</h1>
 			<SellerPostsPage params={props.params} />
 		</>

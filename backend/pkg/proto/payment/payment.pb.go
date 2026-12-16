@@ -208,11 +208,7 @@ type PaymentResult struct {
 	Status      string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`                              // 交易狀態 value（0=INIT, 1=PAID, 2=FAILED, 3=EXPIRED, 4=CONFLICT, 5=CLOSED）
 	// 信用卡 UPP 表單資料（前端需組裝 form POST 到 PayUni）
 	UppFormData *UppFormData `protobuf:"bytes,6,opt,name=upp_form_data,json=uppFormData,proto3" json:"upp_form_data,omitempty"`
-	// ATM 專用
-	AtmBankCode       string `protobuf:"bytes,7,opt,name=atm_bank_code,json=atmBankCode,proto3" json:"atm_bank_code,omitempty"`
-	AtmVirtualAccount string `protobuf:"bytes,8,opt,name=atm_virtual_account,json=atmVirtualAccount,proto3" json:"atm_virtual_account,omitempty"`
-	AtmExpireDate     string `protobuf:"bytes,9,opt,name=atm_expire_date,json=atmExpireDate,proto3" json:"atm_expire_date,omitempty"`
-	ExpireAt          string `protobuf:"bytes,12,opt,name=expire_at,json=expireAt,proto3" json:"expire_at,omitempty"` // Unix timestamp 毫秒（數字字串）
+	ExpireAt    string       `protobuf:"bytes,12,opt,name=expire_at,json=expireAt,proto3" json:"expire_at,omitempty"` // Unix timestamp 毫秒（數字字串）
 	// 完整的 WebView 開啟 URL（含 base64 編碼表單資料，由 Payment Service 組裝）
 	RedirectUrl   string `protobuf:"bytes,13,opt,name=redirect_url,json=redirectUrl,proto3" json:"redirect_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -289,27 +285,6 @@ func (x *PaymentResult) GetUppFormData() *UppFormData {
 		return x.UppFormData
 	}
 	return nil
-}
-
-func (x *PaymentResult) GetAtmBankCode() string {
-	if x != nil {
-		return x.AtmBankCode
-	}
-	return ""
-}
-
-func (x *PaymentResult) GetAtmVirtualAccount() string {
-	if x != nil {
-		return x.AtmVirtualAccount
-	}
-	return ""
-}
-
-func (x *PaymentResult) GetAtmExpireDate() string {
-	if x != nil {
-		return x.AtmExpireDate
-	}
-	return ""
 }
 
 func (x *PaymentResult) GetExpireAt() string {
@@ -517,26 +492,23 @@ func (x *GetPaymentResponse) GetData() *PaymentDetail {
 }
 
 type PaymentDetail struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	TradeNo           string                 `protobuf:"bytes,1,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
-	OrderId           string                 `protobuf:"bytes,2,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
-	MerId             string                 `protobuf:"bytes,3,opt,name=mer_id,json=merId,proto3" json:"mer_id,omitempty"`
-	BuyerId           string                 `protobuf:"bytes,4,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`             // 買家 buyer_id（2026-08-02 由 account_id 改名，值本來就是 buyer_id）
-	PaymentType       string                 `protobuf:"bytes,5,opt,name=payment_type,json=paymentType,proto3" json:"payment_type,omitempty"` // 支付方式 value
-	Amount            string                 `protobuf:"bytes,6,opt,name=amount,proto3" json:"amount,omitempty"`                              // 金額（新台幣元，數字字串格式）
-	ProductName       string                 `protobuf:"bytes,7,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
-	Status            string                 `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"` // 交易狀態 value
-	ProviderTradeNo   string                 `protobuf:"bytes,9,opt,name=provider_trade_no,json=providerTradeNo,proto3" json:"provider_trade_no,omitempty"`
-	ProviderStatus    string                 `protobuf:"bytes,10,opt,name=provider_status,json=providerStatus,proto3" json:"provider_status,omitempty"`
-	ProviderMessage   string                 `protobuf:"bytes,11,opt,name=provider_message,json=providerMessage,proto3" json:"provider_message,omitempty"`
-	AtmBankCode       string                 `protobuf:"bytes,12,opt,name=atm_bank_code,json=atmBankCode,proto3" json:"atm_bank_code,omitempty"`
-	AtmVirtualAccount string                 `protobuf:"bytes,13,opt,name=atm_virtual_account,json=atmVirtualAccount,proto3" json:"atm_virtual_account,omitempty"`
-	AtmExpireDate     string                 `protobuf:"bytes,14,opt,name=atm_expire_date,json=atmExpireDate,proto3" json:"atm_expire_date,omitempty"`
-	PayTime           string                 `protobuf:"bytes,15,opt,name=pay_time,json=payTime,proto3" json:"pay_time,omitempty"`       // Unix timestamp 毫秒（數字字串）
-	ClosedAt          string                 `protobuf:"bytes,16,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`    // Unix timestamp 毫秒（數字字串）
-	ExpireAt          string                 `protobuf:"bytes,17,opt,name=expire_at,json=expireAt,proto3" json:"expire_at,omitempty"`    // Unix timestamp 毫秒（數字字串）
-	CreatedAt         string                 `protobuf:"bytes,18,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"` // Unix timestamp 毫秒（數字字串）
-	UpdatedAt         string                 `protobuf:"bytes,19,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"` // Unix timestamp 毫秒（數字字串）
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	TradeNo         string                 `protobuf:"bytes,1,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
+	OrderId         string                 `protobuf:"bytes,2,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	MerId           string                 `protobuf:"bytes,3,opt,name=mer_id,json=merId,proto3" json:"mer_id,omitempty"`
+	BuyerId         string                 `protobuf:"bytes,4,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`             // 買家 buyer_id（2026-08-02 由 account_id 改名，值本來就是 buyer_id）
+	PaymentType     string                 `protobuf:"bytes,5,opt,name=payment_type,json=paymentType,proto3" json:"payment_type,omitempty"` // 支付方式 value
+	Amount          string                 `protobuf:"bytes,6,opt,name=amount,proto3" json:"amount,omitempty"`                              // 金額（新台幣元，數字字串格式）
+	ProductName     string                 `protobuf:"bytes,7,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
+	Status          string                 `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"` // 交易狀態 value
+	ProviderTradeNo string                 `protobuf:"bytes,9,opt,name=provider_trade_no,json=providerTradeNo,proto3" json:"provider_trade_no,omitempty"`
+	ProviderStatus  string                 `protobuf:"bytes,10,opt,name=provider_status,json=providerStatus,proto3" json:"provider_status,omitempty"`
+	ProviderMessage string                 `protobuf:"bytes,11,opt,name=provider_message,json=providerMessage,proto3" json:"provider_message,omitempty"`
+	PayTime         string                 `protobuf:"bytes,15,opt,name=pay_time,json=payTime,proto3" json:"pay_time,omitempty"`       // Unix timestamp 毫秒（數字字串）
+	ClosedAt        string                 `protobuf:"bytes,16,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`    // Unix timestamp 毫秒（數字字串）
+	ExpireAt        string                 `protobuf:"bytes,17,opt,name=expire_at,json=expireAt,proto3" json:"expire_at,omitempty"`    // Unix timestamp 毫秒（數字字串）
+	CreatedAt       string                 `protobuf:"bytes,18,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"` // Unix timestamp 毫秒（數字字串）
+	UpdatedAt       string                 `protobuf:"bytes,19,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"` // Unix timestamp 毫秒（數字字串）
 	// §2A.6 重複付款顯示欄位
 	IsDuplicate       bool   `protobuf:"varint,20,opt,name=is_duplicate,json=isDuplicate,proto3" json:"is_duplicate,omitempty"`                  // 是否為重複付款副 row
 	DuplicateSequence string `protobuf:"bytes,21,opt,name=duplicate_sequence,json=duplicateSequence,proto3" json:"duplicate_sequence,omitempty"` // 重複付款序號（1, 2, 3...），主 row 為空字串
@@ -651,27 +623,6 @@ func (x *PaymentDetail) GetProviderStatus() string {
 func (x *PaymentDetail) GetProviderMessage() string {
 	if x != nil {
 		return x.ProviderMessage
-	}
-	return ""
-}
-
-func (x *PaymentDetail) GetAtmBankCode() string {
-	if x != nil {
-		return x.AtmBankCode
-	}
-	return ""
-}
-
-func (x *PaymentDetail) GetAtmVirtualAccount() string {
-	if x != nil {
-		return x.AtmVirtualAccount
-	}
-	return ""
-}
-
-func (x *PaymentDetail) GetAtmExpireDate() string {
-	if x != nil {
-		return x.AtmExpireDate
 	}
 	return ""
 }
@@ -1895,22 +1846,20 @@ func (x *CreateRefundResponse) GetData() *RefundDetail {
 }
 
 type RefundDetail struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	RefundNo            string                 `protobuf:"bytes,1,opt,name=refund_no,json=refundNo,proto3" json:"refund_no,omitempty"`
-	TradeNo             string                 `protobuf:"bytes,2,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
-	OrderId             string                 `protobuf:"bytes,3,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
-	Amount              string                 `protobuf:"bytes,4,opt,name=amount,proto3" json:"amount,omitempty"` // 退款金額（新台幣元，數字字串格式）
-	Status              string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"` // 退款狀態 value（0=REQUESTED, 1=PROCESSING, 2=SUCCEEDED, 3=FAILED）
-	Reason              string                 `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
-	ProviderRefundNo    string                 `protobuf:"bytes,7,opt,name=provider_refund_no,json=providerRefundNo,proto3" json:"provider_refund_no,omitempty"`
-	ProviderStatus      string                 `protobuf:"bytes,8,opt,name=provider_status,json=providerStatus,proto3" json:"provider_status,omitempty"` // 收斂規範 §4.4：sync 寫 response.Status；async webhook 寫 inner RefundStatus（1/2）
-	ProviderMessage     string                 `protobuf:"bytes,9,opt,name=provider_message,json=providerMessage,proto3" json:"provider_message,omitempty"`
-	CompletedAt         string                 `protobuf:"bytes,10,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`                           // Unix timestamp 毫秒（數字字串）
-	CreatedAt           string                 `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`                                 // Unix timestamp 毫秒（數字字串）
-	EstimatedRefundDate string                 `protobuf:"bytes,12,opt,name=estimated_refund_date,json=estimatedRefundDate,proto3" json:"estimated_refund_date,omitempty"` // ATM sync success：PayUni EstimatedRefundDate（YYYY-MM-DD，空字串代表無值）
-	BankDate            string                 `protobuf:"bytes,13,opt,name=bank_date,json=bankDate,proto3" json:"bank_date,omitempty"`                                    // ATM async RefundStatus=1：webhook BankDate（YYYY-MM-DD，空字串代表無值）
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	RefundNo         string                 `protobuf:"bytes,1,opt,name=refund_no,json=refundNo,proto3" json:"refund_no,omitempty"`
+	TradeNo          string                 `protobuf:"bytes,2,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
+	OrderId          string                 `protobuf:"bytes,3,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	Amount           string                 `protobuf:"bytes,4,opt,name=amount,proto3" json:"amount,omitempty"` // 退款金額（新台幣元，數字字串格式）
+	Status           string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"` // 退款狀態 value（0=REQUESTED, 1=PROCESSING, 2=SUCCEEDED, 3=FAILED）
+	Reason           string                 `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	ProviderRefundNo string                 `protobuf:"bytes,7,opt,name=provider_refund_no,json=providerRefundNo,proto3" json:"provider_refund_no,omitempty"`
+	ProviderStatus   string                 `protobuf:"bytes,8,opt,name=provider_status,json=providerStatus,proto3" json:"provider_status,omitempty"` // 收斂規範 §4.4：sync 寫 response.Status；async webhook 寫 inner RefundStatus（1/2）
+	ProviderMessage  string                 `protobuf:"bytes,9,opt,name=provider_message,json=providerMessage,proto3" json:"provider_message,omitempty"`
+	CompletedAt      string                 `protobuf:"bytes,10,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"` // Unix timestamp 毫秒（數字字串）
+	CreatedAt        string                 `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`       // Unix timestamp 毫秒（數字字串）
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RefundDetail) Reset() {
@@ -2016,20 +1965,6 @@ func (x *RefundDetail) GetCompletedAt() string {
 func (x *RefundDetail) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
-	}
-	return ""
-}
-
-func (x *RefundDetail) GetEstimatedRefundDate() string {
-	if x != nil {
-		return x.EstimatedRefundDate
-	}
-	return ""
-}
-
-func (x *RefundDetail) GetBankDate() string {
-	if x != nil {
-		return x.BankDate
 	}
 	return ""
 }
@@ -2734,170 +2669,6 @@ func (x *GrantPaymentResult) GetGrantedAt() string {
 	return ""
 }
 
-type GetRefundPageUrlRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TradeNo       string                 `protobuf:"bytes,1,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`       // Payment trade_no
-	Amount        string                 `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`                        // 退款金額
-	ReturnUrl     string                 `protobuf:"bytes,3,opt,name=return_url,json=returnUrl,proto3" json:"return_url,omitempty"` // PayUni 完成後導回 URL
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetRefundPageUrlRequest) Reset() {
-	*x = GetRefundPageUrlRequest{}
-	mi := &file_payment_payment_proto_msgTypes[42]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetRefundPageUrlRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetRefundPageUrlRequest) ProtoMessage() {}
-
-func (x *GetRefundPageUrlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[42]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetRefundPageUrlRequest.ProtoReflect.Descriptor instead.
-func (*GetRefundPageUrlRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{42}
-}
-
-func (x *GetRefundPageUrlRequest) GetTradeNo() string {
-	if x != nil {
-		return x.TradeNo
-	}
-	return ""
-}
-
-func (x *GetRefundPageUrlRequest) GetAmount() string {
-	if x != nil {
-		return x.Amount
-	}
-	return ""
-}
-
-func (x *GetRefundPageUrlRequest) GetReturnUrl() string {
-	if x != nil {
-		return x.ReturnUrl
-	}
-	return ""
-}
-
-type GetRefundPageUrlResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Code          int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *RefundPageData        `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetRefundPageUrlResponse) Reset() {
-	*x = GetRefundPageUrlResponse{}
-	mi := &file_payment_payment_proto_msgTypes[43]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetRefundPageUrlResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetRefundPageUrlResponse) ProtoMessage() {}
-
-func (x *GetRefundPageUrlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[43]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetRefundPageUrlResponse.ProtoReflect.Descriptor instead.
-func (*GetRefundPageUrlResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{43}
-}
-
-func (x *GetRefundPageUrlResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *GetRefundPageUrlResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *GetRefundPageUrlResponse) GetData() *RefundPageData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type RefundPageData struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RedirectUrl   string                 `protobuf:"bytes,1,opt,name=redirect_url,json=redirectUrl,proto3" json:"redirect_url,omitempty"` // 組裝好的 redirect URL（含加密參數）
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RefundPageData) Reset() {
-	*x = RefundPageData{}
-	mi := &file_payment_payment_proto_msgTypes[44]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RefundPageData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RefundPageData) ProtoMessage() {}
-
-func (x *RefundPageData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[44]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RefundPageData.ProtoReflect.Descriptor instead.
-func (*RefundPageData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{44}
-}
-
-func (x *RefundPageData) GetRedirectUrl() string {
-	if x != nil {
-		return x.RedirectUrl
-	}
-	return ""
-}
-
 type HandlePaymentPageReturnRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	EncryptInfo   string                 `protobuf:"bytes,1,opt,name=encrypt_info,json=encryptInfo,proto3" json:"encrypt_info,omitempty"` // PayUni Form POST 的 EncryptInfo（AES 加密）
@@ -2908,7 +2679,7 @@ type HandlePaymentPageReturnRequest struct {
 
 func (x *HandlePaymentPageReturnRequest) Reset() {
 	*x = HandlePaymentPageReturnRequest{}
-	mi := &file_payment_payment_proto_msgTypes[45]
+	mi := &file_payment_payment_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2920,7 +2691,7 @@ func (x *HandlePaymentPageReturnRequest) String() string {
 func (*HandlePaymentPageReturnRequest) ProtoMessage() {}
 
 func (x *HandlePaymentPageReturnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[45]
+	mi := &file_payment_payment_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2933,7 +2704,7 @@ func (x *HandlePaymentPageReturnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandlePaymentPageReturnRequest.ProtoReflect.Descriptor instead.
 func (*HandlePaymentPageReturnRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{45}
+	return file_payment_payment_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *HandlePaymentPageReturnRequest) GetEncryptInfo() string {
@@ -2961,7 +2732,7 @@ type HandlePaymentPageReturnResponse struct {
 
 func (x *HandlePaymentPageReturnResponse) Reset() {
 	*x = HandlePaymentPageReturnResponse{}
-	mi := &file_payment_payment_proto_msgTypes[46]
+	mi := &file_payment_payment_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2973,7 +2744,7 @@ func (x *HandlePaymentPageReturnResponse) String() string {
 func (*HandlePaymentPageReturnResponse) ProtoMessage() {}
 
 func (x *HandlePaymentPageReturnResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[46]
+	mi := &file_payment_payment_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2986,7 +2757,7 @@ func (x *HandlePaymentPageReturnResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandlePaymentPageReturnResponse.ProtoReflect.Descriptor instead.
 func (*HandlePaymentPageReturnResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{46}
+	return file_payment_payment_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *HandlePaymentPageReturnResponse) GetCode() int32 {
@@ -3006,330 +2777,6 @@ func (x *HandlePaymentPageReturnResponse) GetMessage() string {
 func (x *HandlePaymentPageReturnResponse) GetRedirectUrl() string {
 	if x != nil {
 		return x.RedirectUrl
-	}
-	return ""
-}
-
-type DecryptPayUniResultRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	EncryptInfo   string                 `protobuf:"bytes,1,opt,name=encrypt_info,json=encryptInfo,proto3" json:"encrypt_info,omitempty"` // PayUni 加密資料
-	HashInfo      string                 `protobuf:"bytes,2,opt,name=hash_info,json=hashInfo,proto3" json:"hash_info,omitempty"`          // PayUni 簽章
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DecryptPayUniResultRequest) Reset() {
-	*x = DecryptPayUniResultRequest{}
-	mi := &file_payment_payment_proto_msgTypes[47]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DecryptPayUniResultRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DecryptPayUniResultRequest) ProtoMessage() {}
-
-func (x *DecryptPayUniResultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[47]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DecryptPayUniResultRequest.ProtoReflect.Descriptor instead.
-func (*DecryptPayUniResultRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{47}
-}
-
-func (x *DecryptPayUniResultRequest) GetEncryptInfo() string {
-	if x != nil {
-		return x.EncryptInfo
-	}
-	return ""
-}
-
-func (x *DecryptPayUniResultRequest) GetHashInfo() string {
-	if x != nil {
-		return x.HashInfo
-	}
-	return ""
-}
-
-type DecryptPayUniResultResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Code          int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *DecryptedPayUniData   `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DecryptPayUniResultResponse) Reset() {
-	*x = DecryptPayUniResultResponse{}
-	mi := &file_payment_payment_proto_msgTypes[48]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DecryptPayUniResultResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DecryptPayUniResultResponse) ProtoMessage() {}
-
-func (x *DecryptPayUniResultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[48]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DecryptPayUniResultResponse.ProtoReflect.Descriptor instead.
-func (*DecryptPayUniResultResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{48}
-}
-
-func (x *DecryptPayUniResultResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *DecryptPayUniResultResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *DecryptPayUniResultResponse) GetData() *DecryptedPayUniData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type DecryptedPayUniData struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Status              string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`                                                        // PayUni Status（SUCCESS / 錯誤代碼）
-	MerTradeNo          string                 `protobuf:"bytes,2,opt,name=mer_trade_no,json=merTradeNo,proto3" json:"mer_trade_no,omitempty"`                            // 商店訂單編號
-	TradeNo             string                 `protobuf:"bytes,3,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`                                       // PayUni UNi 序號
-	RefundAmt           string                 `protobuf:"bytes,4,opt,name=refund_amt,json=refundAmt,proto3" json:"refund_amt,omitempty"`                                 // 退款金額
-	PaymentType         string                 `protobuf:"bytes,5,opt,name=payment_type,json=paymentType,proto3" json:"payment_type,omitempty"`                           // 支付工具（2=ATM, 3=超商代碼）
-	EstimatedRefundDate string                 `protobuf:"bytes,6,opt,name=estimated_refund_date,json=estimatedRefundDate,proto3" json:"estimated_refund_date,omitempty"` // 預計扣款日期（YYYY-MM-DD）
-	ErrorMessage        string                 `protobuf:"bytes,7,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`                        // 失敗時的錯誤訊息
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
-}
-
-func (x *DecryptedPayUniData) Reset() {
-	*x = DecryptedPayUniData{}
-	mi := &file_payment_payment_proto_msgTypes[49]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DecryptedPayUniData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DecryptedPayUniData) ProtoMessage() {}
-
-func (x *DecryptedPayUniData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[49]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DecryptedPayUniData.ProtoReflect.Descriptor instead.
-func (*DecryptedPayUniData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{49}
-}
-
-func (x *DecryptedPayUniData) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *DecryptedPayUniData) GetMerTradeNo() string {
-	if x != nil {
-		return x.MerTradeNo
-	}
-	return ""
-}
-
-func (x *DecryptedPayUniData) GetTradeNo() string {
-	if x != nil {
-		return x.TradeNo
-	}
-	return ""
-}
-
-func (x *DecryptedPayUniData) GetRefundAmt() string {
-	if x != nil {
-		return x.RefundAmt
-	}
-	return ""
-}
-
-func (x *DecryptedPayUniData) GetPaymentType() string {
-	if x != nil {
-		return x.PaymentType
-	}
-	return ""
-}
-
-func (x *DecryptedPayUniData) GetEstimatedRefundDate() string {
-	if x != nil {
-		return x.EstimatedRefundDate
-	}
-	return ""
-}
-
-func (x *DecryptedPayUniData) GetErrorMessage() string {
-	if x != nil {
-		return x.ErrorMessage
-	}
-	return ""
-}
-
-type AckAtmRefundAcceptedRequest struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	RefundNo            string                 `protobuf:"bytes,1,opt,name=refund_no,json=refundNo,proto3" json:"refund_no,omitempty"`                                    // payment_refunds.refund_no（AfterSales 從 refund_tasks.external_ref_id 取得）
-	ProviderStatus      string                 `protobuf:"bytes,2,opt,name=provider_status,json=providerStatus,proto3" json:"provider_status,omitempty"`                  // PayUni 同步 Status（通常 "SUCCESS"）
-	ProviderMessage     string                 `protobuf:"bytes,3,opt,name=provider_message,json=providerMessage,proto3" json:"provider_message,omitempty"`               // PayUni 同步 Message（空字串允許）
-	EstimatedRefundDate string                 `protobuf:"bytes,4,opt,name=estimated_refund_date,json=estimatedRefundDate,proto3" json:"estimated_refund_date,omitempty"` // PayUni 回頁面 EstimatedRefundDate（YYYY-MM-DD，允許空字串）
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
-}
-
-func (x *AckAtmRefundAcceptedRequest) Reset() {
-	*x = AckAtmRefundAcceptedRequest{}
-	mi := &file_payment_payment_proto_msgTypes[50]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AckAtmRefundAcceptedRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AckAtmRefundAcceptedRequest) ProtoMessage() {}
-
-func (x *AckAtmRefundAcceptedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[50]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AckAtmRefundAcceptedRequest.ProtoReflect.Descriptor instead.
-func (*AckAtmRefundAcceptedRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{50}
-}
-
-func (x *AckAtmRefundAcceptedRequest) GetRefundNo() string {
-	if x != nil {
-		return x.RefundNo
-	}
-	return ""
-}
-
-func (x *AckAtmRefundAcceptedRequest) GetProviderStatus() string {
-	if x != nil {
-		return x.ProviderStatus
-	}
-	return ""
-}
-
-func (x *AckAtmRefundAcceptedRequest) GetProviderMessage() string {
-	if x != nil {
-		return x.ProviderMessage
-	}
-	return ""
-}
-
-func (x *AckAtmRefundAcceptedRequest) GetEstimatedRefundDate() string {
-	if x != nil {
-		return x.EstimatedRefundDate
-	}
-	return ""
-}
-
-type AckAtmRefundAcceptedResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Code          int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AckAtmRefundAcceptedResponse) Reset() {
-	*x = AckAtmRefundAcceptedResponse{}
-	mi := &file_payment_payment_proto_msgTypes[51]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AckAtmRefundAcceptedResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AckAtmRefundAcceptedResponse) ProtoMessage() {}
-
-func (x *AckAtmRefundAcceptedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[51]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AckAtmRefundAcceptedResponse.ProtoReflect.Descriptor instead.
-func (*AckAtmRefundAcceptedResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{51}
-}
-
-func (x *AckAtmRefundAcceptedResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *AckAtmRefundAcceptedResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
 	}
 	return ""
 }
@@ -3360,7 +2807,7 @@ type ListPaymentTransactionsForAdminRequest struct {
 
 func (x *ListPaymentTransactionsForAdminRequest) Reset() {
 	*x = ListPaymentTransactionsForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[52]
+	mi := &file_payment_payment_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3372,7 +2819,7 @@ func (x *ListPaymentTransactionsForAdminRequest) String() string {
 func (*ListPaymentTransactionsForAdminRequest) ProtoMessage() {}
 
 func (x *ListPaymentTransactionsForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[52]
+	mi := &file_payment_payment_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3385,7 +2832,7 @@ func (x *ListPaymentTransactionsForAdminRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use ListPaymentTransactionsForAdminRequest.ProtoReflect.Descriptor instead.
 func (*ListPaymentTransactionsForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{52}
+	return file_payment_payment_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListPaymentTransactionsForAdminRequest) GetAccountId() int64 {
@@ -3483,7 +2930,7 @@ type ListPaymentTransactionsForAdminResponse struct {
 
 func (x *ListPaymentTransactionsForAdminResponse) Reset() {
 	*x = ListPaymentTransactionsForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[53]
+	mi := &file_payment_payment_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3495,7 +2942,7 @@ func (x *ListPaymentTransactionsForAdminResponse) String() string {
 func (*ListPaymentTransactionsForAdminResponse) ProtoMessage() {}
 
 func (x *ListPaymentTransactionsForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[53]
+	mi := &file_payment_payment_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3508,7 +2955,7 @@ func (x *ListPaymentTransactionsForAdminResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use ListPaymentTransactionsForAdminResponse.ProtoReflect.Descriptor instead.
 func (*ListPaymentTransactionsForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{53}
+	return file_payment_payment_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListPaymentTransactionsForAdminResponse) GetCode() int32 {
@@ -3544,7 +2991,7 @@ type ListPaymentTransactionsForAdminData struct {
 
 func (x *ListPaymentTransactionsForAdminData) Reset() {
 	*x = ListPaymentTransactionsForAdminData{}
-	mi := &file_payment_payment_proto_msgTypes[54]
+	mi := &file_payment_payment_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3556,7 +3003,7 @@ func (x *ListPaymentTransactionsForAdminData) String() string {
 func (*ListPaymentTransactionsForAdminData) ProtoMessage() {}
 
 func (x *ListPaymentTransactionsForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[54]
+	mi := &file_payment_payment_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3569,7 +3016,7 @@ func (x *ListPaymentTransactionsForAdminData) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ListPaymentTransactionsForAdminData.ProtoReflect.Descriptor instead.
 func (*ListPaymentTransactionsForAdminData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{54}
+	return file_payment_payment_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListPaymentTransactionsForAdminData) GetRecords() []*AdminPaymentTransactionSummary {
@@ -3620,7 +3067,7 @@ type AdminPaymentTransactionSummary struct {
 
 func (x *AdminPaymentTransactionSummary) Reset() {
 	*x = AdminPaymentTransactionSummary{}
-	mi := &file_payment_payment_proto_msgTypes[55]
+	mi := &file_payment_payment_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3632,7 +3079,7 @@ func (x *AdminPaymentTransactionSummary) String() string {
 func (*AdminPaymentTransactionSummary) ProtoMessage() {}
 
 func (x *AdminPaymentTransactionSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[55]
+	mi := &file_payment_payment_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3645,7 +3092,7 @@ func (x *AdminPaymentTransactionSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminPaymentTransactionSummary.ProtoReflect.Descriptor instead.
 func (*AdminPaymentTransactionSummary) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{55}
+	return file_payment_payment_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *AdminPaymentTransactionSummary) GetTradeNo() string {
@@ -3742,7 +3189,7 @@ type GetPaymentTransactionForAdminRequest struct {
 
 func (x *GetPaymentTransactionForAdminRequest) Reset() {
 	*x = GetPaymentTransactionForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[56]
+	mi := &file_payment_payment_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3754,7 +3201,7 @@ func (x *GetPaymentTransactionForAdminRequest) String() string {
 func (*GetPaymentTransactionForAdminRequest) ProtoMessage() {}
 
 func (x *GetPaymentTransactionForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[56]
+	mi := &file_payment_payment_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3767,7 +3214,7 @@ func (x *GetPaymentTransactionForAdminRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use GetPaymentTransactionForAdminRequest.ProtoReflect.Descriptor instead.
 func (*GetPaymentTransactionForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{56}
+	return file_payment_payment_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *GetPaymentTransactionForAdminRequest) GetAccountId() int64 {
@@ -3795,7 +3242,7 @@ type GetPaymentTransactionForAdminResponse struct {
 
 func (x *GetPaymentTransactionForAdminResponse) Reset() {
 	*x = GetPaymentTransactionForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[57]
+	mi := &file_payment_payment_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3807,7 +3254,7 @@ func (x *GetPaymentTransactionForAdminResponse) String() string {
 func (*GetPaymentTransactionForAdminResponse) ProtoMessage() {}
 
 func (x *GetPaymentTransactionForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[57]
+	mi := &file_payment_payment_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3820,7 +3267,7 @@ func (x *GetPaymentTransactionForAdminResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use GetPaymentTransactionForAdminResponse.ProtoReflect.Descriptor instead.
 func (*GetPaymentTransactionForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{57}
+	return file_payment_payment_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetPaymentTransactionForAdminResponse) GetCode() int32 {
@@ -3845,26 +3292,23 @@ func (x *GetPaymentTransactionForAdminResponse) GetData() *AdminPaymentTransacti
 }
 
 type AdminPaymentTransactionDetail struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	TradeNo           string                 `protobuf:"bytes,1,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
-	OrderNo           string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	BuyerId           string                 `protobuf:"bytes,3,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"` // 買家 buyer_id（2026-08-02 由 account_id 改名，值本來就是 buyer_id）
-	MerId             string                 `protobuf:"bytes,4,opt,name=mer_id,json=merId,proto3" json:"mer_id,omitempty"`
-	Amount            string                 `protobuf:"bytes,5,opt,name=amount,proto3" json:"amount,omitempty"`
-	PaymentType       string                 `protobuf:"bytes,6,opt,name=payment_type,json=paymentType,proto3" json:"payment_type,omitempty"`
-	ProductName       string                 `protobuf:"bytes,7,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
-	Status            string                 `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"`
-	ProviderStatus    string                 `protobuf:"bytes,9,opt,name=provider_status,json=providerStatus,proto3" json:"provider_status,omitempty"`
-	ProviderMessage   string                 `protobuf:"bytes,10,opt,name=provider_message,json=providerMessage,proto3" json:"provider_message,omitempty"`
-	ProviderTradeNo   string                 `protobuf:"bytes,11,opt,name=provider_trade_no,json=providerTradeNo,proto3" json:"provider_trade_no,omitempty"`
-	AtmBankCode       string                 `protobuf:"bytes,12,opt,name=atm_bank_code,json=atmBankCode,proto3" json:"atm_bank_code,omitempty"`
-	AtmVirtualAccount string                 `protobuf:"bytes,13,opt,name=atm_virtual_account,json=atmVirtualAccount,proto3" json:"atm_virtual_account,omitempty"`
-	AtmExpireDate     string                 `protobuf:"bytes,14,opt,name=atm_expire_date,json=atmExpireDate,proto3" json:"atm_expire_date,omitempty"`
-	PayTime           string                 `protobuf:"bytes,15,opt,name=pay_time,json=payTime,proto3" json:"pay_time,omitempty"`
-	ProviderCreateAt  string                 `protobuf:"bytes,16,opt,name=provider_create_at,json=providerCreateAt,proto3" json:"provider_create_at,omitempty"`
-	ProviderPaidAt    string                 `protobuf:"bytes,17,opt,name=provider_paid_at,json=providerPaidAt,proto3" json:"provider_paid_at,omitempty"`
-	ExpireAt          string                 `protobuf:"bytes,18,opt,name=expire_at,json=expireAt,proto3" json:"expire_at,omitempty"`
-	ClosedAt          string                 `protobuf:"bytes,19,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	TradeNo          string                 `protobuf:"bytes,1,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
+	OrderNo          string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	BuyerId          string                 `protobuf:"bytes,3,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"` // 買家 buyer_id（2026-08-02 由 account_id 改名，值本來就是 buyer_id）
+	MerId            string                 `protobuf:"bytes,4,opt,name=mer_id,json=merId,proto3" json:"mer_id,omitempty"`
+	Amount           string                 `protobuf:"bytes,5,opt,name=amount,proto3" json:"amount,omitempty"`
+	PaymentType      string                 `protobuf:"bytes,6,opt,name=payment_type,json=paymentType,proto3" json:"payment_type,omitempty"`
+	ProductName      string                 `protobuf:"bytes,7,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
+	Status           string                 `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"`
+	ProviderStatus   string                 `protobuf:"bytes,9,opt,name=provider_status,json=providerStatus,proto3" json:"provider_status,omitempty"`
+	ProviderMessage  string                 `protobuf:"bytes,10,opt,name=provider_message,json=providerMessage,proto3" json:"provider_message,omitempty"`
+	ProviderTradeNo  string                 `protobuf:"bytes,11,opt,name=provider_trade_no,json=providerTradeNo,proto3" json:"provider_trade_no,omitempty"`
+	PayTime          string                 `protobuf:"bytes,15,opt,name=pay_time,json=payTime,proto3" json:"pay_time,omitempty"`
+	ProviderCreateAt string                 `protobuf:"bytes,16,opt,name=provider_create_at,json=providerCreateAt,proto3" json:"provider_create_at,omitempty"`
+	ProviderPaidAt   string                 `protobuf:"bytes,17,opt,name=provider_paid_at,json=providerPaidAt,proto3" json:"provider_paid_at,omitempty"`
+	ExpireAt         string                 `protobuf:"bytes,18,opt,name=expire_at,json=expireAt,proto3" json:"expire_at,omitempty"`
+	ClosedAt         string                 `protobuf:"bytes,19,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
 	// 撥款（grant，收斂規範 §9.1 新增）
 	GrantedAt    string `protobuf:"bytes,20,opt,name=granted_at,json=grantedAt,proto3" json:"granted_at,omitempty"`
 	GrantStatus  string `protobuf:"bytes,21,opt,name=grant_status,json=grantStatus,proto3" json:"grant_status,omitempty"`
@@ -3884,7 +3328,7 @@ type AdminPaymentTransactionDetail struct {
 
 func (x *AdminPaymentTransactionDetail) Reset() {
 	*x = AdminPaymentTransactionDetail{}
-	mi := &file_payment_payment_proto_msgTypes[58]
+	mi := &file_payment_payment_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3896,7 +3340,7 @@ func (x *AdminPaymentTransactionDetail) String() string {
 func (*AdminPaymentTransactionDetail) ProtoMessage() {}
 
 func (x *AdminPaymentTransactionDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[58]
+	mi := &file_payment_payment_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3909,7 +3353,7 @@ func (x *AdminPaymentTransactionDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminPaymentTransactionDetail.ProtoReflect.Descriptor instead.
 func (*AdminPaymentTransactionDetail) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{58}
+	return file_payment_payment_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *AdminPaymentTransactionDetail) GetTradeNo() string {
@@ -3985,27 +3429,6 @@ func (x *AdminPaymentTransactionDetail) GetProviderMessage() string {
 func (x *AdminPaymentTransactionDetail) GetProviderTradeNo() string {
 	if x != nil {
 		return x.ProviderTradeNo
-	}
-	return ""
-}
-
-func (x *AdminPaymentTransactionDetail) GetAtmBankCode() string {
-	if x != nil {
-		return x.AtmBankCode
-	}
-	return ""
-}
-
-func (x *AdminPaymentTransactionDetail) GetAtmVirtualAccount() string {
-	if x != nil {
-		return x.AtmVirtualAccount
-	}
-	return ""
-}
-
-func (x *AdminPaymentTransactionDetail) GetAtmExpireDate() string {
-	if x != nil {
-		return x.AtmExpireDate
 	}
 	return ""
 }
@@ -4134,7 +3557,7 @@ type ListRefundsForAdminRequest struct {
 
 func (x *ListRefundsForAdminRequest) Reset() {
 	*x = ListRefundsForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[59]
+	mi := &file_payment_payment_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4146,7 +3569,7 @@ func (x *ListRefundsForAdminRequest) String() string {
 func (*ListRefundsForAdminRequest) ProtoMessage() {}
 
 func (x *ListRefundsForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[59]
+	mi := &file_payment_payment_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4159,7 +3582,7 @@ func (x *ListRefundsForAdminRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRefundsForAdminRequest.ProtoReflect.Descriptor instead.
 func (*ListRefundsForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{59}
+	return file_payment_payment_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ListRefundsForAdminRequest) GetAccountId() int64 {
@@ -4250,7 +3673,7 @@ type ListRefundsForAdminResponse struct {
 
 func (x *ListRefundsForAdminResponse) Reset() {
 	*x = ListRefundsForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[60]
+	mi := &file_payment_payment_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4262,7 +3685,7 @@ func (x *ListRefundsForAdminResponse) String() string {
 func (*ListRefundsForAdminResponse) ProtoMessage() {}
 
 func (x *ListRefundsForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[60]
+	mi := &file_payment_payment_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4275,7 +3698,7 @@ func (x *ListRefundsForAdminResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRefundsForAdminResponse.ProtoReflect.Descriptor instead.
 func (*ListRefundsForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{60}
+	return file_payment_payment_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ListRefundsForAdminResponse) GetCode() int32 {
@@ -4311,7 +3734,7 @@ type ListRefundsForAdminData struct {
 
 func (x *ListRefundsForAdminData) Reset() {
 	*x = ListRefundsForAdminData{}
-	mi := &file_payment_payment_proto_msgTypes[61]
+	mi := &file_payment_payment_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4323,7 +3746,7 @@ func (x *ListRefundsForAdminData) String() string {
 func (*ListRefundsForAdminData) ProtoMessage() {}
 
 func (x *ListRefundsForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[61]
+	mi := &file_payment_payment_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4336,7 +3759,7 @@ func (x *ListRefundsForAdminData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRefundsForAdminData.ProtoReflect.Descriptor instead.
 func (*ListRefundsForAdminData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{61}
+	return file_payment_payment_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListRefundsForAdminData) GetRecords() []*AdminPaymentRefundSummary {
@@ -4387,7 +3810,7 @@ type AdminPaymentRefundSummary struct {
 
 func (x *AdminPaymentRefundSummary) Reset() {
 	*x = AdminPaymentRefundSummary{}
-	mi := &file_payment_payment_proto_msgTypes[62]
+	mi := &file_payment_payment_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4399,7 +3822,7 @@ func (x *AdminPaymentRefundSummary) String() string {
 func (*AdminPaymentRefundSummary) ProtoMessage() {}
 
 func (x *AdminPaymentRefundSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[62]
+	mi := &file_payment_payment_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4412,7 +3835,7 @@ func (x *AdminPaymentRefundSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminPaymentRefundSummary.ProtoReflect.Descriptor instead.
 func (*AdminPaymentRefundSummary) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{62}
+	return file_payment_payment_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *AdminPaymentRefundSummary) GetRefundNo() string {
@@ -4509,7 +3932,7 @@ type GetRefundForAdminRequest struct {
 
 func (x *GetRefundForAdminRequest) Reset() {
 	*x = GetRefundForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[63]
+	mi := &file_payment_payment_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4521,7 +3944,7 @@ func (x *GetRefundForAdminRequest) String() string {
 func (*GetRefundForAdminRequest) ProtoMessage() {}
 
 func (x *GetRefundForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[63]
+	mi := &file_payment_payment_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4534,7 +3957,7 @@ func (x *GetRefundForAdminRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRefundForAdminRequest.ProtoReflect.Descriptor instead.
 func (*GetRefundForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{63}
+	return file_payment_payment_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *GetRefundForAdminRequest) GetAccountId() int64 {
@@ -4562,7 +3985,7 @@ type GetRefundForAdminResponse struct {
 
 func (x *GetRefundForAdminResponse) Reset() {
 	*x = GetRefundForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[64]
+	mi := &file_payment_payment_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4574,7 +3997,7 @@ func (x *GetRefundForAdminResponse) String() string {
 func (*GetRefundForAdminResponse) ProtoMessage() {}
 
 func (x *GetRefundForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[64]
+	mi := &file_payment_payment_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4587,7 +4010,7 @@ func (x *GetRefundForAdminResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRefundForAdminResponse.ProtoReflect.Descriptor instead.
 func (*GetRefundForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{64}
+	return file_payment_payment_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *GetRefundForAdminResponse) GetCode() int32 {
@@ -4628,7 +4051,7 @@ type ListGrantsForAdminRequest struct {
 
 func (x *ListGrantsForAdminRequest) Reset() {
 	*x = ListGrantsForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[65]
+	mi := &file_payment_payment_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4640,7 +4063,7 @@ func (x *ListGrantsForAdminRequest) String() string {
 func (*ListGrantsForAdminRequest) ProtoMessage() {}
 
 func (x *ListGrantsForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[65]
+	mi := &file_payment_payment_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4653,7 +4076,7 @@ func (x *ListGrantsForAdminRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGrantsForAdminRequest.ProtoReflect.Descriptor instead.
 func (*ListGrantsForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{65}
+	return file_payment_payment_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ListGrantsForAdminRequest) GetAccountId() int64 {
@@ -4730,7 +4153,7 @@ type ListGrantsForAdminResponse struct {
 
 func (x *ListGrantsForAdminResponse) Reset() {
 	*x = ListGrantsForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[66]
+	mi := &file_payment_payment_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4742,7 +4165,7 @@ func (x *ListGrantsForAdminResponse) String() string {
 func (*ListGrantsForAdminResponse) ProtoMessage() {}
 
 func (x *ListGrantsForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[66]
+	mi := &file_payment_payment_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4755,7 +4178,7 @@ func (x *ListGrantsForAdminResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGrantsForAdminResponse.ProtoReflect.Descriptor instead.
 func (*ListGrantsForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{66}
+	return file_payment_payment_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ListGrantsForAdminResponse) GetCode() int32 {
@@ -4791,7 +4214,7 @@ type ListGrantsForAdminData struct {
 
 func (x *ListGrantsForAdminData) Reset() {
 	*x = ListGrantsForAdminData{}
-	mi := &file_payment_payment_proto_msgTypes[67]
+	mi := &file_payment_payment_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4803,7 +4226,7 @@ func (x *ListGrantsForAdminData) String() string {
 func (*ListGrantsForAdminData) ProtoMessage() {}
 
 func (x *ListGrantsForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[67]
+	mi := &file_payment_payment_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4816,7 +4239,7 @@ func (x *ListGrantsForAdminData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGrantsForAdminData.ProtoReflect.Descriptor instead.
 func (*ListGrantsForAdminData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{67}
+	return file_payment_payment_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ListGrantsForAdminData) GetRecords() []*AdminGrantSummary {
@@ -4864,7 +4287,7 @@ type AdminGrantSummary struct {
 
 func (x *AdminGrantSummary) Reset() {
 	*x = AdminGrantSummary{}
-	mi := &file_payment_payment_proto_msgTypes[68]
+	mi := &file_payment_payment_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4876,7 +4299,7 @@ func (x *AdminGrantSummary) String() string {
 func (*AdminGrantSummary) ProtoMessage() {}
 
 func (x *AdminGrantSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[68]
+	mi := &file_payment_payment_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4889,7 +4312,7 @@ func (x *AdminGrantSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminGrantSummary.ProtoReflect.Descriptor instead.
 func (*AdminGrantSummary) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{68}
+	return file_payment_payment_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *AdminGrantSummary) GetTradeNo() string {
@@ -4966,7 +4389,7 @@ type ValidateApplePayMerchantRequest struct {
 
 func (x *ValidateApplePayMerchantRequest) Reset() {
 	*x = ValidateApplePayMerchantRequest{}
-	mi := &file_payment_payment_proto_msgTypes[69]
+	mi := &file_payment_payment_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4978,7 +4401,7 @@ func (x *ValidateApplePayMerchantRequest) String() string {
 func (*ValidateApplePayMerchantRequest) ProtoMessage() {}
 
 func (x *ValidateApplePayMerchantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[69]
+	mi := &file_payment_payment_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4991,7 +4414,7 @@ func (x *ValidateApplePayMerchantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateApplePayMerchantRequest.ProtoReflect.Descriptor instead.
 func (*ValidateApplePayMerchantRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{69}
+	return file_payment_payment_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ValidateApplePayMerchantRequest) GetValidationUrl() string {
@@ -5026,7 +4449,7 @@ type ValidateApplePayMerchantResponse struct {
 
 func (x *ValidateApplePayMerchantResponse) Reset() {
 	*x = ValidateApplePayMerchantResponse{}
-	mi := &file_payment_payment_proto_msgTypes[70]
+	mi := &file_payment_payment_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5038,7 +4461,7 @@ func (x *ValidateApplePayMerchantResponse) String() string {
 func (*ValidateApplePayMerchantResponse) ProtoMessage() {}
 
 func (x *ValidateApplePayMerchantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[70]
+	mi := &file_payment_payment_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5051,7 +4474,7 @@ func (x *ValidateApplePayMerchantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateApplePayMerchantResponse.ProtoReflect.Descriptor instead.
 func (*ValidateApplePayMerchantResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{70}
+	return file_payment_payment_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ValidateApplePayMerchantResponse) GetCode() int32 {
@@ -5073,5412 +4496,6 @@ func (x *ValidateApplePayMerchantResponse) GetMerchantSessionJson() string {
 		return x.MerchantSessionJson
 	}
 	return ""
-}
-
-type GetPaymentFactsInternalRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	OrderNo       string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetPaymentFactsInternalRequest) Reset() {
-	*x = GetPaymentFactsInternalRequest{}
-	mi := &file_payment_payment_proto_msgTypes[71]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetPaymentFactsInternalRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetPaymentFactsInternalRequest) ProtoMessage() {}
-
-func (x *GetPaymentFactsInternalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[71]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetPaymentFactsInternalRequest.ProtoReflect.Descriptor instead.
-func (*GetPaymentFactsInternalRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{71}
-}
-
-func (x *GetPaymentFactsInternalRequest) GetOrderNo() string {
-	if x != nil {
-		return x.OrderNo
-	}
-	return ""
-}
-
-type GetPaymentFactsInternalResponse struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Code    int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	// 查無該訂單的 canonical 交易 ⇒ 回**非 0** 業務碼，不得回 code=0 ＋ 空 data。
-	// 呼叫端唯一安全的行為是 fail-loud（order.paid 重試三次進 DLQ）：空 data 會讓
-	// 發票日期退回本地時鐘、金額對帳失去基準。
-	Data          *PaymentFactsData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetPaymentFactsInternalResponse) Reset() {
-	*x = GetPaymentFactsInternalResponse{}
-	mi := &file_payment_payment_proto_msgTypes[72]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetPaymentFactsInternalResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetPaymentFactsInternalResponse) ProtoMessage() {}
-
-func (x *GetPaymentFactsInternalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[72]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetPaymentFactsInternalResponse.ProtoReflect.Descriptor instead.
-func (*GetPaymentFactsInternalResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{72}
-}
-
-func (x *GetPaymentFactsInternalResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *GetPaymentFactsInternalResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *GetPaymentFactsInternalResponse) GetData() *PaymentFactsData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type PaymentFactsData struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	OrderNo string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	// canonical 交易的 trade_no（= orderNo + 3 位序號）。
-	// 一張訂單可有多筆 payment_transactions，本 RPC 只回 **is_duplicate = FALSE** 的那筆：
-	// 重複付款不產生第二張發票也不產生折讓，那筆錢由 payment 側 rescue 退還，
-	// 退的是從未被開票的金額（58 號 §7.1.2 註 3、M7）。
-	TradeNo string `protobuf:"bytes,2,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
-	// PayUni 回報的真實付款時間，ISO 8601 UTC（卡片取 AuthDay+AuthTime、ATM 取 PaymentDay）。
-	//
-	// 🔴 **必須用 optional 表達三態**，不得改成裸 string：
-	//
-	//	欄位未設（Go nil / Java hasProviderPaidAt()==false） ＝ payment 端本來就沒有這個值
-	//	  （ATM webhook 常為 NULL，這是**設計上的合法值**）
-	//	欄位已設 ＝ 真實付款時間
-	//
-	// 這一欄決定 invoice_date ＝ 法定存證期限與所有告警的基準。若「拿不到」與「本來就沒有」
-	// 在 wire 上分不開，invoice-service 的 PaidAt() 會靜默改用我方 webhook 收單時間，
-	// 而那個 fallback 沒有任何訊號——那正是 58 號 §6.2.4 標紅的失效模式。
-	// 呼叫端取 COALESCE(provider_paid_at, pay_time)（58 號 §5.3.4）。
-	ProviderPaidAt *string `protobuf:"bytes,3,opt,name=provider_paid_at,json=providerPaidAt,proto3,oneof" json:"provider_paid_at,omitempty"`
-	// 我方 webhook 寫入當下的 nowUtc，ISO 8601 UTC。PAID 交易必為非空。
-	PayTime string `protobuf:"bytes,4,opt,name=pay_time,json=payTime,proto3" json:"pay_time,omitempty"`
-	// 交易金額（元整數的數字字串）。每日對帳斷言
-	// invoice_documents.total_amount == 此值（不是所有交易加總，58 號 §7.1.2 註 3）。
-	TradeAmt string `protobuf:"bytes,5,opt,name=trade_amt,json=tradeAmt,proto3" json:"trade_amt,omitempty"`
-	// PaymentMethod 的 CodeMeta value（如 ZERO_AMOUNT=2900 不經 PayUni）。
-	PaymentType string `protobuf:"bytes,6,opt,name=payment_type,json=paymentType,proto3" json:"payment_type,omitempty"`
-	// 重複付款副 row 旗標。本 RPC 回的恆為 false 的那筆；保留本欄供呼叫端斷言，
-	// 收到 true 時代表 payment 端選錯了 canonical 交易 ⇒ 呼叫端應 fail-loud。
-	IsDuplicate   bool `protobuf:"varint,7,opt,name=is_duplicate,json=isDuplicate,proto3" json:"is_duplicate,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PaymentFactsData) Reset() {
-	*x = PaymentFactsData{}
-	mi := &file_payment_payment_proto_msgTypes[73]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PaymentFactsData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PaymentFactsData) ProtoMessage() {}
-
-func (x *PaymentFactsData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[73]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PaymentFactsData.ProtoReflect.Descriptor instead.
-func (*PaymentFactsData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{73}
-}
-
-func (x *PaymentFactsData) GetOrderNo() string {
-	if x != nil {
-		return x.OrderNo
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetTradeNo() string {
-	if x != nil {
-		return x.TradeNo
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetProviderPaidAt() string {
-	if x != nil && x.ProviderPaidAt != nil {
-		return *x.ProviderPaidAt
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetPayTime() string {
-	if x != nil {
-		return x.PayTime
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetTradeAmt() string {
-	if x != nil {
-		return x.TradeAmt
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetPaymentType() string {
-	if x != nil {
-		return x.PaymentType
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetIsDuplicate() bool {
-	if x != nil {
-		return x.IsDuplicate
-	}
-	return false
-}
-
-type SubmitAgentFeeRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 被扣款／收款的合作商店代號（`HAWK` + store_id）。
-	// 🔴 與 agent_mer_id 是**兩個 merchant 識別，不得混用**。
-	MerId string `protobuf:"bytes,1,opt,name=mer_id,json=merId,proto3" json:"mer_id,omitempty"`
-	// 🔴 代理商自訂單號，由**呼叫端**生成並保證唯一。
-	// PayUni 官方標「可重複」且查詢回單筆結構非陣列 ⇒ 真的送重複了，用官方 API 也對不出有幾筆。
-	TradeNo string `protobuf:"bytes,2,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
-	// 🔴 **Collection Target Net**：呼叫端要讓平台**淨收**多少（元整數的數字字串）。
-	//
-	// 這**不是**要送給通道的金額。gross-up 由本服務的 adapter 依 verified fee policy 反推
-	// （ADR-011）——domain 不得知道費率，而本 RPC 的邊界就是那條界線。
-	// ⚠️ 呼叫端傳 gross 進來，等於把費率知識搬回 domain，那正是 ADR-005 禁止的形狀。
-	TargetNetAmount string `protobuf:"bytes,3,opt,name=target_net_amount,json=targetNetAmount,proto3" json:"target_net_amount,omitempty"`
-	// FeeType 的 PayUni 碼值（物流＝4）。string 以符合 §4 型別規範。
-	FeeType string `protobuf:"bytes,4,opt,name=fee_type,json=feeType,proto3" json:"fee_type,omitempty"`
-	// BalType：1＝正向（向賣家收）、2＝負向（退還賣家）。
-	// 🔴 PayUni 的 Amt 值域是 1~9999999 的正整數、不接受 0 或負數
-	//
-	//	⇒ **正負號只能由本欄表達**，金額欄永遠是正整數。
-	BalType string `protobuf:"bytes,5,opt,name=bal_type,json=balType,proto3" json:"bal_type,omitempty"`
-	// 代理商出入帳商店代號（選填）。未帶則依平台預設。
-	AgentMerId    *string `protobuf:"bytes,6,opt,name=agent_mer_id,json=agentMerId,proto3,oneof" json:"agent_mer_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SubmitAgentFeeRequest) Reset() {
-	*x = SubmitAgentFeeRequest{}
-	mi := &file_payment_payment_proto_msgTypes[74]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SubmitAgentFeeRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SubmitAgentFeeRequest) ProtoMessage() {}
-
-func (x *SubmitAgentFeeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[74]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SubmitAgentFeeRequest.ProtoReflect.Descriptor instead.
-func (*SubmitAgentFeeRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{74}
-}
-
-func (x *SubmitAgentFeeRequest) GetMerId() string {
-	if x != nil {
-		return x.MerId
-	}
-	return ""
-}
-
-func (x *SubmitAgentFeeRequest) GetTradeNo() string {
-	if x != nil {
-		return x.TradeNo
-	}
-	return ""
-}
-
-func (x *SubmitAgentFeeRequest) GetTargetNetAmount() string {
-	if x != nil {
-		return x.TargetNetAmount
-	}
-	return ""
-}
-
-func (x *SubmitAgentFeeRequest) GetFeeType() string {
-	if x != nil {
-		return x.FeeType
-	}
-	return ""
-}
-
-func (x *SubmitAgentFeeRequest) GetBalType() string {
-	if x != nil {
-		return x.BalType
-	}
-	return ""
-}
-
-func (x *SubmitAgentFeeRequest) GetAgentMerId() string {
-	if x != nil && x.AgentMerId != nil {
-		return *x.AgentMerId
-	}
-	return ""
-}
-
-type SubmitAgentFeeResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 統一 envelope：code/message 是**我方**的業務碼，不是 PayUni 的 Status。
-	// 🔴 兩者混在同一欄的話，「PayUni 拒絕」與「我方參數錯誤」在呼叫端分不開，
-	//
-	//	而前者該進退避重送、後者該進人工。
-	Code          int32               `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string              `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *SubmitAgentFeeData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SubmitAgentFeeResponse) Reset() {
-	*x = SubmitAgentFeeResponse{}
-	mi := &file_payment_payment_proto_msgTypes[75]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SubmitAgentFeeResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SubmitAgentFeeResponse) ProtoMessage() {}
-
-func (x *SubmitAgentFeeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[75]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SubmitAgentFeeResponse.ProtoReflect.Descriptor instead.
-func (*SubmitAgentFeeResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{75}
-}
-
-func (x *SubmitAgentFeeResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *SubmitAgentFeeResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *SubmitAgentFeeResponse) GetData() *SubmitAgentFeeData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type SubmitAgentFeeData struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 🔴 PayUni 的回傳**只有 Status／Message 兩欄**（無單號、無受理序號）。
-	//
-	//	**不得自造「受理單號」欄位**——造一個出來會讓呼叫端以為可以用它對帳。
-	ProviderStatus  string `protobuf:"bytes,1,opt,name=provider_status,json=providerStatus,proto3" json:"provider_status,omitempty"`
-	ProviderMessage string `protobuf:"bytes,2,opt,name=provider_message,json=providerMessage,proto3" json:"provider_message,omitempty"`
-	// 🔴 adapter 實際送出的 Amt（AgentFee Gross Amount，元整數數字字串）。
-	//
-	//	呼叫端要把它存進 logistics_collection_attempts.gross_amount：
-	//	**賣家銀行帳上看到的是它**，而不是我方帳上的應收。
-	GrossAmount string `protobuf:"bytes,3,opt,name=gross_amount,json=grossAmount,proto3" json:"gross_amount,omitempty"`
-	// 反推 gross_amount 時採用的費率政策識別（供事後對帳說明「當時用的是哪一版費率」）。
-	// 🔴 沒有它，費率調整之後就再也解釋不了歷史那幾筆為什麼是那個金額。
-	FeePolicyVersion string `protobuf:"bytes,4,opt,name=fee_policy_version,json=feePolicyVersion,proto3" json:"fee_policy_version,omitempty"`
-	// true ＝ PayUni 明確受理或明確拒絕；
-	// false ＝ 逾時／連線失敗 ⇒ 🔴 **呼叫端不得視為失敗**（可能已經受理），
-	// 必須走「不確定窗口」的處置而不是自動重送。
-	ProviderResponded bool `protobuf:"varint,5,opt,name=provider_responded,json=providerResponded,proto3" json:"provider_responded,omitempty"`
-	// 依**預估**費率算出的手續費（元整數數字字串）。
-	// 🔴 **不是事後帳務憑據**——真正的手續費只有 agent_fee_query 的 Fee 說了算，
-	//
-	//	兩者的差就是 residual 要吸收的東西。
-	EstimatedFee  string `protobuf:"bytes,6,opt,name=estimated_fee,json=estimatedFee,proto3" json:"estimated_fee,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SubmitAgentFeeData) Reset() {
-	*x = SubmitAgentFeeData{}
-	mi := &file_payment_payment_proto_msgTypes[76]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SubmitAgentFeeData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SubmitAgentFeeData) ProtoMessage() {}
-
-func (x *SubmitAgentFeeData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[76]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SubmitAgentFeeData.ProtoReflect.Descriptor instead.
-func (*SubmitAgentFeeData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{76}
-}
-
-func (x *SubmitAgentFeeData) GetProviderStatus() string {
-	if x != nil {
-		return x.ProviderStatus
-	}
-	return ""
-}
-
-func (x *SubmitAgentFeeData) GetProviderMessage() string {
-	if x != nil {
-		return x.ProviderMessage
-	}
-	return ""
-}
-
-func (x *SubmitAgentFeeData) GetGrossAmount() string {
-	if x != nil {
-		return x.GrossAmount
-	}
-	return ""
-}
-
-func (x *SubmitAgentFeeData) GetFeePolicyVersion() string {
-	if x != nil {
-		return x.FeePolicyVersion
-	}
-	return ""
-}
-
-func (x *SubmitAgentFeeData) GetProviderResponded() bool {
-	if x != nil {
-		return x.ProviderResponded
-	}
-	return false
-}
-
-func (x *SubmitAgentFeeData) GetEstimatedFee() string {
-	if x != nil {
-		return x.EstimatedFee
-	}
-	return ""
-}
-
-type QueryAgentFeeRequest struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	MerId   string                 `protobuf:"bytes,1,opt,name=mer_id,json=merId,proto3" json:"mer_id,omitempty"`
-	TradeNo string                 `protobuf:"bytes,2,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
-	// 查詢的 key 是 (MerID, TradeNo, Amt) 三元組 ⇒ 這裡要帶**當初送出的 gross_amount**，
-	// 不是 target_net。
-	GrossAmount   string `protobuf:"bytes,3,opt,name=gross_amount,json=grossAmount,proto3" json:"gross_amount,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *QueryAgentFeeRequest) Reset() {
-	*x = QueryAgentFeeRequest{}
-	mi := &file_payment_payment_proto_msgTypes[77]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *QueryAgentFeeRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*QueryAgentFeeRequest) ProtoMessage() {}
-
-func (x *QueryAgentFeeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[77]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use QueryAgentFeeRequest.ProtoReflect.Descriptor instead.
-func (*QueryAgentFeeRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{77}
-}
-
-func (x *QueryAgentFeeRequest) GetMerId() string {
-	if x != nil {
-		return x.MerId
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeRequest) GetTradeNo() string {
-	if x != nil {
-		return x.TradeNo
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeRequest) GetGrossAmount() string {
-	if x != nil {
-		return x.GrossAmount
-	}
-	return ""
-}
-
-type QueryAgentFeeResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Code          int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *QueryAgentFeeData     `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *QueryAgentFeeResponse) Reset() {
-	*x = QueryAgentFeeResponse{}
-	mi := &file_payment_payment_proto_msgTypes[78]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *QueryAgentFeeResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*QueryAgentFeeResponse) ProtoMessage() {}
-
-func (x *QueryAgentFeeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[78]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use QueryAgentFeeResponse.ProtoReflect.Descriptor instead.
-func (*QueryAgentFeeResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{78}
-}
-
-func (x *QueryAgentFeeResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *QueryAgentFeeResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeResponse) GetData() *QueryAgentFeeData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type QueryAgentFeeData struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	MerId       string                 `protobuf:"bytes,1,opt,name=mer_id,json=merId,proto3" json:"mer_id,omitempty"`
-	TradeNo     string                 `protobuf:"bytes,2,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
-	GrossAmount string                 `protobuf:"bytes,3,opt,name=gross_amount,json=grossAmount,proto3" json:"gross_amount,omitempty"`
-	FeeType     string                 `protobuf:"bytes,4,opt,name=fee_type,json=feeType,proto3" json:"fee_type,omitempty"`
-	BalType     string                 `protobuf:"bytes,5,opt,name=bal_type,json=balType,proto3" json:"bal_type,omitempty"`
-	// 建立日期（PayUni 原值）。
-	TradeDate string `protobuf:"bytes,6,opt,name=trade_date,json=tradeDate,proto3" json:"trade_date,omitempty"`
-	// 🔴 撥款日。PayUni 用 `0000-00-00` 表示尚未撥款
-	//
-	//	⇒ **一律映成未設（optional 不設值），不得回字面值**。
-	//	⚠️ 「還沒到次日」與「次日執行失敗」在 PayUni 這裡長得一模一樣（唯一訊號就是本欄的
-	//	有無），所以呼叫端必須靠 expected_fund_date ＋ 寬限期把兩者分開。
-	FundDate *string `protobuf:"bytes,7,opt,name=fund_date,json=fundDate,proto3,oneof" json:"fund_date,omitempty"`
-	// 🔴 實際手續費（元整數數字字串）。**不得用預估值（含 1%）冒充**——
-	//
-	//	它是「平台到底收到多少」的唯一來源，而 net_proceeds = gross − 本欄。
-	ActualFee  *string `protobuf:"bytes,8,opt,name=actual_fee,json=actualFee,proto3,oneof" json:"actual_fee,omitempty"`
-	AgentMerId *string `protobuf:"bytes,9,opt,name=agent_mer_id,json=agentMerId,proto3,oneof" json:"agent_mer_id,omitempty"`
-	// 🔴 查無此筆（帶錯 trade_no／amt，或 PayUni 根本沒受理）與「尚未撥款」是**兩件事**：
-	//
-	//	前者 found=false、後者 found=true 且 fund_date 未設。
-	//	混在一起的話，呼叫端會把「沒受理」誤讀成「還沒到次日」而一直等下去。
-	Found         bool `protobuf:"varint,10,opt,name=found,proto3" json:"found,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *QueryAgentFeeData) Reset() {
-	*x = QueryAgentFeeData{}
-	mi := &file_payment_payment_proto_msgTypes[79]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *QueryAgentFeeData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*QueryAgentFeeData) ProtoMessage() {}
-
-func (x *QueryAgentFeeData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[79]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use QueryAgentFeeData.ProtoReflect.Descriptor instead.
-func (*QueryAgentFeeData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{79}
-}
-
-func (x *QueryAgentFeeData) GetMerId() string {
-	if x != nil {
-		return x.MerId
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeData) GetTradeNo() string {
-	if x != nil {
-		return x.TradeNo
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeData) GetGrossAmount() string {
-	if x != nil {
-		return x.GrossAmount
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeData) GetFeeType() string {
-	if x != nil {
-		return x.FeeType
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeData) GetBalType() string {
-	if x != nil {
-		return x.BalType
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeData) GetTradeDate() string {
-	if x != nil {
-		return x.TradeDate
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeData) GetFundDate() string {
-	if x != nil && x.FundDate != nil {
-		return *x.FundDate
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeData) GetActualFee() string {
-	if x != nil && x.ActualFee != nil {
-		return *x.ActualFee
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeData) GetAgentMerId() string {
-	if x != nil && x.AgentMerId != nil {
-		return *x.AgentMerId
-	}
-	return ""
-}
-
-func (x *QueryAgentFeeData) GetFound() bool {
-	if x != nil {
-		return x.Found
-	}
-	return false
-}
-
-type GetSellerLogisticsFinanceSummaryRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 🔴 Gateway 的 sellerid resolver 解出的**現任 store_id**，非呼叫端自填
-	//
-	//	（§4.1 例外 ①：僅限 Request、Gateway 注入、前端不可控）。
-	//	服務端以它強制過濾；<= 0 一律 UNAUTHENTICATED（Gateway 接線錯誤要 fail loud，
-	//	不得塌成空結果——空結果看起來就像「這家店沒有物流費」）。
-	StoreId int64 `protobuf:"varint,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	// 期間下界／上界，ISO 8601 UTC。兩者皆可空（＝全期）。比對的是 created_at。
-	CreatedFrom   string `protobuf:"bytes,2,opt,name=created_from,json=createdFrom,proto3" json:"created_from,omitempty"`
-	CreatedTo     string `protobuf:"bytes,3,opt,name=created_to,json=createdTo,proto3" json:"created_to,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetSellerLogisticsFinanceSummaryRequest) Reset() {
-	*x = GetSellerLogisticsFinanceSummaryRequest{}
-	mi := &file_payment_payment_proto_msgTypes[80]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetSellerLogisticsFinanceSummaryRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetSellerLogisticsFinanceSummaryRequest) ProtoMessage() {}
-
-func (x *GetSellerLogisticsFinanceSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[80]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetSellerLogisticsFinanceSummaryRequest.ProtoReflect.Descriptor instead.
-func (*GetSellerLogisticsFinanceSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{80}
-}
-
-func (x *GetSellerLogisticsFinanceSummaryRequest) GetStoreId() int64 {
-	if x != nil {
-		return x.StoreId
-	}
-	return 0
-}
-
-func (x *GetSellerLogisticsFinanceSummaryRequest) GetCreatedFrom() string {
-	if x != nil {
-		return x.CreatedFrom
-	}
-	return ""
-}
-
-func (x *GetSellerLogisticsFinanceSummaryRequest) GetCreatedTo() string {
-	if x != nil {
-		return x.CreatedTo
-	}
-	return ""
-}
-
-type GetSellerLogisticsFinanceSummaryResponse struct {
-	state         protoimpl.MessageState         `protogen:"open.v1"`
-	Code          int32                          `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                         `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *SellerLogisticsFinanceSummary `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetSellerLogisticsFinanceSummaryResponse) Reset() {
-	*x = GetSellerLogisticsFinanceSummaryResponse{}
-	mi := &file_payment_payment_proto_msgTypes[81]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetSellerLogisticsFinanceSummaryResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetSellerLogisticsFinanceSummaryResponse) ProtoMessage() {}
-
-func (x *GetSellerLogisticsFinanceSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[81]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetSellerLogisticsFinanceSummaryResponse.ProtoReflect.Descriptor instead.
-func (*GetSellerLogisticsFinanceSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{81}
-}
-
-func (x *GetSellerLogisticsFinanceSummaryResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *GetSellerLogisticsFinanceSummaryResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *GetSellerLogisticsFinanceSummaryResponse) GetData() *SellerLogisticsFinanceSummary {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-// 十一個維度的**彙總**值。欄位順序即 W6-3 清單順序，序號註記 n/11 讓「少一個維度」
-// 在 review 時看得見。
-type SellerLogisticsFinanceSummary struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	StoreId     string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	CreatedFrom string                 `protobuf:"bytes,2,opt,name=created_from,json=createdFrom,proto3" json:"created_from,omitempty"`
-	CreatedTo   string                 `protobuf:"bytes,3,opt,name=created_to,json=createdTo,proto3" json:"created_to,omitempty"`
-	// 1/11 Estimated Provider Cost：送達當下的暫估 provider 成本合計。
-	EstimatedProviderCost string `protobuf:"bytes,4,opt,name=estimated_provider_cost,json=estimatedProviderCost,proto3" json:"estimated_provider_cost,omitempty"`
-	// 2/11 Actual Provider Cost：**只加總已對帳的筆數**。尚未對帳的不以 0 計入，
-	//
-	//	缺口由 unreconciled_count 顯性表達——否則「還沒對帳」會被讀成「成本是 0」。
-	ActualProviderCost string `protobuf:"bytes,5,opt,name=actual_provider_cost,json=actualProviderCost,proto3" json:"actual_provider_cost,omitempty"`
-	UnreconciledCount  string `protobuf:"bytes,6,opt,name=unreconciled_count,json=unreconciledCount,proto3" json:"unreconciled_count,omitempty"`
-	// 3/11 Seller Logistics Charge：賣家實際被收的物流費合計（＝ Σ target_net）。
-	SellerLogisticsCharge string `protobuf:"bytes,7,opt,name=seller_logistics_charge,json=sellerLogisticsCharge,proto3" json:"seller_logistics_charge,omitempty"`
-	// 4/11 PayUni Collection Fee：**實際**手續費合計（agent_fee_query 的 Fee）。
-	//
-	//	🔴 不得用預估值（含 1%）冒充。尚未查到的由 pending_fee_query_count 顯性表達。
-	PayuniCollectionFee  string `protobuf:"bytes,8,opt,name=payuni_collection_fee,json=payuniCollectionFee,proto3" json:"payuni_collection_fee,omitempty"`
-	PendingFeeQueryCount string `protobuf:"bytes,9,opt,name=pending_fee_query_count,json=pendingFeeQueryCount,proto3" json:"pending_fee_query_count,omitempty"`
-	// 5/11 Platform Subsidy：平台吸收的補貼合計。
-	PlatformSubsidy string `protobuf:"bytes,10,opt,name=platform_subsidy,json=platformSubsidy,proto3" json:"platform_subsidy,omitempty"`
-	// 6/11 Seller Subsidy：賣家對**買家**的運費補貼（線 A）。
-	//
-	//	🔴 未設 ＝ **payment-service 不是這個維度的來源**（V9 九張表沒有任何欄位存它，
-	//	它在 LogisticsReconciliationService 是 true-up 的瞬時輸入）。回 0 會讓
-	//	「查不到」長得跟「真的是 0」一樣，而它們的後續處置完全不同。
-	//	🔴 它**永遠不得**與 platform_subsidy 合併：後者抵得掉賣家應收，前者一毛都不抵
-	//	（W4-4：賣家替買家出運費，不會讓 provider 少收平台一毛錢）。
-	SellerSubsidy *string `protobuf:"bytes,11,opt,name=seller_subsidy,json=sellerSubsidy,proto3,oneof" json:"seller_subsidy,omitempty"`
-	// 7/11 Responsibility Adjustment：kind=RESPONSIBILITY 的調整單合計（可負）。
-	ResponsibilityAdjustment string `protobuf:"bytes,12,opt,name=responsibility_adjustment,json=responsibilityAdjustment,proto3" json:"responsibility_adjustment,omitempty"`
-	// 8/11 Reconciliation Adjustment：kind=RECONCILIATION 的調整單合計（可負）。
-	//
-	//	🔴 與 7/11 分開列：一個是「這筆錢算誰的」，一個是「帳單與我方暫估差多少」。
-	ReconciliationAdjustment string `protobuf:"bytes,13,opt,name=reconciliation_adjustment,json=reconciliationAdjustment,proto3" json:"reconciliation_adjustment,omitempty"`
-	// 9/11 Collection status：依應收狀態分組的筆數。
-	CollectionStatusCounts []*LogisticsCollectionStatusCount `protobuf:"bytes,14,rep,name=collection_status_counts,json=collectionStatusCounts,proto3" json:"collection_status_counts,omitempty"`
-	// 10/11 Collection Residual：target_net − net_proceeds 的合計（可正可負）。
-	//
-	//	正 ＝ 尚未收足（併入下期）；負 ＝ 多收（走貸記）。
-	CollectionResidual string `protobuf:"bytes,15,opt,name=collection_residual,json=collectionResidual,proto3" json:"collection_residual,omitempty"`
-	// 11/11 Seller Credit：平台**欠賣家**的貸記餘額（seller_logistics_accounts.credit_balance）。
-	SellerCredit string `protobuf:"bytes,16,opt,name=seller_credit,json=sellerCredit,proto3" json:"seller_credit,omitempty"`
-	// 🔴 賣家**欠平台**的餘額。與 seller_credit 是**兩個科目**，不是一個欄位的正負：
-	//
-	//	兩者可以同時存在（這期欠、上期多收）。合成淨額 ⇒ ADR-008 第 1 條
-	//	「永久可追蹤」失效，而帳面上看起來一切正常。**永遠不得合併成一個帶正負的欄位。**
-	ReceivableBalance string `protobuf:"bytes,17,opt,name=receivable_balance,json=receivableBalance,proto3" json:"receivable_balance,omitempty"`
-	// 帳齡階梯的錨（V9 §5）。🔴 錨是 last_activity_at 而**不是**「餘額為正」——
-	// 費率估不準時會留下小額殘差，那是機制的正常產物不是欠款訊號。
-	LastActivityAt string `protobuf:"bytes,18,opt,name=last_activity_at,json=lastActivityAt,proto3" json:"last_activity_at,omitempty"`
-	AgingDays      string `protobuf:"bytes,19,opt,name=aging_days,json=agingDays,proto3" json:"aging_days,omitempty"`
-	// 該賣家在本服務有沒有帳戶列。false ⇒ 上面兩個餘額是 "0" 但那是「還沒有帳戶」不是
-	// 「結清了」。
-	HasAccount    bool `protobuf:"varint,20,opt,name=has_account,json=hasAccount,proto3" json:"has_account,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SellerLogisticsFinanceSummary) Reset() {
-	*x = SellerLogisticsFinanceSummary{}
-	mi := &file_payment_payment_proto_msgTypes[82]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SellerLogisticsFinanceSummary) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SellerLogisticsFinanceSummary) ProtoMessage() {}
-
-func (x *SellerLogisticsFinanceSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[82]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SellerLogisticsFinanceSummary.ProtoReflect.Descriptor instead.
-func (*SellerLogisticsFinanceSummary) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{82}
-}
-
-func (x *SellerLogisticsFinanceSummary) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetCreatedFrom() string {
-	if x != nil {
-		return x.CreatedFrom
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetCreatedTo() string {
-	if x != nil {
-		return x.CreatedTo
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetEstimatedProviderCost() string {
-	if x != nil {
-		return x.EstimatedProviderCost
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetActualProviderCost() string {
-	if x != nil {
-		return x.ActualProviderCost
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetUnreconciledCount() string {
-	if x != nil {
-		return x.UnreconciledCount
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetSellerLogisticsCharge() string {
-	if x != nil {
-		return x.SellerLogisticsCharge
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetPayuniCollectionFee() string {
-	if x != nil {
-		return x.PayuniCollectionFee
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetPendingFeeQueryCount() string {
-	if x != nil {
-		return x.PendingFeeQueryCount
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetPlatformSubsidy() string {
-	if x != nil {
-		return x.PlatformSubsidy
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetSellerSubsidy() string {
-	if x != nil && x.SellerSubsidy != nil {
-		return *x.SellerSubsidy
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetResponsibilityAdjustment() string {
-	if x != nil {
-		return x.ResponsibilityAdjustment
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetReconciliationAdjustment() string {
-	if x != nil {
-		return x.ReconciliationAdjustment
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetCollectionStatusCounts() []*LogisticsCollectionStatusCount {
-	if x != nil {
-		return x.CollectionStatusCounts
-	}
-	return nil
-}
-
-func (x *SellerLogisticsFinanceSummary) GetCollectionResidual() string {
-	if x != nil {
-		return x.CollectionResidual
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetSellerCredit() string {
-	if x != nil {
-		return x.SellerCredit
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetReceivableBalance() string {
-	if x != nil {
-		return x.ReceivableBalance
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetLastActivityAt() string {
-	if x != nil {
-		return x.LastActivityAt
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetAgingDays() string {
-	if x != nil {
-		return x.AgingDays
-	}
-	return ""
-}
-
-func (x *SellerLogisticsFinanceSummary) GetHasAccount() bool {
-	if x != nil {
-		return x.HasAccount
-	}
-	return false
-}
-
-type LogisticsCollectionStatusCount struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// CodeMeta LogisticsReceivableStatus value。
-	Status string `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	// 該碼值的中文顯示名，取自 CodeMeta enum 的 label()。
-	// 🔴 不是第二份碼表：它由生成的 enum 讀出來，不在任何地方硬寫。
-	StatusLabel   string `protobuf:"bytes,2,opt,name=status_label,json=statusLabel,proto3" json:"status_label,omitempty"`
-	Count         string `protobuf:"bytes,3,opt,name=count,proto3" json:"count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *LogisticsCollectionStatusCount) Reset() {
-	*x = LogisticsCollectionStatusCount{}
-	mi := &file_payment_payment_proto_msgTypes[83]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LogisticsCollectionStatusCount) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LogisticsCollectionStatusCount) ProtoMessage() {}
-
-func (x *LogisticsCollectionStatusCount) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[83]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LogisticsCollectionStatusCount.ProtoReflect.Descriptor instead.
-func (*LogisticsCollectionStatusCount) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{83}
-}
-
-func (x *LogisticsCollectionStatusCount) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *LogisticsCollectionStatusCount) GetStatusLabel() string {
-	if x != nil {
-		return x.StatusLabel
-	}
-	return ""
-}
-
-func (x *LogisticsCollectionStatusCount) GetCount() string {
-	if x != nil {
-		return x.Count
-	}
-	return ""
-}
-
-type ListSellerLogisticsReceivablesRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 🔴 同 GetSellerLogisticsFinanceSummaryRequest.store_id。
-	StoreId  int64  `protobuf:"varint,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	Page     string `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize string `protobuf:"bytes,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	// CodeMeta LogisticsReceivableStatus value，可多值逗號分隔。空 ＝ 不篩。
-	Status        string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
-	CreatedFrom   string `protobuf:"bytes,5,opt,name=created_from,json=createdFrom,proto3" json:"created_from,omitempty"`
-	CreatedTo     string `protobuf:"bytes,6,opt,name=created_to,json=createdTo,proto3" json:"created_to,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListSellerLogisticsReceivablesRequest) Reset() {
-	*x = ListSellerLogisticsReceivablesRequest{}
-	mi := &file_payment_payment_proto_msgTypes[84]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListSellerLogisticsReceivablesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListSellerLogisticsReceivablesRequest) ProtoMessage() {}
-
-func (x *ListSellerLogisticsReceivablesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[84]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListSellerLogisticsReceivablesRequest.ProtoReflect.Descriptor instead.
-func (*ListSellerLogisticsReceivablesRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{84}
-}
-
-func (x *ListSellerLogisticsReceivablesRequest) GetStoreId() int64 {
-	if x != nil {
-		return x.StoreId
-	}
-	return 0
-}
-
-func (x *ListSellerLogisticsReceivablesRequest) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListSellerLogisticsReceivablesRequest) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-func (x *ListSellerLogisticsReceivablesRequest) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *ListSellerLogisticsReceivablesRequest) GetCreatedFrom() string {
-	if x != nil {
-		return x.CreatedFrom
-	}
-	return ""
-}
-
-func (x *ListSellerLogisticsReceivablesRequest) GetCreatedTo() string {
-	if x != nil {
-		return x.CreatedTo
-	}
-	return ""
-}
-
-type ListSellerLogisticsReceivablesResponse struct {
-	state         protoimpl.MessageState              `protogen:"open.v1"`
-	Code          int32                               `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                              `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *ListSellerLogisticsReceivablesData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListSellerLogisticsReceivablesResponse) Reset() {
-	*x = ListSellerLogisticsReceivablesResponse{}
-	mi := &file_payment_payment_proto_msgTypes[85]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListSellerLogisticsReceivablesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListSellerLogisticsReceivablesResponse) ProtoMessage() {}
-
-func (x *ListSellerLogisticsReceivablesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[85]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListSellerLogisticsReceivablesResponse.ProtoReflect.Descriptor instead.
-func (*ListSellerLogisticsReceivablesResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{85}
-}
-
-func (x *ListSellerLogisticsReceivablesResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *ListSellerLogisticsReceivablesResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *ListSellerLogisticsReceivablesResponse) GetData() *ListSellerLogisticsReceivablesData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type ListSellerLogisticsReceivablesData struct {
-	state         protoimpl.MessageState             `protogen:"open.v1"`
-	Records       []*SellerLogisticsReceivableRecord `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
-	Total         string                             `protobuf:"bytes,2,opt,name=total,proto3" json:"total,omitempty"`
-	Page          string                             `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      string                             `protobuf:"bytes,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListSellerLogisticsReceivablesData) Reset() {
-	*x = ListSellerLogisticsReceivablesData{}
-	mi := &file_payment_payment_proto_msgTypes[86]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListSellerLogisticsReceivablesData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListSellerLogisticsReceivablesData) ProtoMessage() {}
-
-func (x *ListSellerLogisticsReceivablesData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[86]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListSellerLogisticsReceivablesData.ProtoReflect.Descriptor instead.
-func (*ListSellerLogisticsReceivablesData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{86}
-}
-
-func (x *ListSellerLogisticsReceivablesData) GetRecords() []*SellerLogisticsReceivableRecord {
-	if x != nil {
-		return x.Records
-	}
-	return nil
-}
-
-func (x *ListSellerLogisticsReceivablesData) GetTotal() string {
-	if x != nil {
-		return x.Total
-	}
-	return ""
-}
-
-func (x *ListSellerLogisticsReceivablesData) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListSellerLogisticsReceivablesData) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-// 十一個維度的**單筆**值（欄位語意與 SellerLogisticsFinanceSummary 逐一對應）。
-type SellerLogisticsReceivableRecord struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	ReceivableNo string                 `protobuf:"bytes,1,opt,name=receivable_no,json=receivableNo,proto3" json:"receivable_no,omitempty"`
-	OrderNo      string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	ShipmentId   string                 `protobuf:"bytes,3,opt,name=shipment_id,json=shipmentId,proto3" json:"shipment_id,omitempty"`
-	// CodeMeta ShippingMethod value（'3003' …），與帳本 owner_ref_id 同口徑。
-	Provider            string `protobuf:"bytes,4,opt,name=provider,proto3" json:"provider,omitempty"`
-	ProviderDeliveryRef string `protobuf:"bytes,5,opt,name=provider_delivery_ref,json=providerDeliveryRef,proto3" json:"provider_delivery_ref,omitempty"`
-	// 1/11
-	EstimatedProviderCost string `protobuf:"bytes,6,opt,name=estimated_provider_cost,json=estimatedProviderCost,proto3" json:"estimated_provider_cost,omitempty"`
-	// 2/11 🔴 未設 ＝ 尚未對帳，**不是 0**。
-	ActualProviderCost *string `protobuf:"bytes,7,opt,name=actual_provider_cost,json=actualProviderCost,proto3,oneof" json:"actual_provider_cost,omitempty"`
-	// 3/11
-	SellerLogisticsCharge string `protobuf:"bytes,8,opt,name=seller_logistics_charge,json=sellerLogisticsCharge,proto3" json:"seller_logistics_charge,omitempty"`
-	// 4/11 🔴 未設 ＝ 尚未查詢 agent_fee_query，**不是 0**。
-	PayuniCollectionFee *string `protobuf:"bytes,9,opt,name=payuni_collection_fee,json=payuniCollectionFee,proto3,oneof" json:"payuni_collection_fee,omitempty"`
-	// 5/11
-	PlatformSubsidy string `protobuf:"bytes,10,opt,name=platform_subsidy,json=platformSubsidy,proto3" json:"platform_subsidy,omitempty"`
-	// 6/11 🔴 未設 ＝ payment-service 不是這個維度的來源（線 A）。
-	SellerSubsidy *string `protobuf:"bytes,11,opt,name=seller_subsidy,json=sellerSubsidy,proto3,oneof" json:"seller_subsidy,omitempty"`
-	// 7/11
-	ResponsibilityAdjustment string `protobuf:"bytes,12,opt,name=responsibility_adjustment,json=responsibilityAdjustment,proto3" json:"responsibility_adjustment,omitempty"`
-	// 8/11
-	ReconciliationAdjustment string `protobuf:"bytes,13,opt,name=reconciliation_adjustment,json=reconciliationAdjustment,proto3" json:"reconciliation_adjustment,omitempty"`
-	// 9/11
-	CollectionStatus      string `protobuf:"bytes,14,opt,name=collection_status,json=collectionStatus,proto3" json:"collection_status,omitempty"`
-	CollectionStatusLabel string `protobuf:"bytes,15,opt,name=collection_status_label,json=collectionStatusLabel,proto3" json:"collection_status_label,omitempty"`
-	// 10/11 🔴 未設 ＝ 尚未查詢，**不是 0**。
-	CollectionResidual *string `protobuf:"bytes,16,opt,name=collection_residual,json=collectionResidual,proto3,oneof" json:"collection_residual,omitempty"`
-	// 11/11 本筆產生的貸記本金（residual < 0 時 ＝ |residual|，否則 "0"）。
-	// 🔴 貸記本金不得被通道手續費侵蝕（負向撥款是足額給賣家，通道成本由平台承擔）。
-	SellerCredit string `protobuf:"bytes,17,opt,name=seller_credit,json=sellerCredit,proto3" json:"seller_credit,omitempty"`
-	// 本筆 target_net 內含的前期收款殘差（可負）。
-	// ⚠️ **不是「上期的手續費」**，是「上期預估與實際的差」，費率估準時為 0。
-	CarriedResidual string `protobuf:"bytes,18,opt,name=carried_residual,json=carriedResidual,proto3" json:"carried_residual,omitempty"`
-	// 凍結當下的計費依據時間；之後政策改了不回溯本列。
-	ChargeBasisFrozenAt string `protobuf:"bytes,19,opt,name=charge_basis_frozen_at,json=chargeBasisFrozenAt,proto3" json:"charge_basis_frozen_at,omitempty"`
-	// 58 號憑證關聯（方向二：平台 → 賣家）。空字串 ＝ 尚未開立。
-	InvoiceDocumentId string `protobuf:"bytes,20,opt,name=invoice_document_id,json=invoiceDocumentId,proto3" json:"invoice_document_id,omitempty"`
-	// 對帳到的帳單明細列。空字串 ＝ 尚未對帳。
-	StatementLineId string `protobuf:"bytes,21,opt,name=statement_line_id,json=statementLineId,proto3" json:"statement_line_id,omitempty"`
-	CreatedAt       string `protobuf:"bytes,22,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt       string `protobuf:"bytes,23,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	// 自 created_at 起算、尚未進終態（CLOSED／WRITTEN_OFF）的天數；終態一律 "0"。
-	AgingDays     string `protobuf:"bytes,24,opt,name=aging_days,json=agingDays,proto3" json:"aging_days,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SellerLogisticsReceivableRecord) Reset() {
-	*x = SellerLogisticsReceivableRecord{}
-	mi := &file_payment_payment_proto_msgTypes[87]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SellerLogisticsReceivableRecord) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SellerLogisticsReceivableRecord) ProtoMessage() {}
-
-func (x *SellerLogisticsReceivableRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[87]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SellerLogisticsReceivableRecord.ProtoReflect.Descriptor instead.
-func (*SellerLogisticsReceivableRecord) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{87}
-}
-
-func (x *SellerLogisticsReceivableRecord) GetReceivableNo() string {
-	if x != nil {
-		return x.ReceivableNo
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetOrderNo() string {
-	if x != nil {
-		return x.OrderNo
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetShipmentId() string {
-	if x != nil {
-		return x.ShipmentId
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetProvider() string {
-	if x != nil {
-		return x.Provider
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetProviderDeliveryRef() string {
-	if x != nil {
-		return x.ProviderDeliveryRef
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetEstimatedProviderCost() string {
-	if x != nil {
-		return x.EstimatedProviderCost
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetActualProviderCost() string {
-	if x != nil && x.ActualProviderCost != nil {
-		return *x.ActualProviderCost
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetSellerLogisticsCharge() string {
-	if x != nil {
-		return x.SellerLogisticsCharge
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetPayuniCollectionFee() string {
-	if x != nil && x.PayuniCollectionFee != nil {
-		return *x.PayuniCollectionFee
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetPlatformSubsidy() string {
-	if x != nil {
-		return x.PlatformSubsidy
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetSellerSubsidy() string {
-	if x != nil && x.SellerSubsidy != nil {
-		return *x.SellerSubsidy
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetResponsibilityAdjustment() string {
-	if x != nil {
-		return x.ResponsibilityAdjustment
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetReconciliationAdjustment() string {
-	if x != nil {
-		return x.ReconciliationAdjustment
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetCollectionStatus() string {
-	if x != nil {
-		return x.CollectionStatus
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetCollectionStatusLabel() string {
-	if x != nil {
-		return x.CollectionStatusLabel
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetCollectionResidual() string {
-	if x != nil && x.CollectionResidual != nil {
-		return *x.CollectionResidual
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetSellerCredit() string {
-	if x != nil {
-		return x.SellerCredit
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetCarriedResidual() string {
-	if x != nil {
-		return x.CarriedResidual
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetChargeBasisFrozenAt() string {
-	if x != nil {
-		return x.ChargeBasisFrozenAt
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetInvoiceDocumentId() string {
-	if x != nil {
-		return x.InvoiceDocumentId
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetStatementLineId() string {
-	if x != nil {
-		return x.StatementLineId
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetCreatedAt() string {
-	if x != nil {
-		return x.CreatedAt
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetUpdatedAt() string {
-	if x != nil {
-		return x.UpdatedAt
-	}
-	return ""
-}
-
-func (x *SellerLogisticsReceivableRecord) GetAgingDays() string {
-	if x != nil {
-		return x.AgingDays
-	}
-	return ""
-}
-
-type ListSellerLogisticsLedgerEntriesRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 🔴 同上，Gateway 注入。
-	StoreId       int64  `protobuf:"varint,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	Page          string `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      string `protobuf:"bytes,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListSellerLogisticsLedgerEntriesRequest) Reset() {
-	*x = ListSellerLogisticsLedgerEntriesRequest{}
-	mi := &file_payment_payment_proto_msgTypes[88]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListSellerLogisticsLedgerEntriesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListSellerLogisticsLedgerEntriesRequest) ProtoMessage() {}
-
-func (x *ListSellerLogisticsLedgerEntriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[88]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListSellerLogisticsLedgerEntriesRequest.ProtoReflect.Descriptor instead.
-func (*ListSellerLogisticsLedgerEntriesRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{88}
-}
-
-func (x *ListSellerLogisticsLedgerEntriesRequest) GetStoreId() int64 {
-	if x != nil {
-		return x.StoreId
-	}
-	return 0
-}
-
-func (x *ListSellerLogisticsLedgerEntriesRequest) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListSellerLogisticsLedgerEntriesRequest) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-type ListSellerLogisticsLedgerEntriesResponse struct {
-	state         protoimpl.MessageState                `protogen:"open.v1"`
-	Code          int32                                 `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                                `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *ListSellerLogisticsLedgerEntriesData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListSellerLogisticsLedgerEntriesResponse) Reset() {
-	*x = ListSellerLogisticsLedgerEntriesResponse{}
-	mi := &file_payment_payment_proto_msgTypes[89]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListSellerLogisticsLedgerEntriesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListSellerLogisticsLedgerEntriesResponse) ProtoMessage() {}
-
-func (x *ListSellerLogisticsLedgerEntriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[89]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListSellerLogisticsLedgerEntriesResponse.ProtoReflect.Descriptor instead.
-func (*ListSellerLogisticsLedgerEntriesResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{89}
-}
-
-func (x *ListSellerLogisticsLedgerEntriesResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *ListSellerLogisticsLedgerEntriesResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *ListSellerLogisticsLedgerEntriesResponse) GetData() *ListSellerLogisticsLedgerEntriesData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type ListSellerLogisticsLedgerEntriesData struct {
-	state         protoimpl.MessageState      `protogen:"open.v1"`
-	Records       []*LogisticsLedgerTxnRecord `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
-	Total         string                      `protobuf:"bytes,2,opt,name=total,proto3" json:"total,omitempty"`
-	Page          string                      `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      string                      `protobuf:"bytes,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListSellerLogisticsLedgerEntriesData) Reset() {
-	*x = ListSellerLogisticsLedgerEntriesData{}
-	mi := &file_payment_payment_proto_msgTypes[90]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListSellerLogisticsLedgerEntriesData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListSellerLogisticsLedgerEntriesData) ProtoMessage() {}
-
-func (x *ListSellerLogisticsLedgerEntriesData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[90]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListSellerLogisticsLedgerEntriesData.ProtoReflect.Descriptor instead.
-func (*ListSellerLogisticsLedgerEntriesData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{90}
-}
-
-func (x *ListSellerLogisticsLedgerEntriesData) GetRecords() []*LogisticsLedgerTxnRecord {
-	if x != nil {
-		return x.Records
-	}
-	return nil
-}
-
-func (x *ListSellerLogisticsLedgerEntriesData) GetTotal() string {
-	if x != nil {
-		return x.Total
-	}
-	return ""
-}
-
-func (x *ListSellerLogisticsLedgerEntriesData) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListSellerLogisticsLedgerEntriesData) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-type LogisticsLedgerTxnRecord struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	TxnNo string                 `protobuf:"bytes,1,opt,name=txn_no,json=txnNo,proto3" json:"txn_no,omitempty"`
-	// CodeMeta LedgerTxnType value。
-	TxnType string `protobuf:"bytes,2,opt,name=txn_type,json=txnType,proto3" json:"txn_type,omitempty"`
-	OrderNo string `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	// 'YYYYMM'（UTC 曆月）。
-	SettlementPeriod string                        `protobuf:"bytes,4,opt,name=settlement_period,json=settlementPeriod,proto3" json:"settlement_period,omitempty"`
-	SourceType       string                        `protobuf:"bytes,5,opt,name=source_type,json=sourceType,proto3" json:"source_type,omitempty"`
-	SourceRef        string                        `protobuf:"bytes,6,opt,name=source_ref,json=sourceRef,proto3" json:"source_ref,omitempty"`
-	PostedAt         string                        `protobuf:"bytes,7,opt,name=posted_at,json=postedAt,proto3" json:"posted_at,omitempty"`
-	Entries          []*LogisticsLedgerEntryRecord `protobuf:"bytes,8,rep,name=entries,proto3" json:"entries,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *LogisticsLedgerTxnRecord) Reset() {
-	*x = LogisticsLedgerTxnRecord{}
-	mi := &file_payment_payment_proto_msgTypes[91]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LogisticsLedgerTxnRecord) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LogisticsLedgerTxnRecord) ProtoMessage() {}
-
-func (x *LogisticsLedgerTxnRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[91]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LogisticsLedgerTxnRecord.ProtoReflect.Descriptor instead.
-func (*LogisticsLedgerTxnRecord) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{91}
-}
-
-func (x *LogisticsLedgerTxnRecord) GetTxnNo() string {
-	if x != nil {
-		return x.TxnNo
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerTxnRecord) GetTxnType() string {
-	if x != nil {
-		return x.TxnType
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerTxnRecord) GetOrderNo() string {
-	if x != nil {
-		return x.OrderNo
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerTxnRecord) GetSettlementPeriod() string {
-	if x != nil {
-		return x.SettlementPeriod
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerTxnRecord) GetSourceType() string {
-	if x != nil {
-		return x.SourceType
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerTxnRecord) GetSourceRef() string {
-	if x != nil {
-		return x.SourceRef
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerTxnRecord) GetPostedAt() string {
-	if x != nil {
-		return x.PostedAt
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerTxnRecord) GetEntries() []*LogisticsLedgerEntryRecord {
-	if x != nil {
-		return x.Entries
-	}
-	return nil
-}
-
-type LogisticsLedgerEntryRecord struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	LineSeq string                 `protobuf:"bytes,1,opt,name=line_seq,json=lineSeq,proto3" json:"line_seq,omitempty"`
-	// CodeMeta LedgerAccountCode value。
-	AccountCode string `protobuf:"bytes,2,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
-	// CodeMeta LedgerOwnerType value：PLATFORM / SELLER / PROVIDER。
-	OwnerType  string `protobuf:"bytes,3,opt,name=owner_type,json=ownerType,proto3" json:"owner_type,omitempty"`
-	OwnerRefId string `protobuf:"bytes,4,opt,name=owner_ref_id,json=ownerRefId,proto3" json:"owner_ref_id,omitempty"`
-	// DEBIT / CREDIT。🔴 金額恆為正，正負由本欄表達——不得把它折成一個帶正負的數字。
-	Direction     string `protobuf:"bytes,5,opt,name=direction,proto3" json:"direction,omitempty"`
-	Amount        string `protobuf:"bytes,6,opt,name=amount,proto3" json:"amount,omitempty"`
-	Memo          string `protobuf:"bytes,7,opt,name=memo,proto3" json:"memo,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *LogisticsLedgerEntryRecord) Reset() {
-	*x = LogisticsLedgerEntryRecord{}
-	mi := &file_payment_payment_proto_msgTypes[92]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LogisticsLedgerEntryRecord) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LogisticsLedgerEntryRecord) ProtoMessage() {}
-
-func (x *LogisticsLedgerEntryRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[92]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LogisticsLedgerEntryRecord.ProtoReflect.Descriptor instead.
-func (*LogisticsLedgerEntryRecord) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{92}
-}
-
-func (x *LogisticsLedgerEntryRecord) GetLineSeq() string {
-	if x != nil {
-		return x.LineSeq
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerEntryRecord) GetAccountCode() string {
-	if x != nil {
-		return x.AccountCode
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerEntryRecord) GetOwnerType() string {
-	if x != nil {
-		return x.OwnerType
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerEntryRecord) GetOwnerRefId() string {
-	if x != nil {
-		return x.OwnerRefId
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerEntryRecord) GetDirection() string {
-	if x != nil {
-		return x.Direction
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerEntryRecord) GetAmount() string {
-	if x != nil {
-		return x.Amount
-	}
-	return ""
-}
-
-func (x *LogisticsLedgerEntryRecord) GetMemo() string {
-	if x != nil {
-		return x.Memo
-	}
-	return ""
-}
-
-type ListLogisticsReceivablesForAdminRequest struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Page     string                 `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize string                 `protobuf:"bytes,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	// 賣家業務鍵（store_id）。🔴 **不是 account_id**——Gateway 收到 account_id 時必須
-	// 先經 sellerid resolver 解析，這裡只收解析後的值。空 ＝ 不篩。
-	StoreId string `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	// CodeMeta LogisticsReceivableStatus value，可多值逗號分隔。
-	Status string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
-	// CodeMeta ShippingMethod value。
-	Provider            string `protobuf:"bytes,5,opt,name=provider,proto3" json:"provider,omitempty"`
-	OrderNo             string `protobuf:"bytes,6,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	ProviderDeliveryRef string `protobuf:"bytes,7,opt,name=provider_delivery_ref,json=providerDeliveryRef,proto3" json:"provider_delivery_ref,omitempty"`
-	CreatedFrom         string `protobuf:"bytes,8,opt,name=created_from,json=createdFrom,proto3" json:"created_from,omitempty"`
-	CreatedTo           string `protobuf:"bytes,9,opt,name=created_to,json=createdTo,proto3" json:"created_to,omitempty"`
-	// 只列「尚未進終態且已存在 N 天以上」的（W6-4 的 overdue 格）。空或 "0" ＝ 不篩。
-	MinAgingDays string `protobuf:"bytes,10,opt,name=min_aging_days,json=minAgingDays,proto3" json:"min_aging_days,omitempty"`
-	// true ＝ 只列尚未對帳的（actual_cost IS NULL）。
-	UnreconciledOnly bool `protobuf:"varint,11,opt,name=unreconciled_only,json=unreconciledOnly,proto3" json:"unreconciled_only,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) Reset() {
-	*x = ListLogisticsReceivablesForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[93]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListLogisticsReceivablesForAdminRequest) ProtoMessage() {}
-
-func (x *ListLogisticsReceivablesForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[93]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListLogisticsReceivablesForAdminRequest.ProtoReflect.Descriptor instead.
-func (*ListLogisticsReceivablesForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{93}
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) GetProvider() string {
-	if x != nil {
-		return x.Provider
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) GetOrderNo() string {
-	if x != nil {
-		return x.OrderNo
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) GetProviderDeliveryRef() string {
-	if x != nil {
-		return x.ProviderDeliveryRef
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) GetCreatedFrom() string {
-	if x != nil {
-		return x.CreatedFrom
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) GetCreatedTo() string {
-	if x != nil {
-		return x.CreatedTo
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) GetMinAgingDays() string {
-	if x != nil {
-		return x.MinAgingDays
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminRequest) GetUnreconciledOnly() bool {
-	if x != nil {
-		return x.UnreconciledOnly
-	}
-	return false
-}
-
-type ListLogisticsReceivablesForAdminResponse struct {
-	state         protoimpl.MessageState                `protogen:"open.v1"`
-	Code          int32                                 `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                                `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *ListLogisticsReceivablesForAdminData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListLogisticsReceivablesForAdminResponse) Reset() {
-	*x = ListLogisticsReceivablesForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[94]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListLogisticsReceivablesForAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListLogisticsReceivablesForAdminResponse) ProtoMessage() {}
-
-func (x *ListLogisticsReceivablesForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[94]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListLogisticsReceivablesForAdminResponse.ProtoReflect.Descriptor instead.
-func (*ListLogisticsReceivablesForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{94}
-}
-
-func (x *ListLogisticsReceivablesForAdminResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *ListLogisticsReceivablesForAdminResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminResponse) GetData() *ListLogisticsReceivablesForAdminData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type ListLogisticsReceivablesForAdminData struct {
-	state         protoimpl.MessageState             `protogen:"open.v1"`
-	Records       []*AdminLogisticsReceivableSummary `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
-	Total         string                             `protobuf:"bytes,2,opt,name=total,proto3" json:"total,omitempty"`
-	Page          string                             `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      string                             `protobuf:"bytes,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListLogisticsReceivablesForAdminData) Reset() {
-	*x = ListLogisticsReceivablesForAdminData{}
-	mi := &file_payment_payment_proto_msgTypes[95]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListLogisticsReceivablesForAdminData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListLogisticsReceivablesForAdminData) ProtoMessage() {}
-
-func (x *ListLogisticsReceivablesForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[95]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListLogisticsReceivablesForAdminData.ProtoReflect.Descriptor instead.
-func (*ListLogisticsReceivablesForAdminData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{95}
-}
-
-func (x *ListLogisticsReceivablesForAdminData) GetRecords() []*AdminLogisticsReceivableSummary {
-	if x != nil {
-		return x.Records
-	}
-	return nil
-}
-
-func (x *ListLogisticsReceivablesForAdminData) GetTotal() string {
-	if x != nil {
-		return x.Total
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminData) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListLogisticsReceivablesForAdminData) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-type AdminLogisticsReceivableSummary struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	ReceivableNo        string                 `protobuf:"bytes,1,opt,name=receivable_no,json=receivableNo,proto3" json:"receivable_no,omitempty"`
-	StoreId             string                 `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	OrderNo             string                 `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	ShipmentId          string                 `protobuf:"bytes,4,opt,name=shipment_id,json=shipmentId,proto3" json:"shipment_id,omitempty"`
-	Provider            string                 `protobuf:"bytes,5,opt,name=provider,proto3" json:"provider,omitempty"`
-	ProviderDeliveryRef string                 `protobuf:"bytes,6,opt,name=provider_delivery_ref,json=providerDeliveryRef,proto3" json:"provider_delivery_ref,omitempty"`
-	EstimatedCost       string                 `protobuf:"bytes,7,opt,name=estimated_cost,json=estimatedCost,proto3" json:"estimated_cost,omitempty"`
-	// 🔴 未設 ＝ 尚未對帳，**不是 0**。
-	ActualCost          *string `protobuf:"bytes,8,opt,name=actual_cost,json=actualCost,proto3,oneof" json:"actual_cost,omitempty"`
-	PlatformSubsidy     string  `protobuf:"bytes,9,opt,name=platform_subsidy,json=platformSubsidy,proto3" json:"platform_subsidy,omitempty"`
-	TargetNet           string  `protobuf:"bytes,10,opt,name=target_net,json=targetNet,proto3" json:"target_net,omitempty"`
-	CarriedResidual     string  `protobuf:"bytes,11,opt,name=carried_residual,json=carriedResidual,proto3" json:"carried_residual,omitempty"`
-	Status              string  `protobuf:"bytes,12,opt,name=status,proto3" json:"status,omitempty"`
-	StatusLabel         string  `protobuf:"bytes,13,opt,name=status_label,json=statusLabel,proto3" json:"status_label,omitempty"`
-	StatementLineId     string  `protobuf:"bytes,14,opt,name=statement_line_id,json=statementLineId,proto3" json:"statement_line_id,omitempty"`
-	InvoiceDocumentId   string  `protobuf:"bytes,15,opt,name=invoice_document_id,json=invoiceDocumentId,proto3" json:"invoice_document_id,omitempty"`
-	ChargeBasisFrozenAt string  `protobuf:"bytes,16,opt,name=charge_basis_frozen_at,json=chargeBasisFrozenAt,proto3" json:"charge_basis_frozen_at,omitempty"`
-	CreatedAt           string  `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt           string  `protobuf:"bytes,18,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	AgingDays           string  `protobuf:"bytes,19,opt,name=aging_days,json=agingDays,proto3" json:"aging_days,omitempty"`
-	// 租約欄的可觀測面（10 檔 §29）：非空代表目前被某個 pod 的提交租約壓住。
-	// 🔴 它**不是**「已送出」旗標；把它讀成已送出會讓 ADM 以為錢已經在收了。
-	SubmitLeaseUntil string `protobuf:"bytes,20,opt,name=submit_lease_until,json=submitLeaseUntil,proto3" json:"submit_lease_until,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *AdminLogisticsReceivableSummary) Reset() {
-	*x = AdminLogisticsReceivableSummary{}
-	mi := &file_payment_payment_proto_msgTypes[96]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminLogisticsReceivableSummary) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminLogisticsReceivableSummary) ProtoMessage() {}
-
-func (x *AdminLogisticsReceivableSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[96]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminLogisticsReceivableSummary.ProtoReflect.Descriptor instead.
-func (*AdminLogisticsReceivableSummary) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{96}
-}
-
-func (x *AdminLogisticsReceivableSummary) GetReceivableNo() string {
-	if x != nil {
-		return x.ReceivableNo
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetOrderNo() string {
-	if x != nil {
-		return x.OrderNo
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetShipmentId() string {
-	if x != nil {
-		return x.ShipmentId
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetProvider() string {
-	if x != nil {
-		return x.Provider
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetProviderDeliveryRef() string {
-	if x != nil {
-		return x.ProviderDeliveryRef
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetEstimatedCost() string {
-	if x != nil {
-		return x.EstimatedCost
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetActualCost() string {
-	if x != nil && x.ActualCost != nil {
-		return *x.ActualCost
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetPlatformSubsidy() string {
-	if x != nil {
-		return x.PlatformSubsidy
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetTargetNet() string {
-	if x != nil {
-		return x.TargetNet
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetCarriedResidual() string {
-	if x != nil {
-		return x.CarriedResidual
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetStatusLabel() string {
-	if x != nil {
-		return x.StatusLabel
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetStatementLineId() string {
-	if x != nil {
-		return x.StatementLineId
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetInvoiceDocumentId() string {
-	if x != nil {
-		return x.InvoiceDocumentId
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetChargeBasisFrozenAt() string {
-	if x != nil {
-		return x.ChargeBasisFrozenAt
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetCreatedAt() string {
-	if x != nil {
-		return x.CreatedAt
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetUpdatedAt() string {
-	if x != nil {
-		return x.UpdatedAt
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetAgingDays() string {
-	if x != nil {
-		return x.AgingDays
-	}
-	return ""
-}
-
-func (x *AdminLogisticsReceivableSummary) GetSubmitLeaseUntil() string {
-	if x != nil {
-		return x.SubmitLeaseUntil
-	}
-	return ""
-}
-
-type GetLogisticsReceivableForAdminRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ReceivableNo  string                 `protobuf:"bytes,1,opt,name=receivable_no,json=receivableNo,proto3" json:"receivable_no,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetLogisticsReceivableForAdminRequest) Reset() {
-	*x = GetLogisticsReceivableForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[97]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetLogisticsReceivableForAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetLogisticsReceivableForAdminRequest) ProtoMessage() {}
-
-func (x *GetLogisticsReceivableForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[97]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetLogisticsReceivableForAdminRequest.ProtoReflect.Descriptor instead.
-func (*GetLogisticsReceivableForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{97}
-}
-
-func (x *GetLogisticsReceivableForAdminRequest) GetReceivableNo() string {
-	if x != nil {
-		return x.ReceivableNo
-	}
-	return ""
-}
-
-type GetLogisticsReceivableForAdminResponse struct {
-	state         protoimpl.MessageState          `protogen:"open.v1"`
-	Code          int32                           `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                          `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *AdminLogisticsReceivableDetail `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetLogisticsReceivableForAdminResponse) Reset() {
-	*x = GetLogisticsReceivableForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[98]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetLogisticsReceivableForAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetLogisticsReceivableForAdminResponse) ProtoMessage() {}
-
-func (x *GetLogisticsReceivableForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[98]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetLogisticsReceivableForAdminResponse.ProtoReflect.Descriptor instead.
-func (*GetLogisticsReceivableForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{98}
-}
-
-func (x *GetLogisticsReceivableForAdminResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *GetLogisticsReceivableForAdminResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *GetLogisticsReceivableForAdminResponse) GetData() *AdminLogisticsReceivableDetail {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type AdminLogisticsReceivableDetail struct {
-	state      protoimpl.MessageState           `protogen:"open.v1"`
-	Receivable *AdminLogisticsReceivableSummary `protobuf:"bytes,1,opt,name=receivable,proto3" json:"receivable,omitempty"`
-	// 這筆應收的全部收款嘗試（新到舊）。多筆 ＝ 曾退回 PENDING 重送。
-	Collections []*AdminLogisticsCollectionRecord `protobuf:"bytes,2,rep,name=collections,proto3" json:"collections,omitempty"`
-	// 掛在這筆應收上的調整單。
-	Adjustments []*AdminLogisticsAdjustmentRecord `protobuf:"bytes,3,rep,name=adjustments,proto3" json:"adjustments,omitempty"`
-	// 該賣家的帳戶餘額（兩個科目分開，見下方 message 註解）。
-	SellerAccount *AdminSellerLogisticsAccount `protobuf:"bytes,4,opt,name=seller_account,json=sellerAccount,proto3" json:"seller_account,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AdminLogisticsReceivableDetail) Reset() {
-	*x = AdminLogisticsReceivableDetail{}
-	mi := &file_payment_payment_proto_msgTypes[99]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminLogisticsReceivableDetail) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminLogisticsReceivableDetail) ProtoMessage() {}
-
-func (x *AdminLogisticsReceivableDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[99]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminLogisticsReceivableDetail.ProtoReflect.Descriptor instead.
-func (*AdminLogisticsReceivableDetail) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{99}
-}
-
-func (x *AdminLogisticsReceivableDetail) GetReceivable() *AdminLogisticsReceivableSummary {
-	if x != nil {
-		return x.Receivable
-	}
-	return nil
-}
-
-func (x *AdminLogisticsReceivableDetail) GetCollections() []*AdminLogisticsCollectionRecord {
-	if x != nil {
-		return x.Collections
-	}
-	return nil
-}
-
-func (x *AdminLogisticsReceivableDetail) GetAdjustments() []*AdminLogisticsAdjustmentRecord {
-	if x != nil {
-		return x.Adjustments
-	}
-	return nil
-}
-
-func (x *AdminLogisticsReceivableDetail) GetSellerAccount() *AdminSellerLogisticsAccount {
-	if x != nil {
-		return x.SellerAccount
-	}
-	return nil
-}
-
-type AdminSellerLogisticsAccount struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	StoreId string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	// 賣家欠平台（含前期結轉殘差）。
-	ReceivableBalance string `protobuf:"bytes,2,opt,name=receivable_balance,json=receivableBalance,proto3" json:"receivable_balance,omitempty"`
-	// 🔴 平台欠賣家。與上一欄是**兩個科目**，不是一個欄位的正負——兩者可以同時存在，
-	//
-	//	合成淨額之後 ADR-008 第 1 條（永久可追蹤）就失效了。
-	//	🔴 它**永不過期、不因賣家無後續交易而清零**（ADR-008 第 2、3 條）。
-	CreditBalance  string `protobuf:"bytes,3,opt,name=credit_balance,json=creditBalance,proto3" json:"credit_balance,omitempty"`
-	LastActivityAt string `protobuf:"bytes,4,opt,name=last_activity_at,json=lastActivityAt,proto3" json:"last_activity_at,omitempty"`
-	AgingDays      string `protobuf:"bytes,5,opt,name=aging_days,json=agingDays,proto3" json:"aging_days,omitempty"`
-	// false ⇒ 上面兩個餘額是 "0"，但那是「還沒有帳戶」不是「結清了」。
-	Exists        bool `protobuf:"varint,6,opt,name=exists,proto3" json:"exists,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AdminSellerLogisticsAccount) Reset() {
-	*x = AdminSellerLogisticsAccount{}
-	mi := &file_payment_payment_proto_msgTypes[100]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminSellerLogisticsAccount) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminSellerLogisticsAccount) ProtoMessage() {}
-
-func (x *AdminSellerLogisticsAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[100]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminSellerLogisticsAccount.ProtoReflect.Descriptor instead.
-func (*AdminSellerLogisticsAccount) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{100}
-}
-
-func (x *AdminSellerLogisticsAccount) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *AdminSellerLogisticsAccount) GetReceivableBalance() string {
-	if x != nil {
-		return x.ReceivableBalance
-	}
-	return ""
-}
-
-func (x *AdminSellerLogisticsAccount) GetCreditBalance() string {
-	if x != nil {
-		return x.CreditBalance
-	}
-	return ""
-}
-
-func (x *AdminSellerLogisticsAccount) GetLastActivityAt() string {
-	if x != nil {
-		return x.LastActivityAt
-	}
-	return ""
-}
-
-func (x *AdminSellerLogisticsAccount) GetAgingDays() string {
-	if x != nil {
-		return x.AgingDays
-	}
-	return ""
-}
-
-func (x *AdminSellerLogisticsAccount) GetExists() bool {
-	if x != nil {
-		return x.Exists
-	}
-	return false
-}
-
-type ListLogisticsCollectionsForAdminRequest struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	Page         string                 `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize     string                 `protobuf:"bytes,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	ReceivableNo string                 `protobuf:"bytes,3,opt,name=receivable_no,json=receivableNo,proto3" json:"receivable_no,omitempty"`
-	TradeNo      string                 `protobuf:"bytes,4,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
-	StoreId      string                 `protobuf:"bytes,5,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	// CodeMeta PayUniSubmitStatus value。空 ＝ 不篩。
-	SubmitStatus string `protobuf:"bytes,6,opt,name=submit_status,json=submitStatus,proto3" json:"submit_status,omitempty"`
-	// true ＝ 只列尚未查到 FundDate 的（W6-4 的 failed collection / 待確認格）。
-	PendingFundDateOnly bool `protobuf:"varint,7,opt,name=pending_fund_date_only,json=pendingFundDateOnly,proto3" json:"pending_fund_date_only,omitempty"`
-	// true ＝ 只列 residual != 0 的（收多了或沒收足）。
-	ResidualOnly  bool   `protobuf:"varint,8,opt,name=residual_only,json=residualOnly,proto3" json:"residual_only,omitempty"`
-	CreatedFrom   string `protobuf:"bytes,9,opt,name=created_from,json=createdFrom,proto3" json:"created_from,omitempty"`
-	CreatedTo     string `protobuf:"bytes,10,opt,name=created_to,json=createdTo,proto3" json:"created_to,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) Reset() {
-	*x = ListLogisticsCollectionsForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[101]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListLogisticsCollectionsForAdminRequest) ProtoMessage() {}
-
-func (x *ListLogisticsCollectionsForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[101]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListLogisticsCollectionsForAdminRequest.ProtoReflect.Descriptor instead.
-func (*ListLogisticsCollectionsForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{101}
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) GetReceivableNo() string {
-	if x != nil {
-		return x.ReceivableNo
-	}
-	return ""
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) GetTradeNo() string {
-	if x != nil {
-		return x.TradeNo
-	}
-	return ""
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) GetSubmitStatus() string {
-	if x != nil {
-		return x.SubmitStatus
-	}
-	return ""
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) GetPendingFundDateOnly() bool {
-	if x != nil {
-		return x.PendingFundDateOnly
-	}
-	return false
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) GetResidualOnly() bool {
-	if x != nil {
-		return x.ResidualOnly
-	}
-	return false
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) GetCreatedFrom() string {
-	if x != nil {
-		return x.CreatedFrom
-	}
-	return ""
-}
-
-func (x *ListLogisticsCollectionsForAdminRequest) GetCreatedTo() string {
-	if x != nil {
-		return x.CreatedTo
-	}
-	return ""
-}
-
-type ListLogisticsCollectionsForAdminResponse struct {
-	state         protoimpl.MessageState                `protogen:"open.v1"`
-	Code          int32                                 `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                                `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *ListLogisticsCollectionsForAdminData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListLogisticsCollectionsForAdminResponse) Reset() {
-	*x = ListLogisticsCollectionsForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[102]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListLogisticsCollectionsForAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListLogisticsCollectionsForAdminResponse) ProtoMessage() {}
-
-func (x *ListLogisticsCollectionsForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[102]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListLogisticsCollectionsForAdminResponse.ProtoReflect.Descriptor instead.
-func (*ListLogisticsCollectionsForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{102}
-}
-
-func (x *ListLogisticsCollectionsForAdminResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *ListLogisticsCollectionsForAdminResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *ListLogisticsCollectionsForAdminResponse) GetData() *ListLogisticsCollectionsForAdminData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type ListLogisticsCollectionsForAdminData struct {
-	state         protoimpl.MessageState            `protogen:"open.v1"`
-	Records       []*AdminLogisticsCollectionRecord `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
-	Total         string                            `protobuf:"bytes,2,opt,name=total,proto3" json:"total,omitempty"`
-	Page          string                            `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      string                            `protobuf:"bytes,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListLogisticsCollectionsForAdminData) Reset() {
-	*x = ListLogisticsCollectionsForAdminData{}
-	mi := &file_payment_payment_proto_msgTypes[103]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListLogisticsCollectionsForAdminData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListLogisticsCollectionsForAdminData) ProtoMessage() {}
-
-func (x *ListLogisticsCollectionsForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[103]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListLogisticsCollectionsForAdminData.ProtoReflect.Descriptor instead.
-func (*ListLogisticsCollectionsForAdminData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{103}
-}
-
-func (x *ListLogisticsCollectionsForAdminData) GetRecords() []*AdminLogisticsCollectionRecord {
-	if x != nil {
-		return x.Records
-	}
-	return nil
-}
-
-func (x *ListLogisticsCollectionsForAdminData) GetTotal() string {
-	if x != nil {
-		return x.Total
-	}
-	return ""
-}
-
-func (x *ListLogisticsCollectionsForAdminData) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListLogisticsCollectionsForAdminData) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-type AdminLogisticsCollectionRecord struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	CollectionNo string                 `protobuf:"bytes,1,opt,name=collection_no,json=collectionNo,proto3" json:"collection_no,omitempty"`
-	ReceivableNo string                 `protobuf:"bytes,2,opt,name=receivable_no,json=receivableNo,proto3" json:"receivable_no,omitempty"`
-	StoreId      string                 `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	// 🔴 我方生成並保證唯一（PayUni 官方三處逐字標 TradeNo「可重複」）。
-	TradeNo string `protobuf:"bytes,4,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
-	// 實際送出的 Amt（依費率反推的 gross-up 值）。
-	GrossAmount string `protobuf:"bytes,5,opt,name=gross_amount,json=grossAmount,proto3" json:"gross_amount,omitempty"`
-	// 🔴 未設 ＝ 尚未查詢，**不是 0**（0 代表查到了而且真的一毛沒收到）。
-	NetProceeds *string `protobuf:"bytes,6,opt,name=net_proceeds,json=netProceeds,proto3,oneof" json:"net_proceeds,omitempty"`
-	// 🔴 未設 ＝ 尚未查詢。residual = target_net − net_proceeds，可負。
-	Residual *string `protobuf:"bytes,7,opt,name=residual,proto3,oneof" json:"residual,omitempty"`
-	// 🔴 未設 ＝ 尚未查詢。**不得用預估值（含 1%）冒充**。
-	ActualFee *string `protobuf:"bytes,8,opt,name=actual_fee,json=actualFee,proto3,oneof" json:"actual_fee,omitempty"`
-	// CodeMeta PayUniSubmitStatus value。
-	SubmitStatus  string `protobuf:"bytes,9,opt,name=submit_status,json=submitStatus,proto3" json:"submit_status,omitempty"`
-	SubmitMessage string `protobuf:"bytes,10,opt,name=submit_message,json=submitMessage,proto3" json:"submit_message,omitempty"`
-	SubmittedAt   string `protobuf:"bytes,11,opt,name=submitted_at,json=submittedAt,proto3" json:"submitted_at,omitempty"`
-	// 送出日 ＋ 1 個工作日。UNCONFIRMED 判定的錨。
-	ExpectedFundDate string `protobuf:"bytes,12,opt,name=expected_fund_date,json=expectedFundDate,proto3" json:"expected_fund_date,omitempty"`
-	// 🔴 未設 ＝ 尚未撥款。PayUni 的 '0000-00-00' 一律映成未設，不得回字面值。
-	//
-	//	⚠️「還沒到次日」與「次日執行失敗」在 PayUni 長得一模一樣，唯一訊號就是本欄的有無。
-	FundDate *string `protobuf:"bytes,13,opt,name=fund_date,json=fundDate,proto3,oneof" json:"fund_date,omitempty"`
-	// 租約欄的可觀測面。🔴 **不是「已查過」旗標**。
-	QueryLeaseUntil string `protobuf:"bytes,14,opt,name=query_lease_until,json=queryLeaseUntil,proto3" json:"query_lease_until,omitempty"`
-	CreatedAt       string `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt       string `protobuf:"bytes,16,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *AdminLogisticsCollectionRecord) Reset() {
-	*x = AdminLogisticsCollectionRecord{}
-	mi := &file_payment_payment_proto_msgTypes[104]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminLogisticsCollectionRecord) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminLogisticsCollectionRecord) ProtoMessage() {}
-
-func (x *AdminLogisticsCollectionRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[104]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminLogisticsCollectionRecord.ProtoReflect.Descriptor instead.
-func (*AdminLogisticsCollectionRecord) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{104}
-}
-
-func (x *AdminLogisticsCollectionRecord) GetCollectionNo() string {
-	if x != nil {
-		return x.CollectionNo
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetReceivableNo() string {
-	if x != nil {
-		return x.ReceivableNo
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetTradeNo() string {
-	if x != nil {
-		return x.TradeNo
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetGrossAmount() string {
-	if x != nil {
-		return x.GrossAmount
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetNetProceeds() string {
-	if x != nil && x.NetProceeds != nil {
-		return *x.NetProceeds
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetResidual() string {
-	if x != nil && x.Residual != nil {
-		return *x.Residual
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetActualFee() string {
-	if x != nil && x.ActualFee != nil {
-		return *x.ActualFee
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetSubmitStatus() string {
-	if x != nil {
-		return x.SubmitStatus
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetSubmitMessage() string {
-	if x != nil {
-		return x.SubmitMessage
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetSubmittedAt() string {
-	if x != nil {
-		return x.SubmittedAt
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetExpectedFundDate() string {
-	if x != nil {
-		return x.ExpectedFundDate
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetFundDate() string {
-	if x != nil && x.FundDate != nil {
-		return *x.FundDate
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetQueryLeaseUntil() string {
-	if x != nil {
-		return x.QueryLeaseUntil
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetCreatedAt() string {
-	if x != nil {
-		return x.CreatedAt
-	}
-	return ""
-}
-
-func (x *AdminLogisticsCollectionRecord) GetUpdatedAt() string {
-	if x != nil {
-		return x.UpdatedAt
-	}
-	return ""
-}
-
-type ListLogisticsAdjustmentsForAdminRequest struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	Page         string                 `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize     string                 `protobuf:"bytes,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	StoreId      string                 `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	ReceivableNo string                 `protobuf:"bytes,4,opt,name=receivable_no,json=receivableNo,proto3" json:"receivable_no,omitempty"`
-	// V9 chk_logadj_kind：RESPONSIBILITY / RECONCILIATION。空 ＝ 不篩。
-	Kind string `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"`
-	// CodeMeta ResponsibilityCause value。
-	ResponsibilityCause string `protobuf:"bytes,6,opt,name=responsibility_cause,json=responsibilityCause,proto3" json:"responsibility_cause,omitempty"`
-	StatementLineId     string `protobuf:"bytes,7,opt,name=statement_line_id,json=statementLineId,proto3" json:"statement_line_id,omitempty"`
-	CreatedFrom         string `protobuf:"bytes,8,opt,name=created_from,json=createdFrom,proto3" json:"created_from,omitempty"`
-	CreatedTo           string `protobuf:"bytes,9,opt,name=created_to,json=createdTo,proto3" json:"created_to,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
-}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) Reset() {
-	*x = ListLogisticsAdjustmentsForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[105]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListLogisticsAdjustmentsForAdminRequest) ProtoMessage() {}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[105]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListLogisticsAdjustmentsForAdminRequest.ProtoReflect.Descriptor instead.
-func (*ListLogisticsAdjustmentsForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{105}
-}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) GetReceivableNo() string {
-	if x != nil {
-		return x.ReceivableNo
-	}
-	return ""
-}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) GetKind() string {
-	if x != nil {
-		return x.Kind
-	}
-	return ""
-}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) GetResponsibilityCause() string {
-	if x != nil {
-		return x.ResponsibilityCause
-	}
-	return ""
-}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) GetStatementLineId() string {
-	if x != nil {
-		return x.StatementLineId
-	}
-	return ""
-}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) GetCreatedFrom() string {
-	if x != nil {
-		return x.CreatedFrom
-	}
-	return ""
-}
-
-func (x *ListLogisticsAdjustmentsForAdminRequest) GetCreatedTo() string {
-	if x != nil {
-		return x.CreatedTo
-	}
-	return ""
-}
-
-type ListLogisticsAdjustmentsForAdminResponse struct {
-	state         protoimpl.MessageState                `protogen:"open.v1"`
-	Code          int32                                 `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                                `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *ListLogisticsAdjustmentsForAdminData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListLogisticsAdjustmentsForAdminResponse) Reset() {
-	*x = ListLogisticsAdjustmentsForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[106]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListLogisticsAdjustmentsForAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListLogisticsAdjustmentsForAdminResponse) ProtoMessage() {}
-
-func (x *ListLogisticsAdjustmentsForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[106]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListLogisticsAdjustmentsForAdminResponse.ProtoReflect.Descriptor instead.
-func (*ListLogisticsAdjustmentsForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{106}
-}
-
-func (x *ListLogisticsAdjustmentsForAdminResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *ListLogisticsAdjustmentsForAdminResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *ListLogisticsAdjustmentsForAdminResponse) GetData() *ListLogisticsAdjustmentsForAdminData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type ListLogisticsAdjustmentsForAdminData struct {
-	state         protoimpl.MessageState            `protogen:"open.v1"`
-	Records       []*AdminLogisticsAdjustmentRecord `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
-	Total         string                            `protobuf:"bytes,2,opt,name=total,proto3" json:"total,omitempty"`
-	Page          string                            `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      string                            `protobuf:"bytes,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListLogisticsAdjustmentsForAdminData) Reset() {
-	*x = ListLogisticsAdjustmentsForAdminData{}
-	mi := &file_payment_payment_proto_msgTypes[107]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListLogisticsAdjustmentsForAdminData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListLogisticsAdjustmentsForAdminData) ProtoMessage() {}
-
-func (x *ListLogisticsAdjustmentsForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[107]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListLogisticsAdjustmentsForAdminData.ProtoReflect.Descriptor instead.
-func (*ListLogisticsAdjustmentsForAdminData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{107}
-}
-
-func (x *ListLogisticsAdjustmentsForAdminData) GetRecords() []*AdminLogisticsAdjustmentRecord {
-	if x != nil {
-		return x.Records
-	}
-	return nil
-}
-
-func (x *ListLogisticsAdjustmentsForAdminData) GetTotal() string {
-	if x != nil {
-		return x.Total
-	}
-	return ""
-}
-
-func (x *ListLogisticsAdjustmentsForAdminData) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListLogisticsAdjustmentsForAdminData) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-type AdminLogisticsAdjustmentRecord struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	AdjustmentNo string                 `protobuf:"bytes,1,opt,name=adjustment_no,json=adjustmentNo,proto3" json:"adjustment_no,omitempty"`
-	// 空字串 ＝ 無母單（未送達不建 receivable，但 provider 的取消費仍然發生）。
-	ReceivableNo        string `protobuf:"bytes,2,opt,name=receivable_no,json=receivableNo,proto3" json:"receivable_no,omitempty"`
-	StoreId             string `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	ProviderDeliveryRef string `protobuf:"bytes,4,opt,name=provider_delivery_ref,json=providerDeliveryRef,proto3" json:"provider_delivery_ref,omitempty"`
-	// RESPONSIBILITY / RECONCILIATION。
-	Kind string `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"`
-	// ⚠️ **允許負數**（與帳本 entries.amount 恆正相反）：這裡是業務調整單，正負是它的語意。
-	Amount string `protobuf:"bytes,6,opt,name=amount,proto3" json:"amount,omitempty"`
-	// CodeMeta ResponsibilityCause value；kind=RECONCILIATION 時為空字串。
-	ResponsibilityCause string `protobuf:"bytes,7,opt,name=responsibility_cause,json=responsibilityCause,proto3" json:"responsibility_cause,omitempty"`
-	StatementLineId     string `protobuf:"bytes,8,opt,name=statement_line_id,json=statementLineId,proto3" json:"statement_line_id,omitempty"`
-	// ADM 操作者的 account_id；系統產生時為空字串。⚠️ 不是 store_id。
-	CreatedBy     string `protobuf:"bytes,9,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
-	Reason        string `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
-	CreatedAt     string `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AdminLogisticsAdjustmentRecord) Reset() {
-	*x = AdminLogisticsAdjustmentRecord{}
-	mi := &file_payment_payment_proto_msgTypes[108]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminLogisticsAdjustmentRecord) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminLogisticsAdjustmentRecord) ProtoMessage() {}
-
-func (x *AdminLogisticsAdjustmentRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[108]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminLogisticsAdjustmentRecord.ProtoReflect.Descriptor instead.
-func (*AdminLogisticsAdjustmentRecord) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{108}
-}
-
-func (x *AdminLogisticsAdjustmentRecord) GetAdjustmentNo() string {
-	if x != nil {
-		return x.AdjustmentNo
-	}
-	return ""
-}
-
-func (x *AdminLogisticsAdjustmentRecord) GetReceivableNo() string {
-	if x != nil {
-		return x.ReceivableNo
-	}
-	return ""
-}
-
-func (x *AdminLogisticsAdjustmentRecord) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *AdminLogisticsAdjustmentRecord) GetProviderDeliveryRef() string {
-	if x != nil {
-		return x.ProviderDeliveryRef
-	}
-	return ""
-}
-
-func (x *AdminLogisticsAdjustmentRecord) GetKind() string {
-	if x != nil {
-		return x.Kind
-	}
-	return ""
-}
-
-func (x *AdminLogisticsAdjustmentRecord) GetAmount() string {
-	if x != nil {
-		return x.Amount
-	}
-	return ""
-}
-
-func (x *AdminLogisticsAdjustmentRecord) GetResponsibilityCause() string {
-	if x != nil {
-		return x.ResponsibilityCause
-	}
-	return ""
-}
-
-func (x *AdminLogisticsAdjustmentRecord) GetStatementLineId() string {
-	if x != nil {
-		return x.StatementLineId
-	}
-	return ""
-}
-
-func (x *AdminLogisticsAdjustmentRecord) GetCreatedBy() string {
-	if x != nil {
-		return x.CreatedBy
-	}
-	return ""
-}
-
-func (x *AdminLogisticsAdjustmentRecord) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-func (x *AdminLogisticsAdjustmentRecord) GetCreatedAt() string {
-	if x != nil {
-		return x.CreatedAt
-	}
-	return ""
-}
-
-type ListProviderStatementsForAdminRequest struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Page     string                 `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize string                 `protobuf:"bytes,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	// CodeMeta ShippingMethod value（'3003'）。
-	Provider string `protobuf:"bytes,3,opt,name=provider,proto3" json:"provider,omitempty"`
-	// 'YYYY-MM'。
-	StatementPeriod string `protobuf:"bytes,4,opt,name=statement_period,json=statementPeriod,proto3" json:"statement_period,omitempty"`
-	// 只列還有未結清明細列的帳單（UNMATCHED 或 DISPUTED > 0）。
-	UnsettledOnly bool `protobuf:"varint,5,opt,name=unsettled_only,json=unsettledOnly,proto3" json:"unsettled_only,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListProviderStatementsForAdminRequest) Reset() {
-	*x = ListProviderStatementsForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[109]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListProviderStatementsForAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListProviderStatementsForAdminRequest) ProtoMessage() {}
-
-func (x *ListProviderStatementsForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[109]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListProviderStatementsForAdminRequest.ProtoReflect.Descriptor instead.
-func (*ListProviderStatementsForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{109}
-}
-
-func (x *ListProviderStatementsForAdminRequest) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListProviderStatementsForAdminRequest) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-func (x *ListProviderStatementsForAdminRequest) GetProvider() string {
-	if x != nil {
-		return x.Provider
-	}
-	return ""
-}
-
-func (x *ListProviderStatementsForAdminRequest) GetStatementPeriod() string {
-	if x != nil {
-		return x.StatementPeriod
-	}
-	return ""
-}
-
-func (x *ListProviderStatementsForAdminRequest) GetUnsettledOnly() bool {
-	if x != nil {
-		return x.UnsettledOnly
-	}
-	return false
-}
-
-type ListProviderStatementsForAdminResponse struct {
-	state         protoimpl.MessageState              `protogen:"open.v1"`
-	Code          int32                               `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                              `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *ListProviderStatementsForAdminData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListProviderStatementsForAdminResponse) Reset() {
-	*x = ListProviderStatementsForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[110]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListProviderStatementsForAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListProviderStatementsForAdminResponse) ProtoMessage() {}
-
-func (x *ListProviderStatementsForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[110]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListProviderStatementsForAdminResponse.ProtoReflect.Descriptor instead.
-func (*ListProviderStatementsForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{110}
-}
-
-func (x *ListProviderStatementsForAdminResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *ListProviderStatementsForAdminResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *ListProviderStatementsForAdminResponse) GetData() *ListProviderStatementsForAdminData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type ListProviderStatementsForAdminData struct {
-	state         protoimpl.MessageState           `protogen:"open.v1"`
-	Records       []*AdminProviderStatementSummary `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
-	Total         string                           `protobuf:"bytes,2,opt,name=total,proto3" json:"total,omitempty"`
-	Page          string                           `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      string                           `protobuf:"bytes,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListProviderStatementsForAdminData) Reset() {
-	*x = ListProviderStatementsForAdminData{}
-	mi := &file_payment_payment_proto_msgTypes[111]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListProviderStatementsForAdminData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListProviderStatementsForAdminData) ProtoMessage() {}
-
-func (x *ListProviderStatementsForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[111]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListProviderStatementsForAdminData.ProtoReflect.Descriptor instead.
-func (*ListProviderStatementsForAdminData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{111}
-}
-
-func (x *ListProviderStatementsForAdminData) GetRecords() []*AdminProviderStatementSummary {
-	if x != nil {
-		return x.Records
-	}
-	return nil
-}
-
-func (x *ListProviderStatementsForAdminData) GetTotal() string {
-	if x != nil {
-		return x.Total
-	}
-	return ""
-}
-
-func (x *ListProviderStatementsForAdminData) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListProviderStatementsForAdminData) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-// 一份帳單（provider ＋ statement_ref）的彙總。
-//
-// 🔴 W6-4「Provider Reconciliation」六格與本 message 的對應，寫在這裡而不是靠讀的人推：
-//
-//	provider statement → 本 message／AdminProviderStatementDetail
-//	matched            → matched_count
-//	unresolved         → unmatched_count（V9 的 UNMATCHED ＝「尚未比對」）
-//	dispute            → disputed_count
-//	mismatch           → mismatch_count（⚠️ **推導值，不是 recon_status 的碼值**：
-//	                     V9 的 chk_provsettle_recon 只有四值，沒有 MISMATCH。
-//	                     「金額對不上」在本模型裡的落點是 kind=RECONCILIATION 的調整單
-//	                     （logistics_adjustments.statement_line_id 指回帳單列）⇒
-//	                     本欄 ＝ 該帳單有對帳調整單的明細列數，mismatch_amount ＝ 其金額合計。
-//	                     這是刻意不發明新碼值：值域住在 V9，多一個值就是第二份碼表。）
-//	manual review      → AdminProviderStatementDetail.awaiting_review_count
-//	                     （fulfillment_case_resolutions.status = AWAITING_REVIEW）
-type AdminProviderStatementSummary struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Provider        string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
-	StatementRef    string                 `protobuf:"bytes,2,opt,name=statement_ref,json=statementRef,proto3" json:"statement_ref,omitempty"`
-	StatementPeriod string                 `protobuf:"bytes,3,opt,name=statement_period,json=statementPeriod,proto3" json:"statement_period,omitempty"`
-	LineCount       string                 `protobuf:"bytes,4,opt,name=line_count,json=lineCount,proto3" json:"line_count,omitempty"`
-	TotalAmount     string                 `protobuf:"bytes,5,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
-	MatchedCount    string                 `protobuf:"bytes,6,opt,name=matched_count,json=matchedCount,proto3" json:"matched_count,omitempty"`
-	UnmatchedCount  string                 `protobuf:"bytes,7,opt,name=unmatched_count,json=unmatchedCount,proto3" json:"unmatched_count,omitempty"`
-	DisputedCount   string                 `protobuf:"bytes,8,opt,name=disputed_count,json=disputedCount,proto3" json:"disputed_count,omitempty"`
-	WrittenOffCount string                 `protobuf:"bytes,9,opt,name=written_off_count,json=writtenOffCount,proto3" json:"written_off_count,omitempty"`
-	// 推導值，見本 message 的 header 註解。
-	MismatchCount   string `protobuf:"bytes,10,opt,name=mismatch_count,json=mismatchCount,proto3" json:"mismatch_count,omitempty"`
-	MismatchAmount  string `protobuf:"bytes,11,opt,name=mismatch_amount,json=mismatchAmount,proto3" json:"mismatch_amount,omitempty"`
-	FirstImportedAt string `protobuf:"bytes,12,opt,name=first_imported_at,json=firstImportedAt,proto3" json:"first_imported_at,omitempty"`
-	LastImportedAt  string `protobuf:"bytes,13,opt,name=last_imported_at,json=lastImportedAt,proto3" json:"last_imported_at,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *AdminProviderStatementSummary) Reset() {
-	*x = AdminProviderStatementSummary{}
-	mi := &file_payment_payment_proto_msgTypes[112]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminProviderStatementSummary) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminProviderStatementSummary) ProtoMessage() {}
-
-func (x *AdminProviderStatementSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[112]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminProviderStatementSummary.ProtoReflect.Descriptor instead.
-func (*AdminProviderStatementSummary) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{112}
-}
-
-func (x *AdminProviderStatementSummary) GetProvider() string {
-	if x != nil {
-		return x.Provider
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetStatementRef() string {
-	if x != nil {
-		return x.StatementRef
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetStatementPeriod() string {
-	if x != nil {
-		return x.StatementPeriod
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetLineCount() string {
-	if x != nil {
-		return x.LineCount
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetTotalAmount() string {
-	if x != nil {
-		return x.TotalAmount
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetMatchedCount() string {
-	if x != nil {
-		return x.MatchedCount
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetUnmatchedCount() string {
-	if x != nil {
-		return x.UnmatchedCount
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetDisputedCount() string {
-	if x != nil {
-		return x.DisputedCount
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetWrittenOffCount() string {
-	if x != nil {
-		return x.WrittenOffCount
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetMismatchCount() string {
-	if x != nil {
-		return x.MismatchCount
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetMismatchAmount() string {
-	if x != nil {
-		return x.MismatchAmount
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetFirstImportedAt() string {
-	if x != nil {
-		return x.FirstImportedAt
-	}
-	return ""
-}
-
-func (x *AdminProviderStatementSummary) GetLastImportedAt() string {
-	if x != nil {
-		return x.LastImportedAt
-	}
-	return ""
-}
-
-type GetProviderStatementForAdminRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 帳單編號（provider_settlement_lines.statement_ref）。
-	StatementRef string `protobuf:"bytes,1,opt,name=statement_ref,json=statementRef,proto3" json:"statement_ref,omitempty"`
-	// CodeMeta ShippingMethod value。🔴 必填：statement_ref 只在同一個 provider 內唯一
-	// （uq_provsettle_line 的第一欄就是 provider），不帶會跨 provider 撈到別人的帳單。
-	Provider      string `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetProviderStatementForAdminRequest) Reset() {
-	*x = GetProviderStatementForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[113]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetProviderStatementForAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetProviderStatementForAdminRequest) ProtoMessage() {}
-
-func (x *GetProviderStatementForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[113]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetProviderStatementForAdminRequest.ProtoReflect.Descriptor instead.
-func (*GetProviderStatementForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{113}
-}
-
-func (x *GetProviderStatementForAdminRequest) GetStatementRef() string {
-	if x != nil {
-		return x.StatementRef
-	}
-	return ""
-}
-
-func (x *GetProviderStatementForAdminRequest) GetProvider() string {
-	if x != nil {
-		return x.Provider
-	}
-	return ""
-}
-
-type GetProviderStatementForAdminResponse struct {
-	state         protoimpl.MessageState        `protogen:"open.v1"`
-	Code          int32                         `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                        `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *AdminProviderStatementDetail `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetProviderStatementForAdminResponse) Reset() {
-	*x = GetProviderStatementForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[114]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetProviderStatementForAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetProviderStatementForAdminResponse) ProtoMessage() {}
-
-func (x *GetProviderStatementForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[114]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetProviderStatementForAdminResponse.ProtoReflect.Descriptor instead.
-func (*GetProviderStatementForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{114}
-}
-
-func (x *GetProviderStatementForAdminResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *GetProviderStatementForAdminResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *GetProviderStatementForAdminResponse) GetData() *AdminProviderStatementDetail {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type AdminProviderStatementDetail struct {
-	state     protoimpl.MessageState               `protogen:"open.v1"`
-	Statement *AdminProviderStatementSummary       `protobuf:"bytes,1,opt,name=statement,proto3" json:"statement,omitempty"`
-	Lines     []*AdminProviderSettlementLineRecord `protobuf:"bytes,2,rep,name=lines,proto3" json:"lines,omitempty"`
-	// manual review：這份帳單牽動的例外案件中，尚有待覆核提案的件數。
-	AwaitingReviewCount string `protobuf:"bytes,3,opt,name=awaiting_review_count,json=awaitingReviewCount,proto3" json:"awaiting_review_count,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
-}
-
-func (x *AdminProviderStatementDetail) Reset() {
-	*x = AdminProviderStatementDetail{}
-	mi := &file_payment_payment_proto_msgTypes[115]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminProviderStatementDetail) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminProviderStatementDetail) ProtoMessage() {}
-
-func (x *AdminProviderStatementDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[115]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminProviderStatementDetail.ProtoReflect.Descriptor instead.
-func (*AdminProviderStatementDetail) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{115}
-}
-
-func (x *AdminProviderStatementDetail) GetStatement() *AdminProviderStatementSummary {
-	if x != nil {
-		return x.Statement
-	}
-	return nil
-}
-
-func (x *AdminProviderStatementDetail) GetLines() []*AdminProviderSettlementLineRecord {
-	if x != nil {
-		return x.Lines
-	}
-	return nil
-}
-
-func (x *AdminProviderStatementDetail) GetAwaitingReviewCount() string {
-	if x != nil {
-		return x.AwaitingReviewCount
-	}
-	return ""
-}
-
-type AdminProviderSettlementLineRecord struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	LineId          string                 `protobuf:"bytes,1,opt,name=line_id,json=lineId,proto3" json:"line_id,omitempty"`
-	Provider        string                 `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
-	StatementRef    string                 `protobuf:"bytes,3,opt,name=statement_ref,json=statementRef,proto3" json:"statement_ref,omitempty"`
-	StatementPeriod string                 `protobuf:"bytes,4,opt,name=statement_period,json=statementPeriod,proto3" json:"statement_period,omitempty"`
-	// 對帳關聯鍵（↔ logistics_receivables.provider_delivery_ref）。彙總列可為空字串。
-	ProviderShipmentRef string `protobuf:"bytes,5,opt,name=provider_shipment_ref,json=providerShipmentRef,proto3" json:"provider_shipment_ref,omitempty"`
-	OrderNo             string `protobuf:"bytes,6,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	// CodeMeta ProviderFeeType value。
-	FeeType string `protobuf:"bytes,7,opt,name=fee_type,json=feeType,proto3" json:"fee_type,omitempty"`
-	// 恆為正（chk_provsettle_amount）。
-	Amount string `protobuf:"bytes,8,opt,name=amount,proto3" json:"amount,omitempty"`
-	// V9 chk_provsettle_recon：UNMATCHED / MATCHED / DISPUTED / WRITTEN_OFF。
-	ReconStatus string `protobuf:"bytes,9,opt,name=recon_status,json=reconStatus,proto3" json:"recon_status,omitempty"`
-	// 🔴 MATCHED ⇔ 本欄非空（chk_provsettle_ledger 是雙向等式）。
-	LedgerTxnNo     string `protobuf:"bytes,10,opt,name=ledger_txn_no,json=ledgerTxnNo,proto3" json:"ledger_txn_no,omitempty"`
-	ExceptionCaseId string `protobuf:"bytes,11,opt,name=exception_case_id,json=exceptionCaseId,proto3" json:"exception_case_id,omitempty"`
-	// ADM actor 的 account_id。⚠️ 不是 store_id。
-	ImportedBy string `protobuf:"bytes,12,opt,name=imported_by,json=importedBy,proto3" json:"imported_by,omitempty"`
-	ImportedAt string `protobuf:"bytes,13,opt,name=imported_at,json=importedAt,proto3" json:"imported_at,omitempty"`
-	// 推導值：本列有沒有 kind=RECONCILIATION 的調整單（＝ mismatch），與其金額合計。
-	HasReconciliationAdjustment    bool   `protobuf:"varint,14,opt,name=has_reconciliation_adjustment,json=hasReconciliationAdjustment,proto3" json:"has_reconciliation_adjustment,omitempty"`
-	ReconciliationAdjustmentAmount string `protobuf:"bytes,15,opt,name=reconciliation_adjustment_amount,json=reconciliationAdjustmentAmount,proto3" json:"reconciliation_adjustment_amount,omitempty"`
-	unknownFields                  protoimpl.UnknownFields
-	sizeCache                      protoimpl.SizeCache
-}
-
-func (x *AdminProviderSettlementLineRecord) Reset() {
-	*x = AdminProviderSettlementLineRecord{}
-	mi := &file_payment_payment_proto_msgTypes[116]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminProviderSettlementLineRecord) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminProviderSettlementLineRecord) ProtoMessage() {}
-
-func (x *AdminProviderSettlementLineRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[116]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminProviderSettlementLineRecord.ProtoReflect.Descriptor instead.
-func (*AdminProviderSettlementLineRecord) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{116}
-}
-
-func (x *AdminProviderSettlementLineRecord) GetLineId() string {
-	if x != nil {
-		return x.LineId
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetProvider() string {
-	if x != nil {
-		return x.Provider
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetStatementRef() string {
-	if x != nil {
-		return x.StatementRef
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetStatementPeriod() string {
-	if x != nil {
-		return x.StatementPeriod
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetProviderShipmentRef() string {
-	if x != nil {
-		return x.ProviderShipmentRef
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetOrderNo() string {
-	if x != nil {
-		return x.OrderNo
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetFeeType() string {
-	if x != nil {
-		return x.FeeType
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetAmount() string {
-	if x != nil {
-		return x.Amount
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetReconStatus() string {
-	if x != nil {
-		return x.ReconStatus
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetLedgerTxnNo() string {
-	if x != nil {
-		return x.LedgerTxnNo
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetExceptionCaseId() string {
-	if x != nil {
-		return x.ExceptionCaseId
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetImportedBy() string {
-	if x != nil {
-		return x.ImportedBy
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetImportedAt() string {
-	if x != nil {
-		return x.ImportedAt
-	}
-	return ""
-}
-
-func (x *AdminProviderSettlementLineRecord) GetHasReconciliationAdjustment() bool {
-	if x != nil {
-		return x.HasReconciliationAdjustment
-	}
-	return false
-}
-
-func (x *AdminProviderSettlementLineRecord) GetReconciliationAdjustmentAmount() string {
-	if x != nil {
-		return x.ReconciliationAdjustmentAmount
-	}
-	return ""
-}
-
-type ListFulfillmentExceptionCasesForAdminRequest struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Page     string                 `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize string                 `protobuf:"bytes,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	// V9 chk_exc_status：OPEN / IN_PROGRESS / RESOLVED / DISMISSED，可多值逗號分隔。
-	Status string `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
-	// V9 chk_exc_severity：P0 / P1 / P2。
-	Severity string `protobuf:"bytes,4,opt,name=severity,proto3" json:"severity,omitempty"`
-	// CodeMeta FulfillmentExceptionCategory（⚠️ 該 enum 本波尚未落進 CodeMeta，
-	// V9 也刻意沒有 chk_exc_category ⇒ 這裡只做 exact match 透傳，不驗值域）。
-	Category string `protobuf:"bytes,5,opt,name=category,proto3" json:"category,omitempty"`
-	// V9 chk_exc_subject：ORDER / SHIPMENT / SHIPMENT_BATCH / CONFIG。
-	SubjectType string `protobuf:"bytes,6,opt,name=subject_type,json=subjectType,proto3" json:"subject_type,omitempty"`
-	SubjectRef  string `protobuf:"bytes,7,opt,name=subject_ref,json=subjectRef,proto3" json:"subject_ref,omitempty"`
-	StoreId     string `protobuf:"bytes,8,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	// 只列尚有待覆核提案（AWAITING_REVIEW）的案件。W6-4 的 manual review 格。
-	AwaitingReviewOnly bool `protobuf:"varint,9,opt,name=awaiting_review_only,json=awaitingReviewOnly,proto3" json:"awaiting_review_only,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) Reset() {
-	*x = ListFulfillmentExceptionCasesForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[117]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListFulfillmentExceptionCasesForAdminRequest) ProtoMessage() {}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[117]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListFulfillmentExceptionCasesForAdminRequest.ProtoReflect.Descriptor instead.
-func (*ListFulfillmentExceptionCasesForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{117}
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) GetSeverity() string {
-	if x != nil {
-		return x.Severity
-	}
-	return ""
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) GetCategory() string {
-	if x != nil {
-		return x.Category
-	}
-	return ""
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) GetSubjectType() string {
-	if x != nil {
-		return x.SubjectType
-	}
-	return ""
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) GetSubjectRef() string {
-	if x != nil {
-		return x.SubjectRef
-	}
-	return ""
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminRequest) GetAwaitingReviewOnly() bool {
-	if x != nil {
-		return x.AwaitingReviewOnly
-	}
-	return false
-}
-
-type ListFulfillmentExceptionCasesForAdminResponse struct {
-	state         protoimpl.MessageState                     `protogen:"open.v1"`
-	Code          int32                                      `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                                     `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *ListFulfillmentExceptionCasesForAdminData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminResponse) Reset() {
-	*x = ListFulfillmentExceptionCasesForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[118]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListFulfillmentExceptionCasesForAdminResponse) ProtoMessage() {}
-
-func (x *ListFulfillmentExceptionCasesForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[118]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListFulfillmentExceptionCasesForAdminResponse.ProtoReflect.Descriptor instead.
-func (*ListFulfillmentExceptionCasesForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{118}
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminResponse) GetData() *ListFulfillmentExceptionCasesForAdminData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type ListFulfillmentExceptionCasesForAdminData struct {
-	state         protoimpl.MessageState                 `protogen:"open.v1"`
-	Records       []*AdminFulfillmentExceptionCaseRecord `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
-	Total         string                                 `protobuf:"bytes,2,opt,name=total,proto3" json:"total,omitempty"`
-	Page          string                                 `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      string                                 `protobuf:"bytes,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminData) Reset() {
-	*x = ListFulfillmentExceptionCasesForAdminData{}
-	mi := &file_payment_payment_proto_msgTypes[119]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListFulfillmentExceptionCasesForAdminData) ProtoMessage() {}
-
-func (x *ListFulfillmentExceptionCasesForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[119]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListFulfillmentExceptionCasesForAdminData.ProtoReflect.Descriptor instead.
-func (*ListFulfillmentExceptionCasesForAdminData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{119}
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminData) GetRecords() []*AdminFulfillmentExceptionCaseRecord {
-	if x != nil {
-		return x.Records
-	}
-	return nil
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminData) GetTotal() string {
-	if x != nil {
-		return x.Total
-	}
-	return ""
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminData) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *ListFulfillmentExceptionCasesForAdminData) GetPageSize() string {
-	if x != nil {
-		return x.PageSize
-	}
-	return ""
-}
-
-type AdminFulfillmentExceptionCaseRecord struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	CaseNo string                 `protobuf:"bytes,1,opt,name=case_no,json=caseNo,proto3" json:"case_no,omitempty"`
-	CaseId string                 `protobuf:"bytes,2,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
-	// V9 chk_exc_source：shipping / order / payment。
-	SourceService   string `protobuf:"bytes,3,opt,name=source_service,json=sourceService,proto3" json:"source_service,omitempty"`
-	Category        string `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"`
-	Severity        string `protobuf:"bytes,5,opt,name=severity,proto3" json:"severity,omitempty"`
-	SubjectType     string `protobuf:"bytes,6,opt,name=subject_type,json=subjectType,proto3" json:"subject_type,omitempty"`
-	SubjectRef      string `protobuf:"bytes,7,opt,name=subject_ref,json=subjectRef,proto3" json:"subject_ref,omitempty"`
-	StoreId         string `protobuf:"bytes,8,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	Status          string `protobuf:"bytes,9,opt,name=status,proto3" json:"status,omitempty"`
-	StatusEnteredAt string `protobuf:"bytes,10,opt,name=status_entered_at,json=statusEnteredAt,proto3" json:"status_entered_at,omitempty"`
-	// 🔴 離開 OPEN ⇒ 必有承辦人（chk_exc_owner）。OPEN 時為空字串。
-	OwnerAccountId      string `protobuf:"bytes,11,opt,name=owner_account_id,json=ownerAccountId,proto3" json:"owner_account_id,omitempty"`
-	OwnerAssignedAt     string `protobuf:"bytes,12,opt,name=owner_assigned_at,json=ownerAssignedAt,proto3" json:"owner_assigned_at,omitempty"`
-	ResolutionCode      string `protobuf:"bytes,13,opt,name=resolution_code,json=resolutionCode,proto3" json:"resolution_code,omitempty"`
-	ResolutionNote      string `protobuf:"bytes,14,opt,name=resolution_note,json=resolutionNote,proto3" json:"resolution_note,omitempty"`
-	ResolvedByAccountId string `protobuf:"bytes,15,opt,name=resolved_by_account_id,json=resolvedByAccountId,proto3" json:"resolved_by_account_id,omitempty"`
-	ResolvedAt          string `protobuf:"bytes,16,opt,name=resolved_at,json=resolvedAt,proto3" json:"resolved_at,omitempty"`
-	// 來源端發生時間（事件帶進來），🔴 不得與 created_at 混用。
-	OccurredAt string `protobuf:"bytes,17,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
-	CreatedAt  string `protobuf:"bytes,18,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// 這張案件的處置提案（manual review 的載體）。
-	Resolutions []*AdminFulfillmentCaseResolutionRecord `protobuf:"bytes,19,rep,name=resolutions,proto3" json:"resolutions,omitempty"`
-	// ── 責任判定軸的 immutable event context（V14）──────────────────────────
-	//
-	// 🔴 **建案當下凍結，此後不可改**。N17（unresolved）與 N16（finalized）都從**同一列**
-	//
-	//	取這三欄，呼叫端在 finalize 時無從指定——兩筆事件因此不可能帶不同的 order_no。
-	//	order_no 正是 order-service 把訂單從 SHIPPING_ABNORMAL(35) 推到
-	//	DELIVERY_FAILED_NO_REFUND(54) 的 CAS 錨（36 §3.3.1）；對不上時那道 CAS 永遠
-	//	rows=0，而**全鏈路沒有任何錯誤訊息**。
-	//
-	// ⚠️ 三欄都可能是空字串：generic exception case（理賠／對帳未匹配…）本來就沒有它們
-	//
-	//	（V14 的 CHECK 只對責任判定 category 要求 order_no 與 shipping_method 非空）。
-	//	shipment_id 連責任案件都可能沒有——建單失敗（CREATE_FAILED 990）也是一種履約失敗，
-	//	而那時 shipment 還不存在。
-	OrderNo    string `protobuf:"bytes,20,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	ShipmentId string `protobuf:"bytes,21,opt,name=shipment_id,json=shipmentId,proto3" json:"shipment_id,omitempty"`
-	// ShippingMethod 碼值（'3003'…）。🔴 provider-neutral：責任判定不限 Uber。
-	ShippingMethod string `protobuf:"bytes,22,opt,name=shipping_method,json=shippingMethod,proto3" json:"shipping_method,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) Reset() {
-	*x = AdminFulfillmentExceptionCaseRecord{}
-	mi := &file_payment_payment_proto_msgTypes[120]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminFulfillmentExceptionCaseRecord) ProtoMessage() {}
-
-func (x *AdminFulfillmentExceptionCaseRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[120]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminFulfillmentExceptionCaseRecord.ProtoReflect.Descriptor instead.
-func (*AdminFulfillmentExceptionCaseRecord) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{120}
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetCaseNo() string {
-	if x != nil {
-		return x.CaseNo
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetCaseId() string {
-	if x != nil {
-		return x.CaseId
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetSourceService() string {
-	if x != nil {
-		return x.SourceService
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetCategory() string {
-	if x != nil {
-		return x.Category
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetSeverity() string {
-	if x != nil {
-		return x.Severity
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetSubjectType() string {
-	if x != nil {
-		return x.SubjectType
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetSubjectRef() string {
-	if x != nil {
-		return x.SubjectRef
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetStatusEnteredAt() string {
-	if x != nil {
-		return x.StatusEnteredAt
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetOwnerAccountId() string {
-	if x != nil {
-		return x.OwnerAccountId
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetOwnerAssignedAt() string {
-	if x != nil {
-		return x.OwnerAssignedAt
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetResolutionCode() string {
-	if x != nil {
-		return x.ResolutionCode
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetResolutionNote() string {
-	if x != nil {
-		return x.ResolutionNote
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetResolvedByAccountId() string {
-	if x != nil {
-		return x.ResolvedByAccountId
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetResolvedAt() string {
-	if x != nil {
-		return x.ResolvedAt
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetOccurredAt() string {
-	if x != nil {
-		return x.OccurredAt
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetCreatedAt() string {
-	if x != nil {
-		return x.CreatedAt
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetResolutions() []*AdminFulfillmentCaseResolutionRecord {
-	if x != nil {
-		return x.Resolutions
-	}
-	return nil
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetOrderNo() string {
-	if x != nil {
-		return x.OrderNo
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetShipmentId() string {
-	if x != nil {
-		return x.ShipmentId
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentExceptionCaseRecord) GetShippingMethod() string {
-	if x != nil {
-		return x.ShippingMethod
-	}
-	return ""
-}
-
-type AdminFulfillmentCaseResolutionRecord struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	ResolutionId string                 `protobuf:"bytes,1,opt,name=resolution_id,json=resolutionId,proto3" json:"resolution_id,omitempty"`
-	// V9 chk_fcr_type 六值。
-	ResolutionType string `protobuf:"bytes,2,opt,name=resolution_type,json=resolutionType,proto3" json:"resolution_type,omitempty"`
-	Reason         string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
-	// V9 chk_fcr_status：AWAITING_REVIEW / APPROVED / REJECTED。
-	Status string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
-	// 🔴 只有 ANOMALY_RESUME 免覆核（chk_fcr_review_required）。
-	RequiresReview bool `protobuf:"varint,5,opt,name=requires_review,json=requiresReview,proto3" json:"requires_review,omitempty"`
-	// ⚠️ 皆為 ADM 操作者的 account_id，不是 store_id。
-	ProposedByAccountId string `protobuf:"bytes,6,opt,name=proposed_by_account_id,json=proposedByAccountId,proto3" json:"proposed_by_account_id,omitempty"`
-	ProposedAt          string `protobuf:"bytes,7,opt,name=proposed_at,json=proposedAt,proto3" json:"proposed_at,omitempty"`
-	// 🔴 覆核者不得為提案者（chk_fcr_two_person）。
-	ReviewedByAccountId string `protobuf:"bytes,8,opt,name=reviewed_by_account_id,json=reviewedByAccountId,proto3" json:"reviewed_by_account_id,omitempty"`
-	ReviewComment       string `protobuf:"bytes,9,opt,name=review_comment,json=reviewComment,proto3" json:"review_comment,omitempty"`
-	ReviewedAt          string `protobuf:"bytes,10,opt,name=reviewed_at,json=reviewedAt,proto3" json:"reviewed_at,omitempty"`
-	// ── 責任判定軸（V13）────────────────────────────────────────────────────
-	//
-	// 🔴 maker 主張的成因。approve 時會**原封不動**寫進 case.resolution_code 並成為 N16 的
-	//
-	//	responsibility_cause ⇒ 覆核者改不了它（chk_fcr_proposed_cause_binding ＋ _domain）。
-	//	值域：BUYER_CAUSED / SELLER_CAUSED / PROVIDER_CAUSED / PLATFORM_CAUSED。
-	//	🔴 **不存在 SYSTEM_CAUSED**（平台／系統原因一律 PLATFORM_CAUSED）；
-	//	RESPONSIBILITY_UNRESOLVED 是 case 的 category 不是成因，不得出現在這裡。
-	//	⚠️ 非責任判定型別的提案此欄為空字串（該型別不得夾帶成因）。
-	ProposedResponsibilityCause string `protobuf:"bytes,11,opt,name=proposed_responsibility_cause,json=proposedResponsibilityCause,proto3" json:"proposed_responsibility_cause,omitempty"`
-	// 提案當下 server 算出的影響預覽快照。
-	//
-	// 🔴 **只有退款金額一個維度**。65 §6.4.2 原列的 platformFeeDelta／sellerNetDelta
-	//
-	//	在現行商流下沒有 canonical 算法且語意不成立（訂單層沒有平台代收）
-	//	⇒ 它們不是 0，而是**不屬於本 contract**；填 0 會讓覆核者看到一個
-	//	「平台與賣家都不受影響」的假結論，比不顯示更糟。**不得加回來。**
-	//
-	// 🔴 **由 backend 算，不收呼叫端給的金額**：算式的兩個輸入都不是 client 說了算——
-	//
-	//	成因來自剛驗過的 maker 主張，退款基準來自 order-service 的
-	//	orders.total_actual_amount。
-	//
-	// 金額為「元」的整數字串（CLAUDE.md §4：對外 JSON 的金額一律 string）。
-	ImpactPreviewRefundAmount string `protobuf:"bytes,12,opt,name=impact_preview_refund_amount,json=impactPreviewRefundAmount,proto3" json:"impact_preview_refund_amount,omitempty"`
-	// 快照計算時間（ISO 8601 UTC）。⚠️ **不參與 stale 比較**——重算必然產生新時間戳，
-	// 納入比較會讓每次覆核都判 stale，那道守衛就永遠是狼來了。
-	ImpactComputedAt string `protobuf:"bytes,13,opt,name=impact_computed_at,json=impactComputedAt,proto3" json:"impact_computed_at,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) Reset() {
-	*x = AdminFulfillmentCaseResolutionRecord{}
-	mi := &file_payment_payment_proto_msgTypes[121]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminFulfillmentCaseResolutionRecord) ProtoMessage() {}
-
-func (x *AdminFulfillmentCaseResolutionRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[121]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminFulfillmentCaseResolutionRecord.ProtoReflect.Descriptor instead.
-func (*AdminFulfillmentCaseResolutionRecord) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{121}
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetResolutionId() string {
-	if x != nil {
-		return x.ResolutionId
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetResolutionType() string {
-	if x != nil {
-		return x.ResolutionType
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetRequiresReview() bool {
-	if x != nil {
-		return x.RequiresReview
-	}
-	return false
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetProposedByAccountId() string {
-	if x != nil {
-		return x.ProposedByAccountId
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetProposedAt() string {
-	if x != nil {
-		return x.ProposedAt
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetReviewedByAccountId() string {
-	if x != nil {
-		return x.ReviewedByAccountId
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetReviewComment() string {
-	if x != nil {
-		return x.ReviewComment
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetReviewedAt() string {
-	if x != nil {
-		return x.ReviewedAt
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetProposedResponsibilityCause() string {
-	if x != nil {
-		return x.ProposedResponsibilityCause
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetImpactPreviewRefundAmount() string {
-	if x != nil {
-		return x.ImpactPreviewRefundAmount
-	}
-	return ""
-}
-
-func (x *AdminFulfillmentCaseResolutionRecord) GetImpactComputedAt() string {
-	if x != nil {
-		return x.ImpactComputedAt
-	}
-	return ""
-}
-
-type GetFulfillmentExceptionCaseForAdminRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 🔴 以 case_no 定位而不是 case_id：case_no 是對外的業務單號（uq_exc_no），
-	//
-	//	ADM 佇列與稽核紀錄引用的都是它；case_id 是 TSID 內部主鍵。
-	//	⚠️ 與 /admin/logistics/receivables/:receivable_no 的既有形狀一致。
-	CaseNo        string `protobuf:"bytes,1,opt,name=case_no,json=caseNo,proto3" json:"case_no,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetFulfillmentExceptionCaseForAdminRequest) Reset() {
-	*x = GetFulfillmentExceptionCaseForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[122]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetFulfillmentExceptionCaseForAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetFulfillmentExceptionCaseForAdminRequest) ProtoMessage() {}
-
-func (x *GetFulfillmentExceptionCaseForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[122]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetFulfillmentExceptionCaseForAdminRequest.ProtoReflect.Descriptor instead.
-func (*GetFulfillmentExceptionCaseForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{122}
-}
-
-func (x *GetFulfillmentExceptionCaseForAdminRequest) GetCaseNo() string {
-	if x != nil {
-		return x.CaseNo
-	}
-	return ""
-}
-
-type GetFulfillmentExceptionCaseForAdminResponse struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Code    int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	// 🔴 查無案件時 code = 9570（EXCEPTION_CASE_NOT_FOUND）且 data 不設值。
-	Data          *AdminFulfillmentExceptionCaseRecord `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetFulfillmentExceptionCaseForAdminResponse) Reset() {
-	*x = GetFulfillmentExceptionCaseForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[123]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetFulfillmentExceptionCaseForAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetFulfillmentExceptionCaseForAdminResponse) ProtoMessage() {}
-
-func (x *GetFulfillmentExceptionCaseForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[123]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetFulfillmentExceptionCaseForAdminResponse.ProtoReflect.Descriptor instead.
-func (*GetFulfillmentExceptionCaseForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{123}
-}
-
-func (x *GetFulfillmentExceptionCaseForAdminResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *GetFulfillmentExceptionCaseForAdminResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *GetFulfillmentExceptionCaseForAdminResponse) GetData() *AdminFulfillmentExceptionCaseRecord {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type ProposeResponsibilityResolutionForAdminRequest struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	CaseNo string                 `protobuf:"bytes,1,opt,name=case_no,json=caseNo,proto3" json:"case_no,omitempty"`
-	// 🔴 只接受 'RESPONSIBILITY_ATTRIBUTE'。其餘六個 chk_fcr_type 值的副作用落在
-	//
-	//	shipping-service 的配送軸，本波不實作 ⇒ fail-closed 回 9571。
-	//	⚠️ 保留這個欄位（而不是寫死）是為了讓後續波次擴充同一支端點，
-	//	  且讓「送了一個本波不支援的型別」得到一個說得清楚的業務碼而不是靜默成功。
-	ResolutionType string `protobuf:"bytes,2,opt,name=resolution_type,json=resolutionType,proto3" json:"resolution_type,omitempty"`
-	// 🔴 maker 主張的責任成因，四個 resolved 值之一。這是提案的標的物。
-	ResponsibilityCause string `protobuf:"bytes,3,opt,name=responsibility_cause,json=responsibilityCause,proto3" json:"responsibility_cause,omitempty"`
-	// 提案理由（稽核必要，不得空白）。
-	Reason        string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ProposeResponsibilityResolutionForAdminRequest) Reset() {
-	*x = ProposeResponsibilityResolutionForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[124]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProposeResponsibilityResolutionForAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProposeResponsibilityResolutionForAdminRequest) ProtoMessage() {}
-
-func (x *ProposeResponsibilityResolutionForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[124]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProposeResponsibilityResolutionForAdminRequest.ProtoReflect.Descriptor instead.
-func (*ProposeResponsibilityResolutionForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{124}
-}
-
-func (x *ProposeResponsibilityResolutionForAdminRequest) GetCaseNo() string {
-	if x != nil {
-		return x.CaseNo
-	}
-	return ""
-}
-
-func (x *ProposeResponsibilityResolutionForAdminRequest) GetResolutionType() string {
-	if x != nil {
-		return x.ResolutionType
-	}
-	return ""
-}
-
-func (x *ProposeResponsibilityResolutionForAdminRequest) GetResponsibilityCause() string {
-	if x != nil {
-		return x.ResponsibilityCause
-	}
-	return ""
-}
-
-func (x *ProposeResponsibilityResolutionForAdminRequest) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-type ProposeResponsibilityResolutionForAdminResponse struct {
-	state         protoimpl.MessageState                       `protogen:"open.v1"`
-	Code          int32                                        `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                                       `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *ProposeResponsibilityResolutionForAdminData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ProposeResponsibilityResolutionForAdminResponse) Reset() {
-	*x = ProposeResponsibilityResolutionForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[125]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProposeResponsibilityResolutionForAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProposeResponsibilityResolutionForAdminResponse) ProtoMessage() {}
-
-func (x *ProposeResponsibilityResolutionForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[125]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProposeResponsibilityResolutionForAdminResponse.ProtoReflect.Descriptor instead.
-func (*ProposeResponsibilityResolutionForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{125}
-}
-
-func (x *ProposeResponsibilityResolutionForAdminResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *ProposeResponsibilityResolutionForAdminResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *ProposeResponsibilityResolutionForAdminResponse) GetData() *ProposeResponsibilityResolutionForAdminData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type ProposeResponsibilityResolutionForAdminData struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 新建提案的 TSID（字串）。覆核時要帶回來。
-	ResolutionId string `protobuf:"bytes,1,opt,name=resolution_id,json=resolutionId,proto3" json:"resolution_id,omitempty"`
-	CaseNo       string `protobuf:"bytes,2,opt,name=case_no,json=caseNo,proto3" json:"case_no,omitempty"`
-	// 案件在本次提案後的狀態（OPEN → IN_PROGRESS，承辦人同時被指派為提案者）。
-	CaseStatus string `protobuf:"bytes,3,opt,name=case_status,json=caseStatus,proto3" json:"case_status,omitempty"`
-	// server 算出的影響預覽（元的整數字串 ＋ ISO 8601 UTC）。
-	ImpactPreviewRefundAmount string `protobuf:"bytes,4,opt,name=impact_preview_refund_amount,json=impactPreviewRefundAmount,proto3" json:"impact_preview_refund_amount,omitempty"`
-	ImpactComputedAt          string `protobuf:"bytes,5,opt,name=impact_computed_at,json=impactComputedAt,proto3" json:"impact_computed_at,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
-}
-
-func (x *ProposeResponsibilityResolutionForAdminData) Reset() {
-	*x = ProposeResponsibilityResolutionForAdminData{}
-	mi := &file_payment_payment_proto_msgTypes[126]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProposeResponsibilityResolutionForAdminData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProposeResponsibilityResolutionForAdminData) ProtoMessage() {}
-
-func (x *ProposeResponsibilityResolutionForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[126]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProposeResponsibilityResolutionForAdminData.ProtoReflect.Descriptor instead.
-func (*ProposeResponsibilityResolutionForAdminData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{126}
-}
-
-func (x *ProposeResponsibilityResolutionForAdminData) GetResolutionId() string {
-	if x != nil {
-		return x.ResolutionId
-	}
-	return ""
-}
-
-func (x *ProposeResponsibilityResolutionForAdminData) GetCaseNo() string {
-	if x != nil {
-		return x.CaseNo
-	}
-	return ""
-}
-
-func (x *ProposeResponsibilityResolutionForAdminData) GetCaseStatus() string {
-	if x != nil {
-		return x.CaseStatus
-	}
-	return ""
-}
-
-func (x *ProposeResponsibilityResolutionForAdminData) GetImpactPreviewRefundAmount() string {
-	if x != nil {
-		return x.ImpactPreviewRefundAmount
-	}
-	return ""
-}
-
-func (x *ProposeResponsibilityResolutionForAdminData) GetImpactComputedAt() string {
-	if x != nil {
-		return x.ImpactComputedAt
-	}
-	return ""
-}
-
-type ReviewResponsibilityResolutionForAdminRequest struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	CaseNo       string                 `protobuf:"bytes,1,opt,name=case_no,json=caseNo,proto3" json:"case_no,omitempty"`
-	ResolutionId string                 `protobuf:"bytes,2,opt,name=resolution_id,json=resolutionId,proto3" json:"resolution_id,omitempty"`
-	// 🔴 只有兩個值：'APPROVE' / 'REJECT'。
-	Decision string `protobuf:"bytes,3,opt,name=decision,proto3" json:"decision,omitempty"`
-	// 覆核意見。APPROVE 時會寫進 case.resolution_note（結案留痕）。
-	ReviewComment string `protobuf:"bytes,4,opt,name=review_comment,json=reviewComment,proto3" json:"review_comment,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ReviewResponsibilityResolutionForAdminRequest) Reset() {
-	*x = ReviewResponsibilityResolutionForAdminRequest{}
-	mi := &file_payment_payment_proto_msgTypes[127]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReviewResponsibilityResolutionForAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReviewResponsibilityResolutionForAdminRequest) ProtoMessage() {}
-
-func (x *ReviewResponsibilityResolutionForAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[127]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ReviewResponsibilityResolutionForAdminRequest.ProtoReflect.Descriptor instead.
-func (*ReviewResponsibilityResolutionForAdminRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{127}
-}
-
-func (x *ReviewResponsibilityResolutionForAdminRequest) GetCaseNo() string {
-	if x != nil {
-		return x.CaseNo
-	}
-	return ""
-}
-
-func (x *ReviewResponsibilityResolutionForAdminRequest) GetResolutionId() string {
-	if x != nil {
-		return x.ResolutionId
-	}
-	return ""
-}
-
-func (x *ReviewResponsibilityResolutionForAdminRequest) GetDecision() string {
-	if x != nil {
-		return x.Decision
-	}
-	return ""
-}
-
-func (x *ReviewResponsibilityResolutionForAdminRequest) GetReviewComment() string {
-	if x != nil {
-		return x.ReviewComment
-	}
-	return ""
-}
-
-type ReviewResponsibilityResolutionForAdminResponse struct {
-	state         protoimpl.MessageState                      `protogen:"open.v1"`
-	Code          int32                                       `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                                      `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *ReviewResponsibilityResolutionForAdminData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ReviewResponsibilityResolutionForAdminResponse) Reset() {
-	*x = ReviewResponsibilityResolutionForAdminResponse{}
-	mi := &file_payment_payment_proto_msgTypes[128]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReviewResponsibilityResolutionForAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReviewResponsibilityResolutionForAdminResponse) ProtoMessage() {}
-
-func (x *ReviewResponsibilityResolutionForAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[128]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ReviewResponsibilityResolutionForAdminResponse.ProtoReflect.Descriptor instead.
-func (*ReviewResponsibilityResolutionForAdminResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{128}
-}
-
-func (x *ReviewResponsibilityResolutionForAdminResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *ReviewResponsibilityResolutionForAdminResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *ReviewResponsibilityResolutionForAdminResponse) GetData() *ReviewResponsibilityResolutionForAdminData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type ReviewResponsibilityResolutionForAdminData struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	CaseNo       string                 `protobuf:"bytes,1,opt,name=case_no,json=caseNo,proto3" json:"case_no,omitempty"`
-	ResolutionId string                 `protobuf:"bytes,2,opt,name=resolution_id,json=resolutionId,proto3" json:"resolution_id,omitempty"`
-	// 提案的新狀態：APPROVED / REJECTED。
-	ResolutionStatus string `protobuf:"bytes,3,opt,name=resolution_status,json=resolutionStatus,proto3" json:"resolution_status,omitempty"`
-	// 案件的新狀態：APPROVE ⇒ RESOLVED；REJECT ⇒ 維持 IN_PROGRESS（可再提案）。
-	CaseStatus string `protobuf:"bytes,4,opt,name=case_status,json=caseStatus,proto3" json:"case_status,omitempty"`
-	// 🔴 只有 APPROVE 才有值 ＝ 寫進 case.resolution_code 並成為 N16 的
-	//
-	//	responsibility_cause。REJECT 時為空字串。
-	ResponsibilityCause string `protobuf:"bytes,5,opt,name=responsibility_cause,json=responsibilityCause,proto3" json:"responsibility_cause,omitempty"`
-	// 🔴 APPROVE 是否真的排出了 N16。
-	//
-	//	⚠️ false 代表這一次是**重送**（案件或提案已 final ⇒ CAS rows=0 ⇒ 不發第二筆），
-	//	  那是冪等的正常結果，**不是**失敗；呼叫端不得把它當成「沒做到」而重試到底。
-	N16Enqueued   bool `protobuf:"varint,6,opt,name=n16_enqueued,json=n16Enqueued,proto3" json:"n16_enqueued,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ReviewResponsibilityResolutionForAdminData) Reset() {
-	*x = ReviewResponsibilityResolutionForAdminData{}
-	mi := &file_payment_payment_proto_msgTypes[129]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReviewResponsibilityResolutionForAdminData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReviewResponsibilityResolutionForAdminData) ProtoMessage() {}
-
-func (x *ReviewResponsibilityResolutionForAdminData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[129]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ReviewResponsibilityResolutionForAdminData.ProtoReflect.Descriptor instead.
-func (*ReviewResponsibilityResolutionForAdminData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{129}
-}
-
-func (x *ReviewResponsibilityResolutionForAdminData) GetCaseNo() string {
-	if x != nil {
-		return x.CaseNo
-	}
-	return ""
-}
-
-func (x *ReviewResponsibilityResolutionForAdminData) GetResolutionId() string {
-	if x != nil {
-		return x.ResolutionId
-	}
-	return ""
-}
-
-func (x *ReviewResponsibilityResolutionForAdminData) GetResolutionStatus() string {
-	if x != nil {
-		return x.ResolutionStatus
-	}
-	return ""
-}
-
-func (x *ReviewResponsibilityResolutionForAdminData) GetCaseStatus() string {
-	if x != nil {
-		return x.CaseStatus
-	}
-	return ""
-}
-
-func (x *ReviewResponsibilityResolutionForAdminData) GetResponsibilityCause() string {
-	if x != nil {
-		return x.ResponsibilityCause
-	}
-	return ""
-}
-
-func (x *ReviewResponsibilityResolutionForAdminData) GetN16Enqueued() bool {
-	if x != nil {
-		return x.N16Enqueued
-	}
-	return false
 }
 
 var File_payment_payment_proto protoreflect.FileDescriptor
@@ -10504,19 +4521,17 @@ const file_payment_payment_proto_rawDesc = "" +
 	"\x15CreatePaymentResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12J\n" +
-	"\x04data\x18\x03 \x01(\v26.io.github.will413028.hawkr.payment.grpc.PaymentResultR\x04data\"\xba\x03\n" +
+	"\x04data\x18\x03 \x01(\v26.io.github.will413028.hawkr.payment.grpc.PaymentResultR\x04data\"\xd0\x02\n" +
 	"\rPaymentResult\x12\x19\n" +
 	"\btrade_no\x18\x01 \x01(\tR\atradeNo\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\tR\aorderId\x12!\n" +
 	"\fpayment_type\x18\x03 \x01(\tR\vpaymentType\x12\x16\n" +
 	"\x06amount\x18\x04 \x01(\tR\x06amount\x12\x16\n" +
 	"\x06status\x18\x05 \x01(\tR\x06status\x12X\n" +
-	"\rupp_form_data\x18\x06 \x01(\v24.io.github.will413028.hawkr.payment.grpc.UppFormDataR\vuppFormData\x12\"\n" +
-	"\ratm_bank_code\x18\a \x01(\tR\vatmBankCode\x12.\n" +
-	"\x13atm_virtual_account\x18\b \x01(\tR\x11atmVirtualAccount\x12&\n" +
-	"\x0fatm_expire_date\x18\t \x01(\tR\ratmExpireDate\x12\x1b\n" +
+	"\rupp_form_data\x18\x06 \x01(\v24.io.github.will413028.hawkr.payment.grpc.UppFormDataR\vuppFormData\x12\x1b\n" +
 	"\texpire_at\x18\f \x01(\tR\bexpireAt\x12!\n" +
-	"\fredirect_url\x18\r \x01(\tR\vredirectUrlJ\x04\b\n" +
+	"\fredirect_url\x18\r \x01(\tR\vredirectUrlJ\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"J\x04\b\n" +
 	"\x10\vJ\x04\b\v\x10\f\"\xbe\x01\n" +
 	"\vUppFormData\x12\x1d\n" +
 	"\n" +
@@ -10532,7 +4547,7 @@ const file_payment_payment_proto_rawDesc = "" +
 	"\x12GetPaymentResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12J\n" +
-	"\x04data\x18\x03 \x01(\v26.io.github.will413028.hawkr.payment.grpc.PaymentDetailR\x04data\"\xb5\x06\n" +
+	"\x04data\x18\x03 \x01(\v26.io.github.will413028.hawkr.payment.grpc.PaymentDetailR\x04data\"\xcb\x05\n" +
 	"\rPaymentDetail\x12\x19\n" +
 	"\btrade_no\x18\x01 \x01(\tR\atradeNo\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\tR\aorderId\x12\x15\n" +
@@ -10545,10 +4560,7 @@ const file_payment_payment_proto_rawDesc = "" +
 	"\x11provider_trade_no\x18\t \x01(\tR\x0fproviderTradeNo\x12'\n" +
 	"\x0fprovider_status\x18\n" +
 	" \x01(\tR\x0eproviderStatus\x12)\n" +
-	"\x10provider_message\x18\v \x01(\tR\x0fproviderMessage\x12\"\n" +
-	"\ratm_bank_code\x18\f \x01(\tR\vatmBankCode\x12.\n" +
-	"\x13atm_virtual_account\x18\r \x01(\tR\x11atmVirtualAccount\x12&\n" +
-	"\x0fatm_expire_date\x18\x0e \x01(\tR\ratmExpireDate\x12\x19\n" +
+	"\x10provider_message\x18\v \x01(\tR\x0fproviderMessage\x12\x19\n" +
 	"\bpay_time\x18\x0f \x01(\tR\apayTime\x12\x1b\n" +
 	"\tclosed_at\x18\x10 \x01(\tR\bclosedAt\x12\x1b\n" +
 	"\texpire_at\x18\x11 \x01(\tR\bexpireAt\x12\x1d\n" +
@@ -10561,7 +4573,7 @@ const file_payment_payment_proto_rawDesc = "" +
 	"\n" +
 	"granted_at\x18\x16 \x01(\tR\tgrantedAt\x12!\n" +
 	"\fgrant_status\x18\x17 \x01(\tR\vgrantStatus\x12#\n" +
-	"\rgrant_message\x18\x18 \x01(\tR\fgrantMessage\"T\n" +
+	"\rgrant_message\x18\x18 \x01(\tR\fgrantMessageJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0f\"T\n" +
 	"\x18GetPaymentHistoryRequest\x12\x19\n" +
 	"\border_id\x18\x01 \x01(\tR\aorderId\x12\x1d\n" +
 	"\n" +
@@ -10634,7 +4646,7 @@ const file_payment_payment_proto_rawDesc = "" +
 	"\x14CreateRefundResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12I\n" +
-	"\x04data\x18\x03 \x01(\v25.io.github.will413028.hawkr.payment.grpc.RefundDetailR\x04data\"\xbe\x03\n" +
+	"\x04data\x18\x03 \x01(\v25.io.github.will413028.hawkr.payment.grpc.RefundDetailR\x04data\"\xf9\x02\n" +
 	"\fRefundDetail\x12\x1b\n" +
 	"\trefund_no\x18\x01 \x01(\tR\brefundNo\x12\x19\n" +
 	"\btrade_no\x18\x02 \x01(\tR\atradeNo\x12\x19\n" +
@@ -10648,9 +4660,7 @@ const file_payment_payment_proto_rawDesc = "" +
 	"\fcompleted_at\x18\n" +
 	" \x01(\tR\vcompletedAt\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\v \x01(\tR\tcreatedAt\x122\n" +
-	"\x15estimated_refund_date\x18\f \x01(\tR\x13estimatedRefundDate\x12\x1b\n" +
-	"\tbank_date\x18\r \x01(\tR\bbankDate\"i\n" +
+	"created_at\x18\v \x01(\tR\tcreatedAtJ\x04\b\f\x10\rJ\x04\b\r\x10\x0e\"i\n" +
 	"\x13ProviderStatusEntry\x12'\n" +
 	"\x0fprovider_status\x18\x01 \x01(\tR\x0eproviderStatus\x12)\n" +
 	"\x10provider_message\x18\x02 \x01(\tR\x0fproviderMessage\"F\n" +
@@ -10699,50 +4709,14 @@ const file_payment_payment_proto_rawDesc = "" +
 	"\x11provider_trade_no\x18\x03 \x01(\tR\x0fproviderTradeNo\x12\x16\n" +
 	"\x06amount\x18\x04 \x01(\tR\x06amount\x12\x1d\n" +
 	"\n" +
-	"granted_at\x18\x05 \x01(\tR\tgrantedAt\"k\n" +
-	"\x17GetRefundPageUrlRequest\x12\x19\n" +
-	"\btrade_no\x18\x01 \x01(\tR\atradeNo\x12\x16\n" +
-	"\x06amount\x18\x02 \x01(\tR\x06amount\x12\x1d\n" +
-	"\n" +
-	"return_url\x18\x03 \x01(\tR\treturnUrl\"\x95\x01\n" +
-	"\x18GetRefundPageUrlResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12K\n" +
-	"\x04data\x18\x03 \x01(\v27.io.github.will413028.hawkr.payment.grpc.RefundPageDataR\x04data\"3\n" +
-	"\x0eRefundPageData\x12!\n" +
-	"\fredirect_url\x18\x01 \x01(\tR\vredirectUrl\"f\n" +
+	"granted_at\x18\x05 \x01(\tR\tgrantedAt\"f\n" +
 	"\x1eHandlePaymentPageReturnRequest\x12!\n" +
 	"\fencrypt_info\x18\x01 \x01(\tR\vencryptInfo\x12\x1b\n" +
 	"\thash_info\x18\x02 \x01(\tR\bhashInfoJ\x04\b\x03\x10\x04\"r\n" +
 	"\x1fHandlePaymentPageReturnResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12!\n" +
-	"\fredirect_url\x18\x03 \x01(\tR\vredirectUrl\"\\\n" +
-	"\x1aDecryptPayUniResultRequest\x12!\n" +
-	"\fencrypt_info\x18\x01 \x01(\tR\vencryptInfo\x12\x1b\n" +
-	"\thash_info\x18\x02 \x01(\tR\bhashInfo\"\x9d\x01\n" +
-	"\x1bDecryptPayUniResultResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12P\n" +
-	"\x04data\x18\x03 \x01(\v2<.io.github.will413028.hawkr.payment.grpc.DecryptedPayUniDataR\x04data\"\x85\x02\n" +
-	"\x13DecryptedPayUniData\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status\x12 \n" +
-	"\fmer_trade_no\x18\x02 \x01(\tR\n" +
-	"merTradeNo\x12\x19\n" +
-	"\btrade_no\x18\x03 \x01(\tR\atradeNo\x12\x1d\n" +
-	"\n" +
-	"refund_amt\x18\x04 \x01(\tR\trefundAmt\x12!\n" +
-	"\fpayment_type\x18\x05 \x01(\tR\vpaymentType\x122\n" +
-	"\x15estimated_refund_date\x18\x06 \x01(\tR\x13estimatedRefundDate\x12#\n" +
-	"\rerror_message\x18\a \x01(\tR\ferrorMessage\"\xc2\x01\n" +
-	"\x1bAckAtmRefundAcceptedRequest\x12\x1b\n" +
-	"\trefund_no\x18\x01 \x01(\tR\brefundNo\x12'\n" +
-	"\x0fprovider_status\x18\x02 \x01(\tR\x0eproviderStatus\x12)\n" +
-	"\x10provider_message\x18\x03 \x01(\tR\x0fproviderMessage\x122\n" +
-	"\x15estimated_refund_date\x18\x04 \x01(\tR\x13estimatedRefundDate\"L\n" +
-	"\x1cAckAtmRefundAcceptedResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\"\x8d\x03\n" +
+	"\fredirect_url\x18\x03 \x01(\tR\vredirectUrl\"\x8d\x03\n" +
 	"&ListPaymentTransactionsForAdminRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\x03R\taccountId\x12\x12\n" +
@@ -10791,7 +4765,7 @@ const file_payment_payment_proto_rawDesc = "" +
 	"%GetPaymentTransactionForAdminResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12Z\n" +
-	"\x04data\x18\x03 \x01(\v2F.io.github.will413028.hawkr.payment.grpc.AdminPaymentTransactionDetailR\x04data\"\x98\b\n" +
+	"\x04data\x18\x03 \x01(\v2F.io.github.will413028.hawkr.payment.grpc.AdminPaymentTransactionDetailR\x04data\"\xae\a\n" +
 	"\x1dAdminPaymentTransactionDetail\x12\x19\n" +
 	"\btrade_no\x18\x01 \x01(\tR\atradeNo\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12\x19\n" +
@@ -10804,10 +4778,7 @@ const file_payment_payment_proto_rawDesc = "" +
 	"\x0fprovider_status\x18\t \x01(\tR\x0eproviderStatus\x12)\n" +
 	"\x10provider_message\x18\n" +
 	" \x01(\tR\x0fproviderMessage\x12*\n" +
-	"\x11provider_trade_no\x18\v \x01(\tR\x0fproviderTradeNo\x12\"\n" +
-	"\ratm_bank_code\x18\f \x01(\tR\vatmBankCode\x12.\n" +
-	"\x13atm_virtual_account\x18\r \x01(\tR\x11atmVirtualAccount\x12&\n" +
-	"\x0fatm_expire_date\x18\x0e \x01(\tR\ratmExpireDate\x12\x19\n" +
+	"\x11provider_trade_no\x18\v \x01(\tR\x0fproviderTradeNo\x12\x19\n" +
 	"\bpay_time\x18\x0f \x01(\tR\apayTime\x12,\n" +
 	"\x12provider_create_at\x18\x10 \x01(\tR\x10providerCreateAt\x12(\n" +
 	"\x10provider_paid_at\x18\x11 \x01(\tR\x0eproviderPaidAt\x12\x1b\n" +
@@ -10826,7 +4797,7 @@ const file_payment_payment_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x1c \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x1d \x01(\tR\tupdatedAt\"\xde\x02\n" +
+	"updated_at\x18\x1d \x01(\tR\tupdatedAtJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0f\"\xde\x02\n" +
 	"\x1aListRefundsForAdminRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\x03R\taccountId\x12\x12\n" +
@@ -10917,515 +4888,7 @@ const file_payment_payment_proto_rawDesc = "" +
 	" ValidateApplePayMerchantResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x122\n" +
-	"\x15merchant_session_json\x18\x03 \x01(\tR\x13merchantSessionJson\";\n" +
-	"\x1eGetPaymentFactsInternalRequest\x12\x19\n" +
-	"\border_no\x18\x01 \x01(\tR\aorderNo\"\x9e\x01\n" +
-	"\x1fGetPaymentFactsInternalResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12M\n" +
-	"\x04data\x18\x03 \x01(\v29.io.github.will413028.hawkr.payment.grpc.PaymentFactsDataR\x04data\"\x8a\x02\n" +
-	"\x10PaymentFactsData\x12\x19\n" +
-	"\border_no\x18\x01 \x01(\tR\aorderNo\x12\x19\n" +
-	"\btrade_no\x18\x02 \x01(\tR\atradeNo\x12-\n" +
-	"\x10provider_paid_at\x18\x03 \x01(\tH\x00R\x0eproviderPaidAt\x88\x01\x01\x12\x19\n" +
-	"\bpay_time\x18\x04 \x01(\tR\apayTime\x12\x1b\n" +
-	"\ttrade_amt\x18\x05 \x01(\tR\btradeAmt\x12!\n" +
-	"\fpayment_type\x18\x06 \x01(\tR\vpaymentType\x12!\n" +
-	"\fis_duplicate\x18\a \x01(\bR\visDuplicateB\x13\n" +
-	"\x11_provider_paid_at\"\xe3\x01\n" +
-	"\x15SubmitAgentFeeRequest\x12\x15\n" +
-	"\x06mer_id\x18\x01 \x01(\tR\x05merId\x12\x19\n" +
-	"\btrade_no\x18\x02 \x01(\tR\atradeNo\x12*\n" +
-	"\x11target_net_amount\x18\x03 \x01(\tR\x0ftargetNetAmount\x12\x19\n" +
-	"\bfee_type\x18\x04 \x01(\tR\afeeType\x12\x19\n" +
-	"\bbal_type\x18\x05 \x01(\tR\abalType\x12%\n" +
-	"\fagent_mer_id\x18\x06 \x01(\tH\x00R\n" +
-	"agentMerId\x88\x01\x01B\x0f\n" +
-	"\r_agent_mer_id\"\x97\x01\n" +
-	"\x16SubmitAgentFeeResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12O\n" +
-	"\x04data\x18\x03 \x01(\v2;.io.github.will413028.hawkr.payment.grpc.SubmitAgentFeeDataR\x04data\"\x8d\x02\n" +
-	"\x12SubmitAgentFeeData\x12'\n" +
-	"\x0fprovider_status\x18\x01 \x01(\tR\x0eproviderStatus\x12)\n" +
-	"\x10provider_message\x18\x02 \x01(\tR\x0fproviderMessage\x12!\n" +
-	"\fgross_amount\x18\x03 \x01(\tR\vgrossAmount\x12,\n" +
-	"\x12fee_policy_version\x18\x04 \x01(\tR\x10feePolicyVersion\x12-\n" +
-	"\x12provider_responded\x18\x05 \x01(\bR\x11providerResponded\x12#\n" +
-	"\restimated_fee\x18\x06 \x01(\tR\festimatedFee\"k\n" +
-	"\x14QueryAgentFeeRequest\x12\x15\n" +
-	"\x06mer_id\x18\x01 \x01(\tR\x05merId\x12\x19\n" +
-	"\btrade_no\x18\x02 \x01(\tR\atradeNo\x12!\n" +
-	"\fgross_amount\x18\x03 \x01(\tR\vgrossAmount\"\x95\x01\n" +
-	"\x15QueryAgentFeeResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12N\n" +
-	"\x04data\x18\x03 \x01(\v2:.io.github.will413028.hawkr.payment.grpc.QueryAgentFeeDataR\x04data\"\xee\x02\n" +
-	"\x11QueryAgentFeeData\x12\x15\n" +
-	"\x06mer_id\x18\x01 \x01(\tR\x05merId\x12\x19\n" +
-	"\btrade_no\x18\x02 \x01(\tR\atradeNo\x12!\n" +
-	"\fgross_amount\x18\x03 \x01(\tR\vgrossAmount\x12\x19\n" +
-	"\bfee_type\x18\x04 \x01(\tR\afeeType\x12\x19\n" +
-	"\bbal_type\x18\x05 \x01(\tR\abalType\x12\x1d\n" +
-	"\n" +
-	"trade_date\x18\x06 \x01(\tR\ttradeDate\x12 \n" +
-	"\tfund_date\x18\a \x01(\tH\x00R\bfundDate\x88\x01\x01\x12\"\n" +
-	"\n" +
-	"actual_fee\x18\b \x01(\tH\x01R\tactualFee\x88\x01\x01\x12%\n" +
-	"\fagent_mer_id\x18\t \x01(\tH\x02R\n" +
-	"agentMerId\x88\x01\x01\x12\x14\n" +
-	"\x05found\x18\n" +
-	" \x01(\bR\x05foundB\f\n" +
-	"\n" +
-	"_fund_dateB\r\n" +
-	"\v_actual_feeB\x0f\n" +
-	"\r_agent_mer_id\"\x86\x01\n" +
-	"'GetSellerLogisticsFinanceSummaryRequest\x12\x19\n" +
-	"\bstore_id\x18\x01 \x01(\x03R\astoreId\x12!\n" +
-	"\fcreated_from\x18\x02 \x01(\tR\vcreatedFrom\x12\x1d\n" +
-	"\n" +
-	"created_to\x18\x03 \x01(\tR\tcreatedTo\"\xb4\x01\n" +
-	"(GetSellerLogisticsFinanceSummaryResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12Z\n" +
-	"\x04data\x18\x03 \x01(\v2F.io.github.will413028.hawkr.payment.grpc.SellerLogisticsFinanceSummaryR\x04data\"\x8f\b\n" +
-	"\x1dSellerLogisticsFinanceSummary\x12\x19\n" +
-	"\bstore_id\x18\x01 \x01(\tR\astoreId\x12!\n" +
-	"\fcreated_from\x18\x02 \x01(\tR\vcreatedFrom\x12\x1d\n" +
-	"\n" +
-	"created_to\x18\x03 \x01(\tR\tcreatedTo\x126\n" +
-	"\x17estimated_provider_cost\x18\x04 \x01(\tR\x15estimatedProviderCost\x120\n" +
-	"\x14actual_provider_cost\x18\x05 \x01(\tR\x12actualProviderCost\x12-\n" +
-	"\x12unreconciled_count\x18\x06 \x01(\tR\x11unreconciledCount\x126\n" +
-	"\x17seller_logistics_charge\x18\a \x01(\tR\x15sellerLogisticsCharge\x122\n" +
-	"\x15payuni_collection_fee\x18\b \x01(\tR\x13payuniCollectionFee\x125\n" +
-	"\x17pending_fee_query_count\x18\t \x01(\tR\x14pendingFeeQueryCount\x12)\n" +
-	"\x10platform_subsidy\x18\n" +
-	" \x01(\tR\x0fplatformSubsidy\x12*\n" +
-	"\x0eseller_subsidy\x18\v \x01(\tH\x00R\rsellerSubsidy\x88\x01\x01\x12;\n" +
-	"\x19responsibility_adjustment\x18\f \x01(\tR\x18responsibilityAdjustment\x12;\n" +
-	"\x19reconciliation_adjustment\x18\r \x01(\tR\x18reconciliationAdjustment\x12\x81\x01\n" +
-	"\x18collection_status_counts\x18\x0e \x03(\v2G.io.github.will413028.hawkr.payment.grpc.LogisticsCollectionStatusCountR\x16collectionStatusCounts\x12/\n" +
-	"\x13collection_residual\x18\x0f \x01(\tR\x12collectionResidual\x12#\n" +
-	"\rseller_credit\x18\x10 \x01(\tR\fsellerCredit\x12-\n" +
-	"\x12receivable_balance\x18\x11 \x01(\tR\x11receivableBalance\x12(\n" +
-	"\x10last_activity_at\x18\x12 \x01(\tR\x0elastActivityAt\x12\x1d\n" +
-	"\n" +
-	"aging_days\x18\x13 \x01(\tR\tagingDays\x12\x1f\n" +
-	"\vhas_account\x18\x14 \x01(\bR\n" +
-	"hasAccountB\x11\n" +
-	"\x0f_seller_subsidy\"q\n" +
-	"\x1eLogisticsCollectionStatusCount\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status\x12!\n" +
-	"\fstatus_label\x18\x02 \x01(\tR\vstatusLabel\x12\x14\n" +
-	"\x05count\x18\x03 \x01(\tR\x05count\"\xcd\x01\n" +
-	"%ListSellerLogisticsReceivablesRequest\x12\x19\n" +
-	"\bstore_id\x18\x01 \x01(\x03R\astoreId\x12\x12\n" +
-	"\x04page\x18\x02 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\tR\bpageSize\x12\x16\n" +
-	"\x06status\x18\x04 \x01(\tR\x06status\x12!\n" +
-	"\fcreated_from\x18\x05 \x01(\tR\vcreatedFrom\x12\x1d\n" +
-	"\n" +
-	"created_to\x18\x06 \x01(\tR\tcreatedTo\"\xb7\x01\n" +
-	"&ListSellerLogisticsReceivablesResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12_\n" +
-	"\x04data\x18\x03 \x01(\v2K.io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsReceivablesDataR\x04data\"\xcf\x01\n" +
-	"\"ListSellerLogisticsReceivablesData\x12b\n" +
-	"\arecords\x18\x01 \x03(\v2H.io.github.will413028.hawkr.payment.grpc.SellerLogisticsReceivableRecordR\arecords\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\tR\x05total\x12\x12\n" +
-	"\x04page\x18\x03 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\tR\bpageSize\"\xba\t\n" +
-	"\x1fSellerLogisticsReceivableRecord\x12#\n" +
-	"\rreceivable_no\x18\x01 \x01(\tR\freceivableNo\x12\x19\n" +
-	"\border_no\x18\x02 \x01(\tR\aorderNo\x12\x1f\n" +
-	"\vshipment_id\x18\x03 \x01(\tR\n" +
-	"shipmentId\x12\x1a\n" +
-	"\bprovider\x18\x04 \x01(\tR\bprovider\x122\n" +
-	"\x15provider_delivery_ref\x18\x05 \x01(\tR\x13providerDeliveryRef\x126\n" +
-	"\x17estimated_provider_cost\x18\x06 \x01(\tR\x15estimatedProviderCost\x125\n" +
-	"\x14actual_provider_cost\x18\a \x01(\tH\x00R\x12actualProviderCost\x88\x01\x01\x126\n" +
-	"\x17seller_logistics_charge\x18\b \x01(\tR\x15sellerLogisticsCharge\x127\n" +
-	"\x15payuni_collection_fee\x18\t \x01(\tH\x01R\x13payuniCollectionFee\x88\x01\x01\x12)\n" +
-	"\x10platform_subsidy\x18\n" +
-	" \x01(\tR\x0fplatformSubsidy\x12*\n" +
-	"\x0eseller_subsidy\x18\v \x01(\tH\x02R\rsellerSubsidy\x88\x01\x01\x12;\n" +
-	"\x19responsibility_adjustment\x18\f \x01(\tR\x18responsibilityAdjustment\x12;\n" +
-	"\x19reconciliation_adjustment\x18\r \x01(\tR\x18reconciliationAdjustment\x12+\n" +
-	"\x11collection_status\x18\x0e \x01(\tR\x10collectionStatus\x126\n" +
-	"\x17collection_status_label\x18\x0f \x01(\tR\x15collectionStatusLabel\x124\n" +
-	"\x13collection_residual\x18\x10 \x01(\tH\x03R\x12collectionResidual\x88\x01\x01\x12#\n" +
-	"\rseller_credit\x18\x11 \x01(\tR\fsellerCredit\x12)\n" +
-	"\x10carried_residual\x18\x12 \x01(\tR\x0fcarriedResidual\x123\n" +
-	"\x16charge_basis_frozen_at\x18\x13 \x01(\tR\x13chargeBasisFrozenAt\x12.\n" +
-	"\x13invoice_document_id\x18\x14 \x01(\tR\x11invoiceDocumentId\x12*\n" +
-	"\x11statement_line_id\x18\x15 \x01(\tR\x0fstatementLineId\x12\x1d\n" +
-	"\n" +
-	"created_at\x18\x16 \x01(\tR\tcreatedAt\x12\x1d\n" +
-	"\n" +
-	"updated_at\x18\x17 \x01(\tR\tupdatedAt\x12\x1d\n" +
-	"\n" +
-	"aging_days\x18\x18 \x01(\tR\tagingDaysB\x17\n" +
-	"\x15_actual_provider_costB\x18\n" +
-	"\x16_payuni_collection_feeB\x11\n" +
-	"\x0f_seller_subsidyB\x16\n" +
-	"\x14_collection_residual\"u\n" +
-	"'ListSellerLogisticsLedgerEntriesRequest\x12\x19\n" +
-	"\bstore_id\x18\x01 \x01(\x03R\astoreId\x12\x12\n" +
-	"\x04page\x18\x02 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\tR\bpageSize\"\xbb\x01\n" +
-	"(ListSellerLogisticsLedgerEntriesResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12a\n" +
-	"\x04data\x18\x03 \x01(\v2M.io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsLedgerEntriesDataR\x04data\"\xca\x01\n" +
-	"$ListSellerLogisticsLedgerEntriesData\x12[\n" +
-	"\arecords\x18\x01 \x03(\v2A.io.github.will413028.hawkr.payment.grpc.LogisticsLedgerTxnRecordR\arecords\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\tR\x05total\x12\x12\n" +
-	"\x04page\x18\x03 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\tR\bpageSize\"\xd0\x02\n" +
-	"\x18LogisticsLedgerTxnRecord\x12\x15\n" +
-	"\x06txn_no\x18\x01 \x01(\tR\x05txnNo\x12\x19\n" +
-	"\btxn_type\x18\x02 \x01(\tR\atxnType\x12\x19\n" +
-	"\border_no\x18\x03 \x01(\tR\aorderNo\x12+\n" +
-	"\x11settlement_period\x18\x04 \x01(\tR\x10settlementPeriod\x12\x1f\n" +
-	"\vsource_type\x18\x05 \x01(\tR\n" +
-	"sourceType\x12\x1d\n" +
-	"\n" +
-	"source_ref\x18\x06 \x01(\tR\tsourceRef\x12\x1b\n" +
-	"\tposted_at\x18\a \x01(\tR\bpostedAt\x12]\n" +
-	"\aentries\x18\b \x03(\v2C.io.github.will413028.hawkr.payment.grpc.LogisticsLedgerEntryRecordR\aentries\"\xe5\x01\n" +
-	"\x1aLogisticsLedgerEntryRecord\x12\x19\n" +
-	"\bline_seq\x18\x01 \x01(\tR\alineSeq\x12!\n" +
-	"\faccount_code\x18\x02 \x01(\tR\vaccountCode\x12\x1d\n" +
-	"\n" +
-	"owner_type\x18\x03 \x01(\tR\townerType\x12 \n" +
-	"\fowner_ref_id\x18\x04 \x01(\tR\n" +
-	"ownerRefId\x12\x1c\n" +
-	"\tdirection\x18\x05 \x01(\tR\tdirection\x12\x16\n" +
-	"\x06amount\x18\x06 \x01(\tR\x06amount\x12\x12\n" +
-	"\x04memo\x18\a \x01(\tR\x04memo\"\x8d\x03\n" +
-	"'ListLogisticsReceivablesForAdminRequest\x12\x12\n" +
-	"\x04page\x18\x01 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x02 \x01(\tR\bpageSize\x12\x19\n" +
-	"\bstore_id\x18\x03 \x01(\tR\astoreId\x12\x16\n" +
-	"\x06status\x18\x04 \x01(\tR\x06status\x12\x1a\n" +
-	"\bprovider\x18\x05 \x01(\tR\bprovider\x12\x19\n" +
-	"\border_no\x18\x06 \x01(\tR\aorderNo\x122\n" +
-	"\x15provider_delivery_ref\x18\a \x01(\tR\x13providerDeliveryRef\x12!\n" +
-	"\fcreated_from\x18\b \x01(\tR\vcreatedFrom\x12\x1d\n" +
-	"\n" +
-	"created_to\x18\t \x01(\tR\tcreatedTo\x12$\n" +
-	"\x0emin_aging_days\x18\n" +
-	" \x01(\tR\fminAgingDays\x12+\n" +
-	"\x11unreconciled_only\x18\v \x01(\bR\x10unreconciledOnly\"\xbb\x01\n" +
-	"(ListLogisticsReceivablesForAdminResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12a\n" +
-	"\x04data\x18\x03 \x01(\v2M.io.github.will413028.hawkr.payment.grpc.ListLogisticsReceivablesForAdminDataR\x04data\"\xd1\x01\n" +
-	"$ListLogisticsReceivablesForAdminData\x12b\n" +
-	"\arecords\x18\x01 \x03(\v2H.io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableSummaryR\arecords\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\tR\x05total\x12\x12\n" +
-	"\x04page\x18\x03 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\tR\bpageSize\"\x96\x06\n" +
-	"\x1fAdminLogisticsReceivableSummary\x12#\n" +
-	"\rreceivable_no\x18\x01 \x01(\tR\freceivableNo\x12\x19\n" +
-	"\bstore_id\x18\x02 \x01(\tR\astoreId\x12\x19\n" +
-	"\border_no\x18\x03 \x01(\tR\aorderNo\x12\x1f\n" +
-	"\vshipment_id\x18\x04 \x01(\tR\n" +
-	"shipmentId\x12\x1a\n" +
-	"\bprovider\x18\x05 \x01(\tR\bprovider\x122\n" +
-	"\x15provider_delivery_ref\x18\x06 \x01(\tR\x13providerDeliveryRef\x12%\n" +
-	"\x0eestimated_cost\x18\a \x01(\tR\restimatedCost\x12$\n" +
-	"\vactual_cost\x18\b \x01(\tH\x00R\n" +
-	"actualCost\x88\x01\x01\x12)\n" +
-	"\x10platform_subsidy\x18\t \x01(\tR\x0fplatformSubsidy\x12\x1d\n" +
-	"\n" +
-	"target_net\x18\n" +
-	" \x01(\tR\ttargetNet\x12)\n" +
-	"\x10carried_residual\x18\v \x01(\tR\x0fcarriedResidual\x12\x16\n" +
-	"\x06status\x18\f \x01(\tR\x06status\x12!\n" +
-	"\fstatus_label\x18\r \x01(\tR\vstatusLabel\x12*\n" +
-	"\x11statement_line_id\x18\x0e \x01(\tR\x0fstatementLineId\x12.\n" +
-	"\x13invoice_document_id\x18\x0f \x01(\tR\x11invoiceDocumentId\x123\n" +
-	"\x16charge_basis_frozen_at\x18\x10 \x01(\tR\x13chargeBasisFrozenAt\x12\x1d\n" +
-	"\n" +
-	"created_at\x18\x11 \x01(\tR\tcreatedAt\x12\x1d\n" +
-	"\n" +
-	"updated_at\x18\x12 \x01(\tR\tupdatedAt\x12\x1d\n" +
-	"\n" +
-	"aging_days\x18\x13 \x01(\tR\tagingDays\x12,\n" +
-	"\x12submit_lease_until\x18\x14 \x01(\tR\x10submitLeaseUntilB\x0e\n" +
-	"\f_actual_cost\"L\n" +
-	"%GetLogisticsReceivableForAdminRequest\x12#\n" +
-	"\rreceivable_no\x18\x01 \x01(\tR\freceivableNo\"\xb3\x01\n" +
-	"&GetLogisticsReceivableForAdminResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12[\n" +
-	"\x04data\x18\x03 \x01(\v2G.io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableDetailR\x04data\"\xcd\x03\n" +
-	"\x1eAdminLogisticsReceivableDetail\x12h\n" +
-	"\n" +
-	"receivable\x18\x01 \x01(\v2H.io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableSummaryR\n" +
-	"receivable\x12i\n" +
-	"\vcollections\x18\x02 \x03(\v2G.io.github.will413028.hawkr.payment.grpc.AdminLogisticsCollectionRecordR\vcollections\x12i\n" +
-	"\vadjustments\x18\x03 \x03(\v2G.io.github.will413028.hawkr.payment.grpc.AdminLogisticsAdjustmentRecordR\vadjustments\x12k\n" +
-	"\x0eseller_account\x18\x04 \x01(\v2D.io.github.will413028.hawkr.payment.grpc.AdminSellerLogisticsAccountR\rsellerAccount\"\xef\x01\n" +
-	"\x1bAdminSellerLogisticsAccount\x12\x19\n" +
-	"\bstore_id\x18\x01 \x01(\tR\astoreId\x12-\n" +
-	"\x12receivable_balance\x18\x02 \x01(\tR\x11receivableBalance\x12%\n" +
-	"\x0ecredit_balance\x18\x03 \x01(\tR\rcreditBalance\x12(\n" +
-	"\x10last_activity_at\x18\x04 \x01(\tR\x0elastActivityAt\x12\x1d\n" +
-	"\n" +
-	"aging_days\x18\x05 \x01(\tR\tagingDays\x12\x16\n" +
-	"\x06exists\x18\x06 \x01(\bR\x06exists\"\xf6\x02\n" +
-	"'ListLogisticsCollectionsForAdminRequest\x12\x12\n" +
-	"\x04page\x18\x01 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x02 \x01(\tR\bpageSize\x12#\n" +
-	"\rreceivable_no\x18\x03 \x01(\tR\freceivableNo\x12\x19\n" +
-	"\btrade_no\x18\x04 \x01(\tR\atradeNo\x12\x19\n" +
-	"\bstore_id\x18\x05 \x01(\tR\astoreId\x12#\n" +
-	"\rsubmit_status\x18\x06 \x01(\tR\fsubmitStatus\x123\n" +
-	"\x16pending_fund_date_only\x18\a \x01(\bR\x13pendingFundDateOnly\x12#\n" +
-	"\rresidual_only\x18\b \x01(\bR\fresidualOnly\x12!\n" +
-	"\fcreated_from\x18\t \x01(\tR\vcreatedFrom\x12\x1d\n" +
-	"\n" +
-	"created_to\x18\n" +
-	" \x01(\tR\tcreatedTo\"\xbb\x01\n" +
-	"(ListLogisticsCollectionsForAdminResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12a\n" +
-	"\x04data\x18\x03 \x01(\v2M.io.github.will413028.hawkr.payment.grpc.ListLogisticsCollectionsForAdminDataR\x04data\"\xd0\x01\n" +
-	"$ListLogisticsCollectionsForAdminData\x12a\n" +
-	"\arecords\x18\x01 \x03(\v2G.io.github.will413028.hawkr.payment.grpc.AdminLogisticsCollectionRecordR\arecords\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\tR\x05total\x12\x12\n" +
-	"\x04page\x18\x03 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\tR\bpageSize\"\x94\x05\n" +
-	"\x1eAdminLogisticsCollectionRecord\x12#\n" +
-	"\rcollection_no\x18\x01 \x01(\tR\fcollectionNo\x12#\n" +
-	"\rreceivable_no\x18\x02 \x01(\tR\freceivableNo\x12\x19\n" +
-	"\bstore_id\x18\x03 \x01(\tR\astoreId\x12\x19\n" +
-	"\btrade_no\x18\x04 \x01(\tR\atradeNo\x12!\n" +
-	"\fgross_amount\x18\x05 \x01(\tR\vgrossAmount\x12&\n" +
-	"\fnet_proceeds\x18\x06 \x01(\tH\x00R\vnetProceeds\x88\x01\x01\x12\x1f\n" +
-	"\bresidual\x18\a \x01(\tH\x01R\bresidual\x88\x01\x01\x12\"\n" +
-	"\n" +
-	"actual_fee\x18\b \x01(\tH\x02R\tactualFee\x88\x01\x01\x12#\n" +
-	"\rsubmit_status\x18\t \x01(\tR\fsubmitStatus\x12%\n" +
-	"\x0esubmit_message\x18\n" +
-	" \x01(\tR\rsubmitMessage\x12!\n" +
-	"\fsubmitted_at\x18\v \x01(\tR\vsubmittedAt\x12,\n" +
-	"\x12expected_fund_date\x18\f \x01(\tR\x10expectedFundDate\x12 \n" +
-	"\tfund_date\x18\r \x01(\tH\x03R\bfundDate\x88\x01\x01\x12*\n" +
-	"\x11query_lease_until\x18\x0e \x01(\tR\x0fqueryLeaseUntil\x12\x1d\n" +
-	"\n" +
-	"created_at\x18\x0f \x01(\tR\tcreatedAt\x12\x1d\n" +
-	"\n" +
-	"updated_at\x18\x10 \x01(\tR\tupdatedAtB\x0f\n" +
-	"\r_net_proceedsB\v\n" +
-	"\t_residualB\r\n" +
-	"\v_actual_feeB\f\n" +
-	"\n" +
-	"_fund_date\"\xcf\x02\n" +
-	"'ListLogisticsAdjustmentsForAdminRequest\x12\x12\n" +
-	"\x04page\x18\x01 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x02 \x01(\tR\bpageSize\x12\x19\n" +
-	"\bstore_id\x18\x03 \x01(\tR\astoreId\x12#\n" +
-	"\rreceivable_no\x18\x04 \x01(\tR\freceivableNo\x12\x12\n" +
-	"\x04kind\x18\x05 \x01(\tR\x04kind\x121\n" +
-	"\x14responsibility_cause\x18\x06 \x01(\tR\x13responsibilityCause\x12*\n" +
-	"\x11statement_line_id\x18\a \x01(\tR\x0fstatementLineId\x12!\n" +
-	"\fcreated_from\x18\b \x01(\tR\vcreatedFrom\x12\x1d\n" +
-	"\n" +
-	"created_to\x18\t \x01(\tR\tcreatedTo\"\xbb\x01\n" +
-	"(ListLogisticsAdjustmentsForAdminResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12a\n" +
-	"\x04data\x18\x03 \x01(\v2M.io.github.will413028.hawkr.payment.grpc.ListLogisticsAdjustmentsForAdminDataR\x04data\"\xd0\x01\n" +
-	"$ListLogisticsAdjustmentsForAdminData\x12a\n" +
-	"\arecords\x18\x01 \x03(\v2G.io.github.will413028.hawkr.payment.grpc.AdminLogisticsAdjustmentRecordR\arecords\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\tR\x05total\x12\x12\n" +
-	"\x04page\x18\x03 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\tR\bpageSize\"\x9a\x03\n" +
-	"\x1eAdminLogisticsAdjustmentRecord\x12#\n" +
-	"\radjustment_no\x18\x01 \x01(\tR\fadjustmentNo\x12#\n" +
-	"\rreceivable_no\x18\x02 \x01(\tR\freceivableNo\x12\x19\n" +
-	"\bstore_id\x18\x03 \x01(\tR\astoreId\x122\n" +
-	"\x15provider_delivery_ref\x18\x04 \x01(\tR\x13providerDeliveryRef\x12\x12\n" +
-	"\x04kind\x18\x05 \x01(\tR\x04kind\x12\x16\n" +
-	"\x06amount\x18\x06 \x01(\tR\x06amount\x121\n" +
-	"\x14responsibility_cause\x18\a \x01(\tR\x13responsibilityCause\x12*\n" +
-	"\x11statement_line_id\x18\b \x01(\tR\x0fstatementLineId\x12\x1d\n" +
-	"\n" +
-	"created_by\x18\t \x01(\tR\tcreatedBy\x12\x16\n" +
-	"\x06reason\x18\n" +
-	" \x01(\tR\x06reason\x12\x1d\n" +
-	"\n" +
-	"created_at\x18\v \x01(\tR\tcreatedAt\"\xc6\x01\n" +
-	"%ListProviderStatementsForAdminRequest\x12\x12\n" +
-	"\x04page\x18\x01 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x02 \x01(\tR\bpageSize\x12\x1a\n" +
-	"\bprovider\x18\x03 \x01(\tR\bprovider\x12)\n" +
-	"\x10statement_period\x18\x04 \x01(\tR\x0fstatementPeriod\x12%\n" +
-	"\x0eunsettled_only\x18\x05 \x01(\bR\runsettledOnly\"\xb7\x01\n" +
-	"&ListProviderStatementsForAdminResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12_\n" +
-	"\x04data\x18\x03 \x01(\v2K.io.github.will413028.hawkr.payment.grpc.ListProviderStatementsForAdminDataR\x04data\"\xcd\x01\n" +
-	"\"ListProviderStatementsForAdminData\x12`\n" +
-	"\arecords\x18\x01 \x03(\v2F.io.github.will413028.hawkr.payment.grpc.AdminProviderStatementSummaryR\arecords\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\tR\x05total\x12\x12\n" +
-	"\x04page\x18\x03 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\tR\bpageSize\"\x94\x04\n" +
-	"\x1dAdminProviderStatementSummary\x12\x1a\n" +
-	"\bprovider\x18\x01 \x01(\tR\bprovider\x12#\n" +
-	"\rstatement_ref\x18\x02 \x01(\tR\fstatementRef\x12)\n" +
-	"\x10statement_period\x18\x03 \x01(\tR\x0fstatementPeriod\x12\x1d\n" +
-	"\n" +
-	"line_count\x18\x04 \x01(\tR\tlineCount\x12!\n" +
-	"\ftotal_amount\x18\x05 \x01(\tR\vtotalAmount\x12#\n" +
-	"\rmatched_count\x18\x06 \x01(\tR\fmatchedCount\x12'\n" +
-	"\x0funmatched_count\x18\a \x01(\tR\x0eunmatchedCount\x12%\n" +
-	"\x0edisputed_count\x18\b \x01(\tR\rdisputedCount\x12*\n" +
-	"\x11written_off_count\x18\t \x01(\tR\x0fwrittenOffCount\x12%\n" +
-	"\x0emismatch_count\x18\n" +
-	" \x01(\tR\rmismatchCount\x12'\n" +
-	"\x0fmismatch_amount\x18\v \x01(\tR\x0emismatchAmount\x12*\n" +
-	"\x11first_imported_at\x18\f \x01(\tR\x0ffirstImportedAt\x12(\n" +
-	"\x10last_imported_at\x18\r \x01(\tR\x0elastImportedAt\"f\n" +
-	"#GetProviderStatementForAdminRequest\x12#\n" +
-	"\rstatement_ref\x18\x01 \x01(\tR\fstatementRef\x12\x1a\n" +
-	"\bprovider\x18\x02 \x01(\tR\bprovider\"\xaf\x01\n" +
-	"$GetProviderStatementForAdminResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12Y\n" +
-	"\x04data\x18\x03 \x01(\v2E.io.github.will413028.hawkr.payment.grpc.AdminProviderStatementDetailR\x04data\"\x9a\x02\n" +
-	"\x1cAdminProviderStatementDetail\x12d\n" +
-	"\tstatement\x18\x01 \x01(\v2F.io.github.will413028.hawkr.payment.grpc.AdminProviderStatementSummaryR\tstatement\x12`\n" +
-	"\x05lines\x18\x02 \x03(\v2J.io.github.will413028.hawkr.payment.grpc.AdminProviderSettlementLineRecordR\x05lines\x122\n" +
-	"\x15awaiting_review_count\x18\x03 \x01(\tR\x13awaitingReviewCount\"\xed\x04\n" +
-	"!AdminProviderSettlementLineRecord\x12\x17\n" +
-	"\aline_id\x18\x01 \x01(\tR\x06lineId\x12\x1a\n" +
-	"\bprovider\x18\x02 \x01(\tR\bprovider\x12#\n" +
-	"\rstatement_ref\x18\x03 \x01(\tR\fstatementRef\x12)\n" +
-	"\x10statement_period\x18\x04 \x01(\tR\x0fstatementPeriod\x122\n" +
-	"\x15provider_shipment_ref\x18\x05 \x01(\tR\x13providerShipmentRef\x12\x19\n" +
-	"\border_no\x18\x06 \x01(\tR\aorderNo\x12\x19\n" +
-	"\bfee_type\x18\a \x01(\tR\afeeType\x12\x16\n" +
-	"\x06amount\x18\b \x01(\tR\x06amount\x12!\n" +
-	"\frecon_status\x18\t \x01(\tR\vreconStatus\x12\"\n" +
-	"\rledger_txn_no\x18\n" +
-	" \x01(\tR\vledgerTxnNo\x12*\n" +
-	"\x11exception_case_id\x18\v \x01(\tR\x0fexceptionCaseId\x12\x1f\n" +
-	"\vimported_by\x18\f \x01(\tR\n" +
-	"importedBy\x12\x1f\n" +
-	"\vimported_at\x18\r \x01(\tR\n" +
-	"importedAt\x12B\n" +
-	"\x1dhas_reconciliation_adjustment\x18\x0e \x01(\bR\x1bhasReconciliationAdjustment\x12H\n" +
-	" reconciliation_adjustment_amount\x18\x0f \x01(\tR\x1ereconciliationAdjustmentAmount\"\xc0\x02\n" +
-	",ListFulfillmentExceptionCasesForAdminRequest\x12\x12\n" +
-	"\x04page\x18\x01 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x02 \x01(\tR\bpageSize\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\x12\x1a\n" +
-	"\bseverity\x18\x04 \x01(\tR\bseverity\x12\x1a\n" +
-	"\bcategory\x18\x05 \x01(\tR\bcategory\x12!\n" +
-	"\fsubject_type\x18\x06 \x01(\tR\vsubjectType\x12\x1f\n" +
-	"\vsubject_ref\x18\a \x01(\tR\n" +
-	"subjectRef\x12\x19\n" +
-	"\bstore_id\x18\b \x01(\tR\astoreId\x120\n" +
-	"\x14awaiting_review_only\x18\t \x01(\bR\x12awaitingReviewOnly\"\xc5\x01\n" +
-	"-ListFulfillmentExceptionCasesForAdminResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12f\n" +
-	"\x04data\x18\x03 \x01(\v2R.io.github.will413028.hawkr.payment.grpc.ListFulfillmentExceptionCasesForAdminDataR\x04data\"\xda\x01\n" +
-	")ListFulfillmentExceptionCasesForAdminData\x12f\n" +
-	"\arecords\x18\x01 \x03(\v2L.io.github.will413028.hawkr.payment.grpc.AdminFulfillmentExceptionCaseRecordR\arecords\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\tR\x05total\x12\x12\n" +
-	"\x04page\x18\x03 \x01(\tR\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\tR\bpageSize\"\xed\x06\n" +
-	"#AdminFulfillmentExceptionCaseRecord\x12\x17\n" +
-	"\acase_no\x18\x01 \x01(\tR\x06caseNo\x12\x17\n" +
-	"\acase_id\x18\x02 \x01(\tR\x06caseId\x12%\n" +
-	"\x0esource_service\x18\x03 \x01(\tR\rsourceService\x12\x1a\n" +
-	"\bcategory\x18\x04 \x01(\tR\bcategory\x12\x1a\n" +
-	"\bseverity\x18\x05 \x01(\tR\bseverity\x12!\n" +
-	"\fsubject_type\x18\x06 \x01(\tR\vsubjectType\x12\x1f\n" +
-	"\vsubject_ref\x18\a \x01(\tR\n" +
-	"subjectRef\x12\x19\n" +
-	"\bstore_id\x18\b \x01(\tR\astoreId\x12\x16\n" +
-	"\x06status\x18\t \x01(\tR\x06status\x12*\n" +
-	"\x11status_entered_at\x18\n" +
-	" \x01(\tR\x0fstatusEnteredAt\x12(\n" +
-	"\x10owner_account_id\x18\v \x01(\tR\x0eownerAccountId\x12*\n" +
-	"\x11owner_assigned_at\x18\f \x01(\tR\x0fownerAssignedAt\x12'\n" +
-	"\x0fresolution_code\x18\r \x01(\tR\x0eresolutionCode\x12'\n" +
-	"\x0fresolution_note\x18\x0e \x01(\tR\x0eresolutionNote\x123\n" +
-	"\x16resolved_by_account_id\x18\x0f \x01(\tR\x13resolvedByAccountId\x12\x1f\n" +
-	"\vresolved_at\x18\x10 \x01(\tR\n" +
-	"resolvedAt\x12\x1f\n" +
-	"\voccurred_at\x18\x11 \x01(\tR\n" +
-	"occurredAt\x12\x1d\n" +
-	"\n" +
-	"created_at\x18\x12 \x01(\tR\tcreatedAt\x12o\n" +
-	"\vresolutions\x18\x13 \x03(\v2M.io.github.will413028.hawkr.payment.grpc.AdminFulfillmentCaseResolutionRecordR\vresolutions\x12\x19\n" +
-	"\border_no\x18\x14 \x01(\tR\aorderNo\x12\x1f\n" +
-	"\vshipment_id\x18\x15 \x01(\tR\n" +
-	"shipmentId\x12'\n" +
-	"\x0fshipping_method\x18\x16 \x01(\tR\x0eshippingMethod\"\xd3\x04\n" +
-	"$AdminFulfillmentCaseResolutionRecord\x12#\n" +
-	"\rresolution_id\x18\x01 \x01(\tR\fresolutionId\x12'\n" +
-	"\x0fresolution_type\x18\x02 \x01(\tR\x0eresolutionType\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x16\n" +
-	"\x06status\x18\x04 \x01(\tR\x06status\x12'\n" +
-	"\x0frequires_review\x18\x05 \x01(\bR\x0erequiresReview\x123\n" +
-	"\x16proposed_by_account_id\x18\x06 \x01(\tR\x13proposedByAccountId\x12\x1f\n" +
-	"\vproposed_at\x18\a \x01(\tR\n" +
-	"proposedAt\x123\n" +
-	"\x16reviewed_by_account_id\x18\b \x01(\tR\x13reviewedByAccountId\x12%\n" +
-	"\x0ereview_comment\x18\t \x01(\tR\rreviewComment\x12\x1f\n" +
-	"\vreviewed_at\x18\n" +
-	" \x01(\tR\n" +
-	"reviewedAt\x12B\n" +
-	"\x1dproposed_responsibility_cause\x18\v \x01(\tR\x1bproposedResponsibilityCause\x12?\n" +
-	"\x1cimpact_preview_refund_amount\x18\f \x01(\tR\x19impactPreviewRefundAmount\x12,\n" +
-	"\x12impact_computed_at\x18\r \x01(\tR\x10impactComputedAt\"E\n" +
-	"*GetFulfillmentExceptionCaseForAdminRequest\x12\x17\n" +
-	"\acase_no\x18\x01 \x01(\tR\x06caseNo\"\xbd\x01\n" +
-	"+GetFulfillmentExceptionCaseForAdminResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12`\n" +
-	"\x04data\x18\x03 \x01(\v2L.io.github.will413028.hawkr.payment.grpc.AdminFulfillmentExceptionCaseRecordR\x04data\"\xbd\x01\n" +
-	".ProposeResponsibilityResolutionForAdminRequest\x12\x17\n" +
-	"\acase_no\x18\x01 \x01(\tR\x06caseNo\x12'\n" +
-	"\x0fresolution_type\x18\x02 \x01(\tR\x0eresolutionType\x121\n" +
-	"\x14responsibility_cause\x18\x03 \x01(\tR\x13responsibilityCause\x12\x16\n" +
-	"\x06reason\x18\x04 \x01(\tR\x06reason\"\xc9\x01\n" +
-	"/ProposeResponsibilityResolutionForAdminResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12h\n" +
-	"\x04data\x18\x03 \x01(\v2T.io.github.will413028.hawkr.payment.grpc.ProposeResponsibilityResolutionForAdminDataR\x04data\"\xfb\x01\n" +
-	"+ProposeResponsibilityResolutionForAdminData\x12#\n" +
-	"\rresolution_id\x18\x01 \x01(\tR\fresolutionId\x12\x17\n" +
-	"\acase_no\x18\x02 \x01(\tR\x06caseNo\x12\x1f\n" +
-	"\vcase_status\x18\x03 \x01(\tR\n" +
-	"caseStatus\x12?\n" +
-	"\x1cimpact_preview_refund_amount\x18\x04 \x01(\tR\x19impactPreviewRefundAmount\x12,\n" +
-	"\x12impact_computed_at\x18\x05 \x01(\tR\x10impactComputedAt\"\xb0\x01\n" +
-	"-ReviewResponsibilityResolutionForAdminRequest\x12\x17\n" +
-	"\acase_no\x18\x01 \x01(\tR\x06caseNo\x12#\n" +
-	"\rresolution_id\x18\x02 \x01(\tR\fresolutionId\x12\x1a\n" +
-	"\bdecision\x18\x03 \x01(\tR\bdecision\x12%\n" +
-	"\x0ereview_comment\x18\x04 \x01(\tR\rreviewComment\"\xc7\x01\n" +
-	".ReviewResponsibilityResolutionForAdminResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12g\n" +
-	"\x04data\x18\x03 \x01(\v2S.io.github.will413028.hawkr.payment.grpc.ReviewResponsibilityResolutionForAdminDataR\x04data\"\x8e\x02\n" +
-	"*ReviewResponsibilityResolutionForAdminData\x12\x17\n" +
-	"\acase_no\x18\x01 \x01(\tR\x06caseNo\x12#\n" +
-	"\rresolution_id\x18\x02 \x01(\tR\fresolutionId\x12+\n" +
-	"\x11resolution_status\x18\x03 \x01(\tR\x10resolutionStatus\x12\x1f\n" +
-	"\vcase_status\x18\x04 \x01(\tR\n" +
-	"caseStatus\x121\n" +
-	"\x14responsibility_cause\x18\x05 \x01(\tR\x13responsibilityCause\x12!\n" +
-	"\fn16_enqueued\x18\x06 \x01(\bR\vn16Enqueued2\xbe(\n" +
+	"\x15merchant_session_json\x18\x03 \x01(\tR\x13merchantSessionJson2\x87!\n" +
 	"\x0ePaymentService\x12\x8e\x01\n" +
 	"\rCreatePayment\x12=.io.github.will413028.hawkr.payment.grpc.CreatePaymentRequest\x1a>.io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse\x12\x85\x01\n" +
 	"\n" +
@@ -11442,38 +4905,17 @@ const file_payment_payment_proto_rawDesc = "" +
 	"\x13GetRefundsByTradeNo\x12C.io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoRequest\x1aD.io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoResponse\x12\xa3\x01\n" +
 	"\x14GetPaymentReturnPage\x12D.io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageRequest\x1aE.io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageResponse\x12\xa9\x01\n" +
 	"\x16GetPaymentRedirectForm\x12F.io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormRequest\x1aG.io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormResponse\x12\x8b\x01\n" +
-	"\fGrantPayment\x12<.io.github.will413028.hawkr.payment.grpc.GrantPaymentRequest\x1a=.io.github.will413028.hawkr.payment.grpc.GrantPaymentResponse\x12\x97\x01\n" +
-	"\x10GetRefundPageUrl\x12@.io.github.will413028.hawkr.payment.grpc.GetRefundPageUrlRequest\x1aA.io.github.will413028.hawkr.payment.grpc.GetRefundPageUrlResponse\x12\xc7\x01\n" +
+	"\fGrantPayment\x12<.io.github.will413028.hawkr.payment.grpc.GrantPaymentRequest\x1a=.io.github.will413028.hawkr.payment.grpc.GrantPaymentResponse\x12\xc7\x01\n" +
 	" BatchGetProviderStatusByOrderIds\x12P.io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsRequest\x1aQ.io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse\x12\xcd\x01\n" +
 	"%BatchGetRefundProviderStatusByCaseIds\x12U.io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByCaseIdsRequest\x1aM.io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse\x12\xcf\x01\n" +
 	"&BatchGetRefundProviderStatusByOrderIds\x12V.io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByOrderIdsRequest\x1aM.io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse\x12\xac\x01\n" +
-	"\x17HandlePaymentPageReturn\x12G.io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnRequest\x1aH.io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnResponse\x12\x91\x01\n" +
-	"\x0eSubmitAgentFee\x12>.io.github.will413028.hawkr.payment.grpc.SubmitAgentFeeRequest\x1a?.io.github.will413028.hawkr.payment.grpc.SubmitAgentFeeResponse\x12\x8e\x01\n" +
-	"\rQueryAgentFee\x12=.io.github.will413028.hawkr.payment.grpc.QueryAgentFeeRequest\x1a>.io.github.will413028.hawkr.payment.grpc.QueryAgentFeeResponse\x12\xa0\x01\n" +
-	"\x13DecryptPayUniResult\x12C.io.github.will413028.hawkr.payment.grpc.DecryptPayUniResultRequest\x1aD.io.github.will413028.hawkr.payment.grpc.DecryptPayUniResultResponse\x12\xaf\x01\n" +
-	"\x18ValidateApplePayMerchant\x12H.io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantRequest\x1aI.io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantResponse\x12\xa3\x01\n" +
-	"\x14AckAtmRefundAccepted\x12D.io.github.will413028.hawkr.payment.grpc.AckAtmRefundAcceptedRequest\x1aE.io.github.will413028.hawkr.payment.grpc.AckAtmRefundAcceptedResponse\x12\xc4\x01\n" +
+	"\x17HandlePaymentPageReturn\x12G.io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnRequest\x1aH.io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnResponse\x12\xaf\x01\n" +
+	"\x18ValidateApplePayMerchant\x12H.io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantRequest\x1aI.io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantResponse\x12\xc4\x01\n" +
 	"\x1fListPaymentTransactionsForAdmin\x12O.io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminRequest\x1aP.io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminResponse\x12\xbe\x01\n" +
 	"\x1dGetPaymentTransactionForAdmin\x12M.io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminRequest\x1aN.io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminResponse\x12\xa0\x01\n" +
 	"\x13ListRefundsForAdmin\x12C.io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminRequest\x1aD.io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminResponse\x12\x9a\x01\n" +
 	"\x11GetRefundForAdmin\x12A.io.github.will413028.hawkr.payment.grpc.GetRefundForAdminRequest\x1aB.io.github.will413028.hawkr.payment.grpc.GetRefundForAdminResponse\x12\x9d\x01\n" +
-	"\x12ListGrantsForAdmin\x12B.io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminRequest\x1aC.io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponse\x12\xac\x01\n" +
-	"\x17GetPaymentFactsInternal\x12G.io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalRequest\x1aH.io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalResponse2\xc1\x11\n" +
-	"\x17LogisticsFinanceService\x12\xc7\x01\n" +
-	" GetSellerLogisticsFinanceSummary\x12P.io.github.will413028.hawkr.payment.grpc.GetSellerLogisticsFinanceSummaryRequest\x1aQ.io.github.will413028.hawkr.payment.grpc.GetSellerLogisticsFinanceSummaryResponse\x12\xc1\x01\n" +
-	"\x1eListSellerLogisticsReceivables\x12N.io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsReceivablesRequest\x1aO.io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsReceivablesResponse\x12\xc7\x01\n" +
-	" ListSellerLogisticsLedgerEntries\x12P.io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsLedgerEntriesRequest\x1aQ.io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsLedgerEntriesResponse\x12\xc7\x01\n" +
-	" ListLogisticsReceivablesForAdmin\x12P.io.github.will413028.hawkr.payment.grpc.ListLogisticsReceivablesForAdminRequest\x1aQ.io.github.will413028.hawkr.payment.grpc.ListLogisticsReceivablesForAdminResponse\x12\xc1\x01\n" +
-	"\x1eGetLogisticsReceivableForAdmin\x12N.io.github.will413028.hawkr.payment.grpc.GetLogisticsReceivableForAdminRequest\x1aO.io.github.will413028.hawkr.payment.grpc.GetLogisticsReceivableForAdminResponse\x12\xc7\x01\n" +
-	" ListLogisticsCollectionsForAdmin\x12P.io.github.will413028.hawkr.payment.grpc.ListLogisticsCollectionsForAdminRequest\x1aQ.io.github.will413028.hawkr.payment.grpc.ListLogisticsCollectionsForAdminResponse\x12\xc7\x01\n" +
-	" ListLogisticsAdjustmentsForAdmin\x12P.io.github.will413028.hawkr.payment.grpc.ListLogisticsAdjustmentsForAdminRequest\x1aQ.io.github.will413028.hawkr.payment.grpc.ListLogisticsAdjustmentsForAdminResponse\x12\xc1\x01\n" +
-	"\x1eListProviderStatementsForAdmin\x12N.io.github.will413028.hawkr.payment.grpc.ListProviderStatementsForAdminRequest\x1aO.io.github.will413028.hawkr.payment.grpc.ListProviderStatementsForAdminResponse\x12\xbb\x01\n" +
-	"\x1cGetProviderStatementForAdmin\x12L.io.github.will413028.hawkr.payment.grpc.GetProviderStatementForAdminRequest\x1aM.io.github.will413028.hawkr.payment.grpc.GetProviderStatementForAdminResponse\x12\xd6\x01\n" +
-	"%ListFulfillmentExceptionCasesForAdmin\x12U.io.github.will413028.hawkr.payment.grpc.ListFulfillmentExceptionCasesForAdminRequest\x1aV.io.github.will413028.hawkr.payment.grpc.ListFulfillmentExceptionCasesForAdminResponse\x12\xd0\x01\n" +
-	"#GetFulfillmentExceptionCaseForAdmin\x12S.io.github.will413028.hawkr.payment.grpc.GetFulfillmentExceptionCaseForAdminRequest\x1aT.io.github.will413028.hawkr.payment.grpc.GetFulfillmentExceptionCaseForAdminResponse2\xdd\x03\n" +
-	" FulfillmentResponsibilityService\x12\xdc\x01\n" +
-	"'ProposeResponsibilityResolutionForAdmin\x12W.io.github.will413028.hawkr.payment.grpc.ProposeResponsibilityResolutionForAdminRequest\x1aX.io.github.will413028.hawkr.payment.grpc.ProposeResponsibilityResolutionForAdminResponse\x12\xd9\x01\n" +
-	"&ReviewResponsibilityResolutionForAdmin\x12V.io.github.will413028.hawkr.payment.grpc.ReviewResponsibilityResolutionForAdminRequest\x1aW.io.github.will413028.hawkr.payment.grpc.ReviewResponsibilityResolutionForAdminResponseB]\n" +
+	"\x12ListGrantsForAdmin\x12B.io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminRequest\x1aC.io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponseB]\n" +
 	"'io.github.will413028.hawkr.payment.grpcP\x01Z0github.com/Will413028/hawkr/go-pkg/proto/paymentb\x06proto3"
 
 var (
@@ -11488,293 +4930,154 @@ func file_payment_payment_proto_rawDescGZIP() []byte {
 	return file_payment_payment_proto_rawDescData
 }
 
-var file_payment_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 132)
+var file_payment_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 var file_payment_payment_proto_goTypes = []any{
-	(*CreatePaymentRequest)(nil),                            // 0: io.github.will413028.hawkr.payment.grpc.CreatePaymentRequest
-	(*CreatePaymentResponse)(nil),                           // 1: io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse
-	(*PaymentResult)(nil),                                   // 2: io.github.will413028.hawkr.payment.grpc.PaymentResult
-	(*UppFormData)(nil),                                     // 3: io.github.will413028.hawkr.payment.grpc.UppFormData
-	(*GetPaymentRequest)(nil),                               // 4: io.github.will413028.hawkr.payment.grpc.GetPaymentRequest
-	(*GetPaymentResponse)(nil),                              // 5: io.github.will413028.hawkr.payment.grpc.GetPaymentResponse
-	(*PaymentDetail)(nil),                                   // 6: io.github.will413028.hawkr.payment.grpc.PaymentDetail
-	(*GetPaymentHistoryRequest)(nil),                        // 7: io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryRequest
-	(*GetPaymentHistoryResponse)(nil),                       // 8: io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryResponse
-	(*GetSellerPaymentHistoryRequest)(nil),                  // 9: io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryRequest
-	(*GetSellerPaymentHistoryResponse)(nil),                 // 10: io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryResponse
-	(*GetPublicPaymentStatusRequest)(nil),                   // 11: io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusRequest
-	(*GetPublicPaymentStatusResponse)(nil),                  // 12: io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusResponse
-	(*PublicPaymentStatus)(nil),                             // 13: io.github.will413028.hawkr.payment.grpc.PublicPaymentStatus
-	(*GetPaymentReturnPageRequest)(nil),                     // 14: io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageRequest
-	(*GetPaymentReturnPageResponse)(nil),                    // 15: io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageResponse
-	(*GetPaymentRedirectFormRequest)(nil),                   // 16: io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormRequest
-	(*GetPaymentRedirectFormResponse)(nil),                  // 17: io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormResponse
-	(*SyncPaymentStatusRequest)(nil),                        // 18: io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusRequest
-	(*SyncPaymentStatusResponse)(nil),                       // 19: io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusResponse
-	(*ClosePaymentRequest)(nil),                             // 20: io.github.will413028.hawkr.payment.grpc.ClosePaymentRequest
-	(*ClosePaymentResponse)(nil),                            // 21: io.github.will413028.hawkr.payment.grpc.ClosePaymentResponse
-	(*ClosePaymentByOrderNoRequest)(nil),                    // 22: io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoRequest
-	(*ClosePaymentByOrderNoResponse)(nil),                   // 23: io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoResponse
-	(*GetActivePaymentStatusByOrderNoRequest)(nil),          // 24: io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoRequest
-	(*GetActivePaymentStatusByOrderNoResponse)(nil),         // 25: io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoResponse
-	(*CreateRefundRequest)(nil),                             // 26: io.github.will413028.hawkr.payment.grpc.CreateRefundRequest
-	(*CreateRefundResponse)(nil),                            // 27: io.github.will413028.hawkr.payment.grpc.CreateRefundResponse
-	(*RefundDetail)(nil),                                    // 28: io.github.will413028.hawkr.payment.grpc.RefundDetail
-	(*ProviderStatusEntry)(nil),                             // 29: io.github.will413028.hawkr.payment.grpc.ProviderStatusEntry
-	(*BatchGetProviderStatusByOrderIdsRequest)(nil),         // 30: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsRequest
-	(*BatchGetProviderStatusByOrderIdsResponse)(nil),        // 31: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse
-	(*BatchGetRefundProviderStatusByCaseIdsRequest)(nil),    // 32: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByCaseIdsRequest
-	(*BatchGetRefundProviderStatusByOrderIdsRequest)(nil),   // 33: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByOrderIdsRequest
-	(*BatchGetRefundProviderStatusResponse)(nil),            // 34: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse
-	(*GetRefundRequest)(nil),                                // 35: io.github.will413028.hawkr.payment.grpc.GetRefundRequest
-	(*GetRefundResponse)(nil),                               // 36: io.github.will413028.hawkr.payment.grpc.GetRefundResponse
-	(*GetRefundsByTradeNoRequest)(nil),                      // 37: io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoRequest
-	(*GetRefundsByTradeNoResponse)(nil),                     // 38: io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoResponse
-	(*GrantPaymentRequest)(nil),                             // 39: io.github.will413028.hawkr.payment.grpc.GrantPaymentRequest
-	(*GrantPaymentResponse)(nil),                            // 40: io.github.will413028.hawkr.payment.grpc.GrantPaymentResponse
-	(*GrantPaymentResult)(nil),                              // 41: io.github.will413028.hawkr.payment.grpc.GrantPaymentResult
-	(*GetRefundPageUrlRequest)(nil),                         // 42: io.github.will413028.hawkr.payment.grpc.GetRefundPageUrlRequest
-	(*GetRefundPageUrlResponse)(nil),                        // 43: io.github.will413028.hawkr.payment.grpc.GetRefundPageUrlResponse
-	(*RefundPageData)(nil),                                  // 44: io.github.will413028.hawkr.payment.grpc.RefundPageData
-	(*HandlePaymentPageReturnRequest)(nil),                  // 45: io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnRequest
-	(*HandlePaymentPageReturnResponse)(nil),                 // 46: io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnResponse
-	(*DecryptPayUniResultRequest)(nil),                      // 47: io.github.will413028.hawkr.payment.grpc.DecryptPayUniResultRequest
-	(*DecryptPayUniResultResponse)(nil),                     // 48: io.github.will413028.hawkr.payment.grpc.DecryptPayUniResultResponse
-	(*DecryptedPayUniData)(nil),                             // 49: io.github.will413028.hawkr.payment.grpc.DecryptedPayUniData
-	(*AckAtmRefundAcceptedRequest)(nil),                     // 50: io.github.will413028.hawkr.payment.grpc.AckAtmRefundAcceptedRequest
-	(*AckAtmRefundAcceptedResponse)(nil),                    // 51: io.github.will413028.hawkr.payment.grpc.AckAtmRefundAcceptedResponse
-	(*ListPaymentTransactionsForAdminRequest)(nil),          // 52: io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminRequest
-	(*ListPaymentTransactionsForAdminResponse)(nil),         // 53: io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminResponse
-	(*ListPaymentTransactionsForAdminData)(nil),             // 54: io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminData
-	(*AdminPaymentTransactionSummary)(nil),                  // 55: io.github.will413028.hawkr.payment.grpc.AdminPaymentTransactionSummary
-	(*GetPaymentTransactionForAdminRequest)(nil),            // 56: io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminRequest
-	(*GetPaymentTransactionForAdminResponse)(nil),           // 57: io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminResponse
-	(*AdminPaymentTransactionDetail)(nil),                   // 58: io.github.will413028.hawkr.payment.grpc.AdminPaymentTransactionDetail
-	(*ListRefundsForAdminRequest)(nil),                      // 59: io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminRequest
-	(*ListRefundsForAdminResponse)(nil),                     // 60: io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminResponse
-	(*ListRefundsForAdminData)(nil),                         // 61: io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminData
-	(*AdminPaymentRefundSummary)(nil),                       // 62: io.github.will413028.hawkr.payment.grpc.AdminPaymentRefundSummary
-	(*GetRefundForAdminRequest)(nil),                        // 63: io.github.will413028.hawkr.payment.grpc.GetRefundForAdminRequest
-	(*GetRefundForAdminResponse)(nil),                       // 64: io.github.will413028.hawkr.payment.grpc.GetRefundForAdminResponse
-	(*ListGrantsForAdminRequest)(nil),                       // 65: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminRequest
-	(*ListGrantsForAdminResponse)(nil),                      // 66: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponse
-	(*ListGrantsForAdminData)(nil),                          // 67: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminData
-	(*AdminGrantSummary)(nil),                               // 68: io.github.will413028.hawkr.payment.grpc.AdminGrantSummary
-	(*ValidateApplePayMerchantRequest)(nil),                 // 69: io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantRequest
-	(*ValidateApplePayMerchantResponse)(nil),                // 70: io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantResponse
-	(*GetPaymentFactsInternalRequest)(nil),                  // 71: io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalRequest
-	(*GetPaymentFactsInternalResponse)(nil),                 // 72: io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalResponse
-	(*PaymentFactsData)(nil),                                // 73: io.github.will413028.hawkr.payment.grpc.PaymentFactsData
-	(*SubmitAgentFeeRequest)(nil),                           // 74: io.github.will413028.hawkr.payment.grpc.SubmitAgentFeeRequest
-	(*SubmitAgentFeeResponse)(nil),                          // 75: io.github.will413028.hawkr.payment.grpc.SubmitAgentFeeResponse
-	(*SubmitAgentFeeData)(nil),                              // 76: io.github.will413028.hawkr.payment.grpc.SubmitAgentFeeData
-	(*QueryAgentFeeRequest)(nil),                            // 77: io.github.will413028.hawkr.payment.grpc.QueryAgentFeeRequest
-	(*QueryAgentFeeResponse)(nil),                           // 78: io.github.will413028.hawkr.payment.grpc.QueryAgentFeeResponse
-	(*QueryAgentFeeData)(nil),                               // 79: io.github.will413028.hawkr.payment.grpc.QueryAgentFeeData
-	(*GetSellerLogisticsFinanceSummaryRequest)(nil),         // 80: io.github.will413028.hawkr.payment.grpc.GetSellerLogisticsFinanceSummaryRequest
-	(*GetSellerLogisticsFinanceSummaryResponse)(nil),        // 81: io.github.will413028.hawkr.payment.grpc.GetSellerLogisticsFinanceSummaryResponse
-	(*SellerLogisticsFinanceSummary)(nil),                   // 82: io.github.will413028.hawkr.payment.grpc.SellerLogisticsFinanceSummary
-	(*LogisticsCollectionStatusCount)(nil),                  // 83: io.github.will413028.hawkr.payment.grpc.LogisticsCollectionStatusCount
-	(*ListSellerLogisticsReceivablesRequest)(nil),           // 84: io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsReceivablesRequest
-	(*ListSellerLogisticsReceivablesResponse)(nil),          // 85: io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsReceivablesResponse
-	(*ListSellerLogisticsReceivablesData)(nil),              // 86: io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsReceivablesData
-	(*SellerLogisticsReceivableRecord)(nil),                 // 87: io.github.will413028.hawkr.payment.grpc.SellerLogisticsReceivableRecord
-	(*ListSellerLogisticsLedgerEntriesRequest)(nil),         // 88: io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsLedgerEntriesRequest
-	(*ListSellerLogisticsLedgerEntriesResponse)(nil),        // 89: io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsLedgerEntriesResponse
-	(*ListSellerLogisticsLedgerEntriesData)(nil),            // 90: io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsLedgerEntriesData
-	(*LogisticsLedgerTxnRecord)(nil),                        // 91: io.github.will413028.hawkr.payment.grpc.LogisticsLedgerTxnRecord
-	(*LogisticsLedgerEntryRecord)(nil),                      // 92: io.github.will413028.hawkr.payment.grpc.LogisticsLedgerEntryRecord
-	(*ListLogisticsReceivablesForAdminRequest)(nil),         // 93: io.github.will413028.hawkr.payment.grpc.ListLogisticsReceivablesForAdminRequest
-	(*ListLogisticsReceivablesForAdminResponse)(nil),        // 94: io.github.will413028.hawkr.payment.grpc.ListLogisticsReceivablesForAdminResponse
-	(*ListLogisticsReceivablesForAdminData)(nil),            // 95: io.github.will413028.hawkr.payment.grpc.ListLogisticsReceivablesForAdminData
-	(*AdminLogisticsReceivableSummary)(nil),                 // 96: io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableSummary
-	(*GetLogisticsReceivableForAdminRequest)(nil),           // 97: io.github.will413028.hawkr.payment.grpc.GetLogisticsReceivableForAdminRequest
-	(*GetLogisticsReceivableForAdminResponse)(nil),          // 98: io.github.will413028.hawkr.payment.grpc.GetLogisticsReceivableForAdminResponse
-	(*AdminLogisticsReceivableDetail)(nil),                  // 99: io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableDetail
-	(*AdminSellerLogisticsAccount)(nil),                     // 100: io.github.will413028.hawkr.payment.grpc.AdminSellerLogisticsAccount
-	(*ListLogisticsCollectionsForAdminRequest)(nil),         // 101: io.github.will413028.hawkr.payment.grpc.ListLogisticsCollectionsForAdminRequest
-	(*ListLogisticsCollectionsForAdminResponse)(nil),        // 102: io.github.will413028.hawkr.payment.grpc.ListLogisticsCollectionsForAdminResponse
-	(*ListLogisticsCollectionsForAdminData)(nil),            // 103: io.github.will413028.hawkr.payment.grpc.ListLogisticsCollectionsForAdminData
-	(*AdminLogisticsCollectionRecord)(nil),                  // 104: io.github.will413028.hawkr.payment.grpc.AdminLogisticsCollectionRecord
-	(*ListLogisticsAdjustmentsForAdminRequest)(nil),         // 105: io.github.will413028.hawkr.payment.grpc.ListLogisticsAdjustmentsForAdminRequest
-	(*ListLogisticsAdjustmentsForAdminResponse)(nil),        // 106: io.github.will413028.hawkr.payment.grpc.ListLogisticsAdjustmentsForAdminResponse
-	(*ListLogisticsAdjustmentsForAdminData)(nil),            // 107: io.github.will413028.hawkr.payment.grpc.ListLogisticsAdjustmentsForAdminData
-	(*AdminLogisticsAdjustmentRecord)(nil),                  // 108: io.github.will413028.hawkr.payment.grpc.AdminLogisticsAdjustmentRecord
-	(*ListProviderStatementsForAdminRequest)(nil),           // 109: io.github.will413028.hawkr.payment.grpc.ListProviderStatementsForAdminRequest
-	(*ListProviderStatementsForAdminResponse)(nil),          // 110: io.github.will413028.hawkr.payment.grpc.ListProviderStatementsForAdminResponse
-	(*ListProviderStatementsForAdminData)(nil),              // 111: io.github.will413028.hawkr.payment.grpc.ListProviderStatementsForAdminData
-	(*AdminProviderStatementSummary)(nil),                   // 112: io.github.will413028.hawkr.payment.grpc.AdminProviderStatementSummary
-	(*GetProviderStatementForAdminRequest)(nil),             // 113: io.github.will413028.hawkr.payment.grpc.GetProviderStatementForAdminRequest
-	(*GetProviderStatementForAdminResponse)(nil),            // 114: io.github.will413028.hawkr.payment.grpc.GetProviderStatementForAdminResponse
-	(*AdminProviderStatementDetail)(nil),                    // 115: io.github.will413028.hawkr.payment.grpc.AdminProviderStatementDetail
-	(*AdminProviderSettlementLineRecord)(nil),               // 116: io.github.will413028.hawkr.payment.grpc.AdminProviderSettlementLineRecord
-	(*ListFulfillmentExceptionCasesForAdminRequest)(nil),    // 117: io.github.will413028.hawkr.payment.grpc.ListFulfillmentExceptionCasesForAdminRequest
-	(*ListFulfillmentExceptionCasesForAdminResponse)(nil),   // 118: io.github.will413028.hawkr.payment.grpc.ListFulfillmentExceptionCasesForAdminResponse
-	(*ListFulfillmentExceptionCasesForAdminData)(nil),       // 119: io.github.will413028.hawkr.payment.grpc.ListFulfillmentExceptionCasesForAdminData
-	(*AdminFulfillmentExceptionCaseRecord)(nil),             // 120: io.github.will413028.hawkr.payment.grpc.AdminFulfillmentExceptionCaseRecord
-	(*AdminFulfillmentCaseResolutionRecord)(nil),            // 121: io.github.will413028.hawkr.payment.grpc.AdminFulfillmentCaseResolutionRecord
-	(*GetFulfillmentExceptionCaseForAdminRequest)(nil),      // 122: io.github.will413028.hawkr.payment.grpc.GetFulfillmentExceptionCaseForAdminRequest
-	(*GetFulfillmentExceptionCaseForAdminResponse)(nil),     // 123: io.github.will413028.hawkr.payment.grpc.GetFulfillmentExceptionCaseForAdminResponse
-	(*ProposeResponsibilityResolutionForAdminRequest)(nil),  // 124: io.github.will413028.hawkr.payment.grpc.ProposeResponsibilityResolutionForAdminRequest
-	(*ProposeResponsibilityResolutionForAdminResponse)(nil), // 125: io.github.will413028.hawkr.payment.grpc.ProposeResponsibilityResolutionForAdminResponse
-	(*ProposeResponsibilityResolutionForAdminData)(nil),     // 126: io.github.will413028.hawkr.payment.grpc.ProposeResponsibilityResolutionForAdminData
-	(*ReviewResponsibilityResolutionForAdminRequest)(nil),   // 127: io.github.will413028.hawkr.payment.grpc.ReviewResponsibilityResolutionForAdminRequest
-	(*ReviewResponsibilityResolutionForAdminResponse)(nil),  // 128: io.github.will413028.hawkr.payment.grpc.ReviewResponsibilityResolutionForAdminResponse
-	(*ReviewResponsibilityResolutionForAdminData)(nil),      // 129: io.github.will413028.hawkr.payment.grpc.ReviewResponsibilityResolutionForAdminData
-	nil, // 130: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry
-	nil, // 131: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry
+	(*CreatePaymentRequest)(nil),                          // 0: io.github.will413028.hawkr.payment.grpc.CreatePaymentRequest
+	(*CreatePaymentResponse)(nil),                         // 1: io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse
+	(*PaymentResult)(nil),                                 // 2: io.github.will413028.hawkr.payment.grpc.PaymentResult
+	(*UppFormData)(nil),                                   // 3: io.github.will413028.hawkr.payment.grpc.UppFormData
+	(*GetPaymentRequest)(nil),                             // 4: io.github.will413028.hawkr.payment.grpc.GetPaymentRequest
+	(*GetPaymentResponse)(nil),                            // 5: io.github.will413028.hawkr.payment.grpc.GetPaymentResponse
+	(*PaymentDetail)(nil),                                 // 6: io.github.will413028.hawkr.payment.grpc.PaymentDetail
+	(*GetPaymentHistoryRequest)(nil),                      // 7: io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryRequest
+	(*GetPaymentHistoryResponse)(nil),                     // 8: io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryResponse
+	(*GetSellerPaymentHistoryRequest)(nil),                // 9: io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryRequest
+	(*GetSellerPaymentHistoryResponse)(nil),               // 10: io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryResponse
+	(*GetPublicPaymentStatusRequest)(nil),                 // 11: io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusRequest
+	(*GetPublicPaymentStatusResponse)(nil),                // 12: io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusResponse
+	(*PublicPaymentStatus)(nil),                           // 13: io.github.will413028.hawkr.payment.grpc.PublicPaymentStatus
+	(*GetPaymentReturnPageRequest)(nil),                   // 14: io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageRequest
+	(*GetPaymentReturnPageResponse)(nil),                  // 15: io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageResponse
+	(*GetPaymentRedirectFormRequest)(nil),                 // 16: io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormRequest
+	(*GetPaymentRedirectFormResponse)(nil),                // 17: io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormResponse
+	(*SyncPaymentStatusRequest)(nil),                      // 18: io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusRequest
+	(*SyncPaymentStatusResponse)(nil),                     // 19: io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusResponse
+	(*ClosePaymentRequest)(nil),                           // 20: io.github.will413028.hawkr.payment.grpc.ClosePaymentRequest
+	(*ClosePaymentResponse)(nil),                          // 21: io.github.will413028.hawkr.payment.grpc.ClosePaymentResponse
+	(*ClosePaymentByOrderNoRequest)(nil),                  // 22: io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoRequest
+	(*ClosePaymentByOrderNoResponse)(nil),                 // 23: io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoResponse
+	(*GetActivePaymentStatusByOrderNoRequest)(nil),        // 24: io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoRequest
+	(*GetActivePaymentStatusByOrderNoResponse)(nil),       // 25: io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoResponse
+	(*CreateRefundRequest)(nil),                           // 26: io.github.will413028.hawkr.payment.grpc.CreateRefundRequest
+	(*CreateRefundResponse)(nil),                          // 27: io.github.will413028.hawkr.payment.grpc.CreateRefundResponse
+	(*RefundDetail)(nil),                                  // 28: io.github.will413028.hawkr.payment.grpc.RefundDetail
+	(*ProviderStatusEntry)(nil),                           // 29: io.github.will413028.hawkr.payment.grpc.ProviderStatusEntry
+	(*BatchGetProviderStatusByOrderIdsRequest)(nil),       // 30: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsRequest
+	(*BatchGetProviderStatusByOrderIdsResponse)(nil),      // 31: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse
+	(*BatchGetRefundProviderStatusByCaseIdsRequest)(nil),  // 32: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByCaseIdsRequest
+	(*BatchGetRefundProviderStatusByOrderIdsRequest)(nil), // 33: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByOrderIdsRequest
+	(*BatchGetRefundProviderStatusResponse)(nil),          // 34: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse
+	(*GetRefundRequest)(nil),                              // 35: io.github.will413028.hawkr.payment.grpc.GetRefundRequest
+	(*GetRefundResponse)(nil),                             // 36: io.github.will413028.hawkr.payment.grpc.GetRefundResponse
+	(*GetRefundsByTradeNoRequest)(nil),                    // 37: io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoRequest
+	(*GetRefundsByTradeNoResponse)(nil),                   // 38: io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoResponse
+	(*GrantPaymentRequest)(nil),                           // 39: io.github.will413028.hawkr.payment.grpc.GrantPaymentRequest
+	(*GrantPaymentResponse)(nil),                          // 40: io.github.will413028.hawkr.payment.grpc.GrantPaymentResponse
+	(*GrantPaymentResult)(nil),                            // 41: io.github.will413028.hawkr.payment.grpc.GrantPaymentResult
+	(*HandlePaymentPageReturnRequest)(nil),                // 42: io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnRequest
+	(*HandlePaymentPageReturnResponse)(nil),               // 43: io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnResponse
+	(*ListPaymentTransactionsForAdminRequest)(nil),        // 44: io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminRequest
+	(*ListPaymentTransactionsForAdminResponse)(nil),       // 45: io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminResponse
+	(*ListPaymentTransactionsForAdminData)(nil),           // 46: io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminData
+	(*AdminPaymentTransactionSummary)(nil),                // 47: io.github.will413028.hawkr.payment.grpc.AdminPaymentTransactionSummary
+	(*GetPaymentTransactionForAdminRequest)(nil),          // 48: io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminRequest
+	(*GetPaymentTransactionForAdminResponse)(nil),         // 49: io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminResponse
+	(*AdminPaymentTransactionDetail)(nil),                 // 50: io.github.will413028.hawkr.payment.grpc.AdminPaymentTransactionDetail
+	(*ListRefundsForAdminRequest)(nil),                    // 51: io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminRequest
+	(*ListRefundsForAdminResponse)(nil),                   // 52: io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminResponse
+	(*ListRefundsForAdminData)(nil),                       // 53: io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminData
+	(*AdminPaymentRefundSummary)(nil),                     // 54: io.github.will413028.hawkr.payment.grpc.AdminPaymentRefundSummary
+	(*GetRefundForAdminRequest)(nil),                      // 55: io.github.will413028.hawkr.payment.grpc.GetRefundForAdminRequest
+	(*GetRefundForAdminResponse)(nil),                     // 56: io.github.will413028.hawkr.payment.grpc.GetRefundForAdminResponse
+	(*ListGrantsForAdminRequest)(nil),                     // 57: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminRequest
+	(*ListGrantsForAdminResponse)(nil),                    // 58: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponse
+	(*ListGrantsForAdminData)(nil),                        // 59: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminData
+	(*AdminGrantSummary)(nil),                             // 60: io.github.will413028.hawkr.payment.grpc.AdminGrantSummary
+	(*ValidateApplePayMerchantRequest)(nil),               // 61: io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantRequest
+	(*ValidateApplePayMerchantResponse)(nil),              // 62: io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantResponse
+	nil,                                                   // 63: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry
+	nil,                                                   // 64: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry
 }
 var file_payment_payment_proto_depIdxs = []int32{
-	2,   // 0: io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentResult
-	3,   // 1: io.github.will413028.hawkr.payment.grpc.PaymentResult.upp_form_data:type_name -> io.github.will413028.hawkr.payment.grpc.UppFormData
-	6,   // 2: io.github.will413028.hawkr.payment.grpc.GetPaymentResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
-	6,   // 3: io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryResponse.records:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
-	6,   // 4: io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryResponse.records:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
-	13,  // 5: io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PublicPaymentStatus
-	6,   // 6: io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
-	6,   // 7: io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
-	28,  // 8: io.github.will413028.hawkr.payment.grpc.CreateRefundResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.RefundDetail
-	130, // 9: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.entries:type_name -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry
-	131, // 10: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.entries:type_name -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry
-	28,  // 11: io.github.will413028.hawkr.payment.grpc.GetRefundResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.RefundDetail
-	28,  // 12: io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoResponse.refunds:type_name -> io.github.will413028.hawkr.payment.grpc.RefundDetail
-	41,  // 13: io.github.will413028.hawkr.payment.grpc.GrantPaymentResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.GrantPaymentResult
-	44,  // 14: io.github.will413028.hawkr.payment.grpc.GetRefundPageUrlResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.RefundPageData
-	49,  // 15: io.github.will413028.hawkr.payment.grpc.DecryptPayUniResultResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.DecryptedPayUniData
-	54,  // 16: io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminData
-	55,  // 17: io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminPaymentTransactionSummary
-	58,  // 18: io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.AdminPaymentTransactionDetail
-	61,  // 19: io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminData
-	62,  // 20: io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminPaymentRefundSummary
-	62,  // 21: io.github.will413028.hawkr.payment.grpc.GetRefundForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.AdminPaymentRefundSummary
-	67,  // 22: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminData
-	68,  // 23: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminGrantSummary
-	73,  // 24: io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentFactsData
-	76,  // 25: io.github.will413028.hawkr.payment.grpc.SubmitAgentFeeResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.SubmitAgentFeeData
-	79,  // 26: io.github.will413028.hawkr.payment.grpc.QueryAgentFeeResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.QueryAgentFeeData
-	82,  // 27: io.github.will413028.hawkr.payment.grpc.GetSellerLogisticsFinanceSummaryResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.SellerLogisticsFinanceSummary
-	83,  // 28: io.github.will413028.hawkr.payment.grpc.SellerLogisticsFinanceSummary.collection_status_counts:type_name -> io.github.will413028.hawkr.payment.grpc.LogisticsCollectionStatusCount
-	86,  // 29: io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsReceivablesResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsReceivablesData
-	87,  // 30: io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsReceivablesData.records:type_name -> io.github.will413028.hawkr.payment.grpc.SellerLogisticsReceivableRecord
-	90,  // 31: io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsLedgerEntriesResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsLedgerEntriesData
-	91,  // 32: io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsLedgerEntriesData.records:type_name -> io.github.will413028.hawkr.payment.grpc.LogisticsLedgerTxnRecord
-	92,  // 33: io.github.will413028.hawkr.payment.grpc.LogisticsLedgerTxnRecord.entries:type_name -> io.github.will413028.hawkr.payment.grpc.LogisticsLedgerEntryRecord
-	95,  // 34: io.github.will413028.hawkr.payment.grpc.ListLogisticsReceivablesForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListLogisticsReceivablesForAdminData
-	96,  // 35: io.github.will413028.hawkr.payment.grpc.ListLogisticsReceivablesForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableSummary
-	99,  // 36: io.github.will413028.hawkr.payment.grpc.GetLogisticsReceivableForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableDetail
-	96,  // 37: io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableDetail.receivable:type_name -> io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableSummary
-	104, // 38: io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableDetail.collections:type_name -> io.github.will413028.hawkr.payment.grpc.AdminLogisticsCollectionRecord
-	108, // 39: io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableDetail.adjustments:type_name -> io.github.will413028.hawkr.payment.grpc.AdminLogisticsAdjustmentRecord
-	100, // 40: io.github.will413028.hawkr.payment.grpc.AdminLogisticsReceivableDetail.seller_account:type_name -> io.github.will413028.hawkr.payment.grpc.AdminSellerLogisticsAccount
-	103, // 41: io.github.will413028.hawkr.payment.grpc.ListLogisticsCollectionsForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListLogisticsCollectionsForAdminData
-	104, // 42: io.github.will413028.hawkr.payment.grpc.ListLogisticsCollectionsForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminLogisticsCollectionRecord
-	107, // 43: io.github.will413028.hawkr.payment.grpc.ListLogisticsAdjustmentsForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListLogisticsAdjustmentsForAdminData
-	108, // 44: io.github.will413028.hawkr.payment.grpc.ListLogisticsAdjustmentsForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminLogisticsAdjustmentRecord
-	111, // 45: io.github.will413028.hawkr.payment.grpc.ListProviderStatementsForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListProviderStatementsForAdminData
-	112, // 46: io.github.will413028.hawkr.payment.grpc.ListProviderStatementsForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminProviderStatementSummary
-	115, // 47: io.github.will413028.hawkr.payment.grpc.GetProviderStatementForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.AdminProviderStatementDetail
-	112, // 48: io.github.will413028.hawkr.payment.grpc.AdminProviderStatementDetail.statement:type_name -> io.github.will413028.hawkr.payment.grpc.AdminProviderStatementSummary
-	116, // 49: io.github.will413028.hawkr.payment.grpc.AdminProviderStatementDetail.lines:type_name -> io.github.will413028.hawkr.payment.grpc.AdminProviderSettlementLineRecord
-	119, // 50: io.github.will413028.hawkr.payment.grpc.ListFulfillmentExceptionCasesForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListFulfillmentExceptionCasesForAdminData
-	120, // 51: io.github.will413028.hawkr.payment.grpc.ListFulfillmentExceptionCasesForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminFulfillmentExceptionCaseRecord
-	121, // 52: io.github.will413028.hawkr.payment.grpc.AdminFulfillmentExceptionCaseRecord.resolutions:type_name -> io.github.will413028.hawkr.payment.grpc.AdminFulfillmentCaseResolutionRecord
-	120, // 53: io.github.will413028.hawkr.payment.grpc.GetFulfillmentExceptionCaseForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.AdminFulfillmentExceptionCaseRecord
-	126, // 54: io.github.will413028.hawkr.payment.grpc.ProposeResponsibilityResolutionForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ProposeResponsibilityResolutionForAdminData
-	129, // 55: io.github.will413028.hawkr.payment.grpc.ReviewResponsibilityResolutionForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ReviewResponsibilityResolutionForAdminData
-	29,  // 56: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry.value:type_name -> io.github.will413028.hawkr.payment.grpc.ProviderStatusEntry
-	29,  // 57: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry.value:type_name -> io.github.will413028.hawkr.payment.grpc.ProviderStatusEntry
-	0,   // 58: io.github.will413028.hawkr.payment.grpc.PaymentService.CreatePayment:input_type -> io.github.will413028.hawkr.payment.grpc.CreatePaymentRequest
-	4,   // 59: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPayment:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRequest
-	7,   // 60: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentHistory:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryRequest
-	9,   // 61: io.github.will413028.hawkr.payment.grpc.PaymentService.GetSellerPaymentHistory:input_type -> io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryRequest
-	11,  // 62: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPublicPaymentStatus:input_type -> io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusRequest
-	18,  // 63: io.github.will413028.hawkr.payment.grpc.PaymentService.SyncPaymentStatus:input_type -> io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusRequest
-	20,  // 64: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePayment:input_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentRequest
-	22,  // 65: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePaymentByOrderNo:input_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoRequest
-	24,  // 66: io.github.will413028.hawkr.payment.grpc.PaymentService.GetActivePaymentStatusByOrderNo:input_type -> io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoRequest
-	26,  // 67: io.github.will413028.hawkr.payment.grpc.PaymentService.CreateRefund:input_type -> io.github.will413028.hawkr.payment.grpc.CreateRefundRequest
-	35,  // 68: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefund:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundRequest
-	37,  // 69: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundsByTradeNo:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoRequest
-	14,  // 70: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentReturnPage:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageRequest
-	16,  // 71: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentRedirectForm:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormRequest
-	39,  // 72: io.github.will413028.hawkr.payment.grpc.PaymentService.GrantPayment:input_type -> io.github.will413028.hawkr.payment.grpc.GrantPaymentRequest
-	42,  // 73: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundPageUrl:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundPageUrlRequest
-	30,  // 74: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetProviderStatusByOrderIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsRequest
-	32,  // 75: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByCaseIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByCaseIdsRequest
-	33,  // 76: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByOrderIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByOrderIdsRequest
-	45,  // 77: io.github.will413028.hawkr.payment.grpc.PaymentService.HandlePaymentPageReturn:input_type -> io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnRequest
-	74,  // 78: io.github.will413028.hawkr.payment.grpc.PaymentService.SubmitAgentFee:input_type -> io.github.will413028.hawkr.payment.grpc.SubmitAgentFeeRequest
-	77,  // 79: io.github.will413028.hawkr.payment.grpc.PaymentService.QueryAgentFee:input_type -> io.github.will413028.hawkr.payment.grpc.QueryAgentFeeRequest
-	47,  // 80: io.github.will413028.hawkr.payment.grpc.PaymentService.DecryptPayUniResult:input_type -> io.github.will413028.hawkr.payment.grpc.DecryptPayUniResultRequest
-	69,  // 81: io.github.will413028.hawkr.payment.grpc.PaymentService.ValidateApplePayMerchant:input_type -> io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantRequest
-	50,  // 82: io.github.will413028.hawkr.payment.grpc.PaymentService.AckAtmRefundAccepted:input_type -> io.github.will413028.hawkr.payment.grpc.AckAtmRefundAcceptedRequest
-	52,  // 83: io.github.will413028.hawkr.payment.grpc.PaymentService.ListPaymentTransactionsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminRequest
-	56,  // 84: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentTransactionForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminRequest
-	59,  // 85: io.github.will413028.hawkr.payment.grpc.PaymentService.ListRefundsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminRequest
-	63,  // 86: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundForAdminRequest
-	65,  // 87: io.github.will413028.hawkr.payment.grpc.PaymentService.ListGrantsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminRequest
-	71,  // 88: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentFactsInternal:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalRequest
-	80,  // 89: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.GetSellerLogisticsFinanceSummary:input_type -> io.github.will413028.hawkr.payment.grpc.GetSellerLogisticsFinanceSummaryRequest
-	84,  // 90: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListSellerLogisticsReceivables:input_type -> io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsReceivablesRequest
-	88,  // 91: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListSellerLogisticsLedgerEntries:input_type -> io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsLedgerEntriesRequest
-	93,  // 92: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListLogisticsReceivablesForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListLogisticsReceivablesForAdminRequest
-	97,  // 93: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.GetLogisticsReceivableForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.GetLogisticsReceivableForAdminRequest
-	101, // 94: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListLogisticsCollectionsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListLogisticsCollectionsForAdminRequest
-	105, // 95: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListLogisticsAdjustmentsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListLogisticsAdjustmentsForAdminRequest
-	109, // 96: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListProviderStatementsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListProviderStatementsForAdminRequest
-	113, // 97: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.GetProviderStatementForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.GetProviderStatementForAdminRequest
-	117, // 98: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListFulfillmentExceptionCasesForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListFulfillmentExceptionCasesForAdminRequest
-	122, // 99: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.GetFulfillmentExceptionCaseForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.GetFulfillmentExceptionCaseForAdminRequest
-	124, // 100: io.github.will413028.hawkr.payment.grpc.FulfillmentResponsibilityService.ProposeResponsibilityResolutionForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ProposeResponsibilityResolutionForAdminRequest
-	127, // 101: io.github.will413028.hawkr.payment.grpc.FulfillmentResponsibilityService.ReviewResponsibilityResolutionForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ReviewResponsibilityResolutionForAdminRequest
-	1,   // 102: io.github.will413028.hawkr.payment.grpc.PaymentService.CreatePayment:output_type -> io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse
-	5,   // 103: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPayment:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentResponse
-	8,   // 104: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentHistory:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryResponse
-	10,  // 105: io.github.will413028.hawkr.payment.grpc.PaymentService.GetSellerPaymentHistory:output_type -> io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryResponse
-	12,  // 106: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPublicPaymentStatus:output_type -> io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusResponse
-	19,  // 107: io.github.will413028.hawkr.payment.grpc.PaymentService.SyncPaymentStatus:output_type -> io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusResponse
-	21,  // 108: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePayment:output_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentResponse
-	23,  // 109: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePaymentByOrderNo:output_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoResponse
-	25,  // 110: io.github.will413028.hawkr.payment.grpc.PaymentService.GetActivePaymentStatusByOrderNo:output_type -> io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoResponse
-	27,  // 111: io.github.will413028.hawkr.payment.grpc.PaymentService.CreateRefund:output_type -> io.github.will413028.hawkr.payment.grpc.CreateRefundResponse
-	36,  // 112: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefund:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundResponse
-	38,  // 113: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundsByTradeNo:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoResponse
-	15,  // 114: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentReturnPage:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageResponse
-	17,  // 115: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentRedirectForm:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormResponse
-	40,  // 116: io.github.will413028.hawkr.payment.grpc.PaymentService.GrantPayment:output_type -> io.github.will413028.hawkr.payment.grpc.GrantPaymentResponse
-	43,  // 117: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundPageUrl:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundPageUrlResponse
-	31,  // 118: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetProviderStatusByOrderIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse
-	34,  // 119: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByCaseIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse
-	34,  // 120: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByOrderIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse
-	46,  // 121: io.github.will413028.hawkr.payment.grpc.PaymentService.HandlePaymentPageReturn:output_type -> io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnResponse
-	75,  // 122: io.github.will413028.hawkr.payment.grpc.PaymentService.SubmitAgentFee:output_type -> io.github.will413028.hawkr.payment.grpc.SubmitAgentFeeResponse
-	78,  // 123: io.github.will413028.hawkr.payment.grpc.PaymentService.QueryAgentFee:output_type -> io.github.will413028.hawkr.payment.grpc.QueryAgentFeeResponse
-	48,  // 124: io.github.will413028.hawkr.payment.grpc.PaymentService.DecryptPayUniResult:output_type -> io.github.will413028.hawkr.payment.grpc.DecryptPayUniResultResponse
-	70,  // 125: io.github.will413028.hawkr.payment.grpc.PaymentService.ValidateApplePayMerchant:output_type -> io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantResponse
-	51,  // 126: io.github.will413028.hawkr.payment.grpc.PaymentService.AckAtmRefundAccepted:output_type -> io.github.will413028.hawkr.payment.grpc.AckAtmRefundAcceptedResponse
-	53,  // 127: io.github.will413028.hawkr.payment.grpc.PaymentService.ListPaymentTransactionsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminResponse
-	57,  // 128: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentTransactionForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminResponse
-	60,  // 129: io.github.will413028.hawkr.payment.grpc.PaymentService.ListRefundsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminResponse
-	64,  // 130: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundForAdminResponse
-	66,  // 131: io.github.will413028.hawkr.payment.grpc.PaymentService.ListGrantsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponse
-	72,  // 132: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentFactsInternal:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalResponse
-	81,  // 133: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.GetSellerLogisticsFinanceSummary:output_type -> io.github.will413028.hawkr.payment.grpc.GetSellerLogisticsFinanceSummaryResponse
-	85,  // 134: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListSellerLogisticsReceivables:output_type -> io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsReceivablesResponse
-	89,  // 135: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListSellerLogisticsLedgerEntries:output_type -> io.github.will413028.hawkr.payment.grpc.ListSellerLogisticsLedgerEntriesResponse
-	94,  // 136: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListLogisticsReceivablesForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListLogisticsReceivablesForAdminResponse
-	98,  // 137: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.GetLogisticsReceivableForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.GetLogisticsReceivableForAdminResponse
-	102, // 138: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListLogisticsCollectionsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListLogisticsCollectionsForAdminResponse
-	106, // 139: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListLogisticsAdjustmentsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListLogisticsAdjustmentsForAdminResponse
-	110, // 140: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListProviderStatementsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListProviderStatementsForAdminResponse
-	114, // 141: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.GetProviderStatementForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.GetProviderStatementForAdminResponse
-	118, // 142: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.ListFulfillmentExceptionCasesForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListFulfillmentExceptionCasesForAdminResponse
-	123, // 143: io.github.will413028.hawkr.payment.grpc.LogisticsFinanceService.GetFulfillmentExceptionCaseForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.GetFulfillmentExceptionCaseForAdminResponse
-	125, // 144: io.github.will413028.hawkr.payment.grpc.FulfillmentResponsibilityService.ProposeResponsibilityResolutionForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ProposeResponsibilityResolutionForAdminResponse
-	128, // 145: io.github.will413028.hawkr.payment.grpc.FulfillmentResponsibilityService.ReviewResponsibilityResolutionForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ReviewResponsibilityResolutionForAdminResponse
-	102, // [102:146] is the sub-list for method output_type
-	58,  // [58:102] is the sub-list for method input_type
-	58,  // [58:58] is the sub-list for extension type_name
-	58,  // [58:58] is the sub-list for extension extendee
-	0,   // [0:58] is the sub-list for field type_name
+	2,  // 0: io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentResult
+	3,  // 1: io.github.will413028.hawkr.payment.grpc.PaymentResult.upp_form_data:type_name -> io.github.will413028.hawkr.payment.grpc.UppFormData
+	6,  // 2: io.github.will413028.hawkr.payment.grpc.GetPaymentResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
+	6,  // 3: io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryResponse.records:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
+	6,  // 4: io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryResponse.records:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
+	13, // 5: io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PublicPaymentStatus
+	6,  // 6: io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
+	6,  // 7: io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
+	28, // 8: io.github.will413028.hawkr.payment.grpc.CreateRefundResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.RefundDetail
+	63, // 9: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.entries:type_name -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry
+	64, // 10: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.entries:type_name -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry
+	28, // 11: io.github.will413028.hawkr.payment.grpc.GetRefundResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.RefundDetail
+	28, // 12: io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoResponse.refunds:type_name -> io.github.will413028.hawkr.payment.grpc.RefundDetail
+	41, // 13: io.github.will413028.hawkr.payment.grpc.GrantPaymentResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.GrantPaymentResult
+	46, // 14: io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminData
+	47, // 15: io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminPaymentTransactionSummary
+	50, // 16: io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.AdminPaymentTransactionDetail
+	53, // 17: io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminData
+	54, // 18: io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminPaymentRefundSummary
+	54, // 19: io.github.will413028.hawkr.payment.grpc.GetRefundForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.AdminPaymentRefundSummary
+	59, // 20: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminData
+	60, // 21: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminGrantSummary
+	29, // 22: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry.value:type_name -> io.github.will413028.hawkr.payment.grpc.ProviderStatusEntry
+	29, // 23: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry.value:type_name -> io.github.will413028.hawkr.payment.grpc.ProviderStatusEntry
+	0,  // 24: io.github.will413028.hawkr.payment.grpc.PaymentService.CreatePayment:input_type -> io.github.will413028.hawkr.payment.grpc.CreatePaymentRequest
+	4,  // 25: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPayment:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRequest
+	7,  // 26: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentHistory:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryRequest
+	9,  // 27: io.github.will413028.hawkr.payment.grpc.PaymentService.GetSellerPaymentHistory:input_type -> io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryRequest
+	11, // 28: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPublicPaymentStatus:input_type -> io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusRequest
+	18, // 29: io.github.will413028.hawkr.payment.grpc.PaymentService.SyncPaymentStatus:input_type -> io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusRequest
+	20, // 30: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePayment:input_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentRequest
+	22, // 31: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePaymentByOrderNo:input_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoRequest
+	24, // 32: io.github.will413028.hawkr.payment.grpc.PaymentService.GetActivePaymentStatusByOrderNo:input_type -> io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoRequest
+	26, // 33: io.github.will413028.hawkr.payment.grpc.PaymentService.CreateRefund:input_type -> io.github.will413028.hawkr.payment.grpc.CreateRefundRequest
+	35, // 34: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefund:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundRequest
+	37, // 35: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundsByTradeNo:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoRequest
+	14, // 36: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentReturnPage:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageRequest
+	16, // 37: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentRedirectForm:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormRequest
+	39, // 38: io.github.will413028.hawkr.payment.grpc.PaymentService.GrantPayment:input_type -> io.github.will413028.hawkr.payment.grpc.GrantPaymentRequest
+	30, // 39: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetProviderStatusByOrderIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsRequest
+	32, // 40: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByCaseIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByCaseIdsRequest
+	33, // 41: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByOrderIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByOrderIdsRequest
+	42, // 42: io.github.will413028.hawkr.payment.grpc.PaymentService.HandlePaymentPageReturn:input_type -> io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnRequest
+	61, // 43: io.github.will413028.hawkr.payment.grpc.PaymentService.ValidateApplePayMerchant:input_type -> io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantRequest
+	44, // 44: io.github.will413028.hawkr.payment.grpc.PaymentService.ListPaymentTransactionsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminRequest
+	48, // 45: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentTransactionForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminRequest
+	51, // 46: io.github.will413028.hawkr.payment.grpc.PaymentService.ListRefundsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminRequest
+	55, // 47: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundForAdminRequest
+	57, // 48: io.github.will413028.hawkr.payment.grpc.PaymentService.ListGrantsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminRequest
+	1,  // 49: io.github.will413028.hawkr.payment.grpc.PaymentService.CreatePayment:output_type -> io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse
+	5,  // 50: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPayment:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentResponse
+	8,  // 51: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentHistory:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryResponse
+	10, // 52: io.github.will413028.hawkr.payment.grpc.PaymentService.GetSellerPaymentHistory:output_type -> io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryResponse
+	12, // 53: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPublicPaymentStatus:output_type -> io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusResponse
+	19, // 54: io.github.will413028.hawkr.payment.grpc.PaymentService.SyncPaymentStatus:output_type -> io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusResponse
+	21, // 55: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePayment:output_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentResponse
+	23, // 56: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePaymentByOrderNo:output_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoResponse
+	25, // 57: io.github.will413028.hawkr.payment.grpc.PaymentService.GetActivePaymentStatusByOrderNo:output_type -> io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoResponse
+	27, // 58: io.github.will413028.hawkr.payment.grpc.PaymentService.CreateRefund:output_type -> io.github.will413028.hawkr.payment.grpc.CreateRefundResponse
+	36, // 59: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefund:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundResponse
+	38, // 60: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundsByTradeNo:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoResponse
+	15, // 61: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentReturnPage:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageResponse
+	17, // 62: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentRedirectForm:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormResponse
+	40, // 63: io.github.will413028.hawkr.payment.grpc.PaymentService.GrantPayment:output_type -> io.github.will413028.hawkr.payment.grpc.GrantPaymentResponse
+	31, // 64: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetProviderStatusByOrderIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse
+	34, // 65: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByCaseIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse
+	34, // 66: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByOrderIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse
+	43, // 67: io.github.will413028.hawkr.payment.grpc.PaymentService.HandlePaymentPageReturn:output_type -> io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnResponse
+	62, // 68: io.github.will413028.hawkr.payment.grpc.PaymentService.ValidateApplePayMerchant:output_type -> io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantResponse
+	45, // 69: io.github.will413028.hawkr.payment.grpc.PaymentService.ListPaymentTransactionsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminResponse
+	49, // 70: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentTransactionForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminResponse
+	52, // 71: io.github.will413028.hawkr.payment.grpc.PaymentService.ListRefundsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminResponse
+	56, // 72: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundForAdminResponse
+	58, // 73: io.github.will413028.hawkr.payment.grpc.PaymentService.ListGrantsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponse
+	49, // [49:74] is the sub-list for method output_type
+	24, // [24:49] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_payment_payment_proto_init() }
@@ -11782,22 +5085,15 @@ func file_payment_payment_proto_init() {
 	if File_payment_payment_proto != nil {
 		return
 	}
-	file_payment_payment_proto_msgTypes[73].OneofWrappers = []any{}
-	file_payment_payment_proto_msgTypes[74].OneofWrappers = []any{}
-	file_payment_payment_proto_msgTypes[79].OneofWrappers = []any{}
-	file_payment_payment_proto_msgTypes[82].OneofWrappers = []any{}
-	file_payment_payment_proto_msgTypes[87].OneofWrappers = []any{}
-	file_payment_payment_proto_msgTypes[96].OneofWrappers = []any{}
-	file_payment_payment_proto_msgTypes[104].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_payment_payment_proto_rawDesc), len(file_payment_payment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   132,
+			NumMessages:   65,
 			NumExtensions: 0,
-			NumServices:   3,
+			NumServices:   1,
 		},
 		GoTypes:           file_payment_payment_proto_goTypes,
 		DependencyIndexes: file_payment_payment_proto_depIdxs,

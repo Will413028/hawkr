@@ -3,18 +3,10 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 運送方式
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/開發規範/Java 微服務開發規範.md §6）。
- */
 public enum ShippingMethod implements CodeMeta {
 
     TAQBIN("TAQBIN", "3001", "黑貓宅急便", "宅配到府"),
     SEVEN_ELEVEN_STORE_PICKUP("SEVEN_ELEVEN_STORE_PICKUP", "3002", "7-11店到店", "超商門市取貨"),
-    UBER_INSTANT("UBER_INSTANT", "3003", "Uber 即時配送", "即時外送到府"),
     MERCHANT_DELIVERY("MERCHANT_DELIVERY", "3005", "商家自行配送", "RFQ 訂單的站外業者自行出貨，平台不安排物流，無外部 provider API");
 
     private final String code;

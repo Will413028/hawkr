@@ -2,6 +2,7 @@
 
 import {
 	type CaseInquiry,
+	type CaseInquiryReply,
 	CaseInquiryState,
 	CaseInquiryWithdrawCause,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/case_inquiry_pb";
@@ -22,16 +23,17 @@ import {
 import { actorTimeText, timeText } from "../../report-view";
 import type { CaseInquiriesRead } from "../../use-case-inquiries";
 
-/** I2：區塊頂端的固定說明（3cd D′7 的句子照 rb R4）。 */
 export const INQUIRY_SECTION_NOTE =
-	"這裡只記下詢問；賣家端的畫面上線前，系統不會通知賣家，請另外聯絡賣家。詢問只寫你轉述的內容，不要附上通報原文或通報人的資料。";
+	"詢問只寫你轉述的內容，不要附上通報原文或通報人的資料。";
 
-/** 詢問的卡片標頭：「{種類}・{狀態}」（I5）。 */
 export function inquiryHeadingText(inquiry: CaseInquiry): string {
 	return `${inquiryKindText(inquiry.kind)}・${inquiryStateText(inquiry.state)}`;
 }
 
-/** 撤回的一句（I12）：「已於 {時間} 撤回（{原因}）」。 */
+export function inquiryReplierText(reply: CaseInquiryReply): string {
+	return `帳號 ${reply.repliedByAccountId}`;
+}
+
 export function inquiryWithdrawnText(inquiry: CaseInquiry): string {
 	return `已於 ${timeText(inquiry.withdrawTime)} 撤回（${inquiryWithdrawCauseText(inquiry.withdrawCause)}）`;
 }
@@ -102,9 +104,13 @@ function InquiryCard({
 					<>
 						<Field label="管道">{inquiryChannelText(reply.channel)}</Field>
 						<Field label="收到的時間">{timeText(reply.receiveTime)}</Field>
-						<Field label="記下">
-							{actorTimeText(reply.recordedByAdminId, reply.recordTime)}
-						</Field>
+						{reply.repliedByAccountId ? (
+							<Field label="回覆的帳號">{inquiryReplierText(reply)}</Field>
+						) : (
+							<Field label="記下">
+								{actorTimeText(reply.recordedByAdminId, reply.recordTime)}
+							</Field>
+						)}
 						<Field label="回覆" fullWidth>
 							<span style={{ whiteSpace: "pre-wrap" }}>{reply.body}</span>
 						</Field>
@@ -150,10 +156,6 @@ function InquiryCard({
 	);
 }
 
-/**
- * 案件詳情的「詢問賣家」區塊（I1–I16）：舊到新，每筆一張卡。按鈕只看伺服器的 can_*；讀取失敗只影響這個區塊。
- * 附件是機敏檔，連結在新分頁開啟（每次讀取伺服器都記錄）。
- */
 export function CaseInquiriesSection({
 	read,
 	onReply,

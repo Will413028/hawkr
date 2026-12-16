@@ -1,7 +1,7 @@
 # MQ Topology（Terraform）
 
 RabbitMQ topology（exchange/queue/binding）唯一入口。
-完整說明：`docs/基礎建設/MQ Topology 管理（Terraform）.md`。
+完整說明：`backend/docs/infrastructure/mq-topology-management-terraform.md`。
 ADR：wiki backend-payuni decisions/2026-07-24-mq-topology-terraform-centralization。
 
 ## 範圍
@@ -67,13 +67,13 @@ publisher **不知道有誰在聽**，也不指定 queue——它只說「我發
 
 #### 一則訊息可以進很多條 queue
 
-真實例子——`hawkr.account` 上發一則 `account.deleted`：
+真實例子——`hawkr.order` 上發一則 `order.paid`：
 
 ```
-publish("hawkr.account", "account.deleted", {...})
+publish("hawkr.order", "order.paid", {...})
         │
-        ├──→ im.account.deleted             （im-service：聊天記錄 PII 抹除）
-        └──→ notification.account.deleted   （notification：清通知匣 PII）
+        ├──→ crm.order.paid           （crm：累計買家消費）
+        └──→ shipping.order.paid      （shipping：建立物流單）
 ```
 
 **2 條 queue 各收到一份自己的複本**，各自獨立 ack、獨立重試、互不影響。這就是「同一個 exchange
@@ -125,23 +125,23 @@ binding 沒有自己的區塊，它寫在 queue 的 `bindings:` 底下（因為 
 ```
 你在 topology.yaml 寫的             展開規則              broker 上實際存在的
 ─────────────────────              ────────              ──────────────────
-36 exchanges                          →                    122 exchanges
-114 queues                            →                    187 queues + 6 json-args
-119 bindings                           →                    241 bindings
+32 exchanges                          →                    94 exchanges
+80 queues                             →                    147 queues + 0 json-args
+95 bindings                           →                    193 bindings
 ─────────────────────                                     ──────────────────
-269 條宣告                                                  556 個資源
+207 條宣告                                                  434 個資源
 ```
 
-**多出來的 287 個就是展開產生的。** 你不會、也不該在 YAML 裡看到它們。
+**多出來的 227 個就是展開產生的。** 你不會、也不該在 YAML 裡看到它們。
 
 「policy」指的是 queue 條目上那幾個會觸發展開的欄位——`retry:`、`dlq:`、`args_json:`。
-目前的分佈是：43 條用 `retry:`、58 條用 `dlq:`、6 條 `args_json:`、13 條沒有 policy（純裸 queue）。
+目前的分佈是：31 條用 `retry:`、45 條用 `dlq:`、0 條 `args_json:`、4 條沒有 policy（純裸 queue）。
 
 **為什麼要這樣做**：`.retry` exchange、`.dlq` queue、dlx→dlq binding 與 dead-letter 參數這些東西是機械衍生的
-——每次都長一樣、每次都要寫對三四個名字。手寫 184 條不只是麻煩，是**漏一條不會有人發現**
+——每次都長一樣、每次都要寫對三四個名字。手寫 227 條不只是麻煩，是**漏一條不會有人發現**
 （plan 照樣乾淨、apply 照樣成功，只是死信沒地方去）。交給規則產生就不會漏。
 
-**代價是你不能手寫那些衍生資源**：自己加一條 `im.account.deleted.dlq` 到 YAML 裡，展開規則會再產生
+**代價是你不能手寫那些衍生資源**：自己加一條 `notification.account.deleted.dlq` 到 YAML 裡，展開規則會再產生
 一次，terraform 就會看到重複的資源。所以規則是——**凡是 `.retry` / `.dlq` 結尾的東西，一律不要自己寫**。
 （唯一的例外是**共用** DLQ，例如 `aftersales.events.dlq`——它不由任何 policy 產生，必須自己列一條裸
 queue，見下方形狀 ①。）
@@ -150,7 +150,7 @@ queue，見下方形狀 ①。）
 `topology/main.tf` 的 `locals`（Terraform 真正拿去佈建的那份）。這是刻意的重複——讓 Terraform 去吃
 Python 的產物會多一個「忘記重跑 generator」的失效面。兩份的一致性由容器 e2e（plan 必須 no-op）與
 `test_expand.py` 的資源數 pin 守著。**兩邊不一致時以
-`docs/基礎建設/MQ Topology 管理（Terraform）.md` 的「展開規則」段為準**，那是權威出處。
+`backend/docs/infrastructure/mq-topology-management-terraform.md` 的「展開規則」段為準**，那是權威出處。
 
 ### `exchanges:` 條目
 
@@ -159,8 +159,7 @@ Python 的產物會多一個「忘記重跑 generator」的失效面。兩份的
   type: topic
 ```
 
-`type` 決定路由方式（比對規則見上方「topic exchange 的萬用字元」），這裡幾乎都是 `topic`。
-唯一的例外是 `payment.webhook.dlx`，它是 `direct`。
+`type` 決定路由方式（比對規則見上方「topic exchange 的萬用字元」），這裡全部都是 `topic`。
 
 **命名慣例**：`.dlx` 結尾 = 死信交換機、`.retry` 結尾 = Go 重試框架展開出來的 fanout exchange。
 兩者都不要手寫，由 policy 展開產生。
@@ -183,7 +182,7 @@ Python 的產物會多一個「忘記重跑 generator」的失效面。兩份的
 **② `retry:` —— Go 服務的重試框架**（`pkg/mq` 用）：
 
 ```yaml
-- name: im.account.deleted
+- name: notification.account.deleted
   retry:
     max_attempts: 3
   bindings:
@@ -191,9 +190,9 @@ Python 的產物會多一個「忘記重跑 generator」的失效面。兩份的
     key: account.deleted
 ```
 
-一條宣告展開成 **7 個資源**：queue 本身、`im.account.deleted.dlq`、兩個 **fanout**
-exchange（`im.account.deleted.retry` 讓重試不會扇出到共用同一 routing key 的其他 queue，
-`im.account.deleted.dlx` 讓死信不會流進別人的 DLQ）、以及 3 條 binding
+一條宣告展開成 **7 個資源**：queue 本身、`notification.account.deleted.dlq`、兩個 **fanout**
+exchange（`notification.account.deleted.retry` 讓重試不會扇出到共用同一 routing key 的其他 queue，
+`notification.account.deleted.dlx` 讓死信不會流進別人的 DLQ）、以及 3 條 binding
 （原本那條 + `.retry`→自己 + `.dlx`→`.dlq`）。**寫一條、動七個**——這就是本機先看 plan 的價值。
 
 ⚠️ **dead-letter 參數不要手寫**，`x-dead-letter-exchange`（＝`{queue}.dlx`）由展開注入，
@@ -233,11 +232,11 @@ passive declare 只驗存在、不驗 args）。
 **⑤ `args_json: true`** —— `arguments` 含非字串值時必須加：
 
 ```yaml
-- name: product.import.asset.download.retry
+- name: example.job.run.retry
   dlq:
-    via: hawkr.product.import
-    queue: product.import.asset.download
-    routing_key: asset.download
+    via: hawkr.example
+    queue: example.job.run
+    routing_key: run
   args_json: true                        # 因為下面有 int
   arguments:
     x-message-ttl: 120000                # 停留 120 秒後死信回主 queue = 延遲重試
@@ -252,8 +251,7 @@ provider 的 `arguments` 是 `map[string]string`，數字型參數只能走 `arg
 - routing key 是 `#` 或 `*` 時必須加引號（`key: "#"`）——不加引號 YAML 會把它解析成 `null`，
   `validate.py` 會擋下。
 - `via: ''`（空字串）是合法值，代表 RabbitMQ 的 **default（無名）exchange**——靠 routing key 直接
-  比對 queue 名稱路由，不需要具名 DLX 也不需要 binding。5 條 product-import queue 是這個形狀，
-  **不是漏填**。
+  比對 queue 名稱路由，不需要具名 DLX 也不需要 binding；這是合法形狀，**不是漏填**。
 
 ⚠️ **新增 consumer 的 PR 必須同時登記 topology.yaml**。passive declare 下 broker 沒有的
 queue 會 404、該筆 subscription 靜默失效（不進 DLQ，因為 queue 根本不存在）——issue #1795
@@ -296,7 +294,7 @@ python3 -m unittest discover -p 'test_*.py'
 `topology.yaml` 無關——**但有一個例外**：
 
 `test_expand.py` 的 `test_expanded_resource_counts_are_pinned` 拿**真實的** `topology.yaml` 跑展開，
-把結果釘死在 **122 exchanges / 187 queues / 6 json-args / 241 bindings / 556 total**。
+把結果釘死在 **21 exchanges / 25 queues / 0 json-args / 41 bindings / 87 total**。
 
 這是「**過度產生**」的唯一防線。少產資源你會發現（服務連不上），多產不會——展開規則寫錯多生出
 一批 queue，plan 會照建、apply 會成功、broker 上多一堆沒人用的東西，沒有任何人會察覺。所以那組

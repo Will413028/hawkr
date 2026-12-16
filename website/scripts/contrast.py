@@ -1,0 +1,806 @@
+#!/usr/bin/env python3
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+DEFAULT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def tracked_files(root: Path, directory: str, pattern: str = "*") -> list[Path]:
+    out = subprocess.run(
+        ["git", "ls-files", "-z", "--", directory],
+        cwd=root, check=True, capture_output=True,
+    ).stdout.decode("utf8")
+    paths = [root / p for p in out.split("\0") if p and fnmatch.fnmatch(Path(p).name, pattern)]
+    return sorted(p for p in paths if p.is_file())
+
+RGBA = tuple[float, float, float, float]
+
+
+
+
+def parse_hex(text: str) -> RGBA:
+    h = text.strip().lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    if len(h) == 6:
+        h += "ff"
+    if len(h) != 8:
+        raise ValueError(f"不是 hex 色碼：{text}")
+    r, g, b, a = (int(h[i : i + 2], 16) for i in (0, 2, 4, 6))
+    return (r, g, b, a / 255)
+
+
+def over(fg: RGBA, bg: RGBA) -> RGBA:
+    a = fg[3]
+    if a >= 1:
+        return fg
+    out = tuple(fg[i] * a + bg[i] * (1 - a) for i in range(3))
+    return (*out, 1.0)
+
+
+def mix(a: RGBA, pa: float, b: RGBA) -> RGBA:
+    return tuple(a[i] * pa + b[i] * (1 - pa) for i in range(4))  # type: ignore[return-value]
+
+
+def _lin(c: float) -> float:
+    c /= 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def luminance(c: RGBA) -> float:
+    return 0.2126 * _lin(c[0]) + 0.7152 * _lin(c[1]) + 0.0722 * _lin(c[2])
+
+
+def ratio(fg: RGBA, bg: RGBA) -> float:
+    la, lb = luminance(fg), luminance(bg)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def hexs(c: RGBA) -> str:
+    return "#%02x%02x%02x" % tuple(round(x) for x in c[:3])
+
+
+
+
+def _decls(body: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    i, n = 0, len(body)
+    while i < n:
+        while i < n and body[i].isspace():
+            i += 1
+        if i >= n:
+            break
+        m = re.compile(r"(--[\w-]+)\s*:").match(body, i)
+        if not m:
+            if body.startswith("/*", i):
+                j = body.find("*/", i)
+                i = n if j < 0 else j + 2
+                continue
+            j = i
+            depth = 0
+            while j < n:
+                ch = body[j]
+                if ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                elif ch == ";" and depth == 0:
+                    break
+                j += 1
+            i = j + 1
+            continue
+        name = m.group(1)
+        j = m.end()
+        depth = 0
+        start = j
+        while j < n:
+            if body.startswith("/*", j):
+                k = body.find("*/", j)
+                j = n if k < 0 else k + 2
+                continue
+            ch = body[j]
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            elif ch == ";" and depth == 0:
+                break
+            j += 1
+        raw = re.sub(r"/\*.*?\*/", "", body[start:j], flags=re.S)
+        out[name] = " ".join(raw.split())
+        i = j + 1
+    return out
+
+
+def _blocks(source: str, selector: str) -> list[str]:
+    out = []
+    for m in re.finditer(r"(?m)^" + re.escape(selector) + r"\s*\{", source):
+        depth, j = 1, m.end()
+        while depth and j < len(source):
+            if source[j] == "{":
+                depth += 1
+            elif source[j] == "}":
+                depth -= 1
+            j += 1
+        out.append(source[m.end() : j - 1])
+    return out
+
+
+class Css:
+    def __init__(self, root: Path, files: list[Path] | None = None):
+        base = root / "website/styles"
+        files = files or [
+            base / "foundation/00-color-config.css",
+            base / "foundation/01-tokens-theme.css",
+            base / "components/ui-kit.css",
+            base / "globals.css",
+        ]
+        self.light: dict[str, str] = {}
+        self.dark: dict[str, str] = {}
+        for f in files:
+            src = f.read_text(encoding="utf8")
+            for blk in _blocks(src, ":root") + _blocks(src, "@theme"):
+                self.light.update(_decls(blk))
+            for blk in _blocks(src, '[data-theme="dark"]'):
+                self.dark.update(_decls(blk))
+
+    def pool(self, theme: str) -> dict[str, str]:
+        return {**self.light, **self.dark} if theme == "dark" else self.light
+
+    def text(self, value: str, theme: str, seen: tuple[str, ...] = ()) -> str:
+        pool = self.pool(theme)
+
+        def sub(m: re.Match[str]) -> str:
+            name, fb = m.group(1), m.group(2)
+            if name in pool and name not in seen:
+                return self.text(pool[name], theme, seen + (name,))
+            if fb is not None:
+                return self.text(fb.strip(), theme, seen)
+            raise KeyError(f"CSS 變數 {name} 解不出來（{theme}）")
+
+        pat = re.compile(r"var\(\s*(--[\w-]+)\s*(?:,((?:[^()]|\([^()]*\))*))?\)")
+        prev = None
+        while prev != value:
+            prev = value
+            value = pat.sub(sub, value)
+        return value
+
+    def color(self, value: str, theme: str, bg: RGBA | None = None) -> RGBA:
+        t = self.text(value, theme).strip()
+        return parse_color_text(t, bg)
+
+    def token(self, name: str, theme: str = "light", bg: RGBA | None = None) -> RGBA:
+        pool = self.pool(theme)
+        if name not in pool:
+            raise KeyError(f"沒有 CSS 變數 {name}")
+        return self.color(pool[name], theme, bg)
+
+
+def _split_top(s: str) -> list[str]:
+    parts, depth, cur = [], 0, ""
+    for ch in s:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur.strip())
+    return parts
+
+
+def parse_color_text(t: str, bg: RGBA | None = None) -> RGBA:
+    t = t.strip()
+    if t.startswith("#"):
+        c = parse_hex(t)
+        return over(c, bg) if bg is not None and c[3] < 1 else c
+    m = re.fullmatch(r"rgba?\((.*)\)", t, re.S)
+    if m:
+        inner = m.group(1).replace(",", " ")
+        alpha = 1.0
+        if "/" in inner:
+            inner, a = inner.split("/")
+            alpha = _num(a)
+        nums = inner.split()
+        if len(nums) == 4:
+            alpha = _num(nums[3])
+            nums = nums[:3]
+        c = (_num(nums[0]), _num(nums[1]), _num(nums[2]), alpha)
+        return over(c, bg) if bg is not None and alpha < 1 else c
+    m = re.fullmatch(r"color-mix\((.*)\)", t, re.S)
+    if m:
+        parts = _split_top(m.group(1))
+        if parts[0].replace(" ", "") != "insrgb":
+            raise ValueError(f"只支援 srgb 的 color-mix：{t}")
+
+        def side(p: str) -> tuple[RGBA, float | None]:
+            pm = re.fullmatch(r"(.*?)\s+(\d+(?:\.\d+)?)%", p.strip(), re.S)
+            if pm:
+                return parse_color_text(pm.group(1), bg), float(pm.group(2)) / 100
+            return parse_color_text(p, bg), None
+
+        (a, pa), (b, pb) = side(parts[1]), side(parts[2])
+        if pa is None and pb is None:
+            pa = 0.5
+        if pa is None:
+            pa = 1 - pb  # type: ignore[operator]
+        c = mix(a, pa, b)
+        return over(c, bg) if bg is not None and c[3] < 1 else c
+    if t == "transparent":
+        return (0, 0, 0, 0)
+    raise ValueError(f"解不出顏色：{t}")
+
+
+def _num(s: str) -> float:
+    s = s.strip()
+    if s.endswith("%"):
+        return float(s[:-1]) / 100
+    return float(s)
+
+
+
+
+class Report:
+    def __init__(self) -> None:
+        self.rows: list[tuple[str, str, str, str, float, float, str]] = []
+        self.fail = 0
+        self.errors: list[str] = []
+
+    def add(self, group: str, label: str, fg: RGBA, bg: RGBA, kind: str, enforce: bool = True) -> None:
+        need = 4.5 if kind == "text" else 3.0
+        r = ratio(over(fg, bg), bg)
+        if not enforce:
+            verdict = "info"
+        elif r + 1e-9 >= need:
+            verdict = "ok"
+        else:
+            verdict = "FAIL"
+            self.fail += 1
+        self.rows.append((group, label, hexs(over(fg, bg)), hexs(bg), r, need, verdict))
+
+    def safe(self, group: str, label: str, fn, kind: str, enforce: bool = True) -> None:
+        try:
+            fg, bg = fn()
+        except Exception as e:  # noqa: BLE001 — 解不出來就是檢查失敗
+            self.errors.append(f"{group} / {label}: {e}")
+            return
+        self.add(group, label, fg, bg, kind, enforce)
+
+
+WEB_SURFACES = ["--theme-surface-page", "--theme-surface-card", "--theme-surface-muted", "--theme-surface-panel", "--theme-surface-elevated"]
+WEB_TEXT = ["--theme-text-heading", "--theme-text-body", "--theme-text-muted"]
+
+
+def check_web(css: Css, rep: Report) -> None:
+    g = "web 亮色"
+
+    def pair(fg_name: str, bg_name: str, theme: str = "light"):
+        def fn():
+            bg = css.token(bg_name, theme)
+            bg = over(bg, css.token("--theme-surface-page", theme)) if bg[3] < 1 else bg
+            return css.token(fg_name, theme, bg), bg
+
+        return fn
+
+    def lit(fg_name: str, bg_literal: str, theme: str = "light"):
+        def fn():
+            bg = parse_color_text(bg_literal)
+            return css.token(fg_name, theme, bg), bg
+
+        return fn
+
+    for bg_name in ("--theme-action-primary", "--theme-action-primary-hover"):
+        rep.safe(g, f"按鈕文字(white) × {bg_name}", lambda b=bg_name: (css.token("--color-neutral-white"), css.token(b)), "text")
+        rep.safe(g, f"按鈕文字(cream, text-inverse) × {bg_name}", lambda b=bg_name: (css.token("--theme-text-inverse"), css.token(b)), "text")
+    rep.safe(g, "hover 與 primary 可分辨", lambda: (css.token("--theme-action-primary-hover"), css.token("--theme-action-primary")), "ui", enforce=False)
+    rep.safe(g, "hkui-primary-foreground × hkui-primary", lambda: (css.token("--hkui-primary-foreground"), css.token("--hkui-primary")), "text")
+    rep.safe(g, "hkui-primary-foreground × hkui-primary-700 (hover)", lambda: (css.token("--hkui-primary-foreground"), css.token("--hkui-primary-700")), "text")
+    rep.safe(g, "hkui-secondary-foreground × hkui-secondary", lambda: (css.token("--hkui-secondary-foreground"), css.token("--hkui-secondary")), "text")
+    rep.safe(g, "hkui-accent-foreground × hkui-accent", lambda: (css.token("--hkui-accent-foreground"), css.token("--hkui-accent")), "text")
+    for s in WEB_SURFACES:
+        on_panel = s == "--theme-surface-panel"
+        link = "--theme-text-accent-on-tint" if on_panel else "--theme-action-primary"
+        accent = "--theme-text-accent-on-tint" if on_panel else "--theme-text-accent"
+        secondary = "--theme-text-accent-on-tint" if on_panel else "--theme-action-secondary"
+        rep.safe(g, f"連結 {link} × {s}", pair(link, s), "text")
+        rep.safe(g, f"選取文字 {accent} × {s}", pair(accent, s), "text")
+        rep.safe(g, f"hover 連結 action.primary-hover × {s}", pair("--theme-action-primary-hover", s), "text")
+        rep.safe(g, f"action.secondary 文字 {secondary} × {s}", pair(secondary, s), "text")
+        rep.safe(g, f"text-accent-on-tint × {s}", pair("--theme-text-accent-on-tint", s), "text")
+        for t in WEB_TEXT:
+            rep.safe(g, f"{t} × {s}", pair(t, s), "text")
+        rep.safe(g, f"focus / 邊框元件 action.primary × {s}", pair("--theme-action-primary", s), "ui")
+    for tint in ("--theme-primary-subtle", "--theme-primary-soft"):
+        for s in ("--theme-surface-page", "--theme-surface-card"):
+            rep.safe(g, f"選取文字 text-accent-on-tint × {tint} over {s}", lambda tint=tint, s=s: (css.token("--theme-text-accent-on-tint"), over(css.token(tint), css.token(s))), "text")
+    rep.safe(g, "brand-ink × brand-secondary", lambda: (css.token("--color-brand-ink"), css.token("--color-brand-secondary")), "text")
+    rep.safe(g, "brand-ink × brand-secondary-soft", lambda: (css.token("--color-brand-ink"), css.token("--color-brand-secondary-soft")), "text")
+    rep.safe(g, "brand-ink × brand-primary-soft", lambda: (css.token("--color-brand-ink"), css.token("--color-brand-primary-soft")), "text")
+    rep.safe(g, "brand-primary-strong × brand-primary-soft（標籤）", lambda: (css.token("--color-brand-primary-strong"), css.token("--color-brand-primary-soft")), "text")
+    rep.safe(g, "brand-primary-strong × brand-secondary-soft（標籤）", lambda: (css.token("--color-brand-primary-strong"), css.token("--color-brand-secondary-soft")), "text")
+    rep.safe(g, "brand-primary-deep × brand-primary-soft", lambda: (css.token("--color-brand-primary-deep"), css.token("--color-brand-primary-soft")), "text")
+    rep.safe(g, "brand-primary-deep × white（pressed 文字）", lambda: (css.token("--color-brand-primary-deep"), css.token("--color-neutral-white")), "text")
+    rep.safe(g, "白字 × brand-primary-deep", lambda: (css.token("--color-neutral-white"), css.token("--color-brand-primary-deep")), "text")
+    rep.safe(g, "brand-ink-on-dark × brand-primary-strong", lambda: (css.token("--color-brand-ink-on-dark"), css.token("--color-brand-primary-strong")), "text")
+    rep.safe(g, "brand-ink-on-dark × brand-primary-deep", lambda: (css.token("--color-brand-ink-on-dark"), css.token("--color-brand-primary-deep")), "text")
+    rep.safe(g, "brand-ink-on-dark × brand-ink", lambda: (css.token("--color-brand-ink-on-dark"), css.token("--color-brand-ink")), "text")
+    rep.safe(g, "大字 brand-primary × 頁面 surface", pair("--color-brand-primary", "--theme-surface-page"), "large")
+    rep.safe(g, "大字 brand-primary × 卡片 surface", pair("--color-brand-primary", "--theme-surface-card"), "large")
+    rep.safe(g, "大字 白 × brand-primary（>=24px）", lambda: (css.token("--color-neutral-white"), css.token("--color-brand-primary")), "large")
+    rep.safe(g, "logo brand-primary × 頁面 surface（圖形）", pair("--brand-logo-on-light", "--theme-surface-page"), "ui")
+    rep.safe(g, "logo 檯面 brand-ink × 頁面 surface（圖形）", pair("--brand-logo-counter", "--theme-surface-page"), "ui")
+    rep.safe(g, "logo on-dark × brand-primary-strong 實心底（圖形）", lambda: (css.token("--brand-logo-on-dark"), css.token("--color-brand-primary-strong")), "ui")
+    rep.safe(g, "聊天自己的泡泡 白字 × bubble-mine-bg", lambda: (css.token("--color-neutral-white"), css.token("--page-chat-bubble-mine-bg")), "text")
+    rep.safe(g, "聊天標題列 header-fg × header-bg", lambda: (css.token("--page-chat-thread-header-fg"), css.token("--page-chat-thread-header-bg")), "text")
+    rep.safe(g, "聊天卡片價格 × 白底", lambda: (css.token("--page-chat-card-price"), css.token("--color-neutral-white")), "text")
+    rep.safe(g, "聊天卡片狀態 status-fg × status-bg(over 白)", lambda: (css.token("--page-chat-card-status-fg"), over(css.token("--page-chat-card-status-bg"), css.token("--color-neutral-white"))), "text")
+    rep.safe(g, "聊天 chip-fg × chip-bg(over 白)", lambda: (css.token("--page-chat-empty-chip-fg"), over(css.token("--page-chat-empty-chip-bg"), css.token("--color-neutral-white"))), "text")
+    rep.safe(g, "導覽 seller-cta-fg × 頁面 surface", pair("--page-nav-seller-cta-fg", "--theme-surface-page"), "text")
+    rep.safe(g, "首頁 accent-700 文字 × 白(70%) 近似白", lambda: (css.token("--color-hk-home-accent-700"), css.token("--color-neutral-white")), "text")
+    rep.safe(g, "首頁 accent-500 底 × 白字", lambda: (css.token("--color-neutral-white"), css.token("--color-hk-home-accent-500")), "text")
+    rep.safe(g, "首頁 stage-cta 墨字 × brand-secondary 底", lambda: (css.token("--color-brand-ink"), css.token("--color-brand-secondary")), "text")
+    rep.safe(g, "首頁 primary-deep 文字 × paper", lambda: (css.token("--color-hk-home-primary-deep"), css.token("--color-hk-home-paper")), "text")
+    g = "web 暗色"
+    dark_surfaces = ["--theme-surface-page", "--theme-surface-card", "--theme-surface-muted", "--theme-surface-panel", "--theme-surface-elevated"]
+    rep.safe(g, "按鈕文字(text-inverse) × action.primary", lambda: (css.token("--theme-text-inverse", "dark"), css.token("--theme-action-primary", "dark")), "text")
+    rep.safe(g, "按鈕文字(text-inverse) × action.primary-hover", lambda: (css.token("--theme-text-inverse", "dark"), css.token("--theme-action-primary-hover", "dark")), "text")
+    for s in dark_surfaces:
+        rep.safe(g, f"連結 action.primary × {s}", pair("--theme-action-primary", s, "dark"), "text")
+        rep.safe(g, f"hover 連結 action.primary-hover × {s}", pair("--theme-action-primary-hover", s, "dark"), "text")
+        rep.safe(g, f"選取文字 text-accent × {s}", pair("--theme-text-accent", s, "dark"), "text")
+        rep.safe(g, f"text-accent-on-tint × {s}", pair("--theme-text-accent-on-tint", s, "dark"), "text")
+        rep.safe(g, f"action.secondary 文字 × {s}", pair("--theme-action-secondary", s, "dark"), "text")
+        for t in WEB_TEXT:
+            rep.safe(g, f"{t} × {s}", pair(t, s, "dark"), "text")
+        rep.safe(g, f"brand-primary 大字／圖形 × {s}", lambda s=s: (css.token("--color-brand-primary"), css.token(s, "dark")), "large")
+        rep.safe(g, f"brand-primary 當一般文字（不得使用）× {s}", lambda s=s: (css.token("--color-brand-primary"), css.token(s, "dark")), "text", enforce=False)
+        rep.safe(g, f"brand-primary-strong 當一般文字（不得使用）× {s}", lambda s=s: (css.token("--color-brand-primary-strong"), css.token(s, "dark")), "text", enforce=False)
+        rep.safe(g, f"brand-ink-on-dark × {s}", lambda s=s: (css.token("--color-brand-ink-on-dark"), css.token(s, "dark")), "text")
+    for tint in ("--theme-primary-subtle", "--theme-primary-soft"):
+        for s in ("--theme-surface-page", "--theme-surface-card"):
+            rep.safe(g, f"text-accent-on-tint × {tint} over {s}", lambda tint=tint, s=s: (css.token("--theme-text-accent-on-tint", "dark"), over(css.token(tint, "dark"), css.token(s, "dark"))), "text")
+    for fg in ("--color-brand-ink-on-dark",):
+        for bg in ("--color-brand-primary-strong", "--color-brand-primary-deep"):
+            rep.safe(g, f"{fg} × {bg}（暗色底上的主按鈕）", lambda fg=fg, bg=bg: (css.token(fg, "dark"), css.token(bg, "dark")), "text")
+    rep.safe(g, "站內連結 a:not(button) × 頁面 surface", lambda: (parse_color_text(css.text("var(--color-brand-secondary)", "dark")), css.token("--theme-surface-page", "dark")), "text")
+    rep.safe(g, "logo on-dark × 頁面 surface（圖形）", pair("--brand-logo-on-dark", "--theme-surface-page", "dark"), "ui")
+    rep.safe(g, "logo 檯面 × 頁面 surface（圖形）", pair("--brand-logo-counter", "--theme-surface-page", "dark"), "ui")
+    rep.safe(g, "logo brand-primary × 頁面 surface（圖形）", pair("--color-brand-primary", "--theme-surface-page", "dark"), "ui")
+    rep.safe(g, "聊天自己的泡泡 白字 × bubble-mine-bg", lambda: (css.token("--color-neutral-white", "dark"), css.token("--page-chat-bubble-mine-bg", "dark")), "text")
+    rep.safe(g, "聊天卡片價格 × 卡片底", lambda: (css.token("--page-chat-card-price", "dark"), css.token("--theme-surface-elevated", "dark")), "text")
+    rep.safe(g, "地圖 selected × 頁面 surface（圖形）", pair("--page-map-selected", "--theme-surface-page", "dark"), "ui")
+
+
+STATUS_PAIRS = [
+    ("success", "--color-status-success", "--hkui-success-foreground"),
+    ("warning", "--color-status-warning", "--hkui-warning-foreground"),
+    ("danger", "--color-status-danger", "--hkui-danger-foreground"),
+    ("info", "--color-status-info", "--hkui-info-foreground"),
+    ("info-strong", "--color-status-info-strong", "--hkui-info-foreground"),
+]
+
+
+def check_status_web(css: Css, rep: Report) -> None:
+    g = "狀態色（值未變，只列出不判定）web"
+    for name, bg, fg in STATUS_PAIRS:
+        rep.safe(g, f"{name}：前景 × 底", lambda bg=bg, fg=fg: (css.token(fg), css.token(bg)), "text", enforce=False)
+    for name in ("success", "warning", "danger"):
+        rep.safe("狀態色淡底文字 web", f"{name}-700 × {name}-50", lambda name=name: (css.token(f"--hkui-{name}-700"), css.token(f"--hkui-{name}-50")), "text")
+
+
+def check_home_scope(root: Path, rep: Report) -> None:
+    src = (root / "website/styles/features/home.css").read_text(encoding="utf8")
+    base = Css(root)
+    for theme, selector, group in (("light", ".hkh-page", "web 首頁亮色範圍"), ("dark", '[data-theme="dark"] .hkh-page', "web 首頁暗色範圍")):
+        css = Css(root)
+        pool = css.dark if theme == "dark" else css.light
+        for blk in _blocks(src, selector):
+            pool.update(_decls(blk))
+
+        def pair(fg_name: str, bg_name: str, css=css, theme=theme):
+            def fn():
+                bg = css.token(bg_name, theme)
+                bg = over(bg, css.token("--theme-surface-page", theme)) if bg[3] < 1 else bg
+                return css.token(fg_name, theme, bg), bg
+
+            return fn
+
+        for sname in WEB_SURFACES:
+            for r in ("--theme-action-primary", "--theme-text-accent", "--theme-text-accent-on-tint"):
+                rep.safe(group, f"{r} × {sname}", pair(r, sname), "text")
+            for r in WEB_TEXT:
+                rep.safe(group, f"{r} × {sname}" + ("（既有暖棕，值未改）" if theme == "light" else ""), pair(r, sname), "text", enforce=theme == "dark")
+        for tint in ("--theme-primary-subtle",):
+            for sname in ("--theme-surface-page", "--theme-surface-card"):
+                rep.safe(group, f"text-accent-on-tint × {tint} over {sname}", lambda tint=tint, sname=sname, css=css, theme=theme: (css.token("--theme-text-accent-on-tint", theme), over(css.token(tint, theme), css.token(sname, theme))), "text")
+    del base
+
+
+
+
+def _rule_props(source: str, selector: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for m in re.finditer(r"(?m)^" + re.escape(selector) + r"\s*\{([^{}]*)\}", source):
+        for decl in m.group(1).split(";"):
+            if ":" in decl:
+                k, v = decl.split(":", 1)
+                out[k.strip()] = " ".join(v.split())
+    return out
+
+
+def check_admin_sidebar(root: Path, rep: Report) -> None:
+    g = "admin 側欄"
+    files = [root / "admin/src/app/globals.css", root / "admin/src/styles/AdminVisualRefresh.css"]
+    css = Css(root, files)
+    src = files[1].read_text(encoding="utf8")
+
+    def color(value: str, bg: RGBA | None = None) -> RGBA:
+        return css.color(value, "light", bg)
+
+    side = _rule_props(src, ".sidebar")
+    nav = _rule_props(src, ".nav-item")
+    active = _rule_props(src, ".nav-item.active")
+    title = _rule_props(src, ".sidebar-title")
+    section = _rule_props(src, ".sidebar-section-title")
+    role = _rule_props(src, ".user-role")
+    footer = _rule_props(src, ".sidebar-footer")
+    try:
+        side_bg = color(side["background"])
+        footer_bg = over(color(footer["background"]), side_bg)
+    except (KeyError, ValueError) as e:
+        rep.errors.append(f"{g}: 讀不到側欄底色：{e}")
+        return
+    rep.add(g, "側欄文字 .sidebar color × 側欄底", color(side["color"], side_bg), side_bg, "text")
+    for label, props, bg in (
+        ("品牌副標 .sidebar-title", title, side_bg),
+        ("區段標題 .sidebar-section-title", section, side_bg),
+        ("選單項 .nav-item", nav, side_bg),
+        ("使用者角色 .user-role", role, footer_bg),
+    ):
+        try:
+            rep.add(g, f"{label} × 底", color(props["color"], bg), bg, "text")
+        except KeyError as e:
+            rep.errors.append(f"{g} / {label}: 讀不到 {e}")
+    try:
+        act_bg = color(active["background"], side_bg)
+        rep.add(g, "選取項 .nav-item.active 文字 × 填色", color(active["color"], act_bg), act_bg, "text")
+        indicator = re.search(r"inset\s+3px\s+0\s+0\s+(var\(--[\w-]+\))", active.get("box-shadow", ""))
+        if not indicator:
+            rep.errors.append(f"{g}: 選取項沒有左側色條（box-shadow inset 3px）")
+        else:
+            rep.add(g, "選取項左側色條（橘）× 側欄底（非文字）", color(indicator.group(1)), side_bg, "ui")
+    except KeyError as e:
+        rep.errors.append(f"{g} / 選取項: 讀不到 {e}")
+    rep.safe(g, "主按鈕 白字 × admin-primary-strong", lambda: (parse_color_text("#ffffff"), css.token("--admin-primary-strong")), "text")
+    rep.safe(g, "brand.inkOnDark × brand.ink（logo 檯面，圖形）", lambda: (css.token("--color-ink-50"), css.token("--color-ink-900")), "ui")
+
+
+
+
+TINT_BG = re.compile(r"primary-subtle|primary-soft|surface-panel|--theme-primary-border|color-brand-primary-soft")
+ACCENT_TEXT = re.compile(r"(?<![-\w])color:\s*var\(--(?:theme-(?:text-accent|action-primary|action-secondary|action-primary-hover)|color-brand-primary-strong)(?![\w-])")
+TW_TINT_BG = re.compile(r"(?<![\w-])(?:[a-z-]+:)*!?bg-hk-(?:primary-subtle|primary-soft|surface-panel|primary-border)\b")
+TW_ACCENT_TEXT = re.compile(r"(?<![\w-])(?:[a-z-]+:)*!?text-hk-(?:accent|primary|secondary|primary-hover|primary-strong)(?![\w-])")
+
+
+
+def _line_of(source: str, pos: int) -> int:
+    return source.count("\n", 0, pos) + 1
+
+
+def scan_usage(root: Path, rep: Report) -> list[str]:
+    bad: list[str] = []
+    web = root / "website"
+    for path in tracked_files(root, "website"):
+        if "node_modules" in path.parts or ".next" in path.parts or not path.is_file():
+            continue
+        rel = path.relative_to(root)
+        if path.suffix == ".css":
+            src = path.read_text(encoding="utf8")
+            for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", src):
+                body = m.group(2)
+                if not ACCENT_TEXT.search(body):
+                    continue
+                if any(TINT_BG.search(b) for b in re.findall(r"background(?:-color)?\s*:[^;]*", body)):
+                    bad.append(f"{rel}:{_line_of(src, m.start(2))}: {m.group(1).strip().splitlines()[-1].strip()[:60]}")
+        elif path.suffix in (".tsx", ".ts") and "tests" not in path.parts:
+            src = path.read_text(encoding="utf8")
+            for m in re.finditer(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`]*`", src):
+                lit = m.group(0)
+                if TW_TINT_BG.search(lit) and TW_ACCENT_TEXT.search(lit):
+                    bad.append(f"{rel}:{_line_of(src, m.start())}: {lit[:80]}")
+    for b in bad:
+        rep.errors.append(f"淡底上的強調文字沒有用 on-tint token：{b}")
+    return bad
+
+
+
+
+TW_ALPHA_BG = re.compile(r"(?<![\w-])((?:[a-z0-9\[\]=-]+:)*)!?bg-hk-(primary|brand-primary|primary-strong|primary-hover|secondary|brand-secondary)/(\d+)(?![\w-])")
+TW_TEXT_FG = re.compile(r"(?<![\w-])((?:[a-z0-9\[\]=-]+:)*)!?text-hk-(accent|primary|primary-strong|primary-hover|secondary|brand-secondary|brand-primary)(?![\w-])")
+TW_TOKEN = {
+    "primary": "--theme-action-primary",
+    "brand-primary": "--color-brand-primary",
+    "primary-strong": "--color-brand-primary-strong",
+    "primary-hover": "--theme-action-primary-hover",
+    "secondary": "--theme-action-secondary",
+    "brand-secondary": "--color-brand-secondary",
+    "accent": "--theme-text-accent",
+}
+CSS_ALPHA_BG = re.compile(r"rgba?\(\s*var\(\s*(--[\w-]+?)-rgb\s*\)\s*/\s*([\d.]+%?)\s*\)")
+CSS_FG = re.compile(r"(?<![-\w])(?:color|fill|stroke):\s*(var\([^;{}]*\)|#[0-9a-fA-F]{3,8})\s*(?:!important)?\s*;")
+BRAND_FG = re.compile(r"brand-primary(?!-deep)|theme-text-accent(?!-on-tint)|theme-action-|hkui-primary(?!-foreground)")
+DARK_SEL = re.compile(r"\.dark\b|\[data-theme=\"dark\"\]|prefers-color-scheme:\s*dark")
+
+
+def _ratio_vs(fg: RGBA, bg: RGBA) -> float:
+    return ratio(over(fg, bg), bg)
+
+
+def scan_usage_extra(root: Path, css: Css, rep: Report) -> list[str]:
+    bad: list[str] = []
+    white = (255.0, 255.0, 255.0, 1.0)
+    page = css.token("--theme-surface-page")
+    card_dark = css.token("--theme-surface-card", "dark")
+    elev_dark = css.token("--theme-surface-elevated", "dark")
+
+    def tw_color(key: str) -> RGBA:
+        return css.token(TW_TOKEN[key])
+
+    web = root / "website"
+    for path in tracked_files(root, "website"):
+        if "node_modules" in path.parts or ".next" in path.parts or not path.is_file():
+            continue
+        rel = path.relative_to(root)
+        if path.suffix == ".css":
+            src = path.read_text(encoding="utf8")
+            for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", src):
+                sel, body = m.group(1).strip(), m.group(2)
+                line = _line_of(src, m.start(2))
+                dark = bool(DARK_SEL.search(sel))
+                fg_m = CSS_FG.search(body)
+                if not fg_m:
+                    continue
+                try:
+                    fg = css.color(fg_m.group(1), "dark" if dark else "light")
+                except Exception:  # noqa: BLE001 — 解不出來的 fg 不是本掃描的對象
+                    continue
+                need = 3.0 if re.search(r"icon|glyph|dot|badge-ring", sel) else 4.5
+                label = f"{rel}:{line}: {sel.splitlines()[-1].strip()[:50]}"
+                if dark:
+                    for surf in (card_dark, elev_dark):
+                        r = _ratio_vs(fg, surf)
+                        if r + 1e-9 < need and re.search(r"brand-primary-strong|brand-primary-deep", fg_m.group(1)):
+                            bad.append(f"(d) 暗色底上 {need:g}:1 不足（{r:.2f}）{label}")
+                            break
+                    continue
+                if abs(fg[0] - css.token("--color-brand-secondary")[0]) < 1 and abs(fg[1] - css.token("--color-brand-secondary")[1]) < 1:
+                    bg_decl = re.findall(r"background(?:-color)?\s*:[^;]*", body)
+                    if not any("ink" in b for b in bg_decl):
+                        bad.append(f"(a) 輔色當文字色 {label}")
+                for bg_decl in re.findall(r"background(?:-color)?\s*:[^;]*", body):
+                    am = CSS_ALPHA_BG.search(bg_decl)
+                    if not am:
+                        continue
+                    if not re.fullmatch(r"--color-brand-(?:primary|primary-strong|secondary)", am.group(1)) or not BRAND_FG.search(fg_m.group(1)):
+                        continue
+                    try:
+                        base = css.token(am.group(1))
+                    except KeyError:
+                        continue
+                    a = _num(am.group(2))
+                    worst = min(_ratio_vs(fg, over((*base[:3], a), surf)) for surf in (white, page))
+                    if worst + 1e-9 < need:
+                        bad.append(f"(b) 半透明底上對比 {worst:.2f} < {need:g} {label}")
+        elif path.suffix in (".tsx", ".ts") and "tests" not in path.parts and ".test." not in path.name:
+            src = path.read_text(encoding="utf8")
+            for m in re.finditer(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`]*`", src):
+                lit = m.group(0)
+                if "bg-hk-" not in lit:
+                    continue
+                bgs = [b for b in TW_ALPHA_BG.finditer(lit) if "dark:" not in b.group(1)]
+                fgs = [f for f in TW_TEXT_FG.finditer(lit) if "dark:" not in f.group(1)]
+                for b in bgs:
+                    base = tw_color(b.group(2))
+                    a = int(b.group(3)) / 100
+                    for f in fgs:
+                        fg = tw_color(f.group(2))
+                        worst = min(_ratio_vs(fg, over((*base[:3], a), surf)) for surf in (white, page))
+                        if worst + 1e-9 < 4.5:
+                            bad.append(f"(b) {rel}:{_line_of(src, m.start())}: {b.group(0)} × {f.group(0)} = {worst:.2f}")
+                for f in fgs:
+                    if f.group(2) == "brand-secondary":
+                        bad.append(f"(a) 輔色當文字色 {rel}:{_line_of(src, m.start())}: {f.group(0)}")
+    for b in bad:
+        rep.errors.append(f"使用處掃描：{b}")
+    return bad
+
+
+
+
+ACCENT_FAMILY = re.compile(r"brand-(?:primary|secondary)|--hk-(?:primary|secondary)|admin-primary|--(?:theme|hkui)-(?:text-accent|action|primary|secondary|accent)")
+ON_DARK_NAME = re.compile(r"foreground|-on-|inverse|contrast|ink-on-dark")
+FIXED_TOKEN = re.compile(r"var\(\s*--color-brand-(?:primary|primary-strong|primary-deep|secondary)\s*[,)]")
+DECORATIVE_SELECTORS = {".benefit-num"}
+KNOWN_DARK_GAPS: dict[str, int] = {
+    "website/styles/components/sheet.css": 3,
+    "website/styles/components/ui-kit.css": 1,
+    "website/styles/features/cart.css": 9,
+    "website/styles/features/delegated-operations.css": 2,
+    "website/styles/features/market.css": 2,
+    "website/styles/features/messages.css": 1,
+    "website/styles/features/seller-center.css": 2,
+    "website/styles/legacy/prd-v2-commerce.css": 1,
+}
+PRINT_GAPS = False
+ON_DARK_OK = {"#ffffff", "#fffdf7", "#f5f7fa"}
+CSS_COLOR_PROP = re.compile(r"(?<![-\w])color:\s*(var\([^;{}]*\)|#[0-9a-fA-F]{3,8}|rgba?\([^;{}]*\))\s*(?:!important)?\s*;")
+CSS_BG_DECL = re.compile(r"background(?:-color)?\s*:\s*([^;]*)")
+TW_CLASS = re.compile(r"(?<![\w-])((?:[a-z0-9\[\]=&>_-]+:)*)(!?)(bg|text)-hk-([a-z0-9-]+?)(?:/(\d+))?(?![\w-])")
+
+
+def _is_light(c: RGBA) -> bool:
+    return ratio(c, (255.0, 255.0, 255.0, 1.0)) < 3.0
+
+
+def _canonical_on_dark(c: RGBA) -> bool:
+    return hexs(c) in ON_DARK_OK
+
+
+def scan_usage_text(root: Path, css: Css, admin_css: Css, rep: Report) -> list[str]:
+    bad: list[str] = []
+    dark_surfs = [css.token(n, "dark") for n in ("--theme-surface-page", "--theme-surface-card", "--theme-surface-elevated")]
+
+    def css_files(base: Path):
+        for path in tracked_files(root, str(base.relative_to(root)), "*.css"):
+            if "node_modules" in path.parts or ".next" in path.parts:
+                continue
+            yield path
+
+    gaps: dict[str, list[str]] = {}
+    for scope, c, base, has_dark in (("website", css, root / "website", True), ("admin", admin_css, root / "admin/src", False)):
+        for path in css_files(base):
+            src = path.read_text(encoding="utf8")
+            rules = [(m.group(1).strip(), m.group(2), _line_of(src, m.start(2))) for m in re.finditer(r"([^{}@]+)\{([^{}]*)\}", src)]
+            dark_tails = {part.split()[-1] for sel, _, _ in rules if DARK_SEL.search(sel) for part in sel.split(",") if part.split()}
+            for sel, body, line in rules:
+                fm = CSS_COLOR_PROP.search(body)
+                if not fm:
+                    continue
+                raw = fm.group(1)
+                dark = bool(DARK_SEL.search(sel))
+                label = f"{path.relative_to(root)}:{line}: {sel.splitlines()[-1].strip()[:50]}"
+                try:
+                    fg = c.color(raw, "dark" if dark else "light")
+                except Exception:  # noqa: BLE001 — 解不出來的 fg 不是本掃描的對象
+                    continue
+                need = 3.0 if re.search(r"icon|glyph|dot|badge-ring", sel) else 4.5
+                family = bool(ACCENT_FAMILY.search(raw)) and not ON_DARK_NAME.search(raw) and sel.split()[-1] not in DECORATIVE_SELECTORS and not any(part.split()[-1] in DECORATIVE_SELECTORS for part in sel.split(",") if part.split())
+                bg_decl = CSS_BG_DECL.search(body)
+                bg = None
+                if bg_decl and "gradient" not in bg_decl.group(1) and "url(" not in bg_decl.group(1):
+                    try:
+                        bg = c.color(bg_decl.group(1).strip().replace("!important", "").strip(), "dark" if dark else "light")
+                    except Exception:  # noqa: BLE001
+                        bg = None
+                if not dark:
+                    if family and _is_light(fg) and not _canonical_on_dark(fg):
+                        if bg is None and not bg_decl:
+                            bad.append(f"(1) 淺色 token 當文字（{raw[:40]} = {hexs(fg)}，沒有深色底）{label}")
+                        elif bg is not None and bg[3] >= 1:
+                            r = ratio(fg, bg)
+                            if r + 1e-9 < need:
+                                bad.append(f"(1) 淺色 token × 同規則底 {r:.2f} < {need:g} {label}")
+                    fixed = FIXED_TOKEN.search(raw) is not None
+                    if has_dark and fixed and any(part.split()[-1] not in dark_tails for part in sel.split(",") if part.split()) and (bg is None or bg[3] < 1):
+                        worst = min(_ratio_vs(fg, over(bg, sf) if bg is not None else sf) for sf in dark_surfs)
+                        if worst + 1e-9 < need:
+                            gaps.setdefault(str(path.relative_to(root)), []).append(f"(4) 沒有暗色覆寫，暗色 surface 上 {worst:.2f} < {need:g} {label}")
+
+    for f, labels in sorted(gaps.items()):
+        if len(labels) > KNOWN_DARK_GAPS.get(f, 0):
+            bad.extend(labels[KNOWN_DARK_GAPS.get(f, 0) :])
+    if PRINT_GAPS:
+        print("KNOWN_DARK_GAPS = " + repr({f: len(v) for f, v in sorted(gaps.items())}))
+
+    admin_tsx_color = re.compile(r"""(?:color:\s*["']|text-\[)(var\(--[\w-]+\))""")
+    for path in tracked_files(root, "admin/src", "*.tsx"):
+        src = path.read_text(encoding="utf8")
+        for m in admin_tsx_color.finditer(src):
+            try:
+                fg = admin_css.color(m.group(1), "light")
+            except Exception:  # noqa: BLE001
+                continue
+            if _is_light(fg) and not _canonical_on_dark(fg) and re.search(r"brand-|--hk-(?:primary|secondary)|admin-primary", m.group(1)):
+                near = src[max(0, m.start() - 160) : m.end() + 160]
+                if not re.search(r"background:\s*[\"'](?:var\(--(?:admin-primary|color-ink-[6-9]|color-brand-ink)|#[0-3])", near):
+                    bad.append(f"(1) 淺色 token 當文字（{hexs(fg)}）{path.relative_to(root)}:{_line_of(src, m.start())}: {m.group(0)[:50]}")
+
+    for path in tracked_files(root, "website", "*.ts*"):
+        if "node_modules" in path.parts or ".next" in path.parts or "tests" in path.parts or ".test." in path.name or path.suffix not in (".ts", ".tsx"):
+            continue
+        src = path.read_text(encoding="utf8")
+        for m in re.finditer(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`]*`", src):
+            lit = m.group(0)
+            if "dark:" not in lit or "bg-hk-" not in lit:
+                continue
+            bgs = [b for b in TW_CLASS.finditer(lit) if b.group(3) == "bg" and "dark:" in b.group(1)]
+            texts = [f for f in TW_CLASS.finditer(lit) if f.group(3) == "text"]
+            has_dark_text = re.search(r"dark:(?:[a-z0-9\[\]=&>_-]+:)*!?text-", lit) is not None
+            for b in bgs:
+                try:
+                    base = css.token(f"--color-hk-{b.group(4)}", "dark")
+                except KeyError:
+                    continue
+                a = int(b.group(5)) / 100 if b.group(5) else 1.0
+                variant = b.group(1)[len("dark:") :] if b.group(1).startswith("dark:") else None
+                if variant is None:
+                    continue
+                if any(f.group(1) == b.group(1) for f in texts) or has_dark_text:
+                    fgs = [f for f in texts if f.group(1) == b.group(1)]
+                else:
+                    fgs = [f for f in texts if f.group(1) == variant]
+                for f in fgs:
+                    try:
+                        fgc = css.token(f"--color-hk-{f.group(4)}", "dark")
+                    except KeyError:
+                        continue
+                    worst = min(_ratio_vs(fgc, over((*base[:3], a), sf)) for sf in dark_surfs)
+                    if worst + 1e-9 < 4.5 and not _canonical_on_dark(fgc):
+                        bad.append(f"(4) TSX dark: 群組 {worst:.2f} {path.relative_to(root)}:{_line_of(src, m.start())}: {b.group(0)} × {f.group(0)}")
+
+    for b in bad:
+        rep.errors.append(f"使用處掃描 3：{b}")
+    return bad
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=str(DEFAULT_ROOT))
+    ap.add_argument("--quiet", action="store_true", help="只印失敗的列")
+    ap.add_argument("--print-gaps", action="store_true", help="印出目前的 (4) 既有缺口筆數，用來更新 KNOWN_DARK_GAPS")
+    args = ap.parse_args(argv)
+    root = Path(args.root)
+    global PRINT_GAPS
+    PRINT_GAPS = args.print_gaps
+
+    rep = Report()
+    css = Css(root)
+    check_web(css, rep)
+    check_status_web(css, rep)
+    check_home_scope(root, rep)
+    check_admin_sidebar(root, rep)
+    scan_usage(root, rep)
+    scan_usage_extra(root, css, rep)
+    admin_css = Css(root, [root / "admin/src/app/globals.css", root / "admin/src/styles/AdminVisualRefresh.css"])
+    scan_usage_text(root, css, admin_css, rep)
+
+    last = None
+    for group, label, fg, bg, r, need, verdict in rep.rows:
+        if args.quiet and verdict != "FAIL":
+            continue
+        if group != last:
+            print(f"\n## {group}")
+            last = group
+        print(f"{verdict:4}  {r:5.2f} (需 {need:g})  {fg} / {bg}  {label}")
+    total = len(rep.rows)
+    enforced = sum(1 for r in rep.rows if r[6] != "info")
+    print(f"\n共 {total} 組，判定 {enforced} 組，不合格 {rep.fail} 組，解不出來 {len(rep.errors)} 組")
+    for e in rep.errors:
+        print("ERROR", e)
+    return 1 if rep.fail or rep.errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

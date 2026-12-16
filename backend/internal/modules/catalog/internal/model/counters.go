@@ -1,0 +1,55 @@
+package model
+
+import (
+	"context"
+	"time"
+	"uuid"
+)
+
+type SalesItem struct {
+	ProductID uuid.UUID
+	Quantity  int32
+}
+
+const MaxSalesItems = 1000
+
+type RestockedSKU struct {
+	ProductID  uuid.UUID
+	SKUID      uuid.UUID
+	StoreID    int64
+	Name       string
+	ImageKey   string
+	OccurredAt time.Time
+}
+
+type RestockNotifier interface {
+	NotifyRestocked(ctx context.Context, sku RestockedSKU) error
+
+	PurgeSKUSubscriptions(ctx context.Context, skuIDs []uuid.UUID) error
+}
+
+const MaxBatchIDs = 200
+
+type SkuSnapshot struct {
+	SkuID, ProductID uuid.UUID
+	StoreID          int64
+	ProductTitle     string
+
+	SkuName string
+
+	CoverKey string
+
+	Price          int64
+	CompareAtPrice *int64
+	StockQty       int32
+	Status         ProductStatus
+
+	Deleted bool
+	Active  bool
+}
+
+type Rating struct {
+	StoreID int64
+	Average float64
+	Count   int32
+}

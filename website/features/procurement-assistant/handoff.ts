@@ -1,11 +1,6 @@
 import { LOCAL_PRIVATE_KEYS } from "@/lib/auth/local-private-keys";
 import { registerLocalPrivateReset } from "@/lib/auth/local-private-resets";
 
-/**
- * 帳號私有（裝著使用者輸入的搜尋字串），但登記為
- * `clearOn: "leaving-a-signed-in-owner"`——它的用途就是把草稿帶過「訪客 → 登入」
- * 進到受保護的 Agent 路由，所以那道轉換不清；登出／換帳號才清。
- */
 export const HAWKR_AGENT_HANDOFF_STORAGE_KEY =
 	LOCAL_PRIVATE_KEYS.hawkrAgentHandoff.key;
 export const HAWKR_AGENT_HANDOFF_MAX_LENGTH = 500;
@@ -26,9 +21,6 @@ export interface HawkrAgentHandoff {
 
 let memoryHandoff: HawkrAgentHandoff | null = null;
 
-// sessionStorage 之外還有一份記憶體副本（storage 被擋時的 fallback），清除
-// storage 不會動到它——登出／換帳號時若只清 storage，consume() 仍會吐出上一位
-// 的搜尋字串。同 zustand store 的理由，一併登記進 reset 註冊表。
 registerLocalPrivateReset(HAWKR_AGENT_HANDOFF_STORAGE_KEY, () => {
 	memoryHandoff = null;
 });
@@ -79,10 +71,6 @@ function parseHandoff(
 	}
 }
 
-/**
- * Carries a search draft into the protected Agent route without putting the
- * user's words in the URL, navigation telemetry, referrer, or server logs.
- */
 export function writeHawkrAgentHandoff(
 	query: string,
 	source: HawkrAgentHandoffSource,
@@ -101,10 +89,7 @@ export function writeHawkrAgentHandoff(
 	memoryHandoff = handoff;
 	try {
 		storage?.setItem(HAWKR_AGENT_HANDOFF_STORAGE_KEY, JSON.stringify(handoff));
-	} catch {
-		// Same-document navigation still has the in-memory fallback. If login causes
-		// a full reload and storage is unavailable, the chat opens with a blank draft.
-	}
+	} catch {}
 	return true;
 }
 
@@ -119,9 +104,7 @@ export function consumeHawkrAgentHandoff(
 			now,
 		);
 		storage?.removeItem(HAWKR_AGENT_HANDOFF_STORAGE_KEY);
-	} catch {
-		// Fall through to the in-memory copy.
-	}
+	} catch {}
 	const handoff = stored ?? memoryHandoff;
 	memoryHandoff = null;
 	if (!handoff) return null;

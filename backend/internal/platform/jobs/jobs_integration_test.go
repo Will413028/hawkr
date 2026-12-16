@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -129,5 +130,101 @@ func TestWorkerRunsEnqueuedJobsAndStopsWithTheContext(t *testing.T) {
 		}
 	case <-time.After(40 * time.Second):
 		t.Fatal("ctx 結束後 Run 沒有停止")
+	}
+}
+
+func TestUniqueHelpersAreAcceptedByRiverAndMergeDuplicates(t *testing.T) {
+	t.Parallel()
+	d := migrated(t)
+	c, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	for name, opts := range map[string]river.InsertOpts{
+		"by-args": jobs.UniqueByArgs(3),
+		"sweep":   jobs.SweepOpts(time.Hour),
+	} {
+		o := opts
+		first, err := c.EnqueueReport(ctx, pingArgs{N: 9}, &o)
+		if err != nil || !first {
+			t.Fatalf("%s: first insert = %v, %v", name, first, err)
+		}
+		second, err := c.EnqueueReport(ctx, pingArgs{N: 9}, &o)
+		if err != nil || second {
+			t.Fatalf("%s: duplicate insert = %v, %v; want merged", name, second, err)
+		}
+		if _, err := d.Conn(ctx).Exec(ctx, "DELETE FROM river.river_job"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestCancelJobReportsTheStateAfterCancelling(t *testing.T) {
+	t.Parallel()
+	d := migrated(t)
+	c, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	if err := d.InTx(context.Background(), func(ctx context.Context) error {
+		var err error
+		id, err = c.EnqueueJob(ctx, pingArgs{N: 1}, nil)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var state rivertype.JobState
+	if err := d.InTx(context.Background(), func(ctx context.Context) error {
+		var err error
+		state, _, err = c.CancelJob(ctx, id)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if state != rivertype.JobStateCancelled {
+		t.Fatalf("取消一個還沒執行的 job 之後的狀態 = %s，預期 cancelled", state)
+	}
+}
+
+func TestCancelJobReportsAMissingJobRowAsNotFound(t *testing.T) {
+	t.Parallel()
+	d := migrated(t)
+	c, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	if err := d.InTx(context.Background(), func(ctx context.Context) error {
+		var err error
+		_, found, err = c.CancelJob(ctx, 987654321)
+		return err
+	}); err != nil {
+		t.Fatalf("job 列不存在不該是錯誤：%v", err)
+	}
+	if found {
+		t.Fatal("job 列不存在 found 應為 false")
+	}
+}
+
+func TestJobStateReportsTheStateAndAMissingRow(t *testing.T) {
+	t.Parallel()
+	d := migrated(t)
+	c, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	id, err := c.EnqueueJob(ctx, pingArgs{N: 1}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, found, err := c.JobState(ctx, id)
+	if err != nil || !found || state != rivertype.JobStateAvailable {
+		t.Fatalf("JobState = %s, %v, %v，預期 available、found", state, found, err)
+	}
+	if _, found, err = c.JobState(ctx, id+1_000_000); err != nil || found {
+		t.Fatalf("a missing job row: found = %v, err = %v，預期 found 為 false", found, err)
 	}
 }

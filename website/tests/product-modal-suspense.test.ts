@@ -35,7 +35,7 @@ test("the intercepted product opens one persistent modal shell while content str
 		"async function InterceptedProductModalContent",
 	);
 	const paramsAwait = source.indexOf(
-		"const { id } = await params",
+		"const { id, locale } = await params",
 		contentStart,
 	);
 	const modalEnd = source.indexOf("</ProductModal>", suspenseStart);

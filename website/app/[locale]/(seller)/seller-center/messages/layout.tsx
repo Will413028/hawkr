@@ -7,11 +7,6 @@ import { useConversations } from "@/lib/hooks/useChat";
 import { useChatSidebarCollapsed } from "@/lib/hooks/useChatSidebarCollapsed";
 import { usePathname } from "@/lib/intl/navigation";
 
-/**
- * Seller-center variant of `app/account/messages/layout.tsx`. Same
- * persistent-sidebar shell; only the href base differs so links point
- * back into the seller workspace.
- */
 const THREAD_HREF_BASE = "/seller-center/messages";
 
 export default function SellerMessagesLayout({
@@ -38,10 +33,8 @@ export default function SellerMessagesLayout({
 		return <>{children}</>;
 	}
 
-	// 這個 shell 只在對話路由渲染（上面已 early-return），所以 view 恆為
-	// thread。手機版收起清單的規則讀這個屬性，與買家收件匣同一份契約。
 	return (
-		<main
+		<div
 			className="chat-page"
 			data-chat-view="thread"
 			data-chat-workspace="seller"
@@ -61,6 +54,6 @@ export default function SellerMessagesLayout({
 				/>
 				{children}
 			</div>
-		</main>
+		</div>
 	);
 }

@@ -25,10 +25,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// prospectAdmin 是管理員的 ID（沒有 FK，只記是誰做的）。
 const prospectAdmin = int64(9001)
 
-// newProspect 建立一個業者，mutate 改輸入。名稱預設唯一（T3 的名稱相同要刻意製造）。
 func (f *fixture) newProspect(t *testing.T, name string, mutate func(*CreateProspectInput)) Prospect {
 	t.Helper()
 	in := CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: name, VendorType: VendorBusiness}}
@@ -40,7 +38,6 @@ func (f *fixture) newProspect(t *testing.T, name string, mutate func(*CreatePros
 	return p
 }
 
-// contactList 把每個有值的欄位變成該類型唯一的（也是主要的）聯絡方式。
 func contactList(email, phone, website, social string) []ContactPoint {
 	var out []ContactPoint
 	for _, c := range []ContactPoint{{Kind: ContactEmail, Value: email}, {Kind: ContactPhone, Value: phone}, {Kind: ContactWebsite, Value: website}, {Kind: ContactSocial, Value: social}} {
@@ -63,7 +60,6 @@ func text(s string) *string {
 	return &s
 }
 
-// contactsOf 把聯絡方式寫成「類型:值」，主要的加 *，排序後比較。
 func contactsOf(p Prospect) []string {
 	out := make([]string, 0, len(p.Contacts))
 	for _, c := range p.Contacts {
@@ -77,7 +73,6 @@ func contactsOf(p Prospect) []string {
 	return out
 }
 
-// matchKeys 是業者的聯絡方式在資料庫裡的比對鍵（解析器的輸出，不對外）。
 func (f *fixture) matchKeys(t *testing.T, id int64) []string {
 	t.Helper()
 	ctx := context.Background()
@@ -101,7 +96,6 @@ func (f *fixture) prospectRow(t *testing.T, id int64) Prospect {
 	return p
 }
 
-// archive 以目前的版本封存。
 func (f *fixture) archive(t *testing.T, id int64) Prospect {
 	t.Helper()
 	p, err := f.module.ArchiveProspect(context.Background(), ArchiveProspectInput{ProspectID: id, AdminID: prospectAdmin, ExpectedVersion: f.prospectRow(t, id).Version})
@@ -109,7 +103,6 @@ func (f *fixture) archive(t *testing.T, id int64) Prospect {
 	return p
 }
 
-// merge 以兩邊目前的版本合併。
 func (f *fixture) merge(t *testing.T, winner, loser int64) Prospect {
 	t.Helper()
 	p, err := f.module.MergeProspects(context.Background(), f.mergeInput(t, winner, loser))
@@ -127,7 +120,6 @@ func (f *fixture) restore(t *testing.T, id int64, confirmed ...int64) (Prospect,
 	return f.module.RestoreProspect(context.Background(), RestoreProspectInput{ProspectID: id, AdminID: prospectAdmin, ConfirmedDistinct: confirmed})
 }
 
-// distinctPairs 是資料庫裡全部「不是同一家」的配對（小的在前，依序）。
 func (f *fixture) distinctPairs(t *testing.T) [][2]int64 {
 	t.Helper()
 	ctx := context.Background()
@@ -144,7 +136,6 @@ func (f *fixture) distinctPairs(t *testing.T) [][2]int64 {
 	return out
 }
 
-// duplicatePairs 走完疑似重複清單的每一頁（每頁 1 筆，驗證分頁不漏不重）。
 func (f *fixture) duplicatePairs(t *testing.T) [][2]int64 {
 	t.Helper()
 	var pairs [][2]int64
@@ -168,7 +159,6 @@ func (f *fixture) duplicatePairs(t *testing.T) [][2]int64 {
 	}
 }
 
-// insertSharedKey 繞過模組，把一個聯絡方式（比對鍵相同）直接寫給另一個業者：模擬並行建立漏網的重複。
 func (f *fixture) insertContact(t *testing.T, prospectID int64, kind, value, matchKey string, primary bool) {
 	t.Helper()
 	ctx := context.Background()
@@ -176,7 +166,6 @@ func (f *fixture) insertContact(t *testing.T, prospectID int64, kind, value, mat
 	must(t, err)
 }
 
-// wantUniqueViolation 確認錯誤是資料庫的唯一性違反（繞過應用層直接寫入時的保底）。
 func wantUniqueViolation(t *testing.T, err error, constraint string) {
 	t.Helper()
 	var pgErr *pgconn.PgError
@@ -192,7 +181,6 @@ func wantKind(t *testing.T, err error, kind apperr.Kind) {
 	}
 }
 
-// wantMatchFound 確認錯誤是 PROSPECT_MATCH_FOUND（FailedPrecondition），而且 metadata 列出的相符業者剛好是 ids（由小到大）。
 func wantMatchFound(t *testing.T, err error, ids ...int64) {
 	t.Helper()
 	labels := make([]string, len(ids))
@@ -234,7 +222,6 @@ func TestCreateProspectNormalizesKeysAndStoresDisplayValues(t *testing.T) {
 	}
 }
 
-// P1 的解析器沿用：佔位值不是比對鍵（聯絡方式照原值存），所以幾百筆「待確認」不會被比對成同一家。
 func TestPlaceholderContactsNeverMatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -249,7 +236,6 @@ func TestPlaceholderContactsNeverMatch(t *testing.T) {
 	}
 }
 
-// D6：共用平台的網址（連結聚合頁、電商店面）不是識別力：兩家各自的 linktr.ee 或 pinkoi 頁面都建得起來，不必確認，也不是疑似重複。
 func TestSharedPlatformWebsitesAreNotMatchKeys(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -272,7 +258,6 @@ func TestSharedPlatformWebsitesAreNotMatchKeys(t *testing.T) {
 	}
 }
 
-// T1：統編在 live 的業者之間唯一，由應用層擋下（說明是誰），資料庫是保底。
 func TestTaxIDIsUniqueAmongLiveProspects(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -280,23 +265,18 @@ func TestTaxIDIsUniqueAmongLiveProspects(t *testing.T) {
 	first := f.newProspect(t, "甲", func(in *CreateProspectInput) { in.Fields.TaxID = text("12345678") })
 	_, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "乙", VendorType: VendorBusiness, TaxID: text("12345678")}})
 	wantKind(t, err, apperr.KindAlreadyExists)
-	// 資料庫本身也拒絕（繞過應用層）。
 	_, err = f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.prospects (display_name, vendor_type, tax_id, created_at, updated_at) VALUES ('丙', 'BUSINESS', '12345678', now(), now())`)
 	wantUniqueViolation(t, err, "prospects_tax_id")
 	if _, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "丁", VendorType: VendorBusiness, TaxID: text("1234567")}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("bad format: %v", err)
 	}
-	// 修改撞到統編是 FailedPrecondition（該做的是合併），確認不是同一家也繞不過它。
 	other := f.newProspect(t, "戊", nil)
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: other.ID, ExpectedVersion: other.Version, AdminID: prospectAdmin, TaxID: ptr("12345678"), ConfirmedDistinct: []int64{first.ID}})
 	wantKind(t, err, apperr.KindFailedPrecondition)
-	// 封存之後統編讓出來。
 	f.archive(t, first.ID)
 	f.newProspect(t, "乙", func(in *CreateProspectInput) { in.Fields.TaxID = text("12345678") })
 }
 
-// D3：聯絡方式的比對鍵相同是比對訊號、不是唯一鍵：大小寫、電話格式、網址的差異都是同一個鍵；Create 回 PROSPECT_MATCH_FOUND
-// 列出相符的業者，確認不是同一家才建立，並記下配對；之後這一對不再擋、不再出現在疑似重複清單。
 func TestSharedContactKeyNeedsConfirmationThenIsRemembered(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -319,11 +299,9 @@ func TestSharedContactKeyNeedsConfirmationThenIsRemembered(t *testing.T) {
 	if n := f.prospectCount(t); n != before || len(f.distinctPairs(t)) != 0 {
 		t.Fatalf("a rejected create wrote something: prospects %d -> %d pairs=%v", before, n, f.distinctPairs(t))
 	}
-	// 確認一個不相干的 ID 不算確認相符的那一個，也不會被記下。
 	stranger := f.newProspect(t, "路人", nil)
 	_, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "乙", VendorType: VendorBusiness}, Contacts: contactList("sales@example.com", "", "", ""), ConfirmedDistinct: []int64{stranger.ID}})
 	wantMatchFound(t, err, holder.ID)
-	// 確認之後建立成功，配對在同一個 transaction 記下（較小的 ID 在前），而且不記沒有相符的 ID。
 	second, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "乙", VendorType: VendorBusiness}, Contacts: contactList("sales@example.com", "", "", ""), ConfirmedDistinct: []int64{holder.ID, stranger.ID}})
 	must(t, err)
 	if got := f.distinctPairs(t); !slices.Equal(got, [][2]int64{{holder.ID, second.ID}}) {
@@ -337,19 +315,16 @@ func TestSharedContactKeyNeedsConfirmationThenIsRemembered(t *testing.T) {
 	if pairs := f.duplicatePairs(t); len(pairs) != 0 {
 		t.Fatalf("a confirmed pair is still listed: %v", pairs)
 	}
-	// 第三家撞到前兩家：兩家都要確認；只確認一家仍然被擋。
 	_, err = f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "丁", VendorType: VendorBusiness}, Contacts: contactList("SALES@example.com", "", "", ""), ConfirmedDistinct: []int64{holder.ID}})
 	wantMatchFound(t, err, holder.ID, second.ID)
 	f.newProspect(t, "丁", func(in *CreateProspectInput) {
 		withContact("SALES@example.com", "", "", "")(in)
 		in.ConfirmedDistinct = []int64{second.ID, holder.ID}
 	})
-	// 資料庫不強制比對鍵唯一（並行建立的兩筆都會成功）。
 	loose := f.newProspect(t, "戊", nil)
 	f.insertContact(t, loose.ID, "EMAIL", "sales@example.com", "EMAIL:sales@example.com", true)
 }
 
-// D4：疑似重複是尚未處理的候選配對：名稱相同、或比對鍵相同（並行建立漏網的），排除已標記不是同一家的；可以分頁，不是截斷在 500 對。
 func TestDuplicatesAreUnresolvedPairsBySameNameOrSharedKey(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -370,7 +345,6 @@ func TestDuplicatesAreUnresolvedPairsBySameNameOrSharedKey(t *testing.T) {
 	if got := f.duplicatePairs(t); !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
-	// 每一對都說明命中的原因：名稱相同是 name，比對鍵相同是鍵的種類；名稱與鍵都相同時兩個都列。
 	h := f.newProspect(t, "雙重", withContact("both@example.com", "", "", ""))
 	i := f.newProspect(t, "雙重", nil)
 	f.insertContact(t, i.ID, "EMAIL", "both@example.com", "EMAIL:both@example.com", true)
@@ -391,10 +365,8 @@ func TestDuplicatesAreUnresolvedPairsBySameNameOrSharedKey(t *testing.T) {
 			t.Fatalf("pair %v matched_on=%v, want %v", pair, reasons[pair], on)
 		}
 	}
-	// 這兩筆只為了上面的斷言，封存之後不影響後面的清單。
 	f.archive(t, h.ID)
 	f.archive(t, i.ID)
-	// 標記不是同一家之後，那一對不再出現：名稱相同的一對（直接標記）與比對鍵相同的一對（經修改聯絡方式的確認流程）。
 	_, err = f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.prospect_distinct_pairs VALUES ($1, $2, $3, now())", a.ID, b.ID, prospectAdmin)
 	must(t, err)
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: e.ID, ExpectedVersion: e.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "shared@example.com", Primary: true}, {Kind: ContactPhone, Value: "02-1111-2222", Primary: true}}})
@@ -404,7 +376,6 @@ func TestDuplicatesAreUnresolvedPairsBySameNameOrSharedKey(t *testing.T) {
 	if got, want := f.duplicatePairs(t), [][2]int64{{a.ID, c.ID}, {b.ID, c.ID}}; !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
-	// 封存的不在清單裡。
 	f.archive(t, c.ID)
 	if got := f.duplicatePairs(t); len(got) != 0 {
 		t.Fatalf("pairs=%v", got)
@@ -419,13 +390,11 @@ func TestUpdateProspectReplacesTheContactListAndKeepsOmittedFields(t *testing.T)
 		withContact("old@example.com", "02-1111-2222", "", "")(in)
 		in.Fields.Category, in.Fields.ProductSummary = text("水果"), text("芒果")
 	})
-	// 沒有帶 Contacts：聯絡方式原樣保留。
 	same, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin + 1, Region: ptr("台南")})
 	must(t, err)
 	if got := contactsOf(same); !slices.Equal(got, []string{"EMAIL:old@example.com*", "PHONE:02-1111-2222*"}) || *same.Category != "水果" || *same.Region != "台南" || *same.UpdatedByAdminID != prospectAdmin+1 || *same.CreatedByAdminID != prospectAdmin {
 		t.Fatalf("same=%+v", same)
 	}
-	// 整批替換：新的主要 email、舊的留成非主要；電話原樣。
 	updated, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: same.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{
 		{Kind: ContactEmail, Value: "New@Example.com", Primary: true}, {Kind: ContactEmail, Value: "old@example.com", Primary: false}, {Kind: ContactPhone, Value: "02-1111-2222", Primary: false},
 	}})
@@ -436,7 +405,6 @@ func TestUpdateProspectReplacesTheContactListAndKeepsOmittedFields(t *testing.T)
 	if got, want := f.matchKeys(t, p.ID), []string{"EMAIL:new@example.com", "EMAIL:old@example.com", "PHONE:0211112222"}; !slices.Equal(got, want) {
 		t.Fatalf("keys=%v, want %v", got, want)
 	}
-	// 同一批再送一次：沒有改變，不寫入（版本不變）。
 	again, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: updated.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{
 		{Kind: ContactPhone, Value: "02-1111-2222", Primary: true}, {Kind: ContactEmail, Value: "old@example.com", Primary: false}, {Kind: ContactEmail, Value: " New@Example.com ", Primary: true},
 	}})
@@ -444,7 +412,6 @@ func TestUpdateProspectReplacesTheContactListAndKeepsOmittedFields(t *testing.T)
 	if again.Version != updated.Version || !again.UpdatedAt.Equal(updated.UpdatedAt) {
 		t.Fatalf("an unchanged contact list wrote the row: %+v", again)
 	}
-	// 同類型多個而沒有（或有兩個）主要的：拒絕，什麼都不寫。
 	for name, bad := range map[string][]ContactPoint{
 		"沒有主要的": {{Kind: ContactEmail, Value: "a@example.com", Primary: false}, {Kind: ContactEmail, Value: "b@example.com", Primary: false}},
 		"兩個主要的": {{Kind: ContactEmail, Value: "a@example.com", Primary: true}, {Kind: ContactEmail, Value: "b@example.com", Primary: true}},
@@ -455,7 +422,6 @@ func TestUpdateProspectReplacesTheContactListAndKeepsOmittedFields(t *testing.T)
 			t.Fatalf("%s: err=%v", name, err)
 		}
 	}
-	// 空清單清掉全部聯絡方式與它們的比對鍵；舊的 email 讓出來，別人可以用而不需要確認。
 	cleared, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: updated.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{}})
 	must(t, err)
 	if len(cleared.Contacts) != 0 || len(f.matchKeys(t, p.ID)) != 0 || cleared.Version != updated.Version+1 {
@@ -464,8 +430,6 @@ func TestUpdateProspectReplacesTheContactListAndKeepsOmittedFields(t *testing.T)
 	f.newProspect(t, "乙", withContact("old@example.com", "", "", ""))
 }
 
-// 改到聯絡方式而撞到別人的比對鍵：回 PROSPECT_MATCH_FOUND，什麼都不改（連同一次請求裡的其他欄位）；確認之後寫入並記下配對，
-// 之後同一對不再擋；沒有改到聯絡方式的修改不受未處理的重複影響。
 func TestUpdateProspectContactMatchNeedsConfirmation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -488,24 +452,21 @@ func TestUpdateProspectContactMatchNeedsConfirmation(t *testing.T) {
 	if got := f.distinctPairs(t); !slices.Equal(got, [][2]int64{{taken.ID, p.ID}}) {
 		t.Fatalf("pairs=%v", got)
 	}
-	// 同一對已經確認過：再改聯絡方式（仍含同一個鍵）不再被擋，也不必再帶確認。
 	next, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: moved.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "Taken@example.com", Primary: true}, {Kind: ContactPhone, Value: "02-1111-2222", Primary: true}}})
 	must(t, err)
-	// 沒有改到聯絡方式的修改，不查比對。
 	third := f.newProspect(t, "丙", nil)
 	f.insertContact(t, third.ID, "EMAIL", "taken@example.com", "EMAIL:taken@example.com", true)
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: next.Version, AdminID: prospectAdmin, ProductSummary: ptr("摘要")})
 	must(t, err)
 }
 
-// 樂觀鎖（P4）：舊實作的文字欄位是 last-write-wins；現在整列有版本，過期的版本衝突，沒有改變的更新不動版本。
 func TestUpdateProspectOptimisticLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	p := f.newProspect(t, "甲", nil)
 	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, AdminID: prospectAdmin, DisplayName: ptr("新")})
-	wantKind(t, err, apperr.KindInvalidInput) // 沒帶版本
+	wantKind(t, err, apperr.KindInvalidInput)
 	same, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, DisplayName: ptr("甲")})
 	must(t, err)
 	if same.Version != p.Version || !same.UpdatedAt.Equal(p.UpdatedAt) {
@@ -515,10 +476,8 @@ func TestUpdateProspectOptimisticLock(t *testing.T) {
 	must(t, err)
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, DisplayName: ptr("丙")})
 	wantKind(t, err, apperr.KindVersionConflict)
-	// 過期的版本即使沒有改變也衝突。
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, DisplayName: ptr("乙")})
 	wantKind(t, err, apperr.KindVersionConflict)
-	// 招商狀態不能手動設成已入駐。
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version + 1, AdminID: prospectAdmin, OutreachStatus: ptr(OutreachConverted)})
 	wantKind(t, err, apperr.KindInvalidInput)
 }
@@ -531,7 +490,6 @@ func TestArchiveNeedsTheCurrentVersionAndYieldsTaxIDAndMatching(t *testing.T) {
 		withContact("shared@example.com", "", "", "")(in)
 		in.Fields.TaxID = text("11111111")
 	})
-	// 過期或沒帶的版本：衝突或 InvalidInput，什麼都不寫。
 	_, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin})
 	wantKind(t, err, apperr.KindInvalidInput)
 	edited, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: a.ID, ExpectedVersion: a.Version, AdminID: prospectAdmin, Region: ptr("台北")})
@@ -546,18 +504,15 @@ func TestArchiveNeedsTheCurrentVersionAndYieldsTaxIDAndMatching(t *testing.T) {
 	if archived.Status != ProspectStatusArchived || archived.Version != edited.Version+1 || !slices.Equal(contactsOf(archived), []string{"EMAIL:shared@example.com*"}) {
 		t.Fatalf("archived=%+v", archived)
 	}
-	// 重新讀到封存之後的版本再送一次是 no-op。
 	again, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: archived.Version})
 	must(t, err)
 	if again.Version != archived.Version {
 		t.Fatalf("archive is not idempotent: %+v", again)
 	}
-	// 封存的業者讓出統編，也不再被比對：別人用同一個 email 與統編建立不需要確認。
 	b := f.newProspect(t, "乙", func(in *CreateProspectInput) {
 		withContact("shared@example.com", "", "", "")(in)
 		in.Fields.TaxID = text("11111111")
 	})
-	// 統編被拿走：還原回 FailedPrecondition，確認不是同一家也一樣；沒有寫任何東西。
 	_, err = f.restore(t, a.ID)
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	if _, err = f.restore(t, a.ID, b.ID); apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -570,7 +525,6 @@ func TestArchiveNeedsTheCurrentVersionAndYieldsTaxIDAndMatching(t *testing.T) {
 	if got := f.prospectRow(t, a.ID); got.Status != ProspectStatusArchived || len(f.distinctPairs(t)) != 0 {
 		t.Fatalf("failed restore changed the row: %+v pairs=%v", got, f.distinctPairs(t))
 	}
-	// 統編讓出之後，剩下聯絡方式的比對鍵被 b 佔著：回 PROSPECT_MATCH_FOUND，確認不是同一家才還原並記下配對。
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: b.ID, ExpectedVersion: b.Version, AdminID: prospectAdmin, TaxID: ptr("")})
 	must(t, err)
 	_, err = f.restore(t, a.ID)
@@ -583,7 +537,6 @@ func TestArchiveNeedsTheCurrentVersionAndYieldsTaxIDAndMatching(t *testing.T) {
 	if restored.Status != ProspectStatusActive || restored.Version != archived.Version+1 || !slices.Equal(f.distinctPairs(t)[0][:], []int64{a.ID, b.ID}) {
 		t.Fatalf("restored=%+v pairs=%v", restored, f.distinctPairs(t))
 	}
-	// 已經是進行中的重送回傳目前的業者。
 	resent, err := f.restore(t, a.ID)
 	must(t, err)
 	if resent.Version != restored.Version {
@@ -601,17 +554,12 @@ func TestWritesRequireAnActiveProspect(t *testing.T) {
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: archived.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: "t"}})
 	wantKind(t, err, apperr.KindFailedPrecondition)
-	if len(f.media.finalized) != 0 {
-		t.Fatalf("finalized for an archived prospect: %v", f.media.finalized)
-	}
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: p.ID, StoreID: 1, AdminID: prospectAdmin, ExpectedVersion: archived.Version})
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	_, err = f.module.Prospect(ctx, p.ID+999)
 	wantKind(t, err, apperr.KindNotFound)
 }
 
-// 合併（D5）：輸家的聯絡方式併入贏家（同一個比對鍵只留一列、贏家的主要聯絡方式不變）、「不是同一家」的配對改掛贏家，輸家
-// 的聯絡方式與配對移走；合併帶來的聯絡方式看得見，也能經 UpdateProspect 移除。
 func TestMergeUnionsContactsAndRepointsDistinctPairs(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -626,7 +574,7 @@ func TestMergeUnionsContactsAndRepointsDistinctPairs(t *testing.T) {
 			{Kind: ContactPhone, Value: "+886-2-3333-4444", Primary: true}, {Kind: ContactWebsite, Value: "https://www.loser.tw", Primary: true},
 		}
 		in.CategoryIDs = []string{"fruit", "veg"}
-		in.ConfirmedDistinct = []int64{winner.ID} // 與贏家共用 w@example.com：確認不是同一家，記下 (贏家, 輸家) 這一對
+		in.ConfirmedDistinct = []int64{winner.ID}
 	})
 	other := f.newProspect(t, "旁人", nil)
 	third := f.newProspect(t, "第三人", nil)
@@ -645,11 +593,9 @@ func TestMergeUnionsContactsAndRepointsDistinctPairs(t *testing.T) {
 	if gone.Status != ProspectStatusArchived || gone.MergedInto == nil || *gone.MergedInto != winner.ID || len(gone.Contacts) != 0 || len(gone.CategoryIDs) != 0 {
 		t.Fatalf("loser=%+v", gone)
 	}
-	// 配對：贏家的（含已有的重複，只留一列）加上輸家改掛過來的；輸家的與贏家對輸家的標記都消失（明確合併就是撤銷那個標記）。
 	if got, want := f.distinctPairs(t), [][2]int64{{winner.ID, other.ID}, {winner.ID, third.ID}}; !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
-	// 輸家的 email 之後再建立：撞到贏家，預覽也指向贏家。
 	_, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "再匯入", VendorType: VendorBusiness}, Contacts: contactList("L@example.com", "", "", "")})
 	wantMatchFound(t, err, winner.ID)
 	matches, err := f.module.PreviewProspect(ctx, ProspectPreviewInput{Contacts: contactList("l@example.com", "+886-2-3333-4444", "", "")})
@@ -657,14 +603,12 @@ func TestMergeUnionsContactsAndRepointsDistinctPairs(t *testing.T) {
 	if len(matches) != 1 || matches[0].Prospect.ID != winner.ID || !slices.Equal(matches[0].MatchedOn, []MatchReason{ReasonEmail, ReasonPhone}) {
 		t.Fatalf("preview=%+v", matches)
 	}
-	// 被合併的列不可還原，也不能再被合併或轉換。
 	_, err = f.restore(t, loser.ID)
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	_, err = f.module.MergeProspects(ctx, f.mergeInput(t, winner.ID, loser.ID))
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	_, err = f.module.MergeProspects(ctx, MergeProspectsInput{WinnerID: winner.ID, LoserID: winner.ID, AdminID: prospectAdmin, WinnerVersion: 1, LoserVersion: 1})
 	wantKind(t, err, apperr.KindInvalidInput)
-	// 合併帶來的聯絡方式可以移除；沒移除的不會弄丟。
 	updated, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: winner.ID, ExpectedVersion: merged.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{
 		{Kind: ContactEmail, Value: "w@example.com", Primary: true}, {Kind: ContactEmail, Value: "l@example.com", Primary: false}, {Kind: ContactPhone, Value: "02-1111-1111", Primary: true}, {Kind: ContactWebsite, Value: "https://www.loser.tw", Primary: true},
 	}})
@@ -677,7 +621,6 @@ func TestMergeUnionsContactsAndRepointsDistinctPairs(t *testing.T) {
 	}
 }
 
-// 贏家在某個類型沒有聯絡方式時，輸家那個類型的主要的成為主要的；贏家沒有主要的類型不會留下沒有主要的聯絡方式。
 func TestMergeKeepsExactlyOnePrimaryPerKind(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -695,7 +638,6 @@ func TestMergeKeepsExactlyOnePrimaryPerKind(t *testing.T) {
 	}
 }
 
-// 兩邊都要帶讀到的版本：任何一邊過期都是 VersionConflict，什麼都不寫（也不發事件）。
 func TestStaleVersionsRejectMergeConvertAndArchiveWithoutWriting(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -707,11 +649,11 @@ func TestStaleVersionsRejectMergeConvertAndArchiveWithoutWriting(t *testing.T) {
 	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: loser.ID, ExpectedVersion: loser.Version, AdminID: prospectAdmin, Region: ptr("花蓮")})
 	must(t, err)
 	in := MergeProspectsInput{WinnerID: winner.ID, LoserID: loser.ID, AdminID: prospectAdmin, WinnerVersion: winner.Version, LoserVersion: loser.Version}
-	_, err = f.module.MergeProspects(ctx, in) // 輸家過期
+	_, err = f.module.MergeProspects(ctx, in)
 	wantKind(t, err, apperr.KindVersionConflict)
 	fresh := in
 	fresh.LoserVersion = f.prospectRow(t, loser.ID).Version
-	fresh.WinnerVersion = winner.Version + 1 // 贏家過期
+	fresh.WinnerVersion = winner.Version + 1
 	_, err = f.module.MergeProspects(ctx, fresh)
 	wantKind(t, err, apperr.KindVersionConflict)
 	for _, bad := range []MergeProspectsInput{{WinnerID: winner.ID, LoserID: loser.ID, AdminID: prospectAdmin, WinnerVersion: winner.Version}, {WinnerID: winner.ID, LoserID: loser.ID, AdminID: prospectAdmin, LoserVersion: loser.Version}} {
@@ -733,14 +675,12 @@ func TestStaleVersionsRejectMergeConvertAndArchiveWithoutWriting(t *testing.T) {
 	if len(merged.all()) != 0 || len(archived.all()) != 0 {
 		t.Fatalf("events: merged=%+v archived=%+v", merged.all(), archived.all())
 	}
-	// 帶目前的版本就成功。
 	f.merge(t, winner.ID, loser.ID)
 	if len(merged.all()) != 1 {
 		t.Fatalf("merged=%+v", merged.all())
 	}
 }
 
-// 兩個管理員拿著同一個版本同時改：一個成功、一個版本衝突，不會互相覆蓋。
 func TestConcurrentProspectUpdatesConflict(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -774,7 +714,6 @@ func TestConcurrentProspectUpdatesConflict(t *testing.T) {
 	}
 }
 
-// 統編只在贏家沒有時搬過去；輸家的統編一律釋放。已經被輸家吸收的列在路徑壓縮後直接指向最後的贏家。
 func TestMergeTaxIDAndPathCompression(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -789,7 +728,6 @@ func TestMergeTaxIDAndPathCompression(t *testing.T) {
 	if got := f.prospectRow(t, withTax.ID); got.TaxID != nil {
 		t.Fatalf("loser kept its tax id: %+v", got)
 	}
-	// 贏家已經有統編：輸家的不搬，也釋放（之後別人可以用）。
 	has := f.newProspect(t, "贏家有統編", func(in *CreateProspectInput) { in.Fields.TaxID = text("33333333") })
 	loserTax := f.newProspect(t, "輸家有統編", func(in *CreateProspectInput) { in.Fields.TaxID = text("44444444") })
 	merged, err = f.module.MergeProspects(ctx, f.mergeInput(t, has.ID, loserTax.ID))
@@ -798,7 +736,6 @@ func TestMergeTaxIDAndPathCompression(t *testing.T) {
 		t.Fatalf("winner's tax id was overwritten: %+v", merged)
 	}
 	f.newProspect(t, "拿走 4444", func(in *CreateProspectInput) { in.Fields.TaxID = text("44444444") })
-	// 路徑壓縮：absorbed 併進 mid，mid 再併進 top，absorbed 直接指向 top。
 	top := f.newProspect(t, "top", nil)
 	mid := f.newProspect(t, "mid", nil)
 	absorbed := f.newProspect(t, "absorbed", nil)
@@ -813,58 +750,44 @@ func TestMergeTaxIDAndPathCompression(t *testing.T) {
 	}
 }
 
-func (f *fixture) prospectRef(refType string, prospectID int64) media.Ref {
-	return f.storeRef(refType, prospectID)
-}
-
-func (f *fixture) syncProspectImages(t *testing.T, id int64) {
+func (f *fixture) stageProspectImage(t *testing.T) (string, uuid.UUID) {
 	t.Helper()
-	f.syncMedia(t, f.prospectRef(media.RefTypeSellerProspectLogo, id))
-	f.syncMedia(t, f.prospectRef(media.RefTypeSellerProspectCover, id))
+	return f.stagePublic(t, media.Uploader{ID: prospectAdmin, Admin: true})
 }
 
-// 圖片併進 UpdateProspect：版本條件寫入、以 prospect_id 為 ref；換圖只有被換掉的那一張退場；文字、聯絡方式與兩張圖在同一個版本
-// 條件的 transaction 內寫入，版本只加一。
-func TestProspectImagesLinkByProspectIDAndUseVersion(t *testing.T) {
+func TestProspectImagesAreConfirmedWithTheProspectAndUseVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	p := f.newProspect(t, "甲", nil)
+	oneToken, one := f.stageProspectImage(t)
+	coverToken, cover := f.stageProspectImage(t)
 	updated, err := f.module.UpdateProspect(ctx, UpdateProspectInput{
 		ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, ProductSummary: ptr("芒果"),
 		Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "a@example.com", Primary: true}},
-		Logo:     &ProspectImageUpload{StagedToken: "one", SourceURL: "https://source.example/a"},
-		Cover:    &ProspectImageUpload{StagedToken: "cover"},
+		Logo:     &ProspectImageUpload{StagedToken: oneToken, SourceURL: "https://source.example/a"},
+		Cover:    &ProspectImageUpload{StagedToken: coverToken},
 	})
 	must(t, err)
-	if updated.Version != p.Version+1 || updated.LogoKey == nil || *updated.LogoKey != media.RefTypeSellerProspectLogo+"/one" || *updated.LogoSourceURL != "https://source.example/a" ||
-		updated.CoverKey == nil || *updated.CoverKey != media.RefTypeSellerProspectCover+"/cover" || updated.CoverSourceURL != nil || *updated.ProductSummary != "芒果" || len(updated.Contacts) != 1 {
+	if updated.Version != p.Version+1 || updated.LogoKey == nil || *updated.LogoKey != f.objectKey(t, one) || *updated.LogoSourceURL != "https://source.example/a" ||
+		updated.CoverKey == nil || *updated.CoverKey != f.objectKey(t, cover) || updated.CoverSourceURL != nil || *updated.ProductSummary != "芒果" || len(updated.Contacts) != 1 {
 		t.Fatalf("updated=%+v", updated)
 	}
-	if !slices.Equal(f.media.finalized, []string{media.RefTypeSellerProspectLogo, media.RefTypeSellerProspectCover}) {
-		t.Fatalf("finalized=%+v", f.media.finalized)
-	}
-	logoRef := f.prospectRef(media.RefTypeSellerProspectLogo, p.ID)
-	if got := f.media.Referenced(logoRef); len(got) != 0 {
-		t.Fatalf("寫入不得建立引用：%v", got)
-	}
-	f.syncMedia(t, logoRef)
-	if got := f.media.Referenced(logoRef); fmt.Sprint(got) != "[asset-one]" {
-		t.Fatalf("references=%v", got)
-	}
-	// 只換 logo：封面原樣保留；同步 job 登記新的、精確解除被換掉的。
-	again, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: updated.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: "two"}})
+	f.wantAsset(t, one, "ACTIVE")
+	f.wantAsset(t, cover, "ACTIVE")
+	twoToken, two := f.stageProspectImage(t)
+	again, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: updated.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: twoToken}})
 	must(t, err)
-	f.syncMedia(t, logoRef)
-	if got := f.media.Referenced(logoRef); fmt.Sprint(got) != "[asset-two]" || again.LogoSourceURL != nil || again.CoverKey == nil || *again.CoverKey != *updated.CoverKey {
-		t.Fatalf("references=%v again=%+v", got, again)
+	if again.LogoSourceURL != nil || again.CoverKey == nil || *again.CoverKey != *updated.CoverKey {
+		t.Fatalf("again=%+v", again)
 	}
-	// 被換掉的圖不能寫回：同一個 staged token 重新轉正會回到同一個資產。
-	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: again.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: "one"}})
+	f.wantAsset(t, two, "ACTIVE")
+	f.wantAsset(t, one, "DELETING")
+	f.wantAsset(t, cover, "ACTIVE")
+	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: again.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: oneToken}})
 	wantKind(t, err, apperr.KindInvalidInput)
 }
 
-// 來源網址選填、只收 https；空白的 token 不是圖片。這些都在轉正之前拒絕。
 func TestProspectImageUploadValidation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -881,18 +804,29 @@ func TestProspectImageUploadValidation(t *testing.T) {
 			t.Fatalf("%s: err=%v", name, err)
 		}
 	}
-	if len(f.media.finalized) != 0 {
-		t.Fatalf("finalized=%v", f.media.finalized)
-	}
-	got, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, Cover: &ProspectImageUpload{StagedToken: "ok", SourceURL: " https://source.example/b "}})
+	okToken, ok := f.stageProspectImage(t)
+	got, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, Cover: &ProspectImageUpload{StagedToken: okToken, SourceURL: " https://source.example/b "}})
 	must(t, err)
 	if got.CoverSourceURL == nil || *got.CoverSourceURL != "https://source.example/b" {
 		t.Fatalf("got=%+v", got)
 	}
+	f.wantAsset(t, ok, "ACTIVE")
 }
 
-// 被拒絕的請求不消耗 staged token（比照店家的 TestRejectedProfileUpdateDoesNotConsumeTheStagedToken）：過期的版本、不合法的欄位、
-// 撞到比對鍵、撞到統編都在轉正之前拒絕；修正之後用同一個 token 重送成功。
+func TestProspectImagesMustBePublicAssets(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	p := f.newProspect(t, "甲", nil)
+	token, asset := f.stageSecure(t, media.Uploader{ID: prospectAdmin, Admin: true}, evidencePDF("logo"))
+	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: token}})
+	wantKind(t, err, apperr.KindInvalidInput)
+	f.wantAsset(t, asset, "STAGED")
+	if got := f.prospectRow(t, p.ID); got.LogoKey != nil || got.Version != p.Version {
+		t.Fatalf("寫入了：%+v", got)
+	}
+}
+
 func TestRejectedProspectUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -902,7 +836,8 @@ func TestRejectedProspectUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 		in.Fields.TaxID = text("12345678")
 	})
 	p := f.newProspect(t, "乙", nil)
-	logo := &ProspectImageUpload{StagedToken: "logo1"}
+	logoToken, logoAsset := f.stageProspectImage(t)
+	logo := &ProspectImageUpload{StagedToken: logoToken}
 	for name, c := range map[string]struct {
 		in   UpdateProspectInput
 		want apperr.Kind
@@ -915,8 +850,8 @@ func TestRejectedProspectUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 		c.in.ProspectID, c.in.AdminID, c.in.Logo = p.ID, prospectAdmin, logo
 		_, err := f.module.UpdateProspect(ctx, c.in)
 		wantKind(t, err, c.want)
-		if len(f.media.finalized) != 0 {
-			t.Fatalf("%s: token finalized by a rejected request: %v", name, f.media.finalized)
+		if state := f.assetState(t, logoAsset); state != "STAGED" {
+			t.Fatalf("%s: token confirmed by a rejected request: %s", name, state)
 		}
 	}
 	if got := f.prospectRow(t, p.ID); got.Version != p.Version || got.LogoKey != nil {
@@ -927,92 +862,72 @@ func TestRejectedProspectUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 		Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "Taken@example.com", Primary: true}}, ConfirmedDistinct: []int64{taken.ID},
 	})
 	must(t, err)
-	if len(f.media.finalized) != 1 || updated.LogoKey == nil || updated.Version != p.Version+1 || len(updated.Contacts) != 1 {
-		t.Fatalf("retry: finalized=%v prospect=%+v", f.media.finalized, updated)
+	f.wantAsset(t, logoAsset, "ACTIVE")
+	if updated.LogoKey == nil || updated.Version != p.Version+1 || len(updated.Contacts) != 1 {
+		t.Fatalf("retry: prospect=%+v", updated)
 	}
 }
 
-// 換圖的並行：轉正之後、寫入之前業者被別人改了，版本條件讓這次寫入衝突，什麼都不寫。
 func TestProspectImageWriteLosesToAConcurrentEdit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	p := f.newProspect(t, "甲", nil)
-	f.media.onFinalize = func() {
-		_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin + 1, Region: ptr("宜蘭")})
-		must(t, err)
-	}
-	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, ProductSummary: ptr("摘要"), Logo: &ProspectImageUpload{StagedToken: "late"}})
+	token, asset := f.stageProspectImage(t)
+	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin + 1, Region: ptr("宜蘭")})
+	must(t, err)
+	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, ProductSummary: ptr("摘要"), Logo: &ProspectImageUpload{StagedToken: token}})
 	wantKind(t, err, apperr.KindVersionConflict)
 	got := f.prospectRow(t, p.ID)
 	if got.Version != p.Version+1 || got.LogoKey != nil || got.ProductSummary != nil || *got.Region != "宜蘭" {
 		t.Fatalf("got=%+v", got)
 	}
+	f.wantAsset(t, asset, "STAGED")
 }
 
-// D16：封存與合併把圖片欄位清掉、同一個 transaction 把清掉的圖記成退場並排入同步；同步 job 精確解除它們。封存之後的還原
-// 不會把圖帶回來，所以被清掉的圖不會再被寫回。
-func TestArchiveAndMergeRetireImagesAndSyncUnlinksThem(t *testing.T) {
+func TestArchiveAndMergeMarkImagesDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	withImages := func(name string) Prospect {
+	withImages := func(name string) (Prospect, []uuid.UUID, []string) {
 		p := f.newProspect(t, name, nil)
-		p, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: name + "-logo"}, Cover: &ProspectImageUpload{StagedToken: name + "-cover"}})
+		logoToken, logo := f.stageProspectImage(t)
+		coverToken, cover := f.stageProspectImage(t)
+		p, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: logoToken}, Cover: &ProspectImageUpload{StagedToken: coverToken}})
 		must(t, err)
-		return p
+		f.wantAsset(t, logo, "ACTIVE")
+		f.wantAsset(t, cover, "ACTIVE")
+		return p, []uuid.UUID{logo, cover}, []string{logoToken, coverToken}
 	}
-	archivedSource := withImages("封存")
-	f.syncProspectImages(t, archivedSource.ID)
-	jobsBefore := f.jobs.count("seller.media_sync")
+	archivedSource, archivedAssets, archivedTokens := withImages("封存")
 	archived, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: archivedSource.ID, AdminID: prospectAdmin, ExpectedVersion: archivedSource.Version})
 	must(t, err)
 	if archived.LogoKey != nil || archived.CoverKey != nil {
 		t.Fatalf("archived prospect still points at images: %+v", archived)
 	}
-	if got := f.jobs.count("seller.media_sync"); got != jobsBefore+2 {
-		t.Fatalf("archive enqueued %d sync jobs, want one per image kind", got-jobsBefore)
+	for _, id := range archivedAssets {
+		f.wantAsset(t, id, "DELETING")
 	}
-	f.syncProspectImages(t, archived.ID)
-	for _, refType := range []string{media.RefTypeSellerProspectLogo, media.RefTypeSellerProspectCover} {
-		if got := f.media.Referenced(f.prospectRef(refType, archived.ID)); len(got) != 0 {
-			t.Fatalf("%s: references=%v, want everything unlinked", refType, got)
-		}
-	}
-	// 封存、還原、換圖：目前的圖照樣被登記，舊圖不會回來。
-	newToken, oldToken := fmt.Sprintf("%s-new", "restored"), fmt.Sprintf("%s-logo", "封存")
+	newToken, newAsset := f.stageProspectImage(t)
 	restored, err := f.restore(t, archived.ID)
 	must(t, err)
 	changed, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: archived.ID, ExpectedVersion: restored.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: newToken}})
 	must(t, err)
-	f.syncProspectImages(t, archived.ID)
-	if got := f.media.Referenced(f.prospectRef(media.RefTypeSellerProspectLogo, archived.ID)); fmt.Sprint(got) != "[asset-restored-new]" {
-		t.Fatalf("restore then change image: references=%v", got)
-	}
-	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: archived.ID, ExpectedVersion: changed.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: oldToken}})
+	f.wantAsset(t, newAsset, "ACTIVE")
+	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: archived.ID, ExpectedVersion: changed.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: archivedTokens[0]}})
 	wantKind(t, err, apperr.KindInvalidInput)
-	// 合併的輸家一樣。
 	winner := f.newProspect(t, "贏家", nil)
-	loser := withImages("輸家")
-	f.syncProspectImages(t, loser.ID)
-	jobsBefore = f.jobs.count("seller.media_sync")
+	loser, loserAssets, _ := withImages("輸家")
 	_, err = f.module.MergeProspects(ctx, f.mergeInput(t, winner.ID, loser.ID))
 	must(t, err)
-	if got := f.jobs.count("seller.media_sync"); got != jobsBefore+2 {
-		t.Fatalf("merge enqueued %d sync jobs, want one per image kind", got-jobsBefore)
-	}
-	f.syncProspectImages(t, loser.ID)
-	for _, refType := range []string{media.RefTypeSellerProspectLogo, media.RefTypeSellerProspectCover} {
-		if got := f.media.Referenced(f.prospectRef(refType, loser.ID)); len(got) != 0 {
-			t.Fatalf("%s: references=%v, want everything unlinked", refType, got)
-		}
+	for _, id := range loserAssets {
+		f.wantAsset(t, id, "DELETING")
 	}
 	if got := f.prospectRow(t, loser.ID); got.LogoKey != nil || got.CoverKey != nil {
 		t.Fatalf("merged loser still points at images: %+v", got)
 	}
 }
 
-// 轉成店家：converted_store_id 指向 store_id（不是帳號）；轉過一次之後再轉被擋；同一個店家只能被一個業者認領。
 func TestConvertProspectToStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1028,18 +943,15 @@ func TestConvertProspectToStore(t *testing.T) {
 	if s.StoreID == accountID {
 		t.Fatal("fixture must keep store_id and account_id apart")
 	}
-	// 二次轉換：同一個業者轉到別的店家，也被擋（不會覆蓋 converted_store_id）。
 	_, other := f.open(t)
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: p.ID, StoreID: other.StoreID, AdminID: prospectAdmin, ExpectedVersion: converted.Version})
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	if got := f.prospectRow(t, p.ID); *got.ConvertedStore != s.StoreID {
 		t.Fatalf("second conversion overwrote converted_store_id: %+v", got)
 	}
-	// 同一個店家被另一個業者認領：AlreadyExists。
 	q := f.newProspect(t, "乙", nil)
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID, AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindAlreadyExists)
-	// 店家不存在、已關閉都是 NotFound；錯誤的轉換不改業者。
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID + 9999, AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.module.CloseCurrent(ctx, accountID)
@@ -1049,7 +961,6 @@ func TestConvertProspectToStore(t *testing.T) {
 	if got := f.prospectRow(t, q.ID); got.Status != ProspectStatusActive {
 		t.Fatalf("failed conversion changed the prospect: %+v", got)
 	}
-	// 已入駐的業者不能封存或修改，但仍佔著比對鍵。
 	_, err = f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: p.ID, AdminID: prospectAdmin, ExpectedVersion: converted.Version})
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	_, err = f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "丙", VendorType: VendorBusiness}, Contacts: contactList("conv@example.com", "", "", "")})
@@ -1077,14 +988,13 @@ func TestConcurrentConversionOfOneProspectSucceedsOnce(t *testing.T) {
 	}
 }
 
-// 統編對帳以 KYC 申請的 store_id 為鍵（舊實作以 account_id 取店家，不分 stint）：只對得上目前的 stint。
 func TestTaxIDMatchesAreKeyedByStoreID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	insertApplication := func(storeID int64, taxID string, status string) {
-		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.kyc_applications (application_id, store_id, status, submission_seq, seller_type, company_name, tax_id, tax_id_hash, tax_id_hash_key, created_at, updated_at)
-			VALUES (gen_random_uuid(), $1, $2::text, CASE WHEN $2::text IN ('DRAFT', 'CANCELLED') THEN 0 ELSE 1 END, 'COMPANY', '測試公司', $3, decode(repeat('ab', 32), 'hex'), 'test', $4, $4)`, storeID, status, taxID, f.now)
+		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.kyc_applications (application_id, store_id, status, submission_seq, seller_type, company_name, tax_id, created_at, updated_at)
+			VALUES (gen_random_uuid(), $1, $2::text, CASE WHEN $2::text IN ('DRAFT', 'CANCELLED') THEN 0 ELSE 1 END, 'COMPANY', '測試公司', $3, $4, $4)`, storeID, status, taxID, f.now)
 		must(t, err)
 	}
 	accountID, oldStint := f.open(t)
@@ -1125,7 +1035,6 @@ func TestTaxIDMatchesAreKeyedByStoreID(t *testing.T) {
 			t.Fatalf("matched the closed stint: %+v", m)
 		}
 	}
-	// 轉成店家之後不再出現在對帳。
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: newOne.ID, StoreID: newStint.StoreID, AdminID: prospectAdmin, ExpectedVersion: newOne.Version})
 	must(t, err)
 	page, err = f.module.ProspectTaxIDMatches(ctx, 10, nil)
@@ -1135,14 +1044,13 @@ func TestTaxIDMatchesAreKeyedByStoreID(t *testing.T) {
 	}
 }
 
-// 統編對帳不列已被其他業者認領的店家：店家已經連到另一個業者，這個業者再對得上也沒有東西可連。
 func TestTaxIDMatchesExcludeStoresClaimedByAnotherProspect(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.kyc_applications (application_id, store_id, status, seller_type, company_name, tax_id, tax_id_hash, tax_id_hash_key, created_at, updated_at)
-		VALUES (gen_random_uuid(), $1, 'DRAFT', 'COMPANY', '測試公司', '55555555', decode(repeat('ab', 32), 'hex'), 'test', $2, $2)`, s.StoreID, f.now)
+	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.kyc_applications (application_id, store_id, status, seller_type, company_name, tax_id, created_at, updated_at)
+		VALUES (gen_random_uuid(), $1, 'DRAFT', 'COMPANY', '測試公司', '55555555', $2, $2)`, s.StoreID, f.now)
 	must(t, err)
 	byTaxID := f.newProspect(t, "統編對得上", func(in *CreateProspectInput) { in.Fields.TaxID = text("55555555") })
 	claimer := f.newProspect(t, "手動認領的", nil)
@@ -1172,7 +1080,6 @@ func searchIDs(t *testing.T, f *fixture, in ProspectSearchInput) []int64 {
 	return ids
 }
 
-// P5：採購候選的加權 OR、部分比對、分類樹走子表、只看 ACTIVE。
 func TestSearchProspectsSemantics(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1231,7 +1138,6 @@ func TestSearchProspectsSemantics(t *testing.T) {
 			}
 		}
 	}
-	// Limit 是安全上限。
 	hits, err = f.module.SearchProspects(ctx, ProspectSearchInput{Limit: 2})
 	must(t, err)
 	if len(hits) != 2 {
@@ -1242,7 +1148,6 @@ func TestSearchProspectsSemantics(t *testing.T) {
 	}
 }
 
-// ai-service 只拿主要的網站（email、電話、社群由資料類別擋下，不在這條路上）。
 func TestSearchProspectsReturnsThePrimaryWebsite(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1280,7 +1185,6 @@ func TestProspectContactForVendorPortal(t *testing.T) {
 	}
 	_, err = f.module.ProspectContact(ctx, without.ID+999)
 	wantKind(t, err, apperr.KindNotFound)
-	// 封存的業者仍讀得到（邀請流程不因名單整理而斷）。
 	_, err = f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: with.ID, AdminID: prospectAdmin, ExpectedVersion: with.Version})
 	must(t, err)
 	c, err = f.module.ProspectContact(ctx, with.ID)
@@ -1290,7 +1194,6 @@ func TestProspectContactForVendorPortal(t *testing.T) {
 	}
 }
 
-// vendor portal 取主要的 email（不是第一個、也不是最新的）；主要的換了就取新的。
 func TestProspectContactReturnsThePrimaryEmail(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1312,8 +1215,6 @@ func TestProspectContactReturnsThePrimaryEmail(t *testing.T) {
 	}
 }
 
-// ProspectContact 在呼叫方的 transaction 內讀，那一列帶共享鎖：與封存、合併序列化（vendor portal 的 Ensure 靠這點，讀到進行中之後
-// 封存不能插進來）。讀完之前的封存要等呼叫方提交；提交之後封存才進得去，下一次讀到的就是封存。
 func TestProspectContactInTransactionBlocksArchiveUntilCommit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1356,7 +1257,6 @@ func TestProspectContactInTransactionBlocksArchiveUntilCommit(t *testing.T) {
 	close(release)
 	<-committed
 	for range 2 {
-		// 一個成功、另一個依狀態成功或回 FailedPrecondition，這裡只確認都放行了。
 		if err := <-archived; err != nil {
 			t.Logf("放行後的結果：%v", err)
 		}
@@ -1400,7 +1300,7 @@ func TestListProspectsFiltersAndPaginates(t *testing.T) {
 		}
 		after = page.Next
 	}
-	if want := []int64{ids[3], ids[2], ids[1], ids[0]}; !slices.Equal(got, want) { // 新到舊，預設不含封存
+	if want := []int64{ids[3], ids[2], ids[1], ids[0]}; !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 	archived := ProspectStatusArchived
@@ -1412,10 +1312,9 @@ func TestListProspectsFiltersAndPaginates(t *testing.T) {
 	individual := VendorIndividual
 	page, err = f.module.Prospects(ctx, ProspectListInput{VendorType: &individual, Category: "水果"})
 	must(t, err)
-	if len(page.Items) != 2 { // 業者 0 與 2（4 已封存）
+	if len(page.Items) != 2 {
 		t.Fatalf("individuals=%d", len(page.Items))
 	}
-	// % 與 _ 只當字面比對：「%%」不是萬用字元，「_」不會比對任意一個字。
 	for keyword, want := range map[string]int{"100%": 2, "under_score": 2, "業者1": 1, "%%": 0, "under_scor_": 0, "不存在": 0} {
 		page, err = f.module.Prospects(ctx, ProspectListInput{Keyword: keyword})
 		must(t, err)
@@ -1440,7 +1339,6 @@ func TestArchiveProspectPublishesInTheTransactionOnlyOnTheTransition(t *testing.
 	if evs := archived.all(); len(evs) != 1 || evs[0].ProspectID != a.ID || !evs[0].OccurredAt.Equal(f.now) || evs[0].EventID == (uuid.UUID{}) {
 		t.Fatalf("archived=%+v", evs)
 	}
-	// 重送是 no-op，不發事件；還原不發事件。
 	_, err = f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: got.Version})
 	must(t, err)
 	restored, err := f.restore(t, a.ID)
@@ -1448,7 +1346,6 @@ func TestArchiveProspectPublishesInTheTransactionOnlyOnTheTransition(t *testing.
 	if len(archived.all()) != 1 || len(merged.all()) != 0 || got.Status != ProspectStatusArchived {
 		t.Fatalf("archived=%+v merged=%+v", archived.all(), merged.all())
 	}
-	// 還原之後再封存是新的轉移，再發一次。
 	_, err = f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: restored.Version})
 	must(t, err)
 	if len(archived.all()) != 2 {
@@ -1484,7 +1381,6 @@ func TestMergeProspectsPublishesOnlyProspectMerged(t *testing.T) {
 	if len(evs) != 1 || evs[0].SourceProspectID != loser.ID || evs[0].TargetProspectID != winner.ID || !evs[0].OccurredAt.Equal(f.now) || evs[0].EventID == (uuid.UUID{}) {
 		t.Fatalf("merged=%+v", evs)
 	}
-	// 輸家雖然被封存，封存只由 ProspectMerged 表達。
 	if len(archived.all()) != 0 || f.prospectRow(t, loser.ID).Status != ProspectStatusArchived {
 		t.Fatalf("archived=%+v", archived.all())
 	}
@@ -1506,8 +1402,6 @@ func TestMergeProspectsEventFailureRollsBackTheMerge(t *testing.T) {
 	}
 }
 
-// 每個類型恰好一個主要的：同類型兩個主要的由唯一索引擋下，有聯絡方式卻沒有主要的、刪掉主要的而留下其他的，由 commit 時檢查的
-// 外鍵擋下；整批替換在同一個 transaction 內刪了再寫，檢查只看最後的狀態。
 func TestExactlyOnePrimaryContactPerKindIsEnforcedByTheDatabase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1529,7 +1423,6 @@ func TestExactlyOnePrimaryContactPerKindIsEnforcedByTheDatabase(t *testing.T) {
 	if !errors.As(err, &pgErr) || pgErr.ConstraintName != "prospect_contacts_has_primary" {
 		t.Fatalf("deleting the primary but keeping the others: %v", err)
 	}
-	// 同一個 transaction 內換主要的是合法的。
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		if _, err := f.db.Conn(ctx).Exec(ctx, `UPDATE seller.prospect_contacts SET is_primary = false WHERE prospect_id = $1 AND value = 'a@example.com'`, p.ID); err != nil {
 			return err
@@ -1540,7 +1433,6 @@ func TestExactlyOnePrimaryContactPerKindIsEnforcedByTheDatabase(t *testing.T) {
 	if got := contactsOf(f.prospectRow(t, p.ID)); !slices.Equal(got, []string{"EMAIL:a@example.com", "EMAIL:b@example.com*"}) {
 		t.Fatalf("contacts=%v", got)
 	}
-	// 配對的格式：較小的 ID 在前。
 	other := f.newProspect(t, "乙", nil)
 	err = exec(`INSERT INTO seller.prospect_distinct_pairs VALUES ($1, $2, $3, now())`, other.ID, p.ID, prospectAdmin)
 	if !errors.As(err, &pgErr) || pgErr.ConstraintName != "prospect_distinct_pairs_order_check" {
@@ -1548,9 +1440,6 @@ func TestExactlyOnePrimaryContactPerKindIsEnforcedByTheDatabase(t *testing.T) {
 	}
 }
 
-// migration 套用在已有業者資料的 DB 上：public_* 成為各類型的主要聯絡方式，識別子裡沒有被它們認領的鍵（合併帶來的）成為非主要的
-// 聯絡方式（某個類型沒有主要的時補一個），共用平台的網域鍵不帶入，稽核欄改名；每一列的比對鍵與解析器對它的值推導的一致，
-// 所以整批回送（Update 的 Contacts）不會弄丟鍵。
 func TestProspectContactsMigrationBackfillsExistingProspects(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -1668,8 +1557,6 @@ func TestProspectContactsMigrationBackfillsExistingProspects(t *testing.T) {
 	}
 }
 
-// 不推斷重送：命令生效後帶舊版本再送一次一律 VersionConflict（先於狀態檢查），不寫入、不發事件；
-// 帶目前版本的封存對已經封存的業者回傳目前的列（既有的狀態規則）。
 func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1686,13 +1573,11 @@ func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	if len(archivedEvents.all()) != 1 || version(a.ID) != first.Version {
 		t.Fatalf("stale archive wrote: events=%d version=%d", len(archivedEvents.all()), version(a.ID))
 	}
-	// 帶目前的版本封存已封存的業者：回傳目前的列，不寫入、不發事件。
 	same, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: first.Version})
 	must(t, err)
 	if same.Version != first.Version || len(archivedEvents.all()) != 1 {
 		t.Fatalf("archive at the current version: %+v events=%d", same, len(archivedEvents.all()))
 	}
-	// 還原之後（別的寫入）同樣的舊版本一樣是衝突。
 	_, err = f.restore(t, a.ID)
 	must(t, err)
 	_, err = f.module.ArchiveProspect(ctx, archiveIn)
@@ -1710,12 +1595,10 @@ func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	if len(mergedEvents.all()) != 1 || version(winner.ID) != merged.Version {
 		t.Fatalf("stale merge wrote: events=%d version=%d", len(mergedEvents.all()), version(winner.ID))
 	}
-	// 贏家之後又被改過：同樣的舊版本一樣是衝突。
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: winner.ID, ExpectedVersion: merged.Version, AdminID: prospectAdmin, Region: ptr("花蓮")})
 	must(t, err)
 	_, err = f.module.MergeProspects(ctx, mergeIn)
 	wantKind(t, err, apperr.KindVersionConflict)
-	// 輸家已經併進別人：用輸家的舊版本併進另一個贏家，也是衝突（版本先於狀態）。
 	other := f.newProspect(t, "別的贏家", nil)
 	_, err = f.module.MergeProspects(ctx, MergeProspectsInput{WinnerID: other.ID, LoserID: loser.ID, AdminID: prospectAdmin, WinnerVersion: other.Version, LoserVersion: mergeIn.LoserVersion})
 	wantKind(t, err, apperr.KindVersionConflict)
@@ -1734,11 +1617,9 @@ func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	if got := f.prospectRow(t, c.ID); got.Version != converted.Version || got.ConvertedStore == nil || *got.ConvertedStore != s.StoreID {
 		t.Fatalf("stale convert wrote: %+v", got)
 	}
-	// 帶目前的版本再轉：轉過的回 FailedPrecondition（既有的狀態規則）。
 	convertIn.ExpectedVersion = converted.Version
 	_, err = f.module.ConvertProspect(ctx, convertIn)
 	wantKind(t, err, apperr.KindFailedPrecondition)
-	// 轉換之前有別的寫入：舊版本是衝突。
 	d := f.newProspect(t, "有人先改", nil)
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: d.ID, ExpectedVersion: d.Version, AdminID: prospectAdmin, Region: ptr("宜蘭")})
 	must(t, err)
@@ -1746,8 +1627,6 @@ func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	wantKind(t, err, apperr.KindVersionConflict)
 }
 
-// 兩個管理員互相確認對方不是同一家（A 確認 B ∥ B 確認 A）：外鍵檢查對對方的列取 KEY SHARE，業者列的鎖不能與它衝突，否則兩邊互鎖
-// （40P01）。兩邊都必須完成；重複的回合讓交錯的機會出現，不看時間。
 func TestCrossedDistinctConfirmationsDoNotDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1782,15 +1661,16 @@ func TestCrossedDistinctConfirmationsDoNotDeadlock(t *testing.T) {
 	}
 }
 
-// 封存與合併清掉圖片時一併清掉來源網址（沒有圖片就沒有來源）；還原之後沒有來源網址，資料庫也拒絕沒有圖片卻有來源網址的列。
 func TestArchiveAndMergeClearImageSourceURLs(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	withSources := func(name string) Prospect {
 		p := f.newProspect(t, name, nil)
+		logoToken, _ := f.stageProspectImage(t)
+		coverToken, _ := f.stageProspectImage(t)
 		p, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin,
-			Logo: &ProspectImageUpload{StagedToken: name + "-l", SourceURL: "https://source.example/l"}, Cover: &ProspectImageUpload{StagedToken: name + "-c", SourceURL: "https://source.example/c"}})
+			Logo: &ProspectImageUpload{StagedToken: logoToken, SourceURL: "https://source.example/l"}, Cover: &ProspectImageUpload{StagedToken: coverToken, SourceURL: "https://source.example/c"}})
 		must(t, err)
 		if p.LogoSourceURL == nil || p.CoverSourceURL == nil {
 			t.Fatalf("setup: %+v", p)
@@ -1820,8 +1700,6 @@ func TestArchiveAndMergeClearImageSourceURLs(t *testing.T) {
 	}
 }
 
-// 直接標記配對：名稱相同的一對與並行建立漏網的一對（比對鍵相同）都能不經合併處理；標記後不再出現在清單，也不再擋後續的比對；
-// 重送成功、不改寫第一次的管理員；同一個 ID、不存在、不是進行中的業者被拒絕，什麼都不寫。
 func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1837,7 +1715,6 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	mark := func(admin, x, y int64) error {
 		return f.module.MarkProspectsDistinct(ctx, MarkProspectsDistinctInput{FirstID: x, SecondID: y, AdminID: admin})
 	}
-	// ID 的順序不影響：較大的在前也寫成較小的在前。
 	must(t, mark(prospectAdmin, b.ID, a.ID))
 	must(t, mark(prospectAdmin, e.ID, g.ID))
 	if got := f.duplicatePairs(t); len(got) != 0 {
@@ -1846,7 +1723,6 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	if got, want := f.distinctPairs(t), [][2]int64{{a.ID, b.ID}, {e.ID, g.ID}}; !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
-	// 重送（連同別的管理員）：成功，第一次的管理員與時間不變。
 	var firstAdmin int64
 	var firstAt time.Time
 	row := f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id, confirmed_at FROM seller.prospect_distinct_pairs WHERE low_prospect_id = $1", a.ID)
@@ -1859,7 +1735,6 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	if firstAdmin != prospectAdmin || admin2 != firstAdmin || !at2.Equal(firstAt) || len(f.distinctPairs(t)) != 2 {
 		t.Fatalf("重送改寫了第一次的紀錄：%d %v → %d %v", firstAdmin, firstAt, admin2, at2)
 	}
-	// 標記之後，聯絡方式相同也不再擋（比對只看沒有標記的）。
 	if _, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: e.ID, ExpectedVersion: e.Version, AdminID: prospectAdmin,
 		Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "shared@example.com", Primary: true}, {Kind: ContactPhone, Value: "02-1111-2222", Primary: true}}}); err != nil {
 		t.Fatalf("標記過的配對不該再擋：%v", err)
@@ -1877,7 +1752,6 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	}
 }
 
-// wantTaxIDHeld 確認錯誤是 PROSPECT_TAX_ID_HELD：錯誤碼、metadata 的持有者 ID 與句子都符合。
 func wantTaxIDHeld(t *testing.T, err error, kind apperr.Kind, holder int64, message string) {
 	t.Helper()
 	var ae *apperr.Error
@@ -1903,7 +1777,6 @@ func metadataOf(err error) map[string]string {
 	return nil
 }
 
-// taxIDHolders 建立兩個持有者：進行中的與已入駐的，各有自己的統編。
 func (f *fixture) taxIDHolders(t *testing.T) (active, converted Prospect) {
 	t.Helper()
 	active = f.newProspect(t, "進行中的持有者", func(in *CreateProspectInput) { in.Fields.TaxID = text("12345678") })
@@ -1927,9 +1800,9 @@ func TestTaxIDHeldCarriesTheReasonHolderAndASentencePerOperationAndHolderStatus(
 		revive string
 	}{
 		{"進行中的持有者", active,
-			"統一編號已由業者 %d 使用", "統一編號已由業者 %d 使用，該做的是合併", "統一編號已由業者 %d 使用，是同一家的話不需要還原"},
+			"tax id is held by prospect %d", "tax id is held by prospect %d, merge them", "tax id is held by prospect %d, restoring is not needed if it is the same business"},
 		{"已入駐的持有者", converted,
-			"統一編號已由業者 %d 使用", "統一編號已由已入駐的業者 %d 使用；是同一家的話請封存這筆", "統一編號已由業者 %d 使用，是同一家的話不需要還原"},
+			"tax id is held by prospect %d", "tax id is held by converted prospect %d, archive this one if it is the same business", "tax id is held by prospect %d, restoring is not needed if it is the same business"},
 	}
 	for i, c := range cases {
 		taxID := *c.holder.TaxID
@@ -1956,8 +1829,6 @@ func TestTaxIDHeldCarriesTheReasonHolderAndASentencePerOperationAndHolderStatus(
 	}
 }
 
-// raceOnTaxID 讓另一個 transaction 先取得 taxID 的 advisory lock、寫入持有 taxID 的業者但不 commit；op 的檢查必須等在這把鎖上
-// （pg_stat_activity 的 wait_event 是 advisory），等到持有者 commit 才往下，所以看得到持有者。
 func raceOnTaxID(t *testing.T, f *fixture, taxID string, op func() error) (holder int64, err error) {
 	t.Helper()
 	ctx := context.Background()
@@ -2013,7 +1884,7 @@ func TestConcurrentTaxIDWritesQueueOnTheTaxIDLockAndTheSecondSeesTheHolder(t *te
 			_, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "建立", VendorType: VendorBusiness, TaxID: text("11112222")}})
 			return err
 		})
-		wantTaxIDHeld(t, err, apperr.KindAlreadyExists, holder, fmt.Sprintf("統一編號已由業者 %d 使用", holder))
+		wantTaxIDHeld(t, err, apperr.KindAlreadyExists, holder, fmt.Sprintf("tax id is held by prospect %d", holder))
 		if n := f.count(t, `SELECT count(*) FROM seller.prospects WHERE display_name = '建立'`); n != 0 {
 			t.Fatalf("rejected create left %d rows", n)
 		}
@@ -2026,7 +1897,7 @@ func TestConcurrentTaxIDWritesQueueOnTheTaxIDLockAndTheSecondSeesTheHolder(t *te
 			_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, TaxID: ptr("11112222")})
 			return err
 		})
-		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("統一編號已由業者 %d 使用，該做的是合併", holder))
+		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("tax id is held by prospect %d, merge them", holder))
 		if got := f.prospectRow(t, p.ID); got.Version != p.Version || got.TaxID != nil {
 			t.Fatalf("rejected update wrote: %+v", got)
 		}
@@ -2040,7 +1911,7 @@ func TestConcurrentTaxIDWritesQueueOnTheTaxIDLockAndTheSecondSeesTheHolder(t *te
 			_, err := f.restore(t, p.ID)
 			return err
 		})
-		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("統一編號已由業者 %d 使用，是同一家的話不需要還原", holder))
+		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("tax id is held by prospect %d, restoring is not needed if it is the same business", holder))
 		if got := f.prospectRow(t, p.ID); got.Status != ProspectStatusArchived || got.Version != archived.Version {
 			t.Fatalf("rejected restore wrote: %+v", got)
 		}

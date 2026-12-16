@@ -1,0 +1,136 @@
+package retention
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
+)
+
+const batchSize = 500
+
+type Deps struct {
+	DB     *db.DB
+	Buyer  *buyer.Module
+	Now    func() time.Time
+	Logger *slog.Logger
+}
+
+type Service struct{ d Deps }
+
+func New(d Deps) *Service { return &Service{d: d} }
+
+func (s *Service) PurgeExpiredReports(ctx context.Context) error {
+	cutoff := s.d.Now().UTC().Add(-platformretention.Period(platformretention.Appeal))
+	if err := s.drain(ctx, "清除過期的檢舉說明", func(q *store.Queries) (int64, error) {
+		return q.ClearExpiredDescriptionsBatch(ctx, store.ClearExpiredDescriptionsBatchParams{Cutoff: &cutoff, MaxRows: batchSize})
+	}); err != nil {
+		return err
+	}
+	return s.drain(ctx, "刪除過期的檢舉冪等紀錄", func(q *store.Queries) (int64, error) {
+		return q.DeleteExpiredReportRequestsBatch(ctx, store.DeleteExpiredReportRequestsBatchParams{Cutoff: &cutoff, MaxRows: batchSize})
+	})
+}
+
+func (s *Service) drain(ctx context.Context, what string, batch func(q *store.Queries) (int64, error)) error {
+	for {
+		var n int64
+		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+			var err error
+			n, err = batch(store.New(s.d.DB.Conn(ctx)))
+			return err
+		})
+		if err != nil {
+			return fmt.Errorf("moderation：%s：%w", what, err)
+		}
+		if n < batchSize {
+			return nil
+		}
+	}
+}
+
+func (s *Service) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {
+	return s.clearReporter(ctx, e.BuyerID, e.AccountID)
+}
+
+func (s *Service) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
+	return s.clearReporter(ctx, e.BuyerID, e.AccountID)
+}
+
+func (s *Service) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
+	q := store.New(s.d.DB.Conn(ctx))
+	if _, err := q.ClearStoreReporterDescriptions(ctx, &e.StoreID); err != nil {
+		return fmt.Errorf("moderation：清除店家檢舉人 %d 的說明：%w", e.StoreID, err)
+	}
+	if _, err := q.DeleteStoreReporterRequests(ctx, &e.StoreID); err != nil {
+		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的冪等紀錄：%w", e.StoreID, err)
+	}
+	if _, err := q.DeleteStoreReporterDailyCount(ctx, &e.StoreID); err != nil {
+		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的每日計數：%w", e.StoreID, err)
+	}
+	return nil
+}
+
+func (s *Service) clearReporter(ctx context.Context, buyerID, accountID int64) error {
+	ids, err := s.d.Buyer.BuyerIDsByAccount(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(ids, buyerID) {
+		ids = append(ids, buyerID)
+	}
+	q := store.New(s.d.DB.Conn(ctx))
+	for _, id := range ids {
+		if _, err := q.ClearReporterDescriptions(ctx, &id); err != nil {
+			return fmt.Errorf("moderation：清除檢舉人 %d 的說明：%w", id, err)
+		}
+		if _, err := q.DeleteReporterRequests(ctx, &id); err != nil {
+			return fmt.Errorf("moderation：刪除檢舉人 %d 的冪等紀錄：%w", id, err)
+		}
+		if _, err := q.DeleteReporterDailyCount(ctx, &id); err != nil {
+			return fmt.Errorf("moderation：刪除檢舉人 %d 的每日計數：%w", id, err)
+		}
+	}
+	return nil
+}
+
+type PurgeExpiredReportsArgs struct{}
+
+func (PurgeExpiredReportsArgs) Kind() string { return "moderation.purge_expired_reports" }
+
+func (PurgeExpiredReportsArgs) InsertOpts() river.InsertOpts {
+	return jobs.SweepOpts(12 * time.Hour)
+}
+
+type purgeWorker struct {
+	river.WorkerDefaults[PurgeExpiredReportsArgs]
+	svc *Service
+}
+
+func (w *purgeWorker) Work(ctx context.Context, _ *river.Job[PurgeExpiredReportsArgs]) error {
+	return w.svc.PurgeExpiredReports(ctx)
+}
+
+func (w *purgeWorker) Timeout(*river.Job[PurgeExpiredReportsArgs]) time.Duration {
+	return 30 * time.Minute
+}
+
+func (s *Service) AddWorkers(workers *river.Workers) { river.AddWorker(workers, &purgeWorker{svc: s}) }
+
+func (s *Service) PeriodicJobs() []*river.PeriodicJob {
+	return []*river.PeriodicJob{river.NewPeriodicJob(
+		river.PeriodicInterval(24*time.Hour),
+		func() (river.JobArgs, *river.InsertOpts) { return PurgeExpiredReportsArgs{}, nil },
+		&river.PeriodicJobOpts{ID: "moderation.purge_expired_reports", RunOnStart: true},
+	)}
+}

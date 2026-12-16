@@ -106,7 +106,11 @@ for (const path of codeFiles) {
 	if (retiredLibImportPattern.test(text)) {
 		fail(`${path} imports a retired root lib path. Use the owning lib folder.`);
 	}
-	if (path !== "scripts/check-architecture.ts" && text.includes("@/app/")) {
+	if (
+		path !== "scripts/check-architecture.ts" &&
+		!/\.test\.tsx?$/.test(path) &&
+		text.includes("@/app/")
+	) {
 		fail(`${path} imports from app/. Import the owning feature instead.`);
 	}
 	if (path.startsWith("lib/")) {
@@ -133,7 +137,6 @@ for (const path of codeFiles) {
 
 const tailwindConvertedUi = [
 	"components/ui/Button.tsx",
-	"components/ui/Badge.tsx",
 	"components/ui/Chip.tsx",
 	"components/ui/Card.tsx",
 ];

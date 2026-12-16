@@ -23,11 +23,6 @@ import {
 	waitingText,
 } from "../src/app/admin/measures/measure-inbox";
 
-/**
- * 措施收件匣（/admin/measures）的純邏輯：分頁對應的伺服器篩選、請求文字、已等候天數。
- * 時間都用注入的 now，不讀時鐘，也不斷言實際耗時。
- */
-
 const HOUR = 60 * 60 * 1000;
 const SUBMIT = new Date("2026-10-10T02:00:00Z");
 
@@ -74,7 +69,7 @@ test("分頁依序是 待裁定｜複審到期｜生效中｜全部，各自只�
 test("待裁定不指定請求種類（申覆與解除請求合在同一個分頁）；空狀態文字", () => {
 	const [pending, due] = MEASURE_LIST_TABS;
 	assert.equal(
-		(pending?.filter as Record<string, unknown>).requestKind,
+		(pending?.filter as Record<string, unknown> | undefined)?.requestKind,
 		undefined,
 	);
 	assert.equal(pending?.emptyText, "沒有待裁定的申覆或解除請求");
@@ -92,7 +87,6 @@ test("已等候天數：現在減提出時間的完整天數，剛好 24 小時�
 });
 
 test("已等候天數不用台北日期相減：23:59 提出、隔天早上仍是 0 天", () => {
-	// 台北 2026-10-10 23:59 = 15:59Z；隔天（台北 10-11）08:00 = 00:00Z+1。
 	const submit = new Date("2026-10-10T15:59:00Z");
 	const now = new Date("2026-10-11T00:00:00Z");
 	assert.equal(waitingDays(submit, now), 0);
@@ -167,7 +161,6 @@ test("請求種類與狀態的文字（共用目錄的後台員工受眾）；UN
 		text(MeasureRequestKind.APPEAL, 99 as MeasureRequestState),
 		"未知",
 	);
-	// 不認得的種類（新版伺服器才有的值）用目錄 other 的文字，不當成申覆或解除請求。
 	assert.equal(
 		text(99 as MeasureRequestKind, MeasureRequestState.PENDING),
 		"請求待裁定",

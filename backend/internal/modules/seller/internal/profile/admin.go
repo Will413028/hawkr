@@ -14,11 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-// AdminList 是後台的店家清單：預設只列目前的店家（營運中與等待刪除），已關閉的要在 Statuses 明列；店名或電話模糊搜尋，或
-// store_code 相同；帳號；依目前那一筆 KYC 申請的狀態、PayUni 註冊的綁定狀態（兩者都是儲存的事實）、帳號此刻是否停權篩選；
-// 新到舊的 keyset，預設 20、上限 100。停權的篩選用 stint.SuspendedAccounts（和能力檢查同一支 EffectiveMeasures），
-// 不在清單的 SQL 再寫一份「生效中」的定義。每一頁的停權狀態經 stint.EffectiveMany、KYC 流程經 exposure.KYCFlows（顯示用的
-// model.DeriveKYCFlow）、條件經 stint.WithConditions，固定五次查詢，與頁面大小無關。
 func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model.StorePage, error) {
 	size, err := pagination.PageSize(in.PageSize, 20, 100)
 	if err != nil {
@@ -39,19 +34,11 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 		params.StoreCode = &code
 	}
 	if in.KYCStatus != nil {
-		// 篩選的是目前那一筆還沒取消的申請：草稿是賣家自己的，已取消的不是目前的申請。
 		if !slices.Contains(filterableKYCStatuses, *in.KYCStatus) {
 			return model.StorePage{}, apperr.InvalidInputOn([]string{"KYCStatus"}, "申請狀態不合法")
 		}
 		status := string(*in.KYCStatus)
 		params.KycStatus = &status
-	}
-	if in.PayUniBindStatus != nil {
-		if !slices.Contains(model.PayUniBindStatusValues(), *in.PayUniBindStatus) {
-			return model.StorePage{}, apperr.InvalidInputOn([]string{"PayUniBindStatus"}, "綁定狀態不合法")
-		}
-		status := string(*in.PayUniBindStatus)
-		params.BindStatus = &status
 	}
 	if in.AccountID != nil {
 		if err := model.Positive(*in.AccountID); err != nil {
@@ -92,15 +79,19 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 	if err != nil {
 		return model.StorePage{}, err
 	}
-	flows, err := s.d.Exposure.KYCFlows(ctx, q, storeIDs)
+	applications, err := q.CurrentKYCStatuses(ctx, storeIDs)
 	if err != nil {
 		return model.StorePage{}, err
 	}
+	kycStatuses := make(map[int64]model.KYCStatus, len(applications))
+	for _, a := range applications {
+		kycStatuses[a.StoreID] = model.KYCStatus(a.Status)
+	}
 	for _, row := range rows {
-		item := model.StoreListItem{Store: stint.ToStore(row), KYCFlow: model.FlowNotStarted}
+		item := model.StoreListItem{Store: stint.ToStore(row)}
 		item.Store.Sanctions = suspensions[row.AccountID]
-		if flow, ok := flows[row.StoreID]; ok {
-			item.KYCFlow = flow
+		if status, ok := kycStatuses[row.StoreID]; ok {
+			item.KYCStatus = &status
 		}
 		page.Items = append(page.Items, item)
 	}
@@ -124,10 +115,8 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 	return page, nil
 }
 
-// filterableKYCStatuses 是清單可以篩選的申請狀態：核准與退回（儲存的事實）；審核中不在這裡：「待審核」是待辦的成員（KYCAwaitingReview），草稿與已取消不是「目前送出的申請」。
 var filterableKYCStatuses = []model.KYCStatus{model.KYCStatusApproved, model.KYCStatusRejected}
 
-// storeCode 回報關鍵字是不是 store_code（只有數字、1 到 10 位、不以 0 開頭：電話號碼不會被當成店號）。
 func storeCode(keyword string) (int64, bool) {
 	keyword = strings.TrimSpace(keyword)
 	if keyword == "" || len(keyword) > 10 || keyword[0] == '0' {
@@ -143,7 +132,6 @@ func storeCode(keyword string) (int64, bool) {
 	return code, code >= 1
 }
 
-// AdminStats 是後台的店家統計，一句查詢、同一個 snapshot；「本月」是台北時間的日曆月。
 func (s *Service) AdminStats(ctx context.Context) (model.StoreStats, error) {
 	now := s.d.Now().In(twtime.Taipei)
 	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, twtime.Taipei)

@@ -1,22 +1,13 @@
 name: supply chain
 
-# 供應鏈檢查：已知漏洞（govulncheck、OSV-Scanner）、外洩的機敏資料（gitleaks）、workflow 本身的安全（zizmor）。
-# 不設 path 條件：任何依賴、設定、歷史的變動都可能引入問題。每週一再跑一次（只在 main），
-# 因為新漏洞會在程式沒變的情況下出現。
-#
-# 工具版本與下載雜湊都釘死在本檔；升版時兩邊一起改，且版本要發佈滿兩週（見根目錄 AGENTS.md）。
-# 已知問題的基準（新的才擋）：
-#   - govulncheck：scripts/govulncheck-allowlist.json（每筆有理由與期限）
-#   - OSV-Scanner：osv-scanner.toml 的 IgnoredVulns（每筆有理由與 ignoreUntil）
-#   - gitleaks：.gitleaks.toml（誤報放行）與 .gitleaks-baseline.json（待人工確認的歷史命中）
-#   - zizmor：.github/zizmor.yml（每條停用有理由）
+# gitleaks、zizmor 不設 path 條件：它們掃整個 repo，任何設定、歷史的變動都可能引入問題。
 
 on:
   pull_request:
   push:
     branches: [main, dev]
   schedule:
-    - cron: '17 3 * * 1'
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -27,39 +18,50 @@ permissions:
   contents: read
 
 jobs:
-  go-modules:
-    name: 列出 go.work 的 module
+  go-changes:
+    name: 判斷要不要跑 govulncheck
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      modules: ${{ steps.list.outputs.modules }}
+      run: ${{ steps.decide.outputs.run }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
-        with:
-          go-version-file: backend/.go-version
-          cache: false
-      - id: list
-        working-directory: backend
-        run: echo "modules=$(go work edit -json | jq -c '[.Use[].DiskPath | ltrimstr("./")]')" >> "$GITHUB_OUTPUT"
+          fetch-depth: 0
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE...$HEAD" -- \
+              'backend/*.go' 'backend/**/*.go' 'backend/go.work' 'backend/go.work.sum' \
+              'backend/.go-version' 'backend/**/go.mod' 'backend/**/go.sum' 'backend/go.mod' 'backend/go.sum' \
+            | grep -q .; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
 
   govulncheck:
-    name: govulncheck（${{ matrix.module }}）
-    needs: go-modules
+    name: govulncheck（go.work 的所有 module）
+    needs: go-changes
+    if: needs.go-changes.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        module: ${{ fromJSON(needs.go-modules.outputs.modules) }}
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Go 版本以 backend/.go-version 為準，與 backend-go-checks 相同。
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - name: 安裝 libvips（media 模組以 cgo 連結）
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/.go-version
           cache-dependency-path: backend/**/go.sum
@@ -68,45 +70,157 @@ jobs:
       - name: govulncheck（只擋允許清單以外、被呼叫到的漏洞）
         working-directory: backend
         env:
-          MODULE: ${{ matrix.module }}
-          # GOWORK=off：各服務的 Dockerfile 與單體都這樣建置，上線的是各 module 自己 go.mod 解析出的版本；
-          # go.work 會把依賴抬到整個 workspace 的最高版，掃出來的漏洞會比實際上線的少。
-          # 允許清單的產生也必須用同一個模式（見 scripts/govulncheck-allowlist.json 的說明）。
           GOWORK: 'off'
         run: |
+          set -uo pipefail
+          failed=()
+          for module in $(go work edit -json | jq -r '.Use[].DiskPath | ltrimstr("./")'); do
+            echo "::group::govulncheck（$module）"
+            report="$RUNNER_TEMP/govulncheck-${module//\//_}.json"
+            if ! (cd "$module" && govulncheck -format json ./... > "$report") \
+              || ! python3 "$GITHUB_WORKSPACE/scripts/govulncheck-gate.py" --module "$module" --report "$report"; then
+              failed+=("$module")
+            fi
+            echo "::endgroup::"
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::govulncheck 失敗的 module：${failed[*]}"
+            exit 1
+          fi
+
+  osv-changes:
+    name: 判斷要不要跑 OSV-Scanner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
           set -euo pipefail
-          report="$RUNNER_TEMP/govulncheck.json"
-          (cd "$MODULE" && govulncheck -format json ./... > "$report")
-          python3 "$GITHUB_WORKSPACE/scripts/govulncheck-gate.py" --module "$MODULE" --report "$report"
+          full() { echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          case "$EVENT" in
+            pull_request)
+              [ "$PR_BASE_REF" = main ] && full
+              range="$PR_BASE...$PR_HEAD" ;;
+            push)
+              [ "$REF" = refs/heads/main ] && full
+              git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null || full
+              range="$PUSH_BEFORE..$SHA" ;;
+            *) full ;;
+          esac
+          changed=$(git diff --name-only "$range" -- \
+              '*go.mod' '*go.sum' '*go.work' '*go.work.sum' \
+              '*package.json' '*package-lock.json' '*npm-shrinkwrap.json' '*pnpm-lock.yaml' 'pnpm-workspace.yaml' \
+              '*yarn.lock' '*bun.lock' '*bun.lockb' \
+              '*pubspec.yaml' '*pubspec.lock' '*Podfile.lock' '*Gemfile.lock' '*gems.locked' \
+              '*pom.xml' '*gradle.lockfile' '*buildscript-gradle.lockfile' '*verification-metadata.xml' \
+              '*requirements*.txt' '*poetry.lock' '*Pipfile.lock' '*pdm.lock' '*uv.lock' \
+              '*Cargo.lock' '*composer.lock' '*packages.lock.json' '*deps.json' '*mix.lock' \
+              '*renv.lock' '*conan.lock' '*cabal.project.freeze' '*stack.yaml.lock' \
+              'osv-scanner.toml' '.github/workflows/supply-chain.yml')
+          [ -n "$changed" ] && full
+          echo "run=false" >> "$GITHUB_OUTPUT"
 
   osv-scanner:
     name: OSV-Scanner（所有 lockfile 與 pom.xml）
+    needs: osv-changes
+    if: needs.osv-changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: 安裝 libvips（media 模組以 cgo 連結）
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
       - name: 安裝 OSV-Scanner v2.7.0（驗證雜湊）
         run: |
           set -euo pipefail
           curl -fsSL -o "$RUNNER_TEMP/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.7.0/osv-scanner_linux_amd64
           echo "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/osv-scanner"
-      # --no-resolve：pom.xml 不做傳遞依賴解析。Java 模組之間互相依賴 io.github.will413028.hawkr:*
-      # （reactor 內部模組，不在 Maven Central），解析會對每個內部模組報 "not found"；
-      # 只看 pom.xml 直接寫出的依賴與屬性插值後的版本。Java 服務是待退場的舊服務。
       - name: OSV-Scanner
         run: |
           "$RUNNER_TEMP/osv-scanner" scan source --recursive --no-resolve \
             --config osv-scanner.toml --format table .
+
+  shaded-changes:
+    name: 判斷要不要跑 shaded jar 檢查
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE...$HEAD" -- \
+              'backend/services/java/pom.xml' 'backend/services/java/**/pom.xml' 'backend/services/java/.mvn/**' \
+              'osv-scanner.toml' 'scripts/shaded-jar-gate.py' 'scripts/test_shaded_jar_gate.py' \
+            | grep -q .; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  shaded-jar-gate:
+    name: shaded jar 內含函式庫（OSV）
+    needs: shaded-changes
+    if: needs.shaded-changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/services/java/**/pom.xml
+      - name: 解析 Java 服務的 runtime jar
+        working-directory: backend/services/java
+        run: |
+          ./mvnw -B -q -DskipTests package dependency:copy-dependencies \
+            -DoutputDirectory="$RUNNER_TEMP/shaded-jars" -DincludeScope=runtime \
+            -DexcludeGroupIds=io.github.will413028.hawkr
+      - name: 腳本單元測試
+        run: python3 -m unittest scripts/test_shaded_jar_gate.py
+      - name: 查內含函式庫的漏洞
+        run: python3 scripts/shaded-jar-gate.py --jars "$RUNNER_TEMP/shaded-jars"
 
   gitleaks:
     name: gitleaks（完整歷史）
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -117,26 +231,40 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
           mkdir "$RUNNER_TEMP/gitleaks-bin"
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks-bin" gitleaks
-      # --redact：輸出不含秘密本體；--baseline-path：基準內的歷史命中不算失敗。
       - name: gitleaks
         run: |
           "$RUNNER_TEMP/gitleaks-bin/gitleaks" git --config .gitleaks.toml \
-            --baseline-path .gitleaks-baseline.json --redact --no-banner --verbose .
+            --redact --no-banner --verbose .
 
   zizmor:
     name: zizmor（workflow 安全）
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      # 以 --require-hashes 安裝釘死的 wheel（hash 在 scripts/ci/zizmor-requirements.txt）。
       - name: 安裝 zizmor 1.31.1
         run: |
           python3 -m pip install --require-hashes --only-binary :all: -r scripts/ci/zizmor-requirements.txt
       - name: zizmor（auditor：不隱藏低信心的發現）
         run: zizmor --no-progress --persona=auditor --min-severity=informational .
+
+  gate:
+    name: gate (supply-chain)
+    if: always()
+    needs: [go-changes, govulncheck, osv-changes, osv-scanner, shaded-changes, shaded-jar-gate, gitleaks, zizmor]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job succeeded or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "a needed job ended with: $r"; exit 1 ;; esac
+          done

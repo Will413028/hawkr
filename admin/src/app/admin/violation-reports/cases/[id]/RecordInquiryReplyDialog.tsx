@@ -8,7 +8,7 @@ import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNot
 import { toLocalInputSeconds } from "@/app/admin/merchants/[id]/measure";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
-import { uploadImageToMedia } from "@/services/media-upload";
+import { uploadFailureText, uploadImageToMedia } from "@/services/media-upload";
 import {
 	buildInquiryReply,
 	emptyReplyForm,
@@ -21,25 +21,20 @@ import {
 	inquiryChannelText,
 } from "../../inquiry-text";
 
-/** 附件一律是機敏檔（B27）：經 gateway 到 media-service 的機敏上傳，回 staged token。 */
 const uploadSecure = (file: File) =>
 	uploadImageToMedia(file, { isSecure: true });
 
 interface RecordInquiryReplyDialogProps {
 	inquiry: CaseInquiry;
 	onClose: () => void;
-	/** 送出；reject 時對話框留在原地、保留輸入並就地顯示原因。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof RecordCaseInquiryReplyRequestSchema>,
 	) => Promise<void>;
-	/** 上傳一份附件並回 staged token；預設是機敏上傳，測試可換掉。 */
+
 	upload?: (file: File) => Promise<string>;
 }
 
-/**
- * 記下賣家的回覆（J7–J10）：在系統外收到的回覆，記下之後這筆詢問就結束。附件在送出時才上傳成機敏檔；
- * 上傳過的檔記住它的 token，送出失敗後再按一次不會重傳。內容與時間的範圍由伺服器判斷並回已核准的句子。
- */
 export default function RecordInquiryReplyDialog({
 	inquiry,
 	onClose,
@@ -60,7 +55,6 @@ export default function RecordInquiryReplyDialog({
 
 	const submit = async () => {
 		if (submitting) return;
-		// 份數上限是伺服器的（reply_evidence_max）；超過就在上傳之前擋下，不浪費機敏上傳。
 		if (form.files.length > inquiry.replyEvidenceMax) {
 			setError(inquiryEvidenceOverText(inquiry.replyEvidenceMax));
 			return;
@@ -69,7 +63,6 @@ export default function RecordInquiryReplyDialog({
 		setSubmitting(true);
 		const staged: string[] = [];
 		try {
-			// 只有上傳步驟的失敗用固定的失敗句（J15）：上傳的錯誤是內部字串（缺 token、逾時、Failed to fetch），不給使用者看。
 			for (const file of form.files) {
 				let token = tokens.current.get(file);
 				if (token === undefined) {
@@ -78,8 +71,8 @@ export default function RecordInquiryReplyDialog({
 				}
 				staged.push(token);
 			}
-		} catch {
-			setError(INQUIRY_FAILED_TEXT);
+		} catch (caught) {
+			setError(uploadFailureText(caught, INQUIRY_FAILED_TEXT));
 			setSubmitting(false);
 			return;
 		}

@@ -29,22 +29,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 三條取消路徑在**真實 PostgreSQL** 上確實寫下 {@code cancelled_at}（issue #2471）。
- *
- * <p>為什麼要真 DB：{@link OrderCancelTimestampSqlTest} 只看得到 SQL 的形狀，看不到
- * 「V11 這一欄到底存不存在」「MyBatis 有沒有把它映回 {@link OrderEntity}」。這三件事任一沒對上，
- * 前端就是拿不到結案時間，而 SQL 形狀測試會全綠——所以這裡跑 Flyway 全套 migration 再打實際的
- * mapper 方法，從 DDL 到 Entity 一路串起來驗。
- *
- * <p>另外兩個案例守的是 V11 刻意的取捨：**沒有 DEFAULT**（未取消的訂單必須是 NULL，不能被
- * migration 執行時刻填滿）、以及 **CAS 未命中時不得留下時間戳**（時間戳與狀態同句原子落地）。
- */
 @SpringBootTest(classes = OrderCancelTimestampIT.MinimalConfig.class)
 @Testcontainers
 @Tag("integration")
 class OrderCancelTimestampIT {
-
     private static final long STORE_ID = 2685914682L;
     private static final long BUYER_ID = 2623900520L;
 
@@ -62,8 +50,6 @@ class OrderCancelTimestampIT {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-        // application.yml 的 spring.flyway.* 指向本機真實 hawkr_order；不覆寫會讓 migration
-        // 跑到那裡去，而 testcontainers 裡的測試 DB 是空的。
         registry.add("spring.flyway.url", POSTGRES::getJdbcUrl);
         registry.add("spring.flyway.user", POSTGRES::getUsername);
         registry.add("spring.flyway.password", POSTGRES::getPassword);
@@ -80,7 +66,7 @@ class OrderCancelTimestampIT {
             SqlInitializationAutoConfiguration.class,
             FlywayAutoConfiguration.class,
             MybatisPlusAutoConfiguration.class,
-            MyBatisPlusAutoConfiguration.class  // common-core：TimestampTz TypeHandler + MetaObjectHandler
+            MyBatisPlusAutoConfiguration.class
     })
     @MapperScan("io.github.will413028.hawkr.order.repository")
     static class MinimalConfig {
@@ -153,7 +139,6 @@ class OrderCancelTimestampIT {
     void failedCasLeavesNoTimestamp() {
         order(5L, "O500000005", OrderStatus.PAID.value());
 
-        // 期望舊狀態給 PENDING_PAYMENT，實際是 PAID ⇒ CAS 不命中
         int rows = orderRepository.cancelOrderByBuyerCas(
                 "O500000005", OrderStatus.PENDING_PAYMENT.value(), OrderStatus.CANCELLED.value());
 
@@ -165,8 +150,6 @@ class OrderCancelTimestampIT {
                 .isNull();
     }
 
-    // ==================== helpers ====================
-
     private void assertCancelled(String orderNo) {
         OrderEntity order = orderRepository.findByOrderNo(orderNo);
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED.value());
@@ -174,8 +157,6 @@ class OrderCancelTimestampIT {
                 .as("取消了卻沒有結案時間 ⇒ 訂單時間軸最後一格永遠是空的（不報錯、不轉紅）")
                 .isNotNull();
 
-        // 用 DB 自己的時鐘判斷「是不是當下的時間」：epoch／1970 這種假值同樣是非 NULL，
-        // 只斷言 isNotNull 擋不住。窗口取寬，測試不因機器慢而閃爍。
         assertThat(jdbc.queryForObject("""
                 SELECT cancelled_at BETWEEN NOW() - INTERVAL '5 minutes' AND NOW() + INTERVAL '5 minutes'
                 FROM orders WHERE order_no = ?

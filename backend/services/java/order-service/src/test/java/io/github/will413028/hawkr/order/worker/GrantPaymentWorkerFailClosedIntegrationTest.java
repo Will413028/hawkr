@@ -42,20 +42,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * backend#3262 P1-a：aftersales 反查失敗時，<b>整條 worker 路徑</b>的資金安全不變式。
- *
- * <p>與 {@link GrantPaymentWorkerPayoutHoldTest} 的差別，也是這支存在的唯一理由：
- * 那一支把 {@link AfterSalesGrpcClient} 整個 mock 掉、直接餵 {@code LOOKUP_FAILED} 進 worker，
- * 於是 client 的 fail-closed 實作被<b>假設</b>而非被<b>執行</b>——獨立 QA 把 catch 分支改成
- * fail-open，order-service 243 支測試全綠。
- *
- * <p>本檔用<b>真的</b> {@link AfterSalesGrpcClient}（mock 下移到 gRPC blocking stub），
- * 於是「client 判定 fail-closed」與「worker 據此不撥款」被綁在同一條斷言鏈上：
- * 任一端被改成 fail-open，這裡就轉紅。
- */
 class GrantPaymentWorkerFailClosedIntegrationTest {
-
     private static final String ORDER_NO = "O3262FCW";
     private static final long TASK_ID = 4242L;
 
@@ -81,7 +68,7 @@ class GrantPaymentWorkerFailClosedIntegrationTest {
         worker = new GrantPaymentWorker(repo, paymentGrpcClient,
                 mock(OrderRepository.class), mock(OrderEventPublisher.class),
                 mock(SellerGrpcClient.class),
-                new AfterSalesGrpcClient(factory),      // ← 真的 client，不是 mock
+                new AfterSalesGrpcClient(factory),
                 orderConfig, meterRegistry);
     }
 
@@ -100,25 +87,15 @@ class GrantPaymentWorkerFailClosedIntegrationTest {
         when(repo.deferForPayoutHold(anyLong(), any(), anyString())).thenReturn(1);
     }
 
-    /**
-     * §7 的完整不變式組：撥款 0 次、任務不成功、不消耗業務重試額度、
-     * next_retry_time 正確推遲，且下一次仍會重新查資格。
-     */
     private void assertNoGrantAndProperlyDeferred(String situation) {
-        // (1) 一次 Payment Grant 都不能發出——這是資損防線本體
         verify(paymentGrpcClient, never()).grantPayment(anyString());
 
-        // (2) task 不得變成成功／終態
         verify(repo, never()).markGrantTaskDone(anyLong());
-        verify(repo, never()).markGrantTaskProviderAuto(anyLong(), anyString());
         verify(repo, never()).markGrantTaskManualIntervention(anyLong(), anyString());
 
-        // (3) 不得消耗業務重試額度（依賴故障不是撥款失敗；否則 aftersales 抖幾次就把
-        //     任務推進 MANUAL_INTERVENTION，變成要人工救的假故障）
         verify(repo, never()).markGrantTaskRetryScheduled(anyLong(), anyInt(), any(), anyString());
         verify(repo, never()).markGrantTaskMaxRetryReached(anyLong(), anyInt(), anyString());
 
-        // (4) next_retry_time 推遲到「無時間界 hold」的重問間隔（查不到 ⇒ 沒有可信時間界）
         ArgumentCaptor<LocalDateTime> next = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(repo).deferForPayoutHold(eq(TASK_ID), next.capture(), contains("LOOKUP_FAILED"));
         long secs = ChronoUnit.SECONDS.between(DateTimeUtils.nowUtc(), next.getValue());
@@ -126,7 +103,6 @@ class GrantPaymentWorkerFailClosedIntegrationTest {
                 situation + "：應推遲約 " + orderConfig.getPayoutHoldRecheckSeconds()
                         + " 秒（實際 " + secs + "）");
 
-        // (5) 觀測面：hold 有記帳，運維看得到卡在哪一類
         assertEquals(1.0, meterRegistry.find("hawkr_grant_payout_held")
                 .tag("reason", "LOOKUP_FAILED").counter().count());
     }

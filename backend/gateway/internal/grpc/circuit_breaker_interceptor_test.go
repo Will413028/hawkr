@@ -35,14 +35,11 @@ func TestBreakerIsSuccessful(t *testing.T) {
 	cases := []struct {
 		name string
 		err  error
-		want bool // true = 視為成功（不計失敗）
+		want bool
 	}{
 		{"nil", nil, true},
 		{"unavailable", status.Error(codes.Unavailable, "down"), false},
 		{"deadline", status.Error(codes.DeadlineExceeded, "slow"), false},
-		// #3230：ResourceExhausted 在本 repo 全部承載業務語意（節流／配額／上限），
-		// 不是「該 target 不健康」的證據 ⇒ 不得計入失敗。
-		// 這一列曾經是 false，正是它 pin 住了缺陷本身。
 		{"resource_exhausted_是業務節流不是過載", status.Error(codes.ResourceExhausted, "[9352] 重寄通知過於頻繁"), true},
 		{"invalid_argument", status.Error(codes.InvalidArgument, "bad"), true},
 		{"not_found", status.Error(codes.NotFound, "missing"), true},
@@ -57,7 +54,6 @@ func TestBreakerIsSuccessful(t *testing.T) {
 	}
 }
 
-// cbTestInvoker 回固定 error，計數呼叫次數。
 func cbTestInvoker(retErr error, calls *int) grpc.UnaryInvoker {
 	return func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, opts ...grpc.CallOption) error {
 		*calls++
@@ -65,7 +61,6 @@ func cbTestInvoker(retErr error, calls *int) grpc.UnaryInvoker {
 	}
 }
 
-// dialTarget 建一個只用來提供 cc.Target() 的 ClientConn（不實際連線）。
 func dialTarget(t *testing.T, target string) *grpc.ClientConn {
 	t.Helper()
 	cc, err := grpc.NewClient(target, grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -122,26 +117,17 @@ func TestBreaker_BusinessErrorsDoNotTrip(t *testing.T) {
 	}
 }
 
-// #3230：單一使用者踩滿自己的業務配額，不得讓全體使用者的該服務所有端點 503。
-//
-// breaker 以 cc.Target() 為 key、一個服務的所有路由共用一顆 ⇒ 若 ResourceExhausted
-// 計入失敗，一個賣家連按「重寄通知」踩滿 9352 節流（或踩滿匯入 job 上限），就會把
-// 整個 invoice-service／product-import-service 的 breaker 推開。
-//
-// 這一支驗的是**行為**（breaker 不開、invoker 每次都被呼叫），不是判定函式的回傳值
-// ——後者由 TestBreakerIsSuccessful 守，兩者缺一都不足以擋住這個缺陷。
 func TestBreaker_QuotaErrorsDoNotTripAcrossUsers(t *testing.T) {
 	resetBreakers()
 	cfg := breakerConfig{minRequests: 3, failureRatio: 0.5, timeout: time.Minute, halfOpenMax: 1, interval: time.Minute}
 	intercept := circuitBreakerInterceptorWith(cfg)
-	cc := dialTarget(t, "dns:///invoice-service:10041")
+	cc := dialTarget(t, "dns:///probe-service:10041")
 
 	calls := 0
-	// 同一個賣家連續踩滿節流，服務端回 9352 -> ResourceExhausted
 	inv := cbTestInvoker(status.Error(codes.ResourceExhausted, "[9352] 重寄通知過於頻繁"), &calls)
 
 	for i := 0; i < 20; i++ {
-		err := intercept(context.Background(), "/invoice.InvoiceService/ResendInvoiceNotification", nil, nil, cc, inv)
+		err := intercept(context.Background(), "/probe.ProbeService/Resend", nil, nil, cc, inv)
 		if status.Code(err) != codes.ResourceExhausted {
 			t.Fatalf("call %d: 業務節流碼必須原樣透傳，got %v", i, err)
 		}
@@ -176,7 +162,6 @@ func TestBreaker_PerTargetIsolation(t *testing.T) {
 
 func TestBreaker_HalfOpenRecovers(t *testing.T) {
 	resetBreakers()
-	// timeout 設極短，讓 open → half-open 快速發生
 	cfg := breakerConfig{minRequests: 3, failureRatio: 0.5, timeout: 20 * time.Millisecond, halfOpenMax: 1, interval: time.Minute}
 	intercept := circuitBreakerInterceptorWith(cfg)
 	cc := dialTarget(t, "dns:///svc-recover:50051")
@@ -185,7 +170,6 @@ func TestBreaker_HalfOpenRecovers(t *testing.T) {
 	failing := cbTestInvoker(status.Error(codes.Unavailable, "down"), &calls)
 	healthy := cbTestInvoker(nil, &calls)
 
-	// 打到 open
 	for i := 0; i < 5; i++ {
 		_ = intercept(context.Background(), "/m", nil, nil, cc, failing)
 	}
@@ -193,12 +177,10 @@ func TestBreaker_HalfOpenRecovers(t *testing.T) {
 		t.Fatal("expected open")
 	}
 
-	// 等過 timeout → half-open；探測成功 → closed
 	time.Sleep(40 * time.Millisecond)
 	if err := intercept(context.Background(), "/m", nil, nil, cc, healthy); err != nil {
 		t.Fatalf("half-open probe should pass through, got %v", err)
 	}
-	// 已 closed：再來一個成功請求應正常
 	if err := intercept(context.Background(), "/m", nil, nil, cc, healthy); err != nil {
 		t.Fatalf("expected closed after successful probe, got %v", err)
 	}

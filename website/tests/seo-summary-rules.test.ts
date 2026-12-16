@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { create } from "@bufbuild/protobuf";
+import { ProductDescriptionBlockSchema } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { productSeoDescription } from "../lib/seo/product-summary";
 import {
 	codePointLength,
@@ -18,11 +20,13 @@ test("truncation counts code points and never splits a surrogate pair", () => {
 });
 
 test("the product description is cut by the same rule", () => {
-	const description = {
-		blocks: [{ type: "text", content: `${"鮮".repeat(158)}🍎🍎🍎` }],
-	};
+	const description = [
+		create(ProductDescriptionBlockSchema, {
+			block: { case: "paragraph", value: `${"鮮".repeat(158)}🍎🍎🍎` },
+		}),
+	];
 	assert.equal(
-		productSeoDescription({ name: "文旦", description }),
+		productSeoDescription({ title: "文旦", categoryTrail: [], description }),
 		`${"鮮".repeat(158)}🍎…`,
 	);
 });

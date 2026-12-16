@@ -1,0 +1,635 @@
+package catalog
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"time"
+	"uuid"
+
+	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/collection"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/counter"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/evidence"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/product"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/screen"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/stock"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/taxonomy"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+//go:embed db/migrations/*.sql db/migrations/atlas.sum
+var migrationFiles embed.FS
+
+func Migrations() fs.FS {
+	sub, err := fs.Sub(migrationFiles, "db/migrations")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+type (
+	StockItem = model.StockItem
+
+	Category = model.Category
+
+	InsufficientStockError = model.InsufficientStockError
+
+	InvalidInputError = model.InvalidInputError
+
+	ProductStatus = model.ProductStatus
+
+	ProductInput = model.ProductInput
+
+	Product                       = model.Product
+	EvidenceSnapshot              = evidence.Snapshot
+	EvidenceSnapshotContent       = evidence.SnapshotContent
+	EvidenceSnapshotImage         = evidence.SnapshotImage
+	EvidenceSnapshotBlock         = evidence.SnapshotBlock
+	EvidenceSnapshotAxis          = evidence.SnapshotAxis
+	EvidenceSnapshotSKU           = evidence.SnapshotSku
+	EvidenceSnapshotHashtag       = evidence.SnapshotTag
+	TakedownContentError          = evidence.TakedownContentError
+	EvidenceImageUnavailableError = evidence.EvidenceImageUnavailableError
+
+	ProductSummary = model.ProductSummary
+	ProductCard    = model.ProductCard
+
+	ProductPage = model.ProductPage
+
+	ListCursor = model.ListCursor
+
+	Image = model.Image
+
+	Block = model.Block
+
+	BlockKind = model.BlockKind
+
+	Axis = model.Axis
+
+	SkuInput = model.SkuInput
+
+	Sku = model.Sku
+
+	Hashtag = model.Hashtag
+
+	HashtagCount = model.HashtagCount
+
+	ProductSort = model.ProductSort
+
+	StockStatus = model.StockStatus
+
+	PublicFilter = model.PublicFilter
+
+	CappedCount = model.CappedCount
+
+	SellerFilter = model.SellerFilter
+
+	AdminFilter = model.AdminFilter
+
+	AdminProductStats = model.AdminProductStats
+
+	StockMismatchError = model.StockMismatchError
+
+	Media = model.Media
+
+	SkuState     = model.SkuState
+	Availability = model.Availability
+
+	SalesItem = model.SalesItem
+
+	Rating = model.Rating
+
+	RestockedSKU = model.RestockedSKU
+
+	SkuSnapshot               = model.SkuSnapshot
+	Purchase                  = model.Purchase
+	PurchaseStatus            = model.PurchaseStatus
+	ProductWritten            = model.ProductWritten
+	ProductCreated            = model.ProductCreated
+	ProductUpdated            = model.ProductUpdated
+	ProductPublished          = model.ProductPublished
+	ProductUnpublished        = model.ProductUnpublished
+	ProductPublishRepeated    = model.ProductPublishRepeated
+	ProductUnpublishRepeated  = model.ProductUnpublishRepeated
+	ProductsUnpublished       = model.ProductsUnpublished
+	ProductDrafted            = model.ProductDrafted
+	ProductDraftRepeated      = model.ProductDraftRepeated
+	ProductDeleted            = model.ProductDeleted
+	StockChange               = model.StockChange
+	ProductStockAdjusted      = model.ProductStockAdjusted
+	ProductStockSet           = model.ProductStockSet
+	UnpublishedItem           = model.UnpublishedItem
+	VersionedProduct          = model.VersionedProduct
+	BatchVersionConflictError = model.BatchVersionConflictError
+	BatchNotPublishedError    = model.BatchNotPublishedError
+
+	RestockNotifier = model.RestockNotifier
+
+	CollectionKind   = model.CollectionKind
+	CollectionInput  = model.CollectionInput
+	Collection       = model.Collection
+	CollectionPage   = model.CollectionPage
+	CollectionCursor = model.CollectionCursor
+)
+
+type FingerprintReader interface {
+	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
+}
+
+type ContentMatcher interface {
+	Register(context.Context, db.DBTX, contentmatch.Registration) error
+}
+
+type MatchCandidates = screen.CandidateSource
+
+type MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
+
+const (
+	MaxBatchIDs = model.MaxBatchIDs
+
+	StatusDraft    = model.StatusDraft
+	StatusActive   = model.StatusActive
+	StatusArchived = model.StatusArchived
+
+	AvailabilityInStock       = model.AvailabilityInStock
+	AvailabilityOutOfStock    = model.AvailabilityOutOfStock
+	AvailabilityDiscontinued  = model.AvailabilityDiscontinued
+	PurchaseOK                = model.PurchaseOK
+	PurchaseNotPurchasable    = model.PurchaseNotPurchasable
+	PurchaseOutOfStock        = model.PurchaseOutOfStock
+	PurchaseInsufficientStock = model.PurchaseInsufficientStock
+	SortLatest                = model.SortLatest
+	SortPriceAsc              = model.SortPriceAsc
+	SortPriceDesc             = model.SortPriceDesc
+	SortSales                 = model.SortSales
+	SortRating                = model.SortRating
+	SortRelevance             = model.SortRelevance
+
+	StockLow        = model.StockLow
+	StockOutOfStock = model.StockOutOfStock
+
+	DefaultLowStockThreshold = model.DefaultLowStockThreshold
+	MaxLowStockThreshold     = model.MaxLowStockThreshold
+
+	BlockParagraph = model.BlockParagraph
+	BlockImage     = model.BlockImage
+	BlockList      = model.BlockList
+	BlockTable     = model.BlockTable
+
+	CollectionRule   = model.CollectionRule
+	CollectionManual = model.CollectionManual
+
+	MaxCollectionNameRunes   = model.MaxCollectionNameRunes
+	MaxCollectionProducts    = model.MaxCollectionProducts
+	MaxCollectionCategoryIDs = model.MaxCollectionCategoryIDs
+	MaxCollectionHashtags    = model.MaxCollectionHashtags
+	MaxCollectionStoreIDs    = model.MaxCollectionStoreIDs
+)
+
+var (
+	AvailabilityOf             = model.AvailabilityOf
+	ErrInvalidStockInput       = model.ErrInvalidStockInput
+	ErrSkuNotFound             = model.ErrSkuNotFound
+	ErrProductNotPurchasable   = model.ErrProductNotPurchasable
+	ErrIdempotencyKeyReused    = model.ErrIdempotencyKeyReused
+	ErrDeductionNotFound       = model.ErrDeductionNotFound
+	ErrRestoreExceedsDeduction = model.ErrRestoreExceedsDeduction
+)
+
+var (
+	ErrProductNotFound = model.ErrProductNotFound
+
+	ErrActiveRequiresGalleryImage = model.ErrActiveRequiresGalleryImage
+	ErrActiveMeasure              = model.ErrActiveMeasure
+	ErrMatchReviewPending         = model.ErrMatchReviewPending
+	ErrEvidenceSnapshotNotFound   = evidence.ErrNotFound
+	ErrInvalidInput               = model.ErrInvalidInput
+
+	ErrVersionConflict = model.ErrVersionConflict
+	ErrNotPublished    = model.ErrNotPublished
+
+	ErrCollectionNotFound        = model.ErrCollectionNotFound
+	ErrCollectionVersionConflict = model.ErrCollectionVersionConflict
+	ErrCollectionCursorStale     = model.ErrCollectionCursorStale
+)
+
+const (
+	ReasonRequired   = model.ReasonRequired
+	ReasonTooLong    = model.ReasonTooLong
+	ReasonTooMany    = model.ReasonTooMany
+	ReasonDuplicate  = model.ReasonDuplicate
+	ReasonUnknown    = model.ReasonUnknown
+	ReasonOutOfRange = model.ReasonOutOfRange
+	ReasonInvalid    = model.ReasonInvalid
+)
+
+func Etag(version int64) string { return model.Etag(version) }
+
+func ParseEtag(etag string) (int64, error) { return model.ParseEtag(etag) }
+
+func ActiveRequiresGalleryImageText(ctx context.Context) uitext.Message {
+	return text.GalleryActiveRequiresImage(uitext.LocaleFrom(ctx))
+}
+
+func StockBelowZeroText(ctx context.Context) uitext.Message {
+	return text.StockBelowZero(uitext.LocaleFrom(ctx))
+}
+
+func StockQuantityInvalidText(ctx context.Context) uitext.Message {
+	return text.StockQuantityInvalid(uitext.LocaleFrom(ctx))
+}
+
+func EvidenceImageUnavailableText(ctx context.Context) string {
+	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
+}
+
+type Deps struct {
+	DB *db.DB
+
+	NewID func() uuid.UUID
+
+	Now                     func() time.Time
+	Media                   Media
+	Fingerprints            FingerprintReader
+	ContentMatch            ContentMatcher
+	MeasureLinkedAccountIDs MeasureLinkedAccountIDs
+	Events                  *events.Bus
+	HasActiveMeasure        func(context.Context, uuid.UUID) (bool, error)
+	HasOpenMatchReview      func(context.Context, uuid.UUID) (bool, error)
+	ShippingFeeConfigured   func(context.Context, int64) (bool, error)
+	StoreAccount            func(context.Context, int64) (int64, error)
+	LockStoreNotRetired     func(context.Context, int64) error
+	Jobs                    jobs.Enqueuer
+	MatchCandidates         MatchCandidates
+	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
+
+	Restock RestockNotifier
+	Logger  *slog.Logger
+}
+
+type Module struct {
+	collection *collection.Service
+	stock      *stock.Service
+	taxonomy   *taxonomy.Service
+	product    *product.Service
+	counter    *counter.Service
+	restock    *restock.Service
+	evidence   *evidence.Service
+	screen     *screen.Service
+	screenJobs *screen.Enqueuer
+	jobs       jobs.Enqueuer
+}
+
+func New(d Deps) *Module {
+	if d.Restock == nil {
+		panic("catalog：Restock 是必要的")
+	}
+	if d.Events == nil {
+		panic("catalog：Events 是必要的")
+	}
+	if d.HasActiveMeasure == nil {
+		panic("catalog：HasActiveMeasure 是必要的")
+	}
+	if d.Media == nil {
+		panic("catalog：Media 是必要的")
+	}
+	if d.HasOpenMatchReview == nil {
+		panic("catalog：HasOpenMatchReview 是必要的")
+	}
+	if d.Jobs == nil {
+		panic("catalog：Jobs 是必要的")
+	}
+	if d.ShippingFeeConfigured == nil {
+		panic("catalog：ShippingFeeConfigured 是必要的")
+	}
+	if d.LockStoreNotRetired == nil {
+		panic("catalog：LockStoreNotRetired 是必要的")
+	}
+	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Notifier: d.Restock})
+	screenJobs := screen.NewEnqueuer(d.Jobs)
+	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired})
+	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount)
+	sc := screen.New(screen.Deps{DB: d.DB, Products: products, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Now: d.Now})
+	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
+	return &Module{
+		collection: collection.New(collection.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Audit: adminaudit.New(d.DB, d.Now), Categories: tax, Products: products}),
+		stock:      stock.New(stock.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Restock: rs, Written: products.StockWritten}),
+		taxonomy:   tax,
+		product:    products,
+		counter:    counter.New(counter.Deps{DB: d.DB, Now: d.Now}),
+		restock:    rs,
+		evidence:   ev,
+		screen:     sc,
+		screenJobs: screenJobs,
+		jobs:       d.Jobs,
+	}
+}
+
+func (m *Module) LockSKUForSubscription(ctx context.Context, productID, skuID uuid.UUID) (bool, error) {
+	return m.restock.LockSkuForSubscription(ctx, productID, skuID)
+}
+
+func (m *Module) AddWorkers(workers *river.Workers) {
+	restock.AddWorkers(workers, m.restock)
+	product.AddRetireWorkers(workers, m.product)
+}
+
+func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
+	return product.EnqueueRetiredStore(ctx, m.jobs, e.StoreID)
+}
+
+func (m *Module) PurgeRetiredStore(ctx context.Context, storeID int64) (int, error) {
+	return m.product.PurgeRetiredStore(ctx, storeID)
+}
+
+func (m *Module) PeriodicJobs() []*river.PeriodicJob { return restock.PeriodicJobs() }
+
+func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorkers(workers, m.evidence) }
+
+func (m *Module) EvidencePeriodicJobs() []*river.PeriodicJob { return evidence.PeriodicJobs() }
+
+func (m *Module) AddScreenWorkers(workers *river.Workers) {
+	screen.AddWorkers(workers, m.screen)
+}
+
+func (m *Module) ScreenProduct(ctx context.Context, productID uuid.UUID) error {
+	return m.screen.Screen(ctx, productID)
+}
+
+func (m *Module) OnMatchReviewClosed(ctx context.Context, event seller.MatchReviewClosed) error {
+	if event.Content.Kind != seller.ContentProduct || (event.Status != seller.MatchReviewReleased && event.Status != seller.MatchReviewVoided) {
+		return nil
+	}
+	return m.rescreenIfChanged(ctx, event.Content.ID, event.EvidenceRef, event.ReviewID)
+}
+
+func (m *Module) OnMeasureRevoked(ctx context.Context, event seller.MeasureRevoked) error {
+	for _, ref := range event.Contents {
+		if ref.Kind != seller.ContentProduct {
+			continue
+		}
+		var evidence *seller.EvidenceSnapshotRef
+		if snapshot, ok := event.EvidenceSnapshots[ref]; ok {
+			evidence = &snapshot
+		}
+		if err := m.rescreenIfChanged(ctx, ref.ID, evidence, event.MeasureID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (m *Module) rescreenIfChanged(ctx context.Context, productID uuid.UUID, evidence *seller.EvidenceSnapshotRef, trigger uuid.UUID) error {
+	changed, err := m.evidence.ChangedSince(ctx, productID, evidence)
+	if err != nil || !changed {
+		return err
+	}
+	current, err := m.product.GetAdmin(ctx, productID)
+	if errors.Is(err, ErrProductNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return m.screenJobs.Rescreen(ctx, productID, current.Version, trigger)
+}
+
+func (m *Module) OnMatchReviewOpened(ctx context.Context, event seller.MatchReviewOpened) error {
+	return m.evidence.OnMatchReviewOpened(ctx, event)
+}
+
+func (m *Module) OnMeasureCreated(ctx context.Context, event seller.MeasureCreated) error {
+	if !hasProductMeasureContent(event.Contents) {
+		return nil
+	}
+	return m.evidence.OnMeasureCreated(ctx, event)
+}
+
+func (m *Module) OnAuthorityOrderTargetsRecorded(ctx context.Context, event seller.AuthorityOrderTargetsRecorded) error {
+	return m.evidence.OnAuthorityOrderTargetsRecorded(ctx, event)
+}
+
+func (m *Module) OnAuthorityOrderHoldExtended(ctx context.Context, event seller.AuthorityOrderHoldExtended) error {
+	return m.evidence.OnAuthorityOrderHoldExtended(ctx, event)
+}
+
+func (m *Module) OnAuthorityOrderRevoked(ctx context.Context, event seller.AuthorityOrderRevoked) error {
+	return m.evidence.OnAuthorityOrderRevoked(ctx, event)
+}
+
+func hasProductMeasureContent(refs []seller.ContentRef) bool {
+	for _, ref := range refs {
+		if ref.Kind == seller.ContentProduct {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Module) GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) (EvidenceSnapshot, error) {
+	return m.evidence.Get(ctx, snapshotID)
+}
+
+func (m *Module) RunEvidenceCleanup(ctx context.Context) (int64, error) {
+	return m.evidence.Cleanup(ctx)
+}
+
+func (m *Module) LockProduct(ctx context.Context, productID uuid.UUID) (Rating, error) {
+	return m.counter.LockProduct(ctx, productID)
+}
+
+func (m *Module) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) error {
+	return m.counter.SetRating(ctx, productID, average, count)
+}
+
+func (m *Module) RecordSales(ctx context.Context, orderNo string, items []SalesItem) error {
+	return m.counter.RecordSales(ctx, orderNo, items)
+}
+
+func (m *Module) DeductStock(ctx context.Context, key string, items []StockItem) error {
+	return m.stock.Deduct(ctx, key, items)
+}
+
+func (m *Module) RestoreStock(ctx context.Context, key, deductKey string, items []StockItem) error {
+	return m.stock.Restore(ctx, key, deductKey, items)
+}
+
+func (m *Module) AdjustStock(ctx context.Context, storeID int64, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error {
+	return m.stock.Adjust(ctx, storeID, skuID, delta, actor)
+}
+
+func (m *Module) SetStock(ctx context.Context, storeID int64, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error {
+	return m.stock.SetQuantity(ctx, storeID, skuID, quantity, expected, actor)
+}
+
+func (m *Module) ProductCards(ctx context.Context, at time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]ProductCard, error) {
+	return m.product.Cards(ctx, at, ids, includeInactive)
+}
+
+func (m *Module) ProductStoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+	return m.product.StoreIDs(ctx, ids)
+}
+
+func (m *Module) StoresWithPublicProducts(ctx context.Context, at time.Time) ([]int64, error) {
+	return m.product.StoresWithPublicProducts(ctx, at)
+}
+
+func (m *Module) CheckoutSnapshot(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.UUID]SkuSnapshot, error) {
+	return m.product.SkuSnapshots(ctx, skuIDs)
+}
+
+func (m *Module) SkuCartInfo(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.UUID]SkuSnapshot, error) {
+	return m.product.SkuSnapshots(ctx, skuIDs)
+}
+
+func (m *Module) Purchasability(ctx context.Context, quantities map[uuid.UUID]int32) (map[uuid.UUID]Purchase, error) {
+	ids := make([]uuid.UUID, 0, len(quantities))
+	for id, quantity := range quantities {
+		if quantity < 1 {
+			return nil, model.Invalid("Quantity", model.ReasonInvalid)
+		}
+		ids = append(ids, id)
+	}
+	snapshots, err := m.product.SkuSnapshots(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]Purchase, len(quantities))
+	for id, quantity := range quantities {
+		out[id] = snapshots[id].Purchase(quantity)
+	}
+	return out, nil
+}
+
+func (m *Module) AddFavorite(ctx context.Context, productID uuid.UUID) error {
+	return m.product.AddFavorite(ctx, productID)
+}
+
+func (m *Module) RemoveFavorite(ctx context.Context, productID uuid.UUID) error {
+	return m.product.RemoveFavorite(ctx, productID)
+}
+
+func (m *Module) Categories(ctx context.Context) ([]Category, error) { return m.taxonomy.List(ctx) }
+
+func (m *Module) IsLeafCategory(ctx context.Context, id uuid.UUID) (bool, error) {
+	return m.taxonomy.RequireLeaf(ctx, id)
+}
+
+func (m *Module) CreateProduct(ctx context.Context, storeID int64, uploader media.Uploader, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
+	return m.product.Create(ctx, storeID, uploader, in, actor)
+}
+
+func (m *Module) UpdateProduct(ctx context.Context, storeID int64, uploader media.Uploader, productID uuid.UUID, version int64, in ProductInput, actor *delegatedactor.Actor) (Product, error) {
+	return m.product.Update(ctx, storeID, uploader, productID, version, in, actor)
+}
+
+func (m *Module) SetProductStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to ProductStatus, actor *delegatedactor.Actor) (Product, error) {
+	return m.product.SetStatus(ctx, storeID, productID, version, to, actor)
+}
+
+func (m *Module) UnpublishProducts(ctx context.Context, storeID int64, items []VersionedProduct, actor *delegatedactor.Actor) ([]UnpublishedItem, error) {
+	return m.product.UnpublishMany(ctx, storeID, items, actor)
+}
+
+func (m *Module) DeleteProduct(ctx context.Context, storeID int64, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
+	return m.product.Delete(ctx, storeID, productID, version, actor)
+}
+
+func (m *Module) Product(ctx context.Context, storeID int64, productID uuid.UUID) (Product, error) {
+	return m.product.Get(ctx, storeID, productID)
+}
+
+func (m *Module) OwnSku(ctx context.Context, storeID int64, skuID uuid.UUID) (SkuState, error) {
+	return m.product.OwnSku(ctx, storeID, skuID)
+}
+
+func (m *Module) PublicProduct(ctx context.Context, productID uuid.UUID, at time.Time) (Product, error) {
+	return m.product.GetPublic(ctx, productID, at)
+}
+
+func (m *Module) AdminProduct(ctx context.Context, productID uuid.UUID) (Product, error) {
+	return m.product.GetAdmin(ctx, productID)
+}
+
+func (m *Module) ListSellerProducts(ctx context.Context, storeID int64, f SellerFilter, after *ListCursor, size int32) (ProductPage, error) {
+	return m.product.ListSeller(ctx, storeID, f, after, size)
+}
+
+func (m *Module) CountSellerProducts(ctx context.Context, storeID int64, f SellerFilter) (int32, error) {
+	return m.product.CountSeller(ctx, storeID, f)
+}
+
+func (m *Module) ListAdminProducts(ctx context.Context, f AdminFilter, after *ListCursor, size int32) (ProductPage, int32, error) {
+	return m.product.ListAdmin(ctx, f, after, size)
+}
+
+func (m *Module) AdminProductStats(ctx context.Context, storeID *int64) (AdminProductStats, error) {
+	return m.product.AdminStats(ctx, storeID)
+}
+
+func (m *Module) ListPublicProducts(ctx context.Context, at time.Time, f PublicFilter, sort ProductSort, after *ListCursor, size int32) (ProductPage, error) {
+	return m.product.ListPublic(ctx, at, f, sort, after, size)
+}
+
+func (m *Module) ListPublicProductsOfStores(ctx context.Context, at time.Time, storeIDs []int64, after *ListCursor, size int32) (ProductPage, error) {
+	if len(storeIDs) == 0 {
+		return ProductPage{Items: []ProductSummary{}}, nil
+	}
+	return m.product.ListPublic(ctx, at, PublicFilter{StoreIDs: storeIDs}, SortLatest, after, size)
+}
+
+func (m *Module) CountPublicProducts(ctx context.Context, at time.Time, f PublicFilter, limit int32) (CappedCount, error) {
+	return m.product.CountPublic(ctx, at, f, limit)
+}
+
+func (m *Module) SuggestProductNames(ctx context.Context, at time.Time, query string, limit int32) ([]string, error) {
+	return m.product.SuggestNames(ctx, at, query, limit)
+}
+
+func (m *Module) SuggestHashtags(ctx context.Context, at time.Time, query string, contains bool, limit int32) ([]HashtagCount, error) {
+	return m.product.SuggestHashtags(ctx, at, query, contains, limit)
+}
+
+func (m *Module) TrendingHashtags(ctx context.Context, at time.Time, limit int32) ([]HashtagCount, error) {
+	return m.product.TrendingHashtags(ctx, at, limit)
+}
+
+func (m *Module) AdminCreateCollection(ctx context.Context, actor adminaudit.Actor, in CollectionInput) (Collection, error) {
+	return m.collection.Create(ctx, actor, in)
+}
+
+func (m *Module) AdminUpdateCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64, in CollectionInput) (Collection, error) {
+	return m.collection.Update(ctx, actor, id, version, in)
+}
+
+func (m *Module) AdminDeleteCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64) error {
+	return m.collection.Delete(ctx, actor, id, version)
+}
+
+func (m *Module) AdminGetCollection(ctx context.Context, id uuid.UUID) (Collection, error) {
+	return m.collection.Get(ctx, id)
+}
+
+func (m *Module) AdminListCollections(ctx context.Context, after *ListCursor, size int32) (CollectionPage, error) {
+	return m.collection.List(ctx, after, size)
+}
+
+func (m *Module) ListCollectionProducts(ctx context.Context, at time.Time, id uuid.UUID, after *CollectionCursor, size int32) (ProductPage, int64, error) {
+	return m.collection.ListProducts(ctx, at, id, after, size)
+}

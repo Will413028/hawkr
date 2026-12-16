@@ -2,8 +2,11 @@ package seller
 
 import (
 	"context"
+	"errors"
 	"strconv"
+	"strings"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -11,12 +14,11 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 主管機關來函（step10e-reports-brief R5、設計 step10e-3cb-design §1.4、§4）。
-
-// 模組輸入的欄位對應到請求的路徑。
 var (
 	createAuthorityOrderPaths = rpc.FieldPaths{
 		"Agency": "agency", "DocumentNo": "document_no", "ReceivedAt": "receive_time", "Kind": "kind", "Summary": "summary", "Targets": "targets",
@@ -51,7 +53,6 @@ func toAuthorityNotice(n *model.AuthorityNotice) *adminpb.AuthorityTargetNotice 
 	return out
 }
 
-// authorityUnavailabilities 把不能做的原因轉成契約；句子與指令被擋下時的錯誤是同一個函式（AuthorityOrderBlock.Text）。
 func authorityUnavailabilities(blocks []model.AuthorityOrderBlock) []*adminpb.AuthorityOrderUnavailability {
 	var out []*adminpb.AuthorityOrderUnavailability
 	for _, b := range blocks {
@@ -62,7 +63,6 @@ func authorityUnavailabilities(blocks []model.AuthorityOrderBlock) []*adminpb.Au
 	return out
 }
 
-// toAuthorityOrder 把後台看到的來函轉成契約：期限只在處理中時輸出（義務還在時才輸出）；can_* 與 *_unavailabilities 取自同一個 Availability。
 func toAuthorityOrder(o model.AdminAuthorityOrder) *adminpb.AuthorityOrder {
 	out := &adminpb.AuthorityOrder{
 		Id: o.ID.String(), Agency: o.Agency, DocumentNo: o.DocumentNo, ReceiveTime: timestamppb.New(o.ReceivedAt),
@@ -91,7 +91,6 @@ func toAuthorityOrder(o model.AdminAuthorityOrder) *adminpb.AuthorityOrder {
 		if t.StoreID != nil {
 			pt.StoreId = rpc.FormatID(*t.StoreID)
 		}
-		// 指名了單一店家時 store_name 是那一家的名字；不指定店家時不輸出（逐家的名字在 covered_stores）。
 		for _, s := range t.Stores {
 			name := derefString(s.StoreName)
 			pt.CoveredStores = append(pt.CoveredStores, &adminpb.AuthorityTargetStore{
@@ -113,7 +112,6 @@ func toAuthorityOrder(o model.AdminAuthorityOrder) *adminpb.AuthorityOrder {
 	return out
 }
 
-// noticeInputFrom 轉換請求裡的告知；告知的日期不是有效日期時 RecheckOn 是零值（模組回「請填寫確認日期」）。
 func noticeInputFrom(n *adminpb.AuthorityTargetNotice) model.AuthorityNoticeInput {
 	return model.AuthorityNoticeInput{
 		Kind: rpc.EnumFromProto[model.AuthorityNoticeKind](n.GetKind()), NotifiedAt: optionalTime(n.GetNotifyTime()), Note: n.GetNote(),
@@ -122,12 +120,12 @@ func noticeInputFrom(n *adminpb.AuthorityTargetNotice) model.AuthorityNoticeInpu
 }
 
 func (h *Governance) CreateAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.CreateAuthorityOrderRequest]) (*connect.Response[adminpb.CreateAuthorityOrderResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	msg := req.Msg
-	reqID, err := requestID(msg.GetRequestId())
+	reqID, err := rpc.ParseRequestID(msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -156,12 +154,42 @@ func (h *Governance) CreateAuthorityOrder(ctx context.Context, req *connect.Requ
 	}
 	result, err := h.m.CreateAuthorityOrder(ctx, in)
 	if err != nil {
+		if mapped, ok := authorityTargetProductError(ctx, err, in.Targets); ok {
+			return nil, mapped
+		}
 		return nil, rpc.WithFieldPaths(err, createAuthorityOrderPaths)
 	}
 	return connect.NewResponse(&adminpb.CreateAuthorityOrderResponse{Order: toAuthorityOrder(result.Order)}), nil
 }
 
-// ListAuthorityOrders 是來函的分頁讀取。page token 綁定篩選（狀態、帳號），換了篩選就從第一頁開始。
+func authorityTargetProductError(ctx context.Context, err error, targets []model.AuthorityTargetInput) (error, bool) {
+	var targetErr *model.AuthorityOrderTargetEventError
+	if !errors.As(err, &targetErr) || targetErr.TargetPosition < 0 || targetErr.TargetPosition >= len(targets) {
+		return err, false
+	}
+	var id uuid.UUID
+	message := "商品不存在或不屬於目標帳號／店家。"
+	var bad *catalog.TakedownContentError
+	var unavailable *catalog.EvidenceImageUnavailableError
+	switch {
+	case errors.As(err, &bad):
+		id = bad.ID
+	case errors.As(err, &unavailable):
+		id = unavailable.ContentID
+		message = catalog.EvidenceImageUnavailableText(ctx)
+	default:
+		return err, false
+	}
+	for _, raw := range targets[targetErr.TargetPosition].ProductIDs {
+		productID, parseErr := uuid.Parse(strings.TrimSpace(raw))
+		if parseErr == nil && productID == id {
+			field := apperr.IndexedField("Targets", targetErr.TargetPosition) + ".ProductIDs"
+			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{field}, "%s", message), createAuthorityOrderPaths), true
+		}
+	}
+	return err, false
+}
+
 func (h *Governance) ListAuthorityOrders(ctx context.Context, req *connect.Request[adminpb.ListAuthorityOrdersRequest]) (*connect.Response[adminpb.ListAuthorityOrdersResponse], error) {
 	msg := req.Msg
 	in := model.AuthorityOrderListInput{PageSize: msg.GetPageSize()}
@@ -208,7 +236,7 @@ func (h *Governance) GetAuthorityOrder(ctx context.Context, req *connect.Request
 }
 
 func (h *Governance) CompleteAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.CompleteAuthorityOrderRequest]) (*connect.Response[adminpb.CompleteAuthorityOrderResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +263,7 @@ func (h *Governance) CompleteAuthorityOrder(ctx context.Context, req *connect.Re
 }
 
 func (h *Governance) ExtendAuthorityOrderHold(ctx context.Context, req *connect.Request[adminpb.ExtendAuthorityOrderHoldRequest]) (*connect.Response[adminpb.ExtendAuthorityOrderHoldResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +290,7 @@ func (h *Governance) ExtendAuthorityOrderHold(ctx context.Context, req *connect.
 }
 
 func (h *Governance) RecordAuthorityTargetNotice(ctx context.Context, req *connect.Request[adminpb.RecordAuthorityTargetNoticeRequest]) (*connect.Response[adminpb.RecordAuthorityTargetNoticeResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -285,7 +313,7 @@ func (h *Governance) RecordAuthorityTargetNotice(ctx context.Context, req *conne
 }
 
 func (h *Governance) RevokeAuthorityOrder(ctx context.Context, req *connect.Request[adminpb.RevokeAuthorityOrderRequest]) (*connect.Response[adminpb.RevokeAuthorityOrderResponse], error) {
-	adminID, err := adminFrom(ctx)
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
 		return nil, err
 	}

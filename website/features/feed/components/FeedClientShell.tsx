@@ -25,43 +25,24 @@ interface FeedClientShellProps {
 	stories: StoryItem[];
 	initialPosts: PostListItem[];
 	initialPage?: number;
-	initialHasMore?: boolean;
+	initialNextPageToken?: string;
 	pageSize: number;
 	sellerId?: string;
 	hashtag?: string;
 	hasActiveFilter?: boolean;
-	/** The server seed timed out or failed. A valid empty feed keeps the normal
-	 * empty state; a failed seed mounts the client query so it can recover. */
+
 	initialSeedFailed?: boolean;
-	/** When set, InfiniteFeed auto-opens the post detail viewer on the
-	 *  matching post once it appears in the loaded set. Used by deep
-	 *  links like /feed?post=123 (megamenu's 本週主題 CTA). */
+
 	initialPostId?: string;
-	/** Client-fetched deep-linked post (ISR route reads `?post` on the client);
-	 *  prepended into the feed so the viewer can open it. */
+
 	deepLinkPost?: PostListItem | null;
 }
 
-/**
- * Glue layer between the (top) story rail tabs and the (bottom) post
- * grid. Lifts `activeTab` out of `FeedStories` so the post grid can
- * react to the same state.
- *
- * Tabs map to post-grid behaviour like this:
- *   - 推薦  / 附近商家  → no post filter (full feed shown)
- *   - 追蹤中            → posts filtered to those whose `seller_id`
- *                          is in the buyer's followed-seller set
- *
- * Per the OpenAPI audit, `/public/posts` does NOT accept a
- * subscribed/seller_ids query param, so the filter is currently
- * client-side over already-fetched pages. A backend-side filter is
- * tracked separately (see docs/backend-issues/feed-subscribed.md).
- */
 export default function FeedClientShell({
 	stories,
 	initialPosts,
 	initialPage,
-	initialHasMore,
+	initialNextPageToken,
 	pageSize,
 	sellerId,
 	hashtag,
@@ -77,11 +58,6 @@ export default function FeedClientShell({
 		),
 	);
 	React.useEffect(() => {
-		// Hard hydration deliberately ignored any pre-existing browser snapshot
-		// so its first client tree matched SSR. Consume that stale entry now.
-		// A client-only mount already peeked the same entry synchronously above;
-		// consuming after commit preserves no-flash back restoration while
-		// remaining safe under Strict Mode/concurrent render retries.
 		takeFeedListSnapshot(window.location.pathname + window.location.search);
 	}, []);
 	const canEnrichStories =
@@ -129,9 +105,6 @@ export default function FeedClientShell({
 					items={enrichedStories}
 					activeTab={activeTab}
 					onTabChange={setScopedActiveTab}
-					// When the rail will be enriched with region-bearing sellers
-					// client-side, reserve the region sub-line from the server render
-					// so the swap doesn't grow the rail 16px and push the grid down.
 					reserveRegion={canEnrichStories}
 				/>
 			) : null}
@@ -140,7 +113,7 @@ export default function FeedClientShell({
 					progressiveImages
 					initialPosts={initialPosts}
 					initialPage={initialPage}
-					initialHasMore={initialHasMore}
+					initialNextPageToken={initialNextPageToken}
 					pageSize={pageSize}
 					sellerId={sellerId}
 					hashtag={hashtag}

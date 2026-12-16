@@ -1,0 +1,613 @@
+// @vitest-environment jsdom
+
+import { create } from "@bufbuild/protobuf";
+import { createRouterTransport, type ServiceImpl } from "@connectrpc/connect";
+import {
+	type CreateProductRequest,
+	ProductStatus,
+	SellerCatalogAppService,
+	SellerProductSchema,
+	type SetProductStatusRequest,
+	type UpdateProductRequest,
+} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
+import * as React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+	push: vi.fn(),
+	replace: vi.fn(),
+	upload: vi.fn(),
+}));
+
+vi.mock("@/lib/hooks/useQueryIdentity", () => ({
+	useQueryIdentity: () => ({ accountId: "1", activeRole: "seller" }),
+}));
+vi.mock("@/lib/navigation/use-observed-router", () => ({
+	useObservedRouter: () => ({ push: mocks.push, replace: mocks.replace }),
+}));
+vi.mock("@/components/shared/BackLink", () => ({
+	BackLink: ({ children }: { children: React.ReactNode }) =>
+		React.createElement("a", { href: "#" }, children),
+}));
+vi.mock("@/components/shared/Link", () => ({
+	default: ({ children, href }: { children: React.ReactNode; href: string }) =>
+		React.createElement("a", { href }, children),
+}));
+vi.mock("@/components/ui/ImageUploader", () => ({
+	ImageUploader: ({ onPick }: { onPick?: (file: File) => void }) =>
+		React.createElement("button", {
+			type: "button",
+			"data-testid": "uploader",
+			onClick: () => onPick?.(new File(["x"], "x.png", { type: "image/png" })),
+		}),
+}));
+vi.mock("@/features/seller/components/AiImageEnhanceDialog", () => ({
+	default: () => null,
+}));
+vi.mock("@/components/ui/ImageCropDialog", () => ({
+	ImageCropDialog: () => null,
+}));
+vi.mock("@/lib/catalog/public", () => ({
+	listCategories: async () => [
+		{
+			id: "top-1",
+			name: "Food",
+			children: [
+				{ id: "leaf-1", name: "Snacks", children: [] },
+				{ id: "leaf-2", name: "Tea", children: [] },
+			],
+		},
+	],
+}));
+
+import { createDelegatedScope } from "@/features/delegated-operations/state/delegated-scope";
+import {
+	type SellerDataScope,
+	SellerDataScopeProvider,
+} from "@/lib/seller-data/scope";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
+import ProductEditorPage from "./ProductEditorPage";
+
+const UUID4 =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+type Handlers = Partial<ServiceImpl<typeof SellerCatalogAppService>>;
+
+function sellerScope(
+	handlers: Handlers,
+	capabilities: readonly string[] = [
+		"products.write",
+		"products.publish",
+		"imageai.enhance",
+	],
+): SellerDataScope {
+	return {
+		mode: "seller",
+		repos: { media: { uploadImageFile: mocks.upload } },
+		transport: createRouterTransport(({ service }) => {
+			service(SellerCatalogAppService, handlers);
+		}),
+		keys: {
+			products: (params?: Record<string, unknown>) => [
+				"t",
+				"products",
+				params ?? {},
+			],
+		},
+		canRead: () => true,
+		ownerStoreId: null,
+		ownerStoreName: null,
+		delegatedCommands: null,
+		hasCapability: (c: string) => capabilities.includes(c),
+	} as unknown as SellerDataScope;
+}
+
+function mount(scope: SellerDataScope, props: { productId?: string } = {}) {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	const rendered = render(
+		React.createElement(
+			QueryClientProvider,
+			{ client },
+			React.createElement(SellerDataScopeProvider, {
+				scope,
+				children: React.createElement(ProductEditorPage, {
+					...props,
+					backHref: "/seller-center/products",
+				}),
+			}),
+		),
+		{ wrapper: IntlTestWrapper },
+	);
+	return { ...rendered, client };
+}
+
+function existing() {
+	return create(SellerProductSchema, {
+		id: "p-1",
+		title: "Old title",
+		categoryId: "leaf-1",
+		status: ProductStatus.DRAFT,
+		etag: "etag-1",
+		axes: [{ name: "Color", values: ["Red", "Blue"] }],
+		skus: [
+			{ id: "k1", option1: "Red", price: BigInt(100), stockQty: 4 },
+			{ id: "k2", option1: "Blue", price: BigInt(120), stockQty: 6 },
+		],
+		gallery: [{ assetId: "asset-1", alt: "" }],
+	});
+}
+
+async function settle() {
+	await act(async () => {
+		await new Promise((resolve) => setTimeout(resolve, 60));
+	});
+}
+
+function priceFields() {
+	return screen.getAllByLabelText("售價（元）") as HTMLInputElement[];
+}
+
+beforeEach(() => {
+	mocks.push.mockReset();
+	mocks.replace.mockReset();
+	mocks.upload.mockReset();
+});
+afterEach(cleanup);
+
+describe("product editor", () => {
+	it("create sends the option axes, SKU combinations, description blocks and a request id", async () => {
+		const seen: CreateProductRequest[] = [];
+		mount(
+			sellerScope({
+				createProduct(req) {
+					seen.push(req);
+					return { product: { id: "new-1", etag: "e0" } };
+				},
+			}),
+		);
+
+		fireEvent.change(screen.getByLabelText(/商品名稱/), {
+			target: { value: "  Green tea  " },
+		});
+		await screen.findByRole("option", { name: "Food" });
+		fireEvent.change(screen.getByLabelText(/商品分類（大類）/), {
+			target: { value: "top-1" },
+		});
+		fireEvent.change(screen.getByLabelText(/商品分類（細項）/), {
+			target: { value: "leaf-2" },
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "新增選項軸" }));
+		fireEvent.change(screen.getByLabelText("選項名稱"), {
+			target: { value: "Size" },
+		});
+		fireEvent.change(screen.getByLabelText("選項值 1"), {
+			target: { value: "S" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "新增選項值" }));
+		fireEvent.change(screen.getByLabelText("選項值 2"), {
+			target: { value: "L" },
+		});
+		const prices = priceFields();
+		expect(prices).toHaveLength(2);
+		fireEvent.change(prices[0] as HTMLInputElement, {
+			target: { value: "30" },
+		});
+		fireEvent.change(prices[1] as HTMLInputElement, {
+			target: { value: "45" },
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "加入段落" }));
+		fireEvent.change(screen.getByLabelText("段落內容"), {
+			target: { value: "Fresh leaves" },
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+		await waitFor(() => expect(seen).toHaveLength(1));
+		const req = seen[0] as CreateProductRequest;
+		expect(req.requestId).toMatch(UUID4);
+		expect(req.product?.title).toBe("Green tea");
+		expect(req.product?.categoryId).toBe("leaf-2");
+		expect(req.product?.axes.map((a) => [a.name, a.values])).toEqual([
+			["Size", ["S", "L"]],
+		]);
+		expect(
+			req.product?.skus.map((s) => [s.option1, s.option2, s.price]),
+		).toEqual([
+			["S", "", BigInt(30)],
+			["L", "", BigInt(45)],
+		]);
+		expect(req.product?.description[0]?.block).toEqual({
+			case: "paragraph",
+			value: "Fresh leaves",
+		});
+		await waitFor(() =>
+			expect(mocks.push).toHaveBeenCalledWith("/seller-center/products"),
+		);
+	});
+
+	it("does not send anything and lists the problems when required fields are missing", async () => {
+		const seen: CreateProductRequest[] = [];
+		mount(
+			sellerScope({
+				createProduct(req) {
+					seen.push(req);
+					return { product: { id: "x" } };
+				},
+			}),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+		const alert = await screen.findByRole("alert");
+		expect(within(alert).getByText("請輸入商品名稱。")).toBeTruthy();
+		expect(seen).toHaveLength(0);
+	});
+
+	it("update sends the etag read with the product and the same SKU combinations", async () => {
+		const seen: UpdateProductRequest[] = [];
+		mount(
+			sellerScope({
+				getMyProduct: () => ({ product: existing() }),
+				updateProduct(req) {
+					seen.push(req);
+					return { product: { id: "p-1", etag: "etag-2" } };
+				},
+			}),
+			{ productId: "p-1" },
+		);
+
+		const title = (await screen.findByLabelText(
+			/商品名稱/,
+		)) as HTMLInputElement;
+		await waitFor(() => expect(title.value).toBe("Old title"));
+		fireEvent.change(title, { target: { value: "New title" } });
+		fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+		await waitFor(() => expect(seen).toHaveLength(1));
+		const req = seen[0] as UpdateProductRequest;
+		expect(req.productId).toBe("p-1");
+		expect(req.etag).toBe("etag-1");
+		expect(req.requestId).toMatch(UUID4);
+		expect(req.product?.title).toBe("New title");
+		expect(
+			req.product?.skus.map((s) => [s.option1, s.price, s.initialStock]),
+		).toEqual([
+			["Red", BigInt(100), 4],
+			["Blue", BigInt(120), 6],
+		]);
+		expect(req.product?.gallery[0]?.source).toEqual({
+			case: "assetId",
+			value: "asset-1",
+		});
+	});
+
+	it("publishing saves first and then activates with the etag returned by the save", async () => {
+		const updates: UpdateProductRequest[] = [];
+		const statuses: SetProductStatusRequest[] = [];
+		mount(
+			sellerScope({
+				getMyProduct: () => ({ product: existing() }),
+				updateProduct(req) {
+					updates.push(req);
+					return {
+						product: { id: "p-1", etag: "etag-2", status: ProductStatus.DRAFT },
+					};
+				},
+				setProductStatus(req) {
+					statuses.push(req);
+					return {
+						product: {
+							id: "p-1",
+							etag: "etag-3",
+							status: ProductStatus.ACTIVE,
+						},
+					};
+				},
+			}),
+			{ productId: "p-1" },
+		);
+		await screen.findByDisplayValue("Old title");
+		fireEvent.click(screen.getByRole("button", { name: "上架" }));
+		await waitFor(() => expect(statuses).toHaveLength(1));
+		expect(updates[0]?.etag).toBe("etag-1");
+		expect(statuses[0]?.etag).toBe("etag-2");
+		expect(statuses[0]?.status).toBe(ProductStatus.ACTIVE);
+	});
+
+	it("hides publish and unpublish without the publish capability", async () => {
+		mount(
+			sellerScope({ getMyProduct: () => ({ product: existing() }) }, [
+				"products.write",
+			]),
+			{ productId: "p-1" },
+		);
+		await screen.findByDisplayValue("Old title");
+		expect(screen.getByRole("button", { name: "儲存" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "上架" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "下架" })).toBeNull();
+	});
+
+	it("hides every write action without the write capability and locks the fields", async () => {
+		mount(sellerScope({ getMyProduct: () => ({ product: existing() }) }, []), {
+			productId: "p-1",
+		});
+		const title = (await screen.findByDisplayValue(
+			"Old title",
+		)) as HTMLInputElement;
+		expect(title.disabled).toBe(true);
+		expect(screen.queryByRole("button", { name: "儲存" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "上架" })).toBeNull();
+	});
+
+	it("shows unpublish for an active product and archives it with the current etag", async () => {
+		const statuses: SetProductStatusRequest[] = [];
+		mount(
+			sellerScope({
+				getMyProduct: () => ({
+					product: { ...existing(), status: ProductStatus.ACTIVE },
+				}),
+				setProductStatus(req) {
+					statuses.push(req);
+					return { product: { id: "p-1", etag: "etag-9" } };
+				},
+			}),
+			{ productId: "p-1" },
+		);
+		await screen.findByDisplayValue("Old title");
+		expect(screen.queryByRole("button", { name: "上架" })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "下架" }));
+		await waitFor(() => expect(statuses).toHaveLength(1));
+		expect(statuses[0]?.status).toBe(ProductStatus.ARCHIVED);
+		expect(statuses[0]?.etag).toBe("etag-1");
+	});
+});
+
+describe("product editor fix round 2", () => {
+	it("keeps the user's draft when the product is refetched in the background or the refetch fails", async () => {
+		let fail = false;
+		let version = 0;
+		const { client } = mount(
+			sellerScope({
+				getMyProduct: () => {
+					if (fail) throw new Error("boom");
+					return {
+						product: {
+							...existing(),
+							title: "Server title",
+							etag: `etag-${version++}`,
+						},
+					};
+				},
+			}),
+			{ productId: "p-1" },
+		);
+		const title = (await screen.findByDisplayValue(
+			"Server title",
+		)) as HTMLInputElement;
+		fireEvent.change(title, { target: { value: "My edit" } });
+		await client.refetchQueries();
+		await settle();
+		await waitFor(() =>
+			expect(
+				(screen.getByLabelText(/商品名稱/) as HTMLInputElement).value,
+			).toBe("My edit"),
+		);
+		fail = true;
+		await client.refetchQueries();
+		await settle();
+		expect((screen.getByLabelText(/商品名稱/) as HTMLInputElement).value).toBe(
+			"My edit",
+		);
+		expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+	});
+
+	it("saves unsaved edits before archiving", async () => {
+		const calls: string[] = [];
+		const updates: UpdateProductRequest[] = [];
+		const statuses: SetProductStatusRequest[] = [];
+		mount(
+			sellerScope({
+				getMyProduct: () => ({
+					product: { ...existing(), status: ProductStatus.ACTIVE },
+				}),
+				updateProduct(req) {
+					calls.push("update");
+					updates.push(req);
+					return {
+						product: {
+							id: "p-1",
+							etag: "etag-2",
+							status: ProductStatus.ACTIVE,
+						},
+					};
+				},
+				setProductStatus(req) {
+					calls.push("status");
+					statuses.push(req);
+					return { product: { id: "p-1", etag: "etag-3" } };
+				},
+			}),
+			{ productId: "p-1" },
+		);
+		const title = await screen.findByDisplayValue("Old title");
+		fireEvent.change(title, { target: { value: "Edited before archive" } });
+		fireEvent.click(screen.getByRole("button", { name: "下架" }));
+		await waitFor(() => expect(statuses).toHaveLength(1));
+		expect(calls).toEqual(["update", "status"]);
+		expect(updates[0]?.product?.title).toBe("Edited before archive");
+		expect(statuses[0]?.etag).toBe("etag-2");
+	});
+
+	it("blocks save and publish while an image upload is still running", async () => {
+		let finish: (v: { previewUrl: string; stagedToken: string }) => void =
+			() => {};
+		mocks.upload.mockReturnValue(
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+		);
+		mount(sellerScope({}));
+		fireEvent.click(screen.getAllByTestId("uploader")[0] as HTMLElement);
+		await waitFor(() =>
+			expect(
+				(screen.getByRole("button", { name: "儲存" }) as HTMLButtonElement)
+					.disabled,
+			).toBe(true),
+		);
+		expect(
+			(screen.getByRole("button", { name: "上架" }) as HTMLButtonElement)
+				.disabled,
+		).toBe(true);
+		expect(screen.getByText(/圖片上傳中/)).toBeTruthy();
+		finish({ previewUrl: "blob:x", stagedToken: "tok" });
+		await waitFor(() =>
+			expect(
+				(screen.getByRole("button", { name: "儲存" }) as HTMLButtonElement)
+					.disabled,
+			).toBe(false),
+		);
+	});
+
+	it("moves the create page to the edit route when publishing fails after the product was created", async () => {
+		mocks.upload.mockResolvedValue({
+			previewUrl: "blob:x",
+			stagedToken: "tok",
+		});
+		const creates: CreateProductRequest[] = [];
+		mount(
+			sellerScope({
+				createProduct(req) {
+					creates.push(req);
+					return { product: { id: "new-1", etag: "e0" } };
+				},
+				setProductStatus() {
+					throw new Error("conflict");
+				},
+			}),
+		);
+		fireEvent.change(screen.getByLabelText(/商品名稱/), {
+			target: { value: "Green tea" },
+		});
+		await screen.findByRole("option", { name: "Food" });
+		fireEvent.change(screen.getByLabelText(/商品分類（大類）/), {
+			target: { value: "top-1" },
+		});
+		fireEvent.change(screen.getByLabelText(/商品分類（細項）/), {
+			target: { value: "leaf-2" },
+		});
+		fireEvent.change(priceFields()[0] as HTMLInputElement, {
+			target: { value: "30" },
+		});
+		fireEvent.click(screen.getAllByTestId("uploader")[0] as HTMLElement);
+		await waitFor(() =>
+			expect(
+				(screen.getByRole("button", { name: "上架" }) as HTMLButtonElement)
+					.disabled,
+			).toBe(false),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "上架" }));
+		await waitFor(() =>
+			expect(mocks.replace).toHaveBeenCalledWith(
+				"/seller-center/products/new-1/edit",
+			),
+		);
+		expect(creates).toHaveLength(1);
+	});
+
+	it("keeps an alt text typed while the block image is uploading", async () => {
+		let finish: (v: { previewUrl: string; stagedToken: string }) => void =
+			() => {};
+		mocks.upload.mockReturnValue(
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+		);
+		mount(sellerScope({}));
+		fireEvent.click(screen.getByRole("button", { name: "加入圖片" }));
+		const uploaders = screen.getAllByTestId("uploader");
+		fireEvent.click(uploaders[uploaders.length - 1] as HTMLElement);
+		const alt = screen.getByLabelText(/圖片替代文字/) as HTMLInputElement;
+		fireEvent.change(alt, { target: { value: "typed during upload" } });
+		finish({ previewUrl: "blob:y", stagedToken: "tok2" });
+		await settle();
+		await waitFor(() =>
+			expect(
+				(screen.getByLabelText(/圖片替代文字/) as HTMLInputElement).value,
+			).toBe("typed during upload"),
+		);
+	});
+});
+
+describe("product editor AI image enhance", () => {
+	it("is offered in the seller scope", () => {
+		mount(sellerScope({}));
+		expect(screen.getByRole("button", { name: "AI 美化後上傳" })).toBeTruthy();
+	});
+
+	it("is hidden in the delegated scope, which does not forward the image AI service", () => {
+		const scope = createDelegatedScope({
+			storeId: "4",
+			bundle: {
+				repos: { media: { uploadImageFile: mocks.upload } },
+			} as unknown as Parameters<typeof createDelegatedScope>[0]["bundle"],
+			identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
+			summary: null,
+			capabilities: ["products.write", "products.publish", "media.upload"],
+		});
+		mount(scope);
+		expect(screen.getByRole("button", { name: "儲存" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "AI 美化後上傳" })).toBeNull();
+	});
+});
+
+describe("product editor in the delegated scope", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it("reads and writes through the delegated Connect forwarder, never the seller transport", async () => {
+		const calls: { url: string; storeId: string | null }[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+				calls.push({
+					url: String(input instanceof Request ? input.url : input),
+					storeId: new Headers(init?.headers).get("x-page-store-id"),
+				});
+				return new Response("{}", {
+					status: 200,
+					headers: { "content-type": "application/json" },
+				});
+			}),
+		);
+		const scope = createDelegatedScope({
+			storeId: "4",
+			bundle: {
+				repos: { media: { uploadImageFile: mocks.upload } },
+			} as unknown as Parameters<typeof createDelegatedScope>[0]["bundle"],
+			identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
+			summary: null,
+			capabilities: ["products.write"],
+		});
+		mount(scope, { productId: "p-1" });
+		await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+		const first = calls.find((c) => c.url.includes("GetMyProduct"));
+		expect(first?.url).toBe(
+			"/adm/api/connect/hawkr.catalog.v1alpha1.SellerCatalogAppService/GetMyProduct",
+		);
+		expect(first?.storeId).toBe("4");
+		expect(calls.every((c) => c.url.startsWith("/adm/api/connect/"))).toBe(
+			true,
+		);
+	});
+});

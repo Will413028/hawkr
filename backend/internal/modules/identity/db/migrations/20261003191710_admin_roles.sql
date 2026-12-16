@@ -1,4 +1,3 @@
--- Create "admin_role_events" table
 CREATE TABLE "identity"."admin_role_events" (
   "id" uuid NOT NULL DEFAULT uuidv7(),
   "admin_id" bigint NOT NULL,
@@ -16,9 +15,7 @@ CREATE TABLE "identity"."admin_role_events" (
   CONSTRAINT "admin_role_events_role_check" CHECK (role = 'OWNER'::text),
   CONSTRAINT "admin_role_events_source_check" CHECK (source = 'CLI'::text)
 );
--- Create index "idx_admin_role_events_admin_id_occurred_at" to table: "admin_role_events"
 CREATE INDEX "idx_admin_role_events_admin_id_occurred_at" ON "identity"."admin_role_events" ("admin_id", "occurred_at" DESC);
--- Create "admin_roles" table
 CREATE TABLE "identity"."admin_roles" (
   "admin_id" bigint NOT NULL,
   "role" text NOT NULL,

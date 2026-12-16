@@ -1,4 +1,3 @@
--- Create "evidence_accesses" table
 CREATE TABLE "seller"."evidence_accesses" (
   "access_id" uuid NOT NULL,
   "report_id" uuid NULL,
@@ -12,11 +11,8 @@ CREATE TABLE "seller"."evidence_accesses" (
   CONSTRAINT "evidence_accesses_admin_check" CHECK (admin_id > 0),
   CONSTRAINT "evidence_accesses_owner_check" CHECK (num_nonnulls(report_id, violation_id) = 1)
 );
--- Create index "evidence_accesses_report" to table: "evidence_accesses"
 CREATE INDEX "evidence_accesses_report" ON "seller"."evidence_accesses" ("report_id", "accessed_at" DESC) WHERE (report_id IS NOT NULL);
--- Create index "evidence_accesses_violation" to table: "evidence_accesses"
 CREATE INDEX "evidence_accesses_violation" ON "seller"."evidence_accesses" ("violation_id", "accessed_at" DESC) WHERE (violation_id IS NOT NULL);
--- Create "violation_changes" table
 CREATE TABLE "seller"."violation_changes" (
   "change_id" uuid NOT NULL,
   "violation_id" uuid NOT NULL,

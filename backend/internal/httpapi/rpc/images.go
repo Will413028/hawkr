@@ -9,15 +9,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Images 把模組的 object key 組成對外的 Image（ADR 2026-09-25-api-image-uri-template）：
-// {MEDIA_ORIGIN}/i/{preset}/{key}，client 只把 {preset} 換成 preset 名稱。對外的圖片 URL 只在這裡組，
-// 模組只處理 key。
 type Images struct {
 	origin string
 }
 
-// NewImages 檢查媒體網域：只能是 origin（scheme 加 host，不帶路徑、query、fragment），scheme 是 https；
-// 本機開發的 image gateway（wrangler dev）另外接受 http://localhost 與 http://127.0.0.1。
 func NewImages(origin string) (Images, error) {
 	o, err := parseOrigin("MEDIA_ORIGIN", origin, "https://media.example.com")
 	if err != nil {
@@ -38,7 +33,8 @@ func parseOrigin(name, origin, example string) (string, error) {
 	return u.Scheme + "://" + u.Host, nil
 }
 
-// Image 回傳 key 的圖；key 是空字串（沒有圖）時回 nil，欄位就不設。
+func (i Images) IsZero() bool { return i.origin == "" }
+
 func (i Images) Image(key string) *commonpb.Image {
 	if key == "" {
 		return nil
@@ -46,7 +42,15 @@ func (i Images) Image(key string) *commonpb.Image {
 	return &commonpb.Image{UriTemplate: i.origin + "/i/{preset}/" + key}
 }
 
-// ObjectKey 檢查模組給的圖片欄位是 object key：舊服務的資料可能存了完整網址，那不能組進 URI template，回 Unavailable。
+const PushImagePreset = "card"
+
+func (i Images) URL(key, preset string) string {
+	if key == "" {
+		return ""
+	}
+	return i.origin + "/i/" + preset + "/" + key
+}
+
 func ObjectKey(key string) error {
 	if strings.HasPrefix(key, "http://") || strings.HasPrefix(key, "https://") {
 		return apperr.Unavailable("圖片來源沒有提供 object key")

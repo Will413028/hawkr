@@ -1,19 +1,12 @@
-/**
- * Typed GA4 ecommerce event functions. Each trackX wraps a pure build*
- * helper (unit-testable) + a single track() dispatch. value/currency follow
- * GA4 recommended-events semantics.
- */
-
-import type { CartInput } from "@/lib/cart";
-import type { CartItem } from "@/lib/cart/types";
-import { parsePriceValue } from "@/lib/cart/types";
+import type { CartLine, CartStoreGroup } from "@/lib/cart";
 import type { MarketProductItem } from "@/lib/market/types";
 import type { Order } from "@/lib/orders/types";
 import { setUserProperties, track } from "./gtag";
 import {
-	cartInputToGA4,
+	cartGroupsToGA4,
 	cartItemToGA4,
 	marketItemToGA4,
+	numericAmount,
 	orderItemToGA4,
 	sumValue,
 } from "./items";
@@ -66,8 +59,12 @@ export function trackViewItem(item: GA4Item): void {
 	});
 }
 
-export function trackAddToCart(input: CartInput, quantity: number): void {
-	const item = cartInputToGA4(input, quantity);
+export function trackAddToCart(
+	line: CartLine,
+	sellerName: string | undefined,
+	quantity: number,
+): void {
+	const item = { ...cartItemToGA4(line, sellerName), quantity };
 	track("add_to_cart", {
 		currency: CURRENCY,
 		value: (item.price ?? 0) * quantity,
@@ -75,8 +72,11 @@ export function trackAddToCart(input: CartInput, quantity: number): void {
 	});
 }
 
-export function trackRemoveFromCart(cartItem: CartItem): void {
-	const item = cartItemToGA4(cartItem);
+export function trackRemoveFromCart(
+	cartItem: CartLine,
+	sellerName?: string,
+): void {
+	const item = cartItemToGA4(cartItem, sellerName);
 	track("remove_from_cart", {
 		currency: CURRENCY,
 		value: (item.price ?? 0) * (item.quantity ?? 1),
@@ -84,10 +84,24 @@ export function trackRemoveFromCart(cartItem: CartItem): void {
 	});
 }
 
-export function trackViewCart(cartItems: CartItem[]): void {
-	if (cartItems.length === 0) return;
-	const items = cartItems.map(cartItemToGA4);
+export function trackViewCart(groups: CartStoreGroup[]): void {
+	const items = cartGroupsToGA4(groups);
+	if (items.length === 0) return;
 	track("view_cart", { currency: CURRENCY, value: sumValue(items), items });
+}
+
+function cartItemsWithSellerName(
+	cartItems: CartLine[],
+	groups: CartStoreGroup[],
+): GA4Item[] {
+	const sellerNames = new Map(
+		groups.flatMap((group) =>
+			group.lines.map((line) => [line.skuId, group.store?.name] as const),
+		),
+	);
+	return cartItems.map((item) =>
+		cartItemToGA4(item, sellerNames.get(item.skuId)),
+	);
 }
 
 export function trackAddToWishlist(args: {
@@ -109,40 +123,29 @@ export function trackAddToWishlist(args: {
 }
 
 export function trackBeginCheckout(
-	cartItems: CartItem[],
+	cartItems: CartLine[],
 	ctx: { value: number; coupon?: string },
+	groups: CartStoreGroup[],
 ): void {
 	track("begin_checkout", {
 		currency: CURRENCY,
 		value: ctx.value,
 		...(ctx.coupon ? { coupon: ctx.coupon } : {}),
-		items: cartItems.map(cartItemToGA4),
-	});
-}
-
-export function trackAddShippingInfo(
-	cartItems: CartItem[],
-	ctx: { value: number; shippingTier: string; coupon?: string },
-): void {
-	track("add_shipping_info", {
-		currency: CURRENCY,
-		value: ctx.value,
-		shipping_tier: ctx.shippingTier,
-		...(ctx.coupon ? { coupon: ctx.coupon } : {}),
-		items: cartItems.map(cartItemToGA4),
+		items: cartItemsWithSellerName(cartItems, groups),
 	});
 }
 
 export function trackAddPaymentInfo(
-	cartItems: CartItem[],
+	cartItems: CartLine[],
 	ctx: { value: number; paymentType: string; coupon?: string },
+	groups: CartStoreGroup[],
 ): void {
 	track("add_payment_info", {
 		currency: CURRENCY,
 		value: ctx.value,
 		payment_type: ctx.paymentType,
 		...(ctx.coupon ? { coupon: ctx.coupon } : {}),
-		items: cartItems.map(cartItemToGA4),
+		items: cartItemsWithSellerName(cartItems, groups),
 	});
 }
 
@@ -154,12 +157,11 @@ export interface PurchaseParams {
 	items: GA4Item[];
 }
 
-/** Pure: build a GA4 purchase payload from one Order (one order = one txn). */
 export function buildPurchaseParams(order: Order): PurchaseParams {
-	const shipping = parsePriceValue(order.shippingFee);
+	const shipping = numericAmount(order.shippingFee) ?? 0;
 	return {
 		transaction_id: order.orderNo,
-		value: parsePriceValue(order.totalActualAmount),
+		value: numericAmount(order.totalActualAmount) ?? 0,
 		currency: CURRENCY,
 		...(shipping > 0 ? { shipping } : {}),
 		items: order.items.map(orderItemToGA4),
@@ -181,10 +183,6 @@ export interface SellerLeadAnalyticsContext {
 	serviceInterest: "none" | "managed";
 }
 
-/**
- * Track an accepted seller contact request as GA4's recommended lead event.
- * The typed input intentionally contains only non-PII categorical fields.
- */
 export function trackSellerLead(context: SellerLeadAnalyticsContext): void {
 	track("generate_lead", {
 		lead_source: "seller_pricing",
@@ -194,11 +192,6 @@ export function trackSellerLead(context: SellerLeadAnalyticsContext): void {
 	});
 }
 
-/**
- * Track completion of the seller setup flow. This is intentionally not GA4's
- * recommended `sign_up`: an existing buyer can add a seller role without
- * creating a new Hawkr account.
- */
 export function trackSellerOnboardingCompleted(
 	sellerProfileAction: "created" | "updated",
 ): void {

@@ -1,10 +1,6 @@
 package io.github.will413028.hawkr.common.obs.config;
 
-/**
- * Configuration for a gRPC target service.
- */
 public class GrpcTarget {
-
     private String host;
     private int port;
     private boolean plaintext;

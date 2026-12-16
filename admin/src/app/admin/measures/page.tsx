@@ -36,7 +36,6 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 const PAGE_SIZE = 20;
 const COLUMN_COUNT = 7;
 
-/** 措施收件匣：待裁定｜複審到期｜生效中｜全部。篩選與排序都由伺服器決定，這裡不重排。 */
 export default function MeasureInbox() {
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const [tab, setTab] = useState<MeasureListTab>(MEASURE_LIST_TABS[0]);

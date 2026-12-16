@@ -3,10 +3,6 @@ package io.github.will413028.hawkr.order.entity;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/**
- * MyBatis-Plus 投影：買家在某賣家的單筆消費紀錄
- * 用於 OrderRepository.findBuyerOrdersForSeller
- */
 public class BuyerSellerOrderResult {
     private String orderNo;
     private LocalDateTime createdAt;
@@ -15,7 +11,6 @@ public class BuyerSellerOrderResult {
     private String shippingAddress;
     private String recipientPhone;
     private Long shippingFee;
-    /** orders.refund_total_amount：本筆已完成退款金額（元）；0 = 未退款 */
     private Long refundTotalAmount;
 
     public String getOrderNo() { return orderNo; }

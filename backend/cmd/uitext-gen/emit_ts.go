@@ -20,10 +20,9 @@ func jsString(s string) string {
 
 const tsHeader = "// 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。\n"
 
-// tsImports 管理列舉型別的 import：同名但來自不同檔的用別名。
 type tsImports struct {
-	names map[string]string // 全名 → 在檔案裡使用的名稱
-	used  map[string]string // 使用的名稱 → 全名
+	names map[string]string
+	used  map[string]string
 	enums []*EnumInfo
 }
 
@@ -108,7 +107,6 @@ func (m *Model) tsKeyUnion() []string {
 	return keys
 }
 
-// EmitTSKeys 生成 keys.gen.ts：UiTextKey 與 message 建構函式。
 func (m *Model) EmitTSKeys() []byte {
 	imp := newTSImports(m.usedEnums())
 	var b strings.Builder
@@ -122,9 +120,8 @@ func (m *Model) EmitTSKeys() []byte {
 		fmt.Fprintf(&b, "\t| %s\n", jsString(k))
 	}
 	b.WriteString("\t;\n\n")
-	// 值號 → 值名（select 參數用）。
 	for _, e := range m.selectEnums() {
-		fmt.Fprintf(&b, "/** %s 的值號到值名；ICU select 的分支用值名。 */\nexport const %s_NAME: Readonly<Record<number, string>> = {\n", e.Path, constName(e.Path))
+		fmt.Fprintf(&b, "export const %s_NAME: Readonly<Record<number, string>> = {\n", constName(e.Path))
 		for _, v := range e.Values {
 			fmt.Fprintf(&b, "\t%d: %s,\n", v.Number(), jsString(string(v.Name())))
 		}
@@ -136,7 +133,6 @@ func (m *Model) EmitTSKeys() []byte {
 	return []byte(b.String())
 }
 
-// tsKeyTable 回 f 在受眾 a 的「值號 → key」表（omit 的值不在表裡）。
 func (m *Model) tsKeyTable(b *strings.Builder, f *Func, a Audience, name string) {
 	fmt.Fprintf(b, "const %s: Readonly<Partial<Record<number, UiTextKey>>> = {\n", name)
 	for _, c := range f.Cases {
@@ -199,7 +195,6 @@ func (m *Model) tsFunc(b *strings.Builder, f *Func, imp *tsImports, aud Audience
 	case FuncNoun:
 		table := constName(f.ID)
 		m.tsKeyTable(b, f, aud, table)
-		fmt.Fprintf(b, "/** %s 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */\n", f.ID)
 		fmt.Fprintf(b, "export function %s(%s): UiMessage | undefined {\n", name, strings.Join(args, ", "))
 		fmt.Fprintf(b, "\tconst key = %s[v];\n\tif (key === undefined) return undefined;\n\treturn { key%s };\n}\n\n", table, valuesExpr())
 	case FuncVariant:
@@ -208,7 +203,6 @@ func (m *Model) tsFunc(b *strings.Builder, f *Func, imp *tsImports, aud Audience
 			table += "_STAFF"
 		}
 		m.tsKeyTable(b, f, aud, table)
-		fmt.Fprintf(b, "/** %s；%s 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */\n", f.ID, aud)
 		fmt.Fprintf(b, "export function %s(%s): UiMessage | undefined {\n", name, strings.Join(args, ", "))
 		fmt.Fprintf(b, "\tconst key = %s[v];\n\tif (key === undefined) return undefined;\n\treturn { key%s };\n}\n\n", table, valuesExpr())
 	case FuncSentence:
@@ -217,22 +211,21 @@ func (m *Model) tsFunc(b *strings.Builder, f *Func, imp *tsImports, aud Audience
 		if hasNoun {
 			ret = "UiMessage | undefined"
 		}
-		fmt.Fprintf(b, "/** %s */\nexport function %s(%s): %s {\n", f.ID, name, strings.Join(args, ", "), ret)
+		fmt.Fprintf(b, "export function %s(%s): %s {\n", name, strings.Join(args, ", "), ret)
 		nounPrelude()
 		fmt.Fprintf(b, "\treturn { key: %s%s };\n}\n\n", jsString(key), valuesExpr())
 	case FuncUnknown:
-		fmt.Fprintf(b, "/** 不認得的值與 UNSPECIFIED 一律顯示的文字。 */\nexport function %s(): UiMessage {\n\treturn { key: \"common.unknown\" };\n}\n\n", name)
+		fmt.Fprintf(b, "export function %s(): UiMessage {\n\treturn { key: \"common.unknown\" };\n}\n\n", name)
 	case FuncError:
 		b.WriteString("const COMMON_ERROR: Readonly<Partial<Record<Code, UiTextKey>>> = {\n")
 		for _, c := range f.Cases {
 			fmt.Fprintf(b, "\t[Code.%s]: %s,\n", connectCodeName(c.Value), jsString(c.Key.Raw))
 		}
 		b.WriteString("};\n\n")
-		b.WriteString("/** Connect code 的預設文字；Canceled 不顯示，回 undefined。 */\nexport function commonError(code: Code): UiMessage | undefined {\n\tconst key = COMMON_ERROR[code];\n\treturn key === undefined ? undefined : { key };\n}\n\n")
+		b.WriteString("export function commonError(code: Code): UiMessage | undefined {\n\tconst key = COMMON_ERROR[code];\n\treturn key === undefined ? undefined : { key };\n}\n\n")
 	}
 }
 
-// tsCompile 把訊息編成 zh-TW 格式化函式的運算式（values 的每個值已是字串或數字，名詞參數已解成文字）。
 func tsCompile(nodes []icu.Node, ps map[string]Param) string {
 	if len(nodes) == 0 {
 		return `""`
@@ -259,7 +252,6 @@ func tsCompile(nodes []icu.Node, ps map[string]Param) string {
 			fmt.Fprintf(&b, "default:\nreturn %s;\n}\n})()", other)
 			parts = append(parts, b.String())
 		case icu.Plural:
-			// zh-TW 的 plural 只有 other（icu.Categories）。
 			for _, br := range n.Branches {
 				if br.Selector == "other" {
 					parts = append(parts, tsCompile(br.Body, ps))
@@ -270,7 +262,6 @@ func tsCompile(nodes []icu.Node, ps map[string]Param) string {
 	return strings.Join(parts, " + ")
 }
 
-// EmitTSZhTW 生成 zh-tw.gen.ts：admin 用的 zh-TW 編譯版（含 staff）。
 func (m *Model) EmitTSZhTW() []byte {
 	var enums []*EnumInfo
 	for _, f := range m.Funcs {
@@ -387,7 +378,6 @@ func dedupStrings(in []string) []string {
 	return out
 }
 
-// EmitMessages 生成 next-intl 的巢狀 messages（預設受眾）。非 source 語系已與來源語系合併。
 func (m *Model) EmitMessages(loc string) ([]byte, error) {
 	root := map[string]any{}
 	for _, f := range m.Funcs {

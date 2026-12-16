@@ -1,9 +1,14 @@
-import { forwardDelegated, numericSegment } from "../../../../_forward";
-
-/**
- * `POST /adm/api/posts/{storeId}/{postId}/unpublish` →
- * `POST /admin/sellers/{storeId}/posts/{postId}/unpublish`（`posts.publish`，§6.1.9）。
- */
+import {
+	forwardDelegatedConnect,
+	numericSegment,
+	postIdSegment,
+} from "../../../../_forward";
+import {
+	bodyRecord,
+	etagOf,
+	mutationDto,
+	requestIdOf,
+} from "../../../_post-wire";
 
 type RouteContext = { params: Promise<{ storeId: string; postId: string }> };
 
@@ -12,9 +17,25 @@ export async function POST(
 	context: RouteContext,
 ): Promise<Response> {
 	const { storeId, postId } = await context.params;
-	return forwardDelegated(request, () => ({
-		method: "POST",
-		path: `/admin/sellers/${numericSegment(storeId)}/posts/${numericSegment(postId)}/unpublish`,
-		timeout: "mutation",
-	}));
+	return forwardDelegatedConnect(request, () => {
+		const pathStoreId = numericSegment(storeId);
+		const pathPostId = postIdSegment(postId);
+		return {
+			storeId: pathStoreId,
+			method: "POST",
+			timeout: "mutation",
+			build: (input) => {
+				const body = bodyRecord(input);
+				const requestId = requestIdOf(input);
+				const etag = etagOf(body);
+				return async (client, options) => {
+					const message = await client.unpublishPost(
+						{ requestId, postId: pathPostId, etag },
+						options,
+					);
+					return mutationDto(message.post);
+				};
+			},
+		};
+	});
 }

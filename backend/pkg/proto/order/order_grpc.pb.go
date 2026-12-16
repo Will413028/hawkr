@@ -28,20 +28,16 @@ const (
 	OrderService_ConfirmReceipt_FullMethodName                     = "/hawkr.order.OrderService/ConfirmReceipt"
 	OrderService_GetSellerOrders_FullMethodName                    = "/hawkr.order.OrderService/GetSellerOrders"
 	OrderService_GetSellerOrderDetail_FullMethodName               = "/hawkr.order.OrderService/GetSellerOrderDetail"
-	OrderService_GetOrderByShipTradeNo_FullMethodName              = "/hawkr.order.OrderService/GetOrderByShipTradeNo"
 	OrderService_GetOrderForReview_FullMethodName                  = "/hawkr.order.OrderService/GetOrderForReview"
-	OrderService_GetOrderForShipping_FullMethodName                = "/hawkr.order.OrderService/GetOrderForShipping"
 	OrderService_GetBuyerMerchantSummary_FullMethodName            = "/hawkr.order.OrderService/GetBuyerMerchantSummary"
 	OrderService_GetBuyerOrdersForSeller_FullMethodName            = "/hawkr.order.OrderService/GetBuyerOrdersForSeller"
 	OrderService_GetOrderForAfterSales_FullMethodName              = "/hawkr.order.OrderService/GetOrderForAfterSales"
 	OrderService_CancelOrderInternal_FullMethodName                = "/hawkr.order.OrderService/CancelOrderInternal"
 	OrderService_HasOrderBetween_FullMethodName                    = "/hawkr.order.OrderService/HasOrderBetween"
 	OrderService_CheckoutValidate_FullMethodName                   = "/hawkr.order.OrderService/CheckoutValidate"
-	OrderService_CheckoutShippingFee_FullMethodName                = "/hawkr.order.OrderService/CheckoutShippingFee"
 	OrderService_CheckoutPreview_FullMethodName                    = "/hawkr.order.OrderService/CheckoutPreview"
 	OrderService_CheckoutConfirm_FullMethodName                    = "/hawkr.order.OrderService/CheckoutConfirm"
 	OrderService_GetOrderForPayment_FullMethodName                 = "/hawkr.order.OrderService/GetOrderForPayment"
-	OrderService_SnapshotPaymentInfo_FullMethodName                = "/hawkr.order.OrderService/SnapshotPaymentInfo"
 	OrderService_SearchOrders_FullMethodName                       = "/hawkr.order.OrderService/SearchOrders"
 	OrderService_GetAdminOrderDetail_FullMethodName                = "/hawkr.order.OrderService/GetAdminOrderDetail"
 	OrderService_GetSellerOrderStatusCounts_FullMethodName         = "/hawkr.order.OrderService/GetSellerOrderStatusCounts"
@@ -50,10 +46,8 @@ const (
 	OrderService_GetStorePeriodOrderStats_FullMethodName           = "/hawkr.order.OrderService/GetStorePeriodOrderStats"
 	OrderService_RetryGrant_FullMethodName                         = "/hawkr.order.OrderService/RetryGrant"
 	OrderService_ListAbnormalOrdersForAdmin_FullMethodName         = "/hawkr.order.OrderService/ListAbnormalOrdersForAdmin"
-	OrderService_GetOrderAggregates_FullMethodName                 = "/hawkr.order.OrderService/GetOrderAggregates"
 	OrderService_GetOrderInvoiceSnapshotInternal_FullMethodName    = "/hawkr.order.OrderService/GetOrderInvoiceSnapshotInternal"
 	OrderService_ReviseOrderInvoiceSnapshotInternal_FullMethodName = "/hawkr.order.OrderService/ReviseOrderInvoiceSnapshotInternal"
-	OrderService_GetUberQuoteForCheckout_FullMethodName            = "/hawkr.order.OrderService/GetUberQuoteForCheckout"
 )
 
 // OrderServiceClient is the client API for OrderService service.
@@ -94,12 +88,8 @@ type OrderServiceClient interface {
 	GetSellerOrders(ctx context.Context, in *GetSellerOrdersRequest, opts ...grpc.CallOption) (*GetSellerOrdersResponse, error)
 	// 查詢賣家訂單詳情
 	GetSellerOrderDetail(ctx context.Context, in *GetSellerOrderDetailRequest, opts ...grpc.CallOption) (*GetSellerOrderDetailResponse, error)
-	// 根據物流序號查詢訂單（shipping-service 用）
-	GetOrderByShipTradeNo(ctx context.Context, in *GetOrderByShipTradeNoRequest, opts ...grpc.CallOption) (*GetOrderByShipTradeNoResponse, error)
 	// 查詢訂單評論資格（review-service 用）
 	GetOrderForReview(ctx context.Context, in *GetOrderForReviewRequest, opts ...grpc.CallOption) (*GetOrderForReviewResponse, error)
-	// 取得物流建單所需訂單資訊（shipping-service 用）
-	GetOrderForShipping(ctx context.Context, in *GetOrderForShippingRequest, opts ...grpc.CallOption) (*GetOrderForShippingResponse, error)
 	// 查詢買家在各賣家的累計消費總額（buyer 模組用，會員卡清單）
 	GetBuyerMerchantSummary(ctx context.Context, in *GetBuyerMerchantSummaryRequest, opts ...grpc.CallOption) (*GetBuyerMerchantSummaryResponse, error)
 	// 查詢買家在特定賣家的消費紀錄（buyer 模組用，消費紀錄明細）
@@ -113,16 +103,12 @@ type OrderServiceClient interface {
 	HasOrderBetween(ctx context.Context, in *HasOrderBetweenRequest, opts ...grpc.CallOption) (*HasOrderBetweenResponse, error)
 	// 即時驗證（購物車勾選時呼叫，輕量級，預設運費 Grid）
 	CheckoutValidate(ctx context.Context, in *CheckoutValidateRequest, opts ...grpc.CallOption) (*CheckoutValidateResponse, error)
-	// 運費精算（選配送方式 + 填地址/選門市後呼叫）
-	CheckoutShippingFee(ctx context.Context, in *CheckoutShippingFeeRequest, opts ...grpc.CallOption) (*CheckoutShippingFeeResponse, error)
 	// 結帳預覽（完整驗證 + 精算總額，不建單）
 	CheckoutPreview(ctx context.Context, in *CheckoutPreviewRequest, opts ...grpc.CallOption) (*CheckoutPreviewResponse, error)
 	// 確認結帳（建單 + 回傳付款資訊）
 	CheckoutConfirm(ctx context.Context, in *CheckoutConfirmRequest, opts ...grpc.CallOption) (*CheckoutConfirmResponse, error)
 	// 取得訂單付款資訊（Payment Service 內部呼叫）
 	GetOrderForPayment(ctx context.Context, in *GetOrderForPaymentRequest, opts ...grpc.CallOption) (*GetOrderForPaymentResponse, error)
-	// 快照付款資訊到訂單（CreatePayment 成功後由 Gateway 呼叫）
-	SnapshotPaymentInfo(ctx context.Context, in *SnapshotPaymentInfoRequest, opts ...grpc.CallOption) (*SnapshotPaymentInfoResponse, error)
 	// 搜尋訂單（後台）
 	SearchOrders(ctx context.Context, in *SearchOrdersRequest, opts ...grpc.CallOption) (*SearchOrdersResponse, error)
 	// 查詢訂單詳情（後台，含資金流水）
@@ -144,8 +130,6 @@ type OrderServiceClient interface {
 	// ==================== §29 Admin 異常訂單列表 ====================
 	// 跨服務異常訂單聚合（依 order.status 批次聚合 provider_* from Payment / Shipping）
 	ListAbnormalOrdersForAdmin(ctx context.Context, in *ListAbnormalOrdersForAdminRequest, opts ...grpc.CallOption) (*ListAbnormalOrdersForAdminResponse, error)
-	// ==== 服務間：CRM 訂單聚合 ====
-	GetOrderAggregates(ctx context.Context, in *GetOrderAggregatesRequest, opts ...grpc.CallOption) (*GetOrderAggregatesResponse, error)
 	// ==== 服務間：發票開立所需的訂單不可變快照（58 號 §7.1.2 步驟 5 ①）====
 	// invoice-service 的 order.paid consumer 專用；唯讀、不改任何狀態。
 	// 走 52 號 HMAC 內部授權四 header，client deadline 3s（58 號 §7.5「逾時矩陣」）。
@@ -155,19 +139,6 @@ type OrderServiceClient interface {
 	// 只能複製本 RPC 的回傳值、不得自行 +1。append-only：每次成功都 INSERT 一列新版本。
 	// 走 52 號 HMAC 內部授權四 header。
 	ReviseOrderInvoiceSnapshotInternal(ctx context.Context, in *ReviseOrderInvoiceSnapshotInternalRequest, opts ...grpc.CallOption) (*ReviseOrderInvoiceSnapshotInternalResponse, error)
-	// ==================== Uber 即時報價中繼（66 §6.1.3；Stage 8B W2-2）====================
-	//
-	// 🔴 為什麼要經過 order-service 而不是 Gateway 直接打 shipping：
-	//
-	//	報價需要「這一車的賣家是誰、每一件的尺寸重量單價是多少」，而那些是
-	//	CheckoutService.resolveItems() 已經在做的事（批次打 product-service）。
-	//	讓 Gateway 直接打 shipping 的話，那段解析要在 Gateway 重寫一份，
-	//	而 Gateway 是 thin proxy、不該持有商品解析邏輯。
-	//
-	// ⚠️ 呼叫端只送 address_id 與 items：賣家由伺服端從 SKU 推導（66 §6.1.3 逐字
-	//
-	//	「不收 externalStoreId」）。前端傳賣家 id 等於讓前端決定跟誰叫車。
-	GetUberQuoteForCheckout(ctx context.Context, in *OrderUberQuoteRequest, opts ...grpc.CallOption) (*OrderUberQuoteResponse, error)
 }
 
 type orderServiceClient struct {
@@ -268,30 +239,10 @@ func (c *orderServiceClient) GetSellerOrderDetail(ctx context.Context, in *GetSe
 	return out, nil
 }
 
-func (c *orderServiceClient) GetOrderByShipTradeNo(ctx context.Context, in *GetOrderByShipTradeNoRequest, opts ...grpc.CallOption) (*GetOrderByShipTradeNoResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetOrderByShipTradeNoResponse)
-	err := c.cc.Invoke(ctx, OrderService_GetOrderByShipTradeNo_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *orderServiceClient) GetOrderForReview(ctx context.Context, in *GetOrderForReviewRequest, opts ...grpc.CallOption) (*GetOrderForReviewResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetOrderForReviewResponse)
 	err := c.cc.Invoke(ctx, OrderService_GetOrderForReview_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *orderServiceClient) GetOrderForShipping(ctx context.Context, in *GetOrderForShippingRequest, opts ...grpc.CallOption) (*GetOrderForShippingResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetOrderForShippingResponse)
-	err := c.cc.Invoke(ctx, OrderService_GetOrderForShipping_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -358,16 +309,6 @@ func (c *orderServiceClient) CheckoutValidate(ctx context.Context, in *CheckoutV
 	return out, nil
 }
 
-func (c *orderServiceClient) CheckoutShippingFee(ctx context.Context, in *CheckoutShippingFeeRequest, opts ...grpc.CallOption) (*CheckoutShippingFeeResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(CheckoutShippingFeeResponse)
-	err := c.cc.Invoke(ctx, OrderService_CheckoutShippingFee_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *orderServiceClient) CheckoutPreview(ctx context.Context, in *CheckoutPreviewRequest, opts ...grpc.CallOption) (*CheckoutPreviewResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CheckoutPreviewResponse)
@@ -392,16 +333,6 @@ func (c *orderServiceClient) GetOrderForPayment(ctx context.Context, in *GetOrde
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetOrderForPaymentResponse)
 	err := c.cc.Invoke(ctx, OrderService_GetOrderForPayment_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *orderServiceClient) SnapshotPaymentInfo(ctx context.Context, in *SnapshotPaymentInfoRequest, opts ...grpc.CallOption) (*SnapshotPaymentInfoResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(SnapshotPaymentInfoResponse)
-	err := c.cc.Invoke(ctx, OrderService_SnapshotPaymentInfo_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -488,16 +419,6 @@ func (c *orderServiceClient) ListAbnormalOrdersForAdmin(ctx context.Context, in 
 	return out, nil
 }
 
-func (c *orderServiceClient) GetOrderAggregates(ctx context.Context, in *GetOrderAggregatesRequest, opts ...grpc.CallOption) (*GetOrderAggregatesResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetOrderAggregatesResponse)
-	err := c.cc.Invoke(ctx, OrderService_GetOrderAggregates_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *orderServiceClient) GetOrderInvoiceSnapshotInternal(ctx context.Context, in *GetOrderInvoiceSnapshotInternalRequest, opts ...grpc.CallOption) (*GetOrderInvoiceSnapshotInternalResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetOrderInvoiceSnapshotInternalResponse)
@@ -512,16 +433,6 @@ func (c *orderServiceClient) ReviseOrderInvoiceSnapshotInternal(ctx context.Cont
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReviseOrderInvoiceSnapshotInternalResponse)
 	err := c.cc.Invoke(ctx, OrderService_ReviseOrderInvoiceSnapshotInternal_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *orderServiceClient) GetUberQuoteForCheckout(ctx context.Context, in *OrderUberQuoteRequest, opts ...grpc.CallOption) (*OrderUberQuoteResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(OrderUberQuoteResponse)
-	err := c.cc.Invoke(ctx, OrderService_GetUberQuoteForCheckout_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -566,12 +477,8 @@ type OrderServiceServer interface {
 	GetSellerOrders(context.Context, *GetSellerOrdersRequest) (*GetSellerOrdersResponse, error)
 	// 查詢賣家訂單詳情
 	GetSellerOrderDetail(context.Context, *GetSellerOrderDetailRequest) (*GetSellerOrderDetailResponse, error)
-	// 根據物流序號查詢訂單（shipping-service 用）
-	GetOrderByShipTradeNo(context.Context, *GetOrderByShipTradeNoRequest) (*GetOrderByShipTradeNoResponse, error)
 	// 查詢訂單評論資格（review-service 用）
 	GetOrderForReview(context.Context, *GetOrderForReviewRequest) (*GetOrderForReviewResponse, error)
-	// 取得物流建單所需訂單資訊（shipping-service 用）
-	GetOrderForShipping(context.Context, *GetOrderForShippingRequest) (*GetOrderForShippingResponse, error)
 	// 查詢買家在各賣家的累計消費總額（buyer 模組用，會員卡清單）
 	GetBuyerMerchantSummary(context.Context, *GetBuyerMerchantSummaryRequest) (*GetBuyerMerchantSummaryResponse, error)
 	// 查詢買家在特定賣家的消費紀錄（buyer 模組用，消費紀錄明細）
@@ -585,16 +492,12 @@ type OrderServiceServer interface {
 	HasOrderBetween(context.Context, *HasOrderBetweenRequest) (*HasOrderBetweenResponse, error)
 	// 即時驗證（購物車勾選時呼叫，輕量級，預設運費 Grid）
 	CheckoutValidate(context.Context, *CheckoutValidateRequest) (*CheckoutValidateResponse, error)
-	// 運費精算（選配送方式 + 填地址/選門市後呼叫）
-	CheckoutShippingFee(context.Context, *CheckoutShippingFeeRequest) (*CheckoutShippingFeeResponse, error)
 	// 結帳預覽（完整驗證 + 精算總額，不建單）
 	CheckoutPreview(context.Context, *CheckoutPreviewRequest) (*CheckoutPreviewResponse, error)
 	// 確認結帳（建單 + 回傳付款資訊）
 	CheckoutConfirm(context.Context, *CheckoutConfirmRequest) (*CheckoutConfirmResponse, error)
 	// 取得訂單付款資訊（Payment Service 內部呼叫）
 	GetOrderForPayment(context.Context, *GetOrderForPaymentRequest) (*GetOrderForPaymentResponse, error)
-	// 快照付款資訊到訂單（CreatePayment 成功後由 Gateway 呼叫）
-	SnapshotPaymentInfo(context.Context, *SnapshotPaymentInfoRequest) (*SnapshotPaymentInfoResponse, error)
 	// 搜尋訂單（後台）
 	SearchOrders(context.Context, *SearchOrdersRequest) (*SearchOrdersResponse, error)
 	// 查詢訂單詳情（後台，含資金流水）
@@ -616,8 +519,6 @@ type OrderServiceServer interface {
 	// ==================== §29 Admin 異常訂單列表 ====================
 	// 跨服務異常訂單聚合（依 order.status 批次聚合 provider_* from Payment / Shipping）
 	ListAbnormalOrdersForAdmin(context.Context, *ListAbnormalOrdersForAdminRequest) (*ListAbnormalOrdersForAdminResponse, error)
-	// ==== 服務間：CRM 訂單聚合 ====
-	GetOrderAggregates(context.Context, *GetOrderAggregatesRequest) (*GetOrderAggregatesResponse, error)
 	// ==== 服務間：發票開立所需的訂單不可變快照（58 號 §7.1.2 步驟 5 ①）====
 	// invoice-service 的 order.paid consumer 專用；唯讀、不改任何狀態。
 	// 走 52 號 HMAC 內部授權四 header，client deadline 3s（58 號 §7.5「逾時矩陣」）。
@@ -627,19 +528,6 @@ type OrderServiceServer interface {
 	// 只能複製本 RPC 的回傳值、不得自行 +1。append-only：每次成功都 INSERT 一列新版本。
 	// 走 52 號 HMAC 內部授權四 header。
 	ReviseOrderInvoiceSnapshotInternal(context.Context, *ReviseOrderInvoiceSnapshotInternalRequest) (*ReviseOrderInvoiceSnapshotInternalResponse, error)
-	// ==================== Uber 即時報價中繼（66 §6.1.3；Stage 8B W2-2）====================
-	//
-	// 🔴 為什麼要經過 order-service 而不是 Gateway 直接打 shipping：
-	//
-	//	報價需要「這一車的賣家是誰、每一件的尺寸重量單價是多少」，而那些是
-	//	CheckoutService.resolveItems() 已經在做的事（批次打 product-service）。
-	//	讓 Gateway 直接打 shipping 的話，那段解析要在 Gateway 重寫一份，
-	//	而 Gateway 是 thin proxy、不該持有商品解析邏輯。
-	//
-	// ⚠️ 呼叫端只送 address_id 與 items：賣家由伺服端從 SKU 推導（66 §6.1.3 逐字
-	//
-	//	「不收 externalStoreId」）。前端傳賣家 id 等於讓前端決定跟誰叫車。
-	GetUberQuoteForCheckout(context.Context, *OrderUberQuoteRequest) (*OrderUberQuoteResponse, error)
 	mustEmbedUnimplementedOrderServiceServer()
 }
 
@@ -677,14 +565,8 @@ func (UnimplementedOrderServiceServer) GetSellerOrders(context.Context, *GetSell
 func (UnimplementedOrderServiceServer) GetSellerOrderDetail(context.Context, *GetSellerOrderDetailRequest) (*GetSellerOrderDetailResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSellerOrderDetail not implemented")
 }
-func (UnimplementedOrderServiceServer) GetOrderByShipTradeNo(context.Context, *GetOrderByShipTradeNoRequest) (*GetOrderByShipTradeNoResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetOrderByShipTradeNo not implemented")
-}
 func (UnimplementedOrderServiceServer) GetOrderForReview(context.Context, *GetOrderForReviewRequest) (*GetOrderForReviewResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetOrderForReview not implemented")
-}
-func (UnimplementedOrderServiceServer) GetOrderForShipping(context.Context, *GetOrderForShippingRequest) (*GetOrderForShippingResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetOrderForShipping not implemented")
 }
 func (UnimplementedOrderServiceServer) GetBuyerMerchantSummary(context.Context, *GetBuyerMerchantSummaryRequest) (*GetBuyerMerchantSummaryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetBuyerMerchantSummary not implemented")
@@ -704,9 +586,6 @@ func (UnimplementedOrderServiceServer) HasOrderBetween(context.Context, *HasOrde
 func (UnimplementedOrderServiceServer) CheckoutValidate(context.Context, *CheckoutValidateRequest) (*CheckoutValidateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckoutValidate not implemented")
 }
-func (UnimplementedOrderServiceServer) CheckoutShippingFee(context.Context, *CheckoutShippingFeeRequest) (*CheckoutShippingFeeResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method CheckoutShippingFee not implemented")
-}
 func (UnimplementedOrderServiceServer) CheckoutPreview(context.Context, *CheckoutPreviewRequest) (*CheckoutPreviewResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckoutPreview not implemented")
 }
@@ -715,9 +594,6 @@ func (UnimplementedOrderServiceServer) CheckoutConfirm(context.Context, *Checkou
 }
 func (UnimplementedOrderServiceServer) GetOrderForPayment(context.Context, *GetOrderForPaymentRequest) (*GetOrderForPaymentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetOrderForPayment not implemented")
-}
-func (UnimplementedOrderServiceServer) SnapshotPaymentInfo(context.Context, *SnapshotPaymentInfoRequest) (*SnapshotPaymentInfoResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method SnapshotPaymentInfo not implemented")
 }
 func (UnimplementedOrderServiceServer) SearchOrders(context.Context, *SearchOrdersRequest) (*SearchOrdersResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SearchOrders not implemented")
@@ -743,17 +619,11 @@ func (UnimplementedOrderServiceServer) RetryGrant(context.Context, *RetryGrantRe
 func (UnimplementedOrderServiceServer) ListAbnormalOrdersForAdmin(context.Context, *ListAbnormalOrdersForAdminRequest) (*ListAbnormalOrdersForAdminResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAbnormalOrdersForAdmin not implemented")
 }
-func (UnimplementedOrderServiceServer) GetOrderAggregates(context.Context, *GetOrderAggregatesRequest) (*GetOrderAggregatesResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetOrderAggregates not implemented")
-}
 func (UnimplementedOrderServiceServer) GetOrderInvoiceSnapshotInternal(context.Context, *GetOrderInvoiceSnapshotInternalRequest) (*GetOrderInvoiceSnapshotInternalResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetOrderInvoiceSnapshotInternal not implemented")
 }
 func (UnimplementedOrderServiceServer) ReviseOrderInvoiceSnapshotInternal(context.Context, *ReviseOrderInvoiceSnapshotInternalRequest) (*ReviseOrderInvoiceSnapshotInternalResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReviseOrderInvoiceSnapshotInternal not implemented")
-}
-func (UnimplementedOrderServiceServer) GetUberQuoteForCheckout(context.Context, *OrderUberQuoteRequest) (*OrderUberQuoteResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetUberQuoteForCheckout not implemented")
 }
 func (UnimplementedOrderServiceServer) mustEmbedUnimplementedOrderServiceServer() {}
 func (UnimplementedOrderServiceServer) testEmbeddedByValue()                      {}
@@ -938,24 +808,6 @@ func _OrderService_GetSellerOrderDetail_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
-func _OrderService_GetOrderByShipTradeNo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetOrderByShipTradeNoRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(OrderServiceServer).GetOrderByShipTradeNo(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: OrderService_GetOrderByShipTradeNo_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(OrderServiceServer).GetOrderByShipTradeNo(ctx, req.(*GetOrderByShipTradeNoRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _OrderService_GetOrderForReview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetOrderForReviewRequest)
 	if err := dec(in); err != nil {
@@ -970,24 +822,6 @@ func _OrderService_GetOrderForReview_Handler(srv interface{}, ctx context.Contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(OrderServiceServer).GetOrderForReview(ctx, req.(*GetOrderForReviewRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _OrderService_GetOrderForShipping_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetOrderForShippingRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(OrderServiceServer).GetOrderForShipping(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: OrderService_GetOrderForShipping_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(OrderServiceServer).GetOrderForShipping(ctx, req.(*GetOrderForShippingRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1100,24 +934,6 @@ func _OrderService_CheckoutValidate_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
-func _OrderService_CheckoutShippingFee_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CheckoutShippingFeeRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(OrderServiceServer).CheckoutShippingFee(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: OrderService_CheckoutShippingFee_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(OrderServiceServer).CheckoutShippingFee(ctx, req.(*CheckoutShippingFeeRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _OrderService_CheckoutPreview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CheckoutPreviewRequest)
 	if err := dec(in); err != nil {
@@ -1168,24 +984,6 @@ func _OrderService_GetOrderForPayment_Handler(srv interface{}, ctx context.Conte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(OrderServiceServer).GetOrderForPayment(ctx, req.(*GetOrderForPaymentRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _OrderService_SnapshotPaymentInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(SnapshotPaymentInfoRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(OrderServiceServer).SnapshotPaymentInfo(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: OrderService_SnapshotPaymentInfo_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(OrderServiceServer).SnapshotPaymentInfo(ctx, req.(*SnapshotPaymentInfoRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1334,24 +1132,6 @@ func _OrderService_ListAbnormalOrdersForAdmin_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
-func _OrderService_GetOrderAggregates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetOrderAggregatesRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(OrderServiceServer).GetOrderAggregates(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: OrderService_GetOrderAggregates_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(OrderServiceServer).GetOrderAggregates(ctx, req.(*GetOrderAggregatesRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _OrderService_GetOrderInvoiceSnapshotInternal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetOrderInvoiceSnapshotInternalRequest)
 	if err := dec(in); err != nil {
@@ -1384,24 +1164,6 @@ func _OrderService_ReviseOrderInvoiceSnapshotInternal_Handler(srv interface{}, c
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(OrderServiceServer).ReviseOrderInvoiceSnapshotInternal(ctx, req.(*ReviseOrderInvoiceSnapshotInternalRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _OrderService_GetUberQuoteForCheckout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(OrderUberQuoteRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(OrderServiceServer).GetUberQuoteForCheckout(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: OrderService_GetUberQuoteForCheckout_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(OrderServiceServer).GetUberQuoteForCheckout(ctx, req.(*OrderUberQuoteRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1450,16 +1212,8 @@ var OrderService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _OrderService_GetSellerOrderDetail_Handler,
 		},
 		{
-			MethodName: "GetOrderByShipTradeNo",
-			Handler:    _OrderService_GetOrderByShipTradeNo_Handler,
-		},
-		{
 			MethodName: "GetOrderForReview",
 			Handler:    _OrderService_GetOrderForReview_Handler,
-		},
-		{
-			MethodName: "GetOrderForShipping",
-			Handler:    _OrderService_GetOrderForShipping_Handler,
 		},
 		{
 			MethodName: "GetBuyerMerchantSummary",
@@ -1486,10 +1240,6 @@ var OrderService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _OrderService_CheckoutValidate_Handler,
 		},
 		{
-			MethodName: "CheckoutShippingFee",
-			Handler:    _OrderService_CheckoutShippingFee_Handler,
-		},
-		{
 			MethodName: "CheckoutPreview",
 			Handler:    _OrderService_CheckoutPreview_Handler,
 		},
@@ -1500,10 +1250,6 @@ var OrderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetOrderForPayment",
 			Handler:    _OrderService_GetOrderForPayment_Handler,
-		},
-		{
-			MethodName: "SnapshotPaymentInfo",
-			Handler:    _OrderService_SnapshotPaymentInfo_Handler,
 		},
 		{
 			MethodName: "SearchOrders",
@@ -1538,20 +1284,12 @@ var OrderService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _OrderService_ListAbnormalOrdersForAdmin_Handler,
 		},
 		{
-			MethodName: "GetOrderAggregates",
-			Handler:    _OrderService_GetOrderAggregates_Handler,
-		},
-		{
 			MethodName: "GetOrderInvoiceSnapshotInternal",
 			Handler:    _OrderService_GetOrderInvoiceSnapshotInternal_Handler,
 		},
 		{
 			MethodName: "ReviseOrderInvoiceSnapshotInternal",
 			Handler:    _OrderService_ReviseOrderInvoiceSnapshotInternal_Handler,
-		},
-		{
-			MethodName: "GetUberQuoteForCheckout",
-			Handler:    _OrderService_GetUberQuoteForCheckout_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

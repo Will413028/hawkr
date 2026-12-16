@@ -4,13 +4,12 @@ import io.github.will413028.hawkr.common.config.MediaUrlProperties;
 import io.github.will413028.hawkr.common.grpc.GrpcAuthContext;
 import io.github.will413028.hawkr.common.utils.code.AccountType;
 import io.github.will413028.hawkr.order.checkout.CheckoutService;
-import io.github.will413028.hawkr.order.checkout.client.CheckoutCouponGrpcClient;
+import io.github.will413028.hawkr.order.service.CouponReleaseService;
 import io.github.will413028.hawkr.order.checkout.client.SellerGrpcClient;
 import io.github.will413028.hawkr.order.entity.OrderEntity;
 import io.github.will413028.hawkr.order.grpc.client.BuyerGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.MediaGrpcClient;
 import io.github.will413028.hawkr.order.grpc.client.PaymentGrpcClient;
-import io.github.will413028.hawkr.order.grpc.client.ShippingGrpcClient;
 import io.github.will413028.hawkr.order.mq.OrderEventPublisher;
 import io.github.will413028.hawkr.order.repository.GrantPaymentTaskRepository;
 import io.github.will413028.hawkr.order.repository.OrderItemRepository;
@@ -36,23 +35,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Discriminating regression test for the getMyOrders/getOrder buyer_id-vs-account_id
- * bug (buyer_id 8-service rekey, Phase 1). Login account_id (GrpcAuthContext) and the
- * gateway-resolved buyer_id (request.getBuyerId()) are deliberately different values
- * in every test below — a same-value test cannot distinguish the bug (reads
- * GrpcAuthContext) from the fix (reads request.getBuyerId()).
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class OrderGrpcServiceBuyerIdentityTest {
-
     @Mock private OrderService orderService;
     @Mock private CheckoutService checkoutService;
-    @Mock private CheckoutCouponGrpcClient checkoutCouponGrpcClient;
+    @Mock private CouponReleaseService couponReleaseService;
     @Mock private OrderRepository orderRepository;
     @Mock private OrderItemRepository orderItemRepository;
-    @Mock private ShippingGrpcClient shippingGrpcClient;
     @Mock private PaymentGrpcClient paymentGrpcClient;
     @Mock private SellerGrpcClient sellerGrpcClient;
     @Mock private BuyerGrpcClient buyerGrpcClient;
@@ -62,19 +52,19 @@ class OrderGrpcServiceBuyerIdentityTest {
     @Mock private OrderEventPublisher eventPublisher;
 
     private OrderGrpcService buildService() {
-        return new OrderGrpcService(orderService, checkoutService, checkoutCouponGrpcClient,
-                orderRepository, orderItemRepository, shippingGrpcClient, paymentGrpcClient,
+        return new OrderGrpcService(orderService, checkoutService, couponReleaseService,
+                orderRepository, orderItemRepository, paymentGrpcClient,
                 sellerGrpcClient, buyerGrpcClient, mediaGrpcClient, mediaUrlProperties,
                 grantPaymentTaskRepository,
                 org.mockito.Mockito.mock(io.github.will413028.hawkr.order.repository.OrderInvoiceSnapshotRepository.class),
-                eventPublisher, "");
+                eventPublisher);
     }
 
     @Test
     @DisplayName("getMyOrders uses request.getBuyerId() (resolved buyer_id), not the raw JWT login account_id")
     void getMyOrders_usesResolvedBuyerId_notLoginAccountId() {
         Context ctx = Context.current()
-                .withValue(GrpcAuthContext.ACCOUNT_ID, 99L) // pre-rollover login account_id — must NOT be used
+                .withValue(GrpcAuthContext.ACCOUNT_ID, 99L)
                 .withValue(GrpcAuthContext.ACCOUNT_TYPE, AccountType.BUYER.code());
         Context previous = ctx.attach();
         try {
@@ -85,7 +75,7 @@ class OrderGrpcServiceBuyerIdentityTest {
             OrderGrpcService service = buildService();
 
             GetMyOrdersRequest request = GetMyOrdersRequest.newBuilder()
-                    .setBuyerId(7001L) // gateway-resolved current buyer_id — MUST be used
+                    .setBuyerId(7001L)
                     .setPage(PageRequest.newBuilder().setPage("1").setSize("20").build())
                     .build();
             @SuppressWarnings("unchecked")
@@ -105,10 +95,6 @@ class OrderGrpcServiceBuyerIdentityTest {
     @Test
     @DisplayName("getOrder ownership check uses request.getBuyerId(), even when login account_id equals the order's buyer_id")
     void getOrder_ownershipCheck_usesResolvedBuyerId() {
-        // login account_id (500) deliberately equals the order's buyer_id — the OLD
-        // buggy code (GrpcAuthContext.requireAccountId()) would read 500 here too and
-        // WRONGLY ALLOW (500 == 500). The fix must reject anyway because it compares
-        // against request.getBuyerId() (999), not this context value.
         Context ctx = Context.current()
                 .withValue(GrpcAuthContext.ACCOUNT_ID, 500L)
                 .withValue(GrpcAuthContext.ACCOUNT_TYPE, AccountType.BUYER.code());
@@ -116,14 +102,14 @@ class OrderGrpcServiceBuyerIdentityTest {
         try {
             OrderEntity order = new OrderEntity();
             order.setOrderNo("ORD1");
-            order.setBuyerId(500L); // the order actually belongs to buyer_id=500
+            order.setBuyerId(500L);
 
             when(orderService.getOrderByNo("ORD1")).thenReturn(order);
 
             OrderGrpcService service = buildService();
 
             GetOrderRequest request = GetOrderRequest.newBuilder()
-                    .setBuyerId(999L) // attacker's own resolved buyer_id, does NOT match the order's buyer_id
+                    .setBuyerId(999L)
                     .setOrderNo("ORD1")
                     .build();
             @SuppressWarnings("unchecked")

@@ -1,4 +1,3 @@
--- 會員方案初始資料；由獨立資料 migration 套用，測試共用此來源。
 INSERT INTO buyer.membership_plans (
     plan_code, display_name, monthly_answer_limit, monthly_price_twd,
     is_purchasable, created_at, updated_at

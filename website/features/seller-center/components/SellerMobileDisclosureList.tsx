@@ -6,15 +6,14 @@ import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 
 export interface SellerMobileDisclosureSummary {
-	/** Accessible name for the whole expand/collapse control. */
 	label: string;
-	/** Compact 32px visual anchor: thumbnail, avatar, carrier mark, or icon. */
+
 	leading: React.ReactNode;
-	/** Primary record identifier. Kept to one line and ellipsized on narrow phones. */
+
 	title: React.ReactNode;
-	/** Optional compact datum such as price, stock, date, or unread count. */
+
 	meta?: React.ReactNode;
-	/** Optional semantic state badge. */
+
 	status?: React.ReactNode;
 }
 
@@ -24,20 +23,13 @@ interface SellerMobileDisclosureListProps<T> {
 	getSummary: (item: T) => SellerMobileDisclosureSummary;
 	renderDetails: (item: T) => React.ReactNode;
 	ariaLabel: string;
-	/** Mount details only while their row is expanded. Useful for media-heavy rows. */
+
 	deferDetailsUntilExpanded?: boolean;
-	/** Changing this value closes the open card after a filter/search/page change. */
+
 	resetKey?: string;
 	className?: string;
 }
 
-/**
- * Shared phone record-list contract for seller-center workspaces.
- *
- * The desktop representation remains owned by each feature. On phones every
- * record starts as one 58px card, and this component owns the single-expanded
- * invariant so individual pages cannot accidentally allow a wall of open rows.
- */
 export function SellerMobileDisclosureList<T>({
 	items,
 	getKey,
@@ -153,7 +145,6 @@ function SellerMobileDisclosureItem({
 	);
 }
 
-/** Consistent fallback mark for records without an authoritative image. */
 export function SellerMobileDisclosureIcon({
 	name,
 }: {

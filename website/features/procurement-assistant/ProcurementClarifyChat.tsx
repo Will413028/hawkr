@@ -1,5 +1,6 @@
 "use client";
 
+import { procurementRejectionReason } from "@hawkr/ui-text/keys";
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
@@ -7,39 +8,22 @@ import Button from "@/components/ui/Button";
 import SendButton from "@/features/messages/components/SendButton";
 import { useAuth } from "@/lib/auth/context";
 import { useComposerScroll } from "@/lib/hooks/useComposerScroll";
+import { optionalText, useUiText } from "@/lib/i18n/ui-text";
 import ClarifyQuestionCard from "./ClarifyQuestionCard";
-import CropDisambiguationCard from "./CropDisambiguationCard";
 import HawkrAgentTypingRow from "./HawkrAgentTypingRow";
 import { legacyReplyToBlocks, narrativeIcon } from "./narrative";
-import { RUN_CANCEL_COPY } from "./runtime-snapshot-contract";
+import { runCancelCopy } from "./runtime-snapshot-contract";
 import { slotLabel } from "./session-logic";
 import { groupLabel, shouldStartGroup } from "./transcript-groups";
-import type {
-	ClarifyQuestion,
-	CropDisambiguation,
-	CropDisambiguationOption,
-	ProcurementChatTurn,
-} from "./types";
+import type { ClarifyQuestion, ProcurementChatTurn } from "./types";
 import type { RunCancelState } from "./useProcurementSession";
 
 const MAX_MESSAGE_LENGTH = 2000;
-/** 稿 01 的 composer 停用態逐字文案：只說「不能輸入」不夠，要說為什麼。 */
+
 const PENDING_PLACEHOLDER = "執行中，暫時無法輸入訊息...";
 
-/**
- * 停止鈕按不下去時的說明。
- *
- * 取消命令要帶這一輪 run 的 CAS token，而那個 token 只有伺服器的 runtime
- * snapshot 給得出來；讀不到（端點還沒上線、這一輪還沒寫進快照、或現在跑的是
- * 不可取消的候選搜尋）時按鈕就該按不下去。這句話講的是**現在停不了**，不是
- * 「功能沒做」——寫成後者會在功能已經上線時繼續誤導。
- */
 const STOP_UNAVAILABLE_HINT = "目前無法確認這一輪的執行狀態，暫時不能停止";
 
-/**
- * 「已記下」是不可互動的欄位摘要，不是下一步 action。圖示只幫助掃讀；
- * 文字仍保留完整 label/value，未知欄位也只落到中性的文件圖示。
- */
 const RECORDED_FIELD_ICON: Readonly<Record<string, AppIconName>> = {
 	item: "goods",
 	quantity: "cubes",
@@ -61,7 +45,6 @@ function recordedFieldIcon(key: string): AppIconName {
 	return RECORDED_FIELD_ICON[key] ?? "paper";
 }
 
-/** 保留後端／使用者文字中的換行，不靠 white-space CSS 才看得見。 */
 function TextWithLineBreaks({ text }: { text: string }) {
 	const children: React.ReactNode[] = [];
 	let cursor = 0;
@@ -79,56 +62,37 @@ interface ProcurementClarifyChatProps {
 	turns: ProcurementChatTurn[];
 	restoredSummary: string | null;
 	pending: boolean;
-	/** 當前處理列，固定在主對話區，與正式回覆分開。 */
+
 	processing?: React.ReactNode;
-	/** #2549 Phase 3：剛完成這一輪的 assistant turn id（見
-	 * useProcurementSession.ts 的同名欄位）；只有 id 對得上的那一輪 blocks
-	 * 套交錯淡入，歷史／重播的 turn 一律不套動畫。 */
+
 	justCompletedTurnId?: string | null;
-	/** 進行中那一輪「現在在做什麼」的那一行字，由 workspace 從 liveActivity／
-	 * liveSteps 算好傳進來。缺席＝還沒收到第一步（或這輪走的是拿不到串流的降級
-	 * 路徑），等待中就顯示中性的三點指示。
-	 *
-	 * 未提供 processing 插槽的獨立呼叫仍可使用單行等待。 */
+
 	latestActivityLabel?: string;
-	/** 最新一輪的問題卡（B-244 Ask 3）；null＝這輪沒有問題（或後端尚未上線）。 */
+
 	question?: ClarifyQuestion | null;
 	onPickOption?: (option: {
 		slotKey: string;
 		optionId: string;
 		optionLabel: string;
 	}) => void;
-	/** 跳過這題；未傳（必填題）＝不渲染跳過按鈕。 */
+
 	onSkipOption?: (payload: { slotKey: string; skip: true }) => void;
-	/** 問題卡內的自由文字答案；走 answers 端點而不是把答案誤送成新一輪 turns。 */
+
 	onSubmitFreeText?: (payload: { slotKey: string; freeText: string }) => void;
-	/** quantity 複合問題卡／單位追問卡點選單位。 */
+
 	onPickUnit?: (payload: {
 		slotKey: string;
 		unitOptionId: string;
 		unitLabel: string;
 		freeText?: string;
 	}) => void;
-	/** crop_disambiguation 問句選「D 其他」子表單提交（品項分類消歧
-	 * gate）；帶上 question.slotKey 走 answers 端點，同 onSubmitFreeText 的
-	 * 傳遞慣例。 */
+
 	onSubmitCropOther?: (payload: {
 		slotKey: string;
 		description: string;
 	}) => void;
-	/** 最新一輪的品項消歧問題卡（B-244 Ask 3.5）；null＝這輪沒有待處理的消歧。 */
-	cropDisambiguation?: CropDisambiguation | null;
-	onChooseCropDisambiguation?: (option: CropDisambiguationOption) => void;
 }
 
-/**
- * Transcript half of the clarify stage. Renders `<li>` rows only, so it
- * drops straight into the shared `.thread-page__list` inside the
- * scroller. The composer is a separate export because — exactly as in
- * the Messages thread — it belongs *outside* the scroller as a
- * `.thread-page__compose` sibling; nesting it in a bubble left it
- * outside the compose-bar CSS and scrolling away with the bubbles.
- */
 export default function ProcurementClarifyChat({
 	turns,
 	restoredSummary,
@@ -142,16 +106,12 @@ export default function ProcurementClarifyChat({
 	onSubmitFreeText,
 	onPickUnit,
 	onSubmitCropOther,
-	cropDisambiguation = null,
-	onChooseCropDisambiguation,
 }: ProcurementClarifyChatProps) {
 	const answeredViaChipRef = React.useRef(false);
 	const { identity } = useAuth();
+	const ut = useUiText();
 	const buyerName = identity?.nickname?.trim() || undefined;
 	const buyerAvatarLabel = buyerName ? `${buyerName} 的大頭貼` : "你的大頭貼";
-	// Date.now() 不能直接在 SSR/hydration render 裡呼叫：跨過午夜或只差幾毫秒
-	// 都可能讓 server/client 產出不同 separator。首屏用 turn 自己的時間作穩定
-	// fallback；hydrate 後再一次校正「今天／日期」。
 	const [groupNow, setGroupNow] = React.useState<number | null>(null);
 	React.useEffect(() => {
 		setGroupNow(Date.now());
@@ -174,8 +134,6 @@ export default function ProcurementClarifyChat({
 			) : null}
 
 			{turns.map((turn, index) => {
-				// 時間戳不再掛在每個氣泡上：只有這一則與上一則隔得夠久（或跨日）
-				// 才在前面插一條置中分隔線，同一批連續對話共用一個時間。
 				const startsGroup = shouldStartGroup(turn, turns[index - 1]);
 				return (
 					<React.Fragment key={turn.id}>
@@ -199,16 +157,6 @@ export default function ProcurementClarifyChat({
 								}
 							>
 								{turn.role === "assistant" ? (
-									/* §V.10.6-4：assistant 完成回覆採**無泡泡正文**，每個語意
-									 * block 左側一枚 allowlisted AppIcon，且不重複 Agent
-									 * avatar。#2549 Phase 2 起優先使用後端真正的 blocks[]；缺席
-									 * （pre-Phase-2 回應，或舊資料列重播）時才落回把整包 reply
-									 * 包成單一 SUMMARY block 的 legacy 規則，不自己切段猜語意。
-									 * #2549 Phase 3：只有 justCompletedTurnId 對得上這一輪
-									 * 才套交錯淡入——歷史 turn（reload／scroll 出來的）與 buyer
-									 * 自己的 turn 都不套，見 useProcurementSession.ts
-									 * justCompletedTurnId 的 doc comment。純前端動畫，blocks[]
-									 * 本身沿用既有終態一次性交付，沒有新的 wire 事件。 */
 									(turn.blocks ?? legacyReplyToBlocks(turn.text)).map(
 										(block, index) => {
 											const icon = narrativeIcon(block.kind);
@@ -231,10 +179,6 @@ export default function ProcurementClarifyChat({
 													{icon ? (
 														<AppIcon name={icon} size={18} aria-hidden="true" />
 													) : (
-														// icon 為 null（未知 kind）時仍需佔住 grid 第一欄——容器是
-														// grid-template-columns: 18px minmax(0, 1fr)，沒有第一欄
-														// 元素時 CSS auto-placement 會把 <p> 擠進 18px 欄，配上
-														// overflow-wrap: anywhere 讓整段文字變成逐字換行的豎排。
 														<span aria-hidden="true" />
 													)}
 													<p>
@@ -289,7 +233,12 @@ export default function ProcurementClarifyChat({
 												{turn.rejectedThisTurn.map((field) => (
 													<li key={`${field.key}-${field.reason}`}>
 														<span>{slotLabel(field.key)}</span>
-														<span>{field.reason}</span>
+														<span>
+															{optionalText(
+																ut,
+																procurementRejectionReason(field.reason),
+															)}
+														</span>
 													</li>
 												))}
 											</ul>
@@ -313,30 +262,13 @@ export default function ProcurementClarifyChat({
 				);
 			})}
 
-			{/* 等待中且已收到即時步驟 → 顯示當下那一步（節奏由伺服器決定）。
-			 * 等待中但還沒有任何步驟 → 中性三點指示，不編造階段。
-			 * 回覆落地後兩者都消失——思考過程只在思考的時候存在。 */}
 			{pending && processing ? (
 				<li className="hawkr-agent-processing-row">{processing}</li>
 			) : pending ? (
-				/* 還沒收到第一個合法 public step ＝ 尚未觀察到伺服器開始處理；這不等於
-				 * durable ACK。§V.10.6-2：只顯示中性等待，不編造步驟；§V.10.10-2
-				 * 也禁止在這裡循環播放，所以 motion 一律是不循環的 SUBMITTING。
-				 *
-				 * 顯示收到的步驟不是 §V.10.6-2 的「編造步驟」；這一列也不是
-				 * §V.10.6-3 保護的對話紀錄。 */
 				<HawkrAgentTypingRow
 					label={latestActivityLabel}
 					motion="SUBMITTING"
 					ariaLabel="Hawkr Agent 正在整理"
-				/>
-			) : null}
-
-			{!pending && cropDisambiguation && onChooseCropDisambiguation ? (
-				<CropDisambiguationCard
-					disambiguation={cropDisambiguation}
-					pending={pending}
-					onChoose={onChooseCropDisambiguation}
 				/>
 			) : null}
 
@@ -380,8 +312,6 @@ export default function ProcurementClarifyChat({
 								}
 							: undefined
 					}
-					// 上一題是點 chip 答的 → 新卡掛載時把焦點還給第一顆選項，
-					// 鍵盤流程不落回 <body>（surface 契約的 focus return）。
 					autoFocusFirstOption={answeredViaChipRef.current}
 				/>
 			) : null}
@@ -391,50 +321,26 @@ export default function ProcurementClarifyChat({
 
 interface ProcurementClarifyComposerProps {
 	pending: boolean;
-	/** 目前草稿。**由父層持有**——見下方元件註解的「單一 composer」規則。 */
+
 	value: string;
 	onValueChange: (next: string) => void;
 	onSubmit: (message: string) => void;
-	/** 有 active question 時走 /answers，單一 slot 與後端 domain.MaxTextLen
-	 * 同步限制 200 字；一般 /turns 維持 2000 字。 */
+
 	maxLength?: number;
 	placeholder?: string;
 	validate?: (message: string) => string | null;
-	/**
-	 * `entry`＝§V.11.0 的大型中央 composer（min-height 160–192px、桌機佔主內容
-	 * pane 的 70–82% 且不超過 960px）；`thread`＝首送後移到對話底部的一般尺寸。
-	 * 兩者是同一個元件的兩種尺寸，不是兩個 composer。
-	 */
+
 	variant?: "entry" | "thread";
-	/** 讓 entry 的 chips／起手卡點擊後把焦點移進輸入框（§V.11.0）。 */
+
 	inputRef?: React.RefObject<HTMLTextAreaElement | null>;
-	/**
-	 * 這一輪拿不拿得到取消命令要的 run 身分與 CAS token。
-	 *
-	 * false 時停止鈕**看得到但按不下去**：按鈕消失會讓人以為自己漏看了，
-	 * 按得下去則會送出一個必然被伺服器以 400 擋下的請求。
-	 */
+
 	canStop?: boolean;
-	/** 取消命令的結果；由 `useProcurementSession` 持有。 */
+
 	stopState?: RunCancelState;
-	/** 按下停止。未提供時按鈕一律不可用。 */
+
 	onStop?: () => void;
 }
 
-/**
- * Compose bar for the clarify stage — the same single-pill field as the
- * Messages thread, minus the attach / image buttons (Hawkr Agent takes
- * text only; there is no image upload or order attachment to send it).
- *
- * 草稿是**受控的**，狀態放在 `AssistantWorkspace`。這不是風格選擇，是設計書
- * §V.11.0 的兩條硬要求：
- *
- * 1.「同一 text-only composer 保留 prompt……並移到 thread 底部，不生成第二套
- *    composer」：entry 與 thread 是同一個元件的兩個位置，React 會在位置改變時
- *    重掛，內部 `useState` 的草稿就會蒸發。草稿放父層才真的是同一份。
- * 2.「首送失敗保留 prompt」：舊版在 `onSubmit` 之後立刻清空草稿，送出失敗時
- *    使用者要重打一次。現在由父層等真實 public step 或成功結果後才清。
- */
 export function ProcurementClarifyComposer({
 	pending,
 	value,
@@ -449,6 +355,7 @@ export function ProcurementClarifyComposer({
 	stopState = { status: "idle" },
 	onStop,
 }: ProcurementClarifyComposerProps) {
+	const ut = useUiText();
 	const [validationError, setValidationError] = React.useState<string | null>(
 		null,
 	);
@@ -456,30 +363,22 @@ export function ProcurementClarifyComposer({
 	const overLimit = draftLength > maxLength;
 	const hasError = overLimit || Boolean(validationError);
 	const canSend = Boolean(value.trim()) && !overLimit && !pending;
-	// 按得下去的唯一條件：伺服器給得出這一輪的 CAS token，而且這次還沒收到過
-	// 回執。已經 settled／stale 之後再按沒有第二件事可做；`error` 是例外——
-	// 那一次命令沒有成立，重試是有意義的。
-	const stopAnswered =
-		stopState.status === "settled" || stopState.status === "stale";
+	const stopAnswered = stopState.status === "settled";
 	const canPressStop =
 		Boolean(onStop) &&
 		canStop &&
 		stopState.status !== "requesting" &&
 		!stopAnswered;
-	// 四個 disposition 各講各的話：只有 REQUESTED 是「正在停止」，另外三個
-	// 講的是這一輪已經到終點、已完成的結果沒有被作廢（RUN_CANCEL_COPY）。
 	const stopNotice =
 		stopState.status === "settled"
-			? RUN_CANCEL_COPY[stopState.disposition]
-			: stopState.status === "stale"
-				? "這一輪的狀態已經變了，請重新整理確認目前結果。"
-				: stopState.status === "error"
-					? stopState.detail
-					: null;
+			? runCancelCopy(ut, stopState.disposition)
+			: stopState.status === "error"
+				? stopState.detail
+				: null;
 	const fallbackRef = React.useRef<HTMLTextAreaElement | null>(null);
 	const textareaRef = inputRef ?? fallbackRef;
 	React.useLayoutEffect(() => {
-		void value; // 草稿改變後重新量測換行高度。
+		void value;
 		const textarea = textareaRef.current;
 		if (!textarea) return;
 		const resize = () => {
@@ -531,8 +430,6 @@ export function ProcurementClarifyComposer({
 				<p
 					id="procurement-clarify-stop-status"
 					data-testid="agent-stop-status"
-					// 只有真的失敗才用 alert 的 danger 色。四個 disposition 都是成功
-					// 回應，把「這一輪已經跑完了」畫成紅字等於把一個正常結果講成錯誤。
 					className={
 						stopState.status === "error"
 							? "thread-page__notice hawkr-agent-phase1__compose-alert"

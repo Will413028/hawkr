@@ -10,18 +10,15 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	pu "github.com/Will413028/hawkr/backend/internal/platform/payuni"
 )
 
-// exposable 建立一間符合全部曝光條件的店家：營運中、沒有停權、KYC 核准且 PayUni 核准、店名、logo、鄉鎮市區代碼齊全。
 func (f *fixture) exposable(t *testing.T) (int64, Store) {
 	t.Helper()
-	accountID, s := f.boundStore(t)
-	f.payuni.status = pu.MerchantStatus{MerStatus: "1", MemberStatus: "1"}
-	must(t, f.module.PollPayUni(context.Background(), s.StoreID, PayUniSourcePoll))
+	accountID, s := f.approvedStore(t)
+	f.setPayment(t, s.StoreID, enabledSnapshot)
 	cur, err := f.module.Store(context.Background(), s.StoreID)
 	must(t, err)
-	s, err = f.module.UpdateProfile(context.Background(), UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: "logo", UploaderID: accountID})
+	s, err = f.module.UpdateProfile(context.Background(), UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: f.logoToken(t, accountID), UploaderID: accountID})
 	must(t, err)
 	return accountID, s
 }
@@ -43,18 +40,16 @@ func TestExposableStoresReturnsAStoreMeetingEveryCondition(t *testing.T) {
 	_, s := f.exposable(t)
 	got, err := f.module.ExposableStores(context.Background(), []int64{s.StoreID})
 	must(t, err)
-	// 公開時間是寫入路徑（公告函式）記下的第一次可曝光的時間。
 	if len(got) != 1 || got[0].StoreID != s.StoreID || !got[0].PublishedAt.Equal(f.now) {
 		t.Fatalf("got=%+v, want PublishedAt %v", got, f.now)
 	}
 }
 
-// logoed 補上 logo（曝光的最後一個條件，與核准無關）。
 func (f *fixture) logoed(t *testing.T, accountID int64, s Store) {
 	t.Helper()
 	cur, err := f.module.Store(context.Background(), s.StoreID)
 	must(t, err)
-	_, err = f.module.UpdateProfile(context.Background(), UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: "logo", UploaderID: accountID})
+	_, err = f.module.UpdateProfile(context.Background(), UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: f.logoToken(t, accountID), UploaderID: accountID})
 	must(t, err)
 }
 
@@ -68,23 +63,20 @@ func (f *fixture) publishedAt(t *testing.T, storeID int64) time.Time {
 	return got[0].PublishedAt
 }
 
-// 公開時間是第一次可曝光的時間，不是核准時間：一月核准、三月才補齊 logo 的店，從三月起算；記下之後永久不變（之後被拒絕、
-// 重新核准、時間流逝都不改它）。
 func TestPublishedAtStartsWhenTheStoreFirstBecomesExposable(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 	f := setup(t)
-	accountID, s := f.boundStore(t)
-	f.payuni.status = pu.MerchantStatus{MerStatus: "1", MemberStatus: "1"}
-	must(t, f.module.PollPayUni(ctx, s.StoreID, PayUniSourcePoll))
+	accountID, s := f.approvedStore(t)
+	f.setPayment(t, s.StoreID, enabledSnapshot)
 	approved := f.now
 	f.now = approved.Add(60 * 24 * time.Hour)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	if at := f.firstExposedAt(t, s.StoreID); at != nil {
 		t.Fatalf("還沒有 logo 不該被記下：%v", at)
 	}
 	f.logoed(t, accountID, s)
 	logoAt := f.now
+	f.stampFirstExposed(t)
 	if got := f.publishedAt(t, s.StoreID); !got.Equal(logoAt) || !got.After(approved) {
 		t.Fatalf("PublishedAt=%v, want the logo time %v (approved %v)", got, logoAt, approved)
 	}
@@ -92,20 +84,16 @@ func TestPublishedAtStartsWhenTheStoreFirstBecomesExposable(t *testing.T) {
 		t.Fatalf("first_exposed_at=%v, want the write that made the store exposable (%v)", at, logoAt)
 	}
 	f.now = f.now.Add(time.Hour)
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	f.now = f.now.Add(10 * 24 * time.Hour)
-	f.payuni.status = pu.MerchantStatus{MerStatus: "1", MemberStatus: "8"}
-	must(t, f.module.PollPayUni(ctx, s.StoreID, PayUniSourceRefresh))
+	f.setPayment(t, s.StoreID, rejectedSnapshot)
 	f.now = f.now.Add(24 * time.Hour)
-	f.payuni.status = pu.MerchantStatus{MerStatus: "1", MemberStatus: "1"}
-	must(t, f.module.PollPayUni(ctx, s.StoreID, PayUniSourceRefresh))
+	f.setPayment(t, s.StoreID, enabledSnapshot)
 	if got := f.publishedAt(t, s.StoreID); !got.Equal(logoAt) {
 		t.Fatalf("PublishedAt=%v moved after reject and re-approval, want %v", got, logoAt)
 	}
 }
 
-// 還沒被記下時間的可曝光店（時間造成的變化，對帳 job 還沒追上）是讀取當下；記下之後固定在記下的時間，不隨時間移動。寫入路徑
-// 一律當場記下，所以這裡直接清掉時間來模擬那個空窗。
 func TestPublishedAtIsTheReadTimeUntilStampedThenTheStamp(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -118,7 +106,7 @@ func TestPublishedAtIsTheReadTimeUntilStampedThenTheStamp(t *testing.T) {
 	if got := f.publishedAt(t, s.StoreID); !got.Equal(f.now) {
 		t.Fatalf("unstamped PublishedAt=%v, want the read time %v", got, f.now)
 	}
-	f.reconcile(t)
+	f.stampFirstExposed(t)
 	stamped := f.now
 	f.now = f.now.Add(24 * time.Hour)
 	if got := f.publishedAt(t, s.StoreID); !got.Equal(stamped) {
@@ -154,39 +142,36 @@ func TestExposableStoresExcludesEachFailingCondition(t *testing.T) {
 		},
 		"kyc not approved": func(t *testing.T, f *fixture) int64 {
 			accountID, s := f.open(t)
-			d := f.savedDraft(t, kycDraft(accountID, idA, bankAcct))
+			d := f.savedDraft(t, kycDraft(accountID))
 			_, err := f.module.SubmitKYC(ctx, SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: d.Version})
 			must(t, err)
 			cur, err := f.module.Store(ctx, s.StoreID)
 			must(t, err)
-			_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: "logo", UploaderID: accountID})
+			_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: f.logoToken(t, accountID), UploaderID: accountID})
 			must(t, err)
 			return s.StoreID
 		},
 		"no kyc application": func(t *testing.T, f *fixture) int64 {
 			accountID, s := f.open(t)
-			_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: "logo", UploaderID: accountID})
+			_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: f.logoToken(t, accountID), UploaderID: accountID})
 			must(t, err)
 			return s.StoreID
 		},
-		"kyc approved but payuni not approved": func(t *testing.T, f *fixture) int64 {
-			accountID, s := f.boundStore(t) // 已綁定，PayUni 還沒有審核結果。
+		"kyc approved but payment account not enabled": func(t *testing.T, f *fixture) int64 {
+			accountID, s := f.approvedStore(t)
 			cur, err := f.module.Store(ctx, s.StoreID)
 			must(t, err)
-			_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: "logo", UploaderID: accountID})
+			_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: f.logoToken(t, accountID), UploaderID: accountID})
 			must(t, err)
 			return s.StoreID
 		},
 		"missing logo": func(t *testing.T, f *fixture) int64 {
-			_, s := f.boundStore(t)
-			f.payuni.status = pu.MerchantStatus{MerStatus: "1", MemberStatus: "1"}
-			must(t, f.module.PollPayUni(ctx, s.StoreID, PayUniSourcePoll))
+			_, s := f.approvedStore(t)
+			f.setPayment(t, s.StoreID, enabledSnapshot)
 			return s.StoreID
 		},
 		"missing town code": func(t *testing.T, f *fixture) int64 {
-			// town_code 與 address_detail 一起清掉（address_detail 需要 town_code）。
 			_, s := f.exposable(t)
-			// 有 PayUni 註冊的店家不能經 UpdateProfile 清掉地址：直接清，再以別的欄位的寫入重新計算公告。
 			_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET town_code = NULL, address_detail = NULL WHERE store_id = $1", s.StoreID)
 			must(t, err)
 			cur, err := f.module.Store(ctx, s.StoreID)
@@ -218,7 +203,6 @@ func TestExposableAgainAfterTheSuspensionEndsOrIsLifted(t *testing.T) {
 	if got := f.exposed(t, s.StoreID); len(got) != 0 {
 		t.Fatalf("suspended store exposed: %v", got)
 	}
-	// 到期不必等任何 job：推導以注入的 clock 為準，ends_at 當下不生效。
 	f.now = ends
 	if got := f.exposed(t, s.StoreID); !slices.Equal(got, []int64{s.StoreID}) {
 		t.Fatalf("expired suspension still hides the store: %v", got)
@@ -235,7 +219,6 @@ func TestExposableAgainAfterTheSuspensionEndsOrIsLifted(t *testing.T) {
 	}
 }
 
-// 關閉的 stint 即使處分還生效中也不可曝光。
 func TestClosedStintWithAnActiveSuspensionIsNotExposable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -287,7 +270,6 @@ func TestExposableStoresValidatesTheBatch(t *testing.T) {
 	}
 }
 
-// CapabilitiesOf 的 PUBLIC_LISTING 與 ExposableStores 是同一條規則：缺少的條件為空 ⇔ 店家在可曝光的清單裡，而且每個狀態都回報對的條件。
 func TestPublicListingAgreesWithExposableStores(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -312,9 +294,8 @@ func TestPublicListingAgreesWithExposableStores(t *testing.T) {
 		}
 		return listing.Missing
 	}
-	// 新店：沒有 KYC 申請（NOT_STARTED）也沒有 logo，店名與鄉鎮市區代碼已經有了。
 	_, fresh := f.open(t)
-	if got := missing(fresh); !slices.Equal(got, []Requirement{RequirementKYCApproved, RequirementLogo}) {
+	if got := missing(fresh); !slices.Equal(got, []Requirement{RequirementOnboardingComplete, RequirementLogo}) {
 		t.Fatalf("fresh store missing=%v", got)
 	}
 	_, s := f.exposable(t)
@@ -341,7 +322,7 @@ func TestPublicListingReportsAStoreThatIsWaitingForDeletion(t *testing.T) {
 			if st.Active || !slices.Equal(st.Missing, []Requirement{RequirementNotPendingDeletion}) {
 				t.Fatalf("public listing=%+v", st)
 			}
-		} else if slices.Contains([]Capability{CapProductManage, CapShippingSetup, CapAccountClose}, st.Capability) {
+		} else if slices.Contains([]Capability{CapProductManage, CapAccountClose}, st.Capability) {
 			if st.Active || !slices.Equal(st.Missing, []Requirement{RequirementNotPendingDeletion}) {
 				t.Fatalf("%s=%+v", st.Capability, st)
 			}
@@ -349,27 +330,101 @@ func TestPublicListingReportsAStoreThatIsWaitingForDeletion(t *testing.T) {
 	}
 }
 
-// 物流建店的前置條件是 KYC 流程核准，Authorize（經 ActingStore）從資料庫讀流程：沒有核准回 FailedPrecondition，
-// reason SELLER_REQUIREMENT_MISSING，metadata 帶 KYC_APPROVED；核准的店家通過；停權仍是 PermissionDenied。
-func TestActingStoreRequiresAnApprovedKYCFlowForShippingSetup(t *testing.T) {
+func (f *fixture) setLogoDirectly(t *testing.T, storeID int64) {
+	t.Helper()
+	ctx := context.Background()
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET logo_key = 'logo', logo_asset_id = gen_random_uuid() WHERE store_id = $1", storeID)
+	must(t, err)
+}
+
+func TestFirstExposedAtIsWrittenInTheTransactionOfEachWriteThatMakesTheStoreExposable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	cases := map[string]func(t *testing.T, f *fixture) int64{
+		"logo is the last write": func(t *testing.T, f *fixture) int64 {
+			_, s := f.exposable(t)
+			return s.StoreID
+		},
+		"payment account is the last write": func(t *testing.T, f *fixture) int64 {
+			accountID, s := f.approvedStore(t)
+			f.logoed(t, accountID, s)
+			f.setPayment(t, s.StoreID, enabledSnapshot)
+			return s.StoreID
+		},
+		"kyc approval is the last write": func(t *testing.T, f *fixture) int64 {
+			accountID, s, sub := f.submitted(t)
+			f.logoed(t, accountID, s)
+			_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.payout_capabilities (store_id, provider, transfers_active, updated_at) VALUES ($1, 'stripe', true, $2)", s.StoreID, f.now)
+			must(t, err)
+			if f.firstExposedAt(t, s.StoreID) != nil {
+				t.Fatalf("還沒核准不該被記下")
+			}
+			must(t, approve(f, sub))
+			return s.StoreID
+		},
+		"admin suspension lifted is the last write": func(t *testing.T, f *fixture) int64 {
+			_, s := f.approvedStore(t)
+			f.setPayment(t, s.StoreID, enabledSnapshot)
+			admin := f.suspend(t, s.StoreID)
+			f.setLogoDirectly(t, s.StoreID)
+			if f.firstExposedAt(t, s.StoreID) != nil {
+				t.Fatalf("停權中不該被記下")
+			}
+			_, err := f.lift(ctx, admin)
+			must(t, err)
+			return s.StoreID
+		},
+	}
+	for name, run := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			storeID := run(t, f)
+			at := f.firstExposedAt(t, storeID)
+			if at == nil || !at.Equal(f.now) {
+				t.Fatalf("first_exposed_at=%v right after the write, want %v", at, f.now)
+			}
+			f.suspend(t, storeID)
+			if at := f.firstExposedAt(t, storeID); at == nil {
+				t.Fatalf("first_exposed_at lost after suspension")
+			}
+		})
+	}
+}
+
+func TestFirstExposedAtSweepStampsAStoreWhoseSuspensionExpiredWithoutAnyWrite(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, s := f.approvedStore(t)
+	f.setPayment(t, s.StoreID, enabledSnapshot)
+	ends := f.now.Add(30 * 24 * time.Hour)
+	f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
+	f.setLogoDirectly(t, s.StoreID)
+	if at := f.firstExposedAt(t, s.StoreID); at != nil {
+		t.Fatalf("停權中不該被記下：%v", at)
+	}
+	f.now = ends.Add(time.Hour)
+	f.stampFirstExposed(t)
+	if at := f.firstExposedAt(t, s.StoreID); at == nil || !at.Equal(f.now) {
+		t.Fatalf("first_exposed_at=%v, want the sweep time %v", at, f.now)
+	}
+}
+
+func TestFirstExposedAtIsWrittenWhenRevokingATerminationReopensTheStore(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	account, _ := f.open(t)
-	_, err := f.module.ActingStore(ctx, account, CapShippingSetup)
-	ae := apperrOf(t, err)
-	if ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonSellerRequirementMissing || ae.Metadata[MissingRequirementsMetadataKey] != "KYC_APPROVED" {
-		t.Fatalf("unapproved store: %+v", ae)
+	_, s := f.exposable(t)
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET first_exposed_at = NULL WHERE store_id = $1", s.StoreID)
+	must(t, err)
+	m := f.terminate(t, s.StoreID, GroundFraud)
+	f.effect(t, m)
+	if got := f.storeRow(t, s.StoreID); got.Status != Closed {
+		t.Fatalf("終止之後要關店：%+v", got)
 	}
-	if _, err := f.module.ActingStore(ctx, account, CapProductManage); err != nil {
-		t.Fatalf("product manage does not depend on KYC: %v", err)
-	}
-	approvedAccount, approved := f.exposable(t)
-	if got, err := f.module.ActingStore(ctx, approvedAccount, CapShippingSetup); err != nil || got.StoreID != approved.StoreID {
-		t.Fatalf("approved store: store=%+v err=%v", got, err)
-	}
-	f.suspend(t, approved.StoreID)
-	if _, err := f.module.ActingStore(ctx, approvedAccount, CapShippingSetup); apperr.KindOf(err) != apperr.KindPermissionDenied {
-		t.Fatalf("suspended store: %v", err)
+	f.now = f.now.Add(time.Hour)
+	f.revoke(t, m)
+	if at := f.firstExposedAt(t, s.StoreID); at == nil || !at.Equal(f.now) {
+		t.Fatalf("first_exposed_at=%v, want the reopen time %v", at, f.now)
 	}
 }

@@ -17,6 +17,7 @@ import {
 	type PageTokens,
 	previousPage,
 } from "@/lib/keyset-pages";
+import { measureActorText } from "@/lib/measure-actor";
 import { requestStateText } from "../../measures/measure-inbox";
 import {
 	measureBasisText,
@@ -26,11 +27,6 @@ import {
 
 const PAGE_SIZE = 10;
 
-/**
- * 措施歷史（帳號範圍，新到舊；警告、停權、已結束與已撤銷的都在）。上一頁／下一頁，不顯示總數（K2）。請求欄列出申覆與解除請求的全部種類，
- * 「查看」連到措施詳情頁（/admin/measures/[id]）。
- * 換店家時由呼叫端以 key 重新掛載，page token 不會跨店家沿用。
- */
 export default function MeasureHistoryCard({
 	accountId,
 }: {
@@ -81,8 +77,8 @@ export default function MeasureHistoryCard({
 								<th>依據</th>
 								<th>給賣家的理由</th>
 								<th>結束時間</th>
-								{/* 「操作者 ID」：後台只顯示管理員 ID，不查姓名（K16）。 */}
-								<th>操作者 ID</th>
+
+								<th>操作者</th>
 								<th>狀態</th>
 								<th>請求</th>
 								<th>詳情</th>
@@ -106,15 +102,20 @@ export default function MeasureHistoryCard({
 												? formatDateTimeShort(timestampDate(m.endTime))
 												: "-"}
 										</td>
-										<td>{m.createdByAdminId || "-"}</td>
+										<td>{measureActorText(m.creator, "table")}</td>
 										<td>
 											<StatusBadge variant={state.variant}>
 												{state.label}
 											</StatusBadge>
 											{revoked && (
-												<div className="adm-operation-field-note">
-													撤銷：{revoked}
-												</div>
+												<>
+													<div className="adm-operation-field-note">
+														撤銷：{revoked}
+													</div>
+													<div className="adm-operation-field-note">
+														{measureActorText(m.revokedBy, "table")}
+													</div>
+												</>
 											)}
 										</td>
 										<td>

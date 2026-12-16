@@ -41,7 +41,6 @@ pnpm dev
 | `pnpm test:e2e:ui` | 以 UI 模式執行 E2E 測試 |
 | `pnpm build:seo` | 以 prod flavor + indexable 旗標 build（SEO 驗證用） |
 | `pnpm test:seo` | 跑 SEO 專用 Playwright suite（`playwright.seo.config.ts`） |
-| `pnpm lhci:desktop` / `pnpm lhci:mobile` | Lighthouse CI（desktop / mobile 設定） |
 | `pnpm smoke:google` | 線上驗證 Google Client ID 是否為正確 prod 值 |
 
 ## 目錄結構
@@ -161,7 +160,7 @@ REVALIDATE_SECRET=
 ### 4. Firebase 與 OAuth 設定
 
 - **Firebase**：僅用於 phone OTP（手機註冊綁定）。Firebase Console → Project Settings → Web app config 取值；Authentication → Sign-in method 啟用 Phone，Authorized domains 加入 `localhost` 與正式網域；開發時可設 test phone numbers 節省簡訊額度。
-- **顧客登入（Google、LINE）**：由單體處理（ADR `backend/docs/adr/2026-10-30-identity-self-hosted-federated-login.md`），website 沒有 secret 也沒有登入用的環境變數。登入頁（`features/auth`）把瀏覽器整頁導向 `/api/auth/{provider}/start?return_to=…`（經同源反代到單體），單體完成 OAuth 後設 HttpOnly 的 `__Host-hk_session` cookie 並 302 回登入頁；失敗時 302 回 `/login?error=<代碼>`。OAuth client 與 redirect URI 在單體的設定與各 provider 的 console，不在這裡。登入與否由伺服器端 DAL 的 `GetSession` 判斷（`lib/auth/dal.ts`，結果交給 `lib/auth/context.tsx` 的 `AuthProvider`；狀態是 `unknown | guest | signedIn | unavailable`，`unavailable` 是單體暫時答不出來，不是登出，client 以退避與 `online`、`visibilitychange` 探測，拿到確定的答案後 `router.refresh()` 讓伺服器重算；`unknown` 時公開頁顯示中性等待，不顯示訪客外觀），登出是 `SignOut`；登出、已登入頁面的 401、開店完成等身分改變後清本機私有資料並整頁導向，多個分頁以 BroadcastChannel `hk-auth-session` 同步；受保護區由 server layout 的 `ZoneGate` 導向，並把驗過的身分交給區內（`useZoneIdentity()`）；middleware 只看 cookie 在不在（樂觀導向，不打 API）。伺服器端（RSC、server action）只讀取：把訪客的 cookie 轉送給單體的 GET，寫入一律由瀏覽器送出（`lib/auth/session-cookie.server.ts`）。
+- **顧客登入（Google、LINE）**：由單體處理（ADR `docs/adr/2026-10-30-identity-self-hosted-federated-login.md`），website 沒有 secret 也沒有登入用的環境變數。登入頁（`features/auth`）把瀏覽器整頁導向 `/api/auth/{provider}/start?return_to=…`（經同源反代到單體），單體完成 OAuth 後設 HttpOnly 的 `__Host-hk_session` cookie 並 302 回登入頁；失敗時 302 回 `/login?error=<代碼>`。OAuth client 與 redirect URI 在單體的設定與各 provider 的 console，不在這裡。登入與否由伺服器端 DAL 的 `GetSession` 判斷（`lib/auth/dal.ts`，結果交給 `lib/auth/context.tsx` 的 `AuthProvider`；狀態是 `unknown | guest | signedIn | unavailable`，`unavailable` 是單體暫時答不出來，不是登出，client 以退避與 `online`、`visibilitychange` 探測，拿到確定的答案後 `router.refresh()` 讓伺服器重算；`unknown` 時公開頁顯示中性等待，不顯示訪客外觀），登出是 `SignOut`；登出、已登入頁面的 401、開店完成等身分改變後清本機私有資料並整頁導向，多個分頁以 BroadcastChannel `hk-auth-session` 同步；受保護區由 server layout 的 `ZoneGate` 導向，並把驗過的身分交給區內（`useZoneIdentity()`）；middleware 只看 cookie 在不在（樂觀導向，不打 API）。伺服器端（RSC、server action）只讀取：把訪客的 cookie 轉送給單體的 GET，寫入一律由瀏覽器送出（`lib/auth/session-cookie.server.ts`）。
 - **廠商入口的 Google 二次驗證**：GCP Console → APIs & Services → Credentials → OAuth 2.0 Client ID（Web application），把本機與正式網域加入 Authorized JavaScript origins。
 
 ### 5. Next.js 配置 (`next.config.ts`)
@@ -172,7 +171,7 @@ REVALIDATE_SECRET=
 - `cacheComponents: true`：預設動態、靜態 shell 預渲染（PPR），動態部分以 `<Suspense>` 洞在每個請求串流。route segment config（`dynamic`、`revalidate`、`runtime`）一律不能用；`generateStaticParams` 至少回一筆（沒有真實資料可預渲染時回 sentinel，見 `lib/api/static-params.ts`）。
   - **快取模型**：資料層在 `lib/api/cached.ts`，每個讀取是一個 `'use cache'` 函式，用 `cacheTag` 帶 tag、`applyCacheTier`（`cacheLife`）帶 TTL 安全網；`'use cache'` 本身會合併同一個 key 的併發讀取（同請求與跨請求），不另做 in-flight 去重。`'use cache'` 內不得讀 cookie 或 header，也不得放因人而異的讀取。
   - `POST /api/revalidate`（帶 `REVALIDATE_SECRET`）以 tag 提前 bust，tag 名見 `app/api/revalidate/route.ts`。
-  - **登入狀態由伺服器決定**：根 layout 不 await `verifySession()`（`lib/auth/dal.ts`），把 promise 交給 `AuthProvider`，在 `<Suspense>` 內以 `use()` 讀；受保護區（`/account`、`/checkout`、`/seller-center`、`/seller-product-import-preview`、`/seller/measures`）的 layout 用 `ZoneGate` 依 DAL 導向，middleware 只做「cookie 在不在」的樂觀導向。
+  - **登入狀態由伺服器決定**：根 layout 不 await `verifySession()`（`lib/auth/dal.ts`），把 promise 交給 `AuthProvider`，在 `<Suspense>` 內以 `use()` 讀；受保護區（`/account`、`/checkout`、`/seller-center`、`/seller/measures`）的 layout 用 `ZoneGate` 依 DAL 導向，middleware 只做「cookie 在不在」的樂觀導向。
   - 改動根 layout 且在 `<Suspense>` 之外的元件後，`pnpm build` 是必跑項：該位置的 dynamic read 只有 build 的 prerender 階段會擋。`pnpm test:build-output` 讀 prerender manifest，斷言含頁首的頁與受保護頁是 `PARTIALLY_STATIC`。
 - `images`：custom loader → Alibaba OSS image service（`lib/media/ossImageLoader.ts`），用 OSS 的 resize/quality/WebP pipeline 取代 Next 內建 optimizer（已移除舊的 `unoptimized: true`）。`qualities` 需先列出才能當 prop 用。
 - `turbopack.root`：明確指定專案根目錄。
@@ -192,7 +191,7 @@ async redirects() {
 
 ### 6. 部署設定（Vercel）
 
-目前沒有部署環境：website 部署在 Vercel（function 區域 `hnd1`，見 ADR `backend/docs/adr/2026-11-01-website-hosting-vercel.md`），
+目前沒有部署環境：website 部署在 Vercel（function 區域 `hnd1`，見 ADR `docs/adr/2026-11-01-website-hosting-vercel.md`），
 但還沒有 production 部署；預覽部署由 Will 建立。
 
 - **執行環境**：Vercel（Next 原生建置，Node.js function，Fluid compute）。`vercel.json` 只放 function 區域 `["hnd1"]`；專案設定（root directory `website`、環境變數）在 Vercel 專案裡。
@@ -207,7 +206,6 @@ async redirects() {
 - `biome.json`：統一格式化與 lint，Tab 縮排、雙引號，啟用 React Hooks 檢查。
 - `tsconfig.json`：開啟 `strict`、`noEmit`，`@/*` 路徑別名。
 - `playwright.config.ts` / `playwright.seo.config.ts`：E2E 與 SEO 專用測試設定。
-- `lighthouserc.desktop.js` / `lighthouserc.mobile.js`：Lighthouse CI 設定。
 - `knip.json`：未使用程式碼 / 依賴偵測。
 - `scripts/check-architecture.ts`：目錄邊界守門（`pnpm architecture:check`）。
 
@@ -294,7 +292,7 @@ SEO 邏輯收斂在 `lib/seo/`：
 - `indexability.ts` — 控制各環境是否 indexable
 - `tags.ts` — faceted / tag 相關
 
-路由層的 `app/sitemap.ts`、`app/robots.ts`、`app/manifest.ts`、`app/opengraph-image.tsx` 提供 sitemap / robots / manifest / 預設 OG。SEO 驗證跑 `pnpm build:seo` + `pnpm test:seo` + `pnpm lhci:*`。
+路由層的 `app/sitemap.ts`、`app/robots.ts`、`app/manifest.ts`、`app/opengraph-image.tsx` 提供 sitemap / robots / manifest / 預設 OG。SEO 驗證跑 `pnpm build:seo` + `pnpm test:seo`。
 
 ```typescript
 import type { Metadata } from "next";

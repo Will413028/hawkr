@@ -11,7 +11,6 @@ import { policyCategoryText } from "@/lib/policy-category";
 import { SOURCE_REPORTS_MAX } from "./violation-measure";
 
 interface SourceReportsFieldProps {
-	/** 只列這家店的通報；來源通報必須是同一家店（伺服器也會檢查）。 */
 	storeId: string;
 	selected: readonly string[];
 	disabled: boolean;
@@ -20,13 +19,6 @@ interface SourceReportsFieldProps {
 
 const NOTE_ID = "source-reports-note";
 
-/**
- * 「來源通報」複選：列出這家店可以當來源的通報，勾選成立新認定的那幾筆（最多 SOURCE_REPORTS_MAX 筆，選填）。
- * 能不能當來源由伺服器推導（`can_cite_as_source`：結果不是未違規、內容不足或濫報，而且店家沒有關閉；建立措施時伺服器用同一個規則檢查），
- * client 不自己看結果。預先勾選的通報（從通報詳情開啟）即使不在已載入的清單裡，也照樣保留在選取中。
- * 濾掉不能當來源的通報是 client 端做的，已載入的通報可能全被濾掉、但還有下一頁：「載入更多」只看有沒有下一頁，
- * 空狀態要沒有下一頁才說「沒有」。
- */
 export default function SourceReportsField({
 	storeId,
 	selected,

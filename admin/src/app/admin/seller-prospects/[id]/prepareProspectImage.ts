@@ -4,7 +4,6 @@ import {
 	validateProspectImage,
 } from "@/lib/seller-prospect-media";
 
-/** Rasterize local files only. Logo keeps the full image; cover previews the exact 4:1 center crop. */
 export async function prepareProspectImage(
 	file: File,
 	kind: ProspectMediaKind,

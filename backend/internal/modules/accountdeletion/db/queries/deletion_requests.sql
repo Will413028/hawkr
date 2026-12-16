@@ -1,13 +1,16 @@
 -- name: PendingRequest :one
 SELECT * FROM accountdeletion.deletion_requests
-WHERE account_id = $1 AND status = 'PENDING_ORDERS'
-FOR UPDATE;
+WHERE account_id = $1 AND status = 'PENDING_ORDERS';
 
 -- name: LatestRequest :one
 SELECT * FROM accountdeletion.deletion_requests
 WHERE account_id = $1
 ORDER BY requested_at DESC, id DESC
 LIMIT 1;
+
+-- name: RequestByID :one
+SELECT * FROM accountdeletion.deletion_requests
+WHERE id = $1;
 
 -- name: PendingBatch :many
 SELECT account_id FROM accountdeletion.deletion_requests
@@ -16,7 +19,6 @@ ORDER BY account_id
 LIMIT $2;
 
 -- name: UpsertPendingRequest :one
--- partial UNIQUE 序列化並行申請；申請明細另存 append-only attempts。
 INSERT INTO accountdeletion.deletion_requests
     (id, account_id, status, requested_at)
 VALUES ($1, $2, 'PENDING_ORDERS', $3)
@@ -42,7 +44,6 @@ INSERT INTO accountdeletion.request_attempts
 VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: AccountsWithOpenRequest :many
--- 給唯讀的 Reader（本機種子的前提檢查）：這些帳號之中有還沒完成的申請的。
 SELECT DISTINCT account_id FROM accountdeletion.deletion_requests
 WHERE account_id = ANY(sqlc.arg(account_ids)::bigint[]) AND status = 'PENDING_ORDERS'
 ORDER BY account_id;

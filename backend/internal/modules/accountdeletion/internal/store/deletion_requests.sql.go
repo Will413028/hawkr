@@ -18,7 +18,6 @@ WHERE account_id = ANY($1::bigint[]) AND status = 'PENDING_ORDERS'
 ORDER BY account_id
 `
 
-// 給唯讀的 Reader（本機種子的前提檢查）：這些帳號之中有還沒完成的申請的。
 func (q *Queries) AccountsWithOpenRequest(ctx context.Context, accountIds []int64) ([]int64, error) {
 	rows, err := q.db.Query(ctx, accountsWithOpenRequest, accountIds)
 	if err != nil {
@@ -172,11 +171,28 @@ func (q *Queries) PendingBatch(ctx context.Context, arg PendingBatchParams) ([]i
 const pendingRequest = `-- name: PendingRequest :one
 SELECT id, account_id, status, requested_at, completed_at FROM accountdeletion.deletion_requests
 WHERE account_id = $1 AND status = 'PENDING_ORDERS'
-FOR UPDATE
 `
 
 func (q *Queries) PendingRequest(ctx context.Context, accountID int64) (AccountdeletionDeletionRequest, error) {
 	row := q.db.QueryRow(ctx, pendingRequest, accountID)
+	var i AccountdeletionDeletionRequest
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Status,
+		&i.RequestedAt,
+		&i.CompletedAt,
+	)
+	return i, err
+}
+
+const requestByID = `-- name: RequestByID :one
+SELECT id, account_id, status, requested_at, completed_at FROM accountdeletion.deletion_requests
+WHERE id = $1
+`
+
+func (q *Queries) RequestByID(ctx context.Context, id uuid.UUID) (AccountdeletionDeletionRequest, error) {
+	row := q.db.QueryRow(ctx, requestByID, id)
 	var i AccountdeletionDeletionRequest
 	err := row.Scan(
 		&i.ID,
@@ -203,7 +219,6 @@ type UpsertPendingRequestParams struct {
 	RequestedAt time.Time
 }
 
-// partial UNIQUE 序列化並行申請；申請明細另存 append-only attempts。
 func (q *Queries) UpsertPendingRequest(ctx context.Context, arg UpsertPendingRequestParams) (AccountdeletionDeletionRequest, error) {
 	row := q.db.QueryRow(ctx, upsertPendingRequest, arg.ID, arg.AccountID, arg.RequestedAt)
 	var i AccountdeletionDeletionRequest

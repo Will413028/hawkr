@@ -4,6 +4,7 @@ package buyer_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,8 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// pub_inactive_buyers 是「買家此刻不是營運中」唯一的定義：ACTIVE 不在其中，進入刪除中與關閉之後都在。BuyerDeletionRequested
-// 只在 ACTIVE 轉成 PENDING_DELETION 的那一次發布，重送與之後的關閉不再發布。
 func TestInactiveBuyersAndDeletionRequestedEvent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -51,8 +50,6 @@ func TestInactiveBuyersAndDeletionRequestedEvent(t *testing.T) {
 	}
 }
 
-// LockActive 是其他模組的買家寫入與刪帳序列化的鎖：營運中通過、刪除中與已關閉被拒、不在 transaction 內是呼叫端的錯誤，
-// 而且持有共享鎖的 transaction 提交之前，BeginDeletion 的排他鎖拿不到。
 func TestLockActiveSerializesWithBeginDeletion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -99,4 +96,172 @@ func TestLockActiveSerializesWithBeginDeletion(t *testing.T) {
 	if err := f.database.InTx(ctx, func(ctx context.Context) error { return f.module.LockActive(ctx, b.BuyerID) }); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("刪帳申請之後的寫入要被拒絕：%v", err)
 	}
+}
+
+func TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameBuyer(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	b := profile(t, f, 73)
+	name := "Concurrent"
+	err := f.database.InTx(ctx, func(txCtx context.Context) error {
+		if err := f.module.LockActive(txCtx, b.BuyerID); err != nil {
+			return err
+		}
+		writeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		_, err := f.module.UpdateProfile(writeCtx, UpdateProfileInput{BuyerID: b.BuyerID, ExpectedVersion: b.Version, DisplayName: &name})
+		return err
+	})
+	must(t, err)
+}
+
+func TestClosedBuyersAndLockNotClosed(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	active := profile(t, f, 91)
+	pending := profile(t, f, 92)
+	closed := profile(t, f, 93)
+	must(t, f.module.BeginDeletion(ctx, pending.BuyerID))
+	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
+	isClosed := func(id int64) int64 {
+		return count(t, f, "SELECT count(*) FROM buyer.pub_closed_buyers() b WHERE b.buyer_id = $1", id)
+	}
+	if isClosed(active.BuyerID) != 0 || isClosed(pending.BuyerID) != 0 || isClosed(999999) != 0 {
+		t.Fatal("營運中、刪除中與不存在的買家不該在 pub_closed_buyers")
+	}
+	if isClosed(closed.BuyerID) != 1 {
+		t.Fatal("已關閉的買家要在 pub_closed_buyers")
+	}
+	if err := f.module.LockNotClosed(ctx, active.BuyerID); err == nil {
+		t.Fatal("沒有 transaction 時要拒絕：鎖在語句結束就放掉")
+	}
+	for _, c := range []struct {
+		id int64
+		ok bool
+	}{{active.BuyerID, true}, {pending.BuyerID, true}, {closed.BuyerID, false}, {999999, false}} {
+		err := f.database.InTx(ctx, func(ctx context.Context) error { return f.module.LockNotClosed(ctx, c.id) })
+		if c.ok {
+			must(t, err)
+		} else if apperr.KindOf(err) != apperr.KindNotFound {
+			t.Fatalf("買家 %d：要 NotFound，得到 %v", c.id, err)
+		}
+	}
+}
+
+func TestLockNotClosedBlocksBeginDeletionUntilCommit(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	b := profile(t, f, 94)
+	for _, step := range []struct {
+		name string
+		run  func(context.Context, int64) error
+	}{
+		{"BeginDeletion", f.module.BeginDeletion},
+		{"CloseForDeletion", f.module.CloseForDeletion},
+	} {
+		done := make(chan error, 1)
+		err := f.database.InTx(ctx, func(txCtx context.Context) error {
+			if err := f.module.LockNotClosed(txCtx, b.BuyerID); err != nil {
+				return err
+			}
+			go func() { done <- step.run(ctx, b.BuyerID) }()
+			if err := waitForBuyerLock(ctx, f); err != nil {
+				return err
+			}
+			select {
+			case err := <-done:
+				t.Errorf("%s：守門鎖還在時不該完成：%v", step.name, err)
+			default:
+			}
+			return nil
+		})
+		must(t, err)
+		must(t, <-done)
+	}
+	err := f.database.InTx(ctx, func(ctx context.Context) error { return f.module.LockNotClosed(ctx, b.BuyerID) })
+	if apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("關閉之後的寫入要被拒絕：%v", err)
+	}
+}
+
+func TestPubClosedBuyersIsInlined(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	rows, err := f.database.Conn(ctx).Query(ctx, "EXPLAIN SELECT 1 FROM buyer.buyers o WHERE o.buyer_id = 1 AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() b WHERE b.buyer_id = o.buyer_id)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var plan []string
+	for rows.Next() {
+		var line string
+		if err := rows.Scan(&line); err != nil {
+			t.Fatal(err)
+		}
+		plan = append(plan, line)
+	}
+	if got := strings.Join(plan, "\n"); strings.Contains(got, "Function Scan") || strings.Contains(got, "pub_closed_buyers") {
+		t.Fatalf("pub_closed_buyers 沒有被內聯：\n%s", got)
+	}
+}
+
+func TestShareLockByAccountReportsClosedAndBlocksTransitions(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	active := profile(t, f, 91)
+	pending := profile(t, f, 92)
+	closed := profile(t, f, 93)
+	must(t, f.module.BeginDeletion(ctx, pending.BuyerID))
+	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
+
+	if _, err := f.module.ShareLockByAccount(ctx, active.AccountID); err == nil {
+		t.Fatal("沒有 transaction 時要拒絕：鎖在語句結束就放掉")
+	}
+	for _, c := range []struct {
+		account int64
+		deleted bool
+	}{{active.AccountID, false}, {pending.AccountID, false}, {closed.AccountID, true}} {
+		var got bool
+		err := f.database.InTx(ctx, func(ctx context.Context) error {
+			var err error
+			got, err = f.module.ShareLockByAccount(ctx, c.account)
+			return err
+		})
+		if err != nil || got != c.deleted {
+			t.Fatalf("帳號 %d：deleted=%v err=%v，預期 %v", c.account, got, err, c.deleted)
+		}
+	}
+	err := f.database.InTx(ctx, func(ctx context.Context) error {
+		_, err := f.module.ShareLockByAccount(ctx, 999999)
+		return err
+	})
+	if apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("沒有買家的帳號要 NotFound：%v", err)
+	}
+
+	done := make(chan error, 1)
+	err = f.database.InTx(ctx, func(txCtx context.Context) error {
+		if _, err := f.module.ShareLockByAccount(txCtx, active.AccountID); err != nil {
+			return err
+		}
+		go func() { done <- f.module.BeginDeletion(ctx, active.BuyerID) }()
+		if err := waitForBuyerLock(ctx, f); err != nil {
+			return err
+		}
+		select {
+		case err := <-done:
+			t.Errorf("共享鎖還在時 BeginDeletion 不該完成：%v", err)
+		default:
+		}
+		return nil
+	})
+	must(t, err)
+	must(t, <-done)
 }

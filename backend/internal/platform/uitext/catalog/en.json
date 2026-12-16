@@ -1,5 +1,17 @@
 {
   "default": {
+    "admin.moderation.CaseReport.outcome_unset": {
+      "message": "Under review"
+    },
+    "assistant.AssistantTool.ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL": {
+      "message": "Looking up the order details"
+    },
+    "assistant.AssistantTool.ASSISTANT_TOOL_GET_MY_ORDERS": {
+      "message": "Looking up your orders"
+    },
+    "assistant.AssistantTool.ASSISTANT_TOOL_TRACK_MY_PACKAGE": {
+      "message": "Checking your package tracking"
+    },
     "buyer.Gender.GENDER_FEMALE": {
       "message": "Female"
     },
@@ -9,8 +21,56 @@
     "buyer.Gender.GENDER_OTHER": {
       "message": "Other"
     },
+    "buyer.Profile.deleted_name": {
+      "message": "Deleted account"
+    },
     "buyer.Profile.gender_unset": {
       "message": "Not set"
+    },
+    "catalog.Product.discontinued_notice": {
+      "message": "This item is no longer available"
+    },
+    "catalog.ProductAvailability.PRODUCT_AVAILABILITY_DISCONTINUED": {
+      "message": "Discontinued"
+    },
+    "catalog.ProductAvailability.PRODUCT_AVAILABILITY_IN_STOCK": {
+      "message": "In stock"
+    },
+    "catalog.ProductAvailability.PRODUCT_AVAILABILITY_OUT_OF_STOCK": {
+      "message": "Sold out"
+    },
+    "catalog.ProductStatus.PRODUCT_STATUS_ACTIVE": {
+      "message": "Active"
+    },
+    "catalog.ProductStatus.PRODUCT_STATUS_ARCHIVED": {
+      "message": "Archived"
+    },
+    "catalog.ProductStatus.PRODUCT_STATUS_DRAFT": {
+      "message": "Draft"
+    },
+    "chat.Message.unsupported_kind": {
+      "message": "Unsupported message"
+    },
+    "chat.Preview.erased": {
+      "message": "This message has been removed"
+    },
+    "chat.Preview.hidden": {
+      "message": "This message has been hidden"
+    },
+    "chat.Preview.image": {
+      "message": "Sent a photo"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_COUNTERFEIT": {
+      "message": "Counterfeit goods"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_FAKE_CERTIFICATION": {
+      "message": "Fake certification"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_FOOD_SAFETY": {
+      "message": "Food safety"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_FRAUD": {
+      "message": "Fraud or transaction manipulation"
     },
     "common.PolicyCategory.POLICY_CATEGORY_HARASSMENT": {
       "message": "Harassment or bullying"
@@ -18,8 +78,38 @@
     "common.PolicyCategory.POLICY_CATEGORY_HATE": {
       "message": "Hate or discriminatory speech"
     },
+    "common.PolicyCategory.POLICY_CATEGORY_IMPERSONATION": {
+      "message": "Impersonation"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_IP_INFRINGEMENT": {
+      "message": "Intellectual property infringement"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_MISLEADING_INFO": {
+      "message": "False or misleading information"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_OFF_PLATFORM_TRADE": {
+      "message": "Off-platform transactions"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_OTHER": {
+      "message": "Other"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_PLATFORM_ABUSE": {
+      "message": "Platform abuse"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_PRIVACY": {
+      "message": "Misuse of personal data"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_PROHIBITED_GOODS": {
+      "message": "Illegal or prohibited goods"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_SEXUAL_CONTENT": {
+      "message": "Sexual content"
+    },
     "common.PolicyCategory.POLICY_CATEGORY_SPAM": {
       "message": "Spam"
+    },
+    "common.PolicyCategory.POLICY_CATEGORY_UNLICENSED_SALE": {
+      "message": "Unlicensed sale"
     },
     "common.StoreCard.closed_store": {
       "message": "Closed store"
@@ -33,6 +123,504 @@
     "common.StoreCardStatus.STORE_CARD_STATUS_PAUSED": {
       "message": "Temporarily closed"
     },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE": {
+      "message": "Active"
+    },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_DRAFT": {
+      "message": "Draft"
+    },
+    "coupon.CampaignStatus.CAMPAIGN_STATUS_ENDED": {
+      "message": "Ended"
+    },
+    "coupon.DiscountType.DISCOUNT_TYPE_CASH": {
+      "message": "Fixed amount"
+    },
+    "coupon.DiscountType.DISCOUNT_TYPE_PERCENT": {
+      "message": "Percentage"
+    },
+    "coupon.TargetType.TARGET_TYPE_ALL": {
+      "message": "All buyers"
+    },
+    "coupon.TargetType.TARGET_TYPE_COMPENSATION": {
+      "message": "Compensation"
+    },
+    "coupon.TargetType.TARGET_TYPE_DESIGNATED": {
+      "message": "Designated list"
+    },
+    "coupon.TargetType.TARGET_TYPE_MEMBER": {
+      "message": "Members"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM": {
+      "message": "Claimed"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION": {
+      "message": "Compensation"
+    },
+    "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT": {
+      "message": "Granted"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_AVAILABLE": {
+      "message": "Available"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_LOCKED": {
+      "message": "Locked"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_REDEEMED": {
+      "message": "Used"
+    },
+    "coupon.VoucherStatus.VOUCHER_STATUS_VOIDED": {
+      "message": "Voided"
+    },
+    "crm.CustomerSort.CUSTOMER_SORT_FIRST_ORDER_TIME": {
+      "message": "First order date"
+    },
+    "crm.CustomerSort.CUSTOMER_SORT_ORDER_COUNT": {
+      "message": "Order count"
+    },
+    "crm.CustomerSort.CUSTOMER_SORT_TOTAL_SPENT": {
+      "message": "Total spent"
+    },
+    "crm.CustomerType.CUSTOMER_TYPE_NORMAL": {
+      "message": "Regular customer"
+    },
+    "crm.CustomerType.CUSTOMER_TYPE_VIP": {
+      "message": "VIP"
+    },
+    "delegation.DelegationReason.seller_view.DELEGATION_REASON_CONTENT_GOVERNANCE": {
+      "message": "content governance"
+    },
+    "delegation.DelegationReason.seller_view.DELEGATION_REASON_PLATFORM_MAINTENANCE": {
+      "message": "platform maintenance"
+    },
+    "delegation.DelegationReason.seller_view.DELEGATION_REASON_SELLER_REQUEST": {
+      "message": "seller request"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE": {
+      "message": "In progress"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ENDED": {
+      "message": "Ended"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_EXPIRED": {
+      "message": "Expired"
+    },
+    "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_REVOKED": {
+      "message": "Revoked by the platform"
+    },
+    "media.RejectReason.REJECT_REASON_CHECKSUM_MISMATCH": {
+      "message": "The file was corrupted during upload. Please upload it again."
+    },
+    "media.RejectReason.REJECT_REASON_EXPIRED": {
+      "message": "The upload timed out. Please upload it again."
+    },
+    "media.RejectReason.REJECT_REASON_PROCESSING_FAILED": {
+      "message": "The file could not be processed. Try a different image."
+    },
+    "media.RejectReason.REJECT_REASON_SIZE_MISMATCH": {
+      "message": "The file size does not match what was declared. Please upload it again."
+    },
+    "media.RejectReason.REJECT_REASON_UNRECOGNIZED_FORMAT": {
+      "message": "The file format was not recognized. Use a JPEG, PNG, WebP or GIF image."
+    },
+    "moderation.CommunityReport.outcome_unset": {
+      "message": "Under review"
+    },
+    "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": {
+      "message": "Resolved (no violation)"
+    },
+    "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION": {
+      "message": "Resolved (violation)"
+    },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER": {
+      "message": "User"
+    },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE": {
+      "message": "Chat message"
+    },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT": {
+      "message": "Comment"
+    },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY": {
+      "message": "Forum post"
+    },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_POST": {
+      "message": "Post"
+    },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW": {
+      "message": "Review"
+    },
+    "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": {
+      "message": "Review reply"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT": {
+      "message": "Account and policy"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_AFTERSALES": {
+      "message": "Refunds and after-sales"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_ANNOUNCEMENT": {
+      "message": "Announcements"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_CHAT": {
+      "message": "Chat"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_COMMENT": {
+      "message": "Comments"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_COUPON": {
+      "message": "Coupons"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_FOLLOW": {
+      "message": "New followers"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_FOLLOWED_STORE_POST": {
+      "message": "Posts from stores you follow"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_LIKE": {
+      "message": "Likes"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_ORDER": {
+      "message": "Orders"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_PAYOUT": {
+      "message": "Payouts"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_PROCUREMENT": {
+      "message": "Quote requests"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_RESTOCK": {
+      "message": "Back in stock"
+    },
+    "notification.NotificationCategory.NOTIFICATION_CATEGORY_REVIEW": {
+      "message": "Reviews"
+    },
+    "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL": {
+      "message": "Email"
+    },
+    "notification.NotificationChannel.NOTIFICATION_CHANNEL_INBOX": {
+      "message": "Inbox"
+    },
+    "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH": {
+      "message": "Push"
+    },
+    "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_COMPLETED": {
+      "message": "Completed"
+    },
+    "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_FAILED": {
+      "message": "Failed"
+    },
+    "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_PENDING": {
+      "message": "Processing"
+    },
+    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL": {
+      "message": "Clawback"
+    },
+    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TOP_UP": {
+      "message": "Top-up"
+    },
+    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TRANSFER": {
+      "message": "Payout"
+    },
+    "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED": {
+      "message": "Setup needed"
+    },
+    "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_DISABLED": {
+      "message": "Unavailable"
+    },
+    "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ENABLED": {
+      "message": "Active"
+    },
+    "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_NOT_CREATED": {
+      "message": "Preparing"
+    },
+    "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_UNDER_REVIEW": {
+      "message": "Under review"
+    },
+    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_PAYMENT": {
+      "message": "Payment"
+    },
+    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REFUND": {
+      "message": "Refund"
+    },
+    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REVERSAL": {
+      "message": "Recovery"
+    },
+    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TOPUP": {
+      "message": "Top-up transfer"
+    },
+    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TRANSFER": {
+      "message": "Transfer"
+    },
+    "payment.PaymentAnomalyOutcome.PAYMENT_ANOMALY_OUTCOME_FAILED": {
+      "message": "Provider did not execute it"
+    },
+    "payment.PaymentAnomalyOutcome.PAYMENT_ANOMALY_OUTCOME_SUCCEEDED": {
+      "message": "Provider executed it"
+    },
+    "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_DUPLICATE": {
+      "message": "Duplicate"
+    },
+    "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER": {
+      "message": "Other"
+    },
+    "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED": {
+      "message": "Provider executed it, not recorded locally"
+    },
+    "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": {
+      "message": "Provider did not execute the call"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY": {
+      "message": "Needs review"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED": {
+      "message": "Refund failed"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING": {
+      "message": "Pending"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING": {
+      "message": "Refunding"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED": {
+      "message": "Refunded"
+    },
+    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_ANOMALY": {
+      "message": "Needs review"
+    },
+    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_NONE": {
+      "message": "Nothing to recover"
+    },
+    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_RELEASED": {
+      "message": "Not recovered"
+    },
+    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSED": {
+      "message": "Recovered"
+    },
+    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSING": {
+      "message": "Recovering"
+    },
+    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_WAITING": {
+      "message": "Waiting"
+    },
+    "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY": {
+      "message": "Needs review"
+    },
+    "payment.PaymentStatus.PAYMENT_STATUS_AWAITING_PAYMENT": {
+      "message": "Awaiting payment"
+    },
+    "payment.PaymentStatus.PAYMENT_STATUS_CANCELED": {
+      "message": "Canceled"
+    },
+    "payment.PaymentStatus.PAYMENT_STATUS_CREATE_FAILED": {
+      "message": "Could not start"
+    },
+    "payment.PaymentStatus.PAYMENT_STATUS_CREATING": {
+      "message": "Setting up"
+    },
+    "payment.PaymentStatus.PAYMENT_STATUS_PROCESSING": {
+      "message": "Processing"
+    },
+    "payment.PaymentStatus.PAYMENT_STATUS_SUCCEEDED": {
+      "message": "Paid"
+    },
+    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_ANOMALY": {
+      "message": "Needs review"
+    },
+    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_DONE": {
+      "message": "Topped up"
+    },
+    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_NONE": {
+      "message": "No top-up"
+    },
+    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_RELEASED": {
+      "message": "Not topped up"
+    },
+    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_SENDING": {
+      "message": "Sending"
+    },
+    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_WAITING": {
+      "message": "Waiting"
+    },
+    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_ANOMALY": {
+      "message": "Needs review"
+    },
+    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_FAILED": {
+      "message": "Transfer failed"
+    },
+    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_PENDING": {
+      "message": "Pending"
+    },
+    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_SUCCEEDED": {
+      "message": "Transferred"
+    },
+    "payment.RequirementCollection.REQUIREMENT_COLLECTION_PLATFORM": {
+      "message": "Embedded on platform"
+    },
+    "payment.RequirementCollection.REQUIREMENT_COLLECTION_PROVIDER": {
+      "message": "Provider-hosted"
+    },
+    "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED": {
+      "message": "This round was already stopped, so nothing was sent again."
+    },
+    "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_TERMINAL": {
+      "message": "This round had already finished. Its completed result is still valid and was not voided by this stop."
+    },
+    "procurement.CancelDisposition.CANCEL_DISPOSITION_REQUESTED": {
+      "message": "Stop requested. Wrapping up this round."
+    },
+    "procurement.CancelDisposition.CANCEL_DISPOSITION_TOO_LATE": {
+      "message": "This round already finished and was sent, so it was too late to stop. Its completed result is still valid."
+    },
+    "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_ACCEPTABLE": {
+      "message": "Can be accepted"
+    },
+    "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_EXPIRED": {
+      "message": "Past its validity period"
+    },
+    "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_INELIGIBLE": {
+      "message": "Not eligible to be accepted"
+    },
+    "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_SUPERSEDED": {
+      "message": "Replaced by a newer version"
+    },
+    "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_WITHDRAWN": {
+      "message": "Withdrawn by the seller"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_BUDGET_RANGE": {
+      "message": "The budget per unit is out of range"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_CITY_UNRECOGNIZED": {
+      "message": "The city could not be recognized"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_DATE_FORMAT": {
+      "message": "The date format is not valid"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_DATE_MISSING_YEAR": {
+      "message": "The date is missing the year"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_DATE_PAST": {
+      "message": "The date has already passed"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_DATE_TOO_FAR": {
+      "message": "The date is too far ahead"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_EMPTY": {
+      "message": "The content is empty"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_QUANTITY_RANGE": {
+      "message": "The quantity is out of range"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_NO_ITEM": {
+      "message": "The item is missing or was rejected, so no item category can be set"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_NO_LABEL": {
+      "message": "The item category has no name"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_UNKNOWN_KIND": {
+      "message": "The way the item category was decided is unknown"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_TRUNCATED": {
+      "message": "Over the length limit, shortened"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_UNIT_NOT_ALLOWED": {
+      "message": "This unit is not supported"
+    },
+    "procurement.RunFailureReason.RUN_FAILURE_REASON_ANSWER_REJECTED": {
+      "message": "This answer could not be used. Please answer again."
+    },
+    "procurement.RunFailureReason.RUN_FAILURE_REASON_ITEM_CATEGORY_UNAVAILABLE": {
+      "message": "The item category has changed. Please choose the item again."
+    },
+    "procurement.RunFailureReason.RUN_FAILURE_REASON_MODEL_UNAVAILABLE": {
+      "message": "Hawkr Agent can't reply right now. Please send it again later."
+    },
+    "procurement.RunFailureReason.RUN_FAILURE_REASON_SEARCH_FAILED": {
+      "message": "The candidate search failed. Please search again."
+    },
+    "procurement.RunFailureReason.RUN_FAILURE_REASON_TURN_PIPELINE_ERROR": {
+      "message": "Something went wrong while processing this round. Please send it again."
+    },
+    "procurement.RunFailureReason.RUN_FAILURE_REASON_WORKER_LOST": {
+      "message": "This round was interrupted. Please send it again."
+    },
+    "review.Review.rating_label_1": {
+      "message": "Very dissatisfied"
+    },
+    "review.Review.rating_label_2": {
+      "message": "Dissatisfied"
+    },
+    "review.Review.rating_label_3": {
+      "message": "Okay"
+    },
+    "review.Review.rating_label_4": {
+      "message": "Satisfied"
+    },
+    "review.Review.rating_label_5": {
+      "message": "Very satisfied"
+    },
+    "review.ReviewAuthor.anonymous_name": {
+      "message": "Anonymous member"
+    },
+    "seller.InquiryKind.INQUIRY_KIND_EXPLANATION": {
+      "message": "Provide an explanation"
+    },
+    "seller.InquiryKind.INQUIRY_KIND_RECORDS": {
+      "message": "Provide records"
+    },
+    "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_EMAIL": {
+      "message": "Email"
+    },
+    "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_MESSAGING": {
+      "message": "Messaging app"
+    },
+    "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_OTHER": {
+      "message": "Other"
+    },
+    "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_PHONE": {
+      "message": "Phone"
+    },
+    "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_SELLER_CENTER": {
+      "message": "Seller Center"
+    },
+    "seller.InquiryState.INQUIRY_STATE_OPEN": {
+      "message": "Awaiting reply"
+    },
+    "seller.InquiryState.INQUIRY_STATE_REPLIED": {
+      "message": "Replied"
+    },
+    "seller.InquiryState.INQUIRY_STATE_WITHDRAWN": {
+      "message": "Withdrawn"
+    },
+    "seller.KYCApplication.decide_time": {
+      "message": "Approved at: {time}"
+    },
+    "seller.KYCApplication.submit_time": {
+      "message": "Submitted at: {time}"
+    },
+    "seller.KYCStatus.KYC_STATUS_APPROVED": {
+      "message": "Approved"
+    },
+    "seller.KYCStatus.KYC_STATUS_CANCELLED": {
+      "message": "Cancelled"
+    },
+    "seller.KYCStatus.KYC_STATUS_DRAFT": {
+      "message": "Draft"
+    },
+    "seller.KYCStatus.KYC_STATUS_REJECTED": {
+      "message": "Needs changes"
+    },
+    "seller.KYCStatus.KYC_STATUS_SUBMITTED": {
+      "message": "Under review"
+    },
+    "seller.Measure.meta_kind": {
+      "message": "Measure: {kind}"
+    },
+    "seller.Measure.removed_contents_cleared": {
+      "message": "The copy of this content was deleted after the retention period."
+    },
+    "seller.Measure.removed_contents_heading": {
+      "message": "Removed content"
+    },
     "seller.Measure.suspension_active_open": {
       "message": "Suspended (no end date; under periodic review by the platform)"
     },
@@ -41,6 +629,93 @@
     },
     "seller.Measure.suspension_ended": {
       "message": "Ended on {end}"
+    },
+    "seller.Measure.view_content_link": {
+      "message": "View post"
+    },
+    "seller.MeasureKind.MEASURE_KIND_CONTENT_TAKEDOWN": {
+      "message": "Content removal"
+    },
+    "seller.OnboardingAction.button.ONBOARDING_ACTION_CONTACT_SUPPORT": {
+      "message": "Contact support"
+    },
+    "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_PROFILE": {
+      "message": "Go to settings"
+    },
+    "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE": {
+      "message": "Set shipping fee"
+    },
+    "seller.OnboardingAction.button.ONBOARDING_ACTION_START_PAYMENT_ONBOARDING": {
+      "message": "Go to payout account setup"
+    },
+    "seller.OnboardingAction.button.ONBOARDING_ACTION_SUBMIT_CERTIFICATION": {
+      "message": "Go to seller verification"
+    },
+    "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": {
+      "message": "Set up your identity and bank details with the payment provider."
+    },
+    "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PLATFORM_REVIEW": {
+      "message": "Platform review of your business details and tax ID."
+    },
+    "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PROFILE": {
+      "message": "Store name, logo and location."
+    },
+    "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "Set a flat shipping fee and an optional free shipping threshold."
+    },
+    "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": {
+      "message": "Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled."
+    },
+    "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PLATFORM_REVIEW": {
+      "message": "Once the platform review is approved, your store can go public and you can set up a payout account."
+    },
+    "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PROFILE": {
+      "message": "To be found by buyers, your store needs a name, a logo and a location."
+    },
+    "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout."
+    },
+    "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT": {
+      "message": "Set up your payout account"
+    },
+    "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PLATFORM_REVIEW": {
+      "message": "Complete the platform review"
+    },
+    "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE": {
+      "message": "Complete your store profile"
+    },
+    "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE": {
+      "message": "Set up shipping fees"
+    },
+    "seller.PaymentAccount.payouts_inactive_note": {
+      "message": "Payouts to your bank account are not enabled yet. The payment provider may ask you for more information."
+    },
+    "seller.ReportOutcome.REPORT_OUTCOME_ABUSIVE": {
+      "message": "Resolved (not accepted)"
+    },
+    "seller.ReportOutcome.REPORT_OUTCOME_ACTION_TAKEN": {
+      "message": "Resolved (action taken)"
+    },
+    "seller.ReportOutcome.REPORT_OUTCOME_DUPLICATE": {
+      "message": "Resolved (duplicate report)"
+    },
+    "seller.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT": {
+      "message": "Resolved (insufficient information)"
+    },
+    "seller.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION": {
+      "message": "Resolved (no violation)"
+    },
+    "seller.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE": {
+      "message": "Platform review and payout account both completed"
+    },
+    "seller.StoreReport.outcome_unset": {
+      "message": "Under review"
+    },
+    "social.CommentState.placeholder.COMMENT_STATE_DELETED": {
+      "message": "This comment was deleted"
+    },
+    "social.CommentState.placeholder.COMMENT_STATE_HIDDEN": {
+      "message": "This comment was hidden"
     }
   }
 }

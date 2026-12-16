@@ -1,0 +1,207 @@
+package sellerside
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+)
+
+const RequiredCapability = seller.CapMarketing
+
+const (
+	DefaultPageSize = 20
+	MaxPageSize     = 50
+)
+
+type Stores interface {
+	LockNotRetired(ctx context.Context, storeID int64) error
+	Store(ctx context.Context, storeID int64) (seller.Store, error)
+}
+
+type Service struct {
+	DB     *db.DB
+	Now    func() time.Time
+	Stores Stores
+}
+
+func (s Service) check() error {
+	if s.Stores == nil {
+		return errors.New("sellerside：Service.Stores 必填")
+	}
+	return nil
+}
+
+func (s Service) authorize(ctx context.Context, storeID int64) error {
+	st, err := s.Stores.Store(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	return seller.Authorize(st, RequiredCapability)
+}
+
+func (s Service) guardWrite(ctx context.Context, storeID int64) error {
+	if err := s.Stores.LockNotRetired(ctx, storeID); err != nil {
+		return err
+	}
+	return s.authorize(ctx, storeID)
+}
+
+func notFound() error { return apperr.NotFound("找不到這筆詢價") }
+
+type closureFacts struct {
+	Declined         bool
+	RequesterDeleted bool
+	DeadlinePassed   bool
+	ActiveAcceptance bool
+}
+
+func (f closureFacts) cause() string {
+	switch {
+	case f.Declined:
+		return model.WriteClosedDeclined
+	case f.RequesterDeleted:
+		return model.WriteClosedRequesterDeleted
+	case f.DeadlinePassed:
+		return model.WriteClosedDeadlinePassed
+	case f.ActiveAcceptance:
+		return model.WriteClosedActiveAcceptance
+	}
+	return ""
+}
+
+func closedError(cause string) error {
+	switch cause {
+	case model.WriteClosedDeclined:
+		return apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller)
+	case model.WriteClosedRequesterDeleted:
+		return apperr.FailedPrecondition("the buyer who sent this quote request was deleted").WithReason(apperr.ReasonRfqRequesterDeleted)
+	case model.WriteClosedDeadlinePassed:
+		return apperr.FailedPrecondition("the response deadline of this quote request has passed").WithReason(apperr.ReasonRfqResponseDeadlinePassed)
+	case model.WriteClosedActiveAcceptance:
+		return apperr.FailedPrecondition("a quote has already been accepted for this request").WithReason(apperr.ReasonRfqCheckoutAlreadyActive)
+	}
+	return nil
+}
+
+type view struct {
+	pub     store.ProcurementRfqPublication
+	payload model.SellerFacing
+	hash    string
+}
+
+func newView(pub store.ProcurementRfqPublication, a store.ProcurementRfqPublicationApproval, rev store.ProcurementRequestRevision) (view, error) {
+	payload, hash, err := rfq.SellerFacingOf(a, rev)
+	if err != nil {
+		return view{}, err
+	}
+	return view{pub: pub, payload: payload, hash: hash}, nil
+}
+
+func (v view) summary() model.SellerPublicationSummary {
+	return model.SellerPublicationSummary{
+		PublicationID: v.pub.ID, Version: v.pub.Version, SellerFacingHash: v.hash, PublishedAt: v.pub.PublishedAt,
+	}
+}
+
+func loadView(ctx context.Context, q *store.Queries, storeID int64, publicationID uuid.UUID) (view, error) {
+	row, err := q.GetSellerPublicationView(ctx, store.GetSellerPublicationViewParams{PublicationID: publicationID, StoreID: storeID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return view{}, notFound()
+	}
+	if err != nil {
+		return view{}, fmt.Errorf("sellerside：讀取詢價 %s：%w", publicationID, err)
+	}
+	return newView(row.ProcurementRfqPublication, row.ProcurementRfqPublicationApproval, row.ProcurementRequestRevision)
+}
+
+func versionOf(resp store.ProcurementSellerResponse, v store.ProcurementSellerResponseVersion, payload model.SellerFacing, now time.Time) (model.SellerResponseVersion, error) {
+	qt, err := quote.QuoteOf(v)
+	if err != nil {
+		return model.SellerResponseVersion{}, err
+	}
+	hash, err := quote.PayloadHash(qt)
+	if err != nil {
+		return model.SellerResponseVersion{}, err
+	}
+	out := model.SellerResponseVersion{
+		ResponseID: resp.ID, Version: v.Version, PublicationID: resp.PublicationID,
+		Status:      quote.VersionStatus(v.Version, resp.LatestVersion, resp.WithdrawnVersion, v.ValidUntil, now),
+		PayloadHash: hash, SubmittedAt: v.SubmittedAt, Quote: qt,
+		OutsideRange: quote.OutsideRange(payload.LowerBoundAmount, payload.UpperBoundAmount, payload.BasisQuantity, payload.BasisUnit, v),
+	}
+	if v.Version < resp.LatestVersion {
+		out.SupersededByVersion = v.Version + 1
+	}
+	return out, nil
+}
+
+func draftOf(d store.ProcurementSellerResponseDraft) (*model.SellerDraft, error) {
+	var q model.QuoteInput
+	if err := json.Unmarshal(d.Payload, &q); err != nil {
+		return nil, fmt.Errorf("sellerside：草稿 %s 的內容讀不開：%w", d.SellerResponseID, err)
+	}
+	return &model.SellerDraft{Version: d.Version, UpdatedAt: d.UpdatedAt, Quote: q}, nil
+}
+
+func closureOf(r store.ProcurementSellerResponse) model.ResponseClosure {
+	c := model.ResponseClosure{ResponseID: r.ID, PublicationID: r.PublicationID, LatestVersion: r.LatestVersion, WriteClosedAt: r.WriteClosedAt}
+	if r.WithdrawnVersion != nil {
+		c.WithdrawnVersion = *r.WithdrawnVersion
+	}
+	if r.WriteClosedReason != nil {
+		c.WriteClosedReason = *r.WriteClosedReason
+	}
+	return c
+}
+
+func (s Service) ensureAndLock(ctx context.Context, q *store.Queries, storeID int64, publicationID uuid.UUID) (store.ProcurementSellerResponse, error) {
+	if err := q.EnsureSellerResponse(ctx, store.EnsureSellerResponseParams{ID: uuid.NewV7(), PublicationID: publicationID, StoreID: storeID, Now: s.Now()}); err != nil {
+		return store.ProcurementSellerResponse{}, fmt.Errorf("sellerside：建立回價身分列：%w", err)
+	}
+	return s.lock(ctx, q, storeID, publicationID)
+}
+
+func (s Service) lock(ctx context.Context, q *store.Queries, storeID int64, publicationID uuid.UUID) (store.ProcurementSellerResponse, error) {
+	r, err := q.LockSellerResponseForStore(ctx, store.LockSellerResponseForStoreParams{PublicationID: publicationID, StoreID: storeID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.ProcurementSellerResponse{}, notFound()
+	}
+	if err != nil {
+		return store.ProcurementSellerResponse{}, fmt.Errorf("sellerside：鎖回價身分列：%w", err)
+	}
+	return r, nil
+}
+
+func deadlinePassed(payload model.SellerFacing, now time.Time) bool {
+	return payload.ResponseDate != nil && rfq.DeadlinePassed(*payload.ResponseDate, now)
+}
+
+func checkWritable(ctx context.Context, q *store.Queries, resp store.ProcurementSellerResponse, v view, now time.Time) error {
+	buyerID, err := q.LockPublicationBuyer(ctx, v.pub.ID)
+	if err != nil {
+		return fmt.Errorf("sellerside：鎖發布列 %s：%w", v.pub.ID, err)
+	}
+	active, err := q.HasActiveAcceptance(ctx, resp.RequestID)
+	if err != nil {
+		return fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", resp.RequestID, err)
+	}
+	return closedError(closureFacts{
+		Declined:         resp.WriteClosedAt != nil,
+		RequesterDeleted: buyerID == nil,
+		DeadlinePassed:   deadlinePassed(v.payload, now),
+		ActiveAcceptance: active,
+	}.cause())
+}

@@ -4,6 +4,7 @@
 - **啟動開發伺服器**: `pnpm dev`
 - **正式環境編譯**: `pnpm build`
 - **Lint 與類型檢查**: `pnpm lint`（tsc、biome 與各檢查腳本）
+- **分層**: `pnpm architecture:check`（`scripts/check-architecture.ts`，website CI 跑）：`lib/` 不 runtime import `features/`、`components/`、`app/`；非測試檔不 import `@/app/`；`app/` 的 `.tsx` 不用相對路徑引用同目錄實作，實作放 `features/`。
 - **測試**: `pnpm test`（Vitest）、`pnpm test:unit`（`tests/*.test.ts`，node:test）；E2E `pnpm test:e2e`。單元測試不得連真的主機（`tests/setup/hermetic.mjs` 擋非 loopback；沒有 handler 的 msw 請求會失敗）；子程序用 `hermeticEnv()`。`pnpm run test:build-output`（`tests/build-output/`：靜態外殼、404、預渲染模式，CI 會跑）檢查 `pnpm build` 的產物；改根 layout 在 `<Suspense>` 外的元件後必跑 `pnpm build`，本機兩個 API base 設成 loopback。
 - **共用文案目錄**: 在共用套件 `@hawkr/ui-text`（`packages/hawkr-ui-text-ts`），import 自 `@hawkr/ui-text/keys` 與 `@hawkr/ui-text/format`。元件用 `useUiText()`、RSC 與測試用 `uiTextFor(locale)`（`lib/i18n/ui-text.ts`；`getTranslations()`／`getLocale()` 會讓 ISR 的頁變動態）；回傳字串的純函式第一個參數收 `ut: UiText`。名詞對 UNSPECIFIED 與不認得的值回 undefined：要文字用 `optionalText(ut, m)`，要「未知」用 `commonUnknown()`；錯誤文字用 `@hawkr/api/connect/errors` 的 `errorText`。enum 文字規則見根目錄 `AGENTS.md`，`pnpm lint` 的 `check-enum-text` 擋。
 - **佔位圖**: `pnpm gen:placeholders` 依 `scripts/gen-placeholders.ts` 與 `design-system/cross-platform-tokens.json` 的 `brand.*` 產生 `public/placeholders/*.svg`；`tests/placeholders.test.ts` 比對
@@ -13,9 +14,9 @@
 ```
 app/                        # Next.js App Router；買家與賣家頁面在 app/[locale]/（語系是 URL 第一段，見「多語系路由」），
                             #   route groups：(public) 公開頁、(commerce) 購物、(account) 買家帳號、(auth) 認證、
-                            #   (seller) 賣家中心、(content) 內容頁，另有 vendor、hawkr-agent-rfq-*；
+                            #   (seller) 賣家中心、(content) 內容頁，另有 hawkr-agent-rfq-*；
                             #   不本地化的在 app/ 根：api/、(delegated)（代行工作區，只有 zh-TW，自己的根 layout）、
-                            #   (canary)、(commerce)/store-map/return、robots/sitemap/icon 等 metadata 檔、global-error、global-not-found
+                            #   (canary)、robots/sitemap/icon 等 metadata 檔、global-error、global-not-found
 components/                 # 共用 React 元件（shared/RootDocument.tsx 是整份 HTML 文件，根 layout 都用它）
 features/                   # 頁面功能模組
 lib/                        # 工具函式與資料層（SEO 結構化資料在 lib/seo/）
@@ -41,7 +42,7 @@ docs/                       # 技術文件
 - **SEO**: 結構化資料用 `lib/seo/jsonld.ts`，metadata 在 page/layout 定義。URL 一律經 `lib/seo/urls.ts` 的 builder 並帶 locale（不手拼）；`generateMetadata` 用 `pageMetadata({ title, description, path })`（`lib/seo/metadata.ts`，讀 `params.locale`，頁面仍是靜態）。
 
 ## 多語系路由
-細節見 `docs/i18n-routing.md`；決策在 ADR `backend/docs/adr/2026-10-17-multi-locale-architecture.md` D1；admin 與 staff 介面不在內。
+細節見 `docs/i18n-routing.md`；決策在 ADR `docs/adr/2026-12-06-multi-locale-architecture-consolidated.md` D1；admin 與 staff 介面不在內。
 - **網址**：zh-TW 在 `/…`、en 在 `/en/…`；URL 是唯一的語系來源，不看 `Accept-Language` 或 cookie。語系清單與各介面的已發佈清單在 `lib/intl/locales.ts`；把 `en` 加進已發佈清單前 `LAUNCH_BLOCKERS` 要清空（`tests/locale-launch-gate.test.ts`）。
 - **寫新頁面**：放在 `app/[locale]/`；RSC 從 `params.locale`（`localeFromParam`）讀語系、文字用 `uiTextFor(locale)`，不用 `getLocale()`。
 - **不本地化的路徑**：不在 `app/[locale]` 又沒副檔名的 route 要加進 `lib/intl/paths.ts` 的 `NON_LOCALIZED_PREFIXES`／`NON_LOCALIZED_EXACT`，否則被改寫成 `/zh-TW/…` 而 404；`public/` 新增頂層目錄要同步 middleware 的 matcher（`tests/middleware-matcher.test.ts`）；`next.config.ts` 路徑規則照 `withLocalizedRedirects`、`privateRouteSource` 寫。
@@ -62,10 +63,10 @@ docs/                       # 技術文件
 ## UI 元件工作流程
 
 - UI 工作前先讀 `DESIGN.md`、`components/README.md` 與相關元件，重用既有品牌與語意 token。
-- 起 `pnpm storybook`，用 `hawkr-storybook` MCP（`http://127.0.0.1:6006/mcp`：`docs-list`、`docs-show`、`get-storybook-story-instructions`）；工具不能熱載入時用 `pnpm storybook:mcp <tool> '<json>'`。不自創元件 props，import 用實際的 `@/components/...`。
-- 共用 UI 改動同一次變更內更新 stories 與 API 文件；用 MCP `test-run` 看渲染，跑 `pnpm storybook:typecheck`（`storybook:test` 交給 CI）。
-- 跨平台改動看 `design-system/cross-platform.md`，跑 `pnpm design:check --apps-root ..`；App 的 API 文件頁在 build 時讀各 App 的 `docs/component-library.md`；Flutter iframe 的 props 不是 Dart widget API，以 App 的 API 文件與原始碼為準，widget 測試在各 App 目錄跑。
-- 預覽要 deterministic，不連真實交易。
+- 不自創元件 props，import 用實際的 `@/components/...`。
+- 共用 UI 改動同一次變更內更新該元件旁的 `*.browser.test.tsx`（Vitest browser mode）與 API 文件；`pnpm test:browser` 不在本機跑，交給 CI 的 `website e2e` 的 `元件 browser 測試` job，回報列為待 CI。a11y 由 Playwright e2e 的 axe 掃描（`tests/e2e/helpers/axe.ts`）守。
+- design token 改動看 `design-system/cross-platform.md`，跑 `pnpm design:check`。
+- 測試資料要 deterministic，不連真實交易。
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -17,28 +17,22 @@ import (
 
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/agent"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
 type callerKey struct{}
 
-func noVendorSession(*http.Request, int64) (agent.SessionInfo, bool, error) {
-	return agent.SessionInfo{}, false, nil
-}
-
 func callerOf(ctx context.Context) (Caller, bool) {
 	c, ok := ctx.Value(callerKey{}).(Caller)
 	return c, ok
 }
 
-// start 起一個假的 gateway 與代理；代理前面加一層把 caller 放進 ctx（入口的認證中介層做的事）。
 func start(t *testing.T, gateway http.Handler, caller *Caller) *httptest.Server {
 	t.Helper()
 	gw := httptest.NewServer(gateway)
 	t.Cleanup(gw.Close)
-	p, err := New(gw.URL, callerOf, noVendorSession, emptyBusiness{}, emptyBusiness{}, sdktrace.NewTracerProvider(), slog.New(slog.DiscardHandler))
+	p, err := New(gw.URL, callerOf, emptyBusiness{}, emptyBusiness{}, sdktrace.NewTracerProvider(), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,8 +71,6 @@ func get(t *testing.T, url string, header map[string]string) string {
 	return string(b)
 }
 
-// X-Login-Role 由代理從 client 的 X-Active-Role 提示加上帳號實際的角色推導（舊 REST 的工作區提示，Connect 不讀）；
-// client 送來的 X-Login-Role、X-Active-Role 都不會原樣轉出。
 func TestIdentityHeadersComeOnlyFromTheEntry(t *testing.T) {
 	seller := identity.Principal{Kind: identity.PrincipalAccount, ID: 7, Roles: []identity.Role{identity.RoleSeller}}
 	cases := []struct {
@@ -89,7 +81,6 @@ func TestIdentityHeadersComeOnlyFromTheEntry(t *testing.T) {
 	}{
 		{"訪客：client 偽造的身分全部刪掉（#1859）", nil, "SELLER",
 			[]string{"X-Account-Id=\n", "X-Account-Type=\n", "X-Login-Role=\n", "X-Active-Role=\n"}},
-		// 買家位元由 legacy adapter 合成（W5）：identity 只有 SELLER，舊契約的 account_type 仍是買家 1 加賣家 2。
 		{"賣家（也是買家）、提示賣家 → 2", &Caller{Principal: seller}, "SELLER",
 			[]string{"X-Account-Id=7\n", "X-Account-Type=3\n", "X-Login-Role=2\n", "X-Active-Role=\n"}},
 		{"賣家（也是買家）、沒有提示 → 1", &Caller{Principal: seller}, "",
@@ -122,7 +113,6 @@ func TestIdentityHeadersComeOnlyFromTheEntry(t *testing.T) {
 	}
 }
 
-// SSE 每一筆都要馬上送到 client，不能等緩衝滿或回應結束。
 func TestServerSentEventsAreFlushedPerEvent(t *testing.T) {
 	release := make(chan struct{})
 	front := start(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -161,7 +151,6 @@ func TestServerSentEventsAreFlushedPerEvent(t *testing.T) {
 	}
 }
 
-// WebSocket 的 upgrade 經過代理，兩邊可以雙向傳資料。
 func TestWebSocketUpgradePassesThrough(t *testing.T) {
 	front := start(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Upgrade") != "websocket" {
@@ -207,7 +196,6 @@ func TestWebSocketUpgradePassesThrough(t *testing.T) {
 	}
 }
 
-// 上傳的 multipart 原樣串流過去；大小由 gateway 自己的分級限制，代理不擋（這裡 3 MiB，超過單體 Connect 的 2 MiB）。
 func TestMultipartBodiesStreamThrough(t *testing.T) {
 	front := start(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f, _, err := r.FormFile("file")
@@ -220,10 +208,10 @@ func TestMultipartBodiesStreamThrough(t *testing.T) {
 	}), nil)
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	fw, _ := mw.CreateFormFile("file", "products.csv")
+	fw, _ := mw.CreateFormFile("file", "photo.png")
 	_, _ = fw.Write(bytes.Repeat([]byte("a"), 3<<20))
 	_ = mw.Close()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, front.URL+"/api/v1/app/product_import_jobs", &body)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, front.URL+"/api/v1/app/image_transformations", &body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +228,7 @@ func TestMultipartBodiesStreamThrough(t *testing.T) {
 }
 
 func TestGatewayDownIsA503(t *testing.T) {
-	p, err := New("http://127.0.0.1:1", callerOf, noVendorSession, emptyBusiness{}, emptyBusiness{}, nil, slog.New(slog.DiscardHandler))
+	p, err := New("http://127.0.0.1:1", callerOf, emptyBusiness{}, emptyBusiness{}, nil, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +240,7 @@ func TestGatewayDownIsA503(t *testing.T) {
 }
 
 func TestNewRejectsABadURL(t *testing.T) {
-	if _, err := New("localhost:9900", callerOf, noVendorSession, emptyBusiness{}, emptyBusiness{}, nil, slog.New(slog.DiscardHandler)); err == nil {
+	if _, err := New("localhost:9900", callerOf, emptyBusiness{}, emptyBusiness{}, nil, slog.New(slog.DiscardHandler)); err == nil {
 		t.Fatal("沒有 scheme 的網址應該失敗")
 	}
 }

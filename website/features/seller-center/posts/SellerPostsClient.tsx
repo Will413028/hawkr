@@ -2,6 +2,7 @@
 
 import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import AppImage from "@/components/shared/AppImage";
@@ -24,8 +25,10 @@ import {
 	POST_PUBLISH_STATUS_LABEL,
 	PostPublishStatus,
 } from "@/lib/codemeta/enums";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { useSellerSelf } from "@/lib/hooks/useSellerSelf";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { postCardPresetForMedia } from "@/lib/media/cdn";
 import { capabilityStatus, storeIdOf } from "@/lib/seller/store";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
@@ -52,17 +55,10 @@ function formatCount(value?: number | null): string {
 	return n.toLocaleString();
 }
 
-/** MyPostDetail → PostListItem so a deep-linked post the list page didn't return
- *  (older than the global 50, or a TSID JSON.parse rounded) can still open the
- *  modal. The id comes back through the owner's `/app/sellers/posts/{id}` path,
- *  so it's exact. */
 function detailToListItem(d: MyPostDetail): PostListItem {
 	return {
 		id: d.id,
 		sellerId: d.sellerId,
-		// The detail endpoint carries no storeCode. Harmless here — this is the
-		// seller's own post list in seller-center and it renders no storefront
-		// link at all.
 		storeCode: "",
 		sellerName: d.sellerName,
 		logoKey: d.logoKey,
@@ -78,7 +74,10 @@ function detailToListItem(d: MyPostDetail): PostListItem {
 		createdAt: d.createdAt,
 		hiddenAt: d.hiddenAt,
 		hiddenReason: d.hiddenReason,
+		takedownMeasureId: d.takedownMeasureId,
 		publishStatus: d.publishStatus,
+		etag: d.etag,
+		viewer: d.viewer,
 	};
 }
 
@@ -147,12 +146,6 @@ function MobilePostThumbnail({
 	);
 }
 
-/**
- * The desktop list intentionally suppresses the routine published state, but a
- * 58px phone summary needs an explicit status to stay scannable. The label still
- * comes from CodeMeta; a missing upstream value remains blank rather than being
- * guessed as published.
- */
 function MobilePostStatus({ post }: { post: PostListItem }) {
 	if (isPostHidden(post)) return <PostHiddenBadge />;
 	if (!post.publishStatus) return null;
@@ -168,19 +161,18 @@ function MobilePostStatus({ post }: { post: PostListItem }) {
 	);
 }
 
-/** Seller posts list backed by the authenticated `/app/sellers/me/posts`. */
 export default function SellerPostsClient() {
 	const queryClient = useQueryClient();
 	const scope = useSellerDataScope();
+	const errorDefaults = useDefaultErrorText();
 	const delegated = scope.mode === "delegated";
 	const { data: seller, loading: sellerLoading } = useSellerSelf();
-	// 停權判斷走 `useSellerIdentity`（與 SellerCenterShell 同一個述詞、同一份
-	// seller-self 快取），不在這裡自己比對 lifecycleStatus —— 兩處各寫一份的話，
-	// 46 §3.6 那條 `suspended_governance` 只會被補進其中一處。
 	const { isSuspended } = useSellerIdentity();
-	// 代行下 `useSellerSelf()` 是店面那一支（scope 已換），但工作區的側欄不掛它 ——
-	// 這裡的店家鍵一律優先取工作階段下發的 `ownerStoreId`，才不會因為 storefront.read
-	// 沒核發就整頁不載入。
+	const t = useTranslations("seller.posts");
+	const marketing = capabilityStatus(seller, SellerCapability.MARKETING);
+	const writeLocked =
+		!delegated &&
+		(isSuspended || (marketing !== undefined && !marketing.active));
 	const sellerId = scope.ownerStoreId ?? storeIdOf(seller);
 	const composeHref = delegated
 		? `/adm/${encodeURIComponent(scope.ownerStoreId ?? "")}/posts/new`
@@ -194,9 +186,6 @@ export default function SellerPostsClient() {
 	const showDesktopMedia = imageViewport === "desktop";
 	const showMobileMedia = imageViewport === "mobile";
 
-	// `/app/sellers/me/posts` returns the authenticated seller's own posts
-	// (including platform-hidden ones) — no client-side seller filtering
-	// needed; the cache entry is still keyed by sellerId.
 	const postsKey = scope.keys.posts(sellerId ?? "none", { pageSize: 50 });
 	const query = useQuery({
 		queryKey: postsKey,
@@ -205,20 +194,12 @@ export default function SellerPostsClient() {
 		enabled: scope.canRead("posts", Boolean(sellerId)),
 	});
 	const items = query.data ?? [];
-	// 代行下 `useSellerSelf()` 可能根本沒掛（storefront.read 未核發），它的 loading
-	// 不能綁住貼文列表。
 	const loading = (delegated ? false : sellerLoading) || query.isLoading;
 	const error =
 		deleteError ??
 		publishError ??
 		(query.error instanceof Error ? query.error.message : null);
 
-	// Deep-link: a 賣家被留言/被回覆 notification lands on `?post=<id>` (and
-	// `&comment=<id>`, which the modal's <PostComments> reads on its own). Open
-	// the post's modal one time so the seller jumps straight to the thread.
-	// Prefer the in-list copy; if it isn't on the loaded page (older than the
-	// global 50, or a rounded TSID), fetch its detail by the exact id. Runs once
-	// per mount — manual close stays closed.
 	const [deepLinkPost, setDeepLinkPost] = React.useState<PostListItem | null>(
 		null,
 	);
@@ -249,7 +230,6 @@ export default function SellerPostsClient() {
 		};
 	}, [query.isLoading, query.data, scope.repos.posts]);
 
-	// Optimistically drop the row from the cache; roll back if the delete fails.
 	const deleteMutation = useMutation({
 		mutationFn: (id: number | string) => scope.repos.posts.deleteSellerPost(id),
 		onMutate: async (id: number | string) => {
@@ -272,34 +252,31 @@ export default function SellerPostsClient() {
 		deleteMutation.mutate(id);
 	};
 
-	/**
-	 * 發布／下架。**不做樂觀更新**：`publish_status` 是後端算出來的（下架不清
-	 * `published_at`、排程會被一併結束），先在快取裡改一個猜的值，回滾時就得把
-	 * 那些一起猜回去。改成成功後 invalidate 讓列表重抓權威值 —— 一次往返換掉一個
-	 * 會說謊的樂觀值。刪除那一支可以樂觀是因為它的目標狀態只有「這一列消失」。
-	 */
 	const publishMutation = useMutation({
 		mutationFn: ({
 			id,
 			target,
+			etag,
 		}: {
 			id: number | string;
 			target: PostPublishTarget;
-		}) => scope.repos.posts.setSellerPostPublishStatus(id, target),
+			etag?: string;
+		}) =>
+			scope.repos.posts.setSellerPostPublishStatus(id, target, undefined, etag),
 		onMutate: () => setPublishError(null),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: postsKey }),
-		onError: (e) =>
-			setPublishError(e instanceof Error ? e.message : "操作失敗，請稍後再試"),
+		onError: (e) => setPublishError(actionErrorText(e, errorDefaults)),
 	});
 
 	const handleTogglePublish = (
 		id: number | string,
 		target: PostPublishTarget,
 		scheduledPublishAt?: string,
+		etag?: string,
 	) => {
 		if (!window.confirm(postPublishConfirmText(target, !!scheduledPublishAt)))
 			return;
-		publishMutation.mutate({ id, target });
+		publishMutation.mutate({ id, target, etag });
 	};
 	const activePost =
 		activePostId === null
@@ -312,21 +289,23 @@ export default function SellerPostsClient() {
 		<SellerPageShell
 			className="seller-posts"
 			title="動態管理"
-			// 代行的列表刻意含草稿與排程中的貼文（那正是要處理的那一批），所以這裡
-			// 不能沿用賣家端「已發布 N 則」——賣家自建的貼文一律直接發布，那句在
-			// 賣家路徑上為真，在代行路徑上會把草稿一起宣告成已發布。
 			subtitle={
 				delegated
 					? `共 ${items.length} 則動態`
 					: `已發布 ${items.length} 則動態`
 			}
 			actions={
-				<Button href={composeHref}>
+				<Button href={composeHref} disabled={writeLocked}>
 					<PlusIcon />
 					<span>發布動態</span>
 				</Button>
 			}
 		>
+			{writeLocked && (
+				<p className="seller-posts__notice" role="status">
+					{t("suspendedNotice")}
+				</p>
+			)}
 			{error && (
 				<p className="seller-posts__error" role="alert">
 					{error}
@@ -339,18 +318,14 @@ export default function SellerPostsClient() {
 				) : items.length === 0 ? (
 					<div className="seller-posts__empty">
 						<SellerEmptyState variant="posts" seamless />
-						<Button href={composeHref}>發布第一篇</Button>
+						<Button href={composeHref} disabled={writeLocked}>
+							發布第一篇
+						</Button>
 					</div>
 				) : (
 					<ul className="seller-posts__list">
 						{items.map((p) => (
 							<li key={p.id} className="seller-posts__row">
-								{/* Cover + main share one click target via a button with
-								    `display: contents`, so the row's CSS grid
-								    (132px / 1fr / auto) stays intact and the 刪除 button
-								    in the third column is unaffected by the click. Opens
-								    the in-page modal (same engagement surface buyers see,
-								    plus the comments composer the seller can reply with). */}
 								<button
 									type="button"
 									className="contents cursor-pointer border-0 bg-transparent p-0 text-left font-inherit text-inherit"
@@ -387,9 +362,7 @@ export default function SellerPostsClient() {
 												) : null}
 											</div>
 										)}
-										{/* 平台下架與發布狀態互斥呈現：一則貼文若被平台下架，那是更重要的
-										    資訊。發布狀態缺值時什麼都不畫 —— 賣家自己那條路徑的上游不帶
-										    publishStatus，推定成「已發布」會是一個沒有根據的宣稱。 */}
+
 										{!isPostHidden(p) && (
 											<PostPublishStatusBadge
 												publishStatus={p.publishStatus}
@@ -400,8 +373,7 @@ export default function SellerPostsClient() {
 										<p className="seller-posts__excerpt whitespace-pre-wrap">
 											{p.content?.slice(0, 120) || "(無文字)"}
 										</p>
-										{/* 代行的貼文 DTO 沒有互動計數：畫 0 是一個宣稱（「這則貼文有 0 個讚」），
-										    而拿不到權威數字時正解是不畫那個數字，不是編一個。 */}
+
 										{!delegated && (
 											<div className="seller-posts__stats">
 												<PostStat
@@ -428,31 +400,32 @@ export default function SellerPostsClient() {
 										)}
 									</div>
 								</button>
-								{/* 代行不渲染這兩顆：貼文編輯頁尚未接線，而「刪除貼文」在代行的端點
-								    總表裡根本沒有對應路徑（能做的是下架，走 /unpublish）。 */}
+
 								{!delegated && (
 									<div className="seller-posts__actions">
-										{/* 發布／下架擺在動作欄的第一顆：它改的是「這則貼文買家看不看得到」，
-										    比編輯內容更接近賣家在這一頁要做的判斷。方向由狀態決定，停權時
-										    發布方向整顆不渲染（下架留著＝收縮型自清）—— 判準全在
-										    PostPublishControl，這裡不再自行分支。 */}
 										<PostPublishControl
 											publishStatus={p.publishStatus}
 											hidden={isPostHidden(p)}
-											suspended={isSuspended}
+											suspended={writeLocked}
 											hasImage={Boolean(p.imageKeys[0])}
 											busy={
 												publishMutation.isPending &&
 												publishMutation.variables?.id === p.id
 											}
 											onToggle={(target) =>
-												handleTogglePublish(p.id, target, p.scheduledPublishAt)
+												handleTogglePublish(
+													p.id,
+													target,
+													p.scheduledPublishAt,
+													p.etag,
+												)
 											}
 										/>
 										<Button
 											variant="bordered"
 											size="sm"
 											href={`/seller-center/posts/${p.id}/edit`}
+											disabled={writeLocked}
 										>
 											編輯
 										</Button>
@@ -478,7 +451,9 @@ export default function SellerPostsClient() {
 				<div className="seller-mobile-disclosure-list">
 					<div className="seller-card seller-posts__empty">
 						<SellerEmptyState variant="posts" seamless />
-						<Button href={composeHref}>發布第一篇</Button>
+						<Button href={composeHref} disabled={writeLocked}>
+							發布第一篇
+						</Button>
 					</div>
 				</div>
 			) : (
@@ -577,7 +552,7 @@ export default function SellerPostsClient() {
 										<PostPublishControl
 											publishStatus={post.publishStatus}
 											hidden={isPostHidden(post)}
-											suspended={isSuspended}
+											suspended={writeLocked}
 											hasImage={Boolean(post.imageKeys[0])}
 											busy={
 												publishMutation.isPending &&
@@ -588,6 +563,7 @@ export default function SellerPostsClient() {
 													post.id,
 													target,
 													post.scheduledPublishAt,
+													post.etag,
 												)
 											}
 										/>
@@ -595,6 +571,7 @@ export default function SellerPostsClient() {
 											variant="bordered"
 											size="sm"
 											href={`/seller-center/posts/${post.id}/edit`}
+											disabled={writeLocked}
 										>
 											編輯
 										</Button>
@@ -616,6 +593,7 @@ export default function SellerPostsClient() {
 			<SellerPostDetailModal
 				open={activePost !== null}
 				post={activePost}
+				delegated={delegated}
 				storePublic={
 					capabilityStatus(seller, SellerCapability.PUBLIC_LISTING)?.active
 				}

@@ -1,6 +1,6 @@
 # seller/internal/prospect
 
-商家名單。
+商家名單。規格：`backend/docs/modules/seller/operations.md`。
 
 ## 不變量
 

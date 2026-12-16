@@ -10,15 +10,11 @@ import { cn } from "@/lib/utils/cn";
 let activeOverlayCount = 0;
 const inertRoots = new Map<HTMLElement, boolean>();
 
-/** Fallback exit durations (ms) if the CSS custom properties cannot be read
- *  (SSR-adjacent first paint, or a browser that returns "" for the var). */
 const EXIT_FALLBACK_REDUCED_MS = 180;
 const EXIT_FALLBACK_MS = 400;
-/** The fallback timer must outlast the CSS transition it is backstopping, or it
- *  would clip the exit it exists to guarantee. */
+
 const EXIT_TIMEOUT_BUFFER_MS = 80;
 
-/** Reads a CSS time token ("200ms" / "0.32s") off the document root. */
 function readDurationMs(token: string, fallback: number): number {
 	if (typeof window === "undefined") return fallback;
 	const raw = window
@@ -54,11 +50,6 @@ const sheetMotion: Record<SheetSide, OverlayMotion> = {
 	left: "sheet-left",
 };
 
-/**
- * Everything a Dialog and a Sheet share — which is all of it bar the
- * placement/size vocabulary. `aria-label` comes from `React.HTMLAttributes`
- * and is honoured as the panel's accessible name when there is no `title`.
- */
 interface OverlayBaseProps
 	extends Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "title"> {
 	open: boolean;
@@ -72,11 +63,7 @@ interface OverlayBaseProps
 	isDismissable?: boolean;
 	overlayClassName?: string;
 	bodyClassName?: string;
-	/**
-	 * 開啟時是否把焦點移進面板（預設 true）。純狀態 / 等待型 overlay（例如
-	 * AuthGateWaitModal）設 false：它不搶焦點，後續接手的 overlay 才能把焦點
-	 * 還給使用者真正操作的元素，而不是還給一個即將卸載的面板。
-	 */
+
 	autoFocus?: boolean;
 }
 
@@ -89,7 +76,6 @@ interface SheetProps extends OverlayBaseProps {
 	side?: SheetSide;
 }
 
-/** @import import { Dialog } from '@/components/ui/Dialog'; */
 export function Dialog({
 	open,
 	onClose,
@@ -146,7 +132,6 @@ export function Dialog({
 	);
 }
 
-/** @import import { Sheet } from '@/components/ui/Dialog'; */
 export function Sheet({
 	open,
 	onClose,
@@ -212,8 +197,7 @@ interface OverlayRootProps extends React.HTMLAttributes<HTMLDivElement> {
 	panelClassName?: string;
 	overlayClassName?: string;
 	ariaLabelledBy?: string;
-	/** Used only when there is no `ariaLabelledBy`; an `aria-modal` dialog must
-	 *  never be nameless. */
+
 	ariaLabel?: string;
 	ariaDescribedBy?: string;
 	closeButton?: React.ReactNode;
@@ -243,8 +227,6 @@ function OverlayRoot({
 	);
 	const overlayRef = React.useRef<HTMLDivElement | null>(null);
 	const panelRef = React.useRef<HTMLDivElement | null>(null);
-	// 生命週期 effect 的依賴固定為 [mounted, present]（tests/dialog-focus-lifecycle
-	// 釘住），autoFocus 走 ref 讀最新值，避免切換它時重新取得 scroll lock。
 	const autoFocusRef = React.useRef(autoFocus);
 	autoFocusRef.current = autoFocus;
 
@@ -264,8 +246,6 @@ function OverlayRoot({
 	React.useEffect(() => {
 		if (!mounted || !present) return;
 		if (!open) {
-			// transitionend normally owns the unmount. This fallback covers browsers
-			// that suppress the event and keeps the exit duration bounded.
 			const reducedMotion = window.matchMedia?.(
 				"(prefers-reduced-motion: reduce)",
 			).matches;
@@ -279,8 +259,6 @@ function OverlayRoot({
 			return () => window.clearTimeout(timer);
 		}
 
-		// Commit the closed pose for one frame before retargeting to open. This also
-		// makes a rapid close -> reopen resume from its current visual position.
 		const frame = window.requestAnimationFrame(() => setVisualState("open"));
 		return () => window.cancelAnimationFrame(frame);
 	}, [mounted, open, present]);
@@ -316,9 +294,6 @@ function OverlayRoot({
 			return;
 		}
 		if (event.key !== "Tab" || !panelRef.current) return;
-		// Shared trap (lib/a11y/focusable): it leaves focus alone when the
-		// active element sits outside the panel — e.g. a nested portal's
-		// listbox — instead of yanking it back to the panel's first control.
 		wrapTabFocus(event, panelRef.current);
 	});
 
@@ -329,9 +304,6 @@ function OverlayRoot({
 		const overlay = overlayRef.current;
 		const stopBackdropMotionEvent = (event: Event) => {
 			const target = event.target;
-			// Keep backdrop motion isolated from document-level visual effects, but
-			// let gestures that start inside the panel reach document listeners.
-			// Libraries such as react-easy-crop continue a mouse drag there.
 			if (!(target instanceof Node) || !panelRef.current?.contains(target)) {
 				event.stopPropagation();
 			}
@@ -430,7 +402,6 @@ function DialogHeader({
 	return (
 		<header
 			data-hk-dialog-header
-			// right-4 (16px) + size-11 (44px) = 60px of chrome to clear.
 			className="grid gap-2 border-b border-[var(--hkui-border)] px-6 py-5 pr-16"
 		>
 			{title ? (
@@ -461,9 +432,6 @@ function DialogBody({
 	return (
 		<div
 			data-hk-dialog-body
-			// `scrollbar-gutter: stable`：抽屜內容非同步載入/展開收合時高度會在
-			// 面板高度上下穿越，捲軸出現↔消失會讓內容反覆重排（底部抖動）。
-			// 預留 gutter 讓捲軸切換不再改變內容寬度。
 			className={cn(
 				"overflow-auto px-6 py-5 [scrollbar-gutter:stable]",
 				className,

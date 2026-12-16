@@ -27,7 +27,6 @@ func isBlockedBetween(t *testing.T, f *fixture, a, b int64) bool {
 	return got
 }
 
-// 封鎖與解除是冪等的，回「有沒有改變」：重複封鎖回 false，解除沒封鎖的對象回 false，而且重複操作不留多餘的列。兩種對象各一組。
 func TestBlockAndUnblockAreIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -98,11 +97,9 @@ func TestBlockRejectsSelfAndInvalidTargets(t *testing.T) {
 	if _, err := f.module.BlockBuyer(ctx, a.BuyerID, a.BuyerID+9999); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("封鎖不存在的買家要 NotFound：%v", err)
 	}
-	// 資料庫層也拒絕封鎖自己（繞過 use case 的寫入）。
 	if _, err := f.database.Conn(ctx).Exec(ctx, "INSERT INTO buyer.blocked_buyers (blocker_buyer_id, blocked_buyer_id, created_at) VALUES ($1, $1, now())", a.BuyerID); err == nil {
 		t.Fatal("DB CHECK 要拒絕封鎖自己")
 	}
-	// 店 ID 與買家 ID 是不同的號碼空間：店號等於自己的買家號碼不是封鎖自己。
 	if changed, err := f.module.BlockStore(ctx, a.BuyerID, a.BuyerID); err != nil || !changed {
 		t.Fatalf("封鎖與自己同號的店不是封鎖自己：%v %v", changed, err)
 	}
@@ -111,7 +108,6 @@ func TestBlockRejectsSelfAndInvalidTargets(t *testing.T) {
 	}
 }
 
-// 買家 7 與店 7 是不同的對象（D2 的撞號缺陷）：兩張表分開，封鎖其一不影響另一個，解除也是。
 func TestBuyerAndStoreBlocksWithTheSameIDAreIndependent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -146,7 +142,6 @@ func TestBuyerAndStoreBlocksWithTheSameIDAreIndependent(t *testing.T) {
 	}
 }
 
-// 買家之間的查詢任一方向有封鎖就成立；無關的買家不受影響；買家封鎖店只看發起者。
 func TestIsBlockedBetweenCoversBothDirections(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -164,7 +159,6 @@ func TestIsBlockedBetweenCoversBothDirections(t *testing.T) {
 	if isBlockedBetween(t, f, a.BuyerID, c.BuyerID) || isBlockedBetween(t, f, c.BuyerID, b.BuyerID) {
 		t.Fatal("無關的買家不受影響")
 	}
-	// 反方向另外封鎖：解除其一之後另一個方向仍成立。
 	if _, err := f.module.BlockBuyer(ctx, b.BuyerID, a.BuyerID); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +179,6 @@ func TestIsBlockedBetweenCoversBothDirections(t *testing.T) {
 	}
 }
 
-// 兩種名單新的在前，keyset 分頁跨頁不重不漏；同一時間的列以 ID 決定順序；只列發起者自己的。
 func TestListBlockedBuyersAndStoresPaginateNewestFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -273,7 +266,6 @@ func equalIDs(got, want []int64) bool {
 	return true
 }
 
-// 買家刪帳（關閉）時兩個方向都刪：他發起的兩種封鎖，以及以他為對象的買家封鎖買家；別人之間的封鎖與別人封鎖店的列不受影響。
 func TestClosingABuyerDeletesBlocksInBothDirections(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -319,7 +311,6 @@ func TestClosingABuyerDeletesBlocksInBothDirections(t *testing.T) {
 	}
 }
 
-// pub_blocked_buyers()、pub_blocked_stores() 的列等於各自表的列；消費端的 EXISTS 查詢內聯之後走索引，不是整張表掃描或 Function Scan。
 func TestPubBlocksIsInlinedAndUsesTheIndexes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -340,7 +331,6 @@ func TestPubBlocksIsInlinedAndUsesTheIndexes(t *testing.T) {
 		t.Fatal("pub_blocked_buyers 要依 (發起者, 對象) 回列")
 	}
 
-	// 大量資料（對象買家在 buyers 沒有列，這個連線略過外鍵檢查）。
 	err := f.database.InTx(ctx, func(ctx context.Context) error {
 		conn := f.database.Conn(ctx)
 		for _, q := range []string{
@@ -402,7 +392,6 @@ func TestPubBlocksIsInlinedAndUsesTheIndexes(t *testing.T) {
 	}
 }
 
-// 兩位買家同時互相封鎖：各自排他鎖自己、共享鎖對方，若不依 buyer_id 排序會互等（40P01）。固定順序之後每一輪兩邊都成功。
 func TestMutualBlocksDoNotDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -438,7 +427,6 @@ func TestMutualBlocksDoNotDeadlock(t *testing.T) {
 	}
 }
 
-// 對象關閉之後封鎖回 NotFound 而且不留列。
 func TestBlockingAClosedBuyerFails(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -454,15 +442,12 @@ func TestBlockingAClosedBuyerFails(t *testing.T) {
 	}
 }
 
-// 封鎖買家與對象的刪帳關閉同時進行：對象的共享鎖與關閉的排他鎖互斥，鎖到之後才檢查狀態，所以每一輪的結果只有兩種——封鎖回 NotFound 且沒有列，或封鎖
-// 先成功、隨後的關閉把列刪掉。結束時不存在以已關閉買家為對象的列。若鎖前先讀對象狀態再判斷，封鎖會在關閉提交前通過檢查、關閉後才寫入，留下這種列。
 func TestBlockingWhileTargetClosesLeavesNoRowForClosedBuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	for round := 0; round < 100; round++ {
 		target := profile(t, f, int64(91000+round))
-		// 偶數輪發起者 ID 大於對象、奇數輪小於對象，兩個 lockPair 分支各賽一半。
 		initiatorID := int64(181000 + round)
 		if round%2 == 1 {
 			initiatorID = int64(1000 + round)

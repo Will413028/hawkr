@@ -1,9 +1,11 @@
 "use client";
 
+import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import { type MotionValue, motion, useTransform } from "framer-motion";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
-import { buildImageUrl, postCardPresetForMedia } from "@/lib/media/cdn";
+import { postCardPresetForMedia } from "@/lib/media/cdn";
+import { type ImagePreset, imageUri } from "@/lib/media/image";
 import { PRODUCT_GALLERY_SLIDE_GAP_PX } from "@/lib/product/gallery-swipe";
 import { useGalleryCardMotion } from "./useGalleryCardMotion";
 
@@ -13,30 +15,28 @@ import {
 } from "./useGalleryImagePreset";
 
 interface ProductGalleryProps {
-	thumbnails: string[];
+	images: readonly ApiImage[];
 	productName: string;
-	/**
-	 * Product tags rendered as `#tag` pills in the top-right of the main
-	 * image — mirrors the cream chip on the small product card preview.
-	 * Pass already-formatted tag strings (with or without leading `#`); the
-	 * component prepends `#` if missing. Pass an empty array (or omit) to
-	 * hide the overlay entirely.
-	 */
+
 	tags?: string[];
 }
 
 export default function ProductGallery({
-	thumbnails,
+	images: source,
 	productName,
 	tags,
 }: ProductGalleryProps) {
-	const images = React.useMemo(
-		() =>
-			Array.from(
-				new Set(thumbnails.filter((image) => image.trim().length > 0)),
-			).slice(0, 9),
-		[thumbnails],
-	);
+	const images = React.useMemo(() => {
+		const seen = new Set<string>();
+		return source
+			.filter((image) => {
+				const key = image.uriTemplate.trim();
+				if (!key || seen.has(key)) return false;
+				seen.add(key);
+				return true;
+			})
+			.slice(0, 9);
+	}, [source]);
 	const canSwipe = images.length > 1;
 	const gallerySize = useGalleryImagePreset();
 	const { activeIndex, dragging, position, reducedMotion, select, handlers } =
@@ -53,8 +53,6 @@ export default function ProductGallery({
 
 	return (
 		<div className="flex flex-col" data-product-gallery>
-			{/* 4:3 跟隨縮圖與上傳裁切框的比例——原圖(700×525)在主圖不再被
-			    object-cover 二次裁切，主圖與縮圖呈現的構圖一致。 */}
 			<section
 				ref={gallerySize.ref}
 				className={`relative mb-4 aspect-[4/3] w-full overflow-hidden touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-hk-primary ${
@@ -74,7 +72,7 @@ export default function ProductGallery({
 					>
 						{images.map((image, index) => (
 							<GalleryCard
-								key={image}
+								key={image.uriTemplate}
 								index={index}
 								position={position}
 								reducedMotion={reducedMotion}
@@ -122,15 +120,13 @@ export default function ProductGallery({
 					? `第 ${activeIndex + 1} 張商品圖片，共 ${images.length} 張`
 					: "尚無商品圖片"}
 			</p>
-			{/* 縮圖最多 9 張（對齊正式商品上架圖庫上限）：維持 5 欄佈局，
-			    第 6~9 張自然換行到第二列，不破壞既有 RWD 排版。
-			    無圖商品不顯示縮圖列（主圖已顯示空圖片 fallback）。 */}
+
 			{images.length > 0 ? (
 				<div className="grid grid-cols-5 gap-2.5 max-md:gap-1.5 max-sm:gap-1">
 					{images.map((thumb, index) => {
 						return (
 							<button
-								key={thumb}
+								key={thumb.uriTemplate}
 								type="button"
 								className={`relative w-full aspect-[4/3] rounded-[20px] overflow-hidden border-[3px] cursor-pointer bg-hk-cream p-0 transition-colors duration-200 ease-in-out max-md:rounded-hk-md max-md:border-2 max-sm:rounded-[10px] ${
 									index === activeIndex
@@ -143,10 +139,8 @@ export default function ProductGallery({
 							>
 								<AppImage
 									className="object-cover"
-									src={thumb}
-									// The named thumb preset is square; card preserves the
-									// uploaded 4:3 composition. GIFs keep their motion preset.
-									preset={postCardPresetForMedia(thumb, "card")}
+									image={thumb}
+									preset={postCardPresetForMedia(thumb.uriTemplate, "card")}
 									alt={`縮圖 ${index + 1}`}
 									fill
 									sizes="(max-width: 768px) 18vw, 104px"
@@ -176,7 +170,6 @@ function GalleryCard({
 	children: React.ReactNode;
 }) {
 	const transform = useTransform(position, (current) => {
-		// Keep distant cards parked offscreen; only nearby cards change transforms.
 		const offset = Math.max(-1.2, Math.min(1.2, index - current));
 		const distance = Math.min(Math.abs(offset), 1);
 		const angle = reducedMotion ? 0 : Math.max(-1, Math.min(1, offset)) * -5;
@@ -195,8 +188,6 @@ function GalleryCard({
 	);
 }
 
-// Reuse the thumbnail URL at small sizes; only request a second image when
-// the measured box and pixel density call for a larger gateway preset.
 const GalleryImage = React.memo(function GalleryImage({
 	image,
 	alt,
@@ -205,25 +196,23 @@ const GalleryImage = React.memo(function GalleryImage({
 	active,
 	preset,
 }: {
-	image: string;
+	image: ApiImage;
 	alt: string;
 	first: boolean;
 	nearby: boolean;
 	active: boolean;
 	preset: GalleryImagePreset;
 }) {
-	const previewSrc = buildImageUrl(
-		image,
-		postCardPresetForMedia(image, "card"),
-	);
-	const mainPreset = postCardPresetForMedia(image, preset);
-	const mainSrc = buildImageUrl(image, mainPreset);
+	const previewPreset = postCardPresetForMedia(image.uriTemplate, "card");
+	const previewSrc = imageUri(image, previewPreset);
+	const mainPreset = postCardPresetForMedia(image.uriTemplate, preset);
+	const mainSrc = imageUri(image, mainPreset);
 	const needsLargerImage = mainSrc !== previewSrc;
 	return (
 		<>
 			<AppImage
-				src={image}
-				preset={postCardPresetForMedia(image, "card")}
+				image={image}
+				preset={previewPreset}
 				alt={alt}
 				fill
 				className="object-cover"
@@ -252,8 +241,8 @@ function GalleryDetailImage({
 	nearby,
 	active,
 }: {
-	image: string;
-	preset: React.ComponentProps<typeof AppImage>["preset"];
+	image: ApiImage;
+	preset: ImagePreset;
 	nearby: boolean;
 	active: boolean;
 }) {
@@ -262,7 +251,7 @@ function GalleryDetailImage({
 	if (failed) return null;
 	return (
 		<AppImage
-			src={image}
+			image={image}
 			preset={preset}
 			data-gallery-detail
 			alt=""

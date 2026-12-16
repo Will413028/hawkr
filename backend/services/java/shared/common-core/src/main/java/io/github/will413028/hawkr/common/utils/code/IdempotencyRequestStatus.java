@@ -3,13 +3,6 @@ package io.github.will413028.hawkr.common.utils.code;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 冪等性請求處理狀態
- *
- * ⚠ 此檔案由 generate.sh 自動生成，請勿手動修改。
- * 業務輔助邏輯請在使用該 enum 的服務或模組內建立 helper class
- * （見 docs/開發規範/Java 微服務開發規範.md §6）。
- */
 public enum IdempotencyRequestStatus implements CodeMeta {
 
     IN_PROGRESS("IN_PROGRESS", "8001", "IN_PROGRESS", "請求處理中"),

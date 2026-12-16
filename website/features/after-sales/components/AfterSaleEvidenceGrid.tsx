@@ -12,7 +12,6 @@ interface Props {
 	className?: string;
 }
 
-/** Photo evidence thumbnails (buyer or seller). Tap to open a lightbox. */
 export function AfterSaleEvidenceGrid({
 	photos,
 	emptyHint = "尚無照片",

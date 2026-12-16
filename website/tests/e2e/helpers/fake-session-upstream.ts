@@ -1,17 +1,24 @@
 import http from "node:http";
 import { SESSION_COOKIE_NAME } from "../../../lib/auth/session-cookie";
-
-/**
- * The monolith's GetSession for the e2e webServer. The site reads the session on the server (lib/auth/dal.ts),
- * so a browser-side `page.route` never sees that call; the server asks API_BASE_URL instead, and for the e2e
- * that is this process. The answer is derived from the request's own session cookie, which
- * `signInWithSessionCookie` fills with the identity: no per-test state lives here, so parallel workers and
- * retries cannot disturb each other. Every other path closes the socket, like the discarded loopback port it
- * replaces, so an unmocked SSR request still fails instead of succeeding quietly.
- */
+import {
+	anonymousStorePosts,
+	GET_STORE_PATH,
+	getStoreAnswer,
+	LIST_POSTS_PATH,
+} from "./fake-social-fixtures";
 
 export const GET_SESSION_PATH =
 	"/hawkr.identity.v1alpha1.IdentityAppService/GetSession";
+export const LIST_HOME_BLOCKS_PATH =
+	"/hawkr.discovery.v1alpha1.DiscoveryPublicService/ListHomeBlocks";
+export const LIST_CATEGORIES_PATH =
+	"/hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories";
+
+export const GET_STORE_REVIEW_STATS_PATH =
+	"/hawkr.review.v1alpha1.ReviewPublicService/GetStoreReviewStats";
+export const LIST_STORE_REVIEWS_PATH =
+	"/hawkr.review.v1alpha1.ReviewPublicService/ListStoreReviews";
+export const STORE_REVIEW_COUNT = 200;
 
 export const SESSION_VALUE_PREFIX = "e2e-session-";
 
@@ -20,7 +27,6 @@ export interface SessionIdentity {
 	roles: ReadonlyArray<"buyer" | "seller">;
 }
 
-/** The cookie value is opaque to the site and the middleware; only this upstream decodes it. */
 export function encodeSessionValue(identity: SessionIdentity): string {
 	const payload = Buffer.from(
 		JSON.stringify({ accountId: identity.accountId, roles: identity.roles }),
@@ -53,7 +59,6 @@ export function decodeSessionValue(value: string): SessionIdentity | null {
 	}
 }
 
-/** proto3 JSON of GetSessionResponse (identity.proto): the workspace is client state, so the response omits it. */
 export function sessionJson(identity: SessionIdentity) {
 	return {
 		account: {
@@ -76,6 +81,80 @@ export function createFakeSessionUpstream(): http.Server {
 		const url = new URL(req.url ?? "/", "http://upstream.invalid");
 		if (url.pathname === "/healthz") {
 			res.writeHead(200, { "content-type": "text/plain" }).end("ok");
+			return;
+		}
+		if (url.pathname.endsWith(LIST_HOME_BLOCKS_PATH)) {
+			res
+				.writeHead(200, { "content-type": "application/json" })
+				.end(JSON.stringify({ blocks: [], partial: false }));
+			return;
+		}
+		if (url.pathname.endsWith(LIST_CATEGORIES_PATH)) {
+			res
+				.writeHead(200, { "content-type": "application/json" })
+				.end(JSON.stringify({ categories: [] }));
+			return;
+		}
+		if (url.pathname.endsWith(LIST_POSTS_PATH)) {
+			let storeId: string | undefined;
+			try {
+				const raw = url.searchParams.get("message");
+				const message = raw ? (JSON.parse(raw) as { storeId?: string }) : {};
+				storeId = message.storeId || undefined;
+			} catch {
+				req.socket.destroy();
+				return;
+			}
+			const posts = anonymousStorePosts(storeId);
+			if (!posts) {
+				req.socket.destroy();
+				return;
+			}
+			res
+				.writeHead(200, { "content-type": "application/json" })
+				.end(JSON.stringify({ posts }));
+			return;
+		}
+		if (url.pathname.endsWith(GET_STORE_REVIEW_STATS_PATH)) {
+			res.writeHead(200, { "content-type": "application/json" }).end(
+				JSON.stringify({
+					count: STORE_REVIEW_COUNT,
+					average: 4.5,
+					distribution: [
+						{ rating: 1, count: 0 },
+						{ rating: 2, count: 0 },
+						{ rating: 3, count: 0 },
+						{ rating: 4, count: 100 },
+						{ rating: 5, count: 100 },
+					],
+				}),
+			);
+			return;
+		}
+		if (url.pathname.endsWith(LIST_STORE_REVIEWS_PATH)) {
+			res
+				.writeHead(200, { "content-type": "application/json" })
+				.end(JSON.stringify({ reviews: [], nextPageToken: "" }));
+			return;
+		}
+		if (url.pathname.endsWith(GET_STORE_PATH)) {
+			let storeCode: string | undefined;
+			try {
+				const raw = url.searchParams.get("message");
+				const message = raw ? (JSON.parse(raw) as { storeCode?: string }) : {};
+				storeCode = message.storeCode || undefined;
+			} catch {
+				req.socket.destroy();
+				return;
+			}
+			const store = getStoreAnswer(storeCode);
+			if (!store) {
+				req.socket.destroy();
+				return;
+			}
+			res
+				.writeHead(store.status, { "content-type": "application/json" })
+				.end(JSON.stringify(store.body));
 			return;
 		}
 		if (!url.pathname.endsWith(GET_SESSION_PATH)) {

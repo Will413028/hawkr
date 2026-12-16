@@ -6,41 +6,23 @@ import AppImage from "@/components/shared/AppImage";
 import Avatar from "@/components/shared/Avatar";
 import Link from "@/components/shared/Link";
 import SellerFollowChip from "@/features/seller/components/SellerFollowChip";
+import type { HomeMerchantItem } from "@/lib/discovery/recommended";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { SELLER_COVER_ASPECT } from "@/lib/media/seller-cover";
 import { canPrefetchMainNav } from "@/lib/navigation/main-nav-prefetch";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 
-export interface HomeMerchantItem {
-	id: string;
-	name: string;
-	/** 縣市區；讀不到鄉鎮市區代碼時為空字串（標籤由呈現層補）。 */
-	location: string;
-	image: string;
-	logo_url: string;
-	/** 評分、評價數、粉絲數沒有設定表示伺服器讀不到，不顯示該段。 */
-	rating?: number;
-	reviewCount?: number;
-	followers?: number;
-	href: string;
-}
-
 type HomeCompactMerchantsProps = {
 	sellers: HomeMerchantItem[];
 	title?: string;
+	intro?: string;
 	href?: string;
 };
 
-/**
- * 推薦商家 row, restyled to match the compact product shelves
- * (`HomeCompactNewArrivals`): same cream card container, single-line
- * header, and a wider horizontal rail so the section keeps the same
- * height as its neighbours while giving seller cards enough width for
- * real covers, avatars, and compact stats to read cleanly.
- */
 export default function HomeCompactMerchants({
 	sellers,
 	title = "推薦商家",
+	intro,
 	href = "/market/products?tab=nearby",
 }: HomeCompactMerchantsProps) {
 	const t = useTranslations("home.merchants");
@@ -50,8 +32,6 @@ export default function HomeCompactMerchants({
 		canPrev: false,
 		canNext: false,
 	});
-	// Mouse drag-to-scroll. `moved` gates the post-drag click so a pull
-	// doesn't navigate into a seller. Touch is left to native scrolling.
 	const drag = React.useRef({
 		active: false,
 		moved: false,
@@ -91,10 +71,6 @@ export default function HomeCompactMerchants({
 		};
 	}, [updateScrollState]);
 
-	// 行動端沒有 hover，卡片捲進 rail 視口就用與桌面 hover 暖身相同的
-	// router.prefetch 預抓 storefront payload——點擊時已在 client cache，
-	// 消掉「點賣家等整輪後端 RTT」的死等。每個 href 只抓一次，rail 最多
-	// 8 張卡，成本有上限。
 	React.useEffect(() => {
 		const rail = railRef.current;
 		if (!rail || typeof IntersectionObserver === "undefined") return;
@@ -102,10 +78,6 @@ export default function HomeCompactMerchants({
 		const prefetched = new Set<string>();
 		const observer = new IntersectionObserver(
 			(entries) => {
-				// Same network gate as the main-tab idle warm: this observer fires on
-				// scroll, not on user intent, so it must back off exactly where that
-				// coordinator does (offline / save-data / 2G / 3G) instead of racing a
-				// real navigation for the connection.
 				if (!canPrefetchMainNav("idle")) return;
 				for (const entry of entries) {
 					if (!entry.isIntersecting) continue;
@@ -116,7 +88,6 @@ export default function HomeCompactMerchants({
 					observer.unobserve(entry.target);
 				}
 			},
-			// 橫向預留一張卡寬，捲動到達前就開抓。
 			{ root: rail, rootMargin: "0px 240px" },
 		);
 		for (const anchor of rail.querySelectorAll<HTMLAnchorElement>(
@@ -181,15 +152,16 @@ export default function HomeCompactMerchants({
 
 	return (
 		<section className="home-fixed-section relative z-[2]" aria-label={title}>
-			{/* Padding lives on the rail (`-mx-4 px-4 pb-5`), not here — see the
-			    full note in HomeCompactNewArrivals: the rail is a scroll
-			    container and clips the cards' hover shadow at its own padding
-			    box, so room on the outside doesn't help. */}
 			<div className="home-section-surface rounded-[24px] border border-[rgba(58,42,26,0.07)] bg-hk-home-postcard px-[18px] pt-[18px] shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_12px_36px_-22px_rgba(76,50,20,0.18)] dark:border-[rgba(245,222,165,0.12)] dark:shadow-[0_12px_36px_-22px_rgba(0,0,0,0.55)]">
 				<header className="mb-4 flex items-center justify-between gap-3 px-1">
-					<h2 className="m-0 text-[1.625rem] font-black leading-tight text-hk-heading">
-						{title}
-					</h2>
+					<div>
+						<h2 className="m-0 text-[1.625rem] font-black leading-tight text-hk-heading">
+							{title}
+						</h2>
+						{intro ? (
+							<p className="mt-1 text-sm text-hk-muted">{intro}</p>
+						) : null}
+					</div>
 					<Link
 						href={href}
 						className="rounded-full border border-hk-border-soft bg-hk-surface-card px-4 py-2 text-sm font-black text-hk-heading no-underline transition-colors hover:bg-hk-primary hover:text-hk-inverse dark:border-[rgba(245,222,165,0.16)] dark:bg-white/6 dark:text-[#f5e9c3] dark:hover:bg-[#f1cd70] dark:hover:text-hk-ink-950"
@@ -242,7 +214,6 @@ export default function HomeCompactMerchants({
 										preset="banner"
 										sizes="(max-width: 640px) 52vw, 230px"
 										loading="lazy"
-										// 推薦商家在首屏之下，交給瀏覽器接近視口時載入。
 										fetchPriority="low"
 										className="object-cover object-center"
 									/>
@@ -254,8 +225,6 @@ export default function HomeCompactMerchants({
 									</span>
 								</Link>
 								<div className="flex flex-1 flex-col px-2.5 pb-2.5 pt-0">
-									{/* Keep the avatar just below the location chip on the shallow
-									    4:1 seller cover while retaining a small seam overlap. */}
 									<Link
 										href={seller.href}
 										draggable={false}

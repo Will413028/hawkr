@@ -10,7 +10,6 @@ import io.github.will413028.hawkr.common.utils.code.PaymentMethod;
 import io.github.will413028.hawkr.order.entity.OrderEntity;
 import io.github.will413028.hawkr.order.entity.OrderInvoiceSnapshotEntity;
 import io.github.will413028.hawkr.order.entity.OrderOutboxEntity;
-import io.github.will413028.hawkr.order.grpc.client.PaymentGrpcClient;
 import io.github.will413028.hawkr.order.repository.AutoRefundTaskRepository;
 import io.github.will413028.hawkr.order.repository.CouponConsumptionTaskRepository;
 import io.github.will413028.hawkr.order.repository.FinancialLogRepository;
@@ -40,26 +39,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code order.paid} 的兩個發票欄位（58 號 §6.3.2.1、§6.2.4 order-service ⑤）。
- *
- * <p><b>correlation_id 為什麼非有不可</b>：invoice-service 的
- * {@code invoice_status_history.correlation_id} 與 {@code invoice_admin_audit_logs.correlation_id}
- * 存在的理由逐字是「ADM 稽核 UI 要一鍵對到 Loki 與 Tempo」。開票是主路徑，它的 correlation 若恆為空，
- * 那兩欄在最常查的那條鏈上就是死的——而且<b>不會有任何訊號</b>：欄位可為空、寫入不報錯、測試不紅，
- * 只有真的有人去查一筆發票的來龍去脈時才會發現查不到。本檔就是那個訊號。
- *
- * <p><b>不能改走 AMQP header</b>：{@code pkg/mq} 的 consumer 不從 header 取 correlation
- * （{@code grep -n correlation pkg/mq/*.go} 只命中出向 {@code BaseEvent} 的欄位定義）
- * ⇒ 讀 payload 是目前唯一可行的機制。
- *
- * <p><b>鑑別力</b>：把 {@code correlationId} 從 payload 拿掉（或改成永遠傳 null）
- * ⇒ {@link #paidPayloadCarriesCorrelationIdFromTheConsumingChain} 轉紅；
- * 把 {@code invoiceSnapshotId} 拿掉 ⇒ {@link #paidPayloadCarriesInvoiceSnapshotId} 轉紅；
- * 只改 {@code enrich} 而讓兩欄在派送時被抹掉 ⇒ {@link #enrichKeepsBothInvoiceFields} 轉紅。
- */
 class OrderPaidInvoiceFieldsTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private OrderRepository orderRepository;
@@ -75,7 +55,6 @@ class OrderPaidInvoiceFieldsTest {
         try {
             TsidUtil.init(300, 0);
         } catch (IllegalStateException ignored) {
-            // 已初始化
         }
     }
 
@@ -92,7 +71,7 @@ class OrderPaidInvoiceFieldsTest {
                 orderRepository, orderItemRepository, dedupRepository,
                 mock(FinancialLogRepository.class), mock(AutoRefundTaskRepository.class),
                 mock(CouponConsumptionTaskRepository.class), mock(OrderEventPublisher.class),
-                mock(PaymentGrpcClient.class), outboxMapper, invoiceSnapshotRepository,
+                outboxMapper, invoiceSnapshotRepository,
                 mock(OrderService.class), obsContext);
 
         when(dedupRepository.insertIdempotent(eq("T1"), eq("O1"), anyString(), anyString())).thenReturn(1);
@@ -166,9 +145,6 @@ class OrderPaidInvoiceFieldsTest {
     void missingCorrelationIsNullNotAFabricatedUuid() throws Exception {
         stubSnapshot(2649605557L);
 
-        // ObsContext 的狀態掛在 ThreadLocal 上，而 surefire 預設同一個執行緒跑完整個 class
-        // ⇒ 「這條鏈沒有 correlation」只有在乾淨的執行緒上才成立。開一條新執行緒是唯一
-        // 不依賴測試執行順序的做法（清 ThreadLocal 需要 ObsContext 沒有提供的 API）。
         Thread t = new Thread(() -> {
             try {
                 handler.handlePaymentSuccess(payload(), "{}", "h3");
@@ -259,7 +235,6 @@ class OrderPaidInvoiceFieldsTest {
         JsonNode sent = MAPPER.readTree(body.getValue());
         assertThat(sent.path("correlation_id").asText()).isEqualTo("corr-from-payment-chain");
         assertThat(sent.path("invoice_snapshot_id").asText()).isEqualTo("2649605557");
-        // 鑑別力錨：enrich 確實跑過（notify 欄位被解析出來），所以上面兩欄是「被保留」而非「沒被碰」
         assertThat(sent.path("notify_buyer_account_id").asLong()).isEqualTo(55L);
     }
 }

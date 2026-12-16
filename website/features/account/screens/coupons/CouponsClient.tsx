@@ -1,9 +1,12 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
+import { commonStoreCardClosedStore } from "@hawkr/ui-text/keys";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import Avatar from "@/components/shared/Avatar";
 import Link from "@/components/shared/Link";
+import { ScPill } from "@/components/shared/ScPrimitives";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import { AccountEmptyStateIcon } from "@/features/account/components/AccountEmptyIcon";
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
@@ -15,29 +18,23 @@ import {
 } from "@/lib/coupons/repo";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
 
-// Note: 「全站可領」 tab is intentionally hidden — the backend's
-// `/app/coupons/available` endpoint requires both `store_id`
-// and `order_amount` (cart context) at runtime, despite OpenAPI marking
-// them optional. There is no "list all platform coupons" endpoint
-// today. Re-add the tab when backend ships one.
 const TABS: Array<{ value: string; label: string }> = [
 	{ value: "unused", label: "可使用" },
 	{ value: "used", label: "已使用" },
 	{ value: "expired", label: "已過期" },
 ];
 
-// 秒／毫秒判別與台北時區位移都在 `toEpochMs` / `formatTaipeiDate` 裡。
 const formatExpire = formatTaipeiDate;
 
 type CouponKindVisual = {
-	/** Coupon kind — drives the badge tint via the `badgeColor` lookup. */
 	kind: "cash" | "percent";
-	/** Big top line inside the badge — e.g. "9% OFF", "$50 OFF". */
+
 	amountLabel: string;
-	/** Small bottom line inside the badge — e.g. "優惠折扣券". */
+
 	typeLabel: string;
 };
 
@@ -64,11 +61,11 @@ function couponVisual(c: CouponItem): CouponKindVisual {
 export default function CouponsClient() {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();
+	const defaults = useDefaultErrorText();
+	const ut = useUiText();
+	const closedStoreName = ut(commonStoreCardClosedStore());
 	const [tab, setTab] = React.useState("unused");
 
-	// Each tab is a different status filter → its own cache entry. Switching tabs
-	// keeps the previous tab's rows on screen (keepPreviousData) until the new
-	// page lands, instead of flashing the loading text.
 	const query = useQuery({
 		queryKey: queryKeys.buyer.coupons(identity, { status: tab, pageSize: 50 }),
 		queryFn: accountQueryFn(status, () =>
@@ -81,33 +78,24 @@ export default function CouponsClient() {
 		list.flatMap((c) => (c.applicableStoreId ? [c.applicableStoreId] : [])),
 	);
 	const loading = accountQueryPending(status, query.isLoading);
-	const error = query.error instanceof Error ? query.error.message : null;
+	const error = query.error ? errorText(query.error, defaults) : null;
 
 	return (
-		<main className="coupons-page">
+		<div className="coupons-page">
 			<SellerPageShell
 				title="優惠券"
 				subtitle="結帳時系統會自動套用最優惠的組合。"
 				toolbar={
-					<div className="flex flex-wrap gap-2" role="tablist">
+					<div className="flex flex-wrap gap-2">
 						{TABS.map((t) => (
-							<button
+							<ScPill
 								key={t.value}
-								type="button"
-								role="tab"
-								aria-selected={tab === t.value}
-								className={[
-									"inline-flex items-center gap-1.5 h-8 px-3.5 border border-divider rounded-full text-sm font-bold cursor-pointer transition-colors duration-150 ease-out",
-									tab === t.value
-										? "bg-hkui-primary text-[var(--color-neutral-cream)] border-transparent"
-										: "bg-content1 text-foreground-muted hover:bg-content2 hover:text-foreground",
-								]
-									.filter(Boolean)
-									.join(" ")}
+								as="button"
+								active={tab === t.value}
 								onClick={() => setTab(t.value)}
 							>
 								{t.label}
-							</button>
+							</ScPill>
 						))}
 					</div>
 				}
@@ -144,20 +132,14 @@ export default function CouponsClient() {
 								? `滿 NT$${Number(c.min_spend).toLocaleString()} 可用`
 								: "";
 
-							// Backend uses `applicableStoreId` (camelCase) for the
-							// normalized record; `seller_name` (snake) for the
-							// pre-normalization legacy alias. Prefer the camelCase one
-							// since `normalizeCoupon` writes it explicitly.
-							const sellerName = c.sellerName ?? c.seller_name;
-							const storeView = c.applicableStoreId
-								? storeViews.get(c.applicableStoreId)
-								: undefined;
+							const storeName = c.sellerName;
+							const sellerName = storeName ?? closedStoreName;
+							const storeView =
+								c.hasStore && c.applicableStoreId
+									? storeViews.get(c.applicableStoreId)
+									: undefined;
 							const sellerHref = storeView?.href || null;
 
-							// Per-kind badge tint (was the CSS `data-kind` attribute); a
-							// used/expired coupon overrides every kind to the muted chip.
-							// Per-kind badge tint (was the CSS `data-kind` attribute); a
-							// used/expired coupon overrides every kind to the muted chip.
 							const badgeColor = isUsed
 								? "bg-default-100 text-default-600 dark:bg-hk-ink-100/8 dark:text-hk-ink-100/60"
 								: visual.kind === "cash"
@@ -188,7 +170,7 @@ export default function CouponsClient() {
 									</div>
 
 									<div className="[grid-area:info] flex flex-col gap-0.5 min-w-0">
-										{sellerName ? (
+										{c.hasStore ? (
 											sellerHref ? (
 												<Link
 													href={sellerHref}
@@ -271,9 +253,6 @@ export default function CouponsClient() {
 												查看詳情
 											</span>
 										) : (
-											// "unused" + transient states like "locked" all route to
-											// the market — buyer can spend the coupon as long as it's
-											// not in a terminal used/expired state.
 											<Link
 												href="/market/products"
 												className="text-sm font-semibold text-hkui-primary dark:text-hk-ink-200 no-underline hover:text-hkui-primary-700 dark:hover:text-hk-ink-100 hover:underline"
@@ -288,6 +267,6 @@ export default function CouponsClient() {
 					</ul>
 				)}
 			</SellerPageShell>
-		</main>
+		</div>
 	);
 }

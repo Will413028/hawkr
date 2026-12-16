@@ -20,14 +20,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * buyer_id 8-service rekey Phase 7: discriminating test for the
- * notify_buyer_account_id reverse-resolve fix. Uses divergent buyer_id/account_id
- * values (buyer_id != account_id) — a same-value test cannot distinguish the bug
- * from the fix.
- */
 class AfterSalesEventPublisherImplNotifyFieldTest {
-
     @Test
     @DisplayName("publishCaseAutoRejected resolves buyer_id to login account_id in notify_buyer_account_id (discriminating)")
     void publishCaseAutoRejected_resolvesBuyerIdForNotification() throws Exception {
@@ -89,9 +82,9 @@ class AfterSalesEventPublisherImplNotifyFieldTest {
     @DisplayName("publishRefundCompleted resolves storeId->sellerAccountId and buyerId->notifyBuyerAccountId (discriminating)")
     void publishRefundCompleted_resolvesIdentityFields() throws Exception {
         long storeId = 7001L;
-        long resolvedSellerAccountId = 42L; // 不同於 storeId
+        long resolvedSellerAccountId = 42L;
         long buyerId = 9001L;
-        long resolvedBuyerAccountId = 55L; // 不同於 buyerId
+        long resolvedBuyerAccountId = 55L;
 
         ObsRabbitPublisher obsRabbitPublisher = mock(ObsRabbitPublisher.class);
         SellerGrpcClient sellerGrpcClient = mock(SellerGrpcClient.class);
@@ -122,34 +115,6 @@ class AfterSalesEventPublisherImplNotifyFieldTest {
     }
 
     @Test
-    @DisplayName("publishAwaitingBuyerRefundPage resolves buyerId to notify_buyer_account_id (discriminating)")
-    void publishAwaitingBuyerRefundPage_resolvesNotifyBuyerAccountId() throws Exception {
-        long buyerId = 9001L;
-        long resolvedAccountId = 55L;
-
-        ObsRabbitPublisher obsRabbitPublisher = mock(ObsRabbitPublisher.class);
-        SellerGrpcClient sellerGrpcClient = mock(SellerGrpcClient.class);
-        BuyerGrpcClient buyerGrpcClient = mock(BuyerGrpcClient.class);
-
-        when(buyerGrpcClient.resolvePrincipals(java.util.List.of(buyerId)))
-                .thenReturn(new PrincipalResolution(Map.of(buyerId, resolvedAccountId), Set.of()));
-
-        AfterSalesEventPublisherImpl publisher =
-                new AfterSalesEventPublisherImpl(obsRabbitPublisher, sellerGrpcClient, buyerGrpcClient);
-
-        publisher.publishAwaitingBuyerRefundPage("ORD1", "CASE1", 9999L, buyerId);
-
-        ArgumentCaptor<byte[]> bodyCaptor = ArgumentCaptor.forClass(byte[].class);
-        verify(obsRabbitPublisher).publish(any(), eq("aftersales.refund.awaiting_buyer_page"), bodyCaptor.capture(), any());
-
-        Map<?, ?> payload = new ObjectMapper().readValue(bodyCaptor.getValue(), Map.class);
-        assertEquals(String.valueOf(buyerId), payload.get("buyer_id"),
-                "buyer_id must stay the raw stint-scoped business value (9001), not the resolved account_id");
-        assertEquals(String.valueOf(resolvedAccountId), payload.get("notify_buyer_account_id"),
-                "notify_buyer_account_id 必須是反解後的 account_id(55)，不是 buyer_id(9001)");
-    }
-
-    @Test
     @DisplayName("buyer_id 查無存活買家（unresolved_ids）：notify_buyer_account_id 帶 0，不回吐 buyer_id")
     void publishCaseAutoRejected_unresolvedBuyerIsNotEchoedAsAnAccount() throws Exception {
         long buyerId = 9001L;
@@ -159,7 +124,6 @@ class AfterSalesEventPublisherImplNotifyFieldTest {
         BuyerGrpcClient buyerGrpcClient = mock(BuyerGrpcClient.class);
 
         when(sellerGrpcClient.resolveAccountIdForStore(7001L)).thenReturn(7001L);
-        // 單體不回填；舊 buyer-service 會把輸入原樣放進 principals，兩種形狀都不得被當成帳號。
         when(buyerGrpcClient.resolvePrincipals(java.util.List.of(buyerId)))
                 .thenReturn(new PrincipalResolution(Map.of(buyerId, buyerId), Set.of(buyerId)));
 

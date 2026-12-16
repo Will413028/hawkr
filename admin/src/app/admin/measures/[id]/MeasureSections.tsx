@@ -1,14 +1,12 @@
 "use client";
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import {
-	type Measure,
-	MeasureRevisionSystemCause,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
+import type { Measure } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
 import { ViolationStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import Link from "next/link";
 import { DeadlineLine, StatusBadge } from "@/components/UI";
 import { formatDateTimeShort } from "@/lib/format";
+import { measureActorText } from "@/lib/measure-actor";
 import { policyCategoryText } from "@/lib/policy-category";
 import { Field, Section } from "../../governance/DetailBits";
 import {
@@ -34,7 +32,6 @@ function timeText(value: Parameters<typeof timestampDate>[0] | undefined) {
 	return value ? formatDateTimeShort(timestampDate(value)) : "-";
 }
 
-/** 佐證：經同源 `/api/bff` 讀取的連結（機敏檔，每次讀取都記錄，所以在新分頁開啟、不預先載入）。 */
 function EvidenceList({
 	evidence,
 }: {
@@ -59,7 +56,6 @@ function EvidenceList({
 	);
 }
 
-/** 待處理的請求（沒有時不渲染）：種類、提出時間、理由、佐證，以及提出時的版本與目前版本（有差異時並列兩版的理由與期間）。 */
 export function PendingRequestSection({
 	measure,
 	now,
@@ -137,7 +133,6 @@ export function PendingRequestSection({
 	);
 }
 
-/** 措施內容：依據、狀態、理由、建立與期間；已處理過的請求（申覆、解除請求）與它們的裁定。 */
 export function MeasureContentSection({ measure }: { measure: Measure }) {
 	const state = measureStateBadge(measure.state, measure.kind);
 	const revoked = revokeDetailText(measure);
@@ -151,6 +146,7 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 				<Field label="狀態">
 					<StatusBadge variant={state.variant}>{state.label}</StatusBadge>
 					{revoked && `（撤銷：${revoked}）`}
+					{revoked && `・${measureActorText(measure.revokedBy)}`}
 				</Field>
 				<Field label="給賣家的理由" fullWidth>
 					<span style={{ whiteSpace: "pre-wrap" }}>
@@ -159,7 +155,8 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 				</Field>
 				<Field label="建立時間">
 					{timeText(measure.createTime)}
-					{" · "}操作者 ID：{measure.createdByAdminId || "-"}
+					{" · "}
+					{measureActorText(measure.creator)}
 				</Field>
 				{measure.period?.startTime && (
 					<Field label="生效時間">{timeText(measure.period.startTime)}</Field>
@@ -197,7 +194,6 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 	);
 }
 
-/** 依據的認定：每一筆的類別、嚴重度、建立時間與撤銷情形；不是這筆措施建立的認定連到建立它的措施（origin_measure_id）。 */
 export function CitedFindingsSection({ measure }: { measure: Measure }) {
 	if (measure.findings.length === 0) return null;
 	return (
@@ -224,7 +220,7 @@ export function CitedFindingsSection({ measure }: { measure: Measure }) {
 								<td>
 									{finding.status === ViolationStatus.REVOKED ? (
 										<StatusBadge variant="gray">
-											{`已撤銷：${timeText(finding.revokeTime)}・${revokeReasonLabel(finding.revokeReason)}`}
+											{`已撤銷：${timeText(finding.revokeTime)}・${revokeReasonLabel(finding.revokeReason)}・${measureActorText(finding.revokedBy, "table")}`}
 										</StatusBadge>
 									) : (
 										"-"
@@ -249,14 +245,6 @@ export function CitedFindingsSection({ measure }: { measure: Measure }) {
 	);
 }
 
-const SYSTEM_CAUSE_LABEL: Record<
-	Exclude<MeasureRevisionSystemCause, MeasureRevisionSystemCause.UNSPECIFIED>,
-	string
-> = {
-	[MeasureRevisionSystemCause.STORE_CLOSED]: "店家關閉，預告終止隨之結束",
-};
-
-/** 版本紀錄（舊到新）：每一版賣家看得到的理由與結束時間，以及誰、何時寫入（系統寫入的版本顯示原因）。 */
 export function RevisionsSection({ measure }: { measure: Measure }) {
 	if (measure.revisions.length === 0) return null;
 	return (
@@ -268,7 +256,7 @@ export function RevisionsSection({ measure }: { measure: Measure }) {
 							<th>版本</th>
 							<th>給賣家的理由</th>
 							<th>結束時間</th>
-							<th>操作者 ID</th>
+							<th>操作者</th>
 							<th>建立時間</th>
 						</tr>
 					</thead>
@@ -280,15 +268,7 @@ export function RevisionsSection({ measure }: { measure: Measure }) {
 									{revision.statement || "-"}
 								</td>
 								<td>{timeText(revision.endTime)}</td>
-								<td>
-									{revision.createdByAdminId ||
-										(
-											SYSTEM_CAUSE_LABEL as Partial<
-												Record<MeasureRevisionSystemCause, string>
-											>
-										)[revision.systemCause] ||
-										"-"}
-								</td>
+								<td>{measureActorText(revision.author, "revision")}</td>
 								<td>{timeText(revision.createTime)}</td>
 							</tr>
 						))}

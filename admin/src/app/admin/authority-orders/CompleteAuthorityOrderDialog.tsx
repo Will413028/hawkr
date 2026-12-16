@@ -28,16 +28,12 @@ import TargetNoticeFields from "./TargetNoticeFields";
 interface CompleteAuthorityOrderDialogProps {
 	order: AuthorityOrder;
 	onClose: () => void;
-	/** 送出完成；reject 時對話框留在原地、保留輸入並就地顯示原因（版本衝突由呼叫端重讀並丟出衝突句）。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof CompleteAuthorityOrderRequestSchema>,
 	) => Promise<void>;
 }
 
-/**
- * 完成來函（L18、M6、M7）：處理摘要，加上每個對象的告知方式；調取資料的來函可以填提供資料的時間（保存期限會延到提供後 6 個月）。
- * 完成之後保存期限不變。欄位的長度、範圍與告知的組合由伺服器判斷並回已核准的句子。
- */
 export default function CompleteAuthorityOrderDialog({
 	order,
 	onClose,

@@ -2,16 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-/**
- * `<html lang>` follows the locale (ADR 2026-10-17 D1: the tag is `zh-TW` / `en`, not `zh-Hant`).
- * It is written in exactly one place — the document every root layout renders — and that place
- * takes it from the locale it is given, so a new root layout cannot forget it and a locale cannot
- * be hardcoded back.
- */
 const read = (path: string) =>
 	readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-/** Source without comments, so prose that mentions `<html lang>` does not count as markup. */
 const code = async (path: string) =>
 	(await read(path))
 		.replace(/\/\*[\s\S]*?\*\//g, "")

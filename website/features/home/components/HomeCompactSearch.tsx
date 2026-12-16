@@ -69,8 +69,7 @@ export default function HomeCompactSearch({
 	React.useEffect(() => {
 		aliveRef.current = true;
 		setMounted(true);
-		// The existing deploy-skew guard can refresh before an import rejects.
-		// Restore only its one-shot checkpoint, without weakening global recovery.
+
 		const currentPath = () => window.location.pathname + window.location.search;
 		try {
 			const restored = consumeSearchDraftAfterTechnicalReload(
@@ -91,9 +90,7 @@ export default function HomeCompactSearch({
 				setOpen(restored.open);
 				if (restored.open) inputRef.current?.focus({ preventScroll: true });
 			}
-		} catch {
-			/* Storage access itself can be blocked. */
-		}
+		} catch {}
 		const checkpoint = () => {
 			try {
 				saveSearchDraftForTechnicalReload(
@@ -103,9 +100,7 @@ export default function HomeCompactSearch({
 					Date.now(),
 					recoveryScope,
 				);
-			} catch {
-				/* Do not prevent the technical reload. */
-			}
+			} catch {}
 		};
 		window.addEventListener("pagehide", checkpoint);
 		return () => {

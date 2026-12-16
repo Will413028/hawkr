@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 封鎖與解除是冪等的，回「有沒有改變」；店家不存在回 NotFound，不留列。
 func TestStoreBlockAndUnblockAreIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -48,7 +47,6 @@ func TestStoreBlockAndUnblockAreIdempotent(t *testing.T) {
 	}
 }
 
-// 封鎖是單向且依 (店, 買家) 配對：店 A 封鎖買家 B，不代表店 B 封鎖買家 A，也不影響別家店。批次只回封鎖了該買家的店。
 func TestStoreBlocksAreDirectedAndBatchedPerBuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -99,7 +97,37 @@ func TestStoreBlocksAreDirectedAndBatchedPerBuyer(t *testing.T) {
 	}
 }
 
-// 名單新的在前，keyset 分頁跨頁不重不漏；同時間的列以買家 ID 決定順序；只列該店的。
+func TestBuyersBlockedByStoreReturnsOnlyThisStoresBlocks(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, a := f.open(t)
+	_, b := f.open(t)
+	for _, e := range []struct{ store, buyer int64 }{{a.StoreID, 11}, {a.StoreID, 13}, {b.StoreID, 12}} {
+		if _, err := f.module.BlockBuyer(ctx, e.store, e.buyer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := f.module.BuyersBlockedByStore(ctx, a.StoreID, []int64{11, 12, 13, 999999})
+	must(t, err)
+	if len(got) != 2 || !got[11] || !got[13] || got[12] {
+		t.Fatalf("批次要只含被該店封鎖的買家：%v", got)
+	}
+	if got, err = f.module.BuyersBlockedByStore(ctx, a.StoreID, nil); err != nil || len(got) != 0 {
+		t.Fatalf("空輸入是空結果：%v %v", got, err)
+	}
+	over := make([]int64, MaxBatchSize+1)
+	for i := range over {
+		over[i] = int64(i + 1)
+	}
+	if _, err := f.module.BuyersBlockedByStore(ctx, a.StoreID, over); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("超過批次上限：%v", err)
+	}
+	if _, err := f.module.BuyersBlockedByStore(ctx, 0, []int64{1}); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("非正數的店：%v", err)
+	}
+}
+
 func TestListBlockedBuyersPaginatesNewestFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -151,7 +179,6 @@ func TestListBlockedBuyersPaginatesNewestFirst(t *testing.T) {
 	}
 }
 
-// 買家刪帳時各店對他的封鎖由 ClearBlocksAgainstBuyer 刪掉；別的買家的封鎖不受影響。
 func TestClearBlocksAgainstBuyerDeletesOnlyThatBuyersRows(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

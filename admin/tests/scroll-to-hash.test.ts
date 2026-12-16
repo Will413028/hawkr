@@ -30,12 +30,6 @@ import {
 } from "./fixtures/dom-harness";
 import { CASE_ID, kase, STORE_ID, T0, ts } from "./fixtures/report-fixtures";
 
-/**
- * 待辦點進詳情頁的錨點（設計 step10e-3d-design §4.1）：目標元素在資料載入後才渲染，
- * 所以 `useScrollToHash` 在頁面資料就緒時才捲。這裡掛載真實頁面，斷言預設狀態下三種錨點的 id 都存在，
- * 且就緒後確實捲到該元素；hook 本身另測「hash 不存在不動」「只捲一次」。
- */
-
 const { useScrollToHash } = requireFromTest(
 	"../src/lib/use-scroll-to-hash",
 ) as typeof import("../src/lib/use-scroll-to-hash");
@@ -44,12 +38,14 @@ const CasePage = requireFromTest(
 ).default as unknown;
 const OrderPage = requireFromTest("../src/app/admin/authority-orders/[id]/page")
 	.default as unknown;
+const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
+	ToastProvider: unknown;
+};
 const MerchantPage = requireFromTest("../src/app/admin/merchants/[id]/page")
 	.default as unknown;
 const { useState } = requireFromTest("react") as typeof import("react");
 const h = React.createElement;
 
-/** 記下哪個元素被捲到（JSDOM 沒有 scrollIntoView）。 */
 const scrolled: string[] = [];
 (
 	dom.window.Element.prototype as unknown as { scrollIntoView: () => void }
@@ -145,7 +141,7 @@ test("商家詳情：預設狀態下有 #kyc，資料就緒後捲到它", async 
 	dom.window.location.hash = "#kyc";
 	navigation.params = { id: "9" };
 	const m = mount(
-		h(MerchantPage),
+		h(ToastProvider, null, h(MerchantPage)),
 		createRouterTransport(({ service }) => {
 			service(SellerAdminService, {
 				getStore: () => ({

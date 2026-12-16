@@ -10,17 +10,12 @@ import { confirmReceipt } from "@/lib/after-sales/seller-repo";
 interface Props {
 	open: boolean;
 	caseNo: string;
-	/** Resolved/refundable amount — the default full-refund figure. */
+
 	refundableAmount: string;
 	onClose: () => void;
 	onDone: () => void | Promise<void>;
 }
 
-/**
- * Seller 確認收貨 / 驗貨扣款 dialog. Default mode refunds the full agreed
- * amount; switching to 扣款 reveals a deduction reason (required) + inspection
- * note/photos that the BUYER will see, so the seller is warned to be specific.
- */
 export function AfterSaleConfirmReceiptDialog({
 	open,
 	caseNo,

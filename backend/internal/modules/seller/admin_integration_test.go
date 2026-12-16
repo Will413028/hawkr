@@ -13,6 +13,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
 type closureRow struct {
@@ -28,7 +29,6 @@ func (f *fixture) closureOf(t *testing.T, storeID int64) closureRow {
 	return r
 }
 
-// 每一條關店的路徑都記下為什麼關的：賣家自己、隨帳號刪除（終止合作見 termination_integration_test.go）。
 func TestEveryClosePathRecordsWhoClosedTheStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -55,7 +55,6 @@ func TestEveryClosePathRecordsWhoClosedTheStore(t *testing.T) {
 	}
 }
 
-// 個人資料清理（關店滿保留期）之後，關店的紀錄還在：它是稽核，不是申請人的欄位。
 func TestTheClosureSurvivesThePIIPurge(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -63,7 +62,7 @@ func TestTheClosureSurvivesThePIIPurge(t *testing.T) {
 	accountID, s := f.open(t)
 	_, err := f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 1 {
@@ -76,7 +75,6 @@ func TestTheClosureSurvivesThePIIPurge(t *testing.T) {
 	}
 }
 
-// DB 保底：關店紀錄的欄位組合只有三種合法的形狀（終止合作一定指向造成關店的措施，其他沒有），一個 stint 同時最多一筆目前的紀錄。
 func TestClosureSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -96,7 +94,7 @@ func TestClosureSchemaConstraints(t *testing.T) {
 		"a deletion record with a measure":     "UPDATE seller.store_closures SET closed_by = 'ACCOUNT_DELETION', closed_by_measure_id = '" + measureID + "'" + current,
 		"a reopening before the closing":       "UPDATE seller.store_closures SET reopened_at = closed_at - interval '1 second'" + current,
 		"a second current closure":             "INSERT INTO seller.store_closures (store_id, closed_at, closed_by) SELECT store_id, closed_at + interval '1 second', 'ACCOUNT_OWNER' FROM seller.store_closures" + current,
-		"a purged store that still has a logo": "UPDATE seller.stores SET pii_purged_at = now(), store_name = NULL, logo_key = 'x', logo_asset_id = 'x' WHERE store_id = $1",
+		"a purged store that still has a logo": "UPDATE seller.stores SET pii_purged_at = now(), store_name = NULL, logo_key = 'x', logo_asset_id = uuidv7() WHERE store_id = $1",
 	} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, sql, s.StoreID); err == nil {
 			t.Fatalf("DB accepted %s: %s", name, sql)
@@ -104,7 +102,6 @@ func TestClosureSchemaConstraints(t *testing.T) {
 	}
 }
 
-// migration 對既有的已關閉 stint 回填 closed_by，再設「已關閉一定有紀錄」的 CHECK；沒有回填的話這支 migration 套不上去。
 func TestClosureMigrationBackfillsStoresClosedBeforeTheRecordExisted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -145,7 +142,6 @@ func TestClosureMigrationBackfillsStoresClosedBeforeTheRecordExisted(t *testing.
 	}
 }
 
-// openAt 在 at 這個時間開一家名為 name 的店。
 func (f *fixture) openAt(t *testing.T, at time.Time, name string) Store {
 	t.Helper()
 	f.now = at
@@ -164,7 +160,6 @@ func storeIDs(items []StoreListItem) []int64 {
 	return out
 }
 
-// 翻頁不重不漏：同一個建立時間的店家以 store_id 決定順序，翻頁途中新開的店不會讓已經列過的店再出現或漏掉。
 func TestAdminStoresKeysetPagesHaveNoGapsOrDuplicates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -174,7 +169,6 @@ func TestAdminStoresKeysetPagesHaveNoGapsOrDuplicates(t *testing.T) {
 	for i, offset := range []int{0, 0, 1, 2, 2, 2, 3} {
 		created = append(created, f.openAt(t, base.Add(time.Duration(offset)*time.Hour), "店"+string(rune('甲'+i))))
 	}
-	// 期望的順序：建立時間新到舊，同時間的 store_id 大到小。
 	want := slices.Clone(created)
 	slices.SortStableFunc(want, func(a, b Store) int {
 		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
@@ -212,7 +206,6 @@ func TestAdminStoresKeysetPagesHaveNoGapsOrDuplicates(t *testing.T) {
 		}
 	}
 
-	// 翻頁途中有新店：它比游標新，不在後面的頁；其餘的店一個不漏、一個不重。
 	first, err := f.module.AdminStores(ctx, StoreListInput{PageSize: 3})
 	must(t, err)
 	late := f.openAt(t, base.Add(10*time.Hour), "店晚")
@@ -255,7 +248,6 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 	}
 	idsOf := func(in StoreListInput) []int64 { return storeIDs(list(in)) }
 
-	// 預設只列目前的店家，已關閉的要明列。
 	if got := idsOf(StoreListInput{}); slices.Contains(got, closing.StoreID) || len(got) != 3 {
 		t.Fatalf("default=%v", got)
 	}
@@ -268,7 +260,6 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 	if got := idsOf(StoreListInput{Statuses: []Status{PendingDeletion}}); len(got) != 0 {
 		t.Fatalf("pending=%v", got)
 	}
-	// 店名、電話、store_code；% 與 _ 不是萬用字元；電話號碼不會被當成 store_code。
 	if got := idsOf(StoreListInput{Query: "小農"}); !slices.Equal(got, []int64{farm.StoreID}) {
 		t.Fatalf("name=%v", got)
 	}
@@ -283,7 +274,6 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 			t.Fatalf("query %q matched %v", q, got)
 		}
 	}
-	// 停權與 KYC 流程是推導出來的，不是儲存的篩選。
 	byID := map[int64]StoreListItem{}
 	for _, item := range list(StoreListInput{}) {
 		byID[item.Store.StoreID] = item
@@ -292,15 +282,13 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 		t.Fatalf("suspension: %+v", byID)
 	}
 	for id, item := range byID {
-		if item.KYCFlow != FlowNotStarted {
-			t.Fatalf("store %d flow=%s", id, item.KYCFlow)
+		if item.KYCStatus != nil {
+			t.Fatalf("store %d 沒有申請，卻有申請狀態 %s", id, *item.KYCStatus)
 		}
 	}
-	// 不合法的篩選值被拒絕，不被忽略。
 	if _, err := f.module.AdminStores(ctx, StoreListInput{Statuses: []Status{"WEIRD"}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("status: %v", err)
 	}
-	// 「待審核」不是儲存的事實，是待辦的成員（KYCAwaitingReview）：SUBMITTED 與草稿、不認得的值一樣被拒絕。
 	for _, bad := range []KYCStatus{KYCStatusDraft, KYCStatusSubmitted, "WEIRD"} {
 		if _, err := f.module.AdminStores(ctx, StoreListInput{KYCStatus: &bad}); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("kyc %s: %v", bad, err)
@@ -317,51 +305,50 @@ func TestAdminStoresFilterByKYCStatusAndShowTheFlow(t *testing.T) {
 	ctx := context.Background()
 	_, noApplication := f.open(t)
 	accountDraft, draftOnly := f.open(t)
-	f.savedDraft(t, kycDraft(accountDraft, idA, bankAcct))
-	_, submittedStore, _ := f.submitted(t, idB, "012345678902")
-	_, approvedStore, toApprove := f.submitted(t, idC, "012345678903")
+	f.savedDraft(t, kycDraft(accountDraft))
+	_, submittedStore, _ := f.submitted(t)
+	_, approvedStore, toApprove := f.submitted(t)
 	must(t, approve(f, toApprove))
 
-	list := func(status KYCStatus) map[int64]KYCFlowStatus {
+	list := func(status KYCStatus) map[int64]*KYCStatus {
 		t.Helper()
 		page, err := f.module.AdminStores(ctx, StoreListInput{KYCStatus: &status})
 		must(t, err)
-		out := map[int64]KYCFlowStatus{}
+		out := map[int64]*KYCStatus{}
 		for _, item := range page.Items {
-			out[item.Store.StoreID] = item.KYCFlow
+			out[item.Store.StoreID] = item.KYCStatus
 		}
 		return out
 	}
 	awaiting, err := f.module.AdminStores(ctx, StoreListInput{KYCAwaitingReview: true})
 	must(t, err)
-	if len(awaiting.Items) != 1 || awaiting.Items[0].Store.StoreID != submittedStore.StoreID || awaiting.Items[0].KYCFlow != FlowSubmitted {
+	if len(awaiting.Items) != 1 || awaiting.Items[0].Store.StoreID != submittedStore.StoreID || awaiting.Items[0].KYCStatus == nil || *awaiting.Items[0].KYCStatus != KYCStatusSubmitted {
 		t.Fatalf("awaiting review=%+v", awaiting.Items)
 	}
-	if got := list(KYCStatusApproved); len(got) != 1 || got[approvedStore.StoreID] == FlowNotStarted || got[approvedStore.StoreID] == FlowSubmitted {
+	if got := list(KYCStatusApproved); len(got) != 1 || got[approvedStore.StoreID] == nil || *got[approvedStore.StoreID] != KYCStatusApproved {
 		t.Fatalf("approved=%v", got)
 	}
 	if got := list(KYCStatusRejected); len(got) != 0 {
 		t.Fatalf("rejected=%v", got)
 	}
-	// 沒有篩選時，草稿的店家只顯示它的流程狀態，沒有申請的是 NOT_STARTED。
 	page, err := f.module.AdminStores(ctx, StoreListInput{})
 	must(t, err)
-	flows := map[int64]KYCFlowStatus{}
+	statuses := map[int64]*KYCStatus{}
 	for _, item := range page.Items {
-		flows[item.Store.StoreID] = item.KYCFlow
+		statuses[item.Store.StoreID] = item.KYCStatus
 	}
-	if flows[noApplication.StoreID] != FlowNotStarted || flows[draftOnly.StoreID] != FlowDraft || flows[submittedStore.StoreID] != FlowSubmitted {
-		t.Fatalf("flows=%v", flows)
+	if statuses[noApplication.StoreID] != nil || statuses[draftOnly.StoreID] == nil || *statuses[draftOnly.StoreID] != KYCStatusDraft ||
+		statuses[submittedStore.StoreID] == nil || *statuses[submittedStore.StoreID] != KYCStatusSubmitted {
+		t.Fatalf("statuses=%v", statuses)
 	}
 }
 
-// 統計：目前的店家總數、依 KYC 申請狀態的家數、台北本月新開的家數（邊界是台北的月初，不是 UTC 的）。
 func TestAdminStoreStats(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	taipeiSep30 := time.Date(2026, 9, 30, 15, 59, 59, 0, time.UTC) // 台北 9/30 23:59:59
-	taipeiOct1 := time.Date(2026, 9, 30, 16, 0, 0, 0, time.UTC)    // 台北 10/1 00:00:00
+	taipeiSep30 := time.Date(2026, 9, 30, 15, 59, 59, 0, time.UTC)
+	taipeiOct1 := time.Date(2026, 9, 30, 16, 0, 0, 0, time.UTC)
 	f.openAt(t, taipeiSep30, "九月的店")
 	f.openAt(t, taipeiOct1, "十月的店一")
 	f.openAt(t, taipeiOct1.Add(10*24*time.Hour), "十月的店二")
@@ -369,23 +356,21 @@ func TestAdminStoreStats(t *testing.T) {
 	f.now = taipeiOct1.Add(time.Hour)
 	_, err := f.module.CloseCurrent(ctx, closedAccount)
 	must(t, err)
-	_, _, _ = f.submitted(t, idB, "012345678902")
-	_, _, toApprove := f.submitted(t, idC, "012345678903")
+	_, _, _ = f.submitted(t)
+	_, _, toApprove := f.submitted(t)
 	must(t, approve(f, toApprove))
-	_, _, toReject := f.submitted(t, idRep, "012345678904")
+	_, _, toReject := f.submitted(t)
 	_, err = f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: toReject.ID, ExpectedVersion: toReject.Version, AdminID: 9, Issues: anIssue(), Reason: "照片不清楚"})
 	must(t, err)
 	accountDraft, _ := f.open(t)
-	f.savedDraft(t, kycDraft(accountDraft, idA, bankAcct))
+	f.savedDraft(t, kycDraft(accountDraft))
 
-	// 目前的店家：測月界的三家、三家有申請的、一家草稿，共 7 家（已關閉的不算）；其中九月那家以外的 6 家是十月開的。
 	f.now = time.Date(2026, 10, 20, 4, 0, 0, 0, time.UTC)
 	stats, err := f.module.AdminStoreStats(ctx)
 	must(t, err)
 	if want := (StoreStats{Total: 7, KYCAwaitingReview: 1, KYCApproved: 1, KYCRejected: 1, NewThisMonth: 6}); stats != want {
 		t.Fatalf("stats=%+v want=%+v", stats, want)
 	}
-	// 月界是台北的：時鐘退回 9/30 台北晚上，十月的店不算本月，九月的店算。
 	f.now = taipeiSep30
 	stats, err = f.module.AdminStoreStats(ctx)
 	must(t, err)
@@ -400,26 +385,20 @@ func TestStoreKYC(t *testing.T) {
 	ctx := context.Background()
 	_, none := f.open(t)
 	draftAccount, draft := f.open(t)
-	f.savedDraft(t, kycDraft(draftAccount, idA, bankAcct))
-	submittedAccount, submittedStore, submitted := f.submitted(t, idB, "012345678902")
+	f.savedDraft(t, kycDraft(draftAccount))
+	submittedAccount, submittedStore, submitted := f.submitted(t)
 
 	if _, ok, err := f.module.StoreKYC(ctx, none.StoreID); err != nil || ok {
 		t.Fatalf("no application: ok=%v err=%v", ok, err)
 	}
-	// 草稿是賣家自己的，後台讀不到。
 	if _, ok, err := f.module.StoreKYC(ctx, draft.StoreID); err != nil || ok {
 		t.Fatalf("draft: ok=%v err=%v", ok, err)
 	}
 	got, ok, err := f.module.StoreKYC(ctx, submittedStore.StoreID)
 	must(t, err)
-	if !ok || got.ID != submitted.ID || got.Status != KYCStatusSubmitted || got.Flow == nil || got.Flow.Status != FlowSubmitted ||
-		got.SubmittedAt == nil || got.StoreID != submittedStore.StoreID || got.AccountID != submittedAccount {
+	if !ok || got.ID != submitted.ID || got.Status != KYCStatusSubmitted || got.SubmittedAt == nil || got.StoreID != submittedStore.StoreID || got.AccountID != submittedAccount {
 		t.Fatalf("got=%+v ok=%v", got, ok)
 	}
-	if got.IDCardNoMasked == nil || strings.Contains(*got.IDCardNoMasked, idB) || strings.Contains(*got.BankAccountMasked, "012345678902") {
-		t.Fatalf("the view must be masked: %+v", got)
-	}
-	// 取消之後也讀不到。
 	if _, err := f.module.CancelKYC(ctx, CancelKYCInput{AccountID: submittedAccount, ExpectedVersion: submitted.Version}); err != nil {
 		t.Fatal(err)
 	}
@@ -434,10 +413,9 @@ func TestStoreKYC(t *testing.T) {
 	}
 }
 
-// approvedWith 開店、送出並核准一份申請（PayUni 註冊是 PENDING，job 還沒跑）。
-func (f *fixture) approvedWith(t *testing.T, idCard, bank string) (int64, Store) {
+func (f *fixture) approvedWith(t *testing.T) (int64, Store) {
 	t.Helper()
-	accountID, s, submitted := f.submitted(t, idCard, bank)
+	accountID, s, submitted := f.submitted(t)
 	must(t, approve(f, submitted))
 	return accountID, s
 }
@@ -457,22 +435,20 @@ func listIDs(t *testing.T, f *fixture, in StoreListInput) []int64 {
 	}
 }
 
-// 篩選的是目前那一筆還沒取消的申請：取消之後重新送出的店家，用 CANCELLED 篩選是 InvalidInput（不是比對到歷史上那一筆），
-// 取消後沒有重新送出的店家不在任何 KYC 狀態的結果裡。
 func TestAdminStoresKYCFilterOnlyMatchesTheCurrentApplication(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	resubmittedAccount, resubmitted, first := f.submitted(t, idB, "012345678902")
+	resubmittedAccount, resubmitted, first := f.submitted(t)
 	_, err := f.module.CancelKYC(ctx, CancelKYCInput{AccountID: resubmittedAccount, ExpectedVersion: first.Version})
 	must(t, err)
-	again := f.savedDraft(t, kycDraft(resubmittedAccount, idB, "012345678902"))
+	again := f.savedDraft(t, kycDraft(resubmittedAccount))
 	if again.ID == first.ID {
 		t.Fatal("重建的申請應該是新的一列")
 	}
 	_, err = f.module.SubmitKYC(ctx, SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: resubmittedAccount, ExpectedVersion: again.Version})
 	must(t, err)
-	cancelledAccount, cancelledOnly, toCancel := f.submitted(t, idC, "012345678903")
+	cancelledAccount, cancelledOnly, toCancel := f.submitted(t)
 	_, err = f.module.CancelKYC(ctx, CancelKYCInput{AccountID: cancelledAccount, ExpectedVersion: toCancel.Version})
 	must(t, err)
 
@@ -481,7 +457,6 @@ func TestAdminStoresKYCFilterOnlyMatchesTheCurrentApplication(t *testing.T) {
 			t.Fatalf("filter %s: %v", status, err)
 		}
 	}
-	// 「待審核」是待辦的成員（KYCAwaitingReview），不是儲存的狀態：只有重送的那家（營運中、審核中）。
 	if got := listIDs(t, f, StoreListInput{KYCAwaitingReview: true}); !slices.Equal(got, []int64{resubmitted.StoreID}) {
 		t.Fatalf("submitted=%v want=%v", got, resubmitted.StoreID)
 	}
@@ -494,40 +469,21 @@ func TestAdminStoresKYCFilterOnlyMatchesTheCurrentApplication(t *testing.T) {
 	page, err := f.module.AdminStores(ctx, StoreListInput{})
 	must(t, err)
 	for _, item := range page.Items {
-		if item.Store.StoreID == cancelledOnly.StoreID && item.KYCFlow != FlowNotStarted {
-			t.Fatalf("a store with only a cancelled application is NOT_STARTED, got %s", item.KYCFlow)
+		if item.Store.StoreID == cancelledOnly.StoreID && item.KYCStatus != nil {
+			t.Fatalf("a store with only a cancelled application has no application status, got %s", *item.KYCStatus)
 		}
 	}
 }
 
-// 帳號、PayUni 綁定狀態與停權的篩選。停權和能力檢查是同一個定義：結束、到期之後篩選與 CapabilitiesOf 一起變。
-func TestAdminStoresFilterByAccountBindStatusAndSuspension(t *testing.T) {
+func TestAdminStoresFilterByAccountAndSuspension(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	boundAccount, bound := f.approvedWith(t, idA, bankAcct)
-	f.sync(t, bound.StoreID)
-	_, failed := f.approvedWith(t, idB, "012345678902")
-	f.payuni.bindErr = []error{apiErr("AGENT03003")}
-	f.sync(t, failed.StoreID)
-	_, pending := f.approvedWith(t, idC, "012345678903")
+	boundAccount, bound := f.approvedWith(t)
+	_, second := f.approvedWith(t)
+	_, third := f.approvedWith(t)
 	_, none := f.open(t)
-	all := []int64{bound.StoreID, failed.StoreID, pending.StoreID, none.StoreID}
-	slices.Sort(all)
 
-	for status, want := range map[PayUniBindStatus][]int64{
-		BindStatusBound: {bound.StoreID}, BindStatusFailed: {failed.StoreID}, BindStatusPending: {pending.StoreID},
-	} {
-		if got := listIDs(t, f, StoreListInput{PayUniBindStatus: &status}); !slices.Equal(got, want) {
-			t.Fatalf("bind %s=%v want=%v", status, got, want)
-		}
-	}
-	weird := PayUniBindStatus("WEIRD")
-	if _, err := f.module.AdminStores(ctx, StoreListInput{PayUniBindStatus: &weird}); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("weird bind: %v", err)
-	}
-
-	// 帳號：完全相符，換過店的帳號有兩個 stint。
 	if got := listIDs(t, f, StoreListInput{AccountID: &boundAccount}); !slices.Equal(got, []int64{bound.StoreID}) {
 		t.Fatalf("account=%v", got)
 	}
@@ -551,7 +507,6 @@ func TestAdminStoresFilterByAccountBindStatusAndSuspension(t *testing.T) {
 		t.Fatalf("other account=%v", got)
 	}
 
-	// 停權：風險停權、結束；認定的停權到期。篩選與停權狀態（stint.Derive，能力檢查的來源）永遠一致。
 	yes, no := true, false
 	check := func(label string, want []int64) {
 		t.Helper()
@@ -573,16 +528,50 @@ func TestAdminStoresFilterByAccountBindStatusAndSuspension(t *testing.T) {
 		}
 	}
 	check("nobody", nil)
-	rec := f.suspend(t, failed.StoreID)
-	check("risk suspension", []int64{failed.StoreID})
+	rec := f.suspend(t, second.StoreID)
+	check("risk suspension", []int64{second.StoreID})
 	_, err = f.lift(ctx, rec)
 	must(t, err)
 	check("ended", nil)
 	ends := f.now.Add(48 * time.Hour)
-	f.violate(t, pending.StoreID, SeverityHigh, MeasureSuspension, &ends)
-	check("violation suspension", []int64{pending.StoreID})
+	f.violate(t, third.StoreID, SeverityHigh, MeasureSuspension, &ends)
+	check("violation suspension", []int64{third.StoreID})
 	f.now = ends.Add(time.Second)
 	check("violation suspension expired", nil)
 	f.suspend(t, none.StoreID)
 	check("risk suspension again", []int64{none.StoreID})
+}
+
+func TestStoresByIDsKeepsRequestOrderDedupesAndFailsOnAMissingID(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, a := f.open(t)
+	_, b := f.open(t)
+	ownerAccount, closing := f.open(t)
+	_, err := f.module.CloseCurrent(ctx, ownerAccount)
+	must(t, err)
+
+	got, err := f.module.StoresByIDs(ctx, []int64{b.StoreID, closing.StoreID, a.StoreID, b.StoreID})
+	must(t, err)
+	order := make([]int64, len(got))
+	for i, s := range got {
+		order[i] = s.StoreID
+	}
+	if !slices.Equal(order, []int64{b.StoreID, closing.StoreID, a.StoreID}) {
+		t.Fatalf("request order, duplicates once, closed store included: %v", order)
+	}
+	if got[1].Closure == nil {
+		t.Fatalf("the closed store keeps its closure: %+v", got[1])
+	}
+
+	if _, err := f.module.StoresByIDs(ctx, []int64{a.StoreID, 999999999}); apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("a missing id fails the whole batch: %v", err)
+	}
+	if out, err := f.module.StoresByIDs(ctx, nil); err != nil || len(out) != 0 {
+		t.Fatalf("empty input: %v %v", out, err)
+	}
+	if _, err := f.module.StoresByIDs(ctx, []int64{0}); err == nil {
+		t.Fatal("a non-positive id is rejected")
+	}
 }

@@ -88,9 +88,6 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 				icon: "policy",
 			},
 			{
-				// 站外業者主檔（尚未加入平台的目標賣家名單，供業務團隊追蹤入駐進度）。
-				// 圖示與同組的「賣家管理／審核」（storefront）刻意錯開，避免兩個
-				// 入口在側欄一眼看起來像同一個功能。
 				href: "/admin/seller-prospects",
 				label: "站外業者",
 				icon: "store",
@@ -98,9 +95,9 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 			{ href: "/admin/members", label: "買家管理", icon: "group" },
 			{ href: "/admin/products", label: "商品管理", icon: "nutrition" },
 			{
-				href: "/admin/category-audit",
-				label: "分類審核",
-				icon: "library_add_check",
+				href: "/admin/collections",
+				label: "商品集合",
+				icon: "inventory_2",
 			},
 		],
 	},
@@ -120,61 +117,27 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 		],
 	},
 	{
-		// 發票 / 稅務（58A §B-3.1.1）。這是**唯一**必須手動登記的地方：ADM 沒有
-		// 路由清冊 gate，`src/app/admin/<path>/page.tsx` 存在即成路由 ⇒ 漏了這一段，
-		// 頁面存在、路由通、但沒有任何入口找得到它。
-		//
-		// A03／A06／A08／A09／A11／A13 刻意不進來：詳情頁與表單頁的入口在各自的
-		// 佇列頁（同 merchants/[id]、disputes/[id] 的慣例）。
-		section: "發票 / 稅務",
-		items: [
-			{
-				// exact 是必要的：選中判定是 prefix 比對（Sidebar 下方 isActive），
-				// 少了它，進 /admin/invoices/jobs 時「發票營運總覽」會跟著一起亮。
-				href: "/admin/invoices",
-				label: "發票營運總覽",
-				icon: "receipt_long",
-				exact: true,
-			},
-			{
-				href: "/admin/invoices/tax-reviews",
-				label: "稅務身分審核",
-				icon: "account_balance",
-			},
-			{
-				href: "/admin/invoices/provider-accounts",
-				label: "AMEGO 串接監控",
-				icon: "electrical_services",
-			},
-			{
-				href: "/admin/invoices/jobs",
-				label: "發票工作與異常",
-				icon: "crisis_alert",
-			},
-			{
-				href: "/admin/invoices/complaints",
-				label: "未收到發票申訴",
-				icon: "support_agent",
-			},
-			{
-				href: "/admin/invoices/documents",
-				label: "發票文件查詢",
-				icon: "search",
-			},
-			{
-				href: "/admin/invoices/audit-logs",
-				label: "發票稽核紀錄",
-				icon: "policy",
-			},
-		],
-	},
-	{
 		section: "行銷 / 營運",
 		items: [
 			{ href: "/admin/banners", label: "管理 Banner", icon: "image" },
 			{
-				href: "/admin/notification-templates",
-				label: "通知模板管理",
+				href: "/admin/home-layout",
+				label: "首頁版面",
+				icon: "grid_view",
+			},
+			{
+				href: "/admin/announcements",
+				label: "系統公告",
+				icon: "campaign",
+			},
+			{
+				href: "/admin/coupons",
+				label: "優惠券",
+				icon: "sell",
+			},
+			{
+				href: "/admin/unreached-notifications",
+				label: "未觸達通知",
 				icon: "notifications",
 			},
 			{ href: "/admin/ai-styles", label: "AI 修圖管理", icon: "wand_stars" },
@@ -182,11 +145,6 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 				href: "/admin/app-versions",
 				label: "App 版本管理",
 				icon: "mobile",
-			},
-			{
-				href: "/admin/membership-plans",
-				label: "會員方案目錄",
-				icon: "diamond",
 			},
 		],
 	},
@@ -207,7 +165,6 @@ const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
 	ref,
 ) {
 	const pathname = usePathname();
-	// 登入的管理員，只供顯示；載入中與讀取失敗時顯示預設值。
 	const { data: session } = useQuery(
 		IdentityAdminService.method.getSession,
 		{},
@@ -299,7 +256,7 @@ const Sidebar = forwardRef<HTMLElement, SidebarProps>(function Sidebar(
 				tabIndex={-1}
 			>
 				{sidebarContent}
-				{/* 抽屜是最上層的 modal 時，toast 寫進這裡（aria-modal 面板之外的內容可能不進無障礙樹）。 */}
+
 				{open && <ToastRegions />}
 			</aside>
 		);

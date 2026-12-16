@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
+import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useRouter } from "next/navigation";
@@ -13,7 +14,6 @@ import { useEnvironment } from "@/services/environment";
 
 interface DashboardStats {
 	memberCount: number;
-	productCount: number;
 	orderCount: number;
 }
 
@@ -22,15 +22,18 @@ const Dashboard: React.FC = () => {
 	const { environment } = useEnvironment();
 	const [stats, setStats] = useState<DashboardStats>({
 		memberCount: 0,
-		productCount: 0,
 		orderCount: 0,
 	});
-	// 商家數與待審核數（SellerAdminService.GetStoreStats）
 	const storeStats = useConnectQuery(
 		SellerAdminService.method.getStoreStats,
 		{},
 	);
 	const refetchStoreStats = storeStats.refetch;
+	const productStats = useConnectQuery(
+		CatalogAdminService.method.getProductStats,
+		{},
+	);
+	const refetchProductStats = productStats.refetch;
 	const [lastUpdate, setLastUpdate] = useState<string>("--");
 	const [isLoading, setIsLoading] = useState(true);
 
@@ -39,22 +42,6 @@ const Dashboard: React.FC = () => {
 		try {
 			setLastUpdate(new Date().toLocaleTimeString("zh-TW"));
 
-			// GET /api/v1/admin/products → returns total
-			try {
-				const res = await api.get<{ code: number; data: { total: number } }>(
-					"/api/v1/admin/products?page=1&page_size=1",
-				);
-				if (res?.data) {
-					setStats((prev) => ({
-						...prev,
-						productCount: res.data.total || 0,
-					}));
-				}
-			} catch (e) {
-				console.warn("Product stats not available:", e);
-			}
-
-			// GET /api/v1/admin/orders → returns total
 			try {
 				const res = await api.get<{ code: number; data: { total: number } }>(
 					"/api/v1/admin/orders?page=1&page_size=1",
@@ -75,8 +62,6 @@ const Dashboard: React.FC = () => {
 		}
 	}, []);
 
-	// environment 是刻意的 refetch trigger:api 層由 environmentService(module singleton) 取 gateway URL,
-	// 切換環境須重載;在 body 引用 environment 使其成為 biome 可見的真實依賴。
 	useEffect(() => {
 		refreshDashboard();
 		void environment;
@@ -84,7 +69,6 @@ const Dashboard: React.FC = () => {
 
 	return (
 		<div>
-			{/* Page Header */}
 			<div className="page-header">
 				<div>
 					<h1 className="page-title">平台總覽</h1>
@@ -99,6 +83,7 @@ const Dashboard: React.FC = () => {
 						onClick={() => {
 							void refreshDashboard();
 							void refetchStoreStats();
+							void refetchProductStats();
 						}}
 						disabled={isLoading}
 					>
@@ -108,7 +93,6 @@ const Dashboard: React.FC = () => {
 				</div>
 			</div>
 
-			{/* Stats Row */}
 			<div className="stats-row-v2">
 				<button
 					type="button"
@@ -129,7 +113,11 @@ const Dashboard: React.FC = () => {
 				<div className="stat-card-clickable">
 					<StatsCard
 						label="商品總數"
-						value={isLoading ? "--" : stats.productCount.toLocaleString()}
+						value={formatStat(
+							productStats.data?.totalProducts,
+							productStats.isLoading,
+							productStats.isError,
+						)}
 						icon="inventory_2"
 						variant="success"
 					/>
@@ -160,7 +148,6 @@ const Dashboard: React.FC = () => {
 				</button>
 			</div>
 
-			{/* Quick Actions */}
 			<div className="card">
 				<div className="card-header">
 					<h3>
@@ -192,14 +179,6 @@ const Dashboard: React.FC = () => {
 						>
 							<MaterialSymbol name="currency_exchange" />
 							<span>訂單管理</span>
-						</button>
-						<button
-							type="button"
-							className="btn admin-quick-action"
-							onClick={() => router.push("/admin/category-audit")}
-						>
-							<MaterialSymbol name="device_hub" />
-							<span>分類管理</span>
 						</button>
 					</div>
 				</div>

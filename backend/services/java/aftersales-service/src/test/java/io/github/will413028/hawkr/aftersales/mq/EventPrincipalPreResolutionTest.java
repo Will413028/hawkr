@@ -24,22 +24,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * issue #2294 P1-2：出路 4 的短 tx 內<b>不得有網路呼叫</b>。
- *
- * <p>兩組斷言：
- * <ul>
- *   <li><b>tx 內零「身分反解」gRPC</b>（限定詞是認真的，見下方 P1-B 註解）：帶 {@link EventPrincipals} 的三支 {@code tryPublishXxx}（＝ B1／B2／B3
- *       在 {@code @Transactional} 內呼叫的那三支）跑完之後，seller／buyer gRPC client
- *       <b>完全沒有被碰過</b>。這是修復前後的鑑別點——修復前每一支都會在 tx 內打兩次無 deadline 的
- *       gRPC（payload 一次 ＋ {@code emitSellerAfterSaleUpdated} 再一次）。</li>
- *   <li><b>strict 解析語意</b>：{@code resolveEventPrincipals} 任一側失敗即拋
- *       {@link PrincipalResolutionFailedException}，<b>不</b>降級成 null／0 把事件照發
- *       （那會讓排程用一則永遠路由不到收件人的通知，換掉一次本來會成功的重試）。</li>
- * </ul>
- */
 class EventPrincipalPreResolutionTest {
-
     private ObsRabbitPublisher obsRabbitPublisher;
     private SellerGrpcClient sellerGrpcClient;
     private BuyerGrpcClient buyerGrpcClient;
@@ -47,7 +32,6 @@ class EventPrincipalPreResolutionTest {
 
     private static final long STORE_ID = 7001L;
     private static final long BUYER_ID = 9001L;
-    /** 刻意與 storeId／buyerId 皆不同：同值測不出「有沒有真的用預解值」。 */
     private static final EventPrincipals PRINCIPALS = new EventPrincipals(42L, 55L);
 
     @BeforeEach
@@ -57,12 +41,6 @@ class EventPrincipalPreResolutionTest {
         buyerGrpcClient = mock(BuyerGrpcClient.class);
         publisher = new AfterSalesEventPublisherImpl(obsRabbitPublisher, sellerGrpcClient, buyerGrpcClient);
     }
-
-    // ==================== tx 內零身分反解 gRPC ====================
-    // ⚠️ 範圍限定（issue #2294 P1-B）：本組只 verifyNoInteractions seller／buyer 兩個 client，
-    //    量不到 payment。ATM 路徑的 createRefund 仍在 tx 內（ReturnReceiptService
-    //    .createRefundTaskAndAdvanceStatus 的 javadoc 有完整說明），不要把本組的綠燈
-    //    讀成「tx 內已經沒有任何 gRPC」。
 
     @Test
     @DisplayName("B2 tryPublishCaseAutoRejected(principals)：tx 內零身分反解 gRPC，payload 用預解值")
@@ -101,23 +79,8 @@ class EventPrincipalPreResolutionTest {
     }
 
     @Test
-    @DisplayName("B7 tryPublishAwaitingBuyerRefundPage(principals)：tx 內零身分反解 gRPC，payload 用預解值")
-    void tryPublishAwaitingBuyerRefundPage_doesNotCallGrpcInsideTx() throws Exception {
-        publisher.tryPublishAwaitingBuyerRefundPage("O100", "A001", 9999L, BUYER_ID, PRINCIPALS);
-
-        verifyNoInteractions(sellerGrpcClient, buyerGrpcClient);
-        Map<?, ?> payload = capturePayload("aftersales.refund.awaiting_buyer_page");
-        // 55 ＝ 預解值；9001 ＝ 未反解的 raw buyer_id。兩者不同才測得出「有沒有真的用預解值」
-        assertEquals("55", payload.get("notify_buyer_account_id"));
-        assertEquals(String.valueOf(BUYER_ID), payload.get("buyer_id"));
-    }
-
-    // ==================== strict 解析語意 ====================
-
-    @Test
     @DisplayName("resolveEventPrincipals：seller 反解失敗 → 拋，不降級")
     void resolveEventPrincipals_sellerFailure_throws() {
-        // SellerGrpcClient 內部 catch 後回 null ＝ 該次 gRPC 失敗（非 null storeId 成功時必回非 null）
         when(sellerGrpcClient.resolveAccountIdForStore(STORE_ID)).thenReturn(null);
 
         assertThrows(PrincipalResolutionFailedException.class,

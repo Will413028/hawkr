@@ -12,8 +12,42 @@ import (
 	"uuid"
 )
 
+const commentByRequest = `-- name: CommentByRequest :one
+SELECT id, post_id, parent_id, reply_to_id, actor_kind, actor_id, body, created_at, updated_at, deleted_at, thread_id, counted, version, request_id, request_hash FROM social.comments
+WHERE actor_kind = $1 AND actor_id = $2 AND request_id = $3
+`
+
+type CommentByRequestParams struct {
+	ActorKind string
+	ActorID   int64
+	RequestID *uuid.UUID
+}
+
+func (q *Queries) CommentByRequest(ctx context.Context, arg CommentByRequestParams) (SocialComment, error) {
+	row := q.db.QueryRow(ctx, commentByRequest, arg.ActorKind, arg.ActorID, arg.RequestID)
+	var i SocialComment
+	err := row.Scan(
+		&i.ID,
+		&i.PostID,
+		&i.ParentID,
+		&i.ReplyToID,
+		&i.ActorKind,
+		&i.ActorID,
+		&i.Body,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.ThreadID,
+		&i.Counted,
+		&i.Version,
+		&i.RequestID,
+		&i.RequestHash,
+	)
+	return i, err
+}
+
 const getComment = `-- name: GetComment :one
-SELECT c.id, c.post_id, c.parent_id, c.reply_to_id, c.actor_kind, c.actor_id, c.body, c.created_at, c.updated_at, c.deleted_at, c.thread_id, c.counted, p.store_id AS post_store_id
+SELECT c.id, c.post_id, c.parent_id, c.reply_to_id, c.actor_kind, c.actor_id, c.body, c.created_at, c.updated_at, c.deleted_at, c.thread_id, c.counted, c.version, c.request_id, c.request_hash, p.store_id AS post_store_id
 FROM social.comments c
 JOIN social.posts p ON p.id = c.post_id
 WHERE c.id = $1
@@ -40,6 +74,9 @@ func (q *Queries) GetComment(ctx context.Context, id uuid.UUID) (GetCommentRow, 
 		&i.SocialComment.DeletedAt,
 		&i.SocialComment.ThreadID,
 		&i.SocialComment.Counted,
+		&i.SocialComment.Version,
+		&i.SocialComment.RequestID,
+		&i.SocialComment.RequestHash,
 		&i.PostStoreID,
 	)
 	return i, err
@@ -62,28 +99,28 @@ func (q *Queries) GetCommentCounts(ctx context.Context, id uuid.UUID) (GetCommen
 }
 
 const insertComment = `-- name: InsertComment :one
-
-INSERT INTO social.comments (id, post_id, parent_id, reply_to_id, actor_kind, actor_id, body, created_at, updated_at)
+INSERT INTO social.comments (id, post_id, parent_id, reply_to_id, actor_kind, actor_id, body, created_at, updated_at, request_id, request_hash)
 VALUES (
     $1, $2, $3, $4, $5, $6,
-    $7::text, $8, $8
+    $7::text, $8, $8, $9, $10
 )
-RETURNING id, post_id, parent_id, reply_to_id, actor_kind, actor_id, body, created_at, updated_at, deleted_at, thread_id, counted
+ON CONFLICT (actor_kind, actor_id, request_id) DO NOTHING
+RETURNING id, post_id, parent_id, reply_to_id, actor_kind, actor_id, body, created_at, updated_at, deleted_at, thread_id, counted, version, request_id, request_hash
 `
 
 type InsertCommentParams struct {
-	ID        uuid.UUID
-	PostID    uuid.UUID
-	ParentID  *uuid.UUID
-	ReplyToID *uuid.UUID
-	ActorKind string
-	ActorID   int64
-	Body      string
-	Now       time.Time
+	ID          uuid.UUID
+	PostID      uuid.UUID
+	ParentID    *uuid.UUID
+	ReplyToID   *uuid.UUID
+	ActorKind   string
+	ActorID     int64
+	Body        string
+	Now         time.Time
+	RequestID   *uuid.UUID
+	RequestHash []byte
 }
 
-// 貼文的留言的寫入與店主、作者自己的讀取。帶「公開可讀、可見」規則的讀取（列表、佔位項目、回覆的對象檢查、隱藏旗標）是 go-jet 建的，
-// 在 internal/reads，規則在 internal/visibility。
 func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) (SocialComment, error) {
 	row := q.db.QueryRow(ctx, insertComment,
 		arg.ID,
@@ -94,6 +131,8 @@ func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) (S
 		arg.ActorID,
 		arg.Body,
 		arg.Now,
+		arg.RequestID,
+		arg.RequestHash,
 	)
 	var i SocialComment
 	err := row.Scan(
@@ -109,16 +148,19 @@ func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) (S
 		&i.DeletedAt,
 		&i.ThreadID,
 		&i.Counted,
+		&i.Version,
+		&i.RequestID,
+		&i.RequestHash,
 	)
 	return i, err
 }
 
 const lockComment = `-- name: LockComment :one
-SELECT c.id, c.post_id, c.parent_id, c.reply_to_id, c.actor_kind, c.actor_id, c.body, c.created_at, c.updated_at, c.deleted_at, c.thread_id, c.counted, p.store_id AS post_store_id
+SELECT c.id, c.post_id, c.parent_id, c.reply_to_id, c.actor_kind, c.actor_id, c.body, c.created_at, c.updated_at, c.deleted_at, c.thread_id, c.counted, c.version, c.request_id, c.request_hash, p.store_id AS post_store_id
 FROM social.comments c
 JOIN social.posts p ON p.id = c.post_id
 WHERE c.id = $1
-FOR UPDATE OF c
+FOR NO KEY UPDATE OF c
 `
 
 type LockCommentRow struct {
@@ -126,7 +168,6 @@ type LockCommentRow struct {
 	PostStoreID   int64
 }
 
-// 鎖住留言（任何狀態）並帶回所屬貼文的店家：編輯與刪除要先確認作者與歸屬。
 func (q *Queries) LockComment(ctx context.Context, id uuid.UUID) (LockCommentRow, error) {
 	row := q.db.QueryRow(ctx, lockComment, id)
 	var i LockCommentRow
@@ -143,13 +184,16 @@ func (q *Queries) LockComment(ctx context.Context, id uuid.UUID) (LockCommentRow
 		&i.SocialComment.DeletedAt,
 		&i.SocialComment.ThreadID,
 		&i.SocialComment.Counted,
+		&i.SocialComment.Version,
+		&i.SocialComment.RequestID,
+		&i.SocialComment.RequestHash,
 		&i.PostStoreID,
 	)
 	return i, err
 }
 
 const softDeleteComment = `-- name: SoftDeleteComment :execrows
-UPDATE social.comments SET deleted_at = $1, updated_at = $1
+UPDATE social.comments SET deleted_at = $1, version = version + 1, updated_at = $1
 WHERE id = $2 AND deleted_at IS NULL
 `
 
@@ -158,7 +202,6 @@ type SoftDeleteCommentParams struct {
 	ID  uuid.UUID
 }
 
-// 軟刪；已經刪除的 0 列（呼叫方不做副作用）。
 func (q *Queries) SoftDeleteComment(ctx context.Context, arg SoftDeleteCommentParams) (int64, error) {
 	result, err := q.db.Exec(ctx, softDeleteComment, arg.Now, arg.ID)
 	if err != nil {
@@ -168,9 +211,9 @@ func (q *Queries) SoftDeleteComment(ctx context.Context, arg SoftDeleteCommentPa
 }
 
 const updateCommentBody = `-- name: UpdateCommentBody :one
-UPDATE social.comments SET body = $1::text, updated_at = $2
+UPDATE social.comments SET body = $1::text, version = version + 1, updated_at = $2
 WHERE id = $3 AND deleted_at IS NULL
-RETURNING id, post_id, parent_id, reply_to_id, actor_kind, actor_id, body, created_at, updated_at, deleted_at, thread_id, counted
+RETURNING id, post_id, parent_id, reply_to_id, actor_kind, actor_id, body, created_at, updated_at, deleted_at, thread_id, counted, version, request_id, request_hash
 `
 
 type UpdateCommentBodyParams struct {
@@ -195,6 +238,9 @@ func (q *Queries) UpdateCommentBody(ctx context.Context, arg UpdateCommentBodyPa
 		&i.DeletedAt,
 		&i.ThreadID,
 		&i.Counted,
+		&i.Version,
+		&i.RequestID,
+		&i.RequestHash,
 	)
 	return i, err
 }

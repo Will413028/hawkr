@@ -20,10 +20,6 @@ export interface HomePostDetailViewerResource {
 	prewarm: () => void;
 }
 
-/**
- * Keeps the home viewer import stable across hover, open, close, and retry.
- * A failed speculative request is evicted so an explicit retry can recover.
- */
 export function createHomePostDetailViewerResource(
 	importer: () => Promise<HomePostDetailViewerModule>,
 ): HomePostDetailViewerResource {
@@ -68,9 +64,7 @@ export function createHomePostDetailViewerResource(
 		peek: () => loaded,
 		load,
 		prewarm: () => {
-			void load().catch(() => {
-				// Intent prewarming is speculative. A visible open can retry.
-			});
+			void load().catch(() => {});
 		},
 	};
 }

@@ -1,9 +1,5 @@
-/**
- * Browser GIF decoders display raw 0/10 ms holds for 100 ms.
- * https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/graphics/cg/ImageDecoderCG.cpp
- */
 export const GIF_BROWSER_SHORT_DELAY_MS = 100;
-/** Shorter encoded holds would be expanded by the browser during playback. */
+
 export const GIF_MIN_PLAYBACK_DELAY_MS = 20;
 
 export function getGifPlaybackDelayMs(rawDelayMs: number): number {

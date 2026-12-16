@@ -10,8 +10,6 @@ import {
 import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
 import {
 	GetMyStoreResponseSchema,
-	KYCFlowSchema,
-	KYCFlowStatus,
 	SellerCapability,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -27,7 +25,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Init = Parameters<typeof create<typeof GetMyStoreResponseSchema>>[1];
 
-// 店家 query 的快取：換掉它就像 invalidate 之後 refetch 帶回新資料，訂閱者會重新渲染。
 const cache = vi.hoisted(() => {
 	const listeners = new Set<() => void>();
 	let current: unknown = null;
@@ -45,7 +42,6 @@ const cache = vi.hoisted(() => {
 });
 
 const mocks = vi.hoisted(() => ({
-	flow: null as unknown,
 	invalidate: vi.fn(),
 	updateMyStore: vi.fn(),
 	fetchMyStore: vi.fn(),
@@ -66,7 +62,6 @@ vi.mock("@/lib/hooks/useSellerSelf", async () => {
 			error: null,
 			refresh: async () => {},
 		}),
-		useMyKycFlow: () => ({ flow: mocks.flow, loading: false, error: null }),
 		useInvalidateSellerSelf: () => mocks.invalidate,
 	};
 });
@@ -238,7 +233,6 @@ async function save() {
 
 beforeEach(() => {
 	cache.set(store(FIRST));
-	mocks.flow = null;
 	mocks.invalidate.mockReset();
 	mocks.invalidate.mockResolvedValue(undefined);
 	mocks.updateMyStore.mockReset();
@@ -348,7 +342,6 @@ describe("SellerProfileClient writes", () => {
 		});
 		await save();
 		await waitFor(() => expect(mocks.updateMyStore).toHaveBeenCalledTimes(1));
-		// 背景 refetch 帶回別人寫入的版本：不可被當成自己的版本。
 		cache.set(
 			store({
 				...FIRST,
@@ -372,7 +365,6 @@ describe("SellerProfileClient writes", () => {
 		mocks.updateMyStore
 			.mockRejectedValueOnce(conflict())
 			.mockResolvedValueOnce({ etag: "e3" });
-		// 另一個 session 在這段期間改了介紹，版本推進到 e2。
 		const latest = store({
 			...FIRST,
 			store: { ...FIRST.store, description: "別處改過的介紹", etag: "e2" },
@@ -389,7 +381,6 @@ describe("SellerProfileClient writes", () => {
 		expect(mocks.toastError.mock.calls[0]?.[0]).toBe(
 			"商店資料已在其他地方更新",
 		);
-		// 使用者輸入保留，沒改的欄位顯示最新版本。
 		expect((screen.getByLabelText("商店名稱") as HTMLInputElement).value).toBe(
 			"衝突時輸入的店名",
 		);
@@ -417,7 +408,6 @@ describe("SellerProfileClient writes", () => {
 		fireEvent.change(await screen.findByLabelText("商店名稱"), {
 			target: { value: "輸入的店名" },
 		});
-		// 視窗聚焦的 refetch 早已把快取換成最新版本，衝突後的 invalidate 不會再改變它。
 		cache.set(store({ ...FIRST, store: { ...FIRST.store, etag: "e9" } }));
 		await save();
 		await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
@@ -481,19 +471,15 @@ describe("SellerProfileClient writes", () => {
 		);
 	});
 
-	it("locks the store name and description once PayUni holds the identity", async () => {
-		mocks.flow = create(KYCFlowSchema, {
-			status: KYCFlowStatus.KYC_FLOW_STATUS_FORWARDED,
-			identityLocked: true,
-		});
+	it("店名、商店介紹與得獎紀錄都可編輯", async () => {
 		mount();
 
 		expect(
 			((await screen.findByLabelText("商店名稱")) as HTMLInputElement).readOnly,
-		).toBe(true);
+		).toBe(false);
 		expect(
 			(screen.getByLabelText("商店介紹") as HTMLTextAreaElement).readOnly,
-		).toBe(true);
+		).toBe(false);
 		expect(
 			(screen.getByLabelText("得獎紀錄 / 店鋪亮點") as HTMLInputElement)
 				.readOnly,

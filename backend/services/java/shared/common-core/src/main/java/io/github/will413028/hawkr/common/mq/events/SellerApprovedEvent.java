@@ -8,17 +8,12 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-/**
- * Event published when a seller application is approved
- * Consumers: payment-service (trigger PAYUNi registration), notification-service
- */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 public class SellerApprovedEvent extends BaseEvent {
-
     private Long sellerAccountId;
     private Long memberId;
     private String sellerName;

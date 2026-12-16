@@ -31,7 +31,6 @@ var (
 	listOutput       []byte
 )
 
-// listPackages 列出單體的每個套件與它的 import（含測試的 import）。
 func listPackages(t *testing.T, root string) []Package {
 	t.Helper()
 	listPackagesOnce.Do(func() {
@@ -56,17 +55,12 @@ func listPackages(t *testing.T, root string) []Package {
 	if listErr != nil {
 		t.Fatalf("go list 失敗：%v\n%s", listErr, listOutput)
 	}
-	// 掃到零個套件也會「全部通過」，所以先確認至少看得到這個套件自己。
 	if !containsPackage(listedPackages, ModulePath+"/internal/arch") {
 		t.Fatalf("go list 沒有列出 internal/arch，檢查範圍不對：\n%s", listOutput)
 	}
 	return listedPackages
 }
 
-// codemetaImporters 是還在 import internal/platform/codemeta 的套件。CodeMeta 凍結、隨模組搬遷退場
-// （ADR 2026-09-25-codemeta-retirement 過渡第 1 步），名單只准變短：新的 import 會失敗，不再 import 的
-// 也要從名單刪掉。遷移計畫 A2 收尾時名單清空（media 的上傳者改成模組自己的型別，舊的帳號類型由
-// internal/legacy/mediaservice 換算）；生成物留到階段 C 隨 CodeMeta 一起刪除。
 var codemetaImporters []string
 
 func TestCodemetaImportsOnlyShrink(t *testing.T) {
@@ -161,6 +155,9 @@ func TestCheckFlagsViolations(t *testing.T) {
 		{"platform 依賴模組", Package{ModulePath + "/internal/platform/db", []string{m + "low"}}, nil, "platform 只能依賴 platform"},
 		{"legacy 依賴 httpapi", Package{ModulePath + "/internal/legacy/lowgrpc", []string{ModulePath + "/internal/httpapi"}}, nil, "legacy 只能依賴"},
 		{"httpapi 依賴模組實作", Package{ModulePath + "/internal/httpapi", []string{m + "low/store"}}, nil, "httpapi 只能依賴"},
+		{"模組依賴 app 組裝層", Package{m + "low", []string{ModulePath + "/internal/app"}}, nil, "模組只能依賴 platform"},
+		{"app 依賴 cmd", Package{ModulePath + "/internal/app", []string{ModulePath + "/cmd/hawkr"}}, nil, "internal/app 只能依賴"},
+		{"cmd/hawkr 依賴模組", Package{ModulePath + "/cmd/hawkr", []string{m + "low"}}, nil, "cmd/hawkr 只能依賴 internal/app"},
 		{"套件不在已知的層", Package{ModulePath + "/internal/util", nil}, nil, "套件不在任何已知的層"},
 		{"模組目錄不在依賴表", Package{ModulePath + "/cmd/hawkr", nil}, []string{"ghost"}, "模組目錄不在依賴表"},
 	}
@@ -178,7 +175,8 @@ func TestCheckFlagsViolations(t *testing.T) {
 		{m + "high/store", []string{ModulePath + "/internal/platform/db"}},
 		{ModulePath + "/internal/legacy/lowgrpc", []string{m + "low", ModulePath + "/internal/platform/db"}},
 		{ModulePath + "/internal/httpapi", []string{m + "high", ModulePath + "/internal/legacy/lowgrpc"}},
-		{ModulePath + "/cmd/hawkr", []string{m + "low/store", ModulePath + "/internal/legacy/lowgrpc"}},
+		{ModulePath + "/internal/app", []string{m + "low", ModulePath + "/internal/legacy/lowgrpc", ModulePath + "/internal/httpapi", ModulePath + "/internal/platform/db"}},
+		{ModulePath + "/cmd/hawkr", []string{ModulePath + "/internal/app"}},
 	}
 	if got := Check(allowed, deps, []string{"low", "high"}); len(got) != 0 {
 		t.Fatalf("合法的依賴被判為違規：%v", got)

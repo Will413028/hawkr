@@ -2,64 +2,68 @@ package buyer
 
 import (
 	"context"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Ports 是買家清單顯示資料的來源。
 type Ports struct {
 	Products Products
-	Stores   Stores
-	Orders   Orders
-	CRM      CRM
+
+	Skus   Skus
+	Stores Stores
+	Orders Orders
+	CRM    CRM
+
+	Followed FollowedProducts
 }
 
 type listModule interface {
-	ListFavorites(context.Context, model.ListInput) (model.Page, error)
+	ListFavorites(context.Context, model.ProductListInput) (model.ProductPage, error)
 	FavoriteCount(context.Context, int64) (int64, error)
-	CheckFavorite(context.Context, int64, int64) (bool, error)
-	BatchCheckFavorites(context.Context, int64, []int64) (map[int64]bool, error)
-	AddFavorite(context.Context, int64, int64) error
-	RemoveFavorite(context.Context, int64, int64) error
+	CheckFavorite(context.Context, int64, uuid.UUID) (bool, error)
+	BatchCheckFavorites(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error)
+	AddFavorite(context.Context, int64, uuid.UUID) error
+	RemoveFavorite(context.Context, int64, uuid.UUID) error
 	ListFollows(context.Context, model.ListInput) (model.Page, error)
 	FollowCount(context.Context, int64) (int64, error)
 	CheckFollow(context.Context, int64, int64) (bool, error)
 	BatchCheckFollows(context.Context, int64, []int64) (map[int64]bool, error)
 	Follow(context.Context, int64, int64) error
 	Unfollow(context.Context, int64, int64) error
-	ListVisits(context.Context, model.ListInput) (model.Page, error)
-	RecordVisit(context.Context, int64, int64) error
+	ListVisits(context.Context, model.ProductListInput) (model.ProductPage, error)
+	RecordVisit(context.Context, int64, uuid.UUID) error
 	ClearVisits(context.Context, int64) error
 	ListRestock(context.Context, model.RestockListInput) (model.RestockPage, error)
-	SubscribeRestock(context.Context, int64, int64) error
-	UnsubscribeRestock(context.Context, int64, int64) error
-	BatchCheckRestock(context.Context, int64, []int64) (map[int64]bool, error)
+	SubscribeRestock(context.Context, int64, uuid.UUID, uuid.UUID) error
+	UnsubscribeRestock(context.Context, int64, uuid.UUID) error
+	BatchCheckRestock(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 func (h *App) lists() listModule { return h.m }
 
-func encodeCursor(scope string, c *model.Cursor) string {
+func encodeCursor[C any](scope string, c *C) string {
 	if c == nil {
 		return ""
 	}
 	return rpc.TokenFor(scope, c)
 }
 
-// storeCards 讀取店家卡片，key 是 store_id；沒有卡片（從沒公開過或不存在）的店家不在 map 裡，client 看到 store 不設。
-// 評分由 httpseller.StatsSource 對整批卡片批次讀取一次，讀不到時只有評分不設：不影響卡片，也不轉成 Unavailable。
 func (h *App) storeCards(ctx context.Context, storeIDs []int64) (map[int64]*commonpb.StoreCard, error) {
 	cards, err := h.ports.Stores.StoreCards(ctx, storeIDs)
 	if err != nil {
-		return nil, apperr.Unavailable("暫時無法讀取店家")
+		return nil, apperr.WithCause(apperr.Unavailable("暫時無法讀取店家"), err)
 	}
 	out := make(map[int64]*commonpb.StoreCard, len(cards))
 	cardIDs := make([]int64, len(cards))
@@ -82,14 +86,25 @@ func ids(items []model.Item) []int64 {
 	return out
 }
 
-func (h *App) productCards(ctx context.Context, buyerID int64, items []model.Item, includeInactive bool) (map[int64]*pb.ProductCard, error) {
-	productIDs := ids(items)
+func productIDs(items []model.ProductItem) []uuid.UUID {
+	out := make([]uuid.UUID, len(items))
+	for i, item := range items {
+		out[i] = item.ID
+	}
+	return out
+}
+
+func (h *App) productCards(ctx context.Context, buyerID int64, items []model.ProductItem, includeInactive bool) (map[uuid.UUID]*pb.ProductCard, error) {
+	productIDs := productIDs(items)
 	products, err := h.ports.Products.Cards(ctx, productIDs, includeInactive)
 	if err != nil {
 		return nil, apperr.Unavailable("暫時無法讀取商品")
 	}
 	storeSet := map[int64]bool{}
 	for _, p := range products {
+		if !p.Visible {
+			continue
+		}
 		if p.StoreID <= 0 {
 			return nil, apperr.Unavailable("商品的店家資料不完整")
 		}
@@ -107,22 +122,27 @@ func (h *App) productCards(ctx context.Context, buyerID int64, items []model.Ite
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64]*pb.ProductCard, len(productIDs))
+	out := make(map[uuid.UUID]*pb.ProductCard, len(productIDs))
 	for _, id := range productIDs {
-		card := &pb.ProductCard{Id: rpc.FormatID(id)}
+		card := &pb.ProductCard{Id: id.String()}
 		p, exists := products[id]
 		if !exists {
 			card.Deleted = true
 			out[id] = card
 			continue
 		}
+		if !p.Visible {
+			out[id] = card
+			continue
+		}
+		card.Visible = true
 		store := stores[p.StoreID]
 		if err := rpc.ObjectKey(p.ImageKey); err != nil {
 			return nil, err
 		}
 		card.Name, card.Image, card.StoreId, card.Store = p.Name, h.images.Image(p.ImageKey), rpc.FormatID(p.StoreID), store
 		card.MinPrice, card.MaxPrice, card.Rating = p.MinPrice, p.MaxPrice, p.Rating
-		card.Available = p.Available && store.GetStatus() == commonpb.StoreCardStatus_STORE_CARD_STATUS_OPEN
+		card.Availability = rpc.EnumToProto[catalogpb.ProductAvailability](p.Availability)
 		card.RestockSubscribed = restock[id]
 		out[id] = card
 	}
@@ -142,11 +162,11 @@ func (h *App) ListFavorites(ctx context.Context, req *connect.Request[pb.ListFav
 		return nil, err
 	}
 	s := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListFavoritesProcedure, buyerID)
-	after, err := rpc.ValidCursor[model.Cursor](s, req.Msg.GetPageToken())
+	after, err := rpc.ValidCursor[model.ProductCursor](s, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.lists().ListFavorites(ctx, model.ListInput{BuyerID: buyerID, PageSize: req.Msg.GetPageSize(), After: after})
+	page, err := h.lists().ListFavorites(ctx, model.ProductListInput{BuyerID: buyerID, PageSize: req.Msg.GetPageSize(), After: after})
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +194,7 @@ func (h *App) CheckFavorite(ctx context.Context, req *connect.Request[pb.CheckFa
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("product_id", req.Msg.GetProductId())
+	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -185,11 +205,22 @@ func (h *App) CheckFavorite(ctx context.Context, req *connect.Request[pb.CheckFa
 	return connect.NewResponse(&pb.CheckFavoriteResponse{Favorited: yes}), nil
 }
 
-// batchIDs 只把字串 ID 解析成數字；批次上限是模組的規則（model.BatchIDs），在這裡不重複檢查。
 func batchIDs(values []string, field string) ([]int64, error) {
 	ids := make([]int64, len(values))
 	for i, value := range values {
 		id, err := rpc.ParseID(field, value)
+		if err != nil {
+			return nil, err
+		}
+		ids[i] = id
+	}
+	return ids, nil
+}
+
+func batchUUIDs(values []string, field string) ([]uuid.UUID, error) {
+	ids := make([]uuid.UUID, len(values))
+	for i, value := range values {
+		id, err := rpc.ParseUUID(field, value)
 		if err != nil {
 			return nil, err
 		}
@@ -203,7 +234,7 @@ func (h *App) BatchCheckFavorites(ctx context.Context, req *connect.Request[pb.B
 	if err != nil {
 		return nil, err
 	}
-	ids, err := batchIDs(req.Msg.GetProductIds(), "product_ids")
+	ids, err := batchUUIDs(req.Msg.GetProductIds(), "product_ids")
 	if err != nil {
 		return nil, err
 	}
@@ -225,7 +256,7 @@ func (h *App) AddFavorite(ctx context.Context, req *connect.Request[pb.AddFavori
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("product_id", req.Msg.GetProductId())
+	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +271,7 @@ func (h *App) RemoveFavorite(ctx context.Context, req *connect.Request[pb.Remove
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("product_id", req.Msg.GetProductId())
+	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -337,11 +368,11 @@ func (h *App) FollowStore(ctx context.Context, req *connect.Request[pb.FollowSto
 	if len(public) == 0 {
 		return nil, apperr.NotFound("找不到公開店家")
 	}
-	accountID, err := accountCaller(ctx)
+	account, err := rpc.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if public[0].AccountID == accountID {
+	if public[0].AccountID == account.ID {
 		return nil, apperr.InvalidInput("不能追蹤自己的店家")
 	}
 	if err := h.lists().Follow(ctx, buyerID, id); err != nil {
@@ -371,11 +402,11 @@ func (h *App) ListVisits(ctx context.Context, req *connect.Request[pb.ListVisits
 		return nil, err
 	}
 	s := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListVisitsProcedure, buyerID)
-	after, err := rpc.ValidCursor[model.Cursor](s, req.Msg.GetPageToken())
+	after, err := rpc.ValidCursor[model.ProductCursor](s, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.lists().ListVisits(ctx, model.ListInput{BuyerID: buyerID, PageSize: req.Msg.GetPageSize(), After: after})
+	page, err := h.lists().ListVisits(ctx, model.ProductListInput{BuyerID: buyerID, PageSize: req.Msg.GetPageSize(), After: after})
 	if err != nil {
 		return nil, err
 	}
@@ -395,7 +426,7 @@ func (h *App) RecordVisit(ctx context.Context, req *connect.Request[pb.RecordVis
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("product_id", req.Msg.GetProductId())
+	id, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
@@ -422,29 +453,25 @@ func (h *App) ListRestockSubscriptions(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	s := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListRestockSubscriptionsProcedure, buyerID)
-	after, err := rpc.ValidCursor[model.Cursor](s, req.Msg.GetPageToken())
+	after, err := rpc.ValidCursor[model.RestockCursor](s, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.lists().ListRestock(ctx, model.RestockListInput{BuyerID: buyerID, PageSize: req.Msg.GetPageSize(), After: (*model.RestockCursor)(after)})
+	page, err := h.lists().ListRestock(ctx, model.RestockListInput{BuyerID: buyerID, PageSize: req.Msg.GetPageSize(), After: after})
 	if err != nil {
 		return nil, err
 	}
-	items := make([]model.Item, len(page.Items))
+	items := make([]model.ProductItem, len(page.Items))
 	for i, item := range page.Items {
-		items[i] = model.Item{ID: item.ProductID, Time: item.CreatedAt}
+		items[i] = model.ProductItem{ID: item.ProductID, Time: item.CreatedAt}
 	}
 	cards, err := h.productCards(ctx, buyerID, items, true)
 	if err != nil {
 		return nil, err
 	}
-	var next *model.Cursor
-	if page.Next != nil {
-		next = &model.Cursor{Time: page.Next.Time, ID: page.Next.ID}
-	}
-	out := &pb.ListRestockSubscriptionsResponse{RestockSubscriptions: make([]*pb.RestockSubscription, len(items)), NextPageToken: encodeCursor(s, next)}
-	for i, item := range items {
-		out.RestockSubscriptions[i] = &pb.RestockSubscription{Product: cards[item.ID], CreateTime: timestamppb.New(item.Time)}
+	out := &pb.ListRestockSubscriptionsResponse{RestockSubscriptions: make([]*pb.RestockSubscription, len(items)), NextPageToken: encodeCursor(s, page.Next)}
+	for i, item := range page.Items {
+		out.RestockSubscriptions[i] = &pb.RestockSubscription{Product: cards[item.ProductID], CreateTime: timestamppb.New(item.CreatedAt), SkuId: item.SKUID.String()}
 	}
 	return connect.NewResponse(out), nil
 }
@@ -454,11 +481,28 @@ func (h *App) SubscribeRestock(ctx context.Context, req *connect.Request[pb.Subs
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("product_id", req.Msg.GetProductId())
+	productID, err := rpc.ParseUUID("product_id", req.Msg.GetProductId())
 	if err != nil {
 		return nil, err
 	}
-	if err := h.lists().SubscribeRestock(ctx, buyerID, id); err != nil {
+	skuID, err := rpc.ParseUUID("sku_id", req.Msg.GetSkuId())
+	if err != nil {
+		return nil, err
+	}
+	sku, found, err := h.ports.Skus.RestockSku(ctx, skuID)
+	if err != nil {
+		return nil, apperr.Unavailable("暫時無法讀取商品")
+	}
+	if !found || sku.ProductID != productID {
+		return nil, apperr.NotFound("找不到商品規格")
+	}
+	if sku.Availability == catalog.AvailabilityDiscontinued {
+		return nil, apperr.FailedPrecondition("restock notifications are not accepted for a discontinued product").WithReason(apperr.ReasonRestockProductDiscontinued)
+	}
+	if sku.Availability == catalog.AvailabilityInStock {
+		return nil, apperr.FailedPrecondition("the sku is in stock, so a restock notification is not needed").WithReason(apperr.ReasonRestockSKUInStock)
+	}
+	if err := h.lists().SubscribeRestock(ctx, buyerID, productID, skuID); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.SubscribeRestockResponse{}), nil
@@ -469,11 +513,11 @@ func (h *App) UnsubscribeRestock(ctx context.Context, req *connect.Request[pb.Un
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("product_id", req.Msg.GetProductId())
+	skuID, err := rpc.ParseUUID("sku_id", req.Msg.GetSkuId())
 	if err != nil {
 		return nil, err
 	}
-	if err := h.lists().UnsubscribeRestock(ctx, buyerID, id); err != nil {
+	if err := h.lists().UnsubscribeRestock(ctx, buyerID, skuID); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.UnsubscribeRestockResponse{}), nil

@@ -1,0 +1,100 @@
+package run
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+type ResumeInput struct {
+	BuyerID         int64
+	InterruptID     uuid.UUID
+	ClientRequestID uuid.UUID
+
+	Message  string
+	OptionID string
+	Locale   uitext.Locale
+}
+
+func (s Submitter) Resume(ctx context.Context, in ResumeInput) (uuid.UUID, error) {
+	var answerID uuid.UUID
+	err := s.DB.InTx(ctx, func(ctx context.Context) error {
+		q := store.New(s.DB.Conn(ctx))
+		if err := q.LockBuyerSubmits(ctx, in.BuyerID); err != nil {
+			return fmt.Errorf("run：鎖買家的送出：%w", err)
+		}
+		existing, err := q.GetRunByIdempotencyKey(ctx, store.GetRunByIdempotencyKeyParams{BuyerID: in.BuyerID, ClientRequestID: in.ClientRequestID})
+		if err == nil {
+			answerID, err = replayResume(ctx, q, existing, in)
+			return err
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("run：讀取重送的 run：%w", err)
+		}
+		irq, err := q.GetInterruptForBuyer(ctx, store.GetInterruptForBuyerParams{ID: in.InterruptID, BuyerID: in.BuyerID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.NotFound("找不到這個中斷")
+		}
+		if err != nil {
+			return fmt.Errorf("run：讀取中斷：%w", err)
+		}
+		asking, err := q.LockRun(ctx, irq.RunID)
+		if err != nil {
+			return fmt.Errorf("run：鎖提問的 run：%w", err)
+		}
+		irq, err = q.LockInterrupt(ctx, irq.ID)
+		if err != nil {
+			return fmt.Errorf("run：鎖中斷：%w", err)
+		}
+		if irq.Status == "RESOLVED" {
+			return apperr.FailedPrecondition("interrupt is already resolved").WithReason(apperr.ReasonApprovalAlreadyResolved)
+		}
+		if irq.Status != "PENDING" || asking.Status != StatusWaitingForInput {
+			return apperr.FailedPrecondition("run is not waiting for input").WithReason(apperr.ReasonRunNotActive)
+		}
+		now := s.Ledger.Now()
+		if err := s.checkLimits(ctx, q, in.BuyerID, &asking.RequestID, now); err != nil {
+			return err
+		}
+		answerID = uuid.NewV7()
+		if _, err := s.insertRun(ctx, q, store.InsertRunParams{
+			ID: answerID, BuyerID: in.BuyerID, RequestID: asking.RequestID, ConversationID: asking.ConversationID, InterruptID: &irq.ID,
+			RunType: RunTypeResume, ClientRequestID: in.ClientRequestID, Now: now,
+		}); err != nil {
+			return err
+		}
+		return s.start(ctx, q, answerID, SubmitInput{RunType: RunTypeResume, Message: in.Message, OptionID: in.OptionID, Locale: in.Locale, ConversationID: asking.ConversationID}, now)
+	})
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	return answerID, nil
+}
+
+func replayResume(ctx context.Context, q *store.Queries, r store.ProcurementAgentRun, in ResumeInput) (uuid.UUID, error) {
+	if r.RunType != RunTypeResume || r.InterruptID == nil || *r.InterruptID != in.InterruptID {
+		return uuid.UUID{}, errReplayMismatch()
+	}
+	input, err := q.GetRunInput(ctx, store.GetRunInputParams{RunID: r.ID, BuyerID: in.BuyerID})
+	if err != nil {
+		return uuid.UUID{}, fmt.Errorf("run：讀取重送的輸入：%w", err)
+	}
+	if input.BuyerMessage != in.Message || !sameOption(input.OptionID, in.OptionID) {
+		return uuid.UUID{}, errReplayMismatch()
+	}
+	return r.ID, nil
+}
+
+func sameOption(stored *string, option string) bool {
+	if stored == nil {
+		return option == ""
+	}
+	return *stored == option
+}

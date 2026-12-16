@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// identity 的停權、解除入口只有 accountsuspension 呼叫：非測試、非生成的程式裡，其他地方（moderation、legacy、httpapi、cmd）選取
-// SuspendAccount、UnsuspendAccount 都失敗。
 func TestSuspensionEntriesAreOnlyCalledByAccountsuspension(t *testing.T) {
 	root := moduleRoot(t)
 	scanned, allowed := 0, 0
@@ -66,6 +64,7 @@ func TestCheckRestrictedCallsFlagsEveryCallerOutsideTheAllowedDirs(t *testing.T)
 		{"legacy 直接呼叫", "internal/legacy/accountservice/server.go", call, 1},
 		{"httpapi 取方法值", "internal/httpapi/identity/admin.go", value, 1},
 		{"cmd 直接呼叫", "cmd/hawkr/main.go", call, 1},
+		{"composition root 直接呼叫", "internal/app/identity.go", call, 1},
 		{"名稱相近的識別字不算", "internal/modules/moderation/moderation.go", clean, 0},
 		{"accountsuspension 可以呼叫", "internal/modules/accountsuspension/accountsuspension.go", call, 0},
 		{"identity 自己的實作可以", "internal/modules/identity/internal/account/account.go", call, 0},
@@ -87,10 +86,80 @@ func TestCheckRestrictedCallsFlagsEveryCallerOutsideTheAllowedDirs(t *testing.T)
 	}
 }
 
-// 允許的目錄清單只有 accountsuspension 與 identity 自己：放寬它（例如加入 moderation）就是繞過「有店不能停權」。
 func TestSuspensionEntriesAllowListIsExact(t *testing.T) {
 	got := strings.Join(SuspensionEntries.AllowedDirs, ",")
 	if got != "internal/modules/accountsuspension,internal/modules/identity" {
 		t.Fatalf("允許呼叫停權入口的目錄 = %s", got)
+	}
+}
+
+func TestLLMClientCallsOnlyInPlatformLLM(t *testing.T) {
+	root := moduleRoot(t)
+	scanned := 0
+	for _, top := range []string{"cmd", "internal"} {
+		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.Contains(path, "/testdata/") {
+				return nil
+			}
+			src, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			if generatedFile(src) {
+				return nil
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			res, err := CheckRestrictedPackageCalls(filepath.ToSlash(rel), src, LLMClientCalls)
+			if err != nil {
+				return err
+			}
+			scanned++
+			for _, v := range res.Violations {
+				t.Error(v)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if scanned < 300 {
+		t.Fatalf("只掃到 %d 個檔：檢查範圍不對", scanned)
+	}
+}
+
+func TestCheckRestrictedPackageCallsResolvesTheImport(t *testing.T) {
+	const imp = "import \"google.golang.org/genai\"\n"
+	cases := []struct {
+		name, file, src string
+		want            int
+	}{
+		{"呼叫 NewClient", "internal/modules/assistant/x.go", "package x\n" + imp + "func f() { _, _ = genai.NewClient(ctx, nil) }\n", 1},
+		{"測試檔也算", "internal/modules/assistant/x_test.go", "package x\n" + imp + "func f() { _, _ = genai.NewClient(ctx, nil) }\n", 1},
+		{"函式值", "internal/httpapi/x.go", "package x\n" + imp + "var f = genai.NewClient\n", 1},
+		{"別名", "cmd/hawkr/main.go", "package x\nimport g \"google.golang.org/genai\"\nfunc f() { _, _ = g.NewClient(ctx, nil) }\n", 1},
+		{"dot import", "cmd/hawkr/main.go", "package x\nimport . \"google.golang.org/genai\"\nfunc f() { _, _ = NewClient(ctx, nil) }\n", 1},
+		{"只用型別", "internal/modules/assistant/x.go", "package x\n" + imp + "var c *genai.Content\nvar p = genai.NewContentFromText(\"a\", genai.RoleUser)\n", 0},
+		{"其他套件的 NewClient", "internal/modules/assistant/x.go", "package x\nimport \"example.com/other\"\nfunc f() { _ = other.NewClient() }\n", 0},
+		{"沒 import 的同名變數", "internal/modules/assistant/x.go", "package x\nfunc f() { genai := t; _ = genai.NewClient }\n", 0},
+		{"platform/llm 可以", "internal/platform/llm/llm.go", "package x\n" + imp + "func f() { _, _ = genai.NewClient(ctx, nil) }\n", 0},
+		{"目錄名只是前綴相同的不算", "internal/platform/llmx/x.go", "package x\n" + imp + "func f() { _, _ = genai.NewClient(ctx, nil) }\n", 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			res, err := CheckRestrictedPackageCalls(c.file, []byte(c.src), LLMClientCalls)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(res.Violations) != c.want {
+				t.Fatalf("違規 %d 處，預期 %d：%v", len(res.Violations), c.want, res.Violations)
+			}
+		})
 	}
 }

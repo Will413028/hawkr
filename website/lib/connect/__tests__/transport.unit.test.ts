@@ -14,16 +14,14 @@ import {
 	LocalizedMessageSchema,
 	RetryInfoSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import {
-	VendorPortalInviteeService,
-	VendorPortalPublicService,
-} from "@hawkr/api/gen/hawkr/agent/v1alpha1/agent_pb";
+import { BuyerAppService } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import {
 	ContentPublicService,
 	ListLiveBannersResponseSchema,
 } from "@hawkr/api/gen/hawkr/content/v1alpha1/content_pb";
 import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
 import { SellerPublicService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SocialPublicService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SELLER_SUSPENDED_EVENT } from "@/lib/api/client";
 import {
@@ -46,11 +44,9 @@ import {
 	publicTransport,
 	reportInterceptor,
 	SUPPRESS_AUTH_EXPIRED,
-	sellerSuspendedInterceptor,
-	vendorPortalTransport,
+	suspensionInterceptor,
 } from "../transport";
 
-/** 前 failures.length 次呼叫依序丟出這些錯誤，之後成功；回傳 client 與呼叫次數。 */
 function fakeService(failures: ConnectError[], interceptors: Interceptor[]) {
 	let calls = 0;
 	const transport = createRouterTransport(
@@ -108,7 +104,6 @@ describe("reportInterceptor", () => {
 		const reported: FailureContext[] = [];
 		const capture = (_: ConnectError, c: FailureContext) =>
 			void reported.push(c);
-		// 網路失敗只發生在 client 端：以內層的 interceptor 模擬 fetch 丟出 TypeError。
 		const networkDown: Interceptor = () => async () => {
 			throw ConnectError.from(new TypeError("fetch failed"));
 		};
@@ -151,7 +146,6 @@ describe("connectBaseUrl", () => {
 			"https://ssr.example.test/api/v1",
 		);
 		expect(connectBaseUrl(true, PAGE)).toBe("https://api.example.test");
-		// 同 host 不同 port 也是不同的 origin。
 		withBases("http://localhost:8080/api/v1", "http://localhost:8080/api/v1");
 		expect(connectBaseUrl(true, "http://localhost:3000")).toBe(
 			"http://localhost:8080",
@@ -239,7 +233,6 @@ describe("optionalAuthTransport", () => {
 });
 
 describe("authExpiredInterceptor", () => {
-	/** 一個 AppService、一個公開 service：每個方法都丟出 error。 */
 	function identityServices(error: ConnectError, interceptors: Interceptor[]) {
 		const transport = createRouterTransport(
 			(router) => {
@@ -313,7 +306,7 @@ describe("authExpiredInterceptor", () => {
 	});
 });
 
-describe("sellerSuspendedInterceptor", () => {
+describe("suspensionInterceptor: SELLER_SUSPENDED", () => {
 	function denied(reason: string, domain = "hawkr") {
 		return new ConnectError("suspended", Code.PermissionDenied, undefined, [
 			{ desc: ErrorInfoSchema, value: { reason, domain } },
@@ -348,7 +341,7 @@ describe("sellerSuspendedInterceptor", () => {
 	it("AppService 回 SELLER_SUSPENDED：廣播一次，錯誤原樣丟出", async () => {
 		const emit = vi.fn();
 		const err = denied("SELLER_SUSPENDED");
-		const { app } = services(err, [sellerSuspendedInterceptor(emit)]);
+		const { app } = services(err, [suspensionInterceptor(emit)]);
 		await expect(app.getSession({})).rejects.toMatchObject({
 			code: Code.PermissionDenied,
 			rawMessage: "suspended",
@@ -367,7 +360,7 @@ describe("sellerSuspendedInterceptor", () => {
 			new ConnectError("nope", Code.PermissionDenied),
 		]) {
 			const emit = vi.fn();
-			const { app } = services(err, [sellerSuspendedInterceptor(emit)]);
+			const { app } = services(err, [suspensionInterceptor(emit)]);
 			await expect(app.getSession({})).rejects.toBeInstanceOf(ConnectError);
 			expect(emit).not.toHaveBeenCalled();
 		}
@@ -376,10 +369,128 @@ describe("sellerSuspendedInterceptor", () => {
 	it("公開的 service 不廣播", async () => {
 		const emit = vi.fn();
 		const { pub } = services(denied("SELLER_SUSPENDED"), [
-			sellerSuspendedInterceptor(emit),
+			suspensionInterceptor(emit),
 		]);
 		await expect(pub.listLiveBanners({})).rejects.toBeInstanceOf(ConnectError);
 		expect(emit).not.toHaveBeenCalled();
+	});
+});
+
+describe("suspensionInterceptor: ACCOUNT_SUSPENDED", () => {
+	function denied(reason: string, domain = "hawkr") {
+		return new ConnectError("suspended", Code.PermissionDenied, undefined, [
+			{ desc: ErrorInfoSchema, value: { reason, domain } },
+			{
+				desc: LocalizedMessageSchema,
+				value: { locale: "zh-TW", message: "帳號已停權" },
+			},
+		]);
+	}
+	function clients(error: ConnectError, interceptors: Interceptor[]) {
+		const transport = createRouterTransport(
+			(router) => {
+				router.service(IdentityAppService, {
+					getSession() {
+						throw error;
+					},
+				});
+				router.service(SocialPublicService, {
+					recordPostView() {
+						throw error;
+					},
+				});
+				router.service(BuyerAppService, {
+					recordVisit() {
+						throw error;
+					},
+				});
+			},
+			{ transport: { interceptors } },
+		);
+		return {
+			identity: createClient(IdentityAppService, transport),
+			social: createClient(SocialPublicService, transport),
+			buyer: createClient(BuyerAppService, transport),
+		};
+	}
+
+	it("a user-initiated call gets ACCOUNT_SUSPENDED: broadcast once, error thrown unchanged", async () => {
+		const emit = vi.fn();
+		const { identity } = clients(denied("ACCOUNT_SUSPENDED"), [
+			suspensionInterceptor(undefined, emit),
+		]);
+		await expect(identity.getSession({})).rejects.toMatchObject({
+			code: Code.PermissionDenied,
+			rawMessage: "suspended",
+		});
+		expect(emit).toHaveBeenCalledTimes(1);
+		expect(emit).toHaveBeenCalledWith({
+			path: "/hawkr.identity.v1alpha1.IdentityAppService/GetSession",
+			message: "帳號已停權",
+		});
+	});
+
+	it("the background write RecordVisit is skipped silently", async () => {
+		const emit = vi.fn();
+		const { buyer } = clients(denied("ACCOUNT_SUSPENDED"), [
+			suspensionInterceptor(undefined, emit),
+		]);
+		await expect(buyer.recordVisit({ productId: "1" })).rejects.toBeInstanceOf(
+			ConnectError,
+		);
+		expect(emit).not.toHaveBeenCalled();
+	});
+
+	it("a public service never broadcasts (it runs as guest)", async () => {
+		const emit = vi.fn();
+		const { social } = clients(denied("ACCOUNT_SUSPENDED"), [
+			suspensionInterceptor(undefined, emit),
+		]);
+		await expect(social.recordPostView({ postId: "1" })).rejects.toBeInstanceOf(
+			ConnectError,
+		);
+		expect(emit).not.toHaveBeenCalled();
+	});
+
+	it("each reason goes to its own emitter, once", async () => {
+		const emitSeller = vi.fn();
+		const emitAccount = vi.fn();
+		const a = clients(denied("ACCOUNT_SUSPENDED"), [
+			suspensionInterceptor(emitSeller, emitAccount),
+		]);
+		await expect(a.identity.getSession({})).rejects.toBeInstanceOf(
+			ConnectError,
+		);
+		expect(emitAccount).toHaveBeenCalledTimes(1);
+		expect(emitSeller).not.toHaveBeenCalled();
+	});
+
+	it("a background write that fails for another reason behaves as before", async () => {
+		const emit = vi.fn();
+		const { buyer } = clients(denied("VERSION_CONFLICT"), [
+			suspensionInterceptor(undefined, emit),
+		]);
+		await expect(buyer.recordVisit({ productId: "1" })).rejects.toBeInstanceOf(
+			ConnectError,
+		);
+		expect(emit).not.toHaveBeenCalled();
+	});
+
+	it("another reason, another domain or another code does not broadcast", async () => {
+		for (const err of [
+			denied("SELLER_SUSPENDED"),
+			denied("ACCOUNT_SUSPENDED", "example.com"),
+			new ConnectError("nope", Code.PermissionDenied),
+		]) {
+			const emit = vi.fn();
+			const { identity } = clients(err, [
+				suspensionInterceptor(undefined, emit),
+			]);
+			await expect(identity.getSession({})).rejects.toBeInstanceOf(
+				ConnectError,
+			);
+			expect(emit).not.toHaveBeenCalled();
+		}
 	});
 });
 
@@ -395,7 +506,6 @@ describe("authedTransport", () => {
 				}),
 		);
 		vi.stubGlobal("fetch", fetchMock);
-		// 瀏覽器：vitest 的 node 環境沒有 window 與 localStorage。
 		vi.stubGlobal("window", globalThis);
 		vi.stubGlobal("localStorage", {
 			getItem: (k: string) => storage.get(k) ?? null,
@@ -532,7 +642,6 @@ describe("authedTransport", () => {
 				}),
 		);
 		const events: Event[] = [];
-		// window 是 beforeEach 設的 globalThis。
 		vi.stubGlobal("dispatchEvent", (e: Event) => void events.push(e));
 		const app = createClient(
 			IdentityAppService,
@@ -545,178 +654,9 @@ describe("authedTransport", () => {
 	});
 });
 
-describe("vendorPortalTransport", () => {
-	const fetchMock = vi.fn<typeof fetch>();
-	beforeEach(() => {
-		vi.stubGlobal("fetch", fetchMock);
-	});
-	afterEach(() => {
-		vi.unstubAllGlobals();
-		fetchMock.mockReset();
-	});
-
-	it("POST、帶 cookie、不帶 Authorization 與 X-Active-Role，secret 在訊息裡不在 URL", async () => {
-		fetchMock.mockResolvedValue(
-			new Response(JSON.stringify({ rfqRecipientId: "42" }), {
-				status: 200,
-				headers: { "content-type": "application/json" },
-			}),
-		);
-		const res = await createClient(
-			VendorPortalPublicService,
-			vendorPortalTransport({ locale: "zh-TW" }),
-		).exchangeInvite({ secret: "s3cret-value" });
-		expect(res.rfqRecipientId).toBe("42");
-		const [url, init] = fetchMock.mock.calls[0];
-		expect(String(url)).toBe(
-			`${connectBaseUrl(false)}/hawkr.agent.v1alpha1.VendorPortalPublicService/ExchangeInvite`,
-		);
-		expect(String(url)).not.toContain("s3cret-value");
-		expect(init?.method).toBe("POST");
-		expect(init?.credentials).toBe("include");
-		const headers = new Headers(init?.headers);
-		expect(headers.has("Authorization")).toBe(false);
-		expect(headers.has("X-Active-Role")).toBe(false);
-		expect(new TextDecoder().decode(init?.body as Uint8Array)).toBe(
-			'{"secret":"s3cret-value"}',
-		);
-	});
-
-	it("瀏覽器：cache 是 no-store（session cookie 的回應不從 HTTP 快取讀）", async () => {
-		vi.stubGlobal("window", globalThis);
-		fetchMock.mockResolvedValue(
-			new Response(JSON.stringify({ rfqRecipientId: "42" }), {
-				status: 200,
-				headers: { "content-type": "application/json" },
-			}),
-		);
-		await createClient(
-			VendorPortalPublicService,
-			vendorPortalTransport({ locale: "zh-TW" }),
-		).exchangeInvite({ secret: "s" });
-		expect(fetchMock.mock.calls[0][1]?.cache).toBe("no-store");
-		expect(fetchMock.mock.calls[0][1]?.credentials).toBe("include");
-	});
-
-	it("ExchangeInvite 不自動重送：unavailable 只打一次", async () => {
-		fetchMock.mockImplementation(async () =>
-			Response.json({ code: "unavailable", message: "down" }, { status: 503 }),
-		);
-		const client = createClient(
-			VendorPortalPublicService,
-			vendorPortalTransport({ locale: "zh-TW" }),
-		);
-		await expect(client.exchangeInvite({ secret: "s" })).rejects.toMatchObject({
-			code: Code.Unavailable,
-		});
-		expect(fetchMock).toHaveBeenCalledTimes(1);
-	});
-
-	it("ExchangeInvite 不自動重送：網路錯誤（請求可能已送達）只打一次", async () => {
-		fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-		const client = createClient(
-			VendorPortalPublicService,
-			vendorPortalTransport({ locale: "zh-TW" }),
-		);
-		await expect(client.exchangeInvite({ secret: "s" })).rejects.toBeInstanceOf(
-			ConnectError,
-		);
-		expect(fetchMock).toHaveBeenCalledTimes(1);
-	});
-
-	it("PreviewInvite、VerifySession 同樣不自動重送", async () => {
-		fetchMock.mockImplementation(async () =>
-			Response.json({ code: "unavailable", message: "down" }, { status: 503 }),
-		);
-		const pub = createClient(
-			VendorPortalPublicService,
-			vendorPortalTransport({ locale: "zh-TW" }),
-		);
-		const invitee = createClient(
-			VendorPortalInviteeService,
-			vendorPortalTransport({ locale: "zh-TW" }),
-		);
-		await expect(pub.previewInvite({ secret: "s" })).rejects.toBeDefined();
-		await expect(
-			invitee.verifySession({ rfqRecipientId: "7", googleIdToken: "t" }),
-		).rejects.toBeDefined();
-		expect(fetchMock).toHaveBeenCalledTimes(2);
-	});
-
-	it("GetSession（NO_SIDE_EFFECTS）以 GET 呼叫：收件人在 query，帶 cookie、不帶 Authorization，不在 body", async () => {
-		fetchMock.mockResolvedValue(
-			new Response(JSON.stringify({ googleNonce: "n1" }), {
-				status: 200,
-				headers: { "content-type": "application/json" },
-			}),
-		);
-		const res = await createClient(
-			VendorPortalInviteeService,
-			vendorPortalTransport({ locale: "zh-TW" }),
-		).getSession({ rfqRecipientId: "843856384063471755" });
-		expect(res.googleNonce).toBe("n1");
-		const [url, init] = fetchMock.mock.calls[0];
-		const u = new URL(String(url));
-		expect(u.pathname).toBe(
-			`${new URL(connectBaseUrl(false)).pathname.replace(/\/$/, "")}/hawkr.agent.v1alpha1.VendorPortalInviteeService/GetSession`,
-		);
-		expect(JSON.parse(u.searchParams.get("message") ?? "")).toEqual({
-			rfqRecipientId: "843856384063471755",
-		});
-		expect(init?.method).toBe("GET");
-		expect(init?.credentials).toBe("include");
-		expect(init?.body ?? null).toBeNull();
-		const headers = new Headers(init?.headers);
-		expect(headers.has("Authorization")).toBe(false);
-		expect(headers.has("X-Active-Role")).toBe(false);
-	});
-
-	it("GetSession 是安全的讀取：unavailable 會重試，成功就停", async () => {
-		fetchMock
-			.mockResolvedValueOnce(
-				Response.json(
-					{ code: "unavailable", message: "down" },
-					{ status: 503 },
-				),
-			)
-			.mockResolvedValueOnce(
-				new Response(JSON.stringify({ googleNonce: "n" }), {
-					status: 200,
-					headers: { "content-type": "application/json" },
-				}),
-			);
-		const res = await createClient(
-			VendorPortalInviteeService,
-			vendorPortalTransport({ locale: "zh-TW" }),
-		).getSession({ rfqRecipientId: "7" });
-		expect(res.googleNonce).toBe("n");
-		expect(fetchMock).toHaveBeenCalledTimes(2);
-	});
-
-	it("VerifySession 是 POST，收件人與 token 在訊息裡不在 URL", async () => {
-		fetchMock.mockResolvedValue(
-			new Response("{}", {
-				status: 200,
-				headers: { "content-type": "application/json" },
-			}),
-		);
-		await createClient(
-			VendorPortalInviteeService,
-			vendorPortalTransport({ locale: "zh-TW" }),
-		).verifySession({ rfqRecipientId: "7", googleIdToken: "tok-xyz" });
-		const [url, init] = fetchMock.mock.calls[0];
-		expect(new URL(String(url)).search).toBe("");
-		expect(String(url)).not.toContain("tok-xyz");
-		expect(init?.method).toBe("POST");
-		expect(
-			JSON.parse(new TextDecoder().decode(init?.body as Uint8Array)),
-		).toEqual({ rfqRecipientId: "7", googleIdToken: "tok-xyz" });
-	});
-});
-
 describe("Accept-Language（ADR 2026-10-17 D1：UI 語系由 client transport 送，單一值）", () => {
 	const fetchMock = vi.fn<typeof fetch>();
-	/** 瀏覽器：vitest 的 node 環境沒有 window；有 window 才有「目前頁面的語系」。 */
+
 	function browser(pageLang?: string) {
 		vi.stubGlobal("window", globalThis);
 		vi.stubGlobal("document", { documentElement: { lang: pageLang ?? "" } });
@@ -753,13 +693,6 @@ describe("Accept-Language（ADR 2026-10-17 D1：UI 語系由 client transport �
 		await createClient(IdentityAppService, authedTransport()).getSession({});
 		expect(acceptLanguage()).toBe("en");
 
-		fetchMock.mockClear();
-		await createClient(
-			VendorPortalPublicService,
-			vendorPortalTransport(),
-		).exchangeInvite({ secret: "s" });
-		expect(acceptLanguage()).toBe("en");
-
 		setActiveLocale("zh-TW");
 		fetchMock.mockClear();
 		await createClient(ContentPublicService, publicTransport()).listLiveBanners(
@@ -769,7 +702,6 @@ describe("Accept-Language（ADR 2026-10-17 D1：UI 語系由 client transport �
 	});
 
 	it("不讀 DOM：瀏覽器的翻譯把 <html lang> 改成 zh-TW，送出的仍是路由的語系", async () => {
-		// Chrome 把英文頁翻成中文時會改寫 <html lang>；D1 的 preferred_locale 不能因此記成 zh-TW
 		browser("zh-TW");
 		setActiveLocale("en");
 		await createClient(IdentityAppService, authedTransport()).getSession({});
@@ -783,7 +715,6 @@ describe("Accept-Language（ADR 2026-10-17 D1：UI 語系由 client transport �
 
 	it("connect-query 用的 browserTransport 兩條路（公開、登入）都帶，語系取自 provider 傳進來的 locale", async () => {
 		browser();
-		// 目前語系是 zh-TW，但 provider 明確傳 en：明確的值優先（AppProviders 傳它自己的 locale）
 		const transport = browserTransport({ locale: "en" });
 		await createClient(ContentPublicService, transport).listLiveBanners({});
 		expect(acceptLanguage()).toBe("en");

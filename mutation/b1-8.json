@@ -1,0 +1,148 @@
+{
+ "mutants": [
+  {
+   "id": "seller-read-secure-content-type",
+   "stack": "go",
+   "file": "backend/internal/modules/seller/internal/model/media.go",
+   "old": "return FileContent{Body: body, ContentType: contentType}, nil",
+   "new": "return FileContent{Body: body, ContentType: contentType[:0]}, nil",
+   "test": "internal/modules/seller/internal/model ^TestReadSecureReturnsTheRecordedTypeAndClassifiesFailures$",
+   "why": "拿掉 media 上傳時記下的型別，回應型別退回不透明二進位"
+  },
+  {
+   "id": "seller-file-endpoint-streams-body",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/files.go",
+   "old": "io.Copy(cw, br)",
+   "new": "io.Copy(io.Discard, br)",
+   "test": "internal/httpapi/seller ^TestDocumentEndpointAuthorizesAdminsAndMapsErrorsWithoutLeaking$",
+   "why": "端點不再把 media 的串流送給 client"
+  },
+  {
+   "id": "confirm-checks-visibility-before-claim",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/upload/upload.go",
+   "old": "if model.Visibility(row.Visibility) != want {\n\t\treturn ConfirmedAsset{}, visibilityMismatch(ctx, want)\n\t}",
+   "new": "_ = want",
+   "test": "internal/modules/media ^TestConfirm_VisibilityMismatchIsRejectedBeforeAnyClaim$",
+   "why": "Confirm 不再在寫認領之前檢查可見性，不符的暫存被認領"
+  },
+  {
+   "id": "confirm-fields-forwards-visibility",
+   "stack": "go",
+   "file": "backend/internal/modules/media/confirm_fields.go",
+   "old": "m.Confirm(ctx, uploader, it.Token, want)",
+   "new": "m.Confirm(ctx, uploader, it.Token, VisibilitySecure)",
+   "test": "internal/modules/media ^TestConfirmFieldsReportsEveryRejectedTokenOnItsOwnField$",
+   "why": "ConfirmFields 不把擁有者要的可見性交給 Confirm；機敏欄位的呼叫端會被當成公開"
+  },
+  {
+   "id": "seller-confirm-all-forwards-visibility",
+   "stack": "go",
+   "file": "backend/internal/modules/seller/internal/model/media.go",
+   "old": "return media.ConfirmFields(ctx, m, uploader, items, want)",
+   "new": "return media.ConfirmFields(ctx, m, uploader, items, media.VisibilityPublic)",
+   "test": "internal/modules/seller/internal/model ^TestConfirmAllReportsEveryRejectedItemAndStopsOnOtherErrors$",
+   "why": "ConfirmAll 把機敏檔欄位當成公開確認"
+  },
+  {
+   "id": "snapshot-buyer-avatar-is-evidence-asset",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
+   "old": "if current.AvatarAssetID != nil {",
+   "new": "if false {",
+   "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
+   "why": "買家 owner evidence 必須把當時的頭像納入快照。"
+  },
+  {
+   "id": "snapshot-buyer-avatar-swapped-for-copy",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
+   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: secureID}",
+   "new": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: *current.AvatarAssetID}",
+   "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
+   "why": "買家 owner evidence 必須引用獨立的 secure 頭像副本。"
+  },
+  {
+   "id": "report-freeze-buyer-carries-avatar-asset",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
+   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: secureID}",
+   "new": "content.Avatar = nil",
+   "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
+   "why": "凍結 buyer report 時必須把 owner 複製的頭像資產寫入 snapshot。"
+  },
+  {
+   "id": "s3-put-sends-cache-control",
+   "stack": "go",
+   "file": "backend/internal/modules/media/internal/storage/s3.go",
+   "old": "\t\tcacheControl = aws.String(cc)\n",
+   "new": "\t\t_ = cc\n",
+   "test": "internal/modules/media/internal/storage ^TestS3PutSetsPublicCacheControlOnlyOnPublicObjects$",
+   "why": "Put 不再把 Cache-Control 送給物件儲存，public 物件沒有帶 max-age=3600"
+  },
+  {
+   "id": "cache-control-only-for-public-prefix",
+   "stack": "go",
+   "file": "backend/internal/modules/media/internal/storage/keys.go",
+   "old": "strings.HasPrefix(key, string(PrefixPublic)+\"/\")",
+   "new": "strings.HasPrefix(key, \"\")",
+   "test": "internal/modules/media/internal/storage ^TestS3PutSetsPublicCacheControlOnlyOnPublicObjects$",
+   "why": "tmp/ 與 secure/ 物件也被設成永久快取"
+  },
+  {
+   "id": "md5-hashes-every-slice",
+   "stack": "ts-package:hawkr-api-ts",
+   "file": "packages/hawkr-api-ts/src/connect/upload.ts",
+   "old": "offset < file.size; offset += MD5_SLICE_BYTES",
+   "new": "offset < Math.min(file.size, MD5_SLICE_BYTES); offset += MD5_SLICE_BYTES",
+   "test": "tests/upload.test.ts matches node crypto for 9437189 bytes, hashed slice by slice",
+   "why": "只雜湊第一片，大於一片的檔案 MD5 錯誤"
+  },
+  {
+   "id": "md5-feeds-slice-bytes",
+   "stack": "ts-package:hawkr-api-ts",
+   "file": "packages/hawkr-api-ts/src/connect/upload.ts",
+   "old": "hasher.update(new Uint8Array(await slice.arrayBuffer()));",
+   "new": "await slice.arrayBuffer();",
+   "test": "tests/upload.test.ts matches the RFC 1321 test vectors",
+   "why": "切片的內容沒有餵進 MD5"
+  },
+  {
+   "id": "admin-buyer-snapshot-exposes-avatar-asset-id",
+   "stack": "go",
+   "file": "backend/internal/httpapi/moderation/admin.go",
+   "old": "avatar = x.Content.Avatar.SecureAssetID.String()",
+   "new": "avatar = \"\"",
+   "test": "internal/httpapi/moderation ^TestGetCaseReadsTheReferencedOwnerSnapshot$",
+   "why": "管理員案件詳情必須讀取 owner snapshot 的 secure avatar asset ID。"
+  },
+  {
+   "id": "snapshot-buyer-stores-avatar-as-asset-id-only",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
+   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: secureID}",
+   "new": "content.Avatar = nil",
+   "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
+   "why": "buyer owner snapshot 必須保存頭像的來源與 secure 副本資產參照。"
+  },
+  {
+   "id": "seller-file-peeks-before-header",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/files.go",
+   "old": "if _, err := br.Peek(1); err != nil && !errors.Is(err, io.EOF) {\n\t\tfileFailure(w, r, log, err, \"檔案\")\n\t\treturn\n\t}",
+   "new": "_ = br",
+   "test": "internal/httpapi/seller ^TestOwnDocumentFirstSegmentFailureReturns500BeforeAnyHeader$",
+   "why": "拿掉送 header 前的第一段讀取，第一段失敗退回先送 200 再中斷"
+  },
+  {
+   "id": "seller-file-midstream-failure-logs-error",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/files.go",
+   "old": "if cw.err != nil {",
+   "new": "if true {",
+   "test": "internal/httpapi/seller ^TestOwnDocumentMidStreamReadFailureAbortsAndLogsError$",
+   "why": "讀取端中途失敗退回只記 warn，和 client 斷線分不出來"
+  }
+ ]
+}

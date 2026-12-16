@@ -4,6 +4,8 @@ import type {
 	Favorite,
 	Follow,
 } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { catalogProductAvailability } from "@hawkr/ui-text/keys";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import Avatar from "@/components/shared/Avatar";
@@ -17,8 +19,12 @@ import {
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
 import { AccountEmptyStateIcon } from "@/features/account/components/AccountEmptyIcon";
-import { browsableFavorites } from "@/lib/favorites/visible";
+import {
+	browsableFavorites,
+	isUnreachableFavorite,
+} from "@/lib/favorites/visible";
 import { useFavorites, useFollowing } from "@/lib/hooks/useAccount";
+import { useUiText } from "@/lib/i18n/ui-text";
 import { imageUri } from "@/lib/media/image";
 import { storeCardView } from "@/lib/seller/storeCardView";
 import { useStoreCardText } from "@/lib/seller/useStoreCardViews";
@@ -28,11 +34,6 @@ const TAB_LABELS: Record<string, string> = {
 	sellers: "追蹤賣家",
 };
 
-// Kept as a named constant (not inline JSX text) so this new alert doesn't
-// collide with tests/account-overview-favorites-degraded.test.ts's byte-
-// identical literal-text check, which is pinned to the product-tab message
-// only (see that file's `literalAlert` helper — it only counts non-
-// interpolated `<p role="alert">` text).
 const SELLER_DEGRADED_MESSAGE =
 	"部分追蹤的賣家資訊暫時載入不到，稍後重新整理即可；你的追蹤並沒有異動。";
 
@@ -52,6 +53,7 @@ export default function FavoritesClient() {
 	const [pendingAction, setPendingAction] = React.useState<string | null>(null);
 	const [actionError, setActionError] = React.useState<string | null>(null);
 	const pendingActionRef = React.useRef<string | null>(null);
+	const ut = useUiText();
 	const favorites = useFavorites({ enabled: tab === "products" });
 	const following = useFollowing({ enabled: tab === "sellers" });
 
@@ -75,19 +77,13 @@ export default function FavoritesClient() {
 
 	const visibleProducts = browsableFavorites(favorites.items);
 	const visibleSellers = following.items;
-	// Seller-side counterpart: the backend degrades-not-propagates when the
-	// seller source fails (rows come back with empty title/imageUrl and
-	// degraded:true). isBrowsableSavedItem never filters seller rows out, so
-	// without this they'd render as blank, nameless rows with no explanation —
-	// a regression vs. the old FollowUseCase.GetSubscriptionList's propagate-
-	// and-show-error behaviour.
 	const hasUnloadableSellers = React.useMemo(
 		() => visibleSellers.some((it) => it.store === undefined),
 		[visibleSellers],
 	);
 
 	return (
-		<main className="favorites-page">
+		<div className="favorites-page">
 			<SellerPageShell
 				title="我的收藏"
 				subtitle="收藏的商品與追蹤的賣家。"
@@ -97,8 +93,6 @@ export default function FavoritesClient() {
 							<ScPill
 								key={t}
 								as="button"
-								role="tab"
-								aria-selected={tab === t}
 								active={tab === t}
 								disabled={pendingAction !== null}
 								onClick={() => setTab(t)}
@@ -134,9 +128,19 @@ export default function FavoritesClient() {
 									const store = product?.store;
 									const sellerName = store?.name;
 									const sellerLogo = imageUri(store?.logo, "avatar");
-									const unavailable = Boolean(
-										product?.deleted || !product?.available,
-									);
+									const gone = isUnreachableFavorite(product);
+									const availabilityMessage = gone
+										? undefined
+										: catalogProductAvailability(
+												product?.availability ??
+													ProductAvailability.UNSPECIFIED,
+											);
+									const badge = gone
+										? "商品已下架"
+										: availabilityMessage &&
+												product?.availability !== ProductAvailability.IN_STOCK
+											? ut(availabilityMessage)
+											: "";
 									const cardInner = (
 										<>
 											<span className="block w-full aspect-square relative overflow-hidden bg-[linear-gradient(135deg,_rgb(var(--color-brand-primary-rgb)_/_0.1),_rgb(var(--color-brand-primary-rgb)_/_0.02))]">
@@ -148,9 +152,9 @@ export default function FavoritesClient() {
 													loading="eager"
 													className="object-cover"
 												/>
-												{unavailable ? (
+												{badge ? (
 													<span className="absolute inset-0 flex items-center justify-center bg-black/45 text-white text-sm font-bold tracking-wide">
-														商品已下架
+														{badge}
 													</span>
 												) : null}
 											</span>
@@ -200,13 +204,13 @@ export default function FavoritesClient() {
 										<li
 											key={productId}
 											className={
-												unavailable
+												gone
 													? "relative flex bg-content1 border border-divider rounded-hkui-lg overflow-hidden opacity-60"
 													: "relative flex bg-content1 border border-divider rounded-hkui-lg overflow-hidden transition-[border-color,box-shadow,transform] duration-200 ease-[var(--hkui-ease)] hover:border-[var(--color-brand-primary-strong)] hover:shadow-[0_6px_20px_-10px_rgb(var(--color-brand-primary-rgb)/0.32)] hover:-translate-y-0.5"
 											}
-											aria-disabled={unavailable || undefined}
+											aria-disabled={gone || undefined}
 										>
-											{unavailable ? (
+											{gone ? (
 												<div className="flex flex-col flex-1 min-w-0 text-inherit cursor-not-allowed">
 													{cardInner}
 												</div>
@@ -225,9 +229,7 @@ export default function FavoritesClient() {
 												size="sm"
 												isIconOnly
 												className="absolute top-2 right-2 z-[1] h-7 w-7 rounded-full bg-black/55 p-0 text-base leading-none text-white transition-[background] duration-200 ease-[var(--hkui-ease)] hover:bg-danger"
-												aria-label={
-													unavailable ? "移除這筆已下架收藏" : "取消收藏"
-												}
+												aria-label={gone ? "移除這筆已下架收藏" : "取消收藏"}
 												disabled={pendingAction !== null}
 												isLoading={
 													pendingAction === `remove-product:${productId}`
@@ -361,6 +363,6 @@ export default function FavoritesClient() {
 					</section>
 				)}
 			</SellerPageShell>
-		</main>
+		</div>
 	);
 }

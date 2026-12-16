@@ -4,7 +4,6 @@ import { storeLocation } from "@/lib/seller/store-location";
 
 const RAIL_SIZE = 12;
 
-/** 推薦店家排行轉成故事 rail 的項目，順序照伺服器；縣市與鄉鎮市區由 town_code 轉出。 */
 export function recommendedStoriesFromStores(
 	stores: readonly RecommendedStore[],
 ): StoryItem[] {

@@ -10,10 +10,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
 )
 
-// AppType 的擁有者仍是 CodeMeta（payment、aftersales 還在用），content 的 AppType 是同一個概念，
-// 值必須相同。
 func TestCodeMetaProjectionMatchesTheModule(t *testing.T) {
-	md, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "代碼管理（CodeMeta）", "業務類型碼.md"))
+	md, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "codemeta", "business-type-codes.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +35,6 @@ func TestCodeMetaProjectionMatchesTheModule(t *testing.T) {
 	}
 }
 
-// codeMetaSection 回傳 CodeMeta Markdown 裡 `## name` 那一段的擁有者屬性與表格的 Value 欄。
 func codeMetaSection(md, name string) (owner string, values []string) {
 	lines := strings.Split(md, "\n")
 	start := slices.Index(lines, "## "+name)

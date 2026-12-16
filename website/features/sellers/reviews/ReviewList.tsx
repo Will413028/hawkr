@@ -1,8 +1,11 @@
 import AppImage from "@/components/shared/AppImage";
 import Avatar from "@/components/shared/Avatar";
 import Link from "@/components/shared/Link";
+import ReportActionMenu from "@/features/report/ReportActionMenu";
+import { useUiText } from "@/lib/i18n/ui-text";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { parseRating } from "@/lib/products/rating";
+import { reviewerName } from "@/lib/reviews/reviewer-name";
 import { formatReviewDate } from "./formatReviewDate";
 
 const STAR_PATH =
@@ -12,8 +15,7 @@ export interface SellerReviewItem {
 	id: string | number;
 	author?: string;
 	userName?: string;
-	/** Buyer avatar objectKey — `fetchSellerReviews` folds the wire's
-	 * `avatarKey` onto this field; `<Avatar>` resolves it. */
+
 	avatar?: string;
 	rating?: number;
 	score?: number;
@@ -21,15 +23,15 @@ export interface SellerReviewItem {
 	createdAt?: string | number | Date;
 	text?: string;
 	content?: string;
-	/** Review photo objectKeys — `fetchSellerReviews` folds the wire's
-	 * `imageKeys` onto this field. It is the only producer of this type, so
-	 * there is no second field name to guess (website#430 D4). */
+
 	images?: string[];
-	/** 後端 PublicSellerReviewItem 已回傳：評論對應的商品名 / 商品圖 / 商品 ID。 */
+
 	skuName?: string;
 	productImageUrl?: string;
-	/** 商品 ID（#1155）；有值且非 "0" 時商品名/縮圖連到商品頁。legacy 評論可能無此欄位。 */
+
 	productId?: string;
+
+	isMine?: boolean;
 }
 
 export function StarsSvg({
@@ -58,12 +60,6 @@ export function StarsSvg({
 	);
 }
 
-/**
- * Presentational seller-review list. Rendered server-side for the first
- * (SEO/ISR) page inside {@link ReviewsClient} and re-rendered on the client
- * when pagination swaps to a later page. `busy` only stamps `aria-busy` while a
- * client page fetch is in flight — no visual chrome is added.
- */
 export default function ReviewList({
 	reviews,
 	busy = false,
@@ -71,6 +67,7 @@ export default function ReviewList({
 	reviews: SellerReviewItem[];
 	busy?: boolean;
 }) {
+	const ut = useUiText();
 	return (
 		<div
 			className="flex flex-col gap-[var(--space-4)]"
@@ -91,7 +88,6 @@ export default function ReviewList({
 					>
 						{review.skuName || review.productImageUrl
 							? (() => {
-									// #1155：有 productId（非 "0"）時整個商品列連到商品頁；legacy 無 productId 維持純顯示
 									const linkableProductId =
 										review.productId && review.productId !== "0"
 											? review.productId
@@ -132,15 +128,15 @@ export default function ReviewList({
 						<div className="flex items-center gap-[var(--space-3)] mb-[var(--space-3)]">
 							<Avatar
 								src={review.avatar}
-								name={review.author || review.userName}
-								alt={review.author || review.userName}
+								name={reviewerName(ut, review.author || review.userName)}
+								alt={reviewerName(ut, review.author || review.userName)}
 								entity="buyer"
 								className="w-10 h-10 shrink-0 rounded-full object-cover"
 								fallbackClassName="w-10 h-10 shrink-0 rounded-full object-cover"
 							/>
 							<div className="flex-1 flex flex-col gap-[2px] min-w-0">
 								<span className="text-[color:var(--text-heading)] text-[length:var(--text-sm)] font-bold">
-									{review.author || review.userName}
+									{reviewerName(ut, review.author || review.userName)}
 								</span>
 								<div className="flex gap-[1px] text-[var(--accent-warm)]">
 									<StarsSvg
@@ -154,6 +150,11 @@ export default function ReviewList({
 							<span className="shrink-0 text-[var(--color-gray-mid)] text-[length:var(--text-xs)]">
 								{review.date || formatReviewDate(review.createdAt)}
 							</span>
+							{review.id && !review.isMine ? (
+								<ReportActionMenu
+									target={{ kind: "review", id: String(review.id) }}
+								/>
+							) : null}
 						</div>
 						<p className="mb-[var(--space-3)] text-[color:var(--text-body)] text-[length:var(--text-sm)] leading-relaxed">
 							{review.text || review.content}

@@ -1,0 +1,33 @@
+package im
+
+import (
+	"context"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
+)
+
+func SetLiveHooks(m *Module, afterRegister, afterBackfill func()) {
+	m.hub.AfterRegister, m.hub.AfterBackfill = afterRegister, afterBackfill
+}
+
+func LiveReceived(m *Module) int64 { return m.hub.Received() }
+
+func RunWithGatedDial(ctx context.Context, m *Module, dialing chan<- struct{}, gate <-chan struct{}) error {
+	cfg := m.listenCfg
+	if cfg == nil {
+		cfg = m.pool.Pool().Config().ConnConfig
+	}
+	real := live.DialPG(cfg)
+	return m.hub.Run(ctx, func(ctx context.Context) (live.Conn, error) {
+		select {
+		case dialing <- struct{}{}:
+		default:
+		}
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return real(ctx)
+	})
+}

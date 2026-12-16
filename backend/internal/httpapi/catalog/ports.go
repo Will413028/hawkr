@@ -1,0 +1,58 @@
+package catalog
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+)
+
+type PublicModule interface {
+	PublicProduct(ctx context.Context, productID uuid.UUID, at time.Time) (catalog.Product, error)
+	ListPublicProducts(ctx context.Context, at time.Time, f catalog.PublicFilter, sort catalog.ProductSort, after *catalog.ListCursor, size int32) (catalog.ProductPage, error)
+	CountPublicProducts(ctx context.Context, at time.Time, f catalog.PublicFilter, limit int32) (catalog.CappedCount, error)
+	SuggestProductNames(ctx context.Context, at time.Time, query string, limit int32) ([]string, error)
+	SuggestHashtags(ctx context.Context, at time.Time, query string, contains bool, limit int32) ([]catalog.HashtagCount, error)
+	TrendingHashtags(ctx context.Context, at time.Time, limit int32) ([]catalog.HashtagCount, error)
+	Categories(ctx context.Context) ([]catalog.Category, error)
+	ListCollectionProducts(ctx context.Context, at time.Time, id uuid.UUID, after *catalog.CollectionCursor, size int32) (catalog.ProductPage, int64, error)
+}
+
+type SellerModule interface {
+	ListSellerProducts(ctx context.Context, storeID int64, f catalog.SellerFilter, after *catalog.ListCursor, size int32) (catalog.ProductPage, error)
+	CountSellerProducts(ctx context.Context, storeID int64, f catalog.SellerFilter) (int32, error)
+	Product(ctx context.Context, storeID int64, productID uuid.UUID) (catalog.Product, error)
+	OwnSku(ctx context.Context, storeID int64, skuID uuid.UUID) (catalog.SkuState, error)
+	CreateProduct(ctx context.Context, storeID int64, uploader media.Uploader, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
+	UpdateProduct(ctx context.Context, storeID int64, uploader media.Uploader, productID uuid.UUID, version int64, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
+	SetProductStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to catalog.ProductStatus, actor *delegatedactor.Actor) (catalog.Product, error)
+	DeleteProduct(ctx context.Context, storeID int64, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error
+	UnpublishProducts(ctx context.Context, storeID int64, items []catalog.VersionedProduct, actor *delegatedactor.Actor) ([]catalog.UnpublishedItem, error)
+	AdjustStock(ctx context.Context, storeID int64, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error
+	SetStock(ctx context.Context, storeID int64, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error
+}
+
+type AdminModule interface {
+	AdminProduct(ctx context.Context, productID uuid.UUID) (catalog.Product, error)
+	ListAdminProducts(ctx context.Context, f catalog.AdminFilter, after *catalog.ListCursor, size int32) (catalog.ProductPage, int32, error)
+	AdminProductStats(ctx context.Context, storeID *int64) (catalog.AdminProductStats, error)
+	GetEvidenceSnapshot(ctx context.Context, snapshotID uuid.UUID) (catalog.EvidenceSnapshot, error)
+	AdminCreateCollection(ctx context.Context, actor adminaudit.Actor, in catalog.CollectionInput) (catalog.Collection, error)
+	AdminUpdateCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64, in catalog.CollectionInput) (catalog.Collection, error)
+	AdminDeleteCollection(ctx context.Context, actor adminaudit.Actor, id uuid.UUID, version int64) error
+	AdminGetCollection(ctx context.Context, id uuid.UUID) (catalog.Collection, error)
+	AdminListCollections(ctx context.Context, after *catalog.ListCursor, size int32) (catalog.CollectionPage, error)
+}
+
+type StoreSource interface {
+	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
+}
+
+type ActingStores interface {
+	ActingStore(ctx context.Context, accountID int64, c seller.Capability) (seller.Store, error)
+}

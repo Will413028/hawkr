@@ -1,7 +1,7 @@
 # Hawkr 交易後端實作快照（2026-07-02，非現行商務契約）
 
-> **狀態**：本文件保留 2026-07-02 的後端查核結果，只用來辨識尚未完成的工程功能，不再作為費率、發票角色或簽約內容的權威來源。現行商務約定以 `docs/legal/hawkr-seller-platform-service-agreement-template.md` v1.2（三方案版本化）為準；三層發票流程以 `docs/planning/INVOICE_SETTLEMENT_DELIVERY_REFERENCE.md` 為準。
-> **禁止誤用**：下列「後端尚未定義 6%」或「發票尚未實作」是實作落差，不會推翻已確認的三方案成交服務費（Starter 6%／Growth 3%／Pro 0%，另收方案月費 0／990／2,990）、金流手續費另計，或「統一合作法人開給賣家、賣家開給消費者、Hawkr 開給統一合作法人」的營運規則。本快照撰寫時只有單一 6% 費率，任何以 6% 為唯一費率的敘述均已被 v1.2 方案表取代。
+> **狀態**：本文件保留 2026-07-02 的後端查核結果，只用來辨識尚未完成的工程功能，不再作為費率或簽約內容的權威來源。現行商務約定以 `docs/legal/hawkr-seller-platform-service-agreement-template.md` v1.2（三方案版本化）為準。
+> **禁止誤用**：下列「後端尚未定義 6%」是實作落差，不會推翻已確認的三方案成交服務費（Starter 6%／Growth 3%／Pro 0%，另收方案月費 0／990／2,990）、金流手續費另計的營運規則。本快照撰寫時只有單一 6% 費率，任何以 6% 為唯一費率的敘述均已被 v1.2 方案表取代。
 > **用途**：作為產品與工程驗收的歷史事實依據。
 > **資料來源**：`<org>/backend-payuni` @ `main`——詳細設計書 + Java 程式碼常數 + 運行設定（`application.yml`）交叉驗證。
 > **核對日期**：2026-07-02。
@@ -14,7 +14,7 @@
 | # | 常見假設 | 後端實際 |
 | --- | --- | --- |
 | 1 | 平台抽 **6% 服務費** | **後端完全未定義任何平台抽成／6%**。搜 `6%`/`0.06`/`platformFee`/`serviceFee`/`分潤`/`抽成` 全 repo 0 命中。賣家實際只被 **PayUni 金流手續費 + 物流代收費**扣款。平台「結算分帳」功能**設計待規劃、尚未實作**。 |
-| 2 | 商品發票賣家開、運費發票平台開 | **後端完全未實作任何發票功能**（無服務／RPC／欄位／載具）。發票開立主體在設計書**未定義**。 |
+| 2 | 平台開立電子發票 | 平台不開立電子發票。 |
 | 3 | 平台代收貨款後再撥款分帳 | **Phase 1：款項（含運費）直接進「賣家自己的 PayUni 商店帳戶」**。平台代理商代收分帳為**未來 Phase 2+**，尚未啟用。撥款入帳天期由 PayUni 依收款方式決定。 |
 
 ---
@@ -40,7 +40,7 @@
 | **撥款入帳｜超商取貨付款** | 成功取貨日 + **7 日** | — | 高（PayUni 費率表） |
 | **撥款入帳｜黑貓貨到付款** | 已配達日 + **15 日** | — | 高（PayUni 費率表） |
 | **平台服務費（抽成）** | **未定義／未實作** | — | 高（確定無） |
-| **電子發票** | **未定義／未實作** | — | 高（確定無） |
+| **電子發票** | **平台不開立電子發票** | — | 高（確定無） |
 
 ---
 
@@ -100,7 +100,7 @@
 
 - 「請款日」＝ PayUni 每日自動或賣方手動發動日；「付款日」＝ 買方完成付款日。
 - DB 另有 per-物流方式的 `settlement_days`（7-11=D+7、黑貓=D+15），用途是**對齊/顯示** PayUni 天期，**不是**系統自行延遲撥款的排程參數。
-- 出處：`PayUni 費用一覽.md`「撥款 UNi 帳戶」、`shipping V1__init 表 settlement_days`。
+- 出處：`payuni-fees.md`「撥款 UNi 帳戶」、`shipping V1__init 表 settlement_days`。
 - ⚠️ 這些天期是 **PayUni 第三方作業**，非 Hawkr 可保證；合約如需明列，應以 PayUni 合約/後台為準。
 
 ### 3.3 平台服務費（抽成）——**未定義／未實作**
@@ -125,7 +125,7 @@
 | 退款手續費 | 超商代碼/ATM 各 10 元 |
 | 提領匯款手續費 | 15 元（每月前 5 次免） |
 
-- 負擔方：賣家（自 UNi 帳戶扣）。出處：`PayUni 費用一覽.md`「金流服務費用」。
+- 負擔方：賣家（自 UNi 帳戶扣）。出處：`payuni-fees.md`「金流服務費用」。
 
 ### 3.5 物流代收手續費（貨到付款 COD，PayUni 收）
 
@@ -195,8 +195,8 @@
 
 ### 5.1 收款主體
 
-- **Phase 1（現行）**：運費併入訂單總額，由**賣家自己的 PayUni 商店（`payuni_mer_id`）直接收款**。
-- **Phase 2+（未來）**：平台代理商統一收款後再分帳（`PAYUNI_AGENT_MER_ID`），**尚未啟用**。
+- 運費併入訂單總額，由賣家的收款帳戶（payment 模組）直接收款；付款方式由 Stripe Payment Element 提供。
+- 平台代收不支援；多店結帳在 B8 重新設計。
 - 金額公式：`total_actual_amount = 商品小計 − 折扣 + 運費（若買方負擔）`。
 - 出處：`20-結帳模組設計書 §4.13/§4.10`。
 
@@ -213,14 +213,9 @@
 
 ---
 
-## 六、發票——**後端未實作**
+## 六、發票
 
-- 後端**完全沒有**電子發票功能：無 invoice 服務／RPC／DTO 欄位／DB migration；付款請求從不帶發票載具（`CarrierType`）。
-- `InvoiceIssuedEvent` / `BuyerInvoiceNotifyEvent` 僅在事件目錄宣告，**無 producer／consumer**，Payment Service 發布事件清單（§4.4）不含發票事件。
-- **商品發票、運費發票的開立主體在設計書未定義**；賣家在後端也無稅籍/發票字軌欄位。
-- **退款作廢／折讓（credit note）後端亦無**任何邏輯。
-- 對合約的意涵：發票相關條款目前**無系統支撐**，須註明「以正式上線公告／賣家自行依法開立為準」，或先排開發。
-- 出處：`05-支付服務設計書 §1.1/§4.4`、`payment.proto`、`CreatePaymentRequest.java`（皆無發票欄位）。
+平台不開立電子發票。
 
 ---
 
@@ -229,7 +224,7 @@
 1. **平台服務費**：是否要向賣家收（例如 6%）？若要，**後端須新增設計與實作**（目前完全沒有）。合約費率＝商業決策，非現行系統行為。
 2. **賣家回覆售後期限**：正式環境跑 **24h（yml）** 還是 **72h（doc/code 預設）**？兩者打架，需後端一槌定音。
 3. **所有 `${ENV:default}` 時效**：確認 production 是否有 env var 覆寫（付款 24h、出貨 72h/3工作日、自動完成 60h、寄回 7 天、確認收貨 48h/72h、申訴 72h）。
-4. **發票**：合約如含發票條款，須確認開發時程或改為「以正式公告為準」。
+4. **發票**：平台不開立電子發票，合約不含發票條款。
 5. **撥款入帳天期**：信用卡 D+7、黑貓貨到付款 D+15 等屬 PayUni 作業，合約引用須對齊 PayUni 現行費率表/合約。
 6. **金流/物流手續費費率**：PayUni「平台預設費率」不在本 repo，須向 PayUni 合約確認賣家實際被扣費率。
 7. **運費/貨款收款主體**：現行 Phase 1 = 賣家自己 PayUni 帳戶收款；若合約假設平台代收分帳，需說明那是 Phase 2 未來式。
@@ -239,14 +234,14 @@
 ## 附錄：資料來源檔案（backend-payuni @ main）
 
 **設計書**
-- `docs/詳細設計書/03-訂單微服務（Order Service）詳細設計書.md`——訂單狀態機、付款期限、自動完成、撥款觸發
-- `docs/詳細設計書/05-支付服務（Payment Service）詳細設計書.md`——撥款、退款、發票（未實作）
-- `docs/詳細設計書/09-售後微服務（AfterSales Service）詳細設計書.md`——出貨期限、售後全時效、退款金流
-- `docs/詳細設計書/20-結帳模組（Checkout Module）詳細設計書.md`——運費收款主體、fee_payer、免運
-- `docs/詳細設計書/21-運費計算模組（Shipping Fee Module）詳細設計書.md`——三維運費費率、代收手續費
-- `docs/詳細設計書/24-節假日管理（Holiday Management）詳細設計書.md`——宅配出貨期限工作日順延
-- `docs/詳細設計書/36-MQ 與事件總覽（MQ & Event Catalog）.md`——結算/撥款完成事件（待規劃）
-- `docs/第三方整合/PayUni 費用一覽.md`——金流手續費、撥款入帳天期
+- `backend/docs/detailed-design/03-order-service-detailed-design.md`——訂單狀態機、付款期限、自動完成、撥款觸發
+- `05-支付服務（Payment Service）詳細設計書`（已刪除）——撥款、退款
+- `backend/docs/detailed-design/09-aftersales-service-detailed-design.md`——出貨期限、售後全時效、退款金流
+- `backend/docs/detailed-design/20-checkout-module-detailed-design.md`——運費收款主體、fee_payer、免運
+- `21-shipping-fee-module-detailed-design.md`（已刪除）——三維運費費率、代收手續費
+- `24-holiday-management-detailed-design.md`（已刪除）——宅配出貨期限工作日順延
+- `backend/docs/detailed-design/36-mq-and-event-catalog.md`——結算/撥款完成事件（待規劃）
+- `payuni-fees.md`（已刪除）——金流手續費、撥款入帳天期
 
 **程式碼 / 設定**
 - `services/java/order-service/.../config/OrderConfig.java`、`application.yml`——付款 24h、自動完成 60h、建單兜底
@@ -255,4 +250,4 @@
 - `services/java/aftersales-service/.../scheduler/ReturnTimeoutWorker.java`——7 天寄回自動關案
 - `services/java/shared/common-core/.../code/OrderCancelReason.java`——取消原因碼 9101/9102/9103
 - `services/seller-service/internal/client/payuni/client.go`——綁定 PayUni（未帶抽成費率）
-- `shared/events/events.json`——SellerSettlementEvent / InvoiceIssuedEvent（空殼、未實作）
+- `shared/events/events.json`——SellerSettlementEvent（空殼、未實作）

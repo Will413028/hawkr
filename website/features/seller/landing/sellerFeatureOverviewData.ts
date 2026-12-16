@@ -1,3 +1,4 @@
+import zhTW from "../../../messages/zh-TW.json";
 export interface SellerFeatureOverviewGroup {
 	readonly id: string;
 	readonly icon: SellerFeatureOverviewIconName;
@@ -11,7 +12,6 @@ export type SellerFeatureOverviewIconName =
 	| "products"
 	| "inventory"
 	| "orders"
-	| "fulfillment"
 	| "customers"
 	| "content"
 	| "messages"
@@ -38,7 +38,7 @@ export const SELLER_FEATURE_OVERVIEW: readonly SellerFeatureOverviewGroup[] = [
 		summary:
 			"從食品資訊、圖片到規格價格集中建檔；商品上架仍須完成對應的商家資格及資料審核。",
 		features: [
-			"單筆建立商品，或使用 CSV 批次匯入",
+			"建立商品，填寫名稱、描述與規格",
 			"編輯名稱、描述、分類、產地與最多 9 張商品圖片",
 			"建立多組 SKU，分別設定規格、原價與優惠價",
 			"管理草稿、上下架狀態",
@@ -70,19 +70,7 @@ export const SELLER_FEATURE_OVERVIEW: readonly SellerFeatureOverviewGroup[] = [
 			"核對買家實付；後端有回傳時，同頁列出平台手續費與賣家入帳金額",
 		],
 	},
-	{
-		id: "seller-feature-fulfillment",
-		icon: "fulfillment",
-		title: "出貨與售後",
-		summary:
-			"商家認證完成且配送方式通過服務商開通後，才能使用對應操作；實際可用配送方式依包裹條件及服務商結果為準。",
-		features: [
-			"申請黑貓及 7‑11 配送",
-			"依包裹尺寸與重量試算可用配送方式及費用",
-			"處理黑貓預約叫件、7‑11 取號與寄件單列印",
-			"查詢物流進度與配送異常，並處理退貨、退款及售後申訴",
-		],
-	},
+
 	{
 		id: "seller-feature-customers",
 		icon: "customers",
@@ -92,7 +80,7 @@ export const SELLER_FEATURE_OVERVIEW: readonly SellerFeatureOverviewGroup[] = [
 		features: [
 			"依姓名或電話搜尋顧客",
 			"依消費金額、訂單數與最近購買時間排序",
-			"分類為一般顧客、VIP 或黑名單，並使用自訂標籤篩選",
+			zhTW.content.overviewCustomerClass,
 			"查看累計訂單、累計消費與實際購買紀錄",
 		],
 	},
@@ -131,7 +119,7 @@ export const SELLER_FEATURE_OVERVIEW: readonly SellerFeatureOverviewGroup[] = [
 		features: [
 			"查看開店任務進度、今日待辦與常用操作",
 			"核對近 7 日營收、待出貨訂單、商品瀏覽與近 7 日新追蹤者",
-			"查看商家認證、銀行帳戶及 PayUni 建店狀態；網頁可核對完成訂單，但不提供提款操作",
+			"查看商家認證與收款帳戶狀態，收款設定在金流商完成；網頁可核對完成訂單，但不提供提款操作",
 			"查閱農業部批發市場實際行情、條件式七日預測與跨市場比較",
 		],
 	},

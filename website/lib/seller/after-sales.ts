@@ -1,9 +1,3 @@
-/**
- * @deprecated Moved to `lib/after-sales/`. This module is now a thin
- * re-export so existing seller imports (`@/lib/seller/after-sales`) keep
- * compiling. Prefer importing from `@/lib/after-sales` directly.
- */
-
 export {
 	fetchAfterSaleDetail,
 	fetchSellerAfterSales,

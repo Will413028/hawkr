@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import SearchPage from "@/features/search/SearchPage";
-import { noindexMetadata } from "@/lib/seo/metadata";
+import { localeFromParam, noindexMetadata } from "@/lib/seo/metadata";
 
-// Keep the already-rendered tab tree in Next's in-memory router cache so a tab
-// revisit paints its last snapshot without another RSC flight.
 export const unstable_dynamicStaleTime = 300;
 
 export const metadata: Metadata = {
@@ -12,10 +10,15 @@ export const metadata: Metadata = {
 	title: "搜尋",
 };
 
-export default function Page() {
+export default async function Page({
+	params,
+}: {
+	params: Promise<{ locale: string }>;
+}) {
+	const { locale } = await params;
 	return (
 		<Suspense fallback={null}>
-			<SearchPage />
+			<SearchPage locale={localeFromParam(locale)} />
 		</Suspense>
 	);
 }

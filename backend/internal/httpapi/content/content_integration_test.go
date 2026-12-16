@@ -5,12 +5,12 @@ package content_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -34,19 +34,31 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
-	"github.com/Will413028/hawkr/backend/internal/modules/agent"
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
+	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -55,43 +67,34 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-// fakeMedia 讓每個 staged token 都轉正成功，object key 由 ref 與 token 組成；以 "gone" 開頭的 token 回
-// media-service 的「token 無效」。
 type fakeMedia struct{}
 
-func (f *fakeMedia) Finalize(_ context.Context, _ media.Uploader, token, refType string) (media.Asset, error) {
+func (f *fakeMedia) Confirm(_ context.Context, _ media.Uploader, token string, _ media.Visibility) (media.ConfirmedAsset, error) {
 	if strings.HasPrefix(token, "gone") {
-		return media.Asset{}, fmt.Errorf("%w：%w", media.ErrStagedTokenRejected, apperr.InvalidInput("圖片無法使用，請重新上傳"))
+		return media.ConfirmedAsset{}, apperr.FailedPrecondition("圖片已失效，請重新上傳")
 	}
-	return media.Asset{ID: "asset-" + token, ObjectKey: "public/" + refType + "/" + token + ".jpg"}, nil
+	return media.ConfirmedAsset{ID: uuid.NewV7(), ObjectKey: "public/" + token + ".jpg", Visibility: media.VisibilityPublic}, nil
 }
 
-func (f *fakeMedia) Link(context.Context, media.Ref, []string) error   { return nil }
-func (f *fakeMedia) Unlink(context.Context, media.Ref, []string) error { return nil }
+func (f *fakeMedia) MarkDeleted(context.Context, []uuid.UUID) error { return nil }
 
 type fixture struct {
-	url    string
-	public contentv1alpha1connect.ContentPublicServiceClient
-	admin  adminconnect.ContentAdminServiceClient
-	// adminToken、buyerToken 是管理員與買家的 session（以 Authorization: Bearer 帶）。
+	url        string
+	public     contentv1alpha1connect.ContentPublicServiceClient
+	admin      adminconnect.ContentAdminServiceClient
 	adminToken string
 	buyerToken string
 }
 
-// setup 起完整的 HTTP 層（httpapi.NewHandler），client 以 JSON 呼叫，讀取走 GET，與 web 相同。
-// 後台的 client 帶著管理員的 dev token（第一個請求時建立管理員）。
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: "content", Dir: content.Migrations()},
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 	))
-	jc, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	m := content.New(content.Deps{DB: d, Media: &fakeMedia{}, Jobs: jc, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	m := content.New(content.Deps{DB: d, Social: noPosts{}, Products: publicProducts{}, Media: &fakeMedia{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	dev, err := identity.NewDevAuth(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +116,7 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := httpapi.NewHandler(httpapi.Deps{Buyer: &buyer.Module{}, Social: &social.Module{}, Ready: d.Ping, Content: m, Identity: id, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, Agent: &agent.Module{}, ReviewQueue: &reviewqueue.Module{}, Delegation: delegation.New(delegation.Deps{DB: d, Identity: id, Seller: &seller.Module{}, Now: time.Now, Logger: log}), Images: images, Logger: log})
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Buyer: &buyer.Module{}, Social: &social.Module{}, Ready: d.Ping, Content: m, Identity: id, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: &seller.Module{}, Social: &social.Module{}, Now: time.Now, Logger: log}), Images: images, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +131,6 @@ func setup(t *testing.T) *fixture {
 	}
 }
 
-// adminClient 是後台的 client；token 為空表示沒有登入。
 func adminClient(base, token string) adminconnect.ContentAdminServiceClient {
 	session := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
@@ -142,16 +144,13 @@ func adminClient(base, token string) adminconnect.ContentAdminServiceClient {
 		connect.WithProtoJSON(), connect.WithHTTPGet(), connect.WithInterceptors(session))
 }
 
-// mediaOrigin 是測試的媒體網域；回應的圖片以它開頭。
 const mediaOrigin = "https://media.example.test"
 
-// errorDetails 是 client 從錯誤取得的 details。
 type errorDetails struct {
-	localized string   // LocalizedMessage 的文字
-	fields    []string // BadRequest 的欄位路徑
+	localized string
+	fields    []string
 }
 
-// wantError 確認錯誤的 Connect 碼與 ErrorInfo 的業務原因（空字串表示不該有 ErrorInfo），回傳其他 details。
 func wantError(t *testing.T, err error, code connect.Code, reason string) errorDetails {
 	t.Helper()
 	var ce *connect.Error
@@ -182,8 +181,6 @@ func wantError(t *testing.T, err error, code connect.Code, reason string) errorD
 	return out
 }
 
-// 模組的驗證錯誤帶給使用者的文字，並以請求裡的路徑指出錯的欄位（ADR 2026-09-25-api-error-model D3、D4）；
-// 認證錯誤帶文字；client 的錯（沒帶 etag）只給開發者看。
 func TestErrorsCarryUserTextAndFieldPaths(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -223,8 +220,6 @@ func TestErrorsCarryUserTextAndFieldPaths(t *testing.T) {
 	}
 }
 
-// 模組回報的每個欄位都對應到請求的路徑（ADR 2026-09-25-api-error-model D4）：對應表漏了一個欄位，client
-// 就只拿到摘要文字、標不出欄位。
 func TestEveryModuleFieldMapsToARequestPath(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -268,7 +263,6 @@ func TestEveryModuleFieldMapsToARequestPath(t *testing.T) {
 		{"banner 行為的貼文", banner(func(b *adminpb.Banner) {
 			b.Action = &contentpb.BannerAction{Kind: &contentpb.BannerAction_PostId{}}
 		}), "banner.action.post_id"},
-		{"banner 被拒的圖", banner(func(b *adminpb.Banner) { b.PopupImageStagedToken = "gone1" }), "banner.popup_image_staged_token"},
 		{"門檻的 App 類型", gate(func(g *adminpb.AppVersionGate) { g.AppType = 0 }), "app_version_gate.app_type"},
 		{"最低版本", gate(func(g *adminpb.AppVersionGate) { g.MinimumVersion = "1.2" }), "app_version_gate.minimum_version"},
 		{"商店網址", gate(func(g *adminpb.AppVersionGate) { g.StoreUrl = "javascript:alert(1)" }), "app_version_gate.store_url"},
@@ -284,8 +278,6 @@ func TestEveryModuleFieldMapsToARequestPath(t *testing.T) {
 	}
 }
 
-// proto 上標 REQUIRED 的欄位（AIP-203），模組真的會擋：從一份合法的請求清掉那個欄位，錯誤要指出它的路徑。
-// 標了卻沒擋，或擋了別的欄位，這裡都會失敗。
 func TestRequiredFieldsAreEnforced(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -328,14 +320,11 @@ func TestRequiredFieldsAreEnforced(t *testing.T) {
 			checked++
 		}
 	}
-	// 下限是目前的實際數量（2026-10-27 刪掉食譜後是 6）。
 	if checked < 6 {
 		t.Fatalf("只找到 %d 個 REQUIRED 欄位，descriptor 的讀取可能失效", checked)
 	}
 }
 
-// requiredPaths 回傳訊息裡標了 REQUIRED 的欄位路徑。欄位是訊息、而且裡面也有 REQUIRED 的欄位時往下找，
-// 否則這個欄位本身就是一條路徑。
 func requiredPaths(desc protoreflect.MessageDescriptor) [][]protoreflect.Name {
 	var out [][]protoreflect.Name
 	fields := desc.Fields()
@@ -372,7 +361,6 @@ func clearPath(m protoreflect.Message, path []protoreflect.Name) {
 	m.Clear(m.Descriptor().Fields().ByName(path[len(path)-1]))
 }
 
-// wantImage 確認圖片是媒體網域上、只有 {preset} 一個變數的樣板，key 以 suffix 結尾。
 func wantImage(t *testing.T, img *commonpb.Image, suffix string) {
 	t.Helper()
 	tpl := img.GetUriTemplate()
@@ -388,7 +376,7 @@ func newBanner() *adminpb.Banner {
 		PreviewImageStagedToken: "p1",
 		PopupImageStagedToken:   "q1",
 		CanvasJson:              `{"objects":[]}`,
-		Action:                  &contentpb.BannerAction{Kind: &contentpb.BannerAction_ProductId{ProductId: "42"}},
+		Action:                  &contentpb.BannerAction{Kind: &contentpb.BannerAction_ProductId{ProductId: bannerProduct.String()}},
 		DisplayOrder:            1,
 		Active:                  true,
 	}
@@ -415,7 +403,6 @@ func TestAdminServiceRequiresAnAdmin(t *testing.T) {
 	}
 }
 
-// banner 的完整流程：建立、部分更新、版本衝突、換圖、刪除，前台只看得到該看的。
 func TestBannerLifecycle(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -435,11 +422,10 @@ func TestBannerLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(live.Msg.GetBanners()) != 1 || live.Msg.GetBanners()[0].GetAction().GetProductId() != "42" {
+	if len(live.Msg.GetBanners()) != 1 || live.Msg.GetBanners()[0].GetAction().GetProductId() != bannerProduct.String() {
 		t.Fatalf("前台 = %v", live.Msg)
 	}
 
-	// 只停用：其他欄位不變，etag 加一。
 	off, err := f.admin.UpdateBanner(ctx, connect.NewRequest(&adminpb.UpdateBannerRequest{
 		Banner:     &adminpb.Banner{Id: b.GetId(), Etag: b.GetEtag(), Active: false},
 		UpdateMask: mask("active"),
@@ -458,7 +444,6 @@ func TestBannerLifecycle(t *testing.T) {
 		t.Fatalf("停用的 banner 還在前台：%v", live.Msg)
 	}
 
-	// 從舊版本改：版本衝突，不寫入。
 	_, err = f.admin.UpdateBanner(ctx, connect.NewRequest(&adminpb.UpdateBannerRequest{
 		Banner: &adminpb.Banner{Id: b.GetId(), Etag: b.GetEtag(), Title: "晚了一步"}, UpdateMask: mask("title"),
 	}))
@@ -468,7 +453,6 @@ func TestBannerLifecycle(t *testing.T) {
 	}))
 	wantError(t, err, connect.CodeInvalidArgument, "")
 
-	// 只換預覽圖：彈窗圖沿用。
 	swapped, err := f.admin.UpdateBanner(ctx, connect.NewRequest(&adminpb.UpdateBannerRequest{
 		Banner:     &adminpb.Banner{Id: b.GetId(), Etag: "2", PreviewImageStagedToken: "p2"},
 		UpdateMask: mask("preview_image_staged_token"),
@@ -531,7 +515,6 @@ func TestAppVersionGates(t *testing.T) {
 	}
 }
 
-// 公開讀取以 GET 呼叫：public, no-cache 加上 ETag，條件請求沒變時回 304；後台一律 private, no-store。
 func TestHTTPCaching(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -569,9 +552,15 @@ func TestHTTPCaching(t *testing.T) {
 	if first.StatusCode != http.StatusOK || first.Header.Get("Cache-Control") != "public, no-cache" || !strings.HasPrefix(tag, `W/"`) {
 		t.Fatalf("第一次 = %d，Cache-Control %q，ETag %q", first.StatusCode, first.Header.Get("Cache-Control"), tag)
 	}
-	// connect-go 對 GET 已經加上 Vary，cachePolicy 不再重複一次。
-	if vary := first.Header.Values("Vary"); len(vary) != 1 || vary[0] != "Accept-Encoding" {
-		t.Fatalf("Vary = %q，預期只有一個 Accept-Encoding", vary)
+	varyTokens := map[string]int{}
+	for _, line := range first.Header.Values("Vary") {
+		for _, tok := range strings.Split(line, ",") {
+			varyTokens[strings.TrimSpace(tok)]++
+		}
+	}
+	wantVary := map[string]int{"Accept-Language": 1, "Accept-Encoding": 1, "Authorization": 1, "Cookie": 1}
+	if !reflect.DeepEqual(varyTokens, wantVary) {
+		t.Fatalf("Vary = %q，預期 Accept-Language、Accept-Encoding、Authorization、Cookie 各一個", first.Header.Values("Vary"))
 	}
 	if again := get(live, tag, false); again.StatusCode != http.StatusNotModified || again.Header.Get("ETag") != tag {
 		t.Fatalf("內容沒變 = %d（ETag %q）", again.StatusCode, again.Header.Get("ETag"))
@@ -597,7 +586,6 @@ func TestTraceIDAndRequestLimit(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	// 單體是入口：不接續 client 帶來的 traceparent，自己開新的 trace，錯誤的回應也帶著它。
 	const clientTrace = "4bf92f3577b34da6a3ce929d0e0e4736"
 	req := connect.NewRequest(&contentpb.CheckAppVersionRequest{})
 	req.Header().Set("traceparent", "00-"+clientTrace+"-00f067aa0ba902b7-01")
@@ -622,7 +610,6 @@ func TestTraceIDAndRequestLimit(t *testing.T) {
 	}
 }
 
-// noDashboardOrders 是這個測試不讀儀表板的訂單時的替身：NewHandler 要求提供儀表板訂單的來源。
 type noDashboardOrders struct{}
 
 func (noDashboardOrders) SalesStats(context.Context, int64, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
@@ -633,7 +620,19 @@ func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderS
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
-// ReadSecure 實作 media.Media；這些測試不讀機敏資產。
-func (*fakeMedia) ReadSecure(context.Context, string, media.Ref) (media.SecureAsset, error) {
-	return media.SecureAsset{}, errors.New("not used")
+var bannerProduct = uuid.MustParse("018f0000-0000-7000-8000-0000000000a1")
+
+type publicProducts struct{}
+
+func (publicProducts) PublicProduct(_ context.Context, id uuid.UUID, _ time.Time) (catalogmod.Product, error) {
+	if id != bannerProduct {
+		return catalogmod.Product{}, catalogmod.ErrProductNotFound
+	}
+	return catalogmod.Product{ID: id}, nil
+}
+
+type noPosts struct{}
+
+func (noPosts) PubliclyReadablePosts(context.Context, []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return map[uuid.UUID]bool{}, nil
 }

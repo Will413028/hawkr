@@ -76,7 +76,7 @@ type SellerAuthorityOrderTarget struct {
 	Position                int16
 	AccountID               int64
 	StoreID                 *int64
-	ProductIds              []string
+	ProductIds              []uuid.UUID
 	Notice                  *string
 	NotifiedAt              *time.Time
 	NoticeNote              *string
@@ -131,6 +131,7 @@ type SellerCaseInquiry struct {
 	ReplyReceivedAt        *time.Time
 	ReplyRecordedAt        *time.Time
 	ReplyRecordedByAdminID *int64
+	RepliedByAccountID     *int64
 	WithdrawnAt            *time.Time
 	WithdrawnByAdminID     *int64
 	WithdrawCause          *string
@@ -139,7 +140,7 @@ type SellerCaseInquiry struct {
 type SellerCaseInquiryReplyEvidence struct {
 	InquiryID uuid.UUID
 	Position  int32
-	AssetID   string
+	AssetID   uuid.UUID
 	ObjectKey string
 }
 
@@ -180,39 +181,25 @@ type SellerGovernanceNote struct {
 	CreatedAt    time.Time
 }
 
+type SellerIdentityEffectMeasure struct {
+	ID        uuid.UUID
+	AccountID int64
+}
+
 type SellerKycApplication struct {
 	ApplicationID        uuid.UUID
 	StoreID              int64
 	Status               string
 	Version              int64
 	SellerType           string
-	RealName             *string
-	BirthDate            *time.Time
-	IDCardNoEnc          []byte
-	IDCardHash           []byte
-	IDCardHashKey        *string
-	IDCardIssueDate      *time.Time
-	IDCardIssueType      *string
-	IDCardIssueLocation  *string
-	EnglishName          *string
-	BankName             *string
-	BankCode             *string
-	BankAccountEnc       []byte
-	BankAccountHash      []byte
-	BankAccountHashKey   *string
 	ProductType          *string
 	WebsiteUrl           *string
 	CompanyName          *string
 	TaxID                *string
-	TaxIDHash            []byte
-	TaxIDHashKey         *string
 	CompanyRegisterDate  *time.Time
 	CompanyTownCode      *string
 	CompanyAddressDetail *string
 	CompanyPhone         *string
-	RepIDCardNoEnc       []byte
-	RepIDCardHash        []byte
-	RepIDCardHashKey     *string
 	SubmittedAt          *time.Time
 	SubmissionSeq        int64
 	DecidedAt            *time.Time
@@ -223,27 +210,18 @@ type SellerKycApplication struct {
 
 type SellerKycDocument struct {
 	ApplicationID uuid.UUID
-	Slot          string
 	Position      int32
-	AssetID       string
+	AssetID       uuid.UUID
 	ObjectKey     string
 }
 
 type SellerKycDocumentAccess struct {
 	AccessID      uuid.UUID
 	ApplicationID uuid.UUID
-	RevealID      uuid.UUID
-	Slot          string
 	Position      int32
-	AssetID       string
+	AssetID       uuid.UUID
+	AdminID       int64
 	AccessedAt    time.Time
-}
-
-type SellerKycIdentityHash struct {
-	ApplicationID uuid.UUID
-	Field         string
-	KeyID         string
-	Hash          []byte
 }
 
 type SellerKycRegistrationCheck struct {
@@ -272,15 +250,6 @@ type SellerKycRegistrationCheck struct {
 	UnverifiableFields []string
 }
 
-type SellerKycReveal struct {
-	RevealID      uuid.UUID
-	ApplicationID uuid.UUID
-	AdminID       int64
-	Reason        string
-	RevealedAt    time.Time
-	ExpiresAt     time.Time
-}
-
 type SellerKycReview struct {
 	ReviewID            uuid.UUID
 	ApplicationID       uuid.UUID
@@ -297,45 +266,76 @@ type SellerKycReviewIssue struct {
 	ReviewID        uuid.UUID
 	Position        int32
 	Field           string
-	DocumentAssetID *string
+	DocumentAssetID *uuid.UUID
 	Code            string
 	Message         string
 	ResolvedAt      *time.Time
 }
 
+type SellerMatchReview struct {
+	ID                  uuid.UUID
+	MatchEventID        uuid.UUID
+	StoreID             int64
+	AccountID           int64
+	SourceMeasureID     uuid.UUID
+	ContentKind         string
+	ContentID           uuid.UUID
+	EvidenceOwnerKind   *string
+	EvidenceSnapshotID  *uuid.UUID
+	MeasureID           *uuid.UUID
+	Status              string
+	Version             int64
+	OpenedAt            time.Time
+	DueAt               time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	ClosedAt            *time.Time
+	ClosedByAdminID     *int64
+	ClosedBySystemCause *string
+}
+
 type SellerMeasure struct {
-	ID                     uuid.UUID
-	AccountID              int64
-	StoreID                int64
-	Kind                   string
-	Basis                  string
-	RiskGround             *string
-	LeadFindingID          *uuid.UUID
-	ReviewBy               *time.Time
-	StatementToSeller      string
-	StartsAt               time.Time
-	EndsAt                 *time.Time
-	TerminationGround      *string
-	SourceMeasureID        *uuid.UUID
-	SourceCaseID           *uuid.UUID
-	Status                 string
-	Version                int64
-	CurrentRevision        int32
-	RequestID              *uuid.UUID
-	RequestHash            []byte
-	CreatedByAdminID       int64
-	CreatedAt              time.Time
-	UpdatedAt              time.Time
-	RevokedReason          *string
-	RevokedByAdminID       *int64
-	RevokedAt              *time.Time
-	SourceAuthorityOrderID *uuid.UUID
+	ID                          uuid.UUID
+	AccountID                   int64
+	StoreID                     int64
+	Kind                        string
+	Basis                       string
+	RiskGround                  *string
+	LeadFindingID               *uuid.UUID
+	ReviewBy                    *time.Time
+	StatementToSeller           string
+	StartsAt                    time.Time
+	EndsAt                      *time.Time
+	TerminationGround           *string
+	DerivedFromMeasureID        *uuid.UUID
+	Derivation                  *string
+	SourceCaseID                *uuid.UUID
+	Status                      string
+	Version                     int64
+	CurrentRevision             int32
+	RequestID                   *uuid.UUID
+	RequestHash                 []byte
+	CreatedByAdminID            *int64
+	SystemCause                 *string
+	AutomatedDetection          bool
+	AutomatedDecision           string
+	CreatedAt                   time.Time
+	UpdatedAt                   time.Time
+	RevokedReason               *string
+	RevokedByAdminID            *int64
+	RevokedBySystemCause        *string
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
+	SourceAuthorityOrderID      *uuid.UUID
 }
 
 type SellerMeasureContent struct {
-	MeasureID   uuid.UUID
-	ContentKind string
-	ContentID   uuid.UUID
+	MeasureID          uuid.UUID
+	ContentKind        string
+	ContentID          uuid.UUID
+	MeasureStatus      string
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
 }
 
 type SellerMeasureFinding struct {
@@ -348,6 +348,13 @@ type SellerMeasureIdentity struct {
 	Kind      string
 	KeyID     string
 	Hash      []byte
+}
+
+type SellerMeasureLinkedReview struct {
+	MeasureID         uuid.UUID
+	AccountID         int64
+	ReviewedAt        time.Time
+	ReviewedByAdminID int64
 }
 
 type SellerMeasureRequest struct {
@@ -368,7 +375,7 @@ type SellerMeasureRequest struct {
 type SellerMeasureRequestEvidence struct {
 	RequestID uuid.UUID
 	Position  int32
-	AssetID   string
+	AssetID   uuid.UUID
 	ObjectKey string
 }
 
@@ -382,61 +389,16 @@ type SellerMeasureRevision struct {
 	CreatedAt         time.Time
 }
 
-type SellerMediaRefSync struct {
-	RefType   string
-	RefID     string
-	Seq       int64
-	SyncedSeq int64
-	UpdatedAt time.Time
-}
-
-type SellerPayuniObservation struct {
-	ObservationID   uuid.UUID
+type SellerPayoutCapability struct {
 	StoreID         int64
-	Source          string
-	EventKey        *string
-	MerStatus       *string
-	MemberStatus    *string
-	CreditStatus    *string
-	ApplepayStatus  *string
-	GooglepayStatus *string
-	AtmStatus       *string
-	Reason          *string
-	ExecutedAt      time.Time
-	ReceivedAt      time.Time
-}
-
-type SellerPayuniRegistration struct {
-	StoreID          int64
-	MerID            string
-	ApplicationID    uuid.UUID
-	BindStatus       string
-	BindErrorCode    *string
-	BindFailedAt     *time.Time
-	BindAttempts     int32
-	BoundAt          *time.Time
-	IntentSeq        int64
-	SyncedSeq        int64
-	SyncErrorCode    *string
-	ResubmittedAt    *time.Time
-	MerStatus        *string
-	MemberStatus     *string
-	CreditStatus     *string
-	ApplepayStatus   *string
-	GooglepayStatus  *string
-	AtmStatus        *string
-	Reason           *string
-	Outcome          string
-	StatusObservedAt *time.Time
-	StatusCheckedAt  *time.Time
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	PiiPurgedAt      *time.Time
+	Provider        string
+	TransfersActive bool
+	UpdatedAt       time.Time
 }
 
 type SellerProductViewEvent struct {
 	EventID     uuid.UUID
-	ProductID   int64
+	ProductID   uuid.UUID
 	OccurredAt  time.Time
 	StoreID     *int64
 	ProcessedAt *time.Time
@@ -469,10 +431,10 @@ type SellerProspect struct {
 	PriorityLetter   *string
 	PriorityStars    int32
 	LogoKey          *string
-	LogoAssetID      *string
+	LogoAssetID      *uuid.UUID
 	LogoSourceUrl    *string
 	CoverKey         *string
-	CoverAssetID     *string
+	CoverAssetID     *uuid.UUID
 	CoverSourceUrl   *string
 	CreatedByAdminID *int64
 	UpdatedByAdminID *int64
@@ -503,30 +465,25 @@ type SellerProspectDistinctPair struct {
 }
 
 type SellerReport struct {
-	ID                   uuid.UUID
-	StoreID              int64
-	ProductID            *string
-	OrderNo              *string
-	Category             string
-	Description          string
-	ReporterBuyerID      *int64
-	ReporterPhone        *string
-	ReporterEmail        *string
-	ReporterName         *string
-	ContactErasedAt      *time.Time
-	CaseID               *uuid.UUID
-	AssessedCategory     *string
-	TriagedAt            *time.Time
-	TriagedByAdminID     *int64
-	Outcome              *string
-	ResolvedAt           *time.Time
-	ResolvedByAdminID    *int64
-	ResolutionNote       *string
-	DiscardedSubmissions int32
-	SupplementsSeenSeq   int16
-	Version              int64
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
+	ID                 uuid.UUID
+	StoreID            int64
+	ProductID          *string
+	OrderNo            *string
+	Category           string
+	Description        string
+	ReporterBuyerID    int64
+	CaseID             *uuid.UUID
+	AssessedCategory   *string
+	TriagedAt          *time.Time
+	TriagedByAdminID   *int64
+	Outcome            *string
+	ResolvedAt         *time.Time
+	ResolvedByAdminID  *int64
+	ResolutionNote     *string
+	SupplementsSeenSeq int16
+	Version            int64
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 type SellerReportCaseMove struct {
@@ -544,7 +501,7 @@ type SellerReportEvidence struct {
 	SubmissionSeq int16
 	Position      int32
 	SupplementID  *uuid.UUID
-	AssetID       string
+	AssetID       uuid.UUID
 	ObjectKey     string
 }
 
@@ -552,17 +509,18 @@ type SellerReportSupplement struct {
 	ID          uuid.UUID
 	ReportID    uuid.UUID
 	Description string
-	MatchedBy   *string
 	Seq         int16
 	CreatedAt   time.Time
 }
 
-type SellerRetiredAsset struct {
-	RefType    string
-	RefID      string
-	AssetID    string
-	RetiredAt  time.Time
-	UnlinkedAt *time.Time
+type SellerShippingFeeSetting struct {
+	StoreID               int64
+	FlatFee               int64
+	FreeShippingThreshold *int64
+	HandlingDays          int32
+	Version               int64
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
 }
 
 type SellerStore struct {
@@ -574,9 +532,9 @@ type SellerStore struct {
 	StoreName           *string
 	Description         *string
 	LogoKey             *string
-	LogoAssetID         *string
+	LogoAssetID         *uuid.UUID
 	CoverKey            *string
-	CoverAssetID        *string
+	CoverAssetID        *uuid.UUID
 	ContactPhone        *string
 	ContactName         *string
 	ContactMobile       *string
@@ -588,6 +546,7 @@ type SellerStore struct {
 	OnboardingCompleted bool
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	PublicUpdatedAt     *time.Time
 	PiiPurgedAt         *time.Time
 	FirstExposedAt      *time.Time
 	CurrentClosedAt     *time.Time
@@ -609,22 +568,17 @@ type SellerStoreClosure struct {
 	OpenClosedAt      *time.Time
 }
 
-type SellerStoreExposure struct {
-	StoreID            int64
-	Exposable          bool
-	Version            int64
-	ExposableChangedAt *time.Time
-}
-
 type SellerStoreRequirementFlag struct {
 	StoreID            int64
 	AccountID          int64
 	Active             bool
 	NotPendingDeletion bool
-	KycApproved        bool
+	OnboardingComplete *bool
 	HasStoreName       bool
 	HasLogo            bool
 	HasTownCode        bool
+	KycApproved        bool
+	TransfersActive    bool
 }
 
 type SellerSuspensionPeriod struct {
@@ -635,18 +589,20 @@ type SellerSuspensionPeriod struct {
 }
 
 type SellerViolation struct {
-	ID               uuid.UUID
-	StoreID          int64
-	AccountID        int64
-	Category         string
-	Severity         string
-	EscalatedFrom    *string
-	Status           string
-	OriginMeasureID  uuid.UUID
-	CreatedByAdminID int64
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	RevokedReason    *string
-	RevokedByAdminID *int64
-	RevokedAt        *time.Time
+	ID                          uuid.UUID
+	StoreID                     int64
+	AccountID                   int64
+	Category                    string
+	Severity                    string
+	EscalatedFrom               *string
+	Status                      string
+	OriginMeasureID             uuid.UUID
+	CreatedByAdminID            int64
+	CreatedAt                   time.Time
+	UpdatedAt                   time.Time
+	RevokedReason               *string
+	RevokedByAdminID            *int64
+	RevokedBySystemCause        *string
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
 }

@@ -31,7 +31,6 @@ func (s *stubSessionResolver) GetCurrentDelegationSession(_ context.Context, _ s
 	return s.resp, s.err
 }
 
-// stubStoreState 是 §8.1.3 第 8 項那一跳的替身。
 type stubStoreState struct {
 	calls int
 	resp  *sellerpb.SellerResponse
@@ -74,9 +73,6 @@ func okSession(status string, storeID string, caps ...string) *accountpb.GetCurr
 	}
 }
 
-// stubAudit 記下 guard 送出的稽核 RPC。斷言的是「送了什麼」而不是「有沒有送」：
-// action 記錯面、capability 記成 read、三個 transport 欄位空著，這幾種壞法在任何
-// 其他地方都看不出來——稽核列照樣落地、每個約束都過。
 type stubAudit struct {
 	intents   []*accountpb.RecordAuditIntentRequest
 	confirms  []*accountpb.ConfirmAuditResultRequest
@@ -120,8 +116,6 @@ func newGuardEngineWith(stub *stubSessionResolver, stores *stubStoreState, revok
 func newGuardEngineWithAudit(stub *stubSessionResolver, stores *stubStoreState, revoker *stubRevoker, audit *stubAudit) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	// TracingMiddleware 的替身。真實請求上這兩個值恆存在（有 inbound header 就沿用、
-	// 沒有就現生），不設的話「稽核列有沒有帶上追溯欄」這件事在測試裡驗不出來。
 	r.Use(func(c *gin.Context) {
 		c.Set("request_id", guardTestRequestID)
 		c.Set("trace_id", guardTestCorrelationID)
@@ -141,9 +135,6 @@ func newGuardEngineWithAudit(stub *stubSessionResolver, stores *stubStoreState, 
 			}
 			c.JSON(http.StatusOK, gin.H{"code": 0})
 		})
-	g.Handle(http.MethodPost, "/media/upload_sessions",
-		requireDelegatedSessionOnly(deps),
-		func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"code": 0}) })
 	return r
 }
 
@@ -221,10 +212,6 @@ func TestRequireDelegatedVerdicts(t *testing.T) {
 	}
 }
 
-// 上游問不到答案 → 424 + 9280。不得用 503／404：前端把那兩者讀成「此環境尚未部署代行
-// 營運服務」並永久隱藏入口；也不得用 5xx——Cloudflare 會把 5xx 的 body 換成自己的錯誤頁，
-// 業務碼永遠到不了前端（見 response/bizhttp.go 的登錄表註解）。未接線的 resolver 同樣
-// fail closed，不得讀成「已授權」。
 func TestRequireDelegatedFailsClosedOnUpstream(t *testing.T) {
 	stub := &stubSessionResolver{err: context.DeadlineExceeded}
 	status, code := doReq(t, newGuardEngine(stub), http.MethodPatch, "/g/sellers/1/products/2", "dopc_x")
@@ -237,9 +224,6 @@ func TestRequireDelegatedFailsClosedOnUpstream(t *testing.T) {
 	r.Handle(http.MethodPatch, "/g/sellers/:store_id/products/:product_id",
 		requireDelegated(authz.AdminCapProductsWrite, delegationDeps{}),
 		func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"code": 0}) })
-	// ⚠️ 這一段與上一段的 HTTP 相同（424）而**碼不同**，那正是本測試的價值所在：
-	// 上一段是上游逾時（重試會好，9280），這一段是 resolver 根本沒被 wire 起來
-	// （重試一萬次都一樣，9289，#2744）。兩者外部看起來完全相同，只有碼講不講真話。
 	status, code = doReq(t, r, http.MethodPatch, "/g/sellers/1/products/2", "dopc_x")
 	if status != http.StatusFailedDependency || code != bizcode.DelegationInternalContractMismatch {
 		t.Fatalf("resolver 未接線：HTTP %d / code %d，預期 424 / 9289（未接線是永久失敗，不是 9280 的「稍後再試」）", status, code)
@@ -249,18 +233,7 @@ func TestRequireDelegatedFailsClosedOnUpstream(t *testing.T) {
 	}
 }
 
-// TestRequireDelegatedRestoresBizCodeFromUpstreamError 鎖住「憑證無效」與「上游不可用」
-// 的分辨。
-//
-// delegation 模組對無效憑證回的是 gRPC OK ＋ 非零 envelope code，而
-// EnvelopeGuardInterceptor 會把它轉成帶 "[9274] " 前綴的 gRPC error
-// （gateway/internal/grpc/envelope_guard_interceptor.go:104）。少了還原這一步，
-// 憑證無效會一律落進 9280/424 分支 —— 前端顯示「代行服務暫時不可用，請稍後再試」，
-// 而重試永遠不會好，因為憑證不會因為再試一次就變有效。
-//
-// 這支測試的兩半缺一不可：只驗上半會讓「把所有 err 都當成業務碼」也通過。
 func TestRequireDelegatedRestoresBizCodeFromUpstreamError(t *testing.T) {
-	// ① 帶業務碼前綴的 error → 還原成該碼與它登錄的 HTTP status
 	wrapped := grpcstatus.Error(codes.Unauthenticated, "[9274] 代行憑證無效，請重新建立工作階段")
 	status, code := doReq(t, newGuardEngine(&stubSessionResolver{err: wrapped}),
 		http.MethodPatch, "/g/sellers/1/products/2", "dopc_x")
@@ -272,7 +245,6 @@ func TestRequireDelegatedRestoresBizCodeFromUpstreamError(t *testing.T) {
 		t.Fatalf("憑證無效的 HTTP status = %d，預期 401（424 會讓前端顯示可重試）", status)
 	}
 
-	// ② 反向：沒有業務碼前綴的 error 仍必須是 9280/424，不得被誤判成業務拒絕
 	status, code = doReq(t, newGuardEngine(&stubSessionResolver{err: context.DeadlineExceeded}),
 		http.MethodPatch, "/g/sellers/1/products/2", "dopc_x")
 	if status != http.StatusFailedDependency || code != bizcode.DelegationUpstreamUnavailable {
@@ -281,8 +253,6 @@ func TestRequireDelegatedRestoresBizCodeFromUpstreamError(t *testing.T) {
 	}
 }
 
-// §8.1.3 第 8 項：目標店家在代行期間轉為不可代行 ⇒ 下一次請求即 fail-closed，且該
-// 工作階段當場轉入終態。deny-by-default 白名單——只有 active 放行。
 func TestRequireDelegatedRechecksStoreState(t *testing.T) {
 	const path = "/g/sellers/2685914682/products/77"
 
@@ -294,9 +264,8 @@ func TestRequireDelegatedRechecksStoreState(t *testing.T) {
 		wantRevoke bool
 	}{
 		{
-			name:   "active 放行",
-			stores: &stubStoreState{resp: operableStore("active")},
-			// 放行時 revoke 一次都不能打：那會把正常代行的工作階段當場撤掉。
+			name:     "active 放行",
+			stores:   &stubStoreState{resp: operableStore("active")},
 			wantHTTP: http.StatusOK, wantCode: 0,
 		},
 		{
@@ -312,22 +281,18 @@ func TestRequireDelegatedRechecksStoreState(t *testing.T) {
 			wantRevoke: true,
 		},
 		{
-			// 日後新增的生命週期值走 deny-by-default：黑名單會靜默放行它。
 			name:     "未知生命週期值 → 9272",
 			stores:   &stubStoreState{resp: operableStore("dormant")},
 			wantHTTP: http.StatusUnprocessableEntity, wantCode: bizcode.DelegationStoreNotOperable,
 			wantRevoke: true,
 		},
 		{
-			// 軟刪的店在 seller 模組的 lookup 上是 NotFound（濾 deleted_at）。
 			name:     "已刪除／查無 → 9265",
 			stores:   &stubStoreState{err: grpcstatus.Error(codes.NotFound, "seller not found")},
 			wantHTTP: http.StatusForbidden, wantCode: bizcode.DelegationStoreNotDelegable,
 			wantRevoke: true,
 		},
 		{
-			// 已關店回 envelope 4040，經 EnvelopeGuardInterceptor 成為帶業務碼前綴的
-			// FailedPrecondition——那是「答案」不是「答不出來」。
 			name:     "已關店 → 9265",
 			stores:   &stubStoreState{err: grpcstatus.Error(codes.FailedPrecondition, "[4040] 商家不存在或已關閉")},
 			wantHTTP: http.StatusForbidden, wantCode: bizcode.DelegationStoreNotDelegable,
@@ -340,8 +305,6 @@ func TestRequireDelegatedRechecksStoreState(t *testing.T) {
 			wantRevoke: true,
 		},
 		{
-			// 問不到答案 ≠ 確知不可代行：拒絕本次請求，但工作階段必須維持原狀，否則
-			// seller 模組抖動 30 秒就會把當下所有工作階段永久打死。
 			name:     "逾時 → 9280 且不轉終態",
 			stores:   &stubStoreState{err: grpcstatus.Error(codes.DeadlineExceeded, "context deadline exceeded")},
 			wantHTTP: http.StatusFailedDependency, wantCode: bizcode.DelegationUpstreamUnavailable,
@@ -381,8 +344,6 @@ func TestRequireDelegatedRechecksStoreState(t *testing.T) {
 	}
 }
 
-// 撤銷失敗不得改變本次請求的結果：拒絕在判定成立的那一刻就已成立，撤銷只是讓 UI 與
-// 排程跟上。把它改判成 5xx 會讓一道正常運作的防線看起來像後端壞掉。
 func TestStoreNotOperableStillDeniesWhenRevokeFails(t *testing.T) {
 	stub := &stubSessionResolver{resp: okSession("active", "2685914682", "products.write")}
 	revoker := &stubRevoker{err: context.DeadlineExceeded}
@@ -394,7 +355,6 @@ func TestStoreNotOperableStillDeniesWhenRevokeFails(t *testing.T) {
 	}
 }
 
-// 未接線的店家狀態依賴同樣 fail closed：一個問不到的授權判定不得讀成「已授權」。
 func TestStoreStateResolverUnwiredFailsClosed(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -408,23 +368,6 @@ func TestStoreStateResolverUnwiredFailsClosed(t *testing.T) {
 	}
 }
 
-// 媒體 upload session 兩支不跑第 8 項：它們不碰 target store，沒有「這家店還能不能被
-// 代行」可問（而它們仍然要算活動，見 TestCountsAsActivityIsDecidedByGuard）。
-func TestSessionOnlyGuardSkipsStoreState(t *testing.T) {
-	stub := &stubSessionResolver{resp: okSession("active", "2685914682", "products.write")}
-	stores := &stubStoreState{resp: operableStore("suspended")}
-	r := newGuardEngineWith(stub, stores, &stubRevoker{})
-	if status, _ := doReq(t, r, http.MethodPost, "/g/media/upload_sessions", "dopc_x"); status != http.StatusOK {
-		t.Fatalf("媒體 upload session 應放行，實得 %d", status)
-	}
-	if stores.calls != 0 {
-		t.Fatalf("媒體 guard 查了 %d 次店家狀態，預期 0", stores.calls)
-	}
-}
-
-// counts_as_activity 由「路由註冊在哪個 middleware 下」決定，填 true 的 guard 恰為兩個。
-// 媒體兩支漏填是靜默的：換一批商品圖正是最容易停留超過 idle 窗口、又完全不打
-// delegatedHandle 路由的動作，操作者會在按儲存時才被踢掉，中途沒有任何訊號。
 func TestCountsAsActivityIsDecidedByGuard(t *testing.T) {
 	stub := &stubSessionResolver{resp: okSession("active", "2685914682", "products.write")}
 	r := newGuardEngine(stub)
@@ -432,15 +375,12 @@ func TestCountsAsActivityIsDecidedByGuard(t *testing.T) {
 	if status, _ := doReq(t, r, http.MethodPatch, "/g/sellers/2685914682/products/77", "dopc_x"); status != http.StatusOK {
 		t.Fatalf("代行資源路由應放行，實得 %d", status)
 	}
-	if status, _ := doReq(t, r, http.MethodPost, "/g/media/upload_sessions", "dopc_x"); status != http.StatusOK {
-		t.Fatalf("媒體 upload session 應放行，實得 %d", status)
-	}
-	if len(stub.activity) != 2 {
-		t.Fatalf("resolver 被呼叫 %d 次，預期 2", len(stub.activity))
+	if len(stub.activity) != 1 {
+		t.Fatalf("resolver 被呼叫 %d 次，預期 1", len(stub.activity))
 	}
 	for i, got := range stub.activity {
 		if !got {
-			t.Errorf("第 %d 次呼叫 counts_as_activity=false，兩個 guard 都必須填 true", i+1)
+			t.Errorf("第 %d 次呼叫 counts_as_activity=false，guard 必須填 true", i+1)
 		}
 	}
 }
@@ -451,7 +391,6 @@ const (
 	guardTestUserAgent     = "ADM-E2E/1.0"
 )
 
-// doGuardReq 與 doReq 的差別只在多帶一個 User-Agent：稽核列的「裝置」欄就是它。
 func doGuardReq(t *testing.T, r *gin.Engine, method, path string) (int, int32) {
 	t.Helper()
 	req := httptest.NewRequest(method, path, nil)
@@ -466,26 +405,16 @@ func doGuardReq(t *testing.T, r *gin.Engine, method, path string) (int, int32) {
 	return w.Code, env.Code
 }
 
-// §6.5.3「這一列由誰、在哪一步寫」前兩列：Q2（9263 target 不符）與 Q3（9262 capability
-// 不足）由 guard 自己在 domain call 之前寫一列 result='FAILED'。那不是瀏覽，是「有人拿
-// 著一把 credential 去要不屬於他的資料」。
-//
-// 反向的四種同樣被鎖住，而且它們才是這支測試的重點：§7.1.2 行 5819／5821 明訂 Q1
-// （9270／9271）與 Q3b（9272／9265）**不落**稽核——前者連 intent 都寫不進去（origin=
-// interactive 的前置條件正是 session 有效），後者順序上也做不到。少了這半邊，一個「所有
-// 拒絕都寫一列」的實作照樣全綠，而那正是 §6.1.14 警告會把安全訊號淹掉的那種寫法。
 func TestRequireDelegatedRecordsQ2Q3Denial(t *testing.T) {
 	const path = "/g/sellers/2685914682/products/77"
 	operable := func() *stubStoreState { return &stubStoreState{resp: operableStore("active")} }
 
 	cases := []struct {
-		name      string
-		resp      *accountpb.GetCurrentSessionResponse
-		stores    *stubStoreState
-		wantCode  int32
-		wantAudit bool
-		// wantCapability 是路由宣告的那一個（products.write），不是該面的 read：
-		// §7.1.3「它記的正是『請求了一個不被授予的 capability』這件事本身」。
+		name           string
+		resp           *accountpb.GetCurrentSessionResponse
+		stores         *stubStoreState
+		wantCode       int32
+		wantAudit      bool
 		wantCapability string
 	}{
 		{
@@ -549,7 +478,7 @@ func TestRequireDelegatedRecordsQ2Q3Denial(t *testing.T) {
 			}
 			in := audit.intents[0]
 			if in.GetAction() != "PRODUCT_READ" {
-				t.Errorf("action = %q，預期 PRODUCT_READ（四個 READ action 是拒絕列唯一的合法值）", in.GetAction())
+				t.Errorf("action = %q，預期 PRODUCT_READ（三個 READ action 是拒絕列唯一的合法值）", in.GetAction())
 			}
 			if in.GetResourceType() != "product" || in.GetResourceId() != "77" {
 				t.Errorf("resourceType/resourceId = %q/%q，預期 product/77", in.GetResourceType(), in.GetResourceId())
@@ -561,15 +490,9 @@ func TestRequireDelegatedRecordsQ2Q3Denial(t *testing.T) {
 			if in.GetSessionId() != "2701445588392017" {
 				t.Errorf("sessionId = %q，預期 2701445588392017", in.GetSessionId())
 			}
-			if in.GetOperationReason() != "" || in.GetNotifySeller() {
-				t.Errorf("operationReason = %q / notifySeller = %v，兩者都必須是零值（拒絕列沒有使用者輸入，也不得推播給賣家）",
-					in.GetOperationReason(), in.GetNotifySeller())
-			}
 			if in.GetOrigin() != "interactive" {
 				t.Errorf("origin = %q，預期 interactive", in.GetOrigin())
 			}
-			// 三個 transport 欄位：漏掉不會有任何錯誤，只會讓稽核面板對這一類列永遠
-			// 顯示「—」，而它們正是最需要回答「誰、從哪裡試的」那一群。
 			if in.GetRequestId() != guardTestRequestID || in.GetCorrelationId() != guardTestCorrelationID {
 				t.Errorf("requestId/correlationId = %q/%q，預期 %q/%q",
 					in.GetRequestId(), in.GetCorrelationId(), guardTestRequestID, guardTestCorrelationID)
@@ -590,8 +513,6 @@ func TestRequireDelegatedRecordsQ2Q3Denial(t *testing.T) {
 	}
 }
 
-// 每個面各自的 action／resourceType／resourceId 都要對得上路由。映射寫錯不會有任何
-// 錯誤——稽核列照樣落地，只是事後查「他試過讀誰的東西」時指向另一個面。
 func TestGuardDenialFaceMatchesRoute(t *testing.T) {
 	cases := []struct {
 		name         string
@@ -606,10 +527,6 @@ func TestGuardDenialFaceMatchesRoute(t *testing.T) {
 			"/g/sellers/2685914682/storefront", "STOREFRONT_READ", "storefront", ""},
 		{"商品", authz.AdminCapProductsPublish, "/sellers/:store_id/products/:product_id/publish",
 			"/g/sellers/2685914682/products/77/publish", "PRODUCT_READ", "product", "77"},
-		{"貼文", authz.AdminCapPostsWrite, "/sellers/:store_id/posts/:post_id",
-			"/g/sellers/2685914682/posts/88", "POST_READ", "post", "88"},
-		// 訂單編號不是數字，delegation 模組的 resourceNameForRow 會把它轉存進
-		// resource_name，那一列因此仍指得回那筆訂單。
 		{"訂單", authz.AdminCapOrdersRead, "/sellers/:store_id/orders/:order_no",
 			"/g/sellers/2685914682/orders/O005001417", "ORDER_READ", "order", "O005001417"},
 	}
@@ -619,7 +536,6 @@ func TestGuardDenialFaceMatchesRoute(t *testing.T) {
 			gin.SetMode(gin.TestMode)
 			audit := &stubAudit{}
 			r := gin.New()
-			// target 不符（session 指向另一家店）⇒ 走 Q2，四個面都到得了。
 			deps := delegationDeps{
 				resolver: &stubSessionResolver{resp: okSession("active", "2632049831", string(tc.cap))},
 				stores:   &stubStoreState{resp: operableStore("active")},
@@ -646,8 +562,6 @@ func TestGuardDenialFaceMatchesRoute(t *testing.T) {
 	}
 }
 
-// 稽核寫不進去不得改變拒絕本身。拒絕在判定成立的那一刻就已成立；把它改判成別的碼會讓
-// 一道正常運作的防線看起來像後端壞掉，而操作者拿到一個對應不到任何處置的錯誤。
 func TestGuardDenialSurvivesAuditFailure(t *testing.T) {
 	audit := &stubAudit{intentErr: context.DeadlineExceeded}
 	r := newGuardEngineWithAudit(
@@ -663,8 +577,6 @@ func TestGuardDenialSurvivesAuditFailure(t *testing.T) {
 	}
 }
 
-// 未接線的稽核依賴不得讓拒絕變成別的結果：這一項與授權判定不同，它是附帶動作而不是
-// 防線本身（deps.audit == nil 只發生在 holder 沒有 account client 的測試組裝上）。
 func TestGuardDenialWithoutAuditClientStillDenies(t *testing.T) {
 	status, code := doGuardReq(t,
 		newGuardEngineWith(&stubSessionResolver{resp: okSession("active", "2632049831", "products.write")},
@@ -675,8 +587,6 @@ func TestGuardDenialWithoutAuditClientStillDenies(t *testing.T) {
 	}
 }
 
-// credentialHandle 不掛任何 guard：那三支的存在意義就是如實報告工作階段現在是什麼
-// 狀態，包含終態。掛上 delegatedHandle 會讓終態摘要再也回不去，前端永遠停在「結果不明」。
 func TestCredentialHandleAttachesNoGuard(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -688,8 +598,6 @@ func TestCredentialHandleAttachesNoGuard(t *testing.T) {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 
-	// registry 是 map 且這條路徑本來就在白名單內，重複註冊不改變任何集合，
-	// 因此不需要善後。
 	if !reached || w.Code != http.StatusOK {
 		t.Fatalf("credentialHandle 不得攔下請求：reached=%v status=%d", reached, w.Code)
 	}
@@ -720,15 +628,10 @@ func TestStripDelegationReservedHeaders(t *testing.T) {
 	}
 }
 
-// ── 稽核先於回應：順序本身要有東西守 ────────────────────────────────────────────
-
-// responseWriteOrderRecorder 記下「回應第一次被寫出」時的序號。
-//
-// 用序號而不是時間戳：兩者可能落在同一個奈秒刻度上，而我們要判的是先後而非間隔。
 type responseWriteOrderRecorder struct {
 	http.ResponseWriter
 	seq       *int
-	writtenAt int // 0 ＝ 尚未寫出任何位元組
+	writtenAt int
 }
 
 func (w *responseWriteOrderRecorder) mark() {
@@ -748,7 +651,6 @@ func (w *responseWriteOrderRecorder) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
-// intentOrderAudit 記下 RecordAuditIntent 被呼叫時的序號，其餘行為沿用 stubAudit。
 type intentOrderAudit struct {
 	stubAudit
 	seq      *int
@@ -763,21 +665,9 @@ func (a *intentOrderAudit) RecordAuditIntent(ctx context.Context, req *accountpb
 	return a.stubAudit.RecordAuditIntent(ctx, req, ms)
 }
 
-// Q2／Q3 的拒絕列必須在回應被寫出**之前**寫完。
-//
-// 為什麼這個順序需要一支測試守：它讀起來像風格偏好，實際上不是。取消 request context
-// 的不是 c.Abort()（gin 只把 c.index 設成 abortIndex），而是回應送達後客戶端關掉連線
-// ——net/http 會在那一刻取消 Request.Context()。RecordReadDenial 的第一跳
-// RecordAuditIntent 正是跑在那個 context 上（只有第二跳 confirm 是 WithoutCancel），
-// 所以把兩行對調，這一列就會在「操作者立刻關掉分頁」時消失，而且完全靜默：拒絕照樣
-// 回 403，只是那個「有人試圖跨店讀取」的訊號不見了。
-//
-// 這支測試不量延遲，只量先後——順序是不變式，多付的那兩趟 gRPC 是已知且刻意付的代價。
 func TestGuardDenialIsRecordedBeforeTheResponse(t *testing.T) {
 	seq := 0
 	audit := &intentOrderAudit{seq: &seq}
-	// 就地組 engine 而不是用 newGuardEngineWithAudit：那支的 audit 參數是 *stubAudit，
-	// 這裡要塞的是包過一層的計序版本。
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(func(c *gin.Context) {

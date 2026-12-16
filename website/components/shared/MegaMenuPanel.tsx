@@ -15,38 +15,27 @@ import Link from "@/components/shared/Link";
 import RotatingProduceIcon from "@/components/shared/RotatingProduceIcon";
 import { useCarouselAutoplay } from "@/components/shared/useCarouselAutoplay";
 import { usePrefersReducedMotion } from "@/lib/a11y/reduced-motion";
-import { fetchCategoryTree } from "@/lib/api";
 import type { PostListItem } from "@/lib/api/openapi-types";
-import { fetchTopWeeklyPosts } from "@/lib/api/posts";
+import { listCategories, trendingHashtags } from "@/lib/catalog/public";
+
 import type { NavItem, NavMegaLink } from "@/lib/content/data";
 import { postCardPresetForMedia, resolveCdnUrl } from "@/lib/media/cdn";
-import { fetchTrendingPostTags } from "@/lib/post-tags/repo";
+import { fetchTrendingPosts, fetchTrendingPostTags } from "@/lib/posts/repo";
 import { queryKeys } from "@/lib/query/keys";
-import { fetchPopularHashtags } from "@/lib/search/repo";
 import type { MegaMenuDynamicLinks } from "./MegaMenu";
-
-interface CategoryTreeNode {
-	id?: string | number;
-	name?: string;
-	children?: CategoryTreeNode[];
-}
 
 async function fetchMegaMenuDynamicLinks(): Promise<MegaMenuDynamicLinks> {
 	const [tree, hashtags, topPosts] = await Promise.all([
-		fetchCategoryTree().catch(() => []),
-		fetchPopularHashtags({ limit: 5 }).catch(() => []),
-		fetchTopWeeklyPosts(5).catch(() => []),
+		listCategories().catch(() => []),
+		trendingHashtags(5).catch(() => []),
+		fetchTrendingPosts(5).catch(() => []),
 	]);
-	const categoryLinks: NavMegaLink[] = (
-		Array.isArray(tree) ? (tree as CategoryTreeNode[]) : []
-	)
-		.filter((node) => node?.name)
-		.map((node) => ({
-			label: String(node.name),
-			href: `/market/products?category=${encodeURIComponent(String(node.name))}`,
-		}));
+	const categoryLinks: NavMegaLink[] = tree.map((node) => ({
+		label: node.name,
+		href: `/market/products?category=${encodeURIComponent(String(node.name))}`,
+	}));
 	const hashtagLinks: NavMegaLink[] = hashtags.map((tag) => ({
-		label: tag.label || `#${tag.name}`,
+		label: `#${tag.display || tag.name}`,
 		href: `/market/products?hashtags=${encodeURIComponent(tag.name)}`,
 	}));
 	return { categories: categoryLinks, hashtags: hashtagLinks, topPosts };
@@ -88,10 +77,7 @@ const BannerCarousel = dynamic(
 	() => import("@/components/shared/banner/BannerCarousel"),
 	{
 		ssr: false,
-		// Covers the brief gap before the carousel chunk mounts. A pulsing
-		// skeleton in the exact feature-card footprint (no animation, so the
-		// truck JSON stays out of the global navbar bundle) — once mounted the
-		// carousel takes over with the truck loader, then the real banner.
+
 		loading: () => <BannerLoadingSkeleton />,
 	},
 );
@@ -102,8 +88,6 @@ export interface MegaMenuPanelProps {
 	close: () => void;
 }
 
-// Only mounted inside an opened menu. Keep gateway reads out of the root
-// server streaming boundary and off the idle Navbar hydration path.
 export default function MegaMenuPanel({
 	item,
 	dynamicLinks: initialDynamicLinks,
@@ -139,16 +123,8 @@ export default function MegaMenuPanel({
 			{activeItem?.panel &&
 				(() => {
 					const allCols = activeItem.panel.columns;
-					// All text columns (商品分類 + 熱門 hashtag) stack vertically in
-					// the left rail; the right slot is reserved for the full banner
-					// block — matching the Hawkr 動態 panel's left-rail / right-feature
-					// split.
 
 					const renderColumn = (col: (typeof allCols)[number]) => {
-						// When a column is marked `source`, swap its static links
-						// for the prefetched list passed in via props. Empty source
-						// data renders a tasteful empty state (icon + message)
-						// inside the column instead of hiding or showing fake links.
 						const source = col.source;
 						const renderedLinks: NavMegaLink[] = source
 							? (dynamicLinks?.[source] ?? [])
@@ -183,10 +159,6 @@ export default function MegaMenuPanel({
 									>
 										{renderedLinks.map((link) =>
 											source === "hashtags" ? (
-												// Soft sage pill chips matching the Hawkr 動態 feed's
-												// hashtag UI (.post-viewer__hashtag): rounded, brand-
-												// green tint, wrapping horizontally — instead of a
-												// plain vertical link list.
 												<li key={link.href + link.label}>
 													<Link
 														href={link.href}
@@ -227,11 +199,6 @@ export default function MegaMenuPanel({
 					};
 
 					return (
-						// Panel surface: warm off-white base with barely-there sage
-						// (top-left) and honey (bottom-right) corner glows plus a soft
-						// top sheen for paper-like depth in light mode; dark mode drops
-						// the glow layers and switches to the glass tint that pairs
-						// with the dark:backdrop-blur utilities below.
 						<>
 							<div className="flex-[0_0_280px] grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-[var(--hkui-space-8)] [@media(max-width:840px)]:w-full [@media(max-width:840px)]:flex-none max-[768px]:grid-cols-1 max-[768px]:gap-[var(--hkui-space-5)]">
 								{allCols.map(renderColumn)}
@@ -297,22 +264,8 @@ export default function MegaMenuPanel({
 	);
 }
 
-/**
- * Right-slot carousel for the Hawkr 動態 panel — cycles through the
- * week's top-viewed posts. Uses `.mega-panel__feature` chrome so the
- * card visually matches the legacy static feature card. Dot indicators
- * stay local because the shared banner carousel CSS moved to Tailwind.
- *
- * Autoplay: a relaxed 6s tick, held while the pointer or focus is on the
- * carousel itself (not merely inside the panel — the panel is hover-opened,
- * so panel-level hover pausing really would mean "never autoplay"), while the
- * tab is hidden, and off entirely under `prefers-reduced-motion`. WCAG 2.2.2
- * needs a way to stop content that updates itself for longer than 5s; the
- * previous version offered none.
- */
 const WEEKLY_AUTOPLAY_MS = 6000;
-/** Horizontal travel (px) past which a pointer/touch swipe commits to the
- *  next / previous post instead of snapping back. */
+
 const WEEKLY_SWIPE_THRESHOLD = 48;
 
 function WeeklyTopPostCarousel({
@@ -326,25 +279,18 @@ function WeeklyTopPostCarousel({
 	const [drag, setDrag] = React.useState(0);
 	const [dragging, setDragging] = React.useState(false);
 	const startX = React.useRef<number | null>(null);
-	// Tracks whether the current gesture moved far enough to count as a
-	// swipe — used to swallow the click on <Link> so a drag never also
-	// navigates to the post.
 	const movedRef = React.useRef(false);
 	const multi = posts.length > 1;
-	// `aria-controls` target for the dot tablist.
 	const slideRegionId = React.useId();
 	const reducedMotion = usePrefersReducedMotion();
 
 	const step = React.useCallback(
 		(dir: number) => {
-			// Swipe stops at the ends; autoplay below ping-pongs to loop.
 			setActive((i) => Math.max(0, Math.min(posts.length - 1, i + dir)));
 		},
 		[posts.length],
 	);
 
-	// Autoplay ping-pongs (0→…→last→…→0) so each tick is a single adjacent
-	// slide — a modulo wrap would slide the whole track back across every card.
 	const dirRef = React.useRef(1);
 	const advance = React.useCallback(() => {
 		setActive((i) => {
@@ -362,7 +308,6 @@ function WeeklyTopPostCarousel({
 		onTick: advance,
 	});
 
-	// Snap back to a valid index if the source list shrinks.
 	React.useEffect(() => {
 		if (active >= posts.length) setActive(0);
 	}, [active, posts.length]);
@@ -378,8 +323,6 @@ function WeeklyTopPostCarousel({
 		if (startX.current === null) return;
 		let dx = e.clientX - startX.current;
 		if (Math.abs(dx) > 6) movedRef.current = true;
-		// Rubber-band resistance at the ends — nothing to reveal past the
-		// first / last post.
 		if ((active === 0 && dx > 0) || (active === posts.length - 1 && dx < 0))
 			dx *= 0.3;
 		setDrag(dx);
@@ -406,18 +349,13 @@ function WeeklyTopPostCarousel({
 			<span className="sr-only" aria-live={autoplay.running ? "off" : "polite"}>
 				第 {active + 1} 張，共 {posts.length} 張
 			</span>
-			{/* All posts live in one flex track that slides left/right, so a swipe
-			 *  reads as a real card switch and every post image is already in the
-			 *  DOM (no "loads after you drag" gap).
-			 *  biome-ignore lint/a11y/noStaticElementInteractions: swipe is a progressive enhancement; the dot tablist and each 看貼文 link remain the accessible, keyboard-operable controls. */}
+
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: swipe is a progressive enhancement; the dot tablist and each 看貼文 link remain the accessible, keyboard-operable controls. */}
 			<div
 				id={slideRegionId}
-				// gap-[16px] puts space between slides; the translate offsets by
-				// that same 16px per slide so the active card still lands flush.
 				className="flex w-full gap-[16px] select-none touch-pan-y [&_img]:pointer-events-none"
 				style={{
 					transform: `translate3d(calc(${-active * 100}% - ${active * 16}px + ${drag}px),0,0)`,
-					// Reduced motion still swaps the slide, it just does not slide.
 					transition:
 						dragging || reducedMotion
 							? "none"
@@ -467,8 +405,7 @@ function WeeklyTopPostCarousel({
 										</svg>
 									</div>
 								)}
-								{/* gentle bottom scrim so the overlaid chips stay legible
-								    over busy product photos */}
+
 								<div className="absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(to_top,var(--page-mega-scrim),transparent)] pointer-events-none" />
 								<span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--page-mega-chip-bg)] backdrop-blur-sm px-2 py-0.5 text-xs font-bold tracking-[0.04em] text-white">
 									本週主題
@@ -506,8 +443,6 @@ function WeeklyTopPostCarousel({
 								<Link
 									href={`/feed?post=${encodeURIComponent(String(p.id))}`}
 									onClick={(e) => {
-										// A swipe ends with a synthetic click — swallow it so
-										// dragging the track never navigates.
 										if (movedRef.current) {
 											e.preventDefault();
 											return;
@@ -544,12 +479,6 @@ function WeeklyTopPostCarousel({
 	);
 }
 
-/**
- * Empty-state for the Hawkr 動態 panel's right slot when /public/posts
- * returns nothing. Mirrors the carousel's aside chrome (same width /
- * cream card) so the panel keeps its two-pane balance, then offers a
- * quiet illustration + a CTA into the feed instead of fabricated posts.
- */
 function WeeklyTopPostEmpty({ onNavigate }: { onNavigate: () => void }) {
 	return (
 		<aside
@@ -605,12 +534,6 @@ function WeeklyTopPostEmpty({ onNavigate }: { onNavigate: () => void }) {
 	);
 }
 
-/**
- * Empty-state shown inside a dynamic megamenu column when the backend
- * returns nothing. Quiet outlined-leaf icon + soft sage label — sits
- * comfortably inside the cream panel without competing with the live
- * columns next to it.
- */
 function MegaMenuColumnEmpty({ source }: { source: string }) {
 	const message =
 		source === "hashtags"

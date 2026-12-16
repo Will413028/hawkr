@@ -1,20 +1,30 @@
-import type { NotificationPreferenceItem } from "./types";
+import type {
+	NotificationCategory as NotificationCategoryType,
+	PreferenceEntry,
+} from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import { notificationNotificationCategory } from "@hawkr/ui-text/keys";
+import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 
 export interface NotificationFilterOption {
-	value: string;
+	value: NotificationCategoryType | 0;
 	label: string;
 }
 
-/**
- * 將偏好設定清單轉換成篩選 chips 選項。
- * 第一個元素固定為「全部」（value 為空字串）。
- * 若某項目缺少 title，以 category key 作為顯示文字。
- */
 export function buildNotificationFilters(
-	prefs: NotificationPreferenceItem[],
+	ut: UiText,
+	entries: PreferenceEntry[],
 ): NotificationFilterOption[] {
-	return [
-		{ value: "", label: "全部" },
-		...prefs.map((p) => ({ value: p.category, label: p.title || p.category })),
-	];
+	const seen = new Set<NotificationCategoryType>();
+	const options: NotificationFilterOption[] = [{ value: 0, label: "全部" }];
+	for (const entry of entries) {
+		if (seen.has(entry.category)) continue;
+		seen.add(entry.category);
+		const label = optionalText(
+			ut,
+			notificationNotificationCategory(entry.category),
+		);
+		if (label === undefined) continue;
+		options.push({ value: entry.category, label });
+	}
+	return options;
 }

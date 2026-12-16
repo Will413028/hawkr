@@ -32,14 +32,6 @@ function hermiteUnitProgress(
 	);
 }
 
-/**
- * Maps a horizontal drag to the rotation of a page around its hinge.
- *
- * The first third preserves the rigid-sheet cosine relationship so the page
- * leaves the finger without a jump. A flexible-sheet follow-through then
- * carries the page across its hinge while the pointer is still held, avoiding
- * the old 88-degree plateau where the finger kept moving but the paper did not.
- */
 export function pageTurnProgressForDrag(
 	dragDistance: number,
 	gripDistanceFromHinge: number,
@@ -78,15 +70,6 @@ export function pageTurnProgressForDrag(
 	);
 }
 
-/**
- * Returns the velocity of the latest meaningful movement near release.
- *
- * Browsers may emit one or more stationary pointer samples between a quick
- * flick and `pointerup`. Treating those samples as zero velocity makes a valid
- * flick decay into a cancelled turn, so only a real position change replaces
- * the candidate velocity. The age gate still prevents an old flick from
- * committing after the pointer has paused on the page.
- */
 export function pageTurnReleaseVelocity(
 	samples: readonly PageTurnPointerSample[],
 	releaseTime: number,
@@ -114,11 +97,6 @@ export function pageTurnReleaseVelocity(
 	return movementAge <= Math.max(0, maxAgeMs) ? latestVelocity : 0;
 }
 
-/**
- * Projects the held page a short distance in the release direction. This is
- * intentionally bounded: a noisy browser sample should not throw several
- * pages, while a deliberate flick should still cross the snap threshold.
- */
 export function pageTurnProjectedDistance(
 	dragDistance: number,
 	velocityPxPerMs: number,

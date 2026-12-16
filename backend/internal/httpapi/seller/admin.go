@@ -2,6 +2,7 @@ package seller
 
 import (
 	"context"
+	"log/slog"
 	"strconv"
 	"uuid"
 
@@ -13,61 +14,48 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-// AdminModule 是後台 handler 使用的店家讀寫介面。
 type AdminModule interface {
 	Store(ctx context.Context, storeID int64) (model.Store, error)
+	StoresByIDs(ctx context.Context, storeIDs []int64) ([]model.Store, error)
+	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
 	AdminStores(context.Context, model.StoreListInput) (model.StorePage, error)
 	AdminStoreStats(context.Context) (model.StoreStats, error)
 	StoreKYC(ctx context.Context, storeID int64) (model.KYCApplication, bool, error)
 	StoreWithActiveMeasures(ctx context.Context, storeID int64) (model.StoreMeasures, error)
 	AdminKYCApplications(context.Context, model.KYCListInput) (model.KYCPage, error)
 	AdminKYCApplication(ctx context.Context, applicationID uuid.UUID) (model.KYCAdminApplication, error)
-	ListKYCReveals(context.Context, model.KYCAuditListInput) (model.KYCRevealPage, error)
 	ListKYCDocumentAccesses(context.Context, model.KYCAuditListInput) (model.KYCDocumentAccessPage, error)
 	ApproveKYC(context.Context, model.ApproveKYCInput) (model.KYCAdminApplication, error)
 	RejectKYC(context.Context, model.RejectKYCInput) (model.KYCAdminApplication, error)
-	RevealKYCSensitive(context.Context, model.RevealKYCInput) (model.KYCSensitive, error)
-	PayUniRegistrationOf(ctx context.Context, storeID int64) (model.AdminPayUniRegistration, error)
-	RebindPayUni(context.Context, model.RebindPayUniInput) (model.AdminPayUniRegistration, error)
-	PayUniObservations(context.Context, model.PayUniObservationListInput) (model.PayUniObservationPage, error)
-	RefreshPayUniStatus(ctx context.Context, storeID int64) error
 	RequeryKYCRegistration(context.Context, model.RequeryKYCRegistrationInput) (model.RegistrationCheck, error)
 }
 
-// Admin 是 SellerAdminService 的 handler。授權（只有管理員）由 rpc 的 interceptor 依 service 名稱檢查。
 type Admin struct {
-	m      AdminModule
-	images rpc.Images
+	m        AdminModule
+	images   rpc.Images
+	payments PaymentReader
+	links    ContentSource
+	log      *slog.Logger
 }
 
 var _ sellerv1alpha1connect.SellerAdminServiceHandler = (*Admin)(nil)
 
-// NewAdmin 建立後台的 handler。措施此刻的狀態由模組算好（Measure.State），handler 沒有時鐘。
-func NewAdmin(m AdminModule, images rpc.Images) *Admin {
-	return &Admin{m: m, images: images}
+func NewAdmin(m AdminModule, images rpc.Images, payments PaymentReader, links ContentSource, log *slog.Logger) *Admin {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	return &Admin{m: m, images: images, payments: payments, links: links, log: log}
 }
 
-// 模組輸入的欄位對應到請求的路徑。
 var (
 	listStoresPaths = rpc.FieldPaths{"Statuses": "status", "KYCStatus": "kyc_status"}
 )
 
-// adminFrom 取出呼叫的管理員；interceptor 已經依 service 名稱擋下非管理員，到這裡沒有是授權鏈壞了。
-func adminFrom(ctx context.Context) (int64, error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok || p.Kind != identity.PrincipalAdmin {
-		return 0, errNoPrincipal
-	}
-	return p.ID, nil
-}
-
 func (h *Admin) toStore(s model.Store) (*adminpb.Store, error) { return toAdminStore(h.images, s) }
 
-// toAdminStore 轉成後台看到的店家（SellerAdminService 與治理的轉報資料共用）。
 func toAdminStore(images rpc.Images, s model.Store) (*adminpb.Store, error) {
 	out := &adminpb.Store{
 		Id: rpc.FormatID(s.StoreID), StoreCode: rpc.FormatID(s.StoreCode), AccountId: rpc.FormatID(s.AccountID),
@@ -106,7 +94,6 @@ func toAdminStore(images rpc.Images, s model.Store) (*adminpb.Store, error) {
 	return out, nil
 }
 
-// suspendedScope 是 suspended 篩選在 page token 指紋裡的樣子（沒有設定與 false 要分得開）。
 func suspendedScope(v *bool) string {
 	switch {
 	case v == nil:
@@ -127,9 +114,6 @@ func (h *Admin) ListStores(ctx context.Context, req *connect.Request[adminpb.Lis
 		}
 		in.AccountID = &accountID
 	}
-	if bind := rpc.EnumFromProto[model.PayUniBindStatus](msg.GetPayuniBindStatus()); bind != "" {
-		in.PayUniBindStatus = &bind
-	}
 	if msg.Suspended != nil {
 		suspended := msg.GetSuspended()
 		in.Suspended = &suspended
@@ -140,8 +124,7 @@ func (h *Admin) ListStores(ctx context.Context, req *connect.Request[adminpb.Lis
 	if kyc := rpc.EnumFromProto[model.KYCStatus](msg.GetKycStatus()); kyc != "" {
 		in.KYCStatus = &kyc
 	}
-	// page token 只能用在同一組篩選：換了篩選就從第一頁開始。
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAdminServiceListStoresProcedure, in.Query, string(rpc.EnumFromProto[model.Status](msg.GetStatus())), msg.GetKycStatus().String(), msg.GetAccountId(), msg.GetPayuniBindStatus().String(), suspendedScope(msg.Suspended), strconv.FormatBool(msg.GetKycAwaitingReview()))
+	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAdminServiceListStoresProcedure, in.Query, string(rpc.EnumFromProto[model.Status](msg.GetStatus())), msg.GetKycStatus().String(), msg.GetAccountId(), suspendedScope(msg.Suspended), strconv.FormatBool(msg.GetKycAwaitingReview()))
 	after, err := rpc.ValidCursor[model.StoreCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -163,7 +146,10 @@ func (h *Admin) ListStores(ctx context.Context, req *connect.Request[adminpb.Lis
 		out.Stores[i] = &adminpb.StoreListItem{
 			Store: store, Suspended: item.Store.Suspended(),
 			DelegationUnavailabilities: toStoreActionUnavailabilities(item.Store.ActionUnavailableReasons(model.StoreActionDelegate), model.StoreActionDelegate),
-			KycFlowStatus:              rpc.EnumToProto[pb.KYCFlowStatus](item.KYCFlow),
+		}
+		if item.KYCStatus != nil {
+			status := rpc.EnumToProto[pb.KYCStatus](*item.KYCStatus)
+			out.Stores[i].KycStatus = &status
 		}
 	}
 	return connect.NewResponse(out), nil
@@ -180,12 +166,40 @@ func (h *Admin) GetStoreStats(ctx context.Context, _ *connect.Request[adminpb.Ge
 	}), nil
 }
 
+func (h *Admin) BatchGetStores(ctx context.Context, req *connect.Request[adminpb.BatchGetStoresRequest]) (*connect.Response[adminpb.BatchGetStoresResponse], error) {
+	raw := req.Msg.GetIds()
+	if len(raw) == 0 {
+		return nil, rpc.RequiredField("ids", "ids 至少要有一個店家 id")
+	}
+	if len(raw) > maxBatchStores {
+		return nil, rpc.RequiredField("ids", "ids 最多 "+strconv.Itoa(maxBatchStores)+" 個")
+	}
+	ids := make([]int64, len(raw))
+	for i, s := range raw {
+		id, err := rpc.ParseID("ids", s)
+		if err != nil {
+			return nil, err
+		}
+		ids[i] = id
+	}
+	stores, err := h.m.StoresByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := &adminpb.BatchGetStoresResponse{Stores: make([]*adminpb.Store, len(stores))}
+	for i, st := range stores {
+		if out.Stores[i], err = h.toStore(st); err != nil {
+			return nil, err
+		}
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetStoreRequest]) (*connect.Response[adminpb.GetStoreResponse], error) {
 	id, err := rpc.ParseID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
-	// 店家與它生效中的措施是同一次讀取：停權狀態與清單來自同一個快照。
 	state, err := h.m.StoreWithActiveMeasures(ctx, id)
 	if err != nil {
 		return nil, err
@@ -194,8 +208,12 @@ func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetSt
 	if err != nil {
 		return nil, err
 	}
+	active, err := adminMeasures(ctx, h.links, state.Active)
+	if err != nil {
+		return nil, err
+	}
 	out := &adminpb.GetStoreResponse{
-		Store: store, ActiveMeasures: toAdminMeasures(state.Active),
+		Store: store, ActiveMeasures: active,
 		CanCreateTermination:          len(state.Terminations) > 0,
 		CanCreateMeasure:              len(state.CreateMeasure) == 0,
 		CreateMeasureUnavailabilities: toStoreActionUnavailabilities(state.CreateMeasure, model.StoreActionCreateMeasure),
@@ -211,9 +229,6 @@ func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetSt
 		out.Kyc = &adminpb.KYCSummary{
 			ApplicationId: application.ID.String(), Status: rpc.EnumToProto[pb.KYCStatus](application.Status),
 		}
-		if application.Flow != nil {
-			out.Kyc.FlowStatus = rpc.EnumToProto[pb.KYCFlowStatus](application.Flow.Status)
-		}
 		if application.SubmittedAt != nil {
 			out.Kyc.SubmitTime = timestamppb.New(*application.SubmittedAt)
 		}
@@ -225,8 +240,6 @@ func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetSt
 	return connect.NewResponse(out), nil
 }
 
-// toStoreActionUnavailabilities 轉出 admin 不能對店家做 action 的每個原因與它的文字（model.StoreActionUnavailableText，與方法被拒絕時錯誤的
-// LocalizedMessage 同一個函式）。idempotent 的原因（PAYUNI_BIND_IN_PROGRESS）不是失敗，沒有句子，message 不設。
 func toStoreActionUnavailabilities(reasons []model.StoreActionUnavailableReason, action model.StoreAction) []*adminpb.StoreActionUnavailability {
 	var out []*adminpb.StoreActionUnavailability
 	for _, r := range reasons {

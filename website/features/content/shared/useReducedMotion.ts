@@ -2,10 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-/**
- * Track the user's reduced-motion preference so animated disclosures can
- * degrade to a plain expand for people who opt out.
- */
 export default function useReducedMotion(): boolean {
 	const [reduced, setReduced] = useState(false);
 	useEffect(() => {

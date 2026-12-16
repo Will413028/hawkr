@@ -14,6 +14,7 @@ import {
 	prospectImageUpdate,
 	SOURCE_URL_MAX_LENGTH,
 } from "@/lib/seller-prospect-media";
+import { uploadFailureText } from "@/services/media-upload";
 import { stageProspectImage } from "@/services/seller-prospect-media";
 import ProspectBrandImage from "../ProspectBrandImage";
 import { prepareProspectImage } from "./prepareProspectImage";
@@ -41,10 +42,6 @@ function previewDataUrl(file: File): Promise<string> {
 	});
 }
 
-/**
- * 品牌圖片：選圖、預覽、上傳到 media 後以 `UpdateProspect` 換圖（mask 只列 `logo_upload` 或 `cover_upload`）。
- * 與文字表單共用頁面持有的 etag。
- */
 export default function ProspectMediaPanel({
 	prospect,
 	onUpdated,
@@ -54,7 +51,7 @@ export default function ProspectMediaPanel({
 	prospect: Prospect;
 	onUpdated: (prospect: Prospect) => void;
 	reload: () => Promise<unknown>;
-	/** 非進行中的業者：目前的圖片與來源照常顯示，選圖、來源網址與儲存停用。 */
+
 	readOnly?: boolean;
 }) {
 	const { showToast } = useToast();
@@ -118,9 +115,9 @@ export default function ProspectMediaPanel({
 			let stagedToken: string;
 			try {
 				stagedToken = await stageProspectImage(selection.file);
-			} catch {
+			} catch (caught) {
 				setMessage("");
-				setError(UPLOAD_FAILED_TEXT);
+				setError(uploadFailureText(caught, UPLOAD_FAILED_TEXT));
 				return;
 			}
 			setMessage("正在儲存品牌圖片…");

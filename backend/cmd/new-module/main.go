@@ -1,10 +1,3 @@
-// Command new-module 產生單體模組的骨架（遷移計畫 0.5）：模板從第一個搬進來的 content 抽出。開發時由
-// make new-module、make new-characterization 呼叫，不部署（唯一部署的 binary 是 cmd/hawkr）。
-//
-//	go run ./cmd/new-module module <模組> [-from <舊服務>]            # internal/modules/<模組>，並登記到 cmd/hawkr
-//	go run ./cmd/new-module characterization <模組> [-legacy <舊服務>] # internal/httpapi/<模組>/characterization
-//
-// 在 backend/ 執行。產生的檔案刻意留著會讓測試失敗的空位（沿用盤點的空列、沒有情境），填好才算完成。
 package main
 
 import (
@@ -27,11 +20,10 @@ import (
 //go:embed templates
 var templates embed.FS
 
-// data 是模板的參數。
 type data struct {
-	Name   string // 模組名稱，也是 Go package 與 DB schema 的名稱
-	Legacy string // 舊服務的名稱（例如 content-service）；沒有時是空字串
-	Module string // 單體的 Go module path
+	Name   string
+	Legacy string
+	Module string
 }
 
 var validName = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
@@ -62,10 +54,10 @@ func run(args []string) error {
 		if err := newModule(".", data{Name: name, Legacy: *from, Module: arch.ModulePath}); err != nil {
 			return err
 		}
-		fmt.Printf(`已產生 internal/modules/%s，並登記到 cmd/hawkr/modules.go 與 internal/arch/modules.go。接下來（遷移計畫「模組完成的定義」）：
-  1. 先做 CARRYOVER.md 的沿用盤點（TestEveryMovedModuleHasACarryOverAudit 在表還是空列時失敗），再填 AGENTS.md；行為規格寫在 docs/modules/%s.md，AGENTS.md 只留規則與指向。
-  2. 在 db/schema.sql 寫表，在 db/ 跑 atlas migrate diff <名稱> --env dev；寫第一支 query 後 make sqlc。
-  3. 根套件只做公開 API；把 internal/feature 改成子領域名稱，在 cmd/hawkr 組裝，並更新 internal/arch 的依賴圖。
+		fmt.Printf(`已產生 internal/modules/%s，並登記到 internal/app/modules.go 與 internal/arch/modules.go。接下來（遷移計畫「模組完成的定義」）：
+  1. 先做 CARRYOVER.md 的沿用盤點（TestEveryMovedModuleHasACarryOverAudit 在表還是空列時失敗），再填 AGENTS.md；行為規格寫在 backend/docs/modules/%s.md，AGENTS.md 只留規則與指向。
+  2. 在 db/schema.sql 寫表，在 backend/ 跑 make atlas-diff module=<模組> name=<名稱>；寫第一支 query 後 make sqlc。
+  3. 根套件只做公開 API；把 internal/feature 改成子領域名稱，在 internal/app 組裝，並更新 internal/arch 的依賴圖。
   4. 對外 API 先改根目錄 api/ 的 proto，再 make connect；特性測試用 make new-characterization 產生骨架。
 `, name, name)
 	case "characterization":
@@ -105,7 +97,7 @@ func newModule(root string, d data) error {
 	if err != nil {
 		return err
 	}
-	modulesPath := filepath.Join(root, "cmd", "hawkr", "modules.go")
+	modulesPath := filepath.Join(root, "internal", "app", "modules.go")
 	modules, err := register(modulesPath, d)
 	if err != nil {
 		return err
@@ -122,7 +114,7 @@ func registerInternalGraph(path string, d data) ([]byte, error) {
 			return "", fmt.Errorf("%s 裡找不到內部依賴圖", path)
 		}
 		pos += len(list)
-		if strings.Contains(src[pos:], fmt.Sprintf("\t%q:", d.Name)) {
+		if strings.Contains("\n"+src[pos:], fmt.Sprintf("\n\t%q:", d.Name)) {
 			return "", fmt.Errorf("%s 的內部依賴圖已有模組 %s", path, d.Name)
 		}
 		entry := fmt.Sprintf("\t%q: {Packages: map[string][]string{\"feature\": {}, \"model\": {}, \"store\": {}}},\n", d.Name)
@@ -150,8 +142,6 @@ func newCharacterization(root string, d data) error {
 	return nil
 }
 
-// render 把 src 底下的每個模板渲染到 dst：檔名去掉 .tmpl（rename 有列的改名），skip 列的不產生。
-// 目的地已經存在時不覆寫任何東西。
 func render(src, dst string, d data, rename map[string]string, skip map[string]bool) error {
 	if _, err := os.Stat(dst); err == nil {
 		return fmt.Errorf("%s 已經存在，不覆寫", dst)
@@ -204,7 +194,6 @@ func writeFiles(files []generatedFile) error {
 	return nil
 }
 
-// execute 渲染一個模板；Go 檔再經過 gofmt，模板的縮排因此不必完全照 gofmt 寫。
 func execute(path string, d data) ([]byte, error) {
 	raw, err := templates.ReadFile(path)
 	if err != nil {
@@ -244,7 +233,6 @@ func spliceGo(path string, edit func(string) (string, error)) ([]byte, error) {
 	return out, nil
 }
 
-// register 把模組加到 cmd/hawkr/modules.go 的 modules() 最後面（順序就是 migrate 套用的順序）。
 func register(path string, d data) ([]byte, error) {
 	return spliceGo(path, func(src string) (string, error) {
 		const list = "return []migrate.Module{\n"

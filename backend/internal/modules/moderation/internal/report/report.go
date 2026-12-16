@@ -1,0 +1,585 @@
+package report
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	moderationtext "github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+const maxAttempts = 4
+
+var errRetry = errors.New("moderation：並行競爭，重來")
+
+type Reviews interface {
+	ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (review.ReportedReview, error)
+	FreezeEvidenceSnapshots(ctx context.Context, in review.EvidenceFreezeInput) ([]review.EvidenceSnapshot, error)
+}
+
+type Chats interface {
+	MessageForReport(ctx context.Context, messageID uuid.UUID, reporter im.Party, window int) (im.ReportedMessage, error)
+	FreezeReportEvidence(ctx context.Context, in im.ReportEvidenceFreezeInput) (im.EvidenceSnapshot, error)
+}
+
+type Deps struct {
+	DB     *db.DB
+	Events *events.Bus
+	Social *social.Module
+	Review Reviews
+	IM     Chats
+	Seller *seller.Module
+	Buyer  *buyer.Module
+	NewID  func() uuid.UUID
+	Now    func() time.Time
+}
+
+type Service struct {
+	d         Deps
+	accountOf func(ctx context.Context, in model.SubmitInput) (int64, error)
+}
+
+func New(d Deps) *Service {
+	s := &Service{d: d}
+	s.accountOf = s.reporterAccountID
+	return s
+}
+
+func Validate(ctx context.Context, in model.SubmitInput) (model.SubmitInput, error) {
+	l := uitext.LocaleFrom(ctx)
+	if (in.ReporterBuyerID > 0) == (in.ReporterStoreID > 0) || in.ReporterBuyerID < 0 || in.ReporterStoreID < 0 {
+		fields := []string{"ReporterBuyerID", "ReporterStoreID"}
+		switch {
+		case in.ReporterBuyerID < 0 && in.ReporterStoreID <= 0:
+			fields = fields[:1]
+		case in.ReporterStoreID < 0 && in.ReporterBuyerID <= 0:
+			fields = fields[1:]
+		}
+		return in, apperr.InvalidInputOn(fields, "%s", moderationtext.ReportReporterRequired(l))
+	}
+	if !in.Target.Validate() || (in.ReporterStoreID > 0 && in.Target.Kind != model.TargetChatMessage) {
+		return in, apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportTargetInvalid(l))
+	}
+	if !in.Category.CommunityReporterSelectable() {
+		return in, apperr.InvalidInputOn([]string{"Category"}, "%s", moderationtext.ReportCategoryInvalid(l))
+	}
+	in.Description = trimtext.Trim(in.Description)
+	if utf8.RuneCountInString(in.Description) > model.MaxDescriptionRunes {
+		return in, apperr.InvalidInputOn([]string{"Description"}, "%s", moderationtext.ReportDescriptionTooLong(l, moderationtext.ReportDescriptionTooLongArgs{Max: model.MaxDescriptionRunes}))
+	}
+	return in, nil
+}
+
+func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.SubmitResult, error) {
+	in, err := Validate(ctx, in)
+	if err != nil {
+		return model.SubmitResult{}, err
+	}
+	for attempts := 0; attempts < maxAttempts; {
+		var out model.SubmitResult
+		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+			var err error
+			out, err = s.attempt(ctx, in)
+			return err
+		})
+		switch {
+		case errors.Is(err, errRetry):
+			attempts++
+		default:
+			return out, err
+		}
+	}
+	return model.SubmitResult{}, fmt.Errorf("moderation：送出檢舉連續 %d 次遇到並行競爭", maxAttempts)
+}
+
+func (s *Service) reporterAccountID(ctx context.Context, in model.SubmitInput) (int64, error) {
+	if in.ReporterStoreID > 0 {
+		st, err := s.d.Seller.Store(ctx, in.ReporterStoreID)
+		if err != nil {
+			return 0, err
+		}
+		return st.AccountID, nil
+	}
+	return s.d.Buyer.AccountIDByBuyerID(ctx, in.ReporterBuyerID)
+}
+
+func (s *Service) lockReporter(ctx context.Context, in model.SubmitInput) error {
+	var err error
+	if in.ReporterStoreID > 0 {
+		err = s.d.Seller.LockNotRetired(ctx, in.ReporterStoreID)
+	} else {
+		err = s.d.Buyer.LockNotClosed(ctx, in.ReporterBuyerID)
+	}
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return apperr.NotFound("%s", moderationtext.ReportReporterNotFound(uitext.LocaleFrom(ctx)))
+	}
+	return err
+}
+
+func (s *Service) attempt(ctx context.Context, in model.SubmitInput) (model.SubmitResult, error) {
+	q := store.New(s.d.DB.Conn(ctx))
+	var hash []byte
+	if in.RequestID != nil {
+		hash = requestHash(in)
+		first, err := q.ReportByRequest(ctx, store.ReportByRequestParams{ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), RequestID: *in.RequestID})
+		switch {
+		case err == nil:
+			if !bytes.Equal(first.RequestHash, hash) {
+				return model.SubmitResult{}, apperr.InvalidInputOn([]string{"RequestID"}, "%s", moderationtext.ReportRequestIdReused(uitext.LocaleFrom(ctx)))
+			}
+			if err := s.lockReporter(ctx, in); err != nil {
+				return model.SubmitResult{}, err
+			}
+			return s.replay(ctx, q, first.ModerationReport)
+		case !errors.Is(err, pgx.ErrNoRows):
+			return model.SubmitResult{}, fmt.Errorf("moderation：查 request_id 的檢舉：%w", err)
+		}
+	}
+	existing, err := q.ExistingOpenReport(ctx, store.ExistingOpenReportParams{
+		TargetKind: string(in.Target.Kind), ContentID: in.Target.ContentIDPtr(), BuyerID: in.Target.BuyerIDPtr(), ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in),
+	})
+	switch {
+	case err == nil:
+		if err := s.lockReporter(ctx, in); err != nil {
+			return model.SubmitResult{}, err
+		}
+		if err := s.recordRequest(ctx, q, in, existing.ID, hash); err != nil {
+			return model.SubmitResult{}, err
+		}
+		return s.replay(ctx, q, existing)
+	case !errors.Is(err, pgx.ErrNoRows):
+		return model.SubmitResult{}, fmt.Errorf("moderation：查既有的檢舉：%w", err)
+	}
+
+	now := s.d.Now().UTC()
+	if err := s.checkQuota(ctx, q, in, now); err != nil {
+		return model.SubmitResult{}, err
+	}
+	if err := s.lockReportParticipants(ctx, in); err != nil {
+		return model.SubmitResult{}, err
+	}
+	reportID := s.d.NewID()
+	var c store.ModerationCase
+	var created bool
+	prepareCapture := func(ctx context.Context) (uuid.UUID, error) {
+		var err error
+		c, created, err = s.openCase(ctx, q, in.Target, now)
+		if err != nil {
+			return uuid.Nil(), err
+		}
+		if _, err := s.bump(ctx, q, in, now); errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil(), s.quotaExceeded(ctx, now)
+		} else if err != nil {
+			return uuid.Nil(), fmt.Errorf("moderation：計每日檢舉數：%w", err)
+		}
+		return c.ID, nil
+	}
+	ownerKind, evidenceSnapshotID, err := s.freezeEvidence(ctx, in, now, prepareCapture)
+	if err != nil {
+		return model.SubmitResult{}, err
+	}
+	if !created {
+		c, err = q.AttachToCase(ctx, c.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return model.SubmitResult{}, errRetry
+		}
+		if err != nil {
+			return model.SubmitResult{}, fmt.Errorf("moderation：掛進案件 %s：%w", c.ID, err)
+		}
+	}
+
+	var desc *string
+	if in.Description != "" {
+		desc = &in.Description
+	}
+	row, err := q.InsertReport(ctx, store.InsertReportParams{
+		ID: reportID, CaseID: c.ID, ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), Category: string(in.Category),
+		Description: desc, EvidenceOwnerKind: ownerKind, EvidenceSnapshotID: evidenceSnapshotID, CreatedAt: now,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.SubmitResult{}, errRetry
+	}
+	if err != nil {
+		return model.SubmitResult{}, fmt.Errorf("moderation：寫入檢舉：%w", err)
+	}
+	if err := s.recordRequest(ctx, q, in, row.ID, hash); err != nil {
+		return model.SubmitResult{}, err
+	}
+	if err := events.Publish(ctx, s.d.Events, model.ReportReceived{
+		EventID: s.d.NewID(), OccurredAt: now, ReportID: row.ID, CaseID: c.ID, Target: in.Target,
+		ReporterBuyerID: in.ReporterBuyerID, ReporterStoreID: in.ReporterStoreID, Category: in.Category,
+	}); err != nil {
+		return model.SubmitResult{}, err
+	}
+	return model.SubmitResult{Report: view.Report(row, nil), Case: view.Case(c), Created: true}, nil
+}
+
+func (s *Service) checkQuota(ctx context.Context, q *store.Queries, in model.SubmitInput, now time.Time) error {
+	var count int32
+	var err error
+	if in.ReporterStoreID > 0 {
+		count, err = q.StoreDailyCount(ctx, store.StoreDailyCountParams{ReporterStoreID: &in.ReporterStoreID, Day: twtime.Day(now)})
+	} else {
+		count, err = q.BuyerDailyCount(ctx, store.BuyerDailyCountParams{ReporterBuyerID: &in.ReporterBuyerID, Day: twtime.Day(now)})
+	}
+	if err != nil {
+		return fmt.Errorf("moderation：查每日檢舉額度：%w", err)
+	}
+	if count >= model.DailyReportLimit {
+		return s.quotaExceeded(ctx, now)
+	}
+	return nil
+}
+
+func (s *Service) quotaExceeded(ctx context.Context, now time.Time) error {
+	return apperr.ResourceExhausted(twtime.Midnight(now).AddDate(0, 0, 1).Sub(now), "%s",
+		moderationtext.ReportDailyLimit(uitext.LocaleFrom(ctx), moderationtext.ReportDailyLimitArgs{Max: model.DailyReportLimit}))
+}
+
+func (s *Service) lockReportParticipants(ctx context.Context, in model.SubmitInput) error {
+	if in.Target.Kind != model.TargetBuyer || in.ReporterBuyerID <= 0 {
+		return s.lockReporter(ctx, in)
+	}
+	ids := []int64{in.ReporterBuyerID, in.Target.BuyerID}
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	for _, id := range ids {
+		if err := s.d.Buyer.LockNotClosed(ctx, id); apperr.KindOf(err) == apperr.KindNotFound {
+			if id == in.ReporterBuyerID {
+				return apperr.NotFound("%s", moderationtext.ReportReporterNotFound(uitext.LocaleFrom(ctx)))
+			}
+			return apperr.NotFound("%s", moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))
+		} else if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func buyerPtr(in model.SubmitInput) *int64 {
+	if in.ReporterBuyerID > 0 {
+		return &in.ReporterBuyerID
+	}
+	return nil
+}
+
+func storePtr(in model.SubmitInput) *int64 {
+	if in.ReporterStoreID > 0 {
+		return &in.ReporterStoreID
+	}
+	return nil
+}
+
+func (s *Service) bump(ctx context.Context, q *store.Queries, in model.SubmitInput, now time.Time) (int32, error) {
+	if in.ReporterStoreID > 0 {
+		return q.BumpStoreDailyCount(ctx, store.BumpStoreDailyCountParams{ReporterStoreID: &in.ReporterStoreID, Day: twtime.Day(now), DailyLimit: model.DailyReportLimit})
+	}
+	return q.BumpDailyCount(ctx, store.BumpDailyCountParams{ReporterBuyerID: &in.ReporterBuyerID, Day: twtime.Day(now), DailyLimit: model.DailyReportLimit})
+}
+
+func (s *Service) recordRequest(ctx context.Context, q *store.Queries, in model.SubmitInput, reportID uuid.UUID, hash []byte) error {
+	if in.RequestID == nil {
+		return nil
+	}
+	n, err := q.InsertReportRequest(ctx, store.InsertReportRequestParams{ReporterBuyerID: buyerPtr(in), ReporterStoreID: storePtr(in), RequestID: *in.RequestID, ReportID: reportID, RequestHash: hash})
+	if err != nil {
+		return fmt.Errorf("moderation：記下 request_id：%w", err)
+	}
+	if n == 0 {
+		return errRetry
+	}
+	return nil
+}
+
+func requestHash(in model.SubmitInput) []byte {
+	id := in.Target.ContentID.String()
+	if in.Target.Kind == model.TargetBuyer {
+		id = fmt.Sprint(in.Target.BuyerID)
+	}
+	return idempotency.Hash("report", string(in.Target.Kind), id, string(in.Category), in.Description)
+}
+
+func (s *Service) MyReports(ctx context.Context, buyerID int64, after *model.ReportCursor, size int32) (model.ReportPage, error) {
+	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
+	if err != nil {
+		return model.ReportPage{}, err
+	}
+	at, id := after.Key()
+	rows, err := store.New(s.d.DB.Conn(ctx)).ListReportsOfReporter(ctx, store.ListReportsOfReporterParams{
+		ReporterBuyerID: &buyerID, AfterCreated: at, AfterID: id, MaxRows: size + 1,
+	})
+	if err != nil {
+		return model.ReportPage{}, fmt.Errorf("moderation：列出我的檢舉：%w", err)
+	}
+	rows, more := model.TrimPage(rows, size)
+	items := make([]model.ReportItem, len(rows))
+	for i, r := range rows {
+		items[i] = reportItem(r.ModerationReport, r.TargetKind, r.ContentID, r.BuyerID, r.Decision, r.ClosedAt)
+	}
+	return reportPage(items, rows, more, func(r store.ListReportsOfReporterRow) store.ModerationReport { return r.ModerationReport }), nil
+}
+
+func (s *Service) MyStoreReports(ctx context.Context, storeID int64, after *model.ReportCursor, size int32) (model.ReportPage, error) {
+	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
+	if err != nil {
+		return model.ReportPage{}, err
+	}
+	at, id := after.Key()
+	rows, err := store.New(s.d.DB.Conn(ctx)).ListReportsOfStoreReporter(ctx, store.ListReportsOfStoreReporterParams{
+		ReporterStoreID: &storeID, AfterCreated: at, AfterID: id, MaxRows: size + 1,
+	})
+	if err != nil {
+		return model.ReportPage{}, fmt.Errorf("moderation：列出店家的檢舉：%w", err)
+	}
+	rows, more := model.TrimPage(rows, size)
+	items := make([]model.ReportItem, len(rows))
+	for i, r := range rows {
+		items[i] = reportItem(r.ModerationReport, r.TargetKind, r.ContentID, r.BuyerID, r.Decision, r.ClosedAt)
+	}
+	return reportPage(items, rows, more, func(r store.ListReportsOfStoreReporterRow) store.ModerationReport { return r.ModerationReport }), nil
+}
+
+func reportItem(r store.ModerationReport, targetKind string, contentID *uuid.UUID, buyerID *int64, decision *string, closedAt *time.Time) model.ReportItem {
+	t := model.Target{Kind: model.TargetKind(targetKind)}
+	if contentID != nil {
+		t.ContentID = *contentID
+	}
+	if buyerID != nil {
+		t.BuyerID = *buyerID
+	}
+	return model.ReportItem{Report: view.Report(r, decision), Target: t, ClosedAt: closedAt}
+}
+
+func reportPage[R any](items []model.ReportItem, rows []R, more bool, report func(R) store.ModerationReport) model.ReportPage {
+	out := model.ReportPage{Items: items}
+	if more {
+		last := report(rows[len(rows)-1])
+		out.Next = &model.ReportCursor{CreatedAt: last.CreatedAt, ID: last.ID}
+	}
+	return out
+}
+
+func (s *Service) replay(ctx context.Context, q *store.Queries, r store.ModerationReport) (model.SubmitResult, error) {
+	row, err := q.GetCase(ctx, r.CaseID)
+	if err != nil {
+		return model.SubmitResult{}, fmt.Errorf("moderation：讀取案件 %s：%w", r.CaseID, err)
+	}
+	return model.SubmitResult{Report: view.Report(r, row.Decision), Case: view.Case(row)}, nil
+}
+
+func (s *Service) openCase(ctx context.Context, q *store.Queries, t model.Target, now time.Time) (row store.ModerationCase, created bool, err error) {
+	if t.Kind == model.TargetBuyer {
+		row, err = q.InsertBuyerCase(ctx, store.InsertBuyerCaseParams{ID: s.d.NewID(), BuyerID: &t.BuyerID, OpenedAt: now})
+	} else {
+		row, err = q.InsertContentCase(ctx, store.InsertContentCaseParams{ID: s.d.NewID(), TargetKind: string(t.Kind), ContentID: &t.ContentID, OpenedAt: now})
+	}
+	if err == nil {
+		return row, true, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return store.ModerationCase{}, false, fmt.Errorf("moderation：開案：%w", err)
+	}
+	row, err = q.OpenCaseByTarget(ctx, store.OpenCaseByTargetParams{TargetKind: string(t.Kind), ContentID: t.ContentIDPtr(), BuyerID: t.BuyerIDPtr()})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.ModerationCase{}, false, errRetry
+	}
+	if err != nil {
+		return store.ModerationCase{}, false, fmt.Errorf("moderation：讀進行中的案件：%w", err)
+	}
+	return row, false, nil
+}
+
+func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now time.Time, prepareCapture func(context.Context) (uuid.UUID, error)) (string, uuid.UUID, error) {
+	accountID, err := s.accountOf(ctx, in)
+	if err != nil {
+		return "", uuid.Nil(), err
+	}
+	missing := func() (string, uuid.UUID, error) {
+		return "", uuid.Nil(), apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
+	}
+	switch in.Target.Kind {
+	case model.TargetBuyer:
+		same, err := s.sameAccount(ctx, in, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID})
+		if err != nil {
+			return "", uuid.Nil(), err
+		}
+		if same {
+			return "", uuid.Nil(), apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportSelfBuyer(uitext.LocaleFrom(ctx)))
+		}
+		snap, err := s.d.Buyer.FreezeReportEvidence(ctx, buyer.EvidenceFreezeInput{BuyerID: in.Target.BuyerID, AccountID: accountID, CapturedAt: now, PrepareCapture: prepareCapture})
+		if err != nil {
+			return "", uuid.Nil(), buyerEvidenceError(ctx, err)
+		}
+		return "BUYER", snap.ID, nil
+	case model.TargetPost, model.TargetComment, model.TargetForumEntry:
+		rows, err := s.d.Social.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
+			Holder: preservation.Holder{Kind: preservation.HolderReportCase}, PrepareCapture: prepareCapture, AccountID: accountID, CapturedAt: now,
+			Refs: []social.EvidenceRef{{Kind: contentkind.Kind(in.Target.Kind), ID: in.Target.ContentID}},
+		})
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		for _, row := range rows {
+			if row.Kind == contentkind.Kind(in.Target.Kind) && row.ContentID == in.Target.ContentID {
+				if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorKind(row.AuthorKind), ID: row.AuthorID}); err != nil {
+					return "", uuid.Nil(), err
+				}
+				return "SOCIAL", row.ID, nil
+			}
+		}
+		return missing()
+	case model.TargetReview, model.TargetReviewReply:
+		reported, err := s.d.Review.ReviewForReport(ctx, in.Target.ContentID, in.ReporterBuyerID)
+		if err != nil {
+			return "", uuid.Nil(), contentNotFound(ctx, err)
+		}
+		kind := contentkind.Kind("REVIEW")
+		if in.Target.Kind == model.TargetReview {
+			if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorBuyer, ID: reported.BuyerID}); err != nil {
+				return "", uuid.Nil(), err
+			}
+		} else {
+			if reported.Reply == nil {
+				return missing()
+			}
+			kind = contentkind.ReviewReply
+			if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorStore, ID: reported.StoreID}); err != nil {
+				return "", uuid.Nil(), err
+			}
+		}
+		rows, err := s.d.Review.FreezeEvidenceSnapshots(ctx, review.EvidenceFreezeInput{
+			Holder: preservation.Holder{Kind: preservation.HolderReportCase}, PrepareCapture: prepareCapture, AccountID: accountID, CapturedAt: now,
+			Refs: []review.EvidenceRef{{Kind: kind, ID: in.Target.ContentID}},
+		})
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		for _, row := range rows {
+			if row.Kind == kind && row.ContentID == in.Target.ContentID {
+				return "REVIEW", row.ID, nil
+			}
+		}
+		return missing()
+	case model.TargetChatMessage:
+		party := im.Party{Kind: im.PartyBuyer, BuyerID: in.ReporterBuyerID}
+		if in.ReporterStoreID > 0 {
+			st, err := s.d.Seller.Store(ctx, in.ReporterStoreID)
+			if err != nil {
+				return "", uuid.Nil(), contentNotFound(ctx, err)
+			}
+			party = im.Party{Kind: im.PartyStore, Store: &st}
+		}
+		reported, err := s.d.IM.MessageForReport(ctx, in.Target.ContentID, party, model.ChatContextWindow)
+		if err != nil {
+			return "", uuid.Nil(), contentNotFound(ctx, err)
+		}
+		author := social.Actor{Kind: social.ActorBuyer, ID: reported.Message.SenderID}
+		if reported.Message.SenderKind == im.PartyStore {
+			author.Kind = social.ActorStore
+		}
+		if err := s.notSelf(ctx, in, author); err != nil {
+			return "", uuid.Nil(), err
+		}
+		snap, err := s.d.IM.FreezeReportEvidence(ctx, im.ReportEvidenceFreezeInput{
+			MessageID: in.Target.ContentID, AccountID: accountID, CapturedAt: now, Reporter: party, Window: model.ChatContextWindow, PrepareCapture: prepareCapture,
+		})
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		return "IM", snap.ID, nil
+	default:
+		return "", uuid.Nil(), apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportTargetInvalid(uitext.LocaleFrom(ctx)))
+	}
+}
+
+func buyerEvidenceError(ctx context.Context, err error) error {
+	var image *buyer.EvidenceImageUnavailableError
+	if errors.As(err, &image) {
+		return apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
+	}
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return apperr.NotFound("%s", moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))
+	}
+	return err
+}
+
+func reportEvidenceError(ctx context.Context, err error) error {
+	var socialImage *social.EvidenceImageUnavailableError
+	var imImage *im.EvidenceImageUnavailableError
+	var buyerImage *buyer.EvidenceImageUnavailableError
+	if errors.As(err, &socialImage) || errors.As(err, &imImage) || errors.As(err, &buyerImage) || apperr.KindOf(err) == apperr.KindNotFound {
+		return apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
+	}
+	return err
+}
+
+func (s *Service) notSelf(ctx context.Context, in model.SubmitInput, author social.Actor) error {
+	same, err := s.sameAccount(ctx, in, author)
+	if err != nil {
+		return err
+	}
+	if same {
+		return apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportSelfContent(uitext.LocaleFrom(ctx)))
+	}
+	return nil
+}
+
+func contentNotFound(ctx context.Context, err error) error {
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
+	}
+	return err
+}
+
+func (s *Service) sameAccount(ctx context.Context, in model.SubmitInput, author social.Actor) (bool, error) {
+	reporter, err := s.accountOf(ctx, in)
+	if err != nil {
+		return false, err
+	}
+	switch author.Kind {
+	case social.ActorBuyer:
+		other, err := s.d.Buyer.AccountIDByBuyerID(ctx, author.ID)
+		if apperr.KindOf(err) == apperr.KindNotFound {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		return other == reporter, nil
+	case social.ActorStore:
+		st, err := s.d.Seller.Store(ctx, author.ID)
+		if apperr.KindOf(err) == apperr.KindNotFound {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		return st.AccountID == reporter, nil
+	}
+	return false, nil
+}

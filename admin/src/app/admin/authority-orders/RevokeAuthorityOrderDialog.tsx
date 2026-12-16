@@ -15,13 +15,12 @@ import { AUTHORITY_REVOKE_TEXT } from "./authority-text";
 interface RevokeAuthorityOrderDialogProps {
 	order: AuthorityOrder;
 	onClose: () => void;
-	/** 送出撤銷；reject 時對話框留在原地、保留輸入並就地顯示原因（版本衝突由呼叫端重讀並丟出衝突句）。 */
+
 	onConfirm: (
 		request: MessageInitShape<typeof RevokeAuthorityOrderRequestSchema>,
 	) => Promise<void>;
 }
 
-/** 撤銷登記：登記錯誤的來函（對象或文號登記錯了）。原因必填，長度由伺服器判斷並回已核准的句子。 */
 export default function RevokeAuthorityOrderDialog({
 	order,
 	onClose,

@@ -1,9 +1,9 @@
-// Package seller 實作賣家 Connect API 的傳輸與顯示資料組裝。
 package seller
 
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"uuid"
@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
@@ -20,12 +21,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// Module 是 handler 使用的店家讀寫介面。取得呼叫者目前的店家（ActingStore）不在這裡：它只由 interceptor 依授權宣告
-// 呼叫（Acting），handler 從 ctx 取（storeFrom）。
 type Module interface {
 	LookupBusinessRegistration(ctx context.Context, taxID string) (model.Registration, bool, error)
 	Apply(context.Context, model.ApplyInput) (model.Store, error)
 	StoreOpening(ctx context.Context, accountID int64) (model.StoreOpening, error)
+	Store(ctx context.Context, storeID int64) (model.Store, error)
 	UpdateProfile(context.Context, model.UpdateProfileInput) (model.Store, error)
 	CompleteOnboarding(ctx context.Context, storeID, expectedVersion int64) (model.Store, error)
 	CloseCurrent(context.Context, int64) (model.Store, error)
@@ -37,35 +37,63 @@ type Module interface {
 	AccountMeasure(ctx context.Context, accountID int64, measureID uuid.UUID) (model.Measure, error)
 	SubmitAppeal(context.Context, model.SubmitAppealInput) (model.Measure, error)
 	RequestRemediation(context.Context, model.RequestRemediationInput) (model.Measure, error)
+	AccountInquiries(context.Context, model.AccountInquiryListInput) (model.SellerInquiryPage, error)
+	AccountInquiry(ctx context.Context, accountID int64, inquiryID uuid.UUID) (model.SellerInquiry, error)
+	ReplyToInquiry(context.Context, model.ReplyToInquiryInput) (model.SellerInquiry, error)
+	ShippingFee(ctx context.Context, storeID int64) (*model.ShippingFeeSettings, error)
+	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
+	SaveShippingFee(context.Context, model.SaveShippingFeeInput) (model.ShippingFeeSettings, error)
+	blockModule
 }
 
-// Followers 是店家粉絲的來源（buyer 模組擁有追蹤與買家的顯示資料）。
 type Followers interface {
 	Subscribers(context.Context, buyer.SubscribersInput) (buyer.Page, error)
 	BatchDisplay(context.Context, []int64) ([]buyer.Display, error)
 }
 
-// App 是 SellerAppService 的 handler。
 type App struct {
 	m         Module
+	payments  Payments
 	followers Followers
+	blocking  blocks.Sources
 	images    rpc.Images
 	dash      Dashboard
 	stats     *StatsSource
+	links     ContentSource
+	web       rpc.WebOrigin
+	log       *slog.Logger
 }
 
 var _ sellerv1alpha1connect.SellerAppServiceHandler = (*App)(nil)
 
-// NewApp 建立賣家 handler。dash 是儀表板的來源與時鐘，GetMyDashboard 用，三個來源由組裝點提供。stats 是 GetMyStore 的統計來源（粉絲與評價），
-// 與前台店面頁（NewPublic）是同一份 *StatsSource（NewStatsSource 建立，nil 回錯誤）。統編的登記資料經模組（Module.LookupBusinessRegistration）。
-func NewApp(m Module, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource) (*App, error) {
+var ErrPaymentsRequired = errors.New("httpapi/seller：需要收款帳戶的來源（payment 模組）")
+
+var ErrBlockingRequired = errors.New("httpapi/seller：封鎖需要內容作者的來源與跨身分規則的身分來源")
+
+var ErrLinksRequired = errors.New("httpapi/seller：需要內容快照連結目標是否還在的查詢來源（social 模組）")
+
+func NewApp(m Module, payments Payments, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, log *slog.Logger) (*App, error) {
+	if links == nil {
+		return nil, ErrLinksRequired
+	}
 	if stats == nil {
 		return nil, ErrStatsSourceRequired
 	}
-	return &App{m: m, followers: followers, images: images, dash: dash, stats: stats}, nil
+	if payments == nil {
+		return nil, ErrPaymentsRequired
+	}
+	if web.IsZero() {
+		return nil, ErrWebOriginRequired
+	}
+	if !blocking.Complete() {
+		return nil, ErrBlockingRequired
+	}
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	return &App{m: m, payments: payments, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, log: log}, nil
 }
 
-// deref 是可選文字的值：沒有值是空字串（契約以空字串表示沒有填）。
 func deref(s *string) string {
 	if s == nil {
 		return ""
@@ -73,10 +101,8 @@ func deref(s *string) string {
 	return *s
 }
 
-// errNoPrincipal 是請求通過了 rpc 的授權卻沒有呼叫者：授權鏈壞了，沒有分類（internal），不是使用者的錯。
 var errNoPrincipal = errors.New("httpapi/seller：ctx 裡沒有呼叫者")
 
-// 模組輸入的欄位對應到請求的路徑。
 var (
 	applyPaths = rpc.FieldPaths{
 		"StoreName": "store_name", "Description": "description", "ContactPhone": "contact_phone",
@@ -92,7 +118,6 @@ var (
 	}
 )
 
-// acceptances 轉成模組的同意：UNSPECIFIED 與不認得的值轉成模組不認得的種類，由模組回 invalid_argument。
 func acceptances(in []*pb.AgreementAcceptance) []model.AgreementAcceptance {
 	out := make([]model.AgreementAcceptance, 0, len(in))
 	for _, a := range in {
@@ -173,8 +198,6 @@ func (h *App) GetMyStore(ctx context.Context, _ *connect.Request[pb.GetMyStoreRe
 	if err != nil {
 		return nil, err
 	}
-	// 統計是附屬資訊（各自有 statsBudget，讀不到的欄位不設），不論店是否公開都讀：賣家預覽自己的店。suspended 與 capabilities 的
-	// NOT_SUSPENDED 缺項都由 current.Suspended()（stint.Derive 的同一個結果）產生。
 	out := &pb.GetMyStoreResponse{Store: h.toStore(current), Stats: h.stats.Store(ctx, current.StoreID), Suspended: current.Suspended()}
 	statuses := model.CapabilitiesOf(current)
 	out.Capabilities = make([]*pb.CapabilityStatus, 0, len(statuses))
@@ -201,7 +224,6 @@ func (h *App) UpdateMyStore(ctx context.Context, req *connect.Request[pb.UpdateM
 	if err != nil {
 		return nil, err
 	}
-	// 契約沒有「清掉 logo 或封面」：列在 mask 卻沒有 token 是請求的錯，不當成沒有改。
 	for _, t := range []struct{ path, token string }{
 		{"logo_staged_token", msg.GetLogoStagedToken()}, {"cover_staged_token", msg.GetCoverStagedToken()},
 	} {
@@ -335,7 +357,6 @@ func (h *App) CloseMyStore(ctx context.Context, _ *connect.Request[pb.CloseMySto
 	return connect.NewResponse(&pb.CloseMyStoreResponse{Store: h.toStore(closed)}), nil
 }
 
-// capabilityPB 把模組的能力（CAP_ACCOUNT_SELF_READ）轉成契約的列舉（SELLER_CAPABILITY_ACCOUNT_SELF_READ）。
 func capabilityPB(c model.Capability) pb.SellerCapability {
 	return rpc.EnumToProto[pb.SellerCapability](strings.TrimPrefix(string(c), "CAP_"))
 }

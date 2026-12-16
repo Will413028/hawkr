@@ -8,14 +8,6 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const FRESH_EMPTY = /(\?\?|\|\||:)\s*(\[\]|\{\})\s*[),;]*\s*$/;
 
 const ALLOWED = new Map<string, string[]>([
-	[
-		"lib/hooks/useSellerCustomers.ts",
-		["queryFn: () => fetchSellerCustomers(params ?? {}),"],
-	],
-	[
-		"lib/hooks/useSellerProducts.ts",
-		["queryFn: () => scope.repos.products.fetchSellerProducts(params ?? {}),"],
-	],
 	["lib/hooks/useNotifications.ts", ["return next ? [next] : [];"]],
 	[
 		"lib/hooks/useFeedPosts.ts",
@@ -30,11 +22,7 @@ const ALLOWED = new Map<string, string[]>([
 			"freshPages[index]?.products ?? [],",
 		],
 	],
-	["lib/hooks/useShippingOptions.ts", ["validationErrors: [],"]],
-	[
-		"lib/hooks/useCart.ts",
-		["const snapshot = queryClient.getQueryData<CartItem[]>(cartKey) ?? [];"],
-	],
+	["lib/hooks/useCheckoutValidation.ts", ["validationErrors: [],"]],
 	[
 		"lib/hooks/useAccount.ts",
 		[
@@ -42,8 +30,6 @@ const ALLOWED = new Map<string, string[]>([
 			"await updateBuyerAvatar(stagedToken, query.data ?? {});",
 		],
 	],
-	["lib/hooks/useSocial.ts", ["records: [],"]],
-	["lib/hooks/useSellerForum.ts", ["records: [],"]],
 ]);
 
 function withoutMemoCallbacks(source: string): string {

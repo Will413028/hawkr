@@ -1,6 +1,4 @@
--- Modify "stores" table
 ALTER TABLE "seller"."stores" DROP CONSTRAINT "stores_suspension_check", DROP COLUMN "suspension";
--- Create "reports" table
 CREATE TABLE "seller"."reports" (
   "id" uuid NOT NULL,
   "store_id" bigint NOT NULL,
@@ -46,23 +44,14 @@ CREATE TABLE "seller"."reports" (
   CONSTRAINT "reports_status_check" CHECK (status = ANY (ARRAY['PENDING'::text, 'INVESTIGATING'::text, 'VERIFIED'::text, 'DISMISSED'::text])),
   CONSTRAINT "reports_status_times_check" CHECK (((status = 'PENDING'::text) AND (investigating_at IS NULL) AND (resolved_at IS NULL)) OR ((status = 'INVESTIGATING'::text) AND (acknowledged_at IS NOT NULL) AND (investigating_at IS NOT NULL) AND (resolved_at IS NULL)) OR ((status = 'VERIFIED'::text) AND (acknowledged_at IS NOT NULL) AND (investigating_at IS NOT NULL) AND (resolved_at IS NOT NULL)) OR ((status = 'DISMISSED'::text) AND (resolved_at IS NOT NULL)))
 );
--- Create index "reports_buyer_daily" to table: "reports"
 CREATE UNIQUE INDEX "reports_buyer_daily" ON "seller"."reports" ("reporter_buyer_id", "store_id", "category", (((created_at AT TIME ZONE 'Asia/Taipei'::text))::date)) WHERE (reporter_buyer_id IS NOT NULL);
--- Create index "reports_contact_retention" to table: "reports"
 CREATE INDEX "reports_contact_retention" ON "seller"."reports" ("created_at") WHERE ((reporter_buyer_id IS NULL) AND (contact_erased_at IS NULL));
--- Create index "reports_created" to table: "reports"
 CREATE INDEX "reports_created" ON "seller"."reports" ("created_at" DESC, "id" DESC);
--- Create index "reports_email_weekly" to table: "reports"
 CREATE UNIQUE INDEX "reports_email_weekly" ON "seller"."reports" ("reporter_email", "store_id", (date_trunc('week'::text, (created_at AT TIME ZONE 'Asia/Taipei'::text)))) WHERE (reporter_email IS NOT NULL);
--- Create index "reports_phone_weekly" to table: "reports"
 CREATE UNIQUE INDEX "reports_phone_weekly" ON "seller"."reports" ("reporter_phone", "store_id", (date_trunc('week'::text, (created_at AT TIME ZONE 'Asia/Taipei'::text)))) WHERE (reporter_phone IS NOT NULL);
--- Create index "reports_reporter" to table: "reports"
 CREATE INDEX "reports_reporter" ON "seller"."reports" ("reporter_buyer_id", "created_at" DESC, "id" DESC) WHERE (reporter_buyer_id IS NOT NULL);
--- Create index "reports_status" to table: "reports"
 CREATE INDEX "reports_status" ON "seller"."reports" ("status", "created_at" DESC, "id" DESC);
--- Create index "reports_store" to table: "reports"
 CREATE INDEX "reports_store" ON "seller"."reports" ("store_id", "created_at" DESC, "id" DESC);
--- Create "violations" table
 CREATE TABLE "seller"."violations" (
   "id" uuid NOT NULL,
   "store_id" bigint NOT NULL,
@@ -105,15 +94,10 @@ CREATE TABLE "seller"."violations" (
   CONSTRAINT "violations_status_check" CHECK (status = ANY (ARRAY['ENFORCED'::text, 'REVOKED'::text])),
   CONSTRAINT "violations_version_check" CHECK (version >= 1)
 );
--- Create index "violations_created" to table: "violations"
 CREATE INDEX "violations_created" ON "seller"."violations" ("created_at" DESC, "id" DESC);
--- Create index "violations_escalation" to table: "violations"
 CREATE INDEX "violations_escalation" ON "seller"."violations" ("store_id", "created_at") WHERE ((status = 'ENFORCED'::text) AND (COALESCE(escalated_from, severity) = 'MEDIUM'::text));
--- Create index "violations_source_report" to table: "violations"
 CREATE INDEX "violations_source_report" ON "seller"."violations" ("source_report_id") WHERE (source_report_id IS NOT NULL);
--- Create index "violations_store" to table: "violations"
 CREATE INDEX "violations_store" ON "seller"."violations" ("store_id", "created_at" DESC, "id" DESC);
--- Create "appeal_evidence" table
 CREATE TABLE "seller"."appeal_evidence" (
   "violation_id" uuid NOT NULL,
   "position" integer NOT NULL,
@@ -124,7 +108,6 @@ CREATE TABLE "seller"."appeal_evidence" (
   CONSTRAINT "appeal_evidence_asset_check" CHECK ((asset_id <> ''::text) AND (object_key <> ''::text)),
   CONSTRAINT "appeal_evidence_position_check" CHECK (("position" >= 0) AND ("position" < 5))
 );
--- Create "report_cooperation_requests" table
 CREATE TABLE "seller"."report_cooperation_requests" (
   "report_id" uuid NOT NULL,
   "template" text NOT NULL,
@@ -135,7 +118,6 @@ CREATE TABLE "seller"."report_cooperation_requests" (
   CONSTRAINT "report_cooperation_requests_admin_check" CHECK (requested_by_admin_id > 0),
   CONSTRAINT "report_cooperation_requests_template_check" CHECK (template = ANY (ARRAY['ASSIST_INVESTIGATION'::text, 'TEMPORARY_TAKEDOWN_SELF_CHECK'::text]))
 );
--- Create "report_evidence" table
 CREATE TABLE "seller"."report_evidence" (
   "report_id" uuid NOT NULL,
   "position" integer NOT NULL,
@@ -146,16 +128,10 @@ CREATE TABLE "seller"."report_evidence" (
   CONSTRAINT "report_evidence_asset_check" CHECK ((asset_id <> ''::text) AND (object_key <> ''::text)),
   CONSTRAINT "report_evidence_position_check" CHECK (("position" >= 0) AND ("position" < 5))
 );
--- Drop index "suspensions_active" from table: "suspensions"
 DROP INDEX "seller"."suspensions_active";
--- Modify "suspensions" table
--- 手動調整（只有這一段，atlas 產生的是 ADD COLUMN "source" text NOT NULL，套在已有 7a 處分列的 DB 上會失敗）：
--- 先以可為 NULL 的欄位加入，7a 留下的處分列都是管理員停權（回填 'ADMIN'），再設 NOT NULL 與約束。
 ALTER TABLE "seller"."suspensions" ALTER COLUMN "reason" DROP NOT NULL, ADD COLUMN "source" text NULL, ADD COLUMN "violation_id" uuid NULL, ADD COLUMN "ends_at" timestamptz NULL, ADD CONSTRAINT "suspensions_violation_id_fkey" FOREIGN KEY ("violation_id") REFERENCES "seller"."violations" ("id") ON UPDATE NO ACTION ON DELETE NO ACTION;
 UPDATE "seller"."suspensions" SET "source" = 'ADMIN';
 ALTER TABLE "seller"."suspensions" ALTER COLUMN "source" SET NOT NULL, ADD CONSTRAINT "suspensions_source_check" CHECK (source = ANY (ARRAY['ADMIN'::text, 'VIOLATION'::text])), ADD CONSTRAINT "suspensions_source_fields_check" CHECK (((source = 'ADMIN'::text) AND (violation_id IS NULL) AND (reason IS NOT NULL) AND (ends_at IS NULL)) OR ((source = 'VIOLATION'::text) AND (violation_id IS NOT NULL) AND (reason IS NULL) AND (detail IS NULL) AND (ends_at IS NOT NULL) AND (ends_at > suspended_at)));
--- 手動調整：suspension_id 由 bigint IDENTITY 改成 UUIDv7（row-identity ADR：Java 不消費處分的 ID，它的下架快照以
--- period_id 為 scope）。Atlas 不產生 IDENTITY 到 uuid 的變更，所以重建這一欄；既有的列以 uuidv7() 回填。
 DROP INDEX "seller"."suspensions_store";
 ALTER TABLE "seller"."suspensions" ADD COLUMN "suspension_uuid" uuid NULL;
 UPDATE "seller"."suspensions" SET "suspension_uuid" = uuidv7();
@@ -163,9 +139,6 @@ ALTER TABLE "seller"."suspensions" DROP CONSTRAINT "suspensions_pkey", DROP COLU
 ALTER TABLE "seller"."suspensions" RENAME COLUMN "suspension_uuid" TO "suspension_id";
 ALTER TABLE "seller"."suspensions" ALTER COLUMN "suspension_id" SET NOT NULL, ADD PRIMARY KEY ("suspension_id");
 CREATE INDEX "suspensions_store" ON "seller"."suspensions" ("store_id", "suspended_at" DESC, "suspension_id" DESC);
--- Create index "suspensions_admin_active" to table: "suspensions"
 CREATE UNIQUE INDEX "suspensions_admin_active" ON "seller"."suspensions" ("store_id") WHERE ((source = 'ADMIN'::text) AND (lifted_at IS NULL));
--- Create index "suspensions_violation" to table: "suspensions"
 CREATE UNIQUE INDEX "suspensions_violation" ON "seller"."suspensions" ("violation_id");
--- Create index "suspensions_violation_effective" to table: "suspensions"
 CREATE INDEX "suspensions_violation_effective" ON "seller"."suspensions" ("ends_at") WHERE ((source = 'VIOLATION'::text) AND (lifted_at IS NULL));

@@ -15,19 +15,6 @@ interface LoginRequiredModalProps {
 	actionLabel?: string;
 }
 
-/**
- * 未登入時擋在動作前的登入引導。
- *
- * 焦點與捲動全部交給共用 `Dialog`：這裡曾自帶一份 focus trap（其 focusable
- * 過濾沒有排除零尺寸元素，隱藏的可聚焦節點會困住 Tab），以及在 window 上
- * `wheel` / `touchmove` 一律 preventDefault 的「捲動鎖」——那條連 modal 內部
- * 都擋，description 變長時短視窗根本捲不到按鈕。Dialog 用的是共用的
- * body scroll lock，面板內仍可捲。
- *
- * 版面沿用原本的「品牌圓盤 → 眉標 → 標題 → 說明 → 兩顆動作」，所以標題留在
- * 內容區而不是 Dialog 的 header；`aria-labelledby` 直接指向那個 h2（rest props
- * 會覆蓋 Dialog 自己的值）。
- */
 export default function LoginRequiredModal({
 	open,
 	onClose,

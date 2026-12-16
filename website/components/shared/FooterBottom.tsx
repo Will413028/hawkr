@@ -4,15 +4,6 @@ import {
 } from "@/components/shared/footerChrome";
 import Link from "@/components/shared/Link";
 
-/**
- * Copyright + policy links. Rendered verbatim by both site footers; it used to
- * be a duplicated 27-line block in each.
- *
- * The inner `<nav aria-label="政策">` stays a landmark on purpose — the policy
- * row IS navigation, and the enclosing `<footer aria-label="頁尾">` names the
- * outer landmark so a screen-reader landmark list reads 頁尾 › 政策 instead of
- * two unnamed regions.
- */
 export default function FooterBottom() {
 	return (
 		<div

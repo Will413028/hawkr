@@ -9,7 +9,7 @@ interface AgreementCheckboxProps {
 	onChange: (checked: boolean) => void;
 	before: string;
 	linkText: string;
-	/** 文件位置，一律在新分頁開啟。 */
+
 	href: string;
 	after?: string;
 }

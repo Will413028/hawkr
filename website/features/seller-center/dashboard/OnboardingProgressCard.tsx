@@ -1,11 +1,11 @@
 "use client";
 
-import type { KYCFlowStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { Code } from "@connectrpc/connect";
+import type { GetMyOnboardingResponse } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Button from "@/components/ui/Button";
-import { useUiText } from "@/lib/i18n/ui-text";
-import type { ShippingOnboarding } from "@/lib/seller/shipping";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import type { MyStore } from "@/lib/seller/store";
 import { useSellerDashboardUiStore } from "./dashboardUiStore";
 import {
@@ -59,26 +59,28 @@ function OnboardingStep({
 
 export default function OnboardingProgressCard({
 	self,
-	flowStatus,
-	shippingRows,
+	onboarding,
+	onboardingLoading,
 	productCount,
 }: {
 	self: MyStore | null;
-	flowStatus: KYCFlowStatus | undefined;
-	shippingRows: ShippingOnboarding[];
+
+	onboarding: GetMyOnboardingResponse | null;
+	onboardingLoading: boolean;
 	productCount: number | null;
 }) {
 	const ut = useUiText();
+	const defaults = useDefaultErrorText();
+	const requiredFailed = onboarding === null && !onboardingLoading;
 	const tasks = React.useMemo(
 		() =>
 			buildOnboardingTasks({
 				ut,
 				my: self,
-				flowStatus,
-				shippingRows,
+				onboarding,
 				productCount,
 			}),
-		[ut, self, flowStatus, shippingRows, productCount],
+		[ut, self, onboarding, productCount],
 	);
 	const requiredTasks = tasks.filter((task) => task.group === "required");
 	const completedRequired = requiredTasks.filter(
@@ -88,6 +90,7 @@ export default function OnboardingProgressCard({
 	const progress = totalRequired
 		? Math.round((completedRequired / totalRequired) * 100)
 		: 0;
+	const requiredReady = totalRequired > 0;
 	const allRequiredComplete =
 		totalRequired > 0 && completedRequired === totalRequired;
 	const suggestedTask =
@@ -105,7 +108,6 @@ export default function OnboardingProgressCard({
 	const toggleCollapsed = useSellerDashboardUiStore(
 		(state) => state.toggleOnboardingCollapsed,
 	);
-	// 「公開前必須」全部滿足就預設收合；「建議完成」不影響進度。
 	const defaultCollapsed = allRequiredComplete;
 	const collapsed = collapsedOverride ?? defaultCollapsed;
 
@@ -133,13 +135,13 @@ export default function OnboardingProgressCard({
 							)}
 						</span>
 					</div>
-					{!allRequiredComplete && (
+					{requiredReady && !allRequiredComplete && (
 						<span className="seller-onboarding-progress__count">
 							{completedRequired}/{totalRequired}
 						</span>
 					)}
 				</div>
-				{!allRequiredComplete && (
+				{requiredReady && !allRequiredComplete && (
 					<div className="seller-onboarding-progress__meter">
 						<div
 							className="seller-onboarding-progress__bar"
@@ -180,22 +182,38 @@ export default function OnboardingProgressCard({
 					<div className="seller-onboarding-progress__aside">
 						{(["required", "recommended"] as const).map((group) => {
 							const groupTasks = tasks.filter((task) => task.group === group);
-							if (groupTasks.length === 0) return null;
+							const requiredPlaceholder =
+								group === "required" && groupTasks.length === 0
+									? onboardingLoading
+										? "載入中…"
+										: requiredFailed
+											? defaults(Code.Internal)
+											: null
+									: null;
+							if (groupTasks.length === 0 && requiredPlaceholder === null)
+								return null;
 							return (
 								<React.Fragment key={group}>
 									<span className="seller-onboarding-progress__eyebrow">
 										{ONBOARDING_GROUP_LABEL[group]}
 									</span>
-									<ul className="seller-onboarding-progress__steps">
-										{groupTasks.map((task) => (
-											<OnboardingStep
-												key={task.id}
-												task={task}
-												active={task.id === activeTask.id}
-												onSelect={() => setActiveTaskId(task.id)}
-											/>
-										))}
-									</ul>
+									{requiredPlaceholder !== null ? (
+										<p role={requiredFailed ? "alert" : "status"}>
+											{requiredPlaceholder}
+										</p>
+									) : null}
+									{groupTasks.length > 0 ? (
+										<ul className="seller-onboarding-progress__steps">
+											{groupTasks.map((task) => (
+												<OnboardingStep
+													key={task.id}
+													task={task}
+													active={task.id === activeTask.id}
+													onSelect={() => setActiveTaskId(task.id)}
+												/>
+											))}
+										</ul>
+									) : null}
 								</React.Fragment>
 							);
 						})}
@@ -219,17 +237,19 @@ export default function OnboardingProgressCard({
 							<h2 className="seller-onboarding-progress__title">
 								{activeTask.panelTitle}
 							</h2>
-							<p className="seller-onboarding-progress__description">
-								{activeTask.panelDescription}
-							</p>
-							{activeTask.cta ? (
+							{activeTask.panelDescription ? (
+								<p className="seller-onboarding-progress__description">
+									{activeTask.panelDescription}
+								</p>
+							) : null}
+							{activeTask.next ? (
 								<Button
-									href={activeTask.href}
+									href={activeTask.next.href}
 									size="lg"
 									disabled={activeTask.locked}
 									className="seller-onboarding-progress__cta"
 								>
-									{activeTask.cta}
+									{activeTask.next.label}
 								</Button>
 							) : null}
 						</div>

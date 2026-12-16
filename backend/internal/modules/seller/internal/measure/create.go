@@ -3,7 +3,6 @@ package measure
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"slices"
@@ -21,8 +20,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -45,7 +46,6 @@ func sourceAuthorityOrdersField(prefix string) string {
 	return prefix + ".Finding.SourceAuthorityOrderIDs"
 }
 
-// validateSourceAuthorityOrders 檢查新認定引用的來函清單的形狀：筆數上限、不可為空 ID、不可重複。來函是否存在、有沒有指名這個措施的帳號在鎖住帳號之後檢查（checkNamingOrders）。
 func validateSourceAuthorityOrders(field string, ids []uuid.UUID) error {
 	if len(ids) > model.MaxSourceAuthorityOrders {
 		return apperr.InvalidInputOn([]string{field}, "%s", text.MeasureSourceAuthorityOrdersCount().Text)
@@ -60,7 +60,6 @@ func validateSourceAuthorityOrders(field string, ids []uuid.UUID) error {
 	return nil
 }
 
-// validateSourceReports 檢查新認定的來源通報清單的形狀：筆數上限、不可為空 ID、不可重複。通報屬於哪個店家、狀態是否成立在鎖住通報之後檢查（findings）。
 func validateSourceReports(field string, ids []uuid.UUID) error {
 	if len(ids) > model.MaxSourceReports {
 		return apperr.InvalidInputOn([]string{field}, "一個認定最多 %d 筆來源通報", model.MaxSourceReports)
@@ -75,7 +74,6 @@ func validateSourceReports(field string, ids []uuid.UUID) error {
 	return nil
 }
 
-// validateSourceModerationReports 檢查新認定的 moderation 來源檢舉清單的形狀：筆數上限、不可為空 ID、不可重複。這些 ID 是不透明的外部參照，seller 不驗證它們存在。
 func validateSourceModerationReports(field string, ids []uuid.UUID) error {
 	if len(ids) > model.MaxSourceModerationReports {
 		return apperr.InvalidInputOn([]string{field}, "一個認定最多 %d 筆來源檢舉", model.MaxSourceModerationReports)
@@ -90,11 +88,15 @@ func validateSourceModerationReports(field string, ids []uuid.UUID) error {
 	return nil
 }
 
-// validateCreate 是建立措施的無狀態驗證：格式、必填、enum、依據的形狀、欄位之間的規則。結果與時間和資料庫無關，所以冪等的
-// 重送一定與第一次相同（先於 request_id 的查詢）。與時間或資料有關的驗證（結束時間與複審期限的範圍、店家、引用的認定）在
-// 查過 request_id 之後（create）。
-func validateCreate(in *model.CreateMeasureInput) error {
-	if err := model.Positive(in.StoreID, in.AdminID); err != nil {
+func validateCreate(in *model.CreateMeasureInput, requireAdmin bool) error {
+	if requireAdmin && (in.AutomatedDetection || in.AutomatedDecision != nil) {
+		return apperr.InvalidInputOn([]string{"AutomatedDetection"}, "自動判定欄位不可由管理員建立措施時指定")
+	}
+	if requireAdmin {
+		if err := model.Positive(in.StoreID, in.AdminID); err != nil {
+			return err
+		}
+	} else if err := model.Positive(in.StoreID); err != nil {
 		return err
 	}
 	if err := model.OneOf(in.Kind, model.MeasureKindValues(), "Kind", "措施種類不合法"); err != nil {
@@ -104,8 +106,10 @@ func validateCreate(in *model.CreateMeasureInput) error {
 	if in.StatementToSeller, err = model.Required(in.StatementToSeller, 2000, "StatementToSeller", "給賣家的理由"); err != nil {
 		return err
 	}
-	if in.Note, err = model.Required(in.Note, 2000, "Note", "內部註記"); err != nil {
-		return err
+	if requireAdmin {
+		if in.Note, err = model.Required(in.Note, 2000, "Note", "內部註記"); err != nil {
+			return err
+		}
 	}
 	in.EndsAt, in.ReviewBy = atMicrosecond(in.EndsAt), atMicrosecond(in.ReviewBy)
 	bases := 0
@@ -114,8 +118,13 @@ func validateCreate(in *model.CreateMeasureInput) error {
 			bases++
 		}
 	}
+	contentMatch := in.DerivedFromMeasureID != nil || in.Derivation != nil
+	if contentMatch && (requireAdmin || in.RequestID == nil || in.DerivedFromMeasureID == nil || *in.DerivedFromMeasureID == uuid.Nil() || in.Derivation == nil || *in.Derivation != model.MeasureDerivationContentMatch || in.Kind != model.MeasureContentTakedown || in.Violation != nil || in.Risk != nil || in.Termination != nil) {
+		return apperr.InvalidInputOn([]string{"DerivedFromMeasureID"}, "內容比對措施的衍生來源不合法")
+	}
+	validBases := bases == 1 || contentMatch && bases == 0
 	switch {
-	case bases != 1:
+	case !validBases:
 		return apperr.InvalidInputOn([]string{violationField}, "依據必須是違規的認定、風險類型或終止事由其中一種")
 	case (in.Kind == model.MeasureTermination) != (in.Termination != nil):
 		return apperr.InvalidInputOn([]string{"Kind"}, "終止事由和措施種類必須對應：只有終止合作可以（而且必須）帶終止事由")
@@ -129,8 +138,15 @@ func validateCreate(in *model.CreateMeasureInput) error {
 	}
 	switch {
 	case in.Violation != nil:
-		if err := validateViolationBasis(violationField, in.Violation); err != nil {
+		categories := policy.StoreAssessable()
+		if in.Kind == model.MeasureContentTakedown {
+			categories = policy.Assessable()
+		}
+		if err := validateViolationBasis(violationField, in.Violation, categories); err != nil {
 			return err
+		}
+		if in.Kind == model.MeasureContentTakedown && in.Violation.Finding != nil && !findingAppliesToContents(in.Violation.Finding.Category, in.Takedown.Contents) {
+			return apperr.InvalidInputOn([]string{violationField + ".Finding.Category"}, "%s", text.MeasureFindingCategoryNotApplicable().Text)
 		}
 		if in.ReviewBy != nil {
 			return apperr.InvalidInputOn([]string{"ReviewBy"}, "依據認定的措施沒有複審期限")
@@ -145,6 +161,7 @@ func validateCreate(in *model.CreateMeasureInput) error {
 		if in.ReviewBy == nil {
 			return apperr.InvalidInputOn([]string{"ReviewBy"}, "依據風險類型的措施必須有複審期限")
 		}
+	case contentMatch:
 	default:
 		if err := validateTermination(in); err != nil {
 			return err
@@ -161,9 +178,6 @@ func validateCreate(in *model.CreateMeasureInput) error {
 	return nil
 }
 
-// validateTermination 是終止合作的無狀態驗證（條款第 21.2、21.3 條）：事由合法；終止沒有結束時間與複審期限（結束時間只有系統在預告期間內關店時寫入）；
-// 預告終止與關聯帳號只能依據契約條款（不帶認定）；重大違約必須引用認定（引用的認定夠不夠久、有沒有撤銷是有狀態的驗證，在 create）；關聯帳號必須指定來源措施，
-// 其他事由不可以。
 func validateTermination(in *model.CreateMeasureInput) error {
 	t := in.Termination
 	if err := model.OneOf(t.Ground, model.TerminationGroundValues(), terminationField+".Ground", "終止事由不合法"); err != nil {
@@ -175,7 +189,6 @@ func validateTermination(in *model.CreateMeasureInput) error {
 	case in.ReviewBy != nil:
 		return apperr.InvalidInputOn([]string{"ReviewBy"}, "終止合作沒有複審期限")
 	case t.Ground.ViolationRequirement() == model.ViolationForbidden && t.Violation != nil:
-		// 事由的名稱來自共用文案目錄（後台受眾）；OneOf 已確認事由合法，目錄沒有文字是程式錯誤。
 		groundText, ok := uitext.Staff().SellerTerminationGround(string(t.Ground))
 		if !ok {
 			return fmt.Errorf("seller：文案目錄沒有終止事由 %q 的名稱", t.Ground)
@@ -187,12 +200,12 @@ func validateTermination(in *model.CreateMeasureInput) error {
 		return apperr.InvalidInputOn([]string{terminationField + ".SourceMeasureID"}, "只有關聯帳號的終止要指定來源措施，而且一定要")
 	}
 	if t.Violation != nil {
-		return validateViolationBasis(terminationField+".Violation", t.Violation)
+		return validateViolationBasis(terminationField+".Violation", t.Violation, policy.StoreAssessable())
 	}
 	return nil
 }
 
-func validateViolationBasis(prefix string, b *model.ViolationBasis) error {
+func validateViolationBasis(prefix string, b *model.ViolationBasis, categories []policy.Category) error {
 	if b.Finding == nil && len(b.CitedFindingIDs) == 0 {
 		return apperr.InvalidInputOn([]string{prefix}, "依據至少要有一筆認定")
 	}
@@ -219,7 +232,7 @@ func validateViolationBasis(prefix string, b *model.ViolationBasis) error {
 		seen[id] = true
 	}
 	if f := b.Finding; f != nil {
-		if err := model.OneOf(f.Category, policy.Assessable(), prefix+".Finding.Category", "違規類別不合法"); err != nil {
+		if err := model.OneOf(f.Category, categories, prefix+".Finding.Category", "違規類別不合法"); err != nil {
 			return err
 		}
 		if err := model.OneOf(f.Severity, model.SeverityValues(), prefix+".Finding.Severity", "嚴重度不合法"); err != nil {
@@ -229,14 +242,24 @@ func validateViolationBasis(prefix string, b *model.ViolationBasis) error {
 	return nil
 }
 
-// sortedUUIDs 回傳 ids 依 UUID 的大端位元組順序（與資料庫的 uuid 排序相同）遞增排序的複本，不改動呼叫端的清單。
+func findingAppliesToContents(category policy.Category, contents []model.TakedownContent) bool {
+	if len(contents) == 0 {
+		return false
+	}
+	for _, content := range contents {
+		if !category.AppliesTo(contentkind.Kind(content.Kind)) {
+			return false
+		}
+	}
+	return true
+}
+
 func sortedUUIDs(ids []uuid.UUID) []uuid.UUID {
 	return slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare)
 }
 
-// sortedContents 回傳內容對象依（種類位元組順序、UUID 大端位元組順序）遞增排序的複本，不改動呼叫端的清單；對象是集合，順序沒有意義。
-func sortedContents(refs []model.ContentRef) []model.ContentRef {
-	return slices.SortedFunc(slices.Values(refs), func(a, b model.ContentRef) int {
+func sortedContents(refs []model.TakedownContent) []model.TakedownContent {
+	return slices.SortedFunc(slices.Values(refs), func(a, b model.TakedownContent) int {
 		if c := strings.Compare(string(a.Kind), string(b.Kind)); c != 0 {
 			return c
 		}
@@ -244,16 +267,9 @@ func sortedContents(refs []model.ContentRef) []model.ContentRef {
 	})
 }
 
-// requestHash 是正規化後的建立輸入（不含 request_id；時間已截到微秒）以固定欄位順序編碼的 SHA-256：冪等重送比對「內容是否相同」的唯一
-// 定義。所有 id 清單（來源通報、引用的既有認定）都是集合，不看輸入順序，編碼排序後的複本，沒有例外（主要依據由規則決定，不編碼在位置裡，
-// 見 findings）；其他欄位照輸入。排序不改動呼叫端的清單。
 func requestHash(in model.CreateMeasureInput) []byte {
-	h := sha256.New()
-	put := func(parts ...string) {
-		for _, p := range parts {
-			_, _ = fmt.Fprintf(h, "%d:%s|", len(p), p)
-		}
-	}
+	h := idempotency.New()
+	put := h.Put
 	at := func(t *time.Time) string {
 		if t == nil {
 			return "-"
@@ -261,6 +277,12 @@ func requestHash(in model.CreateMeasureInput) []byte {
 		return t.UTC().Format(time.RFC3339Nano)
 	}
 	put(strconv.FormatInt(in.StoreID, 10), string(in.Kind), in.StatementToSeller, at(in.EndsAt), at(in.ReviewBy), in.Note)
+	if in.DerivedFromMeasureID != nil {
+		put("DERIVED_FROM_MEASURE", in.DerivedFromMeasureID.String())
+	}
+	if in.Derivation != nil {
+		put("DERIVATION", string(*in.Derivation))
+	}
 	violation := func(v *model.ViolationBasis) {
 		put("VIOLATION")
 		if f := v.Finding; f != nil {
@@ -269,7 +291,6 @@ func requestHash(in model.CreateMeasureInput) []byte {
 			for _, id := range sources {
 				put(id.String())
 			}
-			// 只在有來源來函時編碼：沒有來源來函的請求 hash 與加這個欄位之前相同。來函也是集合，編碼排序後的複本。
 			if orders := sortedUUIDs(f.SourceAuthorityOrderIDs); len(orders) > 0 {
 				put("AUTHORITY_ORDERS", strconv.Itoa(len(orders)))
 				for _, id := range orders {
@@ -315,26 +336,16 @@ func requestHash(in model.CreateMeasureInput) []byte {
 		}
 	}
 	if in.SourceCaseID != nil {
-		// 只在有來源案件時編碼：同一個 request_id 帶不同的案件是不同的請求，而沒有來源案件的請求 hash 與加這個欄位之前相同。
 		put("SOURCE_CASE", in.SourceCaseID.String())
 	}
 	if in.SourceAuthorityOrderID != nil {
-		// 同上：同一個 request_id 帶不同的來函是不同的請求。
 		put("SOURCE_AUTHORITY_ORDER", in.SourceAuthorityOrderID.String())
 	}
-	return h.Sum(nil)
+	return h.Sum()
 }
 
-// Create 建立措施（admin 的 handler 路徑）。帶 request_id 時冪等（AIP-155）：同一位管理員、同一個 request_id、同樣的內容回傳原本的措施的目前狀態
-// （stale success 例外：措施本身就是回應的內容，不另存回應本文），內容不同回 InvalidInput；沒命中才驗證並寫入，驗證失敗不留紀錄。
-// 整個流程在同一個 transaction：先鎖住目標帳號全部的 stint，再查 (管理員, request_id)，插入用 ON CONFLICT DO NOTHING，不 catch 23505 後繼續
-// （單體規則 3）。同一個帳號的並行重送因為 stint 鎖串行，後到的一定查得到先到的；只有目標在不同帳號的並行請求才會插入落空，那時內容一定不同（hash 含店家），回 InvalidInput。
-// 已關閉的店家回 NotFound；非預告的終止合作可以建在帳號最近的已關閉 stint，關聯帳號的終止先依 account_id 升序鎖來源帳號與目標帳號。升級規則的計數與新增
-// 因此串行：帳號 90 天內第 3 次 MEDIUM 升為 HIGH（認定帶原本與套用的嚴重度）。新的認定、措施、依據、第 1 版與第一則內部註記同一個 transaction 寫入。
-// 來源通報在店家列之後鎖住（鎖順序：店家列先於通報列）再檢查：必須是同一個店家、不能是不成立的。限制效果的措施（停權、終止合作）的副作用見 takeEffect
-// （身分快照、結束或生效的 job、重算停權期間）；發出 MeasureCreated。
 func (s *Service) Create(ctx context.Context, in model.CreateMeasureInput) (model.CreateMeasureResult, error) {
-	if err := validateCreate(&in); err != nil {
+	if err := validateCreate(&in, true); err != nil {
 		return model.CreateMeasureResult{}, err
 	}
 	var hash []byte
@@ -344,15 +355,13 @@ func (s *Service) Create(ctx context.Context, in model.CreateMeasureInput) (mode
 	var result model.CreateMeasureResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		result, err = s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash)
+		adminID := in.AdminID
+		result, err = s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, hash, model.MeasureActor{AdminID: &adminID}, true, nil)
 		return err
 	})
 	return result, err
 }
 
-// CreateInTx 在呼叫方已開的 transaction 內建立措施（跨模組的上層 use case，例如 moderation 處理檢舉，A7-D7 第 10 項）：不開自己的 transaction，呼叫方回滾時
-// 措施、認定、對象、內部註記與事件的效果一起消失。不收 request_id：冪等由呼叫方的狀態轉移擁有。建立者仍是 admin，由 in.AdminID 傳入處理的管理員。
-// ctx 沒有 transaction 是呼叫端的程式錯誤，回錯誤而不是自己另開。鎖順序與 Create 相同（目標帳號全部的 stint 先於其他列）。
 func (s *Service) CreateInTx(ctx context.Context, in model.CreateMeasureInput) (model.CreateMeasureResult, error) {
 	if in.RequestID != nil {
 		return model.CreateMeasureResult{}, apperr.InvalidInputOn([]string{"RequestID"}, "在呼叫方的 transaction 內建立不收 request_id")
@@ -360,15 +369,96 @@ func (s *Service) CreateInTx(ctx context.Context, in model.CreateMeasureInput) (
 	if _, ok := db.TxFrom(ctx); !ok {
 		return model.CreateMeasureResult{}, errors.New("seller：CreateInTx 必須在呼叫方的 transaction 內呼叫")
 	}
-	if err := validateCreate(&in); err != nil {
+	if err := validateCreate(&in, true); err != nil {
 		return model.CreateMeasureResult{}, err
 	}
-	return s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, nil)
+	adminID := in.AdminID
+	return s.create(ctx, store.New(s.d.DB.Conn(ctx)), in, nil, model.MeasureActor{AdminID: &adminID}, true, nil)
 }
 
-// replayOf 在已鎖住目標帳號之後查 (管理員, request_id)：命中且內容相同回傳措施目前的狀態；內容不同回 InvalidInput；沒命中回 false。
-func (s *Service) replayOf(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, hash []byte) (model.CreateMeasureResult, bool, error) {
-	row, err := q.MeasureByRequest(ctx, store.MeasureByRequestParams{AdminID: in.AdminID, RequestID: in.RequestID})
+func (s *Service) CreateContentMatchInTx(ctx context.Context, input model.CreateContentMatchMeasureInput) (model.CreateMeasureResult, error) {
+	return s.createContentMatchInTx(ctx, input, false)
+}
+
+func (s *Service) createContentMatchInTx(ctx context.Context, input model.CreateContentMatchMeasureInput, sellerLocksHeld bool) (model.CreateMeasureResult, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return model.CreateMeasureResult{}, errors.New("seller：CreateContentMatchInTx 必須在呼叫方的 transaction 內呼叫")
+	}
+	if input.MatchEventID == uuid.Nil() {
+		return model.CreateMeasureResult{}, apperr.InvalidInputOn([]string{"MatchEventID"}, "比對事件 ID 不可為空")
+	}
+	if input.DerivedFromMeasureID == uuid.Nil() {
+		return model.CreateMeasureResult{}, apperr.InvalidInputOn([]string{"DerivedFromMeasureID"}, "來源措施 ID 不可為空")
+	}
+	if err := model.Positive(input.StoreID); err != nil {
+		return model.CreateMeasureResult{}, err
+	}
+	requestID := input.MatchEventID
+	derivedFrom := input.DerivedFromMeasureID
+	derivation := model.MeasureDerivationContentMatch
+	in := model.CreateMeasureInput{
+		RequestID: &requestID, StoreID: input.StoreID, Kind: model.MeasureContentTakedown,
+		StatementToSeller:    input.StatementToSeller,
+		DerivedFromMeasureID: &derivedFrom, Derivation: &derivation, Takedown: &input.Takedown,
+	}
+	if err := validateCreate(&in, false); err != nil {
+		return model.CreateMeasureResult{}, err
+	}
+	q := store.New(s.d.DB.Conn(ctx))
+	target, err := q.StoreByID(ctx, input.StoreID)
+	if err != nil {
+		return model.CreateMeasureResult{}, model.Error(err)
+	}
+	root, err := q.MeasureByID(ctx, input.DerivedFromMeasureID)
+	if err != nil {
+		return model.CreateMeasureResult{}, model.Error(err)
+	}
+	if !sellerLocksHeld {
+		accounts := []int64{target.AccountID, root.AccountID}
+		slices.Sort(accounts)
+		accounts = slices.Compact(accounts)
+		if err := stint.LockAccounts(ctx, q, accounts); err != nil {
+			return model.CreateMeasureResult{}, err
+		}
+		target, err = q.StoreByID(ctx, input.StoreID)
+		if err != nil {
+			return model.CreateMeasureResult{}, model.Error(err)
+		}
+		locked, err := q.LockMeasuresForRevoke(ctx, []uuid.UUID{input.DerivedFromMeasureID})
+		if err != nil {
+			return model.CreateMeasureResult{}, err
+		}
+		if len(locked) != 1 {
+			return model.CreateMeasureResult{}, apperr.NotFound("找不到來源措施")
+		}
+		root = locked[0]
+	}
+	if root.Status != string(model.MeasureStatusEnforced) || root.Kind != string(model.MeasureContentTakedown) || root.LeadFindingID == nil {
+		return model.CreateMeasureResult{}, apperr.FailedPrecondition("來源內容下架措施已不生效")
+	}
+	finding, err := q.ViolationByID(ctx, *root.LeadFindingID)
+	if err != nil {
+		return model.CreateMeasureResult{}, err
+	}
+	in.PrimaryCategory = policy.Category(finding.Category)
+	hash := requestHash(in)
+	cause := model.MeasureSystemCauseContentMatch
+	return s.create(ctx, q, in, hash, model.MeasureActor{SystemCause: &cause}, false, &target)
+}
+
+func actorRequest(in model.MeasureActor) (adminID *int64, systemCause *string) {
+	if in.AdminID != nil {
+		adminID = in.AdminID
+	}
+	if in.SystemCause != nil {
+		value := string(*in.SystemCause)
+		systemCause = &value
+	}
+	return adminID, systemCause
+}
+
+func (s *Service) replayOf(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, actor model.MeasureActor, hash []byte) (model.CreateMeasureResult, bool, error) {
+	row, err := measureByRequest(ctx, q, actor, in.RequestID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.CreateMeasureResult{}, false, nil
 	}
@@ -382,18 +472,44 @@ func (s *Service) replayOf(ctx context.Context, q *store.Queries, in model.Creat
 	return model.CreateMeasureResult{Measure: measure, Replayed: true}, true, err
 }
 
-func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, hash []byte) (model.CreateMeasureResult, error) {
-	now := s.now()
-	locked, err := s.lockStints(ctx, q, in)
-	if err != nil {
-		return model.CreateMeasureResult{}, err
+func measureByRequest(ctx context.Context, q *store.Queries, actor model.MeasureActor, requestID *uuid.UUID) (store.SellerMeasure, error) {
+	if actor.AdminID != nil {
+		return q.MeasureByAdminRequest(ctx, store.MeasureByAdminRequestParams{AdminID: actor.AdminID, RequestID: requestID})
 	}
+	cause := string(*actor.SystemCause)
+	return q.MeasureBySystemRequest(ctx, store.MeasureBySystemRequestParams{SystemCause: &cause, RequestID: requestID})
+}
+
+func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, hash []byte, actor model.MeasureActor, createNote bool, lockedStore *store.SellerStore) (model.CreateMeasureResult, error) {
+	automatedDetection := actor.SystemCause != nil || in.AutomatedDetection
+	automatedDecision := model.AutomatedDecisionNot
+	if automatedDetection {
+		automatedDecision = model.AutomatedDecisionFully
+	}
+	if in.AutomatedDecision != nil {
+		automatedDecision = *in.AutomatedDecision
+	}
+	now := s.now()
+	var err error
+	var locked store.SellerStore
+	if lockedStore != nil {
+		locked = *lockedStore
+	} else {
+		locked, err = s.lockStints(ctx, q, in)
+		if err != nil {
+			return model.CreateMeasureResult{}, err
+		}
+	}
+	primaryCategory := in.PrimaryCategory
 	if in.RequestID != nil {
-		if result, ok, err := s.replayOf(ctx, q, in, hash); err != nil || ok {
+		if result, ok, err := s.replayOf(ctx, q, in, actor, hash); err != nil || ok {
 			return result, err
 		}
 	}
 	if err := s.checkTarget(ctx, q, in, locked); err != nil {
+		return model.CreateMeasureResult{}, err
+	}
+	if err := checkNoActiveTakedown(ctx, q, in); err != nil {
 		return model.CreateMeasureResult{}, err
 	}
 	if in.EndsAt != nil && !in.EndsAt.After(now) {
@@ -423,14 +539,21 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	var lead uuid.UUID
 	var findingIDs []uuid.UUID
 	if violation != nil {
-		if lead, findingIDs, err = s.findings(ctx, q, locked, measureID, in, violation, field, now); err != nil {
+		if lead, primaryCategory, findingIDs, err = s.findings(ctx, q, locked, measureID, in, violation, field, now, actor); err != nil {
 			return model.CreateMeasureResult{}, err
 		}
 	}
+	adminID, systemCause := actorRequest(actor)
 	params := store.InsertMeasureParams{
 		ID: measureID, AccountID: locked.AccountID, StoreID: in.StoreID, Kind: string(in.Kind), Basis: string(model.BasisRisk),
-		ReviewBy: in.ReviewBy, StatementToSeller: in.StatementToSeller, StartsAt: now, EndsAt: in.EndsAt, RequestID: in.RequestID, AdminID: in.AdminID, Now: now,
+		ReviewBy: in.ReviewBy, StatementToSeller: in.StatementToSeller, StartsAt: now, EndsAt: in.EndsAt, RequestID: in.RequestID, AdminID: adminID, SystemCause: systemCause,
+		AutomatedDetection: automatedDetection, AutomatedDecision: string(automatedDecision), Now: now,
 		SourceCaseID: in.SourceCaseID, SourceAuthorityOrderID: in.SourceAuthorityOrderID,
+	}
+	params.DerivedFromMeasureID = in.DerivedFromMeasureID
+	if in.Derivation != nil {
+		derivation := string(*in.Derivation)
+		params.Derivation = &derivation
 	}
 	if in.RequestID != nil {
 		params.RequestHash = hash
@@ -446,12 +569,30 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	}
 	if t := in.Termination; t != nil {
 		params.TerminationGround = (*string)(&t.Ground)
-		params.SourceMeasureID = t.SourceMeasureID
+		params.DerivedFromMeasureID = t.SourceMeasureID
+		if t.Ground == model.GroundLinkedAccount {
+			derivation := string(model.MeasureDerivationLinkedAccount)
+			params.Derivation = &derivation
+		}
 		params.StartsAt = model.TerminationStart(t.Ground, now)
 	}
-	row, err := q.InsertMeasure(ctx, params)
+	var row store.SellerMeasure
+	switch {
+	case in.RequestID == nil:
+		created, insertErr := q.InsertMeasure(ctx, params)
+		err = insertErr
+		row = store.SellerMeasure(created)
+	case actor.AdminID != nil:
+		created, insertErr := q.InsertMeasureWithAdminRequest(ctx, store.InsertMeasureWithAdminRequestParams(params))
+		err = insertErr
+		row = store.SellerMeasure(created)
+	default:
+		created, insertErr := q.InsertMeasureWithSystemRequest(ctx, store.InsertMeasureWithSystemRequestParams(params))
+		err = insertErr
+		row = store.SellerMeasure(created)
+	}
 	if errors.Is(err, pgx.ErrNoRows) && in.RequestID != nil {
-		return model.CreateMeasureResult{}, s.requestIDTakenElsewhere(ctx, q, in, hash)
+		return model.CreateMeasureResult{}, s.requestIDTakenElsewhere(ctx, q, in, actor, hash)
 	}
 	if err != nil {
 		return model.CreateMeasureResult{}, err
@@ -462,24 +603,25 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 		}
 	}
 	var contents []model.ContentRef
+	evidenceSnapshots := make(map[model.ContentRef]model.EvidenceSnapshotRef)
 	if in.Takedown != nil {
-		contents = sortedContents(in.Takedown.Contents)
-		kinds, ids := make([]string, len(contents)), make([]uuid.UUID, len(contents))
-		for i, c := range contents {
-			kinds[i], ids[i] = string(c.Kind), c.ID
+		for _, c := range sortedContents(in.Takedown.Contents) {
+			contents = append(contents, c.ContentRef)
+			if c.EvidenceRef != nil {
+				evidenceSnapshots[c.ContentRef] = *c.EvidenceRef
+			}
 		}
-		if err := q.InsertMeasureContents(ctx, store.InsertMeasureContentsParams{MeasureID: measureID, Kinds: kinds, Ids: ids}); err != nil {
+	}
+	if actor.AdminID != nil && createNote {
+		if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
+			NoteID: uuid.NewV7(), MeasureID: &measureID, AdminID: *actor.AdminID, Body: in.Note, Now: now,
+		}); err != nil {
 			return model.CreateMeasureResult{}, err
 		}
 	}
-	if _, err := q.InsertGovernanceNote(ctx, store.InsertGovernanceNoteParams{
-		NoteID: uuid.NewV7(), MeasureID: &measureID, AdminID: in.AdminID, Body: in.Note, Now: now,
-	}); err != nil {
-		return model.CreateMeasureResult{}, err
-	}
 	created := model.MeasureCreated{
 		EventID: uuid.NewV7(), OccurredAt: now, MeasureID: measureID, StoreID: in.StoreID, AccountID: locked.AccountID,
-		Kind: in.Kind, Basis: model.Basis(row.Basis), StartsAt: row.StartsAt, EndsAt: in.EndsAt, Contents: contents,
+		DerivedFromMeasureID: row.DerivedFromMeasureID, PrimaryCategory: primaryCategory, Kind: in.Kind, Basis: model.Basis(row.Basis), StartsAt: row.StartsAt, EndsAt: in.EndsAt, Contents: contents, EvidenceSnapshots: evidenceSnapshots,
 	}
 	if in.Risk != nil {
 		created.RiskGround = &in.Risk.Ground
@@ -487,20 +629,74 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	if in.Termination != nil {
 		created.TerminationGround = &in.Termination.Ground
 	}
-	if err := s.takeEffect(ctx, q, in, store.SellerMeasure(row), locked, now); err != nil {
+	if err := s.takeEffect(ctx, q, in, row, locked, now); err != nil {
 		return model.CreateMeasureResult{}, err
 	}
 	if err := events.Publish(ctx, s.d.Events, created); err != nil {
 		return model.CreateMeasureResult{}, err
 	}
-	measure, err := s.readRow(ctx, q, store.SellerMeasure(row), detailAdmin, now)
+	if in.Takedown != nil {
+		sorted := sortedContents(in.Takedown.Contents)
+		for i := range sorted {
+			if ref, ok := created.EvidenceSnapshots[sorted[i].ContentRef]; ok {
+				v := ref
+				sorted[i].EvidenceRef = &v
+			}
+		}
+		if err := q.InsertMeasureContents(ctx, insertContentsParams(measureID, sorted)); err != nil {
+			return model.CreateMeasureResult{}, err
+		}
+	}
+	measure, err := s.readRow(ctx, q, row, detailAdmin, now)
 	return model.CreateMeasureResult{Measure: measure}, err
 }
 
-// requestIDTakenElsewhere 處理插入因 (管理員, request_id) 已存在而落空：stint 鎖串行了同一個帳號的重送，所以走到這裡的是目標在不同帳號的並行請求，
-// 內容一定與先到的不同（hash 含店家）。回傳的錯誤讓 transaction 回滾，這個請求寫下的認定與註記一起消失；不在同一個 transaction 繼續。
-func (s *Service) requestIDTakenElsewhere(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, hash []byte) error {
-	existing, err := q.MeasureByRequest(ctx, store.MeasureByRequestParams{AdminID: in.AdminID, RequestID: in.RequestID})
+func insertContentsParams(measureID uuid.UUID, contents []model.TakedownContent) store.InsertMeasureContentsParams {
+	n := len(contents)
+	p := store.InsertMeasureContentsParams{
+		MeasureID: measureID, Kinds: make([]string, n), Ids: make([]uuid.UUID, n), EvidenceOwnerKinds: make([]string, n), EvidenceSnapshotIds: make([]uuid.UUID, n),
+	}
+	for i, c := range contents {
+		p.Kinds[i], p.Ids[i] = string(c.Kind), c.ID
+		if c.EvidenceRef != nil {
+			p.EvidenceOwnerKinds[i] = string(c.EvidenceRef.OwnerKind)
+			p.EvidenceSnapshotIds[i] = c.EvidenceRef.SnapshotID
+		}
+	}
+	return p
+}
+
+func checkNoActiveTakedown(ctx context.Context, q *store.Queries, in model.CreateMeasureInput) error {
+	if in.Takedown == nil {
+		return nil
+	}
+	kinds, ids := make([]string, len(in.Takedown.Contents)), make([]uuid.UUID, len(in.Takedown.Contents))
+	for i, c := range in.Takedown.Contents {
+		kinds[i], ids[i] = string(c.Kind), c.ID
+	}
+	taken, err := q.ActiveTakedownOfContents(ctx, store.ActiveTakedownOfContentsParams{Kinds: kinds, Ids: ids})
+	if err != nil {
+		return err
+	}
+	if taken {
+		return apperr.FailedPrecondition("content already has an active takedown").WithReason(apperr.ReasonContentTakedownActive)
+	}
+	return nil
+}
+
+func (s *Service) ActiveTakedownOfContent(ctx context.Context, ref model.ContentRef) (*uuid.UUID, error) {
+	id, err := store.New(s.d.DB.Conn(ctx)).ActiveTakedownOfContent(ctx, store.ActiveTakedownOfContentParams{ContentKind: string(ref.Kind), ContentID: ref.ID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &id, nil
+}
+
+func (s *Service) requestIDTakenElsewhere(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, actor model.MeasureActor, hash []byte) error {
+	existing, err := measureByRequest(ctx, q, actor, in.RequestID)
 	if err != nil {
 		return err
 	}
@@ -510,18 +706,12 @@ func (s *Service) requestIDTakenElsewhere(ctx context.Context, q *store.Queries,
 	return apperr.InvalidInputOn([]string{"RequestID"}, "這個 request_id 已經用在內容不同的請求")
 }
 
-// takeEffect 是限制效果的措施（停權與終止合作）建立時的副作用，都在建立的 transaction 內：建立即生效且有禁止效果的措施（停權，以及非預告的終止
-// 合作，含關聯帳號）快照身分（逐措施、在建立時取，不靠 Recompute：帳號已因其他措施停權時 Recompute 不會「發現」新措施；預告終止不禁止日後重新
-// 申請，不取）、有結束時間的停權排入到期 job、終止合作排入生效 job（排在 starts_at，生效時關店）、立即生效的重算停權期間。
 func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, row store.SellerMeasure, locked store.SellerStore, now time.Time) error {
 	if !in.Kind.Restrictive() {
 		return nil
 	}
-	immediate := in.Termination == nil || in.Termination.Ground != model.GroundNotice
-	if immediate {
-		if err := suspension.RecordIdentities(ctx, q, row.ID, locked.AccountID); err != nil {
-			return err
-		}
+	if err := suspension.RecordIdentities(ctx, q, row.ID, locked.AccountID); err != nil {
+		return err
 	}
 	if in.Kind == model.MeasureSuspension && in.EndsAt != nil {
 		if err := suspension.ScheduleExpiry(ctx, s.d.Jobs, row.ID, *in.EndsAt); err != nil {
@@ -533,14 +723,13 @@ func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.Cre
 			return err
 		}
 	}
+	immediate := in.Termination == nil || in.Termination.Ground != model.GroundNotice
 	if immediate {
-		return suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, s.d.Exposure, locked.AccountID, now)
+		return suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, locked.AccountID, now)
 	}
 	return nil
 }
 
-// lockStints 鎖住建立措施要碰的帳號全部的 stint 並回傳措施所在的 stint（鎖住之後才讀）。一般措施只鎖目標帳號；關聯帳號的終止要先依 account_id
-// 升序鎖住來源帳號與目標帳號（與連帶撤銷同一個順序，不會互鎖）。目標能不能建立措施在鎖住之後由 checkTarget 檢查。
 func (s *Service) lockStints(ctx context.Context, q *store.Queries, in model.CreateMeasureInput) (store.SellerStore, error) {
 	if err := model.Positive(in.StoreID); err != nil {
 		return store.SellerStore{}, err
@@ -570,8 +759,6 @@ func (s *Service) lockStints(ctx context.Context, q *store.Queries, in model.Cre
 	return locked, nil
 }
 
-// checkTarget 檢查已鎖住的 stint 能不能建立這個措施：stint 必須還沒關閉；非預告的終止合作可以建在已關閉的 stint 上，只限帳號最近的一個、而且帳號沒有目前的
-// stint（店關閉之後才發現的 21.3 事由，效果只剩禁止入駐）；預告終止只能建在開著的店。重送查詢先於這個檢查，所以措施建立後店家關閉（終止合作生效），重送仍回原本的措施。
 func (s *Service) checkTarget(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, locked store.SellerStore) error {
 	target := model.TerminationTarget{Closed: locked.Status == string(model.Closed)}
 	if !target.Closed {
@@ -597,9 +784,6 @@ func (s *Service) checkTarget(ctx context.Context, q *store.Queries, in model.Cr
 	return nil
 }
 
-// checkTermination 是終止合作的有狀態驗證（帳號與來源措施已鎖住）：重大違約引用的認定至少一筆未撤銷、屬於這個帳號、而且建立它的措施早於現在七日
-// （條款第 21.3 條第 1 款要求通知後七日內未改善）；關聯帳號的來源措施必須未撤銷、是另一個帳號、事由不是預告或關聯帳號（不成鏈）的終止，而且本帳號的 KYC
-// 身分確實命中來源措施的身分快照（伺服器再驗證一次，與 admin 看到的 linked_accounts 同一支查詢）；同一個來源對同一個帳號第二筆在鎖住帳號後檢查並回 AlreadyExists（唯一索引只是保底）。
 func (s *Service) checkTermination(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, locked store.SellerStore, now time.Time) error {
 	t := in.Termination
 	if age := t.Ground.CitedFindingMinAge(); age > 0 {
@@ -632,77 +816,74 @@ func (s *Service) checkTermination(ctx context.Context, q *store.Queries, in mod
 	case model.LinkedSourceSameAccount:
 		return apperr.InvalidInputOn([]string{sourceField}, "來源措施必須在另一個帳號")
 	}
-	exists, err := q.LinkedMeasureExists(ctx, store.LinkedMeasureExistsParams{SourceMeasureID: &source.ID, AccountID: locked.AccountID})
+	exists, err := q.LinkedMeasureExists(ctx, store.LinkedMeasureExistsParams{DerivedFromMeasureID: &source.ID, AccountID: locked.AccountID})
 	if err != nil {
 		return err
 	}
 	if exists {
 		return apperr.AlreadyExists("這個帳號已經有以這筆措施為來源的關聯終止")
 	}
-	hits, err := s.d.Linked.LinkedAccountHits(ctx, q, source.ID, source.AccountID, &locked.AccountID)
+	hits, err := s.d.Linked.LinkedAccountHits(ctx, q, now, source.ID, source.AccountID, &locked.AccountID)
 	if err != nil {
 		return err
 	}
-	// 銀行帳號命中只列出，不能當依據（LinkedIdentity.CountsAsGround，與列表的 can_create_linked_termination 同一個判斷）。
 	if !slices.ContainsFunc(hits, func(h model.LinkedHit) bool { return h.Identity.CountsAsGround() }) {
 		return apperr.InvalidInputOn([]string{sourceField}, "這個帳號的身分和來源措施的身分快照沒有相同")
 	}
 	return nil
 }
 
-// findings 寫入這個措施的新認定並驗證引用的既有認定，回傳主要依據 lead（lead_finding_id）與全部依據的 id。所有清單都是集合，順序沒有意義：
-// 主要依據由規則決定，不看 CitedFindingIDs 的位置。有新的認定時是新的認定（引用的認定再嚴重也不取代它）；否則（只引用既有認定，例如重大違約的
-// 終止合作）是引用的認定中最嚴重的，同嚴重度取最新建立的（model.LeadFindingOf）。
-// 引用的認定必須存在、屬於同一個帳號、仍生效；認定只由這裡建立，所以每一筆認定都有建立它的措施（origin_measure_id）。
-func (s *Service) findings(ctx context.Context, q *store.Queries, locked store.SellerStore, measureID uuid.UUID, in model.CreateMeasureInput, v *model.ViolationBasis, field string, now time.Time) (uuid.UUID, []uuid.UUID, error) {
+func (s *Service) findings(ctx context.Context, q *store.Queries, locked store.SellerStore, measureID uuid.UUID, in model.CreateMeasureInput, v *model.ViolationBasis, field string, now time.Time, actor model.MeasureActor) (uuid.UUID, policy.Category, []uuid.UUID, error) {
 	var lead uuid.UUID
+	var primaryCategory policy.Category
 	var ids []uuid.UUID
 	hasLead := false
 	if f := v.Finding; f != nil {
 		if err := lockSourceReports(ctx, q, in.StoreID, sourceReportsField(field), f.SourceReportIDs); err != nil {
-			return uuid.Nil(), nil, err
+			return uuid.Nil(), "", nil, err
 		}
 		if len(f.SourceAuthorityOrderIDs) > 0 {
 			orders := sortedUUIDs(f.SourceAuthorityOrderIDs)
 			if err := checkNamingOrders(ctx, q, orders, locked.AccountID, in.StoreID, func(i int) string {
 				return apperr.IndexedField(sourceAuthorityOrdersField(field), slices.Index(f.SourceAuthorityOrderIDs, orders[i]))
 			}); err != nil {
-				return uuid.Nil(), nil, err
+				return uuid.Nil(), "", nil, err
 			}
 		}
 		severity, escalatedFrom, err := escalate(ctx, q, locked.AccountID, f.Severity, now)
 		if err != nil {
-			return uuid.Nil(), nil, err
+			return uuid.Nil(), "", nil, err
 		}
 		row, err := q.InsertViolation(ctx, store.InsertViolationParams{
 			ID: uuid.NewV7(), StoreID: in.StoreID, AccountID: locked.AccountID, Category: string(f.Category),
 			Severity: string(severity), EscalatedFrom: (*string)(escalatedFrom), OriginMeasureID: measureID, AdminID: in.AdminID, Now: now,
 		})
 		if err != nil {
-			return uuid.Nil(), nil, err
+			return uuid.Nil(), "", nil, err
 		}
 		if len(f.SourceReportIDs) > 0 {
 			if err := q.InsertFindingReports(ctx, store.InsertFindingReportsParams{ViolationID: row.ID, ReportIds: f.SourceReportIDs}); err != nil {
-				return uuid.Nil(), nil, err
+				return uuid.Nil(), "", nil, err
 			}
 		}
 		if len(f.SourceModerationReportIDs) > 0 {
 			if err := q.InsertFindingModerationReports(ctx, store.InsertFindingModerationReportsParams{ViolationID: row.ID, ReportIds: f.SourceModerationReportIDs}); err != nil {
-				return uuid.Nil(), nil, err
+				return uuid.Nil(), "", nil, err
 			}
 		}
 		if len(f.SourceAuthorityOrderIDs) > 0 {
 			if err := q.InsertFindingAuthorityOrders(ctx, store.InsertFindingAuthorityOrdersParams{ViolationID: row.ID, OrderIds: f.SourceAuthorityOrderIDs}); err != nil {
-				return uuid.Nil(), nil, err
+				return uuid.Nil(), "", nil, err
 			}
 		}
 		ids = append(ids, row.ID)
 		lead, hasLead = row.ID, true
+		primaryCategory = f.Category
 	}
 	if len(v.CitedFindingIDs) > 0 {
 		rows, err := q.ViolationsByIDs(ctx, v.CitedFindingIDs)
 		if err != nil {
-			return uuid.Nil(), nil, err
+			return uuid.Nil(), "", nil, err
 		}
 		byID := make(map[uuid.UUID]store.SellerViolation, len(rows))
 		for _, r := range rows {
@@ -712,7 +893,7 @@ func (s *Service) findings(ctx context.Context, q *store.Queries, locked store.S
 		for i, id := range v.CitedFindingIDs {
 			row, ok := byID[id]
 			if !ok || row.AccountID != locked.AccountID || row.Status != string(model.ViolationStatusEnforced) {
-				return uuid.Nil(), nil, apperr.InvalidInputOn([]string{apperr.IndexedField(citedFindingsField(field), i)}, "引用的認定不存在、不屬於這個帳號或已撤銷")
+				return uuid.Nil(), "", nil, apperr.InvalidInputOn([]string{apperr.IndexedField(citedFindingsField(field), i)}, "引用的認定不存在、不屬於這個帳號或已撤銷")
 			}
 			cited = append(cited, toViolation(row, nil))
 		}
@@ -720,18 +901,15 @@ func (s *Service) findings(ctx context.Context, q *store.Queries, locked store.S
 		if !hasLead {
 			picked, _ := model.LeadFindingOf(cited)
 			lead, hasLead = picked.ID, true
+			primaryCategory = picked.Category
 		}
 	}
 	if !hasLead {
-		// validateViolationBasis 保證依據至少有一筆認定；走到這裡是程式錯誤。
-		return uuid.Nil(), nil, errors.New("seller：依據沒有任何認定")
+		return uuid.Nil(), "", nil, errors.New("seller：依據沒有任何認定")
 	}
-	return lead, ids, nil
+	return lead, primaryCategory, ids, nil
 }
 
-// lockSourceReports 依 id 升序鎖住來源通報（鎖順序：店家列先於通報列，多筆通報依 id 升序，與其他鎖多筆通報的流程不會互鎖），
-// 並檢查每一筆都存在、是同一個店家的、結果沒有否定它（Report.Supporting：不是未違規、內容不足或濫報；與 API 的 can_cite_as_source 同一個規則）。
-// ids 的形狀（筆數、重複）已由 validateSourceReports 檢查。
 func lockSourceReports(ctx context.Context, q *store.Queries, storeID int64, field string, ids []uuid.UUID) error {
 	for _, id := range sortedUUIDs(ids) {
 		row, err := q.LockReport(ctx, id)
@@ -756,10 +934,6 @@ func lockSourceReports(ctx context.Context, q *store.Queries, storeID int64, fie
 	return nil
 }
 
-// checkSourceCase 檢查建立措施帶的來源案件：必須存在（invalid_argument，SourceCaseID）、是措施的店家的案件（invalid_argument）、而且能連結措施
-// （failed_precondition，句子取第一個原因）。能不能連結只問 model.CaseFacts.Availability().LinkMeasure，與 API 的 can_link_measure 是同一份判斷；
-// 這裡只帶案件列本身的事實（LinkMeasure 只看案件是否進行中，其餘事實與它無關）。
-// 不鎖案件：關閉案件的指令都先鎖同一組 stint，而呼叫方已經鎖住了它。
 func checkSourceCase(ctx context.Context, q *store.Queries, caseID uuid.UUID, storeID int64) error {
 	c, err := q.CaseByID(ctx, caseID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -778,9 +952,6 @@ func checkSourceCase(ctx context.Context, q *store.Queries, caseID uuid.UUID, st
 	return nil
 }
 
-// checkNamingOrders 檢查每一份來函都存在、指名了這個措施的帳號（指名店家時只算措施的那一家），而且沒有撤銷登記：不存在或沒有指名、已撤銷登記各是
-// invalid_argument，field(i) 是第 i 個 id 的欄位。來函與它的對象建立後不能改；撤銷登記會改，所以讀取時以 FOR SHARE 鎖住來函列（呼叫方已鎖住措施帳號的
-// 店家列，來函列在後），撤銷登記與建立措施在這一列上串行。
 func checkNamingOrders(ctx context.Context, q *store.Queries, ids []uuid.UUID, accountID, storeID int64, field func(int) string) error {
 	named, err := q.OrdersNamingMeasureTarget(ctx, store.OrdersNamingMeasureTargetParams{OrderIds: ids, AccountID: accountID, StoreID: &storeID})
 	if err != nil {
@@ -798,8 +969,6 @@ func checkNamingOrders(ctx context.Context, q *store.Queries, ids []uuid.UUID, a
 	return nil
 }
 
-// escalate 套用升級規則：帳號在 EscalationWindow 內已有 EscalationCount-1 筆未撤銷、原本是 MEDIUM 的認定時，這一筆 MEDIUM
-// 升為 HIGH。呼叫方已鎖住帳號的全部 stint（新 stint 繼承舊 stint 的累計：以店計會讓關店重開歸零）。
 func escalate(ctx context.Context, q *store.Queries, accountID int64, severity model.Severity, now time.Time) (model.Severity, *model.Severity, error) {
 	if severity != model.SeverityMedium {
 		return severity, nil, nil
@@ -817,7 +986,6 @@ func escalate(ctx context.Context, q *store.Queries, accountID int64, severity m
 	return model.SeverityHigh, &from, nil
 }
 
-// groundTextOf 是終止事由在錯誤句裡的名稱（共用文案目錄，後台受眾）；目錄沒有時退回事由的代碼（不會發生：事由已由 OneOf 確認合法）。
 func groundTextOf(g model.TerminationGround) string {
 	if text, ok := uitext.Staff().SellerTerminationGround(string(g)); ok {
 		return text
@@ -825,7 +993,6 @@ func groundTextOf(g model.TerminationGround) string {
 	return string(g)
 }
 
-// citedMinDays 是事由引用的認定至少要存在的天數（model.TerminationGround.CitedFindingMinAge，錯誤句與說明句同一個來源）。
 func citedMinDays(g model.TerminationGround) int {
 	return int(g.CitedFindingMinAge() / (24 * time.Hour))
 }

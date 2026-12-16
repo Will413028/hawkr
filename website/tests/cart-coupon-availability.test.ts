@@ -1,23 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getCartCouponAvailability } from "../features/cart/couponAvailability";
+import { getCartCouponAvailability } from "../lib/coupons/availability";
 import type { CartAvailableCoupon } from "../lib/coupons/repo";
 
 function coupon(
 	overrides: Partial<CartAvailableCoupon> = {},
 ): CartAvailableCoupon {
 	return {
-		id: 1,
+		id: "test-coupon",
 		name: "測試優惠券",
 		kind: "cash",
-		estimatedDiscount: 80,
+		hasStore: false,
+		estimatedDiscount: BigInt(80),
+		thresholdAmountExact: BigInt(0),
 		...overrides,
 	};
 }
 
 const context = {
-	orderAmount: 500,
-	shippingFee: 120,
+	orderAmount: BigInt(500),
 	now: Date.UTC(2026, 6, 11),
 };
 
@@ -31,7 +32,11 @@ test("cart coupon is usable when backend returns a positive discount", () => {
 test("cart coupon explains an unmet order threshold", () => {
 	assert.deepEqual(
 		getCartCouponAvailability(
-			coupon({ thresholdAmount: 650, estimatedDiscount: 0 }),
+			coupon({
+				thresholdAmount: 650,
+				thresholdAmountExact: BigInt(650),
+				estimatedDiscount: BigInt(0),
+			}),
 			context,
 		),
 		{

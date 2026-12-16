@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -17,7 +18,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -47,17 +50,8 @@ func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, erro
 
 type noProducts struct{}
 
-func (noProducts) StoreIDs(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
-
-type testMedia struct{}
-
-func (testMedia) Finalize(context.Context, media.Uploader, string, string) (media.Asset, error) {
-	return media.Asset{}, errors.New("not used")
-}
-func (testMedia) Link(context.Context, media.Ref, []string) error   { return nil }
-func (testMedia) Unlink(context.Context, media.Ref, []string) error { return nil }
-func (testMedia) ReadSecure(context.Context, string, media.Ref) (media.SecureAsset, error) {
-	return media.SecureAsset{}, errors.New("not used")
+func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
+	return nil, nil
 }
 
 type noOrders struct{}
@@ -90,9 +84,9 @@ func setup(t *testing.T) *fixture {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	q := testQueue{}
 	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	b := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: q, Now: time.Now, Logger: log})
-	kycKeys, kycMAC := sealtest.Keys(t)
-	sl := seller.New(seller.Deps{KYCKeys: kycKeys, KYCMAC: kycMAC, DB: d, Events: bus, Jobs: q, Identity: id, Media: testMedia{}, Orders: noOrders{}, ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log})
+	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	kycMAC := sealtest.MAC(t)
+	sl := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), Orders: noOrders{}, ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log})})
 	f := &fixture{
 		db: d, identity: id, buyer: b, seller: sl,
 		deletion: accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: noOrders{}, Now: time.Now}),
@@ -122,7 +116,6 @@ func setup(t *testing.T) *fixture {
 	return f
 }
 
-// account 走正式的建帳事件建立帳號與它唯一的買家。
 func (f *fixture) account(t *testing.T) int64 {
 	t.Helper()
 	ctx := context.Background()
@@ -195,7 +188,6 @@ func TestSuspendRecordsTheReasonAndPublishesTheEvent(t *testing.T) {
 		f.suspended[0].SuspensionID != s.ID || !f.suspended[0].SuspendedAt.Equal(s.SuspendedAt) {
 		t.Fatalf("Suspended = %+v", f.suspended)
 	}
-	// 重複停權：回傳原本的紀錄，沒有第二筆紀錄、沒有第二個事件。
 	again, err := f.module.Suspend(ctx, id, Record{Category: policy.Spam})
 	if err != nil || again.ID != s.ID {
 		t.Fatalf("重複停權 = %+v, %v", again, err)
@@ -312,7 +304,6 @@ func TestUnsuspendReleasesAndPublishesTheEventOnlyWhenSuspended(t *testing.T) {
 	}
 }
 
-// waitForLockWaiter 等到資料庫裡有一個連線正在等鎖。
 func waitForLockWaiter[T any](t *testing.T, f *fixture, done <-chan T) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
@@ -332,8 +323,6 @@ func waitForLockWaiter[T any](t *testing.T, f *fixture, done <-chan T) {
 	}
 }
 
-// 開店的 transaction 還沒 commit 時，停權要等它（兩者持有同一把帳號列鎖），等到之後看得到店家而被拒絕：拿掉 Suspend 的
-// LockAccount，停權讀不到未 commit 的店家而成功，這個測試失敗。
 func TestSuspendWaitsForAnOpeningStoreAndThenSeesIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -368,7 +357,6 @@ func TestSuspendWaitsForAnOpeningStoreAndThenSeesIt(t *testing.T) {
 	}
 }
 
-// 反過來：停權的 transaction 還沒 commit 時，開店要等它，等到之後帳號已停權而被拒絕。
 func TestOpeningWaitsForASuspensionAndThenIsRefused(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -401,7 +389,6 @@ func TestOpeningWaitsForASuspensionAndThenIsRefused(t *testing.T) {
 	}
 }
 
-// 並行的停權與開店：不論誰先，結果都不是「有店且被停權」。
 func TestConcurrentSuspendAndOpenNeverLeaveASuspendedStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -421,8 +408,6 @@ func TestConcurrentSuspendAndOpenNeverLeaveASuspendedStore(t *testing.T) {
 	}
 }
 
-// 鎖順序：identity 帳號列 → buyer → seller。停權只用到帳號列與 seller 的讀取，與走完整條路徑的 accountdeletion 並行不死結，
-// 也不留下「帳號已刪除卻有未解除的停權紀錄」。
 func TestSuspendAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

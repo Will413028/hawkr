@@ -1,4 +1,7 @@
-import type { ProcurementLane } from "@/lib/api/openapi-types";
+import type {
+	RejectionReason,
+	RunFailureReason,
+} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { PublicNarrativeBlock } from "./narrative";
 
 export type ProcurementStage =
@@ -15,16 +18,15 @@ export interface RecordedField {
 
 export interface RejectedField {
 	key: string;
-	reason: string;
+	reason: RejectionReason;
 }
 
 export interface ClarifyQuestion {
 	slotKey: string;
 	prompt: string;
-	options: Array<{ optionId: string; label: string; value: string }>;
-	unitOptions?: Array<{ optionId: string; label: string; value: string }>;
+	options: Array<{ optionId: string; label: string }>;
+	unitOptions?: Array<{ optionId: string; label: string }>;
 	allowFreeText: boolean;
-	source: "PHRASE_LLM" | "FIXED";
 	canSkip: boolean;
 }
 
@@ -46,4 +48,120 @@ export interface ProcurementChatTurn {
 	recordedThisTurn?: RecordedField[];
 	rejectedThisTurn?: RejectedField[];
 	createdAt: number;
+}
+
+export interface ProcurementItemResolution {
+	kind: "CATEGORY_CONFIRMED" | "BUYER_DESCRIBED";
+	label?: string;
+
+	displayValue: string;
+}
+
+export interface ProcurementSlots {
+	item?: string;
+	quantity?: number;
+	unit?: string;
+	packaging?: string;
+	budgetPerUnit?: number;
+	deliveryCity?: string;
+
+	deliveryDate?: string;
+	exactMatchRequired?: boolean;
+	itemResolution?: ProcurementItemResolution;
+}
+
+export type ProcurementRequestStatus =
+	| "CLARIFYING"
+	| "REQUIREMENT_READY"
+	| "MATCHING";
+
+export type ProcurementRunStatus =
+	| "QUEUED"
+	| "RUNNING"
+	| "WAITING_FOR_INPUT"
+	| "CANCEL_REQUESTED"
+	| "SUCCEEDED"
+	| "FAILED"
+	| "CANCELLED";
+
+export interface ProcurementCandidate {
+	candidateId: string;
+
+	displayName: string;
+	matchedFacts: Array<{ key: string; label: string }>;
+	unverifiableFacts: Array<{ key: string; description: string }>;
+
+	factsAsOf: string;
+	selected: boolean;
+	storeId?: string;
+	storeCode?: string;
+	logoUrl?: string;
+}
+
+export interface ProcurementCandidateSearch {
+	requestId: string;
+	runId: string;
+	candidateSetId: string;
+	status: ProcurementRunStatus;
+
+	failureReason: RunFailureReason;
+	candidates: ProcurementCandidate[];
+}
+
+export interface ProcurementInterrupt {
+	interruptId: string;
+
+	reason: string;
+}
+
+export interface PublishedRfqPublication {
+	publicationId: string;
+	version: string;
+
+	publishedAt: string;
+	recipientCount: number;
+	queuedCount: number;
+
+	sellerFacingHash: string;
+}
+
+export interface ProcurementRunView {
+	runId: string;
+	runType: "TURN" | "CANDIDATE_SEARCH" | "CLARIFICATION_RESUME";
+	status: ProcurementRunStatus;
+	terminal: boolean;
+}
+
+export interface ProcurementSnapshot {
+	requestId: string;
+	revisionId: string;
+	status: ProcurementRequestStatus;
+	slots: ProcurementSlots;
+	missingRequired: string[];
+	runs: ProcurementRunView[];
+	activeRunId: string;
+	openConfirmation:
+		| (ProcurementInterrupt & {
+				question: ClarifyQuestion | null;
+
+				processing: boolean;
+		  })
+		| null;
+	publishedPublication: PublishedRfqPublication | null;
+}
+
+export interface ProcurementTurnResult {
+	requestId: string;
+	revisionId: string;
+	conversationId?: string;
+	runId?: string;
+	slots: ProcurementSlots;
+	rejected: RejectedField[];
+	missingRequired: string[];
+	reply: string;
+	blocks?: PublicNarrativeBlock[];
+	textFallback?: string;
+	question: ClarifyQuestion | null;
+	recordedThisTurn: RecordedField[];
+	interrupt: ProcurementInterrupt | null;
 }

@@ -8,7 +8,6 @@ export const SELLER_FEATURE_ICONS: Readonly<
 	products: "bag",
 	inventory: "stock",
 	orders: "document",
-	fulfillment: "location",
 	customers: "users",
 	content: "discount",
 	messages: "message",
@@ -19,7 +18,6 @@ interface SellerFeatureOverviewIconProps {
 	icon: SellerFeatureOverviewIconName;
 }
 
-/** Decorative glyph beside a feature heading; the heading carries the meaning. */
 export default function SellerFeatureOverviewIcon({
 	icon,
 }: SellerFeatureOverviewIconProps) {

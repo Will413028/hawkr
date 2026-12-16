@@ -16,20 +16,8 @@ import org.springframework.core.env.Environment;
 
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * 在 Spring DataSource 初始化之前，確保目標 DB 與必要 extension 存在。
- * <p>
- * 透過 BeanFactoryPostProcessor 介面，於所有業務 bean（含 DataSource）建立之前執行。
- * 從 Environment 直接綁定 DatabaseBootstrapProperties，避免依賴尚未建立的 DataSource bean。
- * <p>
- * 詳見 38-Flyway 自動同步與 DB 自動初始化詳細設計書 §3.4。
- */
 @Slf4j
 public class DatabaseBootstrapInitializer implements BeanFactoryPostProcessor {
-
-    /**
-     * 合法 DB / extension 名稱：英數 + 底線，避免 SQL injection。
-     */
     private static final Pattern SAFE_IDENT = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]*$");
 
     private final Environment environment;
@@ -94,7 +82,6 @@ public class DatabaseBootstrapInitializer implements BeanFactoryPostProcessor {
             }
 
             try (Statement st = conn.createStatement()) {
-                // DB 名稱已經過 SAFE_IDENT 驗證，可以安全拼接
                 st.executeUpdate("CREATE DATABASE " + p.getTargetDatabase());
                 log.info("DatabaseBootstrap.createDatabase.success db={}", p.getTargetDatabase());
             }
@@ -118,7 +105,6 @@ public class DatabaseBootstrapInitializer implements BeanFactoryPostProcessor {
                 if (!ext.isEnabled()) {
                     continue;
                 }
-                // Extension 名稱已通過 SAFE_IDENT 驗證
                 st.executeUpdate("CREATE EXTENSION IF NOT EXISTS " + ext.getName());
                 log.info("DatabaseBootstrap.createExtension.success db={} extension={}",
                         p.getTargetDatabase(), ext.getName());
@@ -129,10 +115,6 @@ public class DatabaseBootstrapInitializer implements BeanFactoryPostProcessor {
         }
     }
 
-    /**
-     * 將 admin-url（指向 postgres 系統 DB）改為指向 target DB。
-     * 範例：jdbc:postgresql://host:5432/postgres → jdbc:postgresql://host:5432/hawkr_product
-     */
     private String swapDatabase(String adminUrl, String targetDb) {
         int lastSlash = adminUrl.lastIndexOf('/');
         if (lastSlash < 0) {

@@ -9,21 +9,6 @@ import {
 	SENTINEL_RESPONSE_HEADERS,
 } from "@/lib/canary/sentinel";
 
-/**
- * Freshness canary sentinel (see lib/canary/sentinel.ts for what it measures).
- *
- *   GET  /sentinel  → the cached entry + its age at the serving PoP
- *   POST /sentinel  → purge the canary tag (x-revalidate-secret, same secret as
- *                     POST /api/revalidate)
- *
- * The purge deliberately does NOT go through /api/revalidate: that route
- * expands entity tags into the aggregate tags real pages use, and the canary
- * must never touch a visitor-facing cache entry.
- *
- * The route is dynamic on purpose. Only the `'use cache'` entry below is
- * cached — that is the object under study — while the response itself stays
- * per-request so `servedAt`/`ageMs` are always true.
- */
 async function readSentinelEntry() {
 	"use cache";
 	cacheTag(CANARY_TAG);
@@ -55,11 +40,6 @@ export async function POST(req: NextRequest) {
 		);
 	}
 	try {
-		// `expire: 0` = the profile POST /api/revalidate gives an entity tag: the
-		// entry is dead immediately rather than served stale while it refreshes, so
-		// the measured lag is "purge → new content", not "purge → new content
-		// eventually". The canary must measure the floor, so it never takes the
-		// deferred profile the aggregate lists get.
 		revalidateTag(CANARY_TAG, { expire: 0 });
 	} catch {
 		return NextResponse.json(

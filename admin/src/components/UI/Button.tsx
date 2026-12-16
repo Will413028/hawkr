@@ -15,7 +15,7 @@ export interface ButtonProps {
 	onClick?: () => void;
 	className?: string;
 	type?: "button" | "submit" | "reset";
-	/** 停用時說明原因的元素 id（停用的按鈕不能取得焦點，讀屏靠這個讀到原因）。 */
+
 	"aria-describedby"?: string;
 }
 

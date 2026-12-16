@@ -6,12 +6,6 @@ import { localeFromParam } from "@/lib/seo/metadata";
 
 export const metadata = { title: { absolute: "Hawkr Agent｜採購經理" } };
 
-/**
- * Hawkr Agent 的**唯一**正式新對話入口（設計書 v6 §V.10.12-4）。
- *
- * capability flags 在這裡（Server Component）解析後往下傳，不由 client 讀
- * `NEXT_PUBLIC_*`——§V.13 規則 6 明說那是 build-time 值、不是即時 kill switch。
- */
 export default async function Page({
 	params,
 	searchParams,

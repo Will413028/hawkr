@@ -4,11 +4,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 )
 
-// PublicStore.UpdateTime（sitemap 的 lastmod）靠 stores.updated_at：每條 UPDATE seller.stores 都要自己寫 updated_at。
-// StampFirstExposed 是唯一的例外：它寫的 first_exposed_at 本身就是 UpdateTime 的一個來源（model.PublicStoreUpdateTime）。
 func TestEveryStoresUpdateSetsUpdatedAtExceptTheFirstExposedStamp(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("db", "queries", "*.sql"))
 	if err != nil || len(files) == 0 {
@@ -21,6 +20,13 @@ func TestEveryStoresUpdateSetsUpdatedAtExceptTheFirstExposedStamp(t *testing.T) 
 		m := setClause.FindSubmatch(stmt)
 		return len(m) > 1 && updatedAtAssign.Match(m[1])
 	}
+	publicAssign := regexp.MustCompile(`(?i)(^|[\s,])(store_name|description|town_code|prize|website_url|logo_key|cover_key)\s*=`)
+	publicUpdatedAtAssign := regexp.MustCompile(`(?i)(^|[\s,])public_updated_at\s*=`)
+	setsPublicColumn := func(stmt []byte) bool {
+		m := setClause.FindSubmatch(stmt)
+		return len(m) > 1 && publicAssign.Match(m[1])
+	}
+	setsPublicUpdatedAt := func(stmt []byte) bool { return publicUpdatedAtAssign.Match(stmt) }
 	name := regexp.MustCompile(`(?m)^-- name: (\w+)`)
 	seen := 0
 	for _, f := range files {
@@ -35,11 +41,14 @@ func TestEveryStoresUpdateSetsUpdatedAtExceptTheFirstExposedStamp(t *testing.T) 
 				t.Fatalf("%s：UPDATE 不在任何 query 裡", f)
 			}
 			query := names[len(names)-1][1]
-			if query == "StampFirstExposed" {
+			if strings.HasPrefix(query, "StampFirstExposed") {
 				continue
 			}
 			if !setsUpdatedAt(body[loc[0]:loc[1]]) {
 				t.Errorf("%s 的 %s 更新了 seller.stores 卻沒有寫 updated_at", f, query)
+			}
+			if query != "RetireStores" && query != "PurgeStores" && setsPublicColumn(body[loc[0]:loc[1]]) && !setsPublicUpdatedAt(body[loc[0]:loc[1]]) {
+				t.Errorf("%s 的 %s 改了公開欄位卻沒有維護 public_updated_at", f, query)
 			}
 		}
 	}

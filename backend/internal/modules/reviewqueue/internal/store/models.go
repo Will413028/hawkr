@@ -10,6 +10,22 @@ import (
 	"uuid"
 )
 
+type ModerationPubReviewItem struct {
+	Kind    string
+	ItemID  string
+	CaseID  uuid.UUID
+	StartAt time.Time
+	DueAt   time.Time
+}
+
+type PaymentPubReviewItem struct {
+	Kind    string
+	ItemID  string
+	StoreID int64
+	StartAt time.Time
+	DueAt   time.Time
+}
+
 type SellerPubContentTakedown struct {
 	MeasureID   uuid.UUID
 	ContentKind string
@@ -17,6 +33,16 @@ type SellerPubContentTakedown struct {
 }
 
 type SellerPubExposableStore struct {
+	StoreID int64
+}
+
+type SellerPubOpenMatchReview struct {
+	ReviewID    uuid.UUID
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+type SellerPubRetiredStore struct {
 	StoreID int64
 }
 
@@ -32,6 +58,7 @@ type SellerPubReviewItem struct {
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
+	MatchReviewID    *uuid.UUID
 	StoreID          *int64
 	StoreName        *string
 	StartAt          time.Time

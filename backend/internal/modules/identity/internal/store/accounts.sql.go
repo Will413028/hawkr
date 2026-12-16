@@ -26,7 +26,6 @@ type CountAccountsParams struct {
 	Email     string
 }
 
-// 與 ListAccounts 相同的篩選，給後台顯示頁數。
 func (q *Queries) CountAccounts(ctx context.Context, arg CountAccountsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countAccounts,
 		arg.Role,
@@ -41,7 +40,7 @@ func (q *Queries) CountAccounts(ctx context.Context, arg CountAccountsParams) (i
 
 const deleteAccount = `-- name: DeleteAccount :execrows
 UPDATE identity.accounts
-SET deleted_at = $1::timestamptz, email = NULL, suspended_at = NULL, deletion_pending_at = NULL,
+SET deleted_at = $1::timestamptz, email = NULL, self_entered_email = NULL, suspended_at = NULL, deletion_pending_at = NULL,
     updated_at = $1::timestamptz
 WHERE id = $2 AND deleted_at IS NULL
 `
@@ -51,7 +50,6 @@ type DeleteAccountParams struct {
 	ID  int64
 }
 
-// 留下沒有個資的墓碑（accounts_deleted_check）。已經刪除時沒有列被更新（冪等）。
 func (q *Queries) DeleteAccount(ctx context.Context, arg DeleteAccountParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteAccount, arg.Now, arg.ID)
 	if err != nil {
@@ -61,19 +59,20 @@ func (q *Queries) DeleteAccount(ctx context.Context, arg DeleteAccountParams) (i
 }
 
 const getAccount = `-- name: GetAccount :one
-SELECT id, email, suspended_at, deleted_at, deletion_pending_at, created_at, updated_at FROM identity.accounts WHERE id = $1
+SELECT id, email, self_entered_email, suspended_at, deleted_at, deletion_pending_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1
 `
 
-// 含已刪除的帳號（墓碑）：舊服務要查得到「已刪除」。
 func (q *Queries) GetAccount(ctx context.Context, id int64) (IdentityAccount, error) {
 	row := q.db.QueryRow(ctx, getAccount, id)
 	var i IdentityAccount
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.SelfEnteredEmail,
 		&i.SuspendedAt,
 		&i.DeletedAt,
 		&i.DeletionPendingAt,
+		&i.PreferredLocale,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -81,7 +80,7 @@ func (q *Queries) GetAccount(ctx context.Context, id int64) (IdentityAccount, er
 }
 
 const getAccounts = `-- name: GetAccounts :many
-SELECT id, email, suspended_at, deleted_at, deletion_pending_at, created_at, updated_at FROM identity.accounts WHERE id = ANY($1::bigint[]) ORDER BY id
+SELECT id, email, self_entered_email, suspended_at, deleted_at, deletion_pending_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = ANY($1::bigint[]) ORDER BY id
 `
 
 func (q *Queries) GetAccounts(ctx context.Context, ids []int64) ([]IdentityAccount, error) {
@@ -96,9 +95,11 @@ func (q *Queries) GetAccounts(ctx context.Context, ids []int64) ([]IdentityAccou
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
+			&i.SelfEnteredEmail,
 			&i.SuspendedAt,
 			&i.DeletedAt,
 			&i.DeletionPendingAt,
+			&i.PreferredLocale,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -123,7 +124,6 @@ type InsertFederatedAccountParams struct {
 	Now   time.Time
 }
 
-// 聯合登入的新帳號。email 是 provider 回報的已驗證 email（沒有時 NULL）。
 func (q *Queries) InsertFederatedAccount(ctx context.Context, arg InsertFederatedAccountParams) (int64, error) {
 	row := q.db.QueryRow(ctx, insertFederatedAccount, arg.Email, arg.Now)
 	var id int64
@@ -132,7 +132,7 @@ func (q *Queries) InsertFederatedAccount(ctx context.Context, arg InsertFederate
 }
 
 const listAccounts = `-- name: ListAccounts :many
-SELECT a.id, a.email, a.suspended_at, a.deleted_at, a.deletion_pending_at, a.created_at, a.updated_at FROM identity.accounts a
+SELECT a.id, a.email, a.self_entered_email, a.suspended_at, a.deleted_at, a.deletion_pending_at, a.preferred_locale, a.created_at, a.updated_at FROM identity.accounts a
 WHERE a.deleted_at IS NULL
   AND ($1::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = $1::text))
@@ -155,10 +155,6 @@ type ListAccountsParams struct {
 	MaxRows      int32
 }
 
-// 後台的帳號清單：存活的帳號，新到舊。role 空字串不篩選角色；pattern 空字串不篩選，否則比對 email 包含這段文字
-// （呼叫方已跳脫 % 與 _），或帳號 ID 等於 account_id（搜尋的文字不是數字時是 0，不會命中）；email 空字串不篩選，否則
-// 要 lower(email) 等於它（呼叫方已去空白並轉小寫）。keyset 分頁：
-// has_cursor 時從 (after_created, after_id) 之後開始。
 func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]IdentityAccount, error) {
 	rows, err := q.db.Query(ctx, listAccounts,
 		arg.Role,
@@ -180,9 +176,11 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]I
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
+			&i.SelfEnteredEmail,
 			&i.SuspendedAt,
 			&i.DeletedAt,
 			&i.DeletionPendingAt,
+			&i.PreferredLocale,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -197,19 +195,20 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]I
 }
 
 const lockLiveAccount = `-- name: LockLiveAccount :one
-SELECT id, email, suspended_at, deleted_at, deletion_pending_at, created_at, updated_at FROM identity.accounts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+SELECT id, email, self_entered_email, suspended_at, deleted_at, deletion_pending_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
 `
 
-// 鎖住存活的帳號，讓同一個帳號的角色變更、停權與刪除依序執行。
 func (q *Queries) LockLiveAccount(ctx context.Context, id int64) (IdentityAccount, error) {
 	row := q.db.QueryRow(ctx, lockLiveAccount, id)
 	var i IdentityAccount
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.SelfEnteredEmail,
 		&i.SuspendedAt,
 		&i.DeletedAt,
 		&i.DeletionPendingAt,
+		&i.PreferredLocale,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -227,13 +226,63 @@ type MarkDeletionPendingParams struct {
 	ID  int64
 }
 
-// 帳號進入等待刪除；已經在等待時沒有列被更新（冪等）。
 func (q *Queries) MarkDeletionPending(ctx context.Context, arg MarkDeletionPendingParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markDeletionPending, arg.Now, arg.ID)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setPreferredLocale = `-- name: SetPreferredLocale :execrows
+UPDATE identity.accounts
+SET preferred_locale = $1, updated_at = $2::timestamptz
+WHERE id = $3 AND deleted_at IS NULL AND preferred_locale <> $1
+`
+
+type SetPreferredLocaleParams struct {
+	Locale string
+	Now    time.Time
+	ID     int64
+}
+
+func (q *Queries) SetPreferredLocale(ctx context.Context, arg SetPreferredLocaleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPreferredLocale, arg.Locale, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setSelfEnteredEmail = `-- name: SetSelfEnteredEmail :execrows
+UPDATE identity.accounts
+SET self_entered_email = $1, updated_at = $2::timestamptz
+WHERE id = $3 AND deleted_at IS NULL
+`
+
+type SetSelfEnteredEmailParams struct {
+	SelfEnteredEmail *string
+	Now              time.Time
+	ID               int64
+}
+
+func (q *Queries) SetSelfEnteredEmail(ctx context.Context, arg SetSelfEnteredEmailParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSelfEnteredEmail, arg.SelfEnteredEmail, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const shareLockLiveAccount = `-- name: ShareLockLiveAccount :one
+SELECT id FROM identity.accounts WHERE id = $1 AND deleted_at IS NULL FOR SHARE
+`
+
+func (q *Queries) ShareLockLiveAccount(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, shareLockLiveAccount, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const suspendAccount = `-- name: SuspendAccount :execrows
@@ -247,7 +296,6 @@ type SuspendAccountParams struct {
 	ID  int64
 }
 
-// 已經停權時沒有列被更新（冪等）。
 func (q *Queries) SuspendAccount(ctx context.Context, arg SuspendAccountParams) (int64, error) {
 	result, err := q.db.Exec(ctx, suspendAccount, arg.Now, arg.ID)
 	if err != nil {
@@ -267,7 +315,6 @@ type UnsuspendAccountParams struct {
 	ID  int64
 }
 
-// 沒有停權時沒有列被更新（冪等）。
 func (q *Queries) UnsuspendAccount(ctx context.Context, arg UnsuspendAccountParams) (int64, error) {
 	result, err := q.db.Exec(ctx, unsuspendAccount, arg.Now, arg.ID)
 	if err != nil {
@@ -288,7 +335,6 @@ type UpdateAccountEmailParams struct {
 	ID    int64
 }
 
-// 登入時以已驗證 email 更新寄件地址（ADR 2026-10-30-identity-self-hosted-federated-login D4）；墓碑不更新。
 func (q *Queries) UpdateAccountEmail(ctx context.Context, arg UpdateAccountEmailParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateAccountEmail, arg.Email, arg.Now, arg.ID)
 	if err != nil {

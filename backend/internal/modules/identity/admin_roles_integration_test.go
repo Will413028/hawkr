@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// admin 以第一次認證建立管理員（零角色），回傳 ID 與之後認證用的 token。
 func (f *fixture) admin(t *testing.T, subject, email string) (int64, string) {
 	t.Helper()
 	f.admins.users[subject] = AdminIdentity{Email: email}
@@ -47,7 +46,6 @@ func change(adminID int64) AdminRoleChangeInput {
 	return AdminRoleChangeInput{AdminID: adminID, Role: adminperm.RoleOwner, Reason: "  上線前授予自己  ", Source: AdminRoleSourceCLI, OSUser: "will"}
 }
 
-// 新管理員沒有角色；授予之後下一個請求就讀得到，撤銷之後下一個請求就沒有（不快取）；每次變更留下一筆事件。
 func TestGrantAndRevokeAdminRoleWriteEventsAndTakeEffectImmediately(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -79,7 +77,6 @@ func TestGrantAndRevokeAdminRoleWriteEventsAndTakeEffectImmediately(t *testing.T
 		t.Fatalf("事件 = %s %q %s %s %v %v", action, reason, source, dbUser, osUser, occurred)
 	}
 
-	// 重複授予回錯誤、不寫事件、角色列不變。
 	_, err = f.m.GrantAdminRole(ctx, change(id))
 	wantKind(t, err, apperr.KindAlreadyExists)
 	if n := f.roleEvents(t, id); n != 1 {
@@ -104,14 +101,12 @@ func TestGrantAndRevokeAdminRoleWriteEventsAndTakeEffectImmediately(t *testing.T
 		t.Fatalf("撤銷後事件 = %d", n)
 	}
 
-	// 撤銷沒有的角色回錯誤、不寫事件。
 	_, err = f.m.RevokeAdminRole(ctx, change(id))
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	if n := f.roleEvents(t, id); n != 2 {
 		t.Fatalf("撤銷不存在的角色後事件 = %d", n)
 	}
 
-	// 撤掉最後一個 OWNER 是允許的，結果告知沒有人持有。
 	res, err = f.m.RevokeAdminRole(ctx, change(second))
 	if err != nil || res.HolderRemains {
 		t.Fatalf("撤銷最後一個 OWNER = %+v, %v", res, err)
@@ -132,7 +127,6 @@ func TestAdminRoleEventsLeaveTheOSUserEmptyWhenUnknown(t *testing.T) {
 	}
 }
 
-// 以 email 指定管理員（不分大小寫）；只指定既有的管理員，不預建；email 對應多位時要求改用 ID。
 func TestAdminRoleChangeFindsExistingAdminsOnly(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -200,7 +194,6 @@ func TestAdminRoleChangeValidatesItsInputBeforeWriting(t *testing.T) {
 	}
 }
 
-// 撤銷發出的 AdminRoleRevoked 與撤銷在同一個 transaction：訂閱者看得到未 commit 的刪除，失敗時角色與事件一起回滾。
 func TestRevokePublishesAdminRoleRevokedInTheSameTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -301,8 +294,37 @@ func TestAdminAllowsReadsRolesInsideTheCallersTransaction(t *testing.T) {
 	}
 }
 
-// AdminAllows 以 FOR SHARE 鎖住角色列：它所在的 transaction 還沒結束時，撤銷的 DELETE 要等；結束之後撤銷才完成，
-// 之後的檢查讀不到角色。以 pg_stat_activity 的鎖等待判斷，不看時間。
+func TestAdminAllowsNowDoesNotWaitForARoleRowLock(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	owner, _ := f.admin(t, "user_owner", "owner@example.com")
+	zero, _ := f.admin(t, "user_zero", "zero@example.com")
+	if _, err := f.m.GrantAdminRole(ctx, change(owner)); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := f.db.Pool().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM identity.admin_roles WHERE admin_id = $1 FOR UPDATE`, owner); err != nil {
+		t.Fatal(err)
+	}
+	readCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	for _, tc := range []struct {
+		name  string
+		admin int64
+		want  bool
+	}{{"OWNER", owner, true}, {"零角色", zero, false}, {"不存在的管理員", 9999, false}} {
+		got, err := f.m.AdminAllowsNow(readCtx, tc.admin, adminperm.DelegationSessionsCreate)
+		if err != nil || got != tc.want {
+			t.Errorf("%s = %v, %v，預期 %v", tc.name, got, err, tc.want)
+		}
+	}
+}
+
 func TestRevokeWaitsForATransactionThatCheckedThePermission(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -5,7 +5,6 @@ package seller_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 
@@ -28,18 +28,29 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
-	"github.com/Will413028/hawkr/backend/internal/modules/agent"
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
+	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
@@ -50,24 +61,10 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-// stagedMedia 是 media 的替身：轉正回以 token 命名的資產。
-type stagedMedia struct{}
-
-func (stagedMedia) Finalize(_ context.Context, _ media.Uploader, token, refType string) (media.Asset, error) {
-	// "expired-" 開頭的 token 模擬 media-service 拒絕轉正（無效、過期或不屬於這個帳號）：legacy 轉接層回 InvalidInput。
-	if strings.HasPrefix(token, "expired-") {
-		return media.Asset{}, fmt.Errorf("%w：%w", media.ErrStagedTokenRejected, apperr.InvalidInput("圖片無法使用，請重新上傳"))
-	}
-	return media.Asset{ID: "asset-" + token, ObjectKey: refType + "/" + token, Secure: refType == media.RefTypeCertification || refType == media.RefTypeGovernanceEvidence}, nil
-}
-func (stagedMedia) Link(context.Context, media.Ref, []string) error   { return nil }
-func (stagedMedia) Unlink(context.Context, media.Ref, []string) error { return nil }
-
 type orders struct{ open bool }
 
 func (o *orders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return o.open, nil }
 
-// noDashboardOrders 是這個測試不讀儀表板的訂單時的替身：NewHandler 要求提供儀表板訂單的來源。
 type noDashboardOrders struct{}
 
 func (noDashboardOrders) SalesStats(context.Context, int64, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
@@ -80,7 +77,9 @@ func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderS
 
 type noProducts struct{}
 
-func (noProducts) StoreIDs(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
+	return nil, nil
+}
 
 type fixture struct {
 	app       sellerconnect.SellerAppServiceClient
@@ -127,13 +126,18 @@ func setup(t *testing.T) *fixture {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: time.Now, Logger: log})
-	_, sellerToken, err := id.DevNewSession(ctx)
+	sellerAccount, sellerToken, err := id.DevNewSession(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, otherToken, err := id.DevNewSession(ctx)
+	otherAccount, otherToken, err := id.DevNewSession(ctx)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, account := range []int64{sellerAccount, otherAccount} {
+		if _, err := id.SetSelfEnteredEmail(ctx, account, "seller@example.com"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	adminToken, err := dev.AdminToken("dev_admin_connect")
 	if err != nil {
@@ -149,19 +153,21 @@ func setup(t *testing.T) *fixture {
 	}
 	registry := &fakeRegistry{}
 	o := &orders{}
-	kycKeys, kycMAC := sealtest.Keys(t)
+	kycMAC := sealtest.MAC(t)
+	payments := payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	m := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: stagedMedia{}, Orders: o, KYCKeys: kycKeys, KYCMAC: kycMAC,
+		DB: d, Events: bus, Jobs: queue, Identity: id, Media: newStagedMedia(), Orders: o, KYCMAC: kycMAC,
 		ProductStores: noProducts{}, Registry: registry, Now: time.Now, Logger: log,
+		Payment: payments,
 	})
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
-	h, err := httpapi.NewHandler(httpapi.Deps{Social: &social.Module{},
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Buyer: buyers, Images: images, Logger: log,
-		Deletion: &accountdeletion.Module{}, Delegation: delegation.New(delegation.Deps{Seller: &seller.Module{}}), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute, Discovery: &discovery.Module{}, Agent: &agent.Module{}, ReviewQueue: &reviewqueue.Module{},
+		Deletion: &accountdeletion.Module{}, Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: payments, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +193,6 @@ func setup(t *testing.T) *fixture {
 	}
 }
 
-// wantCode 確認錯誤的 code 與 ErrorInfo.reason，回傳第一個 BadRequest 違規的欄位路徑。
 func wantCode(t *testing.T, err error, code connect.Code, reason string) string {
 	t.Helper()
 	var ce *connect.Error
@@ -215,7 +220,6 @@ func wantCode(t *testing.T, err error, code connect.Code, reason string) string 
 	return field
 }
 
-// errorReason 回傳 ErrorInfo.reason，沒有時是空字串。
 func errorReason(err error) string {
 	var ce *connect.Error
 	if !errors.As(err, &ce) {
@@ -231,7 +235,6 @@ func errorReason(err error) string {
 	return ""
 }
 
-// errorMetadata 回傳 ErrorInfo.metadata 的一個值。
 func errorMetadata(t *testing.T, err error, key string) string {
 	t.Helper()
 	var ce *connect.Error
@@ -250,7 +253,6 @@ func errorMetadata(t *testing.T, err error, key string) string {
 	return ""
 }
 
-// capabilityStatus 取出 GetMyStore 回報的一個能力的狀態。
 func capabilityStatus(t *testing.T, resp *pb.GetMyStoreResponse, c pb.SellerCapability) *pb.CapabilityStatus {
 	t.Helper()
 	return httpseller.CapabilityStatusOf(t, resp.GetCapabilities(), c)
@@ -269,7 +271,6 @@ func (f *fixture) apply(t *testing.T) *pb.Store {
 	return resp.Msg.GetStore()
 }
 
-// fillContact 補上送出 KYC 需要的店家聯絡資料（開店不帶這三欄，用 UpdateMyStore 寫）。
 func (f *fixture) fillContact(t *testing.T, c sellerconnect.SellerAppServiceClient) *pb.Store {
 	t.Helper()
 	got, err := c.GetMyStore(context.Background(), connect.NewRequest(&pb.GetMyStoreRequest{}))
@@ -286,7 +287,6 @@ func (f *fixture) fillContact(t *testing.T, c sellerconnect.SellerAppServiceClie
 	return resp.Msg.GetStore()
 }
 
-// applyComplete 開店並補齊店家的聯絡資料。
 func (f *fixture) applyComplete(t *testing.T, c sellerconnect.SellerAppServiceClient) *pb.Store {
 	t.Helper()
 	if _, err := c.ApplyStore(context.Background(), connect.NewRequest(validApply())); err != nil {
@@ -338,7 +338,6 @@ func TestAuthorization(t *testing.T) {
 	wantCode(t, err, connect.CodePermissionDenied, "")
 }
 
-// 申請開店（豁免宣告，帳號還不是賣家）建立店家並授予角色；新店的 GetMyStore 列出還缺的曝光條件。
 func TestApplyStoreThenGetMyStoreListsMissingExposure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -356,12 +355,9 @@ func TestApplyStoreThenGetMyStoreListsMissingExposure(t *testing.T) {
 	if got.GetStore().GetId() != created.GetId() || got.GetSuspended() {
 		t.Fatalf("got=%v", got)
 	}
-	want := []pb.SellerRequirement{pb.SellerRequirement_SELLER_REQUIREMENT_KYC_APPROVED, pb.SellerRequirement_SELLER_REQUIREMENT_LOGO}
+	want := []pb.SellerRequirement{pb.SellerRequirement_SELLER_REQUIREMENT_ONBOARDING_COMPLETE, pb.SellerRequirement_SELLER_REQUIREMENT_LOGO}
 	if listing := capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_PUBLIC_LISTING); listing.GetActive() || !slices.Equal(listing.GetMissing(), want) {
 		t.Fatalf("public listing=%v", listing)
-	}
-	if shipping := capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_SHIPPING_SETUP); shipping.GetActive() || !slices.Equal(shipping.GetMissing(), want[:1]) {
-		t.Fatalf("shipping setup=%v", shipping)
 	}
 	if write := capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_STOREFRONT_WRITE); !write.GetActive() || len(write.GetMissing()) != 0 || len(got.GetCapabilities()) != len(seller.AllCapabilities()) {
 		t.Fatalf("capabilities=%v", got.GetCapabilities())
@@ -370,7 +366,6 @@ func TestApplyStoreThenGetMyStoreListsMissingExposure(t *testing.T) {
 	wantCode(t, err, connect.CodeAlreadyExists, "")
 }
 
-// 輸入不合法時不建店、不授予角色；沒有店家的帳號讀自己的店是 not_found。
 func TestApplyStoreWithAnInvalidTownCodeCreatesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -393,8 +388,6 @@ func TestApplyStoreWithAnInvalidTownCodeCreatesNothing(t *testing.T) {
 	wantCode(t, err, connect.CodeInvalidArgument, "")
 }
 
-// 同意的文件不對時，錯誤到 client 手上的樣子：版本落後是 failed_precondition 加 reason AGREEMENT_OUTDATED；種類不對是
-// invalid_argument，欄位指向 accepted_agreements。兩者都不建店。
 func TestApplyStoreAgreementErrorsReachTheClient(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -455,18 +448,15 @@ func TestUpdateMyStoreAppliesTheMaskAndOnboarding(t *testing.T) {
 	if s.GetContactPhone() != "0912345678" || s.GetAddress().GetTownCode() != "63000050" {
 		t.Fatalf("欄位不在 mask 內卻被改掉：%v", s)
 	}
-	// 食品業者登錄不再是店家的欄位：food_business 是未知的路徑，不寫入。
 	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
 		Store:      &pb.Store{Etag: s.GetEtag()},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"food_business"}},
 	}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
-	// onboarding_completed 是 OUTPUT_ONLY：UpdateMyStore 不會改它。
 	if s.GetOnboardingCompleted() {
 		t.Fatalf("UpdateMyStore completed the onboarding: %v", s)
 	}
 
-	// 地址只有鄉鎮、沒有明細：可以成功寫入，明細為空字串。
 	resp, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
 		Store: &pb.Store{
 			Address: &commonpb.PostalAddress{TownCode: "63000050"},
@@ -482,7 +472,6 @@ func TestUpdateMyStoreAppliesTheMaskAndOnboarding(t *testing.T) {
 		t.Fatalf("update address town only failed: %v", s)
 	}
 
-	// 清除地址：update_mask 有 address 但沒有帶值。
 	resp, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
 		Store:      &pb.Store{Etag: s.GetEtag()},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"address"}},
@@ -496,7 +485,6 @@ func TestUpdateMyStoreAppliesTheMaskAndOnboarding(t *testing.T) {
 	}
 }
 
-// CompleteMyStoreOnboarding 標記完成、冪等（已完成時 etag 不變），過期的 etag 是 VERSION_CONFLICT。
 func TestCompleteMyStoreOnboardingIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -516,6 +504,78 @@ func TestCompleteMyStoreOnboardingIsIdempotent(t *testing.T) {
 	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "etag" {
 		t.Fatalf("field=%q", field)
 	}
+}
+
+func TestGetMyOnboardingShippingFeeTaskDoesNotChangeComplete(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	f.apply(t)
+	first, err := f.app.GetMyOnboarding(ctx, connect.NewRequest(&pb.GetMyOnboardingRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shippingTask *pb.OnboardingTask
+	for _, task := range first.Msg.GetTasks() {
+		if task.GetId() == pb.OnboardingTaskId_ONBOARDING_TASK_ID_SHIPPING_FEE {
+			shippingTask = task
+		}
+	}
+	if shippingTask == nil || shippingTask.GetState() != pb.OnboardingTaskState_ONBOARDING_TASK_STATE_ACTION_REQUIRED || shippingTask.GetAction() != pb.OnboardingAction_ONBOARDING_ACTION_EDIT_SHIPPING_FEE || first.Msg.GetComplete() {
+		t.Fatalf("before save: task=%+v complete=%v", shippingTask, first.Msg.GetComplete())
+	}
+	_, err = f.app.SaveMyShippingFee(ctx, connect.NewRequest(&pb.SaveMyShippingFeeRequest{Settings: &pb.ShippingFeeSettings{FlatFee: ptr(int64(60)), HandlingDays: 3}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := f.app.GetMyOnboarding(ctx, connect.NewRequest(&pb.GetMyOnboardingRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shippingTask = nil
+	for _, task := range second.Msg.GetTasks() {
+		if task.GetId() == pb.OnboardingTaskId_ONBOARDING_TASK_ID_SHIPPING_FEE {
+			shippingTask = task
+		}
+	}
+	if shippingTask == nil || shippingTask.GetState() != pb.OnboardingTaskState_ONBOARDING_TASK_STATE_COMPLETED || shippingTask.GetAction() != pb.OnboardingAction_ONBOARDING_ACTION_NONE || second.Msg.GetComplete() != first.Msg.GetComplete() {
+		t.Fatalf("after save: task=%+v complete=%v first_complete=%v", shippingTask, second.Msg.GetComplete(), first.Msg.GetComplete())
+	}
+}
+
+func TestGetMyShippingFeeNotConfiguredReasonAndEnglishLocale(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	f.apply(t)
+	req := connect.NewRequest(&pb.GetMyShippingFeeRequest{})
+	req.Header().Set("Accept-Language", "en")
+	_, err := f.app.GetMyShippingFee(ctx, req)
+	wantCode(t, err, connect.CodeNotFound, "SHIPPING_FEE_NOT_CONFIGURED")
+	var localized *errdetails.LocalizedMessage
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		t.Fatalf("error=%v", err)
+	}
+	for _, detail := range ce.Details() {
+		value, detailErr := detail.Value()
+		if detailErr != nil {
+			t.Fatal(detailErr)
+		}
+		if message, ok := value.(*errdetails.LocalizedMessage); ok {
+			localized = message
+		}
+	}
+	if localized == nil || localized.GetLocale() != "en" || localized.GetMessage() != "This store has not set up shipping fees yet. Please set them up first." {
+		t.Fatalf("localized message=%v", localized)
+	}
+	if _, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	closedReq := connect.NewRequest(&pb.GetMyShippingFeeRequest{})
+	closedReq.Header().Set("Accept-Language", "en")
+	_, err = f.app.GetMyShippingFee(ctx, closedReq)
+	wantCode(t, err, connect.CodeNotFound, "")
 }
 
 func TestUpdateMyStoreVersionConflictAndMissingEtag(t *testing.T) {
@@ -545,8 +605,6 @@ func TestUpdateMyStoreVersionConflictAndMissingEtag(t *testing.T) {
 	}
 }
 
-// logo 與封面隨 UpdateMyStore 的 staged token 一起換，logo 滿足曝光條件；沒列進 update_mask 的不換；只有空白的 token
-// 指向請求的欄位。
 func TestLogoAndCoverChangeThroughUpdateMyStoreTokens(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -576,7 +634,7 @@ func TestLogoAndCoverChangeThroughUpdateMyStoreTokens(t *testing.T) {
 		t.Fatalf("store=%v", cover.Msg.GetStore())
 	}
 	got := f.get(t)
-	if listing := capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_PUBLIC_LISTING); !slices.Equal(listing.GetMissing(), []pb.SellerRequirement{pb.SellerRequirement_SELLER_REQUIREMENT_KYC_APPROVED}) {
+	if listing := capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_PUBLIC_LISTING); !slices.Equal(listing.GetMissing(), []pb.SellerRequirement{pb.SellerRequirement_SELLER_REQUIREMENT_ONBOARDING_COMPLETE}) {
 		t.Fatalf("missing=%v", listing.GetMissing())
 	}
 	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
@@ -587,7 +645,6 @@ func TestLogoAndCoverChangeThroughUpdateMyStoreTokens(t *testing.T) {
 	}
 }
 
-// 停權的賣家：寫入得到 permission_denied 與 SELLER_SUSPENDED，讀自己的店與關店仍可以。
 func TestSuspendedSellerCanReadAndCloseButNotWrite(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -628,8 +685,6 @@ func TestSuspendedSellerCanReadAndCloseButNotWrite(t *testing.T) {
 	wantCode(t, err, connect.CodeNotFound, "")
 }
 
-// 儀表板經完整的入口：訂單來源（舊服務）壞掉時只有銷售與訂單狀態不設，粉絲與瀏覽數來自單體自己的模組，照樣有值；期間一直有。
-// fixture 注入寬鬆的 DashboardBudget：粉絲與瀏覽數是真的 DB 讀取，測的是「來源壞掉只影響自己的區塊」，不是機器夠不夠快。
 func TestDashboardKeepsTheSectionsWhoseSourcesWorkWhenOrdersAreDown(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -655,14 +710,12 @@ func TestDashboardKeepsTheSectionsWhoseSourcesWorkWhenOrdersAreDown(t *testing.T
 	}
 }
 
-// 隨帳號刪除等待中的店家：寫入與關店是 failed_precondition，讀自己的店仍可以。
 func TestStoreWaitingForDeletionRejectsWritesButCanBeRead(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	created := f.apply(t)
 	storeID := f.storeID(t)
-	// 與刪帳號流程相同：進入等待要在 transaction 內呼叫。
 	if err := f.inTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, storeID) }); err != nil {
 		t.Fatal(err)
 	}
@@ -703,14 +756,7 @@ func TestCloseMyStoreIsRejectedWhileTheStoreHasOpenOrders(t *testing.T) {
 	}
 }
 
-// ReadSecure 實作 media.Media；這些測試不讀機敏資產。
-func (stagedMedia) ReadSecure(context.Context, string, media.Ref) (media.SecureAsset, error) {
-	return media.SecureAsset{}, errors.New("not used")
-}
-
-// 措施記在舊 stint、帳號目前的 stint 繼承停權時，GetMyStore 的 suspended 仍為真，停權的內容經 ListMyMeasures(state=ACTIVE)
-// 讀到（措施的效果是帳號範圍）。
-func TestGetMyStoreShowsASuspensionRecordedOnAnEarlierStint(t *testing.T) {
+func TestGetMyStoreShowsAnEarlierStintMeasureAsEndedAfterReapply(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -723,23 +769,27 @@ func TestGetMyStoreShowsASuspensionRecordedOnAnEarlierStint(t *testing.T) {
 	if _, err := f.module.CloseCurrent(ctx, f.accountID); err != nil {
 		t.Fatal(err)
 	}
-	// Apply 在停權中會拒絕，所以直接寫一個新的 stint 重現「新 stint 繼承停權」。
-	if err := f.inTx(ctx, func(ctx context.Context) error {
-		tx, _ := db.TxFrom(ctx)
-		_, err := tx.Exec(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES ($1, $2, '新店', now(), now())`, old.StoreCode+1, f.accountID)
-		return err
-	}); err != nil {
+	_, err = f.app.ApplyStore(ctx, connect.NewRequest(validApply()))
+	wantCode(t, err, connect.CodeFailedPrecondition, "STORE_OPENING_SUSPENDED")
+	if _, err := f.module.EndMeasure(ctx, seller.EndMeasureInput{MeasureID: record.ID, AdminID: 1, ExpectedVersion: record.Version}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.app.ApplyStore(ctx, connect.NewRequest(validApply())); err != nil {
 		t.Fatal(err)
 	}
 	if f.storeID(t) == old.StoreID {
 		t.Fatal("沒有新的 stint")
 	}
 	got := f.get(t)
-	if !got.GetSuspended() {
+	if got.GetSuspended() {
 		t.Fatalf("suspended=%v", got.GetSuspended())
 	}
 	active, err := f.app.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{State: pb.MeasureState_MEASURE_STATE_ACTIVE}))
-	if err != nil || len(active.Msg.GetMeasures()) != 1 || active.Msg.GetMeasures()[0].GetId() != record.ID.String() {
+	if err != nil || len(active.Msg.GetMeasures()) != 0 {
 		t.Fatalf("active=%v err=%v", active, err)
+	}
+	ended, err := f.app.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{State: pb.MeasureState_MEASURE_STATE_ENDED}))
+	if err != nil || len(ended.Msg.GetMeasures()) != 1 || ended.Msg.GetMeasures()[0].GetId() != record.ID.String() || ended.Msg.GetMeasures()[0].GetState() != pb.MeasureState_MEASURE_STATE_ENDED {
+		t.Fatalf("ended=%v err=%v", ended, err)
 	}
 }

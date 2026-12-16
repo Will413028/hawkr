@@ -38,22 +38,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * backend#3262 撥款資格閘門在 {@link GrantPaymentWorker} 的行為。
- *
- * <p>對應 issue 的 Regression Case：
- * <ul>
- *   <li><b>Case C</b>（確認收貨 race）：hold 成立時<b>一次 payment 都不能打</b>
- *       ——撥款是不可逆的外部副作用，「先撥了再說」沒有回頭路</li>
- *   <li><b>Case E</b>：hold 到期後正常撥款，不得永久 block</li>
- *   <li><b>Case F</b>（duplicate / retry）：租約沒搶到不查也不撥；推遲 CAS 回 0 時冪等 skip</li>
- *   <li><b>Case G</b>（crash / restart）：閘門在 claim 之後、payment 之前，
- *       任何重跑都必須重新過閘（本檔以「每次 execute 都呼叫 getPayoutHold」斷言）</li>
- * </ul>
- */
 @ExtendWith(MockitoExtension.class)
 class GrantPaymentWorkerPayoutHoldTest {
-
     private static final String ORDER_NO = "O3262";
     private static final long TASK_ID = 42L;
 
@@ -96,16 +82,14 @@ class GrantPaymentWorkerPayoutHoldTest {
         return counter == null ? 0d : counter.count();
     }
 
-    // ==================== 租約下界不變式（§29 §三 第 5 步）====================
-
     @Test
     @DisplayName("租約必須涵蓋『兩個』外部呼叫的 deadline 總和——閘門加進租約窗口後這條才是完整的")
     void leaseCoversBothExternalCallDeadlines() {
         long worstCase = AfterSalesGrpcClient.PAYOUT_HOLD_DEADLINE_SEC
-                + PaymentGrpcClient.PAYUNI_BACKED_DEADLINE_SEC;
+                + PaymentGrpcClient.MONEY_MOVEMENT_DEADLINE_SEC;
         assertTrue(GrantPaymentWorker.CLAIM_LEASE_SEC > worstCase,
                 "CLAIM_LEASE_SEC(" + GrantPaymentWorker.CLAIM_LEASE_SEC + ") 必須 > "
-                        + "PAYOUT_HOLD_DEADLINE_SEC + PAYUNI_BACKED_DEADLINE_SEC(" + worstCase + ")。"
+                        + "PAYOUT_HOLD_DEADLINE_SEC + MONEY_MOVEMENT_DEADLINE_SEC(" + worstCase + ")。"
                         + "租約短於單筆最壞耗時 ⇒ 持有者還在打第三方時租約就被別的 pod 合法搶走 ⇒ 重複撥款。");
     }
 
@@ -115,12 +99,10 @@ class GrantPaymentWorkerPayoutHoldTest {
         assertTrue(AfterSalesGrpcClient.PAYOUT_HOLD_DEADLINE_SEC > 0,
                 "PAYOUT_HOLD_DEADLINE_SEC 必須為正數（0 或負數 = 無界）");
         assertTrue(AfterSalesGrpcClient.PAYOUT_HOLD_DEADLINE_SEC
-                        < PaymentGrpcClient.PAYUNI_BACKED_DEADLINE_SEC,
+                        < PaymentGrpcClient.MONEY_MOVEMENT_DEADLINE_SEC,
                 "反查只做一次索引查詢 ＋ 記憶體分類，deadline 不該與同步打第三方的撥款同量級；"
                         + "調大它之前先重算租約下界");
     }
-
-    // ==================== Case C：hold ⇒ 一次 payment 都不打 ====================
 
     @Test
     @DisplayName("Case C：申訴窗未關 ⇒ 不打 payment，推遲到 hold_until，且不動 retry_count")
@@ -141,7 +123,6 @@ class GrantPaymentWorkerPayoutHoldTest {
         assertTrue(reason.getValue().contains("APPEAL_WINDOW_OPEN"));
         assertTrue(reason.getValue().contains("AS1"));
 
-        // 不是失敗 ⇒ 不得走任何 retry / 人工介入路徑
         verify(grantPaymentTaskRepository, never()).markGrantTaskRetryScheduled(anyLong(), anyInt(), any(), anyString());
         verify(grantPaymentTaskRepository, never()).markGrantTaskManualIntervention(anyLong(), anyString());
         verify(grantPaymentTaskRepository, never()).markGrantTaskMaxRetryReached(anyLong(), anyInt(), anyString());
@@ -210,8 +191,6 @@ class GrantPaymentWorkerPayoutHoldTest {
         }
     }
 
-    // ==================== Case E：窗關了就撥 ====================
-
     @Test
     @DisplayName("Case E：hold 解除 ⇒ 正常撥款（Hotfix 不得讓賣家款項永久卡住）")
     void released_grantsNormally() {
@@ -228,8 +207,6 @@ class GrantPaymentWorkerPayoutHoldTest {
         verify(grantPaymentTaskRepository).markGrantTaskDone(TASK_ID);
         verify(grantPaymentTaskRepository, never()).deferForPayoutHold(anyLong(), any(), anyString());
     }
-
-    // ==================== Case F：重複取得 / 推遲競態 ====================
 
     @Test
     @DisplayName("Case F：租約沒搶到（claim=0）⇒ 連反查都不做，一個副作用都沒有")
@@ -258,8 +235,6 @@ class GrantPaymentWorkerPayoutHoldTest {
         assertEquals(0d, heldCount("APPEAL_WINDOW_OPEN"), "CAS 沒生效就不該記一次 hold");
     }
 
-    // ==================== Case G：重跑必須重新過閘 ====================
-
     @Test
     @DisplayName("Case G：同一筆任務被重複處理（crash 後重跑 / 租約到期）⇒ 每一次都重新反查資格")
     void everyRunReChecksEligibility() {
@@ -272,7 +247,6 @@ class GrantPaymentWorkerPayoutHoldTest {
         worker.execute();
         worker.execute();
 
-        // 閘門在執行點：資格不是建立時算一次就算數的，每次要撥款前都得重問
         verify(afterSalesGrpcClient, org.mockito.Mockito.times(3)).getPayoutHold(ORDER_NO);
         verifyNoInteractions(paymentGrpcClient);
     }

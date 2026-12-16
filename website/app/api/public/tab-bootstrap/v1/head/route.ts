@@ -1,29 +1,18 @@
 import { connection } from "next/server";
-import { getCachedStrictProductsPage } from "@/lib/api/cached";
-import { fetchPublicPostsTyped } from "@/lib/api/posts";
 import { getVisitorIp } from "@/lib/http/visitor-ip";
+import { defaultLocale } from "@/lib/intl/locales";
+import { fetchPostsPage } from "@/lib/posts/repo";
 
-type HeadTab = "feed" | "market";
 const FEED_REFRESH_DEADLINE_MS = 3_000;
 
-function readRequest(url: string): { tab: HeadTab; page: number } | null {
+function readRequest(url: string): { pageToken: string } | null {
 	const params = new URL(url).searchParams;
-	const tab = params.get("tab");
-	if (tab !== "feed" && tab !== "market") return null;
-	const page = Number(params.get("page") ?? "1");
-	if (!Number.isInteger(page) || page < 1 || page > 100) return null;
-	return { tab, page };
+	if (params.get("tab") !== "feed") return null;
+	const pageToken = params.get("pageToken") ?? "";
+	if (pageToken.length > 2048) return null;
+	return { pageToken };
 }
 
-/**
- * Same-origin freshness transport for canonical public list pages.
- *
- * The browser response is never shared or persisted. Market retains its strict
- * Cache-Components page. Feed intentionally uses a bounded direct gateway read:
- * an intermittent gateway read stall must never hold a tab-refresh response
- * (or its parent Flight) open. Each browser query keeps its visible snapshot
- * when this endpoint returns 503 and applies a retry cooldown.
- */
 export async function GET(request: Request) {
 	await connection();
 	const input = readRequest(request.url);
@@ -38,24 +27,18 @@ export async function GET(request: Request) {
 	}
 
 	try {
-		const data =
-			input.tab === "feed"
-				? await fetchPublicPostsTyped({
-						page: input.page,
-						pageSize: 12,
-						signal: AbortSignal.timeout(FEED_REFRESH_DEADLINE_MS),
-						strict: true,
-						// The feed branch reads the gateway directly for this one
-						// visitor, so it is charged to them (backend#2264). The market
-						// branch below is a shared cache entry and stays on the SSR
-						// subject — a per-visitor value must never reach a cache key.
-						visitorIp: getVisitorIp(request),
-					})
-				: await getCachedStrictProductsPage(input.page, 24);
+		const data = await fetchPostsPage({
+			pageToken: input.pageToken,
+			pageSize: 12,
+			signal: AbortSignal.timeout(FEED_REFRESH_DEADLINE_MS),
+			strict: true,
+			locale: defaultLocale,
+			visitorIp: getVisitorIp(request) ?? undefined,
+		});
 		return Response.json(
 			{
 				schemaVersion: "tab-page.v1",
-				tab: input.tab,
+				tab: "feed",
 				data,
 			},
 			{

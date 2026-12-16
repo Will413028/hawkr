@@ -1,30 +1,3 @@
--- buyer_id 8-service rekey, Phase 7 (aftersales-service): rename the buyer identity
--- columns from buyer_account_id to buyer_id — name now matches what the value has
--- always actually been (a stint-scoped buyer_id resolved by the gateway resolver /
--- inherited from order-service's already-renamed buyer_id), not a raw login
--- account_id. Pure rename, no backfill (RENAME COLUMN is metadata-only in Postgres;
--- no FK/PK dependency on either column).
---
--- Deliberately NOT touched (see ADR 2026-07-17-buyer-id-8-services-rename-design.md,
--- Phase 7 section, and Global Constraints "audit-trail carve-outs"):
---   - aftersale_evidence.uploaded_by            (PHOTO=buyer_id, INSPECTION_PHOTO=
---     unresolved seller/admin account_id; classification pending Will's sign-off)
---   - aftersale_appeal_events.actor_id           (BUYER/ADMIN/SYSTEM identity space;
---     classification pending Will's sign-off)
---   - aftersale_audit_logs.actor_account_id      (audit-trail carve-out; known gap —
---     for BUYER-type rows this already silently holds gateway-resolved buyer_id, not
---     raw account_id, because ownership and audit-actor share one caller-supplied
---     accountId parameter; fix timing deferred to Will pending Phase 0 divergence
---     baseline query)
---   - aftersale_platform_decisions.decided_by_admin_id (always ADMIN, unambiguous)
---
--- Index idx_aftersale_cases_buyer keeps its name unchanged — it already reads
--- "buyer", not "buyer_account_id"; only the column it indexes is renamed
--- (Postgres updates the index definition automatically, no ALTER INDEX needed).
--- seller_cancel_requests.buyer_account_id has no index dependency
--- (uk_seller_cancel_order_no / idx_seller_cancel_store don't reference it —
--- the latter was idx_seller_cancel_seller before V6's store_id rename).
-
 ALTER TABLE aftersale_cases RENAME COLUMN buyer_account_id TO buyer_id;
 
 COMMENT ON COLUMN aftersale_cases.buyer_id IS

@@ -2,22 +2,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-/**
- * 代行建立貼文的兩條路徑必須都是**畫面上看得見的按鈕**。
- *
- * 「一律建為未發布」這件事本身沒變（`POST .../posts` 不收 `publishMode`），變的是
- * 它不能是隱藏預設：操作者按下去之前就要知道自己選的是哪一種，事後也要能從按鈕上
- * 的字回想起來。
- *
- * ⚠️ 這一支掃的是**原始碼**而不是渲染結果：這支元件綁 `useSellerDataScope`、
- * `useQuery` 與代行工作階段 context，掛起來需要一整組 provider；而本檔要守的三件事
- * （按鈕在不在、誰是 primary、缺 capability 時有沒有說明）都是原始碼層面的形狀。
- */
-
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const COMPOSE = "features/seller-center/posts/PostComposeClient.tsx";
 
-/** 逐行剝掉自成一行的註解（理由同 `create-copy.unit.test.ts` 的同名函式）。 */
 function stripComments(source: string): string {
 	const kept: string[] = [];
 	let inBlock = false;
@@ -51,7 +38,7 @@ function buttonBefore(label: string): string {
 describe("代行建立貼文：兩條路徑都要顯性", () => {
 	it("剝註解後仍留著 JSX 文字（否則底下每一條都會空過）", () => {
 		expect(rendered).toContain("adm-post-compose__bar-actions");
-		expect(rendered).toContain("代行原因");
+		expect(rendered).not.toContain("代行原因");
 	});
 
 	it("兩顆按鈕的文字都在 JSX 裡", () => {
@@ -66,13 +53,10 @@ describe("代行建立貼文：兩條路徑都要顯性", () => {
 			rendered.lastIndexOf("<Button", publish),
 			publish,
 		);
-		// 主要按鈕不帶 variant（預設 solid）。
 		expect(button).not.toContain("variant=");
 	});
 
 	it("缺 posts.publish 時「暫不發布」升為主要，不留一顆孤零零的次要按鈕", () => {
-		// 發布鍵在缺 capability 時不渲染 ⇒ 若草稿鍵恆為 bordered，畫面上只剩一顆
-		// 次要樣式的按鈕，看起來像被停用的殘骸。條件式 variant 就是這條退化的實作。
 		expect(rendered).toMatch(
 			/variant=\{canPublishPosts && !isEdit \? "bordered" : "solid"\}/,
 		);
@@ -89,14 +73,11 @@ describe("代行建立貼文：兩條路徑都要顯性", () => {
 	});
 
 	it("兩顆按鈕各自帶 loading，不共用一個布林", () => {
-		// 共用布林時，「儲存並發布」的等待轉圈會畫在「暫不發布」那顆上。
 		expect(rendered).toContain('isLoading={submittingIntent === "draft"}');
 		expect(rendered).toContain('isLoading={submittingIntent === "publish"}');
 	});
 
 	it("只有已確認的 imagePreview 能解除發布照片閘門", () => {
-		// pendingImage 只是尚未確認裁切的來源檔；把它算成有圖會讓使用者取消裁切後
-		// 仍能發布。create/edit 共用的權威狀態是畫面真正正在預覽的 imagePreview。
 		expect(rendered).toMatch(
 			/const\s+\w*[Hh]as(?:Publish)?Image\w*\s*=\s*Boolean\(imagePreview\)/,
 		);
@@ -110,7 +91,7 @@ describe("代行建立貼文：兩條路徑都要顯性", () => {
 			'const submitPost = async (intent: "draft" | "publish") =>',
 		);
 		const firstMutation = rendered.indexOf(
-			"scope.confirmMutation",
+			"setSubmittingIntent(intent)",
 			submitStart,
 		);
 		expect(submitStart).toBeGreaterThan(-1);

@@ -4,7 +4,7 @@ import "@/styles/features/cart-typography.css";
 
 import * as React from "react";
 import { Button, Dialog } from "@/components/ui";
-import { getCartCouponAvailability } from "@/features/cart/couponAvailability";
+import { getCartCouponAvailability } from "@/lib/coupons/availability";
 import type { CartAvailableCoupon } from "@/lib/coupons/repo";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { CouponSelectionSkeleton } from "./CouponSelectionSkeleton";
@@ -13,8 +13,7 @@ interface Props {
 	open: boolean;
 	coupons: CartAvailableCoupon[];
 	selectedTemplateId: string | null;
-	orderAmount: number;
-	shippingFee: number;
+	orderAmount: bigint;
 	loading: boolean;
 	error?: string | null;
 	onSelect: (coupon: CartAvailableCoupon) => void;
@@ -23,8 +22,9 @@ interface Props {
 	onClose: () => void;
 }
 
-function ntFormat(n: number) {
-	return `NT$ ${Math.max(0, Math.round(n)).toLocaleString()}`;
+function ntFormat(n: bigint | number) {
+	const amount = typeof n === "bigint" ? n : BigInt(Math.max(0, Math.round(n)));
+	return `NT$ ${amount.toLocaleString("zh-TW")}`;
 }
 
 function couponBadge(c: CartAvailableCoupon): string {
@@ -44,13 +44,11 @@ interface CouponRowModel {
 	reason: string | null;
 }
 
-/** Cart coupon dialog using backend `estimatedDiscount` as its source of truth. */
 export function CouponSelectionSheet({
 	open,
 	coupons,
 	selectedTemplateId,
 	orderAmount,
-	shippingFee,
 	loading,
 	error,
 	onSelect,
@@ -63,7 +61,6 @@ export function CouponSelectionSheet({
 			coupons.map((coupon) => {
 				const availability = getCartCouponAvailability(coupon, {
 					orderAmount,
-					shippingFee,
 				});
 				return {
 					coupon,
@@ -71,7 +68,7 @@ export function CouponSelectionSheet({
 					...availability,
 				};
 			}),
-		[coupons, orderAmount, shippingFee],
+		[coupons, orderAmount],
 	);
 	const availableRows = rows.filter((row) => row.usable);
 	const unavailableRows = rows.filter((row) => !row.usable);
@@ -192,22 +189,24 @@ function CouponSection({
 										{couponBadge(coupon)}
 									</span>
 									<strong className="coupon-sheet__discount">
-										{coupon.estimatedDiscount > 0
+										{coupon.estimatedDiscount > BigInt(0)
 											? `省 ${ntFormat(coupon.estimatedDiscount)}`
 											: coupon.kind === "percent"
 												? `${coupon.discountPercent ?? coupon.value ?? 0}%`
-												: ntFormat(coupon.discountAmount ?? coupon.value ?? 0)}
+												: ntFormat(
+														coupon.discountAmountExact ??
+															coupon.discountAmount ??
+															coupon.value ??
+															0,
+													)}
 									</strong>
 								</div>
 								<div className="coupon-sheet__body">
 									<strong>{coupon.title ?? coupon.name}</strong>
 									<small>{coupon.sellerName || "全平台券"}</small>
-									{coupon.thresholdAmount || coupon.min_spend ? (
+									{coupon.thresholdAmountExact > BigInt(0) ? (
 										<small>
-											訂單滿{" "}
-											{ntFormat(
-												Number(coupon.thresholdAmount ?? coupon.min_spend),
-											)}
+											訂單滿 {ntFormat(coupon.thresholdAmountExact)}
 										</small>
 									) : (
 										<small>不限最低消費</small>

@@ -5,16 +5,6 @@ import * as React from "react";
 const REVEAL_SELECTOR = "[data-sp-reveal]";
 const SPOTLIGHT_SELECTOR = "[data-sp-spotlight]";
 
-/**
- * Page-scoped progressive enhancement for the seller pricing surface.
- *
- * The reveal and spotlight patterns are adapted from React Bits. The page
- * keeps content visible during SSR and without JavaScript, then enhances
- * only after the first client layout is ready.
- *
- * Sources: https://github.com/DavidHDev/react-bits
- * License: MIT + Commons Clause
- */
 export function useSellerPricingEffects(
 	rootRef: React.RefObject<HTMLDivElement | null>,
 ) {

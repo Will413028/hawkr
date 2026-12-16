@@ -10,9 +10,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// guard rejections must emit the canonical Envelope shape ("message", never the
-// legacy "msg") AND preserve gin's abort semantics (the downstream handler must
-// not run). JWTAuth's missing-identity 401 is the representative guard.
 func TestJWTAuth_MissingCredential_Reject_ShapeAndAbort(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -24,7 +21,7 @@ func TestJWTAuth_MissingCredential_Reject_ShapeAndAbort(t *testing.T) {
 	})
 
 	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/x", nil) // 沒有身分 header -> 401
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
 	r.ServeHTTP(w, req)
 
 	if w.Code != http.StatusUnauthorized {

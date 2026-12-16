@@ -51,7 +51,6 @@ linters:
         linters:
           - gosec
         text: '^G(109|115|122|124|204|301|304|306|703|705):'
-      # go-jet 的 DSL（SELECT、FROM、EXISTS…）設計成 dot import；用 jet 建 query 的套件照它的慣用寫法。
       - path: '^internal/modules/social/internal/(reads|visibility|counted)/'
         linters:
           - staticcheck

@@ -15,10 +15,12 @@ type Deps struct {
 	DB       *db.DB
 	Identity *identity.Module
 	Session  Sessions
-	// StoreState 讀店家此刻的狀態；讀取失敗回 seller 的錯誤，不是拒絕。
+
 	StoreState func(ctx context.Context, storeID int64) (model.StoreState, error)
-	NewID      func() uuid.UUID
-	Now        func() time.Time
+
+	CancelSchedulesOfStore func(ctx context.Context, storeID int64) error
+	NewID                  func() uuid.UUID
+	Now                    func() time.Time
 }
 
 type Sessions interface {

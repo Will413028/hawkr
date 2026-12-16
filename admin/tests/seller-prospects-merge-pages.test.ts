@@ -42,10 +42,6 @@ import {
 } from "./fixtures/dom-harness";
 import { versionConflict } from "./fixtures/report-fixtures";
 
-/**
- * 站外業者的疑似重複、合併、統編對帳，與修改時的合併出口實際掛進 DOM 後的行為（router transport 回真的 protobuf 訊息）。
- */
-
 const h = React.createElement;
 const doc = () => dom.window.document;
 
@@ -105,7 +101,7 @@ const matchFound = (ids: string) =>
 const taxIdHeld = (id: string) =>
 	failure(
 		Code.FailedPrecondition,
-		`統一編號已由業者 ${id} 使用，該做的是合併`,
+		"這個統一編號已被另一個業者使用。",
 		"PROSPECT_TAX_ID_HELD",
 		{ prospectIds: id },
 	);
@@ -121,7 +117,7 @@ function transportWith(handlers: Handlers): Transport {
 		service(SellerProspectAdminService, handlers as never);
 	});
 }
-/** 指定的方法以網路層失敗回應（像 fetch 斷線：connect-es 把 TypeError 包成 ConnectError），其他交給原本的 transport。 */
+
 function noResponseOn(inner: Transport, methodName: string): Transport {
 	return {
 		...inner,
@@ -142,7 +138,6 @@ async function type(el: Element, value: string) {
 	});
 }
 
-/** 兩邊各自的版本：重讀會拿到新的 etag。 */
 function versionedProspects(
 	byId_: Record<string, Init>,
 	versions: Record<string, number>,
@@ -638,7 +633,7 @@ test("修改撞到統編：持有者進行中 → 提示有合併按鈕，開出
 	await type(byId("prospect-edit-tax-id"), "12345678");
 	await click("儲存變更");
 	await until(
-		() => bodyText().includes("統一編號已由業者 11 使用，該做的是合併"),
+		() => bodyText().includes("這個統一編號已被另一個業者使用。"),
 		"伺服器句子",
 	);
 	await until(
@@ -670,7 +665,7 @@ test("修改撞到統編：持有者已入駐、沒有 reason 的 failed_precond
 		}),
 	];
 	const texts = [
-		"統一編號已由業者 11 使用",
+		"這個統一編號已被另一個業者使用。",
 		"只有進行中的業者可以修改",
 		"賣家已停權",
 	];
@@ -712,7 +707,6 @@ test("修改撞到統編：持有者已入駐、沒有 reason 的 failed_precond
 		await click("儲存變更");
 		await until(() => bodyText().includes(texts[index]), `句子 ${index}`);
 		if (index === 0) {
-			// 只有第一個情境會去讀持有者；等到讀取發生，再讓畫面吃下結果（以輪詢的次數，不以時間）
 			await until(() => holderReads.n > 0, "持有者的 GetProspect 被呼叫");
 			let ticks = 0;
 			await until(() => ++ticks > 5, "持有者的結果渲染");
@@ -756,7 +750,7 @@ test("相符對話框的重送撞到 PROSPECT_TAX_ID_HELD：對話框關閉，�
 		"統編出口",
 	);
 	assert.doesNotMatch(bodyText(), /可能是同一家業者/u);
-	assert.match(bodyText(), /統一編號已由業者 12 使用/u);
+	assert.match(bodyText(), /這個統一編號已被另一個業者使用。/u);
 });
 
 test("從編輯頁合併成功：目前這筆是敗方 → 導到勝方詳情；是勝方 → 表單以新版本重設，不出現衝突提示", async () => {
@@ -793,7 +787,6 @@ test("從編輯頁合併成功：目前這筆是敗方 → 導到勝方詳情；
 		{ "11": { displayName: "甲農場", contacts: [], region: "" } },
 	);
 
-	// 目前這筆（7）是敗方
 	let m = await openDetail(transport);
 	await type(byId("prospect-edit-display-name"), "新名稱");
 	await click("儲存變更");
@@ -811,7 +804,6 @@ test("從編輯頁合併成功：目前這筆是敗方 → 導到勝方詳情；
 	await m.unmount();
 	navigation.pushed = [];
 
-	// 目前這筆（7）是勝方
 	m = await openDetail(transport);
 	await type(byId("prospect-edit-display-name"), "新名稱");
 	await click("儲存變更");

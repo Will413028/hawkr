@@ -8,11 +8,6 @@ import {
 	postPublishToggleTarget,
 } from "../postPublishActions";
 
-/**
- * 貼文發布狀態機的方向表。與商品那側的 `shelfToggleTarget` 同構，但值域不對稱這件事
- * 只有在這裡被機械守住：`publish`／`unpublish` 是兩支各自寫死目標的命令端點，
- * **沒有任何一支能把貼文送回 4401**。
- */
 describe("postPublishToggleTarget", () => {
 	it("未發布 → 發布", () => {
 		expect(postPublishToggleTarget(PostPublishStatus.DRAFT)).toBe(
@@ -53,11 +48,6 @@ describe("postPublishToggleTarget", () => {
 	});
 });
 
-/**
- * 擴張／收縮的分類是 capability 掛法的依據（46 §3.3）：發布掛 CAP_MARKETING、
- * 下架掛 CAP_CONTENT_CONTRACT。分錯邊就會讓停權賣家失去自清的手，或反過來讓
- * 停權賣家把內容推回買家面前。
- */
 describe("isExpandingPublishTarget", () => {
 	it("發布是擴張型", () => {
 		expect(isExpandingPublishTarget(PostPublishStatus.PUBLISHED)).toBe(true);
@@ -67,10 +57,6 @@ describe("isExpandingPublishTarget", () => {
 	});
 });
 
-/**
- * 發布一則有排程的貼文會取消排程（`SetPublishStatus` 把 pending 的排程一併結束），
- * 確認文字要讓店主知道；下架與沒有排程的發布不加這句。
- */
 describe("postPublishConfirmText", () => {
 	it("發布且有排程：確認文案後多一句取消排程", () => {
 		expect(postPublishConfirmText(PostPublishStatus.PUBLISHED, true)).toBe(

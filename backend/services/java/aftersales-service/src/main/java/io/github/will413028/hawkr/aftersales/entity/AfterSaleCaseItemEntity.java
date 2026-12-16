@@ -1,6 +1,7 @@
 package io.github.will413028.hawkr.aftersales.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import java.util.UUID;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -8,7 +9,6 @@ import java.time.LocalDateTime;
 @Data
 @TableName("aftersale_case_items")
 public class AfterSaleCaseItemEntity {
-
     @TableId(type = IdType.INPUT)
     private Long id;
 
@@ -16,7 +16,7 @@ public class AfterSaleCaseItemEntity {
 
     private Long orderItemId;
 
-    private Long skuId;
+    private UUID skuId;
 
     private String skuName;
 

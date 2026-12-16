@@ -1,10 +1,6 @@
 import AppIcon from "@/components/shared/AppIcon";
 import AppImage from "@/components/shared/AppImage";
 
-/**
- * 3-step phone-mockup demo — copied from HomePage's `.demo` section.
- * Same PR3 thinning story as BrandStoryTrailSection.
- */
 export default function HowItWorksDemoSection() {
 	return (
 		<section className="demo" id="how-it-works-demo">

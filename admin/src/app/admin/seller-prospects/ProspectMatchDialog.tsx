@@ -30,7 +30,6 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
 export type MatchDialogMode = "create" | "update" | "restore";
 
-/** 送出被 `PROSPECT_MATCH_FOUND` 擋下時，相符業者的 ID（metadata 的 `prospectIds`）；不是這個原因或沒有 ID 回 null。 */
 export function matchFoundIds(result: ActionResult): string[] | null {
 	if (result.ok || result.kind !== "message") return null;
 	if (result.reason !== ErrorReason.PROSPECT_MATCH_FOUND) return null;
@@ -38,14 +37,12 @@ export function matchFoundIds(result: ActionResult): string[] | null {
 	return ids.length > 0 ? ids : null;
 }
 
-/** 送出被 `PROSPECT_TAX_ID_HELD` 擋下時，統編持有者的 ID（metadata 的 `prospectIds`，只有一筆）；不是這個原因或沒有 ID 回 null。 */
 export function taxIdHolderId(result: ActionResult): string | null {
 	if (result.ok || result.kind !== "message") return null;
 	if (result.reason !== ErrorReason.PROSPECT_TAX_ID_HELD) return null;
 	return metadataList(result.metadata?.prospectIds)[0] ?? null;
 }
 
-/** 重送又撞到時以新的 ID 集合重開：已勾過而且仍在新集合裡的保留勾選。 */
 export function keepConfirmed(
 	confirmed: readonly string[],
 	nextIds: readonly string[],
@@ -76,18 +73,10 @@ const TEXT = {
 interface MatchRow {
 	id: string;
 	prospect?: Prospect;
-	/** Preview 沒回的（並行寫入才出現的）業者沒有命中原因。 */
+
 	reasons?: readonly ProspectMatchReason[];
 }
 
-/**
- * 建立、修改、還原撞到相符的業者（`PROSPECT_MATCH_FOUND`）時，請管理員逐一確認「不是同一家」。
- * `prospectIds`（錯誤帶回的）每一筆都 `GetProspect` 取得名稱、型態、狀態與聯絡方式（Preview 的 matches 不帶聯絡方式）；
- * 以送出的內容呼叫一次 `PreviewProspect` 只取命中原因，與 `prospectIds` 取交集，沒回的列不顯示原因。全部勾選才能送出，送出時帶全部 ID（契約：涵蓋全部相符的業者才寫入）。
- *
- * 不用 `Dialog` 的 `form`：React 的 submit 事件會穿過 portal 冒泡到外層建立對話框的 `<form>`，所以按鈕都是
- * `type="button"`。
- */
 export default function ProspectMatchDialog({
 	mode,
 	prospectIds,
@@ -99,12 +88,12 @@ export default function ProspectMatchDialog({
 }: {
 	mode: MatchDialogMode;
 	prospectIds: readonly string[];
-	/** 送出的名稱、統編與聯絡方式（給 Preview）。 */
+
 	candidate: MessageInitShape<typeof PreviewProspectRequestSchema>;
 	initiallyConfirmed: readonly string[];
-	/** 以全部相符業者的 ID 重送；reject 時對話框留在原地並就地顯示原因。 */
+
 	onConfirm: (ids: string[]) => Promise<void>;
-	/** 有傳才在進行中的列顯示「與這家合併」，已入駐的列顯示不能合併；由呼叫端決定這次的重送要不要取消並開合併框。 */
+
 	onMerge?: (other: Prospect) => void;
 	onCancel: () => void;
 }) {

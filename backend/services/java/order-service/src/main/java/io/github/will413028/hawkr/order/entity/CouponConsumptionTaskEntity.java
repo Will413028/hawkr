@@ -5,19 +5,15 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 優惠券核銷任務表 Entity
- *
- * 用途：付款成功後非同步核銷優惠券，失敗時自動重試
- */
 @Data
 @TableName("coupon_consumption_tasks")
 public class CouponConsumptionTaskEntity {
-
     @TableId(type = IdType.INPUT, value = "task_id")
     private Long taskId;
 
     private String orderNo;
+
+    private String taskType;
 
     private String couponInstanceId;
 

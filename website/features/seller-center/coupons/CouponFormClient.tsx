@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import { BackLink } from "@/components/shared/BackLink";
@@ -8,14 +9,15 @@ import Button from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useHydrationSafeClientRender } from "@/lib/hooks/useHydrationSafeClientRender";
 import { useResettableError } from "@/lib/hooks/useResettableError";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
+import type { SellerCustomer } from "@/lib/seller/crm";
 import {
 	createSellerCoupon,
 	fetchSellerCoupon,
 	type SellerCoupon,
 	type SellerCouponKind,
 	type SellerCouponTarget,
-	type SellerCustomer,
 } from "@/lib/seller/repo";
 import CouponBuyerPicker from "./CouponBuyerPicker";
 import CouponRulesButton from "./CouponRulesButton";
@@ -23,17 +25,10 @@ import CouponRulesButton from "./CouponRulesButton";
 interface Props {
 	mode: "create" | "edit";
 	couponId?: string;
-	/** When set (create mode), the form opens pre-targeted at this one buyer —
-	 * used by the customer-detail「發優惠券」CTA so a seller can issue a
-	 * compensation / VIP coupon to a specific customer in one tap. */
+
 	presetBuyer?: { id: string; name?: string };
 }
 
-// Coupon timestamps wire as Unix seconds; DatePicker speaks ISO YYYY-MM-DD.
-// Read the calendar date with UTC getters to mirror isoToUnix (which parses
-// date-only ISO as UTC midnight) and the toCouponDateTime sender (which anchors
-// to ...00:00:00Z / ...23:59:59Z). Local getters would shove a stored
-// 2026-05-31T23:59:59Z end date to 2026-06-01 in UTC+8.
 function unixToIso(ts?: number): string {
 	if (!ts) return "";
 	const d = new Date(ts * 1000);
@@ -64,8 +59,6 @@ const KIND_OPTIONS: KindOption[] = [
 	},
 ];
 
-/** Icon paired to each coupon `type`; sized 32px to slot into the 44×44 icon
- * box. */
 const KIND_ICON: Record<SellerCouponKind, AppIconName> = {
 	amount: "coin",
 	percent: "discount",
@@ -94,8 +87,6 @@ const TARGET_OPTIONS: TargetOption[] = [
 	},
 ];
 
-/** Icon paired to each `targetType`; sized 32px to slot into the existing
- * `.coupon-form__type-amount` 40×40 box. */
 const TARGET_ICON: Record<SellerCouponTarget, AppIconName> = {
 	all: "notification",
 	members: "people",
@@ -108,6 +99,7 @@ export default function CouponFormClient({
 	presetBuyer,
 }: Props) {
 	const router = useObservedRouter("seller_coupon_form");
+	const defaults = useDefaultErrorText();
 	const hydrationSafeClientRender = useHydrationSafeClientRender();
 	const [draft, setDraft] = React.useState<Partial<SellerCoupon>>(() => ({
 		name: "",
@@ -115,19 +107,12 @@ export default function CouponFormClient({
 		value: 50,
 		min_spend: 500,
 		usage_limit: 100,
-		// A preset buyer (from the CRM「發優惠券」CTA) lands the form on the
-		// 指定買家 path with that customer already selected.
 		targetType: presetBuyer ? "specific" : "all",
 		buyerAccountIds: presetBuyer ? [presetBuyer.id] : undefined,
 	}));
 	const [loading, setLoading] = React.useState(mode === "edit");
 	const [submitting, setSubmitting] = React.useState(false);
-	// mode + couponId 是優惠券表單的 session boundary:從新增切到編輯某張、
-	// 或從一張編輯切到另一張時,前次錯誤訊息不該殘留到新的表單 session。
 	const [error, setError] = useResettableError(`${mode}:${couponId ?? ""}`);
-	// Cache buyer id → display name so chips can render names without
-	// re-fetching the customer list every render. Populated by the picker
-	// on confirm; on edit mode it starts empty and falls back to "買家 #id".
 	const [buyerNames, setBuyerNames] = React.useState<Map<string, string>>(() =>
 		presetBuyer?.name
 			? new Map([[presetBuyer.id, presetBuyer.name]])
@@ -144,8 +129,6 @@ export default function CouponFormClient({
 					return;
 				}
 				setDraft(c);
-				// Seed the chip name cache from the targeted accounts so a
-				// 指定買家 coupon shows real nicknames instead of "買家 #id".
 				if (c.targetAccounts?.length) {
 					setBuyerNames((prev) => {
 						const next = new Map(prev);
@@ -158,14 +141,11 @@ export default function CouponFormClient({
 				}
 			})
 			.catch((e) => {
-				setError(e instanceof Error ? e.message : "優惠券載入失敗");
+				setError(errorText(e, defaults));
 			})
 			.finally(() => setLoading(false));
-	}, [mode, couponId]);
+	}, [mode, couponId, defaults]);
 
-	// Coupons are immutable once created — the backend exposes no seller-side
-	// update endpoint, only revoke + recreate. So "edit" mode is a read-only
-	// 檢視 view: every control is populated but locked, and there is no save.
 	const readOnly = mode === "edit";
 
 	const update = (patch: Partial<SellerCoupon>) =>
@@ -180,8 +160,6 @@ export default function CouponFormClient({
 		? "輸入 1–99 的整數，例如 9 代表 91% 折"
 		: "直接折抵的新台幣金額";
 
-	// 前端先擋：對齊 backend 優惠券微服務 §5.1 SellerCreateTemplate 參數驗證，
-	// 讓賣家在送出前就看到問題，而非等後端回 400。後端仍為最終把關（同一份規則）。
 	const validateDraft = (): string | null => {
 		if (!(draft.name ?? "").trim()) return "請輸入優惠券名稱。";
 
@@ -218,23 +196,25 @@ export default function CouponFormClient({
 			setError(validationError);
 			return;
 		}
+		const startsAt = draft.starts_at;
+		const expiresAt = draft.expires_at;
+		if (startsAt === undefined || expiresAt === undefined) {
+			setError(validateDraft());
+			return;
+		}
 		setSubmitting(true);
 		setError(null);
 		try {
-			// Only create reaches here — "edit" mode is a read-only 檢視 view
-			// (no backend update endpoint) and bails out above.
 			await createSellerCoupon({
 				name: draft.name || "未命名優惠券",
 				type: kind,
 				value: Number(draft.value) || 0,
 				maxDiscountAmount:
-					kind === "percent" && draft.maxDiscountAmount
-						? Number(draft.maxDiscountAmount)
-						: undefined,
+					kind === "percent" ? Number(draft.maxDiscountAmount) : undefined,
 				min_spend: draft.min_spend ? Number(draft.min_spend) : undefined,
 				usage_limit: draft.usage_limit ? Number(draft.usage_limit) : undefined,
-				starts_at: draft.starts_at,
-				expires_at: draft.expires_at,
+				starts_at: startsAt,
+				expires_at: expiresAt,
 				targetType: target,
 				buyerAccountIds:
 					target === "specific" ? draft.buyerAccountIds : undefined,
@@ -242,16 +222,12 @@ export default function CouponFormClient({
 			});
 			router.push("/seller-center/coupons");
 		} catch (e2) {
-			setError(e2 instanceof Error ? e2.message : "儲存失敗");
+			setError(errorText(e2, defaults));
 			setSubmitting(false);
 		}
 	};
 
 	if (!hydrationSafeClientRender || loading) {
-		// 4-section skeleton that mirrors the real form's silhouette
-		// (header + 基本資訊 / 折抵設定 / 發行對象 / 發行設定) so the
-		// loading state visually fills the whole content column instead
-		// of collapsing into a single small card at the top.
 		return (
 			<div className="flex flex-col gap-5 pb-12" aria-busy="true" role="status">
 				<header className="flex flex-col gap-[6px]">

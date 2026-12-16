@@ -1,37 +1,53 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
+import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
 import Link from "@/components/shared/Link";
+import Button from "@/components/ui/Button";
 import MarketProductCard from "@/features/market/components/MarketProductCard";
 import type { MarketProductItem } from "@/features/market/components/MarketProductsList";
+
+const SEE_ALL_LABEL = "查看全部";
 
 type HomeCompactNewArrivalsProps = {
 	products: MarketProductItem[];
 	title?: string;
+	intro?: string;
 	href?: string;
 	ariaLabel?: string;
+	hasMore?: boolean;
+	loadingMore?: boolean;
+	loadMoreError?: boolean;
+	onRetryLoadMore?: () => void;
+	onLoadMore?: () => void;
 };
 
 export default function HomeCompactNewArrivals({
 	products,
 	title = "新品上市",
+	intro,
 	href = "/market/products?sort=最新上架",
 	ariaLabel,
+	hasMore = false,
+	loadingMore = false,
+	loadMoreError = false,
+	onRetryLoadMore,
+	onLoadMore,
 }: HomeCompactNewArrivalsProps) {
+	const t = useTranslations("market.follow");
 	const railRef = React.useRef<HTMLDivElement | null>(null);
 	const listContext = React.useMemo(
 		() => ({ listId: "home_new_arrivals", listName: title }),
 		[title],
 	);
-	// Mouse drag-to-scroll. `moved` gates the post-drag click so a pull
-	// doesn't navigate into a product. Touch is left to native scrolling.
 	const drag = React.useRef({
 		active: false,
 		moved: false,
 		startX: 0,
 		startScroll: 0,
 	});
-	if (products.length === 0) return null;
+	if (products.length === 0 && !intro) return null;
 
 	const scroll = (dir: -1 | 1) => {
 		const rail = railRef.current;
@@ -75,9 +91,6 @@ export default function HomeCompactNewArrivals({
 		drag.current.active = false;
 	};
 
-	// Capture phase: if the pointer dragged, swallow the click before it
-	// reaches the <Link> (preventDefault kills native nav, stopPropagation
-	// kills Next.js' router push).
 	const onClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
 		if (drag.current.moved) {
 			e.preventDefault();
@@ -91,26 +104,34 @@ export default function HomeCompactNewArrivals({
 			className="home-fixed-section relative z-[2]"
 			aria-label={ariaLabel ?? title}
 		>
-			{/* The rail is a scroll container (`overflow-x: auto` forces
-			    `overflow-y: auto` too), so its padding box is a hard clip edge —
-			    the cards' 30px-blur drop shadow gets chopped mid-blur no matter
-			    how much padding sits on the OUTSIDE of the rail. Hence the
-			    breathing room lives on the rail itself: `pb-5` here (bottom
-			    padding moved off this container) and `-mx-4 px-4` sideways,
-			    where the negative margin keeps the cards and the arrows at
-			    exactly the same position while pushing the clip edge out. */}
 			<div className="home-section-surface rounded-[24px] border border-[rgba(58,42,26,0.07)] bg-hk-home-postcard px-[18px] pt-[18px] shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_12px_36px_-22px_rgba(76,50,20,0.18)] dark:border-[rgba(245,222,165,0.12)] dark:shadow-[0_12px_36px_-22px_rgba(0,0,0,0.55)]">
 				<header className="mb-4 flex items-center justify-between gap-3 px-1">
 					<h2 className="m-0 text-[1.625rem] font-black leading-tight text-hk-heading">
 						{title}
 					</h2>
-					<Link
-						href={href}
-						className="rounded-full border border-hk-border-soft bg-hk-surface-card px-4 py-2 text-sm font-black text-hk-heading no-underline transition-colors hover:bg-hk-primary hover:text-hk-inverse"
-					>
-						查看全部
-					</Link>
+					{onLoadMore ? (
+						hasMore ? (
+							<button
+								type="button"
+								disabled={loadingMore}
+								onClick={onLoadMore}
+								className="rounded-full border border-hk-border-soft bg-hk-surface-card px-4 py-2 text-sm font-black text-hk-heading transition-colors hover:bg-hk-primary hover:text-hk-inverse disabled:opacity-60"
+							>
+								{SEE_ALL_LABEL}
+							</button>
+						) : null
+					) : (
+						<Link
+							href={href}
+							className="rounded-full border border-hk-border-soft bg-hk-surface-card px-4 py-2 text-sm font-black text-hk-heading no-underline transition-colors hover:bg-hk-primary hover:text-hk-inverse"
+						>
+							{SEE_ALL_LABEL}
+						</Link>
+					)}
 				</header>
+				{intro ? (
+					<p className="mb-3 px-1 text-sm text-hk-muted">{intro}</p>
+				) : null}
 				<div className="relative">
 					<button
 						type="button"
@@ -150,6 +171,20 @@ export default function HomeCompactNewArrivals({
 						›
 					</button>
 				</div>
+				{loadMoreError ? (
+					<div className="mt-3 flex flex-col items-center gap-[var(--hkui-space-4)]">
+						<EmptyStatePanel
+							className="min-h-0 bg-transparent! border-transparent!"
+							icon="box"
+							title={t("errorTitle")}
+							description={t("errorDescription")}
+							iconSize={64}
+						/>
+						<Button variant="bordered" onClick={onRetryLoadMore}>
+							{t("retry")}
+						</Button>
+					</div>
+				) : null}
 			</div>
 		</section>
 	);

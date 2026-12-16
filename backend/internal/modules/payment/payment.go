@@ -1,0 +1,596 @@
+package payment
+
+import (
+	"context"
+	"embed"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/riverqueue/river"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/account"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/charge"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
+)
+
+//go:embed db/migrations/*.sql db/migrations/atlas.sum
+var migrationFiles embed.FS
+
+func Migrations() fs.FS {
+	sub, err := fs.Sub(migrationFiles, "db/migrations")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+type Owners = account.Owners
+
+type Deps struct {
+	DB     *db.DB
+	Events *events.Bus
+	Jobs   jobs.Enqueuer
+	Inbox  *inbox.Inbox
+
+	Audit    *adminaudit.Log
+	Provider Provider
+	Owners   Owners
+	Now      func() time.Time
+	Logger   *slog.Logger
+
+	Charge ChargeProvider
+
+	PaymentOrders PaymentOrders
+}
+
+type Module struct {
+	accounts *account.Service
+	charges  *charge.Service
+}
+
+func New(d Deps) *Module {
+	m := &Module{accounts: account.New(account.Deps{
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Audit: d.Audit, Provider: d.Provider, Owners: d.Owners, Now: d.Now, Logger: d.Logger,
+	})}
+	m.charges = charge.New(charge.Deps{
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Provider: d.Charge, Orders: d.PaymentOrders, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
+	})
+	return m
+}
+
+type Provider = account.Provider
+
+type Fake = account.Fake
+
+type Snapshot = account.Snapshot
+
+const ReasonClosed = account.ReasonClosed
+
+type CapabilityState = account.CapabilityState
+
+const (
+	CapabilityActive      = account.CapabilityActive
+	CapabilityPending     = account.CapabilityPending
+	CapabilityRestricted  = account.CapabilityRestricted
+	CapabilityRejected    = account.CapabilityRejected
+	CapabilityUnsupported = account.CapabilityUnsupported
+	CapabilityUnknown     = account.CapabilityUnknown
+)
+
+type Resolution = account.Resolution
+
+const (
+	ResolutionSellerAction   = account.ResolutionSellerAction
+	ResolutionPlatformAction = account.ResolutionPlatformAction
+	ResolutionNone           = account.ResolutionNone
+	ResolutionUnknown        = account.ResolutionUnknown
+)
+
+type StatusDetail = account.StatusDetail
+
+type Capabilities = account.Capabilities
+
+type Event = account.Event
+
+type AcquireInput = account.AcquireInput
+
+type ConfigureInput = account.ConfigureInput
+
+type SessionInput = account.SessionInput
+
+type AccountStatus = model.PaymentAccountStatus
+
+type RequirementCollection = model.RequirementCollection
+
+type EmbeddedRuntime = model.EmbeddedRuntime
+
+type Account = model.PaymentAccount
+
+type OnboardingSession = model.OnboardingSession
+
+type HostedSession = model.HostedSession
+
+type StripeEmbeddedSession = model.StripeEmbeddedSession
+
+const (
+	StatusNotCreated     = model.PaymentNotCreated
+	StatusUnderReview    = model.PaymentUnderReview
+	StatusActionRequired = model.PaymentActionRequired
+	StatusEnabled        = model.PaymentEnabled
+	StatusDisabled       = model.PaymentDisabled
+)
+
+const (
+	CollectionProvider     = model.CollectionProvider
+	CollectionPlatform     = model.CollectionPlatform
+	RuntimeStripeConnectJS = model.RuntimeStripeConnectJS
+)
+
+var ErrPermanent = account.ErrPermanent
+
+var ErrInvalidEvent = account.ErrInvalidEvent
+
+var ErrIgnoredEvent = account.ErrIgnoredEvent
+
+const FakeIgnoredEventHeader = account.FakeIgnoredEventHeader
+
+const FakeEventHeader = account.FakeEventHeader
+
+const FakeName = account.FakeName
+
+const EventRetention = account.EventRetention
+
+const IdempotencyRetention = account.IdempotencyRetention
+
+const UnresolvedDeadline = account.UnresolvedDeadline
+
+const PurgeDeadline = account.PurgeDeadline
+
+func NewStripe(client *stripe.Client, collection RequirementCollection, publishableKey string) (Provider, error) {
+	p, err := account.NewStripe(client, collection, publishableKey)
+	if err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func NewFake() *Fake { return account.NewFake() }
+
+func AccountStatusValues() []AccountStatus { return model.PaymentAccountStatusValues() }
+
+func EmbeddedRuntimeValues() []EmbeddedRuntime { return model.EmbeddedRuntimeValues() }
+
+func RequirementCollectionValues() []RequirementCollection {
+	return model.RequirementCollectionValues()
+}
+
+func (m *Module) Configured() bool { return m.accounts.Configured() }
+
+func (m *Module) RequestAccount(ctx context.Context, storeID int64, now time.Time) error {
+	return m.accounts.RequestAccount(ctx, storeID, now)
+}
+
+func (m *Module) Account(ctx context.Context, storeID int64) (Account, error) {
+	return m.accounts.Account(ctx, storeID)
+}
+
+func (m *Module) CreateOnboardingSession(ctx context.Context, storeID int64, returnURL, refreshURL string, runtimes []EmbeddedRuntime) (OnboardingSession, error) {
+	return m.accounts.CreateOnboardingSession(ctx, storeID, returnURL, refreshURL, runtimes)
+}
+
+func (m *Module) RefreshAccount(ctx context.Context, storeID int64) (Account, error) {
+	return m.accounts.Refresh(ctx, storeID)
+}
+
+type AdminActor = adminaudit.Actor
+
+func (m *Module) RetryAccountCreate(ctx context.Context, actor AdminActor, storeID int64, acknowledgeNoProviderAccount bool) (Account, error) {
+	return m.accounts.RetryCreate(ctx, actor, storeID, acknowledgeNoProviderAccount)
+}
+
+func (m *Module) RetryAccountPurge(ctx context.Context, actor AdminActor, storeID int64) (Account, error) {
+	return m.accounts.RetryPurge(ctx, actor, storeID)
+}
+
+func (m *Module) DeleteAccountMapping(ctx context.Context, actor AdminActor, storeID int64) error {
+	return m.accounts.DeleteMapping(ctx, actor, storeID)
+}
+
+func (m *Module) ReceiveEvent(ctx context.Context, header http.Header, body []byte) error {
+	return m.accounts.ReceiveEvent(ctx, header, body)
+}
+
+func (m *Module) ForgetOwners(ctx context.Context, storeIDs []int64) error {
+	return m.accounts.ForgetOwners(ctx, storeIDs)
+}
+
+func (m *Module) EnsureAccount(ctx context.Context, storeID int64, finalAttempt bool) error {
+	return m.accounts.Ensure(ctx, storeID, finalAttempt)
+}
+
+func (m *Module) SyncAccount(ctx context.Context, storeID int64) (again bool, err error) {
+	return m.accounts.Sync(ctx, storeID)
+}
+
+func (m *Module) SyncAccountUnlessFresh(ctx context.Context, storeID int64) error {
+	return m.accounts.SyncUnlessFresh(ctx, storeID)
+}
+
+func (m *Module) SweepAccounts(ctx context.Context) (synced, ensured int, err error) {
+	return m.accounts.Sweep(ctx)
+}
+
+func (m *Module) ResolveUnresolvedAccount(ctx context.Context, storeID int64, finalAttempt bool) error {
+	return m.accounts.Resolve(ctx, storeID, finalAttempt)
+}
+
+func (m *Module) ReplayUnresolvedAccount(ctx context.Context, storeID int64, finalAttempt bool) error {
+	return m.accounts.Replay(ctx, storeID, finalAttempt)
+}
+
+func (m *Module) PurgeAccount(ctx context.Context, storeID int64, finalAttempt bool) error {
+	return m.accounts.Purge(ctx, storeID, finalAttempt)
+}
+
+func (m *Module) ScanPayoutDeadlines(ctx context.Context) (published int, err error) {
+	return m.accounts.ScanDeadlines(ctx)
+}
+
+func (m *Module) AddWorkers(workers *river.Workers) {
+	m.accounts.AddWorkers(workers)
+	m.charges.AddWorkers(workers)
+}
+
+func (m *Module) PeriodicJobs() []*river.PeriodicJob {
+	return append(m.accounts.PeriodicJobs(), m.charges.PeriodicJobs()...)
+}
+
+type ChargeProvider = charge.Provider
+
+type ChargeFake = charge.Fake
+
+func NewChargeFake() *ChargeFake { return charge.NewFake() }
+
+func NewChargeStripe(client *stripe.Client) (ChargeProvider, error) {
+	p, err := charge.NewStripe(client)
+	if err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+const ChargeStripeName = charge.StripeName
+
+const ChargeFakeName = charge.FakeName
+
+const ChargeFakeEventHeader = charge.FakeEventHeader
+
+const ChargeFakeIgnoredEventHeader = charge.FakeIgnoredEventHeader
+
+type PaymentOrders = charge.Orders
+
+type PaymentOrder = charge.Order
+
+type PaymentSnapshot = charge.Snapshot
+
+type PaymentState = charge.State
+
+const (
+	PaymentStateAwaitingPayment = charge.StateAwaitingPayment
+	PaymentStateProcessing      = charge.StateProcessing
+	PaymentStateSucceeded       = charge.StateSucceeded
+	PaymentStateCanceled        = charge.StateCanceled
+	PaymentStateUnknown         = charge.StateUnknown
+)
+
+type Payment = model.Payment
+
+type PaymentOrderReceivable = model.PaymentOrder
+
+type OrderPayment = model.OrderPayment
+
+type PaymentStatus = model.PaymentStatus
+
+const (
+	PaymentCreating        = model.PaymentCreating
+	PaymentAwaitingPayment = model.PaymentAwaitingPayment
+	PaymentProcessing      = model.PaymentProcessing
+	PaymentSucceeded       = model.PaymentSucceeded
+	PaymentCanceled        = model.PaymentCanceled
+	PaymentCreateFailed    = model.PaymentCreateFailed
+	PaymentAnomaly         = model.PaymentAnomaly
+)
+
+type (
+	ChargeTransferInput    = charge.TransferInput
+	ChargeTransferSnapshot = charge.TransferSnapshot
+)
+
+type (
+	ChargeReversalInput    = charge.ReversalInput
+	ChargeReversalSnapshot = charge.ReversalSnapshot
+)
+
+type PaymentTransfer = model.Transfer
+
+type PaymentTransferStatus = model.TransferStatus
+
+const (
+	TransferPending   = model.TransferPending
+	TransferSucceeded = model.TransferSucceeded
+	TransferFailed    = model.TransferFailed
+	TransferAnomaly   = model.TransferAnomaly
+)
+
+var ErrChargeRetryableRefusal = charge.ErrRetryableRefusal
+
+type (
+	AnomalyKind    = model.AnomalyKind
+	AnomalyOutcome = model.AnomalyOutcome
+
+	AnomalyResolutionReason = model.AnomalyResolutionReason
+)
+
+const (
+	AnomalyPayment   = model.AnomalyPayment
+	AnomalyTransfer  = model.AnomalyTransfer
+	AnomalyRefund    = model.AnomalyRefund
+	AnomalyReversal  = model.AnomalyReversal
+	AnomalyTopup     = model.AnomalyTopup
+	AnomalySucceeded = model.AnomalySucceeded
+	AnomalyFailed    = model.AnomalyFailed
+
+	ResolutionProviderExecutedNotRecorded = model.ResolutionProviderExecutedNotRecorded
+	ResolutionProviderNotExecuted         = model.ResolutionProviderNotExecuted
+	ResolutionDuplicate                   = model.ResolutionDuplicate
+	ResolutionOther                       = model.ResolutionOther
+)
+
+const AnomalyResolutionNoteMaxRunes = model.ResolutionNoteMaxRunes
+
+func AnomalyResolutionReasonValues() []AnomalyResolutionReason {
+	return model.AnomalyResolutionReasonValues()
+}
+
+func (m *Module) ResolveAnomaly(ctx context.Context, actor AdminActor, kind AnomalyKind, id uuid.UUID, outcome AnomalyOutcome, reason AnomalyResolutionReason, note, evidence string) error {
+	return m.charges.ResolveAnomaly(ctx, actor, kind, id, outcome, reason, note, evidence)
+}
+
+var ErrChargePermanent = charge.ErrPermanent
+
+var ErrChargeInvalidEvent = charge.ErrInvalidEvent
+
+var ErrChargeIgnoredEvent = charge.ErrIgnoredEvent
+
+const PaymentResendWindow = charge.ResendWindow
+
+const PaymentNotFoundAfter = charge.NotFoundAfter
+
+const PaymentListClockSkew = charge.ListClockSkew
+
+func TransferGroupOf(paymentID uuid.UUID) string { return charge.TransferGroupOf(paymentID) }
+
+const PaymentLookupFailureLimit = charge.LookupFailureLimit
+
+const PaymentIdempotencyRetention = charge.IdempotencyRetention
+
+func (m *Module) ChargeConfigured() bool { return m.charges.Configured() }
+
+func (m *Module) CreatePayment(ctx context.Context, buyerID int64, orderNos []string) (Payment, error) {
+	return m.charges.CreatePayment(ctx, buyerID, orderNos)
+}
+
+func (m *Module) GetPayment(ctx context.Context, buyerID int64, orderNo string) (Payment, error) {
+	return m.charges.GetPayment(ctx, buyerID, orderNo)
+}
+
+func (m *Module) ReceivePaymentEvent(ctx context.Context, header http.Header, body []byte) error {
+	return m.charges.ReceiveEvent(ctx, header, body)
+}
+
+func (m *Module) CreatePaymentIntent(ctx context.Context, paymentID uuid.UUID, finalAttempt bool) error {
+	return m.charges.Create(ctx, paymentID, finalAttempt)
+}
+
+func (m *Module) SyncPayment(ctx context.Context, paymentID uuid.UUID) (again bool, err error) {
+	return m.charges.Sync(ctx, paymentID)
+}
+
+func (m *Module) CancelPaymentAttempt(ctx context.Context, attemptID uuid.UUID) error {
+	return m.charges.CancelAttempt(ctx, attemptID)
+}
+
+type ExcessPaid = model.ExcessPaid
+
+func (m *Module) ExcessPaidPayments(ctx context.Context, afterID uuid.UUID, limit int32) ([]ExcessPaid, error) {
+	return m.charges.ExcessPaid(ctx, afterID, limit)
+}
+
+func (m *Module) SweepPayments(ctx context.Context) (created, synced int, err error) {
+	return m.charges.Sweep(ctx)
+}
+
+func (m *Module) RequestPaymentTransfer(ctx context.Context, orderNo string) (PaymentTransfer, error) {
+	return m.charges.RequestTransfer(ctx, orderNo)
+}
+
+func (m *Module) CreatePaymentTransfer(ctx context.Context, transferID uuid.UUID, finalAttempt bool) error {
+	return m.charges.Transfer(ctx, transferID, finalAttempt)
+}
+
+func (m *Module) ReversePaymentTransfer(ctx context.Context, refundID uuid.UUID, finalAttempt bool) error {
+	return m.charges.Reverse(ctx, refundID, finalAttempt)
+}
+
+func (m *Module) TopUpPaymentTransfer(ctx context.Context, refundID uuid.UUID, finalAttempt bool) error {
+	return m.charges.TopUp(ctx, refundID, finalAttempt)
+}
+
+func (m *Module) EnqueueRefundReversal(ctx context.Context, refundID uuid.UUID) error {
+	return m.charges.EnqueueReversal(ctx, refundID)
+}
+
+type (
+	RefundRequest = model.RefundRequest
+	PaymentRefund = model.Refund
+)
+
+type PaymentRefundStatus = model.RefundStatus
+
+const (
+	RefundPending   = model.RefundPending
+	RefundRefunding = model.RefundRefunding
+	RefundSucceeded = model.RefundSucceeded
+	RefundFailed    = model.RefundFailed
+	RefundAnomaly   = model.RefundAnomaly
+)
+
+type PaymentReversalStatus = model.ReversalStatus
+
+const (
+	ReversalNone      = model.ReversalNone
+	ReversalWaiting   = model.ReversalWaiting
+	ReversalReversing = model.ReversalReversing
+	ReversalReversed  = model.ReversalReversed
+	ReversalReleased  = model.ReversalReleased
+	ReversalAnomaly   = model.ReversalAnomaly
+)
+
+type PaymentTopupStatus = model.TopupStatus
+
+const (
+	TopupNone     = model.TopupNone
+	TopupWaiting  = model.TopupWaiting
+	TopupSending  = model.TopupSending
+	TopupDone     = model.TopupDone
+	TopupReleased = model.TopupReleased
+	TopupAnomaly  = model.TopupAnomaly
+)
+
+type (
+	ChargeRefundInput    = charge.RefundInput
+	ChargeRefundSnapshot = charge.RefundSnapshot
+	ChargeRefundState    = charge.RefundState
+)
+
+const (
+	ChargeRefundPending   = charge.RefundPending
+	ChargeRefundSucceeded = charge.RefundSucceeded
+	ChargeRefundFailed    = charge.RefundFailed
+	ChargeRefundUnknown   = charge.RefundUnknown
+)
+
+func (m *Module) CreatePaymentRefund(ctx context.Context, in RefundRequest) (PaymentRefund, error) {
+	return m.charges.CreateRefund(ctx, in)
+}
+
+func (m *Module) RefundPayment(ctx context.Context, refundID uuid.UUID, finalAttempt bool) error {
+	return m.charges.Refund(ctx, refundID, finalAttempt)
+}
+
+func (m *Module) SyncPaymentRefund(ctx context.Context, refundID uuid.UUID) (again bool, err error) {
+	return m.charges.SyncRefund(ctx, refundID)
+}
+
+func (m *Module) PaymentByOrderNo(ctx context.Context, orderNo string) (OrderPayment, error) {
+	return m.charges.PaymentByOrderNo(ctx, orderNo)
+}
+
+func (m *Module) PaymentsByOrderNos(ctx context.Context, orderNos []string) ([]OrderPayment, error) {
+	return m.charges.PaymentsByOrderNos(ctx, orderNos)
+}
+
+func (m *Module) RefundByRequestKey(ctx context.Context, requestKey string) (PaymentRefund, error) {
+	return m.charges.RefundByRequestKey(ctx, requestKey)
+}
+
+func (m *Module) RefundsByRequestKeys(ctx context.Context, requestKeys []string) ([]PaymentRefund, error) {
+	return m.charges.RefundsByRequestKeys(ctx, requestKeys)
+}
+
+func (m *Module) LatestRefundsByOrderNos(ctx context.Context, orderNos []string) ([]PaymentRefund, error) {
+	return m.charges.LatestRefundsByOrderNos(ctx, orderNos)
+}
+
+func (m *Module) CloseOrderPayment(ctx context.Context, orderNo string) (bool, error) {
+	return m.charges.CloseForOrder(ctx, orderNo)
+}
+
+func (m *Module) CloseOrderPaymentAttempt(ctx context.Context, paymentID uuid.UUID) error {
+	return m.charges.Close(ctx, paymentID)
+}
+
+type (
+	RecordCursor       = model.RecordCursor
+	PaymentRecord      = model.PaymentRecord
+	PaymentFilter      = model.PaymentFilter
+	PaymentRecordPage  = model.PaymentRecordPage
+	TransferRecord     = model.TransferRecord
+	TransferFilter     = model.TransferFilter
+	TransferRecordPage = model.TransferRecordPage
+	ReversalRecord     = model.ReversalRecord
+	RefundRecord       = model.RefundRecord
+	RefundFilter       = model.RefundFilter
+	RefundRecordPage   = model.RefundRecordPage
+)
+
+func (m *Module) ListPayments(ctx context.Context, f PaymentFilter, after *RecordCursor, size int32) (PaymentRecordPage, error) {
+	return m.charges.ListPayments(ctx, f, after, size)
+}
+
+func (m *Module) ListPaymentTransfers(ctx context.Context, f TransferFilter, after *RecordCursor, size int32) (TransferRecordPage, error) {
+	return m.charges.ListTransfers(ctx, f, after, size)
+}
+
+func (m *Module) ListPaymentRefunds(ctx context.Context, f RefundFilter, after *RecordCursor, size int32) (RefundRecordPage, error) {
+	return m.charges.ListRefunds(ctx, f, after, size)
+}
+
+type (
+	EarningsEntry  = model.EarningsEntry
+	EarningsType   = model.EarningsType
+	EarningsStatus = model.EarningsStatus
+	EarningsFilter = model.EarningsFilter
+	EarningsPage   = model.EarningsPage
+	OrderEarnings  = model.OrderEarnings
+)
+
+const (
+	EarningsTransfer  = model.EarningsTransfer
+	EarningsReversal  = model.EarningsReversal
+	EarningsTopUp     = model.EarningsTopUp
+	EarningsPending   = model.EarningsPending
+	EarningsCompleted = model.EarningsCompleted
+	EarningsFailed    = model.EarningsFailed
+)
+
+func EarningsTypeValues() []EarningsType { return model.EarningsTypeValues() }
+
+func EarningsStatusValues() []EarningsStatus { return model.EarningsStatusValues() }
+
+func (m *Module) ListEarnings(ctx context.Context, storeID int64, f EarningsFilter, after *RecordCursor, size int32) (EarningsPage, error) {
+	return m.charges.ListEarnings(ctx, storeID, f, after, size)
+}
+
+func (m *Module) OrderEarnings(ctx context.Context, storeID int64, orderNo string) (OrderEarnings, error) {
+	return m.charges.OrderEarnings(ctx, storeID, orderNo)
+}
+
+func PaymentStatusValues() []PaymentStatus { return model.PaymentStatusValues() }
+
+func PaymentRefundStatusValues() []PaymentRefundStatus { return model.RefundStatusValues() }
+
+func PaymentTransferStatusValues() []PaymentTransferStatus { return model.TransferStatusValues() }
+
+func PaymentReversalStatusValues() []PaymentReversalStatus { return model.ReversalStatusValues() }
+
+func PaymentTopupStatusValues() []PaymentTopupStatus { return model.TopupStatusValues() }

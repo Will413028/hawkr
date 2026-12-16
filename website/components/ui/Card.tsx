@@ -21,7 +21,6 @@ type CardComponent = <T extends React.ElementType = "div">(
 	props: CardProps<T>,
 ) => React.ReactElement | null;
 
-/** @import import { Card } from '@/components/ui/Card'; */
 export const Card = React.forwardRef(function Card(
 	{
 		shadow = "md",
@@ -52,12 +51,6 @@ export const Card = React.forwardRef(function Card(
 
 	const Component = Tag;
 
-	// `role="button"` + `tabIndex={0}` promises keyboard operation, but a <div>
-	// does not fire click on Enter/Space the way a native button does — the
-	// card announced itself as a button and then ignored the keyboard. Forward
-	// the key to a real click so the caller's own `onClick` runs unchanged.
-	// (No `use client` needed: the handler is only attached when the caller
-	// already opted into an interactive card.)
 	const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
 		onKeyDown?.(event);
 		if (event.defaultPrevented) return;
@@ -81,7 +74,6 @@ export const Card = React.forwardRef(function Card(
 	);
 }) as CardComponent;
 
-/** @import import { CardHeader } from '@/components/ui/Card'; */
 export const CardHeader = React.forwardRef<
 	HTMLDivElement,
 	React.HTMLAttributes<HTMLDivElement>
@@ -97,7 +89,6 @@ export const CardHeader = React.forwardRef<
 	);
 });
 
-/** @import import { CardBody } from '@/components/ui/Card'; */
 export const CardBody = React.forwardRef<
 	HTMLDivElement,
 	React.HTMLAttributes<HTMLDivElement>
@@ -109,7 +100,6 @@ export const CardBody = React.forwardRef<
 	);
 });
 
-/** @import import { CardFooter } from '@/components/ui/Card'; */
 export const CardFooter = React.forwardRef<
 	HTMLDivElement,
 	React.HTMLAttributes<HTMLDivElement>
@@ -130,8 +120,7 @@ export const CardFooter = React.forwardRef<
 
 interface CardMediaProps extends React.HTMLAttributes<HTMLDivElement> {
 	src: string;
-	/** Required: product / media artwork carries meaning. Pass `alt=""` only
-	 *  when the image really is decorative and the name is already in text. */
+
 	alt: string;
 	ratio?: "square" | "video" | "portrait";
 	sizes?: string;

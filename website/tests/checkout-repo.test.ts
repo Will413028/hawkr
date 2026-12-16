@@ -73,9 +73,7 @@ test("confirmCheckout sends OpenAPI string quantities while preserving 64-bit id
 				quantity: 9,
 			},
 		],
-		shippingMethod: "3001",
 		deliveryTemp: "3202",
-		receiverZipCode: "330",
 		shippingNote: "",
 		orderRemark: "",
 		recipientName: "Buyer",
@@ -84,7 +82,7 @@ test("confirmCheckout sends OpenAPI string quantities while preserving 64-bit id
 	});
 
 	assert.deepEqual(result.orderNos, ["O123456789"]);
-	assert.equal(result.totalPayAmount, 999);
+	assert.equal(result.totalPayAmount, BigInt(999));
 	assert.equal(calls.length, 1);
 	assert.equal(calls[0].url, `${getEnv().apiBaseUrl}/app/checkout/confirm`);
 	const body = JSON.parse(String(calls[0].init.body));
@@ -97,11 +95,13 @@ test("confirmCheckout sends OpenAPI string quantities while preserving 64-bit id
 	]);
 	assert.equal(typeof body.items[0].quantity, "string");
 	assert.equal(typeof body.items[0].productId, "string");
+	assert.equal("shippingMethod" in body, false);
+	assert.equal("receiverZipCode" in body, false);
 	assert.equal(body.shippingNote, "");
 	assert.equal(body.orderRemark, "");
 });
 
-test("confirmCheckout always includes OpenAPI-required recipient fields", async () => {
+test("confirmCheckout includes couponTemplateId and OpenAPI-required recipient fields", async () => {
 	const { confirmCheckout } = await import("../lib/checkout/repo");
 
 	await confirmCheckout({
@@ -113,14 +113,15 @@ test("confirmCheckout always includes OpenAPI-required recipient fields", async 
 				quantity: 9,
 			},
 		],
-		shippingMethod: "3001",
 		deliveryTemp: "3202",
+		couponTemplateId: "campaign-123",
 	});
 
 	assert.equal(calls.length, 1);
 	const body = JSON.parse(String(calls[0].init.body));
 	assert.equal(body.recipientName, "");
 	assert.equal(body.recipientPhone, "");
+	assert.equal(body.couponTemplateId, "campaign-123");
 });
 
 test("previewCheckout keeps legacy string quantities for backend preview validation", async () => {
@@ -134,13 +135,11 @@ test("previewCheckout keeps legacy string quantities for backend preview validat
 				quantity: 9,
 			},
 		],
-		shippingMethod: "3001",
 		deliveryTemp: "3202",
-		receiverZipCode: "330",
 	});
 
 	assert.equal(result.checkoutId, "preview-123");
-	assert.equal(result.totalPayAmount, 980);
+	assert.equal(result.totalPayAmount, BigInt(980));
 	assert.equal(calls.length, 1);
 	assert.equal(calls[0].url, `${getEnv().apiBaseUrl}/app/checkout/preview`);
 	const body = JSON.parse(String(calls[0].init.body));
@@ -154,9 +153,47 @@ test("previewCheckout keeps legacy string quantities for backend preview validat
 	assert.equal(typeof body.items[0].quantity, "string");
 });
 
-test("checkout requests echo the selected shipping option deliveryTemp unchanged", async () => {
-	const { calculateShippingFee, confirmCheckout, previewCheckout } =
-		await import("../lib/checkout/repo");
+test("checkout string amounts and raw JSON tokens preserve int64 precision", async () => {
+	const preciseAmount = "9007199254740993";
+	globalThis.fetch = async (
+		url: string | URL | Request,
+		init: RequestInit = {},
+	) => {
+		calls.push({ url: String(url), init });
+		const responseText = String(url).includes("/checkout/preview")
+			? `{"code":0,"data":{"checkoutId":"preview-precise","totalOriginalAmount":"${preciseAmount}","totalShippingFee":"80","totalDiscount":"7","totalActualAmount":${preciseAmount}}}`
+			: `{"code":0,"data":{"orderNos":["O123456789"],"totalPayAmount":"${preciseAmount}"}}`;
+		return new Response(responseText, {
+			status: 200,
+			headers: { "content-type": "application/json" },
+		});
+	};
+	const { confirmCheckout, previewCheckout } = await import(
+		"../lib/checkout/repo"
+	);
+	const request = {
+		items: [{ skuId: "101", productId: "123", quantity: 1 }],
+		deliveryTemp: "3202",
+	};
+
+	const preview = await previewCheckout(request);
+	assert.equal(preview.subtotal, BigInt(preciseAmount));
+	assert.equal(preview.shippingFee, BigInt(80));
+	assert.equal(preview.discountAmount, BigInt(7));
+	assert.equal(preview.totalPayAmount, BigInt(preciseAmount));
+	assert.equal(preview.raw.totalActualAmount, preciseAmount);
+
+	const confirmed = await confirmCheckout({
+		...request,
+		checkoutId: "preview-precise",
+	});
+	assert.equal(confirmed.totalPayAmount, BigInt(preciseAmount));
+});
+
+test("checkout requests echo the selected deliveryTemp unchanged", async () => {
+	const { confirmCheckout, previewCheckout } = await import(
+		"../lib/checkout/repo"
+	);
 	const items = [
 		{ skuId: "101", productId: "843856384063471760", quantity: 1 },
 	];
@@ -165,24 +202,15 @@ test("checkout requests echo the selected shipping option deliveryTemp unchanged
 		calls = [];
 		await previewCheckout({
 			items,
-			shippingMethod: "3001",
 			deliveryTemp,
-			receiverZipCode: "330",
 		});
 		await confirmCheckout({
 			checkoutId: "checkout-123",
 			items,
-			shippingMethod: "3001",
 			deliveryTemp,
-		});
-		await calculateShippingFee({
-			items,
-			shippingMethod: "3001",
-			deliveryTemp,
-			receiverZipCode: "330",
 		});
 
-		assert.equal(calls.length, 3);
+		assert.equal(calls.length, 2);
 		for (const call of calls) {
 			assert.equal(
 				JSON.parse(String(call.init.body)).deliveryTemp,

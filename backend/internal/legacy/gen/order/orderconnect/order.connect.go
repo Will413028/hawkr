@@ -59,15 +59,9 @@ const (
 	// OrderServiceGetSellerOrderDetailProcedure is the fully-qualified name of the OrderService's
 	// GetSellerOrderDetail RPC.
 	OrderServiceGetSellerOrderDetailProcedure = "/hawkr.order.OrderService/GetSellerOrderDetail"
-	// OrderServiceGetOrderByShipTradeNoProcedure is the fully-qualified name of the OrderService's
-	// GetOrderByShipTradeNo RPC.
-	OrderServiceGetOrderByShipTradeNoProcedure = "/hawkr.order.OrderService/GetOrderByShipTradeNo"
 	// OrderServiceGetOrderForReviewProcedure is the fully-qualified name of the OrderService's
 	// GetOrderForReview RPC.
 	OrderServiceGetOrderForReviewProcedure = "/hawkr.order.OrderService/GetOrderForReview"
-	// OrderServiceGetOrderForShippingProcedure is the fully-qualified name of the OrderService's
-	// GetOrderForShipping RPC.
-	OrderServiceGetOrderForShippingProcedure = "/hawkr.order.OrderService/GetOrderForShipping"
 	// OrderServiceGetBuyerMerchantSummaryProcedure is the fully-qualified name of the OrderService's
 	// GetBuyerMerchantSummary RPC.
 	OrderServiceGetBuyerMerchantSummaryProcedure = "/hawkr.order.OrderService/GetBuyerMerchantSummary"
@@ -86,9 +80,6 @@ const (
 	// OrderServiceCheckoutValidateProcedure is the fully-qualified name of the OrderService's
 	// CheckoutValidate RPC.
 	OrderServiceCheckoutValidateProcedure = "/hawkr.order.OrderService/CheckoutValidate"
-	// OrderServiceCheckoutShippingFeeProcedure is the fully-qualified name of the OrderService's
-	// CheckoutShippingFee RPC.
-	OrderServiceCheckoutShippingFeeProcedure = "/hawkr.order.OrderService/CheckoutShippingFee"
 	// OrderServiceCheckoutPreviewProcedure is the fully-qualified name of the OrderService's
 	// CheckoutPreview RPC.
 	OrderServiceCheckoutPreviewProcedure = "/hawkr.order.OrderService/CheckoutPreview"
@@ -98,9 +89,6 @@ const (
 	// OrderServiceGetOrderForPaymentProcedure is the fully-qualified name of the OrderService's
 	// GetOrderForPayment RPC.
 	OrderServiceGetOrderForPaymentProcedure = "/hawkr.order.OrderService/GetOrderForPayment"
-	// OrderServiceSnapshotPaymentInfoProcedure is the fully-qualified name of the OrderService's
-	// SnapshotPaymentInfo RPC.
-	OrderServiceSnapshotPaymentInfoProcedure = "/hawkr.order.OrderService/SnapshotPaymentInfo"
 	// OrderServiceSearchOrdersProcedure is the fully-qualified name of the OrderService's SearchOrders
 	// RPC.
 	OrderServiceSearchOrdersProcedure = "/hawkr.order.OrderService/SearchOrders"
@@ -124,18 +112,12 @@ const (
 	// OrderServiceListAbnormalOrdersForAdminProcedure is the fully-qualified name of the OrderService's
 	// ListAbnormalOrdersForAdmin RPC.
 	OrderServiceListAbnormalOrdersForAdminProcedure = "/hawkr.order.OrderService/ListAbnormalOrdersForAdmin"
-	// OrderServiceGetOrderAggregatesProcedure is the fully-qualified name of the OrderService's
-	// GetOrderAggregates RPC.
-	OrderServiceGetOrderAggregatesProcedure = "/hawkr.order.OrderService/GetOrderAggregates"
 	// OrderServiceGetOrderInvoiceSnapshotInternalProcedure is the fully-qualified name of the
 	// OrderService's GetOrderInvoiceSnapshotInternal RPC.
 	OrderServiceGetOrderInvoiceSnapshotInternalProcedure = "/hawkr.order.OrderService/GetOrderInvoiceSnapshotInternal"
 	// OrderServiceReviseOrderInvoiceSnapshotInternalProcedure is the fully-qualified name of the
 	// OrderService's ReviseOrderInvoiceSnapshotInternal RPC.
 	OrderServiceReviseOrderInvoiceSnapshotInternalProcedure = "/hawkr.order.OrderService/ReviseOrderInvoiceSnapshotInternal"
-	// OrderServiceGetUberQuoteForCheckoutProcedure is the fully-qualified name of the OrderService's
-	// GetUberQuoteForCheckout RPC.
-	OrderServiceGetUberQuoteForCheckoutProcedure = "/hawkr.order.OrderService/GetUberQuoteForCheckout"
 )
 
 // OrderServiceClient is a client for the hawkr.order.OrderService service.
@@ -170,12 +152,8 @@ type OrderServiceClient interface {
 	GetSellerOrders(context.Context, *connect.Request[order.GetSellerOrdersRequest]) (*connect.Response[order.GetSellerOrdersResponse], error)
 	// 查詢賣家訂單詳情
 	GetSellerOrderDetail(context.Context, *connect.Request[order.GetSellerOrderDetailRequest]) (*connect.Response[order.GetSellerOrderDetailResponse], error)
-	// 根據物流序號查詢訂單（shipping-service 用）
-	GetOrderByShipTradeNo(context.Context, *connect.Request[order.GetOrderByShipTradeNoRequest]) (*connect.Response[order.GetOrderByShipTradeNoResponse], error)
 	// 查詢訂單評論資格（review-service 用）
 	GetOrderForReview(context.Context, *connect.Request[order.GetOrderForReviewRequest]) (*connect.Response[order.GetOrderForReviewResponse], error)
-	// 取得物流建單所需訂單資訊（shipping-service 用）
-	GetOrderForShipping(context.Context, *connect.Request[order.GetOrderForShippingRequest]) (*connect.Response[order.GetOrderForShippingResponse], error)
 	// 查詢買家在各賣家的累計消費總額（buyer 模組用，會員卡清單）
 	GetBuyerMerchantSummary(context.Context, *connect.Request[order.GetBuyerMerchantSummaryRequest]) (*connect.Response[order.GetBuyerMerchantSummaryResponse], error)
 	// 查詢買家在特定賣家的消費紀錄（buyer 模組用，消費紀錄明細）
@@ -189,16 +167,12 @@ type OrderServiceClient interface {
 	HasOrderBetween(context.Context, *connect.Request[order.HasOrderBetweenRequest]) (*connect.Response[order.HasOrderBetweenResponse], error)
 	// 即時驗證（購物車勾選時呼叫，輕量級，預設運費 Grid）
 	CheckoutValidate(context.Context, *connect.Request[order.CheckoutValidateRequest]) (*connect.Response[order.CheckoutValidateResponse], error)
-	// 運費精算（選配送方式 + 填地址/選門市後呼叫）
-	CheckoutShippingFee(context.Context, *connect.Request[order.CheckoutShippingFeeRequest]) (*connect.Response[order.CheckoutShippingFeeResponse], error)
 	// 結帳預覽（完整驗證 + 精算總額，不建單）
 	CheckoutPreview(context.Context, *connect.Request[order.CheckoutPreviewRequest]) (*connect.Response[order.CheckoutPreviewResponse], error)
 	// 確認結帳（建單 + 回傳付款資訊）
 	CheckoutConfirm(context.Context, *connect.Request[order.CheckoutConfirmRequest]) (*connect.Response[order.CheckoutConfirmResponse], error)
 	// 取得訂單付款資訊（Payment Service 內部呼叫）
 	GetOrderForPayment(context.Context, *connect.Request[order.GetOrderForPaymentRequest]) (*connect.Response[order.GetOrderForPaymentResponse], error)
-	// 快照付款資訊到訂單（CreatePayment 成功後由 Gateway 呼叫）
-	SnapshotPaymentInfo(context.Context, *connect.Request[order.SnapshotPaymentInfoRequest]) (*connect.Response[order.SnapshotPaymentInfoResponse], error)
 	// 搜尋訂單（後台）
 	SearchOrders(context.Context, *connect.Request[order.SearchOrdersRequest]) (*connect.Response[order.SearchOrdersResponse], error)
 	// 查詢訂單詳情（後台，含資金流水）
@@ -220,8 +194,6 @@ type OrderServiceClient interface {
 	// ==================== §29 Admin 異常訂單列表 ====================
 	// 跨服務異常訂單聚合（依 order.status 批次聚合 provider_* from Payment / Shipping）
 	ListAbnormalOrdersForAdmin(context.Context, *connect.Request[order.ListAbnormalOrdersForAdminRequest]) (*connect.Response[order.ListAbnormalOrdersForAdminResponse], error)
-	// ==== 服務間：CRM 訂單聚合 ====
-	GetOrderAggregates(context.Context, *connect.Request[order.GetOrderAggregatesRequest]) (*connect.Response[order.GetOrderAggregatesResponse], error)
 	// ==== 服務間：發票開立所需的訂單不可變快照（58 號 §7.1.2 步驟 5 ①）====
 	// invoice-service 的 order.paid consumer 專用；唯讀、不改任何狀態。
 	// 走 52 號 HMAC 內部授權四 header，client deadline 3s（58 號 §7.5「逾時矩陣」）。
@@ -231,17 +203,6 @@ type OrderServiceClient interface {
 	// 只能複製本 RPC 的回傳值、不得自行 +1。append-only：每次成功都 INSERT 一列新版本。
 	// 走 52 號 HMAC 內部授權四 header。
 	ReviseOrderInvoiceSnapshotInternal(context.Context, *connect.Request[order.ReviseOrderInvoiceSnapshotInternalRequest]) (*connect.Response[order.ReviseOrderInvoiceSnapshotInternalResponse], error)
-	// ==================== Uber 即時報價中繼（66 §6.1.3；Stage 8B W2-2）====================
-	//
-	// 🔴 為什麼要經過 order-service 而不是 Gateway 直接打 shipping：
-	//    報價需要「這一車的賣家是誰、每一件的尺寸重量單價是多少」，而那些是
-	//    CheckoutService.resolveItems() 已經在做的事（批次打 product-service）。
-	//    讓 Gateway 直接打 shipping 的話，那段解析要在 Gateway 重寫一份，
-	//    而 Gateway 是 thin proxy、不該持有商品解析邏輯。
-	//
-	// ⚠️ 呼叫端只送 address_id 與 items：賣家由伺服端從 SKU 推導（66 §6.1.3 逐字
-	//    「不收 externalStoreId」）。前端傳賣家 id 等於讓前端決定跟誰叫車。
-	GetUberQuoteForCheckout(context.Context, *connect.Request[order.OrderUberQuoteRequest]) (*connect.Response[order.OrderUberQuoteResponse], error)
 }
 
 // NewOrderServiceClient constructs a client for the hawkr.order.OrderService service. By default,
@@ -309,22 +270,10 @@ func NewOrderServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(orderServiceMethods.ByName("GetSellerOrderDetail")),
 			connect.WithClientOptions(opts...),
 		),
-		getOrderByShipTradeNo: connect.NewClient[order.GetOrderByShipTradeNoRequest, order.GetOrderByShipTradeNoResponse](
-			httpClient,
-			baseURL+OrderServiceGetOrderByShipTradeNoProcedure,
-			connect.WithSchema(orderServiceMethods.ByName("GetOrderByShipTradeNo")),
-			connect.WithClientOptions(opts...),
-		),
 		getOrderForReview: connect.NewClient[order.GetOrderForReviewRequest, order.GetOrderForReviewResponse](
 			httpClient,
 			baseURL+OrderServiceGetOrderForReviewProcedure,
 			connect.WithSchema(orderServiceMethods.ByName("GetOrderForReview")),
-			connect.WithClientOptions(opts...),
-		),
-		getOrderForShipping: connect.NewClient[order.GetOrderForShippingRequest, order.GetOrderForShippingResponse](
-			httpClient,
-			baseURL+OrderServiceGetOrderForShippingProcedure,
-			connect.WithSchema(orderServiceMethods.ByName("GetOrderForShipping")),
 			connect.WithClientOptions(opts...),
 		),
 		getBuyerMerchantSummary: connect.NewClient[order.GetBuyerMerchantSummaryRequest, order.GetBuyerMerchantSummaryResponse](
@@ -363,12 +312,6 @@ func NewOrderServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(orderServiceMethods.ByName("CheckoutValidate")),
 			connect.WithClientOptions(opts...),
 		),
-		checkoutShippingFee: connect.NewClient[order.CheckoutShippingFeeRequest, order.CheckoutShippingFeeResponse](
-			httpClient,
-			baseURL+OrderServiceCheckoutShippingFeeProcedure,
-			connect.WithSchema(orderServiceMethods.ByName("CheckoutShippingFee")),
-			connect.WithClientOptions(opts...),
-		),
 		checkoutPreview: connect.NewClient[order.CheckoutPreviewRequest, order.CheckoutPreviewResponse](
 			httpClient,
 			baseURL+OrderServiceCheckoutPreviewProcedure,
@@ -385,12 +328,6 @@ func NewOrderServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+OrderServiceGetOrderForPaymentProcedure,
 			connect.WithSchema(orderServiceMethods.ByName("GetOrderForPayment")),
-			connect.WithClientOptions(opts...),
-		),
-		snapshotPaymentInfo: connect.NewClient[order.SnapshotPaymentInfoRequest, order.SnapshotPaymentInfoResponse](
-			httpClient,
-			baseURL+OrderServiceSnapshotPaymentInfoProcedure,
-			connect.WithSchema(orderServiceMethods.ByName("SnapshotPaymentInfo")),
 			connect.WithClientOptions(opts...),
 		),
 		searchOrders: connect.NewClient[order.SearchOrdersRequest, order.SearchOrdersResponse](
@@ -441,12 +378,6 @@ func NewOrderServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(orderServiceMethods.ByName("ListAbnormalOrdersForAdmin")),
 			connect.WithClientOptions(opts...),
 		),
-		getOrderAggregates: connect.NewClient[order.GetOrderAggregatesRequest, order.GetOrderAggregatesResponse](
-			httpClient,
-			baseURL+OrderServiceGetOrderAggregatesProcedure,
-			connect.WithSchema(orderServiceMethods.ByName("GetOrderAggregates")),
-			connect.WithClientOptions(opts...),
-		),
 		getOrderInvoiceSnapshotInternal: connect.NewClient[order.GetOrderInvoiceSnapshotInternalRequest, order.GetOrderInvoiceSnapshotInternalResponse](
 			httpClient,
 			baseURL+OrderServiceGetOrderInvoiceSnapshotInternalProcedure,
@@ -457,12 +388,6 @@ func NewOrderServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+OrderServiceReviseOrderInvoiceSnapshotInternalProcedure,
 			connect.WithSchema(orderServiceMethods.ByName("ReviseOrderInvoiceSnapshotInternal")),
-			connect.WithClientOptions(opts...),
-		),
-		getUberQuoteForCheckout: connect.NewClient[order.OrderUberQuoteRequest, order.OrderUberQuoteResponse](
-			httpClient,
-			baseURL+OrderServiceGetUberQuoteForCheckoutProcedure,
-			connect.WithSchema(orderServiceMethods.ByName("GetUberQuoteForCheckout")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -479,20 +404,16 @@ type orderServiceClient struct {
 	confirmReceipt                     *connect.Client[order.ConfirmReceiptRequest, order.ConfirmReceiptResponse]
 	getSellerOrders                    *connect.Client[order.GetSellerOrdersRequest, order.GetSellerOrdersResponse]
 	getSellerOrderDetail               *connect.Client[order.GetSellerOrderDetailRequest, order.GetSellerOrderDetailResponse]
-	getOrderByShipTradeNo              *connect.Client[order.GetOrderByShipTradeNoRequest, order.GetOrderByShipTradeNoResponse]
 	getOrderForReview                  *connect.Client[order.GetOrderForReviewRequest, order.GetOrderForReviewResponse]
-	getOrderForShipping                *connect.Client[order.GetOrderForShippingRequest, order.GetOrderForShippingResponse]
 	getBuyerMerchantSummary            *connect.Client[order.GetBuyerMerchantSummaryRequest, order.GetBuyerMerchantSummaryResponse]
 	getBuyerOrdersForSeller            *connect.Client[order.GetBuyerOrdersForSellerRequest, order.GetBuyerOrdersForSellerResponse]
 	getOrderForAfterSales              *connect.Client[order.GetOrderForAfterSalesRequest, order.GetOrderForAfterSalesResponse]
 	cancelOrderInternal                *connect.Client[order.CancelOrderInternalRequest, order.CancelOrderInternalResponse]
 	hasOrderBetween                    *connect.Client[order.HasOrderBetweenRequest, order.HasOrderBetweenResponse]
 	checkoutValidate                   *connect.Client[order.CheckoutValidateRequest, order.CheckoutValidateResponse]
-	checkoutShippingFee                *connect.Client[order.CheckoutShippingFeeRequest, order.CheckoutShippingFeeResponse]
 	checkoutPreview                    *connect.Client[order.CheckoutPreviewRequest, order.CheckoutPreviewResponse]
 	checkoutConfirm                    *connect.Client[order.CheckoutConfirmRequest, order.CheckoutConfirmResponse]
 	getOrderForPayment                 *connect.Client[order.GetOrderForPaymentRequest, order.GetOrderForPaymentResponse]
-	snapshotPaymentInfo                *connect.Client[order.SnapshotPaymentInfoRequest, order.SnapshotPaymentInfoResponse]
 	searchOrders                       *connect.Client[order.SearchOrdersRequest, order.SearchOrdersResponse]
 	getAdminOrderDetail                *connect.Client[order.GetAdminOrderDetailRequest, order.GetAdminOrderDetailResponse]
 	getSellerOrderStatusCounts         *connect.Client[order.GetSellerOrderStatusCountsRequest, order.GetSellerOrderStatusCountsResponse]
@@ -501,10 +422,8 @@ type orderServiceClient struct {
 	getStorePeriodOrderStats           *connect.Client[order.GetStorePeriodOrderStatsRequest, order.GetStorePeriodOrderStatsResponse]
 	retryGrant                         *connect.Client[order.RetryGrantRequest, order.RetryGrantResponse]
 	listAbnormalOrdersForAdmin         *connect.Client[order.ListAbnormalOrdersForAdminRequest, order.ListAbnormalOrdersForAdminResponse]
-	getOrderAggregates                 *connect.Client[order.GetOrderAggregatesRequest, order.GetOrderAggregatesResponse]
 	getOrderInvoiceSnapshotInternal    *connect.Client[order.GetOrderInvoiceSnapshotInternalRequest, order.GetOrderInvoiceSnapshotInternalResponse]
 	reviseOrderInvoiceSnapshotInternal *connect.Client[order.ReviseOrderInvoiceSnapshotInternalRequest, order.ReviseOrderInvoiceSnapshotInternalResponse]
-	getUberQuoteForCheckout            *connect.Client[order.OrderUberQuoteRequest, order.OrderUberQuoteResponse]
 }
 
 // CreateOrder calls hawkr.order.OrderService.CreateOrder.
@@ -552,19 +471,9 @@ func (c *orderServiceClient) GetSellerOrderDetail(ctx context.Context, req *conn
 	return c.getSellerOrderDetail.CallUnary(ctx, req)
 }
 
-// GetOrderByShipTradeNo calls hawkr.order.OrderService.GetOrderByShipTradeNo.
-func (c *orderServiceClient) GetOrderByShipTradeNo(ctx context.Context, req *connect.Request[order.GetOrderByShipTradeNoRequest]) (*connect.Response[order.GetOrderByShipTradeNoResponse], error) {
-	return c.getOrderByShipTradeNo.CallUnary(ctx, req)
-}
-
 // GetOrderForReview calls hawkr.order.OrderService.GetOrderForReview.
 func (c *orderServiceClient) GetOrderForReview(ctx context.Context, req *connect.Request[order.GetOrderForReviewRequest]) (*connect.Response[order.GetOrderForReviewResponse], error) {
 	return c.getOrderForReview.CallUnary(ctx, req)
-}
-
-// GetOrderForShipping calls hawkr.order.OrderService.GetOrderForShipping.
-func (c *orderServiceClient) GetOrderForShipping(ctx context.Context, req *connect.Request[order.GetOrderForShippingRequest]) (*connect.Response[order.GetOrderForShippingResponse], error) {
-	return c.getOrderForShipping.CallUnary(ctx, req)
 }
 
 // GetBuyerMerchantSummary calls hawkr.order.OrderService.GetBuyerMerchantSummary.
@@ -597,11 +506,6 @@ func (c *orderServiceClient) CheckoutValidate(ctx context.Context, req *connect.
 	return c.checkoutValidate.CallUnary(ctx, req)
 }
 
-// CheckoutShippingFee calls hawkr.order.OrderService.CheckoutShippingFee.
-func (c *orderServiceClient) CheckoutShippingFee(ctx context.Context, req *connect.Request[order.CheckoutShippingFeeRequest]) (*connect.Response[order.CheckoutShippingFeeResponse], error) {
-	return c.checkoutShippingFee.CallUnary(ctx, req)
-}
-
 // CheckoutPreview calls hawkr.order.OrderService.CheckoutPreview.
 func (c *orderServiceClient) CheckoutPreview(ctx context.Context, req *connect.Request[order.CheckoutPreviewRequest]) (*connect.Response[order.CheckoutPreviewResponse], error) {
 	return c.checkoutPreview.CallUnary(ctx, req)
@@ -615,11 +519,6 @@ func (c *orderServiceClient) CheckoutConfirm(ctx context.Context, req *connect.R
 // GetOrderForPayment calls hawkr.order.OrderService.GetOrderForPayment.
 func (c *orderServiceClient) GetOrderForPayment(ctx context.Context, req *connect.Request[order.GetOrderForPaymentRequest]) (*connect.Response[order.GetOrderForPaymentResponse], error) {
 	return c.getOrderForPayment.CallUnary(ctx, req)
-}
-
-// SnapshotPaymentInfo calls hawkr.order.OrderService.SnapshotPaymentInfo.
-func (c *orderServiceClient) SnapshotPaymentInfo(ctx context.Context, req *connect.Request[order.SnapshotPaymentInfoRequest]) (*connect.Response[order.SnapshotPaymentInfoResponse], error) {
-	return c.snapshotPaymentInfo.CallUnary(ctx, req)
 }
 
 // SearchOrders calls hawkr.order.OrderService.SearchOrders.
@@ -662,11 +561,6 @@ func (c *orderServiceClient) ListAbnormalOrdersForAdmin(ctx context.Context, req
 	return c.listAbnormalOrdersForAdmin.CallUnary(ctx, req)
 }
 
-// GetOrderAggregates calls hawkr.order.OrderService.GetOrderAggregates.
-func (c *orderServiceClient) GetOrderAggregates(ctx context.Context, req *connect.Request[order.GetOrderAggregatesRequest]) (*connect.Response[order.GetOrderAggregatesResponse], error) {
-	return c.getOrderAggregates.CallUnary(ctx, req)
-}
-
 // GetOrderInvoiceSnapshotInternal calls hawkr.order.OrderService.GetOrderInvoiceSnapshotInternal.
 func (c *orderServiceClient) GetOrderInvoiceSnapshotInternal(ctx context.Context, req *connect.Request[order.GetOrderInvoiceSnapshotInternalRequest]) (*connect.Response[order.GetOrderInvoiceSnapshotInternalResponse], error) {
 	return c.getOrderInvoiceSnapshotInternal.CallUnary(ctx, req)
@@ -676,11 +570,6 @@ func (c *orderServiceClient) GetOrderInvoiceSnapshotInternal(ctx context.Context
 // hawkr.order.OrderService.ReviseOrderInvoiceSnapshotInternal.
 func (c *orderServiceClient) ReviseOrderInvoiceSnapshotInternal(ctx context.Context, req *connect.Request[order.ReviseOrderInvoiceSnapshotInternalRequest]) (*connect.Response[order.ReviseOrderInvoiceSnapshotInternalResponse], error) {
 	return c.reviseOrderInvoiceSnapshotInternal.CallUnary(ctx, req)
-}
-
-// GetUberQuoteForCheckout calls hawkr.order.OrderService.GetUberQuoteForCheckout.
-func (c *orderServiceClient) GetUberQuoteForCheckout(ctx context.Context, req *connect.Request[order.OrderUberQuoteRequest]) (*connect.Response[order.OrderUberQuoteResponse], error) {
-	return c.getUberQuoteForCheckout.CallUnary(ctx, req)
 }
 
 // OrderServiceHandler is an implementation of the hawkr.order.OrderService service.
@@ -715,12 +604,8 @@ type OrderServiceHandler interface {
 	GetSellerOrders(context.Context, *connect.Request[order.GetSellerOrdersRequest]) (*connect.Response[order.GetSellerOrdersResponse], error)
 	// 查詢賣家訂單詳情
 	GetSellerOrderDetail(context.Context, *connect.Request[order.GetSellerOrderDetailRequest]) (*connect.Response[order.GetSellerOrderDetailResponse], error)
-	// 根據物流序號查詢訂單（shipping-service 用）
-	GetOrderByShipTradeNo(context.Context, *connect.Request[order.GetOrderByShipTradeNoRequest]) (*connect.Response[order.GetOrderByShipTradeNoResponse], error)
 	// 查詢訂單評論資格（review-service 用）
 	GetOrderForReview(context.Context, *connect.Request[order.GetOrderForReviewRequest]) (*connect.Response[order.GetOrderForReviewResponse], error)
-	// 取得物流建單所需訂單資訊（shipping-service 用）
-	GetOrderForShipping(context.Context, *connect.Request[order.GetOrderForShippingRequest]) (*connect.Response[order.GetOrderForShippingResponse], error)
 	// 查詢買家在各賣家的累計消費總額（buyer 模組用，會員卡清單）
 	GetBuyerMerchantSummary(context.Context, *connect.Request[order.GetBuyerMerchantSummaryRequest]) (*connect.Response[order.GetBuyerMerchantSummaryResponse], error)
 	// 查詢買家在特定賣家的消費紀錄（buyer 模組用，消費紀錄明細）
@@ -734,16 +619,12 @@ type OrderServiceHandler interface {
 	HasOrderBetween(context.Context, *connect.Request[order.HasOrderBetweenRequest]) (*connect.Response[order.HasOrderBetweenResponse], error)
 	// 即時驗證（購物車勾選時呼叫，輕量級，預設運費 Grid）
 	CheckoutValidate(context.Context, *connect.Request[order.CheckoutValidateRequest]) (*connect.Response[order.CheckoutValidateResponse], error)
-	// 運費精算（選配送方式 + 填地址/選門市後呼叫）
-	CheckoutShippingFee(context.Context, *connect.Request[order.CheckoutShippingFeeRequest]) (*connect.Response[order.CheckoutShippingFeeResponse], error)
 	// 結帳預覽（完整驗證 + 精算總額，不建單）
 	CheckoutPreview(context.Context, *connect.Request[order.CheckoutPreviewRequest]) (*connect.Response[order.CheckoutPreviewResponse], error)
 	// 確認結帳（建單 + 回傳付款資訊）
 	CheckoutConfirm(context.Context, *connect.Request[order.CheckoutConfirmRequest]) (*connect.Response[order.CheckoutConfirmResponse], error)
 	// 取得訂單付款資訊（Payment Service 內部呼叫）
 	GetOrderForPayment(context.Context, *connect.Request[order.GetOrderForPaymentRequest]) (*connect.Response[order.GetOrderForPaymentResponse], error)
-	// 快照付款資訊到訂單（CreatePayment 成功後由 Gateway 呼叫）
-	SnapshotPaymentInfo(context.Context, *connect.Request[order.SnapshotPaymentInfoRequest]) (*connect.Response[order.SnapshotPaymentInfoResponse], error)
 	// 搜尋訂單（後台）
 	SearchOrders(context.Context, *connect.Request[order.SearchOrdersRequest]) (*connect.Response[order.SearchOrdersResponse], error)
 	// 查詢訂單詳情（後台，含資金流水）
@@ -765,8 +646,6 @@ type OrderServiceHandler interface {
 	// ==================== §29 Admin 異常訂單列表 ====================
 	// 跨服務異常訂單聚合（依 order.status 批次聚合 provider_* from Payment / Shipping）
 	ListAbnormalOrdersForAdmin(context.Context, *connect.Request[order.ListAbnormalOrdersForAdminRequest]) (*connect.Response[order.ListAbnormalOrdersForAdminResponse], error)
-	// ==== 服務間：CRM 訂單聚合 ====
-	GetOrderAggregates(context.Context, *connect.Request[order.GetOrderAggregatesRequest]) (*connect.Response[order.GetOrderAggregatesResponse], error)
 	// ==== 服務間：發票開立所需的訂單不可變快照（58 號 §7.1.2 步驟 5 ①）====
 	// invoice-service 的 order.paid consumer 專用；唯讀、不改任何狀態。
 	// 走 52 號 HMAC 內部授權四 header，client deadline 3s（58 號 §7.5「逾時矩陣」）。
@@ -776,17 +655,6 @@ type OrderServiceHandler interface {
 	// 只能複製本 RPC 的回傳值、不得自行 +1。append-only：每次成功都 INSERT 一列新版本。
 	// 走 52 號 HMAC 內部授權四 header。
 	ReviseOrderInvoiceSnapshotInternal(context.Context, *connect.Request[order.ReviseOrderInvoiceSnapshotInternalRequest]) (*connect.Response[order.ReviseOrderInvoiceSnapshotInternalResponse], error)
-	// ==================== Uber 即時報價中繼（66 §6.1.3；Stage 8B W2-2）====================
-	//
-	// 🔴 為什麼要經過 order-service 而不是 Gateway 直接打 shipping：
-	//    報價需要「這一車的賣家是誰、每一件的尺寸重量單價是多少」，而那些是
-	//    CheckoutService.resolveItems() 已經在做的事（批次打 product-service）。
-	//    讓 Gateway 直接打 shipping 的話，那段解析要在 Gateway 重寫一份，
-	//    而 Gateway 是 thin proxy、不該持有商品解析邏輯。
-	//
-	// ⚠️ 呼叫端只送 address_id 與 items：賣家由伺服端從 SKU 推導（66 §6.1.3 逐字
-	//    「不收 externalStoreId」）。前端傳賣家 id 等於讓前端決定跟誰叫車。
-	GetUberQuoteForCheckout(context.Context, *connect.Request[order.OrderUberQuoteRequest]) (*connect.Response[order.OrderUberQuoteResponse], error)
 }
 
 // NewOrderServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -850,22 +718,10 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(orderServiceMethods.ByName("GetSellerOrderDetail")),
 		connect.WithHandlerOptions(opts...),
 	)
-	orderServiceGetOrderByShipTradeNoHandler := connect.NewUnaryHandler(
-		OrderServiceGetOrderByShipTradeNoProcedure,
-		svc.GetOrderByShipTradeNo,
-		connect.WithSchema(orderServiceMethods.ByName("GetOrderByShipTradeNo")),
-		connect.WithHandlerOptions(opts...),
-	)
 	orderServiceGetOrderForReviewHandler := connect.NewUnaryHandler(
 		OrderServiceGetOrderForReviewProcedure,
 		svc.GetOrderForReview,
 		connect.WithSchema(orderServiceMethods.ByName("GetOrderForReview")),
-		connect.WithHandlerOptions(opts...),
-	)
-	orderServiceGetOrderForShippingHandler := connect.NewUnaryHandler(
-		OrderServiceGetOrderForShippingProcedure,
-		svc.GetOrderForShipping,
-		connect.WithSchema(orderServiceMethods.ByName("GetOrderForShipping")),
 		connect.WithHandlerOptions(opts...),
 	)
 	orderServiceGetBuyerMerchantSummaryHandler := connect.NewUnaryHandler(
@@ -904,12 +760,6 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(orderServiceMethods.ByName("CheckoutValidate")),
 		connect.WithHandlerOptions(opts...),
 	)
-	orderServiceCheckoutShippingFeeHandler := connect.NewUnaryHandler(
-		OrderServiceCheckoutShippingFeeProcedure,
-		svc.CheckoutShippingFee,
-		connect.WithSchema(orderServiceMethods.ByName("CheckoutShippingFee")),
-		connect.WithHandlerOptions(opts...),
-	)
 	orderServiceCheckoutPreviewHandler := connect.NewUnaryHandler(
 		OrderServiceCheckoutPreviewProcedure,
 		svc.CheckoutPreview,
@@ -926,12 +776,6 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 		OrderServiceGetOrderForPaymentProcedure,
 		svc.GetOrderForPayment,
 		connect.WithSchema(orderServiceMethods.ByName("GetOrderForPayment")),
-		connect.WithHandlerOptions(opts...),
-	)
-	orderServiceSnapshotPaymentInfoHandler := connect.NewUnaryHandler(
-		OrderServiceSnapshotPaymentInfoProcedure,
-		svc.SnapshotPaymentInfo,
-		connect.WithSchema(orderServiceMethods.ByName("SnapshotPaymentInfo")),
 		connect.WithHandlerOptions(opts...),
 	)
 	orderServiceSearchOrdersHandler := connect.NewUnaryHandler(
@@ -982,12 +826,6 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(orderServiceMethods.ByName("ListAbnormalOrdersForAdmin")),
 		connect.WithHandlerOptions(opts...),
 	)
-	orderServiceGetOrderAggregatesHandler := connect.NewUnaryHandler(
-		OrderServiceGetOrderAggregatesProcedure,
-		svc.GetOrderAggregates,
-		connect.WithSchema(orderServiceMethods.ByName("GetOrderAggregates")),
-		connect.WithHandlerOptions(opts...),
-	)
 	orderServiceGetOrderInvoiceSnapshotInternalHandler := connect.NewUnaryHandler(
 		OrderServiceGetOrderInvoiceSnapshotInternalProcedure,
 		svc.GetOrderInvoiceSnapshotInternal,
@@ -998,12 +836,6 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 		OrderServiceReviseOrderInvoiceSnapshotInternalProcedure,
 		svc.ReviseOrderInvoiceSnapshotInternal,
 		connect.WithSchema(orderServiceMethods.ByName("ReviseOrderInvoiceSnapshotInternal")),
-		connect.WithHandlerOptions(opts...),
-	)
-	orderServiceGetUberQuoteForCheckoutHandler := connect.NewUnaryHandler(
-		OrderServiceGetUberQuoteForCheckoutProcedure,
-		svc.GetUberQuoteForCheckout,
-		connect.WithSchema(orderServiceMethods.ByName("GetUberQuoteForCheckout")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/hawkr.order.OrderService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1026,12 +858,8 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 			orderServiceGetSellerOrdersHandler.ServeHTTP(w, r)
 		case OrderServiceGetSellerOrderDetailProcedure:
 			orderServiceGetSellerOrderDetailHandler.ServeHTTP(w, r)
-		case OrderServiceGetOrderByShipTradeNoProcedure:
-			orderServiceGetOrderByShipTradeNoHandler.ServeHTTP(w, r)
 		case OrderServiceGetOrderForReviewProcedure:
 			orderServiceGetOrderForReviewHandler.ServeHTTP(w, r)
-		case OrderServiceGetOrderForShippingProcedure:
-			orderServiceGetOrderForShippingHandler.ServeHTTP(w, r)
 		case OrderServiceGetBuyerMerchantSummaryProcedure:
 			orderServiceGetBuyerMerchantSummaryHandler.ServeHTTP(w, r)
 		case OrderServiceGetBuyerOrdersForSellerProcedure:
@@ -1044,16 +872,12 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 			orderServiceHasOrderBetweenHandler.ServeHTTP(w, r)
 		case OrderServiceCheckoutValidateProcedure:
 			orderServiceCheckoutValidateHandler.ServeHTTP(w, r)
-		case OrderServiceCheckoutShippingFeeProcedure:
-			orderServiceCheckoutShippingFeeHandler.ServeHTTP(w, r)
 		case OrderServiceCheckoutPreviewProcedure:
 			orderServiceCheckoutPreviewHandler.ServeHTTP(w, r)
 		case OrderServiceCheckoutConfirmProcedure:
 			orderServiceCheckoutConfirmHandler.ServeHTTP(w, r)
 		case OrderServiceGetOrderForPaymentProcedure:
 			orderServiceGetOrderForPaymentHandler.ServeHTTP(w, r)
-		case OrderServiceSnapshotPaymentInfoProcedure:
-			orderServiceSnapshotPaymentInfoHandler.ServeHTTP(w, r)
 		case OrderServiceSearchOrdersProcedure:
 			orderServiceSearchOrdersHandler.ServeHTTP(w, r)
 		case OrderServiceGetAdminOrderDetailProcedure:
@@ -1070,14 +894,10 @@ func NewOrderServiceHandler(svc OrderServiceHandler, opts ...connect.HandlerOpti
 			orderServiceRetryGrantHandler.ServeHTTP(w, r)
 		case OrderServiceListAbnormalOrdersForAdminProcedure:
 			orderServiceListAbnormalOrdersForAdminHandler.ServeHTTP(w, r)
-		case OrderServiceGetOrderAggregatesProcedure:
-			orderServiceGetOrderAggregatesHandler.ServeHTTP(w, r)
 		case OrderServiceGetOrderInvoiceSnapshotInternalProcedure:
 			orderServiceGetOrderInvoiceSnapshotInternalHandler.ServeHTTP(w, r)
 		case OrderServiceReviseOrderInvoiceSnapshotInternalProcedure:
 			orderServiceReviseOrderInvoiceSnapshotInternalHandler.ServeHTTP(w, r)
-		case OrderServiceGetUberQuoteForCheckoutProcedure:
-			orderServiceGetUberQuoteForCheckoutHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1123,16 +943,8 @@ func (UnimplementedOrderServiceHandler) GetSellerOrderDetail(context.Context, *c
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.GetSellerOrderDetail is not implemented"))
 }
 
-func (UnimplementedOrderServiceHandler) GetOrderByShipTradeNo(context.Context, *connect.Request[order.GetOrderByShipTradeNoRequest]) (*connect.Response[order.GetOrderByShipTradeNoResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.GetOrderByShipTradeNo is not implemented"))
-}
-
 func (UnimplementedOrderServiceHandler) GetOrderForReview(context.Context, *connect.Request[order.GetOrderForReviewRequest]) (*connect.Response[order.GetOrderForReviewResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.GetOrderForReview is not implemented"))
-}
-
-func (UnimplementedOrderServiceHandler) GetOrderForShipping(context.Context, *connect.Request[order.GetOrderForShippingRequest]) (*connect.Response[order.GetOrderForShippingResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.GetOrderForShipping is not implemented"))
 }
 
 func (UnimplementedOrderServiceHandler) GetBuyerMerchantSummary(context.Context, *connect.Request[order.GetBuyerMerchantSummaryRequest]) (*connect.Response[order.GetBuyerMerchantSummaryResponse], error) {
@@ -1159,10 +971,6 @@ func (UnimplementedOrderServiceHandler) CheckoutValidate(context.Context, *conne
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.CheckoutValidate is not implemented"))
 }
 
-func (UnimplementedOrderServiceHandler) CheckoutShippingFee(context.Context, *connect.Request[order.CheckoutShippingFeeRequest]) (*connect.Response[order.CheckoutShippingFeeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.CheckoutShippingFee is not implemented"))
-}
-
 func (UnimplementedOrderServiceHandler) CheckoutPreview(context.Context, *connect.Request[order.CheckoutPreviewRequest]) (*connect.Response[order.CheckoutPreviewResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.CheckoutPreview is not implemented"))
 }
@@ -1173,10 +981,6 @@ func (UnimplementedOrderServiceHandler) CheckoutConfirm(context.Context, *connec
 
 func (UnimplementedOrderServiceHandler) GetOrderForPayment(context.Context, *connect.Request[order.GetOrderForPaymentRequest]) (*connect.Response[order.GetOrderForPaymentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.GetOrderForPayment is not implemented"))
-}
-
-func (UnimplementedOrderServiceHandler) SnapshotPaymentInfo(context.Context, *connect.Request[order.SnapshotPaymentInfoRequest]) (*connect.Response[order.SnapshotPaymentInfoResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.SnapshotPaymentInfo is not implemented"))
 }
 
 func (UnimplementedOrderServiceHandler) SearchOrders(context.Context, *connect.Request[order.SearchOrdersRequest]) (*connect.Response[order.SearchOrdersResponse], error) {
@@ -1211,18 +1015,10 @@ func (UnimplementedOrderServiceHandler) ListAbnormalOrdersForAdmin(context.Conte
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.ListAbnormalOrdersForAdmin is not implemented"))
 }
 
-func (UnimplementedOrderServiceHandler) GetOrderAggregates(context.Context, *connect.Request[order.GetOrderAggregatesRequest]) (*connect.Response[order.GetOrderAggregatesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.GetOrderAggregates is not implemented"))
-}
-
 func (UnimplementedOrderServiceHandler) GetOrderInvoiceSnapshotInternal(context.Context, *connect.Request[order.GetOrderInvoiceSnapshotInternalRequest]) (*connect.Response[order.GetOrderInvoiceSnapshotInternalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.GetOrderInvoiceSnapshotInternal is not implemented"))
 }
 
 func (UnimplementedOrderServiceHandler) ReviseOrderInvoiceSnapshotInternal(context.Context, *connect.Request[order.ReviseOrderInvoiceSnapshotInternalRequest]) (*connect.Response[order.ReviseOrderInvoiceSnapshotInternalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.ReviseOrderInvoiceSnapshotInternal is not implemented"))
-}
-
-func (UnimplementedOrderServiceHandler) GetUberQuoteForCheckout(context.Context, *connect.Request[order.OrderUberQuoteRequest]) (*connect.Response[order.OrderUberQuoteResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.order.OrderService.GetUberQuoteForCheckout is not implemented"))
 }

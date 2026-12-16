@@ -1,19 +1,18 @@
-import type { Paginated, PostListItem } from "@/lib/api/openapi-types";
-import type { ProductRecord } from "@/lib/market/listFilters";
+import type { PostsPage } from "@/lib/posts/repo";
 
 type MainTabPageEnvelope<T> = {
 	schemaVersion: "tab-page.v1";
-	tab: "feed" | "market";
+	tab: "feed";
 	data: T;
 };
 
 async function requestMainTabPage<T>(
-	tab: "feed" | "market",
-	page: number,
+	tab: "feed",
+	pageToken: string,
 	signal?: AbortSignal,
 ): Promise<T> {
 	const response = await fetch(
-		`/api/public/tab-bootstrap/v1/head?tab=${tab}&page=${page}`,
+		`/api/public/tab-bootstrap/v1/head?tab=${tab}&pageToken=${encodeURIComponent(pageToken)}`,
 		{
 			method: "GET",
 			credentials: "omit",
@@ -33,19 +32,8 @@ async function requestMainTabPage<T>(
 }
 
 export function fetchCanonicalFeedPage(
-	page: number,
+	pageToken: string,
 	signal?: AbortSignal,
-): Promise<Paginated<PostListItem>> {
-	return requestMainTabPage<Paginated<PostListItem>>("feed", page, signal);
-}
-
-export async function fetchCanonicalMarketRecords(
-	page: number,
-	signal?: AbortSignal,
-): Promise<ProductRecord[]> {
-	const envelope = await requestMainTabPage<{
-		data?: { records?: ProductRecord[] };
-		records?: ProductRecord[];
-	}>("market", page, signal);
-	return envelope.data?.records ?? envelope.records ?? [];
+): Promise<PostsPage> {
+	return requestMainTabPage<PostsPage>("feed", pageToken, signal);
 }

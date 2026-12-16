@@ -5,64 +5,119 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"maps"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-// 以下是代行營運（設計書 56）的共用定義：參數、封閉的值域與業務拒絕。
-
-// 代行的參數：常數，不是環境變數，沒有任何部署需要不同的值。TTL 的上限同時是 DB 的 CHECK
-// （delegated_operation_sessions_lifetime_check），閒置逾時必須小於 TTL 的上限。
 const (
-	// DelegationTTL 是 preflight 下發的 TTL，也是 TTL 的上限（DELEGATION_SESSION_TTL_DEFAULT_SECONDS、
-	// DELEGATION_SESSION_TTL_MAX_SECONDS）。
 	DelegationTTL = 1800 * time.Second
-	// DelegationIdleTimeout 是閒置逾時（DELEGATION_SESSION_IDLE_SECONDS；mockup 的「閒置 15 分鐘後自動結束」）。
+
 	DelegationIdleTimeout = 900 * time.Second
-	// DelegationHandoffTTL 是 handoff code 的有效期（DELEGATION_HANDOFF_TTL_SECONDS）：只涵蓋一次 303 導向。
+
 	DelegationHandoffTTL = 60 * time.Second
-	// DelegationAuditRetentionDays 是畫面顯示的稽核保留天數（DELEGATION_AUDIT_RETENTION_DAYS）。只下發給畫面，
-	// 沒有清理：設計書的清理是維運 SQL，系統沒有上線、也沒有會過期的資料（見沿用盤點）。
+
 	DelegationAuditRetentionDays = 730
-	// delegationMaxBatch 是稽核批次的筆數上限（設計書 56 §7.2.8），與分頁的上限同值。
-	delegationMaxBatch = 50
-	// 分頁：舊契約是 page、page_size 加 total（OFFSET）。
-	delegationDefaultPageSize = 20
-	delegationMaxPageSize     = 50
+	delegationMaxBatch           = 50
+	delegationDefaultPageSize    = 20
+	delegationMaxPageSize        = 50
 )
 
-// Capability 是代行的能力：封閉的九個值，沒有任何履約或金流的能力。值等於 DB 的 CHECK
-// （TestCodeValueChecksMatchTheGoTypes）。比對區分大小寫：它是前端 allow-list 的成員。
 type Capability string
 
 const (
-	CapabilityStorefrontRead  Capability = "storefront.read"
-	CapabilityStorefrontWrite Capability = "storefront.write"
-	CapabilityProductsRead    Capability = "products.read"
-	CapabilityProductsWrite   Capability = "products.write"
-	CapabilityProductsPublish Capability = "products.publish"
-	CapabilityPostsRead       Capability = "posts.read"
-	CapabilityPostsWrite      Capability = "posts.write"
-	CapabilityPostsPublish    Capability = "posts.publish"
-	CapabilityOrdersRead      Capability = "orders.read"
+	CapabilityStorefrontRead  Capability = "STOREFRONT_READ"
+	CapabilityStorefrontWrite Capability = "STOREFRONT_WRITE"
+	CapabilityProductsRead    Capability = "PRODUCTS_READ"
+	CapabilityProductsWrite   Capability = "PRODUCTS_WRITE"
+	CapabilityProductsPublish Capability = "PRODUCTS_PUBLISH"
+	CapabilityProductsDelete  Capability = "PRODUCTS_DELETE"
+	CapabilityPostsRead       Capability = "POSTS_READ"
+	CapabilityPostsWrite      Capability = "POSTS_WRITE"
+	CapabilityPostsPublish    Capability = "POSTS_PUBLISH"
+	CapabilityOrdersRead      Capability = "ORDERS_READ"
+
+	CapabilityMediaUpload Capability = "MEDIA_UPLOAD"
 )
 
-// Capabilities 回傳九個能力，順序同設計書 56 §6.1.1。
 func Capabilities() []Capability {
 	return []Capability{
 		CapabilityStorefrontRead, CapabilityStorefrontWrite,
-		CapabilityProductsRead, CapabilityProductsWrite, CapabilityProductsPublish,
+		CapabilityProductsRead, CapabilityProductsWrite, CapabilityProductsPublish, CapabilityProductsDelete,
 		CapabilityPostsRead, CapabilityPostsWrite, CapabilityPostsPublish,
-		CapabilityOrdersRead,
+		CapabilityOrdersRead, CapabilityMediaUpload,
 	}
+}
+
+func DefaultCapabilities() []Capability {
+	return slices.DeleteFunc(Capabilities(), func(c Capability) bool { return c == CapabilityProductsDelete })
+}
+
+func IntersectCapabilities(held, granted []Capability) []Capability {
+	out := make([]Capability, 0, len(held))
+	for _, c := range held {
+		if slices.Contains(granted, c) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func (c Capability) Valid() bool { return slices.Contains(Capabilities(), c) }
 
-// DelegationReason 是發起代行的理由。值是小寫 snake（前端當作不透明的 ID 原樣比對），等於 DB 的 CHECK。
+var capabilityRisks = map[Capability]RiskLevel{
+	CapabilityStorefrontRead:  RiskLow,
+	CapabilityStorefrontWrite: RiskMedium,
+	CapabilityProductsRead:    RiskLow,
+	CapabilityProductsWrite:   RiskMedium,
+	CapabilityProductsPublish: RiskHigh,
+	CapabilityProductsDelete:  RiskHigh,
+	CapabilityPostsRead:       RiskLow,
+	CapabilityPostsWrite:      RiskMedium,
+	CapabilityPostsPublish:    RiskHigh,
+	CapabilityOrdersRead:      RiskHigh,
+	CapabilityMediaUpload:     RiskLow,
+}
+
+var capabilityDependencies = map[Capability][]Capability{
+	CapabilityStorefrontWrite: {CapabilityStorefrontRead},
+	CapabilityProductsWrite:   {CapabilityProductsRead},
+	CapabilityProductsPublish: {CapabilityProductsRead, CapabilityProductsWrite},
+	CapabilityPostsWrite:      {CapabilityPostsRead},
+	CapabilityPostsPublish:    {CapabilityPostsRead, CapabilityPostsWrite},
+}
+
+func (c Capability) RiskLevel() RiskLevel {
+	if r, ok := capabilityRisks[c]; ok {
+		return r
+	}
+	return RiskHigh
+}
+
+func (c Capability) DependsOn() []Capability { return slices.Clone(capabilityDependencies[c]) }
+
+func MissingCapabilityDependencies(caps []Capability) []Capability {
+	have := make(map[Capability]bool, len(caps))
+	for _, c := range caps {
+		have[c] = true
+	}
+	var missing []Capability
+	for _, c := range caps {
+		for _, d := range capabilityDependencies[c] {
+			if !have[d] && !slices.Contains(missing, d) {
+				missing = append(missing, d)
+			}
+		}
+	}
+	slices.Sort(missing)
+	return missing
+}
+
 type DelegationReason string
 
 const (
@@ -71,22 +126,18 @@ const (
 	ReasonContentGovernance   DelegationReason = "CONTENT_GOVERNANCE"
 )
 
-// DelegationReasonOption 是 preflight 給建立畫面的理由選項。
 type DelegationReasonOption struct {
 	Code                  DelegationReason
 	Label                 string
 	CaseReferenceRequired bool
 }
 
-// delegationReasons 是CodeMeta 的 DelegationReasonCode 登錄的表，順序即顯示順序。三個都要案件編號（#2749：平台維護原本豁免，
-// 找不到任何理由；要推翻只改那一格）。標籤原本在 CodeMeta 的 DelegationReasonCode，隨代行的資料搬進 delegation。
 var delegationReasons = []DelegationReasonOption{
 	{Code: ReasonSellerRequest, Label: "賣家請求（管理員記錄）", CaseReferenceRequired: true},
 	{Code: ReasonPlatformMaintenance, Label: "平台維護", CaseReferenceRequired: true},
 	{Code: ReasonContentGovernance, Label: "內容治理", CaseReferenceRequired: true},
 }
 
-// DelegationReasonOptions 回傳所有理由（複本）。preflight 不允許時也要非空：前端在看 allowed 之前就檢查它。
 func DelegationReasonOptions() []DelegationReasonOption { return slices.Clone(delegationReasons) }
 
 func (r DelegationReason) option() (DelegationReasonOption, bool) {
@@ -97,24 +148,20 @@ func (r DelegationReason) option() (DelegationReasonOption, bool) {
 	return delegationReasons[i], true
 }
 
-// Label 是理由的顯示名；不認得的理由是空字串（不回傳原值，免得被當成標籤存進 session）。
 func (r DelegationReason) Label() string {
 	o, _ := r.option()
 	return o.Label
 }
 
-// CaseReferenceRequired 回傳這個理由要不要案件編號。不認得的理由要（漏登錄的代價是多一個必填，不是靜默變成選填）。
 func (r DelegationReason) CaseReferenceRequired() bool {
 	o, ok := r.option()
 	return !ok || o.CaseReferenceRequired
 }
 
-// AnyCaseReferenceRequired 是 preflight 的 caseReferenceRequired：有沒有任何理由需要案件編號（決定欄位要不要顯示）。
 func AnyCaseReferenceRequired() bool {
 	return slices.ContainsFunc(delegationReasons, func(o DelegationReasonOption) bool { return o.CaseReferenceRequired })
 }
 
-// DelegationStatus 是 session 對外的狀態：三個值的封閉列舉。DB 只有 active、revoked，expired 在讀取時推導。
 type DelegationStatus string
 
 const (
@@ -123,65 +170,58 @@ const (
 	DelegationRevoked DelegationStatus = "REVOKED"
 )
 
-// 撤銷的理由裡由系統寫入的固定值（設計書 56 §12.4 ①、docs/modules/delegation.md §3）：稽核以這一欄機械地區分撤銷的來源，不是自由文字。
 const (
-	// RevokeReasonAdminLogout：管理員登出時撤銷他進行中的代行，revoked_by_admin_id 是他自己。
-	RevokeReasonAdminLogout        = "admin_logout"
 	RevokeReasonDelegationDisabled = "delegation_disabled"
-	// RevokeReasonAuthorizationRevoked：撤回店家的授權時連帶撤銷，revoked_by_admin_id 是撤回授權的管理員。
+
 	RevokeReasonAuthorizationRevoked = "authorization_revoked"
-	// RevokeReasonAdminRoleRevoked：撤銷管理員的角色（identity 的 AdminRoleRevoked）時連帶撤銷，revoked_by_admin_id 是 NULL：
-	// 撤銷角色的 CLI 沒有經過驗證的操作者，誰撤的在 identity 的 admin_role_events。
+
 	RevokeReasonAdminRoleRevoked = "admin_role_revoked"
 )
 
-// DelegationDenial 是代行的業務拒絕，對應設計書 56 §6.5.1 的業務碼。模組只說明是哪一種拒絕與給操作者的訊息，
-// 對外的碼由傳輸層決定（過渡期是 internal/legacy/delegationservice，以舊的業務碼回應 gateway）。
 type DelegationDenial int
 
 const (
 	_ DelegationDenial = iota
-	// DenialInvalidCommand：參數缺少、格式或值域不對（9260）。
+
 	DenialInvalidCommand
-	// DenialAdminRequired：沒有管理員的身分（9261）。
+
 	DenialAdminRequired
-	// DenialCapabilityDenied：要求的能力不在授權或 session 的範圍內（9262）。
+
 	DenialCapabilityDenied
-	// DenialAuthorizationRevoked：店家的授權存在但已撤回或已到期（9264）。
+
 	DenialAuthorizationRevoked
-	// DenialStoreNotDelegable：店家不存在（9265）。
+
 	DenialStoreNotDelegable
-	// DenialIdempotencyKeyReused：同一把冪等鍵、不同的內容，或 credential 已無法重建（9267）。
+
 	DenialIdempotencyKeyReused
-	// DenialActorBusy：這位管理員已經在代行另一家店（9268）。
+
 	DenialActorBusy
-	// DenialStoreBusy：這家店已經有其他管理員在代行（9269）。
+
 	DenialStoreBusy
-	// DenialSessionExpired：session 已到期，hard 與閒置共用（9270）。
+
 	DenialSessionExpired
-	// DenialSessionRevoked：session 已撤銷（9271）。
+
 	DenialSessionRevoked
-	// DenialStoreNotOperable：店家等待刪除或帳號停權（9272）；已關閉是 DenialStoreClosed。
+
 	DenialStoreNotOperable
-	// DenialCredentialInvalid：credential 缺少或對不到 session（9274）。
+
 	DenialCredentialInvalid
-	// DenialSessionNotFound：session 不存在（9277）。
+
 	DenialSessionNotFound
-	// DenialAuditIntentFailed：稽核列不存在，或排程找不到可繼承的理由（9279）。
+
 	DenialAuditIntentFailed
-	// DenialHandoffInvalid：handoff code 無效，四種成因共用（9282）。
+
 	DenialHandoffInvalid
-	// DenialAuthorizationAlreadyActive：店家已經有有效的授權（9285）。
+
 	DenialAuthorizationAlreadyActive
-	// DenialAuthorizationNotFound：店家從來沒有開通（9286）。
+
 	DenialAuthorizationNotFound
-	// DenialAdminNotAllowlisted：管理員沒有開通代行（9288）。
+
 	DenialAdminNotAllowlisted
-	// DenialStoreClosed：店家已關閉（舊碼對應 9265，只在 legacy 轉接層）。店家存在，只是已關閉；句子由 seller 的 StoreActionDelegate 原因給。
+
 	DenialStoreClosed
 )
 
-// newError 依拒絕的類別用 apperr 各分類的建構函式建立給新契約的傳輸層用的錯誤；沒有列出的拒絕是 failed_precondition。
 func (d DelegationDenial) newError(format string, args ...any) *apperr.Error {
 	switch d {
 	case DenialInvalidCommand:
@@ -203,7 +243,6 @@ func (d DelegationDenial) newError(format string, args ...any) *apperr.Error {
 	}
 }
 
-// DelegationError 是代行的業務拒絕。錯誤鏈上是 apperr.Error（分類與給操作者的訊息），apperr.KindOf 照常可用。
 type DelegationError struct {
 	Denial DelegationDenial
 	err    *apperr.Error
@@ -212,21 +251,22 @@ type DelegationError struct {
 func (e *DelegationError) Error() string { return e.err.Error() }
 func (e *DelegationError) Unwrap() error { return e.err }
 
-// Message 是給操作者看的訊息。
 func (e *DelegationError) Message() string { return e.err.Message }
 
-// DelegationDenialOf 回傳 err 鏈上的代行拒絕；沒有時 ok 是 false（其他錯誤都是內部錯誤）。
 func DelegationDenialOf(err error) (*DelegationError, bool) {
 	var e *DelegationError
 	ok := errors.As(err, &e)
 	return e, ok
 }
 
+func DenyWithReason(d DelegationDenial, reason apperr.Reason, format string, args ...any) error {
+	return &DelegationError{Denial: d, err: apperr.FailedPrecondition(format, args...).WithReason(reason)}
+}
+
 func Deny(d DelegationDenial, format string, args ...any) error {
 	return &DelegationError{Denial: d, err: d.newError(format, args...)}
 }
 
-// DeniedLabel 是 preflight 拒絕時給操作者的那一句（每一種拒絕只有一個來源）。
 func DeniedLabel(d DelegationDenial) string {
 	switch d {
 	case DenialStoreNotDelegable:
@@ -252,29 +292,42 @@ func DeniedLabel(d DelegationDenial) string {
 	}
 }
 
-// StoreState 是店家此刻的狀態，由模組根套件向 seller 的公開 API 讀取（依賴表 internal/arch/modules.go 允許 delegation 依賴 seller）。
 type StoreState struct {
-	// Found 為 false 表示店家不存在；已關閉的店家存在（Found 為 true、Closed 為 true、Operable 為 false）。
 	Found bool
-	// StoreID 是店家的 ID（seller 回傳的值）。
+
 	StoreID         int64
 	SellerAccountID int64
 	Name            string
-	// Operable 表示店家此刻可以營運：seller 授予店面寫入能力（Store.Can(CapStorefrontWrite)）；停權與等待刪除都是 false（Deny-by-default）。
+
 	Operable bool
-	// Closed 表示店家已關閉（Operable 為 false 時用來選 DenialStoreClosed 或 DenialStoreNotOperable）。
+
 	Closed bool
-	// UnavailableText 是不可營運時給操作者的那一句：seller 的 StoreActionDelegate 第一個原因的句子（seller.StoreActionUnavailableText）。Operable 為 true 時是空的。
+
 	UnavailableText string
 }
 
-// DelegationPaging 是分頁的輸入：Page 從 1 開始，零值是第 1 頁、每頁 20 筆。
+type PageKey struct {
+	CreatedAt time.Time
+	ID        string
+}
+
 type DelegationPaging struct {
 	Page     int32
 	PageSize int32
+	After    *PageKey
 }
 
-// Normalize 套用預設值並檢查範圍；超出範圍回拒絕而不是夾住（前端以回應的 pageSize 算頁數）。
+func (p DelegationPaging) Limit() int32 { return p.PageSize + 1 }
+
+func TrimPage[T any](rows []T, p DelegationPaging, key func(T) PageKey) ([]T, *PageKey) {
+	if int32(len(rows)) <= p.PageSize { //nolint:gosec // page size is at most 50
+		return rows, nil
+	}
+	rows = rows[:p.PageSize]
+	k := key(rows[len(rows)-1])
+	return rows, &k
+}
+
 func (p DelegationPaging) Normalize() (DelegationPaging, error) {
 	if p.Page == 0 {
 		p.Page = 1
@@ -288,19 +341,22 @@ func (p DelegationPaging) Normalize() (DelegationPaging, error) {
 	return p, nil
 }
 
-func (p DelegationPaging) Offset() int32 { return (p.Page - 1) * p.PageSize }
-
-// ValidateCaseReference 是案件編號的規則（設計書 56 §6.1.3）：沒有是合法的；有的話 4–200 字、沒有控制字元、至少
-// 一個數字。刻意不做格式驗證（格式只證明長得像，證明不了它指向任何東西）。DB 的 CHECK 守值域，這裡給訊息。
-func ValidateCaseReference(ref *string) error {
-	if ref == nil {
-		return nil
+func (p DelegationPaging) Offset() int32 {
+	if p.After != nil {
+		return 0
 	}
-	if n := utf8.RuneCountInString(*ref); n < 4 || n > 200 {
+	return (p.Page - 1) * p.PageSize
+}
+
+func ValidateCaseReference(ref string) error {
+	if strings.TrimSpace(ref) != ref {
+		return Deny(DenialInvalidCommand, "caseReference 不得有首尾空白")
+	}
+	if n := utf8.RuneCountInString(ref); n < 4 || n > 200 {
 		return Deny(DenialInvalidCommand, "caseReference 長度必須介於 4 與 200 之間")
 	}
 	hasDigit := false
-	for _, r := range *ref {
+	for _, r := range ref {
 		if r < 0x20 || r == 0x7f {
 			return Deny(DenialInvalidCommand, "caseReference 不得含控制字元")
 		}
@@ -314,7 +370,6 @@ func ValidateCaseReference(ref *string) error {
 	return nil
 }
 
-// ValidateCapabilities 檢查能力的值域：非空、認得、不重複，最多 max 個。
 func ValidateCapabilities(field string, caps []Capability) error {
 	if len(caps) == 0 {
 		return Deny(DenialInvalidCommand, "%s 不得為空", field)
@@ -331,6 +386,9 @@ func ValidateCapabilities(field string, caps []Capability) error {
 			return Deny(DenialInvalidCommand, "%s 不得重複", field)
 		}
 		seen[c] = true
+	}
+	if missing := MissingCapabilityDependencies(caps); len(missing) > 0 {
+		return Deny(DenialInvalidCommand, "%s must include its dependencies: %s", field, strings.Join(FromCapabilities(missing), ", "))
 	}
 	return nil
 }
@@ -351,7 +409,6 @@ func FromCapabilities(c []Capability) []string {
 	return out
 }
 
-// SameCapabilitySet 比較兩組能力（集合相等，順序不是契約的一部分）。
 func SameCapabilitySet(a, b []Capability) bool {
 	x, y := slices.Clone(a), slices.Clone(b)
 	slices.Sort(x)
@@ -359,37 +416,29 @@ func SameCapabilitySet(a, b []Capability) bool {
 	return slices.Equal(x, y)
 }
 
-// ---- credential 與 handoff code（docs/modules/delegation.md §3） ----
-
 const (
 	HandoffPrefix    = "dhof_"
 	CredentialPrefix = "dops_"
-	// tokenLength 是 5 字的前綴加 32 bytes 的 base64url（43 字）。
-	tokenLength = 48
+	tokenLength      = 48
 )
 
-// NewHandoffCode 產生一次性的 handoff code。
 func NewHandoffCode() string {
 	b := make([]byte, 32)
-	_, _ = rand.Read(b) // crypto/rand.Read 不會失敗
+	_, _ = rand.Read(b)
 	return HandoffPrefix + base64.RawURLEncoding.EncodeToString(b)
 }
 
-// NewOperationCredential 產生 256-bit 的一次性隨機憑證。
 func NewOperationCredential() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
 	return CredentialPrefix + base64.RawURLEncoding.EncodeToString(b)
 }
 
-// TokenHash 是 credential 與 handoff code 唯一能進 DB 的形式。
 func TokenHash(token string) []byte {
 	h := sha256.Sum256([]byte(token))
 	return h[:]
 }
 
-// WellFormedToken 回傳 s 是不是帶 prefix 的 48 字 token：只是便宜的預先過濾（兌換的端點不必為每個亂試的值查表），
-// 不是授權。
 func WellFormedToken(s, prefix string) bool {
 	if len(s) != tokenLength || s[:len(prefix)] != prefix {
 		return false
@@ -398,8 +447,6 @@ func WellFormedToken(s, prefix string) bool {
 	return err == nil
 }
 
-// display_code：OPS- 加 13 碼 0-9A-Z（約 67 bit），CSPRNG 產生，與 ID 無關（ADR 2026-09-25-row-identity-by-data-kind
-// D1）。唯一由 UNIQUE index 保證，撞到時換一個重試（機率可以忽略，但寫入要能收斂）。
 const displayCodeAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 func NewDisplayCode() string {
@@ -409,11 +456,109 @@ func NewDisplayCode() string {
 	for len(out) < cap(out) {
 		_, _ = rand.Read(buf[:])
 		for _, b := range buf {
-			// 252 = 36 × 7：丟掉尾端的值，每個字元的機率才相同。
 			if b < 252 && len(out) < cap(out) {
 				out = append(out, displayCodeAlphabet[b%36])
 			}
 		}
 	}
 	return string(out)
+}
+
+var denialBizCodes = map[DelegationDenial]int32{
+	DenialInvalidCommand:             9260,
+	DenialAdminRequired:              9261,
+	DenialCapabilityDenied:           9262,
+	DenialAuthorizationRevoked:       9264,
+	DenialStoreNotDelegable:          9265,
+	DenialStoreClosed:                9265,
+	DenialIdempotencyKeyReused:       9267,
+	DenialActorBusy:                  9268,
+	DenialStoreBusy:                  9269,
+	DenialSessionExpired:             9270,
+	DenialSessionRevoked:             9271,
+	DenialStoreNotOperable:           9272,
+	DenialCredentialInvalid:          9274,
+	DenialSessionNotFound:            9277,
+	DenialAuditIntentFailed:          9279,
+	DenialHandoffInvalid:             9282,
+	DenialAuthorizationAlreadyActive: 9285,
+	DenialAuthorizationNotFound:      9286,
+	DenialAdminNotAllowlisted:        9288,
+}
+
+func DenialBizCodes() map[DelegationDenial]int32 { return maps.Clone(denialBizCodes) }
+
+var denialCodes = map[DelegationDenial]string{ //nolint:gosec // G101 false positive: CREDENTIAL_INVALID is a denial code name, not a secret
+	DenialInvalidCommand:             "INVALID_COMMAND",
+	DenialAdminRequired:              "ADMIN_REQUIRED",
+	DenialCapabilityDenied:           "CAPABILITY_DENIED",
+	DenialAuthorizationRevoked:       "AUTHORIZATION_REVOKED",
+	DenialStoreNotDelegable:          "STORE_NOT_DELEGABLE",
+	DenialStoreClosed:                "STORE_CLOSED",
+	DenialIdempotencyKeyReused:       "IDEMPOTENCY_KEY_REUSED",
+	DenialActorBusy:                  "ACTOR_BUSY",
+	DenialStoreBusy:                  "STORE_BUSY",
+	DenialSessionExpired:             "SESSION_EXPIRED",
+	DenialSessionRevoked:             "SESSION_REVOKED",
+	DenialStoreNotOperable:           "STORE_NOT_OPERABLE",
+	DenialCredentialInvalid:          "CREDENTIAL_INVALID",
+	DenialSessionNotFound:            "SESSION_NOT_FOUND",
+	DenialAuditIntentFailed:          "AUDIT_INTENT_FAILED",
+	DenialHandoffInvalid:             "HANDOFF_INVALID",
+	DenialAuthorizationAlreadyActive: "AUTHORIZATION_ALREADY_ACTIVE",
+	DenialAuthorizationNotFound:      "AUTHORIZATION_NOT_FOUND",
+	DenialAdminNotAllowlisted:        "ADMIN_NOT_ALLOWLISTED",
+}
+
+const FailureReasonInternal = "INTERNAL"
+
+func (d DelegationDenial) Code() string { return denialCodes[d] }
+
+func DenialCodes() map[DelegationDenial]string { return maps.Clone(denialCodes) }
+
+func DenialOfCode(code string) (DelegationDenial, bool) {
+	for d, c := range denialCodes {
+		if c == code {
+			return d, true
+		}
+	}
+	return 0, false
+}
+
+var failureReasonFormat = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$`)
+
+func LegalFailureReason(s string) bool {
+	return failureReasonFormat.MatchString(s) && s != "UNSPECIFIED"
+}
+
+func FailureReasonOf(err error) string {
+	if d, ok := DelegationDenialOf(err); ok {
+		if c := d.Denial.Code(); c != "" {
+			return c
+		}
+	}
+	var ae *apperr.Error
+	if errors.As(err, &ae) {
+		if r := ae.Reason.String(); r != "" {
+			return r
+		}
+		if k := apperr.KindOf(err); k != apperr.KindInternal {
+			return strings.ToUpper(k.String())
+		}
+	}
+	return FailureReasonInternal
+}
+
+func CheckSession(s DelegationSession, c Capability) error {
+	switch s.Status {
+	case DelegationRevoked:
+		return Deny(DenialSessionRevoked, "代行工作階段已被撤銷")
+	case DelegationExpired:
+		return Deny(DenialSessionExpired, "代行工作階段已逾時")
+	case DelegationActive:
+	}
+	if !slices.Contains(s.Capabilities, c) {
+		return Deny(DenialCapabilityDenied, "此工作階段未取得執行該操作的能力")
+	}
+	return nil
 }

@@ -7,14 +7,12 @@ import (
 	"testing"
 )
 
-// 每個模組的 sqlc 只讀自己的 schema.sql（與 objects.sql）加依賴表允許的模組的 pub.sql；每一份 pub.sql 只宣告自己的 pub_*。
 func TestSQLCReadsOnlyItsOwnSchemaAndAllowedPubContracts(t *testing.T) {
 	root := moduleRoot(t)
 	configs, err := filepath.Glob(filepath.Join(root, "internal", "modules", "*", "db", "sqlc.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 掃到零份也會「全部通過」：至少要看得到 seller 的。
 	if len(configs) < 2 {
 		t.Fatalf("只找到 %d 份 sqlc.yaml，檢查範圍不對", len(configs))
 	}
@@ -80,7 +78,6 @@ func TestSQLCReadsOnlyItsOwnSchemaAndAllowedPubContracts(t *testing.T) {
 	}
 }
 
-// 消費端的 query 只能呼叫 pub_* 函式，不能直接參照 pub.sql 為了 sqlc 宣告成表的形狀。
 func TestCheckPubShapeUseFlagsDirectReferences(t *testing.T) {
 	pub := "CREATE SCHEMA seller;\nCREATE TABLE seller.pub_exposable_store (store_id BIGINT NOT NULL);\n" +
 		"CREATE FUNCTION seller.pub_exposable_stores(at TIMESTAMPTZ) RETURNS SETOF seller.pub_exposable_store LANGUAGE sql STABLE AS $$ SELECT * FROM seller.pub_exposable_store $$;\n"
@@ -136,7 +133,6 @@ func TestCheckSQLCConfigFlagsForbiddenSchemas(t *testing.T) {
 			}
 		})
 	}
-	// 沒有自己資料的模組（沒有 db/schema.sql）：列了 schema.sql 或一份 pub.sql 都沒讀是違規，只讀依賴表允許的 pub.sql 才通過。
 	for name, tc := range map[string]struct{ config, want string }{
 		"沒有 schema.sql 卻列了":         {"version: \"2\"\nsql:\n  - schema: [\"schema.sql\", \"../../seller/db/pub.sql\"]\n", "模組沒有 db/schema.sql"},
 		"沒有 schema.sql 也沒有 pub.sql": {"version: \"2\"\nsql:\n  - schema: []\n", "至少要讀一份依賴表允許的 pub.sql"},
@@ -155,6 +151,16 @@ func TestCheckSQLCConfigFlagsForbiddenSchemas(t *testing.T) {
 	} {
 		if got := CheckSQLCConfig("social", []byte(ok), deps, true, strings.Contains(ok, "objects.sql")); len(got) != 0 {
 			t.Fatalf("合法的設定被判為違規：%v\n%s", got, ok)
+		}
+	}
+}
+
+func TestSQLCRejectsPlatformPub(t *testing.T) {
+	deps := map[string][]string{"reviewqueue": {"seller", "payment", "moderation"}}
+	for _, module := range []string{"contentmatch", "seller"} {
+		config := []byte("version: \"2\"\nsql:\n  - schema: \"../../platform/" + module + "/db/pub.sql\"\n")
+		if got := CheckSQLCConfig("reviewqueue", config, deps, false, false); !anyContains(got, "不得讀平台 pub.sql") {
+			t.Fatalf("platform %s pub was not rejected: %v", module, got)
 		}
 	}
 }
@@ -186,7 +192,6 @@ func TestCheckPubSQLFlagsAnythingButOwnPubShapes(t *testing.T) {
 	}
 }
 
-// 每個模組的 db/schema.sql 只有表、約束與索引（Atlas 只讀它），view、函式與型別在 db/objects.sql（單體規則 6）。
 func TestDesiredStateIsSplitBetweenSchemaAndObjects(t *testing.T) {
 	root := moduleRoot(t)
 	var files []string

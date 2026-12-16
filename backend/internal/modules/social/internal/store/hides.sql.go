@@ -12,8 +12,53 @@ import (
 	"uuid"
 )
 
-const insertCommentHide = `-- name: InsertCommentHide :one
+const availableLinkPosts = `-- name: AvailableLinkPosts :many
+SELECT id FROM social.posts WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
+`
 
+func (q *Queries) AvailableLinkPosts(ctx context.Context, postIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, availableLinkPosts, postIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const hasActiveCommentHide = `-- name: HasActiveCommentHide :one
+SELECT EXISTS (SELECT 1 FROM social.hides WHERE comment_id = $1 AND restored_at IS NULL)
+`
+
+func (q *Queries) HasActiveCommentHide(ctx context.Context, commentID *uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasActiveCommentHide, commentID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const hasActiveForumEntryHide = `-- name: HasActiveForumEntryHide :one
+SELECT EXISTS (SELECT 1 FROM social.hides WHERE forum_entry_id = $1 AND restored_at IS NULL)
+`
+
+func (q *Queries) HasActiveForumEntryHide(ctx context.Context, forumEntryID *uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasActiveForumEntryHide, forumEntryID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const insertCommentHide = `-- name: InsertCommentHide :one
 INSERT INTO social.hides (id, comment_id, reason_category, reason_text, source_ref, admin_id, hidden_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (comment_id) WHERE restored_at IS NULL AND comment_id IS NOT NULL
@@ -31,8 +76,6 @@ type InsertCommentHideParams struct {
 	Now            time.Time
 }
 
-// 買家寫的留言與討論區留言的隱藏紀錄，與買家的社群處分紀錄。計數由 hides 的 trigger 維護。
-// 同一則留言已經有未還原的隱藏時回既有的那一列（冪等）；回傳的 id 等於傳入的 id 才是新增。
 func (q *Queries) InsertCommentHide(ctx context.Context, arg InsertCommentHideParams) (SocialHide, error) {
 	row := q.db.QueryRow(ctx, insertCommentHide,
 		arg.ID,
@@ -106,9 +149,9 @@ func (q *Queries) InsertForumEntryHide(ctx context.Context, arg InsertForumEntry
 }
 
 const insertSanction = `-- name: InsertSanction :one
-INSERT INTO social.sanctions (id, buyer_id, kind, reason_category, reason_text, source_ref, admin_id, created_at, ends_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, buyer_id, kind, reason_category, reason_text, source_ref, admin_id, created_at, ends_at
+INSERT INTO social.sanctions (id, buyer_id, kind, reason_category, reason_text, source_ref, admin_id, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, buyer_id, kind, reason_category, reason_text, source_ref, admin_id, created_at
 `
 
 type InsertSanctionParams struct {
@@ -120,7 +163,6 @@ type InsertSanctionParams struct {
 	SourceRef      *string
 	AdminID        int64
 	Now            time.Time
-	EndsAt         *time.Time
 }
 
 func (q *Queries) InsertSanction(ctx context.Context, arg InsertSanctionParams) (SocialSanction, error) {
@@ -133,7 +175,6 @@ func (q *Queries) InsertSanction(ctx context.Context, arg InsertSanctionParams) 
 		arg.SourceRef,
 		arg.AdminID,
 		arg.Now,
-		arg.EndsAt,
 	)
 	var i SocialSanction
 	err := row.Scan(
@@ -145,7 +186,6 @@ func (q *Queries) InsertSanction(ctx context.Context, arg InsertSanctionParams) 
 		&i.SourceRef,
 		&i.AdminID,
 		&i.CreatedAt,
-		&i.EndsAt,
 	)
 	return i, err
 }
@@ -188,9 +228,6 @@ type ListHiddenContentOfRow struct {
 	HiddenAt       time.Time
 }
 
-// 買家自己被隱藏（未還原）的留言與討論區留言與理由：作者讀得到理由與自己的內容，別人讀不到。不含已刪除的內容（body 為 NULL 的列一定已刪除，
-// comments_scrubbed_check，所以這裡的 COALESCE 不會產生空字串）。
-// 新的在前，keyset：(hidden_at, id) 由大到小。留言沒有 store_id（0）、討論區留言沒有 post_id（零值 UUID）：sqlc 以第一段的型別推導欄位，不能用 NULL。
 func (q *Queries) ListHiddenContentOf(ctx context.Context, arg ListHiddenContentOfParams) ([]ListHiddenContentOfRow, error) {
 	rows, err := q.db.Query(ctx, listHiddenContentOf,
 		arg.MaxRows,
@@ -228,7 +265,7 @@ func (q *Queries) ListHiddenContentOf(ctx context.Context, arg ListHiddenContent
 }
 
 const listSanctions = `-- name: ListSanctions :many
-SELECT id, buyer_id, kind, reason_category, reason_text, source_ref, admin_id, created_at, ends_at FROM social.sanctions
+SELECT id, buyer_id, kind, reason_category, reason_text, source_ref, admin_id, created_at FROM social.sanctions
 WHERE buyer_id = $1
   AND (created_at, id) < ($2::timestamptz, $3::uuid)
 ORDER BY created_at DESC, id DESC
@@ -242,7 +279,6 @@ type ListSanctionsParams struct {
 	MaxRows      int32
 }
 
-// 買家自己的處分紀錄，新的在前。keyset：(created_at, id) 由大到小。
 func (q *Queries) ListSanctions(ctx context.Context, arg ListSanctionsParams) ([]SocialSanction, error) {
 	rows, err := q.db.Query(ctx, listSanctions,
 		arg.BuyerID,
@@ -266,7 +302,6 @@ func (q *Queries) ListSanctions(ctx context.Context, arg ListSanctionsParams) ([
 			&i.SourceRef,
 			&i.AdminID,
 			&i.CreatedAt,
-			&i.EndsAt,
 		); err != nil {
 			return nil, err
 		}
@@ -278,10 +313,95 @@ func (q *Queries) ListSanctions(ctx context.Context, arg ListSanctionsParams) ([
 	return items, nil
 }
 
+const readCommentForEvidence = `-- name: ReadCommentForEvidence :one
+SELECT actor_kind, actor_id, body, post_id, created_at AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.comments
+WHERE id = $1
+`
+
+type ReadCommentForEvidenceRow struct {
+	ActorKind  string
+	ActorID    int64
+	Body       *string
+	PostID     uuid.UUID
+	AuthoredAt time.Time
+	ExistsNow  bool
+}
+
+func (q *Queries) ReadCommentForEvidence(ctx context.Context, id uuid.UUID) (ReadCommentForEvidenceRow, error) {
+	row := q.db.QueryRow(ctx, readCommentForEvidence, id)
+	var i ReadCommentForEvidenceRow
+	err := row.Scan(
+		&i.ActorKind,
+		&i.ActorID,
+		&i.Body,
+		&i.PostID,
+		&i.AuthoredAt,
+		&i.ExistsNow,
+	)
+	return i, err
+}
+
+const readForumEntryForEvidence = `-- name: ReadForumEntryForEvidence :one
+SELECT actor_kind, actor_id, body, thread_id, created_at AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.forum_entries
+WHERE id = $1
+`
+
+type ReadForumEntryForEvidenceRow struct {
+	ActorKind  string
+	ActorID    int64
+	Body       *string
+	ThreadID   uuid.UUID
+	AuthoredAt time.Time
+	ExistsNow  bool
+}
+
+func (q *Queries) ReadForumEntryForEvidence(ctx context.Context, id uuid.UUID) (ReadForumEntryForEvidenceRow, error) {
+	row := q.db.QueryRow(ctx, readForumEntryForEvidence, id)
+	var i ReadForumEntryForEvidenceRow
+	err := row.Scan(
+		&i.ActorKind,
+		&i.ActorID,
+		&i.Body,
+		&i.ThreadID,
+		&i.AuthoredAt,
+		&i.ExistsNow,
+	)
+	return i, err
+}
+
+const readPostForEvidence = `-- name: ReadPostForEvidence :one
+SELECT store_id, body, image_asset_id, COALESCE(published_at, created_at)::timestamptz AS authored_at, (deleted_at IS NULL)::boolean AS exists_now
+FROM social.posts
+WHERE id = $1
+`
+
+type ReadPostForEvidenceRow struct {
+	StoreID      int64
+	Body         string
+	ImageAssetID *uuid.UUID
+	AuthoredAt   time.Time
+	ExistsNow    bool
+}
+
+func (q *Queries) ReadPostForEvidence(ctx context.Context, id uuid.UUID) (ReadPostForEvidenceRow, error) {
+	row := q.db.QueryRow(ctx, readPostForEvidence, id)
+	var i ReadPostForEvidenceRow
+	err := row.Scan(
+		&i.StoreID,
+		&i.Body,
+		&i.ImageAssetID,
+		&i.AuthoredAt,
+		&i.ExistsNow,
+	)
+	return i, err
+}
+
 const restoreCommentHide = `-- name: RestoreCommentHide :one
 UPDATE social.hides
 SET restored_at = $1, restored_by = $2, restore_reason = $3
-WHERE comment_id = $4 AND restored_at IS NULL
+WHERE comment_id = $4 AND restored_at IS NULL AND ($5::text IS NULL OR source_ref = $5::text)
 RETURNING id, comment_id, forum_entry_id, reason_category, reason_text, source_ref, admin_id, hidden_at, restored_at, restored_by, restore_reason
 `
 
@@ -290,15 +410,16 @@ type RestoreCommentHideParams struct {
 	AdminID   *int64
 	Reason    *string
 	CommentID *uuid.UUID
+	SourceRef *string
 }
 
-// 還原留言目前未還原的隱藏（留列不刪，之後可以再隱藏）；沒有未還原的隱藏沒有列。
 func (q *Queries) RestoreCommentHide(ctx context.Context, arg RestoreCommentHideParams) (SocialHide, error) {
 	row := q.db.QueryRow(ctx, restoreCommentHide,
 		arg.Now,
 		arg.AdminID,
 		arg.Reason,
 		arg.CommentID,
+		arg.SourceRef,
 	)
 	var i SocialHide
 	err := row.Scan(
@@ -320,7 +441,7 @@ func (q *Queries) RestoreCommentHide(ctx context.Context, arg RestoreCommentHide
 const restoreForumEntryHide = `-- name: RestoreForumEntryHide :one
 UPDATE social.hides
 SET restored_at = $1, restored_by = $2, restore_reason = $3
-WHERE forum_entry_id = $4 AND restored_at IS NULL
+WHERE forum_entry_id = $4 AND restored_at IS NULL AND ($5::text IS NULL OR source_ref = $5::text)
 RETURNING id, comment_id, forum_entry_id, reason_category, reason_text, source_ref, admin_id, hidden_at, restored_at, restored_by, restore_reason
 `
 
@@ -329,6 +450,7 @@ type RestoreForumEntryHideParams struct {
 	AdminID      *int64
 	Reason       *string
 	ForumEntryID *uuid.UUID
+	SourceRef    *string
 }
 
 func (q *Queries) RestoreForumEntryHide(ctx context.Context, arg RestoreForumEntryHideParams) (SocialHide, error) {
@@ -337,6 +459,7 @@ func (q *Queries) RestoreForumEntryHide(ctx context.Context, arg RestoreForumEnt
 		arg.AdminID,
 		arg.Reason,
 		arg.ForumEntryID,
+		arg.SourceRef,
 	)
 	var i SocialHide
 	err := row.Scan(

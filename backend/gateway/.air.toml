@@ -2,7 +2,6 @@ root = "."
 tmp_dir = "tmp"
 
 [build]
-# Path from monorepo root (Docker WORKDIR is /app)
 cmd = "sh -c 'cd /app/gateway && go build -o /app/tmp/main ./cmd/main.go'"
 bin = "./tmp/main"
 include_dir = ["gateway", "pkg"]

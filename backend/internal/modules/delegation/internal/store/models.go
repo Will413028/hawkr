@@ -30,8 +30,7 @@ type DelegationAdminOperationAuditLog struct {
 	ResourceName          *string
 	Result                string
 	BizCode               *int32
-	OperationReason       *string
-	CaseReference         *string
+	FailureReason         *string
 	RequestID             string
 	CorrelationID         string
 	IdempotencyKey        *string
@@ -43,10 +42,16 @@ type DelegationAdminOperationAuditLog struct {
 	ResourceVersionAfter  *int64
 	UserAgent             *string
 	RiskLevel             string
-	NotifySeller          bool
-	NotifiedAt            *time.Time
 	CreatedAt             time.Time
 	ConfirmedAt           *time.Time
+}
+
+type DelegationAdminOperationAuditLogItem struct {
+	AuditLogID            uuid.UUID
+	ResourceID            string
+	ResourceName          *string
+	ResourceVersionBefore *int64
+	ResourceVersionAfter  *int64
 }
 
 type DelegationDelegatedOperationSession struct {
@@ -62,18 +67,18 @@ type DelegationDelegatedOperationSession struct {
 	TargetStoreName       string
 	ReasonCode            string
 	ReasonLabel           string
-	CaseReference         *string
+	CaseReference         string
 	Capabilities          []string
 	IssuedAt              time.Time
 	ExpiresAt             time.Time
 	LastActiveAt          time.Time
 	EndedAt               *time.Time
+	EndReason             *string
 	RevokedAt             *time.Time
 	RevokedByAdminID      *int64
 	RevokeReason          *string
 	Status                string
 	Revision              int32
-	IdempotencyKey        string
 	CreateRequestID       string
 	CreateCorrelationID   string
 	CreateUserAgent       *string
@@ -95,7 +100,6 @@ type DelegationDelegationAuthorizationAuditLog struct {
 	CapabilitiesAfter    []string
 	EffectiveUntilBefore *time.Time
 	EffectiveUntilAfter  *time.Time
-	IdempotencyKey       *string
 	RequestID            *string
 	CorrelationID        *string
 	CreatedAt            time.Time

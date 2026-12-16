@@ -1,13 +1,6 @@
 package io.github.will413028.hawkr.payuni.model;
 
-/**
- * PayUni 商家金鑰憑證
- *
- * @param hashKey AES-256 金鑰（32 字元）
- * @param hashIv  GCM 初始向量（16 字元）
- */
 public record MerchantCredential(String hashKey, String hashIv) {
-
     public MerchantCredential {
         if (hashKey == null || hashKey.length() != 32) {
             throw new IllegalArgumentException(

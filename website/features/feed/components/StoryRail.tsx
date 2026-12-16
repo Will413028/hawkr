@@ -8,10 +8,7 @@ import { sellerPath } from "@/lib/seo/urls";
 
 export interface StoryItem {
 	id: number | string;
-	/**
-	 * Canonical storefront segment (`store_code`) when the payload that built
-	 * this item carried one — see `sellerPath`.
-	 */
+
 	storeCode?: string;
 	name: string;
 	avatar: string;
@@ -27,53 +24,29 @@ export interface StoryTab {
 
 interface StoryRailProps {
 	items: StoryItem[];
-	/**
-	 * Optional tabs rendered next to the "今日活躍商家" heading. The
-	 * component is purely presentational — actual filter wiring stays
-	 * with the parent page.
-	 */
+
 	tabs?: StoryTab[];
 	activeTab?: string;
 	onTabChange?: (key: string) => void;
 	isLoading?: boolean;
 	emptyMessage?: React.ReactNode;
-	/**
-	 * Optional click hook (used by carousel/modal flows). When provided,
-	 * the rail renders <button>s; otherwise it renders <Link>s straight
-	 * to the seller's storefront so the avatar is always navigable.
-	 */
+
 	onSelect?: (item: StoryItem) => void;
-	/** Market mobile groups these tabs inside its filter drawer. */
+
 	hideTabsOnMobile?: boolean;
-	/**
-	 * Reserve the region sub-line's height even before any item carries a
-	 * region. The feed rail first renders server post-derived stories (no
-	 * city/district) and then swaps to client seller-derived stories that DO
-	 * carry regions; without this, the sub-line appears on the swap and grows
-	 * every item by 16px, pushing the post grid down. Since #338 keeps the app
-	 * tree visible under the splash, that shift is now recorded by the Layout
-	 * Instability API and can leak into the visible fade — so the rail must be
-	 * height-stable from first paint, not merely once its data arrives.
-	 */
+
 	reserveRegion?: boolean;
 }
 
 const COLLAPSE_KEY = "feed-stories-collapsed";
 const COLLAPSE_MEDIA = "(max-width: 768px)";
 
-/**
- * 圓形頭像的「奶油裱框」：3px `surface-card` 內框把商家 logo 從頁面底色
- * 切開（很多 logo 是白底，沒有這層會糊在奶油背景上），外面再壓一條
- * `border-soft` 髮絲線收邊。常態刻意不上彩色環——彩色只留給 `hasUnread`，
- * 環才有語意；全部都亮的環等於沒有環。
- */
 const AVATAR_FRAME =
 	"relative block size-[72px] shrink-0 overflow-hidden rounded-full border-[3px] border-hk-surface-card bg-hk-surface-muted shadow-hk-sm transition-[box-shadow] duration-200 ease-out max-[768px]:size-[62px]";
 const AVATAR_FRAME_DEFAULT =
 	"ring-1 ring-hk-border-soft group-hover:ring-hk-primary-border";
 const AVATAR_FRAME_UNREAD = "ring-[1.5px] ring-hk-brand-secondary";
 
-/** 店名下方的第二行 — 有地區才有值，補上被 ellipsis 截斷的店名資訊。 */
 function regionLabel(item: StoryItem): string {
 	return [item.city, item.district]
 		.map((part) => part?.trim())
@@ -92,8 +65,6 @@ export default function StoryRail({
 	hideTabsOnMobile = false,
 	reserveRegion = false,
 }: StoryRailProps) {
-	// Collapse is a compact-screen affordance. If a mobile collapse state is
-	// restored on desktop, the rail becomes hidden while the toggle is hidden too.
 	const [collapsed, setCollapsed] = React.useState(false);
 	const [canCollapse, setCanCollapse] = React.useState(false);
 	const listId = React.useId();
@@ -135,10 +106,6 @@ export default function StoryRail({
 
 	const isCollapsed = canCollapse && collapsed;
 
-	// 只要有任何一家帶得出地區，整排都保留第二行的高度，否則同一排會出現
-	// 兩行 / 一行混排、名稱基線參差。`reserveRegion` 讓會被 client 補上地區的
-	// rail（feed 推薦商家）從 server 首屏就先保留這行高度，避免資料換手時整排
-	// 長高 16px 把下方貼文網格往下推（見 reserveRegion prop 註解）。
 	const showRegion = React.useMemo(
 		() => reserveRegion || items.some((item) => regionLabel(item).length > 0),
 		[items, reserveRegion],
@@ -225,11 +192,6 @@ export default function StoryRail({
 				)}
 			</header>
 			{items.length > 0 ? (
-				/* Instagram-style horizontal scroller — single row, swipe sideways
-				 * through merchants. The list breaks out of the page's 24px
-				 * (desktop) / 14px (mobile) gutter via negative side margins so
-				 * cards scroll edge-to-edge; the matching padding keeps the first
-				 * card visually flush with the content column. */
 				<ul
 					id={listId}
 					ref={listRef}
@@ -242,13 +204,7 @@ export default function StoryRail({
 						const frameClass = `${AVATAR_FRAME} ${
 							s.hasUnread ? AVATAR_FRAME_UNREAD : AVATAR_FRAME_DEFAULT
 						}`;
-						/**
-						 * Per the 2026-05 buyer-spec: the small store-badge icon at
-						 * the avatar's bottom-right is removed, and clicking the
-						 * avatar takes the buyer straight to the storefront
-						 * (`/sellers/:store_code`), not the seller's posts list. An item
-						 * without a store_code has no storefront link.
-						 */
+
 						const inner = (
 							<>
 								<span className={frameClass}>

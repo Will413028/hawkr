@@ -1,4 +1,3 @@
-// Package profile 提供買家 profile 與頭像操作。
 package profile
 
 import (
@@ -11,37 +10,32 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/mediaref"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/phone"
 )
 
-// Deps 外部依賴；clock 由組裝點注入。
 type Deps struct {
 	DB             *db.DB
-	Media          media.Media
-	Jobs           jobs.Enqueuer
+	Media          model.Media
 	Now            func() time.Time
 	NicknameNumber func() int
 	Logger         *slog.Logger
 }
 
-// Service 此子領域的 use case 容器。
 type Service struct {
 	deps Deps
 }
 
-// New 建立服務，外部依賴由組裝點提供。
 func New(deps Deps) *Service {
 	if deps.NicknameNumber == nil {
 		deps.NicknameNumber = func() int {
@@ -55,9 +49,6 @@ func New(deps Deps) *Service {
 	return &Service{deps: deps}
 }
 
-// Create 在建帳的 transaction 內建立帳號唯一的買家（ADR 2026-09-30-account-created-provisions-buyer）。買家不是
-// identity 的角色，不授予任何角色。一個帳號一生只有一個買家：同一帳號再建立違反 buyers_account，回錯誤使建帳整筆
-// 回滾，不重讀、不補建。
 func (service *Service) Create(ctx context.Context, accountID int64, suggested string) error {
 	if err := model.Positive(accountID); err != nil {
 		return err
@@ -80,7 +71,6 @@ func (service *Service) Create(ctx context.Context, accountID int64, suggested s
 	return nil
 }
 
-// Profile 讀取帳號目前存活的 stint。
 func (service *Service) Profile(ctx context.Context, id int64) (model.Profile, error) {
 	if err := model.Positive(id); err != nil {
 		return model.Profile{}, err
@@ -92,7 +82,6 @@ func (service *Service) Profile(ctx context.Context, id int64) (model.Profile, e
 	return stint.Profile(buyerRow), nil
 }
 
-// CurrentBuyerID 只讀取現任 stint 的業務鍵。
 func (service *Service) CurrentBuyerID(ctx context.Context, accountID int64) (int64, error) {
 	if err := model.Positive(accountID); err != nil {
 		return 0, err
@@ -104,7 +93,6 @@ func (service *Service) CurrentBuyerID(ctx context.Context, accountID int64) (in
 	return id, nil
 }
 
-// ProfileByBuyerID 讀取存活 profile；closed stint 回 NotFound。
 func (service *Service) ProfileByBuyerID(ctx context.Context, id int64) (model.Profile, error) {
 	if err := model.Positive(id); err != nil {
 		return model.Profile{}, err
@@ -119,7 +107,6 @@ func (service *Service) ProfileByBuyerID(ctx context.Context, id int64) (model.P
 	return stint.Profile(buyerRow), nil
 }
 
-// LockActive 在呼叫方的 transaction 內以共享鎖確認 stint 是營運中；沒有 transaction 是呼叫端的錯誤。
 func (service *Service) LockActive(ctx context.Context, id int64) error {
 	if err := model.Positive(id); err != nil {
 		return err
@@ -130,7 +117,30 @@ func (service *Service) LockActive(ctx context.Context, id int64) error {
 	return stint.RequireActiveShared(ctx, store.New(service.deps.DB.Conn(ctx)), id)
 }
 
-// AccountIDByBuyerID 只讀取 stint 的帳號鍵，包含已關閉的歷史 stint。
+func (service *Service) LockNotClosed(ctx context.Context, id int64) error {
+	if err := model.Positive(id); err != nil {
+		return err
+	}
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("buyer：LockNotClosed 必須在 transaction 內呼叫")
+	}
+	return stint.RequireNotClosedShared(ctx, store.New(service.deps.DB.Conn(ctx)), id)
+}
+
+func (service *Service) ShareLockByAccount(ctx context.Context, accountID int64) (deleted bool, err error) {
+	if err := model.Positive(accountID); err != nil {
+		return false, err
+	}
+	if _, ok := db.TxFrom(ctx); !ok {
+		return false, errors.New("buyer：ShareLockByAccount 必須在 transaction 內呼叫")
+	}
+	row, err := store.New(service.deps.DB.Conn(ctx)).LockBuyerSharedByAccount(ctx, accountID)
+	if err != nil {
+		return false, model.Error(err)
+	}
+	return row.Status == string(model.Closed) || row.PiiClearedAt != nil, nil
+}
+
 func (service *Service) AccountIDByBuyerID(ctx context.Context, id int64) (int64, error) {
 	if err := model.Positive(id); err != nil {
 		return 0, err
@@ -142,7 +152,21 @@ func (service *Service) AccountIDByBuyerID(ctx context.Context, id int64) (int64
 	return row.AccountID, nil
 }
 
-// BatchDisplay 批次讀取顯示資料，CLOSED stint 回 Deleted 且不回個資。
+func (service *Service) ListLiveAccounts(ctx context.Context, afterBuyerID int64, limit int) ([]model.AccountRef, error) {
+	if afterBuyerID < 0 || limit < 1 || limit > model.MaxLiveAccountsPage {
+		return nil, apperr.InvalidInput("買家分頁參數不合法")
+	}
+	rows, err := store.New(service.deps.DB.Conn(ctx)).ListLiveAccounts(ctx, store.ListLiveAccountsParams{AfterBuyerID: afterBuyerID, PageSize: int32(limit)}) //nolint:gosec // 上面已限制在 1 到 1000
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.AccountRef, len(rows))
+	for i, r := range rows {
+		out[i] = model.AccountRef{BuyerID: r.BuyerID, AccountID: r.AccountID}
+	}
+	return out, nil
+}
+
 func (service *Service) BatchDisplay(ctx context.Context, ids []int64) ([]model.Display, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
@@ -156,18 +180,19 @@ func (service *Service) BatchDisplay(ctx context.Context, ids []int64) ([]model.
 		if row.Deleted {
 			row.DisplayName = nil
 			row.Avatar = nil
+			row.AvatarAssetID = nil
 		}
 		result = append(result, model.Display{
-			BuyerID:     row.BuyerID,
-			DisplayName: row.DisplayName,
-			Avatar:      row.Avatar,
-			Deleted:     row.Deleted,
+			BuyerID:       row.BuyerID,
+			DisplayName:   row.DisplayName,
+			Avatar:        row.Avatar,
+			AvatarAssetID: row.AvatarAssetID,
+			Deleted:       row.Deleted,
 		})
 	}
 	return result, err
 }
 
-// BatchMeta 批次讀取存活 profile；未找到的 ID 略過。
 func (service *Service) BatchMeta(ctx context.Context, ids []int64) ([]model.Profile, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
@@ -183,7 +208,6 @@ func (service *Service) BatchMeta(ctx context.Context, ids []int64) ([]model.Pro
 	return result, err
 }
 
-// ResolvePrincipals 回傳存活 buyer_id 到 account_id 的映射；未回傳的 ID 為 unresolved。
 func (service *Service) ResolvePrincipals(ctx context.Context, ids []int64) (map[int64]int64, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
@@ -199,7 +223,6 @@ func (service *Service) ResolvePrincipals(ctx context.Context, ids []int64) (map
 	return result, err
 }
 
-// BuyerIDsByAccount 列出帳號所有目前與歷史 stint。
 func (service *Service) BuyerIDsByAccount(ctx context.Context, id int64) ([]int64, error) {
 	if err := model.Positive(id); err != nil {
 		return nil, err
@@ -211,13 +234,11 @@ func (service *Service) BuyerIDsByAccount(ctx context.Context, id int64) ([]int6
 	return result, nil
 }
 
-// StatsForAdmin 計算目前存活買家數量。
 func (service *Service) StatsForAdmin(ctx context.Context) (model.AdminStats, error) {
 	count, err := store.New(service.deps.DB.Conn(ctx)).Stats(ctx)
 	return model.AdminStats{Total: count}, err
 }
 
-// Validate 驗證提供的 profile 欄位，並正規化聯絡電話。
 func Validate(input *model.UpdateProfileInput, now time.Time) error {
 	if input.DisplayName != nil {
 		name := strings.TrimSpace(*input.DisplayName)
@@ -254,10 +275,6 @@ func nullableText(value string) *string {
 	return &value
 }
 
-// UpdateProfile 在買家列鎖內合併提供的欄位；未提供的欄位保留原值。
-// ExpectedVersion 必填；沒有任何欄位改變、也沒有換頭像時不寫入，版本不變。
-// AvatarStagedToken 帶上傳完成的 staged token 時換頭像：先在 transaction 外預檢（版本與合併後的文字驗證）
-// 並轉正圖片，再於同一個版本條件的 transaction 內寫入文字欄位與頭像、把被換掉的頭像記成退場並排入同步（mediaref）。
 func (service *Service) UpdateProfile(ctx context.Context, input model.UpdateProfileInput) (model.Profile, error) {
 	if err := model.Positive(input.BuyerID); err != nil {
 		return model.Profile{}, err
@@ -275,28 +292,6 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 		avatarToken = strings.TrimSpace(*input.AvatarStagedToken)
 	}
 
-	var asset media.Asset
-	if hasAvatar {
-		if _, ok := db.TxFrom(ctx); ok {
-			return model.Profile{}, apperr.FailedPrecondition("換圖必須在 transaction 外開始")
-		}
-		current, err := service.ProfileByBuyerID(ctx, input.BuyerID)
-		if err != nil {
-			return model.Profile{}, err
-		}
-		if current.Version != input.ExpectedVersion {
-			return model.Profile{}, apperr.VersionConflict("買家資料已被修改")
-		}
-		if _, _, err := service.mergeChecked(current, input); err != nil {
-			return model.Profile{}, err
-		}
-		ref := mediaref.AvatarRef(input.BuyerID)
-		asset, err = media.FinalizeField(ctx, service.deps.Media, media.Uploader{ID: current.AccountID}, media.Field{Name: "AvatarStagedToken"}, avatarToken, ref.Type)
-		if err != nil {
-			return model.Profile{}, err
-		}
-	}
-
 	var updated store.BuyerBuyer
 	err := service.deps.DB.InTx(ctx, func(ctx context.Context) error {
 		queries := store.New(service.deps.DB.Conn(ctx))
@@ -305,7 +300,7 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 			return err
 		}
 		if current.Version != input.ExpectedVersion {
-			return apperr.VersionConflict("買家資料已被修改")
+			return apperr.VersionConflict("the buyer profile was modified")
 		}
 		merged, textChanged, err := service.mergeChecked(stint.Profile(current), input)
 		if err != nil {
@@ -341,7 +336,7 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 				Version:     version,
 			})
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.VersionConflict("買家資料已被修改")
+				return apperr.VersionConflict("the buyer profile was modified")
 			}
 			if err != nil {
 				return err
@@ -350,8 +345,8 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 		}
 
 		if hasAvatar {
-			ref := mediaref.AvatarRef(input.BuyerID)
-			if err := mediaref.Reject(ctx, queries, ref, media.SyncCandidate{Field: "AvatarStagedToken", AssetID: asset.ID}); err != nil {
+			asset, err := media.ConfirmField(ctx, service.deps.Media, media.Uploader{ID: current.AccountID}, "AvatarStagedToken", avatarToken, media.VisibilityPublic)
+			if err != nil {
 				return err
 			}
 			row, err = queries.UpdateAvatar(ctx, store.UpdateAvatarParams{
@@ -362,17 +357,15 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 				Version:       version,
 			})
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.VersionConflict("買家資料已被修改")
+				return apperr.VersionConflict("the buyer profile was modified")
 			}
 			if err != nil {
 				return err
 			}
-			var retired []string
-			if current.AvatarAssetID != nil && *current.AvatarAssetID != asset.ID {
-				retired = append(retired, *current.AvatarAssetID)
-			}
-			if err := mediaref.Changed(ctx, queries, service.deps.Jobs, now, ref, retired...); err != nil {
-				return err
+			if retired := media.RetiredAssets(media.AssetIDs(current.AvatarAssetID), []uuid.UUID{asset.ID}); len(retired) > 0 {
+				if err := service.deps.Media.MarkDeleted(ctx, retired); err != nil {
+					return err
+				}
 			}
 		}
 

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -19,7 +20,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 )
 
-// get 以 token 打 path，回傳狀態碼。
 func (f *fixture) get(t *testing.T, path, tok string) int {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, f.url+path, nil)
@@ -38,7 +38,6 @@ func (f *fixture) get(t *testing.T, path, tok string) int {
 	return resp.StatusCode
 }
 
-// post 以 token 呼叫一支 Connect 方法（JSON 空訊息），回傳狀態碼與 Connect 的錯誤碼（成功時空字串）。
 func (f *fixture) post(t *testing.T, procedure, tok string) (int, string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, f.url+procedure, strings.NewReader("{}"))
@@ -59,10 +58,8 @@ func (f *fixture) post(t *testing.T, procedure, tok string) (int, string) {
 	return resp.StatusCode, body.Code
 }
 
-const kycDocument = "/api/files/admin/seller/kyc_applications/not-a-uuid/documents/id_card_front/0"
+const kycDocument = "/api/files/admin/seller/kyc_applications/not-a-uuid/documents/0"
 
-// 零角色的管理員（Access 白名單登入一次的人）：每一支 admin 方法都被拒絕，只有 GetSession 與 SignOut 成功；檔案與舊 gateway 的
-// 請求被擋在 handler 與轉發之前。沒有管理員 principal 的請求（沒有 token、顧客）照舊轉發。
 func TestAdminWithoutRolesIsDeniedEverywhereExceptTheExemptions(t *testing.T) {
 	t.Parallel()
 	var forwarded atomic.Int64
@@ -77,8 +74,10 @@ func TestAdminWithoutRolesIsDeniedEverywhereExceptTheExemptions(t *testing.T) {
 		"/hawkr.admin.identity.v1alpha1.IdentityAdminService/SignOut":    true,
 	}
 	procedures := adminauth.Procedures()
-	if len(procedures) != 80 {
-		t.Fatalf("admin 方法 %d 支，預期 80", len(procedures))
+	for procedure := range exempt {
+		if !slices.Contains(procedures, procedure) {
+			t.Fatalf("宣告表沒有豁免的 %s", procedure)
+		}
 	}
 	for _, procedure := range procedures {
 		status, code := f.post(t, procedure, tok)
@@ -103,7 +102,6 @@ func TestAdminWithoutRolesIsDeniedEverywhereExceptTheExemptions(t *testing.T) {
 		t.Fatalf("零角色的管理員被轉發了 %d 次", n)
 	}
 
-	// 沒有管理員 principal：照舊轉發。
 	if got := f.get(t, "/api/v1/public/stores", ""); got != http.StatusNoContent {
 		t.Errorf("沒有 token = %d", got)
 	}
@@ -115,7 +113,6 @@ func TestAdminWithoutRolesIsDeniedEverywhereExceptTheExemptions(t *testing.T) {
 	}
 }
 
-// OWNER 通過每一道檢查；撤銷之後的下一個請求就被拒（不快取）。
 func TestOwnerPassesEveryCheckAndRevocationTakesEffectOnTheNextRequest(t *testing.T) {
 	t.Parallel()
 	var forwarded atomic.Int64
@@ -137,7 +134,6 @@ func TestOwnerPassesEveryCheckAndRevocationTakesEffectOnTheNextRequest(t *testin
 	if _, err := admin.ListAccounts(ctx, connect.NewRequest(&adminpb.ListAccountsRequest{})); err != nil {
 		t.Fatalf("OWNER 的 ListAccounts = %v", err)
 	}
-	// 檔案路由過了權限的檢查（不合法的申請 ID 由 handler 回 404）。
 	if got := f.get(t, kycDocument, tok); got != http.StatusNotFound {
 		t.Errorf("OWNER 讀 /api/files/admin = %d，預期通過檢查後由 handler 回 404", got)
 	}
@@ -161,7 +157,6 @@ func TestOwnerPassesEveryCheckAndRevocationTakesEffectOnTheNextRequest(t *testin
 	}
 }
 
-// 顧客的 token 打 admin 的方法與檔案路由仍是 audience 的拒絕。
 func TestCustomerTokenCannotReachAdminRoutes(t *testing.T) {
 	t.Parallel()
 	f := setup(t, options{})

@@ -1,13 +1,5 @@
 name: TS packages
 
-# website 與 admin 共用、不是 API 生成物的 TS 套件（packages/hawkr-api-ts 在 api-contract.yml）：lint（tsc、biome）、test。
-# 生成物 drift 由各套件的生成來源 workflow 守（packages/hawkr-twaddr-ts 在 twaddr-generated-diff.yml）；
-# packages/hawkr-icons-ts 的生成來源在 node_modules，drift 測試在套件自己的 test（這裡）。
-# website 與 admin 以 workspace 依賴這些套件，TS 套件（packages/hawkr-*-ts）改動時一併重跑。
-# @hawkr/ui-text 的 messages、keys 與 golden 是生成物（backend/cmd/uitext-gen，drift 在 ui-text-generated-diff.yml）；
-# 它依賴 @hawkr/api 的 enum 型別，所以 packages/hawkr-api-ts 改動也重跑。
-# Dart 套件 packages/hawkr_* 不在這裡（在 dart-packages.yml）；底線與連字號不同，下面的 glob 不會匹配它們。
-
 on:
   pull_request:
     paths: &package_paths
@@ -15,7 +7,6 @@ on:
       - 'packages/hawkr-twaddr-ts/**'
       - 'packages/hawkr-ui-text-ts/**'
       - 'packages/hawkr-api-ts/**'
-      # 根目錄的 pnpm workspace（一份 lockfile 與工具版本）。
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'pnpm-lock.yaml'
@@ -44,7 +35,7 @@ jobs:
       matrix:
         package: ['@hawkr/icons', '@hawkr/twaddr', '@hawkr/ui-text']
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install

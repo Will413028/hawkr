@@ -9,7 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// 每個檢查分支的錯誤訊息來自 social/internal/text 的目錄（不是 Go 裡的字面常數），而且貼文內文與留言各用自己的稱呼。
 func TestBodyMessagesComeFromCatalog(t *testing.T) {
 	cases := []struct {
 		name     string

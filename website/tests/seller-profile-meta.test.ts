@@ -4,10 +4,6 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-// This Node-only render test has no CSS loader. Intercept only the two inert
-// seller chrome stylesheets reached by SellerProfileV2; all business and render
-// modules remain real, so the markup assertions below keep exercising the
-// production SellerProfileMeta implementation.
 const sellerChromeStyles = new Set([
 	new URL("../styles/features/seller-profile.css", import.meta.url).href,
 	new URL("../styles/features/seller-share-card.css", import.meta.url).href,
@@ -74,4 +70,28 @@ test("seller profile inserts separators only between visible meta items", () => 
 		2,
 	);
 	assert.match(markup, /台北市 · 信義區/);
+});
+
+test("seller profile meta shows an unset review count as a dash, and a real zero as 0", () => {
+	const unset = renderToStaticMarkup(
+		createElement(SellerProfileMeta, {
+			rating: "4.5",
+			totalReviews: null,
+			location: "",
+			subscribers: 3,
+			websiteUrl: "",
+		}),
+	);
+	assert.match(unset, /<span>\(—\)<\/span>/);
+	assert.doesNotMatch(unset, /<span>\(0\)<\/span>/);
+	const zero = renderToStaticMarkup(
+		createElement(SellerProfileMeta, {
+			rating: "4.5",
+			totalReviews: 0,
+			location: "",
+			subscribers: 3,
+			websiteUrl: "",
+		}),
+	);
+	assert.match(zero, /<span>\(0\)<\/span>/);
 });

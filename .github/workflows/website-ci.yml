@@ -5,19 +5,11 @@ on:
     paths:
       - 'website/**'
       - 'api/**'
-      # 共用的 TS 生成碼與 Connect 執行期（import 自 @hawkr/api）。
       - 'packages/hawkr-api-ts/**'
-      # 共用的鄉鎮市區代碼表與查詢（import 自 @hawkr/twaddr）。
       - 'packages/hawkr-twaddr-ts/**'
-      # 共用文案目錄（import 自 @hawkr/ui-text）。
       - 'packages/hawkr-ui-text-ts/**'
-      # website 的測試直接讀 gateway 的 AG-UI golden fixture。
       - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
-      # design:check 比對兩支 App 的 theme 與 web 的 token 契約。
-      - 'buyer-app/lib/core/theme/**'
-      - 'seller-app/lib/core/theme/**'
-      # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
-      # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
+      - 'admin/src/**'
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'patches/**'
@@ -30,19 +22,11 @@ on:
     paths:
       - 'website/**'
       - 'api/**'
-      # 共用的 TS 生成碼與 Connect 執行期（import 自 @hawkr/api）。
       - 'packages/hawkr-api-ts/**'
-      # 共用的鄉鎮市區代碼表與查詢（import 自 @hawkr/twaddr）。
       - 'packages/hawkr-twaddr-ts/**'
-      # 共用文案目錄（import 自 @hawkr/ui-text）。
       - 'packages/hawkr-ui-text-ts/**'
-      # website 的測試直接讀 gateway 的 AG-UI golden fixture。
       - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
-      # design:check 比對兩支 App 的 theme 與 web 的 token 契約。
-      - 'buyer-app/lib/core/theme/**'
-      - 'seller-app/lib/core/theme/**'
-      # 根目錄的 pnpm workspace（兩個 app 共用一份 lockfile 與工具版本）。
-      # workspace 層級的 audit 與 override 檢查在 workspace-ci.yml，不在這裡。
+      - 'admin/src/**'
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'patches/**'
@@ -64,30 +48,62 @@ defaults:
     working-directory: website
 
 env:
-  # admin/website 的 `prepare` 會跑 `lefthook install`，CI 不需要 git hooks。
-  LEFTHOOK: '0'
-  # 測試與 build 的預先渲染不得連到任何真的主機。API base 沒設時，dev flavor 會落到本機單體
-  # （website/lib/config/env.ts 的 DEV_GATEWAY_HOST，http://localhost:8080），`next build` 的預先渲染就會對它發請求。這裡釘到 loopback
-  # 的丟棄埠：頁面在後端不可用時本來就要能預先渲染（降級），測試另有守衛（website/tests/setup/hermetic.mjs）。
   API_BASE_URL: http://127.0.0.1:9/api/v1
   NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:9/api/v1
 
 jobs:
-  verify:
-    name: Lint, test, build
+  lint:
+    name: Lint、靜態檢查與 node:test 單元測試
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install
       - run: pnpm run lint
+      - name: 分層依賴方向
+        run: pnpm run architecture:check
       - name: 三端 design token 與契約一致
-        run: pnpm run design:check --apps-root ..
+        run: pnpm run design:check
+      - name: 色彩對比（contrast.py）
+        run: pnpm run contrast:check
       - run: pnpm run test:unit
+      - name: 硬寫中文 baseline 不得比 merge-base 變大
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "跳過：沒有可比對的基準 commit（新分支或首次 push）。"; exit 0
+          fi
+          if ! git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
+            echo "跳過：取不到基準 commit $BASE_SHA。"; exit 0
+          fi
+          if ! git show "$BASE_SHA:website/scripts/hardcoded-han-baseline.json" > "$RUNNER_TEMP/base.json"; then
+            echo "跳過：基準 commit 沒有 baseline 檔。"; exit 0
+          fi
+          pnpm exec tsx scripts/check-hardcoded-han.ts --check-baseline-against "$RUNNER_TEMP/base.json"
+
+  vitest:
+    name: vitest
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm-install
       - run: pnpm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm-install
       - run: pnpm run build
-      # build 產出的檢查：分享圖在根 layout 之下的頁面是否還在（Next 的 metadata 合併只有 build 之後看得到）。
       - name: build 產出（分享圖）
         run: pnpm run test:build-output

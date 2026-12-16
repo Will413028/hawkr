@@ -11,16 +11,13 @@ import { useQueryIdentity } from "./useQueryIdentity";
 
 interface UseMyAfterSalesResult {
 	records: AfterSaleCase[];
-	/** `orderNo → latest AfterSaleCase` — INCLUDES terminal cases (the buyer
-	 * needs to see a rejected case so they can appeal). */
+
 	lookup: Map<string, AfterSaleCase>;
 	loading: boolean;
 	error: string | null;
 	refresh: () => Promise<void>;
 }
 
-/** Latest case per order, all statuses (buyer view — unlike the seller lookup
- * which hides rejected/cancelled). */
 function buildBuyerLookup(
 	cases: ReadonlyArray<AfterSaleCase>,
 ): Map<string, AfterSaleCase> {
@@ -35,10 +32,6 @@ function buildBuyerLookup(
 	return map;
 }
 
-/**
- * Buyer-side after-sale list + `orderNo` lookup. Drives the 售後歷史 page and
- * the order-detail after-sale summary block. Scoped to the logged-in buyer.
- */
 export function useMyAfterSales(): UseMyAfterSalesResult {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();

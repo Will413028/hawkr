@@ -1,7 +1,7 @@
 # image-gateway
 
 全平台圖片唯一公開出口（Cloudflare Worker）。對應
-[49 號設計書：多媒體儲存與圖片服務（Cloudflare R2 & Image Gateway）](../../docs/詳細設計書/49-多媒體儲存與圖片服務（Cloudflare%20R2%20&%20Image%20Gateway）詳細設計書.md)。
+[49 號設計書：多媒體儲存與圖片服務（Cloudflare R2 & Image Gateway）](../../docs/detailed-design/49-cloudflare-r2-and-image-gateway-detailed-design.md)。
 
 ## 職責
 
@@ -54,7 +54,7 @@ binding，見 `src/index.ts` 的 `negotiateFormat` 註解）。
 npm install
 npm run dev          # wrangler dev，本地跑（無 R2/Images 遠端連線時走 miniflare 模擬）
 npm run typecheck    # tsc --noEmit（會先跑 wrangler types 產生 worker-configuration.d.ts）
-npm test             # vitest run，跑在 workerd runtime（@cloudflare/vitest-pool-workers）
+npm test             # vitest run，跑在 workerd runtime（@cloudflare/vitest-plugin）
 ```
 
 `worker-configuration.d.ts` 是 `wrangler types` 產生的型別檔（依 `wrangler.toml` 的

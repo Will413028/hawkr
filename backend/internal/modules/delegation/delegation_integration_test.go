@@ -5,16 +5,24 @@ package delegation
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"io"
 	"log/slog"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -25,47 +33,104 @@ var pg *testdb.Server
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type fixture struct {
-	m            *Module
-	identity     *identity.Module
-	db           *db.DB
-	bus          *events.Bus
-	now          time.Time
-	completed    []DelegationOperationCompleted
-	completedErr error
-	// storeFn 是 seller 的替身：依店家 ID 回店家或錯誤，預設是營業中的店家。
-	storeFn func(id int64) (seller.Store, error)
+	m          *Module
+	identity   *identity.Module
+	db         *db.DB
+	bus        *events.Bus
+	now        time.Time
+	storeFn    func(id int64) (seller.Store, error)
+	social     Social
+	realSocial *social.Module
+	catalog    *catalog.Module
+	media      *media.Fake
+	sellers    *seller.Reader
+	nextID     int64
+}
+
+type noSchedules struct{}
+
+func (noSchedules) CancelScheduledBy(context.Context, social.ScheduleKind, []string, social.CancelReason) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (noSchedules) CancelDelegatedSchedulesOfStore(context.Context, int64, social.CancelReason) ([]uuid.UUID, error) {
+	return nil, nil
 }
 
 type fakeSeller struct{ f *fixture }
 
 func (s fakeSeller) Store(_ context.Context, id int64) (seller.Store, error) { return s.f.storeFn(id) }
 
-func setup(t *testing.T) *fixture {
+func setup(t *testing.T) *fixture { return build(t, false) }
+
+func build(t *testing.T, withSocial bool) *fixture {
 	t.Helper()
-	f := &fixture{now: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC), storeFn: liveFn}
-	d := pg.NewDB(t, testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
-		migrate.Module{Name: "delegation", Dir: Migrations()},
-	))
+	f := &fixture{now: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC), storeFn: liveFn, social: noSchedules{}}
+	modules := []migrate.Module{
+		{Name: "identity", Dir: identity.Migrations()},
+		{Name: "delegation", Dir: Migrations()},
+	}
+	if withSocial {
+		modules = append(modules,
+			migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
+			migrate.Module{Name: "seller", Dir: seller.Migrations()},
+			migrate.Module{Name: "social", Dir: social.Migrations()},
+			migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
+		)
+	}
+	steps := []testdb.Step{testdb.Migrations(modules...)}
+	if withSocial {
+		steps = append([]testdb.Step{testdb.Jobs()}, steps...)
+	}
+	d := pg.NewDB(t, steps...)
 	f.db = d
 	f.bus = events.NewBus()
-	events.Subscribe(f.bus, func(_ context.Context, e DelegationOperationCompleted) error {
-		if f.completedErr != nil {
-			return f.completedErr
-		}
-		f.completed = append(f.completed, e)
-		return nil
-	})
 	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if withSocial {
+		f.media = media.NewFake()
+		f.media.Key = func(token string) string { return "post/" + token + ".jpg" }
+		f.sellers = seller.NewReader(d, func() time.Time { return f.now })
+		f.realSocial = social.New(social.Deps{
+			DB: d, Events: f.bus, Media: f.media, Fingerprints: f.media, Jobs: &queue{}, Stores: f.sellers, StoreBlocks: noStoreBlocks{},
+			HasOpenMatchReview:  func(context.Context, uuid.UUID) (bool, error) { return false, nil },
+			ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: NewScheduleAuthorizer(f.deps())},
+			NewID:               uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		})
+		f.social = f.realSocial
+		f.catalog = catalog.New(withScreenStubs(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: f.media, Events: f.bus, Restock: noRestock{}, Jobs: &queue{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
+	}
 	f.m = f.newDelegation()
 	events.Subscribe(f.bus, f.m.OnAdminRoleRevoked)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnPostPublished)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnPostCreated)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnPostUpdated)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnPostUnpublished)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnPostScheduled)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnPostPublishRepeated)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnPostUnpublishRepeated)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductCreated)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductUpdated)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductPublished)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductUnpublished)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductPublishRepeated)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductUnpublishRepeated)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductsUnpublished)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductDrafted)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductDraftRepeated)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductDeleted)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductStockAdjusted)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, f.m.OnProductStockSet)
+	events.Subscribe(f.bus, f.m.OnStoreSuspended)
+	events.Subscribe(f.bus, f.m.OnStoreClosed)
 	return f
 }
 
-func (f *fixture) newDelegation() *Module {
-	return New(Deps{DB: f.db, Events: f.bus, Identity: f.identity, Seller: fakeSeller{f},
-		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+func (f *fixture) deps() Deps {
+	return Deps{DB: f.db, Events: f.bus, Identity: f.identity, Seller: fakeSeller{f}, Social: f.social,
+		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 }
+
+func (f *fixture) newDelegation() *Module { return New(f.deps()) }
 
 func (f *fixture) admin(t *testing.T, email string) int64 {
 	t.Helper()
@@ -77,7 +142,6 @@ func (f *fixture) admin(t *testing.T, email string) int64 {
 	return id
 }
 
-// grantOwner 授予管理員 OWNER：開始代行要有 delegation.sessions.create 權限（ADR 2026-10-04-admin-roles）。
 func (f *fixture) grantOwner(t *testing.T, id int64) {
 	t.Helper()
 	_, err := f.identity.GrantAdminRole(context.Background(), identity.AdminRoleChangeInput{
@@ -88,7 +152,6 @@ func (f *fixture) grantOwner(t *testing.T, id int64) {
 	}
 }
 
-// deleteAdmin 模擬管理員的列不見了（測試顯示名稱查不到時的容錯）：角色與事件參照管理員，要先清掉。
 func (f *fixture) deleteAdmin(t *testing.T, id int64) {
 	t.Helper()
 	ctx := context.Background()
@@ -115,3 +178,26 @@ func (f *fixture) count(t *testing.T, query string, args ...any) int {
 func tokenHash(value string) []byte { hash := sha256.Sum256([]byte(value)); return hash[:] }
 
 func ptr[T any](value T) *T { return &value }
+
+type queue struct{}
+
+func (*queue) Enqueue(ctx context.Context, _ river.JobArgs, _ *river.InsertOpts) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("enqueue outside transaction")
+	}
+	return nil
+}
+
+type noStoreBlocks struct{}
+
+func (noStoreBlocks) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) { return false, nil }
+
+func (noSchedules) PendingSchedulerRefs(context.Context, social.ScheduleKind) ([]string, error) {
+	return nil, nil
+}
+
+type noRestock struct{}
+
+func (noRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
+
+func (noRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error { return nil }

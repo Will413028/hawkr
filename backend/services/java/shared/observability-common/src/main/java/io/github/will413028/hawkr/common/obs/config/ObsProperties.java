@@ -5,33 +5,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Configuration properties for observability library.
- * Bound to prefix "hawkr.obs" in application.yml.
- */
 @ConfigurationProperties(prefix = "hawkr.obs")
 public class ObsProperties {
-
-    /**
-     * The canonical service name (required).
-     * Example: product-service, media-service
-     */
     private String service;
 
-    /**
-     * @deprecated No longer used by the library.
-     */
     @Deprecated
     private String env;
 
-    /**
-     * gRPC configuration.
-     */
     private Grpc grpc = new Grpc();
 
-    /**
-     * Access log configuration.
-     */
     private AccessLog accessLog = new AccessLog();
 
     public String getService() {
@@ -42,17 +24,11 @@ public class ObsProperties {
         this.service = service;
     }
 
-    /**
-     * @deprecated No longer used by the library.
-     */
     @Deprecated
     public String getEnv() {
         return env;
     }
 
-    /**
-     * @deprecated No longer used by the library.
-     */
     @Deprecated
     public void setEnv(String env) {
         this.env = env;
@@ -74,15 +50,7 @@ public class ObsProperties {
         this.accessLog = accessLog;
     }
 
-    /**
-     * gRPC specific configuration.
-     */
     public static class Grpc {
-
-        /**
-         * Map of target name to GrpcTarget configuration.
-         * Only required if this service acts as a gRPC client.
-         */
         private Map<String, GrpcTarget> targets = new HashMap<>();
 
         public Map<String, GrpcTarget> getTargets() {
@@ -94,26 +62,9 @@ public class ObsProperties {
         }
     }
 
-    /**
-     * Access log configuration for gRPC server.
-     * Controls when and how access logs are emitted.
-     */
     public static class AccessLog {
-
-        /**
-         * Sample rate for OK requests (0.0 to 1.0).
-         * - 0.0 = never log OK requests (default)
-         * - 0.01 = 1% of OK requests
-         * - 1.0 = all OK requests (not recommended for production)
-         * ERROR and SLOW requests are always logged regardless of this setting.
-         */
         private double okSampleRate = 0.0;
 
-        /**
-         * Threshold in milliseconds for slow request detection.
-         * Requests exceeding this duration will be logged as WARN.
-         * Default: 1000ms (1 second)
-         */
         private long slowThresholdMs = 1000;
 
         public double getOkSampleRate() {

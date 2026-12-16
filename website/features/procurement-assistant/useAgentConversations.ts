@@ -1,11 +1,12 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiClient } from "@/lib/api/client";
 import { accountQueryFn } from "@/lib/auth/account-query";
 import { useAccountStatus } from "@/lib/auth/use-account-status";
 import { toast } from "@/lib/feedback/toast";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import {
 	type AgentConversationPage,
@@ -16,6 +17,7 @@ import {
 	fetchAgentTranscript,
 	renameAgentConversation,
 } from "./conversations";
+import { fetchProcurementSnapshot } from "./snapshot";
 
 const EMPTY_PAGE: AgentConversationPage = {
 	records: [],
@@ -24,16 +26,11 @@ const EMPTY_PAGE: AgentConversationPage = {
 	available: false,
 };
 
-/**
- * Hawkr Agent 對話列表（B-244 Ask 1）。照 useConversations 的慣例：
- * identity-scoped key、placeholderData（非 initialData）、30s 全域
- * staleTime。端點尚未部署時 fetch 層回 available:false 的空頁——
- * 側欄不長出 agent 區段，不當錯誤呈現。
- */
 export function useAgentConversations(enabled = true) {
 	const status = useAccountStatus();
 	const queryIdentity = useQueryIdentity();
 	const queryClient = useQueryClient();
+	const defaults = useDefaultErrorText();
 	const queryKey = queryKeys.assistant.conversations(queryIdentity);
 	const shouldFetch = enabled && status === "signedIn";
 	const query = useQuery({
@@ -46,15 +43,6 @@ export function useAgentConversations(enabled = true) {
 	});
 	const page = shouldFetch ? (query.data ?? EMPTY_PAGE) : EMPTY_PAGE;
 
-	/**
-	 * hover／focus 某一列時先把該對話的紀錄與快照抓進快取。
-	 *
-	 * 冷快取切換實測會閃約 370ms 的骨架（右側 workspace 因路由參數變更而
-	 * remount，掛載時快取沒東西可讀）。滑過去的那段時間剛好夠抓完，點下去
-	 * 就直接有內容。prefetchQuery 會遵守 staleTime，所以同一列反覆 hover
-	 * 不會重打；snapshot 這裡刻意給 15s staleTime（避免 hover 洗 API），
-	 * 還原路徑仍用 staleTime 0 在背景校正 stage。
-	 */
 	const prefetch = async (conversationId: string) => {
 		if (!shouldFetch) return;
 		const transcript = await queryClient
@@ -71,12 +59,7 @@ export function useAgentConversations(enabled = true) {
 					queryIdentity,
 					transcript.requestId,
 				),
-				queryFn: async () => {
-					const env = await apiClient.authed.get<unknown>(
-						`/buyers/me/procurement/requests/${transcript.requestId}/snapshot`,
-					);
-					return (env as { data: unknown }).data;
-				},
+				queryFn: () => fetchProcurementSnapshot(transcript.requestId),
 				staleTime: 15_000,
 			})
 			.catch(() => {});
@@ -91,16 +74,13 @@ export function useAgentConversations(enabled = true) {
 		prefetch,
 		conversations: page.records,
 		available: page.available,
-		/** 後端還有更多沒抓下來——側欄用它讓「找不到對話」的文案誠實。 */
+
 		hasMore: page.hasMore,
 		loading:
 			status === "unknown" ||
 			query.isLoading ||
 			(query.isFetching && query.isPlaceholderData),
 		async rename(conversationId: string, title: string) {
-			// 樂觀改名＋失敗還原；成功後仍 invalidate 讓伺服器版（可能截斷／
-			// 正規化過）覆寫本地樂觀值。先 cancelQueries：in-flight refetch
-			// 落地會蓋掉樂觀值，previous 也要是 post-settlement 快照。
 			await queryClient.cancelQueries({ queryKey });
 			const previous =
 				queryClient.getQueryData<AgentConversationPage>(queryKey);
@@ -119,17 +99,15 @@ export function useAgentConversations(enabled = true) {
 			);
 			try {
 				await renameAgentConversation(conversationId, title);
-			} catch {
+			} catch (err) {
 				queryClient.setQueryData(queryKey, previous);
-				toast.error("改名失敗，請重試");
+				toast.error(errorText(err, defaults));
 				return false;
 			}
 			void invalidate();
 			return true;
 		},
-		/** 刪除＝樂觀移除＋sonner 復原（規劃 Wave 4 規格）。契約沒有還原
-		 * 端點，所以「復原」是取消尚未送出的 DELETE，不是 un-delete——
-		 * toast 存活期間不打後端，逾時或關閉才真正送出。 */
+
 		async remove(conversationId: string) {
 			await queryClient.cancelQueries({ queryKey });
 			const previous =
@@ -151,9 +129,9 @@ export function useAgentConversations(enabled = true) {
 				void (async () => {
 					try {
 						await deleteAgentConversation(conversationId);
-					} catch {
+					} catch (err) {
 						queryClient.setQueryData(queryKey, previous);
-						toast.error("刪除失敗，請重試");
+						toast.error(errorText(err, defaults));
 						return;
 					}
 					void invalidate();

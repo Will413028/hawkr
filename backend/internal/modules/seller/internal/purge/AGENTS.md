@@ -1,6 +1,6 @@
 # seller/internal/purge
 
-關店後的兩段清理。
+關店後的兩段清理。規格：`backend/docs/modules/seller/lifecycle.md`。
 
 ## 不變量
 

@@ -11,13 +11,6 @@ import {
 	shouldTrackPageView,
 } from "./page-view-privacy";
 
-/**
- * Fire page_view on initial render and every App Router pathname/search change.
- * The command queue is initialized independently from the delayed external GA
- * script, so early page views are retained. Role segmentation is handled by
- * useAnalyticsIdentity; role hydration/switches must not count as navigation.
- * Must be wrapped in <Suspense> (useSearchParams).
- */
 export default function NavigationEvents() {
 	const pathname = usePathname();
 	const searchParams = useSearchParams();

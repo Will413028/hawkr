@@ -16,7 +16,17 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/known/emptypb"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1/bizcalendarv1alpha1connect"
+	catalogv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
+	couponv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
+	delegationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1/delegationv1alpha1connect"
+	discoveryv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
+	imageaiv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
+	moderationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+	notificationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1/notificationv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
+	socialv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
@@ -27,8 +37,6 @@ func principal(kind identity.PrincipalKind, id int64, roles ...adminperm.Role) i
 	return identity.Principal{Kind: kind, ID: id, AdminRoles: roles}
 }
 
-// declaredServices 是宣告表涵蓋的 service 的 descriptor（由 protoregistry 查，生成碼的 init 已註冊）。實際掛載的對照在
-// httpapi 的 connectServices；這裡只驗證 Check 本身的雙向比對。
 func declaredServices(t *testing.T) []protoreflect.ServiceDescriptor {
 	t.Helper()
 	seen := map[string]bool{}
@@ -56,14 +64,13 @@ func methodCount(t *testing.T) int {
 	return n
 }
 
-// 宣告表與每個 admin service 的方法一一對應；少一個宣告、多一個指向不存在的方法的宣告、宣告了不在目錄的權限，都不能啟動。
 func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	svcs := declaredServices(t)
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 80 {
-		t.Fatalf("declarations=%d methods=%d，預期 80", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 141 {
+		t.Fatalf("declarations=%d methods=%d，預期 141", got, want)
 	}
 
 	for procedure := range declarations {
@@ -75,7 +82,7 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	}
 
 	stale := maps.Clone(declarations)
-	stale["/hawkr.admin.identity.v1alpha1.IdentityAdminService/NoSuchMethod"] = requires(adminperm.IdentityAccountsList)
+	stale["/hawkr.admin.identity.v1alpha1.IdentityAdminService/NoSuchMethod"] = requires(adminperm.IdentityAccountsList, auditReadOnly)
 	if err := checkDeclarations(stale, svcs); err == nil || !strings.Contains(err.Error(), "NoSuchMethod 有宣告，但 service 沒有這個方法") {
 		t.Errorf("多出不存在的方法：err=%v", err)
 	}
@@ -83,10 +90,12 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	const procedure = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/ListAccounts"
 	for name, d := range map[string]declaration{
 		"空宣告":        {},
-		"權限又豁免":      {permission: adminperm.IdentityAccountsList, exemptReason: "理由"},
-		"不在目錄的權限":    requires("identity.no_such.list"),
-		"沒有理由的豁免":    exempt(""),
-		"權限的值是空字串後綴": requires(" "),
+		"權限又豁免":      {permission: adminperm.IdentityAccountsList, exemptReason: "理由", audit: auditReadOnly},
+		"不在目錄的權限":    requires("identity.no_such.list", auditReadOnly),
+		"沒有理由的豁免":    exempt("", auditReadOnly),
+		"權限的值是空字串後綴": requires(" ", auditReadOnly),
+		"沒有紀錄模式":     requires(adminperm.IdentityAccountsList, ""),
+		"不認得的紀錄模式":   requires(adminperm.IdentityAccountsList, "later"),
 	} {
 		table := maps.Clone(declarations)
 		table[procedure] = d
@@ -96,7 +105,6 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	}
 }
 
-// 豁免只有「我是誰」與登出（ADR 2026-10-04-admin-roles〈權限的定義與檢查點〉）。
 func TestOnlyGetSessionAndSignOutAreExempt(t *testing.T) {
 	var exempted []string
 	for procedure, d := range declarations {
@@ -114,14 +122,19 @@ func TestOnlyGetSessionAndSignOutAreExempt(t *testing.T) {
 	}
 }
 
-// 每個權限最多被一支方法使用：一支方法一個權限。
+func sharesCreatePermission(a, b string) bool {
+	start := delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure
+	handoff := delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure
+	return (a == start && b == handoff) || (a == handoff && b == start)
+}
+
 func TestEachPermissionBelongsToOneMethod(t *testing.T) {
 	seen := map[adminperm.Permission]string{}
 	for procedure, d := range declarations {
 		if d.permission == "" {
 			continue
 		}
-		if other, dup := seen[d.permission]; dup {
+		if other, dup := seen[d.permission]; dup && !sharesCreatePermission(procedure, other) {
 			t.Errorf("%s 與 %s 共用 %s", procedure, other, d.permission)
 		}
 		seen[d.permission] = procedure
@@ -148,7 +161,6 @@ func TestInterceptorDecisions(t *testing.T) {
 		}
 	}
 
-	// default deny：沒有宣告的 procedure 連 OWNER 也拒絕。
 	const undeclared = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/NoSuchMethod"
 	logs.Reset()
 	if err := i.enter(rpc.WithPrincipal(context.Background(), owner), undeclared); apperr.KindOf(err) != apperr.KindPermissionDenied {
@@ -158,7 +170,6 @@ func TestInterceptorDecisions(t *testing.T) {
 		t.Errorf("拒絕沒有記下管理員與 procedure：%s", logs.String())
 	}
 
-	// 非 admin audience 的 procedure 不歸這支 interceptor 管：即使沒有 principal 也放行。
 	for _, procedure := range []string{
 		"/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners",
 		"/hawkr.seller.v1alpha1.SellerAppService/GetMyStore",
@@ -168,7 +179,6 @@ func TestInterceptorDecisions(t *testing.T) {
 		}
 	}
 
-	// 帳號與沒有呼叫者的請求不是管理員。
 	for name, ctx := range map[string]context.Context{
 		"帳號":    rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAccount, 7)),
 		"沒有呼叫者": context.Background(),
@@ -179,7 +189,6 @@ func TestInterceptorDecisions(t *testing.T) {
 	}
 }
 
-// 帶著管理員角色的非管理員不會被當成管理員：Principal.AdminRoles 只對管理員有意義。
 func TestAccountWithAdminRolesIsStillNotAdmin(t *testing.T) {
 	p := principal(identity.PrincipalAccount, 7, adminperm.RoleOwner)
 	if p.AdminAllows(adminperm.IdentityAccountsList) {
@@ -187,7 +196,6 @@ func TestAccountWithAdminRolesIsStillNotAdmin(t *testing.T) {
 	}
 }
 
-// 實際掛在 Connect handler 上：宣告的方法在 OWNER 時進入 handler；零角色與沒有宣告的 procedure 被擋在 handler 之外。
 func TestInterceptorGuardsAConnectHandler(t *testing.T) {
 	const declared = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/ListAccounts"
 	const undeclared = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/NoSuchMethod"
@@ -228,7 +236,6 @@ func TestInterceptorGuardsAConnectHandler(t *testing.T) {
 	}
 }
 
-// SellerProspectAdminService 的 12 支方法各自一個不同的權限，授予 OWNER；零角色的管理員沒有任何一個。
 func TestEveryProspectMethodDeclaresItsOwnPermission(t *testing.T) {
 	want := map[string]adminperm.Permission{
 		sellerv1alpha1connect.SellerProspectAdminServiceListProspectsProcedure:            adminperm.SellerProspectsList,
@@ -264,6 +271,304 @@ func TestEveryProspectMethodDeclaresItsOwnPermission(t *testing.T) {
 		seen[permission] = true
 		if !adminperm.Allows([]adminperm.Role{adminperm.RoleOwner}, permission) || adminperm.Allows(nil, permission) {
 			t.Errorf("%s：OWNER 要允許、零角色要拒絕", permission)
+		}
+	}
+}
+
+func TestMarkLinkedAccountReviewedRequiresItsOwnPermission(t *testing.T) {
+	const procedure = sellerv1alpha1connect.SellerGovernanceAdminServiceMarkLinkedAccountReviewedProcedure
+	got, ok := declarations[procedure]
+	if !ok || got.permission != "seller.measures.review_linked_account" || got.exemptReason != "" {
+		t.Fatalf("宣告 = %+v", got)
+	}
+	i := &interceptor{table: declarations, log: slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))}
+	zero := principal(identity.PrincipalAdmin, 4)
+	if err := i.enter(rpc.WithPrincipal(context.Background(), zero), procedure); apperr.KindOf(err) != apperr.KindPermissionDenied {
+		t.Errorf("零角色的管理員 = %v，預期 permission denied", err)
+	}
+	if err := i.enter(rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 3, adminperm.RoleOwner)), procedure); err != nil {
+		t.Errorf("OWNER = %v", err)
+	}
+}
+
+func TestPaymentPurgeActionsRequireTheirOwnPermissions(t *testing.T) {
+	for procedure, want := range map[string]adminperm.Permission{
+		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure:    "payment.accounts.retry_purge",
+		paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure: "payment.accounts.delete_mapping",
+	} {
+		got, ok := declarations[procedure]
+		if !ok || got.permission != want || got.exemptReason != "" || !adminperm.InCatalog(want) {
+			t.Fatalf("%s 的宣告 = %+v", procedure, got)
+		}
+		i := &interceptor{table: declarations, log: slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))}
+		if err := i.enter(rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4)), procedure); apperr.KindOf(err) != apperr.KindPermissionDenied {
+			t.Errorf("%s：沒有角色的管理員 = %v，預期 permission denied", procedure, err)
+		}
+		if err := i.enter(rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 3, adminperm.RoleOwner)), procedure); err != nil {
+			t.Errorf("%s：OWNER = %v", procedure, err)
+		}
+	}
+	if declarations[paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure].permission == declarations[paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure].permission {
+		t.Error("重試關閉與刪除對應共用同一個權限")
+	}
+}
+
+func TestMatchReviewActionsRequireTheirOwnPermissions(t *testing.T) {
+	for procedure, want := range map[string]adminperm.Permission{
+		sellerv1alpha1connect.SellerGovernanceAdminServiceGetMatchReviewProcedure:     adminperm.SellerMatchReviewsGet,
+		sellerv1alpha1connect.SellerGovernanceAdminServiceResolveMatchReviewProcedure: adminperm.SellerMatchReviewsResolve,
+	} {
+		got, ok := declarations[procedure]
+		if !ok || got.permission != want || got.exemptReason != "" || !adminperm.InCatalog(want) {
+			t.Fatalf("%s 的宣告 = %+v，預期 %s", procedure, got, want)
+		}
+		if want == adminperm.SellerMatchReviewsGet && got.audit != auditReadOnly {
+			t.Errorf("%s 的紀錄模式 = %s，預期 readOnly", procedure, got.audit)
+		}
+		if want == adminperm.SellerMatchReviewsResolve && got.audit != auditAudited {
+			t.Errorf("%s 的紀錄模式 = %s，預期 audited", procedure, got.audit)
+		}
+	}
+}
+
+func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) {
+	svcs := declaredServices(t)
+	for procedure := range declarations {
+		table := maps.Clone(declarations)
+		d := table[procedure]
+		d.audit = ""
+		table[procedure] = d
+		if err := checkDeclarations(table, svcs); err == nil || !strings.Contains(err.Error(), procedure) {
+			t.Errorf("%s 沒有紀錄模式卻通過檢查：err=%v", procedure, err)
+		}
+	}
+	wantAudited := []string{
+		bizcalendarv1alpha1connect.BizCalendarAdminServiceImportHolidayCalendarProcedure,
+		catalogv1alpha1connect.CatalogAdminServiceCreateCollectionProcedure,
+		catalogv1alpha1connect.CatalogAdminServiceUpdateCollectionProcedure,
+		catalogv1alpha1connect.CatalogAdminServiceDeleteCollectionProcedure,
+		discoveryv1alpha1connect.DiscoveryAdminServiceReplaceHomeLayoutProcedure,
+		couponv1alpha1connect.CouponAdminServiceCreateCampaignProcedure,
+		couponv1alpha1connect.CouponAdminServicePublishCampaignProcedure,
+		couponv1alpha1connect.CouponAdminServiceEndCampaignProcedure,
+		couponv1alpha1connect.CouponAdminServiceGrantVouchersProcedure,
+		couponv1alpha1connect.CouponAdminServiceVoidVoucherProcedure,
+		couponv1alpha1connect.CouponAdminServiceSetSellerQuotaProcedure,
+		imageaiv1alpha1connect.ImageAiAdminServiceCreateAiStyleProcedure,
+		imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiStyleProcedure,
+		imageaiv1alpha1connect.ImageAiAdminServiceSetDefaultAiStyleProcedure,
+		imageaiv1alpha1connect.ImageAiAdminServiceDeleteAiStyleProcedure,
+		imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiQuotaProcedure,
+		imageaiv1alpha1connect.ImageAiAdminServiceDeleteAiQuotaProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure,
+		moderationv1alpha1connect.ModerationAdminServiceReverseHideProcedure,
+		notificationv1alpha1connect.NotificationAdminServiceCreateAnnouncementProcedure,
+		notificationv1alpha1connect.NotificationAdminServiceResendDeliveriesProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure,
+		sellerv1alpha1connect.SellerGovernanceAdminServiceResolveMatchReviewProcedure,
+	}
+	slices.Sort(wantAudited)
+	if got := AuditedProcedures(); !slices.Equal(got, wantAudited) {
+		t.Fatalf("audited = %v，預期 %v", got, wantAudited)
+	}
+	for _, p := range []string{paymentv1alpha1connect.PaymentAdminServiceGetPaymentAccountProcedure, paymentv1alpha1connect.PaymentAdminServiceRefreshPaymentAccountProcedure} {
+		if declarations[p].audit != auditReadOnly {
+			t.Errorf("%s 應該是 readOnly（只讀取或重讀 provider 刷新快取，不改領域決定）", p)
+		}
+	}
+	if pending := AuditPendingProcedures(); slices.ContainsFunc(pending, func(p string) bool { return strings.Contains(p, ".payment.") }) {
+		t.Errorf("payment 的後台方法不得是 auditPending：%v", pending)
+	}
+}
+
+func TestOnlyReadsAndNamedExceptionsAreReadOnly(t *testing.T) {
+	exceptions := map[string]string{
+		"RefreshPaymentAccount": "同步重讀 provider 並覆寫快取，結果由 provider 決定，不是管理員的決定",
+		"PreflightDelegation":   "read-only eligibility check before a delegation starts, changes no domain state",
+		"SignOut":               "結束管理員自己的 session，不是領域狀態",
+	}
+	for procedure, d := range declarations {
+		if d.audit != auditReadOnly {
+			continue
+		}
+		method := procedure[strings.LastIndex(procedure, "/")+1:]
+		if strings.HasPrefix(method, "Get") || strings.HasPrefix(method, "List") || strings.HasPrefix(method, "BatchGet") || method == "PreviewProspect" || method == "PreviewHolidayCalendar" {
+			continue
+		}
+		if _, ok := exceptions[method]; !ok {
+			t.Errorf("%s 標成 readOnly 但不是讀取，也不在例外清單", procedure)
+		}
+	}
+}
+
+var frozenAuditPending = []string{
+	"/hawkr.admin.content.v1alpha1.ContentAdminService/CreateAppVersionGate",
+	"/hawkr.admin.content.v1alpha1.ContentAdminService/CreateBanner",
+	"/hawkr.admin.content.v1alpha1.ContentAdminService/DeleteBanner",
+	"/hawkr.admin.content.v1alpha1.ContentAdminService/UpdateAppVersionGate",
+	"/hawkr.admin.content.v1alpha1.ContentAdminService/UpdateBanner",
+	"/hawkr.admin.identity.v1alpha1.IdentityAdminService/DeleteAccount",
+	"/hawkr.admin.seller.v1alpha1.SellerAdminService/ApproveKYC",
+	"/hawkr.admin.seller.v1alpha1.SellerAdminService/RejectKYC",
+	"/hawkr.admin.seller.v1alpha1.SellerAdminService/RequeryKYCRegistration",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ChangeCaseSeverity",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CompleteAuthorityOrder",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateAuthorityOrder",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateCaseInquiry",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateCaseNote",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateMeasure",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/CreateMeasureNote",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/DecideAppeal",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/DecideCase",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/DecideRemediation",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/EndMeasure",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ExtendAuthorityOrderHold",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/MarkLinkedAccountReviewed",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/MarkReportSupplementsSeen",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/MoveReport",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/RecordAuthorityTargetNotice",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/RecordCaseInquiryReply",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ResolveReport",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/RevokeAuthorityOrder",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/RevokeMeasure",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/ScheduleMeasureReview",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/TriageReport",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/UpdateMeasure",
+	"/hawkr.admin.seller.v1alpha1.SellerGovernanceAdminService/WithdrawCaseInquiry",
+	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/ArchiveProspect",
+	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/ConvertProspect",
+	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/CreateProspect",
+	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/MarkProspectsDistinct",
+	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/MergeProspects",
+	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/RestoreProspect",
+	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/UpdateProspect",
+}
+
+func TestAuditPendingIsFrozenAndOnlyShrinks(t *testing.T) {
+	allowed := map[string]bool{}
+	for _, p := range frozenAuditPending {
+		if allowed[p] {
+			t.Errorf("凍結清單重複列出 %s", p)
+		}
+		allowed[p] = true
+	}
+	for _, p := range AuditPendingProcedures() {
+		if !allowed[p] {
+			t.Errorf("%s 宣告了 auditPending，但它不在凍結清單內：新的後台寫入方法必須宣告 auditAudited 並呼叫 adminaudit.Record", p)
+		}
+	}
+	for p := range allowed {
+		d, ok := declarations[p]
+		if !ok {
+			t.Errorf("凍結清單列出的 %s 沒有宣告：方法刪除後也要從清單刪掉", p)
+			continue
+		}
+		if d.audit != auditPending {
+			t.Errorf("%s 已經不是 auditPending（%s）：從凍結清單刪掉它，清單只能縮小", p, d.audit)
+		}
+	}
+}
+
+func TestModerationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
+	for procedure, want := range map[string]struct {
+		perm  adminperm.Permission
+		audit auditMode
+	}{
+		moderationv1alpha1connect.ModerationAdminServiceListCasesProcedure:   {adminperm.ModerationCasesList, auditReadOnly},
+		moderationv1alpha1connect.ModerationAdminServiceGetCaseProcedure:     {adminperm.ModerationCasesGet, auditReadOnly},
+		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure:  {adminperm.ModerationCasesDecide, auditAudited},
+		moderationv1alpha1connect.ModerationAdminServiceReverseHideProcedure: {adminperm.ModerationCasesReverse, auditAudited},
+	} {
+		d, ok := declarations[procedure]
+		if !ok || d.permission != want.perm || d.exemptReason != "" || d.audit != want.audit {
+			t.Errorf("%s 的宣告 = %+v，預期權限 %s、紀錄模式 %s", procedure, d, want.perm, want.audit)
+		}
+	}
+}
+
+func TestNotificationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
+	for procedure, want := range map[string]struct {
+		perm  adminperm.Permission
+		audit auditMode
+	}{
+		notificationv1alpha1connect.NotificationAdminServiceCreateAnnouncementProcedure:         {adminperm.NotificationAnnouncementsCreate, auditAudited},
+		notificationv1alpha1connect.NotificationAdminServiceListAnnouncementsProcedure:          {adminperm.NotificationAnnouncementsList, auditReadOnly},
+		notificationv1alpha1connect.NotificationAdminServiceResendDeliveriesProcedure:           {adminperm.NotificationDeliveriesResend, auditAudited},
+		notificationv1alpha1connect.NotificationAdminServiceListUnreachedNotificationsProcedure: {adminperm.NotificationUnreachedNotificationsList, auditReadOnly},
+	} {
+		d, ok := declarations[procedure]
+		if !ok || d.permission != want.perm || d.exemptReason != "" || d.audit != want.audit {
+			t.Errorf("%s 的宣告 = %+v，預期權限 %s、紀錄模式 %s", procedure, d, want.perm, want.audit)
+		}
+	}
+}
+
+func TestCouponAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
+	for procedure, want := range map[string]struct {
+		perm  adminperm.Permission
+		audit auditMode
+	}{
+		couponv1alpha1connect.CouponAdminServiceCreateCampaignProcedure:    {adminperm.CouponCampaignsCreate, auditAudited},
+		couponv1alpha1connect.CouponAdminServicePublishCampaignProcedure:   {adminperm.CouponCampaignsPublish, auditAudited},
+		couponv1alpha1connect.CouponAdminServiceEndCampaignProcedure:       {adminperm.CouponCampaignsEnd, auditAudited},
+		couponv1alpha1connect.CouponAdminServiceGrantVouchersProcedure:     {adminperm.CouponVouchersGrant, auditAudited},
+		couponv1alpha1connect.CouponAdminServiceVoidVoucherProcedure:       {adminperm.CouponVouchersVoid, auditAudited},
+		couponv1alpha1connect.CouponAdminServiceSetSellerQuotaProcedure:    {adminperm.CouponSellerQuotasUpdate, auditAudited},
+		couponv1alpha1connect.CouponAdminServiceGetSellerQuotaProcedure:    {adminperm.CouponSellerQuotasGet, auditReadOnly},
+		couponv1alpha1connect.CouponAdminServiceListCampaignsProcedure:     {adminperm.CouponCampaignsList, auditReadOnly},
+		couponv1alpha1connect.CouponAdminServiceGetCampaignProcedure:       {adminperm.CouponCampaignsGet, auditReadOnly},
+		couponv1alpha1connect.CouponAdminServiceListBuyerVouchersProcedure: {adminperm.CouponVouchersList, auditReadOnly},
+	} {
+		d, ok := declarations[procedure]
+		if !ok || d.permission != want.perm || d.exemptReason != "" || d.audit != want.audit {
+			t.Errorf("%s 的宣告 = %+v，預期權限 %s、紀錄模式 %s", procedure, d, want.perm, want.audit)
+		}
+	}
+	if pending := AuditPendingProcedures(); slices.ContainsFunc(pending, func(p string) bool { return strings.Contains(p, ".coupon.") }) {
+		t.Errorf("coupon 的後台方法不得是 auditPending：%v", pending)
+	}
+	n := 0
+	for _, p := range AuditedProcedures() {
+		if strings.Contains(p, ".coupon.") {
+			n++
+		}
+	}
+	if n != 6 {
+		t.Errorf("coupon 的 audited 方法 = %d，預期 6", n)
+	}
+}
+
+func TestSocialAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
+	d, ok := declarations[socialv1alpha1connect.SocialAdminServiceListPostsProcedure]
+	if !ok || d.permission != adminperm.SocialPostsList || d.exemptReason != "" || d.audit != auditReadOnly {
+		t.Errorf("ListPosts 的宣告 = %+v，預期權限 %s、紀錄模式 %s", d, adminperm.SocialPostsList, auditReadOnly)
+	}
+}
+
+func TestDelegationHandoffNeedsOnlyTheCreatePermission(t *testing.T) {
+	d, ok := declarations[delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure]
+	if !ok || d.permission != adminperm.DelegationSessionsCreate || d.audit != auditAudited || d.exemptReason != "" {
+		t.Fatalf("declaration = %+v", d)
+	}
+	start := declarations[delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure]
+	if start.permission != d.permission {
+		t.Fatalf("start needs %s, handoff needs %s: a create-only admin must be able to do both", start.permission, d.permission)
+	}
+	for _, p := range []string{
+		delegationv1alpha1connect.DelegationAdminServiceGetSessionSummaryProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure,
+	} {
+		if declarations[p].permission == d.permission {
+			t.Errorf("%s shares the create permission, so the test no longer separates create from get", p)
 		}
 	}
 }

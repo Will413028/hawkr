@@ -1,11 +1,3 @@
-// Package delegationservice 是遷移期的暫時轉接：單體替 gateway 與 social-service 提供 account-service 的
-// DelegationService（設計書 56 的代行營運），實作是 delegation 模組。代行的編排搬進單體（遷移計畫 A10）、gateway 刪除之後
-// 刪除。
-//
-// wire 的行為照舊（呼叫方是這樣判斷的）：業務的拒絕放在回應的 code 與 message（92xx 的業務碼），成功是 code 0 與
-// "success"；其他錯誤一律是 gRPC 的 internal（#3330：gateway 的斷路器把 internal 當成「對方是健康的」，unavailable 會
-// 連帶打開整個 account-service 的斷路器）。ID 是字串：管理員、店家與 session 是數字，稽核列與授權列是 UUID。時間是
-// ISO 8601 UTC、秒精度。
 package delegationservice
 
 import (
@@ -22,8 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 )
 
-// Server 實作 DelegationService。RevokeSessionsByActor 沒有實作（回 unimplemented）：
-// 後台登出由單體的 HTTP handler 直接呼叫 delegation 撤銷代行。
 type Server struct {
 	accountconnect.UnimplementedDelegationServiceHandler
 	m   *delegation.Module
@@ -32,43 +22,18 @@ type Server struct {
 
 var _ accountconnect.DelegationServiceHandler = (*Server)(nil)
 
-// New 建立 server。
 func New(m *delegation.Module, log *slog.Logger) *Server {
 	return &Server{m: m, log: log}
 }
 
-// 舊的業務碼（設計書 56 §6.5.1）。
-const (
-	codeInvalidCommand       = 9260
-	codeAdminSessionRequired = 9261
-	codeSessionNotFound      = 9277
-	codeAuditIntentFailed    = 9279
+var bizCodes = delegation.DenialBizCodes()
+
+var (
+	codeInvalidCommand    = bizCodes[delegation.DenialInvalidCommand]
+	codeSessionNotFound   = bizCodes[delegation.DenialSessionNotFound]
+	codeAuditIntentFailed = bizCodes[delegation.DenialAuditIntentFailed]
 )
 
-// bizCodes 是模組的拒絕對應的業務碼。每一種拒絕都要有（TestEveryDenialHasABusinessCode）。
-var bizCodes = map[delegation.DelegationDenial]int32{
-	delegation.DenialInvalidCommand:             codeInvalidCommand,
-	delegation.DenialAdminRequired:              codeAdminSessionRequired,
-	delegation.DenialCapabilityDenied:           9262,
-	delegation.DenialAuthorizationRevoked:       9264,
-	delegation.DenialStoreNotDelegable:          9265,
-	delegation.DenialStoreClosed:                9265,
-	delegation.DenialIdempotencyKeyReused:       9267,
-	delegation.DenialActorBusy:                  9268,
-	delegation.DenialStoreBusy:                  9269,
-	delegation.DenialSessionExpired:             9270,
-	delegation.DenialSessionRevoked:             9271,
-	delegation.DenialStoreNotOperable:           9272,
-	delegation.DenialCredentialInvalid:          9274,
-	delegation.DenialSessionNotFound:            codeSessionNotFound,
-	delegation.DenialAuditIntentFailed:          codeAuditIntentFailed,
-	delegation.DenialHandoffInvalid:             9282,
-	delegation.DenialAuthorizationAlreadyActive: 9285,
-	delegation.DenialAuthorizationNotFound:      9286,
-	delegation.DenialAdminNotAllowlisted:        9288,
-}
-
-// reject 把模組的錯誤轉成舊的回應：業務的拒絕回傳 code 與 message（rpcErr 是 nil）；其他錯誤回傳 gRPC 的 internal。
 func (s *Server) reject(ctx context.Context, rpc string, err error) (code int32, msg string, rpcErr error) {
 	if d, ok := delegation.DelegationDenialOf(err); ok {
 		if c, ok := bizCodes[d.Denial]; ok {
@@ -80,81 +45,6 @@ func (s *Server) reject(ctx context.Context, rpc string, err error) (code int32,
 }
 
 const success = "success"
-
-func (s *Server) Preflight(ctx context.Context, req *connect.Request[pb.PreflightRequest]) (*connect.Response[pb.PreflightResponse], error) {
-	adminID, ok := parseID(req.Msg.GetActorAdminId())
-	if !ok {
-		return connect.NewResponse(&pb.PreflightResponse{Code: codeInvalidCommand, Message: "actorAdminId 不正確"}), nil
-	}
-	storeID, ok := parseID(req.Msg.GetTargetStoreId())
-	if !ok {
-		return connect.NewResponse(&pb.PreflightResponse{Code: codeInvalidCommand, Message: "targetStoreId 不正確"}), nil
-	}
-	res, err := s.m.DelegationPreflight(ctx, delegation.DelegationPreflightInput{
-		AdminID: adminID, StoreID: storeID,
-	})
-	if err != nil {
-		code, msg, err := s.reject(ctx, "Preflight", err)
-		return connect.NewResponse(&pb.PreflightResponse{Code: code, Message: msg}), err
-	}
-	target := toTarget(res.Target)
-	if !res.TargetKnown {
-		// 契約要求非空；還沒讀到店家的拒絕只顯示拒絕的原因，不顯示店家。
-		target.SellerAccountId, target.StoreName = "0", "（查無此店家）"
-	}
-	data := &pb.PreflightData{
-		Allowed:               res.Allowed,
-		Target:                target,
-		Actor:                 toActor(res.Actor),
-		Capabilities:          capabilityStrings(res.Capabilities),
-		TtlSeconds:            int32(res.TTL / time.Second),         //nolint:gosec // module TTL is fixed at 1800 seconds
-		IdleSeconds:           int32(res.IdleTimeout / time.Second), //nolint:gosec // module idle timeout is fixed at 900 seconds
-		CaseReferenceRequired: res.CaseReferenceRequired,
-		DeniedLabel:           res.DeniedLabel,
-	}
-	if !res.Allowed {
-		data.DeniedCode = bizCodes[res.Denial]
-	}
-	for _, o := range res.ReasonOptions {
-		data.ReasonOptions = append(data.ReasonOptions, &pb.ReasonOption{
-			Code: toWire(o.Code), Label: o.Label, CaseReferenceRequired: o.CaseReferenceRequired,
-		})
-	}
-	return connect.NewResponse(&pb.PreflightResponse{Message: success, Data: data}), nil
-}
-
-func (s *Server) CreateSession(ctx context.Context, req *connect.Request[pb.CreateSessionRequest]) (*connect.Response[pb.CreateSessionResponse], error) {
-	m := req.Msg
-	adminID, ok := parseID(m.GetActorAdminId())
-	if !ok {
-		return connect.NewResponse(&pb.CreateSessionResponse{Code: codeInvalidCommand, Message: "actorAdminId 不正確"}), nil
-	}
-	storeID, ok := parseID(m.GetTargetStoreId())
-	if !ok {
-		return connect.NewResponse(&pb.CreateSessionResponse{Code: codeInvalidCommand, Message: "storeId 不正確"}), nil
-	}
-	res, err := s.m.StartDelegation(ctx, delegation.StartDelegationInput{
-		AdminID:          adminID,
-		AdminDisplayName: m.GetActorDisplayName(),
-		StoreID:          storeID,
-		Reason:           fromWire[delegation.DelegationReason](m.GetReasonCode()),
-		// proto3 optional：沒有帶是 null（合法），空字串是帶了一個不合法的值。
-		CaseReference:  m.CaseReference,
-		Capabilities:   toCapabilities(m.GetRequestedCapabilities()),
-		TTLSeconds:     m.GetRequestedTtlSeconds(),
-		IdempotencyKey: m.GetIdempotencyKey(),
-		RequestID:      m.GetRequestId(),
-		CorrelationID:  m.GetCorrelationId(),
-		UserAgent:      m.GetUserAgent(),
-	})
-	if err != nil {
-		code, msg, err := s.reject(ctx, "CreateSession", err)
-		return connect.NewResponse(&pb.CreateSessionResponse{Code: code, Message: msg}), err
-	}
-	return connect.NewResponse(&pb.CreateSessionResponse{Message: success, Data: &pb.CreateSessionData{
-		HandoffCode: res.HandoffCode, Session: toSummary(res.Session),
-	}}), nil
-}
 
 func (s *Server) RedeemHandoff(ctx context.Context, req *connect.Request[pb.RedeemHandoffRequest]) (*connect.Response[pb.RedeemHandoffResponse], error) {
 	res, err := s.m.RedeemDelegationHandoff(ctx, req.Msg.GetHandoffCode())
@@ -206,9 +96,6 @@ func (s *Server) RevokeSession(ctx context.Context, req *connect.Request[pb.Revo
 	}}), nil
 }
 
-// ---- 轉換 ----
-
-// parseID 解析管理員、店家與代行 session 的 ID（正的十進位整數）。
 func parseID(s string) (int64, bool) {
 	v, err := strconv.ParseInt(s, 10, 64)
 	return v, err == nil && v > 0
@@ -219,16 +106,6 @@ func parseUUID(s string) (uuid.UUID, bool) {
 	return id, err == nil
 }
 
-// parseOptionalID 解析選填的 ID 篩選：空字串是不篩選。
-func parseOptionalID(s string) (*int64, bool) {
-	if s == "" {
-		return nil, true
-	}
-	v, ok := parseID(s)
-	return &v, ok
-}
-
-// optionalString 是沒有帶（空字串）時的 nil。
 func optionalString(s string) *string {
 	if s == "" {
 		return nil
@@ -236,7 +113,6 @@ func optionalString(s string) *string {
 	return &s
 }
 
-// parseOptionalInt64 是舊的寬鬆解析：不是數字時當作沒有帶（資源的版本）。
 func parseOptionalInt64(s string) *int64 {
 	v, err := strconv.ParseInt(s, 10, 64)
 	if s == "" || err != nil {
@@ -245,15 +121,6 @@ func parseOptionalInt64(s string) *int64 {
 	return &v
 }
 
-func parseOptionalInt32(s string) (int32, bool) {
-	if s == "" {
-		return 0, true
-	}
-	v, err := strconv.ParseInt(s, 10, 32)
-	return int32(v), err == nil
-}
-
-// parseTime 解析 ISO 8601（RFC 3339，可以有小數秒）；空字串是沒有帶。
 func parseTime(s string) (*time.Time, bool) {
 	if s == "" {
 		return nil, true
@@ -266,7 +133,6 @@ func parseTime(s string) (*time.Time, bool) {
 	return &t, true
 }
 
-// formatTime 是對外的時間：UTC、截到秒（前端的格式最多三位小數，TIMESTAMPTZ 是微秒）。
 func formatTime(t time.Time) string { return t.UTC().Truncate(time.Second).Format(time.RFC3339) }
 
 func formatTimePtr(t *time.Time) string {
@@ -276,7 +142,6 @@ func formatTimePtr(t *time.Time) string {
 	return formatTime(*t)
 }
 
-// optionalTime 是 proto3 optional 的時間：nil 輸出 JSON null。
 func optionalTime(t *time.Time) *string {
 	if t == nil {
 		return nil
@@ -295,18 +160,10 @@ func optionalID(id *int64) *string {
 
 func formatID(id int64) string { return strconv.FormatInt(id, 10) }
 
-func toCapabilities(s []string) []delegation.Capability {
-	out := make([]delegation.Capability, len(s))
-	for i, c := range s {
-		out[i] = delegation.Capability(c)
-	}
-	return out
-}
-
 func capabilityStrings(c []delegation.Capability) []string {
 	out := make([]string, len(c))
 	for i, v := range c {
-		out[i] = string(v)
+		out[i] = capabilityToWire(v)
 	}
 	return out
 }
@@ -323,8 +180,6 @@ func toReason(s delegation.DelegationSession) *pb.DelegationReason {
 	return &pb.DelegationReason{Code: toWire(s.Reason), Label: s.ReasonLabel, CaseReferenceRequired: s.Reason.CaseReferenceRequired()}
 }
 
-// toSummary 是 create、current 與兌換共用的投影。不含任何 credential 或 token；連續兩次讀取必須逐位元相同（前端以
-// 九個欄位對帳）。case_reference 沒有時是 null，不是省略。
 func toSummary(s delegation.DelegationSession) *pb.OperationSessionSummary {
 	return &pb.OperationSessionSummary{
 		SessionId:     formatID(s.ID),

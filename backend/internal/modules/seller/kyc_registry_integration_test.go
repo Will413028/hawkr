@@ -20,15 +20,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-// fakeRegistry 是登記資料來源的替身：回應照順序消耗（沒有排定的回應是查無），每次呼叫都確認不在 DB transaction 內、有 deadline。
 type fakeRegistry struct {
-	t       *testing.T
-	mu      sync.Mutex
-	replies []registryReply
-	calls   []string
-	// onLookup 在呼叫進行中執行，用來製造「呼叫期間別的查詢先寫入」的交錯。
+	t        *testing.T
+	mu       sync.Mutex
+	replies  []registryReply
+	calls    []string
 	onLookup func()
 }
 
@@ -75,7 +74,6 @@ func (r *fakeRegistry) callCount() int {
 
 var errRegistryDown = errors.New("連線被重設")
 
-// matchingRegistration 是與 companySubmission 填的申請完全一致的登記資料（名稱、地址、日期都用另一種寫法：臺、全形數字）。
 func matchingRegistration() gcis.Registration {
 	return gcis.Registration{
 		Source: gcis.SourceCompany, TaxID: taxIDOne, Name: "範例小農有限公司", Address: "臺北市中正區中山路２號", SetupDate: time.Date(2015, 3, 4, 0, 0, 0, 0, time.UTC),
@@ -83,11 +81,10 @@ func matchingRegistration() gcis.Registration {
 	}
 }
 
-// companySubmission 開店、建立並送出一份公司型申請（名稱、型態、設立日期、地址都填，對得上 matchingRegistration）。
 func (f *fixture) companySubmission(t *testing.T, mutate func(*KYCDraftInput)) (int64, Store, KYCApplication) {
 	t.Helper()
 	accountID, s := f.open(t)
-	in := companyDraft(accountID, idRep, taxIDOne, bankAcct)
+	in := companyDraft(accountID, taxIDOne)
 	in.CompanyRegisterDate, in.CompanyTownCode, in.CompanyAddressDetail = ptr("2015-03-04"), ptr("63000050"), ptr("中山路 2 號")
 	if mutate != nil {
 		mutate(&in)
@@ -98,7 +95,6 @@ func (f *fixture) companySubmission(t *testing.T, mutate func(*KYCDraftInput)) (
 	return accountID, s, sub
 }
 
-// checkIDs 回傳申請的全部登記資料查詢，依 seq。
 func (f *fixture) checkIDs(t *testing.T, applicationID uuid.UUID) []uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
@@ -117,7 +113,6 @@ func (f *fixture) checkIDs(t *testing.T, applicationID uuid.UUID) []uuid.UUID {
 	return out
 }
 
-// requery 是後台重新查詢，只看有沒有錯誤（回傳的進行中的查詢另有測試看）。
 func (f *fixture) requery(ctx context.Context, in RequeryKYCRegistrationInput) error {
 	_, err := f.module.RequeryKYCRegistration(ctx, in)
 	return err
@@ -135,7 +130,6 @@ func (f *fixture) adminView(t *testing.T, id uuid.UUID) KYCAdminApplication {
 	return a
 }
 
-// 公司型送件在同一個 transaction 內建立 PENDING 的查詢並排入 job；個人型不建。
 func TestCompanySubmitCreatesAPendingCheckAndEnqueuesTheJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -158,21 +152,19 @@ func TestCompanySubmitCreatesAPendingCheckAndEnqueuesTheJob(t *testing.T) {
 	if f.registry.callCount() != 0 {
 		t.Fatal("送件的 transaction 內不該呼叫資料來源")
 	}
-	_, _, individual := f.submitted(t, idA, bankAcct)
+	_, _, individual := f.submitted(t)
 	if got := f.checkIDs(t, individual.ID); len(got) != 0 {
 		t.Fatalf("個人型建立了查詢：%v", got)
 	}
 	if f.jobs.count("seller.kyc_registry_check") != 1 {
 		t.Fatal("個人型排入了查詢 job")
 	}
-	// 查詢還沒完成：後台沒有結果可顯示，但標示查詢中；etag 的查詢序號是 0。
 	view := f.adminView(t, sub.ID)
 	if view.RegistrationCheck != nil || view.PendingRegistrationCheck == nil {
 		t.Fatalf("view=%+v pending=%v", view.RegistrationCheck, (view.PendingRegistrationCheck != nil))
 	}
 }
 
-// job 查到登記資料：存快照、逐欄比對。寫法不同（臺與台、全形數字與空白）不算不一致；不一致與無法比對的欄位各自記錄。
 func TestRegistryCheckFoundStoresTheSnapshotAndComparesField(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -206,7 +198,6 @@ func TestRegistryCheckFoundStoresTheSnapshotAndComparesField(t *testing.T) {
 func TestRegistryCheckRecordsMismatchedAndUnverifiableFields(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	// 申請：名稱與登記不同、設立日期與登記不同、地址的鄉鎮市區與登記不同。
 	_, _, sub := f.companySubmission(t, func(in *KYCDraftInput) {
 		in.CompanyName = ptr("範例農產有限公司")
 		in.CompanyRegisterDate = ptr("2015-03-05")
@@ -227,7 +218,6 @@ func TestRegistryCheckRecordsMismatchedAndUnverifiableFields(t *testing.T) {
 	if c.Registration.OrganizationType != matchingRegistration().OrganizationType {
 		t.Fatalf("快照保留登記的組織型態：%+v", c.Registration)
 	}
-	// 無法比對：地址拆不開（科學園區）、來源沒有設立日期；來源沒有組織型態也不產生比對結果（申請不填組織型態）。
 	_, _, sub2 := f.companySubmission(t, nil)
 	reg := matchingRegistration()
 	reg.Address, reg.SetupDate, reg.OrganizationType = "新竹科學園區新竹市力行六路8號", time.Time{}, ""
@@ -240,7 +230,6 @@ func TestRegistryCheckRecordsMismatchedAndUnverifiableFields(t *testing.T) {
 	if c.Registration.TownCode != "" || c.Registration.AddressDetail != "" || c.Registration.Address != "新竹科學園區新竹市力行六路8號" {
 		t.Fatalf("拆不開時只有原文：%+v", c.Registration)
 	}
-	// 申請沒有填的欄位（日期、地址）也是無法比對，不是不一致。
 	_, _, sub3 := f.companySubmission(t, func(in *KYCDraftInput) {
 		in.CompanyRegisterDate, in.CompanyTownCode, in.CompanyAddressDetail = nil, nil, nil
 	})
@@ -252,7 +241,6 @@ func TestRegistryCheckRecordsMismatchedAndUnverifiableFields(t *testing.T) {
 	}
 }
 
-// 未知的現況落在 UNKNOWN 並保留原文；不一致只記錄，申請的狀態不變。
 func TestRegistryCheckUnknownStatusKeepsTheTextAndNeverChangesTheApplication(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -268,7 +256,6 @@ func TestRegistryCheckUnknownStatusKeepsTheTextAndNeverChangesTheApplication(t *
 	if view.Status != KYCStatusSubmitted || view.Version != sub.Version {
 		t.Fatalf("比對改動了申請：status=%s version=%d", view.Status, view.Version)
 	}
-	// 對照以外的值（空字串）不是有效的分類：落在 UNKNOWN。
 	_, _, sub2 := f.companySubmission(t, nil)
 	reg.StatusText = ""
 	f.registry.reply(reg, true, nil)
@@ -290,7 +277,6 @@ func TestRegistryCheckNotFound(t *testing.T) {
 	}
 }
 
-// 暫時失敗：回錯誤讓 River 重試，查詢仍是 PENDING；最後一次嘗試才寫 UNAVAILABLE。
 func TestRegistryCheckRetriesTransientFailuresAndWritesUnavailableOnTheFinalAttempt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -310,7 +296,6 @@ func TestRegistryCheckRetriesTransientFailuresAndWritesUnavailableOnTheFinalAtte
 	if c := view.RegistrationCheck; c == nil || c.Outcome != RegistrationUnavailable || c.Registration != nil {
 		t.Fatalf("check=%+v", c)
 	}
-	// 沒有分類的錯誤與呼叫方取消：不是最後一次時不寫入（由 River 重試），最後一次一律寫 UNAVAILABLE，不留 PENDING。
 	for name, cause := range map[string]error{"未分類的錯誤": errRegistryDown, "呼叫方取消": context.Canceled} {
 		_, _, sub2 := f.companySubmission(t, nil)
 		id2 := f.checkIDs(t, sub2.ID)[0]
@@ -332,7 +317,6 @@ func TestRegistryCheckRetriesTransientFailuresAndWritesUnavailableOnTheFinalAtte
 	}
 }
 
-// 統編格式被拒絕不可能發生（草稿時已驗證）：記 error 並寫 UNAVAILABLE（不留 PENDING，也不重試）。
 func TestRegistryCheckInvalidTaxIDWritesUnavailableAndLogsAnError(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -349,7 +333,6 @@ func TestRegistryCheckInvalidTaxIDWritesUnavailableAndLogsAnError(t *testing.T) 
 	}
 }
 
-// 結果只在查詢仍是 PENDING 時寫入：先寫入的結果不被後來的（重複投遞、重試）覆寫。
 func TestRegistryCheckResultIsNeverOverwritten(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -360,14 +343,13 @@ func TestRegistryCheckResultIsNeverOverwritten(t *testing.T) {
 	late := matchingRegistration()
 	late.Name = "後來才到的另一個名稱有限公司"
 	f.registry.reply(late, true, nil)
-	f.runCheck(t, id) // 已經不是 PENDING：認領就結束，不呼叫資料來源
+	f.runCheck(t, id)
 	if got := f.adminView(t, sub.ID).RegistrationCheck.Registration.Name; got != "範例小農有限公司" {
 		t.Fatalf("結果被覆寫：%q", got)
 	}
 	if f.registry.callCount() != 1 {
 		t.Fatalf("已完成的查詢又呼叫了資料來源：%d", f.registry.callCount())
 	}
-	// 呼叫期間（認領之後、寫入之前）別人先寫入了結果：這次的結果擋下。
 	_, _, sub2 := f.companySubmission(t, nil)
 	id2 := f.checkIDs(t, sub2.ID)[0]
 	slow := matchingRegistration()
@@ -386,7 +368,6 @@ func TestRegistryCheckResultIsNeverOverwritten(t *testing.T) {
 	}
 }
 
-// 後台顯示 seq 最大的已完成查詢；重新查詢把這一輪還沒查完的查詢取代（CANCELLED），所以被取代的查詢不會晚於新的完成。
 func TestAdminViewShowsTheLatestCompletedCheckAndRequerySupersedesAPendingOne(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -407,7 +388,6 @@ func TestAdminViewShowsTheLatestCompletedCheckAndRequerySupersedesAPendingOne(t 
 	if view.RegistrationCheck != nil || view.PendingRegistrationCheck == nil {
 		t.Fatalf("第二個查詢中：check=%+v pending=%v", view.RegistrationCheck, (view.PendingRegistrationCheck != nil))
 	}
-	// 被取代的舊 job 之後認領：不是 PENDING，直接結束，不呼叫資料來源，也不覆寫。
 	calls := f.registry.callCount()
 	f.runCheck(t, first)
 	if f.registry.callCount() != calls || f.checkOutcome(t, first) != "CANCELLED" {
@@ -428,7 +408,6 @@ func (f *fixture) checkOutcome(t *testing.T, id uuid.UUID) string {
 	return outcome
 }
 
-// 被取代的舊查詢在呼叫期間（認領之後、寫入之前）被重新查詢取代：它的結果寫不進去（不是 PENDING），顯示的是新的。
 func TestASupersededCheckCannotWriteItsResult(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -452,7 +431,6 @@ func TestASupersededCheckCannotWriteItsResult(t *testing.T) {
 	}
 }
 
-// 認領時同一輪已有 seq 更大的查詢：寫 CANCELLED 結束（沒有被重新查詢取代、卻留下的舊 PENDING 也會被收掉）。
 func TestClaimingAQuerySupersededByANewerOneCancelsIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -471,7 +449,6 @@ func TestClaimingAQuerySupersededByANewerOneCancelsIt(t *testing.T) {
 	}
 }
 
-// 已取消的申請不顯示「查詢中」：只有審核中（SUBMITTED）才算。
 func TestACancelledApplicationShowsNoPendingCheck(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -487,7 +464,6 @@ func TestACancelledApplicationShowsNoPendingCheck(t *testing.T) {
 	}
 }
 
-// 輪次：同一輪的多次重新查詢綁定同一個 submission_seq；退回後重送是新的一輪（加一）。
 func TestChecksAreBoundToTheSubmissionRound(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -522,7 +498,6 @@ func TestChecksAreBoundToTheSubmissionRound(t *testing.T) {
 	}
 }
 
-// 重新查詢只在 SUBMITTED、公司型時；個人型與已決定的回 FailedPrecondition，草稿與不存在是 NotFound。
 func TestRequeryRegistrationRules(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -530,12 +505,12 @@ func TestRequeryRegistrationRules(t *testing.T) {
 	requery := func(id uuid.UUID) error {
 		return f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: id, AdminID: 7})
 	}
-	_, _, individual := f.submitted(t, idA, bankAcct)
+	_, _, individual := f.submitted(t)
 	if err := requery(individual.ID); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("個人型：%v", err)
 	}
 	accountID, _ := f.open(t)
-	draft := f.savedDraft(t, companyDraft(accountID, idRep, taxIDOne, "999888777666"))
+	draft := f.savedDraft(t, companyDraft(accountID, taxIDOne))
 	if err := requery(draft.ID); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("草稿：%v", err)
 	}
@@ -546,7 +521,7 @@ func TestRequeryRegistrationRules(t *testing.T) {
 	f.registry.reply(matchingRegistration(), true, nil)
 	f.runCheck(t, f.checkIDs(t, sub.ID)[0])
 	before := f.jobs.count("seller.kyc_registry_check")
-	must(t, requery(sub.ID)) // 沒有查詢中的 → 新增第二個（沒有東西可取代）
+	must(t, requery(sub.ID))
 	if got := f.checkIDs(t, sub.ID); len(got) != 2 || f.jobs.count("seller.kyc_registry_check") != before+1 {
 		t.Fatalf("checks=%v jobs=%d", got, f.jobs.count("seller.kyc_registry_check"))
 	}
@@ -556,7 +531,7 @@ func TestRequeryRegistrationRules(t *testing.T) {
 	if kind != "ADMIN_REQUERY" || admin != 7 {
 		t.Fatalf("kind=%s admin=%d", kind, admin)
 	}
-	must(t, requery(sub.ID)) // 這一輪已有查詢中的 → 取代它（CANCELLED）再新增第三個
+	must(t, requery(sub.ID))
 	got := f.checkIDs(t, sub.ID)
 	if len(got) != 3 || f.checkOutcome(t, got[1]) != "CANCELLED" || f.checkOutcome(t, got[2]) != "PENDING" {
 		t.Fatalf("取代失敗：%v", got)
@@ -564,7 +539,6 @@ func TestRequeryRegistrationRules(t *testing.T) {
 	if err := f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("沒有管理員：%v", err)
 	}
-	// 核准之後不能再查。
 	view := f.adminView(t, sub.ID)
 	_, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: view.RegistrationCheckSeq(), AdminID: 9})
 	must(t, err)
@@ -573,7 +547,6 @@ func TestRequeryRegistrationRules(t *testing.T) {
 	}
 }
 
-// 組合 etag：顯示的查詢變了（新的已完成結果）而 etag 是舊的，核准與退回回 aborted；用新的 etag 成功，審核紀錄記下依據的查詢。
 func TestApproveWithAStaleCheckSeqConflictsAndTheNewOneRecordsTheCheck(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -581,11 +554,10 @@ func TestApproveWithAStaleCheckSeqConflictsAndTheNewOneRecordsTheCheck(t *testin
 	_, _, sub := f.companySubmission(t, nil)
 	f.registry.reply(matchingRegistration(), true, nil)
 	f.runCheck(t, f.checkIDs(t, sub.ID)[0])
-	seen := f.adminView(t, sub.ID) // 審核員看到 seq 1
+	seen := f.adminView(t, sub.ID)
 	if seen.RegistrationCheckSeq() != 1 {
 		t.Fatalf("seq=%d", seen.RegistrationCheckSeq())
 	}
-	// 之後重新查詢完成了 seq 2。
 	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 7}))
 	f.registry.reply(gcis.Registration{}, false, nil)
 	f.runCheck(t, f.checkIDs(t, sub.ID)[1])
@@ -615,7 +587,6 @@ func TestApproveWithAStaleCheckSeqConflictsAndTheNewOneRecordsTheCheck(t *testin
 	if refSeq != 2 {
 		t.Fatalf("核准依據的查詢 seq=%d", refSeq)
 	}
-	// 其他審核紀錄（送件）沒有引用；核准的那一筆帶出依據的序號與查詢時間。
 	var approve KYCReview
 	for _, r := range approved.Reviews {
 		if r.Action == ReviewApprove {
@@ -632,15 +603,14 @@ func TestApproveWithAStaleCheckSeqConflictsAndTheNewOneRecordsTheCheck(t *testin
 	}
 }
 
-// 沒有查詢、查詢中或不可用時照樣能核准與退回，引用是 NULL；個人型 etag 的查詢序號永遠是 0。
 func TestApproveAndRejectWithoutAFinishedCheckRecordNoReference(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	_, _, sub := f.companySubmission(t, nil) // 查詢還在 PENDING
+	_, _, sub := f.companySubmission(t, nil)
 	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, ExpectedCheckSeq: 0, AdminID: 9, Issues: anIssue(), Reason: "資料不齊"})
 	must(t, err)
-	_, _, individual := f.submitted(t, idB, "999888777666")
+	_, _, individual := f.submitted(t)
 	_, err = f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: individual.ID, ExpectedVersion: individual.Version, AdminID: 9})
 	must(t, err)
 	if n := f.count(t, "SELECT count(*) FROM seller.kyc_reviews WHERE action IN ('APPROVE','REJECT') AND registration_check_id IS NULL"); n != 2 {
@@ -660,7 +630,6 @@ func TestApproveAndRejectWithoutAFinishedCheckRecordNoReference(t *testing.T) {
 	}
 }
 
-// 個資清理：全部查詢列與申請的個資同時刪除，審核紀錄保留、引用置 NULL。
 func TestPurgeDeletesRegistrationChecksAndKeepsTheReviews(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -680,7 +649,7 @@ func TestPurgeDeletesRegistrationChecksAndKeepsTheReviews(t *testing.T) {
 	}
 	_, err = f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
-	f.now = f.now.Add(StoreRetention + time.Second)
+	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 1 {
@@ -692,7 +661,6 @@ func TestPurgeDeletesRegistrationChecksAndKeepsTheReviews(t *testing.T) {
 	if got := f.count(t, "SELECT count(*) FROM seller.kyc_reviews WHERE application_id=$1 AND registration_check_id IS NULL", sub.ID); got < 2 {
 		t.Fatalf("審核紀錄被刪或引用沒有置 NULL：%d", got)
 	}
-	// 已清理的申請上還在途的 job 找不到查詢列：結束，不呼叫資料來源、不是錯誤。
 	calls := f.registry.callCount()
 	must(t, f.module.RunKYCRegistryCheck(ctx, checkID, false))
 	if f.registry.callCount() != calls {
@@ -700,8 +668,6 @@ func TestPurgeDeletesRegistrationChecksAndKeepsTheReviews(t *testing.T) {
 	}
 }
 
-// 查詢的 job 以 check_id 為 River 的唯一鍵（以真的 River 排入）：每筆查詢（送件、每次重新查詢）各有一個 job；掃描對還在排隊的 job
-// 不會重複排入，job 被丟棄之後才補排新的；同一個 check_id 的重複投遞由「仍是 PENDING 才寫」擋下，不會覆寫已寫入的結果。
 func TestRegistryCheckJobsAreUniqueByCheckIDAndDuplicateDeliveryIsHarmless(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -709,7 +675,7 @@ func TestRegistryCheckJobsAreUniqueByCheckIDAndDuplicateDeliveryIsHarmless(t *te
 	must(t, jobs.Migrate(ctx, f.db))
 	jc, err := jobs.NewInsertOnly(f.db)
 	must(t, err)
-	f.module = f.newModule(t, f.payuni, jc)
+	f.module = f.newModule(t, jc)
 	_, _, sub := f.companySubmission(t, nil)
 	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 7}))
 	const registryJobs = "SELECT count(*) FROM river.river_job WHERE kind='seller.kyc_registry_check'"
@@ -720,14 +686,12 @@ func TestRegistryCheckJobsAreUniqueByCheckIDAndDuplicateDeliveryIsHarmless(t *te
 		t.Fatalf("唯一鍵：%+v", args.UniqueOpts)
 	}
 	ids := f.checkIDs(t, sub.ID)
-	// 掃描：第二筆閒置超過門檻，但它的 job 還在排隊，River 的唯一鍵讓補排不重複。
 	f.now = f.now.Add(4 * time.Minute)
 	_, resynced, err := f.module.SweepKYCRegistryChecks(ctx)
 	must(t, err)
 	if resynced != 0 || f.count(t, registryJobs) != 2 {
 		t.Fatalf("job 還在，補排被唯一鍵略過、不該新增也不該計入：resynced=%d jobs=%d", resynced, f.count(t, registryJobs))
 	}
-	// job 被丟棄（River 用盡重試或 rescuer 丟棄）：PENDING 還在，補排會新增一個 job。
 	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE river.river_job SET state='discarded', finalized_at=now() WHERE kind='seller.kyc_registry_check' AND args->>'check_id' = $1", ids[1].String()); err != nil {
 		t.Fatal(err)
 	}
@@ -739,7 +703,6 @@ func TestRegistryCheckJobsAreUniqueByCheckIDAndDuplicateDeliveryIsHarmless(t *te
 	if n := f.count(t, "SELECT count(*) FROM river.river_job WHERE kind='seller.kyc_registry_check' AND args->>'check_id' = '"+ids[1].String()+"' AND state='available'"); n != 1 {
 		t.Fatalf("被丟棄的 job 沒有補排：%d", n)
 	}
-	// 同一個 check_id 重複投遞（兩次執行）：第二次已不是 PENDING，結果不變。
 	id := ids[1]
 	f.registry.reply(matchingRegistration(), true, nil)
 	f.runCheck(t, id)
@@ -752,14 +715,12 @@ func TestRegistryCheckJobsAreUniqueByCheckIDAndDuplicateDeliveryIsHarmless(t *te
 	}
 }
 
-// schema 的 CHECK：FOUND 一定有登記資料、其他結果一定沒有；比對的欄位只能是四個路徑且兩個清單不重疊；
-// 審核紀錄只有核准與退回能引用查詢。
 func TestRegistryCheckSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	_, _, sub := f.companySubmission(t, nil)
-	other, _, individual := f.submitted(t, idB, "999888777666")
+	other, _, individual := f.submitted(t)
 	_ = other
 	id := f.checkIDs(t, sub.ID)[0]
 	for name, query := range map[string]string{
@@ -785,7 +746,6 @@ func TestRegistryCheckSchemaConstraints(t *testing.T) {
 		}
 	}
 	_ = individual
-	// Go 的每個現況分類都是 DB 接受的值（FOUND 的 status 沒有第二份清單）。
 	for _, status := range RegistrationStatusValues() {
 		query := "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status_text='', status='" + string(status) + "'"
 		if _, err := f.db.Conn(ctx).Exec(ctx, query); err != nil {
@@ -794,8 +754,6 @@ func TestRegistryCheckSchemaConstraints(t *testing.T) {
 	}
 }
 
-// FOUND 一定有統編、名稱與現況分類：欄位是 NULL 時 CHECK 也要擋（SQL 的 CHECK 對 NULL 的比較結果是 NULL，會放行，所以條件要明寫
-// IS NOT NULL）。
 func TestFoundCheckRequiresTheTaxIDNameAndStatus(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -812,7 +770,6 @@ func TestFoundCheckRequiresTheTaxIDNameAndStatus(t *testing.T) {
 	}
 }
 
-// resubmit 讓申請被退回、賣家改一個欄位後重送（時鐘往前走：送出時間是這次送件的身分）。
 func (f *fixture) resubmit(t *testing.T, accountID int64, sub KYCApplication) KYCApplication {
 	t.Helper()
 	ctx := context.Background()
@@ -830,7 +787,6 @@ func (f *fixture) resubmit(t *testing.T, accountID int64, sub KYCApplication) KY
 	return again
 }
 
-// 退回後重送沿用同一筆申請：新一輪的查詢完成前，後台沒有快照（上一輪的不顯示成這一輪的依據），核准引用 NULL；新一輪完成後顯示新的。
 func TestResubmittedApplicationDoesNotShowThePreviousRoundsSnapshot(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -850,7 +806,6 @@ func TestResubmittedApplicationDoesNotShowThePreviousRoundsSnapshot(t *testing.T
 	if view.RegistrationCheck != nil || view.RegistrationCheckSeq() != 0 || view.PendingRegistrationCheck == nil {
 		t.Fatalf("第二輪完成前顯示了舊的快照：%+v pending=%v", view.RegistrationCheck, (view.PendingRegistrationCheck != nil))
 	}
-	// 第二輪完成前核准：etag 的查詢序號是 0，引用是 NULL。
 	approved, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: again.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: 0, AdminID: 9})
 	must(t, err)
 	if n := f.count(t, "SELECT count(*) FROM seller.kyc_reviews WHERE application_id=$1 AND action='APPROVE' AND registration_check_id IS NULL", again.ID); n != 1 {
@@ -878,12 +833,10 @@ func TestResubmittedApplicationShowsTheNewRoundOnceItCompletes(t *testing.T) {
 	}
 }
 
-// 退回（或重送）之後才被認領的舊查詢：寫成 CANCELLED，不呼叫資料來源，不出現在檢視，也不成為下一輪的快照。
 func TestClaimingAQueryAfterTheRoundEndedCancelsIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	// 退回之後（申請是 REJECTED）才認領。
 	_, _, sub := f.companySubmission(t, nil)
 	first := f.checkIDs(t, sub.ID)[0]
 	view := f.adminView(t, sub.ID)
@@ -900,7 +853,6 @@ func TestClaimingAQueryAfterTheRoundEndedCancelsIt(t *testing.T) {
 	if v := f.adminView(t, sub.ID); v.RegistrationCheck != nil {
 		t.Fatalf("CANCELLED 的查詢出現在檢視：%+v", v.RegistrationCheck)
 	}
-	// 退回、重送之後才認領上一輪的查詢（送出時間與查詢的不同）：同樣 CANCELLED，新一輪的查詢不受影響。
 	account2, _, sub2 := f.companySubmission(t, nil)
 	stale := f.checkIDs(t, sub2.ID)[0]
 	f.resubmit(t, account2, sub2)
@@ -922,13 +874,12 @@ func TestClaimingAQueryAfterTheRoundEndedCancelsIt(t *testing.T) {
 	}
 }
 
-// 重送之後可以重新查詢：上一輪還在 PENDING 的查詢不擋也不被動到（它只在認領時被放棄）；這一輪有查詢中的會被取代。
 func TestRequeryAfterResubmitIsNotBlockedByThePreviousRoundsPendingCheck(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, _, sub := f.companySubmission(t, nil)
-	f.resubmit(t, accountID, sub) // 第一輪的查詢仍是 PENDING；第二輪排了自己的
+	f.resubmit(t, accountID, sub)
 	ids := f.checkIDs(t, sub.ID)
 	if len(ids) != 2 {
 		t.Fatalf("checks=%v", ids)
@@ -943,7 +894,6 @@ func TestRequeryAfterResubmitIsNotBlockedByThePreviousRoundsPendingCheck(t *test
 	}
 }
 
-// 來源回的停業期間顛倒時不存日期、寫入成功（儲存端的 CHECK 不接受迄日早於起日）。
 func TestRegistryCheckDropsAnInvertedSuspensionPeriod(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -958,8 +908,6 @@ func TestRegistryCheckDropsAnInvertedSuspensionPeriod(t *testing.T) {
 	}
 }
 
-// 互動的統編查詢經模組：與快照同一個轉換入口（現況分類、地址拆分、停業期間的合理性）；查無是 found 為 false，來源不可用是
-// Unavailable，沒有分類的錯誤原樣交回；在 transaction 內呼叫被拒絕（外部呼叫）。
 func TestLookupBusinessRegistrationThroughTheModule(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -996,16 +944,15 @@ func TestLookupBusinessRegistrationThroughTheModule(t *testing.T) {
 	}))
 }
 
-// 「查詢中」只看目前這一輪：上一輪還停在 PENDING 的查詢（job 遺失）不讓這一輪顯示查詢中。
 func TestPendingFlagIgnoresThePreviousRoundsPendingCheck(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	accountID, _, sub := f.companySubmission(t, nil) // 第一輪的查詢永遠停在 PENDING
+	accountID, _, sub := f.companySubmission(t, nil)
 	f.resubmit(t, accountID, sub)
 	ids := f.checkIDs(t, sub.ID)
 	f.registry.reply(gcis.Registration{}, false, gcis.ErrUnavailable)
-	must(t, f.module.RunKYCRegistryCheck(ctx, ids[1], true)) // 第二輪完成（UNAVAILABLE）
+	must(t, f.module.RunKYCRegistryCheck(ctx, ids[1], true))
 	if f.checkOutcome(t, ids[0]) != "PENDING" {
 		t.Fatal("測試前提：上一輪的查詢仍是 PENDING")
 	}
@@ -1013,7 +960,6 @@ func TestPendingFlagIgnoresThePreviousRoundsPendingCheck(t *testing.T) {
 	if v.RegistrationCheck == nil || v.RegistrationCheck.Seq != 2 || v.PendingRegistrationCheck != nil {
 		t.Fatalf("check=%+v pending=%v", v.RegistrationCheck, (v.PendingRegistrationCheck != nil))
 	}
-	// 這一輪沒有完成的查詢、也沒有查詢中的（第二輪的查詢被放棄）：上一輪停在 PENDING 的不算。
 	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.kyc_registration_checks SET outcome='CANCELLED' WHERE check_id = $1", ids[1]); err != nil {
 		t.Fatal(err)
 	}
@@ -1022,10 +968,6 @@ func TestPendingFlagIgnoresThePreviousRoundsPendingCheck(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// 查詢是有期限的資源，伺服器保證在期限前到終態（掃描 job seller.kyc_registry_sweep）。
-
-// 進行中的查詢帶要求時間與期限；期限在重試的最壞總長（約 94 分鐘）之後。
 func TestAPendingCheckCarriesItsRequestTimeAndDeadline(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1042,7 +984,6 @@ func TestAPendingCheckCarriesItsRequestTimeAndDeadline(t *testing.T) {
 	if !stored.Equal(*p.Deadline) {
 		t.Fatalf("後台的期限不是資料列的 deadline_at：%v ≠ %v", p.Deadline, stored)
 	}
-	// 已完成的查詢不帶期限。
 	f.registry.reply(matchingRegistration(), true, nil)
 	f.runCheck(t, f.checkIDs(t, sub.ID)[0])
 	if c := f.adminView(t, sub.ID).RegistrationCheck; c == nil || c.Deadline != nil || !c.RequestedAt.Equal(p.RequestedAt) {
@@ -1050,7 +991,6 @@ func TestAPendingCheckCarriesItsRequestTimeAndDeadline(t *testing.T) {
 	}
 }
 
-// 重新查詢回傳新增的這筆進行中的查詢（帶期限），並取代進行中的那一筆（CANCELLED）。
 func TestRequeryReturnsTheNewPendingCheckAndSupersedesTheRunningOne(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1075,7 +1015,6 @@ func TestRequeryReturnsTheNewPendingCheckAndSupersedesTheRunningOne(t *testing.T
 	}
 }
 
-// job 遺失（程序當掉、River 丟棄）的 PENDING：期限之前掃描不改它的結果，到了期限收成 UNAVAILABLE，不需要任何人按重新查詢。
 func TestSweepClosesALostPendingCheckAsUnavailableOnlyAfterItsDeadline(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1085,7 +1024,6 @@ func TestSweepClosesALostPendingCheckAsUnavailableOnlyAfterItsDeadline(t *testin
 	p := f.adminView(t, sub.ID).PendingRegistrationCheck
 	requested, deadline := p.RequestedAt, *p.Deadline
 
-	// 期限之前（掃描提前一個掃描間隔收，所以離期限還有兩分鐘以上）的 PENDING 可能還在正常重試，掃描不能動它。
 	f.now = requested.Add(10 * time.Minute)
 	expired, _, err := f.module.SweepKYCRegistryChecks(ctx)
 	must(t, err)
@@ -1093,7 +1031,6 @@ func TestSweepClosesALostPendingCheckAsUnavailableOnlyAfterItsDeadline(t *testin
 		t.Fatalf("期限之前被收掉了：expired=%d outcome=%s", expired, f.checkOutcome(t, id))
 	}
 
-	// 掃描最晚在期限之前的最後一次執行收掉它（終態在期限之前）：離期限不到一個掃描間隔時就收成終態。
 	f.now = deadline.Add(-30 * time.Second)
 	expired, _, err = f.module.SweepKYCRegistryChecks(ctx)
 	must(t, err)
@@ -1105,7 +1042,6 @@ func TestSweepClosesALostPendingCheckAsUnavailableOnlyAfterItsDeadline(t *testin
 		view.RegistrationCheck.QueriedAt == nil || view.RegistrationCheck.Registration != nil {
 		t.Fatalf("view check=%+v pending=%+v", view.RegistrationCheck, view.PendingRegistrationCheck)
 	}
-	// 再掃一次不重複處理。
 	expired, _, err = f.module.SweepKYCRegistryChecks(ctx)
 	must(t, err)
 	if expired != 0 {
@@ -1113,7 +1049,6 @@ func TestSweepClosesALostPendingCheckAsUnavailableOnlyAfterItsDeadline(t *testin
 	}
 }
 
-// 期限已過才醒來的 job（或重複投遞）不覆寫已收成的終態，也不呼叫資料來源。
 func TestALateJobDoesNotOverwriteTheSweptTerminalState(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1131,7 +1066,6 @@ func TestALateJobDoesNotOverwriteTheSweptTerminalState(t *testing.T) {
 	}
 }
 
-// 閒置的 PENDING 由掃描補排 job（唯一鍵是 check_id，River 讓還在排隊或重試的 job 不重複）；剛排入的不補排。
 func TestSweepRequeuesAnIdlePendingCheckWithTheSameUniqueKey(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1165,7 +1099,6 @@ func TestSweepRequeuesAnIdlePendingCheckWithTheSameUniqueKey(t *testing.T) {
 	}
 }
 
-// 已經不屬於審核中這一輪的過期 PENDING（申請取消、被更新的取代）收成 CANCELLED，與認領時放棄的語意一致，不假稱「來源不可用」。
 func TestSweepCancelsAnExpiredPendingCheckThatIsNoLongerCurrent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1183,8 +1116,6 @@ func TestSweepCancelsAnExpiredPendingCheckThatIsNoLongerCurrent(t *testing.T) {
 	}
 }
 
-// 過期的 job 不再呼叫資料來源：重試拖過了期限（或 job 很晚才醒來）時，下一次執行直接把查詢記成 UNAVAILABLE，不論是不是最後一次嘗試；
-// 期限之前的 job 照常呼叫。
 func TestAJobThatRunsAfterTheDeadlineWritesUnavailableWithoutCallingTheRegistry(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1193,7 +1124,6 @@ func TestAJobThatRunsAfterTheDeadlineWritesUnavailableWithoutCallingTheRegistry(
 	deadline := *f.adminView(t, sub.ID).PendingRegistrationCheck.Deadline
 	f.now = deadline.Add(-time.Second)
 	f.registry.reply(matchingRegistration(), true, nil)
-	// 期限之前：照常呼叫（這裡讓它失敗以便留下 PENDING，由重試接手）。
 	f.registry.replies = nil
 	f.registry.reply(gcis.Registration{}, false, gcis.ErrUnavailable)
 	if err := f.module.RunKYCRegistryCheck(context.Background(), id, false); !errors.Is(err, gcis.ErrUnavailable) {
@@ -1203,7 +1133,6 @@ func TestAJobThatRunsAfterTheDeadlineWritesUnavailableWithoutCallingTheRegistry(
 	if calls != 1 || f.checkOutcome(t, id) != "PENDING" {
 		t.Fatalf("calls=%d outcome=%s", calls, f.checkOutcome(t, id))
 	}
-	// 期限到了：重試的下一次執行（不是最後一次嘗試）直接收成終態，不呼叫資料來源。
 	f.now = deadline
 	f.registry.reply(matchingRegistration(), true, nil)
 	must(t, f.module.RunKYCRegistryCheck(context.Background(), id, false))

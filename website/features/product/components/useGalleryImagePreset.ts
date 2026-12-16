@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 
 export type GalleryImagePreset = "card" | "detail" | "banner";
 
-/** Current gateway widths; card also matches this gallery's 4:3 crop. */
 export function galleryImagePreset(
 	width: number,
 	pixelRatio: number,
@@ -16,8 +15,6 @@ export function galleryImagePreset(
 
 export function useGalleryImagePreset() {
 	const ref = useRef<HTMLElement>(null);
-	// Render the reusable thumbnail first; never start a speculative large
-	// image request before we know this particular gallery's rendered size.
 	const [preset, setPreset] = useState<GalleryImagePreset>("card");
 	useEffect(() => {
 		const element = ref.current;

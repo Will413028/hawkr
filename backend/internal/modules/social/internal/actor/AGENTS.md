@@ -4,4 +4,4 @@
 
 ## 不變量
 
-- 買家身分的寫入一律經 `actor.Resolver` 的 `ForWrite`／`ForAuthor`／`ForBuyerWrite` 檢查店家封鎖；`Deps.StoreBlocks` 缺了 `New` 就 panic。守門：`TestNewSocialWiresStoreBlocks`（`cmd/hawkr`）、`TestBuyerBlockingAStoreHidesItsContentAndStopsWrites`。規格：§5。
+- 買家身分的寫入一律經 `actor.Resolver` 的 `ForWrite`／`ForAuthor`／`ForBuyerWrite` 檢查店家封鎖；`Deps.StoreBlocks` 缺了 `New` 就 panic。守門：`TestNewSocialWiresStoreBlocks`（`internal/app`）、`TestBuyerBlockingAStoreHidesItsContentAndStopsWrites`。規格：§5。

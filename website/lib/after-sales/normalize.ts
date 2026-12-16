@@ -1,9 +1,3 @@
-/**
- * Wire → domain normalization for after-sale shapes. The backend mixes
- * camelCase and snake_case across the buyer/seller views, so we read both and
- * coerce to strings (matching the OpenAPI "amounts/ids are strings" rule).
- */
-
 import { AfterSaleEvidenceType } from "@/lib/codemeta/enums";
 import type {
 	AfterSaleArbitration,
@@ -16,7 +10,6 @@ import type {
 	AfterSaleReturnLogistics,
 } from "./types";
 
-/** Loosely-typed wire object — every field optional, snake or camel. */
 type Wire = Record<string, unknown>;
 
 function str(...vals: unknown[]): string {
@@ -63,9 +56,6 @@ export function normalizeCase(raw: Wire): AfterSaleCase {
 		orderNo: str(raw.orderNo, raw.order_no),
 		buyerId: str(raw.buyerId),
 		buyerName: str(raw.buyerName, raw.buyer_name),
-		// §231: AfterSaleCaseSummaryResponse sends the flat pair `avatarKey`
-		// (objectKey SSOT) + `avatarUrl` (Gateway-composed). Read the key;
-		// buildImageUrl resolves it.
 		avatarKey: optStr(raw.avatarKey),
 		sellerName: optStr(raw.sellerName, raw.seller_name),
 		status: str(raw.status),
@@ -85,8 +75,6 @@ export function normalizeCase(raw: Wire): AfterSaleCase {
 		),
 		createdAt: str(raw.createdAt, raw.created_at),
 		closedAt: optStr(raw.closedAt, raw.closed_at),
-		// 後端列表端點（AfterSaleCaseSummaryResponse）已回傳 appealState；列表 row
-		// 需消費它才能在 badge / 下一步 / 操作上反映「申訴仲裁中」。
 		appealState: optStr(raw.appealState, raw.appeal_state),
 		processDeadline: optStr(
 			raw.processDeadline,
@@ -106,9 +94,6 @@ export function normalizeCase(raw: Wire): AfterSaleCase {
 }
 
 function normalizeItem(raw: Wire): AfterSaleItem {
-	// Detail items carry skuName (no product name) + imageKey/imageUrl +
-	// originalPrice / actualPayAmount. Fall back across the camel/snake variants.
-	// §231: `imageKey` is the objectKey SSOT (aftersales.go:141-142).
 	const skuName = optStr(raw.skuName, raw.sku_name, raw.spec);
 	return {
 		orderItemId: str(raw.orderItemId, raw.order_item_id, raw.id),
@@ -159,50 +144,23 @@ function normalizeReturnLogistics(
 	return hasAny ? logistics : undefined;
 }
 
-/** WorkerTaskStatus "5" = AWAITING_BUYER_REFUND_PAGE — the buyer must fill in
- * ATM bank details before the refund runs. */
-const AWAITING_BUYER_REFUND_PAGE = "5";
-
-/**
- * Build the refund-progress block. The real detail response carries
- * `refundTaskStatus` / `refundFailureMessage` as FLAT top-level fields (see
- * Apidog 售後詳情), so we read both the flat `raw` and a nested
- * `refundProgress` object. `needRefundPage` is DERIVED from refundTaskStatus,
- * not a separate boolean.
- */
 function normalizeRefundProgress(
 	raw: Wire | undefined,
 	nested: Wire | undefined,
 ): AfterSaleRefundProgress | undefined {
 	const src: Wire = { ...(raw ?? {}), ...(nested ?? {}) };
 	const refundTaskStatus = optStr(src.refundTaskStatus, src.refund_task_status);
-	const explicitNeed = bool(src.needRefundPage, src.need_refund_page);
 	const progress: AfterSaleRefundProgress = {
 		refundTaskStatus,
-		estimatedRefundDate: optStr(
-			src.estimatedRefundDate,
-			src.estimated_refund_date,
-		),
-		bankDate: optStr(src.bankDate, src.bank_date),
 		refundFailureMessage: optStr(
 			src.refundFailureMessage,
 			src.refund_failure_message,
 		),
-		needRefundPage:
-			explicitNeed ?? refundTaskStatus === AWAITING_BUYER_REFUND_PAGE,
 	};
 	const hasAny = Object.values(progress).some((v) => v != null);
 	return hasAny ? progress : undefined;
 }
 
-/**
- * The detail's `evidence[]` mixes buyer + seller photos, tagged by
- * `evidenceType` — a CodeMeta `AfterSaleEvidenceType` NUMERIC code on the wire
- * ("8601" 買家舉證 / "8602" 賣家驗貨照片), never a role literal. Split them so
- * the UI can show buyer application photos and seller inspection photos in
- * their own blocks. Only 8602 is the seller's; anything else (including an
- * untagged photo) is buyer evidence, so no image is ever dropped.
- */
 function splitEvidence(raw: unknown): {
 	buyer: AfterSaleEvidence[];
 	seller: AfterSaleEvidence[];
@@ -210,9 +168,6 @@ function splitEvidence(raw: unknown): {
 	const buyer: AfterSaleEvidence[] = [];
 	const seller: AfterSaleEvidence[] = [];
 	for (const item of asArray(raw)) {
-		// §231: EvidenceResponse is `assetId / imageKey / imageUrl / evidenceType /
-		// createdAt` (aftersales.go:146-152); imageKey is the objectKey SSOT and the
-		// grid feeds it through resolveCdnUrl.
 		const url = str(item.imageKey);
 		if (!url) continue;
 		const type = str(item.evidenceType, item.evidence_type);
@@ -222,7 +177,6 @@ function splitEvidence(raw: unknown): {
 	return { buyer, seller };
 }
 
-/** Build the return-logistics block from the detail's FLAT fields. */
 function flatReturnLogistics(raw: Wire): AfterSaleReturnLogistics | undefined {
 	const logistics: AfterSaleReturnLogistics = {
 		method: optStr(raw.returnShippingMethod, raw.return_shipping_method),
@@ -254,13 +208,10 @@ export function normalizeDetail(raw: Wire): AfterSaleDetail {
 		resolutions: asArray(
 			raw.resolutions ?? raw.decisions ?? raw.resolutionHistory,
 		).map(normalizeResolution),
-		// Detail return-logistics fields are flat; prefer the nested object if
-		// the backend ever sends one.
 		returnLogistics:
 			normalizeReturnLogistics(
 				(raw.returnLogistics ?? raw.return_logistics) as Wire | undefined,
 			) ?? flatReturnLogistics(raw),
-		// Flat top-level refund fields + optional nested object.
 		refundProgress: normalizeRefundProgress(
 			raw,
 			(raw.refundProgress ?? raw.refund_progress) as Wire | undefined,
@@ -282,7 +233,6 @@ export function normalizeDetail(raw: Wire): AfterSaleDetail {
 	};
 }
 
-/** Normalize GET .../arbitration. */
 export function normalizeArbitration(raw: Wire): AfterSaleArbitration {
 	const decisionRaw = (raw.decision ?? null) as Wire | null;
 	const decision =

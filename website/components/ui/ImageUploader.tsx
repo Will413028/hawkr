@@ -7,33 +7,6 @@ import type { CropConfig, CropPreset } from "@/components/ui/ImageCropDialog";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { cn } from "@/lib/utils/cn";
 
-/**
- * Reusable image / document upload tile.
- *
- * Mirrors the Flutter app's upload UX (hawkr_seller `ProfileAvatarSection`
- * + `SellerCertificationUploadScreen`):
- *   - Empty state shows the upload indicator + helper copy in a
- *     dashed-border tile
- *   - Uploading state animates the same indicator with a translucent overlay
- *   - Preview state renders the asset with hover-revealed change / remove
- *     actions
- *
- * Surfaces use design tokens (`--hkui-*`, `--page-uploader-*`), never raw hex,
- * so dark mode and brand re-themes flow through automatically.
- *
- * Structure note: the `<input type="file">` is a SIBLING of the tile, never a
- * child of it — an interactive element nested inside a `<button>` is invalid
- * HTML and the outer `disabled` never reached the inner control. The visible
- * tile is the button, the `<label>` is bound to the input via `htmlFor`, and
- * the button borrows that label through `aria-labelledby`.
- */
-
-/**
- * The crop editor is a ~2.4k-line module that also pulls in react-easy-crop and
- * HeroUI. Loading it statically put all of that in the initial bundle of every
- * page that merely *has* an uploader, so it is code-split and only mounted once
- * a file is actually queued for cropping.
- */
 const ImageCropDialog = dynamic(
 	() => import("@/components/ui/ImageCropDialog"),
 	{ ssr: false, loading: () => null },
@@ -45,13 +18,10 @@ type PreviewFit = "cover" | "contain";
 type ActionsVariant = "link" | "button";
 
 export interface ImageUploaderProps {
-	/** Preview URL — empty string / undefined renders the empty state. */
 	value?: string | null;
 	onPick: (file: File) => void;
 	onClear?: () => void;
 
-	/** Tile shape. `card` = dashed rectangle, `avatar` = circle, `cover`
-	 * = seller-background rectangle (4:1), `compact` = smaller card. */
 	variant?: Variant;
 	size?: Size;
 
@@ -61,27 +31,23 @@ export interface ImageUploaderProps {
 	error?: React.ReactNode;
 
 	uploading?: boolean;
-	/** Optional 0–1 upload progress; renders a thin bar at the bottom. */
+
 	progress?: number;
 
 	disabled?: boolean;
 	required?: boolean;
 	accept?: string;
-	/** Accept multiple files at once. `onPick` is called once per file. */
+
 	multiple?: boolean;
 
-	/** Opt-in crop step: picked images open ImageCropDialog first and
-	 * `onPick` receives the cropped File. Non-image files (e.g. PDF)
-	 * bypass the dialog untouched. */
 	crop?: CropPreset | CropConfig;
 
-	/** When true, the tile takes 100% of its parent's width. */
 	fullWidth?: boolean;
-	/** CSS aspect-ratio override (e.g. "1 / 1", "4 / 3"). */
+
 	aspect?: string;
-	/** How image previews fill the tile. Defaults to cover for existing surfaces. */
+
 	previewFit?: PreviewFit;
-	/** Preview action styling. Defaults to link for existing surfaces. */
+
 	actionsVariant?: ActionsVariant;
 
 	className?: string;
@@ -92,22 +58,8 @@ export interface ImageUploaderProps {
 
 const DEFAULT_ACCEPT = "image/*,application/pdf";
 
-/**
- * How long the crop dialog stays mounted after its queue empties. It keeps the
- * last file on screen for `IMAGE_CROP_EXIT_CONTENT_MS` (450ms) so the panel does
- * not blink to an empty loading state while it eases out; unmounting on the
- * same tick as the queue clears would cut that short. Duplicated as a literal
- * rather than imported so the `next/dynamic` split is not defeated by a value
- * import of the crop module.
- */
 const CROP_DIALOG_EXIT_MS = 600;
 
-/**
- * Nominal intrinsic size for the preview `<img>`. The element is absolutely
- * positioned and stretched (`inset-0 w-full h-full`), so these attributes never
- * change layout — they only stop the decode from happening at an unknown
- * intrinsic ratio, which is what the `width`/`height`-less version did.
- */
 function previewIntrinsicSize(
 	variant: Variant,
 	size: Size,
@@ -160,13 +112,10 @@ export function ImageUploader({
 	const labelId = `${reactId}-label`;
 	const fileHintId = `${reactId}-filehint`;
 	const messageId = `${reactId}-message`;
-	// Animate only when interacting (hover / dragging) or actively uploading;
-	// stays paused on initial render so the empty state reads as calm.
+	const tileTextId = `${reactId}-tiletext`;
 	const playing = uploading || dragging || hovering;
 	const inert = disabled || uploading;
 
-	// The crop dialog is only mounted once something is actually queued, and it
-	// stays mounted just past its own exit animation.
 	React.useEffect(() => {
 		if (cropQueue.length > 0) {
 			setCropMounted(true);
@@ -192,8 +141,6 @@ export function ImageUploader({
 			for (const f of picked) onPick(f);
 			return;
 		}
-		// Images queue through the crop dialog; anything else (PDF documents)
-		// has no crop semantics and passes straight through.
 		const images = picked.filter((f) => f.type.startsWith("image/"));
 		for (const f of picked) {
 			if (!f.type.startsWith("image/")) onPick(f);
@@ -216,8 +163,6 @@ export function ImageUploader({
 		if (inert) return;
 		handleFiles(e.dataTransfer.files);
 	};
-	// Touch has no hover: mirror the pressed state onto pointerdown so the tile
-	// reacts to a finger the way it reacts to a cursor.
 	const onPointerDown = (e: React.PointerEvent) => {
 		if (inert || e.pointerType === "mouse") return;
 		setHovering(true);
@@ -229,6 +174,14 @@ export function ImageUploader({
 
 	const previewUrl = resolveCdnUrl(value);
 	const hasValue = Boolean(previewUrl);
+	const tileVisibleText = uploading
+		? "上傳中…"
+		: hasValue
+			? ""
+			: dragging
+				? "放開上傳"
+				: "點擊或拖曳上傳";
+	const hintInName = Boolean(fileHint) && !hasValue && !uploading;
 	const showUploadIndicator = !hasValue || uploading;
 	const clampedProgress =
 		typeof progress === "number"
@@ -249,9 +202,6 @@ export function ImageUploader({
 		variant === "avatar" && "rounded-full",
 	);
 	const previewSize = previewIntrinsicSize(variant, size);
-	// Spread rather than inline attributes so `<img src={previewUrl}` stays on
-	// one line — tests/runtime-media-sinks.test.ts asserts that exact string to
-	// prove the preview goes through resolveCdnUrl.
 	const previewImgAttrs = {
 		width: previewSize.width,
 		height: previewSize.height,
@@ -271,9 +221,7 @@ export function ImageUploader({
 
 	const tileClasses = [
 		"relative flex items-center justify-center w-full border-[1.5px] border-dashed rounded-[var(--radius-lg)] cursor-pointer overflow-hidden transition-[border-color,background-color,transform] duration-160 ease-out motion-reduce:transition-none font-inherit [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-[var(--hkui-primary)] focus-visible:outline-offset-2",
-		// Disabled
 		inert ? "cursor-not-allowed opacity-65" : "",
-		// Aspect / Size / Shape variants
 		variant === "avatar"
 			? `w-[120px] h-[120px] min-h-0 rounded-full p-0 ${size === "sm" ? "w-[88px] h-[88px]" : size === "lg" ? "w-[144px] h-[144px]" : ""}`
 			: variant === "cover"
@@ -281,26 +229,22 @@ export function ImageUploader({
 				: variant === "compact"
 					? "aspect-square min-h-0 p-3 rounded-[var(--radius-md)]"
 					: `min-h-[140px] ${size === "sm" ? "min-h-[96px]" : size === "lg" ? "min-h-[200px]" : ""}`,
-		// Filled vs Empty states
 		hasValue
 			? "border-solid border-[var(--hkui-divider)] bg-[var(--color-neutral-cream)] dark:bg-[var(--hkui-content1)] p-0"
 			: "border-[var(--hkui-divider)] bg-[var(--page-uploader-tile-bg)] dark:bg-[var(--hkui-content2)] text-[var(--brand-text-gray)] dark:text-[var(--hkui-foreground-soft)]",
-		// Invalid / Error state
 		error
 			? "border-[var(--hkui-danger)] bg-[var(--page-uploader-danger-bg-alt)]"
 			: "",
-		// Dragging or Hovering (not disabled)
 		!inert && (hovering || dragging)
 			? "border-[var(--hkui-primary)] bg-[var(--hkui-primary-50)] text-[var(--brand-text-black)] dark:text-[var(--hkui-primary-700)]"
 			: "",
-		// Tile content layout stacking direction
 		variant === "card" || variant === "cover" ? "flex-col" : "",
 	]
 		.filter(Boolean)
 		.join(" ");
 
 	const describedBy =
-		[error || hint ? messageId : "", fileHint ? fileHintId : ""]
+		[error || hint ? messageId : "", fileHint && !hintInName ? fileHintId : ""]
 			.filter(Boolean)
 			.join(" ") || undefined;
 
@@ -324,9 +268,6 @@ export function ImageUploader({
 				</label>
 			)}
 
-			{/* Sibling of the tile, never nested inside it. `tabIndex={-1}` keeps
-			    the tile button as the single keyboard stop while the label's
-			    `htmlFor` still opens the picker on click. */}
 			<input
 				ref={inputRef}
 				id={inputId}
@@ -343,7 +284,7 @@ export function ImageUploader({
 				}}
 			/>
 
-			{fileHint && (
+			{fileHint && !hintInName && (
 				<span id={fileHintId} className="sr-only">
 					{fileHint}
 				</span>
@@ -364,16 +305,23 @@ export function ImageUploader({
 				onPointerDown={onPointerDown}
 				onPointerUp={clearCoarseActive}
 				onPointerCancel={clearCoarseActive}
-				// `uploading` must NOT set `disabled`: that drops the element out of
-				// the tab order mid-interaction and silently moves focus to <body>.
-				// The handlers all guard on `inert` instead.
 				disabled={disabled}
 				aria-disabled={inert || undefined}
 				aria-busy={uploading || undefined}
 				aria-invalid={error ? true : undefined}
 				aria-describedby={describedBy}
-				aria-labelledby={label ? labelId : undefined}
-				aria-label={label ? undefined : (ariaLabel ?? "上傳圖片")}
+				aria-labelledby={
+					label
+						? tileVisibleText
+							? `${labelId} ${tileTextId}${hintInName ? ` ${fileHintId}` : ""}`
+							: labelId
+						: undefined
+				}
+				aria-label={
+					label
+						? undefined
+						: `${ariaLabel ?? "上傳圖片"} ${tileVisibleText}${hintInName ? ` ${fileHint}` : ""}`.trim()
+				}
 				id={id}
 				style={
 					aspect || tileStyle
@@ -419,11 +367,14 @@ export function ImageUploader({
 					<div
 						className={`flex flex-col items-center gap-0.5 mt-2 text-center pointer-events-none ${variant === "avatar" || variant === "compact" ? "hidden" : ""}`}
 					>
-						<strong className="text-[0.8125rem] font-semibold text-[var(--brand-text-black)] dark:text-[var(--hkui-foreground)]">
-							{dragging ? "放開上傳" : "點擊或拖曳上傳"}
+						<strong
+							id={tileTextId}
+							className="text-[0.8125rem] font-semibold text-[var(--brand-text-black)] dark:text-[var(--hkui-foreground)]"
+						>
+							{tileVisibleText}
 						</strong>
 						<small
-							aria-hidden="true"
+							id={fileHintId}
 							className="text-xs text-[var(--brand-text-gray)] dark:text-[var(--hkui-foreground-muted)]"
 						>
 							{fileHint}
@@ -436,7 +387,7 @@ export function ImageUploader({
 						className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-black/45 text-[var(--color-neutral-cream)] text-[0.8125rem] font-semibold rounded-[inherit]"
 						role="status"
 					>
-						<span>上傳中…</span>
+						<span id={tileTextId}>{tileVisibleText}</span>
 						{clampedProgress !== undefined && (
 							<div
 								className="w-[70%] h-1 rounded-[var(--radius-pill)] bg-white/25 overflow-hidden"
@@ -446,7 +397,6 @@ export function ImageUploader({
 								aria-valuemax={100}
 								aria-valuenow={Math.round(clampedProgress * 100)}
 							>
-								{/* scaleX instead of width: width animates layout. */}
 								<span
 									className="block h-full w-full origin-left bg-[var(--hkui-primary)] transition-transform duration-200 ease-out motion-reduce:transition-none"
 									style={{ transform: `scaleX(${clampedProgress})` }}

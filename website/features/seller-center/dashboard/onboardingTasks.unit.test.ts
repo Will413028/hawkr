@@ -1,251 +1,301 @@
-import { create } from "@bufbuild/protobuf";
 import {
-	CapabilityStatusSchema,
-	GetMyStoreResponseSchema,
-	KYCFlowStatus,
-	SellerCapability,
-	SellerRequirement,
+	type GetMyOnboardingResponse,
+	OnboardingAction,
+	OnboardingTaskId,
+	OnboardingTaskState,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
-import { publicListingStatus } from "@/lib/seller/capability-fixtures";
-import type { ShippingOnboarding } from "@/lib/seller/shipping";
+import {
+	onboardingFixture,
+	requiredFixture,
+} from "@/lib/seller/onboarding-fixtures";
 import { buildOnboardingTasks, type OnboardingTask } from "./onboardingTasks";
 
 const ut = uiTextFor("zh-TW");
-const R = SellerRequirement;
-const F = KYCFlowStatus;
-
-function shippingStatus(
-	publicMissing: SellerRequirement[],
-	extra: { shippingMissing?: SellerRequirement[] },
-) {
-	const missing =
-		extra.shippingMissing ??
-		(publicMissing.includes(R.KYC_APPROVED) ? [R.KYC_APPROVED] : []);
-	return create(CapabilityStatusSchema, {
-		capability: SellerCapability.SHIPPING_SETUP,
-		active: missing.length === 0,
-		missing,
-	});
-}
+const A = OnboardingAction;
+const ID = OnboardingTaskId;
+const S = OnboardingTaskState;
 
 function build(
-	missing: SellerRequirement[] | undefined,
-	extra: {
-		flowStatus?: KYCFlowStatus;
-		description?: string;
-		shippingRows?: ShippingOnboarding[];
-		productCount?: number | null;
-		/** SHIPPING_SETUP 的缺項；沒給時照伺服器：PUBLIC_LISTING 缺 KYC_APPROVED 才缺它。 */
-		shippingMissing?: SellerRequirement[];
-	} = {},
+	onboarding: GetMyOnboardingResponse | null = requiredFixture(
+		{ state: S.ACTION_REQUIRED, action: A.NONE },
+		{ state: S.ACTION_REQUIRED, action: A.NONE },
+		{ state: S.ACTION_REQUIRED, action: A.NONE },
+	),
+	options: { productCount?: number | null } = {},
 ): OnboardingTask[] {
-	const my = create(GetMyStoreResponseSchema, {
-		store: {
-			id: "1",
-			description: extra.description ?? "",
-		},
-		capabilities:
-			missing === undefined
-				? []
-				: [publicListingStatus(missing), shippingStatus(missing, extra)],
-	});
 	return buildOnboardingTasks({
 		ut,
-		my,
-		flowStatus: extra.flowStatus,
-		shippingRows: extra.shippingRows ?? [],
-		productCount: extra.productCount ?? 0,
+		my: null,
+		onboarding,
+		productCount: options.productCount ?? 0,
 	});
 }
 
-function task(tasks: OnboardingTask[], id: string): OnboardingTask {
-	const found = tasks.find((t) => t.id === id);
+const task = (tasks: OnboardingTask[], id: string): OnboardingTask => {
+	const found = tasks.find((entry) => entry.id === id);
 	if (!found) throw new Error(`task ${id} not found`);
 	return found;
-}
-
+};
 const required = (tasks: OnboardingTask[]) =>
-	tasks.filter((t) => t.group === "required");
+	tasks.filter((entry) => entry.group === "required");
 const recommended = (tasks: OnboardingTask[]) =>
-	tasks.filter((t) => t.group === "recommended");
+	tasks.filter((entry) => entry.group === "recommended");
 
-describe("公開前必須 follows the PUBLIC_LISTING missing requirements", () => {
-	it("nothing missing: every required task is complete", () => {
-		const tasks = build([]);
-		expect(required(tasks).map((t) => t.id)).toEqual(["profile", "cert"]);
-		expect(required(tasks).every((t) => t.completed)).toBe(true);
+describe("公開前必須 comes from the server's GetMyOnboarding", () => {
+	it("keeps server order and shows its title and status verbatim", () => {
+		const summary = onboardingFixture([
+			{
+				id: ID.PROFILE,
+				state: S.ACTION_REQUIRED,
+				title: "伺服器標題X",
+				status: "伺服器狀態X",
+			},
+			{
+				id: ID.PLATFORM_REVIEW,
+				state: S.IN_PROGRESS,
+				title: "伺服器標題Y",
+				status: "伺服器狀態Y",
+			},
+			{
+				id: ID.PAYMENT_ACCOUNT,
+				state: S.LOCKED,
+				title: "伺服器標題Z",
+				status: "伺服器狀態Z",
+			},
+		]);
+		expect(
+			required(build(summary)).map((entry) => [
+				entry.id,
+				entry.title,
+				entry.statusLabel,
+			]),
+		).toEqual([
+			["profile", "伺服器標題X", "伺服器狀態X"],
+			["platform_review", "伺服器標題Y", "伺服器狀態Y"],
+			["payment_account", "伺服器標題Z", "伺服器狀態Z"],
+		]);
 	});
 
-	it("each store-info requirement keeps the profile task open and names itself", () => {
-		for (const [requirement, label] of [
-			[R.STORE_NAME, "店名"],
-			[R.LOGO, "logo"],
-			[R.TOWN_CODE, "所在地"],
+	it("completed and locked depend only on their explicit server states", () => {
+		for (const [state, completed, locked] of [
+			[S.COMPLETED, true, false],
+			[S.LOCKED, false, true],
+			[S.ACTION_REQUIRED, false, false],
+			[S.IN_PROGRESS, false, false],
+			[S.UNKNOWN, false, false],
+			[S.UNSPECIFIED, false, false],
+			[99 as OnboardingTaskState, false, false],
 		] as const) {
-			const profile = task(build([requirement]), "profile");
-			expect(profile.completed, label).toBe(false);
-			expect(profile.statusLabel, label).toContain(label);
-			expect(profile.href).toBe("/seller-center/me");
+			const entry = task(
+				build(onboardingFixture([{ id: ID.PLATFORM_REVIEW, state }])),
+				"platform_review",
+			);
+			expect([entry.completed, entry.locked], String(state)).toEqual([
+				completed,
+				locked,
+			]);
 		}
 	});
 
-	it("profile is complete only when none of name, logo and town are missing", () => {
-		const tasks = build([R.KYC_APPROVED]);
-		expect(task(tasks, "profile").completed).toBe(true);
-		expect(task(tasks, "cert").completed).toBe(false);
-	});
-
-	it("KYC_APPROVED keeps the cert task open and shows the flow status as its text", () => {
-		const cert = task(
-			build([R.KYC_APPROVED], { flowStatus: F.KYC_FLOW_STATUS_UNDER_REVIEW }),
-			"cert",
+	it("UNKNOWN keeps the server status and has no action", () => {
+		const entry = task(
+			build(
+				onboardingFixture([
+					{
+						id: ID.PAYMENT_ACCOUNT,
+						state: S.UNKNOWN,
+						action: A.NONE,
+						status: "伺服器說讀不到",
+					},
+				]),
+			),
+			"payment_account",
 		);
-		expect(cert.completed).toBe(false);
-		expect(cert.statusLabel).toBe("PayUni 審核中");
-		expect(cert.href).toBe("/seller-center/me/certifications");
+		expect(entry.statusLabel).toBe("伺服器說讀不到");
+		expect(entry.completed).toBe(false);
+		expect(entry.locked).toBe(false);
+		expect(entry.next).toBeUndefined();
 	});
 
-	it("the cert task is decided by the missing requirements, not by the flow status", () => {
-		// 伺服器說沒有缺 KYC_APPROVED：就算流程狀態還顯示審核中，這一列也是完成。
-		expect(
-			task(build([], { flowStatus: F.KYC_FLOW_STATUS_UNDER_REVIEW }), "cert")
-				.completed,
-		).toBe(true);
-		// 伺服器說還缺 KYC_APPROVED：就算流程狀態是 APPROVED，這一列也還沒完成。
-		expect(
-			task(
-				build([R.KYC_APPROVED], { flowStatus: F.KYC_FLOW_STATUS_APPROVED }),
-				"cert",
-			).completed,
-		).toBe(false);
+	it("required state follows the summary independently of the local seller snapshot", () => {
+		const summary = requiredFixture(
+			{ state: S.COMPLETED, action: A.NONE },
+			{ state: S.ACTION_REQUIRED, action: A.SUBMIT_CERTIFICATION },
+			{ state: S.LOCKED, action: A.NONE },
+		);
+		expect(required(build(summary)).map((entry) => entry.completed)).toEqual([
+			true,
+			false,
+			false,
+		]);
 	});
 
-	it("PayUni is folded into the KYC row: there is no separate payment task", () => {
-		const ids = build([R.KYC_APPROVED]).map((t) => t.id);
-		expect(ids).not.toContain("payuni");
-	});
-
-	it("requirements the notice page handles have no row and do not fall into the fallback row", () => {
-		for (const requirement of [
-			R.NOT_SUSPENDED,
-			R.STORE_ACTIVE,
-			R.NOT_PENDING_DELETION,
-		]) {
-			expect(
-				build([requirement]).map((t) => t.id),
-				String(requirement),
-			).toEqual(build([]).map((t) => t.id));
+	it("action labels and destinations come from the action contract", () => {
+		const cases = [
+			[A.EDIT_PROFILE, "去設定", "/seller-center/me"],
+			[
+				A.SUBMIT_CERTIFICATION,
+				"前往商家認證",
+				"/seller-center/me/certifications",
+			],
+			[
+				A.START_PAYMENT_ONBOARDING,
+				"前往設定收款帳戶",
+				"/seller-center/me/certifications",
+			],
+			[A.CONTACT_SUPPORT, "聯絡客服", "/contact"],
+		] as const;
+		for (const [action, label, href] of cases) {
+			const entry = task(
+				build(
+					onboardingFixture([
+						{ id: ID.PROFILE, state: S.ACTION_REQUIRED, action },
+					]),
+				),
+				"profile",
+			);
+			expect(entry.next).toMatchObject({ kind: "link", label, href });
+		}
+		for (const action of [A.NONE, A.UNSPECIFIED, 99 as OnboardingAction]) {
+			const entry = task(
+				build(
+					onboardingFixture([
+						{ id: ID.PROFILE, state: S.ACTION_REQUIRED, action },
+					]),
+				),
+				"profile",
+			);
+			expect(entry.next).toBeUndefined();
 		}
 	});
 
-	it("a requirement the client does not know still shows up", () => {
-		const tasks = build([99 as SellerRequirement]);
-		expect(task(tasks, "other_requirement").completed).toBe(false);
-	});
-
-	it("an unspecified requirement is not a task", () => {
-		const tasks = build([R.UNSPECIFIED]);
-		expect(tasks.some((t) => t.id === "other_requirement")).toBe(false);
-	});
-
-	it("without a PUBLIC_LISTING status nothing is treated as satisfied", () => {
-		const tasks = build(undefined);
-		expect(required(tasks).every((t) => !t.completed)).toBe(true);
-	});
-
-	it("the required group does not depend on shipping, products or the store description", () => {
-		const bare = required(build([R.LOGO]));
-		const busy = required(
-			build([R.LOGO], {
-				description: "產地直送",
-				productCount: 5,
-				shippingRows: [{ payuniSubmitStatus: "SUCCEEDED" }],
-			}),
+	it("maps EDIT_SHIPPING_FEE to the shipping fee settings screen", () => {
+		const entry = task(
+			build(
+				onboardingFixture([
+					{
+						id: ID.SHIPPING_FEE,
+						state: S.ACTION_REQUIRED,
+						action: A.EDIT_SHIPPING_FEE,
+					},
+				]),
+			),
+			"shipping_fee",
 		);
-		expect(busy.map((t) => [t.id, t.completed])).toEqual(
-			bare.map((t) => [t.id, t.completed]),
-		);
+		expect(entry.next).toMatchObject({
+			kind: "link",
+			href: "/seller-center/me/shipping",
+			label: "設定運費",
+		});
 	});
-});
 
-describe("建議完成", () => {
-	it("holds shipping, the first product and the store description", () => {
-		expect(recommended(build([])).map((t) => t.id)).toEqual([
-			"shipping",
+	it("task presentation depends on task id, not state", () => {
+		const present = (state: OnboardingTaskState) => {
+			const entry = task(
+				build(onboardingFixture([{ id: ID.PLATFORM_REVIEW, state }])),
+				"platform_review",
+			);
+			return [
+				entry.icon,
+				entry.panelTitle,
+				entry.panelDescription,
+				entry.description,
+			];
+		};
+		expect(present(S.COMPLETED)).toEqual(present(S.LOCKED));
+		expect(present(S.COMPLETED)).toEqual(present(S.UNKNOWN));
+	});
+
+	it("catalog descriptions and panel copy are attached by task id", () => {
+		const entries = required(
+			build(
+				onboardingFixture([
+					{ id: ID.PROFILE, state: S.COMPLETED },
+					{ id: ID.PLATFORM_REVIEW, state: S.COMPLETED },
+					{ id: ID.PAYMENT_ACCOUNT, state: S.COMPLETED },
+				]),
+			),
+		);
+		expect(
+			entries.map((entry) => [entry.description, entry.panelTitle]),
+		).toEqual([
+			["店名、logo 與所在地。", "完成商店資料"],
+			["商家資料與統編的平台審核。", "完成平台審核"],
+			["向金流商設定身分與銀行資料。", "設定收款帳戶"],
+		]);
+	});
+
+	it("no summary omits required tasks while recommended tasks remain", () => {
+		expect(required(build(null))).toEqual([]);
+		expect(recommended(build(null)).map((entry) => entry.id)).toEqual([
 			"product",
 			"description",
 		]);
 	});
 
-	it("shipping opens only when the store is certified, whatever the flow says", () => {
-		expect(task(build([]), "shipping").locked).toBe(false);
-		expect(
-			task(
-				build([R.KYC_APPROVED], { flowStatus: F.KYC_FLOW_STATUS_APPROVED }),
-				"shipping",
-			).locked,
-		).toBe(true);
-		expect(
-			task(
-				build([R.KYC_APPROVED], { flowStatus: F.KYC_FLOW_STATUS_FORWARDED }),
-				"shipping",
-			).locked,
-		).toBe(true);
-	});
-
-	it("shipping is gated by SHIPPING_SETUP, not by the PUBLIC_LISTING list", () => {
-		// PUBLIC_LISTING 說缺 KYC_APPROVED，但 SHIPPING_SETUP 啟用：不鎖。
-		expect(
-			task(build([R.KYC_APPROVED], { shippingMissing: [] }), "shipping").locked,
-		).toBe(false);
-		// 認證已核准（PUBLIC_LISTING 不缺 KYC），但 SHIPPING_SETUP 缺 NOT_SUSPENDED：鎖，不說需要認證。
-		const suspended = task(
-			build([R.NOT_SUSPENDED], { shippingMissing: [R.NOT_SUSPENDED] }),
-			"shipping",
+	it("skips UNSPECIFIED and renders unknown ids with server copy and action", () => {
+		const entries = required(
+			build(
+				onboardingFixture([
+					{ id: ID.UNSPECIFIED, state: S.ACTION_REQUIRED },
+					{ id: ID.PROFILE, state: S.COMPLETED },
+					{
+						id: 77 as OnboardingTaskId,
+						state: S.ACTION_REQUIRED,
+						action: A.CONTACT_SUPPORT,
+						title: "未來任務標題",
+						status: "未來任務狀態",
+					},
+				]),
+			),
 		);
-		expect(suspended.locked).toBe(true);
-		expect(suspended.statusLabel).not.toBe("需先通過認證");
-		// 缺 KYC_APPROVED：鎖，文案是需先通過認證。
-		const kyc = task(build([R.KYC_APPROVED]), "shipping");
-		expect(kyc.locked).toBe(true);
-		expect(kyc.statusLabel).toBe("需先通過認證");
-	});
-
-	it("suspended and KYC not approved: the logistics row reads 未營業, not 需先通過認證", () => {
-		const row = task(
-			build([R.KYC_APPROVED, R.NOT_SUSPENDED], {
-				shippingMissing: [R.NOT_SUSPENDED, R.KYC_APPROVED],
-			}),
-			"shipping",
-		);
-		expect(row.locked).toBe(true);
-		expect(row.statusLabel).toBe("未營業");
-	});
-
-	it("the first product is never locked behind certification", () => {
-		expect(task(build([R.KYC_APPROVED]), "product").locked).toBeFalsy();
-	});
-
-	it("completion follows the store and product data", () => {
-		const tasks = build([], {
-			description: "產地直送",
-			productCount: 2,
+		expect(entries.map((entry) => entry.id)).toEqual([
+			"profile",
+			"required_77",
+		]);
+		expect(task(entries, "required_77")).toMatchObject({
+			title: "未來任務標題",
+			statusLabel: "未來任務狀態",
+			next: { kind: "link", href: "/contact" },
 		});
-		expect(task(tasks, "description").completed).toBe(true);
-		expect(task(tasks, "product").completed).toBe(true);
-		expect(task(build([]), "description").completed).toBe(false);
+	});
+});
+
+describe("建議完成", () => {
+	it("contains product and store description only", () => {
+		expect(recommended(build()).map((entry) => entry.id)).toEqual([
+			"product",
+			"description",
+		]);
+	});
+
+	it("the first product is never locked", () => {
+		expect(task(build(), "product").locked).toBeFalsy();
+	});
+
+	it("completion follows the product count; store description remains a separate step", () => {
+		expect(
+			task(build(undefined, { productCount: 2 }), "product").completed,
+		).toBe(true);
+		expect(
+			task(build(undefined, { productCount: 0 }), "product").completed,
+		).toBe(false);
+		expect(
+			task(build(undefined, { productCount: null }), "product").completed,
+		).toBe(false);
+		expect(task(build(), "description").completed).toBe(false);
 	});
 
 	it("no task asks the seller to publish a post first", () => {
-		const tasks = build([R.KYC_APPROVED, R.LOGO]);
-		expect(tasks.some((t) => t.id === ("post" as OnboardingTask["id"]))).toBe(
-			false,
-		);
-		for (const t of tasks) {
+		const entries = build();
+		expect(
+			entries.some((entry) => entry.id === ("post" as OnboardingTask["id"])),
+		).toBe(false);
+		for (const entry of entries) {
 			expect(
-				`${t.description}${t.panelDescription}${t.statusLabel}`,
+				`${entry.description}${entry.panelDescription}${entry.statusLabel}`,
 			).not.toMatch(/發布動態|發布.*動態/);
 		}
 	});

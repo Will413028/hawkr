@@ -39,7 +39,7 @@ vi.mock("@/lib/navigation/document-location", () => ({
 }));
 
 import { LogoutRevokeFailedError } from "@/lib/api/auth";
-import { AUTH_EXPIRED_EVENT } from "@/lib/api/client";
+import { ACCOUNT_SUSPENDED_EVENT, AUTH_EXPIRED_EVENT } from "@/lib/api/client";
 import { messagesFor } from "@/lib/intl/config";
 import { ACTIVE_ROLE_STORAGE_KEY } from "../active-role";
 import { AuthProvider, useAuth } from "../context";
@@ -70,7 +70,6 @@ class FakeBroadcastChannel {
 	}
 }
 
-/** Commits what is pending, then lets React Query's batched notifications (a macrotask each) reach the observers. */
 async function flushMacrotasks() {
 	for (let i = 0; i < 3; i++) {
 		await act(async () => {
@@ -79,7 +78,6 @@ async function flushMacrotasks() {
 	}
 }
 
-/** A message from another tab. */
 function peerAnnounces(data: unknown) {
 	const peer = new FakeBroadcastChannel("hk-auth-session");
 	peer.postMessage(data);
@@ -94,7 +92,6 @@ function deferred<T>() {
 	return { promise, resolve };
 }
 
-/** Every context value the consumer rendered, in order: the first one is the first screen. */
 async function render(
 	session: SessionState | Promise<SessionState>,
 	client = new QueryClient(),
@@ -136,7 +133,7 @@ async function render(
 	return {
 		...hook,
 		rendered,
-		/** What the refreshed root layout does: hand the provider a new promise. */
+
 		async adopt(next: SessionState | Promise<SessionState>) {
 			sessionPromise = Promise.resolve(next);
 			await act(async () => {
@@ -153,7 +150,6 @@ async function render(
 const storage = new Map<string, string>();
 
 beforeEach(() => {
-	// Node's own backendless `localStorage` global shadows jsdom's.
 	vi.stubGlobal("localStorage", {
 		getItem: (k: string) => storage.get(k) ?? null,
 		setItem: (k: string, v: string) => void storage.set(k, v),
@@ -265,20 +261,23 @@ describe("AuthProvider on the server's session answer", () => {
 		["guest", guest],
 		["unavailable", unavailable],
 		["unknown", new Promise<SessionState>(() => {})],
-	])("a 401 while the state is %s has no identity to clear and never replaces the document, on the home page or elsewhere", async (_name, state) => {
-		for (const pathname of ["/", "/account"]) {
-			vi.stubGlobal("location", { pathname, reload: nav.reload });
-			const { result, unmount } = await render(state);
-			await flushMacrotasks();
-			expect(result.current.status).not.toBe("signedIn");
-			await act(async () => {
-				window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
-			});
-			await flushMacrotasks();
-			expect(nav.commit).not.toHaveBeenCalled();
-			unmount();
-		}
-	});
+	])(
+		"a 401 while the state is %s has no identity to clear and never replaces the document, on the home page or elsewhere",
+		async (_name, state) => {
+			for (const pathname of ["/", "/account"]) {
+				vi.stubGlobal("location", { pathname, reload: nav.reload });
+				const { result, unmount } = await render(state);
+				await flushMacrotasks();
+				expect(result.current.status).not.toBe("signedIn");
+				await act(async () => {
+					window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+				});
+				await flushMacrotasks();
+				expect(nav.commit).not.toHaveBeenCalled();
+				unmount();
+			}
+		},
+	);
 
 	it("a 401 inside a protected zone replaces the document even while the root answer is still `unavailable`", async () => {
 		const { result } = await render(
@@ -351,15 +350,18 @@ describe("AuthProvider on the server's session answer", () => {
 			"登出失敗，請確認網路後再試一次",
 		],
 		["refused", new LogoutRevokeFailedError("server"), "登出失敗，請再試一次"],
-	])("a failed SignOut (%s) toasts the text resource", async (_name, error, text) => {
-		api.logout.mockRejectedValueOnce(error);
-		const { result } = await render(signedIn);
-		await waitFor(() => expect(result.current.status).toBe("signedIn"));
-		await act(async () => {
-			await result.current.signOut().catch(() => {});
-		});
-		expect(toasts.error).toHaveBeenCalledWith(text);
-	});
+	])(
+		"a failed SignOut (%s) toasts the text resource",
+		async (_name, error, text) => {
+			api.logout.mockRejectedValueOnce(error);
+			const { result } = await render(signedIn);
+			await waitFor(() => expect(result.current.status).toBe("signedIn"));
+			await act(async () => {
+				await result.current.signOut().catch(() => {});
+			});
+			expect(toasts.error).toHaveBeenCalledWith(text);
+		},
+	);
 
 	it("an unavailable answer is not a guest and never ends the session", async () => {
 		const { result } = await render(unavailable);
@@ -452,6 +454,73 @@ it("identity comes only from the server: no client profile fetch, and the React 
 	expect(result.current.identity).toEqual(buyer);
 	expect(result.current.identity?.nickname).toBeUndefined();
 	expect(buyerRpc.getProfile).not.toHaveBeenCalled();
+});
+
+describe("AuthProvider on ACCOUNT_SUSPENDED (restricted login)", () => {
+	it("re-reads the session once, without signing out or leaving the document", async () => {
+		const { result } = await render(signedIn);
+		await waitFor(() => expect(result.current.status).toBe("signedIn"));
+		await act(async () => {
+			window.dispatchEvent(new CustomEvent(ACCOUNT_SUSPENDED_EVENT));
+			window.dispatchEvent(new CustomEvent(ACCOUNT_SUSPENDED_EVENT));
+		});
+		expect(router.refresh).toHaveBeenCalledTimes(1);
+		expect(api.logout).not.toHaveBeenCalled();
+		expect(nav.commit).not.toHaveBeenCalled();
+		expect(nav.reload).not.toHaveBeenCalled();
+		expect(result.current.status).toBe("signedIn");
+	});
+
+	it("accepts a second suspension event after the first re-read settled with an unchanged identity", async () => {
+		const view = await render(signedIn);
+		await waitFor(() => expect(view.result.current.status).toBe("signedIn"));
+		await act(async () => {
+			window.dispatchEvent(new CustomEvent(ACCOUNT_SUSPENDED_EVENT));
+		});
+		expect(router.refresh).toHaveBeenCalledTimes(1);
+		await view.adopt(signedIn);
+		await act(async () => {
+			window.dispatchEvent(new CustomEvent(ACCOUNT_SUSPENDED_EVENT));
+		});
+		expect(router.refresh).toHaveBeenCalledTimes(2);
+	});
+
+	it("accepts a second suspension event after the first re-read settled as unavailable", async () => {
+		const view = await render(signedIn);
+		await waitFor(() => expect(view.result.current.status).toBe("signedIn"));
+		await act(async () => {
+			window.dispatchEvent(new CustomEvent(ACCOUNT_SUSPENDED_EVENT));
+		});
+		await view.adopt({ status: "unavailable" });
+		await act(async () => {
+			window.dispatchEvent(new CustomEvent(ACCOUNT_SUSPENDED_EVENT));
+		});
+		expect(router.refresh).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not re-read when the document already knows about the suspension", async () => {
+		const { result } = await render({
+			status: "signedIn",
+			identity: {
+				...buyer,
+				suspension: { category: 0, reason: "" },
+			},
+		});
+		await waitFor(() => expect(result.current.status).toBe("signedIn"));
+		await act(async () => {
+			window.dispatchEvent(new CustomEvent(ACCOUNT_SUSPENDED_EVENT));
+		});
+		expect(router.refresh).not.toHaveBeenCalled();
+	});
+
+	it("a guest has nothing to re-read", async () => {
+		const { result } = await render(guest);
+		await waitFor(() => expect(result.current.status).toBe("guest"));
+		await act(async () => {
+			window.dispatchEvent(new CustomEvent(ACCOUNT_SUSPENDED_EVENT));
+		});
+		expect(router.refresh).not.toHaveBeenCalled();
+	});
 });
 
 describe("AuthProvider retries an unavailable session", () => {

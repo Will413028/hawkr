@@ -15,7 +15,6 @@ CREATE FUNCTION seller.pub_review_items(at TIMESTAMPTZ) RETURNS SETOF seller.pub
 LANGUAGE sql STABLE AS $$ SELECT * FROM seller.pub_review_item $$;
 `
 
-// 每個回傳欄位一個 `<擁有者><函式><欄>Has` 包裝，參數與欄位的型別對到 jet 的運算式型別；原始 SQL 的片段在生成檔裡。
 func TestGeneratePubWrapsEveryReturnedColumn(t *testing.T) {
 	out, err := GeneratePub("seller", "internal/modules/seller/db/pub.sql", samplePub, []string{"pub_exposable_stores"})
 	if err != nil {

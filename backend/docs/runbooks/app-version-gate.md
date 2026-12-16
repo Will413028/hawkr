@@ -1,6 +1,6 @@
 # App 版本門檻 Runbook
 
-行為規格：後端 `docs/modules/content.md` §5，App 端 `packages/hawkr_app_update/docs/spec.md`。本文只放出事時的排查，以及版本分佈的讀法與舊版 App 的放行判準。
+行為規格：後端 `backend/docs/modules/content.md` §5，App 端（Flutter 版，已刪除）`git show flutter-freeze-2026-12-06:packages/hawkr_app_update/docs/spec.md`。本文只放出事時的排查，以及版本分佈的讀法與舊版 App 的放行判準。
 
 ## 1. 排查
 
@@ -52,4 +52,4 @@ sum(count_over_time({container="gateway", environment="prod"} |= `gateway reques
 
 ## 4. minimum_version 的維護
 
-`minimum_version` 必須是已發布的版本，每次 App 送審通過或放量後都回後台更新；流程見 `docs/開發規範/Git 分支與交付路徑規範.md` §2.1。漏做不會報錯，只會讓 gate 停在舊版本而形同不存在。
+`minimum_version` 必須是已發布的版本，每次 App 送審通過或放量後都回後台更新；流程見 `docs/conventions/git-branch-and-delivery-path-guidelines.md` §2.1。漏做不會報錯，只會讓 gate 停在舊版本而形同不存在。

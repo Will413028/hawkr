@@ -1,10 +1,6 @@
 package io.github.will413028.hawkr.payuni.http;
 
-/**
- * PayUni API 呼叫例外
- */
 public class PayUniApiException extends RuntimeException {
-
     private final String errorCode;
     private final int httpStatus;
 

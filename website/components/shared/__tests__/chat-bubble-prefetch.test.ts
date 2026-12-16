@@ -14,11 +14,6 @@ const nextLinkCapture = vi.hoisted(() => ({
 	props: null as CapturedNextLinkProps | null,
 }));
 
-// ChatBubble renders through NavBubbleLink, which uses the SHARED transition
-// link (it used to reach for next/link directly and so opted this one bubble
-// out of the app's role-aware navigation). The capture therefore mocks the
-// shared link; the contract under test — `prefetch` stays false until the user
-// shows intent — is unchanged.
 vi.mock("@/components/shared/Link", async () => {
 	const ReactModule = await vi.importActual<typeof import("react")>("react");
 	return {
@@ -50,7 +45,7 @@ function renderBubble(
 				href: "/account/messages",
 				...callbacks,
 			},
-			"訊息",
+			React.createElement("span", { "aria-hidden": "true" }, "訊息"),
 		),
 	);
 }
@@ -71,7 +66,7 @@ describe("ChatBubble intent-prefetch boundary", () => {
 			event.preventDefault();
 		});
 		renderBubble({ onClick, onMouseEnter });
-		const link = screen.getByRole("link", { name: "訊息（7 則未讀）" });
+		const link = screen.getByRole("link", { name: "訊息 7 則未讀" });
 
 		expect(link.getAttribute("href")).toBe("/account/messages");
 		expect(currentPrefetch()).toBe(false);
@@ -86,7 +81,7 @@ describe("ChatBubble intent-prefetch boundary", () => {
 	it("enables framework prefetch on keyboard focus and preserves the callback", () => {
 		const onFocus = vi.fn();
 		renderBubble({ onFocus });
-		const link = screen.getByRole("link", { name: "訊息（7 則未讀）" });
+		const link = screen.getByRole("link", { name: "訊息 7 則未讀" });
 
 		expect(currentPrefetch()).toBe(false);
 		fireEvent.focus(link);
@@ -97,7 +92,7 @@ describe("ChatBubble intent-prefetch boundary", () => {
 	it("enables framework prefetch on touch pointer intent", () => {
 		const onPointerDown = vi.fn();
 		renderBubble({ onPointerDown });
-		const link = screen.getByRole("link", { name: "訊息（7 則未讀）" });
+		const link = screen.getByRole("link", { name: "訊息 7 則未讀" });
 
 		expect(currentPrefetch()).toBe(false);
 		fireEvent.pointerDown(link, { pointerType: "touch" });

@@ -13,7 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-// SD17：並發雙擊讚只有一列、只加一、只發一次 PostLiked；取消讚減一；重複取消不會變負數。重複幾輪，並發的窗口才容易撞上。
 func TestSD17ConcurrentLikeCountsOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -87,7 +86,6 @@ func TestSD17ConcurrentLikeCountsOnce(t *testing.T) {
 	}
 }
 
-// 留言的讚：互動者依貼文歸屬推導（店主是店家、其他是買家），只對公開可讀的留言按讚；列表帶 liked_by_me。
 func TestCommentLikesAreByActorAndOnlyOnReadableComments(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -122,7 +120,6 @@ func TestCommentLikesAreByActorAndOnlyOnReadableComments(t *testing.T) {
 	}
 }
 
-// SD18：瀏覽同一篇、同一個台北日、同一個觀看者只算一次，換日再算；匿名沒有 IP 不計；登入者用帳號；表裡沒有 IP 與 UA 的欄位；salt 每日換。
 func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -132,7 +129,7 @@ func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 	views := func() int64 {
 		return mustV[social.Post](t)(f.module.PublicPost(ctx, social.Caller{}, p.ID)).Stats.Views
 	}
-	count := func(v social.Viewer) bool { return mustV[bool](t)(f.module.RecordView(ctx, p.ID, v)) }
+	count := func(v social.Viewer) bool { return mustV[bool](t)(f.module.RecordView(ctx, social.Caller{}, p.ID, v)) }
 
 	anon := social.Viewer{IP: "203.0.113.7", UserAgent: "Mozilla/5.0"}
 	if !count(anon) || count(anon) || views() != 1 {
@@ -148,7 +145,6 @@ func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 	if !count(acct) || count(acct) || count(social.Viewer{AccountID: 4242, IP: "198.51.100.99"}) || views() != 4 {
 		t.Fatalf("登入者用帳號，與 IP 無關：%d", views())
 	}
-	// 換日（台北日 00:00 之後）再計。台北日以 +08:00 為界：UTC 15:59 與 16:00 是不同的台北日。
 	f.mu.Lock()
 	f.now = time.Date(2026, 10, 23, 15, 59, 0, 0, time.UTC)
 	f.mu.Unlock()
@@ -165,7 +161,6 @@ func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 	if n := f.scalar(t, "SELECT count(DISTINCT viewer_key) FROM social.post_views WHERE viewer_key IS NOT NULL"); n != 6 {
 		t.Fatalf("換日後同一個觀看者的鍵不同（salt 輪替）：%d", n)
 	}
-	// 表裡沒有 IP 與 UA 的欄位，也沒有可回推帳號的值。
 	var cols []string
 	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT column_name FROM information_schema.columns WHERE table_schema = 'social' AND table_name IN ('post_views', 'view_salts')")
 	must(t, err)
@@ -182,9 +177,8 @@ func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 			t.Fatalf("瀏覽的表不該有欄位 %q", c)
 		}
 	}
-	// 不公開的貼文不計；清理 job 只刪舊的去重列與 salt，不扣瀏覽數。
-	draft := mustV[social.Post](t)(f.module.CreatePost(ctx, f.store(t, storeID), social.CreatePostInput{Body: "草稿"}))
-	if mustV[bool](t)(f.module.RecordView(ctx, draft.ID, anon)) {
+	draft := mustV[social.Post](t)(f.module.CreatePost(ctx, f.store(t, storeID), social.CreatePostInput{Body: "草稿"}, nil))
+	if mustV[bool](t)(f.module.RecordView(ctx, social.Caller{}, draft.ID, anon)) {
 		t.Fatal("草稿不計瀏覽")
 	}
 	f.advance(48 * time.Hour)
@@ -200,7 +194,6 @@ func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 	}
 }
 
-// 分享：同一位買家同一篇只算一次，只對公開可讀的貼文。
 func TestSharesAreDeduplicatedPerBuyer(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -215,13 +208,12 @@ func TestSharesAreDeduplicatedPerBuyer(t *testing.T) {
 	if got := mustV[social.Post](t)(f.module.PublicPost(ctx, social.Caller{}, p.ID)); got.Stats.Shares != 2 {
 		t.Fatalf("分享數 %d", got.Stats.Shares)
 	}
-	must(t, f.module.DeletePost(ctx, f.store(t, storeID), p.ID, 0))
+	must(t, f.module.DeleteOwnPost(ctx, f.store(t, storeID), p.ID, 0))
 	if _, err := f.module.RecordShare(ctx, a.BuyerID, p.ID); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("刪除的貼文不能分享：%v", err)
 	}
 }
 
-// 熱門（本週主題）：最近發布的 30 篇公開貼文中瀏覽數最高的 n 篇，同分以發布時間、ID 排；不公開的不算。
 func TestTopPostsRanksTheLatestThirtyByViews(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -234,7 +226,7 @@ func TestTopPostsRanksTheLatestThirtyByViews(t *testing.T) {
 	}
 	view := func(p social.Post, n int) {
 		for i := range n {
-			mustV[bool](t)(f.module.RecordView(ctx, p.ID, social.Viewer{AccountID: int64(1000 + i)}))
+			mustV[bool](t)(f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{AccountID: int64(1000 + i)}))
 		}
 	}
 	view(posts[0], 3)
@@ -244,7 +236,7 @@ func TestTopPostsRanksTheLatestThirtyByViews(t *testing.T) {
 	if len(got) != 3 || got[0].ID != posts[2].ID || got[1].ID != posts[0].ID || got[2].ID != posts[1].ID {
 		t.Fatalf("依瀏覽數、同分較新的在前：%v", ids(got))
 	}
-	must(t, f.module.DeletePost(ctx, f.store(t, storeID), posts[2].ID, 0))
+	must(t, f.module.DeleteOwnPost(ctx, f.store(t, storeID), posts[2].ID, 0))
 	if got := mustV[[]social.Post](t)(f.module.TopPosts(ctx, social.Caller{}, 1)); got[0].ID != posts[0].ID {
 		t.Fatalf("刪除的不算：%v", ids(got))
 	}
@@ -259,4 +251,50 @@ func ids(ps []social.Post) []string {
 		out[i] = p.ID.String()[:8]
 	}
 	return out
+}
+
+func TestCommentLikedIsPublishedOnlyWhenARowIsInserted(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	storeID, _ := f.exposableStore(t)
+	p := f.publishedPost(t, storeID, "貼文")
+	author, fan := f.newBuyer(t), f.newBuyer(t)
+	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(author), social.CommentInput{PostID: p.ID, Body: "留言"}))
+	var mu sync.Mutex
+	var got []social.CommentLiked
+	events.Subscribe(f.bus, func(_ context.Context, e social.CommentLiked) error {
+		mu.Lock()
+		defer mu.Unlock()
+		got = append(got, e)
+		return nil
+	})
+	count := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(got)
+	}
+	caller := f.asBuyer(fan)
+	if ok := mustV[bool](t)(f.module.LikeComment(ctx, caller, c.ID)); !ok || count() != 1 {
+		t.Fatalf("第一次按讚發一次：added=%v events=%d", ok, count())
+	}
+	mu.Lock()
+	e := got[0]
+	mu.Unlock()
+	if e.CommentID != c.ID || e.PostID != p.ID || e.StoreID != storeID ||
+		e.Actor != (social.Actor{Kind: social.ActorBuyer, ID: fan.BuyerID}) || e.Author != (social.Actor{Kind: social.ActorBuyer, ID: author.BuyerID}) {
+		t.Fatalf("事件內容：%+v", e)
+	}
+	if ok := mustV[bool](t)(f.module.LikeComment(ctx, caller, c.ID)); ok || count() != 1 {
+		t.Fatalf("重複按讚不發：added=%v events=%d", ok, count())
+	}
+	if ok := mustV[bool](t)(f.module.UnlikeComment(ctx, caller, c.ID)); !ok || count() != 1 {
+		t.Fatalf("取消讚不發：removed=%v events=%d", ok, count())
+	}
+	if ok := mustV[bool](t)(f.module.LikeComment(ctx, caller, c.ID)); !ok || count() != 2 {
+		t.Fatalf("取消後再讚是新的一列，發第二次：added=%v events=%d", ok, count())
+	}
+	if rel := mustV[social.Comment](t)(f.module.CommentForRelay(ctx, c.ID)); rel.Likes != 1 || rel.ID != c.ID || rel.Body != "留言" || rel.Actor.ID != author.BuyerID {
+		t.Fatalf("CommentForRelay 讀到此刻的內容與計數：%+v", rel)
+	}
 }

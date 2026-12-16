@@ -1,8 +1,26 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { playwright } from "@vitest/browser-playwright";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
+function serveMswWorker(): Plugin {
+	const worker = fileURLToPath(
+		new URL("./tests/browser/mockServiceWorker.js", import.meta.url),
+	);
+	return {
+		name: "hawkr:serve-msw-worker",
+		configureServer(server) {
+			server.middlewares.use("/mockServiceWorker.js", (_request, response) => {
+				response.setHeader("Content-Type", "text/javascript");
+				response.setHeader("Cache-Control", "no-store");
+				response.end(readFileSync(worker));
+			});
+		},
+	};
+}
+
 export default defineConfig({
-	// 對齊 tsconfig paths `@/*` → 專案根，否則 unit test 透過模組圖載入 @/ 別名會解析失敗。
 	resolve: {
 		alias: {
 			"@": fileURLToPath(new URL(".", import.meta.url)),
@@ -24,26 +42,53 @@ export default defineConfig({
 						".worktrees/**",
 					],
 					environment: "node",
-					// 單元測試不得連到真的主機：dev flavor 的 API base 預設是舊公司的 gateway，
-					// 這裡釘到 loopback 的丟棄埠。tests/setup/hermetic.mjs 再讓每一條出站連線（fetch、
-					// http(s)、WebSocket、TCP）拒絕非 loopback 的主機，tests/setup-msw.ts 讓沒有 handler
-					// 的請求使該測試失敗。
 					env: {
 						API_BASE_URL: "http://127.0.0.1:9/api/v1",
 						NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:9/api/v1",
 					},
 					setupFiles: ["./tests/setup/hermetic.mjs", "./tests/setup-msw.ts"],
-					// middleware.ts imports next-intl/middleware, whose ESM build imports
-					// `next/server` without an extension. Node's own resolver rejects that for an
-					// externalized package; inlining it lets Vite resolve it like the app does.
 					server: { deps: { inline: ["next-intl"] } },
 				},
 			},
-			// The Next.js Storybook plugin loads app env/Next image settings at
-			// config time. Keep it out of the hermetic unit-test process.
-			...(process.env.VITEST_STORYBOOK === "true"
-				? ["./vitest.storybook.config.ts"]
-				: []),
+			{
+				extends: true,
+				plugins: [serveMswWorker()],
+				resolve: {
+					alias: [
+						{
+							find: /^next\/image$/,
+							replacement: fileURLToPath(
+								new URL("./tests/browser/next-image.tsx", import.meta.url),
+							),
+						},
+					],
+				},
+				optimizeDeps: { include: ["framer-motion"], exclude: ["next/image"] },
+				define: {
+					"process.env.NODE_ENV": JSON.stringify("test"),
+					"process.env.NEXT_PUBLIC_API_BASE_URL": JSON.stringify(
+						"http://127.0.0.1:9/api/v1",
+					),
+				},
+				test: {
+					name: "browser",
+					include: ["**/*.browser.test.tsx"],
+					exclude: [
+						"node_modules",
+						".next",
+						"output/**",
+						"**/.worktrees/**",
+						".worktrees/**",
+					],
+					setupFiles: ["./tests/browser/setup.ts"],
+					browser: {
+						enabled: true,
+						headless: true,
+						provider: playwright(),
+						instances: [{ browser: "chromium" }],
+					},
+				},
+			},
 		],
 	},
 });

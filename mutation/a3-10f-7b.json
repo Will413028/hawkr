@@ -1,0 +1,112 @@
+{
+  "mutants": [
+    {
+      "id": "coverage-ignores-clock",
+      "stack": "go",
+      "file": "backend/internal/httpapi/bizcalendar/admin.go",
+      "old": "cal.CoveredThrough(h.now())",
+      "new": "cal.CoveredThrough(time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC))",
+      "test": "internal/httpapi/bizcalendar ^TestCoverageMapsYearsAndCoveredThrough$",
+      "why": "covered_through is computed from a fixed day instead of the injected clock."
+    },
+    {
+      "id": "covered-through-set-when-uncovered",
+      "stack": "go",
+      "file": "backend/internal/httpapi/bizcalendar/admin.go",
+      "old": "if through, ok := cal.CoveredThrough(h.now()); ok {",
+      "new": "if through, _ := cal.CoveredThrough(h.now()); true {",
+      "test": "internal/httpapi/bizcalendar ^TestCoveredThroughIsUnsetWhenTodaysYearIsNotImported$",
+      "why": "An unset covered_through (today's year not imported) is returned as a real date."
+    },
+    {
+      "id": "covered-through-start-year-uncovered",
+      "stack": "go",
+      "file": "backend/internal/platform/bizcalendar/calendar.go",
+      "old": "\tif !c.Covers(year) {\n\t\treturn time.Time{}, false\n\t}\n\tfor c.Covers(year + 1) {",
+      "new": "\tif false {\n\t\treturn time.Time{}, false\n\t}\n\tfor c.Covers(year + 1) {",
+      "test": "internal/platform/bizcalendar ^TestCoveredThrough$",
+      "why": "A start day in an unimported year is reported as covered."
+    },
+    {
+      "id": "upsert-writes-removed-year-column",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/bizcalendar/bizcalendar.go",
+      "old": "INSERT INTO bizcalendar.days (day, holiday, note)\nSELECT t.day, t.holiday, t.note FROM",
+      "new": "INSERT INTO bizcalendar.days (day, holiday, note, year)\nSELECT t.day, t.holiday, t.note, 2026 FROM",
+      "test": "internal/platform/bizcalendar ^TestImportWritesTheWholeYearAndAnAuditRecord$",
+      "why": "The upsert writes the dropped year column, proving the migration removed it."
+    },
+    {
+      "id": "parse-accepts-wrong-field-count",
+      "stack": "go",
+      "file": "backend/internal/platform/bizcalendar/parse.go",
+      "old": "\tr.FieldsPerRecord = fieldsPerRecord\n",
+      "new": "\tr.FieldsPerRecord = -1\n",
+      "test": "internal/platform/bizcalendar ^TestParseRejects$/^欄數過多$",
+      "why": "Rows with a wrong number of fields are accepted."
+    },
+    {
+      "id": "parse-lazy-quotes",
+      "stack": "go",
+      "file": "backend/internal/platform/bizcalendar/parse.go",
+      "old": "\tr.FieldsPerRecord = fieldsPerRecord\n",
+      "new": "\tr.FieldsPerRecord = fieldsPerRecord\n\tr.LazyQuotes = true\n",
+      "test": "internal/platform/bizcalendar ^TestParseRejects$/^欄位中間的引號$",
+      "why": "A bare quote inside a field is accepted instead of rejected."
+    },
+    {
+      "id": "parse-line-number-from-row-count",
+      "stack": "go",
+      "file": "backend/internal/platform/bizcalendar/parse.go",
+      "old": "\t\tn, _ := r.FieldPos(0)",
+      "new": "\t\tn := len(out) + 2",
+      "test": "internal/platform/bizcalendar ^TestParseReportsTheRealLineAfterAMultiLineQuotedField$",
+      "why": "Error line numbers count records instead of file lines, so a quoted multi-line field shifts them."
+    },
+    {
+      "id": "parse-header-unchecked",
+      "stack": "go",
+      "file": "backend/internal/platform/bizcalendar/parse.go",
+      "old": "\tif strings.Join(header, \",\") != officeCalendarHeader {",
+      "new": "\tif false && strings.Join(header, \",\") != officeCalendarHeader {",
+      "test": "internal/platform/bizcalendar ^TestParseRejects$/^表頭不符$",
+      "why": "A file with a different header is accepted."
+    },
+    {
+      "id": "parse-quote-error-last-line",
+      "stack": "go",
+      "file": "backend/internal/platform/bizcalendar/parse.go",
+      "old": "return bad(line, \"引號格式不正確\")",
+      "new": "return bad(pe.Line, \"引號格式不正確\")",
+      "test": "internal/platform/bizcalendar ^TestParseRejects$/^引號沒有結尾$",
+      "why": "A quote error reports the last line read instead of the line where the record starts."
+    },
+    {
+      "id": "parse-header-line-fixed-1",
+      "stack": "go",
+      "file": "backend/internal/platform/bizcalendar/parse.go",
+      "old": "line, _ := r.FieldPos(0)\n\t\treturn nil, bad(line, \"表頭必須是 %s\", officeCalendarHeader)",
+      "new": "return nil, bad(1, \"表頭必須是 %s\", officeCalendarHeader)",
+      "test": "internal/platform/bizcalendar ^TestParseRejects$/^表頭不符且前有空行$",
+      "why": "A header mismatch always reports line 1 even after blank lines."
+    },
+    {
+      "id": "parse-field-count-detail-dropped",
+      "stack": "go",
+      "file": "backend/internal/platform/bizcalendar/parse.go",
+      "old": "\"應有 %d 欄，實際 %d 欄\", fieldsPerRecord, len(record)",
+      "new": "\"應有 %d 欄\", fieldsPerRecord",
+      "test": "internal/platform/bizcalendar ^TestParseRejects$/^欄數不足$",
+      "why": "The field-count error no longer says the actual count."
+    },
+    {
+      "id": "parse-nul-accepted",
+      "stack": "go",
+      "file": "backend/internal/platform/bizcalendar/parse.go",
+      "old": "strings.ContainsRune(f, 0)",
+      "new": "strings.ContainsRune(f, 'x') && false",
+      "test": "internal/platform/bizcalendar ^TestParseRejects$/^備註含 NUL$",
+      "why": "A NUL in a field passes parsing and fails later at upsert."
+    }
+  ]
+}

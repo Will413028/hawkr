@@ -10,9 +10,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// StreamClientInterceptor attaches a service JWT only to targetMethod. User
-// identity metadata remains the responsibility of the Gateway's normal
-// identity interceptor and is deliberately not encoded into this credential.
 func (s *Signer) StreamClientInterceptor(targetMethod string) grpc.StreamClientInterceptor {
 	return func(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn,
 		method string, streamer grpc.Streamer, opts ...grpc.CallOption) (grpc.ClientStream, error) {
@@ -30,9 +27,6 @@ func (s *Signer) StreamClientInterceptor(targetMethod string) grpc.StreamClientI
 	}
 }
 
-// StreamServerInterceptor verifies a service JWT only for targetMethod. The
-// interceptor is method-filtered so shared health and existing unary RPCs do
-// not accidentally inherit the stream-only credential policy.
 func (v *Verifier) StreamServerInterceptor(targetMethod string) grpc.StreamServerInterceptor {
 	return func(srv interface{}, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
 		if info.FullMethod != targetMethod {

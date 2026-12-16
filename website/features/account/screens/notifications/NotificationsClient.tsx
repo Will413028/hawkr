@@ -1,5 +1,10 @@
 "use client";
 
+import { timestampMs } from "@bufbuild/protobuf/wkt";
+import {
+	InboxPresentation,
+	type NotificationCategory,
+} from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import { gsap } from "gsap";
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
@@ -18,90 +23,40 @@ import { SellerMobileDisclosureList } from "@/features/seller-center/components/
 import { formatTaipeiShortDate } from "@/lib/date/taipei";
 import { useNotificationPreferences } from "@/lib/hooks/useNotificationPreferences";
 import { useNotificationList } from "@/lib/hooks/useNotifications";
+import { useUiText } from "@/lib/i18n/ui-text";
 import { usePathname } from "@/lib/intl/navigation";
 import { buildNotificationFilters } from "@/lib/notifications/filters";
-import {
-	isChatNotification,
-	resolveNotification,
-} from "@/lib/notifications/resolve";
-import type {
-	NotificationItem,
-	NotificationType,
-} from "@/lib/notifications/types";
+import type { InboxItem } from "@/lib/notifications/inbox";
 import {
 	useNotificationStreamStatus,
 	useNotificationUnread,
 } from "@/lib/notifications/unread-context";
 import { notificationWorkspaceRole } from "@/lib/notifications/workspace";
 
-/**
- * Per-type icon copied verbatim from the buyer Flutter app's
- * `assets/notification/*.svg` (see
- * `lib/features/notification/presentation/notifications_screen.dart`
- * `_iconConfig`). Each SVG is a self-contained 32×32 badge (colored
- * rounded-square fill + white glyph), so the row's icon slot just
- * needs to size it — no surrounding circle / tint required, which is
- * the visual the App ships. Mapping mirrors the App's `type` switch
- * collapsed to the web's 6 coarse categories.
- */
-const TYPE_ICON: Record<NotificationType | "post", AppIconName> = {
-	order: "box",
-	promotion: "discount",
-	message: "chat",
-	system: "notification",
-	review: "message",
-	follow: "users",
-	post: "paper",
+const PRESENTATION_ICON: Record<InboxPresentation, AppIconName> = {
+	[InboxPresentation.UNSPECIFIED]: "notification",
+	[InboxPresentation.ORDER]: "box",
+	[InboxPresentation.REFUND]: "shield-fail",
+	[InboxPresentation.PAYOUT]: "wallet",
+	[InboxPresentation.MESSAGE]: "chat",
+	[InboxPresentation.SOCIAL]: "users",
+	[InboxPresentation.REVIEW]: "message",
+	[InboxPresentation.PROMOTION]: "discount",
+	[InboxPresentation.PROCUREMENT]: "box",
+	[InboxPresentation.ACCOUNT]: "notification",
+	[InboxPresentation.SYSTEM]: "notification",
 };
 
-function iconForType(type: NotificationType): AppIconName {
-	const upper = String(type).toUpperCase();
-	// 聊天私訊：後端 inbox 通知 type 是裸 "chat"（domain category），App 端另有
-	// CHAT_MESSAGE / CHAT_GROUP_INVITE 細分；一律用聊天泡泡 icon，別落到系統鈴鐺。
-	if (upper === "MESSAGE" || upper.startsWith("CHAT")) return TYPE_ICON.message;
-	if (upper.startsWith("ORDER_") || upper === "ORDER") return TYPE_ICON.order;
-	if (
-		upper === "AFTER_SALE_STATUS" ||
-		upper.startsWith("REFUND_") ||
-		upper === "RETURN_SHIPPED"
-	)
-		return "shield-fail";
-	if (
-		upper === "PROMOTION" ||
-		upper.startsWith("COUPON_") ||
-		upper.startsWith("POINT_")
-	)
-		return TYPE_ICON.promotion;
-	if (
-		upper === "POST_LIKE" ||
-		upper === "SELLER_POST" ||
-		upper === "POST_CREATED" ||
-		upper === "PRODUCT_RESTOCK" ||
-		upper === "PRODUCT_PRICE_DROP" ||
-		upper === "FAVORITE_UPDATE"
-	)
-		return TYPE_ICON.post;
-	if (
-		upper === "SELLER_COMMENT" ||
-		upper === "POST_COMMENT" ||
-		upper === "COMMENT_REPLY" ||
-		upper === "MESSAGE_REPLY" ||
-		upper === "REVIEW"
-	)
-		return TYPE_ICON.review;
-	if (
-		upper === "SELLER_FOLLOW" ||
-		upper === "MERCHANT_UPDATE" ||
-		upper === "FOLLOW"
-	)
-		return TYPE_ICON.follow;
-	return TYPE_ICON[type as keyof typeof TYPE_ICON] ?? TYPE_ICON.system;
+function iconForPresentation(presentation: InboxPresentation): AppIconName {
+	return (
+		PRESENTATION_ICON[presentation] ??
+		PRESENTATION_ICON[InboxPresentation.SYSTEM]
+	);
 }
 
-function formatTime(createdAt: string | undefined): string {
-	if (!createdAt) return "";
-	const ms = Date.parse(createdAt);
-	if (Number.isNaN(ms)) return "";
+function formatTime(item: InboxItem): string {
+	if (!item.createTime) return "";
+	const ms = timestampMs(item.createTime);
 	const diff = Date.now() - ms;
 	const min = Math.floor(diff / 60_000);
 	if (min < 1) return "剛剛";
@@ -113,37 +68,27 @@ function formatTime(createdAt: string | undefined): string {
 	return formatTaipeiShortDate(ms);
 }
 
-/** Collapse a run of consecutive same-source rows into one group. Source = the
- *  notification title (chat sender name / notification kind), matching the
- *  in-app toast's `groupKey`. Only consecutive items merge, so the time order
- *  is preserved and distant同類 rows don't fold together. */
-function groupNotifications(items: NotificationItem[]): NotificationItem[][] {
-	const groups: NotificationItem[][] = [];
+function groupNotifications(items: InboxItem[]): InboxItem[][] {
+	const groups: InboxItem[][] = [];
 	for (const item of items) {
-		const key = (item.title || String(item.type)).trim();
+		const key = item.title.trim();
 		const last = groups[groups.length - 1];
-		const lastKey = last
-			? (last[0].title || String(last[0].type)).trim()
-			: null;
+		const lastKey = last ? last[0].title.trim() : null;
 		if (last && lastKey === key) last.push(item);
 		else groups.push([item]);
 	}
 	return groups;
 }
 
-function notificationGroupKey(items: NotificationItem[]): string {
+function notificationGroupKey(items: InboxItem[]): string {
 	return String(items[0]?.id ?? "");
 }
 
 interface NotificationsClientProps {
-	/** Route-specific heading. Buyer keeps the shorter legacy label. */
 	title?: string;
-	/**
-	 * @deprecated Back-link removed from header per design. Kept on the
-	 * props so existing callers compile; the value is ignored.
-	 */
+
 	backHref?: string;
-	/** @deprecated See `backHref`. */
+
 	backLabel?: string;
 	preferencesHref?: string;
 }
@@ -168,31 +113,28 @@ function NotificationsContent({
 }: NotificationsClientProps & {
 	role: ReturnType<typeof notificationWorkspaceRole>;
 }) {
-	const [filter, setFilter] = React.useState("");
+	const [filter, setFilter] = React.useState<NotificationCategory | 0>(0);
 	const [pendingAction, setPendingAction] = React.useState<string | null>(null);
 	const pendingActionRef = React.useRef<string | null>(null);
-	const list = useNotificationList({ category: filter || undefined, role });
+	const list = useNotificationList({ role, category: filter || undefined });
 	const { count: unreadCount, loading: unreadCountLoading } =
 		useNotificationUnread();
 	const streamStatus = useNotificationStreamStatus();
 
-	// 篩選 chips 與通知偏好同源（後端 category metadata），與偏好頁共用同一條 query。
-	// 失敗時 prefs 為 null → 只有「全部」chip，不擋通知列表。
-	const { prefs } = useNotificationPreferences(role);
+	const ut = useUiText();
+	const { entries } = useNotificationPreferences(role);
 	const filterOptions = React.useMemo(
-		() => buildNotificationFilters(prefs ?? []),
-		[prefs],
+		() => buildNotificationFilters(ut, entries ?? []),
+		[ut, entries],
 	);
 
-	// 切換 workspace（買家/賣家）時重置篩選。role 是觸發依賴（值改變即重置），
-	// effect 內未讀取它，故停用 exhaustive-deps 的移除建議。
 	// biome-ignore lint/correctness/useExhaustiveDependencies: role 為觸發依賴
 	React.useEffect(() => {
-		setFilter("");
+		setFilter(0);
 	}, [role]);
 
-	const handleItemClick = (item: NotificationItem) => {
-		if (!item.isRead) void list.markRead(item.id);
+	const handleItemClick = (item: InboxItem) => {
+		if (!item.read) void list.markRead(item.id);
 	};
 
 	const runPendingAction = async (
@@ -205,28 +147,25 @@ function NotificationsContent({
 		try {
 			await request();
 		} catch {
-			// The list hook keeps the row and exposes mutation errors inline.
 		} finally {
 			pendingActionRef.current = null;
 			setPendingAction(null);
 		}
 	};
 
-	const handleDelete = (id: NotificationItem["id"]) =>
+	const handleDelete = (id: InboxItem["id"]) =>
 		runPendingAction(`delete:${id}`, () => list.remove([id]));
 	const deletingId = pendingAction?.startsWith("delete:")
 		? pendingAction.slice("delete:".length)
 		: null;
 
-	// Collapse consecutive same-source rows (same title — chat sender or
-	// notification kind) into one expandable stack, matching the in-app toast.
 	const groups = React.useMemo(
 		() => groupNotifications(list.items),
 		[list.items],
 	);
 
 	return (
-		<main className="bg-transparent">
+		<div className="bg-transparent">
 			{!list.loading ? (
 				<span data-hk-page-content-ready="notifications" hidden />
 			) : null}
@@ -278,8 +217,6 @@ function NotificationsContent({
 								key={f.value || "all"}
 								as="button"
 								className="seller-notifications__filter-tab"
-								role="tab"
-								aria-selected={filter === f.value}
 								active={filter === f.value}
 								disabled={pendingAction !== null}
 								onClick={() => setFilter(f.value)}
@@ -317,7 +254,6 @@ function NotificationsContent({
 					<>
 						<ul className="seller-mobile-disclosure-desktop list-none m-0 p-0 flex flex-col gap-3">
 							{groups.map((group, gi) => {
-								// Running index across groups drives the staggered pop-in.
 								const baseIndex = groups
 									.slice(0, gi)
 									.reduce((n, g) => n + g.length, 0);
@@ -326,7 +262,6 @@ function NotificationsContent({
 										<NotificationRow
 											item={group[0]}
 											index={baseIndex}
-											role={role}
 											onClick={handleItemClick}
 											onDelete={() => void handleDelete(group[0].id)}
 											deletePending={deletingId === String(group[0].id)}
@@ -338,7 +273,6 @@ function NotificationsContent({
 										key={String(group[0].id)}
 										items={group}
 										baseIndex={baseIndex}
-										role={role}
 										onItemClick={handleItemClick}
 										onDelete={(id) => void handleDelete(id)}
 										pendingDeleteId={deletingId}
@@ -355,22 +289,17 @@ function NotificationsContent({
 							className="seller-notifications__mobile-list"
 							getSummary={(group) => {
 								const top = group[0];
-								const resolved = resolveNotification(top, role);
-								const unread = group.filter((item) => !item.isRead).length;
+								const unread = group.filter((item) => !item.read).length;
 								return {
-									label: `通知：${resolved.title}`,
+									label: `通知：${top.title}`,
 									leading: (
 										<AppIcon
-											name={
-												isChatNotification(top)
-													? TYPE_ICON.message
-													: iconForType(top.type)
-											}
+											name={iconForPresentation(top.presentation)}
 											size={22}
 										/>
 									),
-									title: resolved.title,
-									meta: formatTime(top.createdAt),
+									title: top.title,
+									meta: formatTime(top),
 									status:
 										unread > 0
 											? `${unread} 未讀`
@@ -390,7 +319,6 @@ function NotificationsContent({
 												key={String(item.id)}
 												item={item}
 												index={baseIndex + index}
-												role={role}
 												onClick={handleItemClick}
 												onDelete={() => void handleDelete(item.id)}
 												deletePending={deletingId === String(item.id)}
@@ -419,38 +347,30 @@ function NotificationsContent({
 					</div>
 				)}
 			</SellerPageShell>
-		</main>
+		</div>
 	);
 }
 
 function NotificationRow({
 	item,
 	index,
-	role,
 	onClick,
 	onDelete,
 	deletePending = false,
 	deleteDisabled = false,
 	asPreview = false,
 }: {
-	item: NotificationItem;
+	item: InboxItem;
 	index: number;
-	role: "buyer" | "seller";
-	onClick: (i: NotificationItem) => void;
+	onClick: (i: InboxItem) => void;
 	onDelete: () => void;
 	deletePending?: boolean;
 	deleteDisabled?: boolean;
-	/** Render as a non-interactive card (no link, no delete ✕) — used as the top
-	 *  of a collapsed stack, where the surrounding pile owns the tap-to-expand. */
+
 	asPreview?: boolean;
 }) {
-	// 聊天私訊一律用聊天泡泡 icon，依 type 或 refType 判定（與點擊跳轉同一個判定，
-	// 避免 icon 與導向不一致）；其餘走 type 對應表。
-	const iconPath = isChatNotification(item)
-		? TYPE_ICON.message
-		: iconForType(item.type);
-	const resolved = resolveNotification(item, role);
-	const href = resolved.href;
+	const iconPath = iconForPresentation(item.presentation);
+	const href = item.deepLink || undefined;
 
 	const body = (
 		<>
@@ -462,18 +382,18 @@ function NotificationRow({
 			</span>
 			<span className="flex-1 min-w-0 flex flex-col gap-[2px]">
 				<span className="text-sm font-semibold text-foreground leading-snug">
-					{resolved.title}
+					{item.title}
 				</span>
-				{resolved.body ? (
+				{item.body ? (
 					<span className="text-xs text-foreground-muted leading-relaxed line-clamp-2 overflow-hidden whitespace-pre-line">
-						{resolved.body}
+						{item.body}
 					</span>
 				) : null}
 				<span className="text-[0.6875rem] text-foreground-soft mt-1">
-					{formatTime(item.createdAt)}
+					{formatTime(item)}
 				</span>
 			</span>
-			{!item.isRead && (
+			{!item.read && (
 				<span
 					className="w-2 h-2 rounded-full bg-danger self-center mr-3 shrink-0"
 					role="status"
@@ -485,8 +405,8 @@ function NotificationRow({
 
 	return (
 		<div
-			className={`relative flex items-stretch bg-content1 border border-divider rounded-2xl shadow-sm overflow-hidden transition-[transform,background,border-color,box-shadow] duration-200 ease-out animate-[notif-row-pop_520ms_cubic-bezier(0.34,1.56,0.64,1)_var(--notif-row-delay,0ms)_both] hover:-translate-y-px hover:border-hkui-primary-200 hover:shadow-md ${!item.isRead ? "bg-hkui-primary-50/40 border-hkui-primary-200" : ""}`}
-			data-type={item.type}
+			className={`relative flex items-stretch bg-content1 border border-divider rounded-2xl shadow-sm overflow-hidden transition-[transform,background,border-color,box-shadow] duration-200 ease-out animate-[notif-row-pop_520ms_cubic-bezier(0.34,1.56,0.64,1)_var(--notif-row-delay,0ms)_both] hover:-translate-y-px hover:border-hkui-primary-200 hover:shadow-md ${!item.read ? "bg-hkui-primary-50/40 border-hkui-primary-200" : ""}`}
+			data-presentation={item.presentation}
 			style={{
 				["--notif-row-delay" as string]: `${Math.min(index, 12) * 32}ms`,
 			}}
@@ -533,26 +453,18 @@ function NotificationRow({
 	);
 }
 
-/**
- * Same-source notifications collapsed into an iOS-notification-center pile: the
- * newest card on top with the older ones peeking out behind it and a count
- * badge. Tapping the pile fans them out into the full list (GSAP stagger);
- * a chevron collapses them back. Mirrors the in-app toast's stacking.
- */
 function NotificationGroup({
 	items,
 	baseIndex,
-	role,
 	onItemClick,
 	onDelete,
 	pendingDeleteId,
 	deleteDisabled,
 }: {
-	items: NotificationItem[];
+	items: InboxItem[];
 	baseIndex: number;
-	role: "buyer" | "seller";
-	onItemClick: (i: NotificationItem) => void;
-	onDelete: (id: NotificationItem["id"]) => void;
+	onItemClick: (i: InboxItem) => void;
+	onDelete: (id: InboxItem["id"]) => void;
 	pendingDeleteId: string | null;
 	deleteDisabled: boolean;
 }) {
@@ -561,12 +473,9 @@ function NotificationGroup({
 	const collapseBtnRef = React.useRef<HTMLButtonElement>(null);
 	const top = items[0];
 	const rest = items.slice(1);
-	const unreadInRest = rest.filter((n) => !n.isRead).length;
+	const unreadInRest = rest.filter((n) => !n.read).length;
 	const peekLayers = Math.min(rest.length, 2);
 
-	// Fan the revealed cards out when the pile opens — they drop in from behind
-	// the top card, staggered. The top card was already on screen, so skip it.
-	// The collapse button then eases in on the right, once the cards have landed.
 	React.useLayoutEffect(() => {
 		if (!open) return;
 		const list = expandedRef.current;
@@ -607,7 +516,6 @@ function NotificationGroup({
 					aria-label={`展開 ${items.length} 則同類通知`}
 					className="relative block w-full cursor-pointer appearance-none border-0 bg-transparent p-0 text-left"
 				>
-					{/* Cards peeking out behind the top one — the「堆疊」look. */}
 					{Array.from({ length: peekLayers }).map((_, i) => (
 						<span
 							// biome-ignore lint/suspicious/noArrayIndexKey: fixed 0–1 decorative layers
@@ -624,7 +532,6 @@ function NotificationGroup({
 						<NotificationRow
 							item={top}
 							index={baseIndex}
-							role={role}
 							onClick={onItemClick}
 							onDelete={() => {}}
 							asPreview
@@ -651,7 +558,6 @@ function NotificationGroup({
 						key={String(it.id)}
 						item={it}
 						index={baseIndex + i}
-						role={role}
 						onClick={onItemClick}
 						onDelete={() => onDelete(it.id)}
 						deletePending={pendingDeleteId === String(it.id)}
@@ -675,13 +581,7 @@ function NotificationGroup({
 	);
 }
 
-/**
- * Empty state uses the same `.sc-empty` pattern as /account/favorites,
- * /account/orders, /account/coupons, etc., for visual consistency
- * across the buyer workspace. Icon comes from the shared AccountEmpty
- * registry (notifications variant = bell).
- */
-function EmptyState({ filter }: { filter: string }) {
+function EmptyState({ filter }: { filter: NotificationCategory | 0 }) {
 	return (
 		<ScEmpty>
 			<AccountEmptyStateIcon variant="notifications" />

@@ -1,15 +1,12 @@
 import type { Metadata } from "next";
 import "@/styles/features/cart.css";
-/* MarketProductCard still leans on .market-product-card styles. */
 import "@/styles/features/market.css";
 import "@/styles/features/cart-recommendations.css";
 import CartClient from "@/features/cart/CartClient";
 import MarketProductCard from "@/features/market/components/MarketProductCard";
-import type { MarketProductItem } from "@/features/market/components/MarketProductsList";
-import type { MarketplaceProduct } from "@/lib/api";
 import { getCachedHotProducts } from "@/lib/api/cached";
-import { getProductPriceDisplay } from "@/lib/products/pricing";
-import { parseRating, parseReviewCount } from "@/lib/products/rating";
+import { productCardToItem } from "@/lib/market/productItem";
+import { localeFromParam } from "@/lib/seo/metadata";
 
 export const metadata: Metadata = {
 	title: "購物車",
@@ -17,74 +14,20 @@ export const metadata: Metadata = {
 		"檢視已加入購物車的商品、調整數量、套用優惠碼，並選擇配送方式準備結帳。",
 };
 
-function normaliseHashtags(raw: MarketplaceProduct["hashtags"]): string[] {
-	if (!Array.isArray(raw)) return [];
-	const out: string[] = [];
-	const seen = new Set<string>();
-	for (const tag of raw) {
-		const name = typeof tag === "string" ? tag : (tag?.name ?? "");
-		const trimmed = name.trim().replace(/^#/, "");
-		if (!trimmed || seen.has(trimmed)) continue;
-		seen.add(trimmed);
-		out.push(trimmed);
-		if (out.length >= 2) break;
-	}
-	return out;
-}
-
-/**
- * Map a hot-products entry into the market grid's card
- * shape so the "KEEP SHOPPING" rail renders the same `MarketProductCard`
- * the Hawkr 市集 list uses (favourite heart, qty stepper, add-to-cart).
- * `priceValue`/`createdAt`/`salesCount` only feed the market page's
- * client-side sort fallback, which this static rail never invokes.
- */
-function toRecommendedProduct(
-	product: MarketplaceProduct,
-	index: number,
-): MarketProductItem {
-	const id = String(product.id || index);
-	const priceDisplay = getProductPriceDisplay(product);
-	return {
-		id,
-		name: (product.name ?? "").trim() || "推薦商品",
-		// Empty when absent → MarketProductCard's <AppImage> shows the
-		// design-system ImageFallback (folder-image) rather than a branded
-		// stand-in.
-		image: product.imageUrl || "",
-		sellerName: (product.sellerName ?? "").trim(),
-		sellerAvatar: product.seller?.logoUrl?.trim() || undefined,
-		sellerId: product.storeId ? String(product.storeId) : undefined,
-		origin: "",
-		price: priceDisplay.effectiveText || "價格未定",
-		originalPrice: priceDisplay.originalText || undefined,
-		isOnSale: priceDisplay.isOnSale,
-		hashtags: normaliseHashtags(product.hashtags),
-		unit: product.skuNames?.[0] || "份",
-		rating: parseRating(product.rating),
-		// reviewCount 由 /public/products 提供（#1156 後端修復後為真實值）；
-		// rating 為 null 時卡片仍顯示「尚無評價」。
-		reviews: parseReviewCount(product.reviewCount),
-		href: `/products/${id}`,
-		priceValue: 0,
-		createdAt: 0,
-		salesCount: 0,
-	};
-}
-
-export default async function CartPage() {
-	// Pull a small slice of hot products so the
-	// "KEEP SHOPPING" rail surfaces real products. Best-effort: if the
-	// call fails or returns nothing we render NOTHING — never fall back
-	// to hard-coded placeholder bundles. An empty cart-recommendation
-	// rail showing fake "五月蔬果" cards is worse than no rail at all.
-	const hotProducts = await getCachedHotProducts(6).catch(() => []);
-	const cards: MarketProductItem[] = hotProducts
-		.slice(0, 6)
-		.map(toRecommendedProduct);
+export default async function CartPage({
+	params,
+}: {
+	params: Promise<{ locale: string }>;
+}) {
+	const { locale } = await params;
+	const hotProducts = await getCachedHotProducts(
+		6,
+		localeFromParam(locale),
+	).catch(() => []);
+	const cards = hotProducts.map(productCardToItem);
 
 	return (
-		<main className="cart-shell-page relative isolate overflow-hidden bg-transparent pt-[var(--page-start-gap,6px)] text-hk-body max-md:px-0 max-md:py-[52px] max-md:pt-[var(--page-start-gap,var(--hkui-space-4))]">
+		<div className="cart-shell-page relative isolate overflow-hidden bg-transparent pt-[var(--page-start-gap,6px)] text-hk-body max-md:px-0 max-md:py-[52px] max-md:pt-[var(--page-start-gap,var(--hkui-space-4))]">
 			<div className="w-[min(1440px,calc(100%-48px))] mx-auto max-md:w-[min(100%-28px,680px)]">
 				<CartClient />
 
@@ -120,6 +63,6 @@ export default async function CartPage() {
 					</>
 				) : null}
 			</div>
-		</main>
+		</div>
 	);
 }

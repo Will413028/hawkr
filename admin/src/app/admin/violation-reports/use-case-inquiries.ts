@@ -6,16 +6,14 @@ import { useEffect, useMemo } from "react";
 const PAGE_SIZE = 100;
 
 export interface CaseInquiriesRead {
-	/** 已讀到的詢問（所有頁，舊到新）。 */
 	inquiries: CaseInquiry[];
-	/** 還在讀（第一頁，或後面的頁還沒讀完）。背景重讀時保留上一份資料、不算讀取中。 */
+
 	loading: boolean;
 	failed: boolean;
 	error: unknown;
 	retry: () => void;
 }
 
-/** 案件的詢問（舊到新），把所有頁讀完（一頁 100 筆）。 */
 export function useCaseInquiries(caseId: string): CaseInquiriesRead {
 	const query = useInfiniteQuery(
 		SellerGovernanceAdminService.method.listCaseInquiries,

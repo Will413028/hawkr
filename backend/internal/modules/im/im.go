@@ -1,0 +1,401 @@
+package im
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/evidence"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/purge"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/read"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/write"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+type EvidenceImageUnavailableError = evidence.EvidenceImageUnavailableError
+
+func EvidenceImageUnavailableText(ctx context.Context) string {
+	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
+}
+
+//go:embed db/migrations/*.sql db/migrations/atlas.sum
+var migrationFiles embed.FS
+
+func Migrations() fs.FS {
+	sub, err := fs.Sub(migrationFiles, "db/migrations")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+type Orders = model.Orders
+
+type Buyers = write.Buyers
+
+type Stores = write.Stores
+
+type Deps struct {
+	DB     *db.DB
+	Events *events.Bus
+	Jobs   jobs.Enqueuer
+
+	Media  model.Media
+	Buyers Buyers
+	Stores Stores
+	Orders Orders
+
+	NewID func() uuid.UUID
+
+	Now    func() time.Time
+	Logger *slog.Logger
+
+	ListenConnConfig *pgx.ConnConfig
+
+	Live LiveConfig
+}
+
+type LiveConfig = live.Config
+
+type ReportEvidenceFreezeInput struct {
+	CaseID         uuid.UUID
+	MessageID      uuid.UUID
+	AccountID      int64
+	CapturedAt     time.Time
+	Reporter       Party
+	Window         int
+	PrepareCapture func(context.Context) (uuid.UUID, error)
+}
+
+type (
+	Party               = model.Party
+	PartyKind           = model.PartyKind
+	MessageType         = model.MessageType
+	Message             = model.Message
+	Image               = model.Image
+	Preview             = model.Preview
+	Conversation        = model.Conversation
+	ConversationPage    = model.ConversationPage
+	MessagePage         = model.MessagePage
+	Cursor              = model.Cursor
+	SendInput           = model.SendInput
+	RelayMessage        = model.RelayMessage
+	ReportedMessage     = model.ReportedMessage
+	ReportedChatMessage = model.ReportedChatMessage
+	HideInput           = model.HideInput
+	RestoreInput        = model.RestoreInput
+	Hide                = model.Hide
+
+	TakedownContentError = write.TakedownContentError
+	EvidenceSnapshot     = evidence.Snapshot
+	EvidenceExcerpt      = evidence.Excerpt
+	EvidenceContent      = evidence.Content
+	EvidenceImage        = evidence.Image
+	EvidenceContext      = evidence.Context
+	EvidenceRef          = evidence.Ref
+	EvidenceFreezeInput  = evidence.FreezeInput
+	MessageSent          = model.MessageSent
+	MessageHidden        = model.MessageHidden
+	MessageRestored      = model.MessageRestored
+	Reason               = model.Reason
+	PresenceState        = model.PresenceState
+	ConversationParties  = model.ConversationParties
+
+	Subscription = live.Subscription
+	Event        = live.Event
+	EventKind    = live.EventKind
+	Ended        = live.Ended
+	EndReason    = live.EndReason
+)
+
+const (
+	PartyBuyer = model.PartyBuyer
+	PartyStore = model.PartyStore
+
+	TypeText  = model.TypeText
+	TypeImage = model.TypeImage
+
+	MaxTextRunes    = model.MaxTextRunes
+	MaxPreviewRunes = model.MaxPreviewRunes
+	DefaultPageSize = model.DefaultPageSize
+	MaxPageSize     = model.MaxPageSize
+
+	ReasonSelfMessageNotAllowed = model.ReasonSelfMessageNotAllowed
+	ReasonSellerSuspended       = model.ReasonSellerSuspended
+	ReasonStoreClosed           = model.ReasonStoreClosed
+	ReasonChatBlocked           = model.ReasonChatBlocked
+	ReasonReceiverDeleted       = model.ReasonReceiverDeleted
+	ReasonModerationRejected    = model.ReasonModerationRejected
+
+	MaxPresenceConversations = model.MaxPresenceConversations
+
+	EventReady    = live.EventReady
+	EventMessage  = live.EventMessage
+	EventUnread   = live.EventUnread
+	EventPeerRead = live.EventPeerRead
+	EventResync   = live.EventResync
+
+	EndShutdown        = live.EndShutdown
+	EndLostEligibility = live.EndLostEligibility
+)
+
+var ErrClosed = live.ErrClosed
+
+type ErasePartyArgs = purge.ErasePartyArgs
+
+func ReasonOf(err error) Reason { return model.ReasonOf(err) }
+
+type Module struct {
+	write     *write.Service
+	read      *read.Service
+	purge     *purge.Service
+	evidence  *evidence.Service
+	hub       *live.Hub
+	listenCfg *pgx.ConnConfig
+	pool      *db.DB
+}
+
+func New(d Deps) *Module {
+	if d.Now == nil || d.NewID == nil {
+		panic("im: Now 與 NewID 是必要的")
+	}
+	if d.Orders == nil || d.Buyers == nil || d.Stores == nil {
+		panic("im: Orders、Buyers 與 Stores 是必要的")
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	rd := read.New(read.Deps{DB: d.DB, Stores: d.Stores})
+	lc := d.Live
+	if lc.NewID == nil {
+		lc.NewID = d.NewID
+	}
+	if lc.Logger == nil {
+		lc.Logger = d.Logger
+	}
+	ev := evidence.New(d.DB, d.Media, d.Now, d.NewID)
+	return &Module{
+		evidence: ev,
+		hub:      live.NewHub(rd, live.DBStreams{DB: d.DB}, lc), listenCfg: d.ListenConnConfig, pool: d.DB,
+		write: write.New(write.Deps{
+			DB: d.DB, Events: d.Events, Media: d.Media, Buyers: d.Buyers, Stores: d.Stores, Orders: d.Orders,
+			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		}),
+		read:  rd,
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Evidence: ev, NewID: d.NewID, Now: d.Now, Logger: d.Logger}),
+	}
+}
+
+func (m *Module) Send(ctx context.Context, in SendInput) (Message, error) {
+	return m.write.Send(ctx, in)
+}
+
+func (m *Module) MarkRead(ctx context.Context, conversationID uuid.UUID, p Party, uptoSeq int64) error {
+	return m.write.MarkRead(ctx, conversationID, p, uptoSeq)
+}
+
+func (m *Module) MarkAllRead(ctx context.Context, p Party) error { return m.write.MarkAllRead(ctx, p) }
+
+func (m *Module) Hide(ctx context.Context, in HideInput) (Hide, error) { return m.write.Hide(ctx, in) }
+
+func (m *Module) Restore(ctx context.Context, in RestoreInput) (Hide, error) {
+	return m.write.Restore(ctx, in)
+}
+
+func (m *Module) ListConversations(ctx context.Context, p Party, after *Cursor, size int32) (ConversationPage, error) {
+	return m.read.ListConversations(ctx, p, after, size)
+}
+
+func (m *Module) StoreConversationByBuyer(ctx context.Context, p Party, buyerID int64) (Conversation, error) {
+	return m.read.StoreConversationByBuyer(ctx, p, buyerID)
+}
+
+func (m *Module) ListMessages(ctx context.Context, conversationID uuid.UUID, p Party, beforeSeq int64, size int32) (MessagePage, error) {
+	return m.read.ListMessages(ctx, conversationID, p, beforeSeq, size)
+}
+
+func (m *Module) MessagesAfter(ctx context.Context, conversationID uuid.UUID, p Party, afterSeq int64, size int32) (MessagePage, error) {
+	return m.read.MessagesAfter(ctx, conversationID, p, afterSeq, size)
+}
+
+func (m *Module) UnreadTotal(ctx context.Context, p Party) (int64, error) {
+	return m.read.UnreadTotal(ctx, p)
+}
+
+func (m *Module) MessageForRelay(ctx context.Context, id uuid.UUID) (RelayMessage, error) {
+	return m.read.MessageForRelay(ctx, id)
+}
+
+func (m *Module) MessageForReport(ctx context.Context, messageID uuid.UUID, reporter Party, window int) (ReportedMessage, error) {
+	return m.read.MessageForReport(ctx, messageID, reporter, window)
+}
+
+func (m *Module) FreezeReportEvidence(ctx context.Context, in ReportEvidenceFreezeInput) (EvidenceSnapshot, error) {
+	if _, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, in.Window); err != nil {
+		return EvidenceSnapshot{}, err
+	}
+	if err := m.evidence.LockReportTarget(ctx, in.MessageID); err != nil {
+		return EvidenceSnapshot{}, evidenceFreezeError(err)
+	}
+	reported, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, in.Window)
+	if err != nil {
+		return EvidenceSnapshot{}, err
+	}
+	snapshot, err := m.evidence.FreezeReported(ctx, EvidenceFreezeInput{
+		Holder: preservation.Holder{Kind: preservation.HolderReportCase}, AccountID: in.AccountID, CapturedAt: in.CapturedAt,
+		PrepareCapture: in.PrepareCapture, Refs: []EvidenceRef{{Kind: contentkind.ChatMessage, ID: in.MessageID}},
+	}, reported)
+	if err != nil {
+		return EvidenceSnapshot{}, err
+	}
+	return snapshot, nil
+}
+
+func (m *Module) Subscribe(ctx context.Context, p Party, cursors map[uuid.UUID]int64) (*Subscription, error) {
+	return m.hub.Subscribe(ctx, p, cursors)
+}
+
+func (m *Module) Run(ctx context.Context) error {
+	cfg := m.listenCfg
+	if cfg == nil {
+		cfg = m.pool.Pool().Config().ConnConfig
+	}
+	return m.hub.Run(ctx, live.DialPG(cfg))
+}
+
+func (m *Module) Presence(ctx context.Context, p Party, conversationIDs []uuid.UUID) ([]PresenceState, error) {
+	return m.read.Presence(ctx, p, conversationIDs)
+}
+
+func (m *Module) ConversationParties(ctx context.Context, conversationID uuid.UUID) (ConversationParties, error) {
+	return m.read.ConversationParties(ctx, conversationID)
+}
+
+func (m *Module) MessageParties(ctx context.Context, messageID uuid.UUID) (ConversationParties, error) {
+	return m.read.MessageParties(ctx, messageID)
+}
+
+func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
+	return m.purge.EnqueueErase(ctx, PartyBuyer, e.BuyerID)
+}
+
+func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
+	return m.purge.EnqueueErase(ctx, PartyStore, e.StoreID)
+}
+
+func (m *Module) ErasePartyMessages(ctx context.Context, kind PartyKind, id int64) error {
+	return m.purge.Erase(ctx, kind, id)
+}
+
+func (m *Module) SweepErase(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }
+
+func (m *Module) AddWorkers(workers *river.Workers) {
+	purge.AddWorkers(workers, m.purge)
+	evidence.AddWorkers(workers, m.evidence)
+	live.AddWorkers(workers, live.DBStreams{DB: m.pool})
+}
+
+func (m *Module) PeriodicJobs() []*river.PeriodicJob {
+	return slices.Concat(purge.PeriodicJobs(), live.PeriodicJobs(), evidence.PeriodicJobs())
+}
+
+func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
+	if e.Kind != seller.MeasureContentTakedown {
+		return nil
+	}
+	var refs []evidence.Ref
+	for _, c := range e.Contents {
+		if c.Kind != contentkind.ChatMessage {
+			continue
+		}
+		if _, referenced := e.EvidenceSnapshots[c]; !referenced {
+			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
+		}
+	}
+	if len(refs) > 0 && e.EvidenceSnapshots == nil {
+		return errors.New("im: MeasureCreated evidence references must be writable")
+	}
+	if err := m.write.TakedownCreated(ctx, e); err != nil {
+		return err
+	}
+	for ref, evidenceRef := range e.EvidenceSnapshots {
+		if evidenceRef.OwnerKind == seller.EvidenceOwnerIM && ref.Kind == contentkind.ChatMessage {
+			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", e.MeasureID); err != nil {
+				return err
+			}
+		}
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: e.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: e.MeasureID}, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
+	if err != nil {
+		return evidenceFreezeError(err)
+	}
+	for _, row := range rows {
+		ref := seller.ContentRef{Kind: seller.ContentKind(row.Kind), ID: row.ContentID}
+		e.EvidenceSnapshots[ref] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerIM, SnapshotID: row.ID}
+	}
+	return nil
+}
+
+func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {
+	_, err := m.evidence.Freeze(ctx, in)
+	return evidenceFreezeError(err)
+}
+
+func (m *Module) FreezeEvidenceSnapshots(ctx context.Context, in EvidenceFreezeInput) ([]EvidenceSnapshot, error) {
+	rows, err := m.evidence.Freeze(ctx, in)
+	return rows, evidenceFreezeError(err)
+}
+
+func (m *Module) EvidenceSnapshots(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.Snapshots(ctx, ids)
+}
+
+func (m *Module) EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.SnapshotsByIDs(ctx, ids)
+}
+
+func (m *Module) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holderKind string, holderID uuid.UUID) error {
+	return m.evidence.HoldEvidenceSnapshot(ctx, id, holderKind, holderID)
+}
+
+func (m *Module) EvidenceExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
+	return m.evidence.Excerpts(ctx, ids, excerptRunes)
+}
+
+func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
+
+func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
+	if err := m.write.TakedownRevoked(ctx, e); err != nil {
+		return err
+	}
+	return nil
+}
+
+func evidenceFreezeError(err error) error {
+	if errors.Is(err, evidence.ErrReportTargetNotFound) {
+		return apperr.NotFound("%s", text.HideMessageNotFound())
+	}
+	return err
+}

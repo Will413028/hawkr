@@ -1,4 +1,3 @@
-// Package onboarding 是申請開店：驗證、建立 stint、授予 SELLER 與寫入 profile 在同一個 transaction。
 package onboarding
 
 import (
@@ -23,14 +22,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-// Identity 是開店需要的 identity 公開 API：先鎖帳號列（鎖順序：帳號列先於店家列），再授予 SELLER。
 type Identity interface {
 	LockAccount(context.Context, int64) error
 	GrantRole(context.Context, identity.GrantRoleInput) error
 	Account(context.Context, int64) (identity.Account, error)
 }
 
-// Deps 外部依賴；clock 與 store_code 產生器由組裝點注入。
 type Deps struct {
 	DB        *db.DB
 	Events    *events.Bus
@@ -40,13 +37,10 @@ type Deps struct {
 	StoreCode func(now time.Time) (int64, error)
 }
 
-// Service 是開店的 use case。
 type Service struct{ d Deps }
 
-// maxStoreCodeAttempts 是 store_code 撞號時的重試次數。
 const maxStoreCodeAttempts = 5
 
-// New 建立服務；StoreCode 沒給時用 RandomStoreCode。
 func New(d Deps) *Service {
 	if d.StoreCode == nil {
 		d.StoreCode = RandomStoreCode
@@ -54,7 +48,6 @@ func New(d Deps) *Service {
 	return &Service{d: d}
 }
 
-// RandomStoreCode 產生 store_code：西元年的後兩碼乘以 10^8，加上 8 位密碼學亂數（PayUni 的 MerID 是「HAWK」加上它）。
 func RandomStoreCode(now time.Time) (int64, error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(100_000_000))
 	if err != nil {
@@ -63,14 +56,6 @@ func RandomStoreCode(now time.Time) (int64, error) {
 	return int64(now.UTC().Year()%100)*100_000_000 + n.Int64(), nil
 }
 
-// Apply 申請開店。所有輸入先驗證，任何一欄不合法就不建店、不授予角色；通過後在同一個 transaction 內鎖帳號、
-// 確認沒有目前的 stint、帳號沒有停權（停權以帳號為單位，關店不會解除，所以先前 stint 上未解除的停權也算；用的是
-// 讀取時的同一個推導 stint.Effective，處分一到期就不算，不必等到期 job；生效中的終止合作與停權回不同的 reason，見 model.OpeningBlock）、建立 stint 與 profile、授予 SELLER（帳號等待
-// 刪除時 identity 拒絕，整筆回滾），並發出 StoreOpened。帳號之前關過店時建立新的 stint；舊 stint 上處分已到期、期間還沒
-// 被 job 結束的那一段，由之後第一次 Recompute 結束（不會跟到新的 stint）。
-//
-// 同意的文件（AcceptedAgreements）與 profile 一同先驗證：種類不對回 InvalidInput，版本不是現行版本回 FailedPrecondition
-// （AGREEMENT_OUTDATED），都不建店；通過後同意紀錄與建店在同一個 transaction。
 func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, error) {
 	if err := model.Positive(in.AccountID); err != nil {
 		return model.Store{}, err
@@ -111,7 +96,7 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 			return err
 		}
 		if err := s.d.Identity.GrantRole(ctx, identity.GrantRoleInput{
-			AccountID: in.AccountID, Role: identity.RoleSeller, SourceID: &created.StoreID,
+			AccountID: in.AccountID, Role: identity.RoleSeller,
 		}); err != nil {
 			return err
 		}
@@ -129,8 +114,6 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 	return stint.Load(ctx, store.New(s.d.DB.Conn(ctx)), created, s.d.Now().UTC())
 }
 
-// openingState 讀出判斷能不能開店的全部輸入（開店用 model.OpeningBlock、入口的可用性用 model.OpeningBlockers，都只看這個狀態）：目前的店家、帳號
-// 的生命週期、生效中的措施（讀取時的同一個推導 stint.Effective，處分一到期就不算，不必等到期 job）。
 func (s *Service) openingState(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (model.OpeningState, error) {
 	hasStore := true
 	if _, err := q.CurrentStore(ctx, accountID); errors.Is(err, pgx.ErrNoRows) {
@@ -149,7 +132,6 @@ func (s *Service) openingState(ctx context.Context, q *store.Queries, accountID 
 	return model.OpeningState{HasStore: hasStore, AccountActive: account.Lifecycle == identity.LifecycleActive, AccountSuspended: account.Suspended, Sanctions: sanctions}, nil
 }
 
-// Opening 回答帳號此刻能不能申請開店與不能的原因（依優先序），與 Apply 的前置條件是同一個狀態與同一個判斷（model.OpeningBlockers）；唯讀，不鎖。
 func (s *Service) Opening(ctx context.Context, accountID int64) (model.StoreOpening, error) {
 	if err := model.Positive(accountID); err != nil {
 		return model.StoreOpening{}, err
@@ -162,7 +144,6 @@ func (s *Service) Opening(ctx context.Context, accountID int64) (model.StoreOpen
 	return model.StoreOpening{CanApply: len(blockers) == 0, Unavailable: model.OpeningUnavailabilities(uitext.LocaleFrom(ctx), blockers)}, nil
 }
 
-// insert 建立 stint；store_code 撞號時換一個重試（ON CONFLICT DO NOTHING 不會讓 transaction 失效）。
 func (s *Service) insert(ctx context.Context, q *store.Queries, accountID int64, p model.Profile, now time.Time) (store.SellerStore, error) {
 	for range maxStoreCodeAttempts {
 		code, err := s.d.StoreCode(now)
@@ -180,8 +161,7 @@ func (s *Service) insert(ctx context.Context, q *store.Queries, accountID int64,
 		if err != nil {
 			return row, err
 		}
-		// 公告列與店家列同一個 transaction 建立：之後每次公告都只鎖它、不插入（version 0：還沒公告過）。
-		return row, q.InsertStoreExposure(ctx, row.StoreID)
+		return row, nil
 	}
 	return store.SellerStore{}, fmt.Errorf("seller：store_code 連續 %d 次撞號", maxStoreCodeAttempts)
 }

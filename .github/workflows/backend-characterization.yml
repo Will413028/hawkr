@@ -1,0 +1,116 @@
+name: backend characterization
+
+on:
+  pull_request:
+    paths: &characterization_paths
+      - 'backend/internal/**'
+      - 'backend/cmd/**'
+      - 'backend/gateway/**'
+      - 'backend/services/**'
+      - 'backend/pkg/**'
+      - 'backend/go.mod'
+      - 'backend/go.sum'
+      - 'backend/go.work'
+      - 'backend/go.work.sum'
+      - 'backend/.go-version'
+      - 'backend/scripts/characterize.sh'
+      - 'backend/docker-compose-infra.yml'
+      - 'backend/scripts/init-databases.sh'
+      - 'backend/scripts/garage-init.sh'
+      - 'backend/monitoring/garage/**'
+      - 'backend/infra/seed-data/**'
+      - '.github/workflows/backend-characterization.yml'
+  push:
+    branches: [main, dev]
+    paths: *characterization_paths
+  workflow_dispatch:
+
+concurrency:
+  group: backend-characterization-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  modules:
+    name: 找出有舊服務的模組
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      modules: ${{ steps.modules.outputs.modules }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 掃描 legacy.sh
+        id: modules
+        run: |
+          set -euo pipefail
+          modules=$(
+            for f in backend/internal/httpapi/*/characterization/legacy.sh; do
+              [ -e "$f" ] || continue
+              module=$(basename "$(dirname "$(dirname "$f")")")
+              maven_pl=$(bash -c 'source "$1"; printf %s "${MAVEN_PL-}"' _ "$f")
+              jq -n --arg module "$module" --arg maven_pl "$maven_pl" '{module: $module, maven_pl: $maven_pl}'
+            done | jq -sc .
+          )
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          echo "將跑特性測試：$modules"
+
+  characterize:
+    name: ${{ matrix.module }} 特性測試
+    needs: modules
+    if: needs.modules.outputs.modules != '[]' && (github.event_name != 'pull_request' || github.base_ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.modules.outputs.modules) }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 安裝 libvips（media 模組以 cgo 連結）
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/.go-version
+          cache-dependency-path: backend/**/go.sum
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.maven_pl != ''
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/services/java/**/pom.xml
+      - name: 建 Java 舊服務的 jar
+        if: matrix.maven_pl != ''
+        working-directory: backend/services/java
+        env:
+          MAVEN_PL: ${{ matrix.maven_pl }}
+        run: ./mvnw package -B -q -pl ":$MAVEN_PL" -am -DskipTests
+      - name: 確認 lsof
+        run: command -v lsof >/dev/null || { sudo apt-get update && sudo apt-get install -y lsof; }
+      - name: 起 Postgres、Redis、RabbitMQ 與 Garage
+        run: |
+          docker compose -f docker-compose-infra.yml up -d --wait postgres redis rabbitmq garage
+          bash scripts/garage-init.sh
+      - name: 特性測試
+        env:
+          MODULE: ${{ matrix.module }}
+          MEDIA_S3_ENDPOINT: http://localhost:3900
+          MEDIA_S3_REGION: garage
+          MEDIA_S3_BUCKET: media-local
+        run: |
+          set -a
+          . .dev/garage.env
+          set +a
+          scripts/characterize.sh "$MODULE"
+      - name: 容器 log（失敗時）
+        if: failure()
+        run: docker compose -f docker-compose-infra.yml logs --no-color postgres redis rabbitmq garage | tail -n 200

@@ -6,14 +6,17 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/buyer/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -22,7 +25,7 @@ import (
 type fakeModule struct {
 	Module
 	profile model.Profile
-	restock map[int64]bool
+	restock map[uuid.UUID]bool
 }
 
 func (f fakeModule) Profile(context.Context, int64) (model.Profile, error) { return f.profile, nil }
@@ -33,7 +36,6 @@ func (f fakeModule) UpdateProfile(context.Context, model.UpdateProfileInput) (mo
 	return f.profile, nil
 }
 
-// lookupModule 記下 buyer_id 的查詢次數並回傳指定結果。
 type lookupModule struct {
 	Module
 	calls *int
@@ -49,7 +51,6 @@ func (m lookupModule) CurrentBuyerID(_ context.Context, accountID int64) (int64,
 	return m.id, m.err
 }
 
-// profileModule 只允許以帳號一次讀出 profile；呼叫 CurrentBuyerID 代表 GetProfile／UpdateProfile 又多查了一次。
 type profileModule struct {
 	Module
 	calls *int
@@ -69,7 +70,6 @@ func (m profileModule) CurrentBuyerID(context.Context, int64) (int64, error) {
 	return 0, errors.New("GetProfile 不該另外查 buyer_id")
 }
 
-// GetProfile 一次查詢取得 profile；存活的帳號沒有現任買家與 caller 一樣是不變量被破壞（internal），不是 NotFound。
 func TestGetProfileReadsOnceWithCallerErrorSemantics(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 	calls := 0
@@ -86,8 +86,6 @@ func TestGetProfileReadsOnceWithCallerErrorSemantics(t *testing.T) {
 	}
 }
 
-// 每個帳號都是買家（W5）：帳號的 buyer_id 每個請求查一次，管理員與未登入不查；存活的帳號沒有現任買家是不變量被
-// 破壞（沒有分類的錯誤 → internal），查詢本身失敗照原本的分類回傳。
 func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 	account := func(roles ...identity.Role) context.Context {
 		return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1, Roles: roles})
@@ -107,7 +105,7 @@ func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 		{name: "帳號", ctx: account(), id: 5007, wantCalls: 1, wantID: 5007},
 		{name: "賣家也是買家", ctx: account(identity.RoleSeller), id: 5007, wantCalls: 1, wantID: 5007},
 		{name: "管理員", ctx: admin, wantCode: connect.CodePermissionDenied},
-		{name: "未登入", ctx: context.Background(), wantCode: connect.CodePermissionDenied},
+		{name: "未登入", ctx: context.Background(), wantErr: true, wantKind: apperr.KindInternal},
 		{name: "存活的帳號沒有買家", ctx: account(), err: apperr.NotFound("找不到買家資料"), wantCalls: 1, wantErr: true, wantKind: apperr.KindInternal},
 		{name: "查詢失敗", ctx: account(), err: apperr.Unavailable("暫時無法使用"), wantCalls: 1, wantErr: true, wantKind: apperr.KindUnavailable},
 	} {
@@ -120,7 +118,6 @@ func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 			}
 			switch {
 			case tc.wantCode != 0:
-				// rpc.Error 的訊息以 code 開頭；轉成 Connect 的 code 在 interceptor（integration 測試經 HTTP 驗證）。
 				if err == nil || !strings.HasPrefix(err.Error(), tc.wantCode.String()+": ") {
 					t.Fatalf("err=%v want %v", err, tc.wantCode)
 				}
@@ -137,15 +134,15 @@ func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 		})
 	}
 }
-func (f fakeModule) BatchCheckRestock(_ context.Context, _ int64, _ []int64) (map[int64]bool, error) {
+func (f fakeModule) BatchCheckRestock(_ context.Context, _ int64, _ []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return f.restock, nil
 }
 
 type fakeProducts struct {
-	cards map[int64]ProductInfo
+	cards map[uuid.UUID]ProductInfo
 }
 
-func (f fakeProducts) Cards(context.Context, []int64, bool) (map[int64]ProductInfo, error) {
+func (f fakeProducts) Cards(context.Context, []uuid.UUID, bool) (map[uuid.UUID]ProductInfo, error) {
 	return f.cards, nil
 }
 
@@ -173,16 +170,34 @@ func TestProductCardsRestockSubscribed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := mustApp(t, fakeModule{restock: map[int64]bool{9: true}}, images, Ports{
-		Products: fakeProducts{cards: map[int64]ProductInfo{9: {ID: 9, Name: "蘋果", StoreID: 3, MinPrice: 20, MaxPrice: 30, Available: true, ImageKey: "products/apple"}}},
+	h := mustApp(t, fakeModule{restock: map[uuid.UUID]bool{product9: true}}, images, Ports{
+		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "蘋果", StoreID: 3, MinPrice: 20, MaxPrice: 30, Availability: catalog.AvailabilityInStock, Visible: true, ImageKey: "products/apple"}}},
 		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(3, "店家", "stores/logo")}},
 	}, testStats(&countedRatings{}))
-	cards, err := h.productCards(context.Background(), 1, []model.Item{{ID: 9, Time: time.Now()}}, true)
+	cards, err := h.productCards(context.Background(), 1, []model.ProductItem{{ID: product9, Time: time.Now()}}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cards[9].RestockSubscribed || !cards[9].Available || cards[9].Store == nil || cards[9].Image == nil {
-		t.Fatalf("card=%+v", cards[9])
+	if !cards[product9].RestockSubscribed || cards[product9].Availability != catalogpb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK || cards[product9].Store == nil || cards[product9].Image == nil {
+		t.Fatalf("card=%+v", cards[product9])
+	}
+}
+
+func TestProductCardsOfAProductTheBuyerCannotViewCarryOnlyTheIDAndVisible(t *testing.T) {
+	images, err := rpc.NewImages("http://localhost:8787")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := mustApp(t, fakeModule{restock: map[uuid.UUID]bool{product9: true}}, images, Ports{
+		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "被下架的商品", StoreID: 3, MinPrice: 20, MaxPrice: 30, Availability: catalog.AvailabilityInStock, ImageKey: "products/apple"}}},
+		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(3, "店家", "stores/logo")}},
+	}, testStats(&countedRatings{}))
+	cards, err := h.productCards(context.Background(), 1, []model.ProductItem{{ID: product9, Time: time.Now()}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(cards[product9], &pb.ProductCard{Id: product9.String()}) {
+		t.Fatalf("card=%+v，不可瀏覽的商品只能有 id", cards[product9])
 	}
 }
 
@@ -233,10 +248,6 @@ func TestBuyerServiceRequiredRequests(t *testing.T) {
 		if err := call(); err == nil {
 			t.Fatal("required field accepted")
 		}
-	}
-	admin := NewAdmin(nil)
-	if _, err := admin.UpdateMembershipPlan(ctx, connect.NewRequest(&adminpb.UpdateMembershipPlanRequest{})); err == nil {
-		t.Fatal("membership_plan accepted empty")
 	}
 }
 
@@ -355,36 +366,40 @@ func TestUpdateProfileGender(t *testing.T) {
 	})
 }
 
-// visitModule 記下 RecordVisit 收到的參數。
+var product9 = uuid.MustParse("0190a000-0000-7000-8000-000000000009")
+
+type visitCall struct {
+	buyerID   int64
+	productID uuid.UUID
+}
+
 type visitModule struct {
 	fakeModule
-	calls   *[][2]int64
+	calls   *[]visitCall
 	visitID int64
 }
 
 func (m visitModule) CurrentBuyerID(context.Context, int64) (int64, error) { return m.visitID, nil }
-func (m visitModule) RecordVisit(_ context.Context, buyerID, productID int64) error {
-	*m.calls = append(*m.calls, [2]int64{buyerID, productID})
+func (m visitModule) RecordVisit(_ context.Context, buyerID int64, productID uuid.UUID) error {
+	*m.calls = append(*m.calls, visitCall{buyerID, productID})
 	return nil
 }
 
-// forbiddenProducts 在被呼叫時讓測試失敗。
 type forbiddenProducts struct{ t *testing.T }
 
-func (f forbiddenProducts) Cards(context.Context, []int64, bool) (map[int64]ProductInfo, error) {
+func (f forbiddenProducts) Cards(context.Context, []uuid.UUID, bool) (map[uuid.UUID]ProductInfo, error) {
 	f.t.Error("RecordVisit must not call the product port")
 	return nil, errors.New("product service down")
 }
 
-// RecordVisit 不在請求的關鍵路徑上解析商品：商品服務不通也要記下瀏覽（店家由 seller 的背景 job 解析）。
 func TestRecordVisitDoesNotTouchTheProductPort(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
-	var calls [][2]int64
+	var calls []visitCall
 	h := mustApp(t, visitModule{calls: &calls, visitID: 5007}, rpc.Images{}, Ports{Products: forbiddenProducts{t}})
-	if _, err := h.RecordVisit(ctx, connect.NewRequest(&pb.RecordVisitRequest{ProductId: "9"})); err != nil {
+	if _, err := h.RecordVisit(ctx, connect.NewRequest(&pb.RecordVisitRequest{ProductId: product9.String()})); err != nil {
 		t.Fatal(err)
 	}
-	if len(calls) != 1 || calls[0] != [2]int64{5007, 9} {
+	if len(calls) != 1 || calls[0] != (visitCall{5007, product9}) {
 		t.Fatalf("RecordVisit calls=%v", calls)
 	}
 }
@@ -393,8 +408,6 @@ func openStoreCard(id int64, name, logo string) seller.StoreCard {
 	return seller.StoreCard{StoreID: id, StoreCode: 2600000000 + id, Name: &name, LogoKey: &logo, Status: seller.CardOpen}
 }
 
-// isInvalidArgument 讀 rpc.Error 的 code：它回的不是 *connect.Error（要到 interceptor 才轉換），
-// connect.CodeOf 會得到 unknown；interceptor 的授權又需要 procedure 與呼叫者，單元測試不經過它。
 func isInvalidArgument(err error) bool {
 	return err != nil && strings.HasPrefix(err.Error(), connect.CodeInvalidArgument.String()+":")
 }

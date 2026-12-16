@@ -1,5 +1,3 @@
-/** BuyerAppService favorite methods; product IDs remain exact strings. */
-
 import type { Favorite } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import { buyerAppClient } from "../connect/buyer";
 
@@ -14,7 +12,6 @@ export async function fetchFavorites({
 	return { items: result.favorites, nextPageToken: result.nextPageToken };
 }
 
-/** Check only the product IDs rendered on screen; IDs remain exact strings. */
 export async function batchCheckFavoriteProductIds(
 	ids: string[],
 ): Promise<Set<string>> {

@@ -16,16 +16,11 @@ const FOOD_CATEGORY_GLYPHS = {
 
 interface FoodCategoryIconProps {
 	categoryId: HawkrAgentCategoryId;
-	/** Glyph size in px; the tinted box always fills its parent. */
+
 	size?: number;
 	className?: string;
 }
 
-/**
- * Decorative stand-in for a food-category illustration: a token-tinted box that
- * fills its parent, holding one registry glyph. The adjacent text label (or the
- * parent's own accessible name) carries the meaning.
- */
 export default function FoodCategoryIcon({
 	categoryId,
 	size = 20,
@@ -34,7 +29,7 @@ export default function FoodCategoryIcon({
 	return (
 		<span
 			className={cn(
-				"grid size-full place-items-center rounded-hk-lg bg-hk-primary-subtle text-hk-primary",
+				"grid size-full place-items-center rounded-hk-lg bg-hk-primary-subtle text-hk-accent-on-tint",
 				className,
 			)}
 			data-food-category={categoryId}

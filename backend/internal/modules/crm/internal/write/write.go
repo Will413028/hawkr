@@ -1,0 +1,366 @@
+package write
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+	"unicode/utf8"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+type Buyers interface {
+	LockNotClosed(ctx context.Context, buyerID int64) error
+}
+
+type Stores interface {
+	LockNotRetired(ctx context.Context, storeID int64) error
+
+	Store(ctx context.Context, storeID int64) (seller.Store, error)
+}
+
+type Deps struct {
+	DB     *db.DB
+	Buyers Buyers
+	Stores Stores
+	NewID  func() uuid.UUID
+	Now    func() time.Time
+}
+
+type Service struct{ d Deps }
+
+func New(d Deps) *Service { return &Service{d: d} }
+
+func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
+
+func checkIDs(storeID, buyerID int64) error {
+	if storeID <= 0 || buyerID <= 0 {
+		return fmt.Errorf("crm：店家 %d 或買家 %d 不是正整數", storeID, buyerID)
+	}
+	return nil
+}
+
+func customerNotFound(ctx context.Context) error {
+	return model.WithReason(apperr.NotFound("%s", text.CrmCustomerNotFound(uitext.LocaleFrom(ctx))), model.ReasonCustomerNotFound)
+}
+
+func tagNotFound(ctx context.Context) error {
+	return model.WithReason(apperr.NotFound("%s", text.CrmTagNotFound(uitext.LocaleFrom(ctx))), model.ReasonTagNotFound)
+}
+
+func (s *Service) lockStore(ctx context.Context, storeID int64, notFound func(context.Context) error) error {
+	if err := s.d.Stores.LockNotRetired(ctx, storeID); err != nil {
+		if apperr.KindOf(err) == apperr.KindNotFound {
+			return notFound(ctx)
+		}
+		return err
+	}
+	return s.authorize(ctx, storeID)
+}
+
+func (s *Service) authorize(ctx context.Context, storeID int64) error {
+	st, err := s.d.Stores.Store(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	return seller.Authorize(st, model.RequiredCapability)
+}
+
+func (s *Service) lockCustomerParties(ctx context.Context, storeID, buyerID int64) error {
+	if err := s.d.Buyers.LockNotClosed(ctx, buyerID); err != nil {
+		if apperr.KindOf(err) == apperr.KindNotFound {
+			return customerNotFound(ctx)
+		}
+		return err
+	}
+	return s.lockStore(ctx, storeID, customerNotFound)
+}
+
+func nameTaken(ctx context.Context) error {
+	return model.WithReason(apperr.AlreadyExists("a tag with this name already exists in the store"), model.ReasonTagNameTaken)
+}
+
+func NormalizeTagName(ctx context.Context, name string) (string, error) {
+	n := trimtext.Trim(name)
+	if r := utf8.RuneCountInString(n); r < 1 || r > model.MaxTagNameRunes {
+		return "", apperr.InvalidInputOn([]string{"Name"}, "%s", text.CrmTagNameInvalid(uitext.LocaleFrom(ctx), text.CrmTagNameInvalidArgs{Max: model.MaxTagNameRunes}))
+	}
+	return n, nil
+}
+
+func customerOf(ctx context.Context, q *store.Queries, storeID, buyerID int64, typ string, spent int64, orders int32, first time.Time) (model.Customer, error) {
+	c := model.Customer{StoreID: storeID, BuyerID: buyerID, Type: model.CustomerType(typ), TotalSpent: spent, OrderCount: orders, FirstOrderAt: first, Tags: []model.Tag{}}
+	tags, err := q.ListCustomerTags(ctx, store.ListCustomerTagsParams{StoreID: storeID, BuyerIds: []int64{buyerID}})
+	if err != nil {
+		return model.Customer{}, err
+	}
+	for _, t := range tags {
+		c.Tags = append(c.Tags, model.Tag{ID: t.ID, Name: t.Name})
+	}
+	return c, nil
+}
+
+func loadCustomer(ctx context.Context, q *store.Queries, storeID, buyerID int64) (model.Customer, error) {
+	r, err := q.GetCustomer(ctx, store.GetCustomerParams{StoreID: storeID, BuyerID: buyerID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Customer{}, customerNotFound(ctx)
+	}
+	if err != nil {
+		return model.Customer{}, err
+	}
+	return customerOf(ctx, q, storeID, buyerID, r.CustomerType, r.TotalSpent, r.OrderCount, r.FirstOrderAt)
+}
+
+func (s *Service) SetCustomerType(ctx context.Context, storeID, buyerID int64, t model.CustomerType) (model.Customer, error) {
+	if err := checkIDs(storeID, buyerID); err != nil {
+		return model.Customer{}, err
+	}
+	if !t.Valid() {
+		return model.Customer{}, apperr.InvalidInputOn([]string{"CustomerType"}, "%s", text.CrmCustomerTypeInvalid(uitext.LocaleFrom(ctx)))
+	}
+	var out model.Customer
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		if err := s.lockCustomerParties(ctx, storeID, buyerID); err != nil {
+			return err
+		}
+		q := s.q(ctx)
+		r, err := q.SetCustomerType(ctx, store.SetCustomerTypeParams{
+			CustomerType: string(t), Now: s.d.Now().UTC(), StoreID: storeID, BuyerID: buyerID,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return customerNotFound(ctx)
+		}
+		if err != nil {
+			return err
+		}
+		out, err = customerOf(ctx, q, storeID, buyerID, r.CustomerType, r.TotalSpent, r.OrderCount, r.FirstOrderAt)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) CreateTag(ctx context.Context, storeID int64, name string) (model.Tag, error) {
+	if storeID <= 0 {
+		return model.Tag{}, fmt.Errorf("crm：店家 %d 不是正整數", storeID)
+	}
+	n, err := NormalizeTagName(ctx, name)
+	if err != nil {
+		return model.Tag{}, err
+	}
+	tag := model.Tag{ID: s.d.NewID(), Name: n}
+	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := s.lockStore(ctx, storeID, tagNotFound); err != nil {
+			return err
+		}
+		if err := q.LockStoreTags(ctx, storeID); err != nil {
+			return err
+		}
+		if err := s.checkStoreCap(ctx, q, storeID, 1); err != nil {
+			return err
+		}
+		rows, err := q.InsertTag(ctx, store.InsertTagParams{ID: tag.ID, StoreID: storeID, Name: n, Now: s.d.Now().UTC()})
+		if err != nil {
+			return err
+		}
+		if rows == 0 {
+			return nameTaken(ctx)
+		}
+		return nil
+	})
+	if err != nil {
+		return model.Tag{}, err
+	}
+	return tag, nil
+}
+
+func (s *Service) checkStoreCap(ctx context.Context, q *store.Queries, storeID int64, adding int) error {
+	count, err := q.CountStoreTags(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	if count+int64(adding) > model.MaxTagsPerStore {
+		return model.WithReason(apperr.FailedPrecondition("the store has reached its tag limit"), model.ReasonStoreTagLimit)
+	}
+	return nil
+}
+
+func (s *Service) RenameTag(ctx context.Context, storeID int64, tagID uuid.UUID, name string) (model.Tag, error) {
+	if storeID <= 0 {
+		return model.Tag{}, fmt.Errorf("crm：店家 %d 不是正整數", storeID)
+	}
+	n, err := NormalizeTagName(ctx, name)
+	if err != nil {
+		return model.Tag{}, err
+	}
+	var out model.Tag
+	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := s.lockStore(ctx, storeID, tagNotFound); err != nil {
+			return err
+		}
+		if err := q.LockStoreTags(ctx, storeID); err != nil {
+			return err
+		}
+		r, err := q.RenameTag(ctx, store.RenameTagParams{Name: n, Now: s.d.Now().UTC(), StoreID: storeID, ID: tagID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return tagNotFound(ctx)
+		}
+		if err != nil {
+			return err
+		}
+		out = model.Tag{ID: r.ID, Name: r.Name}
+		return nil
+	})
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "tags_store_name_key" {
+		return model.Tag{}, nameTaken(ctx)
+	}
+	return out, err
+}
+
+func (s *Service) DeleteTag(ctx context.Context, storeID int64, tagID uuid.UUID) error {
+	if storeID <= 0 {
+		return fmt.Errorf("crm：店家 %d 不是正整數", storeID)
+	}
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := s.lockStore(ctx, storeID, tagNotFound); err != nil {
+			return err
+		}
+		if err := q.LockStoreTags(ctx, storeID); err != nil {
+			return err
+		}
+		rows, err := q.DeleteTag(ctx, store.DeleteTagParams{StoreID: storeID, ID: tagID})
+		if err != nil {
+			return err
+		}
+		if rows == 0 {
+			return tagNotFound(ctx)
+		}
+		return nil
+	})
+}
+
+func (s *Service) AddCustomerTags(ctx context.Context, storeID, buyerID int64, names []string) (model.Customer, error) {
+	if err := checkIDs(storeID, buyerID); err != nil {
+		return model.Customer{}, err
+	}
+	if len(names) == 0 || len(names) > model.MaxTagsPerCall {
+		return model.Customer{}, apperr.InvalidInputOn([]string{"Names"}, "%s", text.CrmTagNamesInvalid(uitext.LocaleFrom(ctx), text.CrmTagNamesInvalidArgs{Max: model.MaxTagsPerCall}))
+	}
+	uniq := make([]string, 0, len(names))
+	for i, raw := range names {
+		n, err := NormalizeTagName(ctx, raw)
+		if err != nil {
+			var e *apperr.Error
+			if errors.As(err, &e) {
+				return model.Customer{}, apperr.InvalidInputOn([]string{apperr.IndexedField("Names", i)}, "%s", e.Message)
+			}
+			return model.Customer{}, err
+		}
+		if !slices.Contains(uniq, n) {
+			uniq = append(uniq, n)
+		}
+	}
+	var out model.Customer
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := s.lockCustomerParties(ctx, storeID, buyerID); err != nil {
+			return err
+		}
+		if _, err := q.LockCustomer(ctx, store.LockCustomerParams{StoreID: storeID, BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {
+			return customerNotFound(ctx)
+		} else if err != nil {
+			return err
+		}
+		if err := q.LockStoreTags(ctx, storeID); err != nil {
+			return err
+		}
+		existing, err := q.ListTagIDsByNames(ctx, store.ListTagIDsByNamesParams{StoreID: storeID, Names: uniq})
+		if err != nil {
+			return err
+		}
+		ids := make(map[string]uuid.UUID, len(uniq))
+		for _, t := range existing {
+			ids[t.Name] = t.ID
+		}
+		var missing []string
+		for _, n := range uniq {
+			if _, ok := ids[n]; !ok {
+				missing = append(missing, n)
+			}
+		}
+		if err := s.checkStoreCap(ctx, q, storeID, len(missing)); err != nil {
+			return err
+		}
+		tagIDs := make([]uuid.UUID, 0, len(uniq))
+		for _, n := range uniq {
+			if id, ok := ids[n]; ok {
+				tagIDs = append(tagIDs, id)
+			}
+		}
+		linked, err := q.CountCustomerTagsAmong(ctx, store.CountCustomerTagsAmongParams{StoreID: storeID, BuyerID: buyerID, TagIds: tagIDs})
+		if err != nil {
+			return err
+		}
+		have, err := q.CountCustomerTags(ctx, store.CountCustomerTagsParams{StoreID: storeID, BuyerID: buyerID})
+		if err != nil {
+			return err
+		}
+		if have+int64(len(uniq))-linked > model.MaxTagsPerCustomer {
+			return model.WithReason(apperr.FailedPrecondition("the customer has reached its tag limit"), model.ReasonCustomerTagLimit)
+		}
+		now := s.d.Now().UTC()
+		for _, n := range missing {
+			id := s.d.NewID()
+			rows, err := q.InsertTag(ctx, store.InsertTagParams{ID: id, StoreID: storeID, Name: n, Now: now})
+			if err != nil {
+				return err
+			}
+			if rows == 0 {
+				return fmt.Errorf("crm：標籤 %q 在持有店家鎖時被別人建立", n)
+			}
+			tagIDs = append(tagIDs, id)
+		}
+		if _, err = q.InsertCustomerTags(ctx, store.InsertCustomerTagsParams{StoreID: storeID, BuyerID: buyerID, TagIds: tagIDs, Now: now}); err != nil {
+			return err
+		}
+		out, err = loadCustomer(ctx, q, storeID, buyerID)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) RemoveCustomerTag(ctx context.Context, storeID, buyerID int64, tagID uuid.UUID) (model.Customer, error) {
+	if err := checkIDs(storeID, buyerID); err != nil {
+		return model.Customer{}, err
+	}
+	var out model.Customer
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		if err := s.lockCustomerParties(ctx, storeID, buyerID); err != nil {
+			return err
+		}
+		q := s.q(ctx)
+		if _, err := q.DeleteCustomerTag(ctx, store.DeleteCustomerTagParams{StoreID: storeID, BuyerID: buyerID, TagID: tagID}); err != nil {
+			return err
+		}
+		var err error
+		out, err = loadCustomer(ctx, q, storeID, buyerID)
+		return err
+	})
+	return out, err
+}

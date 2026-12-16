@@ -1,0 +1,321 @@
+package review
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/evidence"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/purge"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/rating"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/read"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/write"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+)
+
+//go:embed db/migrations/*.sql db/migrations/atlas.sum
+var migrationFiles embed.FS
+
+func Migrations() fs.FS {
+	sub, err := fs.Sub(migrationFiles, "db/migrations")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+type Orders = model.Orders
+
+type Buyers = write.Buyers
+
+type Stores = write.Stores
+
+type Catalog = model.Catalog
+
+var ErrOrderNotFound = model.ErrOrderNotFound
+
+type Deps struct {
+	DB     *db.DB
+	Events *events.Bus
+
+	Media   model.Media
+	Jobs    jobs.Enqueuer
+	Buyers  Buyers
+	Stores  Stores
+	Orders  Orders
+	Catalog Catalog
+
+	NewID func() uuid.UUID
+
+	Now    func() time.Time
+	Logger *slog.Logger
+}
+
+type (
+	Review         = model.Review
+	RelayReview    = model.RelayReview
+	ReviewStore    = model.ReviewStore
+	ReportedReview = model.ReportedReview
+	Image          = model.Image
+	Reply          = model.Reply
+	Cursor         = model.Cursor
+	Page           = model.Page
+	Filter         = model.Filter
+	SubmitInput    = model.SubmitInput
+	ReplyInput     = model.ReplyInput
+	HideInput      = model.HideInput
+	RestoreInput   = model.RestoreInput
+	Hide           = model.Hide
+
+	TakedownContentError = write.TakedownContentError
+	EvidenceSnapshot     = evidence.Snapshot
+	EvidenceExcerpt      = evidence.Excerpt
+	EvidenceContent      = evidence.Content
+	EvidenceImage        = evidence.Image
+	EvidenceRef          = evidence.Ref
+	EvidenceFreezeInput  = evidence.FreezeInput
+	ProductStats         = model.ProductStats
+	StoreStats           = model.StoreStats
+	StoreRating          = model.StoreRating
+	OrderForReview       = model.OrderForReview
+	OrderItem            = model.OrderItem
+	Reason               = model.Reason
+	ReviewCreated        = model.ReviewCreated
+	ReviewHidden         = model.ReviewHidden
+	ReviewRestored       = model.ReviewRestored
+)
+
+const (
+	MaxContentRunes          = model.MaxContentRunes
+	MaxImages                = model.MaxImages
+	MaxPageSize              = model.MaxPageSize
+	MaxStoreRatingStatsBatch = model.MaxStoreRatingStatsBatch
+	OrderStatusCompleted     = model.OrderStatusCompleted
+
+	ReasonAlreadyExists      = model.ReasonAlreadyExists
+	ReasonOrderNotFound      = model.ReasonOrderNotFound
+	ReasonOrderNotReviewable = model.ReasonOrderNotReviewable
+	ReasonItemHasNoProduct   = model.ReasonItemHasNoProduct
+	ReasonWindowExpired      = model.ReasonWindowExpired
+	ReasonHidden             = model.ReasonHidden
+	ReasonReplyTakenDown     = model.ReasonReplyTakenDown
+	ReasonModerationRejected = model.ReasonModerationRejected
+)
+
+func ReasonOf(err error) Reason { return model.ReasonOf(err) }
+
+type Module struct {
+	write    *write.Service
+	read     *read.Service
+	purge    *purge.Service
+	rating   *rating.Service
+	evidence *evidence.Service
+}
+
+func New(d Deps) *Module {
+	if d.Now == nil || d.NewID == nil {
+		panic("review: Now 與 NewID 是必要的")
+	}
+	if d.Orders == nil || d.Buyers == nil || d.Stores == nil || d.Catalog == nil {
+		panic("review: Orders、Buyers、Stores 與 Catalog 是必要的")
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Module{
+		evidence: evidence.New(d.DB, d.Media, d.Now, d.NewID),
+		write: write.New(write.Deps{
+			DB: d.DB, Events: d.Events, Media: d.Media, Jobs: d.Jobs, Buyers: d.Buyers, Stores: d.Stores, Orders: d.Orders,
+			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		}),
+		read:   read.New(read.Deps{DB: d.DB}),
+		rating: rating.New(rating.Deps{DB: d.DB, Jobs: d.Jobs, Catalog: d.Catalog, Stores: d.Stores, NewID: d.NewID, Now: d.Now, Logger: d.Logger}),
+		purge: purge.New(purge.Deps{
+			DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stores: d.Stores, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		}),
+	}
+}
+
+func (m *Module) Submit(ctx context.Context, in SubmitInput) (Review, error) {
+	return m.write.Submit(ctx, in)
+}
+
+func (m *Module) Reply(ctx context.Context, in ReplyInput) (Review, error) {
+	return m.write.Reply(ctx, in)
+}
+
+func (m *Module) Hide(ctx context.Context, in HideInput) (Hide, error) { return m.write.Hide(ctx, in) }
+
+func (m *Module) Restore(ctx context.Context, in RestoreInput) (Hide, error) {
+	return m.write.Restore(ctx, in)
+}
+
+func (m *Module) ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID int64, f Filter, after *Cursor, size int32) (Page, error) {
+	return m.read.ListProductReviews(ctx, productID, viewerBuyerID, f, after, size)
+}
+
+func (m *Module) ListStoreReviews(ctx context.Context, storeID, viewerBuyerID int64, f Filter, after *Cursor, size int32) (Page, error) {
+	return m.read.ListStoreReviews(ctx, storeID, viewerBuyerID, f, after, size)
+}
+
+func (m *Module) ListOwnStoreReviews(ctx context.Context, storeID int64, f Filter, after *Cursor, size int32) (Page, error) {
+	return m.read.ListOwnStoreReviews(ctx, storeID, f, after, size)
+}
+
+func (m *Module) ListMyReviews(ctx context.Context, buyerID, orderItemID int64, after *Cursor, size int32) (Page, error) {
+	return m.read.ListMyReviews(ctx, buyerID, orderItemID, after, size)
+}
+
+func (m *Module) GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (Review, error) {
+	return m.read.GetReview(ctx, id, viewerBuyerID)
+}
+
+func (m *Module) ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (ReportedReview, error) {
+	return m.read.ReviewForReport(ctx, id, viewerBuyerID)
+}
+
+func (m *Module) ProductStats(ctx context.Context, productID uuid.UUID) (ProductStats, error) {
+	return m.read.ProductStats(ctx, productID)
+}
+
+func (m *Module) StoreStats(ctx context.Context, storeID int64) (StoreStats, error) {
+	return m.read.StoreStats(ctx, storeID)
+}
+
+func (m *Module) StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]StoreRating, error) {
+	return m.read.StoreRatingStats(ctx, storeIDs)
+}
+
+func (m *Module) SweepPurge(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }
+
+func (m *Module) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {
+	return m.purge.EnqueuePurge(ctx, e.BuyerID)
+}
+
+func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
+	return m.purge.EnqueuePurge(ctx, e.BuyerID)
+}
+
+func (m *Module) PurgeAuthor(ctx context.Context, buyerID int64) error {
+	return m.purge.Purge(ctx, buyerID)
+}
+
+func (m *Module) ReviewForRelay(ctx context.Context, id uuid.UUID) (RelayReview, error) {
+	return m.read.ReviewForRelay(ctx, id)
+}
+
+func (m *Module) ReviewStore(ctx context.Context, id uuid.UUID) (ReviewStore, error) {
+	return m.read.ReviewStore(ctx, id)
+}
+
+func (m *Module) AddWorkers(workers *river.Workers) {
+	purge.AddWorkers(workers, m.purge)
+	evidence.AddWorkers(workers, m.evidence)
+	rating.AddWorkers(workers, m.rating)
+}
+
+func (m *Module) PeriodicJobs() []*river.PeriodicJob {
+	return slices.Concat(purge.PeriodicJobs(), rating.PeriodicJobs(), evidence.PeriodicJobs())
+}
+
+func (m *Module) RunRatingProjection(ctx context.Context) error { return m.rating.Run(ctx) }
+
+func (m *Module) ReconcileRatings(ctx context.Context) (int, error) { return m.rating.Reconcile(ctx) }
+
+func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
+	if e.Kind != seller.MeasureContentTakedown {
+		return nil
+	}
+	var refs []evidence.Ref
+	for _, c := range e.Contents {
+		if c.Kind != contentkind.ReviewReply {
+			continue
+		}
+		if _, referenced := e.EvidenceSnapshots[c]; !referenced {
+			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
+		}
+	}
+	if len(refs) > 0 && e.EvidenceSnapshots == nil {
+		return errors.New("review: MeasureCreated evidence references must be writable")
+	}
+	if err := m.write.TakedownCreated(ctx, e); err != nil {
+		return err
+	}
+	for ref, evidenceRef := range e.EvidenceSnapshots {
+		if evidenceRef.OwnerKind == seller.EvidenceOwnerReview && ref.Kind == contentkind.ReviewReply {
+			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", e.MeasureID); err != nil {
+				return err
+			}
+		}
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: e.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: e.MeasureID}, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
+	if err != nil {
+		return evidenceFreezeError(err)
+	}
+	for _, row := range rows {
+		ref := seller.ContentRef{Kind: seller.ContentKind(row.Kind), ID: row.ContentID}
+		e.EvidenceSnapshots[ref] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerReview, SnapshotID: row.ID}
+	}
+	return nil
+}
+
+func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {
+	_, err := m.evidence.Freeze(ctx, in)
+	return evidenceFreezeError(err)
+}
+
+func (m *Module) FreezeEvidenceSnapshots(ctx context.Context, in EvidenceFreezeInput) ([]EvidenceSnapshot, error) {
+	rows, err := m.evidence.Freeze(ctx, in)
+	return rows, evidenceFreezeError(err)
+}
+
+func (m *Module) EvidenceSnapshots(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.Snapshots(ctx, ids)
+}
+
+func (m *Module) EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {
+	return m.evidence.SnapshotsByIDs(ctx, ids)
+}
+
+func (m *Module) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holderKind string, holderID uuid.UUID) error {
+	return m.evidence.HoldEvidenceSnapshot(ctx, id, holderKind, holderID)
+}
+
+func (m *Module) EvidenceExcerpts(ctx context.Context, ids []uuid.UUID, excerptRunes int32) ([]EvidenceExcerpt, error) {
+	return m.evidence.Excerpts(ctx, ids, excerptRunes)
+}
+
+func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
+
+func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
+	if err := m.write.TakedownRevoked(ctx, e); err != nil {
+		return err
+	}
+	return nil
+}
+
+func evidenceFreezeError(err error) error {
+	if errors.Is(err, evidence.ErrEvidenceTargetNotFound) {
+		return apperr.NotFound("%s", text.HideReviewNotFound())
+	}
+	return err
+}

@@ -6,22 +6,24 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-// 關店後的兩段清理（ADR 2026-10-19-seller-kyc-payuni-consolidated 的 2026-10-20 修訂）：
-// 第一段（退場）在關店後 StoreRetireAfter（30 天）：說明、獎項、網站、logo 與封面清掉，發 StoreRetired（relay 轉成 seller.deleted，下游刪除），
-// 店名、聯絡、地址、KYC 與 PayUni 留著；第二段在關店後 StoreRetention（184 天）清註冊、身分與連線資料。兩段的邊界都是「嚴格晚於」。
-// mutation：RetireStores 多清 store_name 或 contact_*（或 StoreRetireAfter 改成 4416 小時）→ 第一段的斷言失敗；
-// 第二段的 hours 改傳 StoreRetireAfterHours → 31 天就清個資，斷言失敗。
 func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.exposable(t)
-	// 公開內容直接寫進 fixture（PayUni 已收下店名與介紹，UpdateProfile 會鎖住它們）。
 	_, err := f.db.Conn(ctx).Exec(ctx, `UPDATE seller.stores SET description='自家種的蔬果', prize='優良農民', website_url='https://farm.example.invalid' WHERE store_id=$1`, s.StoreID)
+	must(t, err)
+	_, err = f.db.Conn(ctx).Exec(ctx, `UPDATE seller.kyc_applications SET website_url='https://farm.example.invalid' WHERE store_id=$1`, s.StoreID)
 	must(t, err)
 	retired := record[StoreRetired](f)
 	_, err = f.module.CloseCurrent(ctx, accountID)
@@ -49,18 +51,18 @@ func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t 
 			t.Errorf("退場不清註冊資料 %s", c)
 		}
 	}
-	if f.row(t, "kyc_applications", "store_id", s.StoreID)["real_name"] == nil {
+	if f.row(t, "kyc_applications", "store_id", s.StoreID)["website_url"] == nil {
 		t.Error("退場不清 KYC")
 	}
 	if events := retired.all(); len(events) != 1 || events[0].StoreID != s.StoreID || !events[0].OccurredAt.Equal(f.now) {
 		t.Fatalf("退場發一次 StoreRetired：%+v", events)
 	}
 
-	f.now = closedAt.Add(StoreRetention)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure))
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 0 || f.purged(t, s.StoreID) {
 		t.Fatalf("剛好 184 天不清個資：n=%d err=%v", n, err)
 	}
-	f.now = closedAt.Add(StoreRetention + time.Second)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 || !f.purged(t, s.StoreID) {
 		t.Fatalf("184 天後一秒清個資：n=%d err=%v", n, err)
 	}
@@ -70,7 +72,7 @@ func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t 
 			t.Errorf("第二段要清掉 %s", c)
 		}
 	}
-	if f.row(t, "kyc_applications", "store_id", s.StoreID)["real_name"] != nil {
+	if f.row(t, "kyc_applications", "store_id", s.StoreID)["website_url"] != nil {
 		t.Error("第二段要清 KYC")
 	}
 	if len(retired.all()) != 1 {
@@ -78,7 +80,6 @@ func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t 
 	}
 }
 
-// 資料庫的保底：退場與個資清理的欄位約束、第二段一定在第一段之後、已退場的店家沒有圖片。
 func TestRetirementAndPurgeSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -95,11 +96,66 @@ func TestRetirementAndPurgeSchemaConstraints(t *testing.T) {
 	}
 }
 
-// 保存條件擋兩段清理（StoreHolds 是唯一定義）：
-//   - 主管機關來函的保存：擋第一段（指名的店家關店 31 天仍不退場）與第二段（已退場的店家到 184 天仍不清個資）；保存期限一過、或來函撤銷登記，下一輪照常清。
-//   - 申覆的 legal hold：擋第二段（已退場的店家，帳號上之後建立的終止合作有待處理的申覆）；裁定之後下一輪照常清。
-//
-// mutation：retireBatch 或 purgeBatch 拿掉 StoreHolds → 對應的斷言失敗；StoreHolds 的保存條件不看 revoked_at → 撤銷登記之後仍不清，斷言失敗。
+func TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	accountID, target := f.open(t)
+	root := f.contentMatchRoot(t, target.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
+	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
+	content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+	snapshotID := uuid.NewV7()
+	registry := preservation.New(f.db, func() time.Time { return f.now })
+	events.Subscribe(f.bus, func(eventCtx context.Context, event MatchReviewOpened) error {
+		event.EvidenceSnapshots[content] = EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: snapshotID}
+		return registry.Place(eventCtx, preservation.OwnerSocial, snapshotID,
+			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID},
+			func(context.Context, uuid.UUID) (bool, error) { return true, nil })
+	})
+	assessed, err := f.assessMatch(t, AssessRepostInput{
+		StoreID: target.StoreID, Content: content, Candidate: candidate, PDQDistance: 30, TitleJaccard: 0.5,
+	})
+	must(t, err)
+	if assessed.Review == nil || assessed.Review.EvidenceRef == nil || assessed.Review.EvidenceRef.SnapshotID != snapshotID {
+		t.Fatalf("opened review evidence = %+v, want snapshot %s", assessed.Review, snapshotID)
+	}
+	var held []uuid.UUID
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(held) != 1 || held[0] != snapshotID {
+		t.Fatalf("opened review preservation holds = %v, want [%s]", held, snapshotID)
+	}
+	closed := record[MatchReviewClosed](f)
+	if _, err := f.module.CloseCurrent(ctx, accountID); err != nil {
+		t.Fatal(err)
+	}
+	f.now = f.now.Add(StoreRetireAfter + time.Second)
+	if _, err := f.module.PurgePII(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !f.retired(t, target.StoreID) {
+		t.Fatal("store was not retired")
+	}
+	if got := closed.all(); len(got) != 1 || got[0].ReviewID != assessed.Review.ID || got[0].Status != MatchReviewVoided {
+		t.Fatalf("retirement MatchReviewClosed event = %+v", got)
+	}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		held, err = registry.HeldSet(ctx, preservation.OwnerSocial, []uuid.UUID{snapshotID}, f.now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(held) != 0 {
+		t.Fatalf("retirement retained MatchReview preservation hold: %v", held)
+	}
+}
+
 func TestHoldsBlockEachStageAndReleaseWhenTheyEnd(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -108,7 +164,7 @@ func TestHoldsBlockEachStageAndReleaseWhenTheyEnd(t *testing.T) {
 	appealAccount, appealed := f.closedStore(t)
 	closedAt := f.now
 	f.now = closedAt.Add(time.Hour)
-	order := f.holdOrder(t, heldAccount) // 保存到收文後 184 天：晚於兩段的時間
+	order := f.holdOrder(t, heldAccount)
 
 	f.now = closedAt.Add(StoreRetireAfter + time.Second)
 	_, err := f.module.PurgePII(ctx)
@@ -116,11 +172,10 @@ func TestHoldsBlockEachStageAndReleaseWhenTheyEnd(t *testing.T) {
 	if f.retired(t, held.StoreID) || !f.retired(t, appealed.StoreID) {
 		t.Fatalf("來函的保存擋第一段：held=%v appealed=%v", f.retired(t, held.StoreID), f.retired(t, appealed.StoreID))
 	}
-	// 已退場的店家，帳號上之後才建立的終止合作（21.3，建在已關閉的最近 stint）有待處理的申覆。
 	m := f.terminate(t, appealed.StoreID, GroundOtherSerious)
 	f.appeal(t, appealAccount, f.measureOf(t, m.ID), "異議")
 
-	f.now = closedAt.Add(StoreRetention + time.Second)
+	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 0 || f.purged(t, appealed.StoreID) || f.purged(t, held.StoreID) {
 		t.Fatalf("申覆的 legal hold 擋第二段、來函的保存擋兩段：n=%d err=%v", n, err)
 	}
@@ -128,7 +183,6 @@ func TestHoldsBlockEachStageAndReleaseWhenTheyEnd(t *testing.T) {
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 || !f.purged(t, appealed.StoreID) {
 		t.Fatalf("裁定之後下一輪清理：n=%d err=%v", n, err)
 	}
-	// 撤銷登記（登記錯誤）解除保存：同一輪先退場，再清個資。
 	cur := f.orderOf(t, order.ID)
 	_, err = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: order.ID, AdminID: authorityRegistrar, ExpectedVersion: cur.Version, Reason: "帳號登記錯了"})
 	must(t, err)
@@ -137,15 +191,12 @@ func TestHoldsBlockEachStageAndReleaseWhenTheyEnd(t *testing.T) {
 	}
 }
 
-// 已退場的店家不能恢復營業（下游已刪除）：因終止合作而關閉的店，退場（申覆期限之後）之前撤銷終止會恢復；退場之後撤銷只撤銷紀錄。
-// 恢復與否看的是 retired_at（退場有沒有跑），不是時鐘。
-// mutation：closing.ReopenPlan 不看 RetiredAt（或 ReopenStore 不帶 retired_at IS NULL）→ 已退場的店被恢復，斷言失敗。
 func TestARetiredStoreIsNeverReopened(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	_, s, m := f.terminated(t, GroundCeasedBusiness)
-	deadline := m.StartsAt.Add(4416 * time.Hour) // 申覆期限（AppealWindow）
+	deadline := m.StartsAt.Add(4416 * time.Hour)
 	f.now = deadline.Add(time.Second)
 	_, err := f.module.PurgePII(ctx)
 	must(t, err)

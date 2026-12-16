@@ -3,12 +3,6 @@
 import * as Sentry from "@sentry/nextjs";
 import * as React from "react";
 
-/**
- * Last-resort boundary: only renders when the ROOT layout itself throws,
- * which means globals.css / providers may not exist — everything here is
- * inline-styled and dependency-free on purpose (no animation assets, no tokens; the
- * Sentry SDK is already in the client bundle via instrumentation-client).
- */
 export default function GlobalError({
 	error,
 	reset,
@@ -17,8 +11,6 @@ export default function GlobalError({
 	reset: () => void;
 }) {
 	React.useEffect(() => {
-		// Root-layout crashes bypass ErrorState — capture here or they are
-		// invisible in Sentry (boundary-caught errors never hit window.onerror).
 		Sentry.captureException(error);
 	}, [error]);
 	return (
@@ -29,8 +21,6 @@ export default function GlobalError({
 					minHeight: "100vh",
 					display: "grid",
 					placeItems: "center",
-					// The root provider may be broken: retain the market's solid
-					// fallback without importing the failed theme/animation tree.
 					background: "#f8f6ef",
 					color: "#1f2933",
 					fontFamily:

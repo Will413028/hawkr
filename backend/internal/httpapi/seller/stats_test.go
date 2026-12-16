@@ -16,7 +16,6 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-// batchRatings 是評價來源的替身：記錄每次呼叫收到的店家，只回 stats 裡有的店（沒有評價的店不在回傳裡）。
 type batchRatings struct {
 	stats map[int64]RatingStats
 	err   error
@@ -41,7 +40,6 @@ func cardFixture() []model.StoreCard {
 	return []model.StoreCard{
 		{StoreID: 5, StoreCode: 2600000005, Name: ptr("範例小農"), TownCode: ptr("63000050"), Status: model.CardOpen},
 		{StoreID: 6, StoreCode: 2600000006, Name: ptr("無評價"), TownCode: ptr("63000060"), Status: model.CardOpen},
-		// 個資清除之後：沒有店名、沒有所在地。
 		{StoreID: 7, StoreCode: 2600000007, Status: model.CardClosed},
 	}
 }
@@ -55,7 +53,6 @@ func batchGet(t *testing.T, h *Public, ids ...string) (*pb.BatchGetStoresRespons
 	return resp.Msg, nil
 }
 
-// 賣家預覽自己的店：不論是否公開都讀得到統計；評價 port 失敗時只有評價欄位不設。
 func TestGetMyStoreCarriesStatsEvenWhenTheStoreIsNotPublic(t *testing.T) {
 	notExposable := &fakeModule{}
 	followers := fakeFollowerCounts{counts: map[int64]int64{11: 5}}
@@ -99,11 +96,9 @@ func TestBatchGetStoresCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
 	if a.GetTownCode() != "63000050" || a.GetReviewCount() != 12 || a.RatingAverage == nil || *a.RatingAverage != 4.5 {
 		t.Fatalf("a=%v", a)
 	}
-	// 評價來源沒回的店是確實沒有評價：評價數 0，平均不設。
 	if b.GetTownCode() != "63000060" || b.ReviewCount == nil || *b.ReviewCount != 0 || b.RatingAverage != nil {
 		t.Fatalf("b=%v", b)
 	}
-	// 個資清除之後所在地是空字串，不是別的值。
 	if c.GetTownCode() != "" || c.Name != nil {
 		t.Fatalf("c=%v", c)
 	}
@@ -130,7 +125,6 @@ func TestBatchGetStoresSurvivesAFailedRatingRead(t *testing.T) {
 	}
 }
 
-// 超過一批的上限時分批，每批各讀一次；每張卡片拿到自己那批的結果。
 func TestRateCardsSplitsLargeBatches(t *testing.T) {
 	const n = 250
 	ids := make([]int64, n)
@@ -153,7 +147,6 @@ func TestRateCardsSplitsLargeBatches(t *testing.T) {
 	}
 }
 
-// 缺任何一個必要依賴時建構就失敗，執行期不再判斷 nil。
 func TestNewStatsSourceRequiresEveryDependency(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	for name, c := range map[string]struct {
@@ -171,7 +164,6 @@ func TestNewStatsSourceRequiresEveryDependency(t *testing.T) {
 	}
 }
 
-// 空批次不讀取。
 func TestRateCardsWithAnEmptyBatchDoesNotRead(t *testing.T) {
 	ratings := &batchRatings{}
 	testStats(fakeFollowerCounts{}, ratings).RateCards(context.Background(), nil, nil)

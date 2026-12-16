@@ -4,7 +4,6 @@ package seller_test
 
 import (
 	"context"
-	"strconv"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -25,7 +24,6 @@ func mustAgreementURL(t testing.TB, ref string) string {
 	return u
 }
 
-// 還沒通過身分認證的店家：店面頁不公開（不存在與不公開同一個 not_found，store_id 也不是鍵），卡片也不回。
 func TestPublicReadsHideAStoreThatIsNotExposable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -49,19 +47,18 @@ func TestPublicReadsHideAStoreThatIsNotExposable(t *testing.T) {
 	}
 }
 
-// 商品瀏覽的打點只計訪客：登入的呼叫者收到成功但不寫入事件。
 func TestRecordProductViewWritesAnEventOnlyForGuests(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	events := func() int64 { return f.dbCount(t, "SELECT count(*) FROM seller.product_view_events") }
-	if _, err := f.public.RecordProductView(ctx, connect.NewRequest(&pb.RecordProductViewRequest{ProductId: strconv.Itoa(42)})); err != nil {
+	if _, err := f.public.RecordProductView(ctx, connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0194f1e0-0000-7000-8000-000000000042"})); err != nil {
 		t.Fatal(err)
 	}
 	if got := events(); got != 1 {
 		t.Fatalf("訪客的打點事件=%d，預期 1", got)
 	}
-	if _, err := f.signedIn.RecordProductView(ctx, connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "42"})); err != nil {
+	if _, err := f.signedIn.RecordProductView(ctx, connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0194f1e0-0000-7000-8000-000000000042"})); err != nil {
 		t.Fatal(err)
 	}
 	if got := events(); got != 1 {
@@ -69,7 +66,6 @@ func TestRecordProductViewWritesAnEventOnlyForGuests(t *testing.T) {
 	}
 }
 
-// 入駐文件的現行版本不需要登入就讀得到（開店前就要讀），登入與否內容相同；三份依契約的順序，值就是模組常數表的現行值。
 func TestGetSellerAgreementsNeedsNoLogin(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

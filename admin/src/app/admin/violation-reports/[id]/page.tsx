@@ -3,7 +3,6 @@
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { SellerGovernanceAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -26,11 +25,10 @@ import {
 	TRIAGE_FAILED_TEXT,
 } from "../report-actions";
 import { caseColumnText, reportStatusBadge, storeLabel } from "../report-list";
-import { reportOutcomeText, supplementMatchNotice } from "../report-text";
+import { reportOutcomeText } from "../report-text";
 import {
 	actorTimeText,
 	evidenceItems,
-	reporterView,
 	supplementTitle,
 	timeText,
 } from "../report-view";
@@ -45,7 +43,6 @@ type DialogName = "triage" | "resolve" | "move";
 
 const NONE = "-";
 
-/** 通報詳情：通報內容、補充、檢舉人、佐證與處理；按鈕只看伺服器的 can_*（不能操作時隱藏，不顯示原因）。 */
 export default function ReportDetailPage() {
 	const router = useRouter();
 	const params = useParams<{ id: string }>();
@@ -64,9 +61,6 @@ export default function ReportDetailPage() {
 	const triage = useMutation(G.triageReport, { onSuccess: invalidate });
 	const resolve = useMutation(G.resolveReport, { onSuccess: invalidate });
 	const move = useMutation(G.moveReport, { onSuccess: invalidate });
-	// 明確的已讀：頁面顯示補充時記下這筆通報的補充看過了（GetReport 本身不改狀態）。帶讀到的 etag；etag 過時（讀到之後又有新的補充）就重讀，
-	// 重讀到的新 etag 會讓下面的 effect 再記一次。標記不讓 etag 前進，所以不會讓分案、設定結果等對話框裡的 etag 過時。其他失敗不重試：標記留著，
-	// 案件頁的「新的補充」仍然如實顯示還沒看過。
 	const markSeen = useMutation(G.markReportSupplementsSeen, {
 		onSuccess: invalidate,
 		onError: () => void detail.refetch(),
@@ -80,10 +74,6 @@ export default function ReportDetailPage() {
 		}
 	}, [unseenId, unseenEtag, markSeenMutate]);
 
-	/**
-	 * 送出通報的操作。VERSION_CONFLICT（別人先改過這筆通報）時 runAction 先重讀再回 conflict：這裡丟出錯誤讓對話框
-	 * 留在原地、保留輸入並顯示說明，之後再送帶的是重讀後的 etag；其他失敗丟出伺服器的訊息。成功才關閉對話框；成功時不另外提示。
-	 */
 	const run = async (
 		call: () => Promise<unknown>,
 		fallback: string,
@@ -134,7 +124,6 @@ export default function ReportDetailPage() {
 	}
 
 	const status = reportStatusBadge(report);
-	const reporter = reporterView(report);
 	const evidence = evidenceItems(report);
 
 	const handleMove = async (
@@ -223,54 +212,25 @@ export default function ReportDetailPage() {
 				</div>
 			</Section>
 
-			{(report.supplements.length > 0 ||
-				report.discardedSubmissionCount > 0) && (
+			{report.supplements.length > 0 && (
 				<Section id="report-supplements-title" icon="add_comment" title="補充">
 					<ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
-						{report.supplements.map((supplement, i) => {
-							const matched = supplementMatchNotice(supplement.matchedBy);
-							return (
-								<li key={supplement.id} style={{ marginBottom: 12 }}>
-									<div className="adm-operation-field-note">
-										{supplementTitle(i, supplement.createTime)}
-									</div>
-									{matched && (
-										<div className="adm-operation-field-note">{matched}</div>
-									)}
-									<div style={{ whiteSpace: "pre-wrap" }}>
-										{supplement.description}
-									</div>
-								</li>
-							);
-						})}
+						{report.supplements.map((supplement, i) => (
+							<li key={supplement.id} style={{ marginBottom: 12 }}>
+								<div className="adm-operation-field-note">
+									{supplementTitle(i, supplement.createTime)}
+								</div>
+								<div style={{ whiteSpace: "pre-wrap" }}>
+									{supplement.description}
+								</div>
+							</li>
+						))}
 					</ol>
-					{report.discardedSubmissionCount > 0 && (
-						<p className="adm-operation-field-note">
-							另有 {report.discardedSubmissionCount}{" "}
-							次重複送出因補充已達上限，內容沒有存下。
-						</p>
-					)}
 				</Section>
 			)}
 
 			<Section id="report-reporter-title" icon="person" title="檢舉人">
-				{reporter.kind === "buyer" ? (
-					<p>買家 ID {reporter.buyerId}</p>
-				) : (
-					<>
-						<p>匿名</p>
-						{reporter.contact.length > 0 && (
-							<div className="info-grid">
-								{reporter.contact.map((row) => (
-									<Field key={row.label} label={row.label}>
-										{row.value}
-									</Field>
-								))}
-							</div>
-						)}
-						{reporter.erasedText && <p>{reporter.erasedText}</p>}
-					</>
-				)}
+				<p>買家 ID {report.reporterBuyerId}</p>
 			</Section>
 
 			<Section id="report-evidence-title" icon="attach_file" title="佐證">
@@ -316,7 +276,7 @@ export default function ReportDetailPage() {
 						{actorTimeText(report.triagedByAdminId, report.triageTime)}
 					</Field>
 					<Field label="結果">
-						{report.outcome === ReportOutcome.UNSPECIFIED
+						{report.outcome === undefined
 							? NONE
 							: reportOutcomeText(report.outcome)}
 					</Field>

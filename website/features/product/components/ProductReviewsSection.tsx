@@ -1,21 +1,19 @@
+"use client";
+
 import AnchorLink from "@/components/shared/AnchorLink";
 import Avatar from "@/components/shared/Avatar";
 import { Stars } from "@/components/ui/Stars";
 import type { ProductReview } from "@/features/product/ProductDetailLayout";
+import ReportActionMenu from "@/features/report/ReportActionMenu";
+import { useUiText } from "@/lib/i18n/ui-text";
 import { ossImageUrl } from "@/lib/media/cdn";
 import { parseRating } from "@/lib/products/rating";
+import { reviewerName } from "@/lib/reviews/reviewer-name";
 import {
 	PRODUCT_REVIEW_CARD_CLASS,
 	PRODUCT_REVIEW_TEXT_CLASS,
 	PRODUCT_REVIEW_TITLE_CLASS,
 } from "./productReviewsLayout";
-
-/**
- * PDP「商品評價」區塊（presentational）。從 ProductDetailLayout 抽出，讓正式
- * PDP 的串流 path（ReviewsAsync）與預覽 path（ProductDetailLayout 直接內嵌）
- * 共用同一份 markup，不會雙份維護而漂移。無 client-only hook，server / client
- * 兩側都可渲染。
- */
 
 function textOrEmpty(value: unknown): string {
 	return typeof value === "string" ? value.trim() : "";
@@ -30,10 +28,14 @@ function textOrNumber(value: unknown): string {
 export default function ProductReviewsSection({
 	reviews,
 	reviewTotal,
+	reportable = false,
 }: {
 	reviews: ProductReview[];
 	reviewTotal: number;
+
+	reportable?: boolean;
 }) {
+	const ut = useUiText();
 	return (
 		<div className="mb-8" id="product-reviews">
 			<div className="flex items-center justify-between mb-4">
@@ -62,10 +64,6 @@ export default function ProductReviewsSection({
 									typeof photo === "string" && photo.trim().length > 0,
 							)
 						: [];
-					// The public reviews endpoint omits a per-review id (it normalizes
-					// to 0), so id/content alone collide ("pdrev-0" for every card).
-					// Prefix the list index to guarantee sibling-unique keys; the list
-					// is fetched once and never reordered client-side.
 					const reviewKey = `${index}-${
 						textOrNumber(review.id ?? review.reviewId) ||
 						textOrEmpty(review.text ?? review.content).slice(0, 32) ||
@@ -80,15 +78,15 @@ export default function ProductReviewsSection({
 							<div className="flex items-center gap-3 mb-3">
 								<Avatar
 									src={textOrEmpty(review.avatar)}
-									name={review.author || "買家"}
-									alt={review.author || "買家"}
+									name={reviewerName(ut, review.author)}
+									alt={reviewerName(ut, review.author)}
 									entity="buyer"
 									loading="eager"
 									className="w-11 h-11 rounded-full object-cover"
 								/>
 								<div className="flex-1 flex flex-col gap-0.5">
 									<span className="text-[0.9375rem] font-semibold text-hk-heading">
-										{review.author || "買家"}
+										{reviewerName(ut, review.author)}
 									</span>
 									<span className="text-xs text-hk-body">
 										{textOrEmpty(review.date ?? review.createdAt)}
@@ -100,6 +98,16 @@ export default function ProductReviewsSection({
 										size={14}
 									/>
 								</div>
+								{reportable &&
+								!review.isMine &&
+								textOrNumber(review.id ?? review.reviewId) ? (
+									<ReportActionMenu
+										target={{
+											kind: "review",
+											id: textOrNumber(review.id ?? review.reviewId),
+										}}
+									/>
+								) : null}
 							</div>
 							<p className={PRODUCT_REVIEW_TEXT_CLASS}>
 								{textOrEmpty(review.text ?? review.content)}

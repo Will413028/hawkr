@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +16,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -25,48 +28,55 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-// governanceModule 記下每個指令收到的輸入，回傳設定好的通報、案件與措施。
 type governanceModule struct {
 	GovernanceModule
-	report      model.AdminReport
-	cases       model.AdminCase
-	measure     model.Measure
-	violation   model.Violation
-	reportList  model.ReportListInput
-	reportPage  model.AdminReportPage
-	caseList    model.CaseListInput
-	casePage    model.AdminCasePage
-	measureList model.AdminMeasureListInput
-	violList    model.ViolationListInput
-	noteList    model.MeasureNoteListInput
-	caseNotes   model.CaseNoteListInput
-	notePage    model.NotePage
-	triage      model.TriageReportInput
-	resolve     model.ResolveReportInput
-	markSeen    model.MarkSupplementsSeenInput
-	move        model.MoveReportInput
-	moveResult  model.MoveReportResult
-	decideCase  model.DecideCaseInput
-	severity    model.ChangeCaseSeverityInput
-	caseNote    model.CreateCaseNoteInput
-	create      model.CreateMeasureInput
-	update      model.UpdateMeasureInput
-	end         model.EndMeasureInput
-	note        model.CreateMeasureNoteInput
-	revoke      model.RevokeMeasureInput
-	review      model.ScheduleReviewInput
-	decide      model.DecideAppealInput
-	remediate   model.DecideRemediationInput
-	createErr   error
-	calls       int
+	report             model.AdminReport
+	cases              model.AdminCase
+	measure            model.Measure
+	violation          model.Violation
+	reportList         model.ReportListInput
+	reportPage         model.AdminReportPage
+	caseList           model.CaseListInput
+	casePage           model.AdminCasePage
+	measureList        model.AdminMeasureListInput
+	violList           model.ViolationListInput
+	noteList           model.MeasureNoteListInput
+	caseNotes          model.CaseNoteListInput
+	notePage           model.NotePage
+	triage             model.TriageReportInput
+	resolve            model.ResolveReportInput
+	markSeen           model.MarkSupplementsSeenInput
+	linkedReviewed     model.MarkLinkedAccountReviewedInput
+	linkedReviewedErr  error
+	move               model.MoveReportInput
+	moveResult         model.MoveReportResult
+	decideCase         model.DecideCaseInput
+	severity           model.ChangeCaseSeverityInput
+	caseNote           model.CreateCaseNoteInput
+	create             model.CreateMeasureInput
+	update             model.UpdateMeasureInput
+	end                model.EndMeasureInput
+	note               model.CreateMeasureNoteInput
+	revoke             model.RevokeMeasureInput
+	review             model.ScheduleReviewInput
+	decide             model.DecideAppealInput
+	remediate          model.DecideRemediationInput
+	matchReview        model.MatchReview
+	resolveMatch       model.ResolveMatchReviewInput
+	resolveMatchResult model.ResolveMatchReviewResult
+	createErr          error
+	calls              int
 }
 
 func (m *governanceModule) AdminReports(_ context.Context, in model.ReportListInput) (model.AdminReportPage, error) {
@@ -144,6 +154,15 @@ func (m *governanceModule) Measure(context.Context, uuid.UUID) (model.Measure, e
 	return m.measure, nil
 }
 
+func (m *governanceModule) GetMatchReview(context.Context, uuid.UUID) (model.MatchReview, error) {
+	return m.matchReview, nil
+}
+
+func (m *governanceModule) ResolveMatchReview(_ context.Context, in model.ResolveMatchReviewInput) (model.ResolveMatchReviewResult, error) {
+	m.resolveMatch, m.calls = in, m.calls+1
+	return m.resolveMatchResult, nil
+}
+
 func (m *governanceModule) CurrentMeasure(context.Context, uuid.UUID) (model.Measure, error) {
 	return m.measure, nil
 }
@@ -178,6 +197,11 @@ func (m *governanceModule) ScheduleMeasureReview(_ context.Context, in model.Sch
 	return m.measure, nil
 }
 
+func (m *governanceModule) MarkLinkedAccountReviewed(_ context.Context, in model.MarkLinkedAccountReviewedInput) error {
+	m.linkedReviewed, m.calls = in, m.calls+1
+	return m.linkedReviewedErr
+}
+
 func (m *governanceModule) DecideAppeal(_ context.Context, in model.DecideAppealInput) (model.Measure, error) {
 	m.decide, m.calls = in, m.calls+1
 	return m.measure, nil
@@ -197,22 +221,58 @@ func (m *governanceModule) AdminViolations(_ context.Context, in model.Violation
 	return model.ViolationPage{}, nil
 }
 
+func TestMatchReviewHandlersMapReviewAndResolveFields(t *testing.T) {
+	id, eventID, sourceID, entryID, contentID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	opened := governanceNow
+	review := model.MatchReview{
+		ID: id, MatchEventID: eventID, Version: 3, Status: model.MatchReviewOpen, StoreID: 42, StoreName: "店家",
+		AccountID: 51, SourceMeasureID: sourceID, EntryMeasureID: entryID, EntryContentKind: contentkind.Product,
+		EntryContentID: uuid.NewV7(), ContentKind: contentkind.Post, ContentID: contentID, OpenedAt: opened,
+		DueAt: opened.Add(48 * time.Hour), CreatedAt: opened, UpdatedAt: opened, CanResolve: true,
+	}
+	gm := &governanceModule{matchReview: review, resolveMatchResult: model.ResolveMatchReviewResult{Review: review}}
+	h := &Governance{m: gm}
+	got, err := h.GetMatchReview(context.Background(), connect.NewRequest(&adminpb.GetMatchReviewRequest{Id: id.String()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Msg.GetReview().GetId() != id.String() || got.Msg.GetReview().GetEtag() != rpc.Etag(3) ||
+		got.Msg.GetReview().GetEntryMeasureId() != entryID.String() || got.Msg.GetReview().GetContentId() != contentID.String() ||
+		!got.Msg.GetReview().GetCanResolve() {
+		t.Fatalf("GetMatchReview = %v", got.Msg.GetReview())
+	}
+
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 77})
+	resolved, err := h.ResolveMatchReview(ctx, connect.NewRequest(&adminpb.ResolveMatchReviewRequest{
+		Id: id.String(), Etag: rpc.Etag(8), Decision: adminpb.MatchReviewDecision_MATCH_REVIEW_DECISION_CONFIRM,
+		Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_HIGH,
+		Statement: "理由", Note: "內部註記",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gm.resolveMatch.Actor.AdminID != 77 || gm.resolveMatch.ReviewID != id || gm.resolveMatch.ExpectedVersion != 8 ||
+		gm.resolveMatch.Decision != model.MatchReviewConfirm || gm.resolveMatch.Category != policy.Spam ||
+		gm.resolveMatch.Severity != model.SeverityHigh || gm.resolveMatch.Statement != "理由" || gm.resolveMatch.Note != "內部註記" {
+		t.Fatalf("ResolveMatchReview input = %+v", gm.resolveMatch)
+	}
+	if resolved.Msg.GetReview().GetId() != id.String() {
+		t.Fatalf("ResolveMatchReview response = %v", resolved.Msg)
+	}
+}
+
 var governanceNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 
-// anonymousFoodSafetyReport 是一筆待分案的匿名食安通報（沒有案件也沒有結果，所以此刻可以分案、設定除了已採取措施以外的結果）。
-func anonymousFoodSafetyReport() model.AdminReport {
-	phone := "0912345678"
+func foodSafetyReport() model.AdminReport {
 	r := model.Report{
 		ID: uuid.NewV7(), StoreID: 12, Category: policy.FoodSafety, Description: "吃了不舒服", Version: 4,
-		Contact: &model.ReporterContact{Phone: &phone}, CreatedAt: governanceNow, UpdatedAt: governanceNow,
-		Evidence: []model.Evidence{{AssetID: "asset-secret-1", ObjectKey: "secure/governance/k1"}, {AssetID: "asset-secret-2", ObjectKey: "secure/governance/k2"}},
-		// 分案期限由模組的讀取路徑填入（seller.review_report_triage）；emitter 只轉換。
+		ReporterBuyerID: 500, CreatedAt: governanceNow, UpdatedAt: governanceNow,
+		Evidence:       []model.Evidence{{AssetID: secretAssets[0], ObjectKey: "secure/governance/k1"}, {AssetID: secretAssets[1], ObjectKey: "secure/governance/k2"}},
 		TriageDeadline: &model.Deadline{Start: governanceNow, Due: governanceNow.Add(4 * time.Hour)},
 	}
 	return model.AdminReport{Report: r, Availability: model.ReportFacts{Report: r}.Availability()}
 }
 
-// caseFixture 是一個進行中的食安案件（嚴重度高、有 3 筆通報、有導出的措施），此刻可以選兩個決定的哪些由 facts 決定。
 func caseFixture(facts model.CaseFacts) model.AdminCase {
 	facts.Case.ID, facts.Case.StoreID, facts.Case.Category, facts.Case.Severity = uuid.NewV7(), 12, policy.FoodSafety, model.SeverityHigh
 	facts.Case.Version, facts.Case.OpenedAt, facts.Case.OpenedByAdminID, facts.Case.UpdatedAt = 6, governanceNow, 7, governanceNow
@@ -228,16 +288,16 @@ func riskMeasureFixture() model.Measure {
 	id := uuid.NewV7()
 	return model.Measure{
 		ID: id, AccountID: 3, StoreID: 12, Kind: model.MeasureSuspension, Basis: model.BasisRisk, RiskGround: &ground, ReviewBy: &review,
-		Status: model.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, CreatedByAdminID: 7, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
+		Status: model.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, Creator: model.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
 		StatementToSeller: "給賣家", EndsAt: &ends, State: model.StateActive,
 		Findings: []model.Violation{{ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: model.SeverityHigh, Status: model.ViolationStatusEnforced, OriginMeasureID: id, CreatedAt: governanceNow}},
 		Revisions: []model.MeasureRevision{
-			{Revision: 1, StatementToSeller: "原本的理由", AdminID: adminIDOf(7), CreatedAt: governanceNow},
-			{Revision: 2, StatementToSeller: "給賣家", EndsAt: &ends, AdminID: adminIDOf(8), CreatedAt: governanceNow},
+			{Revision: 1, StatementToSeller: "原本的理由", Author: model.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow},
+			{Revision: 2, StatementToSeller: "給賣家", EndsAt: &ends, Author: model.MeasureActor{AdminID: adminIDOf(8)}, CreatedAt: governanceNow},
 		},
 		Requests: []model.MeasureRequest{{
 			ID: uuid.NewV7(), Kind: model.RequestKindAppeal, State: model.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,
-			Evidence: []model.Evidence{{AssetID: "asset-secret-3", ObjectKey: "secure/governance/k3"}},
+			Evidence: []model.Evidence{{AssetID: secretAssets[2], ObjectKey: "secure/governance/k3"}},
 		}},
 	}
 }
@@ -250,7 +310,6 @@ func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 		"CaseState":                      rpc.EnumMismatches[adminpb.CaseState](model.CaseStateValues()),
 		"CaseCloseReason":                rpc.EnumMismatches[adminpb.CaseCloseReason](model.CaseCloseReasonValues()),
 		"CaseDecision":                   rpc.EnumMismatches[adminpb.CaseDecision](model.DecisionValues()),
-		"SupplementMatch":                rpc.EnumMismatches[adminpb.SupplementMatch](model.SupplementMatchValues()),
 		"ViolationSeverity":              rpc.EnumMismatches[pb.ViolationSeverity](model.SeverityValues()),
 		"MeasureRequestKind":             rpc.EnumMismatches[pb.MeasureRequestKind](model.RequestKindValues()),
 		"RemediationUnavailableReason":   rpc.EnumMismatches[pb.RemediationUnavailableReason](model.RemediationUnavailableReasonValues()),
@@ -258,13 +317,14 @@ func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 		"TerminationGround":              rpc.EnumMismatches[pb.TerminationGround](model.TerminationGroundValues()),
 		"MeasureKind":                    rpc.EnumMismatches[pb.MeasureKind](model.MeasureKindValues()),
 		"ContentKind":                    rpc.EnumMismatches[pb.ContentKind](model.ContentKindValues()),
+		"ContentSnapshotState":           rpc.EnumMismatches[pb.ContentSnapshotState](model.SnapshotStateValues()),
 		"MeasureBasis":                   rpc.EnumMismatches[pb.MeasureBasis](model.BasisValues()),
 		"MeasureState":                   rpc.EnumMismatches[pb.MeasureState](model.MeasureStateValues()),
 		"RevokeReason":                   rpc.EnumMismatches[pb.RevokeReason](model.RevokeReasonValues()),
 		"AdminRevokeReason":              rpc.EnumMismatches[adminpb.AdminRevokeReason](model.ManualRevokeReasonValues()),
 		"LinkedIdentity":                 rpc.EnumMismatches[adminpb.LinkedIdentity](model.LinkedIdentityValues()),
 		"MeasureActionUnavailableReason": rpc.EnumMismatches[adminpb.MeasureActionUnavailableReason](model.MeasureActionUnavailableReasonValues()),
-		"MeasureRevisionSystemCause":     rpc.EnumMismatches[adminpb.MeasureRevisionSystemCause](model.RevisionSystemCauseValues()),
+		"MeasureSystemCause":             rpc.EnumMismatches[adminpb.MeasureSystemCause](model.MeasureSystemCauseValues()),
 	} {
 		if len(got) != 0 {
 			t.Errorf("%s：%v", name, got)
@@ -272,11 +332,10 @@ func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 	}
 }
 
-// 佐證只以位置與檢視網址出現：asset ID 與 object key 不在任何回應裡（佐證是機敏檔，只經擁有者的端點讀）。
 func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
-	report, measure := anonymousFoodSafetyReport(), riskMeasureFixture()
+	report, measure := foodSafetyReport(), riskMeasureFixture()
 	m := &governanceModule{report: report, measure: measure}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	got, err := h.GetReport(adminCtx(1), connect.NewRequest(&adminpb.GetReportRequest{Id: report.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
@@ -286,7 +345,7 @@ func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
 		r.GetEvidence()[1].GetViewUri() != "/api/files/admin/seller/reports/"+report.ID.String()+"/evidence/1" {
 		t.Fatalf("evidence=%v", r.GetEvidence())
 	}
-	if r.GetReporterBuyerId() != "" || r.GetContact().GetPhone() != "0912345678" || r.GetState() != adminpb.ReportState_REPORT_STATE_AWAITING_TRIAGE ||
+	if r.GetReporterBuyerId() != "500" || r.GetState() != adminpb.ReportState_REPORT_STATE_AWAITING_TRIAGE ||
 		!r.GetTriageDeadline().GetStartTime().AsTime().Equal(governanceNow) || !r.GetTriageDeadline().GetDueTime().AsTime().Equal(governanceNow.Add(4*time.Hour)) || r.GetTriageTime() != nil || r.GetEtag() != "4" {
 		t.Fatalf("report=%v", r)
 	}
@@ -303,18 +362,17 @@ func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
 		t.Fatalf("measure=%v", pm)
 	}
 	if pm.GetCurrentRevision() != 2 || len(pm.GetRevisions()) != 2 || pm.GetRevisions()[0].GetStatement() != "原本的理由" ||
-		pm.GetRevisions()[0].GetEndTime() != nil || !pm.GetRevisions()[1].GetEndTime().AsTime().Equal(*measure.EndsAt) || pm.GetRevisions()[1].GetCreatedByAdminId() != "8" ||
+		pm.GetRevisions()[0].GetEndTime() != nil || !pm.GetRevisions()[1].GetEndTime().AsTime().Equal(*measure.EndsAt) || pm.GetRevisions()[1].GetAuthor().GetAdminId() != "8" ||
 		pm.GetRequests()[0].GetRevision() != 1 || pm.GetRequests()[0].GetKind() != pb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL || len(pm.GetFindings()) != 1 || pm.GetFindings()[0].GetOriginMeasureId() != measure.ID.String() {
 		t.Fatalf("revisions=%v", pm)
 	}
 	for _, raw := range []string{protojson.Format(got.Msg), protojson.Format(v.Msg)} {
-		if strings.Contains(raw, "asset-secret") || strings.Contains(raw, "secure/governance") {
+		if leaksSecretAsset(raw) || strings.Contains(raw, "secure/governance") {
 			t.Fatalf("回應不得帶佐證的 asset ID 或 object key：%s", raw)
 		}
 	}
 }
 
-// can_* 取自模組的共用判斷，後台的 etag 取自 version。
 func TestAdminMeasureCarriesTheModulesCanFlags(t *testing.T) {
 	m := riskMeasureFixture()
 	out := toAdminMeasure(m)
@@ -333,7 +391,6 @@ func TestAdminMeasureCarriesTheModulesCanFlags(t *testing.T) {
 	}
 }
 
-// 不能操作的原因取自模組的同一份判斷：空 ⇔ can_*，順序照模組，每個原因帶模組的文字（同一個函式），店名照 StoreName。
 func TestAdminMeasureCarriesTheActionUnavailabilitiesAndStoreName(t *testing.T) {
 	m := riskMeasureFixture()
 	m.StoreName = "小農直送"
@@ -384,26 +441,26 @@ func TestAdminMeasureCarriesTheActionUnavailabilitiesAndStoreName(t *testing.T) 
 	}
 }
 
-// 解除請求：新到舊、帶佐證路徑與提出時的版本、結案的原因與（系統結案沒有的）管理員；冷卻的結束時間與可否裁定取自模組。
 func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 	m := riskMeasureFixture()
 	m.Requests = nil
 	m.ReadAt = governanceNow
 	ended, revoked := model.CloseCauseEnded, model.CloseCauseRevoked
 	admin := int64(9)
+	endedBySystem := model.MeasureSystemCauseMeasureEnded
 	rejectedAt := governanceNow.Add(-time.Hour)
 	reason := "佐證不足"
 	m.Requests = []model.MeasureRequest{
 		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestPending, Reason: "第四次", SubmittedAt: governanceNow, Revision: 2,
-			Evidence: []model.Evidence{{AssetID: "asset-secret-4", ObjectKey: "secure/governance/k4"}}},
+			Evidence: []model.Evidence{{AssetID: secretAssets[3], ObjectKey: "secure/governance/k4"}}},
 		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestClosed, Reason: "第三次", SubmittedAt: governanceNow.Add(-2 * time.Hour), CloseCause: &ended,
-			DecidedAt: &rejectedAt},
+			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{SystemCause: &endedBySystem}},
 		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestClosed, Reason: "第二次", SubmittedAt: governanceNow.Add(-3 * time.Hour), CloseCause: &revoked,
-			DecidedAt: &rejectedAt, DecidedByAdminID: &admin},
+			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{AdminID: &admin}},
 		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestRejected, Reason: "第一次", SubmittedAt: governanceNow.Add(-4 * time.Hour), DecisionReason: &reason,
-			DecidedAt: &rejectedAt, DecidedByAdminID: &admin},
+			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{AdminID: &admin}},
 		{ID: uuid.NewV7(), Kind: model.RequestKindAppeal, State: model.RequestRejected, Reason: "申訴", SubmittedAt: governanceNow.Add(-5 * time.Hour), DecisionReason: &reason,
-			DecidedAt: &rejectedAt, DecidedByAdminID: &admin},
+			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{AdminID: &admin}},
 	}
 	out := toAdminMeasure(m)
 	got := out.GetRequests()
@@ -414,8 +471,8 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 	if e := got[0].GetEvidence(); len(e) != 1 || e[0].GetViewUri() != "/api/files/admin/seller/measure_requests/"+m.Requests[0].ID.String()+"/evidence/0" || got[0].GetRevision() != 2 {
 		t.Fatalf("pending=%v", got[0])
 	}
-	if got[1].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_ENDED || got[1].GetDecidedByAdminId() != "" ||
-		got[2].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_REVOKED || got[2].GetDecidedByAdminId() != "9" ||
+	if got[1].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_ENDED || got[1].GetDecider().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_MEASURE_ENDED ||
+		got[2].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_REVOKED || got[2].GetDecider().GetAdminId() != "9" ||
 		got[3].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_UNSPECIFIED || got[3].GetDecisionReason() != "佐證不足" {
 		t.Fatalf("close causes=%v", got)
 	}
@@ -423,7 +480,7 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 		t.Fatalf("待處理的補正：可裁定、不能結束、沒有冷卻：%v", out)
 	}
 	for _, text := range []string{protojson.Format(out)} {
-		if strings.Contains(text, "asset-secret") || strings.Contains(text, "secure/governance") {
+		if leaksSecretAsset(text) || strings.Contains(text, "secure/governance") {
 			t.Fatalf("回應不得帶佐證的 asset ID 或 object key：%s", text)
 		}
 	}
@@ -438,11 +495,10 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 	}
 }
 
-// 指令都以呼叫的管理員記錄，列舉照轉（DecideAppeal 的裁定是結果列舉，不是布林）。
 func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
-	report, measure := anonymousFoodSafetyReport(), riskMeasureFixture()
+	report, measure := foodSafetyReport(), riskMeasureFixture()
 	m := &governanceModule{report: report, measure: measure, cases: caseFixture(model.CaseFacts{})}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	ctx := adminCtx(42)
 	id := report.ID.String()
 	second := uuid.NewV7()
@@ -540,10 +596,9 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	}
 }
 
-// 建立措施的 request_id 必須是 UUIDv4；依據一定要指定；不合格的請求不呼叫模組。
 func TestCreateMeasureRejectsBadRequestsBeforeTheModule(t *testing.T) {
 	m := &governanceModule{measure: riskMeasureFixture()}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	risk := &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{Basis: &adminpb.SuspensionInput_Risk{Risk: &adminpb.RiskBasis{Ground: pb.RiskGround_RISK_GROUND_FRAUD}}}}
 	for name, req := range map[string]*adminpb.CreateMeasureRequest{
 		"request_id 不是 UUID": {RequestId: "x", StoreId: "12", Measure: risk},
@@ -570,11 +625,10 @@ func TestCreateMeasureRejectsBadRequestsBeforeTheModule(t *testing.T) {
 	}
 }
 
-// 撤銷、結束、重排複審與裁定申覆的 etag 必填：沒帶回 invalid_input，不呼叫模組。
 func TestMeasureCommandsRequireAnEtag(t *testing.T) {
 	measure := riskMeasureFixture()
 	m := &governanceModule{measure: measure}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	ctx := adminCtx(42)
 	id := measure.ID.String()
 	_, err := h.RevokeMeasure(ctx, connect.NewRequest(&adminpb.RevokeMeasureRequest{Id: id, Reason: adminpb.AdminRevokeReason_ADMIN_REVOKE_REASON_OTHER}))
@@ -598,11 +652,10 @@ func TestMeasureCommandsRequireAnEtag(t *testing.T) {
 	}
 }
 
-// UpdateMeasure 依 update_mask 合併：只改理由時不帶結束時間；結束時間有變才交給模組（清除是 ChangeEndsAt 加 nil）；etag 必填。
 func TestUpdateMeasureAppliesTheMaskAndSendsOnlyAChangedEndTime(t *testing.T) {
 	measure := riskMeasureFixture()
 	m := &governanceModule{measure: measure}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	update := func(v *adminpb.Measure, paths ...string) error {
 		_, err := h.UpdateMeasure(adminCtx(9), connect.NewRequest(&adminpb.UpdateMeasureRequest{Measure: v, UpdateMask: &fieldmaskpb.FieldMask{Paths: paths}}))
 		return err
@@ -636,11 +689,10 @@ func TestUpdateMeasureAppliesTheMaskAndSendsOnlyAChangedEndTime(t *testing.T) {
 	}
 }
 
-// 新增註記只帶措施 ID 與 body，管理員取自呼叫者。
 func TestCreateMeasureNoteUsesTheCallingAdmin(t *testing.T) {
 	measure := riskMeasureFixture()
 	m := &governanceModule{measure: measure}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	got, err := h.CreateMeasureNote(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureNoteRequest{
 		MeasureId: measure.ID.String(), Note: &adminpb.GovernanceNote{Body: "補充", CreatedByAdminId: "1"},
 	}))
@@ -652,14 +704,13 @@ func TestCreateMeasureNoteUsesTheCallingAdmin(t *testing.T) {
 	}
 }
 
-// 註記是子集合：獨立分頁讀（GetMeasure 不內嵌），page token 綁在措施上，換一筆措施不能沿用。
 func TestListMeasureNotesPagesTheSubCollectionPerMeasure(t *testing.T) {
 	measure := riskMeasureFixture()
 	cursor := &model.NoteCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
 	m := &governanceModule{measure: measure, notePage: model.NotePage{
 		Items: []model.GovernanceNote{{ID: uuid.NewV7(), AdminID: 7, Body: "內部", CreatedAt: governanceNow}}, Next: cursor,
 	}}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	req := &adminpb.ListMeasureNotesRequest{MeasureId: measure.ID.String(), PageSize: 1}
 	got, err := h.ListMeasureNotes(adminCtx(1), connect.NewRequest(req))
 	if err != nil {
@@ -677,10 +728,9 @@ func TestListMeasureNotesPagesTheSubCollectionPerMeasure(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 措施清單的篩選照轉給模組，page token 綁在篩選上。
 func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	m := &governanceModule{}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{})); err != nil {
 		t.Fatal(err)
 	}
@@ -714,11 +764,10 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 清單的 page token 綁在篩選上：換了篩選就不能沿用；篩選照轉給模組；清單不帶匿名檢舉人的聯絡方式。
 func TestListReportsBindsThePageTokenToTheFilters(t *testing.T) {
 	cursor := &model.ReportCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
-	m := &governanceModule{reportPage: model.AdminReportPage{Items: []model.AdminReport{anonymousFoodSafetyReport()}, Next: cursor}}
-	h := NewGovernance(m, rpc.Images{})
+	m := &governanceModule{reportPage: model.AdminReportPage{Items: []model.AdminReport{foodSafetyReport()}, Next: cursor}}
+	h := NewTestGovernance(t, m)
 	caseID := uuid.NewV7()
 	req := &adminpb.ListReportsRequest{
 		State: adminpb.ReportState_REPORT_STATE_IN_CASE, Category: commonpb.PolicyCategory_POLICY_CATEGORY_OTHER, StoreId: "12", CaseId: caseID.String(), CitableAsSource: true, PageSize: 1,
@@ -726,9 +775,6 @@ func TestListReportsBindsThePageTokenToTheFilters(t *testing.T) {
 	got, err := h.ListReports(adminCtx(1), connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
-	}
-	if got.Msg.GetReports()[0].GetContact() != nil {
-		t.Fatal("清單不帶匿名檢舉人的聯絡方式")
 	}
 	if in := m.reportList; *in.State != model.ReportStateInCase || *in.Category != policy.Other || in.StoreID != 12 || in.CaseID == nil || *in.CaseID != caseID || !in.CitableAsSource || in.PageSize != 1 {
 		t.Fatalf("in=%+v", in)
@@ -778,8 +824,6 @@ func serveEvidence(m *evidenceModule, log *slog.Logger, ctx context.Context, pat
 	return rec
 }
 
-// 佐證端點：只給管理員；兩條路由各自對應通報與措施上的請求；格式不對的 ID 與位置不呼叫模組；錯誤只有 HTTP 狀態，與證件端點同一套對應
-// （同步還沒結算 503 加 Retry-After，資料不一致 404 加 error log）。
 func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T) {
 	report, request := uuid.NewV7(), uuid.NewV7()
 	reportPath := "/api/files/admin/seller/reports/" + report.String() + "/evidence/1"
@@ -794,7 +838,7 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 			t.Fatalf("%s：code=%d calls=%d", name, rec.Code, m.calls)
 		}
 	}
-	m := &evidenceModule{content: model.FileContent{Data: []byte("PDF"), ContentType: "application/pdf"}}
+	m := &evidenceModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}
 	rec := serveEvidence(m, nil, adminCtx(42), reportPath)
 	if rec.Code != 200 || rec.Body.String() != "PDF" || rec.Header().Get("Content-Type") != "application/pdf" || rec.Header().Get("X-Content-Type-Options") != "nosniff" ||
 		m.in != (model.ReadEvidenceInput{AdminID: 42, Kind: model.EvidenceReport, RefID: report, Position: 1}) {
@@ -818,11 +862,10 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 		retryAfter bool
 		level      string
 	}{
-		"not synced yet":     {fmt.Errorf("x：%w", model.ErrFileNotSynced), 503, true, "WARN"},
-		"synced but missing": {fmt.Errorf("x：%w", model.ErrFileMissing), 404, false, "ERROR"},
-		"not secure":         {fmt.Errorf("x：%w", media.ErrNotSecure), 404, false, "ERROR"},
-		"not found":          {apperr.NotFound("找不到這張佐證"), 404, false, ""},
-		"media down":         {errors.New("secret internal detail"), 500, false, "ERROR"},
+		"missing in media": {fmt.Errorf("x：%w", model.ErrFileMissing), 404, false, "ERROR"},
+		"not secure":       {fmt.Errorf("x：%w", media.ErrNotSecure), 404, false, "ERROR"},
+		"not found":        {apperr.NotFound("找不到這張佐證"), 404, false, ""},
+		"media down":       {errors.New("secret internal detail"), 500, false, "ERROR"},
 	} {
 		var logs strings.Builder
 		rec := serveEvidence(&evidenceModule{err: c.err}, slog.New(slog.NewTextHandler(&logs, nil)), adminCtx(42), appealPath)
@@ -835,7 +878,6 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 	}
 }
 
-// handler 的欄位對應表指向請求真的有的欄位：proto 改名時對應表要跟著改。
 func TestMeasureFieldPathsExistInTheRequests(t *testing.T) {
 	for name, c := range map[string]struct {
 		paths rpc.FieldPaths
@@ -861,6 +903,7 @@ func TestMeasureFieldPathsExistInTheRequests(t *testing.T) {
 		"review":            {scheduleReviewPaths, &adminpb.ScheduleMeasureReviewRequest{}},
 		"decide":            {decideAppealPaths, &adminpb.DecideAppealRequest{}},
 		"remed":             {decideRemediationPaths, &adminpb.DecideRemediationRequest{}},
+		"match review":      {resolveMatchReviewPaths, &adminpb.ResolveMatchReviewRequest{}},
 		"list":              {listMeasuresPaths, &adminpb.ListMeasuresRequest{}},
 		"listV":             {listViolationsPaths, &adminpb.ListViolationsRequest{}},
 		"appeal":            {appealPaths, &pb.SubmitAppealRequest{}},
@@ -887,10 +930,9 @@ func terminationFixture(ground model.TerminationGround, basis model.MeasureBasis
 	return m
 }
 
-// 終止合作建立請求的對應：事由、依據的認定與來源措施都交給模組，依據由事由推導（不在傳輸層決定）；種類就是設定的是哪一支輸入。
 func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 	m := &governanceModule{measure: terminationFixture(model.GroundNotice, model.BasisContract)}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	source := uuid.NewV7()
 	cited := uuid.NewV7()
 	_, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
@@ -929,14 +971,15 @@ func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 	wantInvalidArgument(t, err)
 }
 
-// 後台看到的終止合作：事由、申覆期限、來源措施、期間的開始時間是 starts_at（不是建立時間）、關聯帳號區塊，以及系統寫入的版本沒有管理員。
 func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing.T) {
 	m := terminationFixture(model.GroundLinkedAccount, model.BasisContract)
 	source, linked := uuid.NewV7(), uuid.NewV7()
-	m.SourceMeasureID = &source
+	derivation := model.MeasureDerivationLinkedAccount
+	m.DerivedFromMeasureID = &source
+	m.Derivation = &derivation
 	m.LinkedAccounts = []model.LinkedAccount{{AccountID: 5, StoreID: 21, StoreCode: 2600000021, Matched: model.LinkedUBN, LinkedMeasureID: &linked, CanCreateLinkedTermination: true}, {AccountID: 6, StoreID: 22, StoreCode: 2600000022, Matched: model.LinkedUBN}}
-	cause := model.RevisionStoreClosed
-	m.Revisions = []model.MeasureRevision{{Revision: 1, StatementToSeller: "s", AdminID: adminIDOf(7), CreatedAt: governanceNow}, {Revision: 2, StatementToSeller: "s", SystemCause: &cause, CreatedAt: governanceNow}}
+	cause := model.MeasureSystemCauseStoreClosed
+	m.Revisions = []model.MeasureRevision{{Revision: 1, StatementToSeller: "s", Author: model.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow}, {Revision: 2, StatementToSeller: "s", Author: model.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
 	out := toAdminMeasure(m)
 	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION || out.GetBasis() != pb.MeasureBasis_MEASURE_BASIS_CONTRACT ||
 		out.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT || out.GetSourceMeasureId() != source.String() ||
@@ -954,8 +997,8 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 	if l.GetAccountId() != "5" || l.GetStoreId() != "21" || l.GetStoreCode() != "2600000021" || l.GetMatchedIdentity() != adminpb.LinkedIdentity_LINKED_IDENTITY_UBN || l.GetLinkedMeasureId() != linked.String() {
 		t.Fatalf("linked=%v", l)
 	}
-	if r := out.GetRevisions(); r[0].GetCreatedByAdminId() != "7" || r[0].GetSystemCause() != adminpb.MeasureRevisionSystemCause_MEASURE_REVISION_SYSTEM_CAUSE_UNSPECIFIED ||
-		r[1].GetCreatedByAdminId() != "" || r[1].GetSystemCause() != adminpb.MeasureRevisionSystemCause_MEASURE_REVISION_SYSTEM_CAUSE_STORE_CLOSED {
+	if r := out.GetRevisions(); r[0].GetAuthor().GetAdminId() != "7" || r[0].GetAuthor().GetActor() == nil ||
+		r[1].GetAuthor().GetAdminId() != "" || r[1].GetAuthor().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_STORE_CLOSED {
 		t.Fatalf("revisions=%v", r)
 	}
 	if out.GetCanExtend() || out.GetCanShorten() || out.GetCanEnd() || out.GetCanScheduleReview() || !out.GetCanRevoke() || !out.GetCanUpdateStatement() {
@@ -967,9 +1010,43 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 	}
 }
 
-// 建立措施的種類就是設定的哪一支輸入：每一支轉成模組的種類與只屬於它的欄位（沒有種類欄位可以和依據對不上）；模組的欄位錯誤依設定的那一支
-// 對應到請求裡的路徑（同一個模組欄位在不同種類的輸入下路徑不同）。
-// mutation：停權的輸入轉成 Kind = 警告 → 種類斷言失敗；停權的 EndsAt 路徑指到 warning.violation 之類的別支 → 路徑斷言失敗。
+func TestAdminMeasureOutputsContentMatchSystemActors(t *testing.T) {
+	cause := model.MeasureSystemCauseContentMatch
+	m := riskMeasureFixture()
+	m.Creator = model.MeasureActor{SystemCause: &cause}
+	m.AutomatedDetection = true
+	m.AutomatedDecision = model.AutomatedDecisionFully
+	m.RevokedBy = model.MeasureActor{SystemCause: &cause}
+	root := uuid.NewV7()
+	m.RevokedCascadeFromMeasureID = &root
+	revokedAt := governanceNow
+	m.RevokedAt = &revokedAt
+	m.Revisions = []model.MeasureRevision{{Revision: 1, StatementToSeller: "自動下架", Author: model.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
+	out := toAdminMeasure(m)
+	if out.GetCreator().GetActor() == nil || out.GetCreator().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
+		!m.AutomatedDetection || m.AutomatedDecision != model.AutomatedDecisionFully || out.GetRevisions()[0].GetAuthor().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
+		out.GetRevokedBy().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH || out.GetRevokedCascadeFromMeasureId() != root.String() {
+		t.Fatalf("系統作者必須以 MeasureActor oneof 輸出：%v", out)
+	}
+}
+
+func TestAdminViolationOutputsRevokerActor(t *testing.T) {
+	cause := model.MeasureSystemCauseContentMatch
+	revokedAt := governanceNow
+	reason := model.RevokeCascaded
+	violation := model.Violation{
+		ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: model.SeverityHigh,
+		Status: model.ViolationStatusRevoked, OriginMeasureID: uuid.NewV7(), CreatedByAdminID: 7, CreatedAt: governanceNow,
+		RevokedReason: &reason, RevokedBy: model.MeasureActor{SystemCause: &cause}, RevokedAt: &revokedAt,
+	}
+	root := uuid.NewV7()
+	violation.RevokedCascadeFromMeasureID = &root
+	out := toAdminViolation(violation)
+	if out.GetRevokeReason() != pb.RevokeReason_REVOKE_REASON_CASCADED || out.GetRevokedBy().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH || out.GetRevokedCascadeFromMeasureId() != root.String() {
+		t.Fatalf("revoked violation=%v", out)
+	}
+}
+
 func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 	violation := &adminpb.ViolationBasis{CitedFindingIds: []string{uuid.NewV7().String()}}
 	risk := &adminpb.SuspensionInput_Risk{Risk: &adminpb.RiskBasis{Ground: pb.RiskGround_RISK_GROUND_FRAUD}}
@@ -991,7 +1068,7 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 			Ground: pb.TerminationGround_TERMINATION_GROUND_NOTICE}}}, model.MeasureTermination, false, false, true, false},
 	} {
 		m := &governanceModule{measure: riskMeasureFixture()}
-		h := NewGovernance(m, rpc.Images{})
+		h := NewTestGovernance(t, m)
 		tc.input.StoreId, tc.input.Statement, tc.input.Note = "12", "s", "n"
 		if _, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(tc.input)); err != nil {
 			t.Fatalf("%s：%v", name, err)
@@ -1006,7 +1083,7 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 	call := func(t *testing.T, req *adminpb.CreateMeasureRequest, moduleErr error) []string {
 		t.Helper()
 		m := &governanceModule{measure: riskMeasureFixture(), createErr: moduleErr}
-		h := NewGovernance(m, rpc.Images{})
+		h := NewTestGovernance(t, m)
 		wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 			return h.CreateMeasure(ctx, connect.NewRequest(req))
 		})
@@ -1045,11 +1122,10 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 	}
 }
 
-// 已讀補充：帶通報 id 與讀到的 etag 照轉（不需要管理員 id 以外的資料）；沒帶 etag 不呼叫模組；回應是模組回的通報。
 func TestMarkReportSupplementsSeenForwardsTheEtag(t *testing.T) {
-	report := anonymousFoodSafetyReport()
+	report := foodSafetyReport()
 	m := &governanceModule{report: report}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	got, err := h.MarkReportSupplementsSeen(adminCtx(42), connect.NewRequest(&adminpb.MarkReportSupplementsSeenRequest{Id: report.ID.String(), Etag: "9"}))
 	if err != nil || m.markSeen.ReportID != report.ID || m.markSeen.ExpectedVersion != 9 || got.Msg.GetReport().GetId() != report.ID.String() {
 		t.Fatalf("in=%+v err=%v", m.markSeen, err)
@@ -1060,15 +1136,22 @@ func TestMarkReportSupplementsSeenForwardsTheEtag(t *testing.T) {
 	}
 }
 
-// 內容下架的分支：種類與對象交給模組，依據一定是認定；模組的欄位錯誤對應到 content_takedown 的路徑；回應帶對象。
+type ownsEverything struct{ storeID int64 }
+
+func (o ownsEverything) ContentOwner(_ context.Context, _ social.Target) (social.ContentOwner, error) {
+	return social.ContentOwner{
+		Exists: true, Author: social.Actor{Kind: social.ActorStore, ID: o.storeID}, StoreID: o.storeID, Readable: true,
+	}, nil
+}
+
 func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	measure := riskMeasureFixture()
 	measure.Kind, measure.Basis, measure.RiskGround, measure.EndsAt, measure.ReviewBy, measure.State = model.MeasureContentTakedown, model.BasisViolation, nil, nil, nil, model.StateIssued
 	measure.Requests = nil
-	measure.Contents = []model.ContentRef{{Kind: model.ContentPost, ID: uuid.NewV7()}, {Kind: model.ContentForumEntry, ID: uuid.NewV7()}}
+	measure.Contents = []model.MeasureContent{{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: uuid.NewV7()}}, {ContentRef: model.ContentRef{Kind: model.ContentForumEntry, ID: uuid.NewV7()}}}
 	m := &governanceModule{measure: measure}
 	post, forum := uuid.NewV7(), uuid.NewV7()
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	got, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
 		StoreId: "12", Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
@@ -1085,7 +1168,10 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	}
 	c := m.create
 	if c.Kind != model.MeasureContentTakedown || c.Takedown == nil || c.Termination != nil || c.Risk != nil || c.EndsAt != nil ||
-		!slices.Equal(c.Takedown.Contents, []model.ContentRef{{Kind: model.ContentPost, ID: post}, {Kind: model.ContentForumEntry, ID: forum}}) ||
+		!reflect.DeepEqual(c.Takedown.Contents, []model.TakedownContent{
+			{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: post}},
+			{ContentRef: model.ContentRef{Kind: model.ContentForumEntry, ID: forum}},
+		}) ||
 		c.Violation == nil || c.Violation.Finding == nil || c.Violation.Finding.Category != policy.Spam {
 		t.Fatalf("create=%+v takedown=%+v", c, c.Takedown)
 	}
@@ -1105,7 +1191,6 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	}
 }
 
-// 內容下架：social 的訂閱者回歸屬錯誤時，欄位路徑指到請求裡那一則（不依賴排序後的順序）；其他錯誤不被改寫。
 func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing.T) {
 	own, bad := uuid.NewV7(), uuid.NewV7()
 	req := &adminpb.CreateMeasureRequest{
@@ -1120,7 +1205,7 @@ func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing
 		}},
 	}
 	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &social.TakedownContentError{Kind: model.ContentComment, ID: bad})}
-	h := NewGovernance(m, rpc.Images{})
+	h := NewTestGovernance(t, m)
 	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.CreateMeasure(ctx, connect.NewRequest(req))
 	})
@@ -1128,4 +1213,206 @@ func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing
 	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
 		t.Fatalf("err=%v fields=%v", err, got)
 	}
+}
+
+func TestCreateProductTakedownMapsTheEvidenceErrorToTheOffendingItem(t *testing.T) {
+	first, bad := uuid.NewV7(), uuid.NewV7()
+	req := &adminpb.CreateMeasureRequest{
+		StoreId: "12", Statement: "s", Note: "d",
+		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
+			Contents: []*pb.ContentRef{
+				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: first.String()},
+				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: bad.String()},
+			},
+			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
+				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
+		}},
+	}
+	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &catalog.TakedownContentError{Kind: model.ContentProduct, ID: bad})}
+	h := NewTestGovernance(t, m)
+	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+		return h.CreateMeasure(ctx, connect.NewRequest(req))
+	})
+	_, err := wrapped(adminCtx(42), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceCreateMeasureProcedure})
+	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
+		t.Fatalf("err=%v fields=%v", err, got)
+	}
+}
+
+func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *testing.T) {
+	first, bad := uuid.NewV7(), uuid.NewV7()
+	req := &adminpb.CreateMeasureRequest{
+		StoreId: "12", Statement: "s", Note: "d",
+		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
+			Contents: []*pb.ContentRef{
+				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: first.String()},
+				{Kind: pb.ContentKind_CONTENT_KIND_PRODUCT, Id: bad.String()},
+			},
+			Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
+				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
+		}},
+	}
+	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &catalog.EvidenceImageUnavailableError{ContentID: bad})}
+	h := NewTestGovernance(t, m)
+	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+		return h.CreateMeasure(ctx, connect.NewRequest(req))
+	})
+	_, err := wrapped(adminCtx(42), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceCreateMeasureProcedure})
+	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
+		t.Fatalf("err=%v fields=%v", err, got)
+	}
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		t.Fatalf("err=%v", err)
+	}
+	for _, detail := range ce.Details() {
+		value, detailErr := detail.Value()
+		if detailErr != nil {
+			t.Fatal(detailErr)
+		}
+		if badRequest, ok := value.(*errdetails.BadRequest); ok && len(badRequest.GetFieldViolations()) == 1 {
+			if got := badRequest.GetFieldViolations()[0].GetDescription(); got != "商品圖片目前無法作為下架證據，請確認圖片仍可使用" {
+				t.Fatalf("field message=%q", got)
+			}
+			return
+		}
+	}
+	t.Fatal("missing BadRequest field violation")
+}
+
+func TestEvidenceImageUnavailableErrorsMapToTheOffendingContent(t *testing.T) {
+	bad := uuid.NewV7()
+	contents := []model.TakedownContent{{ContentRef: model.ContentRef{Kind: model.ContentKind(contentkind.ChatMessage), ID: bad}}, {ContentRef: model.ContentRef{Kind: model.ContentKind(contentkind.Post), ID: bad}}}
+	for name, tc := range map[string]struct {
+		cause error
+		index string
+	}{
+		"social": {&social.EvidenceImageUnavailableError{ContentID: bad}, "Takedown.Contents[1]"},
+		"im":     {&im.EvidenceImageUnavailableError{ContentID: bad}, "Takedown.Contents[0]"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, handled := evidenceImageUnavailableError(context.Background(), tc.cause, contents)
+			var invalid *apperr.Error
+			if !handled || !errors.As(got, &invalid) || invalid.Kind() != apperr.KindInvalidInput || len(invalid.FieldViolations()) != 1 || invalid.FieldViolations()[0].Field != tc.index {
+				t.Fatalf("mapped error = %v, handled = %v", got, handled)
+			}
+		})
+	}
+}
+
+func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
+	measure := uuid.NewV7()
+	m := &governanceModule{}
+	h := NewTestGovernance(t, m)
+	if _, err := h.MarkLinkedAccountReviewed(adminCtx(42), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: "77"})); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.linkedReviewed; got.MeasureID != measure || got.AccountID != 77 || got.AdminID != 42 {
+		t.Fatalf("in=%+v", got)
+	}
+	m.calls = 0
+	for name, req := range map[string]*adminpb.MarkLinkedAccountReviewedRequest{
+		"措施 id 不是 UUID": {MeasureId: "x", AccountId: "77"},
+		"帳號 id 不是正整數":   {MeasureId: measure.String(), AccountId: "0"},
+		"帳號 id 空的":      {MeasureId: measure.String()},
+	} {
+		if _, err := h.MarkLinkedAccountReviewed(adminCtx(42), connect.NewRequest(req)); apperr.KindOf(err) != apperr.KindInvalidInput {
+			t.Errorf("%s：%v", name, err)
+		}
+	}
+	if m.calls != 0 {
+		t.Errorf("格式錯誤仍呼叫模組 %d 次", m.calls)
+	}
+	m.linkedReviewedErr = apperr.NotFound("沒有")
+	if _, err := h.MarkLinkedAccountReviewed(adminCtx(42), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: "77"})); apperr.KindOf(err) != apperr.KindNotFound {
+		t.Errorf("NotFound 沒有原樣回傳：%v", err)
+	}
+}
+
+func TestToLinkedAccountCarriesTheSharedBankAccountFields(t *testing.T) {
+	reviewed := governanceNow
+	got := toLinkedAccount(model.LinkedAccount{AccountID: 5, StoreID: 21, Matched: model.LinkedBankAccount, SharedBankAccountPending: true})
+	if !got.GetSharedBankAccountPending() || got.GetReviewedTime() != nil {
+		t.Errorf("待辦中：%v", got)
+	}
+	got = toLinkedAccount(model.LinkedAccount{AccountID: 5, StoreID: 21, Matched: model.LinkedBankAccount, ReviewedAt: &reviewed})
+	if got.GetSharedBankAccountPending() || !got.GetReviewedTime().AsTime().Equal(reviewed) {
+		t.Errorf("已檢視：%v", got)
+	}
+}
+
+func TestNewGovernanceRejectsMissingDeps(t *testing.T) {
+	full := GovernanceDeps{Module: &governanceModule{}, ContentOwners: ownsEverything{storeID: 12}, Links: fakeLinks{}}
+	for name, mutate := range map[string]func(*GovernanceDeps){
+		"Module":        func(d *GovernanceDeps) { d.Module = nil },
+		"ContentOwners": func(d *GovernanceDeps) { d.ContentOwners = nil },
+		"Links":         func(d *GovernanceDeps) { d.Links = nil },
+	} {
+		d := full
+		mutate(&d)
+		if g, err := NewGovernance(d); err == nil || g != nil {
+			t.Errorf("%s 為 nil 時應回錯誤：g=%v err=%v", name, g, err)
+		}
+	}
+	if _, err := NewGovernance(full); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTakedownContentsChecksOwnerAndRejectsMissingOrForeign(t *testing.T) {
+	id := uuid.NewV7()
+	ref := []model.ContentRef{{Kind: model.ContentComment, ID: id}}
+	for name, tc := range map[string]struct {
+		owner social.ContentOwner
+		ok    bool
+	}{
+		"有內容":    {social.ContentOwner{Exists: true, StoreID: 12, Author: social.Actor{Kind: social.ActorStore, ID: 12}}, true},
+		"不存在":    {social.ContentOwner{Exists: false, StoreID: 12, Author: social.Actor{Kind: social.ActorStore, ID: 12}}, false},
+		"別家店的內容": {social.ContentOwner{Exists: true, StoreID: 99, Author: social.Actor{Kind: social.ActorStore, ID: 99}}, false},
+	} {
+		h := &Governance{owners: fixedOwner{tc.owner}}
+		got, err := h.takedownContents(context.Background(), 12, ref)
+		if (err == nil) != tc.ok {
+			t.Errorf("%s：err=%v", name, err)
+			continue
+		}
+		if tc.ok && (len(got) != 1 || got[0].ContentRef != ref[0]) {
+			t.Errorf("%s：%+v", name, got)
+		}
+	}
+}
+
+func TestTakedownContentsValidatesShapeBeforeReadingSocial(t *testing.T) {
+	id := uuid.NewV7()
+	var many []model.ContentRef
+	for range model.MaxTakedownContents + 1 {
+		many = append(many, model.ContentRef{Kind: model.ContentPost, ID: uuid.NewV7()})
+	}
+	for name, refs := range map[string][]model.ContentRef{
+		"重複": {{Kind: model.ContentPost, ID: id}, {Kind: model.ContentPost, ID: id}},
+		"空":  nil,
+		"過多": many,
+	} {
+		counting := &countingOwners{}
+		h := &Governance{owners: counting}
+		if _, err := h.takedownContents(context.Background(), 12, refs); apperr.KindOf(err) != apperr.KindInvalidInput {
+			t.Errorf("%s：%v", name, err)
+		}
+		if counting.reads != 0 {
+			t.Errorf("%s：壞請求讀了 social %d 次", name, counting.reads)
+		}
+	}
+}
+
+type countingOwners struct{ reads int }
+
+func (c *countingOwners) ContentOwner(context.Context, social.Target) (social.ContentOwner, error) {
+	c.reads++
+	return social.ContentOwner{}, nil
+}
+
+type fixedOwner struct{ owner social.ContentOwner }
+
+func (f fixedOwner) ContentOwner(context.Context, social.Target) (social.ContentOwner, error) {
+	return f.owner, nil
 }

@@ -46,11 +46,6 @@ import {
 	withMessage,
 } from "./fixtures/report-fixtures";
 
-/**
- * 主管機關來函的三個頁面（3c-b-5）：清單（分頁籤、欄位、空狀態、讀取失敗）、登記頁（期限預設、店家下拉、請求、導向詳情）、
- * 詳情（各區塊、涵蓋狀態、告知、保存與延長歷史、完成與延長與記下告知、版本衝突、從來函建立三種措施並帶 source_authority_order_id）。
- */
-
 const ListPage = requireFromTest("../src/app/admin/authority-orders/page")
 	.default as unknown;
 const NewPage = requireFromTest("../src/app/admin/authority-orders/new/page")
@@ -163,9 +158,6 @@ const rows = () =>
 	[...dom.window.document.querySelectorAll("tbody tr")].map((tr) =>
 		[...tr.querySelectorAll("td")].map((td) => td.textContent),
 	);
-
-// ---------------------------------------------------------------------------
-// 清單
 
 test("清單：處理中分頁的欄位與請求（state OPEN）、指名的店家、期限用相對時間、文號連到詳情；頁首登記來函連到 /new", async () => {
 	const requests: Req[] = [];
@@ -289,9 +281,6 @@ test("清單：有下一頁才顯示分頁；下一頁帶 page token", async () 
 	assert.deepEqual(tokens, ["", "p2"]);
 	assert.ok(buttonByText("下一頁 ")?.disabled);
 });
-
-// ---------------------------------------------------------------------------
-// 登記頁
 
 test("登記頁：期限一開始是空的，選種類也不預填；沒填就不帶 due_time（伺服器取預設），填了才送；成功導向詳情", async () => {
 	const created: Req[] = [];
@@ -466,9 +455,6 @@ test("登記頁：可以新增與移除對象（至少一列）；伺服器的�
 	assert.equal(created[0].requestId, created[1].requestId);
 	assert.deepEqual(navigation.pushed, []);
 });
-
-// ---------------------------------------------------------------------------
-// 詳情
 
 const PARAMS = { id: ORDER_ID };
 
@@ -792,7 +778,6 @@ test("暫不告知的對象：顯示確認日期與後續說明；記下告知�
 							},
 						},
 						{
-							// 暫不告知，但伺服器說現在不能記（例如來函已撤銷）：不顯示按鈕，也不自己從告知方式推。
 							accountId: "103",
 							storeId: "",
 							coveredStores: [],
@@ -1185,9 +1170,6 @@ test("沒有店家的來函（只有沒有店家資料的帳號）沒有建立�
 	assert.ok(buttonByText("建立措施") === undefined);
 	assert.ok(buttonByText("建立風險措施") === undefined);
 });
-
-// ---------------------------------------------------------------------------
-// 3c-b 修正輪
 
 test("清單：已撤銷登記分頁請求 REVOKED，欄位是撤銷時間（沒有保存到）", async () => {
 	const requests: Req[] = [];

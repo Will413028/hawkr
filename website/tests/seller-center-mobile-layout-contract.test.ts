@@ -5,16 +5,6 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import postcss from "postcss";
 
-/**
- * Source contracts for the seller workspace's compact phone layout.
- *
- * Node has no layout engine, so pixel geometry is covered by the browser pass.
- * These checks protect the shared seams and the CSS source order that make the
- * single-line action rail, device-width summary cards and compact order status
- * tabs possible. A later phone adaptation layer raises interactive targets to
- * the shared 44px minimum.
- */
-
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 function source(relativePath: string): string {
@@ -47,23 +37,8 @@ const customerDetail = source(
 const dashboardSkeleton = source(
 	"features/seller-center/components/SellerPageSkeletons.tsx",
 );
-const invoices = source(
-	"features/seller-center/invoices/SellerInvoiceOverviewPage.tsx",
-);
 const messages = source(
 	"features/seller-center/messages/SellerMessagesWorkspaceClient.tsx",
-);
-const importList = source(
-	"features/seller-center/products-import/pages/JobsListPage.tsx",
-);
-const importDetail = source(
-	"features/seller-center/products-import/pages/JobDetailPage.tsx",
-);
-const importPreviewList = source(
-	"features/seller-center/products-import/pages/PreviewListingPage.tsx",
-);
-const importPreviewDetail = source(
-	"features/seller-center/products-import/pages/PreviewDetailPage.tsx",
 );
 const pagination = source("components/shared/Pagination.tsx");
 const css = source("styles/features/seller-center.css");
@@ -71,12 +46,10 @@ const css = source("styles/features/seller-center.css");
 test("SellerPageShell exposes one shared mobile action-rail seam", () => {
 	assert.match(shell, /seller-page-shell__actions flex items-center/);
 	assert.match(messages, /seller-page-shell__action-group/);
-	assert.match(importList, /seller-page-shell__action-group/);
-	assert.match(importDetail, /seller-page-shell__action-group/);
 
 	const mobileActions = regionBetween(
 		css,
-		"/* SellerPageShell phone action rail.",
+		"@media (max-width: 960px) {\n\t.seller-shell {\n\t\t--seller-page-header-cta-width",
 		".seller-orders__tabs {",
 	);
 	assert.match(mobileActions, /@media \(max-width: 960px\)/);
@@ -103,7 +76,7 @@ test("SellerPageShell exposes one shared mobile action-rail seam", () => {
 test("all seller header CTAs share the order-page phone geometry", () => {
 	const mobileActions = regionBetween(
 		css,
-		"/* SellerPageShell phone action rail.",
+		"@media (max-width: 960px) {\n\t.seller-shell {\n\t\t--seller-page-header-cta-width",
 		".seller-orders__tabs {",
 	);
 	assert.match(
@@ -119,12 +92,12 @@ test("all seller header CTAs share the order-page phone geometry", () => {
 		/\.seller-dashboard__head > \[data-hkui-button\]/,
 	);
 	assert.match(dashboard, /className="seller-page-header-cta"/);
-	assert.match(importPreviewList, /className="seller-page-header-cta /);
-	assert.match(importPreviewDetail, /className="seller-page-header-cta /);
 	assert.doesNotMatch(products, /seller-products__header-actions/);
 
 	const phoneAdaptation = css.slice(
-		css.indexOf("Seller workspace phone adaptation"),
+		css.indexOf(
+			"@media (max-width: 960px) {\n\t.seller-shell {\n\t\tmax-width: 100%",
+		),
 	);
 	assert.match(
 		phoneAdaptation,
@@ -168,7 +141,7 @@ test("ordinary order actions shrink to the phone width without hiding Export", (
 
 	const orderPhoneActions = regionBetween(
 		css,
-		"/* The ordinary order toolbar has exactly three controls.",
+		"@media (max-width: 540px) {\n\t.seller-shell .seller-orders__header-actions > .seller-orders__search",
 		".seller-orders__tabs {",
 	);
 	assert.match(orderPhoneActions, /@media \(max-width: 540px\)/);
@@ -192,7 +165,7 @@ test("ordinary order actions shrink to the phone width without hiding Export", (
 test("dashboard quick actions keep each task label on one phone line", () => {
 	const quickActionPhoneRail = regionBetween(
 		css,
-		"/* Action names are one task label, not card copy.",
+		"@media (max-width: 767px) {\n\t.seller-shell :where(button, a[data-hkui-button]),",
 		"\t.seller-dashboard__top,",
 	);
 	assert.match(
@@ -238,8 +211,6 @@ test("shared pagination keeps phone navigation labels on one local rail", () => 
 	);
 	assert.match(
 		pagination,
-		// 44px (was 40): the page numbers are the densest tap target on the
-		// shared pagination rail.
 		/flex h-11 min-w-11 shrink-0 items-center/,
 		"page-number controls must not shrink the navigation labels",
 	);
@@ -254,21 +225,21 @@ test("summary card groups opt into one device-width horizontal rail", () => {
 	assert.match(dashboardSkeleton, /seller-stats seller-summary-rail/);
 
 	for (const staticRail of [inventory, dashboard, customers, customerDetail]) {
-		assert.match(staticRail, /aria-label="[^"]+"[\s\S]*?tabIndex=\{0\}/);
+		assert.match(
+			staticRail,
+			/aria-label=(?:"[^"]+"|\{[^}]+\})[\s\S]*?tabIndex=\{0\}/,
+		);
 	}
 
-	// These contain workflow warnings or compact navigation, not overview KPI
-	// cards. Keep their information visible instead of hiding it in this rail.
 	assert.doesNotMatch(
 		orders,
 		/seller-orders__status-tabs[^"`]*seller-summary-rail/,
 	);
-	assert.doesNotMatch(invoices, /seller-summary-rail/);
 
 	const summaryRail = regionBetween(
 		css,
-		"/* Seller summary cards use a compact multi-browse rail",
-		"/* On orders these four controls are status tabs",
+		"@media (max-width: 960px) {\n\t:is(\n\t\t.seller-shell .seller-summary-rail,",
+		".seller-orders > .seller-orders__status-tabs {",
 	);
 	assert.match(summaryRail, /@media \(max-width: 960px\)/);
 	assert.match(
@@ -315,7 +286,7 @@ test("product and inventory summaries reuse the order tile geometry on phones on
 
 	const phoneTiles = regionBetween(
 		css,
-		"/* Product and inventory summaries keep the existing 186px browse rail",
+		"@media (max-width: 540px) {\n\t.seller-shell .seller-inventory__stats.seller-summary-rail--compact-phone",
 		".seller-inventory__card {",
 	);
 	assert.match(phoneTiles, /@media \(max-width: 540px\)/);
@@ -348,10 +319,10 @@ test("product and inventory summaries reuse the order tile geometry on phones on
 	);
 
 	const genericRail = css.indexOf(
-		"/* Seller summary cards use a compact multi-browse rail",
+		"@media (max-width: 960px) {\n\t:is(\n\t\t.seller-shell .seller-summary-rail,",
 	);
 	const phoneOverride = css.indexOf(
-		"/* Product and inventory summaries keep the existing 186px browse rail",
+		"@media (max-width: 540px) {\n\t.seller-shell .seller-inventory__stats.seller-summary-rail--compact-phone",
 	);
 	assert.ok(
 		genericRail !== -1 && phoneOverride > genericRail,
@@ -367,7 +338,7 @@ test("order status controls are a compact four-column phone rail", () => {
 
 	const statusRail = regionBetween(
 		css,
-		"/* On orders these four controls are status tabs",
+		"@media (max-width: 960px) {\n\t.seller-orders > .seller-orders__status-tabs {",
 		".seller-inventory__card {",
 	);
 	assert.match(statusRail, /@media \(max-width: 960px\)/);
@@ -385,14 +356,15 @@ test("order status controls are a compact four-column phone rail", () => {
 });
 
 test("shared compact stat sizing follows the desktop declarations", () => {
-	const inventorySection = css.indexOf("Seller Inventory — 4 stat grid");
-	const baseCard = css.indexOf(".seller-inventory__stat {", inventorySection);
+	const baseCard = css.indexOf(".seller-inventory__stat {");
 	const baseValue = css.indexOf(".seller-inventory__stat strong {", baseCard);
 	const baseIcon = css.indexOf(".seller-inventory__stat-icon {", baseValue);
-	const compact = css.indexOf("/* Mobile summary sizing", baseIcon);
+	const compact = css.indexOf(
+		"@media (max-width: 540px) {\n\t.seller-inventory__stats {",
+		baseIcon,
+	);
 
-	assert.ok(inventorySection !== -1);
-	assert.ok(baseCard > inventorySection);
+	assert.ok(baseCard >= 0);
 	assert.ok(baseValue > baseCard);
 	assert.ok(baseIcon > baseValue);
 	assert.ok(
@@ -402,25 +374,25 @@ test("shared compact stat sizing follows the desktop declarations", () => {
 
 	const compactRegion = regionBetween(
 		css,
-		"/* Mobile summary sizing",
-		"/* On orders these four controls are status tabs",
+		"@media (max-width: 540px) {\n\t.seller-inventory__stats {",
+		"@media (max-width: 960px) {\n\t.seller-orders > .seller-orders__status-tabs {",
 	);
 	assert.match(compactRegion, /min-height:\s*112px/);
 	assert.match(compactRegion, /width:\s*32px/);
 });
 
-test("order and customer filters stay on one horizontal phone row", () => {
-	const orderFilters = regionBetween(
+test("after-sale and customer filters stay on one horizontal phone row", () => {
+	const afterSaleFilters = regionBetween(
 		css,
-		"/* Phone filters are one task rail",
-		"/* ============================================================\n * Batch shipping",
+		"@media (max-width: 960px) {\n\t.seller-orders__quick-filters {",
+		".seller-orders__table thead th.seller-orders__col-select,",
 	);
 	assert.match(
-		orderFilters,
+		afterSaleFilters,
 		/\.seller-orders__quick-filters\s*\{[^}]*overflow-x:\s*auto[^}]*flex-wrap:\s*nowrap/s,
 	);
 	assert.match(
-		orderFilters,
+		afterSaleFilters,
 		/\.seller-orders__quick-filters > \*\s*\{[^}]*flex:\s*0 0 auto/s,
 	);
 
@@ -466,7 +438,7 @@ test("product and inventory inner toolbars do not wrap on phones", () => {
 
 	const inventoryPhoneToolbar = regionBetween(
 		css,
-		"@media (max-width: 767px) {\n\t/* Match the product list",
+		"@media (max-width: 767px) {\n\t.seller-inventory__header-search {",
 		".seller-inventory__table {",
 	);
 	assert.match(

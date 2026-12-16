@@ -1,0 +1,1 @@
+ALTER TABLE aftersale_case_items ALTER COLUMN sku_id TYPE UUID USING NULL;

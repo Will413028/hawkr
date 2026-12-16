@@ -5,13 +5,10 @@ import {
 	CaseState,
 	type Report,
 	ReportState,
-	SupplementMatch,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
-import { ReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
-import { unknownText } from "@/lib/ui-text";
-
-// 通報與案件的名稱。這些列舉只有 admin 用，不在共用文案目錄裡，所以是 admin 的單端表（UNSPECIFIED 不在表裡）；
-// 不認得的值與 UNSPECIFIED 顯示「未知」。結果與決定的詞在 10f 做「我的檢舉」、A8 寫通知時才進術語表與目錄。
+import type { ReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
+import { sellerReportOutcome } from "@hawkr/ui-text/keys";
+import { staffTextOrUnknown, unknownText } from "@/lib/ui-text";
 
 function textOf<E extends number>(
 	table: Partial<Record<E, string>>,
@@ -20,23 +17,11 @@ function textOf<E extends number>(
 	return table[value] ?? unknownText();
 }
 
-/** 結果的名稱：已採取措施｜未違規｜內容不足｜重複｜濫報。 */
-const REPORT_OUTCOME_TEXT: Record<
-	Exclude<ReportOutcome, ReportOutcome.UNSPECIFIED>,
-	string
-> = {
-	[ReportOutcome.ACTION_TAKEN]: "已採取措施",
-	[ReportOutcome.NO_VIOLATION]: "未違規",
-	[ReportOutcome.INSUFFICIENT]: "內容不足",
-	[ReportOutcome.DUPLICATE]: "重複",
-	[ReportOutcome.ABUSIVE]: "濫報",
-};
-
-export function reportOutcomeText(outcome: ReportOutcome): string {
-	return textOf<ReportOutcome>(REPORT_OUTCOME_TEXT, outcome);
+export function reportOutcomeText(outcome: ReportOutcome | undefined): string {
+	if (outcome === undefined) return unknownText();
+	return staffTextOrUnknown(sellerReportOutcome(outcome));
 }
 
-/** 決定的名稱：採取措施｜不採取措施。 */
 const CASE_DECISION_TEXT: Record<
 	Exclude<CaseDecision, CaseDecision.UNSPECIFIED>,
 	string
@@ -49,7 +34,6 @@ export function caseDecisionText(decision: CaseDecision): string {
 	return textOf<CaseDecision>(CASE_DECISION_TEXT, decision);
 }
 
-/** 還沒有結果的通報的狀態；有結果（RESOLVED）時列出的是結果的名稱，見 reportStatusText。 */
 const REPORT_STATE_TEXT: Record<
 	Exclude<ReportState, ReportState.UNSPECIFIED | ReportState.RESOLVED>,
 	string
@@ -58,7 +42,6 @@ const REPORT_STATE_TEXT: Record<
 	[ReportState.IN_CASE]: "處理中",
 };
 
-/** 通報的狀態：待分案｜處理中｜{結果}。 */
 export function reportStatusText(
 	report: Pick<Report, "state" | "outcome">,
 ): string {
@@ -76,7 +59,6 @@ const CASE_STATE_TEXT: Record<
 	[CaseState.CLOSED]: "已結案",
 };
 
-/** 通報都移到其他案件而由系統關閉：不是一次決定，所以沒有決定的名稱。 */
 const CASE_CLOSE_REASON_TEXT: Record<
 	Exclude<
 		CaseCloseReason,
@@ -87,7 +69,6 @@ const CASE_CLOSE_REASON_TEXT: Record<
 	[CaseCloseReason.NO_REPORTS]: "沒有通報",
 };
 
-/** 案件的狀態：進行中｜已結案：採取措施｜已結案：不採取措施｜已結案：沒有通報。 */
 export function caseStatusText(
 	kase: Pick<Case, "state" | "closeReason" | "decision">,
 ): string {
@@ -100,24 +81,4 @@ export function caseStatusText(
 			? caseDecisionText(kase.decision)
 			: textOf<CaseCloseReason>(CASE_CLOSE_REASON_TEXT, kase.closeReason);
 	return `${closed}：${detail}`;
-}
-
-/** 匿名的補充以哪一種聯絡方式比對到原通報；兩者都相同時，以及登入者的補充，不需要提醒。 */
-const SUPPLEMENT_MATCH_NOTICE: Record<
-	Exclude<SupplementMatch, SupplementMatch.UNSPECIFIED | SupplementMatch.BOTH>,
-	string
-> = {
-	[SupplementMatch.PHONE]:
-		"以電話比對到這筆通報的匿名送出，送出者不一定是原檢舉人。",
-	[SupplementMatch.EMAIL]:
-		"以聯絡信箱比對到這筆通報的匿名送出，送出者不一定是原檢舉人。",
-};
-
-/** 補充的比對提醒；不需要提醒時回 undefined。 */
-export function supplementMatchNotice(
-	match: SupplementMatch,
-): string | undefined {
-	return (SUPPLEMENT_MATCH_NOTICE as Partial<Record<SupplementMatch, string>>)[
-		match
-	];
 }

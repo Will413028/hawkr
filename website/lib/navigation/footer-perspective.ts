@@ -10,17 +10,6 @@ function isRouteWithin(pathname: string, routeRoot: string): boolean {
 	return pathname === routeRoot || pathname.startsWith(`${routeRoot}/`);
 }
 
-/**
- * Resolve footer chrome from the perspective represented by the page and the
- * workspace the signed-in user is actively viewing.
- *
- * The storefront preview lives under the authenticated seller-center route,
- * but deliberately renders the buyer-facing storefront. It therefore keeps
- * the canonical buyer footer while the rest of seller-center uses the
- * canonical seller footer. Outside that explicit preview, public/legal pages
- * keep the active workspace's footer so a seller following a support link does
- * not suddenly land on buyer navigation.
- */
 export function footerPerspectiveForPathname(
 	rawPathname: string | null | undefined,
 	activeRole?: FooterActiveRole,

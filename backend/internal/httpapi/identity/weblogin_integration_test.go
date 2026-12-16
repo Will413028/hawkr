@@ -22,6 +22,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/go-jose/go-jose/v4"
@@ -35,38 +36,47 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gatewayproxy"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
-	"github.com/Will413028/hawkr/backend/internal/modules/agent"
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
+	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 const (
-	webOrigin     = "https://web.example"
-	lineSecret    = "line-channel-secret-0123456789ab"
-	googleClient  = "google-web-client"
-	lineChannelID = "line-channel"
-	// googleAppClient 是 App 原生登入的 Google ID token 的 azp 允許清單裡的 client。
+	webOrigin       = "https://web.example"
+	lineSecret      = "line-channel-secret-0123456789ab"
+	googleClient    = "google-web-client"
+	lineChannelID   = "line-channel"
 	googleAppClient = "android-client"
 )
 
-// grant 是假 provider 在授權步驟記下的東西：code 綁定 nonce、PKCE challenge 與 redirect URI，token 端點照真的 provider 驗證。
 type grant struct {
 	nonce, challenge, redirect string
 	claims                     map[string]any
 }
 
-// fakeIdP 是假的 Google 或 LINE：授權由測試扮演瀏覽器完成（authorize），token 端點與 JWKS 是真的 HTTP。
 type fakeIdP struct {
 	t        *testing.T
 	srv      *httptest.Server
@@ -123,13 +133,11 @@ func (f *fakeIdP) issuer() string {
 	return "https://accounts.google.com"
 }
 
-// authorize 扮演使用者在 provider 同意授權：檢查授權網址的參數，回傳綁定好的 code。claims 覆寫 ID token 的內容（值為 nil 表示刪掉）。
 func (f *fakeIdP) authorize(authURL string, claims map[string]any) (code string) {
 	f.t.Helper()
 	return f.authorizeWith(authURL, claims, "")
 }
 
-// authorizeWith 與 authorize 相同，challenge 不是空字串時 code 綁定這個 PKCE challenge，而不是授權網址上的（模擬 verifier 對不上）。
 func (f *fakeIdP) authorizeWith(authURL string, claims map[string]any, challenge string) (code string) {
 	f.t.Helper()
 	u, err := url.Parse(authURL)
@@ -206,7 +214,6 @@ func (f *fakeIdP) sign(claims map[string]any) string {
 	return raw
 }
 
-// testClock 是 identity 模組與入口共用的時鐘：測試把它往後撥，驗證逾時與重新驗證的期限。
 type testClock struct {
 	mu sync.Mutex
 	t  time.Time
@@ -233,7 +240,6 @@ type webFixture struct {
 	gwSeen chan http.Header
 }
 
-// setupWeb 起 identity、假的 Google 與 LINE、舊 gateway 的替身與單體的入口。來源 IP 由請求的 X-Test-Client-IP 決定，各測試用自己的 IP，不互相佔用 /api/auth/* 的限流。
 func setupWeb(t *testing.T) *webFixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
@@ -241,10 +247,6 @@ func setupWeb(t *testing.T) *webFixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 	))
-	jc, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
 	dev, err := identity.NewDevAuth(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -253,9 +255,9 @@ func setupWeb(t *testing.T) *webFixture {
 	bus := events.NewBus()
 	clock := &testClock{t: time.Now()}
 	m := identity.New(identity.Deps{DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: clock.Now, Logger: log})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log})
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	del := delegation.New(delegation.Deps{DB: d, Identity: m, Events: bus, Seller: &seller.Module{}, Now: time.Now, Logger: log})
+	del := delegation.New(delegation.Deps{DB: d, Identity: m, Events: bus, NewID: uuid.NewV7, Seller: &seller.Module{}, Social: noSchedules{}, Now: time.Now, Logger: log})
 
 	f := &webFixture{clock: clock, db: d, m: m, idp: map[identity.Provider]*fakeIdP{}, gwSeen: make(chan http.Header, 8)}
 	var providers []httpidentity.WebProvider
@@ -301,14 +303,14 @@ func setupWeb(t *testing.T) *webFixture {
 	proxy, err := gatewayproxy.New(gw.URL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
 		p, ok := rpc.PrincipalFrom(ctx)
 		return gatewayproxy.Caller{Principal: p}, ok
-	}, func(*http.Request, int64) (agent.SessionInfo, bool, error) { return agent.SessionInfo{}, false, nil }, noBusiness{}, noBusiness{}, nil, log)
+	}, noBusiness{}, noBusiness{}, nil, log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := httpapi.NewHandler(httpapi.Deps{
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Buyer: buyers, Social: &social.Module{}, Legacy: proxy, LegacyPrefixes: gatewayproxy.Prefixes, Ready: d.Ping, Identity: m, WebLogin: webLogin, AppLogin: appLogin, Now: clock.Now,
-		Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t),
-		DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, Agent: &agent.Module{}, ReviewQueue: &reviewqueue.Module{},
+		Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t),
+		DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 		Delegation: del, Origins: []string{webOrigin}, ClientIP: httpapi.ClientIP{Header: "X-Test-Client-IP"}, Logger: log,
 	})
 	if err != nil {
@@ -327,7 +329,6 @@ func (noBusiness) CurrentStore(context.Context, int64) (seller.Store, error) {
 	return seller.Store{}, apperr.NotFound("沒有現任店家")
 }
 
-// browser 是不跟轉址、手動管理 cookie 的瀏覽器：Secure 的 cookie 在 http 的測試伺服器上 cookiejar 不會送，所以自己帶。
 type browser struct {
 	t       *testing.T
 	f       *webFixture
@@ -341,7 +342,6 @@ func (f *webFixture) browser(t *testing.T, ip string) *browser {
 	return &browser{t: t, f: f, cookies: map[string]string{}, ip: ip}
 }
 
-// reply 是回應的狀態、header 與 cookie；body 在 get 內讀完關閉，測試不看 body。
 type reply struct {
 	StatusCode int
 	Header     http.Header
@@ -389,12 +389,11 @@ func setCookie(resp *reply, name string) *http.Cookie {
 	return nil
 }
 
-// login 走完 start 與（扮演使用者在 provider 同意之後的）callback；overrides 讓測試改動 callback 的 query 與 ID token 的 claims。
 type loginOpts struct {
 	returnTo  string
 	claims    map[string]any
-	callback  func(q url.Values) // 改 callback 的 query
-	callbackP identity.Provider  // 打另一家的 callback（mix-up）
+	callback  func(q url.Values)
+	callbackP identity.Provider
 }
 
 func (b *browser) login(p identity.Provider, o loginOpts) (start, callback *reply) {
@@ -459,8 +458,6 @@ func (f *webFixture) getSession(t *testing.T, opts ...connect.ClientOption) (*co
 	return c.GetSession(t.Context(), connect.NewRequest(&pb.GetSessionRequest{}))
 }
 
-// 兩家各一條：start 設登入前 cookie 並轉去 provider，callback 換 session 並轉回返回網址；回應都不可快取；
-// 新的 session cookie 與 Bearer 都能 GetSession。
 func TestWebLoginSignsInWithEachProvider(t *testing.T) {
 	t.Parallel()
 	for _, p := range []identity.Provider{identity.ProviderGoogle, identity.ProviderLine} {
@@ -509,7 +506,6 @@ func headersOf(kv ...string) connect.ClientOption {
 	}))
 }
 
-// state、nonce、PKCE、iss、登入前 cookie、mix-up 的每一種不符都被拒絕，而且不留帳號、身分或 session。
 func TestWebLoginRefusesBrokenFlows(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {
@@ -517,7 +513,6 @@ func TestWebLoginRefusesBrokenFlows(t *testing.T) {
 		challenge string
 		cookie    func(*browser)
 		want      string
-		// stateKept 是這個 callback 的 state 不屬於任何流程（沒帶或亂填），真正的流程不會因此作廢，留到逾時。
 		stateKept bool
 	}{
 		"state 不是我們發的":                  {opts: loginOpts{callback: func(q url.Values) { q.Set("state", strings.Repeat("A", 43)) }}, want: httpidentity.ErrorInvalidFlow, stateKept: true},
@@ -560,7 +555,6 @@ func TestWebLoginRefusesBrokenFlows(t *testing.T) {
 			cb := b.get("/api/auth/" + httpidentity.PathOf(target) + "/callback?" + q.Encode())
 			wantLoginError(t, cb, tc.want)
 			f.nothingCreated(t)
-			// 帶著屬於某個流程的 state 的失敗都已作廢該流程（單次使用）。
 			want := 0
 			if tc.stateKept {
 				want = 1
@@ -585,7 +579,6 @@ func TestWebLoginRefusesAReplayedCallback(t *testing.T) {
 	if setCookie(first, rpc.SessionCookie) == nil {
 		t.Fatalf("第一次 = %d %s", first.StatusCode, first.Header.Get("Location"))
 	}
-	// 重放：連登入前 cookie 也放回去，只剩 state 單次使用擋住它。
 	b.cookies[httpidentity.LoginCookie] = binding
 	replay := b.get("/api/auth/google/callback?" + q.Encode())
 	wantLoginError(t, replay, httpidentity.ErrorInvalidFlow)
@@ -613,7 +606,6 @@ func TestWebLoginReturnPathsStaySameSite(t *testing.T) {
 	}
 }
 
-// 登入換發新 session，請求帶的舊 session cookie 在同一個登入刪除；舊 token 之後不能再用。
 func TestWebLoginReplacesThePreviousSession(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -656,7 +648,6 @@ func TestWebLoginRoutesAreRateLimited(t *testing.T) {
 	}
 }
 
-// 憑證只收 Authorization: Bearer 與 session cookie：query、舊的 __session cookie、其他 header 都不收。
 func TestOnlyBearerAndTheSessionCookieAreCredentials(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -684,7 +675,6 @@ func TestOnlyBearerAndTheSessionCookieAreCredentials(t *testing.T) {
 			}
 		}
 	})
-	// query：token 放在網址上不收。
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, f.url+identityv1alpha1connect.IdentityAppServiceGetSessionProcedure+"?connect=v1&encoding=json&message=%7B%7D&token="+tok+"&"+rpc.SessionCookie+"="+tok, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -700,7 +690,6 @@ func TestOnlyBearerAndTheSessionCookieAreCredentials(t *testing.T) {
 	}
 }
 
-// 轉給舊 gateway 的請求沒有 Bearer 與 session cookie，其他 cookie 還在；身分只有單體解析出的 X-Account-Id。
 func TestGatewayReceivesNoSessionCredential(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)
@@ -734,12 +723,6 @@ func TestGatewayReceivesNoSessionCredential(t *testing.T) {
 	}
 }
 
-// D6：以 session cookie 認證的寫入要 same-origin（或沒有 Sec-Fetch-Site 時 Origin 是 web 的 origin），Bearer 不檢查。
-// 拒絕發生在 handler 之前（403，body 帶 cross-origin 說明）；放行的請求會進到 handler，回應不是這個 403。
-// 瀏覽器的跨站寫入不論憑證都先被既有的 http.CrossOriginProtection 擋下（App 不送 Sec-Fetch-Site），所以 Bearer＋cross-site 也是 403，
-// 由那一層而不是 D6 層擋；D6 層不檢查 Bearer 由「Bearer 不送 Sec-Fetch-Site／Origin」與「Bearer 與 cookie 同時、兩者都沒有」放行證明。
-// mutation：拿掉 server.go 的 withCookieCSRF 一行，「cookie 兩者都沒有」的案例變成放行；讓 withCookieCSRF 也檢查 Bearer，
-// 兩個 Bearer 放行的案例變成 403；把「兩者都沒有」改成放行，「cookie 兩者都沒有」的案例變成放行。
 func TestCookieAuthenticatedWritesRequireSameOrigin(t *testing.T) {
 	t.Parallel()
 	f := setupWeb(t)

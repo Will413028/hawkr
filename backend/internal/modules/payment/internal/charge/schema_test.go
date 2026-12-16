@@ -1,0 +1,129 @@
+package charge
+
+import (
+	"os"
+	"regexp"
+	"slices"
+	"testing"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
+)
+
+func checkValues(t *testing.T, constraint string) []string {
+	t.Helper()
+	return checkColumnValues(t, constraint, "status")
+}
+
+func checkColumnValues(t *testing.T, constraint, column string) []string {
+	t.Helper()
+	raw, err := os.ReadFile("../../db/schema.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`CONSTRAINT ` + constraint + ` CHECK \(` + column + ` IN \(([^)]*)\)\)`).FindSubmatch(raw)
+	if m == nil {
+		t.Fatalf("schema.sql 沒有 %s", constraint)
+	}
+	var out []string
+	for _, v := range regexp.MustCompile(`'([A-Z_]+)'`).FindAllSubmatch(m[1], -1) {
+		out = append(out, string(v[1]))
+	}
+	return out
+}
+
+func names[T ~string](vs []T) []string {
+	out := make([]string, len(vs))
+	for i, v := range vs {
+		out[i] = string(v)
+	}
+	return out
+}
+
+func TestStatusTypesMatchTheSchemaChecks(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		constraint string
+		values     []string
+	}{
+		{"payments_status_check", names(model.PaymentStatusValues())},
+		{"transfers_status_check", names(model.TransferStatusValues())},
+		{"refunds_status_check", names(model.RefundStatusValues())},
+	} {
+		if got := checkValues(t, c.constraint); !slices.Equal(got, c.values) {
+			t.Errorf("%s：schema=%v，Go 型別=%v", c.constraint, got, c.values)
+		}
+	}
+	if got, want := checkColumnValues(t, "refunds_reversal_status_check", "reversal_status"), names(model.ReversalStatusValues()); !slices.Equal(got, want) {
+		t.Errorf("refunds_reversal_status_check：schema=%v，Go 型別=%v", got, want)
+	}
+	if got, want := checkColumnValues(t, "refund_reversals_status_check", "status"), names(model.ReversalStatusValues()[2:]); !slices.Equal(got, want) {
+		t.Errorf("refund_reversals_status_check：schema=%v，Go 型別（REVERSING 起）=%v", got, want)
+	}
+	if got, want := checkColumnValues(t, "refunds_topup_status_check", "topup_status"), names(model.TopupStatusValues()); !slices.Equal(got, want) {
+		t.Errorf("refunds_topup_status_check：schema=%v，Go 型別=%v", got, want)
+	}
+}
+
+func TestTheFakeProviderNameMatchesTheProviderColumnFormat(t *testing.T) {
+	t.Parallel()
+	if !regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`).MatchString(NewFake().Name()) {
+		t.Fatalf("provider 名稱 %q 不符合格式", NewFake().Name())
+	}
+}
+
+func constraintBody(t *testing.T, constraint string) string {
+	t.Helper()
+	raw, err := os.ReadFile("../../db/schema.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`CONSTRAINT ` + constraint + ` CHECK (.*)`).FindSubmatch(raw)
+	if m == nil {
+		t.Fatalf("schema.sql 沒有 %s", constraint)
+	}
+	return string(m[1])
+}
+
+func TestExternalIDsAreAllowedInEveryStateTheProviderHasAlreadyAnswered(t *testing.T) {
+	t.Parallel()
+	for constraint, want := range map[string][]string{
+		"refunds_external_state_check":   {"REFUNDING", "SUCCEEDED", "FAILED", "ANOMALY"},
+		"transfers_external_state_check": {"SUCCEEDED", "FAILED"},
+	} {
+		if got := checkValuesIn(t, constraint); !slices.Equal(got, want) {
+			t.Errorf("%s：schema=%v，want %v", constraint, got, want)
+		}
+	}
+	for _, c := range []string{"refunds_succeeded_check", "transfers_succeeded_check"} {
+		if body := constraintBody(t, c); regexp.MustCompile(`=\s*\(external_`).MatchString(body) {
+			t.Errorf("%s 把外部 ID 綁死在 SUCCEEDED：%s", c, body)
+		}
+	}
+}
+
+func checkValuesIn(t *testing.T, constraint string) []string {
+	t.Helper()
+	body := constraintBody(t, constraint)
+	m := regexp.MustCompile(`status IN \(([^)]*)\)`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("%s 沒有 status IN：%s", constraint, body)
+	}
+	var out []string
+	for _, v := range regexp.MustCompile(`'([A-Z_]+)'`).FindAllStringSubmatch(m[1], -1) {
+		out = append(out, v[1])
+	}
+	return out
+}
+
+func TestTheTopUpColumnsAreOnlyAllowedOnFailedRefundsAndKeepReasonAndExternalIDInStep(t *testing.T) {
+	t.Parallel()
+	if body := constraintBody(t, "refunds_topup_only_failed_check"); !regexp.MustCompile(`topup_status = 'NONE' OR status = 'FAILED'`).MatchString(body) {
+		t.Errorf("refunds_topup_only_failed_check：%s", body)
+	}
+	if body := constraintBody(t, "refunds_topup_reason_check"); !regexp.MustCompile(`topup_status IN \('RELEASED', 'ANOMALY'\)\) = \(topup_reason IS NOT NULL\)`).MatchString(body) {
+		t.Errorf("refunds_topup_reason_check：%s", body)
+	}
+	if body := constraintBody(t, "refunds_topup_external_check"); !regexp.MustCompile(`\(topup_status = 'DONE'\) = \(topup_external_id IS NOT NULL\)`).MatchString(body) {
+		t.Errorf("refunds_topup_external_check：%s", body)
+	}
+}

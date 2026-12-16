@@ -14,23 +14,6 @@ export const INITIAL_PUBLIC_CONTENT_READY_AT =
 export const INITIAL_PUBLIC_CONTENT_ENABLED_CLASS =
 	"hk-initial-public-content-enabled";
 
-/**
- * Public SSR content can paint before React hydrates. This bootstrap only owns
- * the splash's VISUAL fade: initial-loader-active remains React's independent
- * document-settled barrier for analytics/toast DOM injection.
- *
- * Guest-only rollout: a saved role (every signed-in account with a storefront
- * role has one) keeps the original handoff, including seller-workspace
- * redirects. Storage failures fail closed. The hint only disables an
- * optimization; it never grants access or proves auth.
- * Query-driven search/filter/page state currently settles on the client, so
- * non-canonical URLs retain the original gate until they have matching markers.
- * No UA detection, data fetch, or image/font wait. The same marker rules
- * drive React. Hidden marker spans are intentional; hidden ANCESTORS are
- * Flight staging and must never release the splash. Scan once per frame, not
- * once per parser mutation. All observation ends at readiness or the watchdog.
- * Keep this literal self-contained: function.toString is not bundler-safe.
- */
 export const INITIAL_PUBLIC_CONTENT_SCRIPT = `!function(){
 var root=document.documentElement,path=window.location.pathname;
 if(window.location.search)return;

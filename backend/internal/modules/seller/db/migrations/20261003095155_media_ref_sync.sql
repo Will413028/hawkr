@@ -1,4 +1,3 @@
--- Create "media_ref_sync" table
 CREATE TABLE "seller"."media_ref_sync" (
   "ref_type" text NOT NULL,
   "ref_id" text NOT NULL,
@@ -7,9 +6,7 @@ CREATE TABLE "seller"."media_ref_sync" (
   "updated_at" timestamptz NOT NULL,
   PRIMARY KEY ("ref_type", "ref_id")
 );
--- Create index "media_ref_sync_unsynced" to table: "media_ref_sync"
 CREATE INDEX "media_ref_sync_unsynced" ON "seller"."media_ref_sync" ("updated_at") WHERE (synced_seq < seq);
--- Create "retired_assets" table
 CREATE TABLE "seller"."retired_assets" (
   "ref_type" text NOT NULL,
   "ref_id" text NOT NULL,
@@ -18,5 +15,4 @@ CREATE TABLE "seller"."retired_assets" (
   "unlinked_at" timestamptz NULL,
   PRIMARY KEY ("ref_type", "ref_id", "asset_id")
 );
--- Create index "retired_assets_retired_at" to table: "retired_assets"
 CREATE INDEX "retired_assets_retired_at" ON "seller"."retired_assets" ("retired_at");

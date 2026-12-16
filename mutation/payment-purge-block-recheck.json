@@ -1,0 +1,40 @@
+{
+ "mutants": [
+  {
+   "id": "block-purge-skips-recheck",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/account/service.go",
+   "old": "\t\tif err := lockedRowMayBeBlocked(locked, row); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "new": "\t\t_ = lockedRowMayBeBlocked(locked, row)\n",
+   "test": "internal/modules/payment ^TestAPurgeThatIsWaitingForTheRowLockDoesNotBlockARowWhoseExternalIDWasStoredMeanwhile$",
+   "why": "拿掉 blockPurge 在鎖內的重驗：鎖外判成結果不明、鎖內已有外部 ID 的列會被封鎖成 unresolved_creation"
+  },
+  {
+   "id": "recheck-ignores-external-id",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/account/service.go",
+   "old": "\tif !sameExternal || !sameCall {",
+   "new": "\tif !sameCall || (!sameExternal && false) {",
+   "test": "internal/modules/payment ^TestAPurgeThatIsWaitingForTheRowLockDoesNotBlockARowWhoseExternalIDWasStoredMeanwhile$",
+   "why": "重驗不看外部 ID 是否變了：並行取回的 ID 不會擋下封鎖"
+  },
+  {
+   "id": "recheck-ignores-external-id-unit",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/account/service.go",
+   "old": "\tif !sameExternal || !sameCall {",
+   "new": "\tif !sameCall || (!sameExternal && false) {",
+   "test": "internal/modules/payment/internal/account ^TestBlockPurgeRecheckAfterLockRefusesARowThatChanged$",
+   "why": "重驗不看外部 ID：沒有外部 ID 到有外部 ID、外部 ID 換掉或不見都不再被擋"
+  },
+  {
+   "id": "recheck-ignores-create-call",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/account/service.go",
+   "old": "\tif !sameExternal || !sameCall {",
+   "new": "\tif !sameExternal || (!sameCall && false) {",
+   "test": "internal/modules/payment/internal/account ^TestBlockPurgeRecheckAfterLockRefusesARowThatChanged$",
+   "why": "重驗不看已呼叫時刻：並行重新呼叫建立（換了一次呼叫）時仍封鎖舊決定"
+  }
+ ]
+}

@@ -1,13 +1,17 @@
 "use client";
 
+import { catalogProductAvailability } from "@hawkr/ui-text/keys";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import AppImage from "@/components/shared/AppImage";
 import Link from "@/components/shared/Link";
+import { ProductAvailability } from "@/lib/catalog/public";
 import { useDragScroll } from "@/lib/hooks/useDragScroll";
+import { useUiText } from "@/lib/i18n/ui-text";
 import type { MarketProductItem } from "@/lib/market/types";
 import { resolveCdnUrl } from "@/lib/media/cdn";
-import type { SellerCardProductStatus } from "./product-state";
+
+export type SellerCardProductStatus = "loaded" | "empty" | "unavailable";
 
 interface SellerCardProductRailProps {
 	products: MarketProductItem[];
@@ -20,6 +24,7 @@ export default function SellerCardProductRail({
 	sellerName,
 	status,
 }: SellerCardProductRailProps) {
+	const ut = useUiText();
 	const railRef = React.useRef<HTMLOListElement | null>(null);
 	useDragScroll(railRef);
 
@@ -71,7 +76,11 @@ export default function SellerCardProductRail({
 			) : products.length > 0 ? (
 				<ol ref={railRef} className="seller-card-products__rail">
 					{products.map((product, index) => {
-						const soldOut = product.stock !== undefined && product.stock <= 0;
+						const message =
+							product.availability === ProductAvailability.IN_STOCK
+								? undefined
+								: catalogProductAvailability(product.availability);
+						const soldOut = message ? ut(message) : "";
 						return (
 							<li key={product.id}>
 								<Link href={product.href} className="seller-card-product">
@@ -87,7 +96,7 @@ export default function SellerCardProductRail({
 										/>
 										{soldOut ? (
 											<span className="seller-card-product__status">
-												已售完
+												{soldOut}
 											</span>
 										) : null}
 									</span>

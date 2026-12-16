@@ -1,41 +1,36 @@
 # Hawkr 跨平台視覺契約
 
-這份契約把 **Web、買家 App、賣家 App 現有且相同的設計值**連到實際程式碼，讓日後改動能被檢查。品牌規則入口仍是 [`DESIGN.md`](../DESIGN.md)。[cross-platform-tokens.json](./cross-platform-tokens.json) 是供檢查器與元件庫閱讀的來源對照，**不是第四套 runtime token，也不會產生尚未被產品使用的 CSS／Dart 檔案**。
+這份契約把 **Web 現有的設計值**連到實際程式碼，讓日後改動能被檢查。品牌規則入口仍是 [`DESIGN.md`](../DESIGN.md)。[cross-platform-tokens.json](./cross-platform-tokens.json) 是供檢查器與元件庫閱讀的來源對照，**不是另一套 runtime token，也不會產生尚未被產品使用的 CSS 檔案**。
+
+兩支 Flutter App 已從 repo 刪除，行動端改以 Swift 重寫（ADR `docs/adr/2026-12-06-ios-only-swift-single-app.md`）；下文提到買家 App、賣家 App 的段落是刪除前的現況，給 Swift 版對齊用，原始檔在 tag `flutter-freeze-2026-12-06`。
 
 ## 日常檢查
 
-在 Web repository 執行：
+在 website 目錄執行：
 
 ```sh
-# Web CI 可獨立執行；明確顯示 App 尚未檢查
 node scripts/check-cross-platform-tokens.mjs
 
-# 本機同時檢查兩個 App；缺任一個 repository 就失敗
-node scripts/check-cross-platform-tokens.mjs --apps-root ..
-
-# 驗證檢查器會擋住真實 drift、失效 alias、缺檔與透明度改動
+# 驗證檢查器會擋住真實 drift、失效 alias 與非 Web CSS 來源
 node --test tests/check-cross-platform-tokens.test.mjs
 ```
 
-`--apps-root` 指向含有 `hawkr_buyer/` 與 `hawkr_seller/` 的工作區。契約沒有綁定開發者的絕對路徑。預設 Web root 依腳本位置決定，因此可從其他 cwd 呼叫。
+預設 Web root 依腳本位置決定，因此可從其他 cwd 呼叫。
 
 ## 現在保護什麼
 
-- 15 個品牌色、12 個中性色，以及已一致的淺色表面、文字、主要操作、邊框與狀態角色。
+- 15 個品牌色、12 個中性色，以及淺色表面、文字、主要操作、邊框與狀態角色。
 - 4px 間距節奏、foundation 圓角 6／8／12／16／24／32 與 pill。
-- 已一致的 12／14／16／18／20／24 字級、正文與強調字重、正文行高。
-- 標準／強調 easing，以及 Web UI kit 與 App 共用的 200ms 動效時間。
+- 12／14／16／18／20／24 字級、正文與強調字重、正文行高。
+- 標準／強調 easing，以及 Web UI kit 的 200ms 動效時間。
 
-目前共 **72 個三端共同 token**。各平台 binding 都有來源檔案、CSS 變數或 Dart `Class.member`；TextStyle 再指向 `fontSize`／`fontWeight`／`height`。checker 會解析 alias，避免只檢查色票卻漏掉已改色的 semantic role。
+目前共 **81 個 token**。每個 binding 指向來源 CSS 檔與 CSS 變數；checker 會解析 alias，避免只檢查色票卻漏掉已改色的 semantic role。
 
 | Runtime 來源 | 責任 |
 | --- | --- |
 | `styles/foundation/00-color-config.css` | Web 色票與淺／深色語意 |
 | `styles/foundation/01-tokens-theme.css` | Web foundation 字級、間距、圓角與動效 |
 | `styles/components/ui-kit.css` | Web 共享元件的 UI token |
-| 兩個 App 的 `lib/core/theme/app_colors.dart` | Flutter 色票與語意 alias |
-| 兩個 App 的 `lib/core/theme/hk_tokens.dart` | Flutter 間距、圓角、控制項與動效 |
-| 兩個 App 的 `lib/core/theme/app_typography.dart` | Flutter 文字角色 |
 
 ## 已確認、尚未統一的差異
 
@@ -50,7 +45,7 @@ node --test tests/check-cross-platform-tokens.test.mjs
 | 基本卡片圓角 | 共享 `Card` 預設 14 | Material `CardTheme` 16 | Material `CardTheme` 16 | 比較相同卡片責任；買家 `ProductCard` 另有 compact 12／wide 16 |
 | 對話框圓角 | `Dialog` 28 | `HkRadius.dialog` 24 | `HkRadius.dialog` 24 | 分別確認 modal 與 sheet 幾何，直接收斂既有 primitive |
 
-卡片與 Dialog 的 runtime 使用位置分別為 `components/ui/Card.tsx`、`components/ui/Dialog.tsx`，以及兩個 App 的 `lib/core/theme/app_theme.dart`。`radius.componentCard`／`radius.componentDialog` 檢查的是這些來源使用的 token；checker 不解析元件 props 是否仍選用該 token，這部分由元件 stories 與 UI 測試檢查。
+卡片與 Dialog 的 runtime 使用位置分別為 `components/ui/Card.tsx`、`components/ui/Dialog.tsx`，以及兩個 App 的 `lib/core/theme/app_theme.dart`。`radius.componentCard`／`radius.componentDialog` 檢查的是這些來源使用的 token；checker 不解析元件 props 是否仍選用該 token，目前沒有其他自動檢查涵蓋這部分（`components/ui/Card.browser.test.tsx`、`Dialog.browser.test.tsx` 沒有斷言預設圓角）。
 
 一般輸入欄位以兩個 App 的 `AppTheme.inputDecorationTheme` 為外觀參照：Web `Input`、`Textarea`、`Select` 預設為 bordered，md 採 16px 文字、16px 水平內距、12px 圓角與奶油表面，單行最小高度 48px；正常邊框 1px、聚焦 1.5px、錯誤且聚焦 2px，停用時保留表面與可讀文字。`floatingLabel` 可在空白未聚焦時置於欄內，聚焦或填入後縮至 12px 並停留在上邊框。Web 明確指定的 flat／faded／underlined 保留原有外觀，sm 精簡欄位保留滑鼠 32px／觸控至少 44px。這是共用欄位的收斂，不代表全部輸入表面或全域 control token 已統一：買家填色為不透明 `#fffdf7`、hint 為 `#72796e`；賣家填色為同色 245/255 透明度、hint 為 `#42493f`。Web 錯誤文字維持較深的 `danger-text` 可讀性角色，且沿用自己的深色 theme 與原生操作語意；App 專用手機欄位、dropdown 及平台字體仍需分別比較。
 

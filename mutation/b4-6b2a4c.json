@@ -1,0 +1,49 @@
+{
+  "mutants": [
+    {
+      "id": "d92-effective-capabilities-ignore-the-current-authorization",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/session/session.go",
+      "old": "\treturn model.IntersectCapabilities(held, model.ToCapabilities(auth.GrantedCapabilities)), nil\n",
+      "new": "\t_ = auth\n\treturn held, nil\n",
+      "test": "internal/modules/delegation ^TestAuthorizationDowngradeDeniesTheRemovedCapabilityOnAnActiveSession$",
+      "why": "the request uses the capabilities fixed at session start, so a downgraded authorization no longer removes them"
+    },
+    {
+      "id": "d92-effective-capabilities-become-a-union",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/session/session.go",
+      "old": "\treturn model.IntersectCapabilities(held, model.ToCapabilities(auth.GrantedCapabilities)), nil\n",
+      "new": "\treturn model.ToCapabilities(auth.GrantedCapabilities), nil\n",
+      "test": "internal/modules/delegation ^TestAuthorizationDowngradeDeniesTheRemovedCapabilityOnAnActiveSession$",
+      "why": "the current authorization alone decides, so raising it gives a running session capabilities it never started with"
+    },
+    {
+      "id": "migration-leaves-one-lowercase-audit-capability",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/db/migrations/20261213034324_capability_storage_codes_and_drop_module_idempotency.sql",
+      "old": "SET \"capability\" = upper(replace(\"capability\", '.', '_'));",
+      "new": "SET \"capability\" = \"capability\";",
+      "test": "internal/modules/delegation ^TestCapabilityMigrationMapsOldCodesToUpperSnake$",
+      "why": "one table keeps the old lowercase code after the migration"
+    },
+    {
+      "id": "migration-reorders-session-capabilities",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/db/migrations/20261213034324_capability_storage_codes_and_drop_module_idempotency.sql",
+      "old": "UPDATE \"delegation\".\"delegated_operation_sessions\" SET \"capabilities\" = ARRAY(SELECT upper(replace(u.c, '.', '_')) FROM unnest(\"capabilities\") WITH ORDINALITY AS u(c, n) ORDER BY u.n);",
+      "new": "UPDATE \"delegation\".\"delegated_operation_sessions\" SET \"capabilities\" = ARRAY(SELECT upper(replace(u.c, '.', '_')) FROM unnest(\"capabilities\") WITH ORDINALITY AS u(c, n) ORDER BY u.n DESC);",
+      "test": "internal/modules/delegation ^TestCapabilityMigrationMapsOldCodesToUpperSnake$",
+      "why": "the stored order of a session's capabilities is not preserved"
+    },
+    {
+      "id": "legacy-wire-capability-sent-as-stored-code",
+      "stack": "go",
+      "file": "backend/internal/legacy/delegationservice/wire.go",
+      "old": "return strings.ToLower(strings.Replace(string(c), \"_\", \".\", 1))",
+      "new": "return string(c)",
+      "test": "internal/legacy/delegationservice ^TestCapabilitiesStayLowercaseDottedOnTheLegacyContract$",
+      "why": "the legacy gRPC leaks the stored UPPER_SNAKE code instead of the lowercase dotted wire value"
+    }
+  ]
+}

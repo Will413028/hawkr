@@ -1,18 +1,87 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { Code } from "@connectrpc/connect";
+import type { CollectionKind } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
+import type { AuditOrigin, AuthorizationAction, AuthorizationSource, AuthorizationStatusFilter, GrantOutcome, PreflightDenial } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import type { AssistantTool } from "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb";
 import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import type { HashtagMatch, ProductAvailability, ProductSort, ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
-import type { ContentKind, KYCField, KYCFlowStatus, MeasureBasis, MeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, PayUniState, RevokeReason, RiskGround, SellerRequirement, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { CampaignStatus, DiscountType, TargetType, VoucherOrigin, VoucherStatus } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+import type { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import type { SellerDelegationState } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_app_pb";
+import type { AuditAction, AuditResourceType, AuditResult, Capability, DelegationReason, DelegationStatus, RiskLevel } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
+import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
+import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import type { EarningsEntryStatus, EarningsEntryType, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentRefundStatus, PaymentReversalStatus, PaymentStatus, PaymentTopupStatus, PaymentTransferStatus, RequirementCollection } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
+import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { CommentState } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import type { UiMessage } from "./message";
 
 export type { DefaultErrorText, UiMessage } from "./message";
 
 export type UiTextKey =
+	| "admin.catalog.CollectionKind.COLLECTION_KIND_MANUAL"
+	| "admin.catalog.CollectionKind.COLLECTION_KIND_RULE"
+	| "admin.delegation.AuditOrigin.AUDIT_ORIGIN_INTERACTIVE"
+	| "admin.delegation.AuditOrigin.AUDIT_ORIGIN_SCHEDULED"
+	| "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_GRANT"
+	| "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_REINSTATE"
+	| "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_REVOKE"
+	| "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_UPDATE"
+	| "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_CONTRACT"
+	| "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_PLATFORM_POLICY"
+	| "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_TICKET"
+	| "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_CONTRACT"
+	| "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_PLATFORM_POLICY"
+	| "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_TICKET"
+	| "admin.delegation.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_EFFECTIVE"
+	| "admin.delegation.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_INEFFECTIVE"
+	| "admin.delegation.GrantOutcome.GRANT_OUTCOME_CREATED"
+	| "admin.delegation.GrantOutcome.GRANT_OUTCOME_REINSTATED"
+	| "admin.delegation.GrantOutcome.saved_notice.GRANT_OUTCOME_CREATED"
+	| "admin.delegation.GrantOutcome.saved_notice.GRANT_OUTCOME_REINSTATED"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_ACTOR_BUSY"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_NOT_FOUND"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_REVOKED"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_CAPABILITY_DENIED"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_BUSY"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_CLOSED"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE"
+	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_OPERABLE"
+	| "admin.moderation.CaseReport.outcome_unset"
+	| "assistant.AssistantTool.ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL"
+	| "assistant.AssistantTool.ASSISTANT_TOOL_GET_MY_ORDERS"
+	| "assistant.AssistantTool.ASSISTANT_TOOL_TRACK_MY_PACKAGE"
 	| "buyer.Gender.GENDER_FEMALE"
 	| "buyer.Gender.GENDER_MALE"
 	| "buyer.Gender.GENDER_OTHER"
+	| "buyer.Profile.deleted_name"
 	| "buyer.Profile.gender_unset"
+	| "catalog.HashtagMatch.HASHTAG_MATCH_ALL"
+	| "catalog.HashtagMatch.HASHTAG_MATCH_ANY"
+	| "catalog.Product.discontinued_notice"
+	| "catalog.ProductAvailability.PRODUCT_AVAILABILITY_DISCONTINUED"
+	| "catalog.ProductAvailability.PRODUCT_AVAILABILITY_IN_STOCK"
+	| "catalog.ProductAvailability.PRODUCT_AVAILABILITY_OUT_OF_STOCK"
+	| "catalog.ProductSort.PRODUCT_SORT_LATEST"
+	| "catalog.ProductSort.PRODUCT_SORT_PRICE_ASC"
+	| "catalog.ProductSort.PRODUCT_SORT_PRICE_DESC"
+	| "catalog.ProductSort.PRODUCT_SORT_RATING"
+	| "catalog.ProductSort.PRODUCT_SORT_RELEVANCE"
+	| "catalog.ProductSort.PRODUCT_SORT_SALES"
+	| "catalog.ProductStatus.PRODUCT_STATUS_ACTIVE"
+	| "catalog.ProductStatus.PRODUCT_STATUS_ARCHIVED"
+	| "catalog.ProductStatus.PRODUCT_STATUS_DRAFT"
+	| "chat.Message.unsupported_kind"
+	| "chat.Preview.erased"
+	| "chat.Preview.hidden"
+	| "chat.Preview.image"
 	| "common.PolicyCategory.POLICY_CATEGORY_COUNTERFEIT"
 	| "common.PolicyCategory.POLICY_CATEGORY_FAKE_CERTIFICATION"
 	| "common.PolicyCategory.POLICY_CATEGORY_FOOD_SAFETY"
@@ -27,6 +96,7 @@ export type UiTextKey =
 	| "common.PolicyCategory.POLICY_CATEGORY_PLATFORM_ABUSE"
 	| "common.PolicyCategory.POLICY_CATEGORY_PRIVACY"
 	| "common.PolicyCategory.POLICY_CATEGORY_PROHIBITED_GOODS"
+	| "common.PolicyCategory.POLICY_CATEGORY_SEXUAL_CONTENT"
 	| "common.PolicyCategory.POLICY_CATEGORY_SPAM"
 	| "common.PolicyCategory.POLICY_CATEGORY_UNLICENSED_SALE"
 	| "common.StoreCard.closed_store"
@@ -49,77 +119,258 @@ export type UiTextKey =
 	| "common.error.UNIMPLEMENTED"
 	| "common.error.UNKNOWN"
 	| "common.unknown"
+	| "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE"
+	| "coupon.CampaignStatus.CAMPAIGN_STATUS_DRAFT"
+	| "coupon.CampaignStatus.CAMPAIGN_STATUS_ENDED"
+	| "coupon.DiscountType.DISCOUNT_TYPE_CASH"
+	| "coupon.DiscountType.DISCOUNT_TYPE_PERCENT"
+	| "coupon.TargetType.TARGET_TYPE_ALL"
+	| "coupon.TargetType.TARGET_TYPE_COMPENSATION"
+	| "coupon.TargetType.TARGET_TYPE_DESIGNATED"
+	| "coupon.TargetType.TARGET_TYPE_MEMBER"
+	| "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM"
+	| "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION"
+	| "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT"
+	| "coupon.VoucherStatus.VOUCHER_STATUS_AVAILABLE"
+	| "coupon.VoucherStatus.VOUCHER_STATUS_LOCKED"
+	| "coupon.VoucherStatus.VOUCHER_STATUS_REDEEMED"
+	| "coupon.VoucherStatus.VOUCHER_STATUS_VOIDED"
+	| "crm.CustomerSort.CUSTOMER_SORT_FIRST_ORDER_TIME"
+	| "crm.CustomerSort.CUSTOMER_SORT_ORDER_COUNT"
+	| "crm.CustomerSort.CUSTOMER_SORT_TOTAL_SPENT"
+	| "crm.CustomerType.CUSTOMER_TYPE_NORMAL"
+	| "crm.CustomerType.CUSTOMER_TYPE_VIP"
+	| "delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION"
+	| "delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD"
+	| "delegation.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL"
+	| "delegation.AuditAction.AUDIT_ACTION_ORDER_READ"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_CREATE"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_PUBLISH"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_READ"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_UNPUBLISH"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_UPDATE"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_CREATE"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DELETE"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DRAFT"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_PUBLISH"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_READ"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_ADJUST"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_SET"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UNPUBLISH"
+	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UPDATE"
+	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_COVER_UPDATE"
+	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_LOGO_UPDATE"
+	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_READ"
+	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_UPDATE"
+	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_MEDIA"
+	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_ORDER"
+	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_POST"
+	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_PRODUCT"
+	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_STOREFRONT"
+	| "delegation.AuditResult.AUDIT_RESULT_FAILED"
+	| "delegation.AuditResult.AUDIT_RESULT_PENDING"
+	| "delegation.AuditResult.AUDIT_RESULT_REPLAYED"
+	| "delegation.AuditResult.AUDIT_RESULT_SUCCEEDED"
+	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_FAILED"
+	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_PENDING"
+	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_REPLAYED"
+	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_SUCCEEDED"
+	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_FAILED"
+	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_PENDING"
+	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_REPLAYED"
+	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_SUCCEEDED"
+	| "delegation.AuditResult.pending_notice.AUDIT_RESULT_PENDING"
+	| "delegation.Capability.CAPABILITY_MEDIA_UPLOAD"
+	| "delegation.Capability.CAPABILITY_ORDERS_READ"
+	| "delegation.Capability.CAPABILITY_POSTS_PUBLISH"
+	| "delegation.Capability.CAPABILITY_POSTS_READ"
+	| "delegation.Capability.CAPABILITY_POSTS_WRITE"
+	| "delegation.Capability.CAPABILITY_PRODUCTS_DELETE"
+	| "delegation.Capability.CAPABILITY_PRODUCTS_PUBLISH"
+	| "delegation.Capability.CAPABILITY_PRODUCTS_READ"
+	| "delegation.Capability.CAPABILITY_PRODUCTS_WRITE"
+	| "delegation.Capability.CAPABILITY_STOREFRONT_READ"
+	| "delegation.Capability.CAPABILITY_STOREFRONT_WRITE"
+	| "delegation.DelegationReason.DELEGATION_REASON_CONTENT_GOVERNANCE"
+	| "delegation.DelegationReason.DELEGATION_REASON_PLATFORM_MAINTENANCE"
+	| "delegation.DelegationReason.DELEGATION_REASON_SELLER_REQUEST"
+	| "delegation.DelegationReason.seller_view.DELEGATION_REASON_CONTENT_GOVERNANCE"
+	| "delegation.DelegationReason.seller_view.DELEGATION_REASON_PLATFORM_MAINTENANCE"
+	| "delegation.DelegationReason.seller_view.DELEGATION_REASON_SELLER_REQUEST"
+	| "delegation.DelegationStatus.DELEGATION_STATUS_ACTIVE"
+	| "delegation.DelegationStatus.DELEGATION_STATUS_EXPIRED"
+	| "delegation.DelegationStatus.DELEGATION_STATUS_REVOKED"
+	| "delegation.DelegationStatus.duration_unknown.DELEGATION_STATUS_REVOKED"
+	| "delegation.DelegationStatus.open_end_text.DELEGATION_STATUS_ACTIVE"
+	| "delegation.RiskLevel.RISK_LEVEL_HIGH"
+	| "delegation.RiskLevel.RISK_LEVEL_LOW"
+	| "delegation.RiskLevel.RISK_LEVEL_MEDIUM"
+	| "delegation.RiskLevel.operation_badge.RISK_LEVEL_HIGH"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ENDED"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_EXPIRED"
+	| "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_REVOKED"
+	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION"
+	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_POSTS"
+	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS"
+	| "media.RejectReason.REJECT_REASON_CHECKSUM_MISMATCH"
+	| "media.RejectReason.REJECT_REASON_EXPIRED"
+	| "media.RejectReason.REJECT_REASON_PROCESSING_FAILED"
+	| "media.RejectReason.REJECT_REASON_SIZE_MISMATCH"
+	| "media.RejectReason.REJECT_REASON_UNRECOGNIZED_FORMAT"
+	| "moderation.CommunityReport.outcome_unset"
+	| "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION"
+	| "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION"
+	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER"
+	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE"
+	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT"
+	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY"
+	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_POST"
+	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW"
+	| "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_AFTERSALES"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_ANNOUNCEMENT"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_CHAT"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_COMMENT"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_COUPON"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_FOLLOW"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_FOLLOWED_STORE_POST"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_LIKE"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_ORDER"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_PAYOUT"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_PROCUREMENT"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_RESTOCK"
+	| "notification.NotificationCategory.NOTIFICATION_CATEGORY_REVIEW"
+	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL"
+	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_INBOX"
+	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH"
+	| "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_COMPLETED"
+	| "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_FAILED"
+	| "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_PENDING"
+	| "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL"
+	| "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TOP_UP"
+	| "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TRANSFER"
+	| "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED"
+	| "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_DISABLED"
+	| "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ENABLED"
+	| "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_NOT_CREATED"
+	| "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_UNDER_REVIEW"
+	| "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_PAYMENT"
+	| "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REFUND"
+	| "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REVERSAL"
+	| "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TOPUP"
+	| "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TRANSFER"
+	| "payment.PaymentAnomalyOutcome.PAYMENT_ANOMALY_OUTCOME_FAILED"
+	| "payment.PaymentAnomalyOutcome.PAYMENT_ANOMALY_OUTCOME_SUCCEEDED"
+	| "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_DUPLICATE"
+	| "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER"
+	| "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED"
+	| "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED"
+	| "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_ANOMALY"
+	| "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_NONE"
+	| "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_RELEASED"
+	| "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSED"
+	| "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSING"
+	| "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_WAITING"
+	| "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY"
+	| "payment.PaymentStatus.PAYMENT_STATUS_AWAITING_PAYMENT"
+	| "payment.PaymentStatus.PAYMENT_STATUS_CANCELED"
+	| "payment.PaymentStatus.PAYMENT_STATUS_CREATE_FAILED"
+	| "payment.PaymentStatus.PAYMENT_STATUS_CREATING"
+	| "payment.PaymentStatus.PAYMENT_STATUS_PROCESSING"
+	| "payment.PaymentStatus.PAYMENT_STATUS_SUCCEEDED"
+	| "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_ANOMALY"
+	| "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_DONE"
+	| "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_NONE"
+	| "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_RELEASED"
+	| "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_SENDING"
+	| "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_WAITING"
+	| "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_ANOMALY"
+	| "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_FAILED"
+	| "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_PENDING"
+	| "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_SUCCEEDED"
+	| "payment.RequirementCollection.REQUIREMENT_COLLECTION_PLATFORM"
+	| "payment.RequirementCollection.REQUIREMENT_COLLECTION_PROVIDER"
+	| "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED"
+	| "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_TERMINAL"
+	| "procurement.CancelDisposition.CANCEL_DISPOSITION_REQUESTED"
+	| "procurement.CancelDisposition.CANCEL_DISPOSITION_TOO_LATE"
+	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_ACCEPTABLE"
+	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_EXPIRED"
+	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_INELIGIBLE"
+	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_SUPERSEDED"
+	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_WITHDRAWN"
+	| "procurement.RejectionReason.REJECTION_REASON_BUDGET_RANGE"
+	| "procurement.RejectionReason.REJECTION_REASON_CITY_UNRECOGNIZED"
+	| "procurement.RejectionReason.REJECTION_REASON_DATE_FORMAT"
+	| "procurement.RejectionReason.REJECTION_REASON_DATE_MISSING_YEAR"
+	| "procurement.RejectionReason.REJECTION_REASON_DATE_PAST"
+	| "procurement.RejectionReason.REJECTION_REASON_DATE_TOO_FAR"
+	| "procurement.RejectionReason.REJECTION_REASON_EMPTY"
+	| "procurement.RejectionReason.REJECTION_REASON_QUANTITY_RANGE"
+	| "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_NO_ITEM"
+	| "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_NO_LABEL"
+	| "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_UNKNOWN_KIND"
+	| "procurement.RejectionReason.REJECTION_REASON_TRUNCATED"
+	| "procurement.RejectionReason.REJECTION_REASON_UNIT_NOT_ALLOWED"
+	| "procurement.RunFailureReason.RUN_FAILURE_REASON_ANSWER_REJECTED"
+	| "procurement.RunFailureReason.RUN_FAILURE_REASON_ITEM_CATEGORY_UNAVAILABLE"
+	| "procurement.RunFailureReason.RUN_FAILURE_REASON_MODEL_UNAVAILABLE"
+	| "procurement.RunFailureReason.RUN_FAILURE_REASON_SEARCH_FAILED"
+	| "procurement.RunFailureReason.RUN_FAILURE_REASON_TURN_PIPELINE_ERROR"
+	| "procurement.RunFailureReason.RUN_FAILURE_REASON_WORKER_LOST"
+	| "review.Review.rating_label_1"
+	| "review.Review.rating_label_2"
+	| "review.Review.rating_label_3"
+	| "review.Review.rating_label_4"
+	| "review.Review.rating_label_5"
+	| "review.ReviewAuthor.anonymous_name"
+	| "seller.ContentKind.CONTENT_KIND_CHAT_MESSAGE"
 	| "seller.ContentKind.CONTENT_KIND_COMMENT"
 	| "seller.ContentKind.CONTENT_KIND_FORUM_ENTRY"
 	| "seller.ContentKind.CONTENT_KIND_POST"
-	| "seller.KYCField.KYC_FIELD_BANK_ACCOUNT"
-	| "seller.KYCField.KYC_FIELD_BANK_BOOK"
-	| "seller.KYCField.KYC_FIELD_BANK_CODE"
-	| "seller.KYCField.KYC_FIELD_BANK_NAME"
-	| "seller.KYCField.KYC_FIELD_BIRTH_DATE"
+	| "seller.ContentKind.CONTENT_KIND_PRODUCT"
+	| "seller.ContentKind.CONTENT_KIND_REVIEW_REPLY"
+	| "seller.InquiryKind.INQUIRY_KIND_EXPLANATION"
+	| "seller.InquiryKind.INQUIRY_KIND_RECORDS"
+	| "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_EMAIL"
+	| "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_MESSAGING"
+	| "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_OTHER"
+	| "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_PHONE"
+	| "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_SELLER_CENTER"
+	| "seller.InquiryState.INQUIRY_STATE_OPEN"
+	| "seller.InquiryState.INQUIRY_STATE_REPLIED"
+	| "seller.InquiryState.INQUIRY_STATE_WITHDRAWN"
+	| "seller.KYCApplication.decide_time"
+	| "seller.KYCApplication.submit_time"
 	| "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_ADDRESS"
 	| "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS"
 	| "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_NAME"
 	| "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_PHONE"
 	| "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_REGISTER_DATE"
-	| "seller.KYCField.KYC_FIELD_BUSINESS_REP_ID_CARD_NO"
 	| "seller.KYCField.KYC_FIELD_BUSINESS_TAX_ID"
-	| "seller.KYCField.KYC_FIELD_ENGLISH_NAME"
-	| "seller.KYCField.KYC_FIELD_ID_CARD_BACK"
-	| "seller.KYCField.KYC_FIELD_ID_CARD_FRONT"
-	| "seller.KYCField.KYC_FIELD_ID_CARD_ISSUE_DATE"
-	| "seller.KYCField.KYC_FIELD_ID_CARD_ISSUE_LOCATION"
-	| "seller.KYCField.KYC_FIELD_ID_CARD_ISSUE_TYPE"
-	| "seller.KYCField.KYC_FIELD_INDIVIDUAL_ID_CARD_NO"
 	| "seller.KYCField.KYC_FIELD_PRODUCT_TYPE"
-	| "seller.KYCField.KYC_FIELD_REAL_NAME"
 	| "seller.KYCField.KYC_FIELD_WEBSITE_URL"
-	| "seller.KYCFlowStatus.KYC_FLOW_STATUS_APPROVED"
-	| "seller.KYCFlowStatus.KYC_FLOW_STATUS_BINDING"
-	| "seller.KYCFlowStatus.KYC_FLOW_STATUS_BIND_FAILED"
-	| "seller.KYCFlowStatus.KYC_FLOW_STATUS_DRAFT"
-	| "seller.KYCFlowStatus.KYC_FLOW_STATUS_FORWARDED"
-	| "seller.KYCFlowStatus.KYC_FLOW_STATUS_NOT_STARTED"
-	| "seller.KYCFlowStatus.KYC_FLOW_STATUS_PAYUNI_REJECTED"
-	| "seller.KYCFlowStatus.KYC_FLOW_STATUS_PENDING_INFO"
-	| "seller.KYCFlowStatus.KYC_FLOW_STATUS_REJECTED"
-	| "seller.KYCFlowStatus.KYC_FLOW_STATUS_SUBMITTED"
-	| "seller.KYCFlowStatus.KYC_FLOW_STATUS_UNDER_REVIEW"
-	| "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_BINDING"
-	| "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_BIND_FAILED"
-	| "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_DRAFT"
-	| "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_FORWARDED"
-	| "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_NOT_STARTED"
-	| "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_PAYUNI_REJECTED"
-	| "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_PENDING_INFO"
-	| "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_REJECTED"
-	| "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_SUBMITTED"
-	| "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_UNDER_REVIEW"
-	| "seller.KYCFlowStatus.banner_description.KYC_FLOW_STATUS_APPROVED"
-	| "seller.KYCFlowStatus.banner_description.KYC_FLOW_STATUS_DRAFT"
-	| "seller.KYCFlowStatus.banner_description.KYC_FLOW_STATUS_NOT_STARTED"
-	| "seller.KYCFlowStatus.banner_description.KYC_FLOW_STATUS_REJECTED"
-	| "seller.KYCFlowStatus.banner_description.KYC_FLOW_STATUS_SUBMITTED"
-	| "seller.KYCFlowStatus.banner_title.KYC_FLOW_STATUS_APPROVED"
-	| "seller.KYCFlowStatus.banner_title.KYC_FLOW_STATUS_DRAFT"
-	| "seller.KYCFlowStatus.banner_title.KYC_FLOW_STATUS_NOT_STARTED"
-	| "seller.KYCFlowStatus.banner_title.KYC_FLOW_STATUS_REJECTED"
-	| "seller.KYCFlowStatus.banner_title.KYC_FLOW_STATUS_SUBMITTED"
-	| "seller.KYCFlowStatus.gate_heading.KYC_FLOW_STATUS_APPROVED"
-	| "seller.KYCFlowStatus.gate_heading.KYC_FLOW_STATUS_DRAFT"
-	| "seller.KYCFlowStatus.gate_heading.KYC_FLOW_STATUS_NOT_STARTED"
-	| "seller.KYCFlowStatus.gate_heading.KYC_FLOW_STATUS_REJECTED"
-	| "seller.KYCFlowStatus.gate_heading.KYC_FLOW_STATUS_SUBMITTED"
-	| "seller.KYCFlowStatus.gate_message.KYC_FLOW_STATUS_APPROVED"
-	| "seller.KYCFlowStatus.gate_message.KYC_FLOW_STATUS_DRAFT"
-	| "seller.KYCFlowStatus.gate_message.KYC_FLOW_STATUS_NOT_STARTED"
-	| "seller.KYCFlowStatus.gate_message.KYC_FLOW_STATUS_REJECTED"
-	| "seller.KYCFlowStatus.gate_message.KYC_FLOW_STATUS_SUBMITTED"
+	| "seller.KYCStatus.KYC_STATUS_APPROVED"
+	| "seller.KYCStatus.KYC_STATUS_CANCELLED"
+	| "seller.KYCStatus.KYC_STATUS_DRAFT"
+	| "seller.KYCStatus.KYC_STATUS_REJECTED"
+	| "seller.KYCStatus.KYC_STATUS_SUBMITTED"
 	| "seller.Measure.appeal_deadline"
 	| "seller.Measure.meta_kind"
 	| "seller.Measure.meta_severity"
 	| "seller.Measure.meta_termination_ground"
 	| "seller.Measure.rejection_cooldown_warning"
+	| "seller.Measure.removed_contents_cleared"
+	| "seller.Measure.removed_contents_heading"
 	| "seller.Measure.suspension_active_open"
 	| "seller.Measure.suspension_active_until"
 	| "seller.Measure.suspension_ended"
@@ -129,6 +380,7 @@ export type UiTextKey =
 	| "seller.Measure.title_fallback"
 	| "seller.Measure.title_risk"
 	| "seller.Measure.title_risk_fallback"
+	| "seller.Measure.view_content_link"
 	| "seller.MeasureBasis.MEASURE_BASIS_CONTRACT"
 	| "seller.MeasureBasis.MEASURE_BASIS_RISK"
 	| "seller.MeasureBasis.MEASURE_BASIS_VIOLATION"
@@ -154,20 +406,34 @@ export type UiTextKey =
 	| "seller.MeasureState.MEASURE_STATE_ISSUED"
 	| "seller.MeasureState.MEASURE_STATE_REVOKED"
 	| "seller.MeasureState.MEASURE_STATE_SCHEDULED"
-	| "seller.PayUniState.PAY_UNI_STATE_APPROVED"
-	| "seller.PayUniState.PAY_UNI_STATE_CONTACT_SUPPORT"
-	| "seller.PayUniState.PAY_UNI_STATE_FIXABLE"
-	| "seller.PayUniState.PAY_UNI_STATE_FIX_VIA_SUPPORT"
-	| "seller.PayUniState.PAY_UNI_STATE_PENDING_INFO"
-	| "seller.PayUniState.PAY_UNI_STATE_RETRY_LATER"
-	| "seller.PayUniState.PAY_UNI_STATE_REVIEWING"
-	| "seller.PayUniState.PAY_UNI_STATE_TERMINATED"
+	| "seller.OnboardingAction.button.ONBOARDING_ACTION_CONTACT_SUPPORT"
+	| "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_PROFILE"
+	| "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE"
+	| "seller.OnboardingAction.button.ONBOARDING_ACTION_START_PAYMENT_ONBOARDING"
+	| "seller.OnboardingAction.button.ONBOARDING_ACTION_SUBMIT_CERTIFICATION"
+	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT"
+	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PLATFORM_REVIEW"
+	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PROFILE"
+	| "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_SHIPPING_FEE"
+	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT"
+	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PLATFORM_REVIEW"
+	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PROFILE"
+	| "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_SHIPPING_FEE"
+	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT"
+	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PLATFORM_REVIEW"
+	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE"
+	| "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE"
+	| "seller.PaymentAccount.payouts_inactive_note"
+	| "seller.ReportOutcome.REPORT_OUTCOME_ABUSIVE"
+	| "seller.ReportOutcome.REPORT_OUTCOME_ACTION_TAKEN"
+	| "seller.ReportOutcome.REPORT_OUTCOME_DUPLICATE"
+	| "seller.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT"
+	| "seller.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION"
 	| "seller.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION"
 	| "seller.RevokeReason.REVOKE_REASON_APPEAL_ACCEPTED"
+	| "seller.RevokeReason.REVOKE_REASON_CASCADED"
 	| "seller.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION"
-	| "seller.RevokeReason.REVOKE_REASON_FINDING_REVOKED"
 	| "seller.RevokeReason.REVOKE_REASON_OTHER"
-	| "seller.RevokeReason.REVOKE_REASON_SOURCE_REVOKED"
 	| "seller.RiskGround.RISK_GROUND_EXTERNAL_ORDER"
 	| "seller.RiskGround.RISK_GROUND_FOOD_SAFETY"
 	| "seller.RiskGround.RISK_GROUND_FRAUD"
@@ -176,12 +442,10 @@ export type UiTextKey =
 	| "seller.RiskGround.RISK_GROUND_PERSONAL_DATA"
 	| "seller.RiskGround.RISK_GROUND_SECURITY"
 	| "seller.RiskGround.RISK_GROUND_TRANSACTION"
-	| "seller.SellerPayUni.fix_fields_heading"
-	| "seller.SellerPayUni.reason_heading"
-	| "seller.SellerRequirement.SELLER_REQUIREMENT_KYC_APPROVED"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_LOGO"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED"
+	| "seller.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_NAME"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_TOWN_CODE"
@@ -190,6 +454,7 @@ export type UiTextKey =
 	| "seller.StoreField.STORE_FIELD_CONTACT_NAME"
 	| "seller.StoreField.STORE_FIELD_CONTACT_PHONE"
 	| "seller.StoreField.STORE_FIELD_SUPPORT_EMAIL"
+	| "seller.StoreReport.outcome_unset"
 	| "seller.TerminationGround.TERMINATION_GROUND_BANKRUPTCY"
 	| "seller.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS"
 	| "seller.TerminationGround.TERMINATION_GROUND_DISSOLUTION"
@@ -205,9 +470,10 @@ export type UiTextKey =
 	| "seller.ViolationSeverity.VIOLATION_SEVERITY_HIGH"
 	| "seller.ViolationSeverity.VIOLATION_SEVERITY_LOW"
 	| "seller.ViolationSeverity.VIOLATION_SEVERITY_MEDIUM"
+	| "social.CommentState.placeholder.COMMENT_STATE_DELETED"
+	| "social.CommentState.placeholder.COMMENT_STATE_HIDDEN"
 	;
 
-/** seller.MeasureKind 的值號到值名；ICU select 的分支用值名。 */
 export const SELLER_MEASURE_KIND_NAME: Readonly<Record<number, string>> = {
 	1: "MEASURE_KIND_WARNING",
 	2: "MEASURE_KIND_SUSPENSION",
@@ -215,11 +481,136 @@ export const SELLER_MEASURE_KIND_NAME: Readonly<Record<number, string>> = {
 	4: "MEASURE_KIND_CONTENT_TAKEDOWN",
 };
 
-/** seller.MeasureRequestKind 的值號到值名；ICU select 的分支用值名。 */
 export const SELLER_MEASURE_REQUEST_KIND_NAME: Readonly<Record<number, string>> = {
 	1: "MEASURE_REQUEST_KIND_APPEAL",
 	2: "MEASURE_REQUEST_KIND_REMEDIATION",
 };
+
+const ADMIN_CATALOG_COLLECTION_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.catalog.CollectionKind.COLLECTION_KIND_RULE",
+	2: "admin.catalog.CollectionKind.COLLECTION_KIND_MANUAL",
+};
+
+export function adminCatalogCollectionKind(v: CollectionKind): UiMessage | undefined {
+	const key = ADMIN_CATALOG_COLLECTION_KIND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_AUDIT_ORIGIN: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.AuditOrigin.AUDIT_ORIGIN_INTERACTIVE",
+	2: "admin.delegation.AuditOrigin.AUDIT_ORIGIN_SCHEDULED",
+};
+
+export function adminDelegationAuditOrigin(v: AuditOrigin): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_AUDIT_ORIGIN[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_AUTHORIZATION_ACTION: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_GRANT",
+	2: "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_REINSTATE",
+	3: "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_UPDATE",
+	4: "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_REVOKE",
+};
+
+export function adminDelegationAuthorizationAction(v: AuthorizationAction): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_AUTHORIZATION_ACTION[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_AUTHORIZATION_SOURCE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_CONTRACT",
+	2: "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_TICKET",
+	3: "admin.delegation.AuthorizationSource.AUTHORIZATION_SOURCE_PLATFORM_POLICY",
+};
+
+export function adminDelegationAuthorizationSource(v: AuthorizationSource): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_AUTHORIZATION_SOURCE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_AUTHORIZATION_SOURCE_REFERENCE_HINT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_CONTRACT",
+	2: "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_TICKET",
+	3: "admin.delegation.AuthorizationSource.reference_hint.AUTHORIZATION_SOURCE_PLATFORM_POLICY",
+};
+
+export function adminDelegationAuthorizationSourceReferenceHint(v: AuthorizationSource): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_AUTHORIZATION_SOURCE_REFERENCE_HINT[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_AUTHORIZATION_STATUS_FILTER: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_EFFECTIVE",
+	2: "admin.delegation.AuthorizationStatusFilter.AUTHORIZATION_STATUS_FILTER_INEFFECTIVE",
+};
+
+export function adminDelegationAuthorizationStatusFilter(v: AuthorizationStatusFilter): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_AUTHORIZATION_STATUS_FILTER[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_GRANT_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.GrantOutcome.GRANT_OUTCOME_CREATED",
+	2: "admin.delegation.GrantOutcome.GRANT_OUTCOME_REINSTATED",
+};
+
+export function adminDelegationGrantOutcome(v: GrantOutcome): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_GRANT_OUTCOME[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_GRANT_OUTCOME_SAVED_NOTICE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.GrantOutcome.saved_notice.GRANT_OUTCOME_CREATED",
+	2: "admin.delegation.GrantOutcome.saved_notice.GRANT_OUTCOME_REINSTATED",
+};
+
+export function adminDelegationGrantOutcomeSavedNotice(v: GrantOutcome): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_GRANT_OUTCOME_SAVED_NOTICE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_DELEGATION_PREFLIGHT_DENIAL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED",
+	2: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE",
+	3: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_NOT_FOUND",
+	4: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_REVOKED",
+	5: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_CAPABILITY_DENIED",
+	6: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_OPERABLE",
+	7: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_CLOSED",
+	8: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_ACTOR_BUSY",
+	9: "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_BUSY",
+};
+
+export function adminDelegationPreflightDenial(v: PreflightDenial): UiMessage | undefined {
+	const key = ADMIN_DELEGATION_PREFLIGHT_DENIAL[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+export function adminModerationCaseReportOutcomeUnset(): UiMessage {
+	return { key: "admin.moderation.CaseReport.outcome_unset" };
+}
+
+const ASSISTANT_ASSISTANT_TOOL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "assistant.AssistantTool.ASSISTANT_TOOL_GET_MY_ORDERS",
+	2: "assistant.AssistantTool.ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL",
+	3: "assistant.AssistantTool.ASSISTANT_TOOL_TRACK_MY_PACKAGE",
+};
+
+export function assistantAssistantTool(v: AssistantTool): UiMessage | undefined {
+	const key = ASSISTANT_ASSISTANT_TOOL[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
 
 const BUYER_GENDER: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "buyer.Gender.GENDER_MALE",
@@ -227,16 +618,88 @@ const BUYER_GENDER: Readonly<Partial<Record<number, UiTextKey>>> = {
 	3: "buyer.Gender.GENDER_OTHER",
 };
 
-/** buyer.Gender 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function buyerGender(v: Gender): UiMessage | undefined {
 	const key = BUYER_GENDER[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** buyer.Profile.gender_unset */
+export function buyerProfileDeletedName(): UiMessage {
+	return { key: "buyer.Profile.deleted_name" };
+}
+
 export function buyerProfileGenderUnset(): UiMessage {
 	return { key: "buyer.Profile.gender_unset" };
+}
+
+const CATALOG_HASHTAG_MATCH: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "catalog.HashtagMatch.HASHTAG_MATCH_ANY",
+	2: "catalog.HashtagMatch.HASHTAG_MATCH_ALL",
+};
+
+export function catalogHashtagMatch(v: HashtagMatch): UiMessage | undefined {
+	const key = CATALOG_HASHTAG_MATCH[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+export function catalogProductDiscontinuedNotice(): UiMessage {
+	return { key: "catalog.Product.discontinued_notice" };
+}
+
+const CATALOG_PRODUCT_AVAILABILITY: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "catalog.ProductAvailability.PRODUCT_AVAILABILITY_IN_STOCK",
+	2: "catalog.ProductAvailability.PRODUCT_AVAILABILITY_OUT_OF_STOCK",
+	3: "catalog.ProductAvailability.PRODUCT_AVAILABILITY_DISCONTINUED",
+};
+
+export function catalogProductAvailability(v: ProductAvailability): UiMessage | undefined {
+	const key = CATALOG_PRODUCT_AVAILABILITY[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const CATALOG_PRODUCT_SORT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "catalog.ProductSort.PRODUCT_SORT_LATEST",
+	2: "catalog.ProductSort.PRODUCT_SORT_PRICE_ASC",
+	3: "catalog.ProductSort.PRODUCT_SORT_PRICE_DESC",
+	4: "catalog.ProductSort.PRODUCT_SORT_SALES",
+	5: "catalog.ProductSort.PRODUCT_SORT_RATING",
+	6: "catalog.ProductSort.PRODUCT_SORT_RELEVANCE",
+};
+
+export function catalogProductSort(v: ProductSort): UiMessage | undefined {
+	const key = CATALOG_PRODUCT_SORT[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const CATALOG_PRODUCT_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "catalog.ProductStatus.PRODUCT_STATUS_DRAFT",
+	2: "catalog.ProductStatus.PRODUCT_STATUS_ACTIVE",
+	3: "catalog.ProductStatus.PRODUCT_STATUS_ARCHIVED",
+};
+
+export function catalogProductStatus(v: ProductStatus): UiMessage | undefined {
+	const key = CATALOG_PRODUCT_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+export function chatMessageUnsupportedKind(): UiMessage {
+	return { key: "chat.Message.unsupported_kind" };
+}
+
+export function chatPreviewErased(): UiMessage {
+	return { key: "chat.Preview.erased" };
+}
+
+export function chatPreviewHidden(): UiMessage {
+	return { key: "chat.Preview.hidden" };
+}
+
+export function chatPreviewImage(): UiMessage {
+	return { key: "chat.Preview.image" };
 }
 
 const COMMON_POLICY_CATEGORY: Readonly<Partial<Record<number, UiTextKey>>> = {
@@ -256,16 +719,15 @@ const COMMON_POLICY_CATEGORY: Readonly<Partial<Record<number, UiTextKey>>> = {
 	14: "common.PolicyCategory.POLICY_CATEGORY_SPAM",
 	15: "common.PolicyCategory.POLICY_CATEGORY_HARASSMENT",
 	16: "common.PolicyCategory.POLICY_CATEGORY_HATE",
+	17: "common.PolicyCategory.POLICY_CATEGORY_SEXUAL_CONTENT",
 };
 
-/** common.PolicyCategory 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function commonPolicyCategory(v: PolicyCategory): UiMessage | undefined {
 	const key = COMMON_POLICY_CATEGORY[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** common.StoreCard.closed_store */
 export function commonStoreCardClosedStore(): UiMessage {
 	return { key: "common.StoreCard.closed_store" };
 }
@@ -276,7 +738,6 @@ const COMMON_STORE_CARD_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
 	3: "common.StoreCardStatus.STORE_CARD_STATUS_CLOSED",
 };
 
-/** common.StoreCardStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function commonStoreCardStatus(v: StoreCardStatus): UiMessage | undefined {
 	const key = COMMON_STORE_CARD_STATUS[v];
 	if (key === undefined) return undefined;
@@ -301,239 +762,811 @@ const COMMON_ERROR: Readonly<Partial<Record<Code, UiTextKey>>> = {
 	[Code.Unknown]: "common.error.UNKNOWN",
 };
 
-/** Connect code 的預設文字；Canceled 不顯示，回 undefined。 */
 export function commonError(code: Code): UiMessage | undefined {
 	const key = COMMON_ERROR[code];
 	return key === undefined ? undefined : { key };
 }
 
-/** 不認得的值與 UNSPECIFIED 一律顯示的文字。 */
 export function commonUnknown(): UiMessage {
 	return { key: "common.unknown" };
+}
+
+const COUPON_CAMPAIGN_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "coupon.CampaignStatus.CAMPAIGN_STATUS_DRAFT",
+	2: "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE",
+	3: "coupon.CampaignStatus.CAMPAIGN_STATUS_ENDED",
+};
+
+export function couponCampaignStatus(v: CampaignStatus): UiMessage | undefined {
+	const key = COUPON_CAMPAIGN_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const COUPON_DISCOUNT_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "coupon.DiscountType.DISCOUNT_TYPE_CASH",
+	2: "coupon.DiscountType.DISCOUNT_TYPE_PERCENT",
+};
+
+export function couponDiscountType(v: DiscountType): UiMessage | undefined {
+	const key = COUPON_DISCOUNT_TYPE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const COUPON_TARGET_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "coupon.TargetType.TARGET_TYPE_ALL",
+	2: "coupon.TargetType.TARGET_TYPE_MEMBER",
+	3: "coupon.TargetType.TARGET_TYPE_DESIGNATED",
+	4: "coupon.TargetType.TARGET_TYPE_COMPENSATION",
+};
+
+export function couponTargetType(v: TargetType): UiMessage | undefined {
+	const key = COUPON_TARGET_TYPE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const COUPON_VOUCHER_ORIGIN: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM",
+	2: "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT",
+	3: "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION",
+};
+
+export function couponVoucherOrigin(v: VoucherOrigin): UiMessage | undefined {
+	const key = COUPON_VOUCHER_ORIGIN[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const COUPON_VOUCHER_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "coupon.VoucherStatus.VOUCHER_STATUS_AVAILABLE",
+	2: "coupon.VoucherStatus.VOUCHER_STATUS_LOCKED",
+	3: "coupon.VoucherStatus.VOUCHER_STATUS_REDEEMED",
+	4: "coupon.VoucherStatus.VOUCHER_STATUS_VOIDED",
+};
+
+export function couponVoucherStatus(v: VoucherStatus): UiMessage | undefined {
+	const key = COUPON_VOUCHER_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const CRM_CUSTOMER_SORT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "crm.CustomerSort.CUSTOMER_SORT_FIRST_ORDER_TIME",
+	2: "crm.CustomerSort.CUSTOMER_SORT_TOTAL_SPENT",
+	3: "crm.CustomerSort.CUSTOMER_SORT_ORDER_COUNT",
+};
+
+export function crmCustomerSort(v: CustomerSort): UiMessage | undefined {
+	const key = CRM_CUSTOMER_SORT[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const CRM_CUSTOMER_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "crm.CustomerType.CUSTOMER_TYPE_NORMAL",
+	2: "crm.CustomerType.CUSTOMER_TYPE_VIP",
+};
+
+export function crmCustomerType(v: CustomerType): UiMessage | undefined {
+	const key = CRM_CUSTOMER_TYPE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_ACTION: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_UPDATE",
+	2: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_LOGO_UPDATE",
+	3: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_COVER_UPDATE",
+	4: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_CREATE",
+	5: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UPDATE",
+	6: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_PUBLISH",
+	7: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UNPUBLISH",
+	8: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH",
+	9: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DELETE",
+	10: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_ADJUST",
+	11: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_SET",
+	12: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DRAFT",
+	13: "delegation.AuditAction.AUDIT_ACTION_POST_CREATE",
+	14: "delegation.AuditAction.AUDIT_ACTION_POST_UPDATE",
+	15: "delegation.AuditAction.AUDIT_ACTION_POST_PUBLISH",
+	16: "delegation.AuditAction.AUDIT_ACTION_POST_UNPUBLISH",
+	17: "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE",
+	18: "delegation.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL",
+	19: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_READ",
+	20: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_READ",
+	21: "delegation.AuditAction.AUDIT_ACTION_POST_READ",
+	22: "delegation.AuditAction.AUDIT_ACTION_ORDER_READ",
+	23: "delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION",
+	24: "delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD",
+};
+
+export function delegationAuditAction(v: AuditAction): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_ACTION[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_RESOURCE_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_STOREFRONT",
+	2: "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_PRODUCT",
+	3: "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_POST",
+	4: "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_ORDER",
+	5: "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_MEDIA",
+};
+
+export function delegationAuditResourceType(v: AuditResourceType): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_RESOURCE_TYPE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_RESULT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditResult.AUDIT_RESULT_PENDING",
+	2: "delegation.AuditResult.AUDIT_RESULT_SUCCEEDED",
+	3: "delegation.AuditResult.AUDIT_RESULT_FAILED",
+	4: "delegation.AuditResult.AUDIT_RESULT_REPLAYED",
+};
+
+export function delegationAuditResult(v: AuditResult): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_RESULT[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_RESULT_DIFF_SUMMARY_EMPTY: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_PENDING",
+	2: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_SUCCEEDED",
+	3: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_FAILED",
+	4: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_REPLAYED",
+};
+
+export function delegationAuditResultDiffSummaryEmpty(v: AuditResult): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_RESULT_DIFF_SUMMARY_EMPTY[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_RESULT_NO_DIFF_NOTICE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_PENDING",
+	2: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_SUCCEEDED",
+	3: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_FAILED",
+	4: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_REPLAYED",
+};
+
+export function delegationAuditResultNoDiffNotice(v: AuditResult): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_RESULT_NO_DIFF_NOTICE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_AUDIT_RESULT_PENDING_NOTICE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.AuditResult.pending_notice.AUDIT_RESULT_PENDING",
+};
+
+export function delegationAuditResultPendingNotice(v: AuditResult): UiMessage | undefined {
+	const key = DELEGATION_AUDIT_RESULT_PENDING_NOTICE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_CAPABILITY: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.Capability.CAPABILITY_STOREFRONT_READ",
+	2: "delegation.Capability.CAPABILITY_STOREFRONT_WRITE",
+	3: "delegation.Capability.CAPABILITY_PRODUCTS_READ",
+	4: "delegation.Capability.CAPABILITY_PRODUCTS_WRITE",
+	5: "delegation.Capability.CAPABILITY_PRODUCTS_PUBLISH",
+	6: "delegation.Capability.CAPABILITY_PRODUCTS_DELETE",
+	7: "delegation.Capability.CAPABILITY_POSTS_READ",
+	8: "delegation.Capability.CAPABILITY_POSTS_WRITE",
+	9: "delegation.Capability.CAPABILITY_POSTS_PUBLISH",
+	10: "delegation.Capability.CAPABILITY_ORDERS_READ",
+	11: "delegation.Capability.CAPABILITY_MEDIA_UPLOAD",
+};
+
+export function delegationCapability(v: Capability): UiMessage | undefined {
+	const key = DELEGATION_CAPABILITY[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_DELEGATION_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.DelegationReason.DELEGATION_REASON_SELLER_REQUEST",
+	2: "delegation.DelegationReason.DELEGATION_REASON_PLATFORM_MAINTENANCE",
+	3: "delegation.DelegationReason.DELEGATION_REASON_CONTENT_GOVERNANCE",
+};
+
+export function delegationDelegationReason(v: DelegationReason): UiMessage | undefined {
+	const key = DELEGATION_DELEGATION_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_DELEGATION_REASON_SELLER_VIEW: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.DelegationReason.seller_view.DELEGATION_REASON_SELLER_REQUEST",
+	2: "delegation.DelegationReason.seller_view.DELEGATION_REASON_PLATFORM_MAINTENANCE",
+	3: "delegation.DelegationReason.seller_view.DELEGATION_REASON_CONTENT_GOVERNANCE",
+};
+
+export function delegationDelegationReasonSellerView(v: DelegationReason): UiMessage | undefined {
+	const key = DELEGATION_DELEGATION_REASON_SELLER_VIEW[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_DELEGATION_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.DelegationStatus.DELEGATION_STATUS_ACTIVE",
+	2: "delegation.DelegationStatus.DELEGATION_STATUS_EXPIRED",
+	3: "delegation.DelegationStatus.DELEGATION_STATUS_REVOKED",
+};
+
+export function delegationDelegationStatus(v: DelegationStatus): UiMessage | undefined {
+	const key = DELEGATION_DELEGATION_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_DELEGATION_STATUS_DURATION_UNKNOWN: Readonly<Partial<Record<number, UiTextKey>>> = {
+	3: "delegation.DelegationStatus.duration_unknown.DELEGATION_STATUS_REVOKED",
+};
+
+export function delegationDelegationStatusDurationUnknown(v: DelegationStatus): UiMessage | undefined {
+	const key = DELEGATION_DELEGATION_STATUS_DURATION_UNKNOWN[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_DELEGATION_STATUS_OPEN_END_TEXT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.DelegationStatus.open_end_text.DELEGATION_STATUS_ACTIVE",
+};
+
+export function delegationDelegationStatusOpenEndText(v: DelegationStatus): UiMessage | undefined {
+	const key = DELEGATION_DELEGATION_STATUS_OPEN_END_TEXT[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_RISK_LEVEL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.RiskLevel.RISK_LEVEL_LOW",
+	2: "delegation.RiskLevel.RISK_LEVEL_MEDIUM",
+	3: "delegation.RiskLevel.RISK_LEVEL_HIGH",
+};
+
+export function delegationRiskLevel(v: RiskLevel): UiMessage | undefined {
+	const key = DELEGATION_RISK_LEVEL[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_RISK_LEVEL_OPERATION_BADGE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	3: "delegation.RiskLevel.operation_badge.RISK_LEVEL_HIGH",
+};
+
+export function delegationRiskLevelOperationBadge(v: RiskLevel): UiMessage | undefined {
+	const key = DELEGATION_RISK_LEVEL_OPERATION_BADGE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DELEGATION_SELLER_DELEGATION_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ACTIVE",
+	2: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_ENDED",
+	3: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_EXPIRED",
+	4: "delegation.SellerDelegationState.SELLER_DELEGATION_STATE_REVOKED",
+};
+
+export function delegationSellerDelegationState(v: SellerDelegationState): UiMessage | undefined {
+	const key = DELEGATION_SELLER_DELEGATION_STATE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const DISCOVERY_HOME_BLOCK_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "discovery.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION",
+	2: "discovery.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS",
+	3: "discovery.HomeBlockKind.HOME_BLOCK_KIND_POSTS",
+};
+
+export function discoveryHomeBlockKind(v: HomeBlockKind): UiMessage | undefined {
+	const key = DISCOVERY_HOME_BLOCK_KIND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const MEDIA_REJECT_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "media.RejectReason.REJECT_REASON_UNRECOGNIZED_FORMAT",
+	2: "media.RejectReason.REJECT_REASON_SIZE_MISMATCH",
+	3: "media.RejectReason.REJECT_REASON_CHECKSUM_MISMATCH",
+	4: "media.RejectReason.REJECT_REASON_PROCESSING_FAILED",
+	5: "media.RejectReason.REJECT_REASON_EXPIRED",
+};
+
+export function mediaRejectReason(v: RejectReason): UiMessage | undefined {
+	const key = MEDIA_REJECT_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+export function moderationCommunityReportOutcomeUnset(): UiMessage {
+	return { key: "moderation.CommunityReport.outcome_unset" };
+}
+
+const MODERATION_REPORT_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = {
+	2: "moderation.ReportOutcome.REPORT_OUTCOME_VIOLATION",
+	3: "moderation.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION",
+};
+
+export function moderationReportOutcome(v: ReportOutcome): UiMessage | undefined {
+	const key = MODERATION_REPORT_OUTCOME[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const MODERATION_REPORT_TARGET_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "moderation.ReportTargetKind.REPORT_TARGET_KIND_POST",
+	2: "moderation.ReportTargetKind.REPORT_TARGET_KIND_COMMENT",
+	3: "moderation.ReportTargetKind.REPORT_TARGET_KIND_FORUM_ENTRY",
+	4: "moderation.ReportTargetKind.REPORT_TARGET_KIND_BUYER",
+	5: "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW",
+	6: "moderation.ReportTargetKind.REPORT_TARGET_KIND_CHAT_MESSAGE",
+	7: "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY",
+};
+
+export function moderationReportTargetKind(v: ReportTargetKind): UiMessage | undefined {
+	const key = MODERATION_REPORT_TARGET_KIND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const NOTIFICATION_NOTIFICATION_CATEGORY: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "notification.NotificationCategory.NOTIFICATION_CATEGORY_ORDER",
+	4: "notification.NotificationCategory.NOTIFICATION_CATEGORY_AFTERSALES",
+	5: "notification.NotificationCategory.NOTIFICATION_CATEGORY_PAYOUT",
+	6: "notification.NotificationCategory.NOTIFICATION_CATEGORY_ACCOUNT",
+	7: "notification.NotificationCategory.NOTIFICATION_CATEGORY_CHAT",
+	8: "notification.NotificationCategory.NOTIFICATION_CATEGORY_REVIEW",
+	9: "notification.NotificationCategory.NOTIFICATION_CATEGORY_COMMENT",
+	10: "notification.NotificationCategory.NOTIFICATION_CATEGORY_LIKE",
+	11: "notification.NotificationCategory.NOTIFICATION_CATEGORY_FOLLOW",
+	12: "notification.NotificationCategory.NOTIFICATION_CATEGORY_FOLLOWED_STORE_POST",
+	13: "notification.NotificationCategory.NOTIFICATION_CATEGORY_COUPON",
+	14: "notification.NotificationCategory.NOTIFICATION_CATEGORY_RESTOCK",
+	15: "notification.NotificationCategory.NOTIFICATION_CATEGORY_ANNOUNCEMENT",
+	16: "notification.NotificationCategory.NOTIFICATION_CATEGORY_PROCUREMENT",
+};
+
+export function notificationNotificationCategory(v: NotificationCategory): UiMessage | undefined {
+	const key = NOTIFICATION_NOTIFICATION_CATEGORY[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const NOTIFICATION_NOTIFICATION_CHANNEL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "notification.NotificationChannel.NOTIFICATION_CHANNEL_INBOX",
+	2: "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH",
+	3: "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL",
+};
+
+export function notificationNotificationChannel(v: NotificationChannel): UiMessage | undefined {
+	const key = NOTIFICATION_NOTIFICATION_CHANNEL[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_EARNINGS_ENTRY_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_PENDING",
+	2: "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_COMPLETED",
+	3: "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_FAILED",
+};
+
+export function paymentEarningsEntryStatus(v: EarningsEntryStatus): UiMessage | undefined {
+	const key = PAYMENT_EARNINGS_ENTRY_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_EARNINGS_ENTRY_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TRANSFER",
+	2: "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL",
+	3: "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TOP_UP",
+};
+
+export function paymentEarningsEntryType(v: EarningsEntryType): UiMessage | undefined {
+	const key = PAYMENT_EARNINGS_ENTRY_TYPE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_PAYMENT_ACCOUNT_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_NOT_CREATED",
+	2: "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_UNDER_REVIEW",
+	3: "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED",
+	4: "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ENABLED",
+	5: "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_DISABLED",
+};
+
+export function paymentPaymentAccountStatus(v: PaymentAccountStatus): UiMessage | undefined {
+	const key = PAYMENT_PAYMENT_ACCOUNT_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_PAYMENT_ANOMALY_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_PAYMENT",
+	2: "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TRANSFER",
+	3: "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REFUND",
+	4: "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REVERSAL",
+	5: "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TOPUP",
+};
+
+export function paymentPaymentAnomalyKind(v: PaymentAnomalyKind): UiMessage | undefined {
+	const key = PAYMENT_PAYMENT_ANOMALY_KIND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_PAYMENT_ANOMALY_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.PaymentAnomalyOutcome.PAYMENT_ANOMALY_OUTCOME_SUCCEEDED",
+	2: "payment.PaymentAnomalyOutcome.PAYMENT_ANOMALY_OUTCOME_FAILED",
+};
+
+export function paymentPaymentAnomalyOutcome(v: PaymentAnomalyOutcome): UiMessage | undefined {
+	const key = PAYMENT_PAYMENT_ANOMALY_OUTCOME[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_PAYMENT_ANOMALY_RESOLUTION_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED",
+	2: "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED",
+	3: "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_DUPLICATE",
+	4: "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER",
+};
+
+export function paymentPaymentAnomalyResolutionReason(v: PaymentAnomalyResolutionReason): UiMessage | undefined {
+	const key = PAYMENT_PAYMENT_ANOMALY_RESOLUTION_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_PAYMENT_REFUND_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING",
+	2: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING",
+	3: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED",
+	4: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED",
+	5: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY",
+};
+
+export function paymentPaymentRefundStatus(v: PaymentRefundStatus): UiMessage | undefined {
+	const key = PAYMENT_PAYMENT_REFUND_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_PAYMENT_REVERSAL_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_NONE",
+	2: "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_WAITING",
+	3: "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSING",
+	4: "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSED",
+	5: "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_RELEASED",
+	6: "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_ANOMALY",
+};
+
+export function paymentPaymentReversalStatus(v: PaymentReversalStatus): UiMessage | undefined {
+	const key = PAYMENT_PAYMENT_REVERSAL_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_PAYMENT_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.PaymentStatus.PAYMENT_STATUS_CREATING",
+	2: "payment.PaymentStatus.PAYMENT_STATUS_AWAITING_PAYMENT",
+	3: "payment.PaymentStatus.PAYMENT_STATUS_PROCESSING",
+	4: "payment.PaymentStatus.PAYMENT_STATUS_SUCCEEDED",
+	5: "payment.PaymentStatus.PAYMENT_STATUS_CANCELED",
+	6: "payment.PaymentStatus.PAYMENT_STATUS_CREATE_FAILED",
+	7: "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY",
+};
+
+export function paymentPaymentStatus(v: PaymentStatus): UiMessage | undefined {
+	const key = PAYMENT_PAYMENT_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_PAYMENT_TOPUP_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_NONE",
+	2: "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_WAITING",
+	3: "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_SENDING",
+	4: "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_DONE",
+	5: "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_RELEASED",
+	6: "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_ANOMALY",
+};
+
+export function paymentPaymentTopupStatus(v: PaymentTopupStatus): UiMessage | undefined {
+	const key = PAYMENT_PAYMENT_TOPUP_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_PAYMENT_TRANSFER_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_PENDING",
+	2: "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_SUCCEEDED",
+	3: "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_FAILED",
+	4: "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_ANOMALY",
+};
+
+export function paymentPaymentTransferStatus(v: PaymentTransferStatus): UiMessage | undefined {
+	const key = PAYMENT_PAYMENT_TRANSFER_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_REQUIREMENT_COLLECTION: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.RequirementCollection.REQUIREMENT_COLLECTION_PROVIDER",
+	2: "payment.RequirementCollection.REQUIREMENT_COLLECTION_PLATFORM",
+};
+
+export function paymentRequirementCollection(v: RequirementCollection): UiMessage | undefined {
+	const key = PAYMENT_REQUIREMENT_COLLECTION[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PROCUREMENT_CANCEL_DISPOSITION: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "procurement.CancelDisposition.CANCEL_DISPOSITION_REQUESTED",
+	2: "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED",
+	3: "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_TERMINAL",
+	4: "procurement.CancelDisposition.CANCEL_DISPOSITION_TOO_LATE",
+};
+
+export function procurementCancelDisposition(v: CancelDisposition): UiMessage | undefined {
+	const key = PROCUREMENT_CANCEL_DISPOSITION[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PROCUREMENT_QUOTE_ACCEPTABILITY: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_ACCEPTABLE",
+	2: "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_EXPIRED",
+	3: "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_WITHDRAWN",
+	4: "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_SUPERSEDED",
+	5: "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_INELIGIBLE",
+};
+
+export function procurementQuoteAcceptability(v: QuoteAcceptability): UiMessage | undefined {
+	const key = PROCUREMENT_QUOTE_ACCEPTABILITY[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PROCUREMENT_REJECTION_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "procurement.RejectionReason.REJECTION_REASON_EMPTY",
+	2: "procurement.RejectionReason.REJECTION_REASON_TRUNCATED",
+	3: "procurement.RejectionReason.REJECTION_REASON_QUANTITY_RANGE",
+	4: "procurement.RejectionReason.REJECTION_REASON_BUDGET_RANGE",
+	5: "procurement.RejectionReason.REJECTION_REASON_UNIT_NOT_ALLOWED",
+	6: "procurement.RejectionReason.REJECTION_REASON_CITY_UNRECOGNIZED",
+	7: "procurement.RejectionReason.REJECTION_REASON_DATE_FORMAT",
+	8: "procurement.RejectionReason.REJECTION_REASON_DATE_MISSING_YEAR",
+	9: "procurement.RejectionReason.REJECTION_REASON_DATE_PAST",
+	10: "procurement.RejectionReason.REJECTION_REASON_DATE_TOO_FAR",
+	11: "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_NO_ITEM",
+	12: "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_NO_LABEL",
+	13: "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_UNKNOWN_KIND",
+};
+
+export function procurementRejectionReason(v: RejectionReason): UiMessage | undefined {
+	const key = PROCUREMENT_REJECTION_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PROCUREMENT_RUN_FAILURE_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "procurement.RunFailureReason.RUN_FAILURE_REASON_WORKER_LOST",
+	2: "procurement.RunFailureReason.RUN_FAILURE_REASON_SEARCH_FAILED",
+	3: "procurement.RunFailureReason.RUN_FAILURE_REASON_TURN_PIPELINE_ERROR",
+	5: "procurement.RunFailureReason.RUN_FAILURE_REASON_MODEL_UNAVAILABLE",
+	6: "procurement.RunFailureReason.RUN_FAILURE_REASON_ITEM_CATEGORY_UNAVAILABLE",
+	7: "procurement.RunFailureReason.RUN_FAILURE_REASON_ANSWER_REJECTED",
+};
+
+export function procurementRunFailureReason(v: RunFailureReason): UiMessage | undefined {
+	const key = PROCUREMENT_RUN_FAILURE_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+export function reviewReviewRatingLabel1(): UiMessage {
+	return { key: "review.Review.rating_label_1" };
+}
+
+export function reviewReviewRatingLabel2(): UiMessage {
+	return { key: "review.Review.rating_label_2" };
+}
+
+export function reviewReviewRatingLabel3(): UiMessage {
+	return { key: "review.Review.rating_label_3" };
+}
+
+export function reviewReviewRatingLabel4(): UiMessage {
+	return { key: "review.Review.rating_label_4" };
+}
+
+export function reviewReviewRatingLabel5(): UiMessage {
+	return { key: "review.Review.rating_label_5" };
+}
+
+export function reviewReviewAuthorAnonymousName(): UiMessage {
+	return { key: "review.ReviewAuthor.anonymous_name" };
 }
 
 const SELLER_CONTENT_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "seller.ContentKind.CONTENT_KIND_POST",
 	2: "seller.ContentKind.CONTENT_KIND_COMMENT",
 	3: "seller.ContentKind.CONTENT_KIND_FORUM_ENTRY",
+	4: "seller.ContentKind.CONTENT_KIND_CHAT_MESSAGE",
+	5: "seller.ContentKind.CONTENT_KIND_REVIEW_REPLY",
+	6: "seller.ContentKind.CONTENT_KIND_PRODUCT",
 };
 
-/** seller.ContentKind 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerContentKind(v: ContentKind): UiMessage | undefined {
 	const key = SELLER_CONTENT_KIND[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-const SELLER_KYCFIELD: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.KYCField.KYC_FIELD_REAL_NAME",
-	2: "seller.KYCField.KYC_FIELD_BIRTH_DATE",
-	3: "seller.KYCField.KYC_FIELD_ID_CARD_ISSUE_DATE",
-	4: "seller.KYCField.KYC_FIELD_ID_CARD_ISSUE_TYPE",
-	5: "seller.KYCField.KYC_FIELD_ID_CARD_ISSUE_LOCATION",
-	6: "seller.KYCField.KYC_FIELD_ENGLISH_NAME",
-	7: "seller.KYCField.KYC_FIELD_BANK_NAME",
-	8: "seller.KYCField.KYC_FIELD_BANK_CODE",
-	9: "seller.KYCField.KYC_FIELD_BANK_ACCOUNT",
-	10: "seller.KYCField.KYC_FIELD_PRODUCT_TYPE",
-	12: "seller.KYCField.KYC_FIELD_WEBSITE_URL",
-	15: "seller.KYCField.KYC_FIELD_ID_CARD_FRONT",
-	16: "seller.KYCField.KYC_FIELD_ID_CARD_BACK",
-	17: "seller.KYCField.KYC_FIELD_BANK_BOOK",
-	18: "seller.KYCField.KYC_FIELD_INDIVIDUAL_ID_CARD_NO",
-	20: "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_NAME",
-	21: "seller.KYCField.KYC_FIELD_BUSINESS_TAX_ID",
-	22: "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_REGISTER_DATE",
-	25: "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_PHONE",
-	26: "seller.KYCField.KYC_FIELD_BUSINESS_REP_ID_CARD_NO",
-	27: "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS",
-	28: "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_ADDRESS",
+const SELLER_INQUIRY_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "seller.InquiryKind.INQUIRY_KIND_RECORDS",
+	2: "seller.InquiryKind.INQUIRY_KIND_EXPLANATION",
 };
 
-/** seller.KYCField 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
+export function sellerInquiryKind(v: InquiryKind): UiMessage | undefined {
+	const key = SELLER_INQUIRY_KIND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const SELLER_INQUIRY_REPLY_CHANNEL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_PHONE",
+	2: "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_EMAIL",
+	3: "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_MESSAGING",
+	4: "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_OTHER",
+	5: "seller.InquiryReplyChannel.INQUIRY_REPLY_CHANNEL_SELLER_CENTER",
+};
+
+export function sellerInquiryReplyChannel(v: InquiryReplyChannel): UiMessage | undefined {
+	const key = SELLER_INQUIRY_REPLY_CHANNEL[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const SELLER_INQUIRY_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "seller.InquiryState.INQUIRY_STATE_OPEN",
+	2: "seller.InquiryState.INQUIRY_STATE_REPLIED",
+	3: "seller.InquiryState.INQUIRY_STATE_WITHDRAWN",
+};
+
+export function sellerInquiryState(v: InquiryState): UiMessage | undefined {
+	const key = SELLER_INQUIRY_STATE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+export function sellerKYCApplicationDecideTime(a: { time: string }): UiMessage {
+	return { key: "seller.KYCApplication.decide_time", values: { time: a.time } };
+}
+
+export function sellerKYCApplicationSubmitTime(a: { time: string }): UiMessage {
+	return { key: "seller.KYCApplication.submit_time", values: { time: a.time } };
+}
+
+const SELLER_KYCFIELD: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "seller.KYCField.KYC_FIELD_PRODUCT_TYPE",
+	2: "seller.KYCField.KYC_FIELD_WEBSITE_URL",
+	3: "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_NAME",
+	4: "seller.KYCField.KYC_FIELD_BUSINESS_TAX_ID",
+	5: "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_REGISTER_DATE",
+	6: "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_PHONE",
+	7: "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS",
+	8: "seller.KYCField.KYC_FIELD_BUSINESS_COMPANY_ADDRESS",
+};
+
 export function sellerKYCField(v: KYCField): UiMessage | undefined {
 	const key = SELLER_KYCFIELD[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-const SELLER_KYCFLOW_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.KYCFlowStatus.KYC_FLOW_STATUS_NOT_STARTED",
-	2: "seller.KYCFlowStatus.KYC_FLOW_STATUS_DRAFT",
-	3: "seller.KYCFlowStatus.KYC_FLOW_STATUS_SUBMITTED",
-	4: "seller.KYCFlowStatus.KYC_FLOW_STATUS_REJECTED",
-	5: "seller.KYCFlowStatus.KYC_FLOW_STATUS_BINDING",
-	6: "seller.KYCFlowStatus.KYC_FLOW_STATUS_BIND_FAILED",
-	7: "seller.KYCFlowStatus.KYC_FLOW_STATUS_FORWARDED",
-	8: "seller.KYCFlowStatus.KYC_FLOW_STATUS_UNDER_REVIEW",
-	9: "seller.KYCFlowStatus.KYC_FLOW_STATUS_PENDING_INFO",
-	10: "seller.KYCFlowStatus.KYC_FLOW_STATUS_APPROVED",
-	11: "seller.KYCFlowStatus.KYC_FLOW_STATUS_PAYUNI_REJECTED",
+const SELLER_KYCSTATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "seller.KYCStatus.KYC_STATUS_DRAFT",
+	2: "seller.KYCStatus.KYC_STATUS_SUBMITTED",
+	3: "seller.KYCStatus.KYC_STATUS_APPROVED",
+	4: "seller.KYCStatus.KYC_STATUS_REJECTED",
+	5: "seller.KYCStatus.KYC_STATUS_CANCELLED",
 };
 
-/** seller.KYCFlowStatus 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
-export function sellerKYCFlowStatus(v: KYCFlowStatus): UiMessage | undefined {
-	const key = SELLER_KYCFLOW_STATUS[v];
+export function sellerKYCStatus(v: KYCStatus): UiMessage | undefined {
+	const key = SELLER_KYCSTATUS[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-const SELLER_KYCFLOW_STATUS_ACTION: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_NOT_STARTED",
-	2: "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_DRAFT",
-	3: "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_SUBMITTED",
-	4: "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_REJECTED",
-	5: "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_BINDING",
-	6: "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_BIND_FAILED",
-	7: "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_FORWARDED",
-	8: "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_UNDER_REVIEW",
-	9: "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_PENDING_INFO",
-	11: "seller.KYCFlowStatus.action.KYC_FLOW_STATUS_PAYUNI_REJECTED",
-};
-
-/** seller.KYCFlowStatus.action；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
-export function sellerKYCFlowStatusAction(v: KYCFlowStatus): UiMessage | undefined {
-	const key = SELLER_KYCFLOW_STATUS_ACTION[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const SELLER_KYCFLOW_STATUS_BANNER_DESCRIPTION: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.KYCFlowStatus.banner_description.KYC_FLOW_STATUS_NOT_STARTED",
-	2: "seller.KYCFlowStatus.banner_description.KYC_FLOW_STATUS_DRAFT",
-	3: "seller.KYCFlowStatus.banner_description.KYC_FLOW_STATUS_SUBMITTED",
-	4: "seller.KYCFlowStatus.banner_description.KYC_FLOW_STATUS_REJECTED",
-	10: "seller.KYCFlowStatus.banner_description.KYC_FLOW_STATUS_APPROVED",
-};
-
-/** seller.KYCFlowStatus.banner_description；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
-export function sellerKYCFlowStatusBannerDescription(v: KYCFlowStatus): UiMessage | undefined {
-	const key = SELLER_KYCFLOW_STATUS_BANNER_DESCRIPTION[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const SELLER_KYCFLOW_STATUS_BANNER_TITLE: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.KYCFlowStatus.banner_title.KYC_FLOW_STATUS_NOT_STARTED",
-	2: "seller.KYCFlowStatus.banner_title.KYC_FLOW_STATUS_DRAFT",
-	3: "seller.KYCFlowStatus.banner_title.KYC_FLOW_STATUS_SUBMITTED",
-	4: "seller.KYCFlowStatus.banner_title.KYC_FLOW_STATUS_REJECTED",
-	10: "seller.KYCFlowStatus.banner_title.KYC_FLOW_STATUS_APPROVED",
-};
-
-/** seller.KYCFlowStatus.banner_title；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
-export function sellerKYCFlowStatusBannerTitle(v: KYCFlowStatus): UiMessage | undefined {
-	const key = SELLER_KYCFLOW_STATUS_BANNER_TITLE[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const SELLER_KYCFLOW_STATUS_GATE_HEADING: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.KYCFlowStatus.gate_heading.KYC_FLOW_STATUS_NOT_STARTED",
-	2: "seller.KYCFlowStatus.gate_heading.KYC_FLOW_STATUS_DRAFT",
-	3: "seller.KYCFlowStatus.gate_heading.KYC_FLOW_STATUS_SUBMITTED",
-	4: "seller.KYCFlowStatus.gate_heading.KYC_FLOW_STATUS_REJECTED",
-	10: "seller.KYCFlowStatus.gate_heading.KYC_FLOW_STATUS_APPROVED",
-};
-
-/** seller.KYCFlowStatus.gate_heading；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
-export function sellerKYCFlowStatusGateHeading(v: KYCFlowStatus): UiMessage | undefined {
-	const key = SELLER_KYCFLOW_STATUS_GATE_HEADING[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const SELLER_KYCFLOW_STATUS_GATE_MESSAGE: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.KYCFlowStatus.gate_message.KYC_FLOW_STATUS_NOT_STARTED",
-	2: "seller.KYCFlowStatus.gate_message.KYC_FLOW_STATUS_DRAFT",
-	3: "seller.KYCFlowStatus.gate_message.KYC_FLOW_STATUS_SUBMITTED",
-	4: "seller.KYCFlowStatus.gate_message.KYC_FLOW_STATUS_REJECTED",
-	10: "seller.KYCFlowStatus.gate_message.KYC_FLOW_STATUS_APPROVED",
-};
-
-/** seller.KYCFlowStatus.gate_message；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
-export function sellerKYCFlowStatusGateMessage(v: KYCFlowStatus, a: { subject: string }): UiMessage | undefined {
-	const key = SELLER_KYCFLOW_STATUS_GATE_MESSAGE[v];
-	if (key === undefined) return undefined;
-	return { key, values: { subject: a.subject } };
-}
-
-/** seller.Measure.appeal_deadline */
 export function sellerMeasureAppealDeadline(a: { deadline: string }): UiMessage {
 	return { key: "seller.Measure.appeal_deadline", values: { deadline: a.deadline } };
 }
 
-/** seller.Measure.meta_kind */
 export function sellerMeasureMetaKind(a: { kind: MeasureKind }): UiMessage | undefined {
 	const kindKey = SELLER_MEASURE_KIND[a.kind];
 	if (kindKey === undefined) return undefined;
 	return { key: "seller.Measure.meta_kind", values: { kind: { key: kindKey } } };
 }
 
-/** seller.Measure.meta_severity */
 export function sellerMeasureMetaSeverity(a: { severity: ViolationSeverity }): UiMessage | undefined {
 	const severityKey = SELLER_VIOLATION_SEVERITY[a.severity];
 	if (severityKey === undefined) return undefined;
 	return { key: "seller.Measure.meta_severity", values: { severity: { key: severityKey } } };
 }
 
-/** seller.Measure.meta_termination_ground */
 export function sellerMeasureMetaTerminationGround(a: { ground: TerminationGround }): UiMessage | undefined {
 	const groundKey = SELLER_TERMINATION_GROUND[a.ground];
 	if (groundKey === undefined) return undefined;
 	return { key: "seller.Measure.meta_termination_ground", values: { ground: { key: groundKey } } };
 }
 
-/** seller.Measure.rejection_cooldown_warning */
 export function sellerMeasureRejectionCooldownWarning(a: { days: number }): UiMessage {
 	return { key: "seller.Measure.rejection_cooldown_warning", values: { days: a.days } };
 }
 
-/** seller.Measure.suspension_active_open */
+export function sellerMeasureRemovedContentsCleared(): UiMessage {
+	return { key: "seller.Measure.removed_contents_cleared" };
+}
+
+export function sellerMeasureRemovedContentsHeading(): UiMessage {
+	return { key: "seller.Measure.removed_contents_heading" };
+}
+
 export function sellerMeasureSuspensionActiveOpen(): UiMessage {
 	return { key: "seller.Measure.suspension_active_open" };
 }
 
-/** seller.Measure.suspension_active_until */
 export function sellerMeasureSuspensionActiveUntil(a: { end: string }): UiMessage {
 	return { key: "seller.Measure.suspension_active_until", values: { end: a.end } };
 }
 
-/** seller.Measure.suspension_ended */
 export function sellerMeasureSuspensionEnded(a: { end: string }): UiMessage {
 	return { key: "seller.Measure.suspension_ended", values: { end: a.end } };
 }
 
-/** seller.Measure.termination_effective */
 export function sellerMeasureTerminationEffective(a: { start: string }): UiMessage {
 	return { key: "seller.Measure.termination_effective", values: { start: a.start } };
 }
 
-/** seller.Measure.termination_effective_ended */
 export function sellerMeasureTerminationEffectiveEnded(a: { start: string; end: string }): UiMessage {
 	return { key: "seller.Measure.termination_effective_ended", values: { start: a.start, end: a.end } };
 }
 
-/** seller.Measure.termination_notice */
 export function sellerMeasureTerminationNotice(a: { start: string }): UiMessage {
 	return { key: "seller.Measure.termination_notice", values: { start: a.start } };
 }
 
-/** seller.Measure.title_fallback */
 export function sellerMeasureTitleFallback(): UiMessage {
 	return { key: "seller.Measure.title_fallback" };
 }
 
-/** seller.Measure.title_risk */
 export function sellerMeasureTitleRisk(a: { ground: RiskGround }): UiMessage | undefined {
 	const groundKey = SELLER_RISK_GROUND[a.ground];
 	if (groundKey === undefined) return undefined;
 	return { key: "seller.Measure.title_risk", values: { ground: { key: groundKey } } };
 }
 
-/** seller.Measure.title_risk_fallback */
 export function sellerMeasureTitleRiskFallback(): UiMessage {
 	return { key: "seller.Measure.title_risk_fallback" };
+}
+
+export function sellerMeasureViewContentLink(): UiMessage {
+	return { key: "seller.Measure.view_content_link" };
 }
 
 const SELLER_MEASURE_BASIS: Readonly<Partial<Record<number, UiTextKey>>> = {
@@ -542,7 +1575,6 @@ const SELLER_MEASURE_BASIS: Readonly<Partial<Record<number, UiTextKey>>> = {
 	3: "seller.MeasureBasis.MEASURE_BASIS_CONTRACT",
 };
 
-/** seller.MeasureBasis 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerMeasureBasis(v: MeasureBasis): UiMessage | undefined {
 	const key = SELLER_MEASURE_BASIS[v];
 	if (key === undefined) return undefined;
@@ -556,14 +1588,12 @@ const SELLER_MEASURE_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
 	4: "seller.MeasureKind.MEASURE_KIND_CONTENT_TAKEDOWN",
 };
 
-/** seller.MeasureKind 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerMeasureKind(v: MeasureKind): UiMessage | undefined {
 	const key = SELLER_MEASURE_KIND[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** seller.MeasureRequest.reply_note */
 export function sellerMeasureRequestReplyNote(a: { reason: string }): UiMessage {
 	return { key: "seller.MeasureRequest.reply_note", values: { reason: a.reason } };
 }
@@ -573,7 +1603,6 @@ const SELLER_MEASURE_REQUEST_KIND: Readonly<Partial<Record<number, UiTextKey>>> 
 	2: "seller.MeasureRequestKind.MEASURE_REQUEST_KIND_REMEDIATION",
 };
 
-/** seller.MeasureRequestKind 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerMeasureRequestKind(v: MeasureRequestKind): UiMessage | undefined {
 	const key = SELLER_MEASURE_REQUEST_KIND[v];
 	if (key === undefined) return undefined;
@@ -585,7 +1614,6 @@ const SELLER_MEASURE_REQUEST_KIND_SUBMITTED_NOTE: Readonly<Partial<Record<number
 	2: "seller.MeasureRequestKind.submitted_note.MEASURE_REQUEST_KIND_REMEDIATION",
 };
 
-/** seller.MeasureRequestKind.submitted_note；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
 export function sellerMeasureRequestKindSubmittedNote(v: MeasureRequestKind): UiMessage | undefined {
 	const key = SELLER_MEASURE_REQUEST_KIND_SUBMITTED_NOTE[v];
 	if (key === undefined) return undefined;
@@ -599,7 +1627,6 @@ const SELLER_MEASURE_REQUEST_STATE: Readonly<Partial<Record<number, UiTextKey>>>
 	4: "seller.MeasureRequestState.MEASURE_REQUEST_STATE_CLOSED",
 };
 
-/** seller.MeasureRequestState 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerMeasureRequestState(v: MeasureRequestState): UiMessage | undefined {
 	const key = SELLER_MEASURE_REQUEST_STATE[v];
 	if (key === undefined) return undefined;
@@ -612,7 +1639,6 @@ const SELLER_MEASURE_REQUEST_STATE_WITH_KIND: Readonly<Partial<Record<number, Ui
 	3: "seller.MeasureRequestState.with_kind.MEASURE_REQUEST_STATE_REJECTED",
 };
 
-/** seller.MeasureRequestState.with_kind；default 受眾沒有文字的值（omit）、UNSPECIFIED 與不認得的值回 undefined。 */
 export function sellerMeasureRequestStateWithKind(v: MeasureRequestState, a: { kind: MeasureRequestKind }): UiMessage | undefined {
 	const key = SELLER_MEASURE_REQUEST_STATE_WITH_KIND[v];
 	if (key === undefined) return undefined;
@@ -627,27 +1653,79 @@ const SELLER_MEASURE_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
 	5: "seller.MeasureState.MEASURE_STATE_SCHEDULED",
 };
 
-/** seller.MeasureState 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerMeasureState(v: MeasureState, a: { kind: MeasureKind }): UiMessage | undefined {
 	const key = SELLER_MEASURE_STATE[v];
 	if (key === undefined) return undefined;
 	return { key, values: { kind: SELLER_MEASURE_KIND_NAME[a.kind] ?? "" } };
 }
 
-const SELLER_PAY_UNI_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "seller.PayUniState.PAY_UNI_STATE_REVIEWING",
-	2: "seller.PayUniState.PAY_UNI_STATE_PENDING_INFO",
-	3: "seller.PayUniState.PAY_UNI_STATE_FIXABLE",
-	4: "seller.PayUniState.PAY_UNI_STATE_FIX_VIA_SUPPORT",
-	5: "seller.PayUniState.PAY_UNI_STATE_CONTACT_SUPPORT",
-	6: "seller.PayUniState.PAY_UNI_STATE_RETRY_LATER",
-	7: "seller.PayUniState.PAY_UNI_STATE_TERMINATED",
-	8: "seller.PayUniState.PAY_UNI_STATE_APPROVED",
+const SELLER_ONBOARDING_ACTION_BUTTON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	2: "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_PROFILE",
+	3: "seller.OnboardingAction.button.ONBOARDING_ACTION_SUBMIT_CERTIFICATION",
+	4: "seller.OnboardingAction.button.ONBOARDING_ACTION_START_PAYMENT_ONBOARDING",
+	5: "seller.OnboardingAction.button.ONBOARDING_ACTION_CONTACT_SUPPORT",
+	6: "seller.OnboardingAction.button.ONBOARDING_ACTION_EDIT_SHIPPING_FEE",
 };
 
-/** seller.PayUniState 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
-export function sellerPayUniState(v: PayUniState): UiMessage | undefined {
-	const key = SELLER_PAY_UNI_STATE[v];
+export function sellerOnboardingActionButton(v: OnboardingAction): UiMessage | undefined {
+	const key = SELLER_ONBOARDING_ACTION_BUTTON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const SELLER_ONBOARDING_TASK_ID_DESCRIPTION: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PROFILE",
+	2: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PLATFORM_REVIEW",
+	3: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT",
+	4: "seller.OnboardingTaskId.description.ONBOARDING_TASK_ID_SHIPPING_FEE",
+};
+
+export function sellerOnboardingTaskIdDescription(v: OnboardingTaskId): UiMessage | undefined {
+	const key = SELLER_ONBOARDING_TASK_ID_DESCRIPTION[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const SELLER_ONBOARDING_TASK_ID_PANEL_DESCRIPTION: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PROFILE",
+	2: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PLATFORM_REVIEW",
+	3: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT",
+	4: "seller.OnboardingTaskId.panel_description.ONBOARDING_TASK_ID_SHIPPING_FEE",
+};
+
+export function sellerOnboardingTaskIdPanelDescription(v: OnboardingTaskId): UiMessage | undefined {
+	const key = SELLER_ONBOARDING_TASK_ID_PANEL_DESCRIPTION[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const SELLER_ONBOARDING_TASK_ID_PANEL_TITLE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PROFILE",
+	2: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PLATFORM_REVIEW",
+	3: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_PAYMENT_ACCOUNT",
+	4: "seller.OnboardingTaskId.panel_title.ONBOARDING_TASK_ID_SHIPPING_FEE",
+};
+
+export function sellerOnboardingTaskIdPanelTitle(v: OnboardingTaskId): UiMessage | undefined {
+	const key = SELLER_ONBOARDING_TASK_ID_PANEL_TITLE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+export function sellerPaymentAccountPayoutsInactiveNote(): UiMessage {
+	return { key: "seller.PaymentAccount.payouts_inactive_note" };
+}
+
+const SELLER_REPORT_OUTCOME: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "seller.ReportOutcome.REPORT_OUTCOME_ACTION_TAKEN",
+	2: "seller.ReportOutcome.REPORT_OUTCOME_NO_VIOLATION",
+	3: "seller.ReportOutcome.REPORT_OUTCOME_INSUFFICIENT",
+	4: "seller.ReportOutcome.REPORT_OUTCOME_DUPLICATE",
+	5: "seller.ReportOutcome.REPORT_OUTCOME_ABUSIVE",
+};
+
+export function sellerReportOutcome(v: SellerReportOutcome): UiMessage | undefined {
+	const key = SELLER_REPORT_OUTCOME[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
@@ -657,11 +1735,9 @@ const SELLER_REVOKE_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
 	2: "seller.RevokeReason.REVOKE_REASON_ADMIN_CORRECTION",
 	3: "seller.RevokeReason.REVOKE_REASON_EXTERNAL_DECISION",
 	4: "seller.RevokeReason.REVOKE_REASON_OTHER",
-	5: "seller.RevokeReason.REVOKE_REASON_FINDING_REVOKED",
-	6: "seller.RevokeReason.REVOKE_REASON_SOURCE_REVOKED",
+	7: "seller.RevokeReason.REVOKE_REASON_CASCADED",
 };
 
-/** seller.RevokeReason 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerRevokeReason(v: RevokeReason): UiMessage | undefined {
 	const key = SELLER_REVOKE_REASON[v];
 	if (key === undefined) return undefined;
@@ -679,34 +1755,22 @@ const SELLER_RISK_GROUND: Readonly<Partial<Record<number, UiTextKey>>> = {
 	8: "seller.RiskGround.RISK_GROUND_EXTERNAL_ORDER",
 };
 
-/** seller.RiskGround 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerRiskGround(v: RiskGround): UiMessage | undefined {
 	const key = SELLER_RISK_GROUND[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
 
-/** seller.SellerPayUni.fix_fields_heading */
-export function sellerSellerPayUniFixFieldsHeading(): UiMessage {
-	return { key: "seller.SellerPayUni.fix_fields_heading" };
-}
-
-/** seller.SellerPayUni.reason_heading */
-export function sellerSellerPayUniReasonHeading(): UiMessage {
-	return { key: "seller.SellerPayUni.reason_heading" };
-}
-
 const SELLER_SELLER_REQUIREMENT: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE",
 	2: "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED",
-	3: "seller.SellerRequirement.SELLER_REQUIREMENT_KYC_APPROVED",
+	3: "seller.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE",
 	4: "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_NAME",
 	5: "seller.SellerRequirement.SELLER_REQUIREMENT_LOGO",
 	6: "seller.SellerRequirement.SELLER_REQUIREMENT_TOWN_CODE",
 	7: "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION",
 };
 
-/** seller.SellerRequirement 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerSellerRequirement(v: SellerRequirement): UiMessage | undefined {
 	const key = SELLER_SELLER_REQUIREMENT[v];
 	if (key === undefined) return undefined;
@@ -721,11 +1785,14 @@ const SELLER_STORE_FIELD: Readonly<Partial<Record<number, UiTextKey>>> = {
 	5: "seller.StoreField.STORE_FIELD_CONTACT_PHONE",
 };
 
-/** seller.StoreField 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerStoreField(v: StoreField): UiMessage | undefined {
 	const key = SELLER_STORE_FIELD[v];
 	if (key === undefined) return undefined;
 	return { key };
+}
+
+export function sellerStoreReportOutcomeUnset(): UiMessage {
+	return { key: "seller.StoreReport.outcome_unset" };
 }
 
 const SELLER_TERMINATION_GROUND: Readonly<Partial<Record<number, UiTextKey>>> = {
@@ -742,7 +1809,6 @@ const SELLER_TERMINATION_GROUND: Readonly<Partial<Record<number, UiTextKey>>> = 
 	11: "seller.TerminationGround.TERMINATION_GROUND_LINKED_ACCOUNT",
 };
 
-/** seller.TerminationGround 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerTerminationGround(v: TerminationGround): UiMessage | undefined {
 	const key = SELLER_TERMINATION_GROUND[v];
 	if (key === undefined) return undefined;
@@ -756,9 +1822,19 @@ const SELLER_VIOLATION_SEVERITY: Readonly<Partial<Record<number, UiTextKey>>> = 
 	4: "seller.ViolationSeverity.VIOLATION_SEVERITY_CRITICAL",
 };
 
-/** seller.ViolationSeverity 的名詞；UNSPECIFIED 與不認得的值回 undefined，要顯示「未知」的呼叫端自己用 commonUnknown()。 */
 export function sellerViolationSeverity(v: ViolationSeverity): UiMessage | undefined {
 	const key = SELLER_VIOLATION_SEVERITY[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const SOCIAL_COMMENT_STATE_PLACEHOLDER: Readonly<Partial<Record<number, UiTextKey>>> = {
+	2: "social.CommentState.placeholder.COMMENT_STATE_DELETED",
+	3: "social.CommentState.placeholder.COMMENT_STATE_HIDDEN",
+};
+
+export function socialCommentStatePlaceholder(v: CommentState): UiMessage | undefined {
+	const key = SOCIAL_COMMENT_STATE_PLACEHOLDER[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

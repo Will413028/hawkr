@@ -1,0 +1,202 @@
+{
+ "mutants": [
+  {
+   "id": "restock-discontinued-lookup-key-broken",
+   "stack": "go",
+   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "old": "case \"RESTOCK_PRODUCT_DISCONTINUED\":",
+   "new": "case \"RESTOCK_PRODUCT_DISCONTINUED_X\":",
+   "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
+   "why": "查表認不得停售商品的補貨 reason：買家看不到句子"
+  },
+  {
+   "id": "image-quota-lookup-key-broken",
+   "stack": "go",
+   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "old": "case \"IMAGE_QUOTA_EXCEEDED\":",
+   "new": "case \"IMAGE_QUOTA_EXCEEDED_X\":",
+   "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
+   "why": "查表認不得修圖額度用完的 reason：賣家看不到句子"
+  },
+  {
+   "id": "store-closed-lookup-key-broken",
+   "stack": "go",
+   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "old": "case \"STORE_CLOSED\":",
+   "new": "case \"STORE_CLOSED_X\":",
+   "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
+   "why": "查表認不得店家停業的 reason：聊天雙方看不到句子"
+  },
+  {
+   "id": "content-match-review-lookup-key-broken",
+   "stack": "go",
+   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "old": "case \"CONTENT_MATCH_REVIEW_PENDING\":",
+   "new": "case \"CONTENT_MATCH_REVIEW_PENDING_X\":",
+   "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
+   "why": "查表認不得比對待審的 reason：發布被擋時沒有句子"
+  },
+  {
+   "id": "account-suspended-lookup-key-broken",
+   "stack": "go",
+   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "old": "case \"ACCOUNT_SUSPENDED\":",
+   "new": "case \"ACCOUNT_SUSPENDED_X\":",
+   "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
+   "why": "查表認不得帳號停權的 reason：被停權者看不到句子"
+  },
+  {
+   "id": "product-not-purchasable-lookup-ignores-locale",
+   "stack": "go",
+   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "old": "return ReasonProductNotPurchasable(l), true",
+   "new": "return ReasonProductNotPurchasable(uitext.ZhTW), true",
+   "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
+   "why": "查表固定回 zh-TW：en 請求拿到中文句子"
+  },
+  {
+   "id": "cart-not-purchasable-reason-dropped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/cart/internal/line/line.go",
+   "old": "\tcase catalog.PurchaseNotPurchasable:\n\t\treturn apperr.FailedPrecondition(\"the product is not purchasable\").WithReason(apperr.ReasonProductNotPurchasable)",
+   "new": "\tcase catalog.PurchaseNotPurchasable:\n\t\treturn apperr.FailedPrecondition(\"the product is not purchasable\")",
+   "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
+   "why": "購物車呼叫點少了 reason：客戶端分不出商品無法購買"
+  },
+  {
+   "id": "image-safety-reason-swapped",
+   "stack": "go",
+   "file": "backend/internal/modules/imageai/internal/transform/transform.go",
+   "old": "WithReason(apperr.ReasonImageSafetyBlocked)",
+   "new": "WithReason(apperr.ReasonImageRecitationBlocked)",
+   "test": "internal/modules/imageai/internal/transform ^TestEachModelRefusalMapsToItsReasonAndRefunds$",
+   "why": "安全封鎖回成版權封鎖：賣家看到錯的句子"
+  },
+  {
+   "id": "image-not-produced-reason-swapped",
+   "stack": "go",
+   "file": "backend/internal/modules/imageai/internal/transform/transform.go",
+   "old": "WithReason(apperr.ReasonImageNotProduced)",
+   "new": "WithReason(apperr.ReasonImageSafetyBlocked)",
+   "test": "internal/modules/imageai/internal/transform ^TestEachModelRefusalMapsToItsReasonAndRefunds$",
+   "why": "沒有產出圖片回成安全封鎖：賣家被叫去換照片而不是重試"
+  },
+  {
+   "id": "image-quota-reason-dropped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/imageai/internal/transform/transform.go",
+   "old": "\t\t\tWithReason(apperr.ReasonImageQuotaExceeded).\n",
+   "new": "",
+   "test": "internal/modules/imageai ^TestTransformStopsAtTheQuotaWithoutCallingTheModel$",
+   "why": "額度用完少了 reason：賣家看不到句子"
+  },
+  {
+   "id": "im-store-closed-reason-dropped",
+   "stack": "go",
+   "file": "backend/internal/modules/im/internal/write/send.go",
+   "old": "model.WithReason(apperr.FailedPrecondition(\"the store is closed and cannot receive messages\"), model.ReasonStoreClosed)",
+   "new": "apperr.FailedPrecondition(\"the store is closed and cannot receive messages\")",
+   "test": "internal/modules/im/internal/write ^TestClosedGuard$",
+   "why": "傳訊被停業店家擋下時少了 reason"
+  },
+  {
+   "id": "social-match-review-reason-dropped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/post/post.go",
+   "old": "apperr.FailedPrecondition(\"the post has a pending content match review\").WithReason(apperr.ReasonContentMatchReviewPending)",
+   "new": "apperr.FailedPrecondition(\"the post has a pending content match review\")",
+   "test": "internal/modules/social ^TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites$",
+   "why": "貼文待審被擋時少了 reason"
+  },
+  {
+   "id": "chat-end-store-closed-reason-dropped",
+   "stack": "go",
+   "file": "backend/internal/httpapi/chat/events.go",
+   "old": ".WithReason(apperr.ReasonStoreClosed), true",
+   "new": ", true",
+   "test": "internal/httpapi/chat ^TestStreamGuardStoreGoneEndsWithStoreClosed$",
+   "why": "事件串流因店家停業結束時少了 reason"
+  },
+  {
+   "id": "assistant-turn-in-progress-reason-dropped",
+   "stack": "go",
+   "file": "backend/internal/httpapi/assistant/app.go",
+   "old": ".WithReason(apperr.ReasonAssistantTurnInProgress)",
+   "new": "",
+   "test": "internal/httpapi/assistant ^TestSendMapsModuleErrors$",
+   "why": "已有回覆進行中時少了 reason"
+  },
+  {
+   "id": "suspended-account-reason-dropped",
+   "stack": "go",
+   "file": "backend/internal/httpapi/session.go",
+   "old": ".WithReason(apperr.ReasonAccountSuspended)",
+   "new": "",
+   "test": "internal/httpapi ^TestSuspendedAccountIsAuthorizedByTheNatureOfTheAction$",
+   "why": "停權擋下操作時少了 reason"
+  },
+  {
+   "id": "catalog-active-measure-reason-dropped",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/errors.go",
+   "old": ".WithReason(apperr.ReasonProductHasActiveMeasure)",
+   "new": "",
+   "test": "internal/httpapi/catalog ^TestModuleErrorsMapToTheContract$",
+   "why": "重新上架被措施擋下時少了 reason"
+  },
+  {
+   "id": "catalog-not-published-reason-dropped",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/errors.go",
+   "old": "cannot be unpublished\").WithReason(apperr.ReasonProductNotPublished)",
+   "new": "cannot be unpublished\")",
+   "test": "internal/httpapi/catalog ^TestDelegatedUnpublishOfDraftsIsFailedPreconditionWithTheDraftIDs$",
+   "why": "單一草稿下架少了 reason"
+  },
+  {
+   "id": "restock-in-stock-reason-dropped",
+   "stack": "go-integration",
+   "file": "backend/internal/httpapi/buyer/lists.go",
+   "old": ".WithReason(apperr.ReasonRestockSKUInStock)",
+   "new": "",
+   "test": "internal/httpapi/buyer ^TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock$",
+   "why": "有貨規格訂閱補貨少了 reason"
+  },
+  {
+   "id": "app-version-gate-exists-becomes-version-conflict",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/content/internal/appversion/appversion.go",
+   "old": "apperr.AlreadyExists(\"the app version gate already exists\").WithReason(apperr.ReasonVersionConflict)",
+   "new": "apperr.VersionConflict(\"the app version gate already exists\")",
+   "test": "internal/modules/content ^TestAppVersionGateCreateOnlyCreatesAndUpdateNeedsTheVersion$",
+   "why": "建立已存在的版本門檻回 ABORTED：違反 AIP-133 的 ALREADY_EXISTS"
+  },
+  {
+   "id": "app-version-gate-exists-http-code-becomes-aborted",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/content/internal/appversion/appversion.go",
+   "old": "apperr.AlreadyExists(\"the app version gate already exists\").WithReason(apperr.ReasonVersionConflict)",
+   "new": "apperr.VersionConflict(\"the app version gate already exists\")",
+   "test": "internal/httpapi/content ^TestAppVersionGates$",
+   "why": "對外錯誤碼要維持 ALREADY_EXISTS"
+  },
+  {
+   "id": "quota-exists-becomes-version-conflict",
+   "stack": "go",
+   "file": "backend/internal/modules/imageai/internal/admin/quota.go",
+   "old": "\t\tcase in.Version == 0:\n\t\t\treturn apperr.AlreadyExists(\"the store already has a custom quota\").WithReason(apperr.ReasonVersionConflict)",
+   "new": "\t\tcase in.Version == 0:\n\t\t\treturn apperr.VersionConflict(\"the store already has a custom quota\")",
+   "test": "internal/modules/imageai/internal/admin ^TestUpdateQuotaWithoutAVersionWhenACustomSettingExistsIsAlreadyExists$",
+   "why": "沒帶版本更新已有的額度回 ABORTED：違反 AIP-133"
+  },
+  {
+   "id": "legacy-envelope-message-back-to-developer-message",
+   "stack": "go",
+   "file": "backend/internal/httpapi/session.go",
+   "old": "\"message\": userMessage(ce)}",
+   "new": "\"message\": ce.Message()}",
+   "test": "internal/httpapi ^TestSuspendedAccountOnLegacyRESTIsDecidedByMethod$",
+   "why": "舊 REST 的 403 信封放回英文開發者訊息：舊 client 把它顯示給使用者"
+  }
+ ]
+}

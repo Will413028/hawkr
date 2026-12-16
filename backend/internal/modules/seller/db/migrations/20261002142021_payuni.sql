@@ -1,4 +1,3 @@
--- Create "payuni_observations" table
 CREATE TABLE "seller"."payuni_observations" (
   "observation_id" uuid NOT NULL,
   "store_id" bigint NOT NULL,
@@ -21,9 +20,7 @@ CREATE TABLE "seller"."payuni_observations" (
   CONSTRAINT "payuni_observations_status_codes_check" CHECK ((char_length(mer_status) >= 1) AND (char_length(mer_status) <= 20) AND (char_length(member_status) >= 1) AND (char_length(member_status) <= 20) AND (char_length(credit_status) >= 1) AND (char_length(credit_status) <= 20) AND (char_length(applepay_status) >= 1) AND (char_length(applepay_status) <= 20) AND (char_length(googlepay_status) >= 1) AND (char_length(googlepay_status) <= 20) AND (char_length(atm_status) >= 1) AND (char_length(atm_status) <= 20) AND (char_length(reason) >= 1) AND (char_length(reason) <= 500)),
   CONSTRAINT "payuni_observations_webhook_key_check" CHECK ((source <> 'WEBHOOK'::text) OR (event_key IS NOT NULL))
 );
--- Create index "payuni_observations_store" to table: "payuni_observations"
 CREATE INDEX "payuni_observations_store" ON "seller"."payuni_observations" ("store_id", "executed_at" DESC, "observation_id" DESC);
--- Create "payuni_registrations" table
 CREATE TABLE "seller"."payuni_registrations" (
   "store_id" bigint NOT NULL,
   "mer_id" text NOT NULL,
@@ -74,9 +71,6 @@ CREATE TABLE "seller"."payuni_registrations" (
   CONSTRAINT "payuni_registrations_sync_error_check" CHECK (sync_error_code ~ '^[A-Z][A-Z0-9_]{0,39}$'::text),
   CONSTRAINT "payuni_registrations_version_check" CHECK (version >= 1)
 );
--- Create index "payuni_registrations_mer_id" to table: "payuni_registrations"
 CREATE UNIQUE INDEX "payuni_registrations_mer_id" ON "seller"."payuni_registrations" ("mer_id");
--- Create index "payuni_registrations_poll" to table: "payuni_registrations"
 CREATE INDEX "payuni_registrations_poll" ON "seller"."payuni_registrations" ("status_checked_at" NULLS FIRST, "store_id") WHERE ((bind_status = 'BOUND'::text) AND (outcome = ANY (ARRAY['NONE'::text, 'UNDER_REVIEW'::text, 'PENDING_INFO'::text, 'UNRECOGNIZED'::text])));
--- Create index "payuni_registrations_unsynced" to table: "payuni_registrations"
 CREATE INDEX "payuni_registrations_unsynced" ON "seller"."payuni_registrations" ("updated_at", "store_id") WHERE ((bind_status <> 'FAILED'::text) AND (synced_seq < intent_seq));
