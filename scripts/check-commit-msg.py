@@ -21,6 +21,7 @@ import sys
 
 TYPES = "feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
 PATTERN = re.compile(rf"^({TYPES})(\([a-zA-Z0-9_./-]+\))?!?: .+")
+REVERT_PATTERN = re.compile(r'^Revert "(.+)"$')
 EXEMPT = ("fixup! ", "squash! ", "amend! ")
 
 
@@ -35,6 +36,8 @@ def subject_line(message: str) -> str:
 def problem(first: str) -> str:
     if first.startswith(EXEMPT) or first.startswith("Merge "):
         return ""
+    if m := REVERT_PATTERN.match(first):
+        return problem(m.group(1))
     if not PATTERN.match(first):
         return f"缺少合法的 type 或格式錯誤（格式：<type>(<scope>)?: <subject>，type：{TYPES.replace('|', '、')}）"
     subject = first.split(": ", 1)[1]
