@@ -16,7 +16,7 @@ catalog:
   "@connectrpc/connect-query": 2.3.1
   "@connectrpc/connect-web": 2.3.0
   "@stripe/react-stripe-js": 7.1.0
-  "@stripe/stripe-js": 10.4.0
+  "@stripe/stripe-js": 10.5.0
   "@types/node": ^26.6.11
   "@types/react": 19.3.3
   "@types/react-dom": 19.3.0
