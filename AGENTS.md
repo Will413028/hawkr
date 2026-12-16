@@ -15,7 +15,7 @@
 | `api/` | 對外 API 的 Protobuf 契約（Connect） | `.github/workflows/api-contract.yml` |
 | `packages/hawkr-api-ts/` | `api/` 的 TS 生成物（`src/gen`）與 Connect 執行期（錯誤 `connect/errors`、重試 `connect/retry`、表單送出 `connect/submit`、媒體上傳 `connect/upload`：預簽 PUT、分段續傳）與手寫的 `proto/date`、`proto/field-mask`、`text/server-text`（伺服器文字規則），套件名 `@hawkr/api`，website、admin 共用 | `.github/workflows/api-contract.yml` |
 | `packages/hawkr-icons-ts/` | Material Symbols（Apache-2.0）的 SVG 圖形與繪製元件 `MaterialSymbol`，套件名 `@hawkr/icons`；`src/material-symbols.gen.ts` 由 `tools/gen.ts` 依手寫的 `src/names.ts` 從 `@material-symbols/svg-400` 生成，不得手改，drift 由套件自己的測試守。website 與 admin 共用 | `.github/workflows/ts-packages.yml` |
-| `packages/hawkr-twaddr-ts/` | 內政部 8 碼鄉鎮市區代碼表與查詢的 TypeScript 版，套件名 `@hawkr/twaddr`；資料檔 `src/twaddr.gen.ts` 由 `backend/internal/platform/twaddr` 的 CSV 生成，不得手改，查詢 `src/lookup.ts` 是手寫的。website 與 admin 共用 | `.github/workflows/ts-packages.yml`、`.github/workflows/twaddr-generated-diff.yml` |
+| `packages/hawkr-twaddr-ts/` | 台灣地區資料集：內政部縣市、鄉鎮市區代碼與郵遞區號的 TypeScript 版，套件名 `@hawkr/twaddr`；資料檔 `src/twaddr.gen.ts` 由 `backend/internal/platform/twaddr` 的 CSV 生成，不得手改，查詢 `src/lookup.ts` 是手寫的。website 與 admin 共用 | `.github/workflows/ts-packages.yml`、`.github/workflows/twaddr-generated-diff.yml` |
 | `packages/hawkr-ui-text-ts/` | 共用文案目錄（契約值到使用者面文字）的 TypeScript 版，套件名 `@hawkr/ui-text`；`src/**/*.gen.*` 與 `tests/*.gen.*` 由 `backend/cmd/uitext-gen` 生成，不得手改，`src/format.ts` 與守門工具 `tools/check-enum-text.ts` 是手寫的。website 與 admin 共用 | `.github/workflows/ts-packages.yml`、`.github/workflows/ui-text-generated-diff.yml` |
 | `brand/` | 作品集改名後的品牌素材（`brand/hawkr/`：logo 的 SVG 與用法） | 無 |
 | `docs/` | ADR（索引 `docs/adr/index.md`）、共通規範、跨專案計畫；分界與路徑寫法見 `docs/README.md` | `.github/workflows/repo-hygiene.yml` |

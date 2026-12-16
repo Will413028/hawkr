@@ -22,11 +22,11 @@
 ## 2. 驗證入口 `backend/internal/platform/postaladdr`
 
 - `type Address struct{ RegionCode, PostalCode, AdministrativeArea, Locality string; Lines []string }`。
-- `Normalize(a Address, p Policy) (Address, error)`：依國家分派規則，回傳正規化後的值（`TW` 填好 `PostalCode`）。`Policy` 只由兩個建構子產生：`ForShipping()`（收貨地址：`MinLines` 1，國家 = `EnabledRegions()`）與 `ForSeller()`（店家、KYC、商工登記結果：`MinLines` 0，國家 `{TW}`，A2）；建構子保證允許的國家是 `EnabledRegions()` 的子集。
+- `Normalize(a Address, p Policy, field string) (Address, error)`（`field` 是持有地址的 proto 欄位名，由呼叫端傳入，空字串是程式錯誤）：依國家分派規則，回傳正規化後的值（`TW` 填好 `PostalCode`）。`Policy` 只由兩個建構子產生：`ForShipping()`（收貨地址：`MinLines` 1，國家 = `EnabledRegions()`）與 `ForSeller()`（店家、KYC、商工登記結果：`MinLines` 0，國家 `{TW}`，A2）；建構子保證允許的國家是 `EnabledRegions()` 的子集。
 - 國家代碼只用白名單判斷；`EnabledRegions()` 的單元測試斷言每個值都是 `golang.org/x/text/language` 的 `IsCountry()`（已在 `go.mod`，不新增依賴）。
 - 平台開放的國家 `postaladdr.EnabledRegions()`：程式常數，現在只有 `TW`。開放新國家是產品決定，改常數並補該國規則或接受「只驗必填與長度」。
 - 台灣規則用 `platform/twaddr`：`TownByCode`（`Town` 已帶 `CountyCode`、`PostalCode`）、新增 `CountyByCode`。twaddr 不再出現在任何 schema 欄位名或契約上。
-- 錯誤以 `apperr` 的 invalid argument 回傳，欄位路徑用 proto 欄位名（`address.locality` 等），讓 client 標錯欄位。
+- 錯誤以 `apperr` 的 invalid argument 回傳，欄位路徑是呼叫端傳入的 `field` 加 `.` 加 proto 欄位名（`shipping_address.locality`、`address.address_lines[1]` 等），讓 client 標錯欄位。
 
 ## 3. 各模組 schema（新 migration 由 atlas diff 產生，舊 migration 不改）
 

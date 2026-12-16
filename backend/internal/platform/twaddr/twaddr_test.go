@@ -114,3 +114,20 @@ func TestSplit(t *testing.T) {
 		}
 	}
 }
+
+func TestCountyByCode(t *testing.T) {
+	c, ok := CountyByCode("63000")
+	if !ok || c != (County{Code: "63000", Name: "臺北市"}) {
+		t.Fatalf("got %+v %v", c, ok)
+	}
+	for _, code := range []string{"", "6300", "63000050", "99999"} {
+		if _, ok := CountyByCode(code); ok {
+			t.Fatalf("%q should miss", code)
+		}
+	}
+	for _, c := range Counties() {
+		if got, ok := CountyByCode(c.Code); !ok || got != c {
+			t.Fatalf("county %+v not found", c)
+		}
+	}
+}
