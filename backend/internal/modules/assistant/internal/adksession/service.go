@@ -167,6 +167,10 @@ func (s *Service) getInSnapshot(ctx context.Context, req *session.GetRequest) (*
 	if err != nil {
 		return nil, err
 	}
+	if req.ExcludeEvents {
+		live.events = []*session.Event{}
+		return live, nil
+	}
 	var after *time.Time
 	if !req.After.IsZero() {
 		a := req.After
