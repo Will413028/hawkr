@@ -25,7 +25,6 @@ func SetupRoutes(r *gin.Engine, h *handler.Holder) {
 	registerOrderRoutes(app, admin, h)
 	registerCheckoutRoutes(app, h)
 
-	registerInvoiceRoutes(app, admin, h)
 	registerBuyerRoutes(app, h)
 	registerAfterSalesRoutes(app, r, h)
 	registerAdminNonManagedRoutes(app, admin, h)

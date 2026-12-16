@@ -36,7 +36,7 @@ func TestCredentialAcceptsOnlyBearerAndTheSessionCookie(t *testing.T) {
 		{"query 不收", req(t, "GET", "/x?token=tok&access_token=tok&"+SessionCookie+"=tok", nil), "", CredentialNone},
 		{"token header 不收", req(t, "GET", "/x", func(r *http.Request) { r.Header.Set("Token", "tok"); r.Header.Set("X-Session-Token", "tok") }), "", CredentialNone},
 		{"Basic 不收", req(t, "GET", "/x", func(r *http.Request) { r.Header.Set("Authorization", "Basic tok") }), "", CredentialNone},
-		{"舊的 __session cookie 不收", req(t, "GET", "/api/v1/app/invoices/1/pdf", cookie("__session", "tok")), "", CredentialNone},
+		{"舊的 __session cookie 不收", req(t, "GET", "/api/v1/app/orders/1", cookie("__session", "tok")), "", CredentialNone},
 		{"沒有 __Host- 前綴的同名 cookie 不收", req(t, "GET", "/x", cookie("hk_session", "tok")), "", CredentialNone},
 		{"空的 Bearer 不退回 cookie", req(t, "GET", "/x", func(r *http.Request) {
 			r.Header.Set("Authorization", "Bearer ")

@@ -32,12 +32,6 @@ regexTarget = "line"
 regexes = ['''(?i)idempotency-?key''']
 
 [[allowlists]]
-description = "AMEGO 電子發票 API 文件的範例：廠商公開的測試帳號 AppKey（搭配測試統編 12345678），不是正式憑證"
-condition = "AND"
-paths = ['''^backend/docs/third-party-integrations/amego-e-invoice-api-overview\.md$''']
-rules = ["generic-api-key"]
-
-[[allowlists]]
 description = "Historical secret-shaped examples in the pre-rename documentation commit"
 condition = "AND"
 commits = ["9f23df5894d87619e80d7f20af361e000f1ea417"]
@@ -75,8 +69,6 @@ condition = "AND"
 paths = [
   '''^admin/tests/delegated-operation-upstream\.test\.ts$''',
   '''^backend/gateway/internal/handler/admin_delegation_contract_test\.go$''',
-  '''^backend/services/invoice-service/internal/usecase/admin_manual_unlock_test\.go$''',
-  '''^backend/services/invoice-service/internal/usecase/seller_write_test\.go$''',
   '''^website/lib/api/delegated\.unit\.test\.ts$''',
 ]
 regexTarget = "line"
@@ -117,12 +109,4 @@ condition = "AND"
 paths = ['''^backend/pkg/payuni/client_test\.go$''']
 regexTarget = "line"
 regexes = ['''testHashKey\s*=\s*"[0-9a-fA-F]{32}"''']
-rules = ["generic-api-key"]
-
-[[allowlists]]
-description = "AMEGO sign 測試引用廠商官方文件的公開 AppKey fixture；此規則只匹配該測試常數與 20 位字母數字格式"
-condition = "AND"
-paths = ['''^backend/services/invoice-service/internal/client/amego/sign_test\.go$''']
-regexTarget = "line"
-regexes = ['''officialAppKey\s*=\s*"[A-Za-z0-9]{20}"''']
 rules = ["generic-api-key"]

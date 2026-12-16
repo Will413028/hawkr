@@ -35,11 +35,6 @@ services:
       AFTERSALES_SERVICE_HOST: aftersales-service
       AFTERSALES_SERVICE_GRPC_PORT: 9923
       MEDIA_BASE_URL: ${MEDIA_BASE_URL:?MEDIA_BASE_URL 必填：媒體公開網域，如 https://media.example.com}
-      INVOICE_SERVICE_HOST: invoice-service
-      INVOICE_SERVICE_GRPC_PORT: 10041
-      INVOICE_SERVICE_FILE_PORT: 10042
-      INVOICE_GRPC_DEADLINE_MS: 3000
-      INVOICE_GRPC_DEADLINE_CREDENTIAL_TEST_MS: 15000
 
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -143,8 +138,6 @@ services:
       CART_SERVICE_GRPC_PORT: 9927
       LEGACY_PAYMENT_GRPC_HOST: host.docker.internal
       LEGACY_PAYMENT_GRPC_PORT: 9941
-      INVOICE_SERVICE_HOST: invoice-service
-      INVOICE_SERVICE_GRPC_PORT: 10041
       LEGACY_SELLER_GRPC_HOST: host.docker.internal
       LEGACY_SELLER_GRPC_PORT: 9941
       COUPON_SERVICE_HOST: host.docker.internal
@@ -294,116 +287,6 @@ services:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9922/actuator/health"]
       interval: 60s
       timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - hawkr-network
-
-  invoice-service:
-    build:
-      context: .
-      dockerfile: services/invoice-service/Dockerfile
-      target: dev
-      args:
-        GO_VERSION: ${GO_VERSION:?用 ./dev.sh 執行（從 .go-version 帶入）}
-    image: hawkr/invoice-service:latest
-    container_name: invoice-service
-    restart: unless-stopped
-    ports:
-      - "10040:10040"
-      - "10041:10041"
-      - "10042:10042"
-    volumes:
-      - ./services/invoice-service:/app/services/invoice-service
-      - ./pkg:/app/pkg
-      - go-build-cache:/root/.cache/go-build
-      - go-mod-cache:/go/pkg/mod
-    environment:
-      INTERNAL_AUTH_MODE: ${INTERNAL_AUTH_MODE:-permissive}
-      INTERNAL_SERVICE_HMAC_SECRET: ${INTERNAL_SERVICE_HMAC_SECRET:-}
-      INTERNAL_SERVICE_HMAC_SECRET_PREV: ${INTERNAL_SERVICE_HMAC_SECRET_PREV:-}
-      TZ: UTC
-      HTTP_PORT: 10040
-      GRPC_PORT: 10041
-      INVOICE_SERVICE_FILE_PORT: 10042
-
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: hawkr_invoice
-      DB_USER: dbadmin
-      DB_PASSWORD: Hawkr2024Admin
-
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: HawkrRedis2026
-
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
-
-      ORDER_SERVICE_ADDR: order-service:9915
-      LEGACY_SELLER_GRPC_ADDR: host.docker.internal:9941
-      PAYMENT_SERVICE_ADDR: host.docker.internal:9941
-      BUYER_SERVICE_ADDR: host.docker.internal:9941
-      MEDIA_BASE_URL: ${MEDIA_BASE_URL:?MEDIA_BASE_URL 必填：媒體公開網域，如 https://media.example.com}
-
-      INVOICE_ENCRYPTION_MASTER_KEY: ${INVOICE_ENCRYPTION_MASTER_KEY:-}
-      INVOICE_ENCRYPTION_MASTER_KEY_VERSION: 1
-      INVOICE_ENCRYPTION_MASTER_KEY_PREV: ${INVOICE_ENCRYPTION_MASTER_KEY_PREV:-}
-      INVOICE_ENCRYPTION_MASTER_KEY_PREV_VERSION: ${INVOICE_ENCRYPTION_MASTER_KEY_PREV_VERSION:-}
-      INVOICE_LOOKUP_HMAC_KEY: ${INVOICE_LOOKUP_HMAC_KEY:-}
-
-      AMEGO_BASE_URL: ${AMEGO_BASE_URL:-https://invoice-api.amego.tw}
-      AMEGO_ALLOW_REAL_INVOICE: "false"
-      AMEGO_TEST_INVOICE: "12345678"
-      AMEGO_PLATFORM_INVOICE: "12345678"
-      AMEGO_PLATFORM_APP_KEY: ${AMEGO_PLATFORM_APP_KEY:-}
-      AMEGO_PROXY_CALLER_KEY_FILE: ${AMEGO_PROXY_CALLER_KEY_FILE:-}
-      AMEGO_HTTP_TIMEOUT_ISSUE_MS: 30000
-      AMEGO_HTTP_TIMEOUT_QUERY_MS: 10000
-      AMEGO_CLIENT_RATE_LIMIT_QPS: 5
-      AMEGO_CB_FAILURE_THRESHOLD: 5
-      AMEGO_CB_TIMEOUT_SECONDS: 10
-      AMEGO_CB_MAX_REQUESTS: 3
-
-      INVOICE_ISSUE_POLL_INTERVAL_SECONDS: 10
-      INVOICE_ISSUE_BATCH_SIZE: 50
-      INVOICE_ISSUE_LEASE_SECONDS: 120
-      INVOICE_ISSUE_MAX_RETRY: 13
-      INVOICE_BACKOFF_BASE_SECONDS: 30
-      INVOICE_BACKOFF_MAX_SECONDS: 1800
-      INVOICE_RECHECK_LEASE_SECONDS: 60
-      INVOICE_RECHECK_MAX_ATTEMPTS: 12
-      INVOICE_ROTATION_TIMEOUT_MINUTES: 30
-      INVOICE_PDF_MAX_BYTES: 4194304
-      INVOICE_TRACK_BALANCE_CHECK_HOUR_UTC: 1
-      INVOICE_TRACK_BALANCE_WARN_THRESHOLD: 200
-      INVOICE_MQ_PUBLISH_TIMEOUT_SECONDS: 10
-
-      INVOICE_TAX_REVIEW_GRACE_DAYS: 60
-      INVOICE_TAX_REVIEW_PENDING_MAX_ORDERS: 50
-      INVOICE_TAX_REVIEW_PENDING_MAX_AMOUNT: 100000
-      INVOICE_REAPPLY_COOLDOWN_DAYS: 7
-      INVOICE_COMPLAINT_SLA_WORKING_DAYS: 3
-      INVOICE_VIOLATION_WINDOW_DAYS: 90
-      INVOICE_VIOLATION_SUSPEND_THRESHOLD: 3
-      INVOICE_SUSPENSION_DAYS: 14
-      INVOICE_DOCUMENT_RETENTION_DAYS: 1826
-      INVOICE_AUDIT_RETENTION_DAYS: 1826
-      INVOICE_MANUAL_CAPACITY_PER_DAY: 20
-      INVOICE_TRACK_GROWTH_HEADROOM: "0.5"
-      INVOICE_ALLOWANCE_B2C_SPLIT_TAX: "true"
-
-      NACOS_ENABLED: "false"
-      TRACING_ENABLED: "true"
-      GOPROXY: "https://proxy.golang.org,direct"
-      GONOSUMDB: "*"
-
-      OTEL_EXPORTER_OTLP_ENDPOINT: otel-collector:4317
-      OTEL_RESOURCE_ATTRIBUTES: service.environment=${APP_ENV:-dev}
-
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:10040/health"]
-      interval: 60s
-      timeout: 5s
       retries: 3
       start_period: 60s
     networks:

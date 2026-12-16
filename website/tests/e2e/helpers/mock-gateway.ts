@@ -130,8 +130,6 @@ export const ALL_SELLER_CAPABILITIES = [
 	"CHAT_READ",
 	"NOTIFICATION",
 	"ACCOUNT_CLOSE",
-	"INVOICE_MANAGE",
-	"INVOICE_TAX_REMEDY",
 ] as const;
 export type MockSellerCapability = (typeof ALL_SELLER_CAPABILITIES)[number];
 
@@ -144,7 +142,6 @@ export const SUSPENDED_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
 	"NOTIFICATION",
 	"CONTENT_CONTRACT",
 	"ACCOUNT_CLOSE",
-	"INVOICE_TAX_REMEDY",
 ];
 
 export const PENDING_DELETION_SELLER_CAPABILITIES: readonly MockSellerCapability[] =
@@ -156,7 +153,6 @@ export const PENDING_DELETION_SELLER_CAPABILITIES: readonly MockSellerCapability
 		"CHAT_SEND",
 		"CHAT_READ",
 		"NOTIFICATION",
-		"INVOICE_TAX_REMEDY",
 	];
 
 export type MockSellerRequirement =

@@ -124,14 +124,6 @@ func subscribeAppEvents(w appEventWiring) error {
 	return nil
 }
 
-func subscribeServeEvents(w appEventWiring) error {
-	if err := subscribeAppEvents(w); err != nil {
-		return err
-	}
-	subscribeBizCalendarRelay(w.Bus, w.Jobs)
-	return nil
-}
-
 func subscribeModuleEvents(w moduleEventWiring) {
 	subscribeCartEvents(w.Bus, w.Cart)
 	subscribeCouponEvents(w.Bus, w.Coupon)

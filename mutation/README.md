@@ -29,7 +29,7 @@ Go 的 mutant 可在開發機跑：在 repo 複本裡執行，`go-integration` �
 |---|---|---|
 | `go-integration` | `<相對 backend 的套件目錄> <regex>` | `go test -json -count=1 -vet=off -tags integration ./<套件>/ -run '<regex>'`（`backend`，`GOWORK=off`） |
 | `go` | 同上 | 同上但不帶 integration tag |
-| `go:<模組目錄>`、`go-integration:<模組目錄>` | 同上，套件目錄改為相對該模組 | 同上，工作目錄改為 `<模組目錄>`（相對 repo 根目錄，例如 `backend/services/invoice-service`，`GOWORK=off`）；目錄必須存在且有 `go.mod`（`--validate` 檢查） |
+| `go:<模組目錄>`、`go-integration:<模組目錄>` | 同上，套件目錄改為相對該模組 | 同上，工作目錄改為 `<模組目錄>`（相對 repo 根目錄，例如 `backend/gateway`，`GOWORK=off`）；目錄必須存在且有 `go.mod`（`--validate` 檢查） |
 | `website` | `<相對 website 的測試檔> [測試名稱]` | `pnpm exec <website/package.json 的 test:file script> <檔> --reporter=json -t '<名稱>'`（`website`；`test:file` 目前是 `vitest run --project unit`，`pnpm test` 也呼叫它。script 必須恰為 `vitest run --project unit`（或 `--project=unit`），前後不得有其他 token） |
 | `admin` | `<相對 admin 的測試檔> [測試名稱]` | `<admin/package.json 的 test:file script> --test-reporter=tap [--test-name-pattern '<名稱>'] <檔>`（`admin`；`test:file` 目前是 `node --import tsx --import ./tests/setup/env.mjs --test`，`pnpm test` 也呼叫它，runner 讀 script 後直接以 node 執行；script 必須恰為 `node`、零或多組 `--import <specifier>`、`--test`，specifier 不得以 `-` 開頭或含 glob、shell 字元、空白）。`--test-name-pattern` 必須在檔案之前，放後面 node 會忽略並整檔照跑 |
 | `ts-package:hawkr-api-ts`（只接受這個） | `<相對 packages/hawkr-api-ts 的測試檔> [測試名稱]` | `pnpm exec vitest run <檔> --reporter=json -t='<名稱>'`（該套件目錄） |

@@ -102,31 +102,6 @@ export const queryKeys = {
 			] as const,
 		myReviews: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["buyer", ...idPrefix(id), "my-reviews", params ?? {}] as const,
-		invoiceProfiles: (id: QueryIdentity) =>
-			["buyer", ...idPrefix(id), "invoice-profiles"] as const,
-		orderInvoice: (id: QueryIdentity, orderNo: string) =>
-			["buyer", ...idPrefix(id), "order-invoice", String(orderNo)] as const,
-		orderInvoiceComplaint: (
-			id: QueryIdentity,
-			orderNo: string,
-			complaintId: string,
-		) =>
-			[
-				"buyer",
-				...idPrefix(id),
-				"order-invoice-complaint",
-				String(orderNo),
-				String(complaintId),
-			] as const,
-		invoiceDocument: (id: QueryIdentity, documentId: string) =>
-			[
-				"buyer",
-				...idPrefix(id),
-				"invoice-document",
-				String(documentId),
-			] as const,
-		invoiceDocuments: (id: QueryIdentity, params?: Record<string, unknown>) =>
-			["buyer", ...idPrefix(id), "invoice-documents", params ?? {}] as const,
 	},
 	checkout: {
 		cart: (id: QueryIdentity, params?: Record<string, unknown>) =>
@@ -358,53 +333,6 @@ export const queryKeys = {
 			["seller", ...idPrefix(id), "inquiries", inquiryId] as const,
 		inquiryPending: (id: QueryIdentity) =>
 			["seller", ...idPrefix(id), "inquiries", { pending: true }] as const,
-		invoiceOverview: (id: QueryIdentity) =>
-			["seller", ...idPrefix(id), "invoice-overview"] as const,
-		invoiceTaxProfile: (id: QueryIdentity) =>
-			["seller", ...idPrefix(id), "invoice-tax-profile"] as const,
-		invoiceReceiptAuth: (id: QueryIdentity) =>
-			["seller", ...idPrefix(id), "invoice-receipt-auth"] as const,
-		invoiceAttestation: (id: QueryIdentity) =>
-			["seller", ...idPrefix(id), "invoice-attestation"] as const,
-		invoiceProviderAccount: (id: QueryIdentity) =>
-			["seller", ...idPrefix(id), "invoice-provider-account"] as const,
-		invoiceDocuments: (id: QueryIdentity, params?: Record<string, unknown>) =>
-			["seller", ...idPrefix(id), "invoice-documents", params ?? {}] as const,
-		invoiceDocument: (id: QueryIdentity, documentId: string) =>
-			[
-				"seller",
-				...idPrefix(id),
-				"invoice-documents",
-				String(documentId),
-			] as const,
-		orderExternalIssuances: (id: QueryIdentity, orderNo: string) =>
-			[
-				"seller",
-				...idPrefix(id),
-				"invoice-external-issuances",
-				String(orderNo),
-			] as const,
-		invoiceReceivedDocuments: (
-			id: QueryIdentity,
-			params?: Record<string, unknown>,
-		) =>
-			[
-				"seller",
-				...idPrefix(id),
-				"invoice-received-documents",
-				params ?? {},
-			] as const,
-		invoiceJob: (id: QueryIdentity, jobId: string) =>
-			["seller", ...idPrefix(id), "invoice-jobs", String(jobId)] as const,
-		invoiceComplaints: (id: QueryIdentity, params?: Record<string, unknown>) =>
-			["seller", ...idPrefix(id), "invoice-complaints", params ?? {}] as const,
-		invoiceComplaint: (id: QueryIdentity, complaintId: string) =>
-			[
-				"seller",
-				...idPrefix(id),
-				"invoice-complaints",
-				String(complaintId),
-			] as const,
 	},
 	products: {
 		list: (params?: Record<string, unknown>) =>

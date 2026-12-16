@@ -13,7 +13,6 @@ var Module = fx.Module("grpc",
 	fx.Provide(NewBuyerClient),
 	fx.Provide(NewOrderClient),
 	fx.Provide(NewAftersalesClient),
-	fx.Provide(NewInvoiceServiceClient),
 	fx.Invoke(registerLifecycle),
 )
 
@@ -24,7 +23,6 @@ type clientClosers struct {
 	Buyer      *BuyerClient
 	Order      *OrderClient
 	Aftersales *AftersalesClient
-	Invoice    *InvoiceServiceClient
 }
 
 func registerLifecycle(lc fx.Lifecycle, l *zap.Logger, c clientClosers) {
@@ -34,7 +32,6 @@ func registerLifecycle(lc fx.Lifecycle, l *zap.Logger, c clientClosers) {
 			closers := []interface{ Close() error }{
 				c.Account, c.Seller, c.Buyer, c.Order,
 				c.Aftersales,
-				c.Invoice,
 			}
 			for _, cl := range closers {
 				if err := cl.Close(); err != nil {

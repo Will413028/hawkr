@@ -163,7 +163,7 @@ class ManifestTest(Base):
                 self.load(payload)
 
     def test_new_stacks_valid(self):
-        for st in ("admin", "go:backend/services/invoice-service", "go-integration:backend/services/invoice-service"):
+        for st in ("admin", "go:backend/gateway", "go-integration:backend/gateway"):
             with self.subTest(stack=st):
                 self.assertEqual(self.load({"mutants": [dict(self.good, stack=st)]})[0].stack, st)
         for st in ("go:", "go:/abs", "go:../x", "go:a//b", "go:a/./b", "go:a/", "admin:x", "gox:a"):
@@ -270,7 +270,7 @@ class CommandTest(unittest.TestCase):
 
     def test_module_go_commands(self):
         repo = Path("/r")
-        mod = "backend/services/invoice-service"
+        mod = "backend/gateway"
         c = run.build_command(f"go:{mod}", "internal/usecase ^TestA$", repo)
         self.assertEqual(c.cwd, repo / mod)
         self.assertEqual(c.env["GOWORK"], "off")

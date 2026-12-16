@@ -247,7 +247,6 @@
 | ORDER_REVIEW | ORDER_REVIEW | 7115 | ORDER_REVIEW | 訂單評論圖片引用 |
 | GOVERNANCE_EVIDENCE | GOVERNANCE_EVIDENCE | 7118 | GOVERNANCE_EVIDENCE | 商家治理檢舉/申訴佐證圖片引用（seller_violation_reports.evidence_asset_ids / seller_violations.appeal_evidence_asset_ids） |
 | RECIPE | RECIPE | 7119 | RECIPE | 食譜主圖引用 |
-| INVOICE_DOCUMENT | INVOICE_DOCUMENT | 7120 | INVOICE_DOCUMENT | 電子發票／折讓單 PDF 引用（invoice-service 經 media-service `ServerUploadSecureAndFinalize` 寫入 `secure/invoice_document/` 前綴，僅供三條 PDF 下載端點以 `GetSecureAssetInternal` 取用；58 §8.1） |
 | SELLER_PROSPECT_LOGO | SELLER_PROSPECT_LOGO | 7122 | SELLER_PROSPECT_LOGO | 站外業者 logo 引用（seller_prospects.logo_key；與正式賣家的 SELLER_LOGO 分開，兩者的 owner 表與生命週期不同） |
 | SELLER_PROSPECT_COVER | SELLER_PROSPECT_COVER | 7123 | SELLER_PROSPECT_COVER | 站外業者封面圖片引用（seller_prospects.cover_key；同上，不與 SELLER_COVER 共用前綴） |
 | OTHER | OTHER | 7199 | OTHER | 未分類圖片引用 |
@@ -269,7 +268,7 @@
 > **擁有者（B1-5 之後）**：單體的 Go media（`internal/modules/media`）不使用 `ref_type`——擁有者模組以資產 ID 直接擁有資產，Go 的 `ref_type.go` 已隨 B1-5 刪除。這組值只剩舊契約（`pkg/media`、Java media-service）使用，凍結到對應呼叫端搬遷、Java media 退場時刪除：
 >
 > - 擁有者是 Java media（只有 Java 服務呼叫，沒有任何 Go 呼叫端）：`PRODUCT`（7101）、`PRODUCT_DESC`（7102）、`AFTERSALE`（7110）、`BUYER_AVATAR`（7112）、`ORDER_RECEIPT`（7113）、`OTHER`（7199）。
-> - 舊 Go 服務仍帶它呼叫 Java media：`SELLER_LOGO`、`SELLER_COVER`、`IDENTITY_VERIFICATION`、`CERTIFICATION`、`GOVERNANCE_EVIDENCE`、`SELLER_PROSPECT_LOGO`、`SELLER_PROSPECT_COVER`（seller-service）、`CHAT_MESSAGE`（im-service）、`AI_STYLE`（ai-service）、`ORDER_REVIEW`（review-service）、`INVOICE_DOCUMENT`（invoice-service）；各服務搬進單體或改寫時退場。
+> - 舊 Go 服務仍帶它呼叫 Java media：`SELLER_LOGO`、`SELLER_COVER`、`IDENTITY_VERIFICATION`、`CERTIFICATION`、`GOVERNANCE_EVIDENCE`、`SELLER_PROSPECT_LOGO`、`SELLER_PROSPECT_COVER`（seller-service）、`CHAT_MESSAGE`（im-service）、`AI_STYLE`（ai-service）、`ORDER_REVIEW`（review-service）；各服務搬進單體或改寫時退場。
 > - 沒有任何呼叫端：`POST`（7108）、`BANNER`（7109）、`RECIPE`（7119），隨 Java media 退場時刪。
 
 ---
@@ -712,39 +711,6 @@
 
 ---
 
-## InvoiceIssuerType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— ADM 手動開票（A11）以 radio 選 issuer 類型；買賣家端看到的是開票人名稱而不是類型
-- **使用服務**: invoice
-- **DB 儲存欄位**: `invoice_issuers.issuer_type`（存 Value；值域由 `chk_invoice_issuers_type` 約束）
-- **說明**: 開票主體的類型。通用 issuer→recipient 模型的一半。**兩個值 Phase 1 都可用**：SELLER 走自動線（訂單付款成功）與 ADM 手動；PLATFORM 走 ADM 手動開票（端點 57／畫面 A11），涵蓋平台代製收據、平台對賣家的服務費、平台對買家的訂閱費、平台對非會員的對外收費。PLATFORM 的自動線（週期結算／訂閱週期）為 Phase 2。
-- **相關設計書**: [58 §5.1.1](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| SELLER | SELLER | SELLER | 賣家 | issuer_ref_id = sellers.store_id（store surrogate，非 account_id） |
-| PLATFORM | PLATFORM | PLATFORM | 平台 | issuer_ref_id 恆為 0。用於平台代製收據（PLATFORM_RECEIPT）**以及平台以自己名義開立的發票**（對賣家的服務費／對買家的訂閱費／對非會員的對外收費）；Phase 1 由 ADM 手動觸發 |
-
-## InvoiceRecipientType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— ADM 手動開票（A11）以 radio 三選一；買賣家發票中心用它區分「我開的」與「我收的」
-- **使用服務**: invoice
-- **DB 儲存欄位**: `invoice_documents.recipient_type`（存 Value；值域由 `chk_invdoc_recipient` 約束）
-- **說明**: 受票主體（買受人）的類型。通用 issuer→recipient 模型的另一半。`recipient_ref_id` 的語意隨本值改變，三者必須成對解讀。
-- **相關設計書**: [58 §5.1.5](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| BUYER | BUYER | BUYER | 買家 | recipient_ref_id = buyers.buyer_id（buyer surrogate，非 account_id） |
-| SELLER | SELLER | SELLER | 賣家 | recipient_ref_id = sellers.store_id。此時賣家是進項憑證持有人，不是開票人 |
-| EXTERNAL | EXTERNAL | EXTERNAL | 非平台會員 | recipient_ref_id 恆為 NULL；抬頭／統編／email 只存在於本文件的快照欄位 |
-
----
-
 ## InvoiceDocumentKind
 
 - **類別**: 業務類型碼
@@ -760,62 +726,6 @@
 | B2C | B2C | B2C | 二聯式（買受人為個人） | BuyerIdentifier 固定 10 個 0；TaxAmount 一律 0；DetailVat=1（含稅） |
 | B2B | B2B | B2B | 三聯式（買受人為營業人） | 買受人統編為 8 碼；DetailVat=1（含稅、明細與 B2C 同形），僅表頭拆稅——58 §5A.6.2 定版本設計永不送 DetailVat=0（未稅明細會讓 UnitPrice 變小數，與「金額一律整數元」正面衝突，且踩到一個官方未說明的捨入模式） |
 | RECEIPT | RECEIPT | RECEIPT | 收據 | 免用統一發票賣家的平台代製收據；不經 provider，無法定上傳期限 |
-
----
-
-## InvoiceFulfillmentMode
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 買家訂單詳情、賣家 S06 發票紀錄、ADM A05 都用它回答「這張票由誰開」
-- **使用服務**: invoice, gateway
-- **DB 儲存欄位**: `invoice_documents.fulfillment_mode`（存 Value；值域由 `chk_invdoc_mode` 約束）
-- **說明**: 這張文件由誰、以什麼方式履行開立義務。在 order.paid 消費當下由決策樹判定一次並寫死，**不隨賣家後續狀態變動回溯改寫**。
-- **相關設計書**: [58 §7.1.3](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| AMEGO_AUTO | AMEGO_AUTO | AMEGO_AUTO | 平台自動開立 | 賣家已核定應開統一發票、provider 連線可用、且已過自動化切點 |
-| SELLER_SELF_ISSUE | SELLER_SELF_ISSUE | SELLER_SELF_ISSUE | 賣家自行開立 | 賣家已具結待審；document 恆為 NOT_APPLICABLE，回報號碼後轉 RESOLVED_EXTERNALLY |
-| PLATFORM_RECEIPT | PLATFORM_RECEIPT | PLATFORM_RECEIPT | 平台代製收據 | 免用統一發票賣家；本地產生 PDF，不打 AMEGO |
-| LEGACY_MANUAL | LEGACY_MANUAL | LEGACY_MANUAL | 切點前／未串接（人工） | 自動化切點前的訂單、或賣家資格未核准／連線不可用 |
-
----
-
-## InvoiceLineType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 買家 B05 文件詳情逐行顯示；ADM 手動開票的品項輸入也用它
-- **使用服務**: invoice, gateway
-- **DB 儲存欄位**: `invoice_document_lines.line_type`（存 Value；值域由 `chk_invline_type` 約束）
-- **說明**: 發票品項行的種類。折扣以**負數品項行**表達而非調整單價（AMEGO 官方範例即以負數明細表示折抵），因此對每一行都成立同一條算式 net_amount = unit_price × quantity。
-- **相關設計書**: [58 §5.1.6](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| PRODUCT | PRODUCT | PRODUCT | 商品 | 對應 order_items 一列；net_amount >= 0 |
-| SHIPPING | SHIPPING | SHIPPING | 運費 | 併入同一張發票的銷售額；net_amount >= 0 |
-| DISCOUNT | DISCOUNT | DISCOUNT | 折抵 | 優惠券等折抵；net_amount < 0（由 chk_invline_sign 強制） |
-
----
-
-## InvoiceTaxCategory
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 買家 B05 稅額拆解、ADM 手動開票的逐行稅別輸入
-- **使用服務**: invoice, gateway
-- **DB 儲存欄位**: `invoice_document_lines.tax_category`（smallint，**存 Value**）；`seller_tax_profiles.default_tax_category`（同上）
-- **說明**: 品項行的課稅別。Phase 1 每一行都複製賣家的 default_tax_category（唯一合法來源是 ADM 依核定函所填的單一稅別），因此一張文件內必然同值。
-- **編碼選擇**: **Code 與 Value 刻意不同**。Code 是對外契約值（HTTP／gRPC 傳 TAXABLE 等 UPPER_SNAKE），Value 是 AMEGO `ProductItem.TaxType` 的線上數字，同時也是 DB 存值。⇒ `InvoiceTaxCategoryFromCode("TAXABLE").Value` 直接就是要送給 AMEGO 的字元，不需要第二支對映表（enum 禁止承載業務輔助邏輯，見「踩坑與變遷紀錄.md」）。Value 落在既有 0~99 段內，不需新增號段。
-- **相關設計書**: [58 §5.1.6](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| TAXABLE | TAXABLE | 1 | 應稅 | 稅率 5%；Phase 1 的預設值 |
-| ZERO_RATED | ZERO_RATED | 2 | 零稅率 | ⚠️ AMEGO 另需 CustomsClearanceMark／ZeroTaxRateReason，Phase 1 送出前一律斷言擋下（理由碼 ZERO_RATE_NOT_SUPPORTED） |
-| TAX_EXEMPT | TAX_EXEMPT | 3 | 免稅 | 需以主管稽徵機關核定為準，不得由系統依商品名稱自動判定 |
 
 ---
 
@@ -839,44 +749,6 @@
 
 ---
 
-## InvoiceOperationType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 賣家 S08 與 ADM A05 的作業列表逐列顯示
-- **使用服務**: invoice, gateway
-- **DB 儲存欄位**: `invoice_operations.operation_type`（存 Value；值域由 `chk_invop_type` 約束）
-- **說明**: 對 provider 的一次操作的種類。六種共用同一套 InvoiceOperationStatus 值域。
-- **相關設計書**: [58 §7.3.0 規則 1](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| ISSUE | ISSUE | ISSUE | 開立 | AMEGO f0401；PLATFORM_RECEIPT 也走本類型（本地產生 PDF，不打 AMEGO） |
-| QUERY | QUERY | QUERY | 查詢對帳 | AMEGO invoice_query；只有兩個建立者：上傳狀態輪詢拿到 -1、以及收到 3040171 |
-| VOID | VOID | VOID | 作廢發票 | AMEGO f0501 |
-| ALLOWANCE | ALLOWANCE | ALLOWANCE | 開立折讓單 | AMEGO g0401 |
-| REISSUE | REISSUE | REISSUE | 作廢後重開 | 作廢成功後開立新發票 |
-| VOID_ALLOWANCE | VOID_ALLOWANCE | VOID_ALLOWANCE | 作廢折讓單 | AMEGO g0501 |
-
----
-
-## InvoiceAdjustmentType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: No —— 買家看到的是折讓單本身（`invoice_adjustments` 的單號、日期與 PDF）與原發票的作廢狀態，不看本欄
-- **使用服務**: invoice
-- **DB 儲存欄位**: `invoice_adjustments.adjustment_type`（存 Value；值域由 `chk_invadj_type` 約束）
-- **說明**: 一次稅務調整事件的種類。VOID 不產生新文件（把原文件打成 VOIDED）；ALLOWANCE 產生一張獨立的法定憑證，**但那張憑證落在 `invoice_adjustments` 不是 `invoice_documents`**（58 §5 T-B04③；`chk_invdoc_kind` 沒有 `ALLOWANCE`）。
-- **相關設計書**: [58 §5.1.7](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| VOID | VOID | VOID | 作廢 | 不產生新文件；AMEGO f0501，非同步 |
-| ALLOWANCE | ALLOWANCE | ALLOWANCE | 折讓 | 產生一張獨立憑證（`invoice_adjustments` ＋ `invoice_adjustment_lines`）；AMEGO g0401。金額全部**未稅**，與開立端含稅語意相反——這正是它不併進 `invoice_documents` 的機械理由 |
-
----
-
 ## InvoiceCarrierSelectionMode
 
 - **類別**: 業務類型碼
@@ -896,28 +768,6 @@
 
 ---
 
-## InvoiceCorrectionRejectReason
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 買家在 B06 會看到被拒的具體理由（端點 12 回應的 `rejectReasonCode`）
-- **使用服務**: invoice
-- **DB 儲存欄位**: `invoice_correction_requests.reject_reason_code`（值域由 `chk_invcorr_reject_reason_code` 約束；`chk_invcorr_reject_reason` 另要求 `status=REJECTED` 時非空）
-- **說明**: 買家申請修改發票資料被婉拒的理由（58 §7.3.5 的 **R02** 與 **R05**）。兩條邊共用同一組值域，差別只在**發現的時點**——R02 是送出當下的預檢就擋掉，R05 是送出後 AMEGO 才回報。⚠️ **前三個值同時是 AMEGO `f0501` 三個回應碼的一一對映**：`3050123`→ALREADY_REPORTED、`3050126`→PAST_VOID_DEADLINE、`3050141`→ALLOWANCE_EXISTS，改動值域前先確認那個對映還成立。B06 顯示的是**後端給的具體理由**，不由前端拼字串。
-- **相關設計書**: [58 §7.3.5](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| ALREADY_REPORTED | ALREADY_REPORTED | ALREADY_REPORTED | 發票已申報 | 已隨期別申報，依規定不得作廢。🔴 **由 R02 的預檢寫入**（`ReportedStatus` 是純函式，我方自己算得出期別）——它**沒有**對應的 AMEGO 錯誤碼。2026-09-01（DEC-20260831-234750）前本欄誤記為對應 `3050123`，而該碼的官方語意是「已存在註銷」，已改對應 `PROVIDER_STATE_CONFLICT` |
-| PAST_VOID_DEADLINE | PAST_VOID_DEADLINE | PAST_VOID_DEADLINE | 已逾可作廢期限 | 超過法定可作廢期間；對應 AMEGO f0501 的 3050126 |
-| ALLOWANCE_EXISTS | ALLOWANCE_EXISTS | ALLOWANCE_EXISTS | 已存在折讓 | 該張發票已有折讓單，作廢會使折讓失去依據；對應 AMEGO f0501 的 3050141 |
-| TRACK_INSUFFICIENT | TRACK_INSUFFICIENT | TRACK_INSUFFICIENT | 字軌餘量不足 | 重開需要一個新號碼而目前配號不足；先確保可開再作廢，故在作廢前就擋下 |
-| CARRIER_INVALID | CARRIER_INVALID | CARRIER_INVALID | 載具無效 | 更正後的載具驗證不通過，重開會失敗 |
-| PROVIDER_UNAVAILABLE | PROVIDER_UNAVAILABLE | PROVIDER_UNAVAILABLE | 服務商暫時無法連線 | 電子發票服務商當下不可用；買家稍後可再申請一次（REJECTED 是終態且不佔 uq_invcorr_open_per_document 的名額） |
-| PROVIDER_STATE_CONFLICT | PROVIDER_STATE_CONFLICT | PROVIDER_STATE_CONFLICT | 發票狀態衝突，請聯繫客服 | AMEGO f0501 回 `3050123`「指定發票號碼**已存在註銷**」——那張發票在服務商端已有一筆註銷紀錄，我方的作廢因此走不下去。⚠️ 這**不是**「已申報」：註銷與作廢是兩種不同動作（AMEGO 另有 `3050122`「已存在開立作廢」，我方視為成功等價）。**買家手上的原發票不受影響**，只是內容改不了 |
-
----
-
 ## RefundSource
 
 - **類別**: 業務類型碼
@@ -933,103 +783,6 @@
 | AFTERSALE_CASE | AFTERSALE_CASE | AFTERSALE_CASE | 售後案件退款 | AfterSalesRefundEventHandler.handleRefundCompleted（僅 duplicate == false 分支） |
 | SELLER_CANCEL | SELLER_CANCEL | SELLER_CANCEL | 賣家取消訂單 | AfterSalesEventConsumer.onCancelCompleted 新抽的 tx handler |
 | AUTO_REFUND | AUTO_REFUND | AUTO_REFUND | 系統自動退款 | AutoRefundTxHandler.completeAutoRefund |
-
----
-
-## SellerTaxObligation
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 賣家 S02 申請表單的單選項；ADM A03 審核卡片顯示賣家的自述
-- **使用服務**: invoice, gateway
-- **DB 儲存欄位**: `seller_tax_profiles.claimed_obligation`（存 Value；值域由 `chk_stp_obligation` 約束）
-- **說明**: 賣家**自述**的開票義務。⚠️ 這是自述不是判定依據——判定結果在 review_status（APPROVED_INVOICE_REQUIRED／APPROVED_INVOICE_EXEMPT）。兩者不一致是正常的，ADM 審核時要看得到差異。
-- **相關設計書**: [58 §5.1.2](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| REQUIRED | REQUIRED | REQUIRED | 應開統一發票 | 賣家自述已辦稅籍登記且應開立統一發票 |
-| EXEMPT | EXEMPT | EXEMPT | 免用統一發票 | 賣家自述屬免用統一發票範圍 |
-| UNKNOWN | UNKNOWN | UNKNOWN | 尚未填答 | 預設值；DRAFT 階段尚未選擇 |
-
----
-
-## SellerTaxEntityType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 賣家 S02 申請表單的單選項；ADM A02 佇列可依此篩選
-- **使用服務**: invoice, gateway
-- **DB 儲存欄位**: `seller_tax_profiles.entity_tax_type`（存 Value）
-- **說明**: 賣家的營業主體類型。⚠️ **正式值域待會計師／法務覆核**（需求書明標）；本表為 Phase 1 的最小可用集合，補值時只改本檔再 generate.sh，不動 schema（欄位為 varchar(32)，無 CHECK）。
-- **相關設計書**: [58 §5.1.2](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| FARMER | FARMER | FARMER | 農漁民／農戶 | 個人從事農林漁牧生產 |
-| SOLE_PROPRIETOR | SOLE_PROPRIETOR | SOLE_PROPRIETOR | 獨資商號 | 已辦商業登記的獨資事業 |
-| PARTNERSHIP | PARTNERSHIP | PARTNERSHIP | 合夥事業 | 已辦商業登記的合夥事業 |
-| COMPANY | COMPANY | COMPANY | 公司 | 依公司法設立 |
-| OTHER | OTHER | OTHER | 其他 | 上述以外；ADM 審核時必須在 review_note 註明實際型態 |
-
----
-
-## SellerTaxReviewDecision
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: No —— ADM A03 審核面板專用的命令值域（走 ADMIN_ENUMS 供應）
-- **使用服務**: invoice
-- **DB 儲存欄位**: `invoice_admin_audit_logs.action` 的一部分（ADM 請求 body 欄位 ＋ `decisionHistory[]` 逐筆落庫）。⚠️ **它確實會寫進 DB** ⇒ 必須進 `GO_REGISTRY_ENUMS`，否則 Go 側只能寫 `case "APPROVE_INVOICE_REQUIRED":` 這種字串字面值（紅線 6）。
-- **說明**: ADM 對賣家稅務資格的**決定（動詞）**。⚠️ 與 SellerTaxReviewStatus（狀態，名詞）刻意分開命名，兩者不收斂成同一個字（58 §7.3.3 末段）。**8 值定版**＝58 §7.3.3 的七值 ＋ 58 §6 原有的 `KEEP_UNDER_REVIEW`（58 §7.3.3 本輪已補 T16 承載它）。
-- **相關設計書**: [58 §7.3.3](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| APPROVE_INVOICE_REQUIRED | APPROVE_INVOICE_REQUIRED | APPROVE_INVOICE_REQUIRED | 核定應開統一發票 | 端點 40／58 §7 T07；來源狀態 UNDER_REVIEW／SELF_ISSUE_PENDING；需 expectedVersion CAS |
-| APPROVE_INVOICE_EXEMPT | APPROVE_INVOICE_EXEMPT | APPROVE_INVOICE_EXEMPT | 核定免用統一發票 | 端點 40／T08；另需已取得收據代製授權（S05），且 `confirmed=true` 二次確認 |
-| REQUEST_SUPPLEMENT | REQUEST_SUPPLEMENT | REQUEST_SUPPLEMENT | 要求補件 | 端點 40／T05；轉 SUPPLEMENT_REQUIRED；**不重置 60 天期限** |
-| KEEP_UNDER_REVIEW | KEEP_UNDER_REVIEW | KEEP_UNDER_REVIEW | 暫不裁決（留在佇列） | 端點 40／**T16**；狀態自轉移 UNDER_REVIEW → UNDER_REVIEW，**只寫稽核**，不動 `pending_valid_until` 與 `extension_count` |
-| REJECT | REJECT | REJECT | 駁回 | 端點 40／T09；必填理由；cooldown_until = now + 7 天 |
-| REVOKE | REVOKE | REVOKE | 撤銷已核定資格 | 端點 40／T14；雙人確認；來源狀態必為 APPROVED_* |
-| REOPEN_REVIEW | REOPEN_REVIEW | REOPEN_REVIEW | 發起複審／受理逾期補件 | 端點 40／T13／T15／T12；回到 UNDER_REVIEW；必填 recheck_reason；自 EXPIRED 進來免冷卻 |
-| EXTEND | EXTEND | EXTEND | 延長審核期限 | 🔴 **落點是端點 41 不是 40**（它需要 `extendDays`，守衛 `extension_count = 0`，失敗碼 9323）；58 §7 T11；狀態不變，就地改寫 pending_valid_until。**仍屬同一個 enum**——端點 41 成功時要往 `decisionHistory` 寫一筆 `decision = "EXTEND"` |
-
----
-
-## InvoiceAdjustmentTrigger
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: No —— 只有 ADM **A13**（發票文件詳情）的折讓／作廢歷程用它篩選與顯示（走 ADMIN_ENUMS 供應，不受可見性過濾）。⚠️ **不是 A06**：`58A` 的畫面對照把 `InvoiceAdjustmentStatus`／`InvoiceAdjustmentType`／本 enum 三者一起掛在 **A13**，A06 是 job 詳情（端點 51）
-- **使用服務**: invoice
-- **DB 儲存欄位**: `invoice_adjustments.trigger_kind`（`varchar(24)`，存 Value；值域由 `chk_invadj_trigger` 約束）
-- **說明**: 一次稅務調整事件的**觸發來源**。它同時是冪等鍵的一段（58 §5.3.2），且與兩個配對 CHECK 綁死：`chk_invadj_refund_pair`（`ORDER_REFUND` ⇔ `refund_no` 非空）與 `chk_invadj_correction_pair`（`BUYER_CORRECTION` ⇔ `correction_request_id` 非空）。⇒ **加值必須同批改那兩條 CHECK**，否則新來源的配對欄位無人守。
-- **相關設計書**: [58 §5.1.7](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| ORDER_REFUND | ORDER_REFUND | ORDER_REFUND | 訂單退款 | 由 `order.refund.finalized` 觸發；`refund_no` 必填（＝權威退款單號） |
-| BUYER_CORRECTION | BUYER_CORRECTION | BUYER_CORRECTION | 買家更正發票資料 | 作廢重開鏈的作廢段，emitter ＝ 58 §7.3.6 **R04**（預檢通過且 document 已 `ISSUED` ⇒ 建 VOID operation，`adjustment_type=VOID`）；`correction_request_id` 必填 |
-| ADM_MANUAL | ADM_MANUAL | ADM_MANUAL | 管理員手動發起 | ADM 在異常工作台直接建立調整；兩個配對欄位皆為空 |
-
----
-
-## InvoiceTaxRiskFlag
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: No —— 只有 ADM A02 佇列與 A03 審核卡片顯示（走 ADMIN_ENUMS 供應，不受可見性過濾）
-- **使用服務**: invoice
-- **DB 儲存欄位**: 無 —— **推導值**，由 invoice-service 在查詢時即時計算，不落庫（落庫會需要一支重算任務，而那是《後端服務責任邊界規範》禁止的漂移偵測基礎設施）
-- **說明**: ADM 審核賣家稅務資格時的風險提示。**封閉三值，沒有「其他」**——沒有定義的風險標記等於沒有標記（58 §6.1.12 逐字）。⚠️ 這些是**提示不是駁回理由**（`58A` §B-3.5 逐字：`TAX_ID_MISMATCH_KYC` 只是「提醒有差異」）。
-- **相關設計書**: [58 §6.1.12](../detailed-design/58-invoice-service-detailed-design.md)
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| TAX_ID_MISMATCH_KYC | TAX_ID_MISMATCH_KYC | TAX_ID_MISMATCH_KYC | 統編與實名資料不符 | 申請填寫的統編與賣家 KYC 認證單上的統編不同；提示 ADM 追問，不是駁回理由 |
-| REPEAT_APPLICATION | REPEAT_APPLICATION | REPEAT_APPLICATION | 90 天內重複送審 | 90 天內第 3 次以上送審（與決策 C3 的 7 天冷卻是兩件事：冷卻擋的是頻率，本旗標提示的是模式） |
-| OPEN_COMPLAINTS | OPEN_COMPLAINTS | OPEN_COMPLAINTS | 有未結案發票申訴 | 該賣家有 `invoice_complaints.status ∈ {OPEN, OVERDUE, SELLER_RESPONDED, ESCALATED_TO_ADM}` 的案件 |
 
 ---
 

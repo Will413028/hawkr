@@ -5,8 +5,6 @@ exchanges:
   type: topic
 - name: hawkr.buyer
   type: topic
-- name: hawkr.invoice
-  type: topic
 - name: hawkr.marketing
   type: topic
 - name: hawkr.order
@@ -52,24 +50,6 @@ queues:
   bindings:
   - exchange: payuni.events
     key: payuni.unknown.fallback
-- name: invoice.order.paid
-  retry:
-    max_attempts: 3
-  bindings:
-  - exchange: hawkr.order
-    key: order.paid
-- name: invoice.order.refund.finalized
-  retry:
-    max_attempts: 3
-  bindings:
-  - exchange: hawkr.order
-    key: order.refund.finalized
-- name: invoice.order.cancelled
-  retry:
-    max_attempts: 3
-  bindings:
-  - exchange: hawkr.order
-    key: order.cancelled
 - name: order.aftersales.awaiting.buyer.page
   dlq:
     via: hawkr.order.dlx

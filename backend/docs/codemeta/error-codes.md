@@ -317,51 +317,10 @@ AI 圖片美化（`POST /app/image_transformations`）的失敗分類。碼段�
 
 | Name | Code | Message |
 |------|------|---------|
-| INVOICE_DOCUMENT_NOT_FOUND | 9301 | 文件不存在 |
-| INVOICE_PROFILE_NOT_FOUND | 9302 | 常用發票資料不存在 |
-| INVOICE_PROFILE_LIMIT_EXCEEDED | 9303 | 常用發票資料已達 20 筆上限，請先刪除不需要的項目 |
-| INVOICE_PROFILE_DEFAULT_REQUIRED | 9304 | 請先指定新的預設發票資料，才能刪除目前的預設項目 |
 | INVOICE_CARRIER_INVALID | 9305 | 載具、統一編號或捐贈碼格式不正確 |
 | INVOICE_TARGET_CONFLICT | 9306 | 統一編號、載具與捐贈碼三者只能擇一 |
-| INVOICE_CORRECTION_NOT_ALLOWED | 9307 | 本張發票目前無法更正 |
 | INVOICE_SNAPSHOT_VERSION_CONFLICT | 9308 | 發票資料已被更新，請重新整理後再試 |
-| INVOICE_COMPLAINT_NOT_FOUND | 9309 | 申訴案件不存在 |
-| INVOICE_COMPLAINT_DUPLICATE | 9310 | 本訂單已有處理中的申訴案件 |
-| INVOICE_COMPLAINT_NOT_OPEN_YET | 9311 | 尚未到可提出發票申訴的時間 |
-| INVOICE_PDF_UNAVAILABLE_CARRIER | 9312 | 載具發票於中獎前不提供發票檔案下載 |
-| INVOICE_PDF_EXPIRED | 9313 | 已超過發票檔案的查詢期限 |
-| INVOICE_DISCLOSURE_NOT_ACCEPTED | 9314 | 請先閱讀並同意電子發票法定告知事項 |
-| SELLER_TAX_PROFILE_NOT_FOUND | 9320 | 賣家稅務資格資料不存在 |
-| SELLER_TAX_PROFILE_STATE_INVALID | 9321 | 目前的稅務資格狀態不允許此操作 |
-| SELLER_TAX_PROFILE_VERSION_CONFLICT | 9322 | 稅務資格資料已被更新，請重新整理後再試 |
-| SELLER_TAX_EXTENSION_ALREADY_USED | 9323 | 審核期限已延長過一次，無法再次延長 |
-| SELLER_TAX_REAPPLY_COOLDOWN | 9324 | 重新申請需等待冷卻期結束 |
-| SELLER_SELF_ISSUE_TERMS_NOT_ACCEPTED | 9325 | 請先接受自行開立發票責任條款 |
 | SELLER_INVOICE_INTAKE_LIMIT_REACHED | 9326 | 賣家於稅務資格審核期間的接單上限已達，暫時無法下單 |
-| SELLER_INVOICE_CONSOLIDATED_NOT_SUPPORTED | 9327 | 合併結帳的訂單目前無法自動開立發票，請分批結帳 |
-| INVOICE_PROVIDER_ACCOUNT_NOT_FOUND | 9330 | 尚未設定電子發票服務商連線 |
-| INVOICE_PROVIDER_CREDENTIAL_INVALID | 9331 | 電子發票服務商憑證驗證失敗，請確認統一編號與 AppKey |
-| INVOICE_PROVIDER_UNAVAILABLE | 9332 | 電子發票服務商暫時無法連線，請稍後再試 |
-| INVOICE_PROVIDER_STATE_INVALID | 9333 | 憑證尚未驗證通過，無法啟用或輪替 |
-| INVOICE_PROVIDER_TAXID_MISMATCH | 9334 | 送出的統一編號與已核定的稅籍資料不符 |
-| INVOICE_RECEIPT_AUTH_NOT_ELIGIBLE | 9335 | 目前的稅籍審核狀態無法授權平台代製收據 |
-| INVOICE_COMPLAINT_ACTION_NOT_ALLOWED | 9336 | 這件申訴目前的狀態無法進行這個動作 |
-| INVOICE_PROVIDER_CREDENTIAL_TAKEN | 9337 | 這組統一編號與 AppKey 已被其他帳戶綁定，請確認是否重複設定或聯絡客服 |
-| INVOICE_JOB_NOT_FOUND | 9340 | 開票作業不存在 |
-| INVOICE_JOB_NOT_RETRYABLE | 9341 | 本開票作業目前無法安全重試 |
-| INVOICE_JOB_CANCEL_BLOCKED_UNKNOWN | 9342 | 服務商端結果尚未確認，無法取消本作業 |
-| INVOICE_JOB_VERSION_CONFLICT | 9343 | 開票作業已被更新，請重新整理後再試 |
-| INVOICE_MANUAL_UNLOCK_NEEDS_SECOND_APPROVAL | 9344 | 尚需第二位管理員確認才能解鎖人工處理 |
-| INVOICE_MANUAL_UNLOCK_SAME_ACTOR | 9345 | 雙人確認不得由同一位管理員完成 |
-| INVOICE_ISSUANCE_TARGET_INVALID | 9346 | 開票人與受票人的組合不合法 |
-| INVOICE_DUPLICATE | 9347 | 相同的開票請求已建立過文件 |
-| INVOICE_TAX_DECISION_INVALID | 9348 | 此審核決定與目前的稅務資格狀態不相容 |
-| INVOICE_EXTERNAL_ISSUANCE_NOT_ALLOWED | 9349 | 本作業尚未開放自行開立回報，請等待平台通知 |
-| INVOICE_IDEMPOTENCY_PAYLOAD_MISMATCH | 9350 | 相同的冪等鍵帶了不同的請求內容 |
-| INVOICE_OPERATION_IN_PROGRESS | 9351 | 本張發票有處理中的作業，請稍後再試 |
-| INVOICE_NOTIFICATION_RESEND_TOO_FREQUENT | 9352 | 通知重寄過於頻繁，請稍後再試 |
-| INVOICE_TAX_APPROVAL_IDENTITY_INCOMPLETE | 9353 | 賣家尚未填寫統一編號與法定名稱，無法核定為應開統一發票，請先要求補件 |
-| INVOICE_TAX_APPROVAL_RECEIPT_AUTH_MISSING | 9354 | 賣家尚未完成平台代製收據授權，無法核定為免用統一發票 |
 
 ### Buyer Membership 業務碼（9400~9409）
 
@@ -429,9 +388,6 @@ AI 圖片美化（`POST /app/image_transformations`）的失敗分類。碼段�
 
 | Name | Code | Message |
 |------|------|---------|
-| SELLER_INVOICE_OBLIGATION_NOT_FOUND | 9540 | 發票任務不存在 |
-| SELLER_INVOICE_OBLIGATION_FILE_REQUIRED | 9542 | 請先上傳發票檔案 |
-| SELLER_INVOICE_OBLIGATION_REJECT_REASON_REQUIRED | 9545 | 退件必須填寫原因 |
 
 **群 F｜結算與撥款（G 軸）**
 
@@ -468,10 +424,10 @@ AI 圖片美化（`POST /app/image_transformations`）的失敗分類。碼段�
 
 | 碼 | HTTP | 理由 |
 |---|---|---|
-| 9540／9550／9555／9565／9570／9572 | **404** | 資源不存在，前端要走「找不到」而不是「衝突」 |
+| 9550／9555／9565／9570／9572 | **404** | 資源不存在，前端要走「找不到」而不是「衝突」 |
 | 9502／9503／9552／9573 | **403** | 權限或資格不成立。🔴 **不得用 404／503**——會被讀成「此環境尚未部署」而永久隱藏入口 |
 | 9504／9505／9553 | **424** | 依賴的資料或設定讀不到 ⇒ 前端顯示「暫時不可用」而**不**隱藏入口。9505 是我方配置缺失（代理商戶 MerID 未設定），對使用者同樣是「稍後再試」 |
-| 9542／9545／9556／9567 | **400** | 請求缺必填欄位 |
+| 9556／9567 | **400** | 請求缺必填欄位 |
 | 9561 | **409** | 併發處理中，可重試 |
 | 其餘 | 沿用預設 409 | 語意本來就是衝突或狀態不允許 |
 

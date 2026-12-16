@@ -92,12 +92,10 @@ without the alias, even though plain Postgres resolves them fine unaliased.
    effect, and `outbox.Hooks[T]` for audit/metric side effects, then
    `outbox.New[T](repo, process, cfg, hooks)`.
 4. Scheduler: `outbox.NewScheduler(interval, worker.RunOnce, onPanic, onError)`,
-   wired into `fx.Lifecycle` the same way as invoice-service's
-   `internal/worker/di.go`.
+   wired into `fx.Lifecycle`.
 5. Monitoring: `outbox.NewMetrics("<name>")` as an `fx.Provide`'d singleton
    shared between the Worker's `Hooks.OnTerminalFailed` and a second
-   `Scheduler` that calls `Metrics.Refresh` + `outbox.CleanupDone` — see
-   `services/invoice-service/internal/worker/di.go`.
+   `Scheduler` that calls `Metrics.Refresh` + `outbox.CleanupDone`.
 
 ## Sizing Config
 

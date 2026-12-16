@@ -7,55 +7,7 @@
   "check_a": [
     {
       "file": "api/openapi/openapi.yaml",
-      "line_hint": 11063,
-      "key": "acceptedByAccountId",
-      "direction": "spec",
-      "count": 1,
-      "reason": "規格描述的是現有 wire，與 invoice_dto.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 9597,
-      "key": "actorAccountId",
-      "direction": "spec",
-      "count": 1,
-      "reason": "規格描述的是現有 wire，與 admin_product_certification.go、invoice_dto.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 553,
-      "key": "actor_account_id",
-      "direction": "spec",
-      "count": 1,
-      "reason": "規格描述的是現有 wire，與 invoice_admin.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 9932,
-      "key": "approvedByAccountId",
-      "direction": "spec",
-      "count": 1,
-      "reason": "規格描述的是現有 wire，與 invoice_dto.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 10521,
-      "key": "createdByAccountId",
-      "direction": "spec",
-      "count": 1,
-      "reason": "規格描述的是現有 wire，與 invoice_dto.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 9949,
-      "key": "requestedByAccountId",
-      "direction": "spec",
-      "count": 1,
-      "reason": "規格描述的是現有 wire，與 invoice_dto.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 9476,
+      "line_hint": 3335,
       "key": "sellerAccountId",
       "direction": "spec",
       "count": 1,
@@ -76,54 +28,6 @@
       "direction": "outbound",
       "count": 1,
       "reason": "56 號代行營運契約明訂的欄位，語意正確不是漏改：delegated 的 target 同時要帶「營運鍵 storeId」與「登入 principal sellerAccountId」兩個值，前端拿它做 preflight ↔ create ↔ current 三者的逐欄回音比對（九欄對帳其中一欄）。這裡的 sellerAccountId 指的就是 accounts PK，改名成 storeId 會讓同一個物件出現兩個同義欄位、而對帳比的正好是它。"
-    },
-    {
-      "file": "gateway/internal/handler/invoice_admin.go",
-      "line_hint": 1418,
-      "key": "actor_account_id",
-      "direction": "swagger",
-      "count": 1,
-      "reason": "58 號 §6 端點 61 `/admin/invoices/audit_logs` 的查詢過濾條件，欄名逐字取自 §5.1.13 的 invoice_admin_audit_logs.actor_account_id（設計書 §5320 逐字列出這八個 query）。它過濾的是「哪一個登入帳號做的」，而 ADM 管理員只有 accounts PK、沒有 store_id/buyer_id 可對應。同一支端點另有獨立的 store_id 過濾條件（同一行併列），兩者不是同一個軸。"
-    },
-    {
-      "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 362,
-      "key": "acceptedByAccountId",
-      "direction": "outbound",
-      "count": 1,
-      "reason": "58 號 §6 端點 21／22 條款接受紀錄，設計書逐字：「acceptedByAccountId 用 accountId 而不是 storeId——接受條款是自然人的意思表示，稽核要能回答『是誰按的』」。賣家換手（store-stint）之後 store_id 會指向新任賣家，而條款是前任那個自然人簽的 ⇒ 用營運鍵會讓稽核指向錯的人。"
-    },
-    {
-      "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 91,
-      "key": "actorAccountId",
-      "direction": "outbound",
-      "count": 1,
-      "reason": "InvoiceAuditLogItem 的「這個動作是誰做的」。與同 repo 既有的 admin_product_certification.go actorAccountId 同源同語意。58 號 §4.3 W-3 明訂稽核必須有三個誠實命名的獨立身分軸（actor_kind + actor_admin_id/actor_account_id），逐字禁止「共用單一 operator_id 再靠 type 欄分辨」⇒ 這一欄的存在本身就是設計要求。同物件內另有 actorDisplayName／targetKind 與它配對，改成裸 accountId 會讓配對關係消失。"
-    },
-    {
-      "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 277,
-      "key": "approvedByAccountId",
-      "direction": "outbound",
-      "count": 1,
-      "reason": "ManualUnlockInfo 的雙人確認第二人，與同物件的 requestedByAccountId 成對，理由同上（58 號 §7.3 T14）。DB 側對應 invoice_admin_audit_logs.approval_actor_account_id，且有 chk_invadmaudit_two_person 約束 approval_actor_account_id <> actor_account_id ⇒ 兩者必須是可區分的兩個值，共用一個欄名會讓「雙人確認被繞過」變成看不出來。"
-    },
-    {
-      "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 319,
-      "key": "createdByAccountId",
-      "direction": "outbound",
-      "count": 1,
-      "reason": "賣家開票設定切換紀錄（mode／cutoverAt／deactivatedAt 那一組）的建立者。可能是 ADM 管理員也可能是賣家本人，兩者共通的只有登入 principal；同物件已另帶營運鍵，這一欄回答的是「誰按的」不是「哪一家店」。與既有 admin_product_certification.go submittedByAccountId 同型。"
-    },
-    {
-      "file": "gateway/internal/handler/invoice_dto.go",
-      "line_hint": 276,
-      "key": "requestedByAccountId",
-      "direction": "outbound",
-      "count": 1,
-      "reason": "ManualUnlockInfo 的雙人確認第一人。58 號 §7.3 T14 逐字：「全案唯一真正的雙人機制是 §6 端點 54／55 的人工解鎖（request → approval 兩步、兩個不同 actor_account_id）」⇒ 同一個物件內必須同時出現發起人與覆核人兩個不同欄名，兩者都改成裸 accountId 在結構上不可能。操作者是 ADM 管理員，沒有 store_id/buyer_id。"
     }
   ],
   "check_b": []

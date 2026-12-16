@@ -1,2 +1,0 @@
-CREATE SEQUENCE IF NOT EXISTS "invoice_allowance_number_seq" AS bigint START WITH 1 INCREMENT BY 1 NO CYCLE;
-CREATE SEQUENCE IF NOT EXISTS "invoice_receipt_number_seq"   AS bigint START WITH 1 INCREMENT BY 1 NO CYCLE;

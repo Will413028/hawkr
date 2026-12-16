@@ -109,9 +109,6 @@ const (
 	// PaymentServiceListGrantsForAdminProcedure is the fully-qualified name of the PaymentService's
 	// ListGrantsForAdmin RPC.
 	PaymentServiceListGrantsForAdminProcedure = "/io.github.will413028.hawkr.payment.grpc.PaymentService/ListGrantsForAdmin"
-	// PaymentServiceGetPaymentFactsInternalProcedure is the fully-qualified name of the
-	// PaymentService's GetPaymentFactsInternal RPC.
-	PaymentServiceGetPaymentFactsInternalProcedure = "/io.github.will413028.hawkr.payment.grpc.PaymentService/GetPaymentFactsInternal"
 )
 
 // PaymentServiceClient is a client for the io.github.will413028.hawkr.payment.grpc.PaymentService
@@ -171,12 +168,6 @@ type PaymentServiceClient interface {
 	GetRefundForAdmin(context.Context, *connect.Request[payment.GetRefundForAdminRequest]) (*connect.Response[payment.GetRefundForAdminResponse], error)
 	// 列撥款異常（grant_status 非成功）
 	ListGrantsForAdmin(context.Context, *connect.Request[payment.ListGrantsForAdminRequest]) (*connect.Response[payment.ListGrantsForAdminResponse], error)
-	// ==== 服務間：發票日期與金額所需的付款事實（58 號 §7.1.2 步驟 5 ②、註 2）====
-	// invoice-service 的 order.paid consumer 專用；唯讀，**不改支付服務任何狀態機**。
-	// 走 52 號 HMAC 內部授權四 header，client deadline 3s。
-	// 既有的 AdminPaymentTransactionDetail 雖然也帶 provider_paid_at，但那是 admin 面 DTO，
-	// 服務間直用違反角色分離（Proto 管理規範 §5.1）。
-	GetPaymentFactsInternal(context.Context, *connect.Request[payment.GetPaymentFactsInternalRequest]) (*connect.Response[payment.GetPaymentFactsInternalResponse], error)
 }
 
 // NewPaymentServiceClient constructs a client for the
@@ -341,12 +332,6 @@ func NewPaymentServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(paymentServiceMethods.ByName("ListGrantsForAdmin")),
 			connect.WithClientOptions(opts...),
 		),
-		getPaymentFactsInternal: connect.NewClient[payment.GetPaymentFactsInternalRequest, payment.GetPaymentFactsInternalResponse](
-			httpClient,
-			baseURL+PaymentServiceGetPaymentFactsInternalProcedure,
-			connect.WithSchema(paymentServiceMethods.ByName("GetPaymentFactsInternal")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
@@ -377,7 +362,6 @@ type paymentServiceClient struct {
 	listRefundsForAdmin                    *connect.Client[payment.ListRefundsForAdminRequest, payment.ListRefundsForAdminResponse]
 	getRefundForAdmin                      *connect.Client[payment.GetRefundForAdminRequest, payment.GetRefundForAdminResponse]
 	listGrantsForAdmin                     *connect.Client[payment.ListGrantsForAdminRequest, payment.ListGrantsForAdminResponse]
-	getPaymentFactsInternal                *connect.Client[payment.GetPaymentFactsInternalRequest, payment.GetPaymentFactsInternalResponse]
 }
 
 // CreatePayment calls io.github.will413028.hawkr.payment.grpc.PaymentService.CreatePayment.
@@ -521,12 +505,6 @@ func (c *paymentServiceClient) ListGrantsForAdmin(ctx context.Context, req *conn
 	return c.listGrantsForAdmin.CallUnary(ctx, req)
 }
 
-// GetPaymentFactsInternal calls
-// io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentFactsInternal.
-func (c *paymentServiceClient) GetPaymentFactsInternal(ctx context.Context, req *connect.Request[payment.GetPaymentFactsInternalRequest]) (*connect.Response[payment.GetPaymentFactsInternalResponse], error) {
-	return c.getPaymentFactsInternal.CallUnary(ctx, req)
-}
-
 // PaymentServiceHandler is an implementation of the
 // io.github.will413028.hawkr.payment.grpc.PaymentService service.
 type PaymentServiceHandler interface {
@@ -584,12 +562,6 @@ type PaymentServiceHandler interface {
 	GetRefundForAdmin(context.Context, *connect.Request[payment.GetRefundForAdminRequest]) (*connect.Response[payment.GetRefundForAdminResponse], error)
 	// 列撥款異常（grant_status 非成功）
 	ListGrantsForAdmin(context.Context, *connect.Request[payment.ListGrantsForAdminRequest]) (*connect.Response[payment.ListGrantsForAdminResponse], error)
-	// ==== 服務間：發票日期與金額所需的付款事實（58 號 §7.1.2 步驟 5 ②、註 2）====
-	// invoice-service 的 order.paid consumer 專用；唯讀，**不改支付服務任何狀態機**。
-	// 走 52 號 HMAC 內部授權四 header，client deadline 3s。
-	// 既有的 AdminPaymentTransactionDetail 雖然也帶 provider_paid_at，但那是 admin 面 DTO，
-	// 服務間直用違反角色分離（Proto 管理規範 §5.1）。
-	GetPaymentFactsInternal(context.Context, *connect.Request[payment.GetPaymentFactsInternalRequest]) (*connect.Response[payment.GetPaymentFactsInternalResponse], error)
 }
 
 // NewPaymentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -749,12 +721,6 @@ func NewPaymentServiceHandler(svc PaymentServiceHandler, opts ...connect.Handler
 		connect.WithSchema(paymentServiceMethods.ByName("ListGrantsForAdmin")),
 		connect.WithHandlerOptions(opts...),
 	)
-	paymentServiceGetPaymentFactsInternalHandler := connect.NewUnaryHandler(
-		PaymentServiceGetPaymentFactsInternalProcedure,
-		svc.GetPaymentFactsInternal,
-		connect.WithSchema(paymentServiceMethods.ByName("GetPaymentFactsInternal")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/io.github.will413028.hawkr.payment.grpc.PaymentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentServiceCreatePaymentProcedure:
@@ -807,8 +773,6 @@ func NewPaymentServiceHandler(svc PaymentServiceHandler, opts ...connect.Handler
 			paymentServiceGetRefundForAdminHandler.ServeHTTP(w, r)
 		case PaymentServiceListGrantsForAdminProcedure:
 			paymentServiceListGrantsForAdminHandler.ServeHTTP(w, r)
-		case PaymentServiceGetPaymentFactsInternalProcedure:
-			paymentServiceGetPaymentFactsInternalHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -916,8 +880,4 @@ func (UnimplementedPaymentServiceHandler) GetRefundForAdmin(context.Context, *co
 
 func (UnimplementedPaymentServiceHandler) ListGrantsForAdmin(context.Context, *connect.Request[payment.ListGrantsForAdminRequest]) (*connect.Response[payment.ListGrantsForAdminResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("io.github.will413028.hawkr.payment.grpc.PaymentService.ListGrantsForAdmin is not implemented"))
-}
-
-func (UnimplementedPaymentServiceHandler) GetPaymentFactsInternal(context.Context, *connect.Request[payment.GetPaymentFactsInternalRequest]) (*connect.Response[payment.GetPaymentFactsInternalResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentFactsInternal is not implemented"))
 }

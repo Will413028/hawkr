@@ -43,7 +43,7 @@ func runEmitArmed(t *testing.T, code int32, msg string, fn gin.HandlerFunc) *htt
 }
 
 const (
-	armMethod = "/hawkr.invoice.InvoiceService/HealthCheckProviderAccountForAdmin"
+	armMethod = "/hawkr.probe.ProbeService/HealthCheck"
 	armCode   = int32(9331)
 	armMsg    = "憑證驗證失敗"
 )
@@ -181,8 +181,8 @@ func emitterCases() []emitterCase {
 			invoke: func(c *gin.Context) { NotFound(c, "missing") },
 			legacy: func(c *gin.Context) { envelope.NotFound(c, "missing") }},
 		{fn: "ServiceUnavailable", name: "ServiceUnavailable", declared: 503,
-			invoke: func(c *gin.Context) { ServiceUnavailable(c, "invoice") },
-			legacy: func(c *gin.Context) { envelope.ServiceUnavailable(c, "invoice") }},
+			invoke: func(c *gin.Context) { ServiceUnavailable(c, "probe") },
+			legacy: func(c *gin.Context) { envelope.ServiceUnavailable(c, "probe") }},
 		{fn: "TooManyRequests", name: "TooManyRequests", declared: 429,
 			invoke: func(c *gin.Context) { TooManyRequests(c, "too many") },
 			legacy: func(c *gin.Context) {
@@ -213,14 +213,14 @@ func emitterCases() []emitterCase {
 
 		{fn: "GrpcErr", name: "GrpcErr(FailedPrecondition)", declared: nonZeroDownstream,
 			invoke: func(c *gin.Context) {
-				GrpcErr(c, "invoice", grpcstatus.Error(codes.FailedPrecondition, "[9332] provider 不可用"))
+				GrpcErr(c, "probe", grpcstatus.Error(codes.FailedPrecondition, "[9332] provider 不可用"))
 			},
 			legacy: func(c *gin.Context) {
 				c.JSON(http.StatusConflict, Envelope{Code: 9332, Message: "provider 不可用", MessageZh: "provider 不可用", TraceID: envelope.ExtractTraceID(c)})
 			}},
 		{fn: "GrpcDomainErr", name: "GrpcDomainErr(NotFound)", declared: nonZeroDownstream,
-			invoke: func(c *gin.Context) { GrpcDomainErr(c, "invoice", grpcstatus.Error(codes.NotFound, "not found")) },
-			legacy: func(c *gin.Context) { envelope.GrpcErr(c, "invoice", grpcstatus.Error(codes.NotFound, "not found")) }},
+			invoke: func(c *gin.Context) { GrpcDomainErr(c, "probe", grpcstatus.Error(codes.NotFound, "not found")) },
+			legacy: func(c *gin.Context) { envelope.GrpcErr(c, "probe", grpcstatus.Error(codes.NotFound, "not found")) }},
 	}
 }
 
@@ -424,8 +424,8 @@ func TestGrpcErrNeverWritesZeroCode(t *testing.T) {
 				name string
 				emit func(c *gin.Context)
 			}{
-				{"GrpcErr", func(c *gin.Context) { GrpcErr(c, "invoice", p.err) }},
-				{"GrpcDomainErr", func(c *gin.Context) { GrpcDomainErr(c, "invoice", p.err) }},
+				{"GrpcErr", func(c *gin.Context) { GrpcErr(c, "probe", p.err) }},
+				{"GrpcDomainErr", func(c *gin.Context) { GrpcDomainErr(c, "probe", p.err) }},
 			} {
 				w := runEmit(t, fn.emit)
 				code, ok := bodyCode(t, w)

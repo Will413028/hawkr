@@ -32,19 +32,6 @@ const (
 	EventTypeSellerUnsuspended EventType = "SELLER_UNSUSPENDED"
 
 	EventTypeBuyerDeleted EventType = "BUYER_DELETED"
-
-	EventTypeInvoiceIssued                       EventType = "INVOICE_ISSUED"
-	EventTypeInvoiceIssueFailed                  EventType = "INVOICE_ISSUE_FAILED"
-	EventTypeInvoiceVoided                       EventType = "INVOICE_VOIDED"
-	EventTypeInvoiceAllowanceIssued              EventType = "INVOICE_ALLOWANCE_ISSUED"
-	EventTypeInvoiceReissued                     EventType = "INVOICE_REISSUED"
-	EventTypeInvoiceReceiptIssued                EventType = "INVOICE_RECEIPT_ISSUED"
-	EventTypeInvoiceOperationReviewRequired      EventType = "INVOICE_OPERATION_REVIEW_REQUIRED"
-	EventTypeInvoiceComplaintCreated             EventType = "INVOICE_COMPLAINT_CREATED"
-	EventTypeInvoiceComplaintResponded           EventType = "INVOICE_COMPLAINT_RESPONDED"
-	EventTypeInvoiceComplaintOverdue             EventType = "INVOICE_COMPLAINT_OVERDUE"
-	EventTypeInvoiceSellerTaxProfileStatusChange EventType = "INVOICE_SELLER_TAX_PROFILE_STATUS_CHANGED"
-	EventTypeInvoiceResolvedExternally           EventType = "INVOICE_RESOLVED_EXTERNALLY"
 )
 
 type BaseEvent struct {

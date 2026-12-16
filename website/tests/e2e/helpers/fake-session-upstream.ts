@@ -14,6 +14,12 @@ export const LIST_HOME_BLOCKS_PATH =
 export const LIST_CATEGORIES_PATH =
 	"/hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories";
 
+export const GET_STORE_REVIEW_STATS_PATH =
+	"/hawkr.review.v1alpha1.ReviewPublicService/GetStoreReviewStats";
+export const LIST_STORE_REVIEWS_PATH =
+	"/hawkr.review.v1alpha1.ReviewPublicService/ListStoreReviews";
+export const STORE_REVIEW_COUNT = 200;
+
 export const SESSION_VALUE_PREFIX = "e2e-session-";
 
 export interface SessionIdentity {
@@ -107,6 +113,28 @@ export function createFakeSessionUpstream(): http.Server {
 			res
 				.writeHead(200, { "content-type": "application/json" })
 				.end(JSON.stringify({ posts }));
+			return;
+		}
+		if (url.pathname.endsWith(GET_STORE_REVIEW_STATS_PATH)) {
+			res.writeHead(200, { "content-type": "application/json" }).end(
+				JSON.stringify({
+					count: STORE_REVIEW_COUNT,
+					average: 4.5,
+					distribution: [
+						{ rating: 1, count: 0 },
+						{ rating: 2, count: 0 },
+						{ rating: 3, count: 0 },
+						{ rating: 4, count: 100 },
+						{ rating: 5, count: 100 },
+					],
+				}),
+			);
+			return;
+		}
+		if (url.pathname.endsWith(LIST_STORE_REVIEWS_PATH)) {
+			res
+				.writeHead(200, { "content-type": "application/json" })
+				.end(JSON.stringify({ reviews: [], nextPageToken: "" }));
 			return;
 		}
 		if (url.pathname.endsWith(GET_STORE_PATH)) {

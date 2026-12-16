@@ -18,7 +18,7 @@ notification-service 的每個機制，搬進來時都重新判斷過（遷移�
 | §3.1#3 消費 `hawkr.content` 的 `#`：10 個社群模板（留言、讚、追蹤、貼文、下架、瀏覽） | 社群互動要通知作者與追蹤者 | 部分成立：需求仍在，social 已在單體；MQ 消費者與 JSON payload 不成立；`product.viewed` 依 D3 不做 | 單體內以同 transaction 的同步訂閱者只排意圖 job（單體規則 4） | 改寫成 social 單體事件的同步訂閱者（`comment_created`、`comment_liked`、`comment_replied`、`store_followed`、`post_published`、`store_content_taken_down`、`post_liked`；`product.viewed` 不做，D3；A8-3） |
 | §3.1#4 消費 `hawkr.delegation` 的 `#`：代行完成通知 | 賣家要知道代行者完成的操作 | 賣家透明度改由活動紀錄與 session 結束摘要處理 | session 結束時建立摘要通知 | 不建立逐筆代行通知型別；摘要由 B4-6b2f 處理 |
 | §3.1#5 消費 `hawkr.im` 的 `#`：聊天離線推播 | 對方離線時推播新訊息 | 成立；但聊天訊息不寫收件匣（D3）、只推播；消費方式不成立（MQ） | 聊天走推播不入收件匣，抑制以深連結指向的聊天室判斷（D6） | 改寫成 `im.MessageSent` 的同步訂閱者（`chat_message`，只推播不寫收件匣；A8-3） |
-| §3.1#6 消費 `hawkr.invoice` 的 `#`：13 個發票模板 | 發票開立與異常要通知賣家 | 不成立：invoice 還沒搬進單體 | 通知型別隨發送端搬遷（D13） | 隨發送端搬遷（D13） |
+| §3.1#6 消費 `hawkr.invoice` 的 `#`：13 個發票模板 | 發票開立與異常要通知賣家 | 不成立：發票功能已取消（ADR `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`） | 通知型別隨發送端搬遷（D13） | 隨發送端搬遷（D13） |
 | §3.1#7 消費 `hawkr.marketing` 的 `#`：2 個行銷模板 | 行銷事件要通知買家 | 不成立：發送端還沒搬進單體 | 通知型別隨發送端搬遷（D13） | 隨發送端搬遷（D13） |
 | §3.1#8 消費 `hawkr.merchant` 的 `#`：5 個商家認證模板（沒有任何發送端） | 商家認證結果要通知賣家 | 部分成立：核准與退回由單體的 seller KYC 事件承接；另三個 key 沒有發送端 | 有發送端才做型別（D3、D13） | 改寫成 seller KYC 事件訂閱（`kyc_approved`、`kyc_rejected`；A8-3）；`forwarded`、`pending_info`、`under_review` 三個 key 隨發送端搬遷（D13） |
 | §3.1#9 消費 `hawkr.order` 的 `#`：7 個訂單模板 | 訂單狀態變更要通知買賣家 | 不成立：ordering 還沒搬進單體 | 通知型別隨發送端搬遷（D13） | 隨發送端搬遷（D13） |

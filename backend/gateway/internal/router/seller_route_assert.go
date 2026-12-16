@@ -12,7 +12,6 @@ var appPrefix = APIV1Path + AppPath
 var strictSellerPrefixes = []string{
 	appPrefix + "/products",
 	appPrefix + "/seller/after_sales",
-	appPrefix + "/seller/invoices",
 }
 
 var sellerAreaExemptions = map[string]struct{}{
@@ -37,7 +36,7 @@ var adminPrefix = APIV1Path + AdminPath
 
 var delegatedPathForbiddenWords = []string{
 	"shipment", "fulfillment", "payment", "payout", "grant",
-	"refund", "invoice", "bank", "identity", "certification",
+	"refund", "bank", "identity", "certification",
 }
 
 var adminNoAuthWhitelist = []string{

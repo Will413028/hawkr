@@ -37,10 +37,6 @@ const PRODUCT_ID = "500";
 const ORDER_NO = "HK-ROUTE-SMOKE";
 const CASE_NO = "AS-ROUTE-SMOKE";
 const COUPON_ID = "900";
-const INVOICE_DOCUMENT_ID = "INVDOC-ROUTE-SMOKE";
-const SELLER_INVOICE_DOCUMENT_ID = "SELLERINVDOC-ROUTE-SMOKE";
-const INVOICE_COMPLAINT_ID = "INVCMP-ROUTE-SMOKE";
-const INVOICE_JOB_ID = "INVJOB-ROUTE-SMOKE";
 
 type UserRole = Exclude<DynamicRouteAccess, "public">;
 type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -144,144 +140,6 @@ const AFTER_SALE_FIXTURE = {
 	resolutions: [],
 };
 
-const INVOICE_DOCUMENT_FIXTURE = {
-	summary: {
-		documentId: INVOICE_DOCUMENT_ID,
-		documentKind: "B2C",
-		status: "ISSUED",
-		invoiceNumber: "AB-87654321",
-		issuedAt: "2026-01-02T03:04:05Z",
-		totalAmount: "120",
-		carrierSummary: "手機條碼 /T****+P",
-		relatedDocumentId: "",
-		fileAvailable: false,
-		fileUnavailableReason: "",
-	},
-	issuerName: "路由測試商店",
-	issuerTaxId: "22223223",
-	recipientName: "路由測試買家",
-	recipientTaxId: "",
-	salesAmount: "115",
-	taxAmount: "5",
-	totalAmount: "120",
-	taxCategory: "1",
-	lines: [
-		{
-			lineType: "PRODUCT",
-			name: "路由測試青菜",
-			quantity: "1",
-			unitPrice: "120",
-			netAmount: "120",
-			taxCategory: "1",
-		},
-	],
-	timeline: [{ occurredAt: "2026-01-02T03:04:05Z", event: "ISSUED", note: "" }],
-};
-
-const SELLER_INVOICE_DOCUMENT_FIXTURE = {
-	detail: {
-		summary: {
-			documentId: SELLER_INVOICE_DOCUMENT_ID,
-			documentKind: "B2B",
-			status: "ISSUED",
-			invoiceNumber: "CD-13572468",
-			issuedAt: "2026-01-03T05:06:07Z",
-			totalAmount: "120",
-			carrierSummary: "",
-			relatedDocumentId: "",
-			fileAvailable: false,
-			fileUnavailableReason: "",
-		},
-		issuerName: "路由測試商店",
-		issuerTaxId: "22223223",
-		recipientName: "路由測試買家",
-		recipientTaxId: "87654321",
-		salesAmount: "115",
-		taxAmount: "5",
-		totalAmount: "120",
-		taxCategory: "1",
-		lines: [
-			{
-				lineType: "PRODUCT",
-				name: "路由測試青菜",
-				quantity: "1",
-				unitPrice: "120",
-				netAmount: "120",
-				taxCategory: "1",
-			},
-		],
-		timeline: [
-			{
-				occurredAt: "2026-01-03T05:06:07Z",
-				event: "ISSUED",
-				note: "已開立並寄送給買家",
-			},
-		],
-	},
-	createdBy: "SELLER",
-	fundedBy: "SELLER",
-	cutoverVersion: "",
-	providerRequestId: "",
-	manualReasonCode: "",
-	nextResendAvailableAt: "",
-	latestJobId: "",
-};
-
-const SELLER_INVOICE_COMPLAINT_FIXTURE = {
-	complaintId: INVOICE_COMPLAINT_ID,
-	caseNo: "",
-	orderNo: ORDER_NO,
-	storeId: SELLER_ID,
-	status: "OPEN",
-	expectedDocKind: "",
-	dueAt: "",
-	remainingBusinessDays: "3",
-	overdueBusinessDays: "",
-	buyerMaskedName: "",
-	description: "付款後三天還沒收到發票，麻煩協助確認。",
-	responses: [
-		{
-			responseId: "inv-cmp-resp-1",
-			actor: "ADMIN",
-			action: "REMINDED",
-			note: "平台已通知賣家處理。",
-			occurredAt: "2026-01-04T01:02:03Z",
-		},
-	],
-	version: "1",
-	createdAt: "2026-01-03T01:02:03Z",
-	reopenCount: "0",
-	buyerReviewDueAt: "",
-	reopenAllowedAfter: "",
-};
-
-const SELLER_INVOICE_JOB_FIXTURE = {
-	jobId: INVOICE_JOB_ID,
-	orderNo: ORDER_NO,
-	storeId: SELLER_ID,
-	operationType: "ISSUE",
-	status: "SELLER_ACTION_REQUIRED",
-	summary: "發票開立失敗：買受人統編格式不正確。",
-	attemptCount: "3",
-	maxAttempts: "5",
-	lastAttemptAt: "2026-01-05T02:03:04Z",
-	nextRetryAt: "",
-	retryPolicy: {
-		initialIntervalSeconds: "60",
-		backoffMultiplier: "2",
-		maxIntervalSeconds: "3600",
-		maxAttempts: "5",
-	},
-	shipmentUnaffectedNotice: "發票異常不影響此訂單的出貨流程。",
-	providerRequestId: "REQ-ROUTE-SMOKE",
-	version: "1",
-	manualReasonCode: "",
-	externalInvoiceNo: "",
-	externalInvoiceDate: "",
-	reportedAt: "",
-	canReportExternal: false,
-};
-
 const EMPTY_BUYER_AFTER_SALES: ApiMock = {
 	path: "/app/after_sales",
 	data: { records: [], total: 0 },
@@ -356,34 +214,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 			await assertText(page, new RegExp(`#${CASE_NO}`));
 			await assertHeading(page, "申請內容");
 			await assertText(page, "路由測試青菜");
-		},
-	},
-	{
-		id: "buyer-invoice-document",
-		pattern: "/account/invoices/[documentId]",
-		role: "buyer",
-		url: `/account/invoices/${INVOICE_DOCUMENT_ID}`,
-		pathname: `/account/invoices/${INVOICE_DOCUMENT_ID}`,
-		mocks: [
-			{
-				path: `/app/invoices/documents/${INVOICE_DOCUMENT_ID}`,
-				data: INVOICE_DOCUMENT_FIXTURE,
-			},
-		],
-		requiredRequests: [
-			{
-				method: "GET",
-				path: `/app/invoices/documents/${INVOICE_DOCUMENT_ID}`,
-			},
-		],
-		async assertVisible(page) {
-			await assertHeading(page, "發票與收據");
-			await assertText(page, "AB-87654321");
-			await assertHeading(page, "文件資訊");
-			await assertText(page, "二聯式（買受人為個人）");
-			await assertHeading(page, "金額明細");
-			await assertText(page, "路由測試青菜");
-			await assertHeading(page, "文件歷程");
 		},
 	},
 	{
@@ -627,89 +457,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 			await assertText(page, "路由測試買家");
 			await assertHeading(page, "購買紀錄");
 			await assertText(page, "尚無購買紀錄");
-		},
-	},
-	{
-		id: "seller-invoice-document",
-		pattern: "/seller-center/invoices/[documentId]",
-		role: "seller",
-		url: `/seller-center/invoices/${SELLER_INVOICE_DOCUMENT_ID}`,
-		pathname: `/seller-center/invoices/${SELLER_INVOICE_DOCUMENT_ID}`,
-		mocks: [
-			{
-				path: `/app/seller/invoices/documents/${SELLER_INVOICE_DOCUMENT_ID}`,
-				data: SELLER_INVOICE_DOCUMENT_FIXTURE,
-			},
-		],
-		requiredRequests: [
-			{
-				method: "GET",
-				path: `/app/seller/invoices/documents/${SELLER_INVOICE_DOCUMENT_ID}`,
-			},
-		],
-		async assertVisible(page) {
-			await assertHeading(page, "發票詳情");
-			await assertHeading(page, "文件資訊");
-			await assertText(page, "CD-13572468");
-			await assertText(page, "銷項");
-			await assertHeading(page, "金額與稅額明細");
-			await assertText(page, "87654321");
-			await assertHeading(page, "處理歷程");
-		},
-	},
-	{
-		id: "seller-invoice-appeal-detail",
-		pattern: "/seller-center/invoices/appeals/[complaintId]",
-		role: "seller",
-		url: `/seller-center/invoices/appeals/${INVOICE_COMPLAINT_ID}`,
-		pathname: `/seller-center/invoices/appeals/${INVOICE_COMPLAINT_ID}`,
-		mocks: [
-			{
-				path: `/app/seller/invoices/complaints/${INVOICE_COMPLAINT_ID}`,
-				data: SELLER_INVOICE_COMPLAINT_FIXTURE,
-			},
-		],
-		requiredRequests: [
-			{
-				method: "GET",
-				path: `/app/seller/invoices/complaints/${INVOICE_COMPLAINT_ID}`,
-			},
-		],
-		async assertVisible(page) {
-			await assertHeading(page, "申訴詳情");
-			await assertText(page, "待賣家處理");
-			await assertText(page, "剩餘 3 個工作天");
-			await assertHeading(page, "申訴內容");
-			await assertText(page, "付款後三天還沒收到發票，麻煩協助確認。");
-			await assertHeading(page, "處理紀錄");
-			await assertText(page, "平台已提醒賣家");
-		},
-	},
-	{
-		id: "seller-invoice-job",
-		pattern: "/seller-center/invoices/jobs/[jobId]",
-		role: "seller",
-		url: `/seller-center/invoices/jobs/${INVOICE_JOB_ID}`,
-		pathname: `/seller-center/invoices/jobs/${INVOICE_JOB_ID}`,
-		mocks: [
-			{
-				path: `/app/seller/invoices/jobs/${INVOICE_JOB_ID}`,
-				data: SELLER_INVOICE_JOB_FIXTURE,
-			},
-		],
-		requiredRequests: [
-			{
-				method: "GET",
-				path: `/app/seller/invoices/jobs/${INVOICE_JOB_ID}`,
-			},
-		],
-		async assertVisible(page) {
-			await assertHeading(page, "發票異常詳情");
-			await assertHeading(page, "發票開立失敗：買受人統編格式不正確。");
-			await assertText(page, "待賣家處理");
-			await assertHeading(page, "系統重試進度");
-			await assertText(page, "3 / 5 次");
-			await assertText(page, "開立");
 		},
 	},
 	{
@@ -1077,7 +824,7 @@ test.describe("authenticated protected dynamic route smoke", {
 				entry.access !== "account",
 		).map(({ access, pattern }) => ({ role: access, pattern }));
 		const covered = ROUTE_CASES.map(({ role, pattern }) => ({ role, pattern }));
-		expect(covered).toHaveLength(19);
+		expect(covered).toHaveLength(15);
 		expect(covered).toEqual(expected);
 	});
 

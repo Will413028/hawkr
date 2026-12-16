@@ -160,9 +160,7 @@ jobs:
         if: always()
         run: |
           set -e
-          for module in \
-              gateway pkg \
-              services/invoice-service; do
+          for module in gateway pkg; do
             echo "=== $module ==="
             (cd "$module" && go mod tidy)
           done

@@ -23,7 +23,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
@@ -51,7 +50,6 @@ func builderTestOptions(t *testing.T) appOptions {
 		"GATEWAY_URL":                "http://127.0.0.1:9900",
 		"LEGACY_GRPC_ADDR":           "127.0.0.1:0",
 		"ORDER_SERVICE_ADDR":         "127.0.0.1:9",
-		"INVOICE_SERVICE_ADDR":       "127.0.0.1:9",
 		"RABBITMQ_URL":               "amqp://127.0.0.1:5672/%2F",
 		"MEDIA_STORAGE":              "s3compat",
 		"MEDIA_S3_ENDPOINT":          "http://127.0.0.1:9000",
@@ -99,9 +97,6 @@ func TestServeAppBuilderRegistersCouponRouteAndSubscriptions(t *testing.T) {
 	}
 	if !events.HasNamed[seller.MeasureRevoked](options.bus, "contentmatch.measure_revoked") {
 		t.Fatal("serve app is missing the content match measure subscriber")
-	}
-	if !events.HasNamed[bizcalendar.CalendarImported](options.bus, "bizcalendar.relay_imported") {
-		t.Fatal("serve app is missing the calendar import relay subscriber")
 	}
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, couponconnect.CouponServiceValidateCouponProcedure, strings.NewReader("{"))
 	request.Header.Set("Content-Type", "application/json")
@@ -170,12 +165,12 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[seller.StoreRetired](options.bus, "catalog.store_retired") {
 		t.Fatal("worker app is missing the catalog store retirement subscriber")
 	}
-	if got := len(app.graph.periodic); got != 45 {
-		t.Fatalf("worker app periodic jobs = %d, want 45", got)
+	if got := len(app.graph.periodic); got != 44 {
+		t.Fatalf("worker app periodic jobs = %d, want 44", got)
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "procurement.order_provisioning", "crm.erase_party", "crm.erase_sweep",
-		"review.purge_author", "legacy.review_created", "legacy.bizcalendar_push", "legacy.buyer_order_completed",
+		"review.purge_author", "legacy.review_created", "legacy.buyer_order_completed",
 		"legacy.crm_order_completed", "legacy.crm_refund_completed", "contentmatch.cleanup_expired_bank_entries",
 		"catalog.restock_run", "catalog.purge_retired_store", "cart.expire",
 	}

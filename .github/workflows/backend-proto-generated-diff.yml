@@ -102,7 +102,7 @@ jobs:
 
             改了 proto 的完整同步流程見 10 檔 §3——Go 生成檔只是第一步，Java 端還要：
 
-                ./scripts/gen-java-proto.sh      # combine api/proto + internal/legacy/proto/coupon → java-proto + mvn install
+                ./scripts/gen-java-proto.sh      # combine api/proto + internal/legacy/proto/{coupon,invoice} → java-proto + mvn install
 
             以及移除欄位前先 grep 全部 Go caller。
 
@@ -119,6 +119,8 @@ jobs:
           cp -R api/proto/. "$EXPECTED_PROTO/"
           mkdir -p "$EXPECTED_PROTO/coupon"
           cp internal/legacy/proto/coupon/coupon.proto "$EXPECTED_PROTO/coupon/coupon.proto"
+          mkdir -p "$EXPECTED_PROTO/invoice"
+          cp internal/legacy/proto/invoice/invoice.proto "$EXPECTED_PROTO/invoice/invoice.proto"
           if diff -r -x '.DS_Store' "$EXPECTED_PROTO" "$JAVA_PROTO"; then
             echo "✓ Java 端 proto 副本與 API／legacy proto sources 一致"
             exit 0

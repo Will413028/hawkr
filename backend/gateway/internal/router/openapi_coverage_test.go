@@ -13,29 +13,23 @@ import (
 
 const specPath = "../../../api/openapi/openapi.yaml"
 
-const maxRESTOperations = 111
+const maxRESTOperations = 39
 
 const (
 	notAnnotatedDelegated = "代行營運（delegatedHandle 註冊）的 handler 沒有 swag 註解"
-	binaryProxy           = "反向代理到下游的 binary 串流，沒有 swag 註解"
 	notAnnotated          = "handler 沒有 swag 註解"
 	swagSkippedAnnotation = "swag 註解後面接的是 type 宣告，swag 沒有收錄"
 	localDevTool          = "本機開發工具（APP_ENV=local／dev 才註冊），不屬於對外 API"
 )
 
 var routesNotInSpec = map[string]string{
-	"GET /api/v1/admin/delegated-operations/current/summary":                notAnnotatedDelegated,
-	"GET /api/v1/admin/sellers/{}/orders/{}":                                notAnnotatedDelegated,
-	"GET /api/v1/admin/sellers/{}/orders/{}/recipient-contact":              notAnnotatedDelegated,
-	"GET /api/v1/admin/sellers/{}/storefront":                               notAnnotatedDelegated,
-	"PATCH /api/v1/admin/sellers/{}/storefront":                             notAnnotatedDelegated,
-	"POST /api/v1/admin/sellers/{}/storefront/cover":                        notAnnotatedDelegated,
-	"POST /api/v1/admin/sellers/{}/storefront/logo":                         notAnnotatedDelegated,
-	"GET /api/v1/admin/invoices/documents/{}/file/content":                  binaryProxy,
-	"GET /api/v1/admin/invoices/jobs/{}/manual_unlocks/{}/evidence/content": binaryProxy,
-	"GET /api/v1/admin/invoices/tax_reviews/{}/documents/{}/content":        binaryProxy,
-	"GET /api/v1/app/orders/{}/invoice_documents/{}/file/content":           binaryProxy,
-	"GET /api/v1/app/seller/invoices/documents/{}/file/content":             binaryProxy,
+	"GET /api/v1/admin/delegated-operations/current/summary":   notAnnotatedDelegated,
+	"GET /api/v1/admin/sellers/{}/orders/{}":                   notAnnotatedDelegated,
+	"GET /api/v1/admin/sellers/{}/orders/{}/recipient-contact": notAnnotatedDelegated,
+	"GET /api/v1/admin/sellers/{}/storefront":                  notAnnotatedDelegated,
+	"PATCH /api/v1/admin/sellers/{}/storefront":                notAnnotatedDelegated,
+	"POST /api/v1/admin/sellers/{}/storefront/cover":           notAnnotatedDelegated,
+	"POST /api/v1/admin/sellers/{}/storefront/logo":            notAnnotatedDelegated,
 	"GET /docs/{}":     localDevTool,
 	"POST /docs/login": localDevTool,
 }

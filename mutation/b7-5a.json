@@ -19,15 +19,6 @@
       "why": "移除 production worker registration 中的 coupon consumer 後，worker assembly 測試應發現 consumer 名稱缺少 coupon。"
     },
     {
-      "id": "serve-calendar-import-relay-not-registered",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "subscribeServeEvents(deps.Events)",
-      "new": "subscribeAppEvents(deps.Events)",
-      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
-      "why": "Serve graph 改用一般事件註冊而漏掉日曆匯入 relay 後，production serve assembly 的 CalendarImported subscriber 行為測試應失敗。"
-    },
-    {
       "id": "coupon-legacy-server-not-mounted",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
@@ -161,15 +152,6 @@
       "new": "BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: func() consumerRunner { _ = couponConsumer; return nil }(),",
       "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 production worker builder 傳給 assembly 的 CouponConsumer 後，必填依賴檢查與 app builder 行為測試應失敗。"
-    },
-    {
-      "id": "worker-calendar-relay-wiring-missing",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "Jobs: jc, RabbitURL: rabbitURL, Calendar: calendar, Invoices: invoices, Logger: log,",
-      "new": "Jobs: jc, RabbitURL: rabbitURL, Calendar: func() bizcalendarrelay.Loader { _ = calendar; return nil }(), Invoices: invoices, Logger: log,",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "移除 production worker builder 傳給 assembly 的 Calendar 後，必填依賴檢查與 app builder 行為測試應失敗。"
     },
     {
       "id": "worker-media-wiring-missing",

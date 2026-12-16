@@ -21,7 +21,6 @@ public enum AssetReferenceType implements CodeMeta {
     ORDER_REVIEW("ORDER_REVIEW", "7115", "ORDER_REVIEW", "訂單評論圖片引用"),
     GOVERNANCE_EVIDENCE("GOVERNANCE_EVIDENCE", "7118", "GOVERNANCE_EVIDENCE", "商家治理檢舉/申訴佐證圖片引用（seller_violation_reports.evidence_asset_ids / seller_violations.appeal_evidence_asset_ids）"),
     RECIPE("RECIPE", "7119", "RECIPE", "食譜主圖引用"),
-    INVOICE_DOCUMENT("INVOICE_DOCUMENT", "7120", "INVOICE_DOCUMENT", "電子發票／折讓單 PDF 引用（invoice-service 經 media-service `ServerUploadSecureAndFinalize` 寫入 `secure/invoice_document/` 前綴，僅供三條 PDF 下載端點以 `GetSecureAssetInternal` 取用；58 §8.1）"),
     SELLER_PROSPECT_LOGO("SELLER_PROSPECT_LOGO", "7122", "SELLER_PROSPECT_LOGO", "站外業者 logo 引用（seller_prospects.logo_key；與正式賣家的 SELLER_LOGO 分開，兩者的 owner 表與生命週期不同）"),
     SELLER_PROSPECT_COVER("SELLER_PROSPECT_COVER", "7123", "SELLER_PROSPECT_COVER", "站外業者封面圖片引用（seller_prospects.cover_key；同上，不與 SELLER_COVER 共用前綴）"),
     OTHER("OTHER", "7199", "OTHER", "未分類圖片引用");

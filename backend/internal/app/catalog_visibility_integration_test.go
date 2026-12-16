@@ -76,7 +76,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	audit := adminaudit.New(d, clock)
-	calendar := bizcalendar.New(d, audit, bus)
+	calendar := bizcalendar.New(d, audit)
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
 	f.seller = seller.New(seller.Deps{
 		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, Orders: noOrders{}, ProductStores: &productStoresStub{}, Registry: noRegistry{},

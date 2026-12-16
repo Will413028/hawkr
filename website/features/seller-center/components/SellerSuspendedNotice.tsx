@@ -63,16 +63,6 @@ const WHITELIST_LINKS = [
 		title: "通知",
 		description: "查看訂單與平台通知，掌握必要動態。",
 	},
-	{
-		href: "/seller-center/invoices/tax-status",
-		title: "稅務身分",
-		description: "查看稅務身分的審核進度與補件備註，仍可辦理。",
-	},
-	{
-		href: "/seller-center/invoices/appeals",
-		title: "買家發票申訴",
-		description: "回覆買家提出的未收到發票申訴，逾期未回覆會再累積違規。",
-	},
 ] as const;
 
 export default function SellerSuspendedNotice() {

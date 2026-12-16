@@ -30,20 +30,9 @@ const BASE_BUYER_MENU_ITEMS = [
 	{ label: "通知", href: "/account/notifications", icon: "notifications" },
 	{ label: "個人資料", href: "/account/profile", icon: "profile" },
 	{ label: "收貨地址", href: "/account/addresses", icon: "addresses" },
-	{
-		label: "發票資料",
-		href: "/account/invoice-profiles",
-		icon: "invoiceProfiles",
-	},
 	{ label: "我的檢舉", href: "/account/reports", icon: "reports" },
 	{ labelKey: "blocked", href: "/account/blocked", icon: "blocked" },
 ] as const satisfies ReadonlyArray<BuyerMenuItem>;
-
-const INVOICE_DOCUMENTS_MENU_ITEM = {
-	label: "發票與收據",
-	href: "/account/invoices",
-	icon: "invoiceProfiles",
-} as const satisfies BuyerMenuItem;
 
 const HAWKR_AGENT_MENU_ITEM = {
 	label: "Hawkr Agent",
@@ -54,7 +43,6 @@ const HAWKR_AGENT_MENU_ITEM = {
 export const BUYER_MENU_ITEMS: ReadonlyArray<BuyerMenuItem> = [
 	BASE_BUYER_MENU_ITEMS[0],
 	BASE_BUYER_MENU_ITEMS[1],
-	INVOICE_DOCUMENTS_MENU_ITEM,
 	...BASE_BUYER_MENU_ITEMS.slice(2),
 	...(HAWKR_AGENT_ENABLED ? [HAWKR_AGENT_MENU_ITEM] : []),
 ];
@@ -70,7 +58,6 @@ export const BUYER_MENU_GROUPS: ReadonlyArray<BuyerMenuGroup> = [
 		items: [
 			BASE_BUYER_MENU_ITEMS[0],
 			BASE_BUYER_MENU_ITEMS[1],
-			INVOICE_DOCUMENTS_MENU_ITEM,
 			BASE_BUYER_MENU_ITEMS[4],
 			BASE_BUYER_MENU_ITEMS[5],
 			...(HAWKR_AGENT_ENABLED ? [HAWKR_AGENT_MENU_ITEM] : []),
@@ -85,17 +72,13 @@ export const BUYER_MENU_GROUPS: ReadonlyArray<BuyerMenuGroup> = [
 		items: [
 			BASE_BUYER_MENU_ITEMS[6],
 			BASE_BUYER_MENU_ITEMS[7],
+			BASE_BUYER_MENU_ITEMS[10],
 			BASE_BUYER_MENU_ITEMS[11],
-			BASE_BUYER_MENU_ITEMS[12],
 		],
 	},
 	{
 		heading: "個人設定",
-		items: [
-			BASE_BUYER_MENU_ITEMS[8],
-			BASE_BUYER_MENU_ITEMS[9],
-			BASE_BUYER_MENU_ITEMS[10],
-		],
+		items: [BASE_BUYER_MENU_ITEMS[8], BASE_BUYER_MENU_ITEMS[9]],
 	},
 ];
 

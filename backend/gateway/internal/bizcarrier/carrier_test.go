@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	methodA = "/hawkr.invoice.InvoiceService/HealthCheckProviderAccountForAdmin"
+	methodA = "/hawkr.probe.ProbeService/HealthCheck"
 	methodB = "/hawkr.seller.SellerService/GetSellerSimple"
 )
 
@@ -241,7 +241,7 @@ func TestEscapeDetectionSurvivesPanic(t *testing.T) {
 	r.Use(gin.Recovery())
 	r.Use(Middleware())
 	r.GET("/probe", func(c *gin.Context) {
-		if !Arm(c.Request.Context(), "/inv.Invoice/Probe", 9331, "credential invalid") {
+		if !Arm(c.Request.Context(), "/probe.Probe/Check", 9331, "credential invalid") {
 			t.Fatal("Arm 失敗——carrier 沒掛上")
 		}
 		panic("handler exploded after arming")

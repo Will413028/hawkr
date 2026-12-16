@@ -101,11 +101,6 @@ export const SELLER_NAV_GROUPS: NavGroup[] = [
 				icon: <SellerSidebarIcon name="wallet" />,
 			},
 			{
-				href: "/seller-center/invoices",
-				label: "發票與稅籍",
-				icon: <SellerSidebarIcon name="paper" />,
-			},
-			{
 				href: "/seller/measures",
 				label: "措施與申覆",
 				icon: <SellerSidebarIcon name="shield" />,

@@ -186,7 +186,6 @@ func TestWorkerRunsQueuedJobs(t *testing.T) {
 	t.Setenv("RABBITMQ_URL", "amqp://guest:guest@127.0.0.1:1/")
 	setMediaEnv(t, "dev1:ZGV2LW9ubHktbWVkaWEta2VrLTAwMDAwMDAwMDAwMDA=")
 	t.Setenv("ORDER_SERVICE_ADDR", "127.0.0.1:1")
-	t.Setenv("INVOICE_SERVICE_ADDR", "127.0.0.1:1")
 	t.Setenv("DEV_AUTH_KEY_FILE", writeDevKey(t))
 	t.Setenv("MEDIA_ORIGIN", "http://localhost:8787")
 	ctx := context.Background()

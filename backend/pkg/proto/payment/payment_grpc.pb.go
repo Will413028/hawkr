@@ -46,7 +46,6 @@ const (
 	PaymentService_ListRefundsForAdmin_FullMethodName                    = "/io.github.will413028.hawkr.payment.grpc.PaymentService/ListRefundsForAdmin"
 	PaymentService_GetRefundForAdmin_FullMethodName                      = "/io.github.will413028.hawkr.payment.grpc.PaymentService/GetRefundForAdmin"
 	PaymentService_ListGrantsForAdmin_FullMethodName                     = "/io.github.will413028.hawkr.payment.grpc.PaymentService/ListGrantsForAdmin"
-	PaymentService_GetPaymentFactsInternal_FullMethodName                = "/io.github.will413028.hawkr.payment.grpc.PaymentService/GetPaymentFactsInternal"
 )
 
 // PaymentServiceClient is the client API for PaymentService service.
@@ -109,12 +108,6 @@ type PaymentServiceClient interface {
 	GetRefundForAdmin(ctx context.Context, in *GetRefundForAdminRequest, opts ...grpc.CallOption) (*GetRefundForAdminResponse, error)
 	// 列撥款異常（grant_status 非成功）
 	ListGrantsForAdmin(ctx context.Context, in *ListGrantsForAdminRequest, opts ...grpc.CallOption) (*ListGrantsForAdminResponse, error)
-	// ==== 服務間：發票日期與金額所需的付款事實（58 號 §7.1.2 步驟 5 ②、註 2）====
-	// invoice-service 的 order.paid consumer 專用；唯讀，**不改支付服務任何狀態機**。
-	// 走 52 號 HMAC 內部授權四 header，client deadline 3s。
-	// 既有的 AdminPaymentTransactionDetail 雖然也帶 provider_paid_at，但那是 admin 面 DTO，
-	// 服務間直用違反角色分離（Proto 管理規範 §5.1）。
-	GetPaymentFactsInternal(ctx context.Context, in *GetPaymentFactsInternalRequest, opts ...grpc.CallOption) (*GetPaymentFactsInternalResponse, error)
 }
 
 type paymentServiceClient struct {
@@ -375,16 +368,6 @@ func (c *paymentServiceClient) ListGrantsForAdmin(ctx context.Context, in *ListG
 	return out, nil
 }
 
-func (c *paymentServiceClient) GetPaymentFactsInternal(ctx context.Context, in *GetPaymentFactsInternalRequest, opts ...grpc.CallOption) (*GetPaymentFactsInternalResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetPaymentFactsInternalResponse)
-	err := c.cc.Invoke(ctx, PaymentService_GetPaymentFactsInternal_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // PaymentServiceServer is the server API for PaymentService service.
 // All implementations must embed UnimplementedPaymentServiceServer
 // for forward compatibility.
@@ -445,12 +428,6 @@ type PaymentServiceServer interface {
 	GetRefundForAdmin(context.Context, *GetRefundForAdminRequest) (*GetRefundForAdminResponse, error)
 	// 列撥款異常（grant_status 非成功）
 	ListGrantsForAdmin(context.Context, *ListGrantsForAdminRequest) (*ListGrantsForAdminResponse, error)
-	// ==== 服務間：發票日期與金額所需的付款事實（58 號 §7.1.2 步驟 5 ②、註 2）====
-	// invoice-service 的 order.paid consumer 專用；唯讀，**不改支付服務任何狀態機**。
-	// 走 52 號 HMAC 內部授權四 header，client deadline 3s。
-	// 既有的 AdminPaymentTransactionDetail 雖然也帶 provider_paid_at，但那是 admin 面 DTO，
-	// 服務間直用違反角色分離（Proto 管理規範 §5.1）。
-	GetPaymentFactsInternal(context.Context, *GetPaymentFactsInternalRequest) (*GetPaymentFactsInternalResponse, error)
 	mustEmbedUnimplementedPaymentServiceServer()
 }
 
@@ -535,9 +512,6 @@ func (UnimplementedPaymentServiceServer) GetRefundForAdmin(context.Context, *Get
 }
 func (UnimplementedPaymentServiceServer) ListGrantsForAdmin(context.Context, *ListGrantsForAdminRequest) (*ListGrantsForAdminResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListGrantsForAdmin not implemented")
-}
-func (UnimplementedPaymentServiceServer) GetPaymentFactsInternal(context.Context, *GetPaymentFactsInternalRequest) (*GetPaymentFactsInternalResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetPaymentFactsInternal not implemented")
 }
 func (UnimplementedPaymentServiceServer) mustEmbedUnimplementedPaymentServiceServer() {}
 func (UnimplementedPaymentServiceServer) testEmbeddedByValue()                        {}
@@ -1010,24 +984,6 @@ func _PaymentService_ListGrantsForAdmin_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
-func _PaymentService_GetPaymentFactsInternal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetPaymentFactsInternalRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(PaymentServiceServer).GetPaymentFactsInternal(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: PaymentService_GetPaymentFactsInternal_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaymentServiceServer).GetPaymentFactsInternal(ctx, req.(*GetPaymentFactsInternalRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 // PaymentService_ServiceDesc is the grpc.ServiceDesc for PaymentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1134,10 +1090,6 @@ var PaymentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListGrantsForAdmin",
 			Handler:    _PaymentService_ListGrantsForAdmin_Handler,
-		},
-		{
-			MethodName: "GetPaymentFactsInternal",
-			Handler:    _PaymentService_GetPaymentFactsInternal_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

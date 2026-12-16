@@ -91,7 +91,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	measureLookup := &sellerMeasureLookup{}
 	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
 	audit := adminaudit.New(d, clock)
-	calendar := bizcalendar.New(d, audit, bus)
+	calendar := bizcalendar.New(d, audit)
 	if _, err := d.Conn(ctx).Exec(ctx, `INSERT INTO bizcalendar.days (day, holiday, note)
 SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
 FROM generate_series(date_trunc('year', $1::date)::date, (date_trunc('year', $1::date) + interval '2 years - 1 day')::date, '1 day'::interval) AS d

@@ -183,20 +183,6 @@ func TestReadsServeTheOldContractFromThePaymentRows(t *testing.T) {
 	if e := batch.Msg.GetEntries(); len(e) != 2 || e["O-PAID"].GetProviderStatus() != "SUCCEEDED" || e["O-OPEN"].GetProviderStatus() != "AWAITING_PAYMENT" {
 		t.Fatalf("batch = %v", batch.Msg)
 	}
-
-	facts, err := f.client.GetPaymentFactsInternal(ctx, connect.NewRequest(&pb.GetPaymentFactsInternalRequest{OrderNo: "O-PAID"}))
-	must(t, err)
-	fd := facts.Msg.GetData()
-	if facts.Msg.GetCode() != 0 || fd.GetTradeAmt() != "500" || fd.GetTradeNo() != "O-PAID" || fd.ProviderPaidAt == nil || fd.GetPayTime() != "2026-11-24T04:00:00Z" {
-		t.Fatalf("facts = %v", facts.Msg)
-	}
-	for _, orderNo := range []string{"O-OPEN", "O-NONE"} {
-		miss, err := f.client.GetPaymentFactsInternal(ctx, connect.NewRequest(&pb.GetPaymentFactsInternalRequest{OrderNo: orderNo}))
-		must(t, err)
-		if miss.Msg.GetCode() != 8015 || miss.Msg.GetData() != nil {
-			t.Fatalf("%s facts = %v, want the not-found business code", orderNo, miss.Msg)
-		}
-	}
 }
 
 func TestGrantPaymentWritesOneTransferRowAndQueuesItsJob(t *testing.T) {

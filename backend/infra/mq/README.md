@@ -72,7 +72,7 @@ publisher **不知道有誰在聽**，也不指定 queue——它只說「我發
 ```
 publish("hawkr.order", "order.paid", {...})
         │
-        ├──→ invoice.order.paid       （invoice：更新付款狀態）
+        ├──→ crm.order.paid           （crm：累計買家消費）
         └──→ shipping.order.paid      （shipping：建立物流單）
 ```
 

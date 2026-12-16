@@ -5,7 +5,6 @@ import * as React from "react";
 import PurchaseTracker from "@/components/analytics/PurchaseTracker";
 import AppIcon from "@/components/shared/AppIcon";
 import Button from "@/components/ui/Button";
-import { CheckoutInvoiceRows } from "@/features/invoices/checkout/CheckoutInvoiceRows";
 import { useOrder } from "@/lib/hooks/useOrders";
 
 export default function CheckoutSuccessClient() {
@@ -83,7 +82,6 @@ function Inner() {
 								</span>
 							</div>
 						)}
-						{orderNo && <CheckoutInvoiceRows orderNo={orderNo} />}
 					</div>
 				)}
 				<div className="relative z-1 flex gap-2 flex-wrap justify-center mt-4 w-full">

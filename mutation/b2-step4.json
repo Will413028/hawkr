@@ -154,15 +154,6 @@
    "why": "已入帳回待付款，order 不會把訂單收斂成已付款"
   },
   {
-   "id": "facts-for-an-unpaid-payment",
-   "stack": "go",
-   "file": "backend/internal/legacy/paymentserver/server.go",
-   "old": "if p.Status != payment.PaymentSucceeded || p.PaidAt == nil {",
-   "new": "if p.PaidAt == nil {",
-   "test": "internal/legacy/paymentserver ^TestPaymentFactsOnlyExistForAPaidPaymentAndAlwaysCarryTheProviderTime$",
-   "why": "未入帳的付款也回付款事實，發票會對沒收到的錢開立"
-  },
-  {
    "id": "close-message-inverted",
    "stack": "go",
    "file": "backend/internal/legacy/paymentserver/server.go",

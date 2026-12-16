@@ -87,7 +87,6 @@ A7-D7：社群內容（店家貼文、留言、討論區留言）的下架是店
 - W-A：停權紀錄以 store_id 記來源，效果以帳號為單位；W-B：能力由生命週期與停權推導；W-C：等待刪除是 identity 的帳號狀態（accountdeletion ADR 的修訂）；W-D：地址存內政部鄉鎮市區代碼。帳號本人刪帳號時店家也是參與者，不必先關店。
 - 經營類／履約類的分法與能力檢查 ADR 的對照，衝突時照 ADR：
   - `CAP_MARKETING` 含 dashboard 與報表（查看，按分法是履約類），ADR 停權時封鎖，歸經營類：等待刪除時也不能看 dashboard。
-  - `CAP_INVOICE_MANAGE`（發票的查詢與設定）ADR 停權時封鎖，歸經營類；稅務救濟 `CAP_INVOICE_TAX_REMEDY` 是白名單，歸履約類。
   - `CAP_ACCOUNT_CLOSE` 按分法是履約類、ADR 停權時白名單；但等待刪除的店家由刪帳流程關閉，自己關會讓申請卡住（審查 CR-F1），所以等待刪除時拿掉。這一項不是 ADR 的停權維度，與 ADR 不衝突。
 
 ## 與 seller-service 的差異

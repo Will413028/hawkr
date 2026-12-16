@@ -283,8 +283,8 @@ test.describe("authenticated protected static route smoke", {
 	);
 
 	test("protected static inventory stays complete", () => {
-		expect(ROUTES_BY_ROLE.buyer).toHaveLength(23);
-		expect(ROUTES_BY_ROLE.seller).toHaveLength(32);
+		expect(ROUTES_BY_ROLE.buyer).toHaveLength(21);
+		expect(ROUTES_BY_ROLE.seller).toHaveLength(25);
 		expect(ROUTES_BY_ROLE.seller).toContain(
 			"/seller-center/delegation-activity",
 		);
@@ -293,13 +293,11 @@ test.describe("authenticated protected static route smoke", {
 			"/seller-center/shipments/anomalies",
 		);
 		expect(ACCOUNT_ROUTES).toEqual(["/seller/inquiries", "/seller/measures"]);
-		expect(PROTECTED_STATIC_ROUTES).toHaveLength(57);
+		expect(PROTECTED_STATIC_ROUTES).toHaveLength(48);
 		expect(ROUTES_BY_ROLE.buyer).not.toContain("/account/find-sellers");
 		expect(ROUTES_BY_ROLE.buyer).toContain(
 			"/account/messages/assistant/procurement",
 		);
-		expect(ROUTES_BY_ROLE.buyer).toContain("/account/invoice-profiles");
-		expect(ROUTES_BY_ROLE.buyer).toContain("/account/invoices");
 	});
 
 	for (const role of ["buyer", "seller"] as const) {

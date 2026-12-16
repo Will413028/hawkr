@@ -117,47 +117,6 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 		],
 	},
 	{
-		section: "發票 / 稅務",
-		items: [
-			{
-				href: "/admin/invoices",
-				label: "發票營運總覽",
-				icon: "receipt_long",
-				exact: true,
-			},
-			{
-				href: "/admin/invoices/tax-reviews",
-				label: "稅務身分審核",
-				icon: "account_balance",
-			},
-			{
-				href: "/admin/invoices/provider-accounts",
-				label: "AMEGO 串接監控",
-				icon: "electrical_services",
-			},
-			{
-				href: "/admin/invoices/jobs",
-				label: "發票工作與異常",
-				icon: "crisis_alert",
-			},
-			{
-				href: "/admin/invoices/complaints",
-				label: "未收到發票申訴",
-				icon: "support_agent",
-			},
-			{
-				href: "/admin/invoices/documents",
-				label: "發票文件查詢",
-				icon: "search",
-			},
-			{
-				href: "/admin/invoices/audit-logs",
-				label: "發票稽核紀錄",
-				icon: "policy",
-			},
-		],
-	},
-	{
 		section: "行銷 / 營運",
 		items: [
 			{ href: "/admin/banners", label: "管理 Banner", icon: "image" },

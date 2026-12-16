@@ -40,9 +40,6 @@ vi.mock("@/lib/checkout/repo", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/lib/checkout/repo")>()),
 	previewCheckout: checkoutMocks.previewCheckout,
 }));
-vi.mock("@/features/invoices/checkout/CheckoutInvoiceSection", () => ({
-	CheckoutInvoiceSection: () => null,
-}));
 
 const auth = vi.hoisted(() => ({
 	value: {
@@ -263,7 +260,6 @@ describe("CheckoutClient preview selection reads", () => {
 			shippingFee: BigInt(12),
 			discountAmount: BigInt(0),
 			totalPayAmount: BigInt(123),
-			invoice: null,
 			raw: {},
 		});
 		const client = new QueryClient();

@@ -7,7 +7,7 @@
 - 資料在 schema `notification`（`db/schema.sql`）：`intents`、`inbox_items`（與連結表 `inbox_item_intents`）、`deliveries`、`device_tokens`、`preference_overrides`、`announcements`、`email_suppressions`。
 - 對外 API 是 Connect：`hawkr.notification.v1alpha1.NotificationAppService`（收件匣列表、未讀數、已讀、全部已讀、批次刪除、偏好讀寫、裝置 token 註冊與刪除、`WatchNotifications` 串流）與後台 `hawkr.admin.notification.v1alpha1.NotificationAdminService`（公告建立與列表、重送投遞、未觸達查詢）。代行者不能呼叫（D9）。
 - 模組本體只回報來源事件，不被來源模組 import：依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。單體內的發布介面只有 `PublishSellerWorkspace(ctx, storeID, change)`（D19，給之後搬進單體的 order、aftersales 在自己的 transaction 內呼叫）。
-- 只接單體模組的事件。還沒搬進單體的服務（Java、invoice、ai）的通知型別隨發送端搬遷時定義，不經 `internal/legacy` 轉接（D13）；到那時為止，那些事件沒有通知。
+- 只接單體模組的事件。還沒搬進單體的服務（Java、ai）的通知型別隨發送端搬遷時定義，不經 `internal/legacy` 轉接（D13）；到那時為止，那些事件沒有通知。
 
 ## 2. 通知型別
 

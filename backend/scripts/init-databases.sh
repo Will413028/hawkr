@@ -60,7 +60,6 @@ DATABASES=(
   "hawkr_seller"
   "hawkr_aftersales"
   "hawkr_order"
-  "hawkr_invoice"
 )
 
 PGPASSWORD="$DB_PASSWORD"

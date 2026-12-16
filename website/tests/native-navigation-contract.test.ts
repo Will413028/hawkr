@@ -13,8 +13,6 @@ function read(path: string): string {
 const NATIVE_LINK_USERS = [
 	"features/procurement-assistant/AssistantWorkspace.tsx",
 	"features/procurement-assistant/CandidateBrowser.tsx",
-	"features/invoices/components/InvoiceDocumentCard.tsx",
-	"features/invoices/screens/InvoiceDocumentDetailClient.tsx",
 ] as const;
 
 for (const file of NATIVE_LINK_USERS) {
@@ -28,17 +26,3 @@ for (const file of NATIVE_LINK_USERS) {
 		);
 	});
 }
-
-test("the invoice sheet's links to the account page are plain anchors with the localized href", () => {
-	const source = read("features/invoices/checkout/InvoiceMethodSheet.tsx");
-	assert.doesNotMatch(source, /from "next\/link"/);
-	assert.doesNotMatch(source, /@\/components\/shared\/Link/);
-	assert.doesNotMatch(source, /@\/lib\/intl\/native-link/);
-	assert.match(
-		source,
-		/const invoiceProfilesHref = useLocalizedHref\("\/account\/invoice-profiles"\);/,
-	);
-	assert.equal(source.match(/<a\b/g)?.length, 2);
-	assert.equal(source.match(/href=\{invoiceProfilesHref\}/g)?.length, 2);
-	assert.doesNotMatch(source, /href="\/account\/invoice-profiles"/);
-});

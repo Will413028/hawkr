@@ -24,17 +24,12 @@ const (
 	CapNotification Capability = "CAP_NOTIFICATION"
 
 	CapAccountClose Capability = "CAP_ACCOUNT_CLOSE"
-
-	CapInvoiceManage Capability = "CAP_INVOICE_MANAGE"
-
-	CapInvoiceTaxRemedy Capability = "CAP_INVOICE_TAX_REMEDY"
 )
 
 var AllCapabilities = []Capability{
 	CapAccountSelfRead, CapStorefrontWrite, CapProductManage, CapOrderFulfill,
 	CapOrderContract, CapMarketing, CapContentContract,
 	CapChatSend, CapChatRead, CapNotification, CapAccountClose,
-	CapInvoiceManage, CapInvoiceTaxRemedy,
 }
 
 func IsKnown(cap Capability) bool {

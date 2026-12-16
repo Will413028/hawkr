@@ -74,7 +74,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	audit := adminaudit.New(d, time.Now)
-	calendar := bizcalendar.New(d, audit, bus)
+	calendar := bizcalendar.New(d, audit)
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}

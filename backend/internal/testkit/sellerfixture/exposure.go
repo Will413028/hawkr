@@ -73,7 +73,7 @@ func NewModuleWithContentMatch(d *db.DB, bus *events.Bus, now func() time.Time) 
 		return int64(at.UTC().Year()%100)*100_000_000 + 99_999_999 - storeCodeSequence.Add(1), nil
 	}, func(deps *seller.Deps) {
 		deps.Audit = adminaudit.New(d, now)
-		deps.Calendar = bizcalendar.New(d, deps.Audit, bus)
+		deps.Calendar = bizcalendar.New(d, deps.Audit)
 		deps.ContentMatch = contentmatch.New(d, now, uuid.NewV7)
 	})
 }

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { OTHER_STORE } from "./helpers/fake-social-fixtures";
 import {
 	fulfillConnect,
 	type MockStore,
@@ -612,28 +613,19 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 	test("320–480px 共用分頁維持單行且只在元件內捲動", async ({ page }) => {
 		test.setTimeout(60_000);
 		await page.route(
-			"**/api/v1/app/seller/invoices/documents?**",
+			/\/api\/connect\/hawkr\.review\.v1alpha1\.ReviewPublicService\/ListStoreReviews(?:\?|$)/,
 			async (route) => {
-				const url = new URL(route.request().url());
 				await route.fulfill({
 					status: 200,
 					contentType: "application/json",
-					body: JSON.stringify({
-						code: 0,
-						data: {
-							records: [],
-							total: 200,
-							page: Number(url.searchParams.get("page") ?? 5),
-							pageSize: 20,
-						},
-					}),
+					body: JSON.stringify({ reviews: [], nextPageToken: "page-token" }),
 				});
 			},
 		);
 
 		for (const width of [320, 393, 480, 481, 768, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
-			await page.goto("/seller-center/invoices/documents?page=5");
+			await page.goto(`/sellers/${OTHER_STORE.storeCode}/reviews?page=5`);
 
 			const previous = page.getByRole("button", {
 				name: "上一頁",

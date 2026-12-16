@@ -34,15 +34,7 @@ GO_REGISTRY_ENUMS=(
     ProcurementSellerResponseType ProcurementTaxInclusionBasis ProcurementSellerPartyType
     ProcurementSellerResponseStatus ProcurementQuoteAcceptability ProcurementOrderProvisioningState
     ReportStatus ReportTargetType ReportReasonCode ReportResolveAction ModerationActionType
-    InvoiceDocumentStatus InvoiceOperationStatus InvoiceAdjustmentStatus
-    InvoiceCorrectionStatus InvoiceComplaintStatus SellerTaxReviewStatus InvoiceProviderAccountStatus
-    InvoiceIssuerType InvoiceRecipientType InvoiceDocumentKind InvoiceFulfillmentMode InvoiceLineType
-    InvoiceTaxCategory InvoiceCarrierType InvoiceOperationType InvoiceAdjustmentType
-    InvoiceAdjustmentTrigger InvoiceCarrierSelectionMode RefundSource SellerTaxObligation
-    SellerTaxEntityType SellerTaxReviewDecision InvoiceTaxRiskFlag
-    InvoiceManualReason InvoiceNotApplicableReason InvoiceCancelReason InvoiceCancelEvidenceKind InvoiceComplaintEventType
-    InvoiceComplaintAction InvoiceDocumentTimelineEvent InvoiceCorrectionRejectReason
-    InvoiceInboxDisposition
+    InvoiceDocumentKind InvoiceCarrierType InvoiceCarrierSelectionMode RefundSource
     CommerceModel CollectionModel FulfillmentMode InvoiceModel
 )
 
@@ -65,14 +57,7 @@ ADMIN_ENUMS=(
     SellerSuspensionReason AfterSalePlatformDecisionOutcome
     ProductStatus ProductPublicationState
     ReportStatus ReportTargetType ReportReasonCode ReportResolveAction
-    InvoiceDocumentStatus InvoiceOperationStatus InvoiceAdjustmentStatus InvoiceCorrectionStatus
-    InvoiceComplaintStatus SellerTaxReviewStatus InvoiceProviderAccountStatus
-    InvoiceIssuerType InvoiceRecipientType InvoiceDocumentKind InvoiceFulfillmentMode
-    InvoiceLineType InvoiceTaxCategory InvoiceCarrierType InvoiceOperationType
-    InvoiceAdjustmentType InvoiceAdjustmentTrigger SellerTaxObligation SellerTaxEntityType
-    SellerTaxReviewDecision InvoiceTaxRiskFlag
-    InvoiceManualReason InvoiceNotApplicableReason InvoiceDocumentTimelineEvent
-    InvoiceCancelEvidenceKind
+    InvoiceDocumentKind InvoiceCarrierType
 )
 
 trap "rm -rf $TMP_DIR" EXIT

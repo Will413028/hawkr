@@ -11,9 +11,9 @@ import (
 var (
 	adrWhitelist = []Capability{
 		CapAccountSelfRead, CapOrderFulfill, CapOrderContract, CapChatSend, CapChatRead,
-		CapNotification, CapContentContract, CapAccountClose, CapInvoiceTaxRemedy,
+		CapNotification, CapContentContract, CapAccountClose,
 	}
-	businessCapabilities = []Capability{CapStorefrontWrite, CapProductManage, CapMarketing, CapInvoiceManage}
+	businessCapabilities = []Capability{CapStorefrontWrite, CapProductManage, CapMarketing}
 )
 
 func conditionsOf(status Status, kyc bool) Conditions {

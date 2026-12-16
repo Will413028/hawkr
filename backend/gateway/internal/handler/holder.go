@@ -13,7 +13,6 @@ type Holder struct {
 	Buyer        *grpcclient.BuyerClient
 	Order        *grpcclient.OrderClient
 	Aftersales   *grpcclient.AftersalesClient
-	Invoice      *grpcclient.InvoiceServiceClient
 	Store        *storeid.Resolver
 	BuyerID      *buyerid.Resolver
 	MediaBaseURL string

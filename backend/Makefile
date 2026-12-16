@@ -3,10 +3,7 @@
 	infra-up infra-down migrate atlas-diff serve worker dev-key dev-token dev-seed dev-seed-check dev-seed-stores sqlc jet connect uitext new-module new-characterization
 
 GO_SERVICES := \
-	gateway \
-	services/invoice-service
-
-ATLAS_SERVICES := $(filter-out gateway,$(GO_SERVICES))
+	gateway
 
 build-all:
 	@for svc in $(GO_SERVICES); do \
@@ -125,7 +122,7 @@ lint-fix-all:
 	@echo "=== All services fixed ==="
 
 atlas-validate-all:
-	@for hcl in internal/modules/*/db/atlas.hcl internal/platform/*/db/atlas.hcl $(addsuffix /db/atlas.hcl,$(ATLAS_SERVICES)); do \
+	@for hcl in internal/modules/*/db/atlas.hcl internal/platform/*/db/atlas.hcl; do \
 		dir=$$(dirname $$hcl); \
 		echo "=== Validating $$dir migrations ==="; \
 		(cd $$dir && atlas migrate validate --dir "file://migrations") || exit 1; \
@@ -172,7 +169,6 @@ MEDIA_ORIGIN = http://localhost:8787
 PUBLIC_WEB_ORIGIN = http://localhost:3000
 GATEWAY_URL = http://localhost:9900
 ORDER_SERVICE_ADDR = localhost:9915
-INVOICE_SERVICE_ADDR = localhost:10041
 LEGACY_GRPC_ADDR = :9941
 RABBITMQ_URL = amqp://guest:guest@localhost:5672/
 CORS_ALLOWED_ORIGINS = http://localhost:3000
@@ -188,8 +184,7 @@ MONOLITH_ENV = GOWORK=off DATABASE_URL='$(DATABASE_URL)' MEDIA_STORAGE='$(MEDIA_
 	KYC_HASH_KEYS='$(KYC_HASH_KEYS)' \
 	PAYMENT_PROVIDER='$(PAYMENT_PROVIDER)' \
 	RABBITMQ_URL='$(RABBITMQ_URL)' \
-	ORDER_SERVICE_ADDR='$(ORDER_SERVICE_ADDR)' \
-	INVOICE_SERVICE_ADDR='$(INVOICE_SERVICE_ADDR)'
+	ORDER_SERVICE_ADDR='$(ORDER_SERVICE_ADDR)'
 
 infra-up:
 	$(INFRA_COMPOSE) up -d --wait

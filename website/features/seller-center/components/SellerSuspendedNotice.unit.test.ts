@@ -106,14 +106,8 @@ const SUSPENDED = [
 	C.ACCOUNT_CLOSE,
 	C.ORDER_FULFILL,
 	C.NOTIFICATION,
-	C.INVOICE_TAX_REMEDY,
 ];
-const PENDING_DELETION = [
-	C.ACCOUNT_SELF_READ,
-	C.ORDER_FULFILL,
-	C.NOTIFICATION,
-	C.INVOICE_TAX_REMEDY,
-];
+const PENDING_DELETION = [C.ACCOUNT_SELF_READ, C.ORDER_FULFILL, C.NOTIFICATION];
 
 function render_(
 	init: Parameters<typeof create<typeof GetMyStoreResponseSchema>>[1],
@@ -217,7 +211,6 @@ describe("SellerSuspendedNotice", () => {
 		});
 		expect(screen.getByText("訂單管理")).toBeTruthy();
 		expect(screen.queryByText("通知")).toBeNull();
-		expect(screen.queryByText("稅務身分")).toBeNull();
 	});
 
 	it("reads only the ACTIVE measures", () => {

@@ -8,7 +8,6 @@ import {
 import { requestIdFor } from "../src/app/admin/merchants/[id]/measure";
 import {
 	buildCreateViolationMeasure,
-	measureInitialFromSuggestion,
 	type ViolationMeasureForm,
 	violationMeasureRequestKey,
 } from "../src/app/admin/merchants/[id]/violation-measure";
@@ -139,77 +138,6 @@ test("排序不改動呼叫端的選取清單", () => {
 	buildCreateViolationMeasure("rid", "100", f);
 	assert.deepEqual(reports, ["r3", "r1", "r2"]);
 	assert.deepEqual(findings, ["f2", "f1"]);
-});
-
-test("發票停權建議的預填：停權、結束時間是 now 加建議天數、理由是建議的原文，類別不預填", () => {
-	const now = new Date("2026-10-18T02:00:00Z");
-	const initial = measureInitialFromSuggestion(
-		{ suggestedSuspendDays: "7", suggestedReason: "90 天內第 3 件發票違規" },
-		now,
-	);
-	assert.equal(initial.category, undefined, "類別不預填，由管理員選");
-	assert.deepEqual(initial, {
-		measure: { case: "suspension", endTime: "2026-10-25T10:00" },
-		statement: "90 天內第 3 件發票違規",
-	});
-	assert.deepEqual(
-		measureInitialFromSuggestion(
-			{ suggestedSuspendDays: "3", suggestedReason: "x" },
-			new Date("2026-10-30T15:30:00Z"),
-		).measure,
-		{ case: "suspension", endTime: "2026-11-02T23:30" },
-	);
-});
-
-test("建議天數是空字串、0 或不是正整數：不預填結束時間（送出時由「請填寫結束時間。」擋下）；理由是空字串：不預填理由", () => {
-	const now = new Date("2026-10-18T02:00:00Z");
-	for (const days of [
-		"",
-		"0",
-		"-3",
-		"1.5",
-		"7天",
-		" 7",
-		"abc",
-		"99999999999999999999",
-	]) {
-		assert.deepEqual(
-			measureInitialFromSuggestion(
-				{ suggestedSuspendDays: days, suggestedReason: "理由" },
-				now,
-			),
-			{ measure: { case: "suspension" }, statement: "理由" },
-			`天數 ${JSON.stringify(days)}`,
-		);
-	}
-	assert.deepEqual(
-		measureInitialFromSuggestion(
-			{ suggestedSuspendDays: "7", suggestedReason: "" },
-			now,
-		),
-		{ measure: { case: "suspension", endTime: "2026-10-25T10:00" } },
-	);
-});
-
-test("建議天數大到結束時間的年份超過四位數：不預填結束時間；四位數年份的最大端照常預填", () => {
-	const now = new Date("2026-10-18T02:00:00Z");
-	assert.deepEqual(
-		measureInitialFromSuggestion(
-			{ suggestedSuspendDays: "3000000", suggestedReason: "理由" },
-			now,
-		),
-		{ measure: { case: "suspension" }, statement: "理由" },
-	);
-	assert.deepEqual(
-		measureInitialFromSuggestion(
-			{ suggestedSuspendDays: "2900000", suggestedReason: "理由" },
-			now,
-		),
-		{
-			measure: { case: "suspension", endTime: "9966-09-23T10:00" },
-			statement: "理由",
-		},
-	);
 });
 
 test("違規依據的措施：從案件建立時請求帶 source_case_id（警告與停權都是），不是就不帶；來源案件算進 request_id 的鍵", () => {

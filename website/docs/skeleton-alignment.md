@@ -13,8 +13,8 @@
 | 動態 | 整頁沿用正式 StoryRail 及其收合偏好；局部 recovery 僅替換資料網格，不重複故事列及頁面邊距 |
 | 商品詳情與彈窗 | 單一 1440px 容器；1024px 切為雙欄；24／16px 外側內距、40／28／20px 卡面內距；依實際 glass-card 的 1px 邊框，主圖與縮圖均 4:3 |
 | 首頁、搜尋入口、商店、結帳、登入 | 各自對照正式版型；搜尋入口顯示推薦食譜貨架；商品查詢結果使用局部 ProductGridSkeleton |
-| 賣家中心 | 表格資料欄／手機 data-label／勾選欄／代行權限；132×99 貼文封面；58px 手機折疊列；發票狀態、表單、260px 分析圖表 |
-| 局部載入 | 商品評價及商家統計、首頁搜尋與 Agent 入口、Banner、優惠券、買家發票與申訴、聊天抽屜、MegaMenu、通用 Drawer |
+| 賣家中心 | 表格資料欄／手機 data-label／勾選欄／代行權限；132×99 貼文封面；58px 手機折疊列；表單、260px 分析圖表 |
+| 局部載入 | 商品評價及商家統計、首頁搜尋與 Agent 入口、Banner、優惠券、聊天抽屜、MegaMenu、通用 Drawer |
 
 共用 skeleton 動畫仍使用原品牌色與 reduced-motion 設定。所有 shimmer 元素限制在實際容器內；正式 Banner 保留原圖自然比例。
 
@@ -38,7 +38,7 @@ import RouteLoadingSkeleton, {
 
 `RouteLoadingSkeleton` 的 `page`、`scope`、`variant`、`columns` API 保留。`columns` 只控制預留卡片數，不指定 CSS 欄數。`FeedGridSkeleton` 是新增的資料區元件；`RouteLoadingVariants` 與 `RouteStorySkeleton` 為內部版型，使用端仍由公開入口選擇。
 
-賣家元件由 `@/features/seller-center/components/SellerSkeletons`／`SellerPageSkeletons` 匯入。新增的 `labels`、`delegated`、`canPublish`、`chartKind`、`tableKind` 與 `variant="panel"` 需與既有表格、權限及最終內容一致；不可把通用卡片當作發票表單。`SellerMobileDisclosureSkeleton`、`SellerInvoiceOverviewSkeleton` 對應正式手機折疊列及發票總覽。
+賣家元件由 `@/features/seller-center/components/SellerSkeletons`／`SellerPageSkeletons` 匯入。新增的 `labels`、`delegated`、`canPublish`、`chartKind`、`tableKind` 與 `variant="panel"` 需與既有表格、權限及最終內容一致；不可把通用卡片當作表單。`SellerMobileDisclosureSkeleton` 對應正式手機折疊列。
 
 新增 API 屬向後相容 minor 意圖；幾何修正屬 patch。版本記錄保留 draft，不發布元件庫或產品。
 

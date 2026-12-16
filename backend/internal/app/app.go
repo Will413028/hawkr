@@ -20,7 +20,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/legacy/accountservice"
-	"github.com/Will413028/hawkr/backend/internal/legacy/bizcalendarrelay"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/catalogconsumer"
@@ -36,7 +35,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/payment/paymentconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/product/productconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/invoiceservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/paymentserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/rabbitmq"
 	"github.com/Will413028/hawkr/backend/internal/legacy/reviewrelay"
@@ -132,7 +130,7 @@ func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
 	if err := deps.validate(); err != nil {
 		return serveGraph{}, err
 	}
-	if err := subscribeServeEvents(deps.Events); err != nil {
+	if err := subscribeAppEvents(deps.Events); err != nil {
 		return serveGraph{}, err
 	}
 	procurementDeps := procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Events.Bus, deps.Logger)
@@ -380,7 +378,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	}
 	bus := options.bus
 	audit := adminaudit.New(d, time.Now)
-	calendar := bizcalendar.New(d, audit, bus)
+	calendar := bizcalendar.New(d, audit)
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	id := newIdentity(d, bus, idc, log)
 	webLogin, err := newWebLogin(verifierCtx, id, web, idc, log)
@@ -573,11 +571,6 @@ func registerProcurementWorkers(registry *workerRegistry, module *procurement.Mo
 	registry.addPeriodic(module.OrderPeriodicJobs())
 }
 
-func registerBizCalendarWorkers(registry *workerRegistry, calendar bizcalendarrelay.Loader, invoices *invoiceservice.Client, log *slog.Logger) {
-	registry.addWorkers(bizcalendarrelay.NewWorker(calendar, invoices, time.Now, log).AddWorkers)
-	registry.addPeriodic(bizcalendarrelay.PeriodicJobs())
-}
-
 func registerReviewRelayWorkers(registry *workerRegistry, module *review.Module, queue jobs.Enqueuer, log *slog.Logger) {
 	registry.addWorkers(reviewrelay.NewWorker(module, queue, log).AddWorkers)
 }
@@ -613,8 +606,6 @@ type workerAssemblyDeps struct {
 	Review            *review.Module
 	Jobs              jobs.Enqueuer
 	RabbitURL         string
-	Calendar          bizcalendarrelay.Loader
-	Invoices          *invoiceservice.Client
 	Logger            *slog.Logger
 	BuyerConsumer     *buyerconsumer.Consumer
 	CRMConsumer       *crmconsumer.Consumer
@@ -688,12 +679,6 @@ func (deps workerAssemblyDeps) validate() error {
 	}
 	if deps.RabbitURL == "" {
 		return errors.New("app: missing required worker dependency RabbitURL")
-	}
-	if deps.Calendar == nil {
-		return errors.New("app: missing required worker dependency Calendar")
-	}
-	if deps.Invoices == nil {
-		return errors.New("app: missing required worker dependency Invoices")
 	}
 	if deps.Logger == nil {
 		return errors.New("app: missing required worker dependency Logger")
@@ -820,7 +805,6 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addWorkers(deps.BuyerConsumer.AddWorkers)
 	registerCRMConsumer(registry, deps.CRMConsumer)
 	registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)
-	registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)
 	registry.addPeriodic(deps.Identity.PeriodicJobs())
 	registry.addPeriodic(deps.Buyer.PeriodicJobs())
 	registry.addPeriodic(deps.Deletion.PeriodicJobs())
@@ -903,7 +887,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	}
 	rabbitURL := e.String("RABBITMQ_URL")
 	orderAddr := e.String("ORDER_SERVICE_ADDR")
-	invoiceAddr := e.String("INVOICE_SERVICE_ADDR")
 	internalSecret := e.StringOr("INTERNAL_SERVICE_HMAC_SECRET", "")
 	log := options.logger
 	verifierCtx, stopVerifiers := context.WithCancel(context.WithoutCancel(ctx))
@@ -960,10 +943,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	if err != nil {
 		return nil, err
 	}
-	invoices, err := options.newInvoices(invoiceAddr, internalSecret)
-	if err != nil {
-		return nil, err
-	}
 
 	jc, err := jobs.NewInsertOnly(d)
 	if err != nil {
@@ -971,7 +950,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	}
 	bus := options.bus
 	audit := adminaudit.New(d, time.Now)
-	calendar := bizcalendar.New(d, audit, bus)
+	calendar := bizcalendar.New(d, audit)
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	id := newIdentity(d, bus, idc, log)
 	mediaStore, err := options.openMediaStore(mediaCfg.store)
@@ -1051,7 +1030,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		DB:     d, Queue: jc, Buyer: buyerModule, Model: options.newLLMModel(llm.Procurement, llmConfig, log),
 		Catalog: catalogModule, Sellers: sellerModule, SellerRelayStores: sellerModule, Orders: procurementOrders{orders},
 		Coupon: couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,
-		Jobs: jc, RabbitURL: rabbitURL, Calendar: calendar, Invoices: invoices, Logger: log,
+		Jobs: jc, RabbitURL: rabbitURL, Logger: log,
 		BuyerConsumer: &consumer, CRMConsumer: &crmConsumer,
 		BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: couponConsumer, CatalogConsumer: catalogConsumer,
 		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,

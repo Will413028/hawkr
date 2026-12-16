@@ -32,10 +32,6 @@ const (
 
 	CapAccountClose Capability = "CAP_ACCOUNT_CLOSE"
 
-	CapInvoiceManage Capability = "CAP_INVOICE_MANAGE"
-
-	CapInvoiceTaxRemedy Capability = "CAP_INVOICE_TAX_REMEDY"
-
 	CapPublicListing Capability = "CAP_PUBLIC_LISTING"
 )
 
@@ -43,26 +39,23 @@ func Capabilities() []Capability {
 	return []Capability{
 		CapAccountSelfRead, CapStorefrontWrite, CapProductManage, CapOrderFulfill, CapOrderContract, CapMarketing,
 		CapContentContract, CapChatSend, CapChatRead, CapNotification, CapAccountClose,
-		CapInvoiceManage, CapInvoiceTaxRemedy,
 	}
 }
 
 func AllCapabilities() []Capability { return append(Capabilities(), CapPublicListing) }
 
 var needs = map[Capability][]Requirement{
-	CapAccountSelfRead:  {RequirementActive},
-	CapOrderFulfill:     {RequirementActive},
-	CapOrderContract:    {RequirementActive},
-	CapContentContract:  {RequirementActive},
-	CapChatSend:         {RequirementActive},
-	CapChatRead:         {RequirementActive},
-	CapNotification:     {RequirementActive},
-	CapInvoiceTaxRemedy: {RequirementActive},
-	CapAccountClose:     {RequirementActive, RequirementNotPendingDeletion},
-	CapStorefrontWrite:  {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
-	CapProductManage:    {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
-	CapMarketing:        {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
-	CapInvoiceManage:    {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
+	CapAccountSelfRead: {RequirementActive},
+	CapOrderFulfill:    {RequirementActive},
+	CapOrderContract:   {RequirementActive},
+	CapContentContract: {RequirementActive},
+	CapChatSend:        {RequirementActive},
+	CapChatRead:        {RequirementActive},
+	CapNotification:    {RequirementActive},
+	CapAccountClose:    {RequirementActive, RequirementNotPendingDeletion},
+	CapStorefrontWrite: {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
+	CapProductManage:   {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
+	CapMarketing:       {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
 	CapPublicListing: {
 		RequirementActive, RequirementNotSuspended, RequirementOnboardingComplete, RequirementStoreName, RequirementLogo,
 		RequirementTownCode, RequirementNotPendingDeletion,

@@ -19,7 +19,6 @@ const (
 	RefTypeOrderReview          = "7115"
 	RefTypeGovernanceEvidence   = "7118"
 	RefTypeRecipe               = "7119"
-	RefTypeInvoiceDocument      = "7120"
 	RefTypeSellerProspectLogo   = "7122"
 	RefTypeSellerProspectCover  = "7123"
 	RefTypeOther                = "7199"

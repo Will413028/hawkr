@@ -18,7 +18,7 @@ import (
 	grpcstatus "google.golang.org/grpc/status"
 )
 
-var delegatedIdempotencyKeyRE = middleware.IdempotencyKeyPattern
+var delegatedIdempotencyKeyRE = regexp.MustCompile(`^[A-Za-z0-9._:-]{8,128}$`)
 
 type delegatedRequest struct {
 	Session        *accountpb.OperationSessionSummary

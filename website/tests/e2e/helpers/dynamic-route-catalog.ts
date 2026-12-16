@@ -94,11 +94,6 @@ export const DYNAMIC_ROUTE_CATALOG: readonly DynamicRouteCatalogEntry[] = [
 		fixture: "protected-placeholder",
 	},
 	{
-		pattern: "/account/invoices/[documentId]",
-		access: "buyer",
-		fixture: "protected-placeholder",
-	},
-	{
 		pattern: "/account/messages/[targetId]",
 		access: "buyer",
 		fixture: "protected-placeholder",
@@ -171,21 +166,6 @@ export const DYNAMIC_ROUTE_CATALOG: readonly DynamicRouteCatalogEntry[] = [
 	{
 		pattern: "/seller/measures/[measureId]/remediation",
 		access: "account",
-		fixture: "protected-placeholder",
-	},
-	{
-		pattern: "/seller-center/invoices/[documentId]",
-		access: "seller",
-		fixture: "protected-placeholder",
-	},
-	{
-		pattern: "/seller-center/invoices/appeals/[complaintId]",
-		access: "seller",
-		fixture: "protected-placeholder",
-	},
-	{
-		pattern: "/seller-center/invoices/jobs/[jobId]",
-		access: "seller",
 		fixture: "protected-placeholder",
 	},
 	{

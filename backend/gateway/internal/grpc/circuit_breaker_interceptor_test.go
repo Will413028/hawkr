@@ -121,13 +121,13 @@ func TestBreaker_QuotaErrorsDoNotTripAcrossUsers(t *testing.T) {
 	resetBreakers()
 	cfg := breakerConfig{minRequests: 3, failureRatio: 0.5, timeout: time.Minute, halfOpenMax: 1, interval: time.Minute}
 	intercept := circuitBreakerInterceptorWith(cfg)
-	cc := dialTarget(t, "dns:///invoice-service:10041")
+	cc := dialTarget(t, "dns:///probe-service:10041")
 
 	calls := 0
 	inv := cbTestInvoker(status.Error(codes.ResourceExhausted, "[9352] 重寄通知過於頻繁"), &calls)
 
 	for i := 0; i < 20; i++ {
-		err := intercept(context.Background(), "/invoice.InvoiceService/ResendInvoiceNotification", nil, nil, cc, inv)
+		err := intercept(context.Background(), "/probe.ProbeService/Resend", nil, nil, cc, inv)
 		if status.Code(err) != codes.ResourceExhausted {
 			t.Fatalf("call %d: 業務節流碼必須原樣透傳，got %v", i, err)
 		}

@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -27,8 +26,6 @@ type fixture struct {
 	db    *db.DB
 	store *bizcalendar.Store
 	audit *adminaudit.Log
-	bus   *events.Bus
-	seen  *[]bizcalendar.CalendarImported
 }
 
 func setup(t *testing.T) *fixture {
@@ -38,13 +35,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
 	))
 	log := adminaudit.New(d, func() time.Time { return time.Date(2026, 11, 22, 4, 0, 0, 0, time.UTC) })
-	bus := events.NewBus()
-	seen := &[]bizcalendar.CalendarImported{}
-	events.Subscribe(bus, func(_ context.Context, e bizcalendar.CalendarImported) error {
-		*seen = append(*seen, e)
-		return nil
-	})
-	return &fixture{db: d, store: bizcalendar.New(d, log, bus), audit: log, bus: bus, seen: seen}
+	return &fixture{db: d, store: bizcalendar.New(d, log), audit: log}
 }
 
 func fixtureCSV(t *testing.T, name string) string {
@@ -197,41 +188,6 @@ func TestSchemaRejectsPaddedNote(t *testing.T) {
 	ctx := context.Background()
 	if _, err := f.db.Pool().Exec(ctx, `INSERT INTO bizcalendar.days (day, holiday, note) VALUES ('2026-01-01', true, ' x')`); err == nil {
 		t.Error("note 頭有空白要被擋下")
-	}
-}
-
-func TestImportPublishesCalendarImported(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	if _, err := f.store.Import(ctx, admin, 2026, fixtureCSV(t, "115.csv")); err != nil {
-		t.Fatal(err)
-	}
-	if len(*f.seen) != 1 || (*f.seen)[0].Year != 2026 {
-		t.Fatalf("events = %+v", *f.seen)
-	}
-	if _, err := f.store.Import(ctx, admin, 2026, "bad"); err == nil {
-		t.Fatal("要被拒絕")
-	}
-	if len(*f.seen) != 1 {
-		t.Fatalf("解析失敗不得發布事件：%+v", *f.seen)
-	}
-}
-
-func TestImportRollsBackWhenASubscriberFails(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	events.Subscribe(f.bus, func(context.Context, bizcalendar.CalendarImported) error { return errors.New("boom") })
-	if _, err := f.store.Import(ctx, admin, 2026, fixtureCSV(t, "115.csv")); err == nil {
-		t.Fatal("訂閱者失敗時匯入要失敗")
-	}
-	cal, err := f.store.Load(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(cal.Years()) != 0 {
-		t.Fatalf("匯入要整個回滾：%v", cal.Years())
 	}
 }
 

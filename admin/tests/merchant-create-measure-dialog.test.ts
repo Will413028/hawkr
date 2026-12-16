@@ -18,7 +18,6 @@ import {
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import { QueryClient } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
-import { measureInitialFromSuggestion } from "../src/app/admin/merchants/[id]/violation-measure";
 
 const dom = new JSDOM("<!doctype html><body></body>", {
 	url: "http://localhost/",
@@ -518,71 +517,6 @@ test("停權：結束時間必填且晚於現在，請求是 suspension.basis.vi
 	await d.unmount();
 });
 
-test("從發票的停權建議開啟：種類、結束時間與理由已預填、類別沒有預填；預填的值可以改，送出的是改過的值", async () => {
-	const initial = measureInitialFromSuggestion(
-		{
-			suggestedSuspendDays: "14",
-			suggestedReason: "90 天內第 3 件發票違規，建議停權 14 天",
-		},
-		new Date(),
-	);
-	const d = openDialog(["ok"], { initial });
-	await d.mount();
-	assert.equal(
-		(byId("create-violation-measure-kind") as HTMLSelectElement).value,
-		"suspension",
-	);
-	assert.equal(
-		(byId("create-violation-measure-end-time") as HTMLInputElement).value,
-		initial.measure?.case === "suspension"
-			? initial.measure.endTime
-			: undefined,
-	);
-	assert.equal(
-		(byId("create-violation-measure-statement") as HTMLTextAreaElement).value,
-		initial.statement,
-	);
-	assert.equal(
-		(byId("create-violation-measure-category") as HTMLSelectElement).value,
-		String(PolicyCategory.UNSPECIFIED),
-	);
-	await React.act(async () => {
-		setValue(
-			byId("create-violation-measure-severity"),
-			String(ViolationSeverity.HIGH),
-		);
-		setValue(byId("create-violation-measure-note"), "發票申訴判定違規");
-	});
-	await click("確認建立");
-	assert.equal(d.requests.length, 0, "沒選類別不得送出");
-	assert.match(bodyText(), /請選擇類別/u);
-	await React.act(async () => {
-		setValue(
-			byId("create-violation-measure-category"),
-			String(PolicyCategory.FRAUD),
-		);
-		setValue(byId("create-violation-measure-statement"), "改過的理由");
-		setValue(byId("create-violation-measure-end-time"), "2099-01-01T00:00");
-	});
-	await click("確認建立");
-	assert.equal(d.requests.length, 1);
-	const req = d.requests[0];
-	assert.equal(req?.statement, "改過的理由");
-	assert.equal(req?.measure?.case, "suspension");
-	assert.equal(
-		req?.measure?.value?.basis?.value?.finding?.category,
-		PolicyCategory.FRAUD,
-	);
-	const end = req?.measure?.value?.endTime;
-	assert.ok(end);
-	assert.equal(
-		timestampDate(end as Timestamp).getTime(),
-		Date.parse("2099-01-01T00:00:00+08:00"),
-		"結束時間是改過之後的台北時間",
-	);
-	await d.unmount();
-});
-
 test("沒有預填時沒有任何欄位被預填（常駐的「建立措施」）", async () => {
 	const d = openDialog(["ok"]);
 	await d.mount();
@@ -598,37 +532,6 @@ test("沒有預填時沒有任何欄位被預填（常駐的「建立措施」�
 		(byId("create-violation-measure-category") as HTMLSelectElement).value,
 		String(PolicyCategory.UNSPECIFIED),
 	);
-	await d.unmount();
-});
-
-test("預填的內容也是 request_id 的一部分：失敗後原樣重送沿用同一個 request_id，改過預填的理由換新的", async () => {
-	const initial = measureInitialFromSuggestion(
-		{ suggestedSuspendDays: "7", suggestedReason: "建議理由" },
-		new Date(),
-	);
-	const d = openDialog(["fail", "fail", "ok"], { initial });
-	await d.mount();
-	await React.act(async () => {
-		setValue(
-			byId("create-violation-measure-category"),
-			String(PolicyCategory.FRAUD),
-		);
-		setValue(
-			byId("create-violation-measure-severity"),
-			String(ViolationSeverity.LOW),
-		);
-		setValue(byId("create-violation-measure-note"), "註記");
-	});
-	await click("確認建立");
-	await click("確認建立");
-	assert.equal(d.requests.length, 2);
-	assert.equal(d.requests[1]?.requestId, d.requests[0]?.requestId);
-	await React.act(async () => {
-		setValue(byId("create-violation-measure-statement"), "建議理由，已修改");
-	});
-	await click("確認建立");
-	assert.equal(d.requests.length, 3);
-	assert.notEqual(d.requests[2]?.requestId, d.requests[0]?.requestId);
 	await d.unmount();
 });
 

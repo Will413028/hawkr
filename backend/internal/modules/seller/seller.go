@@ -375,20 +375,18 @@ func Authorize(s Store, c Capability) error { return model.Authorize(s, c) }
 type Conditions = model.Conditions
 
 const (
-	CapAccountSelfRead  = model.CapAccountSelfRead
-	CapStorefrontWrite  = model.CapStorefrontWrite
-	CapProductManage    = model.CapProductManage
-	CapOrderFulfill     = model.CapOrderFulfill
-	CapOrderContract    = model.CapOrderContract
-	CapMarketing        = model.CapMarketing
-	CapContentContract  = model.CapContentContract
-	CapChatSend         = model.CapChatSend
-	CapChatRead         = model.CapChatRead
-	CapNotification     = model.CapNotification
-	CapAccountClose     = model.CapAccountClose
-	CapInvoiceManage    = model.CapInvoiceManage
-	CapInvoiceTaxRemedy = model.CapInvoiceTaxRemedy
-	CapPublicListing    = model.CapPublicListing
+	CapAccountSelfRead = model.CapAccountSelfRead
+	CapStorefrontWrite = model.CapStorefrontWrite
+	CapProductManage   = model.CapProductManage
+	CapOrderFulfill    = model.CapOrderFulfill
+	CapOrderContract   = model.CapOrderContract
+	CapMarketing       = model.CapMarketing
+	CapContentContract = model.CapContentContract
+	CapChatSend        = model.CapChatSend
+	CapChatRead        = model.CapChatRead
+	CapNotification    = model.CapNotification
+	CapAccountClose    = model.CapAccountClose
+	CapPublicListing   = model.CapPublicListing
 )
 
 func (m *Module) Apply(ctx context.Context, in ApplyInput) (Store, error) {

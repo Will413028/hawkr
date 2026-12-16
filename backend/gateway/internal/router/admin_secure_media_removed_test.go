@@ -36,31 +36,3 @@ func TestAppMediaRoutesAreGone(t *testing.T) {
 		}
 	}
 }
-
-func TestAdminInvoiceTaxDocumentContentRouteMounted(t *testing.T) {
-	r := buildFullRouter(t)
-
-	found := false
-	for _, ri := range r.Routes() {
-		if ri.Method == http.MethodGet &&
-			ri.Path == adminPrefix+"/invoices/tax_reviews/:store_id/documents/:document_id/content" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal("GET /api/v1/admin/invoices/tax_reviews/:store_id/documents/:document_id/content 沒有註冊")
-	}
-
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/admin/invoices/tax_reviews/1/documents/1/content", nil))
-	if w.Code != http.StatusUnauthorized && w.Code != http.StatusForbidden {
-		t.Errorf("未帶身分 = %d, want 401/403（擋在 admin 群組的身分檢查）", w.Code)
-	}
-}
-
-func TestAdminTaxDocumentPathMatchesHandlerLiteral(t *testing.T) {
-	got := adminPrefix + "/invoices" + strings.NewReplacer(":store_id", "123", ":document_id", "1").Replace(AdminInvoiceTaxDocumentContent)
-	if want := "/api/v1/admin/invoices/tax_reviews/123/documents/1/content"; got != want {
-		t.Errorf("路由組出 %q，handler 的 fileDownloadPath 寫的是 %q", got, want)
-	}
-}

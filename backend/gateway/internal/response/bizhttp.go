@@ -49,7 +49,6 @@ var bizHTTPStatus = map[int32]int{
 	bizcode.PayuniMerchantProfileIdempotencyKeyReused: http.StatusConflict,
 	bizcode.PayuniMerchantProfileNotActive:            http.StatusConflict,
 
-	bizcode.SellerInvoiceObligationNotFound: http.StatusNotFound,
 	bizcode.SettlementNotFound:              http.StatusNotFound,
 	bizcode.SettlementHoldNotFound:          http.StatusNotFound,
 	bizcode.LedgerEntryNotFound:             http.StatusNotFound,
@@ -64,10 +63,8 @@ var bizHTTPStatus = map[int32]int{
 	bizcode.FulfillmentCommerceModelUnknown:  http.StatusFailedDependency,
 	bizcode.SettlementPayoutInputUnavailable: http.StatusFailedDependency,
 
-	bizcode.SellerInvoiceObligationFileRequired:         http.StatusBadRequest,
-	bizcode.SellerInvoiceObligationRejectReasonRequired: http.StatusBadRequest,
-	bizcode.SettlementHoldReasonRequired:                http.StatusBadRequest,
-	bizcode.LedgerAdjustmentReasonRequired:              http.StatusBadRequest,
+	bizcode.SettlementHoldReasonRequired:   http.StatusBadRequest,
+	bizcode.LedgerAdjustmentReasonRequired: http.StatusBadRequest,
 
 	bizcode.FulfillmentOperationInProgress: http.StatusConflict,
 

@@ -7,7 +7,6 @@ import (
 	"net"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/legacy/invoiceservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/rabbitmq"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -24,7 +23,6 @@ type appOptions struct {
 	openDB            func(context.Context, db.Config) (*db.DB, error)
 	openMediaStore    func(media.StoreConfig) (media.ObjectStore, error)
 	newOrders         func(string, string) (*orderservice.Client, error)
-	newInvoices       func(string, string) (*invoiceservice.Client, error)
 	newImages         func(string) (rpc.Images, error)
 	newWebOrigin      func(string) (rpc.WebOrigin, error)
 	newPublisher      func(string) (rabbitmq.Sender, func() error, error)
@@ -37,7 +35,7 @@ func productionAppOptions(e *config.Env) appOptions {
 	return appOptions{
 		env: e, logger: newLogger(), bus: events.NewBus(),
 		openDB: db.Open, openMediaStore: media.OpenStore,
-		newOrders: orderservice.New, newInvoices: invoiceservice.New,
+		newOrders: orderservice.New,
 		newImages: rpc.NewImages, newWebOrigin: rpc.NewWebOrigin,
 		newPublisher: func(url string) (rabbitmq.Sender, func() error, error) {
 			publisher, err := rabbitmq.New(url)
@@ -76,9 +74,6 @@ func (o appOptions) validate(role string) error {
 	}
 	if o.newOrders == nil {
 		return errors.New("app: missing required option NewOrders")
-	}
-	if o.newInvoices == nil {
-		return errors.New("app: missing required option NewInvoices")
 	}
 	if o.newImages == nil {
 		return errors.New("app: missing required option NewImages")

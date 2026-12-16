@@ -8,11 +8,6 @@ import Avatar from "@/components/shared/Avatar";
 import { BackLink } from "@/components/shared/BackLink";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
-import { CheckoutInvoiceSection } from "@/features/invoices/checkout/CheckoutInvoiceSection";
-import {
-	type InvoiceMethodSelection,
-	InvoiceMethodSheet,
-} from "@/features/invoices/checkout/InvoiceMethodSheet";
 import {
 	trackAddPaymentInfo,
 	trackBeginCheckout,
@@ -27,7 +22,6 @@ import {
 	readCheckoutDraft,
 } from "@/lib/checkout/draft";
 import {
-	type CheckoutConfirmInvoice,
 	type CheckoutConfirmRequest,
 	type CheckoutItemInput,
 	type CheckoutPreviewResult,
@@ -186,11 +180,6 @@ export default function CheckoutClient() {
 	const [draftLoaded, setDraftLoaded] = React.useState(false);
 	const [draft, setDraft] = React.useState<CheckoutDraft | null>(null);
 	const cart = useCart(draft?.selectedSkuIds ?? EMPTY_SKU_IDS);
-
-	const [invoiceSheetOpen, setInvoiceSheetOpen] = React.useState(false);
-	const [invoiceSelection, setInvoiceSelection] = React.useState<
-		InvoiceMethodSelection | undefined
-	>(undefined);
 
 	const [transient, dispatchTransient] = React.useReducer(
 		transientReducer,
@@ -522,9 +511,6 @@ export default function CheckoutClient() {
 			...(d.coupon?.templateId
 				? { couponTemplateId: d.coupon.templateId }
 				: {}),
-			...(confirmInvoiceOf(invoiceSelection)
-				? { invoice: confirmInvoiceOf(invoiceSelection) }
-				: {}),
 		};
 		if (process.env.NODE_ENV !== "production") {
 			console.warn(
@@ -794,18 +780,9 @@ export default function CheckoutClient() {
 						</div>
 					</section>
 
-					{preview?.invoice ? (
-						<CheckoutInvoiceSection
-							invoice={preview.invoice}
-							sectionIndex={3}
-							selection={invoiceSelection}
-							onChangeMethod={() => setInvoiceSheetOpen(true)}
-						/>
-					) : null}
-
 					{isZeroPayment ? (
 						<section className="bg-content1 border border-divider rounded-[32px] p-[18px] shadow-hk-card">
-							<SectionTitle index={preview?.invoice ? 4 : 3} title="付款方式" />
+							<SectionTitle index={3} title="付款方式" />
 							<div className="flex items-center gap-3 p-[14px_16px] bg-content2 border border-divider rounded-hkui-lg">
 								<span
 									className="text-success-600 text-lg shrink-0"
@@ -981,36 +958,8 @@ export default function CheckoutClient() {
 					</p>
 				</aside>
 			</div>
-
-			{preview?.invoice ? (
-				<InvoiceMethodSheet
-					open={invoiceSheetOpen}
-					onClose={() => setInvoiceSheetOpen(false)}
-					current={invoiceSelection}
-					onSelect={(s) => {
-						setInvoiceSelection(s);
-						setInvoiceSheetOpen(false);
-					}}
-				/>
-			) : null}
 		</section>
 	);
-}
-
-function confirmInvoiceOf(
-	s: InvoiceMethodSelection | undefined,
-): CheckoutConfirmInvoice | undefined {
-	if (!s) return undefined;
-	switch (s.kind) {
-		case "profile":
-			return { profileId: s.profileId };
-		case "taxId":
-			return { buyerTaxId: s.buyerTaxId, buyerTitle: s.buyerName };
-		case "donation":
-			return { donationCode: s.donationCode };
-		case "none":
-			return undefined;
-	}
 }
 
 function SectionTitle({ index, title }: { index: number; title: string }) {

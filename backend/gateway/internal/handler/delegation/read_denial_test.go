@@ -102,7 +102,7 @@ func TestRecordReadDenialSkipsUnwritableRows(t *testing.T) {
 		name string
 		in   ReadDenial
 	}{
-		{"未知資源面", ReadDenial{Session: denialSession(), ResourceType: "invoice"}},
+		{"未知資源面", ReadDenial{Session: denialSession(), ResourceType: "unknown"}},
 		{"resourceType 為空", ReadDenial{Session: denialSession()}},
 		{"session 為 nil", ReadDenial{ResourceType: "product", ResourceID: "77"}},
 	}

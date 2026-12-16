@@ -9,7 +9,6 @@ import Button from "@/components/ui/Button";
 import OrderAfterSaleSummary from "@/features/account/screens/orders/OrderAfterSaleSummary";
 import OrderPaymentCountdown from "@/features/account/screens/orders/OrderPaymentCountdown";
 import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/statusBadgeStyles";
-import { OrderInvoiceSection } from "@/features/invoices/order/OrderInvoiceSection";
 import OrderStatusTimeline from "@/features/orders/components/OrderStatusTimeline";
 import {
 	PAYMENT_METHOD_LABEL,
@@ -419,11 +418,6 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 							</div>
 						</dl>
 					</section>
-
-					<OrderInvoiceSection
-						orderNo={order.orderNo}
-						sellerName={order.sellerName?.trim() || ""}
-					/>
 
 					{order.review ? <OrderReviewCard review={order.review} /> : null}
 

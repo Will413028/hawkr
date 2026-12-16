@@ -228,25 +228,6 @@ export function SellerCustomersSkeletonRows({ rows = 5 }: RowsProps) {
 	);
 }
 
-export function SellerInvoiceDocumentsSkeletonRows({ rows = 8 }: RowsProps) {
-	return (
-		<>
-			{useRowKeys(rows, "skel-invoice-doc").map((key) => (
-				<tr key={key} className="seller-skeleton__row">
-					<CellBar label="訂單編號" />
-					<CellBar label="付款時間" />
-					<CellBar label="買家類型" />
-					<CellPill label="開票方式" align="left" />
-					<CellBar label="金額" align="right" />
-					<CellPill label="發票狀態" align="left" />
-					<CellPill label="出貨狀態" align="left" />
-					<CellBar label="更新時間" />
-				</tr>
-			))}
-		</>
-	);
-}
-
 interface PostsSkeletonProps {
 	count?: number;
 	delegated?: boolean;
@@ -463,71 +444,6 @@ export function SellerDashboardSkeleton() {
 				))}
 			</div>
 			<span className="visually-hidden">資料載入中</span>
-		</div>
-	);
-}
-
-export function SellerInvoiceOverviewSkeleton() {
-	return (
-		<div
-			className="flex flex-col gap-[var(--hkui-space-4)]"
-			role="status"
-			aria-busy="true"
-			aria-label="載入發票總覽中"
-		>
-			<section className="flex flex-col gap-[var(--hkui-space-2)] rounded-hkui-lg border border-divider p-[var(--hkui-space-4)]">
-				<span className={`${bone} h-6 w-40`} />
-				<span className={`${bone} h-5 w-3/4`} />
-			</section>
-			<div className="grid grid-cols-1 gap-[var(--hkui-space-4)] md:grid-cols-3">
-				{[0, 1, 2].map((key) => (
-					<section
-						key={key}
-						className="seller-card flex flex-col gap-1 p-[var(--hkui-space-4)]"
-					>
-						<span className={`${bone} h-[18px] w-24`} />
-						<span className={`${bone} h-6 w-32`} />
-						<span className="flex min-h-11 items-center">
-							<span className={`${bone} h-3.5 w-16`} />
-						</span>
-					</section>
-				))}
-			</div>
-			<section className="seller-card">
-				<header className="seller-card__head flex min-h-11 items-center justify-between gap-3">
-					<span className={`${bone} h-5 w-48`} />
-					<span className={`${bone} h-3.5 w-16`} />
-				</header>
-				<div className="seller-orders__table-wrap seller-mobile-disclosure-desktop">
-					<table
-						className="seller-table"
-						aria-label="最近開立的發票與收據載入中"
-					>
-						<thead>
-							<tr>
-								{[
-									"開立時間",
-									"發票號碼",
-									"類型",
-									"金額",
-									"發票狀態",
-									"操作",
-								].map((label) => (
-									<th key={label} scope="col">
-										{label}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							<SellerTableSkeletonRows rows={5} columns={6} />
-						</tbody>
-					</table>
-				</div>
-				<div className="seller-mobile-disclosure-list p-3">
-					<SellerMobileDisclosureSkeleton count={5} />
-				</div>
-			</section>
 		</div>
 	);
 }

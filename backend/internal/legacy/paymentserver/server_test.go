@@ -196,27 +196,6 @@ func TestActivePaymentStatusHasNoDataWhenThereIsNoPaymentAndFailsClosedOnAnomaly
 	}
 }
 
-func TestPaymentFactsOnlyExistForAPaidPaymentAndAlwaysCarryTheProviderTime(t *testing.T) {
-	t.Parallel()
-	paid := time.Date(2026, 11, 24, 9, 30, 15, 987, time.FixedZone("TST", 8*3600))
-	got, err := New(&fakePayments{payment: payment.OrderPayment{Payment: payment.Payment{Amount: 250, Status: payment.PaymentSucceeded, PaidAt: &paid}, Order: payment.PaymentOrderReceivable{OrderNo: "O1", Amount: 250}}}).
-		GetPaymentFactsInternal(context.Background(), connect.NewRequest(&pb.GetPaymentFactsInternalRequest{OrderNo: "O1"}))
-	d := got.Msg.GetData()
-	if err != nil || got.Msg.GetCode() != 0 || d.GetTradeNo() != "O1" || d.GetTradeAmt() != "250" || d.GetPayTime() != "2026-11-24T01:30:15Z" || d.ProviderPaidAt == nil || *d.ProviderPaidAt != "2026-11-24T01:30:15Z" || d.GetIsDuplicate() {
-		t.Fatalf("facts = %v, %v", got, err)
-	}
-	for name, f := range map[string]*fakePayments{
-		"no payment": {paymentErr: apperr.NotFound("none")},
-		"unpaid":     {payment: payment.OrderPayment{Payment: payment.Payment{Status: payment.PaymentAwaitingPayment, PaidAt: &paid}, Order: payment.PaymentOrderReceivable{OrderNo: "O1", Amount: 1}}},
-		"no paid_at": {payment: payment.OrderPayment{Payment: payment.Payment{Status: payment.PaymentSucceeded}, Order: payment.PaymentOrderReceivable{OrderNo: "O1", Amount: 1}}},
-	} {
-		r, err := New(f).GetPaymentFactsInternal(context.Background(), connect.NewRequest(&pb.GetPaymentFactsInternalRequest{OrderNo: "O1"}))
-		if err != nil || r.Msg.GetCode() != 8015 || r.Msg.GetData() != nil {
-			t.Errorf("%s: %v, %v; want the not-found business code and no data", name, r, err)
-		}
-	}
-}
-
 func TestBatchEntriesAreKeyedByCaseKeyAndOrderAndOmitMissing(t *testing.T) {
 	t.Parallel()
 	f := &fakePayments{refunds: []payment.PaymentRefund{

@@ -9,7 +9,6 @@ import PaymentGlyph from "@/components/shared/PaymentGlyph";
 import Button, { buttonClasses } from "@/components/ui/Button";
 import { DrawerSkeleton } from "@/components/ui/DrawerSkeleton";
 import OrderStatusTimeline from "@/features/orders/components/OrderStatusTimeline";
-import { SellerOrderInvoiceCard } from "@/features/seller-center/invoices";
 import CancelOrderDialog, {
 	canCancelOrder,
 } from "@/features/seller-center/orders/CancelOrderDialog";
@@ -405,8 +404,6 @@ export default function OrderDetailClient({
 								)}
 							</dl>
 						</section>
-
-						<SellerOrderInvoiceCard orderNo={orderNo} />
 
 						{aftersaleCase && !aftersaleNeedsAction ? (
 							<SellerOrderAfterSaleCard aftersale={aftersaleCase} />

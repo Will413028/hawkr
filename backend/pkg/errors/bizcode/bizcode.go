@@ -151,51 +151,10 @@ const (
 	DelegationResourceAlreadyInState         int32 = 9290
 	DelegationFeatureDisabled                int32 = 9291
 
-	InvoiceDocumentNotFound                int32 = 9301
-	InvoiceProfileNotFound                 int32 = 9302
-	InvoiceProfileLimitExceeded            int32 = 9303
-	InvoiceProfileDefaultRequired          int32 = 9304
-	InvoiceCarrierInvalid                  int32 = 9305
-	InvoiceTargetConflict                  int32 = 9306
-	InvoiceCorrectionNotAllowed            int32 = 9307
-	InvoiceSnapshotVersionConflict         int32 = 9308
-	InvoiceComplaintNotFound               int32 = 9309
-	InvoiceComplaintDuplicate              int32 = 9310
-	InvoiceComplaintNotOpenYet             int32 = 9311
-	InvoicePdfUnavailableCarrier           int32 = 9312
-	InvoicePdfExpired                      int32 = 9313
-	InvoiceDisclosureNotAccepted           int32 = 9314
-	SellerTaxProfileNotFound               int32 = 9320
-	SellerTaxProfileStateInvalid           int32 = 9321
-	SellerTaxProfileVersionConflict        int32 = 9322
-	SellerTaxExtensionAlreadyUsed          int32 = 9323
-	SellerTaxReapplyCooldown               int32 = 9324
-	SellerSelfIssueTermsNotAccepted        int32 = 9325
-	SellerInvoiceIntakeLimitReached        int32 = 9326
-	SellerInvoiceConsolidatedNotSupported  int32 = 9327
-	InvoiceProviderAccountNotFound         int32 = 9330
-	InvoiceProviderCredentialInvalid       int32 = 9331
-	InvoiceProviderUnavailable             int32 = 9332
-	InvoiceProviderStateInvalid            int32 = 9333
-	InvoiceProviderTaxidMismatch           int32 = 9334
-	InvoiceReceiptAuthNotEligible          int32 = 9335
-	InvoiceComplaintActionNotAllowed       int32 = 9336
-	InvoiceProviderCredentialTaken         int32 = 9337
-	InvoiceJobNotFound                     int32 = 9340
-	InvoiceJobNotRetryable                 int32 = 9341
-	InvoiceJobCancelBlockedUnknown         int32 = 9342
-	InvoiceJobVersionConflict              int32 = 9343
-	InvoiceManualUnlockNeedsSecondApproval int32 = 9344
-	InvoiceManualUnlockSameActor           int32 = 9345
-	InvoiceIssuanceTargetInvalid           int32 = 9346
-	InvoiceDuplicate                       int32 = 9347
-	InvoiceTaxDecisionInvalid              int32 = 9348
-	InvoiceExternalIssuanceNotAllowed      int32 = 9349
-	InvoiceIdempotencyPayloadMismatch      int32 = 9350
-	InvoiceOperationInProgress             int32 = 9351
-	InvoiceNotificationResendTooFrequent   int32 = 9352
-	InvoiceTaxApprovalIdentityIncomplete   int32 = 9353
-	InvoiceTaxApprovalReceiptAuthMissing   int32 = 9354
+	InvoiceCarrierInvalid           int32 = 9305
+	InvoiceTargetConflict           int32 = 9306
+	InvoiceSnapshotVersionConflict  int32 = 9308
+	SellerInvoiceIntakeLimitReached int32 = 9326
 
 	InvalidPlanCode int32 = 9400
 
@@ -222,24 +181,21 @@ const (
 	AftersaleCouponCompensationFailed          int32 = 9025
 	AftersaleConfirmReceiptBlocked             int32 = 9026
 
-	FulfillmentConsignmentAgreementRequired     int32 = 9502
-	FulfillmentProviderNotEnabled               int32 = 9503
-	FulfillmentCommerceModelUnknown             int32 = 9504
-	PlatformCollectionNotConfigured             int32 = 9505
-	SellerInvoiceObligationNotFound             int32 = 9540
-	SellerInvoiceObligationFileRequired         int32 = 9542
-	SellerInvoiceObligationRejectReasonRequired int32 = 9545
-	SettlementNotFound                          int32 = 9550
-	SettlementPayoutNotApplicable               int32 = 9552
-	SettlementPayoutInputUnavailable            int32 = 9553
-	SettlementHoldNotFound                      int32 = 9555
-	SettlementHoldReasonRequired                int32 = 9556
-	FulfillmentOperationInProgress              int32 = 9561
-	LedgerEntryNotFound                         int32 = 9565
-	LedgerAdjustmentReasonRequired              int32 = 9567
-	ExceptionCaseNotFound                       int32 = 9570
-	ExceptionCaseResolutionNotFound             int32 = 9572
-	ExceptionCaseReviewSelfApprovalDenied       int32 = 9573
+	FulfillmentConsignmentAgreementRequired int32 = 9502
+	FulfillmentProviderNotEnabled           int32 = 9503
+	FulfillmentCommerceModelUnknown         int32 = 9504
+	PlatformCollectionNotConfigured         int32 = 9505
+	SettlementNotFound                      int32 = 9550
+	SettlementPayoutNotApplicable           int32 = 9552
+	SettlementPayoutInputUnavailable        int32 = 9553
+	SettlementHoldNotFound                  int32 = 9555
+	SettlementHoldReasonRequired            int32 = 9556
+	FulfillmentOperationInProgress          int32 = 9561
+	LedgerEntryNotFound                     int32 = 9565
+	LedgerAdjustmentReasonRequired          int32 = 9567
+	ExceptionCaseNotFound                   int32 = 9570
+	ExceptionCaseResolutionNotFound         int32 = 9572
+	ExceptionCaseReviewSelfApprovalDenied   int32 = 9573
 
 	FeatureAddressLookupDisabled  int32 = 9700
 	FeatureAiAssistantDisabled    int32 = 9703
@@ -382,51 +338,10 @@ var bizCodeMessages = map[int32]string{
 	9289: "代行營運服務設定異常，重試無效",
 	9290: "此資源已處於你要求的狀態",
 	9291: "代行營運功能目前未啟用",
-	9301: "文件不存在",
-	9302: "常用發票資料不存在",
-	9303: "常用發票資料已達 20 筆上限，請先刪除不需要的項目",
-	9304: "請先指定新的預設發票資料，才能刪除目前的預設項目",
 	9305: "載具、統一編號或捐贈碼格式不正確",
 	9306: "統一編號、載具與捐贈碼三者只能擇一",
-	9307: "本張發票目前無法更正",
 	9308: "發票資料已被更新，請重新整理後再試",
-	9309: "申訴案件不存在",
-	9310: "本訂單已有處理中的申訴案件",
-	9311: "尚未到可提出發票申訴的時間",
-	9312: "載具發票於中獎前不提供發票檔案下載",
-	9313: "已超過發票檔案的查詢期限",
-	9314: "請先閱讀並同意電子發票法定告知事項",
-	9320: "賣家稅務資格資料不存在",
-	9321: "目前的稅務資格狀態不允許此操作",
-	9322: "稅務資格資料已被更新，請重新整理後再試",
-	9323: "審核期限已延長過一次，無法再次延長",
-	9324: "重新申請需等待冷卻期結束",
-	9325: "請先接受自行開立發票責任條款",
 	9326: "賣家於稅務資格審核期間的接單上限已達，暫時無法下單",
-	9327: "合併結帳的訂單目前無法自動開立發票，請分批結帳",
-	9330: "尚未設定電子發票服務商連線",
-	9331: "電子發票服務商憑證驗證失敗，請確認統一編號與 AppKey",
-	9332: "電子發票服務商暫時無法連線，請稍後再試",
-	9333: "憑證尚未驗證通過，無法啟用或輪替",
-	9334: "送出的統一編號與已核定的稅籍資料不符",
-	9335: "目前的稅籍審核狀態無法授權平台代製收據",
-	9336: "這件申訴目前的狀態無法進行這個動作",
-	9337: "這組統一編號與 AppKey 已被其他帳戶綁定，請確認是否重複設定或聯絡客服",
-	9340: "開票作業不存在",
-	9341: "本開票作業目前無法安全重試",
-	9342: "服務商端結果尚未確認，無法取消本作業",
-	9343: "開票作業已被更新，請重新整理後再試",
-	9344: "尚需第二位管理員確認才能解鎖人工處理",
-	9345: "雙人確認不得由同一位管理員完成",
-	9346: "開票人與受票人的組合不合法",
-	9347: "相同的開票請求已建立過文件",
-	9348: "此審核決定與目前的稅務資格狀態不相容",
-	9349: "本作業尚未開放自行開立回報，請等待平台通知",
-	9350: "相同的冪等鍵帶了不同的請求內容",
-	9351: "本張發票有處理中的作業，請稍後再試",
-	9352: "通知重寄過於頻繁，請稍後再試",
-	9353: "賣家尚未填寫統一編號與法定名稱，無法核定為應開統一發票，請先要求補件",
-	9354: "賣家尚未完成平台代製收據授權，無法核定為免用統一發票",
 	9400: "無此方案代碼",
 	9410: "無此賣家方案代碼",
 	9001: "售後單不存在",
@@ -453,9 +368,6 @@ var bizCodeMessages = map[int32]string{
 	9503: "此配送服務尚未開放",
 	9504: "無法判定履約模式，請稍後再試",
 	9505: "平台代收設定尚未完成，暫時無法以此方式結帳",
-	9540: "發票任務不存在",
-	9542: "請先上傳發票檔案",
-	9545: "退件必須填寫原因",
 	9550: "結算單不存在",
 	9552: "本訂單不適用平台撥款",
 	9553: "撥款資格的資料暫時讀不到，請稍後再試",

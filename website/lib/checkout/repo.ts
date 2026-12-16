@@ -22,108 +22,7 @@ export interface CheckoutPreviewResult {
 	discountAmount: bigint;
 	totalPayAmount: bigint;
 
-	invoice: CheckoutInvoicePreview | null;
 	raw: Record<string, unknown>;
-}
-
-export interface CheckoutInvoicePreview {
-	invoiceMode: string;
-
-	snapshotVersion: string;
-
-	previewExpiresAt: string;
-	amount: CheckoutInvoiceAmount | null;
-	disclosure: CheckoutInvoiceDisclosure | null;
-	defaultProfile: CheckoutInvoiceProfile | null;
-	intakeLimit: CheckoutInvoiceIntakeLimit | null;
-}
-
-export interface CheckoutInvoiceAmount {
-	productAmount: string;
-	shippingAmount: string;
-
-	discountAmount: string;
-	invoiceAmount: string;
-	taxCategory: string;
-}
-
-export interface CheckoutInvoiceDisclosure {
-	required: boolean;
-	termsVersion: string;
-	title: string;
-	body: string;
-}
-
-export interface CheckoutInvoiceProfile {
-	profileId: string;
-	carrierType: string;
-	displayValue: string;
-	buyerTaxId?: string;
-	buyerName?: string;
-	isDefault: boolean;
-	label?: string;
-}
-
-export interface CheckoutInvoiceIntakeLimit {
-	orderCountUsed: string;
-	orderCountLimit: string;
-	amountUsed: string;
-	amountLimit: string;
-	blocked: boolean;
-}
-
-export function parseCheckoutInvoicePreview(
-	data: Record<string, unknown>,
-): CheckoutInvoicePreview | null {
-	const raw = data["invoice"];
-	if (!raw || typeof raw !== "object") return null;
-	const o = raw as Record<string, unknown>;
-	const str = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : "");
-	const sub = <T>(
-		k: string,
-		pick: (v: Record<string, unknown>) => T,
-	): T | null => {
-		const v = o[k];
-		return v && typeof v === "object"
-			? pick(v as Record<string, unknown>)
-			: null;
-	};
-	const s = (v: Record<string, unknown>, k: string) =>
-		typeof v[k] === "string" ? (v[k] as string) : "";
-	return {
-		invoiceMode: str("invoiceMode"),
-		snapshotVersion: str("snapshotVersion"),
-		previewExpiresAt: str("previewExpiresAt"),
-		amount: sub("amount", (v) => ({
-			productAmount: s(v, "productAmount"),
-			shippingAmount: s(v, "shippingAmount"),
-			discountAmount: s(v, "discountAmount"),
-			invoiceAmount: s(v, "invoiceAmount"),
-			taxCategory: s(v, "taxCategory"),
-		})),
-		disclosure: sub("disclosure", (v) => ({
-			required: v["required"] === true,
-			termsVersion: s(v, "termsVersion"),
-			title: s(v, "title"),
-			body: s(v, "body"),
-		})),
-		defaultProfile: sub("defaultProfile", (v) => ({
-			profileId: s(v, "profileId"),
-			carrierType: s(v, "carrierType"),
-			displayValue: s(v, "displayValue"),
-			buyerTaxId: s(v, "buyerTaxId"),
-			buyerName: s(v, "buyerName"),
-			isDefault: v["isDefault"] === true,
-			label: s(v, "label"),
-		})),
-		intakeLimit: sub("intakeLimit", (v) => ({
-			orderCountUsed: s(v, "orderCountUsed"),
-			orderCountLimit: s(v, "orderCountLimit"),
-			amountUsed: s(v, "amountUsed"),
-			amountLimit: s(v, "amountLimit"),
-			blocked: v["blocked"] === true,
-		})),
-	};
 }
 
 export interface CheckoutConfirmRequest extends CheckoutPreviewRequest {
@@ -133,16 +32,6 @@ export interface CheckoutConfirmRequest extends CheckoutPreviewRequest {
 	shippingAddress?: string;
 	shippingNote?: string;
 	orderRemark?: string;
-
-	invoice?: CheckoutConfirmInvoice;
-}
-
-export interface CheckoutConfirmInvoice {
-	profileId?: string;
-	buyerTaxId?: string;
-	buyerTitle?: string;
-	donationCode?: string;
-	notifyEmail?: string;
 }
 
 export interface CheckoutConfirmResult {
@@ -335,7 +224,6 @@ export async function previewCheckout(
 			"grandTotal",
 			"total",
 		]),
-		invoice: parseCheckoutInvoicePreview(data),
 		raw: data,
 	};
 }
@@ -351,7 +239,6 @@ export async function confirmCheckout(
 		recipientName: body.recipientName ?? "",
 		recipientPhone: body.recipientPhone ?? "",
 		...(body.shippingAddress ? { shippingAddress: body.shippingAddress } : {}),
-		...(body.invoice ? { invoice: body.invoice } : {}),
 	};
 	if (process.env.NODE_ENV !== "production") {
 		console.warn(

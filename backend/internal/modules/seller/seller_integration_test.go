@@ -153,7 +153,7 @@ func setup(t *testing.T) *fixture {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	clock := func() time.Time { return f.now }
 	f.audit = adminaudit.New(d, clock)
-	f.calendar = bizcalendar.New(d, f.audit, f.bus)
+	f.calendar = bizcalendar.New(d, f.audit)
 	f.matcher = contentmatch.New(d, clock, uuid.NewV7)
 	_, err := d.Conn(context.Background()).Exec(context.Background(), `INSERT INTO bizcalendar.days (day, holiday, note)
 SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
@@ -1024,7 +1024,7 @@ func TestCapabilitiesGateStoreWrites(t *testing.T) {
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: pending.StoreID, ExpectedVersion: pending.Version, Prize: ptr("金牌")}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("pending profile write: %v", err)
 	}
-	for _, c := range []Capability{CapProductManage, CapStorefrontWrite, CapMarketing, CapInvoiceManage, CapAccountClose} {
+	for _, c := range []Capability{CapProductManage, CapStorefrontWrite, CapMarketing, CapAccountClose} {
 		if _, err := f.module.ActingStore(ctx, pendingAccount, c); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Fatalf("pending store got %s: %v", c, err)
 		}

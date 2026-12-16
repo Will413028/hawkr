@@ -35,19 +35,6 @@ const PAGES: readonly PageRule[] = [
 	{ prefix: "/seller-center/customers", capability: C.MARKETING },
 	{ prefix: "/seller-center/messages", capability: C.CHAT_READ },
 	{ prefix: "/seller-center/wallet", capability: C.STOREFRONT_WRITE },
-	{ prefix: "/seller-center/invoices", capability: C.INVOICE_MANAGE },
-	{
-		prefix: "/seller-center/invoices/tax-status",
-		capability: C.INVOICE_TAX_REMEDY,
-	},
-	{
-		prefix: "/seller-center/invoices/self-issue-terms",
-		capability: C.INVOICE_TAX_REMEDY,
-	},
-	{
-		prefix: "/seller-center/invoices/appeals",
-		capability: C.ORDER_FULFILL,
-	},
 	{ prefix: "/seller-center/me", exact: true, capability: C.ACCOUNT_CLOSE },
 	{
 		prefix: "/seller-center/me/shipping",

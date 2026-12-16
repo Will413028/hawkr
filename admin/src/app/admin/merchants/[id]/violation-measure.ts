@@ -9,14 +9,12 @@ import {
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { STORE_ASSESSABLE_CATEGORIES } from "@/lib/policy-category";
 import {
-	DAY_MS,
 	fromLocalInput,
 	NOTE_MAX_LENGTH,
 	STATEMENT_MAX_LENGTH,
 	sortedIds,
 	sourceAuthorityOrderField,
 	sourceCaseField,
-	toLocalInput,
 } from "./measure";
 
 export const SOURCE_REPORTS_MAX = 20;
@@ -67,29 +65,6 @@ export interface CreateMeasureInitial {
 	sourceReportIds?: readonly string[];
 
 	sourceAuthorityOrderIds?: readonly string[];
-}
-
-export function measureInitialFromSuggestion(
-	suggestion: { suggestedSuspendDays: string; suggestedReason: string },
-	now: Date,
-): CreateMeasureInitial {
-	const initial: CreateMeasureInitial = {};
-	let endTime: string | undefined;
-	const days = /^\d+$/u.test(suggestion.suggestedSuspendDays)
-		? Number(suggestion.suggestedSuspendDays)
-		: 0;
-	const end = new Date(now.getTime() + days * DAY_MS);
-	if (days > 0 && !Number.isNaN(end.getTime())) {
-		const text = toLocalInput(end);
-		if (fromLocalInput(text)) endTime = text;
-	}
-	initial.measure = endTime
-		? { case: "suspension", endTime }
-		: { case: "suspension" };
-	if (suggestion.suggestedReason !== "") {
-		initial.statement = suggestion.suggestedReason;
-	}
-	return initial;
 }
 
 export function validateViolationMeasure(

@@ -95,7 +95,6 @@ exporter 每次 scrape 平均發 **13** 個管理指令——`INFO` ≈7 ＋上�
 | R2 | prod 自架 Redis（Prod Redis VM `203.0.113.11`，2026-08-01 起從 Prod-infra 遷出） | 同 R1（同一份 compose） | 同 R1（env=prod） | 同 R1（規則不帶 env selector，兩環境共用） | 同 R1 |
 | R3 | PostgreSQL 連線數（prod ＝ PlanetScale `db.example.com`） | `max_connections`＝**50**（plan 上限） | `pg_stat_activity_count` ÷ `pg_settings_max_connections` | `PostgreSQLConnectionPoolHigh`、`PostgresDown` | **§5.1**（2026-09-11 補齊，原為缺口） |
 | R4 | Cloud Run `egress-proxy` 實例數 | `--max-instances=2`（`serverless/egress-proxy/deploy.sh`） | 無（未接 Prometheus） | 無 | 無 —— **三件全缺，已知缺口，見 §7** |
-| R5 | AMEGO 電子發票 API（`invoice-api.amego.tw`；58 號設計書） | ① **速率**：官方未載明（`code 21` 存在但無數字、回應無 `X-RateLimit-*` 與 `Retry-After`）⇒ 以我方自訂 `AMEGO_CLIENT_RATE_LIMIT_QPS`（預設 5）為代理上限 ② **字軌**：per-issuer 每期配號本數（1 本＝50 張），用盡回 `3040111` 且重試無效 ③ **重複開立**：前 3 次免費，第 4 次起另行報價 | 速率：`invoice_amego_response_code_total`（M3）÷ `invoice_amego_client_rate_limit_qps`（M5）；觸頂：`invoice_amego_rate_limited_total{source="amego"}`（M4）。字軌：`invoice_track_low_sellers`（M10）／`invoice_track_exhausted_sellers`（M21）／`invoice_track_next_period_insufficient_sellers`（M24）；`invoice_track_remaining_min`（M9）只進儀表板不進告警 | 逼近：`InvoiceAmegoRateNearLimit`、`InvoiceTrackBalanceLow`、`InvoiceTrackNextPeriodInsufficient`；觸頂：`InvoiceAmegoRateLimited`、`InvoiceTrackExhausted`（皆在 `monitoring/prometheus/rules/business-alerts.yml` 的 `invoice-alerts` group） | 58 號 §9.2、§9.3.4 |
 | R6 **（Phase 2）** | 雲端 email 供應商（`MAIL_PROVIDER`；**Phase 1 為 `log`，不是外部依賴、本列尚未生效**） | 方案的日／月寄送額度（`MAIL_QUOTA_DAILY` / `MAIL_QUOTA_MONTHLY`）。用盡 ⇒ 供應商拒收 ⇒ 通知靜默不送達 | `notification_email_sent_total`（M18）÷ `notification_email_quota_limit`（M19） | `NotificationEmailQuotaNearLimit`、`NotificationEmailRejected`（同上 group） | 58 號 §9.3.4 |
 | R7 | 單體助理、採購、修圖的 LLM 廠商 token 用量 | 無（單體沒有可查詢的廠商額度，也沒有自訂預算） | 無（單體尚未匯出指標） | 無 | 無 —— **三件全缺，已知缺口**：A9-D11（Will 2026-11-24）移除了 ai-service 時期的告警規則，隨延後項「LLM 指標接告警」補回 |
 
@@ -112,7 +111,6 @@ exporter 每次 scrape 平均發 **13** 個管理指令——`INFO` ≈7 ＋上�
 |---|---|
 | 每個 Java 服務的 pool | `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE = 2`（prod overlay）。⚠️ **各服務 `application.yml` 裡寫死的 `maximum-pool-size: 10` 不生效** —— env var 優先權較高，該處註解逐字寫明 |
 | 每個 Go 服務的 pool | `DB_POOL_MAX_CONNS = 2`（prod `common.yaml`） |
-| 例外 | `invoice-service = 4`（八支常駐排程器各自持有連線，58 號 §9.4.1） |
 | 多副本 | cart／order／payment／payuni-webhook 各 `replicas: 2` |
 | **app 端連線上界合計** | **≈ 56** |
 | **PlanetScale plan 上限** | **50** |

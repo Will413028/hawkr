@@ -157,7 +157,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
 	audit := adminaudit.New(d, f.now)
-	calendar := bizcalendar.New(d, audit, bus)
+	calendar := bizcalendar.New(d, audit)
 	matcher := contentmatch.New(d, f.now, uuid.NewV7)
 	calendarStart := time.Date(f.now().Year()-1, time.January, 1, 0, 0, 0, 0, time.UTC)
 	calendarEnd := time.Date(f.now().Year()+1, time.December, 31, 0, 0, 0, 0, time.UTC)

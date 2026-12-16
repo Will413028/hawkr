@@ -35,24 +35,6 @@
       "new": "queryFocusOrderNo",
       "test": "features/seller-center/orders/orderDrawerState.unit.test.ts closes a focus-opened drawer after a tab change while focus stays in the URL",
       "why": "同一個仍留在網址上的 focus 不得在分頁切換後重新打開抽屜。"
-    },
-    {
-      "id": "admin-invoice-list-does-not-read-removed-shipping-status",
-      "stack": "admin",
-      "file": "admin/src/app/admin/invoices/documents/page.tsx",
-      "old": "\t\t\t\t\t\t\t<th scope=\"col\">付款時間</th>",
-      "new": "\t\t\t\t\t\t\t<th scope=\"col\" data-field=\"shipmentStatus\">出貨狀態</th>\n\t\t\t\t\t\t\t<th scope=\"col\">付款時間</th>",
-      "test": "tests/invoice-adm-contract.test.ts A12：不讀取已從 invoice 契約移除的出貨狀態",
-      "why": "admin 發票列表不再讀取已從 invoice 契約刪除的出貨狀態欄位。"
-    },
-    {
-      "id": "website-invoice-list-does-not-read-removed-shipping-status",
-      "stack": "website",
-      "file": "website/features/seller-center/invoices/documents/SellerInvoiceDocumentsPage.tsx",
-      "old": "\t\t\t\t\t\t<th scope=\"col\">更新時間</th>",
-      "new": "\t\t\t\t\t\t<th scope=\"col\" data-field=\"shipmentStatus\">出貨狀態</th>\n\t\t\t\t\t\t<th scope=\"col\">更新時間</th>",
-      "test": "features/seller-center/invoices/sellerInvoicePresentation.unit.test.ts 不讀取已從 invoice 契約移除的出貨狀態",
-      "why": "website 賣家發票列表不再讀取已從 invoice 契約刪除的出貨狀態欄位。"
     }
   ]
 }

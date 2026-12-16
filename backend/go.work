@@ -5,5 +5,4 @@ use (
 	./gateway
 	./monitoring/discord-webhook-gateway
 	./pkg
-	./services/invoice-service
 )

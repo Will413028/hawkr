@@ -172,7 +172,7 @@ describe("NotificationUnreadProvider 持有通知串流並分派訊號", () => {
 		expect(mocks.invalidateNotificationLists).toHaveBeenCalledTimes(1);
 	});
 
-	it("異常斷線後重連，對狀態重讀訂閱者廣播全部提示（發票 hook 重讀）", async () => {
+	it("異常斷線後重連，對狀態重讀訂閱者廣播全部提示", async () => {
 		const detail: Array<{ hints: number[] }> = [];
 		const listener = (e: Event) =>
 			detail.push((e as CustomEvent<{ hints: number[] }>).detail);

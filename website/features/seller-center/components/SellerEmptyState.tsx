@@ -14,8 +14,7 @@ export type SellerEmptyVariant =
 	| "messages"
 	| "insights"
 	| "todos"
-	| "violations"
-	| "invoices";
+	| "violations";
 
 interface VariantConfig {
 	icon: AppIconName;
@@ -78,11 +77,6 @@ const VARIANT_CONFIG: Record<SellerEmptyVariant, VariantConfig> = {
 		icon: "document",
 		title: "目前沒有違規紀錄",
 		description: "保持良好營運狀況，這裡會維持空空如也。",
-	},
-	invoices: {
-		icon: "paper",
-		title: "還沒有發票或收據紀錄",
-		description: "訂單付款成功後，發票會自動開立並顯示在這裡。",
 	},
 };
 

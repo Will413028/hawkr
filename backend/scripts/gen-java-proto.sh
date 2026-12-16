@@ -18,6 +18,8 @@ trap 'rm -rf "$stage"' EXIT
 cp -R "$PROTO_DIR/." "$stage/"
 mkdir -p "$stage/coupon"
 cp "$LEGACY_PROTO_DIR/coupon/coupon.proto" "$stage/coupon/coupon.proto"
+mkdir -p "$stage/invoice"
+cp "$LEGACY_PROTO_DIR/invoice/invoice.proto" "$stage/invoice/invoice.proto"
 rm -rf "$PROTO_COMMON_DIR/src/main/proto"
 mv "$stage" "$PROTO_COMMON_DIR/src/main/proto"
 

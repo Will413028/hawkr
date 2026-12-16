@@ -12,7 +12,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -33,18 +32,13 @@ func Migrations() fs.FS {
 type Store struct {
 	db    *db.DB
 	audit *adminaudit.Log
-	bus   *events.Bus
 }
 
-type CalendarImported struct {
-	Year int
-}
-
-func New(d *db.DB, audit *adminaudit.Log, bus *events.Bus) *Store {
-	if d == nil || audit == nil || bus == nil {
+func New(d *db.DB, audit *adminaudit.Log) *Store {
+	if d == nil || audit == nil {
 		panic("bizcalendar: missing dependency")
 	}
-	return &Store{db: d, audit: audit, bus: bus}
+	return &Store{db: d, audit: audit}
 }
 
 type ImportResult struct {
@@ -93,13 +87,10 @@ func (s *Store) Import(ctx context.Context, actor adminaudit.Actor, year int, co
 		if err := conn.QueryRow(ctx, upsertSQL, dates, holidays, notes).Scan(&res.ReplacedDayCount); err != nil {
 			return fmt.Errorf("bizcalendar: import year: %w", err)
 		}
-		if err := s.audit.Record(ctx, adminaudit.Entry{
+		return s.audit.Record(ctx, adminaudit.Entry{
 			Actor: actor, TargetType: AuditTargetType, TargetID: fmt.Sprint(year),
 			Detail: map[string]any{"days": res.DayCount, "holidays": res.HolidayCount, "replaced_days": res.ReplacedDayCount},
-		}); err != nil {
-			return err
-		}
-		return events.Publish(ctx, s.bus, CalendarImported{Year: year})
+		})
 	})
 	if err != nil {
 		return ImportResult{}, err

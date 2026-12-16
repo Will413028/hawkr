@@ -34,13 +34,6 @@ describe("delegated nav policy", () => {
 		).toEqual([]);
 	});
 
-	it("hides the invoice module from the delegated workspace", () => {
-		expect(isDelegatedHiddenHref("/seller-center/invoices")).toBe(true);
-		expect(isDelegatedHiddenHref("/seller-center/invoices/documents")).toBe(
-			false,
-		);
-	});
-
 	it("hides the seller-owned notification inbox from delegated operators", () => {
 		expect(isDelegatedHiddenHref("/seller-center/notifications")).toBe(true);
 		expect(

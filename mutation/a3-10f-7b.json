@@ -1,24 +1,6 @@
 {
   "mutants": [
     {
-      "id": "periodic-no-run-on-start",
-      "stack": "go",
-      "file": "backend/internal/legacy/bizcalendarrelay/relay.go",
-      "old": "RunOnStart: true",
-      "new": "RunOnStart: false",
-      "test": "internal/legacy/bizcalendarrelay ^TestPeriodicConfiguration$",
-      "why": "The reconciliation push no longer runs at worker start, so a restarted invoice-service waits up to a day for its mirror."
-    },
-    {
-      "id": "periodic-interval-hourly",
-      "stack": "go",
-      "file": "backend/internal/legacy/bizcalendarrelay/relay.go",
-      "old": "const reconcileInterval = 24 * time.Hour",
-      "new": "const reconcileInterval = time.Hour",
-      "test": "internal/legacy/bizcalendarrelay ^TestPeriodicConfiguration$",
-      "why": "The reconciliation interval changes away from the daily push the monitoring alerts assume."
-    },
-    {
       "id": "coverage-ignores-clock",
       "stack": "go",
       "file": "backend/internal/httpapi/bizcalendar/admin.go",
@@ -44,24 +26,6 @@
       "new": "\tif false {\n\t\treturn time.Time{}, false\n\t}\n\tfor c.Covers(year + 1) {",
       "test": "internal/platform/bizcalendar ^TestCoveredThrough$",
       "why": "A start day in an unimported year is reported as covered."
-    },
-    {
-      "id": "import-publishes-no-event",
-      "stack": "go-integration",
-      "file": "backend/internal/platform/bizcalendar/bizcalendar.go",
-      "old": "\t\treturn events.Publish(ctx, s.bus, CalendarImported{Year: year})",
-      "new": "\t\treturn nil",
-      "test": "internal/platform/bizcalendar ^TestImportPublishesCalendarImported$",
-      "why": "Import commits without publishing the calendar-imported event, so no push is enqueued."
-    },
-    {
-      "id": "import-swallows-subscriber-failure",
-      "stack": "go-integration",
-      "file": "backend/internal/platform/bizcalendar/bizcalendar.go",
-      "old": "\t\treturn events.Publish(ctx, s.bus, CalendarImported{Year: year})",
-      "new": "\t\t_ = events.Publish(ctx, s.bus, CalendarImported{Year: year})\n\t\treturn nil",
-      "test": "internal/platform/bizcalendar ^TestImportRollsBackWhenASubscriberFails$",
-      "why": "A failing subscriber no longer rolls the import back."
     },
     {
       "id": "upsert-writes-removed-year-column",
@@ -109,87 +73,6 @@
       "why": "A file with a different header is accepted."
     },
     {
-      "id": "push-unique-again",
-      "stack": "go",
-      "file": "backend/internal/legacy/bizcalendarrelay/relay.go",
-      "old": "return river.InsertOpts{MaxAttempts: pushMaxAttempts}",
-      "new": "return river.InsertOpts{MaxAttempts: pushMaxAttempts, UniqueOpts: river.UniqueOpts{ByArgs: true}}",
-      "test": "internal/legacy/bizcalendarrelay ^TestPushArgsHaveNoUniquenessAndBoundedAttempts$",
-      "why": "An import enqueued while a push runs is merged away again."
-    },
-    {
-      "id": "push-max-attempts-default",
-      "stack": "go",
-      "file": "backend/internal/legacy/bizcalendarrelay/relay.go",
-      "old": "const pushMaxAttempts = 10",
-      "new": "const pushMaxAttempts = 25",
-      "test": "internal/legacy/bizcalendarrelay ^TestPushArgsHaveNoUniquenessAndBoundedAttempts$",
-      "why": "A failing push job retries for days instead of being dropped within a day."
-    },
-    {
-      "id": "push-no-reload-compare",
-      "stack": "go",
-      "file": "backend/internal/legacy/bizcalendarrelay/relay.go",
-      "old": "if last != nil && last.equal(cur) {",
-      "new": "if last != nil {",
-      "test": "internal/legacy/bizcalendarrelay ^TestPushRepushesWhenTheCalendarChangedDuringThePush$",
-      "why": "The push never compares with the reloaded calendar, so a change during the push is not pushed again."
-    },
-    {
-      "id": "push-never-gives-up",
-      "stack": "go",
-      "file": "backend/internal/legacy/bizcalendarrelay/relay.go",
-      "old": "if round == pushRounds {",
-      "new": "if round == pushRounds+100 {",
-      "test": "internal/legacy/bizcalendarrelay ^TestPushFailsWhenTheCalendarNeverStabilises$",
-      "why": "An unstable calendar is pushed forever instead of failing for River to retry."
-    },
-    {
-      "id": "push-failure-not-logged",
-      "stack": "go",
-      "file": "backend/internal/legacy/bizcalendarrelay/relay.go",
-      "old": "w.log.Error(\"行事曆推送給 invoice-service 失敗\", \"error\", err)",
-      "new": "_ = err",
-      "test": "internal/legacy/bizcalendarrelay ^TestPushLogsTheFailureSentenceTheAlertSearchesFor$",
-      "why": "The failure sentence the alert runbook searches for is no longer logged."
-    },
-    {
-      "id": "wiring-serve-subscribe-removed",
-      "stack": "go-integration",
-      "file": "backend/internal/app/module_events.go",
-      "old": "\tsubscribeBizCalendarRelay(w.Bus, w.Jobs)\n",
-      "new": "",
-      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
-      "why": "由 serve app event constructor 移除 business calendar relay 後，constructed bus 行為測試應發現缺少 CalendarImported handler。"
-    },
-    {
-      "id": "wiring-worker-add-removed",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
-      "new": "registry.addPeriodic(bizcalendarrelay.PeriodicJobs())\n",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "移除 business calendar worker 的 registry registration 後，registry 行為測試應發現 worker kind 缺少。"
-    },
-    {
-      "id": "wiring-worker-periodic-removed",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
-      "new": "registry.addWorkers(bizcalendarrelay.NewWorker(deps.Calendar, deps.Invoices, time.Now, deps.Logger).AddWorkers)\n",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "移除 business calendar periodic jobs 後，registry 行為測試應發現 periodic kind 缺少。"
-    },
-    {
-      "id": "subscribe-handler-removed",
-      "stack": "go-integration",
-      "file": "backend/internal/app/bizcalendar_events.go",
-      "old": "\tevents.SubscribeNamed(bus, \"bizcalendar.relay_imported\", bizcalendarrelay.OnCalendarImported(queue))\n",
-      "new": "\t_ = bizcalendarrelay.OnCalendarImported(queue)\n",
-      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
-      "why": "移除 CalendarImported 訂閱後，constructed bus 行為測試應發現 handler 缺少。"
-    },
-    {
       "id": "parse-quote-error-last-line",
       "stack": "go",
       "file": "backend/internal/platform/bizcalendar/parse.go",
@@ -224,42 +107,6 @@
       "new": "strings.ContainsRune(f, 'x') && false",
       "test": "internal/platform/bizcalendar ^TestParseRejects$/^備註含 NUL$",
       "why": "A NUL in a field passes parsing and fails later at upsert."
-    },
-    {
-      "id": "wiring-worker-built-not-registered",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
-      "new": "_ = bizcalendarrelay.NewWorker(deps.Calendar, deps.Invoices, time.Now, deps.Logger)\n",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "只建立 business calendar worker 而未加入 registry 後，registry 行為測試應發現 worker kind 缺少。"
-    },
-    {
-      "id": "wiring-worker-periodic-discarded",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "registerBizCalendarWorkers(registry, deps.Calendar, deps.Invoices, deps.Logger)\n",
-      "new": "_ = bizcalendarrelay.PeriodicJobs()\n",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "計算 business calendar periodic jobs 但未加入 registry 後，registry 行為測試應發現 periodic kind 缺少。"
-    },
-    {
-      "id": "enqueue-insert-opts-override",
-      "stack": "go",
-      "file": "backend/internal/legacy/bizcalendarrelay/relay.go",
-      "old": "return q.Enqueue(ctx, PushArgs{}, nil)",
-      "new": "return q.Enqueue(ctx, PushArgs{}, &river.InsertOpts{MaxAttempts: 1})",
-      "test": "internal/legacy/bizcalendarrelay ^TestOnCalendarImportedEnqueuesOnePush$",
-      "why": "An explicit insert option overrides PushArgs.InsertOpts, so the import push no longer gets its bounded retry attempts."
-    },
-    {
-      "id": "periodic-insert-opts-override",
-      "stack": "go",
-      "file": "backend/internal/legacy/bizcalendarrelay/relay.go",
-      "old": "return PushArgs{}, nil }",
-      "new": "return PushArgs{}, &river.InsertOpts{MaxAttempts: 1} }",
-      "test": "internal/legacy/bizcalendarrelay ^TestPeriodicConfiguration$",
-      "why": "An explicit insert option overrides PushArgs.InsertOpts for the reconciliation push."
     }
   ]
 }

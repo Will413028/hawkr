@@ -6,7 +6,7 @@ COMPOSE="docker compose -f $COMPOSE_FILE"
 
 INFRA_SERVICES=(postgres redis rabbitmq otel-collector)
 
-GO_SERVICES=(gateway invoice-service)
+GO_SERVICES=(gateway)
 
 JAVA_SERVICES=(order-service aftersales-service)
 
@@ -54,7 +54,6 @@ ensure_databases() {
   if [[ "${created:-0}" -gt 0 ]]; then
     ok "補建了 ${created} 個缺少的資料庫"
     echo "$out" | grep '建立成功' | sed 's/^/    /'
-    warn "新建的 Go 服務資料庫是空的（無 schema），需要 ./dev.sh seed 套用 Atlas migrations"
   else
     ok "資料庫齊全"
   fi
@@ -497,23 +496,9 @@ cmd_status() {
   return 1
 }
 
-GO_SEED_SERVICES=(invoice-service)
-
-go_seed_db_for() {
-  case "$1" in
-    invoice-service)      echo "hawkr_invoice" ;;
-    *) err "go_seed_db_for: 未知服務 $1"; exit 1 ;;
-  esac
-}
-
 cmd_seed() {
   title "匯入測試資料"
 
-  if ! command -v atlas &>/dev/null; then
-    err "找不到 atlas CLI，無法保證 Go 服務 schema 為最新，中止 seed"
-    err "請先安裝：brew install ariga/tap/atlas"
-    return 1
-  fi
   if ! docker inspect hawkr-postgres &>/dev/null; then
     err "找不到 hawkr-postgres 容器，請先 ./dev.sh up"
     return 1
@@ -524,31 +509,10 @@ cmd_seed() {
     return 1
   fi
 
-  local db_password
-  db_password=$(docker exec hawkr-postgres printenv POSTGRES_PASSWORD)
-
-  info "同步 Go 服務 schema（Atlas migrate apply）..."
-  for service in "${GO_SEED_SERVICES[@]}"; do
-    local db
-    db=$(go_seed_db_for "$service")
-    info "  [$service] 重建 $db..."
-    docker exec -i hawkr-postgres psql -U dbadmin -d postgres \
-      -c "DROP DATABASE IF EXISTS \"$db\" WITH (FORCE);"
-    docker exec -i hawkr-postgres psql -U dbadmin -d postgres \
-      -c "CREATE DATABASE \"$db\";"
-    (cd "services/${service}/db" && atlas migrate apply \
-      --dir "file://migrations" \
-      --url "postgres://dbadmin:${db_password}@localhost:5432/${db}?sslmode=disable")
-    ok "  [$service] schema 已套用至最新"
-  done
-
-  echo ""
   info "匯入測試資料..."
   ./infra/seed-test-data.sh
 
-  echo ""
-  ok "完成！重啟受影響的服務以載入新資料..."
-  $COMPOSE restart "${GO_SEED_SERVICES[@]}"
+  ok "完成"
 }
 
 cmd_restart() {
@@ -601,7 +565,7 @@ cmd_help() {
     rebuild <服務>  手動指定要 rebuild 的服務（Java 或 Go 皆可）
                     例：./dev.sh rebuild order aftersales
                     例：./dev.sh rebuild order  (自動補 -service)
-                    例：./dev.sh rebuild invoice-service         (Go：重建 dev image)
+                    例：./dev.sh rebuild gateway                 (Go：重建 dev image)
 
                     Go 服務何時需要手動 rebuild：./dev.sh status 報
                     「Up 但 Air build 失敗」時——dev image 烘進 layer 的
@@ -631,7 +595,7 @@ cmd_help() {
     status          顯示所有服務健康狀態（依 docker compose healthcheck）
                     • 有異常時 exit 1，可當閘門用：./dev.sh status || exit 1
                     • Go 服務「Up 但 Air build 失敗」會標出來並給復原指令
-    seed            匯入測試資料（Go migration + seed SQL）
+    seed            匯入測試資料（seed SQL）
     ngrok           啟動 ngrok（如未啟動）並複製 URL 到剪貼簿
     clean           深度清理 Docker 佔用空間
                     • 清 dangling 映像 + 全部 build cache + 已停止容器

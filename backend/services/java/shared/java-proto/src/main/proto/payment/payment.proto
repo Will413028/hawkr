@@ -90,13 +90,6 @@ service PaymentService {
   // 列撥款異常（grant_status 非成功）
   rpc ListGrantsForAdmin(ListGrantsForAdminRequest) returns (ListGrantsForAdminResponse);
 
-  // ==== 服務間：發票日期與金額所需的付款事實（58 號 §7.1.2 步驟 5 ②、註 2）====
-  // invoice-service 的 order.paid consumer 專用；唯讀，**不改支付服務任何狀態機**。
-  // 走 52 號 HMAC 內部授權四 header，client deadline 3s。
-  // 既有的 AdminPaymentTransactionDetail 雖然也帶 provider_paid_at，但那是 admin 面 DTO，
-  // 服務間直用違反角色分離（Proto 管理規範 §5.1）。
-  rpc GetPaymentFactsInternal(GetPaymentFactsInternalRequest) returns (GetPaymentFactsInternalResponse);
-
 }
 
 
@@ -652,57 +645,5 @@ message ValidateApplePayMerchantResponse {
   string merchant_session_json = 3;  // Apple 回應原文 JSON，前端原樣傳入 completeMerchantValidation()
 }
 
-
-// ==================== 服務間：付款事實（58 號 §6.2.4／§7.1.2 註 2）====================
-//
-// 【型別】數值一律 `string`、時間一律 ISO 8601 UTC（`YYYY-MM-DDTHH:mm:ssZ`），與本檔一致。
-// ⚠️ 刻意**不用** §4.1 例外 ③ 的原生 int64：`protonumericlint` 走訪的是「任何 RPC
-// **output type** 可達的 message」、不區分該 RPC 是否對外 ⇒ response 側用 int64 會被
-// `make proto-lint-numeric` 擋下，只能加進 numeric-allowlist，而那份清單只准縮不准長。
-
-message GetPaymentFactsInternalRequest {
-  string order_no = 1;
-}
-
-message GetPaymentFactsInternalResponse {
-  int32 code = 1;
-  string message = 2;
-  // 查無該訂單的 canonical 交易 ⇒ 回**非 0** 業務碼，不得回 code=0 ＋ 空 data。
-  // 呼叫端唯一安全的行為是 fail-loud（order.paid 重試三次進 DLQ）：空 data 會讓
-  // 發票日期退回本地時鐘、金額對帳失去基準。
-  PaymentFactsData data = 3;
-}
-
-message PaymentFactsData {
-  string order_no = 1;
-  // canonical 交易的 trade_no（= orderNo + 3 位序號）。
-  // 一張訂單可有多筆 payment_transactions，本 RPC 只回 **is_duplicate = FALSE** 的那筆：
-  // 重複付款不產生第二張發票也不產生折讓，那筆錢由 payment 側 rescue 退還，
-  // 退的是從未被開票的金額（58 號 §7.1.2 註 3、M7）。
-  string trade_no = 2;
-
-  // PayUni 回報的真實付款時間，ISO 8601 UTC（卡片取 AuthDay+AuthTime、ATM 取 PaymentDay）。
-  //
-  // 🔴 **必須用 optional 表達三態**，不得改成裸 string：
-  //   欄位未設（Go nil / Java hasProviderPaidAt()==false） ＝ payment 端本來就沒有這個值
-  //     （ATM webhook 常為 NULL，這是**設計上的合法值**）
-  //   欄位已設 ＝ 真實付款時間
-  // 這一欄決定 invoice_date ＝ 法定存證期限與所有告警的基準。若「拿不到」與「本來就沒有」
-  // 在 wire 上分不開，invoice-service 的 PaidAt() 會靜默改用我方 webhook 收單時間，
-  // 而那個 fallback 沒有任何訊號——那正是 58 號 §6.2.4 標紅的失效模式。
-  // 呼叫端取 COALESCE(provider_paid_at, pay_time)（58 號 §5.3.4）。
-  optional string provider_paid_at = 3;
-
-  // 我方 webhook 寫入當下的 nowUtc，ISO 8601 UTC。PAID 交易必為非空。
-  string pay_time = 4;
-  // 交易金額（元整數的數字字串）。每日對帳斷言
-  // invoice_documents.total_amount == 此值（不是所有交易加總，58 號 §7.1.2 註 3）。
-  string trade_amt = 5;
-  // PaymentMethod 的 CodeMeta value（如 ZERO_AMOUNT=2900 不經 PayUni）。
-  string payment_type = 6;
-  // 重複付款副 row 旗標。本 RPC 回的恆為 false 的那筆；保留本欄供呼叫端斷言，
-  // 收到 true 時代表 payment 端選錯了 canonical 交易 ⇒ 呼叫端應 fail-loud。
-  bool is_duplicate = 7;
-}
 
 // ── 多功能收付（agent_fee）──────────────────────────────────────────────

@@ -37,9 +37,6 @@ const customerDetail = source(
 const dashboardSkeleton = source(
 	"features/seller-center/components/SellerPageSkeletons.tsx",
 );
-const invoices = source(
-	"features/seller-center/invoices/SellerInvoiceOverviewPage.tsx",
-);
 const messages = source(
 	"features/seller-center/messages/SellerMessagesWorkspaceClient.tsx",
 );
@@ -238,7 +235,6 @@ test("summary card groups opt into one device-width horizontal rail", () => {
 		orders,
 		/seller-orders__status-tabs[^"`]*seller-summary-rail/,
 	);
-	assert.doesNotMatch(invoices, /seller-summary-rail/);
 
 	const summaryRail = regionBetween(
 		css,

@@ -3,7 +3,6 @@ package mq
 const (
 	ExchangeOrder        = "hawkr.order"
 	ExchangePayment      = "hawkr.payment"
-	ExchangeInvoice      = "hawkr.invoice"
 	ExchangeMarketing    = "hawkr.marketing"
 	ExchangeDelayed      = "hawkr.delayed"
 	ExchangeReview       = "hawkr.review"
@@ -20,19 +19,6 @@ const (
 	RoutingKeyOrderCancelled = "order.cancelled"
 
 	RoutingKeyOrderRefundFinalized = "order.refund.finalized"
-
-	RoutingKeyInvoiceIssued                       = "invoice.issued"
-	RoutingKeyInvoiceIssueFailed                  = "invoice.issue_failed"
-	RoutingKeyInvoiceVoided                       = "invoice.voided"
-	RoutingKeyInvoiceAllowanceIssued              = "invoice.allowance.issued"
-	RoutingKeyInvoiceReissued                     = "invoice.reissued"
-	RoutingKeyInvoiceReceiptIssued                = "invoice.receipt.issued"
-	RoutingKeyInvoiceOperationReviewRequired      = "invoice.operation.review_required"
-	RoutingKeyInvoiceComplaintCreated             = "invoice.complaint.created"
-	RoutingKeyInvoiceComplaintResponded           = "invoice.complaint.responded"
-	RoutingKeyInvoiceComplaintOverdue             = "invoice.complaint.overdue"
-	RoutingKeyInvoiceSellerTaxProfileStatusChange = "invoice.seller_tax_profile.status_changed"
-	RoutingKeyInvoiceResolvedExternally           = "invoice.resolved_externally"
 
 	RoutingKeyPaymentSuccess = "payment.success"
 	RoutingKeyPaymentFailed  = "payment.failed"
@@ -62,11 +48,4 @@ const (
 
 const (
 	RoutingKeyAftersalesRefundCompleted = "aftersales.refund.completed"
-)
-
-const (
-	QueueInvoiceOrderPaid            = "invoice.order.paid"
-	QueueInvoiceOrderRefundFinalized = "invoice.order.refund.finalized"
-
-	QueueInvoiceOrderCancelled = "invoice.order.cancelled"
 )

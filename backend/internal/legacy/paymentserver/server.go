@@ -301,24 +301,3 @@ func (s *Server) ClosePaymentByOrderNo(ctx context.Context, req *connect.Request
 	}
 	return connect.NewResponse(&pb.ClosePaymentByOrderNoResponse{Code: codeSuccess, Message: msg}), nil
 }
-
-func (s *Server) GetPaymentFactsInternal(ctx context.Context, req *connect.Request[pb.GetPaymentFactsInternalRequest]) (*connect.Response[pb.GetPaymentFactsInternalResponse], error) {
-	orderNo := strings.TrimSpace(req.Msg.GetOrderNo())
-	if orderNo == "" {
-		return connect.NewResponse(&pb.GetPaymentFactsInternalResponse{Code: codeInvalidInput, Message: "order_no 必填"}), nil
-	}
-	p, err := s.payments.PaymentByOrderNo(ctx, orderNo)
-	if apperr.KindOf(err) == apperr.KindNotFound {
-		return connect.NewResponse(&pb.GetPaymentFactsInternalResponse{Code: codeTransactionNotFound, Message: "查無這張訂單的已付款交易"}), nil
-	}
-	if err != nil {
-		return nil, connectError(err)
-	}
-	if p.Status != payment.PaymentSucceeded || p.PaidAt == nil {
-		return connect.NewResponse(&pb.GetPaymentFactsInternalResponse{Code: codeTransactionNotFound, Message: "查無這張訂單的已付款交易"}), nil
-	}
-	paidAt := p.PaidAt.UTC().Format(isoSecondLayout)
-	return connect.NewResponse(&pb.GetPaymentFactsInternalResponse{Code: codeSuccess, Message: successMessage, Data: &pb.PaymentFactsData{
-		OrderNo: orderNo, TradeNo: orderNo, ProviderPaidAt: &paidAt, PayTime: paidAt, TradeAmt: strconv.FormatInt(p.Order.Amount, 10),
-	}}), nil
-}

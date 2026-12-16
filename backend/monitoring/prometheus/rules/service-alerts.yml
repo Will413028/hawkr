@@ -17,7 +17,6 @@ groups:
           absent(up{job="gateway", env="prod"})
           or absent(up{job="order-service", env="prod"})
           or absent(up{job="aftersales-service", env="prod"})
-          or absent(up{job="invoice-service", env="prod"})
         for: 5m
         labels:
           severity: critical

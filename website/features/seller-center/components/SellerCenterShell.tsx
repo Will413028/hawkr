@@ -18,7 +18,6 @@ import { acquireBodyScrollLock } from "@/lib/browser/body-scroll-lock";
 import { useChatUnread } from "@/lib/chat/unread-context";
 import { useSellerDashboard } from "@/lib/hooks/useSellerDashboard";
 import { usePendingInquiryCount } from "@/lib/hooks/useSellerInquiries";
-import { useSellerInvoiceOverview } from "@/lib/hooks/useSellerInvoices";
 import { useSellerPosts } from "@/lib/hooks/useSellerPosts";
 import { useMyProductCount } from "@/lib/hooks/useSellerProducts";
 import { useInvalidateSellerSelf } from "@/lib/hooks/useSellerSelf";
@@ -30,7 +29,6 @@ import { usePathname } from "@/lib/intl/navigation";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { useNotificationUnread } from "@/lib/notifications/unread-context";
 import { hasCapability } from "@/lib/seller/store";
-import { framedNavItem, isReceiptOnlySeller } from "../invoices/receiptFraming";
 import { isBlockedByCapabilities } from "./pageCapabilities";
 import {
 	type NavBadgeMap,
@@ -69,8 +67,6 @@ export default function SellerCenterShell({
 	React.useEffect(() => {
 		if (setupIncomplete) router.replace("/seller/onboarding");
 	}, [setupIncomplete, router]);
-	const { overview } = useSellerInvoiceOverview();
-	const receiptOnly = isReceiptOnlySeller(overview);
 	const { count: unreadMessageCount } = useChatUnread();
 	const { count: unreadNotificationCount } = useNotificationUnread();
 	const realtimeStatus = useSellerWorkspaceRealtime(!setupIncomplete);
@@ -319,7 +315,7 @@ export default function SellerCenterShell({
 								{group.items.map((item) => (
 									<NavLink
 										key={item.href}
-										item={framedNavItem(item, receiptOnly)}
+										item={item}
 										pathname={pathname}
 										badges={navBadges}
 									/>

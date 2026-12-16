@@ -33,7 +33,6 @@ const SUSPENDED = [
 	C.NOTIFICATION,
 	C.CONTENT_CONTRACT,
 	C.ACCOUNT_CLOSE,
-	C.INVOICE_TAX_REMEDY,
 ];
 
 const PENDING_DELETION = [
@@ -44,7 +43,6 @@ const PENDING_DELETION = [
 	C.CHAT_SEND,
 	C.CHAT_READ,
 	C.NOTIFICATION,
-	C.INVOICE_TAX_REMEDY,
 ];
 
 const ALL = Object.values(C).filter(
@@ -127,10 +125,6 @@ describe("isPageAvailable", () => {
 			"/seller-center/me",
 			"/seller-center/messages",
 			"/seller-center/messages/T1",
-			"/seller-center/invoices/tax-status",
-			"/seller-center/invoices/self-issue-terms",
-			"/seller-center/invoices/appeals",
-			"/seller-center/invoices/appeals/C123",
 		]) {
 			expect(isPageAvailable(path, SUSPENDED), path).toBe(true);
 		}
@@ -150,10 +144,6 @@ describe("isPageAvailable", () => {
 			"/seller-center/preview",
 			"/seller-center/me/certifications",
 			"/seller-center/me/shipping",
-			"/seller-center/invoices",
-			"/seller-center/invoices/documents",
-			"/seller-center/invoices/jobs/J1",
-			"/seller-center/invoices/D123",
 		]) {
 			expect(isPageAvailable(path, SUSPENDED), path).toBe(false);
 		}

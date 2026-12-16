@@ -11,7 +11,6 @@ export type AccountMenuIconName =
 	| "notifications"
 	| "profile"
 	| "addresses"
-	| "invoiceProfiles"
 	| "findSellers"
 	| "reports"
 	| "blocked";
@@ -32,7 +31,6 @@ const ACCOUNT_MENU_ICONS: Record<AccountMenuIconName, AppIconName> = {
 	notifications: "notification",
 	profile: "user",
 	addresses: "location",
-	invoiceProfiles: "document",
 	findSellers: "sparkle",
 	reports: "flag",
 	blocked: "block",

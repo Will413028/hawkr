@@ -4498,227 +4498,6 @@ func (x *ValidateApplePayMerchantResponse) GetMerchantSessionJson() string {
 	return ""
 }
 
-type GetPaymentFactsInternalRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	OrderNo       string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetPaymentFactsInternalRequest) Reset() {
-	*x = GetPaymentFactsInternalRequest{}
-	mi := &file_payment_payment_proto_msgTypes[63]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetPaymentFactsInternalRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetPaymentFactsInternalRequest) ProtoMessage() {}
-
-func (x *GetPaymentFactsInternalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[63]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetPaymentFactsInternalRequest.ProtoReflect.Descriptor instead.
-func (*GetPaymentFactsInternalRequest) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{63}
-}
-
-func (x *GetPaymentFactsInternalRequest) GetOrderNo() string {
-	if x != nil {
-		return x.OrderNo
-	}
-	return ""
-}
-
-type GetPaymentFactsInternalResponse struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Code    int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	// 查無該訂單的 canonical 交易 ⇒ 回**非 0** 業務碼，不得回 code=0 ＋ 空 data。
-	// 呼叫端唯一安全的行為是 fail-loud（order.paid 重試三次進 DLQ）：空 data 會讓
-	// 發票日期退回本地時鐘、金額對帳失去基準。
-	Data          *PaymentFactsData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetPaymentFactsInternalResponse) Reset() {
-	*x = GetPaymentFactsInternalResponse{}
-	mi := &file_payment_payment_proto_msgTypes[64]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetPaymentFactsInternalResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetPaymentFactsInternalResponse) ProtoMessage() {}
-
-func (x *GetPaymentFactsInternalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[64]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetPaymentFactsInternalResponse.ProtoReflect.Descriptor instead.
-func (*GetPaymentFactsInternalResponse) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{64}
-}
-
-func (x *GetPaymentFactsInternalResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *GetPaymentFactsInternalResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *GetPaymentFactsInternalResponse) GetData() *PaymentFactsData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type PaymentFactsData struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	OrderNo string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	// canonical 交易的 trade_no（= orderNo + 3 位序號）。
-	// 一張訂單可有多筆 payment_transactions，本 RPC 只回 **is_duplicate = FALSE** 的那筆：
-	// 重複付款不產生第二張發票也不產生折讓，那筆錢由 payment 側 rescue 退還，
-	// 退的是從未被開票的金額（58 號 §7.1.2 註 3、M7）。
-	TradeNo string `protobuf:"bytes,2,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
-	// PayUni 回報的真實付款時間，ISO 8601 UTC（卡片取 AuthDay+AuthTime、ATM 取 PaymentDay）。
-	//
-	// 🔴 **必須用 optional 表達三態**，不得改成裸 string：
-	//
-	//	欄位未設（Go nil / Java hasProviderPaidAt()==false） ＝ payment 端本來就沒有這個值
-	//	  （ATM webhook 常為 NULL，這是**設計上的合法值**）
-	//	欄位已設 ＝ 真實付款時間
-	//
-	// 這一欄決定 invoice_date ＝ 法定存證期限與所有告警的基準。若「拿不到」與「本來就沒有」
-	// 在 wire 上分不開，invoice-service 的 PaidAt() 會靜默改用我方 webhook 收單時間，
-	// 而那個 fallback 沒有任何訊號——那正是 58 號 §6.2.4 標紅的失效模式。
-	// 呼叫端取 COALESCE(provider_paid_at, pay_time)（58 號 §5.3.4）。
-	ProviderPaidAt *string `protobuf:"bytes,3,opt,name=provider_paid_at,json=providerPaidAt,proto3,oneof" json:"provider_paid_at,omitempty"`
-	// 我方 webhook 寫入當下的 nowUtc，ISO 8601 UTC。PAID 交易必為非空。
-	PayTime string `protobuf:"bytes,4,opt,name=pay_time,json=payTime,proto3" json:"pay_time,omitempty"`
-	// 交易金額（元整數的數字字串）。每日對帳斷言
-	// invoice_documents.total_amount == 此值（不是所有交易加總，58 號 §7.1.2 註 3）。
-	TradeAmt string `protobuf:"bytes,5,opt,name=trade_amt,json=tradeAmt,proto3" json:"trade_amt,omitempty"`
-	// PaymentMethod 的 CodeMeta value（如 ZERO_AMOUNT=2900 不經 PayUni）。
-	PaymentType string `protobuf:"bytes,6,opt,name=payment_type,json=paymentType,proto3" json:"payment_type,omitempty"`
-	// 重複付款副 row 旗標。本 RPC 回的恆為 false 的那筆；保留本欄供呼叫端斷言，
-	// 收到 true 時代表 payment 端選錯了 canonical 交易 ⇒ 呼叫端應 fail-loud。
-	IsDuplicate   bool `protobuf:"varint,7,opt,name=is_duplicate,json=isDuplicate,proto3" json:"is_duplicate,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PaymentFactsData) Reset() {
-	*x = PaymentFactsData{}
-	mi := &file_payment_payment_proto_msgTypes[65]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PaymentFactsData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PaymentFactsData) ProtoMessage() {}
-
-func (x *PaymentFactsData) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_payment_proto_msgTypes[65]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PaymentFactsData.ProtoReflect.Descriptor instead.
-func (*PaymentFactsData) Descriptor() ([]byte, []int) {
-	return file_payment_payment_proto_rawDescGZIP(), []int{65}
-}
-
-func (x *PaymentFactsData) GetOrderNo() string {
-	if x != nil {
-		return x.OrderNo
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetTradeNo() string {
-	if x != nil {
-		return x.TradeNo
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetProviderPaidAt() string {
-	if x != nil && x.ProviderPaidAt != nil {
-		return *x.ProviderPaidAt
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetPayTime() string {
-	if x != nil {
-		return x.PayTime
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetTradeAmt() string {
-	if x != nil {
-		return x.TradeAmt
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetPaymentType() string {
-	if x != nil {
-		return x.PaymentType
-	}
-	return ""
-}
-
-func (x *PaymentFactsData) GetIsDuplicate() bool {
-	if x != nil {
-		return x.IsDuplicate
-	}
-	return false
-}
-
 var File_payment_payment_proto protoreflect.FileDescriptor
 
 const file_payment_payment_proto_rawDesc = "" +
@@ -5109,22 +4888,7 @@ const file_payment_payment_proto_rawDesc = "" +
 	" ValidateApplePayMerchantResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x122\n" +
-	"\x15merchant_session_json\x18\x03 \x01(\tR\x13merchantSessionJson\";\n" +
-	"\x1eGetPaymentFactsInternalRequest\x12\x19\n" +
-	"\border_no\x18\x01 \x01(\tR\aorderNo\"\x9e\x01\n" +
-	"\x1fGetPaymentFactsInternalResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12M\n" +
-	"\x04data\x18\x03 \x01(\v29.io.github.will413028.hawkr.payment.grpc.PaymentFactsDataR\x04data\"\x8a\x02\n" +
-	"\x10PaymentFactsData\x12\x19\n" +
-	"\border_no\x18\x01 \x01(\tR\aorderNo\x12\x19\n" +
-	"\btrade_no\x18\x02 \x01(\tR\atradeNo\x12-\n" +
-	"\x10provider_paid_at\x18\x03 \x01(\tH\x00R\x0eproviderPaidAt\x88\x01\x01\x12\x19\n" +
-	"\bpay_time\x18\x04 \x01(\tR\apayTime\x12\x1b\n" +
-	"\ttrade_amt\x18\x05 \x01(\tR\btradeAmt\x12!\n" +
-	"\fpayment_type\x18\x06 \x01(\tR\vpaymentType\x12!\n" +
-	"\fis_duplicate\x18\a \x01(\bR\visDuplicateB\x13\n" +
-	"\x11_provider_paid_at2\xb6\"\n" +
+	"\x15merchant_session_json\x18\x03 \x01(\tR\x13merchantSessionJson2\x87!\n" +
 	"\x0ePaymentService\x12\x8e\x01\n" +
 	"\rCreatePayment\x12=.io.github.will413028.hawkr.payment.grpc.CreatePaymentRequest\x1a>.io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse\x12\x85\x01\n" +
 	"\n" +
@@ -5151,8 +4915,7 @@ const file_payment_payment_proto_rawDesc = "" +
 	"\x1dGetPaymentTransactionForAdmin\x12M.io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminRequest\x1aN.io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminResponse\x12\xa0\x01\n" +
 	"\x13ListRefundsForAdmin\x12C.io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminRequest\x1aD.io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminResponse\x12\x9a\x01\n" +
 	"\x11GetRefundForAdmin\x12A.io.github.will413028.hawkr.payment.grpc.GetRefundForAdminRequest\x1aB.io.github.will413028.hawkr.payment.grpc.GetRefundForAdminResponse\x12\x9d\x01\n" +
-	"\x12ListGrantsForAdmin\x12B.io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminRequest\x1aC.io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponse\x12\xac\x01\n" +
-	"\x17GetPaymentFactsInternal\x12G.io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalRequest\x1aH.io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalResponseB]\n" +
+	"\x12ListGrantsForAdmin\x12B.io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminRequest\x1aC.io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponseB]\n" +
 	"'io.github.will413028.hawkr.payment.grpcP\x01Z0github.com/Will413028/hawkr/go-pkg/proto/paymentb\x06proto3"
 
 var (
@@ -5167,7 +4930,7 @@ func file_payment_payment_proto_rawDescGZIP() []byte {
 	return file_payment_payment_proto_rawDescData
 }
 
-var file_payment_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
+var file_payment_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 var file_payment_payment_proto_goTypes = []any{
 	(*CreatePaymentRequest)(nil),                          // 0: io.github.will413028.hawkr.payment.grpc.CreatePaymentRequest
 	(*CreatePaymentResponse)(nil),                         // 1: io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse
@@ -5232,11 +4995,8 @@ var file_payment_payment_proto_goTypes = []any{
 	(*AdminGrantSummary)(nil),                             // 60: io.github.will413028.hawkr.payment.grpc.AdminGrantSummary
 	(*ValidateApplePayMerchantRequest)(nil),               // 61: io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantRequest
 	(*ValidateApplePayMerchantResponse)(nil),              // 62: io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantResponse
-	(*GetPaymentFactsInternalRequest)(nil),                // 63: io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalRequest
-	(*GetPaymentFactsInternalResponse)(nil),               // 64: io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalResponse
-	(*PaymentFactsData)(nil),                              // 65: io.github.will413028.hawkr.payment.grpc.PaymentFactsData
-	nil,                                                   // 66: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry
-	nil,                                                   // 67: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry
+	nil,                                                   // 63: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry
+	nil,                                                   // 64: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry
 }
 var file_payment_payment_proto_depIdxs = []int32{
 	2,  // 0: io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentResult
@@ -5248,8 +5008,8 @@ var file_payment_payment_proto_depIdxs = []int32{
 	6,  // 6: io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
 	6,  // 7: io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentDetail
 	28, // 8: io.github.will413028.hawkr.payment.grpc.CreateRefundResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.RefundDetail
-	66, // 9: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.entries:type_name -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry
-	67, // 10: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.entries:type_name -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry
+	63, // 9: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.entries:type_name -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry
+	64, // 10: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.entries:type_name -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry
 	28, // 11: io.github.will413028.hawkr.payment.grpc.GetRefundResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.RefundDetail
 	28, // 12: io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoResponse.refunds:type_name -> io.github.will413028.hawkr.payment.grpc.RefundDetail
 	41, // 13: io.github.will413028.hawkr.payment.grpc.GrantPaymentResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.GrantPaymentResult
@@ -5261,66 +5021,63 @@ var file_payment_payment_proto_depIdxs = []int32{
 	54, // 19: io.github.will413028.hawkr.payment.grpc.GetRefundForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.AdminPaymentRefundSummary
 	59, // 20: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminData
 	60, // 21: io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminData.records:type_name -> io.github.will413028.hawkr.payment.grpc.AdminGrantSummary
-	65, // 22: io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalResponse.data:type_name -> io.github.will413028.hawkr.payment.grpc.PaymentFactsData
-	29, // 23: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry.value:type_name -> io.github.will413028.hawkr.payment.grpc.ProviderStatusEntry
-	29, // 24: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry.value:type_name -> io.github.will413028.hawkr.payment.grpc.ProviderStatusEntry
-	0,  // 25: io.github.will413028.hawkr.payment.grpc.PaymentService.CreatePayment:input_type -> io.github.will413028.hawkr.payment.grpc.CreatePaymentRequest
-	4,  // 26: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPayment:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRequest
-	7,  // 27: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentHistory:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryRequest
-	9,  // 28: io.github.will413028.hawkr.payment.grpc.PaymentService.GetSellerPaymentHistory:input_type -> io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryRequest
-	11, // 29: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPublicPaymentStatus:input_type -> io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusRequest
-	18, // 30: io.github.will413028.hawkr.payment.grpc.PaymentService.SyncPaymentStatus:input_type -> io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusRequest
-	20, // 31: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePayment:input_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentRequest
-	22, // 32: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePaymentByOrderNo:input_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoRequest
-	24, // 33: io.github.will413028.hawkr.payment.grpc.PaymentService.GetActivePaymentStatusByOrderNo:input_type -> io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoRequest
-	26, // 34: io.github.will413028.hawkr.payment.grpc.PaymentService.CreateRefund:input_type -> io.github.will413028.hawkr.payment.grpc.CreateRefundRequest
-	35, // 35: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefund:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundRequest
-	37, // 36: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundsByTradeNo:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoRequest
-	14, // 37: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentReturnPage:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageRequest
-	16, // 38: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentRedirectForm:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormRequest
-	39, // 39: io.github.will413028.hawkr.payment.grpc.PaymentService.GrantPayment:input_type -> io.github.will413028.hawkr.payment.grpc.GrantPaymentRequest
-	30, // 40: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetProviderStatusByOrderIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsRequest
-	32, // 41: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByCaseIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByCaseIdsRequest
-	33, // 42: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByOrderIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByOrderIdsRequest
-	42, // 43: io.github.will413028.hawkr.payment.grpc.PaymentService.HandlePaymentPageReturn:input_type -> io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnRequest
-	61, // 44: io.github.will413028.hawkr.payment.grpc.PaymentService.ValidateApplePayMerchant:input_type -> io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantRequest
-	44, // 45: io.github.will413028.hawkr.payment.grpc.PaymentService.ListPaymentTransactionsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminRequest
-	48, // 46: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentTransactionForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminRequest
-	51, // 47: io.github.will413028.hawkr.payment.grpc.PaymentService.ListRefundsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminRequest
-	55, // 48: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundForAdminRequest
-	57, // 49: io.github.will413028.hawkr.payment.grpc.PaymentService.ListGrantsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminRequest
-	63, // 50: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentFactsInternal:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalRequest
-	1,  // 51: io.github.will413028.hawkr.payment.grpc.PaymentService.CreatePayment:output_type -> io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse
-	5,  // 52: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPayment:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentResponse
-	8,  // 53: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentHistory:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryResponse
-	10, // 54: io.github.will413028.hawkr.payment.grpc.PaymentService.GetSellerPaymentHistory:output_type -> io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryResponse
-	12, // 55: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPublicPaymentStatus:output_type -> io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusResponse
-	19, // 56: io.github.will413028.hawkr.payment.grpc.PaymentService.SyncPaymentStatus:output_type -> io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusResponse
-	21, // 57: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePayment:output_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentResponse
-	23, // 58: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePaymentByOrderNo:output_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoResponse
-	25, // 59: io.github.will413028.hawkr.payment.grpc.PaymentService.GetActivePaymentStatusByOrderNo:output_type -> io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoResponse
-	27, // 60: io.github.will413028.hawkr.payment.grpc.PaymentService.CreateRefund:output_type -> io.github.will413028.hawkr.payment.grpc.CreateRefundResponse
-	36, // 61: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefund:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundResponse
-	38, // 62: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundsByTradeNo:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoResponse
-	15, // 63: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentReturnPage:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageResponse
-	17, // 64: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentRedirectForm:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormResponse
-	40, // 65: io.github.will413028.hawkr.payment.grpc.PaymentService.GrantPayment:output_type -> io.github.will413028.hawkr.payment.grpc.GrantPaymentResponse
-	31, // 66: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetProviderStatusByOrderIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse
-	34, // 67: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByCaseIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse
-	34, // 68: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByOrderIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse
-	43, // 69: io.github.will413028.hawkr.payment.grpc.PaymentService.HandlePaymentPageReturn:output_type -> io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnResponse
-	62, // 70: io.github.will413028.hawkr.payment.grpc.PaymentService.ValidateApplePayMerchant:output_type -> io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantResponse
-	45, // 71: io.github.will413028.hawkr.payment.grpc.PaymentService.ListPaymentTransactionsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminResponse
-	49, // 72: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentTransactionForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminResponse
-	52, // 73: io.github.will413028.hawkr.payment.grpc.PaymentService.ListRefundsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminResponse
-	56, // 74: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundForAdminResponse
-	58, // 75: io.github.will413028.hawkr.payment.grpc.PaymentService.ListGrantsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponse
-	64, // 76: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentFactsInternal:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentFactsInternalResponse
-	51, // [51:77] is the sub-list for method output_type
-	25, // [25:51] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	29, // 22: io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse.EntriesEntry.value:type_name -> io.github.will413028.hawkr.payment.grpc.ProviderStatusEntry
+	29, // 23: io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse.EntriesEntry.value:type_name -> io.github.will413028.hawkr.payment.grpc.ProviderStatusEntry
+	0,  // 24: io.github.will413028.hawkr.payment.grpc.PaymentService.CreatePayment:input_type -> io.github.will413028.hawkr.payment.grpc.CreatePaymentRequest
+	4,  // 25: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPayment:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRequest
+	7,  // 26: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentHistory:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryRequest
+	9,  // 27: io.github.will413028.hawkr.payment.grpc.PaymentService.GetSellerPaymentHistory:input_type -> io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryRequest
+	11, // 28: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPublicPaymentStatus:input_type -> io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusRequest
+	18, // 29: io.github.will413028.hawkr.payment.grpc.PaymentService.SyncPaymentStatus:input_type -> io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusRequest
+	20, // 30: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePayment:input_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentRequest
+	22, // 31: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePaymentByOrderNo:input_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoRequest
+	24, // 32: io.github.will413028.hawkr.payment.grpc.PaymentService.GetActivePaymentStatusByOrderNo:input_type -> io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoRequest
+	26, // 33: io.github.will413028.hawkr.payment.grpc.PaymentService.CreateRefund:input_type -> io.github.will413028.hawkr.payment.grpc.CreateRefundRequest
+	35, // 34: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefund:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundRequest
+	37, // 35: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundsByTradeNo:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoRequest
+	14, // 36: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentReturnPage:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageRequest
+	16, // 37: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentRedirectForm:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormRequest
+	39, // 38: io.github.will413028.hawkr.payment.grpc.PaymentService.GrantPayment:input_type -> io.github.will413028.hawkr.payment.grpc.GrantPaymentRequest
+	30, // 39: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetProviderStatusByOrderIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsRequest
+	32, // 40: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByCaseIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByCaseIdsRequest
+	33, // 41: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByOrderIds:input_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusByOrderIdsRequest
+	42, // 42: io.github.will413028.hawkr.payment.grpc.PaymentService.HandlePaymentPageReturn:input_type -> io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnRequest
+	61, // 43: io.github.will413028.hawkr.payment.grpc.PaymentService.ValidateApplePayMerchant:input_type -> io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantRequest
+	44, // 44: io.github.will413028.hawkr.payment.grpc.PaymentService.ListPaymentTransactionsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminRequest
+	48, // 45: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentTransactionForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminRequest
+	51, // 46: io.github.will413028.hawkr.payment.grpc.PaymentService.ListRefundsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminRequest
+	55, // 47: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.GetRefundForAdminRequest
+	57, // 48: io.github.will413028.hawkr.payment.grpc.PaymentService.ListGrantsForAdmin:input_type -> io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminRequest
+	1,  // 49: io.github.will413028.hawkr.payment.grpc.PaymentService.CreatePayment:output_type -> io.github.will413028.hawkr.payment.grpc.CreatePaymentResponse
+	5,  // 50: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPayment:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentResponse
+	8,  // 51: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentHistory:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentHistoryResponse
+	10, // 52: io.github.will413028.hawkr.payment.grpc.PaymentService.GetSellerPaymentHistory:output_type -> io.github.will413028.hawkr.payment.grpc.GetSellerPaymentHistoryResponse
+	12, // 53: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPublicPaymentStatus:output_type -> io.github.will413028.hawkr.payment.grpc.GetPublicPaymentStatusResponse
+	19, // 54: io.github.will413028.hawkr.payment.grpc.PaymentService.SyncPaymentStatus:output_type -> io.github.will413028.hawkr.payment.grpc.SyncPaymentStatusResponse
+	21, // 55: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePayment:output_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentResponse
+	23, // 56: io.github.will413028.hawkr.payment.grpc.PaymentService.ClosePaymentByOrderNo:output_type -> io.github.will413028.hawkr.payment.grpc.ClosePaymentByOrderNoResponse
+	25, // 57: io.github.will413028.hawkr.payment.grpc.PaymentService.GetActivePaymentStatusByOrderNo:output_type -> io.github.will413028.hawkr.payment.grpc.GetActivePaymentStatusByOrderNoResponse
+	27, // 58: io.github.will413028.hawkr.payment.grpc.PaymentService.CreateRefund:output_type -> io.github.will413028.hawkr.payment.grpc.CreateRefundResponse
+	36, // 59: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefund:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundResponse
+	38, // 60: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundsByTradeNo:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundsByTradeNoResponse
+	15, // 61: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentReturnPage:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentReturnPageResponse
+	17, // 62: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentRedirectForm:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentRedirectFormResponse
+	40, // 63: io.github.will413028.hawkr.payment.grpc.PaymentService.GrantPayment:output_type -> io.github.will413028.hawkr.payment.grpc.GrantPaymentResponse
+	31, // 64: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetProviderStatusByOrderIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetProviderStatusByOrderIdsResponse
+	34, // 65: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByCaseIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse
+	34, // 66: io.github.will413028.hawkr.payment.grpc.PaymentService.BatchGetRefundProviderStatusByOrderIds:output_type -> io.github.will413028.hawkr.payment.grpc.BatchGetRefundProviderStatusResponse
+	43, // 67: io.github.will413028.hawkr.payment.grpc.PaymentService.HandlePaymentPageReturn:output_type -> io.github.will413028.hawkr.payment.grpc.HandlePaymentPageReturnResponse
+	62, // 68: io.github.will413028.hawkr.payment.grpc.PaymentService.ValidateApplePayMerchant:output_type -> io.github.will413028.hawkr.payment.grpc.ValidateApplePayMerchantResponse
+	45, // 69: io.github.will413028.hawkr.payment.grpc.PaymentService.ListPaymentTransactionsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListPaymentTransactionsForAdminResponse
+	49, // 70: io.github.will413028.hawkr.payment.grpc.PaymentService.GetPaymentTransactionForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.GetPaymentTransactionForAdminResponse
+	52, // 71: io.github.will413028.hawkr.payment.grpc.PaymentService.ListRefundsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListRefundsForAdminResponse
+	56, // 72: io.github.will413028.hawkr.payment.grpc.PaymentService.GetRefundForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.GetRefundForAdminResponse
+	58, // 73: io.github.will413028.hawkr.payment.grpc.PaymentService.ListGrantsForAdmin:output_type -> io.github.will413028.hawkr.payment.grpc.ListGrantsForAdminResponse
+	49, // [49:74] is the sub-list for method output_type
+	24, // [24:49] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_payment_payment_proto_init() }
@@ -5328,14 +5085,13 @@ func file_payment_payment_proto_init() {
 	if File_payment_payment_proto != nil {
 		return
 	}
-	file_payment_payment_proto_msgTypes[65].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_payment_payment_proto_rawDesc), len(file_payment_payment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   68,
+			NumMessages:   65,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -58,7 +58,6 @@ test("seller list tables opt into phone cards with visible field labels", () => 
 		"features/seller-center/inventory/InventoryPage.tsx",
 		"features/seller-center/customers/CustomersClient.tsx",
 		"features/seller-center/messages/SellerMessagesWorkspaceClient.tsx",
-		"features/seller-center/invoices/SellerInvoiceOverviewPage.tsx",
 	];
 
 	for (const file of listTables) {
@@ -115,12 +114,8 @@ test("shared phone controls stay single-line and meet the touch target", () => {
 	const preferences = source(
 		"features/account/screens/notifications/PreferencesClient.tsx",
 	);
-	const invoices = source(
-		"features/seller-center/invoices/SellerInvoiceOverviewPage.tsx",
-	);
 	assert.match(notifications, /w-11 min-w-11/);
 	assert.match(preferences, /inline-flex min-h-11 items-center/);
-	assert.match(invoices, /inline-flex min-h-11 items-center self-start/);
 });
 
 test("product and profile fixed actions stay usable at 320px", () => {

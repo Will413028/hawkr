@@ -3,7 +3,6 @@ import type { DelegatedCapability } from "./state/session";
 export const DELEGATED_HIDDEN_HREFS: ReadonlySet<string> = new Set([
 	"/seller-center/wallet",
 	"/seller-center/preview",
-	"/seller-center/invoices",
 	"/seller-center/notifications",
 	"/seller/measures",
 	"/seller/inquiries",
