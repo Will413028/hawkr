@@ -1,6 +1,6 @@
 # 地址模型國際化：設計（步驟 2a）
 
-決定：ADR `docs/adr/2026-12-16-international-postal-address-model.md` 與其修訂 A1–A4（Will 2026-12-16）。盤點：同目錄 `inventory.csv`（262 檔，搜尋含 snake／camel 拼法，快照 dev `0b999bcfc`，`python3 check_address_inventory.py` 檢查無空格、無漏列）。
+決定：ADR `docs/adr/2026-12-16-international-postal-address-model.md` 與其修訂 A2–A5（A5 取代 A1）（Will 2026-12-16）。盤點：同目錄 `inventory.csv`（262 檔，搜尋含 snake／camel 拼法，快照 dev `0b999bcfc`，`python3 check_address_inventory.py` 檢查無空格、無漏列）。
 
 ## 1. 共用契約 `hawkr.common.v1alpha1.PostalAddress`
 
@@ -42,20 +42,19 @@
 | `seller.stores` | `town_code`、`address_detail`（可空） | 共同欄組，可空整組（國家、行政區、城市全空或全有；地址行可空） | `region_code = 'TW'`（A2）；個資清除把整組設 NULL |
 | `seller.kyc_applications` | `company_town_code`、`company_address_detail` | `company_` 前綴的共同欄組 | `company_region_code = 'TW'` |
 | `seller.kyc_registration_checks` | `town_code`、`address_detail` | 共同欄組（登記查回的地址拆解結果，可空整組） | `region_code = 'TW'`；比對改比 `(region_code, locality)`；`twaddr.Split` 拆出的結果由 `postaladdr` 正規化 |
-| `seller.store_ship_to_regions`（新，A1） | — | `store_id`、`region_code`、`administrative_area`（NULL = 全國） | `UNIQUE NULLS NOT DISTINCT (store_id, region_code, administrative_area)`；`region_code` 須在開放國家內（app 層） |
 
 依賴索引的 `exposure.sql`、`purge.sql`、`objects.sql`（公開店家投影）跟著改欄位。
 
-## 4. 配送範圍與運費（A1）
+## 4. 運費區（A5，取代 A1 的範圍清單與擋離島）
 
-- 賣家設定運費時一併設定可寄送範圍（至少一筆）；`SetShippingFeeSettings` 的 Connect 請求加 `repeated ShipToRegion ship_to`（`region_code`、`administrative_area`），版本號沿用現有 `version`。
-- `QuoteStoreShippingFee(ctx, storeID, subtotal, dest postaladdr.Address)`：先檢查目的地是否在範圍內（同國且 `administrative_area` 為 NULL 或相等），不在時回 `DESTINATION_NOT_SERVED`（新 `ErrorReason`），再算運費。N4 的回傳（處理天數、規則版本）不變，由步驟 3 加。
-- 計畫前提「配送限台灣本島」改寫為「平台只開放 `TW`；店家宣告可寄送範圍；不分區計價」。現有店家的 dev seed 預設 `TW` 全國。
-- 設定可寄送範圍的賣家畫面是新 UI，照 AGENTS.md UI 規則先給 Will 確認（2b5 停止條件）。
-
-## 4a. 未決：擋離島與配送範圍的關係
-
-計畫步驟 3 與 fulfillment ADR 2026-11-15 的 2026-12-08 修訂 D2（B3 R10）要求結帳擋離島，理由是固定運費讓賣家默默吸收離島差額；A1 的範圍只到行政區，表達不了鄉鎮層級的離島（綠島、蘭嶼、琉球）。交 Will 拍板（計畫決定 A5），擋住 2b5 與步驟 3。
+- 新平台套件 `backend/internal/platform/shipzone`：區域是資料。`Resolve(postaladdr.Address) (Zone, bool)` 回傳唯一命中的區域。現在只有 `TW_MAIN`（台灣本島）與 `TW_ISLANDS`（澎湖縣、金門縣、連江縣，加台東縣綠島鄉、蘭嶼鄉，屏東縣琉球鄉），清單是手寫資料檔 `islands.csv`（twaddr 縣市 5 碼或鄉鎮 8 碼），測試斷言每碼都存在於 twaddr。`TW_MAIN` = `TW` 中不在離島清單的地址，兩區互斥是構造保證，不是優先序。區域只對 `EnabledRegions()` 的國家定義；開放新國家時補該國區域資料。
+- seller schema：`shipping_fee_settings` 改成 `shipping_settings(store_id, handling_days, version, …)` 與 `shipping_rates(store_id, zone_code, flat_fee, free_shipping_threshold)`，`PRIMARY KEY (store_id, zone_code)`；`zone_code` 格式 CHECK，成員由 app 層對 `shipzone` 驗證；至少一筆費率（app 層，設定時整組換掉）。免運門檻與固定運費的 CHECK 沿用現行。計價只做固定運費＋免運門檻（無重量資料，REAL；觸發：catalog 有重量時加 rate 類型）。
+- `SetShippingSettings`：請求帶處理天數與 `repeated ShippingRate rates`（`zone`、`flat_fee`、`free_shipping_threshold`），整組換掉，版本號 +1；讀取同形。沒有費率的區域 = 不寄。
+- `QuoteStoreShippingFee(ctx, storeID, subtotal, dest postaladdr.Address)`：`shipzone.Resolve`，該店沒有該區費率時回 `DESTINATION_NOT_SERVED`（新 `ErrorReason`）；回傳運費、命中區域、處理天數、規則版本（N4）。訂單快照存區域代碼與運費。
+- QUOTE 來源（RFQ）訂單不經運費區：收件地址在詢價時確定，賣家在報價裡填運費等於接受該地址（D8）。
+- 購物車預覽：以買家預設收貨地址報價（cart 經 buyer 公開 API 讀預設地址）；沒有地址時預覽回 `address_required`，該店不寄時回 `not_served`。`ShippingFeePreview` 的 oneof 擴充這兩種，畫面先給 Will 看。
+- 凍結的 CodeMeta `ShippingArea` 與舊 order proto 的 `shipping_area` 隨步驟 9 退場，新模型不沿用。
+- 賣家運費設定畫面改版（逐區開關與運費）照 AGENTS.md UI 規則先給 Will 確認。
 
 ## 5. Client
 

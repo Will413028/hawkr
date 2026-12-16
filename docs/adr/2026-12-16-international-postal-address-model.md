@@ -53,3 +53,16 @@
 - **A4 公開位置**：`PublicStore`、`StoreCard` 以 `region_code`、`administrative_area`、`locality` 取代 `town_code`；「附近店家」只對 `TW` 生效。
 
 考慮過的方案與取捨見計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2a 的決定簡報；不採用：依區分級運費、現在就收外國賣家、`administrative_area` 存名稱（`google.type.PostalAddress` 原義，違反多語系 ADR）或 ISO 3166-2（台灣鄉鎮無對應標準碼）、公開位置只到行政區。
+
+## 修訂：運費區取代 A1 的範圍清單與擋離島（2026-12-16，Will 決定）
+
+脈絡：A1（一店一組運費＋可寄送範圍）的範圍只到行政區，表達不了鄉鎮層級的離島，而 fulfillment ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 的 D2 補充要求擋離島；兩者是同一個「不做物流定價」簡化的配套。業界基準是平台定義區域、賣家逐區開關與計價：Shopify shipping profile 的 zones、Etsy shipping profile 的目的地運費、Amazon 賣家自配送 shipping template 的預切區域（美國本土與阿拉斯加、夏威夷分開，等同本島與離島）。
+
+決策（A5）：
+- 平台以資料定義互斥的運費區，`internal/platform/shipzone` 依地址解析唯一區域；現在只有 `TW_MAIN` 與 `TW_ISLANDS`（澎湖、金門、連江三縣，與綠島、蘭嶼、琉球三鄉）。開放新國家時補該國區域資料。
+- 每店一組處理天數，加逐區費率（固定運費、免運門檻可空）；沒有費率的區域不寄，目的地落在這種區域時結帳拒絕。
+- 計價只做固定運費＋免運門檻：商品沒有重量資料。觸發：catalog 有重量時加依重量的費率類型。
+- 購物車在知道地址前以買家預設收貨地址報價，沒有地址時不給金額。
+- RFQ（QUOTE 來源）訂單不經運費區，運費由賣家在報價中填寫。
+
+取代：本 ADR 修訂 A1；fulfillment ADR 2026-12-08 修訂的「D2 補充：只寄本島、結帳擋離島」。不採用：(a) 擋離島保留為平台規則（一開放離島或海外就要換模型，平台黑名單與賣家範圍兩套規則並存）、(b) 範圍細到鄉鎮仍一組運費（寄離島只能收本島運費）、(d) 區域只開關不分價（同 (b) 的問題）。
