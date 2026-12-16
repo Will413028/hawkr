@@ -2,7 +2,7 @@
 
 本文是單體 `ordering` 模組行為的唯一來源（草稿，B8 計畫步驟 2 的產出；步驟 3 起的實作與契約定稿以本文為準，改規則先改本文）。設計決定見 ADR `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1–D14）與 `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`（發票退場、售後主線併入 ordering）。舊系統盤點見 `backend/docs/plans/2026-12-16-b8-ordering/inventory/`（快照 commit 698fc36f3）；對照關係由同目錄 `check_inventory.py` 檢查。
 
-標記說明：「未決（D8）」「未決（D12）」是 ADR 留給 Will 的兩題，仍待決定。盤點時發現 SSOT 沒寫的九個取捨（N1–N9）已由 Will 於 2026-12-16 定案，內容併入各節，定案紀錄見 §10。
+標記說明：「未決（D12）」是留給 Will 的一題，仍待決定；D8 已定案（§9.1）。盤點時發現 SSOT 沒寫的九個取捨（N1–N9）已由 Will 於 2026-12-16 定案，內容併入各節，定案紀錄見 §10。
 
 ## 1. 範圍與公開介面
 
@@ -21,8 +21,8 @@
 
 | 表 | 欄位（摘要） | 約束與說明 |
 |---|---|---|
-| `orders` | `id`、`checkout_id`（`NOT NULL`，外鍵 `checkouts(id)`）、`order_no`、`buyer_id`、`store_id`、`status`、`items_subtotal`、`shipping_fee`、`discount_amount`、`payable_amount`、`voucher_id`（可空）、收件人姓名、電話、twaddr 8 碼代碼加地址明細、`buyer_note`、運費規則快照（版本與免運門檻）、`handling_days` 快照（取自擴充後的 seller 運費報價，§4）、`placed_at`、`payment_due_at`、`paid_at`、`handling_due_at`、`shipped_at`、`receipt_confirmed_at`、`completion_due_at`、`completed_at`、`cancelled_at` | `status` CHECK：`pending_payment`、`paid`、`shipped`、`completed`、`cancelled`（D3）。`UNIQUE(order_no)`。沒有履約模式、物流投影、付款副本、政策常數欄（commerce、collection、invoice_model、policy_version、fulfillment_mode 刪除，D7）。期限欄只存「事件時間加期限」算出的時間點，job 只比對時間（D6） |
-| `order_items` | `id`、`order_id`、`sku_id`、`product_id`、`product_title`、`sku_name`、`unit_price`、`quantity`、`line_total`、商品圖（media asset id） | 下單當下的快照，不回頭讀 catalog 補顯示。`sku_id` 是否可空取決於 D8：**未決（D8）**，見 §9 |
+| `orders` | `id`、`source_kind`（`CATALOG`／`QUOTE`）、`checkout_id`（外鍵 `checkouts(id)`，`CATALOG` 必填、`QUOTE` 為空）、`quote_acceptance_id`（`QUOTE` 必填、`UNIQUE`）、`order_no`、`buyer_id`、`store_id`、`status`、`items_subtotal`、`shipping_fee`、`discount_amount`、`payable_amount`、`voucher_id`（可空）、收件人姓名、電話、收件地址（國際地址模型，ADR `docs/adr/2026-12-16-international-postal-address-model.md`）、`buyer_note`、運費規則快照（版本與免運門檻）、`handling_days` 快照（`CATALOG` 取自擴充後的 seller 運費報價，§4；`QUOTE` 取自報價的處理天數）、`placed_at`、`payment_due_at`、`paid_at`、`handling_due_at`、`shipped_at`、`receipt_confirmed_at`、`completion_due_at`、`completed_at`、`cancelled_at` | `status` CHECK：`pending_payment`、`paid`、`shipped`、`completed`、`cancelled`（D3）。`UNIQUE(order_no)`。沒有履約模式、物流投影、付款副本、政策常數欄（commerce、collection、invoice_model、policy_version、fulfillment_mode 刪除，D7）。期限欄只存「事件時間加期限」算出的時間點，job 只比對時間（D6） |
+| `order_items` | `id`、`order_id`、`sku_id`、`product_id`、`product_title`、`sku_name`、`unit_price`、`quantity`、`line_total`、商品圖（media asset id） | 下單當下的快照，不回頭讀 catalog 補顯示。`sku_id` 在 `CATALOG` 單必填、`QUOTE` 單為空，數量可為小數並帶單位（D8，§9.1） |
 | `shipments` | `id`、`order_id`、`carrier_code`、`tracking_no`、`shipped_at` | 0..N 筆；schema 從一開始支援 N 筆，第一版 UI 只回填一筆（計畫範圍）。訂單的「已出貨」由此推導，不另存冗餘旗標以外的來源 |
 | `cancellations` | `id`、`order_id`、`role`（`buyer`／`seller`／`system`）、`reason_code`、`remark`、`created_at` | `UNIQUE(order_id)`；賣家取消必填原因（D13）。沒有中間狀態：取消與訂單轉移、還庫存、還券在同一個 tx |
 | `return_requests` | `id`、`order_id`、`status`、`reason_code`、`description`、`requested_at`、`respond_due_at`、`responded_at`、`reject_reason`、`ship_back_due_at`、`return_carrier_code`、`return_tracking_no`、`shipped_back_at`、`confirm_due_at`、`received_at`、`refund_amount`、`short_refund_reason`、`closed_at` | `status` CHECK：`requested`、`approved`、`shipped_back`、`received`、`rejected`、`withdrawn`、`lapsed`。同一筆訂單同時只有一筆未結案：`UNIQUE(order_id) WHERE status IN ('requested','approved','shipped_back')`；結案後（被拒、撤回、逾期視為撤回）且訂單未完成時買家可再申請，累計次數不設上限（N1） |
@@ -65,7 +65,7 @@
 - 付款：client 取得訂單後呼叫 payment 的 `PaymentAppService.CreatePayment`（`api/hawkr/payment/v1alpha1/payment.proto`）；payment 經 `PaymentOrders.OrderForPayment(ctx, orderNo)`（`payment.go:279` 的 `type PaymentOrders = charge.Orders`；回傳 `Order{OrderNo, BuyerID, StoreID, Amount, Payable, Description}`，`payment/internal/charge/port.go:180-194`）向 ordering 取單，所以 ordering 要實作這個 port（只回付款需要的欄位，且只對 `pending_payment` 的單回成功）。ordering 在送出結帳的 tx 內不呼叫 payment（payment 的命令拒絕在 transaction 內呼叫，`errInTransaction`：`payment/internal/charge/service.go:100,107`、`refund.go:76-78`、`transfer.go:24-26`；`db.InTx` 會合併進外層 tx，`platform/db/db.go:98-101`）。
 - 逾時（N10）：付款期限是 30 分鐘，由 ordering 擁有（payment 規格沒有付款窗），`payment_due_at`＝建單時間＋30 分鐘，建單時寫進訂單列。River job 比對 `payment_due_at`，逾時的 `pending_payment` 訂單取消：還庫存（`catalog.RestoreStock(key, deductKey, items)`，`catalog.go:469`）、還券（`coupon.Release(orderNo)`，`coupon.go:233`）、入列 `ordering.close_payment`（commit 後呼叫 `CloseOrderPayment(orderNo)`，`payment.go:524`，冪等）。取消前不先向 payment 查付款狀態；取消後才付款成功的單，由 payment 的自動退款（`AutoRefundCompleted`，`payment/events.go:13`）退回，ordering 不另做補救。
 - 冪等（照 Stripe idempotent requests 的做法：同鍵同參數回原結果，同鍵不同參數回錯誤）：結帳送出帶 idempotency key。同一個 tx 先 `INSERT INTO checkouts ... ON CONFLICT (buyer_id, idempotency_key) DO NOTHING`；插入成功才往下扣庫存、移除購物車、鎖券、建單，每張訂單帶 `checkout_id`。衝突時讀回既有列：`request_hash` 相同，不做任何寫入，以 `checkout_id` 查回該次結帳的所有訂單原樣回傳；`request_hash` 不同，回 `failed_precondition`、reason `CHECKOUT_IDEMPOTENCY_KEY_REUSED`。庫存扣減鍵取 `checkout_id` 加店家。`request_hash` 的正規化範圍：品項（`sku_id`、件數、預期單價）依 `sku_id` 排序後逐項串接；券 id（沒用券為空字串）；收件資料（姓名、電話、twaddr 8 碼代碼、地址明細，去頭尾空白）；買家備註；依此固定順序串成一個字串後取 SHA-256。idempotency key 本身與請求時間不納入。
-- RFQ 接受報價建單：模組 API `CreateFromAcceptance`（§8），與 procurement 的接受報價同 tx，冪等鍵是接受單 UUID。非目錄商品的明細怎麼存：**未決（D8）**，見 §9。
+- RFQ 接受報價建單：模組 API `CreateFromAcceptance`（§8），與 procurement 的接受報價同 tx，冪等鍵是接受單 UUID。明細與地址見 §9.1（D8）。
 
 ## 5. 完成與撥款
 
@@ -186,12 +186,11 @@
 
 - 這張表只列步驟 2 能由盤點確定的方法；簽章在步驟 3 起隨實作定稿。
 
-## 9. 未決的兩題
+## 9. D8 與未決題
 
-### 9.1 D8：RFQ 非目錄商品
+### 9.1 D8：RFQ 成交訂單（已決，Will 2026-12-16）
 
-- 答案 A（建議，ADR 的建議值）：procurement 為非目錄商品建專屬 SKU。設計變化：`order_items.sku_id` `NOT NULL`；`CreateFromAcceptance` 的輸入是 SKU 清單；catalog 的庫存與銷量路徑沒有特例；`DeductStock` 與 `RecordSales` 對 RFQ 單一視同一般商品。
-- 答案 B：允許無 SKU 的明細。設計變化：`order_items.sku_id` 可空，加 `CHECK`（`sku_id IS NOT NULL OR rfq_item_ref IS NOT NULL`）；結帳扣庫存、取消還庫存、完成計銷量三條路徑要略過無 SKU 的列；舊系統同題的缺陷（盤點 defects：無庫存扣減紀錄的訂單取消時不發事件）要在新設計明確處理；退貨的明細快照也要容許。
+ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂單帶 `source_kind`，`CHECK` 決定 `sku_id`、`checkout_id`、`quote_acceptance_id` 誰必填；明細存快照，`QUOTE` 明細存報價原數量（小數）、單位與整筆貨款含稅。扣庫存、還庫存與 `RecordSales` 只送 `CATALOG` 明細。`CreateFromAcceptance` 帶詢價修訂的收件地址快照、報價運費與處理天數；出貨期限 = 付款時間 + 處理天數（工作日，D6）。
 
 ### 9.2 D12：client 畫面流程
 
@@ -236,6 +235,6 @@
 
 ## 12. 已知限制
 
-- 本文是草稿：§9 的兩題（D8、D12）定案前，步驟 3 的 schema 與契約不得定稿。
+- 本文是草稿：§9.2（D12）定案前，步驟 3 的 schema 與契約不得定稿。
 - 售後主線的通知型別、`ShipReturn` 的承運商清單、賣家能力名稱，在步驟 8、11 開工時裁決。
 - B8a 到 B8b 之間本地沒有售後（invoice-retirement D5），賣家首頁售後計數回 0。

@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 165 份 ADR：現行有效 128 份、已取代 37 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 167 份 ADR：現行有效 129 份、已取代 38 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -27,6 +27,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-16 | [地址改用國際通用模型，台灣代碼表降為台灣的地區資料](2026-12-16-international-postal-address-model.md) |  |
 | 2026-12-12 | [詢價停止寫入依原因拆成各自的 ErrorReason，讀取面以 enum 暴露關閉原因](2026-12-12-rfq-write-closure-reasons-by-cause.md) |  |
 | 2026-12-12 | [業務錯誤的使用者句子屬於 ErrorReason，回應時依請求語系組字；冪等重播也依當次語系重組](2026-12-12-error-sentence-belongs-to-reason.md) |  |
 | 2026-12-11 | [寫入的防重送是 API 層單一元件：範圍是被操作的店家＋方法＋request_id，店主與代行共用](2026-12-11-single-store-scoped-idempotency-layer.md) |  |
@@ -36,7 +37,6 @@
 | 2026-12-09 | [對外 API 的行為寫在模組規格，proto 不寫說明](2026-12-09-api-semantics-in-module-specs.md) |  |
 | 2026-12-06 | [多語系架構：買家與賣家介面 zh-TW／en、語系路由與共用文案目錄（整合版）](2026-12-06-multi-locale-architecture-consolidated.md) | accepted（整合並取代 `2026-10-17-multi-locale-architecture.md` 的原決策與 5 則修訂；原檔保留歷史） |
 | 2026-10-07 | [Connect 不使用視角，`X-Active-Role` 只留在舊 REST](2026-10-07-connect-without-perspective.md) |  |
-| 2026-10-04 | [台灣地址以內政部鄉鎮市區代碼表示，client 的對照表由同一份資料生成](2026-10-04-address-town-code.md) |  |
 | 2026-09-26 | [對外 API 契約：Protobuf＋Connect](2026-09-26-external-contract-protobuf-connect.md) |  |
 | 2026-09-25 | [CodeMeta 退場：共享代碼值依用途交給契約、模組與呈現層](2026-09-25-codemeta-retirement.md) |  |
 | 2026-09-25 | [對外 API 的圖片：伺服器組好 URI 樣板，client 只選 preset](2026-09-25-api-image-uri-template.md) |  |
@@ -123,6 +123,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-16 | [RFQ 成交訂單：訂單以來源區分、明細存快照，收件地址在詢價時確定](2026-12-16-rfq-orders-quote-source-and-request-ship-to.md) |  |
 | 2026-12-16 | [ordering 模組 B8 的決定：先建單再付款、鑑賞期滿才完成與撥款、售後由子實體推導、刪除補償券](2026-12-16-ordering-b8-checkout-lifecycle-decisions.md) |  |
 | 2026-12-16 | [ordering 售後主線細則：退款與轉帳經請求列非同步送出、退貨可再申請、賣家逾期視為收到](2026-12-16-ordering-aftersales-mainline-rules.md) |  |
 | 2026-12-08 | [B3 fulfillment 的執行決定：出貨歸訂單、運費設定歸 seller、舊物流整段刪除不留轉接](2026-12-08-fulfillment-b3-execution-decisions.md) |  |
@@ -202,6 +203,7 @@
 | 2026-10-18 | [單體裡的商家治理（整合版）：通報與案件、認定與措施分開、效果由措施推導、通知走事件](2026-10-18-seller-governance-consolidated.md) | superseded by `2026-12-06-seller-governance-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 2026-10-17 | [多語系架構：買家與賣家介面 zh-TW／en，語系由各介面自己的來源決定，admin 只有 zh-TW](2026-10-17-multi-locale-architecture.md) | superseded by `2026-12-06-multi-locale-architecture-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 2026-10-05 | [店家可曝光以事件傳給 Java，legacy 的店家能力拆成上架與接單](2026-10-05-store-exposure-to-legacy.md) | superseded by `2026-11-24-catalog-from-scratch-design.md`（B4 D7，2026-12-13 B4-6d 刪除… |
+| 2026-10-04 | [台灣地址以內政部鄉鎮市區代碼表示，client 的對照表由同一份資料生成](2026-10-04-address-town-code.md) | superseded by `docs/adr/2026-12-16-international-postal-address-model.md`（Will 2026-12-16：平台不是台灣專用，地… |
 | 2026-10-03 | [單體裡的 vendor portal：以邀請為單位的存取、可重複兌換的連結](2026-10-03-vendor-portal-invite-scoped-access.md) | superseded by `2026-11-19-ai-service-monolith-scope.md`（A9-D1：刪站外業者路線與供應商入口，Will 2026-11-19） |
 | 2026-10-02 | [單體裡的賣家 KYC 與 PayUni：身分比對、非同步綁定、個資保留](2026-10-02-seller-kyc-payuni-in-monolith.md) | superseded by 2026-10-19-seller-kyc-payuni-consolidated.md（修訂超過 3 段，整合成一份；本檔保留歷史，現況讀新檔） |
 | 2026-10-02 | [單體裡的商家治理：統一通報、違規與處分分離、通知走事件](2026-10-02-seller-governance-in-monolith.md) | superseded by 2026-10-18-seller-governance-consolidated.md（修訂超過 3 段，整合成一份；本檔保留歷史，現況讀新檔） |

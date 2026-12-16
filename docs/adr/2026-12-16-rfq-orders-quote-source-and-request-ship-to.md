@@ -1,0 +1,56 @@
+# RFQ 成交訂單：訂單以來源區分、明細存快照，收件地址在詢價時確定
+
+| 項目 | 值 |
+|---|---|
+| 狀態 | accepted（Will 2026-12-16） |
+| 領域 | fulfillment |
+| 日期 | 2026-12-16 |
+| 影響範圍 | 未來的 `backend/internal/modules/ordering`（`orders`、`order_items`、`CreateFromAcceptance`）；`backend/internal/modules/procurement`（詢價修訂、報價、接受報價、建單 worker 與 reconciler）；`api/` 的 procurement 契約；website 的詢價元件 |
+| 相關 | 計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 決定 D8；延伸 `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1、D4、D6）；地址模型見 `docs/adr/2026-12-16-international-postal-address-model.md` |
+
+## 脈絡
+
+詢價（RFQ）成交的品項不在商品目錄：買家描述需求，賣家報價，數量是小數加單位（例如 12.5 公斤），賣家在報價時就承諾了數量。B8 讀碼（2026-12-16）確認：procurement 建單只送品名、金額與運費（`procurement/internal/provisioning/provisioning.go` 的 `Command`），Java order-service 把明細的 `sku_id` 存成 NULL（`OrderService.java:265`，`V17` 放寬 NOT NULL）。詢價單只有 `delivery_city`，所以 RFQ 訂單沒有收件地址，賣家也是在不知道確切目的地的情況下報運費。
+
+約束：
+- inherited，不再成立：Java 的 `order_items` 形狀、procurement 的 `Command` 與 tx 外的建單 worker。B8 取代整個 order-service，procurement 是我們的模組，系統未上線（AGENTS.md「上線前不受相容性約束」）。
+- inherited，仍成立：D1 送出即扣庫存；D4 完成時累計銷量；D6 未出貨取消以工作日處理天數計（`internal/platform/bizcalendar`）；N6 售後為整單。
+- external：catalog 沒有隱藏商品的概念，procurement 自己用 `ListPublicProducts` 搜商品；review 已把「訂單明細沒有商品」當合法狀態（`REVIEW_ITEM_HAS_NO_PRODUCT`）。
+
+業界基準（作者記憶，未逐一查證）：commercetools 分 `LineItem`（指向商品型號、受庫存管理）與 `CustomLineItem`（只有名稱與金額）；Shopify 的明細 `variant_id` 可空，是否追蹤庫存是型號的屬性；SAP Ariba、Coupa 的詢價帶 ship-to，報價針對該目的地；詢價內容有實質變更時，既有報價作廢、要求重新報價。
+
+## 考慮過的方案
+
+| 題目 | 方案 | 代價 | 判定 |
+|---|---|---|---|
+| 明細模型 | **C 基準：明細一律存快照；訂單帶 `source_kind`（`CATALOG`／`QUOTE`），CHECK 決定 `sku_id`、`checkout_id`、`quote_acceptance_id` 誰必填** | 庫存與銷量的呼叫端只送 `CATALOG` 明細，篩選有型別依據 | ✓ |
+| | A 建單時建專屬隱藏 SKU | catalog 的列表、搜尋、排行、補貨訂閱、低庫存計數、評價聚合、admin 都要排除；庫存須假造；RFQ 品項可能沒有分類 | ✗ |
+| | B `sku_id` 可空 | null 分不出是 RFQ 還是資料壞了，新路徑忘記判斷就出錯 | ✗ |
+| 收件地址 | **詢價時從地址簿選，詢價修訂存地址快照；建單沿用** | procurement schema、契約、website 表單與詢價 agent 的欄位都要改 | ✓ |
+| | 接受報價時選，城市須等於 `delivery_city` | 價格定案後才換目的地，運費與交期不可信 | ✗ |
+| | 先建單、付款時補 | 地址欄可空，出貨前多一條檢查 | ✗ |
+| 改地址後的舊報價 | **詢價實質變更就產生新修訂，舊報價作廢；接受時報價依據的修訂必須是現行修訂** | 賣家要重新報價 | ✓ |
+| | 舊報價仍可接受 | 貨寄到舊發布凍結的地址 | ✗ |
+| QUOTE 單出貨期限 | **報價必填處理天數（工作日），付款後以 `bizcalendar` 算 `handling_due_at`** | 報價表單多一個必填欄 | ✓ |
+| | 用 `promised_delivery_at` | 可空、語意是送達、不扣假日，接受在承諾前一刻就會立刻逾期取消 | ✗ |
+
+## 決策
+
+- `orders.source_kind` ∈ {`CATALOG`, `QUOTE`}。`QUOTE` 單必有 `quote_acceptance_id`（UNIQUE，冪等鍵）且無 `checkout_id`，`CATALOG` 相反；`CATALOG` 明細必有 `sku_id`，`QUOTE` 明細沒有。CHECK 在 DB 守。
+- 明細存快照：品名、數量、單位、金額。`QUOTE` 明細的數量存報價原值（小數）加單位，金額存整筆貨款含稅，不套「單價×數量」。
+- 扣庫存、還庫存（取消與付款逾時）與 `RecordSales` 只送 `CATALOG` 明細；SKU 銷量只計 `CATALOG`，店家營收計全部。
+- `CreateFromAcceptance` 與接受報價在同一個 transaction（`backend/docs/modules/ordering.md` §8），取代 tx 外的建單 worker 與 reconciler；procurement 的 `ORDER_FAILED` 原因、`order_ref`、`order_job_id` 隨之退場。
+- 收件地址：詢價修訂存地址快照（地址模型依上述地址 ADR），`orders` 的地址欄對兩種來源都必填。報價期間賣家只看得到國家、行政區與城市；完整地址與收件人在建單後才給得標賣家，測試守住。
+- 詢價的實質變更（含地址）產生新修訂，舊報價標成已被取代；接受報價時，報價依據的修訂不是現行修訂就拒絕。
+- `QUOTE` 單運費快照 = 報價的運費；出貨期限 = 付款時間 + 報價的處理天數（工作日），與 `CATALOG` 單同一條 D6 規則。
+- 個資：詢價 agent 只看得到國家、行政區與城市；收件人、電話、地址明細不進 agent 可見的欄位。買家刪除帳號時，以及詢價結案未成交時，清除詢價修訂上的收件人與地址明細；成交後只留在訂單。
+
+## 後果
+
+- 取捨：選 C 不選 A，代價是庫存與銷量的呼叫端要依 `source_kind` 篩選；換來的是 catalog 不出現非商品資料。收件地址前移，代價是 procurement 已遷完的模組要再改一次。
+- 已知限制：賣家只依粗粒度位置估運費，得標後沒有重新議價的路徑。
+- 重新評估：出現多地點詢價（一份詢價送多個地點）時，改成每個送貨地點各一份報價；RFQ 成交須從賣家目錄庫存出貨時，改成報價時選定既有 SKU。
+
+## Followup
+
+- 計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 的 procurement 子步驟：詢價地址、修訂作廢報價、報價處理天數、同 tx 建單與舊機制退場、個資清除、website 詢價元件與 e2e mock。

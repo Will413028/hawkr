@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（儲存：Will 2026-10-01，W-D；共用訊息與 client 的對照：Will 2026-10-04） |
+| 狀態 | superseded by `docs/adr/2026-12-16-international-postal-address-model.md`（Will 2026-12-16：平台不是台灣專用，地址改國際模型，twaddr 降為台灣的地區資料）；原決策段保留歷史 |
 | 領域 | contract |
 | 日期 | 2026-10-04 |
 | 影響範圍 | `internal/platform/twaddr`、`internal/modules/buyer`（收貨地址）、`internal/modules/seller`（店家、KYC 地址）、`api/hawkr/common`、`internal/legacy/buyerserver`、website、admin、buyer-app、seller-app、`packages/hawkr-twaddr-ts` |
