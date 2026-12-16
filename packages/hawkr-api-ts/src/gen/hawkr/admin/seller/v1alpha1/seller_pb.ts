@@ -195,8 +195,6 @@ export type Store = Message<"hawkr.admin.seller.v1alpha1.Store"> & {
   closure?: Closure | undefined;
 
   /**
-   * 店家地址（可以只有鄉鎮市區）；沒有填或個資清除之後不設。
-   *
    * @generated from field: hawkr.common.v1alpha1.PostalAddress address = 17;
    */
   address?: PostalAddress | undefined;
@@ -757,8 +755,6 @@ export type BusinessKYC = Message<"hawkr.admin.seller.v1alpha1.BusinessKYC"> & {
   companyPhone: string;
 
   /**
-   * 公司地址；沒有填時不設。
-   *
    * @generated from field: hawkr.common.v1alpha1.PostalAddress company_address = 5;
    */
   companyAddress?: PostalAddress | undefined;
@@ -866,8 +862,6 @@ export type KYCRegistration = Message<"hawkr.admin.seller.v1alpha1.KYCRegistrati
   address: string;
 
   /**
-   * 地址開頭是現行的「縣市＋鄉鎮市區」時拆出的結果；拆不開（例如科學園區）時不設，只有 address 的原文。
-   *
    * @generated from field: hawkr.common.v1alpha1.PostalAddress postal_address = 4;
    */
   postalAddress?: PostalAddress | undefined;

@@ -52,7 +52,12 @@ test("myStoreJson parses as a GetMyStoreResponse with every field mapped", () =>
 			storeName: "Connect 測試商店",
 			description: "原本的介紹",
 			contactPhone: "0912345678",
-			address: { townCode: "66000290", addressDetail: "東關路一段 100 號" },
+			address: {
+				regionCode: "TW",
+				administrativeArea: "66000",
+				locality: "66000290",
+				addressLines: ["東關路一段 100 號"],
+			},
 			logoUriTemplate: "https://img.test/{preset}/logo.png",
 			etag: "e7",
 			missingRequirements: ["ONBOARDING_COMPLETE", "LOGO"],
@@ -61,7 +66,7 @@ test("myStoreJson parses as a GetMyStoreResponse with every field mapped", () =>
 
 	assert.equal(message.store?.id, "90030001");
 	assert.equal(message.store?.storeCode, "2600000003");
-	assert.equal(message.store?.address?.townCode, "66000290");
+	assert.equal(message.store?.address?.locality, "66000290");
 	assert.equal(
 		message.store?.logo?.uriTemplate,
 		"https://img.test/{preset}/logo.png",

@@ -19,7 +19,12 @@ const STORE: MockStore = {
 	storeName: "預告終止測試商店",
 	description: "用產地故事介紹每日上架的新鮮食材。",
 	contactPhone: "0912345678",
-	address: { townCode: "66000290", addressDetail: "東關路一段 100 號" },
+	address: {
+		regionCode: "TW",
+		administrativeArea: "66000",
+		locality: "66000290",
+		addressLines: ["東關路一段 100 號"],
+	},
 	logoUriTemplate: "https://example.com/{preset}/logo.png",
 };
 

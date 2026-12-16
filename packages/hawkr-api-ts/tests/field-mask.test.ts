@@ -71,7 +71,7 @@ describe("fieldMask", () => {
 			fieldMask(KYCApplicationSchema, ["business.company_address"]).paths,
 		).toEqual(["business.company_address"]);
 		expect(() =>
-			fieldMask(KYCApplicationSchema, ["business.company_address.town_code"]),
+			fieldMask(KYCApplicationSchema, ["business.company_address.locality"]),
 		).toThrow(/不是 oneof 的子訊息/);
 	});
 });

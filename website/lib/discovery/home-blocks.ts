@@ -133,7 +133,7 @@ export function homeBlocksResponseFromRpc(response: {
 }
 
 export function toHomeMerchantItem(store: RecommendedStore): HomeMerchantItem {
-	const location = storeLocation(store.townCode);
+	const location = storeLocation(store);
 	const place = location ? `${location.city} ${location.district}` : "";
 	return {
 		id: store.id,

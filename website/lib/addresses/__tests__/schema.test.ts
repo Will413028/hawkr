@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { addressFormSchema } from "@/lib/addresses/schema";
+import {
+	addressFormSchema,
+	addressFormSchemaFor,
+} from "@/lib/addresses/schema";
 
 describe("addressFormSchema", () => {
 	it("accepts a valid Taiwan mobile and town pair", () => {
@@ -7,7 +10,7 @@ describe("addressFormSchema", () => {
 			receiverName: "王小明",
 			receiverPhone: "0912-345-678",
 			countyCode: "63000",
-			townCode: "63000020",
+			locality: "63000020",
 			detail: "信義路一段 1 號",
 			isDefault: true,
 		});
@@ -20,13 +23,13 @@ describe("addressFormSchema", () => {
 			receiverName: "王小明",
 			receiverPhone: "0912345678",
 			countyCode: "63000",
-			townCode: "66000060",
+			locality: "66000060",
 			detail: "信義路一段 1 號",
 			isDefault: false,
 		});
 
 		expect(result.success).toBe(false);
-		expect(result.error?.flatten().fieldErrors.townCode).toContain(
+		expect(result.error?.flatten().fieldErrors.locality).toContain(
 			"「西屯區」不屬於「臺北市」",
 		);
 	});
@@ -36,7 +39,7 @@ describe("addressFormSchema", () => {
 			receiverName: "王小明",
 			receiverPhone: "0912345678",
 			countyCode: "99999",
-			townCode: "99999999",
+			locality: "99999999",
 			detail: "信義路一段 1 號",
 			isDefault: false,
 		});
@@ -44,7 +47,7 @@ describe("addressFormSchema", () => {
 		expect(result.success).toBe(false);
 		const errors = result.error?.flatten().fieldErrors;
 		expect(errors?.countyCode).toContain("縣市不在台灣行政區清單內");
-		expect(errors?.townCode).toContain("鄉鎮市區不在台灣行政區清單內");
+		expect(errors?.locality).toContain("鄉鎮市區不在台灣行政區清單內");
 	});
 
 	it("rejects an empty town code instead of sending it", () => {
@@ -52,13 +55,13 @@ describe("addressFormSchema", () => {
 			receiverName: "王小明",
 			receiverPhone: "0912345678",
 			countyCode: "63000",
-			townCode: "",
+			locality: "",
 			detail: "信義路一段 1 號",
 			isDefault: false,
 		});
 
 		expect(result.success).toBe(false);
-		expect(result.error?.flatten().fieldErrors.townCode).toContain(
+		expect(result.error?.flatten().fieldErrors.locality).toContain(
 			"請選擇鄉鎮市區",
 		);
 	});
@@ -68,7 +71,7 @@ describe("addressFormSchema", () => {
 			receiverName: "王小明",
 			receiverPhone: "0912345678",
 			countyCode: "63000",
-			townCode: "63000020",
+			locality: "63000020",
 			detail: "路".repeat(256),
 			isDefault: false,
 		});
@@ -84,7 +87,7 @@ describe("addressFormSchema", () => {
 			receiverName: "王小明",
 			receiverPhone: "0212345678",
 			countyCode: "63000",
-			townCode: "63000020",
+			locality: "63000020",
 			detail: "信義路一段 1 號",
 			isDefault: false,
 		});
@@ -100,7 +103,7 @@ describe("addressFormSchema", () => {
 			receiverName: "王小明",
 			receiverPhone: "0912345678",
 			countyCode: "63000",
-			townCode: "63000020",
+			locality: "63000020",
 			isDefault: false,
 		};
 		expect(addressFormSchema.safeParse({ ...base, detail: "1" }).success).toBe(
@@ -118,7 +121,7 @@ describe("addressFormSchema", () => {
 		const base = {
 			receiverPhone: "0912-345-678",
 			countyCode: "63000",
-			townCode: "63000020",
+			locality: "63000020",
 			detail: "信義路一段 1 號",
 			isDefault: false,
 		};
@@ -129,5 +132,23 @@ describe("addressFormSchema", () => {
 			addressFormSchema.safeParse({ ...base, receiverName: "王".repeat(100) })
 				.success,
 		).toBe(true);
+	});
+
+	it("applies the 255 cap to a changed detail but not to an unchanged merged one", () => {
+		const long = `${"一".repeat(150)} ${"二".repeat(150)}`;
+		const base = {
+			receiverName: "王小明",
+			receiverPhone: "0912345678",
+			countyCode: "63000",
+			locality: "63000020",
+			isDefault: false,
+			detail: long,
+		};
+		expect(addressFormSchemaFor(long).safeParse(base).success).toBe(true);
+		expect(addressFormSchemaFor().safeParse(base).success).toBe(false);
+		expect(
+			addressFormSchemaFor(long).safeParse({ ...base, detail: `${long}三` })
+				.success,
+		).toBe(false);
 	});
 });

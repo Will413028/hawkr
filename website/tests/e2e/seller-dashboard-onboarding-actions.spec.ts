@@ -24,7 +24,12 @@ const BASE_STORE: MockStore = {
 	description: "用產地故事介紹每日上架的新鮮食材。",
 	websiteUrl: "https://example.com/hawkr-task-fixture",
 	contactPhone: "0912345678",
-	address: { townCode: "66000290", addressDetail: "東關路一段 100 號" },
+	address: {
+		regionCode: "TW",
+		administrativeArea: "66000",
+		locality: "66000290",
+		addressLines: ["東關路一段 100 號"],
+	},
 	logoUriTemplate: "https://example.com/{preset}/logo.png",
 };
 

@@ -87,8 +87,10 @@ test("關店的原因：賣家自己、終止合作（附措施 ID）、隨帳�
 
 test("地址：縣市＋鄉鎮市區＋明細；沒有地址回 -", () => {
 	const address = create(PostalAddressSchema, {
-		townCode: "63000050",
-		addressDetail: "重慶南路一段 1 號",
+		regionCode: "TW",
+		administrativeArea: "63000",
+		locality: "63000050",
+		addressLines: ["重慶南路一段 1 號"],
 	});
 	assert.equal(addressText(address), "臺北市中正區重慶南路一段 1 號");
 	assert.equal(addressText(undefined), "-");

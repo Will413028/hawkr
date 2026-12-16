@@ -8,7 +8,7 @@ export function recommendedStoriesFromStores(
 	stores: readonly RecommendedStore[],
 ): StoryItem[] {
 	return stores.slice(0, RAIL_SIZE).map((store) => {
-		const location = storeLocation(store.townCode);
+		const location = storeLocation(store);
 		return {
 			id: store.id,
 			storeCode: store.storeCode,

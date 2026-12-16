@@ -22,8 +22,8 @@ describe("storeFormOf", () => {
 			contactMobile: "",
 			supportEmail: "",
 			countyCode: "",
-			townCode: "",
-			addressDetail: "",
+			locality: "",
+			addressLine: "",
 			prize: "",
 			websiteUrl: "",
 		});
@@ -33,12 +33,17 @@ describe("storeFormOf", () => {
 		const form = storeFormOf(
 			create(StoreSchema, {
 				storeName: "山田",
-				address: { townCode: TAIPEI_XINYI, addressDetail: "信義路 1 號" },
+				address: {
+					regionCode: "TW",
+					administrativeArea: TAIPEI_XINYI.slice(0, 5),
+					locality: TAIPEI_XINYI,
+					addressLines: ["信義路 1 號"],
+				},
 			}),
 		);
-		expect(form.townCode).toBe(TAIPEI_XINYI);
+		expect(form.locality).toBe(TAIPEI_XINYI);
 		expect(form.countyCode).toBe(TAIPEI_XINYI.slice(0, 5));
-		expect(form.addressDetail).toBe("信義路 1 號");
+		expect(form.addressLine).toBe("信義路 1 號");
 	});
 });
 
@@ -47,7 +52,12 @@ describe("storeFormChanges", () => {
 		create(StoreSchema, {
 			storeName: "山田",
 			description: "產地直送",
-			address: { townCode: TAIPEI_XINYI, addressDetail: "信義路 1 號" },
+			address: {
+				regionCode: "TW",
+				administrativeArea: TAIPEI_XINYI.slice(0, 5),
+				locality: TAIPEI_XINYI,
+				addressLines: ["信義路 1 號"],
+			},
 		}),
 	);
 
@@ -71,26 +81,30 @@ describe("storeFormChanges", () => {
 
 	it("an address change replaces the whole address", () => {
 		expect(
-			storeFormChanges({ ...baseline, addressDetail: "信義路 2 號" }, baseline),
+			storeFormChanges({ ...baseline, addressLine: "信義路 2 號" }, baseline),
 		).toEqual({
-			address: { townCode: TAIPEI_XINYI, addressDetail: "信義路 2 號" },
+			address: {
+				administrativeArea: TAIPEI_XINYI.slice(0, 5),
+				locality: TAIPEI_XINYI,
+				addressLine: "信義路 2 號",
+			},
 		});
 	});
 
 	it("clearing town and detail clears the address", () => {
 		expect(
 			storeFormChanges(
-				{ ...baseline, countyCode: "", townCode: "", addressDetail: "" },
+				{ ...baseline, countyCode: "", locality: "", addressLine: "" },
 				baseline,
 			),
 		).toEqual({ address: null });
 	});
 
 	it("never sends a detail without a town", () => {
-		expect(storeFormChanges({ ...baseline, townCode: "" }, baseline)).toEqual(
+		expect(storeFormChanges({ ...baseline, locality: "" }, baseline)).toEqual(
 			{},
 		);
-		expect(storeFormAddressError({ ...baseline, townCode: "" })).toBeTruthy();
+		expect(storeFormAddressError({ ...baseline, locality: "" })).toBeTruthy();
 		expect(storeFormAddressError(baseline)).toBeUndefined();
 	});
 });
@@ -99,7 +113,12 @@ describe("storeFormDisplay", () => {
 	it("shows the address as county, town and detail", () => {
 		const form = storeFormOf(
 			create(StoreSchema, {
-				address: { townCode: TAIPEI_XINYI, addressDetail: "信義路 1 號" },
+				address: {
+					regionCode: "TW",
+					administrativeArea: TAIPEI_XINYI.slice(0, 5),
+					locality: TAIPEI_XINYI,
+					addressLines: ["信義路 1 號"],
+				},
 			}),
 		);
 		expect(storeFormDisplay(form, "address")).toMatch(/信義路 1 號$/);
@@ -154,7 +173,12 @@ describe("聯絡資料", () => {
 describe("storeChangesFromKyc", () => {
 	const store = create(StoreSchema, {
 		contactName: "王小明",
-		address: { townCode: TAIPEI_XINYI, addressDetail: "信義路 1 號" },
+		address: {
+			regionCode: "TW",
+			administrativeArea: TAIPEI_XINYI.slice(0, 5),
+			locality: TAIPEI_XINYI,
+			addressLines: ["信義路 1 號"],
+		},
 	});
 	const draft = {
 		contact: {
@@ -164,7 +188,7 @@ describe("storeChangesFromKyc", () => {
 		},
 		address: {
 			countyCode: TAIPEI_XINYI.slice(0, 5),
-			townCode: TAIPEI_XINYI,
+			locality: TAIPEI_XINYI,
 			detail: "信義路 1 號",
 		},
 	};

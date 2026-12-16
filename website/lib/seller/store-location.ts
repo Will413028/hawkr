@@ -5,7 +5,11 @@ export interface StoreLocation {
 	district: string;
 }
 
-export function storeLocation(townCode: string): StoreLocation | undefined {
-	const town = townByCode(townCode);
+export function storeLocation(area: {
+	regionCode: string;
+	locality: string;
+}): StoreLocation | undefined {
+	if (area.regionCode !== "TW") return undefined;
+	const town = townByCode(area.locality);
 	return town ? { city: town.countyName, district: town.name } : undefined;
 }

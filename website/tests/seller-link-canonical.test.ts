@@ -180,7 +180,9 @@ test("home recommended-seller cards link the canonical store_code", async () => 
 		name: "有短碼",
 		logoUrl: "",
 		coverUrl: "",
-		townCode: "",
+		regionCode: "",
+		administrativeArea: "",
+		locality: "",
 	});
 
 	assert.equal(coded.href, `/sellers/${STORE_CODE}`);

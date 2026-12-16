@@ -59,7 +59,10 @@ export function rowBadge(item: StoreListItem): {
 }
 
 export function rowLocation(item: StoreListItem): string {
-	const code = item.store?.address?.townCode ?? "";
-	const town = code ? townByCode(code) : undefined;
+	const address = item.store?.address;
+	const town =
+		address?.regionCode === "TW" && address.locality
+			? townByCode(address.locality)
+			: undefined;
 	return town ? `${town.countyName}${town.name}` : "-";
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { countyCodeOfTownCode } from "@hawkr/twaddr/lookup";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -9,9 +8,10 @@ import { BackLink } from "@/components/shared/BackLink";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import { Input } from "@/components/ui";
 import Button, { buttonClasses } from "@/components/ui/Button";
+import { changedAddressArea } from "@/lib/addresses/repo";
 import {
 	type AddressFormValues,
-	addressFormSchema,
+	addressFormSchemaFor,
 } from "@/lib/addresses/schema";
 import { safeRedirectPath } from "@/lib/auth/redirect";
 import { toastActionResult } from "@/lib/feedback/action-toast";
@@ -59,14 +59,16 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 		mode === "edit" ? addresses.find((a) => a.id === initialId) : undefined;
 	const editRecordMissing = mode === "edit" && !addressesLoading && !editing;
 	const form = useForm<AddressFormValues>({
-		resolver: zodResolver(addressFormSchema),
+		resolver: zodResolver(
+			addressFormSchemaFor(editing?.addressLines.join(" ")),
+		),
 		mode: "onChange",
 		defaultValues: {
 			receiverName: editing?.receiverName ?? "",
 			receiverPhone: editing?.receiverPhone ?? "",
-			countyCode: editing ? countyCodeOfTownCode(editing.townCode) : "",
-			townCode: editing?.townCode ?? "",
-			detail: editing?.addressDetail ?? "",
+			countyCode: editing ? editing.administrativeArea : "",
+			locality: editing?.locality ?? "",
+			detail: editing?.addressLines.join(" ") ?? "",
 			isDefault: editing?.isDefault ?? false,
 		},
 	});
@@ -79,7 +81,7 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 		setValue,
 		watch,
 	} = form;
-	const [countyCode, townCode] = watch(["countyCode", "townCode"]);
+	const [countyCode, locality] = watch(["countyCode", "locality"]);
 	const [formError, setFormError] = React.useState<string | null>(null);
 
 	React.useEffect(() => {
@@ -87,9 +89,9 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 		reset({
 			receiverName: editing.receiverName,
 			receiverPhone: editing.receiverPhone,
-			countyCode: countyCodeOfTownCode(editing.townCode),
-			townCode: editing.townCode,
-			detail: editing.addressDetail,
+			countyCode: editing.administrativeArea,
+			locality: editing.locality,
+			detail: editing.addressLines.join(" "),
 			isDefault: editing.isDefault,
 		});
 	}, [editing, mode, reset]);
@@ -107,17 +109,29 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 		if (mode === "edit" && !editing) return;
 		setFormError(null);
 		try {
-			const body = {
-				receiverName: values.receiverName.trim(),
-				receiverPhone: normalizePhone(values.receiverPhone),
-				townCode: values.townCode,
-				addressDetail: values.detail.trim(),
-				isDefault: values.isDefault,
-			};
+			const receiverName = values.receiverName.trim();
+			const receiverPhone = normalizePhone(values.receiverPhone);
 			if (editing) {
-				await update(editing.id, editing.etag, body);
+				const address = changedAddressArea(editing, {
+					administrativeArea: values.countyCode,
+					locality: values.locality,
+					detail: values.detail,
+				});
+				await update(editing.id, editing.etag, {
+					receiverName,
+					receiverPhone,
+					isDefault: values.isDefault,
+					...(address ? { address } : {}),
+				});
 			} else {
-				await create(body);
+				await create({
+					receiverName,
+					receiverPhone,
+					administrativeArea: values.countyCode,
+					locality: values.locality,
+					addressLines: values.detail.trim() ? [values.detail.trim()] : [],
+					isDefault: values.isDefault,
+				});
 			}
 			toastActionResult(formActionSuccess(undefined, "地址已儲存"));
 			router.push(redirect);
@@ -190,21 +204,21 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 								render={() => (
 									<TownFields
 										countyCode={countyCode}
-										townCode={townCode}
+										locality={locality}
 										onChange={(nextCounty, nextTown) => {
 											setValue("countyCode", nextCounty, {
 												shouldDirty: true,
 												shouldTouch: true,
 												shouldValidate: true,
 											});
-											setValue("townCode", nextTown, {
+											setValue("locality", nextTown, {
 												shouldDirty: true,
 												shouldTouch: Boolean(nextTown),
 												shouldValidate: true,
 											});
 										}}
 										countyError={errorFor("countyCode")}
-										townError={errorFor("townCode")}
+										townError={errorFor("locality")}
 									/>
 								)}
 							/>

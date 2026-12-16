@@ -2,18 +2,18 @@ import type { DefaultErrorText } from "@hawkr/api/connect/errors";
 import { type SubmitError, submitError } from "@hawkr/api/connect/submit";
 import type { Store } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { countyCodeOfTownCode } from "@hawkr/twaddr/lookup";
+import { addressLineOf } from "../addresses/postal";
 import type { StorefrontWriteResult, StoreUpdate } from "./repo";
 import type { StoreContact } from "./store-contact";
 import { type StoreChanges, storeChangesFromKyc } from "./store-form";
 
 export interface StoreFormDraft {
 	contact: StoreContact;
-	address: { countyCode: string; townCode: string; detail: string };
+	address: { countyCode: string; locality: string; detail: string };
 }
 
 export function storeDraftOf(store: Store | undefined): StoreFormDraft {
-	const townCode = store?.address?.townCode ?? "";
+	const locality = store?.address?.locality ?? "";
 	return {
 		contact: {
 			contactName: store?.contactName ?? "",
@@ -21,9 +21,9 @@ export function storeDraftOf(store: Store | undefined): StoreFormDraft {
 			supportEmail: store?.supportEmail ?? "",
 		},
 		address: {
-			countyCode: countyCodeOfTownCode(townCode),
-			townCode,
-			detail: (store?.address?.addressDetail ?? "").trim(),
+			countyCode: store?.address?.administrativeArea ?? "",
+			locality,
+			detail: addressLineOf(store?.address).trim(),
 		},
 	};
 }
@@ -73,7 +73,7 @@ export function createStoreContactSaver(
 			same(mine, base) ? theirs : mine;
 		const addressEdited =
 			draft.address.countyCode !== was.address.countyCode ||
-			!same(draft.address.townCode, was.address.townCode) ||
+			!same(draft.address.locality, was.address.locality) ||
 			!same(draft.address.detail, was.address.detail);
 		adopt(latest);
 		return {

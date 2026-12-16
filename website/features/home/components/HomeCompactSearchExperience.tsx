@@ -34,9 +34,7 @@ function productTitle(product: ProductCard) {
 
 function productMeta(product: ProductCard) {
 	const seller = product.store?.name ?? "";
-	const city = product.store
-		? (storeLocation(product.store.townCode)?.city ?? "")
-		: "";
+	const city = product.store ? (storeLocation(product.store)?.city ?? "") : "";
 	return [city, seller].filter(Boolean).join(" · ") || "Hawkr 市集商品";
 }
 

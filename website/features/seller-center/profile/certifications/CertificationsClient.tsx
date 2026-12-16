@@ -14,7 +14,6 @@ import {
 	SellerAppService,
 	type StoreField,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { countyCodeOfTownCode } from "@hawkr/twaddr/lookup";
 import { sellerKYCStatus } from "@hawkr/ui-text/keys";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -124,7 +123,7 @@ import { PlatformReviewSection } from "./PlatformReviewSection";
 
 interface StoreAddressState {
 	countyCode: string;
-	townCode: string;
+	locality: string;
 	detail: string;
 }
 
@@ -233,7 +232,7 @@ export default function CertificationsClient() {
 	const [docs, setDocs] = React.useState<KycDocs>(EMPTY_KYC_DOCS);
 	const [storeAddress, setStoreAddress] = React.useState<StoreAddressState>({
 		countyCode: "",
-		townCode: "",
+		locality: "",
 		detail: "",
 	});
 	const [storeContact, setStoreContact] =
@@ -682,11 +681,11 @@ export default function CertificationsClient() {
 			...prev,
 			companyName: reg.name || prev.companyName,
 			companyRegisterDate: reg.registerDate || prev.companyRegisterDate,
-			companyCountyCode: reg.townCode
-				? countyCodeOfTownCode(reg.townCode)
+			companyCountyCode: reg.locality
+				? reg.administrativeArea
 				: prev.companyCountyCode,
-			companyTownCode: reg.townCode || prev.companyTownCode,
-			companyAddressDetail: reg.addressDetail || prev.companyAddressDetail,
+			companyLocality: reg.locality || prev.companyLocality,
+			companyAddressLine: reg.addressLine || prev.companyAddressLine,
 		}));
 	}, []);
 
@@ -1529,16 +1528,16 @@ function SectionCompany({
 					countyLabel="公司縣市"
 					townLabel="公司鄉鎮市區"
 					countyCode={form.companyCountyCode}
-					townCode={form.companyTownCode}
-					onChange={(companyCountyCode, companyTownCode) =>
-						setForm((p) => ({ ...p, companyCountyCode, companyTownCode }))
+					locality={form.companyLocality}
+					onChange={(companyCountyCode, companyLocality) =>
+						setForm((p) => ({ ...p, companyCountyCode, companyLocality }))
 					}
 				/>
 				<TextField
 					label={fieldLabel(KYCField.KYC_FIELD_BUSINESS_COMPANY_ADDRESS)}
-					value={form.companyAddressDetail}
-					onChange={(v) => setForm((p) => ({ ...p, companyAddressDetail: v }))}
-					error={errorOf("companyAddressDetail")}
+					value={form.companyAddressLine}
+					onChange={(v) => setForm((p) => ({ ...p, companyAddressLine: v }))}
+					error={errorOf("companyAddressLine")}
 				/>
 				<TextField
 					label={fieldLabel(KYCField.KYC_FIELD_BUSINESS_COMPANY_PHONE)}
@@ -1631,9 +1630,9 @@ function SectionOther({
 					countyLabel="商家所在縣市"
 					townLabel="商家鄉鎮市區"
 					countyCode={storeAddress.countyCode}
-					townCode={storeAddress.townCode}
-					onChange={(countyCode, townCode) =>
-						setStoreAddress((p) => ({ ...p, countyCode, townCode }))
+					locality={storeAddress.locality}
+					onChange={(countyCode, locality) =>
+						setStoreAddress((p) => ({ ...p, countyCode, locality }))
 					}
 				/>
 				<TextField

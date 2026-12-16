@@ -1,9 +1,6 @@
 import type { Store } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import {
-	countyCodeOfTownCode,
-	formatAddress,
-	townByCode,
-} from "@hawkr/twaddr/lookup";
+import { formatAddress, townByCode } from "@hawkr/twaddr/lookup";
+import { addressLineOf } from "../addresses/postal";
 import type { StoreUpdate } from "./repo";
 import {
 	type StoreContact,
@@ -20,8 +17,8 @@ export interface StoreForm {
 	supportEmail: string;
 
 	countyCode: string;
-	townCode: string;
-	addressDetail: string;
+	locality: string;
+	addressLine: string;
 	prize: string;
 	websiteUrl: string;
 }
@@ -29,7 +26,7 @@ export interface StoreForm {
 export type StoreChanges = Omit<StoreUpdate, "etag">;
 
 export function storeFormOf(store: Store | undefined): StoreForm {
-	const townCode = store?.address?.townCode ?? "";
+	const locality = store?.address?.locality ?? "";
 	return {
 		storeName: store?.storeName ?? "",
 		description: store?.description ?? "",
@@ -37,9 +34,9 @@ export function storeFormOf(store: Store | undefined): StoreForm {
 		contactName: store?.contactName ?? "",
 		contactMobile: store?.contactMobile ?? "",
 		supportEmail: store?.supportEmail ?? "",
-		countyCode: townCode ? countyCodeOfTownCode(townCode) : "",
-		townCode,
-		addressDetail: store?.address?.addressDetail ?? "",
+		countyCode: store?.address?.administrativeArea ?? "",
+		locality,
+		addressLine: addressLineOf(store?.address),
 		prize: store?.prize ?? "",
 		websiteUrl: store?.websiteUrl ?? "",
 	};
@@ -71,15 +68,16 @@ export function storeFormChanges(
 		changes.websiteUrl = form.websiteUrl;
 	}
 	if (
-		form.townCode !== baseline.townCode ||
-		form.addressDetail !== baseline.addressDetail
+		form.locality !== baseline.locality ||
+		form.addressLine !== baseline.addressLine
 	) {
-		if (form.townCode) {
+		if (form.locality) {
 			changes.address = {
-				townCode: form.townCode,
-				addressDetail: form.addressDetail,
+				administrativeArea: form.countyCode,
+				locality: form.locality,
+				addressLine: form.addressLine,
 			};
-		} else if (form.addressDetail === "") {
+		} else if (form.addressLine === "") {
 			changes.address = null;
 		}
 	}
@@ -90,7 +88,7 @@ export function storeChangesFromKyc(
 	store: Store | undefined,
 	draft: {
 		contact: StoreContact;
-		address: { countyCode: string; townCode: string; detail: string };
+		address: { countyCode: string; locality: string; detail: string };
 	},
 ): StoreChanges {
 	const baseline = storeFormOf(store);
@@ -101,8 +99,8 @@ export function storeChangesFromKyc(
 			contactMobile: draft.contact.contactMobile.trim(),
 			supportEmail: draft.contact.supportEmail.trim(),
 			countyCode: draft.address.countyCode,
-			townCode: draft.address.townCode,
-			addressDetail: draft.address.detail.trim(),
+			locality: draft.address.locality,
+			addressLine: draft.address.detail.trim(),
 		},
 		baseline,
 	);
@@ -111,7 +109,7 @@ export function storeChangesFromKyc(
 const ADDRESS_INCOMPLETE_MESSAGE = "請選擇縣市與鄉鎮市區";
 
 export function storeFormAddressError(form: StoreForm): string | undefined {
-	if (form.addressDetail.trim() !== "" && form.townCode === "") {
+	if (form.addressLine.trim() !== "" && form.locality === "") {
 		return ADDRESS_INCOMPLETE_MESSAGE;
 	}
 	return undefined;
@@ -119,11 +117,11 @@ export function storeFormAddressError(form: StoreForm): string | undefined {
 
 export function storeAddressInputError(address: {
 	countyCode: string;
-	townCode: string;
+	locality: string;
 	detail: string;
 }): string | undefined {
 	if (
-		address.townCode === "" &&
+		address.locality === "" &&
 		(address.countyCode !== "" || address.detail.trim() !== "")
 	) {
 		return ADDRESS_INCOMPLETE_MESSAGE;
@@ -154,15 +152,15 @@ export function storeFormDisplay(
 	field: StoreChangeField,
 ): string {
 	if (field === "address") {
-		return formatAddress(form.townCode, form.addressDetail);
+		return formatAddress(form.locality, form.addressLine);
 	}
 	return form[field];
 }
 
-export function townLocation(townCode: string): {
+export function townLocation(locality: string): {
 	county: string;
 	town: string;
 } {
-	const town = townByCode(townCode);
+	const town = townByCode(locality);
 	return { county: town?.countyName ?? "", town: town?.name ?? "" };
 }

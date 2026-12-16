@@ -13,8 +13,8 @@ import {
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { formatDate, parseDate } from "@hawkr/api/proto/date";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
-import { countyCodeOfTownCode } from "@hawkr/twaddr/lookup";
 import { sellerKYCField } from "@hawkr/ui-text/keys";
+import { addressLineOf, twPostalAddress } from "../addresses/postal";
 import { sellerAppClient } from "../connect/seller";
 import { optionalText, type UiText } from "../i18n/ui-text";
 import type { AgreementAcceptanceInput } from "./agreements";
@@ -35,8 +35,8 @@ export interface KycForm {
 	companyName: string;
 	companyRegisterDate: string;
 	companyCountyCode: string;
-	companyTownCode: string;
-	companyAddressDetail: string;
+	companyLocality: string;
+	companyAddressLine: string;
 	companyPhone: string;
 }
 
@@ -47,8 +47,8 @@ export const EMPTY_KYC_FORM: KycForm = {
 	companyName: "",
 	companyRegisterDate: "",
 	companyCountyCode: "",
-	companyTownCode: "",
-	companyAddressDetail: "",
+	companyLocality: "",
+	companyAddressLine: "",
 	companyPhone: "",
 };
 
@@ -80,16 +80,15 @@ export function kycTypeOf(app: KYCApplication | null): SellerType | null {
 export function kycFormOf(app: KYCApplication | null): KycForm {
 	if (!app) return { ...EMPTY_KYC_FORM };
 	const business = app.subject.case === "business" ? app.subject.value : null;
-	const townCode = business?.companyAddress?.townCode ?? "";
 	return {
 		sellerType: kycTypeOf(app) ?? "individual",
 		productType: app.productType,
 		taxId: business?.taxId ?? "",
 		companyName: business?.companyName ?? "",
 		companyRegisterDate: formatDate(business?.companyRegisterDate),
-		companyCountyCode: countyCodeOfTownCode(townCode),
-		companyTownCode: townCode,
-		companyAddressDetail: business?.companyAddress?.addressDetail ?? "",
+		companyCountyCode: business?.companyAddress?.administrativeArea ?? "",
+		companyLocality: business?.companyAddress?.locality ?? "",
+		companyAddressLine: addressLineOf(business?.companyAddress),
 		companyPhone: business?.companyPhone ?? "",
 	};
 }
@@ -128,9 +127,9 @@ const MASK_PATHS_OF_FORM_KEY: Partial<Record<keyof KycForm, string[]>> = {
 	taxId: ["business.tax_id"],
 	companyName: ["business.company_name"],
 	companyRegisterDate: ["business.company_register_date"],
-	companyTownCode: ["business.company_address"],
+	companyLocality: ["business.company_address"],
 	companyCountyCode: ["business.company_address"],
-	companyAddressDetail: ["business.company_address"],
+	companyAddressLine: ["business.company_address"],
 	companyPhone: ["business.company_phone"],
 };
 
@@ -224,17 +223,18 @@ export function buildSaveKycDraftRequest(
 			}
 		}
 		const addressChanged =
-			form.companyTownCode !== baseline.companyTownCode ||
-			form.companyAddressDetail !== baseline.companyAddressDetail;
+			form.companyLocality !== baseline.companyLocality ||
+			form.companyAddressLine !== baseline.companyAddressLine;
 		if (addressChanged) {
-			if (form.companyTownCode) {
+			if (form.companyLocality) {
 				paths.push(bizPath("companyAddress"));
-				biz.companyAddress = {
-					townCode: form.companyTownCode,
-					addressDetail: form.companyAddressDetail,
-				};
+				biz.companyAddress = twPostalAddress({
+					administrativeArea: form.companyCountyCode,
+					locality: form.companyLocality,
+					addressLine: form.companyAddressLine,
+				});
 				touchesBranch = true;
-			} else if (form.companyAddressDetail === "") {
+			} else if (form.companyAddressLine === "") {
 				paths.push(bizPath("companyAddress"));
 				touchesBranch = true;
 			}
@@ -383,7 +383,7 @@ const FORM_KEY_OF_FIELD: Partial<Record<KYCField, keyof KycForm>> = {
 	[KYCField.KYC_FIELD_BUSINESS_TAX_ID]: "taxId",
 	[KYCField.KYC_FIELD_BUSINESS_COMPANY_REGISTER_DATE]: "companyRegisterDate",
 	[KYCField.KYC_FIELD_BUSINESS_COMPANY_PHONE]: "companyPhone",
-	[KYCField.KYC_FIELD_BUSINESS_COMPANY_ADDRESS]: "companyAddressDetail",
+	[KYCField.KYC_FIELD_BUSINESS_COMPANY_ADDRESS]: "companyAddressLine",
 };
 
 export function kycFormKeyOfDraftPath(path: string): keyof KycForm | undefined {
@@ -542,8 +542,9 @@ export async function cancelKyc(
 export interface BusinessLookup {
 	name: string;
 	registerDate: string;
-	townCode: string;
-	addressDetail: string;
+	administrativeArea: string;
+	locality: string;
+	addressLine: string;
 }
 
 export function businessLookupOf(
@@ -554,8 +555,9 @@ export function businessLookupOf(
 	return {
 		name: reg.name,
 		registerDate: formatDate(reg.setupDate),
-		townCode: postal?.townCode ?? "",
-		addressDetail: postal?.townCode ? postal.addressDetail : reg.address,
+		administrativeArea: postal?.administrativeArea ?? "",
+		locality: postal?.locality ?? "",
+		addressLine: postal?.locality ? addressLineOf(postal) : reg.address,
 	};
 }
 

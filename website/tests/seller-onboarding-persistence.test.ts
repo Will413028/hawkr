@@ -16,7 +16,12 @@ const submitted: ApplyStoreInput = {
 	storeName: "山漾食品",
 	description: "山裡的好味道",
 	contactPhone: "0911111111",
-	address: { townCode: "66000290", addressDetail: "東關路一段100號" },
+	address: {
+		regionCode: "TW",
+		administrativeArea: "66000",
+		locality: "66000290",
+		addressLines: ["東關路一段100號"],
+	},
 	acceptedAgreements: [
 		{ kind: AgreementKind.SELLER_TERMS, version: "2026-10-16" },
 	],
@@ -66,7 +71,12 @@ test("updates a store that registration already created, with its etag", async (
 			storeName: "山漾食品",
 			description: "山裡的好味道",
 			contactPhone: "0911111111",
-			address: { townCode: "66000290", addressDetail: "東關路一段100號" },
+			address: {
+				regionCode: "TW",
+				administrativeArea: "66000",
+				locality: "66000290",
+				addressLines: ["東關路一段100號"],
+			},
 		},
 	]);
 	assert.equal(persisted.etag, "updated-etag");
@@ -111,7 +121,12 @@ test("only lists the fields the form filled; the rest of the store is untouched"
 	const { calls, deps } = depsWith({
 		fetchStore: async () => ({
 			store: store("e3", {
-				address: { townCode: "66000290", addressDetail: "志學村1號" },
+				address: {
+					regionCode: "TW",
+					administrativeArea: "66000",
+					locality: "66000290",
+					addressLines: ["志學村1號"],
+				},
 			} as Partial<Store>),
 		}),
 	});

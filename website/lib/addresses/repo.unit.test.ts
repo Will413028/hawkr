@@ -11,6 +11,7 @@ vi.mock("../connect/buyer", () => ({ buyerAppClient: () => rpc }));
 
 import {
 	addressText,
+	changedAddressArea,
 	createAddress,
 	fetchAddresses,
 	setDefaultAddress,
@@ -25,9 +26,12 @@ describe("address etag", () => {
 			updateAddress("12", "v1", {
 				receiverName: "甲",
 				receiverPhone: "0912345678",
-				townCode: "63000050",
-				addressDetail: "一號",
 				isDefault: false,
+				address: {
+					administrativeArea: "63000",
+					locality: "63000050",
+					addressLines: ["一號"],
+				},
 			}),
 		).rejects.toThrow("版本衝突");
 		expect(rpc.getAddress).not.toHaveBeenCalled();
@@ -84,18 +88,32 @@ describe("address wire shape", () => {
 	const input = {
 		receiverName: "甲",
 		receiverPhone: "0912345678",
-		townCode: "63000050",
-		addressDetail: "一號",
+		administrativeArea: "63000",
+		locality: "63000050",
+		addressLines: ["一號"],
 		isDefault: false,
+	};
+
+	const updateInput = {
+		receiverName: input.receiverName,
+		receiverPhone: input.receiverPhone,
+		isDefault: false,
+		address: {
+			administrativeArea: input.administrativeArea,
+			locality: input.locality,
+			addressLines: input.addressLines,
+		},
 	};
 
 	it("writes postal_address as one mask path on update", async () => {
 		rpc.updateAddress.mockReset().mockResolvedValue({});
-		await updateAddress("12", "v1", input);
+		await updateAddress("12", "v1", updateInput);
 		const request = rpc.updateAddress.mock.calls[0][0];
 		expect(request.address.postalAddress).toEqual({
-			townCode: "63000050",
-			addressDetail: "一號",
+			regionCode: "TW",
+			administrativeArea: "63000",
+			locality: "63000050",
+			addressLines: ["一號"],
 		});
 		expect(request.updateMask.paths).toContain("postal_address");
 		expect(request.updateMask.paths).not.toContain("city");
@@ -104,7 +122,7 @@ describe("address wire shape", () => {
 
 	it("lists exactly the fields the form owns in the update mask", async () => {
 		rpc.updateAddress.mockReset().mockResolvedValue({});
-		await updateAddress("12", "v1", input);
+		await updateAddress("12", "v1", updateInput);
 		expect(rpc.updateAddress.mock.calls[0][0].updateMask.paths).toEqual([
 			"receiver_name",
 			"receiver_phone",
@@ -118,14 +136,81 @@ describe("address wire shape", () => {
 			address: {
 				id: "1",
 				etag: "v1",
-				postalAddress: { townCode: "63000050", addressDetail: "一號" },
+				postalAddress: {
+					regionCode: "TW",
+					postalCode: "100",
+					administrativeArea: "63000",
+					locality: "63000050",
+					addressLines: ["一號"],
+				},
 			},
 		});
 		const created = await createAddress(input);
 		expect(rpc.createAddress.mock.calls[0][0].address.postalAddress).toEqual({
-			townCode: "63000050",
-			addressDetail: "一號",
+			regionCode: "TW",
+			administrativeArea: "63000",
+			locality: "63000050",
+			addressLines: ["一號"],
 		});
 		expect(created && addressText(created)).toBe("臺北市中正區一號");
+	});
+});
+
+describe("unchanged address on update", () => {
+	const loaded = {
+		administrativeArea: "63000",
+		locality: "63000050",
+		addressLines: ["一號", "二樓"],
+	};
+
+	it("keeps postal_address out of the mask and the request when only the receiver changes", async () => {
+		rpc.updateAddress.mockReset().mockResolvedValue({});
+		const address = changedAddressArea(loaded, {
+			administrativeArea: "63000",
+			locality: "63000050",
+			detail: "一號 二樓",
+		});
+		expect(address).toBeUndefined();
+		await updateAddress("12", "v1", {
+			receiverName: "乙",
+			receiverPhone: "0912345678",
+			isDefault: false,
+		});
+		const request = rpc.updateAddress.mock.calls[0][0];
+		expect(request.updateMask.paths).not.toContain("postal_address");
+		expect(request.address).not.toHaveProperty("postalAddress");
+	});
+
+	it("sends one line and lists postal_address once the detail changes", async () => {
+		rpc.updateAddress.mockReset().mockResolvedValue({});
+		const address = changedAddressArea(loaded, {
+			administrativeArea: "63000",
+			locality: "63000050",
+			detail: "一號 三樓",
+		});
+		await updateAddress("12", "v1", {
+			receiverName: "乙",
+			receiverPhone: "0912345678",
+			isDefault: false,
+			...(address ? { address } : {}),
+		});
+		const request = rpc.updateAddress.mock.calls[0][0];
+		expect(request.updateMask.paths).toContain("postal_address");
+		expect(request.address.postalAddress).toEqual({
+			regionCode: "TW",
+			administrativeArea: "63000",
+			locality: "63000050",
+			addressLines: ["一號 三樓"],
+		});
+	});
+
+	it("treats a changed county or town as a change", () => {
+		expect(
+			changedAddressArea(loaded, {
+				administrativeArea: "63000",
+				locality: "63000010",
+				detail: "一號 二樓",
+			}),
+		).toBeDefined();
 	});
 });

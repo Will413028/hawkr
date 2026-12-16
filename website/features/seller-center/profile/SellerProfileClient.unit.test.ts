@@ -192,7 +192,12 @@ const FIRST: Init = {
 		storeName: "山田農場",
 		description: "原本的介紹",
 		etag: "e1",
-		address: { townCode: "66000290", addressDetail: "東關路一段 100 號" },
+		address: {
+			regionCode: "TW",
+			administrativeArea: "66000",
+			locality: "66000290",
+			addressLines: ["東關路一段 100 號"],
+		},
 	},
 };
 

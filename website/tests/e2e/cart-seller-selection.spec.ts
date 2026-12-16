@@ -192,7 +192,9 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 							storeCode: storeId,
 							name: storeId === "901" ? FARM : FISHERY,
 							status: "STORE_CARD_STATUS_OPEN",
-							townCode: "",
+							regionCode: "",
+							administrativeArea: "",
+							locality: "",
 						},
 						lines: storeLines.map(({ storeId: _storeId, ...line }) => line),
 						selectedSubtotal: String(
@@ -220,8 +222,8 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 			id: "selection-address",
 			receiverName: "測試收件人",
 			receiverPhone: "0912345678",
-			townCode: "63000050",
-			addressDetail: "測試路 1 號",
+			locality: "63000050",
+			addressLine: "測試路 1 號",
 			defaultAddress: true,
 		},
 	]);

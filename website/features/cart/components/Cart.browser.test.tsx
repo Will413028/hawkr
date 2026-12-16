@@ -153,7 +153,9 @@ function previewGroup(
 			storeCode: seller.sellerStoreId,
 			name: seller.sellerName,
 			status: StoreCardStatus.OPEN,
-			townCode: "",
+			regionCode: "",
+			administrativeArea: "",
+			locality: "",
 		}),
 		lines,
 		selectedSubtotal: lines.reduce(
@@ -296,8 +298,10 @@ const addresses: Address[] = [
 		etag: "preview",
 		receiverName: "預覽收件人",
 		receiverPhone: "0900000000",
-		townCode: "63000050",
-		addressDetail: "預覽路一段 100 號 12 樓（僅供元件預覽）",
+		postalCode: "100",
+		administrativeArea: "63000",
+		locality: "63000050",
+		addressLines: ["預覽路一段 100 號 12 樓（僅供元件預覽）"],
 		isDefault: true,
 	},
 	{
@@ -305,9 +309,12 @@ const addresses: Address[] = [
 		etag: "preview",
 		receiverName: "預覽辦公室",
 		receiverPhone: "0900000001",
-		townCode: "65000010",
-		addressDetail:
+		postalCode: "220",
+		administrativeArea: "65000",
+		locality: "65000010",
+		addressLines: [
 			"預覽大道二段 200 巷 12 弄 8 號 15 樓之 2，請交由管理室代收（僅供元件預覽）",
+		],
 		isDefault: false,
 	},
 ];
@@ -738,7 +745,7 @@ async function playAddress(container: HTMLElement) {
 	await expectAbsent(() => screen.queryByRole("dialog"));
 	await expectTextContains(
 		() => canvas.getByRole("button", { name: /收件地址/ }),
-		addresses[1].addressDetail,
+		addresses[1].addressLines[0],
 	);
 	await userEvent.click(canvas.getByRole("button", { name: /收件地址/ }));
 	await findDialog("選擇收件地址");

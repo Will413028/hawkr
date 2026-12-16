@@ -184,8 +184,8 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 					id: "101",
 					receiverName: "路由測試收件人",
 					receiverPhone: "0912345678",
-					townCode: "63000050",
-					addressDetail: "測試路1號",
+					locality: "63000050",
+					addressLine: "測試路1號",
 					defaultAddress: true,
 				},
 			]);

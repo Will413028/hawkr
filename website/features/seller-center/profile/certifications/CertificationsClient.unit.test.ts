@@ -1198,13 +1198,23 @@ describe("店家聯絡資料：自動儲存與缺項", () => {
 		mocks.store = {
 			etag: "s1",
 			supportEmail: "old@example.com",
-			address: { townCode: "63000050", addressDetail: "舊路一號" },
+			address: {
+				regionCode: "TW",
+				administrativeArea: "63000",
+				locality: "63000050",
+				addressLines: ["舊路一號"],
+			},
 		};
 		const latest = {
 			etag: "s7",
 			contactMobile: "0911222333",
 			supportEmail: "new@example.com",
-			address: { townCode: "64000120", addressDetail: "新路二號" },
+			address: {
+				regionCode: "TW",
+				administrativeArea: "64000",
+				locality: "64000120",
+				addressLines: ["新路二號"],
+			},
 		};
 		mocks.updateMyStore.mockRejectedValueOnce(conflict());
 		mocks.updateMyStore.mockImplementation(
@@ -1425,7 +1435,12 @@ describe("店家地址：以鄉鎮市區代碼寫到店家", () => {
 	it("地址相對於店家有改才自動寫入", async () => {
 		mocks.store = {
 			etag: "s1",
-			address: { townCode: "63000010", addressDetail: "某路 1 號" },
+			address: {
+				regionCode: "TW",
+				administrativeArea: "63000",
+				locality: "63000010",
+				addressLines: ["某路 1 號"],
+			},
 		};
 		kycStore.set(app({ missingFields: [] }));
 		mocks.submitKyc.mockResolvedValue(
@@ -1439,7 +1454,11 @@ describe("店家地址：以鄉鎮市區代碼寫到店家", () => {
 		await autosave();
 		expect(mocks.updateMyStore).toHaveBeenCalledWith({
 			etag: "s1",
-			address: { townCode: "63000010", addressDetail: "某路 2 號" },
+			address: {
+				administrativeArea: "63000",
+				locality: "63000010",
+				addressLine: "某路 2 號",
+			},
 		});
 	});
 

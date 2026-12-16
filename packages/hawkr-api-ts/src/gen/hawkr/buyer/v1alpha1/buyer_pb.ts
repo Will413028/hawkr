@@ -143,8 +143,6 @@ export type Address = Message<"hawkr.buyer.v1alpha1.Address"> & {
   receiverPhone: string;
 
   /**
-   * 收貨的地點；明細必填（1–255 字）。update_mask 列 postal_address 時整個換成請求的地址。
-   *
    * @generated from field: hawkr.common.v1alpha1.PostalAddress postal_address = 4;
    */
   postalAddress?: PostalAddress | undefined;

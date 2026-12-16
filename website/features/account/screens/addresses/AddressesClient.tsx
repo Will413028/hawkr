@@ -1,6 +1,5 @@
 "use client";
 
-import { countyCodeOfTownCode } from "@hawkr/twaddr/lookup";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -19,11 +18,13 @@ import { CartSheetPortal } from "@/features/cart/components/CartSheetPortal";
 import {
 	type Address,
 	type AddressInput,
+	type AddressUpdate,
 	addressText,
+	changedAddressArea,
 } from "@/lib/addresses/repo";
 import {
 	type AddressFormValues,
-	addressFormSchema,
+	addressFormSchemaFor,
 } from "@/lib/addresses/schema";
 import { toastActionResult } from "@/lib/feedback/action-toast";
 import {
@@ -199,20 +200,22 @@ function AddressPickerSheet({
 	editTarget?: Address | null;
 	onSelectDefault: (id: string) => Promise<void>;
 	onCreate: (body: AddressInput) => Promise<void>;
-	onUpdate?: (id: string, etag: string, body: AddressInput) => Promise<void>;
+	onUpdate?: (id: string, etag: string, body: AddressUpdate) => Promise<void>;
 	onClose: () => void;
 }) {
 	const [adding, setAdding] = React.useState(false);
 	const [editingId, setEditingId] = React.useState<string | null>(null);
 	const [selectingId, setSelectingId] = React.useState<string | null>(null);
 	const form = useForm<AddressFormValues>({
-		resolver: zodResolver(addressFormSchema),
+		resolver: zodResolver(
+			addressFormSchemaFor(editTarget?.addressLines.join(" ")),
+		),
 		mode: "onChange",
 		defaultValues: {
 			receiverName: "",
 			receiverPhone: "",
 			countyCode: "",
-			townCode: "",
+			locality: "",
 			detail: "",
 			isDefault: false,
 		},
@@ -226,7 +229,7 @@ function AddressPickerSheet({
 		setValue,
 		watch,
 	} = form;
-	const [countyCode, townCode] = watch(["countyCode", "townCode"]);
+	const [countyCode, locality] = watch(["countyCode", "locality"]);
 	const [formError, setFormError] = React.useState<string | null>(null);
 
 	const resetForm = React.useCallback(() => {
@@ -257,9 +260,9 @@ function AddressPickerSheet({
 			reset({
 				receiverName: editTarget.receiverName,
 				receiverPhone: editTarget.receiverPhone,
-				countyCode: countyCodeOfTownCode(editTarget.townCode),
-				townCode: editTarget.townCode,
-				detail: editTarget.addressDetail,
+				countyCode: editTarget.administrativeArea,
+				locality: editTarget.locality,
+				detail: editTarget.addressLines.join(" "),
 				isDefault: editTarget.isDefault,
 			});
 			setFormError(null);
@@ -275,16 +278,29 @@ function AddressPickerSheet({
 
 	const submitAddress = handleSubmit(async (values) => {
 		setFormError(null);
+		const receiverName = values.receiverName.trim();
+		const receiverPhone = normalizePhone(values.receiverPhone);
 		const body: AddressInput = {
-			receiverName: values.receiverName.trim(),
-			receiverPhone: normalizePhone(values.receiverPhone),
-			townCode: values.townCode,
-			addressDetail: values.detail.trim(),
+			receiverName,
+			receiverPhone,
+			administrativeArea: values.countyCode,
+			locality: values.locality,
+			addressLines: values.detail.trim() ? [values.detail.trim()] : [],
 			isDefault: values.isDefault,
 		};
 		try {
 			if (editingId && editTarget && onUpdate) {
-				await onUpdate(editTarget.id, editTarget.etag, body);
+				const address = changedAddressArea(editTarget, {
+					administrativeArea: values.countyCode,
+					locality: values.locality,
+					detail: values.detail,
+				});
+				await onUpdate(editTarget.id, editTarget.etag, {
+					receiverName,
+					receiverPhone,
+					isDefault: values.isDefault,
+					...(address ? { address } : {}),
+				});
 				toastActionResult(formActionSuccess(undefined, "地址已更新"));
 				onClose();
 				return;
@@ -435,21 +451,21 @@ function AddressPickerSheet({
 										render={() => (
 											<TownFields
 												countyCode={countyCode}
-												townCode={townCode}
+												locality={locality}
 												onChange={(nextCounty, nextTown) => {
 													setValue("countyCode", nextCounty, {
 														shouldDirty: true,
 														shouldTouch: true,
 														shouldValidate: true,
 													});
-													setValue("townCode", nextTown, {
+													setValue("locality", nextTown, {
 														shouldDirty: true,
 														shouldTouch: Boolean(nextTown),
 														shouldValidate: true,
 													});
 												}}
 												countyError={errorFor("countyCode")}
-												townError={errorFor("townCode")}
+												townError={errorFor("locality")}
 											/>
 										)}
 									/>

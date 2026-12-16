@@ -130,6 +130,6 @@ test("onboarding keeps the typed address without calling address validation", ()
 	assert.doesNotMatch(onboarding, /已略過地址驗證|addrVerif/);
 	assert.match(
 		onboarding,
-		/address: townCode\s*\? \{ townCode, addressDetail: addressDetail\.trim\(\) \}\s*: undefined/,
+		/address: locality\s*\? \{\s*administrativeArea: countyCode,\s*locality,\s*addressLine: addressLine\.trim\(\),?\s*\}\s*: undefined/,
 	);
 });

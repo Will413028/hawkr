@@ -8,7 +8,7 @@ const COUNTY_ITEMS = COUNTIES.map((c) => ({ value: c.code, label: c.name }));
 
 export function TownFields({
 	countyCode,
-	townCode,
+	locality,
 	onChange,
 	countyError,
 	townError,
@@ -18,8 +18,8 @@ export function TownFields({
 	townLabel = "鄉鎮市區",
 }: {
 	countyCode: string;
-	townCode: string;
-	onChange: (countyCode: string, townCode: string) => void;
+	locality: string;
+	onChange: (countyCode: string, locality: string) => void;
 	countyError?: string;
 	townError?: string;
 	disabled?: boolean;
@@ -32,7 +32,7 @@ export function TownFields({
 		() => towns.map((t) => ({ value: t.code, label: t.name })),
 		[towns],
 	);
-	const townValue = towns.some((t) => t.code === townCode) ? townCode : "";
+	const townValue = towns.some((t) => t.code === locality) ? locality : "";
 	const canPickTown = towns.length > 0;
 
 	return (
@@ -47,9 +47,9 @@ export function TownFields({
 				value={countyCode || undefined}
 				onChange={(nextCounty) => {
 					const keep = townsByCounty(nextCounty).some(
-						(t) => t.code === townCode,
+						(t) => t.code === locality,
 					);
-					onChange(nextCounty, keep ? townCode : "");
+					onChange(nextCounty, keep ? locality : "");
 				}}
 				items={COUNTY_ITEMS}
 				searchable

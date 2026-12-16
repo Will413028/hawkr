@@ -11,29 +11,36 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/common/v1alpha1/postal_address.proto.
  */
 export const file_hawkr_common_v1alpha1_postal_address: GenFile = /*@__PURE__*/
-  fileDesc("CipoYXdrci9jb21tb24vdjFhbHBoYTEvcG9zdGFsX2FkZHJlc3MucHJvdG8SFWhhd2tyLmNvbW1vbi52MWFscGhhMSI/Cg1Qb3N0YWxBZGRyZXNzEhYKCXRvd25fY29kZRgBIAEoCUID4EECEhYKDmFkZHJlc3NfZGV0YWlsGAIgASgJYgZwcm90bzM", [file_google_api_field_behavior]);
+  fileDesc("CipoYXdrci9jb21tb24vdjFhbHBoYTEvcG9zdGFsX2FkZHJlc3MucHJvdG8SFWhhd2tyLmNvbW1vbi52MWFscGhhMSKEAQoNUG9zdGFsQWRkcmVzcxIYCgtyZWdpb25fY29kZRgBIAEoCUID4EECEhMKC3Bvc3RhbF9jb2RlGAIgASgJEhsKE2FkbWluaXN0cmF0aXZlX2FyZWEYAyABKAkSEAoIbG9jYWxpdHkYBCABKAkSFQoNYWRkcmVzc19saW5lcxgFIAMoCWIGcHJvdG8z", [file_google_api_field_behavior]);
 
 /**
- * PostalAddress 是台灣的地址：內政部的 8 碼鄉鎮市區代碼加上其後的明細（ADR 2026-10-04-address-town-code）。
- * 縣市是代碼的前 5 碼，郵遞區號與中文名稱由 client 以同一份代碼表推導，API 不回傳。兩個欄位一起修改，所以 update_mask 的
- * 路徑是持有它的欄位（例如 address），整個換掉。
- *
  * @generated from message hawkr.common.v1alpha1.PostalAddress
  */
 export type PostalAddress = Message<"hawkr.common.v1alpha1.PostalAddress"> & {
   /**
-   * 內政部現行的 8 碼鄉鎮市區代碼；不是現行的代碼回 invalid_argument。
-   *
-   * @generated from field: string town_code = 1;
+   * @generated from field: string region_code = 1;
    */
-  townCode: string;
+  regionCode: string;
 
   /**
-   * 縣市與鄉鎮市區之後的地址，最多 255 字。收貨地址一定要有明細（至少 1 字）；店家可以只填鄉鎮市區，沒有明細時是空字串。
-   *
-   * @generated from field: string address_detail = 2;
+   * @generated from field: string postal_code = 2;
    */
-  addressDetail: string;
+  postalCode: string;
+
+  /**
+   * @generated from field: string administrative_area = 3;
+   */
+  administrativeArea: string;
+
+  /**
+   * @generated from field: string locality = 4;
+   */
+  locality: string;
+
+  /**
+   * @generated from field: repeated string address_lines = 5;
+   */
+  addressLines: string[];
 };
 
 /**

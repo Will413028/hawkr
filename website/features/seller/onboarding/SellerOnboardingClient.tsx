@@ -80,8 +80,8 @@ export default function SellerOnboardingClient() {
 	const [storeName, setStoreName] = React.useState("");
 	const [description, setDescription] = React.useState("");
 	const [countyCode, setCountyCode] = React.useState("");
-	const [townCode, setTownCode] = React.useState("");
-	const [addressDetail, setAddressDetail] = React.useState("");
+	const [locality, setLocality] = React.useState("");
+	const [addressLine, setAddressLine] = React.useState("");
 
 	const [submitting, setSubmitting] = React.useState(false);
 	const [pendingAction, setPendingAction] = React.useState<
@@ -173,8 +173,12 @@ export default function SellerOnboardingClient() {
 						? acceptancesOf(SELLER_TERMS_KINDS)
 						: [],
 				description: description.trim() || undefined,
-				address: townCode
-					? { townCode, addressDetail: addressDetail.trim() }
+				address: locality
+					? {
+							administrativeArea: countyCode,
+							locality,
+							addressLine: addressLine.trim(),
+						}
 					: undefined,
 			},
 			{
@@ -211,10 +215,10 @@ export default function SellerOnboardingClient() {
 			const form = storeFormOf(store);
 			setStoreName((current) => current || form.storeName);
 			setDescription((current) => current || form.description);
-			if (!townCode && form.townCode) {
+			if (!locality && form.locality) {
 				setCountyCode(form.countyCode);
-				setTownCode(form.townCode);
-				setAddressDetail((current) => current || form.addressDetail);
+				setLocality(form.locality);
+				setAddressLine((current) => current || form.addressLine);
 			}
 			return undefined;
 		},
@@ -269,10 +273,10 @@ export default function SellerOnboardingClient() {
 	const visibleRefusal = openingBlock ?? refusal;
 	const visibleRefusalMessage = visibleRefusal?.message;
 	const termsReady = !willApplyStore || termsAccepted;
-	const { county: cityValue, town: districtValue } = townLocation(townCode);
+	const { county: cityValue, town: districtValue } = townLocation(locality);
 	const storeReady =
 		storeName.trim().length > 0 &&
-		Boolean(cityValue && districtValue && addressDetail.trim()) &&
+		Boolean(cityValue && districtValue && addressLine.trim()) &&
 		sellerStatusReady &&
 		termsReady &&
 		!openingBlocked &&
@@ -336,10 +340,10 @@ export default function SellerOnboardingClient() {
 						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 							<TownFields
 								countyCode={countyCode}
-								townCode={townCode}
+								locality={locality}
 								onChange={(nextCounty, nextTown) => {
 									setCountyCode(nextCounty);
-									setTownCode(nextTown);
+									setLocality(nextTown);
 								}}
 							/>
 						</div>
@@ -348,9 +352,9 @@ export default function SellerOnboardingClient() {
 							variant="bordered"
 							size="lg"
 							label="路名門牌"
-							value={addressDetail}
+							value={addressLine}
 							placeholder="例：松仁路 100 號"
-							onChange={(e) => setAddressDetail(e.target.value)}
+							onChange={(e) => setAddressLine(e.target.value)}
 						/>
 						<Textarea
 							variant="bordered"

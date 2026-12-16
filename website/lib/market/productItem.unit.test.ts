@@ -18,7 +18,8 @@ const base: ProductCard = {
 		id: "1001",
 		storeCode: "shop1",
 		name: "茶園",
-		townCode: "",
+		regionCode: "",
+		locality: "",
 		logoUrl: "",
 	},
 };

@@ -14,7 +14,7 @@ const store = (etag: string, extra: Record<string, string> = {}) =>
 
 const draft = (contactName: string, contactMobile = "", supportEmail = "") => ({
 	contact: { contactName, contactMobile, supportEmail },
-	address: { countyCode: "", townCode: "", detail: "" },
+	address: { countyCode: "", locality: "", detail: "" },
 });
 
 function deferred<T>() {

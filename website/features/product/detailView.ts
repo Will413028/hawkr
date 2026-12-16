@@ -49,8 +49,12 @@ export function isProductId(id: string): boolean {
 	return PRODUCT_ID.test(id);
 }
 
-export function storeLocation(townCode: string): string {
-	const town = townByCode(townCode);
+export function storeLocation(area: {
+	regionCode: string;
+	locality: string;
+}): string {
+	if (area.regionCode !== "TW") return "";
+	const town = townByCode(area.locality);
 	return town ? `${town.countyName}${town.name}` : "";
 }
 
@@ -83,7 +87,7 @@ export function productDetailView(
 						storeCode: store.storeCode,
 						name: store.name?.trim() ?? "",
 						...(store.logo ? { logo: store.logo } : {}),
-						location: storeLocation(store.townCode),
+						location: storeLocation(store),
 					},
 				}
 			: {}),

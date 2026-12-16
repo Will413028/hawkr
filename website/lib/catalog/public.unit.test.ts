@@ -153,7 +153,9 @@ describe("catalog public reads", () => {
 				id: "s1",
 				storeCode: "abc",
 				name: " 小農 ",
-				townCode: "63000010",
+				regionCode: "TW",
+				administrativeArea: "63000",
+				locality: "63000010",
 				status,
 			});
 		const open = toProductCard(

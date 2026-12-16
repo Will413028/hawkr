@@ -21,7 +21,9 @@ function response(over: Record<string, unknown> = {}) {
 			storeCode: STORE_CODE,
 			storeName: "花蓮小鋪",
 			description: "介紹",
-			townCode: "10015010",
+			regionCode: "TW",
+			administrativeArea: "10015",
+			locality: "10015010",
 			prize: "",
 			websiteUrl: "",
 			logo: { uriTemplate: "https://m.example/i/{preset}/logo.png" },
@@ -55,12 +57,19 @@ describe("fetchPublicStore", () => {
 		expect(view).not.toHaveProperty("ratingAverage");
 	});
 
-	it("maps town_code to county and district names, and nothing finer", async () => {
+	it("maps locality to county and district names, and nothing finer", async () => {
 		client.getStore.mockResolvedValue(response());
 		const view = await fetchPublicStore(STORE_CODE);
 		expect(view?.city).toBeTruthy();
 		expect(view?.district).toBeTruthy();
 		expect(view).not.toHaveProperty("address");
+	});
+
+	it("shows no location for a store outside TW", async () => {
+		client.getStore.mockResolvedValue(response({ regionCode: "JP" }));
+		const view = await fetchPublicStore(STORE_CODE);
+		expect(view?.city).toBe("");
+		expect(view?.district).toBe("");
 	});
 
 	it("only not_found means no store; invalid_argument and other errors are rethrown", async () => {

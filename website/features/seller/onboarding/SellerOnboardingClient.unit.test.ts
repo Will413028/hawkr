@@ -300,7 +300,11 @@ for (const code of [
 		expect(mocks.apply).toHaveBeenCalledWith(
 			expect.objectContaining({
 				storeName: "新商家",
-				address: { townCode: HEPING_TOWN, addressDetail: "測試路1號" },
+				address: {
+					administrativeArea: HEPING_TOWN.slice(0, 5),
+					locality: HEPING_TOWN,
+					addressLine: "測試路1號",
+				},
 			}),
 		);
 		expect(mocks.complete).toHaveBeenCalledOnce();

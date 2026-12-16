@@ -134,8 +134,8 @@ describe("SaveKYCDraft：建立與更新", () => {
 				companyName: "山田有限公司",
 				taxId: "12345678",
 				companyCountyCode: "63000",
-				companyTownCode: "63000010",
-				companyAddressDetail: "路 1 號",
+				companyLocality: "63000010",
+				companyAddressLine: "路 1 號",
 			},
 			{ etag: "e1" },
 		);
@@ -145,13 +145,13 @@ describe("SaveKYCDraft：建立與更新", () => {
 		expect(json(request).updateMask).toContain("business.companyAddress");
 	});
 
-	it("公司地址送鄉鎮市區代碼與明細；只選了縣市、還沒選鄉鎮市區時不送", () => {
+	it("公司地址送國家、縣市、鄉鎮市區代碼與地址行；只選了縣市、還沒選鄉鎮市區時不送", () => {
 		const request = draft(
 			{
 				sellerType: "business",
 				companyCountyCode: "63000",
-				companyTownCode: "63000010",
-				companyAddressDetail: "路 1 號",
+				companyLocality: "63000010",
+				companyAddressLine: "路 1 號",
 			},
 			{ etag: "e1" },
 		);
@@ -159,13 +159,18 @@ describe("SaveKYCDraft：建立與更新", () => {
 		expect(body.updateMask).toBe("business.companyAddress");
 		expect(
 			(body.application.business as Record<string, unknown>).companyAddress,
-		).toEqual({ townCode: "63000010", addressDetail: "路 1 號" });
+		).toEqual({
+			regionCode: "TW",
+			administrativeArea: "63000",
+			locality: "63000010",
+			addressLines: ["路 1 號"],
+		});
 		expect(
 			draft(
 				{
 					sellerType: "business",
 					companyCountyCode: "63000",
-					companyAddressDetail: "路 1 號",
+					companyAddressLine: "路 1 號",
 				},
 				{ etag: "e1" },
 			),
@@ -180,8 +185,8 @@ describe("SaveKYCDraft：建立與更新", () => {
 				baseline: {
 					sellerType: "business",
 					companyCountyCode: "63000",
-					companyTownCode: "63000010",
-					companyAddressDetail: "路 1 號",
+					companyLocality: "63000010",
+					companyAddressLine: "路 1 號",
 				},
 			},
 		);
@@ -339,10 +344,10 @@ describe("續填：位置與缺項由 missing_fields 決定", () => {
 			KYCField.KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS,
 		);
 		expect(kycFieldOfPath("unknown[1]")).toBeUndefined();
-		expect(kycFieldOfPath("business.company_address.town_code")).toBe(
+		expect(kycFieldOfPath("business.company_address.locality")).toBe(
 			KYCField.KYC_FIELD_BUSINESS_COMPANY_ADDRESS,
 		);
-		expect(kycFieldOfPath("business.company_address.address_detail")).toBe(
+		expect(kycFieldOfPath("business.company_address.address_lines[0]")).toBe(
 			KYCField.KYC_FIELD_BUSINESS_COMPANY_ADDRESS,
 		);
 		expect(kycFieldOfPath("nope")).toBeUndefined();
@@ -378,14 +383,19 @@ describe("申請 → 表單", () => {
 					case: "business",
 					value: {
 						taxId: "12345678",
-						companyAddress: { townCode: "63000010", addressDetail: "某路" },
+						companyAddress: {
+							regionCode: "TW",
+							administrativeArea: "63000",
+							locality: "63000010",
+							addressLines: ["某路"],
+						},
 					},
 				},
 			}),
 		);
 		expect(form.sellerType).toBe("business");
-		expect(form.companyAddressDetail).toBe("某路");
-		expect(form.companyTownCode).toBe("63000010");
+		expect(form.companyAddressLine).toBe("某路");
+		expect(form.companyLocality).toBe("63000010");
 		expect(form.companyCountyCode).toBe("63000");
 		expect(parseDate("1990-02-03")).toEqual({ year: 1990, month: 2, day: 3 });
 		expect(parseDate("bad")).toBeUndefined();

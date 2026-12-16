@@ -21,7 +21,8 @@ function item(
 	opts: {
 		suspended?: boolean;
 		status?: StoreStatus;
-		townCode?: string;
+		locality?: string;
+		regionCode?: string;
 	} = {},
 ): StoreListItem {
 	return create(StoreListItemSchema, {
@@ -30,7 +31,12 @@ function item(
 		store: {
 			id: "1",
 			status: opts.status ?? StoreStatus.ACTIVE,
-			address: opts.townCode ? { townCode: opts.townCode } : undefined,
+			address: opts.locality
+				? {
+						regionCode: opts.regionCode ?? "TW",
+						locality: opts.locality,
+					}
+				: undefined,
 		},
 	});
 }
@@ -138,14 +144,23 @@ test("徽章：UNSPECIFIED 與不認得的值不是有效狀態，是「未知�
 	}
 });
 
-test("地點由 town_code 對照縣市與鄉鎮市區；沒有或不認得時是 -", () => {
+test("地點由 locality 對照縣市與鄉鎮市區；沒有或不認得時是 -", () => {
 	assert.equal(rowLocation(item(KYCStatus.KYC_STATUS_APPROVED)), "-");
 	assert.equal(
-		rowLocation(item(KYCStatus.KYC_STATUS_APPROVED, { townCode: "00000000" })),
+		rowLocation(item(KYCStatus.KYC_STATUS_APPROVED, { locality: "00000000" })),
 		"-",
 	);
 	const known = rowLocation(
-		item(KYCStatus.KYC_STATUS_APPROVED, { townCode: "63000010" }),
+		item(KYCStatus.KYC_STATUS_APPROVED, { locality: "63000010" }),
 	);
 	assert.match(known, /^臺北市.+區$/u);
+	assert.equal(
+		rowLocation(
+			item(KYCStatus.KYC_STATUS_APPROVED, {
+				locality: "63000010",
+				regionCode: "JP",
+			}),
+		),
+		"-",
+	);
 });

@@ -9,7 +9,8 @@ export interface RecommendedStore {
 	name: string;
 	logoUrl: string;
 	coverUrl: string;
-	townCode: string;
+	regionCode: string;
+	locality: string;
 	ratingAverage?: number;
 	reviewCount?: number;
 	followerCount?: number;
@@ -59,7 +60,8 @@ export async function fetchRecommendedStores(
 			name,
 			logoUrl: imageUri(card.logo, "avatar") ?? "",
 			coverUrl: imageUri(card.coverImage, "card") ?? "",
-			townCode: card.townCode,
+			regionCode: card.regionCode,
+			locality: card.locality,
 			...(card.ratingAverage !== undefined
 				? { ratingAverage: card.ratingAverage }
 				: {}),

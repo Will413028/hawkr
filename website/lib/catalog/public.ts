@@ -45,7 +45,8 @@ export interface ProductCard {
 		id: string;
 		storeCode: string;
 		name: string;
-		townCode: string;
+		regionCode: string;
+		locality: string;
 		logoUrl: string;
 	};
 }
@@ -122,7 +123,8 @@ export function toProductCard(p: ProductSummary): ProductCard {
 						id: card.id,
 						storeCode: card.storeCode,
 						name: card.name?.trim() ?? "",
-						townCode: card.townCode,
+						regionCode: card.regionCode,
+						locality: card.locality,
 						logoUrl: imageUri(card.logo, "avatar") ?? "",
 					},
 				}

@@ -38,7 +38,8 @@ export function storefrontViewOfMyStore(
 			websiteUrl: store.websiteUrl,
 			logo: store.logo,
 			coverImage: store.coverImage,
-			townCode: store.address?.townCode ?? "",
+			regionCode: store.address?.regionCode ?? "",
+			locality: store.address?.locality ?? "",
 		},
 		my?.stats,
 	);
@@ -93,7 +94,8 @@ export function previewProductItem(
 			id: store.storeId,
 			storeCode: store.storeCode,
 			name: store.name,
-			townCode: "",
+			regionCode: "",
+			locality: "",
 			logoUrl: store.logo_url,
 		},
 	});

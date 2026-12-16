@@ -12,19 +12,57 @@ export interface Address {
 	receiverName: string;
 	receiverPhone: string;
 
-	townCode: string;
-
-	addressDetail: string;
+	postalCode: string;
+	administrativeArea: string;
+	locality: string;
+	addressLines: string[];
 	isDefault: boolean;
 }
 
 export function addressText(
-	a: Pick<Address, "townCode" | "addressDetail">,
+	a: Pick<Address, "locality" | "addressLines">,
 ): string {
-	return formatAddress(a.townCode, a.addressDetail);
+	return formatAddress(a.locality, a.addressLines.join(" "));
 }
 
-export type AddressInput = Omit<Address, "id" | "etag">;
+export type AddressInput = Omit<Address, "id" | "etag" | "postalCode">;
+
+export type AddressArea = Pick<
+	AddressInput,
+	"administrativeArea" | "locality" | "addressLines"
+>;
+
+export type AddressUpdate = Omit<AddressInput, keyof AddressArea> & {
+	address?: AddressArea;
+};
+
+export function changedAddressArea(
+	current: Pick<Address, keyof AddressArea>,
+	next: { administrativeArea: string; locality: string; detail: string },
+): AddressArea | undefined {
+	const detail = next.detail.trim();
+	if (
+		next.administrativeArea === current.administrativeArea &&
+		next.locality === current.locality &&
+		detail === current.addressLines.join(" ")
+	) {
+		return undefined;
+	}
+	return {
+		administrativeArea: next.administrativeArea,
+		locality: next.locality,
+		addressLines: detail === "" ? [] : [detail],
+	};
+}
+
+function toConnect(body: AddressArea) {
+	return {
+		regionCode: "TW",
+		administrativeArea: body.administrativeArea,
+		locality: body.locality,
+		addressLines: body.addressLines,
+	};
+}
 
 function fromConnect(a: BuyerAddress): Address {
 	return {
@@ -32,8 +70,10 @@ function fromConnect(a: BuyerAddress): Address {
 		etag: a.etag,
 		receiverName: a.receiverName,
 		receiverPhone: a.receiverPhone,
-		townCode: a.postalAddress?.townCode ?? "",
-		addressDetail: a.postalAddress?.addressDetail ?? "",
+		postalCode: a.postalAddress?.postalCode ?? "",
+		administrativeArea: a.postalAddress?.administrativeArea ?? "",
+		locality: a.postalAddress?.locality ?? "",
+		addressLines: a.postalAddress?.addressLines ?? [],
 		isDefault: a.defaultAddress,
 	};
 }
@@ -68,10 +108,7 @@ export async function createAddress(
 		address: {
 			receiverName: body.receiverName,
 			receiverPhone: body.receiverPhone,
-			postalAddress: {
-				townCode: body.townCode,
-				addressDetail: body.addressDetail,
-			},
+			postalAddress: toConnect(body),
 			defaultAddress: body.isDefault,
 		},
 	});
@@ -81,7 +118,7 @@ export async function createAddress(
 export async function updateAddress(
 	id: string | number,
 	etag: string,
-	body: AddressInput,
+	body: AddressUpdate,
 ): Promise<void> {
 	await buyerAppClient().updateAddress({
 		address: {
@@ -89,16 +126,13 @@ export async function updateAddress(
 			etag,
 			receiverName: body.receiverName,
 			receiverPhone: body.receiverPhone,
-			postalAddress: {
-				townCode: body.townCode,
-				addressDetail: body.addressDetail,
-			},
+			...(body.address ? { postalAddress: toConnect(body.address) } : {}),
 			defaultAddress: body.isDefault,
 		},
 		updateMask: fieldMask(AddressSchema, [
 			"receiver_name",
 			"receiver_phone",
-			"postal_address",
+			...(body.address ? ["postal_address"] : []),
 			"default_address",
 		]),
 	});

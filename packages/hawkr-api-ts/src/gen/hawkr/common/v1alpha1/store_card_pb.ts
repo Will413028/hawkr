@@ -13,17 +13,9 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/common/v1alpha1/store_card.proto.
  */
 export const file_hawkr_common_v1alpha1_store_card: GenFile = /*@__PURE__*/
-  fileDesc("CiZoYXdrci9jb21tb24vdjFhbHBoYTEvc3RvcmVfY2FyZC5wcm90bxIVaGF3a3IuY29tbW9uLnYxYWxwaGExItcCCglTdG9yZUNhcmQSDwoCaWQYASABKAlCA+BBCBIXCgpzdG9yZV9jb2RlGAIgASgJQgPgQQMSEQoEbmFtZRgDIAEoCUgAiAEBEioKBGxvZ28YBCABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2USMQoLY292ZXJfaW1hZ2UYBSABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2USNgoGc3RhdHVzGAYgASgOMiYuaGF3a3IuY29tbW9uLnYxYWxwaGExLlN0b3JlQ2FyZFN0YXR1cxIRCgl0b3duX2NvZGUYByABKAkSGQoMcmV2aWV3X2NvdW50GAggASgFSAGIAQESGwoOcmF0aW5nX2F2ZXJhZ2UYCSABKAJIAogBAUIHCgVfbmFtZUIPCg1fcmV2aWV3X2NvdW50QhEKD19yYXRpbmdfYXZlcmFnZSqMAQoPU3RvcmVDYXJkU3RhdHVzEiEKHVNUT1JFX0NBUkRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGgoWU1RPUkVfQ0FSRF9TVEFUVVNfT1BFThABEhwKGFNUT1JFX0NBUkRfU1RBVFVTX1BBVVNFRBACEhwKGFNUT1JFX0NBUkRfU1RBVFVTX0NMT1NFRBADYgZwcm90bzM", [file_hawkr_common_v1alpha1_image, file_google_api_field_behavior]);
+  fileDesc("CiZoYXdrci9jb21tb24vdjFhbHBoYTEvc3RvcmVfY2FyZC5wcm90bxIVaGF3a3IuY29tbW9uLnYxYWxwaGExIogDCglTdG9yZUNhcmQSDwoCaWQYASABKAlCA+BBCBIXCgpzdG9yZV9jb2RlGAIgASgJQgPgQQMSEQoEbmFtZRgDIAEoCUgAiAEBEioKBGxvZ28YBCABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2USMQoLY292ZXJfaW1hZ2UYBSABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2USNgoGc3RhdHVzGAYgASgOMiYuaGF3a3IuY29tbW9uLnYxYWxwaGExLlN0b3JlQ2FyZFN0YXR1cxITCgtyZWdpb25fY29kZRgHIAEoCRIbChNhZG1pbmlzdHJhdGl2ZV9hcmVhGAggASgJEhAKCGxvY2FsaXR5GAkgASgJEhkKDHJldmlld19jb3VudBgKIAEoBUgBiAEBEhsKDnJhdGluZ19hdmVyYWdlGAsgASgCSAKIAQFCBwoFX25hbWVCDwoNX3Jldmlld19jb3VudEIRCg9fcmF0aW5nX2F2ZXJhZ2UqjAEKD1N0b3JlQ2FyZFN0YXR1cxIhCh1TVE9SRV9DQVJEX1NUQVRVU19VTlNQRUNJRklFRBAAEhoKFlNUT1JFX0NBUkRfU1RBVFVTX09QRU4QARIcChhTVE9SRV9DQVJEX1NUQVRVU19QQVVTRUQQAhIcChhTVE9SRV9DQVJEX1NUQVRVU19DTE9TRUQQA2IGcHJvdG8z", [file_hawkr_common_v1alpha1_image, file_google_api_field_behavior]);
 
 /**
- * StoreCard 是各處（訂單、聊天、收藏、追蹤、會員卡、推薦排行、BatchGetStores）顯示一家店的同一張卡片
- * （ADR 2026-10-03-public-store-identity-and-visibility）。
- *
- * 可見性：只有「曾經公開過」（曾經可以公開曝光）的店家有卡片；從沒公開過與不存在的店家沒有，持有卡片的訊息以 store 欄位不設
- * 表示「這家店不顯示」，client 不區分兩者（store_id 在過渡期連號、可列舉，沒公開過的店名不能被讀出）。
- *
- * 評分（review_count、rating_average）由伺服器批次組裝，每個回應只讀一次評價來源；讀不到時兩欄都不設，不讓整張卡片或呼叫它的 RPC 失敗。
- *
  * @generated from message hawkr.common.v1alpha1.StoreCard
  */
 export type StoreCard = Message<"hawkr.common.v1alpha1.StoreCard"> & {
@@ -33,29 +25,21 @@ export type StoreCard = Message<"hawkr.common.v1alpha1.StoreCard"> & {
   id: string;
 
   /**
-   * 店家網址的路徑段；只有營業中（OPEN）的店家有公開的店面頁。
-   *
    * @generated from field: string store_code = 2;
    */
   storeCode: string;
 
   /**
-   * 個資清除之後（店家關閉滿保留期，6 個月）不設，client 顯示「已關閉的店家」。
-   *
    * @generated from field: optional string name = 3;
    */
   name?: string | undefined;
 
   /**
-   * 沒有設定時不設；已關閉的店家沒有。
-   *
    * @generated from field: hawkr.common.v1alpha1.Image logo = 4;
    */
   logo?: Image | undefined;
 
   /**
-   * 沒有設定時不設；已關閉的店家沒有。
-   *
    * @generated from field: hawkr.common.v1alpha1.Image cover_image = 5;
    */
   coverImage?: Image | undefined;
@@ -66,23 +50,27 @@ export type StoreCard = Message<"hawkr.common.v1alpha1.StoreCard"> & {
   status: StoreCardStatus;
 
   /**
-   * 內政部的 8 碼鄉鎮市區代碼（縣市是前 5 碼）；空字串表示不設（沒有填，或個資清除之後）。
-   *
-   * @generated from field: string town_code = 7;
+   * @generated from field: string region_code = 7;
    */
-  townCode: string;
+  regionCode: string;
 
   /**
-   * 評價數；0 是確實沒有評價，讀取失敗時不設。
-   *
-   * @generated from field: optional int32 review_count = 8;
+   * @generated from field: string administrative_area = 8;
+   */
+  administrativeArea: string;
+
+  /**
+   * @generated from field: string locality = 9;
+   */
+  locality: string;
+
+  /**
+   * @generated from field: optional int32 review_count = 10;
    */
   reviewCount?: number | undefined;
 
   /**
-   * 平均評分，1 到 5；沒有評價或讀取失敗時不設。
-   *
-   * @generated from field: optional float rating_average = 9;
+   * @generated from field: optional float rating_average = 11;
    */
   ratingAverage?: number | undefined;
 };
@@ -95,8 +83,6 @@ export const StoreCardSchema: GenMessage<StoreCard> = /*@__PURE__*/
   messageDesc(file_hawkr_common_v1alpha1_store_card, 0);
 
 /**
- * StoreCardStatus 是店家卡片上的營運狀態。
- *
  * @generated from enum hawkr.common.v1alpha1.StoreCardStatus
  */
 export enum StoreCardStatus {

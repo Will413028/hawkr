@@ -10,6 +10,7 @@ import Link from "@/components/shared/Link";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import ProductDetailLayout from "@/features/product/ProductDetailLayout";
 import { productRoutes } from "@/features/seller-center/products/productRoutes";
+import { addressLineOf } from "@/lib/addresses/postal";
 import { listCategories } from "@/lib/catalog/public";
 import { optionalText, useUiText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
@@ -184,7 +185,7 @@ interface PreviewSellerView {
 	contactPhone: string;
 	city: string;
 	district: string;
-	addressDetail: string;
+	addressLine: string;
 	websiteUrl: string;
 	logoUrl: string | undefined;
 	coverUrl: string | undefined;
@@ -193,7 +194,7 @@ interface PreviewSellerView {
 function previewSellerView(my: MyStore | null): PreviewSellerView | null {
 	const store = my?.store;
 	if (!store) return null;
-	const location = townLocation(store.address?.townCode ?? "");
+	const location = townLocation(store.address?.locality ?? "");
 	const images = storeImageUrls(store);
 	return {
 		storeId: store.id,
@@ -203,7 +204,7 @@ function previewSellerView(my: MyStore | null): PreviewSellerView | null {
 		contactPhone: store.contactPhone,
 		city: location.county,
 		district: location.town,
-		addressDetail: store.address?.addressDetail ?? "",
+		addressLine: addressLineOf(store.address),
 		websiteUrl: store.websiteUrl,
 		logoUrl: images.logoUrl,
 		coverUrl: images.coverUrl,

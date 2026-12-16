@@ -70,7 +70,10 @@ export function SellerGroupCard({
 		: selectedPurchasableLineCount(group.lines, selected);
 	const selectedSubtotal = isLocked ? BigInt(0) : group.selectedSubtotal;
 
-	const location = storeLocation(group.store?.townCode ?? "");
+	const location = storeLocation({
+		regionCode: group.store?.regionCode ?? "",
+		locality: group.store?.locality ?? "",
+	});
 	const locationText = [location?.city, location?.district]
 		.filter(Boolean)
 		.join("");

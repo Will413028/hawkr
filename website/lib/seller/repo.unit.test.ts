@@ -75,11 +75,17 @@ describe("buildUpdateMyStoreRequest", () => {
 	it("replaces the whole address, and clears it with null", () => {
 		const set = buildUpdateMyStoreRequest({
 			etag: "e1",
-			address: { townCode: "63000010", addressDetail: "信義路 1 號" },
+			address: {
+				administrativeArea: "63000",
+				locality: "63000010",
+				addressLine: "信義路 1 號",
+			},
 		});
 		expect(set.updateMask?.paths).toEqual(["address"]);
-		expect(set.store?.address?.townCode).toBe("63000010");
-		expect(set.store?.address?.addressDetail).toBe("信義路 1 號");
+		expect(set.store?.address?.locality).toBe("63000010");
+		expect(set.store?.address?.regionCode).toBe("TW");
+		expect(set.store?.address?.administrativeArea).toBe("63000");
+		expect(set.store?.address?.addressLines).toEqual(["信義路 1 號"]);
 
 		const cleared = buildUpdateMyStoreRequest({ etag: "e1", address: null });
 		expect(cleared.updateMask?.paths).toEqual(["address"]);

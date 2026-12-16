@@ -23,7 +23,9 @@ const seller = (over: Record<string, unknown>, followerCount?: number) =>
 			storeCode: "shop1",
 			name: "店",
 			status: StoreCardStatus.OPEN,
-			townCode: "63000010",
+			regionCode: "TW",
+			administrativeArea: "63000",
+			locality: "63000010",
 			...over,
 		}),
 		followerCount,
@@ -51,7 +53,7 @@ describe("fetchRecommendedStores", () => {
 		expect(out.map((s) => s.id)).toEqual(["2", "1"]);
 		expect(out[0].followerCount).toBe(5);
 		expect(out[1].followerCount).toBeUndefined();
-		expect(out[0].townCode).toBe("63000010");
+		expect(out[0].locality).toBe("63000010");
 	});
 
 	it("skips entries that are not open or lack a name or store code", async () => {

@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import {
 	type Address,
 	type AddressInput,
+	type AddressUpdate,
 	createAddress,
 	deleteAddress,
 	fetchAddresses,
@@ -26,7 +27,7 @@ interface UseAddressesResult {
 	update: (
 		id: string | number,
 		etag: string,
-		body: AddressInput,
+		body: AddressUpdate,
 	) => Promise<void>;
 	remove: (id: string | number) => Promise<void>;
 	setDefault: (id: string | number) => Promise<void>;
@@ -80,7 +81,7 @@ export function useAddresses(): UseAddressesResult {
 		}: {
 			id: string | number;
 			etag: string;
-			body: AddressInput;
+			body: AddressUpdate;
 		}) => updateAddress(id, etag, body),
 		onMutate: async ({ id, body }) => {
 			await queryClient.cancelQueries({ queryKey });
@@ -90,7 +91,8 @@ export function useAddresses(): UseAddressesResult {
 					if (String(address.id) !== String(id)) {
 						return body.isDefault ? { ...address, isDefault: false } : address;
 					}
-					return { ...address, ...body, id: String(id) };
+					const { address: area, ...rest } = body;
+					return { ...address, ...rest, ...area, id: String(id) };
 				}),
 			);
 			return { previous };

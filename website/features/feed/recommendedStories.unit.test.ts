@@ -8,14 +8,15 @@ const store = (over: Partial<RecommendedStore>): RecommendedStore => ({
 	name: "店",
 	logoUrl: "https://img/avatar",
 	coverUrl: "",
-	townCode: "",
+	regionCode: "",
+	locality: "",
 	...over,
 });
 
 describe("recommendedStoriesFromStores", () => {
 	it("carries the store code and takes city and district from the town code", () => {
 		const [item] = recommendedStoriesFromStores([
-			store({ townCode: "63000010" }),
+			store({ regionCode: "TW", locality: "63000010" }),
 		]);
 		expect(item.storeCode).toBe("shop1");
 		expect(item.id).toBe("1");
@@ -25,10 +26,11 @@ describe("recommendedStoriesFromStores", () => {
 
 	it("leaves the region empty for an unset or unknown town code", () => {
 		const items = recommendedStoriesFromStores([
-			store({ id: "1", townCode: "" }),
-			store({ id: "2", townCode: "00000000" }),
+			store({ id: "1", regionCode: "", locality: "" }),
+			store({ id: "2", regionCode: "TW", locality: "00000000" }),
+			store({ id: "3", regionCode: "JP", locality: "63000010" }),
 		]);
-		expect(items.map((i) => i.city)).toEqual([undefined, undefined]);
+		expect(items.map((i) => i.city)).toEqual([undefined, undefined, undefined]);
 	});
 
 	it("keeps the server order and caps the rail at 12", () => {

@@ -161,7 +161,7 @@ export type MockSellerRequirement =
 	| "ONBOARDING_COMPLETE"
 	| "STORE_NAME"
 	| "LOGO"
-	| "TOWN_CODE"
+	| "ADDRESS"
 	| "NOT_PENDING_DELETION";
 
 const SELLER_REQUIREMENT_ORDER: readonly MockSellerRequirement[] = [
@@ -170,7 +170,7 @@ const SELLER_REQUIREMENT_ORDER: readonly MockSellerRequirement[] = [
 	"ONBOARDING_COMPLETE",
 	"STORE_NAME",
 	"LOGO",
-	"TOWN_CODE",
+	"ADDRESS",
 	"NOT_PENDING_DELETION",
 ];
 
@@ -192,7 +192,12 @@ export interface MockStore {
 	contactName?: string;
 	contactMobile?: string;
 	supportEmail?: string;
-	address?: { townCode: string; addressDetail: string };
+	address?: {
+		regionCode: string;
+		administrativeArea: string;
+		locality: string;
+		addressLines: string[];
+	};
 	prize?: string;
 	websiteUrl?: string;
 
@@ -934,8 +939,8 @@ export interface MockBuyerAddress {
 	id: string;
 	receiverName: string;
 	receiverPhone: string;
-	townCode: string;
-	addressDetail: string;
+	locality: string;
+	addressLine: string;
 	defaultAddress?: boolean;
 }
 
@@ -950,8 +955,10 @@ export async function mockBuyerAddresses(
 				receiverName: a.receiverName,
 				receiverPhone: a.receiverPhone,
 				postalAddress: {
-					townCode: a.townCode,
-					addressDetail: a.addressDetail,
+					regionCode: "TW",
+					administrativeArea: a.locality.slice(0, 5),
+					locality: a.locality,
+					addressLines: [a.addressLine],
 				},
 				defaultAddress: a.defaultAddress ?? false,
 				etag: `etag-${a.id}`,

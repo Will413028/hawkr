@@ -84,7 +84,9 @@ export function closerLabel(closure: Closure | undefined): string {
 
 export function addressText(address: PostalAddress | undefined): string {
 	if (!address) return "-";
-	return formatAddress(address.townCode, address.addressDetail) || "-";
+	const lines = address.addressLines.join(" ");
+	const town = address.regionCode === "TW" ? address.locality : "";
+	return formatAddress(town, lines) || "-";
 }
 
 export const REASON_MAX_LENGTH = 1000;

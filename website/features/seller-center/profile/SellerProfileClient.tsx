@@ -232,7 +232,7 @@ export default function SellerProfileClient() {
 	}
 
 	const images = storeImageUrls(serverStore);
-	const location = townLocation(data.townCode);
+	const location = townLocation(data.locality);
 
 	return (
 		<div className="seller-profile">
@@ -349,12 +349,12 @@ export default function SellerProfileClient() {
 
 								<TownFields
 									countyCode={data.countyCode}
-									townCode={data.townCode}
+									locality={data.locality}
 									disabled={!canWrite}
 									townError={addressError ?? undefined}
-									onChange={(countyCode, townCode) => {
+									onChange={(countyCode, locality) => {
 										setAddressError(null);
-										update({ countyCode, townCode });
+										update({ countyCode, locality });
 									}}
 								/>
 								<Input
@@ -362,8 +362,8 @@ export default function SellerProfileClient() {
 									variant="bordered"
 									size="lg"
 									label="店家地址"
-									value={data.addressDetail}
-									onChange={(e) => update({ addressDetail: e.target.value })}
+									value={data.addressLine}
+									onChange={(e) => update({ addressLine: e.target.value })}
 									readOnly={!canWrite}
 									maxLength={120}
 								/>

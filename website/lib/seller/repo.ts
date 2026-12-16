@@ -17,6 +17,7 @@ import {
 	UpdateMyStoreRequestSchema,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
+import { type TwAddressParts, twPostalAddress } from "../addresses/postal";
 import { type ApiEnvelope, authedFetch } from "../api/client";
 import type { DelegatedMutationMeta } from "../api/delegated";
 import type { MyPostDetail, PostListItem } from "../api/openapi-types";
@@ -35,10 +36,7 @@ import {
 import { createOwnerPostApi, type OwnerPostClient } from "../posts/owner";
 import type { AgreementAcceptanceInput } from "./agreements";
 
-export interface StoreAddress {
-	townCode: string;
-	addressDetail: string;
-}
+export type StoreAddress = TwAddressParts;
 
 export type StoreUpdate = Pick<
 	MessageInitShape<typeof StoreSchema>,
@@ -96,7 +94,7 @@ export function buildUpdateMyStoreRequest(
 		paths.push(StoreSchema.field[key].name);
 	}
 	if (address !== undefined) {
-		if (address !== null) fields.address = address;
+		if (address !== null) fields.address = twPostalAddress(address);
 		paths.push("address");
 	}
 	return create(UpdateMyStoreRequestSchema, {
@@ -158,12 +156,7 @@ export async function applyStore(input: ApplyStoreInput): Promise<Store> {
 		storeName: input.storeName,
 		description: input.description ?? "",
 		contactPhone: input.contactPhone ?? "",
-		address: input.address
-			? {
-					townCode: input.address.townCode,
-					addressDetail: input.address.addressDetail,
-				}
-			: undefined,
+		address: input.address ? twPostalAddress(input.address) : undefined,
 		acceptedAgreements: input.acceptedAgreements.map((a) => ({
 			kind: a.kind,
 			version: a.version,

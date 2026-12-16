@@ -62,7 +62,8 @@ export async function fetchPublicStore(
 			websiteUrl: store.websiteUrl,
 			logo: store.logo,
 			coverImage: store.coverImage,
-			townCode: store.townCode,
+			regionCode: store.regionCode,
+			locality: store.locality,
 		},
 		res.stats,
 	);
@@ -77,7 +78,8 @@ export interface StoreViewFields {
 	websiteUrl: string;
 	logo: Parameters<typeof imageUri>[0];
 	coverImage: Parameters<typeof imageUri>[0];
-	townCode: string;
+	regionCode: string;
+	locality: string;
 }
 
 export function storeViewOf(
@@ -90,7 +92,10 @@ export function storeViewOf(
 		  }
 		| undefined,
 ): PublicStoreView {
-	const town = store.townCode ? townByCode(store.townCode) : undefined;
+	const town =
+		store.regionCode === "TW" && store.locality
+			? townByCode(store.locality)
+			: undefined;
 	return {
 		storeId: store.id,
 		storeCode: store.storeCode,
