@@ -309,3 +309,18 @@ D67「port 與資料模型不帶幣別」不再成立：金額帶幣別，見 AD
 - 代價：payment 的轉帳、撤回、補款、收入與 admin payment 都有第二種幣別；分攤與捨入、退款匯差的歸屬、賣家收入的呈現幣別，在 B8 計畫步驟 2b5a3c 依 sandbox 實測另行決定。
 
 比較見 `backend/docs/plans/2026-12-16-b8-ordering/payment-currency-brief.md` P1。
+
+## 修訂：跨幣別結算的手續費負擔、收入呈現與一筆付款的幣別（Will 2026-12-17）
+
+約束：Stripe 測試平台是 US、以 USD 入帳，轉帳必須是入帳幣別（external；sandbox 實測 `backend/docs/plans/2026-12-16-b8-ordering/stripe-cross-currency-spike.md` F3）。平台手續費與對帳報表不做（inherited：主計畫 B10，Will 2026-11-23；仍成立，沒有營運人員對帳）。
+
+- **手續費與換匯費由平台吸收**：轉帳金額＝賣家應得金額（訂單金額減退款，訂單幣別）× 該筆收款的匯率，以入帳毛額為基數，付款成功、讀到入帳金額後算一次並存下來。同一筆付款的轉帳合計不得超過入帳毛額減已退款的入帳金額（實測超過會被拒），捨入規則在 B8 計畫步驟 2b5a3c 定。
+  - 業界基準：向賣家或商家收換匯費（Etsy 2.5%，help.etsy.com/hc/en-us/articles/360000336747；Shopify，help.shopify.com/en/manual/international/pricing/refunds）。未採的理由：B10 已定不收平台手續費，賣家端沒有費用明細可呈現。代價：每筆付款的處理費（2.9% 加 30 分）與換匯費（毛額 1%）由平台餘額負擔，退款時不退還（實測 F4）。要收時在轉帳金額計算加一個費率。
+  - 未採：以入帳淨額為基數（手續費轉嫁賣家）：等於開始收費，但沒有費率決定與明細。
+- **賣家收入以店家幣別呈現**，另外顯示實際轉出的入帳幣別金額。業界基準：每一列存店家幣別與另一種幣別兩組金額（Shopify `MoneyBag`，shopify.dev/docs/api/admin-graphql/latest/objects/MoneyBag）。未採：只顯示入帳幣別（賣家的定價與訂單都是店家幣別，對不起來）。
+- **入帳事實跟著金流商回報的列存**：付款、退款、轉帳各列存入帳幣別、金額、手續費、匯率，由 adapter 回報；不另建分錄表（必要條件是平台收費或對帳，B10 已定不做）。金流商以訂單幣別入帳時這些值等於訂單金額。
+- **一筆付款一種幣別**：`CreatePayment` 遇到訂單幣別不一致就拒絕。業界基準：Stripe PaymentIntent、Adyen payment 都是一筆付款一種幣別。未採：換成買家幣別一次收款（Etsy 的做法；要匯率來源與報價鎖定，幣別表只有 TWD，必要條件不成立）。代價：出現第二種店家幣別時，不同幣別的店要分開結帳。
+- 未決：退款匯差的歸屬。Stripe 退款用哪個匯率還沒量到（同一工作階段匯率不變），2b5a3c 開工時實測後再定。
+- 觸發重審：決定收平台手續費；幣別表加入第二種幣別。
+
+比較見 `backend/docs/plans/2026-12-16-b8-ordering/payment-currency-brief.md` P3 至 P5。

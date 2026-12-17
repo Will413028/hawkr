@@ -66,3 +66,11 @@ A5（2026-12-16）由平台手寫互斥區 `TW_MAIN`／`TW_ISLANDS`，每店一�
 - seller `stores.currency` 必填、限平台幣別表內的值，建店時依賣家國別決定（現在只收台灣賣家，為 TWD）。catalog 商品與 SKU 各存幣別副本，寫入時必須等於店家幣別；cart 不存價格，不存副本。
 - 換幣別是「整店換算商品價格」的明確操作，幣別表多於一種時才做。收款帳戶幣別可以不同於店家幣別，付款怎麼換算在計畫步驟 2b5a3 另議。
 - 業界基準與選項：`backend/docs/plans/2026-12-16-b8-ordering/currency-source-brief.md`。
+
+## 修訂：券活動存一種幣別（Will 2026-12-17）
+
+- `coupon_campaigns.currency` 必填、限平台幣別表內的值。綁店家的活動建立時取店家幣別，請求的金額幣別不符就拒絕；平台券的幣別取自建立請求，折抵、上限、門檻三個金額必須同幣別。試算與鎖券時訂單幣別不等於活動幣別就判為不適用，不換算。
+- 業界基準：固定金額折扣帶幣別、金額不換算（Stripe Coupon 的 `amount_off` 必帶 `currency`，docs.stripe.com/api/coupons/object；Shopify 以店家幣別計）。
+- 未採：活動不存幣別、套用時當成訂單幣別（同一張「折 100」在不同幣別價值不同）；一張券每種幣別各存一組金額（Stripe `currency_options`；幣別表只有 TWD，必要條件不成立，之後可把三個金額欄搬到子表）。
+- 代價：出現第二種幣別時，平台要為每種幣別各開活動。
+- 比較：`backend/docs/plans/2026-12-16-b8-ordering/payment-currency-brief.md` P2。
