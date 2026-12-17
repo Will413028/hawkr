@@ -56,7 +56,7 @@ func SellerFacingOf(a store.ProcurementRfqPublicationApproval, rev store.Procure
 	payload := model.SellerFacing{
 		Item: deref(rev.Item), ItemLabel: deref(rev.ItemResolutionLabel), Quantity: rev.Quantity, Unit: rev.Unit, Packaging: rev.Packaging,
 		DeliveryCity: deref(rev.DeliveryCity), DeliveryDate: rev.DeliveryDate, ResponseDate: a.ResponseDeadline, BuyerNote: a.BuyerNote,
-		BasisQuantity: basisQty, BasisUnit: basisUnit, LowerBoundAmount: a.RangeLowerAmount, UpperBoundAmount: a.RangeUpperAmount,
+		BasisQuantity: basisQty, BasisUnit: basisUnit, Currency: a.Currency, LowerBoundAmount: a.RangeLowerAmount, UpperBoundAmount: a.RangeUpperAmount,
 	}
 	hash, err := rfqhash.SellerFacing(sellerInput(a.SchemaVersion, payload))
 	return payload, hash, err
@@ -80,7 +80,7 @@ func sellerInput(schemaVersion string, p model.SellerFacing) rfqhash.SellerFacin
 	return rfqhash.SellerFacingInput{
 		SchemaVersion: schemaVersion, Item: p.Item, ItemLabel: p.ItemLabel, Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging,
 		DeliveryCity: p.DeliveryCity, DeliveryDate: rfqhash.Date(p.DeliveryDate), ResponseDeadline: rfqhash.Date(p.ResponseDate), BuyerNote: p.BuyerNote,
-		Range: rfqhash.SellerRange{BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit, LowerBoundAmount: p.LowerBoundAmount, UpperBoundAmount: p.UpperBoundAmount},
+		Range: rfqhash.SellerRange{BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit, Currency: p.Currency, LowerBoundAmount: p.LowerBoundAmount, UpperBoundAmount: p.UpperBoundAmount},
 	}
 }
 

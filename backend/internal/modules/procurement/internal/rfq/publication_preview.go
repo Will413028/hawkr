@@ -23,6 +23,7 @@ import (
 type PreviewPublicationInput struct {
 	BuyerID                                        int64
 	RequestID, ClientRequestID, ExpectedRevisionID uuid.UUID
+	Currency                                       string
 	LowerBoundAmount, UpperBoundAmount             int64
 	BuyerNote                                      string
 	CandidateSetID                                 uuid.UUID
@@ -50,7 +51,7 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 		if err != nil {
 			return err
 		}
-		if _, err := quote(rev, in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
+		if _, err := quote(rev, in.Currency, in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
 			return err
 		}
 		set, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: in.CandidateSetID, RequestID: in.RequestID, BuyerID: in.BuyerID})
@@ -76,7 +77,7 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 		}
 		a := store.InsertApprovalParams{
 			ID: uuid.NewV7(), BuyerID: &in.BuyerID, RequestID: in.RequestID, RequestRevisionID: rev.ID,
-			RangeLowerAmount: in.LowerBoundAmount, RangeUpperAmount: in.UpperBoundAmount, BuyerNote: note, CandidateSetID: in.CandidateSetID,
+			Currency: in.Currency, RangeLowerAmount: in.LowerBoundAmount, RangeUpperAmount: in.UpperBoundAmount, BuyerNote: note, CandidateSetID: in.CandidateSetID,
 			SchemaVersion: rfqhash.SchemaV1, ClientRequestID: in.ClientRequestID, Now: now, ExpiresAt: now.Add(ApprovalTTL),
 		}
 		if in.ResponseDeadline != nil {
@@ -109,7 +110,7 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 }
 
 func checkInput(in PreviewPublicationInput) (string, error) {
-	if err := checkRange(in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
+	if err := checkRange(in.Currency, in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
 		return "", err
 	}
 	note := trimtext.Trim(in.BuyerNote)
@@ -169,7 +170,7 @@ func replayApproval(ctx context.Context, q *store.Queries, in PreviewPublication
 	if err != nil {
 		return model.PublicationPreview{}, fmt.Errorf("rfq：讀取發布核准的冪等鍵：%w", err)
 	}
-	if a.RequestID != in.RequestID || a.RequestRevisionID != in.ExpectedRevisionID || a.RangeLowerAmount != in.LowerBoundAmount || a.RangeUpperAmount != in.UpperBoundAmount ||
+	if a.RequestID != in.RequestID || a.RequestRevisionID != in.ExpectedRevisionID || a.Currency != in.Currency || a.RangeLowerAmount != in.LowerBoundAmount || a.RangeUpperAmount != in.UpperBoundAmount ||
 		a.BuyerNote != note || !sameDate(a.ResponseDeadline, in.ResponseDeadline) || a.CandidateSetID != in.CandidateSetID {
 		return model.PublicationPreview{}, idempotencyMismatch()
 	}

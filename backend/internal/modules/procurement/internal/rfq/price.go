@@ -14,11 +14,12 @@ import (
 type PriceInput struct {
 	BuyerID                            int64
 	RequestID, ExpectedRevisionID      uuid.UUID
+	Currency                           string
 	LowerBoundAmount, UpperBoundAmount int64
 }
 
 func (s Service) PreviewPrice(ctx context.Context, in PriceInput) (model.PriceQuote, error) {
-	if err := checkRange(in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
+	if err := checkRange(in.Currency, in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
 		return model.PriceQuote{}, err
 	}
 	var out model.PriceQuote
@@ -27,29 +28,32 @@ func (s Service) PreviewPrice(ctx context.Context, in PriceInput) (model.PriceQu
 		if err != nil {
 			return err
 		}
-		out, err = quote(rev, in.LowerBoundAmount, in.UpperBoundAmount)
+		out, err = quote(rev, in.Currency, in.LowerBoundAmount, in.UpperBoundAmount)
 		return err
 	})
 	return out, err
 }
 
-func quote(rev store.ProcurementRequestRevision, lower, upper int64) (model.PriceQuote, error) {
+func quote(rev store.ProcurementRequestRevision, currency string, lower, upper int64) (model.PriceQuote, error) {
 	if rev.Unit == nil {
 		return model.PriceQuote{}, notReady("request has no unit to price against")
 	}
 	basisQty, basisUnit := Basis(*rev.Unit)
-	out := model.PriceQuote{LowerBoundAmount: lower, UpperBoundAmount: upper, BasisQuantity: basisQty, BasisUnit: basisUnit}
+	out := model.PriceQuote{Currency: currency, LowerBoundAmount: lower, UpperBoundAmount: upper, BasisQuantity: basisQty, BasisUnit: basisUnit}
 	if rev.Quantity != nil {
 		lo, up, ok := Total(lower, upper, *rev.Quantity, basisQty)
 		if !ok {
 			return model.PriceQuote{}, apperr.FailedPrecondition("數量與單價相乘超出可算的範圍，請縮小單價範圍")
 		}
-		out.Total = &model.QuoteTotal{LowerBoundAmount: lo, UpperBoundAmount: up, Quantity: *rev.Quantity, Unit: basisUnit}
+		out.Total = &model.QuoteTotal{Currency: currency, LowerBoundAmount: lo, UpperBoundAmount: up, Quantity: *rev.Quantity, Unit: basisUnit}
 	}
 	return out, nil
 }
 
-func checkRange(lower, upper int64) error {
+func checkRange(currency string, lower, upper int64) error {
+	if currency == "" || currency != model.BuyerCurrency() {
+		return apperr.InvalidInputOn([]string{"Currency"}, "預期單價的幣別必須是送貨地的幣別 %s", model.BuyerCurrency())
+	}
 	if !ValidRange(lower, upper) {
 		return apperr.InvalidInputOn([]string{"LowerBoundAmount", "UpperBoundAmount"}, "預期單價的下界與上界必須是正整數，且下界不大於上界")
 	}

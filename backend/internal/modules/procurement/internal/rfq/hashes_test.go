@@ -98,7 +98,7 @@ func sellerBase() model.SellerFacing {
 	return model.SellerFacing{
 		Item: "小白菜", ItemLabel: "小白菜", Quantity: ptr(int32(3)), Unit: ptr("KG"), Packaging: ptr("箱"), DeliveryCity: "台北市",
 		DeliveryDate: ptr(day), ResponseDate: ptr(day.AddDate(0, 0, -3)), BuyerNote: "請盡快",
-		BasisQuantity: 1, BasisUnit: "KG", LowerBoundAmount: 100, UpperBoundAmount: 200,
+		BasisQuantity: 1, BasisUnit: "KG", Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200,
 	}
 }
 
@@ -119,6 +119,7 @@ func TestSellerHashCoversEveryPayloadField(t *testing.T) {
 		"note":        func(p *model.SellerFacing) { p.BuyerNote = "x" },
 		"basis q":     func(p *model.SellerFacing) { p.BasisQuantity = 1000 },
 		"basis u":     func(p *model.SellerFacing) { p.BasisUnit = "GRAM" },
+		"currency":    func(p *model.SellerFacing) { p.Currency = "USD" },
 		"lower bound": func(p *model.SellerFacing) { p.LowerBoundAmount++ },
 		"upper bound": func(p *model.SellerFacing) { p.UpperBoundAmount++ },
 	} {

@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 )
 
@@ -26,15 +27,20 @@ func Date(t *time.Time) *date.Date {
 	return &date.Date{Year: int32(t.Year()), Month: int32(t.Month()), Day: int32(t.Day())} //nolint:gosec // time.Time 的日曆欄位在 Date 的範圍內
 }
 
-func SellerFacing(p procurement.SellerFacing, publicationVersion string) *pb.SellerFacingRfq {
-	return &pb.SellerFacingRfq{
+func SellerFacing(p procurement.SellerFacing, publicationVersion string) (*pb.SellerFacingRfq, error) {
+	amounts := rpc.NewAmounts(p.Currency)
+	out := &pb.SellerFacingRfq{
 		Item: p.Item, ItemLabel: p.ItemLabel, Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging, DeliveryCity: p.DeliveryCity,
 		DeliveryDate: Date(p.DeliveryDate), ResponseDeadline: Date(p.ResponseDate), BuyerNote: p.BuyerNote,
 		BuyerRequestedRange: &pb.SellerFacingRequestedRange{
-			BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit, LowerBoundAmount: p.LowerBoundAmount, UpperBoundAmount: p.UpperBoundAmount,
+			BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit, LowerBoundAmount: amounts.Of(p.LowerBoundAmount), UpperBoundAmount: amounts.Of(p.UpperBoundAmount),
 		},
 		PublicationVersion: publicationVersion,
 	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func SellerQuote(q procurement.SellerQuote) (*pb.SellerQuote, error) {
@@ -46,14 +52,18 @@ func SellerQuote(q procurement.SellerQuote) (*pb.SellerQuote, error) {
 	if err != nil {
 		return nil, err
 	}
+	amounts := rpc.NewAmounts(q.Currency)
 	out := &pb.SellerQuote{
 		ResponseType: typ, SpecNote: q.SpecNote,
 		UnitBasis: &pb.UnitBasis{Quantity: q.UnitBasisQuantity, Unit: q.UnitBasisUnit}, OfferedQuantity: q.OfferedQuantity, OfferedQuantityUnit: q.OfferedQuantityUnit,
-		ConversionBasis: q.ConversionBasis, GoodsAmount: q.GoodsAmount, ShippingAmount: q.ShippingAmount, TaxAmount: q.TaxAmount, TaxInclusionBasis: tax,
-		TotalAmount: q.TotalAmount, LeadTimeDays: q.LeadTimeDays, ValidUntilTime: timestamppb.New(q.ValidUntil), TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
+		ConversionBasis: q.ConversionBasis, GoodsAmount: amounts.Of(q.GoodsAmount), ShippingAmount: amounts.Of(q.ShippingAmount), TaxAmount: amounts.Of(q.TaxAmount), TaxInclusionBasis: tax,
+		TotalAmount: amounts.Of(q.TotalAmount), LeadTimeDays: q.LeadTimeDays, ValidUntilTime: timestamppb.New(q.ValidUntil), TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
 	}
 	if q.PromisedDelivery != nil {
 		out.PromisedDeliveryTime = timestamppb.New(*q.PromisedDelivery)
+	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

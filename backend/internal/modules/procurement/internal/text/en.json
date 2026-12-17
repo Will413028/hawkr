@@ -18,6 +18,9 @@
     "confirm.quantity_unit": {
       "message": "Ask the seller whether they can supply {quantity} {unit}"
     },
+    "error.range_currency_mismatch": {
+      "message": "The quote currency differs from the currency of the buyer's requested price range, so the quote cannot be submitted"
+    },
     "fact.pair": {
       "message": "{label}: {content}"
     },

@@ -62,6 +62,7 @@ type Set struct {
 	Unit               *string
 	Packaging          *string
 	BudgetPerUnit      *int64
+	BudgetCurrency     *string
 	DeliveryCity       *string
 	DeliveryDate       *time.Time
 	ExactMatchRequired *bool
@@ -152,6 +153,8 @@ func (s Set) Apply(p Patch, now time.Time) (Set, []Rejection) {
 		} else {
 			v := *p.BudgetPerUnit
 			out.BudgetPerUnit = &v
+			currency := model.BuyerCurrency()
+			out.BudgetCurrency = &currency
 		}
 	}
 

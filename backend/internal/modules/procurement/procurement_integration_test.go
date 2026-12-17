@@ -72,7 +72,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 	must("InsertRequest", q.InsertRequest(ctx, store.InsertRequestParams{ID: c.request, BuyerID: &buyerID, Now: epoch}))
 	n0, err0 := q.InsertRevision(ctx, store.InsertRevisionParams{
 		ID: c.revision, RequestID: c.request, BuyerID: &buyerID, RevisionNo: 1, Item: ptr("外套"), Quantity: ptr(int32(3)), Unit: ptr("件"),
-		BudgetPerUnit: ptr(int64(500)), DeliveryCity: ptr("台北市"), DeliveryDate: ptr(epoch), ExactMatchRequired: ptr(false), Now: epoch,
+		BudgetPerUnit: ptr(int64(500)), Currency: ptr("TWD"), DeliveryCity: ptr("台北市"), DeliveryDate: ptr(epoch), ExactMatchRequired: ptr(false), Now: epoch,
 	})
 	rows("InsertRevision", n0, err0)
 	must("InsertConversation", q.InsertConversation(ctx, store.InsertConversationParams{ID: c.conversation, BuyerID: buyerID, RequestID: c.request, Now: epoch}))
@@ -101,7 +101,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 	}
 	c.approval, c.publication, c.invite, c.sellerResponse, c.acceptance = id(), id(), id(), id(), id()
 	n, err = q.InsertApproval(ctx, store.InsertApprovalParams{
-		ID: c.approval, BuyerID: &buyerID, RequestID: c.request, RequestRevisionID: c.revision, RangeLowerAmount: 400, RangeUpperAmount: 600, BuyerNote: "請盡快", CandidateSetID: c.candidateSet,
+		ID: c.approval, BuyerID: &buyerID, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600, BuyerNote: "請盡快", CandidateSetID: c.candidateSet,
 		SchemaVersion: "v1", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	})
 	rows("InsertApproval", n, err)
@@ -325,7 +325,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	}
 	expiredApproval := id()
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
-		ID: expiredApproval, BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, RangeLowerAmount: 1, RangeUpperAmount: 2, CandidateSetID: c.candidateSet,
+		ID: expiredApproval, BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 1, RangeUpperAmount: 2, CandidateSetID: c.candidateSet,
 		SchemaVersion: "v1", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	}); err != nil || n != 1 {
 		t.Fatalf("InsertApproval（過期測試）n=%d err=%v", n, err)
@@ -484,7 +484,7 @@ func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T)
 	published := seed(ctx, t, q, 41, true)
 	draft := seed(ctx, t, q, 41, false)
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
-		ID: id(), BuyerID: &draft.buyer, RequestID: draft.request, RequestRevisionID: draft.revision, RangeLowerAmount: 400, RangeUpperAmount: 600,
+		ID: id(), BuyerID: &draft.buyer, RequestID: draft.request, RequestRevisionID: draft.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600,
 		CandidateSetID: draft.candidateSet, SchemaVersion: "v1", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	}); err != nil || n != 1 {
 		t.Fatalf("未發布的需求也有一張核准（候選集被它引用）：n=%d err=%v", n, err)
@@ -607,7 +607,7 @@ func TestMarkApprovalSucceededSurvivesBuyerDeletion(t *testing.T) {
 	c := seed(ctx, t, q, 71, false)
 	approval := id()
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
-		ID: approval, BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, RangeLowerAmount: 1, RangeUpperAmount: 2, CandidateSetID: c.candidateSet,
+		ID: approval, BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 1, RangeUpperAmount: 2, CandidateSetID: c.candidateSet,
 		SchemaVersion: "v1", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	}); err != nil || n != 1 {
 		t.Fatalf("InsertApproval n=%d err=%v", n, err)
@@ -665,4 +665,42 @@ func TestBuyerDeletedDeletesRunsBeforeAnonymizingPublications(t *testing.T) {
 	if n := count(ctx, t, d, "rfq_publications", "id = $1 AND buyer_id IS NULL", c.publication); n != 1 {
 		t.Fatalf("發布要保留並匿名，實際 %d 列", n)
 	}
+}
+
+func TestCurrencyColumnsAreLimitedToThePlatformTableAndPairedWithTheBudget(t *testing.T) {
+	ctx := context.Background()
+	d := newDB(t)
+	q := store.New(d.Pool())
+	c := seed(ctx, t, q, 63, true)
+	wantConstraint := func(what, constraint string, err error) {
+		t.Helper()
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "23514" || pgErr.ConstraintName != constraint {
+			t.Fatalf("%s：要被 %s 擋下，得到 %v", what, constraint, err)
+		}
+	}
+	_, err := d.Pool().Exec(ctx, `UPDATE procurement.request_revisions SET currency = 'USD' WHERE id = $1`, c.revision)
+	wantConstraint("預算幣別不在幣別表", "request_revisions_currency_check", err)
+	_, err = d.Pool().Exec(ctx, `UPDATE procurement.request_revisions SET currency = NULL WHERE id = $1`, c.revision)
+	wantConstraint("有預算沒有幣別", "request_revisions_currency_budget_check", err)
+	_, err = d.Pool().Exec(ctx, `UPDATE procurement.request_revisions SET budget_per_unit = NULL WHERE id = $1`, c.revision)
+	wantConstraint("有幣別沒有預算", "request_revisions_currency_budget_check", err)
+	_, err = d.Pool().Exec(ctx, `UPDATE procurement.rfq_publication_approvals SET currency = 'USD' WHERE id = $1`, c.approval)
+	wantConstraint("核准區間幣別不在幣別表", "rfq_publication_approvals_currency_check", err)
+	_, err = d.Pool().Exec(ctx, `UPDATE procurement.rfq_publication_approvals SET currency = NULL WHERE id = $1`, c.approval)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23502" {
+		t.Fatalf("核准區間的幣別不可為空，得到 %v", err)
+	}
+	_, err = d.Pool().Exec(ctx, `UPDATE procurement.buyer_quote_acceptances SET currency = 'USD' WHERE id = $1`, c.acceptance)
+	wantConstraint("成交幣別不在幣別表", "buyer_quote_acceptances_currency_check", err)
+	_, err = d.Pool().Exec(ctx, `
+		INSERT INTO procurement.seller_response_versions (
+			id, seller_response_id, version, response_type, spec_note,
+			unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit, conversion_basis, currency,
+			goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, valid_until,
+			publication_version, client_request_id, submitted_at, created_at)
+		VALUES ($1, $2, 1, 'MANUAL_QUOTE', '', 1, '件', 1, '件', '', 'USD', 100, 0, 0, 'TAX_INCLUDED', 100, $3, 1, $4, $3, $3)`,
+		id(), c.sellerResponse, epoch, id())
+	wantConstraint("報價幣別不在幣別表", "seller_response_versions_currency_check", err)
 }

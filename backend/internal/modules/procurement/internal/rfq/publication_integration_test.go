@@ -701,3 +701,23 @@ func TestExecuteConcurrentRetriesCreateOnePublicationAndOneEvent(t *testing.T) {
 		t.Fatalf("發布 %d、邀請 %d、事件 %d（要 1、2、1）", n, m, e)
 	}
 }
+
+func TestPreviewPublicationStoresTheBuyerCurrencyAndRejectsAnyOther(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	in := f.publicationIn()
+	p := f.approved(in)
+	if p.Payload.Currency != "TWD" {
+		t.Fatalf("賣家看到的區間幣別 = %q", p.Payload.Currency)
+	}
+	var stored string
+	if err := f.d.Pool().QueryRow(ctx, `SELECT currency FROM procurement.rfq_publication_approvals WHERE id = $1`, p.ApprovalID).Scan(&stored); err != nil || stored != "TWD" {
+		t.Fatalf("核准存的幣別 = %q（%v）", stored, err)
+	}
+	for _, currency := range []string{"", "USD"} {
+		bad := f.directIn(in.CandidateSetID, in.SelectedCandidateIDs...)
+		bad.Currency = currency
+		_, err := f.service().PreviewPublication(ctx, bad)
+		wantInvalid(t, err, "Currency")
+	}
+}

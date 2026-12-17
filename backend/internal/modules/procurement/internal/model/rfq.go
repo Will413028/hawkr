@@ -9,12 +9,14 @@ import (
 const PublicationStatePublished = "PUBLISHED"
 
 type QuoteTotal struct {
+	Currency                           string
 	LowerBoundAmount, UpperBoundAmount int64
 	Quantity                           int32
 	Unit                               string
 }
 
 type PriceQuote struct {
+	Currency                           string
 	LowerBoundAmount, UpperBoundAmount int64
 	BasisQuantity                      int32
 	BasisUnit                          string
@@ -30,6 +32,7 @@ type SellerFacing struct {
 	BuyerNote                  string
 	BasisQuantity              int32
 	BasisUnit                  string
+	Currency                   string
 	LowerBoundAmount           int64
 	UpperBoundAmount           int64
 }

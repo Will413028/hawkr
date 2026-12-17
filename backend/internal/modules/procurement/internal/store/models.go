@@ -152,6 +152,7 @@ type ProcurementRequestRevision struct {
 	Unit                     *string
 	Packaging                *string
 	BudgetPerUnit            *int64
+	Currency                 *string
 	DeliveryCity             *string
 	DeliveryDate             *time.Time
 	ExactMatchRequired       *bool
@@ -180,6 +181,7 @@ type ProcurementRfqPublicationApproval struct {
 	BuyerID           *int64
 	RequestID         uuid.UUID
 	RequestRevisionID uuid.UUID
+	Currency          string
 	RangeLowerAmount  int64
 	RangeUpperAmount  int64
 	BuyerNote         string

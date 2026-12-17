@@ -21,7 +21,7 @@
 // 樂觀並發：expected_* 欄位是讀到的版本，與目前不符回 ABORTED，ErrorInfo.reason 是 VERSION_CONFLICT，
 // metadata 的 conflictTarget 說是哪一個物件過時（見 ErrorReason.VERSION_CONFLICT）。版本與 hash 一律是不透明的字串。
 //
-// 金額是新台幣「元」的整數（int64）。候選賣家只給結構化欄位，不含研究摘要等自由文字（遷移計畫 A9-D8）。
+// 候選賣家只給結構化欄位，不含研究摘要等自由文字（遷移計畫 A9-D8）。
 package procurementv1alpha1connect
 
 import (

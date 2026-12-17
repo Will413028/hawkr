@@ -99,7 +99,7 @@ func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, 
 			return fmt.Errorf("quote：記下建單 job：%w", err)
 		}
 		out = model.Acceptance{
-			ID: acceptance.ID, SellerResponseID: resp.ID, Version: version.Version, AcceptedDealPrice: version.TotalAmount, AcceptedAt: now,
+			ID: acceptance.ID, SellerResponseID: resp.ID, Version: version.Version, Currency: version.Currency, AcceptedDealPrice: version.TotalAmount, AcceptedAt: now,
 			Provisioning: model.ProvisioningCreating,
 		}
 		return nil
@@ -119,7 +119,7 @@ func replay(ctx context.Context, q *store.Queries, in AcceptInput) (model.Accept
 		return model.Acceptance{}, false, IdempotencyMismatch()
 	}
 	return model.Acceptance{
-		ID: a.ID, SellerResponseID: a.SellerResponseID, Version: a.SellerResponseVersion, AcceptedDealPrice: a.AcceptedDealPrice, AcceptedAt: a.AcceptedAt,
+		ID: a.ID, SellerResponseID: a.SellerResponseID, Version: a.SellerResponseVersion, Currency: a.Currency, AcceptedDealPrice: a.AcceptedDealPrice, AcceptedAt: a.AcceptedAt,
 		Provisioning: a.OrderProvisioningState, OrderNo: a.OrderNo, PaymentDeadline: a.PaymentDeadline, Replayed: true,
 	}, true, nil
 }

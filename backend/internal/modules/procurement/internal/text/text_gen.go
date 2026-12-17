@@ -83,6 +83,14 @@ func ConfirmQuantityUnit(l uitext.Locale, a ConfirmQuantityUnitArgs) uitext.Mess
 	return uitext.Message{Text: "需向賣家確認是否備有 " + strconv.Itoa(a.Quantity) + " " + a.Unit + " 的供應量", Locale: uitext.ZhTW}
 }
 
+func ErrorRangeCurrencyMismatch(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The quote currency differs from the currency of the buyer's requested price range, so the quote cannot be submitted", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "報價的幣別與買家要求的價格範圍幣別不同，無法報價", Locale: uitext.ZhTW}
+}
+
 type FactPairArgs struct {
 	Content string
 	Label   string

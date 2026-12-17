@@ -72,6 +72,8 @@ func (f *fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
 	return st, nil
 }
 
+func (f *fakeStores) StoreCurrency(_ context.Context, _ int64) (string, error) { return "TWD", nil }
+
 type fixture struct {
 	t           *testing.T
 	d           *db.DB
@@ -137,7 +139,7 @@ func (f *fixture) publish() (uuid.UUID, string) {
 		VALUES ($1, $2, $3, $4, 'CANDIDATE_SEARCH', 'SUCCEEDED', $5, $6, $6)`, uuid.NewV7(), f.buyer, f.request, set, uuid.NewV7(), f.now)
 	f.exec(`UPDATE procurement.requests SET status = 'MATCHING' WHERE id = $1`, f.request)
 	p, err := svc.PreviewPublication(ctx, rfq.PreviewPublicationInput{
-		BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ExpectedRevisionID: f.revision, LowerBoundAmount: 100, UpperBoundAmount: 200,
+		BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ExpectedRevisionID: f.revision, Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200,
 		CandidateSetID: set, SelectedCandidateIDs: cands,
 	})
 	must(f.t, err)
@@ -177,7 +179,7 @@ func (f *fixture) validQuote() model.QuoteInput {
 	until := f.now.Add(72 * time.Hour)
 	return model.QuoteInput{
 		ResponseType: model.ResponseTypeManualQuote, SpecNote: "規格如圖", UnitBasisQuantity: "1", UnitBasisUnit: "KG",
-		OfferedQuantity: "12.5", OfferedQuantityUnit: "KG", GoodsAmount: 1000, ShippingAmount: 50, TaxAmount: 20,
+		OfferedQuantity: "12.5", OfferedQuantityUnit: "KG", Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 50, TaxAmount: 20,
 		TaxInclusionBasis: model.TaxExcluded, TotalAmount: 1070, ValidUntil: &until,
 	}
 }

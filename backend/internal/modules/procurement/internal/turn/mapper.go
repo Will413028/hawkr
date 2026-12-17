@@ -12,7 +12,7 @@ import (
 func setFromRevision(r store.ProcurementRequestRevision) slots.Set { return slots.FromRevision(r) }
 
 func revisionParams(s slots.Set, p store.InsertRevisionParams) store.InsertRevisionParams {
-	p.Item, p.Quantity, p.Unit, p.Packaging, p.BudgetPerUnit = s.Item, s.Quantity, s.Unit, s.Packaging, s.BudgetPerUnit
+	p.Item, p.Quantity, p.Unit, p.Packaging, p.BudgetPerUnit, p.Currency = s.Item, s.Quantity, s.Unit, s.Packaging, s.BudgetPerUnit, s.BudgetCurrency
 	p.DeliveryCity, p.DeliveryDate, p.ExactMatchRequired = s.DeliveryCity, s.DeliveryDate, s.ExactMatchRequired
 	p.ItemResolutionKind, p.ItemResolutionLabel, p.ItemResolutionCategoryID = nil, nil, nil
 	if s.Resolution != nil {

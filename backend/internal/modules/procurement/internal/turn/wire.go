@@ -3,12 +3,14 @@ package turn
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/reply"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"uuid"
 )
 
@@ -17,11 +19,17 @@ type slotsJSON struct {
 	Quantity           *int32          `json:"quantity,omitempty"`
 	Unit               *string         `json:"unit,omitempty"`
 	Packaging          *string         `json:"packaging,omitempty"`
-	BudgetPerUnit      *string         `json:"budgetPerUnit,omitempty"`
+	BudgetPerUnit      *moneyJSON      `json:"budgetPerUnit,omitempty"`
 	DeliveryCity       *string         `json:"deliveryCity,omitempty"`
 	DeliveryDate       *dateJSON       `json:"deliveryDate,omitempty"`
 	ExactMatchRequired *bool           `json:"exactMatchRequired,omitempty"`
 	ItemResolution     *resolutionJSON `json:"itemResolution,omitempty"`
+}
+
+type moneyJSON struct {
+	CurrencyCode string `json:"currencyCode"`
+	Units        string `json:"units"`
+	Nanos        int32  `json:"nanos,omitempty"`
 }
 
 type dateJSON struct {
@@ -93,13 +101,19 @@ const slotKeyPrefix = "SLOT_KEY_"
 
 func slotKey(k model.SlotKey) string { return slotKeyPrefix + string(k) }
 
-func slotsWire(s slots.Set) slotsJSON {
+func slotsWire(s slots.Set) (slotsJSON, error) {
 	out := slotsJSON{
 		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging, DeliveryCity: s.DeliveryCity, ExactMatchRequired: s.ExactMatchRequired,
 	}
 	if s.BudgetPerUnit != nil {
-		v := fmt.Sprintf("%d", *s.BudgetPerUnit)
-		out.BudgetPerUnit = &v
+		if s.BudgetCurrency == nil {
+			return slotsJSON{}, fmt.Errorf("turn：預算 %d 沒有幣別", *s.BudgetPerUnit)
+		}
+		m, err := money.ToProto(*s.BudgetCurrency, *s.BudgetPerUnit)
+		if err != nil {
+			return slotsJSON{}, fmt.Errorf("turn：預算轉成 Money：%w", err)
+		}
+		out.BudgetPerUnit = &moneyJSON{CurrencyCode: m.GetCurrencyCode(), Units: strconv.FormatInt(m.GetUnits(), 10), Nanos: m.GetNanos()}
 	}
 	if s.DeliveryDate != nil {
 		out.DeliveryDate = &dateJSON{Year: s.DeliveryDate.Year(), Month: int(s.DeliveryDate.Month()), Day: s.DeliveryDate.Day()}
@@ -107,7 +121,7 @@ func slotsWire(s slots.Set) slotsJSON {
 	if s.Resolution != nil {
 		out.ItemResolution = &resolutionJSON{Kind: "ITEM_RESOLUTION_KIND_" + string(s.Resolution.Kind), Label: s.Resolution.Label, DisplayValue: s.Resolution.DisplayValue()}
 	}
-	return out
+	return out, nil
 }
 
 func questionWire(q *reply.RenderedQuestion) *QuestionJSON {
@@ -128,9 +142,13 @@ func questionWire(q *reply.RenderedQuestion) *QuestionJSON {
 }
 
 func turnResultWire(d decision, ids ids, now time.Time, interruptID uuid.UUID) (turnResultJSON, error) {
+	slotsOut, err := slotsWire(d.next)
+	if err != nil {
+		return turnResultJSON{}, err
+	}
 	tr := turnResultJSON{
 		RequestID: ids.request.String(), ConversationID: ids.conversation.String(), RevisionID: ids.revision.String(),
-		Slots: slotsWire(d.next), Reply: d.replyText, Question: questionWire(d.question),
+		Slots: slotsOut, Reply: d.replyText, Question: questionWire(d.question),
 		TextFallback: d.replyText, MessageID: ids.turn.String(), CreateTime: now.UTC().Format(time.RFC3339Nano),
 	}
 	if ids.run != (uuid.UUID{}) {

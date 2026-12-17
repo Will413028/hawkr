@@ -17,7 +17,7 @@ func validInput() model.QuoteInput {
 	until := base.Add(72 * time.Hour)
 	return model.QuoteInput{
 		ResponseType: model.ResponseTypeManualQuote, SpecNote: " 規格如圖 ", UnitBasisQuantity: "1", UnitBasisUnit: " 公斤 ",
-		OfferedQuantity: "12.5", OfferedQuantityUnit: "公斤", GoodsAmount: 1000, ShippingAmount: 50, TaxAmount: 20,
+		OfferedQuantity: "12.5", OfferedQuantityUnit: "公斤", Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 50, TaxAmount: 20,
 		TaxInclusionBasis: model.TaxExcluded, TotalAmount: 1070, LeadTimeDays: &lead, ValidUntil: &until,
 	}
 }
@@ -123,7 +123,7 @@ func TestNormalizeQuoteAcceptsBoundaries(t *testing.T) {
 }
 
 func TestNormalizeDraftChecksShapeOnly(t *testing.T) {
-	d, payload, err := NormalizeDraft(model.QuoteInput{SpecNote: "  草稿  ", GoodsAmount: 5, TotalAmount: 99})
+	d, payload, err := NormalizeDraft(model.QuoteInput{SpecNote: "  草稿  ", Currency: "TWD", GoodsAmount: 5, TotalAmount: 99})
 	if err != nil {
 		t.Fatalf("草稿不驗必填欄位與金額恆等式：%v", err)
 	}

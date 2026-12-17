@@ -112,3 +112,19 @@ func TestPreviewPriceOverflowIsAFailedPreconditionWithoutAReason(t *testing.T) {
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	wantReason(t, err, apperr.ReasonRequirementNotReady, false)
 }
+
+func TestPreviewPriceCarriesTheBuyerCurrencyAndRejectsAnyOther(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	p, err := f.service().PreviewPrice(ctx, f.priceIn())
+	must(t, err)
+	if p.Currency != "TWD" || p.Total == nil || p.Total.Currency != "TWD" {
+		t.Fatalf("單價區間與總額的幣別 = %q / %+v", p.Currency, p.Total)
+	}
+	for _, currency := range []string{"", "USD", "twd"} {
+		in := f.priceIn()
+		in.Currency = currency
+		_, err := f.service().PreviewPrice(ctx, in)
+		wantInvalid(t, err, "Currency")
+	}
+}

@@ -38,7 +38,7 @@ func TestCurrencyChecksListExactlyThePlatformCurrencyTable(t *testing.T) {
 			found++
 		}
 	}
-	if found != 4 {
-		t.Fatalf("只找到 %d 個幣別 CHECK，預期 seller 的 stores 與 catalog 的 products、product_skus、product_collections 都有", found)
+	if found != 8 {
+		t.Fatalf("只找到 %d 個幣別 CHECK，預期 seller 的 stores、catalog 的 products、product_skus、product_collections 與 procurement 的 request_revisions、rfq_publication_approvals、seller_response_versions、buyer_quote_acceptances 都有", found)
 	}
 }

@@ -1,10 +1,12 @@
 package sellerprocurement
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 	"time"
 
+	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
@@ -38,7 +40,36 @@ func timeOf(path string, ts *timestamppb.Timestamp) (*time.Time, error) {
 	return &t, nil
 }
 
+func quoteAmountsFromProto(q *pb.SellerQuote, prefix string) (currency string, goods, shipping, tax, total int64, err error) {
+	fields := []struct {
+		path string
+		m    *moneypb.Money
+		dst  *int64
+	}{
+		{prefix + ".goods_amount", q.GetGoodsAmount(), &goods}, {prefix + ".shipping_amount", q.GetShippingAmount(), &shipping},
+		{prefix + ".tax_amount", q.GetTaxAmount(), &tax}, {prefix + ".total_amount", q.GetTotalAmount(), &total},
+	}
+	for _, f := range fields {
+		c, minor, err := rpc.ParseOptionalMoney(f.path, f.m)
+		if err != nil {
+			return "", 0, 0, 0, 0, err
+		}
+		if minor == nil {
+			continue
+		}
+		if currency != "" && c != currency {
+			return "", 0, 0, 0, 0, rpc.MoneyFieldError(f.path, f.path+" 的幣別必須與同一份報價的其他金額相同")
+		}
+		currency, *f.dst = c, *minor
+	}
+	return currency, goods, shipping, tax, total, nil
+}
+
 func quoteInputFromProto(q *pb.SellerQuote, prefix string) (procurement.SellerQuoteInput, error) {
+	currency, goods, shipping, tax, total, err := quoteAmountsFromProto(q, prefix)
+	if err != nil {
+		return procurement.SellerQuoteInput{}, err
+	}
 	promised, err := timeOf(prefix+".promised_delivery_time", q.GetPromisedDeliveryTime())
 	if err != nil {
 		return procurement.SellerQuoteInput{}, err
@@ -52,9 +83,9 @@ func quoteInputFromProto(q *pb.SellerQuote, prefix string) (procurement.SellerQu
 		SpecNote:          q.GetSpecNote(),
 		UnitBasisQuantity: q.GetUnitBasis().GetQuantity(), UnitBasisUnit: q.GetUnitBasis().GetUnit(),
 		OfferedQuantity: q.GetOfferedQuantity(), OfferedQuantityUnit: q.GetOfferedQuantityUnit(), ConversionBasis: q.GetConversionBasis(),
-		GoodsAmount: q.GetGoodsAmount(), ShippingAmount: q.GetShippingAmount(), TaxAmount: q.GetTaxAmount(),
+		Currency: currency, GoodsAmount: goods, ShippingAmount: shipping, TaxAmount: tax,
 		TaxInclusionBasis: codeOf(q.GetTaxInclusionBasis().String(), "TAX_INCLUSION_BASIS_", q.GetTaxInclusionBasis() == pb.TaxInclusionBasis_TAX_INCLUSION_BASIS_UNSPECIFIED),
-		TotalAmount:       q.GetTotalAmount(), LeadTimeDays: q.LeadTimeDays, PromisedDelivery: promised, ValidUntil: validUntil,
+		TotalAmount:       total, LeadTimeDays: q.LeadTimeDays, PromisedDelivery: promised, ValidUntil: validUntil,
 		TermsNote: q.GetTermsNote(), DeviationDisclosure: q.GetDeviationDisclosure(),
 	}, nil
 }
@@ -62,8 +93,16 @@ func quoteInputFromProto(q *pb.SellerQuote, prefix string) (procurement.SellerQu
 func quoteInputToProto(q procurement.SellerQuoteInput) (*pb.SellerQuote, error) {
 	out := &pb.SellerQuote{
 		SpecNote: q.SpecNote, OfferedQuantity: q.OfferedQuantity, OfferedQuantityUnit: q.OfferedQuantityUnit, ConversionBasis: q.ConversionBasis,
-		GoodsAmount: q.GoodsAmount, ShippingAmount: q.ShippingAmount, TaxAmount: q.TaxAmount, TotalAmount: q.TotalAmount, LeadTimeDays: q.LeadTimeDays,
-		TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
+		LeadTimeDays: q.LeadTimeDays, TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
+	}
+	if q.Currency != "" {
+		amounts := rpc.NewAmounts(q.Currency)
+		out.GoodsAmount, out.ShippingAmount, out.TaxAmount, out.TotalAmount = amounts.Of(q.GoodsAmount), amounts.Of(q.ShippingAmount), amounts.Of(q.TaxAmount), amounts.Of(q.TotalAmount)
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
+	} else if q.GoodsAmount != 0 || q.ShippingAmount != 0 || q.TaxAmount != 0 || q.TotalAmount != 0 {
+		return nil, errors.New("seller quote draft has amounts without a currency")
 	}
 	if q.UnitBasisQuantity != "" || q.UnitBasisUnit != "" {
 		out.UnitBasis = &pb.UnitBasis{Quantity: q.UnitBasisQuantity, Unit: q.UnitBasisUnit}
@@ -96,10 +135,11 @@ func summaryToProto(s procurement.SellerPublicationSummary) *pb.SellerPublicatio
 }
 
 func itemToProto(it procurement.SellerPublicationItem) (*pb.SellerPublicationListItem, error) {
-	out := &pb.SellerPublicationListItem{
-		Publication: summaryToProto(it.Summary), SellerFacingPayload: procurementwire.SellerFacing(it.Payload, versionString(it.Summary.Version)), HasDraft: it.HasDraft,
+	payload, err := procurementwire.SellerFacing(it.Payload, versionString(it.Summary.Version))
+	if err != nil {
+		return nil, err
 	}
-	var err error
+	out := &pb.SellerPublicationListItem{Publication: summaryToProto(it.Summary), SellerFacingPayload: payload, HasDraft: it.HasDraft}
 	if out.WriteClosedReason, err = writeClosedReasonToProto(it.WriteClosedReason); err != nil {
 		return nil, err
 	}
@@ -141,8 +181,11 @@ func versionToProto(v procurement.SellerResponseVersion) (*pb.SellerResponseVers
 }
 
 func detailToProto(d procurement.SellerPublicationDetail) (*pb.GetSellerPublicationResponse, error) {
-	out := &pb.GetSellerPublicationResponse{Publication: summaryToProto(d.Summary), SellerFacingPayload: procurementwire.SellerFacing(d.Payload, versionString(d.Summary.Version))}
-	var err error
+	payload, err := procurementwire.SellerFacing(d.Payload, versionString(d.Summary.Version))
+	if err != nil {
+		return nil, err
+	}
+	out := &pb.GetSellerPublicationResponse{Publication: summaryToProto(d.Summary), SellerFacingPayload: payload}
 	if out.WriteClosedReason, err = writeClosedReasonToProto(d.WriteClosedReason); err != nil {
 		return nil, err
 	}

@@ -60,6 +60,10 @@
       },
       "description": "賣家需確認的事項：買家填了數量與單位。"
     },
+    "error.range_currency_mismatch": {
+      "message": "報價的幣別與買家要求的價格範圍幣別不同，無法報價",
+      "description": "報價被擋的原因：報價幣別與買家價格範圍的幣別不一致，不換算。"
+    },
     "fact.pair": {
       "message": "{label}：{content}",
       "params": {

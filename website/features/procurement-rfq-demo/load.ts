@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, minorToMoney } from "@hawkr/api/proto/money";
 import { commonStoreCardClosedStore } from "@hawkr/ui-text/keys";
 import { candidateFromProto } from "@/features/procurement-assistant/proto-map";
 import { pricePreviewFromProto } from "@/features/procurement-assistant/rfq-price-contract";
@@ -88,8 +89,14 @@ export async function runPricePreview(
 			requestId: requirement.requestId,
 			expectedRevisionId: requirement.revisionId,
 			buyerRequestedRange: {
-				lowerBoundAmount: BigInt(buyerRange.lower),
-				upperBoundAmount: BigInt(buyerRange.upper),
+				lowerBoundAmount: minorToMoney(
+					DEFAULT_CURRENCY,
+					BigInt(buyerRange.lower),
+				),
+				upperBoundAmount: minorToMoney(
+					DEFAULT_CURRENCY,
+					BigInt(buyerRange.upper),
+				),
 			},
 		});
 		const preview = pricePreviewFromProto(res);

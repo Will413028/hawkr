@@ -2,12 +2,15 @@ package sellerprocurement
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"uuid"
 
@@ -145,7 +148,7 @@ func wireQuote() *pb.SellerQuote {
 	return &pb.SellerQuote{
 		ResponseType: pb.SellerResponseType_SELLER_RESPONSE_TYPE_ACCEPT_NON_PRICE_TERMS_WITH_QUOTE, SpecNote: "規格",
 		UnitBasis: &pb.UnitBasis{Quantity: "1", Unit: "KG"}, OfferedQuantity: "12.5", OfferedQuantityUnit: "KG", ConversionBasis: "一箱十公斤",
-		GoodsAmount: 1000, ShippingAmount: 50, TaxAmount: 20, TaxInclusionBasis: pb.TaxInclusionBasis_TAX_INCLUSION_BASIS_TAX_EXCLUDED, TotalAmount: 1070,
+		GoodsAmount: twd(1000), ShippingAmount: twd(50), TaxAmount: twd(20), TaxInclusionBasis: pb.TaxInclusionBasis_TAX_INCLUSION_BASIS_TAX_EXCLUDED, TotalAmount: twd(1070),
 		LeadTimeDays: &lead, PromisedDeliveryTime: timestamppb.New(at.Add(time.Hour)), ValidUntilTime: timestamppb.New(at.Add(48 * time.Hour)), TermsNote: "月結", DeviationDisclosure: "無",
 	}
 }
@@ -165,7 +168,7 @@ func TestSubmitPassesTheDerivedStoreAndTheWholeQuote(t *testing.T) {
 	}
 	req.ClientRequestId = cid.String()
 	m.result = procurement.SellerResponseVersion{ResponseID: uuid.NewV7(), Version: 3, Status: procurement.ResponseActive, Replayed: true, Quote: procurement.SellerQuote{
-		ResponseType: "MANUAL_QUOTE", TaxInclusionBasis: "TAX_INCLUDED", ValidUntil: at,
+		ResponseType: "MANUAL_QUOTE", TaxInclusionBasis: "TAX_INCLUDED", Currency: "TWD", ValidUntil: at,
 	}}
 	resp, err := app.SubmitSellerResponse(signedIn(), connect.NewRequest(req))
 	if err != nil {
@@ -178,7 +181,7 @@ func TestSubmitPassesTheDerivedStoreAndTheWholeQuote(t *testing.T) {
 	q := in.Quote
 	if q.ResponseType != "ACCEPT_NON_PRICE_TERMS_WITH_QUOTE" || q.TaxInclusionBasis != "TAX_EXCLUDED" || q.UnitBasisQuantity != "1" || q.UnitBasisUnit != "KG" || q.OfferedQuantity != "12.5" ||
 		q.LeadTimeDays == nil || *q.LeadTimeDays != 0 || q.PromisedDelivery == nil || !q.PromisedDelivery.Equal(at.Add(time.Hour)) || q.ValidUntil == nil || !q.ValidUntil.Equal(at.Add(48*time.Hour)) ||
-		q.GoodsAmount != 1000 || q.TotalAmount != 1070 || q.ConversionBasis != "一箱十公斤" || q.TermsNote != "月結" || q.DeviationDisclosure != "無" || q.SpecNote != "規格" {
+		q.Currency != "TWD" || q.GoodsAmount != 1000 || q.TotalAmount != 1070 || q.ConversionBasis != "一箱十公斤" || q.TermsNote != "月結" || q.DeviationDisclosure != "無" || q.SpecNote != "規格" {
 		t.Fatalf("報價內容 = %+v", q)
 	}
 	got := resp.Msg.GetSellerResponse()
@@ -226,6 +229,48 @@ func TestDraftKeepsAZeroLeadTimeAndRoundTrips(t *testing.T) {
 	}
 	if back.LeadTimeDays == nil || *back.LeadTimeDays != 0 || back.GetResponseType() != wireQuote().GetResponseType() || back.GetValidUntilTime().AsTime() != wireQuote().GetValidUntilTime().AsTime() {
 		t.Fatalf("往返 = %v", back)
+	}
+	if in.Currency != "TWD" || in.GoodsAmount != 1000 || in.TotalAmount != 1070 {
+		t.Fatalf("金額與幣別進模組 = %+v", in)
+	}
+	for name, got := range map[string]*moneypb.Money{"goods": back.GetGoodsAmount(), "shipping": back.GetShippingAmount(), "tax": back.GetTaxAmount(), "total": back.GetTotalAmount()} {
+		if got.GetCurrencyCode() != "TWD" {
+			t.Errorf("%s 往返後幣別 = %q", name, got.GetCurrencyCode())
+		}
+	}
+	if back.GetTotalAmount().GetUnits() != 1070 || back.GetGoodsAmount().GetUnits() != 1000 {
+		t.Fatalf("往返後金額 = %v", back)
+	}
+}
+
+func TestQuoteAmountsCarryOneCurrencyOrNone(t *testing.T) {
+	none, err := quoteInputFromProto(&pb.SellerQuote{SpecNote: "只有文字"}, "draft")
+	if err != nil || none.Currency != "" || none.GoodsAmount != 0 || none.TotalAmount != 0 {
+		t.Fatalf("沒有金額就沒有幣別：%+v、%v", none, err)
+	}
+	if back, err := quoteInputToProto(none); err != nil || back.GetGoodsAmount() != nil || back.GetTotalAmount() != nil {
+		t.Fatalf("沒有幣別時不回 Money：%v、%v", back, err)
+	}
+	for _, bad := range []procurement.SellerQuoteInput{{GoodsAmount: 1}, {ShippingAmount: 1}, {TaxAmount: 1}, {TotalAmount: 1}} {
+		if back, err := quoteInputToProto(bad); err == nil {
+			t.Fatalf("有金額沒幣別是資料錯誤，不能靜默丟掉金額：%+v、%+v", bad, back)
+		}
+	}
+	partial, err := quoteInputFromProto(&pb.SellerQuote{GoodsAmount: twd(300)}, "draft")
+	if err != nil || partial.Currency != "TWD" || partial.GoodsAmount != 300 || partial.ShippingAmount != 0 {
+		t.Fatalf("只填貨款：%+v、%v", partial, err)
+	}
+	q := wireQuote()
+	q.TaxAmount = &moneypb.Money{CurrencyCode: "USD", Units: 20}
+	_, err = quoteInputFromProto(q, "quote")
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || !strings.Contains(err.Error(), "quote.tax_amount") {
+		t.Fatalf("表外幣別要指向 quote.tax_amount：%v", err)
+	}
+	q = wireQuote()
+	q.GoodsAmount = &moneypb.Money{CurrencyCode: "TWD", Units: 1, Nanos: 500_000_000}
+	if _, err := quoteInputFromProto(q, "quote"); err == nil {
+		t.Fatal("超出幣別小數位的金額要被擋")
 	}
 }
 
@@ -286,11 +331,11 @@ func TestReadModelsCarryTheWriteClosedReason(t *testing.T) {
 		"DEADLINE_PASSED":   pb.WriteClosedReason_WRITE_CLOSED_REASON_DEADLINE_PASSED,
 	}
 	for code, want := range cases {
-		item, err := itemToProto(procurement.SellerPublicationItem{WriteClosedReason: code})
+		item, err := itemToProto(procurement.SellerPublicationItem{WriteClosedReason: code, Payload: procurement.SellerFacing{Currency: "TWD"}})
 		if err != nil || item.GetWriteClosedReason() != want {
 			t.Errorf("清單 %q：%v、%v", code, err, item.GetWriteClosedReason())
 		}
-		detail, err := detailToProto(procurement.SellerPublicationDetail{WriteClosedReason: code})
+		detail, err := detailToProto(procurement.SellerPublicationDetail{WriteClosedReason: code, Payload: procurement.SellerFacing{Currency: "TWD"}})
 		if err != nil || detail.GetWriteClosedReason() != want {
 			t.Errorf("詳情 %q：%v、%v", code, err, detail.GetWriteClosedReason())
 		}

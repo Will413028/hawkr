@@ -16,7 +16,7 @@ const claimApprovalForExecute = `-- name: ClaimApprovalForExecute :one
 UPDATE procurement.rfq_publication_approvals
 SET state = 'EXECUTING', version = version + 1, updated_at = $1
 WHERE id = $2 AND version = $3 AND buyer_id = $4 AND state = 'PENDING' AND expires_at > $1::timestamptz
-RETURNING id, version, buyer_id, request_id, request_revision_id, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline, state, schema_version, client_request_id, generated_at, expires_at, created_at, updated_at
+RETURNING id, version, buyer_id, request_id, request_revision_id, currency, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline, state, schema_version, client_request_id, generated_at, expires_at, created_at, updated_at
 `
 
 type ClaimApprovalForExecuteParams struct {
@@ -40,6 +40,7 @@ func (q *Queries) ClaimApprovalForExecute(ctx context.Context, arg ClaimApproval
 		&i.BuyerID,
 		&i.RequestID,
 		&i.RequestRevisionID,
+		&i.Currency,
 		&i.RangeLowerAmount,
 		&i.RangeUpperAmount,
 		&i.BuyerNote,
@@ -99,7 +100,7 @@ func (q *Queries) GetAcceptanceByClientRequest(ctx context.Context, arg GetAccep
 }
 
 const getApproval = `-- name: GetApproval :one
-SELECT id, version, buyer_id, request_id, request_revision_id, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline, state, schema_version, client_request_id, generated_at, expires_at, created_at, updated_at FROM procurement.rfq_publication_approvals WHERE id = $1 AND request_id = $2 AND buyer_id = $3
+SELECT id, version, buyer_id, request_id, request_revision_id, currency, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline, state, schema_version, client_request_id, generated_at, expires_at, created_at, updated_at FROM procurement.rfq_publication_approvals WHERE id = $1 AND request_id = $2 AND buyer_id = $3
 `
 
 type GetApprovalParams struct {
@@ -117,6 +118,7 @@ func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (Procu
 		&i.BuyerID,
 		&i.RequestID,
 		&i.RequestRevisionID,
+		&i.Currency,
 		&i.RangeLowerAmount,
 		&i.RangeUpperAmount,
 		&i.BuyerNote,
@@ -134,7 +136,7 @@ func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (Procu
 }
 
 const getApprovalByClientRequest = `-- name: GetApprovalByClientRequest :one
-SELECT id, version, buyer_id, request_id, request_revision_id, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline, state, schema_version, client_request_id, generated_at, expires_at, created_at, updated_at FROM procurement.rfq_publication_approvals WHERE buyer_id = $1 AND client_request_id = $2
+SELECT id, version, buyer_id, request_id, request_revision_id, currency, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline, state, schema_version, client_request_id, generated_at, expires_at, created_at, updated_at FROM procurement.rfq_publication_approvals WHERE buyer_id = $1 AND client_request_id = $2
 `
 
 type GetApprovalByClientRequestParams struct {
@@ -151,6 +153,7 @@ func (q *Queries) GetApprovalByClientRequest(ctx context.Context, arg GetApprova
 		&i.BuyerID,
 		&i.RequestID,
 		&i.RequestRevisionID,
+		&i.Currency,
 		&i.RangeLowerAmount,
 		&i.RangeUpperAmount,
 		&i.BuyerNote,
@@ -168,7 +171,7 @@ func (q *Queries) GetApprovalByClientRequest(ctx context.Context, arg GetApprova
 }
 
 const getApprovalForBuyer = `-- name: GetApprovalForBuyer :one
-SELECT id, version, buyer_id, request_id, request_revision_id, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline, state, schema_version, client_request_id, generated_at, expires_at, created_at, updated_at FROM procurement.rfq_publication_approvals WHERE id = $1 AND buyer_id = $2
+SELECT id, version, buyer_id, request_id, request_revision_id, currency, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline, state, schema_version, client_request_id, generated_at, expires_at, created_at, updated_at FROM procurement.rfq_publication_approvals WHERE id = $1 AND buyer_id = $2
 `
 
 type GetApprovalForBuyerParams struct {
@@ -185,6 +188,7 @@ func (q *Queries) GetApprovalForBuyer(ctx context.Context, arg GetApprovalForBuy
 		&i.BuyerID,
 		&i.RequestID,
 		&i.RequestRevisionID,
+		&i.Currency,
 		&i.RangeLowerAmount,
 		&i.RangeUpperAmount,
 		&i.BuyerNote,
@@ -202,7 +206,7 @@ func (q *Queries) GetApprovalForBuyer(ctx context.Context, arg GetApprovalForBuy
 }
 
 const getLatestPendingApprovalByRequest = `-- name: GetLatestPendingApprovalByRequest :one
-SELECT id, version, buyer_id, request_id, request_revision_id, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline, state, schema_version, client_request_id, generated_at, expires_at, created_at, updated_at FROM procurement.rfq_publication_approvals
+SELECT id, version, buyer_id, request_id, request_revision_id, currency, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline, state, schema_version, client_request_id, generated_at, expires_at, created_at, updated_at FROM procurement.rfq_publication_approvals
 WHERE request_id = $1 AND buyer_id = $2 AND state = 'PENDING' AND expires_at > $3::timestamptz
 ORDER BY created_at DESC, id DESC LIMIT 1
 `
@@ -222,6 +226,7 @@ func (q *Queries) GetLatestPendingApprovalByRequest(ctx context.Context, arg Get
 		&i.BuyerID,
 		&i.RequestID,
 		&i.RequestRevisionID,
+		&i.Currency,
 		&i.RangeLowerAmount,
 		&i.RangeUpperAmount,
 		&i.BuyerNote,
@@ -519,11 +524,11 @@ func (q *Queries) InsertAcceptance(ctx context.Context, arg InsertAcceptancePara
 
 const insertApproval = `-- name: InsertApproval :execrows
 INSERT INTO procurement.rfq_publication_approvals (
-    id, buyer_id, request_id, request_revision_id, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline,
+    id, buyer_id, request_id, request_revision_id, currency, range_lower_amount, range_upper_amount, buyer_note, candidate_set_id, response_deadline,
     state, schema_version, client_request_id, generated_at, expires_at, created_at, updated_at)
 VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9,
-    'PENDING', $10, $11, $12, $13, $12, $12)
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+    'PENDING', $11, $12, $13, $14, $13, $13)
 ON CONFLICT (buyer_id, client_request_id) DO NOTHING
 `
 
@@ -532,6 +537,7 @@ type InsertApprovalParams struct {
 	BuyerID           *int64
 	RequestID         uuid.UUID
 	RequestRevisionID uuid.UUID
+	Currency          string
 	RangeLowerAmount  int64
 	RangeUpperAmount  int64
 	BuyerNote         string
@@ -549,6 +555,7 @@ func (q *Queries) InsertApproval(ctx context.Context, arg InsertApprovalParams) 
 		arg.BuyerID,
 		arg.RequestID,
 		arg.RequestRevisionID,
+		arg.Currency,
 		arg.RangeLowerAmount,
 		arg.RangeUpperAmount,
 		arg.BuyerNote,

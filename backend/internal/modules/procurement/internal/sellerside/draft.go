@@ -53,6 +53,11 @@ func (s Service) UpsertDraft(ctx context.Context, storeID int64, publicationID u
 		if err := s.guardWrite(ctx, storeID); err != nil {
 			return err
 		}
+		if normalized.Currency != "" {
+			if err := s.checkQuoteCurrency(ctx, storeID, normalized.Currency); err != nil {
+				return err
+			}
+		}
 		q := store.New(s.DB.Conn(ctx))
 		v, err := loadView(ctx, q, storeID, publicationID)
 		if err != nil {

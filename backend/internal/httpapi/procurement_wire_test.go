@@ -58,7 +58,7 @@ func TestProcurementTurnWireMatchesProto(t *testing.T) {
 	}
 	s := ok.GetTurnResult().GetSlots()
 	if s.GetItemResolution().GetKind() != procurementv1alpha1.ItemResolutionKind_ITEM_RESOLUTION_KIND_CATEGORY_CONFIRMED ||
-		s.GetBudgetPerUnit() != 30 || s.GetQuantity() != 50 || s.GetDeliveryDate().GetDay() != 1 || ok.GetTurnResult().GetInterrupt() != nil {
+		s.GetBudgetPerUnit().GetUnits() != 30 || s.GetBudgetPerUnit().GetCurrencyCode() != "TWD" || s.GetQuantity() != 50 || s.GetDeliveryDate().GetDay() != 1 || ok.GetTurnResult().GetInterrupt() != nil {
 		t.Errorf("成功輪次的 slots 不對：%v", ok.GetTurnResult())
 	}
 

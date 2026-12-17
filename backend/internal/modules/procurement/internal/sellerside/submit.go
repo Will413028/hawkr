@@ -59,6 +59,9 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 		if err := s.guardWrite(ctx, in.StoreID); err != nil {
 			return err
 		}
+		if err := s.checkQuoteCurrency(ctx, in.StoreID, n.Quote.Currency); err != nil {
+			return err
+		}
 		q := store.New(s.DB.Conn(ctx))
 		v, err := loadView(ctx, q, in.StoreID, in.PublicationID)
 		if err != nil {
@@ -81,6 +84,9 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 			return quote.VersionConflict("the request publication was updated", quote.TargetPublication)
 		}
 		if err := checkWritable(ctx, q, resp, v, now); err != nil {
+			return err
+		}
+		if err := checkRangeCurrency(ctx, n.Quote.Currency, v.payload); err != nil {
 			return err
 		}
 		if expectedResponse != resp.LatestVersion {

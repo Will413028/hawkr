@@ -12,6 +12,7 @@ import {
 	procurementQuoteAcceptability,
 } from "@hawkr/ui-text/keys";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
+import { currencyCodeOf, minorNumber } from "@/lib/money/minor-units";
 import type { ProcurementFailure } from "./errors";
 import { timestampIso } from "./proto-map";
 
@@ -79,7 +80,7 @@ export interface SellerQuotePayload {
 	offeredQuantityUnit: string;
 
 	conversionBasis: string;
-	currency: "TWD";
+	currency: string;
 	goodsAmount: string;
 	shippingAmount: string;
 	taxAmount: string;
@@ -156,15 +157,15 @@ export function sellerResponseFromProto(
 			offeredQuantity: quote.offeredQuantity,
 			offeredQuantityUnit: quote.offeredQuantityUnit,
 			conversionBasis: quote.conversionBasis,
-			currency: "TWD",
-			goodsAmount: String(quote.goodsAmount),
-			shippingAmount: String(quote.shippingAmount),
-			taxAmount: String(quote.taxAmount),
+			currency: currencyCodeOf(quote.totalAmount),
+			goodsAmount: String(minorNumber(quote.goodsAmount)),
+			shippingAmount: String(minorNumber(quote.shippingAmount)),
+			taxAmount: String(minorNumber(quote.taxAmount)),
 			taxInclusionBasis:
 				quote.taxInclusionBasis === ProtoTaxBasis.TAX_INCLUDED
 					? "TAX_INCLUDED"
 					: "TAX_EXCLUDED",
-			totalAmount: String(quote.totalAmount),
+			totalAmount: String(minorNumber(quote.totalAmount)),
 			leadTimeDays:
 				quote.leadTimeDays === undefined ? "" : String(quote.leadTimeDays),
 			promisedDeliveryAt: timestampIso(quote.promisedDeliveryTime),
@@ -202,7 +203,7 @@ export interface BuyerQuoteAcceptanceResponse {
 	sellerResponseVersion: string;
 
 	acceptedDealPrice: string;
-	currency: "TWD";
+	currency: string;
 	acceptedAt: string;
 	orderProvisioningState: OrderProvisioningState;
 
@@ -219,8 +220,8 @@ export function acceptanceFromProto(
 		buyerAcceptanceId: res.buyerAcceptanceId,
 		sellerResponseId: res.sellerResponseId,
 		sellerResponseVersion: res.sellerResponseVersion,
-		acceptedDealPrice: String(res.acceptedDealPrice),
-		currency: "TWD",
+		acceptedDealPrice: String(minorNumber(res.acceptedDealPrice)),
+		currency: currencyCodeOf(res.acceptedDealPrice),
 		acceptedAt: timestampIso(res.acceptTime),
 		orderProvisioningState:
 			res.orderProvisioningState === ProtoOrderState.ORDER_CREATED

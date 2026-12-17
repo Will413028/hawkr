@@ -4,7 +4,7 @@ import "github.com/Will413028/hawkr/backend/internal/modules/procurement/interna
 
 func FromRevision(r store.ProcurementRequestRevision) Set {
 	s := Set{
-		Item: r.Item, Quantity: r.Quantity, Unit: r.Unit, Packaging: r.Packaging, BudgetPerUnit: r.BudgetPerUnit,
+		Item: r.Item, Quantity: r.Quantity, Unit: r.Unit, Packaging: r.Packaging, BudgetPerUnit: r.BudgetPerUnit, BudgetCurrency: r.Currency,
 		DeliveryCity: r.DeliveryCity, DeliveryDate: r.DeliveryDate, ExactMatchRequired: r.ExactMatchRequired,
 	}
 	if r.ItemResolutionKind != nil && r.ItemResolutionLabel != nil {

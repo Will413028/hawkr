@@ -28,6 +28,7 @@ CREATE TABLE procurement.request_revisions (
     unit TEXT,
     packaging TEXT,
     budget_per_unit BIGINT,
+    currency TEXT,
     delivery_city TEXT,
     delivery_date DATE,
     exact_match_required BOOLEAN,
@@ -48,7 +49,9 @@ CREATE TABLE procurement.request_revisions (
     CONSTRAINT request_revisions_packaging_check CHECK (char_length(packaging) >= 1 AND char_length(packaging) <= 200 AND packaging !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT request_revisions_delivery_city_check CHECK (char_length(delivery_city) >= 1 AND char_length(delivery_city) <= 100 AND delivery_city !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT request_revisions_quantity_check CHECK (quantity > 0),
-    CONSTRAINT request_revisions_budget_check CHECK (budget_per_unit >= 0)
+    CONSTRAINT request_revisions_budget_check CHECK (budget_per_unit >= 0),
+    CONSTRAINT request_revisions_currency_check CHECK (currency IN ('TWD')),
+    CONSTRAINT request_revisions_currency_budget_check CHECK ((currency IS NOT NULL) = (budget_per_unit IS NOT NULL))
 );
 CREATE UNIQUE INDEX request_revisions_no ON procurement.request_revisions (request_id, revision_no);
 CREATE UNIQUE INDEX request_revisions_active ON procurement.request_revisions (request_id) WHERE status = 'ACTIVE';
@@ -138,6 +141,7 @@ CREATE TABLE procurement.rfq_publication_approvals (
     buyer_id BIGINT,
     request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
     request_revision_id UUID NOT NULL REFERENCES procurement.request_revisions (id) ON DELETE CASCADE,
+    currency TEXT NOT NULL,
     range_lower_amount BIGINT NOT NULL,
     range_upper_amount BIGINT NOT NULL,
     buyer_note TEXT NOT NULL DEFAULT '',
@@ -154,6 +158,7 @@ CREATE TABLE procurement.rfq_publication_approvals (
     CONSTRAINT rfq_publication_approvals_version_check CHECK (version >= 1),
     CONSTRAINT rfq_publication_approvals_state_check CHECK (state IN ('PENDING', 'EXECUTING', 'SUCCEEDED')),
     CONSTRAINT rfq_publication_approvals_schema_check CHECK (char_length(schema_version) >= 1),
+    CONSTRAINT rfq_publication_approvals_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT rfq_publication_approvals_range_check CHECK (range_lower_amount > 0 AND range_upper_amount >= range_lower_amount),
     CONSTRAINT rfq_publication_approvals_note_check CHECK (char_length(buyer_note) <= 500 AND buyer_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
 );
@@ -264,6 +269,7 @@ CREATE TABLE procurement.seller_response_versions (
     CONSTRAINT seller_response_versions_version_check CHECK (version >= 1),
     CONSTRAINT seller_response_versions_type_check CHECK (response_type IN ('MANUAL_QUOTE', 'ACCEPT_NON_PRICE_TERMS_WITH_QUOTE')),
     CONSTRAINT seller_response_versions_tax_basis_check CHECK (tax_inclusion_basis IN ('TAX_INCLUDED', 'TAX_EXCLUDED')),
+    CONSTRAINT seller_response_versions_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT seller_response_versions_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0 AND tax_amount >= 0),
     CONSTRAINT seller_response_versions_total_check CHECK (total_amount = goods_amount + shipping_amount + tax_amount),
     CONSTRAINT seller_response_versions_quantities_check CHECK (unit_basis_quantity > 0 AND offered_quantity > 0),
@@ -333,6 +339,7 @@ CREATE TABLE procurement.buyer_quote_acceptances (
     CONSTRAINT buyer_quote_acceptances_provisioning_check CHECK (order_provisioning_state IN ('CREATING_ORDER', 'ORDER_CREATED', 'ORDER_FAILED')),
     CONSTRAINT buyer_quote_acceptances_failed_check CHECK ((state = 'ORDER_FAILED') = (order_provisioning_state = 'ORDER_FAILED')),
     CONSTRAINT buyer_quote_acceptances_order_no_check CHECK ((order_provisioning_state = 'ORDER_CREATED') = (order_no IS NOT NULL)),
+    CONSTRAINT buyer_quote_acceptances_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT buyer_quote_acceptances_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0 AND tax_amount >= 0),
     CONSTRAINT buyer_quote_acceptances_price_check CHECK (accepted_deal_price = goods_amount + shipping_amount + tax_amount)
 );

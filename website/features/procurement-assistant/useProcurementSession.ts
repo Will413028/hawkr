@@ -6,6 +6,7 @@ import {
 	RunStatus,
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import { parseDate } from "@hawkr/api/proto/date";
+import { DEFAULT_CURRENCY, minorToMoney } from "@hawkr/api/proto/money";
 import {
 	commonStoreCardClosedStore,
 	procurementRunFailureReason,
@@ -1683,11 +1684,13 @@ export function useProcurementSession(
 					requestId,
 					expectedRevisionId: command.expectedRevisionId,
 					buyerRequestedRange: {
-						lowerBoundAmount: BigInt(
-							command.buyerRequestedRange.lowerBoundAmount,
+						lowerBoundAmount: minorToMoney(
+							DEFAULT_CURRENCY,
+							BigInt(command.buyerRequestedRange.lowerBoundAmount),
 						),
-						upperBoundAmount: BigInt(
-							command.buyerRequestedRange.upperBoundAmount,
+						upperBoundAmount: minorToMoney(
+							DEFAULT_CURRENCY,
+							BigInt(command.buyerRequestedRange.upperBoundAmount),
 						),
 					},
 				});
@@ -1736,11 +1739,13 @@ export function useProcurementSession(
 					clientRequestId: command.clientRequestId,
 					expectedRevisionId: command.expectedRevisionId,
 					buyerRequestedRange: {
-						lowerBoundAmount: BigInt(
-							command.buyerRequestedRange.lowerBoundAmount,
+						lowerBoundAmount: minorToMoney(
+							DEFAULT_CURRENCY,
+							BigInt(command.buyerRequestedRange.lowerBoundAmount),
 						),
-						upperBoundAmount: BigInt(
-							command.buyerRequestedRange.upperBoundAmount,
+						upperBoundAmount: minorToMoney(
+							DEFAULT_CURRENCY,
+							BigInt(command.buyerRequestedRange.upperBoundAmount),
 						),
 					},
 					buyerNote: command.buyerNote,

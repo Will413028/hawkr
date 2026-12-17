@@ -24,6 +24,7 @@ type RequirementSlots struct {
 	Unit               *string
 	Packaging          *string
 	BudgetPerUnit      *int64
+	BudgetCurrency     *string
 	DeliveryCity       *string
 	DeliveryDate       *time.Time
 	ExactMatchRequired *bool

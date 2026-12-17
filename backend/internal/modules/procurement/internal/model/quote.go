@@ -77,6 +77,7 @@ type Acceptance struct {
 	ID                uuid.UUID
 	SellerResponseID  uuid.UUID
 	Version           int32
+	Currency          string
 	AcceptedDealPrice int64
 	AcceptedAt        time.Time
 	Provisioning      string

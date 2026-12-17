@@ -24,6 +24,7 @@ import {
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import { formatDate } from "@hawkr/api/proto/date";
 import { imageUri } from "@/lib/media/image";
+import { minorNumber } from "@/lib/money/minor-units";
 import type { AgentActivityEvent } from "./activity";
 import type { PublicNarrativeBlock, PublicNarrativeKind } from "./narrative";
 import {
@@ -94,7 +95,7 @@ export function slotsFromProto(
 		budgetPerUnit:
 			slots.budgetPerUnit === undefined
 				? undefined
-				: Number(slots.budgetPerUnit),
+				: minorNumber(slots.budgetPerUnit),
 		deliveryCity: slots.deliveryCity,
 		deliveryDate: formatDate(slots.deliveryDate) || undefined,
 		exactMatchRequired: slots.exactMatchRequired,

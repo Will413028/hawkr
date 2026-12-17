@@ -14,8 +14,6 @@ const (
 	MaxQuoteUnitRunes           = 40
 	MaxQuantityTextRunes        = 32
 	MaxReasonCodeRunes          = 64
-
-	Currency = "TWD"
 )
 
 const (
@@ -40,6 +38,7 @@ type QuoteInput struct {
 	OfferedQuantity     string     `json:"offeredQuantity,omitempty"`
 	OfferedQuantityUnit string     `json:"offeredQuantityUnit,omitempty"`
 	ConversionBasis     string     `json:"conversionBasis,omitempty"`
+	Currency            string     `json:"currency,omitempty"`
 	GoodsAmount         int64      `json:"goodsAmount,omitempty"`
 	ShippingAmount      int64      `json:"shippingAmount,omitempty"`
 	TaxAmount           int64      `json:"taxAmount,omitempty"`

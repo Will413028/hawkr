@@ -12,7 +12,7 @@ func sellerBase() SellerFacingInput {
 	return SellerFacingInput{
 		SchemaVersion: SchemaV1, Item: "外套", ItemLabel: "冬季外套", Quantity: ptr(int32(3)), Unit: ptr("KG"), Packaging: ptr("箱"),
 		DeliveryCity: "台北市", DeliveryDate: ptr("2026-12-01"), ResponseDeadline: ptr("2026-11-30"), BuyerNote: "請盡快",
-		Range: SellerRange{BasisQuantity: 1, BasisUnit: "KG", LowerBoundAmount: 400, UpperBoundAmount: 600},
+		Range: SellerRange{BasisQuantity: 1, BasisUnit: "KG", Currency: "TWD", LowerBoundAmount: 400, UpperBoundAmount: 600},
 	}
 }
 
@@ -22,7 +22,7 @@ func TestPartsAreDeterministicAndPinned(t *testing.T) {
 		golden string
 	}{
 		"audience": {func() (string, error) { return Audience(audienceBase()) }, "9ccc7e54e4a53829449f42efa1dca04d549902af5c230f5b28b8d3a08a0c4faf"},
-		"seller":   {func() (string, error) { return SellerFacing(sellerBase()) }, "0a8a0889f0272ec086b0962e56dd5f86e271c6b490083f6430a8d0485762bcc2"},
+		"seller":   {func() (string, error) { return SellerFacing(sellerBase()) }, "2f3eef58c7a572076cdbf4ca7e54cc601be16ea530ea3ab5155d13d959edcb57"},
 	} {
 		a, err := tc.got()
 		if err != nil {
@@ -87,6 +87,7 @@ func TestEverySellerFacingFieldChangesTheHash(t *testing.T) {
 		"note":      func(i *SellerFacingInput) { i.BuyerNote = "x" },
 		"basis q":   func(i *SellerFacingInput) { i.Range.BasisQuantity = 1000 },
 		"basis u":   func(i *SellerFacingInput) { i.Range.BasisUnit = "x" },
+		"currency":  func(i *SellerFacingInput) { i.Range.Currency = "USD" },
 		"lower":     func(i *SellerFacingInput) { i.Range.LowerBoundAmount++ },
 		"upper":     func(i *SellerFacingInput) { i.Range.UpperBoundAmount++ },
 	} {

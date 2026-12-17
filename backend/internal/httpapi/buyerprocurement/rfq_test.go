@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/type/date"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"uuid"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
@@ -34,8 +35,8 @@ func (f *fakeModule) PreviewRfqPrice(_ context.Context, in procurement.PreviewRf
 		return procurement.PriceQuote{}, f.rfq.err
 	}
 	return procurement.PriceQuote{
-		LowerBoundAmount: in.LowerBoundAmount, UpperBoundAmount: in.UpperBoundAmount, BasisQuantity: 1000, BasisUnit: "GRAM",
-		Total: &procurement.QuoteTotal{LowerBoundAmount: 25, UpperBoundAmount: 50, Quantity: 250, Unit: "GRAM"},
+		Currency: in.Currency, LowerBoundAmount: in.LowerBoundAmount, UpperBoundAmount: in.UpperBoundAmount, BasisQuantity: 1000, BasisUnit: "GRAM",
+		Total: &procurement.QuoteTotal{Currency: "TWD", LowerBoundAmount: 25, UpperBoundAmount: 50, Quantity: 250, Unit: "GRAM"},
 	}, nil
 }
 
@@ -50,7 +51,7 @@ func (f *fakeModule) PreviewRfqPublication(_ context.Context, in procurement.Pre
 		ApprovalID: rfqID, ApprovalVersion: 1, AudienceHash: "a", SellerFacingHash: "s", ExpiresAt: rfqTime, RecipientCount: 2,
 		Payload: procurement.SellerFacing{
 			Item: "小白菜", ItemLabel: "小白菜", Quantity: &qty, Unit: &unit, DeliveryCity: "台北市", DeliveryDate: &day, ResponseDate: &day, BuyerNote: "請盡快",
-			BasisQuantity: 1, BasisUnit: "KG", LowerBoundAmount: 100, UpperBoundAmount: 200,
+			BasisQuantity: 1, BasisUnit: "KG", Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200,
 		},
 	}, nil
 }
@@ -66,7 +67,7 @@ func (f *fakeModule) ExecuteRfqPublication(_ context.Context, in procurement.Exe
 func TestRfqMethodsValidateAtTheEntryAndNameTheField(t *testing.T) {
 	m := &fakeModule{}
 	c := setup(t, m)
-	rng := &pb.BuyerRequestedRange{LowerBoundAmount: 1, UpperBoundAmount: 2}
+	rng := &pb.BuyerRequestedRange{LowerBoundAmount: twd(1), UpperBoundAmount: twd(2)}
 	call := func(name string, f func() error, field string) {
 		t.Helper()
 		err := f()
@@ -96,7 +97,7 @@ func TestRfqMethodsValidateAtTheEntryAndNameTheField(t *testing.T) {
 	}
 	pgood := func() *pb.PreviewRfqPublicationRequest {
 		return &pb.PreviewRfqPublicationRequest{
-			RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: 1, UpperBoundAmount: 2},
+			RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: twd(1), UpperBoundAmount: twd(2)},
 		}
 	}
 	p := pgood()
@@ -142,18 +143,18 @@ func TestPreviewRfqPricePassesTheCallerAndMapsTheResult(t *testing.T) {
 	m := &fakeModule{}
 	c := setup(t, m)
 	res, err := c.PreviewRfqPrice(t.Context(), as(connect.NewRequest(&pb.PreviewRfqPriceRequest{
-		RequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: 100, UpperBoundAmount: 200},
+		RequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: twd(100), UpperBoundAmount: twd(200)},
 	}), accountID))
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := m.rfq.prices[0]
-	if got.BuyerID != buyerID || got.LowerBoundAmount != 100 || got.UpperBoundAmount != 200 || got.RequestID.String() != goodID || got.ExpectedRevisionID.String() != goodID {
+	if got.BuyerID != buyerID || got.Currency != "TWD" || got.LowerBoundAmount != 100 || got.UpperBoundAmount != 200 || got.RequestID.String() != goodID || got.ExpectedRevisionID.String() != goodID {
 		t.Fatalf("模組收到 %+v", got)
 	}
 	r := res.Msg
 	if r.GetBuyerRequestedRange().GetBasisQuantity() != 1000 || r.GetBuyerRequestedRange().GetBasisUnit() != "GRAM" ||
-		r.GetBuyerRequestedRange().GetLowerBoundAmount() != 100 || r.GetQuoteTotalRange().GetLowerBoundAmount() != 25 || r.GetQuoteTotalRange().GetQuantity() != 250 || r.GetQuoteTotalRange().GetQuantityUnit() != "GRAM" {
+		r.GetBuyerRequestedRange().GetLowerBoundAmount().GetUnits() != 100 || r.GetBuyerRequestedRange().GetLowerBoundAmount().GetCurrencyCode() != "TWD" || r.GetQuoteTotalRange().GetLowerBoundAmount().GetUnits() != 25 || r.GetQuoteTotalRange().GetUpperBoundAmount().GetCurrencyCode() != "TWD" || r.GetQuoteTotalRange().GetQuantity() != 250 || r.GetQuoteTotalRange().GetQuantityUnit() != "GRAM" {
 		t.Fatalf("回應 = %v", r)
 	}
 }
@@ -161,7 +162,7 @@ func TestPreviewRfqPricePassesTheCallerAndMapsTheResult(t *testing.T) {
 func TestRfqMethodsMapModuleErrors(t *testing.T) {
 	m := &fakeModule{}
 	c := setup(t, m)
-	price := &pb.PreviewRfqPriceRequest{RequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: 1, UpperBoundAmount: 2}}
+	price := &pb.PreviewRfqPriceRequest{RequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: twd(1), UpperBoundAmount: twd(2)}}
 	m.rfq.err = apperr.InvalidInputOn([]string{"LowerBoundAmount", "UpperBoundAmount"}, "區間不合法")
 	_, err := c.PreviewRfqPrice(t.Context(), as(connect.NewRequest(price), accountID))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -170,7 +171,7 @@ func TestRfqMethodsMapModuleErrors(t *testing.T) {
 	if got := violationFields(t, err); len(got) != 2 || got[0] != "buyer_requested_range.lower_bound_amount" || got[1] != "buyer_requested_range.upper_bound_amount" {
 		t.Fatalf("欄位 = %v", got)
 	}
-	pub := &pb.PreviewRfqPublicationRequest{RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: 1, UpperBoundAmount: 2}}
+	pub := &pb.PreviewRfqPublicationRequest{RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: twd(1), UpperBoundAmount: twd(2)}}
 	m.rfq.err = apperr.InvalidInputOn([]string{"client_request_id"}, "內容不同")
 	_, err = c.PreviewRfqPublication(t.Context(), as(connect.NewRequest(pub), accountID))
 	if got := violationFields(t, err); len(got) != 1 || got[0] != "client_request_id" {
@@ -206,7 +207,7 @@ func TestPreviewRfqPublicationPassesTheAudienceAndMapsThePayload(t *testing.T) {
 	second := "44444444-4444-4444-8444-444444444444"
 	res, err := c.PreviewRfqPublication(t.Context(), as(connect.NewRequest(&pb.PreviewRfqPublicationRequest{
 		RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID,
-		BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: 100, UpperBoundAmount: 200}, BuyerNote: "  請盡快 ",
+		BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: twd(100), UpperBoundAmount: twd(200)}, BuyerNote: "  請盡快 ",
 		CandidateSetId: goodID, SelectedCandidateIds: []string{second, goodID},
 		ResponseDeadline: &date.Date{Year: 2026, Month: 12, Day: 15},
 	}), accountID))
@@ -215,7 +216,7 @@ func TestPreviewRfqPublicationPassesTheAudienceAndMapsThePayload(t *testing.T) {
 	}
 	in := m.rfq.previews[0]
 	if in.BuyerID != buyerID || in.CandidateSetID.String() != goodID ||
-		len(in.SelectedCandidateIDs) != 2 || in.SelectedCandidateIDs[0].String() != second || in.LowerBoundAmount != 100 || in.UpperBoundAmount != 200 || in.BuyerNote != "  請盡快 " ||
+		len(in.SelectedCandidateIDs) != 2 || in.SelectedCandidateIDs[0].String() != second || in.Currency != "TWD" || in.LowerBoundAmount != 100 || in.UpperBoundAmount != 200 || in.BuyerNote != "  請盡快 " ||
 		in.ResponseDeadline == nil || !in.ResponseDeadline.Equal(time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("模組收到 %+v", in)
 	}
@@ -226,7 +227,7 @@ func TestPreviewRfqPublicationPassesTheAudienceAndMapsThePayload(t *testing.T) {
 		t.Fatalf("回應 = %v", r)
 	}
 	if pl.GetItem() != "小白菜" || pl.GetQuantity() != 3 || pl.GetUnit() != "KG" || pl.GetDeliveryCity() != "台北市" || pl.GetDeliveryDate().GetDay() != 1 ||
-		pl.GetResponseDeadline().GetMonth() != 12 || pl.GetBuyerNote() != "請盡快" || pl.GetBuyerRequestedRange().GetLowerBoundAmount() != 100 || pl.GetBuyerRequestedRange().GetBasisUnit() != "KG" {
+		pl.GetResponseDeadline().GetMonth() != 12 || pl.GetBuyerNote() != "請盡快" || pl.GetBuyerRequestedRange().GetLowerBoundAmount().GetUnits() != 100 || pl.GetBuyerRequestedRange().GetLowerBoundAmount().GetCurrencyCode() != "TWD" || pl.GetBuyerRequestedRange().GetBasisUnit() != "KG" {
 		t.Fatalf("賣家看得到的內容 = %v", pl)
 	}
 	if pl.Packaging != nil {
@@ -234,7 +235,7 @@ func TestPreviewRfqPublicationPassesTheAudienceAndMapsThePayload(t *testing.T) {
 	}
 
 	_, err = c.PreviewRfqPublication(t.Context(), as(connect.NewRequest(&pb.PreviewRfqPublicationRequest{
-		RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: 1, UpperBoundAmount: 2},
+		RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: twd(1), UpperBoundAmount: twd(2)},
 	}), accountID))
 	if err != nil {
 		t.Fatal(err)
@@ -249,7 +250,7 @@ func TestPreviewRfqPublicationMapsModuleFieldErrorsToTheRequestPaths(t *testing.
 	c := setup(t, m)
 	m.rfq.err = apperr.InvalidInputOn([]string{apperr.IndexedField("SelectedCandidateIDs", 1)}, "候選重複")
 	_, err := c.PreviewRfqPublication(t.Context(), as(connect.NewRequest(&pb.PreviewRfqPublicationRequest{
-		RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: 1, UpperBoundAmount: 2},
+		RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: twd(1), UpperBoundAmount: twd(2)},
 	}), accountID))
 	if got := violationFields(t, err); len(got) != 1 || got[0] != "selected_candidate_ids[1]" {
 		t.Fatalf("欄位 = %v", got)
@@ -331,5 +332,51 @@ func TestRfqFieldPathsExistInTheRequestMessages(t *testing.T) {
 		if len(tc.missing) != 0 {
 			t.Errorf("%s：請求訊息沒有這些路徑：%v", name, tc.missing)
 		}
+	}
+}
+
+func TestPreviewRfqPriceRejectsABadRangeBeforeTheModule(t *testing.T) {
+	m := &fakeModule{}
+	c := setup(t, m)
+	call := func(r *pb.BuyerRequestedRange) error {
+		_, err := c.PreviewRfqPrice(t.Context(), as(connect.NewRequest(&pb.PreviewRfqPriceRequest{RequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: r}), accountID))
+		return err
+	}
+	for name, tc := range map[string]struct {
+		r     *pb.BuyerRequestedRange
+		field string
+	}{
+		"沒有下界":    {&pb.BuyerRequestedRange{UpperBoundAmount: twd(2)}, "buyer_requested_range.lower_bound_amount"},
+		"沒有上界":    {&pb.BuyerRequestedRange{LowerBoundAmount: twd(1)}, "buyer_requested_range.upper_bound_amount"},
+		"下界表外幣別":  {&pb.BuyerRequestedRange{LowerBoundAmount: &moneypb.Money{CurrencyCode: "USD", Units: 1}, UpperBoundAmount: twd(2)}, "buyer_requested_range.lower_bound_amount"},
+		"上界超出小數位": {&pb.BuyerRequestedRange{LowerBoundAmount: twd(1), UpperBoundAmount: &moneypb.Money{CurrencyCode: "TWD", Units: 2, Nanos: 1}}, "buyer_requested_range.upper_bound_amount"},
+	} {
+		err := call(tc.r)
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s：%v，要 INVALID_ARGUMENT", name, err)
+			continue
+		}
+		if got := violationFields(t, err); len(got) != 1 || got[0] != tc.field {
+			t.Errorf("%s：欄位 = %v，要 %s", name, got, tc.field)
+		}
+	}
+	if len(m.rfq.prices) != 0 {
+		t.Fatalf("壞的區間不該到模組：%v", m.rfq.prices)
+	}
+}
+
+func TestModuleCurrencyErrorsPointAtTheRangeLowerBound(t *testing.T) {
+	m := &fakeModule{}
+	c := setup(t, m)
+	m.rfq.err = apperr.InvalidInputOn([]string{"Currency"}, "預期單價的幣別必須是送貨地的幣別")
+	req := &pb.PreviewRfqPriceRequest{RequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmount: twd(1), UpperBoundAmount: twd(2)}}
+	_, err := c.PreviewRfqPrice(t.Context(), as(connect.NewRequest(req), accountID))
+	if got := violationFields(t, err); len(got) != 1 || got[0] != "buyer_requested_range.lower_bound_amount" {
+		t.Fatalf("價格預覽的幣別錯誤欄位 = %v", got)
+	}
+	pub := &pb.PreviewRfqPublicationRequest{RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: req.GetBuyerRequestedRange()}
+	_, err = c.PreviewRfqPublication(t.Context(), as(connect.NewRequest(pub), accountID))
+	if got := violationFields(t, err); len(got) != 1 || got[0] != "buyer_requested_range.lower_bound_amount" {
+		t.Fatalf("發布預覽的幣別錯誤欄位 = %v", got)
 	}
 }

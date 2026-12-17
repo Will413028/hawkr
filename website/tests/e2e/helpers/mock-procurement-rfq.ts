@@ -37,6 +37,10 @@ const RFQ_SLOTS = {
 	deliveryDate: { year: 2026, month: 9, day: 1 },
 };
 
+export function twdMoneyJson(units: string) {
+	return { currencyCode: "TWD", units };
+}
+
 export function pricePreviewData(
 	overrides: {
 		buyerRequestedRange?: {
@@ -47,14 +51,18 @@ export function pricePreviewData(
 ) {
 	return {
 		buyerRequestedRange: {
-			lowerBoundAmount: overrides.buyerRequestedRange?.lowerBoundAmount ?? "30",
-			upperBoundAmount: overrides.buyerRequestedRange?.upperBoundAmount ?? "42",
+			lowerBoundAmount: twdMoneyJson(
+				overrides.buyerRequestedRange?.lowerBoundAmount ?? "30",
+			),
+			upperBoundAmount: twdMoneyJson(
+				overrides.buyerRequestedRange?.upperBoundAmount ?? "42",
+			),
 			basisQuantity: 1,
 			basisUnit: "KG",
 		},
 		quoteTotalRange: {
-			lowerBoundAmount: "15000",
-			upperBoundAmount: "21000",
+			lowerBoundAmount: twdMoneyJson("15000"),
+			upperBoundAmount: twdMoneyJson("21000"),
 			quantity: 500,
 			quantityUnit: "KG",
 		},

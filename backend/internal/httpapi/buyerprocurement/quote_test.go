@@ -170,7 +170,7 @@ func TestListSellerResponsesMapsTheRowsAndStoreCards(t *testing.T) {
 	}
 	q := first.GetQuote()
 	if q.GetResponseType() != pb.SellerResponseType_SELLER_RESPONSE_TYPE_MANUAL_QUOTE || q.GetTaxInclusionBasis() != pb.TaxInclusionBasis_TAX_INCLUSION_BASIS_TAX_EXCLUDED ||
-		q.GetUnitBasis().GetQuantity() != "1.000" || q.GetSpecNote() != "規格如圖" || q.GetTotalAmount() != 1050 || q.GetLeadTimeDays() != 3 ||
+		q.GetUnitBasis().GetQuantity() != "1.000" || q.GetSpecNote() != "規格如圖" || q.GetTotalAmount().GetUnits() != 1050 || q.GetTotalAmount().GetCurrencyCode() != "TWD" || q.GetGoodsAmount().GetUnits() != 900 || q.GetLeadTimeDays() != 3 ||
 		q.GetPromisedDeliveryTime() == nil || q.GetValidUntilTime() == nil || q.GetTermsNote() != "月結" || q.GetDeviationDisclosure() != "無" {
 		t.Fatalf("報價 = %+v", q)
 	}
@@ -207,7 +207,7 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 	m := &fakeModule{}
 	order, deadline := "HK1", rfqTime.Add(24*time.Hour)
 	m.quote.accepted = procurement.QuoteAcceptance{
-		ID: rfqID, SellerResponseID: rfqID, Version: 2, AcceptedDealPrice: 1050, AcceptedAt: rfqTime, Provisioning: procurement.ProvisioningOrderCreated, OrderNo: &order, PaymentDeadline: &deadline, Replayed: true,
+		ID: rfqID, SellerResponseID: rfqID, Version: 2, Currency: "TWD", AcceptedDealPrice: 1050, AcceptedAt: rfqTime, Provisioning: procurement.ProvisioningOrderCreated, OrderNo: &order, PaymentDeadline: &deadline, Replayed: true,
 	}
 	c := setup(t, m)
 	req := &pb.AcceptSellerQuoteRequest{RequestId: goodID, ClientRequestId: goodID, SellerResponseId: goodID, ExpectedSellerResponseVersion: "2", ExpectedSellerFacingHash: "h"}
@@ -220,12 +220,12 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 		t.Fatalf("輸入 = %+v", in)
 	}
 	r := res.Msg
-	if r.GetBuyerAcceptanceId() != rfqID.String() || r.GetSellerResponseVersion() != "2" || r.GetAcceptedDealPrice() != 1050 || !r.GetReplayed() || r.GetOrderNo() != "HK1" ||
+	if r.GetBuyerAcceptanceId() != rfqID.String() || r.GetSellerResponseVersion() != "2" || r.GetAcceptedDealPrice().GetUnits() != 1050 || r.GetAcceptedDealPrice().GetCurrencyCode() != "TWD" || !r.GetReplayed() || r.GetOrderNo() != "HK1" ||
 		r.GetOrderProvisioningState() != pb.OrderProvisioningState_ORDER_PROVISIONING_STATE_ORDER_CREATED || r.GetPaymentDeadline() == nil || r.GetAcceptTime() == nil {
 		t.Fatalf("回應 = %+v", r)
 	}
 
-	m.quote.accepted = procurement.QuoteAcceptance{ID: rfqID, SellerResponseID: rfqID, Version: 2, Provisioning: procurement.ProvisioningCreating, AcceptedAt: rfqTime}
+	m.quote.accepted = procurement.QuoteAcceptance{ID: rfqID, SellerResponseID: rfqID, Version: 2, Currency: "TWD", Provisioning: procurement.ProvisioningCreating, AcceptedAt: rfqTime}
 	res, err = c.AcceptSellerQuote(t.Context(), as(connect.NewRequest(req), accountID))
 	if err != nil || res.Msg.GetOrderNo() != "" || res.Msg.GetPaymentDeadline() != nil || res.Msg.GetReplayed() {
 		t.Fatalf("建單前沒有 order_no 與 payment_deadline：%+v %v", res, err)

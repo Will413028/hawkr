@@ -151,7 +151,12 @@ func (h *App) AcceptSellerQuote(ctx context.Context, req *connect.Request[pb.Acc
 	}
 	out := &pb.AcceptSellerQuoteResponse{
 		BuyerAcceptanceId: a.ID.String(), SellerResponseId: a.SellerResponseID.String(), SellerResponseVersion: strconv.Itoa(int(a.Version)),
-		AcceptedDealPrice: a.AcceptedDealPrice, AcceptTime: timestamppb.New(a.AcceptedAt), OrderProvisioningState: state, Replayed: a.Replayed,
+		AcceptTime: timestamppb.New(a.AcceptedAt), OrderProvisioningState: state, Replayed: a.Replayed,
+	}
+	amounts := rpc.NewAmounts(a.Currency)
+	out.AcceptedDealPrice = amounts.Of(a.AcceptedDealPrice)
+	if err := amounts.Err(); err != nil {
+		return nil, err
 	}
 	if a.OrderNo != nil {
 		out.OrderNo = *a.OrderNo

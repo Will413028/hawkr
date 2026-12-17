@@ -13,6 +13,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 )
 
 func runStatusToProto(code string) (pb.RunStatus, error) {
@@ -205,8 +206,18 @@ func failureReasonToProto(code string) (pb.RunFailureReason, error) {
 
 func slotsToProto(s procurement.RequirementSlots) (*pb.Slots, error) {
 	out := &pb.Slots{
-		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging, BudgetPerUnit: s.BudgetPerUnit,
+		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging,
 		DeliveryCity: s.DeliveryCity, ExactMatchRequired: s.ExactMatchRequired,
+	}
+	if s.BudgetPerUnit != nil {
+		if s.BudgetCurrency == nil {
+			return nil, fmt.Errorf("buyerprocurement：預算 %d 沒有幣別", *s.BudgetPerUnit)
+		}
+		m, err := money.ToProto(*s.BudgetCurrency, *s.BudgetPerUnit)
+		if err != nil {
+			return nil, fmt.Errorf("buyerprocurement：預算轉成 Money：%w", err)
+		}
+		out.BudgetPerUnit = m
 	}
 	if d := s.DeliveryDate; d != nil {
 		out.DeliveryDate = &date.Date{Year: int32(d.Year()), Month: int32(d.Month()), Day: int32(d.Day())} //nolint:gosec // time.Time 的日曆欄位在 Date 的範圍內

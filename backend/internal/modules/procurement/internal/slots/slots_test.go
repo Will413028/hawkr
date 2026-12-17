@@ -34,7 +34,7 @@ func TestApplyParity(t *testing.T) {
 	}{
 		{"accepts valid patch", Set{},
 			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), Unit: ptr("KG"), BudgetPerUnit: ptr(int64(800)), DeliveryCity: ptr("桃園市"), DeliveryDate: ptr("2026-08-20")},
-			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), Unit: ptr("KG"), BudgetPerUnit: ptr(int64(800)), DeliveryCity: ptr("桃園市"), DeliveryDate: day(2026, 8, 20)},
+			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), Unit: ptr("KG"), BudgetPerUnit: ptr(int64(800)), BudgetCurrency: ptr("TWD"), DeliveryCity: ptr("桃園市"), DeliveryDate: day(2026, 8, 20)},
 			nil},
 		{"drops invalid fields, keeps valid ones", Set{},
 			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(0)), Unit: ptr("箱子"), DeliveryCity: ptr("不存在市"), DeliveryDate: ptr("2026-08-01")},
@@ -68,7 +68,7 @@ func TestApplyParity(t *testing.T) {
 			[]Rejection{{DeliveryDate, ReasonDateMissingYear}}},
 		{"golden request from flow 19", Set{},
 			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), BudgetPerUnit: ptr(int64(800)), DeliveryCity: ptr("桃園"), DeliveryDate: ptr("8/20")},
-			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), BudgetPerUnit: ptr(int64(800)), DeliveryCity: ptr("桃園市")},
+			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), BudgetPerUnit: ptr(int64(800)), BudgetCurrency: ptr("TWD"), DeliveryCity: ptr("桃園市")},
 			[]Rejection{{DeliveryDate, ReasonDateMissingYear}}},
 		{"unit outside the closed set is rejected", Set{},
 			Patch{Unit: ptr("BOX")},
@@ -401,5 +401,23 @@ func TestExactMatchDefaultIsNotBuyerSet(t *testing.T) {
 	set, _ := got.Apply(Patch{ExactMatchRequired: ptr(false)}, refNow)
 	if set.ExactMatchRequired == nil || set.ExactMatch() {
 		t.Errorf("buyer-set false: stored = %v, effective = %v", set.ExactMatchRequired, set.ExactMatch())
+	}
+}
+
+func TestApplyStampsTheDeliveryRegionCurrencyOnlyWhenABudgetIsAccepted(t *testing.T) {
+	now := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
+	withBudget, _ := Set{}.Apply(Patch{BudgetPerUnit: ptr(int64(800))}, now)
+	if withBudget.BudgetCurrency == nil || *withBudget.BudgetCurrency != model.BuyerCurrency() || *withBudget.BudgetCurrency != "TWD" {
+		t.Fatalf("接受預算時要補送貨地的幣別：%v", withBudget.BudgetCurrency)
+	}
+	for name, patch := range map[string]Patch{"沒有預算": {Item: ptr("梨")}, "預算被拒": {BudgetPerUnit: ptr(int64(0))}} {
+		out, _ := Set{}.Apply(patch, now)
+		if out.BudgetCurrency != nil {
+			t.Errorf("%s：不該有幣別：%q", name, *out.BudgetCurrency)
+		}
+	}
+	kept, _ := withBudget.Apply(Patch{Item: ptr("梨")}, now)
+	if kept.BudgetCurrency == nil || *kept.BudgetCurrency != "TWD" {
+		t.Fatalf("沒有改預算時幣別跟著保留：%v", kept.BudgetCurrency)
 	}
 }

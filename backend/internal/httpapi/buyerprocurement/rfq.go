@@ -19,10 +19,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
+const (
+	rangeLowerPath = "buyer_requested_range.lower_bound_amount"
+	rangeUpperPath = "buyer_requested_range.upper_bound_amount"
+)
+
 var (
-	pricePaths   = rpc.FieldPaths{"LowerBoundAmount": "buyer_requested_range.lower_bound_amount", "UpperBoundAmount": "buyer_requested_range.upper_bound_amount"}
+	pricePaths   = rpc.FieldPaths{"Currency": rangeLowerPath, "LowerBoundAmount": rangeLowerPath, "UpperBoundAmount": rangeUpperPath}
 	publishPaths = rpc.FieldPaths{
-		"LowerBoundAmount": "buyer_requested_range.lower_bound_amount", "UpperBoundAmount": "buyer_requested_range.upper_bound_amount", "BuyerNote": "buyer_note",
+		"Currency": rangeLowerPath, "LowerBoundAmount": rangeLowerPath, "UpperBoundAmount": rangeUpperPath, "BuyerNote": "buyer_note",
 		"CandidateSetID": "candidate_set_id", "SelectedCandidateIDs[]": "selected_candidate_ids[]",
 		"ResponseDeadline": "response_deadline", "client_request_id": "client_request_id",
 	}
@@ -43,23 +48,31 @@ func (h *App) PreviewRfqPrice(ctx context.Context, req *connect.Request[pb.Previ
 	if err != nil {
 		return nil, err
 	}
-	r := msg.GetBuyerRequestedRange()
-	if r == nil {
-		return nil, rpc.RequiredField("buyer_requested_range", "buyer_requested_range 不能是空的")
+	currency, lower, upper, err := requestedRange(msg.GetBuyerRequestedRange())
+	if err != nil {
+		return nil, err
 	}
 	p, err := h.m.PreviewRfqPrice(ctx, procurement.PreviewRfqPriceInput{
-		BuyerID: buyerID, RequestID: requestID, ExpectedRevisionID: expected, LowerBoundAmount: r.GetLowerBoundAmount(), UpperBoundAmount: r.GetUpperBoundAmount(),
+		BuyerID: buyerID, RequestID: requestID, ExpectedRevisionID: expected, Currency: currency, LowerBoundAmount: lower, UpperBoundAmount: upper,
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, pricePaths)
 	}
+	amounts := rpc.NewAmounts(p.Currency)
 	out := &pb.PreviewRfqPriceResponse{
 		BuyerRequestedRange: &pb.BuyerRequestedRange{
-			LowerBoundAmount: p.LowerBoundAmount, UpperBoundAmount: p.UpperBoundAmount, BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit,
+			LowerBoundAmount: amounts.Of(p.LowerBoundAmount), UpperBoundAmount: amounts.Of(p.UpperBoundAmount), BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit,
 		},
 	}
 	if t := p.Total; t != nil {
-		out.QuoteTotalRange = &pb.QuoteTotalRange{LowerBoundAmount: t.LowerBoundAmount, UpperBoundAmount: t.UpperBoundAmount, Quantity: t.Quantity, QuantityUnit: t.Unit}
+		totals := rpc.NewAmounts(t.Currency)
+		out.QuoteTotalRange = &pb.QuoteTotalRange{LowerBoundAmount: totals.Of(t.LowerBoundAmount), UpperBoundAmount: totals.Of(t.UpperBoundAmount), Quantity: t.Quantity, QuantityUnit: t.Unit}
+		if err := totals.Err(); err != nil {
+			return nil, err
+		}
+	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(out), nil
 }
@@ -82,13 +95,13 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, err
 	}
-	r := msg.GetBuyerRequestedRange()
-	if r == nil {
-		return nil, rpc.RequiredField("buyer_requested_range", "buyer_requested_range 不能是空的")
+	currency, lower, upper, err := requestedRange(msg.GetBuyerRequestedRange())
+	if err != nil {
+		return nil, err
 	}
 	in := procurement.PreviewRfqPublicationInput{
 		BuyerID: buyerID, RequestID: requestID, ClientRequestID: cid, ExpectedRevisionID: expected,
-		LowerBoundAmount: r.GetLowerBoundAmount(), UpperBoundAmount: r.GetUpperBoundAmount(), BuyerNote: msg.GetBuyerNote(),
+		Currency: currency, LowerBoundAmount: lower, UpperBoundAmount: upper, BuyerNote: msg.GetBuyerNote(),
 	}
 	if raw := msg.GetCandidateSetId(); raw != "" {
 		id, err := rpc.ParseUUID("candidate_set_id", raw)
@@ -111,9 +124,13 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, publishPaths)
 	}
+	payload, err := procurementwire.SellerFacing(p.Payload, "")
+	if err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(&pb.PreviewRfqPublicationResponse{
 		ApprovalId: p.ApprovalID.String(), ApprovalVersion: strconv.FormatInt(int64(p.ApprovalVersion), 10), AudienceHash: p.AudienceHash,
-		SellerFacingPayloadHash: p.SellerFacingHash, SellerFacingPayload: procurementwire.SellerFacing(p.Payload, ""), ExpireTime: timestamppb.New(p.ExpiresAt),
+		SellerFacingPayloadHash: p.SellerFacingHash, SellerFacingPayload: payload, ExpireTime: timestamppb.New(p.ExpiresAt),
 		RecipientCount: p.RecipientCount,
 	}), nil
 }
@@ -162,6 +179,24 @@ func (h *App) ExecuteRfqPublication(ctx context.Context, req *connect.Request[pb
 		PublicationId: pub.ID.String(), PublicationVersion: strconv.FormatInt(int64(pub.Version), 10), State: state,
 		AudienceHash: pub.AudienceHash, SellerFacingPayloadHash: pub.SellerFacingHash, PublishTime: timestamppb.New(pub.PublishedAt), Replayed: pub.Replayed,
 	}), nil
+}
+
+func requestedRange(r *pb.BuyerRequestedRange) (currency string, lower, upper int64, err error) {
+	if r == nil {
+		return "", 0, 0, rpc.RequiredField("buyer_requested_range", "buyer_requested_range 不能是空的")
+	}
+	currency, lower, err = rpc.ParseMoney(rangeLowerPath, r.GetLowerBoundAmount())
+	if err != nil {
+		return "", 0, 0, err
+	}
+	upperCurrency, upper, err := rpc.ParseMoney(rangeUpperPath, r.GetUpperBoundAmount())
+	if err != nil {
+		return "", 0, 0, err
+	}
+	if upperCurrency != currency {
+		return "", 0, 0, rpc.MoneyFieldError(rangeUpperPath, rangeUpperPath+" 的幣別必須與下界相同")
+	}
+	return currency, lower, upper, nil
 }
 
 func publicationStateToProto(code string) (pb.PublicationState, error) {

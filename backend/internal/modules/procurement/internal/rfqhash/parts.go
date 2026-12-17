@@ -47,6 +47,7 @@ type SellerFacingInput struct {
 type SellerRange struct {
 	BasisQuantity    int32
 	BasisUnit        string
+	Currency         string
 	LowerBoundAmount int64
 	UpperBoundAmount int64
 }
@@ -81,6 +82,7 @@ type sellerV1 struct {
 type sellerRangeV1 struct {
 	BasisQuantity    int32  `json:"basisQuantity"`
 	BasisUnit        string `json:"basisUnit"`
+	Currency         string `json:"currency"`
 	LowerBoundAmount int64  `json:"lowerBoundAmount"`
 	UpperBoundAmount int64  `json:"upperBoundAmount"`
 }

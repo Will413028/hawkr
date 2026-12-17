@@ -1,0 +1,184 @@
+{
+  "mutants": [
+    {
+      "id": "proc-quote-toproto-drops-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/procurementwire/procurementwire.go",
+      "old": "amounts := rpc.NewAmounts(q.Currency)",
+      "new": "amounts := rpc.NewAmounts(\"\")",
+      "test": "internal/httpapi/buyerprocurement ^TestListSellerResponsesMapsTheRowsAndStoreCards$",
+      "why": "報價的金額轉成 Money 時丟掉幣別"
+    },
+    {
+      "id": "proc-accept-price-drops-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/buyerprocurement/quote.go",
+      "old": "amounts := rpc.NewAmounts(a.Currency)",
+      "new": "amounts := rpc.NewAmounts(\"\")",
+      "test": "internal/httpapi/buyerprocurement ^TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors$",
+      "why": "成交價轉成 Money 時丟掉幣別"
+    },
+    {
+      "id": "proc-seller-handler-drops-quote-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/sellerprocurement/convert.go",
+      "old": "Currency: currency, GoodsAmount: goods,",
+      "new": "Currency: currency[:0], GoodsAmount: goods,",
+      "test": "internal/httpapi/sellerprocurement ^TestSubmitPassesTheDerivedStoreAndTheWholeQuote$",
+      "why": "賣家送的 Money 幣別沒有傳進模組"
+    },
+    {
+      "id": "proc-quote-not-compared-with-store-currency",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
+      "old": "if currency != storeCurrency {",
+      "new": "if false && currency != storeCurrency {",
+      "test": "internal/modules/procurement/internal/sellerside ^TestQuoteCurrencyMustEqualTheStoreCurrency$",
+      "why": "報價幣別不比對店家幣別"
+    },
+    {
+      "id": "proc-quote-currency-optional-on-submit",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/sellerside/input.go",
+      "old": "\tcase d.Currency == \"\":\n\t\treturn normalized{}, invalid(\"Currency\", \"Currency 不能是空的\")\n",
+      "new": "",
+      "test": "internal/modules/procurement/internal/sellerside ^TestNormalizeCurrency$",
+      "why": "送出報價時空幣別被當成有效值"
+    },
+    {
+      "id": "proc-quote-range-currency-mismatch-accepted",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
+      "old": "if quoteCurrency != payload.Currency {",
+      "new": "if false && quoteCurrency != payload.Currency {",
+      "test": "internal/modules/procurement/internal/sellerside ^TestQuoteCurrencyMustEqualTheRangeCurrency$",
+      "why": "報價幣別不等於區間幣別卻被接受"
+    },
+    {
+      "id": "proc-range-currency-not-checked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/rfq/price.go",
+      "old": "if currency == \"\" || currency != model.BuyerCurrency() {",
+      "new": "if false {",
+      "test": "internal/modules/procurement/internal/rfq ^TestPreviewPriceCarriesTheBuyerCurrencyAndRejectsAnyOther$",
+      "why": "買家區間的幣別沒有對送貨地幣別驗證，表外或空幣別被接受"
+    },
+    {
+      "id": "proc-approval-drops-currency",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/rfq/publication_preview.go",
+      "old": "Currency: in.Currency, RangeLowerAmount: in.LowerBoundAmount",
+      "new": "RangeLowerAmount: in.LowerBoundAmount",
+      "test": "internal/modules/procurement/internal/rfq ^TestPreviewPublicationStoresTheBuyerCurrencyAndRejectsAnyOther$",
+      "why": "核准沒有存區間幣別"
+    },
+    {
+      "id": "proc-buyer-currency-not-from-delivery-region",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/model/currency.go",
+      "old": "money.CurrencyForRegion(DeliveryRegion)",
+      "new": "money.CurrencyForRegion(\"XX\")",
+      "test": "internal/modules/procurement/internal/model ^TestBuyerCurrencyComesFromTheDeliveryRegionAndIsInTheCurrencyTable$",
+      "why": "買家金額的幣別不經送貨地決定"
+    },
+    {
+      "id": "proc-budget-currency-not-stamped",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/slots/slots.go",
+      "old": "currency := model.BuyerCurrency()\n\t\t\tout.BudgetCurrency = &currency",
+      "new": "currency := \"\"\n\t\t\tout.BudgetCurrency = &currency",
+      "test": "internal/modules/procurement/internal/slots ^TestApplyStampsTheDeliveryRegionCurrencyOnlyWhenABudgetIsAccepted$",
+      "why": "接受預算時沒有由送貨地補幣別"
+    },
+    {
+      "id": "proc-seller-hash-ignores-range-currency",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/rfqhash/parts.go",
+      "old": "Currency         string `json:\"currency\"`",
+      "new": "Currency         string `json:\"-\"`",
+      "test": "internal/modules/procurement/internal/rfqhash ^TestPartsAreDeterministicAndPinned$",
+      "why": "賣家可見內容的 hash 不含區間幣別"
+    },
+    {
+      "id": "proc-turn-wire-budget-drops-currency",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/turn/wire.go",
+      "old": "CurrencyCode: m.GetCurrencyCode()",
+      "new": "CurrencyCode: \"\"",
+      "test": "internal/modules/procurement/internal/turn ^TestWireGolden$",
+      "why": "turn_result 的預算 Money 丟掉幣別"
+    },
+    {
+      "id": "proc-revisions-currency-table-widened",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/db/migrations/20261217071356_b8_2b5a2_money_currency.sql",
+      "old": "\"request_revisions_currency_check\" CHECK (currency = 'TWD'::text)",
+      "new": "\"request_revisions_currency_check\" CHECK (currency = 'TWD'::text OR currency = 'USD'::text)",
+      "test": "internal/modules/procurement ^TestCurrencyColumnsAreLimitedToThePlatformTableAndPairedWithTheBudget$",
+      "why": "預算幣別的 CHECK 接受表外幣別"
+    },
+    {
+      "id": "proc-revisions-currency-budget-pairing-dropped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/db/migrations/20261217071356_b8_2b5a2_money_currency.sql",
+      "old": ", ADD CONSTRAINT \"request_revisions_currency_budget_check\" CHECK ((currency IS NOT NULL) = (budget_per_unit IS NOT NULL))",
+      "new": "",
+      "test": "internal/modules/procurement ^TestCurrencyColumnsAreLimitedToThePlatformTableAndPairedWithTheBudget$",
+      "why": "預算與幣別成對的 CHECK 被拿掉"
+    },
+    {
+      "id": "proc-approvals-currency-table-widened",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/db/migrations/20261217071356_b8_2b5a2_money_currency.sql",
+      "old": "\"rfq_publication_approvals_currency_check\" CHECK (currency = 'TWD'::text)",
+      "new": "\"rfq_publication_approvals_currency_check\" CHECK (currency = 'TWD'::text OR currency = 'USD'::text)",
+      "test": "internal/modules/procurement ^TestCurrencyColumnsAreLimitedToThePlatformTableAndPairedWithTheBudget$",
+      "why": "核准區間幣別的 CHECK 接受表外幣別"
+    },
+    {
+      "id": "proc-approvals-currency-nullable",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/db/migrations/20261217071356_b8_2b5a2_money_currency.sql",
+      "old": "ADD COLUMN \"currency\" text NOT NULL DEFAULT 'TWD', ADD CONSTRAINT \"rfq_publication_approvals_currency_check\"",
+      "new": "ADD COLUMN \"currency\" text NULL DEFAULT 'TWD', ADD CONSTRAINT \"rfq_publication_approvals_currency_check\"",
+      "test": "internal/modules/procurement ^TestCurrencyColumnsAreLimitedToThePlatformTableAndPairedWithTheBudget$",
+      "why": "rfq_publication_approvals.currency 可為 NULL"
+    },
+    {
+      "id": "proc-versions-currency-table-widened",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/db/migrations/20261217071356_b8_2b5a2_money_currency.sql",
+      "old": "\"seller_response_versions_currency_check\" CHECK (currency = 'TWD'::text)",
+      "new": "\"seller_response_versions_currency_check\" CHECK (currency = 'TWD'::text OR currency = 'USD'::text)",
+      "test": "internal/modules/procurement ^TestCurrencyColumnsAreLimitedToThePlatformTableAndPairedWithTheBudget$",
+      "why": "報價幣別的 CHECK 接受表外幣別"
+    },
+    {
+      "id": "proc-acceptances-currency-table-widened",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/db/migrations/20261217071356_b8_2b5a2_money_currency.sql",
+      "old": "\"buyer_quote_acceptances_currency_check\" CHECK (currency = 'TWD'::text)",
+      "new": "\"buyer_quote_acceptances_currency_check\" CHECK (currency = 'TWD'::text OR currency = 'USD'::text)",
+      "test": "internal/modules/procurement ^TestCurrencyColumnsAreLimitedToThePlatformTableAndPairedWithTheBudget$",
+      "why": "成交幣別的 CHECK 接受表外幣別"
+    },
+    {
+      "id": "proc-range-currency-mismatch-message-english",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
+      "old": "apperr.FailedPrecondition(\"%s\", proctext.ErrorRangeCurrencyMismatch(uitext.LocaleFrom(ctx)).Text)",
+      "new": "apperr.FailedPrecondition(\"%s\", proctext.ErrorRangeCurrencyMismatch(uitext.LocaleFrom(ctx)).Text[:0]+\"the quote currency differs from the currency of the buyer requested range\")",
+      "test": "internal/modules/procurement/internal/sellerside ^TestQuoteCurrencyMustEqualTheRangeCurrency$",
+      "why": "幣別不符的錯誤改回寫死的英文句子，不走模組文字目錄"
+    },
+    {
+      "id": "proc-seller-handler-silently-drops-amounts-without-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/sellerprocurement/convert.go",
+      "old": "} else if q.GoodsAmount != 0 || q.ShippingAmount != 0 || q.TaxAmount != 0 || q.TotalAmount != 0 {",
+      "new": "} else if false {",
+      "test": "internal/httpapi/sellerprocurement ^TestQuoteAmountsCarryOneCurrencyOrNone$",
+      "why": "草稿有金額沒幣別時靜默丟掉金額"
+    }
+  ]
+}

@@ -13,7 +13,7 @@ import (
 
 func directRecipients() PreviewPublicationInput {
 	set := uuid.NewV7()
-	return PreviewPublicationInput{LowerBoundAmount: 100, UpperBoundAmount: 200, CandidateSetID: set, SelectedCandidateIDs: []uuid.UUID{uuid.NewV7()}}
+	return PreviewPublicationInput{Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200, CandidateSetID: set, SelectedCandidateIDs: []uuid.UUID{uuid.NewV7()}}
 }
 
 func TestCheckInputReportsEachInvalidInputOnItsField(t *testing.T) {

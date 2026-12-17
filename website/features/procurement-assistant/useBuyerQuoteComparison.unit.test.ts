@@ -16,6 +16,10 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useBuyerQuoteComparison } from "./useBuyerQuoteComparison";
 
+function twd(units: number) {
+	return { currencyCode: "TWD", units: BigInt(units), nanos: 0 };
+}
+
 const rpc = vi.hoisted(() => ({
 	handlers: {} as Record<string, (request: never) => unknown>,
 }));
@@ -51,11 +55,11 @@ function protoRow(init: { shortlisted?: boolean; payloadHash?: string } = {}) {
 			unitBasis: { quantity: "1", unit: "KG" },
 			offeredQuantity: "500",
 			offeredQuantityUnit: "KG",
-			goodsAmount: BigInt(18000),
-			shippingAmount: BigInt(0),
-			taxAmount: BigInt(900),
+			goodsAmount: twd(18000),
+			shippingAmount: twd(0),
+			taxAmount: twd(900),
 			taxInclusionBasis: TaxInclusionBasis.TAX_EXCLUDED,
-			totalAmount: BigInt(18900),
+			totalAmount: twd(18900),
 		},
 		shortlisted: init.shortlisted ?? false,
 		acceptability: QuoteAcceptability.ACCEPTABLE,
@@ -188,7 +192,7 @@ describe("接受一個 exact version", () => {
 				buyerAcceptanceId: "acc-1",
 				sellerResponseId: RESPONSE_ID,
 				sellerResponseVersion: VERSION_ID,
-				acceptedDealPrice: BigInt(18900),
+				acceptedDealPrice: twd(18900),
 				orderProvisioningState: OrderProvisioningState.CREATING_ORDER,
 			}),
 		);

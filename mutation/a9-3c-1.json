@@ -184,7 +184,7 @@
       "id": "currency-not-twd",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/input.go",
-      "old": "Currency: model.Currency,",
+      "old": "Currency: d.Currency,",
       "new": "Currency: \"USD\",",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitCreatesAnImmutableVersionWhoseHashMatchesTheBuyersList$",
       "why": "The stored currency is not TWD."

@@ -14,9 +14,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const RequiredCapability = seller.CapMarketing
@@ -29,6 +31,7 @@ const (
 type Stores interface {
 	LockNotRetired(ctx context.Context, storeID int64) error
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
+	StoreCurrency(ctx context.Context, storeID int64) (string, error)
 }
 
 type Service struct {
@@ -57,6 +60,24 @@ func (s Service) guardWrite(ctx context.Context, storeID int64) error {
 		return err
 	}
 	return s.authorize(ctx, storeID)
+}
+
+func (s Service) checkQuoteCurrency(ctx context.Context, storeID int64, currency string) error {
+	storeCurrency, err := s.Stores.StoreCurrency(ctx, storeID)
+	if err != nil {
+		return err
+	}
+	if currency != storeCurrency {
+		return apperr.InvalidInputOn([]string{"Currency"}, "報價的幣別必須是店家的幣別 %s", storeCurrency)
+	}
+	return nil
+}
+
+func checkRangeCurrency(ctx context.Context, quoteCurrency string, payload model.SellerFacing) error {
+	if quoteCurrency != payload.Currency {
+		return apperr.FailedPrecondition("%s", proctext.ErrorRangeCurrencyMismatch(uitext.LocaleFrom(ctx)).Text)
+	}
+	return nil
 }
 
 func notFound() error { return apperr.NotFound("找不到這筆詢價") }

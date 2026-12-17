@@ -19,13 +19,14 @@ syntax = "proto3";
 // 樂觀並發：expected_* 欄位是讀到的版本，與目前不符回 ABORTED，ErrorInfo.reason 是 VERSION_CONFLICT，
 // metadata 的 conflictTarget 說是哪一個物件過時（見 ErrorReason.VERSION_CONFLICT）。版本與 hash 一律是不透明的字串。
 //
-// 金額是新台幣「元」的整數（int64）。候選賣家只給結構化欄位，不含研究摘要等自由文字（遷移計畫 A9-D8）。
+// 候選賣家只給結構化欄位，不含研究摘要等自由文字（遷移計畫 A9-D8）。
 package hawkr.procurement.v1alpha1;
 
 import "google/api/field_behavior.proto";
 import "google/api/field_info.proto";
 import "google/protobuf/timestamp.proto";
 import "google/type/date.proto";
+import "google/type/money.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
 
 // BuyerProcurementAppService 是登入的買家的採購方法。身分取自 session，帳號沒有買家角色時回 permission_denied。
@@ -460,8 +461,7 @@ message Slots {
   optional int32 quantity = 2;
   optional string unit = 3;
   optional string packaging = 4;
-  // 每單位的預算，新台幣元。
-  optional int64 budget_per_unit = 5;
+  google.type.Money budget_per_unit = 5;
   optional string delivery_city = 6;
   optional google.type.Date delivery_date = 7;
   optional bool exact_match_required = 8;
@@ -725,10 +725,10 @@ message RewindResponse {
 
 // ---- 詢價單 ----
 
-// BuyerRequestedRange 是買家預期的單價範圍，單位是新台幣元。
+// BuyerRequestedRange 是買家預期的單價範圍。
 message BuyerRequestedRange {
-  int64 lower_bound_amount = 1 [(google.api.field_behavior) = REQUIRED];
-  int64 upper_bound_amount = 2 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money lower_bound_amount = 1 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money upper_bound_amount = 2 [(google.api.field_behavior) = REQUIRED];
   // 單價的計價基準：每 basis_quantity 個 basis_unit。由伺服器依需求的單位填，請求不帶。
   int32 basis_quantity = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   string basis_unit = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -736,8 +736,8 @@ message BuyerRequestedRange {
 
 // QuoteTotalRange 是伺服器依單價範圍與需求數量算出的詢價總額區間。client 不自己乘：計價基準因單位而異。
 message QuoteTotalRange {
-  int64 lower_bound_amount = 1;
-  int64 upper_bound_amount = 2;
+  google.type.Money lower_bound_amount = 1;
+  google.type.Money upper_bound_amount = 2;
   // 計算採用的數量與單位（取自需求，不是 client 送來的值），讓買家核對。
   int32 quantity = 3;
   string quantity_unit = 4;
@@ -758,8 +758,8 @@ message PreviewRfqPriceResponse {
 message SellerFacingRequestedRange {
   int32 basis_quantity = 1;
   string basis_unit = 2;
-  int64 lower_bound_amount = 3;
-  int64 upper_bound_amount = 4;
+  google.type.Money lower_bound_amount = 3;
+  google.type.Money upper_bound_amount = 4;
 }
 
 // SellerFacingRfq 是賣家看到的詢價內容，只含白名單內的欄位。買家端的發布預覽與賣家端的詢價用同一個型別，
@@ -915,12 +915,12 @@ message SellerQuote {
   string offered_quantity_unit = 5;
   // 賣家的單位換算說明。
   string conversion_basis = 6;
-  int64 goods_amount = 7;
-  int64 shipping_amount = 8;
-  int64 tax_amount = 9;
+  google.type.Money goods_amount = 7;
+  google.type.Money shipping_amount = 8;
+  google.type.Money tax_amount = 9;
   TaxInclusionBasis tax_inclusion_basis = 10;
   // 伺服器驗證等於 goods_amount + shipping_amount + tax_amount，不符回 INVALID_ARGUMENT。
-  int64 total_amount = 11;
+  google.type.Money total_amount = 11;
   // 未填表示不承諾交期；0 是當天出貨。
   optional int32 lead_time_days = 12;
   google.protobuf.Timestamp promised_delivery_time = 13;
@@ -1005,8 +1005,8 @@ message AcceptSellerQuoteResponse {
   string buyer_acceptance_id = 1;
   string seller_response_id = 2;
   string seller_response_version = 3;
-  // 成交價，新台幣元；來源只有被接受的那一版。
-  int64 accepted_deal_price = 4;
+  // 成交價；來源只有被接受的那一版。
+  google.type.Money accepted_deal_price = 4;
   google.protobuf.Timestamp accept_time = 5;
   OrderProvisioningState order_provisioning_state = 6;
   // 訂單建立之前是空字串。

@@ -167,7 +167,7 @@ func TestDraftCreateUpdateAndVersionConflicts(t *testing.T) {
 	ctx := t.Context()
 	svc := f.service()
 	lead := int32(0)
-	in := model.QuoteInput{SpecNote: "草稿", GoodsAmount: 10, LeadTimeDays: &lead}
+	in := model.QuoteInput{SpecNote: "草稿", Currency: "TWD", GoodsAmount: 10, LeadTimeDays: &lead}
 	d1, err := svc.UpsertDraft(ctx, invitedStore, f.publication, "", in)
 	must(t, err)
 	if d1.Version != 1 {
@@ -200,7 +200,7 @@ func TestDraftCreateUpdateAndVersionConflicts(t *testing.T) {
 func TestInsertSellerDraftKeepsTheFirstPayloadOnConflict(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
-	in := model.QuoteInput{SpecNote: "第一份", GoodsAmount: 10}
+	in := model.QuoteInput{SpecNote: "第一份", Currency: "TWD", GoodsAmount: 10}
 	if _, err := f.service().UpsertDraft(ctx, invitedStore, f.publication, "", in); err != nil {
 		t.Fatal(err)
 	}

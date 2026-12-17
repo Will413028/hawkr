@@ -188,3 +188,22 @@ func TestGetCandidateSearchAssemblesStoreCardsAndFacts(t *testing.T) {
 		t.Errorf("不認得的失敗原因 = %v，要 INTERNAL", err)
 	}
 }
+
+func TestSlotsCarryTheBudgetAsMoneyWithItsStoredCurrency(t *testing.T) {
+	budget, currency := int64(30), "TWD"
+	got, err := slotsToProto(procurement.RequirementSlots{BudgetPerUnit: &budget, BudgetCurrency: &currency})
+	if err != nil || got.GetBudgetPerUnit().GetCurrencyCode() != "TWD" || got.GetBudgetPerUnit().GetUnits() != 30 || got.GetBudgetPerUnit().GetNanos() != 0 {
+		t.Fatalf("預算 = %v、%v", got.GetBudgetPerUnit(), err)
+	}
+	none, err := slotsToProto(procurement.RequirementSlots{})
+	if err != nil || none.GetBudgetPerUnit() != nil {
+		t.Fatalf("沒有預算就不回 Money：%v、%v", none.GetBudgetPerUnit(), err)
+	}
+	if _, err := slotsToProto(procurement.RequirementSlots{BudgetPerUnit: &budget}); err == nil {
+		t.Fatal("有預算沒有幣別要回錯誤，不把空幣別當有效值")
+	}
+	bad := "USD"
+	if _, err := slotsToProto(procurement.RequirementSlots{BudgetPerUnit: &budget, BudgetCurrency: &bad}); err == nil {
+		t.Fatal("表外幣別要回錯誤")
+	}
+}

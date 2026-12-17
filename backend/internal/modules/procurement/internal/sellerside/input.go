@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -92,6 +93,9 @@ func NormalizeDraft(in model.QuoteInput) (model.QuoteInput, []byte, error) {
 	if out.TaxInclusionBasis != "" && !validTaxBasis(out.TaxInclusionBasis) {
 		return model.QuoteInput{}, nil, invalid("TaxInclusionBasis", "TaxInclusionBasis 不是有效的稅別")
 	}
+	if out.Currency != "" && !money.Supported(out.Currency) {
+		return model.QuoteInput{}, nil, invalid("Currency", "Currency 的幣別不在平台支援的範圍內")
+	}
 	for _, a := range []struct {
 		field string
 		v     int64
@@ -99,6 +103,9 @@ func NormalizeDraft(in model.QuoteInput) (model.QuoteInput, []byte, error) {
 		if err := nonNegative(a.field, a.v); err != nil {
 			return model.QuoteInput{}, nil, err
 		}
+	}
+	if out.Currency == "" && (out.GoodsAmount != 0 || out.ShippingAmount != 0 || out.TaxAmount != 0 || out.TotalAmount != 0) {
+		return model.QuoteInput{}, nil, invalid("Currency", "Currency 必須與金額一起提供")
 	}
 	if out.LeadTimeDays != nil && *out.LeadTimeDays < 0 {
 		return model.QuoteInput{}, nil, invalid("LeadTimeDays", "LeadTimeDays 不可為負數")
@@ -145,6 +152,8 @@ func normalizeQuote(in model.QuoteInput) (normalized, error) {
 		return normalized{}, invalid("ResponseType", "ResponseType 必須是有效的回價方式")
 	case !validTaxBasis(d.TaxInclusionBasis):
 		return normalized{}, invalid("TaxInclusionBasis", "TaxInclusionBasis 必須是有效的稅別")
+	case d.Currency == "":
+		return normalized{}, invalid("Currency", "Currency 不能是空的")
 	case d.UnitBasisUnit == "":
 		return normalized{}, invalid("UnitBasisUnit", "UnitBasisUnit 不能是空的")
 	case d.OfferedQuantityUnit == "":
@@ -168,7 +177,7 @@ func normalizeQuote(in model.QuoteInput) (normalized, error) {
 		Quote: model.SellerQuote{
 			ResponseType: d.ResponseType, SpecNote: d.SpecNote,
 			UnitBasisQuantity: decimal3(basis), UnitBasisUnit: d.UnitBasisUnit, OfferedQuantity: decimal3(offered), OfferedQuantityUnit: d.OfferedQuantityUnit,
-			ConversionBasis: d.ConversionBasis, Currency: model.Currency, GoodsAmount: d.GoodsAmount, ShippingAmount: d.ShippingAmount, TaxAmount: d.TaxAmount,
+			ConversionBasis: d.ConversionBasis, Currency: d.Currency, GoodsAmount: d.GoodsAmount, ShippingAmount: d.ShippingAmount, TaxAmount: d.TaxAmount,
 			TaxInclusionBasis: d.TaxInclusionBasis, TotalAmount: d.TotalAmount, LeadTimeDays: d.LeadTimeDays, PromisedDelivery: d.PromisedDelivery,
 			ValidUntil: *d.ValidUntil, TermsNote: d.TermsNote, DeviationDisclosure: d.DeviationDisclosure,
 		},

@@ -25,11 +25,11 @@ FOR UPDATE OF v;
 INSERT INTO procurement.request_revisions (
     id, request_id, revision_no, parent_revision_id, status,
     item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging,
-    budget_per_unit, delivery_city, delivery_date, exact_match_required, created_at)
+    budget_per_unit, currency, delivery_city, delivery_date, exact_match_required, created_at)
 SELECT
     @id, r.id, @revision_no, @parent_revision_id, 'ACTIVE',
     @item, @item_resolution_kind, @item_resolution_label, @item_resolution_category_id, @quantity, @unit, @packaging,
-    @budget_per_unit, @delivery_city, @delivery_date, @exact_match_required, @now
+    @budget_per_unit, @currency, @delivery_city, @delivery_date, @exact_match_required, @now
 FROM procurement.requests r
 WHERE r.id = @request_id AND r.buyer_id = @buyer_id;
 

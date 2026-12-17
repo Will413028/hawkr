@@ -1,4 +1,5 @@
 import type { PreviewRfqPriceResponse } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { minorNumber } from "@/lib/money/minor-units";
 import type { ProcurementFailure } from "./errors";
 
 export interface RfqBuyerRequestedRange {
@@ -30,15 +31,15 @@ export function pricePreviewFromProto(
 	const total = res.quoteTotalRange;
 	return {
 		buyerRequestedRange: {
-			lowerBoundAmount: String(range.lowerBoundAmount),
-			upperBoundAmount: String(range.upperBoundAmount),
+			lowerBoundAmount: String(minorNumber(range.lowerBoundAmount)),
+			upperBoundAmount: String(minorNumber(range.upperBoundAmount)),
 			basisQuantity: range.basisQuantity > 0 ? String(range.basisQuantity) : "",
 			basisUnit: range.basisUnit,
 		},
 		quoteTotalRange: total
 			? {
-					lowerBoundAmount: String(total.lowerBoundAmount),
-					upperBoundAmount: String(total.upperBoundAmount),
+					lowerBoundAmount: String(minorNumber(total.lowerBoundAmount)),
+					upperBoundAmount: String(minorNumber(total.upperBoundAmount)),
 					quantity: String(total.quantity),
 					quantityUnit: total.quantityUnit,
 				}

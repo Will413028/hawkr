@@ -56,7 +56,7 @@ func (r Reader) readRequest(ctx context.Context, buyerID int64, requestID uuid.U
 
 func slotsOf(s slots.Set) model.RequirementSlots {
 	out := model.RequirementSlots{
-		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging, BudgetPerUnit: s.BudgetPerUnit,
+		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging, BudgetPerUnit: s.BudgetPerUnit, BudgetCurrency: s.BudgetCurrency,
 		DeliveryCity: s.DeliveryCity, DeliveryDate: s.DeliveryDate, ExactMatchRequired: s.ExactMatchRequired,
 	}
 	if s.Resolution != nil {

@@ -291,12 +291,12 @@ func TestRevisionMapperKeepsEveryFieldAndTheCategoryID(t *testing.T) {
 	exact := false
 	in := slots.Set{
 		Item: sp("蘋果"), Resolution: &slots.Resolution{Kind: slots.CategoryConfirmed, CategoryID: catID(5), Label: "蘋果"}, Quantity: &q, Unit: sp("KG"),
-		Packaging: sp("箱"), BudgetPerUnit: ip(30), DeliveryCity: sp("臺北市"), DeliveryDate: &d, ExactMatchRequired: &exact,
+		Packaging: sp("箱"), BudgetPerUnit: ip(30), BudgetCurrency: sp("TWD"), DeliveryCity: sp("臺北市"), DeliveryDate: &d, ExactMatchRequired: &exact,
 	}
 	p := revisionParams(in, store.InsertRevisionParams{})
 	rev := store.ProcurementRequestRevision{
 		Item: p.Item, ItemResolutionKind: p.ItemResolutionKind, ItemResolutionLabel: p.ItemResolutionLabel, ItemResolutionCategoryID: p.ItemResolutionCategoryID,
-		Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging, BudgetPerUnit: p.BudgetPerUnit, DeliveryCity: p.DeliveryCity,
+		Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging, BudgetPerUnit: p.BudgetPerUnit, Currency: p.Currency, DeliveryCity: p.DeliveryCity,
 		DeliveryDate: p.DeliveryDate, ExactMatchRequired: p.ExactMatchRequired,
 	}
 	if out := setFromRevision(rev); !sameContent(out, in) {
@@ -337,8 +337,8 @@ func TestTurnResultEventShape(t *testing.T) {
 	if tr["revisionId"] != id.revision.String() || tr["messageId"] != id.turn.String() || tr["runId"] != id.run.String() {
 		t.Errorf("ID 欄位不對：%s", b)
 	}
-	if tr["slots"].(map[string]any)["budgetPerUnit"] != "30" {
-		t.Errorf("int64 在 proto JSON 是字串：%v", tr["slots"])
+	if budget, _ := tr["slots"].(map[string]any)["budgetPerUnit"].(map[string]any); budget["units"] != "30" || budget["currencyCode"] != "TWD" {
+		t.Errorf("Money 在 proto JSON 是 currencyCode 加字串的 units：%v", tr["slots"])
 	}
 	if tr["textFallback"] != tr["reply"] || tr["reply"] == "" {
 		t.Errorf("reply 與 textFallback：%v / %v", tr["reply"], tr["textFallback"])
