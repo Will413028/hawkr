@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 168 份 ADR：現行有效 130 份、已取代 38 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 169 份 ADR：現行有效 131 份、已取代 38 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -115,6 +115,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-18 | [跨幣別結算：以訂單幣別收款、入帳幣別轉帳，退款匯差照金流商實際扣的金額算](2026-12-18-cross-currency-settlement.md) |  |
 | 2026-11-23 | [payment 模組的付款、退款與轉帳：一筆付款對 N 張訂單應收、退款可並行、補償由訂單方發起](2026-11-23-payment-module-charges-refunds-transfers.md) |  |
 | 2026-11-13 | [賣家收款開通：經 provider 中立的 payment port，作品集接 Stripe Connect 測試模式](2026-11-13-payment-onboarding-provider-port-stripe.md) |  |
 | 2026-09-18 | [payuni-webhook 接收流程採兩段獨立交易 ＋ status-aware replay](2026-09-18-webhook-two-phase-transaction.md) |  |

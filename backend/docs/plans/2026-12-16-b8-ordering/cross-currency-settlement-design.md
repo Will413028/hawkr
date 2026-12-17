@@ -202,4 +202,4 @@ Q1 選 A 時必然是 X（A 本來就需要補足機制）。Q1 選 B 時 X、Y 
 - Q2：A（Will 2026-12-18），計畫 D25。
 - Q1 補充題（N1）：Y（Will 2026-12-18：不為 Stripe 餘額存入資金，X 的必要條件不成立），計畫 D26。來源額度由平台自己算，不等金流商拒絕。Q1 選 B 之後，「Q1 選項 B」「選 B 之後還剩的一種零頭」「設計 4」裡寫的「合計恆等於來源額度」「每筆最多 1 個最小單位」以 N1 的更正為準。
 - N5：`transfers.settlement_due` 保留（D26 選 Y，應轉與實轉會不同）。N2：open，2b5a3d1 的 sandbox 補測後處理。
-- ADR：`docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`「修訂：退款匯差照金流商實際扣的金額算、最低收款額」。
+- ADR：`docs/adr/2026-12-18-cross-currency-settlement.md`（S4、S5、S8）。payment ADR 的幣別修訂超過 3 段，依 `docs/adr/README.md` 整合成這一份，原檔只留一段指向。
