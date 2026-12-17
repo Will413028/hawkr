@@ -11,13 +11,14 @@
 // 後台對它們的動作只有作廢單張券；提前結束與指定發放只能用在平台的活動。寫入都留後台動作紀錄（與領域變更同一個 transaction）；唯讀方法不留。
 //
 // ID 是不透明的字串（活動與券是 UUID，買家與店家是過渡期的十進位整數字串），client 不解析、不轉數字
-// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是新台幣元的整數。
+// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是 google.type.Money，幣別是活動的幣別。
 
 package couponv1alpha1
 
 import (
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
+	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -389,7 +390,7 @@ type AdminCampaignInput struct {
 	//	*AdminCampaignInput_Percent
 	Discount isAdminCampaignInput_Discount `protobuf_oneof:"discount"`
 	// 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
-	ThresholdAmount int64 `protobuf:"varint,4,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
+	ThresholdAmount *money.Money `protobuf:"bytes,4,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
 	// 平台活動只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type；COMPENSATION 只由系統建立。
 	TargetType v1alpha1.TargetType    `protobuf:"varint,5,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
 	StartTime  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
@@ -465,11 +466,11 @@ func (x *AdminCampaignInput) GetPercent() *v1alpha1.PercentDiscount {
 	return nil
 }
 
-func (x *AdminCampaignInput) GetThresholdAmount() int64 {
+func (x *AdminCampaignInput) GetThresholdAmount() *money.Money {
 	if x != nil {
 		return x.ThresholdAmount
 	}
-	return 0
+	return nil
 }
 
 func (x *AdminCampaignInput) GetTargetType() v1alpha1.TargetType {
@@ -1562,7 +1563,7 @@ var File_hawkr_admin_coupon_v1alpha1_coupon_proto protoreflect.FileDescriptor
 
 const file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\n" +
-	"(hawkr/admin/coupon/v1alpha1/coupon.proto\x12\x1bhawkr.admin.coupon.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"hawkr/coupon/v1alpha1/coupon.proto\"\xbf\x01\n" +
+	"(hawkr/admin/coupon/v1alpha1/coupon.proto\x12\x1bhawkr.admin.coupon.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\x1a\"hawkr/coupon/v1alpha1/coupon.proto\"\xbf\x01\n" +
 	"\rAdminCampaign\x12F\n" +
 	"\bcampaign\x18\x01 \x01(\v2%.hawkr.coupon.v1alpha1.SellerCampaignB\x03\xe0A\x03R\bcampaign\x12-\n" +
 	"\x0fissuer_admin_id\x18\x02 \x01(\tB\x03\xe0A\x03H\x00R\rissuerAdminId\x12-\n" +
@@ -1592,12 +1593,12 @@ const file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\fIssuerFilter\x12I\n" +
 	"\bplatform\x18\x01 \x01(\v2+.hawkr.admin.coupon.v1alpha1.PlatformIssuerH\x00R\bplatform\x12\x1b\n" +
 	"\bstore_id\x18\x02 \x01(\tH\x00R\astoreIdB\b\n" +
-	"\x06issuer\"\xb3\x04\n" +
+	"\x06issuer\"\xcc\x04\n" +
 	"\x12AdminCampaignInput\x12\x19\n" +
 	"\x05title\x18\x01 \x01(\tB\x03\xe0A\x02R\x05title\x129\n" +
 	"\x04cash\x18\x02 \x01(\v2#.hawkr.coupon.v1alpha1.CashDiscountH\x00R\x04cash\x12B\n" +
-	"\apercent\x18\x03 \x01(\v2&.hawkr.coupon.v1alpha1.PercentDiscountH\x00R\apercent\x12)\n" +
-	"\x10threshold_amount\x18\x04 \x01(\x03R\x0fthresholdAmount\x12G\n" +
+	"\apercent\x18\x03 \x01(\v2&.hawkr.coupon.v1alpha1.PercentDiscountH\x00R\apercent\x12B\n" +
+	"\x10threshold_amount\x18\x04 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x02R\x0fthresholdAmount\x12G\n" +
 	"\vtarget_type\x18\x05 \x01(\x0e2!.hawkr.coupon.v1alpha1.TargetTypeB\x03\xe0A\x02R\n" +
 	"targetType\x12>\n" +
 	"\n" +
@@ -1734,8 +1735,9 @@ var file_hawkr_admin_coupon_v1alpha1_coupon_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil),     // 29: google.protobuf.Timestamp
 	(*v1alpha1.CashDiscount)(nil),     // 30: hawkr.coupon.v1alpha1.CashDiscount
 	(*v1alpha1.PercentDiscount)(nil),  // 31: hawkr.coupon.v1alpha1.PercentDiscount
-	(v1alpha1.TargetType)(0),          // 32: hawkr.coupon.v1alpha1.TargetType
-	(v1alpha1.CampaignStatus)(0),      // 33: hawkr.coupon.v1alpha1.CampaignStatus
+	(*money.Money)(nil),               // 32: google.type.Money
+	(v1alpha1.TargetType)(0),          // 33: hawkr.coupon.v1alpha1.TargetType
+	(v1alpha1.CampaignStatus)(0),      // 34: hawkr.coupon.v1alpha1.CampaignStatus
 }
 var file_hawkr_admin_coupon_v1alpha1_coupon_proto_depIdxs = []int32{
 	25, // 0: hawkr.admin.coupon.v1alpha1.AdminCampaign.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
@@ -1749,44 +1751,45 @@ var file_hawkr_admin_coupon_v1alpha1_coupon_proto_depIdxs = []int32{
 	2,  // 8: hawkr.admin.coupon.v1alpha1.IssuerFilter.platform:type_name -> hawkr.admin.coupon.v1alpha1.PlatformIssuer
 	30, // 9: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.cash:type_name -> hawkr.coupon.v1alpha1.CashDiscount
 	31, // 10: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.percent:type_name -> hawkr.coupon.v1alpha1.PercentDiscount
-	32, // 11: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.target_type:type_name -> hawkr.coupon.v1alpha1.TargetType
-	29, // 12: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.start_time:type_name -> google.protobuf.Timestamp
-	29, // 13: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.end_time:type_name -> google.protobuf.Timestamp
-	4,  // 14: hawkr.admin.coupon.v1alpha1.CreateCampaignRequest.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaignInput
-	0,  // 15: hawkr.admin.coupon.v1alpha1.CreateCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
-	0,  // 16: hawkr.admin.coupon.v1alpha1.PublishCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
-	0,  // 17: hawkr.admin.coupon.v1alpha1.EndCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
-	33, // 18: hawkr.admin.coupon.v1alpha1.ListCampaignsRequest.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
-	3,  // 19: hawkr.admin.coupon.v1alpha1.ListCampaignsRequest.issuer:type_name -> hawkr.admin.coupon.v1alpha1.IssuerFilter
-	0,  // 20: hawkr.admin.coupon.v1alpha1.ListCampaignsResponse.campaigns:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
-	0,  // 21: hawkr.admin.coupon.v1alpha1.GetCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
-	27, // 22: hawkr.admin.coupon.v1alpha1.ListBuyerVouchersRequest.statuses:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
-	1,  // 23: hawkr.admin.coupon.v1alpha1.ListBuyerVouchersResponse.vouchers:type_name -> hawkr.admin.coupon.v1alpha1.AdminVoucher
-	5,  // 24: hawkr.admin.coupon.v1alpha1.CouponAdminService.CreateCampaign:input_type -> hawkr.admin.coupon.v1alpha1.CreateCampaignRequest
-	7,  // 25: hawkr.admin.coupon.v1alpha1.CouponAdminService.PublishCampaign:input_type -> hawkr.admin.coupon.v1alpha1.PublishCampaignRequest
-	9,  // 26: hawkr.admin.coupon.v1alpha1.CouponAdminService.EndCampaign:input_type -> hawkr.admin.coupon.v1alpha1.EndCampaignRequest
-	11, // 27: hawkr.admin.coupon.v1alpha1.CouponAdminService.GrantVouchers:input_type -> hawkr.admin.coupon.v1alpha1.GrantVouchersRequest
-	13, // 28: hawkr.admin.coupon.v1alpha1.CouponAdminService.VoidVoucher:input_type -> hawkr.admin.coupon.v1alpha1.VoidVoucherRequest
-	15, // 29: hawkr.admin.coupon.v1alpha1.CouponAdminService.SetSellerQuota:input_type -> hawkr.admin.coupon.v1alpha1.SetSellerQuotaRequest
-	17, // 30: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetSellerQuota:input_type -> hawkr.admin.coupon.v1alpha1.GetSellerQuotaRequest
-	19, // 31: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListCampaigns:input_type -> hawkr.admin.coupon.v1alpha1.ListCampaignsRequest
-	21, // 32: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetCampaign:input_type -> hawkr.admin.coupon.v1alpha1.GetCampaignRequest
-	23, // 33: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListBuyerVouchers:input_type -> hawkr.admin.coupon.v1alpha1.ListBuyerVouchersRequest
-	6,  // 34: hawkr.admin.coupon.v1alpha1.CouponAdminService.CreateCampaign:output_type -> hawkr.admin.coupon.v1alpha1.CreateCampaignResponse
-	8,  // 35: hawkr.admin.coupon.v1alpha1.CouponAdminService.PublishCampaign:output_type -> hawkr.admin.coupon.v1alpha1.PublishCampaignResponse
-	10, // 36: hawkr.admin.coupon.v1alpha1.CouponAdminService.EndCampaign:output_type -> hawkr.admin.coupon.v1alpha1.EndCampaignResponse
-	12, // 37: hawkr.admin.coupon.v1alpha1.CouponAdminService.GrantVouchers:output_type -> hawkr.admin.coupon.v1alpha1.GrantVouchersResponse
-	14, // 38: hawkr.admin.coupon.v1alpha1.CouponAdminService.VoidVoucher:output_type -> hawkr.admin.coupon.v1alpha1.VoidVoucherResponse
-	16, // 39: hawkr.admin.coupon.v1alpha1.CouponAdminService.SetSellerQuota:output_type -> hawkr.admin.coupon.v1alpha1.SetSellerQuotaResponse
-	18, // 40: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetSellerQuota:output_type -> hawkr.admin.coupon.v1alpha1.GetSellerQuotaResponse
-	20, // 41: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListCampaigns:output_type -> hawkr.admin.coupon.v1alpha1.ListCampaignsResponse
-	22, // 42: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetCampaign:output_type -> hawkr.admin.coupon.v1alpha1.GetCampaignResponse
-	24, // 43: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListBuyerVouchers:output_type -> hawkr.admin.coupon.v1alpha1.ListBuyerVouchersResponse
-	34, // [34:44] is the sub-list for method output_type
-	24, // [24:34] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	32, // 11: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.threshold_amount:type_name -> google.type.Money
+	33, // 12: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.target_type:type_name -> hawkr.coupon.v1alpha1.TargetType
+	29, // 13: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.start_time:type_name -> google.protobuf.Timestamp
+	29, // 14: hawkr.admin.coupon.v1alpha1.AdminCampaignInput.end_time:type_name -> google.protobuf.Timestamp
+	4,  // 15: hawkr.admin.coupon.v1alpha1.CreateCampaignRequest.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaignInput
+	0,  // 16: hawkr.admin.coupon.v1alpha1.CreateCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
+	0,  // 17: hawkr.admin.coupon.v1alpha1.PublishCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
+	0,  // 18: hawkr.admin.coupon.v1alpha1.EndCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
+	34, // 19: hawkr.admin.coupon.v1alpha1.ListCampaignsRequest.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
+	3,  // 20: hawkr.admin.coupon.v1alpha1.ListCampaignsRequest.issuer:type_name -> hawkr.admin.coupon.v1alpha1.IssuerFilter
+	0,  // 21: hawkr.admin.coupon.v1alpha1.ListCampaignsResponse.campaigns:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
+	0,  // 22: hawkr.admin.coupon.v1alpha1.GetCampaignResponse.campaign:type_name -> hawkr.admin.coupon.v1alpha1.AdminCampaign
+	27, // 23: hawkr.admin.coupon.v1alpha1.ListBuyerVouchersRequest.statuses:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
+	1,  // 24: hawkr.admin.coupon.v1alpha1.ListBuyerVouchersResponse.vouchers:type_name -> hawkr.admin.coupon.v1alpha1.AdminVoucher
+	5,  // 25: hawkr.admin.coupon.v1alpha1.CouponAdminService.CreateCampaign:input_type -> hawkr.admin.coupon.v1alpha1.CreateCampaignRequest
+	7,  // 26: hawkr.admin.coupon.v1alpha1.CouponAdminService.PublishCampaign:input_type -> hawkr.admin.coupon.v1alpha1.PublishCampaignRequest
+	9,  // 27: hawkr.admin.coupon.v1alpha1.CouponAdminService.EndCampaign:input_type -> hawkr.admin.coupon.v1alpha1.EndCampaignRequest
+	11, // 28: hawkr.admin.coupon.v1alpha1.CouponAdminService.GrantVouchers:input_type -> hawkr.admin.coupon.v1alpha1.GrantVouchersRequest
+	13, // 29: hawkr.admin.coupon.v1alpha1.CouponAdminService.VoidVoucher:input_type -> hawkr.admin.coupon.v1alpha1.VoidVoucherRequest
+	15, // 30: hawkr.admin.coupon.v1alpha1.CouponAdminService.SetSellerQuota:input_type -> hawkr.admin.coupon.v1alpha1.SetSellerQuotaRequest
+	17, // 31: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetSellerQuota:input_type -> hawkr.admin.coupon.v1alpha1.GetSellerQuotaRequest
+	19, // 32: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListCampaigns:input_type -> hawkr.admin.coupon.v1alpha1.ListCampaignsRequest
+	21, // 33: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetCampaign:input_type -> hawkr.admin.coupon.v1alpha1.GetCampaignRequest
+	23, // 34: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListBuyerVouchers:input_type -> hawkr.admin.coupon.v1alpha1.ListBuyerVouchersRequest
+	6,  // 35: hawkr.admin.coupon.v1alpha1.CouponAdminService.CreateCampaign:output_type -> hawkr.admin.coupon.v1alpha1.CreateCampaignResponse
+	8,  // 36: hawkr.admin.coupon.v1alpha1.CouponAdminService.PublishCampaign:output_type -> hawkr.admin.coupon.v1alpha1.PublishCampaignResponse
+	10, // 37: hawkr.admin.coupon.v1alpha1.CouponAdminService.EndCampaign:output_type -> hawkr.admin.coupon.v1alpha1.EndCampaignResponse
+	12, // 38: hawkr.admin.coupon.v1alpha1.CouponAdminService.GrantVouchers:output_type -> hawkr.admin.coupon.v1alpha1.GrantVouchersResponse
+	14, // 39: hawkr.admin.coupon.v1alpha1.CouponAdminService.VoidVoucher:output_type -> hawkr.admin.coupon.v1alpha1.VoidVoucherResponse
+	16, // 40: hawkr.admin.coupon.v1alpha1.CouponAdminService.SetSellerQuota:output_type -> hawkr.admin.coupon.v1alpha1.SetSellerQuotaResponse
+	18, // 41: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetSellerQuota:output_type -> hawkr.admin.coupon.v1alpha1.GetSellerQuotaResponse
+	20, // 42: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListCampaigns:output_type -> hawkr.admin.coupon.v1alpha1.ListCampaignsResponse
+	22, // 43: hawkr.admin.coupon.v1alpha1.CouponAdminService.GetCampaign:output_type -> hawkr.admin.coupon.v1alpha1.GetCampaignResponse
+	24, // 44: hawkr.admin.coupon.v1alpha1.CouponAdminService.ListBuyerVouchers:output_type -> hawkr.admin.coupon.v1alpha1.ListBuyerVouchersResponse
+	35, // [35:45] is the sub-list for method output_type
+	25, // [25:35] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_coupon_v1alpha1_coupon_proto_init() }

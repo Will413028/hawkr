@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
@@ -144,14 +145,14 @@ func (d *connectDriver) buyerIDs(accounts []string) []string {
 
 func (d *connectDriver) campaignInput(in TemplateInput) *pb.CampaignInput {
 	out := &pb.CampaignInput{
-		Title: in.Title, ThresholdAmount: in.Threshold, TargetType: targetOf(in.Target),
+		Title: in.Title, ThresholdAmount: twd(in.Threshold), TargetType: targetOf(in.Target),
 		StartTime: timestamppb.New(in.StartAt), EndTime: timestamppb.New(in.EndAt), DesignatedBuyerIds: d.buyerIDs(in.BuyerAccounts),
 	}
 	switch in.Type {
 	case TypeCash:
-		out.Discount = &pb.CampaignInput_Cash{Cash: &pb.CashDiscount{Amount: in.DiscountAmount}}
+		out.Discount = &pb.CampaignInput_Cash{Cash: &pb.CashDiscount{Amount: twd(in.DiscountAmount)}}
 	case TypePercent:
-		out.Discount = &pb.CampaignInput_Percent{Percent: &pb.PercentDiscount{Percent: int32(in.DiscountPercent), MaxAmount: in.MaxDiscount}} //nolint:gosec // 情境的百分比很小
+		out.Discount = &pb.CampaignInput_Percent{Percent: &pb.PercentDiscount{Percent: int32(in.DiscountPercent), MaxAmount: twd(in.MaxDiscount)}} //nolint:gosec // 情境的百分比很小
 	}
 	if in.TotalIssueLimit > 0 {
 		limit := int32(in.TotalIssueLimit) //nolint:gosec // 情境的上限很小
@@ -162,14 +163,14 @@ func (d *connectDriver) campaignInput(in TemplateInput) *pb.CampaignInput {
 
 func (d *connectDriver) templateOf(ctx context.Context, c *pb.Campaign) Template {
 	t := Template{
-		ID: c.GetId(), Title: c.GetTitle(), Target: targetFromProto(c.GetTargetType()), Status: StatusActive, Threshold: c.GetThresholdAmount(),
+		ID: c.GetId(), Title: c.GetTitle(), Target: targetFromProto(c.GetTargetType()), Status: StatusActive, Threshold: c.GetThresholdAmount().GetUnits(),
 		StoreID: c.GetStore().GetId(),
 	}
 	if cash := c.GetCash(); cash != nil {
-		t.Type, t.DiscountAmount = TypeCash, cash.GetAmount()
+		t.Type, t.DiscountAmount = TypeCash, cash.GetAmount().GetUnits()
 	}
 	if p := c.GetPercent(); p != nil {
-		t.Type, t.DiscountPercent, t.MaxDiscount = TypePercent, int(p.GetPercent()), p.GetMaxAmount()
+		t.Type, t.DiscountPercent, t.MaxDiscount = TypePercent, int(p.GetPercent()), p.GetMaxAmount().GetUnits()
 	}
 	t.IssuedCount, t.TotalIssueLimit = d.counts(ctx, c.GetId())
 	return t
@@ -282,7 +283,7 @@ func (d *connectDriver) ListMyCoupons(ctx context.Context, c ch.Caller, q ListQu
 
 func (d *connectDriver) ListAvailable(ctx context.Context, c ch.Caller, q AvailableQuery) (AvailableList, error) {
 	client := d.clients[c]
-	co := &pb.Checkout{StoreId: q.StoreID, OrderAmount: q.OrderAmount}
+	co := &pb.Checkout{StoreId: q.StoreID, OrderAmount: twd(q.OrderAmount)}
 	var all []AvailableCoupon
 	for token := ""; ; {
 		res, err := client.ListMyVouchers(ctx, connect.NewRequest(&pb.ListMyVouchersRequest{PageSize: int32(max(q.Page.Size, 1)), PageToken: token, Checkout: co})) //nolint:gosec // 情境的頁大小很小
@@ -292,7 +293,7 @@ func (d *connectDriver) ListAvailable(ctx context.Context, c ch.Caller, q Availa
 		for _, v := range res.Msg.GetVouchers() {
 			t := d.templateOf(ctx, v.GetCampaign())
 			t.Claimed = true
-			all = append(all, AvailableCoupon{Template: t, EstimatedDiscount: v.GetEstimatedDiscount()})
+			all = append(all, AvailableCoupon{Template: t, EstimatedDiscount: v.GetEstimatedDiscount().GetUnits()})
 		}
 		if token = res.Msg.GetNextPageToken(); token == "" {
 			break
@@ -387,14 +388,14 @@ func (d *connectDriver) SellerRevoke(ctx context.Context, c ch.Caller, id, _ str
 
 func (d *connectDriver) AdminCreate(ctx context.Context, c ch.Caller, in TemplateInput) (Template, error) {
 	campaign := &adminpb.AdminCampaignInput{
-		Title: in.Title, ThresholdAmount: in.Threshold, TargetType: targetOf(in.Target),
+		Title: in.Title, ThresholdAmount: twd(in.Threshold), TargetType: targetOf(in.Target),
 		StartTime: timestamppb.New(in.StartAt), EndTime: timestamppb.New(in.EndAt), DesignatedBuyerIds: d.buyerIDs(in.BuyerAccounts),
 	}
 	switch in.Type {
 	case TypeCash:
-		campaign.Discount = &adminpb.AdminCampaignInput_Cash{Cash: &pb.CashDiscount{Amount: in.DiscountAmount}}
+		campaign.Discount = &adminpb.AdminCampaignInput_Cash{Cash: &pb.CashDiscount{Amount: twd(in.DiscountAmount)}}
 	case TypePercent:
-		campaign.Discount = &adminpb.AdminCampaignInput_Percent{Percent: &pb.PercentDiscount{Percent: int32(in.DiscountPercent), MaxAmount: in.MaxDiscount}} //nolint:gosec // 情境的百分比很小
+		campaign.Discount = &adminpb.AdminCampaignInput_Percent{Percent: &pb.PercentDiscount{Percent: int32(in.DiscountPercent), MaxAmount: twd(in.MaxDiscount)}} //nolint:gosec // 情境的百分比很小
 	}
 	if in.TotalIssueLimit > 0 {
 		limit := int32(in.TotalIssueLimit) //nolint:gosec // 情境的上限很小
@@ -443,3 +444,5 @@ func (d *connectDriver) AdminSetQuota(ctx context.Context, c ch.Caller, storeID 
 	_, err := d.admins[c].SetSellerQuota(ctx, connect.NewRequest(&adminpb.SetSellerQuotaRequest{StoreId: storeID, MaxActiveCampaigns: int32(maxCount)})) //nolint:gosec // 情境的配額很小
 	return adminKind(err)
 }
+
+func twd(units int64) *moneypb.Money { return &moneypb.Money{CurrencyCode: "TWD", Units: units} }

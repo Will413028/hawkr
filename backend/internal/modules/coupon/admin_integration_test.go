@@ -24,7 +24,7 @@ func (f *fixture) auditRows(action string) int64 {
 
 func (f *fixture) adminDraft(mod ...func(*coupon.CreateCampaignInput)) coupon.Campaign {
 	f.t.Helper()
-	in := coupon.CreateCampaignInput{
+	in := coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "後台活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetAll,
 	}
@@ -101,7 +101,7 @@ func TestAdminAuditAndDomainChangeCommitOrRollBackTogether(t *testing.T) {
 		t.Fatal("紀錄失敗，發布要回滾，活動仍是 DRAFT")
 	}
 
-	if _, err := f.m.AdminCreateCampaign(ctx, adminaudit.Actor{AdminID: 0, Action: "create-broken"}, coupon.CreateCampaignInput{
+	if _, err := f.m.AdminCreateCampaign(ctx, adminaudit.Actor{AdminID: 0, Action: "create-broken"}, coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "x", DiscountType: coupon.DiscountCash, DiscountAmount: 1, StartAt: base, EndAt: base.Add(windowLen)}, TargetType: coupon.TargetAll,
 	}); err == nil {
 		t.Fatal("沒有管理員身分，建立要失敗")
@@ -415,7 +415,7 @@ func TestAdminPublishRejectsAStoreCampaign(t *testing.T) {
 func TestAdminCreateCampaignRejectsStoreScope(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	_, err := f.m.AdminCreateCampaign(ctx, actor("create"), coupon.CreateCampaignInput{
+	_, err := f.m.AdminCreateCampaign(ctx, actor("create"), coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "平台活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetAll, StoreID: storeA,
 	})
@@ -430,7 +430,7 @@ func TestAdminCreateCampaignRejectsStoreScope(t *testing.T) {
 func TestAdminCreateDesignatedCampaignHasNoStoreScope(t *testing.T) {
 	f := setup(t)
 	f.dir.firstExposed[storeA] = true
-	in := coupon.CreateCampaignInput{
+	in := coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "指定名單活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetDesignated, TargetBuyers: []int64{buyer1},
 	}
@@ -443,14 +443,14 @@ func TestAdminCreateDesignatedCampaignHasNoStoreScope(t *testing.T) {
 func TestAdminCreateCampaignLooksUpBuyersOnlyForDesignated(t *testing.T) {
 	f := setup(t)
 	f.buyers.missing[buyer1] = true
-	_, err := f.m.AdminCreateCampaign(context.Background(), actor("create"), coupon.CreateCampaignInput{
+	_, err := f.m.AdminCreateCampaign(context.Background(), actor("create"), coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "全平台", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetAll, TargetBuyers: []int64{buyer1},
 	})
 	if err == nil || strings.Contains(err.Error(), "買家不存在") || len(f.buyers.calls) != 0 {
 		t.Fatalf("err=%v 買家查詢=%d 次，預期不查買家且不是買家不存在", err, len(f.buyers.calls))
 	}
-	_, err = f.m.AdminCreateCampaign(context.Background(), actor("create"), coupon.CreateCampaignInput{
+	_, err = f.m.AdminCreateCampaign(context.Background(), actor("create"), coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "指定", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetDesignated, TargetBuyers: []int64{buyer2, buyer1},
 	})

@@ -106,7 +106,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 	}
 	qualifier := s.d.Qualify.PerRequest()
 	if cardCampaign.StoreID != nil {
-		if err := qualify.RequireCampaignStore(ctx, qualifier, *cardCampaign.StoreID, false); err != nil {
+		if _, err := qualify.RequireCampaignStore(ctx, qualifier, *cardCampaign.StoreID, false); err != nil {
 			return ClaimResult{}, err
 		}
 	}
@@ -331,7 +331,8 @@ func (s *Service) IssueCompensation(ctx context.Context, in CompensationInput) (
 	if !in.EndAt.After(now) {
 		return CompensationResult{}, model.Invalid(ctx, "EndAt", model.InvalidEndInPast)
 	}
-	if err := qualify.RequireCampaignStore(ctx, s.d.StoreFacts, in.StoreID, false); err != nil {
+	fact, err := qualify.RequireCampaignStore(ctx, s.d.StoreFacts, in.StoreID, false)
+	if err != nil {
 		return CompensationResult{}, err
 	}
 
@@ -345,7 +346,7 @@ func (s *Service) IssueCompensation(ctx context.Context, in CompensationInput) (
 		campaignID := s.d.NewID()
 		one := int32(1)
 		p := store.InsertCampaignParams{
-			ID: campaignID, Title: title, DiscountType: string(model.DiscountCash), DiscountAmount: &in.Amount, ThresholdAmount: in.MinOrderAmount,
+			ID: campaignID, Title: title, DiscountType: string(model.DiscountCash), DiscountAmount: &in.Amount, ThresholdAmount: in.MinOrderAmount, Currency: fact.Currency,
 			TargetType: string(model.TargetCompensation), StoreID: &in.StoreID, StartAt: now, EndAt: in.EndAt, TotalLimit: &one,
 			Status: string(model.StatusActive), SourceType: &srcType, SourceID: &sourceID, Now: now,
 		}
@@ -404,11 +405,12 @@ func (s *Service) existingCompensation(ctx context.Context, q *store.Queries, in
 }
 
 type LockInput struct {
-	VoucherID   uuid.UUID
-	BuyerID     int64
-	OrderNo     string
-	StoreID     int64
-	OrderAmount int64
+	VoucherID     uuid.UUID
+	BuyerID       int64
+	OrderNo       string
+	StoreID       int64
+	OrderCurrency string
+	OrderAmount   int64
 }
 
 type LockResult struct {
@@ -443,7 +445,7 @@ func (s *Service) Quote(ctx context.Context, in LockInput) (LockResult, error) {
 				return err
 			}
 		}
-		discount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderAmount)
+		discount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderCurrency, in.OrderAmount)
 		if err != nil {
 			return err
 		}
@@ -504,7 +506,7 @@ func (s *Service) lock(ctx context.Context, in LockInput) (LockResult, error) {
 		return LockResult{}, err
 	}
 	if heldBy(vrow, in.OrderNo) {
-		discount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderAmount)
+		discount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderCurrency, in.OrderAmount)
 		if err != nil {
 			return LockResult{}, err
 		}
@@ -514,7 +516,7 @@ func (s *Service) lock(ctx context.Context, in LockInput) (LockResult, error) {
 	if err := s.d.Qualify.Check(ctx, c, in.BuyerID, now); err != nil {
 		return LockResult{}, err
 	}
-	discount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderAmount)
+	discount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderCurrency, in.OrderAmount)
 	if err != nil {
 		return LockResult{}, err
 	}

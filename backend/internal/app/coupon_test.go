@@ -27,6 +27,10 @@ func TestCouponStoreFactsComposesSellerStateAndSuspension(t *testing.T) {
 		wantErr bool
 	}{
 		"missing": {reader: fakeStoreReader{facts: seller.StoreFacts{StoreID: 1}}, want: coupon.StoreFact{StoreID: 1}},
+		"currency carried": {
+			reader: fakeStoreReader{facts: seller.StoreFacts{StoreID: 1, Currency: "TWD", Exists: true, FirstExposed: true}},
+			want:   coupon.StoreFact{StoreID: 1, Currency: "TWD", Exists: true, FirstExposed: true},
+		},
 		"never public": {
 			reader: fakeStoreReader{facts: seller.StoreFacts{StoreID: 1, Exists: true}},
 			want:   coupon.StoreFact{StoreID: 1, Exists: true},

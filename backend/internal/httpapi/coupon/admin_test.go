@@ -148,6 +148,7 @@ func newAdminRig(t *testing.T, p identity.Principal) *adminRig {
 	storeName := "店家"
 	events := []string{}
 	m := &fakeAdminModule{}
+	m.detail.Campaign.Currency = "TWD"
 	m.events = &events
 	stores := &fakeAdminStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Name: &storeName, Status: seller.CardOpen}}, events: &events}
 	images, err := rpc.NewImages("https://media.example.test")
@@ -170,7 +171,7 @@ func adminPrincipal() identity.Principal {
 
 func adminCashInput() *adminpb.AdminCampaignInput {
 	return &adminpb.AdminCampaignInput{
-		Title: "平台券", Discount: &adminpb.AdminCampaignInput_Cash{Cash: &pb.CashDiscount{Amount: 50}}, ThresholdAmount: 200,
+		Title: "平台券", Discount: &adminpb.AdminCampaignInput_Cash{Cash: &pb.CashDiscount{Amount: twd(50)}}, ThresholdAmount: twd(200),
 		TargetType: pb.TargetType_TARGET_TYPE_ALL, StartTime: timestamppb.New(now), EndTime: timestamppb.New(now.Add(24 * time.Hour)),
 	}
 }
@@ -381,7 +382,11 @@ func TestAdminCreateCampaignDistinguishesNoLimitFromZero(t *testing.T) {
 	limited := platformCampaign()
 	limit := int32(5)
 	limited.TotalLimit = &limit
-	if got := toAdminCampaign(limited, false, nil).GetCampaign().TotalIssueLimit; got == nil || *got != 5 {
+	limitedOut, err := toAdminCampaign(limited, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := limitedOut.GetCampaign().TotalIssueLimit; got == nil || *got != 5 {
 		t.Fatalf("上限 5 的活動回應 = %v", got)
 	}
 }
@@ -658,7 +663,10 @@ func TestAdminListBuyerVouchersMapsEveryVoucherField(t *testing.T) {
 		!g.GetVoidedTime().AsTime().Equal(voided) || !g.GetCreateTime().AsTime().Equal(now) {
 		t.Fatalf("券 = %+v", g)
 	}
-	plain := toAdminVoucher(coupon.VoucherView{Voucher: coupon.Voucher{ID: voucherA, BuyerID: 9, Status: coupon.VoucherAvailable, Origin: coupon.OriginClaim, CreatedAt: now}, Campaign: campaign()}, nil)
+	plain, err := toAdminVoucher(coupon.VoucherView{Voucher: coupon.Voucher{ID: voucherA, BuyerID: 9, Status: coupon.VoucherAvailable, Origin: coupon.OriginClaim, CreatedAt: now}, Campaign: campaign()}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if plain.OrderNo != nil || plain.LockedTime != nil || plain.RedeemedTime != nil || plain.VoidedTime != nil {
 		t.Fatalf("沒有的欄位不該設：%+v", plain)
 	}

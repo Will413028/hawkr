@@ -31,6 +31,7 @@ import { formatDateTimeShort } from "@/lib/format";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 import {
 	campaignWriteActions,
+	couponAmountText,
 	endResultText,
 	grantResultText,
 	isDesignatedTarget,
@@ -52,10 +53,10 @@ function discountText(campaign: AdminCampaign) {
 	const rule = campaign.campaign?.campaign;
 	if (!rule) return "—";
 	if (rule.discount.case === "cash") {
-		return `${staffTextOrUnknown(couponDiscountType(DiscountType.CASH))} ${rule.discount.value.amount.toString()} 元`;
+		return `${staffTextOrUnknown(couponDiscountType(DiscountType.CASH))} ${couponAmountText(rule.discount.value.amount)} 元`;
 	}
 	if (rule.discount.case === "percent") {
-		return `${staffTextOrUnknown(couponDiscountType(DiscountType.PERCENT))} ${rule.discount.value.percent}%（最高折抵 ${rule.discount.value.maxAmount.toString()} 元）`;
+		return `${staffTextOrUnknown(couponDiscountType(DiscountType.PERCENT))} ${rule.discount.value.percent}%（最高折抵 ${couponAmountText(rule.discount.value.maxAmount)} 元）`;
 	}
 	return staffTextOrUnknown(undefined);
 }
@@ -242,7 +243,7 @@ export default function CouponCampaignDetailPage() {
 							</div>
 							<div className="info-field">
 								<dt>消費門檻</dt>
-								<dd>{rules.thresholdAmount.toString()} 元</dd>
+								<dd>{couponAmountText(rules.thresholdAmount)} 元</dd>
 							</div>
 							<div className="info-field">
 								<dt>活動對象</dt>

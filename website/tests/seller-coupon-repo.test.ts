@@ -76,8 +76,8 @@ test("fetchSellerCoupons maps the requested Connect page", async () => {
 					campaign: {
 						id: "campaign-1",
 						title: "回購券",
-						cash: { amount: "100" },
-						thresholdAmount: "500",
+						cash: { amount: { currencyCode: "TWD", units: "100" } },
+						thresholdAmount: { currencyCode: "TWD", units: "500" },
 						targetType: "TARGET_TYPE_ALL",
 						startTime: "2026-06-19T00:00:00Z",
 						endTime: "2026-07-09T23:59:59Z",
@@ -98,7 +98,10 @@ test("fetchSellerCoupons maps the requested Connect page", async () => {
 					campaign: {
 						id: "campaign-2",
 						title: "會員券",
-						percent: { percent: 10, maxAmount: "200" },
+						percent: {
+							percent: 10,
+							maxAmount: { currencyCode: "TWD", units: "200" },
+						},
 						targetType: "TARGET_TYPE_MEMBER",
 					},
 					status: "CAMPAIGN_STATUS_ENDED",
@@ -140,8 +143,8 @@ test("fetchSellerCoupon maps campaign details and designated buyer names", async
 				campaign: {
 					id: "campaign-specific",
 					title: "指定買家券",
-					cash: { amount: "120" },
-					thresholdAmount: "600",
+					cash: { amount: { currencyCode: "TWD", units: "120" } },
+					thresholdAmount: { currencyCode: "TWD", units: "600" },
 					targetType: "TARGET_TYPE_DESIGNATED",
 				},
 				status: "CAMPAIGN_STATUS_ACTIVE",
@@ -170,7 +173,10 @@ test("fetchSellerCoupon maps campaign details and designated buyer names", async
 });
 
 test("createSellerCoupon sends CampaignInput using the generated Connect shape", async () => {
-	responseBodies = [{ campaign: { campaign: { id: "campaign-new" } } }];
+	responseBodies = [
+		{ store: { currencyCode: "TWD" } },
+		{ campaign: { campaign: { id: "campaign-new" } } },
+	];
 	const { createSellerCoupon } = await import("../lib/seller/repo");
 
 	const result = await createSellerCoupon({
@@ -186,12 +192,19 @@ test("createSellerCoupon sends CampaignInput using the generated Connect shape",
 	});
 
 	assert.equal(result.id, "campaign-new");
-	assert.match(calls[0].url, /CouponAppService\/CreateCampaign$/);
-	assert.equal(calls[0].init.method, "POST");
-	const body = JSON.parse(String(calls[0].init.body));
+	assert.match(calls[0].url, /SellerAppService\/GetMyStore/);
+	assert.match(calls[1].url, /CouponAppService\/CreateCampaign$/);
+	assert.equal(calls[1].init.method, "POST");
+	const body = JSON.parse(String(calls[1].init.body));
 	assert.equal(body.campaign.title, "6月回購券");
-	assert.equal(body.campaign.cash.amount, "100");
-	assert.equal(body.campaign.thresholdAmount, "500");
+	assert.deepEqual(body.campaign.cash.amount, {
+		currencyCode: "TWD",
+		units: "100",
+	});
+	assert.deepEqual(body.campaign.thresholdAmount, {
+		currencyCode: "TWD",
+		units: "500",
+	});
 	assert.equal(body.campaign.targetType, "TARGET_TYPE_ALL");
 	assert.equal(body.campaign.startTime, "2026-06-18T16:00:00Z");
 	assert.equal(body.campaign.endTime, "2026-07-09T15:59:59Z");
@@ -200,6 +213,8 @@ test("createSellerCoupon sends CampaignInput using the generated Connect shape",
 
 test("createSellerCoupon preserves membership and designated buyer targets", async () => {
 	const { createSellerCoupon } = await import("../lib/seller/repo");
+	const storeBody = { store: { currencyCode: "TWD" } };
+	responseBodies = [storeBody, {}, storeBody, {}, storeBody, {}];
 	const body = {
 		name: "會員專屬券",
 		type: "amount" as const,
@@ -210,7 +225,7 @@ test("createSellerCoupon preserves membership and designated buyer targets", asy
 		status: "active",
 	};
 	await createSellerCoupon(body);
-	let wire = JSON.parse(String(calls[0].init.body));
+	let wire = JSON.parse(String(calls[1].init.body));
 	assert.equal(wire.campaign.targetType, "TARGET_TYPE_MEMBER");
 
 	calls = [];
@@ -219,7 +234,7 @@ test("createSellerCoupon preserves membership and designated buyer targets", asy
 		targetType: "specific",
 		buyerAccountIds: ["buyer-1", "buyer-2"],
 	});
-	wire = JSON.parse(String(calls[0].init.body));
+	wire = JSON.parse(String(calls[1].init.body));
 	assert.equal(wire.campaign.targetType, "TARGET_TYPE_DESIGNATED");
 	assert.deepEqual(wire.campaign.designatedBuyerIds, ["buyer-1", "buyer-2"]);
 
@@ -231,9 +246,12 @@ test("createSellerCoupon preserves membership and designated buyer targets", asy
 		maxDiscountAmount: 250,
 		targetType: "all",
 	});
-	wire = JSON.parse(String(calls[0].init.body));
+	wire = JSON.parse(String(calls[1].init.body));
 	assert.equal(wire.campaign.percent.percent, 15);
-	assert.equal(wire.campaign.percent.maxAmount, "250");
+	assert.deepEqual(wire.campaign.percent.maxAmount, {
+		currencyCode: "TWD",
+		units: "250",
+	});
 });
 
 test("deleteSellerCoupon ends the campaign through Connect", async () => {

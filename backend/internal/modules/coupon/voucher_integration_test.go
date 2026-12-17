@@ -95,7 +95,7 @@ func TestClaimChecksTargetEligibility(t *testing.T) {
 func TestClaimRejectsInactiveAndOutOfWindowCampaigns(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	draft, err := f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{
+	draft, err := f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "草稿", DiscountType: coupon.DiscountCash, DiscountAmount: 50, StartAt: base, EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{AdminID: adminID},
 	})
@@ -740,7 +740,7 @@ func TestReplayOfHeldVoucherIgnoresZeroDiscount(t *testing.T) {
 		t.Fatalf("券狀態 = %s，要維持 LOCKED", got)
 	}
 	other := f.claim(c, buyer2)
-	if _, err := f.m.Quote(context.Background(), coupon.LockInput{VoucherID: other.ID, BuyerID: buyer2, OrderNo: "O2", StoreID: storeA, OrderAmount: 50}); err == nil {
+	if _, err := f.m.Quote(context.Background(), coupon.LockInput{OrderCurrency: "TWD", VoucherID: other.ID, BuyerID: buyer2, OrderNo: "O2", StoreID: storeA, OrderAmount: 50}); err == nil {
 		t.Fatal("沒有持有的券 Quote 出 0 元折抵要被拒絕")
 	} else {
 		wantReason(t, err, coupon.ReasonNoDiscount)

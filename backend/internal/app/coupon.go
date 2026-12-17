@@ -25,7 +25,7 @@ func (s couponStores) StoreFacts(ctx context.Context, storeID int64) (coupon.Sto
 		return coupon.StoreFact{}, err
 	}
 	return coupon.StoreFact{
-		StoreID: facts.StoreID, Exists: facts.Exists, Closed: facts.Closed,
+		StoreID: facts.StoreID, Currency: facts.Currency, Exists: facts.Exists, Closed: facts.Closed,
 		FirstExposed: facts.FirstExposed, Suspended: facts.Suspended, PendingDeletion: facts.PendingDeletion,
 	}, nil
 }

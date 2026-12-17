@@ -77,8 +77,8 @@ test("fetchAvailableCoupons preserves int64 checkout amounts across pages", asyn
 						id: "campaign-1",
 						title: "售後補償券",
 						storeId: "seller-1",
-						cash: { amount: "80" },
-						thresholdAmount: "300",
+						cash: { amount: { currencyCode: "TWD", units: "80" } },
+						thresholdAmount: { currencyCode: "TWD", units: "300" },
 						targetType: "TARGET_TYPE_COMPENSATION",
 						store: {
 							id: "seller-1",
@@ -90,7 +90,7 @@ test("fetchAvailableCoupons preserves int64 checkout amounts across pages", asyn
 					},
 					status: "VOUCHER_STATUS_AVAILABLE",
 					expired: false,
-					estimatedDiscount: "80",
+					estimatedDiscount: { currencyCode: "TWD", units: "80" },
 				},
 			],
 			nextPageToken: "next-page",
@@ -102,14 +102,17 @@ test("fetchAvailableCoupons preserves int64 checkout amounts across pages", asyn
 					campaign: {
 						id: "campaign-2",
 						title: "第二張券",
-						percent: { percent: 10, maxAmount: "100" },
-						thresholdAmount: "0",
+						percent: {
+							percent: 10,
+							maxAmount: { currencyCode: "TWD", units: "100" },
+						},
+						thresholdAmount: { currencyCode: "TWD", units: "0" },
 						startTime: "2026-01-01T00:00:00Z",
 						endTime: "2027-01-01T00:00:00Z",
 					},
 					status: "VOUCHER_STATUS_AVAILABLE",
 					expired: false,
-					estimatedDiscount: "25",
+					estimatedDiscount: { currencyCode: "TWD", units: "25" },
 				},
 			],
 			nextPageToken: "",
@@ -120,6 +123,7 @@ test("fetchAvailableCoupons preserves int64 checkout amounts across pages", asyn
 	const result = await fetchAvailableCoupons({
 		storeId: "seller-1",
 		orderAmount: BigInt("9007199254740993"),
+		currency: "TWD",
 		pageSize: 1,
 	});
 
@@ -135,9 +139,9 @@ test("fetchAvailableCoupons preserves int64 checkout amounts across pages", asyn
 			(messageOf(fetchCalls[0]).checkout as { storeId: string }).storeId,
 		"seller-1",
 	);
-	assert.equal(
-		(messageOf(fetchCalls[0]).checkout as { orderAmount: string }).orderAmount,
-		"9007199254740993",
+	assert.deepEqual(
+		(messageOf(fetchCalls[0]).checkout as { orderAmount: unknown }).orderAmount,
+		{ currencyCode: "TWD", units: "9007199254740993" },
 	);
 	assert.equal(result.records[0].instanceId, "voucher-1");
 	assert.equal(result.records[0].templateId, "campaign-1");
@@ -167,7 +171,8 @@ test("fetchMyCoupons filters expired AVAILABLE vouchers on its single page", asy
 					campaign: {
 						id: "campaign-live",
 						title: "可用券",
-						cash: { amount: "50" },
+						cash: { amount: { currencyCode: "TWD", units: "50" } },
+						thresholdAmount: { currencyCode: "TWD", units: "0" },
 					},
 					status: "VOUCHER_STATUS_AVAILABLE",
 					expired: false,
@@ -182,7 +187,8 @@ test("fetchMyCoupons filters expired AVAILABLE vouchers on its single page", asy
 					campaign: {
 						id: "campaign-expired",
 						title: "過期券",
-						cash: { amount: "80" },
+						cash: { amount: { currencyCode: "TWD", units: "80" } },
+						thresholdAmount: { currencyCode: "TWD", units: "0" },
 					},
 					status: "VOUCHER_STATUS_AVAILABLE",
 					expired: true,
@@ -211,7 +217,8 @@ test("fetchMyCoupons does not follow a page after filtering expired AVAILABLE vo
 					campaign: {
 						id: "campaign-expired",
 						title: "過期券",
-						cash: { amount: "80" },
+						cash: { amount: { currencyCode: "TWD", units: "80" } },
+						thresholdAmount: { currencyCode: "TWD", units: "0" },
 					},
 					status: "VOUCHER_STATUS_AVAILABLE",
 					expired: true,
@@ -226,7 +233,8 @@ test("fetchMyCoupons does not follow a page after filtering expired AVAILABLE vo
 					campaign: {
 						id: "campaign-live",
 						title: "可用券",
-						cash: { amount: "50" },
+						cash: { amount: { currencyCode: "TWD", units: "50" } },
+						thresholdAmount: { currencyCode: "TWD", units: "0" },
 					},
 					status: "VOUCHER_STATUS_AVAILABLE",
 					expired: false,
@@ -252,7 +260,8 @@ test("fetchMyCoupons filters and caps its single page at the requested size", as
 					campaign: {
 						id: "campaign-expired",
 						title: "過期券",
-						cash: { amount: "80" },
+						cash: { amount: { currencyCode: "TWD", units: "80" } },
+						thresholdAmount: { currencyCode: "TWD", units: "0" },
 					},
 					status: "VOUCHER_STATUS_AVAILABLE",
 					expired: true,
@@ -262,7 +271,8 @@ test("fetchMyCoupons filters and caps its single page at the requested size", as
 					campaign: {
 						id: "campaign-live-1",
 						title: "可用券一",
-						cash: { amount: "50" },
+						cash: { amount: { currencyCode: "TWD", units: "50" } },
+						thresholdAmount: { currencyCode: "TWD", units: "0" },
 					},
 					status: "VOUCHER_STATUS_AVAILABLE",
 					expired: false,
@@ -292,7 +302,8 @@ test("fetchMyCoupons requests the generated redeemed status for the used tab", a
 					campaign: {
 						id: "campaign-used",
 						title: "已使用券",
-						cash: { amount: "80" },
+						cash: { amount: { currencyCode: "TWD", units: "80" } },
+						thresholdAmount: { currencyCode: "TWD", units: "0" },
 					},
 					status: "VOUCHER_STATUS_REDEEMED",
 					expired: false,
@@ -319,8 +330,11 @@ test("fetchClaimableCampaigns requests one page with the optional store filter",
 					id: "campaign-claimable",
 					title: "新客券",
 					storeId: "seller-1",
-					percent: { percent: 10, maxAmount: "100" },
-					thresholdAmount: "500",
+					percent: {
+						percent: 10,
+						maxAmount: { currencyCode: "TWD", units: "100" },
+					},
+					thresholdAmount: { currencyCode: "TWD", units: "500" },
 					store: { id: "seller-1" },
 				},
 			],

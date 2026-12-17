@@ -348,6 +348,7 @@ export default function CartClient() {
 	const cartCoupons = useCartCoupons({
 		storeId: cartStoreIdForGroup(activeGroup),
 		orderAmount: couponOrderAmount,
+		currency: activeGroup?.selectedSubtotal?.currencyCode || null,
 		selectedCoupon: coupon,
 		onUnusable: clearCoupon,
 	});

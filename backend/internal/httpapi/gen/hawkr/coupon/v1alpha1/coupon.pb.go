@@ -12,13 +12,14 @@
 // 每位買家在同一個活動至多持有一張。到期從活動的 end_time 推導（Voucher.expired），不是狀態。
 //
 // ID 是不透明的字串（活動與券是 UUID，買家與店家是過渡期的十進位整數字串），client 不解析、不轉數字
-// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是新台幣元的整數。
+// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是 google.type.Money，幣別是活動的幣別。
 
 package couponv1alpha1
 
 import (
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
+	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -320,7 +321,7 @@ func (VoucherOrigin) EnumDescriptor() ([]byte, []int) {
 type CashDiscount struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 折抵金額，至少 1。
-	Amount        int64 `protobuf:"varint,1,opt,name=amount,proto3" json:"amount,omitempty"`
+	Amount        *money.Money `protobuf:"bytes,1,opt,name=amount,proto3" json:"amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -355,11 +356,11 @@ func (*CashDiscount) Descriptor() ([]byte, []int) {
 	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *CashDiscount) GetAmount() int64 {
+func (x *CashDiscount) GetAmount() *money.Money {
 	if x != nil {
 		return x.Amount
 	}
-	return 0
+	return nil
 }
 
 // PercentDiscount 是百分比折抵：訂單金額乘以 percent 除以 100（整數截斷），不超過 max_amount。
@@ -368,7 +369,7 @@ type PercentDiscount struct {
 	// 1 到 99。
 	Percent int32 `protobuf:"varint,1,opt,name=percent,proto3" json:"percent,omitempty"`
 	// 折抵上限，至少 1。
-	MaxAmount     int64 `protobuf:"varint,2,opt,name=max_amount,json=maxAmount,proto3" json:"max_amount,omitempty"`
+	MaxAmount     *money.Money `protobuf:"bytes,2,opt,name=max_amount,json=maxAmount,proto3" json:"max_amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -410,11 +411,11 @@ func (x *PercentDiscount) GetPercent() int32 {
 	return 0
 }
 
-func (x *PercentDiscount) GetMaxAmount() int64 {
+func (x *PercentDiscount) GetMaxAmount() *money.Money {
 	if x != nil {
 		return x.MaxAmount
 	}
-	return 0
+	return nil
 }
 
 // Campaign 是活動的公開部分：買家與店家都看得到的規則。
@@ -428,8 +429,8 @@ type Campaign struct {
 	//	*Campaign_Percent
 	Discount isCampaign_Discount `protobuf_oneof:"discount"`
 	// 訂單金額的門檻；0 是沒有門檻。
-	ThresholdAmount int64      `protobuf:"varint,5,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
-	TargetType      TargetType `protobuf:"varint,6,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
+	ThresholdAmount *money.Money `protobuf:"bytes,5,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
+	TargetType      TargetType   `protobuf:"varint,6,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
 	// 適用店家的展示卡片；可缺少，不作為適用範圍判斷依據。
 	Store *v1alpha1.StoreCard `protobuf:"bytes,7,opt,name=store,proto3,oneof" json:"store,omitempty"`
 	// 限店活動的店家 ID；只有限店活動設定，是適用範圍的唯一依據。
@@ -510,11 +511,11 @@ func (x *Campaign) GetPercent() *PercentDiscount {
 	return nil
 }
 
-func (x *Campaign) GetThresholdAmount() int64 {
+func (x *Campaign) GetThresholdAmount() *money.Money {
 	if x != nil {
 		return x.ThresholdAmount
 	}
-	return 0
+	return nil
 }
 
 func (x *Campaign) GetTargetType() TargetType {
@@ -578,8 +579,8 @@ type Voucher struct {
 	// 活動的時間窗已過（只對 AVAILABLE 有意義；到期的券不能使用）。
 	Expired    bool                   `protobuf:"varint,5,opt,name=expired,proto3" json:"expired,omitempty"`
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	// 預估折抵金額，新台幣元；只有帶 checkout 的 ListMyVouchers 才設。
-	EstimatedDiscount *int64 `protobuf:"varint,7,opt,name=estimated_discount,json=estimatedDiscount,proto3,oneof" json:"estimated_discount,omitempty"`
+	// 預估折抵金額；只有帶 checkout 的 ListMyVouchers 才設。
+	EstimatedDiscount *money.Money `protobuf:"bytes,7,opt,name=estimated_discount,json=estimatedDiscount,proto3,oneof" json:"estimated_discount,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -656,19 +657,19 @@ func (x *Voucher) GetCreateTime() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *Voucher) GetEstimatedDiscount() int64 {
-	if x != nil && x.EstimatedDiscount != nil {
-		return *x.EstimatedDiscount
+func (x *Voucher) GetEstimatedDiscount() *money.Money {
+	if x != nil {
+		return x.EstimatedDiscount
 	}
-	return 0
+	return nil
 }
 
 // Checkout 是結帳情境：哪一家店、訂單金額多少。
 type Checkout struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	StoreId string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	// 新台幣元，至少 1。
-	OrderAmount   int64 `protobuf:"varint,2,opt,name=order_amount,json=orderAmount,proto3" json:"order_amount,omitempty"`
+	// 至少 1。
+	OrderAmount   *money.Money `protobuf:"bytes,2,opt,name=order_amount,json=orderAmount,proto3" json:"order_amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -710,11 +711,11 @@ func (x *Checkout) GetStoreId() string {
 	return ""
 }
 
-func (x *Checkout) GetOrderAmount() int64 {
+func (x *Checkout) GetOrderAmount() *money.Money {
 	if x != nil {
 		return x.OrderAmount
 	}
-	return 0
+	return nil
 }
 
 type ListMyVouchersRequest struct {
@@ -1148,7 +1149,7 @@ type CampaignInput struct {
 	//	*CampaignInput_Percent
 	Discount isCampaignInput_Discount `protobuf_oneof:"discount"`
 	// 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
-	ThresholdAmount int64 `protobuf:"varint,4,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
+	ThresholdAmount *money.Money `protobuf:"bytes,4,opt,name=threshold_amount,json=thresholdAmount,proto3" json:"threshold_amount,omitempty"`
 	// 店家可以建 ALL、MEMBER 與 DESIGNATED；MEMBER 依店家的消費紀錄判斷。
 	TargetType TargetType             `protobuf:"varint,5,opt,name=target_type,json=targetType,proto3,enum=hawkr.coupon.v1alpha1.TargetType" json:"target_type,omitempty"`
 	StartTime  *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
@@ -1224,11 +1225,11 @@ func (x *CampaignInput) GetPercent() *PercentDiscount {
 	return nil
 }
 
-func (x *CampaignInput) GetThresholdAmount() int64 {
+func (x *CampaignInput) GetThresholdAmount() *money.Money {
 	if x != nil {
 		return x.ThresholdAmount
 	}
-	return 0
+	return nil
 }
 
 func (x *CampaignInput) GetTargetType() TargetType {
@@ -1785,19 +1786,19 @@ var File_hawkr_coupon_v1alpha1_coupon_proto protoreflect.FileDescriptor
 
 const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\n" +
-	"\"hawkr/coupon/v1alpha1/coupon.proto\x12\x15hawkr.coupon.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"+\n" +
-	"\fCashDiscount\x12\x1b\n" +
-	"\x06amount\x18\x01 \x01(\x03B\x03\xe0A\x02R\x06amount\"T\n" +
+	"\"hawkr/coupon/v1alpha1/coupon.proto\x12\x15hawkr.coupon.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"?\n" +
+	"\fCashDiscount\x12/\n" +
+	"\x06amount\x18\x01 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x02R\x06amount\"h\n" +
 	"\x0fPercentDiscount\x12\x1d\n" +
-	"\apercent\x18\x01 \x01(\x05B\x03\xe0A\x02R\apercent\x12\"\n" +
+	"\apercent\x18\x01 \x01(\x05B\x03\xe0A\x02R\apercent\x126\n" +
 	"\n" +
-	"max_amount\x18\x02 \x01(\x03B\x03\xe0A\x02R\tmaxAmount\"\xb0\x04\n" +
+	"max_amount\x18\x02 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x02R\tmaxAmount\"\xc4\x04\n" +
 	"\bCampaign\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x19\n" +
 	"\x05title\x18\x02 \x01(\tB\x03\xe0A\x03R\x05title\x12>\n" +
 	"\x04cash\x18\x03 \x01(\v2#.hawkr.coupon.v1alpha1.CashDiscountB\x03\xe0A\x03H\x00R\x04cash\x12G\n" +
-	"\apercent\x18\x04 \x01(\v2&.hawkr.coupon.v1alpha1.PercentDiscountB\x03\xe0A\x03H\x00R\apercent\x12.\n" +
-	"\x10threshold_amount\x18\x05 \x01(\x03B\x03\xe0A\x03R\x0fthresholdAmount\x12G\n" +
+	"\apercent\x18\x04 \x01(\v2&.hawkr.coupon.v1alpha1.PercentDiscountB\x03\xe0A\x03H\x00R\apercent\x12B\n" +
+	"\x10threshold_amount\x18\x05 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x0fthresholdAmount\x12G\n" +
 	"\vtarget_type\x18\x06 \x01(\x0e2!.hawkr.coupon.v1alpha1.TargetTypeB\x03\xe0A\x03R\n" +
 	"targetType\x12@\n" +
 	"\x05store\x18\a \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03H\x01R\x05store\x88\x01\x01\x12\x1e\n" +
@@ -1808,7 +1809,7 @@ const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\aendTimeB\n" +
 	"\n" +
 	"\bdiscountB\b\n" +
-	"\x06_store\"\x97\x03\n" +
+	"\x06_store\"\xab\x03\n" +
 	"\aVoucher\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12@\n" +
 	"\bcampaign\x18\x02 \x01(\v2\x1f.hawkr.coupon.v1alpha1.CampaignB\x03\xe0A\x03R\bcampaign\x12A\n" +
@@ -1816,12 +1817,12 @@ const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\x06origin\x18\x04 \x01(\x0e2$.hawkr.coupon.v1alpha1.VoucherOriginB\x03\xe0A\x03R\x06origin\x12\x1d\n" +
 	"\aexpired\x18\x05 \x01(\bB\x03\xe0A\x03R\aexpired\x12@\n" +
 	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"createTime\x127\n" +
-	"\x12estimated_discount\x18\a \x01(\x03B\x03\xe0A\x03H\x00R\x11estimatedDiscount\x88\x01\x01B\x15\n" +
-	"\x13_estimated_discount\"R\n" +
+	"createTime\x12K\n" +
+	"\x12estimated_discount\x18\a \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03H\x00R\x11estimatedDiscount\x88\x01\x01B\x15\n" +
+	"\x13_estimated_discount\"f\n" +
 	"\bCheckout\x12\x1e\n" +
-	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\x12&\n" +
-	"\forder_amount\x18\x02 \x01(\x03B\x03\xe0A\x02R\vorderAmount\"\xe4\x01\n" +
+	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\x12:\n" +
+	"\forder_amount\x18\x02 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x02R\vorderAmount\"\xe4\x01\n" +
 	"\x15ListMyVouchersRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -1857,12 +1858,12 @@ const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\n" +
 	"ended_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03H\x01R\tendedTime\x88\x01\x01B\x14\n" +
 	"\x12_total_issue_limitB\r\n" +
-	"\v_ended_time\"\x9e\x04\n" +
+	"\v_ended_time\"\xb7\x04\n" +
 	"\rCampaignInput\x12\x19\n" +
 	"\x05title\x18\x01 \x01(\tB\x03\xe0A\x02R\x05title\x129\n" +
 	"\x04cash\x18\x02 \x01(\v2#.hawkr.coupon.v1alpha1.CashDiscountH\x00R\x04cash\x12B\n" +
-	"\apercent\x18\x03 \x01(\v2&.hawkr.coupon.v1alpha1.PercentDiscountH\x00R\apercent\x12)\n" +
-	"\x10threshold_amount\x18\x04 \x01(\x03R\x0fthresholdAmount\x12G\n" +
+	"\apercent\x18\x03 \x01(\v2&.hawkr.coupon.v1alpha1.PercentDiscountH\x00R\apercent\x12B\n" +
+	"\x10threshold_amount\x18\x04 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x02R\x0fthresholdAmount\x12G\n" +
 	"\vtarget_type\x18\x05 \x01(\x0e2!.hawkr.coupon.v1alpha1.TargetTypeB\x03\xe0A\x02R\n" +
 	"targetType\x12>\n" +
 	"\n" +
@@ -1987,60 +1988,67 @@ var file_hawkr_coupon_v1alpha1_coupon_proto_goTypes = []any{
 	(*GetCampaignResponse)(nil),            // 24: hawkr.coupon.v1alpha1.GetCampaignResponse
 	(*EndCampaignRequest)(nil),             // 25: hawkr.coupon.v1alpha1.EndCampaignRequest
 	(*EndCampaignResponse)(nil),            // 26: hawkr.coupon.v1alpha1.EndCampaignResponse
-	(*v1alpha1.StoreCard)(nil),             // 27: hawkr.common.v1alpha1.StoreCard
-	(*timestamppb.Timestamp)(nil),          // 28: google.protobuf.Timestamp
+	(*money.Money)(nil),                    // 27: google.type.Money
+	(*v1alpha1.StoreCard)(nil),             // 28: hawkr.common.v1alpha1.StoreCard
+	(*timestamppb.Timestamp)(nil),          // 29: google.protobuf.Timestamp
 }
 var file_hawkr_coupon_v1alpha1_coupon_proto_depIdxs = []int32{
-	5,  // 0: hawkr.coupon.v1alpha1.Campaign.cash:type_name -> hawkr.coupon.v1alpha1.CashDiscount
-	6,  // 1: hawkr.coupon.v1alpha1.Campaign.percent:type_name -> hawkr.coupon.v1alpha1.PercentDiscount
-	1,  // 2: hawkr.coupon.v1alpha1.Campaign.target_type:type_name -> hawkr.coupon.v1alpha1.TargetType
-	27, // 3: hawkr.coupon.v1alpha1.Campaign.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	28, // 4: hawkr.coupon.v1alpha1.Campaign.start_time:type_name -> google.protobuf.Timestamp
-	28, // 5: hawkr.coupon.v1alpha1.Campaign.end_time:type_name -> google.protobuf.Timestamp
-	7,  // 6: hawkr.coupon.v1alpha1.Voucher.campaign:type_name -> hawkr.coupon.v1alpha1.Campaign
-	3,  // 7: hawkr.coupon.v1alpha1.Voucher.status:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
-	4,  // 8: hawkr.coupon.v1alpha1.Voucher.origin:type_name -> hawkr.coupon.v1alpha1.VoucherOrigin
-	28, // 9: hawkr.coupon.v1alpha1.Voucher.create_time:type_name -> google.protobuf.Timestamp
-	3,  // 10: hawkr.coupon.v1alpha1.ListMyVouchersRequest.statuses:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
-	9,  // 11: hawkr.coupon.v1alpha1.ListMyVouchersRequest.checkout:type_name -> hawkr.coupon.v1alpha1.Checkout
-	8,  // 12: hawkr.coupon.v1alpha1.ListMyVouchersResponse.vouchers:type_name -> hawkr.coupon.v1alpha1.Voucher
-	7,  // 13: hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse.campaigns:type_name -> hawkr.coupon.v1alpha1.Campaign
-	8,  // 14: hawkr.coupon.v1alpha1.ClaimCouponResponse.voucher:type_name -> hawkr.coupon.v1alpha1.Voucher
-	7,  // 15: hawkr.coupon.v1alpha1.SellerCampaign.campaign:type_name -> hawkr.coupon.v1alpha1.Campaign
-	2,  // 16: hawkr.coupon.v1alpha1.SellerCampaign.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
-	28, // 17: hawkr.coupon.v1alpha1.SellerCampaign.create_time:type_name -> google.protobuf.Timestamp
-	28, // 18: hawkr.coupon.v1alpha1.SellerCampaign.ended_time:type_name -> google.protobuf.Timestamp
-	5,  // 19: hawkr.coupon.v1alpha1.CampaignInput.cash:type_name -> hawkr.coupon.v1alpha1.CashDiscount
-	6,  // 20: hawkr.coupon.v1alpha1.CampaignInput.percent:type_name -> hawkr.coupon.v1alpha1.PercentDiscount
-	1,  // 21: hawkr.coupon.v1alpha1.CampaignInput.target_type:type_name -> hawkr.coupon.v1alpha1.TargetType
-	28, // 22: hawkr.coupon.v1alpha1.CampaignInput.start_time:type_name -> google.protobuf.Timestamp
-	28, // 23: hawkr.coupon.v1alpha1.CampaignInput.end_time:type_name -> google.protobuf.Timestamp
-	17, // 24: hawkr.coupon.v1alpha1.CreateCampaignRequest.campaign:type_name -> hawkr.coupon.v1alpha1.CampaignInput
-	16, // 25: hawkr.coupon.v1alpha1.CreateCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
-	2,  // 26: hawkr.coupon.v1alpha1.ListCampaignsRequest.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
-	16, // 27: hawkr.coupon.v1alpha1.ListCampaignsResponse.campaigns:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
-	16, // 28: hawkr.coupon.v1alpha1.GetCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
-	23, // 29: hawkr.coupon.v1alpha1.GetCampaignResponse.designated_buyers:type_name -> hawkr.coupon.v1alpha1.DesignatedBuyer
-	16, // 30: hawkr.coupon.v1alpha1.EndCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
-	10, // 31: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:input_type -> hawkr.coupon.v1alpha1.ListMyVouchersRequest
-	12, // 32: hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns:input_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest
-	14, // 33: hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon:input_type -> hawkr.coupon.v1alpha1.ClaimCouponRequest
-	18, // 34: hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign:input_type -> hawkr.coupon.v1alpha1.CreateCampaignRequest
-	20, // 35: hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns:input_type -> hawkr.coupon.v1alpha1.ListCampaignsRequest
-	22, // 36: hawkr.coupon.v1alpha1.CouponAppService.GetCampaign:input_type -> hawkr.coupon.v1alpha1.GetCampaignRequest
-	25, // 37: hawkr.coupon.v1alpha1.CouponAppService.EndCampaign:input_type -> hawkr.coupon.v1alpha1.EndCampaignRequest
-	11, // 38: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:output_type -> hawkr.coupon.v1alpha1.ListMyVouchersResponse
-	13, // 39: hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns:output_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse
-	15, // 40: hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon:output_type -> hawkr.coupon.v1alpha1.ClaimCouponResponse
-	19, // 41: hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign:output_type -> hawkr.coupon.v1alpha1.CreateCampaignResponse
-	21, // 42: hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns:output_type -> hawkr.coupon.v1alpha1.ListCampaignsResponse
-	24, // 43: hawkr.coupon.v1alpha1.CouponAppService.GetCampaign:output_type -> hawkr.coupon.v1alpha1.GetCampaignResponse
-	26, // 44: hawkr.coupon.v1alpha1.CouponAppService.EndCampaign:output_type -> hawkr.coupon.v1alpha1.EndCampaignResponse
-	38, // [38:45] is the sub-list for method output_type
-	31, // [31:38] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	27, // 0: hawkr.coupon.v1alpha1.CashDiscount.amount:type_name -> google.type.Money
+	27, // 1: hawkr.coupon.v1alpha1.PercentDiscount.max_amount:type_name -> google.type.Money
+	5,  // 2: hawkr.coupon.v1alpha1.Campaign.cash:type_name -> hawkr.coupon.v1alpha1.CashDiscount
+	6,  // 3: hawkr.coupon.v1alpha1.Campaign.percent:type_name -> hawkr.coupon.v1alpha1.PercentDiscount
+	27, // 4: hawkr.coupon.v1alpha1.Campaign.threshold_amount:type_name -> google.type.Money
+	1,  // 5: hawkr.coupon.v1alpha1.Campaign.target_type:type_name -> hawkr.coupon.v1alpha1.TargetType
+	28, // 6: hawkr.coupon.v1alpha1.Campaign.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	29, // 7: hawkr.coupon.v1alpha1.Campaign.start_time:type_name -> google.protobuf.Timestamp
+	29, // 8: hawkr.coupon.v1alpha1.Campaign.end_time:type_name -> google.protobuf.Timestamp
+	7,  // 9: hawkr.coupon.v1alpha1.Voucher.campaign:type_name -> hawkr.coupon.v1alpha1.Campaign
+	3,  // 10: hawkr.coupon.v1alpha1.Voucher.status:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
+	4,  // 11: hawkr.coupon.v1alpha1.Voucher.origin:type_name -> hawkr.coupon.v1alpha1.VoucherOrigin
+	29, // 12: hawkr.coupon.v1alpha1.Voucher.create_time:type_name -> google.protobuf.Timestamp
+	27, // 13: hawkr.coupon.v1alpha1.Voucher.estimated_discount:type_name -> google.type.Money
+	27, // 14: hawkr.coupon.v1alpha1.Checkout.order_amount:type_name -> google.type.Money
+	3,  // 15: hawkr.coupon.v1alpha1.ListMyVouchersRequest.statuses:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
+	9,  // 16: hawkr.coupon.v1alpha1.ListMyVouchersRequest.checkout:type_name -> hawkr.coupon.v1alpha1.Checkout
+	8,  // 17: hawkr.coupon.v1alpha1.ListMyVouchersResponse.vouchers:type_name -> hawkr.coupon.v1alpha1.Voucher
+	7,  // 18: hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse.campaigns:type_name -> hawkr.coupon.v1alpha1.Campaign
+	8,  // 19: hawkr.coupon.v1alpha1.ClaimCouponResponse.voucher:type_name -> hawkr.coupon.v1alpha1.Voucher
+	7,  // 20: hawkr.coupon.v1alpha1.SellerCampaign.campaign:type_name -> hawkr.coupon.v1alpha1.Campaign
+	2,  // 21: hawkr.coupon.v1alpha1.SellerCampaign.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
+	29, // 22: hawkr.coupon.v1alpha1.SellerCampaign.create_time:type_name -> google.protobuf.Timestamp
+	29, // 23: hawkr.coupon.v1alpha1.SellerCampaign.ended_time:type_name -> google.protobuf.Timestamp
+	5,  // 24: hawkr.coupon.v1alpha1.CampaignInput.cash:type_name -> hawkr.coupon.v1alpha1.CashDiscount
+	6,  // 25: hawkr.coupon.v1alpha1.CampaignInput.percent:type_name -> hawkr.coupon.v1alpha1.PercentDiscount
+	27, // 26: hawkr.coupon.v1alpha1.CampaignInput.threshold_amount:type_name -> google.type.Money
+	1,  // 27: hawkr.coupon.v1alpha1.CampaignInput.target_type:type_name -> hawkr.coupon.v1alpha1.TargetType
+	29, // 28: hawkr.coupon.v1alpha1.CampaignInput.start_time:type_name -> google.protobuf.Timestamp
+	29, // 29: hawkr.coupon.v1alpha1.CampaignInput.end_time:type_name -> google.protobuf.Timestamp
+	17, // 30: hawkr.coupon.v1alpha1.CreateCampaignRequest.campaign:type_name -> hawkr.coupon.v1alpha1.CampaignInput
+	16, // 31: hawkr.coupon.v1alpha1.CreateCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
+	2,  // 32: hawkr.coupon.v1alpha1.ListCampaignsRequest.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
+	16, // 33: hawkr.coupon.v1alpha1.ListCampaignsResponse.campaigns:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
+	16, // 34: hawkr.coupon.v1alpha1.GetCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
+	23, // 35: hawkr.coupon.v1alpha1.GetCampaignResponse.designated_buyers:type_name -> hawkr.coupon.v1alpha1.DesignatedBuyer
+	16, // 36: hawkr.coupon.v1alpha1.EndCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
+	10, // 37: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:input_type -> hawkr.coupon.v1alpha1.ListMyVouchersRequest
+	12, // 38: hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns:input_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest
+	14, // 39: hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon:input_type -> hawkr.coupon.v1alpha1.ClaimCouponRequest
+	18, // 40: hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign:input_type -> hawkr.coupon.v1alpha1.CreateCampaignRequest
+	20, // 41: hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns:input_type -> hawkr.coupon.v1alpha1.ListCampaignsRequest
+	22, // 42: hawkr.coupon.v1alpha1.CouponAppService.GetCampaign:input_type -> hawkr.coupon.v1alpha1.GetCampaignRequest
+	25, // 43: hawkr.coupon.v1alpha1.CouponAppService.EndCampaign:input_type -> hawkr.coupon.v1alpha1.EndCampaignRequest
+	11, // 44: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:output_type -> hawkr.coupon.v1alpha1.ListMyVouchersResponse
+	13, // 45: hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns:output_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse
+	15, // 46: hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon:output_type -> hawkr.coupon.v1alpha1.ClaimCouponResponse
+	19, // 47: hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign:output_type -> hawkr.coupon.v1alpha1.CreateCampaignResponse
+	21, // 48: hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns:output_type -> hawkr.coupon.v1alpha1.ListCampaignsResponse
+	24, // 49: hawkr.coupon.v1alpha1.CouponAppService.GetCampaign:output_type -> hawkr.coupon.v1alpha1.GetCampaignResponse
+	26, // 50: hawkr.coupon.v1alpha1.CouponAppService.EndCampaign:output_type -> hawkr.coupon.v1alpha1.EndCampaignResponse
+	44, // [44:51] is the sub-list for method output_type
+	37, // [37:44] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_coupon_v1alpha1_coupon_proto_init() }

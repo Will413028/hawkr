@@ -106,6 +106,7 @@ type StoreExposure struct {
 
 type StoreFacts struct {
 	StoreID         int64
+	Currency        string
 	Exists          bool
 	Closed          bool
 	FirstExposed    bool

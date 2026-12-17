@@ -4,7 +4,7 @@
 
 ## 職責
 
-優惠券：活動（折抵規則、總量、資格）與買家持有的券（領券、指定發放、系統補償、鎖定、核銷、釋放、作廢、提前結束活動）。給 httpapi（買家、賣家、admin）與 ordering（結帳與訂單狀態轉換，B8）用。B7 期間 Java order、aftersales 經 `internal/legacy/couponserver`（B7-4）呼叫。行為規格的唯一來源是 ADR `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`；BD 編號取回見 `CARRYOVER.md` 檔頭。
+優惠券：活動（折抵規則、總量、資格）與買家持有的券（領券、指定發放、系統補償、鎖定、核銷、釋放、作廢、提前結束活動）。給 httpapi（買家、賣家、admin）與 ordering（B8）用。B7 期間 Java order、aftersales 經 `internal/legacy/couponserver`（B7-4）呼叫。行為規格的唯一來源是 ADR `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`；BD 編號取回見 `CARRYOVER.md` 檔頭。
 
 ## 擁有的資料
 
@@ -19,7 +19,7 @@ schema `coupon`（`db/schema.sql`）：`coupon_campaigns`（活動）、`coupon_
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與 `ports.go` 的 port。
 - `internal/model` 型別、原因與純函式；`internal/store` 是 sqlc 的查詢套件；`internal/rows` 資料列轉型別。
 - `internal/read` 買家的券與可領活動、賣家與後台的活動列表與明細（keyset 分頁；資格只問 `qualify`）。
-- `internal/qualify` 資格判定的唯一實作（`Check`：狀態、時間窗、資格；`Fit`：店家範圍、門檻、折抵）；`internal/campaign` 活動的建立、發布、結束、配額；`internal/voucher` 券的領取、發放、補償、Lock、Redeem、Release、作廢；`internal/admin` 後台寫入（領域變更加稽核紀錄的 transaction）。
+- `internal/qualify` 資格判定的唯一實作（`Check`：狀態、時間窗、資格；`Fit`：店家範圍、幣別、門檻、折抵）；`internal/campaign` 活動的建立、發布、結束、配額；`internal/voucher` 券的領取、發放、補償、Lock、Redeem、Release、作廢；`internal/admin` 後台寫入（領域變更加稽核紀錄的 transaction）。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`；各子領域在自己套件宣告最小的 `Deps`，由根套件逐欄組裝。
 
 ## 不變量
@@ -41,7 +41,7 @@ schema `coupon`（`db/schema.sql`）：`coupon_campaigns`（活動）、`coupon_
 - 結帳與訂單狀態：ordering（B8）；B8 前由 `legacy/couponserver` 以自己的 transaction 包 Lock、Redeem、Release。
 - 店家事實：`StoreFacts` port（seller 的 API）；店家檢查只在 `qualify.RequireCampaignStore`（建立、補償、領券共用）；MEMBER 的消費紀錄是自己的投影，由 `RecordOrderCompleted` 寫入；本模組不 import `ordering` 與 `internal/legacy`。
 - 刪帳訂閱（`OnBuyerDeleted`）、`order.completed` 投影 consumer（`legacy/couponconsumer`）、legacy gRPC adapter 與到期提醒 job 由 `internal/app` 接線。通知：notification 模組訂閱事件。
-- Connect handler 在 `internal/httpapi/coupon`（賣家能力宣告表、顯示資料組裝）；`StoreFacts` 的 adapter 由 `internal/app` 接線。
+- Connect handler 在 `internal/httpapi/coupon`（賣家能力宣告表、顯示資料組裝）；`StoreFacts` adapter 由 `internal/app` 接線。
 
 ## 決策紀錄
 

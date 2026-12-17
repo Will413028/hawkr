@@ -9,9 +9,9 @@ import (
 )
 
 const insertCampaignSQL = `
-INSERT INTO coupon.coupon_campaigns (id, title, discount_type, discount_amount, threshold_amount, target_type, store_id,
+INSERT INTO coupon.coupon_campaigns (id, title, discount_type, discount_amount, threshold_amount, currency, target_type, store_id,
     issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, status, created_at, updated_at)
-VALUES ($1, 'c', 'CASH', $2, $3, 'ALL', $7, $4, $5, $6, now(), now() + interval '1 day', 'ACTIVE', now(), now())`
+VALUES ($1, 'c', 'CASH', $2, $3, 'TWD', 'ALL', $7, $4, $5, $6, now(), now() + interval '1 day', 'ACTIVE', now(), now())`
 
 func TestIssuerIdentityIsExclusive(t *testing.T) {
 	t.Parallel()
@@ -51,6 +51,11 @@ func TestSchemaChecksAndUniqueKeys(t *testing.T) {
 	wantConstraint(t, f.exec("UPDATE coupon.coupon_campaigns SET end_at = start_at - interval '1 second' WHERE id = $1", c.ID), "campaigns_window_check")
 	wantConstraint(t, f.exec("UPDATE coupon.coupon_campaigns SET target_type = 'MEMBER' WHERE id = $1", c.ID), "campaigns_store_scope_check")
 	wantConstraint(t, f.exec("UPDATE coupon.coupon_campaigns SET title = ' x' WHERE id = $1", c.ID), "campaigns_title_check")
+	wantConstraint(t, f.exec("UPDATE coupon.coupon_campaigns SET currency = 'USD' WHERE id = $1", c.ID), "campaigns_currency_check")
+	wantConstraint(t, f.exec("UPDATE coupon.coupon_campaigns SET currency = 'twd' WHERE id = $1", c.ID), "campaigns_currency_check")
+	if err := f.exec("UPDATE coupon.coupon_campaigns SET currency = NULL WHERE id = $1", c.ID); err == nil {
+		t.Fatal("currency 是 NOT NULL，要被擋下")
+	}
 
 	wantConstraint(t, f.exec("UPDATE coupon.coupon_vouchers SET status = 'LOCKED' WHERE id = $1", v.ID), "vouchers_state_check")
 	wantConstraint(t, f.exec("UPDATE coupon.coupon_vouchers SET order_no = 'O1' WHERE id = $1", v.ID), "vouchers_state_check")

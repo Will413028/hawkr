@@ -12,6 +12,13 @@ import {
 	PercentDiscountSchema,
 	TargetType,
 } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+import {
+	DEFAULT_CURRENCY,
+	MoneyError,
+	type MoneyValue,
+	minorToMoney,
+	moneyToMinor,
+} from "@hawkr/api/proto/money";
 
 export type CouponCampaignForm = {
 	title: string;
@@ -25,6 +32,11 @@ export type CouponCampaignForm = {
 	endTime: string;
 	issueLimit: { kind: "unlimited" } | { kind: "limited"; amount: string };
 };
+
+export function couponAmountText(money: MoneyValue | undefined): string {
+	if (money === undefined) throw new MoneyError("amount is missing");
+	return moneyToMinor(money).toString();
+}
 
 export function platformCampaignTargetType(
 	targetType: number,
@@ -49,20 +61,29 @@ export function buildCreateCampaignRequest(form: CouponCampaignForm) {
 			? {
 					case: "cash" as const,
 					value: create(CashDiscountSchema, {
-						amount: BigInt(form.discount.amount),
+						amount: minorToMoney(
+							DEFAULT_CURRENCY,
+							BigInt(form.discount.amount),
+						),
 					}),
 				}
 			: {
 					case: "percent" as const,
 					value: create(PercentDiscountSchema, {
 						percent: Number(form.discount.percent),
-						maxAmount: BigInt(form.discount.maxDiscount),
+						maxAmount: minorToMoney(
+							DEFAULT_CURRENCY,
+							BigInt(form.discount.maxDiscount),
+						),
 					}),
 				};
 	const campaign = create(AdminCampaignInputSchema, {
 		title: form.title.trim(),
 		discount,
-		thresholdAmount: BigInt(form.threshold || "0"),
+		thresholdAmount: minorToMoney(
+			DEFAULT_CURRENCY,
+			BigInt(form.threshold || "0"),
+		),
 		targetType: form.targetType,
 		startTime: timestampFromDate(new Date(form.startTime)),
 		endTime: timestampFromDate(new Date(form.endTime)),

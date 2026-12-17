@@ -7,11 +7,12 @@ syntax = "proto3";
 // 後台對它們的動作只有作廢單張券；提前結束與指定發放只能用在平台的活動。寫入都留後台動作紀錄（與領域變更同一個 transaction）；唯讀方法不留。
 //
 // ID 是不透明的字串（活動與券是 UUID，買家與店家是過渡期的十進位整數字串），client 不解析、不轉數字
-// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是新台幣元的整數。
+// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是 google.type.Money，幣別是活動的幣別。
 package hawkr.admin.coupon.v1alpha1;
 
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
 import "hawkr/coupon/v1alpha1/coupon.proto";
 
 // CouponAdminService 只有管理員能呼叫。
@@ -116,7 +117,7 @@ message AdminCampaignInput {
     hawkr.coupon.v1alpha1.PercentDiscount percent = 3;
   }
   // 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
-  int64 threshold_amount = 4;
+  google.type.Money threshold_amount = 4 [(google.api.field_behavior) = REQUIRED];
   // 平台活動只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type；COMPENSATION 只由系統建立。
   hawkr.coupon.v1alpha1.TargetType target_type = 5 [(google.api.field_behavior) = REQUIRED];
   reserved 6;

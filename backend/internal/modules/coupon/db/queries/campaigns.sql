@@ -1,11 +1,11 @@
 
 -- name: InsertCampaign :execrows
 INSERT INTO coupon.coupon_campaigns (
-    id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount,
+    id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency,
     target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at,
     total_limit, status, source_type, source_id, created_at, updated_at)
 VALUES (
-    sqlc.arg(id), sqlc.arg(title), sqlc.arg(discount_type), sqlc.narg(discount_amount), sqlc.narg(discount_percent), sqlc.narg(max_discount_amount), sqlc.arg(threshold_amount),
+    sqlc.arg(id), sqlc.arg(title), sqlc.arg(discount_type), sqlc.narg(discount_amount), sqlc.narg(discount_percent), sqlc.narg(max_discount_amount), sqlc.arg(threshold_amount), sqlc.arg(currency),
     sqlc.arg(target_type), sqlc.narg(store_id), sqlc.arg(issuer_type), sqlc.narg(issuer_admin_id), sqlc.narg(issuer_store_id), sqlc.arg(start_at), sqlc.arg(end_at),
     sqlc.narg(total_limit), sqlc.arg(status), sqlc.narg(source_type), sqlc.narg(source_id), sqlc.arg(now), sqlc.arg(now))
 ON CONFLICT (source_type, source_id) DO NOTHING;

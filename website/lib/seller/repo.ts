@@ -17,6 +17,7 @@ import {
 	UpdateMyStoreRequestSchema,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
+import { MoneyError, minorToMoney } from "@hawkr/api/proto/money";
 import { type TwAddressParts, twPostalAddress } from "../addresses/postal";
 import { type ApiEnvelope, authedFetch } from "../api/client";
 import type { DelegatedMutationMeta } from "../api/delegated";
@@ -33,6 +34,7 @@ import {
 	taipeiDayEndUtc,
 	taipeiDayStartUtc,
 } from "../date/taipei";
+import { minorNumber } from "../money/minor-units";
 import { createOwnerPostApi, type OwnerPostClient } from "../posts/owner";
 import type { AgreementAcceptanceInput } from "./agreements";
 
@@ -249,7 +251,7 @@ function mapSellerCampaign(
 	const isPercent = discount.case === "percent";
 	const amount =
 		discount.case === "cash"
-			? Number(discount.value.amount)
+			? minorNumber(discount.value.amount)
 			: discount.case === "percent"
 				? discount.value.percent
 				: 0;
@@ -260,9 +262,9 @@ function mapSellerCampaign(
 		value: amount,
 		maxDiscountAmount:
 			discount.case === "percent"
-				? Number(discount.value.maxAmount)
+				? minorNumber(discount.value.maxAmount)
 				: undefined,
-		min_spend: Number(campaign.thresholdAmount),
+		min_spend: minorNumber(campaign.thresholdAmount),
 		starts_at: campaignTimestamp(campaign.startTime),
 		expires_at: campaignTimestamp(campaign.endTime),
 		usage_limit: value.totalIssueLimit,
@@ -326,24 +328,38 @@ export async function createSellerCoupon(
 ): Promise<{ id?: string }> {
 	const kind = body.type === "percent" ? "percent" : "amount";
 	const targetType = targetTypeFor(body.targetType);
+	const store = await sellerStorefrontRepo.fetchMyStore();
+	const currency = store.store?.currencyCode;
+	if (!currency) throw new MoneyError("store currency is missing");
 	const discount =
 		kind === "percent"
 			? {
 					case: "percent" as const,
 					value: {
 						percent: Number(body.value),
-						maxAmount: BigInt(Math.trunc(Number(body.maxDiscountAmount ?? 0))),
+						maxAmount: minorToMoney(
+							currency,
+							BigInt(Math.trunc(Number(body.maxDiscountAmount ?? 0))),
+						),
 					},
 				}
 			: {
 					case: "cash" as const,
-					value: { amount: BigInt(Math.trunc(Number(body.value))) },
+					value: {
+						amount: minorToMoney(
+							currency,
+							BigInt(Math.trunc(Number(body.value))),
+						),
+					},
 				};
 	const response = await couponAppClient().createCampaign({
 		campaign: {
 			title: body.name,
 			discount,
-			thresholdAmount: BigInt(Math.trunc(Number(body.min_spend ?? 0))),
+			thresholdAmount: minorToMoney(
+				currency,
+				BigInt(Math.trunc(Number(body.min_spend ?? 0))),
+			),
 			targetType,
 			startTime: campaignDate(body.starts_at),
 			endTime: campaignDate(body.expires_at, true),

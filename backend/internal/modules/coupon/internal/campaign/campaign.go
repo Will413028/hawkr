@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/rows"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 )
 
 type Deps struct {
@@ -31,6 +32,7 @@ type CreateInput struct {
 	model.CampaignSpec
 	TargetType model.TargetType
 	StoreID    int64
+	Currency   string
 
 	TotalLimit int32
 	Issuer     model.Issuer
@@ -80,6 +82,9 @@ func validateCreateInput(ctx context.Context, in CreateInput) (string, []int64, 
 	if seller && in.StoreID != 0 && in.StoreID != in.Issuer.StoreID {
 		return "", nil, false, model.Invalid(ctx, "StoreID", model.InvalidOwnStoreOnly)
 	}
+	if !money.Supported(in.Currency) {
+		return "", nil, false, model.Invalid(ctx, "Currency", model.InvalidCurrencyUnsupported)
+	}
 	return title, buyers, seller, nil
 }
 
@@ -94,7 +99,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (model.Campaign, e
 		return model.Campaign{}, model.Invalid(ctx, "EndAt", model.InvalidEndInPast)
 	}
 	p := store.InsertCampaignParams{
-		ID: s.d.NewID(), Title: title, DiscountType: string(in.DiscountType), ThresholdAmount: in.ThresholdAmount,
+		ID: s.d.NewID(), Title: title, DiscountType: string(in.DiscountType), ThresholdAmount: in.ThresholdAmount, Currency: in.Currency,
 		TargetType: string(in.TargetType), StartAt: in.StartAt, EndAt: in.EndAt, Status: string(model.StatusDraft), Now: now,
 	}
 	if in.DiscountType == model.DiscountCash {

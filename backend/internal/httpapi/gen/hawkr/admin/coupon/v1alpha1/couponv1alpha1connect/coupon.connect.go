@@ -9,7 +9,7 @@
 // 後台對它們的動作只有作廢單張券；提前結束與指定發放只能用在平台的活動。寫入都留後台動作紀錄（與領域變更同一個 transaction）；唯讀方法不留。
 //
 // ID 是不透明的字串（活動與券是 UUID，買家與店家是過渡期的十進位整數字串），client 不解析、不轉數字
-// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是新台幣元的整數。
+// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是 google.type.Money，幣別是活動的幣別。
 package couponv1alpha1connect
 
 import (

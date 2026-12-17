@@ -9,7 +9,7 @@ import (
 
 func Campaign(r store.CouponCouponCampaign) model.Campaign {
 	c := model.Campaign{
-		ID: r.ID, Title: r.Title, DiscountType: model.DiscountType(r.DiscountType), ThresholdAmount: r.ThresholdAmount,
+		ID: r.ID, Title: r.Title, DiscountType: model.DiscountType(r.DiscountType), ThresholdAmount: r.ThresholdAmount, Currency: r.Currency,
 		TargetType: model.TargetType(r.TargetType), StoreID: r.StoreID, IssuerAdminID: r.IssuerAdminID, IssuerStoreID: r.IssuerStoreID,
 		StartAt: r.StartAt, EndAt: r.EndAt, TotalLimit: r.TotalLimit, IssuedCount: r.IssuedCount,
 		Status: model.CampaignStatus(r.Status), EndedAt: r.EndedAt, CreatedAt: r.CreatedAt,

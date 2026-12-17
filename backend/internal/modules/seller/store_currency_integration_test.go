@@ -56,3 +56,18 @@ func TestStoreCurrencyIsRequiredAndLimitedToThePlatformTable(t *testing.T) {
 		}
 	}
 }
+
+func TestStoreFactsCarryTheStoreCurrency(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	facts, err := f.module.StoreFacts(ctx, s.StoreID)
+	if err != nil || facts.Currency != "TWD" {
+		t.Fatalf("StoreFacts = %+v, %v", facts, err)
+	}
+	missing, err := f.module.StoreFacts(ctx, 987654321)
+	if err != nil || missing.Exists || missing.Currency != "" {
+		t.Fatalf("missing store facts = %+v, %v", missing, err)
+	}
+}

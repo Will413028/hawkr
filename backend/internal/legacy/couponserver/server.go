@@ -27,23 +27,28 @@ const (
 
 var compensationEndAt = time.Date(2099, 12, 31, 23, 59, 59, 0, time.UTC)
 
+type StoreCurrencies interface {
+	StoreCurrency(ctx context.Context, storeID int64) (string, error)
+}
+
 type Server struct {
 	couponconnect.UnimplementedCouponServiceHandler
 	coupon   *coupon.Module
+	stores   StoreCurrencies
 	log      *slog.Logger
 	sentence ReasonSentence
 }
 
 var _ couponconnect.CouponServiceHandler = (*Server)(nil)
 
-func New(m *coupon.Module, log *slog.Logger, sentence ReasonSentence) *Server {
-	if m == nil || sentence == nil {
+func New(m *coupon.Module, stores StoreCurrencies, log *slog.Logger, sentence ReasonSentence) *Server {
+	if m == nil || stores == nil || sentence == nil {
 		panic("couponserver: missing dependency")
 	}
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Server{coupon: m, log: log, sentence: sentence}
+	return &Server{coupon: m, stores: stores, log: log, sentence: sentence}
 }
 
 func parseTemplate(s string) (uuid.UUID, error) {
@@ -83,7 +88,11 @@ func (s *Server) ValidateCoupon(ctx context.Context, req *connect.Request[pb.Val
 	if err != nil {
 		return s.validateFailure(ctx, err, reply)
 	}
-	res, err := s.coupon.Quote(ctx, coupon.LockInput{VoucherID: v.ID, BuyerID: m.GetBuyerId(), StoreID: storeID, OrderAmount: amount})
+	currency, err := s.stores.StoreCurrency(ctx, storeID)
+	if err != nil {
+		return s.validateFailure(ctx, err, reply)
+	}
+	res, err := s.coupon.Quote(ctx, coupon.LockInput{VoucherID: v.ID, BuyerID: m.GetBuyerId(), StoreID: storeID, OrderCurrency: currency, OrderAmount: amount})
 	if err != nil {
 		return s.validateFailure(ctx, err, reply)
 	}
@@ -133,10 +142,13 @@ func (s *Server) ReserveCoupon(ctx context.Context, req *connect.Request[pb.Rese
 	}
 	v, err := s.coupon.VoucherForCampaign(ctx, m.GetBuyerId(), campaignID)
 	if err == nil {
-		var res coupon.LockResult
-		res, err = s.coupon.Lock(ctx, coupon.LockInput{VoucherID: v.ID, BuyerID: m.GetBuyerId(), OrderNo: m.GetOrderNo(), StoreID: storeID, OrderAmount: amount})
-		if err == nil {
-			return connect.NewResponse(&pb.ReserveCouponResponse{Code: codeOK, Message: "success", Success: true, InstanceId: res.Voucher.ID.String()}), nil
+		var currency string
+		if currency, err = s.stores.StoreCurrency(ctx, storeID); err == nil {
+			var res coupon.LockResult
+			res, err = s.coupon.Lock(ctx, coupon.LockInput{VoucherID: v.ID, BuyerID: m.GetBuyerId(), OrderNo: m.GetOrderNo(), StoreID: storeID, OrderCurrency: currency, OrderAmount: amount})
+			if err == nil {
+				return connect.NewResponse(&pb.ReserveCouponResponse{Code: codeOK, Message: "success", Success: true, InstanceId: res.Voucher.ID.String()}), nil
+			}
 		}
 	}
 	if coupon.ReasonOf(err) == coupon.ReasonVoucherNotFound {

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
@@ -20,24 +21,62 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func specOf(in *pb.CampaignInput) (coupon.CampaignSpec, error) {
-	spec := coupon.CampaignSpec{Title: in.GetTitle(), ThresholdAmount: in.GetThresholdAmount()}
+func specOf(in *pb.CampaignInput) (coupon.CampaignSpec, string, error) {
+	var cash *pb.CashDiscount
+	var percent *pb.PercentDiscount
 	switch d := in.GetDiscount().(type) {
 	case *pb.CampaignInput_Cash:
-		spec.DiscountType, spec.DiscountAmount = coupon.DiscountCash, d.Cash.GetAmount()
+		cash = d.Cash
 	case *pb.CampaignInput_Percent:
-		spec.DiscountType, spec.DiscountPercent, spec.MaxDiscountAmount = coupon.DiscountPercent, d.Percent.GetPercent(), d.Percent.GetMaxAmount()
-	default:
-		return spec, rpc.RequiredField("campaign.cash", "cash 或 percent 必須設定其中一個")
+		percent = d.Percent
+	}
+	spec, currency, err := discountSpec(in.GetTitle(), cash, percent, in.GetThresholdAmount())
+	if err != nil {
+		return spec, "", err
 	}
 	if in.GetStartTime() == nil {
-		return spec, rpc.RequiredField("campaign.start_time", "start_time 必填")
+		return spec, "", rpc.RequiredField("campaign.start_time", "start_time 必填")
 	}
 	if in.GetEndTime() == nil {
-		return spec, rpc.RequiredField("campaign.end_time", "end_time 必填")
+		return spec, "", rpc.RequiredField("campaign.end_time", "end_time 必填")
 	}
 	spec.StartAt, spec.EndAt = in.GetStartTime().AsTime(), in.GetEndTime().AsTime()
-	return spec, nil
+	return spec, currency, nil
+}
+
+func requireSameCurrency(threshold, discount string) error {
+	if threshold != discount {
+		return rpc.MoneyFieldError("campaign.threshold_amount", "campaign.threshold_amount 的幣別必須與折抵金額的幣別相同")
+	}
+	return nil
+}
+
+func discountSpec(title string, cash *pb.CashDiscount, percent *pb.PercentDiscount, threshold *moneypb.Money) (coupon.CampaignSpec, string, error) {
+	spec := coupon.CampaignSpec{Title: title}
+	var currency string
+	var err error
+	switch {
+	case cash != nil:
+		spec.DiscountType = coupon.DiscountCash
+		currency, spec.DiscountAmount, err = rpc.ParseMoney("campaign.cash.amount", cash.GetAmount())
+	case percent != nil:
+		spec.DiscountType, spec.DiscountPercent = coupon.DiscountPercent, percent.GetPercent()
+		currency, spec.MaxDiscountAmount, err = rpc.ParseMoney("campaign.percent.max_amount", percent.GetMaxAmount())
+	default:
+		return spec, "", rpc.RequiredField("campaign.cash", "cash 或 percent 必須設定其中一個")
+	}
+	if err != nil {
+		return spec, "", err
+	}
+	thresholdCurrency, minor, err := rpc.ParseMoney("campaign.threshold_amount", threshold)
+	if err != nil {
+		return spec, "", err
+	}
+	if err := requireSameCurrency(thresholdCurrency, currency); err != nil {
+		return spec, "", err
+	}
+	spec.ThresholdAmount = minor
+	return spec, currency, nil
 }
 
 func parseBuyerIDs(raw []string) ([]int64, error) {
@@ -163,17 +202,21 @@ func (h *App) designated(ctx context.Context, ids []int64) ([]*pb.DesignatedBuye
 	return out, nil
 }
 
-func toCampaign(c coupon.Campaign, cards map[int64]*commonpb.StoreCard) *pb.Campaign {
+func toCampaign(c coupon.Campaign, cards map[int64]*commonpb.StoreCard) (*pb.Campaign, error) {
+	amounts := rpc.NewAmounts(c.Currency)
 	out := &pb.Campaign{
-		Id: c.ID.String(), Title: c.Title, ThresholdAmount: c.ThresholdAmount,
+		Id: c.ID.String(), Title: c.Title, ThresholdAmount: amounts.Of(c.ThresholdAmount),
 		TargetType: rpc.EnumToProto[pb.TargetType](c.TargetType),
 		StartTime:  timestamppb.New(c.StartAt), EndTime: timestamppb.New(c.EndAt),
 	}
 	switch c.DiscountType {
 	case coupon.DiscountCash:
-		out.Discount = &pb.Campaign_Cash{Cash: &pb.CashDiscount{Amount: c.DiscountAmount}}
+		out.Discount = &pb.Campaign_Cash{Cash: &pb.CashDiscount{Amount: amounts.Of(c.DiscountAmount)}}
 	case coupon.DiscountPercent:
-		out.Discount = &pb.Campaign_Percent{Percent: &pb.PercentDiscount{Percent: c.DiscountPercent, MaxAmount: c.MaxDiscountAmount}}
+		out.Discount = &pb.Campaign_Percent{Percent: &pb.PercentDiscount{Percent: c.DiscountPercent, MaxAmount: amounts.Of(c.MaxDiscountAmount)}}
+	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
 	}
 	if c.StoreID != nil {
 		out.StoreId = rpc.FormatID(*c.StoreID)
@@ -182,33 +225,44 @@ func toCampaign(c coupon.Campaign, cards map[int64]*commonpb.StoreCard) *pb.Camp
 			out.Store = card
 		}
 	}
-	return out
+	return out, nil
 }
 
 func (h *App) sellerResponseStoreCard(ctx context.Context, st seller.Store) *commonpb.StoreCard {
 	return h.storeCards(ctx, []int64{st.StoreID})[st.StoreID]
 }
 
-func toVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard, checkout bool) *pb.Voucher {
+func toVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard, checkout bool) (*pb.Voucher, error) {
+	campaign, err := toCampaign(v.Campaign, cards)
+	if err != nil {
+		return nil, err
+	}
 	out := &pb.Voucher{
-		Id: v.Voucher.ID.String(), Campaign: toCampaign(v.Campaign, cards),
+		Id: v.Voucher.ID.String(), Campaign: campaign,
 		Status: rpc.EnumToProto[pb.VoucherStatus](v.Voucher.Status), Origin: rpc.EnumToProto[pb.VoucherOrigin](v.Voucher.Origin),
 		Expired: v.Expired, CreateTime: timestamppb.New(v.Voucher.CreatedAt),
 	}
 	if checkout {
-		d := v.EstimatedDiscount
-		out.EstimatedDiscount = &d
+		amounts := rpc.NewAmounts(v.Campaign.Currency)
+		out.EstimatedDiscount = amounts.Of(v.EstimatedDiscount)
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
 	}
-	return out
+	return out, nil
 }
 
-func toSellerCampaign(c coupon.Campaign, expired bool, storeCard *commonpb.StoreCard) *pb.SellerCampaign {
+func toSellerCampaign(c coupon.Campaign, expired bool, storeCard *commonpb.StoreCard) (*pb.SellerCampaign, error) {
 	cards := map[int64]*commonpb.StoreCard{}
 	if c.StoreID != nil && storeCard != nil {
 		cards[*c.StoreID] = storeCard
 	}
+	campaign, err := toCampaign(c, cards)
+	if err != nil {
+		return nil, err
+	}
 	out := &pb.SellerCampaign{
-		Campaign: toCampaign(c, cards), Status: rpc.EnumToProto[pb.CampaignStatus](c.Status),
+		Campaign: campaign, Status: rpc.EnumToProto[pb.CampaignStatus](c.Status),
 		Expired: expired, IssuedCount: c.IssuedCount, CreateTime: timestamppb.New(c.CreatedAt),
 	}
 	if c.TotalLimit != nil {
@@ -218,5 +272,5 @@ func toSellerCampaign(c coupon.Campaign, expired bool, storeCard *commonpb.Store
 	if c.EndedAt != nil {
 		out.EndedTime = timestamppb.New(*c.EndedAt)
 	}
-	return out
+	return out, nil
 }

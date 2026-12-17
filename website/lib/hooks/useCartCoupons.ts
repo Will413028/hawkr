@@ -47,11 +47,13 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 export function useCartCoupons({
 	storeId,
 	orderAmount,
+	currency,
 	selectedCoupon,
 	onUnusable,
 }: {
 	storeId: string | null;
 	orderAmount: bigint;
+	currency: string | null;
 	selectedCoupon?: SelectedCoupon | null;
 	onUnusable?: () => void;
 }): UseCartCouponsResult {
@@ -59,12 +61,14 @@ export function useCartCoupons({
 	const identity = useQueryIdentity();
 	const defaults = useDefaultErrorText();
 
-	const enabled = Boolean(storeId) && orderAmount > BigInt(0);
+	const enabled =
+		Boolean(storeId) && Boolean(currency) && orderAmount > BigInt(0);
 
 	const query = useQuery({
 		queryKey: queryKeys.buyer.availableCoupons(identity, {
 			storeId: storeId ?? "",
 			orderAmount: orderAmount.toString(),
+			currency: currency ?? "",
 		}),
 		queryFn: accountQueryFn(
 			status,
@@ -73,6 +77,7 @@ export function useCartCoupons({
 				const { records } = await fetchAvailableCoupons({
 					storeId: storeId ?? undefined,
 					orderAmount,
+					currency: currency ?? undefined,
 					pageSize: 50,
 				});
 				return records;

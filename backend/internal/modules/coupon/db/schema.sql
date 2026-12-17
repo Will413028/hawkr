@@ -11,6 +11,7 @@ CREATE TABLE coupon.coupon_campaigns (
     discount_percent    INTEGER,
     max_discount_amount BIGINT,
     threshold_amount    BIGINT      NOT NULL DEFAULT 0,
+    currency            TEXT        NOT NULL,
     target_type         TEXT        NOT NULL,
     store_id            BIGINT,
     issuer_type         TEXT        NOT NULL,
@@ -32,6 +33,7 @@ CREATE TABLE coupon.coupon_campaigns (
         (discount_type = 'CASH' AND discount_amount IS NOT NULL AND discount_amount > 0 AND discount_percent IS NULL AND max_discount_amount IS NULL) OR
         (discount_type = 'PERCENT' AND discount_percent IS NOT NULL AND discount_percent >= 1 AND discount_percent <= 99 AND max_discount_amount IS NOT NULL AND max_discount_amount > 0 AND discount_amount IS NULL)
     ),
+    CONSTRAINT campaigns_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT campaigns_threshold_check CHECK (threshold_amount >= 0),
     CONSTRAINT campaigns_discount_within_threshold_check CHECK (discount_type <> 'CASH' OR threshold_amount = 0 OR discount_amount <= threshold_amount),
     CONSTRAINT campaigns_target_type_check CHECK (target_type IN ('ALL', 'MEMBER', 'DESIGNATED', 'COMPENSATION')),

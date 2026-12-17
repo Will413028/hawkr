@@ -44,6 +44,14 @@
       "message": "補償券的使用門檻必須至少是折抵金額的 5 倍，且訂單折抵後至少剩 100 元",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
     },
+    "invalid.currency_store_mismatch": {
+      "message": "活動的幣別必須與店家的幣別相同",
+      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
+    },
+    "invalid.currency_unsupported": {
+      "message": "活動的幣別不在平台支援的範圍內",
+      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
+    },
     "invalid.designated_needs_buyers": {
       "message": "指定對象的活動必須設定名單",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
@@ -66,6 +74,10 @@
     },
     "invalid.order_amount_invalid": {
       "message": "訂單金額不正確",
+      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
+    },
+    "invalid.order_currency_required": {
+      "message": "訂單幣別必填",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
     },
     "invalid.order_no_invalid": {

@@ -35,6 +35,7 @@ func TestValidateCreateAcceptsSellerMemberTarget(t *testing.T) {
 			StartAt: time.Unix(1, 0), EndAt: time.Unix(2, 0),
 		},
 		TargetType: model.TargetMember,
+		Currency:   "TWD",
 		Issuer:     model.Issuer{StoreID: 10},
 	})
 	if err != nil || !seller {

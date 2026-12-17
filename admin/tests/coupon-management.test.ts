@@ -9,6 +9,7 @@ import {
 	buildCreateCampaignRequest,
 	type CouponCampaignForm,
 	campaignWriteActions,
+	couponAmountText,
 	endResultText,
 	grantResultText,
 	isDesignatedTarget,
@@ -36,13 +37,45 @@ test("建立平台活動把不限與數量分別映射，百分比帶最高折�
 	assert.equal(unlimited.campaign?.discount.case, "percent");
 	if (unlimited.campaign?.discount.case === "percent") {
 		assert.equal(unlimited.campaign.discount.value.percent, 15);
-		assert.equal(unlimited.campaign.discount.value.maxAmount, BigInt(300));
+		assert.deepEqual(unlimited.campaign.discount.value.maxAmount, {
+			$typeName: "google.type.Money",
+			currencyCode: "TWD",
+			units: BigInt(300),
+			nanos: 0,
+		});
 	}
+	assert.equal(unlimited.campaign?.thresholdAmount?.currencyCode, "TWD");
+	assert.equal(unlimited.campaign?.thresholdAmount?.units, BigInt(1000));
 	const limited = buildCreateCampaignRequest({
 		...baseForm,
 		issueLimit: { kind: "limited", amount: "40" },
 	});
 	assert.equal(limited.campaign?.totalIssueLimit, 40);
+});
+
+test("沒有門檻時送 0 元的同幣別 Money，現金折抵也帶幣別", () => {
+	const request = buildCreateCampaignRequest({
+		...baseForm,
+		discount: { kind: "cash", amount: "120" },
+		threshold: "",
+		issueLimit: { kind: "unlimited" },
+	});
+	assert.equal(request.campaign?.thresholdAmount?.currencyCode, "TWD");
+	assert.equal(request.campaign?.thresholdAmount?.units, BigInt(0));
+	if (request.campaign?.discount.case === "cash") {
+		assert.equal(request.campaign.discount.value.amount?.currencyCode, "TWD");
+		assert.equal(request.campaign.discount.value.amount?.units, BigInt(120));
+	} else {
+		assert.fail("expected cash discount");
+	}
+});
+
+test("顯示把 Money 轉回最小單位，缺值時拒絕", () => {
+	assert.equal(
+		couponAmountText({ currencyCode: "TWD", units: BigInt(300), nanos: 0 }),
+		"300",
+	);
+	assert.throws(() => couponAmountText(undefined));
 });
 
 test("平台活動表單只提供全部與指定名單", () => {

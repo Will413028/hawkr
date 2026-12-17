@@ -265,8 +265,8 @@
       "id": "create-allows-closed-store",
       "stack": "go-integration",
   "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
-  "old": "if rejectClosed && fact.Closed {\n\t\treturn model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t}",
-  "new": "if false {\n\t\treturn model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t}",
+  "old": "if rejectClosed && fact.Closed {\n\t\treturn StoreFact{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t}",
+  "new": "if false {\n\t\treturn StoreFact{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t}",
       "test": "internal/modules/coupon ^TestCreateCampaignRejectsClosedStore$",
       "why": "賣家建立活動必須拒絕已關閉的店家，並且不能寫入活動。"
     },

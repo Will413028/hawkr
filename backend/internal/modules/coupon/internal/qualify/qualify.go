@@ -12,6 +12,7 @@ import (
 
 type StoreFact struct {
 	StoreID         int64
+	Currency        string
 	Exists          bool
 	Closed          bool
 	FirstExposed    bool
@@ -70,18 +71,18 @@ func RequireStoreExists(ctx context.Context, stores StoreFacts, storeID int64) (
 	return fact, nil
 }
 
-func RequireCampaignStore(ctx context.Context, stores StoreFacts, storeID int64, rejectClosed bool) error {
+func RequireCampaignStore(ctx context.Context, stores StoreFacts, storeID int64, rejectClosed bool) (StoreFact, error) {
 	fact, err := RequireStoreExists(ctx, stores, storeID)
 	if err != nil {
-		return err
+		return StoreFact{}, err
 	}
 	if rejectClosed && fact.Closed {
-		return model.Invalid(ctx, "StoreID", model.InvalidStoreClosed)
+		return StoreFact{}, model.Invalid(ctx, "StoreID", model.InvalidStoreClosed)
 	}
 	if !fact.FirstExposed {
-		return model.Precondition(ctx, model.ReasonStoreNotPublic)
+		return StoreFact{}, model.Precondition(ctx, model.ReasonStoreNotPublic)
 	}
-	return nil
+	return fact, nil
 }
 
 func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, now time.Time) error {
@@ -130,14 +131,20 @@ func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64) 
 	}
 }
 
-func Fit(ctx context.Context, c model.Campaign, storeID, orderAmount int64) (int64, error) {
+func Fit(ctx context.Context, c model.Campaign, storeID int64, orderCurrency string, orderAmount int64) (int64, error) {
 	if storeID <= 0 {
 		return 0, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	if orderAmount <= 0 || orderAmount > model.MaxOrderAmount {
 		return 0, model.Invalid(ctx, "OrderAmount", model.InvalidOrderAmountInvalid)
 	}
+	if orderCurrency == "" {
+		return 0, model.Invalid(ctx, "OrderCurrency", model.InvalidOrderCurrencyRequired)
+	}
 	if c.StoreID != nil && *c.StoreID != storeID {
+		return 0, model.Precondition(ctx, model.ReasonNotApplicableToStore)
+	}
+	if orderCurrency != c.Currency {
 		return 0, model.Precondition(ctx, model.ReasonNotApplicableToStore)
 	}
 	if orderAmount < c.ThresholdAmount {

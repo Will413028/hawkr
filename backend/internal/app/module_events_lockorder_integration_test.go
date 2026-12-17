@@ -373,6 +373,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatalf("catalog screen low confidence review = %v, %v", open, err)
 	}
 	campaign, err := couponModule.CreateCampaign(ctx, coupon.CreateCampaignInput{
+		Currency:     "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "鎖順序測試券", DiscountType: coupon.DiscountCash, DiscountAmount: 50, StartAt: time.Now().Add(-time.Hour), EndAt: time.Now().Add(24 * time.Hour)},
 		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: store.StoreID},
 	})

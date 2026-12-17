@@ -61,8 +61,9 @@ func size(n int32) int {
 func rowLimit(want int) int32 { return int32(want + 1) } //nolint:gosec // want 最多 MaxPageSize
 
 type Checkout struct {
-	StoreID     int64
-	OrderAmount int64
+	StoreID       int64
+	OrderCurrency string
+	OrderAmount   int64
 }
 
 type VoucherView struct {
@@ -168,7 +169,7 @@ func usable(ctx context.Context, qualifier *qualify.Service, c model.Campaign, b
 	if err := qualifier.Check(ctx, c, buyerID, now); err != nil {
 		return 0, false, rejection(err)
 	}
-	discount, err := qualify.Fit(ctx, c, co.StoreID, co.OrderAmount)
+	discount, err := qualify.Fit(ctx, c, co.StoreID, co.OrderCurrency, co.OrderAmount)
 	if err != nil {
 		return 0, false, rejection(err)
 	}

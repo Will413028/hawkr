@@ -10,7 +10,7 @@
 // 每位買家在同一個活動至多持有一張。到期從活動的 end_time 推導（Voucher.expired），不是狀態。
 //
 // ID 是不透明的字串（活動與券是 UUID，買家與店家是過渡期的十進位整數字串），client 不解析、不轉數字
-// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是新台幣元的整數。
+// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是 google.type.Money，幣別是活動的幣別。
 package couponv1alpha1connect
 
 import (

@@ -4,8 +4,14 @@ import {
 	type Voucher,
 	VoucherStatus,
 } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+import { type MoneyValue, minorToMoney } from "@hawkr/api/proto/money";
 import { couponAppClient } from "../connect/coupon";
 import { imageUri } from "../media/image";
+import {
+	minorNumber,
+	minorUnits,
+	minorUnitsOrZero,
+} from "../money/minor-units";
 
 export type CouponKind = "cash" | "percent";
 
@@ -55,7 +61,7 @@ function campaignToCoupon(campaign: Campaign): CouponItem {
 	const kind = campaign.discount.case === "percent" ? "percent" : "cash";
 	const value =
 		campaign.discount.case === "cash"
-			? Number(campaign.discount.value.amount)
+			? minorNumber(campaign.discount.value.amount)
 			: campaign.discount.case === "percent"
 				? campaign.discount.value.percent
 				: 0;
@@ -69,7 +75,7 @@ function campaignToCoupon(campaign: Campaign): CouponItem {
 		value,
 		discountAmount:
 			campaign.discount.case === "cash"
-				? Number(campaign.discount.value.amount)
+				? minorNumber(campaign.discount.value.amount)
 				: undefined,
 		discountPercent:
 			campaign.discount.case === "percent"
@@ -77,10 +83,10 @@ function campaignToCoupon(campaign: Campaign): CouponItem {
 				: undefined,
 		maxDiscountAmount:
 			campaign.discount.case === "percent"
-				? Number(campaign.discount.value.maxAmount)
+				? minorNumber(campaign.discount.value.maxAmount)
 				: undefined,
-		min_spend: Number(campaign.thresholdAmount),
-		thresholdAmount: Number(campaign.thresholdAmount),
+		min_spend: minorNumber(campaign.thresholdAmount),
+		thresholdAmount: minorNumber(campaign.thresholdAmount),
 		starts_at: timestampMilliseconds(campaign.startTime),
 		expires_at: timestampMilliseconds(campaign.endTime),
 		sellerName: campaign.store?.name,
@@ -151,7 +157,7 @@ async function listVouchers({
 }: {
 	pageSize: number;
 	statuses?: VoucherStatus[];
-	checkout?: { storeId: string; orderAmount: bigint };
+	checkout?: { storeId: string; orderAmount: MoneyValue };
 }): Promise<Voucher[]> {
 	const vouchers: Voucher[] = [];
 	let pageToken = "";
@@ -177,18 +183,25 @@ export async function fetchAvailableCoupons({
 	pageSize = 20,
 	storeId,
 	orderAmount,
+	currency,
 }: {
 	pageSize?: number;
 	storeId?: string;
 	orderAmount?: bigint;
+	currency?: string;
 } = {}): Promise<{ records: CartAvailableCoupon[]; total: number }> {
-	if (!storeId || orderAmount == null || orderAmount <= BigInt(0)) {
+	if (
+		!storeId ||
+		!currency ||
+		orderAmount == null ||
+		orderAmount <= BigInt(0)
+	) {
 		return { records: [], total: 0 };
 	}
 	const vouchers = await listVouchers({
 		pageSize: pageSizeOf(pageSize, 20),
 		statuses: [VoucherStatus.AVAILABLE],
-		checkout: { storeId, orderAmount },
+		checkout: { storeId, orderAmount: minorToMoney(currency, orderAmount) },
 	});
 	const records = vouchers.flatMap((voucher) => {
 		const coupon = voucherToCoupon(voucher);
@@ -196,12 +209,14 @@ export async function fetchAvailableCoupons({
 			? [
 					{
 						...coupon,
-						estimatedDiscount: voucher.estimatedDiscount ?? BigInt(0),
-						thresholdAmountExact:
-							voucher.campaign?.thresholdAmount ?? BigInt(0),
+						estimatedDiscount: minorUnitsOrZero(voucher.estimatedDiscount),
+						thresholdAmountExact: minorUnitsOrZero(
+							voucher.campaign?.thresholdAmount,
+						),
 						discountAmountExact:
-							voucher.campaign?.discount.case === "cash"
-								? voucher.campaign.discount.value.amount
+							voucher.campaign?.discount.case === "cash" &&
+							voucher.campaign.discount.value.amount
+								? minorUnits(voucher.campaign.discount.value.amount)
 								: undefined,
 					},
 				]

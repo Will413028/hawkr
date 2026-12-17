@@ -633,6 +633,7 @@ func (s *Service) StoreFacts(ctx context.Context, storeID int64) (model.StoreFac
 	if len(all) == 1 {
 		c := all[0]
 		facts.Exists = true
+		facts.Currency = c.store.Currency
 		facts.Closed = c.store.Status == model.Closed
 		facts.FirstExposed = c.firstExposed
 		facts.Suspended = c.store.Suspended()

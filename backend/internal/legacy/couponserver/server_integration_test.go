@@ -53,7 +53,16 @@ type openFacts struct {
 }
 
 func (d openFacts) StoreFacts(_ context.Context, storeID int64) (coupon.StoreFact, error) {
-	return coupon.StoreFact{StoreID: storeID, Exists: true, FirstExposed: d.firstExposed}, nil
+	return coupon.StoreFact{StoreID: storeID, Currency: "TWD", Exists: true, FirstExposed: d.firstExposed}, nil
+}
+
+type storeCurrencies struct{ currency map[int64]string }
+
+func (s storeCurrencies) StoreCurrency(_ context.Context, storeID int64) (string, error) {
+	if c, ok := s.currency[storeID]; ok {
+		return c, nil
+	}
+	return "TWD", nil
 }
 
 type fixture struct {
@@ -67,12 +76,13 @@ func setup(t *testing.T) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "coupon", Dir: coupon.Migrations()}))
 	m := coupon.New(coupon.Deps{DB: d, StoreFacts: openFacts{firstExposed: true}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
-	return &fixture{t: t, db: d, m: m, srv: New(m, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)}
+	return &fixture{t: t, db: d, m: m, srv: New(m, storeCurrencies{}, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)}
 }
 
 func (f *fixture) campaign(threshold int64) coupon.Campaign {
 	f.t.Helper()
 	c, err := f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{
+		Currency:     "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, ThresholdAmount: threshold, StartAt: base.Add(-time.Hour), EndAt: base.Add(24 * time.Hour)},
 		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{AdminID: adminID},
 	})
@@ -96,7 +106,7 @@ func (f *fixture) claim(c coupon.Campaign, buyer int64) coupon.Voucher {
 
 func (f *fixture) lock(v coupon.Voucher, order string) {
 	f.t.Helper()
-	if _, err := f.m.Lock(context.Background(), coupon.LockInput{VoucherID: v.ID, BuyerID: v.BuyerID, OrderNo: order, StoreID: storeA, OrderAmount: 1000}); err != nil {
+	if _, err := f.m.Lock(context.Background(), coupon.LockInput{VoucherID: v.ID, BuyerID: v.BuyerID, OrderNo: order, StoreID: storeA, OrderCurrency: "TWD", OrderAmount: 1000}); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -227,6 +237,7 @@ func TestReserveRechecksStoreScopeAndThreshold(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	scoped, err := f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{
+		Currency:     "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "店家券", DiscountType: coupon.DiscountCash, DiscountAmount: 100, ThresholdAmount: 500, StartAt: base.Add(-time.Hour), EndAt: base.Add(24 * time.Hour)},
 		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeA},
 	})
@@ -423,7 +434,7 @@ func TestCompensationDedupesBySourceID(t *testing.T) {
 func TestGrantCompensationMapsNeverPublicStoreToLegacyInvalidParam(t *testing.T) {
 	f := setup(t)
 	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: openFacts{}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
-	f.srv = New(f.m, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)
+	f.srv = New(f.m, storeCurrencies{}, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)
 	r := f.grant("CASE-PRIVATE", "1001")
 	if r.GetCode() != codeInvalidParam || r.GetMessage() == "" {
 		t.Fatalf("未公開店家的補償券錯誤要使用 legacy invalid-param envelope：%+v", r)
@@ -477,7 +488,7 @@ func TestLegacyGrantCompensationNeverPublicStoreCarriesTheReasonSentenceInTheReq
 			t.Parallel()
 			f := setup(t)
 			f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: openFacts{}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
-			f.srv = New(f.m, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)
+			f.srv = New(f.m, storeCurrencies{}, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)
 			r, err := f.srv.GrantSellerCompensationCoupon(uitext.WithLocale(context.Background(), tc.locale), connect.NewRequest(&pb.GrantSellerCompensationCouponRequest{
 				StoreId: "501", BuyerId: "1001", Amount: "100", MinOrderAmount: "600", Message: "抱歉", RefCaseNo: "AS-1", SourceId: "CASE-LOCALE",
 			}))
@@ -485,5 +496,34 @@ func TestLegacyGrantCompensationNeverPublicStoreCarriesTheReasonSentenceInTheReq
 				t.Errorf("message = %q err=%v，預期 %q", r.Msg.GetMessage(), err, tc.want)
 			}
 		})
+	}
+}
+
+func TestValidateAndReserveUseTheOrderStoresCurrency(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	c := f.campaign(0)
+	v := f.claim(c, buyer1)
+
+	f.srv.stores = storeCurrencies{currency: map[int64]string{storeA: "USD"}}
+	validated := f.validate(c.ID.String(), buyer1, "501", "1000")
+	if validated.GetCode() != 0 || validated.GetData().GetValid() || validated.GetData().GetDescription() == "" {
+		t.Fatalf("店家幣別與活動不同時驗券要回不適用：%+v", validated)
+	}
+	reserved := f.reserve(c.ID.String(), buyer1, "ORDER-USD", "501", "1000")
+	if reserved.GetCode() != codeReserveFailed || reserved.GetSuccess() {
+		t.Fatalf("店家幣別與活動不同時鎖券要回 7008：%+v", reserved)
+	}
+	if st := f.status(v.ID); st != "AVAILABLE" {
+		t.Fatalf("鎖券失敗後券狀態 = %s，要維持 AVAILABLE", st)
+	}
+
+	f.srv.stores = storeCurrencies{}
+	validated = f.validate(c.ID.String(), buyer1, "501", "1000")
+	if !validated.GetData().GetValid() || validated.GetData().GetDiscountAmount() != "100" {
+		t.Fatalf("店家幣別與活動相同時要通過：%+v", validated)
+	}
+	if r := f.reserve(c.ID.String(), buyer1, "ORDER-TWD", "501", "1000"); !r.GetSuccess() || f.status(v.ID) != "LOCKED" {
+		t.Fatalf("店家幣別與活動相同時要鎖券：%+v", r)
 	}
 }

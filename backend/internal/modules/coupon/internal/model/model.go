@@ -97,6 +97,7 @@ type Campaign struct {
 	DiscountPercent   int32
 	MaxDiscountAmount int64
 	ThresholdAmount   int64
+	Currency          string
 	TargetType        TargetType
 
 	StoreID *int64
@@ -245,6 +246,9 @@ const (
 	InvalidBuyerNotFound                    InvalidKey = "invalid.buyer_not_found"
 	InvalidStoreNotFound                    InvalidKey = "invalid.store_not_found"
 	InvalidStoreClosed                      InvalidKey = "invalid.store_closed"
+	InvalidCurrencyUnsupported              InvalidKey = "invalid.currency_unsupported"
+	InvalidCurrencyStoreMismatch            InvalidKey = "invalid.currency_store_mismatch"
+	InvalidOrderCurrencyRequired            InvalidKey = "invalid.order_currency_required"
 )
 
 var invalidText = map[InvalidKey]func(uitext.Locale) uitext.Message{
@@ -286,6 +290,9 @@ var invalidText = map[InvalidKey]func(uitext.Locale) uitext.Message{
 	InvalidBuyerNotFound:                    text.InvalidBuyerNotFound,
 	InvalidStoreNotFound:                    text.InvalidStoreNotFound,
 	InvalidStoreClosed:                      text.InvalidStoreClosed,
+	InvalidCurrencyUnsupported:              text.InvalidCurrencyUnsupported,
+	InvalidCurrencyStoreMismatch:            text.InvalidCurrencyStoreMismatch,
+	InvalidOrderCurrencyRequired:            text.InvalidOrderCurrencyRequired,
 }
 
 func Invalid(ctx context.Context, field string, key InvalidKey) error {

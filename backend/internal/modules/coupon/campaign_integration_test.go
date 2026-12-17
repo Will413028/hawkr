@@ -134,7 +134,7 @@ func TestCreateCampaignRejectsDiscountAboveThreshold(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	spec := coupon.CampaignSpec{Title: "活動", DiscountType: coupon.DiscountCash, DiscountAmount: 500, ThresholdAmount: 300, StartAt: base, EndAt: base.Add(windowLen)}
-	in := coupon.CreateCampaignInput{CampaignSpec: spec, TargetType: coupon.TargetAll, Issuer: coupon.Issuer{AdminID: adminID}}
+	in := coupon.CreateCampaignInput{Currency: "TWD", CampaignSpec: spec, TargetType: coupon.TargetAll, Issuer: coupon.Issuer{AdminID: adminID}}
 	if _, err := f.m.CreateCampaign(context.Background(), in); err == nil {
 		t.Fatal("折抵 500 超過門檻 300，要被擋下")
 	}
@@ -162,7 +162,7 @@ func TestCreateCampaignAcceptsPublicStoreDuringExposureStampLag(t *testing.T) {
 func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	good := coupon.CreateCampaignInput{
+	good := coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: " 活動 ", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base, EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{AdminID: adminID},
 	}
@@ -222,7 +222,7 @@ func TestSellerCanCreateMemberCampaign(t *testing.T) {
 func TestCreateCampaignRequiresFirstExposure(t *testing.T) {
 	f := setup(t)
 	f.dir.firstExposed[storeA] = true
-	in := coupon.CreateCampaignInput{
+	in := coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "店家活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base, EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeA},
 	}
@@ -241,7 +241,7 @@ func TestCreateCampaignRequiresFirstExposure(t *testing.T) {
 func TestCreateCampaignRejectsMissingStore(t *testing.T) {
 	f := setup(t)
 	f.dir.missing[storeA] = true
-	in := coupon.CreateCampaignInput{
+	in := coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "店家活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base, EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeA},
 	}
@@ -255,7 +255,7 @@ func TestCreateCampaignRejectsMissingStore(t *testing.T) {
 func TestCreateCampaignRejectsClosedStore(t *testing.T) {
 	f := setup(t)
 	f.dir.closed[storeA] = true
-	in := coupon.CreateCampaignInput{
+	in := coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "店家活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base, EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeA},
 	}
@@ -275,7 +275,7 @@ func TestSellerQuotaIsEnforcedAtomically(t *testing.T) {
 		t.Fatal(err)
 	}
 	create := func() (coupon.Campaign, error) {
-		return f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{
+		return f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{Currency: "TWD",
 			CampaignSpec: coupon.CampaignSpec{Title: "賣家券", DiscountType: coupon.DiscountCash, DiscountAmount: 50, StartAt: base, EndAt: base.Add(windowLen)},
 			TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeA},
 		})
@@ -333,14 +333,14 @@ func TestSellerWithoutQuotaRowGetsTheDefault(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	for i := range coupon.DefaultSellerQuota {
-		if _, err := f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{
+		if _, err := f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{Currency: "TWD",
 			CampaignSpec: coupon.CampaignSpec{Title: fmt.Sprint("券", i), DiscountType: coupon.DiscountCash, DiscountAmount: 50, StartAt: base, EndAt: base.Add(windowLen)},
 			TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeB},
 		}); err != nil {
 			t.Fatalf("第 %d 個：%v", i, err)
 		}
 	}
-	_, err := f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{
+	_, err := f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "超過", DiscountType: coupon.DiscountCash, DiscountAmount: 50, StartAt: base, EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeB},
 	})
@@ -354,7 +354,7 @@ func TestExpiredCampaignsDoNotCountTowardTheQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	create := func(title string, end time.Time) error {
-		_, err := f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{
+		_, err := f.m.CreateCampaign(context.Background(), coupon.CreateCampaignInput{Currency: "TWD",
 			CampaignSpec: coupon.CampaignSpec{Title: title, DiscountType: coupon.DiscountCash, DiscountAmount: 50, StartAt: base, EndAt: end},
 			TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: storeA},
 		})
@@ -375,7 +375,7 @@ func TestExpiredCampaignsDoNotCountTowardTheQuota(t *testing.T) {
 func TestCreateAndPublishRejectAnEndInThePast(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	in := coupon.CreateCampaignInput{
+	in := coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "過期", DiscountType: coupon.DiscountCash, DiscountAmount: 50, StartAt: base.Add(-2 * time.Hour), EndAt: base},
 		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{AdminID: adminID},
 	}

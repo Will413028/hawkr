@@ -60,6 +60,7 @@ var (
 		"MaxDiscountAmount": "campaign.percent.max_amount",
 		"DiscountType":      "campaign.cash",
 		"ThresholdAmount":   "campaign.threshold_amount",
+		"Currency":          "campaign.threshold_amount",
 		"TargetType":        "campaign.target_type",
 		"StartAt":           "campaign.start_time",
 		"EndAt":             "campaign.end_time",
@@ -102,12 +103,12 @@ func (h *Admin) CreateCampaign(ctx context.Context, req *connect.Request[adminpb
 	if err != nil {
 		return nil, err
 	}
-	spec, err := adminSpecOf(in)
+	spec, currency, err := adminSpecOf(in)
 	if err != nil {
 		return nil, err
 	}
 	create := coupon.CreateCampaignInput{
-		CampaignSpec: spec, TargetType: rpc.EnumFromProto[coupon.TargetType](in.GetTargetType()), TargetBuyers: buyers,
+		CampaignSpec: spec, Currency: currency, TargetType: rpc.EnumFromProto[coupon.TargetType](in.GetTargetType()), TargetBuyers: buyers,
 	}
 	if in.TotalIssueLimit != nil {
 		if in.GetTotalIssueLimit() < 1 {
@@ -119,27 +120,34 @@ func (h *Admin) CreateCampaign(ctx context.Context, req *connect.Request[adminpb
 	if err != nil {
 		return nil, h.failure(err, adminCreatePaths)
 	}
-	return connect.NewResponse(&adminpb.CreateCampaignResponse{Campaign: toAdminCampaign(c, false, nil)}), nil
+	campaign, err := toAdminCampaign(c, false, nil)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.CreateCampaignResponse{Campaign: campaign}), nil
 }
 
-func adminSpecOf(in *adminpb.AdminCampaignInput) (coupon.CampaignSpec, error) {
-	spec := coupon.CampaignSpec{Title: in.GetTitle(), ThresholdAmount: in.GetThresholdAmount()}
+func adminSpecOf(in *adminpb.AdminCampaignInput) (coupon.CampaignSpec, string, error) {
+	var cash *pb.CashDiscount
+	var percent *pb.PercentDiscount
 	switch d := in.GetDiscount().(type) {
 	case *adminpb.AdminCampaignInput_Cash:
-		spec.DiscountType, spec.DiscountAmount = coupon.DiscountCash, d.Cash.GetAmount()
+		cash = d.Cash
 	case *adminpb.AdminCampaignInput_Percent:
-		spec.DiscountType, spec.DiscountPercent, spec.MaxDiscountAmount = coupon.DiscountPercent, d.Percent.GetPercent(), d.Percent.GetMaxAmount()
-	default:
-		return spec, rpc.RequiredField("campaign.cash", "cash 或 percent 必須設定其中一個")
+		percent = d.Percent
+	}
+	spec, currency, err := discountSpec(in.GetTitle(), cash, percent, in.GetThresholdAmount())
+	if err != nil {
+		return spec, "", err
 	}
 	if in.GetStartTime() == nil {
-		return spec, rpc.RequiredField("campaign.start_time", "start_time 必填")
+		return spec, "", rpc.RequiredField("campaign.start_time", "start_time 必填")
 	}
 	if in.GetEndTime() == nil {
-		return spec, rpc.RequiredField("campaign.end_time", "end_time 必填")
+		return spec, "", rpc.RequiredField("campaign.end_time", "end_time 必填")
 	}
 	spec.StartAt, spec.EndAt = in.GetStartTime().AsTime(), in.GetEndTime().AsTime()
-	return spec, nil
+	return spec, currency, nil
 }
 
 func (h *Admin) PublishCampaign(ctx context.Context, req *connect.Request[adminpb.PublishCampaignRequest]) (*connect.Response[adminpb.PublishCampaignResponse], error) {
@@ -159,7 +167,11 @@ func (h *Admin) PublishCampaign(ctx context.Context, req *connect.Request[adminp
 		return nil, h.failure(err, noFieldPaths)
 	}
 	cards := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
-	return connect.NewResponse(&adminpb.PublishCampaignResponse{Campaign: toAdminCampaign(d.Campaign, d.Expired, cards)}), nil
+	campaign, err := toAdminCampaign(d.Campaign, d.Expired, cards)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.PublishCampaignResponse{Campaign: campaign}), nil
 }
 
 func (h *Admin) EndCampaign(ctx context.Context, req *connect.Request[adminpb.EndCampaignRequest]) (*connect.Response[adminpb.EndCampaignResponse], error) {
@@ -180,8 +192,12 @@ func (h *Admin) EndCampaign(ctx context.Context, req *connect.Request[adminpb.En
 		return nil, h.failure(err, noFieldPaths)
 	}
 	cards := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
+	campaign, err := toAdminCampaign(d.Campaign, d.Expired, cards)
+	if err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(&adminpb.EndCampaignResponse{
-		Campaign: toAdminCampaign(d.Campaign, d.Expired, cards), VoidedVouchers: int32(min(res.Voided, 1<<31-1)), //nolint:gosec // 夾在 int32 範圍內
+		Campaign: campaign, VoidedVouchers: int32(min(res.Voided, 1<<31-1)), //nolint:gosec // 夾在 int32 範圍內
 	}), nil
 }
 
@@ -304,7 +320,9 @@ func (h *Admin) ListCampaigns(ctx context.Context, req *connect.Request[adminpb.
 	cards := h.storeCards(ctx, campaignStoreIDs(campaigns))
 	out := make([]*adminpb.AdminCampaign, len(page.Campaigns))
 	for i, c := range page.Campaigns {
-		out[i] = toAdminCampaign(c.Campaign, c.Expired, cards)
+		if out[i], err = toAdminCampaign(c.Campaign, c.Expired, cards); err != nil {
+			return nil, err
+		}
 	}
 	return connect.NewResponse(&adminpb.ListCampaignsResponse{Campaigns: out, NextPageToken: nextToken(scope, page.Next)}), nil
 }
@@ -323,8 +341,12 @@ func (h *Admin) GetCampaign(ctx context.Context, req *connect.Request[adminpb.Ge
 		buyers[i] = rpc.FormatID(b)
 	}
 	cards := h.storeCards(ctx, campaignStoreIDs([]coupon.Campaign{d.Campaign}))
+	campaign, err := toAdminCampaign(d.Campaign, d.Expired, cards)
+	if err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(&adminpb.GetCampaignResponse{
-		Campaign: toAdminCampaign(d.Campaign, d.Expired, cards), DesignatedBuyerIds: buyers,
+		Campaign: campaign, DesignatedBuyerIds: buyers,
 		AvailableCount: d.Available, LockedCount: d.Locked, RedeemedCount: d.Redeemed, VoidedCount: d.Voided,
 	}), nil
 }
@@ -366,29 +388,39 @@ func (h *Admin) ListBuyerVouchers(ctx context.Context, req *connect.Request[admi
 	cards := h.storeCards(ctx, voucherStoreIDs(page.Vouchers))
 	out := make([]*adminpb.AdminVoucher, len(page.Vouchers))
 	for i, v := range page.Vouchers {
-		out[i] = toAdminVoucher(v, cards)
+		if out[i], err = toAdminVoucher(v, cards); err != nil {
+			return nil, err
+		}
 	}
 	return connect.NewResponse(&adminpb.ListBuyerVouchersResponse{Vouchers: out, NextPageToken: nextToken(scope, page.Next)}), nil
 }
 
-func toAdminCampaign(c coupon.Campaign, expired bool, cards map[int64]*commonpb.StoreCard) *adminpb.AdminCampaign {
+func toAdminCampaign(c coupon.Campaign, expired bool, cards map[int64]*commonpb.StoreCard) (*adminpb.AdminCampaign, error) {
 	var card *commonpb.StoreCard
 	if c.StoreID != nil {
 		card = cards[*c.StoreID]
 	}
-	out := &adminpb.AdminCampaign{Campaign: toSellerCampaign(c, expired, card)}
+	campaign, err := toSellerCampaign(c, expired, card)
+	if err != nil {
+		return nil, err
+	}
+	out := &adminpb.AdminCampaign{Campaign: campaign}
 	switch {
 	case c.IssuerAdminID != nil:
 		out.Issuer = &adminpb.AdminCampaign_IssuerAdminId{IssuerAdminId: rpc.FormatID(*c.IssuerAdminID)}
 	case c.IssuerStoreID != nil:
 		out.Issuer = &adminpb.AdminCampaign_IssuerStoreId{IssuerStoreId: rpc.FormatID(*c.IssuerStoreID)}
 	}
-	return out
+	return out, nil
 }
 
-func toAdminVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard) *adminpb.AdminVoucher {
+func toAdminVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard) (*adminpb.AdminVoucher, error) {
+	campaign, err := toCampaign(v.Campaign, cards)
+	if err != nil {
+		return nil, err
+	}
 	out := &adminpb.AdminVoucher{
-		Id: v.Voucher.ID.String(), Campaign: toCampaign(v.Campaign, cards), BuyerId: rpc.FormatID(v.Voucher.BuyerID),
+		Id: v.Voucher.ID.String(), Campaign: campaign, BuyerId: rpc.FormatID(v.Voucher.BuyerID),
 		Status: rpc.EnumToProto[pb.VoucherStatus](v.Voucher.Status), Origin: rpc.EnumToProto[pb.VoucherOrigin](v.Voucher.Origin),
 		Expired: v.Expired, CreateTime: timestamppb.New(v.Voucher.CreatedAt),
 	}
@@ -404,5 +436,5 @@ func toAdminVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard) *
 	if v.Voucher.VoidedAt != nil {
 		out.VoidedTime = timestamppb.New(*v.Voucher.VoidedAt)
 	}
-	return out
+	return out, nil
 }

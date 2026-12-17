@@ -95,6 +95,22 @@ func InvalidCompensationRuleInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "補償券的使用門檻必須至少是折抵金額的 5 倍，且訂單折抵後至少剩 100 元", Locale: uitext.ZhTW}
 }
 
+func InvalidCurrencyStoreMismatch(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The campaign currency must be the store currency", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "活動的幣別必須與店家的幣別相同", Locale: uitext.ZhTW}
+}
+
+func InvalidCurrencyUnsupported(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The campaign currency is not supported by the platform", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "活動的幣別不在平台支援的範圍內", Locale: uitext.ZhTW}
+}
+
 func InvalidDesignatedNeedsBuyers(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -141,6 +157,14 @@ func InvalidOrderAmountInvalid(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "The order amount is not valid", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "訂單金額不正確", Locale: uitext.ZhTW}
+}
+
+func InvalidOrderCurrencyRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The order currency is required", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單幣別必填", Locale: uitext.ZhTW}
 }
 
 func InvalidOrderNoInvalid(l uitext.Locale) uitext.Message {

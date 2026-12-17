@@ -186,8 +186,12 @@ func New(d Deps) *Module {
 
 func (m *Module) CreateCampaign(ctx context.Context, in CreateCampaignInput) (Campaign, error) {
 	if in.Issuer.StoreID > 0 {
-		if err := qualify.RequireCampaignStore(ctx, m.storeFacts, in.Issuer.StoreID, true); err != nil {
+		fact, err := qualify.RequireCampaignStore(ctx, m.storeFacts, in.Issuer.StoreID, true)
+		if err != nil {
 			return Campaign{}, err
+		}
+		if in.Currency != fact.Currency {
+			return Campaign{}, model.Invalid(ctx, "Currency", model.InvalidCurrencyStoreMismatch)
 		}
 	}
 	c, err := m.campaign.Create(ctx, in)

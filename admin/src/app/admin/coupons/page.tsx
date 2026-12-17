@@ -51,6 +51,7 @@ import { staffTextOrUnknown } from "@/lib/ui-text";
 import {
 	buildCreateCampaignRequest,
 	type CouponCampaignForm,
+	couponAmountText,
 	isDesignatedTarget,
 	platformCampaignTargetType,
 	voidVoucherRequest,
@@ -88,11 +89,11 @@ function discountSummary(row: AdminCampaign) {
 				: staffTextOrUnknown(undefined);
 	const value =
 		campaign.discount.case === "cash"
-			? `${campaign.discount.value.amount.toString()} 元`
+			? `${couponAmountText(campaign.discount.value.amount)} 元`
 			: campaign.discount.case === "percent"
-				? `${campaign.discount.value.percent}%（最高 ${campaign.discount.value.maxAmount.toString()} 元）`
+				? `${campaign.discount.value.percent}%（最高 ${couponAmountText(campaign.discount.value.maxAmount)} 元）`
 				: "";
-	return `${discountType} ${value}／門檻 ${campaign.thresholdAmount.toString()} 元`;
+	return `${discountType} ${value}／門檻 ${couponAmountText(campaign.thresholdAmount)} 元`;
 }
 
 function campaignPeriod(row: AdminCampaign) {

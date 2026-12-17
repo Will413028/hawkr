@@ -56,6 +56,7 @@ describe("useCartCoupons checkout refresh", () => {
 				useCartCoupons({
 					storeId: null,
 					orderAmount: BigInt(500),
+					currency: "TWD",
 				}),
 			{ wrapper: queryWrapper() },
 		);
@@ -63,6 +64,24 @@ describe("useCartCoupons checkout refresh", () => {
 		await act(async () => {});
 		expect(mocks.fetchAvailableCoupons).not.toHaveBeenCalled();
 		expect(result.current.coupons).toEqual([]);
+	});
+
+	it("does not list vouchers when the cart currency is unknown", async () => {
+		vi.useFakeTimers();
+		renderHook(
+			() =>
+				useCartCoupons({
+					storeId: "store-1",
+					orderAmount: BigInt(500),
+					currency: null,
+				}),
+			{ wrapper: queryWrapper() },
+		);
+
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(1000);
+		});
+		expect(mocks.fetchAvailableCoupons).not.toHaveBeenCalled();
 	});
 
 	it("debounces checkout changes, uses the latest server estimate, and clears an unusable coupon", async () => {
@@ -87,6 +106,7 @@ describe("useCartCoupons checkout refresh", () => {
 				useCartCoupons({
 					storeId: "store-1",
 					orderAmount,
+					currency: "TWD",
 					selectedCoupon: {
 						templateId: "campaign-1",
 						instanceId: "voucher-1",
@@ -102,6 +122,7 @@ describe("useCartCoupons checkout refresh", () => {
 		expect(mocks.fetchAvailableCoupons).toHaveBeenLastCalledWith({
 			storeId: "store-1",
 			orderAmount: BigInt(500),
+			currency: "TWD",
 			pageSize: 50,
 		});
 		await vi.waitFor(() =>
@@ -123,6 +144,7 @@ describe("useCartCoupons checkout refresh", () => {
 		expect(mocks.fetchAvailableCoupons).toHaveBeenLastCalledWith({
 			storeId: "store-1",
 			orderAmount: BigInt(200),
+			currency: "TWD",
 			pageSize: 50,
 		});
 		await vi.waitFor(() =>

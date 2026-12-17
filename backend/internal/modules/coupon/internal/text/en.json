@@ -33,6 +33,12 @@
     "invalid.compensation_rule_invalid": {
       "message": "The minimum order amount must be at least 5 times the discount, leaving at least 100 after the discount"
     },
+    "invalid.currency_store_mismatch": {
+      "message": "The campaign currency must be the store currency"
+    },
+    "invalid.currency_unsupported": {
+      "message": "The campaign currency is not supported by the platform"
+    },
     "invalid.designated_needs_buyers": {
       "message": "A designated campaign needs a target list"
     },
@@ -50,6 +56,9 @@
     },
     "invalid.order_amount_invalid": {
       "message": "The order amount is not valid"
+    },
+    "invalid.order_currency_required": {
+      "message": "The order currency is required"
     },
     "invalid.order_no_invalid": {
       "message": "The order number must be 1 to 128 characters"

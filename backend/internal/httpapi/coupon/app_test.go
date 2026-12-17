@@ -237,7 +237,7 @@ func reasonAndFields(err error) (reason string, fields []string) {
 
 func cashInput() *pb.CampaignInput {
 	return &pb.CampaignInput{
-		Title: "春季券", Discount: &pb.CampaignInput_Cash{Cash: &pb.CashDiscount{Amount: 50}}, ThresholdAmount: 200,
+		Title: "春季券", Discount: &pb.CampaignInput_Cash{Cash: &pb.CashDiscount{Amount: twd(50)}}, ThresholdAmount: twd(200),
 		TargetType: pb.TargetType_TARGET_TYPE_ALL, StartTime: timestamppb.New(now), EndTime: timestamppb.New(now.Add(24 * time.Hour)),
 	}
 }
@@ -245,7 +245,7 @@ func cashInput() *pb.CampaignInput {
 func campaign() coupon.Campaign {
 	store := int64(callerStoreID)
 	return coupon.Campaign{
-		ID: campID, Title: "春季券", DiscountType: coupon.DiscountCash, DiscountAmount: 50, ThresholdAmount: 200, TargetType: coupon.TargetAll,
+		ID: campID, Title: "春季券", DiscountType: coupon.DiscountCash, DiscountAmount: 50, ThresholdAmount: 200, Currency: "TWD", TargetType: coupon.TargetAll,
 		StoreID: &store, IssuerStoreID: &store, StartAt: now, EndAt: now.Add(24 * time.Hour), Status: coupon.StatusActive, CreatedAt: now,
 	}
 }
@@ -367,13 +367,15 @@ func TestClaimCouponKeepsStoreScopeWhenAdmissionCardIsMissing(t *testing.T) {
 
 func TestSellerCampaignWireKeepsNoLimitUnset(t *testing.T) {
 	c := campaign()
-	if got := toSellerCampaign(c, false, nil); got.TotalIssueLimit != nil {
-		t.Fatalf("無上限的活動 total_issue_limit 應不設，得到 %d", got.GetTotalIssueLimit())
+	got, err := toSellerCampaign(c, false, nil)
+	if err != nil || got.TotalIssueLimit != nil {
+		t.Fatalf("無上限的活動 total_issue_limit 應不設，得到 %d（%v）", got.GetTotalIssueLimit(), err)
 	}
 	limit := int32(1)
 	c.TotalLimit = &limit
-	if got := toSellerCampaign(c, false, nil); got.TotalIssueLimit == nil || got.GetTotalIssueLimit() != 1 {
-		t.Fatalf("上限 1 的活動 total_issue_limit = %v", got.TotalIssueLimit)
+	got, err = toSellerCampaign(c, false, nil)
+	if err != nil || got.TotalIssueLimit == nil || got.GetTotalIssueLimit() != 1 {
+		t.Fatalf("上限 1 的活動 total_issue_limit = %v（%v）", got.TotalIssueLimit, err)
 	}
 }
 
@@ -541,13 +543,13 @@ func TestListMyVouchersRejectsOrderAmountAboveTheMaximum(t *testing.T) {
 	} {
 		r := newRig(t)
 		r.module.vouchers = wallet
-		co := &pb.Checkout{StoreId: "11", OrderAmount: coupon.MaxOrderAmount + 1}
+		co := &pb.Checkout{StoreId: "11", OrderAmount: twd(coupon.MaxOrderAmount + 1)}
 		_, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co}))
 		_, fields := reasonAndFields(err)
 		if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"checkout.order_amount"}) || len(r.module.calls) != 0 {
 			t.Errorf("%s：code=%v fields=%v calls=%v", name, codeOf(err), fields, r.module.calls)
 		}
-		co.OrderAmount = coupon.MaxOrderAmount
+		co.OrderAmount = twd(coupon.MaxOrderAmount)
 		if _, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co})); err != nil {
 			t.Errorf("%s：上限本身要接受：%v", name, err)
 		}
@@ -576,7 +578,7 @@ func TestListMyVouchersValidatesStatusesAndCheckout(t *testing.T) {
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("負的 page_size：%v", err)
 	}
-	co := &pb.Checkout{StoreId: "11", OrderAmount: 300}
+	co := &pb.Checkout{StoreId: "11", OrderAmount: twd(300)}
 	_, err = r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co, Statuses: []pb.VoucherStatus{pb.VoucherStatus_VOUCHER_STATUS_REDEEMED}}))
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("checkout 加上非 AVAILABLE 的 status：%v", err)
@@ -589,7 +591,7 @@ func TestListMyVouchersValidatesStatusesAndCheckout(t *testing.T) {
 	if err != nil || r.module.voucherIn.Checkout == nil || r.module.voucherIn.Checkout.OrderAmount != 300 || r.module.voucherIn.BuyerID != callerBuyerID {
 		t.Fatalf("err=%v in=%+v", err, r.module.voucherIn)
 	}
-	if v := res.Msg.GetVouchers()[0]; v.EstimatedDiscount == nil || v.GetEstimatedDiscount() != 50 || v.GetStatus() != pb.VoucherStatus_VOUCHER_STATUS_AVAILABLE {
+	if v := res.Msg.GetVouchers()[0]; v.EstimatedDiscount == nil || v.GetEstimatedDiscount().GetUnits() != 50 || v.GetEstimatedDiscount().GetCurrencyCode() != "TWD" || v.GetStatus() != pb.VoucherStatus_VOUCHER_STATUS_AVAILABLE {
 		t.Fatalf("voucher = %v", v)
 	}
 }
@@ -636,13 +638,19 @@ func TestBuyerListsKeepRowsWhenStoreCardReadFails(t *testing.T) {
 
 func TestToCampaignDoesNotInventMissingStoreCard(t *testing.T) {
 	c := campaign()
-	out := toCampaign(c, nil)
+	out, err := toCampaign(c, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if out.GetStoreId() != strconv.FormatInt(callerStoreID, 10) || out.GetStore() != nil {
 		t.Fatalf("缺少真實店家卡片時仍須回傳 store_id 並省略 store：%v", out)
 	}
 	name := "真實店家"
 	realCard := &commonpb.StoreCard{Id: strconv.FormatInt(callerStoreID, 10), Name: &name}
-	out = toCampaign(c, map[int64]*commonpb.StoreCard{callerStoreID: realCard})
+	out, err = toCampaign(c, map[int64]*commonpb.StoreCard{callerStoreID: realCard})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if out.GetStoreId() != strconv.FormatInt(callerStoreID, 10) || out.GetStore() == nil || out.GetStore().GetName() != name {
 		t.Fatalf("限店活動應分別回傳 scope ID 與真實店卡：%v", out)
 	}
@@ -834,7 +842,7 @@ func TestMalformedIDsAreRejectedNotSwallowed(t *testing.T) {
 	if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"store_id"}) {
 		t.Fatalf("store_id：code=%v fields=%v", codeOf(err), fields)
 	}
-	_, err = r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: &pb.Checkout{StoreId: bad, OrderAmount: 100}}))
+	_, err = r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: &pb.Checkout{StoreId: bad, OrderAmount: twd(100)}}))
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("checkout.store_id：%v", err)
 	}

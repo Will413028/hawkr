@@ -8,11 +8,12 @@ syntax = "proto3";
 // 每位買家在同一個活動至多持有一張。到期從活動的 end_time 推導（Voucher.expired），不是狀態。
 //
 // ID 是不透明的字串（活動與券是 UUID，買家與店家是過渡期的十進位整數字串），client 不解析、不轉數字
-// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是新台幣元的整數。
+// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是 google.type.Money，幣別是活動的幣別。
 package hawkr.coupon.v1alpha1;
 
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
 
 // CouponAppService 是登入帳號的優惠券。
@@ -117,7 +118,7 @@ enum VoucherOrigin {
 // CashDiscount 是現金折抵。
 message CashDiscount {
   // 折抵金額，至少 1。
-  int64 amount = 1 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money amount = 1 [(google.api.field_behavior) = REQUIRED];
 }
 
 // PercentDiscount 是百分比折抵：訂單金額乘以 percent 除以 100（整數截斷），不超過 max_amount。
@@ -125,7 +126,7 @@ message PercentDiscount {
   // 1 到 99。
   int32 percent = 1 [(google.api.field_behavior) = REQUIRED];
   // 折抵上限，至少 1。
-  int64 max_amount = 2 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money max_amount = 2 [(google.api.field_behavior) = REQUIRED];
 }
 
 // Campaign 是活動的公開部分：買家與店家都看得到的規則。
@@ -137,7 +138,7 @@ message Campaign {
     PercentDiscount percent = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   }
   // 訂單金額的門檻；0 是沒有門檻。
-  int64 threshold_amount = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money threshold_amount = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   TargetType target_type = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 適用店家的展示卡片；可缺少，不作為適用範圍判斷依據。
   optional hawkr.common.v1alpha1.StoreCard store = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -157,15 +158,15 @@ message Voucher {
   // 活動的時間窗已過（只對 AVAILABLE 有意義；到期的券不能使用）。
   bool expired = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 預估折抵金額，新台幣元；只有帶 checkout 的 ListMyVouchers 才設。
-  optional int64 estimated_discount = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 預估折抵金額；只有帶 checkout 的 ListMyVouchers 才設。
+  optional google.type.Money estimated_discount = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // Checkout 是結帳情境：哪一家店、訂單金額多少。
 message Checkout {
   string store_id = 1 [(google.api.field_behavior) = REQUIRED];
-  // 新台幣元，至少 1。
-  int64 order_amount = 2 [(google.api.field_behavior) = REQUIRED];
+  // 至少 1。
+  google.type.Money order_amount = 2 [(google.api.field_behavior) = REQUIRED];
 }
 
 message ListMyVouchersRequest {
@@ -226,7 +227,7 @@ message CampaignInput {
     PercentDiscount percent = 3;
   }
   // 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
-  int64 threshold_amount = 4;
+  google.type.Money threshold_amount = 4 [(google.api.field_behavior) = REQUIRED];
   // 店家可以建 ALL、MEMBER 與 DESIGNATED；MEMBER 依店家的消費紀錄判斷。
   TargetType target_type = 5 [(google.api.field_behavior) = REQUIRED];
   google.protobuf.Timestamp start_time = 6 [(google.api.field_behavior) = REQUIRED];

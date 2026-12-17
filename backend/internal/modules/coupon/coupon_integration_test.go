@@ -82,14 +82,25 @@ type fakeDirectory struct {
 	closed          map[int64]bool
 	firstExposed    map[int64]bool
 	pendingDeletion map[int64]bool
+	currency        map[int64]string
 }
 
 func (f *fakeDirectory) facts(id int64) coupon.StoreFact {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return coupon.StoreFact{
-		StoreID: id, Exists: !f.missing[id], Closed: f.closed[id], FirstExposed: !f.firstExposed[id], PendingDeletion: f.pendingDeletion[id],
+	currency := "TWD"
+	if c, ok := f.currency[id]; ok {
+		currency = c
 	}
+	return coupon.StoreFact{
+		StoreID: id, Currency: currency, Exists: !f.missing[id], Closed: f.closed[id], FirstExposed: !f.firstExposed[id], PendingDeletion: f.pendingDeletion[id],
+	}
+}
+
+func (f *fakeDirectory) setCurrency(id int64, currency string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.currency[id] = currency
 }
 
 func (f *fakeDirectory) setPendingDeletion(id int64, pending bool) {
@@ -133,7 +144,7 @@ func (f *fixture) advance(d time.Duration) { f.clock.Add(int64(d)) }
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{t: t, stores: &fakeStores{suspended: map[int64]bool{}},
-		buyers: &fakeBuyers{missing: map[int64]bool{}}, dir: &fakeDirectory{missing: map[int64]bool{}, closed: map[int64]bool{}, firstExposed: map[int64]bool{}, pendingDeletion: map[int64]bool{}}}
+		buyers: &fakeBuyers{missing: map[int64]bool{}}, dir: &fakeDirectory{missing: map[int64]bool{}, closed: map[int64]bool{}, firstExposed: map[int64]bool{}, pendingDeletion: map[int64]bool{}, currency: map[int64]string{}}}
 	f.clock.Store(base.UnixNano())
 	f.db = pg.NewDB(t, testdb.Migrations(
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
@@ -149,6 +160,7 @@ func (f *fixture) campaign(mod ...func(*coupon.CreateCampaignInput)) coupon.Camp
 		CampaignSpec: coupon.CampaignSpec{Title: "活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
 		TargetType:   coupon.TargetAll,
 		Issuer:       coupon.Issuer{AdminID: adminID},
+		Currency:     "TWD",
 	}
 	for _, m := range mod {
 		m(&in)
@@ -175,7 +187,7 @@ func (f *fixture) claim(c coupon.Campaign, buyer int64) coupon.Voucher {
 }
 
 func (f *fixture) lockInput(v coupon.Voucher, order string) coupon.LockInput {
-	return coupon.LockInput{VoucherID: v.ID, BuyerID: v.BuyerID, OrderNo: order, StoreID: storeA, OrderAmount: 1000}
+	return coupon.LockInput{VoucherID: v.ID, BuyerID: v.BuyerID, OrderNo: order, StoreID: storeA, OrderCurrency: "TWD", OrderAmount: 1000}
 }
 
 func (f *fixture) lock(v coupon.Voucher, order string) (coupon.LockResult, error) {

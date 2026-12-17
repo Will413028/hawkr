@@ -1,0 +1,319 @@
+{
+  "mutants": [
+    {
+      "id": "coupon-threshold-output-drops-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/convert.go",
+      "old": "ThresholdAmount: amounts.Of(c.ThresholdAmount),",
+      "new": "ThresholdAmount: &moneypb.Money{Units: c.ThresholdAmount},",
+      "test": "internal/httpapi/coupon ^TestCampaignOutputCarriesTheCampaignCurrencyOnEveryAmount$",
+      "why": "活動門檻的 Money 輸出丟掉幣別（買家端）"
+    },
+    {
+      "id": "coupon-admin-output-cash-amount-drops-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/convert.go",
+      "old": "&pb.CashDiscount{Amount: amounts.Of(c.DiscountAmount)}",
+      "new": "&pb.CashDiscount{Amount: &moneypb.Money{Units: c.DiscountAmount}}",
+      "test": "internal/httpapi/coupon ^(TestAdminCreateCampaignReadsMoneyAndAnswersWithTheCampaignCurrency|TestAdminVoucherCarriesTheCampaignCurrency)$",
+      "why": "後台回應的現金折抵 Money 丟掉幣別"
+    },
+    {
+      "id": "coupon-estimated-discount-drops-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/convert.go",
+      "old": "out.EstimatedDiscount = amounts.Of(v.EstimatedDiscount)",
+      "new": "out.EstimatedDiscount = &moneypb.Money{Units: v.EstimatedDiscount}",
+      "test": "internal/httpapi/coupon ^TestVoucherEstimatedDiscountCarriesTheCampaignCurrency$",
+      "why": "預估折抵的 Money 丟掉幣別"
+    },
+    {
+      "id": "coupon-threshold-currency-mismatch-accepted",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/convert.go",
+      "old": "if threshold != discount {",
+      "new": "if false && threshold != discount {",
+      "test": "internal/httpapi/coupon ^TestThresholdMustUseTheDiscountCurrency$",
+      "why": "折抵與門檻幣別不一致仍被接受（平台幣別表目前只有 TWD，整合層碰不到不一致，由比較函式的單元測試守住）"
+    },
+    {
+      "id": "coupon-seller-create-drops-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/app.go",
+      "old": "CampaignSpec: spec, Currency: currency, TargetType: rpc.EnumFromProto[coupon.TargetType](in.GetTargetType()),",
+      "new": "CampaignSpec: spec, Currency: currency[:0], TargetType: rpc.EnumFromProto[coupon.TargetType](in.GetTargetType()),",
+      "test": "internal/httpapi/coupon ^TestSellerCreateCampaignReadsMoneyAsCurrencyAndMinorUnits$",
+      "why": "賣家建立請求的幣別沒有傳進模組"
+    },
+    {
+      "id": "coupon-admin-create-drops-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/admin.go",
+      "old": "CampaignSpec: spec, Currency: currency, TargetType:",
+      "new": "CampaignSpec: spec, Currency: currency[:0], TargetType:",
+      "test": "internal/httpapi/coupon ^TestAdminCreateCampaignReadsMoneyAndAnswersWithTheCampaignCurrency$",
+      "why": "後台建立請求的幣別沒有傳進模組"
+    },
+    {
+      "id": "coupon-checkout-drops-order-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/app.go",
+      "old": "OrderCurrency: orderCurrency, OrderAmount: orderAmount}",
+      "new": "OrderCurrency: orderCurrency[:0], OrderAmount: orderAmount}",
+      "test": "internal/httpapi/coupon ^TestListMyVouchersCheckoutReadsTheOrderCurrency$",
+      "why": "結帳試算的訂單幣別沒有傳進模組"
+    },
+    {
+      "id": "coupon-seller-create-skips-store-currency",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/coupon.go",
+      "old": "if in.Currency != fact.Currency {",
+      "new": "if false && in.Currency != fact.Currency {",
+      "test": "internal/modules/coupon ^TestSellerCampaignMustUseTheStoreCurrency$",
+      "why": "賣家建立不比對店家幣別"
+    },
+    {
+      "id": "coupon-create-accepts-currency-outside-table",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/campaign/campaign.go",
+      "old": "if !money.Supported(in.Currency) {",
+      "new": "if false && !money.Supported(in.Currency) {",
+      "test": "internal/modules/coupon ^TestCreateCampaignRejectsACurrencyOutsideThePlatformTable$",
+      "why": "建立活動不檢查幣別在平台幣別表內"
+    },
+    {
+      "id": "coupon-fit-ignores-order-currency",
+      "stack": "go",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if orderCurrency != c.Currency {",
+      "new": "if false && orderCurrency != c.Currency {",
+      "test": "internal/modules/coupon/internal/qualify ^TestFitTreatsAnOrderInAnotherCurrencyAsNotApplicable$",
+      "why": "訂單幣別不符仍套用"
+    },
+    {
+      "id": "coupon-fit-checks-currency-after-threshold",
+      "stack": "go",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "\tif orderCurrency != c.Currency {\n\t\treturn 0, model.Precondition(ctx, model.ReasonNotApplicableToStore)\n\t}\n\tif orderAmount < c.ThresholdAmount {\n\t\treturn 0, model.Precondition(ctx, model.ReasonBelowThreshold)\n\t}",
+      "new": "\tif orderAmount < c.ThresholdAmount {\n\t\treturn 0, model.Precondition(ctx, model.ReasonBelowThreshold)\n\t}\n\tif orderCurrency != c.Currency {\n\t\treturn 0, model.Precondition(ctx, model.ReasonNotApplicableToStore)\n\t}",
+      "test": "internal/modules/coupon/internal/qualify ^TestFitComparesCurrencyBeforeTheThreshold$",
+      "why": "幣別判斷排在門檻比較之後"
+    },
+    {
+      "id": "coupon-fit-accepts-empty-order-currency",
+      "stack": "go",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if orderCurrency == \"\" {",
+      "new": "if false && orderCurrency == \"\" {",
+      "test": "internal/modules/coupon/internal/qualify ^TestFitRequiresTheOrderCurrency$",
+      "why": "空的訂單幣別沒有被拒"
+    },
+    {
+      "id": "coupon-quote-skips-order-currency",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "\t\t\tif err := s.d.Qualify.Check(ctx, c, in.BuyerID, s.d.Now()); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t\tdiscount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderCurrency, in.OrderAmount)",
+      "new": "\t\t\tif err := s.d.Qualify.Check(ctx, c, in.BuyerID, s.d.Now()); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t\tdiscount, err := qualify.Fit(ctx, c, in.StoreID, c.Currency, in.OrderAmount)",
+      "test": "internal/modules/coupon ^TestLockAndQuoteTreatAnOrderInAnotherCurrencyAsNotApplicable$",
+      "why": "Quote 不比對訂單幣別"
+    },
+    {
+      "id": "coupon-lock-skips-order-currency",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "\tif err := s.d.Qualify.Check(ctx, c, in.BuyerID, now); err != nil {\n\t\treturn LockResult{}, err\n\t}\n\tdiscount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderCurrency, in.OrderAmount)",
+      "new": "\tif err := s.d.Qualify.Check(ctx, c, in.BuyerID, now); err != nil {\n\t\treturn LockResult{}, err\n\t}\n\tdiscount, err := qualify.Fit(ctx, c, in.StoreID, c.Currency, in.OrderAmount)",
+      "test": "internal/modules/coupon ^TestLockAndQuoteTreatAnOrderInAnotherCurrencyAsNotApplicable$",
+      "why": "Lock 不比對訂單幣別"
+    },
+    {
+      "id": "coupon-lock-replay-skips-order-currency",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "\tif heldBy(vrow, in.OrderNo) {\n\t\tdiscount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderCurrency, in.OrderAmount)",
+      "new": "\tif heldBy(vrow, in.OrderNo) {\n\t\tdiscount, err := qualify.Fit(ctx, c, in.StoreID, c.Currency, in.OrderAmount)",
+      "test": "internal/modules/coupon ^TestLockReplayRechecksTheOrderCurrency$",
+      "why": "重送的鎖券不重驗訂單幣別"
+    },
+    {
+      "id": "coupon-voucher-list-skips-order-currency",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/read/read.go",
+      "old": "qualify.Fit(ctx, c, co.StoreID, co.OrderCurrency, co.OrderAmount)",
+      "new": "qualify.Fit(ctx, c, co.StoreID, c.Currency, co.OrderAmount)",
+      "test": "internal/modules/coupon ^TestVoucherListWithCheckoutSkipsCampaignsInAnotherCurrency$",
+      "why": "列表試算不比對訂單幣別"
+    },
+    {
+      "id": "coupon-compensation-campaign-ignores-store-currency",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "Currency: fact.Currency,",
+      "new": "Currency: \"TWD\" + fact.Currency[:0],",
+      "test": "internal/modules/coupon ^TestCompensationForAStoreWithACurrencyOutsideTheTableIsRefused$",
+      "why": "補償活動的幣別不取自店家"
+    },
+    {
+      "id": "coupon-campaign-currency-nullable",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/db/migrations/20261217142546_b8_2b5a3a_campaign_currency.sql",
+      "old": "\"currency\" text NOT NULL DEFAULT",
+      "new": "\"currency\" text NULL DEFAULT",
+      "test": "internal/modules/coupon ^TestSchemaChecksAndUniqueKeys$",
+      "why": "活動 currency 可空"
+    },
+    {
+      "id": "coupon-campaign-currency-check-dropped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/db/migrations/20261217142546_b8_2b5a3a_campaign_currency.sql",
+      "old": "CHECK (currency = 'TWD'::text)",
+      "new": "CHECK (true)",
+      "test": "internal/modules/coupon ^TestSchemaChecksAndUniqueKeys$",
+      "why": "活動 currency 沒有 CHECK"
+    },
+    {
+      "id": "coupon-legacy-quote-skips-store-currency",
+      "stack": "go-integration",
+      "file": "backend/internal/legacy/couponserver/server.go",
+      "old": "BuyerID: m.GetBuyerId(), StoreID: storeID, OrderCurrency: currency",
+      "new": "BuyerID: m.GetBuyerId(), StoreID: storeID, OrderCurrency: \"TWD\" + currency[:0]",
+      "test": "internal/legacy/couponserver ^TestValidateAndReserveUseTheOrderStoresCurrency$",
+      "why": "legacy ValidateCoupon 不帶店家幣別"
+    },
+    {
+      "id": "coupon-legacy-lock-skips-store-currency",
+      "stack": "go-integration",
+      "file": "backend/internal/legacy/couponserver/server.go",
+      "old": "OrderNo: m.GetOrderNo(), StoreID: storeID, OrderCurrency: currency",
+      "new": "OrderNo: m.GetOrderNo(), StoreID: storeID, OrderCurrency: \"TWD\" + currency[:0]",
+      "test": "internal/legacy/couponserver ^TestValidateAndReserveUseTheOrderStoresCurrency$",
+      "why": "legacy ReserveCoupon 不帶店家幣別"
+    },
+    {
+      "id": "coupon-app-adapter-drops-store-currency",
+      "stack": "go",
+      "file": "backend/internal/app/coupon.go",
+      "old": "Currency: facts.Currency,",
+      "new": "Currency: facts.Currency[:0],",
+      "test": "internal/app ^TestCouponStoreFactsComposesSellerStateAndSuspension$",
+      "why": "StoreFacts adapter 丟掉店家幣別"
+    },
+    {
+      "id": "coupon-seller-store-facts-drop-currency",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/profile/profile.go",
+      "old": "facts.Currency = c.store.Currency",
+      "new": "facts.Currency = c.store.Currency[:0]",
+      "test": "internal/modules/seller ^TestStoreFactsCarryTheStoreCurrency$",
+      "why": "seller 的 StoreFacts 沒填幣別"
+    },
+    {
+      "id": "web-seller-coupon-threshold-not-money",
+      "stack": "website",
+      "file": "website/lib/seller/repo.ts",
+      "old": "thresholdAmount: minorToMoney(\n\t\t\t\tcurrency,\n\t\t\t\tBigInt(Math.trunc(Number(body.min_spend ?? 0))),\n\t\t\t),",
+      "new": "thresholdAmount: undefined,",
+      "test": "lib/coupons/repo.unit.test.ts writes discount and threshold as Money in the store currency",
+      "why": "賣家券建立請求沒帶門檻 Money（沒有門檻時也必須送 0 元的同幣別 Money）"
+    },
+    {
+      "id": "web-seller-coupon-currency-lost",
+      "stack": "website",
+      "file": "website/lib/seller/repo.ts",
+      "old": "const currency = store.store?.currencyCode;",
+      "new": "const currency = \"\";",
+      "test": "lib/coupons/repo.unit.test.ts writes discount and threshold as Money in the store currency",
+      "why": "賣家券寫入丟掉店家幣別"
+    },
+    {
+      "id": "web-seller-coupon-missing-currency-guard",
+      "stack": "website",
+      "file": "website/lib/seller/repo.ts",
+      "old": "const store = await sellerStorefrontRepo.fetchMyStore();\n\tconst currency = store.store?.currencyCode;\n\tif (!currency) throw new MoneyError(\"store currency is missing\");",
+      "new": "const currency = \"TWD\";",
+      "test": "lib/coupons/repo.unit.test.ts refuses to create when the store currency is unknown",
+      "why": "賣家券寫入不讀店家幣別，直接寫死"
+    },
+    {
+      "id": "web-checkout-order-amount-currency-lost",
+      "stack": "website",
+      "file": "website/lib/coupons/repo.ts",
+      "old": "orderAmount: minorToMoney(currency, orderAmount) },",
+      "new": "orderAmount: { currencyCode: \"\", units: orderAmount, nanos: 0 } },",
+      "test": "lib/coupons/repo.unit.test.ts sends the checkout order amount as Money in the cart currency",
+      "why": "選券試算的訂單金額沒帶購物車幣別"
+    },
+    {
+      "id": "web-checkout-skip-without-currency-removed",
+      "stack": "website",
+      "file": "website/lib/coupons/repo.ts",
+      "old": "\t\t!currency ||\n",
+      "new": "",
+      "test": "lib/coupons/repo.unit.test.ts skips the checkout query when the cart currency is unknown",
+      "why": "拿不到購物車幣別時仍送出試算"
+    },
+    {
+      "id": "web-cart-coupons-hook-drops-currency",
+      "stack": "website",
+      "file": "website/lib/hooks/useCartCoupons.ts",
+      "old": "\t\t\t\t\tcurrency: currency ?? undefined,\n",
+      "new": "",
+      "test": "lib/hooks/useCartCoupons.unit.test.ts debounces checkout changes",
+      "why": "選券 hook 沒把購物車幣別傳給試算"
+    },
+    {
+      "id": "web-cart-coupons-hook-enabled-without-currency",
+      "stack": "website",
+      "file": "website/lib/hooks/useCartCoupons.ts",
+      "old": "Boolean(storeId) && Boolean(currency) && orderAmount > BigInt(0)",
+      "new": "Boolean(storeId) && orderAmount > BigInt(0)",
+      "test": "lib/hooks/useCartCoupons.unit.test.ts does not list vouchers when the cart currency is unknown",
+      "why": "沒有購物車幣別時選券 hook 仍啟用"
+    },
+    {
+      "id": "web-cart-client-drops-group-currency",
+      "stack": "website",
+      "file": "website/features/cart/CartClient.tsx",
+      "old": "currency: activeGroup?.selectedSubtotal?.currencyCode || null,",
+      "new": "currency: null,",
+      "test": "features/cart/CartClient.quantity.unit.test.ts asks for coupons in the currency of the active cart group",
+      "why": "購物車沒把該店家的幣別交給選券"
+    },
+    {
+      "id": "admin-coupon-threshold-currency-lost",
+      "stack": "admin",
+      "file": "admin/src/app/admin/coupons/coupon-management.ts",
+      "old": "thresholdAmount: minorToMoney(\n\t\t\tDEFAULT_CURRENCY,\n\t\t\tBigInt(form.threshold || \"0\"),\n\t\t),",
+      "new": "thresholdAmount: undefined,",
+      "test": "tests/coupon-management.test.ts 沒有門檻時送 0 元的同幣別 Money",
+      "why": "平台券建立請求沒帶門檻 Money"
+    },
+    {
+      "id": "admin-coupon-discount-currency-lost",
+      "stack": "admin",
+      "file": "admin/src/app/admin/coupons/coupon-management.ts",
+      "old": "amount: minorToMoney(\n\t\t\t\t\t\t\tDEFAULT_CURRENCY,\n\t\t\t\t\t\t\tBigInt(form.discount.amount),\n\t\t\t\t\t\t),",
+      "new": "amount: minorToMoney(\"\", BigInt(form.discount.amount)),",
+      "test": "tests/coupon-management.test.ts 沒有門檻時送 0 元的同幣別 Money",
+      "why": "平台券現金折抵丟掉幣別"
+    },
+    {
+      "id": "admin-coupon-max-amount-currency-lost",
+      "stack": "admin",
+      "file": "admin/src/app/admin/coupons/coupon-management.ts",
+      "old": "maxAmount: minorToMoney(\n\t\t\t\t\t\t\tDEFAULT_CURRENCY,\n\t\t\t\t\t\t\tBigInt(form.discount.maxDiscount),\n\t\t\t\t\t\t),",
+      "new": "maxAmount: minorToMoney(\"\", BigInt(form.discount.maxDiscount)),",
+      "test": "tests/coupon-management.test.ts 建立平台活動把不限與數量分別映射",
+      "why": "平台券百分比折抵上限丟掉幣別"
+    },
+    {
+      "id": "admin-coupon-amount-text-missing-accepted",
+      "stack": "admin",
+      "file": "admin/src/app/admin/coupons/coupon-management.ts",
+      "old": "if (money === undefined) throw new MoneyError(\"amount is missing\");\n\treturn moneyToMinor(money).toString();",
+      "new": "return money === undefined ? \"0\" : moneyToMinor(money).toString();",
+      "test": "tests/coupon-management.test.ts 顯示把 Money 轉回最小單位",
+      "why": "金額缺值時顯示 0 而不是拒絕"
+    }
+  ]
+}

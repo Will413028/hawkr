@@ -85,7 +85,7 @@ func TestListVouchersCheckoutUsesTheLockChecks(t *testing.T) {
 	ok := f.claim(f.campaign(func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = 200 }), buyer1)
 	f.claim(f.campaign(func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = 5000 }), buyer1)
 	f.claim(f.sellerCampaign(storeB), buyer1)
-	co := &coupon.Checkout{StoreID: storeA, OrderAmount: 1000}
+	co := &coupon.Checkout{StoreID: storeA, OrderCurrency: "TWD", OrderAmount: 1000}
 	p, err := f.m.ListVouchers(context.Background(), coupon.VoucherListInput{BuyerID: buyer1, Checkout: co})
 	if err != nil || len(p.Vouchers) != 1 || p.Vouchers[0].Voucher.ID != ok.ID || p.Vouchers[0].EstimatedDiscount != 100 {
 		t.Fatalf("結帳列表：err=%v %+v", err, p.Vouchers)
@@ -244,7 +244,7 @@ func TestListVouchersCheckoutAsksStoresOncePerStore(t *testing.T) {
 		f.claim(f.sellerCampaign(storeA), buyer1)
 	}
 	f.stores.calls.Store(0)
-	p, err := f.m.ListVouchers(context.Background(), coupon.VoucherListInput{BuyerID: buyer1, Checkout: &coupon.Checkout{StoreID: storeA, OrderAmount: 1000}})
+	p, err := f.m.ListVouchers(context.Background(), coupon.VoucherListInput{BuyerID: buyer1, Checkout: &coupon.Checkout{StoreID: storeA, OrderCurrency: "TWD", OrderAmount: 1000}})
 	if err != nil || len(p.Vouchers) != 3 {
 		t.Fatalf("結帳列表：err=%v %d", err, len(p.Vouchers))
 	}

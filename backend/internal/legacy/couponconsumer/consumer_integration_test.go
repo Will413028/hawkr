@@ -25,7 +25,7 @@ func (allBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) { ret
 type openFacts struct{}
 
 func (openFacts) StoreFacts(_ context.Context, storeID int64) (coupon.StoreFact, error) {
-	return coupon.StoreFact{StoreID: storeID, Exists: true, FirstExposed: true}, nil
+	return coupon.StoreFact{StoreID: storeID, Currency: "TWD", Exists: true, FirstExposed: true}, nil
 }
 
 var now = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -41,6 +41,7 @@ func TestReplayedOrderCompletedProjectsOnceAndDrivesMemberEligibility(t *testing
 	ctx := context.Background()
 
 	camp, err := m.CreateCampaign(ctx, coupon.CreateCampaignInput{
+		Currency:     "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "會員券", DiscountType: coupon.DiscountCash, DiscountAmount: 50, StartAt: now.Add(-time.Hour), EndAt: now.Add(24 * time.Hour)},
 		TargetType:   coupon.TargetMember, StoreID: 5, Issuer: coupon.Issuer{StoreID: 5},
 	})

@@ -19,6 +19,7 @@ type CouponCouponCampaign struct {
 	DiscountPercent   *int32
 	MaxDiscountAmount *int64
 	ThresholdAmount   int64
+	Currency          string
 	TargetType        string
 	StoreID           *int64
 	IssuerType        string
