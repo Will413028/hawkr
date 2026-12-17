@@ -40,7 +40,7 @@ PaymentIntent 確認成功的回應裡，`latest_charge.balance_transaction` 是
 
 - 入帳幣別是 `usd`；`amount` 是換匯後的毛額，`exchange_rate` 是每 1 TWD 換多少 USD。
 - 手續費兩筆都以 usd 計：處理費（2.9% ＋ 30 分：1005 → 59）與換匯費（毛額的 1%：1005 → 10）。
-- 入帳金額在付款成功當下讀不到，要之後再讀。哪一個 webhook 事件帶著它沒有量。
+- 入帳金額在付款成功當下讀不到，要之後再讀。文件（docs.stripe.com/payments/payment-intents/asynchronous-capture，2026-12-18 讀取，未實測）：`balance_transaction` 填入時發 `charge.updated`，Stripe 承諾在付款確認成功後 1 小時內送出。
 
 ## F3 以 `source_transaction` 轉帳的幣別與上限（量到）
 
@@ -81,7 +81,7 @@ POST /v1/refunds（不帶 amount）
 - 退款以收款幣別（twd）指定，上限以 twd 計；平台餘額以 usd 扣。
 - 每筆退款各自換匯並四捨五入：三筆部分退款合計扣 335 ＋ 101 ＋ 570 = **1006**，比收款毛額 1005 多 1 分。一次全額退款則剛好等於毛額（302）。
 - 手續費不退：退款的 `fee` 是 0，收款時的處理費與換匯費都留在 Stripe。全額退款一筆 NT$333 的付款，平台淨損 69 分（多筆部分退款時再加捨入差）。文件（docs.stripe.com/refunds）：「Stripe's processing fees from the original transaction aren't returned.」
-- 這次所有退款的 `exchange_rate` 都等於收款時的 0.0301918，但收款與退款相隔不到 5 分鐘，**不能區分**「退款沿用收款匯率」與「退款用當下匯率、而匯率剛好沒變」。文件（docs.stripe.com/refunds、docs.stripe.com/currencies、docs.stripe.com/connect/currencies）沒有寫退款用哪個匯率。匯差方向因此沒有量到，見「未量到」。
+- 這一節所有退款的 `exchange_rate` 都等於收款時的 0.0301918，但收款與退款相隔不到 5 分鐘，匯率沒有變；匯率變動後的退款見 F6。
 
 ## F5 轉帳撤回與退款的關係（量到）
 
@@ -106,21 +106,44 @@ POST /v1/refunds（不帶 amount）
 
 - 撤回沒有匯率（`exchange_rate: null`）：轉帳與撤回都在入帳幣別內，不換匯。
 
+## F6 匯率變動後的退款用退款當下的匯率（量到）
+
+2026-12-17 16:11 UTC（F1–F5 之後約 2 小時）新建一筆 10000 twd 的收款，匯率已經不同：
+
+```
+{"id":"ch_3UnhGsRPCx5baPmE0fpTBBDD","amount":10000,"currency":"twd","bt":{"amount":302,"currency":"usd","fee":42,"exchange_rate":0.0301815}}
+```
+
+接著對 F3 留下的 `ch_3UnfI7RPCx5baPmE1BIHtVBU`（收款匯率 0.0301918，當時 `amount_refunded=11100`）退兩筆：
+
+```
+POST /v1/refunds amount=11100
+{"id":"re_3UnfI7RPCx5baPmE1H3ZKgi9","amount":11100,"currency":"twd","status":"succeeded","bt":{"id":"txn_3UnfI7RPCx5baPmE1MGnZOFl","amount":-335,"currency":"usd","fee":0,"net":-335,"exchange_rate":0.0301815,"type":"refund"}}
+POST /v1/refunds amount=11081
+{"id":"re_3UnfI7RPCx5baPmE1Mi9kHdi","amount":11081,"currency":"twd","status":"succeeded","bt":{"id":"txn_3UnfI7RPCx5baPmE1M6iqjwW","amount":-334,"currency":"usd","fee":0,"net":-334,"exchange_rate":0.0301815,"type":"refund"}}
+```
+
+- 退款的 `exchange_rate` 是退款當下的匯率（0.0301815），不是收款時的（0.0301918）。
+- 扣款金額也照當下匯率：11081 是刻意挑的金額，收款匯率會得 335（11081 × 0.0301918 = 334.56），當下匯率得 334（11081 × 0.0301815 = 334.44）；量到 −334。第一筆 11100 在兩個匯率下都是 335，分不出來。
+- 匯差方向：退款時 TWD 比收款時貴（匯率上升），平台被扣的 usd 比當初入帳的多；TWD 變便宜則少扣。這次匯率下降 0.034%，平台少扣。
+- 文件（docs.stripe.com/payments/currencies/localize-prices「Conversions on disputes and refunds」）與量到的一致：退款以當下匯率換算，從餘額扣的金額可能比原付款多或少，顧客一律拿回原幣別的原金額。爭議款（dispute）同一規則，沒有實測。
+- 量到的範圍：兩筆退款、匯率變動 0.034%、相隔 2 小時。沒有量：隔日或更大的匯率變動（機制相同，幅度不同）。
+
 ## 對 2b5a3c 設計的含意（推論，不是量到的）
 
 1. adapter 的 Stripe 小數位表：TWD 是 2；送出時訂單金額（元）× 100。
 2. 付款列要存入帳幣別、入帳毛額、手續費與匯率，而且是付款成功之後另一次讀取才拿得到；在那之前不能排轉帳金額。
 3. 多張訂單的分攤基數要選：分攤毛額（手續費由平台負擔）或分攤淨額。Stripe 的轉帳上限是毛額，兩種都做得到。
-4. 部分退款的入帳金額不能由「訂單金額 × 收款匯率」自行算出後當成事實：逐筆捨入會讓合計偏離毛額，要讀每筆退款的 balance transaction。撤回金額要另外決定（退款的入帳金額、或依比例），兩者的差額與不退的手續費要有歸屬。
+4. 部分退款的入帳金額不能由「訂單金額 × 收款匯率」自行算出後當成事實：退款用當下匯率（F6），逐筆捨入也會讓合計偏離毛額，要讀每筆退款的 balance transaction。撤回金額要另外決定（退款的入帳金額、或依比例），兩者的差額與不退的手續費要有歸屬。
 5. 平台結帳要擋掉換算後不到 US$0.50 的付款，或把 `amount_too_small` 當成永久錯誤呈現。
 
 ## 未量到
 
-- **匯率變動後退款的入帳金額**（匯差方向）：同一個工作階段內匯率不變，量不到；文件沒寫。`ch_3UnfI7RPCx5baPmE1BIHtVBU` 留有 22200 twd 未退、已轉出 670 usd，隔日以上對它退款，比對退款 balance transaction 的 `exchange_rate` 與 0.0301918 就能分辨。2b5a3c 開工時先做這一筆。
-- 入帳金額由哪個 webhook 事件送達。
+- `charge.updated` 實際送達的時間與內容（只讀了文件）。
+- 轉帳撤回的上限在退款匯差下的行為：退款扣的 usd 多於當初入帳時，可撤回的仍只有已轉出的金額，差額一定落在平台；沒有實測（由 F5「撤回上限是該筆轉帳尚未撤回的金額」推論）。
 - 收款帳戶端收到的款項（`destination_payment`）沒有讀；兩個帳戶都是 usd，與轉帳同幣別，沒有第二次換匯。入帳幣別與收款帳戶幣別不同的情況沒有測（sandbox 沒有非 usd 的收款帳戶）。
 - 真實匯率的波動幅度與 sandbox 匯率是否即時：沒有查。
 
 ## 留在 sandbox 的測試物件
 
-平台餘額 `pending` 在最後一次讀取時是 −559 usd，之後又有一筆收款（淨額 936）、兩筆轉帳（300、370）、一筆退款（−335）與一筆撤回（＋405），最後這段的餘額沒有再讀。都是測試模式的物件，不需要清除。
+平台餘額 `pending` 在最後一次讀取時是 −559 usd，之後又有一筆收款（淨額 936）、兩筆轉帳（300、370）、一筆退款（−335）與一筆撤回（＋405），最後這段的餘額沒有再讀。F6 又加一筆收款 `ch_3UnhGsRPCx5baPmE0fpTBBDD`（未退）與兩筆退款；`ch_3UnfI7RPCx5baPmE1BIHtVBU` 剩 19 twd 未退。都是測試模式的物件，不需要清除。
