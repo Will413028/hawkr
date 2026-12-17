@@ -299,3 +299,13 @@
 ## 修訂：D67 的資料模型部分由幣別 ADR 取代（2026-12-17）
 
 D67「port 與資料模型不帶幣別」不再成立：金額帶幣別，見 ADR `docs/adr/2026-12-17-shipping-profiles-seller-zones-money.md` S4 與其修訂。Stripe adapter 怎麼換算幣別，在 B8 計畫步驟 2b5a3 另行決定，在那之前維持現狀。
+
+## 修訂：Stripe 以訂單幣別收款、入帳幣別轉帳（Will 2026-12-17）
+
+取代 D67 的「以 USD 收付、訂單整數金額照搬成 cent」。Stripe adapter 以訂單幣別收款與退款（金額用 adapter 自己的 Stripe 小數位表換算，不用平台幣別表：Stripe 對 TWD 的收款金額是兩位小數的表示法）；收款成功後讀 balance transaction，記下入帳幣別與金額；轉帳、撤回、補款以入帳幣別計。這是跨幣別市集在 Stripe 上的標準做法。
+
+- 未採：port 帶幣別但 Stripe 把 TWD 標成 `usd`、面額照搬：帳上只有一種幣別、工作量小，但 Stripe 端不是真的訂單幣別，Stripe 用於正式環境時要重做。
+- 未採：Stripe 只接受等於入帳幣別的訂單：沒有換匯，但要先開放美國賣家（地址 ADR A2 另案）。
+- 代價：payment 的轉帳、撤回、補款、收入與 admin payment 都有第二種幣別；分攤與捨入、退款匯差的歸屬、賣家收入的呈現幣別，在 B8 計畫步驟 2b5a3c 依 sandbox 實測另行決定。
+
+比較見 `backend/docs/plans/2026-12-16-b8-ordering/payment-currency-brief.md` P1。
