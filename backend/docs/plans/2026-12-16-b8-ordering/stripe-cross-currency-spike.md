@@ -1,0 +1,126 @@
+# Spike：Stripe 跨幣別結算的事實（B8 2b5a3b）
+
+2026-12-17 在 Stripe sandbox（hawkr-dev）以 REST API 直接實測，不經產品程式。每一條標明「量到」（貼原始回應的欄位）或「文件」（附網址，未實測）。金額都是 Stripe API 的整數欄位原值。
+
+## 環境
+
+```
+GET /v1/account
+{"id":"acct_1UXPj9RPCx5baPmE","country":"US","default_currency":"usd","type":"standard"}
+```
+
+兩個收款帳戶（connected account）都是 US、`default_currency=usd`、`capabilities.transfers=active`：A `acct_1Ube4FRCeiuh2SHH`、B `acct_1UbdzlI76fNujGUW`。付款方式一律 `pm_card_visa`（美國卡），`transfer_group=spike-2b5a3b-1797516184`。
+
+## F1 TWD 收款金額是兩位小數表示法（量到）
+
+`POST /v1/payment_intents`，`currency=twd`、`confirm=true`：
+
+| 送出的 `amount` | 結果 |
+|---|---|
+| `10000` | `succeeded`，入帳 `302` usd |
+| `10050` | `succeeded`，入帳 `303` usd |
+| `33300` | `succeeded`，入帳 `1005` usd |
+| `100` | `amount_too_small`：`Amount must convert to at least 50 cents. $1.00 TWD converts to approximately $0.03 USD.` |
+| `1000` | `amount_too_small`：`Amount must convert to at least 50 cents. $10.00 TWD converts to approximately $0.30 USD.` |
+
+- `amount=10000` 是 NT$100：100 × 0.0301918 = 3.019 → `302`。若 TWD 是零小數位，`10000` 會是 NT$10,000（約 US$302），與入帳 US$3.02 不符。
+- `amount=10050`（NT$100.50）被接受：Stripe 不要求 TWD 收款金額是 100 的倍數。平台幣別表的 TWD 小數位是 0，所以 adapter 送出的值一定是 100 的倍數。
+- 最低收款額以入帳幣別計：換算後不到 US$0.50 就拒絕，依當日匯率約 NT$17 以下的付款建不起來（NT$10 被拒是量到的，NT$17 是由匯率推算）。
+- 文件（docs.stripe.com/currencies）：「Stripe treats TWD as a zero-decimal currency for payouts, even though you can charge two-decimal amounts.」
+
+## F2 入帳幣別、金額、匯率與手續費（量到）
+
+PaymentIntent 確認成功的回應裡，`latest_charge.balance_transaction` 是 `null`；約 5 秒後 `GET /v1/charges/{id}?expand[]=balance_transaction` 才有值：
+
+```
+{"id":"ch_3UnfGuRPCx5baPmE1ooUji6k","amount":10000,"currency":"twd","bt":{"id":"txn_3UnfGuRPCx5baPmE1Jt45m4d","amount":302,"currency":"usd","fee":42,"net":260,"exchange_rate":0.0301918,"status":"pending","available_on":1798070400,"fee_details":[{"amount":39,"currency":"usd","description":"Stripe processing fees","type":"stripe_fee"},{"amount":3,"currency":"usd","description":"Stripe currency conversion fee","type":"stripe_fee"}]}}
+{"id":"ch_3UnfGvRPCx5baPmE0EQXEEn6","amount":10050,"currency":"twd","bt":{"id":"txn_3UnfGvRPCx5baPmE0rGiblhF","amount":303,"currency":"usd","fee":42,"net":261,"exchange_rate":0.0301918,"status":"pending","fee_details":[{"amount":39,"description":"Stripe processing fees"},{"amount":3,"description":"Stripe currency conversion fee"}]}}
+{"id":"ch_3UnfGyRPCx5baPmE0dxHlKSY","amount":33300,"currency":"twd","bt":{"id":"txn_3UnfGyRPCx5baPmE0lWypnmu","amount":1005,"currency":"usd","fee":69,"net":936,"exchange_rate":0.0301918,"status":"pending","fee_details":[{"amount":59,"description":"Stripe processing fees"},{"amount":10,"description":"Stripe currency conversion fee"}]}}
+```
+
+- 入帳幣別是 `usd`；`amount` 是換匯後的毛額，`exchange_rate` 是每 1 TWD 換多少 USD。
+- 手續費兩筆都以 usd 計：處理費（2.9% ＋ 30 分：1005 → 59）與換匯費（毛額的 1%：1005 → 10）。
+- 入帳金額在付款成功當下讀不到，要之後再讀。哪一個 webhook 事件帶著它沒有量。
+
+## F3 以 `source_transaction` 轉帳的幣別與上限（量到）
+
+對 `ch_3UnfGyRPCx5baPmE0dxHlKSY`（33300 twd，毛額 1005、淨額 936 usd）依序送出：
+
+| 請求 | 結果 |
+|---|---|
+| `amount=10000` `currency=twd` → A | 拒絕：`The currency of source_transaction's balance transaction (usd) must be the same as the transfer currency (twd)` |
+| `amount=1006` `currency=usd` → A | 拒絕：`Transfers using this transaction as a source must not exceed the source amount of $10.05.` |
+| `amount=600` `currency=usd` → A | 成功 `tr_3UnfGyRPCx5baPmE0xjZQKD9` |
+| `amount=406` `currency=usd` → B | 拒絕：`…must not exceed the source amount of $10.05. (There is already a transfer using this source, amounting to $6.00.)` |
+| `amount=405` `currency=usd` → B | 成功 `tr_3UnfGyRPCx5baPmE0HIu2k3e` |
+| `amount=100` `currency=usd` → A，不帶 `source_transaction` | 拒絕 `balance_insufficient` |
+
+- 轉帳幣別必須是入帳幣別（2026-11-23 的實測重測後仍成立）。
+- 同一筆收款的轉帳總額上限是入帳**毛額**（1005），不是扣掉手續費的淨額（936）。把毛額全數轉出時，手續費 69 由平台餘額負擔：轉出後平台 `pending` 是 452 = 260 ＋ 261 ＋ 936 − 600 − 405。
+- 收款還在 `pending` 時就能建立帶 `source_transaction` 的轉帳；不帶的要有可用餘額（補款走這條路）。
+- 部分退款後上限跟著降。對另一筆 33300 twd 的收款 `ch_3UnfI7RPCx5baPmE1BIHtVBU`：先轉 300，退款 11100 twd（入帳 −335）後，再轉 371 被拒（`…must not exceed the source amount of $6.70. (Source available amount change could be linked to partial/complete refunds of the charge. And there are already 1 transfers using this source, amounting to $3.00.)`），轉 370 成功。上限＝毛額 − 已退款的入帳金額 − 已轉帳金額。
+- 全額退款後再轉帳被拒：`…must not exceed the source amount of $0.00.`
+
+## F4 TWD 退款後的入帳金額（量到）
+
+對 `ch_3UnfGyRPCx5baPmE0dxHlKSY`（33300 twd，毛額 1005 usd）：
+
+```
+POST /v1/refunds amount=11100
+{"id":"re_3UnfGyRPCx5baPmE0gNNLXgU","amount":11100,"currency":"twd","status":"succeeded","bt":{"amount":-335,"currency":"usd","fee":0,"net":-335,"exchange_rate":0.0301918,"type":"refund","fee_details":[]}}
+POST /v1/refunds amount=3333
+{"id":"re_3UnfGyRPCx5baPmE08N94IWg","amount":3333,"currency":"twd","status":"succeeded","bt":{"amount":-101,"currency":"usd","fee":0,"net":-101,"exchange_rate":0.0301918,"type":"refund","fee_details":[]}}
+POST /v1/refunds amount=20000
+{"error":{"message":"Refund amount ($200.00) is greater than unrefunded amount on charge ($188.67)"}}
+POST /v1/refunds（不帶 amount）
+{"id":"re_3UnfGyRPCx5baPmE0EFymwVw","amount":18867,"currency":"twd","status":"succeeded","bt":{"amount":-570,"currency":"usd","fee":0,"net":-570,"exchange_rate":0.0301918,"type":"refund","fee_details":[]}}
+```
+
+對 `ch_3UnfGuRPCx5baPmE1ooUji6k`（10000 twd，毛額 302）全額退款：入帳 `-302`。
+
+- 退款以收款幣別（twd）指定，上限以 twd 計；平台餘額以 usd 扣。
+- 每筆退款各自換匯並四捨五入：三筆部分退款合計扣 335 ＋ 101 ＋ 570 = **1006**，比收款毛額 1005 多 1 分。一次全額退款則剛好等於毛額（302）。
+- 手續費不退：退款的 `fee` 是 0，收款時的處理費與換匯費都留在 Stripe。全額退款一筆 NT$333 的付款，平台淨損 69 分（多筆部分退款時再加捨入差）。文件（docs.stripe.com/refunds）：「Stripe's processing fees from the original transaction aren't returned.」
+- 這次所有退款的 `exchange_rate` 都等於收款時的 0.0301918，但收款與退款相隔不到 5 分鐘，**不能區分**「退款沿用收款匯率」與「退款用當下匯率、而匯率剛好沒變」。文件（docs.stripe.com/refunds、docs.stripe.com/currencies、docs.stripe.com/connect/currencies）沒有寫退款用哪個匯率。匯差方向因此沒有量到，見「未量到」。
+
+## F5 轉帳撤回與退款的關係（量到）
+
+- 退款不會撤回轉帳。上面三筆退款把收款全額退完後：
+
+  ```
+  {"id":"tr_3UnfGyRPCx5baPmE0xjZQKD9","amount":600,"amount_reversed":0,"reversed":false}
+  {"id":"tr_3UnfGyRPCx5baPmE0HIu2k3e","amount":405,"amount_reversed":0,"reversed":false}
+  ```
+
+  此時平台餘額 `pending` 是 −856 usd（452 − 335 − 101 − 570 − 302）：退款全由平台先墊。
+- 撤回是獨立的呼叫，以入帳幣別計，上限是該筆轉帳尚未撤回的金額；收款已全額退款後仍可撤回：
+
+  ```
+  POST /v1/transfers/tr_3UnfGyRPCx5baPmE0xjZQKD9/reversals amount=200
+  {"id":"trr_1UnfHsRPCx5baPmENELpVjir","amount":200,"currency":"usd","bt":{"amount":200,"currency":"usd","type":"transfer_refund","exchange_rate":null}}
+  POST …/reversals amount=500
+  {"error":{"message":"This transfer only has ($4.00) remaining to reverse. We cannot reverse ($5.00)."}}
+  POST …/reversals（不帶 amount）
+  {"id":"trr_1UnfHuRPCx5baPmEDKfyRWm9","amount":400,"currency":"usd"}
+  ```
+
+- 撤回沒有匯率（`exchange_rate: null`）：轉帳與撤回都在入帳幣別內，不換匯。
+
+## 對 2b5a3c 設計的含意（推論，不是量到的）
+
+1. adapter 的 Stripe 小數位表：TWD 是 2；送出時訂單金額（元）× 100。
+2. 付款列要存入帳幣別、入帳毛額、手續費與匯率，而且是付款成功之後另一次讀取才拿得到；在那之前不能排轉帳金額。
+3. 多張訂單的分攤基數要選：分攤毛額（手續費由平台負擔）或分攤淨額。Stripe 的轉帳上限是毛額，兩種都做得到。
+4. 部分退款的入帳金額不能由「訂單金額 × 收款匯率」自行算出後當成事實：逐筆捨入會讓合計偏離毛額，要讀每筆退款的 balance transaction。撤回金額要另外決定（退款的入帳金額、或依比例），兩者的差額與不退的手續費要有歸屬。
+5. 平台結帳要擋掉換算後不到 US$0.50 的付款，或把 `amount_too_small` 當成永久錯誤呈現。
+
+## 未量到
+
+- **匯率變動後退款的入帳金額**（匯差方向）：同一個工作階段內匯率不變，量不到；文件沒寫。`ch_3UnfI7RPCx5baPmE1BIHtVBU` 留有 22200 twd 未退、已轉出 670 usd，隔日以上對它退款，比對退款 balance transaction 的 `exchange_rate` 與 0.0301918 就能分辨。2b5a3c 開工時先做這一筆。
+- 入帳金額由哪個 webhook 事件送達。
+- 收款帳戶端收到的款項（`destination_payment`）沒有讀；兩個帳戶都是 usd，與轉帳同幣別，沒有第二次換匯。入帳幣別與收款帳戶幣別不同的情況沒有測（sandbox 沒有非 usd 的收款帳戶）。
+- 真實匯率的波動幅度與 sandbox 匯率是否即時：沒有查。
+
+## 留在 sandbox 的測試物件
+
+平台餘額 `pending` 在最後一次讀取時是 −559 usd，之後又有一筆收款（淨額 936）、兩筆轉帳（300、370）、一筆退款（−335）與一筆撤回（＋405），最後這段的餘額沒有再讀。都是測試模式的物件，不需要清除。
