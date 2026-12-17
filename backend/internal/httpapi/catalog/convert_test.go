@@ -24,7 +24,7 @@ func fullProduct(status catalog.ProductStatus) catalog.Product {
 	asset := uuid.UUID{9}
 	return catalog.Product{
 		ID: uuid.UUID{1}, StoreID: 9002, CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
-		MinPrice: 100, MaxPrice: 120, SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6,
+		MinPrice: 100, MaxPrice: 120, Currency: "TWD", SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6,
 		Description: []catalog.Block{
 			{Kind: catalog.BlockParagraph, Text: "好吃"},
 			{Kind: catalog.BlockImage, Image: &catalog.Image{AssetID: asset, ObjectKey: "img/d", Alt: "描述圖"}},
@@ -33,7 +33,7 @@ func fullProduct(status catalog.ProductStatus) catalog.Product {
 		},
 		Gallery:           []catalog.Image{{AssetID: uuid.UUID{8}, ObjectKey: "img/g", Alt: "主圖"}},
 		Axes:              []catalog.Axis{{Name: "顏色", Values: []string{"紅", "藍"}}},
-		Skus:              []catalog.Sku{{ID: uuid.UUID{3}, Option1: "紅", Option2: "S", Price: 100, CompareAtPrice: &cmp, StockQty: 4}, {ID: uuid.UUID{4}, Option1: "藍", Price: 120, StockQty: 0}},
+		Skus:              []catalog.Sku{{ID: uuid.UUID{3}, Option1: "紅", Option2: "S", Price: 100, CompareAtPrice: &cmp, Currency: "TWD", StockQty: 4}, {ID: uuid.UUID{4}, Option1: "藍", Price: 120, Currency: "TWD", StockQty: 0}},
 		Hashtags:          []catalog.Hashtag{{Name: "tea", Display: "Tea"}},
 		CreatedAt:         first.Add(-time.Hour),
 		UpdatedAt:         first.Add(time.Hour),
@@ -48,7 +48,7 @@ func fullSummary(status catalog.ProductStatus, stock int32) catalog.ProductSumma
 	sku := uuid.UUID{3}
 	return catalog.ProductSummary{
 		ID: uuid.UUID{1}, StoreID: 9002, CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
-		MinPrice: 100, MaxPrice: 120, SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6, CoverKey: "img/cover",
+		MinPrice: 100, MaxPrice: 120, Currency: "TWD", SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6, CoverKey: "img/cover",
 		CreatedAt: first.Add(-time.Hour), TotalStock: stock, SingleSkuID: &sku, LowStockThreshold: &low, Version: 13,
 		CompareAtMinPrice: new(int64(130)), CompareAtMaxPrice: new(int64(150)),
 	}
@@ -86,7 +86,7 @@ func walk(m protoreflect.Message, path string, all, set map[string]bool) {
 			for j := range l.Len() {
 				walk(l.Get(j).Message(), name+"[].", all, set)
 			}
-		case f.Message() != nil && !f.IsMap() && f.Message().FullName() != "google.protobuf.Timestamp":
+		case f.Message() != nil && !f.IsMap() && f.Message().FullName() != "google.protobuf.Timestamp" && f.Message().FullName() != "google.type.Money":
 			walk(m.Get(f).Message(), name+".", all, set)
 		}
 	}
@@ -128,7 +128,7 @@ func TestPublicProductMapsEveryField(t *testing.T) {
 	if got.GetGallery()[0].GetAssetId() != "" {
 		t.Fatal("公開讀取不帶資產 ID")
 	}
-	if got.GetSkus()[0].GetCompareAtPrice() != 150 || got.GetSkus()[0].GetOption2() != "S" {
+	if got.GetSkus()[0].GetCompareAtPrice().GetUnits() != 150 || got.GetSkus()[0].GetCompareAtPrice().GetCurrencyCode() != "TWD" || got.GetSkus()[0].GetOption2() != "S" {
 		t.Fatalf("SKU 的選項與原價 = %v", got.GetSkus()[0])
 	}
 	if len(got.GetDescription()) != 4 || got.GetDescription()[1].GetImage().GetImage() == nil ||
@@ -236,12 +236,15 @@ func TestSellerProductMapsEveryField(t *testing.T) {
 
 func TestSellerSkuAfterStockChange(t *testing.T) {
 	t.Parallel()
-	sku := catalog.Sku{ID: uuid.UUID{3}, Option1: "S", Price: 120, StockQty: 4}
-	got := sellerSku(catalog.SkuState{Sku: sku, Availability: catalog.AvailabilityInStock})
-	if got.GetId() != sku.ID.String() || got.GetOption1() != "S" || got.GetPrice() != 120 || got.GetStockQty() != 4 || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
+	sku := catalog.Sku{ID: uuid.UUID{3}, Option1: "S", Price: 120, Currency: "TWD", StockQty: 4}
+	got, err := sellerSku(catalog.SkuState{Sku: sku, Availability: catalog.AvailabilityInStock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.GetId() != sku.ID.String() || got.GetOption1() != "S" || got.GetPrice().GetUnits() != 120 || got.GetStockQty() != 4 || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
 		t.Fatalf("sku = %v", got)
 	}
-	if got := sellerSku(catalog.SkuState{Sku: sku, Availability: catalog.AvailabilityDiscontinued}); got.GetStockQty() != 4 || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED {
+	if got, err := sellerSku(catalog.SkuState{Sku: sku, Availability: catalog.AvailabilityDiscontinued}); err != nil || got.GetStockQty() != 4 || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED {
 		t.Fatalf("不可購買的 SKU = %v", got)
 	}
 }
@@ -281,7 +284,7 @@ func TestToInputCarriesEveryField(t *testing.T) {
 			{},
 		},
 		Axes: []*pb.OptionAxisInput{{Name: "色", Values: []string{"紅"}}},
-		Skus: []*pb.SkuInput{{Option1: "紅", Option2: "S", Price: 100, CompareAtPrice: &cmp, InitialStock: 8}},
+		Skus: []*pb.SkuInput{{Option1: "紅", Option2: "S", Price: twd(100), CompareAtPrice: twd(cmp), InitialStock: 8}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -298,7 +301,7 @@ func TestToInputCarriesEveryField(t *testing.T) {
 		t.Fatalf("描述 = %+v", d)
 	}
 	s := in.Skus[0]
-	if in.Axes[0].Name != "色" || s.Option1 != "紅" || s.Option2 != "S" || s.Price != 100 || *s.CompareAtPrice != 150 || s.StockQty != 8 {
+	if in.Axes[0].Name != "色" || s.Option1 != "紅" || s.Option2 != "S" || s.Price != 100 || s.Currency != "TWD" || *s.CompareAtPrice != 150 || s.StockQty != 8 {
 		t.Fatalf("選項與 SKU = %+v %+v", in.Axes, s)
 	}
 	if _, err := toInput(&pb.ProductInput{CategoryId: "nope"}); err == nil {

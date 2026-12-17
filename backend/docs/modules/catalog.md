@@ -13,15 +13,15 @@
 | 表 | 內容 |
 |---|---|
 | `categories` | 兩層分類樹；名稱 `LocalizedText`（JSONB，必有 zh-TW）；葉節點有 `shopify_taxonomy_id` |
-| `products` | 商品：`DRAFT`／`ACTIVE`／`ARCHIVED`、`deleted_at`、價格區間、反正規化計數、描述區塊 JSON、`searchable_text`（含選項軸名稱與值，pg_trgm GIN 索引）、`content_version`（etag）、`low_stock_threshold`（選填，預設 5） |
+| `products` | 商品：`DRAFT`／`ACTIVE`／`ARCHIVED`、`deleted_at`、價格區間與 `currency`（店家幣別的副本，`UNIQUE (id, currency)`）、反正規化計數、描述區塊 JSON、`searchable_text`（含選項軸名稱與值，pg_trgm GIN 索引）、`content_version`（etag）、`low_stock_threshold`（選填，預設 5） |
 | `product_option_axes`、`product_option_values` | 0–2 個選項軸與有序的值 |
-| `product_skus` | 選項值的組合；`price`、`compare_at_price`、`stock_qty`、`deleted_at` |
+| `product_skus` | 選項值的組合；`price`、`compare_at_price`、`currency`（與商品同值，`(product_id, currency)` 外鍵到 `products` 保證相等）、`stock_qty`、`deleted_at` |
 | `stock_operations`、`stock_movements` | 庫存帳本：一次操作一列（冪等鍵只有結帳的 `DEDUCT`／`RESTORE` 有，全域唯一，一個部分唯一索引；賣家的 `ADJUST`／`SET` 沒有鍵），明細是有號 delta |
 | `product_images` | 圖庫與描述圖片的資產引用 |
 | `product_hashtags` | 商品的 hashtag 值集合 |
 | `sales_orders` | 銷量累計的去重：`order_no` 主鍵，同一筆訂單只累計一次（B8 之前 Java order 的 MQ 會重送，之後退場） |
 | `restock_queue` | 補貨通知的佇列（D26）：`sku_id` 主鍵，`seq`、`due_at`、`claimed_until`（租約）、`claim_token`、`attempts`、`last_error`、`failed_at` |
-| `product_collections`、`product_collection_items` | 商品集合（D66）：`kind` 是 `RULE`（篩選欄位 `category_ids`、`price_min`／`price_max`、`hashtags`＋`hashtag_all`、`store_ids`、`on_sale` 與 `sort`）或 `MANUAL`（篩選欄位全空、`sort` 為 NULL，CHECK 強制），`version` 是 etag；人工集合的商品以 `position`（0 起、集合內唯一）排序，刪集合連帶刪項目。初版 7 個集合由 migration seed（固定 UUID `01a21100-0000-7000-8000-00000000000N`） |
+| `product_collections`、`product_collection_items` | 商品集合（D66）：`kind` 是 `RULE`（篩選欄位 `category_ids`、`price_min`／`price_max` 與 `currency`（可空，CHECK 保證只在 `price_min` 或 `price_max` 有值時才有幣別）、`hashtags`＋`hashtag_all`、`store_ids`、`on_sale` 與 `sort`）或 `MANUAL`（篩選欄位全空、`sort` 為 NULL，CHECK 強制），`version` 是 etag；人工集合的商品以 `position`（0 起、集合內唯一）排序，刪集合連帶刪項目。初版 7 個集合由 migration seed（固定 UUID `01a21100-0000-7000-8000-00000000000N`） |
 | `evidence_snapshots` | `capture_id`、商品、店家、捕捉時間、商品內容版本與凍結內容；唯一鍵 `(capture_id, content_kind, content_id, content_sha256)`，建立後不可改內容 |
 
 ## 3. 庫存
@@ -49,12 +49,14 @@
 
 - `CreateProduct` 建立草稿，transaction 的第一組語句取 seller 的 `LockNotRetired`（店家列的共享鎖，在新圖 `Confirm` 與 INSERT 之前）：退場轉移對店家列 `FOR UPDATE`，兩者序列化，店家已退場時回 NotFound 且不留商品，所以 `catalog.purge_retired_store` 清完之後不會有漏網的 live 商品（只有新增路徑要守門；其餘寫入都先 `LockOwnProduct`，退場清理已軟刪除的商品找不到）；`UpdateProduct` 整體取代內容（狀態不變）；`SetProductStatus` 切換狀態；`DeleteProduct` 設 `deleted_at` 並把它還在的 SKU 一併標刪除（不可還原，列與圖片引用保留；刪除後扣減與賣家調整找不到這些 SKU，歸還原扣減仍可，D2）。全部在一個 transaction，並以 `LockOwnProduct` 鎖商品列。鎖順序：新圖的 `Confirm` 在鎖商品列之前，既有 SKU 列在商品列之後一次依 ID 升序鎖住（與 `DeductStock` 同序）；`MarkDeleted` 要比對寫入前後的圖，在商品列鎖住之後（media 只 INSERT 不鎖既有列，見 media.md）。讀取（`Product`、`PublicProduct`）以一句 SQL 讀出商品列與全部子表，是一份快照（會被別的模組呼叫，不開 `InReadSnapshot`，backend/AGENTS.md 規則 3）。
 - 狀態（D22）：`DRAFT`、`ACTIVE`、`ARCHIVED` 任兩個都能互切，目標不是有效狀態回 `*InvalidInputError`，切成目前狀態是 no-op。切成 `ACTIVE` 時商品必須至少有 1 張主圖，ACTIVE 的商品每次 `UpdateProduct` 也一樣，否則 `ErrActiveRequiresGalleryImage`；有生效中的 `PRODUCT` 措施時，切成 `ACTIVE` 回 `ErrActiveMeasure`；有 `OPEN` 的重刊比對待審時，切成 `ACTIVE`（含已是 `ACTIVE` 的重送）回 `ErrMatchReviewPending`（`CONTENT_MATCH_REVIEW_PENDING`，failed_precondition），不寫入任何東西。從其他狀態切成 `ACTIVE` 時店家必須已設定運費（B3 R6，經 `Deps.ShippingFeeConfigured` 讀 seller），否則回 failed_precondition＋`SHIPPING_FEE_NOT_CONFIGURED`，不寫入、不發事件；已是 `ACTIVE` 的重送、下架與編輯不檢查，運費不進可見性條件。`first_published_at` 只在第一次設成 `ACTIVE` 時填，之後不變、切回其他狀態也不清除。分類必須是葉節點。措施不修改商品狀態，撤銷後原狀態立即恢復可見性。
-- 選項與 SKU（D18）：0–2 個軸，軸名稱不重複，每軸 1–50 個值且不重複；SKU 以組合辨識，每個位置的值必須在該軸的值內、沒有軸的位置為空、組合不重複；沒有軸的商品剛好一個預設 SKU；SKU 最多 100 個。價格為正整數新台幣元，`compare_at_price` 必須大於售價。更新時組合還在就更新價格（庫存不動）、新組合新增（庫存給初始值）、不在輸入的組合以 `deleted_at` 刪除。
+- 選項與 SKU（D18）：0–2 個軸，軸名稱不重複，每軸 1–50 個值且不重複；SKU 以組合辨識，每個位置的值必須在該軸的值內、沒有軸的位置為空、組合不重複；沒有軸的商品剛好一個預設 SKU；SKU 最多 100 個。價格為正整數（該幣別的最小單位，TWD 小數位 0 所以就是元），`compare_at_price` 必須大於售價。更新時組合還在就更新價格（庫存不動）、新組合新增（庫存給初始值）、不在輸入的組合以 `deleted_at` 刪除。
 - 價格區間（D19）：每次 SKU 寫入的同 transaction 以沒刪除 SKU 的最小與最大價重算 `min_price`／`max_price`。
 - 描述（D17 A）：`paragraph`（純文字）、`image`（新 token 或現有 `AssetID`，alt）、`list`（項目）、`table`（列的儲存格）。上限（D21）：區塊 100、描述圖片 20、整份描述的總字數 3000（段落、清單、表格文字合計）、清單 50 項、表格 50 列 × 10 欄、清單項與儲存格 200 字；上限寫在 `api/` 商品寫入訊息欄位的自訂 option，`uitext-gen` 生成 Go／TS／Dart 常數，DB CHECK 保留並由 drift 測試對齊。JSON 存在 `products.description`，圖片區塊只含 `asset_id`。
 - 圖片：圖庫最多 9 張（待確認）與描述圖片都在 `product_images`（`GALLERY`／`DESCRIPTION`，各自從 0 起排序）。新 token 在同 transaction 內、鎖商品列之前 `media.ConfirmFields`（公開圖片），既有的圖以 `AssetID` 引用且必須屬於這個商品；沒有被引用的現有資產同 transaction `MarkDeleted`。Confirm 或 MarkDeleted 失敗整筆回滾。同一個 token 或資產不得出現兩次。
 - hashtag（D14）：明確輸入，正規化與驗證是 `platform/hashtag`（與 social 同一份：去頭尾空白與 `#`、NFC、ASCII 小寫；字元集 a-z、0-9、漢字；1–40 字；最多 10 個）；寫入 `product_hashtags(name, display_name, position)`。
 - `searchable_text`：標題、描述文字（段落、清單項、儲存格）、hashtag 名稱、分類名稱（en，缺時 zh-TW），以單一空格相接。
+
+- 金額與幣別（ADR `2026-12-17-shipping-profiles-seller-zones-money` 修訂「S4 範圍與換算」「幣別來源在店家層」）：對外契約所有金額是 `google.type.Money`（`units` 加 `nanos`，空值是欄位不設），模組內部與 DB 存該幣別最小單位的整數加 `currency`；Money 與整數只經 `internal/platform/money` 在 handler 邊界轉換，幣別表現在只有 TWD（小數位 0，與 Stripe 對 TWD 一致，不照 ISO 4217 的 2 位）。請求的 Money 若幣別不在表內、`nanos` 超出該幣別小數位、`units` 與 `nanos` 正負號不一致、或欄位缺漏，回 `INVALID_ARGUMENT` 並指向該欄位；`compare_at_price` 的幣別必須與 `price` 相同。寫入時商品每個 SKU 的幣別必須等於店家幣別（seller `stores.currency`，由 `Deps.StoreCurrency` 在寫入 transaction 內讀取，店列已被 `LockStoreNotRetired` 鎖住），不符回 `INVALID_ARGUMENT`（`skus[].price`，reason 為幣別與店家不符）；商品與 SKU 的 `currency` 是店家幣別的副本，建立時寫入。價格篩選 `price_min`／`price_max` 的幣別必須相同，比對只在同幣別的商品之間進行；`ProductFilter` 給了價格卻沒有幣別是 `INVALID_ARGUMENT`。商品集合的價格篩選同一規則，沒有價格篩選的集合沒有幣別。證據快照內容帶商品的 `currency`。
 
 ## 6. 讀取與列表
 

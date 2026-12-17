@@ -7,6 +7,7 @@ import {
 	draftFromProduct,
 	toProductInput,
 } from "@/features/product-editor/model";
+import { minorUnits, minorUnitsOrZero } from "@/lib/money";
 import type { ProductInput } from "@/lib/products/repo";
 
 export interface SkuPriceEdit {
@@ -23,9 +24,11 @@ export function initialPriceEdits(product: SellerProduct): SkuPriceEdits {
 		product.skus.map((sku) => [
 			sku.id,
 			{
-				price: sku.price.toString(),
+				price: minorUnitsOrZero(sku.price).toString(),
 				compareAt:
-					sku.compareAtPrice === undefined ? "" : sku.compareAtPrice.toString(),
+					sku.compareAtPrice === undefined
+						? ""
+						: minorUnits(sku.compareAtPrice).toString(),
 			},
 		]),
 	);
@@ -38,6 +41,12 @@ export function priceEditsValid(edits: SkuPriceEdits): boolean {
 			(edit.compareAt.trim() === "" ||
 				WHOLE_NUMBER.test(edit.compareAt.trim())),
 	);
+}
+
+export function productCurrency(product: SellerProduct): string {
+	const code = product.skus.find((s) => s.price)?.price?.currencyCode;
+	if (!code) throw new Error("product has no priced SKU");
+	return code;
 }
 
 export function skuLabel(sku: Sku): string {
@@ -62,5 +71,5 @@ export function priceUpdateInput(
 			compareAt: edit.compareAt.trim(),
 		};
 	}
-	return toProductInput(draft);
+	return toProductInput(draft, productCurrency(product));
 }

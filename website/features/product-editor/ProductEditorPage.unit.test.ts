@@ -71,10 +71,12 @@ vi.mock("@/lib/catalog/public", () => ({
 }));
 
 import { createDelegatedScope } from "@/features/delegated-operations/state/delegated-scope";
+import { createDelegatedRepos } from "@/lib/seller-data/delegated-repos";
 import {
 	type SellerDataScope,
 	SellerDataScopeProvider,
 } from "@/lib/seller-data/scope";
+import { twd } from "@/tests/helpers/money";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import ProductEditorPage from "./ProductEditorPage";
 
@@ -90,14 +92,23 @@ function sellerScope(
 		"products.publish",
 		"imageai.enhance",
 	],
+	fetchMyStore: () => Promise<unknown> = async () => ({
+		store: { currencyCode: "TWD" },
+	}),
 ): SellerDataScope {
 	return {
 		mode: "seller",
-		repos: { media: { uploadImageFile: mocks.upload } },
+		repos: {
+			media: { uploadImageFile: mocks.upload },
+			storefront: {
+				fetchMyStore,
+			},
+		},
 		transport: createRouterTransport(({ service }) => {
 			service(SellerCatalogAppService, handlers);
 		}),
 		keys: {
+			storefront: () => ["t", "storefront"],
 			products: (params?: Record<string, unknown>) => [
 				"t",
 				"products",
@@ -133,6 +144,12 @@ function mount(scope: SellerDataScope, props: { productId?: string } = {}) {
 	return { ...rendered, client };
 }
 
+async function mountCreate(scope: SellerDataScope) {
+	const mounted = mount(scope);
+	await screen.findByLabelText(/商品名稱/);
+	return mounted;
+}
+
 function existing() {
 	return create(SellerProductSchema, {
 		id: "p-1",
@@ -142,8 +159,8 @@ function existing() {
 		etag: "etag-1",
 		axes: [{ name: "Color", values: ["Red", "Blue"] }],
 		skus: [
-			{ id: "k1", option1: "Red", price: BigInt(100), stockQty: 4 },
-			{ id: "k2", option1: "Blue", price: BigInt(120), stockQty: 6 },
+			{ id: "k1", option1: "Red", price: twd(100), stockQty: 4 },
+			{ id: "k2", option1: "Blue", price: twd(120), stockQty: 6 },
 		],
 		gallery: [{ assetId: "asset-1", alt: "" }],
 	});
@@ -169,7 +186,7 @@ afterEach(cleanup);
 describe("product editor", () => {
 	it("create sends the option axes, SKU combinations, description blocks and a request id", async () => {
 		const seen: CreateProductRequest[] = [];
-		mount(
+		await mountCreate(
 			sellerScope({
 				createProduct(req) {
 					seen.push(req);
@@ -226,8 +243,8 @@ describe("product editor", () => {
 		expect(
 			req.product?.skus.map((s) => [s.option1, s.option2, s.price]),
 		).toEqual([
-			["S", "", BigInt(30)],
-			["L", "", BigInt(45)],
+			["S", "", twd(30)],
+			["L", "", twd(45)],
 		]);
 		expect(req.product?.description[0]?.block).toEqual({
 			case: "paragraph",
@@ -238,9 +255,38 @@ describe("product editor", () => {
 		);
 	});
 
+	it("shows the load failure instead of the form when the store query fails, and retries", async () => {
+		let failing = true;
+		mount(
+			sellerScope({}, ["products.write", "products.publish"], async () => {
+				if (failing) throw new Error("store down");
+				return { store: { currencyCode: "TWD" } };
+			}),
+		);
+		const alert = await screen.findByRole("alert");
+		expect(
+			within(alert).getByRole("button", { name: "重新載入" }),
+		).toBeTruthy();
+		expect(screen.queryByLabelText(/商品名稱/)).toBeNull();
+		expect(screen.queryByRole("button", { name: "儲存" })).toBeNull();
+		failing = false;
+		fireEvent.click(within(alert).getByRole("button", { name: "重新載入" }));
+		expect(await screen.findByLabelText(/商品名稱/)).toBeTruthy();
+	});
+
+	it("shows the load failure when the store has no currency code", async () => {
+		mount(
+			sellerScope({}, ["products.write", "products.publish"], async () => ({
+				store: { currencyCode: "" },
+			})),
+		);
+		await screen.findByRole("alert");
+		expect(screen.queryByLabelText(/商品名稱/)).toBeNull();
+	});
+
 	it("does not send anything and lists the problems when required fields are missing", async () => {
 		const seen: CreateProductRequest[] = [];
-		mount(
+		await mountCreate(
 			sellerScope({
 				createProduct(req) {
 					seen.push(req);
@@ -282,8 +328,8 @@ describe("product editor", () => {
 		expect(
 			req.product?.skus.map((s) => [s.option1, s.price, s.initialStock]),
 		).toEqual([
-			["Red", BigInt(100), 4],
-			["Blue", BigInt(120), 6],
+			["Red", twd(100), 4],
+			["Blue", twd(120), 6],
 		]);
 		expect(req.product?.gallery[0]?.source).toEqual({
 			case: "assetId",
@@ -408,7 +454,7 @@ describe("product editor fix round 2", () => {
 		expect((screen.getByLabelText(/商品名稱/) as HTMLInputElement).value).toBe(
 			"My edit",
 		);
-		expect(screen.queryByRole("button", { name: "重試" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "重新載入" })).toBeNull();
 	});
 
 	it("saves unsaved edits before archiving", async () => {
@@ -456,7 +502,7 @@ describe("product editor fix round 2", () => {
 				finish = resolve;
 			}),
 		);
-		mount(sellerScope({}));
+		await mountCreate(sellerScope({}));
 		fireEvent.click(screen.getAllByTestId("uploader")[0] as HTMLElement);
 		await waitFor(() =>
 			expect(
@@ -484,7 +530,7 @@ describe("product editor fix round 2", () => {
 			stagedToken: "tok",
 		});
 		const creates: CreateProductRequest[] = [];
-		mount(
+		await mountCreate(
 			sellerScope({
 				createProduct(req) {
 					creates.push(req);
@@ -532,7 +578,7 @@ describe("product editor fix round 2", () => {
 				finish = resolve;
 			}),
 		);
-		mount(sellerScope({}));
+		await mountCreate(sellerScope({}));
 		fireEvent.click(screen.getByRole("button", { name: "加入圖片" }));
 		const uploaders = screen.getAllByTestId("uploader");
 		fireEvent.click(uploaders[uploaders.length - 1] as HTMLElement);
@@ -549,22 +595,27 @@ describe("product editor fix round 2", () => {
 });
 
 describe("product editor AI image enhance", () => {
-	it("is offered in the seller scope", () => {
-		mount(sellerScope({}));
+	it("is offered in the seller scope", async () => {
+		await mountCreate(sellerScope({}));
 		expect(screen.getByRole("button", { name: "AI 美化後上傳" })).toBeTruthy();
 	});
 
-	it("is hidden in the delegated scope, which does not forward the image AI service", () => {
+	it("is hidden in the delegated scope, which does not forward the image AI service", async () => {
 		const scope = createDelegatedScope({
 			storeId: "4",
 			bundle: {
-				repos: { media: { uploadImageFile: mocks.upload } },
+				repos: {
+					media: { uploadImageFile: mocks.upload },
+					storefront: {
+						fetchMyStore: async () => ({ store: { currencyCode: "TWD" } }),
+					},
+				},
 			} as unknown as Parameters<typeof createDelegatedScope>[0]["bundle"],
 			identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
 			summary: null,
 			capabilities: ["products.write", "products.publish", "media.upload"],
 		});
-		mount(scope);
+		await mountCreate(scope);
 		expect(screen.getByRole("button", { name: "儲存" })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "AI 美化後上傳" })).toBeNull();
 	});
@@ -609,5 +660,45 @@ describe("product editor in the delegated scope", () => {
 		expect(calls.every((c) => c.url.startsWith("/adm/api/connect/"))).toBe(
 			true,
 		);
+	});
+	it("renders the create form when the delegated store read returns the store currency", async () => {
+		const calls: { url: string; storeId: string | null }[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+				const url = String(input instanceof Request ? input.url : input);
+				calls.push({
+					url,
+					storeId: new Headers(init?.headers).get("x-page-store-id"),
+				});
+				return new Response(
+					url.endsWith("SellerAppService/GetMyStore")
+						? JSON.stringify({ store: { id: "4", currencyCode: "TWD" } })
+						: "{}",
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
+			}),
+		);
+		const bundle = createDelegatedRepos("4");
+		const scope = createDelegatedScope({
+			storeId: "4",
+			bundle: {
+				...bundle,
+				repos: { ...bundle.repos, media: { uploadImageFile: mocks.upload } },
+			} as unknown as Parameters<typeof createDelegatedScope>[0]["bundle"],
+			identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
+			summary: null,
+			capabilities: ["products.write", "storefront.read"],
+		});
+		await mountCreate(scope);
+		expect(screen.getByRole("button", { name: "儲存" })).toBeTruthy();
+		expect(screen.queryByText("商品資料載入失敗")).toBeNull();
+		const read = calls.find((c) =>
+			c.url.endsWith("SellerAppService/GetMyStore"),
+		);
+		expect(read?.url).toBe(
+			"/adm/api/connect/hawkr.seller.v1alpha1.SellerAppService/GetMyStore",
+		);
+		expect(read?.storeId).toBe("4");
 	});
 });

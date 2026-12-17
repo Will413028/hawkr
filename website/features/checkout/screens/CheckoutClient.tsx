@@ -33,6 +33,7 @@ import { useBFCacheReset } from "@/lib/hooks/useBFCacheReset";
 import { EMPTY_SKU_IDS, useCart } from "@/lib/hooks/useCart";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { imageUri } from "@/lib/media/image";
+import { minorUnits, minorUnitsOrZero } from "@/lib/money";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { queryKeys } from "@/lib/query/keys";
 
@@ -314,7 +315,7 @@ export default function CheckoutClient() {
 	const itemsSubtotal = React.useMemo(
 		() =>
 			cart.groups.reduce(
-				(sum, group) => sum + group.selectedSubtotal,
+				(sum, group) => sum + minorUnitsOrZero(group.selectedSubtotal),
 				BigInt(0),
 			),
 		[cart.groups],
@@ -838,7 +839,7 @@ export default function CheckoutClient() {
 								<b className="text-xs font-extrabold text-foreground">
 									{it.price === undefined
 										? "—"
-										: money(it.price * BigInt(it.quantity))}
+										: money(minorUnits(it.price) * BigInt(it.quantity))}
 								</b>
 							</li>
 						))}
@@ -1022,21 +1023,21 @@ function CheckoutItemRow({ item }: { item: CartLine }) {
 					{item.quantity}
 				</span>
 				<span className="text-xs font-bold text-foreground-soft">
-					單價 {item.price === undefined ? "—" : money(item.price)}
+					單價 {item.price === undefined ? "—" : money(minorUnits(item.price))}
 				</span>
 			</div>
 			<div className="flex flex-col items-end gap-[2px]">
 				{item.compareAtPrice !== undefined &&
 				item.price !== undefined &&
-				item.compareAtPrice > item.price ? (
+				minorUnits(item.compareAtPrice) > minorUnits(item.price) ? (
 					<small className="text-xs font-bold text-foreground-muted line-through">
-						{money(item.compareAtPrice * BigInt(item.quantity))}
+						{money(minorUnits(item.compareAtPrice) * BigInt(item.quantity))}
 					</small>
 				) : null}
 				<b className="text-sm font-extrabold text-foreground">
 					{item.price === undefined
 						? "—"
-						: money(item.price * BigInt(item.quantity))}
+						: money(minorUnits(item.price) * BigInt(item.quantity))}
 				</b>
 			</div>
 		</>

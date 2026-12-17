@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"uuid"
 
@@ -12,6 +13,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
+	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
@@ -62,10 +64,13 @@ type App struct {
 	stats     *StatsSource
 	links     ContentSource
 	web       rpc.WebOrigin
+	runner    httpdelegation.Runner
 	log       *slog.Logger
 }
 
 var _ sellerv1alpha1connect.SellerAppServiceHandler = (*App)(nil)
+
+var ErrDelegationRequired = errors.New("httpapi/seller：GetMyStore 接受代行 session，需要 delegation")
 
 var ErrPaymentsRequired = errors.New("httpapi/seller：需要收款帳戶的來源（payment 模組）")
 
@@ -73,9 +78,12 @@ var ErrBlockingRequired = errors.New("httpapi/seller：封鎖需要內容作者�
 
 var ErrLinksRequired = errors.New("httpapi/seller：需要內容快照連結目標是否還在的查詢來源（social 模組）")
 
-func NewApp(m Module, payments Payments, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, log *slog.Logger) (*App, error) {
+func NewApp(m Module, payments Payments, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, log *slog.Logger) (*App, error) {
 	if links == nil {
 		return nil, ErrLinksRequired
+	}
+	if runner == nil {
+		return nil, ErrDelegationRequired
 	}
 	if stats == nil {
 		return nil, ErrStatsSourceRequired
@@ -92,7 +100,7 @@ func NewApp(m Module, payments Payments, followers Followers, images rpc.Images,
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, payments: payments, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, log: log}, nil
+	return &App{m: m, payments: payments, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, log: log}, nil
 }
 
 func deref(s *string) string {
@@ -134,6 +142,7 @@ func (h *App) toStore(s model.Store) *pb.Store {
 		Prize:               deref(s.Prize),
 		WebsiteUrl:          deref(s.WebsiteURL),
 		OnboardingCompleted: s.OnboardingCompleted,
+		CurrencyCode:        s.Currency,
 		Status:              rpc.EnumToProto[pb.StoreStatus](s.Status),
 		CreateTime:          timestamppb.New(s.CreatedAt), UpdateTime: timestamppb.New(s.UpdatedAt), Etag: rpc.Etag(s.Version),
 	}
@@ -191,10 +200,25 @@ func (h *App) GetMyStoreOpening(ctx context.Context, _ *connect.Request[pb.GetMy
 }
 
 func (h *App) GetMyStore(ctx context.Context, _ *connect.Request[pb.GetMyStoreRequest]) (*connect.Response[pb.GetMyStoreResponse], error) {
+	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
+		var out *pb.GetMyStoreResponse
+		err := h.runner.DelegatedRead(ctx, c, strconv.FormatInt(c.Session.Target.StoreID, 10), func(ctx context.Context, st model.Store) error {
+			out = h.storeResponse(ctx, st)
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(out), nil
+	}
 	current, err := storeFrom(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return connect.NewResponse(h.storeResponse(ctx, current)), nil
+}
+
+func (h *App) storeResponse(ctx context.Context, current model.Store) *pb.GetMyStoreResponse {
 	out := &pb.GetMyStoreResponse{Store: h.toStore(current), Stats: h.stats.Store(ctx, current.StoreID), Suspended: current.Suspended()}
 	statuses := model.CapabilitiesOf(current)
 	out.Capabilities = make([]*pb.CapabilityStatus, 0, len(statuses))
@@ -205,7 +229,7 @@ func (h *App) GetMyStore(ctx context.Context, _ *connect.Request[pb.GetMyStoreRe
 		}
 		out.Capabilities = append(out.Capabilities, status)
 	}
-	return connect.NewResponse(out), nil
+	return out
 }
 
 func (h *App) UpdateMyStore(ctx context.Context, req *connect.Request[pb.UpdateMyStoreRequest]) (*connect.Response[pb.UpdateMyStoreResponse], error) {

@@ -10,10 +10,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
 type unusedBlocking struct{}
@@ -56,7 +58,7 @@ func mustAgreementURL(t testing.TB, ref string) string {
 
 func mustApp(t testing.TB, m Module, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource) *App {
 	t.Helper()
-	h, err := NewApp(m, &paymentModule{}, followers, images, dash, stats, fakeLinks{}, mustWebOrigin(t), unusedSources(), nil)
+	h, err := NewApp(m, &paymentModule{}, followers, images, dash, stats, fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,16 +75,16 @@ func mustPublic(t testing.TB, m PublicModule, stats *StatsSource, images rpc.Ima
 }
 
 func TestConstructorsRejectANilStatsSource(t *testing.T) {
-	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, nil, fakeLinks{}, mustWebOrigin(t), unusedSources(), nil); err == nil {
+	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, nil, fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, nil); err == nil {
 		t.Error("NewApp 收下了 nil 的 StatsSource")
 	}
-	if _, err := NewApp(&fakeModule{}, nil, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), nil); !errors.Is(err, ErrPaymentsRequired) {
+	if _, err := NewApp(&fakeModule{}, nil, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, nil); !errors.Is(err, ErrPaymentsRequired) {
 		t.Errorf("NewApp 收下了 nil 的收款帳戶來源：%v", err)
 	}
-	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, rpc.WebOrigin{}, unusedSources(), nil); !errors.Is(err, ErrWebOriginRequired) {
+	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, rpc.WebOrigin{}, unusedSources(), &delegationRunner{}, nil); !errors.Is(err, ErrWebOriginRequired) {
 		t.Errorf("NewApp 收下了零值的網站網域：%v", err)
 	}
-	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), blocks.Sources{}, nil); !errors.Is(err, ErrBlockingRequired) {
+	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), blocks.Sources{}, &delegationRunner{}, nil); !errors.Is(err, ErrBlockingRequired) {
 		t.Errorf("NewApp 收下了缺的封鎖來源：%v", err)
 	}
 	if _, err := NewPublic(&fakePublic{}, nil, rpc.Images{}, mustWebOrigin(t)); err == nil {
@@ -94,4 +96,35 @@ func TestConstructorsRejectANilStatsSource(t *testing.T) {
 	if _, err := NewStatsSource(nil, fakeRatings{}, slog.New(slog.NewTextHandler(io.Discard, nil))); err == nil {
 		t.Error("NewStatsSource 收下了 nil 的粉絲來源")
 	}
+}
+
+type delegationRunner struct {
+	store   model.Store
+	denied  error
+	readIDs []string
+}
+
+func (r *delegationRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(context.Context, model.Store) error) error {
+	r.readIDs = append(r.readIDs, resourceID)
+	if r.denied != nil {
+		return r.denied
+	}
+	st := r.store
+	st.StoreID = c.Session.Target.StoreID
+	return read(ctx, st)
+}
+
+func (r *delegationRunner) CheckDelegated(context.Context, moddelegation.DelegatedCaller) error {
+	return nil
+}
+
+func (r *delegationRunner) DelegatedWrite(context.Context, moddelegation.DelegatedCaller, moddelegation.DelegatedWrite, func(context.Context, model.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {
+	return moddelegation.DelegatedWriteResult{}, errors.New("not used")
+}
+
+func (r *delegationRunner) RecordDelegatedFailure(context.Context, moddelegation.DelegatedCaller, moddelegation.DelegatedWrite, error) {
+}
+
+func (r *delegationRunner) RecordDelegatedReplay(context.Context, moddelegation.DelegatedCaller, moddelegation.DelegatedWrite) error {
+	return nil
 }

@@ -538,6 +538,7 @@ type SellerStore struct {
 	Status              string
 	Version             int64
 	StoreName           *string
+	Currency            string
 	Description         *string
 	LogoKey             *string
 	LogoAssetID         *uuid.UUID

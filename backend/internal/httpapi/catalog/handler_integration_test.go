@@ -19,6 +19,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
@@ -173,7 +174,7 @@ func TestSellerCannotReadOrWriteAnotherStoresProduct(t *testing.T) {
 	wantCode(t, err, connect.CodeNotFound)
 	_, err = b.UpdateProduct(ctx, connect.NewRequest(&pb.UpdateProductRequest{RequestId: uuid.NewV4().String(),
 		ProductId: a.ID.String(), Etag: catalog.Etag(a.Version),
-		Product: &pb.ProductInput{Title: "被 B 改掉", CategoryId: a.CategoryID.String(), Skus: []*pb.SkuInput{{Price: 1}}},
+		Product: &pb.ProductInput{Title: "被 B 改掉", CategoryId: a.CategoryID.String(), Skus: []*pb.SkuInput{{Price: twd(1)}}},
 	}))
 	wantCode(t, err, connect.CodeNotFound)
 	_, err = b.SetProductStatus(ctx, connect.NewRequest(&pb.SetProductStatusRequest{RequestId: uuid.NewV4().String(), ProductId: a.ID.String(), Etag: catalog.Etag(a.Version), Status: pb.ProductStatus_PRODUCT_STATUS_ARCHIVED}))
@@ -256,7 +257,7 @@ func TestSellerWritesCarryEtagAndRequestID(t *testing.T) {
 	create := &pb.CreateProductRequest{RequestId: uuid.NewV4().String(), Product: &pb.ProductInput{
 		Title: in.Title, CategoryId: in.CategoryID.String(),
 		Gallery: []*pb.ImageInput{{Source: &pb.ImageInput_StagedToken{StagedToken: in.Gallery[0].Token}}},
-		Skus:    []*pb.SkuInput{{Price: 100, InitialStock: 3}},
+		Skus:    []*pb.SkuInput{{Price: twd(100), InitialStock: 3}},
 	}}
 	first, err := s.CreateProduct(ctx, connect.NewRequest(create))
 	if err != nil {
@@ -547,9 +548,9 @@ func TestPublicListCardCarriesCompareAtRangeAndSingleSkuID(t *testing.T) {
 	multi := e.w.Input("多規格", 3)
 	multi.Axes = []catalog.Axis{{Name: "重量", Values: []string{"小", "中", "大"}}}
 	multi.Skus = []catalog.SkuInput{
-		{Option1: "小", Price: 100, CompareAtPrice: new(int64(180)), StockQty: 1},
-		{Option1: "中", Price: 200, StockQty: 1},
-		{Option1: "大", Price: 300, CompareAtPrice: new(int64(420)), StockQty: 1},
+		{Option1: "小", Price: 100, Currency: "TWD", CompareAtPrice: new(int64(180)), StockQty: 1},
+		{Option1: "中", Price: 200, Currency: "TWD", StockQty: 1},
+		{Option1: "大", Price: 300, Currency: "TWD", CompareAtPrice: new(int64(420)), StockQty: 1},
 	}
 	many := e.w.Active(store, acct, multi)
 	plain := e.w.Active(store, acct, e.w.Input("無劃線", 3))
@@ -561,13 +562,15 @@ func TestPublicListCardCarriesCompareAtRangeAndSingleSkuID(t *testing.T) {
 	for _, p := range r.Msg.GetProducts() {
 		got[p.GetId()] = p
 	}
-	if p := got[one.ID.String()]; p.GetSingleSkuId() != one.Skus[0].ID.String() || p.GetCompareAtMinPrice() != 150 || p.GetCompareAtMaxPrice() != 150 {
+	if p := got[one.ID.String()]; p.GetSingleSkuId() != one.Skus[0].ID.String() || p.GetCompareAtMinPrice().GetUnits() != 150 || p.GetCompareAtMaxPrice().GetUnits() != 150 {
 		t.Fatalf("單規格卡片：%v", p)
 	}
-	if p := got[many.ID.String()]; p.SingleSkuId != nil || p.GetCompareAtMinPrice() != 180 || p.GetCompareAtMaxPrice() != 420 {
+	if p := got[many.ID.String()]; p.SingleSkuId != nil || p.GetCompareAtMinPrice().GetUnits() != 180 || p.GetCompareAtMaxPrice().GetUnits() != 420 {
 		t.Fatalf("多規格卡片：%v", p)
 	}
 	if p := got[plain.ID.String()]; p.CompareAtMinPrice != nil || p.CompareAtMaxPrice != nil || p.SingleSkuId == nil {
 		t.Fatalf("沒有劃線價的卡片：%v", p)
 	}
 }
+
+func twd(units int64) *moneypb.Money { return &moneypb.Money{CurrencyCode: "TWD", Units: units} }

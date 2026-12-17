@@ -185,6 +185,7 @@ function inRequirementOrder(
 
 export interface MockStore {
 	id: string;
+	currencyCode?: string;
 	storeCode?: string;
 	storeName?: string;
 	description?: string;
@@ -238,6 +239,7 @@ export function myStoreJson(store: MockStore) {
 			prize: store.prize ?? "",
 			websiteUrl: store.websiteUrl ?? "",
 			onboardingCompleted: store.onboardingCompleted ?? true,
+			currencyCode: store.currencyCode ?? "TWD",
 			...(store.logoUriTemplate
 				? { logo: { uriTemplate: store.logoUriTemplate } }
 				: {}),

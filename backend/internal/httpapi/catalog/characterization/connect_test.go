@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
 
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	admincatalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
@@ -92,21 +93,21 @@ func totalStock(skus []*pb.Sku) int64 {
 func (d *connectDriver) sellerProduct(c ch.Caller, p *pb.SellerProduct) Product {
 	return Product{
 		ID: p.GetId(), Name: p.GetTitle(), StoreID: d.stores[c], CategoryID: p.GetCategoryId(), Status: statusFromProto[p.GetStatus()],
-		PriceMin: p.GetMinPrice(), PriceMax: p.GetMaxPrice(), Stock: totalStock(p.GetSkus()), Hashtags: hashtagNames(p.GetHashtags()),
+		PriceMin: p.GetMinPrice().GetUnits(), PriceMax: p.GetMaxPrice().GetUnits(), Stock: totalStock(p.GetSkus()), Hashtags: hashtagNames(p.GetHashtags()),
 	}
 }
 
 func sellerSummary(c ch.Caller, d *connectDriver, p *pb.SellerProductSummary) Product {
 	return Product{
 		ID: p.GetId(), Name: p.GetTitle(), StoreID: d.stores[c], CategoryID: p.GetCategoryId(), Status: statusFromProto[p.GetStatus()],
-		PriceMin: p.GetMinPrice(), PriceMax: p.GetMaxPrice(), Stock: int64(p.GetTotalStock()),
+		PriceMin: p.GetMinPrice().GetUnits(), PriceMax: p.GetMaxPrice().GetUnits(), Stock: int64(p.GetTotalStock()),
 	}
 }
 
 func publicProduct(p *pb.Product) Product {
 	return Product{
 		ID: p.GetId(), Name: p.GetTitle(), StoreID: p.GetStore().GetId(), CategoryID: p.GetCategoryId(),
-		PriceMin: p.GetMinPrice(), PriceMax: p.GetMaxPrice(), Stock: totalStock(p.GetSkus()), Hashtags: hashtagNames(p.GetHashtags()),
+		PriceMin: p.GetMinPrice().GetUnits(), PriceMax: p.GetMaxPrice().GetUnits(), Stock: totalStock(p.GetSkus()), Hashtags: hashtagNames(p.GetHashtags()),
 		Purchasable: p.GetAvailability() == pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK,
 	}
 }
@@ -114,7 +115,7 @@ func publicProduct(p *pb.Product) Product {
 func publicSummary(p *pb.ProductSummary) Product {
 	return Product{
 		ID: p.GetId(), Name: p.GetTitle(), StoreID: p.GetStore().GetId(), CategoryID: p.GetCategoryId(),
-		PriceMin: p.GetMinPrice(), PriceMax: p.GetMaxPrice(),
+		PriceMin: p.GetMinPrice().GetUnits(), PriceMax: p.GetMaxPrice().GetUnits(),
 		Purchasable: p.GetAvailability() == pb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK,
 	}
 }
@@ -153,10 +154,10 @@ func (d *connectDriver) Categories(ctx context.Context, c ch.Caller) ([]Category
 }
 
 func (d *connectDriver) productInput(in ProductInput) *pb.ProductInput {
-	sku := &pb.SkuInput{Price: in.Price, InitialStock: int32(in.Stock)} //nolint:gosec // 情境的庫存很小
+	sku := &pb.SkuInput{Price: twd(in.Price), InitialStock: int32(in.Stock)} //nolint:gosec // 情境的庫存很小
 	if in.ListPrice != 0 {
 		list := in.ListPrice
-		sku.CompareAtPrice = &list
+		sku.CompareAtPrice = twd(list)
 	}
 	out := &pb.ProductInput{Title: in.Name, CategoryId: in.CategoryID, HashtagInputs: in.Hashtags, Skus: []*pb.SkuInput{sku}}
 	if in.MainImage {
@@ -284,11 +285,11 @@ func (d *connectDriver) PublicList(ctx context.Context, c ch.Caller, q PublicQue
 	}
 	if q.PriceMin != 0 {
 		v := q.PriceMin
-		filter.PriceMin = &v
+		filter.PriceMin = twd(v)
 	}
 	if q.PriceMax != 0 {
 		v := q.PriceMax
-		filter.PriceMax = &v
+		filter.PriceMax = twd(v)
 	}
 	if q.Keyword != "" {
 		return d.search(ctx, c, q.Keyword, filter)
@@ -364,7 +365,7 @@ func (d *connectDriver) AdminList(ctx context.Context, c ch.Caller, keyword stri
 	for i, p := range items {
 		out[i] = Product{
 			ID: p.GetId(), Name: p.GetTitle(), StoreID: p.GetStoreId(), Status: statusFromProto[p.GetStatus()],
-			PriceMin: p.GetMinPrice(), PriceMax: p.GetMaxPrice(),
+			PriceMin: p.GetMinPrice().GetUnits(), PriceMax: p.GetMaxPrice().GetUnits(),
 		}
 	}
 	return out, nil
@@ -378,6 +379,8 @@ func (d *connectDriver) AdminGet(ctx context.Context, c ch.Caller, id string) (P
 	p := res.Msg.GetProduct()
 	return Product{
 		ID: p.GetId(), Name: p.GetTitle(), StoreID: p.GetStoreId(), CategoryID: p.GetCategoryId(), Status: statusFromProto[p.GetStatus()],
-		PriceMin: p.GetMinPrice(), PriceMax: p.GetMaxPrice(), Stock: totalStock(p.GetSkus()), Hashtags: hashtagNames(p.GetHashtags()),
+		PriceMin: p.GetMinPrice().GetUnits(), PriceMax: p.GetMaxPrice().GetUnits(), Stock: totalStock(p.GetSkus()), Hashtags: hashtagNames(p.GetHashtags()),
 	}, nil
 }
+
+func twd(units int64) *moneypb.Money { return &moneypb.Money{CurrencyCode: "TWD", Units: units} }

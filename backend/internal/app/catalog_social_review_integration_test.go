@@ -230,7 +230,7 @@ func (f *catalogSocialReviewFixture) createProduct(ctx context.Context, storeID,
 		Title:      fmt.Sprintf("商品 %d", f.seq),
 		CategoryID: leaf,
 		Gallery:    []catalog.Image{{Token: fmt.Sprintf("img-%d", f.seq)}},
-		Skus:       []catalog.SkuInput{{Price: 120, StockQty: 5}},
+		Skus:       []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}},
 	}, nil)
 	if err != nil {
 		f.t.Fatal(err)

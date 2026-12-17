@@ -84,7 +84,7 @@ func (s *Service) SkuSnapshots(ctx context.Context, ids []uuid.UUID) (map[uuid.U
 		out[r.SkuID] = model.SkuSnapshot{
 			SkuID: r.SkuID, ProductID: r.ProductID, StoreID: r.StoreID, ProductTitle: r.Title,
 			SkuName:  skuName(r.Option1Value, r.Option2Value),
-			CoverKey: r.CoverKey, Price: r.Price, CompareAtPrice: r.CompareAtPrice, StockQty: r.StockQty,
+			CoverKey: r.CoverKey, Price: r.Price, CompareAtPrice: r.CompareAtPrice, Currency: r.Currency, StockQty: r.StockQty,
 			Status: status, Deleted: deleted,
 			Active: r.ProductVisible && !r.SkuDeleted,
 		}
@@ -95,7 +95,7 @@ func (s *Service) SkuSnapshots(ctx context.Context, ids []uuid.UUID) (map[uuid.U
 func cardSummary(r store.GetProductCardsRow) model.ProductSummary {
 	return summaryRow{
 		ID: r.ID, StoreID: r.StoreID, CategoryID: r.CategoryID, Title: r.Title, Status: r.Status, FirstPublishedAt: r.FirstPublishedAt,
-		MinPrice: r.MinPrice, MaxPrice: r.MaxPrice, SalesCount: r.SalesCount, FavoriteCount: r.FavoriteCount, RatingAverage: r.RatingAverage,
+		MinPrice: r.MinPrice, MaxPrice: r.MaxPrice, Currency: r.Currency, SalesCount: r.SalesCount, FavoriteCount: r.FavoriteCount, RatingAverage: r.RatingAverage,
 		ReviewCount: r.ReviewCount, LowStockThreshold: r.LowStockThreshold, ContentVersion: r.ContentVersion, CreatedAt: r.CreatedAt,
 		CoverKey: r.CoverKey, TotalStock: r.TotalStock, CompareAtMinPrice: r.CompareAtMinPrice, CompareAtMaxPrice: r.CompareAtMaxPrice, SingleSkuID: r.SingleSkuID, SortKey: r.SortKey,
 	}.summary()

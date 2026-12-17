@@ -243,6 +243,7 @@ func ToStore(row store.SellerStore) model.Store {
 		StoreCode: row.StoreCode,
 		AccountID: row.AccountID,
 		Version:   row.Version,
+		Currency:  row.Currency,
 		Status:    model.Status(row.Status),
 		LogoKey:   row.LogoKey,
 		CoverKey:  row.CoverKey,

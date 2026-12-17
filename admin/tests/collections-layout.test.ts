@@ -138,10 +138,22 @@ test("server price-format field error keeps its localized message and path", () 
 
 test("invalid integer price identifies its matching price input", () => {
 	assert.throws(
-		() => parseCollectionPrice("12.5", "collection.rule_filter.price_max"),
+		() =>
+			parseCollectionPrice("12.5", "collection.rule_filter.price_max", "TWD"),
 		(error) =>
 			error instanceof CollectionPriceFormatError &&
 			error.field === "collection.rule_filter.price_max",
+	);
+});
+
+test("integer price becomes Money in the given currency", () => {
+	assert.deepEqual(
+		parseCollectionPrice(" 250 ", "collection.rule_filter.price_min", "TWD"),
+		{ currencyCode: "TWD", units: BigInt(250), nanos: 0 },
+	);
+	assert.equal(
+		parseCollectionPrice("", "collection.rule_filter.price_min", "TWD"),
+		undefined,
 	);
 });
 

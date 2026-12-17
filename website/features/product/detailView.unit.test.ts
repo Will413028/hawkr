@@ -8,6 +8,7 @@ import {
 	StoreCardStatus,
 } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import { describe, expect, it } from "vitest";
+import { twd } from "@/tests/helpers/money";
 import { categoryTrail, isProductId, productDetailView } from "./detailView";
 
 const tree = [
@@ -57,15 +58,15 @@ describe("productDetailView", () => {
 						id: "a",
 						option1: "大",
 						option2: "禮盒",
-						price: BigInt(500),
-						compareAtPrice: BigInt(650),
+						price: twd(500),
+						compareAtPrice: twd(650),
 						stockQty: 3,
 						availability: ProductAvailability.IN_STOCK,
 					},
 					{
 						id: "b",
-						price: BigInt(400),
-						compareAtPrice: BigInt(400),
+						price: twd(400),
+						compareAtPrice: twd(400),
 						stockQty: 2,
 						availability: ProductAvailability.OUT_OF_STOCK,
 					},

@@ -147,8 +147,8 @@ func TestLinkedAccountLookupUsesTheFingerprintHashIndex(t *testing.T) {
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		c := f.db.Conn(ctx)
 		for _, sql := range []string{
-			`INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at)
-				SELECT 2800000000 + g, 500000 + g, 'x', now(), now() FROM generate_series(1, 20000) g`,
+			`INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at)
+				SELECT 2800000000 + g, 500000 + g, 'x', 'TWD', now(), now() FROM generate_series(1, 20000) g`,
 			`INSERT INTO seller.account_identity_hashes (source_store_id, field, key_id, hash, account_id, created_at)
 				SELECT s.store_id, 'BANK_FINGERPRINT', k, decode(md5(s.store_id::text || k) || md5(k || s.store_id::text), 'hex'), s.account_id, now()
 				FROM seller.stores s, (VALUES ('test1'), ('rot2')) v(k) WHERE s.store_code > 2800000000`,
@@ -188,8 +188,8 @@ func TestMeasureIdentityMatchesUsesTheHashIndexes(t *testing.T) {
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		c := f.db.Conn(ctx)
 		for _, sql := range []string{
-			`INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at)
-				SELECT 2800000000 + g, 500000 + g, 'x', now(), now() FROM generate_series(1, 20000) g`,
+			`INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at)
+				SELECT 2800000000 + g, 500000 + g, 'x', 'TWD', now(), now() FROM generate_series(1, 20000) g`,
 			`INSERT INTO seller.account_identity_hashes (source_store_id, field, key_id, hash, account_id, created_at)
 				SELECT s.store_id, 'BANK_FINGERPRINT', k, decode(md5(s.store_id::text || k) || md5(k || s.store_id::text), 'hex'), s.account_id, now()
 				FROM seller.stores s, (VALUES ('test1'), ('rot2')) v(k) WHERE s.store_code > 2800000000`,

@@ -45,9 +45,11 @@ func (f *productFixture) collectionIDs(id uuid.UUID, size int32) []uuid.UUID {
 	}
 }
 
-func price(p int64) SkuInput { return SkuInput{Price: p, StockQty: 1} }
+func price(p int64) SkuInput { return SkuInput{Currency: "TWD", Price: p, StockQty: 1} }
 
-func discounted(p, was int64) SkuInput { return SkuInput{Price: p, CompareAtPrice: &was, StockQty: 1} }
+func discounted(p, was int64) SkuInput {
+	return SkuInput{Currency: "TWD", Price: p, CompareAtPrice: &was, StockQty: 1}
+}
 
 func TestOnSaleMeansAnyLiveSkuHasACompareAtPrice(t *testing.T) {
 	t.Parallel()
@@ -164,7 +166,7 @@ func TestCollectionWritesCheckVersionKindAndInput(t *testing.T) {
 	invalid("unknown category", "CategoryIDs", CollectionInput{Kind: CollectionRule, Name: "x", Filter: PublicFilter{CategoryIDs: []uuid.UUID{uuid.NewV7()}}})
 	invalid("relevance", "Sort", CollectionInput{Kind: CollectionRule, Name: "x", Sort: SortRelevance})
 	lo, hi := int64(500), int64(100)
-	invalid("inverted price", "Price", CollectionInput{Kind: CollectionRule, Name: "x", Filter: PublicFilter{PriceMin: &lo, PriceMax: &hi}})
+	invalid("inverted price", "Price", CollectionInput{Kind: CollectionRule, Name: "x", Filter: PublicFilter{PriceMin: &lo, PriceMax: &hi, PriceCurrency: "TWD"}})
 
 	if _, err := f.m.AdminUpdateCollection(f.ct, collectionActor, c.ID, c.Version+1, CollectionInput{Kind: CollectionManual, Name: "m"}); !errors.Is(err, ErrCollectionVersionConflict) {
 		t.Fatalf("a stale version is a conflict: %v", err)

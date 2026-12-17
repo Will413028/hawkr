@@ -326,7 +326,7 @@ func TestListHomeBlocksLocalizesTextAndRequestsTwentyProducts(t *testing.T) {
 	module := &fakeCatalogModule{pages: map[uuid.UUID]modcatalog.ProductPage{collectionID: {Items: []modcatalog.ProductSummary{{
 		ID: uuid.MustParse("01a21100-0000-7000-8000-000000000902"), StoreID: 5,
 		CategoryID: uuid.MustParse("01a21100-0000-7000-8000-000000000903"), Title: "商品", Status: modcatalog.StatusActive,
-		CreatedAt: fixedNow, CoverKey: "products/cover", MinPrice: 100, MaxPrice: 100,
+		CreatedAt: fixedNow, CoverKey: "products/cover", MinPrice: 100, MaxPrice: 100, Currency: "TWD",
 	}}}}}
 	h, home, cards := homeHandler(t, module, []discovery.HomeBlock{{
 		Position: 3, Kind: discovery.HomeBlockCollection, CollectionID: &collectionID,
@@ -428,7 +428,7 @@ func homeProductSummaries(start, count int) []modcatalog.ProductSummary {
 	for i := range count {
 		id := uuid.MustParse(fmt.Sprintf("01a21100-0000-7000-8000-%012x", start+i))
 		out[i] = modcatalog.ProductSummary{ID: id, StoreID: int64(start + i), CategoryID: categoryID,
-			Title: "商品", Status: modcatalog.StatusActive, CreatedAt: fixedNow, CoverKey: "products/cover", MinPrice: 100, MaxPrice: 100}
+			Title: "商品", Status: modcatalog.StatusActive, CreatedAt: fixedNow, CoverKey: "products/cover", MinPrice: 100, MaxPrice: 100, Currency: "TWD"}
 	}
 	return out
 }

@@ -61,7 +61,7 @@ test("購物車缺圖與載入失敗縮圖不裁切，正常圖片及數量／�
 		title: item.name,
 		skuName: "KG",
 		...(item.imageKey ? { image: { uriTemplate: item.imageKey } } : {}),
-		price: "120",
+		price: { currencyCode: "TWD", units: "120" },
 		quantity: 2,
 		availableQuantity: 20,
 		maxQuantity: 20,
@@ -118,7 +118,7 @@ test("購物車缺圖與載入失敗縮圖不裁切，正常圖片及數量／�
 				selectedIds.includes(line.skuId),
 			);
 			const subtotal = selectedLines.reduce(
-				(sum, line) => sum + Number(line.price) * line.quantity,
+				(sum, line) => sum + Number(line.price.units) * line.quantity,
 				0,
 			);
 			return fulfillConnect(route, {
@@ -136,8 +136,13 @@ test("購物車缺圖與載入失敗縮圖不裁切，正常圖片及數量／�
 										locality: "",
 									},
 									lines,
-									selectedSubtotal: String(subtotal),
-									shippingFeePreview: { amount: "0" },
+									selectedSubtotal: {
+										currencyCode: "TWD",
+										units: String(subtotal),
+									},
+									shippingFeePreview: {
+										amount: { currencyCode: "TWD", units: "0" },
+									},
 								},
 							]
 						: [],

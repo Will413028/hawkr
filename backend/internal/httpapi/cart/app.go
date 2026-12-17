@@ -167,9 +167,13 @@ func (h *App) toCart(ctx context.Context, c cart.Cart) (*pb.Cart, error) {
 	loc := uitext.LocaleFrom(ctx)
 	out := &pb.Cart{TotalQuantity: c.TotalQuantity, Groups: make([]*pb.CartStoreGroup, len(c.Groups))}
 	for i, g := range c.Groups {
-		group := &pb.CartStoreGroup{Store: cards[g.StoreID], SelectedSubtotal: g.SelectedSubtotal, Lines: make([]*pb.CartLine, len(g.Lines))}
+		amounts := rpc.NewAmounts(g.Currency)
+		group := &pb.CartStoreGroup{Store: cards[g.StoreID], SelectedSubtotal: amounts.Of(g.SelectedSubtotal), Lines: make([]*pb.CartLine, len(g.Lines))}
 		if g.ShippingFee != nil {
-			group.ShippingFeePreview = toPreview(*g.ShippingFee)
+			group.ShippingFeePreview = toPreview(amounts, *g.ShippingFee)
+		}
+		if err := amounts.Err(); err != nil {
+			return nil, err
 		}
 		for j, l := range g.Lines {
 			line, err := h.toLine(loc, l)
@@ -183,11 +187,11 @@ func (h *App) toCart(ctx context.Context, c cart.Cart) (*pb.Cart, error) {
 	return out, nil
 }
 
-func toPreview(p cart.ShippingFeePreview) *pb.ShippingFeePreview {
+func toPreview(amounts *rpc.Amounts, p cart.ShippingFeePreview) *pb.ShippingFeePreview {
 	if !p.Configured {
 		return &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_NotConfigured{NotConfigured: true}}
 	}
-	return &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_Amount{Amount: p.Fee}}
+	return &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_Amount{Amount: amounts.Of(p.Fee)}}
 }
 
 func (h *App) toLine(loc uitext.Locale, l cart.LineView) (*pb.CartLine, error) {
@@ -197,7 +201,11 @@ func (h *App) toLine(loc uitext.Locale, l cart.LineView) (*pb.CartLine, error) {
 	}
 	if s := l.Sku; s != nil {
 		out.ProductId, out.Title, out.SkuName = s.ProductID.String(), s.ProductTitle, s.SkuName
-		out.Price, out.CompareAtPrice = &s.Price, s.CompareAtPrice
+		amounts := rpc.NewAmounts(s.Currency)
+		out.Price, out.CompareAtPrice = amounts.Of(s.Price), amounts.Opt(s.CompareAtPrice)
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
 		if s.CoverKey != "" {
 			if err := rpc.ObjectKey(s.CoverKey); err != nil {
 				return nil, err

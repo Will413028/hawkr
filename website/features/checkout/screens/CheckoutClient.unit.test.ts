@@ -61,6 +61,7 @@ vi.mock("@/components/shared/Link", () => ({
 }));
 
 import messages from "@/messages/zh-TW.json";
+import { twd } from "@/tests/helpers/money";
 import CheckoutClient, { transientReducer } from "./CheckoutClient";
 
 function checkoutDraft() {
@@ -88,7 +89,7 @@ function checkoutLine() {
 			locale: "zh-TW",
 			message: "這個商品規格目前只剩 2 件",
 		},
-		price: BigInt(100),
+		price: twd(100),
 	});
 }
 
@@ -176,13 +177,13 @@ describe("CheckoutClient cart read errors", () => {
 				locale: "zh-TW",
 				message: "這個商品規格目前只剩 2 件",
 			},
-			price: BigInt(100),
+			price: twd(100),
 		});
 		checkoutMocks.cartValue = {
 			groups: [
 				create(CartStoreGroupSchema, {
 					lines: [line],
-					selectedSubtotal: BigInt(100),
+					selectedSubtotal: twd(100),
 				}),
 			],
 			items: [line],
@@ -236,7 +237,7 @@ describe("CheckoutClient preview selection reads", () => {
 		const line = checkoutLine();
 		const group = create(CartStoreGroupSchema, {
 			lines: [line],
-			selectedSubtotal: BigInt(100),
+			selectedSubtotal: twd(100),
 		});
 		const cartValue = {
 			groups: [group],
@@ -293,7 +294,7 @@ describe("CheckoutClient preview selection reads", () => {
 			groups: [
 				create(CartStoreGroupSchema, {
 					lines: [line],
-					selectedSubtotal: BigInt(0),
+					selectedSubtotal: twd(0),
 				}),
 			],
 			items: [line],

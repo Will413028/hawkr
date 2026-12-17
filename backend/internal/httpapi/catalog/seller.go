@@ -467,7 +467,7 @@ func (h *App) stockResult(ctx context.Context, storeID int64, sku uuid.UUID) (*p
 	if err != nil {
 		return nil, failure(ctx, err, noPaths)
 	}
-	return sellerSku(st), nil
+	return sellerSku(st)
 }
 
 func batchItems(in []*pb.BatchArchiveItem) ([]catalog.VersionedProduct, error) {

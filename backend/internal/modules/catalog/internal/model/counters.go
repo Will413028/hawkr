@@ -41,6 +41,7 @@ type SkuSnapshot struct {
 
 	Price          int64
 	CompareAtPrice *int64
+	Currency       string
 	StockQty       int32
 	Status         ProductStatus
 

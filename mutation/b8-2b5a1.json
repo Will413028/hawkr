@@ -1,0 +1,148 @@
+{
+ "mutants": [
+  {
+   "id": "catalog-products-currency-nullable",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/db/migrations/20261216185957_b8_2b5a1_money_currency.sql",
+   "old": "ADD COLUMN \"currency\" text NOT NULL DEFAULT 'TWD', ADD CONSTRAINT \"products_currency_check\"",
+   "new": "ADD COLUMN \"currency\" text NULL DEFAULT 'TWD', ADD CONSTRAINT \"products_currency_check\"",
+   "test": "internal/modules/catalog ^TestCurrencyColumnsAreRequiredAndLimitedToThePlatformTable$",
+   "why": "products.currency 可為 NULL"
+  },
+  {
+   "id": "catalog-skus-currency-nullable",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/db/migrations/20261216185957_b8_2b5a1_money_currency.sql",
+   "old": "ADD COLUMN \"currency\" text NOT NULL DEFAULT 'TWD', ADD CONSTRAINT \"skus_currency_check\"",
+   "new": "ADD COLUMN \"currency\" text NULL DEFAULT 'TWD', ADD CONSTRAINT \"skus_currency_check\"",
+   "test": "internal/modules/catalog ^TestCurrencyColumnsAreRequiredAndLimitedToThePlatformTable$",
+   "why": "product_skus.currency 可為 NULL"
+  },
+  {
+   "id": "catalog-collection-pairing-dropped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/db/migrations/20261216185957_b8_2b5a1_money_currency.sql",
+   "old": ", ADD CONSTRAINT \"product_collections_currency_price_check\" CHECK ((currency IS NOT NULL) = ((price_min IS NOT NULL) OR (price_max IS NOT NULL)))",
+   "new": "",
+   "test": "internal/modules/catalog ^TestCollectionCurrencyExistsExactlyWhenThereIsAPriceFilter$",
+   "why": "集合幣別與價格篩選的成對 CHECK 被拿掉"
+  },
+  {
+   "id": "seller-store-currency-nullable",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/db/migrations/20261216185803_b8_2b5a1_store_currency.sql",
+   "old": "ADD COLUMN \"currency\" text NOT NULL DEFAULT 'TWD'",
+   "new": "ADD COLUMN \"currency\" text NULL DEFAULT 'TWD'",
+   "test": "internal/modules/seller ^TestStoreCurrencyIsRequiredAndLimitedToThePlatformTable$",
+   "why": "stores.currency 可為 NULL"
+  },
+  {
+   "id": "money-toproto-drops-currency",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/money/money.go",
+   "old": "CurrencyCode: currency,",
+   "new": "CurrencyCode: \"\",",
+   "test": "internal/platform/money ^TestRoundTripKeepsCurrencyAndMinorUnits$",
+   "why": "ToProto 丟掉幣別"
+  },
+  {
+   "id": "money-unsupported-currency-accepted",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/money/money.go",
+   "old": "\tif !ok {\n\t\treturn 0, fmt.Errorf(\"%w: %q\", ErrUnsupportedCurrency, currency)",
+   "new": "\tif !ok && false {\n\t\treturn 0, fmt.Errorf(\"%w: %q\", ErrUnsupportedCurrency, currency)",
+   "test": "internal/platform/money ^TestFromProtoRejects$",
+   "why": "表外幣別被當成 0 位小數接受"
+  },
+  {
+   "id": "money-fraction-too-fine-accepted",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/money/money.go",
+   "old": "\tif nanos%step != 0 {\n\t\treturn \"\", 0, ErrFractionTooFine\n\t}\n",
+   "new": "",
+   "test": "internal/platform/money ^TestFromProtoRejects$",
+   "why": "超出幣別小數位的 nanos 被接受"
+  },
+  {
+   "id": "catalog-currency-mismatch-accepted",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/product/validate.go",
+   "old": "if s.Currency != currency {",
+   "new": "if false && s.Currency != currency {",
+   "test": "internal/modules/catalog ^TestWriteRejectsAMoneyCurrencyThatIsNotTheStoreCurrency$",
+   "why": "商品寫入接受與店家幣別不同的 Money"
+  },
+  {
+   "id": "ts-money-unknown-currency-no-throw",
+   "stack": "ts-package:hawkr-api-ts",
+   "file": "packages/hawkr-api-ts/src/proto/money.ts",
+   "old": "\tif (decimals === undefined) {\n\t\tthrow new MoneyError(\n\t\t\t`currency ${JSON.stringify(currency)} is not in the platform currency table`,\n\t\t);\n\t}\n\treturn decimals;",
+   "new": "\treturn decimals ?? 0;",
+   "test": "tests/money.test.ts unknown currency throws instead of defaulting",
+   "why": "TS 工具對表外幣別不丟錯"
+  },
+  {
+   "id": "money-nanos-range-unchecked",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/money/money.go",
+   "old": "\tif nanos >= nanosPerUnit || nanos <= -nanosPerUnit {\n\t\treturn \"\", 0, ErrNanosOutOfRange\n\t}\n",
+   "new": "",
+   "test": "internal/platform/money ^TestFromProtoRejects$",
+   "why": "nanos 達到一整個單位時被當成加整數單位接受"
+  },
+  {
+   "id": "ts-money-nanos-range-unchecked",
+   "stack": "ts-package:hawkr-api-ts",
+   "file": "packages/hawkr-api-ts/src/proto/money.ts",
+   "old": "\tif (nanos >= NANOS_PER_UNIT || nanos <= -NANOS_PER_UNIT) {\n\t\tthrow new MoneyError(\"nanos must be within (-1e9, 1e9)\");\n\t}\n",
+   "new": "",
+   "test": "tests/money.test.ts nanos reaching a whole unit throws",
+   "why": "TS 工具讓 nanos 達到一整個單位時加到 units"
+  },
+  {
+   "id": "seller-handler-drops-currency-code",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/app.go",
+   "old": "\t\tCurrencyCode:        s.Currency,\n",
+   "new": "",
+   "test": "internal/httpapi/seller ^TestGetMyStoreReturnsTheStoreCurrency$",
+   "why": "賣家 Store 回應沒有帶 currency_code"
+  },
+  {
+   "id": "editor-missing-currency-falls-through-to-form",
+   "stack": "website",
+   "file": "website/features/product-editor/useProductEditor.ts",
+   "old": "return storeCurrency.data ? \"ready\" : \"failed\";",
+   "new": "return \"ready\";",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts shows the load failure",
+   "why": "商店幣別讀不到時商品編輯器照樣顯示送不出去的表單"
+  },
+  {
+   "id": "seller-getmystore-delegated-capability-changed",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/declaration.go",
+   "old": "Capability: moddelegation.CapabilityStorefrontRead, Action:",
+   "new": "Capability: moddelegation.CapabilityProductsRead, Action:",
+   "test": "internal/httpapi/seller ^TestEveryOtherSellerMethodIsNotDelegable$",
+   "why": "GetMyStore 的代行能力被改成別的能力"
+  },
+  {
+   "id": "seller-not-delegable-method-made-delegable",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/declaration.go",
+   "old": "\n}\n\nvar DelegatedDeclaration = delegatedDeclaration(declarations, delegatedMethods)",
+   "new": "\n\tsellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure: {Capability: moddelegation.CapabilityStorefrontRead, Action: moddelegation.AuditStorefrontRead, Resource: moddelegation.ResourceStorefront},\n}\n\nvar DelegatedDeclaration = delegatedDeclaration(declarations, delegatedMethods)",
+   "test": "internal/httpapi/seller ^TestNotDelegableSellerMethodsRejectADelegatedSession$",
+   "why": "店主的 UpdateMyStore 變成代行可用"
+  },
+  {
+   "id": "delegated-fetch-my-store-throws-again",
+   "stack": "website",
+   "file": "website/lib/seller-data/delegated-repos.ts",
+   "old": "fetchMyStore: () => sellerClient.getMyStore({}),",
+   "new": "fetchMyStore: async () => unavailable(\"讀取店面\", root),",
+   "test": "features/product-editor/ProductEditorPage.unit.test.ts renders the create form when the delegated store read",
+   "why": "代行的店面讀取又退回丟出未接線錯誤，建立商品頁讀不到店家幣別"
+  }
+ ]
+}

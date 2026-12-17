@@ -203,7 +203,7 @@ func (f *fakeDelegatedModule) CountSellerProducts(_ context.Context, storeID int
 
 func (f *fakeDelegatedModule) OwnSku(_ context.Context, storeID int64, id uuid.UUID) (catalog.SkuState, error) {
 	f.rec("OwnSku", storeID, nil)
-	return catalog.SkuState{Sku: catalog.Sku{ID: id}}, f.err
+	return catalog.SkuState{Sku: catalog.Sku{ID: id, Currency: "TWD"}}, f.err
 }
 
 func (f *fakeDelegatedModule) DeleteProduct(_ context.Context, storeID int64, _ uuid.UUID, version int64, a *delegatedactor.Actor) error {

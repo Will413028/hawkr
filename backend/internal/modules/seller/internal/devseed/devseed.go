@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
@@ -113,9 +114,9 @@ const upsertStoreSQL = `
 INSERT INTO seller.stores (
     store_id, store_code, account_id, store_name, description, contact_phone,
     region_code, postal_code, administrative_area, locality, address_line1, address_line2,
-    logo_key, logo_asset_id, onboarding_completed, created_at, updated_at, contact_name, contact_mobile, support_email
+    logo_key, logo_asset_id, onboarding_completed, created_at, updated_at, contact_name, contact_mobile, support_email, currency
 ) OVERRIDING SYSTEM VALUE
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, true, $15, $15, $16, $17, $18)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, true, $15, $15, $16, $17, $18, $19)
 ON CONFLICT (store_id) DO UPDATE SET
     store_code = EXCLUDED.store_code, account_id = EXCLUDED.account_id,
     version = seller.stores.version + 1,
@@ -472,10 +473,14 @@ func validate(stores []Store) error {
 
 func (s *Service) seedOne(ctx context.Context, q *store.Queries, st Store, now time.Time) error {
 	conn := s.d.DB.Conn(ctx)
+	currency, ok := money.CurrencyForRegion(postaladdr.SellerRegion)
+	if !ok {
+		return fmt.Errorf("seller：賣家國別 %s 沒有對應的幣別", postaladdr.SellerRegion)
+	}
 	tag, err := conn.Exec(ctx, upsertStoreSQL, st.StoreID, st.StoreCode, st.AccountID, st.Name, st.Description, st.ContactPhone,
 		st.Address.RegionCode, st.Address.PostalCode, st.Address.AdministrativeArea, st.Address.Locality,
 		lineAt(st.Address.Lines, 0), lineAt(st.Address.Lines, 1), st.LogoKey, st.LogoAssetID, now,
-		nullable(st.ContactName), nullable(st.ContactMobile), nullable(st.SupportEmail))
+		nullable(st.ContactName), nullable(st.ContactMobile), nullable(st.SupportEmail), currency)
 	if err != nil {
 		return err
 	}

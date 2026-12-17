@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { SellerProductSummarySchema } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import { describe, expect, it } from "vitest";
+import { twd } from "@/tests/helpers/money";
 import {
 	mapProductSummaries,
 	mapProductSummary,
@@ -19,8 +20,8 @@ describe("mapProductSummary", () => {
 			summary({
 				id: "c0a8",
 				title: "青菜",
-				minPrice: BigInt(80),
-				maxPrice: BigInt(80),
+				minPrice: twd(80),
+				maxPrice: twd(80),
 				coverImage: create(ImageSchema, {
 					uriTemplate: "https://m.example.com/i/{preset}/a.jpg",
 				}),
@@ -39,10 +40,10 @@ describe("mapProductSummary", () => {
 			summary({
 				id: "p",
 				title: "茶",
-				minPrice: BigInt(80),
-				maxPrice: BigInt(120),
-				compareAtMinPrice: BigInt(100),
-				compareAtMaxPrice: BigInt(150),
+				minPrice: twd(80),
+				maxPrice: twd(120),
+				compareAtMinPrice: twd(100),
+				compareAtMaxPrice: twd(150),
 			}),
 		);
 		expect(row.price).toEqual({
@@ -58,14 +59,14 @@ describe("mapProductSummary", () => {
 			summary({
 				id: "a",
 				title: "A",
-				minPrice: BigInt(1),
-				maxPrice: BigInt(1),
+				minPrice: twd(1),
+				maxPrice: twd(1),
 			}),
 			summary({
 				id: "b",
 				title: "B",
-				minPrice: BigInt(2),
-				maxPrice: BigInt(2),
+				minPrice: twd(2),
+				maxPrice: twd(2),
 			}),
 		]);
 		expect(rows.map((r) => r.id)).toEqual(["a", "b"]);

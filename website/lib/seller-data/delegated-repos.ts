@@ -1,3 +1,5 @@
+import { createClient } from "@connectrpc/connect";
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	type DelegatedMutationMeta,
 	delegatedFetch,
@@ -5,6 +7,7 @@ import {
 } from "@/lib/api/delegated";
 import type { MyPostDetail, PostListItem } from "@/lib/api/openapi-types";
 import { PostPublishStatus } from "@/lib/codemeta/enums";
+import { delegatedTransport } from "@/lib/connect/transport";
 import { createMediaUploadRepo } from "@/lib/media/upload";
 import { createOrderRepo } from "@/lib/orders/repo";
 import type { SellerPostRepo, SellerStorefrontRepo } from "@/lib/seller/repo";
@@ -72,9 +75,17 @@ function mutationResource(data: unknown): Wire {
 	return asRecord(asRecord(data).resource);
 }
 
+function delegatedSellerClient(storeId: string) {
+	return createClient(SellerAppService, delegatedTransport({ storeId }));
+}
+
 export function createDelegatedStorefrontRepo(
 	fetcher: RepoFetcher,
 	storeId: string,
+	sellerClient: Pick<
+		ReturnType<typeof delegatedSellerClient>,
+		"getMyStore"
+	> = delegatedSellerClient(storeId),
 ): SellerStorefrontRepo {
 	const root = `${STOREFRONT_ROOT}/${encodeURIComponent(storeId)}`;
 
@@ -88,7 +99,7 @@ export function createDelegatedStorefrontRepo(
 	}
 
 	return {
-		fetchMyStore: async () => unavailable("讀取店面", root),
+		fetchMyStore: () => sellerClient.getMyStore({}),
 		updateMyStore: async (_update, meta) =>
 			unavailable("儲存商店資訊", root, {
 				method: "PATCH",

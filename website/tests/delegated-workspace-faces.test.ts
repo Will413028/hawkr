@@ -44,6 +44,32 @@ function recorder(data: unknown = {}) {
 	return { sent, fetcher };
 }
 
+function stubSeller(
+	getMyStore: () => Promise<unknown> = async () => {
+		throw new Error("getMyStore was not expected");
+	},
+) {
+	return { getMyStore } as never;
+}
+
+test("店面：讀取店面走 SellerAppService.GetMyStore，回傳店家的幣別", async () => {
+	const { fetcher, sent } = recorder();
+	const response = { store: { currencyCode: "TWD" } };
+	let calls = 0;
+	const repo = createDelegatedStorefrontRepo(
+		fetcher,
+		STORE_ID,
+		stubSeller(async () => {
+			calls += 1;
+			return response;
+		}),
+	);
+
+	assert.equal(await repo.fetchMyStore(), response);
+	assert.equal(calls, 1);
+	assert.deepEqual(sent, []);
+});
+
 test("店面：請求照樣送出，503 原樣交給呼叫端，不轉換任何資料", async () => {
 	const unavailable = new Error("503");
 	const sent: Sent[] = [];
@@ -59,9 +85,8 @@ test("店面：請求照樣送出，503 原樣交給呼叫端，不轉換任何�
 		});
 		throw unavailable;
 	}) as RepoFetcher;
-	const repo = createDelegatedStorefrontRepo(fetcher, STORE_ID);
+	const repo = createDelegatedStorefrontRepo(fetcher, STORE_ID, stubSeller());
 
-	await assert.rejects(() => repo.fetchMyStore(), unavailable);
 	await assert.rejects(
 		() => repo.updateMyStore({ etag: "1", storeName: "梨山盛花園" }, META),
 		unavailable,
@@ -78,21 +103,19 @@ test("店面：請求照樣送出，503 原樣交給呼叫端，不轉換任何�
 	assert.deepEqual(
 		sent.map((s) => `${s.method} ${s.path}`),
 		[
-			`GET /storefront/${STORE_ID}`,
 			`PATCH /storefront/${STORE_ID}`,
 			`POST /storefront/${STORE_ID}/logo`,
 			`POST /storefront/${STORE_ID}/cover`,
 		],
 	);
-	assert.deepEqual(sent[1].json, {});
-	assert.equal(sent[2].json?.stagedToken, "stg_logo_1");
+	assert.deepEqual(sent[0].json, {});
+	assert.equal(sent[1].json?.stagedToken, "stg_logo_1");
 });
 
 test("店面：萬一回應成功也不讀它（還沒有契約的形狀不猜）", async () => {
 	const { fetcher } = recorder({ storeId: STORE_ID, name: "梨山盛花園" });
-	const repo = createDelegatedStorefrontRepo(fetcher, STORE_ID);
+	const repo = createDelegatedStorefrontRepo(fetcher, STORE_ID, stubSeller());
 
-	await assert.rejects(() => repo.fetchMyStore(), DelegatedRepoNotWiredError);
 	await assert.rejects(
 		() => repo.updateMyStore({ etag: "1", prize: "x" }, META),
 		DelegatedRepoNotWiredError,

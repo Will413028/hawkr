@@ -16,6 +16,7 @@ import {
 	type HomeBlockInput,
 	ReplaceHomeLayoutRequestSchema,
 } from "@hawkr/api/gen/hawkr/admin/discovery/v1alpha1/discovery_pb";
+import { type MoneyValue, minorToMoney } from "@hawkr/api/proto/money";
 
 export function collectionUpdateRequest(
 	collectionId: string,
@@ -148,11 +149,12 @@ export class CollectionPriceFormatError extends Error {
 export function parseCollectionPrice(
 	value: string,
 	field: string,
-): bigint | undefined {
+	currency: string,
+): MoneyValue | undefined {
 	const input = value.trim();
 	if (!input) return undefined;
 	if (!/^-?\d+$/.test(input)) throw new CollectionPriceFormatError(field);
-	return BigInt(input);
+	return minorToMoney(currency, BigInt(input));
 }
 
 export function collectionSubmitError(

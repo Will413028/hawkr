@@ -91,13 +91,14 @@ const (
 )
 
 type PublicFilter struct {
-	CategoryIDs []uuid.UUID
-	PriceMin    *int64
-	PriceMax    *int64
-	Hashtags    []string
-	HashtagAll  bool
-	StoreIDs    []int64
-	OnSale      bool
+	CategoryIDs   []uuid.UUID
+	PriceMin      *int64
+	PriceMax      *int64
+	PriceCurrency string
+	Hashtags      []string
+	HashtagAll    bool
+	StoreIDs      []int64
+	OnSale        bool
 
 	Query string
 }
@@ -131,13 +132,14 @@ func (e *StockMismatchError) Error() string {
 }
 
 const (
-	ReasonRequired   = "REQUIRED"
-	ReasonTooLong    = "TOO_LONG"
-	ReasonTooMany    = "TOO_MANY"
-	ReasonDuplicate  = "DUPLICATE"
-	ReasonUnknown    = "UNKNOWN"
-	ReasonOutOfRange = "OUT_OF_RANGE"
-	ReasonInvalid    = "INVALID"
+	ReasonRequired         = "REQUIRED"
+	ReasonTooLong          = "TOO_LONG"
+	ReasonTooMany          = "TOO_MANY"
+	ReasonDuplicate        = "DUPLICATE"
+	ReasonUnknown          = "UNKNOWN"
+	ReasonOutOfRange       = "OUT_OF_RANGE"
+	ReasonInvalid          = "INVALID"
+	ReasonCurrencyMismatch = "CURRENCY_MISMATCH"
 )
 
 type InvalidInputError struct {
@@ -197,6 +199,7 @@ type SkuInput struct {
 	Option1, Option2 string
 	Price            int64
 	CompareAtPrice   *int64
+	Currency         string
 	StockQty         int32
 }
 
@@ -205,6 +208,7 @@ type Sku struct {
 	Option1, Option2 string
 	Price            int64
 	CompareAtPrice   *int64
+	Currency         string
 	StockQty         int32
 }
 
@@ -236,6 +240,7 @@ type Product struct {
 	FirstPublishedAt *time.Time
 	MinPrice         int64
 	MaxPrice         int64
+	Currency         string
 	SalesCount       int32
 	FavoriteCount    int32
 	RatingAverage    float64
@@ -262,6 +267,7 @@ type ProductSummary struct {
 	FirstPublishedAt *time.Time
 	MinPrice         int64
 	MaxPrice         int64
+	Currency         string
 	SalesCount       int32
 	FavoriteCount    int32
 	RatingAverage    float64

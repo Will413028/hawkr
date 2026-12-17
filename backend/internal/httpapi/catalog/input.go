@@ -1,6 +1,8 @@
 package catalog
 
 import (
+	"cmp"
+	"fmt"
 	"strconv"
 	"strings"
 	"uuid"
@@ -37,9 +39,21 @@ func toInput(in *pb.ProductInput) (catalog.ProductInput, error) {
 	for _, a := range in.GetAxes() {
 		out.Axes = append(out.Axes, catalog.Axis{Name: a.GetName(), Values: a.GetValues()})
 	}
-	for _, s := range in.GetSkus() {
+	for i, s := range in.GetSkus() {
+		at := fmt.Sprintf("product.skus[%d]", i)
+		currency, price, err := rpc.ParseMoney(at+".price", s.GetPrice())
+		if err != nil {
+			return out, err
+		}
+		compareCurrency, compareAt, err := rpc.ParseOptionalMoney(at+".compare_at_price", s.GetCompareAtPrice())
+		if err != nil {
+			return out, err
+		}
+		if compareAt != nil && compareCurrency != currency {
+			return out, rpc.MoneyFieldError(at+".compare_at_price", at+".compare_at_price 的幣別必須與 price 相同")
+		}
 		out.Skus = append(out.Skus, catalog.SkuInput{
-			Option1: s.GetOption1(), Option2: s.GetOption2(), Price: s.GetPrice(), CompareAtPrice: s.CompareAtPrice, StockQty: s.GetInitialStock(),
+			Option1: s.GetOption1(), Option2: s.GetOption2(), Price: price, CompareAtPrice: compareAt, Currency: currency, StockQty: s.GetInitialStock(),
 		})
 	}
 	return out, nil
@@ -114,12 +128,24 @@ func filterAt(prefix string, in *pb.ProductFilter) (catalog.PublicFilter, []stri
 		}
 		f.StoreIDs = append(f.StoreIDs, id)
 	}
-	f.PriceMin, f.PriceMax = in.PriceMin, in.PriceMax
+	minCurrency, priceMin, err := rpc.ParseOptionalMoney(prefix+".price_min", in.GetPriceMin())
+	if err != nil {
+		return f, nil, err
+	}
+	maxCurrency, priceMax, err := rpc.ParseOptionalMoney(prefix+".price_max", in.GetPriceMax())
+	if err != nil {
+		return f, nil, err
+	}
+	if priceMin != nil && priceMax != nil && minCurrency != maxCurrency {
+		return f, nil, rpc.MoneyFieldError(prefix+".price_max", prefix+".price_max 的幣別必須與 price_min 相同")
+	}
+	f.PriceMin, f.PriceMax = priceMin, priceMax
+	f.PriceCurrency = cmp.Or(minCurrency, maxCurrency)
 	f.Hashtags = in.GetHashtags()
 	f.HashtagAll = in.GetHashtagMatch() == pb.HashtagMatch_HASHTAG_MATCH_ALL
 	f.OnSale = in.GetOnSale()
 	scope := []string{
-		strings.Join(in.GetCategoryIds(), ","), optInt(in.PriceMin), optInt(in.PriceMax),
+		strings.Join(in.GetCategoryIds(), ","), optInt(priceMin), optInt(priceMax), f.PriceCurrency,
 		strings.Join(in.GetHashtags(), ","), in.GetHashtagMatch().String(), strings.Join(in.GetStoreIds(), ","), strconv.FormatBool(in.GetOnSale()),
 	}
 	return f, scope, nil

@@ -557,7 +557,13 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 							status: "PRODUCT_STATUS_DRAFT",
 							etag: "etag-1",
 							axes: [],
-							skus: [{ id: "sku-1", price: "120", stockQty: 10 }],
+							skus: [
+								{
+									id: "sku-1",
+									price: { currencyCode: "TWD", units: "120" },
+									stockQty: 10,
+								},
+							],
 						},
 					}),
 			);

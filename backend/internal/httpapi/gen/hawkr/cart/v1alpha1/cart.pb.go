@@ -10,6 +10,7 @@ import (
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	errdetails "google.golang.org/genproto/googleapis/rpc/errdetails"
+	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -500,7 +501,7 @@ type CartStoreGroup struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Store              *v1alpha1.StoreCard    `protobuf:"bytes,1,opt,name=store,proto3" json:"store,omitempty"`
 	Lines              []*CartLine            `protobuf:"bytes,2,rep,name=lines,proto3" json:"lines,omitempty"`
-	SelectedSubtotal   int64                  `protobuf:"varint,3,opt,name=selected_subtotal,json=selectedSubtotal,proto3" json:"selected_subtotal,omitempty"`
+	SelectedSubtotal   *money.Money           `protobuf:"bytes,3,opt,name=selected_subtotal,json=selectedSubtotal,proto3" json:"selected_subtotal,omitempty"`
 	ShippingFeePreview *ShippingFeePreview    `protobuf:"bytes,4,opt,name=shipping_fee_preview,json=shippingFeePreview,proto3" json:"shipping_fee_preview,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
@@ -550,11 +551,11 @@ func (x *CartStoreGroup) GetLines() []*CartLine {
 	return nil
 }
 
-func (x *CartStoreGroup) GetSelectedSubtotal() int64 {
+func (x *CartStoreGroup) GetSelectedSubtotal() *money.Money {
 	if x != nil {
 		return x.SelectedSubtotal
 	}
-	return 0
+	return nil
 }
 
 func (x *CartStoreGroup) GetShippingFeePreview() *ShippingFeePreview {
@@ -612,13 +613,13 @@ func (x *ShippingFeePreview) GetFee() isShippingFeePreview_Fee {
 	return nil
 }
 
-func (x *ShippingFeePreview) GetAmount() int64 {
+func (x *ShippingFeePreview) GetAmount() *money.Money {
 	if x != nil {
 		if x, ok := x.Fee.(*ShippingFeePreview_Amount); ok {
 			return x.Amount
 		}
 	}
-	return 0
+	return nil
 }
 
 func (x *ShippingFeePreview) GetNotConfigured() bool {
@@ -635,7 +636,7 @@ type isShippingFeePreview_Fee interface {
 }
 
 type ShippingFeePreview_Amount struct {
-	Amount int64 `protobuf:"varint,1,opt,name=amount,proto3,oneof"`
+	Amount *money.Money `protobuf:"bytes,1,opt,name=amount,proto3,oneof"`
 }
 
 type ShippingFeePreview_NotConfigured struct {
@@ -653,8 +654,8 @@ type CartLine struct {
 	Title              string                       `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
 	SkuName            string                       `protobuf:"bytes,4,opt,name=sku_name,json=skuName,proto3" json:"sku_name,omitempty"`
 	Image              *v1alpha1.Image              `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
-	Price              *int64                       `protobuf:"varint,6,opt,name=price,proto3,oneof" json:"price,omitempty"`
-	CompareAtPrice     *int64                       `protobuf:"varint,7,opt,name=compare_at_price,json=compareAtPrice,proto3,oneof" json:"compare_at_price,omitempty"`
+	Price              *money.Money                 `protobuf:"bytes,6,opt,name=price,proto3" json:"price,omitempty"`
+	CompareAtPrice     *money.Money                 `protobuf:"bytes,7,opt,name=compare_at_price,json=compareAtPrice,proto3" json:"compare_at_price,omitempty"`
 	Quantity           int32                        `protobuf:"varint,8,opt,name=quantity,proto3" json:"quantity,omitempty"`
 	AvailableQuantity  int32                        `protobuf:"varint,9,opt,name=available_quantity,json=availableQuantity,proto3" json:"available_quantity,omitempty"`
 	Unavailability     *CartLineUnavailability      `protobuf:"bytes,10,opt,name=unavailability,proto3" json:"unavailability,omitempty"`
@@ -729,18 +730,18 @@ func (x *CartLine) GetImage() *v1alpha1.Image {
 	return nil
 }
 
-func (x *CartLine) GetPrice() int64 {
-	if x != nil && x.Price != nil {
-		return *x.Price
+func (x *CartLine) GetPrice() *money.Money {
+	if x != nil {
+		return x.Price
 	}
-	return 0
+	return nil
 }
 
-func (x *CartLine) GetCompareAtPrice() int64 {
-	if x != nil && x.CompareAtPrice != nil {
-		return *x.CompareAtPrice
+func (x *CartLine) GetCompareAtPrice() *money.Money {
+	if x != nil {
+		return x.CompareAtPrice
 	}
-	return 0
+	return nil
 }
 
 func (x *CartLine) GetQuantity() int32 {
@@ -834,7 +835,7 @@ var File_hawkr_cart_v1alpha1_cart_proto protoreflect.FileDescriptor
 
 const file_hawkr_cart_v1alpha1_cart_proto_rawDesc = "" +
 	"\n" +
-	"\x1ehawkr/cart/v1alpha1/cart.proto\x12\x13hawkr.cart.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/rpc/error_details.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"B\n" +
+	"\x1ehawkr/cart/v1alpha1/cart.proto\x12\x13hawkr.cart.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x17google/type/money.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"B\n" +
 	"\x0eGetCartRequest\x120\n" +
 	"\x10selected_sku_ids\x18\x01 \x03(\tB\x06\x92\xb5\x18\x02\bdR\x0eselectedSkuIds\"@\n" +
 	"\x0fGetCartResponse\x12-\n" +
@@ -855,33 +856,31 @@ const file_hawkr_cart_v1alpha1_cart_proto_rawDesc = "" +
 	"\x04cart\x18\x01 \x01(\v2\x19.hawkr.cart.v1alpha1.CartR\x04cart\"t\n" +
 	"\x04Cart\x12@\n" +
 	"\x06groups\x18\x01 \x03(\v2#.hawkr.cart.v1alpha1.CartStoreGroupB\x03\xe0A\x03R\x06groups\x12*\n" +
-	"\x0etotal_quantity\x18\x02 \x01(\x05B\x03\xe0A\x03R\rtotalQuantity\"\x99\x02\n" +
+	"\x0etotal_quantity\x18\x02 \x01(\x05B\x03\xe0A\x03R\rtotalQuantity\"\xad\x02\n" +
 	"\x0eCartStoreGroup\x12;\n" +
 	"\x05store\x18\x01 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x128\n" +
-	"\x05lines\x18\x02 \x03(\v2\x1d.hawkr.cart.v1alpha1.CartLineB\x03\xe0A\x03R\x05lines\x120\n" +
-	"\x11selected_subtotal\x18\x03 \x01(\x03B\x03\xe0A\x03R\x10selectedSubtotal\x12^\n" +
-	"\x14shipping_fee_preview\x18\x04 \x01(\v2'.hawkr.cart.v1alpha1.ShippingFeePreviewB\x03\xe0A\x03R\x12shippingFeePreview\"^\n" +
-	"\x12ShippingFeePreview\x12\x18\n" +
-	"\x06amount\x18\x01 \x01(\x03H\x00R\x06amount\x12'\n" +
+	"\x05lines\x18\x02 \x03(\v2\x1d.hawkr.cart.v1alpha1.CartLineB\x03\xe0A\x03R\x05lines\x12D\n" +
+	"\x11selected_subtotal\x18\x03 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x10selectedSubtotal\x12^\n" +
+	"\x14shipping_fee_preview\x18\x04 \x01(\v2'.hawkr.cart.v1alpha1.ShippingFeePreviewB\x03\xe0A\x03R\x12shippingFeePreview\"r\n" +
+	"\x12ShippingFeePreview\x12,\n" +
+	"\x06amount\x18\x01 \x01(\v2\x12.google.type.MoneyH\x00R\x06amount\x12'\n" +
 	"\x0enot_configured\x18\x02 \x01(\bH\x00R\rnotConfiguredB\x05\n" +
-	"\x03fee\"\xdd\x04\n" +
+	"\x03fee\"\xdc\x04\n" +
 	"\bCartLine\x12\x1a\n" +
 	"\x06sku_id\x18\x01 \x01(\tB\x03\xe0A\x03R\x05skuId\x12\"\n" +
 	"\n" +
 	"product_id\x18\x02 \x01(\tB\x03\xe0A\x03R\tproductId\x12\x19\n" +
 	"\x05title\x18\x03 \x01(\tB\x03\xe0A\x03R\x05title\x12\x1e\n" +
 	"\bsku_name\x18\x04 \x01(\tB\x03\xe0A\x03R\askuName\x127\n" +
-	"\x05image\x18\x05 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\x05image\x12\x1e\n" +
-	"\x05price\x18\x06 \x01(\x03B\x03\xe0A\x03H\x00R\x05price\x88\x01\x01\x122\n" +
-	"\x10compare_at_price\x18\a \x01(\x03B\x03\xe0A\x03H\x01R\x0ecompareAtPrice\x88\x01\x01\x12\x1f\n" +
+	"\x05image\x18\x05 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\x05image\x12-\n" +
+	"\x05price\x18\x06 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x05price\x12A\n" +
+	"\x10compare_at_price\x18\a \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x0ecompareAtPrice\x12\x1f\n" +
 	"\bquantity\x18\b \x01(\x05B\x03\xe0A\x03R\bquantity\x122\n" +
 	"\x12available_quantity\x18\t \x01(\x05B\x03\xe0A\x03R\x11availableQuantity\x12X\n" +
 	"\x0eunavailability\x18\n" +
 	" \x01(\v2+.hawkr.cart.v1alpha1.CartLineUnavailabilityB\x03\xe0A\x03R\x0eunavailability\x12&\n" +
 	"\fmax_quantity\x18\v \x01(\x05B\x03\xe0A\x03R\vmaxQuantity\x12S\n" +
-	"\x14max_quantity_message\x18\f \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\x12maxQuantityMessageB\b\n" +
-	"\x06_priceB\x13\n" +
-	"\x11_compare_at_price\"\xa2\x01\n" +
+	"\x14max_quantity_message\x18\f \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\x12maxQuantityMessage\"\xa2\x01\n" +
 	"\x16CartLineUnavailability\x12K\n" +
 	"\x06reason\x18\x01 \x01(\x0e2..hawkr.cart.v1alpha1.CartLineUnavailableReasonB\x03\xe0A\x03R\x06reason\x12;\n" +
 	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage*\xdf\x01\n" +
@@ -927,8 +926,9 @@ var file_hawkr_cart_v1alpha1_cart_proto_goTypes = []any{
 	(*CartLine)(nil),                       // 12: hawkr.cart.v1alpha1.CartLine
 	(*CartLineUnavailability)(nil),         // 13: hawkr.cart.v1alpha1.CartLineUnavailability
 	(*v1alpha1.StoreCard)(nil),             // 14: hawkr.common.v1alpha1.StoreCard
-	(*v1alpha1.Image)(nil),                 // 15: hawkr.common.v1alpha1.Image
-	(*errdetails.LocalizedMessage)(nil),    // 16: google.rpc.LocalizedMessage
+	(*money.Money)(nil),                    // 15: google.type.Money
+	(*v1alpha1.Image)(nil),                 // 16: hawkr.common.v1alpha1.Image
+	(*errdetails.LocalizedMessage)(nil),    // 17: google.rpc.LocalizedMessage
 }
 var file_hawkr_cart_v1alpha1_cart_proto_depIdxs = []int32{
 	9,  // 0: hawkr.cart.v1alpha1.GetCartResponse.cart:type_name -> hawkr.cart.v1alpha1.Cart
@@ -938,25 +938,29 @@ var file_hawkr_cart_v1alpha1_cart_proto_depIdxs = []int32{
 	10, // 4: hawkr.cart.v1alpha1.Cart.groups:type_name -> hawkr.cart.v1alpha1.CartStoreGroup
 	14, // 5: hawkr.cart.v1alpha1.CartStoreGroup.store:type_name -> hawkr.common.v1alpha1.StoreCard
 	12, // 6: hawkr.cart.v1alpha1.CartStoreGroup.lines:type_name -> hawkr.cart.v1alpha1.CartLine
-	11, // 7: hawkr.cart.v1alpha1.CartStoreGroup.shipping_fee_preview:type_name -> hawkr.cart.v1alpha1.ShippingFeePreview
-	15, // 8: hawkr.cart.v1alpha1.CartLine.image:type_name -> hawkr.common.v1alpha1.Image
-	13, // 9: hawkr.cart.v1alpha1.CartLine.unavailability:type_name -> hawkr.cart.v1alpha1.CartLineUnavailability
-	16, // 10: hawkr.cart.v1alpha1.CartLine.max_quantity_message:type_name -> google.rpc.LocalizedMessage
-	0,  // 11: hawkr.cart.v1alpha1.CartLineUnavailability.reason:type_name -> hawkr.cart.v1alpha1.CartLineUnavailableReason
-	16, // 12: hawkr.cart.v1alpha1.CartLineUnavailability.message:type_name -> google.rpc.LocalizedMessage
-	1,  // 13: hawkr.cart.v1alpha1.CartAppService.GetCart:input_type -> hawkr.cart.v1alpha1.GetCartRequest
-	3,  // 14: hawkr.cart.v1alpha1.CartAppService.AddCartItem:input_type -> hawkr.cart.v1alpha1.AddCartItemRequest
-	5,  // 15: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:input_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityRequest
-	7,  // 16: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:input_type -> hawkr.cart.v1alpha1.RemoveCartItemsRequest
-	2,  // 17: hawkr.cart.v1alpha1.CartAppService.GetCart:output_type -> hawkr.cart.v1alpha1.GetCartResponse
-	4,  // 18: hawkr.cart.v1alpha1.CartAppService.AddCartItem:output_type -> hawkr.cart.v1alpha1.AddCartItemResponse
-	6,  // 19: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:output_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityResponse
-	8,  // 20: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:output_type -> hawkr.cart.v1alpha1.RemoveCartItemsResponse
-	17, // [17:21] is the sub-list for method output_type
-	13, // [13:17] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	15, // 7: hawkr.cart.v1alpha1.CartStoreGroup.selected_subtotal:type_name -> google.type.Money
+	11, // 8: hawkr.cart.v1alpha1.CartStoreGroup.shipping_fee_preview:type_name -> hawkr.cart.v1alpha1.ShippingFeePreview
+	15, // 9: hawkr.cart.v1alpha1.ShippingFeePreview.amount:type_name -> google.type.Money
+	16, // 10: hawkr.cart.v1alpha1.CartLine.image:type_name -> hawkr.common.v1alpha1.Image
+	15, // 11: hawkr.cart.v1alpha1.CartLine.price:type_name -> google.type.Money
+	15, // 12: hawkr.cart.v1alpha1.CartLine.compare_at_price:type_name -> google.type.Money
+	13, // 13: hawkr.cart.v1alpha1.CartLine.unavailability:type_name -> hawkr.cart.v1alpha1.CartLineUnavailability
+	17, // 14: hawkr.cart.v1alpha1.CartLine.max_quantity_message:type_name -> google.rpc.LocalizedMessage
+	0,  // 15: hawkr.cart.v1alpha1.CartLineUnavailability.reason:type_name -> hawkr.cart.v1alpha1.CartLineUnavailableReason
+	17, // 16: hawkr.cart.v1alpha1.CartLineUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	1,  // 17: hawkr.cart.v1alpha1.CartAppService.GetCart:input_type -> hawkr.cart.v1alpha1.GetCartRequest
+	3,  // 18: hawkr.cart.v1alpha1.CartAppService.AddCartItem:input_type -> hawkr.cart.v1alpha1.AddCartItemRequest
+	5,  // 19: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:input_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityRequest
+	7,  // 20: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:input_type -> hawkr.cart.v1alpha1.RemoveCartItemsRequest
+	2,  // 21: hawkr.cart.v1alpha1.CartAppService.GetCart:output_type -> hawkr.cart.v1alpha1.GetCartResponse
+	4,  // 22: hawkr.cart.v1alpha1.CartAppService.AddCartItem:output_type -> hawkr.cart.v1alpha1.AddCartItemResponse
+	6,  // 23: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:output_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityResponse
+	8,  // 24: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:output_type -> hawkr.cart.v1alpha1.RemoveCartItemsResponse
+	21, // [21:25] is the sub-list for method output_type
+	17, // [17:21] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_cart_v1alpha1_cart_proto_init() }
@@ -968,7 +972,6 @@ func file_hawkr_cart_v1alpha1_cart_proto_init() {
 		(*ShippingFeePreview_Amount)(nil),
 		(*ShippingFeePreview_NotConfigured)(nil),
 	}
-	file_hawkr_cart_v1alpha1_cart_proto_msgTypes[11].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

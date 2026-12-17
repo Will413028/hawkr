@@ -230,13 +230,14 @@ var (
 )
 
 const (
-	ReasonRequired   = model.ReasonRequired
-	ReasonTooLong    = model.ReasonTooLong
-	ReasonTooMany    = model.ReasonTooMany
-	ReasonDuplicate  = model.ReasonDuplicate
-	ReasonUnknown    = model.ReasonUnknown
-	ReasonOutOfRange = model.ReasonOutOfRange
-	ReasonInvalid    = model.ReasonInvalid
+	ReasonRequired         = model.ReasonRequired
+	ReasonTooLong          = model.ReasonTooLong
+	ReasonTooMany          = model.ReasonTooMany
+	ReasonDuplicate        = model.ReasonDuplicate
+	ReasonUnknown          = model.ReasonUnknown
+	ReasonOutOfRange       = model.ReasonOutOfRange
+	ReasonInvalid          = model.ReasonInvalid
+	ReasonCurrencyMismatch = model.ReasonCurrencyMismatch
 )
 
 func Etag(version int64) string { return model.Etag(version) }
@@ -275,6 +276,7 @@ type Deps struct {
 	ShippingFeeConfigured   func(context.Context, int64) (bool, error)
 	StoreAccount            func(context.Context, int64) (int64, error)
 	LockStoreNotRetired     func(context.Context, int64) error
+	StoreCurrency           func(context.Context, int64) (string, error)
 	Jobs                    jobs.Enqueuer
 	MatchCandidates         MatchCandidates
 	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
@@ -321,9 +323,12 @@ func New(d Deps) *Module {
 	if d.LockStoreNotRetired == nil {
 		panic("catalog：LockStoreNotRetired 是必要的")
 	}
+	if d.StoreCurrency == nil {
+		panic("catalog：StoreCurrency 是必要的")
+	}
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Notifier: d.Restock})
 	screenJobs := screen.NewEnqueuer(d.Jobs)
-	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired})
+	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount)
 	sc := screen.New(screen.Deps{DB: d.DB, Products: products, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Now: d.Now})
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})

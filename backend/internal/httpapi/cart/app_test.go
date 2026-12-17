@@ -106,16 +106,16 @@ var (
 
 func sampleCart() cart.Cart {
 	compare := int64(150)
-	a := catalog.SkuSnapshot{SkuID: skuA, ProductID: product, StoreID: 7, ProductTitle: "手工皂", SkuName: "薰衣草 / 大", CoverKey: "img/1", Price: 120, CompareAtPrice: &compare, StockQty: 5, Status: catalog.StatusActive, Active: true}
-	b := catalog.SkuSnapshot{SkuID: skuB, ProductID: product, StoreID: 7, ProductTitle: "手工皂", Price: 80, StockQty: 1, Status: catalog.StatusActive, Active: true}
+	a := catalog.SkuSnapshot{SkuID: skuA, ProductID: product, StoreID: 7, ProductTitle: "手工皂", SkuName: "薰衣草 / 大", CoverKey: "img/1", Price: 120, CompareAtPrice: &compare, Currency: "TWD", StockQty: 5, Status: catalog.StatusActive, Active: true}
+	b := catalog.SkuSnapshot{SkuID: skuB, ProductID: product, StoreID: 7, ProductTitle: "手工皂", Price: 80, Currency: "TWD", StockQty: 1, Status: catalog.StatusActive, Active: true}
 	aMessage := cart.TextInsufficientStock(uitext.ZhTW, 5)
 	return cart.Cart{TotalQuantity: 6, Groups: []cart.StoreGroup{
-		{StoreID: 7, SelectedSubtotal: 240, ShippingFee: &cart.ShippingFeePreview{Configured: true, Fee: 60}, Lines: []cart.LineView{
+		{StoreID: 7, Currency: "TWD", SelectedSubtotal: 240, ShippingFee: &cart.ShippingFeePreview{Configured: true, Fee: 60}, Lines: []cart.LineView{
 			{Line: cart.Line{SkuID: skuA, Quantity: 2}, Sku: &a, Purchase: a.Purchase(2), MaxQuantity: 5, MaxQuantityMessage: &aMessage},
 			{Line: cart.Line{SkuID: skuB, Quantity: 3}, Sku: &b, Purchase: b.Purchase(3), MaxQuantity: 1},
 		}},
-		{StoreID: 8, ShippingFee: &cart.ShippingFeePreview{}, Lines: nil},
-		{StoreID: 9, Lines: []cart.LineView{{Line: cart.Line{SkuID: skuGone, Quantity: 1}, Purchase: catalog.Purchase{Status: catalog.PurchaseNotPurchasable}}}},
+		{StoreID: 8, Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{}, Lines: nil},
+		{StoreID: 9, Currency: "TWD", Lines: []cart.LineView{{Line: cart.Line{SkuID: skuGone, Quantity: 1}, Purchase: catalog.Purchase{Status: catalog.PurchaseNotPurchasable}}}},
 	}}
 }
 
@@ -146,12 +146,12 @@ func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
 		t.Fatalf("cart=%v", c)
 	}
 	g := c.GetGroups()[0]
-	if g.GetStore().GetId() != "7" || g.GetSelectedSubtotal() != 240 || g.GetShippingFeePreview().GetAmount() != 60 {
+	if g.GetStore().GetId() != "7" || g.GetSelectedSubtotal().GetUnits() != 240 || g.GetSelectedSubtotal().GetCurrencyCode() != "TWD" || g.GetShippingFeePreview().GetAmount().GetUnits() != 60 || g.GetShippingFeePreview().GetAmount().GetCurrencyCode() != "TWD" {
 		t.Fatalf("group=%v", g)
 	}
 	a := g.GetLines()[0]
 	if a.GetSkuId() != skuA.String() || a.GetProductId() != product.String() || a.GetTitle() != "手工皂" || a.GetSkuName() != "薰衣草 / 大" ||
-		a.GetPrice() != 120 || a.GetCompareAtPrice() != 150 || a.GetQuantity() != 2 || a.GetAvailableQuantity() != 5 ||
+		a.GetPrice().GetUnits() != 120 || a.GetPrice().GetCurrencyCode() != "TWD" || a.GetCompareAtPrice().GetUnits() != 150 || a.GetQuantity() != 2 || a.GetAvailableQuantity() != 5 ||
 		a.GetMaxQuantity() != 5 || a.GetMaxQuantityMessage().GetMessage() != "這個商品規格目前只剩 5 件" ||
 		!strings.Contains(a.GetImage().GetUriTemplate(), "img/1") || a.Unavailability != nil {
 		t.Fatalf("可買的列=%v", a)
@@ -180,8 +180,8 @@ func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
 }
 
 func TestOutOfStockLineHasItsOwnReason(t *testing.T) {
-	s := catalog.SkuSnapshot{SkuID: skuA, StoreID: 7, Status: catalog.StatusActive, Active: true}
-	m := &fakeModule{cart: cart.Cart{Groups: []cart.StoreGroup{{StoreID: 7, Lines: []cart.LineView{{Line: cart.Line{SkuID: skuA, Quantity: 1}, Sku: &s, Purchase: s.Purchase(1)}}}}}}
+	s := catalog.SkuSnapshot{SkuID: skuA, StoreID: 7, Currency: "TWD", Status: catalog.StatusActive, Active: true}
+	m := &fakeModule{cart: cart.Cart{Groups: []cart.StoreGroup{{StoreID: 7, Currency: "TWD", Lines: []cart.LineView{{Line: cart.Line{SkuID: skuA, Quantity: 1}, Sku: &s, Purchase: s.Purchase(1)}}}}}}
 	res, err := newTestApp(t, m, &fakeCards{}).GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil {
 		t.Fatal(err)

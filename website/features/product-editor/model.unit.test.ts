@@ -1,6 +1,8 @@
 import { create } from "@bufbuild/protobuf";
 import { SellerProductSchema } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { minorToMoney } from "@hawkr/api/proto/money";
 import { describe, expect, it } from "vitest";
+import { twd } from "@/tests/helpers/money";
 import {
 	combinations,
 	draftFromProduct,
@@ -13,6 +15,8 @@ import {
 	toProductInput,
 	validateDraft,
 } from "./model";
+
+const twdPlain = (n: number) => minorToMoney("TWD", n);
 
 function twoAxisDraft(): ProductDraft {
 	const color = newAxis();
@@ -54,7 +58,7 @@ describe("product editor model", () => {
 	});
 
 	it("builds the write input with axes, SKU combinations, trimmed title and hashtags", () => {
-		const input = toProductInput(twoAxisDraft());
+		const input = toProductInput(twoAxisDraft(), "TWD");
 		expect(input.title).toBe("Tee");
 		expect(input.categoryId).toBe("cat-1");
 		expect(input.hashtagInputs).toEqual(["#tee", "summer", "cotton"]);
@@ -66,8 +70,8 @@ describe("product editor model", () => {
 		expect(input.skus?.[0]).toEqual({
 			option1: "Red",
 			option2: "S",
-			price: BigInt(100),
-			compareAtPrice: BigInt(150),
+			price: twdPlain(100),
+			compareAtPrice: twdPlain(150),
 			initialStock: 3,
 		});
 		expect(input.skus?.[3]?.option2).toBe("M");
@@ -78,10 +82,10 @@ describe("product editor model", () => {
 			...emptyDraft(),
 			skus: { "": { price: "99", compareAt: "", stock: "2" } },
 		};
-		const input = toProductInput(draft);
+		const input = toProductInput(draft, "TWD");
 		expect(input.axes).toEqual([]);
 		expect(input.skus).toEqual([
-			{ option1: "", option2: "", price: BigInt(99), initialStock: 2 },
+			{ option1: "", option2: "", price: twdPlain(99), initialStock: 2 },
 		]);
 	});
 
@@ -109,7 +113,7 @@ describe("product editor model", () => {
 				},
 			],
 		};
-		const input = toProductInput(draft);
+		const input = toProductInput(draft, "TWD");
 		expect(input.gallery).toEqual([
 			{ source: { case: "stagedToken", value: "tok-g" }, alt: "" },
 			{ source: { case: "assetId", value: "asset-1" }, alt: "kept" },
@@ -142,12 +146,12 @@ describe("product editor model", () => {
 			categoryId: "cat-2",
 			axes: [{ name: "Color", values: ["Red", "Blue"] }],
 			skus: [
-				{ id: "k1", option1: "Red", price: BigInt(50), stockQty: 4 },
+				{ id: "k1", option1: "Red", price: twd(50), stockQty: 4 },
 				{
 					id: "k2",
 					option1: "Blue",
-					price: BigInt(60),
-					compareAtPrice: BigInt(80),
+					price: twd(60),
+					compareAtPrice: twd(80),
 					stockQty: 9,
 				},
 			],
@@ -158,14 +162,14 @@ describe("product editor model", () => {
 		const draft = draftFromProduct(product);
 		expect(draft.hashtags).toBe("Mug");
 		expect(draft.lowStockThreshold).toBe("3");
-		const input = toProductInput(draft);
+		const input = toProductInput(draft, "TWD");
 		expect(input.skus).toEqual([
-			{ option1: "Red", option2: "", price: BigInt(50), initialStock: 4 },
+			{ option1: "Red", option2: "", price: twdPlain(50), initialStock: 4 },
 			{
 				option1: "Blue",
 				option2: "",
-				price: BigInt(60),
-				compareAtPrice: BigInt(80),
+				price: twdPlain(60),
+				compareAtPrice: twdPlain(80),
 				initialStock: 9,
 			},
 		]);
@@ -178,12 +182,12 @@ describe("product editor model", () => {
 	it("ignores a typed stock for an existing combination and sends the stored quantity", () => {
 		const product = create(SellerProductSchema, {
 			axes: [{ name: "Color", values: ["Red"] }],
-			skus: [{ id: "k1", option1: "Red", price: BigInt(50), stockQty: 4 }],
+			skus: [{ id: "k1", option1: "Red", price: twd(50), stockQty: 4 }],
 		});
 		const draft = draftFromProduct(product);
 		const key = Object.keys(draft.skus)[0] as string;
 		draft.skus[key] = { ...(draft.skus[key] as SkuDraft), stock: "99" };
-		expect(toProductInput(draft).skus?.[0]?.initialStock).toBe(4);
+		expect(toProductInput(draft, "TWD").skus?.[0]?.initialStock).toBe(4);
 	});
 
 	it("parses hashtags split on whitespace and commas", () => {

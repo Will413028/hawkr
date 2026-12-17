@@ -169,7 +169,7 @@ func TestCheckoutSnapshotReportsArchivedAndDeletedSkuAsInactive(t *testing.T) {
 	compare := int64(150)
 	in := f.input("手工皂")
 	in.Axes = []Axis{{Name: "香味", Values: []string{"薰衣草"}}, {Name: "尺寸", Values: []string{"大"}}}
-	in.Skus = []SkuInput{{Option1: "薰衣草", Option2: "大", Price: 120, CompareAtPrice: &compare, StockQty: 5}}
+	in.Skus = []SkuInput{{Currency: "TWD", Option1: "薰衣草", Option2: "大", Price: 120, CompareAtPrice: &compare, StockQty: 5}}
 	live := f.active(storeID, acct, in)
 	plain := f.active(storeID, acct, stocked(f.input("無選項"), 2))
 	arch := f.active(storeID, acct, stocked(f.input("下架"), 7))
@@ -184,7 +184,7 @@ func TestCheckoutSnapshotReportsArchivedAndDeletedSkuAsInactive(t *testing.T) {
 	two := f.active(storeID, acct, func() ProductInput {
 		x := f.input("兩個 SKU")
 		x.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
-		x.Skus = []SkuInput{{Option1: "S", Price: 100, StockQty: 3}, {Option1: "M", Price: 100, StockQty: 3}}
+		x.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100, StockQty: 3}, {Currency: "TWD", Option1: "M", Price: 100, StockQty: 3}}
 		return x
 	}())
 	var dropped uuid.UUID
@@ -195,7 +195,7 @@ func TestCheckoutSnapshotReportsArchivedAndDeletedSkuAsInactive(t *testing.T) {
 	}
 	shrunk := f.input("兩個 SKU")
 	shrunk.Axes = []Axis{{Name: "尺寸", Values: []string{"S"}}}
-	shrunk.Skus = []SkuInput{{Option1: "S", Price: 100}}
+	shrunk.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100}}
 	shrunk.Gallery = nil
 	for _, g := range two.Gallery {
 		shrunk.Gallery = append(shrunk.Gallery, Image{AssetID: g.AssetID, Alt: g.Alt})
@@ -342,7 +342,7 @@ func TestPurchasabilityJudgesEachSkuAgainstTheRequestedQuantity(t *testing.T) {
 	two := f.active(storeID, acct, func() ProductInput {
 		x := f.input("兩個 SKU")
 		x.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
-		x.Skus = []SkuInput{{Option1: "S", Price: 100, StockQty: 3}, {Option1: "M", Price: 100, StockQty: 3}}
+		x.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100, StockQty: 3}, {Currency: "TWD", Option1: "M", Price: 100, StockQty: 3}}
 		return x
 	}())
 	var dropped uuid.UUID
@@ -353,7 +353,7 @@ func TestPurchasabilityJudgesEachSkuAgainstTheRequestedQuantity(t *testing.T) {
 	}
 	shrunk := f.input("兩個 SKU")
 	shrunk.Axes = []Axis{{Name: "尺寸", Values: []string{"S"}}}
-	shrunk.Skus = []SkuInput{{Option1: "S", Price: 100, StockQty: 3}}
+	shrunk.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100, StockQty: 3}}
 	shrunk.Gallery = nil
 	for _, g := range two.Gallery {
 		shrunk.Gallery = append(shrunk.Gallery, Image{AssetID: g.AssetID, Alt: g.Alt})

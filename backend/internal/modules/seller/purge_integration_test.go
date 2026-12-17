@@ -20,7 +20,7 @@ import (
 var (
 	storeKept = []string{
 		"store_id", "store_code", "account_id", "status", "version", "logo_key", "logo_asset_id", "cover_key", "cover_asset_id",
-		"onboarding_completed", "created_at", "updated_at", "public_updated_at", "pii_purged_at", "current_closed_at", "retired_at",
+		"onboarding_completed", "currency", "created_at", "updated_at", "public_updated_at", "pii_purged_at", "current_closed_at", "retired_at",
 	}
 	kycKept = []string{
 		"application_id", "store_id", "status", "version", "seller_type", "product_type",
@@ -283,10 +283,10 @@ func TestPurgeIsNotCappedAtOneBatch(t *testing.T) {
 	closedAt := f.now.Add(-retention.Period(retention.StoreClosure) - 24*time.Hour)
 	_, err := f.db.Conn(ctx).Exec(ctx, `
 		WITH s AS (
-			INSERT INTO seller.stores (store_code, account_id, status, store_name, created_at, updated_at, current_closed_at)
-			SELECT 1000 + g, 100000 + g, 'CLOSED', '店' || g, $1::timestamptz, $1::timestamptz, $1::timestamptz FROM generate_series(1, 250) g
+			INSERT INTO seller.stores (store_code, account_id, status, store_name, currency, created_at, updated_at, current_closed_at)
+			SELECT 1000 + g, 100000 + g, 'CLOSED', '店' || g, 'TWD', $1::timestamptz, $1::timestamptz, $1::timestamptz FROM generate_series(1, 250) g
 			UNION ALL
-			SELECT 5000 + g, 200000 + g, 'CLOSED', '新' || g, $2::timestamptz, $2::timestamptz, $2::timestamptz FROM generate_series(1, 3) g
+			SELECT 5000 + g, 200000 + g, 'CLOSED', '新' || g, 'TWD', $2::timestamptz, $2::timestamptz, $2::timestamptz FROM generate_series(1, 3) g
 			RETURNING store_id, created_at)
 		INSERT INTO seller.store_closures (store_id, closed_at, closed_by) SELECT store_id, created_at, 'ACCOUNT_OWNER' FROM s`,
 		closedAt, f.now.Add(-24*time.Hour))

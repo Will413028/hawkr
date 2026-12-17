@@ -72,7 +72,7 @@ func (f *productFixture) deps(d *db.DB, m Media) Deps {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return withScreenStubs(Deps{LockStoreNotRetired: sellers.LockNotRetired, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
+	return withScreenStubs(Deps{LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
 }
 
 func (f *productFixture) hasOpenReview(_ context.Context, id uuid.UUID) (bool, error) {
@@ -151,7 +151,7 @@ func (f *productFixture) input(title string) ProductInput {
 	f.seq++
 	token := fmt.Sprintf("input-image-%d", f.seq)
 	f.mu.Unlock()
-	return ProductInput{Title: title, CategoryID: f.leaf(), Skus: []SkuInput{{Price: 100}}, Gallery: []Image{{Token: token}}}
+	return ProductInput{Title: title, CategoryID: f.leaf(), Skus: []SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []Image{{Token: token}}}
 }
 
 func (f *productFixture) create(storeID, accountID int64, in ProductInput) Product {
@@ -340,24 +340,24 @@ func TestSkuCombinationsMustBeUniqueAndWithinOptionValues(t *testing.T) {
 	storeID, acct := f.store()
 	in := f.input("T 恤")
 	in.Axes = colorSize()
-	in.Skus = []SkuInput{{Option1: "紅", Option2: "S", Price: 100}, {Option1: "藍", Option2: "M", Price: 200}}
+	in.Skus = []SkuInput{{Currency: "TWD", Option1: "紅", Option2: "S", Price: 100}, {Currency: "TWD", Option1: "藍", Option2: "M", Price: 200}}
 	p := f.create(storeID, acct, in)
 	if len(p.Axes) != 2 || len(p.Skus) != 2 || p.Axes[1].Values[1] != "M" {
 		t.Fatalf("%+v", p)
 	}
 
 	bad := in
-	bad.Skus = []SkuInput{{Option1: "綠", Option2: "S", Price: 1}}
+	bad.Skus = []SkuInput{{Currency: "TWD", Option1: "綠", Option2: "S", Price: 1}}
 	if _, err := createP(f.m, f.ct, storeID, media.Uploader{ID: acct}, bad); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("a combination outside the option values: %v", err)
 	}
 	dup := in
-	dup.Skus = []SkuInput{{Option1: "紅", Option2: "S", Price: 1}, {Option1: "紅", Option2: "S", Price: 2}}
+	dup.Skus = []SkuInput{{Currency: "TWD", Option1: "紅", Option2: "S", Price: 1}, {Currency: "TWD", Option1: "紅", Option2: "S", Price: 2}}
 	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, dup); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("a duplicate combination: %v", err)
 	}
 	flat := f.input("單一規格")
-	flat.Skus = []SkuInput{{Price: 1}, {Option1: "紅", Price: 1}}
+	flat.Skus = []SkuInput{{Currency: "TWD", Price: 1}, {Currency: "TWD", Option1: "紅", Price: 1}}
 	if _, err := createP(f.m, f.ct, storeID, media.Uploader{ID: acct}, flat); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("a product without axes has exactly one default sku: %v", err)
 	}
@@ -376,14 +376,14 @@ func TestPriceRangeFollowsSkuChanges(t *testing.T) {
 	up := media.Uploader{ID: acct}
 	in := f.input("T 恤")
 	in.Axes = colorSize()
-	in.Skus = []SkuInput{{Option1: "紅", Option2: "S", Price: 100, StockQty: 5}, {Option1: "藍", Option2: "M", Price: 200}}
+	in.Skus = []SkuInput{{Currency: "TWD", Option1: "紅", Option2: "S", Price: 100, StockQty: 5}, {Currency: "TWD", Option1: "藍", Option2: "M", Price: 200}}
 	p := f.create(storeID, acct, in)
 	if p.MinPrice != 100 || p.MaxPrice != 200 {
 		t.Fatalf("create: %d..%d", p.MinPrice, p.MaxPrice)
 	}
 
 	f.exec(`UPDATE catalog.product_skus SET stock_qty = 7 WHERE product_id = $1 AND option1_value = '紅'`, p.ID)
-	in.Skus = []SkuInput{{Option1: "紅", Option2: "S", Price: 50, StockQty: 99}, {Option1: "藍", Option2: "M", Price: 300}}
+	in.Skus = []SkuInput{{Currency: "TWD", Option1: "紅", Option2: "S", Price: 50, StockQty: 99}, {Currency: "TWD", Option1: "藍", Option2: "M", Price: 300}}
 	p, err := updateP(f.m, f.ct, storeID, up, p.ID, in)
 	if err != nil {
 		t.Fatal(err)
@@ -397,7 +397,7 @@ func TestPriceRangeFollowsSkuChanges(t *testing.T) {
 		}
 	}
 
-	in.Skus = []SkuInput{{Option1: "藍", Option2: "M", Price: 300}, {Option1: "藍", Option2: "S", Price: 120, StockQty: 4}}
+	in.Skus = []SkuInput{{Currency: "TWD", Option1: "藍", Option2: "M", Price: 300}, {Currency: "TWD", Option1: "藍", Option2: "S", Price: 120, StockQty: 4}}
 	p, err = updateP(f.m, f.ct, storeID, up, p.ID, in)
 	if err != nil {
 		t.Fatal(err)
@@ -752,7 +752,7 @@ func TestUpdateLocksExistingSkusInAscendingIdOrderWhateverTheInputOrder(t *testi
 	storeID, acct := f.store()
 	in := f.input("鎖順序")
 	in.Axes = colorSize()
-	in.Skus = []SkuInput{{Option1: "紅", Option2: "S", Price: 100}, {Option1: "藍", Option2: "M", Price: 200}}
+	in.Skus = []SkuInput{{Currency: "TWD", Option1: "紅", Option2: "S", Price: 100}, {Currency: "TWD", Option1: "藍", Option2: "M", Price: 200}}
 	p := f.create(storeID, acct, in)
 	lo, hi := p.Skus[0], p.Skus[1]
 	if lo.ID.String() > hi.ID.String() {
@@ -776,7 +776,7 @@ func TestUpdateLocksExistingSkusInAscendingIdOrderWhateverTheInputOrder(t *testi
 	byID := map[uuid.UUID]Sku{lo.ID: lo, hi.ID: hi}
 	for _, id := range []uuid.UUID{hi.ID, lo.ID} {
 		k := byID[id]
-		reversed.Skus = append(reversed.Skus, SkuInput{Option1: k.Option1, Option2: k.Option2, Price: k.Price + 1})
+		reversed.Skus = append(reversed.Skus, SkuInput{Currency: "TWD", Option1: k.Option1, Option2: k.Option2, Price: k.Price + 1})
 	}
 	done := make(chan error, 1)
 	go func() {
@@ -805,7 +805,7 @@ func TestUpdateAndMultiSkuDeductDoNotDeadlock(t *testing.T) {
 	storeID, acct := f.store()
 	in := f.input("並行")
 	in.Axes = colorSize()
-	in.Skus = []SkuInput{{Option1: "紅", Option2: "S", Price: 100, StockQty: 1000}, {Option1: "藍", Option2: "M", Price: 200, StockQty: 1000}}
+	in.Skus = []SkuInput{{Currency: "TWD", Option1: "紅", Option2: "S", Price: 100, StockQty: 1000}, {Currency: "TWD", Option1: "藍", Option2: "M", Price: 200, StockQty: 1000}}
 	p := f.create(storeID, acct, in)
 	f.activate(storeID, p.ID)
 	a, b := p.Skus[0], p.Skus[1]
@@ -816,7 +816,7 @@ func TestUpdateAndMultiSkuDeductDoNotDeadlock(t *testing.T) {
 			defer wg.Done()
 			up := f.input("並行")
 			up.Axes = colorSize()
-			up.Skus = []SkuInput{{Option1: b.Option1, Option2: b.Option2, Price: int64(300 + i)}, {Option1: a.Option1, Option2: a.Option2, Price: int64(100 + i)}}
+			up.Skus = []SkuInput{{Currency: "TWD", Option1: b.Option1, Option2: b.Option2, Price: int64(300 + i)}, {Currency: "TWD", Option1: a.Option1, Option2: a.Option2, Price: int64(100 + i)}}
 			if i%2 == 1 {
 				up.Skus[0], up.Skus[1] = up.Skus[1], up.Skus[0]
 			}
@@ -920,7 +920,7 @@ func TestDeleteProductMakesItsSkusUndeductibleButRestorable(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	in := f.input("刪除庫存")
-	in.Skus = []SkuInput{{Price: 100, StockQty: 10}}
+	in.Skus = []SkuInput{{Currency: "TWD", Price: 100, StockQty: 10}}
 	p := f.create(storeID, acct, in)
 	f.activate(storeID, p.ID)
 	sku := p.Skus[0].ID
@@ -986,17 +986,17 @@ func TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts(t *testing.T) {
 	f.activate(storeID, single.ID)
 	multiIn := f.input("兩個規格")
 	multiIn.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
-	multiIn.Skus = []SkuInput{{Option1: "S", Price: 100}, {Option1: "M", Price: 120}}
+	multiIn.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100}, {Currency: "TWD", Option1: "M", Price: 120}}
 	multi := f.create(storeID, acct, multiIn)
 	f.activate(storeID, multi.ID)
 	shrinkIn := f.input("縮成一個規格")
 	shrinkIn.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
-	shrinkIn.Skus = []SkuInput{{Option1: "S", Price: 100}, {Option1: "M", Price: 100}}
+	shrinkIn.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100}, {Currency: "TWD", Option1: "M", Price: 100}}
 	shrink := f.create(storeID, acct, shrinkIn)
 	kept := shrink.Skus[0]
 	shrunk := f.input("縮成一個規格")
 	shrunk.Axes = []Axis{{Name: "尺寸", Values: []string{kept.Option1}}}
-	shrunk.Skus = []SkuInput{{Option1: kept.Option1, Price: 100}}
+	shrunk.Skus = []SkuInput{{Currency: "TWD", Option1: kept.Option1, Price: 100}}
 	shrunk.Gallery = nil
 	for _, g := range shrink.Gallery {
 		shrunk.Gallery = append(shrunk.Gallery, Image{AssetID: g.AssetID, Alt: g.Alt})

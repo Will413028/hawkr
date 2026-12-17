@@ -45,7 +45,7 @@ func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []u
 		if !seen {
 			i = len(out.Groups)
 			index[snap.StoreID] = i
-			out.Groups = append(out.Groups, model.StoreGroup{StoreID: snap.StoreID})
+			out.Groups = append(out.Groups, model.StoreGroup{StoreID: snap.StoreID, Currency: snap.Currency})
 		}
 		g := &out.Groups[i]
 		g.Lines = append(g.Lines, v)

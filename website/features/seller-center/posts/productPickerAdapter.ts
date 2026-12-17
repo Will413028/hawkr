@@ -1,5 +1,6 @@
 import type { SellerProductSummary } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { imageUri } from "@/lib/media/image";
+import { minorNumber } from "@/lib/money";
 import {
 	formatPriceRange,
 	type ProductPriceDisplay,
@@ -17,10 +18,14 @@ function upperOrUndefined(min: number, max: number): number | undefined {
 }
 
 export function mapProductSummary(product: SellerProductSummary): ProductRow {
-	const min = Number(product.minPrice);
+	const min = minorNumber(product.minPrice);
 	const onSale = product.compareAtMinPrice !== undefined;
-	const compareMin = Number(product.compareAtMinPrice ?? 0);
-	const compareMax = Number(product.compareAtMaxPrice ?? 0);
+	const compareMin = product.compareAtMinPrice
+		? minorNumber(product.compareAtMinPrice)
+		: 0;
+	const compareMax = product.compareAtMaxPrice
+		? minorNumber(product.compareAtMaxPrice)
+		: 0;
 	return {
 		id: product.id,
 		name: product.title,
@@ -28,7 +33,7 @@ export function mapProductSummary(product: SellerProductSummary): ProductRow {
 		price: {
 			effectiveText: formatPriceRange(
 				min,
-				upperOrUndefined(min, Number(product.maxPrice)),
+				upperOrUndefined(min, minorNumber(product.maxPrice)),
 			),
 			...(onSale
 				? {

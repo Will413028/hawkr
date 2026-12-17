@@ -106,14 +106,14 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 	if err := f.d.Pool().QueryRow(ctx, `SELECT id FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1`).Scan(&leaf); err != nil {
 		t.Fatal(err)
 	}
-	f.exec(`INSERT INTO catalog.products (id, store_id, category_id, title, status, first_published_at, min_price, max_price, sales_count, searchable_text, created_at, updated_at)
+	f.exec(`INSERT INTO catalog.products (id, store_id, category_id, title, status, first_published_at, min_price, max_price, currency, sales_count, searchable_text, created_at, updated_at)
 		SELECT uuidv7(), ($1::bigint[])[1 + (i % 200)], $2::uuid, 'p' || i,
 		       CASE WHEN i % 10 = 0 THEN 'DRAFT' WHEN i % 10 = 1 THEN 'ARCHIVED' ELSE 'ACTIVE' END,
 		       CASE WHEN i % 10 = 0 THEN NULL ELSE $3::timestamptz - (i || ' minutes')::interval END,
-		       100, 200, i % 500, 'p' || i, $3, $3
+		       100, 200, 'TWD', i % 500, 'p' || i, $3, $3
 		FROM generate_series(1, 100000) i`, storeIDs, leaf, f.now)
-	f.exec(`INSERT INTO catalog.product_skus (id, product_id, price, stock_qty, created_at, updated_at)
-		SELECT uuidv7(), id, 150, 10, $1, $1 FROM catalog.products`, f.now)
+	f.exec(`INSERT INTO catalog.product_skus (id, product_id, price, currency, stock_qty, created_at, updated_at)
+		SELECT uuidv7(), id, 150, currency, 10, $1, $1 FROM catalog.products`, f.now)
 	rows, err := f.d.Pool().Query(ctx, `SELECT id, store_id FROM catalog.products WHERE status = 'ACTIVE' AND store_id = ANY($1) ORDER BY id LIMIT 50`, storeIDs[20:])
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +177,7 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 			{"store", []int64{storeIDs[100]}, []string{m.index, "products_store_idx"}},
 		} {
 			sql, args := catalogStatement(t, "products.sql", "ListPublicProducts"+m.name, map[string]any{
-				"query": m.query, "at": f.now, "category_ids": []uuid.UUID{}, "price_min": nil, "price_max": nil, "hashtags": []string{}, "hashtag_all": false, "on_sale": false,
+				"query": m.query, "at": f.now, "category_ids": []uuid.UUID{}, "price_min": nil, "price_max": nil, "price_currency": nil, "hashtags": []string{}, "hashtag_all": false, "on_sale": false,
 				"store_ids": shape.stores, "query_pattern": pattern, "after_key": nil, "after_id": nil, "row_limit": int32(20),
 			})
 			cases["ListPublicProducts"+m.name+"/"+shape.label] = planCase{sql, args, []string{"products"}, shape.want}

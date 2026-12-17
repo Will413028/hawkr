@@ -1,13 +1,14 @@
-function positiveAmount(raw?: string | number | bigint | null): number | null {
-	if (raw == null) return null;
-	const n = typeof raw === "number" ? raw : Number(raw);
-	if (!Number.isFinite(n) || n <= 0) return null;
-	return n;
+import { type MoneyValue, moneyToNumber } from "@hawkr/api/proto/money";
+
+function positiveAmount(raw?: MoneyValue | null): number | null {
+	if (!raw) return null;
+	const n = moneyToNumber(raw);
+	return n > 0 ? n : null;
 }
 
 export function formatProductPriceRange(
-	min?: string | number | bigint | null,
-	max?: string | number | bigint | null,
+	min?: MoneyValue | null,
+	max?: MoneyValue | null,
 ): string {
 	const minN = positiveAmount(min);
 	const maxN = positiveAmount(max);

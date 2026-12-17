@@ -14,6 +14,7 @@ import {
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { describe, expect, it } from "vitest";
 import { createProductRepo } from "@/lib/products/repo";
+import { twd } from "@/tests/helpers/money";
 import {
 	actionFailure,
 	batchFailure,
@@ -33,12 +34,12 @@ function fixtureProduct(etag: string): SellerProduct {
 		etag,
 		axes: [{ name: "Size", values: ["S", "M"] }],
 		skus: [
-			{ id: "s-s", option1: "S", price: BigInt(100), stockQty: 4 },
+			{ id: "s-s", option1: "S", price: twd(100), stockQty: 4 },
 			{
 				id: "s-m",
 				option1: "M",
-				price: BigInt(120),
-				compareAtPrice: BigInt(150),
+				price: twd(120),
+				compareAtPrice: twd(150),
 				stockQty: 0,
 			},
 		],
@@ -157,8 +158,8 @@ describe("product list actions", () => {
 				s.initialStock,
 			]),
 		).toEqual([
-			["S", BigInt(90), BigInt(130), 4],
-			["M", BigInt(120), undefined, 0],
+			["S", twd(90), twd(130), 4],
+			["M", twd(120), undefined, 0],
 		]);
 	});
 

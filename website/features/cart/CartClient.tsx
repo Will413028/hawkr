@@ -43,6 +43,11 @@ import { useCart } from "@/lib/hooks/useCart";
 import { useCartCoupons } from "@/lib/hooks/useCartCoupons";
 import { useCheckoutValidation } from "@/lib/hooks/useCheckoutValidation";
 import { imageUri } from "@/lib/media/image";
+import {
+	minorUnits,
+	minorUnitsOrUndefined,
+	minorUnitsOrZero,
+} from "@/lib/money";
 import { CartPageHeader } from "./components/CartPageHeader";
 
 export function clampCartQuantity(
@@ -226,7 +231,7 @@ export default function CartClient() {
 		[selectedItems],
 	);
 
-	const itemsSubtotal = activeGroup?.selectedSubtotal ?? BigInt(0);
+	const itemsSubtotal = minorUnitsOrZero(activeGroup?.selectedSubtotal);
 	const couponOrderAmount = cart.selectionPreviewReady
 		? itemsSubtotal
 		: BigInt(0);
@@ -460,7 +465,7 @@ export default function CartClient() {
 			skuId: item.skuId,
 			productId: item.productId,
 			name: item.title,
-			price: item.price?.toString(),
+			price: minorUnitsOrUndefined(item.price)?.toString(),
 			quantity: item.quantity,
 			image: imageUri(item.image, "thumb"),
 			unit: item.skuName,

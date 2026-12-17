@@ -1,0 +1,19 @@
+✔ 店面：讀取店面走 SellerAppService.GetMyStore，回傳店家的幣別 (1.056333ms)
+✔ 店面：請求照樣送出，503 原樣交給呼叫端，不轉換任何資料 (0.831375ms)
+✔ 店面：萬一回應成功也不讀它（還沒有契約的形狀不猜） (0.131541ms)
+✔ 貼文：建立一律是未發布，發布是第二支端點 (0.317792ms)
+✔ 貼文：刪除在代行沒有端點（能做的是下架） (0.103208ms)
+✔ 逐面路由是薄殼，內容 import 既有賣家中心元件 (0.496ms)
+✔ 代行工作區的 source 不出現 useQueryIdentity／queryKeys.seller／queryKeys.buyer (0.262584ms)
+✔ nav-policy 的可操作段 ↔ 工作區的具名路由目錄，雙向對得起來 (0.303667ms)
+✔ 建立商品：兩個入口與具名路由對得起來 (0.273708ms)
+✔ 版本衝突：共用編輯器與單筆上下架都提供兩個出口 (0.411042ms)
+✔ /adm/{storeId} 的導向在 next.config，不在 server component (0.216958ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 351.791959

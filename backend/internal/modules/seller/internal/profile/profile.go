@@ -66,6 +66,17 @@ func (s *Service) Store(ctx context.Context, storeID int64) (model.Store, error)
 	return stint.Load(ctx, q, row, s.d.Now().UTC())
 }
 
+func (s *Service) StoreCurrency(ctx context.Context, storeID int64) (string, error) {
+	if err := model.Positive(storeID); err != nil {
+		return "", err
+	}
+	row, err := store.New(s.d.DB.Conn(ctx)).StoreByID(ctx, storeID)
+	if err != nil {
+		return "", model.Error(err)
+	}
+	return row.Currency, nil
+}
+
 func (s *Service) StoresByIDs(ctx context.Context, storeIDs []int64) ([]model.Store, error) {
 	if err := model.BatchIDs(storeIDs); err != nil {
 		return nil, err

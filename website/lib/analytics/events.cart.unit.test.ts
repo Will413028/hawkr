@@ -13,6 +13,7 @@ const gtag = vi.hoisted(() => ({
 
 vi.mock("./gtag", () => gtag);
 
+import { twd } from "@/tests/helpers/money";
 import {
 	trackAddPaymentInfo,
 	trackAddToCart,
@@ -31,7 +32,7 @@ describe("cart analytics seller attribution", () => {
 			quantity: 4,
 			availableQuantity: 5,
 			maxQuantity: 5,
-			price: BigInt(25),
+			price: twd(25),
 		});
 
 		trackAddToCart(line, "海岸商店", 1);
@@ -63,12 +64,12 @@ describe("cart analytics seller attribution", () => {
 				locale: "zh-TW",
 				message: "這個商品規格目前只剩 2 件",
 			},
-			price: BigInt(10),
+			price: twd(10),
 		});
 		const group = create(CartStoreGroupSchema, {
 			store: create(StoreCardSchema, { id: "store-1", name: "海岸商店" }),
 			lines: [line],
-			selectedSubtotal: BigInt(10),
+			selectedSubtotal: twd(10),
 		});
 
 		trackRemoveFromCart(line, group.store?.name);

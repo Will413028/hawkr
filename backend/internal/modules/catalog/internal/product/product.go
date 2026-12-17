@@ -39,6 +39,7 @@ type Deps struct {
 	ShippingFeeSet   func(context.Context, int64) (bool, error)
 	Screen           func(context.Context, uuid.UUID, int64) error
 	LockStore        func(context.Context, int64) error
+	StoreCurrency    func(context.Context, int64) (string, error)
 
 	Restock *restock.Service
 }
@@ -67,6 +68,13 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 		if err := s.d.LockStore(ctx, storeID); err != nil {
 			return err
 		}
+		currency, err := s.d.StoreCurrency(ctx, storeID)
+		if err != nil {
+			return err
+		}
+		if err := checkCurrency(currency, p.skus); err != nil {
+			return err
+		}
 		if err := s.confirmImages(ctx, uploader, &p); err != nil {
 			return err
 		}
@@ -76,7 +84,7 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 			return err
 		}
 		err = q.InsertProduct(ctx, store.InsertProductParams{
-			ID: id, StoreID: storeID, CategoryID: p.categoryID, Title: p.title, Description: []byte("[]"), Status: string(model.StatusDraft),
+			ID: id, StoreID: storeID, CategoryID: p.categoryID, Title: p.title, Description: []byte("[]"), Status: string(model.StatusDraft), Currency: currency,
 			LowStockThreshold: p.lowStock, Now: now,
 		})
 		if err != nil {
@@ -131,6 +139,13 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 		}
 		if cur.ContentVersion != version {
 			return model.ErrVersionConflict
+		}
+		currency, err := s.d.StoreCurrency(ctx, storeID)
+		if err != nil {
+			return err
+		}
+		if err := checkCurrency(currency, p.skus); err != nil {
+			return err
 		}
 		if model.ProductStatus(cur.Status) == model.StatusActive && len(p.gallery) == 0 {
 			return model.ErrActiveRequiresGalleryImage
@@ -494,7 +509,7 @@ func (s *Service) writeSkus(ctx context.Context, q *store.Queries, id uuid.UUID,
 		}
 		if err := q.InsertSku(ctx, store.InsertSkuParams{
 			ID: s.d.NewID(), ProductID: id, Option1Value: optional(sk.Option1), Option2Value: optional(sk.Option2),
-			Price: sk.Price, CompareAtPrice: sk.CompareAtPrice, StockQty: sk.StockQty, Now: now,
+			Price: sk.Price, CompareAtPrice: sk.CompareAtPrice, Currency: sk.Currency, StockQty: sk.StockQty, Now: now,
 		}); err != nil {
 			return nil, err
 		}

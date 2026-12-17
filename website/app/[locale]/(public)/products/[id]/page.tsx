@@ -10,6 +10,7 @@ import { prerenderSafe } from "@/lib/api/prerender";
 import { SENTINEL_PRODUCT_ID } from "@/lib/api/static-params";
 import type { AppLocale } from "@/lib/intl/locales";
 import { imageUri } from "@/lib/media/image";
+import { minorNumber } from "@/lib/money";
 import {
 	breadcrumbSchema,
 	productSchema,
@@ -83,8 +84,8 @@ export default async function Page({ params }: Props) {
 	const { product, view } = read;
 	const canonical = productUrl(id, locale);
 
-	const low = Number(product.minPrice);
-	const high = Number(product.maxPrice);
+	const low = minorNumber(product.minPrice);
+	const high = minorNumber(product.maxPrice);
 	const availability = schemaAvailability(product.availability);
 	const rating = product.ratingAverage;
 

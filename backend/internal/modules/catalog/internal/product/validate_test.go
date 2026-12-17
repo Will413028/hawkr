@@ -15,7 +15,7 @@ func ptr[T any](v T) *T { return &v }
 func base() model.ProductInput {
 	return model.ProductInput{
 		Title: " 蘋果 ", CategoryID: uuid.NewV7(),
-		Skus: []model.SkuInput{{Price: 100}},
+		Skus: []model.SkuInput{{Currency: "TWD", Price: 100}},
 	}
 }
 
@@ -39,11 +39,11 @@ func TestPrepareDefaultSku(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 	in := base()
-	in.Skus = append(in.Skus, model.SkuInput{Option1: "x", Price: 1})
+	in.Skus = append(in.Skus, model.SkuInput{Currency: "TWD", Option1: "x", Price: 1})
 	_, err = prepare(in)
 	wantInvalid(t, err, "Skus", model.ReasonTooMany)
 	in = base()
-	in.Skus = []model.SkuInput{{Option1: "x", Price: 1}}
+	in.Skus = []model.SkuInput{{Currency: "TWD", Option1: "x", Price: 1}}
 	_, err = prepare(in)
 	wantInvalid(t, err, "Skus[0].Option1", model.ReasonUnknown)
 }
@@ -53,7 +53,7 @@ func TestSkuCombinationsMustFallWithinOptionValues(t *testing.T) {
 	good := func() model.ProductInput {
 		in := base()
 		in.Axes = axes
-		in.Skus = []model.SkuInput{{Option1: "紅", Option2: "S", Price: 10}, {Option1: "藍", Option2: "M", Price: 20}}
+		in.Skus = []model.SkuInput{{Currency: "TWD", Option1: "紅", Option2: "S", Price: 10}, {Currency: "TWD", Option1: "藍", Option2: "M", Price: 20}}
 		return in
 	}
 	if _, err := prepare(good()); err != nil {
@@ -67,7 +67,9 @@ func TestSkuCombinationsMustFallWithinOptionValues(t *testing.T) {
 		{"value outside axis", func(in *model.ProductInput) { in.Skus[0].Option1 = "綠" }, "Skus[0].Option1", model.ReasonUnknown},
 		{"value from the other axis", func(in *model.ProductInput) { in.Skus[0].Option2 = "紅" }, "Skus[0].Option2", model.ReasonUnknown},
 		{"missing second option", func(in *model.ProductInput) { in.Skus[1].Option2 = "" }, "Skus[1].Option2", model.ReasonRequired},
-		{"duplicate combination", func(in *model.ProductInput) { in.Skus[1] = model.SkuInput{Option1: " 紅 ", Option2: "S", Price: 5} }, "Skus[1]", model.ReasonDuplicate},
+		{"duplicate combination", func(in *model.ProductInput) {
+			in.Skus[1] = model.SkuInput{Currency: "TWD", Option1: " 紅 ", Option2: "S", Price: 5}
+		}, "Skus[1]", model.ReasonDuplicate},
 		{"price zero", func(in *model.ProductInput) { in.Skus[0].Price = 0 }, "Skus[0].Price", model.ReasonOutOfRange},
 		{"compare at not above price", func(in *model.ProductInput) { in.Skus[0].CompareAtPrice = ptr(int64(10)) }, "Skus[0].CompareAtPrice", model.ReasonOutOfRange},
 		{"negative stock", func(in *model.ProductInput) { in.Skus[0].StockQty = -1 }, "Skus[0].StockQty", model.ReasonOutOfRange},
@@ -87,7 +89,7 @@ func TestSkuCombinationsMustFallWithinOptionValues(t *testing.T) {
 	}
 	one := base()
 	one.Axes = axes[:1]
-	one.Skus = []model.SkuInput{{Option1: "紅", Option2: "S", Price: 1}}
+	one.Skus = []model.SkuInput{{Currency: "TWD", Option1: "紅", Option2: "S", Price: 1}}
 	_, err := prepare(one)
 	wantInvalid(t, err, "Skus[0].Option2", model.ReasonUnknown)
 }

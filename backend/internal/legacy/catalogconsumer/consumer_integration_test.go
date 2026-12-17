@@ -74,7 +74,7 @@ func product(t *testing.T, f *fixture, ctx context.Context, stock int32) catalog
 	}
 	p, err := f.m.CreateProduct(ctx, f.storeID, media.Uploader{ID: f.accountID}, catalog.ProductInput{
 		Title: "手工皂", CategoryID: leaf, Gallery: []catalog.Image{{Token: "img-" + uuid.NewV7().String()}},
-		Skus: []catalog.SkuInput{{Price: 120, StockQty: stock}},
+		Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: stock}},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -272,7 +272,7 @@ func NewHandler(deps Deps) (http.Handler, error) {
 }
 
 func delegableProcedures() []string {
-	return slices.Concat(httpcatalog.DelegatedDeclaration.Procedures(), httpsocial.DelegatedDeclaration.Procedures(), httpmedia.DelegatedDeclaration.Procedures())
+	return slices.Concat(httpcatalog.DelegatedDeclaration.Procedures(), httpsocial.DelegatedDeclaration.Procedures(), httpmedia.DelegatedDeclaration.Procedures(), httpseller.DelegatedDeclaration.Procedures())
 }
 
 func handlerOptions(log *slog.Logger) []connect.HandlerOption {
@@ -560,13 +560,17 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	contentSource := httpseller.NewContentSource(deps.Social, deps.IM, deps.Review)
-	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Payment, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Logger)
+	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Payment, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Logger)
+	if err != nil {
+		return nil, err
+	}
+	sellerDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpseller.DelegatedDeclaration)
 	if err != nil {
 		return nil, err
 	}
 	add(adminsellerconnect.NewSellerAdminServiceHandler(httpseller.NewAdmin(deps.Seller, deps.Images, deps.Payment, contentSource, deps.Logger), opts...))
 	add(sellerconnect.NewSellerPublicServiceHandler(sellerPublic, opts...))
-	add(sellerconnect.NewSellerAppServiceHandler(sellerApp, append(slices.Clone(opts), connect.WithInterceptors(acting))...))
+	add(sellerconnect.NewSellerAppServiceHandler(sellerApp, append(slices.Clone(opts), connect.WithInterceptors(sellerDelegated, acting))...))
 	governance, err := httpseller.NewGovernance(httpseller.GovernanceDeps{Module: deps.Seller, Images: deps.Images, ContentOwners: deps.Social, Links: contentSource})
 	if err != nil {
 		return nil, err

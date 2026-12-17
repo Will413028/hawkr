@@ -71,10 +71,15 @@ test("GetCart uses Connect GET and carries selected SKU IDs", async () => {
 					{
 						store: { id: "42", name: "鮮果舖" },
 						lines: [
-							{ skuId: "sku-9", title: "蘋果", price: "120", quantity: 2 },
+							{
+								skuId: "sku-9",
+								title: "蘋果",
+								price: { currencyCode: "TWD", units: "120" },
+								quantity: 2,
+							},
 						],
-						selectedSubtotal: "240",
-						shippingFeePreview: { amount: "0" },
+						selectedSubtotal: { currencyCode: "TWD", units: "240" },
+						shippingFeePreview: { amount: { currencyCode: "TWD", units: "0" } },
 					},
 				],
 				totalQuantity: 2,
@@ -94,7 +99,8 @@ test("GetCart uses Connect GET and carries selected SKU IDs", async () => {
 	assert.deepEqual(JSON.parse(query.get("message") ?? "{}"), {
 		selectedSkuIds: ["sku-9"],
 	});
-	assert.equal(result.groups[0].selectedSubtotal, 240n);
+	assert.equal(result.groups[0].selectedSubtotal?.units, 240n);
+	assert.equal(result.groups[0].selectedSubtotal?.currencyCode, "TWD");
 	assert.equal(result.totalQuantity, 2);
 });
 

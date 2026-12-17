@@ -22,6 +22,7 @@ import {
 import { useMyOnboarding } from "@/lib/hooks/useSellerSelf";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { imageUri } from "@/lib/media/image";
+import { minorUnits, minorUnitsOrZero } from "@/lib/money";
 import { BATCH_ARCHIVE_MAX } from "@/lib/products/repo";
 import { formatNullableCount } from "@/lib/seller/order-dashboard-counts";
 import { useProductRepo, useSellerDataScope } from "@/lib/seller-data/scope";
@@ -963,14 +964,17 @@ function priceRange(lo: bigint, hi: bigint): string {
 }
 
 function priceSummaryText(p: SellerProductSummary): string {
-	return priceRange(p.minPrice, p.maxPrice);
+	return priceRange(minorUnitsOrZero(p.minPrice), minorUnitsOrZero(p.maxPrice));
 }
 
 function priceDisplay(p: SellerProductSummary) {
 	const main = priceSummaryText(p);
 	const list =
 		p.compareAtMinPrice !== undefined && p.compareAtMaxPrice !== undefined
-			? priceRange(p.compareAtMinPrice, p.compareAtMaxPrice)
+			? priceRange(
+					minorUnits(p.compareAtMinPrice),
+					minorUnits(p.compareAtMaxPrice),
+				)
 			: null;
 	return (
 		<>

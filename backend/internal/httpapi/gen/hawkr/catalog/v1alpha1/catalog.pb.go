@@ -18,6 +18,7 @@ package catalogv1alpha1
 import (
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
+	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -319,10 +320,9 @@ func (HashtagMatch) EnumDescriptor() ([]byte, []int) {
 type ProductFilter struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 分類 ID，可以給頂層分類（包含它底下所有葉節點）或葉節點；多個之間是 OR。
-	CategoryIds []string `protobuf:"bytes,1,rep,name=category_ids,json=categoryIds,proto3" json:"category_ids,omitempty"`
-	// 價格區間，新台幣元的整數，含邊界；比對商品的 [min_price, max_price] 與區間有交集。
-	PriceMin *int64 `protobuf:"varint,2,opt,name=price_min,json=priceMin,proto3,oneof" json:"price_min,omitempty"`
-	PriceMax *int64 `protobuf:"varint,3,opt,name=price_max,json=priceMax,proto3,oneof" json:"price_max,omitempty"`
+	CategoryIds []string     `protobuf:"bytes,1,rep,name=category_ids,json=categoryIds,proto3" json:"category_ids,omitempty"`
+	PriceMin    *money.Money `protobuf:"bytes,2,opt,name=price_min,json=priceMin,proto3" json:"price_min,omitempty"`
+	PriceMax    *money.Money `protobuf:"bytes,3,opt,name=price_max,json=priceMax,proto3" json:"price_max,omitempty"`
 	// 標籤（正規化後的名稱，或使用者輸入的樣子，規則同 ProductInput.hashtag_inputs）。
 	Hashtags     []string     `protobuf:"bytes,4,rep,name=hashtags,proto3" json:"hashtags,omitempty"`
 	HashtagMatch HashtagMatch `protobuf:"varint,5,opt,name=hashtag_match,json=hashtagMatch,proto3,enum=hawkr.catalog.v1alpha1.HashtagMatch" json:"hashtag_match,omitempty"`
@@ -370,18 +370,18 @@ func (x *ProductFilter) GetCategoryIds() []string {
 	return nil
 }
 
-func (x *ProductFilter) GetPriceMin() int64 {
-	if x != nil && x.PriceMin != nil {
-		return *x.PriceMin
+func (x *ProductFilter) GetPriceMin() *money.Money {
+	if x != nil {
+		return x.PriceMin
 	}
-	return 0
+	return nil
 }
 
-func (x *ProductFilter) GetPriceMax() int64 {
-	if x != nil && x.PriceMax != nil {
-		return *x.PriceMax
+func (x *ProductFilter) GetPriceMax() *money.Money {
+	if x != nil {
+		return x.PriceMax
 	}
-	return 0
+	return nil
 }
 
 func (x *ProductFilter) GetHashtags() []string {
@@ -2534,10 +2534,10 @@ type Sku struct {
 	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Option1 string                 `protobuf:"bytes,2,opt,name=option1,proto3" json:"option1,omitempty"`
 	Option2 string                 `protobuf:"bytes,3,opt,name=option2,proto3" json:"option2,omitempty"`
-	// 售價，新台幣元的整數。
-	Price int64 `protobuf:"varint,4,opt,name=price,proto3" json:"price,omitempty"`
+	// 售價。
+	Price *money.Money `protobuf:"bytes,4,opt,name=price,proto3" json:"price,omitempty"`
 	// 原價（劃線價）；沒有設不設。
-	CompareAtPrice *int64 `protobuf:"varint,5,opt,name=compare_at_price,json=compareAtPrice,proto3,oneof" json:"compare_at_price,omitempty"`
+	CompareAtPrice *money.Money `protobuf:"bytes,5,opt,name=compare_at_price,json=compareAtPrice,proto3" json:"compare_at_price,omitempty"`
 	// 現在的庫存，不為負。
 	StockQty      int32               `protobuf:"varint,6,opt,name=stock_qty,json=stockQty,proto3" json:"stock_qty,omitempty"`
 	Availability  ProductAvailability `protobuf:"varint,7,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
@@ -2596,18 +2596,18 @@ func (x *Sku) GetOption2() string {
 	return ""
 }
 
-func (x *Sku) GetPrice() int64 {
+func (x *Sku) GetPrice() *money.Money {
 	if x != nil {
 		return x.Price
 	}
-	return 0
+	return nil
 }
 
-func (x *Sku) GetCompareAtPrice() int64 {
-	if x != nil && x.CompareAtPrice != nil {
-		return *x.CompareAtPrice
+func (x *Sku) GetCompareAtPrice() *money.Money {
+	if x != nil {
+		return x.CompareAtPrice
 	}
-	return 0
+	return nil
 }
 
 func (x *Sku) GetStockQty() int32 {
@@ -2690,11 +2690,11 @@ type Product struct {
 	Availability ProductAvailability `protobuf:"varint,5,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
 	// 第一次上架的時間。
 	FirstPublishTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=first_publish_time,json=firstPublishTime,proto3" json:"first_publish_time,omitempty"`
-	// 沒刪除 SKU 的最低與最高售價，新台幣元的整數。
-	MinPrice      int64 `protobuf:"varint,7,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
-	MaxPrice      int64 `protobuf:"varint,8,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
-	SalesCount    int32 `protobuf:"varint,9,opt,name=sales_count,json=salesCount,proto3" json:"sales_count,omitempty"`
-	FavoriteCount int32 `protobuf:"varint,10,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
+	// 沒刪除 SKU 的最低與最高售價。
+	MinPrice      *money.Money `protobuf:"bytes,7,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
+	MaxPrice      *money.Money `protobuf:"bytes,8,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
+	SalesCount    int32        `protobuf:"varint,9,opt,name=sales_count,json=salesCount,proto3" json:"sales_count,omitempty"`
+	FavoriteCount int32        `protobuf:"varint,10,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
 	// 平均評分，1 到 5；沒有評價不設。
 	RatingAverage *float32                   `protobuf:"fixed32,11,opt,name=rating_average,json=ratingAverage,proto3,oneof" json:"rating_average,omitempty"`
 	ReviewCount   int32                      `protobuf:"varint,12,opt,name=review_count,json=reviewCount,proto3" json:"review_count,omitempty"`
@@ -2779,18 +2779,18 @@ func (x *Product) GetFirstPublishTime() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *Product) GetMinPrice() int64 {
+func (x *Product) GetMinPrice() *money.Money {
 	if x != nil {
 		return x.MinPrice
 	}
-	return 0
+	return nil
 }
 
-func (x *Product) GetMaxPrice() int64 {
+func (x *Product) GetMaxPrice() *money.Money {
 	if x != nil {
 		return x.MaxPrice
 	}
-	return 0
+	return nil
 }
 
 func (x *Product) GetSalesCount() int32 {
@@ -2868,15 +2868,15 @@ type ProductSummary struct {
 	CoverImage        *v1alpha1.Image        `protobuf:"bytes,5,opt,name=cover_image,json=coverImage,proto3" json:"cover_image,omitempty"`
 	Availability      ProductAvailability    `protobuf:"varint,6,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
 	FirstPublishTime  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=first_publish_time,json=firstPublishTime,proto3" json:"first_publish_time,omitempty"`
-	MinPrice          int64                  `protobuf:"varint,8,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
-	MaxPrice          int64                  `protobuf:"varint,9,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
+	MinPrice          *money.Money           `protobuf:"bytes,8,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
+	MaxPrice          *money.Money           `protobuf:"bytes,9,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
 	SalesCount        int32                  `protobuf:"varint,10,opt,name=sales_count,json=salesCount,proto3" json:"sales_count,omitempty"`
 	FavoriteCount     int32                  `protobuf:"varint,11,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
 	RatingAverage     *float32               `protobuf:"fixed32,12,opt,name=rating_average,json=ratingAverage,proto3,oneof" json:"rating_average,omitempty"`
 	ReviewCount       int32                  `protobuf:"varint,13,opt,name=review_count,json=reviewCount,proto3" json:"review_count,omitempty"`
 	SingleSkuId       *string                `protobuf:"bytes,14,opt,name=single_sku_id,json=singleSkuId,proto3,oneof" json:"single_sku_id,omitempty"`
-	CompareAtMinPrice *int64                 `protobuf:"varint,15,opt,name=compare_at_min_price,json=compareAtMinPrice,proto3,oneof" json:"compare_at_min_price,omitempty"`
-	CompareAtMaxPrice *int64                 `protobuf:"varint,16,opt,name=compare_at_max_price,json=compareAtMaxPrice,proto3,oneof" json:"compare_at_max_price,omitempty"`
+	CompareAtMinPrice *money.Money           `protobuf:"bytes,15,opt,name=compare_at_min_price,json=compareAtMinPrice,proto3" json:"compare_at_min_price,omitempty"`
+	CompareAtMaxPrice *money.Money           `protobuf:"bytes,16,opt,name=compare_at_max_price,json=compareAtMaxPrice,proto3" json:"compare_at_max_price,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -2960,18 +2960,18 @@ func (x *ProductSummary) GetFirstPublishTime() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *ProductSummary) GetMinPrice() int64 {
+func (x *ProductSummary) GetMinPrice() *money.Money {
 	if x != nil {
 		return x.MinPrice
 	}
-	return 0
+	return nil
 }
 
-func (x *ProductSummary) GetMaxPrice() int64 {
+func (x *ProductSummary) GetMaxPrice() *money.Money {
 	if x != nil {
 		return x.MaxPrice
 	}
-	return 0
+	return nil
 }
 
 func (x *ProductSummary) GetSalesCount() int32 {
@@ -3009,18 +3009,18 @@ func (x *ProductSummary) GetSingleSkuId() string {
 	return ""
 }
 
-func (x *ProductSummary) GetCompareAtMinPrice() int64 {
-	if x != nil && x.CompareAtMinPrice != nil {
-		return *x.CompareAtMinPrice
+func (x *ProductSummary) GetCompareAtMinPrice() *money.Money {
+	if x != nil {
+		return x.CompareAtMinPrice
 	}
-	return 0
+	return nil
 }
 
-func (x *ProductSummary) GetCompareAtMaxPrice() int64 {
-	if x != nil && x.CompareAtMaxPrice != nil {
-		return *x.CompareAtMaxPrice
+func (x *ProductSummary) GetCompareAtMaxPrice() *money.Money {
+	if x != nil {
+		return x.CompareAtMaxPrice
 	}
-	return 0
+	return nil
 }
 
 // SellerProduct 是賣家讀自己的商品完整內容。
@@ -3032,8 +3032,8 @@ type SellerProduct struct {
 	Status     ProductStatus          `protobuf:"varint,4,opt,name=status,proto3,enum=hawkr.catalog.v1alpha1.ProductStatus" json:"status,omitempty"`
 	// 第一次上架的時間；從沒上架過不設。
 	FirstPublishTime *timestamppb.Timestamp     `protobuf:"bytes,5,opt,name=first_publish_time,json=firstPublishTime,proto3" json:"first_publish_time,omitempty"`
-	MinPrice         int64                      `protobuf:"varint,6,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
-	MaxPrice         int64                      `protobuf:"varint,7,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
+	MinPrice         *money.Money               `protobuf:"bytes,6,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
+	MaxPrice         *money.Money               `protobuf:"bytes,7,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
 	SalesCount       int32                      `protobuf:"varint,8,opt,name=sales_count,json=salesCount,proto3" json:"sales_count,omitempty"`
 	FavoriteCount    int32                      `protobuf:"varint,9,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
 	RatingAverage    *float32                   `protobuf:"fixed32,10,opt,name=rating_average,json=ratingAverage,proto3,oneof" json:"rating_average,omitempty"`
@@ -3118,18 +3118,18 @@ func (x *SellerProduct) GetFirstPublishTime() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *SellerProduct) GetMinPrice() int64 {
+func (x *SellerProduct) GetMinPrice() *money.Money {
 	if x != nil {
 		return x.MinPrice
 	}
-	return 0
+	return nil
 }
 
-func (x *SellerProduct) GetMaxPrice() int64 {
+func (x *SellerProduct) GetMaxPrice() *money.Money {
 	if x != nil {
 		return x.MaxPrice
 	}
-	return 0
+	return nil
 }
 
 func (x *SellerProduct) GetSalesCount() int32 {
@@ -3232,8 +3232,8 @@ type SellerProductSummary struct {
 	CoverImage       *v1alpha1.Image        `protobuf:"bytes,4,opt,name=cover_image,json=coverImage,proto3" json:"cover_image,omitempty"`
 	Status           ProductStatus          `protobuf:"varint,5,opt,name=status,proto3,enum=hawkr.catalog.v1alpha1.ProductStatus" json:"status,omitempty"`
 	FirstPublishTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=first_publish_time,json=firstPublishTime,proto3" json:"first_publish_time,omitempty"`
-	MinPrice         int64                  `protobuf:"varint,7,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
-	MaxPrice         int64                  `protobuf:"varint,8,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
+	MinPrice         *money.Money           `protobuf:"bytes,7,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
+	MaxPrice         *money.Money           `protobuf:"bytes,8,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
 	SalesCount       int32                  `protobuf:"varint,9,opt,name=sales_count,json=salesCount,proto3" json:"sales_count,omitempty"`
 	FavoriteCount    int32                  `protobuf:"varint,10,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
 	RatingAverage    *float32               `protobuf:"fixed32,11,opt,name=rating_average,json=ratingAverage,proto3,oneof" json:"rating_average,omitempty"`
@@ -3245,8 +3245,8 @@ type SellerProductSummary struct {
 	Etag       string                 `protobuf:"bytes,15,opt,name=etag,proto3" json:"etag,omitempty"`
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	// 沒刪除 SKU 中有設劃線價的最低與最高劃線價；都沒設不設。
-	CompareAtMinPrice *int64 `protobuf:"varint,17,opt,name=compare_at_min_price,json=compareAtMinPrice,proto3,oneof" json:"compare_at_min_price,omitempty"`
-	CompareAtMaxPrice *int64 `protobuf:"varint,18,opt,name=compare_at_max_price,json=compareAtMaxPrice,proto3,oneof" json:"compare_at_max_price,omitempty"`
+	CompareAtMinPrice *money.Money `protobuf:"bytes,17,opt,name=compare_at_min_price,json=compareAtMinPrice,proto3" json:"compare_at_min_price,omitempty"`
+	CompareAtMaxPrice *money.Money `protobuf:"bytes,18,opt,name=compare_at_max_price,json=compareAtMaxPrice,proto3" json:"compare_at_max_price,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -3323,18 +3323,18 @@ func (x *SellerProductSummary) GetFirstPublishTime() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *SellerProductSummary) GetMinPrice() int64 {
+func (x *SellerProductSummary) GetMinPrice() *money.Money {
 	if x != nil {
 		return x.MinPrice
 	}
-	return 0
+	return nil
 }
 
-func (x *SellerProductSummary) GetMaxPrice() int64 {
+func (x *SellerProductSummary) GetMaxPrice() *money.Money {
 	if x != nil {
 		return x.MaxPrice
 	}
-	return 0
+	return nil
 }
 
 func (x *SellerProductSummary) GetSalesCount() int32 {
@@ -3393,18 +3393,18 @@ func (x *SellerProductSummary) GetCreateTime() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *SellerProductSummary) GetCompareAtMinPrice() int64 {
-	if x != nil && x.CompareAtMinPrice != nil {
-		return *x.CompareAtMinPrice
+func (x *SellerProductSummary) GetCompareAtMinPrice() *money.Money {
+	if x != nil {
+		return x.CompareAtMinPrice
 	}
-	return 0
+	return nil
 }
 
-func (x *SellerProductSummary) GetCompareAtMaxPrice() int64 {
-	if x != nil && x.CompareAtMaxPrice != nil {
-		return *x.CompareAtMaxPrice
+func (x *SellerProductSummary) GetCompareAtMaxPrice() *money.Money {
+	if x != nil {
+		return x.CompareAtMaxPrice
 	}
-	return 0
+	return nil
 }
 
 // ProductInput 是商品的完整可寫內容。修改是整體取代：沒有帶的圖片、選項軸與 SKU 組合會被移除。
@@ -3932,10 +3932,10 @@ type SkuInput struct {
 	Option1 string `protobuf:"bytes,1,opt,name=option1,proto3" json:"option1,omitempty"`
 	// 第二個軸的選項值，必須是 axes[1].values 之一。
 	Option2 string `protobuf:"bytes,2,opt,name=option2,proto3" json:"option2,omitempty"`
-	// 售價，新台幣元的整數，大於 0。
-	Price int64 `protobuf:"varint,3,opt,name=price,proto3" json:"price,omitempty"`
-	// 原價（劃線價），新台幣元的整數；沒有設是沒有原價。
-	CompareAtPrice *int64 `protobuf:"varint,4,opt,name=compare_at_price,json=compareAtPrice,proto3,oneof" json:"compare_at_price,omitempty"`
+	// 售價，大於 0。
+	Price *money.Money `protobuf:"bytes,3,opt,name=price,proto3" json:"price,omitempty"`
+	// 原價（劃線價）；沒有設是沒有原價。
+	CompareAtPrice *money.Money `protobuf:"bytes,4,opt,name=compare_at_price,json=compareAtPrice,proto3" json:"compare_at_price,omitempty"`
 	// 新組合的初始庫存，不得為負。
 	InitialStock  int32 `protobuf:"varint,5,opt,name=initial_stock,json=initialStock,proto3" json:"initial_stock,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -3986,18 +3986,18 @@ func (x *SkuInput) GetOption2() string {
 	return ""
 }
 
-func (x *SkuInput) GetPrice() int64 {
+func (x *SkuInput) GetPrice() *money.Money {
 	if x != nil {
 		return x.Price
 	}
-	return 0
+	return nil
 }
 
-func (x *SkuInput) GetCompareAtPrice() int64 {
-	if x != nil && x.CompareAtPrice != nil {
-		return *x.CompareAtPrice
+func (x *SkuInput) GetCompareAtPrice() *money.Money {
+	if x != nil {
+		return x.CompareAtPrice
 	}
-	return 0
+	return nil
 }
 
 func (x *SkuInput) GetInitialStock() int32 {
@@ -4219,20 +4219,16 @@ var File_hawkr_catalog_v1alpha1_catalog_proto protoreflect.FileDescriptor
 
 const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"$hawkr/catalog/v1alpha1/catalog.proto\x12\x16hawkr.catalog.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"\xc7\x02\n" +
+	"$hawkr/catalog/v1alpha1/catalog.proto\x12\x16hawkr.catalog.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"\xc9\x02\n" +
 	"\rProductFilter\x12)\n" +
-	"\fcategory_ids\x18\x01 \x03(\tB\x06\x92\xb5\x18\x02\b\x14R\vcategoryIds\x12 \n" +
-	"\tprice_min\x18\x02 \x01(\x03H\x00R\bpriceMin\x88\x01\x01\x12 \n" +
-	"\tprice_max\x18\x03 \x01(\x03H\x01R\bpriceMax\x88\x01\x01\x12\"\n" +
+	"\fcategory_ids\x18\x01 \x03(\tB\x06\x92\xb5\x18\x02\b\x14R\vcategoryIds\x12/\n" +
+	"\tprice_min\x18\x02 \x01(\v2\x12.google.type.MoneyR\bpriceMin\x12/\n" +
+	"\tprice_max\x18\x03 \x01(\v2\x12.google.type.MoneyR\bpriceMax\x12\"\n" +
 	"\bhashtags\x18\x04 \x03(\tB\x06\x92\xb5\x18\x02\b\n" +
 	"R\bhashtags\x12I\n" +
 	"\rhashtag_match\x18\x05 \x01(\x0e2$.hawkr.catalog.v1alpha1.HashtagMatchR\fhashtagMatch\x12#\n" +
 	"\tstore_ids\x18\x06 \x03(\tB\x06\x92\xb5\x18\x02\b2R\bstoreIds\x12\x17\n" +
-	"\aon_sale\x18\a \x01(\bR\x06onSaleB\f\n" +
-	"\n" +
-	"_price_minB\f\n" +
-	"\n" +
-	"_price_max\"\xee\x01\n" +
+	"\aon_sale\x18\a \x01(\bR\x06onSale\"\xee\x01\n" +
 	"\x13ListProductsRequest\x12=\n" +
 	"\x06filter\x18\x01 \x01(\v2%.hawkr.catalog.v1alpha1.ProductFilterR\x06filter\x127\n" +
 	"\x04sort\x18\x02 \x01(\x0e2#.hawkr.catalog.v1alpha1.ProductSortR\x04sort\x12\x1b\n" +
@@ -4374,19 +4370,18 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\n" +
 	"OptionAxis\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\x03R\x04name\x12\x1b\n" +
-	"\x06values\x18\x02 \x03(\tB\x03\xe0A\x03R\x06values\"\xb4\x02\n" +
+	"\x06values\x18\x02 \x03(\tB\x03\xe0A\x03R\x06values\"\xc2\x02\n" +
 	"\x03Sku\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1d\n" +
 	"\aoption1\x18\x02 \x01(\tB\x03\xe0A\x03R\aoption1\x12\x1d\n" +
-	"\aoption2\x18\x03 \x01(\tB\x03\xe0A\x03R\aoption2\x12\x19\n" +
-	"\x05price\x18\x04 \x01(\x03B\x03\xe0A\x03R\x05price\x122\n" +
-	"\x10compare_at_price\x18\x05 \x01(\x03B\x03\xe0A\x03H\x00R\x0ecompareAtPrice\x88\x01\x01\x12 \n" +
+	"\aoption2\x18\x03 \x01(\tB\x03\xe0A\x03R\aoption2\x12-\n" +
+	"\x05price\x18\x04 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x05price\x12A\n" +
+	"\x10compare_at_price\x18\x05 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x0ecompareAtPrice\x12 \n" +
 	"\tstock_qty\x18\x06 \x01(\x05B\x03\xe0A\x03R\bstockQty\x12T\n" +
-	"\favailability\x18\a \x01(\x0e2+.hawkr.catalog.v1alpha1.ProductAvailabilityB\x03\xe0A\x03R\favailabilityB\x13\n" +
-	"\x11_compare_at_price\"H\n" +
+	"\favailability\x18\a \x01(\x0e2+.hawkr.catalog.v1alpha1.ProductAvailabilityB\x03\xe0A\x03R\favailability\"H\n" +
 	"\x0eProductHashtag\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\x03R\x04name\x12\x1d\n" +
-	"\adisplay\x18\x02 \x01(\tB\x03\xe0A\x03R\adisplay\"\x9c\a\n" +
+	"\adisplay\x18\x02 \x01(\tB\x03\xe0A\x03R\adisplay\"\xc4\a\n" +
 	"\aProduct\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12;\n" +
 	"\x05store\x18\x02 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x12$\n" +
@@ -4394,9 +4389,9 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"categoryId\x12\x19\n" +
 	"\x05title\x18\x04 \x01(\tB\x03\xe0A\x03R\x05title\x12T\n" +
 	"\favailability\x18\x05 \x01(\x0e2+.hawkr.catalog.v1alpha1.ProductAvailabilityB\x03\xe0A\x03R\favailability\x12M\n" +
-	"\x12first_publish_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x10firstPublishTime\x12 \n" +
-	"\tmin_price\x18\a \x01(\x03B\x03\xe0A\x03R\bminPrice\x12 \n" +
-	"\tmax_price\x18\b \x01(\x03B\x03\xe0A\x03R\bmaxPrice\x12$\n" +
+	"\x12first_publish_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x10firstPublishTime\x124\n" +
+	"\tmin_price\x18\a \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\bminPrice\x124\n" +
+	"\tmax_price\x18\b \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\bmaxPrice\x12$\n" +
 	"\vsales_count\x18\t \x01(\x05B\x03\xe0A\x03R\n" +
 	"salesCount\x12*\n" +
 	"\x0efavorite_count\x18\n" +
@@ -4408,7 +4403,7 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x04axes\x18\x0f \x03(\v2\".hawkr.catalog.v1alpha1.OptionAxisB\x03\xe0A\x03R\x04axes\x124\n" +
 	"\x04skus\x18\x10 \x03(\v2\x1b.hawkr.catalog.v1alpha1.SkuB\x03\xe0A\x03R\x04skus\x12G\n" +
 	"\bhashtags\x18\x11 \x03(\v2&.hawkr.catalog.v1alpha1.ProductHashtagB\x03\xe0A\x03R\bhashtagsB\x11\n" +
-	"\x0f_rating_average\"\xf6\x06\n" +
+	"\x0f_rating_average\"\x8a\a\n" +
 	"\x0eProductSummary\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12;\n" +
 	"\x05store\x18\x02 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x12$\n" +
@@ -4418,31 +4413,29 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\vcover_image\x18\x05 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\n" +
 	"coverImage\x12T\n" +
 	"\favailability\x18\x06 \x01(\x0e2+.hawkr.catalog.v1alpha1.ProductAvailabilityB\x03\xe0A\x03R\favailability\x12M\n" +
-	"\x12first_publish_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x10firstPublishTime\x12 \n" +
-	"\tmin_price\x18\b \x01(\x03B\x03\xe0A\x03R\bminPrice\x12 \n" +
-	"\tmax_price\x18\t \x01(\x03B\x03\xe0A\x03R\bmaxPrice\x12$\n" +
+	"\x12first_publish_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x10firstPublishTime\x124\n" +
+	"\tmin_price\x18\b \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\bminPrice\x124\n" +
+	"\tmax_price\x18\t \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\bmaxPrice\x12$\n" +
 	"\vsales_count\x18\n" +
 	" \x01(\x05B\x03\xe0A\x03R\n" +
 	"salesCount\x12*\n" +
 	"\x0efavorite_count\x18\v \x01(\x05B\x03\xe0A\x03R\rfavoriteCount\x12/\n" +
 	"\x0erating_average\x18\f \x01(\x02B\x03\xe0A\x03H\x00R\rratingAverage\x88\x01\x01\x12&\n" +
 	"\freview_count\x18\r \x01(\x05B\x03\xe0A\x03R\vreviewCount\x12,\n" +
-	"\rsingle_sku_id\x18\x0e \x01(\tB\x03\xe0A\x03H\x01R\vsingleSkuId\x88\x01\x01\x129\n" +
-	"\x14compare_at_min_price\x18\x0f \x01(\x03B\x03\xe0A\x03H\x02R\x11compareAtMinPrice\x88\x01\x01\x129\n" +
-	"\x14compare_at_max_price\x18\x10 \x01(\x03B\x03\xe0A\x03H\x03R\x11compareAtMaxPrice\x88\x01\x01B\x11\n" +
+	"\rsingle_sku_id\x18\x0e \x01(\tB\x03\xe0A\x03H\x01R\vsingleSkuId\x88\x01\x01\x12H\n" +
+	"\x14compare_at_min_price\x18\x0f \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x11compareAtMinPrice\x12H\n" +
+	"\x14compare_at_max_price\x18\x10 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x11compareAtMaxPriceB\x11\n" +
 	"\x0f_rating_averageB\x10\n" +
-	"\x0e_single_sku_idB\x17\n" +
-	"\x15_compare_at_min_priceB\x17\n" +
-	"\x15_compare_at_max_price\"\xc2\b\n" +
+	"\x0e_single_sku_id\"\xea\b\n" +
 	"\rSellerProduct\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12$\n" +
 	"\vcategory_id\x18\x02 \x01(\tB\x03\xe0A\x03R\n" +
 	"categoryId\x12\x19\n" +
 	"\x05title\x18\x03 \x01(\tB\x03\xe0A\x03R\x05title\x12B\n" +
 	"\x06status\x18\x04 \x01(\x0e2%.hawkr.catalog.v1alpha1.ProductStatusB\x03\xe0A\x03R\x06status\x12M\n" +
-	"\x12first_publish_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x10firstPublishTime\x12 \n" +
-	"\tmin_price\x18\x06 \x01(\x03B\x03\xe0A\x03R\bminPrice\x12 \n" +
-	"\tmax_price\x18\a \x01(\x03B\x03\xe0A\x03R\bmaxPrice\x12$\n" +
+	"\x12first_publish_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x10firstPublishTime\x124\n" +
+	"\tmin_price\x18\x06 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\bminPrice\x124\n" +
+	"\tmax_price\x18\a \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\bmaxPrice\x12$\n" +
 	"\vsales_count\x18\b \x01(\x05B\x03\xe0A\x03R\n" +
 	"salesCount\x12*\n" +
 	"\x0efavorite_count\x18\t \x01(\x05B\x03\xe0A\x03R\rfavoriteCount\x12/\n" +
@@ -4461,7 +4454,7 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\vupdate_time\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"updateTimeB\x11\n" +
 	"\x0f_rating_averageB\x16\n" +
-	"\x14_low_stock_threshold\"\xc0\a\n" +
+	"\x14_low_stock_threshold\"\xd4\a\n" +
 	"\x14SellerProductSummary\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12$\n" +
 	"\vcategory_id\x18\x02 \x01(\tB\x03\xe0A\x03R\n" +
@@ -4470,9 +4463,9 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\vcover_image\x18\x04 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\n" +
 	"coverImage\x12B\n" +
 	"\x06status\x18\x05 \x01(\x0e2%.hawkr.catalog.v1alpha1.ProductStatusB\x03\xe0A\x03R\x06status\x12M\n" +
-	"\x12first_publish_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x10firstPublishTime\x12 \n" +
-	"\tmin_price\x18\a \x01(\x03B\x03\xe0A\x03R\bminPrice\x12 \n" +
-	"\tmax_price\x18\b \x01(\x03B\x03\xe0A\x03R\bmaxPrice\x12$\n" +
+	"\x12first_publish_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x10firstPublishTime\x124\n" +
+	"\tmin_price\x18\a \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\bminPrice\x124\n" +
+	"\tmax_price\x18\b \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\bmaxPrice\x12$\n" +
 	"\vsales_count\x18\t \x01(\x05B\x03\xe0A\x03R\n" +
 	"salesCount\x12*\n" +
 	"\x0efavorite_count\x18\n" +
@@ -4484,13 +4477,11 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x13low_stock_threshold\x18\x0e \x01(\x05B\x03\xe0A\x03H\x01R\x11lowStockThreshold\x88\x01\x01\x12\x17\n" +
 	"\x04etag\x18\x0f \x01(\tB\x03\xe0A\x03R\x04etag\x12@\n" +
 	"\vcreate_time\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"createTime\x129\n" +
-	"\x14compare_at_min_price\x18\x11 \x01(\x03B\x03\xe0A\x03H\x02R\x11compareAtMinPrice\x88\x01\x01\x129\n" +
-	"\x14compare_at_max_price\x18\x12 \x01(\x03B\x03\xe0A\x03H\x03R\x11compareAtMaxPrice\x88\x01\x01B\x11\n" +
+	"createTime\x12H\n" +
+	"\x14compare_at_min_price\x18\x11 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x11compareAtMinPrice\x12H\n" +
+	"\x14compare_at_max_price\x18\x12 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x11compareAtMaxPriceB\x11\n" +
 	"\x0f_rating_averageB\x16\n" +
-	"\x14_low_stock_thresholdB\x17\n" +
-	"\x15_compare_at_min_priceB\x17\n" +
-	"\x15_compare_at_max_price\"\xee\x03\n" +
+	"\x14_low_stock_threshold\"\xee\x03\n" +
 	"\fProductInput\x12\x1f\n" +
 	"\x05title\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10dR\x05title\x12$\n" +
 	"\vcategory_id\x18\x02 \x01(\tB\x03\xe0A\x02R\n" +
@@ -4525,14 +4516,13 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x10\xc8\x01R\x05cells\"U\n" +
 	"\x0fOptionAxisInput\x12\x1d\n" +
 	"\x04name\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10\x14R\x04name\x12#\n" +
-	"\x06values\x18\x02 \x03(\tB\v\xe0A\x02\x92\xb5\x18\x04\b2\x10(R\x06values\"\xc2\x01\n" +
+	"\x06values\x18\x02 \x03(\tB\v\xe0A\x02\x92\xb5\x18\x04\b2\x10(R\x06values\"\xd0\x01\n" +
 	"\bSkuInput\x12\x18\n" +
 	"\aoption1\x18\x01 \x01(\tR\aoption1\x12\x18\n" +
-	"\aoption2\x18\x02 \x01(\tR\aoption2\x12\x19\n" +
-	"\x05price\x18\x03 \x01(\x03B\x03\xe0A\x02R\x05price\x12-\n" +
-	"\x10compare_at_price\x18\x04 \x01(\x03H\x00R\x0ecompareAtPrice\x88\x01\x01\x12#\n" +
-	"\rinitial_stock\x18\x05 \x01(\x05R\finitialStockB\x13\n" +
-	"\x11_compare_at_price\"\x94\x01\n" +
+	"\aoption2\x18\x02 \x01(\tR\aoption2\x12-\n" +
+	"\x05price\x18\x03 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x02R\x05price\x12<\n" +
+	"\x10compare_at_price\x18\x04 \x01(\v2\x12.google.type.MoneyR\x0ecompareAtPrice\x12#\n" +
+	"\rinitial_stock\x18\x05 \x01(\x05R\finitialStock\"\x94\x01\n" +
 	"\x1bBatchArchiveProductsRequest\x12*\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12I\n" +
@@ -4673,117 +4663,136 @@ var file_hawkr_catalog_v1alpha1_catalog_proto_goTypes = []any{
 	(*BatchArchiveItem)(nil),                // 59: hawkr.catalog.v1alpha1.BatchArchiveItem
 	(*BatchArchiveProductsResponse)(nil),    // 60: hawkr.catalog.v1alpha1.BatchArchiveProductsResponse
 	(*ArchivedProduct)(nil),                 // 61: hawkr.catalog.v1alpha1.ArchivedProduct
-	(*v1alpha1.Image)(nil),                  // 62: hawkr.common.v1alpha1.Image
-	(*v1alpha1.StoreCard)(nil),              // 63: hawkr.common.v1alpha1.StoreCard
-	(*timestamppb.Timestamp)(nil),           // 64: google.protobuf.Timestamp
+	(*money.Money)(nil),                     // 62: google.type.Money
+	(*v1alpha1.Image)(nil),                  // 63: hawkr.common.v1alpha1.Image
+	(*v1alpha1.StoreCard)(nil),              // 64: hawkr.common.v1alpha1.StoreCard
+	(*timestamppb.Timestamp)(nil),           // 65: google.protobuf.Timestamp
 }
 var file_hawkr_catalog_v1alpha1_catalog_proto_depIdxs = []int32{
-	4,  // 0: hawkr.catalog.v1alpha1.ProductFilter.hashtag_match:type_name -> hawkr.catalog.v1alpha1.HashtagMatch
-	5,  // 1: hawkr.catalog.v1alpha1.ListProductsRequest.filter:type_name -> hawkr.catalog.v1alpha1.ProductFilter
-	3,  // 2: hawkr.catalog.v1alpha1.ListProductsRequest.sort:type_name -> hawkr.catalog.v1alpha1.ProductSort
-	47, // 3: hawkr.catalog.v1alpha1.ListProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.ProductSummary
-	5,  // 4: hawkr.catalog.v1alpha1.SearchProductsRequest.filter:type_name -> hawkr.catalog.v1alpha1.ProductFilter
-	3,  // 5: hawkr.catalog.v1alpha1.SearchProductsRequest.sort:type_name -> hawkr.catalog.v1alpha1.ProductSort
-	47, // 6: hawkr.catalog.v1alpha1.SearchProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.ProductSummary
-	46, // 7: hawkr.catalog.v1alpha1.GetProductResponse.product:type_name -> hawkr.catalog.v1alpha1.Product
-	16, // 8: hawkr.catalog.v1alpha1.ListCategoriesResponse.categories:type_name -> hawkr.catalog.v1alpha1.Category
-	16, // 9: hawkr.catalog.v1alpha1.Category.children:type_name -> hawkr.catalog.v1alpha1.Category
-	21, // 10: hawkr.catalog.v1alpha1.SuggestHashtagsResponse.hashtags:type_name -> hawkr.catalog.v1alpha1.HashtagCount
-	21, // 11: hawkr.catalog.v1alpha1.SuggestTrendingHashtagsResponse.hashtags:type_name -> hawkr.catalog.v1alpha1.HashtagCount
-	0,  // 12: hawkr.catalog.v1alpha1.MyProductFilter.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
-	2,  // 13: hawkr.catalog.v1alpha1.MyProductFilter.stock_status:type_name -> hawkr.catalog.v1alpha1.StockStatus
-	22, // 14: hawkr.catalog.v1alpha1.ListMyProductsRequest.filter:type_name -> hawkr.catalog.v1alpha1.MyProductFilter
-	49, // 15: hawkr.catalog.v1alpha1.ListMyProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.SellerProductSummary
-	48, // 16: hawkr.catalog.v1alpha1.GetMyProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
-	22, // 17: hawkr.catalog.v1alpha1.CountMyProductsRequest.filter:type_name -> hawkr.catalog.v1alpha1.MyProductFilter
-	50, // 18: hawkr.catalog.v1alpha1.CreateProductRequest.product:type_name -> hawkr.catalog.v1alpha1.ProductInput
-	48, // 19: hawkr.catalog.v1alpha1.CreateProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
-	50, // 20: hawkr.catalog.v1alpha1.UpdateProductRequest.product:type_name -> hawkr.catalog.v1alpha1.ProductInput
-	48, // 21: hawkr.catalog.v1alpha1.UpdateProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
-	0,  // 22: hawkr.catalog.v1alpha1.SetProductStatusRequest.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
-	48, // 23: hawkr.catalog.v1alpha1.SetProductStatusResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
-	44, // 24: hawkr.catalog.v1alpha1.AdjustStockResponse.sku:type_name -> hawkr.catalog.v1alpha1.Sku
-	44, // 25: hawkr.catalog.v1alpha1.SetStockResponse.sku:type_name -> hawkr.catalog.v1alpha1.Sku
-	62, // 26: hawkr.catalog.v1alpha1.ProductImage.image:type_name -> hawkr.common.v1alpha1.Image
-	41, // 27: hawkr.catalog.v1alpha1.ProductDescriptionBlock.image:type_name -> hawkr.catalog.v1alpha1.ProductImage
-	53, // 28: hawkr.catalog.v1alpha1.ProductDescriptionBlock.bullet_list:type_name -> hawkr.catalog.v1alpha1.BulletList
-	54, // 29: hawkr.catalog.v1alpha1.ProductDescriptionBlock.table:type_name -> hawkr.catalog.v1alpha1.Table
-	1,  // 30: hawkr.catalog.v1alpha1.Sku.availability:type_name -> hawkr.catalog.v1alpha1.ProductAvailability
-	63, // 31: hawkr.catalog.v1alpha1.Product.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	1,  // 32: hawkr.catalog.v1alpha1.Product.availability:type_name -> hawkr.catalog.v1alpha1.ProductAvailability
-	64, // 33: hawkr.catalog.v1alpha1.Product.first_publish_time:type_name -> google.protobuf.Timestamp
-	41, // 34: hawkr.catalog.v1alpha1.Product.gallery:type_name -> hawkr.catalog.v1alpha1.ProductImage
-	42, // 35: hawkr.catalog.v1alpha1.Product.description:type_name -> hawkr.catalog.v1alpha1.ProductDescriptionBlock
-	43, // 36: hawkr.catalog.v1alpha1.Product.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
-	44, // 37: hawkr.catalog.v1alpha1.Product.skus:type_name -> hawkr.catalog.v1alpha1.Sku
-	45, // 38: hawkr.catalog.v1alpha1.Product.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
-	63, // 39: hawkr.catalog.v1alpha1.ProductSummary.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	62, // 40: hawkr.catalog.v1alpha1.ProductSummary.cover_image:type_name -> hawkr.common.v1alpha1.Image
-	1,  // 41: hawkr.catalog.v1alpha1.ProductSummary.availability:type_name -> hawkr.catalog.v1alpha1.ProductAvailability
-	64, // 42: hawkr.catalog.v1alpha1.ProductSummary.first_publish_time:type_name -> google.protobuf.Timestamp
-	0,  // 43: hawkr.catalog.v1alpha1.SellerProduct.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
-	64, // 44: hawkr.catalog.v1alpha1.SellerProduct.first_publish_time:type_name -> google.protobuf.Timestamp
-	41, // 45: hawkr.catalog.v1alpha1.SellerProduct.gallery:type_name -> hawkr.catalog.v1alpha1.ProductImage
-	42, // 46: hawkr.catalog.v1alpha1.SellerProduct.description:type_name -> hawkr.catalog.v1alpha1.ProductDescriptionBlock
-	43, // 47: hawkr.catalog.v1alpha1.SellerProduct.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
-	44, // 48: hawkr.catalog.v1alpha1.SellerProduct.skus:type_name -> hawkr.catalog.v1alpha1.Sku
-	45, // 49: hawkr.catalog.v1alpha1.SellerProduct.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
-	64, // 50: hawkr.catalog.v1alpha1.SellerProduct.create_time:type_name -> google.protobuf.Timestamp
-	64, // 51: hawkr.catalog.v1alpha1.SellerProduct.update_time:type_name -> google.protobuf.Timestamp
-	62, // 52: hawkr.catalog.v1alpha1.SellerProductSummary.cover_image:type_name -> hawkr.common.v1alpha1.Image
-	0,  // 53: hawkr.catalog.v1alpha1.SellerProductSummary.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
-	64, // 54: hawkr.catalog.v1alpha1.SellerProductSummary.first_publish_time:type_name -> google.protobuf.Timestamp
-	64, // 55: hawkr.catalog.v1alpha1.SellerProductSummary.create_time:type_name -> google.protobuf.Timestamp
-	51, // 56: hawkr.catalog.v1alpha1.ProductInput.gallery:type_name -> hawkr.catalog.v1alpha1.ImageInput
-	52, // 57: hawkr.catalog.v1alpha1.ProductInput.description:type_name -> hawkr.catalog.v1alpha1.DescriptionBlock
-	56, // 58: hawkr.catalog.v1alpha1.ProductInput.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxisInput
-	57, // 59: hawkr.catalog.v1alpha1.ProductInput.skus:type_name -> hawkr.catalog.v1alpha1.SkuInput
-	51, // 60: hawkr.catalog.v1alpha1.DescriptionBlock.image:type_name -> hawkr.catalog.v1alpha1.ImageInput
-	53, // 61: hawkr.catalog.v1alpha1.DescriptionBlock.bullet_list:type_name -> hawkr.catalog.v1alpha1.BulletList
-	54, // 62: hawkr.catalog.v1alpha1.DescriptionBlock.table:type_name -> hawkr.catalog.v1alpha1.Table
-	55, // 63: hawkr.catalog.v1alpha1.Table.rows:type_name -> hawkr.catalog.v1alpha1.TableRow
-	59, // 64: hawkr.catalog.v1alpha1.BatchArchiveProductsRequest.items:type_name -> hawkr.catalog.v1alpha1.BatchArchiveItem
-	61, // 65: hawkr.catalog.v1alpha1.BatchArchiveProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.ArchivedProduct
-	0,  // 66: hawkr.catalog.v1alpha1.ArchivedProduct.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
-	6,  // 67: hawkr.catalog.v1alpha1.CatalogPublicService.ListProducts:input_type -> hawkr.catalog.v1alpha1.ListProductsRequest
-	8,  // 68: hawkr.catalog.v1alpha1.CatalogPublicService.SearchProducts:input_type -> hawkr.catalog.v1alpha1.SearchProductsRequest
-	10, // 69: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestProductNames:input_type -> hawkr.catalog.v1alpha1.SuggestProductNamesRequest
-	12, // 70: hawkr.catalog.v1alpha1.CatalogPublicService.GetProduct:input_type -> hawkr.catalog.v1alpha1.GetProductRequest
-	14, // 71: hawkr.catalog.v1alpha1.CatalogPublicService.ListCategories:input_type -> hawkr.catalog.v1alpha1.ListCategoriesRequest
-	17, // 72: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestHashtags:input_type -> hawkr.catalog.v1alpha1.SuggestHashtagsRequest
-	19, // 73: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestTrendingHashtags:input_type -> hawkr.catalog.v1alpha1.SuggestTrendingHashtagsRequest
-	23, // 74: hawkr.catalog.v1alpha1.SellerCatalogAppService.ListMyProducts:input_type -> hawkr.catalog.v1alpha1.ListMyProductsRequest
-	25, // 75: hawkr.catalog.v1alpha1.SellerCatalogAppService.GetMyProduct:input_type -> hawkr.catalog.v1alpha1.GetMyProductRequest
-	27, // 76: hawkr.catalog.v1alpha1.SellerCatalogAppService.CountMyProducts:input_type -> hawkr.catalog.v1alpha1.CountMyProductsRequest
-	29, // 77: hawkr.catalog.v1alpha1.SellerCatalogAppService.CreateProduct:input_type -> hawkr.catalog.v1alpha1.CreateProductRequest
-	31, // 78: hawkr.catalog.v1alpha1.SellerCatalogAppService.UpdateProduct:input_type -> hawkr.catalog.v1alpha1.UpdateProductRequest
-	33, // 79: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetProductStatus:input_type -> hawkr.catalog.v1alpha1.SetProductStatusRequest
-	35, // 80: hawkr.catalog.v1alpha1.SellerCatalogAppService.DeleteProduct:input_type -> hawkr.catalog.v1alpha1.DeleteProductRequest
-	37, // 81: hawkr.catalog.v1alpha1.SellerCatalogAppService.AdjustStock:input_type -> hawkr.catalog.v1alpha1.AdjustStockRequest
-	39, // 82: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetStock:input_type -> hawkr.catalog.v1alpha1.SetStockRequest
-	58, // 83: hawkr.catalog.v1alpha1.SellerCatalogAppService.BatchArchiveProducts:input_type -> hawkr.catalog.v1alpha1.BatchArchiveProductsRequest
-	7,  // 84: hawkr.catalog.v1alpha1.CatalogPublicService.ListProducts:output_type -> hawkr.catalog.v1alpha1.ListProductsResponse
-	9,  // 85: hawkr.catalog.v1alpha1.CatalogPublicService.SearchProducts:output_type -> hawkr.catalog.v1alpha1.SearchProductsResponse
-	11, // 86: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestProductNames:output_type -> hawkr.catalog.v1alpha1.SuggestProductNamesResponse
-	13, // 87: hawkr.catalog.v1alpha1.CatalogPublicService.GetProduct:output_type -> hawkr.catalog.v1alpha1.GetProductResponse
-	15, // 88: hawkr.catalog.v1alpha1.CatalogPublicService.ListCategories:output_type -> hawkr.catalog.v1alpha1.ListCategoriesResponse
-	18, // 89: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestHashtags:output_type -> hawkr.catalog.v1alpha1.SuggestHashtagsResponse
-	20, // 90: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestTrendingHashtags:output_type -> hawkr.catalog.v1alpha1.SuggestTrendingHashtagsResponse
-	24, // 91: hawkr.catalog.v1alpha1.SellerCatalogAppService.ListMyProducts:output_type -> hawkr.catalog.v1alpha1.ListMyProductsResponse
-	26, // 92: hawkr.catalog.v1alpha1.SellerCatalogAppService.GetMyProduct:output_type -> hawkr.catalog.v1alpha1.GetMyProductResponse
-	28, // 93: hawkr.catalog.v1alpha1.SellerCatalogAppService.CountMyProducts:output_type -> hawkr.catalog.v1alpha1.CountMyProductsResponse
-	30, // 94: hawkr.catalog.v1alpha1.SellerCatalogAppService.CreateProduct:output_type -> hawkr.catalog.v1alpha1.CreateProductResponse
-	32, // 95: hawkr.catalog.v1alpha1.SellerCatalogAppService.UpdateProduct:output_type -> hawkr.catalog.v1alpha1.UpdateProductResponse
-	34, // 96: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetProductStatus:output_type -> hawkr.catalog.v1alpha1.SetProductStatusResponse
-	36, // 97: hawkr.catalog.v1alpha1.SellerCatalogAppService.DeleteProduct:output_type -> hawkr.catalog.v1alpha1.DeleteProductResponse
-	38, // 98: hawkr.catalog.v1alpha1.SellerCatalogAppService.AdjustStock:output_type -> hawkr.catalog.v1alpha1.AdjustStockResponse
-	40, // 99: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetStock:output_type -> hawkr.catalog.v1alpha1.SetStockResponse
-	60, // 100: hawkr.catalog.v1alpha1.SellerCatalogAppService.BatchArchiveProducts:output_type -> hawkr.catalog.v1alpha1.BatchArchiveProductsResponse
-	84, // [84:101] is the sub-list for method output_type
-	67, // [67:84] is the sub-list for method input_type
-	67, // [67:67] is the sub-list for extension type_name
-	67, // [67:67] is the sub-list for extension extendee
-	0,  // [0:67] is the sub-list for field type_name
+	62,  // 0: hawkr.catalog.v1alpha1.ProductFilter.price_min:type_name -> google.type.Money
+	62,  // 1: hawkr.catalog.v1alpha1.ProductFilter.price_max:type_name -> google.type.Money
+	4,   // 2: hawkr.catalog.v1alpha1.ProductFilter.hashtag_match:type_name -> hawkr.catalog.v1alpha1.HashtagMatch
+	5,   // 3: hawkr.catalog.v1alpha1.ListProductsRequest.filter:type_name -> hawkr.catalog.v1alpha1.ProductFilter
+	3,   // 4: hawkr.catalog.v1alpha1.ListProductsRequest.sort:type_name -> hawkr.catalog.v1alpha1.ProductSort
+	47,  // 5: hawkr.catalog.v1alpha1.ListProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.ProductSummary
+	5,   // 6: hawkr.catalog.v1alpha1.SearchProductsRequest.filter:type_name -> hawkr.catalog.v1alpha1.ProductFilter
+	3,   // 7: hawkr.catalog.v1alpha1.SearchProductsRequest.sort:type_name -> hawkr.catalog.v1alpha1.ProductSort
+	47,  // 8: hawkr.catalog.v1alpha1.SearchProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.ProductSummary
+	46,  // 9: hawkr.catalog.v1alpha1.GetProductResponse.product:type_name -> hawkr.catalog.v1alpha1.Product
+	16,  // 10: hawkr.catalog.v1alpha1.ListCategoriesResponse.categories:type_name -> hawkr.catalog.v1alpha1.Category
+	16,  // 11: hawkr.catalog.v1alpha1.Category.children:type_name -> hawkr.catalog.v1alpha1.Category
+	21,  // 12: hawkr.catalog.v1alpha1.SuggestHashtagsResponse.hashtags:type_name -> hawkr.catalog.v1alpha1.HashtagCount
+	21,  // 13: hawkr.catalog.v1alpha1.SuggestTrendingHashtagsResponse.hashtags:type_name -> hawkr.catalog.v1alpha1.HashtagCount
+	0,   // 14: hawkr.catalog.v1alpha1.MyProductFilter.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
+	2,   // 15: hawkr.catalog.v1alpha1.MyProductFilter.stock_status:type_name -> hawkr.catalog.v1alpha1.StockStatus
+	22,  // 16: hawkr.catalog.v1alpha1.ListMyProductsRequest.filter:type_name -> hawkr.catalog.v1alpha1.MyProductFilter
+	49,  // 17: hawkr.catalog.v1alpha1.ListMyProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.SellerProductSummary
+	48,  // 18: hawkr.catalog.v1alpha1.GetMyProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
+	22,  // 19: hawkr.catalog.v1alpha1.CountMyProductsRequest.filter:type_name -> hawkr.catalog.v1alpha1.MyProductFilter
+	50,  // 20: hawkr.catalog.v1alpha1.CreateProductRequest.product:type_name -> hawkr.catalog.v1alpha1.ProductInput
+	48,  // 21: hawkr.catalog.v1alpha1.CreateProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
+	50,  // 22: hawkr.catalog.v1alpha1.UpdateProductRequest.product:type_name -> hawkr.catalog.v1alpha1.ProductInput
+	48,  // 23: hawkr.catalog.v1alpha1.UpdateProductResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
+	0,   // 24: hawkr.catalog.v1alpha1.SetProductStatusRequest.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
+	48,  // 25: hawkr.catalog.v1alpha1.SetProductStatusResponse.product:type_name -> hawkr.catalog.v1alpha1.SellerProduct
+	44,  // 26: hawkr.catalog.v1alpha1.AdjustStockResponse.sku:type_name -> hawkr.catalog.v1alpha1.Sku
+	44,  // 27: hawkr.catalog.v1alpha1.SetStockResponse.sku:type_name -> hawkr.catalog.v1alpha1.Sku
+	63,  // 28: hawkr.catalog.v1alpha1.ProductImage.image:type_name -> hawkr.common.v1alpha1.Image
+	41,  // 29: hawkr.catalog.v1alpha1.ProductDescriptionBlock.image:type_name -> hawkr.catalog.v1alpha1.ProductImage
+	53,  // 30: hawkr.catalog.v1alpha1.ProductDescriptionBlock.bullet_list:type_name -> hawkr.catalog.v1alpha1.BulletList
+	54,  // 31: hawkr.catalog.v1alpha1.ProductDescriptionBlock.table:type_name -> hawkr.catalog.v1alpha1.Table
+	62,  // 32: hawkr.catalog.v1alpha1.Sku.price:type_name -> google.type.Money
+	62,  // 33: hawkr.catalog.v1alpha1.Sku.compare_at_price:type_name -> google.type.Money
+	1,   // 34: hawkr.catalog.v1alpha1.Sku.availability:type_name -> hawkr.catalog.v1alpha1.ProductAvailability
+	64,  // 35: hawkr.catalog.v1alpha1.Product.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	1,   // 36: hawkr.catalog.v1alpha1.Product.availability:type_name -> hawkr.catalog.v1alpha1.ProductAvailability
+	65,  // 37: hawkr.catalog.v1alpha1.Product.first_publish_time:type_name -> google.protobuf.Timestamp
+	62,  // 38: hawkr.catalog.v1alpha1.Product.min_price:type_name -> google.type.Money
+	62,  // 39: hawkr.catalog.v1alpha1.Product.max_price:type_name -> google.type.Money
+	41,  // 40: hawkr.catalog.v1alpha1.Product.gallery:type_name -> hawkr.catalog.v1alpha1.ProductImage
+	42,  // 41: hawkr.catalog.v1alpha1.Product.description:type_name -> hawkr.catalog.v1alpha1.ProductDescriptionBlock
+	43,  // 42: hawkr.catalog.v1alpha1.Product.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
+	44,  // 43: hawkr.catalog.v1alpha1.Product.skus:type_name -> hawkr.catalog.v1alpha1.Sku
+	45,  // 44: hawkr.catalog.v1alpha1.Product.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
+	64,  // 45: hawkr.catalog.v1alpha1.ProductSummary.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	63,  // 46: hawkr.catalog.v1alpha1.ProductSummary.cover_image:type_name -> hawkr.common.v1alpha1.Image
+	1,   // 47: hawkr.catalog.v1alpha1.ProductSummary.availability:type_name -> hawkr.catalog.v1alpha1.ProductAvailability
+	65,  // 48: hawkr.catalog.v1alpha1.ProductSummary.first_publish_time:type_name -> google.protobuf.Timestamp
+	62,  // 49: hawkr.catalog.v1alpha1.ProductSummary.min_price:type_name -> google.type.Money
+	62,  // 50: hawkr.catalog.v1alpha1.ProductSummary.max_price:type_name -> google.type.Money
+	62,  // 51: hawkr.catalog.v1alpha1.ProductSummary.compare_at_min_price:type_name -> google.type.Money
+	62,  // 52: hawkr.catalog.v1alpha1.ProductSummary.compare_at_max_price:type_name -> google.type.Money
+	0,   // 53: hawkr.catalog.v1alpha1.SellerProduct.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
+	65,  // 54: hawkr.catalog.v1alpha1.SellerProduct.first_publish_time:type_name -> google.protobuf.Timestamp
+	62,  // 55: hawkr.catalog.v1alpha1.SellerProduct.min_price:type_name -> google.type.Money
+	62,  // 56: hawkr.catalog.v1alpha1.SellerProduct.max_price:type_name -> google.type.Money
+	41,  // 57: hawkr.catalog.v1alpha1.SellerProduct.gallery:type_name -> hawkr.catalog.v1alpha1.ProductImage
+	42,  // 58: hawkr.catalog.v1alpha1.SellerProduct.description:type_name -> hawkr.catalog.v1alpha1.ProductDescriptionBlock
+	43,  // 59: hawkr.catalog.v1alpha1.SellerProduct.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxis
+	44,  // 60: hawkr.catalog.v1alpha1.SellerProduct.skus:type_name -> hawkr.catalog.v1alpha1.Sku
+	45,  // 61: hawkr.catalog.v1alpha1.SellerProduct.hashtags:type_name -> hawkr.catalog.v1alpha1.ProductHashtag
+	65,  // 62: hawkr.catalog.v1alpha1.SellerProduct.create_time:type_name -> google.protobuf.Timestamp
+	65,  // 63: hawkr.catalog.v1alpha1.SellerProduct.update_time:type_name -> google.protobuf.Timestamp
+	63,  // 64: hawkr.catalog.v1alpha1.SellerProductSummary.cover_image:type_name -> hawkr.common.v1alpha1.Image
+	0,   // 65: hawkr.catalog.v1alpha1.SellerProductSummary.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
+	65,  // 66: hawkr.catalog.v1alpha1.SellerProductSummary.first_publish_time:type_name -> google.protobuf.Timestamp
+	62,  // 67: hawkr.catalog.v1alpha1.SellerProductSummary.min_price:type_name -> google.type.Money
+	62,  // 68: hawkr.catalog.v1alpha1.SellerProductSummary.max_price:type_name -> google.type.Money
+	65,  // 69: hawkr.catalog.v1alpha1.SellerProductSummary.create_time:type_name -> google.protobuf.Timestamp
+	62,  // 70: hawkr.catalog.v1alpha1.SellerProductSummary.compare_at_min_price:type_name -> google.type.Money
+	62,  // 71: hawkr.catalog.v1alpha1.SellerProductSummary.compare_at_max_price:type_name -> google.type.Money
+	51,  // 72: hawkr.catalog.v1alpha1.ProductInput.gallery:type_name -> hawkr.catalog.v1alpha1.ImageInput
+	52,  // 73: hawkr.catalog.v1alpha1.ProductInput.description:type_name -> hawkr.catalog.v1alpha1.DescriptionBlock
+	56,  // 74: hawkr.catalog.v1alpha1.ProductInput.axes:type_name -> hawkr.catalog.v1alpha1.OptionAxisInput
+	57,  // 75: hawkr.catalog.v1alpha1.ProductInput.skus:type_name -> hawkr.catalog.v1alpha1.SkuInput
+	51,  // 76: hawkr.catalog.v1alpha1.DescriptionBlock.image:type_name -> hawkr.catalog.v1alpha1.ImageInput
+	53,  // 77: hawkr.catalog.v1alpha1.DescriptionBlock.bullet_list:type_name -> hawkr.catalog.v1alpha1.BulletList
+	54,  // 78: hawkr.catalog.v1alpha1.DescriptionBlock.table:type_name -> hawkr.catalog.v1alpha1.Table
+	55,  // 79: hawkr.catalog.v1alpha1.Table.rows:type_name -> hawkr.catalog.v1alpha1.TableRow
+	62,  // 80: hawkr.catalog.v1alpha1.SkuInput.price:type_name -> google.type.Money
+	62,  // 81: hawkr.catalog.v1alpha1.SkuInput.compare_at_price:type_name -> google.type.Money
+	59,  // 82: hawkr.catalog.v1alpha1.BatchArchiveProductsRequest.items:type_name -> hawkr.catalog.v1alpha1.BatchArchiveItem
+	61,  // 83: hawkr.catalog.v1alpha1.BatchArchiveProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.ArchivedProduct
+	0,   // 84: hawkr.catalog.v1alpha1.ArchivedProduct.status:type_name -> hawkr.catalog.v1alpha1.ProductStatus
+	6,   // 85: hawkr.catalog.v1alpha1.CatalogPublicService.ListProducts:input_type -> hawkr.catalog.v1alpha1.ListProductsRequest
+	8,   // 86: hawkr.catalog.v1alpha1.CatalogPublicService.SearchProducts:input_type -> hawkr.catalog.v1alpha1.SearchProductsRequest
+	10,  // 87: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestProductNames:input_type -> hawkr.catalog.v1alpha1.SuggestProductNamesRequest
+	12,  // 88: hawkr.catalog.v1alpha1.CatalogPublicService.GetProduct:input_type -> hawkr.catalog.v1alpha1.GetProductRequest
+	14,  // 89: hawkr.catalog.v1alpha1.CatalogPublicService.ListCategories:input_type -> hawkr.catalog.v1alpha1.ListCategoriesRequest
+	17,  // 90: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestHashtags:input_type -> hawkr.catalog.v1alpha1.SuggestHashtagsRequest
+	19,  // 91: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestTrendingHashtags:input_type -> hawkr.catalog.v1alpha1.SuggestTrendingHashtagsRequest
+	23,  // 92: hawkr.catalog.v1alpha1.SellerCatalogAppService.ListMyProducts:input_type -> hawkr.catalog.v1alpha1.ListMyProductsRequest
+	25,  // 93: hawkr.catalog.v1alpha1.SellerCatalogAppService.GetMyProduct:input_type -> hawkr.catalog.v1alpha1.GetMyProductRequest
+	27,  // 94: hawkr.catalog.v1alpha1.SellerCatalogAppService.CountMyProducts:input_type -> hawkr.catalog.v1alpha1.CountMyProductsRequest
+	29,  // 95: hawkr.catalog.v1alpha1.SellerCatalogAppService.CreateProduct:input_type -> hawkr.catalog.v1alpha1.CreateProductRequest
+	31,  // 96: hawkr.catalog.v1alpha1.SellerCatalogAppService.UpdateProduct:input_type -> hawkr.catalog.v1alpha1.UpdateProductRequest
+	33,  // 97: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetProductStatus:input_type -> hawkr.catalog.v1alpha1.SetProductStatusRequest
+	35,  // 98: hawkr.catalog.v1alpha1.SellerCatalogAppService.DeleteProduct:input_type -> hawkr.catalog.v1alpha1.DeleteProductRequest
+	37,  // 99: hawkr.catalog.v1alpha1.SellerCatalogAppService.AdjustStock:input_type -> hawkr.catalog.v1alpha1.AdjustStockRequest
+	39,  // 100: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetStock:input_type -> hawkr.catalog.v1alpha1.SetStockRequest
+	58,  // 101: hawkr.catalog.v1alpha1.SellerCatalogAppService.BatchArchiveProducts:input_type -> hawkr.catalog.v1alpha1.BatchArchiveProductsRequest
+	7,   // 102: hawkr.catalog.v1alpha1.CatalogPublicService.ListProducts:output_type -> hawkr.catalog.v1alpha1.ListProductsResponse
+	9,   // 103: hawkr.catalog.v1alpha1.CatalogPublicService.SearchProducts:output_type -> hawkr.catalog.v1alpha1.SearchProductsResponse
+	11,  // 104: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestProductNames:output_type -> hawkr.catalog.v1alpha1.SuggestProductNamesResponse
+	13,  // 105: hawkr.catalog.v1alpha1.CatalogPublicService.GetProduct:output_type -> hawkr.catalog.v1alpha1.GetProductResponse
+	15,  // 106: hawkr.catalog.v1alpha1.CatalogPublicService.ListCategories:output_type -> hawkr.catalog.v1alpha1.ListCategoriesResponse
+	18,  // 107: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestHashtags:output_type -> hawkr.catalog.v1alpha1.SuggestHashtagsResponse
+	20,  // 108: hawkr.catalog.v1alpha1.CatalogPublicService.SuggestTrendingHashtags:output_type -> hawkr.catalog.v1alpha1.SuggestTrendingHashtagsResponse
+	24,  // 109: hawkr.catalog.v1alpha1.SellerCatalogAppService.ListMyProducts:output_type -> hawkr.catalog.v1alpha1.ListMyProductsResponse
+	26,  // 110: hawkr.catalog.v1alpha1.SellerCatalogAppService.GetMyProduct:output_type -> hawkr.catalog.v1alpha1.GetMyProductResponse
+	28,  // 111: hawkr.catalog.v1alpha1.SellerCatalogAppService.CountMyProducts:output_type -> hawkr.catalog.v1alpha1.CountMyProductsResponse
+	30,  // 112: hawkr.catalog.v1alpha1.SellerCatalogAppService.CreateProduct:output_type -> hawkr.catalog.v1alpha1.CreateProductResponse
+	32,  // 113: hawkr.catalog.v1alpha1.SellerCatalogAppService.UpdateProduct:output_type -> hawkr.catalog.v1alpha1.UpdateProductResponse
+	34,  // 114: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetProductStatus:output_type -> hawkr.catalog.v1alpha1.SetProductStatusResponse
+	36,  // 115: hawkr.catalog.v1alpha1.SellerCatalogAppService.DeleteProduct:output_type -> hawkr.catalog.v1alpha1.DeleteProductResponse
+	38,  // 116: hawkr.catalog.v1alpha1.SellerCatalogAppService.AdjustStock:output_type -> hawkr.catalog.v1alpha1.AdjustStockResponse
+	40,  // 117: hawkr.catalog.v1alpha1.SellerCatalogAppService.SetStock:output_type -> hawkr.catalog.v1alpha1.SetStockResponse
+	60,  // 118: hawkr.catalog.v1alpha1.SellerCatalogAppService.BatchArchiveProducts:output_type -> hawkr.catalog.v1alpha1.BatchArchiveProductsResponse
+	102, // [102:119] is the sub-list for method output_type
+	85,  // [85:102] is the sub-list for method input_type
+	85,  // [85:85] is the sub-list for extension type_name
+	85,  // [85:85] is the sub-list for extension extendee
+	0,   // [0:85] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_catalog_v1alpha1_catalog_proto_init() }
@@ -4791,14 +4800,12 @@ func file_hawkr_catalog_v1alpha1_catalog_proto_init() {
 	if File_hawkr_catalog_v1alpha1_catalog_proto != nil {
 		return
 	}
-	file_hawkr_catalog_v1alpha1_catalog_proto_msgTypes[0].OneofWrappers = []any{}
 	file_hawkr_catalog_v1alpha1_catalog_proto_msgTypes[37].OneofWrappers = []any{
 		(*ProductDescriptionBlock_Paragraph)(nil),
 		(*ProductDescriptionBlock_Image)(nil),
 		(*ProductDescriptionBlock_BulletList)(nil),
 		(*ProductDescriptionBlock_Table)(nil),
 	}
-	file_hawkr_catalog_v1alpha1_catalog_proto_msgTypes[39].OneofWrappers = []any{}
 	file_hawkr_catalog_v1alpha1_catalog_proto_msgTypes[41].OneofWrappers = []any{}
 	file_hawkr_catalog_v1alpha1_catalog_proto_msgTypes[42].OneofWrappers = []any{}
 	file_hawkr_catalog_v1alpha1_catalog_proto_msgTypes[43].OneofWrappers = []any{}
@@ -4814,7 +4821,6 @@ func file_hawkr_catalog_v1alpha1_catalog_proto_init() {
 		(*DescriptionBlock_BulletList)(nil),
 		(*DescriptionBlock_Table)(nil),
 	}
-	file_hawkr_catalog_v1alpha1_catalog_proto_msgTypes[52].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

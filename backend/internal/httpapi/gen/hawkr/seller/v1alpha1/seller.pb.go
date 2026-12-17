@@ -2136,6 +2136,7 @@ type Store struct {
 	LogoStagedToken string `protobuf:"bytes,19,opt,name=logo_staged_token,json=logoStagedToken,proto3" json:"logo_staged_token,omitempty"`
 	// 上傳完成後拿到的 staged token；換封面時列進 update_mask。
 	CoverStagedToken string `protobuf:"bytes,20,opt,name=cover_staged_token,json=coverStagedToken,proto3" json:"cover_staged_token,omitempty"`
+	CurrencyCode     string `protobuf:"bytes,21,opt,name=currency_code,json=currencyCode,proto3" json:"currency_code,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -2306,6 +2307,13 @@ func (x *Store) GetLogoStagedToken() string {
 func (x *Store) GetCoverStagedToken() string {
 	if x != nil {
 		return x.CoverStagedToken
+	}
+	return ""
+}
+
+func (x *Store) GetCurrencyCode() string {
+	if x != nil {
+		return x.CurrencyCode
 	}
 	return ""
 }
@@ -8853,7 +8861,7 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x0fSellerAgreement\x128\n" +
 	"\x04kind\x18\x01 \x01(\x0e2$.hawkr.seller.v1alpha1.AgreementKindR\x04kind\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x10\n" +
-	"\x03url\x18\x03 \x01(\tR\x03url\"\x81\a\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\"\xab\a\n" +
 	"\x05Store\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\"\n" +
 	"\n" +
@@ -8881,7 +8889,8 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"updateTime\x12\x12\n" +
 	"\x04etag\x18\x12 \x01(\tR\x04etag\x12/\n" +
 	"\x11logo_staged_token\x18\x13 \x01(\tB\x03\xe0A\x04R\x0flogoStagedToken\x121\n" +
-	"\x12cover_staged_token\x18\x14 \x01(\tB\x03\xe0A\x04R\x10coverStagedToken\"\xb7\x01\n" +
+	"\x12cover_staged_token\x18\x14 \x01(\tB\x03\xe0A\x04R\x10coverStagedToken\x12(\n" +
+	"\rcurrency_code\x18\x15 \x01(\tB\x03\xe0A\x03R\fcurrencyCode\"\xb7\x01\n" +
 	"\x10CapabilityStatus\x12G\n" +
 	"\n" +
 	"capability\x18\x01 \x01(\x0e2'.hawkr.seller.v1alpha1.SellerCapabilityR\n" +

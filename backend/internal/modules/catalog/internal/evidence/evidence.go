@@ -83,6 +83,7 @@ type SnapshotContent struct {
 	CategoryID  uuid.UUID       `json:"category_id"`
 	MinPrice    int64           `json:"min_price"`
 	MaxPrice    int64           `json:"max_price"`
+	Currency    string          `json:"currency"`
 	Description []SnapshotBlock `json:"description"`
 	Gallery     []SnapshotImage `json:"gallery"`
 	Axes        []SnapshotAxis  `json:"axes"`
@@ -677,7 +678,7 @@ func contentOf(p model.Product, copies map[uuid.UUID]uuid.UUID, prints map[uuid.
 		return out
 	}
 	out := SnapshotContent{
-		Title: p.Title, CategoryID: p.CategoryID, MinPrice: p.MinPrice, MaxPrice: p.MaxPrice,
+		Title: p.Title, CategoryID: p.CategoryID, MinPrice: p.MinPrice, MaxPrice: p.MaxPrice, Currency: p.Currency,
 		Description: make([]SnapshotBlock, 0, len(p.Description)), Gallery: make([]SnapshotImage, 0, len(p.Gallery)),
 		Axes: make([]SnapshotAxis, 0, len(p.Axes)), Skus: make([]SnapshotSku, 0, len(p.Skus)), Hashtags: make([]SnapshotTag, 0, len(p.Hashtags)),
 	}

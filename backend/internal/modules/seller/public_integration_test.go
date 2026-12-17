@@ -492,8 +492,8 @@ func TestListPublicStoresPagesOverOnlyExposableStores(t *testing.T) {
 		return err
 	}())
 	_, err := f.db.Conn(ctx).Exec(ctx, `
-		INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at)
-		SELECT 3000000000 + row_number() OVER (ORDER BY id), id, 'filler', $1, $1 FROM identity.accounts WHERE email LIKE 'filler-%'`, f.now)
+		INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at)
+		SELECT 3000000000 + row_number() OVER (ORDER BY id), id, 'filler', 'TWD', $1, $1 FROM identity.accounts WHERE email LIKE 'filler-%'`, f.now)
 	must(t, err)
 	_, b := f.exposable(t)
 	first := f.listPublic(t, 1, nil)

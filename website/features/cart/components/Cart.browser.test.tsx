@@ -36,6 +36,8 @@ import {
 import { renderWithIntl } from "@/tests/browser/render";
 import "@/styles/features/cart.css";
 import "@/styles/components/sheet.css";
+import { minorUnits } from "@/lib/money";
+import { twd } from "@/tests/helpers/money";
 import { AddressPickerSheet } from "./AddressPickerSheet";
 import { AddressTargetRow } from "./AddressTargetRow";
 import { CartPageHeader } from "./CartPageHeader";
@@ -78,8 +80,8 @@ const products: CartLine[] = [
 	line({
 		skuId: "preview-rice",
 		title: "預覽商品・花蓮小農香米",
-		price: BigInt(280),
-		compareAtPrice: BigInt(320),
+		price: twd(280),
+		compareAtPrice: twd(320),
 		quantity: 2,
 		availableQuantity: 8,
 		maxQuantity: 8,
@@ -88,7 +90,7 @@ const products: CartLine[] = [
 	line({
 		skuId: "preview-fish",
 		title: "預覽商品・東海岸鮮凍去刺魚片家庭分享組・獨立真空包裝",
-		price: BigInt(1280),
+		price: twd(1280),
 		quantity: 1,
 		availableQuantity: 3,
 		maxQuantity: 3,
@@ -158,13 +160,15 @@ function previewGroup(
 			locality: "",
 		}),
 		lines,
-		selectedSubtotal: lines.reduce(
-			(sum, item) =>
-				sum +
-				(selected[item.skuId] && item.price
-					? item.price * BigInt(item.quantity)
-					: BigInt(0)),
-			BigInt(0),
+		selectedSubtotal: twd(
+			lines.reduce(
+				(sum, item) =>
+					sum +
+					(selected[item.skuId] && item.price
+						? minorUnits(item.price) * BigInt(item.quantity)
+						: BigInt(0)),
+				BigInt(0),
+			),
 		),
 	});
 }

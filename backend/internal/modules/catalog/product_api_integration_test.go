@@ -21,7 +21,7 @@ func (f *productFixture) active(storeID, acct int64, in ProductInput) Product {
 }
 
 func stocked(in ProductInput, qty int32) ProductInput {
-	in.Skus = []SkuInput{{Price: 100, StockQty: qty}}
+	in.Skus = []SkuInput{{Currency: "TWD", Price: 100, StockQty: qty}}
 	return in
 }
 
@@ -234,7 +234,7 @@ func TestLowStockCountIsPerSkuActiveOnlyWithPerProductThreshold(t *testing.T) {
 	f.active(storeID, acct, neverLow)
 	multi := f.input("多規格")
 	multi.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
-	multi.Skus = []SkuInput{{Option1: "S", Price: 100, StockQty: 50}, {Option1: "M", Price: 100, StockQty: 2}}
+	multi.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100, StockQty: 50}, {Currency: "TWD", Option1: "M", Price: 100, StockQty: 2}}
 	multiP := f.active(storeID, acct, multi)
 	f.active(other, otherAcct, stocked(f.input("別家偏低"), 1))
 
@@ -299,7 +299,7 @@ func TestSellerQueryHitsAcrossPagesAndMatchesSkuOptions(t *testing.T) {
 	}
 	byOption := f.input("襯衫")
 	byOption.Axes = []Axis{{Name: "顏色", Values: []string{"珊瑚紅", "海軍藍"}}}
-	byOption.Skus = []SkuInput{{Option1: "珊瑚紅", Price: 100}, {Option1: "海軍藍", Price: 100}}
+	byOption.Skus = []SkuInput{{Currency: "TWD", Option1: "珊瑚紅", Price: 100}, {Currency: "TWD", Option1: "海軍藍", Price: 100}}
 	optionHit := f.create(storeID, acct, byOption)
 	f.create(other, otherAcct, f.input("別家蘋果醬"))
 
@@ -343,7 +343,7 @@ func TestPublicSearchFindsAndPagesWithoutRepeatOrGap(t *testing.T) {
 	var want []uuid.UUID
 	for i := range 7 {
 		in := f.input(fmt.Sprintf("有機蘋果 %d", i))
-		in.Skus = []SkuInput{{Price: int64(100 + i%3*50), StockQty: 1}}
+		in.Skus = []SkuInput{{Currency: "TWD", Price: int64(100 + i%3*50), StockQty: 1}}
 		want = append(want, f.active(storeID, acct, in).ID)
 		f.activate(storeID, f.create(storeID, acct, f.input(fmt.Sprintf("香蕉 %d", i))).ID)
 	}
@@ -418,7 +418,7 @@ func TestPublicFiltersAndStoreScopedList(t *testing.T) {
 	withTags := func(title string, price int64, tags ...string) ProductInput {
 		in := f.input(title)
 		in.Hashtags = tags
-		in.Skus = []SkuInput{{Price: price, StockQty: 1}}
+		in.Skus = []SkuInput{{Currency: "TWD", Price: price, StockQty: 1}}
 		return in
 	}
 	pa := f.active(a, aAcct, withTags("A", 100, "#x", "#y"))
@@ -449,7 +449,8 @@ func TestPublicFiltersAndStoreScopedList(t *testing.T) {
 	same("hashtag all", list(PublicFilter{Hashtags: []string{"x", "y"}, HashtagAll: true}), pa)
 	same("hashtag all ignores duplicate and differently written names", list(PublicFilter{Hashtags: []string{"#x", "x", "X", "y"}, HashtagAll: true}), pa)
 	lo, hi := int64(400), int64(600)
-	same("price range", list(PublicFilter{PriceMin: &lo, PriceMax: &hi}), pb)
+	same("price range", list(PublicFilter{PriceMin: &lo, PriceMax: &hi, PriceCurrency: "TWD"}), pb)
+	same("a price range in another currency matches nothing", list(PublicFilter{PriceMin: &lo, PriceMax: &hi, PriceCurrency: "USD"}))
 	same("stores", list(PublicFilter{StoreIDs: []int64{a, c}}), pa, pc)
 	if _, err := f.m.ListPublicProducts(f.ct, f.clock(), PublicFilter{Hashtags: []string{"bad tag!"}}, "", nil, 10); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("an invalid hashtag name is a client error: %v", err)

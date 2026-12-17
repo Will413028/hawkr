@@ -9,9 +9,11 @@ import {
 	type ProductSummary,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import { DEFAULT_CURRENCY, minorToMoney } from "@hawkr/api/proto/money";
 import { catalogPublicClient } from "@/lib/connect/catalog";
 import type { PublicTransportOptions } from "@/lib/connect/transport";
 import { imageUri } from "@/lib/media/image";
+import { minorNumber } from "@/lib/money";
 
 export type { Product };
 export { ProductAvailability, ProductSort };
@@ -86,8 +88,12 @@ function toFilter(
 ): MessageInitShape<typeof ProductFilterSchema> {
 	return {
 		categoryIds: f.categoryIds ?? [],
-		...(f.priceMin !== undefined ? { priceMin: BigInt(f.priceMin) } : {}),
-		...(f.priceMax !== undefined ? { priceMax: BigInt(f.priceMax) } : {}),
+		...(f.priceMin !== undefined
+			? { priceMin: minorToMoney(DEFAULT_CURRENCY, f.priceMin) }
+			: {}),
+		...(f.priceMax !== undefined
+			? { priceMax: minorToMoney(DEFAULT_CURRENCY, f.priceMax) }
+			: {}),
 		hashtags: f.hashtags ?? [],
 		hashtagMatch: f.matchAllHashtags ? HashtagMatch.ALL : HashtagMatch.ANY,
 		storeIds: f.storeIds ?? [],
@@ -101,8 +107,8 @@ export function toProductCard(p: ProductSummary): ProductCard {
 		categoryId: p.categoryId,
 		title: p.title,
 		coverUrl: imageUri(p.coverImage, "card") ?? "",
-		minPrice: Number(p.minPrice),
-		maxPrice: Number(p.maxPrice),
+		minPrice: minorNumber(p.minPrice),
+		maxPrice: minorNumber(p.maxPrice),
 		availability: p.availability,
 		salesCount: p.salesCount,
 		favoriteCount: p.favoriteCount,
@@ -111,10 +117,10 @@ export function toProductCard(p: ProductSummary): ProductCard {
 			: {}),
 		reviewCount: p.reviewCount,
 		...(p.compareAtMinPrice !== undefined
-			? { compareAtMinPrice: Number(p.compareAtMinPrice) }
+			? { compareAtMinPrice: minorNumber(p.compareAtMinPrice) }
 			: {}),
 		...(p.compareAtMaxPrice !== undefined
-			? { compareAtMaxPrice: Number(p.compareAtMaxPrice) }
+			? { compareAtMaxPrice: minorNumber(p.compareAtMaxPrice) }
 			: {}),
 		...(p.singleSkuId ? { singleSkuId: p.singleSkuId } : {}),
 		...(card && card.status === StoreCardStatus.OPEN

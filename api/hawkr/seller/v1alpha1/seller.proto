@@ -413,6 +413,7 @@ message Store {
   string logo_staged_token = 19 [(google.api.field_behavior) = INPUT_ONLY];
   // 上傳完成後拿到的 staged token；換封面時列進 update_mask。
   string cover_staged_token = 20 [(google.api.field_behavior) = INPUT_ONLY];
+  string currency_code = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // CapabilityStatus 是一個能力此刻的狀態：啟用，或沒有啟用與還缺的條件。

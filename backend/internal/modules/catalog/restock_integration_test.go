@@ -171,7 +171,7 @@ func TestActivationEnqueuesEveryLiveSkuRegardlessOfStock(t *testing.T) {
 	storeID, acct := f.store()
 	in := f.input("並行啟用")
 	in.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M", "L"}}}
-	in.Skus = []SkuInput{{Option1: "S", Price: 100}, {Option1: "M", Price: 100}, {Option1: "L", Price: 100}}
+	in.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100}, {Currency: "TWD", Option1: "M", Price: 100}, {Currency: "TWD", Option1: "L", Price: 100}}
 	p := f.create(storeID, acct, in)
 	f.clearQueues()
 	f.activate(storeID, p.ID)
@@ -609,7 +609,7 @@ func TestRestockNotifiesWithTheLatestSnapshotOfTheSkuThatChanged(t *testing.T) {
 	storeID, acct := f.store()
 	in := f.input("舊名")
 	in.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
-	in.Skus = []SkuInput{{Option1: "S", Price: 100}, {Option1: "M", Price: 100}}
+	in.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100}, {Currency: "TWD", Option1: "M", Price: 100}}
 	p := f.create(storeID, acct, in)
 	f.activate(storeID, p.ID)
 	restocked, sibling := p.Skus[0].ID, p.Skus[1].ID
@@ -658,7 +658,7 @@ func TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction(t *testing
 	storeID, acct := f.store()
 	in := f.input("清訂閱")
 	in.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
-	in.Skus = []SkuInput{{Option1: "S", Price: 100}, {Option1: "M", Price: 100}}
+	in.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100}, {Currency: "TWD", Option1: "M", Price: 100}}
 	p := f.create(storeID, acct, in)
 	jc, err := jobs.NewInsertOnly(f.d)
 	if err != nil {
@@ -670,7 +670,7 @@ func TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction(t *testing
 
 	keep := in
 	keep.Axes = []Axis{{Name: "尺寸", Values: []string{"S"}}}
-	keep.Skus = []SkuInput{{Option1: "S", Price: 100}}
+	keep.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100}}
 	var removed, kept uuid.UUID
 	for _, sk := range p.Skus {
 		if sk.Option1 == "M" {

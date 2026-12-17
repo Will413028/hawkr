@@ -77,27 +77,29 @@ FROM (
            OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
       AND ($3::bigint IS NULL OR p.max_price >= $3::bigint)
       AND ($4::bigint IS NULL OR p.min_price <= $4::bigint)
-      AND (cardinality($5::text[]) = 0
-           OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
-              >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
-      AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-      AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
-      AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
-    LIMIT $10
+  AND ($5::text IS NULL OR p.currency = $5::text)
+      AND (cardinality($6::text[]) = 0
+           OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
+              >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
+      AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+      AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+      AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
+    LIMIT $11
 ) t
 `
 
 type CountPublicProductsParams struct {
-	At           time.Time
-	CategoryIds  []uuid.UUID
-	PriceMin     *int64
-	PriceMax     *int64
-	Hashtags     []string
-	HashtagAll   bool
-	StoreIds     []int64
-	OnSale       bool
-	QueryPattern string
-	CountLimit   int32
+	At            time.Time
+	CategoryIds   []uuid.UUID
+	PriceMin      *int64
+	PriceMax      *int64
+	PriceCurrency *string
+	Hashtags      []string
+	HashtagAll    bool
+	StoreIds      []int64
+	OnSale        bool
+	QueryPattern  string
+	CountLimit    int32
 }
 
 func (q *Queries) CountPublicProducts(ctx context.Context, arg CountPublicProductsParams) (int32, error) {
@@ -106,6 +108,7 @@ func (q *Queries) CountPublicProducts(ctx context.Context, arg CountPublicProduc
 		arg.CategoryIds,
 		arg.PriceMin,
 		arg.PriceMax,
+		arg.PriceCurrency,
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
@@ -192,14 +195,14 @@ func (q *Queries) DeleteProductImages(ctx context.Context, productID uuid.UUID) 
 }
 
 const getAdminProduct = `-- name: GetAdminProduct :one
-SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', i.kind, 'asset_id', i.asset_id, 'object_key', i.object_key, 'alt', i.alt) ORDER BY i.kind, i.position)
                  FROM catalog.product_images i WHERE i.product_id = p.id), '[]'::jsonb)::jsonb AS images,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'values', COALESCE((SELECT jsonb_agg(v.value ORDER BY v.position)
                                                                                          FROM catalog.product_option_values v
                                                                                          WHERE v.product_id = x.product_id AND v.axis_position = x.position), '[]'::jsonb)) ORDER BY x.position)
                  FROM catalog.product_option_axes x WHERE x.product_id = p.id), '[]'::jsonb)::jsonb AS axes,
-       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'option1', k.option1_value, 'option2', k.option2_value, 'price', k.price, 'compare_at_price', k.compare_at_price, 'stock_qty', k.stock_qty) ORDER BY k.created_at, k.id)
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'option1', k.option1_value, 'option2', k.option2_value, 'price', k.price, 'currency', k.currency, 'compare_at_price', k.compare_at_price, 'stock_qty', k.stock_qty) ORDER BY k.created_at, k.id)
                  FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '[]'::jsonb)::jsonb AS skus,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', t.name, 'display_name', t.display_name) ORDER BY t.position)
                  FROM catalog.product_hashtags t WHERE t.product_id = p.id), '[]'::jsonb)::jsonb AS hashtags
@@ -216,6 +219,7 @@ type GetAdminProductRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -243,6 +247,7 @@ func (q *Queries) GetAdminProduct(ctx context.Context, id uuid.UUID) (GetAdminPr
 		&i.FirstPublishedAt,
 		&i.MinPrice,
 		&i.MaxPrice,
+		&i.Currency,
 		&i.SalesCount,
 		&i.FavoriteCount,
 		&i.RatingAverage,
@@ -260,14 +265,14 @@ func (q *Queries) GetAdminProduct(ctx context.Context, id uuid.UUID) (GetAdminPr
 }
 
 const getOwnProduct = `-- name: GetOwnProduct :one
-SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', i.kind, 'asset_id', i.asset_id, 'object_key', i.object_key, 'alt', i.alt) ORDER BY i.kind, i.position)
                  FROM catalog.product_images i WHERE i.product_id = p.id), '[]'::jsonb)::jsonb AS images,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'values', COALESCE((SELECT jsonb_agg(v.value ORDER BY v.position)
                                                                                          FROM catalog.product_option_values v
                                                                                          WHERE v.product_id = x.product_id AND v.axis_position = x.position), '[]'::jsonb)) ORDER BY x.position)
                  FROM catalog.product_option_axes x WHERE x.product_id = p.id), '[]'::jsonb)::jsonb AS axes,
-       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'option1', k.option1_value, 'option2', k.option2_value, 'price', k.price, 'compare_at_price', k.compare_at_price, 'stock_qty', k.stock_qty) ORDER BY k.created_at, k.id)
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'option1', k.option1_value, 'option2', k.option2_value, 'price', k.price, 'currency', k.currency, 'compare_at_price', k.compare_at_price, 'stock_qty', k.stock_qty) ORDER BY k.created_at, k.id)
                  FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '[]'::jsonb)::jsonb AS skus,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', t.name, 'display_name', t.display_name) ORDER BY t.position)
                  FROM catalog.product_hashtags t WHERE t.product_id = p.id), '[]'::jsonb)::jsonb AS hashtags
@@ -289,6 +294,7 @@ type GetOwnProductRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -316,6 +322,7 @@ func (q *Queries) GetOwnProduct(ctx context.Context, arg GetOwnProductParams) (G
 		&i.FirstPublishedAt,
 		&i.MinPrice,
 		&i.MaxPrice,
+		&i.Currency,
 		&i.SalesCount,
 		&i.FavoriteCount,
 		&i.RatingAverage,
@@ -333,14 +340,14 @@ func (q *Queries) GetOwnProduct(ctx context.Context, arg GetOwnProductParams) (G
 }
 
 const getPublicProduct = `-- name: GetPublicProduct :one
-SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', i.kind, 'asset_id', i.asset_id, 'object_key', i.object_key, 'alt', i.alt) ORDER BY i.kind, i.position)
                  FROM catalog.product_images i WHERE i.product_id = p.id), '[]'::jsonb)::jsonb AS images,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'values', COALESCE((SELECT jsonb_agg(v.value ORDER BY v.position)
                                                                                          FROM catalog.product_option_values v
                                                                                          WHERE v.product_id = x.product_id AND v.axis_position = x.position), '[]'::jsonb)) ORDER BY x.position)
                  FROM catalog.product_option_axes x WHERE x.product_id = p.id), '[]'::jsonb)::jsonb AS axes,
-       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'option1', k.option1_value, 'option2', k.option2_value, 'price', k.price, 'compare_at_price', k.compare_at_price, 'stock_qty', k.stock_qty) ORDER BY k.created_at, k.id)
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'option1', k.option1_value, 'option2', k.option2_value, 'price', k.price, 'currency', k.currency, 'compare_at_price', k.compare_at_price, 'stock_qty', k.stock_qty) ORDER BY k.created_at, k.id)
                  FROM catalog.product_skus k WHERE k.product_id = p.id AND k.deleted_at IS NULL), '[]'::jsonb)::jsonb AS skus,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', t.name, 'display_name', t.display_name) ORDER BY t.position)
                  FROM catalog.product_hashtags t WHERE t.product_id = p.id), '[]'::jsonb)::jsonb AS hashtags
@@ -365,6 +372,7 @@ type GetPublicProductRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -392,6 +400,7 @@ func (q *Queries) GetPublicProduct(ctx context.Context, arg GetPublicProductPara
 		&i.FirstPublishedAt,
 		&i.MinPrice,
 		&i.MaxPrice,
+		&i.Currency,
 		&i.SalesCount,
 		&i.FavoriteCount,
 		&i.RatingAverage,
@@ -445,9 +454,9 @@ func (q *Queries) InsertOptionValue(ctx context.Context, arg InsertOptionValuePa
 }
 
 const insertProduct = `-- name: InsertProduct :exec
-INSERT INTO catalog.products (id, store_id, category_id, title, description, status, first_published_at, min_price, max_price, searchable_text, low_stock_threshold, created_at, updated_at)
+INSERT INTO catalog.products (id, store_id, category_id, title, description, status, first_published_at, min_price, max_price, currency, searchable_text, low_stock_threshold, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8, $9, $10, $11, $12, $12)
+        $8, $9, $10, $11, $12, $13, $13)
 `
 
 type InsertProductParams struct {
@@ -460,6 +469,7 @@ type InsertProductParams struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SearchableText    string
 	LowStockThreshold *int32
 	Now               time.Time
@@ -476,6 +486,7 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) er
 		arg.FirstPublishedAt,
 		arg.MinPrice,
 		arg.MaxPrice,
+		arg.Currency,
 		arg.SearchableText,
 		arg.LowStockThreshold,
 		arg.Now,
@@ -531,8 +542,8 @@ func (q *Queries) InsertProductImage(ctx context.Context, arg InsertProductImage
 }
 
 const insertSku = `-- name: InsertSku :exec
-INSERT INTO catalog.product_skus (id, product_id, option1_value, option2_value, price, compare_at_price, stock_qty, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+INSERT INTO catalog.product_skus (id, product_id, option1_value, option2_value, price, compare_at_price, currency, stock_qty, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
 `
 
 type InsertSkuParams struct {
@@ -542,6 +553,7 @@ type InsertSkuParams struct {
 	Option2Value   *string
 	Price          int64
 	CompareAtPrice *int64
+	Currency       string
 	StockQty       int32
 	Now            time.Time
 }
@@ -554,6 +566,7 @@ func (q *Queries) InsertSku(ctx context.Context, arg InsertSkuParams) error {
 		arg.Option2Value,
 		arg.Price,
 		arg.CompareAtPrice,
+		arg.Currency,
 		arg.StockQty,
 		arg.Now,
 	)
@@ -561,9 +574,9 @@ func (q *Queries) InsertSku(ctx context.Context, arg InsertSkuParams) error {
 }
 
 const listAdminProducts = `-- name: ListAdminProducts :many
-SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key
+SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.currency, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key
 FROM (
-    SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
+    SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
            (extract(epoch FROM p.created_at) * 1000000)::bigint AS sort_key
@@ -604,6 +617,7 @@ type ListAdminProductsRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -644,6 +658,7 @@ func (q *Queries) ListAdminProducts(ctx context.Context, arg ListAdminProductsPa
 			&i.FirstPublishedAt,
 			&i.MinPrice,
 			&i.MaxPrice,
+			&i.Currency,
 			&i.SalesCount,
 			&i.FavoriteCount,
 			&i.RatingAverage,
@@ -748,7 +763,7 @@ func (q *Queries) ListProductImages(ctx context.Context, productID uuid.UUID) ([
 }
 
 const listPublicProductsLatest = `-- name: ListPublicProductsLatest :many
-SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        (extract(epoch FROM p.first_published_at) * 1000000)::bigint AS sort_key
@@ -766,30 +781,32 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
        OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
   AND ($3::bigint IS NULL OR p.max_price >= $3::bigint)
   AND ($4::bigint IS NULL OR p.min_price <= $4::bigint)
-  AND (cardinality($5::text[]) = 0
-       OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
-          >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
-  AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-  AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
-  AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
-  AND ($10::bigint IS NULL OR (p.first_published_at, p.id) < ('epoch'::timestamptz + interval '1 microsecond' * $10::bigint, $11::uuid))
+  AND ($5::text IS NULL OR p.currency = $5::text)
+  AND (cardinality($6::text[]) = 0
+       OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
+          >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
+  AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+  AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+  AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
+  AND ($11::bigint IS NULL OR (p.first_published_at, p.id) < ('epoch'::timestamptz + interval '1 microsecond' * $11::bigint, $12::uuid))
 ORDER BY p.first_published_at DESC, p.id DESC
-LIMIT $12
+LIMIT $13
 `
 
 type ListPublicProductsLatestParams struct {
-	At           time.Time
-	CategoryIds  []uuid.UUID
-	PriceMin     *int64
-	PriceMax     *int64
-	Hashtags     []string
-	HashtagAll   bool
-	StoreIds     []int64
-	OnSale       bool
-	QueryPattern string
-	AfterKey     *int64
-	AfterID      *uuid.UUID
-	RowLimit     int32
+	At            time.Time
+	CategoryIds   []uuid.UUID
+	PriceMin      *int64
+	PriceMax      *int64
+	PriceCurrency *string
+	Hashtags      []string
+	HashtagAll    bool
+	StoreIds      []int64
+	OnSale        bool
+	QueryPattern  string
+	AfterKey      *int64
+	AfterID       *uuid.UUID
+	RowLimit      int32
 }
 
 type ListPublicProductsLatestRow struct {
@@ -801,6 +818,7 @@ type ListPublicProductsLatestRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -822,6 +840,7 @@ func (q *Queries) ListPublicProductsLatest(ctx context.Context, arg ListPublicPr
 		arg.CategoryIds,
 		arg.PriceMin,
 		arg.PriceMax,
+		arg.PriceCurrency,
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
@@ -847,6 +866,7 @@ func (q *Queries) ListPublicProductsLatest(ctx context.Context, arg ListPublicPr
 			&i.FirstPublishedAt,
 			&i.MinPrice,
 			&i.MaxPrice,
+			&i.Currency,
 			&i.SalesCount,
 			&i.FavoriteCount,
 			&i.RatingAverage,
@@ -872,7 +892,7 @@ func (q *Queries) ListPublicProductsLatest(ctx context.Context, arg ListPublicPr
 }
 
 const listPublicProductsPriceAsc = `-- name: ListPublicProductsPriceAsc :many
-SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        (-p.min_price)::bigint AS sort_key
@@ -890,30 +910,32 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
        OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
   AND ($3::bigint IS NULL OR p.max_price >= $3::bigint)
   AND ($4::bigint IS NULL OR p.min_price <= $4::bigint)
-  AND (cardinality($5::text[]) = 0
-       OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
-          >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
-  AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-  AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
-  AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
-  AND ($10::bigint IS NULL OR (-p.min_price, p.id) < ($10::bigint, $11::uuid))
+  AND ($5::text IS NULL OR p.currency = $5::text)
+  AND (cardinality($6::text[]) = 0
+       OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
+          >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
+  AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+  AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+  AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
+  AND ($11::bigint IS NULL OR (-p.min_price, p.id) < ($11::bigint, $12::uuid))
 ORDER BY -p.min_price DESC, p.id DESC
-LIMIT $12
+LIMIT $13
 `
 
 type ListPublicProductsPriceAscParams struct {
-	At           time.Time
-	CategoryIds  []uuid.UUID
-	PriceMin     *int64
-	PriceMax     *int64
-	Hashtags     []string
-	HashtagAll   bool
-	StoreIds     []int64
-	OnSale       bool
-	QueryPattern string
-	AfterKey     *int64
-	AfterID      *uuid.UUID
-	RowLimit     int32
+	At            time.Time
+	CategoryIds   []uuid.UUID
+	PriceMin      *int64
+	PriceMax      *int64
+	PriceCurrency *string
+	Hashtags      []string
+	HashtagAll    bool
+	StoreIds      []int64
+	OnSale        bool
+	QueryPattern  string
+	AfterKey      *int64
+	AfterID       *uuid.UUID
+	RowLimit      int32
 }
 
 type ListPublicProductsPriceAscRow struct {
@@ -925,6 +947,7 @@ type ListPublicProductsPriceAscRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -946,6 +969,7 @@ func (q *Queries) ListPublicProductsPriceAsc(ctx context.Context, arg ListPublic
 		arg.CategoryIds,
 		arg.PriceMin,
 		arg.PriceMax,
+		arg.PriceCurrency,
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
@@ -971,6 +995,7 @@ func (q *Queries) ListPublicProductsPriceAsc(ctx context.Context, arg ListPublic
 			&i.FirstPublishedAt,
 			&i.MinPrice,
 			&i.MaxPrice,
+			&i.Currency,
 			&i.SalesCount,
 			&i.FavoriteCount,
 			&i.RatingAverage,
@@ -996,7 +1021,7 @@ func (q *Queries) ListPublicProductsPriceAsc(ctx context.Context, arg ListPublic
 }
 
 const listPublicProductsPriceDesc = `-- name: ListPublicProductsPriceDesc :many
-SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        p.max_price AS sort_key
@@ -1014,30 +1039,32 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
        OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
   AND ($3::bigint IS NULL OR p.max_price >= $3::bigint)
   AND ($4::bigint IS NULL OR p.min_price <= $4::bigint)
-  AND (cardinality($5::text[]) = 0
-       OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
-          >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
-  AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-  AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
-  AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
-  AND ($10::bigint IS NULL OR (p.max_price, p.id) < ($10::bigint, $11::uuid))
+  AND ($5::text IS NULL OR p.currency = $5::text)
+  AND (cardinality($6::text[]) = 0
+       OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
+          >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
+  AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+  AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+  AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
+  AND ($11::bigint IS NULL OR (p.max_price, p.id) < ($11::bigint, $12::uuid))
 ORDER BY p.max_price DESC, p.id DESC
-LIMIT $12
+LIMIT $13
 `
 
 type ListPublicProductsPriceDescParams struct {
-	At           time.Time
-	CategoryIds  []uuid.UUID
-	PriceMin     *int64
-	PriceMax     *int64
-	Hashtags     []string
-	HashtagAll   bool
-	StoreIds     []int64
-	OnSale       bool
-	QueryPattern string
-	AfterKey     *int64
-	AfterID      *uuid.UUID
-	RowLimit     int32
+	At            time.Time
+	CategoryIds   []uuid.UUID
+	PriceMin      *int64
+	PriceMax      *int64
+	PriceCurrency *string
+	Hashtags      []string
+	HashtagAll    bool
+	StoreIds      []int64
+	OnSale        bool
+	QueryPattern  string
+	AfterKey      *int64
+	AfterID       *uuid.UUID
+	RowLimit      int32
 }
 
 type ListPublicProductsPriceDescRow struct {
@@ -1049,6 +1076,7 @@ type ListPublicProductsPriceDescRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -1070,6 +1098,7 @@ func (q *Queries) ListPublicProductsPriceDesc(ctx context.Context, arg ListPubli
 		arg.CategoryIds,
 		arg.PriceMin,
 		arg.PriceMax,
+		arg.PriceCurrency,
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
@@ -1095,6 +1124,7 @@ func (q *Queries) ListPublicProductsPriceDesc(ctx context.Context, arg ListPubli
 			&i.FirstPublishedAt,
 			&i.MinPrice,
 			&i.MaxPrice,
+			&i.Currency,
 			&i.SalesCount,
 			&i.FavoriteCount,
 			&i.RatingAverage,
@@ -1120,7 +1150,7 @@ func (q *Queries) ListPublicProductsPriceDesc(ctx context.Context, arg ListPubli
 }
 
 const listPublicProductsRating = `-- name: ListPublicProductsRating :many
-SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        round(p.rating_average * 1000)::bigint AS sort_key
@@ -1138,30 +1168,32 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
        OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
   AND ($3::bigint IS NULL OR p.max_price >= $3::bigint)
   AND ($4::bigint IS NULL OR p.min_price <= $4::bigint)
-  AND (cardinality($5::text[]) = 0
-       OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
-          >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
-  AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-  AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
-  AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
-  AND ($10::bigint IS NULL OR (round(p.rating_average * 1000)::bigint, p.id) < ($10::bigint, $11::uuid))
+  AND ($5::text IS NULL OR p.currency = $5::text)
+  AND (cardinality($6::text[]) = 0
+       OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
+          >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
+  AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+  AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+  AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
+  AND ($11::bigint IS NULL OR (round(p.rating_average * 1000)::bigint, p.id) < ($11::bigint, $12::uuid))
 ORDER BY round(p.rating_average * 1000)::bigint DESC, p.id DESC
-LIMIT $12
+LIMIT $13
 `
 
 type ListPublicProductsRatingParams struct {
-	At           time.Time
-	CategoryIds  []uuid.UUID
-	PriceMin     *int64
-	PriceMax     *int64
-	Hashtags     []string
-	HashtagAll   bool
-	StoreIds     []int64
-	OnSale       bool
-	QueryPattern string
-	AfterKey     *int64
-	AfterID      *uuid.UUID
-	RowLimit     int32
+	At            time.Time
+	CategoryIds   []uuid.UUID
+	PriceMin      *int64
+	PriceMax      *int64
+	PriceCurrency *string
+	Hashtags      []string
+	HashtagAll    bool
+	StoreIds      []int64
+	OnSale        bool
+	QueryPattern  string
+	AfterKey      *int64
+	AfterID       *uuid.UUID
+	RowLimit      int32
 }
 
 type ListPublicProductsRatingRow struct {
@@ -1173,6 +1205,7 @@ type ListPublicProductsRatingRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -1194,6 +1227,7 @@ func (q *Queries) ListPublicProductsRating(ctx context.Context, arg ListPublicPr
 		arg.CategoryIds,
 		arg.PriceMin,
 		arg.PriceMax,
+		arg.PriceCurrency,
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
@@ -1219,6 +1253,7 @@ func (q *Queries) ListPublicProductsRating(ctx context.Context, arg ListPublicPr
 			&i.FirstPublishedAt,
 			&i.MinPrice,
 			&i.MaxPrice,
+			&i.Currency,
 			&i.SalesCount,
 			&i.FavoriteCount,
 			&i.RatingAverage,
@@ -1244,9 +1279,9 @@ func (q *Queries) ListPublicProductsRating(ctx context.Context, arg ListPublicPr
 }
 
 const listPublicProductsRelevance = `-- name: ListPublicProductsRelevance :many
-SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key
+SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.currency, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key
 FROM (
-    SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
+    SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
            round(word_similarity($1::text, p.searchable_text) * 1000000)::bigint AS sort_key,
            COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
            s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id
@@ -1264,32 +1299,34 @@ FROM (
            OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($3::uuid[]) OR c.parent_id = ANY($3::uuid[])))
       AND ($4::bigint IS NULL OR p.max_price >= $4::bigint)
       AND ($5::bigint IS NULL OR p.min_price <= $5::bigint)
-      AND (cardinality($6::text[]) = 0
-           OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
-              >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
-      AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
-      AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
-      AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
+  AND ($6::text IS NULL OR p.currency = $6::text)
+      AND (cardinality($7::text[]) = 0
+           OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($7::text[]))
+              >= CASE WHEN $8::boolean THEN cardinality($7::text[]) ELSE 1 END)
+      AND (cardinality($9::bigint[]) = 0 OR p.store_id = ANY($9::bigint[]))
+      AND (NOT $10::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+      AND ($11::text = '' OR p.searchable_text ILIKE $11::text)
 ) t
-WHERE $11::bigint IS NULL OR (t.sort_key, t.id) < ($11::bigint, $12::uuid)
+WHERE $12::bigint IS NULL OR (t.sort_key, t.id) < ($12::bigint, $13::uuid)
 ORDER BY t.sort_key DESC, t.id DESC
-LIMIT $13
+LIMIT $14
 `
 
 type ListPublicProductsRelevanceParams struct {
-	Query        string
-	At           time.Time
-	CategoryIds  []uuid.UUID
-	PriceMin     *int64
-	PriceMax     *int64
-	Hashtags     []string
-	HashtagAll   bool
-	StoreIds     []int64
-	OnSale       bool
-	QueryPattern string
-	AfterKey     *int64
-	AfterID      *uuid.UUID
-	RowLimit     int32
+	Query         string
+	At            time.Time
+	CategoryIds   []uuid.UUID
+	PriceMin      *int64
+	PriceMax      *int64
+	PriceCurrency *string
+	Hashtags      []string
+	HashtagAll    bool
+	StoreIds      []int64
+	OnSale        bool
+	QueryPattern  string
+	AfterKey      *int64
+	AfterID       *uuid.UUID
+	RowLimit      int32
 }
 
 type ListPublicProductsRelevanceRow struct {
@@ -1301,6 +1338,7 @@ type ListPublicProductsRelevanceRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -1323,6 +1361,7 @@ func (q *Queries) ListPublicProductsRelevance(ctx context.Context, arg ListPubli
 		arg.CategoryIds,
 		arg.PriceMin,
 		arg.PriceMax,
+		arg.PriceCurrency,
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
@@ -1348,6 +1387,7 @@ func (q *Queries) ListPublicProductsRelevance(ctx context.Context, arg ListPubli
 			&i.FirstPublishedAt,
 			&i.MinPrice,
 			&i.MaxPrice,
+			&i.Currency,
 			&i.SalesCount,
 			&i.FavoriteCount,
 			&i.RatingAverage,
@@ -1373,7 +1413,7 @@ func (q *Queries) ListPublicProductsRelevance(ctx context.Context, arg ListPubli
 }
 
 const listPublicProductsSales = `-- name: ListPublicProductsSales :many
-SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        p.sales_count::bigint AS sort_key
@@ -1391,30 +1431,32 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
        OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($2::uuid[]) OR c.parent_id = ANY($2::uuid[])))
   AND ($3::bigint IS NULL OR p.max_price >= $3::bigint)
   AND ($4::bigint IS NULL OR p.min_price <= $4::bigint)
-  AND (cardinality($5::text[]) = 0
-       OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($5::text[]))
-          >= CASE WHEN $6::boolean THEN cardinality($5::text[]) ELSE 1 END)
-  AND (cardinality($7::bigint[]) = 0 OR p.store_id = ANY($7::bigint[]))
-  AND (NOT $8::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
-  AND ($9::text = '' OR p.searchable_text ILIKE $9::text)
-  AND ($10::bigint IS NULL OR (p.sales_count, p.id) < ($10::bigint, $11::uuid))
+  AND ($5::text IS NULL OR p.currency = $5::text)
+  AND (cardinality($6::text[]) = 0
+       OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
+          >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
+  AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+  AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
+  AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
+  AND ($11::bigint IS NULL OR (p.sales_count, p.id) < ($11::bigint, $12::uuid))
 ORDER BY p.sales_count DESC, p.id DESC
-LIMIT $12
+LIMIT $13
 `
 
 type ListPublicProductsSalesParams struct {
-	At           time.Time
-	CategoryIds  []uuid.UUID
-	PriceMin     *int64
-	PriceMax     *int64
-	Hashtags     []string
-	HashtagAll   bool
-	StoreIds     []int64
-	OnSale       bool
-	QueryPattern string
-	AfterKey     *int64
-	AfterID      *uuid.UUID
-	RowLimit     int32
+	At            time.Time
+	CategoryIds   []uuid.UUID
+	PriceMin      *int64
+	PriceMax      *int64
+	PriceCurrency *string
+	Hashtags      []string
+	HashtagAll    bool
+	StoreIds      []int64
+	OnSale        bool
+	QueryPattern  string
+	AfterKey      *int64
+	AfterID       *uuid.UUID
+	RowLimit      int32
 }
 
 type ListPublicProductsSalesRow struct {
@@ -1426,6 +1468,7 @@ type ListPublicProductsSalesRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -1447,6 +1490,7 @@ func (q *Queries) ListPublicProductsSales(ctx context.Context, arg ListPublicPro
 		arg.CategoryIds,
 		arg.PriceMin,
 		arg.PriceMax,
+		arg.PriceCurrency,
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
@@ -1472,6 +1516,7 @@ func (q *Queries) ListPublicProductsSales(ctx context.Context, arg ListPublicPro
 			&i.FirstPublishedAt,
 			&i.MinPrice,
 			&i.MaxPrice,
+			&i.Currency,
 			&i.SalesCount,
 			&i.FavoriteCount,
 			&i.RatingAverage,
@@ -1497,9 +1542,9 @@ func (q *Queries) ListPublicProductsSales(ctx context.Context, arg ListPublicPro
 }
 
 const listSellerProducts = `-- name: ListSellerProducts :many
-SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key
+SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.currency, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key
 FROM (
-    SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
+    SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
            (extract(epoch FROM p.created_at) * 1000000)::bigint AS sort_key
@@ -1549,6 +1594,7 @@ type ListSellerProductsRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -1591,6 +1637,7 @@ func (q *Queries) ListSellerProducts(ctx context.Context, arg ListSellerProducts
 			&i.FirstPublishedAt,
 			&i.MinPrice,
 			&i.MaxPrice,
+			&i.Currency,
 			&i.SalesCount,
 			&i.FavoriteCount,
 			&i.RatingAverage,

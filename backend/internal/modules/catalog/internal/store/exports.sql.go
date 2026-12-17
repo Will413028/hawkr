@@ -32,7 +32,7 @@ func (q *Queries) DecrementProductFavorites(ctx context.Context, arg DecrementPr
 }
 
 const getProductCards = `-- name: GetProductCards :many
-SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        0::bigint AS sort_key,
@@ -67,6 +67,7 @@ type GetProductCardsRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -101,6 +102,7 @@ func (q *Queries) GetProductCards(ctx context.Context, arg GetProductCardsParams
 			&i.FirstPublishedAt,
 			&i.MinPrice,
 			&i.MaxPrice,
+			&i.Currency,
 			&i.SalesCount,
 			&i.FavoriteCount,
 			&i.RatingAverage,
@@ -162,7 +164,7 @@ SELECT s.id AS sku_id, s.product_id, p.store_id, p.title, p.status,
        (p.deleted_at IS NOT NULL)::boolean AS product_deleted,
        (s.deleted_at IS NOT NULL)::boolean AS sku_deleted,
        EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status = 'ACTIVE' AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = v.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = v.id)) AS product_visible,
-       s.option1_value, s.option2_value, s.price, s.compare_at_price, s.stock_qty,
+       s.option1_value, s.option2_value, s.price, s.compare_at_price, s.currency, s.stock_qty,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key
 FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id
 WHERE s.id = ANY($2::uuid[])
@@ -187,6 +189,7 @@ type GetSkuSnapshotsRow struct {
 	Option2Value   *string
 	Price          int64
 	CompareAtPrice *int64
+	Currency       string
 	StockQty       int32
 	CoverKey       string
 }
@@ -213,6 +216,7 @@ func (q *Queries) GetSkuSnapshots(ctx context.Context, arg GetSkuSnapshotsParams
 			&i.Option2Value,
 			&i.Price,
 			&i.CompareAtPrice,
+			&i.Currency,
 			&i.StockQty,
 			&i.CoverKey,
 		); err != nil {

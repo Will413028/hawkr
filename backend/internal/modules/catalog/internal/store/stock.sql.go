@@ -111,7 +111,7 @@ func (q *Queries) GetOwnLiveSku(ctx context.Context, arg GetOwnLiveSkuParams) (G
 }
 
 const getOwnSkuState = `-- name: GetOwnSkuState :one
-SELECT s.id, s.option1_value, s.option2_value, s.price, s.compare_at_price, s.stock_qty,
+SELECT s.id, s.option1_value, s.option2_value, s.price, s.compare_at_price, s.currency, s.stock_qty,
        p.status, (s.deleted_at IS NULL AND p.deleted_at IS NULL)::boolean AS live
 FROM catalog.product_skus s JOIN catalog.products p ON p.id = s.product_id
 WHERE s.id = $1 AND p.store_id = $2
@@ -128,6 +128,7 @@ type GetOwnSkuStateRow struct {
 	Option2Value   *string
 	Price          int64
 	CompareAtPrice *int64
+	Currency       string
 	StockQty       int32
 	Status         string
 	Live           bool
@@ -142,6 +143,7 @@ func (q *Queries) GetOwnSkuState(ctx context.Context, arg GetOwnSkuStateParams) 
 		&i.Option2Value,
 		&i.Price,
 		&i.CompareAtPrice,
+		&i.Currency,
 		&i.StockQty,
 		&i.Status,
 		&i.Live,

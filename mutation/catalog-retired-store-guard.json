@@ -1,7 +1,7 @@
 {"mutants": [
   {"id": "create-skips-store-guard", "stack": "go-integration", "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "\t\tif err := s.d.LockStore(ctx, storeID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.confirmImages(ctx, uploader, &p); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tid, now := s.d.NewID(), s.d.Now()",
-   "new": "\t\tif err := s.confirmImages(ctx, uploader, &p); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tid, now := s.d.NewID(), s.d.Now()",
+   "old": "\t\tif err := s.d.LockStore(ctx, storeID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tcurrency, err := s.d.StoreCurrency(ctx, storeID)",
+   "new": "\t\tcurrency, err := s.d.StoreCurrency(ctx, storeID)",
    "test": "internal/modules/catalog ^TestCreateProductIsRejectedForARetiredStore$",
    "why": "建立商品不取店家守門鎖：已退場的店家下還能長出 live 商品"},
   {"id": "create-guard-result-ignored", "stack": "go-integration", "file": "backend/internal/modules/catalog/internal/product/product.go",

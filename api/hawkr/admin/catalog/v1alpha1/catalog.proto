@@ -8,6 +8,7 @@ package hawkr.admin.catalog.v1alpha1;
 
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
 import "hawkr/catalog/v1alpha1/catalog.proto";
 import "hawkr/common/v1alpha1/image.proto";
 import "hawkr/common/v1alpha1/limits.proto";
@@ -105,8 +106,8 @@ message EvidenceSnapshot {
   google.protobuf.Timestamp captured_at = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   string title = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   string category_id = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 min_price = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 max_price = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money min_price = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money max_price = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated EvidenceImage gallery = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated EvidenceBlock description = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated hawkr.catalog.v1alpha1.OptionAxis axes = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -132,8 +133,8 @@ message EvidenceBlock {
 message EvidenceSku {
   string option1 = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   string option2 = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 price = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  optional int64 compare_at_price = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money price = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money compare_at_price = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // ProductSummary 是後台列表的一列。
@@ -143,8 +144,8 @@ message ProductSummary {
   string title = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.catalog.v1alpha1.ProductStatus status = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.common.v1alpha1.Image cover_image = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 min_price = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 max_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money min_price = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money max_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp first_publish_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   string category_id = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -158,8 +159,8 @@ message Product {
   string title = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.catalog.v1alpha1.ProductStatus status = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp first_publish_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 min_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 max_price = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money min_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money max_price = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 sales_count = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 favorite_count = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional float rating_average = 11 [(google.api.field_behavior) = OUTPUT_ONLY];

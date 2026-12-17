@@ -132,6 +132,7 @@ vi.mock("./components/CartPageHeader", () => ({ CartPageHeader: () => null }));
 import { NextIntlClientProvider } from "next-intl";
 import { useCartUiStore } from "@/features/cart/cartUiStore";
 import { messagesFor } from "@/lib/intl/config";
+import { twd } from "@/tests/helpers/money";
 import CartClient from "./CartClient";
 
 function installCart(
@@ -164,7 +165,7 @@ function installCart(
 	const group = create(CartStoreGroupSchema, {
 		store: create(StoreCardSchema, { id: "store-quantity", name: "測試店家" }),
 		lines: [item],
-		selectedSubtotal: BigInt(100),
+		selectedSubtotal: twd(100),
 	});
 	const cart = {
 		cart: create(CartSchema, { groups: [group] }),

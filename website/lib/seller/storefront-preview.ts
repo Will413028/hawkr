@@ -15,6 +15,7 @@ import type { CatalogCategory } from "@/lib/catalog/public";
 import { productCardToItem } from "@/lib/market/productItem";
 import type { MarketProductItem } from "@/lib/market/types";
 import { imageUri } from "@/lib/media/image";
+import { minorNumber } from "@/lib/money";
 import type { ProductFilter } from "@/lib/products/repo";
 import { type PublicStoreView, storeViewOf } from "./public-store";
 import { hasCapability, type MyStore } from "./store";
@@ -72,8 +73,8 @@ export function previewProductItem(
 		categoryId: product.categoryId,
 		title: product.title,
 		coverUrl: imageUri(product.coverImage, "card") ?? "",
-		minPrice: Number(product.minPrice),
-		maxPrice: Number(product.maxPrice),
+		minPrice: minorNumber(product.minPrice),
+		maxPrice: minorNumber(product.maxPrice),
 		availability:
 			product.totalStock > 0
 				? ProductAvailability.IN_STOCK
@@ -85,10 +86,10 @@ export function previewProductItem(
 			: {}),
 		reviewCount: product.reviewCount,
 		...(product.compareAtMinPrice !== undefined
-			? { compareAtMinPrice: Number(product.compareAtMinPrice) }
+			? { compareAtMinPrice: minorNumber(product.compareAtMinPrice) }
 			: {}),
 		...(product.compareAtMaxPrice !== undefined
-			? { compareAtMaxPrice: Number(product.compareAtMaxPrice) }
+			? { compareAtMaxPrice: minorNumber(product.compareAtMaxPrice) }
 			: {}),
 		store: {
 			id: store.storeId,
@@ -154,9 +155,9 @@ export function sellerProductPreviewView(
 			: {}),
 		reviewCount: product.reviewCount,
 		skus: product.skus.map((s) => {
-			const price = Number(s.price);
+			const price = minorNumber(s.price);
 			const compareAt =
-				s.compareAtPrice !== undefined ? Number(s.compareAtPrice) : 0;
+				s.compareAtPrice !== undefined ? minorNumber(s.compareAtPrice) : 0;
 			return {
 				id: s.id,
 				name: [s.option1, s.option2].filter(Boolean).join(" / "),

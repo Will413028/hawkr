@@ -28,7 +28,7 @@ type MockLine = {
 	title: string;
 	skuName: string;
 	image: { uriTemplate: string };
-	price: string;
+	price: { currencyCode: string; units: string };
 	quantity: number;
 	availableQuantity: number;
 	maxQuantity: number;
@@ -55,7 +55,7 @@ function item(
 		title,
 		skuName: "KG",
 		image: { uriTemplate: "/brand/logo-horizontal.svg" },
-		price,
+		price: { currencyCode: "TWD", units: price },
 		quantity,
 		availableQuantity,
 		maxQuantity: unavailable ? 0 : Math.min(99, availableQuantity),
@@ -197,14 +197,21 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 							locality: "",
 						},
 						lines: storeLines.map(({ storeId: _storeId, ...line }) => line),
-						selectedSubtotal: String(
-							selectedPurchasableLines.reduce(
-								(sum, line) => sum + Number(line.price) * line.quantity,
-								0,
+						selectedSubtotal: {
+							currencyCode: "TWD",
+							units: String(
+								selectedPurchasableLines.reduce(
+									(sum, line) => sum + Number(line.price.units) * line.quantity,
+									0,
+								),
 							),
-						),
+						},
 						...(selectedPurchasableLines.length > 0
-							? { shippingFeePreview: { amount: "0" } }
+							? {
+									shippingFeePreview: {
+										amount: { currencyCode: "TWD", units: "0" },
+									},
+								}
 							: {}),
 					};
 				})

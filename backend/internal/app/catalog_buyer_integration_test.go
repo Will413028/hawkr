@@ -127,7 +127,7 @@ func (f *catalogBuyerFixture) product(ctx context.Context, stocks ...int32) cata
 	}
 	skus := make([]catalog.SkuInput, len(stocks))
 	for i, stock := range stocks {
-		skus[i] = catalog.SkuInput{Price: 120, StockQty: stock}
+		skus[i] = catalog.SkuInput{Currency: "TWD", Price: 120, StockQty: stock}
 	}
 	input := catalog.ProductInput{Title: fmt.Sprintf("商品 %d", f.seq), CategoryID: leaf, Gallery: []catalog.Image{{Token: fmt.Sprintf("img-%d", f.seq)}}, Skus: skus}
 	if len(stocks) > 1 {

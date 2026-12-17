@@ -859,7 +859,7 @@ func TestSchemaConstraints(t *testing.T) {
 		"UPDATE seller.stores SET store_name=' 空白 ' WHERE store_id=$1",
 		"UPDATE seller.stores SET contact_phone='' WHERE store_id=$1",
 		"UPDATE seller.stores SET website_url='javascript:alert(1)' WHERE store_id=$1",
-		"INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) SELECT 2699999999, account_id, 'x', now(), now() FROM seller.stores WHERE store_id=$1",
+		"INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) SELECT 2699999999, account_id, 'x', 'TWD', now(), now() FROM seller.stores WHERE store_id=$1",
 	} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, sql, s.StoreID); err == nil {
 			t.Fatalf("DB accepted: %s", sql)

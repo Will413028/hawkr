@@ -137,7 +137,7 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 		HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview, ShippingFeeConfigured: noCatalogSeller{}.shippingFeeConfigured,
 	}))
 	product, err := products.CreateProduct(ctx, storeID, media.Uploader{ID: 9}, catalog.ProductInput{
-		Title: "瀏覽測試商品", CategoryID: categoryID, Skus: []catalog.SkuInput{{Price: 100}}, Gallery: []catalog.Image{{Token: uuid.NewV7().String()}},
+		Title: "瀏覽測試商品", CategoryID: categoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: uuid.NewV7().String()}},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)

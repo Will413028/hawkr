@@ -25,7 +25,7 @@ func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
 	return catalog.New(catalog.Deps{
 		DB: d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
 		ContentMatch: matcher, MatchCandidates: matcher, MeasureLinkedAccountIDs: lookup.linkedAccountIDs, Restock: catalogRestock{buyer: buyers},
-		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, ShippingFeeConfigured: lookup.shippingFeeConfigured, AssessRepost: lookup.assessRepost,
+		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, ShippingFeeConfigured: lookup.shippingFeeConfigured, AssessRepost: lookup.assessRepost, StoreCurrency: lookup.storeCurrency,
 		StoreAccount: storeAccount, LockStoreNotRetired: lockStore,
 	})
 }
@@ -36,6 +36,7 @@ type catalogSeller interface {
 	shippingFeeConfigured(context.Context, int64) (bool, error)
 	assessRepost(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 	linkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
+	storeCurrency(context.Context, int64) (string, error)
 }
 
 type sellerMeasureLookup struct{ module *seller.Module }
@@ -69,6 +70,13 @@ func (l *sellerMeasureLookup) assessRepost(ctx context.Context, in seller.Assess
 		return seller.AssessRepostResult{}, errors.New("catalog: seller repost assessment is not bound")
 	}
 	return l.module.AssessRepostInTx(ctx, in)
+}
+
+func (l *sellerMeasureLookup) storeCurrency(ctx context.Context, storeID int64) (string, error) {
+	if l.module == nil {
+		return "", errors.New("catalog: seller store currency lookup is not bound")
+	}
+	return l.module.StoreCurrency(ctx, storeID)
 }
 
 func (l *sellerMeasureLookup) linkedAccountIDs(ctx context.Context, q db.DBTX, measureID uuid.UUID, accountID int64) ([]int64, error) {

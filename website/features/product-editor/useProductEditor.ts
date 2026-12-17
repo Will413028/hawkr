@@ -71,6 +71,16 @@ export function useProductEditor({
 		refetchOnWindowFocus: false,
 		refetchOnReconnect: false,
 	});
+	const storeCurrency = useQuery({
+		queryKey: [...scope.keys.storefront(), "currency"],
+		queryFn: async () => {
+			const res = await scope.repos.storefront.fetchMyStore();
+			return res.store?.currencyCode ?? "";
+		},
+		enabled: productId === undefined,
+		staleTime: 5 * 60 * 1000,
+		retry: false,
+	});
 	const categories = useQuery({
 		queryKey: queryKeys.categories.publicTree(),
 		queryFn: ({ signal }) => listCategories({ signal }),
@@ -117,8 +127,16 @@ export function useProductEditor({
 		setFailure(null);
 	}, [detail.data]);
 
+	const currency: string | undefined =
+		productId === undefined
+			? storeCurrency.data || undefined
+			: product?.skus.find((s) => s.price)?.price?.currencyCode;
+
 	const loadStatus: LoadStatus = (() => {
-		if (productId === undefined) return "ready";
+		if (productId === undefined) {
+			if (storeCurrency.isPending) return "loading";
+			return storeCurrency.data ? "ready" : "failed";
+		}
 		if (product) return "ready";
 		if (detail.isError) {
 			const err = ConnectError.from(detail.error);
@@ -151,11 +169,14 @@ export function useProductEditor({
 	};
 
 	const reload = React.useCallback(async () => {
-		if (productId === undefined) return;
+		if (productId === undefined) {
+			await storeCurrency.refetch();
+			return;
+		}
 		reseedRequested.current = true;
 		const fresh = await detail.refetch();
 		if (!fresh.data) reseedRequested.current = false;
-	}, [detail, productId]);
+	}, [detail, productId, storeCurrency]);
 
 	const keepMine = React.useCallback(async () => {
 		if (productId === undefined) return;
@@ -223,10 +244,10 @@ export function useProductEditor({
 		setFailure(null);
 
 		if (intent === "unpublish") {
-			if (!product) return false;
+			if (!product || currency === undefined) return false;
 			const dirty =
-				signature([toProductInput(draft)]) !==
-				signature([toProductInput(draftFromProduct(product))]);
+				signature([toProductInput(draft, currency)]) !==
+				signature([toProductInput(draftFromProduct(product), currency)]);
 			if (dirty) {
 				const blocking = validateDraft(draft, { active: true });
 				setIssues(blocking);
@@ -236,7 +257,7 @@ export function useProductEditor({
 			try {
 				let target = product;
 				if (dirty) {
-					target = await persist(toProductInput(draft));
+					target = await persist(toProductInput(draft, currency));
 					setProduct(target);
 				}
 				await changeStatus(target, ProductStatus.ARCHIVED);
@@ -258,11 +279,12 @@ export function useProductEditor({
 		});
 		setIssues(found);
 		if (found.length > 0) return false;
+		if (currency === undefined) return false;
 
 		setSubmitting(intent);
 		let saved = product;
 		try {
-			saved = await persist(toProductInput(draft));
+			saved = await persist(toProductInput(draft, currency));
 			setProduct(saved);
 			if (intent === "publish" && saved.status !== ProductStatus.ACTIVE) {
 				const created = saved;

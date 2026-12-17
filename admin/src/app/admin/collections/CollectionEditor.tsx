@@ -17,6 +17,7 @@ import {
 	ProductFilterSchema,
 	ProductSort,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { DEFAULT_CURRENCY, moneyToMinor } from "@hawkr/api/proto/money";
 import {
 	adminCatalogCollectionKind,
 	catalogHashtagMatch,
@@ -96,8 +97,8 @@ function draftFromCollection(collection: Collection): Draft {
 		kind: collection.kind,
 		name: collection.name,
 		categoryIds: filter?.categoryIds ?? [],
-		priceMin: filter?.priceMin?.toString() ?? "",
-		priceMax: filter?.priceMax?.toString() ?? "",
+		priceMin: filter?.priceMin ? moneyToMinor(filter.priceMin).toString() : "",
+		priceMax: filter?.priceMax ? moneyToMinor(filter.priceMax).toString() : "",
 		hashtags: filter?.hashtags.join(", ") ?? "",
 		hashtagMatch: filter?.hashtagMatch === HashtagMatch.ALL ? "all" : "any",
 		storeIds: filter?.storeIds.join(", ") ?? "",
@@ -640,10 +641,12 @@ export default function CollectionEditor({
 							priceMin: parseCollectionPrice(
 								draft.priceMin,
 								"collection.rule_filter.price_min",
+								DEFAULT_CURRENCY,
 							),
 							priceMax: parseCollectionPrice(
 								draft.priceMax,
 								"collection.rule_filter.price_max",
+								DEFAULT_CURRENCY,
 							),
 							hashtags: draft.hashtags
 								.split(",")

@@ -80,7 +80,7 @@ func (r *repostScreen) ownProduct(id uuid.UUID) catalog.Product {
 func (r *repostScreen) rename(id uuid.UUID, title string) {
 	r.t.Helper()
 	cur := r.ownProduct(id)
-	in := catalog.ProductInput{Title: title, CategoryID: cur.CategoryID, Skus: []catalog.SkuInput{{Price: 120, StockQty: 5}}}
+	in := catalog.ProductInput{Title: title, CategoryID: cur.CategoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}}}
 	for _, g := range cur.Gallery {
 		in.Gallery = append(in.Gallery, catalog.Image{AssetID: g.AssetID, Alt: g.Alt})
 	}
@@ -182,7 +182,7 @@ func TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion(t *tes
 	for name, mutate := range map[string]func(r *repostScreen, p catalog.Product){
 		"改圖": func(r *repostScreen, p catalog.Product) {
 			cur := r.ownProduct(p.ID)
-			in := catalog.ProductInput{Title: "完全不同的新標題", CategoryID: cur.CategoryID, Skus: []catalog.SkuInput{{Price: 120, StockQty: 5}}, Gallery: []catalog.Image{{Token: "replacement-image"}}}
+			in := catalog.ProductInput{Title: "完全不同的新標題", CategoryID: cur.CategoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}}, Gallery: []catalog.Image{{Token: "replacement-image"}}}
 			if _, err := r.catalog.UpdateProduct(context.Background(), r.storeID, media.Uploader{ID: r.accountID}, p.ID, cur.Version, in, nil); err != nil {
 				r.t.Fatal(err)
 			}

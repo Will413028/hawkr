@@ -7,6 +7,7 @@ import type {
 	Product,
 	ProductAvailability,
 } from "@/lib/catalog/public";
+import { minorNumber } from "@/lib/money";
 
 export interface DetailSku {
 	id: string;
@@ -96,9 +97,9 @@ export function productDetailView(
 			: {}),
 		reviewCount: product.reviewCount,
 		skus: product.skus.map((s) => {
-			const price = Number(s.price);
+			const price = minorNumber(s.price);
 			const compareAt =
-				s.compareAtPrice !== undefined ? Number(s.compareAtPrice) : 0;
+				s.compareAtPrice !== undefined ? minorNumber(s.compareAtPrice) : 0;
 			return {
 				id: s.id,
 				name: [s.option1, s.option2].filter(Boolean).join(" / "),

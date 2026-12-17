@@ -70,6 +70,9 @@ func WithScreenStubs(d catalog.Deps) catalog.Deps {
 	if d.MatchCandidates == nil {
 		d.MatchCandidates = noCandidates{}
 	}
+	if d.StoreCurrency == nil {
+		d.StoreCurrency = func(context.Context, int64) (string, error) { return "TWD", nil }
+	}
 	if d.LockStoreNotRetired == nil {
 		d.LockStoreNotRetired = func(context.Context, int64) error { return nil }
 	}
@@ -142,7 +145,7 @@ func (w *World) Input(title string, stock int32) catalog.ProductInput {
 	w.seq++
 	token := fmt.Sprintf("handler-image-%d", w.seq)
 	w.mu.Unlock()
-	return catalog.ProductInput{Title: title, CategoryID: w.Leaf(), Skus: []catalog.SkuInput{{Price: 100, StockQty: stock}}, Gallery: []catalog.Image{{Token: token}}}
+	return catalog.ProductInput{Title: title, CategoryID: w.Leaf(), Skus: []catalog.SkuInput{{Price: 100, Currency: "TWD", StockQty: stock}}, Gallery: []catalog.Image{{Token: token}}}
 }
 
 func (w *World) Create(storeID, accountID int64, in catalog.ProductInput) catalog.Product {

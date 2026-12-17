@@ -9,6 +9,7 @@ import {
 	orderItemToGA4,
 	sumValue,
 } from "../lib/analytics/items";
+import { twd } from "./helpers/money";
 
 test("marketItemToGA4 maps fields and uses numeric priceValue", () => {
 	const item = marketItemToGA4(
@@ -46,7 +47,7 @@ test("cartItemToGA4 carries skuId variant and int64 id as string", () => {
 			skuId: "101",
 			productId: "843856384063471760",
 			title: "草莓",
-			price: BigInt(1200),
+			price: twd(1200),
 			quantity: 2,
 			availableQuantity: 2,
 			maxQuantity: 2,

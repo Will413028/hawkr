@@ -10,6 +10,7 @@ CREATE TABLE seller.stores (
     status               TEXT NOT NULL DEFAULT 'ACTIVE',
     version              BIGINT NOT NULL DEFAULT 1,
     store_name           TEXT,
+    currency             TEXT NOT NULL,
     description          TEXT,
     logo_key             TEXT,
     logo_asset_id        UUID,
@@ -49,6 +50,7 @@ CREATE TABLE seller.stores (
     ),
     CONSTRAINT stores_current_closure_check CHECK ((status = 'CLOSED') = (current_closed_at IS NOT NULL)),
     CONSTRAINT stores_version_check CHECK (version >= 1),
+    CONSTRAINT stores_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT stores_store_code_check CHECK (store_code BETWEEN 1 AND 9999999999),
     CONSTRAINT stores_store_name_check CHECK (
         char_length(store_name) >= 1 AND char_length(store_name) <= 100 AND

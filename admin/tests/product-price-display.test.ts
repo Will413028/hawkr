@@ -2,41 +2,48 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { minorToMoney } from "@hawkr/api/proto/money";
 import { formatProductPriceRange } from "../src/lib/product-price";
 
-test('"0" 是無價格的表達，不得印成 NT$ 0', () => {
-	assert.equal(formatProductPriceRange("0", "0"), "--");
-	assert.equal(formatProductPriceRange("0", undefined), "--");
-	assert.equal(formatProductPriceRange(undefined, "0"), "--");
-	assert.equal(formatProductPriceRange("0", "250"), "NT$ 250");
-	assert.equal(formatProductPriceRange("250", "0"), "NT$ 250");
+const twd = (minor: number) => minorToMoney("TWD", minor);
+
+test("0 是無價格的表達，不得印成 NT$ 0", () => {
+	assert.equal(formatProductPriceRange(twd(0), twd(0)), "--");
+	assert.equal(formatProductPriceRange(twd(0), undefined), "--");
+	assert.equal(formatProductPriceRange(undefined, twd(0)), "--");
+	assert.equal(formatProductPriceRange(twd(0), twd(250)), "NT$ 250");
+	assert.equal(formatProductPriceRange(twd(250), twd(0)), "NT$ 250");
 });
 
 test("兩端皆缺席時回佔位符而非空白或 undefined", () => {
 	assert.equal(formatProductPriceRange(undefined, undefined), "--");
 	assert.equal(formatProductPriceRange(null, null), "--");
-	assert.equal(formatProductPriceRange("abc", "abc"), "--");
-	assert.equal(formatProductPriceRange("", ""), "--");
+});
+
+test("表外幣別丟錯，不印成 NT$", () => {
+	assert.throws(() =>
+		formatProductPriceRange(
+			{ currencyCode: "USD", units: BigInt(5), nanos: 0 },
+			undefined,
+		),
+	);
 });
 
 test("負數同樣視為無價格", () => {
-	assert.equal(formatProductPriceRange("-100", "-50"), "--");
+	assert.equal(formatProductPriceRange(twd(-100), twd(-50)), "--");
 });
 
 test("單一價格與區間的格式，含千分位", () => {
-	assert.equal(formatProductPriceRange("100", "100"), "NT$ 100");
-	assert.equal(formatProductPriceRange("100", "250"), "NT$ 100 - NT$ 250");
+	assert.equal(formatProductPriceRange(twd(100), twd(100)), "NT$ 100");
 	assert.equal(
-		formatProductPriceRange("1200", "35000"),
+		formatProductPriceRange(twd(100), twd(250)),
+		"NT$ 100 - NT$ 250",
+	);
+	assert.equal(
+		formatProductPriceRange(twd(1200), twd(35000)),
 		"NT$ 1,200 - NT$ 35,000",
 	);
-	assert.equal(formatProductPriceRange("1200", "1200"), "NT$ 1,200");
-	assert.equal(formatProductPriceRange(1200, 1200), "NT$ 1,200");
-	assert.equal(
-		formatProductPriceRange(BigInt(1200), BigInt(35000)),
-		"NT$ 1,200 - NT$ 35,000",
-	);
-	assert.equal(formatProductPriceRange(BigInt(0), BigInt(0)), "--");
+	assert.equal(formatProductPriceRange(twd(1200), twd(1200)), "NT$ 1,200");
 });
 
 const PAGES = [

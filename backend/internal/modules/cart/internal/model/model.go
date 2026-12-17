@@ -46,6 +46,7 @@ type ShippingFeePreview struct {
 
 type StoreGroup struct {
 	StoreID          int64
+	Currency         string
 	Lines            []LineView
 	SelectedSubtotal int64
 	ShippingFee      *ShippingFeePreview

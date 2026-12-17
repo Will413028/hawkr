@@ -34,7 +34,7 @@ func (q *Queries) DeleteCollectionItems(ctx context.Context, collectionID uuid.U
 }
 
 const getCollection = `-- name: GetCollection :one
-SELECT id, kind, name, category_ids, price_min, price_max, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at FROM catalog.product_collections WHERE id = $1
+SELECT id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at FROM catalog.product_collections WHERE id = $1
 `
 
 func (q *Queries) GetCollection(ctx context.Context, id uuid.UUID) (CatalogProductCollection, error) {
@@ -47,6 +47,7 @@ func (q *Queries) GetCollection(ctx context.Context, id uuid.UUID) (CatalogProdu
 		&i.CategoryIds,
 		&i.PriceMin,
 		&i.PriceMax,
+		&i.Currency,
 		&i.Hashtags,
 		&i.HashtagAll,
 		&i.StoreIds,
@@ -60,9 +61,9 @@ func (q *Queries) GetCollection(ctx context.Context, id uuid.UUID) (CatalogProdu
 }
 
 const insertCollection = `-- name: InsertCollection :one
-INSERT INTO catalog.product_collections (id, kind, name, category_ids, price_min, price_max, hashtags, hashtag_all, store_ids, on_sale, sort, created_at, updated_at)
-VALUES ($1, $2, $3, $4::uuid[], $5, $6, $7::text[], $8, $9::bigint[], $10, $11, $12, $12)
-RETURNING id, kind, name, category_ids, price_min, price_max, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at
+INSERT INTO catalog.product_collections (id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, created_at, updated_at)
+VALUES ($1, $2, $3, $4::uuid[], $5, $6, $7, $8::text[], $9, $10::bigint[], $11, $12, $13, $13)
+RETURNING id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at
 `
 
 type InsertCollectionParams struct {
@@ -72,6 +73,7 @@ type InsertCollectionParams struct {
 	CategoryIds []uuid.UUID
 	PriceMin    *int64
 	PriceMax    *int64
+	Currency    *string
 	Hashtags    []string
 	HashtagAll  bool
 	StoreIds    []int64
@@ -88,6 +90,7 @@ func (q *Queries) InsertCollection(ctx context.Context, arg InsertCollectionPara
 		arg.CategoryIds,
 		arg.PriceMin,
 		arg.PriceMax,
+		arg.Currency,
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
@@ -103,6 +106,7 @@ func (q *Queries) InsertCollection(ctx context.Context, arg InsertCollectionPara
 		&i.CategoryIds,
 		&i.PriceMin,
 		&i.PriceMax,
+		&i.Currency,
 		&i.Hashtags,
 		&i.HashtagAll,
 		&i.StoreIds,
@@ -162,7 +166,7 @@ func (q *Queries) ListCollectionItemIDs(ctx context.Context, collectionID uuid.U
 }
 
 const listCollections = `-- name: ListCollections :many
-SELECT id, kind, name, category_ids, price_min, price_max, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at FROM catalog.product_collections
+SELECT id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at FROM catalog.product_collections
 WHERE ($1::timestamptz IS NULL OR (created_at, id) < ($1::timestamptz, $2::uuid))
 ORDER BY created_at DESC, id DESC
 LIMIT $3
@@ -190,6 +194,7 @@ func (q *Queries) ListCollections(ctx context.Context, arg ListCollectionsParams
 			&i.CategoryIds,
 			&i.PriceMin,
 			&i.PriceMax,
+			&i.Currency,
 			&i.Hashtags,
 			&i.HashtagAll,
 			&i.StoreIds,
@@ -210,7 +215,7 @@ func (q *Queries) ListCollections(ctx context.Context, arg ListCollectionsParams
 }
 
 const listPublicCollectionProducts = `-- name: ListPublicCollectionProducts :many
-SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,
        s.total_stock, s.compare_at_min_price, s.compare_at_max_price, s.single_sku_id,
        ci.position::bigint AS sort_key
@@ -247,6 +252,7 @@ type ListPublicCollectionProductsRow struct {
 	FirstPublishedAt  *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -285,6 +291,7 @@ func (q *Queries) ListPublicCollectionProducts(ctx context.Context, arg ListPubl
 			&i.FirstPublishedAt,
 			&i.MinPrice,
 			&i.MaxPrice,
+			&i.Currency,
 			&i.SalesCount,
 			&i.FavoriteCount,
 			&i.RatingAverage,
@@ -310,7 +317,7 @@ func (q *Queries) ListPublicCollectionProducts(ctx context.Context, arg ListPubl
 }
 
 const lockCollection = `-- name: LockCollection :one
-SELECT id, kind, name, category_ids, price_min, price_max, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at FROM catalog.product_collections WHERE id = $1 FOR UPDATE
+SELECT id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at FROM catalog.product_collections WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockCollection(ctx context.Context, id uuid.UUID) (CatalogProductCollection, error) {
@@ -323,6 +330,7 @@ func (q *Queries) LockCollection(ctx context.Context, id uuid.UUID) (CatalogProd
 		&i.CategoryIds,
 		&i.PriceMin,
 		&i.PriceMax,
+		&i.Currency,
 		&i.Hashtags,
 		&i.HashtagAll,
 		&i.StoreIds,
@@ -337,11 +345,11 @@ func (q *Queries) LockCollection(ctx context.Context, id uuid.UUID) (CatalogProd
 
 const updateCollection = `-- name: UpdateCollection :one
 UPDATE catalog.product_collections
-SET name = $1, category_ids = $2::uuid[], price_min = $3, price_max = $4,
-    hashtags = $5::text[], hashtag_all = $6, store_ids = $7::bigint[], on_sale = $8,
-    sort = $9, version = version + 1, updated_at = $10
-WHERE id = $11
-RETURNING id, kind, name, category_ids, price_min, price_max, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at
+SET name = $1, category_ids = $2::uuid[], price_min = $3, price_max = $4, currency = $5,
+    hashtags = $6::text[], hashtag_all = $7, store_ids = $8::bigint[], on_sale = $9,
+    sort = $10, version = version + 1, updated_at = $11
+WHERE id = $12
+RETURNING id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at
 `
 
 type UpdateCollectionParams struct {
@@ -349,6 +357,7 @@ type UpdateCollectionParams struct {
 	CategoryIds []uuid.UUID
 	PriceMin    *int64
 	PriceMax    *int64
+	Currency    *string
 	Hashtags    []string
 	HashtagAll  bool
 	StoreIds    []int64
@@ -364,6 +373,7 @@ func (q *Queries) UpdateCollection(ctx context.Context, arg UpdateCollectionPara
 		arg.CategoryIds,
 		arg.PriceMin,
 		arg.PriceMax,
+		arg.Currency,
 		arg.Hashtags,
 		arg.HashtagAll,
 		arg.StoreIds,
@@ -380,6 +390,7 @@ func (q *Queries) UpdateCollection(ctx context.Context, arg UpdateCollectionPara
 		&i.CategoryIds,
 		&i.PriceMin,
 		&i.PriceMax,
+		&i.Currency,
 		&i.Hashtags,
 		&i.HashtagAll,
 		&i.StoreIds,

@@ -66,10 +66,14 @@ func (h *Admin) ListProducts(ctx context.Context, req *connect.Request[adminpb.L
 		if err := rpc.ObjectKey(s.CoverKey); err != nil {
 			return nil, err
 		}
+		amounts := rpc.NewAmounts(s.Currency)
 		out[i] = &adminpb.ProductSummary{
 			Id: s.ID.String(), StoreId: rpc.FormatID(s.StoreID), Title: s.Title, Status: rpc.EnumToProto[pb.ProductStatus](s.Status),
-			CoverImage: h.images.Image(s.CoverKey), MinPrice: s.MinPrice, MaxPrice: s.MaxPrice,
+			CoverImage: h.images.Image(s.CoverKey), MinPrice: amounts.Of(s.MinPrice), MaxPrice: amounts.Of(s.MaxPrice),
 			FirstPublishTime: optTime(s.FirstPublishedAt), CreateTime: timestamppb.New(s.CreatedAt), CategoryId: s.CategoryID.String(),
+		}
+		if err := amounts.Err(); err != nil {
+			return nil, err
 		}
 	}
 	return connect.NewResponse(&adminpb.ListProductsResponse{Products: out, NextPageToken: nextToken(scope, page.Next), TotalSize: total}), nil
@@ -112,14 +116,19 @@ func (h *Admin) GetProduct(ctx context.Context, req *connect.Request[adminpb.Get
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.GetProductResponse{Product: &adminpb.Product{
+	amounts := rpc.NewAmounts(p.Currency)
+	product := &adminpb.Product{
 		Id: p.ID.String(), StoreId: rpc.FormatID(p.StoreID), CategoryId: p.CategoryID.String(), Title: p.Title,
 		Status: rpc.EnumToProto[pb.ProductStatus](p.Status), FirstPublishTime: optTime(p.FirstPublishedAt),
-		MinPrice: p.MinPrice, MaxPrice: p.MaxPrice, SalesCount: p.SalesCount, FavoriteCount: p.FavoriteCount,
+		MinPrice: amounts.Of(p.MinPrice), MaxPrice: amounts.Of(p.MaxPrice), SalesCount: p.SalesCount, FavoriteCount: p.FavoriteCount,
 		RatingAverage: rating(p.RatingAverage, p.ReviewCount), ReviewCount: p.ReviewCount,
 		Gallery: v.gallery, Description: v.description, Axes: v.axes, Skus: v.skus, Hashtags: v.hashtags,
 		CreateTime: timestamppb.New(p.CreatedAt), UpdateTime: timestamppb.New(p.UpdatedAt),
-	}}), nil
+	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.GetProductResponse{Product: product}), nil
 }
 
 func (h *Admin) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[adminpb.GetEvidenceSnapshotRequest]) (*connect.Response[adminpb.GetEvidenceSnapshotResponse], error) {
@@ -170,18 +179,23 @@ func (h *Admin) GetEvidenceSnapshot(ctx context.Context, req *connect.Request[ad
 	for _, axis := range snapshot.Content.Axes {
 		axes = append(axes, &pb.OptionAxis{Name: axis.Name, Values: slices.Clone(axis.Values)})
 	}
+	amounts := rpc.NewAmounts(snapshot.Content.Currency)
 	skus := make([]*adminpb.EvidenceSku, 0, len(snapshot.Content.Skus))
 	for _, sku := range snapshot.Content.Skus {
-		skus = append(skus, &adminpb.EvidenceSku{Option1: sku.Option1, Option2: sku.Option2, Price: sku.Price, CompareAtPrice: sku.CompareAtPrice})
+		skus = append(skus, &adminpb.EvidenceSku{Option1: sku.Option1, Option2: sku.Option2, Price: amounts.Of(sku.Price), CompareAtPrice: amounts.Opt(sku.CompareAtPrice)})
 	}
 	hashtags := make([]*pb.ProductHashtag, 0, len(snapshot.Content.Hashtags))
 	for _, hashtag := range snapshot.Content.Hashtags {
 		hashtags = append(hashtags, &pb.ProductHashtag{Name: hashtag.Name, Display: hashtag.Display})
 	}
+	minPrice, maxPrice := amounts.Of(snapshot.Content.MinPrice), amounts.Of(snapshot.Content.MaxPrice)
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(&adminpb.GetEvidenceSnapshotResponse{Snapshot: &adminpb.EvidenceSnapshot{
 		SnapshotId: snapshot.ID.String(), ProductId: snapshot.ProductID.String(), StoreId: rpc.FormatID(snapshot.StoreID),
 		ContentVersion: snapshot.ContentVersion, CapturedAt: timestamppb.New(snapshot.CapturedAt),
-		Title: snapshot.Content.Title, CategoryId: snapshot.Content.CategoryID.String(), MinPrice: snapshot.Content.MinPrice, MaxPrice: snapshot.Content.MaxPrice,
+		Title: snapshot.Content.Title, CategoryId: snapshot.Content.CategoryID.String(), MinPrice: minPrice, MaxPrice: maxPrice,
 		Gallery: gallery, Description: description, Axes: axes, Skus: skus, Hashtags: hashtags,
 	}}), nil
 }

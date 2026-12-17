@@ -53,8 +53,8 @@ func TestCloseKeepsTheImagesAndTheirAssets(t *testing.T) {
 	const accountID = 900
 	logoAsset, coverAsset := uuid.NewV7(), uuid.NewV7()
 	var storeID int64
-	if err := d.Conn(ctx).QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, logo_key, logo_asset_id, cover_key, cover_asset_id, created_at, updated_at)
-		VALUES (2600000001, $1, '小店', 'logo', $2, 'cover', $3, now(), now()) RETURNING store_id`, accountID, logoAsset, coverAsset).Scan(&storeID); err != nil {
+	if err := d.Conn(ctx).QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, logo_key, logo_asset_id, cover_key, cover_asset_id, created_at, updated_at)
+		VALUES (2600000001, $1, '小店', 'TWD', 'logo', $2, 'cover', $3, now(), now()) RETURNING store_id`, accountID, logoAsset, coverAsset).Scan(&storeID); err != nil {
 		t.Fatal(err)
 	}
 	jobs := &queue{}

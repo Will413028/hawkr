@@ -1,5 +1,6 @@
 import type { CartLine, CartStoreGroup } from "@/lib/cart";
 import type { MarketProductItem } from "@/lib/market/types";
+import { minorNumber } from "@/lib/money";
 import type { OrderItem } from "@/lib/orders/types";
 import type { GA4Item } from "./types";
 
@@ -33,7 +34,7 @@ export function cartItemToGA4(it: CartLine, sellerName?: string): GA4Item {
 	return compact({
 		item_id: String(it.productId || it.skuId),
 		item_name: it.title,
-		price: it.price === undefined ? undefined : Number(it.price),
+		price: it.price === undefined ? undefined : minorNumber(it.price),
 		quantity: it.quantity,
 		item_variant: it.skuId || undefined,
 		item_brand: sellerName || undefined,

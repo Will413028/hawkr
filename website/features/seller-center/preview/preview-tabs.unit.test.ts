@@ -55,6 +55,7 @@ vi.mock("@tanstack/react-query", () => ({
 	useInfiniteQuery: () => ({ data: undefined, isError: false }),
 }));
 
+import { twd } from "@/tests/helpers/money";
 import PreviewMessagesTab from "./PreviewMessagesTab";
 import PreviewProductsTab from "./PreviewProductsTab";
 import PreviewReviewsTab from "./PreviewReviewsTab";
@@ -135,15 +136,15 @@ describe("preview products tab", () => {
 				create(SellerProductSummarySchema, {
 					id: "1",
 					title: "商品1",
-					minPrice: BigInt(100),
-					maxPrice: BigInt(100),
+					minPrice: twd(100),
+					maxPrice: twd(100),
 					totalStock: 3,
 				}),
 				create(SellerProductSummarySchema, {
 					id: "2",
 					title: "商品2",
-					minPrice: BigInt(200),
-					maxPrice: BigInt(200),
+					minPrice: twd(200),
+					maxPrice: twd(200),
 					totalStock: 0,
 				}),
 			],

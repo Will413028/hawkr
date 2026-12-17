@@ -405,6 +405,10 @@ func (m *Module) Store(ctx context.Context, storeID int64) (Store, error) {
 	return m.profile.Store(ctx, storeID)
 }
 
+func (m *Module) StoreCurrency(ctx context.Context, storeID int64) (string, error) {
+	return m.profile.StoreCurrency(ctx, storeID)
+}
+
 func (m *Module) StoresByIDs(ctx context.Context, storeIDs []int64) ([]Store, error) {
 	return m.profile.StoresByIDs(ctx, storeIDs)
 }

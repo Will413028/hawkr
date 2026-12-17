@@ -4,6 +4,7 @@ import {
 	ProductSummarySchema,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { describe, expect, it } from "vitest";
+import { twd } from "@/tests/helpers/money";
 import { toProductCard } from "./public";
 
 describe("toProductCard", () => {
@@ -13,10 +14,10 @@ describe("toProductCard", () => {
 				id: "p1",
 				title: "高山茶",
 				availability: ProductAvailability.IN_STOCK,
-				minPrice: BigInt(300),
-				maxPrice: BigInt(500),
-				compareAtMinPrice: BigInt(400),
-				compareAtMaxPrice: BigInt(650),
+				minPrice: twd(300),
+				maxPrice: twd(500),
+				compareAtMinPrice: twd(400),
+				compareAtMaxPrice: twd(650),
 				singleSkuId: "s1",
 			}),
 		);
@@ -32,8 +33,8 @@ describe("toProductCard", () => {
 		const card = toProductCard(
 			create(ProductSummarySchema, {
 				id: "p2",
-				minPrice: BigInt(1),
-				maxPrice: BigInt(1),
+				minPrice: twd(1),
+				maxPrice: twd(1),
 			}),
 		);
 		expect(card.compareAtMinPrice).toBeUndefined();

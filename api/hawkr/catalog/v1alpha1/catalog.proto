@@ -13,6 +13,7 @@ package hawkr.catalog.v1alpha1;
 import "google/api/field_behavior.proto";
 import "google/api/field_info.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
 import "hawkr/common/v1alpha1/image.proto";
 import "hawkr/common/v1alpha1/limits.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
@@ -176,9 +177,8 @@ enum HashtagMatch {
 message ProductFilter {
   // 分類 ID，可以給頂層分類（包含它底下所有葉節點）或葉節點；多個之間是 OR。
   repeated string category_ids = 1 [(hawkr.common.v1alpha1.limits).max_items = 20];
-  // 價格區間，新台幣元的整數，含邊界；比對商品的 [min_price, max_price] 與區間有交集。
-  optional int64 price_min = 2;
-  optional int64 price_max = 3;
+  google.type.Money price_min = 2;
+  google.type.Money price_max = 3;
   // 標籤（正規化後的名稱，或使用者輸入的樣子，規則同 ProductInput.hashtag_inputs）。
   repeated string hashtags = 4 [(hawkr.common.v1alpha1.limits).max_items = 10];
   HashtagMatch hashtag_match = 5;
@@ -460,10 +460,10 @@ message Sku {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   string option1 = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string option2 = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 售價，新台幣元的整數。
-  int64 price = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 售價。
+  google.type.Money price = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 原價（劃線價）；沒有設不設。
-  optional int64 compare_at_price = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money compare_at_price = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 現在的庫存，不為負。
   int32 stock_qty = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   ProductAvailability availability = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -487,9 +487,9 @@ message Product {
   ProductAvailability availability = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 第一次上架的時間。
   google.protobuf.Timestamp first_publish_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 沒刪除 SKU 的最低與最高售價，新台幣元的整數。
-  int64 min_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 max_price = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 沒刪除 SKU 的最低與最高售價。
+  google.type.Money min_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money max_price = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 sales_count = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 favorite_count = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 平均評分，1 到 5；沒有評價不設。
@@ -513,15 +513,15 @@ message ProductSummary {
   hawkr.common.v1alpha1.Image cover_image = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   ProductAvailability availability = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp first_publish_time = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 min_price = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 max_price = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money min_price = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money max_price = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 sales_count = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 favorite_count = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional float rating_average = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 review_count = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional string single_sku_id = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
-  optional int64 compare_at_min_price = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
-  optional int64 compare_at_max_price = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money compare_at_min_price = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money compare_at_max_price = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // SellerProduct 是賣家讀自己的商品完整內容。
@@ -532,8 +532,8 @@ message SellerProduct {
   ProductStatus status = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 第一次上架的時間；從沒上架過不設。
   google.protobuf.Timestamp first_publish_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 min_price = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 max_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money min_price = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money max_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 sales_count = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 favorite_count = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional float rating_average = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -559,8 +559,8 @@ message SellerProductSummary {
   hawkr.common.v1alpha1.Image cover_image = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   ProductStatus status = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp first_publish_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 min_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 max_price = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money min_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money max_price = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 sales_count = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 favorite_count = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional float rating_average = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -572,8 +572,8 @@ message SellerProductSummary {
   string etag = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 沒刪除 SKU 中有設劃線價的最低與最高劃線價；都沒設不設。
-  optional int64 compare_at_min_price = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
-  optional int64 compare_at_max_price = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money compare_at_min_price = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money compare_at_max_price = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // ProductInput 是商品的完整可寫內容。修改是整體取代：沒有帶的圖片、選項軸與 SKU 組合會被移除。
@@ -682,10 +682,10 @@ message SkuInput {
   string option1 = 1;
   // 第二個軸的選項值，必須是 axes[1].values 之一。
   string option2 = 2;
-  // 售價，新台幣元的整數，大於 0。
-  int64 price = 3 [(google.api.field_behavior) = REQUIRED];
-  // 原價（劃線價），新台幣元的整數；沒有設是沒有原價。
-  optional int64 compare_at_price = 4;
+  // 售價，大於 0。
+  google.type.Money price = 3 [(google.api.field_behavior) = REQUIRED];
+  // 原價（劃線價）；沒有設是沒有原價。
+  google.type.Money compare_at_price = 4;
   // 新組合的初始庫存，不得為負。
   int32 initial_stock = 5;
 }

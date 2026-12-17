@@ -1,4 +1,5 @@
 import type { SellerProduct } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { minorToMoney } from "@hawkr/api/proto/money";
 import {
 	CATALOG_BULLET_LIST_ITEMS_MAX_ITEMS,
 	CATALOG_BULLET_LIST_ITEMS_MAX_RUNES,
@@ -19,6 +20,7 @@ import {
 	CATALOG_TABLE_ROWS_MAX_ITEMS,
 } from "@hawkr/ui-text/limits";
 import { imageUri } from "@/lib/media/image";
+import { minorUnits, minorUnitsOrZero } from "@/lib/money";
 import type { ProductInput } from "@/lib/products/repo";
 
 export const LOW_STOCK_THRESHOLD_MAX = 9999;
@@ -216,9 +218,11 @@ export function draftFromProduct(product: SellerProduct): ProductDraft {
 			key = second ? `${a?.key ?? ""}|${b?.key ?? ""}` : (a?.key ?? "");
 		}
 		skus[key] = {
-			price: sku.price.toString(),
+			price: minorUnitsOrZero(sku.price).toString(),
 			compareAt:
-				sku.compareAtPrice === undefined ? "" : sku.compareAtPrice.toString(),
+				sku.compareAtPrice === undefined
+					? ""
+					: minorUnits(sku.compareAtPrice).toString(),
 			stock: String(sku.stockQty),
 			existing: {
 				option1: sku.option1,
@@ -306,17 +310,28 @@ function toBlockInput(
 	}
 }
 
-export function toProductInput(draft: ProductDraft): ProductInput {
+export function toProductInput(
+	draft: ProductDraft,
+	currency: string,
+): ProductInput {
 	const skus = combinations(draft.axes).map((combo) => {
 		const sku = skuFor(draft, combo.key);
 		const locked = stockLocked(sku, combo);
 		return {
 			option1: combo.option1,
 			option2: combo.option2,
-			price: BigInt(sku.price.trim() === "" ? 0 : sku.price.trim()),
+			price: minorToMoney(
+				currency,
+				BigInt(sku.price.trim() === "" ? 0 : sku.price.trim()),
+			),
 			...(sku.compareAt.trim() === ""
 				? {}
-				: { compareAtPrice: BigInt(sku.compareAt.trim()) }),
+				: {
+						compareAtPrice: minorToMoney(
+							currency,
+							BigInt(sku.compareAt.trim()),
+						),
+					}),
 			initialStock: locked
 				? (sku.existing?.stockQty ?? 0)
 				: Number(sku.stock.trim() === "" ? 0 : sku.stock.trim()),

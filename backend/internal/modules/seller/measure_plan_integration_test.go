@@ -91,8 +91,8 @@ func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, e
 			sql  string
 			args []any
 		}{
-			{`INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at)
-				SELECT 2900000000 + g, 100000 + g, 'x', $1, $1 FROM generate_series(1, $2::int) g`, []any{f.now, accounts}},
+			{`INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at)
+				SELECT 2900000000 + g, 100000 + g, 'x', 'TWD', $1, $1 FROM generate_series(1, $2::int) g`, []any{f.now, accounts}},
 			{`CREATE TEMP TABLE seed ON COMMIT DROP AS
 				SELECT g, md5('m' || g)::uuid AS id, st.store_id, st.account_id, $6::timestamptz - interval '100 days' + g * interval '1 minute' AS created_at,
 				       CASE WHEN g <= $2::int THEN 'RISK_OPEN' WHEN g <= $2::int + $3::int THEN 'RISK_EXPIRED' WHEN g <= $2::int + $3::int + $4::int THEN 'TIMED'
@@ -259,7 +259,7 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 		c := f.db.Conn(ctx)
 		exec := func(sql string, args ...any) error { _, err := c.Exec(ctx, sql, args...); return err }
 		for a := 1; a <= 14; a++ {
-			if err := exec(`INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES ($1, $2, 'x', $3, $3)`, 2900000000+a, 100000+a, now); err != nil {
+			if err := exec(`INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, 'x', 'TWD', $3, $3)`, 2900000000+a, 100000+a, now); err != nil {
 				return err
 			}
 		}

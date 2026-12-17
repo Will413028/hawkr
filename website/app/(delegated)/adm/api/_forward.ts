@@ -1,6 +1,7 @@
 import type { DescService } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
 import { SellerCatalogAppService } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import type { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import {
 	getDelegatedCookieName,
@@ -372,9 +373,18 @@ export async function forwardDelegatedFile(
 	}
 }
 
-const DELEGATED_RPC_SERVICES: ReadonlyMap<string, DescService> = new Map([
+const DELEGATED_RPC_SERVICES: ReadonlyMap<string, DescService> = new Map<
+	string,
+	DescService
+>([
 	[SellerCatalogAppService.typeName, SellerCatalogAppService],
+	[SellerAppService.typeName, SellerAppService],
 ]);
+
+const DELEGATED_RPC_METHOD_ALLOWLIST: ReadonlyMap<
+	string,
+	ReadonlySet<string>
+> = new Map([[SellerAppService.typeName, new Set(["GetMyStore"])]]);
 
 const DELEGATED_RPC_BATCH = new Set(["BatchArchiveProducts"]);
 
@@ -393,7 +403,11 @@ export async function forwardDelegatedRpc(
 	try {
 		assertDelegatedBrowserRequest(request);
 		const service = DELEGATED_RPC_SERVICES.get(target.service);
-		if (!service?.methods.some((m) => m.name === target.method)) {
+		const allowed = DELEGATED_RPC_METHOD_ALLOWLIST.get(target.service);
+		if (
+			!service?.methods.some((m) => m.name === target.method) ||
+			(allowed !== undefined && !allowed.has(target.method))
+		) {
 			throw new DelegatedRequestRejectedError("INVALID_PATH_PARAM", 404);
 		}
 		credential = readOperationCredential(request);

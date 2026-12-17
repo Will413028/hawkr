@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
 
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	cartpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1"
@@ -90,7 +91,7 @@ func (d *connectDriver) Listed(ctx context.Context, seller ch.Caller, price int6
 		RequestId: uuid.NewV4().String(),
 		Product: &catalogpb.ProductInput{
 			Title: title, CategoryId: cat,
-			Skus:    []*catalogpb.SkuInput{{Price: price, InitialStock: stock}},
+			Skus:    []*catalogpb.SkuInput{{Price: &moneypb.Money{CurrencyCode: "TWD", Units: price}, InitialStock: stock}},
 			Gallery: []*catalogpb.ImageInput{{Source: &catalogpb.ImageInput_StagedToken{StagedToken: "characterize-" + ch.Nonce() + ch.Nonce()}}},
 		},
 	}))
@@ -210,12 +211,12 @@ func fromProto(c *cartpb.Cart) Cart {
 	out := Cart{TotalQuantity: c.GetTotalQuantity()}
 	for _, g := range c.GetGroups() {
 		group := Group{
-			StoreID: g.GetStore().GetId(), SelectedSubtotal: g.GetSelectedSubtotal(),
+			StoreID: g.GetStore().GetId(), SelectedSubtotal: g.GetSelectedSubtotal().GetUnits(),
 			HasFeePreview: g.GetShippingFeePreview() != nil, FeeNotConfigured: g.GetShippingFeePreview().GetNotConfigured(),
 		}
 		for _, l := range g.GetLines() {
 			line := Line{
-				SkuID: l.GetSkuId(), ProductID: l.GetProductId(), Title: l.GetTitle(), Price: l.Price,
+				SkuID: l.GetSkuId(), ProductID: l.GetProductId(), Title: l.GetTitle(), Price: optionalUnits(l.GetPrice()),
 				Quantity: l.GetQuantity(), Available: l.GetAvailableQuantity(),
 			}
 			if u := l.GetUnavailability(); u != nil {
@@ -227,4 +228,12 @@ func fromProto(c *cartpb.Cart) Cart {
 		out.Groups = append(out.Groups, group)
 	}
 	return out
+}
+
+func optionalUnits(m *moneypb.Money) *int64 {
+	if m == nil {
+		return nil
+	}
+	u := m.GetUnits()
+	return &u
 }

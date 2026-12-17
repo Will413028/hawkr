@@ -14,6 +14,7 @@ import {
 	StoreStatsSchema,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { describe, expect, it } from "vitest";
+import { twd } from "@/tests/helpers/money";
 import { activeStatuses, publicListingStatus } from "./capability-fixtures";
 import {
 	PREVIEW_PRODUCT_FILTER,
@@ -94,10 +95,10 @@ describe("preview products", () => {
 			create(SellerProductSummarySchema, {
 				id: "c0a8",
 				title: "青菜",
-				minPrice: BigInt(80),
-				maxPrice: BigInt(80),
-				compareAtMinPrice: BigInt(100),
-				compareAtMaxPrice: BigInt(100),
+				minPrice: twd(80),
+				maxPrice: twd(80),
+				compareAtMinPrice: twd(100),
+				compareAtMaxPrice: twd(100),
 				totalStock: 5,
 				coverImage: create(ImageSchema, {
 					uriTemplate: "https://m.example.com/i/{preset}/a.jpg",
@@ -119,7 +120,12 @@ describe("preview products", () => {
 
 	it("marks a row with no stock as out of stock", () => {
 		const card = previewProductItem(
-			create(SellerProductSummarySchema, { id: "p", totalStock: 0 }),
+			create(SellerProductSummarySchema, {
+				id: "p",
+				totalStock: 0,
+				minPrice: twd(1),
+				maxPrice: twd(1),
+			}),
 			store,
 		);
 		expect(card.availability).toBe(ProductAvailability.OUT_OF_STOCK);
@@ -166,15 +172,15 @@ describe("sellerProductPreviewView", () => {
 					id: "s1",
 					option1: "大",
 					option2: "紅",
-					price: BigInt(80),
-					compareAtPrice: BigInt(100),
+					price: twd(80),
+					compareAtPrice: twd(100),
 					stockQty: 5,
 					availability: ProductAvailability.DISCONTINUED,
 				},
 				{
 					id: "s2",
 					option1: "小",
-					price: BigInt(60),
+					price: twd(60),
 					stockQty: 0,
 					availability: ProductAvailability.DISCONTINUED,
 				},

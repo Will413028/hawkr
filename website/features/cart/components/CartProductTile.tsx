@@ -7,6 +7,7 @@ import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
 import type { CartLine } from "@/lib/cart";
 import { imageUri } from "@/lib/media/image";
+import { minorUnits } from "@/lib/money";
 
 interface Props {
 	item: CartLine;
@@ -96,11 +97,13 @@ export function CartProductTile({
 		(item.unavailability != null &&
 			reason !== CartLineUnavailableReason.INSUFFICIENT_STOCK);
 	const lineTotal =
-		item.price === undefined ? undefined : item.price * BigInt(item.quantity);
+		item.price === undefined
+			? undefined
+			: minorUnits(item.price) * BigInt(item.quantity);
 	const onSale =
 		item.price !== undefined &&
 		item.compareAtPrice !== undefined &&
-		item.compareAtPrice > item.price;
+		minorUnits(item.compareAtPrice) > minorUnits(item.price);
 	const qtyDraft = editingValue ?? String(item.quantity);
 	const atMax = item.quantity >= max;
 	const quantityHintId = React.useId();
@@ -171,10 +174,14 @@ export function CartProductTile({
 				<div className="cart-tile__meta">
 					<div className="cart-tile__price-line">
 						<small>單價</small>
-						<b>{item.price !== undefined ? ntFormat(item.price) : "—"}</b>
+						<b>
+							{item.price !== undefined
+								? ntFormat(minorUnits(item.price))
+								: "—"}
+						</b>
 						{onSale && item.compareAtPrice !== undefined ? (
 							<s className="cart-tile__list-price">
-								{ntFormat(item.compareAtPrice)}
+								{ntFormat(minorUnits(item.compareAtPrice))}
 							</s>
 						) : null}
 					</div>

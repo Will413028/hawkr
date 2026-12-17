@@ -19,6 +19,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -144,6 +146,10 @@ func (s *Service) Opening(ctx context.Context, accountID int64) (model.StoreOpen
 }
 
 func (s *Service) insert(ctx context.Context, q *store.Queries, accountID int64, p model.Profile, now time.Time) (store.SellerStore, error) {
+	currency, ok := money.CurrencyForRegion(postaladdr.SellerRegion)
+	if !ok {
+		return store.SellerStore{}, fmt.Errorf("seller：賣家國別 %s 沒有對應的幣別", postaladdr.SellerRegion)
+	}
 	for range maxStoreCodeAttempts {
 		code, err := s.d.StoreCode(now)
 		if err != nil {
@@ -151,7 +157,7 @@ func (s *Service) insert(ctx context.Context, q *store.Queries, accountID int64,
 		}
 		c := model.ColumnsOf(p.Address)
 		row, err := q.CreateStore(ctx, store.CreateStoreParams{
-			StoreCode: code, AccountID: accountID, StoreName: p.StoreName, Description: p.Description,
+			StoreCode: code, AccountID: accountID, StoreName: p.StoreName, Currency: currency, Description: p.Description,
 			ContactPhone: p.ContactPhone,
 			RegionCode:   c.RegionCode, PostalCode: c.PostalCode, AdministrativeArea: c.AdministrativeArea, Locality: c.Locality,
 			AddressLine1: c.AddressLine1, AddressLine2: c.AddressLine2,

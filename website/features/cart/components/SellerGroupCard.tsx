@@ -7,6 +7,7 @@ import Avatar from "@/components/shared/Avatar";
 import Button from "@/components/ui/Button";
 import { selectedPurchasableLineCount } from "@/features/cart/cartSelection";
 import type { CartLine, CartStoreGroup } from "@/lib/cart";
+import { minorUnits, minorUnitsOrZero } from "@/lib/money";
 import { storeLocation } from "@/lib/seller/store-location";
 import { storeCardView } from "@/lib/seller/storeCardView";
 import { useStoreCardText } from "@/lib/seller/useStoreCardViews";
@@ -68,7 +69,9 @@ export function SellerGroupCard({
 	const selectedItemCount = isLocked
 		? 0
 		: selectedPurchasableLineCount(group.lines, selected);
-	const selectedSubtotal = isLocked ? BigInt(0) : group.selectedSubtotal;
+	const selectedSubtotal = isLocked
+		? BigInt(0)
+		: minorUnitsOrZero(group.selectedSubtotal);
 
 	const location = storeLocation({
 		regionCode: group.store?.regionCode ?? "",
@@ -81,7 +84,7 @@ export function SellerGroupCard({
 		group.shippingFeePreview?.fee.case === "notConfigured"
 			? shippingText("latestUnconfigured")
 			: group.shippingFeePreview?.fee.case === "amount"
-				? `${shippingText("configured")} ${ntFormat(group.shippingFeePreview.fee.value)}`
+				? `${shippingText("configured")} ${ntFormat(minorUnits(group.shippingFeePreview.fee.value))}`
 				: undefined;
 	const sellerName =
 		storeView?.name ?? group.store?.name ?? storeText.closedStore;

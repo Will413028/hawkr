@@ -33,7 +33,9 @@ func (h *Admin) ListCollections(ctx context.Context, req *connect.Request[adminp
 	}
 	out := make([]*adminpb.Collection, len(page.Items))
 	for i, c := range page.Items {
-		out[i] = collectionProto(c)
+		if out[i], err = collectionProto(c); err != nil {
+			return nil, err
+		}
 	}
 	return connect.NewResponse(&adminpb.ListCollectionsResponse{Collections: out, NextPageToken: nextToken(scope, page.Next)}), nil
 }
@@ -50,7 +52,11 @@ func (h *Admin) GetCollection(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, failure(ctx, err, noPaths)
 	}
-	return connect.NewResponse(&adminpb.GetCollectionResponse{Collection: collectionProto(c)}), nil
+	proto, err := collectionProto(c)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.GetCollectionResponse{Collection: proto}), nil
 }
 
 func (h *Admin) CreateCollection(ctx context.Context, req *connect.Request[adminpb.CreateCollectionRequest]) (*connect.Response[adminpb.CreateCollectionResponse], error) {
@@ -66,7 +72,11 @@ func (h *Admin) CreateCollection(ctx context.Context, req *connect.Request[admin
 	if err != nil {
 		return nil, failure(ctx, err, collectionPaths)
 	}
-	return connect.NewResponse(&adminpb.CreateCollectionResponse{Collection: collectionProto(c)}), nil
+	proto, err := collectionProto(c)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.CreateCollectionResponse{Collection: proto}), nil
 }
 
 func (h *Admin) UpdateCollection(ctx context.Context, req *connect.Request[adminpb.UpdateCollectionRequest]) (*connect.Response[adminpb.UpdateCollectionResponse], error) {
@@ -90,7 +100,11 @@ func (h *Admin) UpdateCollection(ctx context.Context, req *connect.Request[admin
 	if err != nil {
 		return nil, failure(ctx, err, collectionPaths)
 	}
-	return connect.NewResponse(&adminpb.UpdateCollectionResponse{Collection: collectionProto(c)}), nil
+	proto, err := collectionProto(c)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.UpdateCollectionResponse{Collection: proto}), nil
 }
 
 func (h *Admin) DeleteCollection(ctx context.Context, req *connect.Request[adminpb.DeleteCollectionRequest]) (*connect.Response[adminpb.DeleteCollectionResponse], error) {
@@ -144,14 +158,18 @@ func collectionInput(in *adminpb.CollectionInput) (catalog.CollectionInput, erro
 	return out, nil
 }
 
-func collectionProto(c catalog.Collection) *adminpb.Collection {
+func collectionProto(c catalog.Collection) (*adminpb.Collection, error) {
 	out := &adminpb.Collection{
 		Id: c.ID.String(), Kind: rpc.EnumToProto[adminpb.CollectionKind](c.Kind), Name: c.Name, Etag: catalog.Etag(c.Version),
 		CreateTime: timestamppb.New(c.CreatedAt), UpdateTime: timestamppb.New(c.UpdatedAt), ProductIds: uuidStrings(c.ProductIDs),
 	}
 	if c.Kind == catalog.CollectionRule {
 		f := c.Filter
-		rf := &pb.ProductFilter{CategoryIds: uuidStrings(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, Hashtags: f.Hashtags, OnSale: f.OnSale}
+		amounts := rpc.NewAmounts(f.PriceCurrency)
+		rf := &pb.ProductFilter{CategoryIds: uuidStrings(f.CategoryIDs), PriceMin: amounts.Opt(f.PriceMin), PriceMax: amounts.Opt(f.PriceMax), Hashtags: f.Hashtags, OnSale: f.OnSale}
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
 		if f.HashtagAll {
 			rf.HashtagMatch = pb.HashtagMatch_HASHTAG_MATCH_ALL
 		}
@@ -161,7 +179,7 @@ func collectionProto(c catalog.Collection) *adminpb.Collection {
 		out.RuleFilter = rf
 		out.RuleSort = rpc.EnumToProto[pb.ProductSort](c.Sort)
 	}
-	return out
+	return out, nil
 }
 
 func uuidStrings(ids []uuid.UUID) []string {

@@ -72,7 +72,7 @@ func currentStore() model.Store {
 			StoreName: "範例小農", Description: text("介紹"),
 			Address: &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050"},
 		},
-		StoreID: 11, StoreCode: 2600000001, AccountID: 7, Version: 3, Status: model.Active, Sanctions: model.NoSanctions(),
+		StoreID: 11, StoreCode: 2600000001, AccountID: 7, Currency: "TWD", Version: 3, Status: model.Active, Sanctions: model.NoSanctions(),
 		Conditions: model.Conditions{Derived: true, Active: true, NotPendingDeletion: true, StoreName: true, Address: true},
 	}
 }
@@ -115,6 +115,17 @@ func TestUpdateMyStoreAppliesTheMask(t *testing.T) {
 	}
 	if in = m.update; in.Address == nil || !reflect.DeepEqual(*in.Address, postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"}) {
 		t.Fatalf("town only address failed: %+v", in)
+	}
+}
+
+func TestGetMyStoreReturnsTheStoreCurrency(t *testing.T) {
+	h := mustApp(t, &fakeModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	resp, err := h.GetMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyStoreRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resp.Msg.GetStore().GetCurrencyCode(); got != "TWD" {
+		t.Fatalf("currency_code = %q", got)
 	}
 }
 

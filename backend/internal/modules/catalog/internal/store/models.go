@@ -43,6 +43,7 @@ type CatalogProduct struct {
 	DeletedAt         *time.Time
 	MinPrice          int64
 	MaxPrice          int64
+	Currency          string
 	SalesCount        int32
 	FavoriteCount     int32
 	RatingAverage     float64
@@ -61,6 +62,7 @@ type CatalogProductCollection struct {
 	CategoryIds []uuid.UUID
 	PriceMin    *int64
 	PriceMax    *int64
+	Currency    *string
 	Hashtags    []string
 	HashtagAll  bool
 	StoreIds    []int64
@@ -113,6 +115,7 @@ type CatalogProductSku struct {
 	Option2Value   *string
 	Price          int64
 	CompareAtPrice *int64
+	Currency       string
 	StockQty       int32
 	DeletedAt      *time.Time
 	CreatedAt      time.Time

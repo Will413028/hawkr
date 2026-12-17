@@ -28,7 +28,7 @@ func TestClearingTheSeedDeletesWholeAuthorityOrdersAndNeverLeavesAGap(t *testing
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var seedStore, otherStore int64
 	for i, dst := range []*int64{&seedStore, &otherStore} {
-		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES ($1, $2, '店', $3, $3) RETURNING store_id`,
+		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, '店', 'TWD', $3, $3) RETURNING store_id`,
 			i+1, 100+i, now).Scan(dst); err != nil {
 			t.Fatal(err)
 		}
@@ -92,7 +92,7 @@ func TestCheckRefusesMixedAuthorityOrdersAndListsTheirIDs(t *testing.T) {
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var seedStore, otherStore int64
 	for i, dst := range []*int64{&seedStore, &otherStore} {
-		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES ($1, $2, '店', $3, $3) RETURNING store_id`,
+		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, '店', 'TWD', $3, $3) RETURNING store_id`,
 			i+1, 100+i, now).Scan(dst); err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +108,7 @@ func TestCheckRefusesMixedAuthorityOrdersAndListsTheirIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := closeTx.QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, status, current_closed_at, created_at, updated_at) VALUES (3, 100, '舊店', 'CLOSED', $1, $1, $1) RETURNING store_id`,
+	if err := closeTx.QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, status, current_closed_at, created_at, updated_at) VALUES (3, 100, '舊店', 'TWD', 'CLOSED', $1, $1, $1) RETURNING store_id`,
 		now).Scan(&oldStore); err != nil {
 		t.Fatal(err)
 	}

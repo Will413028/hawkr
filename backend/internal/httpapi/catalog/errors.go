@@ -86,13 +86,14 @@ func merge(a, b rpc.FieldPaths) rpc.FieldPaths {
 var imageRefIndex = regexp.MustCompile(`^Description\.Image\[\d+\]$`)
 
 var reasonText = map[string]string{
-	catalog.ReasonRequired:   "必填",
-	catalog.ReasonTooLong:    "太長",
-	catalog.ReasonTooMany:    "數量超過上限",
-	catalog.ReasonDuplicate:  "重複",
-	catalog.ReasonUnknown:    "不在可選的範圍內",
-	catalog.ReasonOutOfRange: "超出允許的範圍",
-	catalog.ReasonInvalid:    "格式不正確",
+	catalog.ReasonRequired:         "必填",
+	catalog.ReasonTooLong:          "太長",
+	catalog.ReasonTooMany:          "數量超過上限",
+	catalog.ReasonDuplicate:        "重複",
+	catalog.ReasonUnknown:          "不在可選的範圍內",
+	catalog.ReasonOutOfRange:       "超出允許的範圍",
+	catalog.ReasonInvalid:          "格式不正確",
+	catalog.ReasonCurrencyMismatch: "的幣別與店家幣別不符",
 }
 
 func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {

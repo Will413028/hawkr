@@ -46,12 +46,12 @@ FOR KEY SHARE;
 
 -- name: CreateStore :one
 INSERT INTO seller.stores (
-    store_code, account_id, store_name, description, contact_phone, region_code, postal_code, administrative_area, locality,
+    store_code, account_id, store_name, currency, description, contact_phone, region_code, postal_code, administrative_area, locality,
     address_line1, address_line2, prize,
     created_at, updated_at
 )
 VALUES (
-    sqlc.arg(store_code), sqlc.arg(account_id), sqlc.arg(store_name)::text, sqlc.narg(description), sqlc.narg(contact_phone),
+    sqlc.arg(store_code), sqlc.arg(account_id), sqlc.arg(store_name)::text, sqlc.arg(currency)::text, sqlc.narg(description), sqlc.narg(contact_phone),
     sqlc.narg(region_code), sqlc.narg(postal_code), sqlc.narg(administrative_area), sqlc.narg(locality),
     sqlc.narg(address_line1), sqlc.narg(address_line2), sqlc.narg(prize), sqlc.arg(now), sqlc.arg(now)
 )

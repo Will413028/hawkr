@@ -129,6 +129,9 @@ func (f *fakeModule) Product(_ context.Context, storeID int64, _ uuid.UUID) (cat
 func (f *fakeModule) OwnSku(_ context.Context, storeID int64, _ uuid.UUID) (catalog.SkuState, error) {
 	f.rec("OwnSku")
 	f.stores = append(f.stores, storeID)
+	if f.sku.Sku.Currency == "" {
+		f.sku.Sku.Currency = "TWD"
+	}
 	return f.sku, f.err
 }
 
@@ -300,13 +303,13 @@ func (r catalogTestRequest) Any() any           { return r.message }
 
 func sampleProduct() catalog.Product {
 	return catalog.Product{ID: uuid.UUID{1}, StoreID: callerStore, CategoryID: uuid.UUID{2}, Title: "山藥", Status: catalog.StatusActive,
-		Skus: []catalog.Sku{{ID: uuid.UUID{3}, Price: 100, StockQty: 4}}, Version: 3}
+		Currency: "TWD", Skus: []catalog.Sku{{ID: uuid.UUID{3}, Price: 100, Currency: "TWD", StockQty: 4}}, Version: 3}
 }
 
 func validRequestID() string { return uuid.NewV4().String() }
 
 func sampleInput() *pb.ProductInput {
-	return &pb.ProductInput{Title: "山藥", CategoryId: uuid.UUID{2}.String(), Skus: []*pb.SkuInput{{Price: 100}}}
+	return &pb.ProductInput{Title: "山藥", CategoryId: uuid.UUID{2}.String(), Skus: []*pb.SkuInput{{Price: twd(100)}}}
 }
 
 func TestSellerMethodsUseTheActingStoreForEveryCall(t *testing.T) {
@@ -546,7 +549,7 @@ func TestPublicListAndSearchInputRules(t *testing.T) {
 func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.m.page = catalog.ProductPage{Items: []catalog.ProductSummary{{ID: uuid.UUID{1}, StoreID: 7}}, Next: &catalog.ListCursor{Key: 5, ID: uuid.UUID{1}}}
+	r.m.page = catalog.ProductPage{Items: []catalog.ProductSummary{{ID: uuid.UUID{1}, StoreID: 7, Currency: "TWD"}}, Next: &catalog.ListCursor{Key: 5, ID: uuid.UUID{1}}}
 	ctx := context.Background()
 	first, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"7"}}}))
 	if err != nil {
@@ -615,6 +618,7 @@ func TestModuleErrorsMapToTheContract(t *testing.T) {
 		{"庫存預期不符", &catalog.StockMismatchError{Current: 12}, setPaths, connect.CodeAborted, "VERSION_CONFLICT", nil},
 		{"標題必填", &catalog.InvalidInputError{Field: "Title", Reason: catalog.ReasonRequired}, createPaths, connect.CodeInvalidArgument, "", []string{"product.title"}},
 		{"第二個 SKU 價格", &catalog.InvalidInputError{Field: "Skus[1].Price", Reason: catalog.ReasonOutOfRange}, updatePaths, connect.CodeInvalidArgument, "", []string{"product.skus[1].price"}},
+		{"SKU 幣別與店家不符", &catalog.InvalidInputError{Field: "Skus[0].Price", Reason: catalog.ReasonCurrencyMismatch}, createPaths, connect.CodeInvalidArgument, "", []string{"product.skus[0].price"}},
 		{"初始庫存", &catalog.InvalidInputError{Field: "Skus[0].StockQty", Reason: catalog.ReasonOutOfRange}, createPaths, connect.CodeInvalidArgument, "", []string{"product.skus[0].initial_stock"}},
 		{"描述的段落", &catalog.InvalidInputError{Field: "Description[2].Text", Reason: catalog.ReasonRequired}, createPaths, connect.CodeInvalidArgument, "", []string{"product.description[2].paragraph"}},
 		{"表格儲存格", &catalog.InvalidInputError{Field: "Description[1].Rows[3][4]", Reason: catalog.ReasonTooLong}, createPaths, connect.CodeInvalidArgument, "", []string{"product.description[1].table.rows[3].cells[4]"}},
@@ -699,7 +703,7 @@ func TestAdminGetEvidenceSnapshotReturnsTypedSnapshot(t *testing.T) {
 	r.m.evidence = catalog.EvidenceSnapshot{
 		ID: snapshotID, ProductID: productID, StoreID: callerStore, CapturedAt: fixedNow, ContentVersion: 9,
 		Content: catalog.EvidenceSnapshotContent{
-			Title: "凍結標題", CategoryID: categoryID, MinPrice: 100, MaxPrice: 200,
+			Title: "凍結標題", CategoryID: categoryID, MinPrice: 100, MaxPrice: 200, Currency: "TWD",
 			Gallery: []catalog.EvidenceSnapshotImage{{OriginalAssetID: originalID, SecureAssetID: secureID, Alt: "封面"}},
 			Description: []catalog.EvidenceSnapshotBlock{
 				{Kind: catalog.BlockParagraph, Text: "描述"},
@@ -721,7 +725,7 @@ func TestAdminGetEvidenceSnapshotReturnsTypedSnapshot(t *testing.T) {
 	if snapshot.GetSnapshotId() != snapshotID.String() || snapshot.GetProductId() != productID.String() || snapshot.GetStoreId() != rpc.FormatID(callerStore) || snapshot.GetContentVersion() != 9 || !snapshot.GetCapturedAt().AsTime().Equal(fixedNow) {
 		t.Fatalf("快照中繼資料錯誤：%+v", snapshot)
 	}
-	if snapshot.GetTitle() != "凍結標題" || snapshot.GetCategoryId() != categoryID.String() || snapshot.GetMinPrice() != 100 || snapshot.GetMaxPrice() != 200 || len(snapshot.GetGallery()) != 1 || snapshot.GetGallery()[0].GetOriginalAssetId() != originalID.String() || snapshot.GetGallery()[0].GetSecureAssetId() != secureID.String() || snapshot.GetGallery()[0].GetAlt() != "封面" || len(snapshot.GetDescription()) != 3 || snapshot.GetDescription()[0].GetParagraph() != "描述" || snapshot.GetDescription()[1].GetBulletList().GetItems()[0] != "項目" || snapshot.GetDescription()[2].GetTable().GetRows()[0].GetCells()[0] != "欄位" || len(snapshot.GetAxes()) != 1 || snapshot.GetAxes()[0].GetValues()[0] != "紅" || len(snapshot.GetSkus()) != 1 || snapshot.GetSkus()[0].GetCompareAtPrice() != compareAt || len(snapshot.GetHashtags()) != 1 || snapshot.GetHashtags()[0].GetDisplay() != "標籤" {
+	if snapshot.GetTitle() != "凍結標題" || snapshot.GetCategoryId() != categoryID.String() || snapshot.GetMinPrice().GetUnits() != 100 || snapshot.GetMaxPrice().GetUnits() != 200 || len(snapshot.GetGallery()) != 1 || snapshot.GetGallery()[0].GetOriginalAssetId() != originalID.String() || snapshot.GetGallery()[0].GetSecureAssetId() != secureID.String() || snapshot.GetGallery()[0].GetAlt() != "封面" || len(snapshot.GetDescription()) != 3 || snapshot.GetDescription()[0].GetParagraph() != "描述" || snapshot.GetDescription()[1].GetBulletList().GetItems()[0] != "項目" || snapshot.GetDescription()[2].GetTable().GetRows()[0].GetCells()[0] != "欄位" || len(snapshot.GetAxes()) != 1 || snapshot.GetAxes()[0].GetValues()[0] != "紅" || len(snapshot.GetSkus()) != 1 || snapshot.GetSkus()[0].GetCompareAtPrice().GetUnits() != compareAt || len(snapshot.GetHashtags()) != 1 || snapshot.GetHashtags()[0].GetDisplay() != "標籤" {
 		t.Fatalf("快照內容錯誤：%+v", snapshot)
 	}
 }
@@ -876,7 +880,7 @@ func TestEtagAndRequestIDReachTheModule(t *testing.T) {
 func TestStockWritesRespondWithTheAppliedStateEvenWhenTheSkuIsGone(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.m.sku = catalog.SkuState{Sku: catalog.Sku{ID: uuid.UUID{3}, Price: 100, StockQty: 7}, Availability: catalog.AvailabilityDiscontinued}
+	r.m.sku = catalog.SkuState{Sku: catalog.Sku{ID: uuid.UUID{3}, Price: 100, Currency: "TWD", StockQty: 7}, Availability: catalog.AvailabilityDiscontinued}
 	ctx := signedIn()
 	sku := uuid.UUID{3}.String()
 	adj, err := r.app.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 2, RequestId: validRequestID()}))

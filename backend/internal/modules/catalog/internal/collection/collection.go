@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -53,7 +54,7 @@ func (s *Service) Create(ctx context.Context, actor adminaudit.Actor, in model.C
 		q := s.q(ctx)
 		f, sort := ruleColumns(in)
 		row, err := q.InsertCollection(ctx, store.InsertCollectionParams{
-			ID: s.d.NewID(), Kind: string(in.Kind), Name: in.Name, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax,
+			ID: s.d.NewID(), Kind: string(in.Kind), Name: in.Name, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, Currency: currencyColumn(f),
 			Hashtags: nonNil(f.Hashtags), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, Sort: sort, At: s.d.Now(),
 		})
 		if err != nil {
@@ -88,7 +89,7 @@ func (s *Service) Update(ctx context.Context, actor adminaudit.Actor, id uuid.UU
 		}
 		f, sort := ruleColumns(in)
 		row, err := q.UpdateCollection(ctx, store.UpdateCollectionParams{
-			ID: id, Name: in.Name, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax,
+			ID: id, Name: in.Name, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, Currency: currencyColumn(f),
 			Hashtags: nonNil(f.Hashtags), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, Sort: sort, At: s.d.Now(),
 		})
 		if err != nil {
@@ -233,6 +234,15 @@ func (s *Service) checkRule(ctx context.Context, in model.CollectionInput) (mode
 	if (f.PriceMin != nil && *f.PriceMin < 0) || (f.PriceMax != nil && *f.PriceMax < 0) {
 		return in, model.Invalid("Price", model.ReasonOutOfRange)
 	}
+	priced := f.PriceMin != nil || f.PriceMax != nil
+	switch {
+	case priced && f.PriceCurrency == "":
+		return in, model.Invalid("Price", model.ReasonRequired)
+	case priced && !money.Supported(f.PriceCurrency):
+		return in, model.Invalid("Price", model.ReasonInvalid)
+	case !priced && f.PriceCurrency != "":
+		return in, model.Invalid("Price", model.ReasonInvalid)
+	}
 	if f.PriceMin != nil && f.PriceMax != nil && *f.PriceMin > *f.PriceMax {
 		return in, model.Invalid("Price", model.ReasonInvalid)
 	}
@@ -320,7 +330,7 @@ func ruleColumns(in model.CollectionInput) (model.PublicFilter, *string) {
 func convert(r store.CatalogProductCollection, ids []uuid.UUID) model.Collection {
 	c := model.Collection{
 		ID: r.ID, Kind: model.CollectionKind(r.Kind), Name: r.Name, ProductIDs: ids, Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
-		Filter: model.PublicFilter{CategoryIDs: r.CategoryIds, PriceMin: r.PriceMin, PriceMax: r.PriceMax, Hashtags: r.Hashtags, HashtagAll: r.HashtagAll, StoreIDs: r.StoreIds, OnSale: r.OnSale},
+		Filter: model.PublicFilter{CategoryIDs: r.CategoryIds, PriceMin: r.PriceMin, PriceMax: r.PriceMax, PriceCurrency: deref(r.Currency), Hashtags: r.Hashtags, HashtagAll: r.HashtagAll, StoreIDs: r.StoreIds, OnSale: r.OnSale},
 	}
 	if r.Sort != nil {
 		c.Sort = model.ProductSort(*r.Sort)
@@ -329,7 +339,7 @@ func convert(r store.CatalogProductCollection, ids []uuid.UUID) model.Collection
 }
 
 func emptyFilter(f model.PublicFilter) bool {
-	return len(f.CategoryIDs) == 0 && f.PriceMin == nil && f.PriceMax == nil && len(f.Hashtags) == 0 && !f.HashtagAll && len(f.StoreIDs) == 0 && !f.OnSale
+	return len(f.CategoryIDs) == 0 && f.PriceMin == nil && f.PriceMax == nil && f.PriceCurrency == "" && len(f.Hashtags) == 0 && !f.HashtagAll && len(f.StoreIDs) == 0 && !f.OnSale
 }
 
 func hasDuplicate[T comparable](s []T) bool {
@@ -348,4 +358,18 @@ func nonNil[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+func currencyColumn(f model.PublicFilter) *string {
+	if f.PriceCurrency == "" {
+		return nil
+	}
+	return &f.PriceCurrency
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

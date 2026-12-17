@@ -33,6 +33,7 @@ CREATE TABLE catalog.products (
     deleted_at         TIMESTAMPTZ,
     min_price          BIGINT           NOT NULL,
     max_price          BIGINT           NOT NULL,
+    currency           TEXT             NOT NULL,
     sales_count        INTEGER          NOT NULL DEFAULT 0,
     favorite_count     INTEGER          NOT NULL DEFAULT 0,
     rating_average     DOUBLE PRECISION NOT NULL DEFAULT 0,
@@ -50,6 +51,8 @@ CREATE TABLE catalog.products (
     CONSTRAINT products_status_check CHECK (status IN ('DRAFT', 'ACTIVE', 'ARCHIVED')),
     CONSTRAINT products_first_published_check CHECK (status <> 'ACTIVE' OR first_published_at IS NOT NULL),
     CONSTRAINT products_price_range_check CHECK (min_price >= 0 AND max_price >= min_price),
+    CONSTRAINT products_currency_check CHECK (currency IN ('TWD')),
+    UNIQUE (id, currency),
     CONSTRAINT products_counts_check CHECK (sales_count >= 0 AND favorite_count >= 0 AND review_count >= 0),
     CONSTRAINT products_rating_check CHECK (rating_average >= 0 AND rating_average <= 5 AND (review_count > 0 OR rating_average = 0))
 );
@@ -92,11 +95,14 @@ CREATE TABLE catalog.product_skus (
     option2_value    TEXT,
     price            BIGINT      NOT NULL,
     compare_at_price BIGINT,
+    currency         TEXT        NOT NULL,
     stock_qty        INTEGER     NOT NULL DEFAULT 0,
     deleted_at       TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL,
     updated_at       TIMESTAMPTZ NOT NULL,
     CONSTRAINT skus_price_check CHECK (price > 0),
+    CONSTRAINT skus_currency_check CHECK (currency IN ('TWD')),
+    CONSTRAINT skus_product_currency_fkey FOREIGN KEY (product_id, currency) REFERENCES catalog.products (id, currency),
     CONSTRAINT skus_compare_at_check CHECK (compare_at_price IS NULL OR compare_at_price > price),
     CONSTRAINT skus_stock_check CHECK (stock_qty >= 0),
     CONSTRAINT skus_option_order_check CHECK (option2_value IS NULL OR option1_value IS NOT NULL)
@@ -205,6 +211,7 @@ CREATE TABLE catalog.product_collections (
     category_ids UUID[]      NOT NULL DEFAULT '{}',
     price_min    BIGINT,
     price_max    BIGINT,
+    currency     TEXT,
     hashtags     TEXT[]      NOT NULL DEFAULT '{}',
     hashtag_all  BOOLEAN     NOT NULL DEFAULT false,
     store_ids    BIGINT[]    NOT NULL DEFAULT '{}',
@@ -216,6 +223,8 @@ CREATE TABLE catalog.product_collections (
     CONSTRAINT product_collections_kind_check CHECK (kind IN ('RULE', 'MANUAL')),
     CONSTRAINT product_collections_name_check CHECK (char_length(name) BETWEEN 1 AND 100),
     CONSTRAINT product_collections_price_check CHECK ((price_min IS NULL OR price_min >= 0) AND (price_max IS NULL OR price_max >= 0) AND (price_min IS NULL OR price_max IS NULL OR price_min <= price_max)),
+    CONSTRAINT product_collections_currency_check CHECK (currency IN ('TWD')),
+    CONSTRAINT product_collections_currency_price_check CHECK ((currency IS NOT NULL) = (price_min IS NOT NULL OR price_max IS NOT NULL)),
     CONSTRAINT product_collections_rule_check CHECK (
         (kind = 'RULE' AND sort IN ('LATEST', 'PRICE_ASC', 'PRICE_DESC', 'SALES', 'RATING'))
         OR (kind = 'MANUAL' AND sort IS NULL AND cardinality(category_ids) = 0 AND price_min IS NULL AND price_max IS NULL

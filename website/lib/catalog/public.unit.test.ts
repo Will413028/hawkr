@@ -9,7 +9,9 @@ import {
 	StoreCardSchema,
 	StoreCardStatus,
 } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import { minorToMoney } from "@hawkr/api/proto/money";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { twd } from "@/tests/helpers/money";
 
 const client = vi.hoisted(() => ({
 	listProducts: vi.fn(),
@@ -69,8 +71,8 @@ describe("catalog public reads", () => {
 			{
 				filter: {
 					categoryIds: ["c1"],
-					priceMin: BigInt(100),
-					priceMax: BigInt(0),
+					priceMin: minorToMoney("TWD", 100),
+					priceMax: minorToMoney("TWD", 0),
 					hashtags: ["芒果"],
 					hashtagMatch: HashtagMatch.ALL,
 					storeIds: ["s1"],
@@ -96,7 +98,14 @@ describe("catalog public reads", () => {
 
 	it("returns the search page with its token and the total's lower-bound flag", async () => {
 		client.searchProducts.mockResolvedValue({
-			products: [create(ProductSummarySchema, { id: "p1", title: "芒果" })],
+			products: [
+				create(ProductSummarySchema, {
+					id: "p1",
+					title: "芒果",
+					minPrice: twd(1),
+					maxPrice: twd(1),
+				}),
+			],
 			nextPageToken: "next",
 			totalSize: 1000,
 			totalSizeIsLowerBound: true,
@@ -161,6 +170,8 @@ describe("catalog public reads", () => {
 		const open = toProductCard(
 			create(ProductSummarySchema, {
 				id: "p1",
+				minPrice: twd(1),
+				maxPrice: twd(1),
 				store: store(StoreCardStatus.OPEN),
 			}),
 		);
@@ -173,7 +184,12 @@ describe("catalog public reads", () => {
 			),
 		]) {
 			const card = toProductCard(
-				create(ProductSummarySchema, { id: "p1", store: store(status) }),
+				create(ProductSummarySchema, {
+					id: "p1",
+					minPrice: twd(1),
+					maxPrice: twd(1),
+					store: store(status),
+				}),
 			);
 			expect(card.store).toBeUndefined();
 		}

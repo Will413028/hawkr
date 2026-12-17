@@ -168,6 +168,16 @@ func normalizeAxes(in []model.Axis) ([]model.Axis, error) {
 	return out, nil
 }
 
+func checkCurrency(currency string, skus []model.SkuInput) error {
+	for i, s := range skus {
+		f := fmt.Sprintf("Skus[%d]", i)
+		if s.Currency != currency {
+			return model.Invalid(f+".Price", model.ReasonCurrencyMismatch)
+		}
+	}
+	return nil
+}
+
 func normalizeSkus(axes []model.Axis, in []model.SkuInput) ([]model.SkuInput, error) {
 	if len(in) == 0 {
 		return nil, model.Invalid("Skus", model.ReasonRequired)

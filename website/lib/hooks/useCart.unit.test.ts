@@ -38,6 +38,8 @@ vi.mock("@/lib/i18n/ui-text", () => ({
 	useDefaultErrorText: () => defaultError,
 }));
 
+import { minorUnitsOrZero } from "@/lib/money";
+import { twd } from "@/tests/helpers/money";
 import { useCart } from "./useCart";
 
 afterEach(cleanup);
@@ -51,7 +53,7 @@ function cart(title: string) {
 		totalQuantity: 1,
 		groups: [
 			create(CartStoreGroupSchema, {
-				selectedSubtotal: BigInt(17),
+				selectedSubtotal: twd(17),
 				lines: [
 					create(CartLineSchema, {
 						skuId: "sku-1",
@@ -79,7 +81,7 @@ function cartWithLines(
 		totalQuantity: lines.length,
 		groups: [
 			create(CartStoreGroupSchema, {
-				selectedSubtotal,
+				selectedSubtotal: twd(selectedSubtotal),
 				lines: lines.map(({ skuId, title }) =>
 					create(CartLineSchema, {
 						skuId,
@@ -231,7 +233,7 @@ describe("useCart write and preview behavior", () => {
 				observations.push({
 					ready: value.selectionPreviewReady,
 					subtotal: value.groups.reduce(
-						(sum, group) => sum + group.selectedSubtotal,
+						(sum, group) => sum + minorUnitsOrZero(group.selectedSubtotal),
 						BigInt(0),
 					),
 				});
@@ -269,7 +271,9 @@ describe("useCart write and preview behavior", () => {
 				({ ready, subtotal }) => ready && subtotal === BigInt(0),
 			),
 		).toBe(false);
-		expect(hook.result.current.groups[0]?.selectedSubtotal).toBe(BigInt(200));
+		expect(hook.result.current.groups[0]?.selectedSubtotal?.units).toBe(
+			BigInt(200),
+		);
 		expect(
 			client
 				.getQueryCache()
@@ -295,7 +299,7 @@ describe("useCart write and preview behavior", () => {
 
 		expect(result.current.error).toBe("write failed");
 		expect(result.current.selectionPreviewReady).toBe(true);
-		expect(result.current.groups[0]?.selectedSubtotal).toBe(BigInt(17));
+		expect(result.current.groups[0]?.selectedSubtotal?.units).toBe(BigInt(17));
 	});
 
 	it("does not resubscribe to cart updates when the default empty selection rerenders", async () => {

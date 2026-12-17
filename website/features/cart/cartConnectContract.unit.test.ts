@@ -65,6 +65,7 @@ vi.mock("@/components/ui/Button", async () => {
 import { NextIntlClientProvider } from "next-intl";
 import { addToCart } from "@/lib/cart";
 import messages from "@/messages/zh-TW.json";
+import { twd } from "@/tests/helpers/money";
 import { clampCartQuantity } from "./CartClient";
 import { CartProductTile } from "./components/CartProductTile";
 import { SellerGroupCard } from "./components/SellerGroupCard";
@@ -102,7 +103,7 @@ describe("cart Connect contract", () => {
 		const group = create(CartStoreGroupSchema, {
 			store: create(StoreCardSchema, { id: "store-1", name: "店家" }),
 			lines: [item],
-			selectedSubtotal: BigInt(10),
+			selectedSubtotal: twd(10),
 			shippingFeePreview: { fee: { case: "notConfigured", value: true } },
 		});
 		const html = renderToStaticMarkup(

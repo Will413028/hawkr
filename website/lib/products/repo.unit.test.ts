@@ -14,6 +14,7 @@ import {
 	type UpdateProductRequest,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { describe, expect, it } from "vitest";
+import { twd } from "@/tests/helpers/money";
 import { BATCH_ARCHIVE_MAX, createProductRepo } from "./repo";
 
 const UUID4 =
@@ -86,11 +87,8 @@ describe("product repo", () => {
 				return { product: { id: "p1", etag: "e1" } };
 			},
 		});
-		await repo.create({ title: "A", skus: [{ price: BigInt(10) }] });
-		await repo.create(
-			{ title: "A", skus: [{ price: BigInt(10) }] },
-			"fixed-id",
-		);
+		await repo.create({ title: "A", skus: [{ price: twd(10) }] });
+		await repo.create({ title: "A", skus: [{ price: twd(10) }] }, "fixed-id");
 		expect(seen[0]?.requestId).toMatch(UUID4);
 		expect(seen[1]?.requestId).toBe("fixed-id");
 		expect(seen[0]?.product?.title).toBe("A");

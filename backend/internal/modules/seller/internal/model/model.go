@@ -178,6 +178,7 @@ type Store struct {
 	Profile
 	StoreID, StoreCode, AccountID int64
 	Version                       int64
+	Currency                      string
 	Status                        Status
 	Sanctions                     *Sanctions
 	Conditions                    Conditions

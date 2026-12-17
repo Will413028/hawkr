@@ -145,6 +145,25 @@ test("Connect 轉送：只放行白名單 service 與它的方法", async () => 
 	}
 });
 
+test("Connect 轉送：SellerAppService 只放行 GetMyStore", async () => {
+	const handler = await post();
+	const stub = stubFetch();
+	const service = "hawkr.seller.v1alpha1.SellerAppService";
+	try {
+		for (const method of ["UpdateMyStore", "SubmitKYC", "CloseMyStore"]) {
+			const res = await handler(request(), ctx(service, method));
+			expect(res.status).toBe(404);
+		}
+		expect(stub.calls.length).toBe(0);
+		const ok = await handler(request(), ctx(service, "GetMyStore"));
+		expect(ok.status).toBe(200);
+		expect(stub.calls.length).toBe(1);
+		expect(stub.calls[0].url.endsWith(`/${service}/GetMyStore`)).toBe(true);
+	} finally {
+		stub.restore();
+	}
+});
+
 test("Connect 轉送：拒絕非 JSON／proto 的內容型別", async () => {
 	const handler = await post();
 	const stub = stubFetch();

@@ -290,7 +290,7 @@ func (f *visibilityFixture) product(storeID, accountID int64, status catalog.Pro
 	}
 	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: accountID}, catalog.ProductInput{
 		Title: fmt.Sprintf("商品 %d", f.seq), CategoryID: leaf, Gallery: []catalog.Image{{Token: fmt.Sprintf("img-%d", f.seq)}},
-		Skus: []catalog.SkuInput{{Price: 120, StockQty: stock}},
+		Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: stock}},
 	}, nil)
 	if err != nil {
 		f.t.Fatal(err)
@@ -323,7 +323,7 @@ func (f *visibilityFixture) productWithoutImages(storeID, accountID int64) catal
 	}
 	f.seq++
 	p, err := f.catalog.CreateProduct(context.Background(), storeID, media.Uploader{ID: accountID}, catalog.ProductInput{
-		Title: fmt.Sprintf("無圖片商品 %d", f.seq), CategoryID: leaf, Skus: []catalog.SkuInput{{Price: 120, StockQty: 5}},
+		Title: fmt.Sprintf("無圖片商品 %d", f.seq), CategoryID: leaf, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}},
 	}, nil)
 	if err != nil {
 		f.t.Fatal(err)
@@ -572,7 +572,7 @@ func TestMeasureCreatedHidesProductAndSellerCannotReactivate(t *testing.T) {
 	if _, err := f.catalog.SetProductStatus(ctx, storeID, p.ID, p.Version, catalog.StatusActive, nil); !errors.Is(err, catalog.ErrActiveMeasure) {
 		t.Fatalf("措施期間切回 ACTIVE 應拒絕：%v", err)
 	}
-	in := catalog.ProductInput{Title: "措施期間仍可編輯", CategoryID: p.CategoryID, Gallery: p.Gallery, Skus: []catalog.SkuInput{{Price: p.Skus[0].Price, StockQty: p.Skus[0].StockQty}}}
+	in := catalog.ProductInput{Title: "措施期間仍可編輯", CategoryID: p.CategoryID, Gallery: p.Gallery, Skus: []catalog.SkuInput{{Currency: "TWD", Price: p.Skus[0].Price, StockQty: p.Skus[0].StockQty}}}
 	updated, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, p.ID, p.Version, in, nil)
 	if err != nil || updated.Status != catalog.StatusArchived || updated.Title != in.Title {
 		t.Fatalf("措施期間仍可編輯且狀態不變：product=%+v err=%v", updated, err)
@@ -714,7 +714,7 @@ func TestSnapshotEqualsContentAtCreationAndSurvivesEdits(t *testing.T) {
 	in := catalog.ProductInput{
 		Title: "編輯後標題", CategoryID: p.CategoryID, Gallery: p.Gallery,
 		Description: []catalog.Block{{Kind: catalog.BlockParagraph, Text: "編輯後描述"}},
-		Skus:        []catalog.SkuInput{{Price: p.Skus[0].Price + 10, StockQty: p.Skus[0].StockQty}}, Hashtags: []string{"edited"},
+		Skus:        []catalog.SkuInput{{Currency: "TWD", Price: p.Skus[0].Price + 10, StockQty: p.Skus[0].StockQty}}, Hashtags: []string{"edited"},
 	}
 	if _, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, p.ID, p.Version, in, nil); err != nil {
 		t.Fatal(err)
@@ -741,7 +741,7 @@ func TestOriginalImageDeletedAfterEditButSecureCopyKept(t *testing.T) {
 	}
 	secureID := snapshot.Content.Gallery[0].SecureAssetID
 	f.seq++
-	in := catalog.ProductInput{Title: p.Title, CategoryID: p.CategoryID, Gallery: []catalog.Image{{Token: fmt.Sprintf("replacement-%d", f.seq)}}, Skus: []catalog.SkuInput{{Price: p.Skus[0].Price, StockQty: p.Skus[0].StockQty}}}
+	in := catalog.ProductInput{Title: p.Title, CategoryID: p.CategoryID, Gallery: []catalog.Image{{Token: fmt.Sprintf("replacement-%d", f.seq)}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: p.Skus[0].Price, StockQty: p.Skus[0].StockQty}}}
 	if _, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, p.ID, p.Version, in, nil); err != nil {
 		t.Fatal(err)
 	}

@@ -75,15 +75,19 @@ func (p *Presenter) Summaries(ctx context.Context, items []catalog.ProductSummar
 		if err := rpc.ObjectKey(s.CoverKey); err != nil {
 			return nil, err
 		}
+		amounts := rpc.NewAmounts(s.Currency)
 		out[i] = &pb.ProductSummary{
 			Id: s.ID.String(), Store: cards[s.StoreID], CategoryId: s.CategoryID.String(), Title: s.Title,
 			CoverImage:       p.images.Image(s.CoverKey),
 			Availability:     availability(catalog.AvailabilityOf(s.Status, s.TotalStock > 0)),
 			FirstPublishTime: optTime(s.FirstPublishedAt),
-			MinPrice:         s.MinPrice, MaxPrice: s.MaxPrice, SalesCount: s.SalesCount, FavoriteCount: s.FavoriteCount,
+			MinPrice:         amounts.Of(s.MinPrice), MaxPrice: amounts.Of(s.MaxPrice), SalesCount: s.SalesCount, FavoriteCount: s.FavoriteCount,
 			RatingAverage: rating(s.RatingAverage, s.ReviewCount), ReviewCount: s.ReviewCount,
-			CompareAtMinPrice: s.CompareAtMinPrice, CompareAtMaxPrice: s.CompareAtMaxPrice,
+			CompareAtMinPrice: amounts.Opt(s.CompareAtMinPrice), CompareAtMaxPrice: amounts.Opt(s.CompareAtMaxPrice),
 			SingleSkuId: optUUID(s.SingleSkuID),
+		}
+		if err := amounts.Err(); err != nil {
+			return nil, err
 		}
 	}
 	return out, nil
@@ -98,14 +102,19 @@ func (p *Presenter) Product(ctx context.Context, pr catalog.Product) (*pb.Produc
 	if err != nil {
 		return nil, err
 	}
-	return &pb.Product{
+	amounts := rpc.NewAmounts(pr.Currency)
+	out := &pb.Product{
 		Id: pr.ID.String(), Store: cards[pr.StoreID], CategoryId: pr.CategoryID.String(), Title: pr.Title,
 		Availability:     availability(catalog.AvailabilityOf(pr.Status, v.inStock)),
 		FirstPublishTime: optTime(pr.FirstPublishedAt),
-		MinPrice:         pr.MinPrice, MaxPrice: pr.MaxPrice, SalesCount: pr.SalesCount, FavoriteCount: pr.FavoriteCount,
+		MinPrice:         amounts.Of(pr.MinPrice), MaxPrice: amounts.Of(pr.MaxPrice), SalesCount: pr.SalesCount, FavoriteCount: pr.FavoriteCount,
 		RatingAverage: rating(pr.RatingAverage, pr.ReviewCount), ReviewCount: pr.ReviewCount,
 		Gallery: v.gallery, Description: v.description, Axes: v.axes, Skus: v.skus, Hashtags: v.hashtags,
-	}, nil
+	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 type view struct {
@@ -131,10 +140,14 @@ func newView(images rpc.Images, p catalog.Product, withAsset bool) (view, error)
 	}
 	for _, s := range p.Skus {
 		v.inStock = v.inStock || s.StockQty > 0
+		amounts := rpc.NewAmounts(s.Currency)
 		v.skus = append(v.skus, &pb.Sku{
-			Id: s.ID.String(), Option1: s.Option1, Option2: s.Option2, Price: s.Price, CompareAtPrice: s.CompareAtPrice,
+			Id: s.ID.String(), Option1: s.Option1, Option2: s.Option2, Price: amounts.Of(s.Price), CompareAtPrice: amounts.Opt(s.CompareAtPrice),
 			StockQty: s.StockQty, Availability: availability(catalog.AvailabilityOf(p.Status, s.StockQty > 0)),
 		})
+		if err := amounts.Err(); err != nil {
+			return v, err
+		}
 	}
 	for _, h := range p.Hashtags {
 		v.hashtags = append(v.hashtags, &pb.ProductHashtag{Name: h.Name, Display: h.Display})
@@ -201,15 +214,20 @@ func sellerProduct(images rpc.Images, p catalog.Product) (*pb.SellerProduct, err
 	if err != nil {
 		return nil, err
 	}
-	return &pb.SellerProduct{
+	amounts := rpc.NewAmounts(p.Currency)
+	out := &pb.SellerProduct{
 		Id: p.ID.String(), CategoryId: p.CategoryID.String(), Title: p.Title, Status: rpc.EnumToProto[pb.ProductStatus](p.Status),
 		FirstPublishTime: optTime(p.FirstPublishedAt),
-		MinPrice:         p.MinPrice, MaxPrice: p.MaxPrice, SalesCount: p.SalesCount, FavoriteCount: p.FavoriteCount,
+		MinPrice:         amounts.Of(p.MinPrice), MaxPrice: amounts.Of(p.MaxPrice), SalesCount: p.SalesCount, FavoriteCount: p.FavoriteCount,
 		RatingAverage: rating(p.RatingAverage, p.ReviewCount), ReviewCount: p.ReviewCount,
 		Gallery: v.gallery, Description: v.description, Axes: v.axes, Skus: v.skus, Hashtags: v.hashtags,
 		LowStockThreshold: p.LowStockThreshold, Etag: catalog.Etag(p.Version),
 		CreateTime: timestamppb.New(p.CreatedAt), UpdateTime: timestamppb.New(p.UpdatedAt),
-	}, nil
+	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func sellerSummaries(images rpc.Images, items []catalog.ProductSummary) ([]*pb.SellerProductSummary, error) {
@@ -218,25 +236,31 @@ func sellerSummaries(images rpc.Images, items []catalog.ProductSummary) ([]*pb.S
 		if err := rpc.ObjectKey(s.CoverKey); err != nil {
 			return nil, err
 		}
+		amounts := rpc.NewAmounts(s.Currency)
 		out[i] = &pb.SellerProductSummary{
 			Id: s.ID.String(), CategoryId: s.CategoryID.String(), Title: s.Title, CoverImage: images.Image(s.CoverKey),
 			Status: rpc.EnumToProto[pb.ProductStatus](s.Status), FirstPublishTime: optTime(s.FirstPublishedAt),
-			MinPrice: s.MinPrice, MaxPrice: s.MaxPrice, SalesCount: s.SalesCount, FavoriteCount: s.FavoriteCount,
+			MinPrice: amounts.Of(s.MinPrice), MaxPrice: amounts.Of(s.MaxPrice), SalesCount: s.SalesCount, FavoriteCount: s.FavoriteCount,
 			RatingAverage: rating(s.RatingAverage, s.ReviewCount), ReviewCount: s.ReviewCount,
 			TotalStock: s.TotalStock, LowStockThreshold: s.LowStockThreshold, Etag: catalog.Etag(s.Version),
 			CreateTime:        timestamppb.New(s.CreatedAt),
-			CompareAtMinPrice: s.CompareAtMinPrice, CompareAtMaxPrice: s.CompareAtMaxPrice,
+			CompareAtMinPrice: amounts.Opt(s.CompareAtMinPrice), CompareAtMaxPrice: amounts.Opt(s.CompareAtMaxPrice),
+		}
+		if err := amounts.Err(); err != nil {
+			return nil, err
 		}
 	}
 	return out, nil
 }
 
-func sellerSku(st catalog.SkuState) *pb.Sku {
+func sellerSku(st catalog.SkuState) (*pb.Sku, error) {
 	s := st.Sku
-	return &pb.Sku{
-		Id: s.ID.String(), Option1: s.Option1, Option2: s.Option2, Price: s.Price, CompareAtPrice: s.CompareAtPrice,
+	amounts := rpc.NewAmounts(s.Currency)
+	out := &pb.Sku{
+		Id: s.ID.String(), Option1: s.Option1, Option2: s.Option2, Price: amounts.Of(s.Price), CompareAtPrice: amounts.Opt(s.CompareAtPrice),
 		StockQty: s.StockQty, Availability: availability(st.Availability),
 	}
+	return out, amounts.Err()
 }
 
 func availability(a catalog.Availability) pb.ProductAvailability {

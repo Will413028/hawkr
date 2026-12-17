@@ -33,7 +33,7 @@ func (f *fixture) productInput(t *testing.T, title string) catalog.ProductInput 
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1`).Scan(&leaf); err != nil {
 		t.Fatal(err)
 	}
-	return catalog.ProductInput{Title: title, CategoryID: leaf, Skus: []catalog.SkuInput{{Price: 100}}, Gallery: []catalog.Image{{Token: fmt.Sprintf("prod-tok-%d", f.next())}}}
+	return catalog.ProductInput{Title: title, CategoryID: leaf, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: fmt.Sprintf("prod-tok-%d", f.next())}}}
 }
 
 func (f *fixture) uploader(storeID int64) media.Uploader {

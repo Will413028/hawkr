@@ -11,9 +11,11 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -80,6 +82,26 @@ var declarations = map[string]declaration{
 const inquiryReason = "詢問以帳號為範圍，店家關閉後開放中的詢問仍必須能讀與回覆"
 
 const appealReason = "措施、申覆與解除請求以帳號為範圍，所有店家都已關閉的帳號仍受措施、必須還能申覆與請求解除"
+
+const notDelegableReason = "代行不可用：這個方法屬於店主本人的帳號、開通、金流或申覆，代行 session 沒有對應的能力"
+
+var delegatedMethods = map[string]moddelegation.DelegatedMethod{
+	sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure: {
+		Capability: moddelegation.CapabilityStorefrontRead, Action: moddelegation.AuditStorefrontRead, Resource: moddelegation.ResourceStorefront,
+	},
+}
+
+var DelegatedDeclaration = delegatedDeclaration(declarations, delegatedMethods)
+
+func delegatedDeclaration(table map[string]declaration, delegated map[string]moddelegation.DelegatedMethod) httpdelegation.Declaration {
+	excluded := map[string]string{}
+	for p := range table {
+		if _, ok := delegated[p]; !ok {
+			excluded[p] = notDelegableReason
+		}
+	}
+	return httpdelegation.Declaration{Service: serviceDescriptor(), Methods: delegated, NotDelegable: excluded}
+}
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {
 	return pb.File_hawkr_seller_v1alpha1_seller_proto.Services().ByName("SellerAppService")
@@ -149,6 +171,12 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 	d, ok := i.table[procedure]
 	if !ok {
 		return ctx, fmt.Errorf("httpapi/seller：%s 沒有授權宣告", procedure)
+	}
+	if _, delegated := httpdelegation.CallerFrom(ctx); delegated == nil {
+		if _, ok := delegatedMethods[procedure]; !ok {
+			return ctx, fmt.Errorf("httpapi/seller：%s 不接受代行 session", procedure)
+		}
+		return ctx, nil
 	}
 	p, ok := rpc.PrincipalFrom(ctx)
 	if d.exemptReason != "" {

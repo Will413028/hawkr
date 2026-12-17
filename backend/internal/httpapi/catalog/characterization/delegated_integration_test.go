@@ -111,7 +111,7 @@ func (m *monolith) auditRows(t *testing.T, sessionID int64, action, result strin
 }
 
 func delegatedInput(category, title string) *pb.ProductInput {
-	return &pb.ProductInput{Title: title, CategoryId: category, Skus: []*pb.SkuInput{{Price: 300, InitialStock: 5}},
+	return &pb.ProductInput{Title: title, CategoryId: category, Skus: []*pb.SkuInput{{Price: twd(300), InitialStock: 5}},
 		Gallery: []*pb.ImageInput{{Source: &pb.ImageInput_StagedToken{StagedToken: newImageToken()}}}}
 }
 

@@ -695,7 +695,7 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 			ids[i] = uuid.NewV7()
 			account := int64(200000 + i)
 			var storeID int64
-			if err := c.QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES ($1, $2, 'x', $3, $3) RETURNING store_id`,
+			if err := c.QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, 'x', 'TWD', $3, $3) RETURNING store_id`,
 				3100000000+int64(i), account, now).Scan(&storeID); err != nil {
 				return err
 			}

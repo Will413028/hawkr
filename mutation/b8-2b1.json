@@ -5,7 +5,7 @@
    "test": "internal/platform/postaladdr ^TestTWCountyTownMismatchRejected$",
    "why": "拿掉 TW 縣市與鄉鎮前綴一致檢查，縣市與鄉鎮不符的地址會被放行"},
   {"id": "seller-policy-allows-non-tw", "stack": "go", "file": "backend/internal/platform/postaladdr/postaladdr.go",
-   "old": "return Policy{valid: true, minLines: 0, regions: []string{regionTW}}",
+   "old": "return Policy{valid: true, minLines: 0, regions: []string{SellerRegion}}",
    "new": "return Policy{valid: true, minLines: 0, regions: append(EnabledRegions(), \"US\")}",
    "test": "internal/platform/postaladdr ^TestSellerRejectsNonTW$",
    "why": "ForSeller 放行非 TW 國家（A2 只收台灣店家地址）"},

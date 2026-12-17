@@ -13,7 +13,7 @@ func baseInput() model.ProductInput {
 	return model.ProductInput{
 		Title: "山藥", CategoryID: uuid.NewV7(), Hashtags: []string{"#a"},
 		Gallery: []model.Image{{Token: "t1"}},
-		Skus:    []model.SkuInput{{Price: 100, StockQty: 3}},
+		Skus:    []model.SkuInput{{Currency: "TWD", Price: 100, StockQty: 3}},
 	}
 }
 

@@ -80,7 +80,7 @@ func TestAdminCollectionRoundTripsTheRule(t *testing.T) {
 	cat, lo := uuid.NewV7(), int64(100)
 	_, err := r.adm.CreateCollection(adminCtx(), connect.NewRequest(&adminpb.CreateCollectionRequest{Collection: &adminpb.CollectionInput{
 		Kind: adminpb.CollectionKind_COLLECTION_KIND_RULE, Name: "特價",
-		RuleFilter: &pb.ProductFilter{CategoryIds: []string{cat.String()}, PriceMin: &lo, StoreIds: []string{"12"}, OnSale: true, HashtagMatch: pb.HashtagMatch_HASHTAG_MATCH_ALL},
+		RuleFilter: &pb.ProductFilter{CategoryIds: []string{cat.String()}, PriceMin: twd(lo), StoreIds: []string{"12"}, OnSale: true, HashtagMatch: pb.HashtagMatch_HASHTAG_MATCH_ALL},
 		RuleSort:   pb.ProductSort_PRODUCT_SORT_SALES,
 	}}))
 	if err != nil {

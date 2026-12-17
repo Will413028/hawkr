@@ -10,8 +10,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
 
+const SellerRegion = "TW"
+
 const (
-	regionTW      = "TW"
+	regionTW      = SellerRegion
 	maxLines      = 2
 	maxLineRunes  = 255
 	maxPostalCode = 16
@@ -46,7 +48,7 @@ func ForShipping() Policy {
 }
 
 func ForSeller() Policy {
-	return Policy{valid: true, minLines: 0, regions: []string{regionTW}}
+	return Policy{valid: true, minLines: 0, regions: []string{SellerRegion}}
 }
 
 func Normalize(a Address, p Policy, field string) (Address, error) {

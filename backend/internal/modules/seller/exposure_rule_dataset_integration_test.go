@@ -236,7 +236,7 @@ func TestStoreNameCheckRejectsEveryUnicodeSpaceAtEitherEnd(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	insert := `INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES ($1, $1, $2, $3, $3)`
+	insert := `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $1, $2, 'TWD', $3, $3)`
 	code := int64(3100000000)
 	var spaces []rune
 	for r := rune(0); r <= unicode.MaxRune; r++ {
