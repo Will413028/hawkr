@@ -193,6 +193,22 @@ POST /v1/transfers amount=335   （退款失敗後）  → {"id":"tr_3UnhqrRPCx5
 - 收款的 `amount_refunded` 在失敗後回到 0。
 - 量到的範圍：兩筆、測試卡模擬的失敗（先 `succeeded` 後 `failed`）。
 
+## F10 轉帳被撤回後，來源額度回來（量到）
+
+對 `ch_3Unho1RPCx5baPmE1sCFz8on`（33300 twd，毛額 1005）在 2026-12-17 16:53 UTC 依序送出：
+
+| 請求 | 結果 |
+|---|---|
+| 轉 335 → A | 成功 `tr_3Unho1RPCx5baPmE1PUVKMTG` |
+| 退款 11100 twd | `re_3Unho1RPCx5baPmE11Zd1LoN`，入帳 −335 |
+| 轉 336 → B | 拒絕：`…must not exceed the source amount of $6.70. (… there are already 1 transfers using this source, amounting to $3.35.)` |
+| 撤回 `tr_3Unho1RPCx5baPmE1PUVKMTG` 335 | 成功 `trr_1UnhwDRPCx5baPmE8dx8Jg2z` |
+| 轉 671 → B | 拒絕：`…must not exceed the source amount of $6.70.` |
+| 轉 670 → B | 成功 `tr_3Unho1RPCx5baPmE1Z2C9ouO` |
+
+- 來源額度＝入帳毛額 − 非失敗退款的入帳金額 −（已轉帳 − 已撤回）。一張訂單轉帳後退款並撤回，不佔用同一筆付款其他訂單的額度。
+- 量到的範圍：一筆、全額撤回。
+
 ## 對 2b5a3c 設計的含意（推論，不是量到的）
 
 1. adapter 的 Stripe 小數位表：TWD 是 2；送出時訂單金額（元）× 100。
@@ -211,4 +227,4 @@ POST /v1/transfers amount=335   （退款失敗後）  → {"id":"tr_3UnhqrRPCx5
 
 ## 留在 sandbox 的測試物件
 
-平台餘額 `pending` 在最後一次讀取時是 −559 usd，之後又有一筆收款（淨額 936）、兩筆轉帳（300、370）、一筆退款（−335）與一筆撤回（＋405），最後這段的餘額沒有再讀。F6 又加一筆收款 `ch_3UnhGsRPCx5baPmE0fpTBBDD`（未退）與兩筆退款；`ch_3UnfI7RPCx5baPmE1BIHtVBU` 剩 19 twd 未退。F7–F9（2026-12-17 16:45 UTC）再加四筆 33300 twd 的收款（`transfer_group=spike-2b5a3d1`）、三筆退款（一筆成功、兩筆失敗）與三筆轉到帳戶 A 的轉帳（1005、670、335）。都是測試模式的物件，不需要清除。
+平台餘額 `pending` 在最後一次讀取時是 −559 usd，之後又有一筆收款（淨額 936）、兩筆轉帳（300、370）、一筆退款（−335）與一筆撤回（＋405），最後這段的餘額沒有再讀。F6 又加一筆收款 `ch_3UnhGsRPCx5baPmE0fpTBBDD`（未退）與兩筆退款；`ch_3UnfI7RPCx5baPmE1BIHtVBU` 剩 19 twd 未退。F7–F9（2026-12-17 16:45 UTC）再加四筆 33300 twd 的收款（`transfer_group=spike-2b5a3d1`）、三筆退款（一筆成功、兩筆失敗）與三筆轉到帳戶 A 的轉帳（1005、670、335）；F10 再加一筆退款、一筆轉帳與撤回（A，335）、一筆轉帳（B，670）。都是測試模式的物件，不需要清除。
