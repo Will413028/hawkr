@@ -108,12 +108,12 @@
 | 表 | 既有欄（訂單幣別） | 新增欄 |
 |---|---|---|
 | `payments` | `amount` | `currency`；`settlement_currency`、`settlement_amount`（入帳毛額）、`settlement_fee`、`exchange_rate`：四欄同時為空（還沒讀到）或同時有值 |
-| `payment_orders` | `amount` | `currency`；`settlement_amount`（這張訂單分到的入帳毛額，見 3），與付款列的入帳欄同時填 |
+| `payment_orders` | `amount` | `currency`；`settlement_currency`、`settlement_amount`（這張訂單分到的入帳毛額，見 3），與付款列的入帳欄同時填 |
 | `transfers` | `amount`（賣家應得）、`reversed_amount` | `currency`；`settlement_currency`、`settlement_amount`（實際轉出）、`settlement_due`（應轉，與實轉不同時才有意義，見 Q1 末段）、`settlement_reversed_amount` |
 | `refunds` | `amount`、`reversal_amount`、`reversal_recovered`、`topup_reversed_amount` | `currency`；`settlement_currency`、`settlement_amount`（實際從平台扣的）、`exchange_rate`，讀到才填；撤回與補差額的三個金額欄各加一個入帳幣別的對應欄 |
 | `refund_reversals` | `amount` | `currency`；`settlement_currency`、`settlement_amount` |
 
-- 子表存 `currency` 是 `payment-currency-brief.md`「一併定下」已定的；`settlement_currency` 同一做法。兩者都以包含幣別的複合外鍵指向付款列，資料庫保證與付款列相同，不靠寫入端自律。
+- 子表存 `currency` 是 `payment-currency-brief.md`「一併定下」已定的；`settlement_currency` 同一做法。兩者都以包含幣別的複合外鍵逐層指（子表指 `payment_orders`，`payment_orders` 指 `payments`），資料庫保證與付款列相同，不靠寫入端自律。
 - 金流商以訂單幣別入帳時，入帳欄等於訂單欄、匯率是 1，走同一條路徑，不分支。
 - 與 ADR 修訂「付款、退款、轉帳各列存入帳幣別、金額、手續費、匯率」字面的差別：手續費只有付款列有（退款的手續費恆為 0，事實 5；轉帳沒有手續費）；匯率只有付款列與退款列有（轉帳與撤回在入帳幣別內，不換匯，F5）。沒有值可存的欄不建，ADR 那一句在第 7 節一併修訂。
 - 匯率只用來記錄與呈現，不參與任何金額計算；欄位用 `NUMERIC`，adapter 從金流商回應的原始 JSON 數字字面解析成十進位，不經 `float64`。
@@ -181,8 +181,8 @@
 |---|---|---|---|---|
 | N1 | blocking | Q1 選項 B「合計恆等於來源額度」、Q1 末段、設計 4 | 等式只在每張訂單都不為負時成立。訂單在轉帳前全額退款且匯率上升時，退款扣的金額超過它分到的入帳毛額，超出的部分吃掉同一筆付款其他店的來源額度，金額隨匯率與訂單大小放大，不是「每筆最多 1 個最小單位」。例：兩張訂單分到 335 與 670，前者全額退款時匯率漲 1.5% 扣 340，額度剩 665，另一家店少 5（由 F3、F6 推算，沒有實測）。同一件事發生在轉帳後則由平台負擔（撤回上限）。超出的部分只能落在別店或平台；落在平台就要不帶來源的轉帳與平台可用餘額。A、B 都躲不掉這一題 | open，交 Will（見 Q1 的補充題） |
 | N2 | should | 設計 4、事實 6 | 量到的退款都是 `succeeded`；`pending` 的退款有沒有入帳金額沒有量。沒有的話，撤回與轉帳都要等它，回到 payment ADR D69 刻意避開的互等 | open，2b5a3d1 在 sandbox 補測後定 |
-| N3 | should | 設計 1 複合外鍵 | 子表只指向 `payment_orders`，而 `payment_orders` 的新增欄沒有 `settlement_currency`，複合外鍵指不到付款列 | open，`payment_orders` 加 `settlement_currency`、外鍵逐層指 |
-| N4 | should | 設計 7 | 選 B 會推翻 ADR 修訂與計畫 D23 的轉帳算式「賣家應得 × 該筆收款的匯率」，文件沒點名要改這兩處 | open，選 B 時兩處一併修訂 |
+| N3 | should | 設計 1 複合外鍵 | 子表只指向 `payment_orders`，而 `payment_orders` 的新增欄沒有 `settlement_currency`，複合外鍵指不到付款列 | fixed（設計 1 已改；核對：`rg -n 'settlement_currency' ` 本檔的 `payment_orders` 列） |
+| N4 | should | 設計 7 | 選 B 會推翻 ADR 修訂與計畫 D23 的轉帳算式「賣家應得 × 該筆收款的匯率」，文件沒點名要改這兩處 | fixed（payment ADR 2026-12-18 修訂取代該算式；計畫 D23 加註） |
 | N5 | nit | 設計 1 `settlement_due` | 必要條件取決於 N1 的結論 | open，隨 N1 |
 
 ### Q1 的補充題（N1）
@@ -196,3 +196,10 @@
 
 Q1 選 A 時必然是 X（A 本來就需要補足機制）。Q1 選 B 時 X、Y 都可以。沒有建議：兩輪審查後這一題仍未收斂，取決於平台是否願意為 Stripe 餘額存入資金。
 
+## 決定
+
+- Q1：B（Will 2026-12-18），計畫 D24。建議為 B。
+- Q2：A（Will 2026-12-18），計畫 D25。
+- Q1 補充題（N1）：未決，計畫 D26；擋 2b5a3d1 的轉帳。Q1 選 B 之後，「Q1 選項 B」「選 B 之後還剩的一種零頭」「設計 4」裡寫的「合計恆等於來源額度」「每筆最多 1 個最小單位」以 N1 的更正為準。
+- N2、N5：open，隨 D26 與 2b5a3d1 的 sandbox 補測處理。
+- ADR：`docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`「修訂：退款匯差照金流商實際扣的金額算、最低收款額」。
