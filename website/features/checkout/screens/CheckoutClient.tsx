@@ -33,7 +33,7 @@ import { useBFCacheReset } from "@/lib/hooks/useBFCacheReset";
 import { EMPTY_SKU_IDS, useCart } from "@/lib/hooks/useCart";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { imageUri } from "@/lib/media/image";
-import { minorUnits, minorUnitsOrZero } from "@/lib/money";
+import { minorUnits, minorUnitsOrZero } from "@/lib/money/minor-units";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { queryKeys } from "@/lib/query/keys";
 

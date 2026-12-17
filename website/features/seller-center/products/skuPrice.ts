@@ -7,7 +7,7 @@ import {
 	draftFromProduct,
 	toProductInput,
 } from "@/features/product-editor/model";
-import { minorUnits, minorUnitsOrZero } from "@/lib/money";
+import { minorUnits, minorUnitsOrZero } from "@/lib/money/minor-units";
 import type { ProductInput } from "@/lib/products/repo";
 
 export interface SkuPriceEdit {

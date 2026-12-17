@@ -15,7 +15,7 @@ import type { CatalogCategory } from "@/lib/catalog/public";
 import { productCardToItem } from "@/lib/market/productItem";
 import type { MarketProductItem } from "@/lib/market/types";
 import { imageUri } from "@/lib/media/image";
-import { minorNumber } from "@/lib/money";
+import { minorNumber } from "@/lib/money/minor-units";
 import type { ProductFilter } from "@/lib/products/repo";
 import { type PublicStoreView, storeViewOf } from "./public-store";
 import { hasCapability, type MyStore } from "./store";

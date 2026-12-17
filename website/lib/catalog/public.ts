@@ -13,7 +13,7 @@ import { DEFAULT_CURRENCY, minorToMoney } from "@hawkr/api/proto/money";
 import { catalogPublicClient } from "@/lib/connect/catalog";
 import type { PublicTransportOptions } from "@/lib/connect/transport";
 import { imageUri } from "@/lib/media/image";
-import { minorNumber } from "@/lib/money";
+import { minorNumber } from "@/lib/money/minor-units";
 
 export type { Product };
 export { ProductAvailability, ProductSort };

@@ -7,7 +7,7 @@ import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
 import type { CartLine } from "@/lib/cart";
 import { imageUri } from "@/lib/media/image";
-import { minorUnits } from "@/lib/money";
+import { minorUnits } from "@/lib/money/minor-units";
 
 interface Props {
 	item: CartLine;

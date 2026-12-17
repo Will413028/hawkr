@@ -7,7 +7,7 @@ import type {
 	Product,
 	ProductAvailability,
 } from "@/lib/catalog/public";
-import { minorNumber } from "@/lib/money";
+import { minorNumber } from "@/lib/money/minor-units";
 
 export interface DetailSku {
 	id: string;

@@ -7,7 +7,7 @@ import Avatar from "@/components/shared/Avatar";
 import Button from "@/components/ui/Button";
 import { selectedPurchasableLineCount } from "@/features/cart/cartSelection";
 import type { CartLine, CartStoreGroup } from "@/lib/cart";
-import { minorUnits, minorUnitsOrZero } from "@/lib/money";
+import { minorUnits, minorUnitsOrZero } from "@/lib/money/minor-units";
 import { storeLocation } from "@/lib/seller/store-location";
 import { storeCardView } from "@/lib/seller/storeCardView";
 import { useStoreCardText } from "@/lib/seller/useStoreCardViews";

@@ -1,6 +1,6 @@
 import type { CartLine, CartStoreGroup } from "@/lib/cart";
 import type { MarketProductItem } from "@/lib/market/types";
-import { minorNumber } from "@/lib/money";
+import { minorNumber } from "@/lib/money/minor-units";
 import type { OrderItem } from "@/lib/orders/types";
 import type { GA4Item } from "./types";
 

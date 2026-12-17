@@ -36,7 +36,7 @@ import {
 import { renderWithIntl } from "@/tests/browser/render";
 import "@/styles/features/cart.css";
 import "@/styles/components/sheet.css";
-import { minorUnits } from "@/lib/money";
+import { minorUnits } from "@/lib/money/minor-units";
 import { twd } from "@/tests/helpers/money";
 import { AddressPickerSheet } from "./AddressPickerSheet";
 import { AddressTargetRow } from "./AddressTargetRow";

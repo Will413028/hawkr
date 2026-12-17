@@ -22,7 +22,7 @@ import {
 import { useMyOnboarding } from "@/lib/hooks/useSellerSelf";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { imageUri } from "@/lib/media/image";
-import { minorUnits, minorUnitsOrZero } from "@/lib/money";
+import { minorUnits, minorUnitsOrZero } from "@/lib/money/minor-units";
 import { BATCH_ARCHIVE_MAX } from "@/lib/products/repo";
 import { formatNullableCount } from "@/lib/seller/order-dashboard-counts";
 import { useProductRepo, useSellerDataScope } from "@/lib/seller-data/scope";

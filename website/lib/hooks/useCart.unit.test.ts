@@ -38,7 +38,7 @@ vi.mock("@/lib/i18n/ui-text", () => ({
 	useDefaultErrorText: () => defaultError,
 }));
 
-import { minorUnitsOrZero } from "@/lib/money";
+import { minorUnitsOrZero } from "@/lib/money/minor-units";
 import { twd } from "@/tests/helpers/money";
 import { useCart } from "./useCart";
 

@@ -47,7 +47,7 @@ import {
 	minorUnits,
 	minorUnitsOrUndefined,
 	minorUnitsOrZero,
-} from "@/lib/money";
+} from "@/lib/money/minor-units";
 import { CartPageHeader } from "./components/CartPageHeader";
 
 export function clampCartQuantity(

@@ -10,7 +10,7 @@ import { prerenderSafe } from "@/lib/api/prerender";
 import { SENTINEL_PRODUCT_ID } from "@/lib/api/static-params";
 import type { AppLocale } from "@/lib/intl/locales";
 import { imageUri } from "@/lib/media/image";
-import { minorNumber } from "@/lib/money";
+import { minorNumber } from "@/lib/money/minor-units";
 import {
 	breadcrumbSchema,
 	productSchema,

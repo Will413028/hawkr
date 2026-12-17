@@ -20,7 +20,7 @@ import {
 	CATALOG_TABLE_ROWS_MAX_ITEMS,
 } from "@hawkr/ui-text/limits";
 import { imageUri } from "@/lib/media/image";
-import { minorUnits, minorUnitsOrZero } from "@/lib/money";
+import { minorUnits, minorUnitsOrZero } from "@/lib/money/minor-units";
 import type { ProductInput } from "@/lib/products/repo";
 
 export const LOW_STOCK_THRESHOLD_MAX = 9999;
