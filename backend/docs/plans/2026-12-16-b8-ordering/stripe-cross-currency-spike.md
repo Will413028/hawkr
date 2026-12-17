@@ -129,6 +129,70 @@ POST /v1/refunds amount=11081
 - 文件（docs.stripe.com/payments/currencies/localize-prices「Conversions on disputes and refunds」）與量到的一致：退款以當下匯率換算，從餘額扣的金額可能比原付款多或少，顧客一律拿回原幣別的原金額。爭議款（dispute）同一規則，沒有實測。
 - 量到的範圍：兩筆退款、匯率變動 0.034%、相隔 2 小時。沒有量：隔日或更大的匯率變動（機制相同，幅度不同）。
 
+## F7 `charge.updated` 在收款後 3 秒送達，帶 `balance_transaction` 的 ID（量到）
+
+2026-12-17 16:45 UTC（2b5a3d1 開工補測）新建三筆 33300 twd 的收款，付款方式依序是 `pm_card_pendingRefund`、`pm_card_refundFail`、`pm_card_visa`，`transfer_group=spike-2b5a3d1`。確認付款的回應裡 `latest_charge.balance_transaction` 是 `null`；6 秒後重讀三筆都有值（毛額 1005 usd、手續費 69、匯率 0.0301815）。
+
+```
+GET /v1/events?type=charge.updated
+{"id":"evt_3UnhnzRPCx5baPmE0OQRJ3ge","created":1797525926,"ch":"ch_3UnhnzRPCx5baPmE0eID9EGE","ch_created":1797525923,"bt":"txn_3UnhnzRPCx5baPmE07Vck8SD","prev":{"balance_transaction":null,"receipt_url":"…"}}
+{"id":"evt_3Unho0RPCx5baPmE0ufxB0Zu","created":1797525927,"ch":"ch_3Unho0RPCx5baPmE0c527IMX","ch_created":1797525924,"bt":"txn_3Unho0RPCx5baPmE0Pd22elC","prev":{"balance_transaction":null,"receipt_url":"…"}}
+{"id":"evt_3Unho1RPCx5baPmE1wMZwNaN","created":1797525928,"ch":"ch_3Unho1RPCx5baPmE1sCFz8on","ch_created":1797525925,"bt":"txn_3Unho1RPCx5baPmE1fC0ki98","prev":{"balance_transaction":null,"receipt_url":"…"}}
+```
+
+- 三筆都在收款建立後 3 秒發出 `charge.updated`，`previous_attributes.balance_transaction` 是 `null`。F2、F6 當時的四筆收款在事件列表裡也各有一筆，同樣是 3 秒。
+- 事件裡的 `balance_transaction` 只有 ID，沒有金額；入帳金額要再讀一次收款並展開 `balance_transaction`。
+- 量到的範圍：sandbox、卡片付款、7 筆。正式環境的延遲沒有量；文件承諾的上限是 1 小時（F2）。事件是從事件列表讀的，沒有經 webhook 端點收。
+
+## F8 `pending` 的退款在建立的回應裡就有入帳金額，轉成 `succeeded` 後不變（量到）
+
+對 `pm_card_pendingRefund` 的收款 `ch_3UnhnzRPCx5baPmE0eID9EGE` 退 11081 twd：
+
+```
+POST /v1/refunds amount=11081   （16:45:45 UTC）
+{"id":"re_3UnhnzRPCx5baPmE0tbVqWl7","amount":11081,"currency":"twd","status":"pending","bt":{"id":"txn_3UnhnzRPCx5baPmE0pKDfJg3","amount":-334,"currency":"usd","net":-334,"exchange_rate":0.0301815,"type":"refund","status":"pending"}}
+GET /v1/refunds/re_3UnhnzRPCx5baPmE0tbVqWl7   （16:47:54 UTC）
+{"id":"re_3UnhnzRPCx5baPmE0tbVqWl7","amount":11081,"currency":"twd","status":"succeeded","bt":{"id":"txn_3UnhnzRPCx5baPmE0pKDfJg3","amount":-334,"currency":"usd","net":-334,"exchange_rate":0.0301815,"type":"refund","status":"pending"}}
+POST /v1/transfers amount=672 source_transaction=ch_3UnhnzRPCx5baPmE0eID9EGE
+"Transfers using this transaction as a source must not exceed the source amount of $6.71. …"
+```
+
+- 退款還在 `pending` 時，回應裡已經有 balance transaction（−334 usd、匯率 0.0301815）；約 2 分鐘後轉成 `succeeded`（事件 `refund.updated`，16:47:47 UTC），balance transaction 的 ID、金額、匯率都沒變。
+- 來源額度在退款建立時就扣掉：1005 − 334 = 671。
+- 量到的範圍：一筆、測試卡模擬的 `pending`。真實卡片網路的 `pending` 退款沒有量。
+
+## F9 退款失敗後來源額度恢復，失敗的入帳金額等於當初扣的金額（量到）
+
+對 `pm_card_refundFail` 的收款 `ch_3Unho0RPCx5baPmE0c527IMX` 退 11100 twd，退款先是 `succeeded`，約 2 分鐘後轉 `failed`：
+
+```
+POST /v1/refunds amount=11100   （16:45:47 UTC）
+{"id":"re_3Unho0RPCx5baPmE0jYjW1Md","amount":11100,"currency":"twd","status":"succeeded","bt":{"id":"txn_3Unho0RPCx5baPmE05y0sf0b","amount":-335,"currency":"usd","exchange_rate":0.0301815,"type":"refund"},"fbt":null}
+POST /v1/transfers amount=1005 source_transaction=ch_3Unho0RPCx5baPmE0c527IMX   （退款失敗前）
+"Transfers using this transaction as a source must not exceed the source amount of $6.70. …"
+GET /v1/refunds/re_3Unho0RPCx5baPmE0jYjW1Md   （16:47:54 UTC；事件 refund.failed 在 16:47:53）
+{"id":"re_3Unho0RPCx5baPmE0jYjW1Md","status":"failed","failure_reason":"expired_or_canceled_card","bt":{"id":"txn_3Unho0RPCx5baPmE05y0sf0b","amount":-335,"currency":"usd","exchange_rate":0.0301815,"type":"refund"},"fbt":{"id":"txn_1UnhqPRPCx5baPmEqK0q0vzB","amount":335,"currency":"usd","net":335,"exchange_rate":null,"type":"refund_failure"}}
+GET /v1/charges/ch_3Unho0RPCx5baPmE0c527IMX
+{"amount":33300,"amount_refunded":0,"refunded":false}
+POST /v1/transfers amount=1005 source_transaction=ch_3Unho0RPCx5baPmE0c527IMX   （退款失敗後）
+{"id":"tr_3Unho0RPCx5baPmE09zBgYKb","amount":1005}
+```
+
+補差額的情境（退款已算進轉帳而少轉，之後退款失敗）另開一筆收款 `ch_3UnhqrRPCx5baPmE03YUkyqH`，退款 `re_3UnhqrRPCx5baPmE0fVrNDHs`（11100 twd，扣 335）：
+
+```
+POST /v1/transfers amount=670   （退款失敗前）  → {"id":"tr_3UnhqrRPCx5baPmE0XkZ7DXa","amount":670}
+POST /v1/transfers amount=1     （退款失敗前）  → "… must not exceed the source amount of $6.70. (… there are already 1 transfers using this source, amounting to $6.70.)"
+退款轉 failed（16:50:35 UTC 讀到），fbt {"id":"txn_1Unht0RPCx5baPmEh3JJCEjr","amount":335,"type":"refund_failure","exchange_rate":null}
+POST /v1/transfers amount=336   （退款失敗後）  → "… must not exceed the source amount of $10.05. (There is already a transfer using this source, amounting to $6.70.)"
+POST /v1/transfers amount=335   （退款失敗後）  → {"id":"tr_3UnhqrRPCx5baPmE0VlVodx7","amount":335}
+```
+
+- 退款失敗後來源額度回到入帳毛額（1005）；已轉 670 之後，帶來源的補轉上限正好是 335，補差額照原數補回可以成立。
+- 失敗時多一筆 `failure_balance_transaction`（型別 `refund_failure`），金額 ＋335 等於當初扣的 335，沒有匯率欄：兩次量到的都是原數退回，不是以失敗當下的匯率重算。兩次的失敗都與退款同一個匯率（相隔 2 分鐘），匯率變動後才失敗的退款退回多少沒有量。
+- 收款的 `amount_refunded` 在失敗後回到 0。
+- 量到的範圍：兩筆、測試卡模擬的失敗（先 `succeeded` 後 `failed`）。
+
 ## 對 2b5a3c 設計的含意（推論，不是量到的）
 
 1. adapter 的 Stripe 小數位表：TWD 是 2；送出時訂單金額（元）× 100。
@@ -139,11 +203,12 @@ POST /v1/refunds amount=11081
 
 ## 未量到
 
-- `charge.updated` 實際送達的時間與內容（只讀了文件）。
+- 匯率上升時的退款：2026-12-17 16:45 UTC 補測時 sandbox 匯率仍是 0.0301815，與 F6 相同，量不到；方向只有文件與 F6 反方向的推論。
+- 匯率變動後才失敗的退款，`failure_balance_transaction` 是否仍等於當初扣的金額（F9 兩筆都在同一個匯率下）。
 - 轉帳撤回的上限在退款匯差下的行為：退款扣的 usd 多於當初入帳時，可撤回的仍只有已轉出的金額，差額一定落在平台；沒有實測（由 F5「撤回上限是該筆轉帳尚未撤回的金額」推論）。
 - 收款帳戶端收到的款項（`destination_payment`）沒有讀；兩個帳戶都是 usd，與轉帳同幣別，沒有第二次換匯。入帳幣別與收款帳戶幣別不同的情況沒有測（sandbox 沒有非 usd 的收款帳戶）。
 - 真實匯率的波動幅度與 sandbox 匯率是否即時：沒有查。
 
 ## 留在 sandbox 的測試物件
 
-平台餘額 `pending` 在最後一次讀取時是 −559 usd，之後又有一筆收款（淨額 936）、兩筆轉帳（300、370）、一筆退款（−335）與一筆撤回（＋405），最後這段的餘額沒有再讀。F6 又加一筆收款 `ch_3UnhGsRPCx5baPmE0fpTBBDD`（未退）與兩筆退款；`ch_3UnfI7RPCx5baPmE1BIHtVBU` 剩 19 twd 未退。都是測試模式的物件，不需要清除。
+平台餘額 `pending` 在最後一次讀取時是 −559 usd，之後又有一筆收款（淨額 936）、兩筆轉帳（300、370）、一筆退款（−335）與一筆撤回（＋405），最後這段的餘額沒有再讀。F6 又加一筆收款 `ch_3UnhGsRPCx5baPmE0fpTBBDD`（未退）與兩筆退款；`ch_3UnfI7RPCx5baPmE1BIHtVBU` 剩 19 twd 未退。F7–F9（2026-12-17 16:45 UTC）再加四筆 33300 twd 的收款（`transfer_group=spike-2b5a3d1`）、三筆退款（一筆成功、兩筆失敗）與三筆轉到帳戶 A 的轉帳（1005、670、335）。都是測試模式的物件，不需要清除。
