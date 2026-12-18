@@ -137,9 +137,9 @@ func TestPaymentEnumsMatchTheModuleValues(t *testing.T) {
 	}
 	check("PaymentStatus", rpc.EnumMismatches[paymentpb.PaymentStatus](payment.PaymentStatusValues()))
 	check("PaymentRefundStatus", rpc.EnumMismatches[paymentpb.PaymentRefundStatus](payment.PaymentRefundStatusValues()))
-	check("PaymentTransferStatus", rpc.EnumMismatches[paymentpb.PaymentTransferStatus](payment.PaymentTransferStatusValues()))
-	check("PaymentReversalStatus", rpc.EnumMismatches[paymentpb.PaymentReversalStatus](payment.PaymentReversalStatusValues()))
-	check("PaymentTopupStatus", rpc.EnumMismatches[paymentpb.PaymentTopupStatus](payment.PaymentTopupStatusValues()))
+	check("PaymentMovementStatus", rpc.EnumMismatches[paymentpb.PaymentMovementStatus](payment.PaymentMovementStatusValues()))
+	check("PaymentMovementKind", rpc.EnumMismatches[paymentpb.PaymentMovementKind](payment.PaymentMovementKindValues()))
+	check("SettlementBlockedReason", rpc.EnumMismatches[paymentpb.SettlementBlockedReason](payment.SettleBlockedReasonValues()))
 	check("PaymentAnomalyOutcome", rpc.EnumMismatches[paymentpb.PaymentAnomalyOutcome]([]payment.AnomalyOutcome{payment.AnomalySucceeded, payment.AnomalyFailed}))
 	seen := map[payment.AnomalyKind]bool{}
 	vs := paymentpb.PaymentAnomalyKind(0).Descriptor().Values()

@@ -3,9 +3,11 @@
 import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
 import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
 import {
+	PaymentMovementKind,
+	PaymentMovementStatus,
 	PaymentRefundStatus,
 	PaymentStatus,
-	PaymentTransferStatus,
+	SettlementBlockedReason,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import {
 	MaterialSymbol,
@@ -39,31 +41,40 @@ import {
 } from "@/lib/keyset-pages";
 import { api } from "@/services/api";
 import {
+	BLOCKED_REASON_OPTIONS,
+	blockedReasonText,
+	blockedRow,
+	DEFAULT_BLOCKED_FILTERS,
+	DEFAULT_MOVEMENT_FILTERS,
 	DEFAULT_PAYMENT_FILTERS,
 	DEFAULT_REFUND_FILTERS,
-	DEFAULT_TRANSFER_FILTERS,
+	listBlockedSettlementsRequest,
+	listPaymentMovementsRequest,
 	listPaymentRefundsRequest,
 	listPaymentsRequest,
-	listPaymentTransfersRequest,
+	MOVEMENT_KIND_OPTIONS,
+	MOVEMENT_STATUS_OPTIONS,
+	movementKindText,
+	movementRow,
+	movementStatusText,
 	PAYMENT_STATUS_OPTIONS,
 	paymentRow,
 	paymentStatusText,
 	REFUND_STATUS_OPTIONS,
 	refundRow,
 	refundStatusText,
-	TRANSFER_STATUS_OPTIONS,
-	transferRow,
-	transferStatusText,
 } from "./payment-lists";
 import ResolveAnomalyAction from "./ResolveAnomalyAction";
+import RetrySettlementAction from "./RetrySettlementAction";
 
-type TabKey = "orders" | "payments" | "refunds" | "grants";
+type TabKey = "orders" | "payments" | "refunds" | "grants" | "blocked";
 
 const TABS: Array<{ key: TabKey; label: string; icon: MaterialSymbolName }> = [
 	{ key: "orders", label: "異常訂單", icon: "assignment_late" },
 	{ key: "payments", label: "付款異常", icon: "credit_card" },
 	{ key: "refunds", label: "退款異常", icon: "money_off" },
-	{ key: "grants", label: "轉帳異常", icon: "paid" },
+	{ key: "grants", label: "轉帳與收回", icon: "paid" },
+	{ key: "blocked", label: "待補／待收回的訂單", icon: "pending_actions" },
 ];
 
 const PAGE_SIZE = 20;
@@ -154,11 +165,13 @@ function StateRow({
 	loading,
 	empty,
 	colSpan,
+	emptyText = "暫無異常資料",
 	children,
 }: {
 	loading: boolean;
 	empty: boolean;
 	colSpan: number;
+	emptyText?: string;
 	children: React.ReactNode;
 }) {
 	if (loading) {
@@ -180,7 +193,7 @@ function StateRow({
 					colSpan={colSpan}
 					style={{ textAlign: "center", padding: 40, color: "#9ca3af" }}
 				>
-					暫無異常資料
+					{emptyText}
 				</td>
 			</tr>
 		);
@@ -675,7 +688,6 @@ function RefundAnomaliesTab() {
 							<th style={thStyle}>訂單</th>
 							<th style={thStyle}>金額</th>
 							<th style={thStyle}>狀態</th>
-							<th style={thStyle}>收回 / 補差額</th>
 							<th style={thStyle}>原因</th>
 							<th style={thStyle}>建立時間</th>
 							<th style={thStyle}>操作</th>
@@ -685,14 +697,14 @@ function RefundAnomaliesTab() {
 						{list.error ? (
 							<ErrorRow
 								error={list.error}
-								colSpan={8}
+								colSpan={7}
 								onRetry={() => void list.refetch()}
 							/>
 						) : (
 							<StateRow
 								loading={list.isLoading}
 								empty={rows.length === 0}
-								colSpan={8}
+								colSpan={7}
 							>
 								{rows.map((r) => (
 									<tr key={r.id}>
@@ -709,10 +721,6 @@ function RefundAnomaliesTab() {
 											<StatusBadge variant={r.statusVariant}>
 												{r.status}
 											</StatusBadge>
-										</td>
-										<td style={tdStyle}>
-											<div>收回 {r.reversalStatus}</div>
-											<div style={subTextStyle}>補差額 {r.topupStatus}</div>
 										</td>
 										<td style={tdStyle}>
 											<ReasonCell values={[r.failureReason]} />
@@ -741,14 +749,14 @@ function RefundAnomaliesTab() {
 	);
 }
 
-function GrantAnomaliesTab() {
-	const [filters, setFilters] = useState(DEFAULT_TRANSFER_FILTERS);
+function MovementAnomaliesTab() {
+	const [filters, setFilters] = useState(DEFAULT_MOVEMENT_FILTERS);
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const list = useConnectQuery(
-		PaymentAdminService.method.listPaymentTransfers,
-		listPaymentTransfersRequest(filters, currentToken(pageTokens)),
+		PaymentAdminService.method.listPaymentMovements,
+		listPaymentMovementsRequest(filters, currentToken(pageTokens)),
 	);
-	const rows = (list.data?.transfers ?? []).map(transferRow);
+	const rows = (list.data?.movements ?? []).map(movementRow);
 	const next = list.data?.nextPageToken ?? "";
 
 	const change = (patch: Partial<typeof filters>) => {
@@ -764,18 +772,33 @@ function GrantAnomaliesTab() {
 			>
 				<select
 					className="filter-select"
-					aria-label="轉帳狀態"
+					aria-label="移動狀態"
 					value={filters.status}
 					onChange={(e) =>
-						change({ status: Number(e.target.value) as PaymentTransferStatus })
+						change({ status: Number(e.target.value) as PaymentMovementStatus })
 					}
 				>
-					<option value={PaymentTransferStatus.UNSPECIFIED}>
-						所有轉帳狀態
+					<option value={PaymentMovementStatus.UNSPECIFIED}>
+						所有移動狀態
 					</option>
-					{TRANSFER_STATUS_OPTIONS.map((s) => (
+					{MOVEMENT_STATUS_OPTIONS.map((s) => (
 						<option key={s} value={s}>
-							{transferStatusText(s)}
+							{movementStatusText(s)}
+						</option>
+					))}
+				</select>
+				<select
+					className="filter-select"
+					aria-label="移動種類"
+					value={filters.kind}
+					onChange={(e) =>
+						change({ kind: Number(e.target.value) as PaymentMovementKind })
+					}
+				>
+					<option value={PaymentMovementKind.UNSPECIFIED}>轉帳與收回</option>
+					{MOVEMENT_KIND_OPTIONS.map((k) => (
+						<option key={k} value={k}>
+							{movementKindText(k)}
 						</option>
 					))}
 				</select>
@@ -786,10 +809,10 @@ function GrantAnomaliesTab() {
 				<table className="data-table">
 					<thead>
 						<tr>
-							<th style={thStyle}>轉帳編號</th>
+							<th style={thStyle}>編號</th>
 							<th style={thStyle}>訂單 / 店家</th>
+							<th style={thStyle}>種類</th>
 							<th style={thStyle}>金額</th>
-							<th style={thStyle}>已收回金額</th>
 							<th style={thStyle}>狀態</th>
 							<th style={thStyle}>原因</th>
 							<th style={thStyle}>建立時間</th>
@@ -813,27 +836,131 @@ function GrantAnomaliesTab() {
 									<tr key={r.id}>
 										<td style={tdStyle}>
 											<div style={{ fontWeight: 600 }}>{r.id}</div>
-											<div style={subTextStyle}>{r.externalTransferId}</div>
+											<div style={subTextStyle}>{r.externalId}</div>
 										</td>
 										<td style={tdStyle}>
 											<div>{r.orderNo}</div>
 											<div style={subTextStyle}>店 {r.storeId}</div>
 										</td>
+										<td style={tdStyle}>{r.kind}</td>
 										<td style={tdStyle}>{r.amount}</td>
-										<td style={tdStyle}>{r.reversedAmount}</td>
 										<td style={tdStyle}>
 											<StatusBadge variant={r.statusVariant}>
 												{r.status}
 											</StatusBadge>
 										</td>
 										<td style={tdStyle}>
-											<ReasonCell values={[r.failureReason]} />
+											<ReasonCell
+												values={[r.failureReason, r.providerErrorCode]}
+											/>
 										</td>
 										<td style={tdStyle}>{r.createTime}</td>
 										<td style={tdStyle}>
 											<ResolveAnomalyAction
 												targets={r.resolveTargets}
 												displayId={r.id}
+											/>
+										</td>
+									</tr>
+								))}
+							</StateRow>
+						)}
+					</tbody>
+				</table>
+			</div>
+			<KeysetPagination
+				page={currentPage(pageTokens)}
+				hasNext={next !== ""}
+				onPrevious={() => setPageTokens(previousPage)}
+				onNext={() => setPageTokens((t) => nextPage(t, next))}
+			/>
+		</div>
+	);
+}
+
+function BlockedSettlementsTab() {
+	const [filters, setFilters] = useState(DEFAULT_BLOCKED_FILTERS);
+	const [pageTokens, setPageTokens] = useState(firstPage);
+	const list = useConnectQuery(
+		PaymentAdminService.method.listBlockedSettlements,
+		listBlockedSettlementsRequest(filters, currentToken(pageTokens)),
+	);
+	const rows = (list.data?.settlements ?? []).map(blockedRow);
+	const next = list.data?.nextPageToken ?? "";
+
+	const change = (patch: Partial<typeof filters>) => {
+		setFilters((f) => ({ ...f, ...patch }));
+		setPageTokens(firstPage());
+	};
+
+	return (
+		<div>
+			<p style={{ ...subTextStyle, marginBottom: 16 }}>
+				已可轉帳、但應轉給店家的金額與實際轉出的金額不一致，而且系統目前無法自動處理的訂單。
+			</p>
+			<div
+				className="filters"
+				style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}
+			>
+				<select
+					className="filter-select"
+					aria-label="原因"
+					value={filters.reason}
+					onChange={(e) =>
+						change({
+							reason: Number(e.target.value) as SettlementBlockedReason,
+						})
+					}
+				>
+					<option value={SettlementBlockedReason.UNSPECIFIED}>所有原因</option>
+					{BLOCKED_REASON_OPTIONS.map((r) => (
+						<option key={r} value={r}>
+							{blockedReasonText(r)}
+						</option>
+					))}
+				</select>
+				<OrderNoFilter onApply={(orderNo) => change({ orderNo })} />
+			</div>
+
+			<div className="table-container">
+				<table className="data-table">
+					<thead>
+						<tr>
+							<th style={thStyle}>訂單編號</th>
+							<th style={thStyle}>店家</th>
+							<th style={thStyle}>原因</th>
+							<th style={thStyle}>金額</th>
+							<th style={thStyle}>最近一次被拒</th>
+							<th style={thStyle}>開始時間</th>
+							<th style={thStyle}>操作</th>
+						</tr>
+					</thead>
+					<tbody>
+						{list.error ? (
+							<ErrorRow
+								error={list.error}
+								colSpan={7}
+								onRetry={() => void list.refetch()}
+							/>
+						) : (
+							<StateRow
+								loading={list.isLoading}
+								empty={rows.length === 0}
+								colSpan={7}
+								emptyText="目前沒有待補或待收回的訂單。"
+							>
+								{rows.map((r) => (
+									<tr key={r.paymentOrderId}>
+										<td style={tdStyle}>{r.orderNo}</td>
+										<td style={tdStyle}>{r.storeId}</td>
+										<td style={tdStyle}>{r.reason}</td>
+										<td style={tdStyle}>{r.outstanding}</td>
+										<td style={tdStyle}>{r.lastRefused}</td>
+										<td style={tdStyle}>{r.blockedTime}</td>
+										<td style={tdStyle}>
+											<RetrySettlementAction
+												paymentOrderId={r.paymentOrderId}
+												orderNo={r.orderNo}
 											/>
 										</td>
 									</tr>
@@ -867,7 +994,7 @@ export default function AnomaliesPage() {
 				<div>
 					<div className="page-title">異常監控</div>
 					<div className="page-subtitle">
-						訂單 / 付款 / 退款 / 轉帳 跨服務異常集中處理（issue #1327）
+						訂單 / 付款 / 退款 / 轉帳與收回 跨服務異常集中處理（issue #1327）
 					</div>
 				</div>
 			</div>
@@ -935,7 +1062,8 @@ export default function AnomaliesPage() {
 			{tab === "orders" && <AbnormalOrdersTab handoff={handoff} />}
 			{tab === "payments" && <PaymentAnomaliesTab />}
 			{tab === "refunds" && <RefundAnomaliesTab />}
-			{tab === "grants" && <GrantAnomaliesTab />}
+			{tab === "grants" && <MovementAnomaliesTab />}
+			{tab === "blocked" && <BlockedSettlementsTab />}
 		</div>
 	);
 }

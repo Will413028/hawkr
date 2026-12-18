@@ -82,6 +82,11 @@ func (s *Service) syncRow(ctx context.Context, row store.PaymentAccount) (again 
 		} else if err != nil {
 			return err
 		}
+		if !before.TransfersActive && enabled && s.d.OnTransfersActivated != nil {
+			if err := s.d.OnTransfersActivated(ctx, storeID); err != nil {
+				return err
+			}
+		}
 		err = events.Publish(ctx, s.d.Events, model.PayoutAccountChanged{
 			OccurredAt: now, StoreID: storeID, Provider: before.Provider, TransfersActive: enabled, BankFingerprints: snap.BankFingerprints,
 			FirstActivation: before.FirstActivatedAt == nil && applied.FirstActivatedAt != nil, RequirementsDeadline: snap.RequirementsDeadline,

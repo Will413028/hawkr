@@ -4,8 +4,8 @@
    "id": "refund-cap-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif in.Amount > order.Amount-taken {\n\t\t\treturn apperr.FailedPrecondition(\"退款總額超過這張訂單的應收金額\")\n\t\t}",
-   "new": "\t\t_ = taken",
+   "old": "\t\tif in.Amount > order.Amount-totals.NonFailed {\n\t\t\treturn apperr.FailedPrecondition(\"退款總額超過這張訂單的應收金額\")\n\t\t}",
+   "new": "\t\t_ = totals",
    "test": "internal/modules/payment ^(TestCreateRefundWritesThePendingRowAndTheJobEnforcesTheCapAndIsIdempotentByKey|TestTwoConcurrentRefundsThatTogetherExceedThePaymentCreateExactlyOne)$",
    "why": "拿掉累計上限：第 101 元的退款被接受，併發的兩筆（各 60）都成立。"
   },
@@ -17,33 +17,6 @@
    "new": "\tif !inResendWindow(row.RefundCalledAt, now) {\n\t\tif rerr := s.rotateRefundKey(ctx, refundID, row.IdempotencyKey, now); rerr != nil {\n\t\t\treturn rerr\n\t\t}\n\t}",
    "test": "internal/modules/payment ^(TestAnUnknownRefundIsReplayedInTheWindowAndFoundByLookupAfterItWithoutASecondRefund)$",
    "why": "結果不明且過了視窗時先換新鍵、不查回就重建：provider 出現第二筆退款，沒有查回。"
-  },
-  {
-   "id": "refund-anomaly-does-not-hold-quota",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/transfers.sql.go",
-   "old": "SELECT COALESCE(SUM(amount), 0)::bigint AS total\nFROM payment.refunds\nWHERE payment_order_id = $1 AND status <> 'FAILED'",
-   "new": "SELECT COALESCE(SUM(amount), 0)::bigint AS total\nFROM payment.refunds\nWHERE payment_order_id = $1 AND status NOT IN ('FAILED', 'ANOMALY')",
-   "test": "internal/modules/payment ^(TestRepeatedRefundLookupFailuresPutTheRefundInAnomalyWhichHoldsTheQuotaAndStopsTheSweep)$",
-   "why": "ANOMALY 不算進累計額度：進了 ANOMALY 的退款不再佔額度，新的退款被接受。"
-  },
-  {
-   "id": "refund-failed-still-holds-quota",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/transfers.sql.go",
-   "old": "SELECT COALESCE(SUM(amount), 0)::bigint AS total\nFROM payment.refunds\nWHERE payment_order_id = $1 AND status <> 'FAILED'",
-   "new": "SELECT COALESCE(SUM(amount), 0)::bigint AS total\nFROM payment.refunds\nWHERE payment_order_id = $1 AND status <> 'NO_SUCH_STATUS'",
-   "test": "internal/modules/payment ^(TestAPermanentRefundRefusalFailsTheRefundFreesTheQuotaAndPublishesOnlyRefundChanged|TestARefundThatFailsAtTheProviderAfterBeingAcceptedFreesTheQuota)$",
-   "why": "FAILED 的退款仍佔額度：失敗之後同額的新退款被擋下。"
-  },
-  {
-   "id": "refund-order-lock-dropped",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/transfers.sql.go",
-   "old": "FROM payment.payment_orders\nWHERE order_no = $1\nFOR UPDATE\n`",
-   "new": "FROM payment.payment_orders\nWHERE order_no = $1\n`",
-   "test": "internal/modules/payment ^(TestTwoConcurrentRefundsThatTogetherExceedThePaymentCreateExactlyOne)$",
-   "why": "訂單應收列的 FOR UPDATE 拿掉：同一張訂單的併發退款不再互相等待，加總看不到對方未提交的列（退款上限以訂單應收列的鎖序列化）。"
   },
   {
    "id": "refund-request-key-lookup-removed",
@@ -154,15 +127,6 @@
    "why": "掃描不補排 PENDING 的退款 job。"
   },
   {
-   "id": "refund-sweep-skips-refunding",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/transfers.sql.go",
-   "old": "WHERE status = 'REFUNDING' AND updated_at <= $1 AND id > $2",
-   "new": "WHERE status = 'NO_SUCH_STATUS' AND updated_at <= $1 AND id > $2",
-   "test": "internal/modules/payment ^(TestTheSweepRequeuesIdleCallableAndRefundingRefundsButNotAnomalyOrFinalOnes)$",
-   "why": "掃描不補排閒置的 REFUNDING 退款同步。"
-  },
-  {
    "id": "refund-anomaly-evidence-not-checked",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
@@ -175,8 +139,8 @@
    "id": "refund-cap-overflow",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "if in.Amount > order.Amount-taken {",
-   "new": "if taken+in.Amount > order.Amount {",
+   "old": "if in.Amount > order.Amount-totals.NonFailed {",
+   "new": "if totals.NonFailed+in.Amount > order.Amount {",
    "test": "internal/modules/payment ^(TestARefundOfMaxInt64AfterAnExistingRefundIsRefusedByTheCap)$",
    "why": "累計上限改回會回繞的加法：MaxInt64 的退款被接受。"
   },
@@ -206,15 +170,6 @@
    "new": "",
    "test": "internal/modules/payment ^(TestARefundForAPaymentOfAnotherProviderIsRefusedBeforeAnyReversal)$",
    "why": "CreateRefund 拿掉可退款檢查：別的 provider 的付款仍寫了退款列並排退款 job。"
-  },
-  {
-   "id": "refund-event-no-provider-filter",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/transfers.sql.go",
-   "old": "WHERE p.provider = $1 AND r.external_refund_id = $2\n`\n\ntype RefundByExternalParams",
-   "new": "WHERE $1::text IS NOT NULL AND r.external_refund_id = $2\n`\n\ntype RefundByExternalParams",
-   "test": "internal/modules/payment ^(TestARefundOfAPaymentOfAnotherProviderIsNeitherRoutedNorSynced)$",
-   "why": "事件查退款拿掉 provider 條件：別的 provider 的退款事件排了同步 job。"
   },
   {
    "id": "refund-sync-no-provider-skip",

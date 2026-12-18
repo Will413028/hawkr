@@ -28,7 +28,10 @@ type AdminModule interface {
 	RetryAccountPurge(ctx context.Context, actor payment.AdminActor, storeID int64) (payment.Account, error)
 	DeleteAccountMapping(ctx context.Context, actor payment.AdminActor, storeID int64) error
 	ListPayments(ctx context.Context, f payment.PaymentFilter, after *payment.RecordCursor, size int32) (payment.PaymentRecordPage, error)
-	ListPaymentTransfers(ctx context.Context, f payment.TransferFilter, after *payment.RecordCursor, size int32) (payment.TransferRecordPage, error)
+	ListPaymentMovements(ctx context.Context, f payment.MovementFilter, after *payment.RecordCursor, size int32) (payment.MovementRecordPage, error)
+	ListBlockedSettlements(ctx context.Context, f payment.BlockedSettlementFilter, after *payment.BlockedCursor, size int32) (payment.BlockedSettlementPage, error)
+	RetryOrderSettlement(ctx context.Context, actor payment.AdminActor, paymentOrderID uuid.UUID, note string) error
+	OrdersWaitingForAccount(ctx context.Context, storeID int64) (int64, error)
 	ListPaymentRefunds(ctx context.Context, f payment.RefundFilter, after *payment.RecordCursor, size int32) (payment.RefundRecordPage, error)
 	ResolveAnomaly(ctx context.Context, actor payment.AdminActor, kind payment.AnomalyKind, id uuid.UUID, outcome payment.AnomalyOutcome, reason payment.AnomalyResolutionReason, note, evidence string) error
 }
@@ -90,7 +93,11 @@ func (h *Admin) GetPaymentAccount(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.GetPaymentAccountResponse{Account: toAdminAccount(acct)}), nil
+	pb, err := h.account(ctx, acct)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.GetPaymentAccountResponse{Account: pb}), nil
 }
 
 func (h *Admin) RefreshPaymentAccount(ctx context.Context, req *connect.Request[adminpb.RefreshPaymentAccountRequest]) (*connect.Response[adminpb.RefreshPaymentAccountResponse], error) {
@@ -102,7 +109,11 @@ func (h *Admin) RefreshPaymentAccount(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.RefreshPaymentAccountResponse{Account: toAdminAccount(acct)}), nil
+	pb, err := h.account(ctx, acct)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.RefreshPaymentAccountResponse{Account: pb}), nil
 }
 
 func (h *Admin) RetryPaymentAccountCreate(ctx context.Context, req *connect.Request[adminpb.RetryPaymentAccountCreateRequest]) (*connect.Response[adminpb.RetryPaymentAccountCreateResponse], error) {
@@ -118,7 +129,11 @@ func (h *Admin) RetryPaymentAccountCreate(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.RetryPaymentAccountCreateResponse{Account: toAdminAccount(acct)}), nil
+	pb, err := h.account(ctx, acct)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.RetryPaymentAccountCreateResponse{Account: pb}), nil
 }
 
 func (h *Admin) RetryPaymentAccountPurge(ctx context.Context, req *connect.Request[adminpb.RetryPaymentAccountPurgeRequest]) (*connect.Response[adminpb.RetryPaymentAccountPurgeResponse], error) {
@@ -134,7 +149,11 @@ func (h *Admin) RetryPaymentAccountPurge(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.RetryPaymentAccountPurgeResponse{Account: toAdminAccount(acct)}), nil
+	pb, err := h.account(ctx, acct)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.RetryPaymentAccountPurgeResponse{Account: pb}), nil
 }
 
 func (h *Admin) DeletePaymentAccountMapping(ctx context.Context, req *connect.Request[adminpb.DeletePaymentAccountMappingRequest]) (*connect.Response[adminpb.DeletePaymentAccountMappingResponse], error) {
@@ -167,29 +186,34 @@ func toAdminPayment(r payment.PaymentRecord) *adminpb.Payment {
 	}
 }
 
-func toAdminTransfer(r payment.TransferRecord) *adminpb.PaymentTransfer {
-	return &adminpb.PaymentTransfer{
-		Id: r.ID.String(), PaymentId: r.PaymentID.String(), PaymentOrderId: r.PaymentOrderID.String(), OrderNo: r.OrderNo, StoreId: rpc.FormatID(r.StoreID), Amount: r.Amount, ReversedAmount: r.ReversedAmount,
-		Status:             rpc.EnumToProto[paymentpb.PaymentTransferStatus](r.Status),
-		ExternalTransferId: r.ExternalTransferID, FailureReason: r.FailureReason, CreateTime: timestamppb.New(r.CreatedAt),
+func toAdminMovement(m payment.PaymentMovement, paymentID uuid.UUID, orderNo, externalID string) *adminpb.PaymentMovement {
+	out := &adminpb.PaymentMovement{
+		Id: m.ID.String(), PaymentId: paymentID.String(), PaymentOrderId: m.PaymentOrderID.String(), OrderNo: orderNo, StoreId: rpc.FormatID(m.StoreID),
+		Kind:   rpc.EnumToProto[paymentpb.PaymentMovementKind](m.Kind),
+		Amount: m.Amount, Status: rpc.EnumToProto[paymentpb.PaymentMovementStatus](m.Status),
+		ExternalId: externalID, FailureReason: m.FailureReason, ProviderErrorCode: m.ProviderErrorCode, CreateTime: timestamppb.New(m.CreatedAt),
 	}
+	if m.TargetMovementID != nil {
+		out.TargetMovementId = m.TargetMovementID.String()
+	}
+	return out
+}
+
+func (h *Admin) account(ctx context.Context, a payment.Account) (*adminpb.PaymentAccount, error) {
+	out := toAdminAccount(a)
+	n, err := h.m.OrdersWaitingForAccount(ctx, a.StoreID)
+	if err != nil {
+		return nil, err
+	}
+	out.WaitingAccountOrderCount = n
+	return out, nil
 }
 
 func toAdminRefund(r payment.RefundRecord) *adminpb.PaymentRefund {
 	out := &adminpb.PaymentRefund{
 		Id: r.ID.String(), PaymentId: r.PaymentID.String(), PaymentOrderId: r.PaymentOrderID.String(), OrderNo: r.OrderNo, Amount: r.Amount, Auto: r.Auto,
 		Status:           rpc.EnumToProto[paymentpb.PaymentRefundStatus](r.Status),
-		ReversalAmount:   r.ReversalAmount,
-		ReversalStatus:   rpc.EnumToProto[paymentpb.PaymentReversalStatus](r.ReversalStatus),
-		TopupStatus:      rpc.EnumToProto[paymentpb.PaymentTopupStatus](r.TopupStatus),
 		ExternalRefundId: r.ExternalRefundID, FailureReason: r.FailureReason, RequestKey: r.RequestKey, CreateTime: timestamppb.New(r.CreatedAt),
-		Reversals: make([]*adminpb.PaymentReversal, len(r.Reversals)),
-	}
-	for i, v := range r.Reversals {
-		out.Reversals[i] = &adminpb.PaymentReversal{
-			Id: v.ID.String(), Amount: v.Amount, Status: rpc.EnumToProto[paymentpb.PaymentReversalStatus](v.Status),
-			Reason: v.Reason, ExternalId: v.ExternalID, CreateTime: timestamppb.New(v.CreatedAt),
-		}
 	}
 	return out
 }
@@ -225,31 +249,90 @@ func (h *Admin) ListPayments(ctx context.Context, req *connect.Request[adminpb.L
 	return connect.NewResponse(out), nil
 }
 
-func (h *Admin) ListPaymentTransfers(ctx context.Context, req *connect.Request[adminpb.ListPaymentTransfersRequest]) (*connect.Response[adminpb.ListPaymentTransfersResponse], error) {
-	f := payment.TransferFilter{OrderNo: req.Msg.GetOrderNo()}
+func (h *Admin) ListPaymentMovements(ctx context.Context, req *connect.Request[adminpb.ListPaymentMovementsRequest]) (*connect.Response[adminpb.ListPaymentMovementsResponse], error) {
+	f := payment.MovementFilter{OrderNo: req.Msg.GetOrderNo()}
 	if req.Msg.Status != nil {
-		f.Status = rpc.EnumFromProto[payment.PaymentTransferStatus](req.Msg.GetStatus())
+		f.Status = rpc.EnumFromProto[payment.PaymentMovementStatus](req.Msg.GetStatus())
 		if f.Status == "" {
 			return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "status 不合")
 		}
 	}
-	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentTransfersProcedure, string(f.Status), f.OrderNo)
+	if req.Msg.Kind != nil {
+		f.Kind = rpc.EnumFromProto[payment.PaymentMovementKind](req.Msg.GetKind())
+		if f.Kind == "" {
+			return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "kind 不合")
+		}
+	}
+	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentMovementsProcedure, string(f.Status), string(f.Kind), f.OrderNo)
 	after, err := pageCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.m.ListPaymentTransfers(ctx, f, after, req.Msg.GetPageSize())
+	page, err := h.m.ListPaymentMovements(ctx, f, after, req.Msg.GetPageSize())
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, listPaths)
 	}
-	out := &adminpb.ListPaymentTransfersResponse{Transfers: make([]*adminpb.PaymentTransfer, len(page.Records))}
+	out := &adminpb.ListPaymentMovementsResponse{Movements: make([]*adminpb.PaymentMovement, len(page.Records))}
 	for i, r := range page.Records {
-		out.Transfers[i] = toAdminTransfer(r)
+		out.Movements[i] = toAdminMovement(r.Movement, r.PaymentID, r.OrderNo, r.ExternalID)
 	}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
 	}
 	return connect.NewResponse(out), nil
+}
+
+func (h *Admin) ListBlockedSettlements(ctx context.Context, req *connect.Request[adminpb.ListBlockedSettlementsRequest]) (*connect.Response[adminpb.ListBlockedSettlementsResponse], error) {
+	f := payment.BlockedSettlementFilter{OrderNo: req.Msg.GetOrderNo()}
+	if req.Msg.Reason != nil {
+		f.Reason = rpc.EnumFromProto[payment.SettleBlockedReason](req.Msg.GetReason())
+		if f.Reason == "" {
+			return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "reason 不合")
+		}
+	}
+	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListBlockedSettlementsProcedure, string(f.Reason), f.OrderNo)
+	after, err := rpc.ValidCursor[payment.BlockedCursor](scope, req.Msg.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	page, err := h.m.ListBlockedSettlements(ctx, f, after, req.Msg.GetPageSize())
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, rpc.FieldPaths{"Reason": "reason", "OrderNo": "order_no", "PageSize": "page_size"})
+	}
+	out := &adminpb.ListBlockedSettlementsResponse{Settlements: make([]*adminpb.BlockedSettlement, len(page.Settlements))}
+	for i, b := range page.Settlements {
+		item := &adminpb.BlockedSettlement{
+			PaymentOrderId: b.PaymentOrderID.String(), OrderNo: b.OrderNo, StoreId: rpc.FormatID(b.StoreID), PaymentId: b.PaymentID.String(),
+			Reason: rpc.EnumToProto[paymentpb.SettlementBlockedReason](b.Reason), BlockedTime: timestamppb.New(b.BlockedAt), OutstandingAmount: b.Outstanding,
+		}
+		if b.LastRefused != nil {
+			item.LastRefusedMovement = toAdminMovement(*b.LastRefused, b.PaymentID, b.OrderNo, "")
+		}
+		out.Settlements[i] = item
+	}
+	if page.Next != nil {
+		out.NextPageToken = rpc.TokenFor(scope, page.Next)
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *Admin) RetryOrderSettlement(ctx context.Context, req *connect.Request[adminpb.RetryOrderSettlementRequest]) (*connect.Response[adminpb.RetryOrderSettlementResponse], error) {
+	id, err := rpc.ParseUUID("payment_order_id", req.Msg.GetPaymentOrderId())
+	if err != nil {
+		return nil, err
+	}
+	note, err := requiredNote(req.Msg.GetNote())
+	if err != nil {
+		return nil, err
+	}
+	actor, err := actorFrom(ctx, req.Spec().Procedure)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.m.RetryOrderSettlement(ctx, actor, id, note); err != nil {
+		return nil, rpc.WithFieldPaths(err, rpc.FieldPaths{"Note": "note"})
+	}
+	return connect.NewResponse(&adminpb.RetryOrderSettlementResponse{}), nil
 }
 
 func (h *Admin) ListPaymentRefunds(ctx context.Context, req *connect.Request[adminpb.ListPaymentRefundsRequest]) (*connect.Response[adminpb.ListPaymentRefundsResponse], error) {
@@ -279,12 +362,21 @@ func (h *Admin) ListPaymentRefunds(ctx context.Context, req *connect.Request[adm
 	return connect.NewResponse(out), nil
 }
 
+func requiredNote(raw string) (string, error) {
+	note := trimtext.Trim(raw)
+	if note == "" {
+		return "", rpc.RequiredField("note", "note 必填")
+	}
+	if utf8.RuneCountInString(note) > payment.AnomalyResolutionNoteMaxRunes {
+		return "", rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"note"}, "note 不得超過 %d 個字元", payment.AnomalyResolutionNoteMaxRunes), rpc.FieldPaths{"note": "note"})
+	}
+	return note, nil
+}
+
 var anomalyKinds = map[paymentpb.PaymentAnomalyKind]payment.AnomalyKind{
 	paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_PAYMENT:  payment.AnomalyPayment,
-	paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_TRANSFER: payment.AnomalyTransfer,
 	paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_REFUND:   payment.AnomalyRefund,
-	paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_REVERSAL: payment.AnomalyReversal,
-	paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_TOPUP:    payment.AnomalyTopup,
+	paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_MOVEMENT: payment.AnomalyMovement,
 }
 
 var resolvePaths = rpc.FieldPaths{"Evidence": "evidence", "Reason": "reason", "Note": "note"}
@@ -306,12 +398,9 @@ func (h *Admin) ResolvePaymentAnomaly(ctx context.Context, req *connect.Request[
 	if reason == "" {
 		return nil, rpc.RequiredField("reason", "reason 必填")
 	}
-	note := trimtext.Trim(req.Msg.GetNote())
-	if note == "" {
-		return nil, rpc.RequiredField("note", "note 必填")
-	}
-	if utf8.RuneCountInString(note) > payment.AnomalyResolutionNoteMaxRunes {
-		return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"note"}, "note 不得超過 %d 個字元", payment.AnomalyResolutionNoteMaxRunes), rpc.FieldPaths{"note": "note"})
+	note, err := requiredNote(req.Msg.GetNote())
+	if err != nil {
+		return nil, err
 	}
 	actor, err := actorFrom(ctx, req.Spec().Procedure)
 	if err != nil {

@@ -25,13 +25,6 @@ const (
 
 var errUnknownRefundState = errors.New("charge: provider 回了不認得的退款狀態")
 
-func reversalFor(amount, available int64) int64 {
-	if available <= 0 {
-		return 0
-	}
-	return min(amount, available)
-}
-
 func refundTarget(state RefundState) (model.RefundStatus, bool) {
 	switch state {
 	case RefundPending:
@@ -114,31 +107,26 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 		if pay.Status != string(model.PaymentSucceeded) {
 			return apperr.FailedPrecondition("付款尚未入帳，不能退款")
 		}
-		taken, err := q.NonFailedRefundTotal(ctx, order.ID)
+		totals, err := q.RefundTotals(ctx, order.ID)
 		if err != nil {
 			return err
 		}
-		if in.Amount > order.Amount-taken {
+		if in.Amount > order.Amount-totals.NonFailed {
 			return apperr.FailedPrecondition("退款總額超過這張訂單的應收金額")
 		}
 		if !s.refundable(pay) {
 			return apperr.FailedPrecondition("付款目前不能退款（沒有外部付款或屬於別的付款服務）")
 		}
-		reversal, err := s.reservableReversal(ctx, q, order, in.Amount)
-		if err != nil {
-			return err
-		}
-		reversalStatus := model.ReversalNone
-		if reversal > 0 {
-			reversalStatus = model.ReversalWaiting
-		}
 		row, err := q.InsertRefund(ctx, store.InsertRefundParams{
-			ID: s.d.NewID(), PaymentOrderID: order.ID, RequestKey: key, Amount: in.Amount, Auto: in.Auto, ReversalStatus: string(reversalStatus), ReversalAmount: reversal, Now: s.d.Now().UTC(),
+			ID: s.d.NewID(), PaymentOrderID: order.ID, RequestKey: key, Amount: in.Amount, Auto: in.Auto, Now: s.d.Now().UTC(),
 		})
 		if err != nil {
 			return err
 		}
 		out = row
+		if err := s.requestSettle(ctx, q, order.ID); err != nil {
+			return err
+		}
 		return enqueueRefund(ctx, s.d.Jobs, row.ID)
 	})
 	if err != nil {
@@ -153,42 +141,10 @@ func (s *Service) refundable(pay store.PaymentPayment) bool {
 	return pay.ExternalPaymentID != nil && pay.Status == string(model.PaymentSucceeded) && pay.Provider == s.d.Provider.Name()
 }
 
-func (s *Service) reservableReversal(ctx context.Context, q *store.Queries, order store.PaymentPaymentOrder, amount int64) (int64, error) {
-	active, err := q.ActiveTransferByOrder(ctx, order.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	tr, err := q.LockTransfer(ctx, active.ID)
-	if err != nil {
-		return 0, err
-	}
-	switch model.TransferStatus(tr.Status) {
-	case model.TransferFailed:
-		return 0, nil
-	case model.TransferPending:
-		if tr.CalledAt == nil {
-			return 0, nil
-		}
-	case model.TransferSucceeded, model.TransferAnomaly:
-	}
-	reserved, err := q.PendingReversalTotal(ctx, order.ID)
-	if err != nil {
-		return 0, err
-	}
-	topups, err := q.DoneTopupCapacity(ctx, order.ID)
-	if err != nil {
-		return 0, err
-	}
-	return reversalFor(amount, tr.Amount-tr.ReversedAmount+topups-reserved), nil
-}
-
 func toRefund(r store.PaymentRefund) model.Refund {
 	out := model.Refund{
 		ID: r.ID, PaymentOrderID: r.PaymentOrderID, RequestKey: r.RequestKey, Amount: r.Amount, Auto: r.Auto,
-		Status: model.RefundStatus(r.Status), ReversalAmount: r.ReversalAmount, ReversalStatus: model.ReversalStatus(r.ReversalStatus), TopupStatus: model.TopupStatus(r.TopupStatus), CreatedAt: r.CreatedAt,
+		Status: model.RefundStatus(r.Status), CreatedAt: r.CreatedAt,
 	}
 	if r.FailureReason != nil {
 		out.FailureReason = *r.FailureReason
@@ -297,57 +253,45 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, sna
 	}
 	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancelWrite()
-	orphan := false
+	orphan, late := false, false
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		if _, _, err := lockOrder(ctx, q, row.PaymentOrderID); err != nil {
-			return err
-		}
-		transferSucceeded, err := s.lockActiveTransfer(ctx, q, row.PaymentOrderID)
-		if err != nil {
 			return err
 		}
 		locked, err := q.LockRefund(ctx, row.ID)
 		if err != nil {
 			return err
 		}
+		now := s.d.Now().UTC()
 		written, err := q.ApplyRefundSnapshot(ctx, store.ApplyRefundSnapshotParams{
-			ID: row.ID, Status: string(target), ExternalRefundID: &snap.ExternalID, FailureReason: reason, Now: s.d.Now().UTC(),
+			ID: row.ID, Status: string(target), ExternalRefundID: &snap.ExternalID, FailureReason: reason, Now: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			if refundSettled(locked, snap.ExternalID, target) {
 				return nil
 			}
-			orphan = true
-			return s.publishOrderAnomaly(ctx, model.AnomalyRefund, row.ID, row.PaymentOrderID, withDetail("refunded_but_refund_"+locked.Status, snap.ExternalID))
-		}
-		if err != nil {
-			return err
-		}
-		if target != model.RefundFailed {
-			if transferSucceeded {
-				if err := s.startReversals(ctx, q, row.PaymentOrderID); err != nil {
-					return err
-				}
+			if target == model.RefundFailed {
+				_, err := q.AttachFailedRefundExternalID(ctx, store.AttachFailedRefundExternalIDParams{ID: row.ID, ExternalRefundID: &snap.ExternalID})
+				return err
 			}
-			if target == model.RefundRefunding {
+			written, err = q.ReviveRefund(ctx, store.ReviveRefundParams{ID: row.ID, Status: string(target), ExternalRefundID: &snap.ExternalID, FailureReason: reason, Now: now})
+			if errors.Is(err, pgx.ErrNoRows) {
+				orphan = true
 				return nil
 			}
-			if err := s.wakeTransfer(ctx, q, row.ID, row.PaymentOrderID); err != nil {
+			if err != nil {
 				return err
 			}
-			return s.publishRefundResult(ctx, q, written, model.RefundStatus(locked.Status))
-		}
-		if err := s.afterRefundFailed(ctx, written); err != nil {
+			late = true
+		} else if err != nil {
 			return err
 		}
-		if transferSucceeded {
-			if err := s.startTopups(ctx, q, row.PaymentOrderID); err != nil {
-				return err
-			}
-		}
-		if err := s.wakeTransfer(ctx, q, row.ID, row.PaymentOrderID); err != nil {
+		if err := s.requestSettle(ctx, q, row.PaymentOrderID); err != nil {
 			return err
+		}
+		if target == model.RefundRefunding {
+			return nil
 		}
 		return s.publishRefundResult(ctx, q, written, model.RefundStatus(locked.Status))
 	})
@@ -355,43 +299,11 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, sna
 		s.d.Logger.ErrorContext(ctx, "payment：provider 已建立退款，退款列卻不在可接收的狀態，待人工核對",
 			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
 	}
+	if err == nil && late {
+		s.d.Logger.ErrorContext(ctx, "payment：provider 其實執行了這筆退款，列已改記成接受並排進對平",
+			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
+	}
 	return err
-}
-
-func (s *Service) lockActiveTransfer(ctx context.Context, q *store.Queries, paymentOrderID uuid.UUID) (succeeded bool, err error) {
-	active, err := q.ActiveTransferByOrder(ctx, paymentOrderID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	tr, err := q.LockTransfer(ctx, active.ID)
-	if err != nil {
-		return false, err
-	}
-	return tr.Status == string(model.TransferSucceeded), nil
-}
-
-func (s *Service) afterRefundFailed(ctx context.Context, r store.PaymentRefund) error {
-	if r.ReversalRecovered > 0 {
-		return s.publishOrderAnomaly(ctx, model.AnomalyRefund, r.ID, r.PaymentOrderID, "refund_failed_after_reversal")
-	}
-	return nil
-}
-
-func (s *Service) wakeTransfer(ctx context.Context, q *store.Queries, refundID, paymentOrderID uuid.UUID) error {
-	t, err := q.ActiveTransferByOrder(ctx, paymentOrderID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if t.Status != string(model.TransferPending) || t.CalledAt != nil {
-		return nil
-	}
-	return enqueueTransferWake(ctx, s.d.Jobs, t.ID, refundID)
 }
 
 func (s *Service) publishRefundResult(ctx context.Context, q *store.Queries, r store.PaymentRefund, previous model.RefundStatus) error {
@@ -528,14 +440,11 @@ func (s *Service) anomalyRefund(ctx context.Context, row store.PaymentRefund, re
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
-		r, err := store.New(s.d.DB.Conn(ctx)).AnomalyRefund(ctx, store.AnomalyRefundParams{ID: row.ID, Reason: &reason, Now: s.d.Now().UTC()})
+		_, err := store.New(s.d.DB.Conn(ctx)).AnomalyRefund(ctx, store.AnomalyRefundParams{ID: row.ID, Reason: &reason, Now: s.d.Now().UTC()})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
-		if err != nil {
-			return err
-		}
-		return s.publishOrderAnomaly(ctx, model.AnomalyRefund, r.ID, r.PaymentOrderID, withDetail(reason, detail))
+		return err
 	})
 }
 
@@ -551,10 +460,6 @@ func (s *Service) failRefund(ctx context.Context, refundID uuid.UUID, reason str
 		if _, _, err := lockOrder(ctx, q, prev.PaymentOrderID); err != nil {
 			return err
 		}
-		transferSucceeded, err := s.lockActiveTransfer(ctx, q, prev.PaymentOrderID)
-		if err != nil {
-			return err
-		}
 		if _, err := q.LockRefund(ctx, refundID); err != nil {
 			return err
 		}
@@ -565,15 +470,7 @@ func (s *Service) failRefund(ctx context.Context, refundID uuid.UUID, reason str
 		if err != nil {
 			return err
 		}
-		if err := s.afterRefundFailed(ctx, r); err != nil {
-			return err
-		}
-		if transferSucceeded {
-			if err := s.startTopups(ctx, q, prev.PaymentOrderID); err != nil {
-				return err
-			}
-		}
-		if err := s.wakeTransfer(ctx, q, refundID, prev.PaymentOrderID); err != nil {
+		if err := s.requestSettle(ctx, q, prev.PaymentOrderID); err != nil {
 			return err
 		}
 		return s.publishRefundResult(ctx, q, r, model.RefundStatus(prev.Status))

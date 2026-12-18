@@ -12,6 +12,165 @@ import (
 	"uuid"
 )
 
+const adminListBlockedSettlements = `-- name: AdminListBlockedSettlements :many
+SELECT o.id, o.payment_id, o.order_no, o.store_id, o.settle_blocked_reason, o.settle_blocked_at, COALESCE(s.streak_start, o.settle_blocked_at)::timestamptz AS streak_start
+FROM payment.payment_orders o
+LEFT JOIN LATERAL (
+    SELECT MIN(x.created_at) AS streak_start
+    FROM (
+        SELECT m.created_at,
+               bool_and(m.status = 'FAILED' AND m.failure_reason IN ('THROTTLED', 'PLATFORM_BALANCE')) OVER (ORDER BY m.created_at DESC, m.id DESC) AS in_streak
+        FROM payment.movements m
+        WHERE m.payment_order_id = o.id
+          AND m.status <> 'CALLING'
+          AND m.kind = (SELECT m2.kind FROM payment.movements m2 WHERE m2.payment_order_id = o.id AND m2.status <> 'CALLING' ORDER BY m2.created_at DESC, m2.id DESC LIMIT 1)
+    ) x
+    WHERE x.in_streak
+) s ON o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED')
+WHERE o.settle_blocked_reason IS NOT NULL
+  AND o.settle_blocked_reason <> 'ACCOUNT_INACTIVE'
+  AND (
+      o.settle_blocked_reason NOT IN ('FACTS_PENDING', 'PLATFORM_BALANCE', 'PROVIDER_THROTTLED')
+      OR (o.settle_blocked_reason = 'FACTS_PENDING' AND o.settle_blocked_at < $1::timestamptz)
+      OR (o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED') AND s.streak_start < $1::timestamptz)
+  )
+  AND ($2::text = '' OR o.settle_blocked_reason = $2::text)
+  AND ($3::text = '' OR o.order_no = $3::text)
+  AND (o.settle_blocked_at, o.id) > ($4::timestamptz, $5::uuid)
+ORDER BY o.settle_blocked_at, o.id
+LIMIT $6::int
+`
+
+type AdminListBlockedSettlementsParams struct {
+	WaitingBefore  time.Time
+	Reason         string
+	OrderNo        string
+	AfterBlockedAt time.Time
+	AfterID        uuid.UUID
+	MaxRows        int32
+}
+
+type AdminListBlockedSettlementsRow struct {
+	ID                  uuid.UUID
+	PaymentID           uuid.UUID
+	OrderNo             string
+	StoreID             int64
+	SettleBlockedReason *string
+	SettleBlockedAt     *time.Time
+	StreakStart         time.Time
+}
+
+func (q *Queries) AdminListBlockedSettlements(ctx context.Context, arg AdminListBlockedSettlementsParams) ([]AdminListBlockedSettlementsRow, error) {
+	rows, err := q.db.Query(ctx, adminListBlockedSettlements,
+		arg.WaitingBefore,
+		arg.Reason,
+		arg.OrderNo,
+		arg.AfterBlockedAt,
+		arg.AfterID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminListBlockedSettlementsRow{}
+	for rows.Next() {
+		var i AdminListBlockedSettlementsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PaymentID,
+			&i.OrderNo,
+			&i.StoreID,
+			&i.SettleBlockedReason,
+			&i.SettleBlockedAt,
+			&i.StreakStart,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const adminListMovements = `-- name: AdminListMovements :many
+SELECT m.id, o.payment_id, m.payment_order_id, o.order_no, o.store_id, m.kind, m.target_movement_id, m.amount, m.status, m.external_id, m.failure_reason, m.provider_error_code, m.created_at
+FROM payment.movements m
+JOIN payment.payment_orders o ON o.id = m.payment_order_id
+WHERE ($1::text = '' OR m.status = $1::text)
+  AND ($2::text = '' OR m.kind = $2::text)
+  AND ($3::text = '' OR o.order_no = $3::text)
+  AND m.id < $4::uuid
+ORDER BY m.id DESC
+LIMIT $5::int
+`
+
+type AdminListMovementsParams struct {
+	Status  string
+	Kind    string
+	OrderNo string
+	AfterID uuid.UUID
+	MaxRows int32
+}
+
+type AdminListMovementsRow struct {
+	ID                uuid.UUID
+	PaymentID         uuid.UUID
+	PaymentOrderID    uuid.UUID
+	OrderNo           string
+	StoreID           int64
+	Kind              string
+	TargetMovementID  *uuid.UUID
+	Amount            int64
+	Status            string
+	ExternalID        *string
+	FailureReason     *string
+	ProviderErrorCode *string
+	CreatedAt         time.Time
+}
+
+func (q *Queries) AdminListMovements(ctx context.Context, arg AdminListMovementsParams) ([]AdminListMovementsRow, error) {
+	rows, err := q.db.Query(ctx, adminListMovements,
+		arg.Status,
+		arg.Kind,
+		arg.OrderNo,
+		arg.AfterID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminListMovementsRow{}
+	for rows.Next() {
+		var i AdminListMovementsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PaymentID,
+			&i.PaymentOrderID,
+			&i.OrderNo,
+			&i.StoreID,
+			&i.Kind,
+			&i.TargetMovementID,
+			&i.Amount,
+			&i.Status,
+			&i.ExternalID,
+			&i.FailureReason,
+			&i.ProviderErrorCode,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const adminListPayments = `-- name: AdminListPayments :many
 SELECT id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 FROM payment.payments
@@ -73,13 +232,13 @@ func (q *Queries) AdminListPayments(ctx context.Context, arg AdminListPaymentsPa
 }
 
 const adminListRefunds = `-- name: AdminListRefunds :many
-SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.auto, r.status, r.reversal_status, r.reversal_amount, r.topup_status,
+SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.auto, r.status,
        r.external_refund_id, r.failure_reason, r.created_at
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
 WHERE ($1::text = '' OR r.status = $1::text)
   AND ($2::text = '' OR o.order_no = $2::text)
-  AND (NOT $3::boolean OR 'ANOMALY' IN (r.status, r.reversal_status, r.topup_status))
+  AND (NOT $3::boolean OR r.status = 'ANOMALY')
   AND r.id < $4::uuid
 ORDER BY r.id DESC
 LIMIT $5::int
@@ -102,9 +261,6 @@ type AdminListRefundsRow struct {
 	Amount           int64
 	Auto             bool
 	Status           string
-	ReversalStatus   string
-	ReversalAmount   int64
-	TopupStatus      string
 	ExternalRefundID *string
 	FailureReason    *string
 	CreatedAt        time.Time
@@ -134,79 +290,7 @@ func (q *Queries) AdminListRefunds(ctx context.Context, arg AdminListRefundsPara
 			&i.Amount,
 			&i.Auto,
 			&i.Status,
-			&i.ReversalStatus,
-			&i.ReversalAmount,
-			&i.TopupStatus,
 			&i.ExternalRefundID,
-			&i.FailureReason,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const adminListTransfers = `-- name: AdminListTransfers :many
-SELECT t.id, o.payment_id, t.payment_order_id, o.order_no, t.store_id, t.amount, t.reversed_amount, t.status, t.external_transfer_id, t.failure_reason, t.created_at
-FROM payment.transfers t
-JOIN payment.payment_orders o ON o.id = t.payment_order_id
-WHERE ($1::text = '' OR t.status = $1::text)
-  AND ($2::text = '' OR o.order_no = $2::text)
-  AND t.id < $3::uuid
-ORDER BY t.id DESC
-LIMIT $4::int
-`
-
-type AdminListTransfersParams struct {
-	Status  string
-	OrderNo string
-	AfterID uuid.UUID
-	MaxRows int32
-}
-
-type AdminListTransfersRow struct {
-	ID                 uuid.UUID
-	PaymentID          uuid.UUID
-	PaymentOrderID     uuid.UUID
-	OrderNo            string
-	StoreID            int64
-	Amount             int64
-	ReversedAmount     int64
-	Status             string
-	ExternalTransferID *string
-	FailureReason      *string
-	CreatedAt          time.Time
-}
-
-func (q *Queries) AdminListTransfers(ctx context.Context, arg AdminListTransfersParams) ([]AdminListTransfersRow, error) {
-	rows, err := q.db.Query(ctx, adminListTransfers,
-		arg.Status,
-		arg.OrderNo,
-		arg.AfterID,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []AdminListTransfersRow{}
-	for rows.Next() {
-		var i AdminListTransfersRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.PaymentID,
-			&i.PaymentOrderID,
-			&i.OrderNo,
-			&i.StoreID,
-			&i.Amount,
-			&i.ReversedAmount,
-			&i.Status,
-			&i.ExternalTransferID,
 			&i.FailureReason,
 			&i.CreatedAt,
 		); err != nil {
@@ -250,53 +334,6 @@ func (q *Queries) AdminPaymentOrders(ctx context.Context, paymentIds []uuid.UUID
 			&i.OrderNo,
 			&i.StoreID,
 			&i.Amount,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const adminRefundReversals = `-- name: AdminRefundReversals :many
-SELECT id, refund_id, seq, amount, status, reason, external_id, created_at
-FROM payment.refund_reversals
-WHERE refund_id = ANY($1::uuid[])
-ORDER BY refund_id, seq
-`
-
-type AdminRefundReversalsRow struct {
-	ID         uuid.UUID
-	RefundID   uuid.UUID
-	Seq        int32
-	Amount     int64
-	Status     string
-	Reason     *string
-	ExternalID *string
-	CreatedAt  time.Time
-}
-
-func (q *Queries) AdminRefundReversals(ctx context.Context, refundIds []uuid.UUID) ([]AdminRefundReversalsRow, error) {
-	rows, err := q.db.Query(ctx, adminRefundReversals, refundIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []AdminRefundReversalsRow{}
-	for rows.Next() {
-		var i AdminRefundReversalsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.RefundID,
-			&i.Seq,
-			&i.Amount,
-			&i.Status,
-			&i.Reason,
-			&i.ExternalID,
-			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

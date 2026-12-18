@@ -366,9 +366,14 @@
       "EARNINGS_ENTRY_STATUS_PENDING": "處理中"
     },
     "EarningsEntryType": {
-      "EARNINGS_ENTRY_TYPE_REVERSAL": "扣回",
-      "EARNINGS_ENTRY_TYPE_TOP_UP": "補差額",
-      "EARNINGS_ENTRY_TYPE_TRANSFER": "入帳"
+      "EARNINGS_ENTRY_TYPE_ORDER": "訂單收入",
+      "EARNINGS_ENTRY_TYPE_REFUND": "退款",
+      "EARNINGS_ENTRY_TYPE_REVERSAL": "收回",
+      "EARNINGS_ENTRY_TYPE_TRANSFER": "轉帳"
+    },
+    "EarningsHoldReason": {
+      "EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": "收款帳戶尚未開通，開通後會自動轉入。",
+      "EARNINGS_HOLD_REASON_PROCESSING": "處理中，你不需要做任何事。"
     },
     "PaymentAccountStatus": {
       "PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED": "待設定",
@@ -378,11 +383,9 @@
       "PAYMENT_ACCOUNT_STATUS_UNDER_REVIEW": "審核中"
     },
     "PaymentAnomalyKind": {
+      "PAYMENT_ANOMALY_KIND_MOVEMENT": "轉帳或收回",
       "PAYMENT_ANOMALY_KIND_PAYMENT": "付款",
-      "PAYMENT_ANOMALY_KIND_REFUND": "退款",
-      "PAYMENT_ANOMALY_KIND_REVERSAL": "收回",
-      "PAYMENT_ANOMALY_KIND_TOPUP": "補差額轉帳",
-      "PAYMENT_ANOMALY_KIND_TRANSFER": "轉帳"
+      "PAYMENT_ANOMALY_KIND_REFUND": "退款"
     },
     "PaymentAnomalyOutcome": {
       "PAYMENT_ANOMALY_OUTCOME_FAILED": "金流商沒有執行",
@@ -394,20 +397,22 @@
       "PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED": "金流商已執行、本地沒記到",
       "PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": "金流商沒有執行"
     },
+    "PaymentMovementKind": {
+      "PAYMENT_MOVEMENT_KIND_REVERSAL": "收回",
+      "PAYMENT_MOVEMENT_KIND_TRANSFER": "轉帳"
+    },
+    "PaymentMovementStatus": {
+      "PAYMENT_MOVEMENT_STATUS_ANOMALY": "待人工處理",
+      "PAYMENT_MOVEMENT_STATUS_CALLING": "送出中",
+      "PAYMENT_MOVEMENT_STATUS_FAILED": "失敗",
+      "PAYMENT_MOVEMENT_STATUS_SUCCEEDED": "成功"
+    },
     "PaymentRefundStatus": {
       "PAYMENT_REFUND_STATUS_ANOMALY": "待人工處理",
       "PAYMENT_REFUND_STATUS_FAILED": "退款失敗",
       "PAYMENT_REFUND_STATUS_PENDING": "待送出",
       "PAYMENT_REFUND_STATUS_REFUNDING": "退款中",
       "PAYMENT_REFUND_STATUS_SUCCEEDED": "已退款"
-    },
-    "PaymentReversalStatus": {
-      "PAYMENT_REVERSAL_STATUS_ANOMALY": "待人工處理",
-      "PAYMENT_REVERSAL_STATUS_NONE": "無需收回",
-      "PAYMENT_REVERSAL_STATUS_RELEASED": "不再收回",
-      "PAYMENT_REVERSAL_STATUS_REVERSED": "已收回",
-      "PAYMENT_REVERSAL_STATUS_REVERSING": "收回中",
-      "PAYMENT_REVERSAL_STATUS_WAITING": "等待收回"
     },
     "PaymentStatus": {
       "PAYMENT_STATUS_ANOMALY": "待人工處理",
@@ -418,23 +423,17 @@
       "PAYMENT_STATUS_PROCESSING": "處理中",
       "PAYMENT_STATUS_SUCCEEDED": "已付款"
     },
-    "PaymentTopupStatus": {
-      "PAYMENT_TOPUP_STATUS_ANOMALY": "待人工處理",
-      "PAYMENT_TOPUP_STATUS_DONE": "已補差額",
-      "PAYMENT_TOPUP_STATUS_NONE": "無需補差額",
-      "PAYMENT_TOPUP_STATUS_RELEASED": "不再補差額",
-      "PAYMENT_TOPUP_STATUS_SENDING": "補差額中",
-      "PAYMENT_TOPUP_STATUS_WAITING": "等待補差額"
-    },
-    "PaymentTransferStatus": {
-      "PAYMENT_TRANSFER_STATUS_ANOMALY": "待人工處理",
-      "PAYMENT_TRANSFER_STATUS_FAILED": "轉帳失敗",
-      "PAYMENT_TRANSFER_STATUS_PENDING": "待轉帳",
-      "PAYMENT_TRANSFER_STATUS_SUCCEEDED": "已轉帳"
-    },
     "RequirementCollection": {
       "REQUIREMENT_COLLECTION_PLATFORM": "平台收件（內嵌元件）",
       "REQUIREMENT_COLLECTION_PROVIDER": "金流商收件（託管頁面）"
+    },
+    "SettlementBlockedReason": {
+      "SETTLEMENT_BLOCKED_REASON_ACCOUNT_INACTIVE": "收款帳戶未開通",
+      "SETTLEMENT_BLOCKED_REASON_FACTS_PENDING": "等待金流商資料",
+      "SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE": "平台餘額不足（自動重試中）",
+      "SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED": "金流商拒絕",
+      "SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED": "金流商限流（自動重試中）",
+      "SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR": "系統處理失敗"
     }
   },
   "procurement": {

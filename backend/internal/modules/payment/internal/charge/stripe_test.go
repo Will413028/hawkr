@@ -206,51 +206,61 @@ const (
 	classUnknown errClass = iota
 	classPermanent
 	classRetryable
+	classThrottled
+	classPlatformBalance
 )
 
 func classOf(err error) errClass {
 	switch {
 	case errors.Is(err, ErrPermanent):
 		return classPermanent
+	case errors.Is(err, ErrThrottled):
+		return classThrottled
+	case errors.Is(err, ErrPlatformBalance):
+		return classPlatformBalance
 	case errors.Is(err, ErrRetryableRefusal):
 		return classRetryable
 	}
 	return classUnknown
 }
 
-func (c errClass) String() string { return [...]string{"unknown", "permanent", "retryable"}[c] }
+func (c errClass) String() string {
+	return [...]string{"unknown", "permanent", "retryable", "throttled", "platform balance"}[c]
+}
 
 func TestStripeMoneyErrorsAreClassifiedIntoThreeWays(t *testing.T) {
 	cases := []struct {
 		name string
 		resp func(t *testing.T) fixture
 		want errClass
+		by   map[string]errClass
 	}{
-		{"platform balance insufficient is a retryable refusal", func(t *testing.T) fixture { return loadFixture(t, "transfer_platform_insufficient_funds") }, classRetryable},
-		{"429 is a retryable refusal", func(*testing.T) fixture {
+		{"platform balance insufficient: a transfer waits for balance, a reversal is permanent, the rest stay retryable", func(t *testing.T) fixture { return loadFixture(t, "transfer_platform_insufficient_funds") }, classRetryable,
+			map[string]errClass{"CreateTransfer": classPlatformBalance, "ReverseTransfer": classPermanent}},
+		{"429 is throttled for movements and a retryable refusal elsewhere", func(*testing.T) fixture {
 			return fixture{Status: 429, Body: json.RawMessage(`{"error":{"type":"rate_limit_error","message":"slow down"}}`)}
-		}, classRetryable},
-		{"400 reversal above the remaining amount is permanent", func(t *testing.T) fixture { return loadFixture(t, "transfer_reversal_exceeds_remaining") }, classPermanent},
-		{"400 transfer above the refunded source is permanent", func(t *testing.T) fixture { return loadFixture(t, "transfer_exceeds_refunded_source") }, classPermanent},
-		{"400 currency mismatch is permanent", func(t *testing.T) fixture { return loadFixture(t, "transfer_currency_mismatch") }, classPermanent},
-		{"409 idempotency_error is permanent", func(t *testing.T) fixture { return loadFixture(t, "create_provider_idem_conflict") }, classPermanent},
+		}, classRetryable, map[string]errClass{"CreateTransfer": classThrottled, "ReverseTransfer": classThrottled}},
+		{"400 reversal above the remaining amount is permanent", func(t *testing.T) fixture { return loadFixture(t, "transfer_reversal_exceeds_remaining") }, classPermanent, nil},
+		{"400 transfer above the refunded source is permanent", func(t *testing.T) fixture { return loadFixture(t, "transfer_exceeds_refunded_source") }, classPermanent, nil},
+		{"400 currency mismatch is permanent", func(t *testing.T) fixture { return loadFixture(t, "transfer_currency_mismatch") }, classPermanent, nil},
+		{"409 idempotency_error is permanent", func(t *testing.T) fixture { return loadFixture(t, "create_provider_idem_conflict") }, classPermanent, nil},
 		{"404 is permanent", func(*testing.T) fixture {
 			return fixture{Status: 404, Body: json.RawMessage(`{"error":{"code":"resource_missing","type":"invalid_request_error","message":"No such object"}}`)}
-		}, classPermanent},
+		}, classPermanent, nil},
 		{"409 without idempotency_error is unknown", func(*testing.T) fixture {
 			return fixture{Status: 409, Body: json.RawMessage(`{"error":{"code":"idempotency_key_in_use","message":"in progress"}}`)}
-		}, classUnknown},
+		}, classUnknown, nil},
 		{"500 is unknown", func(*testing.T) fixture {
 			return fixture{Status: 500, Body: json.RawMessage(`{"error":{"message":"boom"}}`)}
-		}, classUnknown},
-		{"503 is unknown", func(*testing.T) fixture { return fixture{Status: 503, Body: json.RawMessage(`{}`)} }, classUnknown},
-		{"408 is unknown", func(*testing.T) fixture { return fixture{Status: 408, Body: json.RawMessage(`{}`)} }, classUnknown},
+		}, classUnknown, nil},
+		{"503 is unknown", func(*testing.T) fixture { return fixture{Status: 503, Body: json.RawMessage(`{}`)} }, classUnknown, nil},
+		{"408 is unknown", func(*testing.T) fixture { return fixture{Status: 408, Body: json.RawMessage(`{}`)} }, classUnknown, nil},
 		{"401 is unknown", func(*testing.T) fixture {
 			return fixture{Status: 401, Body: json.RawMessage(`{"error":{"type":"invalid_request_error","message":"Invalid API Key"}}`)}
-		}, classUnknown},
+		}, classUnknown, nil},
 		{"403 is unknown", func(*testing.T) fixture {
 			return fixture{Status: 403, Body: json.RawMessage(`{"error":{"message":"denied"}}`)}
-		}, classUnknown},
+		}, classUnknown, nil},
 	}
 	for _, tc := range cases {
 		for call := range stripeCalls(nil) {
@@ -261,8 +271,12 @@ func TestStripeMoneyErrorsAreClassifiedIntoThreeWays(t *testing.T) {
 				if err == nil {
 					t.Fatal("want an error")
 				}
-				if got := classOf(err); got != tc.want {
-					t.Fatalf("class = %v, want %v (err: %v)", got, tc.want, err)
+				want := tc.want
+				if w, ok := tc.by[call]; ok {
+					want = w
+				}
+				if got := classOf(err); got != want {
+					t.Fatalf("class = %v, want %v (err: %v)", got, want, err)
 				}
 			})
 		}
@@ -688,6 +702,31 @@ func TestStripeFindRefundAndReversalListTheirParent(t *testing.T) {
 	}
 	if rig.last(t).Path != "/v1/transfers/tr_src/reversals" {
 		t.Errorf("reversal list path = %s", rig.last(t).Path)
+	}
+}
+
+func TestStripeListReversalsReturnsEveryReversalOfTheTransferAndClassifiesReadErrors(t *testing.T) {
+	rv := loadFixture(t, "transfer_reversal_partial").object(t)
+	fail := false
+	rig := newStripeRig(t, func(w http.ResponseWriter, req recordedRequest) {
+		w.Header().Set("Content-Type", "application/json")
+		if fail {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"error":{"type":"api_error","message":"boom"}}`))
+			return
+		}
+		_, _ = w.Write(listBody(t, false, withID(rv, "trr_one"), withID(rv, "trr_two")))
+	})
+	got, err := rig.adapter.ListReversals(t.Context(), "tr_src")
+	if err != nil || len(got) != 2 || got[0].ExternalID != "trr_one" || got[1].ExternalID != "trr_two" || got[0].Amount != 3000 {
+		t.Fatalf("撤回=%+v err=%v", got, err)
+	}
+	if rig.last(t).Path != "/v1/transfers/tr_src/reversals" {
+		t.Errorf("路徑 = %s", rig.last(t).Path)
+	}
+	fail = true
+	if _, err := rig.adapter.ListReversals(t.Context(), "tr_src"); err == nil {
+		t.Fatal("伺服器錯誤要回錯誤，不能當成沒有撤回")
 	}
 }
 

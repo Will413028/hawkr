@@ -49,8 +49,8 @@
    "id": "resolve-kind-swapped",
    "stack": "go",
    "file": "backend/internal/httpapi/payment/admin.go",
-   "old": "paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_TRANSFER: payment.AnomalyTransfer,",
-   "new": "paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_TRANSFER: payment.AnomalyRefund,",
+   "old": "paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_MOVEMENT: payment.AnomalyMovement,",
+   "new": "paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_MOVEMENT: payment.AnomalyRefund,",
    "test": "internal/httpapi/payment ^TestPaymentEnumsMatchTheModuleValues$",
    "why": "轉帳的結案打到退款：人工結案改錯物件"
   },
@@ -116,15 +116,6 @@
    "new": "if (false) {",
    "test": "tests/resolve-anomaly.test.ts succeeded needs a non-blank evidence id; failed does not",
    "why": "成功結案不要求證據：沒核對金流商就能把異常結成成功"
-  },
-  {
-   "id": "admin-resolve-reversal-uses-refund-id",
-   "stack": "admin",
-   "file": "admin/src/app/admin/anomalies/resolve-anomaly.ts",
-   "old": "targets.push({ slot: \"reversal\", id: reversal.id });",
-   "new": "targets.push({ slot: \"reversal\", id: r.id });",
-   "test": "tests/resolve-anomaly.test.ts a refund targets itself, each ANOMALY reversal row by its own id",
-   "why": "收回結案送退款 ID：後端找不到撤回列，收回的異常結不掉"
   },
   {
    "id": "admin-resolve-lists-not-refreshed",

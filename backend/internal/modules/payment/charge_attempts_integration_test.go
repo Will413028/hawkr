@@ -255,8 +255,8 @@ func TestACreatingRowOfAnotherProviderThatWasCalledGoesToAnomalyInsteadOfBeingRe
 	if f.text(t, "SELECT provider FROM payment.payments WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-R4')") != "retired_provider" || f.keyOf(t, "O-R4") != oldKey || f.fake.Intents() != 0 || f.fake.LookupCalls() != 0 {
 		t.Fatal("不該改綁、換鍵、呼叫或查回目前的 provider")
 	}
-	if len(f.anomalies) != 1 || f.anomalies[0].Kind != AnomalyPayment || f.anomalies[0].ObjectID != p.ID || !f.anomalyInTx[0] {
-		t.Fatalf("告警事件=%+v", f.anomalies)
+	if !strings.Contains(f.logs.String(), "付款進 ANOMALY") || !strings.Contains(f.logs.String(), p.ID.String()) {
+		t.Fatalf("沒有 error log：%s", f.logs.String())
 	}
 	if f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1", p.ID) != 1 {
 		t.Fatal("不該寫新的嘗試")

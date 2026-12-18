@@ -37,6 +37,25 @@ type PaymentAccount struct {
 	FirstActivatedAt       *time.Time
 }
 
+type PaymentMovement struct {
+	ID                   uuid.UUID
+	PaymentOrderID       uuid.UUID
+	Kind                 string
+	TargetMovementID     *uuid.UUID
+	Amount               int64
+	DestinationAccountID *string
+	Status               string
+	FailureReason        *string
+	ProviderErrorCode    *string
+	RetryApprovedAt      *time.Time
+	ExternalID           *string
+	LookupFailures       int32
+	SendCount            int32
+	CalledAt             *time.Time
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}
+
 type PaymentPayment struct {
 	ID                   uuid.UUID
 	BuyerID              int64
@@ -72,12 +91,16 @@ type PaymentPaymentAttempt struct {
 }
 
 type PaymentPaymentOrder struct {
-	ID        uuid.UUID
-	PaymentID uuid.UUID
-	OrderNo   string
-	StoreID   int64
-	Amount    int64
-	CreatedAt time.Time
+	ID                  uuid.UUID
+	PaymentID           uuid.UUID
+	OrderNo             string
+	StoreID             int64
+	Amount              int64
+	CreatedAt           time.Time
+	ReleasedAt          *time.Time
+	SettleBlockedReason *string
+	SettleBlockedAt     *time.Time
+	SettleRetryAt       *time.Time
 }
 
 type PaymentRefund struct {
@@ -87,18 +110,6 @@ type PaymentRefund struct {
 	Amount               int64
 	Auto                 bool
 	Status               string
-	ReversalStatus       string
-	ReversalAmount       int64
-	ReversalRecovered    int64
-	ReversalReason       *string
-	TransferDeducted     bool
-	TopupStatus          string
-	TopupReason          *string
-	TopupIdempotencyKey  uuid.UUID
-	TopupCalledAt        *time.Time
-	TopupExternalID      *string
-	TopupLookupFailures  int32
-	TopupReversedAmount  int64
 	IdempotencyKey       uuid.UUID
 	RefundCalledAt       *time.Time
 	RefundLookupFailures int32
@@ -108,37 +119,13 @@ type PaymentRefund struct {
 	UpdatedAt            time.Time
 }
 
-type PaymentRefundReversal struct {
-	ID               uuid.UUID
-	RefundID         uuid.UUID
-	PaymentOrderID   uuid.UUID
-	Seq              int32
-	TargetRefundID   *uuid.UUID
-	TargetExternalID string
-	Amount           int64
-	Status           string
-	Reason           *string
-	IdempotencyKey   uuid.UUID
-	CalledAt         *time.Time
-	ExternalID       *string
-	LookupFailures   int32
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-}
-
-type PaymentTransfer struct {
-	ID                   uuid.UUID
-	PaymentOrderID       uuid.UUID
-	StoreID              int64
-	Amount               int64
-	ReversedAmount       int64
-	DestinationAccountID string
-	Status               string
-	ExternalTransferID   *string
-	FailureReason        *string
-	IdempotencyKey       uuid.UUID
-	CalledAt             *time.Time
-	LookupFailures       int32
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
+type PaymentSettleQueue struct {
+	PaymentOrderID uuid.UUID
+	Seq            int64
+	DueAt          time.Time
+	ClaimedUntil   *time.Time
+	ClaimToken     *uuid.UUID
+	Attempts       int32
+	LastError      *string
+	FailedAt       *time.Time
 }

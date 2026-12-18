@@ -83,7 +83,9 @@ const (
 	PaymentAccountsRetryPurge              Permission = "payment.accounts.retry_purge"
 	PaymentAccountsDeleteMapping           Permission = "payment.accounts.delete_mapping"
 	PaymentPaymentsList                    Permission = "payment.payments.list"
-	PaymentTransfersList                   Permission = "payment.transfers.list"
+	PaymentMovementsList                   Permission = "payment.movements.list"
+	PaymentSettlementsList                 Permission = "payment.settlements.list"
+	PaymentSettlementsRetry                Permission = "payment.settlements.retry"
 	PaymentRefundsList                     Permission = "payment.refunds.list"
 	PaymentAnomaliesResolve                Permission = "payment.anomalies.resolve"
 	ReviewQueueItemsList                   Permission = "reviewqueue.items.list"
@@ -175,7 +177,7 @@ func Catalog() []Permission {
 		ModerationCasesList, ModerationCasesGet, ModerationCasesDecide, ModerationCasesReverse,
 		NotificationAnnouncementsList, NotificationAnnouncementsCreate, NotificationDeliveriesResend, NotificationUnreachedNotificationsList,
 		PaymentAccountsGet, PaymentAccountsRefresh, PaymentAccountsRetryCreate, PaymentAccountsRetryPurge, PaymentAccountsDeleteMapping,
-		PaymentPaymentsList, PaymentTransfersList, PaymentRefundsList, PaymentAnomaliesResolve,
+		PaymentPaymentsList, PaymentMovementsList, PaymentSettlementsList, PaymentSettlementsRetry, PaymentRefundsList, PaymentAnomaliesResolve,
 		ReviewQueueItemsList,
 		SellerStoresList, SellerStoresGet, SellerStoresBatchGet,
 		SellerStoreStatsGet, SellerStoreOnboardingGet,

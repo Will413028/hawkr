@@ -227,8 +227,8 @@ type SellerAppServiceClient interface {
 	// GetMyPaymentAccount 回傳呼叫者店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
 	// 店家還沒有收款帳戶（平台審核還沒核准，或沒有設定收款開通）時回 not_found。
 	GetMyPaymentAccount(context.Context, *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error)
-	// ListMyEarnings 列出呼叫者店家的入帳帳本，新到舊：平台轉給店家的款項（TRANSFER）、退款時收回的款項（REVERSAL，負數）與補差額（TOP_UP）。
-	// 一列對應一張訂單的一次轉入、收回或補差額，不含付款、退款本身與撥款到銀行（撥款由金流商處理，不在帳本內）。order_no 篩單一訂單
+	// ListMyEarnings 列出呼叫者店家的入帳帳本，新到舊：訂單收入（ORDER）、退款（REFUND，負數）、平台轉給店家的款項（TRANSFER）與收回的款項（REVERSAL，負數）。
+	// 一列對應一張訂單的一筆收入、退款或一次轉入、收回，不含付款本身與撥款到銀行（撥款由金流商處理，不在帳本內）。order_no 篩單一訂單
 	// （別家店的訂單編號沒有列，回空清單）；from_time（含）與 to_time（不含）篩列的記錄時間，任何一個不設就是不限。from_time 不早於 to_time 回 invalid_argument。
 	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
 	ListMyEarnings(context.Context, *connect.Request[v1alpha1.ListMyEarningsRequest]) (*connect.Response[v1alpha1.ListMyEarningsResponse], error)
@@ -770,8 +770,8 @@ type SellerAppServiceHandler interface {
 	// GetMyPaymentAccount 回傳呼叫者店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
 	// 店家還沒有收款帳戶（平台審核還沒核准，或沒有設定收款開通）時回 not_found。
 	GetMyPaymentAccount(context.Context, *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error)
-	// ListMyEarnings 列出呼叫者店家的入帳帳本，新到舊：平台轉給店家的款項（TRANSFER）、退款時收回的款項（REVERSAL，負數）與補差額（TOP_UP）。
-	// 一列對應一張訂單的一次轉入、收回或補差額，不含付款、退款本身與撥款到銀行（撥款由金流商處理，不在帳本內）。order_no 篩單一訂單
+	// ListMyEarnings 列出呼叫者店家的入帳帳本，新到舊：訂單收入（ORDER）、退款（REFUND，負數）、平台轉給店家的款項（TRANSFER）與收回的款項（REVERSAL，負數）。
+	// 一列對應一張訂單的一筆收入、退款或一次轉入、收回，不含付款本身與撥款到銀行（撥款由金流商處理，不在帳本內）。order_no 篩單一訂單
 	// （別家店的訂單編號沒有列，回空清單）；from_time（含）與 to_time（不含）篩列的記錄時間，任何一個不設就是不限。from_time 不早於 to_time 回 invalid_argument。
 	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
 	ListMyEarnings(context.Context, *connect.Request[v1alpha1.ListMyEarningsRequest]) (*connect.Response[v1alpha1.ListMyEarningsResponse], error)

@@ -5,7 +5,7 @@
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/service.go",
    "old": "\t\tif row.Status == string(model.PaymentCreating) {\n\t\t\tif err := q.EnsureEffectiveAttempt(",
-   "new": "\t\tif row.Status == string(model.PaymentCreating) {\n\t\t\t_, _ = s.d.Provider.CreatePayment(ctx, CreateInput{PaymentID: row.ID, OrderNo: row.OrderNo, StoreID: row.StoreID, Amount: row.Amount, Description: row.Description, TransferGroup: row.OrderNo, IdempotencyKey: row.CreateIdempotencyKey.String()})\n\t\t\tif err := q.EnsureEffectiveAttempt(",
+   "new": "\t\tif row.Status == string(model.PaymentCreating) {\n\t\t\t_, _ = s.d.Provider.CreatePayment(ctx, CreateInput{Amount: row.Amount, Description: row.Description, IdempotencyKey: row.CreateIdempotencyKey.String()})\n\t\t\tif err := q.EnsureEffectiveAttempt(",
    "test": "internal/modules/payment ^TestCreatePaymentCreatesTheIntentAfterCommitOutsideTheTransactionWithTheStoredKey$",
    "why": "寫付款列的 transaction 內呼叫 provider：fake 的 Violations 記下 transaction 內與沒有 deadline 的呼叫。"
   },
@@ -60,8 +60,8 @@
    "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
    "old": "ON CONFLICT (order_no) DO NOTHING",
    "new": "",
-   "test": "internal/modules/payment ^TestASecondCreatePaymentForTheSameOrderProducesNoSecondIntent$",
-   "why": "寫付款列拿掉 ON CONFLICT (order_no) DO NOTHING：同一張訂單第二次建立撞唯一鍵，沒有沿用既有的列。"
+   "test": "internal/modules/payment ^TestAnOrderTakenByAConcurrentPaymentIsAdoptedAfterOneRetryNotReportedAsAnError$",
+   "why": "寫付款列拿掉 ON CONFLICT (order_no) DO NOTHING：同一張訂單被並行的付款先佔走時撞唯一鍵報錯，沒有改沿用既有的列。"
   },
   {
    "id": "replay-uses-a-fresh-key",
@@ -136,31 +136,22 @@
    "why": "同上，整合層：已入帳的付款被後來讀到的取消或等待快照覆蓋。"
   },
   {
-   "id": "active-transfer-index-not-unique",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261124122631_payment_orders.sql",
-   "old": "CREATE UNIQUE INDEX \"transfers_active_order\"",
-   "new": "CREATE INDEX \"transfers_active_order\"",
-   "test": "internal/modules/payment ^TestTheSchemaGuardsTheTransferAndRefundInvariants$",
-   "why": "transfers_active_order 不是唯一索引：INSERT 的 ON CONFLICT DO NOTHING 不再擋，同一張訂單應收的第二次請求寫進第二筆，不再回傳同一筆有效轉帳。"
-  },
-  {
    "id": "refund-request-key-not-unique",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/db/migrations/20261124122631_payment_orders.sql",
    "old": "CREATE UNIQUE INDEX \"refunds_request\"",
    "new": "CREATE INDEX \"refunds_request\"",
-   "test": "internal/modules/payment ^TestTheSchemaGuardsTheTransferAndRefundInvariants$",
+   "test": "internal/modules/payment ^TestTheSchemaGuardsTheMovementAndRefundInvariants$",
    "why": "refunds_request 不是唯一索引：同一把退款冪等鍵可以寫兩列。"
   },
   {
    "id": "refund-external-id-only-when-succeeded",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261123130033_payment_charges.sql",
-   "old": "CHECK ((external_refund_id IS NULL) OR (status = ANY (ARRAY['REFUNDING'::text, 'SUCCEEDED'::text, 'FAILED'::text]))),",
-   "new": "CHECK ((external_refund_id IS NULL) OR (status = 'SUCCEEDED'::text)),",
+   "file": "backend/internal/modules/payment/db/migrations/20261124035328_payment_refunds.sql",
+   "old": "ADD CONSTRAINT \"refunds_external_state_check\" CHECK ((external_refund_id IS NULL) OR (status = ANY (ARRAY['REFUNDING'::text, 'SUCCEEDED'::text, 'FAILED'::text, 'ANOMALY'::text])))",
+   "new": "ADD CONSTRAINT \"refunds_external_state_check\" CHECK ((external_refund_id IS NULL) OR (status = 'SUCCEEDED'::text))",
    "test": "internal/modules/payment ^TestTheSchemaStoresTheExternalIDOfEveryStateThatHasOne$",
-   "why": "外部 ID 只允許在 SUCCEEDED：provider 已回 ID 但還在處理的 REFUNDING 與建立後才失敗的 FAILED 存不了 ID，只能靠冪等鍵（24 小時）重查。"
+   "why": "外部 ID 只允許在 SUCCEEDED：provider 已回 ID 但還在處理的 REFUNDING、建立後才失敗的 FAILED 與 ANOMALY 存不了 ID。"
   },
   {
    "id": "kept-snapshot-not-marked-processed",
@@ -341,15 +332,6 @@
    "new": "if false {",
    "test": "internal/modules/payment ^TestARetryableRefusalOnAResendOfAnUnknownCreateKeepsTheKey$",
    "why": "R1：重送被可重試拒絕也換鍵，前一次結果不明的 PaymentIntent 可能被丟下、再建第二個。"
-  },
-  {
-   "id": "round3-anomaly-payment-snapshot-silent",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/create.go",
-   "old": "if locked.Status == string(model.PaymentAnomaly) {",
-   "new": "if false {",
-   "test": "internal/modules/payment ^TestAnAnomalousPaymentThatReceivesASnapshotWithAnExternalIDPublishesMoneyAnomaly$",
-   "why": "R4：ANOMALY 的付款收到帶外部 ID 的快照只記警示 log，沒有 MoneyAnomaly。"
   },
   {
    "id": "round3-sync-without-transaction-guard",

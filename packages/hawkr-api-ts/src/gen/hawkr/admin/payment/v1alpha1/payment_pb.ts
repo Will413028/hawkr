@@ -8,7 +8,7 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentRefundStatus, PaymentReversalStatus, PaymentStatus, PaymentTopupStatus, PaymentTransferStatus, RequirementCollection } from "../../../payment/v1alpha1/payment_pb";
+import type { PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "../../../payment/v1alpha1/payment_pb";
 import { file_hawkr_payment_v1alpha1_payment } from "../../../payment/v1alpha1/payment_pb";
 import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
@@ -19,7 +19,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/admin/payment/v1alpha1/payment.proto.
  */
 export const file_hawkr_admin_payment_v1alpha1_payment: GenFile = /*@__PURE__*/
-  fileDesc("CipoYXdrci9hZG1pbi9wYXltZW50L3YxYWxwaGExL3BheW1lbnQucHJvdG8SHGhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEi5wUKDlBheW1lbnRBY2NvdW50EhAKCHN0b3JlX2lkGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEhsKE2V4dGVybmFsX2FjY291bnRfaWQYAyABKAkSPAoGc3RhdHVzGAQgASgOMiwuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudFN0YXR1cxJNChZyZXF1aXJlbWVudF9jb2xsZWN0aW9uGAUgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5SZXF1aXJlbWVudENvbGxlY3Rpb24SGAoQdHJhbnNmZXJzX2FjdGl2ZRgGIAEoCBIWCg5wYXlvdXRzX2FjdGl2ZRgHIAEoCBItCgxyZXF1aXJlbWVudHMYCCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhUKDXN0YXR1c19yZWFzb24YCSABKAkSLgoKZmV0Y2hfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNgoSY3JlYXRlX2ZhaWxlZF90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtjcmVhdGVfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLdXBkYXRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEnB1cmdlX2Jsb2NrZWRfdGltZRgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHAoUcHVyZ2VfYmxvY2tlZF9yZWFzb24YDyABKAkSGQoRY3JlYXRlX3VucmVzb2x2ZWQYECABKAgSNgoScHVyZ2VfcGVuZGluZ190aW1lGBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIcChRwdXJnZV9yZXBsYXlfcGVuZGluZxgSIAEoCCIxChhHZXRQYXltZW50QWNjb3VudFJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiJaChlHZXRQYXltZW50QWNjb3VudFJlc3BvbnNlEj0KB2FjY291bnQYASABKAsyLC5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRBY2NvdW50IjUKHFJlZnJlc2hQYXltZW50QWNjb3VudFJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiJeCh1SZWZyZXNoUGF5bWVudEFjY291bnRSZXNwb25zZRI9CgdhY2NvdW50GAEgASgLMiwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudCJnCiBSZXRyeVBheW1lbnRBY2NvdW50Q3JlYXRlUmVxdWVzdBIVCghzdG9yZV9pZBgBIAEoCUID4EECEiwKH2Fja25vd2xlZGdlX25vX3Byb3ZpZGVyX2FjY291bnQYAiABKAhCA+BBASJiCiFSZXRyeVBheW1lbnRBY2NvdW50Q3JlYXRlUmVzcG9uc2USPQoHYWNjb3VudBgBIAEoCzIsLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFjY291bnQiOAofUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVxdWVzdBIVCghzdG9yZV9pZBgBIAEoCUID4EECImEKIFJldHJ5UGF5bWVudEFjY291bnRQdXJnZVJlc3BvbnNlEj0KB2FjY291bnQYASABKAsyLC5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRBY2NvdW50IjsKIkRlbGV0ZVBheW1lbnRBY2NvdW50TWFwcGluZ1JlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiIlCiNEZWxldGVQYXltZW50QWNjb3VudE1hcHBpbmdSZXNwb25zZSJTCgxQYXltZW50T3JkZXISDwoCaWQYASABKAlCA+BBCBIQCghvcmRlcl9ubxgCIAEoCRIQCghzdG9yZV9pZBgDIAEoCRIOCgZhbW91bnQYBCABKAMiuwMKB1BheW1lbnQSDwoCaWQYASABKAlCA+BBCBIQCghidXllcl9pZBgEIAEoCRIOCgZhbW91bnQYBSABKAMSEAoIcHJvdmlkZXIYBiABKAkSNQoGc3RhdHVzGAcgASgOMiUuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50U3RhdHVzEhsKE2V4dGVybmFsX3BheW1lbnRfaWQYCCABKAkSLQoJcGFpZF90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpsYXN0X2Vycm9yGAogASgJEhYKDmZhaWx1cmVfcmVhc29uGAsgASgJEi8KC2NyZWF0ZV90aW1lGAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgt1cGRhdGVfdGltZRgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASOgoGb3JkZXJzGA4gAygLMiouaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50T3JkZXJKBAgCEANKBAgDEARSCG9yZGVyX25vUghzdG9yZV9pZCLDAgoPUGF5bWVudFRyYW5zZmVyEg8KAmlkGAEgASgJQgPgQQgSEgoKcGF5bWVudF9pZBgCIAEoCRIQCghvcmRlcl9ubxgDIAEoCRIQCghzdG9yZV9pZBgEIAEoCRIOCgZhbW91bnQYBSABKAMSFwoPcmV2ZXJzZWRfYW1vdW50GAYgASgDEj0KBnN0YXR1cxgHIAEoDjItLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudFRyYW5zZmVyU3RhdHVzEhwKFGV4dGVybmFsX3RyYW5zZmVyX2lkGAggASgJEhYKDmZhaWx1cmVfcmVhc29uGAkgASgJEi8KC2NyZWF0ZV90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYChBwYXltZW50X29yZGVyX2lkGAsgASgJIscBCg9QYXltZW50UmV2ZXJzYWwSDwoCaWQYASABKAlCA+BBCBIOCgZhbW91bnQYAiABKAMSPQoGc3RhdHVzGAMgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50UmV2ZXJzYWxTdGF0dXMSDgoGcmVhc29uGAQgASgJEhMKC2V4dGVybmFsX2lkGAUgASgJEi8KC2NyZWF0ZV90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKaBAoNUGF5bWVudFJlZnVuZBIPCgJpZBgBIAEoCUID4EEIEhIKCnBheW1lbnRfaWQYAiABKAkSEAoIb3JkZXJfbm8YAyABKAkSDgoGYW1vdW50GAQgASgDEgwKBGF1dG8YBSABKAgSOwoGc3RhdHVzGAYgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kU3RhdHVzEhcKD3JldmVyc2FsX2Ftb3VudBgHIAEoAxJGCg9yZXZlcnNhbF9zdGF0dXMYCCABKA4yLS5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRSZXZlcnNhbFN0YXR1cxJACgx0b3B1cF9zdGF0dXMYCSABKA4yKi5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRUb3B1cFN0YXR1cxIaChJleHRlcm5hbF9yZWZ1bmRfaWQYCiABKAkSFgoOZmFpbHVyZV9yZWFzb24YCyABKAkSEwoLcmVxdWVzdF9rZXkYDCABKAkSQAoJcmV2ZXJzYWxzGA0gAygLMi0uaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50UmV2ZXJzYWwSLwoLY3JlYXRlX3RpbWUYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEHBheW1lbnRfb3JkZXJfaWQYDyABKAkilQEKE0xpc3RQYXltZW50c1JlcXVlc3QSOgoGc3RhdHVzGAEgASgOMiUuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50U3RhdHVzSACIAQESEAoIb3JkZXJfbm8YAiABKAkSEQoJcGFnZV9zaXplGAMgASgFEhIKCnBhZ2VfdG9rZW4YBCABKAlCCQoHX3N0YXR1cyJoChRMaXN0UGF5bWVudHNSZXNwb25zZRI3CghwYXltZW50cxgBIAMoCzIlLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkipQEKG0xpc3RQYXltZW50VHJhbnNmZXJzUmVxdWVzdBJCCgZzdGF0dXMYASABKA4yLS5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRUcmFuc2ZlclN0YXR1c0gAiAEBEhAKCG9yZGVyX25vGAIgASgJEhEKCXBhZ2Vfc2l6ZRgDIAEoBRISCgpwYWdlX3Rva2VuGAQgASgJQgkKB19zdGF0dXMieQocTGlzdFBheW1lbnRUcmFuc2ZlcnNSZXNwb25zZRJACgl0cmFuc2ZlcnMYASADKAsyLS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRUcmFuc2ZlchIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkitwEKGUxpc3RQYXltZW50UmVmdW5kc1JlcXVlc3QSQAoGc3RhdHVzGAEgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kU3RhdHVzSACIAQESEAoIb3JkZXJfbm8YAiABKAkSFAoMYW5vbWFseV9vbmx5GAMgASgIEhEKCXBhZ2Vfc2l6ZRgEIAEoBRISCgpwYWdlX3Rva2VuGAUgASgJQgkKB19zdGF0dXMicwoaTGlzdFBheW1lbnRSZWZ1bmRzUmVzcG9uc2USPAoHcmVmdW5kcxgBIAMoCzIrLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudFJlZnVuZBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiqgIKHFJlc29sdmVQYXltZW50QW5vbWFseVJlcXVlc3QSPQoEa2luZBgBIAEoDjIqLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFub21hbHlLaW5kQgPgQQISDwoCaWQYAiABKAlCA+BBAhJDCgdvdXRjb21lGAMgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QW5vbWFseU91dGNvbWVCA+BBAhIVCghldmlkZW5jZRgEIAEoCUID4EEBEksKBnJlYXNvbhgFIAEoDjI2Lmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFub21hbHlSZXNvbHV0aW9uUmVhc29uQgPgQQISEQoEbm90ZRgGIAEoCUID4EECIh8KHVJlc29sdmVQYXltZW50QW5vbWFseVJlc3BvbnNlMscKChNQYXltZW50QWRtaW5TZXJ2aWNlEokBChFHZXRQYXltZW50QWNjb3VudBI2Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuR2V0UGF5bWVudEFjY291bnRSZXF1ZXN0GjcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5HZXRQYXltZW50QWNjb3VudFJlc3BvbnNlIgOQAgESkAEKFVJlZnJlc2hQYXltZW50QWNjb3VudBI6Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVxdWVzdBo7Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVzcG9uc2USnAEKGVJldHJ5UGF5bWVudEFjY291bnRDcmVhdGUSPi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5UGF5bWVudEFjY291bnRDcmVhdGVSZXF1ZXN0Gj8uaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5SZXRyeVBheW1lbnRBY2NvdW50Q3JlYXRlUmVzcG9uc2USmQEKGFJldHJ5UGF5bWVudEFjY291bnRQdXJnZRI9Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVxdWVzdBo+Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVzcG9uc2USogEKG0RlbGV0ZVBheW1lbnRBY2NvdW50TWFwcGluZxJALmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVxdWVzdBpBLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVzcG9uc2USegoMTGlzdFBheW1lbnRzEjEuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXF1ZXN0GjIuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXNwb25zZSIDkAIBEpIBChRMaXN0UGF5bWVudFRyYW5zZmVycxI5Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuTGlzdFBheW1lbnRUcmFuc2ZlcnNSZXF1ZXN0GjouaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudFRyYW5zZmVyc1Jlc3BvbnNlIgOQAgESjAEKEkxpc3RQYXltZW50UmVmdW5kcxI3Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuTGlzdFBheW1lbnRSZWZ1bmRzUmVxdWVzdBo4Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuTGlzdFBheW1lbnRSZWZ1bmRzUmVzcG9uc2UiA5ACARKQAQoVUmVzb2x2ZVBheW1lbnRBbm9tYWx5EjouaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5SZXNvbHZlUGF5bWVudEFub21hbHlSZXF1ZXN0GjsuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5SZXNvbHZlUGF5bWVudEFub21hbHlSZXNwb25zZWIGcHJvdG8z", [file_hawkr_payment_v1alpha1_payment, file_google_api_field_behavior, file_google_protobuf_struct, file_google_protobuf_timestamp]);
+  fileDesc("CipoYXdrci9hZG1pbi9wYXltZW50L3YxYWxwaGExL3BheW1lbnQucHJvdG8SHGhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEijAYKDlBheW1lbnRBY2NvdW50EhAKCHN0b3JlX2lkGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEhsKE2V4dGVybmFsX2FjY291bnRfaWQYAyABKAkSPAoGc3RhdHVzGAQgASgOMiwuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudFN0YXR1cxJNChZyZXF1aXJlbWVudF9jb2xsZWN0aW9uGAUgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5SZXF1aXJlbWVudENvbGxlY3Rpb24SGAoQdHJhbnNmZXJzX2FjdGl2ZRgGIAEoCBIWCg5wYXlvdXRzX2FjdGl2ZRgHIAEoCBItCgxyZXF1aXJlbWVudHMYCCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhUKDXN0YXR1c19yZWFzb24YCSABKAkSLgoKZmV0Y2hfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNgoSY3JlYXRlX2ZhaWxlZF90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtjcmVhdGVfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLdXBkYXRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEnB1cmdlX2Jsb2NrZWRfdGltZRgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHAoUcHVyZ2VfYmxvY2tlZF9yZWFzb24YDyABKAkSGQoRY3JlYXRlX3VucmVzb2x2ZWQYECABKAgSNgoScHVyZ2VfcGVuZGluZ190aW1lGBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIcChRwdXJnZV9yZXBsYXlfcGVuZGluZxgSIAEoCBIjCht3YWl0aW5nX2FjY291bnRfb3JkZXJfY291bnQYEyABKAMiMQoYR2V0UGF5bWVudEFjY291bnRSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiWgoZR2V0UGF5bWVudEFjY291bnRSZXNwb25zZRI9CgdhY2NvdW50GAEgASgLMiwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudCI1ChxSZWZyZXNoUGF5bWVudEFjY291bnRSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiXgodUmVmcmVzaFBheW1lbnRBY2NvdW50UmVzcG9uc2USPQoHYWNjb3VudBgBIAEoCzIsLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFjY291bnQiZwogUmV0cnlQYXltZW50QWNjb3VudENyZWF0ZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAhIsCh9hY2tub3dsZWRnZV9ub19wcm92aWRlcl9hY2NvdW50GAIgASgIQgPgQQEiYgohUmV0cnlQYXltZW50QWNjb3VudENyZWF0ZVJlc3BvbnNlEj0KB2FjY291bnQYASABKAsyLC5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRBY2NvdW50IjgKH1JldHJ5UGF5bWVudEFjY291bnRQdXJnZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiJhCiBSZXRyeVBheW1lbnRBY2NvdW50UHVyZ2VSZXNwb25zZRI9CgdhY2NvdW50GAEgASgLMiwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudCI7CiJEZWxldGVQYXltZW50QWNjb3VudE1hcHBpbmdSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiJQojRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVzcG9uc2UiUwoMUGF5bWVudE9yZGVyEg8KAmlkGAEgASgJQgPgQQgSEAoIb3JkZXJfbm8YAiABKAkSEAoIc3RvcmVfaWQYAyABKAkSDgoGYW1vdW50GAQgASgDIrsDCgdQYXltZW50Eg8KAmlkGAEgASgJQgPgQQgSEAoIYnV5ZXJfaWQYBCABKAkSDgoGYW1vdW50GAUgASgDEhAKCHByb3ZpZGVyGAYgASgJEjUKBnN0YXR1cxgHIAEoDjIlLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudFN0YXR1cxIbChNleHRlcm5hbF9wYXltZW50X2lkGAggASgJEi0KCXBhaWRfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbGFzdF9lcnJvchgKIAEoCRIWCg5mYWlsdXJlX3JlYXNvbhgLIAEoCRIvCgtjcmVhdGVfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLdXBkYXRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjoKBm9yZGVycxgOIAMoCzIqLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE9yZGVySgQIAhADSgQIAxAEUghvcmRlcl9ub1IIc3RvcmVfaWQilQMKD1BheW1lbnRNb3ZlbWVudBIPCgJpZBgBIAEoCUID4EEIEhIKCnBheW1lbnRfaWQYAiABKAkSGAoQcGF5bWVudF9vcmRlcl9pZBgDIAEoCRIQCghvcmRlcl9ubxgEIAEoCRIQCghzdG9yZV9pZBgFIAEoCRI5CgRraW5kGAYgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50TW92ZW1lbnRLaW5kEhoKEnRhcmdldF9tb3ZlbWVudF9pZBgHIAEoCRIOCgZhbW91bnQYCCABKAMSPQoGc3RhdHVzGAkgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50TW92ZW1lbnRTdGF0dXMSEwoLZXh0ZXJuYWxfaWQYCiABKAkSFgoOZmFpbHVyZV9yZWFzb24YCyABKAkSGwoTcHJvdmlkZXJfZXJyb3JfY29kZRgMIAEoCRIvCgtjcmVhdGVfdGltZRgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAitQIKDVBheW1lbnRSZWZ1bmQSDwoCaWQYASABKAlCA+BBCBISCgpwYXltZW50X2lkGAIgASgJEhAKCG9yZGVyX25vGAMgASgJEg4KBmFtb3VudBgEIAEoAxIMCgRhdXRvGAUgASgIEjsKBnN0YXR1cxgGIAEoDjIrLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudFJlZnVuZFN0YXR1cxIaChJleHRlcm5hbF9yZWZ1bmRfaWQYByABKAkSFgoOZmFpbHVyZV9yZWFzb24YCCABKAkSEwoLcmVxdWVzdF9rZXkYCSABKAkSLwoLY3JlYXRlX3RpbWUYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEHBheW1lbnRfb3JkZXJfaWQYCyABKAkilQEKE0xpc3RQYXltZW50c1JlcXVlc3QSOgoGc3RhdHVzGAEgASgOMiUuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50U3RhdHVzSACIAQESEAoIb3JkZXJfbm8YAiABKAkSEQoJcGFnZV9zaXplGAMgASgFEhIKCnBhZ2VfdG9rZW4YBCABKAlCCQoHX3N0YXR1cyJoChRMaXN0UGF5bWVudHNSZXNwb25zZRI3CghwYXltZW50cxgBIAMoCzIlLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAki7gEKG0xpc3RQYXltZW50TW92ZW1lbnRzUmVxdWVzdBJCCgZzdGF0dXMYASABKA4yLS5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRNb3ZlbWVudFN0YXR1c0gAiAEBEj4KBGtpbmQYAiABKA4yKy5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRNb3ZlbWVudEtpbmRIAYgBARIQCghvcmRlcl9ubxgDIAEoCRIRCglwYWdlX3NpemUYBCABKAUSEgoKcGFnZV90b2tlbhgFIAEoCUIJCgdfc3RhdHVzQgcKBV9raW5kInkKHExpc3RQYXltZW50TW92ZW1lbnRzUmVzcG9uc2USQAoJbW92ZW1lbnRzGAEgAygLMi0uaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50TW92ZW1lbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIoIDChFCbG9ja2VkU2V0dGxlbWVudBIdChBwYXltZW50X29yZGVyX2lkGAEgASgJQgPgQQgSEAoIb3JkZXJfbm8YAiABKAkSEAoIc3RvcmVfaWQYAyABKAkSEgoKcGF5bWVudF9pZBgEIAEoCRI/CgZyZWFzb24YBSABKA4yLy5oYXdrci5wYXltZW50LnYxYWxwaGExLlNldHRsZW1lbnRCbG9ja2VkUmVhc29uEjAKDGJsb2NrZWRfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHwoSb3V0c3RhbmRpbmdfYW1vdW50GAcgASgDSACIAQESUQoVbGFzdF9yZWZ1c2VkX21vdmVtZW50GAggASgLMi0uaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50TW92ZW1lbnRIAYgBAUIVChNfb3V0c3RhbmRpbmdfYW1vdW50QhgKFl9sYXN0X3JlZnVzZWRfbW92ZW1lbnQiqQEKHUxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXF1ZXN0EkQKBnJlYXNvbhgBIAEoDjIvLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuU2V0dGxlbWVudEJsb2NrZWRSZWFzb25IAIgBARIQCghvcmRlcl9ubxgCIAEoCRIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCUIJCgdfcmVhc29uIn8KHkxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXNwb25zZRJECgtzZXR0bGVtZW50cxgBIAMoCzIvLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuQmxvY2tlZFNldHRsZW1lbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIk8KG1JldHJ5T3JkZXJTZXR0bGVtZW50UmVxdWVzdBIdChBwYXltZW50X29yZGVyX2lkGAEgASgJQgPgQQISEQoEbm90ZRgCIAEoCUID4EECIh4KHFJldHJ5T3JkZXJTZXR0bGVtZW50UmVzcG9uc2UitwEKGUxpc3RQYXltZW50UmVmdW5kc1JlcXVlc3QSQAoGc3RhdHVzGAEgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kU3RhdHVzSACIAQESEAoIb3JkZXJfbm8YAiABKAkSFAoMYW5vbWFseV9vbmx5GAMgASgIEhEKCXBhZ2Vfc2l6ZRgEIAEoBRISCgpwYWdlX3Rva2VuGAUgASgJQgkKB19zdGF0dXMicwoaTGlzdFBheW1lbnRSZWZ1bmRzUmVzcG9uc2USPAoHcmVmdW5kcxgBIAMoCzIrLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudFJlZnVuZBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiqgIKHFJlc29sdmVQYXltZW50QW5vbWFseVJlcXVlc3QSPQoEa2luZBgBIAEoDjIqLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFub21hbHlLaW5kQgPgQQISDwoCaWQYAiABKAlCA+BBAhJDCgdvdXRjb21lGAMgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QW5vbWFseU91dGNvbWVCA+BBAhIVCghldmlkZW5jZRgEIAEoCUID4EEBEksKBnJlYXNvbhgFIAEoDjI2Lmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFub21hbHlSZXNvbHV0aW9uUmVhc29uQgPgQQISEQoEbm90ZRgGIAEoCUID4EECIh8KHVJlc29sdmVQYXltZW50QW5vbWFseVJlc3BvbnNlMvIMChNQYXltZW50QWRtaW5TZXJ2aWNlEokBChFHZXRQYXltZW50QWNjb3VudBI2Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuR2V0UGF5bWVudEFjY291bnRSZXF1ZXN0GjcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5HZXRQYXltZW50QWNjb3VudFJlc3BvbnNlIgOQAgESkAEKFVJlZnJlc2hQYXltZW50QWNjb3VudBI6Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVxdWVzdBo7Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVzcG9uc2USnAEKGVJldHJ5UGF5bWVudEFjY291bnRDcmVhdGUSPi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5UGF5bWVudEFjY291bnRDcmVhdGVSZXF1ZXN0Gj8uaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5SZXRyeVBheW1lbnRBY2NvdW50Q3JlYXRlUmVzcG9uc2USmQEKGFJldHJ5UGF5bWVudEFjY291bnRQdXJnZRI9Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVxdWVzdBo+Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVzcG9uc2USogEKG0RlbGV0ZVBheW1lbnRBY2NvdW50TWFwcGluZxJALmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVxdWVzdBpBLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVzcG9uc2USegoMTGlzdFBheW1lbnRzEjEuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXF1ZXN0GjIuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXNwb25zZSIDkAIBEpIBChRMaXN0UGF5bWVudE1vdmVtZW50cxI5Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuTGlzdFBheW1lbnRNb3ZlbWVudHNSZXF1ZXN0GjouaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudE1vdmVtZW50c1Jlc3BvbnNlIgOQAgESmAEKFkxpc3RCbG9ja2VkU2V0dGxlbWVudHMSOy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLkxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXF1ZXN0GjwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0QmxvY2tlZFNldHRsZW1lbnRzUmVzcG9uc2UiA5ACARKNAQoUUmV0cnlPcmRlclNldHRsZW1lbnQSOS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5T3JkZXJTZXR0bGVtZW50UmVxdWVzdBo6Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlPcmRlclNldHRsZW1lbnRSZXNwb25zZRKMAQoSTGlzdFBheW1lbnRSZWZ1bmRzEjcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudFJlZnVuZHNSZXF1ZXN0GjguaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudFJlZnVuZHNSZXNwb25zZSIDkAIBEpABChVSZXNvbHZlUGF5bWVudEFub21hbHkSOi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlc29sdmVQYXltZW50QW5vbWFseVJlcXVlc3QaOy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlc29sdmVQYXltZW50QW5vbWFseVJlc3BvbnNlYgZwcm90bzM", [file_hawkr_payment_v1alpha1_payment, file_google_api_field_behavior, file_google_protobuf_struct, file_google_protobuf_timestamp]);
 
 /**
  * PaymentAccount 是後台看到的店家收款帳戶（payment 模組擁有，擁有者是店家）。
@@ -142,6 +142,11 @@ export type PaymentAccount = Message<"hawkr.admin.payment.v1alpha1.PaymentAccoun
    * @generated from field: bool purge_replay_pending = 18;
    */
   purgeReplayPending: boolean;
+
+  /**
+   * @generated from field: int64 waiting_account_order_count = 19;
+   */
+  waitingAccountOrderCount: bigint;
 };
 
 /**
@@ -449,11 +454,9 @@ export const PaymentSchema: GenMessage<Payment> = /*@__PURE__*/
   messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 12);
 
 /**
- * PaymentTransfer 是後台看到的轉帳（付款轉給賣家）。
- *
- * @generated from message hawkr.admin.payment.v1alpha1.PaymentTransfer
+ * @generated from message hawkr.admin.payment.v1alpha1.PaymentMovement
  */
-export type PaymentTransfer = Message<"hawkr.admin.payment.v1alpha1.PaymentTransfer"> & {
+export type PaymentMovement = Message<"hawkr.admin.payment.v1alpha1.PaymentMovement"> & {
   /**
    * @generated from field: string id = 1;
    */
@@ -465,115 +468,67 @@ export type PaymentTransfer = Message<"hawkr.admin.payment.v1alpha1.PaymentTrans
   paymentId: string;
 
   /**
-   * @generated from field: string order_no = 3;
+   * @generated from field: string payment_order_id = 3;
+   */
+  paymentOrderId: string;
+
+  /**
+   * @generated from field: string order_no = 4;
    */
   orderNo: string;
 
   /**
-   * @generated from field: string store_id = 4;
+   * @generated from field: string store_id = 5;
    */
   storeId: string;
 
   /**
-   * @generated from field: int64 amount = 5;
+   * @generated from field: hawkr.payment.v1alpha1.PaymentMovementKind kind = 6;
+   */
+  kind: PaymentMovementKind;
+
+  /**
+   * @generated from field: string target_movement_id = 7;
+   */
+  targetMovementId: string;
+
+  /**
+   * @generated from field: int64 amount = 8;
    */
   amount: bigint;
 
   /**
-   * 已向賣家收回（撤回）的金額。
-   *
-   * @generated from field: int64 reversed_amount = 6;
+   * @generated from field: hawkr.payment.v1alpha1.PaymentMovementStatus status = 9;
    */
-  reversedAmount: bigint;
+  status: PaymentMovementStatus;
 
   /**
-   * @generated from field: hawkr.payment.v1alpha1.PaymentTransferStatus status = 7;
-   */
-  status: PaymentTransferStatus;
-
-  /**
-   * 金流商的轉帳物件 ID；還沒有時是空字串。
-   *
-   * @generated from field: string external_transfer_id = 8;
-   */
-  externalTransferId: string;
-
-  /**
-   * 失敗或 ANOMALY 的原因；其餘狀態是空字串。
-   *
-   * @generated from field: string failure_reason = 9;
-   */
-  failureReason: string;
-
-  /**
-   * @generated from field: google.protobuf.Timestamp create_time = 10;
-   */
-  createTime?: Timestamp | undefined;
-
-  /**
-   * 這筆轉帳所屬的訂單應收（一張訂單應收最多一筆有效轉帳）。
-   *
-   * @generated from field: string payment_order_id = 11;
-   */
-  paymentOrderId: string;
-};
-
-/**
- * Describes the message hawkr.admin.payment.v1alpha1.PaymentTransfer.
- * Use `create(PaymentTransferSchema)` to create a new message.
- */
-export const PaymentTransferSchema: GenMessage<PaymentTransfer> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 13);
-
-/**
- * PaymentReversal 是退款向賣家收回款項的一次金流商撤回呼叫。
- *
- * @generated from message hawkr.admin.payment.v1alpha1.PaymentReversal
- */
-export type PaymentReversal = Message<"hawkr.admin.payment.v1alpha1.PaymentReversal"> & {
-  /**
-   * 撤回列 ID（人工結案撤回用）。
-   *
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: int64 amount = 2;
-   */
-  amount: bigint;
-
-  /**
-   * @generated from field: hawkr.payment.v1alpha1.PaymentReversalStatus status = 3;
-   */
-  status: PaymentReversalStatus;
-
-  /**
-   * RELEASED 或 ANOMALY 的原因；其餘狀態是空字串。
-   *
-   * @generated from field: string reason = 4;
-   */
-  reason: string;
-
-  /**
-   * 金流商的撤回物件 ID；還沒有時是空字串。
-   *
-   * @generated from field: string external_id = 5;
+   * @generated from field: string external_id = 10;
    */
   externalId: string;
 
   /**
-   * @generated from field: google.protobuf.Timestamp create_time = 6;
+   * @generated from field: string failure_reason = 11;
+   */
+  failureReason: string;
+
+  /**
+   * @generated from field: string provider_error_code = 12;
+   */
+  providerErrorCode: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 13;
    */
   createTime?: Timestamp | undefined;
 };
 
 /**
- * Describes the message hawkr.admin.payment.v1alpha1.PaymentReversal.
- * Use `create(PaymentReversalSchema)` to create a new message.
+ * Describes the message hawkr.admin.payment.v1alpha1.PaymentMovement.
+ * Use `create(PaymentMovementSchema)` to create a new message.
  */
-export const PaymentReversalSchema: GenMessage<PaymentReversal> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 14);
+export const PaymentMovementSchema: GenMessage<PaymentMovement> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 13);
 
 /**
  * PaymentRefund 是後台看到的退款。
@@ -614,57 +569,33 @@ export type PaymentRefund = Message<"hawkr.admin.payment.v1alpha1.PaymentRefund"
   status: PaymentRefundStatus;
 
   /**
-   * 這筆退款要向賣家收回的金額。
-   *
-   * @generated from field: int64 reversal_amount = 7;
-   */
-  reversalAmount: bigint;
-
-  /**
-   * @generated from field: hawkr.payment.v1alpha1.PaymentReversalStatus reversal_status = 8;
-   */
-  reversalStatus: PaymentReversalStatus;
-
-  /**
-   * @generated from field: hawkr.payment.v1alpha1.PaymentTopupStatus topup_status = 9;
-   */
-  topupStatus: PaymentTopupStatus;
-
-  /**
    * 金流商的退款物件 ID；還沒有時是空字串。
    *
-   * @generated from field: string external_refund_id = 10;
+   * @generated from field: string external_refund_id = 7;
    */
   externalRefundId: string;
 
   /**
    * 失敗或 ANOMALY 的原因；其餘狀態是空字串。
    *
-   * @generated from field: string failure_reason = 11;
+   * @generated from field: string failure_reason = 8;
    */
   failureReason: string;
 
   /**
    * 呼叫端（售後或自動退款）建立退款時給的冪等鍵。
    *
-   * @generated from field: string request_key = 12;
+   * @generated from field: string request_key = 9;
    */
   requestKey: string;
 
   /**
-   * @generated from field: repeated hawkr.admin.payment.v1alpha1.PaymentReversal reversals = 13;
-   */
-  reversals: PaymentReversal[];
-
-  /**
-   * @generated from field: google.protobuf.Timestamp create_time = 14;
+   * @generated from field: google.protobuf.Timestamp create_time = 10;
    */
   createTime?: Timestamp | undefined;
 
   /**
-   * 這筆退款所屬的訂單應收（退款上限以它的應收金額計）。
-   *
-   * @generated from field: string payment_order_id = 15;
+   * @generated from field: string payment_order_id = 11;
    */
   paymentOrderId: string;
 };
@@ -674,7 +605,7 @@ export type PaymentRefund = Message<"hawkr.admin.payment.v1alpha1.PaymentRefund"
  * Use `create(PaymentRefundSchema)` to create a new message.
  */
 export const PaymentRefundSchema: GenMessage<PaymentRefund> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 15);
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 14);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentsRequest
@@ -712,7 +643,7 @@ export type ListPaymentsRequest = Message<"hawkr.admin.payment.v1alpha1.ListPaym
  * Use `create(ListPaymentsRequestSchema)` to create a new message.
  */
 export const ListPaymentsRequestSchema: GenMessage<ListPaymentsRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 16);
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 15);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentsResponse
@@ -734,27 +665,134 @@ export type ListPaymentsResponse = Message<"hawkr.admin.payment.v1alpha1.ListPay
  * Use `create(ListPaymentsResponseSchema)` to create a new message.
  */
 export const ListPaymentsResponseSchema: GenMessage<ListPaymentsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 16);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest
+ */
+export type ListPaymentMovementsRequest = Message<"hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest"> & {
+  /**
+   * @generated from field: optional hawkr.payment.v1alpha1.PaymentMovementStatus status = 1;
+   */
+  status?: PaymentMovementStatus | undefined;
+
+  /**
+   * @generated from field: optional hawkr.payment.v1alpha1.PaymentMovementKind kind = 2;
+   */
+  kind?: PaymentMovementKind | undefined;
+
+  /**
+   * @generated from field: string order_no = 3;
+   */
+  orderNo: string;
+
+  /**
+   * @generated from field: int32 page_size = 4;
+   */
+  pageSize: number;
+
+  /**
+   * @generated from field: string page_token = 5;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest.
+ * Use `create(ListPaymentMovementsRequestSchema)` to create a new message.
+ */
+export const ListPaymentMovementsRequestSchema: GenMessage<ListPaymentMovementsRequest> = /*@__PURE__*/
   messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 17);
 
 /**
- * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentTransfersRequest
+ * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentMovementsResponse
  */
-export type ListPaymentTransfersRequest = Message<"hawkr.admin.payment.v1alpha1.ListPaymentTransfersRequest"> & {
+export type ListPaymentMovementsResponse = Message<"hawkr.admin.payment.v1alpha1.ListPaymentMovementsResponse"> & {
   /**
-   * @generated from field: optional hawkr.payment.v1alpha1.PaymentTransferStatus status = 1;
+   * @generated from field: repeated hawkr.admin.payment.v1alpha1.PaymentMovement movements = 1;
    */
-  status?: PaymentTransferStatus | undefined;
+  movements: PaymentMovement[];
 
   /**
-   * 只列這張訂單的轉帳（完全比對）；空字串是不篩。
-   *
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentMovementsResponse.
+ * Use `create(ListPaymentMovementsResponseSchema)` to create a new message.
+ */
+export const ListPaymentMovementsResponseSchema: GenMessage<ListPaymentMovementsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 18);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.BlockedSettlement
+ */
+export type BlockedSettlement = Message<"hawkr.admin.payment.v1alpha1.BlockedSettlement"> & {
+  /**
+   * @generated from field: string payment_order_id = 1;
+   */
+  paymentOrderId: string;
+
+  /**
    * @generated from field: string order_no = 2;
    */
   orderNo: string;
 
   /**
-   * 每頁筆數：預設 20，上限 100；負數回 invalid_argument。
-   *
+   * @generated from field: string store_id = 3;
+   */
+  storeId: string;
+
+  /**
+   * @generated from field: string payment_id = 4;
+   */
+  paymentId: string;
+
+  /**
+   * @generated from field: hawkr.payment.v1alpha1.SettlementBlockedReason reason = 5;
+   */
+  reason: SettlementBlockedReason;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp blocked_time = 6;
+   */
+  blockedTime?: Timestamp | undefined;
+
+  /**
+   * @generated from field: optional int64 outstanding_amount = 7;
+   */
+  outstandingAmount?: bigint | undefined;
+
+  /**
+   * @generated from field: optional hawkr.admin.payment.v1alpha1.PaymentMovement last_refused_movement = 8;
+   */
+  lastRefusedMovement?: PaymentMovement | undefined;
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.BlockedSettlement.
+ * Use `create(BlockedSettlementSchema)` to create a new message.
+ */
+export const BlockedSettlementSchema: GenMessage<BlockedSettlement> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 19);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest
+ */
+export type ListBlockedSettlementsRequest = Message<"hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest"> & {
+  /**
+   * @generated from field: optional hawkr.payment.v1alpha1.SettlementBlockedReason reason = 1;
+   */
+  reason?: SettlementBlockedReason | undefined;
+
+  /**
+   * @generated from field: string order_no = 2;
+   */
+  orderNo: string;
+
+  /**
    * @generated from field: int32 page_size = 3;
    */
   pageSize: number;
@@ -766,20 +804,20 @@ export type ListPaymentTransfersRequest = Message<"hawkr.admin.payment.v1alpha1.
 };
 
 /**
- * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentTransfersRequest.
- * Use `create(ListPaymentTransfersRequestSchema)` to create a new message.
+ * Describes the message hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest.
+ * Use `create(ListBlockedSettlementsRequestSchema)` to create a new message.
  */
-export const ListPaymentTransfersRequestSchema: GenMessage<ListPaymentTransfersRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 18);
+export const ListBlockedSettlementsRequestSchema: GenMessage<ListBlockedSettlementsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 20);
 
 /**
- * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentTransfersResponse
+ * @generated from message hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse
  */
-export type ListPaymentTransfersResponse = Message<"hawkr.admin.payment.v1alpha1.ListPaymentTransfersResponse"> & {
+export type ListBlockedSettlementsResponse = Message<"hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse"> & {
   /**
-   * @generated from field: repeated hawkr.admin.payment.v1alpha1.PaymentTransfer transfers = 1;
+   * @generated from field: repeated hawkr.admin.payment.v1alpha1.BlockedSettlement settlements = 1;
    */
-  transfers: PaymentTransfer[];
+  settlements: BlockedSettlement[];
 
   /**
    * @generated from field: string next_page_token = 2;
@@ -788,11 +826,46 @@ export type ListPaymentTransfersResponse = Message<"hawkr.admin.payment.v1alpha1
 };
 
 /**
- * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentTransfersResponse.
- * Use `create(ListPaymentTransfersResponseSchema)` to create a new message.
+ * Describes the message hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse.
+ * Use `create(ListBlockedSettlementsResponseSchema)` to create a new message.
  */
-export const ListPaymentTransfersResponseSchema: GenMessage<ListPaymentTransfersResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 19);
+export const ListBlockedSettlementsResponseSchema: GenMessage<ListBlockedSettlementsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 21);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest
+ */
+export type RetryOrderSettlementRequest = Message<"hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest"> & {
+  /**
+   * @generated from field: string payment_order_id = 1;
+   */
+  paymentOrderId: string;
+
+  /**
+   * @generated from field: string note = 2;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest.
+ * Use `create(RetryOrderSettlementRequestSchema)` to create a new message.
+ */
+export const RetryOrderSettlementRequestSchema: GenMessage<RetryOrderSettlementRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 22);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse
+ */
+export type RetryOrderSettlementResponse = Message<"hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse"> & {
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse.
+ * Use `create(RetryOrderSettlementResponseSchema)` to create a new message.
+ */
+export const RetryOrderSettlementResponseSchema: GenMessage<RetryOrderSettlementResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 23);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest
@@ -811,8 +884,6 @@ export type ListPaymentRefundsRequest = Message<"hawkr.admin.payment.v1alpha1.Li
   orderNo: string;
 
   /**
-   * 為真時只列退款、收回或補差額任一個在 ANOMALY 的退款（人工結案的待辦）。
-   *
    * @generated from field: bool anomaly_only = 3;
    */
   anomalyOnly: boolean;
@@ -835,7 +906,7 @@ export type ListPaymentRefundsRequest = Message<"hawkr.admin.payment.v1alpha1.Li
  * Use `create(ListPaymentRefundsRequestSchema)` to create a new message.
  */
 export const ListPaymentRefundsRequestSchema: GenMessage<ListPaymentRefundsRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 20);
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 24);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse
@@ -857,7 +928,7 @@ export type ListPaymentRefundsResponse = Message<"hawkr.admin.payment.v1alpha1.L
  * Use `create(ListPaymentRefundsResponseSchema)` to create a new message.
  */
 export const ListPaymentRefundsResponseSchema: GenMessage<ListPaymentRefundsResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 21);
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 25);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest
@@ -869,8 +940,6 @@ export type ResolvePaymentAnomalyRequest = Message<"hawkr.admin.payment.v1alpha1
   kind: PaymentAnomalyKind;
 
   /**
-   * 物件 ID：付款、轉帳、退款的 ID；撤回是撤回列 ID；補差額轉帳是退款 ID。
-   *
    * @generated from field: string id = 2;
    */
   id: string;
@@ -908,7 +977,7 @@ export type ResolvePaymentAnomalyRequest = Message<"hawkr.admin.payment.v1alpha1
  * Use `create(ResolvePaymentAnomalyRequestSchema)` to create a new message.
  */
 export const ResolvePaymentAnomalyRequestSchema: GenMessage<ResolvePaymentAnomalyRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 22);
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 26);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyResponse
@@ -921,7 +990,7 @@ export type ResolvePaymentAnomalyResponse = Message<"hawkr.admin.payment.v1alpha
  * Use `create(ResolvePaymentAnomalyResponseSchema)` to create a new message.
  */
 export const ResolvePaymentAnomalyResponseSchema: GenMessage<ResolvePaymentAnomalyResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 23);
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 27);
 
 /**
  * PaymentAdminService 只有管理員能呼叫。
@@ -1001,17 +1070,31 @@ export const PaymentAdminService: GenService<{
     output: typeof ListPaymentsResponseSchema;
   },
   /**
-   * ListPaymentTransfers 列付款轉給賣家的轉帳，建立時間新的在前（取代舊後台的撥款列表）。篩選條件都可省略；page_token 只能用在同一組篩選。需要權限 payment.transfers.list。
-   *
-   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentTransfers
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentMovements
    */
-  listPaymentTransfers: {
+  listPaymentMovements: {
     methodKind: "unary";
-    input: typeof ListPaymentTransfersRequestSchema;
-    output: typeof ListPaymentTransfersResponseSchema;
+    input: typeof ListPaymentMovementsRequestSchema;
+    output: typeof ListPaymentMovementsResponseSchema;
   },
   /**
-   * ListPaymentRefunds 列退款，建立時間新的在前，每筆附撤回列（人工結案撤回要用撤回列 ID）。篩選條件都可省略；page_token 只能用在同一組篩選。需要權限 payment.refunds.list。
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListBlockedSettlements
+   */
+  listBlockedSettlements: {
+    methodKind: "unary";
+    input: typeof ListBlockedSettlementsRequestSchema;
+    output: typeof ListBlockedSettlementsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryOrderSettlement
+   */
+  retryOrderSettlement: {
+    methodKind: "unary";
+    input: typeof RetryOrderSettlementRequestSchema;
+    output: typeof RetryOrderSettlementResponseSchema;
+  },
+  /**
+   * ListPaymentRefunds 列退款，建立時間新的在前。篩選條件都可省略；page_token 只能用在同一組篩選。需要權限 payment.refunds.list。
    *
    * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefunds
    */
@@ -1021,7 +1104,7 @@ export const PaymentAdminService: GenService<{
     output: typeof ListPaymentRefundsResponseSchema;
   },
   /**
-   * ResolvePaymentAnomaly 是對 ANOMALY 的付款、轉帳、退款、撤回或補差額轉帳的人工結案：管理員核對金流商之後結案成成功（附金流商物件 ID 為證據）或失敗。
+   * ResolvePaymentAnomaly 是對 ANOMALY 的付款、退款或移動（轉帳、收回）的人工結案：管理員核對金流商之後結案成成功（附金流商物件 ID 為證據）或失敗。
    * 必填結案原因代碼（reason）與備註（note，去除首尾空白後 1 到 255 個字元），連同領域變更寫進同一個交易的一筆後台紀錄。物件不存在回 not_found；缺原因、原因與結果不相容、備註空白或過長回 invalid_argument（指到出錯的欄位）；物件不在 ANOMALY 或證據不合回 failed_precondition 或 invalid_argument（依模組）。需要權限 payment.anomalies.resolve。
    *
    * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentAnomaly

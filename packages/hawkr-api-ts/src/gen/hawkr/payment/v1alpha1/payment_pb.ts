@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/payment/v1alpha1/payment.proto.
  */
 export const file_hawkr_payment_v1alpha1_payment: GenFile = /*@__PURE__*/
-  fileDesc("CiRoYXdrci9wYXltZW50L3YxYWxwaGExL3BheW1lbnQucHJvdG8SFmhhd2tyLnBheW1lbnQudjFhbHBoYTEizwEKB1BheW1lbnQSEAoIb3JkZXJfbm8YASABKAkSNQoGc3RhdHVzGAIgASgOMiUuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50U3RhdHVzEg4KBmFtb3VudBgDIAEoAxItCglwYWlkX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjwKB3Nlc3Npb24YBSABKAsyJi5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRTZXNzaW9uQgPgQQMiXAoOUGF5bWVudFNlc3Npb24SPgoGc3RyaXBlGAEgASgLMiwuaGF3a3IucGF5bWVudC52MWFscGhhMS5TdHJpcGVQYXltZW50U2Vzc2lvbkgAQgoKCHByb3ZpZGVyIkYKFFN0cmlwZVBheW1lbnRTZXNzaW9uEhUKDWNsaWVudF9zZWNyZXQYASABKAkSFwoPcHVibGlzaGFibGVfa2V5GAIgASgJIi0KFENyZWF0ZVBheW1lbnRSZXF1ZXN0EhUKCG9yZGVyX25vGAEgASgJQgPgQQIiSQoVQ3JlYXRlUGF5bWVudFJlc3BvbnNlEjAKB3BheW1lbnQYASABKAsyHy5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnQiKgoRR2V0UGF5bWVudFJlcXVlc3QSFQoIb3JkZXJfbm8YASABKAlCA+BBAiJGChJHZXRQYXltZW50UmVzcG9uc2USMAoHcGF5bWVudBgBIAEoCzIfLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudCLuAQoNRWFybmluZ3NFbnRyeRIPCgJpZBgBIAEoCUID4EEIEjcKBHR5cGUYAiABKA4yKS5oYXdrci5wYXltZW50LnYxYWxwaGExLkVhcm5pbmdzRW50cnlUeXBlEhAKCG9yZGVyX25vGAMgASgJEg4KBmFtb3VudBgEIAEoAxI7CgZzdGF0dXMYBSABKA4yKy5oYXdrci5wYXltZW50LnYxYWxwaGExLkVhcm5pbmdzRW50cnlTdGF0dXMSNAoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMqiQIKDVBheW1lbnRTdGF0dXMSHgoaUEFZTUVOVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIbChdQQVlNRU5UX1NUQVRVU19DUkVBVElORxABEiMKH1BBWU1FTlRfU1RBVFVTX0FXQUlUSU5HX1BBWU1FTlQQAhIdChlQQVlNRU5UX1NUQVRVU19QUk9DRVNTSU5HEAMSHAoYUEFZTUVOVF9TVEFUVVNfU1VDQ0VFREVEEAQSGwoXUEFZTUVOVF9TVEFUVVNfQ0FOQ0VMRUQQBRIgChxQQVlNRU5UX1NUQVRVU19DUkVBVEVfRkFJTEVEEAYSGgoWUEFZTUVOVF9TVEFUVVNfQU5PTUFMWRAHKoQCChRQYXltZW50QWNjb3VudFN0YXR1cxImCiJQQVlNRU5UX0FDQ09VTlRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASJgoiUEFZTUVOVF9BQ0NPVU5UX1NUQVRVU19OT1RfQ1JFQVRFRBABEicKI1BBWU1FTlRfQUNDT1VOVF9TVEFUVVNfVU5ERVJfUkVWSUVXEAISKgomUEFZTUVOVF9BQ0NPVU5UX1NUQVRVU19BQ1RJT05fUkVRVUlSRUQQAxIiCh5QQVlNRU5UX0FDQ09VTlRfU1RBVFVTX0VOQUJMRUQQBBIjCh9QQVlNRU5UX0FDQ09VTlRfU1RBVFVTX0RJU0FCTEVEEAUqiQEKFVJlcXVpcmVtZW50Q29sbGVjdGlvbhImCiJSRVFVSVJFTUVOVF9DT0xMRUNUSU9OX1VOU1BFQ0lGSUVEEAASIwofUkVRVUlSRU1FTlRfQ09MTEVDVElPTl9QUk9WSURFUhABEiMKH1JFUVVJUkVNRU5UX0NPTExFQ1RJT05fUExBVEZPUk0QAip7ChlFbWJlZGRlZE9uYm9hcmRpbmdSdW50aW1lEisKJ0VNQkVEREVEX09OQk9BUkRJTkdfUlVOVElNRV9VTlNQRUNJRklFRBAAEjEKLUVNQkVEREVEX09OQk9BUkRJTkdfUlVOVElNRV9TVFJJUEVfQ09OTkVDVF9KUxABKu4BChNQYXltZW50UmVmdW5kU3RhdHVzEiUKIVBBWU1FTlRfUkVGVU5EX1NUQVRVU19VTlNQRUNJRklFRBAAEiEKHVBBWU1FTlRfUkVGVU5EX1NUQVRVU19QRU5ESU5HEAESIwofUEFZTUVOVF9SRUZVTkRfU1RBVFVTX1JFRlVORElORxACEiMKH1BBWU1FTlRfUkVGVU5EX1NUQVRVU19TVUNDRUVERUQQAxIgChxQQVlNRU5UX1JFRlVORF9TVEFUVVNfRkFJTEVEEAQSIQodUEFZTUVOVF9SRUZVTkRfU1RBVFVTX0FOT01BTFkQBSrVAQoVUGF5bWVudFRyYW5zZmVyU3RhdHVzEicKI1BBWU1FTlRfVFJBTlNGRVJfU1RBVFVTX1VOU1BFQ0lGSUVEEAASIwofUEFZTUVOVF9UUkFOU0ZFUl9TVEFUVVNfUEVORElORxABEiUKIVBBWU1FTlRfVFJBTlNGRVJfU1RBVFVTX1NVQ0NFRURFRBACEiIKHlBBWU1FTlRfVFJBTlNGRVJfU1RBVFVTX0ZBSUxFRBADEiMKH1BBWU1FTlRfVFJBTlNGRVJfU1RBVFVTX0FOT01BTFkQBCqfAgoVUGF5bWVudFJldmVyc2FsU3RhdHVzEicKI1BBWU1FTlRfUkVWRVJTQUxfU1RBVFVTX1VOU1BFQ0lGSUVEEAASIAocUEFZTUVOVF9SRVZFUlNBTF9TVEFUVVNfTk9ORRABEiMKH1BBWU1FTlRfUkVWRVJTQUxfU1RBVFVTX1dBSVRJTkcQAhIlCiFQQVlNRU5UX1JFVkVSU0FMX1NUQVRVU19SRVZFUlNJTkcQAxIkCiBQQVlNRU5UX1JFVkVSU0FMX1NUQVRVU19SRVZFUlNFRBAEEiQKIFBBWU1FTlRfUkVWRVJTQUxfU1RBVFVTX1JFTEVBU0VEEAUSIwofUEFZTUVOVF9SRVZFUlNBTF9TVEFUVVNfQU5PTUFMWRAGKoECChJQYXltZW50VG9wdXBTdGF0dXMSJAogUEFZTUVOVF9UT1BVUF9TVEFUVVNfVU5TUEVDSUZJRUQQABIdChlQQVlNRU5UX1RPUFVQX1NUQVRVU19OT05FEAESIAocUEFZTUVOVF9UT1BVUF9TVEFUVVNfV0FJVElORxACEiAKHFBBWU1FTlRfVE9QVVBfU1RBVFVTX1NFTkRJTkcQAxIdChlQQVlNRU5UX1RPUFVQX1NUQVRVU19ET05FEAQSIQodUEFZTUVOVF9UT1BVUF9TVEFUVVNfUkVMRUFTRUQQBRIgChxQQVlNRU5UX1RPUFVQX1NUQVRVU19BTk9NQUxZEAYq4wEKElBheW1lbnRBbm9tYWx5S2luZBIkCiBQQVlNRU5UX0FOT01BTFlfS0lORF9VTlNQRUNJRklFRBAAEiAKHFBBWU1FTlRfQU5PTUFMWV9LSU5EX1BBWU1FTlQQARIhCh1QQVlNRU5UX0FOT01BTFlfS0lORF9UUkFOU0ZFUhACEh8KG1BBWU1FTlRfQU5PTUFMWV9LSU5EX1JFRlVORBADEiEKHVBBWU1FTlRfQU5PTUFMWV9LSU5EX1JFVkVSU0FMEAQSHgoaUEFZTUVOVF9BTk9NQUxZX0tJTkRfVE9QVVAQBSqLAQoVUGF5bWVudEFub21hbHlPdXRjb21lEicKI1BBWU1FTlRfQU5PTUFMWV9PVVRDT01FX1VOU1BFQ0lGSUVEEAASJQohUEFZTUVOVF9BTk9NQUxZX09VVENPTUVfU1VDQ0VFREVEEAESIgoeUEFZTUVOVF9BTk9NQUxZX09VVENPTUVfRkFJTEVEEAIqtAIKHlBheW1lbnRBbm9tYWx5UmVzb2x1dGlvblJlYXNvbhIxCi1QQVlNRU5UX0FOT01BTFlfUkVTT0xVVElPTl9SRUFTT05fVU5TUEVDSUZJRUQQABJECkBQQVlNRU5UX0FOT01BTFlfUkVTT0xVVElPTl9SRUFTT05fUFJPVklERVJfRVhFQ1VURURfTk9UX1JFQ09SREVEEAESOwo3UEFZTUVOVF9BTk9NQUxZX1JFU09MVVRJT05fUkVBU09OX1BST1ZJREVSX05PVF9FWEVDVVRFRBACEi8KK1BBWU1FTlRfQU5PTUFMWV9SRVNPTFVUSU9OX1JFQVNPTl9EVVBMSUNBVEUQAxIrCidQQVlNRU5UX0FOT01BTFlfUkVTT0xVVElPTl9SRUFTT05fT1RIRVIQBCqcAQoRRWFybmluZ3NFbnRyeVR5cGUSIwofRUFSTklOR1NfRU5UUllfVFlQRV9VTlNQRUNJRklFRBAAEiAKHEVBUk5JTkdTX0VOVFJZX1RZUEVfVFJBTlNGRVIQARIgChxFQVJOSU5HU19FTlRSWV9UWVBFX1JFVkVSU0FMEAISHgoaRUFSTklOR1NfRU5UUllfVFlQRV9UT1BfVVAQAyqmAQoTRWFybmluZ3NFbnRyeVN0YXR1cxIlCiFFQVJOSU5HU19FTlRSWV9TVEFUVVNfVU5TUEVDSUZJRUQQABIhCh1FQVJOSU5HU19FTlRSWV9TVEFUVVNfUEVORElORxABEiMKH0VBUk5JTkdTX0VOVFJZX1NUQVRVU19DT01QTEVURUQQAhIgChxFQVJOSU5HU19FTlRSWV9TVEFUVVNfRkFJTEVEEAMy6wEKEVBheW1lbnRBcHBTZXJ2aWNlEnEKDUNyZWF0ZVBheW1lbnQSLC5oYXdrci5wYXltZW50LnYxYWxwaGExLkNyZWF0ZVBheW1lbnRSZXF1ZXN0Gi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5DcmVhdGVQYXltZW50UmVzcG9uc2UiA5ACAhJjCgpHZXRQYXltZW50EikuaGF3a3IucGF5bWVudC52MWFscGhhMS5HZXRQYXltZW50UmVxdWVzdBoqLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuR2V0UGF5bWVudFJlc3BvbnNlYgZwcm90bzM", [file_google_api_field_behavior, file_google_protobuf_timestamp]);
+  fileDesc("CiRoYXdrci9wYXltZW50L3YxYWxwaGExL3BheW1lbnQucHJvdG8SFmhhd2tyLnBheW1lbnQudjFhbHBoYTEizwEKB1BheW1lbnQSEAoIb3JkZXJfbm8YASABKAkSNQoGc3RhdHVzGAIgASgOMiUuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50U3RhdHVzEg4KBmFtb3VudBgDIAEoAxItCglwYWlkX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjwKB3Nlc3Npb24YBSABKAsyJi5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRTZXNzaW9uQgPgQQMiXAoOUGF5bWVudFNlc3Npb24SPgoGc3RyaXBlGAEgASgLMiwuaGF3a3IucGF5bWVudC52MWFscGhhMS5TdHJpcGVQYXltZW50U2Vzc2lvbkgAQgoKCHByb3ZpZGVyIkYKFFN0cmlwZVBheW1lbnRTZXNzaW9uEhUKDWNsaWVudF9zZWNyZXQYASABKAkSFwoPcHVibGlzaGFibGVfa2V5GAIgASgJIi0KFENyZWF0ZVBheW1lbnRSZXF1ZXN0EhUKCG9yZGVyX25vGAEgASgJQgPgQQIiSQoVQ3JlYXRlUGF5bWVudFJlc3BvbnNlEjAKB3BheW1lbnQYASABKAsyHy5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnQiKgoRR2V0UGF5bWVudFJlcXVlc3QSFQoIb3JkZXJfbm8YASABKAlCA+BBAiJGChJHZXRQYXltZW50UmVzcG9uc2USMAoHcGF5bWVudBgBIAEoCzIfLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudCLuAQoNRWFybmluZ3NFbnRyeRIPCgJpZBgBIAEoCUID4EEIEjcKBHR5cGUYAiABKA4yKS5oYXdrci5wYXltZW50LnYxYWxwaGExLkVhcm5pbmdzRW50cnlUeXBlEhAKCG9yZGVyX25vGAMgASgJEg4KBmFtb3VudBgEIAEoAxI7CgZzdGF0dXMYBSABKA4yKy5oYXdrci5wYXltZW50LnYxYWxwaGExLkVhcm5pbmdzRW50cnlTdGF0dXMSNAoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMqiQIKDVBheW1lbnRTdGF0dXMSHgoaUEFZTUVOVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIbChdQQVlNRU5UX1NUQVRVU19DUkVBVElORxABEiMKH1BBWU1FTlRfU1RBVFVTX0FXQUlUSU5HX1BBWU1FTlQQAhIdChlQQVlNRU5UX1NUQVRVU19QUk9DRVNTSU5HEAMSHAoYUEFZTUVOVF9TVEFUVVNfU1VDQ0VFREVEEAQSGwoXUEFZTUVOVF9TVEFUVVNfQ0FOQ0VMRUQQBRIgChxQQVlNRU5UX1NUQVRVU19DUkVBVEVfRkFJTEVEEAYSGgoWUEFZTUVOVF9TVEFUVVNfQU5PTUFMWRAHKoQCChRQYXltZW50QWNjb3VudFN0YXR1cxImCiJQQVlNRU5UX0FDQ09VTlRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASJgoiUEFZTUVOVF9BQ0NPVU5UX1NUQVRVU19OT1RfQ1JFQVRFRBABEicKI1BBWU1FTlRfQUNDT1VOVF9TVEFUVVNfVU5ERVJfUkVWSUVXEAISKgomUEFZTUVOVF9BQ0NPVU5UX1NUQVRVU19BQ1RJT05fUkVRVUlSRUQQAxIiCh5QQVlNRU5UX0FDQ09VTlRfU1RBVFVTX0VOQUJMRUQQBBIjCh9QQVlNRU5UX0FDQ09VTlRfU1RBVFVTX0RJU0FCTEVEEAUqiQEKFVJlcXVpcmVtZW50Q29sbGVjdGlvbhImCiJSRVFVSVJFTUVOVF9DT0xMRUNUSU9OX1VOU1BFQ0lGSUVEEAASIwofUkVRVUlSRU1FTlRfQ09MTEVDVElPTl9QUk9WSURFUhABEiMKH1JFUVVJUkVNRU5UX0NPTExFQ1RJT05fUExBVEZPUk0QAip7ChlFbWJlZGRlZE9uYm9hcmRpbmdSdW50aW1lEisKJ0VNQkVEREVEX09OQk9BUkRJTkdfUlVOVElNRV9VTlNQRUNJRklFRBAAEjEKLUVNQkVEREVEX09OQk9BUkRJTkdfUlVOVElNRV9TVFJJUEVfQ09OTkVDVF9KUxABKu4BChNQYXltZW50UmVmdW5kU3RhdHVzEiUKIVBBWU1FTlRfUkVGVU5EX1NUQVRVU19VTlNQRUNJRklFRBAAEiEKHVBBWU1FTlRfUkVGVU5EX1NUQVRVU19QRU5ESU5HEAESIwofUEFZTUVOVF9SRUZVTkRfU1RBVFVTX1JFRlVORElORxACEiMKH1BBWU1FTlRfUkVGVU5EX1NUQVRVU19TVUNDRUVERUQQAxIgChxQQVlNRU5UX1JFRlVORF9TVEFUVVNfRkFJTEVEEAQSIQodUEFZTUVOVF9SRUZVTkRfU1RBVFVTX0FOT01BTFkQBSrVAQoVUGF5bWVudE1vdmVtZW50U3RhdHVzEicKI1BBWU1FTlRfTU9WRU1FTlRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASIwofUEFZTUVOVF9NT1ZFTUVOVF9TVEFUVVNfQ0FMTElORxABEiUKIVBBWU1FTlRfTU9WRU1FTlRfU1RBVFVTX1NVQ0NFRURFRBACEiIKHlBBWU1FTlRfTU9WRU1FTlRfU1RBVFVTX0ZBSUxFRBADEiMKH1BBWU1FTlRfTU9WRU1FTlRfU1RBVFVTX0FOT01BTFkQBCqEAQoTUGF5bWVudE1vdmVtZW50S2luZBIlCiFQQVlNRU5UX01PVkVNRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIiCh5QQVlNRU5UX01PVkVNRU5UX0tJTkRfVFJBTlNGRVIQARIiCh5QQVlNRU5UX01PVkVNRU5UX0tJTkRfUkVWRVJTQUwQAiriAgoXU2V0dGxlbWVudEJsb2NrZWRSZWFzb24SKQolU0VUVExFTUVOVF9CTE9DS0VEX1JFQVNPTl9VTlNQRUNJRklFRBAAEisKJ1NFVFRMRU1FTlRfQkxPQ0tFRF9SRUFTT05fRkFDVFNfUEVORElORxABEi4KKlNFVFRMRU1FTlRfQkxPQ0tFRF9SRUFTT05fQUNDT1VOVF9JTkFDVElWRRACEi4KKlNFVFRMRU1FTlRfQkxPQ0tFRF9SRUFTT05fUFJPVklERVJfUkVGVVNFRBADEi4KKlNFVFRMRU1FTlRfQkxPQ0tFRF9SRUFTT05fUExBVEZPUk1fQkFMQU5DRRAEEjAKLFNFVFRMRU1FTlRfQkxPQ0tFRF9SRUFTT05fUFJPVklERVJfVEhST1RUTEVEEAUSLQopU0VUVExFTUVOVF9CTE9DS0VEX1JFQVNPTl9SRUNPTkNJTEVfRVJST1IQBiqRAQoSRWFybmluZ3NIb2xkUmVhc29uEiQKIEVBUk5JTkdTX0hPTERfUkVBU09OX1VOU1BFQ0lGSUVEEAASMAosRUFSTklOR1NfSE9MRF9SRUFTT05fUEFZT1VUX0FDQ09VTlRfSU5BQ1RJVkUQARIjCh9FQVJOSU5HU19IT0xEX1JFQVNPTl9QUk9DRVNTSU5HEAIqoAEKElBheW1lbnRBbm9tYWx5S2luZBIkCiBQQVlNRU5UX0FOT01BTFlfS0lORF9VTlNQRUNJRklFRBAAEiAKHFBBWU1FTlRfQU5PTUFMWV9LSU5EX1BBWU1FTlQQARIfChtQQVlNRU5UX0FOT01BTFlfS0lORF9SRUZVTkQQAhIhCh1QQVlNRU5UX0FOT01BTFlfS0lORF9NT1ZFTUVOVBADKosBChVQYXltZW50QW5vbWFseU91dGNvbWUSJwojUEFZTUVOVF9BTk9NQUxZX09VVENPTUVfVU5TUEVDSUZJRUQQABIlCiFQQVlNRU5UX0FOT01BTFlfT1VUQ09NRV9TVUNDRUVERUQQARIiCh5QQVlNRU5UX0FOT01BTFlfT1VUQ09NRV9GQUlMRUQQAiq0AgoeUGF5bWVudEFub21hbHlSZXNvbHV0aW9uUmVhc29uEjEKLVBBWU1FTlRfQU5PTUFMWV9SRVNPTFVUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEkQKQFBBWU1FTlRfQU5PTUFMWV9SRVNPTFVUSU9OX1JFQVNPTl9QUk9WSURFUl9FWEVDVVRFRF9OT1RfUkVDT1JERUQQARI7CjdQQVlNRU5UX0FOT01BTFlfUkVTT0xVVElPTl9SRUFTT05fUFJPVklERVJfTk9UX0VYRUNVVEVEEAISLworUEFZTUVOVF9BTk9NQUxZX1JFU09MVVRJT05fUkVBU09OX0RVUExJQ0FURRADEisKJ1BBWU1FTlRfQU5PTUFMWV9SRVNPTFVUSU9OX1JFQVNPTl9PVEhFUhAEKrsBChFFYXJuaW5nc0VudHJ5VHlwZRIjCh9FQVJOSU5HU19FTlRSWV9UWVBFX1VOU1BFQ0lGSUVEEAASIAocRUFSTklOR1NfRU5UUllfVFlQRV9UUkFOU0ZFUhABEiAKHEVBUk5JTkdTX0VOVFJZX1RZUEVfUkVWRVJTQUwQAhIdChlFQVJOSU5HU19FTlRSWV9UWVBFX09SREVSEAMSHgoaRUFSTklOR1NfRU5UUllfVFlQRV9SRUZVTkQQBCqmAQoTRWFybmluZ3NFbnRyeVN0YXR1cxIlCiFFQVJOSU5HU19FTlRSWV9TVEFUVVNfVU5TUEVDSUZJRUQQABIhCh1FQVJOSU5HU19FTlRSWV9TVEFUVVNfUEVORElORxABEiMKH0VBUk5JTkdTX0VOVFJZX1NUQVRVU19DT01QTEVURUQQAhIgChxFQVJOSU5HU19FTlRSWV9TVEFUVVNfRkFJTEVEEAMy6wEKEVBheW1lbnRBcHBTZXJ2aWNlEnEKDUNyZWF0ZVBheW1lbnQSLC5oYXdrci5wYXltZW50LnYxYWxwaGExLkNyZWF0ZVBheW1lbnRSZXF1ZXN0Gi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5DcmVhdGVQYXltZW50UmVzcG9uc2UiA5ACAhJjCgpHZXRQYXltZW50EikuaGF3a3IucGF5bWVudC52MWFscGhhMS5HZXRQYXltZW50UmVxdWVzdBoqLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuR2V0UGF5bWVudFJlc3BvbnNlYgZwcm90bzM", [file_google_api_field_behavior, file_google_protobuf_timestamp]);
 
 /**
  * Payment 是買家對一張訂單的付款（order_no 是請求的那張訂單）。
@@ -211,7 +211,7 @@ export type EarningsEntry = Message<"hawkr.payment.v1alpha1.EarningsEntry"> & {
   orderNo: string;
 
   /**
-   * 新台幣元，帶正負：TRANSFER 與 TOP_UP 為正，REVERSAL 為負。
+   * 新台幣元，帶正負：ORDER 與 TRANSFER 為正，REFUND 與 REVERSAL 為負。
    *
    * @generated from field: int64 amount = 4;
    */
@@ -468,174 +468,140 @@ export const PaymentRefundStatusSchema: GenEnum<PaymentRefundStatus> = /*@__PURE
   enumDesc(file_hawkr_payment_v1alpha1_payment, 4);
 
 /**
- * PaymentTransferStatus 是付款轉給賣家的轉帳的狀態（只給後台）。
- *
- * @generated from enum hawkr.payment.v1alpha1.PaymentTransferStatus
+ * @generated from enum hawkr.payment.v1alpha1.PaymentMovementStatus
  */
-export enum PaymentTransferStatus {
+export enum PaymentMovementStatus {
   /**
-   * @generated from enum value: PAYMENT_TRANSFER_STATUS_UNSPECIFIED = 0;
+   * @generated from enum value: PAYMENT_MOVEMENT_STATUS_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
-   * 已記錄，等送出或等結果。
-   *
-   * @generated from enum value: PAYMENT_TRANSFER_STATUS_PENDING = 1;
+   * @generated from enum value: PAYMENT_MOVEMENT_STATUS_CALLING = 1;
    */
-  PENDING = 1,
+  CALLING = 1,
 
   /**
-   * 轉帳成功。
-   *
-   * @generated from enum value: PAYMENT_TRANSFER_STATUS_SUCCEEDED = 2;
+   * @generated from enum value: PAYMENT_MOVEMENT_STATUS_SUCCEEDED = 2;
    */
   SUCCEEDED = 2,
 
   /**
-   * 轉帳失敗（終局）。
-   *
-   * @generated from enum value: PAYMENT_TRANSFER_STATUS_FAILED = 3;
+   * @generated from enum value: PAYMENT_MOVEMENT_STATUS_FAILED = 3;
    */
   FAILED = 3,
 
   /**
-   * 與金流商對不起來：佔住這筆付款的轉帳，待營運人工結案。
-   *
-   * @generated from enum value: PAYMENT_TRANSFER_STATUS_ANOMALY = 4;
+   * @generated from enum value: PAYMENT_MOVEMENT_STATUS_ANOMALY = 4;
    */
   ANOMALY = 4,
 }
 
 /**
- * Describes the enum hawkr.payment.v1alpha1.PaymentTransferStatus.
+ * Describes the enum hawkr.payment.v1alpha1.PaymentMovementStatus.
  */
-export const PaymentTransferStatusSchema: GenEnum<PaymentTransferStatus> = /*@__PURE__*/
+export const PaymentMovementStatusSchema: GenEnum<PaymentMovementStatus> = /*@__PURE__*/
   enumDesc(file_hawkr_payment_v1alpha1_payment, 5);
 
 /**
- * PaymentReversalStatus 是退款向賣家收回款項（撤回轉帳）的狀態，與退款狀態並行（只給後台）。
- *
- * @generated from enum hawkr.payment.v1alpha1.PaymentReversalStatus
+ * @generated from enum hawkr.payment.v1alpha1.PaymentMovementKind
  */
-export enum PaymentReversalStatus {
+export enum PaymentMovementKind {
   /**
-   * @generated from enum value: PAYMENT_REVERSAL_STATUS_UNSPECIFIED = 0;
+   * @generated from enum value: PAYMENT_MOVEMENT_KIND_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
-   * 沒有要向賣家收回的款項。
-   *
-   * @generated from enum value: PAYMENT_REVERSAL_STATUS_NONE = 1;
+   * @generated from enum value: PAYMENT_MOVEMENT_KIND_TRANSFER = 1;
    */
-  NONE = 1,
+  TRANSFER = 1,
 
   /**
-   * 等退款被金流商接受之後才開始收回。
-   *
-   * @generated from enum value: PAYMENT_REVERSAL_STATUS_WAITING = 2;
+   * @generated from enum value: PAYMENT_MOVEMENT_KIND_REVERSAL = 2;
    */
-  WAITING = 2,
-
-  /**
-   * 收回進行中。
-   *
-   * @generated from enum value: PAYMENT_REVERSAL_STATUS_REVERSING = 3;
-   */
-  REVERSING = 3,
-
-  /**
-   * 已向賣家收回。
-   *
-   * @generated from enum value: PAYMENT_REVERSAL_STATUS_REVERSED = 4;
-   */
-  REVERSED = 4,
-
-  /**
-   * 不再收回（退款失敗或轉帳沒有可收回的額度）。
-   *
-   * @generated from enum value: PAYMENT_REVERSAL_STATUS_RELEASED = 5;
-   */
-  RELEASED = 5,
-
-  /**
-   * 與金流商對不起來：待營運人工結案。
-   *
-   * @generated from enum value: PAYMENT_REVERSAL_STATUS_ANOMALY = 6;
-   */
-  ANOMALY = 6,
+  REVERSAL = 2,
 }
 
 /**
- * Describes the enum hawkr.payment.v1alpha1.PaymentReversalStatus.
+ * Describes the enum hawkr.payment.v1alpha1.PaymentMovementKind.
  */
-export const PaymentReversalStatusSchema: GenEnum<PaymentReversalStatus> = /*@__PURE__*/
+export const PaymentMovementKindSchema: GenEnum<PaymentMovementKind> = /*@__PURE__*/
   enumDesc(file_hawkr_payment_v1alpha1_payment, 6);
 
 /**
- * PaymentTopupStatus 是已從轉帳金額扣掉的退款之後失敗，補差額轉帳給賣家的狀態（只給後台）。
- *
- * @generated from enum hawkr.payment.v1alpha1.PaymentTopupStatus
+ * @generated from enum hawkr.payment.v1alpha1.SettlementBlockedReason
  */
-export enum PaymentTopupStatus {
+export enum SettlementBlockedReason {
   /**
-   * @generated from enum value: PAYMENT_TOPUP_STATUS_UNSPECIFIED = 0;
+   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
-   * 沒有要補的差額。
-   *
-   * @generated from enum value: PAYMENT_TOPUP_STATUS_NONE = 1;
+   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_FACTS_PENDING = 1;
    */
-  NONE = 1,
+  FACTS_PENDING = 1,
 
   /**
-   * 等補差額轉帳。
-   *
-   * @generated from enum value: PAYMENT_TOPUP_STATUS_WAITING = 2;
+   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_ACCOUNT_INACTIVE = 2;
    */
-  WAITING = 2,
+  ACCOUNT_INACTIVE = 2,
 
   /**
-   * 補差額轉帳送出中。
-   *
-   * @generated from enum value: PAYMENT_TOPUP_STATUS_SENDING = 3;
+   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED = 3;
    */
-  SENDING = 3,
+  PROVIDER_REFUSED = 3,
 
   /**
-   * 已補給賣家。
-   *
-   * @generated from enum value: PAYMENT_TOPUP_STATUS_DONE = 4;
+   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE = 4;
    */
-  DONE = 4,
+  PLATFORM_BALANCE = 4,
 
   /**
-   * 不再補（差額已無需補）。
-   *
-   * @generated from enum value: PAYMENT_TOPUP_STATUS_RELEASED = 5;
+   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED = 5;
    */
-  RELEASED = 5,
+  PROVIDER_THROTTLED = 5,
 
   /**
-   * 與金流商對不起來：待營運人工結案。
-   *
-   * @generated from enum value: PAYMENT_TOPUP_STATUS_ANOMALY = 6;
+   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR = 6;
    */
-  ANOMALY = 6,
+  RECONCILE_ERROR = 6,
 }
 
 /**
- * Describes the enum hawkr.payment.v1alpha1.PaymentTopupStatus.
+ * Describes the enum hawkr.payment.v1alpha1.SettlementBlockedReason.
  */
-export const PaymentTopupStatusSchema: GenEnum<PaymentTopupStatus> = /*@__PURE__*/
+export const SettlementBlockedReasonSchema: GenEnum<SettlementBlockedReason> = /*@__PURE__*/
   enumDesc(file_hawkr_payment_v1alpha1_payment, 7);
 
 /**
- * PaymentAnomalyKind 是進入 ANOMALY 的物件種類（只給後台）。
- *
+ * @generated from enum hawkr.payment.v1alpha1.EarningsHoldReason
+ */
+export enum EarningsHoldReason {
+  /**
+   * @generated from enum value: EARNINGS_HOLD_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE = 1;
+   */
+  PAYOUT_ACCOUNT_INACTIVE = 1,
+
+  /**
+   * @generated from enum value: EARNINGS_HOLD_REASON_PROCESSING = 2;
+   */
+  PROCESSING = 2,
+}
+
+/**
+ * Describes the enum hawkr.payment.v1alpha1.EarningsHoldReason.
+ */
+export const EarningsHoldReasonSchema: GenEnum<EarningsHoldReason> = /*@__PURE__*/
+  enumDesc(file_hawkr_payment_v1alpha1_payment, 8);
+
+/**
  * @generated from enum hawkr.payment.v1alpha1.PaymentAnomalyKind
  */
 export enum PaymentAnomalyKind {
@@ -645,46 +611,26 @@ export enum PaymentAnomalyKind {
   UNSPECIFIED = 0,
 
   /**
-   * 付款：建立結果與金流商對不起來。
-   *
    * @generated from enum value: PAYMENT_ANOMALY_KIND_PAYMENT = 1;
    */
   PAYMENT = 1,
 
   /**
-   * 轉帳。
-   *
-   * @generated from enum value: PAYMENT_ANOMALY_KIND_TRANSFER = 2;
+   * @generated from enum value: PAYMENT_ANOMALY_KIND_REFUND = 2;
    */
-  TRANSFER = 2,
+  REFUND = 2,
 
   /**
-   * 退款。
-   *
-   * @generated from enum value: PAYMENT_ANOMALY_KIND_REFUND = 3;
+   * @generated from enum value: PAYMENT_ANOMALY_KIND_MOVEMENT = 3;
    */
-  REFUND = 3,
-
-  /**
-   * 退款的收回（撤回轉帳）：id 是撤回列 ID。
-   *
-   * @generated from enum value: PAYMENT_ANOMALY_KIND_REVERSAL = 4;
-   */
-  REVERSAL = 4,
-
-  /**
-   * 退款的補差額轉帳：id 是退款 ID。
-   *
-   * @generated from enum value: PAYMENT_ANOMALY_KIND_TOPUP = 5;
-   */
-  TOPUP = 5,
+  MOVEMENT = 3,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.PaymentAnomalyKind.
  */
 export const PaymentAnomalyKindSchema: GenEnum<PaymentAnomalyKind> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 8);
+  enumDesc(file_hawkr_payment_v1alpha1_payment, 9);
 
 /**
  * PaymentAnomalyOutcome 是人工結案的結果（只給後台）。
@@ -716,7 +662,7 @@ export enum PaymentAnomalyOutcome {
  * Describes the enum hawkr.payment.v1alpha1.PaymentAnomalyOutcome.
  */
 export const PaymentAnomalyOutcomeSchema: GenEnum<PaymentAnomalyOutcome> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 9);
+  enumDesc(file_hawkr_payment_v1alpha1_payment, 10);
 
 /**
  * PaymentAnomalyResolutionReason 是人工結案的原因代碼（只給後台）：ANOMALY 結案時管理員必選，與自由文字備註一起寫進後台動作紀錄。
@@ -762,11 +708,9 @@ export enum PaymentAnomalyResolutionReason {
  * Describes the enum hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason.
  */
 export const PaymentAnomalyResolutionReasonSchema: GenEnum<PaymentAnomalyResolutionReason> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 10);
+  enumDesc(file_hawkr_payment_v1alpha1_payment, 11);
 
 /**
- * EarningsEntryType 是賣家入帳帳本（hawkr.seller.v1alpha1.SellerAppService.ListMyEarnings）一列的種類；金額的正負由種類決定，與金流商無關。
- *
  * @generated from enum hawkr.payment.v1alpha1.EarningsEntryType
  */
 export enum EarningsEntryType {
@@ -776,32 +720,31 @@ export enum EarningsEntryType {
   UNSPECIFIED = 0,
 
   /**
-   * 平台把一張訂單的款項轉給賣家（金額為正）。
-   *
    * @generated from enum value: EARNINGS_ENTRY_TYPE_TRANSFER = 1;
    */
   TRANSFER = 1,
 
   /**
-   * 退款時向賣家收回已轉出的款項（金額為負）。
-   *
    * @generated from enum value: EARNINGS_ENTRY_TYPE_REVERSAL = 2;
    */
   REVERSAL = 2,
 
   /**
-   * 補差額：已從轉帳金額扣掉的退款之後失敗，把少收的款項補給賣家（金額為正）。
-   *
-   * @generated from enum value: EARNINGS_ENTRY_TYPE_TOP_UP = 3;
+   * @generated from enum value: EARNINGS_ENTRY_TYPE_ORDER = 3;
    */
-  TOP_UP = 3,
+  ORDER = 3,
+
+  /**
+   * @generated from enum value: EARNINGS_ENTRY_TYPE_REFUND = 4;
+   */
+  REFUND = 4,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.EarningsEntryType.
  */
 export const EarningsEntryTypeSchema: GenEnum<EarningsEntryType> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 11);
+  enumDesc(file_hawkr_payment_v1alpha1_payment, 12);
 
 /**
  * EarningsEntryStatus 是賣家入帳帳本一列的狀態。只有 COMPLETED 的列計入賣家實際入帳的金額。
@@ -840,7 +783,7 @@ export enum EarningsEntryStatus {
  * Describes the enum hawkr.payment.v1alpha1.EarningsEntryStatus.
  */
 export const EarningsEntryStatusSchema: GenEnum<EarningsEntryStatus> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 12);
+  enumDesc(file_hawkr_payment_v1alpha1_payment, 13);
 
 /**
  * PaymentAppService 只有登入的顧客帳號（買家）能呼叫；只讀寫呼叫者自己的付款（他人的訂單回 not_found）。

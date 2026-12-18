@@ -327,217 +327,227 @@ func (PaymentRefundStatus) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{4}
 }
 
-// PaymentTransferStatus 是付款轉給賣家的轉帳的狀態（只給後台）。
-type PaymentTransferStatus int32
+type PaymentMovementStatus int32
 
 const (
-	PaymentTransferStatus_PAYMENT_TRANSFER_STATUS_UNSPECIFIED PaymentTransferStatus = 0
-	// 已記錄，等送出或等結果。
-	PaymentTransferStatus_PAYMENT_TRANSFER_STATUS_PENDING PaymentTransferStatus = 1
-	// 轉帳成功。
-	PaymentTransferStatus_PAYMENT_TRANSFER_STATUS_SUCCEEDED PaymentTransferStatus = 2
-	// 轉帳失敗（終局）。
-	PaymentTransferStatus_PAYMENT_TRANSFER_STATUS_FAILED PaymentTransferStatus = 3
-	// 與金流商對不起來：佔住這筆付款的轉帳，待營運人工結案。
-	PaymentTransferStatus_PAYMENT_TRANSFER_STATUS_ANOMALY PaymentTransferStatus = 4
+	PaymentMovementStatus_PAYMENT_MOVEMENT_STATUS_UNSPECIFIED PaymentMovementStatus = 0
+	PaymentMovementStatus_PAYMENT_MOVEMENT_STATUS_CALLING     PaymentMovementStatus = 1
+	PaymentMovementStatus_PAYMENT_MOVEMENT_STATUS_SUCCEEDED   PaymentMovementStatus = 2
+	PaymentMovementStatus_PAYMENT_MOVEMENT_STATUS_FAILED      PaymentMovementStatus = 3
+	PaymentMovementStatus_PAYMENT_MOVEMENT_STATUS_ANOMALY     PaymentMovementStatus = 4
 )
 
-// Enum value maps for PaymentTransferStatus.
+// Enum value maps for PaymentMovementStatus.
 var (
-	PaymentTransferStatus_name = map[int32]string{
-		0: "PAYMENT_TRANSFER_STATUS_UNSPECIFIED",
-		1: "PAYMENT_TRANSFER_STATUS_PENDING",
-		2: "PAYMENT_TRANSFER_STATUS_SUCCEEDED",
-		3: "PAYMENT_TRANSFER_STATUS_FAILED",
-		4: "PAYMENT_TRANSFER_STATUS_ANOMALY",
+	PaymentMovementStatus_name = map[int32]string{
+		0: "PAYMENT_MOVEMENT_STATUS_UNSPECIFIED",
+		1: "PAYMENT_MOVEMENT_STATUS_CALLING",
+		2: "PAYMENT_MOVEMENT_STATUS_SUCCEEDED",
+		3: "PAYMENT_MOVEMENT_STATUS_FAILED",
+		4: "PAYMENT_MOVEMENT_STATUS_ANOMALY",
 	}
-	PaymentTransferStatus_value = map[string]int32{
-		"PAYMENT_TRANSFER_STATUS_UNSPECIFIED": 0,
-		"PAYMENT_TRANSFER_STATUS_PENDING":     1,
-		"PAYMENT_TRANSFER_STATUS_SUCCEEDED":   2,
-		"PAYMENT_TRANSFER_STATUS_FAILED":      3,
-		"PAYMENT_TRANSFER_STATUS_ANOMALY":     4,
+	PaymentMovementStatus_value = map[string]int32{
+		"PAYMENT_MOVEMENT_STATUS_UNSPECIFIED": 0,
+		"PAYMENT_MOVEMENT_STATUS_CALLING":     1,
+		"PAYMENT_MOVEMENT_STATUS_SUCCEEDED":   2,
+		"PAYMENT_MOVEMENT_STATUS_FAILED":      3,
+		"PAYMENT_MOVEMENT_STATUS_ANOMALY":     4,
 	}
 )
 
-func (x PaymentTransferStatus) Enum() *PaymentTransferStatus {
-	p := new(PaymentTransferStatus)
+func (x PaymentMovementStatus) Enum() *PaymentMovementStatus {
+	p := new(PaymentMovementStatus)
 	*p = x
 	return p
 }
 
-func (x PaymentTransferStatus) String() string {
+func (x PaymentMovementStatus) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (PaymentTransferStatus) Descriptor() protoreflect.EnumDescriptor {
+func (PaymentMovementStatus) Descriptor() protoreflect.EnumDescriptor {
 	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[5].Descriptor()
 }
 
-func (PaymentTransferStatus) Type() protoreflect.EnumType {
+func (PaymentMovementStatus) Type() protoreflect.EnumType {
 	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[5]
 }
 
-func (x PaymentTransferStatus) Number() protoreflect.EnumNumber {
+func (x PaymentMovementStatus) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use PaymentTransferStatus.Descriptor instead.
-func (PaymentTransferStatus) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use PaymentMovementStatus.Descriptor instead.
+func (PaymentMovementStatus) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{5}
 }
 
-// PaymentReversalStatus 是退款向賣家收回款項（撤回轉帳）的狀態，與退款狀態並行（只給後台）。
-type PaymentReversalStatus int32
+type PaymentMovementKind int32
 
 const (
-	PaymentReversalStatus_PAYMENT_REVERSAL_STATUS_UNSPECIFIED PaymentReversalStatus = 0
-	// 沒有要向賣家收回的款項。
-	PaymentReversalStatus_PAYMENT_REVERSAL_STATUS_NONE PaymentReversalStatus = 1
-	// 等退款被金流商接受之後才開始收回。
-	PaymentReversalStatus_PAYMENT_REVERSAL_STATUS_WAITING PaymentReversalStatus = 2
-	// 收回進行中。
-	PaymentReversalStatus_PAYMENT_REVERSAL_STATUS_REVERSING PaymentReversalStatus = 3
-	// 已向賣家收回。
-	PaymentReversalStatus_PAYMENT_REVERSAL_STATUS_REVERSED PaymentReversalStatus = 4
-	// 不再收回（退款失敗或轉帳沒有可收回的額度）。
-	PaymentReversalStatus_PAYMENT_REVERSAL_STATUS_RELEASED PaymentReversalStatus = 5
-	// 與金流商對不起來：待營運人工結案。
-	PaymentReversalStatus_PAYMENT_REVERSAL_STATUS_ANOMALY PaymentReversalStatus = 6
+	PaymentMovementKind_PAYMENT_MOVEMENT_KIND_UNSPECIFIED PaymentMovementKind = 0
+	PaymentMovementKind_PAYMENT_MOVEMENT_KIND_TRANSFER    PaymentMovementKind = 1
+	PaymentMovementKind_PAYMENT_MOVEMENT_KIND_REVERSAL    PaymentMovementKind = 2
 )
 
-// Enum value maps for PaymentReversalStatus.
+// Enum value maps for PaymentMovementKind.
 var (
-	PaymentReversalStatus_name = map[int32]string{
-		0: "PAYMENT_REVERSAL_STATUS_UNSPECIFIED",
-		1: "PAYMENT_REVERSAL_STATUS_NONE",
-		2: "PAYMENT_REVERSAL_STATUS_WAITING",
-		3: "PAYMENT_REVERSAL_STATUS_REVERSING",
-		4: "PAYMENT_REVERSAL_STATUS_REVERSED",
-		5: "PAYMENT_REVERSAL_STATUS_RELEASED",
-		6: "PAYMENT_REVERSAL_STATUS_ANOMALY",
+	PaymentMovementKind_name = map[int32]string{
+		0: "PAYMENT_MOVEMENT_KIND_UNSPECIFIED",
+		1: "PAYMENT_MOVEMENT_KIND_TRANSFER",
+		2: "PAYMENT_MOVEMENT_KIND_REVERSAL",
 	}
-	PaymentReversalStatus_value = map[string]int32{
-		"PAYMENT_REVERSAL_STATUS_UNSPECIFIED": 0,
-		"PAYMENT_REVERSAL_STATUS_NONE":        1,
-		"PAYMENT_REVERSAL_STATUS_WAITING":     2,
-		"PAYMENT_REVERSAL_STATUS_REVERSING":   3,
-		"PAYMENT_REVERSAL_STATUS_REVERSED":    4,
-		"PAYMENT_REVERSAL_STATUS_RELEASED":    5,
-		"PAYMENT_REVERSAL_STATUS_ANOMALY":     6,
+	PaymentMovementKind_value = map[string]int32{
+		"PAYMENT_MOVEMENT_KIND_UNSPECIFIED": 0,
+		"PAYMENT_MOVEMENT_KIND_TRANSFER":    1,
+		"PAYMENT_MOVEMENT_KIND_REVERSAL":    2,
 	}
 )
 
-func (x PaymentReversalStatus) Enum() *PaymentReversalStatus {
-	p := new(PaymentReversalStatus)
+func (x PaymentMovementKind) Enum() *PaymentMovementKind {
+	p := new(PaymentMovementKind)
 	*p = x
 	return p
 }
 
-func (x PaymentReversalStatus) String() string {
+func (x PaymentMovementKind) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (PaymentReversalStatus) Descriptor() protoreflect.EnumDescriptor {
+func (PaymentMovementKind) Descriptor() protoreflect.EnumDescriptor {
 	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[6].Descriptor()
 }
 
-func (PaymentReversalStatus) Type() protoreflect.EnumType {
+func (PaymentMovementKind) Type() protoreflect.EnumType {
 	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[6]
 }
 
-func (x PaymentReversalStatus) Number() protoreflect.EnumNumber {
+func (x PaymentMovementKind) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use PaymentReversalStatus.Descriptor instead.
-func (PaymentReversalStatus) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use PaymentMovementKind.Descriptor instead.
+func (PaymentMovementKind) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{6}
 }
 
-// PaymentTopupStatus 是已從轉帳金額扣掉的退款之後失敗，補差額轉帳給賣家的狀態（只給後台）。
-type PaymentTopupStatus int32
+type SettlementBlockedReason int32
 
 const (
-	PaymentTopupStatus_PAYMENT_TOPUP_STATUS_UNSPECIFIED PaymentTopupStatus = 0
-	// 沒有要補的差額。
-	PaymentTopupStatus_PAYMENT_TOPUP_STATUS_NONE PaymentTopupStatus = 1
-	// 等補差額轉帳。
-	PaymentTopupStatus_PAYMENT_TOPUP_STATUS_WAITING PaymentTopupStatus = 2
-	// 補差額轉帳送出中。
-	PaymentTopupStatus_PAYMENT_TOPUP_STATUS_SENDING PaymentTopupStatus = 3
-	// 已補給賣家。
-	PaymentTopupStatus_PAYMENT_TOPUP_STATUS_DONE PaymentTopupStatus = 4
-	// 不再補（差額已無需補）。
-	PaymentTopupStatus_PAYMENT_TOPUP_STATUS_RELEASED PaymentTopupStatus = 5
-	// 與金流商對不起來：待營運人工結案。
-	PaymentTopupStatus_PAYMENT_TOPUP_STATUS_ANOMALY PaymentTopupStatus = 6
+	SettlementBlockedReason_SETTLEMENT_BLOCKED_REASON_UNSPECIFIED        SettlementBlockedReason = 0
+	SettlementBlockedReason_SETTLEMENT_BLOCKED_REASON_FACTS_PENDING      SettlementBlockedReason = 1
+	SettlementBlockedReason_SETTLEMENT_BLOCKED_REASON_ACCOUNT_INACTIVE   SettlementBlockedReason = 2
+	SettlementBlockedReason_SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED   SettlementBlockedReason = 3
+	SettlementBlockedReason_SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE   SettlementBlockedReason = 4
+	SettlementBlockedReason_SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED SettlementBlockedReason = 5
+	SettlementBlockedReason_SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR    SettlementBlockedReason = 6
 )
 
-// Enum value maps for PaymentTopupStatus.
+// Enum value maps for SettlementBlockedReason.
 var (
-	PaymentTopupStatus_name = map[int32]string{
-		0: "PAYMENT_TOPUP_STATUS_UNSPECIFIED",
-		1: "PAYMENT_TOPUP_STATUS_NONE",
-		2: "PAYMENT_TOPUP_STATUS_WAITING",
-		3: "PAYMENT_TOPUP_STATUS_SENDING",
-		4: "PAYMENT_TOPUP_STATUS_DONE",
-		5: "PAYMENT_TOPUP_STATUS_RELEASED",
-		6: "PAYMENT_TOPUP_STATUS_ANOMALY",
+	SettlementBlockedReason_name = map[int32]string{
+		0: "SETTLEMENT_BLOCKED_REASON_UNSPECIFIED",
+		1: "SETTLEMENT_BLOCKED_REASON_FACTS_PENDING",
+		2: "SETTLEMENT_BLOCKED_REASON_ACCOUNT_INACTIVE",
+		3: "SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED",
+		4: "SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE",
+		5: "SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED",
+		6: "SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR",
 	}
-	PaymentTopupStatus_value = map[string]int32{
-		"PAYMENT_TOPUP_STATUS_UNSPECIFIED": 0,
-		"PAYMENT_TOPUP_STATUS_NONE":        1,
-		"PAYMENT_TOPUP_STATUS_WAITING":     2,
-		"PAYMENT_TOPUP_STATUS_SENDING":     3,
-		"PAYMENT_TOPUP_STATUS_DONE":        4,
-		"PAYMENT_TOPUP_STATUS_RELEASED":    5,
-		"PAYMENT_TOPUP_STATUS_ANOMALY":     6,
+	SettlementBlockedReason_value = map[string]int32{
+		"SETTLEMENT_BLOCKED_REASON_UNSPECIFIED":        0,
+		"SETTLEMENT_BLOCKED_REASON_FACTS_PENDING":      1,
+		"SETTLEMENT_BLOCKED_REASON_ACCOUNT_INACTIVE":   2,
+		"SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED":   3,
+		"SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE":   4,
+		"SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED": 5,
+		"SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR":    6,
 	}
 )
 
-func (x PaymentTopupStatus) Enum() *PaymentTopupStatus {
-	p := new(PaymentTopupStatus)
+func (x SettlementBlockedReason) Enum() *SettlementBlockedReason {
+	p := new(SettlementBlockedReason)
 	*p = x
 	return p
 }
 
-func (x PaymentTopupStatus) String() string {
+func (x SettlementBlockedReason) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (PaymentTopupStatus) Descriptor() protoreflect.EnumDescriptor {
+func (SettlementBlockedReason) Descriptor() protoreflect.EnumDescriptor {
 	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[7].Descriptor()
 }
 
-func (PaymentTopupStatus) Type() protoreflect.EnumType {
+func (SettlementBlockedReason) Type() protoreflect.EnumType {
 	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[7]
 }
 
-func (x PaymentTopupStatus) Number() protoreflect.EnumNumber {
+func (x SettlementBlockedReason) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use PaymentTopupStatus.Descriptor instead.
-func (PaymentTopupStatus) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use SettlementBlockedReason.Descriptor instead.
+func (SettlementBlockedReason) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{7}
 }
 
-// PaymentAnomalyKind 是進入 ANOMALY 的物件種類（只給後台）。
+type EarningsHoldReason int32
+
+const (
+	EarningsHoldReason_EARNINGS_HOLD_REASON_UNSPECIFIED             EarningsHoldReason = 0
+	EarningsHoldReason_EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE EarningsHoldReason = 1
+	EarningsHoldReason_EARNINGS_HOLD_REASON_PROCESSING              EarningsHoldReason = 2
+)
+
+// Enum value maps for EarningsHoldReason.
+var (
+	EarningsHoldReason_name = map[int32]string{
+		0: "EARNINGS_HOLD_REASON_UNSPECIFIED",
+		1: "EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE",
+		2: "EARNINGS_HOLD_REASON_PROCESSING",
+	}
+	EarningsHoldReason_value = map[string]int32{
+		"EARNINGS_HOLD_REASON_UNSPECIFIED":             0,
+		"EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": 1,
+		"EARNINGS_HOLD_REASON_PROCESSING":              2,
+	}
+)
+
+func (x EarningsHoldReason) Enum() *EarningsHoldReason {
+	p := new(EarningsHoldReason)
+	*p = x
+	return p
+}
+
+func (x EarningsHoldReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (EarningsHoldReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[8].Descriptor()
+}
+
+func (EarningsHoldReason) Type() protoreflect.EnumType {
+	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[8]
+}
+
+func (x EarningsHoldReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use EarningsHoldReason.Descriptor instead.
+func (EarningsHoldReason) EnumDescriptor() ([]byte, []int) {
+	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{8}
+}
+
 type PaymentAnomalyKind int32
 
 const (
 	PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_UNSPECIFIED PaymentAnomalyKind = 0
-	// 付款：建立結果與金流商對不起來。
-	PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_PAYMENT PaymentAnomalyKind = 1
-	// 轉帳。
-	PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_TRANSFER PaymentAnomalyKind = 2
-	// 退款。
-	PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_REFUND PaymentAnomalyKind = 3
-	// 退款的收回（撤回轉帳）：id 是撤回列 ID。
-	PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_REVERSAL PaymentAnomalyKind = 4
-	// 退款的補差額轉帳：id 是退款 ID。
-	PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_TOPUP PaymentAnomalyKind = 5
+	PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_PAYMENT     PaymentAnomalyKind = 1
+	PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_REFUND      PaymentAnomalyKind = 2
+	PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_MOVEMENT    PaymentAnomalyKind = 3
 )
 
 // Enum value maps for PaymentAnomalyKind.
@@ -545,18 +555,14 @@ var (
 	PaymentAnomalyKind_name = map[int32]string{
 		0: "PAYMENT_ANOMALY_KIND_UNSPECIFIED",
 		1: "PAYMENT_ANOMALY_KIND_PAYMENT",
-		2: "PAYMENT_ANOMALY_KIND_TRANSFER",
-		3: "PAYMENT_ANOMALY_KIND_REFUND",
-		4: "PAYMENT_ANOMALY_KIND_REVERSAL",
-		5: "PAYMENT_ANOMALY_KIND_TOPUP",
+		2: "PAYMENT_ANOMALY_KIND_REFUND",
+		3: "PAYMENT_ANOMALY_KIND_MOVEMENT",
 	}
 	PaymentAnomalyKind_value = map[string]int32{
 		"PAYMENT_ANOMALY_KIND_UNSPECIFIED": 0,
 		"PAYMENT_ANOMALY_KIND_PAYMENT":     1,
-		"PAYMENT_ANOMALY_KIND_TRANSFER":    2,
-		"PAYMENT_ANOMALY_KIND_REFUND":      3,
-		"PAYMENT_ANOMALY_KIND_REVERSAL":    4,
-		"PAYMENT_ANOMALY_KIND_TOPUP":       5,
+		"PAYMENT_ANOMALY_KIND_REFUND":      2,
+		"PAYMENT_ANOMALY_KIND_MOVEMENT":    3,
 	}
 )
 
@@ -571,11 +577,11 @@ func (x PaymentAnomalyKind) String() string {
 }
 
 func (PaymentAnomalyKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[8].Descriptor()
+	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[9].Descriptor()
 }
 
 func (PaymentAnomalyKind) Type() protoreflect.EnumType {
-	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[8]
+	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[9]
 }
 
 func (x PaymentAnomalyKind) Number() protoreflect.EnumNumber {
@@ -584,7 +590,7 @@ func (x PaymentAnomalyKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PaymentAnomalyKind.Descriptor instead.
 func (PaymentAnomalyKind) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{8}
+	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{9}
 }
 
 // PaymentAnomalyOutcome 是人工結案的結果（只給後台）。
@@ -623,11 +629,11 @@ func (x PaymentAnomalyOutcome) String() string {
 }
 
 func (PaymentAnomalyOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[9].Descriptor()
+	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[10].Descriptor()
 }
 
 func (PaymentAnomalyOutcome) Type() protoreflect.EnumType {
-	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[9]
+	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[10]
 }
 
 func (x PaymentAnomalyOutcome) Number() protoreflect.EnumNumber {
@@ -636,7 +642,7 @@ func (x PaymentAnomalyOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PaymentAnomalyOutcome.Descriptor instead.
 func (PaymentAnomalyOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{9}
+	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{10}
 }
 
 // PaymentAnomalyResolutionReason 是人工結案的原因代碼（只給後台）：ANOMALY 結案時管理員必選，與自由文字備註一起寫進後台動作紀錄。
@@ -683,11 +689,11 @@ func (x PaymentAnomalyResolutionReason) String() string {
 }
 
 func (PaymentAnomalyResolutionReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[10].Descriptor()
+	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[11].Descriptor()
 }
 
 func (PaymentAnomalyResolutionReason) Type() protoreflect.EnumType {
-	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[10]
+	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[11]
 }
 
 func (x PaymentAnomalyResolutionReason) Number() protoreflect.EnumNumber {
@@ -696,20 +702,17 @@ func (x PaymentAnomalyResolutionReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PaymentAnomalyResolutionReason.Descriptor instead.
 func (PaymentAnomalyResolutionReason) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{10}
+	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{11}
 }
 
-// EarningsEntryType 是賣家入帳帳本（hawkr.seller.v1alpha1.SellerAppService.ListMyEarnings）一列的種類；金額的正負由種類決定，與金流商無關。
 type EarningsEntryType int32
 
 const (
 	EarningsEntryType_EARNINGS_ENTRY_TYPE_UNSPECIFIED EarningsEntryType = 0
-	// 平台把一張訂單的款項轉給賣家（金額為正）。
-	EarningsEntryType_EARNINGS_ENTRY_TYPE_TRANSFER EarningsEntryType = 1
-	// 退款時向賣家收回已轉出的款項（金額為負）。
-	EarningsEntryType_EARNINGS_ENTRY_TYPE_REVERSAL EarningsEntryType = 2
-	// 補差額：已從轉帳金額扣掉的退款之後失敗，把少收的款項補給賣家（金額為正）。
-	EarningsEntryType_EARNINGS_ENTRY_TYPE_TOP_UP EarningsEntryType = 3
+	EarningsEntryType_EARNINGS_ENTRY_TYPE_TRANSFER    EarningsEntryType = 1
+	EarningsEntryType_EARNINGS_ENTRY_TYPE_REVERSAL    EarningsEntryType = 2
+	EarningsEntryType_EARNINGS_ENTRY_TYPE_ORDER       EarningsEntryType = 3
+	EarningsEntryType_EARNINGS_ENTRY_TYPE_REFUND      EarningsEntryType = 4
 )
 
 // Enum value maps for EarningsEntryType.
@@ -718,13 +721,15 @@ var (
 		0: "EARNINGS_ENTRY_TYPE_UNSPECIFIED",
 		1: "EARNINGS_ENTRY_TYPE_TRANSFER",
 		2: "EARNINGS_ENTRY_TYPE_REVERSAL",
-		3: "EARNINGS_ENTRY_TYPE_TOP_UP",
+		3: "EARNINGS_ENTRY_TYPE_ORDER",
+		4: "EARNINGS_ENTRY_TYPE_REFUND",
 	}
 	EarningsEntryType_value = map[string]int32{
 		"EARNINGS_ENTRY_TYPE_UNSPECIFIED": 0,
 		"EARNINGS_ENTRY_TYPE_TRANSFER":    1,
 		"EARNINGS_ENTRY_TYPE_REVERSAL":    2,
-		"EARNINGS_ENTRY_TYPE_TOP_UP":      3,
+		"EARNINGS_ENTRY_TYPE_ORDER":       3,
+		"EARNINGS_ENTRY_TYPE_REFUND":      4,
 	}
 )
 
@@ -739,11 +744,11 @@ func (x EarningsEntryType) String() string {
 }
 
 func (EarningsEntryType) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[11].Descriptor()
+	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[12].Descriptor()
 }
 
 func (EarningsEntryType) Type() protoreflect.EnumType {
-	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[11]
+	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[12]
 }
 
 func (x EarningsEntryType) Number() protoreflect.EnumNumber {
@@ -752,7 +757,7 @@ func (x EarningsEntryType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EarningsEntryType.Descriptor instead.
 func (EarningsEntryType) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{11}
+	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{12}
 }
 
 // EarningsEntryStatus 是賣家入帳帳本一列的狀態。只有 COMPLETED 的列計入賣家實際入帳的金額。
@@ -795,11 +800,11 @@ func (x EarningsEntryStatus) String() string {
 }
 
 func (EarningsEntryStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[12].Descriptor()
+	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[13].Descriptor()
 }
 
 func (EarningsEntryStatus) Type() protoreflect.EnumType {
-	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[12]
+	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[13]
 }
 
 func (x EarningsEntryStatus) Number() protoreflect.EnumNumber {
@@ -808,7 +813,7 @@ func (x EarningsEntryStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EarningsEntryStatus.Descriptor instead.
 func (EarningsEntryStatus) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{12}
+	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{13}
 }
 
 // Payment 是買家對一張訂單的付款（order_no 是請求的那張訂單）。
@@ -1197,7 +1202,7 @@ type EarningsEntry struct {
 	Id      string            `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Type    EarningsEntryType `protobuf:"varint,2,opt,name=type,proto3,enum=hawkr.payment.v1alpha1.EarningsEntryType" json:"type,omitempty"`
 	OrderNo string            `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	// 新台幣元，帶正負：TRANSFER 與 TOP_UP 為正，REVERSAL 為負。
+	// 新台幣元，帶正負：ORDER 與 TRANSFER 為正，REFUND 與 REVERSAL 為負。
 	Amount int64               `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
 	Status EarningsEntryStatus `protobuf:"varint,5,opt,name=status,proto3,enum=hawkr.payment.v1alpha1.EarningsEntryStatus" json:"status,omitempty"`
 	// 這一列記錄的時間（補差額是所屬退款的記錄時間）。
@@ -1342,35 +1347,33 @@ const file_hawkr_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\x1fPAYMENT_REFUND_STATUS_SUCCEEDED\x10\x03\x12 \n" +
 	"\x1cPAYMENT_REFUND_STATUS_FAILED\x10\x04\x12!\n" +
 	"\x1dPAYMENT_REFUND_STATUS_ANOMALY\x10\x05*\xd5\x01\n" +
-	"\x15PaymentTransferStatus\x12'\n" +
-	"#PAYMENT_TRANSFER_STATUS_UNSPECIFIED\x10\x00\x12#\n" +
-	"\x1fPAYMENT_TRANSFER_STATUS_PENDING\x10\x01\x12%\n" +
-	"!PAYMENT_TRANSFER_STATUS_SUCCEEDED\x10\x02\x12\"\n" +
-	"\x1ePAYMENT_TRANSFER_STATUS_FAILED\x10\x03\x12#\n" +
-	"\x1fPAYMENT_TRANSFER_STATUS_ANOMALY\x10\x04*\x9f\x02\n" +
-	"\x15PaymentReversalStatus\x12'\n" +
-	"#PAYMENT_REVERSAL_STATUS_UNSPECIFIED\x10\x00\x12 \n" +
-	"\x1cPAYMENT_REVERSAL_STATUS_NONE\x10\x01\x12#\n" +
-	"\x1fPAYMENT_REVERSAL_STATUS_WAITING\x10\x02\x12%\n" +
-	"!PAYMENT_REVERSAL_STATUS_REVERSING\x10\x03\x12$\n" +
-	" PAYMENT_REVERSAL_STATUS_REVERSED\x10\x04\x12$\n" +
-	" PAYMENT_REVERSAL_STATUS_RELEASED\x10\x05\x12#\n" +
-	"\x1fPAYMENT_REVERSAL_STATUS_ANOMALY\x10\x06*\x81\x02\n" +
-	"\x12PaymentTopupStatus\x12$\n" +
-	" PAYMENT_TOPUP_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
-	"\x19PAYMENT_TOPUP_STATUS_NONE\x10\x01\x12 \n" +
-	"\x1cPAYMENT_TOPUP_STATUS_WAITING\x10\x02\x12 \n" +
-	"\x1cPAYMENT_TOPUP_STATUS_SENDING\x10\x03\x12\x1d\n" +
-	"\x19PAYMENT_TOPUP_STATUS_DONE\x10\x04\x12!\n" +
-	"\x1dPAYMENT_TOPUP_STATUS_RELEASED\x10\x05\x12 \n" +
-	"\x1cPAYMENT_TOPUP_STATUS_ANOMALY\x10\x06*\xe3\x01\n" +
+	"\x15PaymentMovementStatus\x12'\n" +
+	"#PAYMENT_MOVEMENT_STATUS_UNSPECIFIED\x10\x00\x12#\n" +
+	"\x1fPAYMENT_MOVEMENT_STATUS_CALLING\x10\x01\x12%\n" +
+	"!PAYMENT_MOVEMENT_STATUS_SUCCEEDED\x10\x02\x12\"\n" +
+	"\x1ePAYMENT_MOVEMENT_STATUS_FAILED\x10\x03\x12#\n" +
+	"\x1fPAYMENT_MOVEMENT_STATUS_ANOMALY\x10\x04*\x84\x01\n" +
+	"\x13PaymentMovementKind\x12%\n" +
+	"!PAYMENT_MOVEMENT_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1ePAYMENT_MOVEMENT_KIND_TRANSFER\x10\x01\x12\"\n" +
+	"\x1ePAYMENT_MOVEMENT_KIND_REVERSAL\x10\x02*\xe2\x02\n" +
+	"\x17SettlementBlockedReason\x12)\n" +
+	"%SETTLEMENT_BLOCKED_REASON_UNSPECIFIED\x10\x00\x12+\n" +
+	"'SETTLEMENT_BLOCKED_REASON_FACTS_PENDING\x10\x01\x12.\n" +
+	"*SETTLEMENT_BLOCKED_REASON_ACCOUNT_INACTIVE\x10\x02\x12.\n" +
+	"*SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED\x10\x03\x12.\n" +
+	"*SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE\x10\x04\x120\n" +
+	",SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED\x10\x05\x12-\n" +
+	")SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR\x10\x06*\x91\x01\n" +
+	"\x12EarningsHoldReason\x12$\n" +
+	" EARNINGS_HOLD_REASON_UNSPECIFIED\x10\x00\x120\n" +
+	",EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE\x10\x01\x12#\n" +
+	"\x1fEARNINGS_HOLD_REASON_PROCESSING\x10\x02*\xa0\x01\n" +
 	"\x12PaymentAnomalyKind\x12$\n" +
 	" PAYMENT_ANOMALY_KIND_UNSPECIFIED\x10\x00\x12 \n" +
-	"\x1cPAYMENT_ANOMALY_KIND_PAYMENT\x10\x01\x12!\n" +
-	"\x1dPAYMENT_ANOMALY_KIND_TRANSFER\x10\x02\x12\x1f\n" +
-	"\x1bPAYMENT_ANOMALY_KIND_REFUND\x10\x03\x12!\n" +
-	"\x1dPAYMENT_ANOMALY_KIND_REVERSAL\x10\x04\x12\x1e\n" +
-	"\x1aPAYMENT_ANOMALY_KIND_TOPUP\x10\x05*\x8b\x01\n" +
+	"\x1cPAYMENT_ANOMALY_KIND_PAYMENT\x10\x01\x12\x1f\n" +
+	"\x1bPAYMENT_ANOMALY_KIND_REFUND\x10\x02\x12!\n" +
+	"\x1dPAYMENT_ANOMALY_KIND_MOVEMENT\x10\x03*\x8b\x01\n" +
 	"\x15PaymentAnomalyOutcome\x12'\n" +
 	"#PAYMENT_ANOMALY_OUTCOME_UNSPECIFIED\x10\x00\x12%\n" +
 	"!PAYMENT_ANOMALY_OUTCOME_SUCCEEDED\x10\x01\x12\"\n" +
@@ -1380,12 +1383,13 @@ const file_hawkr_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"@PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED\x10\x01\x12;\n" +
 	"7PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED\x10\x02\x12/\n" +
 	"+PAYMENT_ANOMALY_RESOLUTION_REASON_DUPLICATE\x10\x03\x12+\n" +
-	"'PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER\x10\x04*\x9c\x01\n" +
+	"'PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER\x10\x04*\xbb\x01\n" +
 	"\x11EarningsEntryType\x12#\n" +
 	"\x1fEARNINGS_ENTRY_TYPE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cEARNINGS_ENTRY_TYPE_TRANSFER\x10\x01\x12 \n" +
-	"\x1cEARNINGS_ENTRY_TYPE_REVERSAL\x10\x02\x12\x1e\n" +
-	"\x1aEARNINGS_ENTRY_TYPE_TOP_UP\x10\x03*\xa6\x01\n" +
+	"\x1cEARNINGS_ENTRY_TYPE_REVERSAL\x10\x02\x12\x1d\n" +
+	"\x19EARNINGS_ENTRY_TYPE_ORDER\x10\x03\x12\x1e\n" +
+	"\x1aEARNINGS_ENTRY_TYPE_REFUND\x10\x04*\xa6\x01\n" +
 	"\x13EarningsEntryStatus\x12%\n" +
 	"!EARNINGS_ENTRY_STATUS_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dEARNINGS_ENTRY_STATUS_PENDING\x10\x01\x12#\n" +
@@ -1409,7 +1413,7 @@ func file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP() []byte {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescData
 }
 
-var file_hawkr_payment_v1alpha1_payment_proto_enumTypes = make([]protoimpl.EnumInfo, 13)
+var file_hawkr_payment_v1alpha1_payment_proto_enumTypes = make([]protoimpl.EnumInfo, 14)
 var file_hawkr_payment_v1alpha1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_hawkr_payment_v1alpha1_payment_proto_goTypes = []any{
 	(PaymentStatus)(0),                  // 0: hawkr.payment.v1alpha1.PaymentStatus
@@ -1417,38 +1421,39 @@ var file_hawkr_payment_v1alpha1_payment_proto_goTypes = []any{
 	(RequirementCollection)(0),          // 2: hawkr.payment.v1alpha1.RequirementCollection
 	(EmbeddedOnboardingRuntime)(0),      // 3: hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
 	(PaymentRefundStatus)(0),            // 4: hawkr.payment.v1alpha1.PaymentRefundStatus
-	(PaymentTransferStatus)(0),          // 5: hawkr.payment.v1alpha1.PaymentTransferStatus
-	(PaymentReversalStatus)(0),          // 6: hawkr.payment.v1alpha1.PaymentReversalStatus
-	(PaymentTopupStatus)(0),             // 7: hawkr.payment.v1alpha1.PaymentTopupStatus
-	(PaymentAnomalyKind)(0),             // 8: hawkr.payment.v1alpha1.PaymentAnomalyKind
-	(PaymentAnomalyOutcome)(0),          // 9: hawkr.payment.v1alpha1.PaymentAnomalyOutcome
-	(PaymentAnomalyResolutionReason)(0), // 10: hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason
-	(EarningsEntryType)(0),              // 11: hawkr.payment.v1alpha1.EarningsEntryType
-	(EarningsEntryStatus)(0),            // 12: hawkr.payment.v1alpha1.EarningsEntryStatus
-	(*Payment)(nil),                     // 13: hawkr.payment.v1alpha1.Payment
-	(*PaymentSession)(nil),              // 14: hawkr.payment.v1alpha1.PaymentSession
-	(*StripePaymentSession)(nil),        // 15: hawkr.payment.v1alpha1.StripePaymentSession
-	(*CreatePaymentRequest)(nil),        // 16: hawkr.payment.v1alpha1.CreatePaymentRequest
-	(*CreatePaymentResponse)(nil),       // 17: hawkr.payment.v1alpha1.CreatePaymentResponse
-	(*GetPaymentRequest)(nil),           // 18: hawkr.payment.v1alpha1.GetPaymentRequest
-	(*GetPaymentResponse)(nil),          // 19: hawkr.payment.v1alpha1.GetPaymentResponse
-	(*EarningsEntry)(nil),               // 20: hawkr.payment.v1alpha1.EarningsEntry
-	(*timestamppb.Timestamp)(nil),       // 21: google.protobuf.Timestamp
+	(PaymentMovementStatus)(0),          // 5: hawkr.payment.v1alpha1.PaymentMovementStatus
+	(PaymentMovementKind)(0),            // 6: hawkr.payment.v1alpha1.PaymentMovementKind
+	(SettlementBlockedReason)(0),        // 7: hawkr.payment.v1alpha1.SettlementBlockedReason
+	(EarningsHoldReason)(0),             // 8: hawkr.payment.v1alpha1.EarningsHoldReason
+	(PaymentAnomalyKind)(0),             // 9: hawkr.payment.v1alpha1.PaymentAnomalyKind
+	(PaymentAnomalyOutcome)(0),          // 10: hawkr.payment.v1alpha1.PaymentAnomalyOutcome
+	(PaymentAnomalyResolutionReason)(0), // 11: hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason
+	(EarningsEntryType)(0),              // 12: hawkr.payment.v1alpha1.EarningsEntryType
+	(EarningsEntryStatus)(0),            // 13: hawkr.payment.v1alpha1.EarningsEntryStatus
+	(*Payment)(nil),                     // 14: hawkr.payment.v1alpha1.Payment
+	(*PaymentSession)(nil),              // 15: hawkr.payment.v1alpha1.PaymentSession
+	(*StripePaymentSession)(nil),        // 16: hawkr.payment.v1alpha1.StripePaymentSession
+	(*CreatePaymentRequest)(nil),        // 17: hawkr.payment.v1alpha1.CreatePaymentRequest
+	(*CreatePaymentResponse)(nil),       // 18: hawkr.payment.v1alpha1.CreatePaymentResponse
+	(*GetPaymentRequest)(nil),           // 19: hawkr.payment.v1alpha1.GetPaymentRequest
+	(*GetPaymentResponse)(nil),          // 20: hawkr.payment.v1alpha1.GetPaymentResponse
+	(*EarningsEntry)(nil),               // 21: hawkr.payment.v1alpha1.EarningsEntry
+	(*timestamppb.Timestamp)(nil),       // 22: google.protobuf.Timestamp
 }
 var file_hawkr_payment_v1alpha1_payment_proto_depIdxs = []int32{
 	0,  // 0: hawkr.payment.v1alpha1.Payment.status:type_name -> hawkr.payment.v1alpha1.PaymentStatus
-	21, // 1: hawkr.payment.v1alpha1.Payment.paid_time:type_name -> google.protobuf.Timestamp
-	14, // 2: hawkr.payment.v1alpha1.Payment.session:type_name -> hawkr.payment.v1alpha1.PaymentSession
-	15, // 3: hawkr.payment.v1alpha1.PaymentSession.stripe:type_name -> hawkr.payment.v1alpha1.StripePaymentSession
-	13, // 4: hawkr.payment.v1alpha1.CreatePaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
-	13, // 5: hawkr.payment.v1alpha1.GetPaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
-	11, // 6: hawkr.payment.v1alpha1.EarningsEntry.type:type_name -> hawkr.payment.v1alpha1.EarningsEntryType
-	12, // 7: hawkr.payment.v1alpha1.EarningsEntry.status:type_name -> hawkr.payment.v1alpha1.EarningsEntryStatus
-	21, // 8: hawkr.payment.v1alpha1.EarningsEntry.create_time:type_name -> google.protobuf.Timestamp
-	16, // 9: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:input_type -> hawkr.payment.v1alpha1.CreatePaymentRequest
-	18, // 10: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:input_type -> hawkr.payment.v1alpha1.GetPaymentRequest
-	17, // 11: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:output_type -> hawkr.payment.v1alpha1.CreatePaymentResponse
-	19, // 12: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:output_type -> hawkr.payment.v1alpha1.GetPaymentResponse
+	22, // 1: hawkr.payment.v1alpha1.Payment.paid_time:type_name -> google.protobuf.Timestamp
+	15, // 2: hawkr.payment.v1alpha1.Payment.session:type_name -> hawkr.payment.v1alpha1.PaymentSession
+	16, // 3: hawkr.payment.v1alpha1.PaymentSession.stripe:type_name -> hawkr.payment.v1alpha1.StripePaymentSession
+	14, // 4: hawkr.payment.v1alpha1.CreatePaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
+	14, // 5: hawkr.payment.v1alpha1.GetPaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
+	12, // 6: hawkr.payment.v1alpha1.EarningsEntry.type:type_name -> hawkr.payment.v1alpha1.EarningsEntryType
+	13, // 7: hawkr.payment.v1alpha1.EarningsEntry.status:type_name -> hawkr.payment.v1alpha1.EarningsEntryStatus
+	22, // 8: hawkr.payment.v1alpha1.EarningsEntry.create_time:type_name -> google.protobuf.Timestamp
+	17, // 9: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:input_type -> hawkr.payment.v1alpha1.CreatePaymentRequest
+	19, // 10: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:input_type -> hawkr.payment.v1alpha1.GetPaymentRequest
+	18, // 11: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:output_type -> hawkr.payment.v1alpha1.CreatePaymentResponse
+	20, // 12: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:output_type -> hawkr.payment.v1alpha1.GetPaymentResponse
 	11, // [11:13] is the sub-list for method output_type
 	9,  // [9:11] is the sub-list for method input_type
 	9,  // [9:9] is the sub-list for extension type_name
@@ -1469,7 +1474,7 @@ func file_hawkr_payment_v1alpha1_payment_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_payment_v1alpha1_payment_proto_rawDesc), len(file_hawkr_payment_v1alpha1_payment_proto_rawDesc)),
-			NumEnums:      13,
+			NumEnums:      14,
 			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,

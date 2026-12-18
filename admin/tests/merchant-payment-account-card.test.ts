@@ -71,6 +71,21 @@ test("ready：顯示目錄的徽章與收件方式、外部帳戶、原因碼與
 	assert.doesNotMatch(html, /建立失敗於/);
 });
 
+test("顯示這家店有幾張訂單在等帳戶開通", () => {
+	const html = render({
+		state: "ready",
+		account: account({ waitingAccountOrderCount: BigInt(3) }),
+	});
+	assert.match(html, /等帳戶開通的訂單/);
+	assert.match(html, /3 張/);
+	assert.equal(
+		accountModule.waitingOrdersText(
+			account({ waitingAccountOrderCount: BigInt(0) }),
+		),
+		"0 張",
+	);
+});
+
 test("有 create_failed_time：顯示建立失敗時間與重試建立", () => {
 	const html = render({
 		state: "ready",

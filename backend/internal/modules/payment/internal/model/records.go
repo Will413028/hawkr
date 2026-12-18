@@ -35,31 +35,52 @@ type PaymentRecordPage struct {
 	Next    *RecordCursor
 }
 
-type TransferRecord struct {
-	Transfer
-	PaymentID          uuid.UUID
-	OrderNo            string
-	ExternalTransferID string
+type MovementRecord struct {
+	Movement
+	PaymentID  uuid.UUID
+	OrderNo    string
+	ExternalID string
 }
 
-type TransferFilter struct {
-	Status  TransferStatus
+type MovementFilter struct {
+	Status  MovementStatus
+	Kind    MovementKind
 	OrderNo string
 }
 
-type TransferRecordPage struct {
-	Records []TransferRecord
+type MovementRecordPage struct {
+	Records []MovementRecord
 	Next    *RecordCursor
 }
 
-type ReversalRecord struct {
-	ID         uuid.UUID
-	Seq        int32
-	Amount     int64
-	Status     ReversalStatus
-	Reason     string
-	ExternalID string
-	CreatedAt  time.Time
+type BlockedCursor struct {
+	BlockedAt time.Time `json:"blocked_at"`
+	ID        uuid.UUID `json:"id"`
+}
+
+func (c BlockedCursor) Valid() bool { return c.ID != uuid.UUID{} }
+
+type BlockedSettlement struct {
+	PaymentOrderID uuid.UUID
+	PaymentID      uuid.UUID
+	OrderNo        string
+	StoreID        int64
+	Reason         SettleBlockedReason
+	BlockedAt      time.Time
+
+	Outstanding *int64
+
+	LastRefused *Movement
+}
+
+type BlockedSettlementFilter struct {
+	Reason  SettleBlockedReason
+	OrderNo string
+}
+
+type BlockedSettlementPage struct {
+	Settlements []BlockedSettlement
+	Next        *BlockedCursor
 }
 
 type RefundRecord struct {
@@ -67,7 +88,6 @@ type RefundRecord struct {
 	PaymentID        uuid.UUID
 	OrderNo          string
 	ExternalRefundID string
-	Reversals        []ReversalRecord
 }
 
 type RefundFilter struct {
@@ -84,15 +104,17 @@ type RefundRecordPage struct {
 type EarningsType string
 
 const (
+	EarningsOrder EarningsType = "ORDER"
+
+	EarningsRefund EarningsType = "REFUND"
+
 	EarningsTransfer EarningsType = "TRANSFER"
 
 	EarningsReversal EarningsType = "REVERSAL"
-
-	EarningsTopUp EarningsType = "TOP_UP"
 )
 
 func EarningsTypeValues() []EarningsType {
-	return []EarningsType{EarningsTransfer, EarningsReversal, EarningsTopUp}
+	return []EarningsType{EarningsOrder, EarningsRefund, EarningsTransfer, EarningsReversal}
 }
 
 type EarningsStatus string
@@ -129,7 +151,18 @@ type EarningsPage struct {
 	Next    *RecordCursor
 }
 
+type EarningsHoldReason string
+
+const (
+	HoldPayoutAccountInactive EarningsHoldReason = "PAYOUT_ACCOUNT_INACTIVE"
+
+	HoldProcessing EarningsHoldReason = "PROCESSING"
+)
+
 type OrderEarnings struct {
 	Entries   []EarningsEntry
 	NetAmount int64
+
+	Outstanding *int64
+	HoldReason  EarningsHoldReason
 }

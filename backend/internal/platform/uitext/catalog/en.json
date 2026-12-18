@@ -312,14 +312,23 @@
     "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_PENDING": {
       "message": "Processing"
     },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL": {
-      "message": "Clawback"
+    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_ORDER": {
+      "message": "Order revenue"
     },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TOP_UP": {
-      "message": "Top-up"
+    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REFUND": {
+      "message": "Refund"
+    },
+    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL": {
+      "message": "Reversal"
     },
     "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TRANSFER": {
-      "message": "Payout"
+      "message": "Transfer"
+    },
+    "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": {
+      "message": "Your payout account isn't active yet. We'll transfer this once it's active."
+    },
+    "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PROCESSING": {
+      "message": "Processing. No action needed on your side."
     },
     "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED": {
       "message": "Setup needed"
@@ -336,20 +345,14 @@
     "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_UNDER_REVIEW": {
       "message": "Under review"
     },
+    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_MOVEMENT": {
+      "message": "Transfer or reversal"
+    },
     "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_PAYMENT": {
       "message": "Payment"
     },
     "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REFUND": {
       "message": "Refund"
-    },
-    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REVERSAL": {
-      "message": "Recovery"
-    },
-    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TOPUP": {
-      "message": "Top-up transfer"
-    },
-    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TRANSFER": {
-      "message": "Transfer"
     },
     "payment.PaymentAnomalyOutcome.PAYMENT_ANOMALY_OUTCOME_FAILED": {
       "message": "Provider did not execute it"
@@ -369,6 +372,24 @@
     "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": {
       "message": "Provider did not execute the call"
     },
+    "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL": {
+      "message": "Reversal"
+    },
+    "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_TRANSFER": {
+      "message": "Transfer"
+    },
+    "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_ANOMALY": {
+      "message": "Needs review"
+    },
+    "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_CALLING": {
+      "message": "Sending"
+    },
+    "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_FAILED": {
+      "message": "Failed"
+    },
+    "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_SUCCEEDED": {
+      "message": "Succeeded"
+    },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY": {
       "message": "Needs review"
     },
@@ -383,24 +404,6 @@
     },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED": {
       "message": "Refunded"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_ANOMALY": {
-      "message": "Needs review"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_NONE": {
-      "message": "Nothing to recover"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_RELEASED": {
-      "message": "Not recovered"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSED": {
-      "message": "Recovered"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSING": {
-      "message": "Recovering"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_WAITING": {
-      "message": "Waiting"
     },
     "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY": {
       "message": "Needs review"
@@ -423,41 +426,29 @@
     "payment.PaymentStatus.PAYMENT_STATUS_SUCCEEDED": {
       "message": "Paid"
     },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_ANOMALY": {
-      "message": "Needs review"
-    },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_DONE": {
-      "message": "Topped up"
-    },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_NONE": {
-      "message": "No top-up"
-    },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_RELEASED": {
-      "message": "Not topped up"
-    },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_SENDING": {
-      "message": "Sending"
-    },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_WAITING": {
-      "message": "Waiting"
-    },
-    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_ANOMALY": {
-      "message": "Needs review"
-    },
-    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_FAILED": {
-      "message": "Transfer failed"
-    },
-    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_PENDING": {
-      "message": "Pending"
-    },
-    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_SUCCEEDED": {
-      "message": "Transferred"
-    },
     "payment.RequirementCollection.REQUIREMENT_COLLECTION_PLATFORM": {
       "message": "Embedded on platform"
     },
     "payment.RequirementCollection.REQUIREMENT_COLLECTION_PROVIDER": {
       "message": "Provider-hosted"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_ACCOUNT_INACTIVE": {
+      "message": "Payout account not active"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_FACTS_PENDING": {
+      "message": "Waiting for provider data"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE": {
+      "message": "Platform balance too low (retrying)"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED": {
+      "message": "Refused by provider"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED": {
+      "message": "Rate limited by provider (retrying)"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR": {
+      "message": "System processing failed"
     },
     "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED": {
       "message": "This round was already stopped, so nothing was sent again."

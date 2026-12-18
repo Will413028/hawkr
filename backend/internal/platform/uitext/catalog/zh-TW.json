@@ -990,17 +990,35 @@
       "message": "處理中",
       "description": "處理中：已記錄，還沒有結果（含待營運人工處理的列，賣家沒有要做的事）。"
     },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL": {
-      "message": "扣回",
-      "description": "退款時向賣家收回已轉出的款項（金額為負）。"
+    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_ORDER": {
+      "message": "訂單收入",
+      "description": "一張訂單的收入（金額為正）。",
+      "descriptionOverride": "一張訂單的收入（金額為正）。"
     },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TOP_UP": {
-      "message": "補差額",
-      "description": "補差額：已從轉帳金額扣掉的退款之後失敗，把少收的款項補給賣家（金額為正）。"
+    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REFUND": {
+      "message": "退款",
+      "description": "一筆退款（金額為負）。",
+      "descriptionOverride": "一筆退款（金額為負）。"
+    },
+    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL": {
+      "message": "收回",
+      "description": "向賣家收回已轉出的款項（金額為負）。",
+      "descriptionOverride": "向賣家收回已轉出的款項（金額為負）。"
     },
     "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TRANSFER": {
-      "message": "入帳",
-      "description": "平台把一張訂單的款項轉給賣家（金額為正）。"
+      "message": "轉帳",
+      "description": "平台把款項轉給賣家（金額為正）。",
+      "descriptionOverride": "平台把款項轉給賣家（金額為正）。"
+    },
+    "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": {
+      "message": "收款帳戶尚未開通，開通後會自動轉入。",
+      "description": "賣家要去開通收款帳戶。",
+      "descriptionOverride": "賣家要去開通收款帳戶。"
+    },
+    "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PROCESSING": {
+      "message": "處理中，你不需要做任何事。",
+      "description": "平台處理中，賣家不用做事。",
+      "descriptionOverride": "平台處理中，賣家不用做事。"
     },
     "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED": {
       "message": "待設定",
@@ -1022,25 +1040,20 @@
       "message": "審核中",
       "description": "轉帳能力還沒啟用，等金流商審核，賣家沒有要做的事。"
     },
+    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_MOVEMENT": {
+      "message": "轉帳或收回",
+      "description": "轉帳或收回：id 是移動列 ID。",
+      "descriptionOverride": "轉帳或收回：id 是移動列 ID。"
+    },
     "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_PAYMENT": {
       "message": "付款",
-      "description": "付款：建立結果與金流商對不起來。"
+      "description": "付款：建立結果與金流商對不起來。",
+      "descriptionOverride": "付款：建立結果與金流商對不起來。"
     },
     "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REFUND": {
       "message": "退款",
-      "description": "退款。"
-    },
-    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REVERSAL": {
-      "message": "收回",
-      "description": "退款的收回（撤回轉帳）：id 是撤回列 ID。"
-    },
-    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TOPUP": {
-      "message": "補差額轉帳",
-      "description": "退款的補差額轉帳：id 是退款 ID。"
-    },
-    "payment.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TRANSFER": {
-      "message": "轉帳",
-      "description": "轉帳。"
+      "description": "退款。",
+      "descriptionOverride": "退款。"
     },
     "payment.PaymentAnomalyOutcome.PAYMENT_ANOMALY_OUTCOME_FAILED": {
       "message": "金流商沒有執行",
@@ -1066,6 +1079,36 @@
       "message": "金流商沒有執行",
       "description": "金流商沒有執行這次呼叫（只搭配結果 FAILED）。"
     },
+    "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL": {
+      "message": "收回",
+      "description": "向賣家收回已轉出的款項。",
+      "descriptionOverride": "向賣家收回已轉出的款項。"
+    },
+    "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_TRANSFER": {
+      "message": "轉帳",
+      "description": "平台把款項轉給賣家。",
+      "descriptionOverride": "平台把款項轉給賣家。"
+    },
+    "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_ANOMALY": {
+      "message": "待人工處理",
+      "description": "與金流商對不起來，待營運人工結案。",
+      "descriptionOverride": "與金流商對不起來，待營運人工結案。"
+    },
+    "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_CALLING": {
+      "message": "送出中",
+      "description": "已記錄，送出中或等結果。",
+      "descriptionOverride": "已記錄，送出中或等結果。"
+    },
+    "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_FAILED": {
+      "message": "失敗",
+      "description": "沒有執行（終局）。",
+      "descriptionOverride": "沒有執行（終局）。"
+    },
+    "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_SUCCEEDED": {
+      "message": "成功",
+      "description": "金流商已執行。",
+      "descriptionOverride": "金流商已執行。"
+    },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY": {
       "message": "待人工處理",
       "description": "與金流商對不起來：仍佔額度，待營運人工結案。"
@@ -1085,30 +1128,6 @@
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED": {
       "message": "已退款",
       "description": "退款成功。"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_ANOMALY": {
-      "message": "待人工處理",
-      "description": "與金流商對不起來：待營運人工結案。"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_NONE": {
-      "message": "無需收回",
-      "description": "沒有要向賣家收回的款項。"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_RELEASED": {
-      "message": "不再收回",
-      "description": "不再收回（退款失敗或轉帳沒有可收回的額度）。"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSED": {
-      "message": "已收回",
-      "description": "已向賣家收回。"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSING": {
-      "message": "收回中",
-      "description": "收回進行中。"
-    },
-    "payment.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_WAITING": {
-      "message": "等待收回",
-      "description": "等退款被金流商接受之後才開始收回。"
     },
     "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY": {
       "message": "待人工處理",
@@ -1138,46 +1157,6 @@
       "message": "已付款",
       "description": "已入帳（終局）。"
     },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_ANOMALY": {
-      "message": "待人工處理",
-      "description": "與金流商對不起來：待營運人工結案。"
-    },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_DONE": {
-      "message": "已補差額",
-      "description": "已補給賣家。"
-    },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_NONE": {
-      "message": "無需補差額",
-      "description": "沒有要補的差額。"
-    },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_RELEASED": {
-      "message": "不再補差額",
-      "description": "不再補（差額已無需補）。"
-    },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_SENDING": {
-      "message": "補差額中",
-      "description": "補差額轉帳送出中。"
-    },
-    "payment.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_WAITING": {
-      "message": "等待補差額",
-      "description": "等補差額轉帳。"
-    },
-    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_ANOMALY": {
-      "message": "待人工處理",
-      "description": "與金流商對不起來：佔住這筆付款的轉帳，待營運人工結案。"
-    },
-    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_FAILED": {
-      "message": "轉帳失敗",
-      "description": "轉帳失敗（終局）。"
-    },
-    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_PENDING": {
-      "message": "待轉帳",
-      "description": "已記錄，等送出或等結果。"
-    },
-    "payment.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_SUCCEEDED": {
-      "message": "已轉帳",
-      "description": "轉帳成功。"
-    },
     "payment.RequirementCollection.REQUIREMENT_COLLECTION_PLATFORM": {
       "message": "平台收件（內嵌元件）",
       "description": "平台收件（金流商的內嵌元件）：資料在網頁上由元件直接送給金流商。"
@@ -1185,6 +1164,36 @@
     "payment.RequirementCollection.REQUIREMENT_COLLECTION_PROVIDER": {
       "message": "金流商收件（託管頁面）",
       "description": "金流商收件（託管頁面為預設）：平台不經手身分與銀行資料。"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_ACCOUNT_INACTIVE": {
+      "message": "收款帳戶未開通",
+      "description": "賣家的收款帳戶還沒有開通。",
+      "descriptionOverride": "賣家的收款帳戶還沒有開通。"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_FACTS_PENDING": {
+      "message": "等待金流商資料",
+      "description": "退款還沒有結果，暫時算不出應轉的金額。",
+      "descriptionOverride": "退款還沒有結果，暫時算不出應轉的金額。"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE": {
+      "message": "平台餘額不足（自動重試中）",
+      "description": "平台餘額不足，系統會自動延後重送。",
+      "descriptionOverride": "平台餘額不足，系統會自動延後重送。"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED": {
+      "message": "金流商拒絕",
+      "description": "金流商永久拒絕了這種移動，對平停手，等後台重新嘗試。",
+      "descriptionOverride": "金流商永久拒絕了這種移動，對平停手，等後台重新嘗試。"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED": {
+      "message": "金流商限流（自動重試中）",
+      "description": "金流商限流，系統會自動延後重送。",
+      "descriptionOverride": "金流商限流，系統會自動延後重送。"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR": {
+      "message": "系統處理失敗",
+      "description": "這張訂單的對平反覆出錯，系統已停止自動重試，等後台重新嘗試。",
+      "descriptionOverride": "這張訂單的對平反覆出錯，系統已停止自動重試，等後台重新嘗試。"
     },
     "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED": {
       "message": "這一輪先前已經停止，這次沒有重複送出。",

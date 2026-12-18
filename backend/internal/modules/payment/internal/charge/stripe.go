@@ -51,6 +51,24 @@ func classifyMoney(err error) error {
 	return err
 }
 
+func classifyMovement(kind string, err error) error {
+	var api *stripe.APIError
+	if !errors.As(err, &api) {
+		return err
+	}
+	switch {
+	case api.Status == http.StatusTooManyRequests:
+		return &RefusalError{Code: api.Code, Err: fmt.Errorf("%w：%w", ErrThrottled, err)}
+	case kind == "transfer" && api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:
+		return &RefusalError{Code: api.Code, Err: fmt.Errorf("%w：%w", ErrPlatformBalance, err)}
+	case api.Permanent():
+		return &RefusalError{Code: api.Code, Err: fmt.Errorf("%w：%w", ErrPermanent, err)}
+	case api.Status == http.StatusUnauthorized || api.Status == http.StatusForbidden:
+		return &AuthRejectedError{Status: api.Status, Code: api.Code, Err: err}
+	}
+	return err
+}
+
 func classifyRead(err error) error {
 	var api *stripe.APIError
 	if errors.As(err, &api) && api.Status != http.StatusTooManyRequests && api.Permanent() {
@@ -184,7 +202,7 @@ func (s *Stripe) CreateTransfer(ctx context.Context, in TransferInput) (Transfer
 		TransferGroup: in.TransferGroup, IdempotencyKey: in.IdempotencyKey,
 	})
 	if err != nil {
-		return TransferSnapshot{}, classifyMoney(err)
+		return TransferSnapshot{}, classifyMovement("transfer", err)
 	}
 	return TransferSnapshot{ExternalID: t.ID, Amount: t.Amount, ReversedAmount: t.AmountReversed}, nil
 }
@@ -200,7 +218,7 @@ func (s *Stripe) FindTransfer(ctx context.Context, transferGroup, attemptID stri
 func (s *Stripe) ReverseTransfer(ctx context.Context, in ReversalInput) (ReversalSnapshot, error) {
 	r, err := s.client.CreateTransferReversal(ctx, in.ExternalTransferID, in.Amount, in.IdempotencyKey)
 	if err != nil {
-		return ReversalSnapshot{}, classifyMoney(err)
+		return ReversalSnapshot{}, classifyMovement("reversal", err)
 	}
 	return ReversalSnapshot{ExternalID: r.ID, Amount: r.Amount}, nil
 }
@@ -211,6 +229,18 @@ func (s *Stripe) FindReversal(ctx context.Context, externalTransferID, attemptID
 		return ReversalSnapshot{}, false, err
 	}
 	return ReversalSnapshot{ExternalID: r.ID, Amount: r.Amount}, true, nil
+}
+
+func (s *Stripe) ListReversals(ctx context.Context, externalTransferID string) ([]ReversalSnapshot, error) {
+	list, err := s.client.ListTransferReversals(ctx, externalTransferID)
+	if err != nil {
+		return nil, classifyRead(err)
+	}
+	out := make([]ReversalSnapshot, len(list))
+	for i, r := range list {
+		out[i] = ReversalSnapshot{ExternalID: r.ID, Amount: r.Amount}
+	}
+	return out, nil
 }
 
 func (s *Stripe) ParseEvent(header http.Header, body []byte) (Event, error) {

@@ -17,6 +17,10 @@ export function paymentAccountCreated(account: PaymentAccount): boolean {
 	return account.status !== PaymentAccountStatus.NOT_CREATED;
 }
 
+export function waitingOrdersText(account: PaymentAccount): string {
+	return `${account.waitingAccountOrderCount.toString()} 張`;
+}
+
 export function canRetryPurge(account: PaymentAccount): boolean {
 	if (!account.purgeBlockedTime || account.purgeReplayPending) return false;
 	const unresolved = account.purgeBlockedReason.startsWith(

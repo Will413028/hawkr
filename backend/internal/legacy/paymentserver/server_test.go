@@ -16,7 +16,7 @@ import (
 )
 
 type fakePayments struct {
-	transfer    payment.PaymentTransfer
+	transfer    payment.SettlementRelease
 	transferErr error
 	gotRefund   payment.RefundRequest
 	refund      payment.PaymentRefund
@@ -30,7 +30,7 @@ type fakePayments struct {
 	gotKeys     []string
 }
 
-func (f *fakePayments) RequestPaymentTransfer(context.Context, string) (payment.PaymentTransfer, error) {
+func (f *fakePayments) ReleaseOrderSettlement(context.Context, string) (payment.SettlementRelease, error) {
 	return f.transfer, f.transferErr
 }
 
@@ -165,7 +165,7 @@ func TestModuleErrorsBecomeBusinessCodesOrGRPCErrors(t *testing.T) {
 
 func TestGrantPaymentRetriesUnmetPreconditionsAsGRPCErrorsButNotFoundIsABusinessCode(t *testing.T) {
 	t.Parallel()
-	ok, err := New(&fakePayments{transfer: payment.PaymentTransfer{Amount: 300, CreatedAt: created}}).GrantPayment(context.Background(), connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O1"}))
+	ok, err := New(&fakePayments{transfer: payment.SettlementRelease{Amount: 300, ReleasedAt: created}}).GrantPayment(context.Background(), connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O1"}))
 	if err != nil || ok.Msg.GetCode() != 0 || ok.Msg.GetGrantOutcome() != "GRANTED" || ok.Msg.GetData().GetAmount() != "300" || ok.Msg.GetData().GetTradeNo() != "O1" || ok.Msg.GetData().GetGrantedAt() == "" {
 		t.Fatalf("success = %v, %v", ok, err)
 	}

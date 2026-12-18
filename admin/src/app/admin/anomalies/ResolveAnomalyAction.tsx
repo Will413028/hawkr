@@ -27,7 +27,7 @@ const LIST_KEYS = [
 		cardinality: undefined,
 	}),
 	createConnectQueryKey({
-		schema: PaymentAdminService.method.listPaymentTransfers,
+		schema: PaymentAdminService.method.listPaymentMovements,
 		cardinality: undefined,
 	}),
 	createConnectQueryKey({

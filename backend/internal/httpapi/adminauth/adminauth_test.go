@@ -69,8 +69,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 141 {
-		t.Fatalf("declarations=%d methods=%d，預期 141", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 143 {
+		t.Fatalf("declarations=%d methods=%d，預期 143", got, want)
 	}
 
 	for procedure := range declarations {
@@ -373,6 +373,7 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceRetryOrderSettlementProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure,
 		sellerv1alpha1connect.SellerGovernanceAdminServiceResolveMatchReviewProcedure,
 	}

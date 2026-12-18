@@ -185,16 +185,11 @@ func TestReadsServeTheOldContractFromThePaymentRows(t *testing.T) {
 	}
 }
 
-func TestGrantPaymentWritesOneTransferRowAndQueuesItsJob(t *testing.T) {
+func TestGrantPaymentReleasesTheOrderOnceAndTheSettlementSendsOneTransferJob(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	f.paid(t)
-
-	_, err := f.client.GrantPayment(ctx, connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O-PAID"}))
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition || f.count(t, "SELECT count(*) FROM payment.transfers") != 0 {
-		t.Fatalf("before the account is enabled: err=%v transfers=%d", err, f.count(t, "SELECT count(*) FROM payment.transfers"))
-	}
 	f.enableSeller(t)
 	for range 2 {
 		resp, err := f.client.GrantPayment(ctx, connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O-PAID"}))
@@ -203,16 +198,37 @@ func TestGrantPaymentWritesOneTransferRowAndQueuesItsJob(t *testing.T) {
 			t.Fatalf("grant = %v", resp.Msg)
 		}
 	}
-	if n := f.count(t, "SELECT count(*) FROM payment.transfers WHERE amount = 500 AND status = 'PENDING'"); n != 1 {
-		t.Fatalf("transfer rows = %d, want exactly one for a repeated grant", n)
+	must(t, f.module.RunSettle(ctx))
+	must(t, f.module.RunSettle(ctx))
+	if n := f.count(t, "SELECT count(*) FROM payment.movements WHERE kind = 'TRANSFER' AND amount = 500 AND status = 'CALLING'"); n != 1 {
+		t.Fatalf("transfer movements = %d, want exactly one for a repeated grant", n)
 	}
-	if n := f.jobs.count("payment.transfer_create"); n != 1 {
-		t.Fatalf("transfer jobs = %d, want 1", n)
+	if n := f.jobs.count("payment.movement_send"); n != 1 {
+		t.Fatalf("movement jobs = %d, want 1", n)
 	}
 	missing, err := f.client.GrantPayment(ctx, connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O-NONE"}))
 	must(t, err)
 	if missing.Msg.GetCode() != 404 {
 		t.Fatalf("unknown order = %v", missing.Msg)
+	}
+}
+
+func TestGrantPaymentBeforeTheAccountIsEnabledReleasesTheOrderAndSendsNothing(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	f.paid(t)
+	resp, err := f.client.GrantPayment(ctx, connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O-PAID"}))
+	must(t, err)
+	if resp.Msg.GetCode() != 0 || resp.Msg.GetData().GetAmount() != "500" {
+		t.Fatalf("grant = %v", resp.Msg)
+	}
+	must(t, f.module.RunSettle(ctx))
+	if n := f.count(t, "SELECT count(*) FROM payment.movements"); n != 0 {
+		t.Fatalf("movements = %d, want none without an enabled account", n)
+	}
+	if n := f.count(t, "SELECT count(*) FROM payment.payment_orders WHERE released_at IS NOT NULL AND settle_blocked_reason = 'ACCOUNT_INACTIVE'"); n != 1 {
+		t.Fatalf("released and waiting orders = %d, want 1", n)
 	}
 }
 

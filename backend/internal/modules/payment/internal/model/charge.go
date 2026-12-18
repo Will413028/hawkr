@@ -28,32 +28,69 @@ func PaymentStatusValues() []PaymentStatus {
 	return []PaymentStatus{PaymentCreating, PaymentAwaitingPayment, PaymentProcessing, PaymentSucceeded, PaymentCanceled, PaymentCreateFailed, PaymentAnomaly}
 }
 
-type TransferStatus string
+type MovementKind string
 
 const (
-	TransferPending TransferStatus = "PENDING"
+	MovementTransfer MovementKind = "TRANSFER"
 
-	TransferSucceeded TransferStatus = "SUCCEEDED"
-
-	TransferFailed TransferStatus = "FAILED"
-
-	TransferAnomaly TransferStatus = "ANOMALY"
+	MovementReversal MovementKind = "REVERSAL"
 )
 
-func TransferStatusValues() []TransferStatus {
-	return []TransferStatus{TransferPending, TransferSucceeded, TransferFailed, TransferAnomaly}
+func MovementKindValues() []MovementKind { return []MovementKind{MovementTransfer, MovementReversal} }
+
+type MovementStatus string
+
+const (
+	MovementCalling MovementStatus = "CALLING"
+
+	MovementSucceeded MovementStatus = "SUCCEEDED"
+
+	MovementFailed MovementStatus = "FAILED"
+
+	MovementAnomaly MovementStatus = "ANOMALY"
+)
+
+func MovementStatusValues() []MovementStatus {
+	return []MovementStatus{MovementCalling, MovementSucceeded, MovementFailed, MovementAnomaly}
 }
 
-type Transfer struct {
-	ID             uuid.UUID
-	PaymentOrderID uuid.UUID
-	StoreID        int64
-	Amount         int64
-	ReversedAmount int64
-	Status         TransferStatus
+type Movement struct {
+	ID               uuid.UUID
+	PaymentOrderID   uuid.UUID
+	StoreID          int64
+	Kind             MovementKind
+	TargetMovementID *uuid.UUID
+	Amount           int64
+	Status           MovementStatus
 
-	FailureReason string
-	CreatedAt     time.Time
+	FailureReason     string
+	ProviderErrorCode string
+	CreatedAt         time.Time
+}
+
+type SettleBlockedReason string
+
+const (
+	SettleFactsPending SettleBlockedReason = "FACTS_PENDING"
+
+	SettleAccountInactive SettleBlockedReason = "ACCOUNT_INACTIVE"
+
+	SettleProviderRefused SettleBlockedReason = "PROVIDER_REFUSED"
+
+	SettlePlatformBalance SettleBlockedReason = "PLATFORM_BALANCE"
+
+	SettleProviderThrottled SettleBlockedReason = "PROVIDER_THROTTLED"
+
+	SettleReconcileError SettleBlockedReason = "RECONCILE_ERROR"
+)
+
+func SettleBlockedReasonValues() []SettleBlockedReason {
+	return []SettleBlockedReason{SettleFactsPending, SettleAccountInactive, SettleProviderRefused, SettlePlatformBalance, SettleProviderThrottled, SettleReconcileError}
+}
+
+type SettlementRelease struct {
+	Amount     int64
+	ReleasedAt time.Time
 }
 
 type RefundStatus string
@@ -72,46 +109,6 @@ const (
 
 func RefundStatusValues() []RefundStatus {
 	return []RefundStatus{RefundPending, RefundRefunding, RefundSucceeded, RefundFailed, RefundAnomaly}
-}
-
-type ReversalStatus string
-
-const (
-	ReversalNone ReversalStatus = "NONE"
-
-	ReversalWaiting ReversalStatus = "WAITING"
-
-	ReversalReversing ReversalStatus = "REVERSING"
-
-	ReversalReversed ReversalStatus = "REVERSED"
-
-	ReversalReleased ReversalStatus = "RELEASED"
-
-	ReversalAnomaly ReversalStatus = "ANOMALY"
-)
-
-func ReversalStatusValues() []ReversalStatus {
-	return []ReversalStatus{ReversalNone, ReversalWaiting, ReversalReversing, ReversalReversed, ReversalReleased, ReversalAnomaly}
-}
-
-type TopupStatus string
-
-const (
-	TopupNone TopupStatus = "NONE"
-
-	TopupWaiting TopupStatus = "WAITING"
-
-	TopupSending TopupStatus = "SENDING"
-
-	TopupDone TopupStatus = "DONE"
-
-	TopupReleased TopupStatus = "RELEASED"
-
-	TopupAnomaly TopupStatus = "ANOMALY"
-)
-
-func TopupStatusValues() []TopupStatus {
-	return []TopupStatus{TopupNone, TopupWaiting, TopupSending, TopupDone, TopupReleased, TopupAnomaly}
 }
 
 type PaymentOrder struct {
@@ -168,23 +165,9 @@ type AnomalyKind string
 
 const (
 	AnomalyPayment  AnomalyKind = "payment"
-	AnomalyTransfer AnomalyKind = "transfer"
 	AnomalyRefund   AnomalyKind = "refund"
-
-	AnomalyReversal AnomalyKind = "reversal"
-
-	AnomalyTopup AnomalyKind = "topup"
+	AnomalyMovement AnomalyKind = "movement"
 )
-
-type MoneyAnomaly struct {
-	OccurredAt time.Time
-	Kind       AnomalyKind
-	ObjectID   uuid.UUID
-	PaymentID  uuid.UUID
-
-	PaymentOrderID uuid.UUID
-	Reason         string
-}
 
 type AnomalyOutcome string
 
@@ -222,15 +205,11 @@ type Refund struct {
 	ID             uuid.UUID
 	PaymentOrderID uuid.UUID
 
-	OrderNo        string
-	RequestKey     string
-	Amount         int64
-	Auto           bool
-	Status         RefundStatus
-	ReversalAmount int64
-	ReversalStatus ReversalStatus
-
-	TopupStatus TopupStatus
+	OrderNo    string
+	RequestKey string
+	Amount     int64
+	Auto       bool
+	Status     RefundStatus
 
 	FailureReason string
 	CreatedAt     time.Time

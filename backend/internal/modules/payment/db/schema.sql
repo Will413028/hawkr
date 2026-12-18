@@ -101,12 +101,37 @@ CREATE TABLE payment.payment_orders (
     store_id   BIGINT      NOT NULL,
     amount     BIGINT      NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
+    released_at           TIMESTAMPTZ,
+    settle_blocked_reason TEXT,
+    settle_blocked_at     TIMESTAMPTZ,
+    settle_retry_at       TIMESTAMPTZ,
     CONSTRAINT payment_orders_order_no_check CHECK (char_length(order_no) BETWEEN 1 AND 64),
     CONSTRAINT payment_orders_store_id_check CHECK (store_id > 0),
-    CONSTRAINT payment_orders_amount_check CHECK (amount > 0)
+    CONSTRAINT payment_orders_amount_check CHECK (amount > 0),
+    CONSTRAINT payment_orders_blocked_reason_check CHECK (settle_blocked_reason IS NULL OR settle_blocked_reason IN ('FACTS_PENDING', 'ACCOUNT_INACTIVE', 'PROVIDER_REFUSED', 'PLATFORM_BALANCE', 'PROVIDER_THROTTLED', 'RECONCILE_ERROR')),
+    CONSTRAINT payment_orders_blocked_pair_check CHECK ((settle_blocked_reason IS NULL) = (settle_blocked_at IS NULL)),
+    CONSTRAINT payment_orders_blocked_released_check CHECK (settle_blocked_reason IS NULL OR released_at IS NOT NULL),
+    CONSTRAINT payment_orders_retry_check CHECK (settle_retry_at IS NULL OR (settle_blocked_reason IS NOT NULL AND settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED')))
 );
 CREATE UNIQUE INDEX payment_orders_order ON payment.payment_orders (order_no);
 CREATE INDEX payment_orders_payment ON payment.payment_orders (payment_id);
+CREATE INDEX payment_orders_blocked ON payment.payment_orders (settle_blocked_at, id) WHERE settle_blocked_reason IS NOT NULL;
+CREATE INDEX payment_orders_retry ON payment.payment_orders (settle_retry_at) WHERE settle_retry_at IS NOT NULL;
+CREATE INDEX payment_orders_store_released ON payment.payment_orders (store_id) WHERE released_at IS NOT NULL;
+
+CREATE TABLE payment.settle_queue (
+    payment_order_id UUID        PRIMARY KEY REFERENCES payment.payment_orders (id),
+    seq              BIGINT      NOT NULL DEFAULT 1,
+    due_at           TIMESTAMPTZ NOT NULL,
+    claimed_until    TIMESTAMPTZ,
+    claim_token      UUID,
+    attempts         INTEGER     NOT NULL DEFAULT 0,
+    last_error       TEXT,
+    failed_at        TIMESTAMPTZ,
+    CONSTRAINT settle_queue_seq_check CHECK (seq >= 1),
+    CONSTRAINT settle_queue_attempts_check CHECK (attempts >= 0)
+);
+CREATE INDEX settle_queue_due ON payment.settle_queue (due_at) WHERE failed_at IS NULL;
 
 CREATE TABLE payment.payment_attempts (
     id                  UUID        PRIMARY KEY,
@@ -133,38 +158,43 @@ CREATE UNIQUE INDEX payment_attempts_key ON payment.payment_attempts (idempotenc
 CREATE INDEX payment_attempts_payment ON payment.payment_attempts (payment_id);
 CREATE INDEX payment_attempts_excess ON payment.payment_attempts (excess_paid_at) WHERE excess_paid_at IS NOT NULL;
 
-CREATE TABLE payment.transfers (
+CREATE TABLE payment.movements (
     id                     UUID        PRIMARY KEY,
     payment_order_id       UUID        NOT NULL REFERENCES payment.payment_orders (id),
-    store_id               BIGINT      NOT NULL,
+    kind                   TEXT        NOT NULL,
+    target_movement_id     UUID        REFERENCES payment.movements (id),
     amount                 BIGINT      NOT NULL,
-    reversed_amount        BIGINT      NOT NULL DEFAULT 0,
-    destination_account_id TEXT        NOT NULL,
-    status                 TEXT        NOT NULL DEFAULT 'PENDING',
-    external_transfer_id   TEXT,
+    destination_account_id TEXT,
+    status                 TEXT        NOT NULL DEFAULT 'CALLING',
     failure_reason         TEXT,
-    idempotency_key        UUID        NOT NULL DEFAULT gen_random_uuid(),
-    called_at              TIMESTAMPTZ,
+    provider_error_code    TEXT,
+    retry_approved_at      TIMESTAMPTZ,
+    external_id            TEXT,
     lookup_failures        INTEGER     NOT NULL DEFAULT 0,
+    send_count             INTEGER     NOT NULL DEFAULT 0,
+    called_at              TIMESTAMPTZ,
     created_at             TIMESTAMPTZ NOT NULL,
     updated_at             TIMESTAMPTZ NOT NULL,
-    CONSTRAINT transfers_lookup_failures_check CHECK (lookup_failures >= 0),
-    CONSTRAINT transfers_store_id_check CHECK (store_id > 0),
-    CONSTRAINT transfers_amount_check CHECK (amount > 0),
-    CONSTRAINT transfers_reversed_check CHECK (reversed_amount BETWEEN 0 AND amount),
-    CONSTRAINT transfers_destination_check CHECK (char_length(destination_account_id) BETWEEN 1 AND 255),
-    CONSTRAINT transfers_status_check CHECK (status IN ('PENDING', 'SUCCEEDED', 'FAILED', 'ANOMALY')),
-    CONSTRAINT transfers_external_id_check CHECK (external_transfer_id IS NULL OR char_length(external_transfer_id) BETWEEN 1 AND 255),
-    CONSTRAINT transfers_succeeded_check CHECK (status <> 'SUCCEEDED' OR external_transfer_id IS NOT NULL),
-    CONSTRAINT transfers_external_state_check CHECK (external_transfer_id IS NULL OR status IN ('SUCCEEDED', 'FAILED')),
-    CONSTRAINT transfers_reversal_only_when_succeeded_check CHECK (status = 'SUCCEEDED' OR reversed_amount = 0),
-    CONSTRAINT transfers_called_check CHECK (external_transfer_id IS NULL OR called_at IS NOT NULL),
-    CONSTRAINT transfers_failure_check CHECK ((status IN ('FAILED', 'ANOMALY')) = (failure_reason IS NOT NULL)),
-    CONSTRAINT transfers_failure_reason_check CHECK (failure_reason IS NULL OR char_length(failure_reason) BETWEEN 1 AND 200)
+    CONSTRAINT movements_kind_check CHECK (kind IN ('TRANSFER', 'REVERSAL')),
+    CONSTRAINT movements_target_check CHECK ((kind = 'REVERSAL') = (target_movement_id IS NOT NULL)),
+    CONSTRAINT movements_amount_check CHECK (amount > 0),
+    CONSTRAINT movements_destination_check CHECK ((kind = 'TRANSFER') = (destination_account_id IS NOT NULL) AND (destination_account_id IS NULL OR char_length(destination_account_id) BETWEEN 1 AND 255)),
+    CONSTRAINT movements_status_check CHECK (status IN ('CALLING', 'SUCCEEDED', 'FAILED', 'ANOMALY')),
+    CONSTRAINT movements_failure_check CHECK ((status IN ('FAILED', 'ANOMALY')) = (failure_reason IS NOT NULL)),
+    CONSTRAINT movements_failed_reason_check CHECK (status <> 'FAILED' OR failure_reason IN ('NOT_FOUND', 'THROTTLED', 'PLATFORM_BALANCE', 'PROVIDER_REFUSED', 'RESOLVED_FAILED', 'EXCEEDS_REMAINING')),
+    CONSTRAINT movements_anomaly_reason_check CHECK (status <> 'ANOMALY' OR failure_reason IN ('REPLY_MISMATCH', 'LOOKUP_FAILED')),
+    CONSTRAINT movements_error_code_check CHECK (provider_error_code IS NULL OR (status = 'FAILED' AND failure_reason IN ('THROTTLED', 'PLATFORM_BALANCE', 'PROVIDER_REFUSED') AND char_length(provider_error_code) BETWEEN 1 AND 200)),
+    CONSTRAINT movements_retry_approved_check CHECK (retry_approved_at IS NULL OR (status = 'FAILED' AND failure_reason IN ('PROVIDER_REFUSED', 'THROTTLED', 'PLATFORM_BALANCE'))),
+    CONSTRAINT movements_external_check CHECK ((status = 'SUCCEEDED') = (external_id IS NOT NULL) AND (external_id IS NULL OR char_length(external_id) BETWEEN 1 AND 255)),
+    CONSTRAINT movements_lookup_failures_check CHECK (lookup_failures >= 0),
+    CONSTRAINT movements_send_count_check CHECK (send_count >= 0),
+    CONSTRAINT movements_called_check CHECK ((send_count = 0) = (called_at IS NULL))
 );
-CREATE UNIQUE INDEX transfers_active_order ON payment.transfers (payment_order_id) WHERE status IN ('PENDING', 'SUCCEEDED', 'ANOMALY');
-CREATE UNIQUE INDEX transfers_external ON payment.transfers (external_transfer_id) WHERE external_transfer_id IS NOT NULL;
-CREATE INDEX transfers_pending ON payment.transfers (updated_at, id) WHERE status = 'PENDING';
+CREATE UNIQUE INDEX movements_unsettled ON payment.movements (payment_order_id) WHERE status IN ('CALLING', 'ANOMALY');
+CREATE UNIQUE INDEX movements_external ON payment.movements (kind, external_id) WHERE external_id IS NOT NULL;
+CREATE INDEX movements_calling ON payment.movements (updated_at, id) WHERE status = 'CALLING';
+CREATE INDEX movements_order ON payment.movements (payment_order_id, created_at);
+CREATE INDEX movements_target ON payment.movements (target_movement_id) WHERE target_movement_id IS NOT NULL;
 
 CREATE TABLE payment.refunds (
     id                       UUID        PRIMARY KEY,
@@ -173,18 +203,6 @@ CREATE TABLE payment.refunds (
     amount                   BIGINT      NOT NULL,
     auto                     BOOLEAN     NOT NULL DEFAULT false,
     status                   TEXT        NOT NULL DEFAULT 'PENDING',
-    reversal_status          TEXT        NOT NULL DEFAULT 'NONE',
-    reversal_amount          BIGINT      NOT NULL DEFAULT 0,
-    reversal_recovered       BIGINT      NOT NULL DEFAULT 0,
-    reversal_reason          TEXT,
-    transfer_deducted        BOOLEAN     NOT NULL DEFAULT false,
-    topup_status             TEXT        NOT NULL DEFAULT 'NONE',
-    topup_reason             TEXT,
-    topup_idempotency_key    UUID        NOT NULL DEFAULT gen_random_uuid(),
-    topup_called_at          TIMESTAMPTZ,
-    topup_external_id        TEXT,
-    topup_lookup_failures    INTEGER     NOT NULL DEFAULT 0,
-    topup_reversed_amount    BIGINT      NOT NULL DEFAULT 0,
     idempotency_key          UUID        NOT NULL DEFAULT gen_random_uuid(),
     refund_called_at         TIMESTAMPTZ,
     refund_lookup_failures   INTEGER     NOT NULL DEFAULT 0,
@@ -194,24 +212,7 @@ CREATE TABLE payment.refunds (
     updated_at               TIMESTAMPTZ NOT NULL,
     CONSTRAINT refunds_request_key_check CHECK (char_length(request_key) BETWEEN 1 AND 128),
     CONSTRAINT refunds_amount_check CHECK (amount > 0),
-    CONSTRAINT refunds_reversal_amount_check CHECK (reversal_amount BETWEEN 0 AND amount),
     CONSTRAINT refunds_status_check CHECK (status IN ('PENDING', 'REFUNDING', 'SUCCEEDED', 'FAILED', 'ANOMALY')),
-    CONSTRAINT refunds_reversal_status_check CHECK (reversal_status IN ('NONE', 'WAITING', 'REVERSING', 'REVERSED', 'RELEASED', 'ANOMALY')),
-    CONSTRAINT refunds_reversal_none_check CHECK ((reversal_status = 'NONE') = (reversal_amount = 0)),
-    CONSTRAINT refunds_reversal_reason_check CHECK ((reversal_status IN ('RELEASED', 'ANOMALY')) = (reversal_reason IS NOT NULL) AND (reversal_reason IS NULL OR char_length(reversal_reason) BETWEEN 1 AND 200)),
-    CONSTRAINT refunds_reversal_recovered_check CHECK (reversal_recovered >= 0 AND reversal_recovered <= reversal_amount),
-    CONSTRAINT refunds_reversal_reversed_check CHECK (reversal_status <> 'REVERSED' OR reversal_recovered = reversal_amount),
-    CONSTRAINT refunds_reversal_not_started_check CHECK (reversal_status NOT IN ('NONE', 'WAITING') OR reversal_recovered = 0),
-    CONSTRAINT refunds_reversal_after_acceptance_check CHECK (reversal_status NOT IN ('REVERSING', 'REVERSED') OR external_refund_id IS NOT NULL),
-    CONSTRAINT refunds_failed_releases_waiting_check CHECK (status <> 'FAILED' OR reversal_status <> 'WAITING'),
-    CONSTRAINT refunds_topup_status_check CHECK (topup_status IN ('NONE', 'WAITING', 'SENDING', 'DONE', 'RELEASED', 'ANOMALY')),
-    CONSTRAINT refunds_topup_only_failed_check CHECK (topup_status = 'NONE' OR status = 'FAILED'),
-    CONSTRAINT refunds_topup_reason_check CHECK ((topup_status IN ('RELEASED', 'ANOMALY')) = (topup_reason IS NOT NULL) AND (topup_reason IS NULL OR char_length(topup_reason) BETWEEN 1 AND 200)),
-    CONSTRAINT refunds_topup_external_check CHECK ((topup_status = 'DONE') = (topup_external_id IS NOT NULL) AND (topup_external_id IS NULL OR char_length(topup_external_id) BETWEEN 1 AND 255)),
-    CONSTRAINT refunds_topup_called_check CHECK (topup_external_id IS NULL OR topup_called_at IS NOT NULL),
-    CONSTRAINT refunds_topup_lookup_failures_check CHECK (topup_lookup_failures >= 0),
-    CONSTRAINT refunds_topup_reversed_check CHECK (topup_reversed_amount >= 0 AND topup_reversed_amount <= amount),
-    CONSTRAINT refunds_topup_reversed_only_done_check CHECK (topup_status = 'DONE' OR topup_reversed_amount = 0),
     CONSTRAINT refunds_refund_lookup_failures_check CHECK (refund_lookup_failures >= 0),
     CONSTRAINT refunds_refund_called_check CHECK (status NOT IN ('REFUNDING', 'SUCCEEDED') OR refund_called_at IS NOT NULL),
     CONSTRAINT refunds_succeeded_check CHECK (status <> 'SUCCEEDED' OR external_refund_id IS NOT NULL),
@@ -224,37 +225,4 @@ CREATE TABLE payment.refunds (
 CREATE UNIQUE INDEX refunds_request ON payment.refunds (payment_order_id, request_key);
 CREATE UNIQUE INDEX refunds_external ON payment.refunds (external_refund_id) WHERE external_refund_id IS NOT NULL;
 CREATE INDEX refunds_order ON payment.refunds (payment_order_id);
-CREATE UNIQUE INDEX refunds_topup_external ON payment.refunds (topup_external_id) WHERE topup_external_id IS NOT NULL;
-CREATE INDEX refunds_topup_sending ON payment.refunds (updated_at, id) WHERE topup_status = 'SENDING';
 CREATE INDEX refunds_open ON payment.refunds (updated_at, id) WHERE status IN ('PENDING', 'REFUNDING');
-
-CREATE TABLE payment.refund_reversals (
-    id                 UUID        PRIMARY KEY,
-    refund_id          UUID        NOT NULL REFERENCES payment.refunds (id),
-    payment_order_id   UUID        NOT NULL REFERENCES payment.payment_orders (id),
-    seq                INTEGER     NOT NULL,
-    target_refund_id   UUID        REFERENCES payment.refunds (id),
-    target_external_id TEXT        NOT NULL,
-    amount             BIGINT      NOT NULL,
-    status             TEXT        NOT NULL DEFAULT 'REVERSING',
-    reason             TEXT,
-    idempotency_key    UUID        NOT NULL DEFAULT gen_random_uuid(),
-    called_at          TIMESTAMPTZ,
-    external_id        TEXT,
-    lookup_failures    INTEGER     NOT NULL DEFAULT 0,
-    created_at         TIMESTAMPTZ NOT NULL,
-    updated_at         TIMESTAMPTZ NOT NULL,
-    CONSTRAINT refund_reversals_seq_check CHECK (seq >= 0),
-    CONSTRAINT refund_reversals_target_check CHECK ((seq = 0) = (target_refund_id IS NULL)),
-    CONSTRAINT refund_reversals_target_external_check CHECK (char_length(target_external_id) >= 1 AND char_length(target_external_id) <= 255),
-    CONSTRAINT refund_reversals_amount_check CHECK (amount > 0),
-    CONSTRAINT refund_reversals_status_check CHECK (status IN ('REVERSING', 'REVERSED', 'RELEASED', 'ANOMALY')),
-    CONSTRAINT refund_reversals_reason_check CHECK ((status IN ('RELEASED', 'ANOMALY')) = (reason IS NOT NULL) AND (reason IS NULL OR (char_length(reason) >= 1 AND char_length(reason) <= 200))),
-    CONSTRAINT refund_reversals_external_check CHECK ((status = 'REVERSED') = (external_id IS NOT NULL) AND (external_id IS NULL OR (char_length(external_id) >= 1 AND char_length(external_id) <= 255))),
-    CONSTRAINT refund_reversals_called_check CHECK (external_id IS NULL OR called_at IS NOT NULL),
-    CONSTRAINT refund_reversals_lookup_failures_check CHECK (lookup_failures >= 0)
-);
-CREATE UNIQUE INDEX refund_reversals_seq ON payment.refund_reversals (refund_id, seq);
-CREATE UNIQUE INDEX refund_reversals_external ON payment.refund_reversals (external_id) WHERE external_id IS NOT NULL;
-CREATE INDEX refund_reversals_reversing ON payment.refund_reversals (updated_at, id) WHERE status = 'REVERSING';
-CREATE INDEX refund_reversals_open ON payment.refund_reversals (payment_order_id, target_refund_id) WHERE status IN ('REVERSING', 'ANOMALY');

@@ -1,6 +1,6 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { Code } from "@connectrpc/connect";
-import { adminCatalogCollectionKind, adminDelegationAuditOrigin, adminDelegationAuthorizationAction, adminDelegationAuthorizationSource, adminDelegationAuthorizationSourceReferenceHint, adminDelegationAuthorizationStatusFilter, adminDelegationGrantOutcome, adminDelegationGrantOutcomeSavedNotice, adminDelegationPreflightDenial, adminModerationCaseReportOutcomeUnset, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, catalogProductStatus, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, delegationAuditAction, delegationAuditResourceType, delegationAuditResult, delegationAuditResultDiffSummaryEmpty, delegationAuditResultNoDiffNotice, delegationAuditResultPendingNotice, delegationCapability, delegationDelegationReason, delegationDelegationReasonSellerView, delegationDelegationStatus, delegationDelegationStatusDurationUnknown, delegationDelegationStatusOpenEndText, delegationRiskLevel, delegationRiskLevelOperationBadge, delegationSellerDelegationState, discoveryHomeBlockKind, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, paymentEarningsEntryStatus, paymentEarningsEntryType, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentRefundStatus, paymentPaymentReversalStatus, paymentPaymentStatus, paymentPaymentTopupStatus, paymentPaymentTransferStatus, paymentRequirementCollection, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
+import { adminCatalogCollectionKind, adminDelegationAuditOrigin, adminDelegationAuthorizationAction, adminDelegationAuthorizationSource, adminDelegationAuthorizationSourceReferenceHint, adminDelegationAuthorizationStatusFilter, adminDelegationGrantOutcome, adminDelegationGrantOutcomeSavedNotice, adminDelegationPreflightDenial, adminModerationCaseReportOutcomeUnset, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, catalogProductStatus, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, delegationAuditAction, delegationAuditResourceType, delegationAuditResult, delegationAuditResultDiffSummaryEmpty, delegationAuditResultNoDiffNotice, delegationAuditResultPendingNotice, delegationCapability, delegationDelegationReason, delegationDelegationReasonSellerView, delegationDelegationStatus, delegationDelegationStatusDurationUnknown, delegationDelegationStatusOpenEndText, delegationRiskLevel, delegationRiskLevelOperationBadge, delegationSellerDelegationState, discoveryHomeBlockKind, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, paymentEarningsEntryStatus, paymentEarningsEntryType, paymentEarningsHoldReason, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentMovementKind, paymentPaymentMovementStatus, paymentPaymentRefundStatus, paymentPaymentStatus, paymentRequirementCollection, paymentSettlementBlockedReason, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
 import { sellerMeasureRequestStateWithKindStaff } from "../src/zh-tw.gen";
 import type { UiMessage } from "../src/message";
 
@@ -231,21 +231,23 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.payment.v1alpha1.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_FAILED": 3,
 	"hawkr.payment.v1alpha1.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_PENDING": 1,
 	"hawkr.payment.v1alpha1.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_UNSPECIFIED": 0,
+	"hawkr.payment.v1alpha1.EarningsEntryType.EARNINGS_ENTRY_TYPE_ORDER": 3,
+	"hawkr.payment.v1alpha1.EarningsEntryType.EARNINGS_ENTRY_TYPE_REFUND": 4,
 	"hawkr.payment.v1alpha1.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL": 2,
-	"hawkr.payment.v1alpha1.EarningsEntryType.EARNINGS_ENTRY_TYPE_TOP_UP": 3,
 	"hawkr.payment.v1alpha1.EarningsEntryType.EARNINGS_ENTRY_TYPE_TRANSFER": 1,
 	"hawkr.payment.v1alpha1.EarningsEntryType.EARNINGS_ENTRY_TYPE_UNSPECIFIED": 0,
+	"hawkr.payment.v1alpha1.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": 1,
+	"hawkr.payment.v1alpha1.EarningsHoldReason.EARNINGS_HOLD_REASON_PROCESSING": 2,
+	"hawkr.payment.v1alpha1.EarningsHoldReason.EARNINGS_HOLD_REASON_UNSPECIFIED": 0,
 	"hawkr.payment.v1alpha1.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED": 3,
 	"hawkr.payment.v1alpha1.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_DISABLED": 5,
 	"hawkr.payment.v1alpha1.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ENABLED": 4,
 	"hawkr.payment.v1alpha1.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_NOT_CREATED": 1,
 	"hawkr.payment.v1alpha1.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_UNDER_REVIEW": 2,
 	"hawkr.payment.v1alpha1.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_UNSPECIFIED": 0,
+	"hawkr.payment.v1alpha1.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_MOVEMENT": 3,
 	"hawkr.payment.v1alpha1.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_PAYMENT": 1,
-	"hawkr.payment.v1alpha1.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REFUND": 3,
-	"hawkr.payment.v1alpha1.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REVERSAL": 4,
-	"hawkr.payment.v1alpha1.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TOPUP": 5,
-	"hawkr.payment.v1alpha1.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_TRANSFER": 2,
+	"hawkr.payment.v1alpha1.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_REFUND": 2,
 	"hawkr.payment.v1alpha1.PaymentAnomalyKind.PAYMENT_ANOMALY_KIND_UNSPECIFIED": 0,
 	"hawkr.payment.v1alpha1.PaymentAnomalyOutcome.PAYMENT_ANOMALY_OUTCOME_FAILED": 2,
 	"hawkr.payment.v1alpha1.PaymentAnomalyOutcome.PAYMENT_ANOMALY_OUTCOME_SUCCEEDED": 1,
@@ -255,19 +257,20 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED": 1,
 	"hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": 2,
 	"hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_UNSPECIFIED": 0,
+	"hawkr.payment.v1alpha1.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL": 2,
+	"hawkr.payment.v1alpha1.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_TRANSFER": 1,
+	"hawkr.payment.v1alpha1.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_UNSPECIFIED": 0,
+	"hawkr.payment.v1alpha1.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_ANOMALY": 4,
+	"hawkr.payment.v1alpha1.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_CALLING": 1,
+	"hawkr.payment.v1alpha1.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_FAILED": 3,
+	"hawkr.payment.v1alpha1.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_SUCCEEDED": 2,
+	"hawkr.payment.v1alpha1.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_UNSPECIFIED": 0,
 	"hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY": 5,
 	"hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED": 4,
 	"hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING": 1,
 	"hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING": 2,
 	"hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED": 3,
 	"hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_UNSPECIFIED": 0,
-	"hawkr.payment.v1alpha1.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_ANOMALY": 6,
-	"hawkr.payment.v1alpha1.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_NONE": 1,
-	"hawkr.payment.v1alpha1.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_RELEASED": 5,
-	"hawkr.payment.v1alpha1.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSED": 4,
-	"hawkr.payment.v1alpha1.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_REVERSING": 3,
-	"hawkr.payment.v1alpha1.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_UNSPECIFIED": 0,
-	"hawkr.payment.v1alpha1.PaymentReversalStatus.PAYMENT_REVERSAL_STATUS_WAITING": 2,
 	"hawkr.payment.v1alpha1.PaymentStatus.PAYMENT_STATUS_ANOMALY": 7,
 	"hawkr.payment.v1alpha1.PaymentStatus.PAYMENT_STATUS_AWAITING_PAYMENT": 2,
 	"hawkr.payment.v1alpha1.PaymentStatus.PAYMENT_STATUS_CANCELED": 5,
@@ -276,21 +279,16 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.payment.v1alpha1.PaymentStatus.PAYMENT_STATUS_PROCESSING": 3,
 	"hawkr.payment.v1alpha1.PaymentStatus.PAYMENT_STATUS_SUCCEEDED": 4,
 	"hawkr.payment.v1alpha1.PaymentStatus.PAYMENT_STATUS_UNSPECIFIED": 0,
-	"hawkr.payment.v1alpha1.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_ANOMALY": 6,
-	"hawkr.payment.v1alpha1.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_DONE": 4,
-	"hawkr.payment.v1alpha1.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_NONE": 1,
-	"hawkr.payment.v1alpha1.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_RELEASED": 5,
-	"hawkr.payment.v1alpha1.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_SENDING": 3,
-	"hawkr.payment.v1alpha1.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_UNSPECIFIED": 0,
-	"hawkr.payment.v1alpha1.PaymentTopupStatus.PAYMENT_TOPUP_STATUS_WAITING": 2,
-	"hawkr.payment.v1alpha1.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_ANOMALY": 4,
-	"hawkr.payment.v1alpha1.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_FAILED": 3,
-	"hawkr.payment.v1alpha1.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_PENDING": 1,
-	"hawkr.payment.v1alpha1.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_SUCCEEDED": 2,
-	"hawkr.payment.v1alpha1.PaymentTransferStatus.PAYMENT_TRANSFER_STATUS_UNSPECIFIED": 0,
 	"hawkr.payment.v1alpha1.RequirementCollection.REQUIREMENT_COLLECTION_PLATFORM": 2,
 	"hawkr.payment.v1alpha1.RequirementCollection.REQUIREMENT_COLLECTION_PROVIDER": 1,
 	"hawkr.payment.v1alpha1.RequirementCollection.REQUIREMENT_COLLECTION_UNSPECIFIED": 0,
+	"hawkr.payment.v1alpha1.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_ACCOUNT_INACTIVE": 2,
+	"hawkr.payment.v1alpha1.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_FACTS_PENDING": 1,
+	"hawkr.payment.v1alpha1.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE": 4,
+	"hawkr.payment.v1alpha1.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED": 3,
+	"hawkr.payment.v1alpha1.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED": 5,
+	"hawkr.payment.v1alpha1.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR": 6,
+	"hawkr.payment.v1alpha1.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_UNSPECIFIED": 0,
 	"hawkr.procurement.v1alpha1.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED": 2,
 	"hawkr.procurement.v1alpha1.CancelDisposition.CANCEL_DISPOSITION_ALREADY_TERMINAL": 3,
 	"hawkr.procurement.v1alpha1.CancelDisposition.CANCEL_DISPOSITION_REQUESTED": 1,
@@ -656,6 +654,9 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "payment.EarningsEntryType": {
 		return paymentEarningsEntryType(num("hawkr.payment.v1alpha1.EarningsEntryType", c.value));
 	}
+	case "payment.EarningsHoldReason": {
+		return paymentEarningsHoldReason(num("hawkr.payment.v1alpha1.EarningsHoldReason", c.value));
+	}
 	case "payment.PaymentAccountStatus": {
 		return paymentPaymentAccountStatus(num("hawkr.payment.v1alpha1.PaymentAccountStatus", c.value));
 	}
@@ -668,23 +669,23 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "payment.PaymentAnomalyResolutionReason": {
 		return paymentPaymentAnomalyResolutionReason(num("hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason", c.value));
 	}
+	case "payment.PaymentMovementKind": {
+		return paymentPaymentMovementKind(num("hawkr.payment.v1alpha1.PaymentMovementKind", c.value));
+	}
+	case "payment.PaymentMovementStatus": {
+		return paymentPaymentMovementStatus(num("hawkr.payment.v1alpha1.PaymentMovementStatus", c.value));
+	}
 	case "payment.PaymentRefundStatus": {
 		return paymentPaymentRefundStatus(num("hawkr.payment.v1alpha1.PaymentRefundStatus", c.value));
-	}
-	case "payment.PaymentReversalStatus": {
-		return paymentPaymentReversalStatus(num("hawkr.payment.v1alpha1.PaymentReversalStatus", c.value));
 	}
 	case "payment.PaymentStatus": {
 		return paymentPaymentStatus(num("hawkr.payment.v1alpha1.PaymentStatus", c.value));
 	}
-	case "payment.PaymentTopupStatus": {
-		return paymentPaymentTopupStatus(num("hawkr.payment.v1alpha1.PaymentTopupStatus", c.value));
-	}
-	case "payment.PaymentTransferStatus": {
-		return paymentPaymentTransferStatus(num("hawkr.payment.v1alpha1.PaymentTransferStatus", c.value));
-	}
 	case "payment.RequirementCollection": {
 		return paymentRequirementCollection(num("hawkr.payment.v1alpha1.RequirementCollection", c.value));
+	}
+	case "payment.SettlementBlockedReason": {
+		return paymentSettlementBlockedReason(num("hawkr.payment.v1alpha1.SettlementBlockedReason", c.value));
 	}
 	case "procurement.CancelDisposition": {
 		return procurementCancelDisposition(num("hawkr.procurement.v1alpha1.CancelDisposition", c.value));

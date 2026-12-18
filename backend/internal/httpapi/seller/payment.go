@@ -190,7 +190,7 @@ func (h *App) GetMyOrderEarnings(ctx context.Context, req *connect.Request[pb.Ge
 	if err != nil {
 		return nil, err
 	}
-	out := &pb.GetMyOrderEarningsResponse{Entries: make([]*paymentpb.EarningsEntry, len(got.Entries)), NetAmount: got.NetAmount}
+	out := &pb.GetMyOrderEarningsResponse{Entries: make([]*paymentpb.EarningsEntry, len(got.Entries)), NetAmount: got.NetAmount, OutstandingAmount: got.Outstanding, HoldReason: rpc.EnumToProto[paymentpb.EarningsHoldReason](got.HoldReason)}
 	for i, e := range got.Entries {
 		out.Entries[i] = earningsToProto(e)
 	}

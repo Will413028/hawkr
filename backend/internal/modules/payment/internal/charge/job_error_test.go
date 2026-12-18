@@ -3,11 +3,9 @@ package charge
 import (
 	"errors"
 	"fmt"
-	"reflect"
 	"testing"
 
 	"github.com/riverqueue/river"
-	"uuid"
 )
 
 func TestOnlyAPermanentTransferErrorCancelsTheJob(t *testing.T) {
@@ -74,38 +72,5 @@ func TestFakeRefusesTheSameTransferKeyWithAnotherAmount(t *testing.T) {
 	}
 	if got := f.TransferAmounts(); len(got) != 2 || got[0] != 100 || got[1] != 60 || f.Transfers() != 1 {
 		t.Fatalf("金額=%v，轉帳 %d 筆", got, f.Transfers())
-	}
-}
-
-func TestAWaitingTransferSnoozesTheJobInsteadOfFailingIt(t *testing.T) {
-	t.Parallel()
-	waiting := fmt.Errorf("外層：%w", &refundsInFlightError{transferID: uuid.New(), refundIDs: []uuid.UUID{uuid.New()}})
-	var snooze *river.JobSnoozeError
-	if err := transferJobResult(waiting); !errors.As(err, &snooze) || snooze.Duration != transferWaitDelay {
-		t.Fatalf("等進行中的退款沒有 snooze：%v", err)
-	}
-	if err := transferJobResult(nil); err != nil {
-		t.Fatalf("成功：%v", err)
-	}
-	other := errors.New("insufficient available funds")
-	if err := transferJobResult(other); !errors.Is(err, other) || errors.As(err, &snooze) {
-		t.Fatalf("其他錯誤不該 snooze：%v", err)
-	}
-	var cancel *river.JobCancelError
-	if err := transferJobResult(fmt.Errorf("%w：被拒絕", ErrPermanent)); !errors.As(err, &cancel) {
-		t.Fatalf("永久失敗沒有取消 job：%v", err)
-	}
-}
-
-func TestTheTransferWakeJobIsDistinctFromTheSnoozedOneByTheRefundID(t *testing.T) {
-	t.Parallel()
-	for _, name := range []string{"TransferID", "WakeRefundID"} {
-		field, ok := reflect.TypeOf(TransferArgs{}).FieldByName(name)
-		if !ok || field.Tag.Get("river") != "unique" {
-			t.Fatalf("%s 不在唯一鍵內：%v", name, field.Tag)
-		}
-	}
-	if opts := (TransferArgs{}).InsertOpts(); !opts.UniqueOpts.ByArgs {
-		t.Fatalf("轉帳 job 不依參數去重：%+v", opts.UniqueOpts)
 	}
 }

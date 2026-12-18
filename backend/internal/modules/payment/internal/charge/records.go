@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"uuid"
 
@@ -82,44 +83,128 @@ func (s *Service) ListPayments(ctx context.Context, f model.PaymentFilter, after
 	return out, nil
 }
 
-func (s *Service) ListTransfers(ctx context.Context, f model.TransferFilter, after *model.RecordCursor, size int32) (model.TransferRecordPage, error) {
-	if f.Status != "" && !slices.Contains(model.TransferStatusValues(), f.Status) {
-		return model.TransferRecordPage{}, apperr.InvalidInputOn([]string{"Status"}, "轉帳狀態不合")
+func (s *Service) ListMovements(ctx context.Context, f model.MovementFilter, after *model.RecordCursor, size int32) (model.MovementRecordPage, error) {
+	if f.Status != "" && !slices.Contains(model.MovementStatusValues(), f.Status) {
+		return model.MovementRecordPage{}, apperr.InvalidInputOn([]string{"Status"}, "移動狀態不合")
+	}
+	if f.Kind != "" && !slices.Contains(model.MovementKindValues(), f.Kind) {
+		return model.MovementRecordPage{}, apperr.InvalidInputOn([]string{"Kind"}, "移動種類不合")
 	}
 	size, start, err := pageWindow(size, after, f.OrderNo)
 	if err != nil {
-		return model.TransferRecordPage{}, err
+		return model.MovementRecordPage{}, err
 	}
-	rows, err := store.New(s.d.DB.Conn(ctx)).AdminListTransfers(ctx, store.AdminListTransfersParams{Status: string(f.Status), OrderNo: f.OrderNo, AfterID: start, MaxRows: size + 1})
+	rows, err := store.New(s.d.DB.Conn(ctx)).AdminListMovements(ctx, store.AdminListMovementsParams{Status: string(f.Status), Kind: string(f.Kind), OrderNo: f.OrderNo, AfterID: start, MaxRows: size + 1})
 	if err != nil {
-		return model.TransferRecordPage{}, fmt.Errorf("charge：列出轉帳：%w", err)
+		return model.MovementRecordPage{}, fmt.Errorf("charge：列出移動：%w", err)
 	}
 	more := len(rows) > int(size)
 	if more {
 		rows = rows[:size]
 	}
-	out := model.TransferRecordPage{Records: make([]model.TransferRecord, len(rows))}
+	out := model.MovementRecordPage{Records: make([]model.MovementRecord, len(rows))}
 	for i, r := range rows {
-		rec := model.TransferRecord{
-			Transfer: model.Transfer{
-				ID: r.ID, PaymentOrderID: r.PaymentOrderID, StoreID: r.StoreID, Amount: r.Amount, ReversedAmount: r.ReversedAmount,
-				Status: model.TransferStatus(r.Status), CreatedAt: r.CreatedAt,
+		out.Records[i] = model.MovementRecord{
+			Movement: model.Movement{
+				ID: r.ID, PaymentOrderID: r.PaymentOrderID, StoreID: r.StoreID, Kind: model.MovementKind(r.Kind), TargetMovementID: r.TargetMovementID, Amount: r.Amount,
+				Status: model.MovementStatus(r.Status), FailureReason: derefString(r.FailureReason), ProviderErrorCode: derefString(r.ProviderErrorCode), CreatedAt: r.CreatedAt,
 			},
-			PaymentID: r.PaymentID,
-			OrderNo:   r.OrderNo,
+			PaymentID: r.PaymentID, OrderNo: r.OrderNo, ExternalID: derefString(r.ExternalID),
 		}
-		if r.FailureReason != nil {
-			rec.FailureReason = *r.FailureReason
-		}
-		if r.ExternalTransferID != nil {
-			rec.ExternalTransferID = *r.ExternalTransferID
-		}
-		out.Records[i] = rec
 	}
 	if len(rows) > 0 {
 		out.Next = next(more, rows[len(rows)-1].ID)
 	}
 	return out, nil
+}
+
+func toMovement(m store.PaymentMovement, storeID int64) model.Movement {
+	return model.Movement{
+		ID: m.ID, PaymentOrderID: m.PaymentOrderID, StoreID: storeID, Kind: model.MovementKind(m.Kind), TargetMovementID: m.TargetMovementID, Amount: m.Amount,
+		Status: model.MovementStatus(m.Status), FailureReason: derefString(m.FailureReason), ProviderErrorCode: derefString(m.ProviderErrorCode), CreatedAt: m.CreatedAt,
+	}
+}
+
+func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSettlementFilter, after *model.BlockedCursor, size int32) (model.BlockedSettlementPage, error) {
+	if f.Reason != "" && !slices.Contains(model.SettleBlockedReasonValues(), f.Reason) {
+		return model.BlockedSettlementPage{}, apperr.InvalidInputOn([]string{"Reason"}, "原因不合")
+	}
+	if f.Reason == model.SettleAccountInactive {
+		return model.BlockedSettlementPage{}, apperr.InvalidInputOn([]string{"Reason"}, "收款帳戶未開通的訂單不列在這張清單")
+	}
+	if len(f.OrderNo) > 64 {
+		return model.BlockedSettlementPage{}, apperr.InvalidInputOn([]string{"OrderNo"}, "訂單編號長度不合")
+	}
+	size, err := pagination.PageSize(size, model.DefaultRecordPageSize, model.MaxRecordPageSize)
+	if err != nil {
+		return model.BlockedSettlementPage{}, err
+	}
+	params := store.AdminListBlockedSettlementsParams{
+		WaitingBefore: s.d.Now().UTC().Add(-WaitingListAfter), Reason: string(f.Reason), OrderNo: f.OrderNo, MaxRows: size + 1,
+	}
+	if after != nil {
+		params.AfterBlockedAt, params.AfterID = after.BlockedAt, after.ID
+	}
+	q := store.New(s.d.DB.Conn(ctx))
+	rows, err := q.AdminListBlockedSettlements(ctx, params)
+	if err != nil {
+		return model.BlockedSettlementPage{}, fmt.Errorf("charge：列出待補或待收回的訂單：%w", err)
+	}
+	more := len(rows) > int(size)
+	if more {
+		rows = rows[:size]
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+	}
+	refused, err := q.LastRefusedMovements(ctx, ids)
+	if err != nil {
+		return model.BlockedSettlementPage{}, fmt.Errorf("charge：讀最近一次被拒的移動：%w", err)
+	}
+	refusedOf := make(map[uuid.UUID]store.PaymentMovement, len(refused))
+	for _, m := range refused {
+		refusedOf[m.PaymentOrderID] = m
+	}
+	out := model.BlockedSettlementPage{Settlements: make([]model.BlockedSettlement, len(rows))}
+	for i, r := range rows {
+		item := model.BlockedSettlement{
+			PaymentOrderID: r.ID, PaymentID: r.PaymentID, OrderNo: r.OrderNo, StoreID: r.StoreID,
+			Reason: model.SettleBlockedReason(derefString(r.SettleBlockedReason)), BlockedAt: r.StreakStart,
+		}
+		if m, ok := refusedOf[r.ID]; ok {
+			mv := toMovement(m, r.StoreID)
+			item.LastRefused = &mv
+		}
+		order, err := q.PaymentOrderByID(ctx, r.ID)
+		if err != nil {
+			return model.BlockedSettlementPage{}, err
+		}
+		refunds, err := q.RefundTotals(ctx, r.ID)
+		if err != nil {
+			return model.BlockedSettlementPage{}, err
+		}
+		moved, err := q.MovedTotals(ctx, r.ID)
+		if err != nil {
+			return model.BlockedSettlementPage{}, err
+		}
+		if diff := entitlementOf(order.Amount, refunds, moved).difference(); diff != 0 {
+			item.Outstanding = &diff
+		}
+		out.Settlements[i] = item
+	}
+	if more && len(rows) > 0 {
+		last := rows[len(rows)-1]
+		out.Next = &model.BlockedCursor{BlockedAt: derefTime(last.SettleBlockedAt), ID: last.ID}
+	}
+	return out, nil
+}
+
+func derefTime(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return *t
 }
 
 func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *model.RecordCursor, size int32) (model.RefundRecordPage, error) {
@@ -139,35 +224,15 @@ func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *
 	if more {
 		rows = rows[:size]
 	}
-	ids := make([]uuid.UUID, len(rows))
-	for i, r := range rows {
-		ids[i] = r.ID
-	}
-	revs, err := q.AdminRefundReversals(ctx, ids)
-	if err != nil {
-		return model.RefundRecordPage{}, fmt.Errorf("charge：列出退款的撤回列：%w", err)
-	}
-	byRefund := make(map[uuid.UUID][]model.ReversalRecord, len(rows))
-	for _, v := range revs {
-		rec := model.ReversalRecord{ID: v.ID, Seq: v.Seq, Amount: v.Amount, Status: model.ReversalStatus(v.Status), CreatedAt: v.CreatedAt}
-		if v.Reason != nil {
-			rec.Reason = *v.Reason
-		}
-		if v.ExternalID != nil {
-			rec.ExternalID = *v.ExternalID
-		}
-		byRefund[v.RefundID] = append(byRefund[v.RefundID], rec)
-	}
 	out := model.RefundRecordPage{Records: make([]model.RefundRecord, len(rows))}
 	for i, r := range rows {
 		rec := model.RefundRecord{
 			Refund: model.Refund{
 				ID: r.ID, PaymentOrderID: r.PaymentOrderID, OrderNo: r.OrderNo, RequestKey: r.RequestKey, Amount: r.Amount, Auto: r.Auto, Status: model.RefundStatus(r.Status),
-				ReversalAmount: r.ReversalAmount, ReversalStatus: model.ReversalStatus(r.ReversalStatus), TopupStatus: model.TopupStatus(r.TopupStatus), CreatedAt: r.CreatedAt,
+				CreatedAt: r.CreatedAt,
 			},
 			PaymentID: r.PaymentID,
 			OrderNo:   r.OrderNo,
-			Reversals: byRefund[r.ID],
 		}
 		if r.FailureReason != nil {
 			rec.FailureReason = *r.FailureReason

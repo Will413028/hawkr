@@ -152,6 +152,8 @@ type Provider interface {
 
 	FindReversal(ctx context.Context, externalTransferID, attemptID string) (ReversalSnapshot, bool, error)
 
+	ListReversals(ctx context.Context, externalTransferID string) ([]ReversalSnapshot, error)
+
 	ParseEvent(header http.Header, body []byte) (Event, error)
 }
 
@@ -159,6 +161,10 @@ var (
 	ErrPermanent = errors.New("charge: permanent failure")
 
 	ErrRetryableRefusal = errors.New("charge: retryable refusal")
+
+	ErrThrottled = errors.New("charge: provider throttled the call")
+
+	ErrPlatformBalance = errors.New("charge: platform balance is insufficient")
 
 	ErrInvalidEvent = errors.New("charge: invalid event")
 
@@ -176,6 +182,17 @@ func (e *AuthRejectedError) Error() string {
 }
 
 func (e *AuthRejectedError) Unwrap() error { return e.Err }
+
+type RefusalError struct {
+	Code string
+	Err  error
+}
+
+func (e *RefusalError) Error() string {
+	return "charge: provider 拒絕：" + e.Code + "：" + e.Err.Error()
+}
+
+func (e *RefusalError) Unwrap() error { return e.Err }
 
 type Order struct {
 	OrderNo string

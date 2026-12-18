@@ -16,21 +16,18 @@ func TestEarningsStatusCoversEverySourceStatus(t *testing.T) {
 		want model.EarningsStatus
 	}
 	var cases []c
-	for _, s := range model.TransferStatusValues() {
-		want := map[model.TransferStatus]model.EarningsStatus{
-			model.TransferSucceeded: model.EarningsCompleted, model.TransferFailed: model.EarningsFailed,
-			model.TransferPending: model.EarningsPending, model.TransferAnomaly: model.EarningsPending,
-		}[s]
-		cases = append(cases, c{model.EarningsTransfer, string(s), want})
+	for _, kind := range []model.EarningsType{model.EarningsTransfer, model.EarningsReversal} {
+		for _, st := range model.MovementStatusValues() {
+			want := map[model.MovementStatus]model.EarningsStatus{
+				model.MovementSucceeded: model.EarningsCompleted, model.MovementFailed: model.EarningsFailed,
+				model.MovementCalling: model.EarningsPending, model.MovementAnomaly: model.EarningsPending,
+			}[st]
+			cases = append(cases, c{kind, string(st), want})
+		}
 	}
 	cases = append(cases,
-		c{model.EarningsReversal, "REVERSED", model.EarningsCompleted},
-		c{model.EarningsReversal, "REVERSING", model.EarningsPending},
-		c{model.EarningsReversal, "ANOMALY", model.EarningsPending},
-		c{model.EarningsTopUp, "DONE", model.EarningsCompleted},
-		c{model.EarningsTopUp, "WAITING", model.EarningsPending},
-		c{model.EarningsTopUp, "SENDING", model.EarningsPending},
-		c{model.EarningsTopUp, "ANOMALY", model.EarningsPending},
+		c{model.EarningsOrder, "", model.EarningsCompleted},
+		c{model.EarningsRefund, "SUCCEEDED", model.EarningsCompleted},
 	)
 	for _, tc := range cases {
 		got, err := earningsStatus(tc.kind, tc.raw)
@@ -38,7 +35,7 @@ func TestEarningsStatusCoversEverySourceStatus(t *testing.T) {
 			t.Errorf("%s/%s = %q, %v，預期 %q", tc.kind, tc.raw, got, err, tc.want)
 		}
 	}
-	for _, bad := range []c{{model.EarningsReversal, "RELEASED", ""}, {model.EarningsReversal, "NONE", ""}, {model.EarningsReversal, "WAITING", ""}, {model.EarningsTopUp, "NONE", ""}, {model.EarningsTopUp, "RELEASED", ""}, {"OTHER", "DONE", ""}} {
+	for _, bad := range []c{{model.EarningsReversal, "RELEASED", ""}, {model.EarningsTransfer, "PENDING", ""}, {"OTHER", "DONE", ""}} {
 		if got, err := earningsStatus(bad.kind, bad.raw); err == nil {
 			t.Errorf("%s/%s 應該回錯誤，得到 %q", bad.kind, bad.raw, got)
 		}

@@ -12,30 +12,16 @@ import (
 
 func earningsStatus(kind model.EarningsType, raw string) (model.EarningsStatus, error) {
 	switch kind {
-	case model.EarningsTransfer:
-		switch model.TransferStatus(raw) {
-		case model.TransferSucceeded:
+	case model.EarningsOrder, model.EarningsRefund:
+		return model.EarningsCompleted, nil
+	case model.EarningsTransfer, model.EarningsReversal:
+		switch model.MovementStatus(raw) {
+		case model.MovementSucceeded:
 			return model.EarningsCompleted, nil
-		case model.TransferFailed:
+		case model.MovementFailed:
 			return model.EarningsFailed, nil
-		case model.TransferPending, model.TransferAnomaly:
+		case model.MovementCalling, model.MovementAnomaly:
 			return model.EarningsPending, nil
-		}
-	case model.EarningsReversal:
-		switch model.ReversalStatus(raw) {
-		case model.ReversalReversed:
-			return model.EarningsCompleted, nil
-		case model.ReversalReversing, model.ReversalAnomaly:
-			return model.EarningsPending, nil
-		case model.ReversalNone, model.ReversalWaiting, model.ReversalReleased:
-		}
-	case model.EarningsTopUp:
-		switch model.TopupStatus(raw) {
-		case model.TopupDone:
-			return model.EarningsCompleted, nil
-		case model.TopupWaiting, model.TopupSending, model.TopupAnomaly:
-			return model.EarningsPending, nil
-		case model.TopupNone, model.TopupReleased:
 		}
 	}
 	return "", fmt.Errorf("charge：入帳帳本不認得的來源狀態 %s/%s", kind, raw)
@@ -69,7 +55,7 @@ func (s *Service) ListEarnings(ctx context.Context, storeID int64, f model.Earni
 		if err != nil {
 			return model.EarningsPage{}, err
 		}
-		out.Entries[i] = model.EarningsEntry{ID: r.ID, Type: kind, OrderNo: r.OrderNo, Amount: r.Amount, Status: status, CreatedAt: r.CreatedAt}
+		out.Entries[i] = model.EarningsEntry{ID: r.ID, Type: kind, OrderNo: r.OrderNo, Amount: r.Amount, Status: status, CreatedAt: derefTime(r.CreatedAt)}
 	}
 	if len(rows) > 0 {
 		out.Next = next(more, rows[len(rows)-1].ID)
@@ -99,14 +85,43 @@ func (s *Service) OrderEarnings(ctx context.Context, storeID int64, orderNo stri
 			return model.OrderEarnings{}, err
 		}
 		for _, e := range page.Entries {
-			if e.Status == model.EarningsCompleted {
+			if e.Status == model.EarningsCompleted && (e.Type == model.EarningsTransfer || e.Type == model.EarningsReversal) {
 				out.NetAmount += e.Amount
 			}
 		}
 		out.Entries = append(out.Entries, page.Entries...)
 		if page.Next == nil {
-			return out, nil
+			return s.withOutstanding(ctx, storeID, orderNo, out)
 		}
 		after = page.Next
 	}
+}
+
+func (s *Service) withOutstanding(ctx context.Context, storeID int64, orderNo string, out model.OrderEarnings) (model.OrderEarnings, error) {
+	q := store.New(s.d.DB.Conn(ctx))
+	row, err := q.SellerOrderSettlement(ctx, store.SellerOrderSettlementParams{StoreID: storeID, OrderNo: orderNo})
+	if err != nil {
+		return model.OrderEarnings{}, fmt.Errorf("charge：讀訂單應收的撥款狀態：%w", err)
+	}
+	if row.ReleasedAt == nil {
+		return out, nil
+	}
+	refunds, err := q.RefundTotals(ctx, row.ID)
+	if err != nil {
+		return model.OrderEarnings{}, err
+	}
+	moved, err := q.MovedTotals(ctx, row.ID)
+	if err != nil {
+		return model.OrderEarnings{}, err
+	}
+	diff := entitlementOf(row.Amount, refunds, moved).difference()
+	if diff == 0 {
+		return out, nil
+	}
+	out.Outstanding = &diff
+	out.HoldReason = model.HoldProcessing
+	if row.SettleBlockedReason != nil && *row.SettleBlockedReason == string(model.SettleAccountInactive) {
+		out.HoldReason = model.HoldPayoutAccountInactive
+	}
+	return out, nil
 }

@@ -13,7 +13,8 @@
   - webhook：`ReceiveEvent`（HTTP 入口 `POST /webhooks/stripe`，`internal/httpapi/payment`）；付款事件 `ReceivePaymentEvent`（`POST /webhooks/stripe-payments`，獨立的 destination 與簽章密鑰）。
   - 付款：`CreatePayment(buyerID, orderNos)`（一次結帳的 N 張訂單，過渡期一張）、`GetPayment`（買家，§9）、`ChargeConfigured`；job 的內容 `CreatePaymentIntent`、`SyncPayment`、`SweepPayments` 給 worker 與測試。
   - 服務間讀取與關閉（過渡期 legacy paymentserver 用，§13）：`PaymentByOrderNo`、`PaymentsByOrderNos`、`RefundByRequestKey`、`RefundsByRequestKeys`、`LatestRefundsByOrderNos`、`CloseOrderPayment`；job 的內容 `CloseOrderPaymentAttempt`。
-  - 退款：`CreatePaymentRefund`（§12）；job 的內容 `RefundPayment`、`SyncPaymentRefund`、`ReversePaymentTransfer` 給 worker 與測試。
+  - 退款：`CreatePaymentRefund`（§12）；job 的內容 `RefundPayment`、`SyncPaymentRefund` 給 worker 與測試。
+  - 賣家款項（§10）：`ReleaseOrderSettlement`（放行）、`RetryOrderSettlement`（後台重新嘗試）、`OrdersWaitingForAccount`、`ListPaymentMovements`、`ListBlockedSettlements`；job 的內容 `SendMovement`、`RunSettle` 給 worker 與測試。
   - 事件：`PayoutAccountChanged`、`PaymentChanged`、`RefundChanged`、`AutoRefundCompleted`（§5）。
 - 擁有者鍵是 `store_id`（seller 的店家；不建跨 schema FK）。出現第二種擁有者時再通用化（D28）。payment 是葉節點，不讀 seller：擁有者是否營運中經組裝點注入的 `Owners`（internal/app 以 `seller.Module.Store` 實作）。
 - 不在本模組：開通閘門（seller 的 `store_requirement_flags`，讀 seller 自存的副本）、防詐 hash（seller 的 `account_identity_hashes`）、可曝光公告（seller）、webhook inbox 的表與派送（platform 的 `internal/platform/inbox`，D29）。
@@ -46,12 +47,12 @@
 
 ## 4. 後台
 
-- `GetPaymentAccount` 讀擁有者的帳戶（沒有回 `NOT_FOUND`）；`RefreshPaymentAccount` 同步重讀並回最新帳戶，走賣家同一條路徑（沒有 provider、還沒完成建立或帳戶在等待關閉回 `FAILED_PRECONDITION`，窗內與失敗的結果同賣家：`RESOURCE_EXHAUSTED`、`UNAVAILABLE`）；`RetryPaymentAccountCreate` 只有建立失敗的列可以重試（其他狀態 `FAILED_PRECONDITION`）；`RetryPaymentAccountPurge` 只有清理進終局的列可以（其他狀態 `FAILED_PRECONDITION`）：清除終局、等待清理的時刻重設成現在並重排清理；`DeletePaymentAccountMapping` 只有清理進終局的列可以（其他狀態 `FAILED_PRECONDITION`，沒有列 `NOT_FOUND`）：在同一個 transaction 寫紀錄並刪列，操作的管理員取自呼叫者，不呼叫 provider，需要 `payment.accounts.delete_mapping`（與 `.retry_purge` 分開）。後台卡片 `PaymentAccountCard` 在終局時於「重試建立」的位置顯示被擋下的原因與時間（`purge_blocked_reason`、`purge_blocked_time`）與兩個按鈕「重試關閉」「已在金流商處理，刪除對應」（後者先確認，`PaymentMappingDeleteDialog`）；待辦 `PAYMENT_ACCOUNT_PURGE_STUCK` 的標題是「處理無法關閉的收款帳戶」，連到同一個卡片錨點。
+- `GetPaymentAccount` 讀擁有者的帳戶（沒有回 `NOT_FOUND`）；`RefreshPaymentAccount` 同步重讀並回最新帳戶，走賣家同一條路徑（沒有 provider、還沒完成建立或帳戶在等待關閉回 `FAILED_PRECONDITION`，窗內與失敗的結果同賣家：`RESOURCE_EXHAUSTED`、`UNAVAILABLE`）；`RetryPaymentAccountCreate` 只有建立失敗的列可以重試（其他狀態 `FAILED_PRECONDITION`）；`RetryPaymentAccountPurge` 只有清理進終局的列可以（其他狀態 `FAILED_PRECONDITION`）：清除終局、等待清理的時刻重設成現在並重排清理；`DeletePaymentAccountMapping` 只有清理進終局的列可以（其他狀態 `FAILED_PRECONDITION`，沒有列 `NOT_FOUND`）：在同一個 transaction 寫紀錄並刪列，操作的管理員取自呼叫者，不呼叫 provider，需要 `payment.accounts.delete_mapping`（與 `.retry_purge` 分開）。後台卡片 `PaymentAccountCard` 顯示 `waiting_account_order_count`（這家店已放行、等收款帳戶開通的訂單數，§10）；在終局時於「重試建立」的位置顯示被擋下的原因與時間（`purge_blocked_reason`、`purge_blocked_time`）與兩個按鈕「重試關閉」「已在金流商處理，刪除對應」（後者先確認，`PaymentMappingDeleteDialog`）；待辦 `PAYMENT_ACCOUNT_PURGE_STUCK` 的標題是「處理無法關閉的收款帳戶」，連到同一個卡片錨點。
 
 ## 5. 事件
 
 - `PayoutAccountChanged{OccurredAt, StoreID, Provider, TransfersActive, BankFingerprints}`：同步 job 寫快照的 transaction 內每次都發布（fingerprint 可能在轉帳能力不變時改變）。seller 的同 transaction 訂閱者把 `TransfersActive` 複製到開通閘門的副本、把 fingerprint 寫成防詐 hash（D12），轉帳能力有變時重新公告。訂閱者失敗時整筆同步 rollback，River 重試。
 - `PaymentChanged{OccurredAt, PaymentID, BuyerID, Amount（總額）, Orders（訂單應收：訂單編號、店家、金額）, Provider, Status, Previous, PaidAt, LastError}`（D13；舊事件 relay 依 `Orders` 一張訂單一則）：付款的快照寫入、狀態與寫入前不同的 transaction 內發布（重複讀取與重複事件不重發）。訂單一方據此得知付款成功或取消，並在訂單已不可付時發起自動退款（D5 修訂）；payment 不讀訂單狀態。訂閱者同 transaction，只做原子的狀態變更或排 job。
 
-- `RefundChanged{OccurredAt, RefundID, PaymentID, OrderNo, StoreID, BuyerID, Amount, Auto, RequestKey, Status, Previous, FailureReason}`（`OrderNo`、`StoreID` 是退款所屬訂單應收的）：退款進入終局（`SUCCEEDED`、`FAILED`）的 transaction 內發布（呼叫成功、查回找到、重讀 `REFUNDING`、退款的永久失敗與查無；撤回的結果不發這個事件，撤回的永久失敗與「退款失敗而撤回已落地」發 `MoneyAnomaly`；人工結案不發，由後台入口負責回報）。訂單與售後一方據此得知結果（舊事件 `refund.succeeded`、`refund.failed` 的來源，步驟 4 的 relay 轉送）；`RequestKey` 是呼叫端建立退款時給的冪等鍵。
+- `RefundChanged{OccurredAt, RefundID, PaymentID, OrderNo, StoreID, BuyerID, Amount, Auto, RequestKey, Status, Previous, FailureReason}`（`OrderNo`、`StoreID` 是退款所屬訂單應收的）：退款進入終局（`SUCCEEDED`、`FAILED`）的 transaction 內發布（呼叫成功、查回找到、重讀 `REFUNDING`、退款的永久失敗與查無；移動的結果不發這個事件，也沒有 `MoneyAnomaly`（已刪除，需要人看的情況寫 error log、後台讀列上的狀態，§10）；人工結案不發，由後台入口負責回報）。訂單與售後一方據此得知結果（舊事件 `refund.succeeded`、`refund.failed` 的來源，步驟 4 的 relay 轉送）；`RequestKey` 是呼叫端建立退款時給的冪等鍵。
 - `AutoRefundCompleted{OccurredAt, RefundID, PaymentID, OrderNo, StoreID, BuyerID, Amount}`：自動退款（`Auto`）成功的 transaction 內發布（計畫 D5），由 notification 模組（A8）訂閱以通知買家；失敗的自動退款只發 `RefundChanged`。同 transaction 的訂閱者只做原子的狀態變更或排 job。

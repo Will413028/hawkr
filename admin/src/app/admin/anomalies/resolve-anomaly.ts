@@ -1,43 +1,32 @@
 import type {
 	Payment,
+	PaymentMovement,
 	PaymentRefund,
-	PaymentTransfer,
 } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
 import {
 	PaymentAnomalyKind,
 	PaymentAnomalyOutcome,
 	PaymentAnomalyResolutionReason,
+	PaymentMovementStatus,
 	PaymentRefundStatus,
-	PaymentReversalStatus,
 	PaymentStatus,
-	PaymentTopupStatus,
-	PaymentTransferStatus,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { paymentPaymentAnomalyResolutionReason } from "@hawkr/ui-text/keys";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 
-export type ResolveSlot =
-	| "payment"
-	| "transfer"
-	| "refund"
-	| "reversal"
-	| "topup";
+export type ResolveSlot = "payment" | "refund" | "movement";
 
 export const TARGET_NOUN: Readonly<Record<ResolveSlot, string>> = {
 	payment: "付款",
-	transfer: "轉帳",
 	refund: "退款",
-	reversal: "收回",
-	topup: "補差額",
+	movement: "轉帳或收回",
 };
 
 const KIND_OF_SLOT: Readonly<Record<ResolveSlot, PaymentAnomalyKind>> = {
 	payment: PaymentAnomalyKind.PAYMENT,
-	transfer: PaymentAnomalyKind.TRANSFER,
 	refund: PaymentAnomalyKind.REFUND,
-	reversal: PaymentAnomalyKind.REVERSAL,
-	topup: PaymentAnomalyKind.TOPUP,
+	movement: PaymentAnomalyKind.MOVEMENT,
 };
 
 export interface ResolveTarget {
@@ -102,26 +91,16 @@ export function paymentResolveTargets(p: Payment): ResolveTarget[] {
 		: [];
 }
 
-export function transferResolveTargets(t: PaymentTransfer): ResolveTarget[] {
-	return t.status === PaymentTransferStatus.ANOMALY
-		? [{ slot: "transfer", id: t.id }]
+export function movementResolveTargets(m: PaymentMovement): ResolveTarget[] {
+	return m.status === PaymentMovementStatus.ANOMALY
+		? [{ slot: "movement", id: m.id }]
 		: [];
 }
 
 export function refundResolveTargets(r: PaymentRefund): ResolveTarget[] {
-	const targets: ResolveTarget[] = [];
-	if (r.status === PaymentRefundStatus.ANOMALY) {
-		targets.push({ slot: "refund", id: r.id });
-	}
-	for (const reversal of r.reversals) {
-		if (reversal.status === PaymentReversalStatus.ANOMALY) {
-			targets.push({ slot: "reversal", id: reversal.id });
-		}
-	}
-	if (r.topupStatus === PaymentTopupStatus.ANOMALY) {
-		targets.push({ slot: "topup", id: r.id });
-	}
-	return targets;
+	return r.status === PaymentRefundStatus.ANOMALY
+		? [{ slot: "refund", id: r.id }]
+		: [];
 }
 
 export function validateResolveDraft(

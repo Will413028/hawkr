@@ -62,54 +62,25 @@ func enqueueCancel(ctx context.Context, jc jobs.Enqueuer, attemptID uuid.UUID) e
 	return jc.Enqueue(ctx, args, &opts)
 }
 
-type TransferArgs struct {
-	TransferID   uuid.UUID `json:"transfer_id" river:"unique"`
-	WakeRefundID uuid.UUID `json:"wake_refund_id" river:"unique"`
+type MovementArgs struct {
+	MovementID uuid.UUID `json:"movement_id" river:"unique"`
 }
 
-func (TransferArgs) Kind() string { return "payment.transfer_create" }
+func (MovementArgs) Kind() string { return "payment.movement_send" }
 
-func (TransferArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
+func (MovementArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
 
-func enqueueTransfer(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) error {
-	args := TransferArgs{TransferID: id}
+func enqueueMovement(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) error {
+	args := MovementArgs{MovementID: id}
 	opts := args.InsertOpts()
 	return jc.Enqueue(ctx, args, &opts)
 }
 
-func enqueueTransferWake(ctx context.Context, jc jobs.Enqueuer, id, refundID uuid.UUID) error {
-	args := TransferArgs{TransferID: id, WakeRefundID: refundID}
-	opts := args.InsertOpts()
-	return jc.Enqueue(ctx, args, &opts)
-}
+type SettleRunArgs struct{}
 
-type ReversalArgs struct {
-	RefundID uuid.UUID `json:"refund_id" river:"unique"`
-}
+func (SettleRunArgs) Kind() string { return "payment.settle_run" }
 
-func (ReversalArgs) Kind() string { return "payment.transfer_reversal" }
-
-func (ReversalArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
-
-func enqueueReversal(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) error {
-	args := ReversalArgs{RefundID: id}
-	opts := args.InsertOpts()
-	return jc.Enqueue(ctx, args, &opts)
-}
-
-type TopupArgs struct {
-	RefundID uuid.UUID `json:"refund_id" river:"unique"`
-}
-
-func (TopupArgs) Kind() string { return "payment.transfer_topup" }
-
-func (TopupArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
-
-func enqueueTopup(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) error {
-	args := TopupArgs{RefundID: id}
-	opts := args.InsertOpts()
-	return jc.Enqueue(ctx, args, &opts)
-}
+func (SettleRunArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(1) }
 
 type RefundArgs struct {
 	RefundID uuid.UUID `json:"refund_id" river:"unique"`
@@ -150,15 +121,6 @@ const resyncDelay = 2 * time.Second
 const pollInterval = 15 * time.Minute
 
 const closeWaitDelay = 5 * time.Minute
-
-const transferWaitDelay = pollInterval
-
-func transferJobResult(err error) error {
-	if errors.Is(err, errRefundsInFlight) {
-		return river.JobSnooze(transferWaitDelay)
-	}
-	return jobError(err)
-}
 
 func jobError(err error) error {
 	if errors.Is(err, ErrPermanent) {
@@ -207,38 +169,27 @@ func (w *cancelWorker) Work(ctx context.Context, job *river.Job[CancelArgs]) err
 
 func (w *cancelWorker) Timeout(*river.Job[CancelArgs]) time.Duration { return jobTimeout }
 
-type transferWorker struct {
-	river.WorkerDefaults[TransferArgs]
+type movementWorker struct {
+	river.WorkerDefaults[MovementArgs]
 	service *Service
 }
 
-func (w *transferWorker) Work(ctx context.Context, job *river.Job[TransferArgs]) error {
-	return transferJobResult(w.service.Transfer(ctx, job.Args.TransferID, job.Attempt >= job.MaxAttempts))
+func (w *movementWorker) Work(ctx context.Context, job *river.Job[MovementArgs]) error {
+	return jobError(w.service.SendMovement(ctx, job.Args.MovementID, job.Attempt >= job.MaxAttempts))
 }
 
-func (w *transferWorker) Timeout(*river.Job[TransferArgs]) time.Duration { return jobTimeout }
+func (w *movementWorker) Timeout(*river.Job[MovementArgs]) time.Duration { return jobTimeout }
 
-type reversalWorker struct {
-	river.WorkerDefaults[ReversalArgs]
+type settleRunWorker struct {
+	river.WorkerDefaults[SettleRunArgs]
 	service *Service
 }
 
-func (w *reversalWorker) Work(ctx context.Context, job *river.Job[ReversalArgs]) error {
-	return jobError(w.service.Reverse(ctx, job.Args.RefundID, job.Attempt >= job.MaxAttempts))
+func (w *settleRunWorker) Work(ctx context.Context, _ *river.Job[SettleRunArgs]) error {
+	return w.service.RunSettle(ctx)
 }
 
-func (w *reversalWorker) Timeout(*river.Job[ReversalArgs]) time.Duration { return jobTimeout }
-
-type topupWorker struct {
-	river.WorkerDefaults[TopupArgs]
-	service *Service
-}
-
-func (w *topupWorker) Work(ctx context.Context, job *river.Job[TopupArgs]) error {
-	return jobError(w.service.TopUp(ctx, job.Args.RefundID, job.Attempt >= job.MaxAttempts))
-}
-
-func (w *topupWorker) Timeout(*river.Job[TopupArgs]) time.Duration { return jobTimeout }
+func (w *settleRunWorker) Timeout(*river.Job[SettleRunArgs]) time.Duration { return settleMaxRun }
 
 type refundWorker struct {
 	river.WorkerDefaults[RefundArgs]
@@ -286,20 +237,26 @@ func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &syncWorker{service: s})
 	river.AddWorker(workers, &cancelWorker{service: s})
 	river.AddWorker(workers, &closeWorker{service: s})
-	river.AddWorker(workers, &transferWorker{service: s})
-	river.AddWorker(workers, &reversalWorker{service: s})
-	river.AddWorker(workers, &topupWorker{service: s})
+	river.AddWorker(workers, &movementWorker{service: s})
+	river.AddWorker(workers, &settleRunWorker{service: s})
 	river.AddWorker(workers, &refundWorker{service: s})
 	river.AddWorker(workers, &refundSyncWorker{service: s})
 	river.AddWorker(workers, &sweepWorker{service: s})
 }
 
 func (s *Service) PeriodicJobs() []*river.PeriodicJob {
-	return []*river.PeriodicJob{river.NewPeriodicJob(
-		river.PeriodicInterval(pollInterval),
-		func() (river.JobArgs, *river.InsertOpts) { return SweepArgs{}, nil },
-		&river.PeriodicJobOpts{ID: "payment.charge_sweep", RunOnStart: true},
-	)}
+	return []*river.PeriodicJob{
+		river.NewPeriodicJob(
+			river.PeriodicInterval(pollInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return SweepArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "payment.charge_sweep", RunOnStart: true},
+		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(SettleInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return SettleRunArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "payment.settle_run", RunOnStart: true},
+		),
+	}
 }
 
 func (s *Service) Sweep(ctx context.Context) (created, synced int, err error) {
@@ -334,46 +291,12 @@ func (s *Service) Sweep(ctx context.Context) (created, synced int, err error) {
 	}
 	after = uuid.Nil()
 	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).PendingTransferIDs(ctx, store.PendingTransferIDsParams{IdleBefore: createBefore, AfterID: after, Batch: sweepBatch})
+		ids, err := store.New(s.d.DB.Conn(ctx)).CallingMovementIDs(ctx, store.CallingMovementIDsParams{IdleBefore: createBefore, AfterID: after, Batch: sweepBatch})
 		if err != nil {
 			return created, synced, err
 		}
 		for _, id := range ids {
-			if err := queue(enqueueTransfer, id); err != nil {
-				return created, synced, err
-			}
-			created++
-			after = id
-		}
-		if len(ids) < sweepBatch {
-			break
-		}
-	}
-	after = uuid.Nil()
-	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).ReversingRefundIDs(ctx, store.ReversingRefundIDsParams{IdleBefore: createBefore, AfterID: after, Batch: sweepBatch})
-		if err != nil {
-			return created, synced, err
-		}
-		for _, id := range ids {
-			if err := queue(enqueueReversal, id); err != nil {
-				return created, synced, err
-			}
-			created++
-			after = id
-		}
-		if len(ids) < sweepBatch {
-			break
-		}
-	}
-	after = uuid.Nil()
-	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).SendingTopupRefundIDs(ctx, store.SendingTopupRefundIDsParams{IdleBefore: createBefore, AfterID: after, Batch: sweepBatch})
-		if err != nil {
-			return created, synced, err
-		}
-		for _, id := range ids {
-			if err := queue(enqueueTopup, id); err != nil {
+			if err := queue(enqueueMovement, id); err != nil {
 				return created, synced, err
 			}
 			created++

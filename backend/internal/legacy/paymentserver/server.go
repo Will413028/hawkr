@@ -45,7 +45,7 @@ const (
 )
 
 type Payments interface {
-	RequestPaymentTransfer(ctx context.Context, orderNo string) (payment.PaymentTransfer, error)
+	ReleaseOrderSettlement(ctx context.Context, orderNo string) (payment.SettlementRelease, error)
 	CreatePaymentRefund(ctx context.Context, in payment.RefundRequest) (payment.PaymentRefund, error)
 	RefundByRequestKey(ctx context.Context, requestKey string) (payment.PaymentRefund, error)
 	RefundsByRequestKeys(ctx context.Context, requestKeys []string) ([]payment.PaymentRefund, error)
@@ -135,7 +135,7 @@ func (s *Server) GrantPayment(ctx context.Context, req *connect.Request[pb.Grant
 	if orderNo == "" {
 		return connect.NewResponse(&pb.GrantPaymentResponse{Code: codeInvalidInput, Message: "order_no 必填"}), nil
 	}
-	tr, err := s.payments.RequestPaymentTransfer(ctx, orderNo)
+	tr, err := s.payments.ReleaseOrderSettlement(ctx, orderNo)
 	if err != nil {
 		if code, ok := businessCode(err); ok && code != codeFailedPrecondition {
 			return connect.NewResponse(&pb.GrantPaymentResponse{Code: code, Message: err.Error()}), nil
@@ -145,7 +145,7 @@ func (s *Server) GrantPayment(ctx context.Context, req *connect.Request[pb.Grant
 	return connect.NewResponse(&pb.GrantPaymentResponse{
 		Code: codeSuccess, Message: successMessage, GrantOutcome: grantOutcomeGranted,
 		Data: &pb.GrantPaymentResult{
-			TradeNo: orderNo, OrderId: orderNo, Amount: strconv.FormatInt(tr.Amount, 10), GrantedAt: millis(tr.CreatedAt),
+			TradeNo: orderNo, OrderId: orderNo, Amount: strconv.FormatInt(tr.Amount, 10), GrantedAt: millis(tr.ReleasedAt),
 		},
 	}), nil
 }

@@ -680,6 +680,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.payment.v1alpha1.EarningsHoldReason",
+      "tsName": "EarningsHoldReason",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime",
       "tsName": "EmbeddedOnboardingRuntime",
       "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
@@ -715,15 +722,22 @@
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentRefundStatus",
-      "tsName": "PaymentRefundStatus",
+      "name": "hawkr.payment.v1alpha1.PaymentMovementKind",
+      "tsName": "PaymentMovementKind",
       "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentReversalStatus",
-      "tsName": "PaymentReversalStatus",
+      "name": "hawkr.payment.v1alpha1.PaymentMovementStatus",
+      "tsName": "PaymentMovementStatus",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.payment.v1alpha1.PaymentRefundStatus",
+      "tsName": "PaymentRefundStatus",
       "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
@@ -736,22 +750,15 @@
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentTopupStatus",
-      "tsName": "PaymentTopupStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
-      "inCatalog": true,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.payment.v1alpha1.PaymentTransferStatus",
-      "tsName": "PaymentTransferStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
-      "inCatalog": true,
-      "serverOwned": false
-    },
-    {
       "name": "hawkr.payment.v1alpha1.RequirementCollection",
       "tsName": "RequirementCollection",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.payment.v1alpha1.SettlementBlockedReason",
+      "tsName": "SettlementBlockedReason",
       "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
       "inCatalog": true,
       "serverOwned": false

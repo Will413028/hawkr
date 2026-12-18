@@ -6,8 +6,6 @@ type PayoutAccountChanged = model.PayoutAccountChanged
 
 type PaymentChanged = model.PaymentChanged
 
-type MoneyAnomaly = model.MoneyAnomaly
-
 type RefundChanged = model.RefundChanged
 
 type AutoRefundCompleted = model.AutoRefundCompleted

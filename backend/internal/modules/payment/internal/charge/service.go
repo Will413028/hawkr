@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
 )
 
 const (
@@ -69,7 +70,10 @@ type Deps struct {
 	NewID func() uuid.UUID
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d           Deps
+	settleQueue *workqueue.Queue[uuid.UUID]
+}
 
 func New(d Deps) *Service {
 	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Now == nil || d.Logger == nil {
@@ -82,6 +86,9 @@ func New(d Deps) *Service {
 		d.NewID = uuid.NewV7
 	}
 	s := &Service{d: d}
+	s.settleQueue = workqueue.New(settleQueueConfig, workqueue.Deps[uuid.UUID]{
+		Store: settleStore{db: d.DB}, Tx: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
+	})
 	if d.Provider != nil {
 		d.Inbox.Register(inbox.Source{Provider: d.Provider.Name(), Retention: EventRetention, Handle: s.handleEvent})
 	}

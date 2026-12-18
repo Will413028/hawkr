@@ -15,25 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 )
 
-func TestReversalForTakesTheSmallerOfTheRefundAndWhatIsLeftToReverse(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct {
-		name              string
-		amount, available int64
-		want              int64
-	}{
-		{"all of it is still on the transfer", 30, 100, 30},
-		{"only part is left", 30, 20, 20},
-		{"exactly what is left", 30, 30, 30},
-		{"nothing left", 30, 0, 0},
-		{"over-reserved is not negative", 30, -5, 0},
-	} {
-		if got := reversalFor(c.amount, c.available); got != c.want {
-			t.Errorf("%s：%d，預期 %d", c.name, got, c.want)
-		}
-	}
-}
-
 func TestRefundTargetMapsEveryKnownProviderStateAndRejectsTheRest(t *testing.T) {
 	t.Parallel()
 	for state, want := range map[RefundState]model.RefundStatus{

@@ -3,14 +3,11 @@ package charge
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 type callOutcome int
@@ -45,19 +42,6 @@ func classifyCall(err error) callOutcome {
 
 var errNotFoundYet = errors.New("charge: 查回查無，但還沒過最短等待時間")
 
-var errRefundsInFlight = errors.New("charge: 退款涵蓋整筆付款但還有進行中的，轉帳等它們終局")
-
-type refundsInFlightError struct {
-	transferID uuid.UUID
-	refundIDs  []uuid.UUID
-}
-
-func (e *refundsInFlightError) Error() string {
-	return fmt.Sprintf("%v：轉帳 %s", errRefundsInFlight, e.transferID)
-}
-
-func (e *refundsInFlightError) Is(target error) bool { return target == errRefundsInFlight }
-
 func inResendWindow(calledAt *time.Time, now time.Time) bool {
 	return calledAt == nil || now.Sub(*calledAt) < ResendWindow
 }
@@ -71,20 +55,6 @@ func withDetail(reason, detail string) string {
 		return reason
 	}
 	return reason + ":" + detail
-}
-
-func (s *Service) publishAnomaly(ctx context.Context, kind model.AnomalyKind, objectID, paymentID uuid.UUID, reason string) error {
-	return events.Publish(ctx, s.d.Events, model.MoneyAnomaly{OccurredAt: s.d.Now().UTC(), Kind: kind, ObjectID: objectID, PaymentID: paymentID, Reason: reason})
-}
-
-func (s *Service) publishOrderAnomaly(ctx context.Context, kind model.AnomalyKind, objectID, paymentOrderID uuid.UUID, reason string) error {
-	order, err := store.New(s.d.DB.Conn(ctx)).PaymentOrderByID(ctx, paymentOrderID)
-	if err != nil {
-		return err
-	}
-	return events.Publish(ctx, s.d.Events, model.MoneyAnomaly{
-		OccurredAt: s.d.Now().UTC(), Kind: kind, ObjectID: objectID, PaymentID: order.PaymentID, PaymentOrderID: order.ID, Reason: reason,
-	})
 }
 
 func TransferGroupOf(paymentID uuid.UUID) string { return paymentID.String() }

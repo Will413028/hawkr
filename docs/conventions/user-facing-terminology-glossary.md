@@ -103,9 +103,10 @@ admin 只有 zh-TW；en 欄只供契約與文件對照。
 | 退款 | refund | 把已收的款項退還買家（金流商的退款物件） | admin 異常監控 |
 | 轉帳 | transfer | 平台把付款轉到賣家的金流商帳戶（Stripe Transfer）；不是賣家領到銀行 | admin 異常監控 |
 | 收回 | reversal | 退款時把已轉給賣家的款項收回平台（撤回轉帳，Stripe Transfer Reversal） | admin 異常監控 |
-| 補差額 | top-up transfer | 退款的收回金額少於應收回時，平台補轉給賣家的差額轉帳 | admin 異常監控 |
+| 待補 | outstanding (owed) | 已可轉帳的訂單，應轉給店家的金額大於已轉出的金額，差額還沒轉出 | admin 異常監控 |
+| 待收回 | outstanding (to recover) | 已轉給店家的金額大於應得（退款被金流商接受之後），差額還沒收回 | admin 異常監控 |
 | 撥款 | payout | 賣家的金流商帳戶把餘額匯到賣家的銀行帳戶（Stripe Payout）；平台不經手，只在收款帳戶顯示「撥款能力」 | admin 收款帳戶 |
-| 異常 | anomaly（狀態 ANOMALY） | 呼叫金流商後結果不明、又查不回的付款、轉帳、退款、收回或補差額；它佔著唯一性，要管理員到金流商核對後人工「結案」 | admin 異常監控 |
+| 異常 | anomaly（狀態 ANOMALY） | 呼叫金流商後結果不明、又查不回的付款、退款、轉帳或收回；它佔著唯一性，要管理員到金流商核對後人工「結案」 | admin 異常監控 |
 | 結案 | resolve | 管理員核對金流商之後，把異常結成成功（附金流商物件 ID）或失敗 | admin 異常監控 |
 
 ## 客戶與評價

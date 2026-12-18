@@ -2,23 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import {
+	PaymentMovementSchema,
 	PaymentRefundSchema,
-	PaymentReversalSchema,
 	PaymentSchema,
-	PaymentTransferSchema,
 } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
 import {
 	PaymentAnomalyKind,
 	PaymentAnomalyOutcome,
 	PaymentAnomalyResolutionReason,
+	PaymentMovementStatus,
 	PaymentRefundStatus,
-	PaymentReversalStatus,
 	PaymentStatus,
-	PaymentTopupStatus,
-	PaymentTransferStatus,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import {
 	EMPTY_RESOLVE_DRAFT,
+	movementResolveTargets,
 	NOTE_MAX_RUNES,
 	paymentResolveTargets,
 	RESOLVE_INVALID_TEXT,
@@ -26,7 +24,6 @@ import {
 	reasonText,
 	refundResolveTargets,
 	resolveAnomalyRequest,
-	transferResolveTargets,
 	validateResolveDraft,
 } from "../src/app/admin/anomalies/resolve-anomaly";
 
@@ -52,7 +49,7 @@ test("succeeded needs a non-blank evidence id; failed does not", () => {
 test("the request carries kind, id, outcome and the trimmed evidence", () => {
 	assert.deepEqual(
 		resolveAnomalyRequest(
-			{ slot: "transfer", id: "t1" },
+			{ slot: "movement", id: "t1" },
 			{
 				outcome: "succeeded",
 				evidence: " tr_9 ",
@@ -61,7 +58,7 @@ test("the request carries kind, id, outcome and the trimmed evidence", () => {
 			},
 		),
 		{
-			kind: PaymentAnomalyKind.TRANSFER,
+			kind: PaymentAnomalyKind.MOVEMENT,
 			id: "t1",
 			outcome: PaymentAnomalyOutcome.SUCCEEDED,
 			evidence: "tr_9",
@@ -82,9 +79,7 @@ test("a failed resolution never sends leftover evidence", () => {
 });
 
 test("every slot maps to its own proto kind", () => {
-	const kinds = (
-		["payment", "transfer", "refund", "reversal", "topup"] as const
-	).map(
+	const kinds = (["payment", "refund", "movement"] as const).map(
 		(slot) =>
 			resolveAnomalyRequest(
 				{ slot, id: "x" },
@@ -93,14 +88,12 @@ test("every slot maps to its own proto kind", () => {
 	);
 	assert.deepEqual(kinds, [
 		PaymentAnomalyKind.PAYMENT,
-		PaymentAnomalyKind.TRANSFER,
 		PaymentAnomalyKind.REFUND,
-		PaymentAnomalyKind.REVERSAL,
-		PaymentAnomalyKind.TOPUP,
+		PaymentAnomalyKind.MOVEMENT,
 	]);
 });
 
-test("only ANOMALY payments and transfers get a target", () => {
+test("only ANOMALY payments and movements get a target", () => {
 	assert.deepEqual(
 		paymentResolveTargets(
 			create(PaymentSchema, { id: "p1", status: PaymentStatus.ANOMALY }),
@@ -114,46 +107,35 @@ test("only ANOMALY payments and transfers get a target", () => {
 		[],
 	);
 	assert.deepEqual(
-		transferResolveTargets(
-			create(PaymentTransferSchema, {
+		movementResolveTargets(
+			create(PaymentMovementSchema, {
 				id: "t1",
-				status: PaymentTransferStatus.ANOMALY,
+				status: PaymentMovementStatus.ANOMALY,
 			}),
 		),
-		[{ slot: "transfer", id: "t1" }],
+		[{ slot: "movement", id: "t1" }],
 	);
 	assert.deepEqual(
-		transferResolveTargets(
-			create(PaymentTransferSchema, {
+		movementResolveTargets(
+			create(PaymentMovementSchema, {
 				id: "t2",
-				status: PaymentTransferStatus.FAILED,
+				status: PaymentMovementStatus.FAILED,
 			}),
 		),
 		[],
 	);
 });
 
-test("a refund targets itself, each ANOMALY reversal row by its own id, and the top-up by the refund id", () => {
-	const refund = create(PaymentRefundSchema, {
-		id: "r1",
-		status: PaymentRefundStatus.ANOMALY,
-		topupStatus: PaymentTopupStatus.ANOMALY,
-		reversals: [
-			create(PaymentReversalSchema, {
-				id: "v1",
-				status: PaymentReversalStatus.REVERSED,
+test("only an ANOMALY refund gets a target, and it is the refund itself", () => {
+	assert.deepEqual(
+		refundResolveTargets(
+			create(PaymentRefundSchema, {
+				id: "r1",
+				status: PaymentRefundStatus.ANOMALY,
 			}),
-			create(PaymentReversalSchema, {
-				id: "v2",
-				status: PaymentReversalStatus.ANOMALY,
-			}),
-		],
-	});
-	assert.deepEqual(refundResolveTargets(refund), [
-		{ slot: "refund", id: "r1" },
-		{ slot: "reversal", id: "v2" },
-		{ slot: "topup", id: "r1" },
-	]);
+		),
+		[{ slot: "refund", id: "r1" }],
+	);
 	assert.deepEqual(
 		refundResolveTargets(
 			create(PaymentRefundSchema, {

@@ -5,7 +5,6 @@ package payment_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -92,78 +91,6 @@ func TestTwoOrderReceivablesUnderOnePaymentGetIndependentRefundCaps(t *testing.T
 	}
 }
 
-func TestTwoOrderReceivablesUnderOnePaymentGetIndependentTransfers(t *testing.T) {
-	t.Parallel()
-	f := setupCharge(t)
-	f.paidGroup(t)
-	f.enableAccount(t, 7, "acct_7", true)
-	f.enableAccount(t, 8, "acct_8", true)
-	a := f.requestTransfer(t, "PO-A")
-	b := f.requestTransfer(t, "PO-B")
-	if a.ID == b.ID || a.Amount != 100 || b.Amount != 250 || a.StoreID != 7 || b.StoreID != 8 || a.PaymentOrderID == b.PaymentOrderID {
-		t.Fatalf("A=%+v B=%+v", a, b)
-	}
-	if again := f.requestTransfer(t, "PO-A"); again.ID != a.ID {
-		t.Fatalf("同一張訂單重複請求應該回同一筆：%v 與 %v", again.ID, a.ID)
-	}
-	if n := f.count(t, "SELECT count(*) FROM payment.transfers WHERE status IN ('PENDING', 'SUCCEEDED', 'ANOMALY')"); n != 2 {
-		t.Fatalf("有效轉帳 %d 筆，預期每張訂單一筆共 2 筆", n)
-	}
-	must(t, f.runTransfer(a.ID, false))
-	must(t, f.runTransfer(b.ID, false))
-	amounts := f.fake.TransferAmounts()
-	slices.Sort(amounts)
-	if f.fake.Transfers() != 2 || !slices.Equal(amounts, []int64{100, 250}) {
-		t.Fatalf("provider 的轉帳 %d 筆，金額 %v", f.fake.Transfers(), amounts)
-	}
-	f.noViolations(t)
-}
-
-func TestARefundOnOrderANeverReversesOrderBsTransfer(t *testing.T) {
-	t.Parallel()
-	f := setupCharge(t)
-	f.paidGroup(t)
-	f.enableAccount(t, 7, "acct_7", true)
-	f.enableAccount(t, 8, "acct_8", true)
-	a := f.requestTransfer(t, "PO-A")
-	b := f.requestTransfer(t, "PO-B")
-	must(t, f.runTransfer(a.ID, false))
-	must(t, f.runTransfer(b.ID, false))
-	ctx := context.Background()
-	r := f.createRefund(t, "PO-A", "ka", 40, false)
-	must(t, f.runRefund(r.ID, false))
-	must(t, f.module.ReversePaymentTransfer(ctx, r.ID, false))
-	if f.reversedOf(t, a.ID) != 40 || f.reversedOf(t, b.ID) != 0 {
-		t.Fatalf("A 的轉帳撤回 %d、B 的轉帳撤回 %d，預期 40 與 0", f.reversedOf(t, a.ID), f.reversedOf(t, b.ID))
-	}
-	if n := f.count(t, "SELECT count(*) FROM payment.refund_reversals WHERE payment_order_id = $1", f.orderID(t, "PO-B")); n != 0 {
-		t.Fatalf("B 的訂單應收底下有 %d 筆撤回列", n)
-	}
-	if n := f.count(t, "SELECT count(*) FROM payment.refund_reversals WHERE payment_order_id = $1 AND target_external_id = $2", f.orderID(t, "PO-A"), f.transferText(t, "external_transfer_id", a.ID)); n != 1 {
-		t.Fatalf("A 的撤回列沒有指向 A 的轉帳：%d", n)
-	}
-	if f.fake.ReversalCalls() != 1 {
-		t.Fatalf("撤回呼叫 %d 次，預期 1 次", f.fake.ReversalCalls())
-	}
-	f.noViolations(t)
-}
-
-func TestTheTransferAmountClaimDeductsOnlyThatOrdersRefunds(t *testing.T) {
-	t.Parallel()
-	f := setupCharge(t)
-	f.paidGroup(t)
-	f.enableAccount(t, 7, "acct_7", true)
-	f.enableAccount(t, 8, "acct_8", true)
-	f.createRefund(t, "PO-A", "ka", 30, false)
-	a := f.requestTransfer(t, "PO-A")
-	b := f.requestTransfer(t, "PO-B")
-	must(t, f.runTransfer(a.ID, false))
-	must(t, f.runTransfer(b.ID, false))
-	if f.transferText(t, "amount", a.ID) != "70" || f.transferText(t, "amount", b.ID) != "250" {
-		t.Fatalf("A 的轉帳金額 %s、B 的 %s，預期 70 與 250", f.transferText(t, "amount", a.ID), f.transferText(t, "amount", b.ID))
-	}
-}
-
 func TestTheSingleOrderPathStillResolvesByOrderNo(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -177,29 +104,16 @@ func TestTheSingleOrderPathStillResolvesByOrderNo(t *testing.T) {
 		t.Fatalf("transfer_group 應該是付款 ID：%v", ids)
 	}
 	f.enableAccount(t, 7, "acct_seller_7", true)
-	if tr := f.requestTransfer(t, "L-1"); tr.Amount != 100 || tr.PaymentOrderID != p.Orders[0].ID {
-		t.Fatalf("轉帳=%+v", tr)
+	if rel := f.release(t, "L-1"); rel.Amount != 100 {
+		t.Fatalf("放行=%+v", rel)
+	}
+	f.settle(t)
+	if mv := f.movements(t, "L-1"); len(mv) != 1 || mv[0].Amount != 100 || mv[0].Status != "SUCCEEDED" || f.orderID(t, "L-1") != p.Orders[0].ID {
+		t.Fatalf("移動=%+v", mv)
 	}
 	f.createRefund(t, "L-1", "k", 70, false)
 	_, err = f.module.CreatePaymentRefund(context.Background(), RefundRequest{OrderNo: "L-1", Amount: 31, RequestKey: "k2"})
 	wantKind(t, err, apperr.KindFailedPrecondition, "N=1 的退款上限是訂單金額")
-}
-
-func TestAGrantRequestRepeatedAfterTheTransferExistsSucceedsIdempotently(t *testing.T) {
-	t.Parallel()
-	f := setupCharge(t)
-	f.paidPayment(t, "G-1", 100)
-	f.enableAccount(t, 7, "acct_seller_7", true)
-	first := f.requestTransfer(t, "G-1")
-	must(t, f.runTransfer(first.ID, false))
-	f.exec(t, "UPDATE payment.accounts SET status = 'DISABLED', transfers_active = false WHERE store_id = 7")
-	again, err := f.module.RequestPaymentTransfer(context.Background(), "G-1")
-	if err != nil || again.ID != first.ID || again.Status != TransferSucceeded {
-		t.Fatalf("重複請求：%+v err=%v，預期同一筆已成功的轉帳", again, err)
-	}
-	if f.count(t, "SELECT count(*) FROM payment.transfers") != 1 {
-		t.Fatal("重複請求寫了第二筆轉帳")
-	}
 }
 
 func TestAfterTheResendWindowAnUnknownCreateIsNeverReplayedWithoutProvenAbsence(t *testing.T) {
@@ -271,16 +185,7 @@ func TestRepeatedLookupFailuresPastTheResendWindowParkTheCreateInAnomalyWithoutR
 func TestResolvingAnAnomalyRecordsTheReasonAndNoteInTheAuditRowAndRejectsBadOnes(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.enableAccount(t, 7, "acct_seller_7", true)
-	tr := f.unreachedTransfer(t, "RA-1")
-	f.pastResendWindow()
-	for range PaymentLookupFailureLimit {
-		f.fake.FailLookup(errors.New("查回逾時"))
-		_ = f.runTransfer(tr.ID, false)
-	}
-	if f.transferText(t, "status", tr.ID) != "ANOMALY" {
-		t.Fatalf("轉帳狀態=%s", f.transferText(t, "status", tr.ID))
-	}
+	tr := f.anomalousMovement(t, "RA-1", 100)
 	ctx := context.Background()
 	long := make([]rune, AnomalyResolutionNoteMaxRunes+1)
 	for i := range long {
@@ -297,13 +202,13 @@ func TestResolvingAnAnomalyRecordsTheReasonAndNoteInTheAuditRowAndRejectsBadOnes
 		"空白備註":       {AnomalyFailed, ResolutionProviderNotExecuted, " \t "},
 		"過長的備註":      {AnomalyFailed, ResolutionProviderNotExecuted, string(long)},
 	} {
-		err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyTransfer, tr.ID, c.outcome, c.reason, c.note, "")
+		err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, tr, c.outcome, c.reason, c.note, "")
 		wantKind(t, err, apperr.KindInvalidInput, name)
 	}
-	if f.auditCount(t) != 0 || f.transferText(t, "status", tr.ID) != "ANOMALY" {
+	if f.auditCount(t) != 0 || f.movementText(t, "status", tr) != "ANOMALY" {
 		t.Fatal("被拒絕的結案改動了列或寫了紀錄")
 	}
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyTransfer, tr.ID, AnomalyFailed, ResolutionProviderNotExecuted, "  Stripe dashboard 查無這筆轉帳  ", ""))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, tr, AnomalyFailed, ResolutionProviderNotExecuted, "  Stripe dashboard 查無這筆轉帳  ", ""))
 	if f.auditCount(t) != 1 {
 		t.Fatalf("後台紀錄 %d 筆，預期 1 筆", f.auditCount(t))
 	}

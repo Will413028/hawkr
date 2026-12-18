@@ -61,10 +61,10 @@ type chargeFixture struct {
 	fake            *ChargeFake
 	orders          *chargeOrders
 	module          *Module
+	accountFake     *Fake
+	owners          *owners
 	now             time.Time
 	changes         []PaymentChanged
-	anomalies       []MoneyAnomaly
-	anomalyInTx     []bool
 	refundChanges   []RefundChanged
 	autoDone        []AutoRefundCompleted
 	refundEventInTx []bool
@@ -88,12 +88,6 @@ func setupChargeWith(t *testing.T, wrap func(*ChargeFake) ChargeProvider) *charg
 		f.inTx = append(f.inTx, ok)
 		return nil
 	})
-	events.Subscribe(bus, func(ctx context.Context, e MoneyAnomaly) error {
-		_, ok := db.TxFrom(ctx)
-		f.anomalies = append(f.anomalies, e)
-		f.anomalyInTx = append(f.anomalyInTx, ok)
-		return nil
-	})
 	events.Subscribe(bus, func(ctx context.Context, e RefundChanged) error {
 		_, ok := db.TxFrom(ctx)
 		f.refundChanges = append(f.refundChanges, e)
@@ -113,8 +107,9 @@ func setupChargeWith(t *testing.T, wrap func(*ChargeFake) ChargeProvider) *charg
 	if wrap != nil {
 		charge = wrap(f.fake)
 	}
+	f.accountFake, f.owners = NewFake(), &owners{closed: map[int64]bool{}, emails: map[int64]string{}}
 	f.module = New(Deps{
-		DB: f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: NewFake(), Owners: &owners{closed: map[int64]bool{}, emails: map[int64]string{}},
+		DB: f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Owners: f.owners,
 		Charge: charge, PaymentOrders: f.orders, Now: clock, Logger: log,
 	})
 	return f
@@ -380,6 +375,54 @@ func TestASecondCreatePaymentForTheSameOrderProducesNoSecondIntent(t *testing.T)
 		t.Fatalf("並行建立：PaymentIntent %d 個", got)
 	}
 	f.noViolations(t)
+}
+
+func TestAnOrderTakenByAConcurrentPaymentIsAdoptedAfterOneRetryNotReportedAsAnError(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	ctx := context.Background()
+	f.order("O-6c", 11, 7, 100)
+	for _, stmt := range []string{
+		`CREATE FUNCTION payment.rival_gate() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF (SELECT description FROM payment.payments WHERE id = NEW.payment_id) <> 'rival' THEN PERFORM pg_advisory_lock(7002); PERFORM pg_advisory_unlock(7002); END IF; RETURN NEW; END $$`,
+		`CREATE TRIGGER rival_gate BEFORE INSERT ON payment.payment_orders FOR EACH ROW EXECUTE FUNCTION payment.rival_gate()`,
+	} {
+		if _, err := f.db.Conn(ctx).Exec(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gate, err := f.db.Pool().Acquire(ctx)
+	must(t, err)
+	defer gate.Release()
+	if _, err := gate.Exec(ctx, "SELECT pg_advisory_lock(7002)"); err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		p   Payment
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		p, err := f.module.CreatePayment(ctx, 11, []string{"O-6c"})
+		done <- result{p, err}
+	}()
+	f.awaitAdvisoryWaiter(t)
+	rival := uuid.NewV7()
+	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payments (id, buyer_id, amount, provider, description, created_at, updated_at) VALUES ($1, 11, 100, $2, 'rival', now(), now())`, rival, ChargeFakeName); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, created_at) VALUES ($1, $2, 'O-6c', 7, 100, now())`, uuid.NewV7(), rival); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gate.Exec(ctx, "SELECT pg_advisory_unlock(7002)"); err != nil {
+		t.Fatal(err)
+	}
+	r := <-done
+	if r.err != nil {
+		t.Fatalf("同時有人先建立了這張訂單的付款：%v", r.err)
+	}
+	if n := f.count(t, "SELECT count(*) FROM payment.payments"); n != 1 || r.p.ID != rival {
+		t.Fatalf("付款列 %d 筆，回傳 %+v", n, r.p)
+	}
 }
 
 func TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow(t *testing.T) {
@@ -683,7 +726,7 @@ func TestPaymentCallsWithoutAChargeProviderAreFailedPrecondition(t *testing.T) {
 	}
 }
 
-func TestTheSchemaGuardsTheTransferAndRefundInvariants(t *testing.T) {
+func TestTheSchemaGuardsTheMovementAndRefundInvariants(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
@@ -693,93 +736,76 @@ func TestTheSchemaGuardsTheTransferAndRefundInvariants(t *testing.T) {
 		_, err := f.db.Conn(ctx).Exec(ctx, sql, args...)
 		return err
 	}
-	insertTransfer := func(status string) error {
-		return exec(`INSERT INTO payment.transfers (id, payment_order_id, store_id, amount, destination_account_id, status, failure_reason, created_at, updated_at)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 7, 100, 'acct_1', $3::text, CASE WHEN $3::text = 'FAILED' THEN 'x' END, now(), now())`, uuid.NewV7(), p.ID, status)
+	insertTransfer := func(status string, amount int64) error {
+		return exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, destination_account_id, status, failure_reason, external_id, send_count, called_at, created_at, updated_at)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRANSFER', $4, 'acct_1', $3::text, CASE WHEN $3::text = 'FAILED' THEN 'THROTTLED' END,
+  CASE WHEN $3::text = 'SUCCEEDED' THEN 'tr_' || $1::uuid::text END, CASE WHEN $3::text = 'CALLING' THEN 0 ELSE 1 END, CASE WHEN $3::text = 'CALLING' THEN NULL ELSE now() END, now(), now())`, uuid.NewV7(), p.ID, status, amount)
 	}
-	must(t, insertTransfer("FAILED"))
-	must(t, insertTransfer("PENDING"))
-	if err := insertTransfer("PENDING"); err == nil {
-		t.Fatal("同一筆付款有兩筆有效轉帳")
+	must(t, insertTransfer("FAILED", 100))
+	must(t, insertTransfer("CALLING", 100))
+	if err := insertTransfer("CALLING", 50); err == nil {
+		t.Fatal("同一張訂單有兩筆未定的移動")
 	}
-	if err := insertTransfer("FAILED"); err != nil {
-		t.Fatalf("失敗的轉帳不該佔有效名額：%v", err)
+	if err := insertTransfer("FAILED", 100); err != nil {
+		t.Fatalf("失敗的移動不該佔未定名額：%v", err)
 	}
-	if err := exec("UPDATE payment.transfers SET status = 'SUCCEEDED', external_transfer_id = 'tr_1', called_at = now(), reversed_amount = 101 WHERE status = 'PENDING'"); err == nil {
-		t.Fatal("撤回累計超過轉帳金額")
+	must(t, insertTransfer("SUCCEEDED", 100))
+	if err := insertTransfer("SUCCEEDED", 0); err == nil {
+		t.Fatal("金額不是正數")
 	}
-	must(t, exec("UPDATE payment.transfers SET status = 'SUCCEEDED', external_transfer_id = 'tr_1', called_at = now(), reversed_amount = 60 WHERE status = 'PENDING'"))
+	if err := exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, status, send_count, created_at, updated_at)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'REVERSAL', 10, 'CALLING', 0, now(), now())`, uuid.NewV7(), p.ID); err == nil {
+		t.Fatal("收回沒有指定目標轉帳")
+	}
+	if err := exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, status, send_count, created_at, updated_at)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRANSFER', 10, 'CALLING', 0, now(), now())`, uuid.NewV7(), p.ID); err == nil {
+		t.Fatal("轉帳沒有目的帳戶")
+	}
+	if err := exec("UPDATE payment.movements SET retry_approved_at = now() WHERE status = 'SUCCEEDED'"); err == nil {
+		t.Fatal("只有被拒絕的列可以核准重試")
+	}
+	if err := exec("UPDATE payment.movements SET provider_error_code = 'x' WHERE status = 'SUCCEEDED'"); err == nil {
+		t.Fatal("成功的列有錯誤碼")
+	}
+	if err := exec("UPDATE payment.movements SET send_count = 0 WHERE status = 'SUCCEEDED'"); err == nil {
+		t.Fatal("送過的列的送出次數與呼叫時間不一致")
+	}
 	ptr := func(s string) *string { return &s }
-	insertRefund := func(key, status, reversalStatus string, reversalAmount int64, ext, reason, recovered *string) error {
-		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, reversal_status, reversal_amount, reversal_reason, reversal_recovered,
-	external_refund_id, refund_called_at, failure_reason, created_at, updated_at)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, $5::text, $6, $7::text, CASE WHEN $8::text IS NOT NULL THEN $6::bigint ELSE 0 END,
-	$9::text, CASE WHEN $9::text IS NOT NULL OR $4::text IN ('REFUNDING', 'SUCCEEDED') THEN now() END, CASE WHEN $4::text IN ('FAILED', 'ANOMALY') THEN 'x' END, now(), now())`,
-			uuid.NewV7(), p.ID, key, status, reversalStatus, reversalAmount, reason, recovered, ext)
+	insertRefund := func(key, status string, ext *string) error {
+		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, external_refund_id, refund_called_at, failure_reason, created_at, updated_at)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, $5::text, CASE WHEN $5::text IS NOT NULL OR $4::text IN ('REFUNDING', 'SUCCEEDED') THEN now() END, CASE WHEN $4::text IN ('FAILED', 'ANOMALY') THEN 'x' END, now(), now())`,
+			uuid.NewV7(), p.ID, key, status, ext)
 	}
-	must(t, insertRefund("k1", "PENDING", "NONE", 0, nil, nil, nil))
-	if err := insertRefund("k1", "PENDING", "NONE", 0, nil, nil, nil); err == nil {
+	must(t, insertRefund("k1", "PENDING", nil))
+	if err := insertRefund("k1", "PENDING", nil); err == nil {
 		t.Fatal("同一把退款冪等鍵寫了兩列")
 	}
-	if err := insertRefund("k2", "REFUNDING", "REVERSED", 30, ptr("re_k2"), nil, nil); err == nil {
-		t.Fatal("撤回完成卻沒有成立的撤回額")
-	}
-	if err := insertRefund("k3", "PENDING", "WAITING", 0, nil, nil, nil); err == nil {
-		t.Fatal("有預留的撤回狀態卻沒有要撤的額度")
-	}
-	if err := insertRefund("k3b", "PENDING", "NONE", 30, nil, nil, nil); err == nil {
-		t.Fatal("沒有撤回卻有額度")
-	}
-	must(t, insertRefund("k4", "PENDING", "WAITING", 30, nil, nil, nil))
-	if err := insertRefund("k5", "PENDING", "REVERSING", 30, nil, nil, nil); err == nil {
-		t.Fatal("退款還沒被 provider 接受就開始撤回")
-	}
-	must(t, insertRefund("k5b", "REFUNDING", "REVERSING", 30, ptr("re_k5b"), nil, nil))
-	if err := insertRefund("k6", "FAILED", "WAITING", 30, nil, nil, nil); err == nil {
-		t.Fatal("失敗的退款還留著等待中的預留")
-	}
-	if err := insertRefund("k7", "REFUNDING", "RELEASED", 30, ptr("re_k7"), nil, nil); err == nil {
-		t.Fatal("釋出預留卻沒有原因")
-	}
-	must(t, insertRefund("k7b", "FAILED", "RELEASED", 30, nil, ptr("refund_failed"), nil))
-	if err := insertRefund("k8", "REVERSING", "NONE", 0, nil, nil, nil); err == nil {
+	if err := insertRefund("k8", "REVERSING", nil); err == nil {
 		t.Fatal("退款狀態不再有 REVERSING")
 	}
-	if err := exec("UPDATE payment.refunds SET reversal_recovered = 31 WHERE request_key = 'k4'"); err == nil {
-		t.Fatal("成立的撤回額超過預留額")
+	if err := insertRefund("k9", "SUCCEEDED", nil); err == nil {
+		t.Fatal("退款入帳卻沒有外部 ID")
 	}
-	if err := exec("UPDATE payment.refunds SET reversal_recovered = 10 WHERE request_key = 'k4'"); err == nil {
-		t.Fatal("還沒開始收回就有成立的撤回額")
-	}
-	if err := exec("UPDATE payment.refunds SET topup_reversed_amount = 10 WHERE request_key = 'k4'"); err == nil {
-		t.Fatal("補差額轉帳不是成功的卻有撤回額")
-	}
-	var k5b uuid.UUID
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM payment.refunds WHERE request_key = 'k5b'").Scan(&k5b))
-	insertSeg := func(seq int, target *uuid.UUID, amount int64, status string) error {
-		return exec(`INSERT INTO payment.refund_reversals (id, refund_id, payment_order_id, seq, target_refund_id, target_external_id, amount, status, reason, called_at, external_id, created_at, updated_at)
-VALUES ($1, $2, (SELECT id FROM payment.payment_orders WHERE payment_id = $3), $4, $5, 'tr_1', $6, $7::text, CASE WHEN $7::text IN ('RELEASED', 'ANOMALY') THEN 'x' END, CASE WHEN $7::text = 'REVERSED' THEN now() END, CASE WHEN $7::text = 'REVERSED' THEN 'trr_' || $1::uuid::text END, now(), now())`,
-			uuid.NewV7(), k5b, p.ID, seq, target, amount, status)
-	}
-	must(t, insertSeg(0, nil, 20, "REVERSING"))
-	if err := insertSeg(0, nil, 10, "REVERSING"); err == nil {
-		t.Fatal("同一筆退款的同一個序號寫了兩列撤回列")
-	}
-	if err := insertSeg(1, nil, 10, "REVERSING"); err == nil {
-		t.Fatal("原轉帳以外的目標沒有指定補差額轉帳的退款")
-	}
-	if err := insertSeg(2, &k5b, 0, "REVERSING"); err == nil {
-		t.Fatal("撤回列的額度不是正數")
-	}
-	if err := insertSeg(3, &k5b, 10, "RELEASED"); err != nil {
-		t.Fatalf("釋出的撤回列：%v", err)
-	}
-	if err := insertSeg(4, &k5b, 10, "ANOMALY"); err != nil {
-		t.Fatalf("ANOMALY 的撤回列：%v", err)
-	}
+	must(t, insertRefund("k10", "SUCCEEDED", ptr("re_k10")))
 	if err := exec("UPDATE payment.payments SET status = 'SUCCEEDED' WHERE id = $1", p.ID); err == nil {
 		t.Fatal("入帳的付款沒有 charge 與入帳時間")
 	}
+	if err := exec("UPDATE payment.payment_orders SET settle_blocked_reason = 'FACTS_PENDING', settle_blocked_at = now() WHERE payment_id = $1", p.ID); err == nil {
+		t.Fatal("還沒放行的訂單有卡住的原因")
+	}
+	if err := exec("UPDATE payment.payment_orders SET settle_blocked_reason = 'nonsense', settle_blocked_at = now(), released_at = now() WHERE payment_id = $1", p.ID); err == nil {
+		t.Fatal("不認得的卡住原因")
+	}
+	if err := exec("UPDATE payment.payment_orders SET settle_blocked_reason = 'FACTS_PENDING', released_at = now() WHERE payment_id = $1", p.ID); err == nil {
+		t.Fatal("卡住的原因沒有開始時間")
+	}
+	if err := exec("UPDATE payment.payment_orders SET settle_retry_at = now(), released_at = now() WHERE payment_id = $1", p.ID); err == nil {
+		t.Fatal("沒有原因卻有延後重送的時間")
+	}
+	if err := exec("UPDATE payment.payment_orders SET settle_blocked_reason = 'FACTS_PENDING', settle_blocked_at = now(), settle_retry_at = now(), released_at = now() WHERE payment_id = $1", p.ID); err == nil {
+		t.Fatal("等事實的原因有延後重送的時間")
+	}
+	must(t, exec("UPDATE payment.payment_orders SET settle_blocked_reason = 'PLATFORM_BALANCE', settle_blocked_at = now(), settle_retry_at = now(), released_at = now() WHERE payment_id = $1", p.ID))
 }
 
 func TestTheSchemaStoresTheExternalIDOfEveryStateThatHasOne(t *testing.T) {
@@ -809,18 +835,17 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 5
 	if err := insertRefund("r6", "FAILED", ptr("re_6"), false); err == nil {
 		t.Fatal("有外部 ID 卻沒有呼叫時刻")
 	}
-	insertTransfer := func(status string, ext *string) error {
-		return exec(`INSERT INTO payment.transfers (id, payment_order_id, store_id, amount, destination_account_id, status, external_transfer_id, called_at, failure_reason, created_at, updated_at)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 7, 100, 'acct_1', $3::text, $4::text, CASE WHEN $4::text IS NOT NULL OR $3::text = 'SUCCEEDED' THEN now() END, CASE WHEN $3::text = 'FAILED' THEN 'x' END, now(), now())`, uuid.NewV7(), p.ID, status, ext)
+	insertMovement := func(status string, ext *string) error {
+		return exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, destination_account_id, status, external_id, failure_reason, send_count, called_at, created_at, updated_at)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRANSFER', 100, 'acct_1', $3::text, $4::text, CASE WHEN $3::text = 'FAILED' THEN 'THROTTLED' END, 1, now(), now(), now())`, uuid.NewV7(), p.ID, status, ext)
 	}
-	must(t, insertTransfer("FAILED", ptr("tr_f")))
-	if err := insertTransfer("SUCCEEDED", nil); err == nil {
-		t.Fatal("轉帳入帳卻沒有外部 ID")
+	if err := insertMovement("FAILED", ptr("tr_f")); err == nil {
+		t.Fatal("失敗的移動有外部 ID")
 	}
-	if err := insertTransfer("PENDING", ptr("tr_p")); err == nil {
-		t.Fatal("還沒呼叫 provider 的轉帳有外部 ID")
+	if err := insertMovement("SUCCEEDED", nil); err == nil {
+		t.Fatal("移動成功卻沒有外部 ID")
 	}
-	must(t, insertTransfer("SUCCEEDED", ptr("tr_s")))
+	must(t, insertMovement("SUCCEEDED", ptr("tr_s")))
 }
 
 func TestASnapshotThatKeepsTheSucceededRowStillMarksItsEventsProcessed(t *testing.T) {

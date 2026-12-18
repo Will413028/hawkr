@@ -58,11 +58,13 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	m := &Module{accounts: account.New(account.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Audit: d.Audit, Provider: d.Provider, Owners: d.Owners, Now: d.Now, Logger: d.Logger,
-	})}
+	m := &Module{}
 	m.charges = charge.New(charge.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Provider: d.Charge, Orders: d.PaymentOrders, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
+	})
+	m.accounts = account.New(account.Deps{
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Audit: d.Audit, Provider: d.Provider, Owners: d.Owners, Now: d.Now, Logger: d.Logger,
+		OnTransfersActivated: m.charges.RequeueStoreOrders,
 	})
 	return m
 }
@@ -320,18 +322,44 @@ type (
 	ChargeReversalSnapshot = charge.ReversalSnapshot
 )
 
-type PaymentTransfer = model.Transfer
-
-type PaymentTransferStatus = model.TransferStatus
+type (
+	PaymentMovement       = model.Movement
+	PaymentMovementKind   = model.MovementKind
+	PaymentMovementStatus = model.MovementStatus
+	SettleBlockedReason   = model.SettleBlockedReason
+	SettlementRelease     = model.SettlementRelease
+)
 
 const (
-	TransferPending   = model.TransferPending
-	TransferSucceeded = model.TransferSucceeded
-	TransferFailed    = model.TransferFailed
-	TransferAnomaly   = model.TransferAnomaly
+	MovementTransfer  = model.MovementTransfer
+	MovementReversal  = model.MovementReversal
+	MovementCalling   = model.MovementCalling
+	MovementSucceeded = model.MovementSucceeded
+	MovementFailed    = model.MovementFailed
+	MovementAnomaly   = model.MovementAnomaly
+
+	SettleFactsPending      = model.SettleFactsPending
+	SettleAccountInactive   = model.SettleAccountInactive
+	SettleProviderRefused   = model.SettleProviderRefused
+	SettlePlatformBalance   = model.SettlePlatformBalance
+	SettleProviderThrottled = model.SettleProviderThrottled
+	SettleReconcileError    = model.SettleReconcileError
 )
 
 var ErrChargeRetryableRefusal = charge.ErrRetryableRefusal
+
+var (
+	ErrChargeThrottled       = charge.ErrThrottled
+	ErrChargePlatformBalance = charge.ErrPlatformBalance
+)
+
+type ChargeRefusalError = charge.RefusalError
+
+const (
+	SettleRetryBase        = charge.RetryBackoffBase
+	SettleRetryMax         = charge.RetryBackoffMax
+	SettleWaitingListAfter = charge.WaitingListAfter
+)
 
 type (
 	AnomalyKind    = model.AnomalyKind
@@ -342,10 +370,8 @@ type (
 
 const (
 	AnomalyPayment   = model.AnomalyPayment
-	AnomalyTransfer  = model.AnomalyTransfer
+	AnomalyMovement  = model.AnomalyMovement
 	AnomalyRefund    = model.AnomalyRefund
-	AnomalyReversal  = model.AnomalyReversal
-	AnomalyTopup     = model.AnomalyTopup
 	AnomalySucceeded = model.AnomalySucceeded
 	AnomalyFailed    = model.AnomalyFailed
 
@@ -419,24 +445,22 @@ func (m *Module) SweepPayments(ctx context.Context) (created, synced int, err er
 	return m.charges.Sweep(ctx)
 }
 
-func (m *Module) RequestPaymentTransfer(ctx context.Context, orderNo string) (PaymentTransfer, error) {
-	return m.charges.RequestTransfer(ctx, orderNo)
+func (m *Module) ReleaseOrderSettlement(ctx context.Context, orderNo string) (SettlementRelease, error) {
+	return m.charges.ReleaseOrderSettlement(ctx, orderNo)
 }
 
-func (m *Module) CreatePaymentTransfer(ctx context.Context, transferID uuid.UUID, finalAttempt bool) error {
-	return m.charges.Transfer(ctx, transferID, finalAttempt)
+func (m *Module) SendMovement(ctx context.Context, movementID uuid.UUID, finalAttempt bool) error {
+	return m.charges.SendMovement(ctx, movementID, finalAttempt)
 }
 
-func (m *Module) ReversePaymentTransfer(ctx context.Context, refundID uuid.UUID, finalAttempt bool) error {
-	return m.charges.Reverse(ctx, refundID, finalAttempt)
+func (m *Module) RunSettle(ctx context.Context) error { return m.charges.RunSettle(ctx) }
+
+func (m *Module) RetryOrderSettlement(ctx context.Context, actor AdminActor, paymentOrderID uuid.UUID, note string) error {
+	return m.charges.RetryOrderSettlement(ctx, actor, paymentOrderID, note)
 }
 
-func (m *Module) TopUpPaymentTransfer(ctx context.Context, refundID uuid.UUID, finalAttempt bool) error {
-	return m.charges.TopUp(ctx, refundID, finalAttempt)
-}
-
-func (m *Module) EnqueueRefundReversal(ctx context.Context, refundID uuid.UUID) error {
-	return m.charges.EnqueueReversal(ctx, refundID)
+func (m *Module) OrdersWaitingForAccount(ctx context.Context, storeID int64) (int64, error) {
+	return m.charges.OrdersWaitingForAccount(ctx, storeID)
 }
 
 type (
@@ -452,28 +476,6 @@ const (
 	RefundSucceeded = model.RefundSucceeded
 	RefundFailed    = model.RefundFailed
 	RefundAnomaly   = model.RefundAnomaly
-)
-
-type PaymentReversalStatus = model.ReversalStatus
-
-const (
-	ReversalNone      = model.ReversalNone
-	ReversalWaiting   = model.ReversalWaiting
-	ReversalReversing = model.ReversalReversing
-	ReversalReversed  = model.ReversalReversed
-	ReversalReleased  = model.ReversalReleased
-	ReversalAnomaly   = model.ReversalAnomaly
-)
-
-type PaymentTopupStatus = model.TopupStatus
-
-const (
-	TopupNone     = model.TopupNone
-	TopupWaiting  = model.TopupWaiting
-	TopupSending  = model.TopupSending
-	TopupDone     = model.TopupDone
-	TopupReleased = model.TopupReleased
-	TopupAnomaly  = model.TopupAnomaly
 )
 
 type (
@@ -530,25 +532,32 @@ func (m *Module) CloseOrderPaymentAttempt(ctx context.Context, paymentID uuid.UU
 }
 
 type (
-	RecordCursor       = model.RecordCursor
-	PaymentRecord      = model.PaymentRecord
-	PaymentFilter      = model.PaymentFilter
-	PaymentRecordPage  = model.PaymentRecordPage
-	TransferRecord     = model.TransferRecord
-	TransferFilter     = model.TransferFilter
-	TransferRecordPage = model.TransferRecordPage
-	ReversalRecord     = model.ReversalRecord
-	RefundRecord       = model.RefundRecord
-	RefundFilter       = model.RefundFilter
-	RefundRecordPage   = model.RefundRecordPage
+	RecordCursor            = model.RecordCursor
+	PaymentRecord           = model.PaymentRecord
+	PaymentFilter           = model.PaymentFilter
+	PaymentRecordPage       = model.PaymentRecordPage
+	MovementRecord          = model.MovementRecord
+	MovementFilter          = model.MovementFilter
+	MovementRecordPage      = model.MovementRecordPage
+	BlockedSettlement       = model.BlockedSettlement
+	BlockedSettlementFilter = model.BlockedSettlementFilter
+	BlockedSettlementPage   = model.BlockedSettlementPage
+	BlockedCursor           = model.BlockedCursor
+	RefundRecord            = model.RefundRecord
+	RefundFilter            = model.RefundFilter
+	RefundRecordPage        = model.RefundRecordPage
 )
 
 func (m *Module) ListPayments(ctx context.Context, f PaymentFilter, after *RecordCursor, size int32) (PaymentRecordPage, error) {
 	return m.charges.ListPayments(ctx, f, after, size)
 }
 
-func (m *Module) ListPaymentTransfers(ctx context.Context, f TransferFilter, after *RecordCursor, size int32) (TransferRecordPage, error) {
-	return m.charges.ListTransfers(ctx, f, after, size)
+func (m *Module) ListPaymentMovements(ctx context.Context, f MovementFilter, after *RecordCursor, size int32) (MovementRecordPage, error) {
+	return m.charges.ListMovements(ctx, f, after, size)
+}
+
+func (m *Module) ListBlockedSettlements(ctx context.Context, f BlockedSettlementFilter, after *BlockedCursor, size int32) (BlockedSettlementPage, error) {
+	return m.charges.ListBlockedSettlements(ctx, f, after, size)
 }
 
 func (m *Module) ListPaymentRefunds(ctx context.Context, f RefundFilter, after *RecordCursor, size int32) (RefundRecordPage, error) {
@@ -567,7 +576,8 @@ type (
 const (
 	EarningsTransfer  = model.EarningsTransfer
 	EarningsReversal  = model.EarningsReversal
-	EarningsTopUp     = model.EarningsTopUp
+	EarningsOrder     = model.EarningsOrder
+	EarningsRefund    = model.EarningsRefund
 	EarningsPending   = model.EarningsPending
 	EarningsCompleted = model.EarningsCompleted
 	EarningsFailed    = model.EarningsFailed
@@ -589,8 +599,8 @@ func PaymentStatusValues() []PaymentStatus { return model.PaymentStatusValues() 
 
 func PaymentRefundStatusValues() []PaymentRefundStatus { return model.RefundStatusValues() }
 
-func PaymentTransferStatusValues() []PaymentTransferStatus { return model.TransferStatusValues() }
+func PaymentMovementStatusValues() []PaymentMovementStatus { return model.MovementStatusValues() }
 
-func PaymentReversalStatusValues() []PaymentReversalStatus { return model.ReversalStatusValues() }
+func PaymentMovementKindValues() []PaymentMovementKind { return model.MovementKindValues() }
 
-func PaymentTopupStatusValues() []PaymentTopupStatus { return model.TopupStatusValues() }
+func SettleBlockedReasonValues() []SettleBlockedReason { return model.SettleBlockedReasonValues() }

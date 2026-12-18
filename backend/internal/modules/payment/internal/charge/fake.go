@@ -45,44 +45,45 @@ type Fake struct {
 
 	Clock func() time.Time
 
-	mu            sync.Mutex
-	next          int
-	intents       map[string]*fakeIntent
-	byKey         map[string]string
-	createErrs    []error
-	lostErrs      []error
-	getErrs       []error
-	cancelErrs    []error
-	creates       int
-	createKeys    []string
-	createDescs   []string
-	gets          int
-	cancels       int
-	refunds       map[string]*fakeRefund
-	refundByKey   map[string]string
-	refundErrs    []error
-	refundLost    []error
-	refundSeen    []string
-	refundCalls   int
-	refundNext    RefundState
-	transfers     map[string]*fakeTransfer
-	transferKeys  map[string]string
-	transferErrs  []error
-	reversals     map[string]ReversalSnapshot
-	reversalKeys  map[string]string
-	reversalOf    map[string]string
-	reversalErrs  []error
-	transferSeen  []string
-	transferSums  []int64
-	reversalSeen  []string
-	transferLost  []error
-	reversalLost  []error
-	transferCalls int
-	reversalCalls int
-	lookupErrs    []error
-	lookups       int
-	lookupBounds  []time.Time
-	violations    []string
+	mu              sync.Mutex
+	next            int
+	intents         map[string]*fakeIntent
+	byKey           map[string]string
+	createErrs      []error
+	lostErrs        []error
+	getErrs         []error
+	cancelErrs      []error
+	creates         int
+	createKeys      []string
+	createDescs     []string
+	gets            int
+	cancels         int
+	refunds         map[string]*fakeRefund
+	refundByKey     map[string]string
+	refundErrs      []error
+	refundLost      []error
+	refundSeen      []string
+	refundCalls     int
+	refundNext      RefundState
+	transfers       map[string]*fakeTransfer
+	transferKeys    map[string]string
+	transferErrs    []error
+	reversals       map[string]ReversalSnapshot
+	reversalKeys    map[string]string
+	reversalOf      map[string]string
+	reversalErrs    []error
+	transferSeen    []string
+	transferSums    []int64
+	reversalSeen    []string
+	transferLost    []error
+	reversalLost    []error
+	transferCalls   int
+	reversalCalls   int
+	lookupErrs      []error
+	lookups         int
+	lookupBounds    []time.Time
+	afterFindRefund func()
+	violations      []string
 }
 
 func NewFake() *Fake {
@@ -226,6 +227,17 @@ func (f *Fake) SetTransferAmount(externalID string, amount int64) error {
 		return fmt.Errorf("fake：沒有轉帳 %s", externalID)
 	}
 	tr.snap.Amount = amount
+	return nil
+}
+
+func (f *Fake) SetTransferReversedAmount(externalID string, amount int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	tr, ok := f.transfers[externalID]
+	if !ok {
+		return fmt.Errorf("fake：沒有轉帳 %s", externalID)
+	}
+	tr.snap.ReversedAmount = amount
 	return nil
 }
 
@@ -485,18 +497,34 @@ func (f *Fake) FindPayment(ctx context.Context, attemptID string, createdAfter t
 	return f.intents[id].snap, true, nil
 }
 
+func (f *Fake) AfterNextFindRefund(fn func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.afterFindRefund = fn
+}
+
 func (f *Fake) FindRefund(ctx context.Context, externalPaymentID, attemptID string, createdAfter time.Time) (RefundSnapshot, bool, error) {
+	snap, found, hook, err := f.findRefund(ctx, externalPaymentID, attemptID, createdAfter)
+	if hook != nil {
+		hook()
+	}
+	return snap, found, err
+}
+
+func (f *Fake) findRefund(ctx context.Context, externalPaymentID, attemptID string, createdAfter time.Time) (RefundSnapshot, bool, func(), error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.lookupBounds = append(f.lookupBounds, createdAfter)
 	if err := f.lookup(ctx, "FindRefund"); err != nil {
-		return RefundSnapshot{}, false, err
+		return RefundSnapshot{}, false, nil, err
 	}
+	hook := f.afterFindRefund
+	f.afterFindRefund = nil
 	id, ok := f.refundByKey[attemptID]
 	if !ok || f.refunds[id].in.ExternalPaymentID != externalPaymentID || !f.visible(f.refunds[id].created, createdAfter) {
-		return RefundSnapshot{}, false, nil
+		return RefundSnapshot{}, false, hook, nil
 	}
-	return f.refunds[id].snap, true, nil
+	return f.refunds[id].snap, true, hook, nil
 }
 
 func (f *Fake) FindTransfer(ctx context.Context, transferGroup, attemptID string, createdAfter time.Time) (TransferSnapshot, bool, error) {
@@ -659,6 +687,35 @@ func (f *Fake) ReverseTransfer(ctx context.Context, in ReversalInput) (ReversalS
 		return ReversalSnapshot{}, err
 	}
 	return snap, nil
+}
+
+func (f *Fake) ListReversals(ctx context.Context, externalTransferID string) ([]ReversalSnapshot, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.lookup(ctx, "ListReversals"); err != nil {
+		return nil, err
+	}
+	var out []ReversalSnapshot
+	for _, id := range sortedKeys(f.reversals) {
+		if f.reversalOf[id] == externalTransferID {
+			out = append(out, f.reversals[id])
+		}
+	}
+	return out, nil
+}
+
+func (f *Fake) ReverseOutOfBand(externalTransferID string, amount int64) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	tr, ok := f.transfers[externalTransferID]
+	if !ok || amount <= 0 || amount > tr.snap.Amount-tr.snap.ReversedAmount {
+		return "", fmt.Errorf("%w：不能撤回轉帳 %s", ErrPermanent, externalTransferID)
+	}
+	f.next++
+	id := fmt.Sprintf("fake_trr_%d", f.next)
+	tr.snap.ReversedAmount += amount
+	f.reversals[id], f.reversalOf[id] = ReversalSnapshot{ExternalID: id, Amount: amount}, externalTransferID
+	return id, nil
 }
 
 func (f *Fake) ParseEvent(header http.Header, body []byte) (Event, error) {

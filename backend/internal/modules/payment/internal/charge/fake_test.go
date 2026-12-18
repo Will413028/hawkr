@@ -173,3 +173,35 @@ func TestFakeDrivesRetryableRefusalAndLostResponses(t *testing.T) {
 		t.Fatalf("同鍵重送：%+v %v", again, err)
 	}
 }
+
+func TestFakeListReversalsReturnsEveryReversalOfOneTransferIncludingOutOfBandOnes(t *testing.T) {
+	t.Parallel()
+	f, ctx := NewFake(), deadline(t)
+	a, err := f.CreateTransfer(ctx, TransferInput{Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "ta"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := f.CreateTransfer(ctx, TransferInput{Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "tb"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.ReverseTransfer(ctx, ReversalInput{ExternalTransferID: a.ExternalID, Amount: 10, IdempotencyKey: "r1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.ReverseOutOfBand(a.ExternalID, 20); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.ReverseOutOfBand(b.ExternalID, 30); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.ReverseOutOfBand(a.ExternalID, 71); !errors.Is(err, ErrPermanent) {
+		t.Fatalf("超過剩餘額度：%v", err)
+	}
+	got, err := f.ListReversals(ctx, a.ExternalID)
+	if err != nil || len(got) != 2 || got[0].Amount+got[1].Amount != 30 {
+		t.Fatalf("轉帳 a 的撤回=%+v err=%v", got, err)
+	}
+	if other, _ := f.ListReversals(ctx, b.ExternalID); len(other) != 1 || other[0].Amount != 30 {
+		t.Fatalf("轉帳 b 的撤回=%+v", other)
+	}
+}

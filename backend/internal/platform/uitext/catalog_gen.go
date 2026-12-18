@@ -1096,20 +1096,42 @@ func (t Text) PaymentEarningsEntryType(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "TRANSFER":
-			return "Payout", true
+			return "Transfer", true
 		case "REVERSAL":
-			return "Clawback", true
-		case "TOP_UP":
-			return "Top-up", true
+			return "Reversal", true
+		case "ORDER":
+			return "Order revenue", true
+		case "REFUND":
+			return "Refund", true
 		}
 	}
 	switch v {
 	case "TRANSFER":
-		return "入帳", true
+		return "轉帳", true
 	case "REVERSAL":
-		return "扣回", true
-	case "TOP_UP":
-		return "補差額", true
+		return "收回", true
+	case "ORDER":
+		return "訂單收入", true
+	case "REFUND":
+		return "退款", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentEarningsHoldReason(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PAYOUT_ACCOUNT_INACTIVE":
+			return "Your payout account isn't active yet. We'll transfer this once it's active.", true
+		case "PROCESSING":
+			return "Processing. No action needed on your side.", true
+		}
+	}
+	switch v {
+	case "PAYOUT_ACCOUNT_INACTIVE":
+		return "收款帳戶尚未開通，開通後會自動轉入。", true
+	case "PROCESSING":
+		return "處理中，你不需要做任何事。", true
 	}
 	return "", false
 }
@@ -1149,27 +1171,19 @@ func (t Text) PaymentPaymentAnomalyKind(v string) (string, bool) {
 		switch v {
 		case "PAYMENT":
 			return "Payment", true
-		case "TRANSFER":
-			return "Transfer", true
 		case "REFUND":
 			return "Refund", true
-		case "REVERSAL":
-			return "Recovery", true
-		case "TOPUP":
-			return "Top-up transfer", true
+		case "MOVEMENT":
+			return "Transfer or reversal", true
 		}
 	}
 	switch v {
 	case "PAYMENT":
 		return "付款", true
-	case "TRANSFER":
-		return "轉帳", true
 	case "REFUND":
 		return "退款", true
-	case "REVERSAL":
-		return "收回", true
-	case "TOPUP":
-		return "補差額轉帳", true
+	case "MOVEMENT":
+		return "轉帳或收回", true
 	}
 	return "", false
 }
@@ -1218,6 +1232,50 @@ func (t Text) PaymentPaymentAnomalyResolutionReason(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) PaymentPaymentMovementKind(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "TRANSFER":
+			return "Transfer", true
+		case "REVERSAL":
+			return "Reversal", true
+		}
+	}
+	switch v {
+	case "TRANSFER":
+		return "轉帳", true
+	case "REVERSAL":
+		return "收回", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentPaymentMovementStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "CALLING":
+			return "Sending", true
+		case "SUCCEEDED":
+			return "Succeeded", true
+		case "FAILED":
+			return "Failed", true
+		case "ANOMALY":
+			return "Needs review", true
+		}
+	}
+	switch v {
+	case "CALLING":
+		return "送出中", true
+	case "SUCCEEDED":
+		return "成功", true
+	case "FAILED":
+		return "失敗", true
+	case "ANOMALY":
+		return "待人工處理", true
+	}
+	return "", false
+}
+
 func (t Text) PaymentPaymentRefundStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1242,40 +1300,6 @@ func (t Text) PaymentPaymentRefundStatus(v string) (string, bool) {
 		return "已退款", true
 	case "FAILED":
 		return "退款失敗", true
-	case "ANOMALY":
-		return "待人工處理", true
-	}
-	return "", false
-}
-
-func (t Text) PaymentPaymentReversalStatus(v string) (string, bool) {
-	if t.Locale() == EN {
-		switch v {
-		case "NONE":
-			return "Nothing to recover", true
-		case "WAITING":
-			return "Waiting", true
-		case "REVERSING":
-			return "Recovering", true
-		case "REVERSED":
-			return "Recovered", true
-		case "RELEASED":
-			return "Not recovered", true
-		case "ANOMALY":
-			return "Needs review", true
-		}
-	}
-	switch v {
-	case "NONE":
-		return "無需收回", true
-	case "WAITING":
-		return "等待收回", true
-	case "REVERSING":
-		return "收回中", true
-	case "REVERSED":
-		return "已收回", true
-	case "RELEASED":
-		return "不再收回", true
 	case "ANOMALY":
 		return "待人工處理", true
 	}
@@ -1320,66 +1344,6 @@ func (t Text) PaymentPaymentStatus(v string) (string, bool) {
 	return "", false
 }
 
-func (t Text) PaymentPaymentTopupStatus(v string) (string, bool) {
-	if t.Locale() == EN {
-		switch v {
-		case "NONE":
-			return "No top-up", true
-		case "WAITING":
-			return "Waiting", true
-		case "SENDING":
-			return "Sending", true
-		case "DONE":
-			return "Topped up", true
-		case "RELEASED":
-			return "Not topped up", true
-		case "ANOMALY":
-			return "Needs review", true
-		}
-	}
-	switch v {
-	case "NONE":
-		return "無需補差額", true
-	case "WAITING":
-		return "等待補差額", true
-	case "SENDING":
-		return "補差額中", true
-	case "DONE":
-		return "已補差額", true
-	case "RELEASED":
-		return "不再補差額", true
-	case "ANOMALY":
-		return "待人工處理", true
-	}
-	return "", false
-}
-
-func (t Text) PaymentPaymentTransferStatus(v string) (string, bool) {
-	if t.Locale() == EN {
-		switch v {
-		case "PENDING":
-			return "Pending", true
-		case "SUCCEEDED":
-			return "Transferred", true
-		case "FAILED":
-			return "Transfer failed", true
-		case "ANOMALY":
-			return "Needs review", true
-		}
-	}
-	switch v {
-	case "PENDING":
-		return "待轉帳", true
-	case "SUCCEEDED":
-		return "已轉帳", true
-	case "FAILED":
-		return "轉帳失敗", true
-	case "ANOMALY":
-		return "待人工處理", true
-	}
-	return "", false
-}
-
 func (t Text) PaymentRequirementCollection(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1394,6 +1358,40 @@ func (t Text) PaymentRequirementCollection(v string) (string, bool) {
 		return "金流商收件（託管頁面）", true
 	case "PLATFORM":
 		return "平台收件（內嵌元件）", true
+	}
+	return "", false
+}
+
+func (t Text) PaymentSettlementBlockedReason(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "FACTS_PENDING":
+			return "Waiting for provider data", true
+		case "ACCOUNT_INACTIVE":
+			return "Payout account not active", true
+		case "PROVIDER_REFUSED":
+			return "Refused by provider", true
+		case "PLATFORM_BALANCE":
+			return "Platform balance too low (retrying)", true
+		case "PROVIDER_THROTTLED":
+			return "Rate limited by provider (retrying)", true
+		case "RECONCILE_ERROR":
+			return "System processing failed", true
+		}
+	}
+	switch v {
+	case "FACTS_PENDING":
+		return "等待金流商資料", true
+	case "ACCOUNT_INACTIVE":
+		return "收款帳戶未開通", true
+	case "PROVIDER_REFUSED":
+		return "金流商拒絕", true
+	case "PLATFORM_BALANCE":
+		return "平台餘額不足（自動重試中）", true
+	case "PROVIDER_THROTTLED":
+		return "金流商限流（自動重試中）", true
+	case "RECONCILE_ERROR":
+		return "系統處理失敗", true
 	}
 	return "", false
 }

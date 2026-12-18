@@ -13,30 +13,53 @@ FROM payment.payment_orders
 WHERE payment_id = ANY(sqlc.arg(payment_ids)::uuid[])
 ORDER BY payment_id, id;
 
--- name: AdminListTransfers :many
-SELECT t.id, o.payment_id, t.payment_order_id, o.order_no, t.store_id, t.amount, t.reversed_amount, t.status, t.external_transfer_id, t.failure_reason, t.created_at
-FROM payment.transfers t
-JOIN payment.payment_orders o ON o.id = t.payment_order_id
-WHERE (sqlc.arg(status)::text = '' OR t.status = sqlc.arg(status)::text)
+-- name: AdminListMovements :many
+SELECT m.id, o.payment_id, m.payment_order_id, o.order_no, o.store_id, m.kind, m.target_movement_id, m.amount, m.status, m.external_id, m.failure_reason, m.provider_error_code, m.created_at
+FROM payment.movements m
+JOIN payment.payment_orders o ON o.id = m.payment_order_id
+WHERE (sqlc.arg(status)::text = '' OR m.status = sqlc.arg(status)::text)
+  AND (sqlc.arg(kind)::text = '' OR m.kind = sqlc.arg(kind)::text)
   AND (sqlc.arg(order_no)::text = '' OR o.order_no = sqlc.arg(order_no)::text)
-  AND t.id < sqlc.arg(after_id)::uuid
-ORDER BY t.id DESC
+  AND m.id < sqlc.arg(after_id)::uuid
+ORDER BY m.id DESC
 LIMIT sqlc.arg(max_rows)::int;
 
 -- name: AdminListRefunds :many
-SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.auto, r.status, r.reversal_status, r.reversal_amount, r.topup_status,
+SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.auto, r.status,
        r.external_refund_id, r.failure_reason, r.created_at
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
 WHERE (sqlc.arg(status)::text = '' OR r.status = sqlc.arg(status)::text)
   AND (sqlc.arg(order_no)::text = '' OR o.order_no = sqlc.arg(order_no)::text)
-  AND (NOT sqlc.arg(anomaly_only)::boolean OR 'ANOMALY' IN (r.status, r.reversal_status, r.topup_status))
+  AND (NOT sqlc.arg(anomaly_only)::boolean OR r.status = 'ANOMALY')
   AND r.id < sqlc.arg(after_id)::uuid
 ORDER BY r.id DESC
 LIMIT sqlc.arg(max_rows)::int;
 
--- name: AdminRefundReversals :many
-SELECT id, refund_id, seq, amount, status, reason, external_id, created_at
-FROM payment.refund_reversals
-WHERE refund_id = ANY(sqlc.arg(refund_ids)::uuid[])
-ORDER BY refund_id, seq;
+-- name: AdminListBlockedSettlements :many
+SELECT o.id, o.payment_id, o.order_no, o.store_id, o.settle_blocked_reason, o.settle_blocked_at, COALESCE(s.streak_start, o.settle_blocked_at)::timestamptz AS streak_start
+FROM payment.payment_orders o
+LEFT JOIN LATERAL (
+    SELECT MIN(x.created_at) AS streak_start
+    FROM (
+        SELECT m.created_at,
+               bool_and(m.status = 'FAILED' AND m.failure_reason IN ('THROTTLED', 'PLATFORM_BALANCE')) OVER (ORDER BY m.created_at DESC, m.id DESC) AS in_streak
+        FROM payment.movements m
+        WHERE m.payment_order_id = o.id
+          AND m.status <> 'CALLING'
+          AND m.kind = (SELECT m2.kind FROM payment.movements m2 WHERE m2.payment_order_id = o.id AND m2.status <> 'CALLING' ORDER BY m2.created_at DESC, m2.id DESC LIMIT 1)
+    ) x
+    WHERE x.in_streak
+) s ON o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED')
+WHERE o.settle_blocked_reason IS NOT NULL
+  AND o.settle_blocked_reason <> 'ACCOUNT_INACTIVE'
+  AND (
+      o.settle_blocked_reason NOT IN ('FACTS_PENDING', 'PLATFORM_BALANCE', 'PROVIDER_THROTTLED')
+      OR (o.settle_blocked_reason = 'FACTS_PENDING' AND o.settle_blocked_at < sqlc.arg(waiting_before)::timestamptz)
+      OR (o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED') AND s.streak_start < sqlc.arg(waiting_before)::timestamptz)
+  )
+  AND (sqlc.arg(reason)::text = '' OR o.settle_blocked_reason = sqlc.arg(reason)::text)
+  AND (sqlc.arg(order_no)::text = '' OR o.order_no = sqlc.arg(order_no)::text)
+  AND (o.settle_blocked_at, o.id) > (sqlc.arg(after_blocked_at)::timestamptz, sqlc.arg(after_id)::uuid)
+ORDER BY o.settle_blocked_at, o.id
+LIMIT sqlc.arg(max_rows)::int;

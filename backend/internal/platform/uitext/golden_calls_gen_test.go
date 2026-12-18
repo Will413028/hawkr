@@ -153,6 +153,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.PaymentEarningsEntryStatus(goldenEnum(c.Value, "EARNINGS_ENTRY_STATUS_"))
 	case "payment.EarningsEntryType":
 		return t.PaymentEarningsEntryType(goldenEnum(c.Value, "EARNINGS_ENTRY_TYPE_"))
+	case "payment.EarningsHoldReason":
+		return t.PaymentEarningsHoldReason(goldenEnum(c.Value, "EARNINGS_HOLD_REASON_"))
 	case "payment.PaymentAccountStatus":
 		return t.PaymentPaymentAccountStatus(goldenEnum(c.Value, "PAYMENT_ACCOUNT_STATUS_"))
 	case "payment.PaymentAnomalyKind":
@@ -161,18 +163,18 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.PaymentPaymentAnomalyOutcome(goldenEnum(c.Value, "PAYMENT_ANOMALY_OUTCOME_"))
 	case "payment.PaymentAnomalyResolutionReason":
 		return t.PaymentPaymentAnomalyResolutionReason(goldenEnum(c.Value, "PAYMENT_ANOMALY_RESOLUTION_REASON_"))
+	case "payment.PaymentMovementKind":
+		return t.PaymentPaymentMovementKind(goldenEnum(c.Value, "PAYMENT_MOVEMENT_KIND_"))
+	case "payment.PaymentMovementStatus":
+		return t.PaymentPaymentMovementStatus(goldenEnum(c.Value, "PAYMENT_MOVEMENT_STATUS_"))
 	case "payment.PaymentRefundStatus":
 		return t.PaymentPaymentRefundStatus(goldenEnum(c.Value, "PAYMENT_REFUND_STATUS_"))
-	case "payment.PaymentReversalStatus":
-		return t.PaymentPaymentReversalStatus(goldenEnum(c.Value, "PAYMENT_REVERSAL_STATUS_"))
 	case "payment.PaymentStatus":
 		return t.PaymentPaymentStatus(goldenEnum(c.Value, "PAYMENT_STATUS_"))
-	case "payment.PaymentTopupStatus":
-		return t.PaymentPaymentTopupStatus(goldenEnum(c.Value, "PAYMENT_TOPUP_STATUS_"))
-	case "payment.PaymentTransferStatus":
-		return t.PaymentPaymentTransferStatus(goldenEnum(c.Value, "PAYMENT_TRANSFER_STATUS_"))
 	case "payment.RequirementCollection":
 		return t.PaymentRequirementCollection(goldenEnum(c.Value, "REQUIREMENT_COLLECTION_"))
+	case "payment.SettlementBlockedReason":
+		return t.PaymentSettlementBlockedReason(goldenEnum(c.Value, "SETTLEMENT_BLOCKED_REASON_"))
 	case "procurement.CancelDisposition":
 		return t.ProcurementCancelDisposition(goldenEnum(c.Value, "CANCEL_DISPOSITION_"))
 	case "procurement.QuoteAcceptability":

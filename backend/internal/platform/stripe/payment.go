@@ -345,6 +345,35 @@ func (c *Client) FindReversalByAttempt(ctx context.Context, transferID, attemptI
 	return r, err == nil, err
 }
 
+func (c *Client) ListTransferReversals(ctx context.Context, transferID string) ([]Reversal, error) {
+	var out []Reversal
+	var convErr error
+	err := listPages(ctx, c, func(ctx context.Context, after string) *sdk.V1List[*sdk.TransferReversal] {
+		params := &sdk.TransferReversalListParams{ID: sdk.String(transferID)}
+		params.Limit = sdk.Int64(listPageLimit)
+		params.Single = true
+		if after != "" {
+			params.StartingAfter = sdk.String(after)
+		}
+		return c.sdk.V1TransferReversals.List(ctx, params)
+	}, func(r *sdk.TransferReversal) string { return r.ID }, func(r *sdk.TransferReversal) bool {
+		v, err := reversalOf(r)
+		if err != nil {
+			convErr = err
+			return true
+		}
+		out = append(out, v)
+		return false
+	})
+	if err != nil {
+		return nil, err
+	}
+	if convErr != nil {
+		return nil, convErr
+	}
+	return out, nil
+}
+
 func withAttempt(extra map[string]string, attemptID string) map[string]string {
 	m := make(map[string]string, len(extra)+1)
 	for k, v := range extra {

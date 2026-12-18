@@ -62,6 +62,8 @@ type Deps struct {
 	Owners   Owners
 	Now      func() time.Time
 	Logger   *slog.Logger
+
+	OnTransfersActivated func(ctx context.Context, storeID int64) error
 }
 
 type Service struct{ d Deps }

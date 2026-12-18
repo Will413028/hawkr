@@ -792,7 +792,7 @@ func (q *Queries) PaymentIDsByExternal(ctx context.Context, arg PaymentIDsByExte
 }
 
 const paymentsByOrderNos = `-- name: PaymentsByOrderNos :many
-SELECT p.id, p.buyer_id, p.amount, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.create_idempotency_key, p.create_called_at, p.create_lookup_failures, p.created_at, p.updated_at, o.id, o.payment_id, o.order_no, o.store_id, o.amount, o.created_at
+SELECT p.id, p.buyer_id, p.amount, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.create_idempotency_key, p.create_called_at, p.create_lookup_failures, p.created_at, p.updated_at, o.id, o.payment_id, o.order_no, o.store_id, o.amount, o.created_at, o.released_at, o.settle_blocked_reason, o.settle_blocked_at, o.settle_retry_at
 FROM payment.payment_orders o
 JOIN payment.payments p ON p.id = o.payment_id
 WHERE o.order_no = ANY($1::text[])
@@ -836,6 +836,10 @@ func (q *Queries) PaymentsByOrderNos(ctx context.Context, orderNos []string) ([]
 			&i.PaymentPaymentOrder.StoreID,
 			&i.PaymentPaymentOrder.Amount,
 			&i.PaymentPaymentOrder.CreatedAt,
+			&i.PaymentPaymentOrder.ReleasedAt,
+			&i.PaymentPaymentOrder.SettleBlockedReason,
+			&i.PaymentPaymentOrder.SettleBlockedAt,
+			&i.PaymentPaymentOrder.SettleRetryAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1207,7 +1211,7 @@ UPDATE payment.payment_orders
 SET store_id = $1,
     amount = $2
 WHERE id = $3
-RETURNING id, payment_id, order_no, store_id, amount, created_at
+RETURNING id, payment_id, order_no, store_id, amount, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
 `
 
 type UpdatePaymentOrderTermsParams struct {
@@ -1226,6 +1230,10 @@ func (q *Queries) UpdatePaymentOrderTerms(ctx context.Context, arg UpdatePayment
 		&i.StoreID,
 		&i.Amount,
 		&i.CreatedAt,
+		&i.ReleasedAt,
+		&i.SettleBlockedReason,
+		&i.SettleBlockedAt,
+		&i.SettleRetryAt,
 	)
 	return i, err
 }

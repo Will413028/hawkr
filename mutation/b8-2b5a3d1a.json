@@ -1,0 +1,427 @@
+{
+ "mutants": [
+  {
+   "id": "difference-sign-reversed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "\t\treturn e.conservative - e.moved\n",
+   "new": "\t\treturn e.moved - e.conservative\n",
+   "test": "internal/modules/payment ^TestReleaseTransfersTheWholeEntitlementOnceAndIsIdempotent$",
+   "why": "已移動小於應得時差額的正負號反過來：轉帳被算成收回。"
+  },
+  {
+   "id": "pending-refund-not-deducted-from-the-transfer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "conservative: max(orderAmount-refunds.NonFailed, 0),",
+   "new": "conservative: max(orderAmount-refunds.Accepted, 0),",
+   "test": "internal/modules/payment ^TestAPendingRefundIsDeductedFromTheTransferAndNeedsNoReversalOnceAccepted$",
+   "why": "還沒被接受的退款沒有從轉帳扣掉。"
+  },
+  {
+   "id": "pending-refund-triggers-a-reversal",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "confirmed:    max(orderAmount-refunds.Accepted, 0),",
+   "new": "confirmed:    max(orderAmount-refunds.NonFailed, 0),",
+   "test": "internal/modules/payment ^TestARefundAfterTheFullTransferIsOnlyReversedOnceTheProviderAcceptsIt$",
+   "why": "還沒被接受的退款就觸發了收回。"
+  },
+  {
+   "id": "single-unsettled-check-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "\tif _, err := q.UnsettledMovementByOrder(ctx, order.ID); err == nil {\n\t\treturn decision{step: stepUnsettled}, nil\n\t} else if !errors.Is(err, pgx.ErrNoRows) {",
+   "new": "\tif _, err := q.UnsettledMovementByOrder(ctx, order.ID); err == nil && false {\n\t\treturn decision{step: stepUnsettled}, nil\n\t} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {",
+   "test": "internal/modules/payment ^TestTwoRefundsAtOnceAreReversedOneMovementAtATime$",
+   "why": "拿掉「同時只有一筆未定的移動」的檢查：第二筆退款在第一筆收回未定時又送出收回。"
+  },
+  {
+   "id": "stop-ignores-the-status",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "if latest.Status == string(model.MovementFailed) && latest.RetryApprovedAt == nil",
+   "new": "if latest.RetryApprovedAt == nil",
+   "test": "internal/modules/payment ^TestALaterTransferLargerThanAnEarlierSuccessfulOneIsNotStopped$",
+   "why": "停手條件拿掉「最新一筆是被拒的列」：成功的移動也讓後來較大的轉帳停手。"
+  },
+  {
+   "id": "stop-ignores-the-approval",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "&& latest.RetryApprovedAt == nil && latest.Kind",
+   "new": "&& latest.Kind",
+   "test": "internal/modules/payment ^TestAPermanentRefusalStopsTheSettlementAndShowsInTheBlockedListUntilRetried$",
+   "why": "停手條件拿掉「還沒被核准重新嘗試」：核准之後仍停手。"
+  },
+  {
+   "id": "stop-ignores-the-kind",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "&& latest.Kind == string(d.kind) && d.amount",
+   "new": "&& d.amount",
+   "test": "internal/modules/payment ^TestAReversalIsNotStoppedByAnEarlierRefusedTransferOfASmallerAmount$",
+   "why": "停手條件拿掉「同種類」：被拒的轉帳讓較大的收回也停手。"
+  },
+  {
+   "id": "stop-ignores-the-amount",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "&& d.amount >= latest.Amount {",
+   "new": "{",
+   "test": "internal/modules/payment ^TestASmallerMovementAfterAPermanentRefusalIsNotBlockedByIt$",
+   "why": "停手條件拿掉「金額不小於被拒的那一筆」：較小的移動也被舊的拒絕擋住。"
+  },
+  {
+   "id": "defer-has-an-attempt-cap",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "\tif streak.N > 0 {\n",
+   "new": "\tif streak.N > 0 && streak.N <= 8 {\n",
+   "test": "internal/modules/payment ^TestThrottlingBeyondEightRefusalsKeepsRetryingAndNeverStops$",
+   "why": "延後重送有次數上限：超過 8 次之後不再延後也不再標原因。"
+  },
+  {
+   "id": "new-fact-sends-before-the-retry-time",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "\t\tif now.Before(d.retryAt) && !streak.LastApproved {\n",
+   "new": "\t\tif false && now.Before(d.retryAt) && !streak.LastApproved {\n",
+   "test": "internal/modules/payment ^TestAPlatformBalanceRefusalIsRetriedAutomaticallyAfterTheInterval$",
+   "why": "新事實讓延後重送提早：沒到重送時間就送出。"
+  },
+  {
+   "id": "refusal-streak-ignores-the-kind",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/movements.sql.go",
+   "old": "WHERE m.payment_order_id = $1 AND m.kind = $2",
+   "new": "WHERE m.payment_order_id = $1 AND $2::text IS NOT NULL",
+   "test": "internal/modules/payment ^TestAReversalIsSentEvenWhileTransfersAreBeingThrottled$",
+   "why": "退避不分移動種類：轉帳被限流時收回也跟著延後。"
+  },
+  {
+   "id": "retry-time-not-cleared-when-it-ends-early",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
+   "old": "settle_retry_at = $3::timestamptz\nWHERE id = $4",
+   "new": "settle_retry_at = COALESCE($3::timestamptz, settle_retry_at)\nWHERE id = $4",
+   "test": "internal/modules/payment ^TestAPlatformBalanceRefusalIsRetriedAutomaticallyAfterTheInterval$",
+   "why": "提早結束的分支沒有清 settle_retry_at：成功之後重送時間還留著。"
+  },
+  {
+   "id": "list-24h-uses-settle-blocked-at",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/admin.sql.go",
+   "old": "OR (o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED') AND s.streak_start < $1::timestamptz)",
+   "new": "OR (o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED') AND o.settle_blocked_at < $1::timestamptz)",
+   "test": "internal/modules/payment ^TestATransientRefusalIsListedOnlyAfter24HoursOfRefusalsAndTheEarlierSuccessDoesNotCount$",
+   "why": "清單的 24 小時改用 settle_blocked_at 算：原因欄被覆寫過的訂單重新起算。"
+  },
+  {
+   "id": "list-omits-provider-refused",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/admin.sql.go",
+   "old": "o.settle_blocked_reason NOT IN ('FACTS_PENDING', 'PLATFORM_BALANCE', 'PROVIDER_THROTTLED')",
+   "new": "o.settle_blocked_reason NOT IN ('FACTS_PENDING', 'PLATFORM_BALANCE', 'PROVIDER_THROTTLED', 'PROVIDER_REFUSED')",
+   "test": "internal/modules/payment ^TestAPermanentRefusalStopsTheSettlementAndShowsInTheBlockedListUntilRetried$",
+   "why": "清單漏掉 PROVIDER_REFUSED。"
+  },
+  {
+   "id": "requeue-picks-by-the-reason-column",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/settle.sql.go",
+   "old": "      AND o.released_at IS NOT NULL\n      AND o.amount - COALESCE",
+   "new": "      AND o.released_at IS NOT NULL AND o.settle_blocked_reason = 'ACCOUNT_INACTIVE'\n      AND o.amount - COALESCE",
+   "test": "internal/modules/payment ^TestAnAccountActivatedWhileTheSettlementIsAtTheInactiveStepStillGetsTheTransfer$",
+   "why": "帳戶開通後的重排改用原因欄挑：對平停在第 5 步、原因還沒寫進去時開通的訂單沒有被排進佇列。"
+  },
+  {
+   "id": "finish-ignores-the-seq",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/settle.sql.go",
+   "old": "DELETE FROM payment.settle_queue WHERE payment_order_id = $1 AND seq = $2 AND claim_token = $3",
+   "new": "DELETE FROM payment.settle_queue WHERE payment_order_id = $1 AND $2::bigint IS NOT NULL AND claim_token = $3",
+   "test": "internal/modules/payment ^TestAnAccountActivatedWhileTheSettlementIsAtTheInactiveStepStillGetsTheTransfer$",
+   "why": "Finish 不比 seq：對平進行中寫入的事實被一起刪掉。"
+  },
+  {
+   "id": "retry-approval-not-written-on-the-refused-row",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "\t\t\tcase stepStopped:\n\t\t\t\tapprove = &d.stoppedBy.ID\n",
+   "new": "\t\t\tcase stepStopped:\n\t\t\t\tapprove = nil\n",
+   "test": "internal/modules/payment ^TestAPermanentRefusalStopsTheSettlementAndShowsInTheBlockedListUntilRetried$",
+   "why": "重新嘗試沒有寫在被拒的那一列：再對平仍停手。"
+  },
+  {
+   "id": "retry-without-audit",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "\t\treturn s.recordAudit(ctx, actor, \"payment_order\", order.ID.String(), detail)\n\t})\n}",
+   "new": "\t\t_ = detail\n\t\treturn nil\n\t})\n}",
+   "test": "internal/modules/payment ^TestAPermanentRefusalStopsTheSettlementAndShowsInTheBlockedListUntilRetried$",
+   "why": "重新嘗試沒有寫稽核紀錄。"
+  },
+  {
+   "id": "refund-failure-does-not-queue-the-settlement",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "\t\tif err := s.requestSettle(ctx, q, row.PaymentOrderID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif target == model.RefundRefunding {",
+   "new": "\t\tif target == model.RefundRefunding {",
+   "test": "internal/modules/payment ^TestARefundThatSucceedsAndThenFailsIsToppedUpAutomatically$",
+   "why": "退款失敗（與被接受）沒有把訂單排進對平佇列：賣家少收的錢沒有補轉。"
+  },
+  {
+   "id": "throttle-treated-as-permanent",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe.go",
+   "old": "\tcase api.Status == http.StatusTooManyRequests:\n\t\treturn &RefusalError{Code: api.Code, Err: fmt.Errorf(\"%w：%w\", ErrThrottled, err)}",
+   "new": "\tcase api.Status == http.StatusTooManyRequests:\n\t\treturn &RefusalError{Code: api.Code, Err: fmt.Errorf(\"%w：%w\", ErrPermanent, err)}",
+   "test": "internal/modules/payment/internal/charge ^TestStripeMoneyErrorsAreClassifiedIntoThreeWays$",
+   "why": "429 被當成永久拒絕：轉成停手。"
+  },
+  {
+   "id": "platform-balance-treated-as-permanent",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe.go",
+   "old": "return &RefusalError{Code: api.Code, Err: fmt.Errorf(\"%w：%w\", ErrPlatformBalance, err)}",
+   "new": "return &RefusalError{Code: api.Code, Err: fmt.Errorf(\"%w：%w\", ErrPermanent, err)}",
+   "test": "internal/modules/payment/internal/charge ^TestStripeMoneyErrorsAreClassifiedIntoThreeWays$",
+   "why": "平台餘額不足的轉帳被當成永久拒絕。"
+  },
+  {
+   "id": "resend-refusal-concludes-not-executed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/movement.go",
+   "old": "\tif called.SendCount > 1 {\n",
+   "new": "\tif called.SendCount > 100 {\n",
+   "test": "internal/modules/payment ^TestARefusalOnAResendOfAnUnknownMovementIsNotConcludedAndTheKeyIsLookedUp$",
+   "why": "重送收到的拒絕被當成沒有執行：金流商其實已執行時記成失敗。"
+  },
+  {
+   "id": "anomaly-kind-mapped-wrong",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/../../httpapi/payment/admin.go",
+   "old": "paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_MOVEMENT: payment.AnomalyMovement,",
+   "new": "paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_MOVEMENT: payment.AnomalyRefund,",
+   "test": "internal/httpapi/payment ^TestPaymentEnumsMatchTheModuleValues$",
+   "why": "異常種類對錯：MOVEMENT 被對到退款。"
+  },
+  {
+   "id": "earnings-reversal-sign-dropped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "(CASE WHEN m.kind = 'TRANSFER' THEN m.amount ELSE -m.amount END)::bigint",
+   "new": "m.amount::bigint",
+   "test": "internal/modules/payment ^TestTheEarningsLedgerListsOrderRefundTransferAndReversalWithSigns$",
+   "why": "明細列的收回沒有帶負號。"
+  },
+  {
+   "id": "earnings-refund-sign-dropped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "(-r.amount)::bigint",
+   "new": "r.amount::bigint",
+   "test": "internal/modules/payment ^TestTheEarningsLedgerListsOrderRefundTransferAndReversalWithSigns$",
+   "why": "明細列的退款沒有帶負號。"
+  },
+  {
+   "id": "refund-anomaly-resolved-accepted-not-queued",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
+   "old": "\tif err := s.requestSettle(ctx, q, r.PaymentOrderID); err != nil {\n\t\treturn \"\", err\n\t}\n\treturn reason, enqueueRefundSync",
+   "new": "\treturn reason, enqueueRefundSync",
+   "test": "internal/modules/payment ^TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheSync$",
+   "why": "退款異常人工結案成已接受時沒有在同一個 transaction 排對平。"
+  },
+  {
+   "id": "reactivation-picks-the-wrong-direction",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/settle.sql.go",
+   "old": "          > COALESCE((SELECT SUM(CASE m.kind WHEN 'TRANSFER'",
+   "new": "          < COALESCE((SELECT SUM(CASE m.kind WHEN 'TRANSFER'",
+   "test": "internal/modules/payment ^TestAnAccountReactivatedPicksAnOrderThatAlreadyHadATransferAndOwesAnotherAfterAFailedRefund$",
+   "why": "帳戶開通後挑訂單的事實條件方向反了：已轉過一部分又欠一筆的訂單沒有被叫醒。"
+  },
+  {
+   "id": "reactivation-counts-failed-refunds",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/settle.sql.go",
+   "old": "WHERE r.payment_order_id = o.id AND r.status <> 'FAILED'), 0)\n          > COALESCE",
+   "new": "WHERE r.payment_order_id = o.id), 0)\n          > COALESCE",
+   "test": "internal/modules/payment ^TestAnAccountReactivatedPicksAnOrderThatAlreadyHadATransferAndOwesAnotherAfterAFailedRefund$",
+   "why": "帳戶開通後挑訂單時把失敗的退款也算進保守應得：退款失敗後欠的轉帳沒有被叫醒。"
+  },
+  {
+   "id": "retry-does-not-approve-a-delayed-refusal",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "\t\t\t\tapprove = d.delayedBy\n",
+   "new": "\t\t\t\tapprove = nil\n",
+   "test": "internal/modules/payment ^TestRetryingAnOrderWaitingOutATransientRefusalSendsItAtOnce$",
+   "why": "後台重新嘗試沒有在延後重送中的被拒列寫放行。"
+  },
+  {
+   "id": "delay-ignores-the-approval",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "if now.Before(d.retryAt) && !streak.LastApproved {",
+   "new": "if now.Before(d.retryAt) {",
+   "test": "internal/modules/payment ^TestRetryingAnOrderWaitingOutATransientRefusalSendsItAtOnce$",
+   "why": "延後重送不看放行：按了重新嘗試仍要等到鬧鐘。"
+  },
+  {
+   "id": "blocked-list-streak-counts-calling-rows",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/admin.sql.go",
+   "old": "          AND m.status <> 'CALLING'\n          AND m.kind = (SELECT m2.kind",
+   "new": "          AND m.kind = (SELECT m2.kind",
+   "test": "internal/modules/payment ^TestADelayedResendThatIsStillUnknownKeepsTheOrderInTheBlockedList$",
+   "why": "後台清單連續被拒的計算沒有略過還在 CALLING 的列：延後重送結果不明時訂單從清單消失。"
+  },
+  {
+   "id": "queue-terminal-failure-not-marked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "\t\treturn q.MarkSettleErrored(ctx, store.MarkSettleErroredParams{ID: it.Key, Now: *f.FailedAt})",
+   "new": "\t\treturn nil",
+   "test": "internal/modules/payment ^TestAReconcileThatKeepsFailingIsListedAsASystemErrorAndCanBeRetried$",
+   "why": "佇列項目進終局沒有在訂單列記原因：停住的訂單不在任何清單。"
+  },
+  {
+   "id": "exceeding-reversal-still-sent",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/movement.go",
+   "old": "\tif row.Amount > remaining {",
+   "new": "\tif false && row.Amount > remaining {",
+   "test": "internal/modules/payment ^TestAReversalLargerThanWhatIsLeftOfTheTransferIsFailedWithoutCallingTheProvider$",
+   "why": "收回超過轉帳剩餘額度時仍然呼叫 provider。"
+  },
+  {
+   "id": "resolve-ignores-the-reversals-sum",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
+   "old": "\t\tif sum != snap.ReversedAmount {",
+   "new": "\t\tif false {",
+   "test": "internal/modules/payment ^TestResolvingATransferAnomalyAsSucceededIsRefusedWhenTheProviderReversalsDoNotAddUp$",
+   "why": "人工結案成功時不核對撤回列表合計。"
+  },
+  {
+   "id": "sweep-skips-calling-movements",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/jobs.go",
+   "old": "\t\t\tif err := queue(enqueueMovement, id); err != nil {",
+   "new": "\t\t\tif err := queue(func(context.Context, jobs.Enqueuer, uuid.UUID) error { return nil }, id); err != nil {",
+   "test": "internal/modules/payment ^TestThePeriodicSweepRequeuesAMovementThatIsStillCalling$",
+   "why": "週期掃描不補排還在 CALLING 的移動。"
+  },
+  {
+   "id": "lookup-failures-never-park",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/movement.go",
+   "old": "\tif n >= LookupFailureLimit {",
+   "new": "\tif false && n >= LookupFailureLimit {",
+   "test": "internal/modules/payment ^TestResolvingAMovementAnomalyContinuesTheSettlementAutomatically$",
+   "why": "查回連續失敗不進 ANOMALY。"
+  },
+  {
+   "id": "resend-window-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/convergence.go",
+   "old": "\treturn calledAt == nil || now.Sub(*calledAt) < ResendWindow",
+   "new": "\treturn true",
+   "test": "internal/modules/payment ^TestAnUnknownMovementNotFoundIsFailedOnlyAfterTheWaitAndThenSentAsANewRow$",
+   "why": "過了重送期還是用同一把鍵重送，不改用鍵查回。"
+  },
+  {
+   "id": "not-found-wait-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/movement.go",
+   "old": "\tif row.CalledAt == nil || now.Sub(*row.CalledAt) < NotFoundAfter {",
+   "new": "\tif false {",
+   "test": "internal/modules/payment ^TestAnUnknownMovementNotFoundIsFailedOnlyAfterTheWaitAndThenSentAsANewRow$",
+   "why": "查無不等滿最短時間就判定沒有執行。"
+  },
+  {
+   "id": "mismatched-amount-accepted",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/movement.go",
+   "old": "\tif snap.externalID == \"\" || snap.amount != row.Amount {",
+   "new": "\tif snap.externalID == \"\" {",
+   "test": "internal/modules/payment ^TestAMismatchedProviderTransferIsAnAnomalyNotASuccess$",
+   "why": "provider 回的金額與本地不符仍記成功。"
+  },
+  {
+   "id": "resolve-transfer-evidence-id-unchecked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
+   "old": "\t\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount {\n",
+   "new": "\t\tif !found || snap.Amount != m.Amount {\n",
+   "test": "internal/modules/payment ^TestResolvingATransferAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidenceAndTheAmount$",
+   "why": "轉帳人工結案不核對貼上的外部 ID。"
+  },
+  {
+   "id": "resolve-transfer-amount-unchecked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
+   "old": "\t\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount {\n",
+   "new": "\t\tif !found || snap.ExternalID != evidence {\n",
+   "test": "internal/modules/payment ^TestResolvingATransferAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidenceAndTheAmount$",
+   "why": "轉帳人工結案不核對 provider 上的金額與本地列是否相同。"
+  },
+  {
+   "id": "resolve-reversal-evidence-id-unchecked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
+   "old": "\n\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount {\n",
+   "new": "\n\tif !found || snap.Amount != m.Amount {\n",
+   "test": "internal/modules/payment ^TestResolvingAReversalAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidenceAndTheAmount$",
+   "why": "收回人工結案不核對貼上的外部 ID。"
+  },
+  {
+   "id": "resolve-reversal-amount-unchecked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
+   "old": "\n\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount {\n",
+   "new": "\n\tif !found || snap.ExternalID != evidence {\n",
+   "test": "internal/modules/payment ^TestResolvingAReversalAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidenceAndTheAmount$",
+   "why": "收回人工結案不核對 provider 上的金額與本地列是否相同。"
+  },
+  {
+   "id": "retried-resend-refused-again-restarts-the-backoff",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "retryDelay(streak.N)",
+   "new": "retryDelay(1)",
+   "test": "internal/modules/payment ^TestAResendSentByARetryThatIsRefusedAgainWaitsOutTheNextBackoffAsUsual$",
+   "why": "重新嘗試送出的重送再被拒時退避從頭算，而不是接著往下。"
+  },
+  {
+   "id": "failed-snapshot-revives-an-already-failed-refund",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "\t\t\tif target == model.RefundFailed {\n\t\t\t\t_, err := q.AttachFailedRefundExternalID",
+   "new": "\t\t\tif false && target == model.RefundFailed {\n\t\t\t\t_, err := q.AttachFailedRefundExternalID",
+   "test": "internal/modules/payment ^TestAFailedSnapshotForARefundAlreadyFailedLocallyOnlyRecordsTheExternalID$",
+   "why": "provider 回 failed 的快照把本地已失敗的退款再寫一次失敗並發第二個 RefundChanged。"
+  },
+  {
+   "id": "wake-up-pulls-the-backoff-forward",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "return q.WakeSettle(ctx, store.WakeSettleParams{Now: s.d.Now().UTC(), OrderIds: ids})",
+   "new": "return s.requestSettle(ctx, q, ids...)",
+   "test": "internal/modules/payment ^TestTheWakeUpOfADueResendDoesNotPullForwardTheBackoffOfAReconcileThatKeepsFailing$",
+   "why": "到期喚醒用寫事實的 upsert，把對平出錯的退避拉到現在。"
+  },
+  {
+   "id": "wake-up-ignores-the-attempts-guard",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/settle.sql.go",
+   "old": "WHERE q.attempts = 0 AND q.failed_at IS NULL",
+   "new": "WHERE q.failed_at IS NULL",
+   "test": "internal/modules/payment ^TestTheWakeUpOfADueResendDoesNotPullForwardTheBackoffOfAReconcileThatKeepsFailing$",
+   "why": "喚醒的 upsert 不看 attempts，已在重試退避中的列被拉前。"
+  }
+ ]
+}

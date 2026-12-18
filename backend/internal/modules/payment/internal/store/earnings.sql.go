@@ -33,20 +33,20 @@ func (q *Queries) SellerHasOrderPayment(ctx context.Context, arg SellerHasOrderP
 const sellerListEarnings = `-- name: SellerListEarnings :many
 SELECT e.id, e.kind, e.order_no, e.amount, e.status, e.created_at
 FROM (
-    SELECT t.id, 'TRANSFER'::text AS kind, o.order_no, t.amount::bigint AS amount, t.status::text AS status, t.created_at
-    FROM payment.transfers t
-    JOIN payment.payment_orders o ON o.id = t.payment_order_id
-    WHERE o.store_id = $1::bigint
+    SELECT o.id, 'ORDER'::text AS kind, o.order_no, o.amount::bigint AS amount, 'COMPLETED'::text AS status, p.paid_at AS created_at
+    FROM payment.payment_orders o
+    JOIN payment.payments p ON p.id = o.payment_id
+    WHERE o.store_id = $1::bigint AND p.status = 'SUCCEEDED'
     UNION ALL
-    SELECT v.id, 'REVERSAL'::text, o.order_no, (-v.amount)::bigint, v.status::text, v.created_at
-    FROM payment.refund_reversals v
-    JOIN payment.payment_orders o ON o.id = v.payment_order_id
-    WHERE o.store_id = $1::bigint AND v.status <> 'RELEASED'
-    UNION ALL
-    SELECT r.id, 'TOP_UP'::text, o.order_no, r.amount::bigint, r.topup_status::text, r.created_at
+    SELECT r.id, 'REFUND'::text, o.order_no, (-r.amount)::bigint, 'COMPLETED'::text, r.created_at
     FROM payment.refunds r
     JOIN payment.payment_orders o ON o.id = r.payment_order_id
-    WHERE o.store_id = $1::bigint AND r.topup_status IN ('WAITING', 'SENDING', 'DONE', 'ANOMALY')
+    WHERE o.store_id = $1::bigint AND r.status <> 'FAILED'
+    UNION ALL
+    SELECT m.id, m.kind::text, o.order_no, (CASE WHEN m.kind = 'TRANSFER' THEN m.amount ELSE -m.amount END)::bigint, m.status::text, m.created_at
+    FROM payment.movements m
+    JOIN payment.payment_orders o ON o.id = m.payment_order_id
+    WHERE o.store_id = $1::bigint
 ) e
 WHERE ($2::text = '' OR e.order_no = $2::text)
   AND ($3::timestamptz IS NULL OR e.created_at >= $3::timestamptz)
@@ -71,7 +71,7 @@ type SellerListEarningsRow struct {
 	OrderNo   string
 	Amount    int64
 	Status    string
-	CreatedAt time.Time
+	CreatedAt *time.Time
 }
 
 func (q *Queries) SellerListEarnings(ctx context.Context, arg SellerListEarningsParams) ([]SellerListEarningsRow, error) {
@@ -106,4 +106,34 @@ func (q *Queries) SellerListEarnings(ctx context.Context, arg SellerListEarnings
 		return nil, err
 	}
 	return items, nil
+}
+
+const sellerOrderSettlement = `-- name: SellerOrderSettlement :one
+SELECT o.id, o.amount, o.released_at, o.settle_blocked_reason
+FROM payment.payment_orders o
+WHERE o.store_id = $1::bigint AND o.order_no = $2::text
+`
+
+type SellerOrderSettlementParams struct {
+	StoreID int64
+	OrderNo string
+}
+
+type SellerOrderSettlementRow struct {
+	ID                  uuid.UUID
+	Amount              int64
+	ReleasedAt          *time.Time
+	SettleBlockedReason *string
+}
+
+func (q *Queries) SellerOrderSettlement(ctx context.Context, arg SellerOrderSettlementParams) (SellerOrderSettlementRow, error) {
+	row := q.db.QueryRow(ctx, sellerOrderSettlement, arg.StoreID, arg.OrderNo)
+	var i SellerOrderSettlementRow
+	err := row.Scan(
+		&i.ID,
+		&i.Amount,
+		&i.ReleasedAt,
+		&i.SettleBlockedReason,
+	)
+	return i, err
 }

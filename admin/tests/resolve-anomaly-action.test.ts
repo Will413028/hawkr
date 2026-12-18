@@ -34,17 +34,17 @@ const { useQuery } = requireFromTest("@connectrpc/connect-query") as {
 	) => { data?: { payments: unknown[] } };
 };
 
-const TRANSFER = { slot: "transfer", id: "t1" } as const;
+const MOVEMENT = { slot: "movement", id: "t1" } as const;
 
-function Host({ targets }: { targets: (typeof TRANSFER)[] }) {
+function Host({ targets }: { targets: (typeof MOVEMENT)[] }) {
 	useQuery(PaymentAdminService.method.listPayments, {});
-	useQuery(PaymentAdminService.method.listPaymentTransfers, {});
+	useQuery(PaymentAdminService.method.listPaymentMovements, {});
 	useQuery(PaymentAdminService.method.listPaymentRefunds, {});
 	return h(actionModule.default, { targets, displayId: "t1" });
 }
 
 function setup(resolve: (call: number) => ConnectError | undefined) {
-	const calls = { resolve: 0, payments: 0, transfers: 0, refunds: 0 };
+	const calls = { resolve: 0, payments: 0, movements: 0, refunds: 0 };
 	const requests: Array<{
 		kind: number;
 		id: string;
@@ -59,9 +59,9 @@ function setup(resolve: (call: number) => ConnectError | undefined) {
 				calls.payments += 1;
 				return { payments: [] };
 			},
-			listPaymentTransfers: () => {
-				calls.transfers += 1;
-				return { transfers: [] };
+			listPaymentMovements: () => {
+				calls.movements += 1;
+				return { movements: [] };
 			},
 			listPaymentRefunds: () => {
 				calls.refunds += 1;
@@ -84,7 +84,7 @@ function setup(resolve: (call: number) => ConnectError | undefined) {
 		});
 	});
 	const view = mount(
-		h(ToastProvider, null, h(Host, { targets: [TRANSFER] })),
+		h(ToastProvider, null, h(Host, { targets: [MOVEMENT] })),
 		transport,
 	);
 	return { calls, requests, view };
@@ -120,7 +120,7 @@ test("成功結案：送出 kind、id、結果與去空白的證據，之後三�
 	await until(() => calls.resolve === 1, "結案已送出");
 	assert.deepEqual(requests, [
 		{
-			kind: PaymentAnomalyKind.TRANSFER,
+			kind: PaymentAnomalyKind.MOVEMENT,
 			id: "t1",
 			outcome: PaymentAnomalyOutcome.SUCCEEDED,
 			evidence: "tr_123",
@@ -129,7 +129,7 @@ test("成功結案：送出 kind、id、結果與去空白的證據，之後三�
 		},
 	]);
 	await until(
-		() => calls.payments === 2 && calls.transfers === 2 && calls.refunds === 2,
+		() => calls.payments === 2 && calls.movements === 2 && calls.refunds === 2,
 		"三個列表重讀",
 	);
 	assert.equal(dom.window.document.getElementById("resolve-evidence"), null);
@@ -199,7 +199,7 @@ test("伺服器拒絕：對話框留著、顯示錯誤分類的文字、輸入�
 		"note kept",
 	);
 	assert.equal(calls.payments, 1);
-	assert.equal(calls.transfers, 1);
+	assert.equal(calls.movements, 1);
 	assert.equal(calls.refunds, 1);
 });
 

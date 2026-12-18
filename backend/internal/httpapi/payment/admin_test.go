@@ -26,11 +26,17 @@ import (
 type paymentAdminModule struct {
 	paymentFilter    payment.PaymentFilter
 	refundFilter     payment.RefundFilter
-	transferFilter   payment.TransferFilter
+	movementFilter   payment.MovementFilter
+	blockedFilter    payment.BlockedSettlementFilter
+	blockedAfter     *payment.BlockedCursor
+	blocked          payment.BlockedSettlementPage
+	retriedOrder     uuid.UUID
+	retriedNote      string
+	waiting          int64
 	gotAfter         *payment.RecordCursor
 	gotSize          int32
 	payments         payment.PaymentRecordPage
-	transfers        payment.TransferRecordPage
+	movements        payment.MovementRecordPage
 	refunds          payment.RefundRecordPage
 	resolved         []resolveCall
 	account          payment.Account
@@ -192,9 +198,24 @@ func (m *paymentAdminModule) ListPayments(_ context.Context, f payment.PaymentFi
 	return m.payments, m.err
 }
 
-func (m *paymentAdminModule) ListPaymentTransfers(_ context.Context, f payment.TransferFilter, after *payment.RecordCursor, size int32) (payment.TransferRecordPage, error) {
-	m.transferFilter, m.gotAfter, m.gotSize = f, after, size
-	return m.transfers, m.err
+func (m *paymentAdminModule) ListPaymentMovements(_ context.Context, f payment.MovementFilter, after *payment.RecordCursor, size int32) (payment.MovementRecordPage, error) {
+	m.movementFilter, m.gotAfter, m.gotSize = f, after, size
+	return m.movements, m.err
+}
+
+func (m *paymentAdminModule) ListBlockedSettlements(_ context.Context, f payment.BlockedSettlementFilter, after *payment.BlockedCursor, size int32) (payment.BlockedSettlementPage, error) {
+	m.blockedFilter, m.blockedAfter, m.gotSize = f, after, size
+	return m.blocked, m.err
+}
+
+func (m *paymentAdminModule) RetryOrderSettlement(_ context.Context, actor payment.AdminActor, id uuid.UUID, note string) error {
+	m.retriedOrder, m.retriedNote = id, note
+	m.actors = append(m.actors, actor)
+	return m.err
+}
+
+func (m *paymentAdminModule) OrdersWaitingForAccount(context.Context, int64) (int64, error) {
+	return m.waiting, m.err
 }
 
 func (m *paymentAdminModule) ListPaymentRefunds(_ context.Context, f payment.RefundFilter, after *payment.RecordCursor, size int32) (payment.RefundRecordPage, error) {
@@ -263,22 +284,21 @@ func TestListPaymentsRejectsAnUnspecifiedStatusInsteadOfTreatingItAsNoFilter(t *
 	}
 }
 
-func TestListRefundsAndTransfersMapStatusesAndReversalIDs(t *testing.T) {
+func TestListRefundsAndMovementsMapStatusesAndKinds(t *testing.T) {
 	rid := uuid.MustParse("01930000-0000-7000-8000-0000000000a1")
-	vid := uuid.MustParse("01930000-0000-7000-8000-0000000000b1")
-	tid := uuid.MustParse("01930000-0000-7000-8000-0000000000c1")
+	mid := uuid.MustParse("01930000-0000-7000-8000-0000000000c1")
+	target := uuid.MustParse("01930000-0000-7000-8000-0000000000c0")
 	oid := uuid.MustParse("01930000-0000-7000-8000-0000000000d1")
 	pid := uuid.MustParse("01930000-0000-7000-8000-0000000000e1")
 	at := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
 	m := &paymentAdminModule{
 		refunds: payment.RefundRecordPage{Records: []payment.RefundRecord{{
-			Refund:    payment.PaymentRefund{ID: rid, PaymentOrderID: oid, RequestKey: "case-1", Amount: 50, Auto: true, Status: payment.RefundSucceeded, ReversalAmount: 40, ReversalStatus: payment.ReversalAnomaly, TopupStatus: payment.TopupNone, FailureReason: "x", CreatedAt: at},
+			Refund:    payment.PaymentRefund{ID: rid, PaymentOrderID: oid, RequestKey: "case-1", Amount: 50, Auto: true, Status: payment.RefundSucceeded, FailureReason: "x", CreatedAt: at},
 			PaymentID: pid, OrderNo: "O1", ExternalRefundID: "re_1",
-			Reversals: []payment.ReversalRecord{{ID: vid, Seq: 0, Amount: 40, Status: payment.ReversalAnomaly, Reason: "lookup", CreatedAt: at}},
 		}}},
-		transfers: payment.TransferRecordPage{Records: []payment.TransferRecord{{
-			Transfer:  payment.PaymentTransfer{ID: tid, PaymentOrderID: oid, StoreID: 7, Amount: 100, ReversedAmount: 40, Status: payment.TransferAnomaly, FailureReason: "mismatch", CreatedAt: at},
-			PaymentID: pid, OrderNo: "O1", ExternalTransferID: "tr_1",
+		movements: payment.MovementRecordPage{Records: []payment.MovementRecord{{
+			Movement:  payment.PaymentMovement{ID: mid, PaymentOrderID: oid, StoreID: 7, Kind: payment.MovementReversal, TargetMovementID: &target, Amount: 40, Status: payment.MovementAnomaly, FailureReason: "mismatch", ProviderErrorCode: "code_1", CreatedAt: at},
+			PaymentID: pid, OrderNo: "O1", ExternalID: "trr_1",
 		}}},
 	}
 	h := NewAdmin(m)
@@ -291,22 +311,102 @@ func TestListRefundsAndTransfersMapStatusesAndReversalIDs(t *testing.T) {
 	}
 	r := rr.Msg.GetRefunds()[0]
 	if r.GetId() != rid.String() || r.GetOrderNo() != "O1" || !r.GetAuto() || r.GetStatus() != paymentpb.PaymentRefundStatus_PAYMENT_REFUND_STATUS_SUCCEEDED ||
-		r.GetReversalStatus() != paymentpb.PaymentReversalStatus_PAYMENT_REVERSAL_STATUS_ANOMALY || r.GetTopupStatus() != paymentpb.PaymentTopupStatus_PAYMENT_TOPUP_STATUS_NONE ||
-		r.GetExternalRefundId() != "re_1" || r.GetPaymentOrderId() != oid.String() || r.GetPaymentId() != pid.String() || r.GetRequestKey() != "case-1" || len(r.GetReversals()) != 1 || r.GetReversals()[0].GetId() != vid.String() ||
-		r.GetReversals()[0].GetStatus() != paymentpb.PaymentReversalStatus_PAYMENT_REVERSAL_STATUS_ANOMALY || r.GetReversals()[0].GetReason() != "lookup" {
+		r.GetExternalRefundId() != "re_1" || r.GetPaymentOrderId() != oid.String() || r.GetPaymentId() != pid.String() || r.GetRequestKey() != "case-1" {
 		t.Fatalf("refund=%v", r)
 	}
-	tr, err := h.ListPaymentTransfers(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentTransfersRequest{}))
+	kind := paymentpb.PaymentMovementKind_PAYMENT_MOVEMENT_KIND_REVERSAL
+	status := paymentpb.PaymentMovementStatus_PAYMENT_MOVEMENT_STATUS_ANOMALY
+	mr, err := h.ListPaymentMovements(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentMovementsRequest{Kind: &kind, Status: &status, OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	x := tr.Msg.GetTransfers()[0]
-	if x.GetId() != tid.String() || x.GetStoreId() != "7" || x.GetReversedAmount() != 40 || x.GetStatus() != paymentpb.PaymentTransferStatus_PAYMENT_TRANSFER_STATUS_ANOMALY ||
-		x.GetExternalTransferId() != "tr_1" || x.GetPaymentOrderId() != oid.String() || x.GetPaymentId() != pid.String() || x.GetFailureReason() != "mismatch" || x.GetOrderNo() != "O1" {
-		t.Fatalf("transfer=%v", x)
+	if m.movementFilter.Kind != payment.MovementReversal || m.movementFilter.Status != payment.MovementAnomaly || m.movementFilter.OrderNo != "O1" {
+		t.Fatalf("filter=%v", m.movementFilter)
 	}
-	if tr.Msg.GetNextPageToken() != "" {
+	x := mr.Msg.GetMovements()[0]
+	if x.GetId() != mid.String() || x.GetStoreId() != "7" || x.GetKind() != kind || x.GetTargetMovementId() != target.String() || x.GetAmount() != 40 || x.GetStatus() != status ||
+		x.GetExternalId() != "trr_1" || x.GetPaymentOrderId() != oid.String() || x.GetPaymentId() != pid.String() || x.GetFailureReason() != "mismatch" || x.GetProviderErrorCode() != "code_1" || x.GetOrderNo() != "O1" {
+		t.Fatalf("movement=%v", x)
+	}
+	if mr.Msg.GetNextPageToken() != "" {
 		t.Fatal("最後一頁不該有 token")
+	}
+	un := paymentpb.PaymentMovementKind_PAYMENT_MOVEMENT_KIND_UNSPECIFIED
+	if _, err := h.ListPaymentMovements(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentMovementsRequest{Kind: &un})); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("UNSPECIFIED 的 kind err=%v", err)
+	}
+}
+
+func TestListBlockedSettlementsMapsTheOutstandingAmountAndTheLastRefusedMovement(t *testing.T) {
+	oid := uuid.MustParse("01930000-0000-7000-8000-0000000000d1")
+	pid := uuid.MustParse("01930000-0000-7000-8000-0000000000e1")
+	mid := uuid.MustParse("01930000-0000-7000-8000-0000000000c1")
+	at := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
+	owed := int64(-30)
+	m := &paymentAdminModule{blocked: payment.BlockedSettlementPage{
+		Settlements: []payment.BlockedSettlement{
+			{PaymentOrderID: oid, PaymentID: pid, OrderNo: "O1", StoreID: 7, Reason: payment.SettleProviderRefused, BlockedAt: at, Outstanding: &owed,
+				LastRefused: &payment.PaymentMovement{ID: mid, PaymentOrderID: oid, StoreID: 7, Kind: payment.MovementTransfer, Amount: 100, Status: payment.MovementFailed, ProviderErrorCode: "account_closed", CreatedAt: at}},
+			{PaymentOrderID: pid, PaymentID: pid, OrderNo: "O2", StoreID: 8, Reason: payment.SettleFactsPending, BlockedAt: at},
+		},
+		Next: &payment.BlockedCursor{BlockedAt: at, ID: oid},
+	}}
+	h := NewAdmin(m)
+	reason := paymentpb.SettlementBlockedReason_SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED
+	got, err := h.ListBlockedSettlements(adminCtx(1), connect.NewRequest(&adminpb.ListBlockedSettlementsRequest{Reason: &reason, OrderNo: "O1", PageSize: 5}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.blockedFilter.Reason != payment.SettleProviderRefused || m.blockedFilter.OrderNo != "O1" || m.gotSize != 5 || m.blockedAfter != nil {
+		t.Fatalf("filter=%v after=%v size=%d", m.blockedFilter, m.blockedAfter, m.gotSize)
+	}
+	first, second := got.Msg.GetSettlements()[0], got.Msg.GetSettlements()[1]
+	if first.GetPaymentOrderId() != oid.String() || first.GetStoreId() != "7" || first.GetReason() != reason || first.OutstandingAmount == nil || first.GetOutstandingAmount() != -30 ||
+		first.GetLastRefusedMovement().GetId() != mid.String() || first.GetLastRefusedMovement().GetProviderErrorCode() != "account_closed" || first.GetBlockedTime() == nil {
+		t.Fatalf("first=%v", first)
+	}
+	if second.OutstandingAmount != nil || second.GetLastRefusedMovement() != nil || second.GetReason() != paymentpb.SettlementBlockedReason_SETTLEMENT_BLOCKED_REASON_FACTS_PENDING {
+		t.Fatalf("second=%v", second)
+	}
+	if got.Msg.GetNextPageToken() == "" {
+		t.Fatal("有下一頁卻沒有 token")
+	}
+	if _, err := h.ListBlockedSettlements(adminCtx(1), connect.NewRequest(&adminpb.ListBlockedSettlementsRequest{Reason: &reason, OrderNo: "O1", PageToken: got.Msg.GetNextPageToken()})); err != nil {
+		t.Fatal(err)
+	}
+	if m.blockedAfter == nil || m.blockedAfter.ID != oid || !m.blockedAfter.BlockedAt.Equal(at) {
+		t.Fatalf("游標 %v", m.blockedAfter)
+	}
+	if _, err := h.ListBlockedSettlements(adminCtx(1), connect.NewRequest(&adminpb.ListBlockedSettlementsRequest{Reason: &reason, OrderNo: "O2", PageToken: got.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("換篩選的 token err=%v", err)
+	}
+}
+
+func TestRetryOrderSettlementPassesTheOrderTheTrimmedNoteAndTheCallingAdmin(t *testing.T) {
+	oid := uuid.MustParse("01930000-0000-7000-8000-0000000000d1")
+	m := &paymentAdminModule{}
+	h := NewAdmin(m)
+	ctx := adminCtx(77)
+	if _, err := h.RetryOrderSettlement(ctx, connect.NewRequest(&adminpb.RetryOrderSettlementRequest{PaymentOrderId: oid.String(), Note: "  已確認排除  "})); err != nil {
+		t.Fatal(err)
+	}
+	if m.retriedOrder != oid || m.retriedNote != "已確認排除" || len(m.actors) != 1 || m.actors[0].AdminID != 77 {
+		t.Fatalf("order=%v note=%q actors=%v", m.retriedOrder, m.retriedNote, m.actors)
+	}
+	if _, err := h.RetryOrderSettlement(ctx, connect.NewRequest(&adminpb.RetryOrderSettlementRequest{PaymentOrderId: oid.String(), Note: "  "})); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("空備註 err=%v", err)
+	}
+	if _, err := h.RetryOrderSettlement(ctx, connect.NewRequest(&adminpb.RetryOrderSettlementRequest{PaymentOrderId: oid.String(), Note: strings.Repeat("字", 256)})); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("過長備註 err=%v", err)
+	}
+	if _, err := h.RetryOrderSettlement(ctx, connect.NewRequest(&adminpb.RetryOrderSettlementRequest{PaymentOrderId: "x", Note: "n"})); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("壞的 id err=%v", err)
+	}
+	if _, err := h.RetryOrderSettlement(context.Background(), connect.NewRequest(&adminpb.RetryOrderSettlementRequest{PaymentOrderId: oid.String(), Note: "n"})); !errors.Is(err, rpc.ErrNoPrincipal) {
+		t.Fatalf("沒有管理員 principal err=%v", err)
+	}
+	if len(m.actors) != 1 {
+		t.Fatalf("被拒的請求不該進模組：%v", m.actors)
 	}
 }
 
@@ -322,7 +422,7 @@ func TestResolvePaymentAnomalyPassesKindIDOutcomeReasonNoteAndTheCallingAdmin(t 
 	t.Cleanup(srv.Close)
 	c := paymentv1alpha1connect.NewPaymentAdminServiceClient(srv.Client(), srv.URL)
 	req := &adminpb.ResolvePaymentAnomalyRequest{
-		Kind: paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_REVERSAL, Id: id.String(),
+		Kind: paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_MOVEMENT, Id: id.String(),
 		Outcome: paymentpb.PaymentAnomalyOutcome_PAYMENT_ANOMALY_OUTCOME_SUCCEEDED, Evidence: "trr_1",
 		Reason: paymentpb.PaymentAnomalyResolutionReason_PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED, Note: "  在 Stripe dashboard 核對過  ",
 	}
@@ -335,7 +435,7 @@ func TestResolvePaymentAnomalyPassesKindIDOutcomeReasonNoteAndTheCallingAdmin(t 
 	got := m.resolved[0]
 	want := resolveCall{
 		actor: payment.AdminActor{AdminID: 77, Action: paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure},
-		kind:  payment.AnomalyReversal, id: id, outcome: payment.AnomalySucceeded, reason: payment.ResolutionProviderExecutedNotRecorded,
+		kind:  payment.AnomalyMovement, id: id, outcome: payment.AnomalySucceeded, reason: payment.ResolutionProviderExecutedNotRecorded,
 		note: "在 Stripe dashboard 核對過", evidence: "trr_1",
 	}
 	if got != want {

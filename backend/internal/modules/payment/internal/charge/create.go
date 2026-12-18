@@ -211,7 +211,8 @@ func (s *Service) anomalyPayment(ctx context.Context, paymentID uuid.UUID, reaso
 			return err
 		}
 		row = r
-		return s.publishAnomaly(ctx, model.AnomalyPayment, r.ID, r.ID, withDetail(reason, detail))
+		s.d.Logger.ErrorContext(ctx, "payment：付款進 ANOMALY，待人工核對 provider", "payment_id", r.ID.String(), "reason", withDetail(reason, detail))
+		return nil
 	})
 	return createResult{row: row}, err
 }
@@ -339,9 +340,7 @@ func (s *Service) writeRow(ctx context.Context, q *store.Queries, locked store.P
 	}
 	if keep {
 		if locked.Status == string(model.PaymentAnomaly) {
-			if err := s.publishAnomaly(ctx, model.AnomalyPayment, locked.ID, locked.ID, withDetail("snapshot_on_anomaly_"+string(snap.State), snap.ExternalID)); err != nil {
-				return applyResult{}, err
-			}
+			s.d.Logger.ErrorContext(ctx, "payment：ANOMALY 付款收到 provider 快照，待人工核對", "payment_id", locked.ID.String(), "reason", withDetail("snapshot_on_anomaly_"+string(snap.State), snap.ExternalID))
 		}
 		s.d.Logger.WarnContext(ctx, "payment：provider 的快照與付款列的終局狀態衝突，不覆蓋", "payment_id", locked.ID.String(), "status", locked.Status, "snapshot_state", string(snap.State))
 		return applyResult{row: locked, judged: true}, nil

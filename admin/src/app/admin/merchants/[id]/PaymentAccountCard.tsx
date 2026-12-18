@@ -34,6 +34,7 @@ import {
 	type PaymentAccountState,
 	paymentAccountCreated,
 	paymentAccountQueryOptions,
+	waitingOrdersText,
 } from "./payment-account";
 import type { usePaymentAccount } from "./use-store-detail";
 
@@ -172,6 +173,7 @@ export function PaymentAccountCard({
 				</Field>
 				<Field label="撥款能力">{capabilityText(account.payoutsActive)}</Field>
 				<Field label="狀態原因">{account.statusReason || "-"}</Field>
+				<Field label="等帳戶開通的訂單">{waitingOrdersText(account)}</Field>
 				<Field label="上次讀取">
 					{account.fetchTime
 						? formatDateTimeShort(timestampDate(account.fetchTime))

@@ -11,132 +11,124 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func (f *chargeFixture) paidTransferred(t *testing.T, orderNo string, storeID, amount int64) PaymentTransfer {
-	t.Helper()
-	f.order(orderNo, 11, storeID, amount)
-	p := f.create(t, 11, orderNo)
-	must(t, f.fake.Settle(f.externalOf(t, orderNo), PaymentStateSucceeded, f.now))
-	f.sync(t, p.ID)
-	f.enableAccount(t, storeID, "acct_seller_"+orderNo, true)
-	tr := f.requestTransfer(t, orderNo)
-	must(t, f.runTransfer(tr.ID, false))
-	return tr
-}
-
-func earningsByType(entries []EarningsEntry) map[EarningsType]EarningsEntry {
-	out := map[EarningsType]EarningsEntry{}
-	for _, e := range entries {
-		out[e.Type] = e
+func TestTheEarningsLedgerListsOrderRefundTransferAndReversalWithSigns(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.ready(t, "E-1", 100)
+	f.settle(t)
+	r := f.acceptedRefund(t, "E-1", "k", 30)
+	f.finishRefund(t, r, ChargeRefundSucceeded, "")
+	f.settle(t)
+	page, err := f.module.ListEarnings(context.Background(), 7, EarningsFilter{OrderNo: "E-1"}, nil, 50)
+	must(t, err)
+	got := map[EarningsType]int64{}
+	for _, e := range page.Entries {
+		if e.Status != EarningsCompleted {
+			t.Fatalf("狀態=%s", e.Status)
+		}
+		got[e.Type] += e.Amount
 	}
-	return out
+	if len(page.Entries) != 4 || got[EarningsOrder] != 100 || got[EarningsRefund] != -30 || got[EarningsTransfer] != 100 || got[EarningsReversal] != -30 {
+		t.Fatalf("明細=%+v", page.Entries)
+	}
 }
 
-func TestTheEarningsLedgerSignsTransfersReversalsAndTopUps(t *testing.T) {
+func TestTheOrderEarningsNetIsWhatWasMovedAndAnOutstandingAmountWaitsForTheAccount(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-
-	p, _ := f.transferred(t, "E-1")
-	f.insertReversal(t, p.ID, "REFUNDING", "REVERSED", 50, 30)
-	got, err := f.module.OrderEarnings(ctx, 7, "E-1")
+	f.paidPayment(t, "E-2", 100)
+	f.release(t, "E-2")
+	f.settle(t)
+	got, err := f.module.OrderEarnings(ctx, 7, "E-2")
 	must(t, err)
-	byType := earningsByType(got.Entries)
-	if len(got.Entries) != 2 || byType[EarningsTransfer].Amount != 100 || byType[EarningsReversal].Amount != -30 ||
-		byType[EarningsTransfer].Status != EarningsCompleted || byType[EarningsReversal].Status != EarningsCompleted || got.NetAmount != 70 {
-		t.Fatalf("E-1：%+v 淨額 %d", got.Entries, got.NetAmount)
+	if got.NetAmount != 0 || got.Outstanding == nil || *got.Outstanding != 100 || got.HoldReason != "PAYOUT_ACCOUNT_INACTIVE" {
+		t.Fatalf("帳戶未開通：%+v", got)
 	}
-
-	_, r := f.topupSending(t, "E-2")
-	must(t, f.module.TopUpPaymentTransfer(ctx, r.ID, false))
+	f.enableAccount(t, 7, "acct_7", true)
+	f.requeue(t, "E-2")
+	f.settle(t)
 	got, err = f.module.OrderEarnings(ctx, 7, "E-2")
 	must(t, err)
-	byType = earningsByType(got.Entries)
-	if len(got.Entries) != 2 || byType[EarningsTransfer].Amount != 70 || byType[EarningsTopUp].Amount != 30 || byType[EarningsTopUp].ID != r.ID ||
-		byType[EarningsTopUp].Status != EarningsCompleted || got.NetAmount != 100 {
-		t.Fatalf("E-2：%+v 淨額 %d", got.Entries, got.NetAmount)
-	}
-	f.noViolations(t)
-}
-
-func TestTheEarningsNetCountsOnlyCompletedEntries(t *testing.T) {
-	t.Parallel()
-	f := setupCharge(t)
-	ctx := context.Background()
-	p, _ := f.transferred(t, "E-3")
-	f.insertReversal(t, p.ID, "REFUNDING", "REVERSING", 40, 40)
-	f.insertReversal(t, p.ID, "FAILED", "RELEASED", 10, 10)
-	got, err := f.module.OrderEarnings(ctx, 7, "E-3")
-	must(t, err)
-	if len(got.Entries) != 2 || got.NetAmount != 100 || earningsByType(got.Entries)[EarningsReversal].Status != EarningsPending {
-		t.Fatalf("E-3：%+v 淨額 %d", got.Entries, got.NetAmount)
+	if got.NetAmount != 100 || got.Outstanding != nil || got.HoldReason != "" {
+		t.Fatalf("轉帳之後：%+v", got)
 	}
 }
 
-func TestTheEarningsLedgerIsScopedToTheCallingStore(t *testing.T) {
+func TestTheOrderEarningsOfAnotherStoreIsNotFound(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	ctx := context.Background()
-	f.paidTransferred(t, "E-4", 7, 100)
-	f.paidTransferred(t, "E-5", 8, 50)
-
-	if _, err := f.module.OrderEarnings(ctx, 8, "E-4"); apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("別家店讀 E-4：%v", err)
-	}
-	if _, err := f.module.OrderEarnings(ctx, 7, "no-such-order"); apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("不存在的訂單：%v", err)
-	}
-	for storeID, want := range map[int64]string{7: "E-4", 8: "E-5"} {
-		page, err := f.module.ListEarnings(ctx, storeID, EarningsFilter{}, nil, 100)
-		must(t, err)
-		if len(page.Entries) != 1 || page.Entries[0].OrderNo != want || page.Entries[0].Type != EarningsTransfer {
-			t.Fatalf("店家 %d 的帳本：%+v", storeID, page.Entries)
-		}
-	}
-	page, err := f.module.ListEarnings(ctx, 8, EarningsFilter{OrderNo: "E-4"}, nil, 100)
+	f.ready(t, "E-3", 100)
+	_, err := f.module.OrderEarnings(context.Background(), 8, "E-3")
+	wantKind(t, err, apperr.KindNotFound, "別家店的訂單")
+	page, err := f.module.ListEarnings(context.Background(), 8, EarningsFilter{}, nil, 10)
 	must(t, err)
 	if len(page.Entries) != 0 {
-		t.Fatalf("別家店以訂單編號篩出了列：%+v", page.Entries)
-	}
-
-	f.paidPayment(t, "E-6", 100)
-	got, err := f.module.OrderEarnings(ctx, 7, "E-6")
-	must(t, err)
-	if len(got.Entries) != 0 || got.NetAmount != 0 {
-		t.Fatalf("還沒有轉帳的訂單：%+v", got)
+		t.Fatalf("別家店看到了明細：%+v", page.Entries)
 	}
 }
 
 func TestTheEarningsLedgerPagesNewestFirstAndFiltersByTime(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
+	f.ready(t, "E-4", 100)
+	f.settle(t)
 	ctx := context.Background()
-	p, _ := f.transferred(t, "E-7")
-	f.insertReversal(t, p.ID, "REFUNDING", "REVERSED", 20, 20)
-	f.insertReversal(t, p.ID, "REFUNDING", "REVERSED", 10, 10)
+	first, err := f.module.ListEarnings(ctx, 7, EarningsFilter{}, nil, 1)
+	must(t, err)
+	if len(first.Entries) != 1 || first.Next == nil {
+		t.Fatalf("第一頁=%+v", first)
+	}
+	second, err := f.module.ListEarnings(ctx, 7, EarningsFilter{}, first.Next, 1)
+	must(t, err)
+	if len(second.Entries) != 1 || second.Entries[0].ID == first.Entries[0].ID {
+		t.Fatalf("第二頁=%+v", second)
+	}
+	future := f.now.Add(24 * time.Hour)
+	none, err := f.module.ListEarnings(ctx, 7, EarningsFilter{From: &future}, nil, 10)
+	must(t, err)
+	if len(none.Entries) != 0 {
+		t.Fatalf("時間篩選=%+v", none.Entries)
+	}
+}
 
-	var seen []EarningsEntry
-	var after *RecordCursor
-	for range 5 {
-		page, err := f.module.ListEarnings(ctx, 7, EarningsFilter{}, after, 1)
+func TestEachStoreSeesOnlyItsOwnOrderRefundTransferAndReversalRows(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	ctx := context.Background()
+	f.ready(t, "E-7", 100)
+	f.order("E-8", 12, 8, 60)
+	p := f.create(t, 12, "E-8")
+	must(t, f.fake.Settle(f.externalOf(t, "E-8"), PaymentStateSucceeded, f.now))
+	f.sync(t, p.ID)
+	f.enableAccount(t, 8, "acct_8", true)
+	f.release(t, "E-8")
+	f.settle(t)
+	for _, c := range []struct {
+		order string
+		key   string
+		n     int64
+	}{{"E-7", "k7", 30}, {"E-8", "k8", 20}} {
+		r := f.acceptedRefund(t, c.order, c.key, c.n)
+		f.finishRefund(t, r, ChargeRefundSucceeded, "")
+	}
+	f.settle(t)
+	for _, c := range []struct {
+		store int64
+		order string
+		net   [4]int64
+	}{{7, "E-7", [4]int64{100, -30, 100, -30}}, {8, "E-8", [4]int64{60, -20, 60, -20}}} {
+		page, err := f.module.ListEarnings(ctx, c.store, EarningsFilter{}, nil, 50)
 		must(t, err)
-		seen = append(seen, page.Entries...)
-		if page.Next == nil {
-			break
+		got := map[EarningsType]int64{}
+		for _, e := range page.Entries {
+			if e.OrderNo != c.order {
+				t.Fatalf("店家 %d 看到了別張訂單的明細：%+v", c.store, e)
+			}
+			got[e.Type] += e.Amount
 		}
-		after = page.Next
-	}
-	if len(seen) != 3 || seen[0].ID.String() <= seen[1].ID.String() || seen[1].ID.String() <= seen[2].ID.String() {
-		t.Fatalf("分頁結果：%+v", seen)
-	}
-
-	from, to := f.now.Add(-time.Hour), f.now.Add(time.Hour)
-	if page, err := f.module.ListEarnings(ctx, 7, EarningsFilter{From: &from, To: &to}, nil, 100); err != nil || len(page.Entries) == 0 {
-		t.Fatalf("涵蓋現在的時間窗：%v %+v", err, page.Entries)
-	}
-	if page, err := f.module.ListEarnings(ctx, 7, EarningsFilter{To: &from}, nil, 100); err != nil || len(page.Entries) != 0 {
-		t.Fatalf("終點在過去：%v %+v", err, page.Entries)
-	}
-	if _, err := f.module.ListEarnings(ctx, 7, EarningsFilter{From: &to, To: &from}, nil, 100); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("起點晚於終點：%v", err)
+		if len(page.Entries) != 4 || got[EarningsOrder] != c.net[0] || got[EarningsRefund] != c.net[1] || got[EarningsTransfer] != c.net[2] || got[EarningsReversal] != c.net[3] {
+			t.Fatalf("店家 %d 的明細=%+v", c.store, page.Entries)
+		}
 	}
 }

@@ -58,17 +58,17 @@
    "id": "grant-skips-the-transfer-row",
    "stack": "go-integration",
    "file": "backend/internal/legacy/paymentserver/server.go",
-   "old": "tr, err := s.payments.RequestPaymentTransfer(ctx, orderNo)\n\tif err != nil {",
-   "new": "var tr payment.PaymentTransfer\n\tvar err error\n\tif err != nil {",
-   "test": "internal/legacy/paymentserver ^TestGrantPaymentWritesOneTransferRowAndQueuesItsJob$",
+   "old": "tr, err := s.payments.ReleaseOrderSettlement(ctx, orderNo)\n\tif err != nil {",
+   "new": "var tr payment.SettlementRelease\n\tvar err error\n\tif err != nil {",
+   "test": "internal/legacy/paymentserver ^TestGrantPaymentReleasesTheOrderOnceAndTheSettlementSendsOneTransferJob$",
    "why": "GrantPayment 回成功卻沒有寫轉帳列也沒有排 job"
   },
   {
    "id": "grant-skips-the-transfer-row-unit",
    "stack": "go",
    "file": "backend/internal/legacy/paymentserver/server.go",
-   "old": "tr, err := s.payments.RequestPaymentTransfer(ctx, orderNo)\n\tif err != nil {",
-   "new": "var tr payment.PaymentTransfer\n\tvar err error\n\tif err != nil {",
+   "old": "tr, err := s.payments.ReleaseOrderSettlement(ctx, orderNo)\n\tif err != nil {",
+   "new": "var tr payment.SettlementRelease\n\tvar err error\n\tif err != nil {",
    "test": "internal/legacy/paymentserver ^TestGrantPaymentRetriesUnmetPreconditionsAsGRPCErrorsButNotFoundIsABusinessCode$",
    "why": "同上，以模組的假替身斷言金額來自轉帳列"
   },
@@ -206,15 +206,6 @@
    "new": "\tdefault:\n\t\treturn rows[0], nil\n\t}",
    "test": "internal/modules/payment ^TestLegacyReadsByOrderNoAndRequestKey$",
    "why": "同一把冪等鍵對到兩筆付款的退款時猜一筆回傳"
-  },
-  {
-   "id": "latest-refund-is-the-oldest",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/transfers.sql.go",
-   "old": "ORDER BY o.order_no, r.created_at DESC, r.id DESC",
-   "new": "ORDER BY o.order_no, r.created_at ASC, r.id DESC",
-   "test": "internal/modules/payment ^TestLegacyReadsByOrderNoAndRequestKey$",
-   "why": "每張訂單最新的退款變成最舊的"
   },
   {
    "id": "refund-result-lacks-order-no",

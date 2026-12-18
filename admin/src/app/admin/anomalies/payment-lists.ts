@@ -1,29 +1,32 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type {
+	BlockedSettlement,
 	Payment,
+	PaymentMovement,
 	PaymentRefund,
-	PaymentTransfer,
 } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
 import {
+	PaymentMovementKind,
+	PaymentMovementStatus,
 	PaymentRefundStatus,
 	PaymentStatus,
-	PaymentTransferStatus,
+	SettlementBlockedReason,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import {
+	paymentPaymentMovementKind,
+	paymentPaymentMovementStatus,
 	paymentPaymentRefundStatus,
-	paymentPaymentReversalStatus,
 	paymentPaymentStatus,
-	paymentPaymentTopupStatus,
-	paymentPaymentTransferStatus,
+	paymentSettlementBlockedReason,
 } from "@hawkr/ui-text/keys";
 import type { BadgeVariant } from "@/components/UI/StatusBadge";
 import { formatAmount, formatDateTime } from "@/lib/format";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 import {
+	movementResolveTargets,
 	paymentResolveTargets,
 	type ResolveTarget,
 	refundResolveTargets,
-	transferResolveTargets,
 } from "./resolve-anomaly";
 
 export const PAYMENT_LIST_PAGE_SIZE = 20;
@@ -39,8 +42,14 @@ export interface RefundFilters {
 	anomalyOnly: boolean;
 }
 
-export interface TransferFilters {
-	status: PaymentTransferStatus;
+export interface MovementFilters {
+	status: PaymentMovementStatus;
+	kind: PaymentMovementKind;
+	orderNo: string;
+}
+
+export interface BlockedFilters {
+	reason: SettlementBlockedReason;
 	orderNo: string;
 }
 
@@ -53,8 +62,13 @@ export const DEFAULT_REFUND_FILTERS: RefundFilters = {
 	orderNo: "",
 	anomalyOnly: true,
 };
-export const DEFAULT_TRANSFER_FILTERS: TransferFilters = {
-	status: PaymentTransferStatus.ANOMALY,
+export const DEFAULT_MOVEMENT_FILTERS: MovementFilters = {
+	status: PaymentMovementStatus.ANOMALY,
+	kind: PaymentMovementKind.UNSPECIFIED,
+	orderNo: "",
+};
+export const DEFAULT_BLOCKED_FILTERS: BlockedFilters = {
+	reason: SettlementBlockedReason.UNSPECIFIED,
 	orderNo: "",
 };
 
@@ -87,12 +101,25 @@ export function listPaymentRefundsRequest(
 	};
 }
 
-export function listPaymentTransfersRequest(
-	filters: TransferFilters,
+export function listPaymentMovementsRequest(
+	filters: MovementFilters,
 	pageToken: string,
 ) {
 	return {
 		status: statusOf(filters.status),
+		kind: statusOf(filters.kind),
+		orderNo: filters.orderNo,
+		pageSize: PAYMENT_LIST_PAGE_SIZE,
+		pageToken,
+	};
+}
+
+export function listBlockedSettlementsRequest(
+	filters: BlockedFilters,
+	pageToken: string,
+) {
+	return {
+		reason: statusOf(filters.reason),
 		orderNo: filters.orderNo,
 		pageSize: PAYMENT_LIST_PAGE_SIZE,
 		pageToken,
@@ -117,11 +144,24 @@ export const REFUND_STATUS_OPTIONS: readonly PaymentRefundStatus[] = [
 	PaymentRefundStatus.SUCCEEDED,
 ];
 
-export const TRANSFER_STATUS_OPTIONS: readonly PaymentTransferStatus[] = [
-	PaymentTransferStatus.ANOMALY,
-	PaymentTransferStatus.FAILED,
-	PaymentTransferStatus.PENDING,
-	PaymentTransferStatus.SUCCEEDED,
+export const MOVEMENT_STATUS_OPTIONS: readonly PaymentMovementStatus[] = [
+	PaymentMovementStatus.ANOMALY,
+	PaymentMovementStatus.FAILED,
+	PaymentMovementStatus.CALLING,
+	PaymentMovementStatus.SUCCEEDED,
+];
+
+export const MOVEMENT_KIND_OPTIONS: readonly PaymentMovementKind[] = [
+	PaymentMovementKind.TRANSFER,
+	PaymentMovementKind.REVERSAL,
+];
+
+export const BLOCKED_REASON_OPTIONS: readonly SettlementBlockedReason[] = [
+	SettlementBlockedReason.PROVIDER_REFUSED,
+	SettlementBlockedReason.PLATFORM_BALANCE,
+	SettlementBlockedReason.PROVIDER_THROTTLED,
+	SettlementBlockedReason.RECONCILE_ERROR,
+	SettlementBlockedReason.FACTS_PENDING,
 ];
 
 export function paymentStatusText(status: PaymentStatus): string {
@@ -132,8 +172,16 @@ export function refundStatusText(status: PaymentRefundStatus): string {
 	return staffTextOrUnknown(paymentPaymentRefundStatus(status));
 }
 
-export function transferStatusText(status: PaymentTransferStatus): string {
-	return staffTextOrUnknown(paymentPaymentTransferStatus(status));
+export function movementStatusText(status: PaymentMovementStatus): string {
+	return staffTextOrUnknown(paymentPaymentMovementStatus(status));
+}
+
+export function movementKindText(kind: PaymentMovementKind): string {
+	return staffTextOrUnknown(paymentPaymentMovementKind(kind));
+}
+
+export function blockedReasonText(reason: SettlementBlockedReason): string {
+	return staffTextOrUnknown(paymentSettlementBlockedReason(reason));
 }
 
 export function paymentStatusVariant(status: PaymentStatus): BadgeVariant {
@@ -162,14 +210,14 @@ export function refundStatusVariant(status: PaymentRefundStatus): BadgeVariant {
 	}
 }
 
-export function transferStatusVariant(
-	status: PaymentTransferStatus,
+export function movementStatusVariant(
+	status: PaymentMovementStatus,
 ): BadgeVariant {
 	switch (status) {
-		case PaymentTransferStatus.SUCCEEDED:
+		case PaymentMovementStatus.SUCCEEDED:
 			return "success";
-		case PaymentTransferStatus.ANOMALY:
-		case PaymentTransferStatus.FAILED:
+		case PaymentMovementStatus.ANOMALY:
+		case PaymentMovementStatus.FAILED:
 			return "danger";
 		default:
 			return "warning";
@@ -240,8 +288,6 @@ export interface RefundRow {
 	auto: string;
 	status: string;
 	statusVariant: BadgeVariant;
-	reversalStatus: string;
-	topupStatus: string;
 	externalRefundId: string;
 	failureReason: string;
 	createTime: string;
@@ -256,43 +302,84 @@ export function refundRow(r: PaymentRefund): RefundRow {
 		auto: r.auto ? "自動" : "人工",
 		status: refundStatusText(r.status),
 		statusVariant: refundStatusVariant(r.status),
-		reversalStatus: staffTextOrUnknown(
-			paymentPaymentReversalStatus(r.reversalStatus),
-		),
-		topupStatus: staffTextOrUnknown(paymentPaymentTopupStatus(r.topupStatus)),
 		externalRefundId: r.externalRefundId,
 		failureReason: r.failureReason,
 		createTime: timeText(r.createTime),
 	};
 }
 
-export interface TransferRow {
+export interface MovementRow {
 	id: string;
 
 	resolveTargets: ResolveTarget[];
 	orderNo: string;
 	storeId: string;
+	kind: string;
 	amount: string;
-	reversedAmount: string;
 	status: string;
 	statusVariant: BadgeVariant;
-	externalTransferId: string;
+	externalId: string;
 	failureReason: string;
+	providerErrorCode: string;
 	createTime: string;
 }
 
-export function transferRow(t: PaymentTransfer): TransferRow {
+export function movementRow(m: PaymentMovement): MovementRow {
 	return {
-		id: t.id,
-		resolveTargets: transferResolveTargets(t),
-		orderNo: orDash(t.orderNo),
-		storeId: orDash(t.storeId),
-		amount: amountText(t.amount),
-		reversedAmount: amountText(t.reversedAmount),
-		status: transferStatusText(t.status),
-		statusVariant: transferStatusVariant(t.status),
-		externalTransferId: t.externalTransferId,
-		failureReason: t.failureReason,
-		createTime: timeText(t.createTime),
+		id: m.id,
+		resolveTargets: movementResolveTargets(m),
+		orderNo: orDash(m.orderNo),
+		storeId: orDash(m.storeId),
+		kind: movementKindText(m.kind),
+		amount: amountText(m.amount),
+		status: movementStatusText(m.status),
+		statusVariant: movementStatusVariant(m.status),
+		externalId: m.externalId,
+		failureReason: m.failureReason,
+		providerErrorCode: m.providerErrorCode,
+		createTime: timeText(m.createTime),
+	};
+}
+
+export const OUTSTANDING_UNKNOWN_TEXT = "尚未確定";
+
+export function outstandingText(amount: bigint | undefined): string {
+	if (amount === undefined) return OUTSTANDING_UNKNOWN_TEXT;
+	if (amount === BigInt(0)) return amountText(amount);
+	return amount > BigInt(0)
+		? `待補 ${amountText(amount)}`
+		: `待收回 ${amountText(-amount)}`;
+}
+
+export interface BlockedRow {
+	paymentOrderId: string;
+	orderNo: string;
+	storeId: string;
+	reason: string;
+	outstanding: string;
+	lastRefused: string;
+	blockedTime: string;
+}
+
+export function lastRefusedText(m: PaymentMovement | undefined): string {
+	if (!m) return "—";
+	const parts = [
+		movementKindText(m.kind),
+		amountText(m.amount),
+		orDash(m.providerErrorCode),
+		timeText(m.createTime),
+	];
+	return parts.join("　");
+}
+
+export function blockedRow(b: BlockedSettlement): BlockedRow {
+	return {
+		paymentOrderId: b.paymentOrderId,
+		orderNo: orDash(b.orderNo),
+		storeId: orDash(b.storeId),
+		reason: blockedReasonText(b.reason),
+		outstanding: outstandingText(b.outstandingAmount),
+		lastRefused: lastRefusedText(b.lastRefusedMovement),
+		blockedTime: timeText(b.blockedTime),
 	};
 }
