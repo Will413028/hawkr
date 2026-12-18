@@ -5,7 +5,7 @@
 用語（第一次出現時的白話解釋）：
 
 - **訂單幣別**：買家付的幣別（TWD）。**入帳幣別**：Stripe 記進平台餘額的幣別（usd）。**入帳金額**：某筆收款或退款在平台餘額上實際增減的 usd。
-- **分到的入帳毛額**：一筆付款的入帳毛額依訂單金額比例分給各訂單的那一份。
+- **分到的入帳毛額**：一筆付款的入帳毛額依訂單金額比例分給各訂單的那一份。**分到的入帳淨額**：付款的入帳淨額（入帳毛額 − 金流商手續費，含換匯費）以同樣的方法分給各訂單的那一份。
 - **撤回**：把已轉給賣家的錢收回平台。**補差額**：退款已從轉帳扣掉、後來退款失敗時補轉給賣家的那一筆。**預留**：建立退款時先記下「這筆退款要從轉帳收回多少」。
 - **來源額度**：以某筆收款為來源還能轉出的金額（Stripe 的限制）。
 - **對平**：算出「應該在賣家手上的錢」與「實際已移動的錢」的差，差多少就動多少。
@@ -19,7 +19,7 @@
 
 1. 退款列只記「買家這一側發生了什麼」（金額、狀態、入帳金額），不再帶任何賣家那一側的欄位。刪掉補差額的 8 個欄、撤回與預留的 6 個欄、`transfer_deducted` 1 個欄（共 15 欄、20 條 CHECK，量到：`schema.sql` 第 200–268 行）。
 2. 轉帳表與撤回表合成一張「移動」表，一列等於一次金流商呼叫，只記入帳幣別的金額。轉帳、補差額、撤回是同一種東西，差別只有方向。
-3. 每張訂單一個不變量：**賣家在這張訂單的應得＝max(分到的入帳毛額 − 非失敗退款的入帳金額, 0)**。任何事實改變（退款被接受、退款失敗、移動完成、入帳事實到了、人工結案）都觸發同一個函式重算「應得 − 已移動」，正的就轉、負的就撤、零就結束。
+3. 每張訂單一個不變量：**賣家在這張訂單的應得＝max(分到的入帳淨額 − 非失敗退款的入帳金額, 0)**（Will 2026-12-18：手續費由賣家負擔，基數從毛額改成淨額，修訂跨幣別 ADR S3；起草時與第 0、2、4 節的比較用的是毛額，那些段落不回頭改）。任何事實改變（退款被接受、退款失敗、移動完成、入帳事實到了、人工結案）都觸發同一個函式重算「應得 − 已移動」，正的就轉、負的就撤、零就結束。
 
 D5 的「完成才撥款、進行中售後擋住完成」本來就是候選 2 想要的延後，它留在 ordering 那一層，payment 不再另外做一套等待。
 
@@ -66,12 +66,13 @@ D5 的「完成才撥款、進行中售後擋住完成」本來就是候選 2 �
 | `refund_failed_after_reversal` 交人工（`refund.go` `afterRefundFailed`、`reversal.go` `settleReversal`） | 補差額只處理「轉帳前扣掉」那一種 | — | 與「轉帳前扣掉後失敗」是同一件事：退款失敗，應得變大，補一筆轉帳。來源額度會恢復（量到：F9）。 |
 | 轉帳列記應轉與實轉、短少發事件（`settlement_due`、`transferCappedBySource`，本次 diff 新增） | D26 | 來源額度不夠時不讓金流商拒絕 | 短少是「應得 − 已移動」大於零卻動不了，記成訂單列上的狀態；額度回來時自動補。見第 3.6 節。 |
 | 轉帳與撤回列上的訂單幣別金額（`transfers.amount`、`reversed_amount`、`refund_reversals.amount`） | 單一幣別時期只有一種金額 | — | 移動列只記入帳幣別。賣家看到的訂單幣別數字由訂單金額與退款金額算，不由移動列算。 |
-| 金流商呼叫的收斂做法（先記呼叫時間、結果不明時用冪等鍵查回、查不到才換鍵、查回連續失敗進 `ANOMALY`、人工帶證據結案） | 單一幣別時期 | 呼叫結果不明時不重複動錢 | **保留。** 這是業界做法（Stripe 冪等鍵保留至少 24 小時，docs.stripe.com/api/idempotent_requests 原文）。問題只是它被抄了三份（轉帳、補差額、撤回），合成一份。其中「可重試的拒絕就換鍵、不限期重試」那一支不保留，見 3.4 的結果對照表。 |
-| 撥款請求在前置條件不成立時同步拒絕、由呼叫端重試（`transfer.go` `transferTerms`：付款未入帳、賣家帳戶未開通、已全額退款回 `FailedPrecondition`） | 單一幣別時期 | 呼叫端馬上知道轉不了 | 請求先記在訂單列（`released_at`），條件成立時自己補。必要條件：跨幣別時入帳事實晚到（量到：F2），請求一定要先記得住。連帶新增一條路：賣家帳戶開通時要重排這家店卡住的訂單。接線：帳戶同步已在寫入的 transaction 內發 `PayoutAccountChanged`（讀程式：`backend/internal/modules/payment/AGENTS.md` 第 34 行），payment 根套件在 `internal/app/payment.go` 訂閱它，同一個 transaction 內把這家店 `settle_blocked_reason = 'account_inactive'` 的訂單排進對平佇列；`internal/account` 與 `internal/charge` 仍互不 import。索引 `payment_orders (store_id) WHERE settle_blocked_reason = 'account_inactive'`。訂單完成時帳戶還沒開通會不會發生沒有證據（賣家上架前是否必須開通沒有查）；帳戶之後被停用是另一種會走到這裡的情況。 |
+| 金流商呼叫的收斂做法（先記呼叫時間、結果不明時用冪等鍵查回、查不到才換鍵、查回連續失敗進 `ANOMALY`、人工帶證據結案） | 單一幣別時期 | 呼叫結果不明時不重複動錢 | **保留。** 這是業界做法（Stripe 冪等鍵保留至少 24 小時，docs.stripe.com/api/idempotent_requests 原文）。問題只是它被抄了三份（轉帳、補差額、撤回），合成一份。其中「可重試的拒絕就換鍵、不限期重試」那一支對移動不沿用：暫時性的拒絕改成新的一列、延後重送，永久的拒絕停手，見 3.4（修訂 D68 的那一句）。 |
+| 撥款請求在前置條件不成立時同步拒絕、由呼叫端重試（`transfer.go` `transferTerms`：付款未入帳、賣家帳戶未開通、已全額退款回 `FailedPrecondition`） | 單一幣別時期 | 呼叫端馬上知道轉不了 | 請求先記在訂單列（`released_at`），條件成立時自己補。必要條件：跨幣別時入帳事實晚到（量到：F2），請求一定要先記得住。連帶新增一條路：賣家帳戶開通時要重排這家店卡住的訂單。接線（審查第 2 輪 N7）：發出變更的與要反應的是同一個模組，不經事件。payment 根套件把一個函式注入 `internal/account`，帳戶同步在寫快照的同一個 transaction 裡、發 `PayoutAccountChanged` 之前呼叫它，把這家店 `settle_blocked_reason = 'account_inactive'` 的訂單排進對平佇列；`internal/account` 與 `internal/charge` 仍互不 import。順序要求：payment 自己的列一定要在 seller 的訂閱者動手之前寫，因為全域鎖順序是 payment 先於 seller（讀程式：`backend/internal/platform/lockorder/lockorder.go` `Modules`），而訂閱者照登記順序執行（讀程式：`backend/internal/platform/events/bus.go` `Publish`）、seller 的訂閱者會寫 seller 的列（`backend/internal/app/payment.go` `subscribeSellerPayout`）。放在發事件之前，順序由程式結構保證，不靠登記順序。守門：經完整接線跑一次「帳戶重新開通」的 integration，順序反了 `lockorder` 檢查器會失敗（檢查器會擋是讀程式推得，沒有執行）。索引 `payment_orders (store_id) WHERE settle_blocked_reason = 'account_inactive'`。訂單完成時帳戶還沒開通會不會發生沒有證據（賣家上架前是否必須開通沒有查）；帳戶之後被停用是另一種會走到這裡的情況。 |
 | River job 加週期掃描兩層：每種搬錢呼叫一種 job（`jobs.UniqueByArgs`）加一段掃描（`jobs.go`） | 單一幣別時期 | job 用完重試被丟棄後有人撿 | 對平改用 repo 已有的 `internal/platform/workqueue`（列上的待辦、租約、處理中被碰到就重排），送出移動才用 River job。理由與規則見 3.4。 |
 | `MoneyAnomaly` 事件（`convergence.go` `publishAnomaly`、`publishOrderAnomaly`） | 單一幣別時期 | 通知有錢卡住 | **刪除**（Will 2026-12-18 決定卡住的訂單不再發；其餘發送點依同一個判斷刪，理由見 3.12）。每個原本發事件的地方保留或補上 error 結構化 log（計畫 N11）。 |
 | 以付款列的鎖讓同一筆付款的所有訂單排隊（`convergence.go` `lockOrder`） | 單一幣別時期 | 同一筆付款的寫入不交錯 | 保留。必要條件是來源額度整筆付款共用（量到：F3），在 第二步 才成立；第一步 單一幣別時鎖訂單列就夠，但鎖順序先定成終態，第二步 不必改每一個寫入點。 |
 | 轉帳列上的收款帳戶快照 `destination_account_id` | 單一幣別時期 | 記下錢實際轉去哪個帳戶 | 保留在 `TRANSFER` 的移動列。帳戶對應之後可以被刪除或換掉（`DeleteAccountMapping`），事後要查得到；撤回以原轉帳的外部 ID 為對象，不需要這一欄。 |
+| 以「呼叫前 `called_at` 是空的、呼叫後與現在相差 2 微秒內」判斷是不是第一次送出（`convergence.go` `firstCall`） | 單一幣別時期 | 只有第一次送出收到的拒絕才能當成沒有執行 | 改成計數：移動列的 `send_count`，每次送出前加 1，等於 1 就是第一次。`called_at` 照現在的做法在第一次送出時寫，不提前到 insert（理由見 3.1）。 |
 
 「從零設計」一欄除了標明量到或文件的地方，都是起草者依第 2 節的基線推出來的（推測）。
 
@@ -133,25 +134,29 @@ D5 的「完成才撥款、進行中售後擋住完成」本來就是候選 2 �
 
 **`payment.refunds`**：留下 `amount`、`currency`、入帳三欄、`status`、冪等與呼叫欄。刪掉第 0 節說的 15 欄與 20 條 CHECK、2 個索引。
 
-**`payment.payment_orders`** 加三欄：
+**`payment.payment_orders`** 加四欄：
 
 | 欄 | 意思 | 必要條件（為什麼不能沒有） |
 |---|---|---|
 | `released_at` | ordering 說「這張訂單可以撥款了」的時間 | 撥款請求要在入帳事實還沒到時就記得住（量到：F2，入帳金額在付款成功當下讀不到）。現在是用一筆 `PENDING` 的轉帳列在記，等於拿「金流商呼叫」的列當「請求」用。 |
-| `settle_blocked_reason` | 這張訂單現在為什麼沒有在動錢。只存原因，不存金額 | 短少現在只發一個事件，而事件沒有人收（第 6 節，量到）。要是列上可查的狀態，才列得出卡住的訂單，不必對每張已放行的訂單重算一次。 |
+| `settle_blocked_reason` | 這張訂單現在為什麼沒有在動錢。只存原因，不存金額。只給後台清單與賣家明細讀，對平不拿它做任何決定 | 短少現在只發一個事件，而事件沒有人收（第 6 節，量到）。要是列上可查的狀態，才列得出卡住的訂單，不必對每張已放行的訂單重算一次。 |
+| `settle_blocked_at` | `settle_blocked_reason` 從空的或別的值變成現在這個值的時間 | 後台清單要列「等超過 24 小時」的訂單，也要依卡住的先後排序與分頁（3.12）；沒有這個時間就分不出剛開始等的與等很久的。原因換成別的值再換回來時會重新起算。 |
+| `settle_retry_at` | 金流商暫時性拒絕之後，最早什麼時候再送一次 | 等重送的訂單在對平佇列裡沒有列（那一輪對平已經跑完），而平台餘額回來或限流解除不會在本系統產生任何事實，沒有這個時間就沒有東西叫醒它。它只是鬧鐘：退避的次數與起算時間由移動列算（3.4「延後重送」），新事實不會改它。 |
 
-| `settle_blocked_at` | `settle_blocked_reason` 從空的或別的值變成現在這個值的時間 | 後台清單要列「等事實超過 24 小時」的訂單，也要依卡住的先後排序與分頁（3.12）；沒有這個時間就分不出剛開始等的與等很久的。 |
+`settle_blocked_reason` 的值（審查第 2 輪 N2：全部是鏡像，每次對平重算後覆寫）：
 
-`settle_blocked_reason` 的值與性質：
+| 值 | 意思 | 哪一步開始有 |
+|---|---|---|
+| `facts_pending` | 在等事實：入帳金額還沒到（3.2 第 3 步），或該收回的部分在等退款被金流商接受（3.2 第 4 步） | 等退款被接受：第一步；等入帳金額：第二步 |
+| `account_inactive` | 賣家收款帳戶未開通 | 第一步 |
+| `source_capacity` | 來源額度不夠，轉不滿 | 第二步 |
+| `provider_refused` | 金流商永久拒絕了最近一筆移動，對平依 3.4 的停手條件不再送 | 第一步 |
+| `platform_balance` | 轉帳因平台餘額不足被拒，已排定延後重送 | 第一步 |
+| `provider_throttled` | 移動被金流商限流，已排定延後重送 | 第一步 |
 
-| 值 | 意思 | 性質 | 哪一步開始有 |
-|---|---|---|---|
-| `facts_pending` | 在等事實：入帳金額還沒到（3.2 第 3 步），或該收回的部分在等退款被金流商接受（3.2 第 7 步） | 鏡像：每次對平重算後覆寫 | 等退款被接受：第一步；等入帳金額：第二步 |
-| `account_inactive` | 賣家收款帳戶未開通 | 鏡像 | 第一步 |
-| `source_capacity` | 來源額度不夠，轉不滿 | 鏡像 | 第二步 |
-| `provider_refused` | 金流商明確拒絕了上一筆移動 | **黏住**：對平不會自己清掉，只照 3.4 的解除規則清 | 第一步 |
+上一版把 `provider_refused` 定成「黏住」、用這一欄決定要不要停手，結果它會被 `facts_pending` 覆寫或在差額為零時清掉，事實反轉後同一筆被拒的移動會自動再送。現在停手與延後都由移動列導出（3.4），這一欄怎麼被覆寫都不影響動不動錢。
 
-CHECK：值在上表之內；`settle_blocked_reason` 與 `settle_blocked_at` 同時為空或同時有值；有值時 `released_at` 不得為空。索引 `(settle_blocked_at, id) WHERE settle_blocked_reason IS NOT NULL`（後台清單用，3.12）。
+CHECK：值在上表之內；`settle_blocked_reason` 與 `settle_blocked_at` 同時為空或同時有值；有值時 `released_at` 不得為空；`settle_retry_at` 有值時原因必須是 `platform_balance` 或 `provider_throttled`。索引 `(settle_blocked_at, id) WHERE settle_blocked_reason IS NOT NULL`（後台清單用，3.12）、`(settle_retry_at) WHERE settle_retry_at IS NOT NULL`（叫醒用）。
 
 為什麼不存金額（審查 F3）：金額是「應得 − 已移動」，由事實算得出來。存成欄位有兩個問題：事實不齊時根本算不出來（原本的 CHECK 卻要求有值）；有進行中的移動時對平直接結束、不會更新它，事實一變它就是舊的。找過非存不可的必要條件，三個用途都不成立：賣家明細的「待補或待收回」在讀取時由同一張訂單的事實算（3.9，一次只讀一張訂單或一頁）；告警去重改用「原因有沒有變」；之後賣家層級抵扣的輸入（3.10）也是讀取時算。要對卡住的金額排序或加總時才需要存，現在沒有這個讀取。
 
@@ -165,7 +170,7 @@ CHECK：值在上表之內；`settle_blocked_reason` 與 `settle_blocked_at` 同
 | `claimed_until`、`claim_token` | 租約 |
 | `attempts`、`last_error`、`failed_at` | 對平本身出錯（資料庫錯誤）時的退避與停止；`CHECK (attempts >= 0)` |
 
-索引 `(due_at) WHERE failed_at IS NULL`。形狀與 `review.rating_recompute_queue`、catalog 的補貨佇列相同（讀程式：`backend/internal/modules/review/db/schema.sql`、`backend/internal/modules/review/db/queries/rating_queue.sql`）。必要條件與規則見 3.4。
+索引 `(due_at) WHERE failed_at IS NULL`。形狀與 `review.rating_recompute_queue`、catalog 的補貨佇列相同（讀程式：`backend/internal/modules/review/db/schema.sql`、`backend/internal/modules/review/db/queries/rating_queue.sql`）。必要條件與規則見 3.4。設定值照 review 的評分重算佇列（讀程式：`backend/internal/modules/review/internal/rating/rating.go`）：掃描間隔 30 秒、`MaxAttempts` 5、退避 1 分鐘到 1 小時、`RerunDelay` 0（處理中被碰到的列在下一次掃描就重跑；catalog 補貨用 5 分鐘是它自己的取捨，這裡沒有理由多等）。`MaxAttempts` 只管對平本身出錯（資料庫錯誤），與金流商拒絕的重送無關。
 
 **`payment.movements`**（取代 `transfers` 與 `refund_reversals`，連同退款列上的補差額欄）：
 
@@ -177,9 +182,11 @@ CHECK：值在上表之內；`settle_blocked_reason` 與 `settle_blocked_at` 同
 | `amount`、`currency` | 只有入帳幣別；`CHECK (amount > 0)` |
 | `destination_account_id` | 轉帳才有 |
 | `status` | `CALLING`、`SUCCEEDED`、`FAILED`、`ANOMALY` |
-| `failure_reason` | `CHECK ((status IN ('FAILED','ANOMALY')) = (failure_reason IS NOT NULL))` |
-| `idempotency_key`、`called_at`、`external_id`、`lookup_failures` | 與現在三處各有一份的欄相同；`CHECK ((status = 'SUCCEEDED') = (external_id IS NOT NULL))` |
-| `send_count` | 這一列送出過幾次；每次送出前在短 transaction 裡加 1；`CHECK (send_count >= 0)`。必要條件：只有第一次送出收到的拒絕才能當成「沒有執行」（重送收到的拒絕可能蓋掉前一次不明的結果）。現在靠 `firstCall` 比對「呼叫前 `called_at` 是空的」，新模型的 `called_at` 在 insert 當下就寫入，那個判斷不能照用 |
+| `failure_reason` | 列舉。`FAILED` 的五種：`not_found`（查回證明沒有執行）、`throttled`（限流）、`platform_balance`（平台餘額不足）、`provider_refused`（永久拒絕）、`resolved_failed`（人工結案成失敗）；`ANOMALY` 的原因沿用現有的值。`CHECK ((status IN ('FAILED','ANOMALY')) = (failure_reason IS NOT NULL))`，值在列舉內。必要條件：停手與延後都要精確比對「這一列是哪一種拒絕」（3.4），不能從自由文字猜 |
+| `provider_error_code` | 金流商回的錯誤碼原文，被拒的列才有；後台清單顯示用 |
+| `retry_approved_at` | 後台對這一筆永久拒絕按下「重新嘗試」的時間；`CHECK (retry_approved_at IS NULL OR failure_reason = 'provider_refused')`。必要條件：停手由被拒的列導出，「人工放行過這一筆」也要記在同一列，否則放行之後分不出來（3.4「停手條件」） |
+| `idempotency_key`、`external_id`、`lookup_failures` | 與現在三處各有一份的欄相同；`CHECK ((status = 'SUCCEEDED') = (external_id IS NOT NULL))` |
+| `send_count`、`called_at` | `send_count` 是這一列送出過幾次，每次送出前在短 transaction 裡加 1；`called_at` 在第一次送出的那個短 transaction 裡寫入，之後不改。`CHECK (send_count >= 0)`、`CHECK ((send_count = 0) = (called_at IS NULL))`。`send_count` 的必要條件：只有第一次送出收到的拒絕才能當成「沒有執行」（重送收到的拒絕可能蓋掉前一次不明的結果）；現在靠 `firstCall` 比對時間差，改成計數。`called_at` 不提前到 insert 時寫（審查第 2 輪 N6，上一版寫 insert 當下、沒有理由）：重送期與「查不到滿最短等待就當沒執行」都從它起算，送出的 job 可能比 insert 晚很多才跑，從 insert 起算會在金流商剛收到請求時就判成沒執行、再發一筆 |
 
 索引：`UNIQUE (payment_order_id) WHERE status IN ('CALLING','ANOMALY')`（同一張訂單同時只有一筆未定的移動，這一條取代預留）、`UNIQUE (kind, external_id)`、給掃描用的 `(updated_at, id) WHERE status = 'CALLING'`。
 
@@ -195,20 +202,25 @@ CHECK：值在上表之內；`settle_blocked_reason` 與 `settle_blocked_at` 同
 2. 這張訂單有 `CALLING` 或 `ANOMALY` 的移動就結束（它有結果時會再把這張訂單排進佇列）。
 3. 金額算不出來才等（Will 2026-12-18，審查 F7）：付款沒有入帳事實，或這筆付款底下有非失敗的退款還沒有入帳金額，就記 `facts_pending` 結束，事實到的時候會再排進佇列。退款的狀態本身不擋：還沒被金流商接受（`PENDING`）或結果不明（`ANOMALY`）的退款，只要金額已知就照第 4 步先扣、其餘照轉。單一幣別下退款的金額在建立時就知道，這一步永遠不會等；跨幣別下退款的入帳金額要金流商接受後才有（量到：F8），沒有入帳金額的才等。
 4. 算兩個應得：
-   - **保守應得**＝max(分到的入帳毛額 − 這張訂單所有非失敗退款的入帳金額, 0)。非失敗包含 `PENDING`、`REFUNDING`、`SUCCEEDED`、`ANOMALY`。
-   - **已確認應得**＝max(分到的入帳毛額 − 這張訂單已被金流商接受的退款（`REFUNDING`、`SUCCEEDED`）的入帳金額, 0)。
+   - **保守應得**＝max(分到的入帳淨額 − 這張訂單所有非失敗退款的入帳金額, 0)。非失敗包含 `PENDING`、`REFUNDING`、`SUCCEEDED`、`ANOMALY`。分到的入帳淨額是付款的入帳淨額（入帳毛額 − 金流商手續費，含換匯費；量到 F2 的 `net`）以最大餘數法分給各訂單的那一份，合計等於淨額，讀到入帳事實時算一次、之後不重算（Will 2026-12-18，修訂跨幣別 ADR S3；第二步才有，第一步單一幣別用訂單應收）。
+   - **已確認應得**＝max(分到的入帳淨額 − 這張訂單已被金流商接受的退款（`REFUNDING`、`SUCCEEDED`）的入帳金額, 0)。
    - 已移動＝成功的轉帳合計 − 成功的撤回合計。保守應得一定不大於已確認應得，所以下面兩種情況不會同時成立。
    - 已移動小於保守應得：差額＝保守應得 − 已移動（正的，要轉）。
    - 已移動大於已確認應得：差額＝已確認應得 − 已移動（負的，要撤）。
    - 介於兩者之間：差額為零，但有退款還沒被接受；記 `facts_pending` 結束，等退款被接受或失敗。
+   - 都不是（差額為零、沒有在等的退款）：清掉 `settle_blocked_reason` 與 `settle_retry_at`，結束。
 
    為什麼撤回只看已被接受的退款：ADR `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`「退款先退買家、再向賣家收回」（D69）已定「provider 接受退款時才建立撤回」，理由是不能在買家還沒拿到退款前就向賣家收回。F7 的決定講的是「先扣、其餘照轉」，兩者合起來就是：還沒被接受的退款只會讓這次轉得少，不會觸發撤回。之後退款確定失敗，保守應得變大，對平自動補轉。
-5. `settle_blocked_reason` 是 `provider_refused` 時，先照 3.4 的解除規則判斷：不該解除就結束，不發移動。
-6. 差額大於零：賣家帳戶未開通就記 `account_inactive` 結束。來源額度＝付款的入帳毛額 − 整筆付款非失敗退款的入帳金額 − 整筆付款的淨移動（別張訂單進行中或待結案的轉帳算已用，進行中的撤回不算已還）。轉 min(差額, 額度)。轉不滿就記 `source_capacity`，原因從別的值變成它時寫一次 error log。
-7. 差額小於零（依第 4 步，只會來自已被接受的退款）：挑這張訂單還有剩餘可撤的轉帳（最早的先），撤 min(−差額, 那筆的剩餘)。一次一筆，完成後重算。
-8. 差額等於零：清掉 `settle_blocked_reason`。
+5. 決定這次要送的移動（種類與金額）：
+   - 差額大於零：賣家帳戶未開通就記 `account_inactive` 結束。來源額度＝付款的入帳毛額 − 整筆付款非失敗退款的入帳金額 − 整筆付款的淨移動（別張訂單進行中或待結案的轉帳算已用，進行中的撤回不算已還）；來源額度是金流商以毛額計的上限，不因為應得改用淨額而變。金額＝min(差額, 額度)；額度是零就記 `source_capacity` 結束。
+   - 差額小於零（依第 4 步，只會來自已被接受的退款）：挑這張訂單還有剩餘可撤的轉帳（最早的先），金額＝min(−差額, 那筆的剩餘)。一次一筆，完成後重算。
+6. 停手（金流商永久拒絕過）：照 3.4 的「停手條件」由移動列判斷；成立就記 `provider_refused` 結束，不發移動。
+7. 延後（金流商暫時性拒絕過）：照 3.4 的「延後重送」由移動列算出最早重送時間；還沒到就把它寫進 `settle_retry_at`、原因記 `platform_balance` 或 `provider_throttled`，結束。
+8. insert 移動列並排一個「送出移動」的 River job，清掉 `settle_retry_at`。轉帳金額小於差額時原因記 `source_capacity`（從別的值變成它時寫一次 error log），否則清掉原因。
 
-第 6、7 步在同一個 transaction 裡 insert 移動列（`called_at` 當下寫入）並排一個「送出移動」的 River job，commit 之後才由那個 job 呼叫金流商（單體規則 5）。對平函式本身不呼叫金流商。
+第 6、7 步只讀移動列，不讀 `settle_blocked_reason`；第 3、4 步把原因覆寫成什麼都不影響它們（審查第 2 輪 N2）。
+
+第 8 步的 insert 與排 job 在同一個 transaction 裡，commit 之後才由那個 job 呼叫金流商（單體規則 5）；`called_at` 由那個 job 在第一次送出時寫（3.1）。對平函式本身不呼叫金流商。
 
 佇列那一列什麼時候清掉不在這個函式裡決定，見 3.4。
 
@@ -226,13 +238,14 @@ CHECK：值在上表之內；`settle_blocked_reason` 與 `settle_blocked_at` 同
 | 退款的入帳金額補讀到 | 退款列 | 這張訂單 |
 | 退款失敗（含先成功後失敗） | 退款列 `FAILED` | 這張訂單，加上同一筆付款裡因額度短少卡住的訂單（額度回來了，量到 F9） |
 | 移動成功 | 移動列 | 這張訂單；是撤回時再加同一筆付款裡額度短少的訂單（量到 F10） |
-| 移動被金流商明確拒絕（第一次送出就收到永久性的拒絕；分界見 3.4 的結果對照表） | 移動列 `FAILED`；同一個 transaction 記 `settle_blocked_reason = 'provider_refused'`，寫一次 error log，**不自動重試** | 這張訂單（對平在第 5 步停住，不發移動） |
-| 移動被限流（429） | 移動列 `FAILED`（原因 `throttled`），不記卡住 | 這張訂單，`due_at` 往後延（退避） |
-| 移動查回證明沒有執行 | 移動列 `FAILED` | 這張訂單（重算後會再發一筆新的） |
-| 後台「重新嘗試」 | 清掉 `provider_refused` | 這張訂單 |
+| 移動被金流商永久拒絕（第一次送出就收到；分界見 3.4 的結果對照表） | 移動列 `FAILED`（原因 `provider_refused`、帶錯誤碼），寫一次 error log，**不自動重試** | 這張訂單（對平在第 6 步依停手條件停住，原因記成 `provider_refused`，不發移動） |
+| 移動被暫時性拒絕（429 限流，或轉帳因平台餘額不足被拒；第一次送出） | 移動列 `FAILED`（原因 `throttled` 或 `platform_balance`） | 這張訂單（對平在第 7 步算出最早重送時間，寫進 `settle_retry_at`） |
+| 延後重送的時間到了 | 無 | 週期 job 把 `settle_retry_at` 已到的訂單排進佇列 |
+| 移動查回證明沒有執行 | 移動列 `FAILED`（原因 `not_found`） | 這張訂單（重算後會再發一筆新的） |
+| 後台「重新嘗試」 | 最近一筆永久拒絕的移動列寫 `retry_approved_at`；清掉 `settle_retry_at` | 這張訂單 |
 | 移動結果不明到查回上限 | 移動列 `ANOMALY`，寫 error log（後台異常監控本來就讀列的狀態） | 無（擋住這張訂單，等人工） |
 | 人工結案 | 移動列進 `SUCCEEDED`（帶金流商物件當證據）或 `FAILED` | 這張訂單 |
-| 賣家收款帳戶開通 | 無 | 這家店因帳戶未開通卡住的訂單 |
+| 賣家收款帳戶開通 | 無 | 這家店原因是 `account_inactive` 的訂單（帳戶同步在同一個 transaction 裡、發事件之前排進佇列，1.2） |
 
 ### 3.4 併發、鎖順序、冪等鍵
 
@@ -242,27 +255,52 @@ CHECK：值在上表之內；`settle_blocked_reason` 與 `settle_blocked_at` 同
 
 **金流商每一種結果落到哪裡（審查 F1；R5 的落地）**
 
-現在的分類（讀程式：`internal/charge/stripe.go` `classifyMoney`、`convergence.go` `classifyCall`）把 429 與 `balance_insufficient` 都歸成「可重試的拒絕」，處理是換新鍵、不限期重試。這與 R5 相反，新模型不沿用。移動的呼叫改用自己的分類；退款與建立付款的分類不在這次範圍，照舊。
+現在的分類（讀程式：`internal/charge/stripe.go` `classifyMoney`、`convergence.go` `classifyCall`）把 429 與 `balance_insufficient` 都歸成「可重試的拒絕」，處理是換新鍵、不限期重試、沒有間隔。新模型保留「這兩種會自己好」的判斷，改掉的是重試的形式（新的一列、有退避、超過 24 小時看得見）。移動的呼叫用下面的分類；退款與建立付款的分類不在這次範圍，照舊。
 
 | 金流商的結果 | 是不是 R5 說的「明確拒絕」 | 移動列 | 鍵 | 對平會不會再發 | 誰在什麼事件解除 |
 |---|---|---|---|---|---|
 | 成功 | — | `SUCCEEDED` | — | 重算；還有差額就發下一筆 | — |
-| 結果不明：逾時、網路錯誤、5xx、401／403（金鑰或權限壞了） | 不是 | 留在 `CALLING` | 同一把鍵重送；過了重送期改用鍵查回 | 不會（這張訂單有未定的移動，3.2 第 2 步） | 查到就接受；查不到滿最短等待就 `FAILED`（原因 `not_found`），對平重發新的一列；查回連續失敗到上限進 `ANOMALY`，等人工結案 |
-| 暫時性拒絕：429 限流，而且是這一列第一次送出（`send_count = 1`） | 不是（原因會自己消失，金流商沒有執行） | `FAILED`（原因 `throttled`） | 這一列結束；重發是新的一列新的鍵 | 會，延後再發：佇列的 `due_at` 依這張訂單連續 `throttled` 的列數退避（1 分鐘起、每次加倍、上限 1 小時） | 自動。連續 8 列都是 `throttled` 就改記 `provider_refused` 停手 |
-| 永久拒絕：其他 4xx，而且是第一次送出 | 是 | `FAILED`（原因帶金流商的錯誤碼） | 不換鍵、不重送 | 不會：`settle_blocked_reason = 'provider_refused'`，對平在第 5 步停住 | 見下方解除規則 |
-| 餘額或額度不足（`balance_insufficient`），轉帳 | 是 | 同上一列 | 同上 | 不會 | 同上。來源額度已先壓過（3.2 第 6 步），但量到（spike F13）收款的款項變成可用之後，帶來源的轉帳還要平台餘額夠；平台吸收手續費又沒有其他收入時會走到這裡，不是程式缺陷。不自動重試：平台餘額不會因為等待而回來，靠後台「重新嘗試」。手續費由誰負擔（跨幣別 ADR S3）已交 Will 決定，結果會改第二步「應得」的基數 |
+| 結果不明：逾時、網路錯誤、5xx、401／403（金鑰或權限壞了）、408、不是 `idempotency_error` 的 409 | 不是 | 留在 `CALLING` | 同一把鍵重送；過了重送期改用鍵查回 | 不會（這張訂單有未定的移動，3.2 第 2 步） | 查到就接受；查不到滿最短等待就 `FAILED`（原因 `not_found`），對平重發新的一列；查回連續失敗到上限進 `ANOMALY`，等人工結案 |
+| 暫時性拒絕：429 限流；轉帳收到 `balance_insufficient`（平台餘額不足）。而且是這一列第一次送出（`send_count = 1`） | 不是（原因會自己消失，金流商沒有執行） | `FAILED`（原因 `throttled` 或 `platform_balance`） | 這一列結束；重發是新的一列新的鍵 | 會，延後再發，不設次數上限（見下方「延後重送」） | 自動。連續等超過 24 小時就出現在後台清單（3.12） |
+| 永久拒絕：其餘的 4xx，而且是第一次送出。「其餘」照現有的判斷（讀程式：`backend/internal/platform/stripe/client.go` `Permanent`）：4xx 扣掉 401、403、408、429 與不是 `idempotency_error` 的 409，再扣掉上一列的兩種 | 是 | `FAILED`（原因 `provider_refused`，錯誤碼記在 `provider_error_code`） | 不換鍵、不重送 | 不會：符合下方「停手條件」，對平在第 6 步停住 | 見「停手條件」 |
 | 賣家可用餘額不足時的撤回 | — | `SUCCEEDED` | — | 重算 | 不需要。量到（spike F14）：賣家可用餘額是 0 時撤回成功，賣家帳戶變成負餘額；負餘額由金流商照 A6 處理、損失由平台負責。範圍：賣家還有待入帳款項、合計仍是正的；合計也是負的沒有量，那時若被拒，會落到「其他永久拒絕」那一列 |
 | 重送（`send_count > 1`）時收到任何拒絕 | 不下結論 | 留在 `CALLING` | 改用鍵查回 | 不會 | 同「結果不明」。理由：前一次送出的結果不明，這次的拒絕不能證明前一次沒有執行 |
 
-「明確拒絕」的分界一句話：**第一次送出就收到、而且原因不會自己消失的拒絕**。429 與結果不明都不算，可以重試；重試的形式不同（結果不明是同一列同一把鍵，429 是新的一列）。
+「明確拒絕」的分界一句話：**第一次送出就收到、而且原因不會自己消失的拒絕**。結果不明、限流、平台餘額不足都不算，會再送；形式不同（結果不明是同一列同一把鍵，另外兩種是新的一列）。
 
-`provider_refused` 的解除規則（只有這三種，對平函式不會因為「又跑了一次」就重發）：
+**延後重送（暫時性拒絕；Will 2026-12-18，審查第 2 輪 N1、N3）**
 
-1. **事實讓那一筆不再需要**：對平算出現在的差額後，與這張訂單最近一筆被拒的移動比：方向相反、差額為零、或同方向但需要的金額比被拒的那筆小，就清掉原因照常往下做；同方向而且金額不小於被拒的那筆，維持停手。被拒的移動列一直留著，所以這個比較不需要另外存金額。
-2. **後台「重新嘗試」**：一支有稽核的後台寫入 RPC，清掉原因並把訂單排進佇列。它是 R5「等人工」的入口，沒有它就沒有人能解除。與清單一起在第一步做（Will 2026-12-18，審查 F4），契約與畫面見 3.12。
-3. **賣家帳戶重新開通**（只對轉帳被拒、錯誤碼屬於收款帳戶狀態的情況）：併進 `PayoutAccountChanged` 的那條路，一起排進佇列。哪些錯誤碼算這一類，第一步 實作時從金流商的錯誤碼列出來；列不出來就不做這一條，只留前兩種。
+- 平台餘額不足算暫時性的依據：D69 選「先退買家、後收回」時已寫明代價由它接住（文件：`docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`「平台餘額在『接受退款到撤回落地』之間暫時變低，別的賣家的轉帳以可重試拒絕延後」）；量到 F13：款項可用之後轉帳的門檻是平台的可用餘額加待入帳餘額，每一筆新收款、每一筆撤回落地都會讓它變動。上一版把它改成永久拒絕，與 D69 相反，已改回。
+- 限流與平台餘額不足用同一套機制，差別只有移動列與訂單列上的原因。
+- 間隔怎麼算：從這張訂單最新的移動列往回數，連續是 `throttled` 或 `platform_balance` 的有 n 列（遇到別種結果就停）。間隔＝min(1 分鐘 × 2^(n−1), 1 小時)；最早重送時間＝最後那一列被拒的時間 ＋ 間隔。到了上限之後維持每小時一次，**沒有次數上限、不會轉成停手**。
+- 記在哪裡：次數與起算時間都由移動列算，不另外存；算出來的時間寫在訂單列的 `settle_retry_at` 當鬧鐘（3.1）。新事實只會讓對平提早跑一次，跑到第 7 步重算出同一個時間、發現還沒到就結束，**不會讓退避歸零**。上一版把退避放在佇列的 `due_at`，而佇列的規則是 `due_at` 取較早的，任何新事實都會把它歸零。
+- 誰叫醒：對平佇列的週期 job 每一輪多跑一支查詢，把 `settle_retry_at` 已到的訂單排進佇列。
+- 為什麼不設上限（上一版是連續 8 列就停手）：限流是整個金流商帳號層級的，不是某張訂單的問題；一次超過 3 小時的限流會把當時所有在動的訂單都推成停手，之後要後台逐張放行。停手的必要條件是「繼續每小時送一次有害」，沒有證據：代價是每張等待的訂單每小時一次呼叫。
+- 多久算太久：連續等超過 **24 小時**（`settle_blocked_at` 起算）就出現在後台清單。依據：D69 說的缺口是「接受退款到撤回落地」，正常是幾秒到幾分鐘（依本設計推得：撤回在退款被接受後由下一輪對平送出；沒有量）；超過一天還沒過，就不是那個缺口，是平台餘額結構性不足（例如全額退款時金流商不退手續費，累積起來；Will 已接受這個代價），要有人把錢補進平台餘額，後台看得到才有人做。用 24 小時也讓清單只有一條時間規則（與等事實、R7 相同）。24 這個數字本身沒有量測依據（推測），上線後看實際分布調整。
+- 平台餘額結構性不足時，所有放行的訂單都會在這裡等，每張每小時送一次。量大到自己造成限流時，改成先讀平台餘額再決定送不送（觸發重審；現在不做，必要條件沒有成立）。
+- 不做：不拆成較小的金額先轉一部分。量到 F13 小金額會過，但要先知道平台餘額才知道拆多少，是另一支讀取與另一種部分轉帳的狀態；必要條件是「先拿到一部分對賣家有價值」有人提出，沒有。
+- 範圍：只有轉帳。撤回收到 `balance_insufficient` 沒有量到（F14 的範圍限制），落在永久拒絕那一列。
 
-被拒之後佇列那一列正常清掉（對平成功跑完、結論是「停手」），週期掃描不會再撿到它。
+**停手條件（永久拒絕；審查第 2 輪 N2）**
+
+停手不存成狀態，每次對平在第 6 步由移動列算。取這張訂單「最近一筆有確定答案的移動」L：狀態是 `SUCCEEDED`，或 `FAILED` 而且原因是 `provider_refused`。`not_found`、`throttled`、`platform_balance`、`resolved_failed` 的列跳過，它們不是金流商對這種移動的確定答案。下面四項都成立才停手：
+
+1. L 存在，而且是 `provider_refused`。
+2. L 的 `retry_approved_at` 是空的（沒有人放行過這一筆）。
+3. 這次要送的移動與 L 同一種（都是轉帳，或都是撤回）。
+4. 這次要送的金額不小於 L 的金額。
+
+解除不需要清任何欄，都是上面某一項變成不成立：
+
+- **事實讓那一筆不再需要**：方向相反、差額為零、或要送的金額比被拒的小，第 3 或第 4 項不成立，照常往下做。事實之後又反轉回來，四項重新成立，照樣停手，因為 L 一直在。
+- **後台「重新嘗試」**：在 L 上寫 `retry_approved_at`（第 2 項不成立）並把訂單排進佇列。再送一次又被永久拒絕，是新的一列、新的 L，重新停手。它是 R5「等人工」的入口，與清單一起在第一步做（Will 2026-12-18，審查 F4），契約與畫面見 3.12。
+- **之後有一筆移動成功**：L 不再是最近一筆有確定答案的移動（第 1 項不成立）。金流商收下了後來的移動，先前的拒絕不再代表現況。
+
+上一版的第 3 種解除（賣家帳戶重新開通時自動解除「錯誤碼屬於收款帳戶狀態」的拒絕）**不做**（審查第 2 輪 N7，在設計階段定案）：現有的分類沒有任何一個錯誤碼被歸成帳戶狀態（讀程式：`internal/charge/stripe.go` 只點名 `balance_insufficient` 一個錯誤碼，其餘只看 HTTP 狀態），列不出清單。會走到的情況是本機的帳戶快照還寫著已開通、金流商那邊已經停用的那一小段時間；這種訂單停在 `provider_refused`、出現在後台清單，由後台放行。觸發重審：清單上出現成批、同一個帳戶狀態錯誤碼的訂單。帳戶開通時重排 `account_inactive` 的訂單是另一件事，照做（1.2、3.3）。
+
+走一遍審查舉的例子：轉 670 被永久拒絕（L＝轉帳 670，原因記 `provider_refused`）→ 買家申請全額退款（`PENDING`）：保守應得 0、已確認應得 670、已移動 0，介於兩者之間，第 4 步把原因覆寫成 `facts_pending` 結束 → 退款失敗：保守應得 670，差額 ＋670，第 5 步要送轉帳 670；第 6 步：L 是 `provider_refused`、沒有放行過、同是轉帳、670 不小於 670，四項都成立，停手，原因記回 `provider_refused`。**不重發**。原因欄中間被覆寫過不影響結果。
+
+被拒之後佇列那一列正常清掉（對平成功跑完、結論是「停手」或「延後」），不會被反覆撿到。
 
 **對平用哪一個佇列（審查 F2）**
 
@@ -275,11 +313,11 @@ CHECK：值在上表之內；`settle_blocked_reason` 與 `settle_blocked_at` 同
 
 | 動作 | 規則 |
 |---|---|
-| 設定 | 3.3 每一種事件在寫事實的同一個 transaction 裡 upsert `settle_queue`：`seq = seq + 1`、`due_at` 取較早的、`failed_at` 清空、`attempts` 在原本已停止時歸零（與 `RequestRatingRecompute` 同形） |
+| 設定 | 3.3 每一種事件在寫事實的同一個 transaction 裡 upsert `settle_queue`：`seq = seq + 1`、`due_at` 取較早的（金流商拒絕之後的退避不放在這裡，見「延後重送」）、`failed_at` 清空、`attempts` 在原本已停止時歸零（與 `RequestRatingRecompute` 同形） |
 | 認領 | 週期的 River job 每 30 秒 `Drain` 一次（與 catalog、review 相同的間隔），`FOR UPDATE SKIP LOCKED` 加租約，同一張訂單不會同時被兩個 worker 處理 |
 | 處理 | 3.2 的對平函式，連同 `Finish` 在同一個 transaction 裡（`workqueue` 的 `Tx`）；只寫資料庫 |
 | 清除 | `Finish`：`DELETE … WHERE seq = 認領時的 seq AND claim_token = 這次的租約`。刪到就結束 |
-| 處理中被碰到 | `Finish` 刪到 0 列，`Rearm`，下一輪再跑 |
+| 處理中被碰到 | `Finish` 刪到 0 列，`Rearm`（`RerunDelay` 是 0），下一次掃描再跑 |
 | 對平本身出錯 | `Fail`：退避後重試，到 `MaxAttempts` 記 `failed_at` 並寫 log；之後任何新事實會把它重新打開 |
 
 「事實在對平執行中到達」不會遺失的理由：新事實的 transaction 一定把 `seq` 加 1。它如果在對平讀取之前 commit，對平讀得到它；如果在之後 commit，`Finish` 的條件 `seq = 認領時的 seq` 不成立，這一列留著重跑。兩種情況都不會出現「事實進來了、待辦卻被清掉」。第一種情況會多跑一次，結果是差額為零、不動錢。這個性質已有測試守著（`TestFinishThatTouchesNoRowRearmsAfterTheRerunDelayKeepingAttempts`），第一步 再加一個 payment 自己的 integration：對平進行到一半時寫入一筆退款，最後差額仍為零。
@@ -300,9 +338,9 @@ CHECK：值在上表之內；`settle_blocked_reason` 與 `settle_blocked_at` 同
 **有人直接在金流商後台撤回過那筆轉帳（審查 F9）：做，歸 第一步。**
 
 - 現在的處理（讀程式：`port.go` `TransferSnapshot.ReversedAmount`；`anomaly.go` `resolveTransfer` 把查到的已撤金額寫進轉帳列）只有一個合計金額。新模型的撤回是一列一筆、成功的列必須有外部 ID（3.1 的 CHECK），合計金額寫不進去。
-- 必要條件：有人會在金流商後台直接撤回。沒有發生過的紀錄；舊實作把它當成會發生。不做的後果是具體的：結案成功後「已移動」比金流商上的實際多，對平會少補，或去撤一筆其實已經撤掉的錢而被拒、卡在 `provider_refused`。所以不是「不做也沒事」。
+- 必要條件：有人會在金流商後台直接撤回。沒有發生過的紀錄；舊實作把它當成會發生。不做的後果是具體的：結案成功後「已移動」比金流商上的實際多，對平會少補，或去撤一筆其實已經撤掉的錢而被拒、依停手條件停住。所以不是「不做也沒事」。
 - port 的改動：加 `ListReversals(ctx, externalTransferID) ([]ReversalSnapshot, error)`（Stripe 有列出一筆轉帳所有撤回的 API）。結案成功時 `verifyEvidence` 呼叫它，把本系統沒有紀錄的撤回各補成一筆 `SUCCEEDED` 的 `REVERSAL` 列（帶外部 ID），並核對清單合計等於 `ReversedAmount`，不相等就拒絕結案。
-- 範圍：第一步 多動 `backend/internal/platform/stripe`（client 加一支讀取）、Stripe adapter、假金流商。第一步 牽動變成 4 個模組，仍在 5 個以內。5.1 原本寫的「port 不變」因此不成立，已改。
+- 範圍：第一步 多動 `backend/internal/platform/stripe`（client 加一支讀取）、Stripe adapter、假金流商。它算在第一步牽動的 8 處裡（5.5）。5.1 原本寫的「port 不變」因此不成立，已改。
 - 沒有做的部分要說清楚：這只在人工結案那一刻對齊。平常有人在後台撤回、而那筆轉帳不在 `ANOMALY`，本系統不會知道；那要靠對帳，B10 已定不做。
 
 ### 3.6 S5 的額度短少算不算進不變量
@@ -331,16 +369,36 @@ CHECK：值在上表之內；`settle_blocked_reason` 與 `settle_blocked_at` 同
 | 列 | 店家幣別（主要） | 入帳幣別（附帶） | 一句話 |
 |---|---|---|---|
 | 訂單收入 | ＋訂單金額 | ＋分到的入帳毛額 | 這張訂單賣了多少 |
+| 金流手續費 | 不顯示（手續費只有入帳幣別，量到：F2） | −分到的手續費（分到的毛額 − 分到的淨額） | 金流商收走的處理費與換匯費（Will 2026-12-18：由賣家負擔） |
 | 退款 | −退款金額 | −這筆退款實際扣的入帳金額 | 退了多少；失敗的退款不列 |
-| 小計 | 訂單金額 − 退款 | 應得 | — |
-| 實際撥付（每筆移動一列） | 不顯示 | ＋轉帳或 −撤回，加狀態 | 錢實際什麼時候動的 |
-| 待補或待收回（有才顯示） | 不顯示 | 讀取時算的「應得 − 已移動」；事實不齊時只顯示原因 | 還差多少沒動、為什麼（`settle_blocked_reason`） |
+| 小計 | 訂單金額 − 退款 | 應得＝max(毛額 − 手續費 − 退款, 0) | 退款超過淨額時應得是 0，不會是負的：金流商不退的手續費由平台負擔（Will 已接受的代價），不向賣家收 |
+| 轉帳與收回（每筆移動一列） | 不顯示 | ＋轉帳或 −收回，加狀態 | 錢實際什麼時候動的 |
+| 待補或待收回（有才顯示） | 不顯示 | 讀取時算的「應得 − 已移動」；事實不齊時只顯示原因 | 還差多少沒動、為什麼 |
+
+「金流手續費」列在第二步才有（第一步單一幣別沒有入帳事實，手續費無從得知）；`EarningsEntryType` 在第二步加 `FEE`，金額為負。店家幣別那一側沒有手續費的數字，所以店家幣別的小計不含手續費、入帳幣別的小計含，兩組數字不再成比例；要不要另外顯示換算成店家幣別的手續費，留給原計畫 2b5a3d2（金額契約與消費端）決定。
+
+賣家端看得到的原因與用字（草案，**待 Will 確認**，第 7 節 N5-2）。建議賣家端不給內部原因，只分「賣家要做事」與「不用做事」兩種：平台餘額不足、金流商拒絕、來源額度這些是平台內部的狀況，賣家不能處理，也不該看到。
+
+| 位置 | zh-TW | en |
+|---|---|---|
+| 列：訂單收入 | 訂單收入 | Order revenue |
+| 列：金流手續費 | 金流手續費 | Payment processing fee |
+| 列：退款 | 退款 | Refund |
+| 列：轉帳 | 轉帳 | Transfer |
+| 列：收回 | 收回 | Reversal |
+| 待補（正數） | 尚未轉入 | Not yet transferred |
+| 待收回（負數） | 待收回 | To be recovered |
+| 金額算不出來 | 金額計算中 | Calculating |
+| 原因 `PAYOUT_ACCOUNT_INACTIVE`（對應內部的 `account_inactive`） | 收款帳戶尚未開通，開通後會自動轉入。 | Your payout account isn't active yet. We'll transfer this once it's active. |
+| 原因 `PROCESSING`（其餘五種內部原因） | 處理中，你不需要做任何事。 | Processing. No action needed on your side. |
+
+用語表目前沒有賣家收入明細的詞（讀文件：`docs/conventions/user-facing-terminology-glossary.md` 的「轉帳」「收回」只標 admin 異常監控），上表的英文沒有對過用語表的既有英文詞，實作前要對。
 
 列種類的契約名稱與去向見 3.13。畫面用字依用語表：移動的兩種叫「轉帳」與「收回」，不用「撥付」「撥款」（用語表的「撥款」專指金流商把賣家帳戶餘額匯到銀行）。符合 S6（店家幣別為主、兩種幣別各自加總）。每一列都對得到一件賣家認得的事；現在的 `TOP_UP` 列要解釋「之前有一筆退款扣過又失敗了」。這會改 `EarningsEntryType`，是契約與畫面的改動，列為要你決定的題目。website 目前沒有任何地方用到收入明細（讀程式：`rg 'EarningsEntry|EARNINGS_ENTRY' website admin` 只有 admin 的異常頁命中別的 enum），消費端只有 `httpapi/seller/payment.go`。
 
 ### 3.10 換成以訂單幣別入帳的金流商後剩下什麼
 
-入帳金額等於訂單金額、匯率是 1；分到的毛額等於訂單金額；來源額度那一步永遠不會壓到。對平函式、移動表、收斂做法、明細都原樣留著，明細的兩組數字變成同一個。
+入帳金額等於訂單金額、匯率是 1；分到的毛額等於訂單金額；來源額度那一步永遠不會壓到。金流商照樣收手續費，所以淨額基數與「金流手續費」列原樣留著。對平函式、移動表、收斂做法、明細都原樣留著，明細的兩組數字變成同一種幣別。
 
 要注意的是另一件事：如果新金流商沒有「撤回」、撥款是平台自己匯款，負的差額就全部動不了，那時第 2.4 節的第 3 層（賣家層級的抵扣）要自己做。訂單層級算出來的「應得 − 已移動」正好是那本帳的輸入。這是加上去，不是重做。
 
@@ -363,6 +421,26 @@ CHECK：值在上表之內；`settle_blocked_reason` 與 `settle_blocked_at` 同
 
 F7 決定後的核對（Will 2026-12-18）：七個例子的數字都不用改。例 4「退款 A 進行中就轉 670」正是「金額已知就先扣、其餘照轉」；例子裡觸發撤回的退款都是已被金流商接受的，符合 3.2 第 4 步「撤回只看已被接受的退款」。表裡沒有涵蓋「還沒被接受的退款遇到已轉出的訂單」，那種情況不動錢、等接受，列在第一步的 integration。
 
+**手續費由賣家負擔之後候選 1 的數字（Will 2026-12-18；全部手算，沒有執行）**
+
+上面那張表是選候選時的比較，基數是毛額 1005（原 S3），保留當紀錄。決定改成淨額基數後，候選 1 那一欄重算如下。設定：訂單 333 TWD，入帳毛額 1005、手續費 69、淨額 936（量到 F2 的同一筆收款），一筆付款只有這一張訂單，所以分到的淨額是 936。退款扣的入帳金額沿用上表。
+
+| 例 | 情境 | 移動 | 最後留在賣家手上（＝應得） | 落在平台的 |
+|---|---|---|---|---|
+| 1 | 轉 936 後退 111（扣 335） | 轉 936、撤 335 | 601 | 0 |
+| 2 | 轉 936 後分三次退完（扣 335、335、336） | 轉 936、撤 335、撤 335、撤 266 | 0 | 70（退款共扣 1006，收回 936；手續費 69 加捨入 1） |
+| 3 | 轉帳前退 111（扣 335）→ 轉 601 → 再退 222（扣 668） | 轉 601、撤 601 | 0 | 67（退款共扣 1003，淨額 936） |
+| 4 | 退款 A 111 進行中 → 轉 601 → A 失敗、補轉 335 還在送 → 全額退款 B（扣 990） | 轉 601、轉 335，等它有結果後撤 601、撤 335 | 0 | 54（990 − 936） |
+| 5 | 轉帳前全額退（扣 990）→ 應得 0、不轉 → 退款失敗、轉 936 → 再全額退（扣 1000） | 轉 936、撤 936 | 0 | 64 |
+| 6 | 同例 4，但補轉的 335 被金流商永久拒絕 | 轉 601；335 被拒後停手；B 被接受後差額是負的（方向相反，不受停手影響），撤 601 | 0 | 54 |
+| 7 | 應轉 601，來源額度只剩 596（同一筆付款有別張訂單時才會發生，這裡是假設）→ 轉 596 → 再退 111（扣 335） | 轉 596（待補 5）、撤 330 | 266 | 0 |
+
+讀法：
+
+- 全額退款的訂單賣家最後是 0，平台賠掉金流商不退的手續費與匯差，就是 Will 接受的那一筆代價（例 2–6）。部分退款時手續費全數留在賣家那一側（例 1）。「金流商不退手續費」是 Will 給的前提，部分退款時退不退沒有量（第 8 節）。
+- 例 7 在淨額基數下比原來少見：轉給賣家的合計不超過淨額，來源額度以毛額計，中間隔著整筆付款的手續費；要別張訂單的退款因匯率上升多扣的金額超過這個差距才會壓到（推測，手算）。`source_capacity` 與 S5 仍要留，只是更少走到。
+- 上一張表「候選 1 每一例最後都等於應得」的結論不變。
+
 ### 3.12 後台「待補／待收回的訂單」清單與「重新嘗試」（Will 2026-12-18，審查 F4）
 
 放在後台既有的「異常監控」頁，與付款、退款、移動三個異常清單並列。歸第一步。
@@ -371,7 +449,7 @@ F7 決定後的核對（Will 2026-12-18）：七個例子的數字都不用改�
 
 - Will 已決定：額度短少、金流商拒絕、等事實超過 24 小時這三種不再發事件，只留 error log，由這張清單讀列上的狀態。
 - 其餘的發送點是「移動、退款、付款進 `ANOMALY`」與「金流商其實執行了、列卻已經不在等待狀態」。事件的必要條件是有訂閱者要在同一個 transaction 裡做事，或有通知管道要靠它送出。兩者都不成立：整個 repo 沒有正式訂閱者（第 6 節，量到）；後台異常監控本來就是用列表查詢讀 `ANOMALY` 的列（讀程式：`ListPayments`、`ListPaymentTransfers`、`ListPaymentRefunds` 的狀態篩選與 `anomaly_only`）；告警在計畫 N11 定的是先寫 error 結構化 log，機制延後到上線前。所以這些也刪。
-- 刪掉之後唯一沒有列狀態可讀的是「金流商其實執行了、列卻已經被記成沒執行」（查回判定查無之後才收到成功，或人工結案成失敗之後才查到成功）。新模型下不留成只有 log 的狀態：金流商的回應與這一列的鍵、金額都對得上時，把這一列改記 `SUCCEEDED`（證據就是金流商的回應）、寫 error log、排進對平。對平若在這期間已經補發過一筆，「已移動」會大於應得，照第 7 步收回，不需要人介入。對不上的（金額或幣別不符）進 `ANOMALY`，與現在相同。
+- 刪掉之後唯一沒有列狀態可讀的是「金流商其實執行了、列卻已經被記成沒執行」（查回判定查無之後才收到成功，或人工結案成失敗之後才查到成功）。新模型下不留成只有 log 的狀態：金流商的回應與這一列的鍵、金額都對得上時，把這一列改記 `SUCCEEDED`（證據就是金流商的回應）、寫 error log、排進對平。對平若在這期間已經補發過一筆，「已移動」會大於應得，照第 5 步挑一筆收回，不需要人介入。對不上的（金額或幣別不符）進 `ANOMALY`，與現在相同。
 - 連帶要改的：測試裡訂閱 `MoneyAnomaly` 來斷言的地方（`charge_integration_test.go` 等 5 個測試檔）改成斷言列的狀態；`mutation/b2-step3a.json`、`mutation/b2-step3c-prime.json` 裡以它為目標的條目；規格 `backend/docs/modules/payment/` 三份、`backend/docs/modules/ordering.md`、ADR S5 與 R5 的「告警一次」文字（改成 error log）。這些檔不在本設計稿的修改範圍，列在這裡給執行的人。
 - 觸發重審：上線前設計告警機制（N11）時，若它需要在 transaction 內拿到這些情況，再依那時的消費端設計事件。
 
@@ -380,7 +458,8 @@ F7 決定後的核對（Will 2026-12-18）：七個例子的數字都不用改�
 ```sql
 SELECT … FROM payment.payment_orders o
 WHERE o.settle_blocked_reason IS NOT NULL
-  AND (o.settle_blocked_reason <> 'facts_pending' OR o.settle_blocked_at < now − 24 小時)
+  AND (o.settle_blocked_reason NOT IN ('facts_pending', 'platform_balance', 'provider_throttled')
+       OR o.settle_blocked_at < now − 24 小時)
   AND (篩選：原因、訂單編號)
   AND (o.settle_blocked_at, o.id) > (分頁游標)
 ORDER BY o.settle_blocked_at, o.id
@@ -389,9 +468,10 @@ LIMIT …
 
 - 索引：3.1 的 `(settle_blocked_at, id) WHERE settle_blocked_reason IS NOT NULL`。卡住的訂單是少數，部分索引很小。
 - 金額不存，每一列在讀取時算（3.1）：一頁的訂單各算一次「應得 − 已移動」，用的是同一筆付款底下的退款與移動，沿用對平函式的同一段計算，不另寫一份算式。事實不齊算不出來時金額留空。
-- 「最近一次被拒」讀這張訂單最近一筆 `FAILED` 而且原因是金流商拒絕的移動列。
-- 第一步會出現的原因只有 `account_inactive`、`provider_refused`、等退款被接受超過 24 小時的 `facts_pending`；`source_capacity` 與等入帳金額在第二步才有。
-- `account_inactive` 不在 Will 列舉的三種裡，起草者把它放進清單：它同樣是「差額不是零卻動不了」，不列就沒有地方看得到。不要它的話拿掉一個條件即可。
+- 「最近一次被拒」讀這張訂單最近一筆 `FAILED` 而且原因是 `provider_refused`、`throttled` 或 `platform_balance` 的移動列。`not_found`（查回證明沒有執行）與 `resolved_failed`（人工結案）不算，那不是金流商的拒絕。
+- 三種「在等」的原因（等事實、平台餘額不足、限流）滿 24 小時才列出來，依據見 3.4「延後重送」；其餘原因一發生就列。
+- 第一步會出現的原因是 `account_inactive`、`provider_refused`、`platform_balance`、`provider_throttled`、等退款被接受的 `facts_pending`；`source_capacity` 與等入帳金額在第二步才有。
+- `account_inactive` 進不進清單 **待 Will 確認**（第 7 節 N5-1）。它不在 Will 列舉的三種裡，是起草者放進來的：同樣是「差額不是零卻動不了」。不利的事實（審查第 2 輪）：一家店的收款帳戶被停用時，它每一張已放行的訂單都會進清單；後台對這個原因沒有動作可做（「重新嘗試」只是提早重算）；後台已有收款帳戶頁。建議不進清單：改成在既有的收款帳戶頁顯示「這家店有幾張訂單在等帳戶開通」，查詢條件多一個 `<> 'account_inactive'`。
 
 **RPC 草案（`api/hawkr/admin/payment/v1alpha1/payment.proto`，`PaymentAdminService`）**
 
@@ -406,12 +486,12 @@ LIMIT …
 |---|---|---|
 | `payment_order_id` | string | 識別 |
 | `order_no`、`store_id`、`payment_id` | string | — |
-| `reason` | `SettlementBlockedReason` | 新列舉，放在 `api/hawkr/payment/v1alpha1/payment.proto`：`FACTS_PENDING`、`ACCOUNT_INACTIVE`、`SOURCE_CAPACITY`、`PROVIDER_REFUSED`；顯示文字走共用文案目錄 |
+| `reason` | `SettlementBlockedReason` | 新列舉，放在 `api/hawkr/payment/v1alpha1/payment.proto`：`FACTS_PENDING`、`ACCOUNT_INACTIVE`、`SOURCE_CAPACITY`、`PROVIDER_REFUSED`、`PLATFORM_BALANCE`、`PROVIDER_THROTTLED`；顯示文字走共用文案目錄。只給後台用，賣家端用另一個較小的列舉（3.9、3.13） |
 | `blocked_time` | Timestamp | `settle_blocked_at` |
 | `outstanding_amount` | optional int64 | 帶正負：正的是待補、負的是待收回；算不出來時不帶。第二步金額契約改成 Money 時跟著改 |
-| `last_refused_movement` | optional `PaymentMovement`（3.13） | 最近一次被金流商拒絕的移動；沒有就不帶 |
+| `last_refused_movement` | optional `PaymentMovement`（3.13） | 最近一次被金流商拒絕的移動（定義見上方查詢條件）；沒有就不帶 |
 
-`RetryOrderSettlement` 的行為：鎖付款列與訂單列；訂單不在清單上（`settle_blocked_reason` 是空的）回 `FailedPrecondition`；原因是 `provider_refused` 就清掉；一律把訂單排進對平佇列。對其他原因按下去只是提早重算一次，不會多動錢。
+`RetryOrderSettlement` 的行為：鎖付款列與訂單列；`settle_blocked_reason` 是空的回 `FailedPrecondition`；3.4 的停手條件現在成立時，在那一筆被拒的移動列寫 `retry_approved_at`；清掉 `settle_retry_at`（等重送的不必等到鬧鐘）；一律把訂單排進對平佇列。對其他原因按下去只是提早重算一次，不會多動錢。
 
 **畫面每一欄的用字（admin 只有 zh-TW；依 `docs/conventions/user-facing-terminology-glossary.md`：轉帳、收回、異常、結案、收款帳戶、店家）**
 
@@ -422,7 +502,7 @@ LIMIT …
 | 欄：訂單 | 訂單編號 |
 | 欄：店家 | 店家 |
 | 欄：原因 | 原因 |
-| 原因的值 | `PROVIDER_REFUSED`：金流商拒絕；`SOURCE_CAPACITY`：來源額度不足；`ACCOUNT_INACTIVE`：收款帳戶未開通；`FACTS_PENDING`：等待金流商資料 |
+| 原因的值 | `PROVIDER_REFUSED`：金流商拒絕；`PLATFORM_BALANCE`：平台餘額不足（自動重試中）；`PROVIDER_THROTTLED`：金流商限流（自動重試中）；`SOURCE_CAPACITY`：來源額度不足；`ACCOUNT_INACTIVE`：收款帳戶未開通；`FACTS_PENDING`：等待金流商資料 |
 | 欄：金額 | 待補金額（正數時）／待收回金額（負數時，顯示絕對值）；算不出來時顯示「尚未確定」 |
 | 欄：最近一次被拒 | 最近一次被拒：種類（轉帳／收回）、金額、金流商錯誤碼、時間 |
 | 欄：時間 | 開始時間 |
@@ -451,9 +531,9 @@ LIMIT …
 | 新增 | — | `PaymentMovementKind`：`TRANSFER`、`REVERSAL` |
 | 異常種類 `TRANSFER`、`REVERSAL`、`TOPUP`（`PaymentAnomalyKind`） | 補轉就是轉帳，分不出「哪一筆算補差額」 | 三個值刪除，換成一個 `MOVEMENT`；`ResolvePaymentAnomaly` 以移動列的 ID 結案。種類剩 `PAYMENT`、`REFUND`、`MOVEMENT`（第 7 節題 4） |
 | 「一張訂單最多一筆有效轉帳」（後台以訂單查轉帳時預期一筆） | 補轉讓一張訂單有多筆 | 清單本來就是分頁的列表，改成列出全部；admin 的 `payment-lists.ts` 不得再假設一筆 |
-| `EARNINGS_ENTRY_TYPE_TRANSFER`、`REVERSAL`、`TOP_UP`（`EarningsEntryType`） | 明細改成事實列加移動列（3.9） | 改成四個值：`ORDER`（訂單收入）、`REFUND`（退款）、`TRANSFER`（轉帳）、`REVERSAL`（收回）；`TOP_UP` 刪除，補轉顯示成一筆轉帳。`EarningsEntry.amount` 的正負：`ORDER`、`TRANSFER` 為正，`REFUND`、`REVERSAL` 為負。單一幣別這一步四種列是同一種金額；第二步之後依 3.9 分成店家幣別與入帳幣別兩組 |
+| `EARNINGS_ENTRY_TYPE_TRANSFER`、`REVERSAL`、`TOP_UP`（`EarningsEntryType`） | 明細改成事實列加移動列（3.9） | 改成四個值：`ORDER`（訂單收入）、`REFUND`（退款）、`TRANSFER`（轉帳）、`REVERSAL`（收回）；`TOP_UP` 刪除，補轉顯示成一筆轉帳。第二步再加 `FEE`（金流手續費，金額為負；3.9）。`EarningsEntry.amount` 的正負：`ORDER`、`TRANSFER` 為正，`REFUND`、`REVERSAL` 為負。單一幣別這一步四種列是同一種金額；第二步之後依 3.9 分成店家幣別與入帳幣別兩組 |
 | `EarningsEntryStatus` | 事實列沒有「處理中」 | 值不變。`ORDER`、`REFUND` 一律 `COMPLETED`（失敗的退款不列）；移動列 `CALLING`、`ANOMALY` 對 `PENDING`，`SUCCEEDED` 對 `COMPLETED`，`FAILED` 對 `FAILED` |
-| 新增在單張訂單的收入（`OrderEarnings`） | — | `optional int64 outstanding_amount`（帶正負）與 `SettlementBlockedReason blocked_reason`，對應 3.9 的「待補或待收回」 |
+| 新增在單張訂單的收入（`OrderEarnings`） | — | `optional int64 outstanding_amount`（帶正負）與原因，對應 3.9 的「待補或待收回」。原因的形狀 **待 Will 確認**（第 7 節 N5-2）。建議：不把後台的 `SettlementBlockedReason` 給賣家，另設賣家端的 `EarningsHoldReason`，只有 `PAYOUT_ACCOUNT_INACTIVE`（賣家要去開通收款帳戶）與 `PROCESSING`（其餘五種內部原因，賣家不用做事）兩個值；用字草案在 3.9。另外兩個選項：只給金額不給原因（賣家看不出是不是自己要處理）；六種內部原因都給（把平台餘額不足、金流商拒絕這些內部狀況給到賣家端） |
 | legacy `GrantPayment` 回 `tr.Amount`、`tr.CreatedAt`（`backend/internal/legacy/paymentserver/server.go` `GrantPayment`） | 撥款請求記下時可能還沒有任何移動列 | 模組方法 `RequestPaymentTransfer` 改名 `ReleaseOrderSettlement`，回 `{Amount, ReleasedAt}`：`Amount` 是當下的保守應得（單一幣別下一定算得出來），`ReleasedAt` 是 `released_at`。`GrantPayment` 的 `Amount`、`GrantedAt` 改填這兩個值。重複呼叫回同一個 `ReleasedAt`。legacy server 在步驟 9 整個刪除 |
 | `RequestPaymentTransfer` 的同步拒絕 | 請求改成先記下 | 付款未入帳仍同步回 `FailedPrecondition`（沒付款的訂單不能放行）；賣家帳戶未開通不再拒絕，記下並標 `account_inactive`；已全額退款不再拒絕，回 `Amount` 0（與計畫 N5「全額退款仍走到完成、轉帳 0 略過」一致） |
 | 模組對外的 `CreatePaymentTransfer`、`ReversePaymentTransfer`、`TopUpPaymentTransfer`、`EnqueueRefundReversal`、`ListPaymentTransfers` | 三種 job 與三種物件不存在 | 前四個刪除，換成一個送出移動的 job 入口；`ListPaymentTransfers` 改成 `ListPaymentMovements` |
@@ -576,8 +656,8 @@ LIMIT …
 
 | 步 | 內容 | 牽動 | 可執行的驗收 |
 |---|---|---|---|
-| 第一步：移動模型與契約（計畫 2b5a3d1a；原本分開的模型與契約清理合成一步，Will 2026-12-18，審查 F5） | dev 基礎上，終態的子集（見表後「第一步是終態的哪個子集」）：schema、查詢、對平函式、對平佇列、移動的單一實作與結果分類、退款流程簡化、結案（含 `ListReversals`）、刪除 `MoneyAnomaly`；`api/` 的刪除、異常種類合併、收入明細列種類、後台清單與「重新嘗試」（3.12、3.13）；生成物、文案目錄、`httpapi`、admin 異常監控頁、legacy server、`platform/stripe`。不寫暫時對應層 | payment、`api/`、`packages/hawkr-api-ts`、文案目錄（Go 與 `packages/hawkr-ui-text-ts`）、`httpapi`（payment、seller）、admin、legacy `paymentserver`、`platform/stripe`（8 處）。超過「一步 5 個模組」是已接受的例外，理由是暫時對應層寫了就丟 | 開工前先有 8.1 三項補測的答案。integration：例 1–6 的單一幣別版各一個（例 7 要來源額度，在第二步），加「先成功後失敗的退款自動補回」「同時兩筆退款」「人工結案後自動續做」「對平進行中寫入退款不遺失」「人工結案時補上金流商後台的撤回」「還沒被接受的退款：轉帳先扣掉它、不觸發撤回，被接受後才撤回，失敗後自動補」「退款在 `ANOMALY` 時其餘照轉」「被拒後清單列得出來、重新嘗試後再送一次並留下稽核紀錄」；一個以假金流商跑隨機事件序列的測試，靜止後每張訂單「已移動＝應得」或有 `settle_blocked_reason`；`rg -n 'topup|transfer_deducted|reversal_amount|MoneyAnomaly' backend/internal/modules/payment -g '!db/migrations/*'` 為零；`rg -n 'PaymentTopupStatus|PaymentReversalStatus|TOP_UP|PAYMENT_ANOMALY_KIND_TOPUP' api admin backend/internal -g '!**/migrations/*'` 為零；`buf lint`；admin CI；`check-enum-text`。mutation：拿掉「同時只有一筆」的檢查、差額正負號反過來、退款失敗不排進佇列、永久拒絕後又發了一筆、429 被當成永久拒絕、重送收到的拒絕被當成沒有執行、`Finish` 不比 `seq`、還沒被接受的退款觸發了撤回、`PENDING` 的退款沒有從轉帳扣掉、重新嘗試沒有寫稽核、清單漏掉 `provider_refused`、異常種類對錯、明細列正負號，都要變紅 |
-| 第二步：入帳事實層（計畫 2b5a3d1c；2b5a3d1b 這個編號取消） | 從存下來的 patch 接上：adapter、port 幣別、入帳欄、分攤、webhook、同步、`amount_too_small`；對平改用入帳金額，加上來源額度、`source_capacity`、等入帳金額的 `facts_pending`、同一筆付款其他訂單的觸發；移動表加 `currency` 與複合外鍵；Q2 的處理（第 6 節） | payment、`platform/stripe`、`api/`（錯誤原因）、`httpapi` 文字、生成物（5 個） | 第 3.11 節的表每一例一個 integration，數字照表（例 7 在這一步）；「退款沒有入帳金額時整張訂單等、有了之後才動」；`b8-2b5a3d1.json` 留下的條目（小數位、轉帳幣別、分攤合計、額度上限）全部 KILLED；mutation（必要條件在這一步才成立）：拿掉來源額度上限、撤回成功不觸發同一筆付款的其他訂單、退款失敗不觸發同一筆付款的其他訂單、沒有入帳金額的退款被當成 0 扣，都要變紅；Q2：超過 24 小時仍會重讀、入帳事實寫入的 transaction 把訂單排進對平佇列、等超過 24 小時的訂單出現在後台清單 |
+| 第一步：移動模型與契約（計畫 2b5a3d1a；原本分開的模型與契約清理合成一步，Will 2026-12-18，審查 F5） | dev 基礎上，終態的子集（見表後「第一步是終態的哪個子集」）：schema、查詢、對平函式、對平佇列、移動的單一實作與結果分類、退款流程簡化、結案（含 `ListReversals`）、刪除 `MoneyAnomaly`；`api/` 的刪除、異常種類合併、收入明細列種類、後台清單與「重新嘗試」（3.12、3.13）；生成物、文案目錄、`httpapi`、admin 異常監控頁、legacy server、`platform/stripe`。不寫暫時對應層 | payment、`api/`、`packages/hawkr-api-ts`、文案目錄（Go 與 `packages/hawkr-ui-text-ts`）、`httpapi`（payment、seller）、admin、legacy `paymentserver`、`platform/stripe`（8 處）。超過「一步 5 個模組」是已接受的例外，理由是暫時對應層寫了就丟 | 開工前先有 8.1 三項補測的答案。integration：例 1–6 的單一幣別版各一個（例 7 要來源額度，在第二步），加「先成功後失敗的退款自動補回」「同時兩筆退款」「人工結案後自動續做」「對平進行中寫入退款不遺失」「人工結案時補上金流商後台的撤回」「還沒被接受的退款：轉帳先扣掉它、不觸發撤回，被接受後才撤回，失敗後自動補」「退款在 `ANOMALY` 時其餘照轉」「被拒後清單列得出來、重新嘗試後再送一次並留下稽核紀錄」「轉帳因平台餘額不足被拒後自動延後重送、餘額夠了就成功，中間寫入新事實不會提早送」「連續被限流超過 8 次仍繼續重送、不會轉成停手」「暫時性拒絕滿 24 小時才出現在清單」「轉帳被永久拒絕 → 全額退款建立 → 退款失敗，不重發」「永久拒絕之後有一筆較小的移動成功，之後不再受那一筆拒絕影響」「帳戶重新開通經完整接線把訂單排進佇列，`lockorder` 檢查通過」；一個以假金流商跑隨機事件序列的測試，靜止後每張訂單「已移動＝應得」或有 `settle_blocked_reason`；`rg -n 'topup|transfer_deducted|reversal_amount|MoneyAnomaly' backend/internal/modules/payment -g '!db/migrations/*'` 為零；`rg -n 'PaymentTopupStatus|PaymentReversalStatus|TOP_UP|PAYMENT_ANOMALY_KIND_TOPUP' api admin backend/internal -g '!**/migrations/*'` 為零；`buf lint`；admin CI；`check-enum-text`。mutation：拿掉「同時只有一筆」的檢查、差額正負號反過來、退款失敗不排進佇列、永久拒絕後又發了一筆（停手條件四項各拿掉一項）、429 被當成永久拒絕、平台餘額不足的轉帳被當成永久拒絕、延後重送有次數上限、新事實讓延後重送提早、重新嘗試沒有寫在被拒的那一列、重送收到的拒絕被當成沒有執行、`Finish` 不比 `seq`、還沒被接受的退款觸發了撤回、`PENDING` 的退款沒有從轉帳扣掉、重新嘗試沒有寫稽核、清單漏掉 `provider_refused`、異常種類對錯、明細列正負號，都要變紅 |
+| 第二步：入帳事實層（計畫 2b5a3d1c；2b5a3d1b 這個編號取消） | 從存下來的 patch 接上：adapter、port 幣別、入帳欄、分攤、webhook、同步、`amount_too_small`；對平改用入帳金額，應得以分到的入帳淨額為基數（Will 2026-12-18，修訂跨幣別 ADR S3；訂單列多存分到的淨額，最大餘數法），明細加「金流手續費」列（`EarningsEntryType` 加 `FEE`）；加上來源額度（仍以毛額計）、`source_capacity`、等入帳金額的 `facts_pending`、同一筆付款其他訂單的觸發；移動表加 `currency` 與複合外鍵；Q2 的處理（第 6 節） | payment、`platform/stripe`、`api/`（錯誤原因）、`httpapi` 文字、生成物（5 個） | 第 3.11 節「手續費由賣家負擔之後」那張表每一例一個 integration，數字照表（例 7 在這一步）；「退款沒有入帳金額時整張訂單等、有了之後才動」；`b8-2b5a3d1.json` 留下的條目（小數位、轉帳幣別、分攤合計、額度上限）全部 KILLED；mutation（必要條件在這一步才成立）：應得用毛額而不是淨額、淨額分攤合計不等於入帳淨額、來源額度用淨額而不是毛額算、手續費列正負號、拿掉來源額度上限、撤回成功不觸發同一筆付款的其他訂單、退款失敗不觸發同一筆付款的其他訂單、沒有入帳金額的退款被當成 0 扣，都要變紅；Q2：超過 24 小時仍會重讀、入帳事實寫入的 transaction 把訂單排進對平佇列、等超過 24 小時的訂單出現在後台清單 |
 | 之後 | 原計畫的 2b5a3d2（金額契約改 Money 與消費端） | 不變 | 不變 |
 
 兩步各自都要在開始時與完成前跑設計審查（全域規則：對既有程式的大改動）。
@@ -588,17 +668,17 @@ LIMIT …
 
 | 項目 | 第一步 做 | 留到 第二步 |
 |---|---|---|
-| `payment_orders` | `released_at`、`settle_blocked_reason`、`settle_blocked_at` 與清單用的索引；值只有 `account_inactive`、`provider_refused`、`facts_pending`（這一步只有「等退款被接受」一種情況） | `source_capacity` 這個值；`facts_pending` 的「等入帳金額」 |
+| `payment_orders` | `released_at`、`settle_blocked_reason`、`settle_blocked_at`、`settle_retry_at` 與兩個索引；值有 `account_inactive`、`provider_refused`、`platform_balance`、`provider_throttled`、`facts_pending`（這一步只有「等退款被接受」一種情況） | `source_capacity` 這個值；`facts_pending` 的「等入帳金額」；分到的入帳毛額與淨額兩欄 |
 | `settle_queue` | 全部 | — |
 | `movements` | 3.1 的所有欄，**除了** `currency`；外鍵是單欄指向 `payment_orders (id)`；`amount` 是 dev 現在唯一的那種金額 | `currency` 與帶入帳幣別的複合外鍵（複合外鍵是否必要在 第二步 的設計審查再看） |
 | `refunds` | 刪掉 dev 上的 12 欄（撤回與預留 4 欄、`transfer_deducted`、補差額 7 欄）與 17 條 CHECK（量到：dev 的 `schema.sql`） | 原稿說的 15 欄裡另外 3 欄是跨幣別 diff 才加的，dev 上不存在，第二步 接 patch 時不要帶進來 |
 | 對平第 3 步 | 不做（單一幣別下金額一定已知，沒有要等的事實；Will 2026-12-18，審查 F7） | 整步：付款沒有入帳事實、退款沒有入帳金額時等 |
-| 對平第 4 步 | 保守應得＝max(訂單應收 − 所有非失敗退款, 0)；已確認應得＝max(訂單應收 − 已被接受的退款, 0)；兩者之間時記 `facts_pending` | 改用分到的入帳毛額與退款的入帳金額 |
+| 對平第 4 步 | 保守應得＝max(訂單應收 − 所有非失敗退款, 0)；已確認應得＝max(訂單應收 − 已被接受的退款, 0)；兩者之間時記 `facts_pending` | 改用分到的入帳淨額與退款的入帳金額 |
 | 契約、後台清單、「重新嘗試」、刪除 `MoneyAnomaly`（3.12、3.13） | 全部 | 清單多出 `source_capacity` 與等入帳金額兩種原因；`outstanding_amount` 隨金額契約改 Money |
-| 對平第 5、7、8 步 | 全部 | — |
-| 對平第 6 步 | 帳戶未開通的判斷；轉帳金額＝差額 | 來源額度的計算與 min；`source_capacity` 與它的告警 |
-| 3.3 的觸發範圍 | 每一列的「這張訂單」 | 「同一筆付款裡因額度短少卡住的訂單」（退款失敗、撤回成功兩列） |
-| 3.4 結果對照表、佇列、解除規則 | 全部 | — |
+| 對平第 5 步 | 帳戶未開通的判斷；轉帳金額＝差額；撤回對象的挑選 | 來源額度的計算與 min；`source_capacity` 與它的 error log |
+| 對平第 6、7、8 步 | 全部（第 8 步記 `source_capacity` 的部分除外） | — |
+| 3.3 的觸發範圍 | 每一列的「這張訂單」；延後重送到期的叫醒 | 「同一筆付款裡因額度短少卡住的訂單」（退款失敗、撤回成功兩列） |
+| 3.4 結果對照表、佇列、延後重送、停手條件 | 全部 | — |
 | 鎖順序 | 終態的順序（付款列先） | — |
 
 ---
@@ -630,7 +710,7 @@ LIMIT …
 
 ---
 
-## 7. 題目與決定（現況：沒有待決的題目）
+## 7. 題目與決定（現況：兩題待 Will 確認，N5-1 與 N5-2）
 
 | # | 題目 | 決定 | 寫在哪裡 |
 |---|---|---|---|
@@ -643,7 +723,11 @@ LIMIT …
 | F4 | 卡住的訂單後台怎麼看得見；`MoneyAnomaly` 留不留 | 後台異常監控頁加「待補／待收回的訂單」清單與「重新嘗試」，歸第一步；這些情況不再發 `MoneyAnomaly`，只留 error log（Will 2026-12-18）。其餘發送點依「沒有訂閱者、後台本來就讀列的狀態」一併刪除（起草者依 Will 給的判準判斷） | 3.12、1.2 |
 | F5 | 契約刪除併進第一步，或寫暫時對應 | 併進第一步，不寫暫時對應；超過 5 個模組是已接受的例外；2b5a3d1b 取消（Will 2026-12-18） | 3.13、5.5 |
 | F7 | 退款結果不明或還沒被接受時，整張訂單停住或先扣掉其餘照轉 | 金額已知就先扣、其餘照轉；金額未知才等；之後失敗自動補（Will 2026-12-18）。撤回仍等退款被接受，這一點是套用既有的 D69，不是新決定 | 3.2 第 3、4 步 |
-| 實測 | 8.1 三項開工補測 | 已量（2026-12-18，spike F11–F14）：三項都是「設計不變」的那一種結果；另量到 F13（款項可用後轉帳還要平台餘額夠），手續費負擔交 Will 決定 | 8.1、3.4 |
+| 實測 | 8.1 三項開工補測 | 已量（2026-12-18，spike F11–F14）：三項都是「設計不變」的那一種結果；另量到 F13（款項可用後轉帳還要平台餘額夠），手續費負擔已決定，見下一列 | 8.1、3.4 |
+| 手續費 | 金流商手續費（含換匯費）由誰負擔 | 賣家負擔：應得以入帳淨額為基數，淨額以最大餘數法分給各訂單；收入明細多一列「金流手續費」；來源額度仍以毛額計；全額退款時金流商不退的手續費落在平台，是已接受的代價（Will 2026-12-18；修訂跨幣別 ADR S3）。只影響第二步 | 3.2 第 4 步、3.9、3.11、5.5 |
+| N1 | 轉帳因平台餘額不足被拒算永久還是暫時 | 暫時：自動延後重送、不設次數上限，連續超過 24 小時列進後台清單；與 D69 一致（Will 2026-12-18）。24 小時是起草者提的門檻，依據在 3.4 | 3.4「延後重送」 |
+| N5-1 | `account_inactive`（等收款帳戶開通）進不進後台清單 | **待 Will 確認**。建議不進清單，改在既有的收款帳戶頁顯示這家店有幾張訂單在等 | 3.12 |
+| N5-2 | 賣家收入契約給不給「為什麼還沒動」的原因、給到多細；賣家端的 zh-TW／en 用字 | **待 Will 確認**。建議另設只有兩個值的賣家端列舉（要開通收款帳戶／處理中） | 3.9、3.13 |
 
 ---
 
@@ -661,15 +745,20 @@ LIMIT …
 10. 起草時另一個 agent 可能同時在改同一份工作目錄；本文引用的函式名在我讀的當下存在，行號可能已移動。
 11. 429 的回應會不會被 Stripe 的冪等層存下來（存下來的話同一把鍵重送會一直拿到 429）：沒有開頁核對。3.4 的做法是 429 之後用新的一列新的鍵，不依賴這個答案。
 12. `workqueue` 的性質是讀原始碼與測試名稱得到的，沒有執行。
+13. 「全額退款時金流商不退手續費」是 Will 給的前提；部分退款時手續費退不退、退多少沒有量，3.11 淨額那張表假設都不退。
+14. 撤回收到 `balance_insufficient`（賣家帳戶連待入帳款項都是負的）沒有量到（F14 的範圍限制）；設計把它歸永久拒絕。
+15. 平台餘額不足的門檻「可用餘額加待入帳餘額」只由 F13 的一組數字推得，而且是用讓款項立即可用的測試卡量的。
+16. 延後重送的 24 小時門檻、退避 1 分鐘到 1 小時都沒有量測依據。`lockorder` 檢查器會擋下「先寫 seller 再寫 payment」是讀程式推得，沒有執行。
+17. 3.9 賣家端的英文用字沒有對過用語表的既有英文詞。
 
-### 8.1 開工補測（第一步 開工前要有答案，結果寫進 `backend/docs/plans/2026-12-16-b8-ordering/stripe-cross-currency-spike.md`，接續編號 F11–F13）
+### 8.1 開工補測（第一步 開工前要有答案，結果寫進 `backend/docs/plans/2026-12-16-b8-ordering/stripe-cross-currency-spike.md`，接續編號 F11–F14）
 
 三項都是在 sandbox 跑一次就看得到的事實，設計有一半（負的差額）完全靠撤回，補回去的轉帳又讓「一張訂單多筆轉帳」變成常態，不能留到實作後才知道。
 
 | 項 | 要量什麼 | 怎麼量 | 結果 A 與對設計的影響 | 結果 B 與對設計的影響 | 哪一步之前 |
 |---|---|---|---|---|---|
-| 1 賣家餘額不足時的撤回 | 賣家帳戶的可用餘額小於撤回金額時，撤回是被拒還是撤成負餘額。Stripe 文件兩頁字面相反（2.1 的 A3 與 A7）。記下 HTTP 狀態、錯誤碼、撤回後賣家帳戶的餘額 | 對一筆已轉帳的款項，先讓賣家帳戶把餘額出金到 0（或確認可用餘額是 0），再撤回。注意 F5、F10 量到的撤回都是轉帳後立刻做的，那時款項還在賣家帳戶裡，不能回答這一題 | **被拒**：錯誤碼填進 3.4 對照表「實測結果是被拒」那一行，歸成永久拒絕；第一步 的 mutant「永久拒絕後又發了一筆」用這個錯誤碼寫。轉帳後的撤回在賣家出金後多數會失敗，計畫「延後」的墊付與催收觸發條件成立，要在上線前做（4.3 第 1 點） | **撤成負餘額**：對照表用「實測結果是撤成負餘額」那一行，`provider_refused` 只剩其他永久拒絕會走到；負餘額由 Stripe 處理、平台負最終責任（A5、A6），墊付與催收照原本的觸發條件延後 | 第一步 開工前（決定結果分類與一個 mutant） |
-| 2 同一張訂單超過兩筆帶來源的轉帳 | 同一筆收款、同一個賣家帳戶，連續第 3、4 筆帶來源的轉帳是否成立，合計上限是否仍是來源額度。F9 只量到兩筆（670 與 335） | 一筆收款分 4 筆轉給同一個帳戶，最後一筆剛好轉滿，再多轉 1 分 | **成立，上限照來源額度**：設計不變 | **有筆數或其他限制**：對平不能一個事件發一筆，要改成累積後合併發，3.2 第 6 步與 4.1 候選 1 的失敗條件 (2) 成立，設計要先改再開工 | 第一步 開工前 |
-| 3 跨兩筆轉帳依序撤回 | 一張訂單有兩筆轉帳時，先撤第一筆（全額或部分）再撤第二筆是否都成立；每次撤回後來源額度是否照 F10 的算式回來。F5 只量到同一筆轉帳分次撤，F10 只量到一筆全額撤 | 一筆收款轉兩筆（670、335），撤第一筆 670，再撤第二筆 320，每一步後試轉帳探來源額度 | **都成立**：3.2 第 7 步「最早的先、一次一筆」不變 | **第二筆被拒或額度沒有回來**：撤回對象的挑選規則要改（例如只能撤最近一筆），或 3.3「撤回成功觸發同一筆付款其他訂單」的前提不成立；設計要先改 | 第一步 開工前（規則）；額度回來那一半影響的是 第二步 |
+| 1 賣家餘額不足時的撤回 | 賣家帳戶的可用餘額小於撤回金額時，撤回是被拒還是撤成負餘額。Stripe 文件兩頁字面相反（2.1 的 A3 與 A7）。記下 HTTP 狀態、錯誤碼、撤回後賣家帳戶的餘額 | 對一筆已轉帳的款項，先讓賣家帳戶把餘額出金到 0（或確認可用餘額是 0），再撤回。注意 F5、F10 量到的撤回都是轉帳後立刻做的，那時款項還在賣家帳戶裡，不能回答這一題 | **被拒**：錯誤碼歸進 3.4 對照表「永久拒絕」那一列；第一步 的 mutant「永久拒絕後又發了一筆」用這個錯誤碼寫。轉帳後的撤回在賣家出金後多數會失敗，計畫「延後」的墊付與催收觸發條件成立，要在上線前做（4.3 第 1 點） | **撤成負餘額**：對照表用「賣家可用餘額不足時的撤回」那一列（撤回成功），停手只剩其他永久拒絕會走到；負餘額由 Stripe 處理、平台負最終責任（A5、A6），墊付與催收照原本的觸發條件延後 | 第一步 開工前（決定結果分類與一個 mutant） |
+| 2 同一張訂單超過兩筆帶來源的轉帳 | 同一筆收款、同一個賣家帳戶，連續第 3、4 筆帶來源的轉帳是否成立，合計上限是否仍是來源額度。F9 只量到兩筆（670 與 335） | 一筆收款分 4 筆轉給同一個帳戶，最後一筆剛好轉滿，再多轉 1 分 | **成立，上限照來源額度**：設計不變 | **有筆數或其他限制**：對平不能一個事件發一筆，要改成累積後合併發，3.2 第 5 步與 4.1 候選 1 的失敗條件 (2) 成立，設計要先改再開工 | 第一步 開工前 |
+| 3 跨兩筆轉帳依序撤回 | 一張訂單有兩筆轉帳時，先撤第一筆（全額或部分）再撤第二筆是否都成立；每次撤回後來源額度是否照 F10 的算式回來。F5 只量到同一筆轉帳分次撤，F10 只量到一筆全額撤 | 一筆收款轉兩筆（670、335），撤第一筆 670，再撤第二筆 320，每一步後試轉帳探來源額度 | **都成立**：3.2 第 5 步「最早的先、一次一筆」不變 | **第二筆被拒或額度沒有回來**：撤回對象的挑選規則要改（例如只能撤最近一筆），或 3.3「撤回成功觸發同一筆付款其他訂單」的前提不成立；設計要先改 | 第一步 開工前（規則）；額度回來那一半影響的是 第二步 |
 
-結果（2026-12-18，全部量到）：第 1 項撤成負餘額（F14，範圍限制見 3.4 的表）；第 2 項四筆都成立、上限照來源額度（F11）；第 3 項依序撤回都成立、順序不受限、額度逐次回來（F12）。三項都是結果 A 或 B 裡「設計不變」的那一種。補測另外量到 F13：收款的款項變成可用之後，帶來源的轉帳還要平台的可用餘額加待入帳餘額夠；訂單鑑賞期滿才撥款，所以每一筆轉帳都受這個限制，而應得以入帳毛額為基數（跨幣別 ADR S3）時平台湊不滿。這不改變模型，改變的是第二步「應得」的基數，等 Will 對手續費負擔的決定。
+結果（2026-12-18，全部量到）：第 1 項撤成負餘額（F14，範圍限制見 3.4 的表）；第 2 項四筆都成立、上限照來源額度（F11）；第 3 項依序撤回都成立、順序不受限、額度逐次回來（F12）。三項都是結果 A 或 B 裡「設計不變」的那一種。補測另外量到 F13：收款的款項變成可用之後，帶來源的轉帳還要平台的可用餘額加待入帳餘額夠；訂單鑑賞期滿才撥款，所以每一筆轉帳都受這個限制，而應得以入帳毛額為基數（跨幣別 ADR S3）時平台湊不滿。這不改變模型，改變的是第二步「應得」的基數，Will 2026-12-18 已決定由賣家負擔（第 7 節「手續費」一列），F13 剩下的影響見 3.4「延後重送」。
