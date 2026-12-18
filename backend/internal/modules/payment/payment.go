@@ -567,25 +567,19 @@ func (m *Module) ListPaymentRefunds(ctx context.Context, f RefundFilter, after *
 type (
 	EarningsEntry  = model.EarningsEntry
 	EarningsType   = model.EarningsType
-	EarningsStatus = model.EarningsStatus
 	EarningsFilter = model.EarningsFilter
 	EarningsPage   = model.EarningsPage
 	OrderEarnings  = model.OrderEarnings
 )
 
 const (
-	EarningsTransfer  = model.EarningsTransfer
-	EarningsReversal  = model.EarningsReversal
-	EarningsOrder     = model.EarningsOrder
-	EarningsRefund    = model.EarningsRefund
-	EarningsPending   = model.EarningsPending
-	EarningsCompleted = model.EarningsCompleted
-	EarningsFailed    = model.EarningsFailed
+	EarningsTransfer = model.EarningsTransfer
+	EarningsReversal = model.EarningsReversal
+	EarningsOrder    = model.EarningsOrder
+	EarningsRefund   = model.EarningsRefund
 )
 
 func EarningsTypeValues() []EarningsType { return model.EarningsTypeValues() }
-
-func EarningsStatusValues() []EarningsStatus { return model.EarningsStatusValues() }
 
 func (m *Module) ListEarnings(ctx context.Context, storeID int64, f EarningsFilter, after *RecordCursor, size int32) (EarningsPage, error) {
 	return m.charges.ListEarnings(ctx, storeID, f, after, size)

@@ -760,62 +760,6 @@ func (EarningsEntryType) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{12}
 }
 
-// EarningsEntryStatus 是賣家入帳帳本一列的狀態。只有 COMPLETED 的列計入賣家實際入帳的金額。
-type EarningsEntryStatus int32
-
-const (
-	EarningsEntryStatus_EARNINGS_ENTRY_STATUS_UNSPECIFIED EarningsEntryStatus = 0
-	// 處理中：已記錄，還沒有結果（含待營運人工處理的列，賣家沒有要做的事）。
-	EarningsEntryStatus_EARNINGS_ENTRY_STATUS_PENDING EarningsEntryStatus = 1
-	// 已完成。
-	EarningsEntryStatus_EARNINGS_ENTRY_STATUS_COMPLETED EarningsEntryStatus = 2
-	// 失敗（終局）：款項沒有轉出。
-	EarningsEntryStatus_EARNINGS_ENTRY_STATUS_FAILED EarningsEntryStatus = 3
-)
-
-// Enum value maps for EarningsEntryStatus.
-var (
-	EarningsEntryStatus_name = map[int32]string{
-		0: "EARNINGS_ENTRY_STATUS_UNSPECIFIED",
-		1: "EARNINGS_ENTRY_STATUS_PENDING",
-		2: "EARNINGS_ENTRY_STATUS_COMPLETED",
-		3: "EARNINGS_ENTRY_STATUS_FAILED",
-	}
-	EarningsEntryStatus_value = map[string]int32{
-		"EARNINGS_ENTRY_STATUS_UNSPECIFIED": 0,
-		"EARNINGS_ENTRY_STATUS_PENDING":     1,
-		"EARNINGS_ENTRY_STATUS_COMPLETED":   2,
-		"EARNINGS_ENTRY_STATUS_FAILED":      3,
-	}
-)
-
-func (x EarningsEntryStatus) Enum() *EarningsEntryStatus {
-	p := new(EarningsEntryStatus)
-	*p = x
-	return p
-}
-
-func (x EarningsEntryStatus) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (EarningsEntryStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[13].Descriptor()
-}
-
-func (EarningsEntryStatus) Type() protoreflect.EnumType {
-	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[13]
-}
-
-func (x EarningsEntryStatus) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use EarningsEntryStatus.Descriptor instead.
-func (EarningsEntryStatus) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{13}
-}
-
 // Payment 是買家對一張訂單的付款（order_no 是請求的那張訂單）。
 type Payment struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -1195,18 +1139,17 @@ func (x *GetPaymentResponse) GetPayment() *Payment {
 	return nil
 }
 
-// EarningsEntry 是賣家入帳帳本的一列：一張訂單的一次轉入、收回或補差額。不帶金流商的物件 ID 與失敗原因。
+// EarningsEntry 是賣家入帳帳本的一列：一件已成立的錢的事實，即訂單收入、金流商已接受的退款、成功的轉帳或收回。不帶金流商的物件 ID。
 type EarningsEntry struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 列的識別（轉帳、收回或補差額各自的紀錄 ID），不是訂單編號；補差額的 ID 是所屬退款的 ID。
+	// 列的識別（訂單應收、退款、轉帳或收回各自的紀錄 ID），不是訂單編號。
 	Id      string            `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Type    EarningsEntryType `protobuf:"varint,2,opt,name=type,proto3,enum=hawkr.payment.v1alpha1.EarningsEntryType" json:"type,omitempty"`
 	OrderNo string            `protobuf:"bytes,3,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
 	// 新台幣元，帶正負：ORDER 與 TRANSFER 為正，REFUND 與 REVERSAL 為負。
-	Amount int64               `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
-	Status EarningsEntryStatus `protobuf:"varint,5,opt,name=status,proto3,enum=hawkr.payment.v1alpha1.EarningsEntryStatus" json:"status,omitempty"`
-	// 這一列記錄的時間（補差額是所屬退款的記錄時間）。
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	Amount int64 `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
+	// 這一列記錄的時間。
+	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1269,13 +1212,6 @@ func (x *EarningsEntry) GetAmount() int64 {
 	return 0
 }
 
-func (x *EarningsEntry) GetStatus() EarningsEntryStatus {
-	if x != nil {
-		return x.Status
-	}
-	return EarningsEntryStatus_EARNINGS_ENTRY_STATUS_UNSPECIFIED
-}
-
 func (x *EarningsEntry) GetCreateTime() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CreateTime
@@ -1308,14 +1244,13 @@ const file_hawkr_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\x11GetPaymentRequest\x12\x1e\n" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x02R\aorderNo\"O\n" +
 	"\x12GetPaymentResponse\x129\n" +
-	"\apayment\x18\x01 \x01(\v2\x1f.hawkr.payment.v1alpha1.PaymentR\apayment\"\x9d\x02\n" +
+	"\apayment\x18\x01 \x01(\v2\x1f.hawkr.payment.v1alpha1.PaymentR\apayment\"\xd8\x01\n" +
 	"\rEarningsEntry\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12=\n" +
 	"\x04type\x18\x02 \x01(\x0e2).hawkr.payment.v1alpha1.EarningsEntryTypeR\x04type\x12\x19\n" +
 	"\border_no\x18\x03 \x01(\tR\aorderNo\x12\x16\n" +
-	"\x06amount\x18\x04 \x01(\x03R\x06amount\x12C\n" +
-	"\x06status\x18\x05 \x01(\x0e2+.hawkr.payment.v1alpha1.EarningsEntryStatusR\x06status\x12@\n" +
-	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
+	"\x06amount\x18\x04 \x01(\x03R\x06amount\x12@\n" +
+	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"createTime*\x89\x02\n" +
 	"\rPaymentStatus\x12\x1e\n" +
 	"\x1aPAYMENT_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
@@ -1389,12 +1324,7 @@ const file_hawkr_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\x1cEARNINGS_ENTRY_TYPE_TRANSFER\x10\x01\x12 \n" +
 	"\x1cEARNINGS_ENTRY_TYPE_REVERSAL\x10\x02\x12\x1d\n" +
 	"\x19EARNINGS_ENTRY_TYPE_ORDER\x10\x03\x12\x1e\n" +
-	"\x1aEARNINGS_ENTRY_TYPE_REFUND\x10\x04*\xa6\x01\n" +
-	"\x13EarningsEntryStatus\x12%\n" +
-	"!EARNINGS_ENTRY_STATUS_UNSPECIFIED\x10\x00\x12!\n" +
-	"\x1dEARNINGS_ENTRY_STATUS_PENDING\x10\x01\x12#\n" +
-	"\x1fEARNINGS_ENTRY_STATUS_COMPLETED\x10\x02\x12 \n" +
-	"\x1cEARNINGS_ENTRY_STATUS_FAILED\x10\x032\xeb\x01\n" +
+	"\x1aEARNINGS_ENTRY_TYPE_REFUND\x10\x042\xeb\x01\n" +
 	"\x11PaymentAppService\x12q\n" +
 	"\rCreatePayment\x12,.hawkr.payment.v1alpha1.CreatePaymentRequest\x1a-.hawkr.payment.v1alpha1.CreatePaymentResponse\"\x03\x90\x02\x02\x12c\n" +
 	"\n" +
@@ -1413,7 +1343,7 @@ func file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP() []byte {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescData
 }
 
-var file_hawkr_payment_v1alpha1_payment_proto_enumTypes = make([]protoimpl.EnumInfo, 14)
+var file_hawkr_payment_v1alpha1_payment_proto_enumTypes = make([]protoimpl.EnumInfo, 13)
 var file_hawkr_payment_v1alpha1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_hawkr_payment_v1alpha1_payment_proto_goTypes = []any{
 	(PaymentStatus)(0),                  // 0: hawkr.payment.v1alpha1.PaymentStatus
@@ -1429,36 +1359,34 @@ var file_hawkr_payment_v1alpha1_payment_proto_goTypes = []any{
 	(PaymentAnomalyOutcome)(0),          // 10: hawkr.payment.v1alpha1.PaymentAnomalyOutcome
 	(PaymentAnomalyResolutionReason)(0), // 11: hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason
 	(EarningsEntryType)(0),              // 12: hawkr.payment.v1alpha1.EarningsEntryType
-	(EarningsEntryStatus)(0),            // 13: hawkr.payment.v1alpha1.EarningsEntryStatus
-	(*Payment)(nil),                     // 14: hawkr.payment.v1alpha1.Payment
-	(*PaymentSession)(nil),              // 15: hawkr.payment.v1alpha1.PaymentSession
-	(*StripePaymentSession)(nil),        // 16: hawkr.payment.v1alpha1.StripePaymentSession
-	(*CreatePaymentRequest)(nil),        // 17: hawkr.payment.v1alpha1.CreatePaymentRequest
-	(*CreatePaymentResponse)(nil),       // 18: hawkr.payment.v1alpha1.CreatePaymentResponse
-	(*GetPaymentRequest)(nil),           // 19: hawkr.payment.v1alpha1.GetPaymentRequest
-	(*GetPaymentResponse)(nil),          // 20: hawkr.payment.v1alpha1.GetPaymentResponse
-	(*EarningsEntry)(nil),               // 21: hawkr.payment.v1alpha1.EarningsEntry
-	(*timestamppb.Timestamp)(nil),       // 22: google.protobuf.Timestamp
+	(*Payment)(nil),                     // 13: hawkr.payment.v1alpha1.Payment
+	(*PaymentSession)(nil),              // 14: hawkr.payment.v1alpha1.PaymentSession
+	(*StripePaymentSession)(nil),        // 15: hawkr.payment.v1alpha1.StripePaymentSession
+	(*CreatePaymentRequest)(nil),        // 16: hawkr.payment.v1alpha1.CreatePaymentRequest
+	(*CreatePaymentResponse)(nil),       // 17: hawkr.payment.v1alpha1.CreatePaymentResponse
+	(*GetPaymentRequest)(nil),           // 18: hawkr.payment.v1alpha1.GetPaymentRequest
+	(*GetPaymentResponse)(nil),          // 19: hawkr.payment.v1alpha1.GetPaymentResponse
+	(*EarningsEntry)(nil),               // 20: hawkr.payment.v1alpha1.EarningsEntry
+	(*timestamppb.Timestamp)(nil),       // 21: google.protobuf.Timestamp
 }
 var file_hawkr_payment_v1alpha1_payment_proto_depIdxs = []int32{
 	0,  // 0: hawkr.payment.v1alpha1.Payment.status:type_name -> hawkr.payment.v1alpha1.PaymentStatus
-	22, // 1: hawkr.payment.v1alpha1.Payment.paid_time:type_name -> google.protobuf.Timestamp
-	15, // 2: hawkr.payment.v1alpha1.Payment.session:type_name -> hawkr.payment.v1alpha1.PaymentSession
-	16, // 3: hawkr.payment.v1alpha1.PaymentSession.stripe:type_name -> hawkr.payment.v1alpha1.StripePaymentSession
-	14, // 4: hawkr.payment.v1alpha1.CreatePaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
-	14, // 5: hawkr.payment.v1alpha1.GetPaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
+	21, // 1: hawkr.payment.v1alpha1.Payment.paid_time:type_name -> google.protobuf.Timestamp
+	14, // 2: hawkr.payment.v1alpha1.Payment.session:type_name -> hawkr.payment.v1alpha1.PaymentSession
+	15, // 3: hawkr.payment.v1alpha1.PaymentSession.stripe:type_name -> hawkr.payment.v1alpha1.StripePaymentSession
+	13, // 4: hawkr.payment.v1alpha1.CreatePaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
+	13, // 5: hawkr.payment.v1alpha1.GetPaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
 	12, // 6: hawkr.payment.v1alpha1.EarningsEntry.type:type_name -> hawkr.payment.v1alpha1.EarningsEntryType
-	13, // 7: hawkr.payment.v1alpha1.EarningsEntry.status:type_name -> hawkr.payment.v1alpha1.EarningsEntryStatus
-	22, // 8: hawkr.payment.v1alpha1.EarningsEntry.create_time:type_name -> google.protobuf.Timestamp
-	17, // 9: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:input_type -> hawkr.payment.v1alpha1.CreatePaymentRequest
-	19, // 10: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:input_type -> hawkr.payment.v1alpha1.GetPaymentRequest
-	18, // 11: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:output_type -> hawkr.payment.v1alpha1.CreatePaymentResponse
-	20, // 12: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:output_type -> hawkr.payment.v1alpha1.GetPaymentResponse
-	11, // [11:13] is the sub-list for method output_type
-	9,  // [9:11] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	21, // 7: hawkr.payment.v1alpha1.EarningsEntry.create_time:type_name -> google.protobuf.Timestamp
+	16, // 8: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:input_type -> hawkr.payment.v1alpha1.CreatePaymentRequest
+	18, // 9: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:input_type -> hawkr.payment.v1alpha1.GetPaymentRequest
+	17, // 10: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:output_type -> hawkr.payment.v1alpha1.CreatePaymentResponse
+	19, // 11: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:output_type -> hawkr.payment.v1alpha1.GetPaymentResponse
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_payment_v1alpha1_payment_proto_init() }
@@ -1474,7 +1402,7 @@ func file_hawkr_payment_v1alpha1_payment_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_payment_v1alpha1_payment_proto_rawDesc), len(file_hawkr_payment_v1alpha1_payment_proto_rawDesc)),
-			NumEnums:      14,
+			NumEnums:      13,
 			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,

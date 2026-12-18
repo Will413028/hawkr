@@ -1,0 +1,103 @@
+{
+ "mutants": [
+  {
+   "id": "earnings-movement-not-filtered-by-status",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "WHERE o.store_id = $1::bigint AND m.status = 'SUCCEEDED'",
+   "new": "WHERE o.store_id = $1::bigint",
+   "test": "internal/modules/payment ^TestATransferRefusedThreeTimesThenAcceptedListsOnlyTheAcceptedTransfer$",
+   "why": "移動那一支不篩狀態：被暫時拒絕的轉帳每一次都多列一行，成功之前明細就有轉帳。"
+  },
+  {
+   "id": "earnings-refund-lists-a-pending-refund",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "WHERE o.store_id = $1::bigint AND r.status IN ('REFUNDING', 'SUCCEEDED')",
+   "new": "WHERE o.store_id = $1::bigint AND r.status IN ('REFUNDING', 'SUCCEEDED', 'PENDING')",
+   "test": "internal/modules/payment ^TestARefundIsListedOnlyOnceTheProviderHasAcceptedIt$",
+   "why": "還沒送到金流商的退款也列進明細。"
+  },
+  {
+   "id": "earnings-refund-lists-an-anomaly-refund",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "WHERE o.store_id = $1::bigint AND r.status IN ('REFUNDING', 'SUCCEEDED')",
+   "new": "WHERE o.store_id = $1::bigint AND r.status IN ('REFUNDING', 'SUCCEEDED', 'ANOMALY')",
+   "test": "internal/modules/payment ^TestARefundIsListedOnlyOnceTheProviderHasAcceptedIt$",
+   "why": "結果不明的退款也列進明細。"
+  },
+  {
+   "id": "earnings-refund-drops-the-refunding-state",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "WHERE o.store_id = $1::bigint AND r.status IN ('REFUNDING', 'SUCCEEDED')",
+   "new": "WHERE o.store_id = $1::bigint AND r.status IN ('SUCCEEDED')",
+   "test": "internal/modules/payment ^TestARefundIsListedOnlyOnceTheProviderHasAcceptedIt$",
+   "why": "被金流商接受、還在處理中的退款沒有列進明細。"
+  },
+  {
+   "id": "earnings-refund-drops-the-succeeded-state",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "WHERE o.store_id = $1::bigint AND r.status IN ('REFUNDING', 'SUCCEEDED')",
+   "new": "WHERE o.store_id = $1::bigint AND r.status IN ('REFUNDING')",
+   "test": "internal/modules/payment ^TestARefundIsListedOnlyOnceTheProviderHasAcceptedIt$",
+   "why": "已成功的退款沒有列進明細。"
+  },
+  {
+   "id": "succeeded-to-failed-is-skipped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
+   "old": "WHERE id = $3 AND status = 'SUCCEEDED' AND external_refund_id = $4",
+   "new": "WHERE id = $3 AND status = 'SUCCEEDED' AND false AND external_refund_id = $4",
+   "test": "internal/modules/payment ^TestARefundThatSucceededAndThenFailedBeforeTheTransferIsDroppedFromTheLedgerAndTheSellerGetsTheFullAmount$",
+   "why": "已成功的退款收到失敗快照時被略過：列仍是成功、明細仍列著退款、賣家少拿錢。"
+  },
+  {
+   "id": "a-succeeded-refund-is-not-reread-by-the-sync",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "if row.Status == string(model.RefundRefunding) || row.Status == string(model.RefundSucceeded) {",
+   "new": "if row.Status == string(model.RefundRefunding) {",
+   "test": "internal/modules/payment ^TestARefundThatSucceededAndThenFailsIsToppedUpAutomaticallyAndPublishesTheTransitionOnce$",
+   "why": "退款同步不重讀已成功的列：事件排了同步、卻永遠讀不到後來的失敗。"
+  },
+  {
+   "id": "succeeded-to-failed-does-not-queue-the-settlement",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "\t\tif err := s.requestSettle(ctx, q, row.PaymentOrderID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif target == model.RefundRefunding {",
+   "new": "\t\tif !reversed {\n\t\t\tif err := s.requestSettle(ctx, q, row.PaymentOrderID); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t\tif target == model.RefundRefunding {",
+   "test": "internal/modules/payment ^TestARefundThatSucceededAndThenFailedAfterTheReversalIsTransferredBackAndDroppedFromTheLedger$",
+   "why": "已成功的退款後來失敗時沒有把訂單排進對平佇列：賣家少收的錢沒有補轉。"
+  },
+  {
+   "id": "succeeded-to-failed-does-not-publish",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "\t\treturn s.publishRefundResult(ctx, q, written, model.RefundStatus(locked.Status))",
+   "new": "\t\tif reversed {\n\t\t\treturn nil\n\t\t}\n\t\treturn s.publishRefundResult(ctx, q, written, model.RefundStatus(locked.Status))",
+   "test": "internal/modules/payment ^TestARefundThatSucceededAndThenFailsIsToppedUpAutomaticallyAndPublishesTheTransitionOnce$",
+   "why": "已成功的退款後來失敗時沒有發 RefundChanged：訂單與售後一方不知道退款其實失敗了。"
+  },
+  {
+   "id": "order-earnings-are-not-read-from-one-snapshot",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/earnings.go",
+   "old": "\terr := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {\n\t\tvar err error\n\t\tout, err = s.orderEarnings(ctx, storeID, orderNo)\n\t\treturn err\n\t})",
+   "new": "\tvar err error\n\tout, err = s.orderEarnings(ctx, storeID, orderNo)",
+   "test": "internal/modules/payment ^TestTheOrderEarningsEntriesNetAndOutstandingAreReadFromOneSnapshotTakenWhenTheCallStarts$",
+   "why": "單張訂單的明細、淨額與尚未轉入各自一個語句快照：中間提交的轉帳讓兩者對不起來。"
+  },
+  {
+   "id": "a-movement-success-does-not-queue-the-settlement",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/movement.go",
+   "old": "\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn s.requestSettle(ctx, q, row.PaymentOrderID)\n\t})\n\tif err == nil && late {",
+   "new": "\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn nil\n\t})\n\tif err == nil && late {",
+   "test": "internal/modules/payment ^TestARefundThatFailsAfterSucceedingWhileItsReversalIsStillCallingIsToppedUpOnceTheReversalHasAnOutcome$",
+   "why": "收回還在送出時退款由成功變失敗：收回有結果之後沒有重排對平，補轉永遠不會發生。"
+  }
+ ]
+}

@@ -103,7 +103,7 @@ func TestARefundAfterTheFullTransferIsOnlyReversedOnceTheProviderAcceptsIt(t *te
 	f.noViolations(t)
 }
 
-func TestARefundThatSucceedsAndThenFailsIsToppedUpAutomatically(t *testing.T) {
+func TestARefundAcceptedAndThenFailedWhileRefundingIsToppedUpAutomatically(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	f.ready(t, "S-4", 100)
@@ -117,6 +117,72 @@ func TestARefundThatSucceedsAndThenFailsIsToppedUpAutomatically(t *testing.T) {
 	if f.moved(t, "S-4") != 100 || f.blockedReason(t, "S-4") != "" {
 		t.Fatalf("已移動 %d，原因 %q", f.moved(t, "S-4"), f.blockedReason(t, "S-4"))
 	}
+}
+
+func TestARefundThatSucceededAndThenFailsIsToppedUpAutomaticallyAndPublishesTheTransitionOnce(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.ready(t, "S-4b", 100)
+	f.settle(t)
+	r := f.acceptedRefund(t, "S-4b", "k", 30)
+	f.finishRefund(t, r, ChargeRefundSucceeded, "")
+	f.settle(t)
+	wantShape(t, f.movements(t, "S-4b"), "TRANSFER:SUCCEEDED:100", "REVERSAL:SUCCEEDED:30")
+	before := len(f.refundChanges)
+	ext := f.refundText(t, "external_refund_id", r)
+	must(t, f.fake.SetRefundState(ext, ChargeRefundFailed, "declined"))
+	f.clearJobs()
+	f.receive(t, "evt-s4b", ext+"|failed")
+	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 1 || ids[0] != r {
+		t.Fatalf("同步 job=%v", ids)
+	}
+	f.syncRefund(t, context.Background(), r)
+	if f.refundText(t, "status", r) != "FAILED" || f.refundText(t, "external_refund_id", r) != ext || !f.processed(t, "evt-s4b") {
+		t.Fatalf("狀態 %s，外部 ID %s，事件已處理 %v", f.refundText(t, "status", r), f.refundText(t, "external_refund_id", r), f.processed(t, "evt-s4b"))
+	}
+	got := f.refundChanges[before:]
+	if len(got) != 1 || got[0].Status != RefundFailed || got[0].Previous != RefundSucceeded || got[0].FailureReason != "provider_failed:declined" {
+		t.Fatalf("RefundChanged=%+v", got)
+	}
+	f.syncRefund(t, context.Background(), r)
+	if len(f.refundChanges) != before+1 {
+		t.Fatalf("重複同步又發了事件：%+v", f.refundChanges[before:])
+	}
+	f.settle(t)
+	wantShape(t, f.movements(t, "S-4b"), "TRANSFER:SUCCEEDED:100", "REVERSAL:SUCCEEDED:30", "TRANSFER:SUCCEEDED:30")
+	if f.moved(t, "S-4b") != 100 || f.blockedReason(t, "S-4b") != "" {
+		t.Fatalf("已移動 %d，原因 %q", f.moved(t, "S-4b"), f.blockedReason(t, "S-4b"))
+	}
+	f.noViolations(t)
+}
+
+func TestARefundThatFailsAfterSucceedingWhileItsReversalIsStillCallingIsToppedUpOnceTheReversalHasAnOutcome(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.ready(t, "S-4c", 100)
+	f.settle(t)
+	r := f.acceptedRefund(t, "S-4c", "k", 30)
+	f.finishRefund(t, r, ChargeRefundSucceeded, "")
+	f.fake.FailReversalAfterCreate(errLost)
+	f.settle(t)
+	rows := f.movements(t, "S-4c")
+	wantShape(t, rows, "TRANSFER:SUCCEEDED:100", "REVERSAL:CALLING:30")
+	f.finishRefund(t, r, ChargeRefundFailed, "declined")
+	if f.refundText(t, "status", r) != "FAILED" {
+		t.Fatalf("退款狀態=%s", f.refundText(t, "status", r))
+	}
+	f.settle(t)
+	wantShape(t, f.movements(t, "S-4c"), "TRANSFER:SUCCEEDED:100", "REVERSAL:CALLING:30")
+	if n := f.count(t, "SELECT count(*) FROM payment.settle_queue WHERE last_error IS NOT NULL OR failed_at IS NOT NULL"); n != 0 {
+		t.Fatalf("未定的移動還在時對平要安靜地等，佇列卻有 %d 筆出錯", n)
+	}
+	must(t, f.sendMovement(rows[1].ID, false))
+	f.settle(t)
+	wantShape(t, f.movements(t, "S-4c"), "TRANSFER:SUCCEEDED:100", "REVERSAL:SUCCEEDED:30", "TRANSFER:SUCCEEDED:30")
+	if f.moved(t, "S-4c") != 100 || f.blockedReason(t, "S-4c") != "" {
+		t.Fatalf("已移動 %d，原因 %q", f.moved(t, "S-4c"), f.blockedReason(t, "S-4c"))
+	}
+	f.noViolations(t)
 }
 
 func TestTwoRefundsAtOnceAreReversedOneMovementAtATime(t *testing.T) {

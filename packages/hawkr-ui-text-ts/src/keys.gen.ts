@@ -15,7 +15,7 @@ import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/disc
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
-import type { EarningsEntryStatus, EarningsEntryType, EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import type { EarningsEntryType, EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
@@ -247,9 +247,6 @@ export type UiTextKey =
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_INBOX"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH"
-	| "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_COMPLETED"
-	| "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_FAILED"
-	| "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_PENDING"
 	| "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_ORDER"
 	| "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REFUND"
 	| "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL"
@@ -1147,18 +1144,6 @@ const NOTIFICATION_NOTIFICATION_CHANNEL: Readonly<Partial<Record<number, UiTextK
 
 export function notificationNotificationChannel(v: NotificationChannel): UiMessage | undefined {
 	const key = NOTIFICATION_NOTIFICATION_CHANNEL[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const PAYMENT_EARNINGS_ENTRY_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_PENDING",
-	2: "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_COMPLETED",
-	3: "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_FAILED",
-};
-
-export function paymentEarningsEntryStatus(v: EarningsEntryStatus): UiMessage | undefined {
-	const key = PAYMENT_EARNINGS_ENTRY_STATUS[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

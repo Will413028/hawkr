@@ -199,26 +199,14 @@ enum EarningsEntryType {
   EARNINGS_ENTRY_TYPE_REFUND = 4;
 }
 
-// EarningsEntryStatus 是賣家入帳帳本一列的狀態。只有 COMPLETED 的列計入賣家實際入帳的金額。
-enum EarningsEntryStatus {
-  EARNINGS_ENTRY_STATUS_UNSPECIFIED = 0;
-  // 處理中：已記錄，還沒有結果（含待營運人工處理的列，賣家沒有要做的事）。
-  EARNINGS_ENTRY_STATUS_PENDING = 1;
-  // 已完成。
-  EARNINGS_ENTRY_STATUS_COMPLETED = 2;
-  // 失敗（終局）：款項沒有轉出。
-  EARNINGS_ENTRY_STATUS_FAILED = 3;
-}
-
-// EarningsEntry 是賣家入帳帳本的一列：一張訂單的一次轉入、收回或補差額。不帶金流商的物件 ID 與失敗原因。
+// EarningsEntry 是賣家入帳帳本的一列：一件已成立的錢的事實，即訂單收入、金流商已接受的退款、成功的轉帳或收回。不帶金流商的物件 ID。
 message EarningsEntry {
-  // 列的識別（轉帳、收回或補差額各自的紀錄 ID），不是訂單編號；補差額的 ID 是所屬退款的 ID。
+  // 列的識別（訂單應收、退款、轉帳或收回各自的紀錄 ID），不是訂單編號。
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   EarningsEntryType type = 2;
   string order_no = 3;
   // 新台幣元，帶正負：ORDER 與 TRANSFER 為正，REFUND 與 REVERSAL 為負。
   int64 amount = 4;
-  EarningsEntryStatus status = 5;
-  // 這一列記錄的時間（補差額是所屬退款的記錄時間）。
-  google.protobuf.Timestamp create_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 這一列記錄的時間。
+  google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

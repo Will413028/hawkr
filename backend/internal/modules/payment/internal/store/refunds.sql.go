@@ -216,6 +216,48 @@ func (q *Queries) FailRefundCall(ctx context.Context, arg FailRefundCallParams) 
 	return i, err
 }
 
+const failSucceededRefund = `-- name: FailSucceededRefund :one
+UPDATE payment.refunds
+SET status = 'FAILED',
+    failure_reason = $1,
+    updated_at = $2
+WHERE id = $3 AND status = 'SUCCEEDED' AND external_refund_id = $4
+RETURNING id, payment_order_id, request_key, amount, auto, status, idempotency_key, refund_called_at, refund_lookup_failures, external_refund_id, failure_reason, created_at, updated_at
+`
+
+type FailSucceededRefundParams struct {
+	FailureReason    *string
+	Now              time.Time
+	ID               uuid.UUID
+	ExternalRefundID *string
+}
+
+func (q *Queries) FailSucceededRefund(ctx context.Context, arg FailSucceededRefundParams) (PaymentRefund, error) {
+	row := q.db.QueryRow(ctx, failSucceededRefund,
+		arg.FailureReason,
+		arg.Now,
+		arg.ID,
+		arg.ExternalRefundID,
+	)
+	var i PaymentRefund
+	err := row.Scan(
+		&i.ID,
+		&i.PaymentOrderID,
+		&i.RequestKey,
+		&i.Amount,
+		&i.Auto,
+		&i.Status,
+		&i.IdempotencyKey,
+		&i.RefundCalledAt,
+		&i.RefundLookupFailures,
+		&i.ExternalRefundID,
+		&i.FailureReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const insertRefund = `-- name: InsertRefund :one
 INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, auto, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $6)

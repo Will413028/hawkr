@@ -360,11 +360,6 @@
     }
   },
   "payment": {
-    "EarningsEntryStatus": {
-      "EARNINGS_ENTRY_STATUS_COMPLETED": "已完成",
-      "EARNINGS_ENTRY_STATUS_FAILED": "失敗",
-      "EARNINGS_ENTRY_STATUS_PENDING": "處理中"
-    },
     "EarningsEntryType": {
       "EARNINGS_ENTRY_TYPE_ORDER": "訂單收入",
       "EARNINGS_ENTRY_TYPE_REFUND": "退款",

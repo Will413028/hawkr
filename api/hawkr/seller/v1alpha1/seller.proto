@@ -140,14 +140,14 @@ service SellerAppService {
   }
 
   // ListMyEarnings 列出呼叫者店家的入帳帳本，新到舊：訂單收入（ORDER）、退款（REFUND，負數）、平台轉給店家的款項（TRANSFER）與收回的款項（REVERSAL，負數）。
-  // 一列對應一張訂單的一筆收入、退款或一次轉入、收回，不含付款本身與撥款到銀行（撥款由金流商處理，不在帳本內）。order_no 篩單一訂單
+  // 每一列都是已成立的事實：退款在金流商接受之後才列，轉帳與收回只列成功的，被拒絕或結果未定的不列。一列對應一張訂單的一筆收入、退款或一次轉入、收回，不含付款本身與撥款到銀行（撥款由金流商處理，不在帳本內）。order_no 篩單一訂單
   // （別家店的訂單編號沒有列，回空清單）；from_time（含）與 to_time（不含）篩列的記錄時間，任何一個不設就是不限。from_time 不早於 to_time 回 invalid_argument。
   // 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
   rpc ListMyEarnings(ListMyEarningsRequest) returns (ListMyEarningsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // GetMyOrderEarnings 回傳呼叫者店家一張訂單的入帳列（新到舊，一張訂單的列數很少，不分頁）與已完成列的淨額，給訂單詳情頁。
+  // GetMyOrderEarnings 回傳呼叫者店家一張訂單的入帳列（新到舊，一張訂單的列數很少，不分頁）與淨額（成功的轉帳減收回），給訂單詳情頁。
   // 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何列時回空清單與淨額 0。
   // 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
   rpc GetMyOrderEarnings(GetMyOrderEarningsRequest) returns (GetMyOrderEarningsResponse) {

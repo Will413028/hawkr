@@ -253,7 +253,7 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, sna
 	}
 	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancelWrite()
-	orphan, late := false, false
+	orphan, late, reversed := false, false, false
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		if _, _, err := lockOrder(ctx, q, row.PaymentOrderID); err != nil {
@@ -272,18 +272,26 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, sna
 				return nil
 			}
 			if target == model.RefundFailed {
-				_, err := q.AttachFailedRefundExternalID(ctx, store.AttachFailedRefundExternalIDParams{ID: row.ID, ExternalRefundID: &snap.ExternalID})
-				return err
+				written, err = q.FailSucceededRefund(ctx, store.FailSucceededRefundParams{ID: row.ID, FailureReason: reason, ExternalRefundID: &snap.ExternalID, Now: now})
+				if errors.Is(err, pgx.ErrNoRows) {
+					_, err := q.AttachFailedRefundExternalID(ctx, store.AttachFailedRefundExternalIDParams{ID: row.ID, ExternalRefundID: &snap.ExternalID})
+					return err
+				}
+				if err != nil {
+					return err
+				}
+				reversed = true
+			} else {
+				written, err = q.ReviveRefund(ctx, store.ReviveRefundParams{ID: row.ID, Status: string(target), ExternalRefundID: &snap.ExternalID, FailureReason: reason, Now: now})
+				if errors.Is(err, pgx.ErrNoRows) {
+					orphan = true
+					return nil
+				}
+				if err != nil {
+					return err
+				}
+				late = true
 			}
-			written, err = q.ReviveRefund(ctx, store.ReviveRefundParams{ID: row.ID, Status: string(target), ExternalRefundID: &snap.ExternalID, FailureReason: reason, Now: now})
-			if errors.Is(err, pgx.ErrNoRows) {
-				orphan = true
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			late = true
 		} else if err != nil {
 			return err
 		}
@@ -297,6 +305,10 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, sna
 	})
 	if err == nil && orphan {
 		s.d.Logger.ErrorContext(ctx, "payment：provider 已建立退款，退款列卻不在可接收的狀態，待人工核對",
+			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
+	}
+	if err == nil && reversed {
+		s.d.Logger.ErrorContext(ctx, "payment：已成功的退款後來被 provider 回報失敗，列已改記成失敗並排進對平",
 			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
 	}
 	if err == nil && late {
@@ -352,11 +364,13 @@ func (s *Service) SyncRefund(ctx context.Context, refundID uuid.UUID) (again boo
 	}
 	external, p := *row.ExternalRefundID, s.d.Provider
 	startedAt := s.d.Now().UTC()
-	if row.Status == string(model.RefundRefunding) {
+	if row.Status == string(model.RefundRefunding) || row.Status == string(model.RefundSucceeded) {
 		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
 		snap, err := p.GetRefund(callCtx, external)
 		cancel()
 		switch {
+		case errors.Is(err, ErrPermanent) && row.Status == string(model.RefundSucceeded):
+			s.d.Logger.ErrorContext(ctx, "payment：已成功的退款在 provider 查不到，待人工核對", "refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "external_id", external)
 		case errors.Is(err, ErrPermanent):
 			if aerr := s.anomalyRefund(ctx, row, "refund_missing_at_provider", external); aerr != nil {
 				return false, aerr
@@ -436,13 +450,16 @@ func (s *Service) clearRefundLookupFailures(ctx context.Context, row store.Payme
 }
 
 func (s *Service) anomalyRefund(ctx context.Context, row store.PaymentRefund, reason, detail string) error {
-	s.d.Logger.ErrorContext(ctx, "payment：退款進 ANOMALY，待人工核對 provider", "refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "reason", reason, "external_id", detail)
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		_, err := store.New(s.d.DB.Conn(ctx)).AnomalyRefund(ctx, store.AnomalyRefundParams{ID: row.ID, Reason: &reason, Now: s.d.Now().UTC()})
 		if errors.Is(err, pgx.ErrNoRows) {
+			s.d.Logger.ErrorContext(ctx, "payment：退款與 provider 對不起來，但列不在可進 ANOMALY 的狀態，列不變，待人工核對 provider", "refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "reason", reason, "external_id", detail)
 			return nil
+		}
+		if err == nil {
+			s.d.Logger.ErrorContext(ctx, "payment：退款進 ANOMALY，待人工核對 provider", "refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "reason", reason, "external_id", detail)
 		}
 		return err
 	})

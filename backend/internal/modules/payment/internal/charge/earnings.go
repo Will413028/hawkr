@@ -10,23 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func earningsStatus(kind model.EarningsType, raw string) (model.EarningsStatus, error) {
-	switch kind {
-	case model.EarningsOrder, model.EarningsRefund:
-		return model.EarningsCompleted, nil
-	case model.EarningsTransfer, model.EarningsReversal:
-		switch model.MovementStatus(raw) {
-		case model.MovementSucceeded:
-			return model.EarningsCompleted, nil
-		case model.MovementFailed:
-			return model.EarningsFailed, nil
-		case model.MovementCalling, model.MovementAnomaly:
-			return model.EarningsPending, nil
-		}
-	}
-	return "", fmt.Errorf("charge：入帳帳本不認得的來源狀態 %s/%s", kind, raw)
-}
-
 func (s *Service) ListEarnings(ctx context.Context, storeID int64, f model.EarningsFilter, after *model.RecordCursor, size int32) (model.EarningsPage, error) {
 	if storeID <= 0 {
 		return model.EarningsPage{}, apperr.InvalidInputOn([]string{"StoreID"}, "店家不合")
@@ -50,12 +33,7 @@ func (s *Service) ListEarnings(ctx context.Context, storeID int64, f model.Earni
 	}
 	out := model.EarningsPage{Entries: make([]model.EarningsEntry, len(rows))}
 	for i, r := range rows {
-		kind := model.EarningsType(r.Kind)
-		status, err := earningsStatus(kind, r.Status)
-		if err != nil {
-			return model.EarningsPage{}, err
-		}
-		out.Entries[i] = model.EarningsEntry{ID: r.ID, Type: kind, OrderNo: r.OrderNo, Amount: r.Amount, Status: status, CreatedAt: derefTime(r.CreatedAt)}
+		out.Entries[i] = model.EarningsEntry{ID: r.ID, Type: model.EarningsType(r.Kind), OrderNo: r.OrderNo, Amount: r.Amount, CreatedAt: derefTime(r.CreatedAt)}
 	}
 	if len(rows) > 0 {
 		out.Next = next(more, rows[len(rows)-1].ID)
@@ -70,6 +48,19 @@ func (s *Service) OrderEarnings(ctx context.Context, storeID int64, orderNo stri
 	if orderNo == "" {
 		return model.OrderEarnings{}, apperr.InvalidInputOn([]string{"OrderNo"}, "訂單編號必填")
 	}
+	var out model.OrderEarnings
+	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
+		var err error
+		out, err = s.orderEarnings(ctx, storeID, orderNo)
+		return err
+	})
+	if err != nil {
+		return model.OrderEarnings{}, err
+	}
+	return out, nil
+}
+
+func (s *Service) orderEarnings(ctx context.Context, storeID int64, orderNo string) (model.OrderEarnings, error) {
 	found, err := store.New(s.d.DB.Conn(ctx)).SellerHasOrderPayment(ctx, store.SellerHasOrderPaymentParams{StoreID: storeID, OrderNo: orderNo})
 	if err != nil {
 		return model.OrderEarnings{}, fmt.Errorf("charge：讀訂單應收：%w", err)
@@ -85,7 +76,7 @@ func (s *Service) OrderEarnings(ctx context.Context, storeID int64, orderNo stri
 			return model.OrderEarnings{}, err
 		}
 		for _, e := range page.Entries {
-			if e.Status == model.EarningsCompleted && (e.Type == model.EarningsTransfer || e.Type == model.EarningsReversal) {
+			if e.Type == model.EarningsTransfer || e.Type == model.EarningsReversal {
 				out.NetAmount += e.Amount
 			}
 		}

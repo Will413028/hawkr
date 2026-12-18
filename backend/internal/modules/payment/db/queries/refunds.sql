@@ -38,6 +38,14 @@ WHERE id = sqlc.arg(id) AND status IN ('PENDING', 'REFUNDING')
   AND (external_refund_id IS NULL OR external_refund_id = sqlc.arg(external_refund_id))
 RETURNING *;
 
+-- name: FailSucceededRefund :one
+UPDATE payment.refunds
+SET status = 'FAILED',
+    failure_reason = sqlc.arg(failure_reason),
+    updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND status = 'SUCCEEDED' AND external_refund_id = sqlc.arg(external_refund_id)
+RETURNING *;
+
 -- name: FailRefundCall :one
 UPDATE payment.refunds
 SET status = 'FAILED',

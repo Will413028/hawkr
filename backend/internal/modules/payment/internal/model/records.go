@@ -117,26 +117,11 @@ func EarningsTypeValues() []EarningsType {
 	return []EarningsType{EarningsOrder, EarningsRefund, EarningsTransfer, EarningsReversal}
 }
 
-type EarningsStatus string
-
-const (
-	EarningsPending EarningsStatus = "PENDING"
-
-	EarningsCompleted EarningsStatus = "COMPLETED"
-
-	EarningsFailed EarningsStatus = "FAILED"
-)
-
-func EarningsStatusValues() []EarningsStatus {
-	return []EarningsStatus{EarningsPending, EarningsCompleted, EarningsFailed}
-}
-
 type EarningsEntry struct {
 	ID        uuid.UUID
 	Type      EarningsType
 	OrderNo   string
 	Amount    int64
-	Status    EarningsStatus
 	CreatedAt time.Time
 }
 

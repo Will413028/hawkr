@@ -1070,28 +1070,6 @@ func (t Text) NotificationNotificationChannel(v string) (string, bool) {
 	return "", false
 }
 
-func (t Text) PaymentEarningsEntryStatus(v string) (string, bool) {
-	if t.Locale() == EN {
-		switch v {
-		case "PENDING":
-			return "Processing", true
-		case "COMPLETED":
-			return "Completed", true
-		case "FAILED":
-			return "Failed", true
-		}
-	}
-	switch v {
-	case "PENDING":
-		return "處理中", true
-	case "COMPLETED":
-		return "已完成", true
-	case "FAILED":
-		return "失敗", true
-	}
-	return "", false
-}
-
 func (t Text) PaymentEarningsEntryType(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {

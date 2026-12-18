@@ -84,7 +84,6 @@ func TestPaymentEnumsMatchTheModule(t *testing.T) {
 		"RequirementCollection":     rpc.EnumMismatches[paymentpb.RequirementCollection](payment.RequirementCollectionValues()),
 		"EmbeddedOnboardingRuntime": rpc.EnumMismatches[paymentpb.EmbeddedOnboardingRuntime](payment.EmbeddedRuntimeValues()),
 		"EarningsEntryType":         rpc.EnumMismatches[paymentpb.EarningsEntryType](payment.EarningsTypeValues()),
-		"EarningsEntryStatus":       rpc.EnumMismatches[paymentpb.EarningsEntryStatus](payment.EarningsStatusValues()),
 	} {
 		if len(got) != 0 {
 			t.Errorf("%s：%v", name, got)
@@ -263,9 +262,9 @@ type unknownSession struct{ payment.HostedSession }
 func earningsFixture() []payment.EarningsEntry {
 	at := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
 	return []payment.EarningsEntry{
-		{ID: uuid.MustParse("01930000-0000-7000-8000-000000000003"), Type: payment.EarningsReversal, OrderNo: "A1", Amount: -300, Status: payment.EarningsCompleted, CreatedAt: at},
-		{ID: uuid.MustParse("01930000-0000-7000-8000-000000000002"), Type: payment.EarningsTransfer, OrderNo: "A1", Amount: 100, Status: payment.EarningsPending, CreatedAt: at},
-		{ID: uuid.MustParse("01930000-0000-7000-8000-000000000001"), Type: payment.EarningsTransfer, OrderNo: "A1", Amount: 1000, Status: payment.EarningsFailed, CreatedAt: at},
+		{ID: uuid.MustParse("01930000-0000-7000-8000-000000000003"), Type: payment.EarningsReversal, OrderNo: "A1", Amount: -300, CreatedAt: at},
+		{ID: uuid.MustParse("01930000-0000-7000-8000-000000000002"), Type: payment.EarningsTransfer, OrderNo: "A1", Amount: 100, CreatedAt: at},
+		{ID: uuid.MustParse("01930000-0000-7000-8000-000000000001"), Type: payment.EarningsTransfer, OrderNo: "A1", Amount: 1000, CreatedAt: at},
 	}
 }
 
@@ -283,13 +282,13 @@ func TestListMyEarningsUsesTheCallersStoreAndMapsEntries(t *testing.T) {
 	if len(es) != 3 || got.Msg.GetNextPageToken() != "" {
 		t.Fatalf("entries=%d token=%q", len(es), got.Msg.GetNextPageToken())
 	}
-	if es[0].GetType() != paymentpb.EarningsEntryType_EARNINGS_ENTRY_TYPE_REVERSAL || es[0].GetAmount() != -300 || es[0].GetStatus() != paymentpb.EarningsEntryStatus_EARNINGS_ENTRY_STATUS_COMPLETED {
+	if es[0].GetType() != paymentpb.EarningsEntryType_EARNINGS_ENTRY_TYPE_REVERSAL || es[0].GetAmount() != -300 {
 		t.Errorf("收回：%v", es[0])
 	}
-	if es[1].GetType() != paymentpb.EarningsEntryType_EARNINGS_ENTRY_TYPE_TRANSFER || es[1].GetStatus() != paymentpb.EarningsEntryStatus_EARNINGS_ENTRY_STATUS_PENDING {
+	if es[1].GetType() != paymentpb.EarningsEntryType_EARNINGS_ENTRY_TYPE_TRANSFER {
 		t.Errorf("補轉：%v", es[1])
 	}
-	if es[2].GetType() != paymentpb.EarningsEntryType_EARNINGS_ENTRY_TYPE_TRANSFER || es[2].GetStatus() != paymentpb.EarningsEntryStatus_EARNINGS_ENTRY_STATUS_FAILED || es[2].GetId() == "" || es[2].GetCreateTime() == nil {
+	if es[2].GetType() != paymentpb.EarningsEntryType_EARNINGS_ENTRY_TYPE_TRANSFER || es[2].GetId() == "" || es[2].GetCreateTime() == nil {
 		t.Errorf("轉入：%v", es[2])
 	}
 }

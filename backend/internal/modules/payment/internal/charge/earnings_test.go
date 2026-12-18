@@ -9,39 +9,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func TestEarningsStatusCoversEverySourceStatus(t *testing.T) {
-	type c struct {
-		kind model.EarningsType
-		raw  string
-		want model.EarningsStatus
-	}
-	var cases []c
-	for _, kind := range []model.EarningsType{model.EarningsTransfer, model.EarningsReversal} {
-		for _, st := range model.MovementStatusValues() {
-			want := map[model.MovementStatus]model.EarningsStatus{
-				model.MovementSucceeded: model.EarningsCompleted, model.MovementFailed: model.EarningsFailed,
-				model.MovementCalling: model.EarningsPending, model.MovementAnomaly: model.EarningsPending,
-			}[st]
-			cases = append(cases, c{kind, string(st), want})
-		}
-	}
-	cases = append(cases,
-		c{model.EarningsOrder, "", model.EarningsCompleted},
-		c{model.EarningsRefund, "SUCCEEDED", model.EarningsCompleted},
-	)
-	for _, tc := range cases {
-		got, err := earningsStatus(tc.kind, tc.raw)
-		if err != nil || got != tc.want {
-			t.Errorf("%s/%s = %q, %v，預期 %q", tc.kind, tc.raw, got, err, tc.want)
-		}
-	}
-	for _, bad := range []c{{model.EarningsReversal, "RELEASED", ""}, {model.EarningsTransfer, "PENDING", ""}, {"OTHER", "DONE", ""}} {
-		if got, err := earningsStatus(bad.kind, bad.raw); err == nil {
-			t.Errorf("%s/%s 應該回錯誤，得到 %q", bad.kind, bad.raw, got)
-		}
-	}
-}
-
 func TestListEarningsRejectsBadInputBeforeReadingAnything(t *testing.T) {
 	s := &Service{}
 	now := time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)

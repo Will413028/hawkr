@@ -168,7 +168,7 @@
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
    "old": "\t\tif err := s.requestSettle(ctx, q, row.PaymentOrderID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif target == model.RefundRefunding {",
    "new": "\t\tif target == model.RefundRefunding {",
-   "test": "internal/modules/payment ^TestARefundThatSucceedsAndThenFailsIsToppedUpAutomatically$",
+   "test": "internal/modules/payment ^TestARefundAcceptedAndThenFailedWhileRefundingIsToppedUpAutomatically$",
    "why": "退款失敗（與被接受）沒有把訂單排進對平佇列：賣家少收的錢沒有補轉。"
   },
   {
@@ -400,8 +400,8 @@
    "id": "failed-snapshot-revives-an-already-failed-refund",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\t\tif target == model.RefundFailed {\n\t\t\t\t_, err := q.AttachFailedRefundExternalID",
-   "new": "\t\t\tif false && target == model.RefundFailed {\n\t\t\t\t_, err := q.AttachFailedRefundExternalID",
+   "old": "\t\t\tif target == model.RefundFailed {\n\t\t\t\twritten, err = q.FailSucceededRefund",
+   "new": "\t\t\tif false && target == model.RefundFailed {\n\t\t\t\twritten, err = q.FailSucceededRefund",
    "test": "internal/modules/payment ^TestAFailedSnapshotForARefundAlreadyFailedLocallyOnlyRecordsTheExternalID$",
    "why": "provider 回 failed 的快照把本地已失敗的退款再寫一次失敗並發第二個 RefundChanged。"
   },

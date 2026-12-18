@@ -360,11 +360,6 @@
     }
   },
   "payment": {
-    "EarningsEntryStatus": {
-      "EARNINGS_ENTRY_STATUS_COMPLETED": "Completed",
-      "EARNINGS_ENTRY_STATUS_FAILED": "Failed",
-      "EARNINGS_ENTRY_STATUS_PENDING": "Processing"
-    },
     "EarningsEntryType": {
       "EARNINGS_ENTRY_TYPE_ORDER": "Order revenue",
       "EARNINGS_ENTRY_TYPE_REFUND": "Refund",

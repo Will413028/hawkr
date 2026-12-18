@@ -135,7 +135,6 @@ func earningsToProto(e payment.EarningsEntry) *paymentpb.EarningsEntry {
 		Type:       rpc.EnumToProto[paymentpb.EarningsEntryType](e.Type),
 		OrderNo:    e.OrderNo,
 		Amount:     e.Amount,
-		Status:     rpc.EnumToProto[paymentpb.EarningsEntryStatus](e.Status),
 		CreateTime: timestamppb.New(e.CreatedAt),
 	}
 }

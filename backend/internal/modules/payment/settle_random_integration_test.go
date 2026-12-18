@@ -71,7 +71,7 @@ func (w *randomWorld) step(t *testing.T) {
 	f := w.f
 	ctx := context.Background()
 	o := &w.orders[w.rng.IntN(len(w.orders))]
-	switch w.rng.IntN(14) {
+	switch w.rng.IntN(15) {
 	case 0, 1:
 		if !o.released {
 			w.log("release %s", o.no)
@@ -148,6 +148,8 @@ func (w *randomWorld) step(t *testing.T) {
 	case 13:
 		w.log("drive calling movements")
 		w.driveCalling(t)
+	case 14:
+		w.failASucceededRefund(t)
 	case 9, 10, 11, 12:
 		w.log("settle")
 		f.settle(t)
@@ -189,6 +191,21 @@ func (w *randomWorld) progressRefunds(t *testing.T) {
 			f.syncRefund(t, ctx, x.id)
 		}
 	}
+}
+
+func (w *randomWorld) failASucceededRefund(t *testing.T) {
+	t.Helper()
+	f := w.f
+	ctx := context.Background()
+	var id uuid.UUID
+	var ext string
+	err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id, external_refund_id FROM payment.refunds WHERE status = 'SUCCEEDED' ORDER BY id LIMIT 1 OFFSET $1", w.rng.IntN(3)).Scan(&id, &ext)
+	if err != nil {
+		return
+	}
+	w.log("succeeded refund %s fails", id)
+	must(t, f.fake.SetRefundState(ext, ChargeRefundFailed, "declined"))
+	f.syncRefund(t, ctx, id)
 }
 
 func (w *randomWorld) driveCalling(t *testing.T) {

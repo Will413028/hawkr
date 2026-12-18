@@ -978,18 +978,6 @@
       "message": "推播",
       "description": "App 推播。"
     },
-    "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_COMPLETED": {
-      "message": "已完成",
-      "description": "已完成。"
-    },
-    "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_FAILED": {
-      "message": "失敗",
-      "description": "失敗（終局）：款項沒有轉出。"
-    },
-    "payment.EarningsEntryStatus.EARNINGS_ENTRY_STATUS_PENDING": {
-      "message": "處理中",
-      "description": "處理中：已記錄，還沒有結果（含待營運人工處理的列，賣家沒有要做的事）。"
-    },
     "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_ORDER": {
       "message": "訂單收入",
       "description": "一張訂單的收入（金額為正）。",

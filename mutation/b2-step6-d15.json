@@ -13,8 +13,8 @@
    "id": "earnings-other-store-transfers",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
-   "old": "    WHERE o.store_id = $1::bigint\n) e",
-   "new": "    WHERE true OR o.store_id = $1::bigint\n) e",
+   "old": "    WHERE o.store_id = $1::bigint AND m.status = 'SUCCEEDED'\n) e",
+   "new": "    WHERE true OR o.store_id = $1::bigint AND m.status = 'SUCCEEDED'\n) e",
    "test": "internal/modules/payment ^TestTheOrderEarningsOfAnotherStoreIsNotFound$|^TestTheEarningsLedgerListsOrderRefundTransferAndReversalWithSigns$|^TestEachStoreSeesOnlyItsOwnOrderRefundTransferAndReversalRows$",
    "why": "移動（轉帳與收回）那一支不篩店家：店家看得到別家店的入帳與收回"
   },
@@ -40,8 +40,8 @@
    "id": "earnings-other-store-refunds",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
-   "old": "WHERE o.store_id = $1::bigint AND r.status <> 'FAILED'",
-   "new": "WHERE true OR o.store_id = $1::bigint AND r.status <> 'FAILED'",
+   "old": "WHERE o.store_id = $1::bigint AND r.status IN ('REFUNDING', 'SUCCEEDED')",
+   "new": "WHERE true OR o.store_id = $1::bigint AND r.status IN ('REFUNDING', 'SUCCEEDED')",
    "test": "internal/modules/payment ^TestEachStoreSeesOnlyItsOwnOrderRefundTransferAndReversalRows$",
    "why": "退款那一支不篩店家：店家看得到別家店的退款"
   }
