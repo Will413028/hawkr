@@ -115,6 +115,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-18 | [payment 的賣家款項改成訂單層級對平：一張移動表，應得與已移動的差決定轉帳或撤回](2026-12-18-payment-order-level-settlement-reconciliation.md) | accepted；修訂 `2026-12-18-cross-currency-settlement.md` 的 S4、S5 |
 | 2026-12-18 | [跨幣別結算：以訂單幣別收款、入帳幣別轉帳，退款匯差照金流商實際扣的金額算](2026-12-18-cross-currency-settlement.md) |  |
 | 2026-11-23 | [payment 模組的付款、退款與轉帳：一筆付款對 N 張訂單應收、退款可並行、補償由訂單方發起](2026-11-23-payment-module-charges-refunds-transfers.md) |  |
 | 2026-11-13 | [賣家收款開通：經 provider 中立的 payment port，作品集接 Stripe Connect 測試模式](2026-11-13-payment-onboarding-provider-port-stripe.md) |  |
