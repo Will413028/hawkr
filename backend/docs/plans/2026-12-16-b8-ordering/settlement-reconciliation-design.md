@@ -399,15 +399,29 @@ WHERE o.store_id = 這家店 AND o.released_at IS NOT NULL
 
 ### 3.9 賣家收入明細每一列怎麼解釋
 
-移動列沒有訂單幣別的金額之後，明細改成兩種列：
+移動列沒有訂單幣別的金額之後，明細改成兩種列：事實列（訂單收入、手續費、退款）與移動列（轉帳、收回）。
+
+**2026-12-18 追加的決定（Will，四題都照建議；儲存與寫入點在 3.14）**：
+
+1. 明細的每一列都是一件已經成立的錢的事實。被金流商拒絕、送出中、結果不明的呼叫不是明細列；等待中的金額只由「待補或待收回」表達。列不再有狀態，`EarningsEntryStatus` 與 `EarningsEntry.status` 從契約刪掉。對平 ADR R6 的「每筆移動一列」指的是每筆成功的移動。
+2. 明細存成實體、只增不改的分錄表（只新增，不修改、不刪除；出錯就再記一筆反向的），不再由運作表即時 UNION。自成一步 2b5a3d1b，排在 2b5a3d1c 之前。對平照舊從事實表算，不讀分錄。
+3. 退款在金流商接受之後才列（狀態 `REFUNDING` 或 `SUCCEEDED`，與 `RefundTotals` 的 `accepted` 同一個定義）。已經列出的退款之後失敗，多記一筆正數的「退款失敗退回」，原本那一列不刪不改。這一點修訂本節原本的「失敗的退款不列」：從沒被接受過的退款仍然不列，被接受過又失敗的會留下一負一正兩列。
+4. 清單頁的全店「尚未轉入」合計這一步不做。去向：做賣家端收入頁面的那一步（website 目前沒有任何地方用到收入明細，計畫裡還沒有這一頁的步驟）。觸發：那一步開工時加一個回全店合計的欄位，從事實表算（與 `outstanding_amount` 同一個算式逐張加總），不從分錄算。
+
+依據（業界基線，讀文件）：Stripe 的餘額異動紀錄「We create them for every type of transaction that comes into, or flows out of, your Stripe account's balance」，列的狀態只有 `available`、`pending`，錢動了之後才失敗是另記一筆反向的列（`transfer_failure`、`payout_failure`、`refund_failure`）（docs.stripe.com/reports/balance-transaction-types、docs.stripe.com/api/balance_transactions/object 原文）；平台轉帳被拒是「fails with an error」，要平台自己重送（docs.stripe.com/connect/separate-charges-and-transfers 原文）。Adyen、Shopify、Etsy 的賣家明細也只列銷售、費用、退款與實際的撥付，撥付失敗是一個帶狀態的撥款物件或一筆退回的入帳，不是每次重試一列（摘要，字面沒有逐字核對）。
+
+改動前的根因（讀程式，2b5a3d1a 落地後的 dev）：`SellerListEarnings` 是 `payment_orders`、`refunds`、`movements` 三支 UNION；移動那一支沒有篩狀態，而移動表的一列是一次帶冪等鍵的呼叫，所以平台餘額不足時賣家每小時多看到一列失敗的轉帳；退款那一支的條件是 `status <> 'FAILED'`，還沒送到金流商（`PENDING`）與結果不明（`ANOMALY`）的退款也列成已完成，之後失敗整列消失。
+
+明細的列：
 
 | 列 | 店家幣別（主要） | 入帳幣別（附帶） | 一句話 |
 |---|---|---|---|
 | 訂單收入 | ＋訂單金額 | ＋分到的入帳毛額 | 這張訂單賣了多少 |
 | 金流手續費 | 不顯示（手續費只有入帳幣別，量到：F2） | −分到的手續費（分到的毛額 − 分到的淨額） | 金流商收走的處理費與換匯費（Will 2026-12-18：由賣家負擔） |
-| 退款 | −退款金額 | −這筆退款實際扣的入帳金額 | 退了多少；失敗的退款不列 |
+| 退款 | −退款金額 | −這筆退款實際扣的入帳金額 | 退了多少；金流商接受之後才列 |
+| 退款失敗退回 | ＋退款金額 | ＋那筆退款原本扣的入帳金額 | 之前列出的一筆退款後來失敗，錢沒有退給買家；與原本那一列一負一正 |
 | 小計 | 訂單金額 − 退款 | 應得＝max(毛額 − 手續費 − 退款, 0) | 退款超過淨額時應得是 0，不會是負的：金流商不退的手續費由平台負擔（Will 已接受的代價），不向賣家收 |
-| 轉帳與收回（每筆移動一列） | 不顯示 | ＋轉帳或 −收回，加狀態 | 錢實際什麼時候動的 |
+| 轉帳與收回（每筆成功的移動一列） | 不顯示 | ＋轉帳或 −收回 | 錢實際什麼時候動的；沒有成功的呼叫不列 |
 | 待補或待收回（有才顯示） | 不顯示 | 讀取時算的「應得 − 已移動」；事實不齊時只顯示原因 | 還差多少沒動、為什麼 |
 
 「金流手續費」列在第二步才有（第一步單一幣別沒有入帳事實，手續費無從得知）；`EarningsEntryType` 在第二步加 `FEE`，金額為負。店家幣別那一側沒有手續費的數字，所以店家幣別的小計不含手續費、入帳幣別的小計含，兩組數字不再成比例；要不要另外顯示換算成店家幣別的手續費，留給原計畫 2b5a3d2（金額契約與消費端）決定。
@@ -421,6 +435,7 @@ WHERE o.store_id = 這家店 AND o.released_at IS NOT NULL
 | 列：退款 | 退款 | Refund |
 | 列：轉帳 | 轉帳 | Transfer |
 | 列：收回 | 收回 | Reversal |
+| 列：退款失敗退回（2b5a3d1b 新增；草案，實作前要 Will 確認字面） | 退款失敗退回 | Refund failed |
 | 待補（正數） | 尚未轉入 | Not yet transferred |
 | 待收回（負數） | 待收回 | To be recovered |
 | 金額算不出來 | 金額計算中 | Calculating |
@@ -572,12 +587,246 @@ LIMIT …
 | 異常種類 `TRANSFER`、`REVERSAL`、`TOPUP`（`PaymentAnomalyKind`） | 補轉就是轉帳，分不出「哪一筆算補差額」 | 三個值刪除，換成一個 `MOVEMENT`；`ResolvePaymentAnomaly` 以移動列的 ID 結案。種類剩 `PAYMENT`、`REFUND`、`MOVEMENT`（第 7 節題 4） |
 | 「一張訂單最多一筆有效轉帳」（後台以訂單查轉帳時預期一筆） | 補轉讓一張訂單有多筆 | 清單本來就是分頁的列表，改成列出全部；admin 的 `payment-lists.ts` 不得再假設一筆 |
 | `EARNINGS_ENTRY_TYPE_TRANSFER`、`REVERSAL`、`TOP_UP`（`EarningsEntryType`） | 明細改成事實列加移動列（3.9） | 改成四個值：`ORDER`（訂單收入）、`REFUND`（退款）、`TRANSFER`（轉帳）、`REVERSAL`（收回）；`TOP_UP` 刪除，補轉顯示成一筆轉帳。第二步再加 `FEE`（金流手續費，金額為負；3.9）。`EarningsEntry.amount` 的正負：`ORDER`、`TRANSFER` 為正，`REFUND`、`REVERSAL` 為負。單一幣別這一步四種列是同一種金額；第二步之後依 3.9 分成店家幣別與入帳幣別兩組 |
-| `EarningsEntryStatus` | 事實列沒有「處理中」 | 值不變。`ORDER`、`REFUND` 一律 `COMPLETED`（失敗的退款不列）；移動列 `CALLING`、`ANOMALY` 對 `PENDING`，`SUCCEEDED` 對 `COMPLETED`，`FAILED` 對 `FAILED` |
+| `EarningsEntryStatus` | 事實列沒有「處理中」 | 2b5a3d1a 落地時值不變（`ORDER`、`REFUND` 一律 `COMPLETED`；移動列 `CALLING`、`ANOMALY` 對 `PENDING`，`SUCCEEDED` 對 `COMPLETED`，`FAILED` 對 `FAILED`）。**2b5a3d1b 刪除**（Will 2026-12-18）：明細只列已成立的事實，這個欄位永遠是 `COMPLETED`，見下方「2b5a3d1b 的契約破壞」 |
 | 新增在單張訂單的收入（`OrderEarnings`） | — | `optional int64 outstanding_amount`（帶正負）與原因，對應 3.9 的「待補或待收回」。原因的形狀（Will 2026-12-18 照建議，第 7 節 N5-2）：不把後台的 `SettlementBlockedReason` 給賣家，另設賣家端的 `EarningsHoldReason`，只有 `PAYOUT_ACCOUNT_INACTIVE`（賣家要去開通收款帳戶）與 `PROCESSING`（其餘五種內部原因，賣家不用做事）兩個值；用字草案在 3.9。另外兩個選項：只給金額不給原因（賣家看不出是不是自己要處理）；六種內部原因都給（把平台餘額不足、金流商拒絕這些內部狀況給到賣家端） |
 | legacy `GrantPayment` 回 `tr.Amount`、`tr.CreatedAt`（`backend/internal/legacy/paymentserver/server.go` `GrantPayment`） | 撥款請求記下時可能還沒有任何移動列 | 模組方法 `RequestPaymentTransfer` 改名 `ReleaseOrderSettlement`，回 `{Amount, ReleasedAt}`：`Amount` 是當下的保守應得（單一幣別下一定算得出來），`ReleasedAt` 是 `released_at`。`GrantPayment` 的 `Amount`、`GrantedAt` 改填這兩個值。重複呼叫回同一個 `ReleasedAt`。legacy server 在步驟 9 整個刪除 |
 | `RequestPaymentTransfer` 的同步拒絕 | 請求改成先記下 | 付款未入帳仍同步回 `FailedPrecondition`（沒付款的訂單不能放行）；賣家帳戶未開通不再拒絕，記下並標 `account_inactive`；已全額退款不再拒絕，回 `Amount` 0（與計畫 N5「全額退款仍走到完成、轉帳 0 略過」一致） |
 | 模組對外的 `CreatePaymentTransfer`、`ReversePaymentTransfer`、`TopUpPaymentTransfer`、`EnqueueRefundReversal`、`ListPaymentTransfers` | 三種 job 與三種物件不存在 | 前四個刪除，換成一個送出移動的 job 入口；`ListPaymentTransfers` 改成 `ListPaymentMovements` |
 | 文案目錄裡 `PaymentReversalStatus`、`PaymentTopupStatus`、`PaymentTransferStatus`、異常種類、`EarningsEntryType` 的鍵 | 列舉變了 | 隨列舉刪除或改名，新增 `PaymentMovementStatus`、`PaymentMovementKind`、`SettlementBlockedReason` 的鍵（`make uitext` 生成，`check-enum-text` 守） |
+
+**2b5a3d1b 的契約破壞（逐項；`api/buf.yaml` 設了 `ignore_unstable_packages`，`buf breaking` 不檢查 `v1alpha1` 套件，所以這裡是唯一的清單）**
+
+| 位置 | 改動 | 消費端 |
+|---|---|---|
+| `api/hawkr/payment/v1alpha1/payment.proto` 的 `enum EarningsEntryStatus`（4 個值） | 整個刪除 | `backend/internal/httpapi/seller/payment.go` 的對照（1 處）與測試（6 處）；文案目錄 zh-TW、en 各 3 個鍵；生成物 |
+| 同檔 `message EarningsEntry` 的 `status`（欄位 5） | 刪除，欄位號碼不重用（`reserved 5`） | 同上 |
+| 同檔 `enum EarningsEntryType` | 加一個值 `EARNINGS_ENTRY_TYPE_REFUND_FAILED = 5`（退款失敗退回，金額為正）。2b5a3d1c 再加 `FEE` | `httpapi/seller/payment.go` 的種類對照；文案目錄加 1 個鍵（`check-enum-text` 會要求） |
+| `ListMyEarnings`、`GetMyOrderEarnings` 的語意（`api/hawkr/seller/v1alpha1/seller.proto`，訊息形狀不變） | 不再回失敗、送出中、結果不明的移動；退款在被接受後才出現；`create_time` 是這一列記下的時間（訂單收入那一列不再是付款時間，見 3.14「ID、排序、分頁」）；`net_amount` 的定義不變（轉帳與收回列的合計），但不必再篩狀態 | 模組規格 `backend/docs/modules/payment/charges.md` 的收入明細一段要改 |
+| admin、website | 沒有消費端（量到：`rg -c -i earnings admin website` 零命中） | 無 |
+
+---
+
+### 3.14 賣家收入分錄（計畫 2b5a3d1b；Will 2026-12-18）
+
+**一句話**：明細的來源從「讀的時候把三張運作表 UNION 起來」換成「事實成立的當下，在同一個 transaction 裡多寫一列分錄」。分錄只有 INSERT，沒有 UPDATE 與 DELETE。對平（3.2）完全不動，照舊從付款、退款、移動三張事實表算。
+
+**必要條件（為什麼要多一張表）**：明細要列出「運作表上沒有自己一列」或「運作表的列之後會變」的事。現在就成立的有一件：已列出的退款之後失敗，要留下原列並多一筆反向列，UNION 做不到（退款列只有一個會被改掉的狀態）。2b5a3d1c 再多一件：金流手續費沒有自己的事實列，在 UNION 裡只能借用訂單應收列的 ID，會和訂單收入那一列同 ID，現在以單一 ID 為游標的分頁在頁尾會漏列（推論：讀 `SellerListEarnings` 的 `e.id < after_id` 得出）。
+
+**它不是什麼**：不是賣家餘額的正本（錢在 Stripe 的賣家帳戶，2.4 第 3 層），不是對平的輸入。它是「我們對每張訂單已經確定的錢的事實」的紀錄，給賣家看。
+
+#### 資料表
+
+名稱 `payment.earnings_entries`（與契約的 `EarningsEntry` 同名）。這一步是單一幣別（與 5.5「第一步是終態的哪個子集」同一個基礎），金額只有一欄。
+
+| 欄 | 型別 | 說明 |
+|---|---|---|
+| `id` | `UUID PRIMARY KEY` | 寫入時由模組的 `NewID` 產生（UUIDv7，讀程式：`internal/charge/service.go` 第 86 行）。契約的 `EarningsEntry.id` 就是它 |
+| `store_id` | `BIGINT NOT NULL` | 清單以店家查，所以放在分錄上；與訂單應收列的一致性由下面的複合外鍵守 |
+| `payment_order_id` | `UUID NOT NULL` | 這一列屬於哪張訂單應收 |
+| `kind` | `TEXT NOT NULL` | `ORDER`、`REFUND`、`REFUND_FAILED`、`TRANSFER`、`REVERSAL`（2b5a3d1c 加 `FEE`） |
+| `amount` | `BIGINT NOT NULL` | 帶正負：`ORDER`、`REFUND_FAILED`、`TRANSFER` 為正，`REFUND`、`REVERSAL` 為負 |
+| `source_id` | `UUID NOT NULL` | 這一列是哪一件事實寫出來的：`ORDER` 是訂單應收列的 ID，`REFUND`、`REFUND_FAILED` 是退款列的 ID，`TRANSFER`、`REVERSAL` 是移動列的 ID。三張表各自的 ID，沒有外鍵（指向哪張表由 `kind` 決定），一致性由不變量測試守 |
+| `reverses_id` | `UUID REFERENCES payment.earnings_entries (id)` | 只有 `REFUND_FAILED` 有：它沖掉的那一筆 `REFUND` 分錄 |
+| `created_at` | `TIMESTAMPTZ NOT NULL` | 這一列記下的時間（寫入當下的 `Now`） |
+
+約束與索引：
+
+| 名稱 | 內容 | 守什麼 |
+|---|---|---|
+| `earnings_entries_order_fk` | `FOREIGN KEY (payment_order_id, store_id) REFERENCES payment.payment_orders (id, store_id)`；為此在 `payment_orders` 加 `UNIQUE (id, store_id)` | 分錄上的店家一定是那張訂單的店家；有了分錄之後訂單應收列的店家改不動（`UpdatePaymentOrderTerms` 只在付款重建時改店家，那時還沒有分錄，讀程式：`internal/charge/service.go` 第 228–239 行） |
+| `earnings_entries_kind_check` | `kind IN (...)` 上面五個值 | 值域 |
+| `earnings_entries_sign_check` | 正負與種類相符 | 正負號寫反（現有 mutant `earnings-reversal-sign-dropped`、`earnings-refund-sign-dropped` 守的同一件事，多一層） |
+| `earnings_entries_reverses_check` | `(kind = 'REFUND_FAILED') = (reverses_id IS NOT NULL)` | 反向列一定指得出它沖掉哪一列 |
+| `earnings_entries_once`（唯一） | `(source_id, kind) WHERE kind IN ('ORDER', 'TRANSFER', 'REVERSAL')` | 一張訂單一筆訂單收入、一筆移動一筆分錄；重複寫入直接違反唯一索引，transaction 失敗 |
+| `earnings_entries_reversed_once`（唯一） | `(reverses_id) WHERE reverses_id IS NOT NULL` | 一筆退款分錄最多被沖一次 |
+| `earnings_entries_store` | `(store_id, id)` | 清單與分頁 |
+| `earnings_entries_order` | `(payment_order_id, id)` | 單張訂單的明細 |
+| `earnings_entries_source` | `(source_id, id)` | 退款寫入點讀「這筆退款現在有沒有列出」 |
+
+退款的兩種分錄不能用 `(source_id, kind)` 唯一：同一筆退款可以先被接受、變成結果不明、人工結案成失敗、之後金流商又回成功（讀程式：`AnomalyRefund` 的來源狀態含 `REFUNDING`，`ReviveRefund` 接受原因是 `admin_resolved` 的失敗列；第 8 節第 22 項），那時會有第二筆 `REFUND`。退款分錄的重複寫入由三件事擋：寫入點以「現在有沒有列出」決定寫不寫（見下）、所有退款寫入點都先鎖訂單（讀程式：`lockOrder`）、`earnings_entries_reversed_once`。
+
+只增不改怎麼守：這張表的查詢檔只有 INSERT 與 SELECT；在 `internal/charge/schema_test.go` 加一條測試，讀 `db/queries/` 下所有檔，對 `payment.earnings_entries` 出現 `UPDATE` 或 `DELETE` 就紅。
+
+#### ID、排序、分頁
+
+- 排序與游標照現有清單的做法：`ORDER BY id DESC`、`id < after_id`，`model.RecordCursor` 與 `pageWindow` 不改。單表、單一 ID，沒有跨來源同 ID 的問題。
+- 時間篩選用 `created_at`。排序的 ID 與 `created_at` 是同一次寫入產生的，兩者同序；現在的 UNION 裡訂單收入那一列用建立結帳時的 ID 排序、用付款時間篩選，兩者不同序（讀程式）。
+- 訂單收入那一列顯示的時間因此從「付款時間」變成「我們記下付款成功的時間」（通常是 webhook 到的那幾秒之後）。這是起草者的取捨：明細只有一條時間軸，排序、篩選、顯示一致；付款時間仍在訂單上。若賣家端頁面要顯示付款時間，那一步加一個事實時間欄，不改排序。
+- 兩個 transaction 幾乎同時寫入時，ID 較小的那一列可能較晚 commit。由新到舊翻頁時它會出現在游標之後，不會被跳過；已經翻過那個位置的讀者要重新整理才看得到。現有每一個以 UUIDv7 為游標的清單都是這樣（推論）。
+
+#### 寫入點
+
+三個函式放在 `backend/internal/modules/payment/internal/charge/` 的一個新檔，所有寫入點都只呼叫它們，不各自寫 INSERT：
+
+- **訂單收入**：付款列變成 `SUCCEEDED` 時，對這筆付款的每一張訂單應收各寫一筆 `ORDER`，金額是訂單應收金額。
+- **移動**：移動列變成 `SUCCEEDED` 時寫一筆，轉帳是 `TRANSFER` 正數、收回是 `REVERSAL` 負數。
+- **退款**（依現況決定，不依「從哪個狀態來」）：先讀這筆退款最新的一筆分錄，最新的是 `REFUND` 就叫「已列出」。退款列現在是 `REFUNDING` 或 `SUCCEEDED` 而且沒有列出 → 寫 `REFUND` 負數；現在是 `FAILED` 而且已列出 → 寫 `REFUND_FAILED` 正數，`reverses_id` 指向那筆 `REFUND`；其餘（`PENDING`、`ANOMALY`，或狀態與列出與否已經相符）不寫。用現況而不是狀態轉移來判斷，是因為結果不明的退款看不出之前有沒有被接受過。
+
+逐一核對（讀程式，HEAD `45e4692ae`；W 是本節的編號）：
+
+| # | 事實 | 位置 | transaction 與鎖 | 寫什麼 |
+|---|---|---|---|---|
+| W1 | 付款成功（含取消後才付成、被取代的那次付款後來付成） | `internal/charge/create.go` `writeRow`，`ApplyPaymentIntentSnapshot` 之後（第 358 行）；`next` 是 `SUCCEEDED` 而且與原狀態不同的那個分支，那裡已經讀了 `PaymentOrdersOfPayment`。被取代的付款後來付成走 `internal/charge/attempt.go` 第 107 行，也是呼叫 `writeRow` | 與付款列的更新、`PaymentChanged` 事件同一個 transaction，付款列已鎖（推論，第 8 節第 20 項） | 每張訂單應收一筆 `ORDER` |
+| W2 | 移動成功（送出後成功，或用鍵查回查到） | `internal/charge/movement.go` `acceptMovement`，`SucceedMovement`（第 222 行） | `InTx`，先 `lockOrder` | `TRANSFER` 或 `REVERSAL` |
+| W3 | 移動晚到的成功（列已記成失敗或結果不明，金流商其實執行了） | 同一個函式，`SucceedLateMovement`（第 232 行） | 同上 | 同上 |
+| W4 | 人工結案把結果不明的移動記成成功 | `internal/charge/anomaly.go`，`ResolveMovementSucceeded`（第 358 行） | 結案的 transaction，先 `lockOrder`、`LockMovement` | 同上 |
+| W5 | 人工結案時補上金流商後台已有的收回 | `internal/charge/anomaly.go` `adoptReversals`，每一筆 `InsertAdoptedReversal`（第 392 行） | 與 W4 同一個 transaction | 每筆一筆 `REVERSAL` |
+| W6 | 退款收到金流商的結果：被接受、成功、失敗 | `internal/charge/refund.go` `acceptRefund`，`ApplyRefundSnapshot`（第 267 行）寫入之後 | `InTx`，先 `lockOrder`、`LockRefund` | 退款函式：第一次被接受寫 `REFUND`；`REFUNDING` 變 `FAILED` 寫 `REFUND_FAILED`；`PENDING` 直接變 `FAILED`、`REFUNDING` 變 `SUCCEEDED` 不寫 |
+| W7 | 退款晚到的成功（列已記成失敗，金流商其實建立了退款） | 同一個函式，`ReviveRefund`（第 278 行）寫入之後 | 同上 | 退款函式：寫 `REFUND` |
+| W8 | 人工結案把結果不明的退款記成已接受 | `internal/charge/anomaly.go` `resolveRefund`，`ResolveRefundRefunding`（第 243 行） | 結案的 transaction，先 `lockOrder`、`LockRefund` | 退款函式：之前沒列出才寫 `REFUND` |
+| W9 | 人工結案把結果不明的退款記成失敗 | 同一個函式，`ResolveRefundCallFailed`（第 235 行） | 同上 | 退款函式：之前已列出才寫 `REFUND_FAILED` |
+
+不是寫入點（核對過）：`FailRefundCall`（`refund.go` 第 466 行，`PENDING` 變 `FAILED`，從沒被接受過）、`AnomalyRefund` 與 `AnomalyMovement`（變成結果不明，不改列出與否）、`FailMovement` 與 `ResolveMovementFailed`（沒有成功的移動）、`InsertMovement`（還沒呼叫）、`ResolvePaymentLinked`（付款回到等待付款，不是成功）。起草簡報時估的是 8 個寫入點，逐一核對後是 9 個（付款 1、移動 4、退款 4）。
+
+成功的移動列與成功的付款列之後沒有再改狀態的路徑（讀程式：`movements.sql` 的 UPDATE 都以 `CALLING`、`FAILED`、`ANOMALY` 為前提；付款的 `SUCCEEDED` 不被覆蓋，`internal/charge/status_test.go`；第 8 節第 21 項），所以 `ORDER`、`TRANSFER`、`REVERSAL` 不需要反向分錄。
+
+#### 讀取
+
+| 讀什麼 | 從哪裡 | 理由 |
+|---|---|---|
+| `ListMyEarnings` 的列 | 分錄表，join `payment_orders` 取訂單編號；篩選店家、訂單編號、`created_at` 範圍 | 明細就是分錄 |
+| `GetMyOrderEarnings` 的列 | 同一個查詢，以訂單編號篩 | 同上 |
+| `net_amount` | 這張訂單 `TRANSFER` 與 `REVERSAL` 分錄的合計 | 同一個畫面上的合計必須等於畫面上那些列的加總；兩者同一個來源就不會對不起來 |
+| `outstanding_amount`、`hold_reason` | 事實表，現有的 `withOutstanding` 不改（`SellerOrderSettlement`、`RefundTotals`、`MovedTotals`、`entitlementOf`） | 它回答的是「對平接下來還會動多少」，必須和對平用同一個算式與同一批事實。從分錄算等於寫第二份應得的定義 |
+| 之後的全店「尚未轉入」合計 | 事實表（3.9 追加的決定第 4 點） | 同上 |
+
+`net_amount` 來自分錄、`outstanding_amount` 來自事實，兩者一致靠下面的不變量 I2。還沒被接受的退款已經從保守應得扣掉（3.2 第 4 步）但還沒列出，所以那段時間「訂單收入 − 已列出的退款 − `net_amount`」不等於 `outstanding_amount`；這是決定 E3 已知的結果，通常只有送出到被接受之間的幾秒，退款結果不明時會持續到人工結案。
+
+`earningsStatus` 函式（`internal/charge/earnings.go`，17 行）與 `model.EarningsStatus` 整個刪除。
+
+#### 不變量與測試
+
+每一個 commit 之後都成立（不只在靜止時），因為分錄與事實在同一個 transaction 寫：
+
+- **I1 訂單收入**：付款是 `SUCCEEDED` 的每張訂單應收恰有一筆 `ORDER`，金額等於訂單應收金額；其餘沒有。
+- **I2 移動**：`TRANSFER`、`REVERSAL` 分錄與 `SUCCEEDED` 的移動列一對一（`source_id` 等於移動列 ID），金額相同、正負照種類。因此每張訂單這兩種分錄的合計等於 `MovedTotals` 算出來的已移動。
+- **I3 退款**：每一筆退款的分錄合計，狀態是 `REFUNDING` 或 `SUCCEEDED` 時等於負的退款金額，`PENDING` 或 `FAILED` 時是 0，`ANOMALY` 時是這兩個值之一。因此每張訂單退款分錄的合計等於負的 `RefundTotals.accepted`（沒有結果不明的退款時）。
+- **I4**：每一筆分錄的 `source_id` 在 `kind` 對應的表裡找得到，而且屬於同一張訂單應收。
+
+寫成 `settle_helpers_integration_test.go` 裡的一個檢查函式（直接查資料庫比對兩邊），用在兩處：
+
+1. 隨機事件序列測試 `TestRandomEventSequencesSettleEveryOrderOrLeaveItBlockedWithAReason`：加進每一步之後都會跑的 `w.invariants`（讀程式：`settle_random_integration_test.go` 第 306–307 行，每步之後呼叫一次）。
+2. 下列每一個指名測試的結尾。隨機測試有沒有涵蓋結果不明、人工結案、晚到的成功沒有確認（第 8 節第 23 項），所以這些寫入點不能只靠它。
+
+新增或擴充的 integration（都走真的流程，不直接 INSERT 分錄）：
+
+| 測試要證明的事 | 對應寫入點 |
+|---|---|
+| 一筆付款含兩家店的兩張訂單，付款成功後各有一筆訂單收入，兩家店各自只看得到自己的 | W1 |
+| 取消之後才付成的付款有訂單收入 | W1 |
+| 轉帳被平台餘額不足拒絕三次後成功：明細只有一筆轉帳；成功之前 `outstanding_amount` 等於應得、`net_amount` 是 0 | W2；決定 E1 |
+| 用鍵查回才知道成功的移動有分錄 | W2 |
+| 已記成失敗的移動晚到的成功，補上分錄，只有一筆 | W3 |
+| 人工結案把結果不明的轉帳記成成功，有分錄；同時補上的收回各有一筆 | W4、W5 |
+| 退款建立後、金流商接受之前，明細沒有退款列；接受之後有一筆 | W6；決定 E3 |
+| 退款被接受後失敗：明細有一負一正兩列，原列的 ID、金額、時間都沒變；之後自動補回的轉帳是另一筆 | W6 |
+| 退款沒被接受過就失敗：明細沒有任何退款列 | W6（不寫的那一支） |
+| 退款晚到的成功有退款列 | W7 |
+| 人工結案把結果不明的退款記成已接受有退款列；之前已經列出過的不會多一筆 | W8 |
+| 被接受過、變成結果不明、人工結案成失敗：有退款失敗退回 | W9 |
+| 分頁：三筆分錄每頁一筆翻三頁，不重複不遺漏，新到舊 | 讀取 |
+
+既有 5 個明細 integration（`earnings_integration_test.go`）都是走真的流程建資料（讀程式：`f.ready`、`f.settle`、`f.acceptedRefund`、`f.finishRefund`），不用改建資料的方式：
+
+| 測試 | 怎麼改 |
+|---|---|
+| `TestTheEarningsLedgerListsOrderRefundTransferAndReversalWithSigns` | 拿掉對 `e.Status` 的斷言（欄位沒了）；其餘斷言不變；結尾加不變量檢查 |
+| `TestTheOrderEarningsNetIsWhatWasMovedAndAnOutstandingAmountWaitsForTheAccount` | 不變（`net_amount` 改由分錄加總，數字相同） |
+| `TestTheOrderEarningsOfAnotherStoreIsNotFound` | 不變 |
+| `TestTheEarningsLedgerPagesNewestFirstAndFiltersByTime` | 斷言不變；時間篩選現在比的是分錄的 `created_at`，測試用的是「未來時間篩不到任何列」，仍成立 |
+| `TestEachStoreSeesOnlyItsOwnOrderRefundTransferAndReversalRows` | 不變 |
+
+單元測試 `internal/charge/earnings_test.go` 的 `TestEarningsStatusCoversEverySourceStatus` 隨函式刪除；`TestListEarningsRejectsBadInputBeforeReadingAnything` 不變。`internal/charge/schema_test.go` 的 `TestStatusTypesMatchTheSchemaChecks` 若涵蓋列種類，加上分錄的 `kind`。
+
+#### mutation
+
+新清單一份（照 `mutation/` 的命名，b8-2b5a3d1b），每條都要變紅：
+
+| mutant | 預期變紅的測試 |
+|---|---|
+| W1 到 W9 各一條：拿掉那一處對分錄函式的呼叫（9 條） | 上表對應的指名測試；W1、W2、W6 另外也會被隨機測試的不變量抓到 |
+| 退款函式：把「已被接受」的條件放寬成「不是失敗」（`PENDING` 也列） | 接受之前沒有退款列 |
+| 退款函式：`FAILED` 且已列出時不寫反向列 | 被接受後失敗有一負一正 |
+| 退款函式：不看「已列出」直接寫 `REFUND` | 之前已經列出過的不會多一筆 |
+| 移動函式：收回的金額不取負 | `TestTheEarningsLedgerListsOrderRefundTransferAndReversalWithSigns` |
+| 退款函式：退款的金額不取負 | 同上 |
+| 明細查詢：拿掉店家條件 | `TestEachStoreSeesOnlyItsOwnOrderRefundTransferAndReversalRows` |
+| 明細查詢：`net_amount` 把訂單收入也加進去 | `TestTheOrderEarningsNetIsWhatWasMovedAndAnOutstandingAmountWaitsForTheAccount` |
+
+會過期、要一起改的既有條目（量到）：`mutation/b2-step6-d15.json` 的 5 條（`earnings-reversal-wrong-sign`、`earnings-other-store-transfers`、`earnings-order-lookup-ignores-store`、`earnings-other-store-orders`、`earnings-other-store-refunds`）與 `mutation/b8-2b5a3d1a.json` 的 2 條（`earnings-reversal-sign-dropped`、`earnings-refund-sign-dropped`）都指向 UNION 查詢生成的 `internal/store/earnings.sql.go` 裡的字串，查詢改寫後找不到。處理：與上表重複的刪掉並在新清單保留同一個意圖，`earnings-order-lookup-ignores-store` 指向的 `SellerHasOrderPayment` 沒有改、留著。派工驗收要跑 `--validate mutation/*.json` 全部清單。
+
+#### 動到的檔（量到的是現有檔；新檔與行數是估計）
+
+| 模組 | 檔 | 改什麼 |
+|---|---|---|
+| payment | `db/schema.sql`、一份新的 migration（`atlas migrate diff` 生成） | 新表、`payment_orders` 的 `UNIQUE (id, store_id)` |
+| payment | `db/queries/earnings.sql`（34 行）、生成的 `internal/store/` | `SellerListEarnings` 的 24 行 UNION 換成單表查詢；加寫入與「這筆退款最新的分錄」兩個查詢；`SellerHasOrderPayment`、`SellerOrderSettlement` 不動 |
+| payment | `internal/charge/` 新檔一個 | 三個分錄函式（估計 60 到 100 行） |
+| payment | `internal/charge/create.go`、`movement.go`、`anomaly.go`、`refund.go` | 9 個寫入點各加一次呼叫 |
+| payment | `internal/charge/earnings.go`（127 行）、`internal/model/records.go`、`payment.go` | 刪 `earningsStatus` 與狀態型別（3＋7＋4 處），`OrderEarnings` 的淨額加總不再篩狀態 |
+| payment | `earnings_integration_test.go`（134 行）、`internal/charge/earnings_test.go`（71 行）、`settle_helpers_integration_test.go`、`settle_random_integration_test.go`、`refund_integration_test.go`、`settle_integration_test.go`、`internal/charge/schema_test.go` | 見「不變量與測試」 |
+| payment | `backend/docs/modules/payment/charges.md`、模組的沿用盤點表 | 收入明細的對外行為；UNION 明細不沿用的結論 |
+| `api/` | `api/hawkr/payment/v1alpha1/payment.proto` | 3.13「2b5a3d1b 的契約破壞」前三列 |
+| `httpapi` | `backend/internal/httpapi/seller/payment.go`（198 行，1 處狀態對照）、`payment_test.go`（356 行，6 處） | 拿掉狀態對照、加一個種類對照；生成的 `payment.pb.go` |
+| 文案目錄 | `backend/internal/platform/uitext/catalog/zh-TW.json`、`en.json` | 刪 `EarningsEntryStatus` 各 3 個鍵，加 `EARNINGS_ENTRY_TYPE_REFUND_FAILED` 各 1 個鍵；`make uitext` 重生 Go 與 `packages/hawkr-ui-text-ts` 的生成物 |
+| 生成物 | `packages/hawkr-api-ts/src/gen/hawkr/payment/v1alpha1/payment_pb.ts` | `pnpm --filter @hawkr/api gen:api` |
+| 清單與文件 | `mutation/`（新增一份、改兩份）、`docs/conventions/user-facing-terminology-glossary.md`（加「退款失敗退回」，字面待確認）、本檔、對平 ADR、計畫 | — |
+
+手改的模組是 payment、`api/`、`httpapi`、文案目錄 4 個，沒有超過 5 個。admin、website 不動（量到：沒有消費端）。
+
+#### 留給 2b5a3d1c 的部分（這一步的值域與欄位要容得下）
+
+- `kind` 加 `FEE`（負數）。寫入點是入帳事實寫入的那個 transaction（那一步才有手續費的數字），`source_id` 用訂單應收列的 ID，所以 `earnings_entries_once` 的種類清單加上 `FEE`；它與 `ORDER` 的 `source_id` 相同、`kind` 不同，不衝突，各有自己的分錄 ID。
+- 金額分成店家幣別與入帳幣別兩欄：`amount` 留給店家幣別並改成可為空（轉帳、收回、手續費沒有店家幣別的數字，3.9），另加入帳幣別金額與幣別欄；正負號的 CHECK 改成對有值的那一欄各自成立。系統未上線，這是改 schema，不是資料搬遷。
+- 單一幣別這一步 `ORDER` 的金額是訂單應收金額；那一步起訂單收入的入帳幣別金額在入帳事實到了之後才知道。兩個做法留給那一步的設計審查：`ORDER` 等入帳事實到了才寫，或先寫店家幣別、入帳金額另成一筆分錄。不能回頭改已寫的列。
+
+#### 什麼時候這個設計是錯的
+
+- 有寫入點漏掉分錄，而且測試沒抓到：明細會無聲地少一列。守法是不變量檢查加每個寫入點一條 mutant；之後新增任何會讓付款、退款、移動進入成功或已接受狀態的路徑，都要同時加寫入點、指名測試與 mutant。
+- 分錄函式失敗會讓整個 transaction 失敗，也就是「記下移動成功」這件事會跟著失敗、由既有的重送與查回再做一次。這是刻意的：寧可事實晚一點記下，也不要事實記了而分錄沒有。
+- 若之後決定對平也改讀分錄，那是另一個決定：應得由事實即時算出是 2.4 的原則，這一步不動它。
+
+### 3.15 限流（429）之後要不要改成同一列、同一把鍵重送（不改）
+
+**結論：起草者建議不改，維持 3.4 的做法（429 與平台餘額不足都是這一列記 `FAILED`、重發是新的一列新的鍵），只更正理由。** 讀程式後的判斷是：改成同一列重送會讓現在「一套機制處理兩種暫時性拒絕」變成兩套，而它要解決的問題在 3.14 之後已經不存在。
+
+**文件怎麼說（讀文件，原文）** docs.stripe.com/error-low-level：
+
+> For a `POST` operation using an idempotency key, Stripe caches the result after the API method begins execution, including errors. Retrying a cached `400` response with the same key returns the same error. Errors that occur before execution begins, such as invalid parameters, an invalid API key, or rate limiting, don't cache a result. Retry these requests after resolving the error.
+
+所以限流之後同一把鍵**可以**重送（回答第 8 節第 11 項）。文件沒有說**必須**用同一把鍵：限流代表端點沒有開始執行，換一把新鍵重送同樣不會重複動錢。3.4 的做法在這個答案下仍然正確。平台餘額不足是執行開始之後的錯誤，會被存下來，那一種必須換鍵（推論，第 8 節第 25 項）。
+
+**現在的機制（讀程式）**：兩種暫時性拒絕走同一條路。
+
+1. `sendMovement` 把這一列記成 `FAILED`，原因 `THROTTLED` 或 `PLATFORM_BALANCE`（`internal/charge/movement.go` 第 132–137 行）。
+2. 對平的 `evaluate` 用 `RefusalStreak` 往回數這張訂單連續幾列是這兩種原因，得到次數 n、最後一次的時間與原因；重送時間是最後一次加 `retryDelay(n)`（1 分鐘到 1 小時），還沒到就寫訂單列的原因（`PLATFORM_BALANCE` 或 `PROVIDER_THROTTLED`）與 `settle_retry_at`（`internal/charge/settle.go` 第 267–278、320–321 行）。
+3. 週期掃描用 `RetryDueOrderIDs` 找到期的訂單、叫醒對平，對平重算差額後 insert 新的一列。
+4. 後台清單的「連續超過 24 小時」用同一串 `FAILED` 列最早一列的時間（`db/queries/admin.sql` 的 `AdminListBlockedSettlements`）；後台「重新嘗試」是在最後一列失敗列上記 `retry_approved_at`（`ApproveMovementRetry`）。
+
+**改成同一列重送要動什麼**
+
+| 問題 | 現在 | 改了之後 |
+|---|---|---|
+| 被限流的列是什麼狀態 | `FAILED`，原因 `THROTTLED` | 留在 `CALLING`。送出前記下的 `send_count`、`called_at` 要退回去（新查詢），否則下一次送出會落到「重送時收到拒絕不下結論、改用鍵查回」那一支（`movement.go` 第 121–127 行），永久拒絕會被當成結果不明 |
+| 連續幾次、從什麼時候開始被限流記在哪 | 不用記，數 `FAILED` 列 | 沒有列可數，移動表要加欄：被限流的次數與第一次被限流的時間（至少 2 欄，加對應的 CHECK） |
+| 退避怎麼算 | `RefusalStreak` 的 n | 限流用新欄的次數，平台餘額不足照舊數列：兩個來源。兩種交錯發生時次數不再合併計算 |
+| 誰在到期時重送 | 對平重算後 insert 新的一列 | 訂單有 `CALLING` 的列時對平在第 2 步就停（`stepUnsettled`，`settle.go` 第 309–310 行直接返回）。要加一支：停在這裡而且那一列是被限流的，就寫訂單列的原因與 `settle_retry_at`，到期叫醒時改成重新排「送出移動」的 job，而不是 insert |
+| 等待期間事實變了 | 下一列用重算後的金額（一列一把鍵，金額在 insert 當下定死） | 金額定死在被限流的那一列：等待期間來了退款，仍會先照舊金額轉出去，再多一筆收回。3.4「延後重送」的性質「中間寫入新事實，下一次送的是新金額」對限流不再成立 |
+| 同一張訂單的另一個方向 | 轉帳被暫時拒絕時收回照常送出（5.5 的 integration） | `movements_unsettled` 限制一張訂單同時只有一列未定的移動，被限流的轉帳會擋住收回，直到限流解除 |
+| 連續 24 小時進後台清單 | 一個查詢，兩種原因共用 | 限流改讀新欄的時間，平台餘額不足照舊：`AdminListBlockedSettlements` 的 lateral 多一支 |
+| 後台原因「金流商限流（自動重試中）」 | `evaluate` 從最後一列的原因導出 `PROVIDER_THROTTLED` | 由上面新加的那一支寫入；訂單列的值 `PROVIDER_THROTTLED` 留著 |
+| 後台「重新嘗試」 | 在失敗列上記核可 | 沒有失敗列可記，改成清掉重送時間並重新排 job：第二條路徑 |
+| `FAILED` 的原因值 `THROTTLED` | 在用 | 刪除：`movements_failed_reason_check`、`movements_error_code_check`、`movements_retry_approved_check` 三條 CHECK，`RefusalStreak`、`ApproveMovementRetry`、`LastRefusedMovements`、`admin.sql` 的清單查詢四個查詢，Go 的常數與 `refusalReason`。被限流時的錯誤碼不再有地方存（`provider_error_code` 只允許在 `FAILED` 列上） |
+| 金流商 port 的結果分類 | 已經分出來了：`ErrThrottled` 與 `ErrPlatformBalance` 是不同的錯誤（`internal/charge/port.go` 第 165–167 行，`stripe.go` 第 60–63 行） | 不用改 port |
+| 測試與 mutant | 5.5 第一步列的「連續被限流超過 8 次仍繼續重送」「暫時性拒絕連續被拒滿 24 小時」「被暫時拒絕時收回照常送出」等 | 這幾個要重寫或拆成限流版與餘額版；`mutation/b8-2b5a3d1a.json` 裡指向上述查詢與 `movement.go` 的條目會過期 |
+
+**得到什麼**：被限流時後台的移動清單不會多出失敗列；語意上更精確。3.14 之後賣家本來就看不到失敗的列，所以這不再是賣家端的問題。
+
+**有一個支持改的理由，照實列出**：如果某一次 429 其實執行了（與文件相反），同一把鍵重送會拿回那次的結果，不會重複動錢；新的一列新的鍵則會多轉一筆。這是對文件不信任時的安全邊際。它的範圍有限：轉帳帶來源，合計超過來源額度會被金流商拒絕（量到：spike F11），而現有程式對「記成失敗的列其實成功了」已有 `SucceedLateMovement` 這條更正路徑（但要有人查回才會走到）。Stripe 另有因物件鎖等待逾時而回的 429，它是不是也算「執行開始之前」沒有核對（第 8 節第 26 項）。
+
+**什麼事實會推翻「不改」**：實測或文件顯示有任何一種 429 是在端點開始執行之後回的；或限流在正式環境是常態，後台清單被失敗列淹沒。前者成立時應該改，而且那時「結果不明」那一條既有的路（留在 `CALLING`、同鍵重送、過了重送期用鍵查回）就是正確的歸類，不需要上表的新欄：把 429 歸成結果不明即可，代價是失去「限流」這個後台原因與 1 分鐘到 1 小時的退避（改由送出 job 的重試與週期掃描決定節奏）。
+
+**若之後決定要改**：照上表逐列做，歸在 2b5a3d1b 之後獨立的一步（它動的是對平內核與後台清單，與分錄無關），開工前先補一個 sandbox 實測：對同一把鍵先打到 429、再重送，確認第二次不是重播。
 
 ---
 
@@ -697,7 +946,8 @@ LIMIT …
 | 步 | 內容 | 牽動 | 可執行的驗收 |
 |---|---|---|---|
 | 第一步：移動模型與契約（計畫 2b5a3d1a；原本分開的模型與契約清理合成一步，Will 2026-12-18，審查 F5） | dev 基礎上，終態的子集（見表後「第一步是終態的哪個子集」）：schema、查詢、對平函式、對平佇列、移動的單一實作與結果分類、退款流程簡化、結案（含 `ListReversals`）、刪除 `MoneyAnomaly`；`api/` 的刪除、異常種類合併、收入明細列種類、後台清單與「重新嘗試」（3.12、3.13）；生成物、文案目錄、`httpapi`、admin 異常監控頁、legacy server、`platform/stripe`。不寫暫時對應層 | payment、`api/`、`packages/hawkr-api-ts`、文案目錄（Go 與 `packages/hawkr-ui-text-ts`）、`httpapi`（payment、seller）、admin、legacy `paymentserver`、`platform/stripe`（8 處）。超過「一步 5 個模組」是已接受的例外，理由是暫時對應層寫了就丟 | 開工前先有 8.1 三項補測的答案。integration：例 1–6 的單一幣別版各一個（例 7 要來源額度，在第二步），加「先成功後失敗的退款自動補回」「同時兩筆退款」「人工結案後自動續做」「對平進行中寫入退款不遺失」「人工結案時補上金流商後台的撤回」「還沒被接受的退款：轉帳先扣掉它、不觸發撤回，被接受後才撤回，失敗後自動補」「退款在 `ANOMALY` 時其餘照轉」「被拒後清單列得出來、重新嘗試後再送一次並留下稽核紀錄」「轉帳因平台餘額不足被拒後自動延後重送、餘額夠了就成功，中間寫入新事實不會提早送」「連續被限流超過 8 次仍繼續重送、不會轉成停手」「暫時性拒絕連續被拒滿 24 小時（中間每小時重送、原因欄被覆寫過）會出現在清單，中間成功過一次就重新起算」「轉帳被暫時拒絕時收回照常送出」「對平停在第 5 步時帳戶開通，訂單最後有轉帳」「轉帳被永久拒絕 → 全額退款建立 → 退款失敗，不重發」「永久拒絕之後有一筆較小的移動成功，之後不再受那一筆拒絕影響」「帳戶重新開通經完整接線把訂單排進佇列，`lockorder` 檢查通過」；一個以假金流商跑隨機事件序列的測試，靜止後每張訂單「已移動＝應得」或有 `settle_blocked_reason`；`rg -n 'topup|transfer_deducted|reversal_amount|MoneyAnomaly' backend/internal/modules/payment -g '!db/migrations/*'` 為零；`rg -n 'PaymentTopupStatus|PaymentReversalStatus|TOP_UP|PAYMENT_ANOMALY_KIND_TOPUP' api admin backend/internal -g '!**/migrations/*'` 為零；`buf lint`；admin CI；`check-enum-text`。mutation：拿掉「同時只有一筆」的檢查、差額正負號反過來、退款失敗不排進佇列、永久拒絕後又發了一筆（停手條件四項各拿掉一項）、429 被當成永久拒絕、平台餘額不足的轉帳被當成永久拒絕、延後重送有次數上限、新事實讓延後重送提早、退避不分移動種類、清單的 24 小時改用 `settle_blocked_at` 算、提早結束的分支沒有清 `settle_retry_at`、帳戶開通後的重排改用原因欄挑、重新嘗試沒有寫在被拒的那一列、重送收到的拒絕被當成沒有執行、`Finish` 不比 `seq`、還沒被接受的退款觸發了撤回、`PENDING` 的退款沒有從轉帳扣掉、重新嘗試沒有寫稽核、清單漏掉 `provider_refused`、異常種類對錯、明細列正負號，都要變紅 |
-| 第二步：入帳事實層（計畫 2b5a3d1c；2b5a3d1b 這個編號取消） | 從存下來的 patch 接上：adapter、port 幣別、入帳欄、分攤、webhook、同步、`amount_too_small`；對平改用入帳金額，應得以分到的入帳淨額為基數（Will 2026-12-18，修訂跨幣別 ADR S3；訂單列多存分到的淨額，最大餘數法），明細加「金流手續費」列（`EarningsEntryType` 加 `FEE`）；加上來源額度（仍以毛額計）、`source_capacity`、等入帳金額的 `facts_pending`、同一筆付款其他訂單的觸發；移動表加 `currency` 與複合外鍵；Q2 的處理（第 6 節） | payment、`platform/stripe`、`api/`（錯誤原因）、`httpapi` 文字、生成物（5 個） | 第 3.11 節「手續費由賣家負擔之後」那張表每一例一個 integration，數字照表（例 7 在這一步）；「退款沒有入帳金額時整張訂單等、有了之後才動」；`b8-2b5a3d1.json` 留下的條目（小數位、轉帳幣別、分攤合計、額度上限）全部 KILLED；mutation（必要條件在這一步才成立）：應得用毛額而不是淨額、淨額分攤合計不等於入帳淨額、來源額度用淨額而不是毛額算、手續費列正負號、拿掉來源額度上限、撤回成功不觸發同一筆付款的其他訂單、退款失敗不觸發同一筆付款的其他訂單、沒有入帳金額的退款被當成 0 扣，都要變紅；Q2：超過 24 小時仍會重讀、入帳事實寫入的 transaction 把訂單排進對平佇列、等超過 24 小時的訂單出現在後台清單 |
+| 賣家收入分錄（計畫 2b5a3d1b；Will 2026-12-18。這個編號原本給契約清理、後來併進第一步而取消，現在給這一步重新使用） | 3.14 的全部：分錄表與它的查詢、9 個寫入點、明細查詢改讀分錄、`EarningsEntryStatus` 與 `EarningsEntry.status` 刪除、`EarningsEntryType` 加 `REFUND_FAILED`、文案目錄、模組規格。不做：手續費列與入帳幣別金額（2b5a3d1c）、全店「尚未轉入」合計（賣家端頁面那一步）、對平的任何改動 | payment、`api/`、`httpapi`（seller）、文案目錄（Go 與 `packages/hawkr-ui-text-ts`），加 `packages/hawkr-api-ts` 的生成物：4 個手改的模組，沒有超過 5 個（清單在 3.14） | integration 與 mutation 見 3.14「測試」與「mutation」；`buf lint`；`check-enum-text`；`make sqlc`、`make connect`、`make uitext` 後生成物沒有 drift；`rg -n 'EarningsEntryStatus|EARNINGS_ENTRY_STATUS|EarningsStatus|EarningsPending|EarningsFailed' api backend packages -g '!**/db/migrations/*'` 為零；`rg -n 'payment\.(refunds|movements)' backend/internal/modules/payment/db/queries/earnings.sql` 為零（明細不再讀運作表） |
+| 第二步：入帳事實層（計畫 2b5a3d1c） | 從存下來的 patch 接上：adapter、port 幣別、入帳欄、分攤、webhook、同步、`amount_too_small`；對平改用入帳金額，應得以分到的入帳淨額為基數（Will 2026-12-18，修訂跨幣別 ADR S3；訂單列多存分到的淨額，最大餘數法），明細加「金流手續費」列（`EarningsEntryType` 加 `FEE`；寫成一種分錄，寫入點與欄位見 3.14「留給 2b5a3d1c 的部分」）；加上來源額度（仍以毛額計）、`source_capacity`、等入帳金額的 `facts_pending`、同一筆付款其他訂單的觸發；移動表加 `currency` 與複合外鍵；Q2 的處理（第 6 節） | payment、`platform/stripe`、`api/`（錯誤原因）、`httpapi` 文字、生成物（5 個） | 第 3.11 節「手續費由賣家負擔之後」那張表每一例一個 integration，數字照表（例 7 在這一步）；「退款沒有入帳金額時整張訂單等、有了之後才動」；`b8-2b5a3d1.json` 留下的條目（小數位、轉帳幣別、分攤合計、額度上限）全部 KILLED；mutation（必要條件在這一步才成立）：應得用毛額而不是淨額、淨額分攤合計不等於入帳淨額、來源額度用淨額而不是毛額算、手續費列正負號、拿掉來源額度上限、撤回成功不觸發同一筆付款的其他訂單、退款失敗不觸發同一筆付款的其他訂單、沒有入帳金額的退款被當成 0 扣，都要變紅；Q2：超過 24 小時仍會重讀、入帳事實寫入的 transaction 把訂單排進對平佇列、等超過 24 小時的訂單出現在後台清單 |
 | 之後 | 原計畫的 2b5a3d2（金額契約改 Money 與消費端） | 不變 | 不變 |
 
 兩步各自都要在開始時與完成前跑設計審查（全域規則：對既有程式的大改動）。
@@ -768,6 +1018,11 @@ LIMIT …
 | N1 | 轉帳因平台餘額不足被拒算永久還是暫時 | 暫時：自動延後重送、不設次數上限，連續超過 24 小時列進後台清單；與 D69 一致（Will 2026-12-18）。24 小時是起草者提的門檻，依據在 3.4 | 3.4「延後重送」 |
 | N5-1 | `account_inactive`（等收款帳戶開通）進不進後台清單 | 已決定（Will 2026-12-18）：不進清單，改在既有的收款帳戶頁顯示這家店有幾張訂單在等 | 3.12 |
 | N5-2 | 賣家收入契約給不給「為什麼還沒動」的原因、給到多細；賣家端的 zh-TW／en 用字 | 已決定（Will 2026-12-18）：另設只有兩個值的賣家端列舉（要開通收款帳戶／處理中）；用字待確認字面 | 3.9、3.13 |
+| E1 | 賣家明細列不列失敗、送出中、結果不明的移動 | 不列；`EarningsEntryStatus` 與 `EarningsEntry.status` 刪除（Will 2026-12-18）。修訂第 3 題落地時的「移動列帶狀態」 | 3.9、3.13 |
+| E2 | 明細是不是列出後就不變（實體、只增不改的分錄表），還是維持即時 UNION | 做分錄表，自成一步 2b5a3d1b，排在 2b5a3d1c 之前；不做「先在 UNION 加條件」的中間狀態；對平不讀分錄（Will 2026-12-18） | 3.14、5.5 |
+| E3 | 退款什麼時候出現在明細；列出後失敗怎麼辦 | 金流商接受後才列；之後失敗多記一筆「退款失敗退回」，不刪不改原列（Will 2026-12-18）。修訂 3.9 原本的「失敗的退款不列」 | 3.9、3.14 |
+| E4 | 清單頁的全店「尚未轉入」合計 | 要做，但放到做賣家端收入頁面那一步（Will 2026-12-18） | 3.9 |
+| 限流 | 限流（429）之後同一列、同一把鍵重送，不再寫新的一列 | 不改（2026-12-18）。這是執行中提出的想法，不是 Will 的決定；讀程式後的評估是它讓一套機制變兩套，而分錄表落地後賣家看不到失敗列，動機已消失。只更正 3.4 的理由（Stripe 文件：限流不會被冪等層存下來，換鍵不是必要而是與另一種暫時性拒絕共用一條路）。重新評估的條件：sandbox 量到某次 429 其實執行了，這時改法是把 429 歸成結果不明 | 3.15 |
 
 ---
 
@@ -783,7 +1038,7 @@ LIMIT …
 8. ordering 模組還不存在，它實際會在什麼時點呼叫撥款與退款是讀 ADR 與計畫得到的，不是讀程式。
 9. River 的 snooze 結論只讀了原始碼，沒有執行。去重把 `running` 算重複是讀 `backend/internal/platform/jobs/unique.go` 得到的；對平已改用 `workqueue`（3.4），去重與 snooze 的交互不再是對平依賴的行為。
 10. 起草時另一個 agent 可能同時在改同一份工作目錄；本文引用的函式名在我讀的當下存在，行號可能已移動。
-11. 429 的回應會不會被 Stripe 的冪等層存下來（存下來的話同一把鍵重送會一直拿到 429）：沒有開頁核對。3.4 的做法是 429 之後用新的一列新的鍵，不依賴這個答案。
+11. 429 的回應會不會被 Stripe 的冪等層存下來：已開頁核對，不會（docs.stripe.com/error-low-level 原文，引文在 3.15）。3.4 的做法是 429 之後用新的一列新的鍵，不依賴這個答案；要不要改成同一列重送見 3.15。沒有實測。
 12. `workqueue` 的性質是讀原始碼與測試名稱得到的，沒有執行。
 13. 「全額退款時金流商不退手續費」是 Will 給的前提；部分退款時手續費退不退、退多少沒有量，3.11 淨額那張表假設都不退。
 14. 撤回收到 `balance_insufficient`（賣家帳戶連待入帳款項都是負的）沒有量到（F14 的範圍限制）；設計把它歸永久拒絕。平台餘額不足的轉帳收到的錯誤碼是不是 `balance_insufficient` 也沒有量到（F13 只記了訊息），第二步開工時補量（3.4）。
@@ -791,6 +1046,15 @@ LIMIT …
 15. 平台餘額不足的門檻「可用餘額加待入帳餘額」只由 F13 的一組數字推得，而且是用讓款項立即可用的測試卡量的。
 16. 延後重送的 24 小時門檻、退避 1 分鐘到 1 小時都沒有量測依據。`lockorder` 檢查器會擋下「先寫 seller 再寫 payment」是讀程式推得，沒有執行。
 17. 3.9 賣家端的英文用字沒有對過用語表的既有英文詞。
+19. 3.14、3.15 沒有跑任何測試、沒有寫任何程式；寫入點的檔名與行號是 HEAD `45e4692ae` 讀到的，之後可能移動。
+20. 「付款成功那一段在同一個 transaction 裡、而且已經鎖住付款列」是從 `writeRow` 收到的參數（已鎖的付款列、同一個查詢物件）與它在同一段發事件推的，沒有往上追到開 transaction 的那一層（3.14 寫入點 W1）。
+21. 「成功的移動列、成功的付款列之後不會再被改」只讀了 `movements.sql`、`payments.sql` 裡 UPDATE 的前提條件與 `status.go` 的測試表，沒有窮舉 Go 裡所有寫入路徑。分錄的只增不改不依賴這一點（分錄表自己沒有 UPDATE），但 3.14 的不變量 I1、I2 依賴。
+22. 退款「被接受 → 結果不明 → 人工結案成失敗 → 晚到的成功」這條路徑是讀 `AnomalyRefund`、`ResolveRefundCallFailed`、`ReviveRefund` 的前提條件拼出來的，沒有找到走過它的測試，也不知道它是不是有意允許的。3.14 的設計容得下它（同一筆退款可以有第二組分錄）；若它其實不該存在，退款分錄可以改用更嚴的唯一索引。
+23. 隨機事件序列測試的事件種類有沒有包含結果不明、人工結案、晚到的成功，沒有讀；3.14 因此要求這幾個寫入點各有一個指名的 integration 測試，不只靠隨機測試。
+24. 分錄表各寫入點的新程式量（3.14 的估計）沒有寫出來量。
+25. 平台餘額不足的回應會被冪等層存下來，是從文件通則「端點開始執行後的錯誤會被存下來」推的，文件沒有點名 `balance_insufficient`，沒有實測。3.4 對它的做法（新的一列新的鍵）在兩種答案下都成立。
+26. 429 一定代表「沒有執行」，依據只有 3.15 引的那一句文件；Stripe 另有因為物件鎖等待逾時而回的 429，它算不算「執行開始之前」沒有核對。
+27. 業界基線裡 Adyen、Shopify、Etsy、eBay 的賣家明細是抓頁工具轉述的句子；PayPal、Amazon Seller Central 的賣家明細沒有查；各市集內部是不是用分錄表存沒有公開資料。
 
 ### 8.1 開工補測（第一步 開工前要有答案，結果寫進 `backend/docs/plans/2026-12-16-b8-ordering/stripe-cross-currency-spike.md`，接續編號 F11–F14）
 
