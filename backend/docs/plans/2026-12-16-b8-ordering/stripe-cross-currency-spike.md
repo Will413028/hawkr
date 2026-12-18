@@ -209,6 +209,54 @@ POST /v1/transfers amount=335   （退款失敗後）  → {"id":"tr_3UnhqrRPCx5
 - 來源額度＝入帳毛額 − 非失敗退款的入帳金額 −（已轉帳 − 已撤回）。一張訂單轉帳後退款並撤回，不佔用同一筆付款其他訂單的額度。
 - 量到的範圍：一筆、全額撤回。
 
+## F11 同一筆收款連續四筆帶來源的轉帳都成立，上限仍是來源額度（量到）
+
+2026-12-18 對 `ch_3UntHNRPCx5baPmE0G1kyEoL`（33300 twd，毛額 1006，匯率 0.0302031，手續費 69，款項還在 `pending`）連續轉給 B：300、300、300、106 都成功；第 5 筆 105 與 1 都被拒：`Transfers using this transaction as a source must not exceed the source amount of $10.06. (There are already 4 transfers using this source, amounting to $10.06.)`
+
+- 筆數沒有量到上限（4 筆成立）；合計上限是入帳毛額。
+- 這次的匯率 0.0302031 高於 F2、F6 的 0.0301815 與 0.0301918：sandbox 匯率會變動。
+
+## F12 跨多筆轉帳依序撤回都成立，每次撤回後來源額度回來（量到）
+
+接 F11 的四筆轉帳（`T1`–`T4`）：
+
+| 請求 | 結果 |
+|---|---|
+| 撤回 `T1` 300（全額） | 成功 `trr_1UntHuRPCx5baPmEtNvakN6n` |
+| 轉 301 | 拒絕：`…(There are already 4 transfers using this source, amounting to $7.06.)` |
+| 撤回 `T2` 200（部分） | 成功 `trr_1UntHvRPCx5baPmEXiwnwz4M` |
+| 撤回 `T4` 106（最後一筆，全額） | 成功 `trr_1UntHwRPCx5baPmEVWQzbpI8` |
+| 轉 607 | 拒絕：`…amounting to $4.00.` |
+| 轉 606 | 成功 `tr_3UntHNRPCx5baPmE0ELKGCgM` |
+| 撤回 `T2` 101（剩餘 100） | 拒絕：`This transfer only has ($1.00) remaining to reverse. We cannot reverse ($1.01).` |
+
+- 撤回的順序不受限（先撤最早的、再撤中間的、再撤最後的都成立）；每筆的上限是它自己的剩餘。
+- 來源額度照 F10 的算式逐次回來；拒絕訊息裡的「已用金額」是扣掉撤回後的淨額。
+
+## F13 收款的款項變成可用之後，帶來源的轉帳還要平台餘額夠（量到）
+
+對 `ch_3UntI7RPCx5baPmE1IGjovYo`（33300 twd，毛額 1006，淨額 937；用 `pm_card_bypassPending` 收款，balance transaction 一建立就是 `available`）帶 `source_transaction` 轉給 A：
+
+| 平台餘額（available／pending） | 請求 | 結果 |
+|---|---|---|
+| 937／−306 | 轉 1000 | 拒絕：`You have insufficient available funds in your Stripe account.` |
+| 937／−306 | 轉 937 | 拒絕（同上） |
+| 937／−306 | 轉 100、轉 1 | 成功 |
+| 836／−306 | 轉 531 | 拒絕（同上） |
+| 836／−306 | 轉 530 | 成功，之後平台餘額 306／−306 |
+
+- F3、F9–F11 的轉帳都是在收款還在 `pending` 時送的，只受來源額度限制、不看平台餘額。收款的款項可用之後，同樣帶來源的轉帳多了一個上限：量到的門檻等於平台的 available 加上 pending（836 − 306 = 530）。
+- 這筆收款的來源額度是 1006，但淨額只有 937：手續費由平台吸收（S3）時，平台沒有別的收入就湊不滿毛額。pending 的 −306 是先前幾次實測裡平台吸收的手續費與匯差。
+- 量到的範圍：一筆收款、測試卡讓款項立即可用；正式環境款項幾天後才可用（文件），沒有等一筆一般收款自然變成可用再量。門檻是「available ＋ pending」只由這一組數字推得（530 成功、531 被拒）。
+
+## F14 賣家帳戶可用餘額是 0 時，撤回成功、賣家帳戶變成負餘額（量到）
+
+接 F13：A 的餘額是 available 631、pending 2680。先以 A 的身分出金 631（`po_1UntImRCeiuh2SHHTlIPoph9`，`pending`），A 的 available 變 0；再撤回 `tr_3UntI7RPCx5baPmE1Z0dJt3A` 的 530：成功 `trr_1UntIqRPCx5baPmEqoEUANZS`，A 的餘額變成 available −530、pending 2680，平台餘額回到 836／−306。
+
+- 撤回不因賣家帳戶可用餘額不足被拒，賣家帳戶的 available 變負。
+- A 的設定：`controller.losses.payments=application`（損失由平台負責）、`requirement_collection=application`、沒有 Stripe 後台、`debit_negative_balances=false`、每日出金、延遲 2 天。
+- 量到的範圍：A 還有 2680 的 pending，合計仍是正的；合計也是負的時候（賣家帳戶完全沒有錢）沒有量。損失由 Stripe 負責的帳戶型態沒有量。
+
 ## 對 2b5a3c 設計的含意（推論，不是量到的）
 
 1. adapter 的 Stripe 小數位表：TWD 是 2；送出時訂單金額（元）× 100。
@@ -227,4 +275,4 @@ POST /v1/transfers amount=335   （退款失敗後）  → {"id":"tr_3UnhqrRPCx5
 
 ## 留在 sandbox 的測試物件
 
-平台餘額 `pending` 在最後一次讀取時是 −559 usd，之後又有一筆收款（淨額 936）、兩筆轉帳（300、370）、一筆退款（−335）與一筆撤回（＋405），最後這段的餘額沒有再讀。F6 又加一筆收款 `ch_3UnhGsRPCx5baPmE0fpTBBDD`（未退）與兩筆退款；`ch_3UnfI7RPCx5baPmE1BIHtVBU` 剩 19 twd 未退。F7–F9（2026-12-17 16:45 UTC）再加四筆 33300 twd 的收款（`transfer_group=spike-2b5a3d1`）、三筆退款（一筆成功、兩筆失敗）與三筆轉到帳戶 A 的轉帳（1005、670、335）；F10 再加一筆退款、一筆轉帳與撤回（A，335）、一筆轉帳（B，670）。都是測試模式的物件，不需要清除。
+平台餘額 `pending` 在最後一次讀取時是 −559 usd，之後又有一筆收款（淨額 936）、兩筆轉帳（300、370）、一筆退款（−335）與一筆撤回（＋405），最後這段的餘額沒有再讀。F6 又加一筆收款 `ch_3UnhGsRPCx5baPmE0fpTBBDD`（未退）與兩筆退款；`ch_3UnfI7RPCx5baPmE1BIHtVBU` 剩 19 twd 未退。F7–F9（2026-12-17 16:45 UTC）再加四筆 33300 twd 的收款（`transfer_group=spike-2b5a3d1`）、三筆退款（一筆成功、兩筆失敗）與三筆轉到帳戶 A 的轉帳（1005、670、335）；F10 再加一筆退款、一筆轉帳與撤回（A，335）、一筆轉帳（B，670）。F11–F14（2026-12-18）再加兩筆 33300 twd 的收款（`transfer_group=spike-2b5a3d1a-f11`、`spike-2b5a3d1a-f13`）、轉到 B 的五筆轉帳與三筆撤回、轉到 A 的三筆轉帳（100、1、530）與一筆撤回（530）、A 的一筆出金（631）；A 的 available 留在 −530。都是測試模式的物件，不需要清除。
