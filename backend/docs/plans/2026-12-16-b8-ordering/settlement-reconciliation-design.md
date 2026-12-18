@@ -412,7 +412,7 @@ WHERE o.store_id = 這家店 AND o.released_at IS NOT NULL
 
 「金流手續費」列在第二步才有（第一步單一幣別沒有入帳事實，手續費無從得知）；`EarningsEntryType` 在第二步加 `FEE`，金額為負。店家幣別那一側沒有手續費的數字，所以店家幣別的小計不含手續費、入帳幣別的小計含，兩組數字不再成比例；要不要另外顯示換算成店家幣別的手續費，留給原計畫 2b5a3d2（金額契約與消費端）決定。
 
-賣家端看得到的原因與用字（草案，**待 Will 確認**，第 7 節 N5-2）。建議賣家端不給內部原因，只分「賣家要做事」與「不用做事」兩種：平台餘額不足、金流商拒絕、來源額度這些是平台內部的狀況，賣家不能處理，也不該看到。
+賣家端看得到的原因（Will 2026-12-18 照建議，第 7 節 N5-2；用字仍是草案，實作前要 Will 確認字面）。賣家端不給內部原因，只分「賣家要做事」與「不用做事」兩種：平台餘額不足、金流商拒絕、來源額度這些是平台內部的狀況，賣家不能處理，也不該看到。
 
 | 位置 | zh-TW | en |
 |---|---|---|
@@ -511,7 +511,7 @@ LIMIT …
 - 三種「在等」的原因（等事實、平台餘額不足、限流）滿 24 小時才列出來，依據見 3.4「延後重送」；其餘原因一發生就列。等事實用 `settle_blocked_at` 算；平台餘額不足與限流用移動列算（審查第 3 輪 T1）：取這張訂單最新一筆移動的種類，在同種類的列裡從最新往回、連續是 `throttled` 或 `platform_balance` 的那一串，取最早一列的 `created_at`。只對原因是這兩種的訂單算（先用部分索引縮到卡住的少數訂單，再用 `movements (payment_order_id, created_at)` 讀每張的最新幾列），不需要新的索引。這兩種原因的「開始時間」欄也顯示這個時間。
 - 排序與分頁仍用 `(settle_blocked_at, id)`。原因被覆寫再寫回的訂單 `settle_blocked_at` 會變新、排到後面，只影響順序，不影響列不列。
 - 第一步會出現的原因是 `account_inactive`、`provider_refused`、`platform_balance`、`provider_throttled`、等退款被接受的 `facts_pending`；`source_capacity` 與等入帳金額在第二步才有。
-- `account_inactive` 進不進清單 **待 Will 確認**（第 7 節 N5-1）。它不在 Will 列舉的三種裡，是起草者放進來的：同樣是「差額不是零卻動不了」。不利的事實（審查第 2 輪）：一家店的收款帳戶被停用時，它每一張已放行的訂單都會進清單；後台對這個原因沒有動作可做（「重新嘗試」只是提早重算）；後台已有收款帳戶頁。建議不進清單：改成在既有的收款帳戶頁顯示「這家店有幾張訂單在等帳戶開通」，查詢條件多一個 `<> 'account_inactive'`。
+- `account_inactive` 不進清單（Will 2026-12-18 照建議，第 7 節 N5-1）：改在既有的收款帳戶頁顯示這家店有幾張訂單在等帳戶開通，清單的查詢條件多一個 `<> 'account_inactive'`。起草時的考量如下。它不在 Will 列舉的三種裡，是起草者放進來的：同樣是「差額不是零卻動不了」。不利的事實（審查第 2 輪）：一家店的收款帳戶被停用時，它每一張已放行的訂單都會進清單；後台對這個原因沒有動作可做（「重新嘗試」只是提早重算）；後台已有收款帳戶頁。建議不進清單：改成在既有的收款帳戶頁顯示「這家店有幾張訂單在等帳戶開通」，查詢條件多一個 `<> 'account_inactive'`。
 
 **RPC 草案（`api/hawkr/admin/payment/v1alpha1/payment.proto`，`PaymentAdminService`）**
 
@@ -573,7 +573,7 @@ LIMIT …
 | 「一張訂單最多一筆有效轉帳」（後台以訂單查轉帳時預期一筆） | 補轉讓一張訂單有多筆 | 清單本來就是分頁的列表，改成列出全部；admin 的 `payment-lists.ts` 不得再假設一筆 |
 | `EARNINGS_ENTRY_TYPE_TRANSFER`、`REVERSAL`、`TOP_UP`（`EarningsEntryType`） | 明細改成事實列加移動列（3.9） | 改成四個值：`ORDER`（訂單收入）、`REFUND`（退款）、`TRANSFER`（轉帳）、`REVERSAL`（收回）；`TOP_UP` 刪除，補轉顯示成一筆轉帳。第二步再加 `FEE`（金流手續費，金額為負；3.9）。`EarningsEntry.amount` 的正負：`ORDER`、`TRANSFER` 為正，`REFUND`、`REVERSAL` 為負。單一幣別這一步四種列是同一種金額；第二步之後依 3.9 分成店家幣別與入帳幣別兩組 |
 | `EarningsEntryStatus` | 事實列沒有「處理中」 | 值不變。`ORDER`、`REFUND` 一律 `COMPLETED`（失敗的退款不列）；移動列 `CALLING`、`ANOMALY` 對 `PENDING`，`SUCCEEDED` 對 `COMPLETED`，`FAILED` 對 `FAILED` |
-| 新增在單張訂單的收入（`OrderEarnings`） | — | `optional int64 outstanding_amount`（帶正負）與原因，對應 3.9 的「待補或待收回」。原因的形狀 **待 Will 確認**（第 7 節 N5-2）。建議：不把後台的 `SettlementBlockedReason` 給賣家，另設賣家端的 `EarningsHoldReason`，只有 `PAYOUT_ACCOUNT_INACTIVE`（賣家要去開通收款帳戶）與 `PROCESSING`（其餘五種內部原因，賣家不用做事）兩個值；用字草案在 3.9。另外兩個選項：只給金額不給原因（賣家看不出是不是自己要處理）；六種內部原因都給（把平台餘額不足、金流商拒絕這些內部狀況給到賣家端） |
+| 新增在單張訂單的收入（`OrderEarnings`） | — | `optional int64 outstanding_amount`（帶正負）與原因，對應 3.9 的「待補或待收回」。原因的形狀（Will 2026-12-18 照建議，第 7 節 N5-2）：不把後台的 `SettlementBlockedReason` 給賣家，另設賣家端的 `EarningsHoldReason`，只有 `PAYOUT_ACCOUNT_INACTIVE`（賣家要去開通收款帳戶）與 `PROCESSING`（其餘五種內部原因，賣家不用做事）兩個值；用字草案在 3.9。另外兩個選項：只給金額不給原因（賣家看不出是不是自己要處理）；六種內部原因都給（把平台餘額不足、金流商拒絕這些內部狀況給到賣家端） |
 | legacy `GrantPayment` 回 `tr.Amount`、`tr.CreatedAt`（`backend/internal/legacy/paymentserver/server.go` `GrantPayment`） | 撥款請求記下時可能還沒有任何移動列 | 模組方法 `RequestPaymentTransfer` 改名 `ReleaseOrderSettlement`，回 `{Amount, ReleasedAt}`：`Amount` 是當下的保守應得（單一幣別下一定算得出來），`ReleasedAt` 是 `released_at`。`GrantPayment` 的 `Amount`、`GrantedAt` 改填這兩個值。重複呼叫回同一個 `ReleasedAt`。legacy server 在步驟 9 整個刪除 |
 | `RequestPaymentTransfer` 的同步拒絕 | 請求改成先記下 | 付款未入帳仍同步回 `FailedPrecondition`（沒付款的訂單不能放行）；賣家帳戶未開通不再拒絕，記下並標 `account_inactive`；已全額退款不再拒絕，回 `Amount` 0（與計畫 N5「全額退款仍走到完成、轉帳 0 略過」一致） |
 | 模組對外的 `CreatePaymentTransfer`、`ReversePaymentTransfer`、`TopUpPaymentTransfer`、`EnqueueRefundReversal`、`ListPaymentTransfers` | 三種 job 與三種物件不存在 | 前四個刪除，換成一個送出移動的 job 入口；`ListPaymentTransfers` 改成 `ListPaymentMovements` |
@@ -750,7 +750,7 @@ LIMIT …
 
 ---
 
-## 7. 題目與決定（現況：兩題待 Will 確認，N5-1 與 N5-2）
+## 7. 題目與決定（現況：沒有待決的題目；畫面用字待 Will 確認字面）
 
 | # | 題目 | 決定 | 寫在哪裡 |
 |---|---|---|---|
@@ -766,8 +766,8 @@ LIMIT …
 | 實測 | 8.1 三項開工補測 | 已量（2026-12-18，spike F11–F14）：三項都是「設計不變」的那一種結果；另量到 F13（款項可用後轉帳還要平台餘額夠），手續費負擔已決定，見下一列 | 8.1、3.4 |
 | 手續費 | 金流商手續費（含換匯費）由誰負擔 | 賣家負擔：應得以入帳淨額為基數，淨額以最大餘數法分給各訂單；收入明細多一列「金流手續費」；來源額度仍以毛額計；全額退款時金流商不退的手續費落在平台，是已接受的代價（Will 2026-12-18；修訂跨幣別 ADR S3）。只影響第二步 | 3.2 第 4 步、3.9、3.11、5.5 |
 | N1 | 轉帳因平台餘額不足被拒算永久還是暫時 | 暫時：自動延後重送、不設次數上限，連續超過 24 小時列進後台清單；與 D69 一致（Will 2026-12-18）。24 小時是起草者提的門檻，依據在 3.4 | 3.4「延後重送」 |
-| N5-1 | `account_inactive`（等收款帳戶開通）進不進後台清單 | **待 Will 確認**。建議不進清單，改在既有的收款帳戶頁顯示這家店有幾張訂單在等 | 3.12 |
-| N5-2 | 賣家收入契約給不給「為什麼還沒動」的原因、給到多細；賣家端的 zh-TW／en 用字 | **待 Will 確認**。建議另設只有兩個值的賣家端列舉（要開通收款帳戶／處理中） | 3.9、3.13 |
+| N5-1 | `account_inactive`（等收款帳戶開通）進不進後台清單 | 已決定（Will 2026-12-18）：不進清單，改在既有的收款帳戶頁顯示這家店有幾張訂單在等 | 3.12 |
+| N5-2 | 賣家收入契約給不給「為什麼還沒動」的原因、給到多細；賣家端的 zh-TW／en 用字 | 已決定（Will 2026-12-18）：另設只有兩個值的賣家端列舉（要開通收款帳戶／處理中）；用字待確認字面 | 3.9、3.13 |
 
 ---
 
