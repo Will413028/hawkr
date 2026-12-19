@@ -51,6 +51,9 @@ func (o *chargeOrders) OrderForPayment(ctx context.Context, orderNo string) (Pay
 func (o *chargeOrders) put(order PaymentOrder) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if order.Currency == "" {
+		order.Currency = "TWD"
+	}
 	o.orders[order.OrderNo] = order
 }
 
@@ -407,10 +410,10 @@ func TestAnOrderTakenByAConcurrentPaymentIsAdoptedAfterOneRetryNotReportedAsAnEr
 	}()
 	f.awaitAdvisoryWaiter(t)
 	rival := uuid.NewV7()
-	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payments (id, buyer_id, amount, provider, description, created_at, updated_at) VALUES ($1, 11, 100, $2, 'rival', now(), now())`, rival, ChargeFakeName); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payments (id, buyer_id, amount, provider, description, created_at, updated_at, currency) VALUES ($1, 11, 100, $2, 'rival', now(), now(), 'TWD')`, rival, ChargeFakeName); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, created_at) VALUES ($1, $2, 'O-6c', 7, 100, now())`, uuid.NewV7(), rival); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, created_at, currency) VALUES ($1, $2, 'O-6c', 7, 100, now(), 'TWD')`, uuid.NewV7(), rival); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := gate.Exec(ctx, "SELECT pg_advisory_unlock(7002)"); err != nil {
@@ -730,16 +733,15 @@ func TestTheSchemaGuardsTheMovementAndRefundInvariants(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("O-15", 11, 7, 100)
-	p := f.create(t, 11, "O-15")
+	p := f.paidPayment(t, "O-15", 100)
 	exec := func(sql string, args ...any) error {
 		_, err := f.db.Conn(ctx).Exec(ctx, sql, args...)
 		return err
 	}
 	insertTransfer := func(status string, amount int64) error {
-		return exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, destination_account_id, status, failure_reason, external_id, send_count, called_at, created_at, updated_at)
+		return exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, destination_account_id, status, failure_reason, external_id, send_count, called_at, created_at, updated_at, currency)
 VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRANSFER', $4, 'acct_1', $3::text, CASE WHEN $3::text = 'FAILED' THEN 'THROTTLED' END,
-  CASE WHEN $3::text = 'SUCCEEDED' THEN 'tr_' || $1::uuid::text END, CASE WHEN $3::text = 'CALLING' THEN 0 ELSE 1 END, CASE WHEN $3::text = 'CALLING' THEN NULL ELSE now() END, now(), now())`, uuid.NewV7(), p.ID, status, amount)
+  CASE WHEN $3::text = 'SUCCEEDED' THEN 'tr_' || $1::uuid::text END, CASE WHEN $3::text = 'CALLING' THEN 0 ELSE 1 END, CASE WHEN $3::text = 'CALLING' THEN NULL ELSE now() END, now(), now(), 'TWD')`, uuid.NewV7(), p.ID, status, amount)
 	}
 	must(t, insertTransfer("FAILED", 100))
 	must(t, insertTransfer("CALLING", 100))
@@ -753,12 +755,12 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRAN
 	if err := insertTransfer("SUCCEEDED", 0); err == nil {
 		t.Fatal("金額不是正數")
 	}
-	if err := exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, status, send_count, created_at, updated_at)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'REVERSAL', 10, 'CALLING', 0, now(), now())`, uuid.NewV7(), p.ID); err == nil {
+	if err := exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, status, send_count, created_at, updated_at, currency)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'REVERSAL', 10, 'CALLING', 0, now(), now(), 'TWD')`, uuid.NewV7(), p.ID); err == nil {
 		t.Fatal("收回沒有指定目標轉帳")
 	}
-	if err := exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, status, send_count, created_at, updated_at)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRANSFER', 10, 'CALLING', 0, now(), now())`, uuid.NewV7(), p.ID); err == nil {
+	if err := exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, status, send_count, created_at, updated_at, currency)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRANSFER', 10, 'CALLING', 0, now(), now(), 'TWD')`, uuid.NewV7(), p.ID); err == nil {
 		t.Fatal("轉帳沒有目的帳戶")
 	}
 	if err := exec("UPDATE payment.movements SET retry_approved_at = now() WHERE status = 'SUCCEEDED'"); err == nil {
@@ -772,8 +774,8 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRAN
 	}
 	ptr := func(s string) *string { return &s }
 	insertRefund := func(key, status string, ext *string) error {
-		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, external_refund_id, refund_called_at, failure_reason, created_at, updated_at)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, $5::text, CASE WHEN $5::text IS NOT NULL OR $4::text IN ('REFUNDING', 'SUCCEEDED') THEN now() END, CASE WHEN $4::text IN ('FAILED', 'ANOMALY') THEN 'x' END, now(), now())`,
+		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, external_refund_id, refund_called_at, failure_reason, created_at, updated_at, currency)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, $5::text, CASE WHEN $5::text IS NOT NULL OR $4::text IN ('REFUNDING', 'SUCCEEDED') THEN now() END, CASE WHEN $4::text IN ('FAILED', 'ANOMALY') THEN 'x' END, now(), now(), 'TWD')`,
 			uuid.NewV7(), p.ID, key, status, ext)
 	}
 	must(t, insertRefund("k1", "PENDING", nil))
@@ -787,7 +789,9 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 5
 		t.Fatal("退款入帳卻沒有外部 ID")
 	}
 	must(t, insertRefund("k10", "SUCCEEDED", ptr("re_k10")))
-	if err := exec("UPDATE payment.payments SET status = 'SUCCEEDED' WHERE id = $1", p.ID); err == nil {
+	f.order("O-15u", 11, 7, 100)
+	unpaid := f.create(t, 11, "O-15u")
+	if err := exec("UPDATE payment.payments SET status = 'SUCCEEDED' WHERE id = $1", unpaid.ID); err == nil {
 		t.Fatal("入帳的付款沒有 charge 與入帳時間")
 	}
 	if err := exec("UPDATE payment.payment_orders SET settle_blocked_reason = 'FACTS_PENDING', settle_blocked_at = now() WHERE payment_id = $1", p.ID); err == nil {
@@ -812,16 +816,15 @@ func TestTheSchemaStoresTheExternalIDOfEveryStateThatHasOne(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("O-F1", 11, 7, 100)
-	p := f.create(t, 11, "O-F1")
+	p := f.paidPayment(t, "O-F1", 100)
 	exec := func(sql string, args ...any) error {
 		_, err := f.db.Conn(ctx).Exec(ctx, sql, args...)
 		return err
 	}
 	ptr := func(s string) *string { return &s }
 	insertRefund := func(key, status string, ext *string, called bool) error {
-		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, refund_called_at, external_refund_id, failure_reason, created_at, updated_at)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, CASE WHEN $5::bool THEN now() END, $6::text, CASE WHEN $4::text = 'FAILED' THEN 'x' END, now(), now())`, uuid.NewV7(), p.ID, key, status, called, ext)
+		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, refund_called_at, external_refund_id, failure_reason, created_at, updated_at, currency)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, CASE WHEN $5::bool THEN now() END, $6::text, CASE WHEN $4::text = 'FAILED' THEN 'x' END, now(), now(), 'TWD')`, uuid.NewV7(), p.ID, key, status, called, ext)
 	}
 	must(t, insertRefund("r1", "REFUNDING", ptr("re_1"), true))
 	must(t, insertRefund("r2", "FAILED", ptr("re_2"), true))
@@ -836,8 +839,8 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 5
 		t.Fatal("有外部 ID 卻沒有呼叫時刻")
 	}
 	insertMovement := func(status string, ext *string) error {
-		return exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, destination_account_id, status, external_id, failure_reason, send_count, called_at, created_at, updated_at)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRANSFER', 100, 'acct_1', $3::text, $4::text, CASE WHEN $3::text = 'FAILED' THEN 'THROTTLED' END, 1, now(), now(), now())`, uuid.NewV7(), p.ID, status, ext)
+		return exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, destination_account_id, status, external_id, failure_reason, send_count, called_at, created_at, updated_at, currency)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRANSFER', 100, 'acct_1', $3::text, $4::text, CASE WHEN $3::text = 'FAILED' THEN 'THROTTLED' END, 1, now(), now(), now(), 'TWD')`, uuid.NewV7(), p.ID, status, ext)
 	}
 	if err := insertMovement("FAILED", ptr("tr_f")); err == nil {
 		t.Fatal("失敗的移動有外部 ID")

@@ -146,6 +146,10 @@
       "message": "這個商品規格已經售完",
       "description": "規格庫存為 0（購物車加入或改數量）。"
     },
+    "PAYMENT_AMOUNT_TOO_SMALL": {
+      "message": "付款金額低於可收款的最低金額，無法付款。",
+      "description": "金流商拒絕建立付款，因為換算成結算幣別後低於它的最低收款額。"
+    },
     "PROCUREMENT_RUN_IN_PROGRESS": {
       "message": "這個需求正在處理中，請等它完成後再試。",
       "description": "同一個需求已有進行中的 run，又送出新的一輪。"

@@ -48,6 +48,36 @@ func enqueueSync(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) error {
 	return jc.Enqueue(ctx, args, &opts)
 }
 
+type SettlementReadArgs struct {
+	PaymentID uuid.UUID `json:"payment_id" river:"unique"`
+}
+
+func (SettlementReadArgs) Kind() string { return "payment.charge_settlement_read" }
+
+func (SettlementReadArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
+
+func enqueueSettlementRead(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID, at time.Time) error {
+	args := SettlementReadArgs{PaymentID: id}
+	opts := args.InsertOpts()
+	opts.ScheduledAt = at
+	return jc.Enqueue(ctx, args, &opts)
+}
+
+type RefundSettlementReadArgs struct {
+	RefundID uuid.UUID `json:"refund_id" river:"unique"`
+}
+
+func (RefundSettlementReadArgs) Kind() string { return "payment.refund_settlement_read" }
+
+func (RefundSettlementReadArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
+
+func enqueueRefundSettlementRead(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID, at time.Time) error {
+	args := RefundSettlementReadArgs{RefundID: id}
+	opts := args.InsertOpts()
+	opts.ScheduledAt = at
+	return jc.Enqueue(ctx, args, &opts)
+}
+
 type CancelArgs struct {
 	AttemptID uuid.UUID `json:"attempt_id" river:"unique"`
 }
@@ -146,17 +176,37 @@ type syncWorker struct {
 }
 
 func (w *syncWorker) Work(ctx context.Context, job *river.Job[SyncArgs]) error {
-	again, err := w.service.Sync(ctx, job.Args.PaymentID)
+	snooze, err := w.service.SyncJob(ctx, job.Args.PaymentID)
 	if err != nil {
 		return jobError(err)
 	}
-	if again {
-		return river.JobSnooze(resyncDelay)
+	if snooze > 0 {
+		return river.JobSnooze(snooze)
 	}
 	return nil
 }
 
 func (w *syncWorker) Timeout(*river.Job[SyncArgs]) time.Duration { return jobTimeout }
+
+type settlementReadWorker struct {
+	river.WorkerDefaults[SettlementReadArgs]
+	service *Service
+}
+
+func (w *settlementReadWorker) Work(ctx context.Context, job *river.Job[SettlementReadArgs]) error {
+	snooze, err := w.service.SettlementReadJob(ctx, job.Args.PaymentID)
+	if err != nil {
+		return jobError(err)
+	}
+	if snooze > 0 {
+		return river.JobSnooze(snooze)
+	}
+	return nil
+}
+
+func (w *settlementReadWorker) Timeout(*river.Job[SettlementReadArgs]) time.Duration {
+	return jobTimeout
+}
 
 type cancelWorker struct {
 	river.WorkerDefaults[CancelArgs]
@@ -208,17 +258,37 @@ type refundSyncWorker struct {
 }
 
 func (w *refundSyncWorker) Work(ctx context.Context, job *river.Job[RefundSyncArgs]) error {
-	again, err := w.service.SyncRefund(ctx, job.Args.RefundID)
+	snooze, err := w.service.SyncRefundJob(ctx, job.Args.RefundID)
 	if err != nil {
 		return jobError(err)
 	}
-	if again {
-		return river.JobSnooze(resyncDelay)
+	if snooze > 0 {
+		return river.JobSnooze(snooze)
 	}
 	return nil
 }
 
 func (w *refundSyncWorker) Timeout(*river.Job[RefundSyncArgs]) time.Duration { return jobTimeout }
+
+type refundSettlementReadWorker struct {
+	river.WorkerDefaults[RefundSettlementReadArgs]
+	service *Service
+}
+
+func (w *refundSettlementReadWorker) Work(ctx context.Context, job *river.Job[RefundSettlementReadArgs]) error {
+	snooze, err := w.service.RefundSettlementReadJob(ctx, job.Args.RefundID)
+	if err != nil {
+		return jobError(err)
+	}
+	if snooze > 0 {
+		return river.JobSnooze(snooze)
+	}
+	return nil
+}
+
+func (w *refundSettlementReadWorker) Timeout(*river.Job[RefundSettlementReadArgs]) time.Duration {
+	return jobTimeout
+}
 
 type sweepWorker struct {
 	river.WorkerDefaults[SweepArgs]
@@ -235,6 +305,8 @@ func (w *sweepWorker) Timeout(*river.Job[SweepArgs]) time.Duration { return 5 * 
 func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &createWorker{service: s})
 	river.AddWorker(workers, &syncWorker{service: s})
+	river.AddWorker(workers, &settlementReadWorker{service: s})
+	river.AddWorker(workers, &refundSettlementReadWorker{service: s})
 	river.AddWorker(workers, &cancelWorker{service: s})
 	river.AddWorker(workers, &closeWorker{service: s})
 	river.AddWorker(workers, &movementWorker{service: s})
@@ -365,6 +437,44 @@ func (s *Service) Sweep(ctx context.Context) (created, synced int, err error) {
 		}
 		for _, id := range ids {
 			if err := queue(enqueueSync, id); err != nil {
+				return created, synced, err
+			}
+			synced++
+			after = id
+		}
+		if len(ids) < sweepBatch {
+			break
+		}
+	}
+	overdueBefore := now.Add(-SettlementOverdueAfter)
+	youngIdle, oldIdle := now.Add(-settlementWaitDelay), now.Add(-settlementOverdueDelay)
+	after = uuid.Nil()
+	for {
+		ids, err := store.New(s.d.DB.Conn(ctx)).SettlementMissingPaymentIDs(ctx, store.SettlementMissingPaymentIDsParams{
+			AfterID: after, OverdueBefore: overdueBefore, YoungIdleBefore: youngIdle, OldIdleBefore: oldIdle, Batch: sweepBatch,
+		})
+		if err != nil {
+			return created, synced, err
+		}
+		for _, id := range ids {
+			if err := queue(enqueueSync, id); err != nil {
+				return created, synced, err
+			}
+			synced++
+			after = id
+		}
+		if len(ids) < sweepBatch {
+			break
+		}
+	}
+	after = uuid.Nil()
+	for {
+		ids, err := store.New(s.d.DB.Conn(ctx)).SettlementMissingRefundIDs(ctx, store.SettlementMissingRefundIDsParams{IdleBefore: youngIdle, AfterID: after, Batch: sweepBatch})
+		if err != nil {
+			return created, synced, err
+		}
+		for _, id := range ids {
+			if err := queue(enqueueRefundSync, id); err != nil {
 				return created, synced, err
 			}
 			synced++

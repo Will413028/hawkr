@@ -303,18 +303,6 @@
     "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH": {
       "message": "Push"
     },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_ORDER": {
-      "message": "Order revenue"
-    },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REFUND": {
-      "message": "Refund"
-    },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL": {
-      "message": "Reversal"
-    },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TRANSFER": {
-      "message": "Transfer"
-    },
     "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": {
       "message": "Your payout account isn't active yet. We'll transfer this once it's active."
     },
@@ -440,6 +428,9 @@
     },
     "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR": {
       "message": "System processing failed"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY": {
+      "message": "Source capacity exhausted"
     },
     "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED": {
       "message": "This round was already stopped, so nothing was sent again."

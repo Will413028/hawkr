@@ -49,10 +49,10 @@
    "id": "money-unsupported-currency-accepted",
    "stack": "go-integration",
    "file": "backend/internal/platform/money/money.go",
-   "old": "\tif !ok {\n\t\treturn 0, fmt.Errorf(\"%w: %q\", ErrUnsupportedCurrency, currency)",
-   "new": "\tif !ok && false {\n\t\treturn 0, fmt.Errorf(\"%w: %q\", ErrUnsupportedCurrency, currency)",
+   "old": "\tif !Accepted(m.GetCurrencyCode()) {",
+   "new": "\tif false && !Accepted(m.GetCurrencyCode()) {",
    "test": "internal/platform/money ^TestFromProtoRejects$",
-   "why": "表外幣別被當成 0 位小數接受"
+   "why": "FromProto 收下收單清單以外的幣別（USD 是記帳幣別但不是收單幣別）。"
   },
   {
    "id": "money-fraction-too-fine-accepted",

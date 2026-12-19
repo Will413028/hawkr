@@ -1,0 +1,382 @@
+{
+ "mutants": [
+  {
+   "id": "stripe-conversion-ignores-decimals",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe_amount.go",
+   "old": "\tfactor := pow10(e.stripe - e.booking)\n\tif amount > math.MaxInt64/factor",
+   "new": "\tfactor := int64(1)\n\tif amount > math.MaxInt64/factor",
+   "test": "internal/modules/payment/internal/charge ^TestStripeAmountConversionBetweenPlatformAndStripeMinorUnits$",
+   "why": "送給 Stripe 的金額不乘上小數位差，TWD 會少 100 倍。"
+  },
+  {
+   "id": "transfer-uses-order-currency",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "Amount: d.amount, Currency: *order.SettlementCurrency, DestinationAccountID",
+   "new": "Amount: d.amount, Currency: order.Currency, DestinationAccountID",
+   "test": "internal/modules/payment ^TestSettlementExample1ARefundAfterTheTransferTakesBackItsSettlementAmount$",
+   "why": "移動用訂單幣別而不是入帳幣別；複合外鍵擋下，對平出錯，轉帳沒有發生。"
+  },
+  {
+   "id": "allocation-drops-the-leftover",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/allocate.go",
+   "old": "for k := int64(0); k < amount-assigned; k++ {",
+   "new": "for k := int64(0); k < amount-assigned-1; k++ {",
+   "test": "internal/modules/payment/internal/charge ^TestAllocationSumsToTheGrossAndStaysWithinOneOfTheProportionalShare$",
+   "why": "最大餘數法少發一單位，分攤合計小於入帳毛額。"
+  },
+  {
+   "id": "net-allocation-does-not-sum-to-the-net",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settlement.go",
+   "old": "if net := st.Amount - st.Fee; net > 0 {",
+   "new": "if net := st.Amount - st.Fee - 1; net > 0 {",
+   "test": "internal/modules/payment ^TestSettlementExample1ARefundAfterTheTransferTakesBackItsSettlementAmount$",
+   "why": "淨額的分攤合計比入帳淨額少 1，賣家少收一單位。"
+  },
+  {
+   "id": "reversal-ignores-the-entitlement",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "confirmed:    max(net-refunds.SettleAccepted, 0),",
+   "new": "confirmed:    net,",
+   "test": "internal/modules/payment ^TestSettlementExample1ARefundAfterTheTransferTakesBackItsSettlementAmount$",
+   "why": "已確認應得不扣退款，轉出的款項不會被收回。"
+  },
+  {
+   "id": "entitlement-uses-gross-instead-of-net",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "ent := entitlementOf(*order.SettlementNet, refunds, moved)",
+   "new": "ent := entitlementOf(*order.SettlementAmount, refunds, moved)",
+   "test": "internal/modules/payment ^TestSettlementExample1ARefundAfterTheTransferTakesBackItsSettlementAmount$",
+   "why": "應得以毛額為基數，手續費變成平台付。"
+  },
+  {
+   "id": "transfer-not-capped-at-source-capacity",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "d.amount = min(diff, capacity)",
+   "new": "d.amount = diff",
+   "test": "internal/modules/payment ^TestSettlementExample7TheTransferIsCappedBySourceCapacityAndALaterRefundRecoversTheRest$",
+   "why": "轉帳不受來源額度上限限制。"
+  },
+  {
+   "id": "exhausted-source-capacity-does-not-record-the-shortfall",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "\t\ts.logSourceCapacity(ctx, order)\n\t\treturn s.writeSettleState(ctx, q, order.ID, model.SettleSourceCapacity, nil, now)",
+   "new": "\t\ts.logSourceCapacity(ctx, order)\n\t\treturn s.writeSettleState(ctx, q, order.ID, \"\", nil, now)",
+   "test": "internal/modules/payment ^TestSettlementExample7TheTransferIsCappedBySourceCapacityAndALaterRefundRecoversTheRest$",
+   "why": "來源額度用完（額度 <= 0）之後不記 SOURCE_CAPACITY，後台看不到短少。"
+  },
+  {
+   "id": "refund-failure-does-not-top-up-the-other-orders",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "\t\t\terr = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)",
+   "new": "\t\t\terr = s.requestSettle(ctx, q, row.PaymentOrderID)",
+   "test": "internal/modules/payment ^TestACapacityShortfallIsToppedUpWhenAnotherOrdersRefundFails$",
+   "why": "退款被金流商回報失敗時不叫醒同一筆付款的其他訂單，額度回來也不補轉。"
+  },
+  {
+   "id": "refund-call-failure-does-not-wake-the-other-orders",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "if err := s.requestSettleWithSiblings(ctx, q, prev.PaymentOrderID); err != nil {",
+   "new": "if err := s.requestSettle(ctx, q, prev.PaymentOrderID); err != nil {",
+   "test": "internal/modules/payment ^TestARefundRefusedByTheProviderLetsTheOtherOrdersOfThePaymentContinue$",
+   "why": "退款在送出時被拒絕不叫醒同一筆付款的其他訂單，它們一直停在 FACTS_PENDING。"
+  },
+  {
+   "id": "reversal-success-does-not-wake-the-other-orders",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/movement.go",
+   "old": "if row.Kind == string(model.MovementReversal) {",
+   "new": "if row.Kind == \"NEVER\" {",
+   "test": "internal/modules/payment ^TestACapacityBlockedOrderIsToppedUpWhenAnotherOrdersReversalSucceeds$",
+   "why": "撤回成功不叫醒同一筆付款的其他訂單，被額度擋住的訂單不會補轉。"
+  },
+  {
+   "id": "source-capacity-measured-in-net",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
+   "old": "SELECT (\n    p.settlement_amount\n",
+   "new": "SELECT (\n    (p.settlement_amount - COALESCE(p.settlement_fee, 0))\n",
+   "test": "internal/modules/payment ^TestSettlementExample7TheTransferIsCappedBySourceCapacityAndALaterRefundRecoversTheRest$",
+   "why": "來源額度用淨額算，比金流商實際可轉的少。"
+  },
+  {
+   "id": "refund-without-settlement-amount-counts-as-zero",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
+   "old": "AND r.status <> 'FAILED' AND r.settlement_amount IS NULL",
+   "new": "AND r.status <> 'FAILED' AND FALSE AND r.settlement_amount IS NULL",
+   "test": "internal/modules/payment ^TestARefundWithoutASettlementAmountMakesTheWholeOrderWaitUntilItArrives$",
+   "why": "沒有入帳金額的退款被當成 0 扣，訂單不等就照滿額轉出。"
+  },
+  {
+   "id": "overdue-alert-is-written-every-time",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
+   "old": "AND settlement_currency IS NULL AND settlement_overdue_at IS NULL",
+   "new": "AND settlement_currency IS NULL AND TRUE",
+   "test": "internal/modules/payment ^TestAPaymentWithoutSettlementFactsIsReadAgainAfter24HoursAndTheAlertIsWrittenOnce$",
+   "why": "逾期標記每次都寫，告警每小時重複一次。"
+  },
+  {
+   "id": "sweep-stops-reading-overdue-payments",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
+   "old": "ELSE updated_at <= $4::timestamptz END",
+   "new": "ELSE FALSE AND updated_at <= $4::timestamptz END",
+   "test": "internal/modules/payment ^TestAPaymentWithoutSettlementFactsIsReadAgainAfter24HoursAndTheAlertIsWrittenOnce$",
+   "why": "週期掃描只重讀未滿 24 小時的付款，超過之後就沒人再讀。"
+  },
+  {
+   "id": "settlement-write-does-not-queue-the-reconcile",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settlement.go",
+   "old": "\treturn s.requestSettleOfPayment(ctx, q, pay.ID)\n}\n\nfunc (s *Service) requestSettleOfPayment",
+   "new": "\treturn nil\n}\n\nfunc (s *Service) requestSettleOfPayment",
+   "test": "internal/modules/payment ^TestTheTransferHappensRightAfterTheSettlementFactIsWrittenWithoutPolling$",
+   "why": "入帳事實寫入時不把已放行的訂單排進對平佇列，轉帳要等別的事件。"
+  },
+  {
+   "id": "amount-too-small-is-not-mapped-to-its-reason",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/service.go",
+   "old": "*row.FailureReason == failedAmountTooSmall",
+   "new": "*row.FailureReason == \"never\"",
+   "test": "internal/modules/payment ^TestAnAmountBelowTheProviderMinimumFailsThePaymentWithItsOwnReason$",
+   "why": "金額低於金流商下限時沒有回 PAYMENT_AMOUNT_TOO_SMALL。"
+  },
+  {
+   "id": "capped-transfer-does-not-record-the-shortfall",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "case d.kind == model.MovementTransfer && d.amount < d.difference:",
+   "new": "case false && d.amount < d.difference:",
+   "test": "internal/modules/payment ^TestAFailedTransferWakesTheOtherOrdersOfThePaymentThatWereCappedBySourceCapacity$",
+   "why": "轉帳被額度壓低時當場不記 SOURCE_CAPACITY，轉帳在途時後台看不到短少，額度回來時也沒有人被叫醒。"
+  },
+  {
+   "id": "unparseable-payment-settlement-fails-the-snapshot",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe.go",
+   "old": "\t\t\t\tsnap.SettlementErr = err\n",
+   "new": "\t\t\t\treturn Snapshot{}, err\n",
+   "test": "internal/modules/payment/internal/charge ^TestStripeUnusableSettlementFactsKeepTheSnapshotAndCarryTheError$",
+   "why": "入帳事實解析不了就讓整個付款快照失敗，付款永遠成功不了。"
+  },
+  {
+   "id": "unparseable-refund-settlement-fails-the-snapshot",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe.go",
+   "old": "\t\t\tsnap.SettlementErr = err\n\t\t} else {",
+   "new": "\t\t\treturn RefundSnapshot{}, err\n\t\t} else {",
+   "test": "internal/modules/payment/internal/charge ^TestStripeRefundWithAPositiveBalanceTransactionIsAProviderDataError$",
+   "why": "退款入帳金額解析不了就讓整個退款快照失敗，退款永遠定案不了。"
+  },
+  {
+   "id": "unparseable-settlement-is-not-logged",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settlement.go",
+   "old": "入帳事實無法解析，付款照常成功",
+   "new": "入帳事實有問題，付款照常成功",
+   "test": "internal/modules/payment ^TestAnUnparseableSettlementFactStillLetsThePaymentSucceedAndIsLogged$",
+   "why": "解析不了的入帳事實沒有留下告警訊息，沒人知道對平在等一個不會來的事實。"
+  },
+  {
+   "id": "settlement-read-snoozes-the-sync-job",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settlement.go",
+   "old": "\treturn 0, enqueueSettlementRead(ctx, s.d.Jobs, paymentID, s.d.Now().UTC().Add(wait))",
+   "new": "\treturn wait, nil",
+   "test": "internal/modules/payment ^TestAWebhookSyncIsNotBlockedByTheScheduledSettlementReadAndWritesTheFactsAtOnce$",
+   "why": "同步 job 自己延後等重讀，延後中的 job 佔住唯一鍵，webhook 排的同步被吃掉，入帳事實最多晚一小時。"
+  },
+  {
+   "id": "failed-transfer-does-not-wake-the-siblings",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/movement.go",
+   "old": "if cur.Kind == string(model.MovementTransfer) {",
+   "new": "if false && cur.Kind == string(model.MovementTransfer) {",
+   "test": "internal/modules/payment ^TestAFailedTransferWakesTheOtherOrdersOfThePaymentThatWereCappedBySourceCapacity$",
+   "why": "轉帳失敗只叫醒自己的訂單，同一筆付款上被額度壓低的訂單要等週期掃描才補。"
+  },
+  {
+   "id": "blocked-list-owes-from-the-order-amount",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "diff := entitlementOf(*order.SettlementNet, refunds, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
+   "new": "diff := entitlementOf(order.Amount, refunds, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
+   "test": "internal/modules/payment ^TestTheBlockedListOwesFromTheSettlementNetAndStaysEmptyWhileFactsAreIncomplete$",
+   "why": "後台清單的待補金額以訂單幣別金額為基數，和入帳幣別的已移動金額相減。"
+  },
+  {
+   "id": "blocked-list-fills-the-amount-while-facts-are-incomplete",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "\tif err != nil || !known {\n\t\treturn nil, err\n\t}\n\trefunds, err := q.RefundTotals(ctx, order.ID)",
+   "new": "\tif err != nil || !known && false {\n\t\treturn nil, err\n\t}\n\trefunds, err := q.RefundTotals(ctx, order.ID)",
+   "test": "internal/modules/payment ^TestTheBlockedListOwesFromTheSettlementNetAndStaysEmptyWhileFactsAreIncomplete$",
+   "why": "退款入帳金額還沒到就算待補金額，算出一個不成立的數字。"
+  },
+  {
+   "id": "sync-job-snoozes-itself-on-real-river",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settlement.go",
+   "old": "\treturn 0, enqueueSettlementRead(ctx, s.d.Jobs, paymentID, s.d.Now().UTC().Add(wait))",
+   "new": "\tif err := enqueueSettlementRead(ctx, s.d.Jobs, paymentID, s.d.Now().UTC().Add(wait)); err != nil {\n\t\treturn 0, err\n\t}\n\treturn wait, nil",
+   "test": "internal/modules/payment ^TestOnRealRiverAChargeUpdatedEventWritesTheFactsWhileTheSettlementReadIsScheduledAnHourOut$",
+   "why": "舊行為：同步 job 排了重讀還自己延後。真的 river 上延後中的 job 佔住唯一鍵，charge.updated 排的同步被吃掉，入帳事實不會立刻寫入。"
+  },
+  {
+   "id": "refused-transfer-stop-compares-the-capped-amount",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settle.go",
+   "old": "\t\twanted = d.difference\n",
+   "new": "\t\twanted = d.amount\n",
+   "test": "internal/modules/payment ^TestAPermanentlyRefusedTransferStaysStoppedWhenASiblingLowersTheCapacityBelowItsAmount$",
+   "why": "永久拒絕的轉帳以被額度壓低後的金額判斷停手，金額比被拒的小就不停，沒有後台核准就重送。"
+  },
+  {
+   "id": "settlement-amount-with-a-finer-booking-unit-is-rejected",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe_amount.go",
+   "old": "\tfactor := pow10(e.booking - e.stripe)\n",
+   "new": "\tif e.booking > e.stripe {\n\t\treturn 0, fmt.Errorf(\"charge：入帳金額的記帳單位比 Stripe 細\")\n\t}\n\tfactor := pow10(e.booking - e.stripe)\n",
+   "test": "internal/modules/payment/internal/charge ^TestSettlementAmountsAreConvertedToBookingUnitsWithoutRejectingWhatIsRepresentable$",
+   "why": "金流商回報的入帳金額在讀入時被拒絕：記帳單位比 Stripe 細時本來是乘法，卻回錯，賣家收不到錢。"
+  },
+  {
+   "id": "startup-does-not-check-the-divisibility",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe.go",
+   "old": "if err := checkExponents(); err != nil {",
+   "new": "if err := checkExponents(); err != nil && false {",
+   "test": "internal/modules/payment/internal/charge ^TestTheStartupCheckFailsWhenAStripeAmountDoesNotConvertToBookingUnitsByWholeFactors$",
+   "why": "換算整除的條件啟動時沒有檢查，幣別表設定錯了系統照樣啟動，之後才在金額上出錯。"
+  },
+  {
+   "id": "startup-check-compares-the-wrong-exponents",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe_amount.go",
+   "old": "\t\tif e.stripe < e.booking {\n\t\t\treturn fmt.Errorf(\"charge：幣別 %s 的 Stripe 小數位",
+   "new": "\t\tif e.stripe < 0 {\n\t\t\treturn fmt.Errorf(\"charge：幣別 %s 的 Stripe 小數位",
+   "test": "internal/modules/payment/internal/charge ^TestTheStartupCheckFailsWhenAStripeAmountDoesNotConvertToBookingUnitsByWholeFactors$",
+   "why": "啟動檢查沒有檢查 Stripe 與記帳小數位的整除關係，條件寫成永遠成立。"
+  },
+  {
+   "id": "twd-converts-with-the-iso-exponent-instead-of-the-booking-exponent",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe_amount.go",
+   "old": "return exponents{stripe: stripeExponent(currency, iso), booking: booking}, nil",
+   "new": "_ = booking\n\treturn exponents{stripe: stripeExponent(currency, iso), booking: iso}, nil",
+   "test": "internal/modules/payment/internal/charge ^TestStripeAmountConversionBetweenPlatformAndStripeMinorUnits$",
+   "why": "TWD 以 ISO 的 2 位而不是平台記帳的 0 位換算，送給 Stripe 的金額差 100 倍。"
+  },
+  {
+   "id": "legacy-order-currency-is-hardcoded",
+   "stack": "go",
+   "file": "backend/internal/app/payment_legacy.go",
+   "old": "Amount: order.Amount, Currency: currency,",
+   "new": "Amount: order.Amount, Currency: \"TWD\" + currency[:0],",
+   "test": "internal/app ^TestTheLegacyOrderCarriesTheCurrencyOfItsStore$",
+   "why": "legacy 付款路徑把訂單幣別寫死，不依店家的幣別。"
+  },
+  {
+   "id": "refund-overdue-alert-text-is-not-written",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settlement.go",
+   "old": "payment：退款超過 24 小時仍讀不到入帳金額，改為每小時重讀",
+   "new": "payment：退款讀不到入帳金額",
+   "test": "internal/modules/payment ^TestARefundWithoutASettlementAmountIsReadAgainAfter24HoursAndTheAlertIsWrittenOnce$",
+   "why": "退款讀不到入帳金額滿 24 小時沒有寫告警。"
+  },
+  {
+   "id": "refund-overdue-alert-is-written-every-time",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
+   "old": "AND settlement_amount IS NULL AND settlement_overdue_at IS NULL",
+   "new": "AND settlement_amount IS NULL AND TRUE",
+   "test": "internal/modules/payment ^TestARefundWithoutASettlementAmountIsReadAgainAfter24HoursAndTheAlertIsWrittenOnce$",
+   "why": "退款的逾期標記每次都寫，告警每小時重複一次。"
+  },
+  {
+   "id": "order-earnings-net-ignores-the-reversals",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/earnings.go",
+   "old": "NetAmount: moved.Transferred - moved.Reversed",
+   "new": "NetAmount: moved.Transferred",
+   "test": "internal/modules/payment ^TestARefundThatSucceededAndThenFailedAfterTheReversalIsTransferredBack$",
+   "why": "訂單淨額不扣收回的金額，刪掉逐筆清單之後沒有別的地方會發現。"
+  },
+  {
+   "id": "same-currency-refund-created-without-settlement-fact",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "order.SettlementCurrency != nil && *order.SettlementCurrency == order.Currency",
+   "new": "false",
+   "test": "internal/modules/payment ^TestASameCurrencyRefundCarriesItsSettlementAmountFromCreationAndIsNeverReadOrAlerted$",
+   "why": "同幣別退款建立時不寫入帳事實，之後只能等 provider 讀回，對平與告警都被它拖住。"
+  },
+  {
+   "id": "exchange-rate-exponent-form-is-not-normalized",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe.go",
+   "old": "if !hasExponent {",
+   "new": "if true || !hasExponent {",
+   "test": "internal/modules/payment/internal/charge ^TestStripeAcceptsAnExchangeRateInExponentForm$",
+   "why": "指數形式的匯率原樣交給資料庫，入帳事實讀不進來。"
+  },
+  {
+   "id": "zero-exchange-rate-is-accepted",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe.go",
+   "old": "n.Int.Sign() <= 0",
+   "new": "n.Int.Sign() < 0",
+   "test": "internal/modules/payment/internal/charge ^TestStripeHandsAnUnparseableExchangeRateToTheSettlementErrorPath$",
+   "why": "匯率 0 被當成有效入帳事實寫入。"
+  },
+  {
+   "id": "non-json-number-exchange-rate-is-accepted",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe.go",
+   "old": "if !jsonNumber.MatchString(bt.ExchangeRate) {",
+   "new": "if false {",
+   "test": "internal/modules/payment/internal/charge ^TestAnExchangeRateThatIsNotAJSONNumberIsASettlementErrorNotAPanicOrAReadFailure$",
+   "why": "非 JSON 數字的匯率（前導加號、十六進位）被資料庫解析接受。"
+  },
+  {
+   "id": "unparseable-settlement-fact-is-errored-on-every-sync",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settlement.go",
+   "old": "s.d.Logger.WarnContext(ctx, \"payment：provider 的入帳事實無法解析",
+   "new": "s.d.Logger.ErrorContext(ctx, \"payment：provider 的入帳事實無法解析",
+   "test": "internal/modules/payment ^TestAnUnparseableSettlementFactIsWarnedOnEverySyncAndErroredOnceAfter24Hours$",
+   "why": "讀不到的入帳事實每次同步都寫 ERROR，R7 的「只告警一次」變成每分鐘一條。"
+  },
+  {
+   "id": "startup-check-drops-the-inbound-direction",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe_amount.go",
+   "old": "if e.booking < e.stripe {",
+   "new": "if false {",
+   "test": "internal/modules/payment/internal/charge ^TestTheStartupChecksBothDirectionsOfTheConversion$",
+   "why": "入帳幣別的記帳小數位小於 Stripe 小數位時啟動不擋，金流商回報的入帳金額換算會有餘數。"
+  },
+  {
+   "id": "refund-currency-mismatch-is-errored-on-every-sync",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settlement.go",
+   "old": "s.d.Logger.WarnContext(ctx, \"payment：退款的入帳事實與付款的入帳幣別不符",
+   "new": "s.d.Logger.ErrorContext(ctx, \"payment：退款的入帳事實與付款的入帳幣別不符",
+   "test": "internal/modules/payment ^TestARefundSettlementInTheWrongCurrencyIsWarnedOnEverySyncAndErroredOnceAfter24Hours$",
+   "why": "退款入帳幣別不符每次同步都寫 ERROR，R7 的只告警一次變成每分鐘一條。"
+  }
+ ]
+}

@@ -26,7 +26,7 @@ func TestOnlyAPermanentTransferErrorCancelsTheJob(t *testing.T) {
 func TestFakeDrivesTransferAndReversalOutcomes(t *testing.T) {
 	t.Parallel()
 	f, ctx := NewFake(), deadline(t)
-	in := TransferInput{Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "t1"}
+	in := TransferInput{Currency: "TWD", Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "t1"}
 	f.FailTransfer(errors.New("insufficient available funds"), fmt.Errorf("%w：目的帳戶不能收款", ErrPermanent))
 	if _, err := f.CreateTransfer(ctx, in); err == nil || errors.Is(err, ErrPermanent) {
 		t.Fatalf("餘額不足：%v", err)
@@ -42,7 +42,7 @@ func TestFakeDrivesTransferAndReversalOutcomes(t *testing.T) {
 	if err != nil || got.ExternalID == "" || f.Transfers() != 1 || f.TransferCalls() != 4 {
 		t.Fatalf("同一把鍵取回=%+v err=%v，provider %d 筆，%d 次呼叫", got, err, f.Transfers(), f.TransferCalls())
 	}
-	rin := ReversalInput{ExternalTransferID: got.ExternalID, Amount: 40, IdempotencyKey: "r1"}
+	rin := ReversalInput{Currency: "TWD", ExternalTransferID: got.ExternalID, Amount: 40, IdempotencyKey: "r1"}
 	f.FailReversalAfterCreate(errors.New("逾時"))
 	if _, err := f.ReverseTransfer(ctx, rin); err == nil {
 		t.Fatal("撤回的回應遺失沒有回錯誤")
@@ -62,7 +62,7 @@ func TestFakeDrivesTransferAndReversalOutcomes(t *testing.T) {
 func TestFakeRefusesTheSameTransferKeyWithAnotherAmount(t *testing.T) {
 	t.Parallel()
 	f, ctx := NewFake(), deadline(t)
-	in := TransferInput{Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "t1"}
+	in := TransferInput{Currency: "TWD", Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "t1"}
 	if _, err := f.CreateTransfer(ctx, in); err != nil {
 		t.Fatal(err)
 	}

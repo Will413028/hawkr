@@ -1,10 +1,10 @@
 -- name: InsertPayment :exec
-INSERT INTO payment.payments (id, buyer_id, amount, provider, description, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(buyer_id), sqlc.arg(amount), sqlc.arg(provider), sqlc.arg(description), sqlc.arg(now), sqlc.arg(now));
+INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(buyer_id), sqlc.arg(amount), sqlc.arg(currency), sqlc.arg(provider), sqlc.arg(description), sqlc.arg(now), sqlc.arg(now));
 
 -- name: InsertPaymentOrder :execrows
-INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(payment_id), sqlc.arg(order_no), sqlc.arg(store_id), sqlc.arg(amount), sqlc.arg(now))
+INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(payment_id), sqlc.arg(order_no), sqlc.arg(store_id), sqlc.arg(amount), sqlc.arg(currency), sqlc.arg(now))
 ON CONFLICT (order_no) DO NOTHING;
 
 -- name: UpdatePaymentOrderTerms :one
@@ -252,3 +252,50 @@ SELECT sqlc.embed(p), sqlc.embed(o)
 FROM payment.payment_orders o
 JOIN payment.payments p ON p.id = o.payment_id
 WHERE o.order_no = ANY(sqlc.arg(order_nos)::text[]);
+
+-- name: RecordPaymentSettlement :one
+UPDATE payment.payments
+SET settlement_currency = sqlc.arg(settlement_currency),
+    settlement_amount = sqlc.arg(settlement_amount),
+    settlement_fee = sqlc.arg(settlement_fee),
+    exchange_rate = sqlc.arg(exchange_rate)::numeric,
+    updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND status = 'SUCCEEDED' AND settlement_currency IS NULL
+RETURNING *;
+
+-- name: SetPaymentOrderSettlement :exec
+UPDATE payment.payment_orders
+SET settlement_currency = sqlc.arg(settlement_currency),
+    settlement_amount = sqlc.arg(settlement_amount),
+    settlement_net = sqlc.arg(settlement_net)
+WHERE id = sqlc.arg(id) AND settlement_currency IS NULL;
+
+-- name: ReleasedOrderIDsOfPayment :many
+SELECT id
+FROM payment.payment_orders
+WHERE payment_id = sqlc.arg(payment_id) AND released_at IS NOT NULL
+ORDER BY id;
+
+-- name: MarkSettlementOverdue :one
+UPDATE payment.payments
+SET settlement_overdue_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND status = 'SUCCEEDED' AND settlement_currency IS NULL AND settlement_overdue_at IS NULL
+RETURNING id;
+
+-- name: SettlementMissingPaymentIDs :many
+SELECT id
+FROM payment.payments
+WHERE status = 'SUCCEEDED' AND settlement_currency IS NULL AND paid_at IS NOT NULL AND id > sqlc.arg(after_id)
+  AND CASE WHEN paid_at > sqlc.arg(overdue_before)::timestamptz THEN updated_at <= sqlc.arg(young_idle_before)::timestamptz ELSE updated_at <= sqlc.arg(old_idle_before)::timestamptz END
+ORDER BY id
+LIMIT sqlc.arg(batch);
+
+-- name: SourceCapacity :one
+SELECT (
+    p.settlement_amount
+    - COALESCE((SELECT SUM(r.settlement_amount) FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE o.payment_id = p.id AND r.status <> 'FAILED'), 0)
+    - COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'TRANSFER' AND m.status IN ('SUCCEEDED', 'CALLING', 'ANOMALY')), 0)
+    + COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'REVERSAL' AND m.status = 'SUCCEEDED'), 0)
+)::bigint AS capacity
+FROM payment.payments p
+WHERE p.id = sqlc.arg(payment_id) AND p.settlement_amount IS NOT NULL;

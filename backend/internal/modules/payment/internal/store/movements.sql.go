@@ -16,7 +16,7 @@ const anomalyMovement = `-- name: AnomalyMovement :one
 UPDATE payment.movements
 SET status = 'ANOMALY', failure_reason = $1, updated_at = $2
 WHERE id = $3 AND status = 'CALLING'
-RETURNING id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
+RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
 `
 
 type AnomalyMovementParams struct {
@@ -34,6 +34,7 @@ func (q *Queries) AnomalyMovement(ctx context.Context, arg AnomalyMovementParams
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -134,7 +135,7 @@ const failMovement = `-- name: FailMovement :one
 UPDATE payment.movements
 SET status = 'FAILED', failure_reason = $1, provider_error_code = $2, updated_at = $3
 WHERE id = $4 AND status = 'CALLING'
-RETURNING id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
+RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
 `
 
 type FailMovementParams struct {
@@ -158,6 +159,7 @@ func (q *Queries) FailMovement(ctx context.Context, arg FailMovementParams) (Pay
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -174,9 +176,9 @@ func (q *Queries) FailMovement(ctx context.Context, arg FailMovementParams) (Pay
 }
 
 const insertAdoptedReversal = `-- name: InsertAdoptedReversal :one
-INSERT INTO payment.movements (id, payment_order_id, kind, target_movement_id, amount, status, external_id, created_at, updated_at)
-VALUES ($1, $2, 'REVERSAL', $3, $4, 'SUCCEEDED', $5, $6, $6)
-RETURNING id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
+INSERT INTO payment.movements (id, payment_order_id, kind, target_movement_id, amount, currency, status, external_id, created_at, updated_at)
+VALUES ($1, $2, 'REVERSAL', $3, $4, $5, 'SUCCEEDED', $6, $7, $7)
+RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
 `
 
 type InsertAdoptedReversalParams struct {
@@ -184,6 +186,7 @@ type InsertAdoptedReversalParams struct {
 	PaymentOrderID   uuid.UUID
 	TargetMovementID *uuid.UUID
 	Amount           int64
+	Currency         string
 	ExternalID       *string
 	Now              time.Time
 }
@@ -194,6 +197,7 @@ func (q *Queries) InsertAdoptedReversal(ctx context.Context, arg InsertAdoptedRe
 		arg.PaymentOrderID,
 		arg.TargetMovementID,
 		arg.Amount,
+		arg.Currency,
 		arg.ExternalID,
 		arg.Now,
 	)
@@ -204,6 +208,7 @@ func (q *Queries) InsertAdoptedReversal(ctx context.Context, arg InsertAdoptedRe
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -220,9 +225,9 @@ func (q *Queries) InsertAdoptedReversal(ctx context.Context, arg InsertAdoptedRe
 }
 
 const insertMovement = `-- name: InsertMovement :one
-INSERT INTO payment.movements (id, payment_order_id, kind, target_movement_id, amount, destination_account_id, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-RETURNING id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
+INSERT INTO payment.movements (id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
 `
 
 type InsertMovementParams struct {
@@ -231,6 +236,7 @@ type InsertMovementParams struct {
 	Kind                 string
 	TargetMovementID     *uuid.UUID
 	Amount               int64
+	Currency             string
 	DestinationAccountID *string
 	Now                  time.Time
 }
@@ -242,6 +248,7 @@ func (q *Queries) InsertMovement(ctx context.Context, arg InsertMovementParams) 
 		arg.Kind,
 		arg.TargetMovementID,
 		arg.Amount,
+		arg.Currency,
 		arg.DestinationAccountID,
 		arg.Now,
 	)
@@ -252,6 +259,7 @@ func (q *Queries) InsertMovement(ctx context.Context, arg InsertMovementParams) 
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -268,7 +276,7 @@ func (q *Queries) InsertMovement(ctx context.Context, arg InsertMovementParams) 
 }
 
 const lastRefusedMovements = `-- name: LastRefusedMovements :many
-SELECT DISTINCT ON (payment_order_id) id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
+SELECT DISTINCT ON (payment_order_id) id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
 FROM payment.movements
 WHERE payment_order_id = ANY($1::uuid[]) AND status = 'FAILED' AND failure_reason IN ('PROVIDER_REFUSED', 'THROTTLED', 'PLATFORM_BALANCE')
 ORDER BY payment_order_id, created_at DESC, id DESC
@@ -289,6 +297,7 @@ func (q *Queries) LastRefusedMovements(ctx context.Context, orderIds []uuid.UUID
 			&i.Kind,
 			&i.TargetMovementID,
 			&i.Amount,
+			&i.Currency,
 			&i.DestinationAccountID,
 			&i.Status,
 			&i.FailureReason,
@@ -312,7 +321,7 @@ func (q *Queries) LastRefusedMovements(ctx context.Context, orderIds []uuid.UUID
 }
 
 const latestDefiniteMovement = `-- name: LatestDefiniteMovement :one
-SELECT id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
+SELECT id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
 FROM payment.movements
 WHERE payment_order_id = $1 AND (status = 'SUCCEEDED' OR (status = 'FAILED' AND failure_reason = 'PROVIDER_REFUSED'))
 ORDER BY created_at DESC, id DESC
@@ -328,6 +337,7 @@ func (q *Queries) LatestDefiniteMovement(ctx context.Context, paymentOrderID uui
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -344,7 +354,7 @@ func (q *Queries) LatestDefiniteMovement(ctx context.Context, paymentOrderID uui
 }
 
 const lockMovement = `-- name: LockMovement :one
-SELECT id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at FROM payment.movements WHERE id = $1 FOR UPDATE
+SELECT id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at FROM payment.movements WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockMovement(ctx context.Context, id uuid.UUID) (PaymentMovement, error) {
@@ -356,6 +366,7 @@ func (q *Queries) LockMovement(ctx context.Context, id uuid.UUID) (PaymentMoveme
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -377,7 +388,7 @@ SET send_count = send_count + 1,
     called_at = COALESCE(called_at, $1::timestamptz),
     updated_at = $1
 WHERE id = $2 AND status = 'CALLING'
-RETURNING id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
+RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
 `
 
 type MarkMovementCalledParams struct {
@@ -394,6 +405,7 @@ func (q *Queries) MarkMovementCalled(ctx context.Context, arg MarkMovementCalled
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -429,7 +441,7 @@ func (q *Queries) MovedTotals(ctx context.Context, paymentOrderID uuid.UUID) (Mo
 }
 
 const movementByID = `-- name: MovementByID :one
-SELECT id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at FROM payment.movements WHERE id = $1
+SELECT id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at FROM payment.movements WHERE id = $1
 `
 
 func (q *Queries) MovementByID(ctx context.Context, id uuid.UUID) (PaymentMovement, error) {
@@ -441,6 +453,7 @@ func (q *Queries) MovementByID(ctx context.Context, id uuid.UUID) (PaymentMoveme
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -501,7 +514,7 @@ const resolveMovementFailed = `-- name: ResolveMovementFailed :one
 UPDATE payment.movements
 SET status = 'FAILED', failure_reason = 'RESOLVED_FAILED', provider_error_code = NULL, updated_at = $1
 WHERE id = $2 AND status = 'ANOMALY'
-RETURNING id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
+RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
 `
 
 type ResolveMovementFailedParams struct {
@@ -518,6 +531,7 @@ func (q *Queries) ResolveMovementFailed(ctx context.Context, arg ResolveMovement
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -537,7 +551,7 @@ const resolveMovementSucceeded = `-- name: ResolveMovementSucceeded :one
 UPDATE payment.movements
 SET status = 'SUCCEEDED', external_id = $1, failure_reason = NULL, provider_error_code = NULL, lookup_failures = 0, updated_at = $2
 WHERE id = $3 AND status = 'ANOMALY'
-RETURNING id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
+RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
 `
 
 type ResolveMovementSucceededParams struct {
@@ -555,6 +569,7 @@ func (q *Queries) ResolveMovementSucceeded(ctx context.Context, arg ResolveMovem
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -634,7 +649,7 @@ const succeedLateMovement = `-- name: SucceedLateMovement :one
 UPDATE payment.movements
 SET status = 'SUCCEEDED', external_id = $1, failure_reason = NULL, provider_error_code = NULL, retry_approved_at = NULL, lookup_failures = 0, updated_at = $2
 WHERE id = $3 AND status IN ('FAILED', 'ANOMALY')
-RETURNING id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
+RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
 `
 
 type SucceedLateMovementParams struct {
@@ -652,6 +667,7 @@ func (q *Queries) SucceedLateMovement(ctx context.Context, arg SucceedLateMoveme
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -671,7 +687,7 @@ const succeedMovement = `-- name: SucceedMovement :one
 UPDATE payment.movements
 SET status = 'SUCCEEDED', external_id = $1, failure_reason = NULL, provider_error_code = NULL, lookup_failures = 0, updated_at = $2
 WHERE id = $3 AND status = 'CALLING'
-RETURNING id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
+RETURNING id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at
 `
 
 type SucceedMovementParams struct {
@@ -689,6 +705,7 @@ func (q *Queries) SucceedMovement(ctx context.Context, arg SucceedMovementParams
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,
@@ -718,7 +735,7 @@ func (q *Queries) TransferRemaining(ctx context.Context, id uuid.UUID) (int64, e
 }
 
 const unsettledMovementByOrder = `-- name: UnsettledMovementByOrder :one
-SELECT id, payment_order_id, kind, target_movement_id, amount, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at FROM payment.movements WHERE payment_order_id = $1 AND status IN ('CALLING', 'ANOMALY')
+SELECT id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, status, failure_reason, provider_error_code, retry_approved_at, external_id, lookup_failures, send_count, called_at, created_at, updated_at FROM payment.movements WHERE payment_order_id = $1 AND status IN ('CALLING', 'ANOMALY')
 `
 
 func (q *Queries) UnsettledMovementByOrder(ctx context.Context, paymentOrderID uuid.UUID) (PaymentMovement, error) {
@@ -730,6 +747,7 @@ func (q *Queries) UnsettledMovementByOrder(ctx context.Context, paymentOrderID u
 		&i.Kind,
 		&i.TargetMovementID,
 		&i.Amount,
+		&i.Currency,
 		&i.DestinationAccountID,
 		&i.Status,
 		&i.FailureReason,

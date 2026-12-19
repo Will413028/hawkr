@@ -102,6 +102,9 @@
     "OUT_OF_STOCK": {
       "message": "This item is sold out"
     },
+    "PAYMENT_AMOUNT_TOO_SMALL": {
+      "message": "This amount is below the minimum that can be charged."
+    },
     "PROCUREMENT_RUN_IN_PROGRESS": {
       "message": "This request is already being processed. Please try again once it finishes."
     },

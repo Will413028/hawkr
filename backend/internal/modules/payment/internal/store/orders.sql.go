@@ -35,7 +35,7 @@ func (q *Queries) CountOrdersWaitingForAccount(ctx context.Context, storeID int6
 }
 
 const lockPaymentByOrderNo = `-- name: LockPaymentByOrderNo :one
-SELECT p.id, p.buyer_id, p.amount, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.create_idempotency_key, p.create_called_at, p.create_lookup_failures, p.created_at, p.updated_at
+SELECT p.id, p.buyer_id, p.amount, p.currency, p.settlement_currency, p.settlement_amount, p.settlement_fee, p.exchange_rate, p.settlement_overdue_at, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.create_idempotency_key, p.create_called_at, p.create_lookup_failures, p.created_at, p.updated_at
 FROM payment.payments p
 JOIN payment.payment_orders o ON o.payment_id = p.id
 WHERE o.order_no = $1
@@ -49,6 +49,12 @@ func (q *Queries) LockPaymentByOrderNo(ctx context.Context, orderNo string) (Pay
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -68,7 +74,7 @@ func (q *Queries) LockPaymentByOrderNo(ctx context.Context, orderNo string) (Pay
 }
 
 const lockPaymentOrder = `-- name: LockPaymentOrder :one
-SELECT id, payment_id, order_no, store_id, amount, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
+SELECT id, payment_id, order_no, store_id, amount, currency, settlement_currency, settlement_amount, settlement_net, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
 FROM payment.payment_orders
 WHERE id = $1
 FOR UPDATE
@@ -83,6 +89,10 @@ func (q *Queries) LockPaymentOrder(ctx context.Context, id uuid.UUID) (PaymentPa
 		&i.OrderNo,
 		&i.StoreID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementNet,
 		&i.CreatedAt,
 		&i.ReleasedAt,
 		&i.SettleBlockedReason,
@@ -93,7 +103,7 @@ func (q *Queries) LockPaymentOrder(ctx context.Context, id uuid.UUID) (PaymentPa
 }
 
 const lockPaymentOrderByOrderNo = `-- name: LockPaymentOrderByOrderNo :one
-SELECT id, payment_id, order_no, store_id, amount, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
+SELECT id, payment_id, order_no, store_id, amount, currency, settlement_currency, settlement_amount, settlement_net, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
 FROM payment.payment_orders
 WHERE order_no = $1
 FOR UPDATE
@@ -108,6 +118,10 @@ func (q *Queries) LockPaymentOrderByOrderNo(ctx context.Context, orderNo string)
 		&i.OrderNo,
 		&i.StoreID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementNet,
 		&i.CreatedAt,
 		&i.ReleasedAt,
 		&i.SettleBlockedReason,
@@ -117,8 +131,24 @@ func (q *Queries) LockPaymentOrderByOrderNo(ctx context.Context, orderNo string)
 	return i, err
 }
 
+const orderPaymentHasUnsettledRefund = `-- name: OrderPaymentHasUnsettledRefund :one
+SELECT EXISTS (
+    SELECT 1
+    FROM payment.refunds r
+    JOIN payment.payment_orders o ON o.id = r.payment_order_id
+    WHERE o.payment_id = $1 AND r.status <> 'FAILED' AND r.settlement_amount IS NULL
+) AS found
+`
+
+func (q *Queries) OrderPaymentHasUnsettledRefund(ctx context.Context, paymentID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, orderPaymentHasUnsettledRefund, paymentID)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
 const paymentOrderByID = `-- name: PaymentOrderByID :one
-SELECT id, payment_id, order_no, store_id, amount, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
+SELECT id, payment_id, order_no, store_id, amount, currency, settlement_currency, settlement_amount, settlement_net, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
 FROM payment.payment_orders
 WHERE id = $1
 `
@@ -132,6 +162,10 @@ func (q *Queries) PaymentOrderByID(ctx context.Context, id uuid.UUID) (PaymentPa
 		&i.OrderNo,
 		&i.StoreID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementNet,
 		&i.CreatedAt,
 		&i.ReleasedAt,
 		&i.SettleBlockedReason,
@@ -142,7 +176,7 @@ func (q *Queries) PaymentOrderByID(ctx context.Context, id uuid.UUID) (PaymentPa
 }
 
 const paymentOrderByOrderNo = `-- name: PaymentOrderByOrderNo :one
-SELECT id, payment_id, order_no, store_id, amount, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
+SELECT id, payment_id, order_no, store_id, amount, currency, settlement_currency, settlement_amount, settlement_net, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
 FROM payment.payment_orders
 WHERE order_no = $1
 `
@@ -156,6 +190,10 @@ func (q *Queries) PaymentOrderByOrderNo(ctx context.Context, orderNo string) (Pa
 		&i.OrderNo,
 		&i.StoreID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementNet,
 		&i.CreatedAt,
 		&i.ReleasedAt,
 		&i.SettleBlockedReason,
@@ -166,7 +204,7 @@ func (q *Queries) PaymentOrderByOrderNo(ctx context.Context, orderNo string) (Pa
 }
 
 const paymentOrdersOfPayment = `-- name: PaymentOrdersOfPayment :many
-SELECT id, payment_id, order_no, store_id, amount, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
+SELECT id, payment_id, order_no, store_id, amount, currency, settlement_currency, settlement_amount, settlement_net, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
 FROM payment.payment_orders
 WHERE payment_id = $1
 ORDER BY id
@@ -187,6 +225,10 @@ func (q *Queries) PaymentOrdersOfPayment(ctx context.Context, paymentID uuid.UUI
 			&i.OrderNo,
 			&i.StoreID,
 			&i.Amount,
+			&i.Currency,
+			&i.SettlementCurrency,
+			&i.SettlementAmount,
+			&i.SettlementNet,
 			&i.CreatedAt,
 			&i.ReleasedAt,
 			&i.SettleBlockedReason,
@@ -204,21 +246,30 @@ func (q *Queries) PaymentOrdersOfPayment(ctx context.Context, paymentID uuid.UUI
 }
 
 const refundTotals = `-- name: RefundTotals :one
-SELECT COALESCE(SUM(amount) FILTER (WHERE status <> 'FAILED'), 0)::bigint AS non_failed,
-       COALESCE(SUM(amount) FILTER (WHERE status IN ('REFUNDING', 'SUCCEEDED')), 0)::bigint AS accepted
-FROM payment.refunds
-WHERE payment_order_id = $1
+SELECT COALESCE(SUM(r.amount) FILTER (WHERE r.status <> 'FAILED'), 0)::bigint AS non_failed,
+       COALESCE(SUM(r.amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED')), 0)::bigint AS accepted,
+       COALESCE(SUM(r.settlement_amount) FILTER (WHERE r.status <> 'FAILED'), 0)::bigint AS settle_non_failed,
+       COALESCE(SUM(r.settlement_amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED')), 0)::bigint AS settle_accepted
+FROM payment.refunds r
+WHERE r.payment_order_id = $1
 `
 
 type RefundTotalsRow struct {
-	NonFailed int64
-	Accepted  int64
+	NonFailed       int64
+	Accepted        int64
+	SettleNonFailed int64
+	SettleAccepted  int64
 }
 
 func (q *Queries) RefundTotals(ctx context.Context, paymentOrderID uuid.UUID) (RefundTotalsRow, error) {
 	row := q.db.QueryRow(ctx, refundTotals, paymentOrderID)
 	var i RefundTotalsRow
-	err := row.Scan(&i.NonFailed, &i.Accepted)
+	err := row.Scan(
+		&i.NonFailed,
+		&i.Accepted,
+		&i.SettleNonFailed,
+		&i.SettleAccepted,
+	)
 	return i, err
 }
 
@@ -226,7 +277,7 @@ const releasePaymentOrder = `-- name: ReleasePaymentOrder :one
 UPDATE payment.payment_orders
 SET released_at = COALESCE(released_at, $1::timestamptz)
 WHERE id = $2
-RETURNING id, payment_id, order_no, store_id, amount, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
+RETURNING id, payment_id, order_no, store_id, amount, currency, settlement_currency, settlement_amount, settlement_net, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
 `
 
 type ReleasePaymentOrderParams struct {
@@ -243,6 +294,10 @@ func (q *Queries) ReleasePaymentOrder(ctx context.Context, arg ReleasePaymentOrd
 		&i.OrderNo,
 		&i.StoreID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementNet,
 		&i.CreatedAt,
 		&i.ReleasedAt,
 		&i.SettleBlockedReason,

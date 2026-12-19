@@ -238,7 +238,7 @@ func (s *Service) checkRule(ctx context.Context, in model.CollectionInput) (mode
 	switch {
 	case priced && f.PriceCurrency == "":
 		return in, model.Invalid("Price", model.ReasonRequired)
-	case priced && !money.Supported(f.PriceCurrency):
+	case priced && !money.Accepted(f.PriceCurrency):
 		return in, model.Invalid("Price", model.ReasonInvalid)
 	case !priced && f.PriceCurrency != "":
 		return in, model.Invalid("Price", model.ReasonInvalid)

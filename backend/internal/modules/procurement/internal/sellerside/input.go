@@ -93,7 +93,7 @@ func NormalizeDraft(in model.QuoteInput) (model.QuoteInput, []byte, error) {
 	if out.TaxInclusionBasis != "" && !validTaxBasis(out.TaxInclusionBasis) {
 		return model.QuoteInput{}, nil, invalid("TaxInclusionBasis", "TaxInclusionBasis 不是有效的稅別")
 	}
-	if out.Currency != "" && !money.Supported(out.Currency) {
+	if out.Currency != "" && !money.Accepted(out.Currency) {
 		return model.QuoteInput{}, nil, invalid("Currency", "Currency 的幣別不在平台支援的範圍內")
 	}
 	for _, a := range []struct {

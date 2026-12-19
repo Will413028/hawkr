@@ -61,7 +61,6 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceGetMyKYCProcedure:                       requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceCancelKYCProcedure:                      requires(model.CapStorefrontWrite),
 	sellerv1alpha1connect.SellerAppServiceGetMyPaymentAccountProcedure:            requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceListMyEarningsProcedure:                 requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceGetMyOrderEarningsProcedure:             requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: requires(model.CapStorefrontWrite),
 	sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        requires(model.CapStorefrontWrite),

@@ -233,7 +233,7 @@ func TestResolvingAMovementAnomalyContinuesTheSettlementAutomatically(t *testing
 func TestResolvingAMovementAnomalyAsFailedLetsTheSettlementSendItAgain(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	id := f.anomalousMovement(t, "S-6b", 100)
+	id := f.anomalousMovementExecuted(t, "S-6b", 100, false)
 	must(t, f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyMovement, id, AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
 	f.settle(t)
 	rows := f.movements(t, "S-6b")
@@ -796,8 +796,8 @@ func TestAReversalLargerThanWhatIsLeftOfTheTransferIsFailedWithoutCallingTheProv
 	f.settle(t)
 	rows := f.movements(t, "S-33")
 	wantShape(t, rows, "TRANSFER:SUCCEEDED:100", "REVERSAL:CALLING:30")
-	f.exec(t, `INSERT INTO payment.movements (id, payment_order_id, kind, target_movement_id, amount, status, external_id, send_count, called_at, created_at, updated_at)
-SELECT $1, payment_order_id, 'REVERSAL', id, 80, 'SUCCEEDED', 'trr_late', 1, now(), now(), now() FROM payment.movements WHERE id = $2`, uuid.NewV7(), rows[0].ID)
+	f.exec(t, `INSERT INTO payment.movements (id, payment_order_id, kind, target_movement_id, amount, status, external_id, send_count, called_at, created_at, updated_at, currency)
+SELECT $1, payment_order_id, 'REVERSAL', id, 80, 'SUCCEEDED', 'trr_late', 1, now(), now(), now(), 'TWD' FROM payment.movements WHERE id = $2`, uuid.NewV7(), rows[0].ID)
 	calls := f.fake.ReversalCalls()
 	must(t, f.sendMovement(rows[1].ID, false))
 	if f.movementText(t, "status", rows[1].ID) != "FAILED" || f.movementText(t, "failure_reason", rows[1].ID) != "EXCEEDS_REMAINING" || f.fake.ReversalCalls() != calls {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -14,11 +15,16 @@ import (
 
 const StripeName = "stripe_payments"
 
-const StripeCurrency = "usd"
-
 const metadataValueMax = 500
 
-const stripeBalanceInsufficient = "balance_insufficient"
+const (
+	stripeBalanceInsufficient = "balance_insufficient"
+	stripeAmountTooSmall      = "amount_too_small"
+)
+
+func platformCurrency(stripeCode string) string { return strings.ToUpper(stripeCode) }
+
+func stripeCode(currency string) string { return strings.ToLower(currency) }
 
 type Stripe struct {
 	client *stripe.Client
@@ -27,6 +33,9 @@ type Stripe struct {
 func NewStripe(client *stripe.Client) (*Stripe, error) {
 	if client == nil {
 		return nil, errors.New("charge：Stripe client 必填")
+	}
+	if err := checkExponents(); err != nil {
+		return nil, err
 	}
 	return &Stripe{client: client}, nil
 }
@@ -41,6 +50,8 @@ func classifyMoney(err error) error {
 		return err
 	}
 	switch {
+	case api.Code == stripeAmountTooSmall && api.Status >= 400 && api.Status < 500:
+		return fmt.Errorf("%w：%w", ErrAmountTooSmall, err)
 	case api.Status == http.StatusTooManyRequests, api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:
 		return fmt.Errorf("%w：%w", ErrRetryableRefusal, err)
 	case api.Permanent():
@@ -91,12 +102,103 @@ func intentState(status string) State {
 	return StateUnknown
 }
 
-func snapshotOf(pi stripe.PaymentIntent) Snapshot {
-	snap := Snapshot{ExternalID: pi.ID, State: intentState(pi.Status), Amount: pi.Amount, LastError: pi.LastErrorCode, ClientSecret: pi.ClientSecret}
+const maxRateShift = 40
+
+var jsonNumber = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$`)
+
+func snapshotOf(pi stripe.PaymentIntent) (Snapshot, error) {
+	currency := platformCurrency(pi.Currency)
+	amount, err := fromStripeEcho(currency, pi.Amount)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	snap := Snapshot{ExternalID: pi.ID, State: intentState(pi.Status), Amount: amount, Currency: currency, LastError: pi.LastErrorCode, ClientSecret: pi.ClientSecret}
 	if snap.State == StateSucceeded {
 		snap.ChargeID, snap.PaidAt = pi.LatestChargeID, pi.PaidAt
+		if bt := pi.Balance; bt != nil {
+			if settlement, err := settlementOf(bt); err != nil {
+				snap.SettlementErr = err
+			} else {
+				snap.Settlement = &settlement
+			}
+		}
 	}
-	return snap
+	return snap, nil
+}
+
+func plainDecimal(literal string) (string, error) {
+	mantissa, exponent, hasExponent := strings.Cut(strings.ToLower(literal), "e")
+	if !hasExponent {
+		return literal, nil
+	}
+	shift, err := strconv.Atoi(exponent)
+	if err != nil || shift > maxRateShift || shift < -maxRateShift {
+		return "", fmt.Errorf("charge：匯率 %q 的指數超出範圍", literal)
+	}
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	digits := whole + fraction
+	point := len(whole) + shift
+	switch {
+	case point <= 0:
+		return "0." + strings.Repeat("0", -point) + digits, nil
+	case point >= len(digits):
+		return digits + strings.Repeat("0", point-len(digits)), nil
+	}
+	return digits[:point] + "." + digits[point:], nil
+}
+
+func checkedRate(bt *stripe.BalanceTransaction) (string, error) {
+	if bt.ExchangeRate == "" {
+		return "", nil
+	}
+	if !jsonNumber.MatchString(bt.ExchangeRate) {
+		return "", fmt.Errorf("charge：balance transaction %s 的匯率 %q 不是 JSON 數字", bt.ID, bt.ExchangeRate)
+	}
+	plain, err := plainDecimal(bt.ExchangeRate)
+	if err != nil {
+		return "", err
+	}
+	n, err := numericOf(plain)
+	if err != nil {
+		return "", err
+	}
+	if !n.Valid || n.NaN || n.InfinityModifier != 0 || n.Int == nil || n.Int.Sign() <= 0 {
+		return "", fmt.Errorf("charge：balance transaction %s 的匯率 %q 不是正數", bt.ID, bt.ExchangeRate)
+	}
+	return plain, nil
+}
+
+func settlementOf(bt *stripe.BalanceTransaction) (Settlement, error) {
+	rate, err := checkedRate(bt)
+	if err != nil {
+		return Settlement{}, err
+	}
+	currency := platformCurrency(bt.Currency)
+	amount, err := settlementMinor(currency, bt.Amount)
+	if err != nil {
+		return Settlement{}, err
+	}
+	fee, err := settlementMinor(currency, bt.Fee)
+	if err != nil {
+		return Settlement{}, err
+	}
+	return Settlement{Currency: currency, Amount: amount, Fee: fee, ExchangeRate: rate}, nil
+}
+
+func refundSettlementOf(bt *stripe.BalanceTransaction) (RefundSettlement, error) {
+	rate, err := checkedRate(bt)
+	if err != nil {
+		return RefundSettlement{}, err
+	}
+	currency := platformCurrency(bt.Currency)
+	if bt.Amount > 0 {
+		return RefundSettlement{}, fmt.Errorf("charge：退款的 balance transaction %s 金額為正 %d", bt.ID, bt.Amount)
+	}
+	amount, err := settlementMinor(currency, -bt.Amount)
+	if err != nil {
+		return RefundSettlement{}, err
+	}
+	return RefundSettlement{Currency: currency, Amount: amount, ExchangeRate: rate}, nil
 }
 
 func (s *Stripe) CreatePayment(ctx context.Context, in CreateInput) (Snapshot, error) {
@@ -107,14 +209,18 @@ func (s *Stripe) CreatePayment(ctx context.Context, in CreateInput) (Snapshot, e
 	if joined := strings.Join(in.OrderNos, ","); len(joined) <= metadataValueMax {
 		meta["order_nos"] = joined
 	}
+	amount, err := toStripeMinor(in.Currency, in.Amount)
+	if err != nil {
+		return Snapshot{}, err
+	}
 	pi, err := s.client.CreatePaymentIntent(ctx, stripe.PaymentIntentInput{
-		Amount: in.Amount, Currency: StripeCurrency, Description: in.Description, TransferGroup: in.TransferGroup, IdempotencyKey: in.IdempotencyKey,
+		Amount: amount, Currency: stripeCode(in.Currency), Description: in.Description, TransferGroup: in.TransferGroup, IdempotencyKey: in.IdempotencyKey,
 		Metadata: meta,
 	})
 	if err != nil {
 		return Snapshot{}, classifyMoney(err)
 	}
-	return snapshotOf(pi), nil
+	return snapshotOf(pi)
 }
 
 func (s *Stripe) FindPayment(ctx context.Context, attemptID string, createdAfter time.Time) (Snapshot, bool, error) {
@@ -122,7 +228,8 @@ func (s *Stripe) FindPayment(ctx context.Context, attemptID string, createdAfter
 	if err != nil || !found {
 		return Snapshot{}, false, err
 	}
-	return snapshotOf(pi), true, nil
+	snap, err := snapshotOf(pi)
+	return snap, err == nil, err
 }
 
 func (s *Stripe) GetPayment(ctx context.Context, externalID string) (Snapshot, error) {
@@ -130,13 +237,13 @@ func (s *Stripe) GetPayment(ctx context.Context, externalID string) (Snapshot, e
 	if err != nil {
 		return Snapshot{}, classifyRead(err)
 	}
-	return snapshotOf(pi), nil
+	return snapshotOf(pi)
 }
 
 func (s *Stripe) CancelPayment(ctx context.Context, externalID string) (Snapshot, error) {
 	pi, err := s.client.CancelPaymentIntent(ctx, externalID)
 	if err == nil {
-		return snapshotOf(pi), nil
+		return snapshotOf(pi)
 	}
 	var api *stripe.APIError
 	if !errors.As(err, &api) || !api.Permanent() {
@@ -161,23 +268,39 @@ func refundStateOf(status string) RefundState {
 	return RefundUnknown
 }
 
-func refundSnapshotOf(r stripe.Refund) RefundSnapshot {
-	snap := RefundSnapshot{ExternalID: r.ID, State: refundStateOf(r.Status), Amount: r.Amount}
+func refundSnapshotOf(r stripe.Refund) (RefundSnapshot, error) {
+	currency := platformCurrency(r.Currency)
+	amount, err := fromStripeEcho(currency, r.Amount)
+	if err != nil {
+		return RefundSnapshot{}, err
+	}
+	snap := RefundSnapshot{ExternalID: r.ID, State: refundStateOf(r.Status), Amount: amount, Currency: currency}
 	if snap.State == RefundFailed {
 		snap.FailureReason = r.FailureReason
 		if snap.FailureReason == "" {
 			snap.FailureReason = r.Status
 		}
 	}
-	return snap
+	if r.Balance != nil {
+		if settlement, err := refundSettlementOf(r.Balance); err != nil {
+			snap.SettlementErr = err
+		} else {
+			snap.Settlement = &settlement
+		}
+	}
+	return snap, nil
 }
 
 func (s *Stripe) CreateRefund(ctx context.Context, in RefundInput) (RefundSnapshot, error) {
-	r, err := s.client.CreateRefund(ctx, in.ExternalPaymentID, in.Amount, in.IdempotencyKey)
+	amount, err := toStripeMinor(in.Currency, in.Amount)
+	if err != nil {
+		return RefundSnapshot{}, err
+	}
+	r, err := s.client.CreateRefund(ctx, in.ExternalPaymentID, amount, in.IdempotencyKey)
 	if err != nil {
 		return RefundSnapshot{}, classifyMoney(err)
 	}
-	return refundSnapshotOf(r), nil
+	return refundSnapshotOf(r)
 }
 
 func (s *Stripe) FindRefund(ctx context.Context, externalPaymentID, attemptID string, createdAfter time.Time) (RefundSnapshot, bool, error) {
@@ -185,7 +308,12 @@ func (s *Stripe) FindRefund(ctx context.Context, externalPaymentID, attemptID st
 	if err != nil || !found {
 		return RefundSnapshot{}, false, err
 	}
-	return refundSnapshotOf(r), true, nil
+	full, err := s.client.GetRefund(ctx, r.ID)
+	if err != nil {
+		return RefundSnapshot{}, false, classifyRead(err)
+	}
+	snap, err := refundSnapshotOf(full)
+	return snap, err == nil, err
 }
 
 func (s *Stripe) GetRefund(ctx context.Context, externalID string) (RefundSnapshot, error) {
@@ -193,18 +321,44 @@ func (s *Stripe) GetRefund(ctx context.Context, externalID string) (RefundSnapsh
 	if err != nil {
 		return RefundSnapshot{}, classifyRead(err)
 	}
-	return refundSnapshotOf(r), nil
+	return refundSnapshotOf(r)
+}
+
+func transferSnapshotOf(t stripe.Transfer) (TransferSnapshot, error) {
+	currency := platformCurrency(t.Currency)
+	amount, err := fromStripeEcho(currency, t.Amount)
+	if err != nil {
+		return TransferSnapshot{}, err
+	}
+	reversed, err := fromStripeEcho(currency, t.AmountReversed)
+	if err != nil {
+		return TransferSnapshot{}, err
+	}
+	return TransferSnapshot{ExternalID: t.ID, Amount: amount, Currency: currency, ReversedAmount: reversed}, nil
+}
+
+func reversalSnapshotOf(r stripe.Reversal) (ReversalSnapshot, error) {
+	currency := platformCurrency(r.Currency)
+	amount, err := fromStripeEcho(currency, r.Amount)
+	if err != nil {
+		return ReversalSnapshot{}, err
+	}
+	return ReversalSnapshot{ExternalID: r.ID, Amount: amount, Currency: currency}, nil
 }
 
 func (s *Stripe) CreateTransfer(ctx context.Context, in TransferInput) (TransferSnapshot, error) {
+	amount, err := toStripeMinor(in.Currency, in.Amount)
+	if err != nil {
+		return TransferSnapshot{}, err
+	}
 	t, err := s.client.CreateTransfer(ctx, stripe.TransferInput{
-		Amount: in.Amount, Currency: StripeCurrency, SourceTransaction: in.SourceChargeID, Destination: in.DestinationAccountID,
+		Amount: amount, Currency: stripeCode(in.Currency), SourceTransaction: in.SourceChargeID, Destination: in.DestinationAccountID,
 		TransferGroup: in.TransferGroup, IdempotencyKey: in.IdempotencyKey,
 	})
 	if err != nil {
 		return TransferSnapshot{}, classifyMovement("transfer", err)
 	}
-	return TransferSnapshot{ExternalID: t.ID, Amount: t.Amount, ReversedAmount: t.AmountReversed}, nil
+	return transferSnapshotOf(t)
 }
 
 func (s *Stripe) FindTransfer(ctx context.Context, transferGroup, attemptID string, createdAfter time.Time) (TransferSnapshot, bool, error) {
@@ -212,15 +366,20 @@ func (s *Stripe) FindTransfer(ctx context.Context, transferGroup, attemptID stri
 	if err != nil || !found {
 		return TransferSnapshot{}, false, err
 	}
-	return TransferSnapshot{ExternalID: t.ID, Amount: t.Amount, ReversedAmount: t.AmountReversed}, true, nil
+	snap, err := transferSnapshotOf(t)
+	return snap, err == nil, err
 }
 
 func (s *Stripe) ReverseTransfer(ctx context.Context, in ReversalInput) (ReversalSnapshot, error) {
-	r, err := s.client.CreateTransferReversal(ctx, in.ExternalTransferID, in.Amount, in.IdempotencyKey)
+	amount, err := toStripeMinor(in.Currency, in.Amount)
+	if err != nil {
+		return ReversalSnapshot{}, err
+	}
+	r, err := s.client.CreateTransferReversal(ctx, in.ExternalTransferID, amount, in.IdempotencyKey)
 	if err != nil {
 		return ReversalSnapshot{}, classifyMovement("reversal", err)
 	}
-	return ReversalSnapshot{ExternalID: r.ID, Amount: r.Amount}, nil
+	return reversalSnapshotOf(r)
 }
 
 func (s *Stripe) FindReversal(ctx context.Context, externalTransferID, attemptID string) (ReversalSnapshot, bool, error) {
@@ -228,7 +387,8 @@ func (s *Stripe) FindReversal(ctx context.Context, externalTransferID, attemptID
 	if err != nil || !found {
 		return ReversalSnapshot{}, false, err
 	}
-	return ReversalSnapshot{ExternalID: r.ID, Amount: r.Amount}, true, nil
+	snap, err := reversalSnapshotOf(r)
+	return snap, err == nil, err
 }
 
 func (s *Stripe) ListReversals(ctx context.Context, externalTransferID string) ([]ReversalSnapshot, error) {
@@ -238,7 +398,11 @@ func (s *Stripe) ListReversals(ctx context.Context, externalTransferID string) (
 	}
 	out := make([]ReversalSnapshot, len(list))
 	for i, r := range list {
-		out[i] = ReversalSnapshot{ExternalID: r.ID, Amount: r.Amount}
+		snap, err := reversalSnapshotOf(r)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = snap
 	}
 	return out, nil
 }

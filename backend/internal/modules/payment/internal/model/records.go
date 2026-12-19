@@ -101,41 +101,6 @@ type RefundRecordPage struct {
 	Next    *RecordCursor
 }
 
-type EarningsType string
-
-const (
-	EarningsOrder EarningsType = "ORDER"
-
-	EarningsRefund EarningsType = "REFUND"
-
-	EarningsTransfer EarningsType = "TRANSFER"
-
-	EarningsReversal EarningsType = "REVERSAL"
-)
-
-func EarningsTypeValues() []EarningsType {
-	return []EarningsType{EarningsOrder, EarningsRefund, EarningsTransfer, EarningsReversal}
-}
-
-type EarningsEntry struct {
-	ID        uuid.UUID
-	Type      EarningsType
-	OrderNo   string
-	Amount    int64
-	CreatedAt time.Time
-}
-
-type EarningsFilter struct {
-	OrderNo string
-	From    *time.Time
-	To      *time.Time
-}
-
-type EarningsPage struct {
-	Entries []EarningsEntry
-	Next    *RecordCursor
-}
-
 type EarningsHoldReason string
 
 const (
@@ -145,7 +110,6 @@ const (
 )
 
 type OrderEarnings struct {
-	Entries   []EarningsEntry
 	NetAmount int64
 
 	Outstanding *int64

@@ -45,12 +45,13 @@ const (
 
 	LookupFailureLimit = 5
 
-	EventRetention      = 30 * 24 * time.Hour
-	syncProcessor       = "payment.charge_sync"
-	eventProcessor      = "payment.charge_event"
-	failedRefused       = "provider_refused"
-	failedNotFound      = "provider_not_found"
-	failedFullyRefunded = "fully_refunded"
+	EventRetention       = 30 * 24 * time.Hour
+	syncProcessor        = "payment.charge_sync"
+	eventProcessor       = "payment.charge_event"
+	failedRefused        = "provider_refused"
+	failedAmountTooSmall = "amount_too_small"
+	failedNotFound       = "provider_not_found"
+	failedFullyRefunded  = "fully_refunded"
 )
 
 const _ = uint64(IdempotencyRetention - ResendWindow - 1)
@@ -140,6 +141,9 @@ func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orderNos []s
 	if row.Status == string(model.PaymentCreating) {
 		return s.createInRequest(ctx, row)
 	}
+	if err := amountTooSmallRefusal(row); err != nil {
+		return model.Payment{}, err
+	}
 	return s.view(ctx, row)
 }
 
@@ -190,12 +194,15 @@ func (s *Service) ensureRowOnce(ctx context.Context, buyerID int64, orders []Ord
 					return err
 				}
 			}
+			if err := sameCurrency(orders); err != nil {
+				return err
+			}
 			paymentID := s.d.NewID()
 			if err := q.InsertPayment(ctx, newPaymentParams(paymentID, buyerID, orders, s.d.Provider.Name(), now)); err != nil {
 				return err
 			}
 			for _, order := range orders {
-				n, err := q.InsertPaymentOrder(ctx, store.InsertPaymentOrderParams{ID: s.d.NewID(), PaymentID: paymentID, OrderNo: order.OrderNo, StoreID: order.StoreID, Amount: order.Amount, Now: now})
+				n, err := q.InsertPaymentOrder(ctx, store.InsertPaymentOrderParams{ID: s.d.NewID(), PaymentID: paymentID, OrderNo: order.OrderNo, StoreID: order.StoreID, Amount: order.Amount, Currency: order.Currency, Now: now})
 				if err != nil {
 					return err
 				}
@@ -298,7 +305,7 @@ func sameTerms(stored []store.PaymentPaymentOrder, orders []Order) bool {
 	}
 	for _, order := range orders {
 		o, ok := byNo[order.OrderNo]
-		if !ok || o.StoreID != order.StoreID || o.Amount != order.Amount {
+		if !ok || o.StoreID != order.StoreID || o.Amount != order.Amount || o.Currency != order.Currency {
 			return false
 		}
 	}
@@ -323,6 +330,18 @@ func orderRefusal(order Order) error {
 	if order.Amount <= 0 {
 		return apperr.FailedPrecondition("零元訂單不經金流商付款")
 	}
+	if order.Currency == "" {
+		return apperr.FailedPrecondition("訂單沒有幣別")
+	}
+	return nil
+}
+
+func sameCurrency(orders []Order) error {
+	for _, o := range orders[1:] {
+		if o.Currency != orders[0].Currency {
+			return apperr.FailedPrecondition("一筆付款只能有一種幣別")
+		}
+	}
 	return nil
 }
 
@@ -343,7 +362,17 @@ func (s *Service) createInRequest(ctx context.Context, row store.PaymentPayment)
 		}
 		s.d.Logger.WarnContext(ctx, "payment：請求內建立後讀不到 client_secret，由 client 重讀", "payment_id", row.ID.String(), "err", verr)
 	}
+	if err := amountTooSmallRefusal(res.row); err != nil {
+		return model.Payment{}, err
+	}
 	return s.toModelWithOrders(ctx, res.row, res.clientSecret)
+}
+
+func amountTooSmallRefusal(row store.PaymentPayment) error {
+	if row.Status == string(model.PaymentCreateFailed) && row.FailureReason != nil && *row.FailureReason == failedAmountTooSmall {
+		return apperr.FailedPrecondition("the amount is below the provider minimum").WithReason(apperr.ReasonPaymentAmountTooSmall)
+	}
+	return nil
 }
 
 func (s *Service) GetPayment(ctx context.Context, buyerID int64, orderNo string) (model.Payment, error) {

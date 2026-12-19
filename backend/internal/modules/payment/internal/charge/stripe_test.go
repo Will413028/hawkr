@@ -182,19 +182,19 @@ func withID(obj map[string]any, id string) map[string]any {
 func stripeCalls(a *Stripe) map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
 		"CreatePayment": func(ctx context.Context) error {
-			_, err := a.CreatePayment(ctx, CreateInput{PaymentID: uuid.NewV4(), OrderNos: []string{"order_A"}, Amount: 10000, TransferGroup: "group_A", IdempotencyKey: stripeTestAttemptID})
+			_, err := a.CreatePayment(ctx, CreateInput{Currency: "TWD", PaymentID: uuid.NewV4(), OrderNos: []string{"order_A"}, Amount: 10000, TransferGroup: "group_A", IdempotencyKey: stripeTestAttemptID})
 			return err
 		},
 		"CreateRefund": func(ctx context.Context) error {
-			_, err := a.CreateRefund(ctx, RefundInput{ExternalPaymentID: "pi_x", Amount: 3000, IdempotencyKey: stripeTestAttemptID})
+			_, err := a.CreateRefund(ctx, RefundInput{Currency: "TWD", ExternalPaymentID: "pi_x", Amount: 3000, IdempotencyKey: stripeTestAttemptID})
 			return err
 		},
 		"CreateTransfer": func(ctx context.Context) error {
-			_, err := a.CreateTransfer(ctx, TransferInput{Amount: 9000, SourceChargeID: "ch_x", DestinationAccountID: "acct_x", TransferGroup: "order_A", IdempotencyKey: stripeTestAttemptID})
+			_, err := a.CreateTransfer(ctx, TransferInput{Currency: "USD", Amount: 9000, SourceChargeID: "ch_x", DestinationAccountID: "acct_x", TransferGroup: "order_A", IdempotencyKey: stripeTestAttemptID})
 			return err
 		},
 		"ReverseTransfer": func(ctx context.Context) error {
-			_, err := a.ReverseTransfer(ctx, ReversalInput{ExternalTransferID: "tr_x", Amount: 3000, IdempotencyKey: stripeTestAttemptID})
+			_, err := a.ReverseTransfer(ctx, ReversalInput{Currency: "USD", ExternalTransferID: "tr_x", Amount: 3000, IdempotencyKey: stripeTestAttemptID})
 			return err
 		},
 	}
@@ -400,17 +400,17 @@ func TestStripeEveryOutboundCallCarriesADeadline(t *testing.T) {
 	}
 }
 
-func TestStripeCreatePaymentSendsCentsUSDGroupMetadataAndKey(t *testing.T) {
+func TestStripeCreatePaymentSendsTWDInStripeMinorUnitsGroupMetadataAndKey(t *testing.T) {
 	pi := loadFixture(t, "payment_intent_confirmed_expanded")
 	rig := newStripeRig(t, fixed(pi))
 	pid := uuid.NewV4()
-	snap, err := rig.adapter.CreatePayment(t.Context(), CreateInput{PaymentID: pid, OrderNos: []string{"order_A", "order_B"}, Amount: 10000, Description: "desc", TransferGroup: "group_A", IdempotencyKey: stripeTestAttemptID})
+	snap, err := rig.adapter.CreatePayment(t.Context(), CreateInput{Currency: "TWD", PaymentID: pid, OrderNos: []string{"order_A", "order_B"}, Amount: 100, Description: "desc", TransferGroup: "group_A", IdempotencyKey: stripeTestAttemptID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	req := rig.last(t)
 	want := map[string]string{
-		"amount": "10000", "currency": "usd", "transfer_group": "group_A", "description": "desc",
+		"amount": "10000", "currency": "twd", "transfer_group": "group_A", "description": "desc",
 		"metadata[attempt_id]": stripeTestAttemptID, "metadata[payment_id]": pid.String(), "metadata[order_count]": "2", "metadata[order_nos]": "order_A,order_B",
 		"automatic_payment_methods[enabled]": "true",
 	}
@@ -423,7 +423,7 @@ func TestStripeCreatePaymentSendsCentsUSDGroupMetadataAndKey(t *testing.T) {
 		t.Errorf("request = %s %s key %q", req.Method, req.Path, req.Header.Get("Idempotency-Key"))
 	}
 	obj := pi.object(t)
-	if snap.ExternalID != obj["id"] || snap.State != StateSucceeded || snap.Amount != 10000 || snap.ClientSecret == "" {
+	if snap.ExternalID != obj["id"] || snap.State != StateSucceeded || snap.Amount != 10000 || snap.Currency != "USD" || snap.ClientSecret == "" {
 		t.Errorf("snapshot = %+v", snap)
 	}
 	charge := obj["latest_charge"].(map[string]any)
@@ -438,7 +438,7 @@ func TestStripeTransferRefundAndReversalRequestsAndSnapshots(t *testing.T) {
 	rv := loadFixture(t, "transfer_reversal_partial")
 
 	rig := newStripeRig(t, fixed(tr))
-	ts, err := rig.adapter.CreateTransfer(t.Context(), TransferInput{Amount: 9000, SourceChargeID: "ch_src", DestinationAccountID: "acct_dst", TransferGroup: "order_A", IdempotencyKey: stripeTestAttemptID})
+	ts, err := rig.adapter.CreateTransfer(t.Context(), TransferInput{Currency: "USD", Amount: 9000, SourceChargeID: "ch_src", DestinationAccountID: "acct_dst", TransferGroup: "order_A", IdempotencyKey: stripeTestAttemptID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +456,7 @@ func TestStripeTransferRefundAndReversalRequestsAndSnapshots(t *testing.T) {
 	}
 
 	rig = newStripeRig(t, fixed(re))
-	rs, err := rig.adapter.CreateRefund(t.Context(), RefundInput{ExternalPaymentID: "pi_src", Amount: 3000, IdempotencyKey: stripeTestAttemptID})
+	rs, err := rig.adapter.CreateRefund(t.Context(), RefundInput{Currency: "TWD", ExternalPaymentID: "pi_src", Amount: 30, IdempotencyKey: stripeTestAttemptID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,7 +469,7 @@ func TestStripeTransferRefundAndReversalRequestsAndSnapshots(t *testing.T) {
 	}
 
 	rig = newStripeRig(t, fixed(rv))
-	rvs, err := rig.adapter.ReverseTransfer(t.Context(), ReversalInput{ExternalTransferID: "tr_src", Amount: 3000, IdempotencyKey: stripeTestAttemptID})
+	rvs, err := rig.adapter.ReverseTransfer(t.Context(), ReversalInput{Currency: "USD", ExternalTransferID: "tr_src", Amount: 3000, IdempotencyKey: stripeTestAttemptID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -521,8 +521,8 @@ func TestStripePaymentIntentWithoutExpandedChargeHasNoPaidAt(t *testing.T) {
 	}
 	req := newStripeRig(t, fixed(loadFixture(t, "payment_intent_confirmed")))
 	_, _ = req.adapter.GetPayment(t.Context(), "pi_x")
-	if got := expandValues(req.last(t).Query); len(got) != 1 || got[0] != "latest_charge" {
-		t.Fatalf("GetPayment must expand latest_charge, expand = %v", got)
+	if got := expandValues(req.last(t).Query); len(got) != 1 || got[0] != "latest_charge.balance_transaction" {
+		t.Fatalf("GetPayment must expand the charge's balance transaction, expand = %v", got)
 	}
 }
 
@@ -682,6 +682,10 @@ func TestStripeFindRefundAndReversalListTheirParent(t *testing.T) {
 	rv := loadFixture(t, "transfer_reversal_partial").object(t)
 	rig := newStripeRig(t, func(w http.ResponseWriter, req recordedRequest) {
 		w.Header().Set("Content-Type", "application/json")
+		if req.Path == "/v1/refunds/re_hit" {
+			_, _ = w.Write(mustJSON(t, withID(re, "re_hit")))
+			return
+		}
 		if req.Path == "/v1/refunds" {
 			if req.Query.Get("payment_intent") != "pi_src" {
 				_, _ = w.Write(listBody(t, false, withMeta(withID(re, "re_other_payment"), stripeTestAttemptID)))
@@ -745,7 +749,7 @@ func TestStripeFindPaymentPagesAndNeverClaimsAbsenceWhenItCannotFinish(t *testin
 		if err != nil || !found || snap.ExternalID != "pi_page2" || snap.State != StateSucceeded {
 			t.Fatalf("snap %+v found %v err %v", snap, found, err)
 		}
-		if got := expandValues(rig.last(t).Query); len(got) != 1 || got[0] != "data.latest_charge" {
+		if got := expandValues(rig.last(t).Query); len(got) != 1 || got[0] != "data.latest_charge.balance_transaction" {
 			t.Errorf("expand = %v", got)
 		}
 	})
@@ -884,7 +888,7 @@ func TestStripeParseEvent(t *testing.T) {
 	if ev, err := a.ParseEvent(h, body); err != nil || ev != (Event{ID: "evt_2", Kind: EventRefund, ObjectID: "re_1"}) {
 		t.Errorf("refund event = %+v, %v", ev, err)
 	}
-	for _, objectType := range []string{"transfer", "transfer_reversal", "charge"} {
+	for _, objectType := range []string{"transfer", "transfer_reversal", "balance_transaction"} {
 		h, body = signedPaymentEvent(t, stripeTestWebhook, paymentEventPayload("evt_3", objectType+".created", objectType, "x_1"))
 		if _, err := a.ParseEvent(h, body); !errors.Is(err, ErrIgnoredEvent) {
 			t.Errorf("%s event err = %v, want ErrIgnoredEvent", objectType, err)

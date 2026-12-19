@@ -81,7 +81,7 @@ func fakePaid(t *testing.T, f *Fake, amount int64) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	snap, err := f.CreatePayment(ctx, CreateInput{PaymentID: uuid.NewV7(), OrderNos: []string{"O"}, Amount: amount, Description: "d", TransferGroup: "O", IdempotencyKey: uuid.NewV7().String()})
+	snap, err := f.CreatePayment(ctx, CreateInput{Currency: "TWD", PaymentID: uuid.NewV7(), OrderNos: []string{"O"}, Amount: amount, Description: "d", TransferGroup: "O", IdempotencyKey: uuid.NewV7().String()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestTheFakeDrivesEveryRefundOutcomeAndLookup(t *testing.T) {
 	f := NewFake()
 	pi := fakePaid(t, f, 100)
 	f.NextRefundState(RefundPending)
-	snap, err := f.CreateRefund(ctx, RefundInput{ExternalPaymentID: pi, Amount: 60, IdempotencyKey: "k1"})
+	snap, err := f.CreateRefund(ctx, RefundInput{Currency: "TWD", ExternalPaymentID: pi, Amount: 60, IdempotencyKey: "k1"})
 	if err != nil || snap.State != RefundPending {
 		t.Fatalf("處理中：%+v %v", snap, err)
 	}
@@ -109,14 +109,14 @@ func TestTheFakeDrivesEveryRefundOutcomeAndLookup(t *testing.T) {
 		t.Fatalf("失敗：%+v", got)
 	}
 	f.NextRefundState(RefundSucceeded)
-	if _, err := f.CreateRefund(ctx, RefundInput{ExternalPaymentID: pi, Amount: 70, IdempotencyKey: "k3"}); err != nil {
+	if _, err := f.CreateRefund(ctx, RefundInput{Currency: "TWD", ExternalPaymentID: pi, Amount: 70, IdempotencyKey: "k3"}); err != nil {
 		t.Fatalf("k1 失敗後額度釋出：%v", err)
 	}
-	if _, err := f.CreateRefund(ctx, RefundInput{ExternalPaymentID: pi, Amount: 31, IdempotencyKey: "k4"}); !errors.Is(err, ErrPermanent) {
+	if _, err := f.CreateRefund(ctx, RefundInput{Currency: "TWD", ExternalPaymentID: pi, Amount: 31, IdempotencyKey: "k4"}); !errors.Is(err, ErrPermanent) {
 		t.Fatalf("累計超過付款：%v", err)
 	}
 	f.FailRefundAfterCreate(errors.New("回應逾時"))
-	if _, err := f.CreateRefund(ctx, RefundInput{ExternalPaymentID: pi, Amount: 30, IdempotencyKey: "k5"}); err == nil {
+	if _, err := f.CreateRefund(ctx, RefundInput{Currency: "TWD", ExternalPaymentID: pi, Amount: 30, IdempotencyKey: "k5"}); err == nil {
 		t.Fatal("回應遺失沒有回錯誤")
 	}
 	if found, ok, err := f.FindRefund(ctx, pi, "k5", time.Time{}); err != nil || !ok || found.Amount != 30 {
@@ -130,7 +130,7 @@ func TestTheFakeDrivesEveryRefundOutcomeAndLookup(t *testing.T) {
 		t.Fatal("注入的查回失敗沒有回錯誤")
 	}
 	f.FailRefund(fmt.Errorf("%w：429", ErrRetryableRefusal))
-	if _, err := f.CreateRefund(ctx, RefundInput{ExternalPaymentID: pi, Amount: 1, IdempotencyKey: "k6"}); !errors.Is(err, ErrRetryableRefusal) {
+	if _, err := f.CreateRefund(ctx, RefundInput{Currency: "TWD", ExternalPaymentID: pi, Amount: 1, IdempotencyKey: "k6"}); !errors.Is(err, ErrRetryableRefusal) {
 		t.Fatalf("可重試拒絕：%v", err)
 	}
 	if got := f.RefundKeys(); len(got) != 5 || f.RefundCalls() != 5 || f.Refunds() != 3 {
@@ -161,10 +161,10 @@ func TestTheFakeRefusesAHugeRefundAfterAnExistingOneInsteadOfOverflowing(t *test
 	defer cancel()
 	f := NewFake()
 	pi := fakePaid(t, f, 100)
-	if _, err := f.CreateRefund(ctx, RefundInput{ExternalPaymentID: pi, Amount: 40, IdempotencyKey: "a"}); err != nil {
+	if _, err := f.CreateRefund(ctx, RefundInput{Currency: "TWD", ExternalPaymentID: pi, Amount: 40, IdempotencyKey: "a"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.CreateRefund(ctx, RefundInput{ExternalPaymentID: pi, Amount: math.MaxInt64, IdempotencyKey: "b"}); !errors.Is(err, ErrPermanent) {
+	if _, err := f.CreateRefund(ctx, RefundInput{Currency: "TWD", ExternalPaymentID: pi, Amount: math.MaxInt64, IdempotencyKey: "b"}); !errors.Is(err, ErrPermanent) {
 		t.Fatalf("巨額退款：%v", err)
 	}
 }

@@ -344,6 +344,7 @@ const (
 	SettlePlatformBalance   = model.SettlePlatformBalance
 	SettleProviderThrottled = model.SettleProviderThrottled
 	SettleReconcileError    = model.SettleReconcileError
+	SettleSourceCapacity    = model.SettleSourceCapacity
 )
 
 var ErrChargeRetryableRefusal = charge.ErrRetryableRefusal
@@ -429,6 +430,18 @@ func (m *Module) CreatePaymentIntent(ctx context.Context, paymentID uuid.UUID, f
 
 func (m *Module) SyncPayment(ctx context.Context, paymentID uuid.UUID) (again bool, err error) {
 	return m.charges.Sync(ctx, paymentID)
+}
+
+func (m *Module) SyncPaymentJob(ctx context.Context, paymentID uuid.UUID) (time.Duration, error) {
+	return m.charges.SyncJob(ctx, paymentID)
+}
+
+func (m *Module) RefundSettlementWait(ctx context.Context, refundID uuid.UUID) (time.Duration, error) {
+	return m.charges.RefundSettlementWait(ctx, refundID)
+}
+
+func (m *Module) PaymentSettlementWait(ctx context.Context, paymentID uuid.UUID) (time.Duration, error) {
+	return m.charges.SettlementWait(ctx, paymentID)
 }
 
 func (m *Module) CancelPaymentAttempt(ctx context.Context, attemptID uuid.UUID) error {
@@ -565,25 +578,8 @@ func (m *Module) ListPaymentRefunds(ctx context.Context, f RefundFilter, after *
 }
 
 type (
-	EarningsEntry  = model.EarningsEntry
-	EarningsType   = model.EarningsType
-	EarningsFilter = model.EarningsFilter
-	EarningsPage   = model.EarningsPage
-	OrderEarnings  = model.OrderEarnings
+	OrderEarnings = model.OrderEarnings
 )
-
-const (
-	EarningsTransfer = model.EarningsTransfer
-	EarningsReversal = model.EarningsReversal
-	EarningsOrder    = model.EarningsOrder
-	EarningsRefund   = model.EarningsRefund
-)
-
-func EarningsTypeValues() []EarningsType { return model.EarningsTypeValues() }
-
-func (m *Module) ListEarnings(ctx context.Context, storeID int64, f EarningsFilter, after *RecordCursor, size int32) (EarningsPage, error) {
-	return m.charges.ListEarnings(ctx, storeID, f, after, size)
-}
 
 func (m *Module) OrderEarnings(ctx context.Context, storeID int64, orderNo string) (OrderEarnings, error) {
 	return m.charges.OrderEarnings(ctx, storeID, orderNo)

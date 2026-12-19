@@ -7,6 +7,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/paymentrelay"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -16,7 +17,25 @@ type paymentOrdersClient interface {
 	OrderForPayment(ctx context.Context, orderNo string) (orderservice.PaymentOrder, error)
 }
 
-type paymentOrders struct{ client paymentOrdersClient }
+type storeCurrencies interface {
+	StoreCurrency(ctx context.Context, storeID int64) (string, error)
+}
+
+type sellerStoreCurrencies struct{ module *seller.Module }
+
+func (l *sellerStoreCurrencies) bind(module *seller.Module) { l.module = module }
+
+func (l *sellerStoreCurrencies) StoreCurrency(ctx context.Context, storeID int64) (string, error) {
+	if l.module == nil {
+		return "", errors.New("payment: store currency lookup is not bound")
+	}
+	return l.module.StoreCurrency(ctx, storeID)
+}
+
+type paymentOrders struct {
+	client     paymentOrdersClient
+	currencies storeCurrencies
+}
 
 func (o paymentOrders) OrderForPayment(ctx context.Context, orderNo string) (payment.PaymentOrder, error) {
 	order, err := o.client.OrderForPayment(ctx, orderNo)
@@ -26,8 +45,12 @@ func (o paymentOrders) OrderForPayment(ctx context.Context, orderNo string) (pay
 	if err != nil {
 		return payment.PaymentOrder{}, apperr.Unavailable("訂單服務暫時無法使用：%v", err)
 	}
+	currency, err := o.currencies.StoreCurrency(ctx, order.StoreID)
+	if err != nil {
+		return payment.PaymentOrder{}, err
+	}
 	return payment.PaymentOrder{
-		OrderNo: order.OrderNo, BuyerID: order.BuyerID, StoreID: order.StoreID, Amount: order.Amount, Payable: order.Payable, Description: order.ProductName,
+		OrderNo: order.OrderNo, BuyerID: order.BuyerID, StoreID: order.StoreID, Amount: order.Amount, Currency: currency, Payable: order.Payable, Description: order.ProductName,
 	}, nil
 }
 

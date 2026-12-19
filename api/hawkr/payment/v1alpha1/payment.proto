@@ -154,6 +154,7 @@ enum SettlementBlockedReason {
   SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE = 4;
   SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED = 5;
   SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR = 6;
+  SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY = 7;
 }
 
 enum EarningsHoldReason {
@@ -189,24 +190,4 @@ enum PaymentAnomalyResolutionReason {
   PAYMENT_ANOMALY_RESOLUTION_REASON_DUPLICATE = 3;
   // 其他原因，細節寫在備註（搭配任一結果）。
   PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER = 4;
-}
-
-enum EarningsEntryType {
-  EARNINGS_ENTRY_TYPE_UNSPECIFIED = 0;
-  EARNINGS_ENTRY_TYPE_TRANSFER = 1;
-  EARNINGS_ENTRY_TYPE_REVERSAL = 2;
-  EARNINGS_ENTRY_TYPE_ORDER = 3;
-  EARNINGS_ENTRY_TYPE_REFUND = 4;
-}
-
-// EarningsEntry 是賣家入帳帳本的一列：一件已成立的錢的事實，即訂單收入、金流商已接受的退款、成功的轉帳或收回。不帶金流商的物件 ID。
-message EarningsEntry {
-  // 列的識別（訂單應收、退款、轉帳或收回各自的紀錄 ID），不是訂單編號。
-  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
-  EarningsEntryType type = 2;
-  string order_no = 3;
-  // 新台幣元，帶正負：ORDER 與 TRANSFER 為正，REFUND 與 REVERSAL 為負。
-  int64 amount = 4;
-  // 這一列記錄的時間。
-  google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

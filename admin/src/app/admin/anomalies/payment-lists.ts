@@ -162,6 +162,7 @@ export const BLOCKED_REASON_OPTIONS: readonly SettlementBlockedReason[] = [
 	SettlementBlockedReason.PROVIDER_THROTTLED,
 	SettlementBlockedReason.RECONCILE_ERROR,
 	SettlementBlockedReason.FACTS_PENDING,
+	SettlementBlockedReason.SOURCE_CAPACITY,
 ];
 
 export function paymentStatusText(status: PaymentStatus): string {

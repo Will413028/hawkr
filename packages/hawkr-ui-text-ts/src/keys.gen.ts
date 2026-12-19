@@ -15,7 +15,7 @@ import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/disc
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
-import type { EarningsEntryType, EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
@@ -247,10 +247,6 @@ export type UiTextKey =
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_INBOX"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH"
-	| "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_ORDER"
-	| "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REFUND"
-	| "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL"
-	| "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TRANSFER"
 	| "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE"
 	| "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PROCESSING"
 	| "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED"
@@ -293,6 +289,7 @@ export type UiTextKey =
 	| "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED"
 	| "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED"
 	| "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR"
+	| "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY"
 	| "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED"
 	| "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_TERMINAL"
 	| "procurement.CancelDisposition.CANCEL_DISPOSITION_REQUESTED"
@@ -1148,19 +1145,6 @@ export function notificationNotificationChannel(v: NotificationChannel): UiMessa
 	return { key };
 }
 
-const PAYMENT_EARNINGS_ENTRY_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TRANSFER",
-	2: "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL",
-	3: "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_ORDER",
-	4: "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REFUND",
-};
-
-export function paymentEarningsEntryType(v: EarningsEntryType): UiMessage | undefined {
-	const key = PAYMENT_EARNINGS_ENTRY_TYPE[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
 const PAYMENT_EARNINGS_HOLD_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE",
 	2: "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PROCESSING",
@@ -1294,6 +1278,7 @@ const PAYMENT_SETTLEMENT_BLOCKED_REASON: Readonly<Partial<Record<number, UiTextK
 	4: "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE",
 	5: "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED",
 	6: "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR",
+	7: "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY",
 };
 
 export function paymentSettlementBlockedReason(v: SettlementBlockedReason): UiMessage | undefined {

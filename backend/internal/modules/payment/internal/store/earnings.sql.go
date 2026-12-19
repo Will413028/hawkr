@@ -30,84 +30,8 @@ func (q *Queries) SellerHasOrderPayment(ctx context.Context, arg SellerHasOrderP
 	return found, err
 }
 
-const sellerListEarnings = `-- name: SellerListEarnings :many
-SELECT e.id, e.kind, e.order_no, e.amount, e.created_at
-FROM (
-    SELECT o.id, 'ORDER'::text AS kind, o.order_no, o.amount::bigint AS amount, p.paid_at AS created_at
-    FROM payment.payment_orders o
-    JOIN payment.payments p ON p.id = o.payment_id
-    WHERE o.store_id = $1::bigint AND p.status = 'SUCCEEDED'
-    UNION ALL
-    SELECT r.id, 'REFUND'::text, o.order_no, (-r.amount)::bigint, r.created_at
-    FROM payment.refunds r
-    JOIN payment.payment_orders o ON o.id = r.payment_order_id
-    WHERE o.store_id = $1::bigint AND r.status IN ('REFUNDING', 'SUCCEEDED')
-    UNION ALL
-    SELECT m.id, m.kind::text, o.order_no, (CASE WHEN m.kind = 'TRANSFER' THEN m.amount ELSE -m.amount END)::bigint, m.created_at
-    FROM payment.movements m
-    JOIN payment.payment_orders o ON o.id = m.payment_order_id
-    WHERE o.store_id = $1::bigint AND m.status = 'SUCCEEDED'
-) e
-WHERE ($2::text = '' OR e.order_no = $2::text)
-  AND ($3::timestamptz IS NULL OR e.created_at >= $3::timestamptz)
-  AND ($4::timestamptz IS NULL OR e.created_at < $4::timestamptz)
-  AND e.id < $5::uuid
-ORDER BY e.id DESC
-LIMIT $6::int
-`
-
-type SellerListEarningsParams struct {
-	StoreID  int64
-	OrderNo  string
-	FromTime *time.Time
-	ToTime   *time.Time
-	AfterID  uuid.UUID
-	MaxRows  int32
-}
-
-type SellerListEarningsRow struct {
-	ID        uuid.UUID
-	Kind      string
-	OrderNo   string
-	Amount    int64
-	CreatedAt *time.Time
-}
-
-func (q *Queries) SellerListEarnings(ctx context.Context, arg SellerListEarningsParams) ([]SellerListEarningsRow, error) {
-	rows, err := q.db.Query(ctx, sellerListEarnings,
-		arg.StoreID,
-		arg.OrderNo,
-		arg.FromTime,
-		arg.ToTime,
-		arg.AfterID,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SellerListEarningsRow{}
-	for rows.Next() {
-		var i SellerListEarningsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Kind,
-			&i.OrderNo,
-			&i.Amount,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const sellerOrderSettlement = `-- name: SellerOrderSettlement :one
-SELECT o.id, o.amount, o.released_at, o.settle_blocked_reason
+SELECT o.id, o.payment_id, o.amount, o.settlement_net, o.released_at, o.settle_blocked_reason
 FROM payment.payment_orders o
 WHERE o.store_id = $1::bigint AND o.order_no = $2::text
 `
@@ -119,7 +43,9 @@ type SellerOrderSettlementParams struct {
 
 type SellerOrderSettlementRow struct {
 	ID                  uuid.UUID
+	PaymentID           uuid.UUID
 	Amount              int64
+	SettlementNet       *int64
 	ReleasedAt          *time.Time
 	SettleBlockedReason *string
 }
@@ -129,7 +55,9 @@ func (q *Queries) SellerOrderSettlement(ctx context.Context, arg SellerOrderSett
 	var i SellerOrderSettlementRow
 	err := row.Scan(
 		&i.ID,
+		&i.PaymentID,
 		&i.Amount,
+		&i.SettlementNet,
 		&i.ReleasedAt,
 		&i.SettleBlockedReason,
 	)

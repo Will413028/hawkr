@@ -39,7 +39,7 @@ func TestCampaignOutputCarriesTheCampaignCurrencyOnEveryAmount(t *testing.T) {
 
 func TestCampaignOutputFailsWhenTheStoredCurrencyIsNotInTheTable(t *testing.T) {
 	c := campaign()
-	c.Currency = "USD"
+	c.Currency = "JPY"
 	if _, err := toCampaign(c, nil); err == nil {
 		t.Fatal("活動幣別不在平台幣別表時輸出要失敗，不能送出沒有幣別的金額")
 	}

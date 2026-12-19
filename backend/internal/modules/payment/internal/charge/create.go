@@ -83,12 +83,15 @@ func (s *Service) create(ctx context.Context, paymentID uuid.UUID, timeout time.
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	snap, err := p.CreatePayment(callCtx, CreateInput{
-		PaymentID: called.ID, OrderNos: orderNos, Amount: called.Amount, Description: called.Description,
+		PaymentID: called.ID, OrderNos: orderNos, Amount: called.Amount, Currency: called.Currency, Description: called.Description,
 		TransferGroup: TransferGroupOf(called.ID), IdempotencyKey: called.CreateIdempotencyKey.String(),
 	})
 	switch s.classify(ctx, "create_payment", err) {
 	case callRefused:
 		s.d.Logger.WarnContext(ctx, "payment：provider 永久拒絕建立 PaymentIntent", "payment_id", paymentID.String(), "err", err)
+		if errors.Is(err, ErrAmountTooSmall) {
+			return s.failCreate(ctx, paymentID, failedAmountTooSmall)
+		}
 		return s.failCreate(ctx, paymentID, failedRefused)
 	case callRetryable:
 		if !firstCall(row.CreateCalledAt, called.CreateCalledAt, now) {
@@ -314,6 +317,9 @@ func (s *Service) applySnapshot(ctx context.Context, paymentID, attemptID uuid.U
 	if snap.Amount != locked.Amount {
 		return applyResult{row: locked}, fmt.Errorf("%w：provider 的金額 %d 與列上的 %d 不同", ErrAnomaly, snap.Amount, locked.Amount)
 	}
+	if snap.Currency != locked.Currency {
+		return applyResult{row: locked}, fmt.Errorf("%w：provider 的幣別 %q 與列上的 %q 不同", ErrAnomaly, snap.Currency, locked.Currency)
+	}
 	if !snap.State.Valid() {
 		return applyResult{row: locked}, errUnknownState
 	}
@@ -358,6 +364,14 @@ func (s *Service) writeRow(ctx context.Context, q *store.Queries, locked store.P
 	written, err := q.ApplyPaymentIntentSnapshot(ctx, params)
 	if err != nil {
 		return applyResult{}, err
+	}
+	if next == model.PaymentSucceeded {
+		if err := s.recordPaymentSettlement(ctx, q, written, snap); err != nil {
+			if !errors.Is(err, ErrAnomaly) {
+				return applyResult{}, err
+			}
+			s.d.Logger.WarnContext(ctx, "payment：入帳事實不可用，付款照常成功，對平等入帳事實", "payment_id", written.ID.String(), "err", err)
+		}
 	}
 	if next != model.PaymentStatus(locked.Status) {
 		orders, oerr := q.PaymentOrdersOfPayment(ctx, written.ID)

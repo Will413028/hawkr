@@ -2,6 +2,7 @@ package stripe
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -31,6 +32,49 @@ type PaymentIntentInput struct {
 	Metadata map[string]string
 }
 
+type BalanceTransaction struct {
+	ID           string
+	Currency     string
+	Amount       int64
+	Fee          int64
+	ExchangeRate string
+}
+
+func balanceTransactionOf(bt *sdk.BalanceTransaction, rate json.Number) *BalanceTransaction {
+	if bt == nil || bt.Currency == "" {
+		return nil
+	}
+	out := &BalanceTransaction{ID: bt.ID, Currency: string(bt.Currency), Amount: bt.Amount, Fee: bt.Fee}
+	out.ExchangeRate = rate.String()
+	return out
+}
+
+func rawRate(resp *sdk.APIResponse, path ...string) json.Number {
+	if resp == nil || len(resp.RawJSON) == 0 {
+		return ""
+	}
+	var cur map[string]json.RawMessage
+	if err := json.Unmarshal(resp.RawJSON, &cur); err != nil {
+		return ""
+	}
+	for _, key := range path {
+		next, ok := cur[key]
+		if !ok {
+			return ""
+		}
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal(next, &obj); err != nil {
+			return ""
+		}
+		cur = obj
+	}
+	lit, ok := cur["exchange_rate"]
+	if !ok || string(lit) == "null" {
+		return ""
+	}
+	return json.Number(lit)
+}
+
 type PaymentIntent struct {
 	ID             string
 	Status         string
@@ -39,12 +83,16 @@ type PaymentIntent struct {
 	ClientSecret   string
 	LatestChargeID string
 	PaidAt         time.Time
+	Balance        *BalanceTransaction
 
 	LastErrorCode string
 	Metadata      map[string]string
 }
 
-const expandLatestCharge = "latest_charge"
+const (
+	expandChargeBalance = "latest_charge.balance_transaction"
+	expandRefundBalance = "balance_transaction"
+)
 
 func paymentIntentOf(pi *sdk.PaymentIntent) (PaymentIntent, error) {
 	if pi == nil || pi.ID == "" {
@@ -59,6 +107,7 @@ func paymentIntentOf(pi *sdk.PaymentIntent) (PaymentIntent, error) {
 		if ch.Created != 0 {
 			out.PaidAt = time.Unix(ch.Created, 0).UTC()
 		}
+		out.Balance = balanceTransactionOf(ch.BalanceTransaction, rawRate(pi.LastResponse, "latest_charge", "balance_transaction"))
 	}
 	if e := pi.LastPaymentError; e != nil {
 		out.LastErrorCode = string(e.Code)
@@ -93,7 +142,7 @@ func (c *Client) CreatePaymentIntent(ctx context.Context, in PaymentIntentInput)
 
 func (c *Client) GetPaymentIntent(ctx context.Context, id string) (PaymentIntent, error) {
 	params := &sdk.PaymentIntentRetrieveParams{}
-	params.AddExpand(expandLatestCharge)
+	params.AddExpand(expandChargeBalance)
 	var out *sdk.PaymentIntent
 	if err := c.call(ctx, func(ctx context.Context) (err error) {
 		out, err = c.sdk.V1PaymentIntents.Retrieve(ctx, id, params)
@@ -106,7 +155,7 @@ func (c *Client) GetPaymentIntent(ctx context.Context, id string) (PaymentIntent
 
 func (c *Client) CancelPaymentIntent(ctx context.Context, id string) (PaymentIntent, error) {
 	params := &sdk.PaymentIntentCancelParams{}
-	params.AddExpand(expandLatestCharge)
+	params.AddExpand(expandChargeBalance)
 	var out *sdk.PaymentIntent
 	if err := c.call(ctx, func(ctx context.Context) (err error) {
 		out, err = c.sdk.V1PaymentIntents.Cancel(ctx, id, params)
@@ -127,7 +176,7 @@ func (c *Client) FindPaymentIntentByAttempt(ctx context.Context, attemptID strin
 		params := &sdk.PaymentIntentListParams{CreatedRange: created}
 		params.Limit = sdk.Int64(listPageLimit)
 		params.Single = true
-		params.AddExpand("data." + expandLatestCharge)
+		params.AddExpand("data." + expandChargeBalance)
 		if after != "" {
 			params.StartingAfter = sdk.String(after)
 		}
@@ -150,7 +199,9 @@ type Refund struct {
 	ID            string
 	Status        string
 	Amount        int64
+	Currency      string
 	FailureReason string
+	Balance       *BalanceTransaction
 	Metadata      map[string]string
 }
 
@@ -158,7 +209,7 @@ func refundOf(r *sdk.Refund) (Refund, error) {
 	if r == nil || r.ID == "" {
 		return Refund{}, errors.New("stripe：退款的回應沒有 id")
 	}
-	return Refund{ID: r.ID, Status: string(r.Status), Amount: r.Amount, FailureReason: string(r.FailureReason), Metadata: r.Metadata}, nil
+	return Refund{ID: r.ID, Status: string(r.Status), Amount: r.Amount, Currency: string(r.Currency), FailureReason: string(r.FailureReason), Balance: balanceTransactionOf(r.BalanceTransaction, rawRate(r.LastResponse, "balance_transaction")), Metadata: r.Metadata}, nil
 }
 
 func (c *Client) CreateRefund(ctx context.Context, paymentIntentID string, amount int64, idempotencyKey string) (Refund, error) {
@@ -167,6 +218,7 @@ func (c *Client) CreateRefund(ctx context.Context, paymentIntentID string, amoun
 		Amount:        sdk.Int64(amount),
 		Metadata:      withAttempt(nil, idempotencyKey),
 	}
+	params.AddExpand(expandRefundBalance)
 	params.SetIdempotencyKey(idempotencyKey)
 	var out *sdk.Refund
 	if err := c.call(ctx, func(ctx context.Context) (err error) {
@@ -179,9 +231,11 @@ func (c *Client) CreateRefund(ctx context.Context, paymentIntentID string, amoun
 }
 
 func (c *Client) GetRefund(ctx context.Context, id string) (Refund, error) {
+	params := &sdk.RefundRetrieveParams{}
+	params.AddExpand(expandRefundBalance)
 	var out *sdk.Refund
 	if err := c.call(ctx, func(ctx context.Context) (err error) {
-		out, err = c.sdk.V1Refunds.Retrieve(ctx, id, &sdk.RefundRetrieveParams{})
+		out, err = c.sdk.V1Refunds.Retrieve(ctx, id, params)
 		return err
 	}); err != nil {
 		return Refund{}, err
@@ -229,6 +283,7 @@ type TransferInput struct {
 type Transfer struct {
 	ID             string
 	Amount         int64
+	Currency       string
 	AmountReversed int64
 	Metadata       map[string]string
 }
@@ -237,7 +292,7 @@ func transferOf(t *sdk.Transfer) (Transfer, error) {
 	if t == nil || t.ID == "" {
 		return Transfer{}, errors.New("stripe：轉帳的回應沒有 id")
 	}
-	return Transfer{ID: t.ID, Amount: t.Amount, AmountReversed: t.AmountReversed, Metadata: t.Metadata}, nil
+	return Transfer{ID: t.ID, Amount: t.Amount, Currency: string(t.Currency), AmountReversed: t.AmountReversed, Metadata: t.Metadata}, nil
 }
 
 func (c *Client) CreateTransfer(ctx context.Context, in TransferInput) (Transfer, error) {
@@ -294,6 +349,7 @@ func (c *Client) FindTransferByAttempt(ctx context.Context, transferGroup, attem
 type Reversal struct {
 	ID       string
 	Amount   int64
+	Currency string
 	Metadata map[string]string
 }
 
@@ -301,7 +357,7 @@ func reversalOf(r *sdk.TransferReversal) (Reversal, error) {
 	if r == nil || r.ID == "" {
 		return Reversal{}, errors.New("stripe：轉帳撤回的回應沒有 id")
 	}
-	return Reversal{ID: r.ID, Amount: r.Amount, Metadata: r.Metadata}, nil
+	return Reversal{ID: r.ID, Amount: r.Amount, Currency: string(r.Currency), Metadata: r.Metadata}, nil
 }
 
 func (c *Client) CreateTransferReversal(ctx context.Context, transferID string, amount int64, idempotencyKey string) (Reversal, error) {

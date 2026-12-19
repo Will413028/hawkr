@@ -289,6 +289,14 @@ func ReasonOutOfStock(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個商品規格已經售完", Locale: uitext.ZhTW}
 }
 
+func ReasonPaymentAmountTooSmall(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This amount is below the minimum that can be charged.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "付款金額低於可收款的最低金額，無法付款。", Locale: uitext.ZhTW}
+}
+
 func ReasonProcurementRunInProgress(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -631,6 +639,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonOrderNotReviewable(l), true
 	case "OUT_OF_STOCK":
 		return ReasonOutOfStock(l), true
+	case "PAYMENT_AMOUNT_TOO_SMALL":
+		return ReasonPaymentAmountTooSmall(l), true
 	case "PROCUREMENT_RUN_IN_PROGRESS":
 		return ReasonProcurementRunInProgress(l), true
 	case "PRODUCT_HAS_ACTIVE_MEASURE":

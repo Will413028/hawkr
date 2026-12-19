@@ -360,12 +360,6 @@
     }
   },
   "payment": {
-    "EarningsEntryType": {
-      "EARNINGS_ENTRY_TYPE_ORDER": "Order revenue",
-      "EARNINGS_ENTRY_TYPE_REFUND": "Refund",
-      "EARNINGS_ENTRY_TYPE_REVERSAL": "Reversal",
-      "EARNINGS_ENTRY_TYPE_TRANSFER": "Transfer"
-    },
     "EarningsHoldReason": {
       "EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": "Your payout account isn't active yet. We'll transfer this once it's active.",
       "EARNINGS_HOLD_REASON_PROCESSING": "Processing. No action needed on your side."
@@ -428,7 +422,8 @@
       "SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE": "Platform balance too low (retrying)",
       "SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED": "Refused by provider",
       "SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED": "Rate limited by provider (retrying)",
-      "SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR": "System processing failed"
+      "SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR": "System processing failed",
+      "SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY": "Source capacity exhausted"
     }
   },
   "procurement": {

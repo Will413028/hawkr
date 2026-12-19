@@ -8,7 +8,7 @@ import (
 
 func TestBuyerCurrencyComesFromTheDeliveryRegionAndIsInTheCurrencyTable(t *testing.T) {
 	got := BuyerCurrency()
-	if got == "" || !money.Supported(got) {
+	if got == "" || !money.Accepted(got) {
 		t.Fatalf("送貨地 %s 的幣別 %q 不在平台幣別表", DeliveryRegion, got)
 	}
 	want, ok := money.CurrencyForRegion(DeliveryRegion)

@@ -54,6 +54,7 @@ func classifyMovementCall(err error) (moveOutcome, string) {
 type movementSnapshot struct {
 	externalID string
 	amount     int64
+	currency   string
 }
 
 func (s *Service) SendMovement(ctx context.Context, movementID uuid.UUID, final bool) error {
@@ -166,13 +167,13 @@ func (s *Service) movementTarget(ctx context.Context, q *store.Queries, pay stor
 func (s *Service) callMovement(ctx context.Context, row store.PaymentMovement, pay store.PaymentPayment, target movementTarget) (movementSnapshot, error) {
 	if row.Kind == string(model.MovementTransfer) {
 		snap, err := s.d.Provider.CreateTransfer(ctx, TransferInput{
-			Amount: row.Amount, SourceChargeID: target.externalID, DestinationAccountID: derefString(row.DestinationAccountID),
+			Amount: row.Amount, Currency: row.Currency, SourceChargeID: target.externalID, DestinationAccountID: derefString(row.DestinationAccountID),
 			TransferGroup: TransferGroupOf(pay.ID), IdempotencyKey: row.ID.String(),
 		})
-		return movementSnapshot{externalID: snap.ExternalID, amount: snap.Amount}, err
+		return movementSnapshot{externalID: snap.ExternalID, amount: snap.Amount, currency: snap.Currency}, err
 	}
-	snap, err := s.d.Provider.ReverseTransfer(ctx, ReversalInput{ExternalTransferID: target.externalID, Amount: row.Amount, IdempotencyKey: row.ID.String()})
-	return movementSnapshot{externalID: snap.ExternalID, amount: snap.Amount}, err
+	snap, err := s.d.Provider.ReverseTransfer(ctx, ReversalInput{ExternalTransferID: target.externalID, Amount: row.Amount, Currency: row.Currency, IdempotencyKey: row.ID.String()})
+	return movementSnapshot{externalID: snap.ExternalID, amount: snap.Amount, currency: snap.Currency}, err
 }
 
 func (s *Service) lookupMovement(ctx context.Context, row store.PaymentMovement, pay store.PaymentPayment, target movementTarget, now time.Time) error {
@@ -184,11 +185,11 @@ func (s *Service) lookupMovement(ctx context.Context, row store.PaymentMovement,
 	if row.Kind == string(model.MovementTransfer) {
 		var t TransferSnapshot
 		t, found, err = s.d.Provider.FindTransfer(callCtx, TransferGroupOf(pay.ID), row.ID.String(), lookupLowerBound(row.CalledAt, row.CreatedAt))
-		snap = movementSnapshot{externalID: t.ExternalID, amount: t.Amount}
+		snap = movementSnapshot{externalID: t.ExternalID, amount: t.Amount, currency: t.Currency}
 	} else {
 		var r ReversalSnapshot
 		r, found, err = s.d.Provider.FindReversal(callCtx, target.externalID, row.ID.String())
-		snap = movementSnapshot{externalID: r.ExternalID, amount: r.Amount}
+		snap = movementSnapshot{externalID: r.ExternalID, amount: r.Amount, currency: r.Currency}
 	}
 	if err != nil {
 		return s.movementLookupFailed(ctx, row, err)
@@ -207,7 +208,7 @@ func (s *Service) lookupMovement(ctx context.Context, row store.PaymentMovement,
 }
 
 func (s *Service) acceptMovement(ctx context.Context, row store.PaymentMovement, snap movementSnapshot) error {
-	if snap.externalID == "" || snap.amount != row.Amount {
+	if snap.externalID == "" || snap.amount != row.Amount || snap.currency != row.Currency {
 		return s.anomalyMovement(ctx, row, "REPLY_MISMATCH", snap.externalID)
 	}
 	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
@@ -233,20 +234,27 @@ func (s *Service) acceptMovement(ctx context.Context, row store.PaymentMovement,
 					return err
 				}
 				late = true
-				return s.requestSettle(ctx, q, row.PaymentOrderID)
+				return s.requestSettleAfterMovement(ctx, q, row)
 			}
 			return fmt.Errorf("charge: 移動 %s 已有不同的結果 %s", row.ID, cur.Status)
 		}
 		if err != nil {
 			return err
 		}
-		return s.requestSettle(ctx, q, row.PaymentOrderID)
+		return s.requestSettleAfterMovement(ctx, q, row)
 	})
 	if err == nil && late {
 		s.d.Logger.ErrorContext(ctx, "payment：provider 其實執行了這次移動，列已改記成功並排進對平",
 			"movement_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "movement_external_id", snap.externalID)
 	}
 	return err
+}
+
+func (s *Service) requestSettleAfterMovement(ctx context.Context, q *store.Queries, row store.PaymentMovement) error {
+	if row.Kind == string(model.MovementReversal) {
+		return s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)
+	}
+	return s.requestSettle(ctx, q, row.PaymentOrderID)
 }
 
 func (s *Service) markMovementCalled(ctx context.Context, id uuid.UUID, now time.Time) (*store.PaymentMovement, error) {
@@ -339,6 +347,9 @@ func (s *Service) failMovement(ctx context.Context, id uuid.UUID, reason, code s
 		}
 		if err != nil {
 			return err
+		}
+		if cur.Kind == string(model.MovementTransfer) {
+			return s.requestSettleWithSiblings(ctx, q, cur.PaymentOrderID)
 		}
 		return s.requestSettle(ctx, q, cur.PaymentOrderID)
 	})

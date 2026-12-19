@@ -63,6 +63,9 @@ func (o orders) OrderForPayment(_ context.Context, no string) (payment.PaymentOr
 	if !ok {
 		return payment.PaymentOrder{}, apperr.NotFound("沒有這張訂單")
 	}
+	if order.Currency == "" {
+		order.Currency = "TWD"
+	}
 	return order, nil
 }
 

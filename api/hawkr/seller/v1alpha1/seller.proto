@@ -139,16 +139,8 @@ service SellerAppService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // ListMyEarnings 列出呼叫者店家的入帳帳本，新到舊：訂單收入（ORDER）、退款（REFUND，負數）、平台轉給店家的款項（TRANSFER）與收回的款項（REVERSAL，負數）。
-  // 每一列都是已成立的事實：退款在金流商接受之後才列，轉帳與收回只列成功的，被拒絕或結果未定的不列。一列對應一張訂單的一筆收入、退款或一次轉入、收回，不含付款本身與撥款到銀行（撥款由金流商處理，不在帳本內）。order_no 篩單一訂單
-  // （別家店的訂單編號沒有列，回空清單）；from_time（含）與 to_time（不含）篩列的記錄時間，任何一個不設就是不限。from_time 不早於 to_time 回 invalid_argument。
-  // 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
-  rpc ListMyEarnings(ListMyEarningsRequest) returns (ListMyEarningsResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
-
-  // GetMyOrderEarnings 回傳呼叫者店家一張訂單的入帳列（新到舊，一張訂單的列數很少，不分頁）與淨額（成功的轉帳減收回），給訂單詳情頁。
-  // 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何列時回空清單與淨額 0。
+  // GetMyOrderEarnings 回傳呼叫者店家一張訂單的淨額（成功的轉帳減收回）與尚未轉入或待收回的金額，給訂單詳情頁。
+  // 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何轉帳時淨額為 0。
   // 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
   rpc GetMyOrderEarnings(GetMyOrderEarningsRequest) returns (GetMyOrderEarningsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -575,29 +567,13 @@ message UpdateMyStoreResponse {
   Store store = 1;
 }
 
-message ListMyEarningsRequest {
-  // 預設 20，上限 100。
-  int32 page_size = 1;
-  string page_token = 2;
-  // 只列這張訂單的列；空字串不篩。
-  string order_no = 3;
-  // 記錄時間不早於它（含）；不設就不限。
-  google.protobuf.Timestamp from_time = 4;
-  // 記錄時間早於它（不含）；不設就不限。
-  google.protobuf.Timestamp to_time = 5;
-}
-
-message ListMyEarningsResponse {
-  repeated hawkr.payment.v1alpha1.EarningsEntry entries = 1;
-  string next_page_token = 2;
-}
-
 message GetMyOrderEarningsRequest {
   string order_no = 1 [(google.api.field_behavior) = REQUIRED];
 }
 
 message GetMyOrderEarningsResponse {
-  repeated hawkr.payment.v1alpha1.EarningsEntry entries = 1;
+  reserved 1;
+  reserved "entries";
   int64 net_amount = 2;
   optional int64 outstanding_amount = 3;
   hawkr.payment.v1alpha1.EarningsHoldReason hold_reason = 4;

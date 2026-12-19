@@ -17,7 +17,7 @@ func deadline(t *testing.T) context.Context {
 }
 
 func input(key string) CreateInput {
-	return CreateInput{OrderNos: []string{"O1"}, Amount: 100, TransferGroup: "O1", IdempotencyKey: key, Description: "d"}
+	return CreateInput{Currency: "TWD", OrderNos: []string{"O1"}, Amount: 100, TransferGroup: "O1", IdempotencyKey: key, Description: "d"}
 }
 
 func TestFakeReplaysTheSameIdempotencyKeyAndRejectsADifferentBody(t *testing.T) {
@@ -76,17 +76,17 @@ func TestFakeParseEventIgnoresTheClaimedState(t *testing.T) {
 func TestFakeTransferReversalsAccumulateAndCannotExceedTheTransfer(t *testing.T) {
 	t.Parallel()
 	f, ctx := NewFake(), deadline(t)
-	tr, err := f.CreateTransfer(ctx, TransferInput{Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "t1"})
+	tr, err := f.CreateTransfer(ctx, TransferInput{Currency: "TWD", Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "t1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.ReverseTransfer(ctx, ReversalInput{ExternalTransferID: tr.ExternalID, Amount: 60, IdempotencyKey: "r1"}); err != nil {
+	if _, err := f.ReverseTransfer(ctx, ReversalInput{Currency: "TWD", ExternalTransferID: tr.ExternalID, Amount: 60, IdempotencyKey: "r1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.ReverseTransfer(ctx, ReversalInput{ExternalTransferID: tr.ExternalID, Amount: 60, IdempotencyKey: "r2"}); !errors.Is(err, ErrPermanent) {
+	if _, err := f.ReverseTransfer(ctx, ReversalInput{Currency: "TWD", ExternalTransferID: tr.ExternalID, Amount: 60, IdempotencyKey: "r2"}); !errors.Is(err, ErrPermanent) {
 		t.Fatalf("超過剩餘額度：%v", err)
 	}
-	if _, err := f.ReverseTransfer(ctx, ReversalInput{ExternalTransferID: tr.ExternalID, Amount: 40, IdempotencyKey: "r3"}); err != nil {
+	if _, err := f.ReverseTransfer(ctx, ReversalInput{Currency: "TWD", ExternalTransferID: tr.ExternalID, Amount: 40, IdempotencyKey: "r3"}); err != nil {
 		t.Fatal(err)
 	}
 	snap, err := f.CreatePayment(ctx, input("k"))
@@ -96,10 +96,10 @@ func TestFakeTransferReversalsAccumulateAndCannotExceedTheTransfer(t *testing.T)
 	if err := f.Settle(snap.ExternalID, StateSucceeded, time.Unix(1, 0)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.CreateRefund(ctx, RefundInput{ExternalPaymentID: snap.ExternalID, Amount: 101, IdempotencyKey: "x"}); !errors.Is(err, ErrPermanent) {
+	if _, err := f.CreateRefund(ctx, RefundInput{Currency: "TWD", ExternalPaymentID: snap.ExternalID, Amount: 101, IdempotencyKey: "x"}); !errors.Is(err, ErrPermanent) {
 		t.Fatalf("退款超過付款：%v", err)
 	}
-	if got, err := f.CreateRefund(ctx, RefundInput{ExternalPaymentID: snap.ExternalID, Amount: 30, IdempotencyKey: "x"}); err != nil || got.State != RefundSucceeded {
+	if got, err := f.CreateRefund(ctx, RefundInput{Currency: "TWD", ExternalPaymentID: snap.ExternalID, Amount: 30, IdempotencyKey: "x"}); err != nil || got.State != RefundSucceeded {
 		t.Fatalf("退款=%+v err=%v", got, err)
 	}
 	if v := f.Violations(); len(v) != 0 {
@@ -121,7 +121,7 @@ func TestFakeLookupsFindByAttemptIDAndReportNotFoundWithoutAnError(t *testing.T)
 	if !found || err != nil || snap.ExternalID != created.ExternalID {
 		t.Fatalf("建立過：%+v found=%v err=%v", snap, found, err)
 	}
-	tr, err := f.CreateTransfer(ctx, TransferInput{Amount: 10, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "t1"})
+	tr, err := f.CreateTransfer(ctx, TransferInput{Currency: "TWD", Amount: 10, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "t1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestFakeLookupsFindByAttemptIDAndReportNotFoundWithoutAnError(t *testing.T)
 	if _, found, _ := f.FindTransfer(ctx, "O1", "t2", time.Time{}); found {
 		t.Fatal("嘗試 ID 不同卻找到")
 	}
-	rev, err := f.ReverseTransfer(ctx, ReversalInput{ExternalTransferID: tr.ExternalID, Amount: 4, IdempotencyKey: "r1"})
+	rev, err := f.ReverseTransfer(ctx, ReversalInput{Currency: "TWD", ExternalTransferID: tr.ExternalID, Amount: 4, IdempotencyKey: "r1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestFakeDrivesRetryableRefusalAndLostResponses(t *testing.T) {
 	t.Parallel()
 	f, ctx := NewFake(), deadline(t)
 	f.FailTransfer(ErrRetryableRefusal)
-	in := TransferInput{Amount: 10, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "t1"}
+	in := TransferInput{Currency: "TWD", Amount: 10, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "t1"}
 	if _, err := f.CreateTransfer(ctx, in); !errors.Is(err, ErrRetryableRefusal) || f.Transfers() != 0 {
 		t.Fatalf("可重試拒絕：%v，轉帳 %d 筆", err, f.Transfers())
 	}
@@ -177,15 +177,15 @@ func TestFakeDrivesRetryableRefusalAndLostResponses(t *testing.T) {
 func TestFakeListReversalsReturnsEveryReversalOfOneTransferIncludingOutOfBandOnes(t *testing.T) {
 	t.Parallel()
 	f, ctx := NewFake(), deadline(t)
-	a, err := f.CreateTransfer(ctx, TransferInput{Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "ta"})
+	a, err := f.CreateTransfer(ctx, TransferInput{Currency: "TWD", Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "ta"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := f.CreateTransfer(ctx, TransferInput{Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "tb"})
+	b, err := f.CreateTransfer(ctx, TransferInput{Currency: "TWD", Amount: 100, SourceChargeID: "ch", DestinationAccountID: "acct", TransferGroup: "O1", IdempotencyKey: "tb"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.ReverseTransfer(ctx, ReversalInput{ExternalTransferID: a.ExternalID, Amount: 10, IdempotencyKey: "r1"}); err != nil {
+	if _, err := f.ReverseTransfer(ctx, ReversalInput{Currency: "TWD", ExternalTransferID: a.ExternalID, Amount: 10, IdempotencyKey: "r1"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.ReverseOutOfBand(a.ExternalID, 20); err != nil {

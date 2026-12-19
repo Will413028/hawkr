@@ -202,7 +202,7 @@ func TestSlotsCarryTheBudgetAsMoneyWithItsStoredCurrency(t *testing.T) {
 	if _, err := slotsToProto(procurement.RequirementSlots{BudgetPerUnit: &budget}); err == nil {
 		t.Fatal("有預算沒有幣別要回錯誤，不把空幣別當有效值")
 	}
-	bad := "USD"
+	bad := "JPY"
 	if _, err := slotsToProto(procurement.RequirementSlots{BudgetPerUnit: &budget, BudgetCurrency: &bad}); err == nil {
 		t.Fatal("表外幣別要回錯誤")
 	}

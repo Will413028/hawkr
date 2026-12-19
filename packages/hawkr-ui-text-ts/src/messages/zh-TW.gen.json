@@ -360,12 +360,6 @@
     }
   },
   "payment": {
-    "EarningsEntryType": {
-      "EARNINGS_ENTRY_TYPE_ORDER": "訂單收入",
-      "EARNINGS_ENTRY_TYPE_REFUND": "退款",
-      "EARNINGS_ENTRY_TYPE_REVERSAL": "收回",
-      "EARNINGS_ENTRY_TYPE_TRANSFER": "轉帳"
-    },
     "EarningsHoldReason": {
       "EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": "收款帳戶尚未開通，開通後會自動轉入。",
       "EARNINGS_HOLD_REASON_PROCESSING": "處理中，你不需要做任何事。"
@@ -428,7 +422,8 @@
       "SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE": "平台餘額不足（自動重試中）",
       "SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED": "金流商拒絕",
       "SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED": "金流商限流（自動重試中）",
-      "SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR": "系統處理失敗"
+      "SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR": "系統處理失敗",
+      "SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY": "來源額度不足"
     }
   },
   "procurement": {

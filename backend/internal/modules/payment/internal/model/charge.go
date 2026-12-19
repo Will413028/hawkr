@@ -82,10 +82,12 @@ const (
 	SettleProviderThrottled SettleBlockedReason = "PROVIDER_THROTTLED"
 
 	SettleReconcileError SettleBlockedReason = "RECONCILE_ERROR"
+
+	SettleSourceCapacity SettleBlockedReason = "SOURCE_CAPACITY"
 )
 
 func SettleBlockedReasonValues() []SettleBlockedReason {
-	return []SettleBlockedReason{SettleFactsPending, SettleAccountInactive, SettleProviderRefused, SettlePlatformBalance, SettleProviderThrottled, SettleReconcileError}
+	return []SettleBlockedReason{SettleFactsPending, SettleAccountInactive, SettleProviderRefused, SettlePlatformBalance, SettleProviderThrottled, SettleReconcileError, SettleSourceCapacity}
 }
 
 type SettlementRelease struct {

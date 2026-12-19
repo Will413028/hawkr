@@ -47,6 +47,7 @@
 
 每小時掃描 `payment.deadline_scan`（`ScanPayoutDeadlines`，啟動即執行、每小時；每日掃描會讓 24 小時的 `ONE_DAY` 檔位在期限前幾分鐘才發或整個跳過）對 `requirements_deadline` 落在未來 7 天內、已完成建立且沒有等待清理的帳戶，各在同一個 transaction 內發布 `PayoutDeadlineApproaching{StoreID, Deadline, Tier}`：期限前超過一天是 `SEVEN_DAYS`，一天以內是 `ONE_DAY`（`TierFor`）。同一個期限每次掃描都會再發布，去重在消費者（notification 的 `payout_account_deadline` 冪等鍵＝店家＋期限＋檔位），所以每個檔位只通知一次，期限被 Stripe 改掉就是新的提醒；事件不帶待補條件內容。守門：`TestScanPayoutDeadlinesPublishesTheTierForAccountsInsideTheWindow`、`TestTierForSplitsTheWindowAtTheLastDay`、`TestDeadlineScanReachesEveryDeadlineInTheLastDayTierEarly`。
 
-## B2 D15：賣家入帳帳本
+## B2 D15：賣家入帳帳本（B8 2b5a3d1c 後縮成單張訂單的收入）
 
-賣家入帳帳本（`ListEarnings`、`OrderEarnings`，RPC 在 `SellerAppService.ListMyEarnings`、`GetMyOrderEarnings`）取代舊付款歷程，沿用盤點：從零設計會不會另存一張帳本表？不會：帳本只是既有表的唯讀投影（訂單與退款事實、移動列），各自已有狀態機與 CHECK，另存一張表等於同一件事記兩處、要同步，所以用 `UNION ALL` 的查詢（`SellerListEarnings`），沒有新表、新欄位、新 job，也不呼叫 provider。店家以 `payment_orders.store_id` 判定（三種列都經訂單應收），請求不帶店家：店家只從賣家能力檢查的 ctx 取得，別家店的訂單回 `NotFound`（與沒有付款的訂單不分）。列的 ID 是來源紀錄的 ID（轉帳與收回是移動列），都是 UUIDv7，keyset 依 ID 由大到小，同後台清單；列的時間是來源列的 `created_at`（移動列重送是新的一列，所以時間不會隨重送改變）。列沒有狀態（D28、ADR R6a，S3 已決定）：明細的每一列都是已成立的錢的事實，只列成功的移動（轉帳為正、收回為負）與已被 provider 接受（`REFUNDING`、`SUCCEEDED`）的退款，被拒絕、送出中、結果不明的移動與還沒被接受的退款不列；已列出的退款之後失敗那一列消失，不另記反向列（要等分錄表）；單張訂單的淨額加總這些移動，與 `outstanding_amount` 在同一個 `db.InReadSnapshot` 內讀。撥款到銀行由金流商處理，不在帳本內。
+賣家入帳帳本的逐筆清單（賣家端的列表 RPC 與它的查詢）在 B8 2b5a3d1c 依 D29、ADR R6b 刪除：現在沒有任何讀者，對平與後台異常頁都只讀事實表。終態的分錄表（每列自己的 ID 與幣別、收款列帶毛額、手續費、淨額，帳戶層級的費用列不進賣家分錄）等賣家收入頁排進計畫時做，觸發條件是 SELF-IMPOSED。保留的 `OrderEarnings`（`GetMyOrderEarnings`）只回單張訂單的淨額（成功的轉帳減成功的收回）、`outstanding_amount` 與 `hold_reason`；店家以 `payment_orders.store_id` 判定，別家店的訂單回 `NotFound`（與沒有付款的訂單不分）；淨額與 `outstanding_amount` 在同一個 `db.InReadSnapshot` 內讀。`api/` 刪掉的 `GetMyOrderEarningsResponse.entries` 欄號與名稱 `reserved`。撥款到銀行由金流商處理，不在其中。
+

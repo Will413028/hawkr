@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -18,7 +19,7 @@ SET status = 'ANOMALY',
     failure_reason = $1,
     updated_at = $2
 WHERE id = $3 AND status = 'CREATING' AND external_payment_id IS NULL
-RETURNING id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 `
 
 type AnomalyPaymentParams struct {
@@ -34,6 +35,12 @@ func (q *Queries) AnomalyPayment(ctx context.Context, arg AnomalyPaymentParams) 
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -105,7 +112,7 @@ SET status = $1,
     fetched_at = $9,
     updated_at = $10
 WHERE id = $11
-RETURNING id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 `
 
 type ApplyPaymentIntentSnapshotParams struct {
@@ -141,6 +148,12 @@ func (q *Queries) ApplyPaymentIntentSnapshot(ctx context.Context, arg ApplyPayme
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -418,7 +431,7 @@ SET status = 'CREATE_FAILED',
     failure_reason = $1,
     updated_at = $2
 WHERE id = $3 AND status = 'CREATING' AND external_payment_id IS NULL
-RETURNING id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 `
 
 type FailPaymentCreateParams struct {
@@ -434,6 +447,12 @@ func (q *Queries) FailPaymentCreate(ctx context.Context, arg FailPaymentCreatePa
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -453,14 +472,15 @@ func (q *Queries) FailPaymentCreate(ctx context.Context, arg FailPaymentCreatePa
 }
 
 const insertPayment = `-- name: InsertPayment :exec
-INSERT INTO payment.payments (id, buyer_id, amount, provider, description, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $6)
+INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
 `
 
 type InsertPaymentParams struct {
 	ID          uuid.UUID
 	BuyerID     int64
 	Amount      int64
+	Currency    string
 	Provider    string
 	Description string
 	Now         time.Time
@@ -471,6 +491,7 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) er
 		arg.ID,
 		arg.BuyerID,
 		arg.Amount,
+		arg.Currency,
 		arg.Provider,
 		arg.Description,
 		arg.Now,
@@ -479,8 +500,8 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) er
 }
 
 const insertPaymentOrder = `-- name: InsertPaymentOrder :execrows
-INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, created_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (order_no) DO NOTHING
 `
 
@@ -490,6 +511,7 @@ type InsertPaymentOrderParams struct {
 	OrderNo   string
 	StoreID   int64
 	Amount    int64
+	Currency  string
 	Now       time.Time
 }
 
@@ -500,6 +522,7 @@ func (q *Queries) InsertPaymentOrder(ctx context.Context, arg InsertPaymentOrder
 		arg.OrderNo,
 		arg.StoreID,
 		arg.Amount,
+		arg.Currency,
 		arg.Now,
 	)
 	if err != nil {
@@ -542,7 +565,7 @@ func (q *Queries) LinkEffectiveAttempt(ctx context.Context, arg LinkEffectiveAtt
 }
 
 const lockPayment = `-- name: LockPayment :one
-SELECT id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+SELECT id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 FROM payment.payments
 WHERE id = $1
 FOR UPDATE
@@ -555,6 +578,12 @@ func (q *Queries) LockPayment(ctx context.Context, id uuid.UUID) (PaymentPayment
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -626,7 +655,7 @@ UPDATE payment.payments
 SET create_called_at = COALESCE(create_called_at, $1::timestamptz),
     updated_at = $1
 WHERE id = $2 AND status = 'CREATING'
-RETURNING id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 `
 
 type MarkPaymentCreateCalledParams struct {
@@ -641,6 +670,12 @@ func (q *Queries) MarkPaymentCreateCalled(ctx context.Context, arg MarkPaymentCr
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -659,8 +694,27 @@ func (q *Queries) MarkPaymentCreateCalled(ctx context.Context, arg MarkPaymentCr
 	return i, err
 }
 
+const markSettlementOverdue = `-- name: MarkSettlementOverdue :one
+UPDATE payment.payments
+SET settlement_overdue_at = $1
+WHERE id = $2 AND status = 'SUCCEEDED' AND settlement_currency IS NULL AND settlement_overdue_at IS NULL
+RETURNING id
+`
+
+type MarkSettlementOverdueParams struct {
+	Now *time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) MarkSettlementOverdue(ctx context.Context, arg MarkSettlementOverdueParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, markSettlementOverdue, arg.Now, arg.ID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const paymentByExternal = `-- name: PaymentByExternal :one
-SELECT p.id, p.buyer_id, p.amount, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.create_idempotency_key, p.create_called_at, p.create_lookup_failures, p.created_at, p.updated_at
+SELECT p.id, p.buyer_id, p.amount, p.currency, p.settlement_currency, p.settlement_amount, p.settlement_fee, p.exchange_rate, p.settlement_overdue_at, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.create_idempotency_key, p.create_called_at, p.create_lookup_failures, p.created_at, p.updated_at
 FROM payment.payments p
 JOIN payment.payment_attempts a ON a.payment_id = p.id
 WHERE a.provider = $1 AND a.external_payment_id = $2
@@ -678,6 +732,12 @@ func (q *Queries) PaymentByExternal(ctx context.Context, arg PaymentByExternalPa
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -697,7 +757,7 @@ func (q *Queries) PaymentByExternal(ctx context.Context, arg PaymentByExternalPa
 }
 
 const paymentByID = `-- name: PaymentByID :one
-SELECT id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+SELECT id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 FROM payment.payments
 WHERE id = $1
 `
@@ -709,6 +769,12 @@ func (q *Queries) PaymentByID(ctx context.Context, id uuid.UUID) (PaymentPayment
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -728,7 +794,7 @@ func (q *Queries) PaymentByID(ctx context.Context, id uuid.UUID) (PaymentPayment
 }
 
 const paymentByOrderNo = `-- name: PaymentByOrderNo :one
-SELECT p.id, p.buyer_id, p.amount, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.create_idempotency_key, p.create_called_at, p.create_lookup_failures, p.created_at, p.updated_at
+SELECT p.id, p.buyer_id, p.amount, p.currency, p.settlement_currency, p.settlement_amount, p.settlement_fee, p.exchange_rate, p.settlement_overdue_at, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.create_idempotency_key, p.create_called_at, p.create_lookup_failures, p.created_at, p.updated_at
 FROM payment.payments p
 JOIN payment.payment_orders o ON o.payment_id = p.id
 WHERE o.order_no = $1
@@ -741,6 +807,12 @@ func (q *Queries) PaymentByOrderNo(ctx context.Context, orderNo string) (Payment
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -792,7 +864,7 @@ func (q *Queries) PaymentIDsByExternal(ctx context.Context, arg PaymentIDsByExte
 }
 
 const paymentsByOrderNos = `-- name: PaymentsByOrderNos :many
-SELECT p.id, p.buyer_id, p.amount, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.create_idempotency_key, p.create_called_at, p.create_lookup_failures, p.created_at, p.updated_at, o.id, o.payment_id, o.order_no, o.store_id, o.amount, o.created_at, o.released_at, o.settle_blocked_reason, o.settle_blocked_at, o.settle_retry_at
+SELECT p.id, p.buyer_id, p.amount, p.currency, p.settlement_currency, p.settlement_amount, p.settlement_fee, p.exchange_rate, p.settlement_overdue_at, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.create_idempotency_key, p.create_called_at, p.create_lookup_failures, p.created_at, p.updated_at, o.id, o.payment_id, o.order_no, o.store_id, o.amount, o.currency, o.settlement_currency, o.settlement_amount, o.settlement_net, o.created_at, o.released_at, o.settle_blocked_reason, o.settle_blocked_at, o.settle_retry_at
 FROM payment.payment_orders o
 JOIN payment.payments p ON p.id = o.payment_id
 WHERE o.order_no = ANY($1::text[])
@@ -816,6 +888,12 @@ func (q *Queries) PaymentsByOrderNos(ctx context.Context, orderNos []string) ([]
 			&i.PaymentPayment.ID,
 			&i.PaymentPayment.BuyerID,
 			&i.PaymentPayment.Amount,
+			&i.PaymentPayment.Currency,
+			&i.PaymentPayment.SettlementCurrency,
+			&i.PaymentPayment.SettlementAmount,
+			&i.PaymentPayment.SettlementFee,
+			&i.PaymentPayment.ExchangeRate,
+			&i.PaymentPayment.SettlementOverdueAt,
 			&i.PaymentPayment.Provider,
 			&i.PaymentPayment.Description,
 			&i.PaymentPayment.Status,
@@ -835,6 +913,10 @@ func (q *Queries) PaymentsByOrderNos(ctx context.Context, orderNos []string) ([]
 			&i.PaymentPaymentOrder.OrderNo,
 			&i.PaymentPaymentOrder.StoreID,
 			&i.PaymentPaymentOrder.Amount,
+			&i.PaymentPaymentOrder.Currency,
+			&i.PaymentPaymentOrder.SettlementCurrency,
+			&i.PaymentPaymentOrder.SettlementAmount,
+			&i.PaymentPaymentOrder.SettlementNet,
 			&i.PaymentPaymentOrder.CreatedAt,
 			&i.PaymentPaymentOrder.ReleasedAt,
 			&i.PaymentPaymentOrder.SettleBlockedReason,
@@ -894,7 +976,7 @@ SET provider = $1,
     updated_at = $2
 WHERE id = $3 AND status = 'CREATING' AND external_payment_id IS NULL AND provider <> $1
   AND create_called_at IS NULL
-RETURNING id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 `
 
 type RebindCreatingPaymentParams struct {
@@ -910,6 +992,12 @@ func (q *Queries) RebindCreatingPayment(ctx context.Context, arg RebindCreatingP
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -926,6 +1014,91 @@ func (q *Queries) RebindCreatingPayment(ctx context.Context, arg RebindCreatingP
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const recordPaymentSettlement = `-- name: RecordPaymentSettlement :one
+UPDATE payment.payments
+SET settlement_currency = $1,
+    settlement_amount = $2,
+    settlement_fee = $3,
+    exchange_rate = $4::numeric,
+    updated_at = $5
+WHERE id = $6 AND status = 'SUCCEEDED' AND settlement_currency IS NULL
+RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+`
+
+type RecordPaymentSettlementParams struct {
+	SettlementCurrency *string
+	SettlementAmount   *int64
+	SettlementFee      *int64
+	ExchangeRate       pgtype.Numeric
+	Now                time.Time
+	ID                 uuid.UUID
+}
+
+func (q *Queries) RecordPaymentSettlement(ctx context.Context, arg RecordPaymentSettlementParams) (PaymentPayment, error) {
+	row := q.db.QueryRow(ctx, recordPaymentSettlement,
+		arg.SettlementCurrency,
+		arg.SettlementAmount,
+		arg.SettlementFee,
+		arg.ExchangeRate,
+		arg.Now,
+		arg.ID,
+	)
+	var i PaymentPayment
+	err := row.Scan(
+		&i.ID,
+		&i.BuyerID,
+		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
+		&i.Provider,
+		&i.Description,
+		&i.Status,
+		&i.ExternalPaymentID,
+		&i.ExternalChargeID,
+		&i.PaidAt,
+		&i.LastError,
+		&i.FailureReason,
+		&i.FetchedAt,
+		&i.CreateIdempotencyKey,
+		&i.CreateCalledAt,
+		&i.CreateLookupFailures,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const releasedOrderIDsOfPayment = `-- name: ReleasedOrderIDsOfPayment :many
+SELECT id
+FROM payment.payment_orders
+WHERE payment_id = $1 AND released_at IS NOT NULL
+ORDER BY id
+`
+
+func (q *Queries) ReleasedOrderIDsOfPayment(ctx context.Context, paymentID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, releasedOrderIDsOfPayment, paymentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const resetPayment = `-- name: ResetPayment :one
@@ -946,7 +1119,7 @@ SET status = 'CREATING',
     amount = $4,
     updated_at = $5
 WHERE id = $6 AND status IN ('CREATE_FAILED', 'CANCELED')
-RETURNING id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 `
 
 type ResetPaymentParams struct {
@@ -972,6 +1145,12 @@ func (q *Queries) ResetPayment(ctx context.Context, arg ResetPaymentParams) (Pay
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -996,7 +1175,7 @@ SET status = 'CREATE_FAILED',
     failure_reason = $1,
     updated_at = $2
 WHERE id = $3 AND status = 'ANOMALY'
-RETURNING id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 `
 
 type ResolvePaymentFailedParams struct {
@@ -1012,6 +1191,12 @@ func (q *Queries) ResolvePaymentFailed(ctx context.Context, arg ResolvePaymentFa
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -1039,7 +1224,7 @@ SET status = 'AWAITING_PAYMENT',
     create_lookup_failures = 0,
     updated_at = $2
 WHERE id = $3 AND status = 'ANOMALY' AND external_payment_id IS NULL
-RETURNING id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 `
 
 type ResolvePaymentLinkedParams struct {
@@ -1055,6 +1240,12 @@ func (q *Queries) ResolvePaymentLinked(ctx context.Context, arg ResolvePaymentLi
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -1106,7 +1297,7 @@ SET create_idempotency_key = gen_random_uuid(),
     create_lookup_failures = 0,
     updated_at = $1
 WHERE id = $2 AND status = 'CREATING' AND external_payment_id IS NULL AND create_idempotency_key = $3
-RETURNING id, buyer_id, amount, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
 `
 
 type RotateCreateKeyParams struct {
@@ -1122,6 +1313,12 @@ func (q *Queries) RotateCreateKey(ctx context.Context, arg RotateCreateKeyParams
 		&i.ID,
 		&i.BuyerID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementFee,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 		&i.Provider,
 		&i.Description,
 		&i.Status,
@@ -1138,6 +1335,92 @@ func (q *Queries) RotateCreateKey(ctx context.Context, arg RotateCreateKeyParams
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const setPaymentOrderSettlement = `-- name: SetPaymentOrderSettlement :exec
+UPDATE payment.payment_orders
+SET settlement_currency = $1,
+    settlement_amount = $2,
+    settlement_net = $3
+WHERE id = $4 AND settlement_currency IS NULL
+`
+
+type SetPaymentOrderSettlementParams struct {
+	SettlementCurrency *string
+	SettlementAmount   *int64
+	SettlementNet      *int64
+	ID                 uuid.UUID
+}
+
+func (q *Queries) SetPaymentOrderSettlement(ctx context.Context, arg SetPaymentOrderSettlementParams) error {
+	_, err := q.db.Exec(ctx, setPaymentOrderSettlement,
+		arg.SettlementCurrency,
+		arg.SettlementAmount,
+		arg.SettlementNet,
+		arg.ID,
+	)
+	return err
+}
+
+const settlementMissingPaymentIDs = `-- name: SettlementMissingPaymentIDs :many
+SELECT id
+FROM payment.payments
+WHERE status = 'SUCCEEDED' AND settlement_currency IS NULL AND paid_at IS NOT NULL AND id > $1
+  AND CASE WHEN paid_at > $2::timestamptz THEN updated_at <= $3::timestamptz ELSE updated_at <= $4::timestamptz END
+ORDER BY id
+LIMIT $5
+`
+
+type SettlementMissingPaymentIDsParams struct {
+	AfterID         uuid.UUID
+	OverdueBefore   time.Time
+	YoungIdleBefore time.Time
+	OldIdleBefore   time.Time
+	Batch           int32
+}
+
+func (q *Queries) SettlementMissingPaymentIDs(ctx context.Context, arg SettlementMissingPaymentIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, settlementMissingPaymentIDs,
+		arg.AfterID,
+		arg.OverdueBefore,
+		arg.YoungIdleBefore,
+		arg.OldIdleBefore,
+		arg.Batch,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sourceCapacity = `-- name: SourceCapacity :one
+SELECT (
+    p.settlement_amount
+    - COALESCE((SELECT SUM(r.settlement_amount) FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE o.payment_id = p.id AND r.status <> 'FAILED'), 0)
+    - COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'TRANSFER' AND m.status IN ('SUCCEEDED', 'CALLING', 'ANOMALY')), 0)
+    + COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'REVERSAL' AND m.status = 'SUCCEEDED'), 0)
+)::bigint AS capacity
+FROM payment.payments p
+WHERE p.id = $1 AND p.settlement_amount IS NOT NULL
+`
+
+func (q *Queries) SourceCapacity(ctx context.Context, paymentID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, sourceCapacity, paymentID)
+	var capacity int64
+	err := row.Scan(&capacity)
+	return capacity, err
 }
 
 const staleAttemptPaymentIDs = `-- name: StaleAttemptPaymentIDs :many
@@ -1211,7 +1494,7 @@ UPDATE payment.payment_orders
 SET store_id = $1,
     amount = $2
 WHERE id = $3
-RETURNING id, payment_id, order_no, store_id, amount, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
+RETURNING id, payment_id, order_no, store_id, amount, currency, settlement_currency, settlement_amount, settlement_net, created_at, released_at, settle_blocked_reason, settle_blocked_at, settle_retry_at
 `
 
 type UpdatePaymentOrderTermsParams struct {
@@ -1229,6 +1512,10 @@ func (q *Queries) UpdatePaymentOrderTerms(ctx context.Context, arg UpdatePayment
 		&i.OrderNo,
 		&i.StoreID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementAmount,
+		&i.SettlementNet,
 		&i.CreatedAt,
 		&i.ReleasedAt,
 		&i.SettleBlockedReason,

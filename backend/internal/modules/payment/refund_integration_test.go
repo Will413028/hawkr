@@ -463,7 +463,7 @@ func TestTheSweepRequeuesIdleCallableAndRefundingRefundsButNotAnomalyOrFinalOnes
 	pending := f.refundRow(t, "RS-1", 10, "PENDING")
 	f.refundRow(t, "RS-1", 10, "ANOMALY")
 	done := f.refundRow(t, "RS-1", 10, "PENDING")
-	f.exec(t, "UPDATE payment.refunds SET status = 'SUCCEEDED', refund_called_at = now(), external_refund_id = 'x_done' WHERE id = $1", done)
+	f.exec(t, "UPDATE payment.refunds SET status = 'SUCCEEDED', refund_called_at = now(), external_refund_id = 'x_done', settlement_currency = 'TWD', settlement_amount = 10, exchange_rate = 1 WHERE id = $1", done)
 	f.refundRow(t, "RS-1", 10, "FAILED")
 	f.clearJobs()
 	_, _, err := f.module.SweepPayments(ctx)

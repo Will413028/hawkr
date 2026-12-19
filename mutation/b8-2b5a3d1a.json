@@ -13,8 +13,8 @@
    "id": "pending-refund-not-deducted-from-the-transfer",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "conservative: max(orderAmount-refunds.NonFailed, 0),",
-   "new": "conservative: max(orderAmount-refunds.Accepted, 0),",
+   "old": "conservative: max(net-refunds.SettleNonFailed, 0),",
+   "new": "conservative: max(net-refunds.SettleAccepted, 0),",
    "test": "internal/modules/payment ^TestAPendingRefundIsDeductedFromTheTransferAndNeedsNoReversalOnceAccepted$",
    "why": "還沒被接受的退款沒有從轉帳扣掉。"
   },
@@ -22,8 +22,8 @@
    "id": "pending-refund-triggers-a-reversal",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "confirmed:    max(orderAmount-refunds.Accepted, 0),",
-   "new": "confirmed:    max(orderAmount-refunds.NonFailed, 0),",
+   "old": "confirmed:    max(net-refunds.SettleAccepted, 0),",
+   "new": "confirmed:    max(net-refunds.SettleNonFailed, 0),",
    "test": "internal/modules/payment ^TestARefundAfterTheFullTransferIsOnlyReversedOnceTheProviderAcceptsIt$",
    "why": "還沒被接受的退款就觸發了收回。"
   },
@@ -58,8 +58,8 @@
    "id": "stop-ignores-the-kind",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "&& latest.Kind == string(d.kind) && d.amount",
-   "new": "&& d.amount",
+   "old": "&& latest.Kind == string(d.kind) && wanted",
+   "new": "&& wanted",
    "test": "internal/modules/payment ^TestAReversalIsNotStoppedByAnEarlierRefusedTransferOfASmallerAmount$",
    "why": "停手條件拿掉「同種類」：被拒的轉帳讓較大的收回也停手。"
   },
@@ -67,8 +67,8 @@
    "id": "stop-ignores-the-amount",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "&& d.amount >= latest.Amount {",
-   "new": "{",
+   "old": "&& wanted >= latest.Amount {",
+   "new": "&& wanted >= 0 {",
    "test": "internal/modules/payment ^TestASmallerMovementAfterAPermanentRefusalIsNotBlockedByIt$",
    "why": "停手條件拿掉「金額不小於被拒的那一筆」：較小的移動也被舊的拒絕擋住。"
   },
@@ -130,8 +130,8 @@
    "id": "requeue-picks-by-the-reason-column",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/settle.sql.go",
-   "old": "      AND o.released_at IS NOT NULL\n      AND o.amount - COALESCE",
-   "new": "      AND o.released_at IS NOT NULL AND o.settle_blocked_reason = 'ACCOUNT_INACTIVE'\n      AND o.amount - COALESCE",
+   "old": "      AND o.released_at IS NOT NULL\n      AND o.settlement_net IS NOT NULL\n",
+   "new": "      AND o.released_at IS NOT NULL AND o.settle_blocked_reason = 'ACCOUNT_INACTIVE'\n      AND o.settlement_net IS NOT NULL\n",
    "test": "internal/modules/payment ^TestAnAccountActivatedWhileTheSettlementIsAtTheInactiveStepStillGetsTheTransfer$",
    "why": "帳戶開通後的重排改用原因欄挑：對平停在第 5 步、原因還沒寫進去時開通的訂單沒有被排進佇列。"
   },
@@ -166,8 +166,8 @@
    "id": "refund-failure-does-not-queue-the-settlement",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif err := s.requestSettle(ctx, q, row.PaymentOrderID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif target == model.RefundRefunding {",
-   "new": "\t\tif target == model.RefundRefunding {",
+   "old": "\t\tif target == model.RefundFailed {\n\t\t\terr = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)\n\t\t} else {\n\t\t\terr = s.requestSettle(ctx, q, row.PaymentOrderID)\n\t\t}\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := recordSettlement(written); err != nil {",
+   "new": "\t\tif err := recordSettlement(written); err != nil {",
    "test": "internal/modules/payment ^TestARefundAcceptedAndThenFailedWhileRefundingIsToppedUpAutomatically$",
    "why": "退款失敗（與被接受）沒有把訂單排進對平佇列：賣家少收的錢沒有補轉。"
   },
@@ -206,24 +206,6 @@
    "new": "paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_MOVEMENT: payment.AnomalyRefund,",
    "test": "internal/httpapi/payment ^TestPaymentEnumsMatchTheModuleValues$",
    "why": "異常種類對錯：MOVEMENT 被對到退款。"
-  },
-  {
-   "id": "earnings-reversal-sign-dropped",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
-   "old": "(CASE WHEN m.kind = 'TRANSFER' THEN m.amount ELSE -m.amount END)::bigint",
-   "new": "m.amount::bigint",
-   "test": "internal/modules/payment ^TestTheEarningsLedgerListsOrderRefundTransferAndReversalWithSigns$",
-   "why": "明細列的收回沒有帶負號。"
-  },
-  {
-   "id": "earnings-refund-sign-dropped",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
-   "old": "(-r.amount)::bigint",
-   "new": "r.amount::bigint",
-   "test": "internal/modules/payment ^TestTheEarningsLedgerListsOrderRefundTransferAndReversalWithSigns$",
-   "why": "明細列的退款沒有帶負號。"
   },
   {
    "id": "refund-anomaly-resolved-accepted-not-queued",
@@ -346,8 +328,8 @@
    "id": "mismatched-amount-accepted",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/movement.go",
-   "old": "\tif snap.externalID == \"\" || snap.amount != row.Amount {",
-   "new": "\tif snap.externalID == \"\" {",
+   "old": "\tif snap.externalID == \"\" || snap.amount != row.Amount || snap.currency != row.Currency {",
+   "new": "\tif snap.externalID == \"\" || snap.currency != row.Currency {",
    "test": "internal/modules/payment ^TestAMismatchedProviderTransferIsAnAnomalyNotASuccess$",
    "why": "provider 回的金額與本地不符仍記成功。"
   },
@@ -355,8 +337,8 @@
    "id": "resolve-transfer-evidence-id-unchecked",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": "\t\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount {\n",
-   "new": "\t\tif !found || snap.Amount != m.Amount {\n",
+   "old": "\t\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount || snap.Currency != m.Currency {\n",
+   "new": "\t\tif !found || snap.Amount != m.Amount || snap.Currency != m.Currency {\n",
    "test": "internal/modules/payment ^TestResolvingATransferAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidenceAndTheAmount$",
    "why": "轉帳人工結案不核對貼上的外部 ID。"
   },
@@ -364,8 +346,8 @@
    "id": "resolve-transfer-amount-unchecked",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": "\t\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount {\n",
-   "new": "\t\tif !found || snap.ExternalID != evidence {\n",
+   "old": "\t\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount || snap.Currency != m.Currency {\n",
+   "new": "\t\tif !found || snap.ExternalID != evidence || snap.Currency != m.Currency {\n",
    "test": "internal/modules/payment ^TestResolvingATransferAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidenceAndTheAmount$",
    "why": "轉帳人工結案不核對 provider 上的金額與本地列是否相同。"
   },
@@ -373,8 +355,8 @@
    "id": "resolve-reversal-evidence-id-unchecked",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": "\n\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount {\n",
-   "new": "\n\tif !found || snap.Amount != m.Amount {\n",
+   "old": "\n\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount || snap.Currency != m.Currency {\n",
+   "new": "\n\tif !found || snap.Amount != m.Amount || snap.Currency != m.Currency {\n",
    "test": "internal/modules/payment ^TestResolvingAReversalAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidenceAndTheAmount$",
    "why": "收回人工結案不核對貼上的外部 ID。"
   },
@@ -382,8 +364,8 @@
    "id": "resolve-reversal-amount-unchecked",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": "\n\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount {\n",
-   "new": "\n\tif !found || snap.ExternalID != evidence {\n",
+   "old": "\n\tif !found || snap.ExternalID != evidence || snap.Amount != m.Amount || snap.Currency != m.Currency {\n",
+   "new": "\n\tif !found || snap.ExternalID != evidence || snap.Currency != m.Currency {\n",
    "test": "internal/modules/payment ^TestResolvingAReversalAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidenceAndTheAmount$",
    "why": "收回人工結案不核對 provider 上的金額與本地列是否相同。"
   },

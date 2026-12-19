@@ -180,17 +180,11 @@ func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSet
 		if err != nil {
 			return model.BlockedSettlementPage{}, err
 		}
-		refunds, err := q.RefundTotals(ctx, r.ID)
+		outstanding, err := outstandingOf(ctx, q, order)
 		if err != nil {
 			return model.BlockedSettlementPage{}, err
 		}
-		moved, err := q.MovedTotals(ctx, r.ID)
-		if err != nil {
-			return model.BlockedSettlementPage{}, err
-		}
-		if diff := entitlementOf(order.Amount, refunds, moved).difference(); diff != 0 {
-			item.Outstanding = &diff
-		}
+		item.Outstanding = outstanding
 		out.Settlements[i] = item
 	}
 	if more && len(rows) > 0 {

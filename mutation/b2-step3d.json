@@ -50,7 +50,7 @@
    "stack": "go",
    "file": "backend/internal/platform/stripe/payment.go",
    "old": "\t\treturn PaymentIntent{}, errors.New(\"stripe：PaymentIntent 的回應沒有 id\")",
-   "new": "\t\treturn PaymentIntent{ID: \"pi_unknown\"}, nil",
+   "new": "\t\tpi = &sdk.PaymentIntent{ID: \"pi_unknown\", Amount: 10000, Currency: \"twd\"}",
    "test": "internal/modules/payment/internal/charge ^TestStripeAnUnreadableSuccessIsUnknown$",
    "why": "讀不懂的 2xx 被當成成功"
   },
@@ -109,13 +109,13 @@
    "why": "取消已入帳的付款變成錯誤而不是入帳的快照"
   },
   {
-   "id": "currency-not-usd",
+   "id": "stripe-currency-code-fixed-to-usd",
    "stack": "go",
    "file": "backend/internal/modules/payment/internal/charge/stripe.go",
-   "old": "const StripeCurrency = \"usd\"",
-   "new": "const StripeCurrency = \"twd\"",
-   "test": "internal/modules/payment/internal/charge ^TestStripeCreatePaymentSendsCentsUSDGroupMetadataAndKey$",
-   "why": "幣別不是 USD（D67），轉帳會因幣別不符被拒"
+   "old": "func stripeCode(currency string) string { return strings.ToLower(currency) }",
+   "new": "func stripeCode(currency string) string { return \"usd\" }",
+   "test": "internal/modules/payment/internal/charge ^TestStripeCreatePaymentSendsTWDInStripeMinorUnitsGroupMetadataAndKey$",
+   "why": "送給 Stripe 的幣別固定是 usd，不是訂單幣別。"
   },
   {
    "id": "payment-event-signature-unchecked",
@@ -130,10 +130,10 @@
    "id": "get-payment-without-latest-charge-expand",
    "stack": "go",
    "file": "backend/internal/platform/stripe/payment.go",
-   "old": "\tparams := &sdk.PaymentIntentRetrieveParams{}\n\tparams.AddExpand(expandLatestCharge)",
+   "old": "\tparams := &sdk.PaymentIntentRetrieveParams{}\n\tparams.AddExpand(expandChargeBalance)",
    "new": "\tparams := &sdk.PaymentIntentRetrieveParams{}",
    "test": "internal/modules/payment/internal/charge ^TestStripePaymentIntentWithoutExpandedChargeHasNoPaidAt$",
-   "why": "讀 PaymentIntent 不展開 latest_charge，入帳時間永遠是零值"
+   "why": "GetPayment 不展開 charge 與它的 balance transaction，讀不到入帳時間與入帳事實。"
   }
  ]
 }

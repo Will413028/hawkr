@@ -34,10 +34,12 @@ WHERE payment_id = $1
 ORDER BY id;
 
 -- name: RefundTotals :one
-SELECT COALESCE(SUM(amount) FILTER (WHERE status <> 'FAILED'), 0)::bigint AS non_failed,
-       COALESCE(SUM(amount) FILTER (WHERE status IN ('REFUNDING', 'SUCCEEDED')), 0)::bigint AS accepted
-FROM payment.refunds
-WHERE payment_order_id = $1;
+SELECT COALESCE(SUM(r.amount) FILTER (WHERE r.status <> 'FAILED'), 0)::bigint AS non_failed,
+       COALESCE(SUM(r.amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED')), 0)::bigint AS accepted,
+       COALESCE(SUM(r.settlement_amount) FILTER (WHERE r.status <> 'FAILED'), 0)::bigint AS settle_non_failed,
+       COALESCE(SUM(r.settlement_amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED')), 0)::bigint AS settle_accepted
+FROM payment.refunds r
+WHERE r.payment_order_id = $1;
 
 -- name: ReleasePaymentOrder :one
 UPDATE payment.payment_orders
@@ -70,3 +72,11 @@ LIMIT sqlc.arg(batch);
 SELECT COUNT(*)::bigint AS total
 FROM payment.payment_orders
 WHERE store_id = $1 AND released_at IS NOT NULL AND settle_blocked_reason = 'ACCOUNT_INACTIVE';
+
+-- name: OrderPaymentHasUnsettledRefund :one
+SELECT EXISTS (
+    SELECT 1
+    FROM payment.refunds r
+    JOIN payment.payment_orders o ON o.id = r.payment_order_id
+    WHERE o.payment_id = sqlc.arg(payment_id) AND r.status <> 'FAILED' AND r.settlement_amount IS NULL
+) AS found;

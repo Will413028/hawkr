@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"slices"
 	"strings"
@@ -26,12 +27,18 @@ type fakeIntent struct {
 	orderNos []string
 	group    string
 	created  time.Time
+
+	settlement *Settlement
+	settleHeld bool
+	settleErr  error
 }
 
 type fakeRefund struct {
 	in      RefundInput
 	snap    RefundSnapshot
 	created time.Time
+	held    bool
+	hidden  *RefundSettlement
 }
 
 type fakeTransfer struct {
@@ -84,13 +91,160 @@ type Fake struct {
 	lookupBounds    []time.Time
 	afterFindRefund func()
 	violations      []string
+
+	settleCurrency string
+	rate           string
+	refundRate     string
+	fee            int64
+	holdSettlement bool
+	holdRefund     bool
+	refundCurrency string
+	omitRate       bool
+	minSettlement  int64
 }
 
 func NewFake() *Fake {
 	return &Fake{
 		intents: map[string]*fakeIntent{}, byKey: map[string]string{}, refunds: map[string]*fakeRefund{}, refundByKey: map[string]string{}, refundNext: RefundSucceeded,
 		transfers: map[string]*fakeTransfer{}, transferKeys: map[string]string{}, reversals: map[string]ReversalSnapshot{}, reversalKeys: map[string]string{}, reversalOf: map[string]string{},
+		rate: "1",
 	}
+}
+
+func (f *Fake) SetSettlement(currency, rate string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.settleCurrency, f.rate, f.refundRate = currency, rate, ""
+}
+
+func (f *Fake) SetRefundRate(rate string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.refundRate = rate
+}
+
+func (f *Fake) SetMinimumSettlement(amount int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.minSettlement = amount
+}
+
+func (f *Fake) SetFee(fee int64) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fee = fee
+}
+
+func (f *Fake) HoldSettlement(hold bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.holdSettlement = hold
+}
+
+func (f *Fake) OmitSettlementRate(omit bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.omitRate = omit
+}
+
+func (f *Fake) SetRefundSettlementCurrency(currency string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.refundCurrency = currency
+}
+
+func (f *Fake) HoldRefundSettlement(hold bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.holdRefund = hold
+}
+
+func (f *Fake) CorruptSettlement(externalID string, err error) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	in, ok := f.intents[externalID]
+	if !ok {
+		return fmt.Errorf("fake：沒有 PaymentIntent %s", externalID)
+	}
+	in.settleErr = err
+	in.refreshSettlement()
+	return nil
+}
+
+func (f *Fake) ReleaseSettlement(externalID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	in, ok := f.intents[externalID]
+	if !ok {
+		return fmt.Errorf("fake：沒有 PaymentIntent %s", externalID)
+	}
+	in.settleHeld = false
+	in.refreshSettlement()
+	return nil
+}
+
+func (f *Fake) ReleaseRefundSettlement(externalID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	r, ok := f.refunds[externalID]
+	if !ok {
+		return fmt.Errorf("fake：沒有退款 %s", externalID)
+	}
+	r.held = false
+	return nil
+}
+
+func (in *fakeIntent) refreshSettlement() {
+	in.snap.SettlementErr = nil
+	switch {
+	case in.snap.State == StateSucceeded && in.settleErr != nil:
+		in.snap.Settlement, in.snap.SettlementErr = nil, in.settleErr
+	case in.snap.State == StateSucceeded && !in.settleHeld:
+		in.snap.Settlement = in.settlement
+	default:
+		in.snap.Settlement = nil
+	}
+}
+
+func (f *Fake) paymentRate() string {
+	if f.omitRate {
+		return ""
+	}
+	return f.rate
+}
+
+func fakeConvert(amount int64, rate string) int64 {
+	r, ok := new(big.Rat).SetString(rate)
+	if !ok {
+		panic("fake：匯率不是十進位數字 " + rate)
+	}
+	v := new(big.Rat).Mul(big.NewRat(amount, 1), r)
+	num, den := v.Num(), v.Denom()
+	twice := new(big.Int).Mul(num, big.NewInt(2))
+	twice.Add(twice, den)
+	return new(big.Int).Div(twice, new(big.Int).Mul(den, big.NewInt(2))).Int64()
+}
+
+func (f *Fake) chargeSource(chargeID string) (in *fakeIntent, used int64) {
+	for _, cand := range f.intents {
+		if cand.snap.ChargeID == chargeID {
+			in = cand
+		}
+	}
+	if in == nil || in.snap.Settlement == nil {
+		return in, 0
+	}
+	for _, r := range f.refunds {
+		if r.in.ExternalPaymentID == in.snap.ExternalID && r.snap.State != RefundFailed && r.hidden != nil {
+			used += r.hidden.Amount
+		}
+	}
+	for _, tr := range f.transfers {
+		if tr.in.SourceChargeID == chargeID {
+			used += tr.snap.Amount - tr.snap.ReversedAmount
+		}
+	}
+	return in, used
 }
 
 func push(dst *[]error, errs []error) { *dst = append(*dst, errs...) }
@@ -156,6 +310,12 @@ func (f *Fake) SetRefundAmount(externalID string, amount int64) error {
 		return fmt.Errorf("fake：沒有退款 %s", externalID)
 	}
 	r.snap.Amount = amount
+	if r.hidden != nil {
+		r.hidden = &RefundSettlement{Currency: r.hidden.Currency, Amount: fakeConvert(amount, r.hidden.ExchangeRate), ExchangeRate: r.hidden.ExchangeRate}
+		if r.snap.Settlement != nil {
+			r.snap.Settlement = r.hidden
+		}
+	}
 	return nil
 }
 
@@ -322,6 +482,7 @@ func (f *Fake) Settle(externalID string, state State, at time.Time) error {
 		in.snap.ChargeID = "fake_ch_" + strings.TrimPrefix(externalID, "fake_pi_")
 		in.snap.PaidAt = at
 	}
+	in.refreshSettlement()
 	return nil
 }
 
@@ -355,6 +516,7 @@ func (f *Fake) SetState(externalID string, state State) error {
 		return fmt.Errorf("fake：沒有 PaymentIntent %s", externalID)
 	}
 	in.snap.State = state
+	in.refreshSettlement()
 	return nil
 }
 
@@ -447,12 +609,23 @@ func (f *Fake) CreatePayment(ctx context.Context, in CreateInput) (Snapshot, err
 		}
 		return cur.snap, pop(&f.lostErrs)
 	}
+	if in.Currency == "" {
+		return Snapshot{}, fmt.Errorf("%w：幣別必填", ErrPermanent)
+	}
+	settleCurrency := f.settleCurrency
+	if settleCurrency == "" {
+		settleCurrency = in.Currency
+	}
+	if f.minSettlement > 0 && fakeConvert(in.Amount, f.rate) < f.minSettlement {
+		return Snapshot{}, ErrAmountTooSmall
+	}
 	f.next++
 	id := fmt.Sprintf("fake_pi_%d", f.next)
 	f.byKey[in.IdempotencyKey] = id
 	f.intents[id] = &fakeIntent{
-		snap:     Snapshot{ExternalID: id, State: StateAwaitingPayment, Amount: in.Amount, ClientSecret: id + "_secret_" + uuid.NewV4().String()},
+		snap:     Snapshot{ExternalID: id, State: StateAwaitingPayment, Amount: in.Amount, Currency: in.Currency, ClientSecret: id + "_secret_" + uuid.NewV4().String()},
 		orderNos: in.OrderNos, group: in.TransferGroup, created: f.stamp(),
+		settlement: &Settlement{Currency: settleCurrency, Amount: fakeConvert(in.Amount, f.rate), Fee: f.fee, ExchangeRate: f.paymentRate()}, settleHeld: f.holdSettlement,
 	}
 	if err := pop(&f.lostErrs); err != nil {
 		return Snapshot{}, err
@@ -614,8 +787,22 @@ func (f *Fake) CreateRefund(ctx context.Context, in RefundInput) (RefundSnapshot
 	}
 	f.next++
 	id := fmt.Sprintf("fake_re_%d", f.next)
-	snap := RefundSnapshot{ExternalID: id, State: f.refundNext, Amount: in.Amount}
-	f.refunds[id], f.refundByKey[in.IdempotencyKey] = &fakeRefund{in: in, snap: snap, created: f.stamp()}, id
+	if in.Currency != pi.snap.Currency {
+		return RefundSnapshot{}, fmt.Errorf("%w：退款幣別 %q 與付款的 %q 不同", ErrPermanent, in.Currency, pi.snap.Currency)
+	}
+	rate := f.refundRate
+	if rate == "" {
+		rate = f.rate
+	}
+	settlement := &RefundSettlement{Currency: pi.settlement.Currency, Amount: fakeConvert(in.Amount, rate), ExchangeRate: rate}
+	if f.refundCurrency != "" {
+		settlement.Currency = f.refundCurrency
+	}
+	snap := RefundSnapshot{ExternalID: id, State: f.refundNext, Amount: in.Amount, Currency: in.Currency}
+	if !f.holdRefund {
+		snap.Settlement = settlement
+	}
+	f.refunds[id], f.refundByKey[in.IdempotencyKey] = &fakeRefund{in: in, snap: snap, created: f.stamp(), held: f.holdRefund, hidden: settlement}, id
 	if err := pop(&f.refundLost); err != nil {
 		return RefundSnapshot{}, err
 	}
@@ -630,7 +817,12 @@ func (f *Fake) GetRefund(ctx context.Context, externalID string) (RefundSnapshot
 	if !ok {
 		return RefundSnapshot{}, fmt.Errorf("%w：沒有退款 %s", ErrPermanent, externalID)
 	}
-	return r.snap, nil
+	snap := r.snap
+	if !r.held && snap.Settlement == nil {
+		snap.Settlement = r.hidden
+		r.snap.Settlement = r.hidden
+	}
+	return snap, nil
 }
 
 func (f *Fake) CreateTransfer(ctx context.Context, in TransferInput) (TransferSnapshot, error) {
@@ -649,12 +841,23 @@ func (f *Fake) CreateTransfer(ctx context.Context, in TransferInput) (TransferSn
 		}
 		return f.transfers[id].snap, pop(&f.transferLost)
 	}
-	if in.Amount <= 0 || in.SourceChargeID == "" || in.DestinationAccountID == "" {
-		return TransferSnapshot{}, fmt.Errorf("%w：轉帳的金額、來源與去向必填", ErrPermanent)
+	if in.Amount <= 0 || in.SourceChargeID == "" || in.DestinationAccountID == "" || in.Currency == "" {
+		return TransferSnapshot{}, fmt.Errorf("%w：轉帳的金額、幣別、來源與去向必填", ErrPermanent)
+	}
+	if src, used := f.chargeSource(in.SourceChargeID); src != nil {
+		if src.snap.Settlement == nil {
+			return TransferSnapshot{}, fmt.Errorf("%w：來源 %s 沒有入帳事實", ErrPermanent, in.SourceChargeID)
+		}
+		if src.settlement.Currency != in.Currency {
+			return TransferSnapshot{}, fmt.Errorf("%w：轉帳幣別 %q 必須等於來源的入帳幣別 %q", ErrPermanent, in.Currency, src.settlement.Currency)
+		}
+		if in.Amount > src.settlement.Amount-used {
+			return TransferSnapshot{}, fmt.Errorf("%w：轉帳超過來源額度 %d", ErrPermanent, src.settlement.Amount-used)
+		}
 	}
 	f.next++
 	id := fmt.Sprintf("fake_tr_%d", f.next)
-	snap := TransferSnapshot{ExternalID: id, Amount: in.Amount}
+	snap := TransferSnapshot{ExternalID: id, Amount: in.Amount, Currency: in.Currency}
 	f.transfers[id], f.transferKeys[in.IdempotencyKey] = &fakeTransfer{in: in, snap: snap, created: f.stamp()}, id
 	if err := pop(&f.transferLost); err != nil {
 		return TransferSnapshot{}, err
@@ -675,13 +878,13 @@ func (f *Fake) ReverseTransfer(ctx context.Context, in ReversalInput) (ReversalS
 		return f.reversals[id], pop(&f.reversalLost)
 	}
 	tr, ok := f.transfers[in.ExternalTransferID]
-	if !ok || in.Amount <= 0 || in.Amount > tr.snap.Amount-tr.snap.ReversedAmount {
+	if !ok || in.Amount <= 0 || in.Currency != tr.snap.Currency || in.Amount > tr.snap.Amount-tr.snap.ReversedAmount {
 		return ReversalSnapshot{}, fmt.Errorf("%w：不能撤回轉帳 %s", ErrPermanent, in.ExternalTransferID)
 	}
 	f.next++
 	id := fmt.Sprintf("fake_trr_%d", f.next)
 	tr.snap.ReversedAmount += in.Amount
-	snap := ReversalSnapshot{ExternalID: id, Amount: in.Amount}
+	snap := ReversalSnapshot{ExternalID: id, Amount: in.Amount, Currency: in.Currency}
 	f.reversals[id], f.reversalKeys[in.IdempotencyKey], f.reversalOf[id] = snap, id, in.ExternalTransferID
 	if err := pop(&f.reversalLost); err != nil {
 		return ReversalSnapshot{}, err
@@ -714,7 +917,7 @@ func (f *Fake) ReverseOutOfBand(externalTransferID string, amount int64) (string
 	f.next++
 	id := fmt.Sprintf("fake_trr_%d", f.next)
 	tr.snap.ReversedAmount += amount
-	f.reversals[id], f.reversalOf[id] = ReversalSnapshot{ExternalID: id, Amount: amount}, externalTransferID
+	f.reversals[id], f.reversalOf[id] = ReversalSnapshot{ExternalID: id, Amount: amount, Currency: tr.snap.Currency}, externalTransferID
 	return id, nil
 }
 

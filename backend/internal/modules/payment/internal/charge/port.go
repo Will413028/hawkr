@@ -3,6 +3,7 @@ package charge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -33,20 +34,31 @@ func (s State) Valid() bool {
 	return false
 }
 
-type Snapshot struct {
-	ExternalID   string
-	State        State
+type Settlement struct {
+	Currency     string
 	Amount       int64
-	ChargeID     string
-	PaidAt       time.Time
-	LastError    string
-	ClientSecret string
+	Fee          int64
+	ExchangeRate string
+}
+
+type Snapshot struct {
+	ExternalID    string
+	State         State
+	Amount        int64
+	Currency      string
+	ChargeID      string
+	PaidAt        time.Time
+	LastError     string
+	ClientSecret  string
+	Settlement    *Settlement
+	SettlementErr error
 }
 
 type CreateInput struct {
 	PaymentID      uuid.UUID
 	OrderNos       []string
 	Amount         int64
+	Currency       string
 	Description    string
 	TransferGroup  string
 	IdempotencyKey string
@@ -55,6 +67,7 @@ type CreateInput struct {
 type RefundInput struct {
 	ExternalPaymentID string
 	Amount            int64
+	Currency          string
 	IdempotencyKey    string
 }
 
@@ -80,16 +93,27 @@ func (s RefundState) Valid() bool {
 	return false
 }
 
+type RefundSettlement struct {
+	Currency     string
+	Amount       int64
+	ExchangeRate string
+}
+
 type RefundSnapshot struct {
 	ExternalID string
 	State      RefundState
 	Amount     int64
+	Currency   string
 
 	FailureReason string
+
+	Settlement    *RefundSettlement
+	SettlementErr error
 }
 
 type TransferInput struct {
 	Amount               int64
+	Currency             string
 	SourceChargeID       string
 	DestinationAccountID string
 	TransferGroup        string
@@ -99,18 +123,21 @@ type TransferInput struct {
 type TransferSnapshot struct {
 	ExternalID     string
 	Amount         int64
+	Currency       string
 	ReversedAmount int64
 }
 
 type ReversalInput struct {
 	ExternalTransferID string
 	Amount             int64
+	Currency           string
 	IdempotencyKey     string
 }
 
 type ReversalSnapshot struct {
 	ExternalID string
 	Amount     int64
+	Currency   string
 }
 
 type EventKind string
@@ -162,6 +189,8 @@ var (
 
 	ErrRetryableRefusal = errors.New("charge: retryable refusal")
 
+	ErrAmountTooSmall = fmt.Errorf("%w：金額低於金流商可收款的最低金額", ErrPermanent)
+
 	ErrThrottled = errors.New("charge: provider throttled the call")
 
 	ErrPlatformBalance = errors.New("charge: platform balance is insufficient")
@@ -199,7 +228,8 @@ type Order struct {
 	BuyerID int64
 	StoreID int64
 
-	Amount int64
+	Amount   int64
+	Currency string
 
 	Payable bool
 

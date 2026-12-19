@@ -155,7 +155,7 @@ func (s *Service) verifyEvidence(ctx context.Context, kind model.AnomalyKind, id
 		if err != nil {
 			return evidenceProof{}, fmt.Errorf("charge: 核對退款 %s 的證據失敗：%w", id, err)
 		}
-		if !found || snap.ExternalID != evidence || snap.Amount != r.Amount {
+		if !found || snap.ExternalID != evidence || snap.Amount != r.Amount || snap.Currency != r.Currency {
 			return evidenceProof{}, errEvidenceMismatch
 		}
 		return evidenceProof{key: r.IdempotencyKey, parent: *pay.ExternalPaymentID}, nil
@@ -235,7 +235,7 @@ func (s *Service) resolveRefund(ctx context.Context, q *store.Queries, id uuid.U
 		if _, err := q.ResolveRefundCallFailed(ctx, store.ResolveRefundCallFailedParams{ID: id, FailureReason: &failed, Now: now}); err != nil {
 			return reason, err
 		}
-		return reason, s.requestSettle(ctx, q, r.PaymentOrderID)
+		return reason, s.requestSettleWithSiblings(ctx, q, r.PaymentOrderID)
 	}
 	if locked.IdempotencyKey != proof.key || proof.parent == "" || pay.ExternalPaymentID == nil || *pay.ExternalPaymentID != proof.parent {
 		return "", errEvidenceChanged
@@ -269,7 +269,7 @@ func (s *Service) verifyMovementEvidence(ctx context.Context, q *store.Queries, 
 		if err != nil {
 			return evidenceProof{}, fmt.Errorf("charge: 核對移動 %s 的證據失敗：%w", id, err)
 		}
-		if !found || snap.ExternalID != evidence || snap.Amount != m.Amount {
+		if !found || snap.ExternalID != evidence || snap.Amount != m.Amount || snap.Currency != m.Currency {
 			return evidenceProof{}, errEvidenceMismatch
 		}
 		reversals, err := s.d.Provider.ListReversals(callCtx, snap.ExternalID)
@@ -299,7 +299,7 @@ func (s *Service) verifyMovementEvidence(ctx context.Context, q *store.Queries, 
 	if err != nil {
 		return evidenceProof{}, fmt.Errorf("charge: 核對移動 %s 的證據失敗：%w", id, err)
 	}
-	if !found || snap.ExternalID != evidence || snap.Amount != m.Amount {
+	if !found || snap.ExternalID != evidence || snap.Amount != m.Amount || snap.Currency != m.Currency {
 		return evidenceProof{}, errEvidenceMismatch
 	}
 	return evidenceProof{key: m.ID, parent: *target.ExternalID}, nil
@@ -331,7 +331,7 @@ func (s *Service) resolveMovement(ctx context.Context, q *store.Queries, id uuid
 		if _, err := q.ResolveMovementFailed(ctx, store.ResolveMovementFailedParams{ID: id, Now: now}); err != nil {
 			return reason, err
 		}
-		return reason, s.requestSettle(ctx, q, m.PaymentOrderID)
+		return reason, s.requestSettleWithSiblings(ctx, q, m.PaymentOrderID)
 	}
 	if locked.ID != proof.key {
 		return "", errEvidenceChanged
@@ -363,7 +363,7 @@ func (s *Service) resolveMovement(ctx context.Context, q *store.Queries, id uuid
 			return "", err
 		}
 	}
-	return reason, s.requestSettle(ctx, q, m.PaymentOrderID)
+	return reason, s.requestSettleAfterMovement(ctx, q, locked)
 }
 
 func (s *Service) adoptReversals(ctx context.Context, q *store.Queries, transfer store.PaymentMovement, reversals []ReversalSnapshot, now time.Time) error {
@@ -390,7 +390,7 @@ func (s *Service) adoptReversals(ctx context.Context, q *store.Queries, transfer
 		}
 		ext := r.ExternalID
 		if _, err := q.InsertAdoptedReversal(ctx, store.InsertAdoptedReversalParams{
-			ID: s.d.NewID(), PaymentOrderID: transfer.PaymentOrderID, TargetMovementID: &transfer.ID, Amount: r.Amount, ExternalID: &ext, Now: now,
+			ID: s.d.NewID(), PaymentOrderID: transfer.PaymentOrderID, TargetMovementID: &transfer.ID, Amount: r.Amount, Currency: transfer.Currency, ExternalID: &ext, Now: now,
 		}); err != nil {
 			return conflictOrErr(err)
 		}

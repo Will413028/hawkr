@@ -978,26 +978,6 @@
       "message": "推播",
       "description": "App 推播。"
     },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_ORDER": {
-      "message": "訂單收入",
-      "description": "一張訂單的收入（金額為正）。",
-      "descriptionOverride": "一張訂單的收入（金額為正）。"
-    },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REFUND": {
-      "message": "退款",
-      "description": "一筆退款（金額為負）。",
-      "descriptionOverride": "一筆退款（金額為負）。"
-    },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_REVERSAL": {
-      "message": "收回",
-      "description": "向賣家收回已轉出的款項（金額為負）。",
-      "descriptionOverride": "向賣家收回已轉出的款項（金額為負）。"
-    },
-    "payment.EarningsEntryType.EARNINGS_ENTRY_TYPE_TRANSFER": {
-      "message": "轉帳",
-      "description": "平台把款項轉給賣家（金額為正）。",
-      "descriptionOverride": "平台把款項轉給賣家（金額為正）。"
-    },
     "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": {
       "message": "收款帳戶尚未開通，開通後會自動轉入。",
       "description": "賣家要去開通收款帳戶。",
@@ -1182,6 +1162,11 @@
       "message": "系統處理失敗",
       "description": "這張訂單的對平反覆出錯，系統已停止自動重試，等後台重新嘗試。",
       "descriptionOverride": "這張訂單的對平反覆出錯，系統已停止自動重試，等後台重新嘗試。"
+    },
+    "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY": {
+      "message": "來源額度不足",
+      "description": "同一筆付款可轉出的額度被別張訂單用掉，轉不滿；額度回來時會自動補轉。",
+      "descriptionOverride": "同一筆付款可轉出的額度被別張訂單用掉，轉不滿；額度回來時會自動補轉。"
     },
     "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED": {
       "message": "這一輪先前已經停止，這次沒有重複送出。",

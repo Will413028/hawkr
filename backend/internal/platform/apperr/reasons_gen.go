@@ -71,6 +71,7 @@ var (
 	ReasonReviewItemHasNoProduct       = Reason{name: "REVIEW_ITEM_HAS_NO_PRODUCT"}
 	ReasonOutOfStock                   = Reason{name: "OUT_OF_STOCK"}
 	ReasonDelegationHandoffUnavailable = Reason{name: "DELEGATION_HANDOFF_UNAVAILABLE"}
+	ReasonPaymentAmountTooSmall        = Reason{name: "PAYMENT_AMOUNT_TOO_SMALL"}
 )
 
 var allReasons = []Reason{
@@ -141,4 +142,5 @@ var allReasons = []Reason{
 	ReasonReviewItemHasNoProduct,
 	ReasonOutOfStock,
 	ReasonDelegationHandoffUnavailable,
+	ReasonPaymentAmountTooSmall,
 }

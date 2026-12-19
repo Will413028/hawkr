@@ -149,12 +149,40 @@ type entitlement struct {
 	moved        int64
 }
 
-func entitlementOf(orderAmount int64, refunds store.RefundTotalsRow, moved store.MovedTotalsRow) entitlement {
+func entitlementOf(net int64, refunds store.RefundTotalsRow, moved store.MovedTotalsRow) entitlement {
 	return entitlement{
-		conservative: max(orderAmount-refunds.NonFailed, 0),
-		confirmed:    max(orderAmount-refunds.Accepted, 0),
+		conservative: max(net-refunds.SettleNonFailed, 0),
+		confirmed:    max(net-refunds.SettleAccepted, 0),
 		moved:        moved.Transferred - moved.Reversed,
 	}
+}
+
+func outstandingOf(ctx context.Context, q *store.Queries, order store.PaymentPaymentOrder) (*int64, error) {
+	known, err := factsKnown(ctx, q, order)
+	if err != nil || !known {
+		return nil, err
+	}
+	refunds, err := q.RefundTotals(ctx, order.ID)
+	if err != nil {
+		return nil, err
+	}
+	moved, err := q.MovedTotals(ctx, order.ID)
+	if err != nil {
+		return nil, err
+	}
+	diff := entitlementOf(*order.SettlementNet, refunds, moved).difference()
+	if diff == 0 {
+		return nil, nil
+	}
+	return &diff, nil
+}
+
+func factsKnown(ctx context.Context, q *store.Queries, order store.PaymentPaymentOrder) (bool, error) {
+	if order.SettlementNet == nil {
+		return false, nil
+	}
+	missing, err := q.OrderPaymentHasUnsettledRefund(ctx, order.PaymentID)
+	return !missing, err
 }
 
 func (e entitlement) difference() int64 {
@@ -179,6 +207,7 @@ const (
 	stepFactsPending
 	stepBalanced
 	stepAccountInactive
+	stepSourceCapacity
 	stepStopped
 	stepDelayed
 	stepSend
@@ -195,6 +224,7 @@ type decision struct {
 	retryAt     time.Time
 	reason      model.SettleBlockedReason
 	resend      bool
+	difference  int64
 }
 
 func refusalReason(reason string) model.SettleBlockedReason {
@@ -213,6 +243,13 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return decision{}, err
 	}
+	known, err := factsKnown(ctx, q, order)
+	if err != nil {
+		return decision{}, err
+	}
+	if !known {
+		return decision{step: stepFactsPending}, nil
+	}
 	refunds, err := q.RefundTotals(ctx, order.ID)
 	if err != nil {
 		return decision{}, err
@@ -221,7 +258,7 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 	if err != nil {
 		return decision{}, err
 	}
-	ent := entitlementOf(order.Amount, refunds, moved)
+	ent := entitlementOf(*order.SettlementNet, refunds, moved)
 	diff := ent.difference()
 	if diff == 0 {
 		if ent.waitingForRefunds() {
@@ -229,7 +266,7 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 		}
 		return decision{step: stepBalanced}, nil
 	}
-	d := decision{amount: diff}
+	d := decision{amount: diff, difference: diff}
 	if diff > 0 {
 		d.kind = model.MovementTransfer
 		acct, err := q.PaymentAccountByStore(ctx, order.StoreID)
@@ -240,6 +277,14 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 			return decision{step: stepAccountInactive}, nil
 		}
 		d.destination = *acct.ExternalAccountID
+		capacity, err := q.SourceCapacity(ctx, order.PaymentID)
+		if err != nil {
+			return decision{}, err
+		}
+		if capacity <= 0 {
+			return decision{step: stepSourceCapacity}, nil
+		}
+		d.amount = min(diff, capacity)
 	} else {
 		d.kind = model.MovementReversal
 		d.amount = -diff
@@ -254,9 +299,13 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 		id := targets[0].ID
 		d.target = &id
 	}
+	wanted := d.amount
+	if d.kind == model.MovementTransfer {
+		wanted = d.difference
+	}
 	latest, err := q.LatestDefiniteMovement(ctx, order.ID)
 	if err == nil {
-		if latest.Status == string(model.MovementFailed) && latest.RetryApprovedAt == nil && latest.Kind == string(d.kind) && d.amount >= latest.Amount {
+		if latest.Status == string(model.MovementFailed) && latest.RetryApprovedAt == nil && latest.Kind == string(d.kind) && wanted >= latest.Amount {
 			d.step = stepStopped
 			d.stoppedBy = &latest
 			return d, nil
@@ -314,6 +363,9 @@ func (s *Service) Reconcile(ctx context.Context, orderID uuid.UUID) error {
 		return s.writeSettleState(ctx, q, order.ID, "", nil, now)
 	case stepAccountInactive:
 		return s.writeSettleState(ctx, q, order.ID, model.SettleAccountInactive, nil, now)
+	case stepSourceCapacity:
+		s.logSourceCapacity(ctx, order)
+		return s.writeSettleState(ctx, q, order.ID, model.SettleSourceCapacity, nil, now)
 	case stepStopped:
 		s.d.Logger.ErrorContext(ctx, "payment：金流商永久拒絕過這種移動，對平停手，等後台重新嘗試", "payment_order_id", order.ID.String(), "movement_id", d.stoppedBy.ID.String())
 		return s.writeSettleState(ctx, q, order.ID, model.SettleProviderRefused, nil, now)
@@ -325,7 +377,7 @@ func (s *Service) Reconcile(ctx context.Context, orderID uuid.UUID) error {
 			destination = &d.destination
 		}
 		row, err := q.InsertMovement(ctx, store.InsertMovementParams{
-			ID: s.d.NewID(), PaymentOrderID: order.ID, Kind: string(d.kind), TargetMovementID: d.target, Amount: d.amount, DestinationAccountID: destination, Now: now,
+			ID: s.d.NewID(), PaymentOrderID: order.ID, Kind: string(d.kind), TargetMovementID: d.target, Amount: d.amount, Currency: *order.SettlementCurrency, DestinationAccountID: destination, Now: now,
 		})
 		if err != nil {
 			return err
@@ -334,12 +386,23 @@ func (s *Service) Reconcile(ctx context.Context, orderID uuid.UUID) error {
 			return err
 		}
 		var reason model.SettleBlockedReason
-		if d.resend {
+		switch {
+		case d.resend:
 			reason = d.reason
+		case d.kind == model.MovementTransfer && d.amount < d.difference:
+			s.logSourceCapacity(ctx, order)
+			reason = model.SettleSourceCapacity
 		}
 		return s.writeSettleState(ctx, q, order.ID, reason, nil, now)
 	}
 	return fmt.Errorf("charge: 對平的結果不認得：%d", d.step)
+}
+
+func (s *Service) logSourceCapacity(ctx context.Context, order store.PaymentPaymentOrder) {
+	if order.SettleBlockedReason != nil && *order.SettleBlockedReason == string(model.SettleSourceCapacity) {
+		return
+	}
+	s.d.Logger.ErrorContext(ctx, "payment：同一筆付款的來源額度不夠，這張訂單轉不滿，額度回來時自動補轉", "payment_order_id", order.ID.String(), "payment_id", order.PaymentID.String())
 }
 
 func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (model.SettlementRelease, error) {

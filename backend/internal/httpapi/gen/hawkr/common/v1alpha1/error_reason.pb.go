@@ -198,6 +198,7 @@ const (
 	ErrorReason_REVIEW_ITEM_HAS_NO_PRODUCT     ErrorReason = 69
 	ErrorReason_OUT_OF_STOCK                   ErrorReason = 70
 	ErrorReason_DELEGATION_HANDOFF_UNAVAILABLE ErrorReason = 71
+	ErrorReason_PAYMENT_AMOUNT_TOO_SMALL       ErrorReason = 72
 )
 
 // Enum value maps for ErrorReason.
@@ -271,6 +272,7 @@ var (
 		69: "REVIEW_ITEM_HAS_NO_PRODUCT",
 		70: "OUT_OF_STOCK",
 		71: "DELEGATION_HANDOFF_UNAVAILABLE",
+		72: "PAYMENT_AMOUNT_TOO_SMALL",
 	}
 	ErrorReason_value = map[string]int32{
 		"ERROR_REASON_UNSPECIFIED":       0,
@@ -341,6 +343,7 @@ var (
 		"REVIEW_ITEM_HAS_NO_PRODUCT":     69,
 		"OUT_OF_STOCK":                   70,
 		"DELEGATION_HANDOFF_UNAVAILABLE": 71,
+		"PAYMENT_AMOUNT_TOO_SMALL":       72,
 	}
 )
 
@@ -375,7 +378,7 @@ var File_hawkr_common_v1alpha1_error_reason_proto protoreflect.FileDescriptor
 
 const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\n" +
-	"(hawkr/common/v1alpha1/error_reason.proto\x12\x15hawkr.common.v1alpha1*\xbd\x0f\n" +
+	"(hawkr/common/v1alpha1/error_reason.proto\x12\x15hawkr.common.v1alpha1*\xdb\x0f\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10VERSION_CONFLICT\x10\x01\x12\x14\n" +
@@ -445,7 +448,8 @@ const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\x17REVIEW_REPLY_TAKEN_DOWN\x10D\x12\x1e\n" +
 	"\x1aREVIEW_ITEM_HAS_NO_PRODUCT\x10E\x12\x10\n" +
 	"\fOUT_OF_STOCK\x10F\x12\"\n" +
-	"\x1eDELEGATION_HANDOFF_UNAVAILABLE\x10G\"\x04\b\x12\x10\x12\"\x04\b\x18\x10\x18\"\x04\b \x10 \"\x04\b\"\x10\"*\x14REVIEW_NOT_REPLYABLE*\rCRM_TAG_LIMIT*\x14RFQ_RECIPIENT_CLOSED*\x13RFQ_ALREADY_AWARDEDB\x82\x02\n" +
+	"\x1eDELEGATION_HANDOFF_UNAVAILABLE\x10G\x12\x1c\n" +
+	"\x18PAYMENT_AMOUNT_TOO_SMALL\x10H\"\x04\b\x12\x10\x12\"\x04\b\x18\x10\x18\"\x04\b \x10 \"\x04\b\"\x10\"*\x14REVIEW_NOT_REPLYABLE*\rCRM_TAG_LIMIT*\x14RFQ_RECIPIENT_CLOSED*\x13RFQ_ALREADY_AWARDEDB\x82\x02\n" +
 	"\x19com.hawkr.common.v1alpha1B\x10ErrorReasonProtoP\x01Z]github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1;commonv1alpha1\xa2\x02\x03HCX\xaa\x02\x15Hawkr.Common.V1alpha1\xca\x02\x15Hawkr\\Common\\V1alpha1\xe2\x02!Hawkr\\Common\\V1alpha1\\GPBMetadata\xea\x02\x17Hawkr::Common::V1alpha1b\x06proto3"
 
 var (

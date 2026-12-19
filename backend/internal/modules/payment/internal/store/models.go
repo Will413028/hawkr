@@ -7,6 +7,7 @@ package store
 import (
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -43,6 +44,7 @@ type PaymentMovement struct {
 	Kind                 string
 	TargetMovementID     *uuid.UUID
 	Amount               int64
+	Currency             string
 	DestinationAccountID *string
 	Status               string
 	FailureReason        *string
@@ -60,6 +62,12 @@ type PaymentPayment struct {
 	ID                   uuid.UUID
 	BuyerID              int64
 	Amount               int64
+	Currency             string
+	SettlementCurrency   *string
+	SettlementAmount     *int64
+	SettlementFee        *int64
+	ExchangeRate         pgtype.Numeric
+	SettlementOverdueAt  *time.Time
 	Provider             string
 	Description          string
 	Status               string
@@ -96,6 +104,10 @@ type PaymentPaymentOrder struct {
 	OrderNo             string
 	StoreID             int64
 	Amount              int64
+	Currency            string
+	SettlementCurrency  *string
+	SettlementAmount    *int64
+	SettlementNet       *int64
 	CreatedAt           time.Time
 	ReleasedAt          *time.Time
 	SettleBlockedReason *string
@@ -108,6 +120,11 @@ type PaymentRefund struct {
 	PaymentOrderID       uuid.UUID
 	RequestKey           string
 	Amount               int64
+	Currency             string
+	SettlementCurrency   *string
+	SettlementAmount     *int64
+	ExchangeRate         pgtype.Numeric
+	SettlementOverdueAt  *time.Time
 	Auto                 bool
 	Status               string
 	IdempotencyKey       uuid.UUID

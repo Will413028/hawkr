@@ -1,11 +1,11 @@
 -- name: InsertMovement :one
-INSERT INTO payment.movements (id, payment_order_id, kind, target_movement_id, amount, destination_account_id, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), sqlc.arg(kind), sqlc.narg(target_movement_id), sqlc.arg(amount), sqlc.narg(destination_account_id), sqlc.arg(now), sqlc.arg(now))
+INSERT INTO payment.movements (id, payment_order_id, kind, target_movement_id, amount, currency, destination_account_id, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), sqlc.arg(kind), sqlc.narg(target_movement_id), sqlc.arg(amount), sqlc.arg(currency), sqlc.narg(destination_account_id), sqlc.arg(now), sqlc.arg(now))
 RETURNING *;
 
 -- name: InsertAdoptedReversal :one
-INSERT INTO payment.movements (id, payment_order_id, kind, target_movement_id, amount, status, external_id, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), 'REVERSAL', sqlc.arg(target_movement_id), sqlc.arg(amount), 'SUCCEEDED', sqlc.arg(external_id), sqlc.arg(now), sqlc.arg(now))
+INSERT INTO payment.movements (id, payment_order_id, kind, target_movement_id, amount, currency, status, external_id, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), 'REVERSAL', sqlc.arg(target_movement_id), sqlc.arg(amount), sqlc.arg(currency), 'SUCCEEDED', sqlc.arg(external_id), sqlc.arg(now), sqlc.arg(now))
 RETURNING *;
 
 -- name: MovementByID :one

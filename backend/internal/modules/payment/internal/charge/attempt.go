@@ -64,7 +64,7 @@ func lateOutcomeOf(row model.PaymentStatus, snap State) lateOutcome {
 }
 
 func newPaymentParams(id uuid.UUID, buyerID int64, orders []Order, provider string, now time.Time) store.InsertPaymentParams {
-	return store.InsertPaymentParams{ID: id, BuyerID: buyerID, Amount: totalOf(orders), Provider: provider, Description: paymentDescription(orders[0]), Now: now}
+	return store.InsertPaymentParams{ID: id, BuyerID: buyerID, Amount: totalOf(orders), Currency: orders[0].Currency, Provider: provider, Description: paymentDescription(orders[0]), Now: now}
 }
 
 func totalOf(orders []Order) int64 {

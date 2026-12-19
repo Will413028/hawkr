@@ -93,9 +93,6 @@ const (
 	// SellerAppServiceGetMyPaymentAccountProcedure is the fully-qualified name of the
 	// SellerAppService's GetMyPaymentAccount RPC.
 	SellerAppServiceGetMyPaymentAccountProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyPaymentAccount"
-	// SellerAppServiceListMyEarningsProcedure is the fully-qualified name of the SellerAppService's
-	// ListMyEarnings RPC.
-	SellerAppServiceListMyEarningsProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyEarnings"
 	// SellerAppServiceGetMyOrderEarningsProcedure is the fully-qualified name of the SellerAppService's
 	// GetMyOrderEarnings RPC.
 	SellerAppServiceGetMyOrderEarningsProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyOrderEarnings"
@@ -227,13 +224,8 @@ type SellerAppServiceClient interface {
 	// GetMyPaymentAccount 回傳呼叫者店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
 	// 店家還沒有收款帳戶（平台審核還沒核准，或沒有設定收款開通）時回 not_found。
 	GetMyPaymentAccount(context.Context, *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error)
-	// ListMyEarnings 列出呼叫者店家的入帳帳本，新到舊：訂單收入（ORDER）、退款（REFUND，負數）、平台轉給店家的款項（TRANSFER）與收回的款項（REVERSAL，負數）。
-	// 每一列都是已成立的事實：退款在金流商接受之後才列，轉帳與收回只列成功的，被拒絕或結果未定的不列。一列對應一張訂單的一筆收入、退款或一次轉入、收回，不含付款本身與撥款到銀行（撥款由金流商處理，不在帳本內）。order_no 篩單一訂單
-	// （別家店的訂單編號沒有列，回空清單）；from_time（含）與 to_time（不含）篩列的記錄時間，任何一個不設就是不限。from_time 不早於 to_time 回 invalid_argument。
-	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
-	ListMyEarnings(context.Context, *connect.Request[v1alpha1.ListMyEarningsRequest]) (*connect.Response[v1alpha1.ListMyEarningsResponse], error)
-	// GetMyOrderEarnings 回傳呼叫者店家一張訂單的入帳列（新到舊，一張訂單的列數很少，不分頁）與淨額（成功的轉帳減收回），給訂單詳情頁。
-	// 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何列時回空清單與淨額 0。
+	// GetMyOrderEarnings 回傳呼叫者店家一張訂單的淨額（成功的轉帳減收回）與尚未轉入或待收回的金額，給訂單詳情頁。
+	// 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何轉帳時淨額為 0。
 	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
 	GetMyOrderEarnings(context.Context, *connect.Request[v1alpha1.GetMyOrderEarningsRequest]) (*connect.Response[v1alpha1.GetMyOrderEarningsResponse], error)
 	// CreatePaymentOnboardingSession 為呼叫者店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
@@ -406,13 +398,6 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
-		listMyEarnings: connect.NewClient[v1alpha1.ListMyEarningsRequest, v1alpha1.ListMyEarningsResponse](
-			httpClient,
-			baseURL+SellerAppServiceListMyEarningsProcedure,
-			connect.WithSchema(sellerAppServiceMethods.ByName("ListMyEarnings")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
 		getMyOrderEarnings: connect.NewClient[v1alpha1.GetMyOrderEarningsRequest, v1alpha1.GetMyOrderEarningsResponse](
 			httpClient,
 			baseURL+SellerAppServiceGetMyOrderEarningsProcedure,
@@ -521,7 +506,6 @@ type sellerAppServiceClient struct {
 	submitKYC                      *connect.Client[v1alpha1.SubmitKYCRequest, v1alpha1.SubmitKYCResponse]
 	cancelKYC                      *connect.Client[v1alpha1.CancelKYCRequest, v1alpha1.CancelKYCResponse]
 	getMyPaymentAccount            *connect.Client[v1alpha1.GetMyPaymentAccountRequest, v1alpha1.GetMyPaymentAccountResponse]
-	listMyEarnings                 *connect.Client[v1alpha1.ListMyEarningsRequest, v1alpha1.ListMyEarningsResponse]
 	getMyOrderEarnings             *connect.Client[v1alpha1.GetMyOrderEarningsRequest, v1alpha1.GetMyOrderEarningsResponse]
 	createPaymentOnboardingSession *connect.Client[v1alpha1.CreatePaymentOnboardingSessionRequest, v1alpha1.CreatePaymentOnboardingSessionResponse]
 	lookupBusinessRegistration     *connect.Client[v1alpha1.LookupBusinessRegistrationRequest, v1alpha1.LookupBusinessRegistrationResponse]
@@ -620,11 +604,6 @@ func (c *sellerAppServiceClient) CancelKYC(ctx context.Context, req *connect.Req
 // GetMyPaymentAccount calls hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount.
 func (c *sellerAppServiceClient) GetMyPaymentAccount(ctx context.Context, req *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error) {
 	return c.getMyPaymentAccount.CallUnary(ctx, req)
-}
-
-// ListMyEarnings calls hawkr.seller.v1alpha1.SellerAppService.ListMyEarnings.
-func (c *sellerAppServiceClient) ListMyEarnings(ctx context.Context, req *connect.Request[v1alpha1.ListMyEarningsRequest]) (*connect.Response[v1alpha1.ListMyEarningsResponse], error) {
-	return c.listMyEarnings.CallUnary(ctx, req)
 }
 
 // GetMyOrderEarnings calls hawkr.seller.v1alpha1.SellerAppService.GetMyOrderEarnings.
@@ -770,13 +749,8 @@ type SellerAppServiceHandler interface {
 	// GetMyPaymentAccount 回傳呼叫者店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
 	// 店家還沒有收款帳戶（平台審核還沒核准，或沒有設定收款開通）時回 not_found。
 	GetMyPaymentAccount(context.Context, *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error)
-	// ListMyEarnings 列出呼叫者店家的入帳帳本，新到舊：訂單收入（ORDER）、退款（REFUND，負數）、平台轉給店家的款項（TRANSFER）與收回的款項（REVERSAL，負數）。
-	// 每一列都是已成立的事實：退款在金流商接受之後才列，轉帳與收回只列成功的，被拒絕或結果未定的不列。一列對應一張訂單的一筆收入、退款或一次轉入、收回，不含付款本身與撥款到銀行（撥款由金流商處理，不在帳本內）。order_no 篩單一訂單
-	// （別家店的訂單編號沒有列，回空清單）；from_time（含）與 to_time（不含）篩列的記錄時間，任何一個不設就是不限。from_time 不早於 to_time 回 invalid_argument。
-	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
-	ListMyEarnings(context.Context, *connect.Request[v1alpha1.ListMyEarningsRequest]) (*connect.Response[v1alpha1.ListMyEarningsResponse], error)
-	// GetMyOrderEarnings 回傳呼叫者店家一張訂單的入帳列（新到舊，一張訂單的列數很少，不分頁）與淨額（成功的轉帳減收回），給訂單詳情頁。
-	// 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何列時回空清單與淨額 0。
+	// GetMyOrderEarnings 回傳呼叫者店家一張訂單的淨額（成功的轉帳減收回）與尚未轉入或待收回的金額，給訂單詳情頁。
+	// 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何轉帳時淨額為 0。
 	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
 	GetMyOrderEarnings(context.Context, *connect.Request[v1alpha1.GetMyOrderEarningsRequest]) (*connect.Response[v1alpha1.GetMyOrderEarningsResponse], error)
 	// CreatePaymentOnboardingSession 為呼叫者店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
@@ -945,13 +919,6 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
-	sellerAppServiceListMyEarningsHandler := connect.NewUnaryHandler(
-		SellerAppServiceListMyEarningsProcedure,
-		svc.ListMyEarnings,
-		connect.WithSchema(sellerAppServiceMethods.ByName("ListMyEarnings")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
 	sellerAppServiceGetMyOrderEarningsHandler := connect.NewUnaryHandler(
 		SellerAppServiceGetMyOrderEarningsProcedure,
 		svc.GetMyOrderEarnings,
@@ -1074,8 +1041,6 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 			sellerAppServiceCancelKYCHandler.ServeHTTP(w, r)
 		case SellerAppServiceGetMyPaymentAccountProcedure:
 			sellerAppServiceGetMyPaymentAccountHandler.ServeHTTP(w, r)
-		case SellerAppServiceListMyEarningsProcedure:
-			sellerAppServiceListMyEarningsHandler.ServeHTTP(w, r)
 		case SellerAppServiceGetMyOrderEarningsProcedure:
 			sellerAppServiceGetMyOrderEarningsHandler.ServeHTTP(w, r)
 		case SellerAppServiceCreatePaymentOnboardingSessionProcedure:
@@ -1177,10 +1142,6 @@ func (UnimplementedSellerAppServiceHandler) CancelKYC(context.Context, *connect.
 
 func (UnimplementedSellerAppServiceHandler) GetMyPaymentAccount(context.Context, *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount is not implemented"))
-}
-
-func (UnimplementedSellerAppServiceHandler) ListMyEarnings(context.Context, *connect.Request[v1alpha1.ListMyEarningsRequest]) (*connect.Response[v1alpha1.ListMyEarningsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.ListMyEarnings is not implemented"))
 }
 
 func (UnimplementedSellerAppServiceHandler) GetMyOrderEarnings(context.Context, *connect.Request[v1alpha1.GetMyOrderEarningsRequest]) (*connect.Response[v1alpha1.GetMyOrderEarningsResponse], error) {

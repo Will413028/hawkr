@@ -1070,32 +1070,6 @@ func (t Text) NotificationNotificationChannel(v string) (string, bool) {
 	return "", false
 }
 
-func (t Text) PaymentEarningsEntryType(v string) (string, bool) {
-	if t.Locale() == EN {
-		switch v {
-		case "TRANSFER":
-			return "Transfer", true
-		case "REVERSAL":
-			return "Reversal", true
-		case "ORDER":
-			return "Order revenue", true
-		case "REFUND":
-			return "Refund", true
-		}
-	}
-	switch v {
-	case "TRANSFER":
-		return "轉帳", true
-	case "REVERSAL":
-		return "收回", true
-	case "ORDER":
-		return "訂單收入", true
-	case "REFUND":
-		return "退款", true
-	}
-	return "", false
-}
-
 func (t Text) PaymentEarningsHoldReason(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1355,6 +1329,8 @@ func (t Text) PaymentSettlementBlockedReason(v string) (string, bool) {
 			return "Rate limited by provider (retrying)", true
 		case "RECONCILE_ERROR":
 			return "System processing failed", true
+		case "SOURCE_CAPACITY":
+			return "Source capacity exhausted", true
 		}
 	}
 	switch v {
@@ -1370,6 +1346,8 @@ func (t Text) PaymentSettlementBlockedReason(v string) (string, bool) {
 		return "金流商限流（自動重試中）", true
 	case "RECONCILE_ERROR":
 		return "系統處理失敗", true
+	case "SOURCE_CAPACITY":
+		return "來源額度不足", true
 	}
 	return "", false
 }

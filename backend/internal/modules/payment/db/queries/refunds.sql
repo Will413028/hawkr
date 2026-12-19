@@ -15,8 +15,8 @@ FROM payment.refunds
 WHERE payment_order_id = sqlc.arg(payment_order_id) AND request_key = sqlc.arg(request_key);
 
 -- name: InsertRefund :one
-INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, auto, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), sqlc.arg(request_key), sqlc.arg(amount), sqlc.arg(auto), sqlc.arg(now), sqlc.arg(now))
+INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, currency, auto, settlement_currency, settlement_amount, exchange_rate, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), sqlc.arg(request_key), sqlc.arg(amount), sqlc.arg(currency), sqlc.arg(auto), sqlc.narg(settlement_currency), sqlc.narg(settlement_amount), sqlc.narg(exchange_rate)::numeric, sqlc.arg(now), sqlc.arg(now))
 RETURNING *;
 
 -- name: MarkRefundCalled :one
@@ -159,3 +159,25 @@ RETURNING *;
 UPDATE payment.refunds
 SET external_refund_id = sqlc.arg(external_refund_id)
 WHERE id = sqlc.arg(id) AND status = 'FAILED' AND external_refund_id IS NULL;
+
+-- name: RecordRefundSettlement :one
+UPDATE payment.refunds
+SET settlement_currency = sqlc.arg(settlement_currency),
+    settlement_amount = sqlc.arg(settlement_amount),
+    exchange_rate = sqlc.arg(exchange_rate)::numeric,
+    updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND settlement_amount IS NULL AND status IN ('REFUNDING', 'SUCCEEDED')
+RETURNING *;
+
+-- name: MarkRefundSettlementOverdue :one
+UPDATE payment.refunds
+SET settlement_overdue_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND status IN ('REFUNDING', 'SUCCEEDED') AND settlement_amount IS NULL AND settlement_overdue_at IS NULL
+RETURNING id;
+
+-- name: SettlementMissingRefundIDs :many
+SELECT id
+FROM payment.refunds
+WHERE status = 'SUCCEEDED' AND settlement_amount IS NULL AND external_refund_id IS NOT NULL AND updated_at <= sqlc.arg(idle_before)::timestamptz AND id > sqlc.arg(after_id)
+ORDER BY id
+LIMIT sqlc.arg(batch);

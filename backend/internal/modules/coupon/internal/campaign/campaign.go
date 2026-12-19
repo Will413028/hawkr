@@ -82,7 +82,7 @@ func validateCreateInput(ctx context.Context, in CreateInput) (string, []int64, 
 	if seller && in.StoreID != 0 && in.StoreID != in.Issuer.StoreID {
 		return "", nil, false, model.Invalid(ctx, "StoreID", model.InvalidOwnStoreOnly)
 	}
-	if !money.Supported(in.Currency) {
+	if !money.Accepted(in.Currency) {
 		return "", nil, false, model.Invalid(ctx, "Currency", model.InvalidCurrencyUnsupported)
 	}
 	return title, buyers, seller, nil

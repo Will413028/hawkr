@@ -149,8 +149,6 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.NotificationNotificationCategory(goldenEnum(c.Value, "NOTIFICATION_CATEGORY_"))
 	case "notification.NotificationChannel":
 		return t.NotificationNotificationChannel(goldenEnum(c.Value, "NOTIFICATION_CHANNEL_"))
-	case "payment.EarningsEntryType":
-		return t.PaymentEarningsEntryType(goldenEnum(c.Value, "EARNINGS_ENTRY_TYPE_"))
 	case "payment.EarningsHoldReason":
 		return t.PaymentEarningsHoldReason(goldenEnum(c.Value, "EARNINGS_HOLD_REASON_"))
 	case "payment.PaymentAccountStatus":

@@ -20,8 +20,18 @@ var (
 
 const nanosPerUnit = 1_000_000_000
 
-var decimals = map[string]int{
-	"TWD": 0,
+type currencyExponents struct {
+	iso     int
+	booking int
+}
+
+var currencies = map[string]currencyExponents{
+	"TWD": {iso: 2, booking: 0},
+	"USD": {iso: 2, booking: 2},
+}
+
+var accepted = map[string]struct{}{
+	"TWD": {},
 }
 
 var regionCurrency = map[string]string{
@@ -29,16 +39,16 @@ var regionCurrency = map[string]string{
 }
 
 func Codes() []string {
-	out := make([]string, 0, len(decimals))
-	for code := range decimals {
+	out := make([]string, 0, len(accepted))
+	for code := range accepted {
 		out = append(out, code)
 	}
 	slices.Sort(out)
 	return out
 }
 
-func Supported(currency string) bool {
-	_, ok := decimals[currency]
+func Accepted(currency string) bool {
+	_, ok := accepted[currency]
 	return ok
 }
 
@@ -47,12 +57,29 @@ func CurrencyForRegion(region string) (string, bool) {
 	return c, ok
 }
 
-func Decimals(currency string) (int, error) {
-	d, ok := decimals[currency]
+func BookingExponent(currency string) (int, error) {
+	c, ok := currencies[currency]
 	if !ok {
 		return 0, fmt.Errorf("%w: %q", ErrUnsupportedCurrency, currency)
 	}
-	return d, nil
+	return c.booking, nil
+}
+
+func ISOExponent(currency string) (int, error) {
+	c, ok := currencies[currency]
+	if !ok {
+		return 0, fmt.Errorf("%w: %q", ErrUnsupportedCurrency, currency)
+	}
+	return c.iso, nil
+}
+
+func BookingCodes() []string {
+	out := make([]string, 0, len(currencies))
+	for code := range currencies {
+		out = append(out, code)
+	}
+	slices.Sort(out)
+	return out
 }
 
 func pow10(n int) int64 {
@@ -64,7 +91,7 @@ func pow10(n int) int64 {
 }
 
 func ToProto(currency string, minor int64) (*moneypb.Money, error) {
-	d, err := Decimals(currency)
+	d, err := BookingExponent(currency)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +107,10 @@ func FromProto(m *moneypb.Money) (string, int64, error) {
 	if m == nil {
 		return "", 0, ErrNil
 	}
-	d, err := Decimals(m.GetCurrencyCode())
+	if !Accepted(m.GetCurrencyCode()) {
+		return "", 0, fmt.Errorf("%w: %q", ErrUnsupportedCurrency, m.GetCurrencyCode())
+	}
+	d, err := BookingExponent(m.GetCurrencyCode())
 	if err != nil {
 		return "", 0, err
 	}

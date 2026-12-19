@@ -181,8 +181,10 @@ func (f *chargeFixture) refundRow(t *testing.T, orderNo string, amount int64, st
 	t.Helper()
 	ctx := context.Background()
 	id := uuid.NewV7()
-	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, failure_reason, created_at, updated_at)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE order_no = $2), $3, $4, $5::text, CASE WHEN $5::text IN ('FAILED', 'ANOMALY') THEN 'x' END, $6, $6)`, id, orderNo, id.String(), amount, status, f.now)
+	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, failure_reason, created_at, updated_at, currency, settlement_currency, settlement_amount, exchange_rate)
+SELECT $1, o.id, $3, $4::bigint, $5::text, CASE WHEN $5::text IN ('FAILED', 'ANOMALY') THEN 'x' END, $6, $6, 'TWD',
+       CASE WHEN o.settlement_currency = 'TWD' THEN 'TWD' END, CASE WHEN o.settlement_currency = 'TWD' THEN $4::bigint END, CASE WHEN o.settlement_currency = 'TWD' THEN 1 END
+FROM payment.payment_orders o WHERE o.order_no = $2`, id, orderNo, id.String(), amount, status, f.now)
 	must(t, err)
 	return id
 }
@@ -216,9 +218,18 @@ func (f *chargeFixture) movementText(t *testing.T, col string, id uuid.UUID) str
 
 func (f *chargeFixture) anomalousMovement(t *testing.T, orderNo string, amount int64) uuid.UUID {
 	t.Helper()
+	return f.anomalousMovementExecuted(t, orderNo, amount, true)
+}
+
+func (f *chargeFixture) anomalousMovementExecuted(t *testing.T, orderNo string, amount int64, executed bool) uuid.UUID {
+	t.Helper()
 	f.paidPayment(t, orderNo, amount)
 	f.enableAccount(t, 7, "acct_7", true)
-	f.fake.FailTransferAfterCreate(errLost)
+	if executed {
+		f.fake.FailTransferAfterCreate(errLost)
+	} else {
+		f.fake.FailTransfer(errLost)
+	}
 	f.release(t, orderNo)
 	f.settle(t)
 	mv := f.movements(t, orderNo)

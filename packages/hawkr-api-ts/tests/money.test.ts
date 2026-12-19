@@ -74,7 +74,7 @@ describe("minorToMoney", () => {
 });
 
 describe("幣別表與後端一致", () => {
-	it("backend/internal/platform/money 的小數位表與這裡相同", () => {
+	it("backend/internal/platform/money 收單清單的記帳小數位與這裡相同", () => {
 		const source = readFileSync(
 			new URL(
 				"../../../backend/internal/platform/money/money.go",
@@ -82,12 +82,30 @@ describe("幣別表與後端一致", () => {
 			),
 			"utf8",
 		);
-		const table = /var decimals = map\[string\]int\{([^}]*)\}/.exec(source);
+		const table =
+			/var currencies = map\[string\]currencyExponents\{([^}]*(?:\{[^}]*\}[^}]*)*)\n\}/.exec(
+				source,
+			);
 		expect(table).not.toBeNull();
-		const entries = [...(table?.[1] ?? "").matchAll(/"([A-Z]{3})":\s*(\d+)/g)];
-		expect(entries.length).toBeGreaterThan(0);
-		for (const [, code, decimals] of entries) {
-			expect(currencyDecimals(code as string)).toBe(Number(decimals));
+		const booking = new Map(
+			[
+				...(table?.[1] ?? "").matchAll(
+					/"([A-Z]{3})":\s*\{iso:\s*\d+,\s*booking:\s*(\d+)\}/g,
+				),
+			].map(([, code, exponent]) => [code as string, Number(exponent)]),
+		);
+		expect(booking.size).toBeGreaterThan(0);
+		const accepted =
+			/var accepted = map\[string\]struct\{\}\{([^}]*(?:\{[^}]*\}[^}]*)*)\n\}/.exec(
+				source,
+			);
+		expect(accepted).not.toBeNull();
+		const codes = [...(accepted?.[1] ?? "").matchAll(/"([A-Z]{3})":/g)];
+		expect(codes.length).toBeGreaterThan(0);
+		for (const [, code] of codes) {
+			expect(currencyDecimals(code as string)).toBe(
+				booking.get(code as string),
+			);
 		}
 		expect(currencyDecimals(DEFAULT_CURRENCY)).toBeDefined();
 	});
