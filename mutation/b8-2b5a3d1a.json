@@ -175,8 +175,8 @@
    "id": "throttle-treated-as-permanent",
    "stack": "go",
    "file": "backend/internal/modules/payment/internal/charge/stripe.go",
-   "old": "\tcase api.Status == http.StatusTooManyRequests:\n\t\treturn &RefusalError{Code: api.Code, Err: fmt.Errorf(\"%w：%w\", ErrThrottled, err)}",
-   "new": "\tcase api.Status == http.StatusTooManyRequests:\n\t\treturn &RefusalError{Code: api.Code, Err: fmt.Errorf(\"%w：%w\", ErrPermanent, err)}",
+   "old": "func classifyMovement(kind string, err error) error {\n\tvar api *stripe.APIError\n\tif !errors.As(err, &api) {\n\t\treturn err\n\t}\n\tswitch {\n\tcase isThrottled(api):\n\t\treturn throttledRefusal(api, err)\n",
+   "new": "func classifyMovement(kind string, err error) error {\n\tvar api *stripe.APIError\n\tif !errors.As(err, &api) {\n\t\treturn err\n\t}\n\tswitch {\n\tcase isThrottled(api):\n\t\treturn &RefusalError{Code: api.Code, Err: fmt.Errorf(\"%w：%w\", ErrPermanent, err)}\n",
    "test": "internal/modules/payment/internal/charge ^TestStripeMoneyErrorsAreClassifiedIntoThreeWays$",
    "why": "429 被當成永久拒絕：轉成停手。"
   },

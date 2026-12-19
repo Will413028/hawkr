@@ -82,7 +82,7 @@ func TestANewPaymentIsWrittenWithItsDescriptionAndItsFirstAttempt(t *testing.T) 
 	if p.Status != PaymentCreating || f.text(t, "SELECT description FROM payment.payments WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-N1')") != "藍色 T 恤" {
 		t.Fatalf("付款=%+v", p)
 	}
-	if f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1 AND superseded_at IS NULL AND idempotency_key::text = $2", p.ID, f.keyOf(t, "O-N1")) != 1 {
+	if f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1 AND superseded_at IS NULL AND id::text = $2", p.ID, f.keyOf(t, "O-N1")) != 1 {
 		t.Fatal("沒有帶著列上冪等鍵的有效嘗試")
 	}
 	must(t, f.module.CreatePaymentIntent(context.Background(), p.ID, false))
@@ -269,11 +269,18 @@ func TestACreatingRowOfAnotherProviderThatWasNeverCalledIsReboundAtOnce(t *testi
 	f.order("O-R4b", 11, 7, 100)
 	f.fake.FailCreate(errors.New("逾時"))
 	p := f.create(t, 11, "O-R4b")
-	f.exec(t, "UPDATE payment.payments SET provider = 'retired_provider', create_called_at = NULL WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-R4b')")
+	f.exec(t, "UPDATE payment.payments SET provider = 'retired_provider' WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-R4b')")
 	f.exec(t, "UPDATE payment.payment_attempts SET provider = 'retired_provider', called_at = NULL WHERE payment_id = $1", p.ID)
+	oldKey := f.keyOf(t, "O-R4b")
 	must(t, f.module.CreatePaymentIntent(context.Background(), p.ID, false))
 	if f.text(t, "SELECT provider FROM payment.payments WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-R4b')") != ChargeFakeName || f.statusOf(t, "O-R4b") != PaymentAwaitingPayment {
 		t.Fatalf("狀態=%s", f.statusOf(t, "O-R4b"))
+	}
+	if newKey := f.keyOf(t, "O-R4b"); newKey == oldKey || f.fake.CreateKeys()[len(f.fake.CreateKeys())-1] != newKey {
+		t.Fatalf("換金流商之後沿用了舊嘗試的鍵：%s→%s，呼叫用 %v", oldKey, newKey, f.fake.CreateKeys())
+	}
+	if f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1", p.ID) != 2 || f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1 AND superseded_at IS NOT NULL AND id::text = $2 AND provider = 'retired_provider'", p.ID, oldKey) != 1 {
+		t.Fatal("換金流商要關閉舊嘗試（保留舊鍵與舊 provider）、另寫一列")
 	}
 }
 

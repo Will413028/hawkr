@@ -129,7 +129,7 @@ func TestTheFakeDrivesEveryRefundOutcomeAndLookup(t *testing.T) {
 	if _, _, err := f.FindRefund(ctx, pi, "k5", time.Time{}); err == nil {
 		t.Fatal("注入的查回失敗沒有回錯誤")
 	}
-	f.FailRefund(fmt.Errorf("%w：429", ErrRetryableRefusal))
+	f.FailRefund(fmt.Errorf("%w：balance_insufficient", ErrRetryableRefusal))
 	if _, err := f.CreateRefund(ctx, RefundInput{Currency: "TWD", ExternalPaymentID: pi, Amount: 1, IdempotencyKey: "k6"}); !errors.Is(err, ErrRetryableRefusal) {
 		t.Fatalf("可重試拒絕：%v", err)
 	}

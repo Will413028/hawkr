@@ -37,20 +37,11 @@ FROM payment.payments
 WHERE id = $1
 FOR UPDATE;
 
--- name: MarkPaymentCreateCalled :one
-UPDATE payment.payments
-SET create_called_at = COALESCE(create_called_at, sqlc.arg(now)::timestamptz),
-    updated_at = sqlc.arg(now)
-WHERE id = sqlc.arg(id) AND status = 'CREATING'
-RETURNING *;
-
 -- name: ApplyPaymentIntentSnapshot :one
 UPDATE payment.payments
 SET status = sqlc.arg(status),
     provider = sqlc.arg(provider),
     external_payment_id = sqlc.arg(external_payment_id),
-    create_idempotency_key = sqlc.arg(create_idempotency_key),
-    create_called_at = sqlc.arg(create_called_at),
     external_charge_id = sqlc.narg(external_charge_id),
     paid_at = sqlc.narg(paid_at),
     last_error = sqlc.narg(last_error),
@@ -59,26 +50,23 @@ SET status = sqlc.arg(status),
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
--- name: RotateCreateKey :one
-UPDATE payment.payments
-SET create_idempotency_key = gen_random_uuid(),
-    create_called_at = NULL,
-    create_lookup_failures = 0,
-    updated_at = sqlc.arg(now)
-WHERE id = sqlc.arg(id) AND status = 'CREATING' AND external_payment_id IS NULL AND create_idempotency_key = sqlc.arg(old_key)
-RETURNING *;
+-- name: BumpAttemptLookupFailures :one
+WITH creating AS (
+    UPDATE payment.payments AS pay
+    SET updated_at = sqlc.arg(now)
+    WHERE pay.id = sqlc.arg(payment_id) AND pay.status = 'CREATING' AND pay.external_payment_id IS NULL
+    RETURNING pay.id
+)
+UPDATE payment.payment_attempts a
+SET lookup_failures = a.lookup_failures + 1
+FROM creating c
+WHERE a.payment_id = c.id AND a.superseded_at IS NULL
+RETURNING a.lookup_failures;
 
--- name: BumpCreateLookupFailures :one
-UPDATE payment.payments
-SET create_lookup_failures = create_lookup_failures + 1,
-    updated_at = sqlc.arg(now)
-WHERE id = sqlc.arg(id) AND status = 'CREATING' AND external_payment_id IS NULL
-RETURNING create_lookup_failures;
-
--- name: ClearCreateLookupFailures :exec
-UPDATE payment.payments
-SET create_lookup_failures = 0
-WHERE id = sqlc.arg(id) AND status = 'CREATING' AND create_lookup_failures > 0;
+-- name: ClearAttemptLookupFailures :exec
+UPDATE payment.payment_attempts
+SET lookup_failures = 0
+WHERE payment_id = sqlc.arg(payment_id) AND superseded_at IS NULL AND lookup_failures > 0;
 
 -- name: AnomalyPayment :one
 UPDATE payment.payments
@@ -93,8 +81,6 @@ UPDATE payment.payments
 SET status = 'AWAITING_PAYMENT',
     external_payment_id = sqlc.arg(external_payment_id),
     failure_reason = NULL,
-    create_called_at = COALESCE(create_called_at, sqlc.arg(now)::timestamptz),
-    create_lookup_failures = 0,
     updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND status = 'ANOMALY' AND external_payment_id IS NULL
 RETURNING *;
@@ -115,7 +101,8 @@ WHERE payment_id = sqlc.arg(payment_id) AND superseded_at IS NULL;
 -- name: LinkEffectiveAttempt :one
 UPDATE payment.payment_attempts
 SET external_payment_id = sqlc.arg(external_payment_id),
-    called_at = COALESCE(called_at, sqlc.arg(now)::timestamptz)
+    called_at = COALESCE(called_at, sqlc.arg(now)::timestamptz),
+    lookup_failures = 0
 WHERE payment_id = sqlc.arg(payment_id) AND superseded_at IS NULL AND external_payment_id IS NULL
 RETURNING *;
 
@@ -136,9 +123,6 @@ SET status = 'CREATING',
     external_charge_id = NULL,
     paid_at = NULL,
     fetched_at = NULL,
-    create_called_at = NULL,
-    create_lookup_failures = 0,
-    create_idempotency_key = gen_random_uuid(),
     provider = sqlc.arg(provider),
     description = sqlc.arg(description),
     buyer_id = sqlc.arg(buyer_id),
@@ -148,21 +132,19 @@ WHERE id = sqlc.arg(id) AND status IN ('CREATE_FAILED', 'CANCELED')
 RETURNING *;
 
 -- name: RebindCreatingPayment :one
-UPDATE payment.payments
+UPDATE payment.payments p
 SET provider = sqlc.arg(provider),
-    create_idempotency_key = gen_random_uuid(),
-    create_called_at = NULL,
-    create_lookup_failures = 0,
     updated_at = sqlc.arg(now)
-WHERE id = sqlc.arg(id) AND status = 'CREATING' AND external_payment_id IS NULL AND provider <> sqlc.arg(provider)
-  AND create_called_at IS NULL
+WHERE p.id = sqlc.arg(id) AND p.status = 'CREATING' AND p.external_payment_id IS NULL AND p.provider <> sqlc.arg(provider)
+  AND NOT EXISTS (SELECT 1 FROM payment.payment_attempts a WHERE a.payment_id = p.id AND a.superseded_at IS NULL AND a.called_at IS NOT NULL)
 RETURNING *;
 
 -- name: CreatingPaymentIDs :many
-SELECT id
-FROM payment.payments
-WHERE status = 'CREATING' AND COALESCE(create_called_at, created_at) <= sqlc.arg(idle_before) AND id > sqlc.arg(after_id)
-ORDER BY id
+SELECT p.id
+FROM payment.payments p
+LEFT JOIN payment.payment_attempts a ON a.payment_id = p.id AND a.superseded_at IS NULL
+WHERE p.status = 'CREATING' AND COALESCE(a.called_at, p.created_at) <= sqlc.arg(idle_before) AND p.id > sqlc.arg(after_id)
+ORDER BY p.id
 LIMIT sqlc.arg(batch);
 
 -- name: PollablePaymentIDs :many
@@ -179,8 +161,8 @@ WHERE a.provider = sqlc.arg(provider) AND a.external_payment_id = ANY(sqlc.arg(e
 ORDER BY a.payment_id;
 
 -- name: EnsureEffectiveAttempt :exec
-INSERT INTO payment.payment_attempts (id, payment_id, provider, idempotency_key, created_at)
-SELECT sqlc.arg(id), p.id, p.provider, p.create_idempotency_key, sqlc.arg(now)
+INSERT INTO payment.payment_attempts (id, payment_id, provider, created_at)
+SELECT sqlc.arg(id), p.id, p.provider, sqlc.arg(now)
 FROM payment.payments p
 WHERE p.id = sqlc.arg(payment_id) AND p.status = 'CREATING'
 ON CONFLICT (payment_id) WHERE superseded_at IS NULL DO NOTHING;
@@ -214,10 +196,18 @@ WHERE payment_id = sqlc.arg(payment_id) AND provider = sqlc.arg(provider) AND ex
 ORDER BY created_at, id;
 
 -- name: MarkAttemptCalled :one
-UPDATE payment.payment_attempts
-SET called_at = COALESCE(called_at, sqlc.arg(now)::timestamptz)
-WHERE payment_id = sqlc.arg(payment_id) AND idempotency_key = sqlc.arg(idempotency_key) AND superseded_at IS NULL
-RETURNING *;
+WITH creating AS (
+    UPDATE payment.payments AS pay
+    SET updated_at = sqlc.arg(now)
+    WHERE pay.id = sqlc.arg(payment_id) AND pay.status = 'CREATING'
+    RETURNING pay.id
+)
+UPDATE payment.payment_attempts a
+SET called_at = COALESCE(a.called_at, sqlc.arg(now)::timestamptz)
+FROM creating c
+WHERE a.payment_id = c.id AND a.superseded_at IS NULL
+RETURNING a.*;
+
 
 -- name: ApplyAttemptSnapshot :one
 UPDATE payment.payment_attempts

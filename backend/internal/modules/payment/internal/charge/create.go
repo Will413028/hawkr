@@ -61,8 +61,12 @@ func (s *Service) create(ctx context.Context, paymentID uuid.UUID, timeout time.
 		}
 		row = rebound
 	}
-	if !inResendWindow(row.CreateCalledAt, now) {
-		return s.lookupCreate(ctx, row, now, timeout)
+	current, err := store.New(s.d.DB.Conn(ctx)).EffectiveAttempt(ctx, paymentID)
+	if err != nil {
+		return createResult{}, fmt.Errorf("charge: 付款 %s 建立中卻沒有有效的嘗試：%w", paymentID, err)
+	}
+	if !inResendWindow(current.CalledAt, now) {
+		return s.lookupCreate(ctx, row, current, now, timeout)
 	}
 	called, attempt, err := s.markCalled(ctx, paymentID, now)
 	if err != nil {
@@ -84,7 +88,7 @@ func (s *Service) create(ctx context.Context, paymentID uuid.UUID, timeout time.
 	defer cancel()
 	snap, err := p.CreatePayment(callCtx, CreateInput{
 		PaymentID: called.ID, OrderNos: orderNos, Amount: called.Amount, Currency: called.Currency, Description: called.Description,
-		TransferGroup: TransferGroupOf(called.ID), IdempotencyKey: called.CreateIdempotencyKey.String(),
+		TransferGroup: TransferGroupOf(called.ID), IdempotencyKey: attempt.ID.String(),
 	})
 	switch s.classify(ctx, "create_payment", err) {
 	case callRefused:
@@ -94,14 +98,17 @@ func (s *Service) create(ctx context.Context, paymentID uuid.UUID, timeout time.
 		}
 		return s.failCreate(ctx, paymentID, failedRefused)
 	case callRetryable:
-		if !firstCall(row.CreateCalledAt, called.CreateCalledAt, now) {
+		if !firstCall(current.CalledAt, attempt.CalledAt, now) {
 			s.d.Logger.WarnContext(ctx, "payment：重送建立 PaymentIntent 被拒絕，但這把鍵之前的呼叫結果不明，不換鍵", "payment_id", paymentID.String(), "err", err)
 			return createResult{}, err
 		}
 		s.d.Logger.WarnContext(ctx, "payment：provider 拒絕建立 PaymentIntent、沒有執行，換新冪等鍵重試", "payment_id", paymentID.String(), "err", err)
-		if rerr := s.rotateCreateKey(ctx, paymentID, called.CreateIdempotencyKey, now); rerr != nil {
+		if rerr := s.rotateCreateKey(ctx, paymentID, attempt.ID, now); rerr != nil {
 			return createResult{}, errors.Join(err, rerr)
 		}
+		return createResult{}, err
+	case callThrottled:
+		s.d.Logger.WarnContext(ctx, "payment：provider 對建立 PaymentIntent 限流，沒有執行，同一把鍵稍後重送", "payment_id", paymentID.String(), "err", err)
 		return createResult{}, err
 	case callUnknown:
 		return createResult{}, err
@@ -128,22 +135,17 @@ func (s *Service) acceptCreated(ctx context.Context, paymentID, attemptID uuid.U
 	return out, err
 }
 
-func (s *Service) lookupCreate(ctx context.Context, row store.PaymentPayment, now time.Time, timeout time.Duration) (createResult, error) {
-	q := store.New(s.d.DB.Conn(ctx))
-	attempt, err := q.EffectiveAttempt(ctx, row.ID)
-	if err != nil {
-		return createResult{}, fmt.Errorf("charge: 付款 %s 建立中卻沒有有效的嘗試：%w", row.ID, err)
-	}
+func (s *Service) lookupCreate(ctx context.Context, row store.PaymentPayment, attempt store.PaymentPaymentAttempt, now time.Time, timeout time.Duration) (createResult, error) {
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	startedAt := s.d.Now().UTC()
-	snap, found, err := s.d.Provider.FindPayment(callCtx, row.CreateIdempotencyKey.String(), createdLowerBound(*row.CreateCalledAt))
+	snap, found, err := s.d.Provider.FindPayment(callCtx, attempt.ID.String(), createdLowerBound(*attempt.CalledAt))
 	if err != nil {
 		return s.createLookupFailed(ctx, row, err)
 	}
-	if row.CreateLookupFailures > 0 {
+	if attempt.LookupFailures > 0 {
 		if err := s.inShortTx(ctx, func(ctx context.Context) error {
-			return store.New(s.d.DB.Conn(ctx)).ClearCreateLookupFailures(ctx, row.ID)
+			return store.New(s.d.DB.Conn(ctx)).ClearAttemptLookupFailures(ctx, row.ID)
 		}); err != nil {
 			return createResult{}, err
 		}
@@ -151,7 +153,7 @@ func (s *Service) lookupCreate(ctx context.Context, row store.PaymentPayment, no
 	if found {
 		return s.acceptCreated(ctx, row.ID, attempt.ID, s.d.Provider.Name(), snap, startedAt)
 	}
-	if now.Sub(*row.CreateCalledAt) < NotFoundAfter {
+	if now.Sub(*attempt.CalledAt) < NotFoundAfter {
 		return createResult{}, fmt.Errorf("%w：付款 %s", errNotFoundYet, row.ID)
 	}
 	s.d.Logger.WarnContext(ctx, "payment：查回證明 provider 沒有這個 PaymentIntent，進 CREATE_FAILED", "payment_id", row.ID.String())
@@ -168,7 +170,7 @@ func (s *Service) createLookupFailed(ctx context.Context, row store.PaymentPayme
 	var n int32
 	err := s.inShortTx(ctx, func(ctx context.Context) error {
 		var err error
-		n, err = store.New(s.d.DB.Conn(ctx)).BumpCreateLookupFailures(ctx, store.BumpCreateLookupFailuresParams{ID: row.ID, Now: s.d.Now().UTC()})
+		n, err = store.New(s.d.DB.Conn(ctx)).BumpAttemptLookupFailures(ctx, store.BumpAttemptLookupFailuresParams{PaymentID: row.ID, Now: s.d.Now().UTC()})
 		if errors.Is(err, pgx.ErrNoRows) {
 			n = 0
 			return nil
@@ -184,20 +186,35 @@ func (s *Service) createLookupFailed(ctx context.Context, row store.PaymentPayme
 	return createResult{}, fmt.Errorf("charge: 付款 %s 查回失敗：%w", row.ID, cause)
 }
 
-func (s *Service) rotateCreateKey(ctx context.Context, paymentID, oldKey uuid.UUID, now time.Time) error {
+func (s *Service) rotateCreateKey(ctx context.Context, paymentID, attemptID uuid.UUID, now time.Time) error {
 	return s.inShortTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		if _, err := q.RotateCreateKey(ctx, store.RotateCreateKeyParams{ID: paymentID, OldKey: oldKey, Now: now}); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return nil
-			}
+		locked, err := q.LockPayment(ctx, paymentID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
-		if _, err := q.SupersedeEffectiveAttempt(ctx, store.SupersedeEffectiveAttemptParams{PaymentID: paymentID, Now: &now}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if locked.Status != string(model.PaymentCreating) || locked.ExternalPaymentID != nil {
+			return nil
+		}
+		current, err := q.EffectiveAttempt(ctx, paymentID)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && current.ID != attemptID) {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
-		return q.EnsureEffectiveAttempt(ctx, store.EnsureEffectiveAttemptParams{ID: s.d.NewID(), PaymentID: paymentID, Now: now})
+		return s.renewAttempt(ctx, q, paymentID, now)
 	})
+}
+
+func (s *Service) renewAttempt(ctx context.Context, q *store.Queries, paymentID uuid.UUID, now time.Time) error {
+	if _, err := q.SupersedeEffectiveAttempt(ctx, store.SupersedeEffectiveAttemptParams{PaymentID: paymentID, Now: &now}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	return q.EnsureEffectiveAttempt(ctx, store.EnsureEffectiveAttemptParams{ID: s.d.NewID(), PaymentID: paymentID, Now: now})
 }
 
 func (s *Service) anomalyPayment(ctx context.Context, paymentID uuid.UUID, reason, detail string) (createResult, error) {
@@ -236,10 +253,7 @@ func (s *Service) rebind(ctx context.Context, paymentID uuid.UUID, provider stri
 			return err
 		}
 		row = r
-		if _, err := q.SupersedeEffectiveAttempt(ctx, store.SupersedeEffectiveAttemptParams{PaymentID: paymentID, Now: &now}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		return q.EnsureEffectiveAttempt(ctx, store.EnsureEffectiveAttemptParams{ID: s.d.NewID(), PaymentID: paymentID, Now: now})
+		return s.renewAttempt(ctx, q, paymentID, now)
 	})
 	return row, err
 }
@@ -251,18 +265,18 @@ func (s *Service) markCalled(ctx context.Context, paymentID uuid.UUID, now time.
 	var attempt store.PaymentPaymentAttempt
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		r, err := q.MarkPaymentCreateCalled(ctx, store.MarkPaymentCreateCalledParams{ID: paymentID, Now: now})
-		if errors.Is(err, pgx.ErrNoRows) {
-			row, err = q.PaymentByID(ctx, paymentID)
+		var err error
+		attempt, err = q.MarkAttemptCalled(ctx, store.MarkAttemptCalledParams{PaymentID: paymentID, Now: now})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		noRow := err != nil
+		row, err = q.PaymentByID(ctx, paymentID)
 		if err != nil {
 			return err
 		}
-		row = r
-		attempt, err = q.MarkAttemptCalled(ctx, store.MarkAttemptCalledParams{PaymentID: paymentID, IdempotencyKey: r.CreateIdempotencyKey, Now: now})
-		if err != nil {
-			return fmt.Errorf("charge: 付款 %s 建立中卻沒有對應的有效嘗試：%w", paymentID, err)
+		if noRow && row.Status == string(model.PaymentCreating) {
+			return fmt.Errorf("charge: 付款 %s 建立中卻沒有對應的有效嘗試", paymentID)
 		}
 		return nil
 	})
@@ -352,7 +366,7 @@ func (s *Service) writeRow(ctx context.Context, q *store.Queries, locked store.P
 		return applyResult{row: locked, judged: true}, nil
 	}
 	params := store.ApplyPaymentIntentSnapshotParams{
-		ID: locked.ID, Status: string(next), Provider: att.Provider, ExternalPaymentID: &snap.ExternalID, CreateIdempotencyKey: att.IdempotencyKey, CreateCalledAt: att.CalledAt,
+		ID: locked.ID, Status: string(next), Provider: att.Provider, ExternalPaymentID: &snap.ExternalID,
 		FetchedAt: &startedAt, Now: s.d.Now().UTC(),
 	}
 	if next == model.PaymentSucceeded {

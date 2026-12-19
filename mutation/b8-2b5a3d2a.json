@@ -1,0 +1,211 @@
+{
+ "mutants": [
+  {
+   "id": "payment-rotation-rewrites-the-old-attempt",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
+   "old": "SET superseded_at = $1\nWHERE payment_id = $2 AND superseded_at IS NULL",
+   "new": "SET id = gen_random_uuid(), called_at = NULL, superseded_at = CASE WHEN $1::timestamptz IS NULL THEN NULL END\nWHERE payment_id = $2 AND superseded_at IS NULL",
+   "test": "internal/modules/payment ^TestARetryableRefusalOfTheCreateRotatesTheKeyAndTheAttemptAndIsNeverCounted$",
+   "why": "換鍵時改寫舊嘗試列（新鍵、清呼叫時刻）而不是關閉舊列、新增一列：舊鍵與舊嘗試消失。"
+  },
+  {
+   "id": "throttled-money-call-classified-as-cached-refusal",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/stripe.go",
+   "old": "\tcase isThrottled(api):\n\t\treturn throttledRefusal(api, err)\n\tcase api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n",
+   "new": "\tcase isThrottled(api):\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n\tcase api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n",
+   "test": "internal/modules/payment/internal/charge ^TestStripeMoneyErrorsAreClassifiedIntoThreeWays$",
+   "why": "付款與退款的 429 又被分類成會換鍵的快取拒絕。"
+  },
+  {
+   "id": "throttle-rotates-the-attempt",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/convergence.go",
+   "old": "\tcase errors.Is(err, ErrRetryableRefusal):",
+   "new": "\tcase errors.Is(err, ErrRetryableRefusal), errors.Is(err, ErrThrottled):",
+   "test": "internal/modules/payment ^(TestAThrottledCreateKeepsTheKeyAndTheAttemptAndIsRetriedWithThem|TestAThrottledRefundKeepsTheKeyAndTheAttemptAndIsRetriedWithThem)$",
+   "why": "限流（429）也走換鍵路徑：同一次嘗試被關閉、另開一列，沒有用同一把鍵重試。"
+  },
+  {
+   "id": "create-cached-refusal-opens-no-new-attempt",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/create.go",
+   "old": "\t\treturn s.renewAttempt(ctx, q, paymentID, now)\n\t})\n}\n\nfunc (s *Service) renewAttempt",
+   "new": "\t\treturn nil\n\t})\n}\n\nfunc (s *Service) renewAttempt",
+   "test": "internal/modules/payment ^TestARetryableRefusalOfTheCreateRotatesTheKeyAndTheAttemptAndIsNeverCounted$",
+   "why": "被快取的拒絕之後沒有關閉嘗試也沒有開新的一列：下一次還是用被快取拒絕的那把鍵。"
+  },
+  {
+   "id": "refund-cached-refusal-opens-no-new-attempt",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "\t\tif locked.Status != string(model.RefundPending) {\n\t\t\treturn nil\n\t\t}\n\t\tif _, err := q.CloseRefundAttempt",
+   "new": "\t\tif true {\n\t\t\treturn nil\n\t\t}\n\t\tif _, err := q.CloseRefundAttempt",
+   "test": "internal/modules/payment ^TestACachedRefundRefusalClosesTheAttemptAndOpensANewOneOnlyOnTheFirstCallOfAKey$",
+   "why": "退款被快取的拒絕之後沒有關閉嘗試也沒有開新的一列。"
+  },
+  {
+   "id": "refund-rotation-overwrites-the-old-key",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "\t\tif _, err := q.CloseRefundAttempt(ctx, store.CloseRefundAttemptParams{ID: attemptID, RefundID: refundID, Now: &now}); err != nil {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn nil\n\t\t\t}\n\t\t\treturn err\n\t\t}\n\t\tif _, err := q.InsertRefundAttempt(ctx, store.InsertRefundAttemptParams{ID: s.d.NewID(), RefundID: refundID, Now: now}); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "new": "\t\tif _, err := s.d.DB.Conn(ctx).Exec(ctx, \"UPDATE payment.refund_attempts SET id = $1, called_at = NULL WHERE id = $2\", s.d.NewID(), attemptID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "test": "internal/modules/payment ^TestACachedRefundRefusalClosesTheAttemptAndOpensANewOneOnlyOnTheFirstCallOfAKey$",
+   "why": "退款換鍵時原地改寫嘗試列的鍵（和舊的原地換鍵一樣）：舊鍵永遠查不到、沒有已關閉的舊列。"
+  },
+  {
+   "id": "create-lookup-uses-a-key-that-is-not-the-current-attempts",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/create.go",
+   "old": "FindPayment(callCtx, attempt.ID.String(), createdLowerBound(*attempt.CalledAt))",
+   "new": "FindPayment(callCtx, row.ID.String(), createdLowerBound(*attempt.CalledAt))",
+   "test": "internal/modules/payment ^(TestALostCreateAfterACachedRefusalIsLookedUpWithTheCurrentAttemptKey|TestAnUnknownCreateFoundByLookupCreatesNoSecondIntent)$",
+   "why": "建立付款的查回不是用目前嘗試列的鍵：查不到已建立的 PaymentIntent。"
+  },
+  {
+   "id": "refund-lookup-uses-a-key-that-is-not-the-current-attempts",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "FindRefund(callCtx, *pay.ExternalPaymentID, attempt.ID.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))\n\tif err != nil {\n\t\treturn s.refundLookupFailed",
+   "new": "FindRefund(callCtx, *pay.ExternalPaymentID, row.ID.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))\n\tif err != nil {\n\t\treturn s.refundLookupFailed",
+   "test": "internal/modules/payment ^(TestALostRefundAfterACachedRefusalIsLookedUpWithTheCurrentAttemptKey|TestAnUnknownRefundIsReplayedInTheWindowAndFoundByLookupAfterItWithoutASecondRefund)$",
+   "why": "退款的查回不是用目前嘗試列的鍵：查不到已建立的退款。"
+  },
+  {
+   "id": "payment-evidence-lookup-uses-a-key-that-is-not-the-current-attempts",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
+   "old": "FindPayment(callCtx, attempt.ID.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))",
+   "new": "FindPayment(callCtx, id.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))",
+   "test": "internal/modules/payment ^TestResolvingAPaymentAnomalyAsSucceededRequiresTheProviderToConfirmTheEvidence$",
+   "why": "人工結案的證據查回不是用目前嘗試的鍵：核對不到 provider 物件。"
+  },
+  {
+   "id": "refund-evidence-lookup-uses-a-key-that-is-not-the-current-attempts",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
+   "old": "FindRefund(callCtx, *pay.ExternalPaymentID, attempt.ID.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))",
+   "new": "FindRefund(callCtx, *pay.ExternalPaymentID, id.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))",
+   "test": "internal/modules/payment ^TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheSync$",
+   "why": "退款人工結案的證據查回不是用目前嘗試的鍵：核對不到 provider 物件。"
+  },
+  {
+   "id": "rebind-keeps-the-old-attempts-key",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/create.go",
+   "old": "\t\trow = r\n\t\treturn s.renewAttempt(ctx, q, paymentID, now)\n\t})\n\treturn row, err",
+   "new": "\t\trow = r\n\t\treturn nil\n\t})\n\treturn row, err",
+   "test": "internal/modules/payment ^TestACreatingRowOfAnotherProviderThatWasNeverCalledIsReboundAtOnce$",
+   "why": "換金流商之後沒有關閉舊嘗試、沒有新增一列：沿用舊嘗試的鍵與舊 provider。"
+  },
+  {
+   "id": "reset-leaves-the-old-attempt-open",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/service.go",
+   "old": "\t\t\tif err := s.renewAttempt(ctx, q, row.ID, now); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n",
+   "new": "",
+   "test": "internal/modules/payment ^TestACanceledPaymentOfAStillPayableOrderGetsANewIntentOnTheSameRow$",
+   "why": "重設付款之後沒有關閉舊嘗試：新的 PaymentIntent 沿用舊嘗試的鍵。"
+  },
+  {
+   "id": "refund-created-without-its-first-attempt",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "\t\tif _, err := q.InsertRefundAttempt(ctx, store.InsertRefundAttemptParams{ID: s.d.NewID(), RefundID: row.ID, Now: insert.Now}); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "new": "",
+   "test": "internal/modules/payment ^TestACachedRefundRefusalClosesTheAttemptAndOpensANewOneOnlyOnTheFirstCallOfAKey$",
+   "why": "建立退款沒有同時寫第一列嘗試：呼叫 provider 時沒有鍵。"
+  },
+  {
+   "id": "refund-call-time-not-recorded-on-the-attempt",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
+   "old": "SET called_at = COALESCE(a.called_at, $1::timestamptz)\nFROM pending p",
+   "new": "SET called_at = a.called_at + ($1::timestamptz - $1::timestamptz)\nFROM pending p",
+   "test": "internal/modules/payment ^TestAnUnknownRefundIsReplayedInTheWindowAndFoundByLookupAfterItWithoutASecondRefund$",
+   "why": "呼叫前沒有在嘗試列記 called_at：不明的結果沒有「第一次呼叫」的時刻，視窗與查回都失效。"
+  },
+  {
+   "id": "create-call-time-not-recorded-on-the-attempt",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
+   "old": "SET called_at = COALESCE(a.called_at, $1::timestamptz)\nFROM creating c",
+   "new": "SET called_at = a.called_at + ($1::timestamptz - $1::timestamptz)\nFROM creating c",
+   "test": "internal/modules/payment ^TestCreatePaymentWhenTheProviderFailsReturnsPendingAndTheJobRetriesWithTheSameKey$",
+   "why": "呼叫前沒有在有效嘗試記 called_at。"
+  },
+  {
+   "id": "refund-lookup-failures-never-counted-on-the-attempt",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
+   "old": "SET lookup_failures = a.lookup_failures + 1\nFROM pending p",
+   "new": "SET lookup_failures = a.lookup_failures + 0\nFROM pending p",
+   "test": "internal/modules/payment ^TestRepeatedRefundLookupFailuresPutTheRefundInAnomalyWhichHoldsTheQuotaAndStopsTheSweep$",
+   "why": "查回失敗次數不累計：永遠進不了 ANOMALY。"
+  },
+  {
+   "id": "create-lookup-failures-never-counted-on-the-attempt",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
+   "old": "SET lookup_failures = a.lookup_failures + 1\nFROM creating c",
+   "new": "SET lookup_failures = a.lookup_failures + 0\nFROM creating c",
+   "test": "internal/modules/payment ^TestRepeatedLookupFailuresPastTheResendWindowParkTheCreateInAnomalyWithoutReplaying$",
+   "why": "查回失敗次數不累計：永遠進不了 ANOMALY。"
+  },
+  {
+   "id": "refund-lookup-failure-does-not-touch-updated-at",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
+   "old": "SET updated_at = $1\n    WHERE ref.id = $2 AND ref.status = 'PENDING'\n    RETURNING ref.id\n)\nUPDATE payment.refund_attempts a\nSET lookup_failures",
+   "new": "SET updated_at = ref.updated_at + ($1::timestamptz - $1::timestamptz)\n    WHERE ref.id = $2 AND ref.status = 'PENDING'\n    RETURNING ref.id\n)\nUPDATE payment.refund_attempts a\nSET lookup_failures",
+   "test": "internal/modules/payment ^TestARefundLookupFailureIsNotPickedUpAgainByTheSweepWithinTheIdleTime$",
+   "why": "查回失敗不更新退款列的 updated_at：補掃每輪都挑中這筆，失敗次數很快到上限。"
+  },
+  {
+   "id": "refund-attempt-external-id-without-call-time-allowed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261219111150_attempt_keyed_idempotency.sql",
+   "old": "CONSTRAINT \"refund_attempts_called_check\" CHECK ((external_refund_id IS NULL) OR (called_at IS NOT NULL))",
+   "new": "CONSTRAINT \"refund_attempts_called_check\" CHECK ((external_refund_id IS NULL) OR true)",
+   "test": "internal/modules/payment ^TestTheSchemaStoresTheExternalIDOfEveryStateThatHasOne$",
+   "why": "拿掉「有外部退款 ID 就一定有呼叫時刻」的 CHECK：沒有呼叫過的嘗試也能記外部 ID。"
+  },
+  {
+   "id": "payment-key-is-not-the-attempt-id",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/create.go",
+   "old": "IdempotencyKey: attempt.ID.String(),",
+   "new": "IdempotencyKey: row.ID.String(),",
+   "test": "internal/modules/payment ^(TestARetryableRefusalOfTheCreateRotatesTheKeyAndTheAttemptAndIsNeverCounted|TestCreatePaymentCreatesTheIntentAfterCommitOutsideTheTransactionWithTheStoredKey)$",
+   "why": "建立付款帶的鍵不是有效嘗試的列 ID（鍵＝嘗試列 ID 被打破）：換列後鍵不變、與查回用的鍵不一致。"
+  },
+  {
+   "id": "throttled-call-classified-unknown",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/convergence.go",
+   "old": "\tcase errors.Is(err, ErrThrottled):\n\t\treturn callThrottled\n",
+   "new": "",
+   "test": "internal/modules/payment ^(TestARepeatedlyThrottledFirstCreateKeepsItsCallTimeAndKeyAndIsNeverLookedUpOrFailed|TestARepeatedlyThrottledFirstRefundKeepsItsCallTimeAndKeyAndIsNeverLookedUpOrFailed)$",
+   "why": "限流落入「結果不明」：持續限流時走查回，重送被當成結果不明（查回次數大於 0）。"
+  },
+  {
+   "id": "throttled-create-clears-the-call-time",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/create.go",
+   "old": "\t\ts.d.Logger.WarnContext(ctx, \"payment：provider 對建立 PaymentIntent 限流，沒有執行，同一把鍵稍後重送\", \"payment_id\", paymentID.String(), \"err\", err)\n",
+   "new": "\t\ts.d.Logger.WarnContext(ctx, \"payment：provider 對建立 PaymentIntent 限流，沒有執行，同一把鍵稍後重送\", \"payment_id\", paymentID.String(), \"err\", err)\n\t\t_, _ = s.d.DB.Conn(ctx).Exec(ctx, \"UPDATE payment.payment_attempts SET called_at = NULL WHERE id = $1\", attempt.ID)\n",
+   "test": "internal/modules/payment ^TestARepeatedlyThrottledFirstCreateKeepsItsCallTimeAndKeyAndIsNeverLookedUpOrFailed$",
+   "why": "429 時把嘗試的 called_at 清空：可能抹掉同一把鍵、另一個 worker 真的執行了的呼叫時刻。"
+  },
+  {
+   "id": "throttled-refund-clears-the-call-time",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "\t\ts.d.Logger.WarnContext(ctx, \"payment：provider 對建立退款限流，沒有執行，同一把鍵稍後重送\", \"refund_id\", refundID.String(), \"order_no\", order.OrderNo, \"err\", err)\n",
+   "new": "\t\ts.d.Logger.WarnContext(ctx, \"payment：provider 對建立退款限流，沒有執行，同一把鍵稍後重送\", \"refund_id\", refundID.String(), \"order_no\", order.OrderNo, \"err\", err)\n\t\t_, _ = s.d.DB.Conn(ctx).Exec(ctx, \"UPDATE payment.refund_attempts SET called_at = NULL WHERE id = $1\", called.ID)\n",
+   "test": "internal/modules/payment ^TestARepeatedlyThrottledFirstRefundKeepsItsCallTimeAndKeyAndIsNeverLookedUpOrFailed$",
+   "why": "429 時把退款嘗試的 called_at 清空。"
+  }
+ ]
+}

@@ -237,9 +237,9 @@ func TestStripeMoneyErrorsAreClassifiedIntoThreeWays(t *testing.T) {
 	}{
 		{"platform balance insufficient: a transfer waits for balance, a reversal is permanent, the rest stay retryable", func(t *testing.T) fixture { return loadFixture(t, "transfer_platform_insufficient_funds") }, classRetryable,
 			map[string]errClass{"CreateTransfer": classPlatformBalance, "ReverseTransfer": classPermanent}},
-		{"429 is throttled for movements and a retryable refusal elsewhere", func(*testing.T) fixture {
+		{"429 is throttled for every money call and never a retryable refusal", func(*testing.T) fixture {
 			return fixture{Status: 429, Body: json.RawMessage(`{"error":{"type":"rate_limit_error","message":"slow down"}}`)}
-		}, classRetryable, map[string]errClass{"CreateTransfer": classThrottled, "ReverseTransfer": classThrottled}},
+		}, classThrottled, nil},
 		{"400 reversal above the remaining amount is permanent", func(t *testing.T) fixture { return loadFixture(t, "transfer_reversal_exceeds_remaining") }, classPermanent, nil},
 		{"400 transfer above the refunded source is permanent", func(t *testing.T) fixture { return loadFixture(t, "transfer_exceeds_refunded_source") }, classPermanent, nil},
 		{"400 currency mismatch is permanent", func(t *testing.T) fixture { return loadFixture(t, "transfer_currency_mismatch") }, classPermanent, nil},
@@ -923,5 +923,16 @@ func TestStripeNameIsAValidProviderCodeDistinctFromTheAccountAdapter(t *testing.
 	}
 	if _, err := NewStripe(nil); err == nil {
 		t.Fatal("a nil client must be refused")
+	}
+}
+
+func TestAThrottledMoneyCallIsClassifiedThrottledNeverUnknownOrRetryableRefusal(t *testing.T) {
+	err := classifyMoney(&stripe.APIError{Status: http.StatusTooManyRequests, Code: "rate_limit", Message: "x"})
+	if classifyCall(err) != callThrottled || errors.Is(err, ErrRetryableRefusal) {
+		t.Fatalf("429：classified as %v (err %v)", classifyCall(err), err)
+	}
+	mv := classifyMovement("transfer", &stripe.APIError{Status: http.StatusTooManyRequests, Code: "rate_limit", Message: "x"})
+	if !errors.Is(mv, ErrThrottled) {
+		t.Fatalf("移動的 429：%v", mv)
 	}
 }

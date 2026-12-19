@@ -19,19 +19,47 @@ INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, currency
 VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), sqlc.arg(request_key), sqlc.arg(amount), sqlc.arg(currency), sqlc.arg(auto), sqlc.narg(settlement_currency), sqlc.narg(settlement_amount), sqlc.narg(exchange_rate)::numeric, sqlc.arg(now), sqlc.arg(now))
 RETURNING *;
 
--- name: MarkRefundCalled :one
-UPDATE payment.refunds
-SET refund_called_at = COALESCE(refund_called_at, sqlc.arg(now)::timestamptz),
-    updated_at = sqlc.arg(now)
-WHERE id = sqlc.arg(id) AND status = 'PENDING'
+-- name: InsertRefundAttempt :one
+INSERT INTO payment.refund_attempts (id, refund_id, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(refund_id), sqlc.arg(now))
 RETURNING *;
+
+-- name: OpenRefundAttempt :one
+SELECT *
+FROM payment.refund_attempts
+WHERE refund_id = sqlc.arg(refund_id) AND closed_at IS NULL;
+
+-- name: CloseRefundAttempt :one
+UPDATE payment.refund_attempts
+SET closed_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND refund_id = sqlc.arg(refund_id) AND closed_at IS NULL
+RETURNING *;
+
+-- name: MarkRefundCalled :one
+WITH pending AS (
+    UPDATE payment.refunds AS ref
+    SET updated_at = sqlc.arg(now)
+    WHERE ref.id = sqlc.arg(refund_id) AND ref.status = 'PENDING'
+    RETURNING ref.id
+)
+UPDATE payment.refund_attempts a
+SET called_at = COALESCE(a.called_at, sqlc.arg(now)::timestamptz)
+FROM pending p
+WHERE a.refund_id = p.id AND a.closed_at IS NULL
+RETURNING a.*;
+
+-- name: SettleRefundAttempt :exec
+UPDATE payment.refund_attempts
+SET called_at = COALESCE(called_at, sqlc.arg(now)::timestamptz),
+    lookup_failures = 0,
+    external_refund_id = sqlc.arg(external_refund_id),
+    state = sqlc.arg(state)
+WHERE refund_id = sqlc.arg(refund_id) AND closed_at IS NULL;
 
 -- name: ApplyRefundSnapshot :one
 UPDATE payment.refunds
 SET status = sqlc.arg(status),
     external_refund_id = sqlc.arg(external_refund_id),
-    refund_called_at = COALESCE(refund_called_at, sqlc.arg(now)::timestamptz),
-    refund_lookup_failures = 0,
     failure_reason = sqlc.narg(failure_reason),
     updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND status IN ('PENDING', 'REFUNDING')
@@ -54,26 +82,28 @@ SET status = 'FAILED',
 WHERE id = sqlc.arg(id) AND status = 'PENDING'
 RETURNING *;
 
--- name: RotateRefundKey :one
+-- name: TouchPendingRefund :exec
 UPDATE payment.refunds
-SET idempotency_key = gen_random_uuid(),
-    refund_called_at = NULL,
-    refund_lookup_failures = 0,
-    updated_at = sqlc.arg(now)
-WHERE id = sqlc.arg(id) AND status = 'PENDING' AND idempotency_key = sqlc.arg(old_key)
-RETURNING *;
+SET updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND status = 'PENDING';
 
 -- name: BumpRefundLookupFailures :one
-UPDATE payment.refunds
-SET refund_lookup_failures = refund_lookup_failures + 1,
-    updated_at = sqlc.arg(now)
-WHERE id = sqlc.arg(id) AND status = 'PENDING'
-RETURNING refund_lookup_failures;
+WITH pending AS (
+    UPDATE payment.refunds AS ref
+    SET updated_at = sqlc.arg(now)
+    WHERE ref.id = sqlc.arg(refund_id) AND ref.status = 'PENDING'
+    RETURNING ref.id
+)
+UPDATE payment.refund_attempts a
+SET lookup_failures = a.lookup_failures + 1
+FROM pending p
+WHERE a.refund_id = p.id AND a.closed_at IS NULL
+RETURNING a.lookup_failures;
 
 -- name: ClearRefundLookupFailures :exec
-UPDATE payment.refunds
-SET refund_lookup_failures = 0
-WHERE id = sqlc.arg(id) AND status = 'PENDING' AND refund_lookup_failures > 0;
+UPDATE payment.refund_attempts
+SET lookup_failures = 0
+WHERE refund_id = sqlc.arg(refund_id) AND closed_at IS NULL AND lookup_failures > 0;
 
 -- name: AnomalyRefund :one
 UPDATE payment.refunds
@@ -87,8 +117,6 @@ RETURNING *;
 UPDATE payment.refunds
 SET status = 'REFUNDING',
     external_refund_id = sqlc.arg(external_refund_id),
-    refund_called_at = COALESCE(refund_called_at, sqlc.arg(now)::timestamptz),
-    refund_lookup_failures = 0,
     failure_reason = NULL,
     updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND status = 'ANOMALY'
@@ -147,8 +175,6 @@ ORDER BY o.order_no, r.created_at DESC, r.id DESC;
 UPDATE payment.refunds
 SET status = sqlc.arg(status),
     external_refund_id = sqlc.arg(external_refund_id),
-    refund_called_at = COALESCE(refund_called_at, sqlc.arg(now)::timestamptz),
-    refund_lookup_failures = 0,
     failure_reason = sqlc.narg(failure_reason),
     updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND status = 'FAILED' AND failure_reason IN ('provider_not_found', 'admin_resolved')

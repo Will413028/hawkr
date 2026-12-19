@@ -35,7 +35,7 @@ func (q *Queries) CountOrdersWaitingForAccount(ctx context.Context, storeID int6
 }
 
 const lockPaymentByOrderNo = `-- name: LockPaymentByOrderNo :one
-SELECT p.id, p.buyer_id, p.amount, p.currency, p.settlement_currency, p.settlement_amount, p.settlement_fee, p.exchange_rate, p.settlement_overdue_at, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.create_idempotency_key, p.create_called_at, p.create_lookup_failures, p.created_at, p.updated_at
+SELECT p.id, p.buyer_id, p.amount, p.currency, p.settlement_currency, p.settlement_amount, p.settlement_fee, p.exchange_rate, p.settlement_overdue_at, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.created_at, p.updated_at
 FROM payment.payments p
 JOIN payment.payment_orders o ON o.payment_id = p.id
 WHERE o.order_no = $1
@@ -64,9 +64,6 @@ func (q *Queries) LockPaymentByOrderNo(ctx context.Context, orderNo string) (Pay
 		&i.LastError,
 		&i.FailureReason,
 		&i.FetchedAt,
-		&i.CreateIdempotencyKey,
-		&i.CreateCalledAt,
-		&i.CreateLookupFailures,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

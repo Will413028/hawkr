@@ -125,14 +125,18 @@ func (s *Service) verifyEvidence(ctx context.Context, kind model.AnomalyKind, id
 		if row.Provider != s.d.Provider.Name() {
 			return evidenceProof{}, apperr.FailedPrecondition("這筆付款屬於已無法查回的 provider，不能結案成成功")
 		}
-		snap, found, err := s.d.Provider.FindPayment(callCtx, row.CreateIdempotencyKey.String(), lookupLowerBound(row.CreateCalledAt, row.CreatedAt))
+		attempt, err := q.EffectiveAttempt(ctx, id)
+		if err != nil {
+			return evidenceProof{}, fmt.Errorf("charge: 付款 %s 在 ANOMALY 卻沒有有效的嘗試：%w", id, err)
+		}
+		snap, found, err := s.d.Provider.FindPayment(callCtx, attempt.ID.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))
 		if err != nil {
 			return evidenceProof{}, fmt.Errorf("charge: 核對付款 %s 的證據失敗：%w", id, err)
 		}
 		if !found || snap.ExternalID != evidence || snap.Amount != row.Amount {
 			return evidenceProof{}, errEvidenceMismatch
 		}
-		return evidenceProof{key: row.CreateIdempotencyKey}, nil
+		return evidenceProof{key: attempt.ID}, nil
 	case model.AnomalyRefund:
 		r, err := q.RefundByID(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -151,14 +155,18 @@ func (s *Service) verifyEvidence(ctx context.Context, kind model.AnomalyKind, id
 		if pay.ExternalPaymentID == nil || pay.Provider != s.d.Provider.Name() {
 			return evidenceProof{}, apperr.FailedPrecondition("付款沒有可查回的 provider 付款，不能結案成成功")
 		}
-		snap, found, err := s.d.Provider.FindRefund(callCtx, *pay.ExternalPaymentID, r.IdempotencyKey.String(), lookupLowerBound(r.RefundCalledAt, r.CreatedAt))
+		attempt, err := q.OpenRefundAttempt(ctx, id)
+		if err != nil {
+			return evidenceProof{}, fmt.Errorf("charge: 退款 %s 在 ANOMALY 卻沒有開著的嘗試：%w", id, err)
+		}
+		snap, found, err := s.d.Provider.FindRefund(callCtx, *pay.ExternalPaymentID, attempt.ID.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))
 		if err != nil {
 			return evidenceProof{}, fmt.Errorf("charge: 核對退款 %s 的證據失敗：%w", id, err)
 		}
 		if !found || snap.ExternalID != evidence || snap.Amount != r.Amount || snap.Currency != r.Currency {
 			return evidenceProof{}, errEvidenceMismatch
 		}
-		return evidenceProof{key: r.IdempotencyKey, parent: *pay.ExternalPaymentID}, nil
+		return evidenceProof{key: attempt.ID, parent: *pay.ExternalPaymentID}, nil
 	case model.AnomalyMovement:
 		return s.verifyMovementEvidence(ctx, q, callCtx, id, evidence)
 	}
@@ -194,7 +202,14 @@ func (s *Service) resolvePayment(ctx context.Context, q *store.Queries, id uuid.
 	if row.ExternalPaymentID != nil {
 		return "", errNotAnomaly
 	}
-	if row.CreateIdempotencyKey != proof.key {
+	current, err := q.EffectiveAttempt(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", errNotAnomaly
+	}
+	if err != nil {
+		return "", err
+	}
+	if current.ID != proof.key {
 		return "", errEvidenceChanged
 	}
 	if _, err := q.LinkEffectiveAttempt(ctx, store.LinkEffectiveAttemptParams{PaymentID: id, ExternalPaymentID: &evidence, Now: now}); err != nil {
@@ -237,11 +252,21 @@ func (s *Service) resolveRefund(ctx context.Context, q *store.Queries, id uuid.U
 		}
 		return reason, s.requestSettleWithSiblings(ctx, q, r.PaymentOrderID)
 	}
-	if locked.IdempotencyKey != proof.key || proof.parent == "" || pay.ExternalPaymentID == nil || *pay.ExternalPaymentID != proof.parent {
+	current, err := q.OpenRefundAttempt(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", errEvidenceChanged
+	}
+	if err != nil {
+		return "", err
+	}
+	if current.ID != proof.key || proof.parent == "" || pay.ExternalPaymentID == nil || *pay.ExternalPaymentID != proof.parent {
 		return "", errEvidenceChanged
 	}
 	if _, err := q.ResolveRefundRefunding(ctx, store.ResolveRefundRefundingParams{ID: id, ExternalRefundID: &evidence, Now: now}); err != nil {
 		return "", conflictOrErr(err)
+	}
+	if err := q.SettleRefundAttempt(ctx, store.SettleRefundAttemptParams{RefundID: id, Now: now, ExternalRefundID: &evidence, State: ptr(string(model.RefundRefunding))}); err != nil {
+		return "", err
 	}
 	if err := s.requestSettle(ctx, q, r.PaymentOrderID); err != nil {
 		return "", err

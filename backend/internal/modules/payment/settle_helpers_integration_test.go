@@ -98,6 +98,21 @@ func (f *chargeFixture) refundText(t *testing.T, col string, id uuid.UUID) strin
 	return f.text(t, "SELECT "+col+"::text FROM payment.refunds WHERE id = $1", id)
 }
 
+func (f *chargeFixture) refundAttemptText(t *testing.T, col string, id uuid.UUID) string {
+	t.Helper()
+	return f.text(t, "SELECT "+col+"::text FROM payment.refund_attempts WHERE refund_id = $1 AND closed_at IS NULL", id)
+}
+
+func (f *chargeFixture) refundKey(t *testing.T, id uuid.UUID) string {
+	t.Helper()
+	return f.refundAttemptText(t, "id", id)
+}
+
+func (f *chargeFixture) refundAttempts(t *testing.T, id uuid.UUID, closedOnly bool) int64 {
+	t.Helper()
+	return f.count(t, "SELECT count(*) FROM payment.refund_attempts WHERE refund_id = $1 AND (NOT $2::bool OR closed_at IS NOT NULL)", id, closedOnly)
+}
+
 func (f *chargeFixture) release(t *testing.T, orderNo string) SettlementRelease {
 	t.Helper()
 	r, err := f.module.ReleaseOrderSettlement(context.Background(), orderNo)
@@ -186,6 +201,8 @@ SELECT $1, o.id, $3, $4::bigint, $5::text, CASE WHEN $5::text IN ('FAILED', 'ANO
        CASE WHEN o.settlement_currency = 'TWD' THEN 'TWD' END, CASE WHEN o.settlement_currency = 'TWD' THEN $4::bigint END, CASE WHEN o.settlement_currency = 'TWD' THEN 1 END
 FROM payment.payment_orders o WHERE o.order_no = $2`, id, orderNo, id.String(), amount, status, f.now)
 	must(t, err)
+	_, err = f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.refund_attempts (id, refund_id, called_at, created_at) VALUES ($1, $2, CASE WHEN $3::text <> 'PENDING' THEN $4::timestamptz END, $4)`, uuid.NewV7(), id, status, f.now)
+	must(t, err)
 	return id
 }
 
@@ -193,7 +210,9 @@ func (f *chargeFixture) setRefundStatus(t *testing.T, id uuid.UUID, status strin
 	t.Helper()
 	ctx := context.Background()
 	_, err := f.db.Conn(ctx).Exec(ctx, `UPDATE payment.refunds SET status = $2::text, failure_reason = CASE WHEN $2::text IN ('FAILED', 'ANOMALY') THEN 'x' END,
-external_refund_id = CASE WHEN $2::text IN ('REFUNDING', 'SUCCEEDED') THEN 'ext_' || id::text END, refund_called_at = CASE WHEN $2::text <> 'PENDING' THEN now() END WHERE id = $1`, id, status)
+external_refund_id = CASE WHEN $2::text IN ('REFUNDING', 'SUCCEEDED') THEN 'ext_' || id::text END WHERE id = $1`, id, status)
+	must(t, err)
+	_, err = f.db.Conn(ctx).Exec(ctx, `UPDATE payment.refund_attempts SET called_at = CASE WHEN $2::text <> 'PENDING' THEN COALESCE(called_at, now()) END WHERE refund_id = $1 AND closed_at IS NULL`, id, status)
 	must(t, err)
 }
 

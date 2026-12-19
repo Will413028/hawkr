@@ -172,7 +172,7 @@ func (q *Queries) AdminListMovements(ctx context.Context, arg AdminListMovements
 }
 
 const adminListPayments = `-- name: AdminListPayments :many
-SELECT id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, create_idempotency_key, create_called_at, create_lookup_failures, created_at, updated_at
+SELECT id, buyer_id, amount, currency, settlement_currency, settlement_amount, settlement_fee, exchange_rate, settlement_overdue_at, provider, description, status, external_payment_id, external_charge_id, paid_at, last_error, failure_reason, fetched_at, created_at, updated_at
 FROM payment.payments
 WHERE ($1::text = '' OR status = $1::text)
   AND ($2::text = '' OR EXISTS (SELECT 1 FROM payment.payment_orders o WHERE o.payment_id = payments.id AND o.order_no = $2::text))
@@ -221,9 +221,6 @@ func (q *Queries) AdminListPayments(ctx context.Context, arg AdminListPaymentsPa
 			&i.LastError,
 			&i.FailureReason,
 			&i.FetchedAt,
-			&i.CreateIdempotencyKey,
-			&i.CreateCalledAt,
-			&i.CreateLookupFailures,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {

@@ -50,7 +50,7 @@ func TestARetryableRefusalOfTheCreateRotatesTheKeyAndTheAttemptAndIsNeverCounted
 	t.Parallel()
 	f := setupCharge(t)
 	f.order("C-11", 11, 7, 100)
-	f.fake.FailCreate(fmt.Errorf("%w：429", ErrChargeRetryableRefusal))
+	f.fake.FailCreate(fmt.Errorf("%w：balance_insufficient", ErrChargeRetryableRefusal))
 	p := f.create(t, 11, "C-11")
 	refusedKey := f.fake.CreateKeys()[0]
 	if f.keyOf(t, "C-11") == refusedKey {
@@ -161,5 +161,114 @@ func TestSweepQueriesHavePartialIndexes(t *testing.T) {
 		if !strings.Contains(def, "updated_at") || !strings.Contains(def, "'"+want+"'") {
 			t.Errorf("%s：%q", name, def)
 		}
+	}
+}
+
+func TestAThrottledCreateKeepsTheKeyAndTheAttemptAndIsRetriedWithThem(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.order("C-13", 11, 7, 100)
+	f.fake.FailCreate(errThrottled)
+	p := f.create(t, 11, "C-13")
+	key := f.keyOf(t, "C-13")
+	if p.Status != PaymentCreating || f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1", p.ID) != 1 {
+		t.Fatalf("被限流之後：%+v", p)
+	}
+	must(t, f.module.CreatePaymentIntent(context.Background(), p.ID, false))
+	if keys := f.fake.CreateKeys(); len(keys) != 2 || keys[0] != key || keys[1] != key || f.keyOf(t, "C-13") != key || f.statusOf(t, "C-13") != PaymentAwaitingPayment || f.fake.Intents() != 1 {
+		t.Fatalf("限流之後用同一把鍵重試：%v，狀態=%s", f.fake.CreateKeys(), f.statusOf(t, "C-13"))
+	}
+	if f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1", p.ID) != 1 {
+		t.Fatal("被限流不應寫新的嘗試")
+	}
+}
+
+func TestARepeatedlyThrottledFirstCreateKeepsItsCallTimeAndKeyAndIsNeverLookedUpOrFailed(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	ctx := context.Background()
+	f.order("C-15", 11, 7, 100)
+	f.fake.FailCreate(errThrottled)
+	p := f.create(t, 11, "C-15")
+	key := f.keyOf(t, "C-15")
+	calledSQL := "SELECT coalesce(called_at::text, '') FROM payment.payment_attempts WHERE payment_id = $1 AND superseded_at IS NULL"
+	called := f.text(t, calledSQL, p.ID)
+	if called == "" {
+		t.Fatal("第一次呼叫被限流之後 called_at 仍要保留")
+	}
+	for range 2 {
+		f.now = f.now.Add(time.Hour)
+		f.fake.FailCreate(errThrottled)
+		if err := f.module.CreatePaymentIntent(ctx, p.ID, false); !errors.Is(err, ErrChargeThrottled) {
+			t.Fatalf("持續限流：%v", err)
+		}
+		if f.statusOf(t, "C-15") != PaymentCreating || f.keyOf(t, "C-15") != key || f.fake.LookupCalls() != 0 || f.text(t, calledSQL, p.ID) != called {
+			t.Fatalf("持續限流之後：%s，查回 %d 次，called_at=%q", f.statusOf(t, "C-15"), f.fake.LookupCalls(), f.text(t, calledSQL, p.ID))
+		}
+	}
+	f.now = f.now.Add(time.Hour)
+	must(t, f.module.CreatePaymentIntent(ctx, p.ID, false))
+	keys := f.fake.CreateKeys()
+	if f.statusOf(t, "C-15") != PaymentAwaitingPayment || f.fake.Intents() != 1 || f.fake.LookupCalls() != 0 || len(keys) != 4 || keys[0] != key || keys[3] != key || f.text(t, calledSQL, p.ID) != called {
+		t.Fatalf("限流結束之後：%s，PaymentIntent %d 個，鍵 %v", f.statusOf(t, "C-15"), f.fake.Intents(), keys)
+	}
+}
+
+func TestAThrottledFirstCreatePastTheResendWindowIsLookedUpAndNotFailedBeforeTheNotFoundWait(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	ctx := context.Background()
+	f.order("C-17", 11, 7, 100)
+	f.fake.FailCreate(errThrottled)
+	p := f.create(t, 11, "C-17")
+	key := f.keyOf(t, "C-17")
+	f.pastResendWindow()
+	f.fake.FailCreate(errThrottled)
+	if err := f.module.CreatePaymentIntent(ctx, p.ID, false); err == nil {
+		t.Fatal("查無但還沒滿等待時間應回錯誤")
+	}
+	if f.statusOf(t, "C-17") != PaymentCreating || f.keyOf(t, "C-17") != key || f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1", p.ID) != 1 || len(f.fake.CreateKeys()) != 1 {
+		t.Fatalf("過視窗之後：%s，呼叫 %d 次", f.statusOf(t, "C-17"), len(f.fake.CreateKeys()))
+	}
+}
+
+func TestAThrottledResendOfAnUnknownCreateKeepsItsCallTimeAndIsLookedUpAfterTheWindow(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	ctx := context.Background()
+	f.order("C-16", 11, 7, 100)
+	f.fake.FailCreateAfterCreate(errLost)
+	p := f.create(t, 11, "C-16")
+	called := f.text(t, "SELECT called_at::text FROM payment.payment_attempts WHERE payment_id = $1 AND superseded_at IS NULL", p.ID)
+	f.fake.FailCreate(errThrottled)
+	if err := f.module.CreatePaymentIntent(ctx, p.ID, false); !errors.Is(err, ErrChargeThrottled) {
+		t.Fatalf("重送被限流：%v", err)
+	}
+	if f.text(t, "SELECT called_at::text FROM payment.payment_attempts WHERE payment_id = $1 AND superseded_at IS NULL", p.ID) != called {
+		t.Fatal("重送被限流不應動第一次呼叫的時刻")
+	}
+	f.pastResendWindow()
+	must(t, f.module.CreatePaymentIntent(ctx, p.ID, false))
+	if f.statusOf(t, "C-16") != PaymentAwaitingPayment || f.fake.Intents() != 1 || f.fake.LookupCalls() != 1 {
+		t.Fatalf("過視窗之後：%s，PaymentIntent %d 個，查回 %d 次", f.statusOf(t, "C-16"), f.fake.Intents(), f.fake.LookupCalls())
+	}
+}
+
+func TestALostCreateAfterACachedRefusalIsLookedUpWithTheCurrentAttemptKey(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.order("C-14", 11, 7, 100)
+	f.fake.FailCreate(errCachedRefusal)
+	p := f.create(t, 11, "C-14")
+	f.fake.FailCreateAfterCreate(errLost)
+	_ = f.module.CreatePaymentIntent(context.Background(), p.ID, false)
+	f.pastResendWindow()
+	must(t, f.module.CreatePaymentIntent(context.Background(), p.ID, false))
+	keys := f.fake.CreateKeys()
+	if len(keys) != 2 || keys[0] == keys[1] || f.statusOf(t, "C-14") != PaymentAwaitingPayment || f.fake.Intents() != 1 || f.fake.LookupCalls() != 1 || f.keyOf(t, "C-14") != keys[1] {
+		t.Fatalf("鍵 %v，狀態=%s，PaymentIntent %d 個，查回 %d 次", keys, f.statusOf(t, "C-14"), f.fake.Intents(), f.fake.LookupCalls())
+	}
+	if f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1 AND superseded_at IS NOT NULL AND id::text = $2", p.ID, keys[0]) != 1 {
+		t.Fatal("被快取的拒絕要關閉舊嘗試")
 	}
 }

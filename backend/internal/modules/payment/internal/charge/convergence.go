@@ -16,6 +16,7 @@ const (
 	callSucceeded callOutcome = iota
 	callRefused
 	callRetryable
+	callThrottled
 	callUnknown
 )
 
@@ -36,6 +37,8 @@ func classifyCall(err error) callOutcome {
 		return callRefused
 	case errors.Is(err, ErrRetryableRefusal):
 		return callRetryable
+	case errors.Is(err, ErrThrottled):
+		return callThrottled
 	}
 	return callUnknown
 }

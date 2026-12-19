@@ -59,29 +59,26 @@ type PaymentMovement struct {
 }
 
 type PaymentPayment struct {
-	ID                   uuid.UUID
-	BuyerID              int64
-	Amount               int64
-	Currency             string
-	SettlementCurrency   *string
-	SettlementAmount     *int64
-	SettlementFee        *int64
-	ExchangeRate         pgtype.Numeric
-	SettlementOverdueAt  *time.Time
-	Provider             string
-	Description          string
-	Status               string
-	ExternalPaymentID    *string
-	ExternalChargeID     *string
-	PaidAt               *time.Time
-	LastError            *string
-	FailureReason        *string
-	FetchedAt            *time.Time
-	CreateIdempotencyKey uuid.UUID
-	CreateCalledAt       *time.Time
-	CreateLookupFailures int32
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
+	ID                  uuid.UUID
+	BuyerID             int64
+	Amount              int64
+	Currency            string
+	SettlementCurrency  *string
+	SettlementAmount    *int64
+	SettlementFee       *int64
+	ExchangeRate        pgtype.Numeric
+	SettlementOverdueAt *time.Time
+	Provider            string
+	Description         string
+	Status              string
+	ExternalPaymentID   *string
+	ExternalChargeID    *string
+	PaidAt              *time.Time
+	LastError           *string
+	FailureReason       *string
+	FetchedAt           *time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 type PaymentPaymentAttempt struct {
@@ -89,8 +86,8 @@ type PaymentPaymentAttempt struct {
 	PaymentID         uuid.UUID
 	Provider          string
 	ExternalPaymentID *string
-	IdempotencyKey    uuid.UUID
 	CalledAt          *time.Time
+	LookupFailures    int32
 	State             *string
 	FetchedAt         *time.Time
 	SupersededAt      *time.Time
@@ -116,24 +113,32 @@ type PaymentPaymentOrder struct {
 }
 
 type PaymentRefund struct {
-	ID                   uuid.UUID
-	PaymentOrderID       uuid.UUID
-	RequestKey           string
-	Amount               int64
-	Currency             string
-	SettlementCurrency   *string
-	SettlementAmount     *int64
-	ExchangeRate         pgtype.Numeric
-	SettlementOverdueAt  *time.Time
-	Auto                 bool
-	Status               string
-	IdempotencyKey       uuid.UUID
-	RefundCalledAt       *time.Time
-	RefundLookupFailures int32
-	ExternalRefundID     *string
-	FailureReason        *string
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
+	ID                  uuid.UUID
+	PaymentOrderID      uuid.UUID
+	RequestKey          string
+	Amount              int64
+	Currency            string
+	SettlementCurrency  *string
+	SettlementAmount    *int64
+	ExchangeRate        pgtype.Numeric
+	SettlementOverdueAt *time.Time
+	Auto                bool
+	Status              string
+	ExternalRefundID    *string
+	FailureReason       *string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+type PaymentRefundAttempt struct {
+	ID               uuid.UUID
+	RefundID         uuid.UUID
+	ExternalRefundID *string
+	CalledAt         *time.Time
+	LookupFailures   int32
+	State            *string
+	ClosedAt         *time.Time
+	CreatedAt        time.Time
 }
 
 type PaymentSettleQueue struct {

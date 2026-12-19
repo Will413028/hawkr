@@ -44,6 +44,12 @@ var _ Provider = (*Stripe)(nil)
 
 func (s *Stripe) Name() string { return StripeName }
 
+func isThrottled(api *stripe.APIError) bool { return api.Status == http.StatusTooManyRequests }
+
+func throttledRefusal(api *stripe.APIError, err error) error {
+	return &RefusalError{Code: api.Code, Err: fmt.Errorf("%w：%w", ErrThrottled, err)}
+}
+
 func classifyMoney(err error) error {
 	var api *stripe.APIError
 	if !errors.As(err, &api) {
@@ -52,7 +58,9 @@ func classifyMoney(err error) error {
 	switch {
 	case api.Code == stripeAmountTooSmall && api.Status >= 400 && api.Status < 500:
 		return fmt.Errorf("%w：%w", ErrAmountTooSmall, err)
-	case api.Status == http.StatusTooManyRequests, api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:
+	case isThrottled(api):
+		return throttledRefusal(api, err)
+	case api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:
 		return fmt.Errorf("%w：%w", ErrRetryableRefusal, err)
 	case api.Permanent():
 		return fmt.Errorf("%w：%w", ErrPermanent, err)
@@ -68,8 +76,8 @@ func classifyMovement(kind string, err error) error {
 		return err
 	}
 	switch {
-	case api.Status == http.StatusTooManyRequests:
-		return &RefusalError{Code: api.Code, Err: fmt.Errorf("%w：%w", ErrThrottled, err)}
+	case isThrottled(api):
+		return throttledRefusal(api, err)
 	case kind == "transfer" && api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:
 		return &RefusalError{Code: api.Code, Err: fmt.Errorf("%w：%w", ErrPlatformBalance, err)}
 	case api.Permanent():

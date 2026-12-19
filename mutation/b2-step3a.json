@@ -5,7 +5,7 @@
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/service.go",
    "old": "\t\tif row.Status == string(model.PaymentCreating) {\n\t\t\tif err := q.EnsureEffectiveAttempt(",
-   "new": "\t\tif row.Status == string(model.PaymentCreating) {\n\t\t\t_, _ = s.d.Provider.CreatePayment(ctx, CreateInput{Amount: row.Amount, Description: row.Description, IdempotencyKey: row.CreateIdempotencyKey.String()})\n\t\t\tif err := q.EnsureEffectiveAttempt(",
+   "new": "\t\tif row.Status == string(model.PaymentCreating) {\n\t\t\t_, _ = s.d.Provider.CreatePayment(ctx, CreateInput{Amount: row.Amount, Description: row.Description, IdempotencyKey: uuid.NewV4().String()})\n\t\t\tif err := q.EnsureEffectiveAttempt(",
    "test": "internal/modules/payment ^TestCreatePaymentCreatesTheIntentAfterCommitOutsideTheTransactionWithTheStoredKey$",
    "why": "寫付款列的 transaction 內呼叫 provider：fake 的 Violations 記下 transaction 內與沒有 deadline 的呼叫。"
   },
@@ -67,7 +67,7 @@
    "id": "replay-uses-a-fresh-key",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/create.go",
-   "old": "IdempotencyKey: called.CreateIdempotencyKey.String(),",
+   "old": "IdempotencyKey: attempt.ID.String(),",
    "new": "IdempotencyKey: uuid.NewV4().String(),",
    "test": "internal/modules/payment ^TestAReplayAfterALostResponseRecoversTheSameIntent$",
    "why": "補做換新冪等鍵：回應遺失之後建出第二個 PaymentIntent。"
@@ -274,8 +274,8 @@
    "id": "create-resend-window-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/create.go",
-   "old": "if !inResendWindow(row.CreateCalledAt, now) {",
-   "new": "if false && !inResendWindow(row.CreateCalledAt, now) {",
+   "old": "if !inResendWindow(current.CalledAt, now) {",
+   "new": "if false && !inResendWindow(current.CalledAt, now) {",
    "test": "internal/modules/payment ^TestAnUnresolvedCreateIsLookedUpPastTheResendWindowAndFailsOnlyAfterTheNotFoundWait$",
    "why": "拿掉重送視窗：過了視窗仍以同一把鍵呼叫 CreatePayment，不走查回。"
   },
@@ -283,7 +283,7 @@
    "id": "create-not-found-wait-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/create.go",
-   "old": "if now.Sub(*row.CreateCalledAt) < NotFoundAfter {",
+   "old": "if now.Sub(*attempt.CalledAt) < NotFoundAfter {",
    "new": "if false {",
    "test": "internal/modules/payment ^TestAnUnresolvedCreateIsLookedUpPastTheResendWindowAndFailsOnlyAfterTheNotFoundWait$",
    "why": "拿掉查無的最短等待：查無立刻進 CREATE_FAILED。"
@@ -292,8 +292,8 @@
    "id": "create-new-key-before-lookup",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/create.go",
-   "old": "if !inResendWindow(row.CreateCalledAt, now) {\n\t\treturn s.lookupCreate(ctx, row, now, timeout)\n\t}",
-   "new": "if !inResendWindow(row.CreateCalledAt, now) {\n\t\tif err := s.rotateCreateKey(ctx, paymentID, row.CreateIdempotencyKey, now); err != nil {\n\t\t\treturn createResult{}, err\n\t\t}\n\t\treturn s.create(ctx, paymentID, timeout)\n\t}",
+   "old": "if !inResendWindow(current.CalledAt, now) {\n\t\treturn s.lookupCreate(ctx, row, current, now, timeout)\n\t}",
+   "new": "if !inResendWindow(current.CalledAt, now) {\n\t\tif err := s.rotateCreateKey(ctx, paymentID, current.ID, now); err != nil {\n\t\t\treturn createResult{}, err\n\t\t}\n\t\treturn s.create(ctx, paymentID, timeout)\n\t}",
    "test": "internal/modules/payment ^TestAnUnknownCreateFoundByLookupCreatesNoSecondIntent$",
    "why": "查回之前就換新鍵：結果不明但其實已建立的 PaymentIntent 之外又建出第二個。"
   },
@@ -319,16 +319,16 @@
    "id": "round3-rebind-ignores-the-old-call",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
-   "old": "provider <> $1\n  AND create_called_at IS NULL\nRETURNING",
-   "new": "provider <> $1\nRETURNING",
+   "old": "p.provider <> $1\n  AND NOT EXISTS (SELECT 1 FROM payment.payment_attempts a WHERE a.payment_id = p.id AND a.superseded_at IS NULL AND a.called_at IS NOT NULL)\nRETURNING",
+   "new": "p.provider <> $1\nRETURNING",
    "test": "internal/modules/payment ^TestACreatingRowOfAnotherProviderThatWasCalledGoesToAnomalyInsteadOfBeingRebound$",
-   "why": "D1：SQL 是唯一的守門（呼叫過的列不改綁）。拿掉後呼叫過的別的 provider 的列被改綁並換新鍵，不進 ANOMALY。"
+   "why": "D1：SQL 是唯一的守門（目前嘗試呼叫過的列不改綁）。拿掉後呼叫過的別的 provider 的列被改綁並換新嘗試，不進 ANOMALY。"
   },
   {
    "id": "round3-create-resend-refusal-rotates-key",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/create.go",
-   "old": "if !firstCall(row.CreateCalledAt, called.CreateCalledAt, now) {",
+   "old": "if !firstCall(current.CalledAt, attempt.CalledAt, now) {",
    "new": "if false {",
    "test": "internal/modules/payment ^TestARetryableRefusalOnAResendOfAnUnknownCreateKeepsTheKey$",
    "why": "R1：重送被可重試拒絕也換鍵，前一次結果不明的 PaymentIntent 可能被丟下、再建第二個。"

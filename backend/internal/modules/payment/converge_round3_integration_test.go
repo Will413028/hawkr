@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-var errRetryable429 = fmt.Errorf("%w：429", ErrChargeRetryableRefusal)
+var errCachedRefusal = fmt.Errorf("%w：balance_insufficient", ErrChargeRetryableRefusal)
 
 func TestARetryableRefusalOnAResendOfAnUnknownCreateKeepsTheKey(t *testing.T) {
 	t.Parallel()
@@ -23,7 +23,7 @@ func TestARetryableRefusalOnAResendOfAnUnknownCreateKeepsTheKey(t *testing.T) {
 	f.fake.FailCreateAfterCreate(errLost)
 	p := f.create(t, 11, "R1-C")
 	key := f.keyOf(t, "R1-C")
-	f.fake.FailCreate(errRetryable429)
+	f.fake.FailCreate(errCachedRefusal)
 	if err := f.module.CreatePaymentIntent(ctx, p.ID, false); !errors.Is(err, ErrChargeRetryableRefusal) {
 		t.Fatalf("重送被拒絕：%v", err)
 	}

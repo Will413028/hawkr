@@ -4,8 +4,8 @@
    "id": "429-classified-permanent",
    "stack": "go",
    "file": "backend/internal/modules/payment/internal/charge/stripe.go",
-   "old": "\tcase api.Status == http.StatusTooManyRequests, api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n\tcase api.Permanent():\n\t\treturn fmt.Errorf(\"%w：%w\", ErrPermanent, err)\n",
-   "new": "\tcase api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n\tcase api.Permanent(), api.Status == http.StatusTooManyRequests:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrPermanent, err)\n",
+   "old": "\tcase isThrottled(api):\n\t\treturn throttledRefusal(api, err)\n\tcase api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n\tcase api.Permanent():\n\t\treturn fmt.Errorf(\"%w：%w\", ErrPermanent, err)\n",
+   "new": "\tcase api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n\tcase api.Permanent(), isThrottled(api):\n\t\treturn fmt.Errorf(\"%w：%w\", ErrPermanent, err)\n",
    "test": "internal/modules/payment/internal/charge ^TestStripeMoneyErrorsAreClassifiedIntoThreeWays$",
    "why": "429 被當成終局拒絕，限流的呼叫永遠不會重試"
   },
@@ -13,8 +13,8 @@
    "id": "5xx-classified-retryable-refusal",
    "stack": "go",
    "file": "backend/internal/modules/payment/internal/charge/stripe.go",
-   "old": "\tcase api.Status == http.StatusTooManyRequests, api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n\tcase api.Permanent():\n\t\treturn fmt.Errorf(\"%w：%w\", ErrPermanent, err)\n",
-   "new": "\tcase api.Status == http.StatusTooManyRequests, api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n\tcase api.Status >= 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n\tcase api.Permanent():\n\t\treturn fmt.Errorf(\"%w：%w\", ErrPermanent, err)\n",
+   "old": "\tcase api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n\tcase api.Permanent():\n\t\treturn fmt.Errorf(\"%w：%w\", ErrPermanent, err)\n",
+   "new": "\tcase api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n\tcase api.Status >= 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n\tcase api.Permanent():\n\t\treturn fmt.Errorf(\"%w：%w\", ErrPermanent, err)\n",
    "test": "internal/modules/payment/internal/charge ^TestStripeMoneyErrorsAreClassifiedIntoThreeWays$",
    "why": "5xx（結果不明）被當成沒執行的拒絕，換新鍵重送可能重複搬錢"
   },
@@ -22,8 +22,8 @@
    "id": "balance-insufficient-classified-permanent",
    "stack": "go",
    "file": "backend/internal/modules/payment/internal/charge/stripe.go",
-   "old": "\tcase api.Status == http.StatusTooManyRequests, api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:",
-   "new": "\tcase api.Status == http.StatusTooManyRequests:",
+   "old": "\tcase api.Code == stripeBalanceInsufficient && api.Status >= 400 && api.Status < 500:\n\t\treturn fmt.Errorf(\"%w：%w\", ErrRetryableRefusal, err)\n",
+   "new": "",
    "test": "internal/modules/payment/internal/charge ^TestStripeMoneyErrorsAreClassifiedIntoThreeWays$",
    "why": "平台餘額不足被當成終局，轉帳補錢後也不會再試"
   },

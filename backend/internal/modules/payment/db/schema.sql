@@ -74,12 +74,8 @@ CREATE TABLE payment.payments (
     last_error             TEXT,
     failure_reason         TEXT,
     fetched_at             TIMESTAMPTZ,
-    create_idempotency_key UUID        NOT NULL DEFAULT gen_random_uuid(),
-    create_called_at       TIMESTAMPTZ,
-    create_lookup_failures INTEGER     NOT NULL DEFAULT 0,
     created_at             TIMESTAMPTZ NOT NULL,
     updated_at             TIMESTAMPTZ NOT NULL,
-    CONSTRAINT payments_lookup_failures_check CHECK (create_lookup_failures >= 0),
     CONSTRAINT payments_buyer_id_check CHECK (buyer_id > 0),
     CONSTRAINT payments_amount_check CHECK (amount > 0),
     CONSTRAINT payments_currency_check CHECK (currency ~ '^[A-Z]{3}$'),
@@ -96,7 +92,6 @@ CREATE TABLE payment.payments (
     CONSTRAINT payments_charge_id_check CHECK (external_charge_id IS NULL OR char_length(external_charge_id) BETWEEN 1 AND 255),
     CONSTRAINT payments_created_check CHECK (status NOT IN ('AWAITING_PAYMENT', 'PROCESSING', 'SUCCEEDED') OR external_payment_id IS NOT NULL),
     CONSTRAINT payments_creating_check CHECK (status <> 'CREATING' OR external_payment_id IS NULL),
-    CONSTRAINT payments_called_check CHECK (external_payment_id IS NULL OR create_called_at IS NOT NULL),
     CONSTRAINT payments_paid_check CHECK ((status = 'SUCCEEDED') = (paid_at IS NOT NULL) AND (status <> 'SUCCEEDED' OR external_charge_id IS NOT NULL)),
     CONSTRAINT payments_charge_only_when_paid_check CHECK (status = 'SUCCEEDED' OR external_charge_id IS NULL),
     CONSTRAINT payments_failure_check CHECK ((status IN ('CREATE_FAILED', 'ANOMALY')) = (failure_reason IS NOT NULL)),
@@ -160,8 +155,8 @@ CREATE TABLE payment.payment_attempts (
     payment_id          UUID        NOT NULL REFERENCES payment.payments (id),
     provider            TEXT        NOT NULL,
     external_payment_id TEXT,
-    idempotency_key     UUID        NOT NULL,
     called_at           TIMESTAMPTZ,
+    lookup_failures     INTEGER     NOT NULL DEFAULT 0,
     state               TEXT,
     fetched_at          TIMESTAMPTZ,
     superseded_at       TIMESTAMPTZ,
@@ -170,13 +165,13 @@ CREATE TABLE payment.payment_attempts (
     CONSTRAINT payment_attempts_provider_check CHECK (provider ~ '^[a-z][a-z0-9_]{0,39}$'),
     CONSTRAINT payment_attempts_external_id_check CHECK (external_payment_id IS NULL OR (char_length(external_payment_id) >= 1 AND char_length(external_payment_id) <= 255)),
     CONSTRAINT payment_attempts_state_check CHECK (state IS NULL OR state IN ('AWAITING_PAYMENT', 'PROCESSING', 'SUCCEEDED', 'CANCELED')),
+    CONSTRAINT payment_attempts_lookup_failures_check CHECK (lookup_failures >= 0),
     CONSTRAINT payment_attempts_called_check CHECK (external_payment_id IS NULL OR called_at IS NOT NULL),
     CONSTRAINT payment_attempts_state_external_check CHECK (state IS NULL OR external_payment_id IS NOT NULL),
     CONSTRAINT payment_attempts_excess_check CHECK (excess_paid_at IS NULL OR (state = 'SUCCEEDED' AND superseded_at IS NOT NULL))
 );
 CREATE UNIQUE INDEX payment_attempts_effective ON payment.payment_attempts (payment_id) WHERE superseded_at IS NULL;
 CREATE UNIQUE INDEX payment_attempts_external ON payment.payment_attempts (provider, external_payment_id) WHERE external_payment_id IS NOT NULL;
-CREATE UNIQUE INDEX payment_attempts_key ON payment.payment_attempts (idempotency_key);
 CREATE INDEX payment_attempts_payment ON payment.payment_attempts (payment_id);
 CREATE INDEX payment_attempts_excess ON payment.payment_attempts (excess_paid_at) WHERE excess_paid_at IS NOT NULL;
 
@@ -232,9 +227,6 @@ CREATE TABLE payment.refunds (
     settlement_overdue_at    TIMESTAMPTZ,
     auto                     BOOLEAN     NOT NULL DEFAULT false,
     status                   TEXT        NOT NULL DEFAULT 'PENDING',
-    idempotency_key          UUID        NOT NULL DEFAULT gen_random_uuid(),
-    refund_called_at         TIMESTAMPTZ,
-    refund_lookup_failures   INTEGER     NOT NULL DEFAULT 0,
     external_refund_id       TEXT,
     failure_reason           TEXT,
     created_at               TIMESTAMPTZ NOT NULL,
@@ -246,11 +238,8 @@ CREATE TABLE payment.refunds (
     CONSTRAINT refunds_settlement_check CHECK ((settlement_currency IS NULL) = (settlement_amount IS NULL) AND (settlement_currency IS NULL) = (exchange_rate IS NULL)),
     CONSTRAINT refunds_settlement_values_check CHECK (settlement_currency IS NULL OR (settlement_amount >= 0 AND exchange_rate > 0)),
     CONSTRAINT refunds_status_check CHECK (status IN ('PENDING', 'REFUNDING', 'SUCCEEDED', 'FAILED', 'ANOMALY')),
-    CONSTRAINT refunds_refund_lookup_failures_check CHECK (refund_lookup_failures >= 0),
-    CONSTRAINT refunds_refund_called_check CHECK (status NOT IN ('REFUNDING', 'SUCCEEDED') OR refund_called_at IS NOT NULL),
     CONSTRAINT refunds_succeeded_check CHECK (status <> 'SUCCEEDED' OR external_refund_id IS NOT NULL),
     CONSTRAINT refunds_external_state_check CHECK (external_refund_id IS NULL OR status IN ('REFUNDING', 'SUCCEEDED', 'FAILED', 'ANOMALY')),
-    CONSTRAINT refunds_external_called_check CHECK (external_refund_id IS NULL OR refund_called_at IS NOT NULL),
     CONSTRAINT refunds_external_id_check CHECK (external_refund_id IS NULL OR char_length(external_refund_id) BETWEEN 1 AND 255),
     CONSTRAINT refunds_failure_check CHECK ((status IN ('FAILED', 'ANOMALY')) = (failure_reason IS NOT NULL)),
     CONSTRAINT refunds_failure_reason_check CHECK (failure_reason IS NULL OR char_length(failure_reason) BETWEEN 1 AND 200)
@@ -259,3 +248,22 @@ CREATE UNIQUE INDEX refunds_request ON payment.refunds (payment_order_id, reques
 CREATE UNIQUE INDEX refunds_external ON payment.refunds (external_refund_id) WHERE external_refund_id IS NOT NULL;
 CREATE INDEX refunds_order ON payment.refunds (payment_order_id);
 CREATE INDEX refunds_open ON payment.refunds (updated_at, id) WHERE status IN ('PENDING', 'REFUNDING');
+
+CREATE TABLE payment.refund_attempts (
+    id              UUID        PRIMARY KEY,
+    refund_id       UUID        NOT NULL REFERENCES payment.refunds (id),
+    external_refund_id TEXT,
+    called_at       TIMESTAMPTZ,
+    lookup_failures INTEGER     NOT NULL DEFAULT 0,
+    state           TEXT,
+    closed_at       TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ NOT NULL,
+    CONSTRAINT refund_attempts_lookup_failures_check CHECK (lookup_failures >= 0),
+    CONSTRAINT refund_attempts_external_id_check CHECK (external_refund_id IS NULL OR char_length(external_refund_id) BETWEEN 1 AND 255),
+    CONSTRAINT refund_attempts_state_check CHECK (state IS NULL OR state IN ('REFUNDING', 'SUCCEEDED', 'FAILED')),
+    CONSTRAINT refund_attempts_called_check CHECK (external_refund_id IS NULL OR called_at IS NOT NULL),
+    CONSTRAINT refund_attempts_state_external_check CHECK (state IS NULL OR external_refund_id IS NOT NULL)
+);
+CREATE UNIQUE INDEX refund_attempts_external ON payment.refund_attempts (external_refund_id) WHERE external_refund_id IS NOT NULL;
+CREATE UNIQUE INDEX refund_attempts_open ON payment.refund_attempts (refund_id) WHERE closed_at IS NULL;
+CREATE INDEX refund_attempts_refund ON payment.refund_attempts (refund_id);

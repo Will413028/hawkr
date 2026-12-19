@@ -247,23 +247,26 @@ func TestAPermanentRefundRefusalFailsTheRefundFreesTheQuotaAndPublishesOnlyRefun
 	}
 }
 
-func TestARetryableRefundRefusalRotatesTheKeyOnlyOnTheFirstCallOfAKey(t *testing.T) {
+func TestACachedRefundRefusalClosesTheAttemptAndOpensANewOneOnlyOnTheFirstCallOfAKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "RR-1", 100)
 	r := f.createRefund(t, "RR-1", "k", 50, false)
-	key0 := f.refundText(t, "idempotency_key", r.ID)
-	f.fake.FailRefund(fmt.Errorf("%w：429", ErrChargeRetryableRefusal))
+	key0 := f.refundKey(t, r.ID)
+	f.fake.FailRefund(fmt.Errorf("%w：balance_insufficient", ErrChargeRetryableRefusal))
 	if err := f.runRefund(r.ID, false); err == nil || !errors.Is(err, ErrChargeRetryableRefusal) {
 		t.Fatalf("可重試拒絕：%v", err)
 	}
-	key1 := f.refundText(t, "idempotency_key", r.ID)
-	if key1 == key0 || f.refundText(t, "refund_called_at", r.ID) != "" || f.refundText(t, "status", r.ID) != "PENDING" {
-		t.Fatalf("換鍵之後：%s→%s，called_at=%q，%s", key0, key1, f.refundText(t, "refund_called_at", r.ID), f.refundText(t, "status", r.ID))
+	key1 := f.refundKey(t, r.ID)
+	if key1 == key0 || f.refundAttemptText(t, "called_at", r.ID) != "" || f.refundText(t, "status", r.ID) != "PENDING" {
+		t.Fatalf("換鍵之後：%s→%s，called_at=%q，%s", key0, key1, f.refundAttemptText(t, "called_at", r.ID), f.refundText(t, "status", r.ID))
+	}
+	if f.refundAttempts(t, r.ID, false) != 2 || f.refundAttempts(t, r.ID, true) != 1 || f.count(t, "SELECT count(*) FROM payment.refund_attempts WHERE id::text = $1 AND closed_at IS NOT NULL", key0) != 1 {
+		t.Fatalf("換鍵要關閉舊嘗試、另寫一列：共 %d 列，已關閉 %d 列", f.refundAttempts(t, r.ID, false), f.refundAttempts(t, r.ID, true))
 	}
 	f.now = f.now.Add(PaymentResendWindow + time.Hour)
 	must(t, f.runRefund(r.ID, false))
-	if f.refundText(t, "status", r.ID) != "SUCCEEDED" || f.fake.Refunds() != 1 || f.refundText(t, "idempotency_key", r.ID) != key1 {
+	if f.refundText(t, "status", r.ID) != "SUCCEEDED" || f.fake.Refunds() != 1 || f.refundKey(t, r.ID) != key1 {
 		t.Fatalf("以新鍵重試之後：%s，provider %d 筆", f.refundText(t, "status", r.ID), f.fake.Refunds())
 	}
 	if keys := f.fake.RefundKeys(); len(keys) != 2 || keys[0] != key0 || keys[1] != key1 {
@@ -274,12 +277,12 @@ func TestARetryableRefundRefusalRotatesTheKeyOnlyOnTheFirstCallOfAKey(t *testing
 	if err := f.runRefund(resend.ID, false); err == nil {
 		t.Fatal("回應遺失沒有回錯誤")
 	}
-	keyR := f.refundText(t, "idempotency_key", resend.ID)
-	f.fake.FailRefund(fmt.Errorf("%w：429", ErrChargeRetryableRefusal))
+	keyR := f.refundKey(t, resend.ID)
+	f.fake.FailRefund(fmt.Errorf("%w：balance_insufficient", ErrChargeRetryableRefusal))
 	if err := f.runRefund(resend.ID, false); err == nil {
 		t.Fatal("重送被拒絕沒有回錯誤")
 	}
-	if f.refundText(t, "idempotency_key", resend.ID) != keyR || f.refundText(t, "refund_called_at", resend.ID) == "" {
+	if f.refundKey(t, resend.ID) != keyR || f.refundAttemptText(t, "called_at", resend.ID) == "" || f.refundAttempts(t, resend.ID, false) != 1 {
 		t.Fatal("重送被拒絕卻換了鍵")
 	}
 }
@@ -289,14 +292,14 @@ func TestAnUnknownRefundIsReplayedInTheWindowAndFoundByLookupAfterItWithoutASeco
 	f := setupCharge(t)
 	f.paidPayment(t, "RU-1", 100)
 	inWindow := f.createRefund(t, "RU-1", "in", 30, false)
-	key := f.refundText(t, "idempotency_key", inWindow.ID)
+	key := f.refundKey(t, inWindow.ID)
 	f.fake.FailRefundAfterCreate(errors.New("回應逾時"))
-	if err := f.runRefund(inWindow.ID, false); err == nil || f.refundText(t, "status", inWindow.ID) != "PENDING" || f.refundText(t, "refund_called_at", inWindow.ID) == "" {
+	if err := f.runRefund(inWindow.ID, false); err == nil || f.refundText(t, "status", inWindow.ID) != "PENDING" || f.refundAttemptText(t, "called_at", inWindow.ID) == "" {
 		t.Fatalf("回應遺失之後：%v，%s", err, f.refundText(t, "status", inWindow.ID))
 	}
 	f.now = f.now.Add(PaymentResendWindow - time.Minute)
 	must(t, f.runRefund(inWindow.ID, false))
-	if f.refundText(t, "status", inWindow.ID) != "SUCCEEDED" || f.fake.Refunds() != 1 || f.refundText(t, "idempotency_key", inWindow.ID) != key || f.fake.LookupCalls() != 0 {
+	if f.refundText(t, "status", inWindow.ID) != "SUCCEEDED" || f.fake.Refunds() != 1 || f.refundKey(t, inWindow.ID) != key || f.fake.LookupCalls() != 0 {
 		t.Fatalf("視窗內重送：%s，provider %d 筆，查回 %d 次", f.refundText(t, "status", inWindow.ID), f.fake.Refunds(), f.fake.LookupCalls())
 	}
 
@@ -463,7 +466,7 @@ func TestTheSweepRequeuesIdleCallableAndRefundingRefundsButNotAnomalyOrFinalOnes
 	pending := f.refundRow(t, "RS-1", 10, "PENDING")
 	f.refundRow(t, "RS-1", 10, "ANOMALY")
 	done := f.refundRow(t, "RS-1", 10, "PENDING")
-	f.exec(t, "UPDATE payment.refunds SET status = 'SUCCEEDED', refund_called_at = now(), external_refund_id = 'x_done', settlement_currency = 'TWD', settlement_amount = 10, exchange_rate = 1 WHERE id = $1", done)
+	f.exec(t, "UPDATE payment.refunds SET status = 'SUCCEEDED', external_refund_id = 'x_done', settlement_currency = 'TWD', settlement_amount = 10, exchange_rate = 1 WHERE id = $1", done)
 	f.refundRow(t, "RS-1", 10, "FAILED")
 	f.clearJobs()
 	_, _, err := f.module.SweepPayments(ctx)
@@ -708,5 +711,151 @@ func TestAFailedSnapshotForARefundAlreadyFailedLocallyOnlyRecordsTheExternalID(t
 	}
 	if len(f.refundChanges) != 0 {
 		t.Fatalf("已經失敗的退款又發了 %d 個 RefundChanged：%+v", len(f.refundChanges), f.refundChanges)
+	}
+}
+
+func TestAThrottledRefundKeepsTheKeyAndTheAttemptAndIsRetriedWithThem(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "RT-1", 100)
+	r := f.createRefund(t, "RT-1", "k", 50, false)
+	key := f.refundKey(t, r.ID)
+	f.fake.FailRefund(errThrottled)
+	if err := f.runRefund(r.ID, false); err == nil || !errors.Is(err, ErrChargeThrottled) {
+		t.Fatalf("被限流：%v", err)
+	}
+	if f.refundKey(t, r.ID) != key || f.refundAttempts(t, r.ID, false) != 1 || f.refundText(t, "status", r.ID) != "PENDING" {
+		t.Fatal("被限流卻換了鍵或寫了新嘗試")
+	}
+	must(t, f.runRefund(r.ID, false))
+	if keys := f.fake.RefundKeys(); len(keys) != 2 || keys[0] != key || keys[1] != key || f.refundText(t, "status", r.ID) != "SUCCEEDED" || f.fake.Refunds() != 1 {
+		t.Fatalf("限流之後用同一把鍵重試：%v，%s", f.fake.RefundKeys(), f.refundText(t, "status", r.ID))
+	}
+	if f.refundAttemptText(t, "external_refund_id", r.ID) == "" || f.refundAttemptText(t, "external_refund_id", r.ID) != f.refundText(t, "external_refund_id", r.ID) || f.refundAttemptText(t, "state", r.ID) != "SUCCEEDED" || f.refundAttemptText(t, "called_at", r.ID) == "" {
+		t.Fatalf("嘗試列沒有記外部退款 ID 與結果：%q %q", f.refundAttemptText(t, "external_refund_id", r.ID), f.refundAttemptText(t, "state", r.ID))
+	}
+}
+
+func TestARepeatedlyThrottledFirstRefundKeepsItsCallTimeAndKeyAndIsNeverLookedUpOrFailed(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "RT-3", 100)
+	r := f.createRefund(t, "RT-3", "k", 50, false)
+	key := f.refundKey(t, r.ID)
+	f.fake.FailRefund(errThrottled)
+	if err := f.runRefund(r.ID, false); !errors.Is(err, ErrChargeThrottled) {
+		t.Fatalf("被限流：%v", err)
+	}
+	called := f.refundAttemptText(t, "called_at", r.ID)
+	if called == "" {
+		t.Fatal("第一次呼叫被限流之後 called_at 仍要保留")
+	}
+	for range 2 {
+		f.now = f.now.Add(time.Hour)
+		f.fake.FailRefund(errThrottled)
+		if err := f.runRefund(r.ID, false); !errors.Is(err, ErrChargeThrottled) {
+			t.Fatalf("持續限流：%v", err)
+		}
+		if f.refundText(t, "status", r.ID) != "PENDING" || f.refundKey(t, r.ID) != key || f.fake.LookupCalls() != 0 || f.refundAttemptText(t, "called_at", r.ID) != called {
+			t.Fatalf("持續限流之後：%s，查回 %d 次", f.refundText(t, "status", r.ID), f.fake.LookupCalls())
+		}
+	}
+	f.now = f.now.Add(time.Hour)
+	must(t, f.runRefund(r.ID, false))
+	keys := f.fake.RefundKeys()
+	if f.refundText(t, "status", r.ID) != "SUCCEEDED" || f.fake.Refunds() != 1 || f.fake.LookupCalls() != 0 || len(keys) != 4 || keys[0] != key || keys[3] != key || f.refundAttempts(t, r.ID, false) != 1 || f.refundAttemptText(t, "called_at", r.ID) != called {
+		t.Fatalf("限流結束之後：%s，鍵 %v", f.refundText(t, "status", r.ID), keys)
+	}
+}
+
+func TestAThrottledFirstRefundPastTheResendWindowIsLookedUpAndNotFailedBeforeTheNotFoundWait(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "RT-6", 100)
+	r := f.createRefund(t, "RT-6", "k", 50, false)
+	key := f.refundKey(t, r.ID)
+	f.fake.FailRefund(errThrottled)
+	if err := f.runRefund(r.ID, false); !errors.Is(err, ErrChargeThrottled) {
+		t.Fatalf("被限流：%v", err)
+	}
+	f.pastResendWindow()
+	if err := f.runRefund(r.ID, false); err == nil {
+		t.Fatal("查無但還沒滿等待時間應回錯誤")
+	}
+	if f.refundText(t, "status", r.ID) != "PENDING" || f.refundKey(t, r.ID) != key || f.refundAttempts(t, r.ID, false) != 1 || f.fake.RefundCalls() != 1 {
+		t.Fatalf("過視窗之後：%s，呼叫 %d 次", f.refundText(t, "status", r.ID), f.fake.RefundCalls())
+	}
+}
+
+func TestAThrottledResendOfAnUnknownRefundKeepsItsCallTime(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "RT-4", 100)
+	r := f.createRefund(t, "RT-4", "k", 50, false)
+	f.fake.FailRefundAfterCreate(errors.New("回應逾時"))
+	if err := f.runRefund(r.ID, false); err == nil {
+		t.Fatal("回應遺失沒有回錯誤")
+	}
+	called := f.refundAttemptText(t, "called_at", r.ID)
+	f.fake.FailRefund(errThrottled)
+	if err := f.runRefund(r.ID, false); !errors.Is(err, ErrChargeThrottled) {
+		t.Fatalf("重送被限流：%v", err)
+	}
+	if f.refundAttemptText(t, "called_at", r.ID) != called || called == "" {
+		t.Fatal("重送被限流不應動第一次呼叫的時刻")
+	}
+	f.pastResendWindow()
+	must(t, f.runRefund(r.ID, false))
+	if f.refundText(t, "status", r.ID) != "SUCCEEDED" || f.fake.Refunds() != 1 || f.fake.LookupCalls() != 1 {
+		t.Fatalf("過視窗之後：%s，查回 %d 次", f.refundText(t, "status", r.ID), f.fake.LookupCalls())
+	}
+}
+
+func TestARefundLookupFailureIsNotPickedUpAgainByTheSweepWithinTheIdleTime(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "RT-5", 100)
+	r := f.createRefund(t, "RT-5", "k", 50, false)
+	f.fake.FailRefundAfterCreate(errors.New("回應逾時"))
+	if err := f.runRefund(r.ID, false); err == nil {
+		t.Fatal("回應遺失沒有回錯誤")
+	}
+	f.pastResendWindow()
+	f.fake.FailLookup(errors.New("查回逾時"))
+	if err := f.runRefund(r.ID, false); err == nil {
+		t.Fatal("查回失敗沒有回錯誤")
+	}
+	f.clearJobs()
+	_, _, err := f.module.SweepPayments(context.Background())
+	must(t, err)
+	if len(f.jobIDs(t, kindRefundCreate, "refund_id")) != 0 {
+		t.Fatal("剛查回失敗的退款又被補掃挑中，失敗次數會在幾輪掃描內到上限")
+	}
+	f.now = f.now.Add(time.Hour)
+	_, _, err = f.module.SweepPayments(context.Background())
+	must(t, err)
+	if ids := f.jobIDs(t, kindRefundCreate, "refund_id"); len(ids) != 1 || ids[0] != r.ID {
+		t.Fatalf("閒置之後沒有補排：%v", ids)
+	}
+}
+
+func TestALostRefundAfterACachedRefusalIsLookedUpWithTheCurrentAttemptKey(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "RT-2", 100)
+	r := f.createRefund(t, "RT-2", "k", 50, false)
+	f.fake.FailRefund(fmt.Errorf("%w：balance_insufficient", ErrChargeRetryableRefusal))
+	if err := f.runRefund(r.ID, false); err == nil {
+		t.Fatal("被拒絕沒有回錯誤")
+	}
+	key1 := f.refundKey(t, r.ID)
+	f.fake.FailRefundAfterCreate(errors.New("回應逾時"))
+	if err := f.runRefund(r.ID, false); err == nil {
+		t.Fatal("回應遺失沒有回錯誤")
+	}
+	f.pastResendWindow()
+	must(t, f.runRefund(r.ID, false))
+	if f.refundText(t, "status", r.ID) != "SUCCEEDED" || f.fake.Refunds() != 1 || f.fake.LookupCalls() != 1 || f.refundKey(t, r.ID) != key1 {
+		t.Fatalf("查回：%s，provider %d 筆，查回 %d 次", f.refundText(t, "status", r.ID), f.fake.Refunds(), f.fake.LookupCalls())
 	}
 }

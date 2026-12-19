@@ -112,8 +112,8 @@ VALUES ($1, 'fake', 'PROVIDER', $2, $2, $2, $2, 'provider_refused：no')`, store
 		},
 		paymentv1alpha1connect.PaymentAdminServiceRetryOrderSettlementProcedure: func(store int64) (string, string, error) {
 			paymentID, orderID := uuid.NewV7(), uuid.NewV7()
-			exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, create_called_at, created_at, updated_at)
-VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', 'pi_x', 'ch_x', $4, $4, $4, $4)`, paymentID, store, payment.ChargeFakeName, now)
+			exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, created_at, updated_at)
+VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', 'pi_x', 'ch_x', $4, $4, $4)`, paymentID, store, payment.ChargeFakeName, now)
 			exec(`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at, released_at, settle_blocked_reason, settle_blocked_at)
 VALUES ($1, $2, $3, $4, 100, 'TWD', $5, $5, 'ACCOUNT_INACTIVE', $5)`, orderID, paymentID, "AUDIT-"+orderID.String(), store, now)
 			_, err := client.RetryOrderSettlement(ctx, connect.NewRequest(&adminpb.RetryOrderSettlementRequest{PaymentOrderId: orderID.String(), Note: "賣家帳戶已補齊"}))

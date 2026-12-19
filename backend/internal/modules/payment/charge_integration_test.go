@@ -157,7 +157,7 @@ func (f *chargeFixture) statusOf(t *testing.T, orderNo string) PaymentStatus {
 
 func (f *chargeFixture) keyOf(t *testing.T, orderNo string) string {
 	t.Helper()
-	return f.text(t, "SELECT create_idempotency_key::text FROM payment.payments WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = $1)", orderNo)
+	return f.text(t, "SELECT id::text FROM payment.payment_attempts WHERE superseded_at IS NULL AND payment_id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = $1)", orderNo)
 }
 
 func (f *chargeFixture) create(t *testing.T, buyerID int64, orderNo string) Payment {
@@ -268,8 +268,8 @@ func TestCreatePaymentWhenTheProviderFailsReturnsPendingAndTheJobRetriesWithTheS
 	if got := f.paymentIDs(t, kindChargeCreate); len(got) != 1 || got[0] != p.ID {
 		t.Fatalf("失敗後沒有補做 job：%v", got)
 	}
-	if f.fake.Intents() != 0 || f.count(t, "SELECT count(*) FROM payment.payments WHERE create_called_at IS NOT NULL") != 1 {
-		t.Fatalf("失敗的呼叫之前要先記 create_called_at；PaymentIntent %d 個", f.fake.Intents())
+	if f.fake.Intents() != 0 || f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE superseded_at IS NULL AND called_at IS NOT NULL") != 1 {
+		t.Fatalf("失敗的呼叫之前要先記嘗試的 called_at；PaymentIntent %d 個", f.fake.Intents())
 	}
 	must(t, f.module.CreatePaymentIntent(context.Background(), p.ID, false))
 	if f.statusOf(t, "O-2") != PaymentAwaitingPayment || f.fake.Intents() != 1 {
@@ -774,8 +774,8 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRAN
 	}
 	ptr := func(s string) *string { return &s }
 	insertRefund := func(key, status string, ext *string) error {
-		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, external_refund_id, refund_called_at, failure_reason, created_at, updated_at, currency)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, $5::text, CASE WHEN $5::text IS NOT NULL OR $4::text IN ('REFUNDING', 'SUCCEEDED') THEN now() END, CASE WHEN $4::text IN ('FAILED', 'ANOMALY') THEN 'x' END, now(), now(), 'TWD')`,
+		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, external_refund_id, failure_reason, created_at, updated_at, currency)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, $5::text, CASE WHEN $4::text IN ('FAILED', 'ANOMALY') THEN 'x' END, now(), now(), 'TWD')`,
 			uuid.NewV7(), p.ID, key, status, ext)
 	}
 	must(t, insertRefund("k1", "PENDING", nil))
@@ -822,21 +822,38 @@ func TestTheSchemaStoresTheExternalIDOfEveryStateThatHasOne(t *testing.T) {
 		return err
 	}
 	ptr := func(s string) *string { return &s }
-	insertRefund := func(key, status string, ext *string, called bool) error {
-		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, refund_called_at, external_refund_id, failure_reason, created_at, updated_at, currency)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, CASE WHEN $5::bool THEN now() END, $6::text, CASE WHEN $4::text = 'FAILED' THEN 'x' END, now(), now(), 'TWD')`, uuid.NewV7(), p.ID, key, status, called, ext)
+	insertRefund := func(key, status string, ext *string) error {
+		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, external_refund_id, failure_reason, created_at, updated_at, currency)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, $5::text, CASE WHEN $4::text = 'FAILED' THEN 'x' END, now(), now(), 'TWD')`, uuid.NewV7(), p.ID, key, status, ext)
 	}
-	must(t, insertRefund("r1", "REFUNDING", ptr("re_1"), true))
-	must(t, insertRefund("r2", "FAILED", ptr("re_2"), true))
-	must(t, insertRefund("r3", "SUCCEEDED", ptr("re_3"), true))
-	if err := insertRefund("r4", "SUCCEEDED", nil, true); err == nil {
+	must(t, insertRefund("r1", "REFUNDING", ptr("re_1")))
+	must(t, insertRefund("r2", "FAILED", ptr("re_2")))
+	must(t, insertRefund("r3", "SUCCEEDED", ptr("re_3")))
+	if err := insertRefund("r4", "SUCCEEDED", nil); err == nil {
 		t.Fatal("退款入帳卻沒有外部 ID")
 	}
-	if err := insertRefund("r5", "PENDING", ptr("re_5"), true); err == nil {
+	if err := insertRefund("r5", "PENDING", ptr("re_5")); err == nil {
 		t.Fatal("還沒呼叫 provider 的退款有外部 ID")
 	}
-	if err := insertRefund("r6", "FAILED", ptr("re_6"), false); err == nil {
-		t.Fatal("有外部 ID 卻沒有呼叫時刻")
+	insertAttempt := func(external, state *string, calledAt bool) error {
+		return exec(`INSERT INTO payment.refund_attempts (id, refund_id, external_refund_id, state, called_at, closed_at, created_at)
+VALUES ($1, (SELECT id FROM payment.refunds WHERE request_key = 'r1'), $2::text, $3::text, CASE WHEN $4::bool THEN now() END, now(), now())`, uuid.NewV7(), external, state, calledAt)
+	}
+	if err := insertAttempt(ptr("re_a1"), nil, false); err == nil {
+		t.Fatal("退款嘗試有外部 ID 卻沒有呼叫時刻")
+	}
+	if err := insertAttempt(nil, ptr("REFUNDING"), true); err == nil {
+		t.Fatal("退款嘗試有結果卻沒有外部 ID")
+	}
+	if err := insertAttempt(ptr("re_a2"), ptr("NONSENSE"), true); err == nil {
+		t.Fatal("退款嘗試的結果不在允許的值裡")
+	}
+	must(t, insertAttempt(ptr("re_a3"), ptr("REFUNDING"), true))
+	if err := insertAttempt(ptr("re_a3"), ptr("REFUNDING"), true); err == nil {
+		t.Fatal("同一個外部退款 ID 寫了兩列嘗試")
+	}
+	if f.count(t, "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'payment' AND table_name = 'payment_attempts' AND column_name = 'idempotency_key'") != 0 {
+		t.Fatal("付款嘗試的鍵就是列 ID，不另開鍵欄")
 	}
 	insertMovement := func(status string, ext *string) error {
 		return exec(`INSERT INTO payment.movements (id, payment_order_id, kind, amount, destination_account_id, status, external_id, failure_reason, send_count, called_at, created_at, updated_at, currency)
@@ -930,6 +947,12 @@ func TestACanceledPaymentOfAStillPayableOrderGetsANewIntentOnTheSameRow(t *testi
 	}
 	if f.count(t, "SELECT count(*) FROM payment.payments") != 1 || f.fake.Intents() != 2 || f.count(t, "SELECT count(*) FROM payment.payments WHERE external_payment_id = $1", oldExt) != 0 {
 		t.Fatalf("一張訂單一列：%d 列，PaymentIntent %d 個", f.count(t, "SELECT count(*) FROM payment.payments"), f.fake.Intents())
+	}
+	if f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1", p.ID) != 2 || f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1 AND superseded_at IS NOT NULL AND id::text = $2 AND external_payment_id = $3", p.ID, oldKey, oldExt) != 1 {
+		t.Fatal("重設要關閉舊嘗試（保留舊鍵與舊外部 ID）、另寫一列")
+	}
+	if keys := f.fake.CreateKeys(); len(keys) != 2 || keys[0] != oldKey || keys[1] != f.keyOf(t, "O-F5") {
+		t.Fatalf("重設後的呼叫沒有用新嘗試的鍵：%v", keys)
 	}
 	f.unpayable("O-F5", 11)
 	must(t, f.fake.Settle(newExt, PaymentStateCanceled, f.now))

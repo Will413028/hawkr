@@ -18,6 +18,7 @@ func TestClassifyCallSeparatesRefusalsFromUnknownOutcomes(t *testing.T) {
 		{"success", nil, callSucceeded},
 		{"permanent", fmt.Errorf("x：%w", ErrPermanent), callRefused},
 		{"retryable refusal", fmt.Errorf("x：%w", ErrRetryableRefusal), callRetryable},
+		{"throttled", &RefusalError{Code: "rate_limit", Err: fmt.Errorf("x：%w", ErrThrottled)}, callThrottled},
 		{"a plain error is unknown", errors.New("連線逾時"), callUnknown},
 		{"a deadline is unknown", context.DeadlineExceeded, callUnknown},
 		{"permanent wins over retryable", errors.Join(ErrRetryableRefusal, ErrPermanent), callRefused},

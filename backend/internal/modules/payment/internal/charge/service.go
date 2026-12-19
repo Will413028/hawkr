@@ -229,13 +229,13 @@ func (s *Service) ensureRowOnce(ctx context.Context, buyerID int64, orders []Ord
 			return err
 		}
 		if row.Status == string(model.PaymentCreateFailed) || row.Status == string(model.PaymentCanceled) {
-			if _, err := q.SupersedeEffectiveAttempt(ctx, store.SupersedeEffectiveAttemptParams{PaymentID: row.ID, Now: &now}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return err
-			}
 			row, err = q.ResetPayment(ctx, store.ResetPaymentParams{
 				ID: row.ID, BuyerID: buyerID, Amount: totalOf(orders), Provider: s.d.Provider.Name(), Description: paymentDescription(orders[0]), Now: now,
 			})
 			if err != nil {
+				return err
+			}
+			if err := s.renewAttempt(ctx, q, row.ID, now); err != nil {
 				return err
 			}
 			byNo := make(map[string]store.PaymentPaymentOrder, len(stored))

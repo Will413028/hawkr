@@ -13,8 +13,8 @@
    "id": "refund-rotate-key-before-lookup",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\tif !inResendWindow(row.RefundCalledAt, now) {\n\t\treturn s.lookupRefund(ctx, row, pay, order, now)\n\t}",
-   "new": "\tif !inResendWindow(row.RefundCalledAt, now) {\n\t\tif rerr := s.rotateRefundKey(ctx, refundID, row.IdempotencyKey, now); rerr != nil {\n\t\t\treturn rerr\n\t\t}\n\t}",
+   "old": "\tif !inResendWindow(current.CalledAt, now) {\n\t\treturn s.lookupRefund(ctx, row, current, pay, order, now)\n\t}",
+   "new": "\tif !inResendWindow(current.CalledAt, now) {\n\t\tif rerr := s.rotateRefundAttempt(ctx, refundID, current.ID, now); rerr != nil {\n\t\t\treturn rerr\n\t\t}\n\t}",
    "test": "internal/modules/payment ^(TestAnUnknownRefundIsReplayedInTheWindowAndFoundByLookupAfterItWithoutASecondRefund)$",
    "why": "結果不明且過了視窗時先換新鍵、不查回就重建：provider 出現第二筆退款，沒有查回。"
   },
@@ -40,25 +40,25 @@
    "id": "refund-retryable-refusal-never-rotates",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif !firstCall(row.RefundCalledAt, called.RefundCalledAt, now) {",
+   "old": "\t\tif !firstCall(current.CalledAt, called.CalledAt, now) {",
    "new": "\t\tif true {",
-   "test": "internal/modules/payment ^(TestARetryableRefundRefusalRotatesTheKeyOnlyOnTheFirstCallOfAKey)$",
+   "test": "internal/modules/payment ^(TestACachedRefundRefusalClosesTheAttemptAndOpensANewOneOnlyOnTheFirstCallOfAKey)$",
    "why": "可重試拒絕永遠不換鍵：被拒絕的第一次呼叫沒有換新鍵。"
   },
   {
    "id": "refund-resend-refusal-rotates-the-key",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif !firstCall(row.RefundCalledAt, called.RefundCalledAt, now) {",
+   "old": "\t\tif !firstCall(current.CalledAt, called.CalledAt, now) {",
    "new": "\t\tif false {",
-   "test": "internal/modules/payment ^(TestARetryableRefundRefusalRotatesTheKeyOnlyOnTheFirstCallOfAKey)$",
+   "test": "internal/modules/payment ^(TestACachedRefundRefusalClosesTheAttemptAndOpensANewOneOnlyOnTheFirstCallOfAKey)$",
    "why": "重送被可重試拒絕也換鍵：前一次結果不明卻換了鍵，可能重複退款。"
   },
   {
    "id": "refund-not-found-wait-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\tif now.Sub(*row.RefundCalledAt) < NotFoundAfter {",
+   "old": "\tif now.Sub(*attempt.CalledAt) < NotFoundAfter {",
    "new": "\tif false {",
    "test": "internal/modules/payment ^(TestAnUnknownRefundNotFoundIsFailedOnlyAfterTheNotFoundWait)$",
    "why": "查無不等 NotFoundAfter：剛過視窗就 FAILED。"
