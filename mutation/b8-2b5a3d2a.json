@@ -41,7 +41,7 @@
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
    "old": "\t\tif locked.Status != string(model.RefundPending) {\n\t\t\treturn nil\n\t\t}\n\t\tif _, err := q.CloseRefundAttempt",
-   "new": "\t\tif true {\n\t\t\treturn nil\n\t\t}\n\t\tif _, err := q.CloseRefundAttempt",
+   "new": "\t\t_ = locked\n\t\tif true {\n\t\t\treturn nil\n\t\t}\n\t\tif _, err := q.CloseRefundAttempt",
    "test": "internal/modules/payment ^TestACachedRefundRefusalClosesTheAttemptAndOpensANewOneOnlyOnTheFirstCallOfAKey$",
    "why": "退款被快取的拒絕之後沒有關閉嘗試也沒有開新的一列。"
   },
