@@ -2984,7 +2984,6 @@
 		"我已重新檢查需求、希望價格與發布受眾；確認後此快照不可變": 1,
 		"採購詢價": 1,
 		"數量": 2,
-		"新台幣整數": 1,
 		"有效至": 1,
 		"查看預計名單": 1,
 		"查詢中": 1,
@@ -3101,8 +3100,6 @@
 	},
 	"features/procurement-assistant/rfq-price-contract.ts": {
 		"希望上限不可低於下限。": 1,
-		"希望上限須為大於 0 的新台幣整數。": 1,
-		"希望下限須為大於 0 的新台幣整數。": 1,
 		"請完整填寫希望下限與上限。": 1
 	},
 	"features/procurement-assistant/runtime-snapshot-contract.ts": {

@@ -62,6 +62,24 @@
       "new": "Slots: sl}",
       "test": "internal/httpapi/buyerprocurement ^TestGetSnapshotMapsEveryFieldAndRejectsUnspecified$",
       "why": "需求讀取回應沒有買家幣別，區間輸入框在第一次預覽前不知道幣別"
+    },
+    {
+      "id": "b8-5b-range-label-hardcodes-twd",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/RfqDraftFlow.tsx",
+      "old": "currency: buyerCurrencyName(currencyCode, locale),",
+      "new": "currency: \"新台幣\",",
+      "test": "features/procurement-assistant/__tests__/RfqDraftFlow.desired-range.test.ts 伺服器給非 TWD 幣別時標籤與錯誤訊息不出現 NT\\$ 或新台幣",
+      "why": "區間輸入框的幣別標籤寫死新台幣整數，不跟伺服器給的買家幣別"
+    },
+    {
+      "id": "b8-5b-range-message-hardcodes-twd",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/rfq-price-contract.ts",
+      "old": "const currency = buyerCurrencyName(currencyCode, locale);",
+      "new": "const currency = buyerCurrencyName(\"TWD\", locale);",
+      "test": "features/procurement-assistant/buyer-currency.unit.test.ts does not show NT\\$ or 新台幣 for another currency",
+      "why": "區間驗證訊息寫死新台幣，不跟買家幣別"
     }
   ]
 }

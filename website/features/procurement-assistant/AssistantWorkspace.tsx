@@ -723,6 +723,7 @@ export default function AssistantWorkspace({
 					<CandidateCanvas
 						candidateSet={session.candidateSet}
 						publishedPublication={session.publishedPublication}
+						buyerCurrencyCode={session.buyerCurrencyCode}
 						candidatesStale={session.candidatesStale}
 						pendingSelectionCandidateIds={session.pendingSelectionCandidateIds}
 						onToggleSelection={(candidate) =>

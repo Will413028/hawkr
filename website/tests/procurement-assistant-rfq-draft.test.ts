@@ -199,8 +199,8 @@ test("總額區間由伺服器供給，前端不自算也不補值", () => {
 		/const total = preview\.quoteTotalRange;\s*if \(!total\) return null;/,
 	);
 
-	assert.match(rfqDraft, /formatTwd\(total\.lowerBoundAmount\)/);
-	assert.match(rfqDraft, /formatTwd\(total\.upperBoundAmount\)/);
+	assert.match(rfqDraft, /formatBuyerAmount\(total\.lowerBoundAmount,/);
+	assert.match(rfqDraft, /formatBuyerAmount\(total\.upperBoundAmount,/);
 	assert.doesNotMatch(rfqDraft, /total\.quantity\s*\*|Number\(total\./);
 	assert.doesNotMatch(rfqDraft, /quantityUnit:\s*"|basisUnit\s*=\s*"/);
 

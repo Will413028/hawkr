@@ -1,5 +1,6 @@
 import type { PreviewRfqPriceResponse } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import { minorNumber } from "@/lib/money/minor-units";
+import { buyerCurrencyName } from "./buyer-currency";
 import type { ProcurementFailure } from "./errors";
 
 export interface RfqBuyerRequestedRange {
@@ -18,6 +19,7 @@ export interface RfqQuoteTotalRange {
 }
 
 export interface RfqPricePreview {
+	buyerCurrencyCode: string;
 	buyerRequestedRange: RfqBuyerRequestedRange;
 
 	quoteTotalRange: RfqQuoteTotalRange | null;
@@ -30,6 +32,7 @@ export function pricePreviewFromProto(
 	if (!range) return null;
 	const total = res.quoteTotalRange;
 	return {
+		buyerCurrencyCode: res.buyerCurrencyCode,
 		buyerRequestedRange: {
 			lowerBoundAmount: String(range.lowerBoundAmountMinor),
 			upperBoundAmount: String(range.upperBoundAmountMinor),
@@ -66,17 +69,24 @@ export type RfqCommandResult<T> =
 export function validateBuyerDesiredRange(
 	lower: string,
 	upper: string,
+	currencyCode: string,
+	locale: string,
+	t: (
+		key: "rangeLowerInvalid" | "rangeUpperInvalid",
+		values: { currency: string },
+	) => string,
 ): string | null {
+	const currency = buyerCurrencyName(currencyCode, locale);
 	const normalizedLower = lower.trim();
 	const normalizedUpper = upper.trim();
 	if (!normalizedLower || !normalizedUpper) {
 		return "請完整填寫希望下限與上限。";
 	}
 	if (!/^[1-9]\d{0,11}$/.test(normalizedLower)) {
-		return "希望下限須為大於 0 的新台幣整數。";
+		return t("rangeLowerInvalid", { currency });
 	}
 	if (!/^[1-9]\d{0,11}$/.test(normalizedUpper)) {
-		return "希望上限須為大於 0 的新台幣整數。";
+		return t("rangeUpperInvalid", { currency });
 	}
 	if (BigInt(normalizedLower) > BigInt(normalizedUpper)) {
 		return "希望上限不可低於下限。";

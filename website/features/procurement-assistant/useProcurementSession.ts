@@ -175,6 +175,7 @@ interface SessionState {
 	error: ProcurementError | null;
 	pendingInterrupt: ProcurementInterrupt | null;
 	publishedPublication: PublishedRfqPublication | null;
+	buyerCurrencyCode: string;
 
 	activeRun: CancellableRun | null;
 	cancelState: RunCancelState;
@@ -204,6 +205,7 @@ export function initialState(): SessionState {
 		error: null,
 		pendingInterrupt: null,
 		publishedPublication: null,
+		buyerCurrencyCode: "",
 		activeRun: null,
 		cancelState: IDLE_CANCEL_STATE,
 		terminalTelemetry: null,
@@ -239,6 +241,7 @@ export function restoredStateFrom(
 			? { interruptId: confirmation.interruptId, reason: confirmation.reason }
 			: null,
 		publishedPublication: snapshot.publishedPublication,
+		buyerCurrencyCode: snapshot.buyerCurrencyCode,
 		runId: null,
 		activeRun: null,
 		cancelState: IDLE_CANCEL_STATE,
@@ -633,6 +636,7 @@ export function useProcurementSession(
 								}
 							: null,
 						publishedPublication: snapshot.publishedPublication,
+						buyerCurrencyCode: snapshot.buyerCurrencyCode,
 						runId: null,
 						candidateSet: null,
 						pollError: false,
@@ -1254,6 +1258,7 @@ export function useProcurementSession(
 										slots: snapshot.slots,
 										missingRequired: snapshot.missingRequired,
 										stage: deriveStageFromStatus(snapshot.status),
+										buyerCurrencyCode: snapshot.buyerCurrencyCode,
 									}
 								: s,
 						);

@@ -167,6 +167,18 @@ describe("snapshotFromProto", () => {
 		});
 		expect(view.publishedPublication).toBeNull();
 	});
+
+	it("買家幣別取自伺服器的 buyer_currency_code", () => {
+		const view = snapshotFromProto(
+			create(GetSnapshotResponseSchema, {
+				requestId: "req-1",
+				revisionId: "rev-1",
+				status: RequestStatus.MATCHING,
+				buyerCurrencyCode: "TWD",
+			}),
+		);
+		expect(view.buyerCurrencyCode).toBe("TWD");
+	});
 });
 
 describe("candidates", () => {

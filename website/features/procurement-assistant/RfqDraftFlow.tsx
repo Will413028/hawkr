@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { Button } from "@/components/ui";
@@ -9,6 +9,11 @@ import type {
 	ProcurementSlots,
 } from "@/features/procurement-assistant/types";
 import { formatTaipeiDateTime, formatTaipeiIsoDate } from "@/lib/date/taipei";
+import {
+	buyerCurrencyName,
+	buyerCurrencySymbol,
+	formatBuyerAmount,
+} from "./buyer-currency";
 import { countSelectedRecipients } from "./candidate-grouping";
 import {
 	BUYER_NOTE_MAX_LENGTH,
@@ -32,6 +37,7 @@ interface RfqDraftFlowProps {
 	revisionId: string | null;
 	candidateSetId: string;
 	slots: ProcurementSlots;
+	buyerCurrencyCode: string;
 	candidates: ProcurementCandidate[];
 	onBackToCandidates: () => void;
 	onReturnToConversation: () => void;
@@ -67,12 +73,6 @@ const RECONFIRM_STEP = 3;
 function revisionLabel(revisionId: string | null): string {
 	if (!revisionId) return "尚未取得需求版本";
 	return `需求版本 ${revisionId.slice(-6)}`;
-}
-
-function formatTwd(value: string): string {
-	const [integer, fraction] = value.split(".");
-	const grouped = new Intl.NumberFormat("zh-TW").format(BigInt(integer));
-	return `NT$${grouped}${fraction ? `.${fraction}` : ""}`;
 }
 
 function createClientRequestId(): string {
@@ -114,7 +114,7 @@ function QuoteTotalRange({ preview }: { preview: RfqPricePreview }) {
 			<div>
 				<small>詢價總額區間</small>
 				<strong>
-					{`${formatTwd(total.lowerBoundAmount)} — ${formatTwd(total.upperBoundAmount)}`}
+					{`${formatBuyerAmount(total.lowerBoundAmount, preview.buyerCurrencyCode)} — ${formatBuyerAmount(total.upperBoundAmount, preview.buyerCurrencyCode)}`}
 				</strong>
 				<small>
 					{`${total.quantity} ${total.quantityUnit}・依本次單價範圍計算`}
@@ -129,6 +129,7 @@ export default function RfqDraftFlow({
 	revisionId,
 	candidateSetId,
 	slots,
+	buyerCurrencyCode,
 	candidates,
 	onBackToCandidates,
 	onReturnToConversation,
@@ -141,6 +142,7 @@ export default function RfqDraftFlow({
 	approvalEnabled,
 }: RfqDraftFlowProps) {
 	const t = useTranslations("procurementAssistant");
+	const locale = useLocale();
 	const [step, setStep] = React.useState(0);
 	const [furthestStep, setFurthestStep] = React.useState(0);
 	const [desiredPriceLower, setDesiredPriceLower] = React.useState("");
@@ -211,9 +213,16 @@ export default function RfqDraftFlow({
 	const hasRequiredContext = Boolean(
 		requestId && revisionId && quantity && unit && deliveryCity,
 	);
+	const currencyCode =
+		(previewState.status === "success"
+			? previewState.data.buyerCurrencyCode
+			: "") || buyerCurrencyCode;
 	const desiredRangeError = validateBuyerDesiredRange(
 		desiredPriceLower,
 		desiredPriceUpper,
+		currencyCode,
+		locale,
+		t,
 	);
 	const todayTaipei = formatTaipeiIsoDate(Date.now());
 	const responseDeadlineError =
@@ -726,7 +735,11 @@ export default function RfqDraftFlow({
 							{previewState.status !== "success" ? (
 								<div className="assistant-rfq-guidance__desired">
 									<div>
-										<small>新台幣整數</small>
+										<small>
+											{t("rangeUnit", {
+												currency: buyerCurrencyName(currencyCode, locale),
+											})}
+										</small>
 										<strong>自行設定希望詢價區間</strong>
 										<p>取得完整的計價單位與數量後才可確認。</p>
 									</div>
@@ -734,7 +747,9 @@ export default function RfqDraftFlow({
 										<label>
 											<span>希望下限</span>
 											<span className="assistant-rfq-guidance__money-input">
-												<span aria-hidden="true">NT$</span>
+												<span aria-hidden="true">
+													{buyerCurrencySymbol(currencyCode)}
+												</span>
 												<input
 													value={desiredPriceLower}
 													onChange={(event) => {
@@ -754,7 +769,9 @@ export default function RfqDraftFlow({
 										<label>
 											<span>希望上限</span>
 											<span className="assistant-rfq-guidance__money-input">
-												<span aria-hidden="true">NT$</span>
+												<span aria-hidden="true">
+													{buyerCurrencySymbol(currencyCode)}
+												</span>
 												<input
 													value={desiredPriceUpper}
 													onChange={(event) => {
@@ -798,12 +815,14 @@ export default function RfqDraftFlow({
 											<div>
 												<small>你設定的希望詢價區間</small>
 												<strong>
-													{formatTwd(
+													{formatBuyerAmount(
 														preview.buyerRequestedRange.lowerBoundAmount,
+														currencyCode,
 													)}{" "}
 													—{" "}
-													{formatTwd(
+													{formatBuyerAmount(
 														preview.buyerRequestedRange.upperBoundAmount,
+														currencyCode,
 													)}
 												</strong>
 											</div>
@@ -984,8 +1003,9 @@ export default function RfqDraftFlow({
 									<div>
 										<dt>買家希望詢價</dt>
 										<dd>
-											{`${formatTwd(preview.buyerRequestedRange.lowerBoundAmount)}–${formatTwd(
+											{`${formatBuyerAmount(preview.buyerRequestedRange.lowerBoundAmount, currencyCode)}–${formatBuyerAmount(
 												preview.buyerRequestedRange.upperBoundAmount,
+												currencyCode,
 											)}`}
 											<small>{basisSuffix}</small>
 										</dd>

@@ -47,6 +47,7 @@ function preview(
 	overrides: Partial<RfqPricePreview["buyerRequestedRange"]> = {},
 ): RfqPricePreview {
 	return {
+		buyerCurrencyCode: "TWD",
 		buyerRequestedRange: {
 			lowerBoundAmount: "58",
 			upperBoundAmount: "70",
@@ -69,6 +70,7 @@ async function renderAtStep2(
 	onPreviewRfqPrice: (
 		command: RfqPricePreviewCommand,
 	) => Promise<RfqCommandResult<RfqPricePreview>>,
+	buyerCurrencyCode = "TWD",
 ) {
 	render(
 		React.createElement(RfqDraftFlow, {
@@ -76,6 +78,7 @@ async function renderAtStep2(
 			revisionId: REVISION_ID,
 			candidateSetId: "candidate-set-unit",
 			slots: baseSlots,
+			buyerCurrencyCode,
 			candidates,
 			onBackToCandidates: () => {},
 			onReturnToConversation: () => {},
@@ -102,6 +105,24 @@ function fillRange(lower: string, upper: string) {
 }
 
 describe("RfqDraftFlow — 希望詢價區間", () => {
+	it("伺服器給 TWD 時區間標籤是 NT$ 與新台幣整數", async () => {
+		await renderAtStep2(vi.fn());
+		expect(document.body.textContent).toContain("NT$");
+		expect(document.body.textContent).toContain("新台幣整數");
+	});
+
+	it("伺服器給非 TWD 幣別時標籤與錯誤訊息不出現 NT$ 或新台幣", async () => {
+		await renderAtStep2(vi.fn(), "USD");
+		expect(document.body.textContent).not.toContain("NT$");
+		expect(document.body.textContent).not.toContain("新台幣");
+		fillRange("0", "5");
+		await waitFor(() =>
+			expect(document.body.textContent).toContain("希望下限須為大於 0 的"),
+		);
+		expect(document.body.textContent).not.toContain("新台幣");
+		expect(document.body.textContent).not.toContain("NT$");
+	});
+
 	it("進入價格步驟時不自動試算，欄位空白", async () => {
 		const onPreviewRfqPrice = vi.fn(async (command: RfqPricePreviewCommand) => {
 			return {

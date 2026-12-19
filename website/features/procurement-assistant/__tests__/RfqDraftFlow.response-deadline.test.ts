@@ -47,6 +47,7 @@ const baseSlots = {
 
 function preview(): RfqPricePreview {
 	return {
+		buyerCurrencyCode: "TWD",
 		buyerRequestedRange: {
 			lowerBoundAmount: "58",
 			upperBoundAmount: "70",
@@ -96,6 +97,7 @@ async function renderAtReconfirm(
 			revisionId: "1234567890123456791",
 			candidateSetId: "1234567890123456790",
 			slots: baseSlots,
+			buyerCurrencyCode: "TWD",
 			candidates: [
 				{
 					candidateId: "seller-green",

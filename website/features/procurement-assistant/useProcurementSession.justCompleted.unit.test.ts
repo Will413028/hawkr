@@ -54,6 +54,7 @@ describe("justCompletedTurnId", () => {
 			activeRunId: "",
 			openConfirmation: null,
 			publishedPublication: null,
+			buyerCurrencyCode: "TWD",
 		};
 
 		const restored = restoredStateFrom(transcript, snapshot);

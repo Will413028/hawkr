@@ -115,6 +115,7 @@ function publicationOnlySnapshot(): ProcurementSnapshot {
 		missingRequired: [],
 		runs: [],
 		activeRunId: "",
+		buyerCurrencyCode: "TWD",
 		openConfirmation: null,
 		publishedPublication: {
 			publicationId: "1234567890123456804",

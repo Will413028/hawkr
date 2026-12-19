@@ -107,6 +107,7 @@ function element(
 			revisionId: "1234567890123456791",
 			candidateSetId: "1234567890123456790",
 			slots: baseSlots,
+			buyerCurrencyCode: "TWD",
 			candidates,
 			onBackToCandidates: () => {},
 			onReturnToConversation: () => {},

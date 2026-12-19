@@ -148,6 +148,7 @@ export interface ProcurementSnapshot {
 		  })
 		| null;
 	publishedPublication: PublishedRfqPublication | null;
+	buyerCurrencyCode: string;
 }
 
 export interface ProcurementTurnResult {

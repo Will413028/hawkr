@@ -46,6 +46,7 @@ async function renderAtStep2(data: RfqPricePreview) {
 			revisionId: "1234567890123456791",
 			candidateSetId: "candidate-set-unit",
 			slots: baseSlots,
+			buyerCurrencyCode: "TWD",
 			candidates: [
 				{
 					candidateId: "seller-green",

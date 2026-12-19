@@ -147,6 +147,7 @@ export function snapshotReadyJson(extra: Record<string, unknown> = {}) {
 		missingRequired: [],
 		runs: [],
 		activeRunId: "",
+		buyerCurrencyCode: "TWD",
 		...extra,
 	};
 }

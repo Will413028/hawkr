@@ -36,8 +36,6 @@ var accepted = map[string]struct{}{
 	"TWD": {},
 }
 
-const DefaultBuyerRegion = "TW"
-
 var regionCurrency = map[string]string{
 	"TW": "TWD",
 }

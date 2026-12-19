@@ -37,6 +37,7 @@ interface CandidateCanvasProps {
 		| React.ComponentProps<typeof CandidateBrowser>["candidateSet"]
 		| null;
 	publishedPublication: PublishedRfqPublication | null;
+	buyerCurrencyCode: string;
 	candidatesStale: boolean;
 	pendingSelectionCandidateIds: React.ComponentProps<
 		typeof CandidateBrowser
@@ -69,6 +70,7 @@ interface CandidateCanvasProps {
 export default function CandidateCanvas({
 	candidateSet,
 	publishedPublication,
+	buyerCurrencyCode,
 	candidatesStale,
 	pendingSelectionCandidateIds,
 	onToggleSelection,
@@ -222,6 +224,7 @@ export default function CandidateCanvas({
 							revisionId={revisionId}
 							candidateSetId={candidateSet.candidateSetId}
 							slots={slots}
+							buyerCurrencyCode={buyerCurrencyCode}
 							candidates={selectedCandidates}
 							onBackToCandidates={() => setWorkspaceView("candidates")}
 							onReturnToConversation={onReturnToConversation}

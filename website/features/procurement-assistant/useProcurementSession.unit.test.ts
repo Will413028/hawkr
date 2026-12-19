@@ -23,12 +23,24 @@ const baseSnapshot: ProcurementSnapshot = {
 	activeRunId: "",
 	openConfirmation: null,
 	publishedPublication: null,
+	buyerCurrencyCode: "TWD",
 };
 
 describe("pendingInterrupt", () => {
 	it("initialState() 預設為 null（尚未有任何一輪停在 interrupt）", async () => {
 		const { initialState } = await import("./useProcurementSession");
 		expect(initialState().pendingInterrupt).toBeNull();
+	});
+
+	it("restoredStateFrom 帶入伺服器給的買家幣別，initialState 在讀到 snapshot 前是空字串", async () => {
+		const { initialState, restoredStateFrom } = await import(
+			"./useProcurementSession"
+		);
+		expect(initialState().buyerCurrencyCode).toBe("");
+		expect(
+			restoredStateFrom(null, { ...baseSnapshot, buyerCurrencyCode: "USD" })
+				.buyerCurrencyCode,
+		).toBe("USD");
 	});
 
 	it("restoredStateFrom 從 snapshot.openConfirmation 恢復同一個 pendingInterrupt——reload 後原地復原", async () => {

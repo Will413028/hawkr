@@ -324,6 +324,7 @@ export function snapshotFromProto(
 		activeRunId: res.activeRunId,
 		openConfirmation: openConfirmationFromProto(res.openConfirmation),
 		publishedPublication: publishedRfqFromProto(res.publishedRfq),
+		buyerCurrencyCode: res.buyerCurrencyCode,
 	};
 }
 
