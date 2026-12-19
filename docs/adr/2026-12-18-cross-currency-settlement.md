@@ -6,7 +6,7 @@
 | 領域 | payment |
 | 日期 | 2026-12-18 |
 | 影響範圍 | `backend/internal/modules/payment`（port、Stripe adapter、付款、退款、轉帳、撤回、補差額、賣家收入、schema）、`backend/internal/platform/stripe`、`api/` 的 payment 金額與錯誤原因、seller 的收入、website、admin |
-| 相關 | 取代 `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` 的 D67「付款與轉帳的幣別」及其在 2026-12-17 的三段修訂；金額帶幣別、平台幣別表見 `docs/adr/2026-12-17-shipping-profiles-seller-zones-money.md` S4；退款先退買家再撤回見 `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` D69；計畫決定 D20、D22 至 D26 在 `backend/docs/plans/2026-12-16-b8-ordering.md` |
+| 相關 | 取代 `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` 的 D67「付款與轉帳的幣別」及其在 2026-12-17 的三段修訂；金額帶幣別、平台幣別表見 `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md` S4；退款先退買家再撤回見 `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` D69；計畫決定 D20、D22 至 D26 在 `backend/docs/plans/2026-12-16-b8-ordering.md` |
 
 ## 脈絡
 

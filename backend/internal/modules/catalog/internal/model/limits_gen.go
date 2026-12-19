@@ -6,6 +6,9 @@ package model
 const (
 	MaxCollectionInputNameRunes             = 100
 	MaxCollectionInputProductIds            = 100
+	MaxCollectionRuleFilterCategoryIds      = 20
+	MaxCollectionRuleFilterHashtags         = 10
+	MaxCollectionRuleFilterStoreIds         = 50
 	MaxListProductsRequestQueryRunes        = 100
 	MaxBatchArchiveProductsRequestItems     = 50
 	MaxBulletListItems                      = 50

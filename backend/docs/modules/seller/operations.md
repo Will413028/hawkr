@@ -56,7 +56,7 @@
 
 ## 24. 運送設定檔
 
-ADR `docs/adr/2026-12-17-shipping-profiles-seller-zones-money.md`（S1–S5）。運費由賣家自訂的運送設定檔、區域與費率決定，取代舊的每店單例 `shipping_fee_settings`。
+ADR `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`（S1–S5）。運費由賣家自訂的運送設定檔、區域與費率決定，取代舊的每店單例 `shipping_fee_settings`。
 
 - 資料：`shipping_profiles(profile_id, store_id, name, is_default, version)`、`shipping_zones(zone_id, profile_id, position, name, is_rest_of_world, handling_days, transit_days_min, transit_days_max)`、`shipping_zone_members(zone_id, region_code, administrative_area, locality)`（空字串代表該層級不限）、`shipping_rates(zone_id, kind, amount, additional_item_amount, free_shipping_threshold, currency)`。金額存幣別最小單位整數，Money 與整數只經 `internal/platform/money`；費率幣別必須等於店家結算幣別。
 - 規則（app 層驗證，違反回 `invalid_argument` 並逐欄位列出）：每店恰一個預設設定檔（店家的第一個設定檔必須是預設；把預設檔改成非預設不允許，要換預設就把另一個設為預設，舊預設在同一個交易降級並加一版）；名稱 1–50 字且同店不重複；每個設定檔至少一個、最多 50 個區域；一般區域至少一個、最多 250 個成員，`locality` 要有 `administrative_area`，`region_code` 是兩個大寫字母；「其他地區」區域每個設定檔最多一個且不帶成員；同一設定檔內任兩個成員不得重疊（國家包含縣市、縣市包含鄉鎮，重複成員也算重疊）；每個區域恰一個費率；每店最多 20 個設定檔。

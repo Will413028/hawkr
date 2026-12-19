@@ -32,9 +32,9 @@
    "stack": "go",
    "file": "backend/internal/httpapi/catalog/input.go",
    "old": "\tf.PriceCurrency = cmp.Or(minCurrency, maxCurrency)\n",
-   "new": "\tf.PriceCurrency = buyerCurrency()\n",
+   "new": "\tf.PriceCurrency = cmp.Or(minCurrency, maxCurrency, buyerCurrency())\n",
    "test": "internal/httpapi/catalog ^TestRuleFilterRejectsMismatchedOrUnknownPriceCurrency$",
-   "why": "合輯規則的價格條件幣別改取買家幣別，沒有價格條件的合輯也被帶上幣別"
+   "why": "合輯規則沒有價格條件時幣別退回買家幣別，沒有價格條件的合輯也被帶上幣別"
   },
   {
    "id": "search-response-drops-filter-currency",

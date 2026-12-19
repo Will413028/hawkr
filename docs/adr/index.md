@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 170 份 ADR：現行有效 132 份、已取代 38 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 171 份 ADR：現行有效 132 份、已取代 39 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -27,7 +27,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
-| 2026-12-17 | [運費改用賣家自訂的運送設定檔與區域，金額帶幣別](2026-12-17-shipping-profiles-seller-zones-money.md) |  |
+| 2026-12-20 | [運費改用賣家自訂的運送設定檔與區域，金額帶幣別（整合版）](2026-12-20-shipping-profiles-seller-zones-money-consolidated.md) |  |
 | 2026-12-16 | [地址改用國際通用模型，台灣代碼表降為台灣的地區資料](2026-12-16-international-postal-address-model.md) |  |
 | 2026-12-12 | [詢價停止寫入依原因拆成各自的 ErrorReason，讀取面以 enum 暴露關閉原因](2026-12-12-rfq-write-closure-reasons-by-cause.md) |  |
 | 2026-12-12 | [業務錯誤的使用者句子屬於 ErrorReason，回應時依請求語系組字；冪等重播也依當次語系重組](2026-12-12-error-sentence-belongs-to-reason.md) |  |
@@ -200,6 +200,7 @@
 
 | 日期 | ADR | 狀態 |
 |---|---|---|
+| 2026-12-17 | [運費改用賣家自訂的運送設定檔與區域，金額帶幣別](2026-12-17-shipping-profiles-seller-zones-money.md) | superseded by `2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`（修訂超過 3 段；本檔保留原決策與歷史）… |
 | 2026-10-30 | [身分驗證自建：Google、LINE 聯合登入，憑證是 identity 的 opaque session，OAuth 由單體做](2026-10-30-identity-self-hosted-federated-login.md) | superseded by `2026-12-06-identity-self-hosted-federated-login-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷… |
 | 2026-10-28 | [AGENTS.md 分三層、各有上限；模組規格移到 `docs/modules/`](2026-10-28-agents-md-layering.md) | superseded by `2026-10-31-agents-md-layering-consolidated.md`（修訂已滿 3 段，整合並加上子領域檔案；本檔保留脈絡、方案與歷史） |
 | 2026-10-19 | [單體裡的賣家 KYC 與 PayUni（整合版）：身分比對、非同步綁定、登記資料快照、入駐同意、個資保留](2026-10-19-seller-kyc-payuni-consolidated.md) | superseded by 2026-11-13-seller-platform-review-and-identity-matching.md（原狀態 accepted：整合… |

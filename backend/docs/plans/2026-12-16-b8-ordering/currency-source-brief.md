@@ -2,7 +2,7 @@
 
 ## 前提題
 - 被改的程式：catalog 商品／SKU 價格、cart 金額、seller stores。都不在排定的重寫或刪除範圍內（2b5b 只刪 seller `shipping_fee_settings`）→ 沒有排程造成的返工。
-- 相關既有決定：ADR `docs/adr/2026-12-17-shipping-profiles-seller-zones-money.md` S4「一單一幣別＝店家結算幣別（現只有 TWD）」與修訂（平台幣別表、TWD 小數位 0）；ADR `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` D67「Stripe adapter 以 USD 收付，訂單整數金額照搬成 cent；port 與資料模型不帶幣別」（`backend/internal/modules/payment/internal/charge/stripe.go:17` `StripeCurrency = "usd"`）。
+- 相關既有決定：ADR `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md` S4「一單一幣別＝店家結算幣別（現只有 TWD）」與修訂（平台幣別表、TWD 小數位 0）；ADR `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` D67「Stripe adapter 以 USD 收付，訂單整數金額照搬成 cent；port 與資料模型不帶幣別」（`backend/internal/modules/payment/internal/charge/stripe.go:17` `StripeCurrency = "usd"`）。
 - 約束分類：只收台灣賣家（REAL，地址 ADR A2）；系統未上線（REAL，可直接改 schema）；Stripe 只示範機制、台灣上線換金流商（REAL，ADR 2026-11-13 D67 理由）→ 幣別來源不綁特定金流商；Stripe 測試平台是 US（REAL，但與本題無關）；「商品不知道自己的幣別」（SELF-IMPOSED，只是現有 schema 沒欄位）。
 - 查到的事實：`seller.stores` 沒有國別欄，店址 `region_code` 可空（schema.sql:22、67–70）；身分審核有 `company_region_code`（schema.sql:834）；cart 不存價格（`cart/db/schema.sql` 無金額欄），所以 cart 不需要幣別副本。
 

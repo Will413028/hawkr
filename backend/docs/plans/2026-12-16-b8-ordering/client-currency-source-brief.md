@@ -65,7 +65,7 @@ ADR S4 規定一張訂單一種幣別，等於店家幣別，所以平台**沒�
 ### 決定 B：買家輸入（#1、#2、#3）
 
 - **業界基準**【證】：Shopify 價格篩選 `price:{min, max}` 沒有幣別欄位，幣別由 context 決定（https://shopify.dev/docs/storefronts/headless/building-with-the-storefront-api/products-collections/filter-products ；「依 context 幣別解讀」是從範例推出來的，頁面沒有明寫）。
-- **為什麼會有現在的寫法**：ADR S4 修訂要求對外每個金額都用 `google.type.Money`（`docs/adr/2026-12-17-shipping-profiles-seller-zones-money.md:34,61`），client 只好自己猜一個幣別。**內部已有先例**【量】：採購的 `budget_per_unit` 不由 client 以 Money 送入，伺服器補上送貨地幣別（`backend/docs/modules/procurement.md:97`、`slots/slots.go:156`，存進 `request_revisions.currency`），所以 S4 字面上已經有例外。D19 也明寫「不由 client 自帶」（計畫:242）。
+- **為什麼會有現在的寫法**：ADR S4 修訂要求對外每個金額都用 `google.type.Money`（`docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md:34,61`），client 只好自己猜一個幣別。**內部已有先例**【量】：採購的 `budget_per_unit` 不由 client 以 Money 送入，伺服器補上送貨地幣別（`backend/docs/modules/procurement.md:97`、`slots/slots.go:156`，存進 `request_revisions.currency`），所以 S4 字面上已經有例外。D19 也明寫「不由 client 自帶」（計畫:242）。
 - **選項**：
   - **B2（建議，即業界基準）**：S4 的範圍改為「幣別由伺服器 context 決定的買家輸入參數不用 Money」；請求帶該幣別最小單位的整數，伺服器補幣別。
     - **回應怎麼告訴 client 幣別（現在就做）**：`ListProductsResponse`、`SearchProductsResponse` 加 OUTPUT_ONLY 的 `price_filter_currency_code`（伺服器用來解讀篩選的幣別，不論有沒有篩選都回）；採購的需求讀取回應加 OUTPUT_ONLY 的 `buyer_currency_code`（取 `model.BuyerCurrency()`，與 `request_revisions.currency` 同一個來源），區間輸入框在第一次預覽之前就能用。輸入框的小數位依這個幣別查 `currencyDecimals`。

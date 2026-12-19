@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will 2026-12-17） |
+| 狀態 | superseded by `2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`（修訂超過 3 段；本檔保留原決策與歷史）；原為 accepted（Will 2026-12-17） |
 | 領域 | contract |
 | 日期 | 2026-12-17 |
 | 影響範圍 | seller 運費設定（`seller.shipping_fee_settings`、`SaveMyShippingFee`／`GetMyShippingFee`）、`QuoteStoreShippingFee`；catalog 商品；cart `ShippingFeePreview`；未來的 ordering；procurement 報價金額；所有價格與金額欄位；website 賣家運費設定與購物車 |

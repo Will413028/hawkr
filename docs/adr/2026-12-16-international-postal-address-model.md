@@ -56,7 +56,7 @@
 
 ## 修訂：運費區取代 A1 的範圍清單與擋離島（2026-12-16，Will 決定）
 
-> 本段（A5）已被 `docs/adr/2026-12-17-shipping-profiles-seller-zones-money.md` 取代（Will 2026-12-17）：區域改由賣家在運送設定檔內自訂，金額帶幣別。
+> 本段（A5）已被 `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md` 取代（Will 2026-12-17）：區域改由賣家在運送設定檔內自訂，金額帶幣別。
 
 脈絡：A1（一店一組運費＋可寄送範圍）的範圍只到行政區，表達不了鄉鎮層級的離島，而 fulfillment ADR `2026-11-15-fulfillment-seller-managed-shipping.md` 的 D2 補充要求擋離島；兩者是同一個「不做物流定價」簡化的配套。業界基準是平台定義區域、賣家逐區開關與計價：Shopify shipping profile 的 zones、Etsy shipping profile 的目的地運費、Amazon 賣家自配送 shipping template 的預切區域（美國本土與阿拉斯加、夏威夷分開，等同本島與離島）。
 

@@ -298,4 +298,4 @@
 
 ## 修訂：D67 由幣別 ADR 與跨幣別結算 ADR 取代（Will 2026-12-17、2026-12-18）
 
-D67「付款與轉帳的幣別」（以 USD 收付、訂單整數金額照搬成 cent、port 與資料模型不帶幣別）不再成立，原決策段保留歷史。金額帶幣別見 `docs/adr/2026-12-17-shipping-profiles-seller-zones-money.md` S4；Stripe 怎麼收款、轉帳、退款與記帳見 `docs/adr/2026-12-18-cross-currency-settlement.md`。本檔在 2026-12-17、2026-12-18 的四段幣別修訂已整合進該檔。
+D67「付款與轉帳的幣別」（以 USD 收付、訂單整數金額照搬成 cent、port 與資料模型不帶幣別）不再成立，原決策段保留歷史。金額帶幣別見 `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md` S4；Stripe 怎麼收款、轉帳、退款與記帳見 `docs/adr/2026-12-18-cross-currency-settlement.md`。本檔在 2026-12-17、2026-12-18 的四段幣別修訂已整合進該檔。

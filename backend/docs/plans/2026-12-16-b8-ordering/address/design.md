@@ -45,7 +45,7 @@
 
 依賴索引的 `exposure.sql`、`purge.sql`、`objects.sql`（公開店家投影）跟著改欄位。
 
-## 4. 運送設定檔、區域與幣別（ADR `docs/adr/2026-12-17-shipping-profiles-seller-zones-money.md`，取代 A5）
+## 4. 運送設定檔、區域與幣別（ADR `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`，取代 A5）
 
 - seller schema：`shipping_fee_settings` 刪除，改成 `shipping_profiles(profile_id, store_id, name, is_default, version, …)`、`shipping_zones(zone_id, profile_id, name, is_rest_of_world, handling_days, transit_days_min, transit_days_max)`、`shipping_zone_members(zone_id, region_code, administrative_area, locality)`、`shipping_rates(zone_id, kind, amount, additional_item_amount, free_shipping_threshold, currency)`。每店恰一個預設 profile；同一 profile 內成員不得重疊、至少一個 zone、每 zone 恰一個 rate（app 層驗證，存檔整組換掉，版本號 +1）。處理天數 1–7 個工作日的範圍不變，移到 zone。
 - 解析：`shipzone.Resolve(profile, postaladdr.Address)` 取唯一命中的成員（`locality` > `administrative_area` > `region_code` 只是同一地址可能比對的層級；同 profile 不重疊保證至多一個命中），未命中時用「其他地區」zone，沒有則 `DESTINATION_NOT_SERVED`（新 `ErrorReason`）。平台範本（台灣離島：澎湖、金門、連江三縣與綠島、蘭嶼、琉球三鄉）是 `shipzone` 的資料檔，測試斷言每碼存在於 twaddr。
