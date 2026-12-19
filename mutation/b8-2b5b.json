@@ -70,7 +70,7 @@
       "old": "\t\tout.Total += rq.Fee",
       "new": "\t\tout.Total = rq.Fee",
       "test": "internal/modules/seller ^TestQuoteStoreShippingFeeAddsEveryProfileAndRefusesUnservedDestinations$",
-      "why": "整合層：多設定檔報價只算一個（失敗行：q.Total != 500）。"
+      "why": "整合層：多設定檔報價只算一個（失敗行：q.Total != 560，兩個設定檔運費 60 與 500 都大於 0，只算最後一個會得 500）。"
     },
     {
       "id": "free-shipping-needs-more-than-threshold",

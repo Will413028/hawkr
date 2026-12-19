@@ -192,11 +192,11 @@ func TestQuoteStoreShippingFeeAddsEveryProfileAndRefusesUnservedDestinations(t *
 		t.Fatalf("只有預設檔：%+v", q)
 	}
 	q, err = f.module.QuoteStoreShippingFee(ctx, s.StoreID, []ShippingQuoteLine{
-		{Quantity: 1, Subtotal: 500},
+		{Quantity: 1, Subtotal: 300},
 		{ShippingProfileID: &big.ID, Quantity: 3, Subtotal: 900},
 	}, tw)
 	must(t, err)
-	if q.Total != 500 || len(q.Profiles) != 2 || q.Profiles[0].Fee != 0 || q.Profiles[1].Fee != 500 || q.Currency != "TWD" {
+	if q.Total != 560 || len(q.Profiles) != 2 || q.Profiles[0].Fee != 60 || q.Profiles[1].Fee != 500 || q.Currency != "TWD" {
 		t.Fatalf("多個設定檔各自計價相加：%+v", q)
 	}
 	_, err = f.module.QuoteStoreShippingFee(ctx, s.StoreID, lines, postaladdr.Address{RegionCode: "JP"})
