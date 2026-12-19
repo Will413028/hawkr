@@ -999,3 +999,15 @@ func TestThePaymentDescriptionIsStoredAndSentUnchangedOnReplay(t *testing.T) {
 		t.Fatalf("送出的說明=%q", got)
 	}
 }
+
+func TestThePaymentsTableRefusesACurrencyOutsideThePlatformTable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setupCharge(t)
+	for _, currency := range []string{"USD", "XXX"} {
+		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payments (id, buyer_id, amount, provider, description, created_at, updated_at, currency) VALUES ($1, 11, 100, $2, 'off-table', now(), now(), $3)`, uuid.NewV7(), ChargeFakeName, currency)
+		if err == nil || !strings.Contains(err.Error(), "payments_currency_check") {
+			t.Fatalf("currency %s: err = %v, want payments_currency_check violation", currency, err)
+		}
+	}
+}

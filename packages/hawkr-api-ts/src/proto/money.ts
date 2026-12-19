@@ -1,9 +1,6 @@
-const NANOS_PER_UNIT = 1_000_000_000;
+import { ACCEPTED_CURRENCIES, BOOKING_DECIMALS } from "./money.gen";
 
-const DECIMALS: ReadonlyMap<string, number> = new Map([
-	["TWD", 0],
-	["USD", 2],
-]);
+const NANOS_PER_UNIT = 1_000_000_000;
 
 export const DEFAULT_CURRENCY = "TWD";
 
@@ -20,8 +17,12 @@ export class MoneyError extends Error {
 	}
 }
 
+export function isAcceptedCurrency(currency: string): boolean {
+	return ACCEPTED_CURRENCIES.includes(currency);
+}
+
 export function currencyDecimals(currency: string): number {
-	const decimals = DECIMALS.get(currency);
+	const decimals = BOOKING_DECIMALS.get(currency);
 	if (decimals === undefined) {
 		throw new MoneyError(
 			`currency ${JSON.stringify(currency)} is not in the platform currency table`,

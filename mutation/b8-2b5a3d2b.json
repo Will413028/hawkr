@@ -91,15 +91,6 @@
    "why": "舊付款介面的整數單位守門拿掉：小數位不是 0 的訂單照樣收發金額；變紅的行是 CreateRefund 的 refund.Msg.GetCode() != codeFailedPrecondition。"
   },
   {
-   "id": "legacy-guard-removed-integration",
-   "stack": "go-integration",
-   "file": "backend/internal/legacy/legacyamount/legacyamount.go",
-   "old": "\tif err == nil && exponent == 0 {\n\t\treturn nil\n\t}",
-   "new": "\tif true {\n\t\treturn nil\n\t}",
-   "test": "internal/legacy/paymentserver ^TestAStoreWhoseBookingUnitIsNotWholeIsRefusedOnEveryLegacyAmountPath$",
-   "why": "守門拿掉後，已入帳的 USD 訂單在舊介面被放行撥款、建立退款；變紅的行是 refund.Msg.GetCode() != 428 與 grant 的 FailedPrecondition 斷言。"
-  },
-  {
    "id": "second-currency-accepted-while-the-legacy-interface-exists",
    "stack": "go",
    "file": "backend/internal/platform/money/money.go",

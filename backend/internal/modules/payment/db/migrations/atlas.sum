@@ -1,4 +1,4 @@
-h1:h+dSrNy4HHaC1xIdplZP7xxLexf1FZk+eOZrZliJYu0=
+h1:MuszIkTKslPVVuIjJ9WljrylzGKpWTiLjXaqh4JpoWM=
 20261114055141_payment_schema.sql h1:yGyGRmk5sIIFUPaY3IeDeWWIOc33itg6pjG9m2xavkk=
 20261114055304_payment_objects.sql h1:lEvxsNGv3I0xYuWm4unoVKyZaM1vwuaZqrrsE5+oOnw=
 20261123130033_payment_charges.sql h1:tsfsQuNF5f4zLOaAavXOQOVDmeigAPOXvOFinVP+2ho=
@@ -9,3 +9,4 @@ h1:h+dSrNy4HHaC1xIdplZP7xxLexf1FZk+eOZrZliJYu0=
 20261218075230_payment_settlement_reconciliation.sql h1:2XnB+e/MCKp1CZrkx3VIjngP7VtMbG+mO08gMQDRjlE=
 20261219035523_payment_input_settlement_facts.sql h1:c2JrkcG1zJbTT6RdewsUdeLuRjjUTDcD+BW232coRw0=
 20261219111150_attempt_keyed_idempotency.sql h1:Xs4kAJtNb8ccn2jNVt6LpMWdeyh0P02TzPxEEVpxS5M=
+20261219182632_currency_tables_only.sql h1:lz+dVSbWWYZQCi2LmxraEytoxAZ8WW9AsLhIeSoNFMc=

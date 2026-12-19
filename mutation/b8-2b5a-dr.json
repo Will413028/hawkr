@@ -1,0 +1,31 @@
+{
+ "mutants": [
+  {
+   "id": "payment-currency-check-back-to-format-only",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/db/schema.sql",
+   "old": "CONSTRAINT payments_currency_check CHECK (currency IN ('TWD')),",
+   "new": "CONSTRAINT payments_currency_check CHECK (currency ~ '^[A-Z]{3}$'),",
+   "test": "internal/arch ^TestCurrencyChecksListExactlyThePlatformCurrencyTable$",
+   "why": "payments 的訂單幣別 CHECK 退回只檢查格式；變紅的行是 found != 13（只找到 12 個幣別 CHECK）。"
+  },
+  {
+   "id": "payment-settlement-check-drops-a-booking-currency",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/db/schema.sql",
+   "old": "settlement_currency IN ('TWD', 'USD') AND",
+   "new": "settlement_currency IN ('TWD') AND",
+   "test": "internal/arch ^TestCurrencyChecksListExactlyThePlatformCurrencyTable$",
+   "why": "入帳幣別 CHECK 少了記帳表的 USD；變紅的行是 !slices.Equal(got, wantBooking)。"
+  },
+  {
+   "id": "generated-money-table-accepts-usd",
+   "stack": "ts-package:hawkr-api-ts",
+   "file": "packages/hawkr-api-ts/src/proto/money.gen.ts",
+   "old": "\t\"TWD\",\n];",
+   "new": "\t\"TWD\",\n\t\"USD\",\n];",
+   "test": "tests/money.test.ts 收件幣別與後端 accepted 表逐一相同，記帳表獨有的幣別不收",
+   "why": "生成的收件幣別表多收 USD；變紅的行是 expect([...ACCEPTED_CURRENCIES].sort()).toEqual(accepted)。"
+  }
+ ]
+}

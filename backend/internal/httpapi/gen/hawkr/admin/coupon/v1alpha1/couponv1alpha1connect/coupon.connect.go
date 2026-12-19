@@ -2,14 +2,6 @@
 //
 // Source: hawkr/admin/coupon/v1alpha1/coupon.proto
 
-// coupon 模組給後台的 API：平台活動的建立、發布與提前結束，指定發放、作廢單張券、賣家配額，以及找活動與找買家的券的唯讀方法。
-// 買家與店家的 API 在 hawkr.coupon.v1alpha1。
-//
-// 後台可以看到平台與店家的所有活動（不含系統替買家建立的補償活動），但只能建立與發布平台的活動；店家的活動由店家自己管理，
-// 後台對它們的動作只有作廢單張券；提前結束與指定發放只能用在平台的活動。寫入都留後台動作紀錄（與領域變更同一個 transaction）；唯讀方法不留。
-//
-// ID 是不透明的字串（活動與券是 UUID，買家與店家是過渡期的十進位整數字串），client 不解析、不轉數字
-// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是 google.type.Money，幣別是活動的幣別。
 package couponv1alpha1connect
 
 import (

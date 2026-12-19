@@ -2,16 +2,6 @@
 // @generated from file hawkr/coupon/v1alpha1/coupon.proto (package hawkr.coupon.v1alpha1, syntax proto3)
 /* eslint-disable */
 
-// coupon 模組給買家與店家的 API：買家的券（錢包）與可領的活動、店家發的活動。資源被兩種身分共用，所以是同一個 CouponAppService，
-// 身分由方法決定：ListMyVouchers、ListClaimableCampaigns、ClaimCoupon 以呼叫者的買家身分，CreateCampaign、ListCampaigns、
-// GetCampaign、EndCampaign 以呼叫者此刻的店（店家不由請求指定）。後台的活動、指定發放與作廢在 hawkr.admin.coupon.v1alpha1。
-//
-// 模型：活動（Campaign）是折抵規則、總量與資格；券（Voucher）是買家持有的一張。領券、指定發放、系統補償都只是建立一張券；
-// 每位買家在同一個活動至多持有一張。到期從活動的 end_time 推導（Voucher.expired），不是狀態。
-//
-// ID 是不透明的字串（活動與券是 UUID，買家與店家是過渡期的十進位整數字串），client 不解析、不轉數字
-// （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是 google.type.Money，幣別是活動的幣別。
-
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";

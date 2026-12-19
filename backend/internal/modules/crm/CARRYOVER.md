@@ -27,6 +27,7 @@ crm-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 | `page`／`size`＋`COUNT`、`LIMIT/OFFSET`、`ORDER BY` 無次序鍵（M18） | 賣家要翻頁 | 成立，但 OFFSET 隨深度變慢、同值的列跨頁會重複或遺漏 | keyset，不回總數 | 改：`(排序鍵, buyer_id)` keyset；三個排序欄位 × 兩個方向各一句查詢與索引 |
 | `buyer.deleted` 只抹 `nickname`、`phone`，客戶列、標籤、ledger 保留；店家退場沒有處理 | 刪帳後不留對可識別個人的主觀標註 | 不成立：沒有個資欄後只剩標註與統計，標籤是對可識別個人的主觀註記 | 刪帳清除，並關閉「刪後重放舊事件重建」 | 改（A6-D18 W2 (b)）：訂閱 `BuyerDeleted`、`StoreRetired`，同 transaction 只排清除 job（A6-3c 起不存複本）；投影先取擁有者守門 `LockNotClosed`、`LockNotRetired`（`FOR KEY SHARE`，不互相排隊，與轉移的 `FOR UPDATE` 互斥，取代原本的 advisory lock 與複本）；清除 job 分批刪；保底掃描；`customers(buyer_id)` 索引是這個決定的必要條件 |
 | `first_order_at` 的語意（舊 `created_at`） | 列表預設排序要有「最早成為客戶」的時間 | 成立 | 取事件的完成時間 | 沿用語意、取處理時間：Java 的 `completed_at` 是未規定格式的字串，且舊資料不搬，所以用投影收到事件的時間（`Now()`）；ordering 搬進單體後改取訂單的完成時間 |
+| 客戶累計金額的幣別（`customers.currency`）取寫入當下店家的目前幣別（`internal/project/project.go` 的 `UpsertCustomerOnOrder`），不隨訂單事件帶幣別 | 累計金額要有單一幣別，且與訂單金額同幣別 | 成立：`stores.currency` 只在建店時寫入，沒有改幣別的操作，店家目前幣別與歷史訂單的幣別相同；訂單事件尚未帶幣別（ordering 未搬進單體） | 金額帶自己的幣別，由訂單事件提供 | 沿用（過渡），同 coupon 賣家活動的副本做法；新增改店家幣別的操作，或幣別表 accepted 加入第二個幣別時重新評估：改由 ordering 的訂單事件帶幣別，crm 不讀店家目前幣別 |
 
 ## 傳輸層的沿用盤點
 

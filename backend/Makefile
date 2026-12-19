@@ -1,6 +1,6 @@
 .PHONY: build-all test-all vet-all lint-all lint-monolith lint-staged vet-tags-staged lint-fix-all deadcode proto-gen proto-lint proto-lint-numeric \
 	db-init db-init-local atlas-validate-all \
-	infra-up infra-down migrate atlas-diff serve worker dev-key dev-token dev-seed dev-seed-check dev-seed-stores sqlc jet connect uitext new-module new-characterization
+	infra-up infra-down migrate atlas-diff serve worker dev-key dev-token dev-seed dev-seed-check dev-seed-stores sqlc jet connect uitext money new-module new-characterization
 
 GO_SERVICES := \
 	gateway
@@ -243,6 +243,9 @@ new-characterization:
 connect:
 	GOWORK=off ../api/generate.sh buf.gen.connect.yaml
 	GOWORK=off ../api/generate.sh buf.gen.legacy.yaml
+
+money:
+	GOWORK=off go run ./cmd/money-gen -root ..
 
 uitext:
 	../api/check-buf-version.sh

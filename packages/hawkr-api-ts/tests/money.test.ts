@@ -4,11 +4,13 @@ import {
 	currencyDecimals,
 	DEFAULT_CURRENCY,
 	formatMoney,
+	isAcceptedCurrency,
 	MoneyError,
 	minorToMoney,
 	moneyToMinor,
 	moneyToNumber,
 } from "../src/proto/money";
+import { ACCEPTED_CURRENCIES, BOOKING_DECIMALS } from "../src/proto/money.gen";
 
 const twd = (units: number, nanos = 0, currencyCode = "TWD") => ({
 	currencyCode,
@@ -83,15 +85,35 @@ describe("minorToMoney", () => {
 	});
 });
 
-describe("幣別表與後端一致", () => {
-	it("backend/internal/platform/money 記帳表的每個幣別，小數位都與這裡相同", () => {
-		const source = readFileSync(
-			new URL(
-				"../../../backend/internal/platform/money/money.go",
-				import.meta.url,
-			),
-			"utf8",
+function parseAcceptedCodes(source: string): string[] {
+	const table =
+		/var accepted = map\[string\]struct\{\}\{([^}]*(?:\{[^}]*\}[^}]*)*)\n\}/.exec(
+			source,
 		);
+	expect(table).not.toBeNull();
+	return [...(table?.[1] ?? "").matchAll(/"([A-Z]{3})":/g)].map(
+		([, code]) => code as string,
+	);
+}
+
+describe("parseAcceptedCodes", () => {
+	it("reads every entry of a multi-entry map", () => {
+		const source =
+			'var accepted = map[string]struct{}{\n\t"TWD": {},\n\t"JPY": {},\n}\n\nvar other = map[string]string{\n\t"TW": "TWD",\n}';
+		expect(parseAcceptedCodes(source)).toEqual(["TWD", "JPY"]);
+	});
+});
+
+describe("幣別表與後端一致", () => {
+	const source = readFileSync(
+		new URL(
+			"../../../backend/internal/platform/money/money.go",
+			import.meta.url,
+		),
+		"utf8",
+	);
+
+	it("記帳表的每個幣別，小數位都與生成的表相同，且沒有多出來的幣別", () => {
 		const table =
 			/var currencies = map\[string\]currencyExponents\{([^}]*(?:\{[^}]*\}[^}]*)*)\n\}/.exec(
 				source,
@@ -105,11 +127,23 @@ describe("幣別表與後端一致", () => {
 			].map(([, code, exponent]) => [code as string, Number(exponent)]),
 		);
 		expect(booking.size).toBeGreaterThan(0);
+		expect(new Map(BOOKING_DECIMALS)).toEqual(booking);
 		for (const [code, exponent] of booking) {
 			expect(currencyDecimals(code)).toBe(exponent);
 		}
 		expect(() => currencyDecimals("JPY")).toThrow(MoneyError);
 		expect(currencyDecimals(DEFAULT_CURRENCY)).toBeDefined();
+	});
+
+	it("收件幣別與後端 accepted 表逐一相同，記帳表獨有的幣別不收", () => {
+		const accepted = parseAcceptedCodes(source).sort();
+		expect(accepted.length).toBeGreaterThan(0);
+		expect([...ACCEPTED_CURRENCIES].sort()).toEqual(accepted);
+		for (const code of BOOKING_DECIMALS.keys()) {
+			expect(isAcceptedCurrency(code)).toBe(accepted.includes(code));
+		}
+		expect(isAcceptedCurrency("JPY")).toBe(false);
+		expect(isAcceptedCurrency("twd")).toBe(false);
 	});
 });
 

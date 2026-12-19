@@ -1,0 +1,52 @@
+name: money generated diff
+
+on:
+  pull_request:
+    paths: &money_paths
+      - 'backend/cmd/money-gen/**'
+      - 'backend/internal/platform/money/**'
+      - 'packages/hawkr-api-ts/src/proto/money.gen.ts'
+      - 'backend/Makefile'
+      - '.github/workflows/money-generated-diff.yml'
+  push:
+    branches: [main, dev]
+    paths: *money_paths
+  workflow_dispatch:
+
+concurrency:
+  group: money-generated-diff-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  money-generated-diff:
+    name: money 生成物 regenerate + diff
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/.go-version
+          cache: false
+
+      - name: 重新生成
+        run: make -C backend money
+
+      - name: 與已提交的生成物比對
+        run: |
+          set -euo pipefail
+          if ! git diff --exit-code -- packages/hawkr-api-ts/src/proto/money.gen.ts; then
+            echo "::error::money 生成物與幣別表不同步：在 backend 目錄執行 make money 後一併提交"
+            exit 1
+          fi
+          untracked=$(git ls-files --others --exclude-standard -- packages/hawkr-api-ts/src/proto)
+          if [ -n "$untracked" ]; then
+            echo "::error::重新生成多出沒有提交的檔案：$untracked"
+            exit 1
+          fi

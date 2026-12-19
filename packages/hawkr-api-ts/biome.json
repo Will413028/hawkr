@@ -6,7 +6,12 @@
 		"useIgnoreFile": false
 	},
 	"files": {
-		"includes": ["**", "!!**/node_modules", "!!src/gen"]
+		"includes": [
+			"**",
+			"!!**/node_modules",
+			"!!src/gen",
+			"!!src/proto/money.gen.ts"
+		]
 	},
 	"formatter": {
 		"enabled": true,
