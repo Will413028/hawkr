@@ -142,7 +142,7 @@ func collectionInput(in *adminpb.CollectionInput) (catalog.CollectionInput, erro
 	}
 	out.Sort = rpc.EnumFromProto[catalog.ProductSort](in.GetRuleSort())
 	if in.GetRuleFilter() != nil {
-		f, _, err := filterAt("collection.rule_filter", in.GetRuleFilter())
+		f, err := ruleFilter("collection.rule_filter", in.GetRuleFilter())
 		if err != nil {
 			return catalog.CollectionInput{}, err
 		}
@@ -166,7 +166,7 @@ func collectionProto(c catalog.Collection) (*adminpb.Collection, error) {
 	if c.Kind == catalog.CollectionRule {
 		f := c.Filter
 		amounts := rpc.NewAmounts(f.PriceCurrency)
-		rf := &pb.ProductFilter{CategoryIds: uuidStrings(f.CategoryIDs), PriceMin: amounts.Opt(f.PriceMin), PriceMax: amounts.Opt(f.PriceMax), Hashtags: f.Hashtags, OnSale: f.OnSale}
+		rf := &adminpb.CollectionRuleFilter{CategoryIds: uuidStrings(f.CategoryIDs), PriceMin: amounts.Opt(f.PriceMin), PriceMax: amounts.Opt(f.PriceMax), Hashtags: f.Hashtags, OnSale: f.OnSale}
 		if err := amounts.Err(); err != nil {
 			return nil, err
 		}

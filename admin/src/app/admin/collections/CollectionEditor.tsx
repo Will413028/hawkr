@@ -14,10 +14,9 @@ import {
 import {
 	CatalogPublicService,
 	HashtagMatch,
-	ProductFilterSchema,
 	ProductSort,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { DEFAULT_CURRENCY, moneyToMinor } from "@hawkr/api/proto/money";
+import { moneyToMinor } from "@hawkr/api/proto/money";
 import {
 	adminCatalogCollectionKind,
 	catalogHashtagMatch,
@@ -37,14 +36,15 @@ import { staffTextOrUnknown } from "@/lib/ui-text";
 import {
 	CollectionPriceFormatError,
 	collectionDeleteRequest,
+	collectionRuleFilter,
 	collectionSubmitError,
 	collectionUpdateRequest,
 	fieldErrorAtPath,
 	handleSubmitFailure,
+	loadedCollectionCurrency,
 	loadManualProductEntries,
 	manualProductRows,
 	moveProductId,
-	parseCollectionPrice,
 } from "./collection-layout";
 
 type Category = { id: string; name: string; children: Category[] };
@@ -61,6 +61,7 @@ type Draft = {
 	onSale: boolean;
 	sort: ProductSort;
 	productIds: string[];
+	currency: string | undefined;
 };
 
 const emptyDraft = (): Draft => ({
@@ -75,6 +76,7 @@ const emptyDraft = (): Draft => ({
 	onSale: false,
 	sort: ProductSort.LATEST,
 	productIds: [],
+	currency: undefined,
 });
 
 const sortOptions = [
@@ -105,6 +107,7 @@ function draftFromCollection(collection: Collection): Draft {
 		onSale: filter?.onSale ?? false,
 		sort: collection.ruleSort,
 		productIds: collection.productIds,
+		currency: loadedCollectionCurrency(filter),
 	};
 }
 
@@ -173,6 +176,11 @@ function RuleFields({
 					)}
 				/>
 			</div>
+			{draft.currency && (
+				<p className="text-sm font-semibold text-[var(--hk-body)]">
+					價格幣別：{draft.currency}
+				</p>
+			)}
 			<div className="grid gap-4 sm:grid-cols-2">
 				<label className={labelClass}>
 					最低價格
@@ -636,32 +644,7 @@ export default function CollectionEditor({
 			name: draft.name.trim(),
 			ruleFilter:
 				draft.kind === CollectionKind.RULE
-					? create(ProductFilterSchema, {
-							categoryIds: draft.categoryIds,
-							priceMin: parseCollectionPrice(
-								draft.priceMin,
-								"collection.rule_filter.price_min",
-								DEFAULT_CURRENCY,
-							),
-							priceMax: parseCollectionPrice(
-								draft.priceMax,
-								"collection.rule_filter.price_max",
-								DEFAULT_CURRENCY,
-							),
-							hashtags: draft.hashtags
-								.split(",")
-								.map((value) => value.trim())
-								.filter(Boolean),
-							hashtagMatch:
-								draft.hashtagMatch === "all"
-									? HashtagMatch.ALL
-									: HashtagMatch.ANY,
-							storeIds: draft.storeIds
-								.split(",")
-								.map((value) => value.trim())
-								.filter(Boolean),
-							onSale: draft.onSale,
-						})
+					? collectionRuleFilter(draft, draft.currency)
 					: undefined,
 			ruleSort:
 				draft.kind === CollectionKind.RULE

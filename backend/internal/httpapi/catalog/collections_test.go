@@ -80,7 +80,7 @@ func TestAdminCollectionRoundTripsTheRule(t *testing.T) {
 	cat, lo := uuid.NewV7(), int64(100)
 	_, err := r.adm.CreateCollection(adminCtx(), connect.NewRequest(&adminpb.CreateCollectionRequest{Collection: &adminpb.CollectionInput{
 		Kind: adminpb.CollectionKind_COLLECTION_KIND_RULE, Name: "特價",
-		RuleFilter: &pb.ProductFilter{CategoryIds: []string{cat.String()}, PriceMin: twd(lo), StoreIds: []string{"12"}, OnSale: true, HashtagMatch: pb.HashtagMatch_HASHTAG_MATCH_ALL},
+		RuleFilter: &adminpb.CollectionRuleFilter{CategoryIds: []string{cat.String()}, PriceMin: twd(lo), StoreIds: []string{"12"}, OnSale: true, HashtagMatch: pb.HashtagMatch_HASHTAG_MATCH_ALL},
 		RuleSort:   pb.ProductSort_PRODUCT_SORT_SALES,
 	}}))
 	if err != nil {
@@ -115,7 +115,7 @@ func TestAdminCollectionErrorsPointAtTheAdminFields(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	_, err := r.adm.CreateCollection(adminCtx(), connect.NewRequest(&adminpb.CreateCollectionRequest{Collection: &adminpb.CollectionInput{
-		Kind: adminpb.CollectionKind_COLLECTION_KIND_RULE, Name: "x", RuleFilter: &pb.ProductFilter{CategoryIds: []string{"bad"}},
+		Kind: adminpb.CollectionKind_COLLECTION_KIND_RULE, Name: "x", RuleFilter: &adminpb.CollectionRuleFilter{CategoryIds: []string{"bad"}},
 	}}))
 	if codeOf(err) != connect.CodeInvalidArgument || !strings.Contains(fmt.Sprint(err), "collection.rule_filter.category_ids") {
 		t.Fatalf("the error names the admin field: %v", err)
@@ -123,5 +123,36 @@ func TestAdminCollectionErrorsPointAtTheAdminFields(t *testing.T) {
 	name := strings.Repeat("山", int(maxCollectionName))
 	if _, err := r.adm.CreateCollection(adminCtx(), connect.NewRequest(&adminpb.CreateCollectionRequest{Collection: &adminpb.CollectionInput{Kind: adminpb.CollectionKind_COLLECTION_KIND_MANUAL, Name: name + " \n"}})); err != nil {
 		t.Fatalf("the limit counts the trimmed name: %v", err)
+	}
+}
+
+func TestPublicListAndSearchTellTheClientTheFilterCurrency(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	ctx := context.Background()
+	lo := int64(50)
+	list, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{PriceMin: &lo}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := list.Msg.GetPriceFilterCurrencyCode(); got != "TWD" {
+		t.Fatalf("list price_filter_currency_code = %q", got)
+	}
+	if f := r.m.filters[len(r.m.filters)-1]; f.PriceCurrency != "TWD" || *f.PriceMin != 50 {
+		t.Fatalf("the module gets the filled currency: %+v", f)
+	}
+	empty, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := empty.Msg.GetPriceFilterCurrencyCode(); got != "TWD" {
+		t.Fatalf("the currency is returned without a price filter: %q", got)
+	}
+	search, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Query: "山", Filter: &pb.ProductFilter{PriceMax: &lo}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := search.Msg.GetPriceFilterCurrencyCode(); got != "TWD" {
+		t.Fatalf("search price_filter_currency_code = %q", got)
 	}
 }

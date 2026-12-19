@@ -1,0 +1,85 @@
+{
+ "mutants": [
+  {
+   "id": "buyer-filter-currency-not-filled",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/input.go",
+   "old": "\t\tf.PriceCurrency = buyerCurrency()\n",
+   "new": "",
+   "test": "internal/httpapi/catalog ^TestBuyerFilterTakesItsCurrencyFromTheDefaultBuyerRegion$",
+   "why": "買家價格篩選不補幣別，模組收到沒有幣別的價格"
+  },
+  {
+   "id": "buyer-filter-ignores-currency-in-comparison",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/product/read.go",
+   "old": "func priceCurrency(f model.PublicFilter) *string {\n\tif f.PriceCurrency == \"\" {",
+   "new": "func priceCurrency(f model.PublicFilter) *string {\n\tif true {",
+   "test": "internal/modules/catalog ^TestPriceFilterComparesOnlyProductsInTheFilterCurrency$",
+   "why": "價格篩選不限定幣別，跨幣別的商品也被拿來比大小"
+  },
+  {
+   "id": "collection-rule-currency-not-from-collection",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/collection/collection.go",
+   "old": "PriceCurrency: deref(r.Currency), Hashtags",
+   "new": "PriceCurrency: \"USD\", Hashtags",
+   "test": "internal/modules/catalog ^TestRuleCollectionComparesPricesInTheCollectionsOwnCurrency$",
+   "why": "合輯規則的價格條件幣別不取自合輯自己存的幣別"
+  },
+  {
+   "id": "collection-rule-currency-from-buyer-region",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/input.go",
+   "old": "\tf.PriceCurrency = cmp.Or(minCurrency, maxCurrency)\n",
+   "new": "\tf.PriceCurrency = buyerCurrency()\n",
+   "test": "internal/httpapi/catalog ^TestRuleFilterRejectsMismatchedOrUnknownPriceCurrency$",
+   "why": "合輯規則的價格條件幣別改取買家幣別，沒有價格條件的合輯也被帶上幣別"
+  },
+  {
+   "id": "search-response-drops-filter-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/public.go",
+   "old": "\t\tPriceFilterCurrencyCode: buyerCurrency(),\n",
+   "new": "",
+   "test": "internal/httpapi/catalog ^TestPublicListAndSearchTellTheClientTheFilterCurrency$",
+   "why": "搜尋回應沒有回 price_filter_currency_code"
+  },
+  {
+   "id": "list-response-drops-filter-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/public.go",
+   "old": "NextPageToken: nextToken(scope, page.Next), PriceFilterCurrencyCode: buyerCurrency()}), nil",
+   "new": "NextPageToken: nextToken(scope, page.Next)}), nil",
+   "test": "internal/httpapi/catalog ^TestPublicListAndSearchTellTheClientTheFilterCurrency$",
+   "why": "列表回應沒有回 price_filter_currency_code"
+  },
+  {
+   "id": "filter-scope-forgets-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/catalog/input.go",
+   "old": "optInt(f.PriceMin), optInt(f.PriceMax), f.PriceCurrency,",
+   "new": "optInt(f.PriceMin), optInt(f.PriceMax), \"\",",
+   "test": "internal/httpapi/catalog ^TestBuyerFilterScopeBindsTheCurrency$",
+   "why": "分頁 token 的篩選範圍沒有綁定幣別"
+  },
+  {
+   "id": "website-filter-sends-prices-as-money",
+   "stack": "website",
+   "file": "website/lib/catalog/public.ts",
+   "old": "{ priceMin: BigInt(f.priceMin) }",
+   "new": "{ priceMin: { currencyCode: \"TWD\", units: BigInt(f.priceMin), nanos: 0 } as never }",
+   "test": "lib/catalog/public.unit.test.ts sends the filter as the contract shape",
+   "why": "市集價格篩選又把價格包成 Money 送出"
+  },
+  {
+   "id": "admin-collection-save-ignores-loaded-currency",
+   "stack": "admin",
+   "file": "admin/src/app/admin/collections/collection-layout.ts",
+   "old": "const currency = loadedCurrency ?? DEFAULT_CURRENCY;",
+   "new": "const currency = DEFAULT_CURRENCY;\n\tvoid loadedCurrency;",
+   "test": "tests/collections-layout.test.ts saving a loaded collection sends the price currency it was loaded with",
+   "why": "編輯既有合輯存檔時價格幣別改回 DEFAULT_CURRENCY，不是載入時的幣別"
+  }
+ ]
+}

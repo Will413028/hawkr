@@ -9,7 +9,6 @@ import {
 	type ProductSummary,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
-import { DEFAULT_CURRENCY, minorToMoney } from "@hawkr/api/proto/money";
 import { catalogPublicClient } from "@/lib/connect/catalog";
 import type { PublicTransportOptions } from "@/lib/connect/transport";
 import { imageUri } from "@/lib/media/image";
@@ -88,12 +87,8 @@ function toFilter(
 ): MessageInitShape<typeof ProductFilterSchema> {
 	return {
 		categoryIds: f.categoryIds ?? [],
-		...(f.priceMin !== undefined
-			? { priceMin: minorToMoney(DEFAULT_CURRENCY, f.priceMin) }
-			: {}),
-		...(f.priceMax !== undefined
-			? { priceMax: minorToMoney(DEFAULT_CURRENCY, f.priceMax) }
-			: {}),
+		...(f.priceMin !== undefined ? { priceMin: BigInt(f.priceMin) } : {}),
+		...(f.priceMax !== undefined ? { priceMax: BigInt(f.priceMax) } : {}),
 		hashtags: f.hashtags ?? [],
 		hashtagMatch: f.matchAllHashtags ? HashtagMatch.ALL : HashtagMatch.ANY,
 		storeIds: f.storeIds ?? [],

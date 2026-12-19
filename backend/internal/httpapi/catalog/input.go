@@ -7,9 +7,11 @@ import (
 	"strings"
 	"uuid"
 
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -104,58 +106,94 @@ func toBlockInput(in *pb.DescriptionBlock) (catalog.Block, error) {
 }
 
 func publicFilter(in *pb.ProductFilter) (catalog.PublicFilter, []string, error) {
-	return filterAt("filter", in)
-}
-
-func filterAt(prefix string, in *pb.ProductFilter) (catalog.PublicFilter, []string, error) {
 	if in == nil {
 		in = &pb.ProductFilter{}
 	}
-	var f catalog.PublicFilter
-	if err := tooMany(prefix+".category_ids", len(in.GetCategoryIds()), maxFilterCategories); err != nil {
+	f, err := sharedFilter("filter", filterFields{
+		categoryIDs: in.GetCategoryIds(), hashtags: in.GetHashtags(), hashtagMatch: in.GetHashtagMatch(), storeIDs: in.GetStoreIds(), onSale: in.GetOnSale(),
+	})
+	if err != nil {
 		return f, nil, err
 	}
-	if err := tooMany(prefix+".hashtags", len(in.GetHashtags()), maxFilterHashtags); err != nil {
-		return f, nil, err
+	if in.PriceMin != nil || in.PriceMax != nil {
+		f.PriceMin, f.PriceMax = in.PriceMin, in.PriceMax
+		f.PriceCurrency = buyerCurrency()
 	}
-	if err := tooMany(prefix+".store_ids", len(in.GetStoreIds()), maxFilterStores); err != nil {
-		return f, nil, err
-	}
-	for _, raw := range in.GetCategoryIds() {
-		id, err := rpc.ParseUUID(prefix+".category_ids", raw)
-		if err != nil {
-			return f, nil, err
-		}
-		f.CategoryIDs = append(f.CategoryIDs, id)
-	}
-	for _, raw := range in.GetStoreIds() {
-		id, err := rpc.ParseID(prefix+".store_ids", raw)
-		if err != nil {
-			return f, nil, err
-		}
-		f.StoreIDs = append(f.StoreIDs, id)
+	return f, filterScope(in.GetCategoryIds(), f, in.GetHashtags(), in.GetHashtagMatch(), in.GetStoreIds(), in.GetOnSale()), nil
+}
+
+func ruleFilter(prefix string, in *adminpb.CollectionRuleFilter) (catalog.PublicFilter, error) {
+	f, err := sharedFilter(prefix, filterFields{
+		categoryIDs: in.GetCategoryIds(), hashtags: in.GetHashtags(), hashtagMatch: in.GetHashtagMatch(), storeIDs: in.GetStoreIds(), onSale: in.GetOnSale(),
+	})
+	if err != nil {
+		return f, err
 	}
 	minCurrency, priceMin, err := rpc.ParseOptionalMoney(prefix+".price_min", in.GetPriceMin())
 	if err != nil {
-		return f, nil, err
+		return f, err
 	}
 	maxCurrency, priceMax, err := rpc.ParseOptionalMoney(prefix+".price_max", in.GetPriceMax())
 	if err != nil {
-		return f, nil, err
+		return f, err
 	}
 	if priceMin != nil && priceMax != nil && minCurrency != maxCurrency {
-		return f, nil, rpc.MoneyFieldError(prefix+".price_max", prefix+".price_max 的幣別必須與 price_min 相同")
+		return f, rpc.MoneyFieldError(prefix+".price_max", prefix+".price_max 的幣別必須與 price_min 相同")
 	}
 	f.PriceMin, f.PriceMax = priceMin, priceMax
 	f.PriceCurrency = cmp.Or(minCurrency, maxCurrency)
-	f.Hashtags = in.GetHashtags()
-	f.HashtagAll = in.GetHashtagMatch() == pb.HashtagMatch_HASHTAG_MATCH_ALL
-	f.OnSale = in.GetOnSale()
-	scope := []string{
-		strings.Join(in.GetCategoryIds(), ","), optInt(priceMin), optInt(priceMax), f.PriceCurrency,
-		strings.Join(in.GetHashtags(), ","), in.GetHashtagMatch().String(), strings.Join(in.GetStoreIds(), ","), strconv.FormatBool(in.GetOnSale()),
+	return f, nil
+}
+
+func buyerCurrency() string {
+	currency, _ := money.CurrencyForRegion(money.DefaultBuyerRegion)
+	return currency
+}
+
+type filterFields struct {
+	categoryIDs  []string
+	hashtags     []string
+	hashtagMatch pb.HashtagMatch
+	storeIDs     []string
+	onSale       bool
+}
+
+func sharedFilter(prefix string, in filterFields) (catalog.PublicFilter, error) {
+	var f catalog.PublicFilter
+	if err := tooMany(prefix+".category_ids", len(in.categoryIDs), maxFilterCategories); err != nil {
+		return f, err
 	}
-	return f, scope, nil
+	if err := tooMany(prefix+".hashtags", len(in.hashtags), maxFilterHashtags); err != nil {
+		return f, err
+	}
+	if err := tooMany(prefix+".store_ids", len(in.storeIDs), maxFilterStores); err != nil {
+		return f, err
+	}
+	for _, raw := range in.categoryIDs {
+		id, err := rpc.ParseUUID(prefix+".category_ids", raw)
+		if err != nil {
+			return f, err
+		}
+		f.CategoryIDs = append(f.CategoryIDs, id)
+	}
+	for _, raw := range in.storeIDs {
+		id, err := rpc.ParseID(prefix+".store_ids", raw)
+		if err != nil {
+			return f, err
+		}
+		f.StoreIDs = append(f.StoreIDs, id)
+	}
+	f.Hashtags = in.hashtags
+	f.HashtagAll = in.hashtagMatch == pb.HashtagMatch_HASHTAG_MATCH_ALL
+	f.OnSale = in.onSale
+	return f, nil
+}
+
+func filterScope(categoryIDs []string, f catalog.PublicFilter, hashtags []string, match pb.HashtagMatch, storeIDs []string, onSale bool) []string {
+	return []string{
+		strings.Join(categoryIDs, ","), optInt(f.PriceMin), optInt(f.PriceMax), f.PriceCurrency,
+		strings.Join(hashtags, ","), match.String(), strings.Join(storeIDs, ","), strconv.FormatBool(onSale),
+	}
 }
 
 func optInt(v *int64) string {

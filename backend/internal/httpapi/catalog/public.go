@@ -64,7 +64,7 @@ func (h *Public) ListProducts(ctx context.Context, req *connect.Request[pb.ListP
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.ListProductsResponse{Products: products, NextPageToken: nextToken(scope, page.Next)}), nil
+	return connect.NewResponse(&pb.ListProductsResponse{Products: products, NextPageToken: nextToken(scope, page.Next), PriceFilterCurrencyCode: buyerCurrency()}), nil
 }
 
 func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.SearchProductsRequest]) (*connect.Response[pb.SearchProductsResponse], error) {
@@ -107,10 +107,11 @@ func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.Sea
 		return nil, err
 	}
 	return connect.NewResponse(&pb.SearchProductsResponse{
-		Products:              products,
-		NextPageToken:         nextToken(scope, page.Next),
-		TotalSize:             total.Size,
-		TotalSizeIsLowerBound: total.LowerBound,
+		Products:                products,
+		NextPageToken:           nextToken(scope, page.Next),
+		TotalSize:               total.Size,
+		TotalSizeIsLowerBound:   total.LowerBound,
+		PriceFilterCurrencyCode: buyerCurrency(),
 	}), nil
 }
 
@@ -223,7 +224,7 @@ func (h *Public) listCollection(ctx context.Context, msg *pb.ListProductsRequest
 	if err != nil {
 		return nil, failure(ctx, err, noPaths)
 	}
-	return connect.NewResponse(&pb.ListProductsResponse{Products: products, NextPageToken: token}), nil
+	return connect.NewResponse(&pb.ListProductsResponse{Products: products, NextPageToken: token, PriceFilterCurrencyCode: buyerCurrency()}), nil
 }
 
 func (h *Public) CollectionFirstPage(ctx context.Context, id uuid.UUID, size int32) ([]*pb.ProductSummary, string, error) {

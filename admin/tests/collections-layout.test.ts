@@ -17,12 +17,14 @@ import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import {
 	CollectionPriceFormatError,
 	collectionDeleteRequest,
+	collectionRuleFilter,
 	collectionSubmitError,
 	collectionUpdateRequest,
 	exactFieldErrorAtPath,
 	fieldErrorAtPath,
 	handleSubmitFailure,
 	homeLayoutReplaceRequest,
+	loadedCollectionCurrency,
 	loadManualProductEntries,
 	manualProductRows,
 	moveHomeBlock,
@@ -288,4 +290,31 @@ test("new collection and home-layout pages do not hard-code error fallbacks", ()
 		);
 		assert.doesNotMatch(source, /new Error\(["'`]/);
 	}
+});
+
+const ruleDraft = {
+	categoryIds: [],
+	priceMin: "250",
+	priceMax: "900",
+	hashtags: "",
+	hashtagMatch: "any" as const,
+	storeIds: "",
+	onSale: false,
+};
+
+test("saving a loaded collection sends the price currency it was loaded with", () => {
+	const loaded = loadedCollectionCurrency({
+		priceMin: { currencyCode: "USD", units: BigInt(2), nanos: 500000000 },
+	});
+	assert.equal(loaded, "USD");
+	const filter = collectionRuleFilter(ruleDraft, loaded);
+	assert.equal(filter.priceMin?.currencyCode, "USD");
+	assert.equal(filter.priceMax?.currencyCode, "USD");
+});
+
+test("a new collection uses the default currency until the server supplies one", () => {
+	assert.equal(loadedCollectionCurrency(undefined), undefined);
+	assert.equal(loadedCollectionCurrency({}), undefined);
+	const filter = collectionRuleFilter(ruleDraft, undefined);
+	assert.equal(filter.priceMin?.currencyCode, "TWD");
 });

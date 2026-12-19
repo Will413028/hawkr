@@ -9,7 +9,6 @@ import {
 	StoreCardSchema,
 	StoreCardStatus,
 } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
-import { minorToMoney } from "@hawkr/api/proto/money";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { twd } from "@/tests/helpers/money";
 
@@ -71,8 +70,8 @@ describe("catalog public reads", () => {
 			{
 				filter: {
 					categoryIds: ["c1"],
-					priceMin: minorToMoney("TWD", 100),
-					priceMax: minorToMoney("TWD", 0),
+					priceMin: BigInt(100),
+					priceMax: BigInt(0),
 					hashtags: ["芒果"],
 					hashtagMatch: HashtagMatch.ALL,
 					storeIds: ["s1"],

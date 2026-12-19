@@ -81,6 +81,13 @@ func TestEveryRegionCurrencyIsInTheTable(t *testing.T) {
 	}
 }
 
+func TestDefaultBuyerRegionResolvesToAnAcceptedCurrency(t *testing.T) {
+	c, ok := CurrencyForRegion(DefaultBuyerRegion)
+	if !ok || !Accepted(c) {
+		t.Fatalf("DefaultBuyerRegion %q = %q %v", DefaultBuyerRegion, c, ok)
+	}
+}
+
 func TestBookingExponentIsThePlatformChoiceNotTheIsoOne(t *testing.T) {
 	for currency, want := range map[string]int{"TWD": 0, "USD": 2} {
 		if got, err := BookingExponent(currency); err != nil || got != want {

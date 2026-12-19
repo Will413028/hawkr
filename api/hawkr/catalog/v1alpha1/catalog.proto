@@ -177,8 +177,8 @@ enum HashtagMatch {
 message ProductFilter {
   // 分類 ID，可以給頂層分類（包含它底下所有葉節點）或葉節點；多個之間是 OR。
   repeated string category_ids = 1 [(hawkr.common.v1alpha1.limits).max_items = 20];
-  google.type.Money price_min = 2;
-  google.type.Money price_max = 3;
+  optional int64 price_min = 2;
+  optional int64 price_max = 3;
   // 標籤（正規化後的名稱，或使用者輸入的樣子，規則同 ProductInput.hashtag_inputs）。
   repeated string hashtags = 4 [(hawkr.common.v1alpha1.limits).max_items = 10];
   HashtagMatch hashtag_match = 5;
@@ -201,6 +201,7 @@ message ListProductsRequest {
 message ListProductsResponse {
   repeated ProductSummary products = 1;
   string next_page_token = 2;
+  string price_filter_currency_code = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SearchProductsRequest {
@@ -225,6 +226,7 @@ message SearchProductsResponse {
   int32 total_size = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   // total_size 只是下限（實際筆數更多）。
   bool total_size_is_lower_bound = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string price_filter_currency_code = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SuggestProductNamesRequest {

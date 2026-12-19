@@ -20,6 +20,8 @@ var (
 
 const nanosPerUnit = 1_000_000_000
 
+const DefaultBuyerRegion = "TW"
+
 type currencyExponents struct {
 	iso     int
 	booking int

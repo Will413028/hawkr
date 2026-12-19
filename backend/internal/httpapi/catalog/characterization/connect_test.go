@@ -285,11 +285,11 @@ func (d *connectDriver) PublicList(ctx context.Context, c ch.Caller, q PublicQue
 	}
 	if q.PriceMin != 0 {
 		v := q.PriceMin
-		filter.PriceMin = twd(v)
+		filter.PriceMin = &v
 	}
 	if q.PriceMax != 0 {
 		v := q.PriceMax
-		filter.PriceMax = twd(v)
+		filter.PriceMax = &v
 	}
 	if q.Keyword != "" {
 		return d.search(ctx, c, q.Keyword, filter)

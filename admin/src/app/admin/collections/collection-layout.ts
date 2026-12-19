@@ -9,6 +9,7 @@ import {
 } from "@hawkr/api/connect/submit";
 import {
 	type CollectionInputSchema,
+	CollectionRuleFilterSchema,
 	DeleteCollectionRequestSchema,
 	UpdateCollectionRequestSchema,
 } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
@@ -16,7 +17,12 @@ import {
 	type HomeBlockInput,
 	ReplaceHomeLayoutRequestSchema,
 } from "@hawkr/api/gen/hawkr/admin/discovery/v1alpha1/discovery_pb";
-import { type MoneyValue, minorToMoney } from "@hawkr/api/proto/money";
+import { HashtagMatch } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import {
+	DEFAULT_CURRENCY,
+	type MoneyValue,
+	minorToMoney,
+} from "@hawkr/api/proto/money";
 
 export function collectionUpdateRequest(
 	collectionId: string,
@@ -201,4 +207,54 @@ export async function handleSubmitFailure(
 		return;
 	}
 	handlers.onMessage(failure.message);
+}
+
+export type CollectionRuleDraft = {
+	categoryIds: string[];
+	priceMin: string;
+	priceMax: string;
+	hashtags: string;
+	hashtagMatch: "any" | "all";
+	storeIds: string;
+	onSale: boolean;
+};
+
+export function loadedCollectionCurrency(
+	filter: { priceMin?: MoneyValue; priceMax?: MoneyValue } | undefined,
+): string | undefined {
+	return (
+		filter?.priceMin?.currencyCode ||
+		filter?.priceMax?.currencyCode ||
+		undefined
+	);
+}
+
+export function collectionRuleFilter(
+	draft: CollectionRuleDraft,
+	loadedCurrency: string | undefined,
+) {
+	const currency = loadedCurrency ?? DEFAULT_CURRENCY;
+	const list = (value: string) =>
+		value
+			.split(",")
+			.map((item) => item.trim())
+			.filter(Boolean);
+	return create(CollectionRuleFilterSchema, {
+		categoryIds: draft.categoryIds,
+		priceMin: parseCollectionPrice(
+			draft.priceMin,
+			"collection.rule_filter.price_min",
+			currency,
+		),
+		priceMax: parseCollectionPrice(
+			draft.priceMax,
+			"collection.rule_filter.price_max",
+			currency,
+		),
+		hashtags: list(draft.hashtags),
+		hashtagMatch:
+			draft.hashtagMatch === "all" ? HashtagMatch.ALL : HashtagMatch.ANY,
+		storeIds: list(draft.storeIds),
+		onSale: draft.onSale,
+	});
 }

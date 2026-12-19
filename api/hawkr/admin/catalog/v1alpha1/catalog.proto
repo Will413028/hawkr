@@ -180,13 +180,23 @@ enum CollectionKind {
   COLLECTION_KIND_MANUAL = 2;
 }
 
+message CollectionRuleFilter {
+  repeated string category_ids = 1 [(hawkr.common.v1alpha1.limits).max_items = 20];
+  google.type.Money price_min = 2;
+  google.type.Money price_max = 3;
+  repeated string hashtags = 4 [(hawkr.common.v1alpha1.limits).max_items = 10];
+  hawkr.catalog.v1alpha1.HashtagMatch hashtag_match = 5;
+  repeated string store_ids = 6 [(hawkr.common.v1alpha1.limits).max_items = 50];
+  bool on_sale = 7;
+}
+
 message CollectionInput {
   CollectionKind kind = 1 [(google.api.field_behavior) = REQUIRED];
   string name = 2 [
     (google.api.field_behavior) = REQUIRED,
     (hawkr.common.v1alpha1.limits).max_runes = 100
   ];
-  hawkr.catalog.v1alpha1.ProductFilter rule_filter = 3;
+  CollectionRuleFilter rule_filter = 3;
   hawkr.catalog.v1alpha1.ProductSort rule_sort = 4;
   repeated string product_ids = 5 [(hawkr.common.v1alpha1.limits).max_items = 100];
 }
@@ -195,7 +205,7 @@ message Collection {
   string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   CollectionKind kind = 2;
   string name = 3;
-  hawkr.catalog.v1alpha1.ProductFilter rule_filter = 4;
+  CollectionRuleFilter rule_filter = 4;
   hawkr.catalog.v1alpha1.ProductSort rule_sort = 5;
   repeated string product_ids = 6;
   string etag = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
