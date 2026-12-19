@@ -66,4 +66,56 @@ describe("member cards repo", () => {
 		expect(result.totalSpending).toBe("120");
 		expect(result.totalRefund).toBe("20");
 	});
+
+	const usd = { currencyCode: "USD", units: BigInt(5) };
+	const spending = (over: Record<string, unknown>) =>
+		create(ListSpendingRecordsResponseSchema, {
+			records: [
+				{
+					orderNumber: "O1",
+					amount: twd(120),
+					refundedAmount: twd(20),
+					...(over.record as object),
+				},
+			],
+			totalSpent: twd(120),
+			totalRefunded: twd(20),
+			...(over.totals as object),
+		});
+
+	it("refuses a record amount in a currency it cannot show as TWD", async () => {
+		client.listSpendingRecords.mockResolvedValue(
+			spending({ record: { amount: usd } }),
+		);
+		await expect(fetchSpendingRecords({ sellerId: "3" })).rejects.toThrow(
+			MoneyError,
+		);
+	});
+
+	it("refuses a refunded amount in a currency it cannot show as TWD", async () => {
+		client.listSpendingRecords.mockResolvedValue(
+			spending({ record: { refundedAmount: usd } }),
+		);
+		await expect(fetchSpendingRecords({ sellerId: "3" })).rejects.toThrow(
+			MoneyError,
+		);
+	});
+
+	it("refuses a spending total in a currency it cannot show as TWD", async () => {
+		client.listSpendingRecords.mockResolvedValue(
+			spending({ totals: { totalSpent: usd } }),
+		);
+		await expect(fetchSpendingRecords({ sellerId: "3" })).rejects.toThrow(
+			MoneyError,
+		);
+	});
+
+	it("refuses a refunded total in a currency it cannot show as TWD", async () => {
+		client.listSpendingRecords.mockResolvedValue(
+			spending({ totals: { totalRefunded: usd } }),
+		);
+		await expect(fetchSpendingRecords({ sellerId: "3" })).rejects.toThrow(
+			MoneyError,
+		);
+	});
 });
