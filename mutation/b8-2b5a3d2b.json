@@ -149,7 +149,7 @@
    "stack": "go",
    "file": "backend/internal/legacy/paymentrelay/relay.go",
    "old": "legacyamount.Check(ctx, slog.Default(), o.Currency)",
-   "new": "legacyamount.Check(ctx, slog.Default(), \"TWD\")",
+   "new": "legacyamount.Check(ctx, slog.Default(), \"TWD\"+o.Currency[:0])",
    "test": "internal/legacy/paymentrelay ^TestAnOrderWhoseBookingUnitIsNotWholeIsNeverRelayedAndFailsTheJob$",
    "why": "付款事件的守門不看每張訂單的幣別：USD 訂單的整數金額被送給舊 Java；變紅的行是 OnPaymentChanged 對含 USD 訂單的事件沒有回錯。"
   },

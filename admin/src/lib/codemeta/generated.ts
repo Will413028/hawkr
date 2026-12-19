@@ -41,10 +41,8 @@ export const PaymentTransactionStatus = {
 	CLOSED: "5",
 	CLOSED_BY_SWITCH: "6",
 } as const;
-export type PaymentTransactionStatusCode =
-	keyof typeof PaymentTransactionStatus;
-export type PaymentTransactionStatusValue =
-	(typeof PaymentTransactionStatus)[PaymentTransactionStatusCode];
+export type PaymentTransactionStatusCode = keyof typeof PaymentTransactionStatus;
+export type PaymentTransactionStatusValue = (typeof PaymentTransactionStatus)[PaymentTransactionStatusCode];
 
 export const PAYMENT_TRANSACTION_STATUS_LABEL: Record<string, string> = {
 	"0": "待付款",
@@ -79,8 +77,7 @@ export const ProductPublicationState = {
 	REMOVED: "4014",
 } as const;
 export type ProductPublicationStateCode = keyof typeof ProductPublicationState;
-export type ProductPublicationStateValue =
-	(typeof ProductPublicationState)[ProductPublicationStateCode];
+export type ProductPublicationStateValue = (typeof ProductPublicationState)[ProductPublicationStateCode];
 
 export const PRODUCT_PUBLICATION_STATE_LABEL: Record<string, string> = {
 	"4011": "從未公開",
@@ -180,8 +177,7 @@ export const AfterSaleAppealState = {
 	RESOLVED: "30",
 } as const;
 export type AfterSaleAppealStateCode = keyof typeof AfterSaleAppealState;
-export type AfterSaleAppealStateValue =
-	(typeof AfterSaleAppealState)[AfterSaleAppealStateCode];
+export type AfterSaleAppealStateValue = (typeof AfterSaleAppealState)[AfterSaleAppealStateCode];
 
 export const AFTER_SALE_APPEAL_STATE_LABEL: Record<string, string> = {
 	"0": "無申訴",
@@ -196,8 +192,7 @@ export const SellerSuspensionReason = {
 	OTHER: "9603",
 } as const;
 export type SellerSuspensionReasonCode = keyof typeof SellerSuspensionReason;
-export type SellerSuspensionReasonValue =
-	(typeof SellerSuspensionReason)[SellerSuspensionReasonCode];
+export type SellerSuspensionReasonValue = (typeof SellerSuspensionReason)[SellerSuspensionReasonCode];
 
 export const SELLER_SUSPENSION_REASON_LABEL: Record<string, string> = {
 	"9601": "違反平台規範",
@@ -217,19 +212,18 @@ export const ProcurementRunStatus = {
 	EXPIRED: "EXPIRED",
 } as const;
 export type ProcurementRunStatusCode = keyof typeof ProcurementRunStatus;
-export type ProcurementRunStatusValue =
-	(typeof ProcurementRunStatus)[ProcurementRunStatusCode];
+export type ProcurementRunStatusValue = (typeof ProcurementRunStatus)[ProcurementRunStatusCode];
 
 export const PROCUREMENT_RUN_STATUS_LABEL: Record<string, string> = {
-	QUEUED: "排隊中",
-	RUNNING: "執行中",
-	WAITING_FOR_INPUT: "等待使用者輸入",
-	CANCEL_REQUESTED: "取消處理中",
-	SUCCEEDED: "已完成",
-	FAILED: "已失敗",
-	CANCELLED: "已取消",
-	RESUMED: "已接續",
-	EXPIRED: "已逾期",
+	"QUEUED": "排隊中",
+	"RUNNING": "執行中",
+	"WAITING_FOR_INPUT": "等待使用者輸入",
+	"CANCEL_REQUESTED": "取消處理中",
+	"SUCCEEDED": "已完成",
+	"FAILED": "已失敗",
+	"CANCELLED": "已取消",
+	"RESUMED": "已接續",
+	"EXPIRED": "已逾期",
 };
 
 export const ProcurementStepStatus = {
@@ -242,17 +236,16 @@ export const ProcurementStepStatus = {
 	CANCELLED: "CANCELLED",
 } as const;
 export type ProcurementStepStatusCode = keyof typeof ProcurementStepStatus;
-export type ProcurementStepStatusValue =
-	(typeof ProcurementStepStatus)[ProcurementStepStatusCode];
+export type ProcurementStepStatusValue = (typeof ProcurementStepStatus)[ProcurementStepStatusCode];
 
 export const PROCUREMENT_STEP_STATUS_LABEL: Record<string, string> = {
-	PENDING: "待執行",
-	RUNNING: "執行中",
-	WAITING_FOR_INPUT: "等待使用者輸入",
-	SUCCEEDED: "已完成",
-	FAILED: "失敗",
-	SKIPPED: "已略過",
-	CANCELLED: "已取消",
+	"PENDING": "待執行",
+	"RUNNING": "執行中",
+	"WAITING_FOR_INPUT": "等待使用者輸入",
+	"SUCCEEDED": "已完成",
+	"FAILED": "失敗",
+	"SKIPPED": "已略過",
+	"CANCELLED": "已取消",
 };
 
 export const ProcurementLaneStatus = {
@@ -264,16 +257,15 @@ export const ProcurementLaneStatus = {
 	CANCELLED: "CANCELLED",
 } as const;
 export type ProcurementLaneStatusCode = keyof typeof ProcurementLaneStatus;
-export type ProcurementLaneStatusValue =
-	(typeof ProcurementLaneStatus)[ProcurementLaneStatusCode];
+export type ProcurementLaneStatusValue = (typeof ProcurementLaneStatus)[ProcurementLaneStatusCode];
 
 export const PROCUREMENT_LANE_STATUS_LABEL: Record<string, string> = {
-	PENDING: "待執行",
-	RUNNING: "搜尋中",
-	SUCCEEDED: "已完成",
-	FAILED: "失敗",
-	SKIPPED: "已略過",
-	CANCELLED: "已取消",
+	"PENDING": "待執行",
+	"RUNNING": "搜尋中",
+	"SUCCEEDED": "已完成",
+	"FAILED": "失敗",
+	"SKIPPED": "已略過",
+	"CANCELLED": "已取消",
 };
 
 export const ProcurementArtifactStatus = {
@@ -283,17 +275,15 @@ export const ProcurementArtifactStatus = {
 	CONSUMED: "CONSUMED",
 	FAILED: "FAILED",
 } as const;
-export type ProcurementArtifactStatusCode =
-	keyof typeof ProcurementArtifactStatus;
-export type ProcurementArtifactStatusValue =
-	(typeof ProcurementArtifactStatus)[ProcurementArtifactStatusCode];
+export type ProcurementArtifactStatusCode = keyof typeof ProcurementArtifactStatus;
+export type ProcurementArtifactStatusValue = (typeof ProcurementArtifactStatus)[ProcurementArtifactStatusCode];
 
 export const PROCUREMENT_ARTIFACT_STATUS_LABEL: Record<string, string> = {
-	DRAFT: "草稿",
-	READY: "可用",
-	STALE: "已過時",
-	CONSUMED: "已使用",
-	FAILED: "產製失敗",
+	"DRAFT": "草稿",
+	"READY": "可用",
+	"STALE": "已過時",
+	"CONSUMED": "已使用",
+	"FAILED": "產製失敗",
 };
 
 export const ProcurementConfirmationStatus = {
@@ -306,20 +296,18 @@ export const ProcurementConfirmationStatus = {
 	SUCCEEDED: "SUCCEEDED",
 	FAILED: "FAILED",
 } as const;
-export type ProcurementConfirmationStatusCode =
-	keyof typeof ProcurementConfirmationStatus;
-export type ProcurementConfirmationStatusValue =
-	(typeof ProcurementConfirmationStatus)[ProcurementConfirmationStatusCode];
+export type ProcurementConfirmationStatusCode = keyof typeof ProcurementConfirmationStatus;
+export type ProcurementConfirmationStatusValue = (typeof ProcurementConfirmationStatus)[ProcurementConfirmationStatusCode];
 
 export const PROCUREMENT_CONFIRMATION_STATUS_LABEL: Record<string, string> = {
-	PENDING: "待確認",
-	APPROVED: "已核准（非終態）",
-	REJECTED: "已拒絕",
-	EXPIRED: "已逾期",
-	INVALIDATED: "已失效",
-	EXECUTING: "執行中",
-	SUCCEEDED: "已完成",
-	FAILED: "執行失敗",
+	"PENDING": "待確認",
+	"APPROVED": "已核准（非終態）",
+	"REJECTED": "已拒絕",
+	"EXPIRED": "已逾期",
+	"INVALIDATED": "已失效",
+	"EXECUTING": "執行中",
+	"SUCCEEDED": "已完成",
+	"FAILED": "執行失敗",
 };
 
 export const ProcurementRfqPublicationApprovalState = {
@@ -331,22 +319,17 @@ export const ProcurementRfqPublicationApprovalState = {
 	INVALIDATED: "INVALIDATED",
 	FAILED: "FAILED",
 } as const;
-export type ProcurementRfqPublicationApprovalStateCode =
-	keyof typeof ProcurementRfqPublicationApprovalState;
-export type ProcurementRfqPublicationApprovalStateValue =
-	(typeof ProcurementRfqPublicationApprovalState)[ProcurementRfqPublicationApprovalStateCode];
+export type ProcurementRfqPublicationApprovalStateCode = keyof typeof ProcurementRfqPublicationApprovalState;
+export type ProcurementRfqPublicationApprovalStateValue = (typeof ProcurementRfqPublicationApprovalState)[ProcurementRfqPublicationApprovalStateCode];
 
-export const PROCUREMENT_RFQ_PUBLICATION_APPROVAL_STATE_LABEL: Record<
-	string,
-	string
-> = {
-	PENDING: "待執行",
-	EXECUTING: "執行中",
-	SUCCEEDED: "已發布",
-	REJECTED: "已拒絕",
-	EXPIRED: "已逾期",
-	INVALIDATED: "已失效",
-	FAILED: "執行失敗",
+export const PROCUREMENT_RFQ_PUBLICATION_APPROVAL_STATE_LABEL: Record<string, string> = {
+	"PENDING": "待執行",
+	"EXECUTING": "執行中",
+	"SUCCEEDED": "已發布",
+	"REJECTED": "已拒絕",
+	"EXPIRED": "已逾期",
+	"INVALIDATED": "已失效",
+	"FAILED": "執行失敗",
 };
 
 export const ProcurementRunFailureReason = {
@@ -354,15 +337,13 @@ export const ProcurementRunFailureReason = {
 	LANE_ALL_FAILED: "LANE_ALL_FAILED",
 	TURN_PIPELINE_ERROR: "TURN_PIPELINE_ERROR",
 } as const;
-export type ProcurementRunFailureReasonCode =
-	keyof typeof ProcurementRunFailureReason;
-export type ProcurementRunFailureReasonValue =
-	(typeof ProcurementRunFailureReason)[ProcurementRunFailureReasonCode];
+export type ProcurementRunFailureReasonCode = keyof typeof ProcurementRunFailureReason;
+export type ProcurementRunFailureReasonValue = (typeof ProcurementRunFailureReason)[ProcurementRunFailureReasonCode];
 
 export const PROCUREMENT_RUN_FAILURE_REASON_LABEL: Record<string, string> = {
-	WORKER_LOST: "執行程序中斷",
-	LANE_ALL_FAILED: "全部通道失敗",
-	TURN_PIPELINE_ERROR: "Turn pipeline 執行失敗",
+	"WORKER_LOST": "執行程序中斷",
+	"LANE_ALL_FAILED": "全部通道失敗",
+	"TURN_PIPELINE_ERROR": "Turn pipeline 執行失敗",
 };
 
 export const ProcurementErrorReason = {
@@ -409,51 +390,50 @@ export const ProcurementErrorReason = {
 	QUOTE_QUALITY_REQUIRED: "QUOTE_QUALITY_REQUIRED",
 } as const;
 export type ProcurementErrorReasonCode = keyof typeof ProcurementErrorReason;
-export type ProcurementErrorReasonValue =
-	(typeof ProcurementErrorReason)[ProcurementErrorReasonCode];
+export type ProcurementErrorReasonValue = (typeof ProcurementErrorReason)[ProcurementErrorReasonCode];
 
 export const PROCUREMENT_ERROR_REASON_LABEL: Record<string, string> = {
-	INVALID_ARGUMENT: "參數錯誤",
-	PERMISSION_DENIED: "無權操作",
-	RESOURCE_NOT_FOUND: "資源不存在",
-	INTERNAL_ERROR: "系統錯誤",
-	RATE_LIMITED: "請求過於頻繁",
-	CAPABILITY_UNAVAILABLE: "功能暫不可用",
-	SCHEMA_VERSION_UNSUPPORTED: "版本不支援",
-	REQUEST_NOT_FOUND: "需求不存在",
-	IDEMPOTENCY_KEY_CONFLICT: "冪等鍵衝突",
-	STALE_REVISION: "版本已過期",
-	REQUIREMENT_NOT_READY: "需求尚未齊備",
-	ANSWER_SCHEMA_INVALID: "回答格式不符",
-	SLOT_NOT_SKIPPABLE: "此欄位不可略過",
-	CROP_CHOICE_INVALID: "品項選擇無效",
-	INPUT_TOO_LONG: "輸入過長",
-	AGENT_MONTHLY_QUOTA_EXCEEDED: "本月 Agent 額度已用完",
-	INVALID_OVERRIDE: "覆寫欄位無效",
-	CONVERSATION_TITLE_INVALID: "對話標題無效",
-	CANDIDATE_FACTS_STALE: "候選資料已過期",
-	LANE_MISMATCH: "通道不符",
-	INVITE_ALREADY_RESOLVED: "邀請已被處理",
-	BUYER_REQUESTED_RANGE_REQUIRED: "缺少買家預期價格範圍",
-	QUANTITY_UNIT_UNCONVERTIBLE: "數量與單位無法換算",
-	RUN_NOT_ACTIVE: "Run 非執行中",
-	INTERRUPT_EXPIRED: "中斷已逾期",
-	APPROVAL_STALE: "核准依據已過期",
-	REPLAY_CURSOR_EXPIRED: "Replay 游標已過期",
-	REPLAY_CURSOR_AHEAD: "Replay 游標超前",
-	APPROVAL_ALREADY_RESOLVED: "核准已被處理",
-	RUN_RESULT_NOT_READY: "Run 結果尚未就緒",
-	APPROVAL_PENDING: "待回覆的中斷",
-	STALE_RFQ_SNAPSHOT: "詢價快照已過期",
-	STALE_PUBLICATION: "發布依據已過期",
-	STALE_SELLER_RESPONSE: "供應商報價已變動",
-	RFQ_RESPONSE_ALREADY_SUBMITTED: "已提交過正式回價",
-	RFQ_RESPONSE_EXPIRED: "報價已逾有效期",
-	RFQ_RECIPIENT_CLOSED: "該收件人已停止寫入",
-	RFQ_CHECKOUT_ALREADY_ACTIVE: "已有進行中的成交",
-	RFQ_ALREADY_AWARDED: "本詢價已成交",
-	QUOTE_AMOUNT_INCONSISTENT: "報價金額不一致",
-	QUOTE_QUALITY_REQUIRED: "未填實際品相",
+	"INVALID_ARGUMENT": "參數錯誤",
+	"PERMISSION_DENIED": "無權操作",
+	"RESOURCE_NOT_FOUND": "資源不存在",
+	"INTERNAL_ERROR": "系統錯誤",
+	"RATE_LIMITED": "請求過於頻繁",
+	"CAPABILITY_UNAVAILABLE": "功能暫不可用",
+	"SCHEMA_VERSION_UNSUPPORTED": "版本不支援",
+	"REQUEST_NOT_FOUND": "需求不存在",
+	"IDEMPOTENCY_KEY_CONFLICT": "冪等鍵衝突",
+	"STALE_REVISION": "版本已過期",
+	"REQUIREMENT_NOT_READY": "需求尚未齊備",
+	"ANSWER_SCHEMA_INVALID": "回答格式不符",
+	"SLOT_NOT_SKIPPABLE": "此欄位不可略過",
+	"CROP_CHOICE_INVALID": "品項選擇無效",
+	"INPUT_TOO_LONG": "輸入過長",
+	"AGENT_MONTHLY_QUOTA_EXCEEDED": "本月 Agent 額度已用完",
+	"INVALID_OVERRIDE": "覆寫欄位無效",
+	"CONVERSATION_TITLE_INVALID": "對話標題無效",
+	"CANDIDATE_FACTS_STALE": "候選資料已過期",
+	"LANE_MISMATCH": "通道不符",
+	"INVITE_ALREADY_RESOLVED": "邀請已被處理",
+	"BUYER_REQUESTED_RANGE_REQUIRED": "缺少買家預期價格範圍",
+	"QUANTITY_UNIT_UNCONVERTIBLE": "數量與單位無法換算",
+	"RUN_NOT_ACTIVE": "Run 非執行中",
+	"INTERRUPT_EXPIRED": "中斷已逾期",
+	"APPROVAL_STALE": "核准依據已過期",
+	"REPLAY_CURSOR_EXPIRED": "Replay 游標已過期",
+	"REPLAY_CURSOR_AHEAD": "Replay 游標超前",
+	"APPROVAL_ALREADY_RESOLVED": "核准已被處理",
+	"RUN_RESULT_NOT_READY": "Run 結果尚未就緒",
+	"APPROVAL_PENDING": "待回覆的中斷",
+	"STALE_RFQ_SNAPSHOT": "詢價快照已過期",
+	"STALE_PUBLICATION": "發布依據已過期",
+	"STALE_SELLER_RESPONSE": "供應商報價已變動",
+	"RFQ_RESPONSE_ALREADY_SUBMITTED": "已提交過正式回價",
+	"RFQ_RESPONSE_EXPIRED": "報價已逾有效期",
+	"RFQ_RECIPIENT_CLOSED": "該收件人已停止寫入",
+	"RFQ_CHECKOUT_ALREADY_ACTIVE": "已有進行中的成交",
+	"RFQ_ALREADY_AWARDED": "本詢價已成交",
+	"QUOTE_AMOUNT_INCONSISTENT": "報價金額不一致",
+	"QUOTE_QUALITY_REQUIRED": "未填實際品相",
 };
 
 export const ProcurementLedgerEventType = {
@@ -477,31 +457,29 @@ export const ProcurementLedgerEventType = {
 	CONFIRMATION_REQUIRED: "CONFIRMATION_REQUIRED",
 	CONFIRMATION_RESOLVED: "CONFIRMATION_RESOLVED",
 } as const;
-export type ProcurementLedgerEventTypeCode =
-	keyof typeof ProcurementLedgerEventType;
-export type ProcurementLedgerEventTypeValue =
-	(typeof ProcurementLedgerEventType)[ProcurementLedgerEventTypeCode];
+export type ProcurementLedgerEventTypeCode = keyof typeof ProcurementLedgerEventType;
+export type ProcurementLedgerEventTypeValue = (typeof ProcurementLedgerEventType)[ProcurementLedgerEventTypeCode];
 
 export const PROCUREMENT_LEDGER_EVENT_TYPE_LABEL: Record<string, string> = {
-	RUN_ACCEPTED: "Run 已接受",
-	RUN_STARTED: "Run 開始執行",
-	RUN_WAITING: "Run 等待輸入",
-	RUN_CANCEL_REQUESTED: "取消已請求",
-	RUN_FINISHED: "Run 正常結束",
-	RUN_FAILED: "Run 失敗",
-	RUN_CANCELLED: "Run 已取消",
-	RUN_RESUMED: "Run 已接續（handoff）",
-	RUN_EXPIRED: "Run 已逾期",
-	STEP_STARTED: "步驟開始",
-	STEP_FINISHED: "步驟完成",
-	TOOL_STARTED: "工具呼叫開始",
-	TOOL_FINISHED: "工具呼叫完成",
-	AGENT_ACTIVITY_SNAPSHOT: "Activity 全量快照",
-	AGENT_ACTIVITY_DELTA: "Activity 增量更新",
-	MESSAGE_COMPLETED: "訊息完成",
-	ARTIFACT_UPSERTED: "Artifact 已建立或更新",
-	CONFIRMATION_REQUIRED: "需要人類確認",
-	CONFIRMATION_RESOLVED: "確認已解決",
+	"RUN_ACCEPTED": "Run 已接受",
+	"RUN_STARTED": "Run 開始執行",
+	"RUN_WAITING": "Run 等待輸入",
+	"RUN_CANCEL_REQUESTED": "取消已請求",
+	"RUN_FINISHED": "Run 正常結束",
+	"RUN_FAILED": "Run 失敗",
+	"RUN_CANCELLED": "Run 已取消",
+	"RUN_RESUMED": "Run 已接續（handoff）",
+	"RUN_EXPIRED": "Run 已逾期",
+	"STEP_STARTED": "步驟開始",
+	"STEP_FINISHED": "步驟完成",
+	"TOOL_STARTED": "工具呼叫開始",
+	"TOOL_FINISHED": "工具呼叫完成",
+	"AGENT_ACTIVITY_SNAPSHOT": "Activity 全量快照",
+	"AGENT_ACTIVITY_DELTA": "Activity 增量更新",
+	"MESSAGE_COMPLETED": "訊息完成",
+	"ARTIFACT_UPSERTED": "Artifact 已建立或更新",
+	"CONFIRMATION_REQUIRED": "需要人類確認",
+	"CONFIRMATION_RESOLVED": "確認已解決",
 };
 
 export const ReportStatus = {
@@ -516,12 +494,12 @@ export type ReportStatusCode = keyof typeof ReportStatus;
 export type ReportStatusValue = (typeof ReportStatus)[ReportStatusCode];
 
 export const REPORT_STATUS_LABEL: Record<string, string> = {
-	PENDING: "待處理",
-	RESOLVED_HIDDEN: "已隱藏",
-	RESOLVED_WARNED: "已警告",
-	RESOLVED_BANNED: "已停權",
-	DISMISSED: "已駁回",
-	APPEALED: "申訴中",
+	"PENDING": "待處理",
+	"RESOLVED_HIDDEN": "已隱藏",
+	"RESOLVED_WARNED": "已警告",
+	"RESOLVED_BANNED": "已停權",
+	"DISMISSED": "已駁回",
+	"APPEALED": "申訴中",
 };
 
 export const ReceiptStatus = {
@@ -537,13 +515,13 @@ export type ReceiptStatusCode = keyof typeof ReceiptStatus;
 export type ReceiptStatusValue = (typeof ReceiptStatus)[ReceiptStatusCode];
 
 export const RECEIPT_STATUS_LABEL: Record<string, string> = {
-	PENDING: "待確認收貨",
-	BUYER_CONFIRMED: "買家已確認",
-	AUTO_CONFIRMED: "逾期自動確認",
-	REVIEW_PENDING: "人工裁決中",
-	ADMIN_CONFIRMED: "平台判定已收貨",
-	ADMIN_REJECTED: "平台判定未收貨",
-	DISPUTED: "爭議中",
+	"PENDING": "待確認收貨",
+	"BUYER_CONFIRMED": "買家已確認",
+	"AUTO_CONFIRMED": "逾期自動確認",
+	"REVIEW_PENDING": "人工裁決中",
+	"ADMIN_CONFIRMED": "平台判定已收貨",
+	"ADMIN_REJECTED": "平台判定未收貨",
+	"DISPUTED": "爭議中",
 };
 
 export const ProcurementSellerResponseStatus = {
@@ -552,18 +530,15 @@ export const ProcurementSellerResponseStatus = {
 	WITHDRAWN: "WITHDRAWN",
 	EXPIRED: "EXPIRED",
 } as const;
-export type ProcurementSellerResponseStatusCode =
-	keyof typeof ProcurementSellerResponseStatus;
-export type ProcurementSellerResponseStatusValue =
-	(typeof ProcurementSellerResponseStatus)[ProcurementSellerResponseStatusCode];
+export type ProcurementSellerResponseStatusCode = keyof typeof ProcurementSellerResponseStatus;
+export type ProcurementSellerResponseStatusValue = (typeof ProcurementSellerResponseStatus)[ProcurementSellerResponseStatusCode];
 
-export const PROCUREMENT_SELLER_RESPONSE_STATUS_LABEL: Record<string, string> =
-	{
-		ACTIVE: "有效",
-		SUPERSEDED: "已被改版取代",
-		WITHDRAWN: "已撤回",
-		EXPIRED: "已逾有效期",
-	};
+export const PROCUREMENT_SELLER_RESPONSE_STATUS_LABEL: Record<string, string> = {
+	"ACTIVE": "有效",
+	"SUPERSEDED": "已被改版取代",
+	"WITHDRAWN": "已撤回",
+	"EXPIRED": "已逾有效期",
+};
 
 export const ProcurementQuoteAcceptability = {
 	ACCEPTABLE: "ACCEPTABLE",
@@ -572,17 +547,15 @@ export const ProcurementQuoteAcceptability = {
 	EXPIRED: "EXPIRED",
 	INELIGIBLE: "INELIGIBLE",
 } as const;
-export type ProcurementQuoteAcceptabilityCode =
-	keyof typeof ProcurementQuoteAcceptability;
-export type ProcurementQuoteAcceptabilityValue =
-	(typeof ProcurementQuoteAcceptability)[ProcurementQuoteAcceptabilityCode];
+export type ProcurementQuoteAcceptabilityCode = keyof typeof ProcurementQuoteAcceptability;
+export type ProcurementQuoteAcceptabilityValue = (typeof ProcurementQuoteAcceptability)[ProcurementQuoteAcceptabilityCode];
 
 export const PROCUREMENT_QUOTE_ACCEPTABILITY_LABEL: Record<string, string> = {
-	ACCEPTABLE: "可接受",
-	SUPERSEDED: "已被改版取代",
-	WITHDRAWN: "已撤回",
-	EXPIRED: "已逾有效期",
-	INELIGIBLE: "該賣家已停止回應",
+	"ACCEPTABLE": "可接受",
+	"SUPERSEDED": "已被改版取代",
+	"WITHDRAWN": "已撤回",
+	"EXPIRED": "已逾有效期",
+	"INELIGIBLE": "該賣家已停止回應",
 };
 
 export const ProcurementOrderProvisioningState = {
@@ -590,18 +563,13 @@ export const ProcurementOrderProvisioningState = {
 	ORDER_CREATED: "ORDER_CREATED",
 	ORDER_FAILED: "ORDER_FAILED",
 } as const;
-export type ProcurementOrderProvisioningStateCode =
-	keyof typeof ProcurementOrderProvisioningState;
-export type ProcurementOrderProvisioningStateValue =
-	(typeof ProcurementOrderProvisioningState)[ProcurementOrderProvisioningStateCode];
+export type ProcurementOrderProvisioningStateCode = keyof typeof ProcurementOrderProvisioningState;
+export type ProcurementOrderProvisioningStateValue = (typeof ProcurementOrderProvisioningState)[ProcurementOrderProvisioningStateCode];
 
-export const PROCUREMENT_ORDER_PROVISIONING_STATE_LABEL: Record<
-	string,
-	string
-> = {
-	CREATING_ORDER: "訂單建立中",
-	ORDER_CREATED: "訂單已建立",
-	ORDER_FAILED: "建單失敗",
+export const PROCUREMENT_ORDER_PROVISIONING_STATE_LABEL: Record<string, string> = {
+	"CREATING_ORDER": "訂單建立中",
+	"ORDER_CREATED": "訂單已建立",
+	"ORDER_FAILED": "建單失敗",
 };
 
 export const PaymentMethod = {
@@ -652,8 +620,7 @@ export const ShippingTemperature = {
 	FROZEN: "3203",
 } as const;
 export type ShippingTemperatureCode = keyof typeof ShippingTemperature;
-export type ShippingTemperatureValue =
-	(typeof ShippingTemperature)[ShippingTemperatureCode];
+export type ShippingTemperatureValue = (typeof ShippingTemperature)[ShippingTemperatureCode];
 
 export const SHIPPING_TEMPERATURE_LABEL: Record<string, string> = {
 	"3201": "常溫",
@@ -666,8 +633,7 @@ export const ShippingFeePayer = {
 	SELLER: "3102",
 } as const;
 export type ShippingFeePayerCode = keyof typeof ShippingFeePayer;
-export type ShippingFeePayerValue =
-	(typeof ShippingFeePayer)[ShippingFeePayerCode];
+export type ShippingFeePayerValue = (typeof ShippingFeePayer)[ShippingFeePayerCode];
 
 export const SHIPPING_FEE_PAYER_LABEL: Record<string, string> = {
 	"3101": "買方",
@@ -693,18 +659,13 @@ export const AfterSalePlatformDecisionOutcome = {
 	PARTIAL_REFUND: "PARTIAL_REFUND",
 	REJECT_APPEAL: "REJECT_APPEAL",
 } as const;
-export type AfterSalePlatformDecisionOutcomeCode =
-	keyof typeof AfterSalePlatformDecisionOutcome;
-export type AfterSalePlatformDecisionOutcomeValue =
-	(typeof AfterSalePlatformDecisionOutcome)[AfterSalePlatformDecisionOutcomeCode];
+export type AfterSalePlatformDecisionOutcomeCode = keyof typeof AfterSalePlatformDecisionOutcome;
+export type AfterSalePlatformDecisionOutcomeValue = (typeof AfterSalePlatformDecisionOutcome)[AfterSalePlatformDecisionOutcomeCode];
 
-export const AFTER_SALE_PLATFORM_DECISION_OUTCOME_LABEL: Record<
-	string,
-	string
-> = {
-	FULL_REFUND: "全額退款",
-	PARTIAL_REFUND: "部分退款",
-	REJECT_APPEAL: "駁回申訴",
+export const AFTER_SALE_PLATFORM_DECISION_OUTCOME_LABEL: Record<string, string> = {
+	"FULL_REFUND": "全額退款",
+	"PARTIAL_REFUND": "部分退款",
+	"REJECT_APPEAL": "駁回申訴",
 };
 
 export const ProviderSource = {
@@ -716,9 +677,9 @@ export type ProviderSourceCode = keyof typeof ProviderSource;
 export type ProviderSourceValue = (typeof ProviderSource)[ProviderSourceCode];
 
 export const PROVIDER_SOURCE_LABEL: Record<string, string> = {
-	PAYMENT: "付款",
-	PAYMENT_REFUND: "付款退款",
-	SHIPPING: "物流",
+	"PAYMENT": "付款",
+	"PAYMENT_REFUND": "付款退款",
+	"SHIPPING": "物流",
 };
 
 export const ProcurementArtifactType = {
@@ -736,39 +697,33 @@ export const ProcurementArtifactType = {
 	CART_RESULT: "CART_RESULT",
 } as const;
 export type ProcurementArtifactTypeCode = keyof typeof ProcurementArtifactType;
-export type ProcurementArtifactTypeValue =
-	(typeof ProcurementArtifactType)[ProcurementArtifactTypeCode];
+export type ProcurementArtifactTypeValue = (typeof ProcurementArtifactType)[ProcurementArtifactTypeCode];
 
 export const PROCUREMENT_ARTIFACT_TYPE_LABEL: Record<string, string> = {
-	REQUEST_SNAPSHOT: "需求快照",
-	CLARIFICATION: "澄清問題",
-	CANDIDATE_RESULTS: "候選結果",
-	PRICING_PREVIEW: "定價預覽",
-	CONFIRMED_RFQ: "已確認詢價單",
-	RFQ_PUBLICATION_APPROVAL: "發布核准",
-	RFQ_PUBLICATION_RESULT: "發布結果",
-	SELLER_QUOTE_RESULT: "賣家報價結果",
-	ERROR_RECOVERY: "錯誤復原引導",
-	PURCHASE_PLAN: "採買計畫",
-	CART_APPROVAL: "購物車核准",
-	CART_RESULT: "購物車結果",
+	"REQUEST_SNAPSHOT": "需求快照",
+	"CLARIFICATION": "澄清問題",
+	"CANDIDATE_RESULTS": "候選結果",
+	"PRICING_PREVIEW": "定價預覽",
+	"CONFIRMED_RFQ": "已確認詢價單",
+	"RFQ_PUBLICATION_APPROVAL": "發布核准",
+	"RFQ_PUBLICATION_RESULT": "發布結果",
+	"SELLER_QUOTE_RESULT": "賣家報價結果",
+	"ERROR_RECOVERY": "錯誤復原引導",
+	"PURCHASE_PLAN": "採買計畫",
+	"CART_APPROVAL": "購物車核准",
+	"CART_RESULT": "購物車結果",
 };
 
 export const ProcurementPublicationAudienceMode = {
 	WISH_POOL: "WISH_POOL",
 	DIRECT_RECIPIENTS: "DIRECT_RECIPIENTS",
 } as const;
-export type ProcurementPublicationAudienceModeCode =
-	keyof typeof ProcurementPublicationAudienceMode;
-export type ProcurementPublicationAudienceModeValue =
-	(typeof ProcurementPublicationAudienceMode)[ProcurementPublicationAudienceModeCode];
+export type ProcurementPublicationAudienceModeCode = keyof typeof ProcurementPublicationAudienceMode;
+export type ProcurementPublicationAudienceModeValue = (typeof ProcurementPublicationAudienceMode)[ProcurementPublicationAudienceModeCode];
 
-export const PROCUREMENT_PUBLICATION_AUDIENCE_MODE_LABEL: Record<
-	string,
-	string
-> = {
-	WISH_POOL: "許願池",
-	DIRECT_RECIPIENTS: "指定對象",
+export const PROCUREMENT_PUBLICATION_AUDIENCE_MODE_LABEL: Record<string, string> = {
+	"WISH_POOL": "許願池",
+	"DIRECT_RECIPIENTS": "指定對象",
 };
 
 export const ProcurementPublicationState = {
@@ -776,69 +731,59 @@ export const ProcurementPublicationState = {
 	SUPERSEDED: "SUPERSEDED",
 	CANCELLED: "CANCELLED",
 } as const;
-export type ProcurementPublicationStateCode =
-	keyof typeof ProcurementPublicationState;
-export type ProcurementPublicationStateValue =
-	(typeof ProcurementPublicationState)[ProcurementPublicationStateCode];
+export type ProcurementPublicationStateCode = keyof typeof ProcurementPublicationState;
+export type ProcurementPublicationStateValue = (typeof ProcurementPublicationState)[ProcurementPublicationStateCode];
 
 export const PROCUREMENT_PUBLICATION_STATE_LABEL: Record<string, string> = {
-	PUBLISHED: "已建立發布",
-	SUPERSEDED: "已被後續發布取代",
-	CANCELLED: "已取消",
+	"PUBLISHED": "已建立發布",
+	"SUPERSEDED": "已被後續發布取代",
+	"CANCELLED": "已取消",
 };
 
 export const ProcurementWishPoolPolicy = {
 	ALL_ACTIVE_SELLERS_V1: "WISH_POOL_ALL_ACTIVE_SELLERS_V1",
 } as const;
-export type ProcurementWishPoolPolicyCode =
-	keyof typeof ProcurementWishPoolPolicy;
-export type ProcurementWishPoolPolicyValue =
-	(typeof ProcurementWishPoolPolicy)[ProcurementWishPoolPolicyCode];
+export type ProcurementWishPoolPolicyCode = keyof typeof ProcurementWishPoolPolicy;
+export type ProcurementWishPoolPolicyValue = (typeof ProcurementWishPoolPolicy)[ProcurementWishPoolPolicyCode];
 
 export const PROCUREMENT_WISH_POOL_POLICY_LABEL: Record<string, string> = {
-	WISH_POOL_ALL_ACTIVE_SELLERS_V1: "全站未停權賣家 v1",
+	"WISH_POOL_ALL_ACTIVE_SELLERS_V1": "全站未停權賣家 v1",
 };
 
 export const ProcurementSellerResponseType = {
 	MANUAL_QUOTE: "MANUAL_QUOTE",
 	ACCEPT_NON_PRICE_TERMS_WITH_QUOTE: "ACCEPT_NON_PRICE_TERMS_WITH_QUOTE",
 } as const;
-export type ProcurementSellerResponseTypeCode =
-	keyof typeof ProcurementSellerResponseType;
-export type ProcurementSellerResponseTypeValue =
-	(typeof ProcurementSellerResponseType)[ProcurementSellerResponseTypeCode];
+export type ProcurementSellerResponseTypeCode = keyof typeof ProcurementSellerResponseType;
+export type ProcurementSellerResponseTypeValue = (typeof ProcurementSellerResponseType)[ProcurementSellerResponseTypeCode];
 
 export const PROCUREMENT_SELLER_RESPONSE_TYPE_LABEL: Record<string, string> = {
-	MANUAL_QUOTE: "自行報價",
-	ACCEPT_NON_PRICE_TERMS_WITH_QUOTE: "接受非價格條款並報價",
+	"MANUAL_QUOTE": "自行報價",
+	"ACCEPT_NON_PRICE_TERMS_WITH_QUOTE": "接受非價格條款並報價",
 };
 
 export const ProcurementTaxInclusionBasis = {
 	TAX_INCLUDED: "TAX_INCLUDED",
 	TAX_EXCLUDED: "TAX_EXCLUDED",
 } as const;
-export type ProcurementTaxInclusionBasisCode =
-	keyof typeof ProcurementTaxInclusionBasis;
-export type ProcurementTaxInclusionBasisValue =
-	(typeof ProcurementTaxInclusionBasis)[ProcurementTaxInclusionBasisCode];
+export type ProcurementTaxInclusionBasisCode = keyof typeof ProcurementTaxInclusionBasis;
+export type ProcurementTaxInclusionBasisValue = (typeof ProcurementTaxInclusionBasis)[ProcurementTaxInclusionBasisCode];
 
 export const PROCUREMENT_TAX_INCLUSION_BASIS_LABEL: Record<string, string> = {
-	TAX_INCLUDED: "含稅",
-	TAX_EXCLUDED: "未稅",
+	"TAX_INCLUDED": "含稅",
+	"TAX_EXCLUDED": "未稅",
 };
 
 export const ProcurementSellerPartyType = {
 	PLATFORM_STORE: "PLATFORM_STORE",
 	EXTERNAL_VENDOR: "EXTERNAL_VENDOR",
 } as const;
-export type ProcurementSellerPartyTypeCode =
-	keyof typeof ProcurementSellerPartyType;
-export type ProcurementSellerPartyTypeValue =
-	(typeof ProcurementSellerPartyType)[ProcurementSellerPartyTypeCode];
+export type ProcurementSellerPartyTypeCode = keyof typeof ProcurementSellerPartyType;
+export type ProcurementSellerPartyTypeValue = (typeof ProcurementSellerPartyType)[ProcurementSellerPartyTypeCode];
 
 export const PROCUREMENT_SELLER_PARTY_TYPE_LABEL: Record<string, string> = {
-	PLATFORM_STORE: "平台賣家",
-	EXTERNAL_VENDOR: "站外業者",
+	"PLATFORM_STORE": "平台賣家",
+	"EXTERNAL_VENDOR": "站外業者",
 };
 
 export const ReportTargetType = {
@@ -850,16 +795,15 @@ export const ReportTargetType = {
 	USER: "USER",
 } as const;
 export type ReportTargetTypeCode = keyof typeof ReportTargetType;
-export type ReportTargetTypeValue =
-	(typeof ReportTargetType)[ReportTargetTypeCode];
+export type ReportTargetTypeValue = (typeof ReportTargetType)[ReportTargetTypeCode];
 
 export const REPORT_TARGET_TYPE_LABEL: Record<string, string> = {
-	REVIEW: "商品評論",
-	POST: "貼文",
-	POST_COMMENT: "貼文留言",
-	SELLER_FORUM: "討論區",
-	CHAT_MESSAGE: "聊天訊息",
-	USER: "使用者",
+	"REVIEW": "商品評論",
+	"POST": "貼文",
+	"POST_COMMENT": "貼文留言",
+	"SELLER_FORUM": "討論區",
+	"CHAT_MESSAGE": "聊天訊息",
+	"USER": "使用者",
 };
 
 export const ReportReasonCode = {
@@ -873,18 +817,17 @@ export const ReportReasonCode = {
 	OTHER: "OTHER",
 } as const;
 export type ReportReasonCodeCode = keyof typeof ReportReasonCode;
-export type ReportReasonCodeValue =
-	(typeof ReportReasonCode)[ReportReasonCodeCode];
+export type ReportReasonCodeValue = (typeof ReportReasonCode)[ReportReasonCodeCode];
 
 export const REPORT_REASON_CODE_LABEL: Record<string, string> = {
-	SPAM: "垃圾訊息 / 廣告",
-	SEXUAL: "色情 / 不當內容",
-	FRAUD: "詐騙",
-	HARASSMENT: "騷擾 / 仇恨言論",
-	FOOD_SAFETY: "食品安全疑慮",
-	POLITICAL: "政治敏感",
-	FAKE_NEWS: "不實資訊",
-	OTHER: "其他",
+	"SPAM": "垃圾訊息 / 廣告",
+	"SEXUAL": "色情 / 不當內容",
+	"FRAUD": "詐騙",
+	"HARASSMENT": "騷擾 / 仇恨言論",
+	"FOOD_SAFETY": "食品安全疑慮",
+	"POLITICAL": "政治敏感",
+	"FAKE_NEWS": "不實資訊",
+	"OTHER": "其他",
 };
 
 export const ReportResolveAction = {
@@ -894,14 +837,13 @@ export const ReportResolveAction = {
 	DISMISS: "DISMISS",
 } as const;
 export type ReportResolveActionCode = keyof typeof ReportResolveAction;
-export type ReportResolveActionValue =
-	(typeof ReportResolveAction)[ReportResolveActionCode];
+export type ReportResolveActionValue = (typeof ReportResolveAction)[ReportResolveActionCode];
 
 export const REPORT_RESOLVE_ACTION_LABEL: Record<string, string> = {
-	HIDE_TARGET: "隱藏內容",
-	WARN_USER: "警告使用者",
-	BAN_USER: "停權使用者",
-	DISMISS: "駁回檢舉",
+	"HIDE_TARGET": "隱藏內容",
+	"WARN_USER": "警告使用者",
+	"BAN_USER": "停權使用者",
+	"DISMISS": "駁回檢舉",
 };
 
 export const InvoiceDocumentKind = {
@@ -910,13 +852,12 @@ export const InvoiceDocumentKind = {
 	RECEIPT: "RECEIPT",
 } as const;
 export type InvoiceDocumentKindCode = keyof typeof InvoiceDocumentKind;
-export type InvoiceDocumentKindValue =
-	(typeof InvoiceDocumentKind)[InvoiceDocumentKindCode];
+export type InvoiceDocumentKindValue = (typeof InvoiceDocumentKind)[InvoiceDocumentKindCode];
 
 export const INVOICE_DOCUMENT_KIND_LABEL: Record<string, string> = {
-	B2C: "二聯式（買受人為個人）",
-	B2B: "三聯式（買受人為營業人）",
-	RECEIPT: "收據",
+	"B2C": "二聯式（買受人為個人）",
+	"B2B": "三聯式（買受人為營業人）",
+	"RECEIPT": "收據",
 };
 
 export const InvoiceCarrierType = {
@@ -926,14 +867,13 @@ export const InvoiceCarrierType = {
 	DONATION: "DONATION",
 } as const;
 export type InvoiceCarrierTypeCode = keyof typeof InvoiceCarrierType;
-export type InvoiceCarrierTypeValue =
-	(typeof InvoiceCarrierType)[InvoiceCarrierTypeCode];
+export type InvoiceCarrierTypeValue = (typeof InvoiceCarrierType)[InvoiceCarrierTypeCode];
 
 export const INVOICE_CARRIER_TYPE_LABEL: Record<string, string> = {
-	MOBILE_BARCODE: "手機條碼",
-	CITIZEN_CERT: "自然人憑證條碼",
-	TAX_ID: "打統編（三聯式）",
-	DONATION: "捐贈",
+	"MOBILE_BARCODE": "手機條碼",
+	"CITIZEN_CERT": "自然人憑證條碼",
+	"TAX_ID": "打統編（三聯式）",
+	"DONATION": "捐贈",
 };
 
 export const CommerceModel = {
@@ -944,8 +884,8 @@ export type CommerceModelCode = keyof typeof CommerceModel;
 export type CommerceModelValue = (typeof CommerceModel)[CommerceModelCode];
 
 export const COMMERCE_MODEL_LABEL: Record<string, string> = {
-	SELLER_DIRECT: "賣家直營",
-	PLATFORM_CONSIGNMENT: "平台受託代銷",
+	"SELLER_DIRECT": "賣家直營",
+	"PLATFORM_CONSIGNMENT": "平台受託代銷",
 };
 
 export const CollectionModel = {
@@ -955,25 +895,23 @@ export const CollectionModel = {
 	EXTERNAL_PREPAID: "EXTERNAL_PREPAID",
 } as const;
 export type CollectionModelCode = keyof typeof CollectionModel;
-export type CollectionModelValue =
-	(typeof CollectionModel)[CollectionModelCode];
+export type CollectionModelValue = (typeof CollectionModel)[CollectionModelCode];
 
 export const COLLECTION_MODEL_LABEL: Record<string, string> = {
-	SELLER_MERCHANT: "賣家子商店收款",
-	PLATFORM_AGENT_MERCHANT: "平台代理商戶收款",
-	PROVIDER_COLLECTED: "物流商代收",
-	EXTERNAL_PREPAID: "外部預付",
+	"SELLER_MERCHANT": "賣家子商店收款",
+	"PLATFORM_AGENT_MERCHANT": "平台代理商戶收款",
+	"PROVIDER_COLLECTED": "物流商代收",
+	"EXTERNAL_PREPAID": "外部預付",
 };
 
 export const FulfillmentMode = {
 	SELLER_MANAGED: "SELLER_MANAGED",
 } as const;
 export type FulfillmentModeCode = keyof typeof FulfillmentMode;
-export type FulfillmentModeValue =
-	(typeof FulfillmentMode)[FulfillmentModeCode];
+export type FulfillmentModeValue = (typeof FulfillmentMode)[FulfillmentModeCode];
 
 export const FULFILLMENT_MODE_LABEL: Record<string, string> = {
-	SELLER_MANAGED: "賣家自行履約",
+	"SELLER_MANAGED": "賣家自行履約",
 };
 
 export const InvoiceModel = {
@@ -984,6 +922,7 @@ export type InvoiceModelCode = keyof typeof InvoiceModel;
 export type InvoiceModelValue = (typeof InvoiceModel)[InvoiceModelCode];
 
 export const INVOICE_MODEL_LABEL: Record<string, string> = {
-	SELLER_TO_BUYER: "賣家對買家開立",
-	PLATFORM_TO_BUYER: "平台對買家開立",
+	"SELLER_TO_BUYER": "賣家對買家開立",
+	"PLATFORM_TO_BUYER": "平台對買家開立",
 };
+

@@ -59,7 +59,7 @@
    "stack": "go-integration",
    "file": "backend/internal/legacy/paymentserver/server.go",
    "old": "tr, err := s.payments.ReleaseOrderSettlement(ctx, orderNo)\n\tif err != nil {",
-   "new": "var tr payment.SettlementRelease\n\tvar err error\n\tif err != nil {",
+   "new": "var tr payment.SettlementRelease\n\terr = nil\n\tif err != nil {",
    "test": "internal/legacy/paymentserver ^TestGrantPaymentReleasesTheOrderOnceAndTheSettlementSendsOneTransferJob$",
    "why": "GrantPayment 回成功卻沒有寫轉帳列也沒有排 job"
   },
@@ -68,7 +68,7 @@
    "stack": "go",
    "file": "backend/internal/legacy/paymentserver/server.go",
    "old": "tr, err := s.payments.ReleaseOrderSettlement(ctx, orderNo)\n\tif err != nil {",
-   "new": "var tr payment.SettlementRelease\n\tvar err error\n\tif err != nil {",
+   "new": "var tr payment.SettlementRelease\n\terr = nil\n\tif err != nil {",
    "test": "internal/legacy/paymentserver ^TestGrantPaymentRetriesUnmetPreconditionsAsGRPCErrorsButNotFoundIsABusinessCode$",
    "why": "同上，以模組的假替身斷言金額來自轉帳列"
   },
