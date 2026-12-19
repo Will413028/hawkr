@@ -1388,6 +1388,9 @@ export async function setupGatewayMocks(
 	await mockNotificationDefaults(page);
 	await mockCrmDefaults(page);
 	await mockSellerCatalogDefaults(page);
+	for (const role of new Set(identity.roles)) {
+		await mockCouponDefaults(page, role);
+	}
 
 	await mockMyMeasures(page, opts.measures ?? []);
 
