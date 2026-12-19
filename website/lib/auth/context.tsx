@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "@/lib/feedback/toast";
+import { useHydrationSafeClientRender } from "@/lib/hooks/useHydrationSafeClientRender";
 import { stripLocale } from "@/lib/intl/paths";
 import { commitDocumentNavigation } from "@/lib/navigation/document-location";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
@@ -399,8 +400,24 @@ export function AuthProvider({
 	);
 }
 
+function hydrationAuthValue(value: AuthContextValue): AuthContextValue {
+	return {
+		...value,
+		status: "unknown",
+		identity: null,
+		hasSeller: false,
+		activeRole: null,
+	};
+}
+
 export function useOptionalAuth(): AuthContextValue | null {
-	return React.useContext(AuthContext);
+	const value = React.useContext(AuthContext);
+	const hydrated = useHydrationSafeClientRender();
+	const serverView = React.useMemo(
+		() => (value ? hydrationAuthValue(value) : null),
+		[value],
+	);
+	return hydrated ? value : serverView;
 }
 
 export function useAuth(): AuthContextValue {
