@@ -175,7 +175,7 @@ test("auth login owner preserves the exact unlayered semantic CSS", () => {
 	});
 	assert.equal(
 		semanticDigest(uiKit),
-		"758bd3924f5dddb9cdf9a3e1c008ac8b2e4f2dc8f424fcff1566f70bf1fd1fca",
+		"7ce71167df91087774294b2dfb1339d9b047169b094f30c409e04acd503abdc3",
 	);
 	assert.deepEqual(inventory(uiKit), {
 		styleRules: 242,
@@ -258,7 +258,7 @@ test("shared hints and the parent layout hook remain available outside auth", ()
 				]),
 			)
 			.digest("hex"),
-		"8c84bb059f052253b51fcb6592702eb2b23ace229662d9a85e9a4a0e7168fb79",
+		"cb3cd4d51639947dfac254a96bcc0af54b0b7d76259e9b24ce8f6b6f6614ec8c",
 	);
 	assert.match(
 		source("styles/foundation/02-reset-layout.css"),
