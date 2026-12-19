@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-18；R6b 修訂 2026-12-19） |
+| 狀態 | accepted（Will，2026-12-18；R6b、R8 修訂 2026-12-19） |
 | 領域 | payment |
 | 日期 | 2026-12-18 |
 | 影響範圍 | `backend/internal/modules/payment`（schema、轉帳、撤回、補差額、退款、人工結案、賣家收入、job）、`api/` 的 payment 異常種類與收入明細、`backend/internal/httpapi`、admin 異常頁 |
@@ -65,6 +65,13 @@
 - 幣別來源與告警（D）：legacy 付款路徑依店家取幣別，不寫死；退款讀不到入帳金額時比照 R7。
 
 **R7 讀不到入帳事實**：滿 24 小時寫一次 error log、列進後台清單，之後改成每小時重讀，不設終局；入帳事實寫入時直接觸發對平，等它的訂單在應收列上標明原因。不把還沒呼叫金流商的東西送進人工結案，不加手動輸入入帳金額的入口。
+
+**R8 建立付款與退款也改成「一次嘗試一列、一列一把鍵」；legacy 付款邊界以防腐層守住幣別**（Will 2026-12-19，簡報 `backend/docs/plans/2026-12-16-b8-ordering/2b5a3d2-rootfix-brief.md` 決策 1 選 B、決策 2 選 C）：
+- 起因：2b5a3d2 開工盤點量到，建立付款的冪等鍵與呼叫時間在 `payments` 與 `payment_attempts` 各存一份，`RotateCreateKey`、`RebindCreatingPayment`、`ResetPayment` 三處在原列換鍵；退款換鍵會蓋掉舊鍵；429 限流被分類成「換鍵重試」，與移動的 `ErrThrottled` 不一致，也與 Stripe 文件（429 不進冪等快取，同一把鍵重試）不符。
+- 業界基準：[Stripe 冪等鍵文件](https://docs.stripe.com/api/idempotent_requests)：開始執行的請求結果會被快取（含 4xx、5xx），同一把鍵重送回同一結果；429 與參數驗證失敗不快取。移動已經用「每次嘗試一列、鍵＝列 id、列只增不改」。
+- 決策 2（C，採用）：付款的鍵只在嘗試列，`create_called_at`、`create_lookup_failures` 搬到嘗試列，刪 `payments` 上的三欄與 `RotateCreateKey`，換金流商與重設都改成「關閉目前嘗試、新增一列」；退款新增 `refund_attempts`；429 用同一把鍵重試，只有被快取的拒絕才關閉嘗試、開新的一列。選項：(A) 維持現狀；(B) 只修 429 分類，重複的鍵與退款舊鍵被蓋掉留著；(C) 統一模型，估計 22–28 個檔、只在 payment 模組。上線前沒有相容性約束，延後是自己排的，所以現在做。
+- 決策 1（B，採用）：legacy `paymentserver` 的 proto 形狀不改成 Money；轉換集中在一個函式，訂單幣別不是舊介面能表示的幣別（記帳小數位為 0 的 TWD）就回 `FailedPrecondition`，不換算；並以檢查擋住「舊介面還在時加入第二個幣別」。Java 呼叫端與這個介面在 B8 步驟 9 刪除，步驟 9 被步驟 6–8 擋住（真的限制），改 proto 的工作會全部丟掉。選項：(A) 現在改成 Money，改 Go 與 Java 兩邊；(B) 防腐層加守門。
+- 推翻條件：步驟 9 之前一定要開放第二個幣別（選 A）；sandbox 量到 Stripe 對 429 也快取結果（C 的 429 規則改回換鍵）。
 
 ## 理由
 
