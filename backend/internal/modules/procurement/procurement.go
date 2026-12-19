@@ -473,6 +473,8 @@ type (
 	ExecuteRfqPublicationInput = rfq.ExecuteInput
 )
 
+func BuyerCurrency() string { return model.BuyerCurrency() }
+
 func (m *Module) PreviewRfqPrice(ctx context.Context, in PreviewRfqPriceInput) (PriceQuote, error) {
 	return m.rfq.PreviewPrice(ctx, in)
 }

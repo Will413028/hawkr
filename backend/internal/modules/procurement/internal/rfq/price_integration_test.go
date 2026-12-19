@@ -113,7 +113,7 @@ func TestPreviewPriceOverflowIsAFailedPreconditionWithoutAReason(t *testing.T) {
 	wantReason(t, err, apperr.ReasonRequirementNotReady, false)
 }
 
-func TestPreviewPriceCarriesTheBuyerCurrencyAndRejectsAnyOther(t *testing.T) {
+func TestPreviewPriceStampsTheBuyerCurrencyOnTheRangeAndTheTotal(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
 	p, err := f.service().PreviewPrice(ctx, f.priceIn())
@@ -121,10 +121,8 @@ func TestPreviewPriceCarriesTheBuyerCurrencyAndRejectsAnyOther(t *testing.T) {
 	if p.Currency != "TWD" || p.Total == nil || p.Total.Currency != "TWD" {
 		t.Fatalf("單價區間與總額的幣別 = %q / %+v", p.Currency, p.Total)
 	}
-	for _, currency := range []string{"", "USD", "twd"} {
-		in := f.priceIn()
-		in.Currency = currency
-		_, err := f.service().PreviewPrice(ctx, in)
-		wantInvalid(t, err, "Currency")
-	}
+	bad := f.priceIn()
+	bad.LowerBoundAmount = 0
+	_, err = f.service().PreviewPrice(ctx, bad)
+	wantInvalid(t, err, "LowerBoundAmount")
 }

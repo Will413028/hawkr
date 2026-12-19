@@ -1,0 +1,67 @@
+{
+  "mutants": [
+    {
+      "id": "b8-5b-default-buyer-region-not-the-platform-default",
+      "stack": "go",
+      "file": "backend/internal/platform/money/money.go",
+      "old": "const DefaultBuyerRegion = \"TW\"",
+      "new": "const DefaultBuyerRegion = \"XX\"",
+      "test": "internal/modules/procurement/internal/model ^TestBuyerCurrencyComesFromTheDefaultBuyerRegionAndIsInTheCurrencyTable$",
+      "why": "預設買家國別不在平台的地區幣別表，買家幣別變成空字串"
+    },
+    {
+      "id": "b8-5b-buyer-currency-ignores-default-region",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/model/currency.go",
+      "old": "currency, _ := money.CurrencyForRegion(money.DefaultBuyerRegion)\n\treturn currency",
+      "new": "return \"\"",
+      "test": "internal/modules/procurement/internal/model ^TestBuyerCurrencyComesFromTheDefaultBuyerRegionAndIsInTheCurrencyTable$",
+      "why": "買家幣別不由預設買家國別查出"
+    },
+    {
+      "id": "b8-5b-price-quote-without-buyer-currency",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/rfq/price.go",
+      "old": "out, err = quote(rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount)",
+      "new": "out, err = quote(rev, \"\", in.LowerBoundAmount, in.UpperBoundAmount)",
+      "test": "internal/modules/procurement/internal/rfq ^TestPreviewPriceStampsTheBuyerCurrencyOnTheRangeAndTheTotal$",
+      "why": "整數區間進模組後沒有補買家幣別"
+    },
+    {
+      "id": "b8-5b-range-validation-dropped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/rfq/price.go",
+      "old": "if !ValidRange(lower, upper) {",
+      "new": "if false {",
+      "test": "internal/modules/procurement/internal/rfq ^TestPreviewPriceStampsTheBuyerCurrencyOnTheRangeAndTheTotal$",
+      "why": "整數區間不再驗正整數與下界不大於上界"
+    },
+    {
+      "id": "b8-5b-handler-swaps-range-bounds",
+      "stack": "go",
+      "file": "backend/internal/httpapi/buyerprocurement/rfq.go",
+      "old": "return r.GetLowerBoundAmountMinor(), r.GetUpperBoundAmountMinor(), nil",
+      "new": "return r.GetUpperBoundAmountMinor(), r.GetLowerBoundAmountMinor(), nil",
+      "test": "internal/httpapi/buyerprocurement ^TestPreviewRfqPricePassesTheCallerAndMapsTheResult$",
+      "why": "handler 把整數區間的上下界對調後才送進模組"
+    },
+    {
+      "id": "b8-5b-price-response-drops-buyer-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/buyerprocurement/rfq.go",
+      "old": "\t\tBuyerCurrencyCode: p.Currency,\n",
+      "new": "",
+      "test": "internal/httpapi/buyerprocurement ^TestPreviewRfqPricePassesTheCallerAndMapsTheResult$",
+      "why": "價格試算回應沒有告訴 client 這次區間的幣別"
+    },
+    {
+      "id": "b8-5b-snapshot-drops-buyer-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/buyerprocurement/convert.go",
+      "old": "Slots: sl, BuyerCurrencyCode: procurement.BuyerCurrency()}",
+      "new": "Slots: sl}",
+      "test": "internal/httpapi/buyerprocurement ^TestGetSnapshotMapsEveryFieldAndRejectsUnspecified$",
+      "why": "需求讀取回應沒有買家幣別，區間輸入框在第一次預覽前不知道幣別"
+    }
+  ]
+}

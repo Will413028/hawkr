@@ -211,7 +211,7 @@ func (f *fixture) events() []model.RfqPublished {
 }
 
 func (f *fixture) priceIn() rfq.PriceInput {
-	return rfq.PriceInput{BuyerID: f.buyer, RequestID: f.request, ExpectedRevisionID: f.revision, Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200}
+	return rfq.PriceInput{BuyerID: f.buyer, RequestID: f.request, ExpectedRevisionID: f.revision, LowerBoundAmount: 100, UpperBoundAmount: 200}
 }
 
 func (f *fixture) publicationIn() rfq.PreviewPublicationInput {
@@ -225,7 +225,7 @@ func (f *fixture) publicationIn() rfq.PreviewPublicationInput {
 
 func (f *fixture) directIn(set uuid.UUID, candidates ...uuid.UUID) rfq.PreviewPublicationInput {
 	in := rfq.PreviewPublicationInput{
-		BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ExpectedRevisionID: f.revision, Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200,
+		BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ExpectedRevisionID: f.revision, LowerBoundAmount: 100, UpperBoundAmount: 200,
 		CandidateSetID: set, SelectedCandidateIDs: candidates,
 	}
 	return in

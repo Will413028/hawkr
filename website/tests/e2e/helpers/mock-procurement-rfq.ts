@@ -51,15 +51,14 @@ export function pricePreviewData(
 ) {
 	return {
 		buyerRequestedRange: {
-			lowerBoundAmount: twdMoneyJson(
+			lowerBoundAmountMinor:
 				overrides.buyerRequestedRange?.lowerBoundAmount ?? "30",
-			),
-			upperBoundAmount: twdMoneyJson(
+			upperBoundAmountMinor:
 				overrides.buyerRequestedRange?.upperBoundAmount ?? "42",
-			),
 			basisQuantity: 1,
 			basisUnit: "KG",
 		},
+		buyerCurrencyCode: "TWD",
 		quoteTotalRange: {
 			lowerBoundAmount: twdMoneyJson("15000"),
 			upperBoundAmount: twdMoneyJson("21000"),

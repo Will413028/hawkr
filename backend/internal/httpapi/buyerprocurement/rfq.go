@@ -20,14 +20,14 @@ import (
 )
 
 const (
-	rangeLowerPath = "buyer_requested_range.lower_bound_amount"
-	rangeUpperPath = "buyer_requested_range.upper_bound_amount"
+	rangeLowerPath = "buyer_requested_range.lower_bound_amount_minor"
+	rangeUpperPath = "buyer_requested_range.upper_bound_amount_minor"
 )
 
 var (
-	pricePaths   = rpc.FieldPaths{"Currency": rangeLowerPath, "LowerBoundAmount": rangeLowerPath, "UpperBoundAmount": rangeUpperPath}
+	pricePaths   = rpc.FieldPaths{"LowerBoundAmount": rangeLowerPath, "UpperBoundAmount": rangeUpperPath}
 	publishPaths = rpc.FieldPaths{
-		"Currency": rangeLowerPath, "LowerBoundAmount": rangeLowerPath, "UpperBoundAmount": rangeUpperPath, "BuyerNote": "buyer_note",
+		"LowerBoundAmount": rangeLowerPath, "UpperBoundAmount": rangeUpperPath, "BuyerNote": "buyer_note",
 		"CandidateSetID": "candidate_set_id", "SelectedCandidateIDs[]": "selected_candidate_ids[]",
 		"ResponseDeadline": "response_deadline", "client_request_id": "client_request_id",
 	}
@@ -48,21 +48,21 @@ func (h *App) PreviewRfqPrice(ctx context.Context, req *connect.Request[pb.Previ
 	if err != nil {
 		return nil, err
 	}
-	currency, lower, upper, err := requestedRange(msg.GetBuyerRequestedRange())
+	lower, upper, err := requestedRange(msg.GetBuyerRequestedRange())
 	if err != nil {
 		return nil, err
 	}
 	p, err := h.m.PreviewRfqPrice(ctx, procurement.PreviewRfqPriceInput{
-		BuyerID: buyerID, RequestID: requestID, ExpectedRevisionID: expected, Currency: currency, LowerBoundAmount: lower, UpperBoundAmount: upper,
+		BuyerID: buyerID, RequestID: requestID, ExpectedRevisionID: expected, LowerBoundAmount: lower, UpperBoundAmount: upper,
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, pricePaths)
 	}
-	amounts := rpc.NewAmounts(p.Currency)
 	out := &pb.PreviewRfqPriceResponse{
 		BuyerRequestedRange: &pb.BuyerRequestedRange{
-			LowerBoundAmount: amounts.Of(p.LowerBoundAmount), UpperBoundAmount: amounts.Of(p.UpperBoundAmount), BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit,
+			LowerBoundAmountMinor: p.LowerBoundAmount, UpperBoundAmountMinor: p.UpperBoundAmount, BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit,
 		},
+		BuyerCurrencyCode: p.Currency,
 	}
 	if t := p.Total; t != nil {
 		totals := rpc.NewAmounts(t.Currency)
@@ -70,9 +70,6 @@ func (h *App) PreviewRfqPrice(ctx context.Context, req *connect.Request[pb.Previ
 		if err := totals.Err(); err != nil {
 			return nil, err
 		}
-	}
-	if err := amounts.Err(); err != nil {
-		return nil, err
 	}
 	return connect.NewResponse(out), nil
 }
@@ -95,13 +92,13 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, err
 	}
-	currency, lower, upper, err := requestedRange(msg.GetBuyerRequestedRange())
+	lower, upper, err := requestedRange(msg.GetBuyerRequestedRange())
 	if err != nil {
 		return nil, err
 	}
 	in := procurement.PreviewRfqPublicationInput{
 		BuyerID: buyerID, RequestID: requestID, ClientRequestID: cid, ExpectedRevisionID: expected,
-		Currency: currency, LowerBoundAmount: lower, UpperBoundAmount: upper, BuyerNote: msg.GetBuyerNote(),
+		LowerBoundAmount: lower, UpperBoundAmount: upper, BuyerNote: msg.GetBuyerNote(),
 	}
 	if raw := msg.GetCandidateSetId(); raw != "" {
 		id, err := rpc.ParseUUID("candidate_set_id", raw)
@@ -181,22 +178,11 @@ func (h *App) ExecuteRfqPublication(ctx context.Context, req *connect.Request[pb
 	}), nil
 }
 
-func requestedRange(r *pb.BuyerRequestedRange) (currency string, lower, upper int64, err error) {
+func requestedRange(r *pb.BuyerRequestedRange) (lower, upper int64, err error) {
 	if r == nil {
-		return "", 0, 0, rpc.RequiredField("buyer_requested_range", "buyer_requested_range 不能是空的")
+		return 0, 0, rpc.RequiredField("buyer_requested_range", "buyer_requested_range 不能是空的")
 	}
-	currency, lower, err = rpc.ParseMoney(rangeLowerPath, r.GetLowerBoundAmount())
-	if err != nil {
-		return "", 0, 0, err
-	}
-	upperCurrency, upper, err := rpc.ParseMoney(rangeUpperPath, r.GetUpperBoundAmount())
-	if err != nil {
-		return "", 0, 0, err
-	}
-	if upperCurrency != currency {
-		return "", 0, 0, rpc.MoneyFieldError(rangeUpperPath, rangeUpperPath+" 的幣別必須與下界相同")
-	}
-	return currency, lower, upper, nil
+	return r.GetLowerBoundAmountMinor(), r.GetUpperBoundAmountMinor(), nil
 }
 
 func publicationStateToProto(code string) (pb.PublicationState, error) {

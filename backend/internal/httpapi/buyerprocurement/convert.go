@@ -241,7 +241,7 @@ func requestSnapshotToProto(s procurement.RequestSnapshot) (*pb.GetSnapshotRespo
 	if err != nil {
 		return nil, err
 	}
-	out := &pb.GetSnapshotResponse{RequestId: s.RequestID.String(), RevisionId: s.RevisionID.String(), Status: status, Slots: sl}
+	out := &pb.GetSnapshotResponse{RequestId: s.RequestID.String(), RevisionId: s.RevisionID.String(), Status: status, Slots: sl, BuyerCurrencyCode: procurement.BuyerCurrency()}
 	for _, k := range s.MissingRequired {
 		key, err := slotKeyToProto(k)
 		if err != nil {

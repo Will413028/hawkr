@@ -58,28 +58,28 @@
       "id": "proc-range-currency-not-checked",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/rfq/price.go",
-      "old": "if currency == \"\" || currency != model.BuyerCurrency() {",
-      "new": "if false {",
-      "test": "internal/modules/procurement/internal/rfq ^TestPreviewPriceCarriesTheBuyerCurrencyAndRejectsAnyOther$",
-      "why": "買家區間的幣別沒有對送貨地幣別驗證，表外或空幣別被接受"
+      "old": "out, err = quote(rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount)",
+      "new": "out, err = quote(rev, \"\", in.LowerBoundAmount, in.UpperBoundAmount)",
+      "test": "internal/modules/procurement/internal/rfq ^TestPreviewPriceStampsTheBuyerCurrencyOnTheRangeAndTheTotal$",
+      "why": "買家區間試算的幣別不由伺服器補成買家幣別，區間與總額都沒有幣別"
     },
     {
       "id": "proc-approval-drops-currency",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/rfq/publication_preview.go",
-      "old": "Currency: in.Currency, RangeLowerAmount: in.LowerBoundAmount",
+      "old": "Currency: model.BuyerCurrency(), RangeLowerAmount: in.LowerBoundAmount",
       "new": "RangeLowerAmount: in.LowerBoundAmount",
-      "test": "internal/modules/procurement/internal/rfq ^TestPreviewPublicationStoresTheBuyerCurrencyAndRejectsAnyOther$",
+      "test": "internal/modules/procurement/internal/rfq ^TestPreviewPublicationStampsTheBuyerCurrencyOnTheStoredRange$",
       "why": "核准沒有存區間幣別"
     },
     {
       "id": "proc-buyer-currency-not-from-delivery-region",
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/model/currency.go",
-      "old": "money.CurrencyForRegion(DeliveryRegion)",
+      "old": "money.CurrencyForRegion(money.DefaultBuyerRegion)",
       "new": "money.CurrencyForRegion(\"XX\")",
-      "test": "internal/modules/procurement/internal/model ^TestBuyerCurrencyComesFromTheDeliveryRegionAndIsInTheCurrencyTable$",
-      "why": "買家金額的幣別不經送貨地決定"
+      "test": "internal/modules/procurement/internal/model ^TestBuyerCurrencyComesFromTheDefaultBuyerRegionAndIsInTheCurrencyTable$",
+      "why": "買家金額的幣別不經預設買家國別決定"
     },
     {
       "id": "proc-budget-currency-not-stamped",

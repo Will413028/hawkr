@@ -14,12 +14,11 @@ import (
 type PriceInput struct {
 	BuyerID                            int64
 	RequestID, ExpectedRevisionID      uuid.UUID
-	Currency                           string
 	LowerBoundAmount, UpperBoundAmount int64
 }
 
 func (s Service) PreviewPrice(ctx context.Context, in PriceInput) (model.PriceQuote, error) {
-	if err := checkRange(in.Currency, in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
+	if err := checkRange(in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
 		return model.PriceQuote{}, err
 	}
 	var out model.PriceQuote
@@ -28,7 +27,7 @@ func (s Service) PreviewPrice(ctx context.Context, in PriceInput) (model.PriceQu
 		if err != nil {
 			return err
 		}
-		out, err = quote(rev, in.Currency, in.LowerBoundAmount, in.UpperBoundAmount)
+		out, err = quote(rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount)
 		return err
 	})
 	return out, err
@@ -50,10 +49,7 @@ func quote(rev store.ProcurementRequestRevision, currency string, lower, upper i
 	return out, nil
 }
 
-func checkRange(currency string, lower, upper int64) error {
-	if currency == "" || currency != model.BuyerCurrency() {
-		return apperr.InvalidInputOn([]string{"Currency"}, "預期單價的幣別必須是送貨地的幣別 %s", model.BuyerCurrency())
-	}
+func checkRange(lower, upper int64) error {
 	if !ValidRange(lower, upper) {
 		return apperr.InvalidInputOn([]string{"LowerBoundAmount", "UpperBoundAmount"}, "預期單價的下界與上界必須是正整數，且下界不大於上界")
 	}

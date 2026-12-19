@@ -125,7 +125,7 @@ func TestGetSnapshotMapsEveryFieldAndRejectsUnspecified(t *testing.T) {
 		s.GetSlots().GetItemResolution().GetKind() != pb.ItemResolutionKind_ITEM_RESOLUTION_KIND_CATEGORY_CONFIRMED ||
 		len(s.GetMissingRequired()) != 1 || s.GetMissingRequired()[0] != pb.SlotKey_SLOT_KEY_UNIT ||
 		s.GetActiveRunId() != active.String() || s.GetRuns()[0].GetStatus() != pb.RunStatus_RUN_STATUS_RUNNING ||
-		s.GetPublishedRfq().GetSellerFacingHash() != "abc" || s.GetOpenConfirmation() != nil {
+		s.GetPublishedRfq().GetSellerFacingHash() != "abc" || s.GetOpenConfirmation() != nil || s.GetBuyerCurrencyCode() != "TWD" {
 		t.Fatalf("快照 = %v", s)
 	}
 	m.requestSnapshot.Status = ""

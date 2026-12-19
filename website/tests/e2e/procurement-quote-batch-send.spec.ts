@@ -59,8 +59,8 @@ test.describe("procurement assistant — RFQ publication approval recovery", {
 			candidateSetId: RFQ_CANDIDATE_SET_ID,
 			selectedCandidateIds: ["seller-green"],
 			buyerRequestedRange: {
-				lowerBoundAmount: { currencyCode: "TWD", units: "30" },
-				upperBoundAmount: { currencyCode: "TWD", units: "42" },
+				lowerBoundAmountMinor: "30",
+				upperBoundAmountMinor: "42",
 			},
 		});
 		expect(bodies[0].clientRequestId).toEqual(expect.any(String));

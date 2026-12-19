@@ -609,6 +609,7 @@ message GetSnapshotResponse {
   // 只在進行中的 run 停在等待輸入時設定。
   optional OpenConfirmation open_confirmation = 9;
   optional PublishedRfq published_rfq = 10;
+  string buyer_currency_code = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // ---- 候選賣家 ----
@@ -727,8 +728,8 @@ message RewindResponse {
 
 // BuyerRequestedRange 是買家預期的單價範圍。
 message BuyerRequestedRange {
-  google.type.Money lower_bound_amount = 1 [(google.api.field_behavior) = REQUIRED];
-  google.type.Money upper_bound_amount = 2 [(google.api.field_behavior) = REQUIRED];
+  int64 lower_bound_amount_minor = 1 [(google.api.field_behavior) = REQUIRED];
+  int64 upper_bound_amount_minor = 2 [(google.api.field_behavior) = REQUIRED];
   // 單價的計價基準：每 basis_quantity 個 basis_unit。由伺服器依需求的單位填，請求不帶。
   int32 basis_quantity = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   string basis_unit = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -753,6 +754,7 @@ message PreviewRfqPriceResponse {
   BuyerRequestedRange buyer_requested_range = 1;
   // 需求沒有填數量時不設；不回 0，也不把單價當總額。
   optional QuoteTotalRange quote_total_range = 2;
+  string buyer_currency_code = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerFacingRequestedRange {

@@ -48,8 +48,8 @@ test.describe("procurement assistant — RFQ price review", {
 			requestId: RFQ_REQUEST_ID,
 			expectedRevisionId: RFQ_REVISION_ID,
 			buyerRequestedRange: {
-				lowerBoundAmount: { currencyCode: "TWD", units: "30" },
-				upperBoundAmount: { currencyCode: "TWD", units: "42" },
+				lowerBoundAmountMinor: "30",
+				upperBoundAmountMinor: "42",
 			},
 		});
 

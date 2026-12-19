@@ -31,8 +31,8 @@ export function pricePreviewFromProto(
 	const total = res.quoteTotalRange;
 	return {
 		buyerRequestedRange: {
-			lowerBoundAmount: String(minorNumber(range.lowerBoundAmount)),
-			upperBoundAmount: String(minorNumber(range.upperBoundAmount)),
+			lowerBoundAmount: String(range.lowerBoundAmountMinor),
+			upperBoundAmount: String(range.upperBoundAmountMinor),
 			basisQuantity: range.basisQuantity > 0 ? String(range.basisQuantity) : "",
 			basisUnit: range.basisUnit,
 		},
