@@ -74,3 +74,14 @@ A5（2026-12-16）由平台手寫互斥區 `TW_MAIN`／`TW_ISLANDS`，每店一�
 - 未採：活動不存幣別、套用時當成訂單幣別（同一張「折 100」在不同幣別價值不同）；一張券每種幣別各存一組金額（Stripe `currency_options`；幣別表只有 TWD，必要條件不成立，之後可把三個金額欄搬到子表）。
 - 代價：出現第二種幣別時，平台要為每種幣別各開活動。
 - 比較：`backend/docs/plans/2026-12-16-b8-ordering/payment-currency-brief.md` P2。
+
+## 修訂：送出金額的幣別來源與買家輸入參數（Will 2026-12-20）
+
+- 送出金額的幣別一律取自擁有該金額的一方，client 不設全域預設幣別（刪除 `@hawkr/api` 的 `DEFAULT_CURRENCY`）：賣家金額取店家幣別；平台營運的金額（平台券、合輯價格條件）取活動或合輯的幣別，admin 表單顯示唯讀幣別標籤，幣別表多於一種時改成可選。送給 GA4 與搜尋引擎結構化資料的幣別取自金額本身。
+- S4 的範圍修訂：幣別由伺服器情境決定的買家輸入參數（跨店價格篩選、採購預期單價區間）不用 `google.type.Money`，請求帶該幣別最小單位的整數，伺服器補幣別，回應以 `price_filter_currency_code`、`buyer_currency_code` 告訴 client 這次的幣別。擁有者金額照舊用 Money。
+- 買家幣別取自買家或送貨地國別經平台幣別表查出；未登入或沒有地址時用平台唯一的預設國別常數 `money.DefaultBuyerRegion`（今天是 TW），catalog 與 procurement 共用，取代 procurement 自己的 `DeliveryRegion`。
+- 出現第二種幣別後，跨店價格篩選只比同幣別的商品，不以匯率換算跨幣別比較。
+- 業界基準：幣別由呼叫方擁有時必帶（Stripe Coupon 有 `amount_off` 時 `currency` 必填，docs.stripe.com/api/coupons/create）；幣別由伺服器情境決定時 client 不選（Shopify Storefront `@inContext(country)`，shopify.dev …/markets/international-pricing；價格篩選 `price:{min,max}` 無幣別欄位，…/products-collections/filter-products，從範例推得）。repo 先例：procurement `budget_per_unit` 本來就由伺服器補幣別。
+- 未採：B1，維持 Money、client 把伺服器給的幣別原樣送回（多一個只驗伺服器自己值的比對，client 持舊值會被拒；偏離業界的唯一理由是 S4 字面）；跨幣別換算篩選（結果隨匯率變動、與結帳金額不一致，需要匯率來源與換算索引）；買家自選顯示幣別（平台沒有展示幣別，結帳幣別仍是店家幣別）。
+- 撤銷條件：平台做展示幣別或多市場定價（Shopify Markets 式 price list）時，重新檢視買家輸入參數的幣別來源；procurement 開放台灣以外送貨地時，以需求的送貨國別取代 `DefaultBuyerRegion`。
+- 簡報：`backend/docs/plans/2026-12-16-b8-ordering/client-currency-source-brief.md`（經兩輪獨立審查）。
