@@ -141,7 +141,11 @@ func (h *App) productCards(ctx context.Context, buyerID int64, items []model.Pro
 			return nil, err
 		}
 		card.Name, card.Image, card.StoreId, card.Store = p.Name, h.images.Image(p.ImageKey), rpc.FormatID(p.StoreID), store
-		card.MinPrice, card.MaxPrice, card.Rating = p.MinPrice, p.MaxPrice, p.Rating
+		amounts := rpc.NewAmounts(p.Currency)
+		card.MinPrice, card.MaxPrice, card.Rating = amounts.Of(p.MinPrice), amounts.Of(p.MaxPrice), p.Rating
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
 		card.Availability = rpc.EnumToProto[catalogpb.ProductAvailability](p.Availability)
 		card.RestockSubscribed = restock[id]
 		out[id] = card

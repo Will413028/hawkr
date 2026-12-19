@@ -101,8 +101,8 @@ func NormalizeTagName(ctx context.Context, name string) (string, error) {
 	return n, nil
 }
 
-func customerOf(ctx context.Context, q *store.Queries, storeID, buyerID int64, typ string, spent int64, orders int32, first time.Time) (model.Customer, error) {
-	c := model.Customer{StoreID: storeID, BuyerID: buyerID, Type: model.CustomerType(typ), TotalSpent: spent, OrderCount: orders, FirstOrderAt: first, Tags: []model.Tag{}}
+func customerOf(ctx context.Context, q *store.Queries, storeID, buyerID int64, typ string, spent int64, currency string, orders int32, first time.Time) (model.Customer, error) {
+	c := model.Customer{StoreID: storeID, BuyerID: buyerID, Type: model.CustomerType(typ), TotalSpent: spent, Currency: currency, OrderCount: orders, FirstOrderAt: first, Tags: []model.Tag{}}
 	tags, err := q.ListCustomerTags(ctx, store.ListCustomerTagsParams{StoreID: storeID, BuyerIds: []int64{buyerID}})
 	if err != nil {
 		return model.Customer{}, err
@@ -121,7 +121,7 @@ func loadCustomer(ctx context.Context, q *store.Queries, storeID, buyerID int64)
 	if err != nil {
 		return model.Customer{}, err
 	}
-	return customerOf(ctx, q, storeID, buyerID, r.CustomerType, r.TotalSpent, r.OrderCount, r.FirstOrderAt)
+	return customerOf(ctx, q, storeID, buyerID, r.CustomerType, r.TotalSpent, r.Currency, r.OrderCount, r.FirstOrderAt)
 }
 
 func (s *Service) SetCustomerType(ctx context.Context, storeID, buyerID int64, t model.CustomerType) (model.Customer, error) {
@@ -146,7 +146,7 @@ func (s *Service) SetCustomerType(ctx context.Context, storeID, buyerID int64, t
 		if err != nil {
 			return err
 		}
-		out, err = customerOf(ctx, q, storeID, buyerID, r.CustomerType, r.TotalSpent, r.OrderCount, r.FirstOrderAt)
+		out, err = customerOf(ctx, q, storeID, buyerID, r.CustomerType, r.TotalSpent, r.Currency, r.OrderCount, r.FirstOrderAt)
 		return err
 	})
 	return out, err

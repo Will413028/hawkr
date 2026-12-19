@@ -1,0 +1,301 @@
+{
+ "mutants": [
+  {
+   "id": "product-card-price-ignores-the-catalog-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/buyer/lists.go",
+   "old": "amounts := rpc.NewAmounts(p.Currency)",
+   "new": "amounts := rpc.NewAmounts(\"TWD\")",
+   "test": "internal/httpapi/buyer ^TestProductCardsRestockSubscribed$",
+   "why": "ProductCard 的 min_price、max_price 寫死 TWD；測試商品幣別是 USD，變紅的行是 proto.Equal(got.GetMinPrice(), usd(20))。"
+  },
+  {
+   "id": "buyer-product-info-drops-the-catalog-currency",
+   "stack": "go",
+   "file": "backend/internal/app/buyer_ports.go",
+   "old": "Currency: card.Currency, Rating: rating,",
+   "new": "Rating: rating,",
+   "test": "internal/app ^TestBuyerProductInfoCarriesTheCatalogCurrencyWithThePrices$",
+   "why": "buyer 的商品轉接沒帶 catalog 的幣別；變紅的行是 info.Currency != \"USD\"。"
+  },
+  {
+   "id": "social-product-info-drops-the-catalog-currency",
+   "stack": "go",
+   "file": "backend/internal/app/social.go",
+   "old": "MinPrice: item.MinPrice, MaxPrice: item.MaxPrice, Currency: item.Currency,",
+   "new": "MinPrice: item.MinPrice, MaxPrice: item.MaxPrice,",
+   "test": "internal/app ^TestSocialProductInfoCarriesTheCatalogCurrencyWithThePrices$",
+   "why": "social 的商品轉接沒帶 catalog 的幣別；變紅的行是 info.Currency != \"USD\"。"
+  },
+  {
+   "id": "post-product-price-ignores-the-catalog-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/social/public.go",
+   "old": "amounts := rpc.NewAmounts(info.Currency)",
+   "new": "amounts := rpc.NewAmounts(\"TWD\")",
+   "test": "internal/httpapi/social ^TestPostsCarryTheProductSummaryFromOneBatchCall$",
+   "why": "PostProduct 的 min_price、max_price 寫死 TWD；變紅的行是 proto.Equal(got.GetMinPrice(), usd(100))。"
+  },
+  {
+   "id": "member-card-total-ignores-the-store-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/buyer/membership.go",
+   "old": "amounts := rpc.NewAmounts(currency)\n\t\tout.MemberCards[i]",
+   "new": "amounts := rpc.NewAmounts(\"TWD\")\n\t\tout.MemberCards[i]",
+   "test": "internal/httpapi/buyer ^TestMemberCardsSpentOrderAndEqualTotalsPaging$",
+   "why": "MemberCard.total_spent 寫死 TWD；店家幣別是 USD，變紅的行是 proto.Equal(card.GetTotalSpent(), usd(...))。"
+  },
+  {
+   "id": "membership-store-currency-is-hard-coded",
+   "stack": "go",
+   "file": "backend/internal/httpapi/buyer/membership.go",
+   "old": "return currency, nil\n}\n\nfunc recordLess",
+   "new": "return \"TWD\", nil\n}\n\nfunc recordLess",
+   "test": "internal/httpapi/buyer ^TestSpendingRecordsWalkAndKeyset$",
+   "why": "取店家幣別的函式忽略 seller 的回答、寫死 TWD；變紅的行是 totals 與 usd(2010) 的 proto.Equal。"
+  },
+  {
+   "id": "membership-swallows-a-failed-store-currency-read",
+   "stack": "go",
+   "file": "backend/internal/httpapi/buyer/membership.go",
+   "old": "return \"\", apperr.WithCause(apperr.Unavailable(\"暫時無法讀取店家幣別\"), err)",
+   "new": "return \"TWD\", nil",
+   "test": "internal/httpapi/buyer ^TestMembershipFailsWhenTheStoreCurrencyCannotBeRead$",
+   "why": "店家幣別讀不到時默默補 TWD；變紅的行是 apperr.KindOf(err) != apperr.KindUnavailable。"
+  },
+  {
+   "id": "spending-record-amount-ignores-the-store-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/buyer/membership.go",
+   "old": "Amount: amounts.Of(row.Amount)",
+   "new": "Amount: rpc.NewAmounts(\"TWD\").Of(row.Amount)",
+   "test": "internal/httpapi/buyer ^TestSpendingRecordsWalkAndKeyset$",
+   "why": "SpendingRecord.amount 寫死 TWD；變紅的行是 proto.Equal(row.GetAmount(), usd(10))。"
+  },
+  {
+   "id": "spending-record-refund-ignores-the-store-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/buyer/membership.go",
+   "old": "RefundedAmount: amounts.Of(row.Refunded)",
+   "new": "RefundedAmount: rpc.NewAmounts(\"TWD\").Of(row.Refunded)",
+   "test": "internal/httpapi/buyer ^TestSpendingRecordsWalkAndKeyset$",
+   "why": "SpendingRecord.refunded_amount 寫死 TWD；變紅的行是 proto.Equal(row.GetRefundedAmount(), usd(2))。"
+  },
+  {
+   "id": "spending-total-spent-ignores-the-store-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/buyer/membership.go",
+   "old": "TotalSpent: amounts.Of(spent)",
+   "new": "TotalSpent: rpc.NewAmounts(\"TWD\").Of(spent)",
+   "test": "internal/httpapi/buyer ^TestSpendingRecordsWalkAndKeyset$",
+   "why": "ListSpendingRecordsResponse.total_spent 寫死 TWD；變紅的行是 proto.Equal(resp.Msg.GetTotalSpent(), usd(2010))。"
+  },
+  {
+   "id": "spending-total-refunded-ignores-the-store-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/buyer/membership.go",
+   "old": "TotalRefunded: amounts.Of(refunded)",
+   "new": "TotalRefunded: rpc.NewAmounts(\"TWD\").Of(refunded)",
+   "test": "internal/httpapi/buyer ^TestSpendingRecordsWalkAndKeyset$",
+   "why": "ListSpendingRecordsResponse.total_refunded 寫死 TWD；變紅的行是 proto.Equal(resp.Msg.GetTotalRefunded(), usd(402))。"
+  },
+  {
+   "id": "review-price-ignores-the-review-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/review/review.go",
+   "old": "amounts := rpc.NewAmounts(r.Currency)",
+   "new": "amounts := rpc.NewAmounts(\"TWD\")",
+   "test": "internal/httpapi/review ^TestListProductReviewsMapsEveryFieldAndHidesOrderDetailsInThePublicView$",
+   "why": "Review.price 寫死 TWD；評價的幣別是 USD，變紅的行是 proto.Equal(r.GetPrice(), usd(250))。"
+  },
+  {
+   "id": "review-submit-drops-the-store-currency",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/write/write.go",
+   "old": "Currency: orderStore.Currency, CreatedAt: now,",
+   "new": "Currency: \"\", CreatedAt: now,",
+   "test": "internal/modules/review ^TestRD6SnapshotComesFromTheOrderItem$",
+   "why": "評價寫入時沒帶店家幣別（空字串）；reviews_currency_check 擋下，Submit 回錯，測試在建立評價的那一行變紅。"
+  },
+  {
+   "id": "review-row-drops-the-currency-on-read",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/review/internal/rows/rows.go",
+   "old": "Price: r.Price, Currency: r.Currency,",
+   "new": "Price: r.Price,",
+   "test": "internal/modules/review ^TestRD6SnapshotComesFromTheOrderItem$",
+   "why": "評價列轉對外型別時丟掉 currency；變紅的行是 r.Currency != \"TWD\"。"
+  },
+  {
+   "id": "review-currency-check-is-dropped",
+   "stack": "go",
+   "file": "backend/internal/modules/review/db/schema.sql",
+   "old": "    CONSTRAINT reviews_currency_check CHECK (currency IN ('TWD')),\n",
+   "new": "",
+   "test": "internal/arch ^TestCurrencyChecksListExactlyThePlatformCurrencyTable$",
+   "why": "reviews 沒有限幣別表的 CHECK；變紅的行是 found != 11。"
+  },
+  {
+   "id": "customer-total-ignores-the-customer-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/crm/crm.go",
+   "old": "amounts := rpc.NewAmounts(c.Currency)",
+   "new": "amounts := rpc.NewAmounts(\"TWD\")",
+   "test": "internal/httpapi/crm ^TestListCustomersMapsEveryFieldAndTheDisplayFromBuyer$",
+   "why": "Customer.total_spent 寫死 TWD；客戶幣別是 USD，變紅的行是 proto.Equal(c.GetTotalSpent(), usd(4200))。"
+  },
+  {
+   "id": "crm-projection-drops-the-store-currency",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/crm/internal/project/project.go",
+   "old": "Now: now, Currency: owner.Currency}",
+   "new": "Now: now, Currency: \"\"}",
+   "test": "internal/modules/crm ^TestReplayIsIdempotent$",
+   "why": "投影建立客戶時沒帶店家幣別（空字串）；customers_currency_check 擋下，mustOrder 失敗，測試在建立客戶的那一行變紅。"
+  },
+  {
+   "id": "crm-read-drops-the-currency",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/crm/internal/read/read.go",
+   "old": "TotalSpent: r.TotalSpent, Currency: r.Currency, OrderCount",
+   "new": "TotalSpent: r.TotalSpent, OrderCount",
+   "test": "internal/modules/crm ^TestGetCustomer$",
+   "why": "客戶讀取丟掉 currency；變紅的行是 c.Currency != \"TWD\"。"
+  },
+  {
+   "id": "crm-write-drops-the-currency",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/crm/internal/write/write.go",
+   "old": "TotalSpent: spent, Currency: currency, OrderCount: orders",
+   "new": "TotalSpent: spent, OrderCount: orders",
+   "test": "internal/modules/crm ^TestWritesReturnTheWrittenRows$",
+   "why": "SetCustomerType 回的客戶丟掉 currency；變紅的行是 c.Currency != \"TWD\"。"
+  },
+  {
+   "id": "customers-currency-check-is-dropped",
+   "stack": "go",
+   "file": "backend/internal/modules/crm/db/schema.sql",
+   "old": "CONSTRAINT customers_order_count_check CHECK (order_count >= 0),\n    CONSTRAINT customers_currency_check CHECK (currency IN ('TWD'))\n",
+   "new": "CONSTRAINT customers_order_count_check CHECK (order_count >= 0)\n",
+   "test": "internal/arch ^TestCurrencyChecksListExactlyThePlatformCurrencyTable$",
+   "why": "customers 沒有限幣別表的 CHECK；變紅的行是 found != 11。"
+  },
+  {
+   "id": "visits-min-price-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/visits/repo.ts",
+   "old": "String(minorUnitsOrZero(product?.minPrice))",
+   "new": "String(product?.minPrice?.units ?? 0)",
+   "test": "lib/visits/repo.unit.test.ts refuses a min price in a currency it cannot show as TWD",
+   "why": "瀏覽紀錄的最低價不經 Money helper、不檢查幣別；USD 價格不再丟 MoneyError。"
+  },
+  {
+   "id": "visits-max-price-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/visits/repo.ts",
+   "old": "String(minorUnitsOrZero(product?.maxPrice))",
+   "new": "String(product?.maxPrice?.units ?? 0)",
+   "test": "lib/visits/repo.unit.test.ts refuses a max price in a currency it cannot show as TWD",
+   "why": "瀏覽紀錄的最高價不檢查幣別。"
+  },
+  {
+   "id": "favorites-min-price-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/favorites/price.ts",
+   "old": "min: Number(minorUnitsOrZero(product?.minPrice)),",
+   "new": "min: Number(product?.minPrice?.units ?? 0),",
+   "test": "lib/favorites/price.unit.test.ts refuses a min price in a currency it cannot show as TWD",
+   "why": "收藏與總覽的最低價不檢查幣別。"
+  },
+  {
+   "id": "favorites-max-price-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/favorites/price.ts",
+   "old": "max: Number(minorUnitsOrZero(product?.maxPrice)),",
+   "new": "max: Number(product?.maxPrice?.units ?? 0),",
+   "test": "lib/favorites/price.unit.test.ts refuses a max price in a currency it cannot show as TWD",
+   "why": "收藏與總覽的最高價不檢查幣別。"
+  },
+  {
+   "id": "member-card-total-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/member-cards/repo.ts",
+   "old": "String(minorNumber(card.totalSpent))",
+   "new": "String(card.totalSpent?.units)",
+   "test": "lib/member-cards/repo.unit.test.ts refuses a card total in a currency it cannot show as TWD",
+   "why": "會員卡累計消費不檢查幣別。"
+  },
+  {
+   "id": "spending-amount-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/member-cards/repo.ts",
+   "old": "String(minorNumber(record.amount))",
+   "new": "String(record.amount?.units)",
+   "test": "lib/member-cards/repo.unit.test.ts refuses a record amount in a currency it cannot show as TWD",
+   "why": "消費紀錄的訂單金額不檢查幣別。"
+  },
+  {
+   "id": "spending-refund-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/member-cards/repo.ts",
+   "old": "String(minorNumber(record.refundedAmount))",
+   "new": "String(record.refundedAmount?.units)",
+   "test": "lib/member-cards/repo.unit.test.ts refuses a refunded amount in a currency it cannot show as TWD",
+   "why": "消費紀錄的退款金額不檢查幣別。"
+  },
+  {
+   "id": "spending-total-spent-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/member-cards/repo.ts",
+   "old": "String(minorNumber(result.totalSpent))",
+   "new": "String(result.totalSpent?.units)",
+   "test": "lib/member-cards/repo.unit.test.ts refuses a spending total in a currency it cannot show as TWD",
+   "why": "消費合計不檢查幣別。"
+  },
+  {
+   "id": "spending-total-refunded-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/member-cards/repo.ts",
+   "old": "String(minorNumber(result.totalRefunded))",
+   "new": "String(result.totalRefunded?.units)",
+   "test": "lib/member-cards/repo.unit.test.ts refuses a refunded total in a currency it cannot show as TWD",
+   "why": "退款合計不檢查幣別。"
+  },
+  {
+   "id": "review-price-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/reviews/repo.ts",
+   "old": "price: minorNumber(wire.price),",
+   "new": "price: Number(wire.price?.units),",
+   "test": "lib/reviews/repo.unit.test.ts refuses a price in a currency it cannot show as TWD",
+   "why": "評價單價不檢查幣別。"
+  },
+  {
+   "id": "customer-total-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/seller/crm.ts",
+   "old": "totalSpent: minorNumber(customer.totalSpent),",
+   "new": "totalSpent: Number(customer.totalSpent?.units),",
+   "test": "lib/seller/crm.unit.test.ts refuses a total in a currency it cannot show as TWD",
+   "why": "客戶累計消費不檢查幣別。"
+  },
+  {
+   "id": "post-product-min-price-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/posts/repo.ts",
+   "old": "minorNumber(product.minPrice),",
+   "new": "Number(product.minPrice?.units),",
+   "test": "lib/posts/repo.unit.test.ts refuses a product min price in a currency it cannot show as TWD",
+   "why": "貼文商品的最低價不檢查幣別。"
+  },
+  {
+   "id": "post-product-max-price-drops-the-currency-check",
+   "stack": "website",
+   "file": "website/lib/posts/repo.ts",
+   "old": "minorNumber(product.maxPrice),",
+   "new": "Number(product.maxPrice?.units),",
+   "test": "lib/posts/repo.unit.test.ts refuses a product max price in a currency it cannot show as TWD",
+   "why": "貼文商品的最高價不檢查幣別。"
+  }
+ ]
+}

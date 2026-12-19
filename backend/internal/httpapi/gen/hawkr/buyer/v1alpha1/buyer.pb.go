@@ -18,6 +18,7 @@ import (
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	date "google.golang.org/genproto/googleapis/type/date"
+	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -391,12 +392,11 @@ type ProductCard struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 商品已經刪除：只有 id，其他欄位不設，client 顯示「商品已不存在」。
-	Deleted bool            `protobuf:"varint,2,opt,name=deleted,proto3" json:"deleted,omitempty"`
-	Name    string          `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Image   *v1alpha1.Image `protobuf:"bytes,4,opt,name=image,proto3" json:"image,omitempty"`
-	// 規格中最低與最高的價格，新台幣元。
-	MinPrice int64 `protobuf:"varint,5,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
-	MaxPrice int64 `protobuf:"varint,6,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
+	Deleted  bool            `protobuf:"varint,2,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	Name     string          `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Image    *v1alpha1.Image `protobuf:"bytes,4,opt,name=image,proto3" json:"image,omitempty"`
+	MinPrice *money.Money    `protobuf:"bytes,5,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty"`
+	MaxPrice *money.Money    `protobuf:"bytes,6,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty"`
 	// 平均評分 0–5；沒有評價時不設。
 	Rating       *float32                      `protobuf:"fixed32,7,opt,name=rating,proto3,oneof" json:"rating,omitempty"`
 	Availability v1alpha11.ProductAvailability `protobuf:"varint,8,opt,name=availability,proto3,enum=hawkr.catalog.v1alpha1.ProductAvailability" json:"availability,omitempty"`
@@ -468,18 +468,18 @@ func (x *ProductCard) GetImage() *v1alpha1.Image {
 	return nil
 }
 
-func (x *ProductCard) GetMinPrice() int64 {
+func (x *ProductCard) GetMinPrice() *money.Money {
 	if x != nil {
 		return x.MinPrice
 	}
-	return 0
+	return nil
 }
 
-func (x *ProductCard) GetMaxPrice() int64 {
+func (x *ProductCard) GetMaxPrice() *money.Money {
 	if x != nil {
 		return x.MaxPrice
 	}
-	return 0
+	return nil
 }
 
 func (x *ProductCard) GetRating() float32 {
@@ -759,9 +759,8 @@ type MemberCard struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	StoreId string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	// 不設表示這家店不顯示（從沒公開過或不存在）。
-	Store *v1alpha1.StoreCard `protobuf:"bytes,2,opt,name=store,proto3" json:"store,omitempty"`
-	// 累計消費額（扣除退款），新台幣元。
-	TotalSpent int64 `protobuf:"varint,3,opt,name=total_spent,json=totalSpent,proto3" json:"total_spent,omitempty"`
+	Store      *v1alpha1.StoreCard `protobuf:"bytes,2,opt,name=store,proto3" json:"store,omitempty"`
+	TotalSpent *money.Money        `protobuf:"bytes,3,opt,name=total_spent,json=totalSpent,proto3" json:"total_spent,omitempty"`
 	// 買家是這個店家的 VIP。
 	Vip           bool `protobuf:"varint,4,opt,name=vip,proto3" json:"vip,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -812,11 +811,11 @@ func (x *MemberCard) GetStore() *v1alpha1.StoreCard {
 	return nil
 }
 
-func (x *MemberCard) GetTotalSpent() int64 {
+func (x *MemberCard) GetTotalSpent() *money.Money {
 	if x != nil {
 		return x.TotalSpent
 	}
-	return 0
+	return nil
 }
 
 func (x *MemberCard) GetVip() bool {
@@ -828,12 +827,10 @@ func (x *MemberCard) GetVip() bool {
 
 // SpendingRecord 是一筆訂單的消費紀錄。
 type SpendingRecord struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	OrderNumber string                 `protobuf:"bytes,1,opt,name=order_number,json=orderNumber,proto3" json:"order_number,omitempty"`
-	// 訂單金額，新台幣元。
-	Amount int64 `protobuf:"varint,2,opt,name=amount,proto3" json:"amount,omitempty"`
-	// 已退款的金額，新台幣元。
-	RefundedAmount int64 `protobuf:"varint,3,opt,name=refunded_amount,json=refundedAmount,proto3" json:"refunded_amount,omitempty"`
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrderNumber    string                 `protobuf:"bytes,1,opt,name=order_number,json=orderNumber,proto3" json:"order_number,omitempty"`
+	Amount         *money.Money           `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
+	RefundedAmount *money.Money           `protobuf:"bytes,3,opt,name=refunded_amount,json=refundedAmount,proto3" json:"refunded_amount,omitempty"`
 	// 訂單使用了優惠券。
 	CouponApplied bool                   `protobuf:"varint,4,opt,name=coupon_applied,json=couponApplied,proto3" json:"coupon_applied,omitempty"`
 	OrderTime     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=order_time,json=orderTime,proto3" json:"order_time,omitempty"`
@@ -878,18 +875,18 @@ func (x *SpendingRecord) GetOrderNumber() string {
 	return ""
 }
 
-func (x *SpendingRecord) GetAmount() int64 {
+func (x *SpendingRecord) GetAmount() *money.Money {
 	if x != nil {
 		return x.Amount
 	}
-	return 0
+	return nil
 }
 
-func (x *SpendingRecord) GetRefundedAmount() int64 {
+func (x *SpendingRecord) GetRefundedAmount() *money.Money {
 	if x != nil {
 		return x.RefundedAmount
 	}
-	return 0
+	return nil
 }
 
 func (x *SpendingRecord) GetCouponApplied() bool {
@@ -2727,9 +2724,8 @@ type ListSpendingRecordsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Records       []*SpendingRecord      `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
 	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	// 在這個店家的累計消費額與退款額，新台幣元。
-	TotalSpent    int64 `protobuf:"varint,3,opt,name=total_spent,json=totalSpent,proto3" json:"total_spent,omitempty"`
-	TotalRefunded int64 `protobuf:"varint,4,opt,name=total_refunded,json=totalRefunded,proto3" json:"total_refunded,omitempty"`
+	TotalSpent    *money.Money           `protobuf:"bytes,3,opt,name=total_spent,json=totalSpent,proto3" json:"total_spent,omitempty"`
+	TotalRefunded *money.Money           `protobuf:"bytes,4,opt,name=total_refunded,json=totalRefunded,proto3" json:"total_refunded,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2778,18 +2774,18 @@ func (x *ListSpendingRecordsResponse) GetNextPageToken() string {
 	return ""
 }
 
-func (x *ListSpendingRecordsResponse) GetTotalSpent() int64 {
+func (x *ListSpendingRecordsResponse) GetTotalSpent() *money.Money {
 	if x != nil {
 		return x.TotalSpent
 	}
-	return 0
+	return nil
 }
 
-func (x *ListSpendingRecordsResponse) GetTotalRefunded() int64 {
+func (x *ListSpendingRecordsResponse) GetTotalRefunded() *money.Money {
 	if x != nil {
 		return x.TotalRefunded
 	}
-	return 0
+	return nil
 }
 
 type ListVisitsRequest struct {
@@ -4109,7 +4105,7 @@ var File_hawkr_buyer_v1alpha1_buyer_proto protoreflect.FileDescriptor
 
 const file_hawkr_buyer_v1alpha1_buyer_proto_rawDesc = "" +
 	"\n" +
-	" hawkr/buyer/v1alpha1/buyer.proto\x12\x14hawkr.buyer.v1alpha1\x1a$hawkr/catalog/v1alpha1/catalog.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a&hawkr/common/v1alpha1/store_card.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16google/type/date.proto\"\xc2\x04\n" +
+	" hawkr/buyer/v1alpha1/buyer.proto\x12\x14hawkr.buyer.v1alpha1\x1a$hawkr/catalog/v1alpha1/catalog.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a&hawkr/common/v1alpha1/store_card.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\x1a\x16google/type/date.proto\"\xc2\x04\n" +
 	"\aProfile\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12&\n" +
 	"\fdisplay_name\x18\x02 \x01(\tB\x03\xe0A\x02R\vdisplayName\x12\x14\n" +
@@ -4139,14 +4135,14 @@ const file_hawkr_buyer_v1alpha1_buyer_proto_rawDesc = "" +
 	"createTime\x12@\n" +
 	"\vupdate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"updateTime\x12\x12\n" +
-	"\x04etag\x18\b \x01(\tR\x04etag\"\xce\x03\n" +
+	"\x04etag\x18\b \x01(\tR\x04etag\"\xf6\x03\n" +
 	"\vProductCard\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\adeleted\x18\x02 \x01(\bR\adeleted\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x122\n" +
-	"\x05image\x18\x04 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageR\x05image\x12\x1b\n" +
-	"\tmin_price\x18\x05 \x01(\x03R\bminPrice\x12\x1b\n" +
-	"\tmax_price\x18\x06 \x01(\x03R\bmaxPrice\x12\x1b\n" +
+	"\x05image\x18\x04 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageR\x05image\x12/\n" +
+	"\tmin_price\x18\x05 \x01(\v2\x12.google.type.MoneyR\bminPrice\x12/\n" +
+	"\tmax_price\x18\x06 \x01(\v2\x12.google.type.MoneyR\bmaxPrice\x12\x1b\n" +
 	"\x06rating\x18\a \x01(\x02H\x00R\x06rating\x88\x01\x01\x12O\n" +
 	"\favailability\x18\b \x01(\x0e2+.hawkr.catalog.v1alpha1.ProductAvailabilityR\favailability\x12-\n" +
 	"\x12restock_subscribed\x18\t \x01(\bR\x11restockSubscribed\x12\x19\n" +
@@ -4172,18 +4168,18 @@ const file_hawkr_buyer_v1alpha1_buyer_proto_rawDesc = "" +
 	"\aproduct\x18\x01 \x01(\v2!.hawkr.buyer.v1alpha1.ProductCardR\aproduct\x12;\n" +
 	"\vcreate_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12\x15\n" +
-	"\x06sku_id\x18\x03 \x01(\tR\x05skuId\"\x92\x01\n" +
+	"\x06sku_id\x18\x03 \x01(\tR\x05skuId\"\xa6\x01\n" +
 	"\n" +
 	"MemberCard\x12\x19\n" +
 	"\bstore_id\x18\x01 \x01(\tR\astoreId\x126\n" +
-	"\x05store\x18\x02 \x01(\v2 .hawkr.common.v1alpha1.StoreCardR\x05store\x12\x1f\n" +
-	"\vtotal_spent\x18\x03 \x01(\x03R\n" +
+	"\x05store\x18\x02 \x01(\v2 .hawkr.common.v1alpha1.StoreCardR\x05store\x123\n" +
+	"\vtotal_spent\x18\x03 \x01(\v2\x12.google.type.MoneyR\n" +
 	"totalSpent\x12\x10\n" +
-	"\x03vip\x18\x04 \x01(\bR\x03vip\"\xd6\x01\n" +
+	"\x03vip\x18\x04 \x01(\bR\x03vip\"\xfe\x01\n" +
 	"\x0eSpendingRecord\x12!\n" +
-	"\forder_number\x18\x01 \x01(\tR\vorderNumber\x12\x16\n" +
-	"\x06amount\x18\x02 \x01(\x03R\x06amount\x12'\n" +
-	"\x0frefunded_amount\x18\x03 \x01(\x03R\x0erefundedAmount\x12%\n" +
+	"\forder_number\x18\x01 \x01(\tR\vorderNumber\x12*\n" +
+	"\x06amount\x18\x02 \x01(\v2\x12.google.type.MoneyR\x06amount\x12;\n" +
+	"\x0frefunded_amount\x18\x03 \x01(\v2\x12.google.type.MoneyR\x0erefundedAmount\x12%\n" +
 	"\x0ecoupon_applied\x18\x04 \x01(\bR\rcouponApplied\x129\n" +
 	"\n" +
 	"order_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\torderTime\"\x13\n" +
@@ -4289,13 +4285,13 @@ const file_hawkr_buyer_v1alpha1_buyer_proto_rawDesc = "" +
 	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x03 \x01(\tR\tpageToken\"\xcd\x01\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"\xf5\x01\n" +
 	"\x1bListSpendingRecordsResponse\x12>\n" +
 	"\arecords\x18\x01 \x03(\v2$.hawkr.buyer.v1alpha1.SpendingRecordR\arecords\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1f\n" +
-	"\vtotal_spent\x18\x03 \x01(\x03R\n" +
-	"totalSpent\x12%\n" +
-	"\x0etotal_refunded\x18\x04 \x01(\x03R\rtotalRefunded\"O\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x123\n" +
+	"\vtotal_spent\x18\x03 \x01(\v2\x12.google.type.MoneyR\n" +
+	"totalSpent\x129\n" +
+	"\x0etotal_refunded\x18\x04 \x01(\v2\x12.google.type.MoneyR\rtotalRefunded\"O\n" +
 	"\x11ListVisitsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -4517,10 +4513,11 @@ var file_hawkr_buyer_v1alpha1_buyer_proto_goTypes = []any{
 	(*v1alpha1.Image)(nil),                    // 78: hawkr.common.v1alpha1.Image
 	(*timestamppb.Timestamp)(nil),             // 79: google.protobuf.Timestamp
 	(*v1alpha1.PostalAddress)(nil),            // 80: hawkr.common.v1alpha1.PostalAddress
-	(v1alpha11.ProductAvailability)(0),        // 81: hawkr.catalog.v1alpha1.ProductAvailability
-	(*v1alpha1.StoreCard)(nil),                // 82: hawkr.common.v1alpha1.StoreCard
-	(*fieldmaskpb.FieldMask)(nil),             // 83: google.protobuf.FieldMask
-	(*v1alpha11.ProductSummary)(nil),          // 84: hawkr.catalog.v1alpha1.ProductSummary
+	(*money.Money)(nil),                       // 81: google.type.Money
+	(v1alpha11.ProductAvailability)(0),        // 82: hawkr.catalog.v1alpha1.ProductAvailability
+	(*v1alpha1.StoreCard)(nil),                // 83: hawkr.common.v1alpha1.StoreCard
+	(*fieldmaskpb.FieldMask)(nil),             // 84: google.protobuf.FieldMask
+	(*v1alpha11.ProductSummary)(nil),          // 85: hawkr.catalog.v1alpha1.ProductSummary
 }
 var file_hawkr_buyer_v1alpha1_buyer_proto_depIdxs = []int32{
 	1,  // 0: hawkr.buyer.v1alpha1.Profile.gender:type_name -> hawkr.buyer.v1alpha1.Gender
@@ -4533,111 +4530,118 @@ var file_hawkr_buyer_v1alpha1_buyer_proto_depIdxs = []int32{
 	79, // 7: hawkr.buyer.v1alpha1.Address.create_time:type_name -> google.protobuf.Timestamp
 	79, // 8: hawkr.buyer.v1alpha1.Address.update_time:type_name -> google.protobuf.Timestamp
 	78, // 9: hawkr.buyer.v1alpha1.ProductCard.image:type_name -> hawkr.common.v1alpha1.Image
-	81, // 10: hawkr.buyer.v1alpha1.ProductCard.availability:type_name -> hawkr.catalog.v1alpha1.ProductAvailability
-	82, // 11: hawkr.buyer.v1alpha1.ProductCard.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	4,  // 12: hawkr.buyer.v1alpha1.Favorite.product:type_name -> hawkr.buyer.v1alpha1.ProductCard
-	79, // 13: hawkr.buyer.v1alpha1.Favorite.create_time:type_name -> google.protobuf.Timestamp
-	82, // 14: hawkr.buyer.v1alpha1.Follow.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	79, // 15: hawkr.buyer.v1alpha1.Follow.create_time:type_name -> google.protobuf.Timestamp
-	4,  // 16: hawkr.buyer.v1alpha1.Visit.product:type_name -> hawkr.buyer.v1alpha1.ProductCard
-	79, // 17: hawkr.buyer.v1alpha1.Visit.visit_time:type_name -> google.protobuf.Timestamp
-	4,  // 18: hawkr.buyer.v1alpha1.RestockSubscription.product:type_name -> hawkr.buyer.v1alpha1.ProductCard
-	79, // 19: hawkr.buyer.v1alpha1.RestockSubscription.create_time:type_name -> google.protobuf.Timestamp
-	82, // 20: hawkr.buyer.v1alpha1.MemberCard.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	79, // 21: hawkr.buyer.v1alpha1.SpendingRecord.order_time:type_name -> google.protobuf.Timestamp
-	2,  // 22: hawkr.buyer.v1alpha1.GetProfileResponse.profile:type_name -> hawkr.buyer.v1alpha1.Profile
-	2,  // 23: hawkr.buyer.v1alpha1.UpdateProfileRequest.profile:type_name -> hawkr.buyer.v1alpha1.Profile
-	83, // 24: hawkr.buyer.v1alpha1.UpdateProfileRequest.update_mask:type_name -> google.protobuf.FieldMask
-	2,  // 25: hawkr.buyer.v1alpha1.UpdateProfileResponse.profile:type_name -> hawkr.buyer.v1alpha1.Profile
-	3,  // 26: hawkr.buyer.v1alpha1.ListAddressesResponse.addresses:type_name -> hawkr.buyer.v1alpha1.Address
-	3,  // 27: hawkr.buyer.v1alpha1.GetAddressResponse.address:type_name -> hawkr.buyer.v1alpha1.Address
-	3,  // 28: hawkr.buyer.v1alpha1.CreateAddressRequest.address:type_name -> hawkr.buyer.v1alpha1.Address
-	3,  // 29: hawkr.buyer.v1alpha1.CreateAddressResponse.address:type_name -> hawkr.buyer.v1alpha1.Address
-	3,  // 30: hawkr.buyer.v1alpha1.UpdateAddressRequest.address:type_name -> hawkr.buyer.v1alpha1.Address
-	83, // 31: hawkr.buyer.v1alpha1.UpdateAddressRequest.update_mask:type_name -> google.protobuf.FieldMask
-	3,  // 32: hawkr.buyer.v1alpha1.UpdateAddressResponse.address:type_name -> hawkr.buyer.v1alpha1.Address
-	84, // 33: hawkr.buyer.v1alpha1.ListFollowedStoreProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.ProductSummary
-	5,  // 34: hawkr.buyer.v1alpha1.ListFavoritesResponse.favorites:type_name -> hawkr.buyer.v1alpha1.Favorite
-	6,  // 35: hawkr.buyer.v1alpha1.ListFollowsResponse.follows:type_name -> hawkr.buyer.v1alpha1.Follow
-	9,  // 36: hawkr.buyer.v1alpha1.ListMemberCardsResponse.member_cards:type_name -> hawkr.buyer.v1alpha1.MemberCard
-	10, // 37: hawkr.buyer.v1alpha1.ListSpendingRecordsResponse.records:type_name -> hawkr.buyer.v1alpha1.SpendingRecord
-	7,  // 38: hawkr.buyer.v1alpha1.ListVisitsResponse.visits:type_name -> hawkr.buyer.v1alpha1.Visit
-	8,  // 39: hawkr.buyer.v1alpha1.ListRestockSubscriptionsResponse.restock_subscriptions:type_name -> hawkr.buyer.v1alpha1.RestockSubscription
-	75, // 40: hawkr.buyer.v1alpha1.ListBlockedBuyersResponse.blocked_buyers:type_name -> hawkr.buyer.v1alpha1.BlockedBuyer
-	76, // 41: hawkr.buyer.v1alpha1.ListBlockedStoresResponse.blocked_stores:type_name -> hawkr.buyer.v1alpha1.BlockedStore
-	78, // 42: hawkr.buyer.v1alpha1.BlockedBuyer.avatar:type_name -> hawkr.common.v1alpha1.Image
-	79, // 43: hawkr.buyer.v1alpha1.BlockedBuyer.create_time:type_name -> google.protobuf.Timestamp
-	82, // 44: hawkr.buyer.v1alpha1.BlockedStore.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	79, // 45: hawkr.buyer.v1alpha1.BlockedStore.create_time:type_name -> google.protobuf.Timestamp
-	11, // 46: hawkr.buyer.v1alpha1.BuyerAppService.GetProfile:input_type -> hawkr.buyer.v1alpha1.GetProfileRequest
-	13, // 47: hawkr.buyer.v1alpha1.BuyerAppService.UpdateProfile:input_type -> hawkr.buyer.v1alpha1.UpdateProfileRequest
-	15, // 48: hawkr.buyer.v1alpha1.BuyerAppService.ListAddresses:input_type -> hawkr.buyer.v1alpha1.ListAddressesRequest
-	17, // 49: hawkr.buyer.v1alpha1.BuyerAppService.GetAddress:input_type -> hawkr.buyer.v1alpha1.GetAddressRequest
-	19, // 50: hawkr.buyer.v1alpha1.BuyerAppService.CreateAddress:input_type -> hawkr.buyer.v1alpha1.CreateAddressRequest
-	21, // 51: hawkr.buyer.v1alpha1.BuyerAppService.UpdateAddress:input_type -> hawkr.buyer.v1alpha1.UpdateAddressRequest
-	23, // 52: hawkr.buyer.v1alpha1.BuyerAppService.DeleteAddress:input_type -> hawkr.buyer.v1alpha1.DeleteAddressRequest
-	27, // 53: hawkr.buyer.v1alpha1.BuyerAppService.ListFavorites:input_type -> hawkr.buyer.v1alpha1.ListFavoritesRequest
-	29, // 54: hawkr.buyer.v1alpha1.BuyerAppService.CheckFavorite:input_type -> hawkr.buyer.v1alpha1.CheckFavoriteRequest
-	31, // 55: hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFavorites:input_type -> hawkr.buyer.v1alpha1.BatchCheckFavoritesRequest
-	33, // 56: hawkr.buyer.v1alpha1.BuyerAppService.AddFavorite:input_type -> hawkr.buyer.v1alpha1.AddFavoriteRequest
-	35, // 57: hawkr.buyer.v1alpha1.BuyerAppService.RemoveFavorite:input_type -> hawkr.buyer.v1alpha1.RemoveFavoriteRequest
-	25, // 58: hawkr.buyer.v1alpha1.BuyerAppService.ListFollowedStoreProducts:input_type -> hawkr.buyer.v1alpha1.ListFollowedStoreProductsRequest
-	37, // 59: hawkr.buyer.v1alpha1.BuyerAppService.ListFollows:input_type -> hawkr.buyer.v1alpha1.ListFollowsRequest
-	39, // 60: hawkr.buyer.v1alpha1.BuyerAppService.CheckFollow:input_type -> hawkr.buyer.v1alpha1.CheckFollowRequest
-	41, // 61: hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFollows:input_type -> hawkr.buyer.v1alpha1.BatchCheckFollowsRequest
-	43, // 62: hawkr.buyer.v1alpha1.BuyerAppService.FollowStore:input_type -> hawkr.buyer.v1alpha1.FollowStoreRequest
-	45, // 63: hawkr.buyer.v1alpha1.BuyerAppService.UnfollowStore:input_type -> hawkr.buyer.v1alpha1.UnfollowStoreRequest
-	47, // 64: hawkr.buyer.v1alpha1.BuyerAppService.ListMemberCards:input_type -> hawkr.buyer.v1alpha1.ListMemberCardsRequest
-	49, // 65: hawkr.buyer.v1alpha1.BuyerAppService.ListSpendingRecords:input_type -> hawkr.buyer.v1alpha1.ListSpendingRecordsRequest
-	51, // 66: hawkr.buyer.v1alpha1.BuyerAppService.ListVisits:input_type -> hawkr.buyer.v1alpha1.ListVisitsRequest
-	53, // 67: hawkr.buyer.v1alpha1.BuyerAppService.RecordVisit:input_type -> hawkr.buyer.v1alpha1.RecordVisitRequest
-	55, // 68: hawkr.buyer.v1alpha1.BuyerAppService.ClearVisits:input_type -> hawkr.buyer.v1alpha1.ClearVisitsRequest
-	57, // 69: hawkr.buyer.v1alpha1.BuyerAppService.ListRestockSubscriptions:input_type -> hawkr.buyer.v1alpha1.ListRestockSubscriptionsRequest
-	59, // 70: hawkr.buyer.v1alpha1.BuyerAppService.SubscribeRestock:input_type -> hawkr.buyer.v1alpha1.SubscribeRestockRequest
-	61, // 71: hawkr.buyer.v1alpha1.BuyerAppService.UnsubscribeRestock:input_type -> hawkr.buyer.v1alpha1.UnsubscribeRestockRequest
-	63, // 72: hawkr.buyer.v1alpha1.BuyerAppService.BlockAuthor:input_type -> hawkr.buyer.v1alpha1.BlockAuthorRequest
-	65, // 73: hawkr.buyer.v1alpha1.BuyerAppService.BlockStore:input_type -> hawkr.buyer.v1alpha1.BlockStoreRequest
-	67, // 74: hawkr.buyer.v1alpha1.BuyerAppService.UnblockBuyer:input_type -> hawkr.buyer.v1alpha1.UnblockBuyerRequest
-	69, // 75: hawkr.buyer.v1alpha1.BuyerAppService.UnblockStore:input_type -> hawkr.buyer.v1alpha1.UnblockStoreRequest
-	71, // 76: hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedBuyers:input_type -> hawkr.buyer.v1alpha1.ListBlockedBuyersRequest
-	73, // 77: hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedStores:input_type -> hawkr.buyer.v1alpha1.ListBlockedStoresRequest
-	12, // 78: hawkr.buyer.v1alpha1.BuyerAppService.GetProfile:output_type -> hawkr.buyer.v1alpha1.GetProfileResponse
-	14, // 79: hawkr.buyer.v1alpha1.BuyerAppService.UpdateProfile:output_type -> hawkr.buyer.v1alpha1.UpdateProfileResponse
-	16, // 80: hawkr.buyer.v1alpha1.BuyerAppService.ListAddresses:output_type -> hawkr.buyer.v1alpha1.ListAddressesResponse
-	18, // 81: hawkr.buyer.v1alpha1.BuyerAppService.GetAddress:output_type -> hawkr.buyer.v1alpha1.GetAddressResponse
-	20, // 82: hawkr.buyer.v1alpha1.BuyerAppService.CreateAddress:output_type -> hawkr.buyer.v1alpha1.CreateAddressResponse
-	22, // 83: hawkr.buyer.v1alpha1.BuyerAppService.UpdateAddress:output_type -> hawkr.buyer.v1alpha1.UpdateAddressResponse
-	24, // 84: hawkr.buyer.v1alpha1.BuyerAppService.DeleteAddress:output_type -> hawkr.buyer.v1alpha1.DeleteAddressResponse
-	28, // 85: hawkr.buyer.v1alpha1.BuyerAppService.ListFavorites:output_type -> hawkr.buyer.v1alpha1.ListFavoritesResponse
-	30, // 86: hawkr.buyer.v1alpha1.BuyerAppService.CheckFavorite:output_type -> hawkr.buyer.v1alpha1.CheckFavoriteResponse
-	32, // 87: hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFavorites:output_type -> hawkr.buyer.v1alpha1.BatchCheckFavoritesResponse
-	34, // 88: hawkr.buyer.v1alpha1.BuyerAppService.AddFavorite:output_type -> hawkr.buyer.v1alpha1.AddFavoriteResponse
-	36, // 89: hawkr.buyer.v1alpha1.BuyerAppService.RemoveFavorite:output_type -> hawkr.buyer.v1alpha1.RemoveFavoriteResponse
-	26, // 90: hawkr.buyer.v1alpha1.BuyerAppService.ListFollowedStoreProducts:output_type -> hawkr.buyer.v1alpha1.ListFollowedStoreProductsResponse
-	38, // 91: hawkr.buyer.v1alpha1.BuyerAppService.ListFollows:output_type -> hawkr.buyer.v1alpha1.ListFollowsResponse
-	40, // 92: hawkr.buyer.v1alpha1.BuyerAppService.CheckFollow:output_type -> hawkr.buyer.v1alpha1.CheckFollowResponse
-	42, // 93: hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFollows:output_type -> hawkr.buyer.v1alpha1.BatchCheckFollowsResponse
-	44, // 94: hawkr.buyer.v1alpha1.BuyerAppService.FollowStore:output_type -> hawkr.buyer.v1alpha1.FollowStoreResponse
-	46, // 95: hawkr.buyer.v1alpha1.BuyerAppService.UnfollowStore:output_type -> hawkr.buyer.v1alpha1.UnfollowStoreResponse
-	48, // 96: hawkr.buyer.v1alpha1.BuyerAppService.ListMemberCards:output_type -> hawkr.buyer.v1alpha1.ListMemberCardsResponse
-	50, // 97: hawkr.buyer.v1alpha1.BuyerAppService.ListSpendingRecords:output_type -> hawkr.buyer.v1alpha1.ListSpendingRecordsResponse
-	52, // 98: hawkr.buyer.v1alpha1.BuyerAppService.ListVisits:output_type -> hawkr.buyer.v1alpha1.ListVisitsResponse
-	54, // 99: hawkr.buyer.v1alpha1.BuyerAppService.RecordVisit:output_type -> hawkr.buyer.v1alpha1.RecordVisitResponse
-	56, // 100: hawkr.buyer.v1alpha1.BuyerAppService.ClearVisits:output_type -> hawkr.buyer.v1alpha1.ClearVisitsResponse
-	58, // 101: hawkr.buyer.v1alpha1.BuyerAppService.ListRestockSubscriptions:output_type -> hawkr.buyer.v1alpha1.ListRestockSubscriptionsResponse
-	60, // 102: hawkr.buyer.v1alpha1.BuyerAppService.SubscribeRestock:output_type -> hawkr.buyer.v1alpha1.SubscribeRestockResponse
-	62, // 103: hawkr.buyer.v1alpha1.BuyerAppService.UnsubscribeRestock:output_type -> hawkr.buyer.v1alpha1.UnsubscribeRestockResponse
-	64, // 104: hawkr.buyer.v1alpha1.BuyerAppService.BlockAuthor:output_type -> hawkr.buyer.v1alpha1.BlockAuthorResponse
-	66, // 105: hawkr.buyer.v1alpha1.BuyerAppService.BlockStore:output_type -> hawkr.buyer.v1alpha1.BlockStoreResponse
-	68, // 106: hawkr.buyer.v1alpha1.BuyerAppService.UnblockBuyer:output_type -> hawkr.buyer.v1alpha1.UnblockBuyerResponse
-	70, // 107: hawkr.buyer.v1alpha1.BuyerAppService.UnblockStore:output_type -> hawkr.buyer.v1alpha1.UnblockStoreResponse
-	72, // 108: hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedBuyers:output_type -> hawkr.buyer.v1alpha1.ListBlockedBuyersResponse
-	74, // 109: hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedStores:output_type -> hawkr.buyer.v1alpha1.ListBlockedStoresResponse
-	78, // [78:110] is the sub-list for method output_type
-	46, // [46:78] is the sub-list for method input_type
-	46, // [46:46] is the sub-list for extension type_name
-	46, // [46:46] is the sub-list for extension extendee
-	0,  // [0:46] is the sub-list for field type_name
+	81, // 10: hawkr.buyer.v1alpha1.ProductCard.min_price:type_name -> google.type.Money
+	81, // 11: hawkr.buyer.v1alpha1.ProductCard.max_price:type_name -> google.type.Money
+	82, // 12: hawkr.buyer.v1alpha1.ProductCard.availability:type_name -> hawkr.catalog.v1alpha1.ProductAvailability
+	83, // 13: hawkr.buyer.v1alpha1.ProductCard.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	4,  // 14: hawkr.buyer.v1alpha1.Favorite.product:type_name -> hawkr.buyer.v1alpha1.ProductCard
+	79, // 15: hawkr.buyer.v1alpha1.Favorite.create_time:type_name -> google.protobuf.Timestamp
+	83, // 16: hawkr.buyer.v1alpha1.Follow.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	79, // 17: hawkr.buyer.v1alpha1.Follow.create_time:type_name -> google.protobuf.Timestamp
+	4,  // 18: hawkr.buyer.v1alpha1.Visit.product:type_name -> hawkr.buyer.v1alpha1.ProductCard
+	79, // 19: hawkr.buyer.v1alpha1.Visit.visit_time:type_name -> google.protobuf.Timestamp
+	4,  // 20: hawkr.buyer.v1alpha1.RestockSubscription.product:type_name -> hawkr.buyer.v1alpha1.ProductCard
+	79, // 21: hawkr.buyer.v1alpha1.RestockSubscription.create_time:type_name -> google.protobuf.Timestamp
+	83, // 22: hawkr.buyer.v1alpha1.MemberCard.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	81, // 23: hawkr.buyer.v1alpha1.MemberCard.total_spent:type_name -> google.type.Money
+	81, // 24: hawkr.buyer.v1alpha1.SpendingRecord.amount:type_name -> google.type.Money
+	81, // 25: hawkr.buyer.v1alpha1.SpendingRecord.refunded_amount:type_name -> google.type.Money
+	79, // 26: hawkr.buyer.v1alpha1.SpendingRecord.order_time:type_name -> google.protobuf.Timestamp
+	2,  // 27: hawkr.buyer.v1alpha1.GetProfileResponse.profile:type_name -> hawkr.buyer.v1alpha1.Profile
+	2,  // 28: hawkr.buyer.v1alpha1.UpdateProfileRequest.profile:type_name -> hawkr.buyer.v1alpha1.Profile
+	84, // 29: hawkr.buyer.v1alpha1.UpdateProfileRequest.update_mask:type_name -> google.protobuf.FieldMask
+	2,  // 30: hawkr.buyer.v1alpha1.UpdateProfileResponse.profile:type_name -> hawkr.buyer.v1alpha1.Profile
+	3,  // 31: hawkr.buyer.v1alpha1.ListAddressesResponse.addresses:type_name -> hawkr.buyer.v1alpha1.Address
+	3,  // 32: hawkr.buyer.v1alpha1.GetAddressResponse.address:type_name -> hawkr.buyer.v1alpha1.Address
+	3,  // 33: hawkr.buyer.v1alpha1.CreateAddressRequest.address:type_name -> hawkr.buyer.v1alpha1.Address
+	3,  // 34: hawkr.buyer.v1alpha1.CreateAddressResponse.address:type_name -> hawkr.buyer.v1alpha1.Address
+	3,  // 35: hawkr.buyer.v1alpha1.UpdateAddressRequest.address:type_name -> hawkr.buyer.v1alpha1.Address
+	84, // 36: hawkr.buyer.v1alpha1.UpdateAddressRequest.update_mask:type_name -> google.protobuf.FieldMask
+	3,  // 37: hawkr.buyer.v1alpha1.UpdateAddressResponse.address:type_name -> hawkr.buyer.v1alpha1.Address
+	85, // 38: hawkr.buyer.v1alpha1.ListFollowedStoreProductsResponse.products:type_name -> hawkr.catalog.v1alpha1.ProductSummary
+	5,  // 39: hawkr.buyer.v1alpha1.ListFavoritesResponse.favorites:type_name -> hawkr.buyer.v1alpha1.Favorite
+	6,  // 40: hawkr.buyer.v1alpha1.ListFollowsResponse.follows:type_name -> hawkr.buyer.v1alpha1.Follow
+	9,  // 41: hawkr.buyer.v1alpha1.ListMemberCardsResponse.member_cards:type_name -> hawkr.buyer.v1alpha1.MemberCard
+	10, // 42: hawkr.buyer.v1alpha1.ListSpendingRecordsResponse.records:type_name -> hawkr.buyer.v1alpha1.SpendingRecord
+	81, // 43: hawkr.buyer.v1alpha1.ListSpendingRecordsResponse.total_spent:type_name -> google.type.Money
+	81, // 44: hawkr.buyer.v1alpha1.ListSpendingRecordsResponse.total_refunded:type_name -> google.type.Money
+	7,  // 45: hawkr.buyer.v1alpha1.ListVisitsResponse.visits:type_name -> hawkr.buyer.v1alpha1.Visit
+	8,  // 46: hawkr.buyer.v1alpha1.ListRestockSubscriptionsResponse.restock_subscriptions:type_name -> hawkr.buyer.v1alpha1.RestockSubscription
+	75, // 47: hawkr.buyer.v1alpha1.ListBlockedBuyersResponse.blocked_buyers:type_name -> hawkr.buyer.v1alpha1.BlockedBuyer
+	76, // 48: hawkr.buyer.v1alpha1.ListBlockedStoresResponse.blocked_stores:type_name -> hawkr.buyer.v1alpha1.BlockedStore
+	78, // 49: hawkr.buyer.v1alpha1.BlockedBuyer.avatar:type_name -> hawkr.common.v1alpha1.Image
+	79, // 50: hawkr.buyer.v1alpha1.BlockedBuyer.create_time:type_name -> google.protobuf.Timestamp
+	83, // 51: hawkr.buyer.v1alpha1.BlockedStore.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	79, // 52: hawkr.buyer.v1alpha1.BlockedStore.create_time:type_name -> google.protobuf.Timestamp
+	11, // 53: hawkr.buyer.v1alpha1.BuyerAppService.GetProfile:input_type -> hawkr.buyer.v1alpha1.GetProfileRequest
+	13, // 54: hawkr.buyer.v1alpha1.BuyerAppService.UpdateProfile:input_type -> hawkr.buyer.v1alpha1.UpdateProfileRequest
+	15, // 55: hawkr.buyer.v1alpha1.BuyerAppService.ListAddresses:input_type -> hawkr.buyer.v1alpha1.ListAddressesRequest
+	17, // 56: hawkr.buyer.v1alpha1.BuyerAppService.GetAddress:input_type -> hawkr.buyer.v1alpha1.GetAddressRequest
+	19, // 57: hawkr.buyer.v1alpha1.BuyerAppService.CreateAddress:input_type -> hawkr.buyer.v1alpha1.CreateAddressRequest
+	21, // 58: hawkr.buyer.v1alpha1.BuyerAppService.UpdateAddress:input_type -> hawkr.buyer.v1alpha1.UpdateAddressRequest
+	23, // 59: hawkr.buyer.v1alpha1.BuyerAppService.DeleteAddress:input_type -> hawkr.buyer.v1alpha1.DeleteAddressRequest
+	27, // 60: hawkr.buyer.v1alpha1.BuyerAppService.ListFavorites:input_type -> hawkr.buyer.v1alpha1.ListFavoritesRequest
+	29, // 61: hawkr.buyer.v1alpha1.BuyerAppService.CheckFavorite:input_type -> hawkr.buyer.v1alpha1.CheckFavoriteRequest
+	31, // 62: hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFavorites:input_type -> hawkr.buyer.v1alpha1.BatchCheckFavoritesRequest
+	33, // 63: hawkr.buyer.v1alpha1.BuyerAppService.AddFavorite:input_type -> hawkr.buyer.v1alpha1.AddFavoriteRequest
+	35, // 64: hawkr.buyer.v1alpha1.BuyerAppService.RemoveFavorite:input_type -> hawkr.buyer.v1alpha1.RemoveFavoriteRequest
+	25, // 65: hawkr.buyer.v1alpha1.BuyerAppService.ListFollowedStoreProducts:input_type -> hawkr.buyer.v1alpha1.ListFollowedStoreProductsRequest
+	37, // 66: hawkr.buyer.v1alpha1.BuyerAppService.ListFollows:input_type -> hawkr.buyer.v1alpha1.ListFollowsRequest
+	39, // 67: hawkr.buyer.v1alpha1.BuyerAppService.CheckFollow:input_type -> hawkr.buyer.v1alpha1.CheckFollowRequest
+	41, // 68: hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFollows:input_type -> hawkr.buyer.v1alpha1.BatchCheckFollowsRequest
+	43, // 69: hawkr.buyer.v1alpha1.BuyerAppService.FollowStore:input_type -> hawkr.buyer.v1alpha1.FollowStoreRequest
+	45, // 70: hawkr.buyer.v1alpha1.BuyerAppService.UnfollowStore:input_type -> hawkr.buyer.v1alpha1.UnfollowStoreRequest
+	47, // 71: hawkr.buyer.v1alpha1.BuyerAppService.ListMemberCards:input_type -> hawkr.buyer.v1alpha1.ListMemberCardsRequest
+	49, // 72: hawkr.buyer.v1alpha1.BuyerAppService.ListSpendingRecords:input_type -> hawkr.buyer.v1alpha1.ListSpendingRecordsRequest
+	51, // 73: hawkr.buyer.v1alpha1.BuyerAppService.ListVisits:input_type -> hawkr.buyer.v1alpha1.ListVisitsRequest
+	53, // 74: hawkr.buyer.v1alpha1.BuyerAppService.RecordVisit:input_type -> hawkr.buyer.v1alpha1.RecordVisitRequest
+	55, // 75: hawkr.buyer.v1alpha1.BuyerAppService.ClearVisits:input_type -> hawkr.buyer.v1alpha1.ClearVisitsRequest
+	57, // 76: hawkr.buyer.v1alpha1.BuyerAppService.ListRestockSubscriptions:input_type -> hawkr.buyer.v1alpha1.ListRestockSubscriptionsRequest
+	59, // 77: hawkr.buyer.v1alpha1.BuyerAppService.SubscribeRestock:input_type -> hawkr.buyer.v1alpha1.SubscribeRestockRequest
+	61, // 78: hawkr.buyer.v1alpha1.BuyerAppService.UnsubscribeRestock:input_type -> hawkr.buyer.v1alpha1.UnsubscribeRestockRequest
+	63, // 79: hawkr.buyer.v1alpha1.BuyerAppService.BlockAuthor:input_type -> hawkr.buyer.v1alpha1.BlockAuthorRequest
+	65, // 80: hawkr.buyer.v1alpha1.BuyerAppService.BlockStore:input_type -> hawkr.buyer.v1alpha1.BlockStoreRequest
+	67, // 81: hawkr.buyer.v1alpha1.BuyerAppService.UnblockBuyer:input_type -> hawkr.buyer.v1alpha1.UnblockBuyerRequest
+	69, // 82: hawkr.buyer.v1alpha1.BuyerAppService.UnblockStore:input_type -> hawkr.buyer.v1alpha1.UnblockStoreRequest
+	71, // 83: hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedBuyers:input_type -> hawkr.buyer.v1alpha1.ListBlockedBuyersRequest
+	73, // 84: hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedStores:input_type -> hawkr.buyer.v1alpha1.ListBlockedStoresRequest
+	12, // 85: hawkr.buyer.v1alpha1.BuyerAppService.GetProfile:output_type -> hawkr.buyer.v1alpha1.GetProfileResponse
+	14, // 86: hawkr.buyer.v1alpha1.BuyerAppService.UpdateProfile:output_type -> hawkr.buyer.v1alpha1.UpdateProfileResponse
+	16, // 87: hawkr.buyer.v1alpha1.BuyerAppService.ListAddresses:output_type -> hawkr.buyer.v1alpha1.ListAddressesResponse
+	18, // 88: hawkr.buyer.v1alpha1.BuyerAppService.GetAddress:output_type -> hawkr.buyer.v1alpha1.GetAddressResponse
+	20, // 89: hawkr.buyer.v1alpha1.BuyerAppService.CreateAddress:output_type -> hawkr.buyer.v1alpha1.CreateAddressResponse
+	22, // 90: hawkr.buyer.v1alpha1.BuyerAppService.UpdateAddress:output_type -> hawkr.buyer.v1alpha1.UpdateAddressResponse
+	24, // 91: hawkr.buyer.v1alpha1.BuyerAppService.DeleteAddress:output_type -> hawkr.buyer.v1alpha1.DeleteAddressResponse
+	28, // 92: hawkr.buyer.v1alpha1.BuyerAppService.ListFavorites:output_type -> hawkr.buyer.v1alpha1.ListFavoritesResponse
+	30, // 93: hawkr.buyer.v1alpha1.BuyerAppService.CheckFavorite:output_type -> hawkr.buyer.v1alpha1.CheckFavoriteResponse
+	32, // 94: hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFavorites:output_type -> hawkr.buyer.v1alpha1.BatchCheckFavoritesResponse
+	34, // 95: hawkr.buyer.v1alpha1.BuyerAppService.AddFavorite:output_type -> hawkr.buyer.v1alpha1.AddFavoriteResponse
+	36, // 96: hawkr.buyer.v1alpha1.BuyerAppService.RemoveFavorite:output_type -> hawkr.buyer.v1alpha1.RemoveFavoriteResponse
+	26, // 97: hawkr.buyer.v1alpha1.BuyerAppService.ListFollowedStoreProducts:output_type -> hawkr.buyer.v1alpha1.ListFollowedStoreProductsResponse
+	38, // 98: hawkr.buyer.v1alpha1.BuyerAppService.ListFollows:output_type -> hawkr.buyer.v1alpha1.ListFollowsResponse
+	40, // 99: hawkr.buyer.v1alpha1.BuyerAppService.CheckFollow:output_type -> hawkr.buyer.v1alpha1.CheckFollowResponse
+	42, // 100: hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFollows:output_type -> hawkr.buyer.v1alpha1.BatchCheckFollowsResponse
+	44, // 101: hawkr.buyer.v1alpha1.BuyerAppService.FollowStore:output_type -> hawkr.buyer.v1alpha1.FollowStoreResponse
+	46, // 102: hawkr.buyer.v1alpha1.BuyerAppService.UnfollowStore:output_type -> hawkr.buyer.v1alpha1.UnfollowStoreResponse
+	48, // 103: hawkr.buyer.v1alpha1.BuyerAppService.ListMemberCards:output_type -> hawkr.buyer.v1alpha1.ListMemberCardsResponse
+	50, // 104: hawkr.buyer.v1alpha1.BuyerAppService.ListSpendingRecords:output_type -> hawkr.buyer.v1alpha1.ListSpendingRecordsResponse
+	52, // 105: hawkr.buyer.v1alpha1.BuyerAppService.ListVisits:output_type -> hawkr.buyer.v1alpha1.ListVisitsResponse
+	54, // 106: hawkr.buyer.v1alpha1.BuyerAppService.RecordVisit:output_type -> hawkr.buyer.v1alpha1.RecordVisitResponse
+	56, // 107: hawkr.buyer.v1alpha1.BuyerAppService.ClearVisits:output_type -> hawkr.buyer.v1alpha1.ClearVisitsResponse
+	58, // 108: hawkr.buyer.v1alpha1.BuyerAppService.ListRestockSubscriptions:output_type -> hawkr.buyer.v1alpha1.ListRestockSubscriptionsResponse
+	60, // 109: hawkr.buyer.v1alpha1.BuyerAppService.SubscribeRestock:output_type -> hawkr.buyer.v1alpha1.SubscribeRestockResponse
+	62, // 110: hawkr.buyer.v1alpha1.BuyerAppService.UnsubscribeRestock:output_type -> hawkr.buyer.v1alpha1.UnsubscribeRestockResponse
+	64, // 111: hawkr.buyer.v1alpha1.BuyerAppService.BlockAuthor:output_type -> hawkr.buyer.v1alpha1.BlockAuthorResponse
+	66, // 112: hawkr.buyer.v1alpha1.BuyerAppService.BlockStore:output_type -> hawkr.buyer.v1alpha1.BlockStoreResponse
+	68, // 113: hawkr.buyer.v1alpha1.BuyerAppService.UnblockBuyer:output_type -> hawkr.buyer.v1alpha1.UnblockBuyerResponse
+	70, // 114: hawkr.buyer.v1alpha1.BuyerAppService.UnblockStore:output_type -> hawkr.buyer.v1alpha1.UnblockStoreResponse
+	72, // 115: hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedBuyers:output_type -> hawkr.buyer.v1alpha1.ListBlockedBuyersResponse
+	74, // 116: hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedStores:output_type -> hawkr.buyer.v1alpha1.ListBlockedStoresResponse
+	85, // [85:117] is the sub-list for method output_type
+	53, // [53:85] is the sub-list for method input_type
+	53, // [53:53] is the sub-list for extension type_name
+	53, // [53:53] is the sub-list for extension extendee
+	0,  // [0:53] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_buyer_v1alpha1_buyer_proto_init() }

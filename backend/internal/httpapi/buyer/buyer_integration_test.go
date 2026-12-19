@@ -113,6 +113,10 @@ func (s storeSource) StoreCards(_ context.Context, ids []int64) ([]seller.StoreC
 	return out, s.storesErr
 }
 
+func (s storeSource) StoreCurrency(context.Context, int64) (string, error) {
+	return "TWD", nil
+}
+
 func (s storeSource) PublicStores(_ context.Context, ids []int64) ([]seller.Store, error) {
 	var out []seller.Store
 	for _, id := range ids {
@@ -165,6 +169,10 @@ func (s *switchStores) StoreCards(ctx context.Context, ids []int64) ([]seller.St
 
 func (s *switchStores) PublicStores(ctx context.Context, ids []int64) ([]seller.Store, error) {
 	return s.current.PublicStores(ctx, ids)
+}
+
+func (s *switchStores) StoreCurrency(ctx context.Context, id int64) (string, error) {
+	return s.current.StoreCurrency(ctx, id)
 }
 
 func clientOptions(token string) []connect.ClientOption {
@@ -572,7 +580,7 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 	ctx := context.Background()
 	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), 999
 	f.source.stores[4], f.source.owners[4] = openCard(4, "自己"), f.accountID
-	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Availability: catalogmod.AvailabilityInStock, Visible: true}
+	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Availability: catalogmod.AvailabilityInStock, Visible: true}
 	_, err := f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product9.String()}))
 	if err != nil {
 		t.Fatal(err)
@@ -626,7 +634,7 @@ func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) 
 	f := setup(t)
 	ctx := context.Background()
 	f.source.stores[3] = openCard(3, "店家")
-	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Visible: true}
+	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Visible: true}
 	soldOut := uuid.MustParse("0190a000-0000-7000-8000-0000000000b1")
 	inStock := uuid.MustParse("0190a000-0000-7000-8000-0000000000b2")
 	otherProduct := uuid.MustParse("0190a000-0000-7000-8000-0000000000b3")

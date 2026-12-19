@@ -16,7 +16,7 @@ func RequestRatingRecompute(ctx context.Context, q *store.Queries, now time.Time
 func Review(r store.ReviewReview, images []model.Image) model.Review {
 	out := model.Review{
 		ID: r.ID, OrderNo: r.OrderNo, OrderItemID: r.OrderItemID, BuyerID: r.BuyerID, StoreID: r.StoreID, ProductID: r.ProductID,
-		Rating: int(r.Rating), Images: images, SkuName: r.SkuName, ItemImageKey: r.ItemImageKey, Price: r.Price, CreatedAt: r.CreatedAt,
+		Rating: int(r.Rating), Images: images, SkuName: r.SkuName, ItemImageKey: r.ItemImageKey, Price: r.Price, Currency: r.Currency, CreatedAt: r.CreatedAt,
 	}
 	if out.Images == nil {
 		out.Images = []model.Image{}

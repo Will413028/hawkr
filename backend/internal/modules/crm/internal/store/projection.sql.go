@@ -145,8 +145,8 @@ func (q *Queries) StoreRetired(ctx context.Context, storeID int64) (bool, error)
 }
 
 const upsertCustomerOnOrder = `-- name: UpsertCustomerOnOrder :exec
-INSERT INTO crm.customers (store_id, buyer_id, customer_type, total_spent, order_count, first_order_at, updated_at)
-VALUES ($1, $2, 'NORMAL', $3, 1, $4, $4)
+INSERT INTO crm.customers (store_id, buyer_id, customer_type, total_spent, order_count, first_order_at, updated_at, currency)
+VALUES ($1, $2, 'NORMAL', $3, 1, $4, $4, $5)
 ON CONFLICT (store_id, buyer_id) DO UPDATE
 SET total_spent = crm.customers.total_spent + EXCLUDED.total_spent,
     order_count = crm.customers.order_count + 1,
@@ -154,10 +154,11 @@ SET total_spent = crm.customers.total_spent + EXCLUDED.total_spent,
 `
 
 type UpsertCustomerOnOrderParams struct {
-	StoreID int64
-	BuyerID int64
-	Delta   int64
-	Now     time.Time
+	StoreID  int64
+	BuyerID  int64
+	Delta    int64
+	Now      time.Time
+	Currency string
 }
 
 func (q *Queries) UpsertCustomerOnOrder(ctx context.Context, arg UpsertCustomerOnOrderParams) error {
@@ -166,6 +167,7 @@ func (q *Queries) UpsertCustomerOnOrder(ctx context.Context, arg UpsertCustomerO
 		arg.BuyerID,
 		arg.Delta,
 		arg.Now,
+		arg.Currency,
 	)
 	return err
 }

@@ -66,6 +66,7 @@ type row struct {
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
+	Currency     string
 	OrderCount   int32
 	FirstOrderAt time.Time
 }
@@ -73,7 +74,7 @@ type row struct {
 func toCustomer(r row) model.Customer {
 	return model.Customer{
 		StoreID: r.StoreID, BuyerID: r.BuyerID, Type: model.CustomerType(r.CustomerType),
-		TotalSpent: r.TotalSpent, OrderCount: r.OrderCount, FirstOrderAt: r.FirstOrderAt, Tags: []model.Tag{},
+		TotalSpent: r.TotalSpent, Currency: r.Currency, OrderCount: r.OrderCount, FirstOrderAt: r.FirstOrderAt, Tags: []model.Tag{},
 	}
 }
 

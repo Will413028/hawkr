@@ -355,15 +355,15 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 						records: [
 							{
 								orderNumber: ORDER_NO,
-								amount: "120",
-								refundedAmount: "0",
+								amount: { currencyCode: "TWD", units: "120" },
+								refundedAmount: { currencyCode: "TWD", units: "0" },
 								couponApplied: false,
 								orderTime: "2026-01-01T00:00:00Z",
 							},
 						],
 						nextPageToken: "",
-						totalSpent: "120",
-						totalRefunded: "0",
+						totalSpent: { currencyCode: "TWD", units: "120" },
+						totalRefunded: { currencyCode: "TWD", units: "0" },
 					}),
 			);
 		},
@@ -435,7 +435,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 						buyerId: BUYER_ID,
 						display: { nickname: "路由測試買家" },
 						type: "CUSTOMER_TYPE_NORMAL",
-						totalSpent: "0",
+						totalSpent: { currencyCode: "TWD", units: "0" },
 						orderCount: 0,
 						tags: [],
 					},

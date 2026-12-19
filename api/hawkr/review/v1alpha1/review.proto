@@ -12,6 +12,7 @@ package hawkr.review.v1alpha1;
 
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
 import "hawkr/common/v1alpha1/image.proto";
 
 // ReviewPublicService 是任何人都能讀的評價與統計，不需要登入。
@@ -98,8 +99,7 @@ message Review {
   string sku_name = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 訂單項目當時的商品圖；沒有時不設。
   hawkr.common.v1alpha1.Image item_image = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 下單當時的單價，新台幣元。
-  int64 price = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money price = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 店家的回覆；還沒有回覆或回覆被下架時不設。
   optional ReviewReply reply = 11 [(google.api.field_behavior) = OUTPUT_ONLY];

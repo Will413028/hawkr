@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
@@ -20,7 +21,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 )
+
+func usd(minor int64) *moneypb.Money {
+	m, err := money.ToProto("USD", minor)
+	if err != nil {
+		panic(err)
+	}
+	return m
+}
 
 type fakeModule struct {
 	Module
@@ -147,8 +157,16 @@ func (f fakeProducts) Cards(context.Context, []uuid.UUID, bool) (map[uuid.UUID]P
 }
 
 type fakeStores struct {
-	cards  []seller.StoreCard
-	public map[int64]seller.Store
+	cards       []seller.StoreCard
+	public      map[int64]seller.Store
+	currencyErr error
+}
+
+func (f fakeStores) StoreCurrency(context.Context, int64) (string, error) {
+	if f.currencyErr != nil {
+		return "", f.currencyErr
+	}
+	return "USD", nil
 }
 
 func (f fakeStores) StoreCards(context.Context, []int64) ([]seller.StoreCard, error) {
@@ -171,7 +189,7 @@ func TestProductCardsRestockSubscribed(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := mustApp(t, fakeModule{restock: map[uuid.UUID]bool{product9: true}}, images, Ports{
-		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "蘋果", StoreID: 3, MinPrice: 20, MaxPrice: 30, Availability: catalog.AvailabilityInStock, Visible: true, ImageKey: "products/apple"}}},
+		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "蘋果", StoreID: 3, MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, Visible: true, ImageKey: "products/apple"}}},
 		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(3, "店家", "stores/logo")}},
 	}, testStats(&countedRatings{}))
 	cards, err := h.productCards(context.Background(), 1, []model.ProductItem{{ID: product9, Time: time.Now()}}, true)
@@ -181,6 +199,9 @@ func TestProductCardsRestockSubscribed(t *testing.T) {
 	if !cards[product9].RestockSubscribed || cards[product9].Availability != catalogpb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK || cards[product9].Store == nil || cards[product9].Image == nil {
 		t.Fatalf("card=%+v", cards[product9])
 	}
+	if got := cards[product9]; !proto.Equal(got.GetMinPrice(), usd(20)) || !proto.Equal(got.GetMaxPrice(), usd(30)) {
+		t.Fatalf("min=%v max=%v", got.GetMinPrice(), got.GetMaxPrice())
+	}
 }
 
 func TestProductCardsOfAProductTheBuyerCannotViewCarryOnlyTheIDAndVisible(t *testing.T) {
@@ -189,7 +210,7 @@ func TestProductCardsOfAProductTheBuyerCannotViewCarryOnlyTheIDAndVisible(t *tes
 		t.Fatal(err)
 	}
 	h := mustApp(t, fakeModule{restock: map[uuid.UUID]bool{product9: true}}, images, Ports{
-		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "被下架的商品", StoreID: 3, MinPrice: 20, MaxPrice: 30, Availability: catalog.AvailabilityInStock, ImageKey: "products/apple"}}},
+		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "被下架的商品", StoreID: 3, MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, ImageKey: "products/apple"}}},
 		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(3, "店家", "stores/logo")}},
 	}, testStats(&countedRatings{}))
 	cards, err := h.productCards(context.Background(), 1, []model.ProductItem{{ID: product9, Time: time.Now()}}, true)

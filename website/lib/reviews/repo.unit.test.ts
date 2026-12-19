@@ -4,6 +4,7 @@ import {
 	ReviewReplySchema,
 	ReviewSchema,
 } from "@hawkr/api/gen/hawkr/review/v1alpha1/review_pb";
+import { MoneyError } from "@hawkr/api/proto/money";
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -70,7 +71,7 @@ describe("reviewFromWire", () => {
 			create(ReviewSchema, {
 				id: "r1",
 				rating: 5,
-				price: BigInt(120),
+				price: { currencyCode: "TWD", units: BigInt(120) },
 				createTime: timestampFromDate(new Date("2026-01-02T00:00:00Z")),
 				reply: create(ReviewReplySchema, {
 					content: "thanks",
@@ -91,6 +92,19 @@ describe("reviewFromWire", () => {
 		expect(r.imageUrls).toEqual(["https://x/card/a"]);
 		expect(r.price).toBe(120);
 		expect(r.username).toBeUndefined();
+	});
+});
+
+describe("reviewFromWire price", () => {
+	it("refuses a price in a currency it cannot show as TWD", () => {
+		expect(() =>
+			reviewFromWire(
+				create(ReviewSchema, {
+					id: "r1",
+					price: { currencyCode: "USD", units: BigInt(5) },
+				}),
+			),
+		).toThrow(MoneyError);
 	});
 });
 

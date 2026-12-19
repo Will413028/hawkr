@@ -33,7 +33,7 @@ func productInfo(card catalog.ProductCard) httpbuyer.ProductInfo {
 	}
 	return httpbuyer.ProductInfo{
 		ID: card.ID, StoreID: card.StoreID, Name: card.Title, ImageKey: card.CoverKey,
-		MinPrice: card.MinPrice, MaxPrice: card.MaxPrice, Rating: rating,
+		MinPrice: card.MinPrice, MaxPrice: card.MaxPrice, Currency: card.Currency, Rating: rating,
 		Availability: catalog.AvailabilityOf(card.Status, card.TotalStock > 0),
 		Visible:      card.Visible,
 	}

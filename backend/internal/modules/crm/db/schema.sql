@@ -11,12 +11,14 @@ CREATE TABLE crm.customers (
     order_count    INTEGER     NOT NULL DEFAULT 0,
     first_order_at TIMESTAMPTZ NOT NULL,
     updated_at     TIMESTAMPTZ NOT NULL,
+    currency       TEXT        NOT NULL,
     PRIMARY KEY (store_id, buyer_id),
     CONSTRAINT customers_store_check CHECK (store_id > 0),
     CONSTRAINT customers_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT customers_type_check CHECK (customer_type IN ('NORMAL', 'VIP')),
     CONSTRAINT customers_total_spent_check CHECK (total_spent >= 0),
-    CONSTRAINT customers_order_count_check CHECK (order_count >= 0)
+    CONSTRAINT customers_order_count_check CHECK (order_count >= 0),
+    CONSTRAINT customers_currency_check CHECK (currency IN ('TWD'))
 );
 CREATE INDEX customers_by_spent ON crm.customers (store_id, total_spent DESC, buyer_id DESC);
 CREATE INDEX customers_by_orders ON crm.customers (store_id, order_count DESC, buyer_id DESC);

@@ -18,6 +18,7 @@ CREATE TABLE review.reviews (
     created_at     TIMESTAMPTZ NOT NULL,
     reply_content  TEXT,
     replied_at     TIMESTAMPTZ,
+    currency       TEXT        NOT NULL,
     CONSTRAINT reviews_order_item_key UNIQUE (order_item_id),
     CONSTRAINT reviews_order_no_check CHECK (char_length(order_no) BETWEEN 1 AND 64),
     CONSTRAINT reviews_order_item_check CHECK (order_item_id > 0),
@@ -29,6 +30,7 @@ CREATE TABLE review.reviews (
     CONSTRAINT reviews_sku_name_check CHECK (char_length(sku_name) <= 255),
     CONSTRAINT reviews_item_image_key_check CHECK (item_image_key IS NULL OR item_image_key <> ''),
     CONSTRAINT reviews_price_check CHECK (price >= 0),
+    CONSTRAINT reviews_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT reviews_reply_content_check CHECK (reply_content IS NULL OR (char_length(reply_content) >= 1 AND char_length(reply_content) <= 1000 AND reply_content !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')),
     CONSTRAINT reviews_reply_pair_check CHECK ((reply_content IS NULL) = (replied_at IS NULL))
 );

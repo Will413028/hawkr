@@ -16,6 +16,7 @@ import {
 import { crmAppClient } from "../connect/crm";
 import { optionalText, type UiText } from "../i18n/ui-text";
 import { imageUri } from "../media/image";
+import { minorNumber } from "../money/minor-units";
 
 type CrmClient = ReturnType<typeof crmAppClient>;
 
@@ -53,7 +54,7 @@ export function sellerCustomerFrom(customer: Customer): SellerCustomer {
 		avatar: imageUri(customer.display?.avatar, "avatar"),
 		deleted: customer.display?.deleted ?? false,
 		customerType: customer.type,
-		totalSpent: Number(customer.totalSpent),
+		totalSpent: minorNumber(customer.totalSpent),
 		orderCount: customer.orderCount,
 		firstOrderAt: customer.firstOrderTime
 			? timestampMs(customer.firstOrderTime)

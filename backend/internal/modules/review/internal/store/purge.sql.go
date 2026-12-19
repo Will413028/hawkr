@@ -24,7 +24,7 @@ func (q *Queries) DeleteReviewsByID(ctx context.Context, ids []uuid.UUID) (int64
 }
 
 const getReviewByID = `-- name: GetReviewByID :one
-SELECT id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, item_image_key, price, created_at, reply_content, replied_at FROM review.reviews WHERE id = $1
+SELECT id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, item_image_key, price, created_at, reply_content, replied_at, currency FROM review.reviews WHERE id = $1
 `
 
 func (q *Queries) GetReviewByID(ctx context.Context, id uuid.UUID) (ReviewReview, error) {
@@ -45,6 +45,7 @@ func (q *Queries) GetReviewByID(ctx context.Context, id uuid.UUID) (ReviewReview
 		&i.CreatedAt,
 		&i.ReplyContent,
 		&i.RepliedAt,
+		&i.Currency,
 	)
 	return i, err
 }

@@ -5,6 +5,7 @@ import {
 	PostProductSchema,
 	PostSchema,
 } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { MoneyError } from "@hawkr/api/proto/money";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const publicRpc = vi.hoisted(() => ({
@@ -118,8 +119,8 @@ describe("post mapping", () => {
 		post.product = create(PostProductSchema, {
 			id: "88",
 			name: "烏龍茶",
-			minPrice: BigInt(1200),
-			maxPrice: BigInt(1500),
+			minPrice: { currencyCode: "TWD", units: BigInt(1200) },
+			maxPrice: { currencyCode: "TWD", units: BigInt(1500) },
 			available: true,
 			image: { uriTemplate: "https://media.example.test/p/88/{preset}.jpg" },
 		});
@@ -134,6 +135,28 @@ describe("post mapping", () => {
 			products: [product],
 			productId: "88",
 		});
+	});
+
+	it("refuses a product min price in a currency it cannot show as TWD", () => {
+		const post = wirePost("p-1");
+		post.productId = "88";
+		post.product = create(PostProductSchema, {
+			id: "88",
+			minPrice: { currencyCode: "USD", units: BigInt(5) },
+			maxPrice: { currencyCode: "TWD", units: BigInt(5) },
+		});
+		expect(() => postToListItem(post)).toThrow(MoneyError);
+	});
+
+	it("refuses a product max price in a currency it cannot show as TWD", () => {
+		const post = wirePost("p-1");
+		post.productId = "88";
+		post.product = create(PostProductSchema, {
+			id: "88",
+			minPrice: { currencyCode: "TWD", units: BigInt(5) },
+			maxPrice: { currencyCode: "USD", units: BigInt(5) },
+		});
+		expect(() => postToListItem(post)).toThrow(MoneyError);
 	});
 
 	it("an unavailable product (summary unset) leaves the card without a product but keeps the id", () => {

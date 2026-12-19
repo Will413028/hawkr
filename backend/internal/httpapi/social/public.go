@@ -61,6 +61,7 @@ type ProductInfo struct {
 	ImageKey string
 	MinPrice int64
 	MaxPrice int64
+	Currency string
 
 	Available bool
 }
@@ -665,16 +666,20 @@ func (h *presenter) postProducts(ctx context.Context, posts []social.Post) map[u
 	return cards
 }
 
-func (h *presenter) toPostProduct(info ProductInfo) *pb.PostProduct {
-	out := &pb.PostProduct{Id: info.ID.String(), Name: info.Name, MinPrice: info.MinPrice, MaxPrice: info.MaxPrice, Available: info.Available}
+func (h *presenter) toPostProduct(info ProductInfo) (*pb.PostProduct, error) {
+	amounts := rpc.NewAmounts(info.Currency)
+	out := &pb.PostProduct{Id: info.ID.String(), Name: info.Name, MinPrice: amounts.Of(info.MinPrice), MaxPrice: amounts.Of(info.MaxPrice), Available: info.Available}
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
 	if info.ImageKey != "" {
 		if err := rpc.ObjectKey(info.ImageKey); err != nil {
 			h.log.Warn("httpapi/social：商品的圖片 key 不合法，product.image 不設", "product_id", info.ID, "error", err)
-			return out
+			return out, nil
 		}
 		out.Image = h.images.Image(info.ImageKey)
 	}
-	return out
+	return out, nil
 }
 
 func (h *presenter) likedPosts(ctx context.Context, c social.Caller, posts []social.Post) (map[uuid.UUID]bool, error) {
@@ -733,7 +738,9 @@ func (h *presenter) toPost(c social.Caller, p social.Post, stores postStores) (*
 	}
 	if p.ProductID != nil {
 		if info, ok := stores.products[*p.ProductID]; ok {
-			out.Product = h.toPostProduct(info)
+			if out.Product, err = h.toPostProduct(info); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return out, nil

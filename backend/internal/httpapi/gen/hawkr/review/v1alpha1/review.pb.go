@@ -18,6 +18,7 @@ package reviewv1alpha1
 import (
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
+	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -155,9 +156,8 @@ type Review struct {
 	// 下單當時的規格名稱。
 	SkuName string `protobuf:"bytes,7,opt,name=sku_name,json=skuName,proto3" json:"sku_name,omitempty"`
 	// 訂單項目當時的商品圖；沒有時不設。
-	ItemImage *v1alpha1.Image `protobuf:"bytes,8,opt,name=item_image,json=itemImage,proto3" json:"item_image,omitempty"`
-	// 下單當時的單價，新台幣元。
-	Price      int64                  `protobuf:"varint,9,opt,name=price,proto3" json:"price,omitempty"`
+	ItemImage  *v1alpha1.Image        `protobuf:"bytes,8,opt,name=item_image,json=itemImage,proto3" json:"item_image,omitempty"`
+	Price      *money.Money           `protobuf:"bytes,9,opt,name=price,proto3" json:"price,omitempty"`
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	// 店家的回覆；還沒有回覆或回覆被下架時不設。
 	Reply  *ReviewReply  `protobuf:"bytes,11,opt,name=reply,proto3,oneof" json:"reply,omitempty"`
@@ -258,11 +258,11 @@ func (x *Review) GetItemImage() *v1alpha1.Image {
 	return nil
 }
 
-func (x *Review) GetPrice() int64 {
+func (x *Review) GetPrice() *money.Money {
 	if x != nil {
 		return x.Price
 	}
-	return 0
+	return nil
 }
 
 func (x *Review) GetCreateTime() *timestamppb.Timestamp {
@@ -1397,7 +1397,7 @@ var File_hawkr_review_v1alpha1_review_proto protoreflect.FileDescriptor
 
 const file_hawkr_review_v1alpha1_review_proto_rawDesc = "" +
 	"\n" +
-	"\"hawkr/review/v1alpha1/review.proto\x12\x15hawkr.review.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!hawkr/common/v1alpha1/image.proto\"p\n" +
+	"\"hawkr/review/v1alpha1/review.proto\x12\x15hawkr.review.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\x1a!hawkr/common/v1alpha1/image.proto\"p\n" +
 	"\fReviewAuthor\x12\x1c\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\x03H\x00R\x04name\x88\x01\x01\x129\n" +
 	"\x06avatar\x18\x02 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\x06avatarB\a\n" +
@@ -1405,7 +1405,7 @@ const file_hawkr_review_v1alpha1_review_proto_rawDesc = "" +
 	"\vReviewReply\x12\x1d\n" +
 	"\acontent\x18\x01 \x01(\tB\x03\xe0A\x03R\acontent\x12>\n" +
 	"\n" +
-	"reply_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\treplyTime\"\xb7\x05\n" +
+	"reply_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\treplyTime\"\xcb\x05\n" +
 	"\x06Review\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\"\n" +
 	"\n" +
@@ -1416,8 +1416,8 @@ const file_hawkr_review_v1alpha1_review_proto_rawDesc = "" +
 	"\x06images\x18\x06 \x03(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\x06images\x12\x1e\n" +
 	"\bsku_name\x18\a \x01(\tB\x03\xe0A\x03R\askuName\x12@\n" +
 	"\n" +
-	"item_image\x18\b \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\titemImage\x12\x19\n" +
-	"\x05price\x18\t \x01(\x03B\x03\xe0A\x03R\x05price\x12@\n" +
+	"item_image\x18\b \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\titemImage\x12-\n" +
+	"\x05price\x18\t \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x05price\x12@\n" +
 	"\vcreate_time\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"createTime\x12B\n" +
@@ -1559,47 +1559,49 @@ var file_hawkr_review_v1alpha1_review_proto_goTypes = []any{
 	(*ListOwnStoreReviewsResponse)(nil),   // 21: hawkr.review.v1alpha1.ListOwnStoreReviewsResponse
 	(*v1alpha1.Image)(nil),                // 22: hawkr.common.v1alpha1.Image
 	(*timestamppb.Timestamp)(nil),         // 23: google.protobuf.Timestamp
+	(*money.Money)(nil),                   // 24: google.type.Money
 }
 var file_hawkr_review_v1alpha1_review_proto_depIdxs = []int32{
 	22, // 0: hawkr.review.v1alpha1.ReviewAuthor.avatar:type_name -> hawkr.common.v1alpha1.Image
 	23, // 1: hawkr.review.v1alpha1.ReviewReply.reply_time:type_name -> google.protobuf.Timestamp
 	22, // 2: hawkr.review.v1alpha1.Review.images:type_name -> hawkr.common.v1alpha1.Image
 	22, // 3: hawkr.review.v1alpha1.Review.item_image:type_name -> hawkr.common.v1alpha1.Image
-	23, // 4: hawkr.review.v1alpha1.Review.create_time:type_name -> google.protobuf.Timestamp
-	1,  // 5: hawkr.review.v1alpha1.Review.reply:type_name -> hawkr.review.v1alpha1.ReviewReply
-	0,  // 6: hawkr.review.v1alpha1.Review.author:type_name -> hawkr.review.v1alpha1.ReviewAuthor
-	2,  // 7: hawkr.review.v1alpha1.ListProductReviewsResponse.reviews:type_name -> hawkr.review.v1alpha1.Review
-	2,  // 8: hawkr.review.v1alpha1.ListStoreReviewsResponse.reviews:type_name -> hawkr.review.v1alpha1.Review
-	8,  // 9: hawkr.review.v1alpha1.GetStoreReviewStatsResponse.distribution:type_name -> hawkr.review.v1alpha1.RatingCount
-	8,  // 10: hawkr.review.v1alpha1.GetProductReviewStatsResponse.distribution:type_name -> hawkr.review.v1alpha1.RatingCount
-	2,  // 11: hawkr.review.v1alpha1.GetReviewResponse.review:type_name -> hawkr.review.v1alpha1.Review
-	2,  // 12: hawkr.review.v1alpha1.ReplyReviewResponse.review:type_name -> hawkr.review.v1alpha1.Review
-	2,  // 13: hawkr.review.v1alpha1.CreateReviewResponse.review:type_name -> hawkr.review.v1alpha1.Review
-	2,  // 14: hawkr.review.v1alpha1.ListMyReviewsResponse.reviews:type_name -> hawkr.review.v1alpha1.Review
-	2,  // 15: hawkr.review.v1alpha1.ListOwnStoreReviewsResponse.reviews:type_name -> hawkr.review.v1alpha1.Review
-	3,  // 16: hawkr.review.v1alpha1.ReviewPublicService.ListProductReviews:input_type -> hawkr.review.v1alpha1.ListProductReviewsRequest
-	5,  // 17: hawkr.review.v1alpha1.ReviewPublicService.ListStoreReviews:input_type -> hawkr.review.v1alpha1.ListStoreReviewsRequest
-	7,  // 18: hawkr.review.v1alpha1.ReviewPublicService.GetStoreReviewStats:input_type -> hawkr.review.v1alpha1.GetStoreReviewStatsRequest
-	10, // 19: hawkr.review.v1alpha1.ReviewPublicService.GetProductReviewStats:input_type -> hawkr.review.v1alpha1.GetProductReviewStatsRequest
-	12, // 20: hawkr.review.v1alpha1.ReviewAppService.GetReview:input_type -> hawkr.review.v1alpha1.GetReviewRequest
-	14, // 21: hawkr.review.v1alpha1.ReviewAppService.ReplyReview:input_type -> hawkr.review.v1alpha1.ReplyReviewRequest
-	16, // 22: hawkr.review.v1alpha1.ReviewAppService.CreateReview:input_type -> hawkr.review.v1alpha1.CreateReviewRequest
-	18, // 23: hawkr.review.v1alpha1.ReviewAppService.ListMyReviews:input_type -> hawkr.review.v1alpha1.ListMyReviewsRequest
-	20, // 24: hawkr.review.v1alpha1.ReviewAppService.ListOwnStoreReviews:input_type -> hawkr.review.v1alpha1.ListOwnStoreReviewsRequest
-	4,  // 25: hawkr.review.v1alpha1.ReviewPublicService.ListProductReviews:output_type -> hawkr.review.v1alpha1.ListProductReviewsResponse
-	6,  // 26: hawkr.review.v1alpha1.ReviewPublicService.ListStoreReviews:output_type -> hawkr.review.v1alpha1.ListStoreReviewsResponse
-	9,  // 27: hawkr.review.v1alpha1.ReviewPublicService.GetStoreReviewStats:output_type -> hawkr.review.v1alpha1.GetStoreReviewStatsResponse
-	11, // 28: hawkr.review.v1alpha1.ReviewPublicService.GetProductReviewStats:output_type -> hawkr.review.v1alpha1.GetProductReviewStatsResponse
-	13, // 29: hawkr.review.v1alpha1.ReviewAppService.GetReview:output_type -> hawkr.review.v1alpha1.GetReviewResponse
-	15, // 30: hawkr.review.v1alpha1.ReviewAppService.ReplyReview:output_type -> hawkr.review.v1alpha1.ReplyReviewResponse
-	17, // 31: hawkr.review.v1alpha1.ReviewAppService.CreateReview:output_type -> hawkr.review.v1alpha1.CreateReviewResponse
-	19, // 32: hawkr.review.v1alpha1.ReviewAppService.ListMyReviews:output_type -> hawkr.review.v1alpha1.ListMyReviewsResponse
-	21, // 33: hawkr.review.v1alpha1.ReviewAppService.ListOwnStoreReviews:output_type -> hawkr.review.v1alpha1.ListOwnStoreReviewsResponse
-	25, // [25:34] is the sub-list for method output_type
-	16, // [16:25] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	24, // 4: hawkr.review.v1alpha1.Review.price:type_name -> google.type.Money
+	23, // 5: hawkr.review.v1alpha1.Review.create_time:type_name -> google.protobuf.Timestamp
+	1,  // 6: hawkr.review.v1alpha1.Review.reply:type_name -> hawkr.review.v1alpha1.ReviewReply
+	0,  // 7: hawkr.review.v1alpha1.Review.author:type_name -> hawkr.review.v1alpha1.ReviewAuthor
+	2,  // 8: hawkr.review.v1alpha1.ListProductReviewsResponse.reviews:type_name -> hawkr.review.v1alpha1.Review
+	2,  // 9: hawkr.review.v1alpha1.ListStoreReviewsResponse.reviews:type_name -> hawkr.review.v1alpha1.Review
+	8,  // 10: hawkr.review.v1alpha1.GetStoreReviewStatsResponse.distribution:type_name -> hawkr.review.v1alpha1.RatingCount
+	8,  // 11: hawkr.review.v1alpha1.GetProductReviewStatsResponse.distribution:type_name -> hawkr.review.v1alpha1.RatingCount
+	2,  // 12: hawkr.review.v1alpha1.GetReviewResponse.review:type_name -> hawkr.review.v1alpha1.Review
+	2,  // 13: hawkr.review.v1alpha1.ReplyReviewResponse.review:type_name -> hawkr.review.v1alpha1.Review
+	2,  // 14: hawkr.review.v1alpha1.CreateReviewResponse.review:type_name -> hawkr.review.v1alpha1.Review
+	2,  // 15: hawkr.review.v1alpha1.ListMyReviewsResponse.reviews:type_name -> hawkr.review.v1alpha1.Review
+	2,  // 16: hawkr.review.v1alpha1.ListOwnStoreReviewsResponse.reviews:type_name -> hawkr.review.v1alpha1.Review
+	3,  // 17: hawkr.review.v1alpha1.ReviewPublicService.ListProductReviews:input_type -> hawkr.review.v1alpha1.ListProductReviewsRequest
+	5,  // 18: hawkr.review.v1alpha1.ReviewPublicService.ListStoreReviews:input_type -> hawkr.review.v1alpha1.ListStoreReviewsRequest
+	7,  // 19: hawkr.review.v1alpha1.ReviewPublicService.GetStoreReviewStats:input_type -> hawkr.review.v1alpha1.GetStoreReviewStatsRequest
+	10, // 20: hawkr.review.v1alpha1.ReviewPublicService.GetProductReviewStats:input_type -> hawkr.review.v1alpha1.GetProductReviewStatsRequest
+	12, // 21: hawkr.review.v1alpha1.ReviewAppService.GetReview:input_type -> hawkr.review.v1alpha1.GetReviewRequest
+	14, // 22: hawkr.review.v1alpha1.ReviewAppService.ReplyReview:input_type -> hawkr.review.v1alpha1.ReplyReviewRequest
+	16, // 23: hawkr.review.v1alpha1.ReviewAppService.CreateReview:input_type -> hawkr.review.v1alpha1.CreateReviewRequest
+	18, // 24: hawkr.review.v1alpha1.ReviewAppService.ListMyReviews:input_type -> hawkr.review.v1alpha1.ListMyReviewsRequest
+	20, // 25: hawkr.review.v1alpha1.ReviewAppService.ListOwnStoreReviews:input_type -> hawkr.review.v1alpha1.ListOwnStoreReviewsRequest
+	4,  // 26: hawkr.review.v1alpha1.ReviewPublicService.ListProductReviews:output_type -> hawkr.review.v1alpha1.ListProductReviewsResponse
+	6,  // 27: hawkr.review.v1alpha1.ReviewPublicService.ListStoreReviews:output_type -> hawkr.review.v1alpha1.ListStoreReviewsResponse
+	9,  // 28: hawkr.review.v1alpha1.ReviewPublicService.GetStoreReviewStats:output_type -> hawkr.review.v1alpha1.GetStoreReviewStatsResponse
+	11, // 29: hawkr.review.v1alpha1.ReviewPublicService.GetProductReviewStats:output_type -> hawkr.review.v1alpha1.GetProductReviewStatsResponse
+	13, // 30: hawkr.review.v1alpha1.ReviewAppService.GetReview:output_type -> hawkr.review.v1alpha1.GetReviewResponse
+	15, // 31: hawkr.review.v1alpha1.ReviewAppService.ReplyReview:output_type -> hawkr.review.v1alpha1.ReplyReviewResponse
+	17, // 32: hawkr.review.v1alpha1.ReviewAppService.CreateReview:output_type -> hawkr.review.v1alpha1.CreateReviewResponse
+	19, // 33: hawkr.review.v1alpha1.ReviewAppService.ListMyReviews:output_type -> hawkr.review.v1alpha1.ListMyReviewsResponse
+	21, // 34: hawkr.review.v1alpha1.ReviewAppService.ListOwnStoreReviews:output_type -> hawkr.review.v1alpha1.ListOwnStoreReviewsResponse
+	26, // [26:35] is the sub-list for method output_type
+	17, // [17:26] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_review_v1alpha1_review_proto_init() }

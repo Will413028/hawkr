@@ -39,12 +39,21 @@ describe("anonymous reviewer", () => {
 
 describe("viewer's own review", () => {
 	it("carries is_mine from the wire to every view model", () => {
-		const wire = create(ReviewSchema, { id: "r", isMine: true });
+		const wire = create(ReviewSchema, {
+			id: "r",
+			isMine: true,
+			price: { currencyCode: "TWD", units: BigInt(100) },
+		});
 		const r = reviewFromWire(wire);
 		expect(r.isMine).toBe(true);
-		expect(reviewFromWire(create(ReviewSchema, { id: "r" })).isMine).toBe(
-			false,
-		);
+		expect(
+			reviewFromWire(
+				create(ReviewSchema, {
+					id: "r",
+					price: { currencyCode: "TWD", units: BigInt(100) },
+				}),
+			).isMine,
+		).toBe(false);
 		expect(mapLiveReviews({ reviews: [r], total: 1 }).reviews[0].isMine).toBe(
 			true,
 		);

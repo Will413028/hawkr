@@ -20,6 +20,9 @@ func TestReplayIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 1000)
+	if got := f.customerCurrency(f.storeA, buyer1); got != "TWD" {
+		t.Fatalf("客戶列的 currency=%q，預期店家的幣別 TWD", got)
+	}
 	if ok, err := f.order("evt-1", "O1", f.storeA, buyer1, 1000); err != nil || ok {
 		t.Fatalf("重放的 order.completed：recorded=%v err=%v，預期 false、nil", ok, err)
 	}

@@ -207,7 +207,7 @@ func TestGetCustomer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.StoreID != f.storeA || c.BuyerID != buyer1 || c.Type != crm.TypeNormal || c.TotalSpent != 1000 || c.OrderCount != 2 || c.FirstOrderAt.IsZero() {
+	if c.StoreID != f.storeA || c.BuyerID != buyer1 || c.Type != crm.TypeNormal || c.TotalSpent != 1000 || c.Currency != "TWD" || c.OrderCount != 2 || c.FirstOrderAt.IsZero() {
 		t.Fatalf("customer = %+v", c)
 	}
 	if len(c.Tags) != 2 || c.Tags[0].Name != "乙" && c.Tags[0].Name != "甲" {

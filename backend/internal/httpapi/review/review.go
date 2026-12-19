@@ -188,6 +188,7 @@ func (p *presenter) toReviews(ctx context.Context, in []review.Review, withOrder
 }
 
 func (p *presenter) toReview(r review.Review, d buyer.Display, withOrder bool, viewer int64) (*pb.Review, error) {
+	amounts := rpc.NewAmounts(r.Currency)
 	out := &pb.Review{
 		Id:         r.ID.String(),
 		ProductId:  r.ProductID.String(),
@@ -195,10 +196,13 @@ func (p *presenter) toReview(r review.Review, d buyer.Display, withOrder bool, v
 		Rating:     int32(r.Rating), //nolint:gosec // 評價分數由 reviews_rating_check 保證 1 到 5
 		Content:    r.Content,
 		SkuName:    r.SkuName,
-		Price:      r.Price,
+		Price:      amounts.Of(r.Price),
 		CreateTime: timestamppb.New(r.CreatedAt),
 		Author:     &pb.ReviewAuthor{},
 		IsMine:     viewer > 0 && r.BuyerID == viewer,
+	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
 	}
 	for _, img := range r.Images {
 		im, err := p.image(img.ObjectKey)

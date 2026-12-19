@@ -32,8 +32,8 @@ describe("buyer list cursor", () => {
 		});
 		rpc.listSpendingRecords.mockResolvedValue({
 			records: [],
-			totalSpent: 0,
-			totalRefunded: 0,
+			totalSpent: { currencyCode: "TWD", units: BigInt(0), nanos: 0 },
+			totalRefunded: { currencyCode: "TWD", units: BigInt(0), nanos: 0 },
 			nextPageToken: "r2",
 		});
 
@@ -89,19 +89,19 @@ describe("buyer list cursor", () => {
 			records: [
 				{
 					orderNumber: "O1",
-					amount: 1190,
-					refundedAmount: 0,
+					amount: { currencyCode: "TWD", units: BigInt(1190), nanos: 0 },
+					refundedAmount: { currencyCode: "TWD", units: BigInt(0), nanos: 0 },
 					couponApplied: true,
 				},
 				{
 					orderNumber: "O2",
-					amount: 705,
-					refundedAmount: 0,
+					amount: { currencyCode: "TWD", units: BigInt(705), nanos: 0 },
+					refundedAmount: { currencyCode: "TWD", units: BigInt(0), nanos: 0 },
 					couponApplied: false,
 				},
 			],
-			totalSpent: 1895,
-			totalRefunded: 0,
+			totalSpent: { currencyCode: "TWD", units: BigInt(1895), nanos: 0 },
+			totalRefunded: { currencyCode: "TWD", units: BigInt(0), nanos: 0 },
 			nextPageToken: "",
 		});
 		const result = await fetchSpendingRecords({ sellerId: "9" });

@@ -19,6 +19,7 @@ import {
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
 import { AccountEmptyStateIcon } from "@/features/account/components/AccountEmptyIcon";
+import { productCardPriceRange } from "@/lib/favorites/price";
 import {
 	browsableFavorites,
 	isUnreachableFavorite,
@@ -125,6 +126,7 @@ export default function FavoritesClient() {
 									const productId = product?.id ?? "";
 									const productName = product?.name ?? "";
 									const productImage = imageUri(product?.image, "card");
+									const priceRange = productCardPriceRange(product);
 									const store = product?.store;
 									const sellerName = store?.name;
 									const sellerLogo = imageUri(store?.logo, "avatar");
@@ -181,10 +183,7 @@ export default function FavoritesClient() {
 												) : null}
 												<div className="flex items-baseline justify-between gap-1.5 mt-0.5">
 													<span className="text-[color:var(--color-brand-primary-strong)] font-extrabold text-[length:0.9375rem] tabular-nums">
-														{formatPriceRange(
-															Number(product?.minPrice),
-															Number(product?.maxPrice),
-														)}
+														{formatPriceRange(priceRange.min, priceRange.max)}
 													</span>
 													{typeof product?.rating === "number" &&
 													product.rating > 0 ? (

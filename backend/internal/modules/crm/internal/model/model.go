@@ -60,6 +60,7 @@ type Customer struct {
 	BuyerID      int64
 	Type         CustomerType
 	TotalSpent   int64
+	Currency     string
 	OrderCount   int32
 	FirstOrderAt time.Time
 	Tags         []Tag

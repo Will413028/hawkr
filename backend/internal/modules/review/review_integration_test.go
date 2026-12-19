@@ -228,7 +228,7 @@ func TestRD6SnapshotComesFromTheOrderItem(t *testing.T) {
 	b := f.newBuyer(t)
 	it := f.order(b, storeID, 700)
 	r := must[review.Review](t)(f.module.Submit(ctx, review.SubmitInput{BuyerID: b.BuyerID, OrderNo: it.orderNo, OrderItemID: it.itemID, Rating: 5}))
-	if r.ProductID != pid(700) || r.StoreID != storeID || r.SkuName != "紅茶 100g" || r.Price != 120 || r.ItemImageKey == nil || *r.ItemImageKey != "order/img.jpg" {
+	if r.ProductID != pid(700) || r.StoreID != storeID || r.SkuName != "紅茶 100g" || r.Price != 120 || r.Currency != "TWD" || r.ItemImageKey == nil || *r.ItemImageKey != "order/img.jpg" {
 		t.Fatalf("快照要等於訂單項目：%+v", r)
 	}
 	f.orders.mu.Lock()

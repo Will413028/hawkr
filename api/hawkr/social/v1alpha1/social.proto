@@ -13,6 +13,7 @@ import "google/api/field_behavior.proto";
 import "google/api/field_info.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
 import "hawkr/common/v1alpha1/image.proto";
 import "hawkr/common/v1alpha1/policy_category.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
@@ -322,9 +323,8 @@ message PostProduct {
   string name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 商品圖，沒有圖時不設。
   hawkr.common.v1alpha1.Image image = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 規格中最低與最高的價格，新台幣元。
-  int64 min_price = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
-  int64 max_price = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money min_price = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money max_price = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 現在可以購買；下架或售完時是 false（只有店主讀自己的貼文看得到下架的商品）。
   bool available = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

@@ -2,6 +2,7 @@ package buyer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"sort"
@@ -15,6 +16,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"google.golang.org/protobuf/proto"
 )
 
 type fakeOrders struct {
@@ -61,6 +63,7 @@ func TestMemberCardsSpentOrderAndEqualTotalsPaging(t *testing.T) {
 	orders := &fakeOrders{summaries: []MerchantSummary{{StoreID: 1, Spent: 30}, {StoreID: 3, Spent: 10}, {StoreID: 2, Spent: 50, Refunded: 20}, {StoreID: 4, Spent: 40, Refunded: 10}}}
 	h, ctx := membershipFixture(t, orders, []seller.StoreCard{openStoreCard(1, "a", ""), openStoreCard(2, "b", ""), openStoreCard(3, "c", ""), openStoreCard(4, "d", "")})
 	want := []string{"4", "2", "1", "3"}
+	wantSpent := map[string]int64{"4": 30, "2": 30, "1": 30, "3": 10}
 	var got []string
 	var token string
 	for range want {
@@ -68,7 +71,11 @@ func TestMemberCardsSpentOrderAndEqualTotalsPaging(t *testing.T) {
 		if err != nil || len(resp.Msg.GetMemberCards()) != 1 {
 			t.Fatalf("page=%v err=%v", resp, err)
 		}
-		got = append(got, resp.Msg.GetMemberCards()[0].GetStore().GetId())
+		card := resp.Msg.GetMemberCards()[0]
+		if !proto.Equal(card.GetTotalSpent(), usd(wantSpent[card.GetStore().GetId()])) {
+			t.Fatalf("card %s total_spent=%v", card.GetStore().GetId(), card.GetTotalSpent())
+		}
+		got = append(got, card.GetStore().GetId())
 		token = resp.Msg.GetNextPageToken()
 	}
 	if token != "" || fmt.Sprint(got) != fmt.Sprint(want) {
@@ -91,10 +98,13 @@ func TestSpendingRecordsWalkAndKeyset(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if resp.Msg.GetTotalSpent() != 2010 || resp.Msg.GetTotalRefunded() != 402 {
-			t.Fatalf("totals=%d/%d", resp.Msg.GetTotalSpent(), resp.Msg.GetTotalRefunded())
+		if !proto.Equal(resp.Msg.GetTotalSpent(), usd(2010)) || !proto.Equal(resp.Msg.GetTotalRefunded(), usd(402)) {
+			t.Fatalf("totals=%v/%v", resp.Msg.GetTotalSpent(), resp.Msg.GetTotalRefunded())
 		}
 		for _, row := range resp.Msg.GetRecords() {
+			if !proto.Equal(row.GetAmount(), usd(10)) || !proto.Equal(row.GetRefundedAmount(), usd(2)) {
+				t.Fatalf("record %s amount=%v refunded=%v", row.GetOrderNumber(), row.GetAmount(), row.GetRefundedAmount())
+			}
 			got = append(got, row.GetOrderNumber())
 		}
 		token = resp.Msg.GetNextPageToken()
@@ -135,5 +145,21 @@ func TestSpendingRecordsRejectsChangedTotal(t *testing.T) {
 	_, err := h.ListSpendingRecords(ctx, connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"}))
 	if apperr.KindOf(err) != apperr.KindUnavailable {
 		t.Fatalf("changed total: %v", err)
+	}
+}
+
+func TestMembershipFailsWhenTheStoreCurrencyCannotBeRead(t *testing.T) {
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	orders := &fakeOrders{
+		summaries: []MerchantSummary{{StoreID: 1, Spent: 30}},
+		records:   map[int64][]SpendingRecord{3: {{OrderNo: "O1", OrderTime: time.Now(), Amount: 1}}},
+	}
+	stores := fakeStores{cards: []seller.StoreCard{openStoreCard(1, "a", "")}, currencyErr: errors.New("seller 無回應")}
+	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1}}, rpc.Images{}, Ports{Orders: orders, Stores: stores, CRM: fakeCRM{}}, testStats(&countedRatings{}))
+	if _, err := h.ListMemberCards(ctx, connect.NewRequest(&pb.ListMemberCardsRequest{})); apperr.KindOf(err) != apperr.KindUnavailable {
+		t.Fatalf("member cards: %v", err)
+	}
+	if _, err := h.ListSpendingRecords(ctx, connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"})); apperr.KindOf(err) != apperr.KindUnavailable {
+		t.Fatalf("spending records: %v", err)
 	}
 }

@@ -48,13 +48,17 @@ func (a socialCards) Cards(ctx context.Context, ids []uuid.UUID, includeInactive
 	}
 	out := make(map[uuid.UUID]httpsocial.ProductInfo, len(items))
 	for id, item := range items {
-		out[id] = httpsocial.ProductInfo{
-			ID: item.ID, StoreID: item.StoreID, Name: item.Title, ImageKey: item.CoverKey,
-			MinPrice: item.MinPrice, MaxPrice: item.MaxPrice,
-			Available: item.Visible && item.Status == catalog.StatusActive && item.TotalStock > 0,
-		}
+		out[id] = socialProductInfo(item)
 	}
 	return out, nil
+}
+
+func socialProductInfo(item catalog.ProductCard) httpsocial.ProductInfo {
+	return httpsocial.ProductInfo{
+		ID: item.ID, StoreID: item.StoreID, Name: item.Title, ImageKey: item.CoverKey,
+		MinPrice: item.MinPrice, MaxPrice: item.MaxPrice, Currency: item.Currency,
+		Available: item.Visible && item.Status == catalog.StatusActive && item.TotalStock > 0,
+	}
 }
 
 type noStoreBlocks struct{}

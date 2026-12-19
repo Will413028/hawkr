@@ -3,6 +3,7 @@ import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catal
 import type { StoreCard } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import { buyerAppClient } from "../connect/buyer";
 import { imageUri } from "../media/image";
+import { minorUnitsOrZero } from "../money/minor-units";
 
 export interface HistoryItem {
 	id: string;
@@ -48,8 +49,8 @@ export async function fetchHistory({
 				productName: product?.name ?? "",
 				imageKey: imageUri(product?.image, "card"),
 				imageUrl: imageUri(product?.image, "card"),
-				minPrice: String(product?.minPrice ?? 0),
-				maxPrice: String(product?.maxPrice ?? 0),
+				minPrice: String(minorUnitsOrZero(product?.minPrice)),
+				maxPrice: String(minorUnitsOrZero(product?.maxPrice)),
 				rating: String(product?.rating ?? ""),
 				sellerId: product?.storeId ?? "",
 				sellerName: store?.name ?? "",

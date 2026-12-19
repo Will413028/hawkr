@@ -100,6 +100,11 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 		return model.Review{}, model.WithReason(apperr.FailedPrecondition("the order item has no product"), model.ReasonItemHasNoProduct)
 	}
 
+	orderStore, err := s.d.Stores.Store(ctx, order.StoreID)
+	if err != nil {
+		return model.Review{}, apperr.WithCause(apperr.Unavailable("%s", text.ReviewOrderUnavailable(l)), err)
+	}
+
 	var uploader media.Uploader
 	if len(in.StagedTokens) > 0 {
 		accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, in.BuyerID)
@@ -122,7 +127,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 		id := s.d.NewID()
 		row, err := q.InsertReview(ctx, store.InsertReviewParams{
 			ID: id, OrderNo: order.OrderNo, OrderItemID: item.OrderItemID, BuyerID: in.BuyerID, StoreID: order.StoreID, ProductID: item.ProductID,
-			Rating: rating, Content: optional(content), SkuName: item.SkuName, ItemImageKey: optional(item.ImageKey), Price: item.Price, CreatedAt: now,
+			Rating: rating, Content: optional(content), SkuName: item.SkuName, ItemImageKey: optional(item.ImageKey), Price: item.Price, Currency: orderStore.Currency, CreatedAt: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return model.WithReason(apperr.AlreadyExists("the order item has already been reviewed"), model.ReasonAlreadyExists)

@@ -3,6 +3,7 @@ import type { Review as WireReview } from "@hawkr/api/gen/hawkr/review/v1alpha1/
 import { reviewAppClient, reviewPublicClient } from "../connect/review";
 import type { PublicTransportOptions } from "../connect/transport";
 import { imageUri } from "../media/image";
+import { minorNumber } from "../money/minor-units";
 
 export interface ReviewReply {
 	content: string;
@@ -76,7 +77,7 @@ export function reviewFromWire(wire: WireReview): Review {
 		}),
 		skuName: wire.skuName,
 		productImageUrl: imageUri(wire.itemImage, "thumb"),
-		price: Number(wire.price),
+		price: minorNumber(wire.price),
 		reply: wire.reply
 			? {
 					content: wire.reply.content,

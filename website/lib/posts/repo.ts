@@ -4,6 +4,7 @@ import {
 } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { imageUri } from "@/lib/media/image";
 import { placeholders } from "@/lib/media/public-assets";
+import { minorNumber } from "@/lib/money/minor-units";
 import { formatPriceRange } from "@/lib/products/pricing";
 import type {
 	PostDetail,
@@ -39,7 +40,10 @@ export function postProductOf(post: Post): PostProductData | null {
 		id: product.id,
 		imageKey: imageUri(product.image, "thumb") ?? "",
 		name: product.name,
-		price: formatPriceRange(Number(product.minPrice), Number(product.maxPrice)),
+		price: formatPriceRange(
+			minorNumber(product.minPrice),
+			minorNumber(product.maxPrice),
+		),
 	};
 }
 

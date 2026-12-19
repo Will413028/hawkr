@@ -16,6 +16,7 @@ type ProductInfo struct {
 	ImageKey     string
 	MinPrice     int64
 	MaxPrice     int64
+	Currency     string
 	Rating       *float32
 	Availability catalog.Availability
 	Visible      bool
@@ -56,6 +57,7 @@ type Skus interface {
 type Stores interface {
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
 	PublicStores(ctx context.Context, storeIDs []int64) ([]seller.Store, error)
+	StoreCurrency(ctx context.Context, storeID int64) (string, error)
 }
 
 type Orders interface {

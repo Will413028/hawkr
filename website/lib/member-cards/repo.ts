@@ -2,6 +2,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { StoreCard } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import { buyerAppClient } from "../connect/buyer";
 import { imageUri } from "../media/image";
+import { minorNumber } from "../money/minor-units";
 
 export interface MemberCard {
 	sellerId: string;
@@ -67,7 +68,7 @@ export async function fetchMemberCards({
 			coverUrl: imageUri(card.store?.coverImage, "card") ?? "",
 			storeCode: card.store?.storeCode ?? "",
 			store: card.store,
-			totalSpending: String(card.totalSpent),
+			totalSpending: String(minorNumber(card.totalSpent)),
 			isVip: card.vip,
 		})),
 		nextPageToken: result.nextPageToken,
@@ -94,12 +95,12 @@ export async function fetchSpendingRecords({
 				? timestampDate(record.orderTime).toISOString()
 				: "",
 			orderSn: record.orderNumber,
-			amount: String(record.amount),
-			refund: String(record.refundedAmount),
+			amount: String(minorNumber(record.amount)),
+			refund: String(minorNumber(record.refundedAmount)),
 			hasCoupon: record.couponApplied,
 		})),
-		totalSpending: String(result.totalSpent),
-		totalRefund: String(result.totalRefunded),
+		totalSpending: String(minorNumber(result.totalSpent)),
+		totalRefund: String(minorNumber(result.totalRefunded)),
 		nextPageToken: result.nextPageToken,
 	};
 }

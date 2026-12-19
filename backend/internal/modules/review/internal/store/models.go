@@ -82,6 +82,7 @@ type ReviewReview struct {
 	CreatedAt    time.Time
 	ReplyContent *string
 	RepliedAt    *time.Time
+	Currency     string
 }
 
 type ReviewReviewImage struct {

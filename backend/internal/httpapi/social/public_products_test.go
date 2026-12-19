@@ -9,12 +9,23 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
+	"google.golang.org/protobuf/proto"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 )
+
+func usd(minor int64) *moneypb.Money {
+	m, err := money.ToProto("USD", minor)
+	if err != nil {
+		panic(err)
+	}
+	return m
+}
 
 var (
 	prod90  = uuid.UUID{15: 90}
@@ -32,8 +43,8 @@ func TestPostsCarryTheProductSummaryFromOneBatchCall(t *testing.T) {
 		withProduct(post(5), prod90), withProduct(post(5), prod91), withProduct(post(5), prod90), withProduct(post(5), prod404), post(5),
 	}}}
 	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{
-		prod90: {ID: prod90, StoreID: 5, Name: "Tea", ImageKey: "p/90.jpg", MinPrice: 100, MaxPrice: 150, Available: true},
-		prod91: {ID: prod91, StoreID: 5, Name: "Sold out", MinPrice: 200, MaxPrice: 200},
+		prod90: {ID: prod90, Currency: "USD", StoreID: 5, Name: "Tea", ImageKey: "p/90.jpg", MinPrice: 100, MaxPrice: 150, Available: true},
+		prod91: {ID: prod91, Currency: "TWD", StoreID: 5, Name: "Sold out", MinPrice: 200, MaxPrice: 200},
 	}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
 	resp, err := h.ListPosts(asBuyer(t.Context()), connect.NewRequest(&pb.ListPostsRequest{}))
@@ -47,7 +58,7 @@ func TestPostsCarryTheProductSummaryFromOneBatchCall(t *testing.T) {
 		t.Fatal("公開讀取不補下架的商品")
 	}
 	posts := resp.Msg.GetPosts()
-	if got := posts[0].GetProduct(); got.GetId() != prod90.String() || got.GetName() != "Tea" || got.GetMinPrice() != 100 || got.GetMaxPrice() != 150 || !got.GetAvailable() || got.GetImage() == nil {
+	if got := posts[0].GetProduct(); got.GetId() != prod90.String() || got.GetName() != "Tea" || !proto.Equal(got.GetMinPrice(), usd(100)) || !proto.Equal(got.GetMaxPrice(), usd(150)) || !got.GetAvailable() || got.GetImage() == nil {
 		t.Fatalf("商品摘要：%v", got)
 	}
 	if got := posts[1].GetProduct(); got.GetName() != "Sold out" || got.GetAvailable() || got.GetImage() != nil {
@@ -63,7 +74,7 @@ func TestPostsCarryTheProductSummaryFromOneBatchCall(t *testing.T) {
 
 func TestGetPostCarriesTheProductSummary(t *testing.T) {
 	r := &fakeReads{post: withProduct(post(5), prod90)}
-	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{prod90: {ID: prod90, Name: "Tea", MinPrice: 100, MaxPrice: 100, Available: true}}}
+	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{prod90: {ID: prod90, Currency: "TWD", Name: "Tea", MinPrice: 100, MaxPrice: 100, Available: true}}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
 	resp, err := h.GetPost(asBuyer(t.Context()), connect.NewRequest(&pb.GetPostRequest{PostId: r.post.ID.String()}))
 	if err != nil {
@@ -101,7 +112,7 @@ func TestProductLookupFailureDegradesTheReadToNoProduct(t *testing.T) {
 }
 
 func TestOwnerReadsAskForInactiveProductsToo(t *testing.T) {
-	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{prod90: {ID: prod90, Name: "Hidden", Available: false}}}
+	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{prod90: {ID: prod90, Currency: "TWD", Name: "Hidden", Available: false}}}
 	h := &presenter{buyers: fakeBuyers{}, stores: &fakeStores{}, products: products, ownerView: true, images: mustImages(t), webOrigin: mustWeb(t), liked: noViewerLikes, log: slog.New(slog.DiscardHandler)}
 	out, err := h.toPosts(t.Context(), social.Caller{}, []social.Post{withProduct(post(5), prod90)})
 	if err != nil {
@@ -115,7 +126,7 @@ func TestOwnerReadsAskForInactiveProductsToo(t *testing.T) {
 func TestProductWithABadImageKeyKeepsTheSummaryWithoutTheImage(t *testing.T) {
 	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(5), prod90)}}}
 	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{
-		prod90: {ID: prod90, Name: "Tea", ImageKey: "https://legacy.example/p.jpg", MinPrice: 100, MaxPrice: 100, Available: true},
+		prod90: {ID: prod90, Currency: "TWD", Name: "Tea", ImageKey: "https://legacy.example/p.jpg", MinPrice: 100, MaxPrice: 100, Available: true},
 	}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
 	resp, err := h.ListPosts(asBuyer(t.Context()), connect.NewRequest(&pb.ListPostsRequest{}))

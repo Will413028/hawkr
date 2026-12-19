@@ -12,6 +12,8 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
+	"google.golang.org/protobuf/proto"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
@@ -21,7 +23,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 )
+
+func usd(minor int64) *moneypb.Money {
+	m, err := money.ToProto("USD", minor)
+	if err != nil {
+		panic(err)
+	}
+	return m
+}
 
 const (
 	callerAccount = 1
@@ -245,7 +256,7 @@ func sampleReview(id byte) review.Review {
 	return review.Review{
 		ID: uuid.UUID{id}, OrderNo: "ORD-1", OrderItemID: 501, BuyerID: 80, StoreID: 11, ProductID: pidU(31), Rating: 4, Content: "好吃",
 		Images:  []review.Image{{AssetID: uuid.UUID{0xa1}, ObjectKey: "reviews/a1.jpg"}, {AssetID: uuid.UUID{0xa2}, ObjectKey: "reviews/a2.jpg"}},
-		SkuName: "大份", ItemImageKey: &key, Price: 250, CreatedAt: at,
+		SkuName: "大份", ItemImageKey: &key, Price: 250, Currency: "USD", CreatedAt: at,
 		Reply: &review.Reply{Content: "謝謝", RepliedAt: at.Add(time.Hour)},
 	}
 }
@@ -265,7 +276,7 @@ func TestListProductReviewsMapsEveryFieldAndHidesOrderDetailsInThePublicView(t *
 	}
 	r := got[0]
 	if r.GetId() != (uuid.UUID{1}).String() || r.GetProductId() != pid(31) || r.GetStoreId() != "11" || r.GetRating() != 4 || r.GetContent() != "好吃" ||
-		r.GetSkuName() != "大份" || r.GetPrice() != 250 || !r.GetCreateTime().AsTime().Equal(at) {
+		r.GetSkuName() != "大份" || !proto.Equal(r.GetPrice(), usd(250)) || !r.GetCreateTime().AsTime().Equal(at) {
 		t.Errorf("基本欄位：%v", r)
 	}
 	if len(r.GetImages()) != 2 || r.GetImages()[0].GetUriTemplate() != "https://media.example.test/i/{preset}/reviews/a1.jpg" ||

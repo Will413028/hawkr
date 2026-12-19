@@ -109,6 +109,7 @@ type Review struct {
 	SkuName      string
 	ItemImageKey *string
 	Price        int64
+	Currency     string
 	CreatedAt    time.Time
 	Reply        *Reply
 }

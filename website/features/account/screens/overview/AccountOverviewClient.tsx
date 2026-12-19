@@ -8,6 +8,7 @@ import Link from "@/components/shared/Link";
 import MeasuresAccountEntry from "@/features/seller/measures/MeasuresAccountEntry";
 import { useZoneIdentity } from "@/lib/auth/zone-identity";
 import { formatTaipeiMonthDay as formatShortDate } from "@/lib/date/taipei";
+import { productCardPriceRange } from "@/lib/favorites/price";
 import { displayableFavorites } from "@/lib/favorites/visible";
 import {
 	useCoupons,
@@ -580,8 +581,8 @@ export default function AccountOverviewClient() {
 								const product = fav.product;
 								if (!product) return null;
 								const productImage = imageUri(product.image, "card");
-								const priceMin = Number(product.minPrice);
-								const priceMax = Number(product.maxPrice);
+								const { min: priceMin, max: priceMax } =
+									productCardPriceRange(product);
 								const priceLabel =
 									priceMin && priceMax && priceMin !== priceMax
 										? `NT$ ${priceMin.toLocaleString()} – ${priceMax.toLocaleString()}`

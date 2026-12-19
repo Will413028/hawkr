@@ -1,7 +1,7 @@
 
 -- name: InsertReview :one
-INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, item_image_key, price, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(order_no), sqlc.arg(order_item_id), sqlc.arg(buyer_id), sqlc.arg(store_id), sqlc.arg(product_id), sqlc.arg(rating), sqlc.narg(content), sqlc.arg(sku_name), sqlc.narg(item_image_key), sqlc.arg(price), sqlc.arg(created_at))
+INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, item_image_key, price, currency, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(order_no), sqlc.arg(order_item_id), sqlc.arg(buyer_id), sqlc.arg(store_id), sqlc.arg(product_id), sqlc.arg(rating), sqlc.narg(content), sqlc.arg(sku_name), sqlc.narg(item_image_key), sqlc.arg(price), sqlc.arg(currency), sqlc.arg(created_at))
 ON CONFLICT (order_item_id) DO NOTHING
 RETURNING *;
 

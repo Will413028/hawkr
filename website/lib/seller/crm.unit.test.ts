@@ -17,6 +17,7 @@ import {
 	type UpdateCustomerRequest,
 	type UpdateTagRequest,
 } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import { MoneyError } from "@hawkr/api/proto/money";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
 import {
@@ -33,6 +34,7 @@ import {
 	normalizeCustomerSort,
 	removeCustomerTag,
 	renameTag,
+	sellerCustomerFrom,
 	updateCustomerType,
 } from "./crm";
 
@@ -41,7 +43,7 @@ function customer(buyerId: string, over: Record<string, unknown> = {}) {
 		buyerId,
 		display: { nickname: `買家${buyerId}` },
 		type: CustomerType.VIP,
-		totalSpent: BigInt(1200),
+		totalSpent: { currencyCode: "TWD", units: BigInt(1200) },
 		orderCount: 3,
 		firstOrderTime: timestampFromMs(1_700_000_000_000),
 		tags: [{ id: "t1", name: "回購" }],
@@ -164,6 +166,18 @@ describe("listCustomers", () => {
 		});
 		const page = await listCustomers("7", {}, client);
 		expect(page.customers).toEqual([]);
+	});
+});
+
+describe("sellerCustomerFrom", () => {
+	it("refuses a total in a currency it cannot show as TWD", () => {
+		expect(() =>
+			sellerCustomerFrom(
+				customer("1", {
+					totalSpent: { currencyCode: "USD", units: BigInt(5) },
+				}),
+			),
+		).toThrow(MoneyError);
 	});
 });
 

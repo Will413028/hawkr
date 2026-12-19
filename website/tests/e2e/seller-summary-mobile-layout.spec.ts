@@ -23,7 +23,7 @@ const CUSTOMER = {
 	buyerId: CUSTOMER_ID,
 	display: { nickname: "版型測試客戶" },
 	type: "CUSTOMER_TYPE_NORMAL",
-	totalSpent: "1280",
+	totalSpent: { currencyCode: "TWD", units: "1280" },
 	orderCount: 3,
 	tags: [],
 };

@@ -66,7 +66,7 @@ func TestWritesReturnTheWrittenRows(t *testing.T) {
 	ctx := context.Background()
 	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 300)
 	c, err := f.m.AddCustomerTags(ctx, f.storeA, buyer1, []string{"乙", "甲"})
-	if err != nil || c.TotalSpent != 300 || c.OrderCount != 1 || len(c.Tags) != 2 || c.Tags[0].Name != "乙" && c.Tags[0].Name != "甲" {
+	if err != nil || c.TotalSpent != 300 || c.Currency != "TWD" || c.OrderCount != 1 || len(c.Tags) != 2 || c.Tags[0].Name != "乙" && c.Tags[0].Name != "甲" {
 		t.Fatalf("AddCustomerTags：%+v %v", c, err)
 	}
 	c, err = f.m.RemoveCustomerTag(ctx, f.storeA, buyer1, c.Tags[0].ID)

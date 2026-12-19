@@ -243,7 +243,7 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 	const parties = 230
 	f.exec(`INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
 		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', $1, $1, $1 FROM generate_series(1000, $2::int) AS g`, epoch, 1000+parties-1)
-	f.exec("INSERT INTO crm.customers (store_id, buyer_id, first_order_at, updated_at) SELECT 5, g, $1, $1 FROM generate_series(1000, $2::int) AS g", epoch, 1000+parties-1)
+	f.exec("INSERT INTO crm.customers (store_id, buyer_id, first_order_at, updated_at, currency) SELECT 5, g, $1, $1, 'TWD' FROM generate_series(1000, $2::int) AS g", epoch, 1000+parties-1)
 	seen := func() map[int64]int {
 		f.q.mu.Lock()
 		defer f.q.mu.Unlock()

@@ -13,6 +13,7 @@ package hawkr.crm.v1alpha1;
 import "google/api/field_behavior.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
 import "hawkr/common/v1alpha1/image.proto";
 
 // CrmAppService 是店家的客戶與標籤。
@@ -103,8 +104,7 @@ message Customer {
   CustomerDisplay display = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 分類；UpdateCustomer 唯一可以修改的欄位。
   CustomerType type = 3;
-  // 完成訂單的累計實付淨額，新台幣元（退款已扣，不為負）。
-  int64 total_spent = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money total_spent = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 完成的訂單數；退款不扣。
   int32 order_count = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 成為客戶的時間（首筆完成訂單）。

@@ -1,6 +1,6 @@
 
 -- name: ListCustomersBySpentDesc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = sqlc.arg(store_id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -14,7 +14,7 @@ ORDER BY c.total_spent DESC, c.buyer_id DESC
 LIMIT sqlc.arg(max_rows);
 
 -- name: ListCustomersBySpentAsc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = sqlc.arg(store_id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -28,7 +28,7 @@ ORDER BY c.total_spent ASC, c.buyer_id ASC
 LIMIT sqlc.arg(max_rows);
 
 -- name: ListCustomersByOrdersDesc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = sqlc.arg(store_id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -42,7 +42,7 @@ ORDER BY c.order_count DESC, c.buyer_id DESC
 LIMIT sqlc.arg(max_rows);
 
 -- name: ListCustomersByOrdersAsc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = sqlc.arg(store_id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -56,7 +56,7 @@ ORDER BY c.order_count ASC, c.buyer_id ASC
 LIMIT sqlc.arg(max_rows);
 
 -- name: ListCustomersByFirstOrderDesc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = sqlc.arg(store_id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -70,7 +70,7 @@ ORDER BY c.first_order_at DESC, c.buyer_id DESC
 LIMIT sqlc.arg(max_rows);
 
 -- name: ListCustomersByFirstOrderAsc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = sqlc.arg(store_id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -84,7 +84,7 @@ ORDER BY c.first_order_at ASC, c.buyer_id ASC
 LIMIT sqlc.arg(max_rows);
 
 -- name: GetCustomer :one
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = sqlc.arg(store_id) AND c.buyer_id = sqlc.arg(buyer_id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -95,7 +95,7 @@ UPDATE crm.customers AS c SET customer_type = sqlc.arg(customer_type), updated_a
 WHERE c.store_id = sqlc.arg(store_id) AND c.buyer_id = sqlc.arg(buyer_id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
   AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
-RETURNING c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at;
+RETURNING c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at;
 
 -- name: ListVIPStores :many
 SELECT c.store_id FROM crm.customers AS c

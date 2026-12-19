@@ -18,6 +18,7 @@ package crmv1alpha1
 import (
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
+	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -263,9 +264,8 @@ type Customer struct {
 	BuyerId string                 `protobuf:"bytes,1,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
 	Display *CustomerDisplay       `protobuf:"bytes,2,opt,name=display,proto3" json:"display,omitempty"`
 	// 分類；UpdateCustomer 唯一可以修改的欄位。
-	Type CustomerType `protobuf:"varint,3,opt,name=type,proto3,enum=hawkr.crm.v1alpha1.CustomerType" json:"type,omitempty"`
-	// 完成訂單的累計實付淨額，新台幣元（退款已扣，不為負）。
-	TotalSpent int64 `protobuf:"varint,4,opt,name=total_spent,json=totalSpent,proto3" json:"total_spent,omitempty"`
+	Type       CustomerType `protobuf:"varint,3,opt,name=type,proto3,enum=hawkr.crm.v1alpha1.CustomerType" json:"type,omitempty"`
+	TotalSpent *money.Money `protobuf:"bytes,4,opt,name=total_spent,json=totalSpent,proto3" json:"total_spent,omitempty"`
 	// 完成的訂單數；退款不扣。
 	OrderCount int32 `protobuf:"varint,5,opt,name=order_count,json=orderCount,proto3" json:"order_count,omitempty"`
 	// 成為客戶的時間（首筆完成訂單）。
@@ -327,11 +327,11 @@ func (x *Customer) GetType() CustomerType {
 	return CustomerType_CUSTOMER_TYPE_UNSPECIFIED
 }
 
-func (x *Customer) GetTotalSpent() int64 {
+func (x *Customer) GetTotalSpent() *money.Money {
 	if x != nil {
 		return x.TotalSpent
 	}
-	return 0
+	return nil
 }
 
 func (x *Customer) GetOrderCount() int32 {
@@ -1295,7 +1295,7 @@ var File_hawkr_crm_v1alpha1_crm_proto protoreflect.FileDescriptor
 
 const file_hawkr_crm_v1alpha1_crm_proto_rawDesc = "" +
 	"\n" +
-	"\x1chawkr/crm/v1alpha1/crm.proto\x12\x12hawkr.crm.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!hawkr/common/v1alpha1/image.proto\".\n" +
+	"\x1chawkr/crm/v1alpha1/crm.proto\x12\x12hawkr.crm.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\x1a!hawkr/common/v1alpha1/image.proto\".\n" +
 	"\x03Tag\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\x9e\x01\n" +
@@ -1303,12 +1303,12 @@ const file_hawkr_crm_v1alpha1_crm_proto_rawDesc = "" +
 	"\bnickname\x18\x01 \x01(\tB\x03\xe0A\x03H\x00R\bnickname\x88\x01\x01\x129\n" +
 	"\x06avatar\x18\x02 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\x06avatar\x12\x1d\n" +
 	"\adeleted\x18\x03 \x01(\bB\x03\xe0A\x03R\adeletedB\v\n" +
-	"\t_nickname\"\xed\x02\n" +
+	"\t_nickname\"\x81\x03\n" +
 	"\bCustomer\x12\x1e\n" +
 	"\bbuyer_id\x18\x01 \x01(\tB\x03\xe0A\bR\abuyerId\x12B\n" +
 	"\adisplay\x18\x02 \x01(\v2#.hawkr.crm.v1alpha1.CustomerDisplayB\x03\xe0A\x03R\adisplay\x124\n" +
-	"\x04type\x18\x03 \x01(\x0e2 .hawkr.crm.v1alpha1.CustomerTypeR\x04type\x12$\n" +
-	"\vtotal_spent\x18\x04 \x01(\x03B\x03\xe0A\x03R\n" +
+	"\x04type\x18\x03 \x01(\x0e2 .hawkr.crm.v1alpha1.CustomerTypeR\x04type\x128\n" +
+	"\vtotal_spent\x18\x04 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\n" +
 	"totalSpent\x12$\n" +
 	"\vorder_count\x18\x05 \x01(\x05B\x03\xe0A\x03R\n" +
 	"orderCount\x12I\n" +
@@ -1434,52 +1434,54 @@ var file_hawkr_crm_v1alpha1_crm_proto_goTypes = []any{
 	(*RemoveCustomerTagRequest)(nil),  // 21: hawkr.crm.v1alpha1.RemoveCustomerTagRequest
 	(*RemoveCustomerTagResponse)(nil), // 22: hawkr.crm.v1alpha1.RemoveCustomerTagResponse
 	(*v1alpha1.Image)(nil),            // 23: hawkr.common.v1alpha1.Image
-	(*timestamppb.Timestamp)(nil),     // 24: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),     // 25: google.protobuf.FieldMask
+	(*money.Money)(nil),               // 24: google.type.Money
+	(*timestamppb.Timestamp)(nil),     // 25: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),     // 26: google.protobuf.FieldMask
 }
 var file_hawkr_crm_v1alpha1_crm_proto_depIdxs = []int32{
 	23, // 0: hawkr.crm.v1alpha1.CustomerDisplay.avatar:type_name -> hawkr.common.v1alpha1.Image
 	3,  // 1: hawkr.crm.v1alpha1.Customer.display:type_name -> hawkr.crm.v1alpha1.CustomerDisplay
 	0,  // 2: hawkr.crm.v1alpha1.Customer.type:type_name -> hawkr.crm.v1alpha1.CustomerType
-	24, // 3: hawkr.crm.v1alpha1.Customer.first_order_time:type_name -> google.protobuf.Timestamp
-	2,  // 4: hawkr.crm.v1alpha1.Customer.tags:type_name -> hawkr.crm.v1alpha1.Tag
-	0,  // 5: hawkr.crm.v1alpha1.ListCustomersRequest.type:type_name -> hawkr.crm.v1alpha1.CustomerType
-	1,  // 6: hawkr.crm.v1alpha1.ListCustomersRequest.sort:type_name -> hawkr.crm.v1alpha1.CustomerSort
-	4,  // 7: hawkr.crm.v1alpha1.ListCustomersResponse.customers:type_name -> hawkr.crm.v1alpha1.Customer
-	4,  // 8: hawkr.crm.v1alpha1.GetCustomerResponse.customer:type_name -> hawkr.crm.v1alpha1.Customer
-	4,  // 9: hawkr.crm.v1alpha1.UpdateCustomerRequest.customer:type_name -> hawkr.crm.v1alpha1.Customer
-	25, // 10: hawkr.crm.v1alpha1.UpdateCustomerRequest.update_mask:type_name -> google.protobuf.FieldMask
-	4,  // 11: hawkr.crm.v1alpha1.UpdateCustomerResponse.customer:type_name -> hawkr.crm.v1alpha1.Customer
-	2,  // 12: hawkr.crm.v1alpha1.CreateTagResponse.tag:type_name -> hawkr.crm.v1alpha1.Tag
-	2,  // 13: hawkr.crm.v1alpha1.ListTagsResponse.tags:type_name -> hawkr.crm.v1alpha1.Tag
-	2,  // 14: hawkr.crm.v1alpha1.UpdateTagRequest.tag:type_name -> hawkr.crm.v1alpha1.Tag
-	25, // 15: hawkr.crm.v1alpha1.UpdateTagRequest.update_mask:type_name -> google.protobuf.FieldMask
-	2,  // 16: hawkr.crm.v1alpha1.UpdateTagResponse.tag:type_name -> hawkr.crm.v1alpha1.Tag
-	4,  // 17: hawkr.crm.v1alpha1.AddCustomerTagsResponse.customer:type_name -> hawkr.crm.v1alpha1.Customer
-	4,  // 18: hawkr.crm.v1alpha1.RemoveCustomerTagResponse.customer:type_name -> hawkr.crm.v1alpha1.Customer
-	5,  // 19: hawkr.crm.v1alpha1.CrmAppService.ListCustomers:input_type -> hawkr.crm.v1alpha1.ListCustomersRequest
-	7,  // 20: hawkr.crm.v1alpha1.CrmAppService.GetCustomer:input_type -> hawkr.crm.v1alpha1.GetCustomerRequest
-	9,  // 21: hawkr.crm.v1alpha1.CrmAppService.UpdateCustomer:input_type -> hawkr.crm.v1alpha1.UpdateCustomerRequest
-	11, // 22: hawkr.crm.v1alpha1.CrmAppService.CreateTag:input_type -> hawkr.crm.v1alpha1.CreateTagRequest
-	13, // 23: hawkr.crm.v1alpha1.CrmAppService.ListTags:input_type -> hawkr.crm.v1alpha1.ListTagsRequest
-	15, // 24: hawkr.crm.v1alpha1.CrmAppService.UpdateTag:input_type -> hawkr.crm.v1alpha1.UpdateTagRequest
-	17, // 25: hawkr.crm.v1alpha1.CrmAppService.DeleteTag:input_type -> hawkr.crm.v1alpha1.DeleteTagRequest
-	19, // 26: hawkr.crm.v1alpha1.CrmAppService.AddCustomerTags:input_type -> hawkr.crm.v1alpha1.AddCustomerTagsRequest
-	21, // 27: hawkr.crm.v1alpha1.CrmAppService.RemoveCustomerTag:input_type -> hawkr.crm.v1alpha1.RemoveCustomerTagRequest
-	6,  // 28: hawkr.crm.v1alpha1.CrmAppService.ListCustomers:output_type -> hawkr.crm.v1alpha1.ListCustomersResponse
-	8,  // 29: hawkr.crm.v1alpha1.CrmAppService.GetCustomer:output_type -> hawkr.crm.v1alpha1.GetCustomerResponse
-	10, // 30: hawkr.crm.v1alpha1.CrmAppService.UpdateCustomer:output_type -> hawkr.crm.v1alpha1.UpdateCustomerResponse
-	12, // 31: hawkr.crm.v1alpha1.CrmAppService.CreateTag:output_type -> hawkr.crm.v1alpha1.CreateTagResponse
-	14, // 32: hawkr.crm.v1alpha1.CrmAppService.ListTags:output_type -> hawkr.crm.v1alpha1.ListTagsResponse
-	16, // 33: hawkr.crm.v1alpha1.CrmAppService.UpdateTag:output_type -> hawkr.crm.v1alpha1.UpdateTagResponse
-	18, // 34: hawkr.crm.v1alpha1.CrmAppService.DeleteTag:output_type -> hawkr.crm.v1alpha1.DeleteTagResponse
-	20, // 35: hawkr.crm.v1alpha1.CrmAppService.AddCustomerTags:output_type -> hawkr.crm.v1alpha1.AddCustomerTagsResponse
-	22, // 36: hawkr.crm.v1alpha1.CrmAppService.RemoveCustomerTag:output_type -> hawkr.crm.v1alpha1.RemoveCustomerTagResponse
-	28, // [28:37] is the sub-list for method output_type
-	19, // [19:28] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	24, // 3: hawkr.crm.v1alpha1.Customer.total_spent:type_name -> google.type.Money
+	25, // 4: hawkr.crm.v1alpha1.Customer.first_order_time:type_name -> google.protobuf.Timestamp
+	2,  // 5: hawkr.crm.v1alpha1.Customer.tags:type_name -> hawkr.crm.v1alpha1.Tag
+	0,  // 6: hawkr.crm.v1alpha1.ListCustomersRequest.type:type_name -> hawkr.crm.v1alpha1.CustomerType
+	1,  // 7: hawkr.crm.v1alpha1.ListCustomersRequest.sort:type_name -> hawkr.crm.v1alpha1.CustomerSort
+	4,  // 8: hawkr.crm.v1alpha1.ListCustomersResponse.customers:type_name -> hawkr.crm.v1alpha1.Customer
+	4,  // 9: hawkr.crm.v1alpha1.GetCustomerResponse.customer:type_name -> hawkr.crm.v1alpha1.Customer
+	4,  // 10: hawkr.crm.v1alpha1.UpdateCustomerRequest.customer:type_name -> hawkr.crm.v1alpha1.Customer
+	26, // 11: hawkr.crm.v1alpha1.UpdateCustomerRequest.update_mask:type_name -> google.protobuf.FieldMask
+	4,  // 12: hawkr.crm.v1alpha1.UpdateCustomerResponse.customer:type_name -> hawkr.crm.v1alpha1.Customer
+	2,  // 13: hawkr.crm.v1alpha1.CreateTagResponse.tag:type_name -> hawkr.crm.v1alpha1.Tag
+	2,  // 14: hawkr.crm.v1alpha1.ListTagsResponse.tags:type_name -> hawkr.crm.v1alpha1.Tag
+	2,  // 15: hawkr.crm.v1alpha1.UpdateTagRequest.tag:type_name -> hawkr.crm.v1alpha1.Tag
+	26, // 16: hawkr.crm.v1alpha1.UpdateTagRequest.update_mask:type_name -> google.protobuf.FieldMask
+	2,  // 17: hawkr.crm.v1alpha1.UpdateTagResponse.tag:type_name -> hawkr.crm.v1alpha1.Tag
+	4,  // 18: hawkr.crm.v1alpha1.AddCustomerTagsResponse.customer:type_name -> hawkr.crm.v1alpha1.Customer
+	4,  // 19: hawkr.crm.v1alpha1.RemoveCustomerTagResponse.customer:type_name -> hawkr.crm.v1alpha1.Customer
+	5,  // 20: hawkr.crm.v1alpha1.CrmAppService.ListCustomers:input_type -> hawkr.crm.v1alpha1.ListCustomersRequest
+	7,  // 21: hawkr.crm.v1alpha1.CrmAppService.GetCustomer:input_type -> hawkr.crm.v1alpha1.GetCustomerRequest
+	9,  // 22: hawkr.crm.v1alpha1.CrmAppService.UpdateCustomer:input_type -> hawkr.crm.v1alpha1.UpdateCustomerRequest
+	11, // 23: hawkr.crm.v1alpha1.CrmAppService.CreateTag:input_type -> hawkr.crm.v1alpha1.CreateTagRequest
+	13, // 24: hawkr.crm.v1alpha1.CrmAppService.ListTags:input_type -> hawkr.crm.v1alpha1.ListTagsRequest
+	15, // 25: hawkr.crm.v1alpha1.CrmAppService.UpdateTag:input_type -> hawkr.crm.v1alpha1.UpdateTagRequest
+	17, // 26: hawkr.crm.v1alpha1.CrmAppService.DeleteTag:input_type -> hawkr.crm.v1alpha1.DeleteTagRequest
+	19, // 27: hawkr.crm.v1alpha1.CrmAppService.AddCustomerTags:input_type -> hawkr.crm.v1alpha1.AddCustomerTagsRequest
+	21, // 28: hawkr.crm.v1alpha1.CrmAppService.RemoveCustomerTag:input_type -> hawkr.crm.v1alpha1.RemoveCustomerTagRequest
+	6,  // 29: hawkr.crm.v1alpha1.CrmAppService.ListCustomers:output_type -> hawkr.crm.v1alpha1.ListCustomersResponse
+	8,  // 30: hawkr.crm.v1alpha1.CrmAppService.GetCustomer:output_type -> hawkr.crm.v1alpha1.GetCustomerResponse
+	10, // 31: hawkr.crm.v1alpha1.CrmAppService.UpdateCustomer:output_type -> hawkr.crm.v1alpha1.UpdateCustomerResponse
+	12, // 32: hawkr.crm.v1alpha1.CrmAppService.CreateTag:output_type -> hawkr.crm.v1alpha1.CreateTagResponse
+	14, // 33: hawkr.crm.v1alpha1.CrmAppService.ListTags:output_type -> hawkr.crm.v1alpha1.ListTagsResponse
+	16, // 34: hawkr.crm.v1alpha1.CrmAppService.UpdateTag:output_type -> hawkr.crm.v1alpha1.UpdateTagResponse
+	18, // 35: hawkr.crm.v1alpha1.CrmAppService.DeleteTag:output_type -> hawkr.crm.v1alpha1.DeleteTagResponse
+	20, // 36: hawkr.crm.v1alpha1.CrmAppService.AddCustomerTags:output_type -> hawkr.crm.v1alpha1.AddCustomerTagsResponse
+	22, // 37: hawkr.crm.v1alpha1.CrmAppService.RemoveCustomerTag:output_type -> hawkr.crm.v1alpha1.RemoveCustomerTagResponse
+	29, // [29:38] is the sub-list for method output_type
+	20, // [20:29] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_crm_v1alpha1_crm_proto_init() }

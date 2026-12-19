@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protodesc"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -26,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 )
 
 const (
@@ -220,7 +222,7 @@ func newEnv(t *testing.T) *env {
 
 func sampleCustomer(buyerID int64) crm.Customer {
 	return crm.Customer{
-		StoreID: callerStoreID, BuyerID: buyerID, Type: crm.TypeVIP, TotalSpent: 4200, OrderCount: 3, FirstOrderAt: at,
+		StoreID: callerStoreID, BuyerID: buyerID, Type: crm.TypeVIP, TotalSpent: 4200, Currency: "USD", OrderCount: 3, FirstOrderAt: at,
 		Tags: []crm.Tag{{ID: tagA, Name: "常客"}, {ID: tagB, Name: "批發"}},
 	}
 }
@@ -506,7 +508,7 @@ func TestListCustomersMapsEveryFieldAndTheDisplayFromBuyer(t *testing.T) {
 		t.Fatalf("customers = %d token = %q", len(got), resp.Msg.GetNextPageToken())
 	}
 	c := got[0]
-	if c.GetBuyerId() != "70" || c.GetType() != pb.CustomerType_CUSTOMER_TYPE_VIP || c.GetTotalSpent() != 4200 || c.GetOrderCount() != 3 || !c.GetFirstOrderTime().AsTime().Equal(at) {
+	if c.GetBuyerId() != "70" || c.GetType() != pb.CustomerType_CUSTOMER_TYPE_VIP || !proto.Equal(c.GetTotalSpent(), usd(4200)) || c.GetOrderCount() != 3 || !c.GetFirstOrderTime().AsTime().Equal(at) {
 		t.Errorf("基本欄位：%v", c)
 	}
 	if len(c.GetTags()) != 2 || c.GetTags()[0].GetId() != tagA.String() || c.GetTags()[0].GetName() != "常客" || c.GetTags()[1].GetName() != "批發" {
@@ -704,7 +706,7 @@ func TestDeletedDisplayOnlyMapsToDisplayDeleted(t *testing.T) {
 
 func TestUpdateCustomerRejectsAnyMaskThatIsNotType(t *testing.T) {
 	cust := func() *pb.Customer {
-		return &pb.Customer{BuyerId: "70", Type: pb.CustomerType_CUSTOMER_TYPE_VIP, TotalSpent: 1, OrderCount: 1}
+		return &pb.Customer{BuyerId: "70", Type: pb.CustomerType_CUSTOMER_TYPE_VIP, TotalSpent: &moneypb.Money{CurrencyCode: "TWD", Units: 1}, OrderCount: 1}
 	}
 	for name, m := range map[string]*fieldmaskpb.FieldMask{
 		"累計金額":       mask("total_spent"),
@@ -982,6 +984,7 @@ var responseFields = map[protoreflect.FullName][]string{
 	"hawkr.crm.v1alpha1.Tag":                       {"id", "name"},
 	"hawkr.common.v1alpha1.Image":                  {"uri_template"},
 	"google.protobuf.Timestamp":                    {"seconds", "nanos"},
+	"google.type.Money":                            {"currency_code", "units", "nanos"},
 }
 
 func walk(md protoreflect.MessageDescriptor, path string, allowed map[protoreflect.FullName][]string, seen map[protoreflect.FullName]bool) []string {
@@ -1091,4 +1094,12 @@ func TestFieldPathsPointAtRealRequestFields(t *testing.T) {
 			t.Errorf("%s：請求 %s 沒有這些欄位 %v", name, c.req, missing)
 		}
 	}
+}
+
+func usd(minor int64) *moneypb.Money {
+	m, err := money.ToProto("USD", minor)
+	if err != nil {
+		panic(err)
+	}
+	return m
 }

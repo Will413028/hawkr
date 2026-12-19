@@ -15,6 +15,7 @@ import "hawkr/common/v1alpha1/store_card.proto";
 import "google/api/field_behavior.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
 import "google/type/date.proto";
 
 // BuyerAppService 是登入的帳號的方法。以呼叫者的買家身分操作，帳號沒有買家角色時回 permission_denied。
@@ -238,9 +239,8 @@ message ProductCard {
   bool deleted = 2;
   string name = 3;
   hawkr.common.v1alpha1.Image image = 4;
-  // 規格中最低與最高的價格，新台幣元。
-  int64 min_price = 5;
-  int64 max_price = 6;
+  google.type.Money min_price = 5;
+  google.type.Money max_price = 6;
   // 平均評分 0–5；沒有評價時不設。
   optional float rating = 7;
   hawkr.catalog.v1alpha1.ProductAvailability availability = 8;
@@ -285,8 +285,7 @@ message MemberCard {
   string store_id = 1;
   // 不設表示這家店不顯示（從沒公開過或不存在）。
   hawkr.common.v1alpha1.StoreCard store = 2;
-  // 累計消費額（扣除退款），新台幣元。
-  int64 total_spent = 3;
+  google.type.Money total_spent = 3;
   // 買家是這個店家的 VIP。
   bool vip = 4;
 }
@@ -294,10 +293,8 @@ message MemberCard {
 // SpendingRecord 是一筆訂單的消費紀錄。
 message SpendingRecord {
   string order_number = 1;
-  // 訂單金額，新台幣元。
-  int64 amount = 2;
-  // 已退款的金額，新台幣元。
-  int64 refunded_amount = 3;
+  google.type.Money amount = 2;
+  google.type.Money refunded_amount = 3;
   // 訂單使用了優惠券。
   bool coupon_applied = 4;
   google.protobuf.Timestamp order_time = 5;
@@ -480,9 +477,8 @@ message ListSpendingRecordsRequest {
 message ListSpendingRecordsResponse {
   repeated SpendingRecord records = 1;
   string next_page_token = 2;
-  // 在這個店家的累計消費額與退款額，新台幣元。
-  int64 total_spent = 3;
-  int64 total_refunded = 4;
+  google.type.Money total_spent = 3;
+  google.type.Money total_refunded = 4;
 }
 
 message ListVisitsRequest {

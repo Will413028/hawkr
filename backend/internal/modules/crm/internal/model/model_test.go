@@ -25,7 +25,7 @@ func TestCustomerTypeDomain(t *testing.T) {
 func TestCustomerHasNoContactFields(t *testing.T) {
 	t.Parallel()
 	typ := reflect.TypeOf(Customer{})
-	want := []string{"StoreID", "BuyerID", "Type", "TotalSpent", "OrderCount", "FirstOrderAt", "Tags"}
+	want := []string{"StoreID", "BuyerID", "Type", "TotalSpent", "Currency", "OrderCount", "FirstOrderAt", "Tags"}
 	var got []string
 	for i := 0; i < typ.NumField(); i++ {
 		got = append(got, typ.Field(i).Name)

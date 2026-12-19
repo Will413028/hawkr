@@ -225,6 +225,16 @@ func (f *fixture) scalar(sql string, args ...any) int64 {
 
 func (f *fixture) count(table string) int64 { return f.scalar("SELECT count(*) FROM " + table) }
 
+func (f *fixture) customerCurrency(storeID, buyerID int64) string {
+	f.t.Helper()
+	var currency string
+	if err := f.db.Pool().QueryRow(context.Background(),
+		"SELECT currency FROM crm.customers WHERE store_id = $1 AND buyer_id = $2", storeID, buyerID).Scan(&currency); err != nil {
+		f.t.Fatal(err)
+	}
+	return currency
+}
+
 func (f *fixture) customer(storeID, buyerID int64) (spent int64, orders int64, exists bool) {
 	f.t.Helper()
 	err := f.db.Pool().QueryRow(context.Background(),

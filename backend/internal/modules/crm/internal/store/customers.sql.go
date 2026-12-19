@@ -13,7 +13,7 @@ import (
 )
 
 const getCustomer = `-- name: GetCustomer :one
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = $1 AND c.buyer_id = $2
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -30,6 +30,7 @@ type GetCustomerRow struct {
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
+	Currency     string
 	OrderCount   int32
 	FirstOrderAt time.Time
 }
@@ -42,6 +43,7 @@ func (q *Queries) GetCustomer(ctx context.Context, arg GetCustomerParams) (GetCu
 		&i.BuyerID,
 		&i.CustomerType,
 		&i.TotalSpent,
+		&i.Currency,
 		&i.OrderCount,
 		&i.FirstOrderAt,
 	)
@@ -81,7 +83,7 @@ func (q *Queries) ListCustomerBuyerIDs(ctx context.Context, arg ListCustomerBuye
 }
 
 const listCustomersByFirstOrderAsc = `-- name: ListCustomersByFirstOrderAsc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = $1
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -109,6 +111,7 @@ type ListCustomersByFirstOrderAscRow struct {
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
+	Currency     string
 	OrderCount   int32
 	FirstOrderAt time.Time
 }
@@ -134,6 +137,7 @@ func (q *Queries) ListCustomersByFirstOrderAsc(ctx context.Context, arg ListCust
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
+			&i.Currency,
 			&i.OrderCount,
 			&i.FirstOrderAt,
 		); err != nil {
@@ -148,7 +152,7 @@ func (q *Queries) ListCustomersByFirstOrderAsc(ctx context.Context, arg ListCust
 }
 
 const listCustomersByFirstOrderDesc = `-- name: ListCustomersByFirstOrderDesc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = $1
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -176,6 +180,7 @@ type ListCustomersByFirstOrderDescRow struct {
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
+	Currency     string
 	OrderCount   int32
 	FirstOrderAt time.Time
 }
@@ -201,6 +206,7 @@ func (q *Queries) ListCustomersByFirstOrderDesc(ctx context.Context, arg ListCus
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
+			&i.Currency,
 			&i.OrderCount,
 			&i.FirstOrderAt,
 		); err != nil {
@@ -215,7 +221,7 @@ func (q *Queries) ListCustomersByFirstOrderDesc(ctx context.Context, arg ListCus
 }
 
 const listCustomersByOrdersAsc = `-- name: ListCustomersByOrdersAsc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = $1
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -243,6 +249,7 @@ type ListCustomersByOrdersAscRow struct {
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
+	Currency     string
 	OrderCount   int32
 	FirstOrderAt time.Time
 }
@@ -268,6 +275,7 @@ func (q *Queries) ListCustomersByOrdersAsc(ctx context.Context, arg ListCustomer
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
+			&i.Currency,
 			&i.OrderCount,
 			&i.FirstOrderAt,
 		); err != nil {
@@ -282,7 +290,7 @@ func (q *Queries) ListCustomersByOrdersAsc(ctx context.Context, arg ListCustomer
 }
 
 const listCustomersByOrdersDesc = `-- name: ListCustomersByOrdersDesc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = $1
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -310,6 +318,7 @@ type ListCustomersByOrdersDescRow struct {
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
+	Currency     string
 	OrderCount   int32
 	FirstOrderAt time.Time
 }
@@ -335,6 +344,7 @@ func (q *Queries) ListCustomersByOrdersDesc(ctx context.Context, arg ListCustome
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
+			&i.Currency,
 			&i.OrderCount,
 			&i.FirstOrderAt,
 		); err != nil {
@@ -349,7 +359,7 @@ func (q *Queries) ListCustomersByOrdersDesc(ctx context.Context, arg ListCustome
 }
 
 const listCustomersBySpentAsc = `-- name: ListCustomersBySpentAsc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = $1
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -377,6 +387,7 @@ type ListCustomersBySpentAscRow struct {
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
+	Currency     string
 	OrderCount   int32
 	FirstOrderAt time.Time
 }
@@ -402,6 +413,7 @@ func (q *Queries) ListCustomersBySpentAsc(ctx context.Context, arg ListCustomers
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
+			&i.Currency,
 			&i.OrderCount,
 			&i.FirstOrderAt,
 		); err != nil {
@@ -416,7 +428,7 @@ func (q *Queries) ListCustomersBySpentAsc(ctx context.Context, arg ListCustomers
 }
 
 const listCustomersBySpentDesc = `-- name: ListCustomersBySpentDesc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 FROM crm.customers AS c
 WHERE c.store_id = $1
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
@@ -444,6 +456,7 @@ type ListCustomersBySpentDescRow struct {
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
+	Currency     string
 	OrderCount   int32
 	FirstOrderAt time.Time
 }
@@ -469,6 +482,7 @@ func (q *Queries) ListCustomersBySpentDesc(ctx context.Context, arg ListCustomer
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
+			&i.Currency,
 			&i.OrderCount,
 			&i.FirstOrderAt,
 		); err != nil {
@@ -519,7 +533,7 @@ UPDATE crm.customers AS c SET customer_type = $1, updated_at = $2
 WHERE c.store_id = $3 AND c.buyer_id = $4
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
   AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
-RETURNING c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.order_count, c.first_order_at
+RETURNING c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
 `
 
 type SetCustomerTypeParams struct {
@@ -534,6 +548,7 @@ type SetCustomerTypeRow struct {
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
+	Currency     string
 	OrderCount   int32
 	FirstOrderAt time.Time
 }
@@ -551,6 +566,7 @@ func (q *Queries) SetCustomerType(ctx context.Context, arg SetCustomerTypeParams
 		&i.BuyerID,
 		&i.CustomerType,
 		&i.TotalSpent,
+		&i.Currency,
 		&i.OrderCount,
 		&i.FirstOrderAt,
 	)

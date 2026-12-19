@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
@@ -25,6 +26,7 @@ type Buyers interface {
 
 type Stores interface {
 	LockNotRetired(ctx context.Context, storeID int64) error
+	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
 type Deps struct {
@@ -155,7 +157,11 @@ func (s *Service) record(ctx context.Context, dedupKey, orderNo string, storeID,
 			return err
 		}
 		if createCustomer {
-			if err := q.UpsertCustomerOnOrder(ctx, store.UpsertCustomerOnOrderParams{StoreID: storeID, BuyerID: buyerID, Delta: st.Delta, Now: now}); err != nil {
+			owner, err := s.d.Stores.Store(ctx, storeID)
+			if err != nil {
+				return err
+			}
+			if err := q.UpsertCustomerOnOrder(ctx, store.UpsertCustomerOnOrderParams{StoreID: storeID, BuyerID: buyerID, Delta: st.Delta, Now: now, Currency: owner.Currency}); err != nil {
 				return err
 			}
 		} else if st.Delta != 0 {

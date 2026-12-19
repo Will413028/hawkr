@@ -36,6 +36,7 @@ type CrmCustomer struct {
 	OrderCount   int32
 	FirstOrderAt time.Time
 	UpdatedAt    time.Time
+	Currency     string
 }
 
 type CrmCustomerTag struct {

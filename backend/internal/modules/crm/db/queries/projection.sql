@@ -16,8 +16,8 @@ SET completed = sqlc.arg(completed), full_refunded = sqlc.arg(full_refunded), ne
 WHERE order_no = sqlc.arg(order_no);
 
 -- name: UpsertCustomerOnOrder :exec
-INSERT INTO crm.customers (store_id, buyer_id, customer_type, total_spent, order_count, first_order_at, updated_at)
-VALUES (sqlc.arg(store_id), sqlc.arg(buyer_id), 'NORMAL', sqlc.arg(delta), 1, sqlc.arg(now), sqlc.arg(now))
+INSERT INTO crm.customers (store_id, buyer_id, customer_type, total_spent, order_count, first_order_at, updated_at, currency)
+VALUES (sqlc.arg(store_id), sqlc.arg(buyer_id), 'NORMAL', sqlc.arg(delta), 1, sqlc.arg(now), sqlc.arg(now), sqlc.arg(currency))
 ON CONFLICT (store_id, buyer_id) DO UPDATE
 SET total_spent = crm.customers.total_spent + EXCLUDED.total_spent,
     order_count = crm.customers.order_count + 1,

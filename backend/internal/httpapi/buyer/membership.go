@@ -93,13 +93,29 @@ func (h *App) ListMemberCards(ctx context.Context, req *connect.Request[pb.ListM
 	}
 	out := &pb.ListMemberCardsResponse{MemberCards: make([]*pb.MemberCard, len(rows))}
 	for i, row := range rows {
-		out.MemberCards[i] = &pb.MemberCard{StoreId: rpc.FormatID(row.StoreID), Store: stores[row.StoreID], TotalSpent: row.Spent - row.Refunded, Vip: vips[row.StoreID]}
+		currency, err := h.storeCurrency(ctx, row.StoreID)
+		if err != nil {
+			return nil, err
+		}
+		amounts := rpc.NewAmounts(currency)
+		out.MemberCards[i] = &pb.MemberCard{StoreId: rpc.FormatID(row.StoreID), Store: stores[row.StoreID], TotalSpent: amounts.Of(row.Spent - row.Refunded), Vip: vips[row.StoreID]}
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
 	}
 	if hasNext {
 		last := rows[len(rows)-1]
 		out.NextPageToken = rpc.TokenFor(s, merchantCursor{Spent: last.Spent - last.Refunded, StoreID: last.StoreID})
 	}
 	return connect.NewResponse(out), nil
+}
+
+func (h *App) storeCurrency(ctx context.Context, storeID int64) (string, error) {
+	currency, err := h.ports.Stores.StoreCurrency(ctx, storeID)
+	if err != nil {
+		return "", apperr.WithCause(apperr.Unavailable("暫時無法讀取店家幣別"), err)
+	}
+	return currency, nil
 }
 
 func recordLess(a, b SpendingRecord) bool {
@@ -198,9 +214,17 @@ func (h *App) ListSpendingRecords(ctx context.Context, req *connect.Request[pb.L
 	if hasNext {
 		rows = rows[:pageSize]
 	}
-	out := &pb.ListSpendingRecordsResponse{Records: make([]*pb.SpendingRecord, len(rows)), TotalSpent: spent, TotalRefunded: refunded}
+	currency, err := h.storeCurrency(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	amounts := rpc.NewAmounts(currency)
+	out := &pb.ListSpendingRecordsResponse{Records: make([]*pb.SpendingRecord, len(rows)), TotalSpent: amounts.Of(spent), TotalRefunded: amounts.Of(refunded)}
 	for i, row := range rows {
-		out.Records[i] = &pb.SpendingRecord{OrderNumber: row.OrderNo, Amount: row.Amount, RefundedAmount: row.Refunded, CouponApplied: row.CouponApplied, OrderTime: timestamppb.New(row.OrderTime)}
+		out.Records[i] = &pb.SpendingRecord{OrderNumber: row.OrderNo, Amount: amounts.Of(row.Amount), RefundedAmount: amounts.Of(row.Refunded), CouponApplied: row.CouponApplied, OrderTime: timestamppb.New(row.OrderTime)}
+	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
 	}
 	if hasNext {
 		last := rows[len(rows)-1]

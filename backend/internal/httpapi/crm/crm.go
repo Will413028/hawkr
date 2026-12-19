@@ -463,13 +463,18 @@ func (h *App) toCustomer(c crm.Customer, d buyer.Display) (*pb.Customer, error) 
 			display.Avatar = h.images.Image(*d.Avatar)
 		}
 	}
-	return &pb.Customer{
+	amounts := rpc.NewAmounts(c.Currency)
+	out := &pb.Customer{
 		BuyerId:        rpc.FormatID(c.BuyerID),
 		Display:        display,
 		Type:           typ,
-		TotalSpent:     c.TotalSpent,
+		TotalSpent:     amounts.Of(c.TotalSpent),
 		OrderCount:     c.OrderCount,
 		FirstOrderTime: timestamppb.New(c.FirstOrderAt),
 		Tags:           toTags(c.Tags),
-	}, nil
+	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
