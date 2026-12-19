@@ -12,8 +12,15 @@ import { file_hawkr_common_v1alpha1_policy_category } from "./policy_category_pb
 /**
  * Describes the file hawkr/common/v1alpha1/accepted_values.proto.
  */
-export const file_hawkr_common_v1alpha1_accepted_values: GenFile = /*@__PURE__*/
-  fileDesc("CitoYXdrci9jb21tb24vdjFhbHBoYTEvYWNjZXB0ZWRfdmFsdWVzLnByb3RvEhVoYXdrci5jb21tb24udjFhbHBoYTE6hAEKGmFjY2VwdGVkX3BvbGljeV9jYXRlZ29yaWVzEh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjRhgMgAygOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5UhhhY2NlcHRlZFBvbGljeUNhdGVnb3JpZXNiBnByb3RvMw", [file_google_protobuf_descriptor, file_hawkr_common_v1alpha1_policy_category]);
+export const file_hawkr_common_v1alpha1_accepted_values: GenFile =
+	/*@__PURE__*/
+	fileDesc(
+		"CitoYXdrci9jb21tb24vdjFhbHBoYTEvYWNjZXB0ZWRfdmFsdWVzLnByb3RvEhVoYXdrci5jb21tb24udjFhbHBoYTE6hAEKGmFjY2VwdGVkX3BvbGljeV9jYXRlZ29yaWVzEh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjRhgMgAygOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5UhhhY2NlcHRlZFBvbGljeUNhdGVnb3JpZXNiBnByb3RvMw",
+		[
+			file_google_protobuf_descriptor,
+			file_hawkr_common_v1alpha1_policy_category,
+		],
+	);
 
 /**
  * accepted_policy_categories 列出這個請求欄位接受的 PolicyCategory，順序是各 client 選項的呈現順序；UNSPECIFIED 不會出現在清單裡。
@@ -21,6 +28,7 @@ export const file_hawkr_common_v1alpha1_accepted_values: GenFile = /*@__PURE__*/
  *
  * @generated from extension: repeated hawkr.common.v1alpha1.PolicyCategory accepted_policy_categories = 50001;
  */
-export const accepted_policy_categories: GenExtension<FieldOptions, PolicyCategory[]> = /*@__PURE__*/
-  extDesc(file_hawkr_common_v1alpha1_accepted_values, 0);
-
+export const accepted_policy_categories: GenExtension<
+	FieldOptions,
+	PolicyCategory[]
+> = /*@__PURE__*/ extDesc(file_hawkr_common_v1alpha1_accepted_values, 0);

@@ -6,18 +6,38 @@
 // 付款以訂單（order_no）為鍵：金額、店家與可付與否由訂單一方決定（payment 不收 client 傳來的金額）；一筆付款可以對 N 張訂單（B8 的多店結帳），目前 client 一次付一張；web 以 Stripe Payment Element、App 以 PaymentSheet
 // 用 client_secret 完成付款（計畫 B2 D3、ADR D64），付款結果以 webhook 為準，client 以 GetPayment 重讀，不信任 client 回報的結果。
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
+import type { Message } from "@bufbuild/protobuf";
+import type {
+	GenEnum,
+	GenFile,
+	GenMessage,
+	GenService,
+} from "@bufbuild/protobuf/codegenv2";
+import {
+	enumDesc,
+	fileDesc,
+	messageDesc,
+	serviceDesc,
+} from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Message } from "@bufbuild/protobuf";
+import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
+import type { Money } from "../../../google/type/money_pb";
+import { file_google_type_money } from "../../../google/type/money_pb";
 
 /**
  * Describes the file hawkr/payment/v1alpha1/payment.proto.
  */
-export const file_hawkr_payment_v1alpha1_payment: GenFile = /*@__PURE__*/
-  fileDesc("CiRoYXdrci9wYXltZW50L3YxYWxwaGExL3BheW1lbnQucHJvdG8SFmhhd2tyLnBheW1lbnQudjFhbHBoYTEizwEKB1BheW1lbnQSEAoIb3JkZXJfbm8YASABKAkSNQoGc3RhdHVzGAIgASgOMiUuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50U3RhdHVzEg4KBmFtb3VudBgDIAEoAxItCglwYWlkX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjwKB3Nlc3Npb24YBSABKAsyJi5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRTZXNzaW9uQgPgQQMiXAoOUGF5bWVudFNlc3Npb24SPgoGc3RyaXBlGAEgASgLMiwuaGF3a3IucGF5bWVudC52MWFscGhhMS5TdHJpcGVQYXltZW50U2Vzc2lvbkgAQgoKCHByb3ZpZGVyIkYKFFN0cmlwZVBheW1lbnRTZXNzaW9uEhUKDWNsaWVudF9zZWNyZXQYASABKAkSFwoPcHVibGlzaGFibGVfa2V5GAIgASgJIi0KFENyZWF0ZVBheW1lbnRSZXF1ZXN0EhUKCG9yZGVyX25vGAEgASgJQgPgQQIiSQoVQ3JlYXRlUGF5bWVudFJlc3BvbnNlEjAKB3BheW1lbnQYASABKAsyHy5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnQiKgoRR2V0UGF5bWVudFJlcXVlc3QSFQoIb3JkZXJfbm8YASABKAlCA+BBAiJGChJHZXRQYXltZW50UmVzcG9uc2USMAoHcGF5bWVudBgBIAEoCzIfLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudCqJAgoNUGF5bWVudFN0YXR1cxIeChpQQVlNRU5UX1NUQVRVU19VTlNQRUNJRklFRBAAEhsKF1BBWU1FTlRfU1RBVFVTX0NSRUFUSU5HEAESIwofUEFZTUVOVF9TVEFUVVNfQVdBSVRJTkdfUEFZTUVOVBACEh0KGVBBWU1FTlRfU1RBVFVTX1BST0NFU1NJTkcQAxIcChhQQVlNRU5UX1NUQVRVU19TVUNDRUVERUQQBBIbChdQQVlNRU5UX1NUQVRVU19DQU5DRUxFRBAFEiAKHFBBWU1FTlRfU1RBVFVTX0NSRUFURV9GQUlMRUQQBhIaChZQQVlNRU5UX1NUQVRVU19BTk9NQUxZEAcqhAIKFFBheW1lbnRBY2NvdW50U3RhdHVzEiYKIlBBWU1FTlRfQUNDT1VOVF9TVEFUVVNfVU5TUEVDSUZJRUQQABImCiJQQVlNRU5UX0FDQ09VTlRfU1RBVFVTX05PVF9DUkVBVEVEEAESJwojUEFZTUVOVF9BQ0NPVU5UX1NUQVRVU19VTkRFUl9SRVZJRVcQAhIqCiZQQVlNRU5UX0FDQ09VTlRfU1RBVFVTX0FDVElPTl9SRVFVSVJFRBADEiIKHlBBWU1FTlRfQUNDT1VOVF9TVEFUVVNfRU5BQkxFRBAEEiMKH1BBWU1FTlRfQUNDT1VOVF9TVEFUVVNfRElTQUJMRUQQBSqJAQoVUmVxdWlyZW1lbnRDb2xsZWN0aW9uEiYKIlJFUVVJUkVNRU5UX0NPTExFQ1RJT05fVU5TUEVDSUZJRUQQABIjCh9SRVFVSVJFTUVOVF9DT0xMRUNUSU9OX1BST1ZJREVSEAESIwofUkVRVUlSRU1FTlRfQ09MTEVDVElPTl9QTEFURk9STRACKnsKGUVtYmVkZGVkT25ib2FyZGluZ1J1bnRpbWUSKwonRU1CRURERURfT05CT0FSRElOR19SVU5USU1FX1VOU1BFQ0lGSUVEEAASMQotRU1CRURERURfT05CT0FSRElOR19SVU5USU1FX1NUUklQRV9DT05ORUNUX0pTEAEq7gEKE1BheW1lbnRSZWZ1bmRTdGF0dXMSJQohUEFZTUVOVF9SRUZVTkRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASIQodUEFZTUVOVF9SRUZVTkRfU1RBVFVTX1BFTkRJTkcQARIjCh9QQVlNRU5UX1JFRlVORF9TVEFUVVNfUkVGVU5ESU5HEAISIwofUEFZTUVOVF9SRUZVTkRfU1RBVFVTX1NVQ0NFRURFRBADEiAKHFBBWU1FTlRfUkVGVU5EX1NUQVRVU19GQUlMRUQQBBIhCh1QQVlNRU5UX1JFRlVORF9TVEFUVVNfQU5PTUFMWRAFKtUBChVQYXltZW50TW92ZW1lbnRTdGF0dXMSJwojUEFZTUVOVF9NT1ZFTUVOVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIjCh9QQVlNRU5UX01PVkVNRU5UX1NUQVRVU19DQUxMSU5HEAESJQohUEFZTUVOVF9NT1ZFTUVOVF9TVEFUVVNfU1VDQ0VFREVEEAISIgoeUEFZTUVOVF9NT1ZFTUVOVF9TVEFUVVNfRkFJTEVEEAMSIwofUEFZTUVOVF9NT1ZFTUVOVF9TVEFUVVNfQU5PTUFMWRAEKoQBChNQYXltZW50TW92ZW1lbnRLaW5kEiUKIVBBWU1FTlRfTU9WRU1FTlRfS0lORF9VTlNQRUNJRklFRBAAEiIKHlBBWU1FTlRfTU9WRU1FTlRfS0lORF9UUkFOU0ZFUhABEiIKHlBBWU1FTlRfTU9WRU1FTlRfS0lORF9SRVZFUlNBTBACKpEDChdTZXR0bGVtZW50QmxvY2tlZFJlYXNvbhIpCiVTRVRUTEVNRU5UX0JMT0NLRURfUkVBU09OX1VOU1BFQ0lGSUVEEAASKwonU0VUVExFTUVOVF9CTE9DS0VEX1JFQVNPTl9GQUNUU19QRU5ESU5HEAESLgoqU0VUVExFTUVOVF9CTE9DS0VEX1JFQVNPTl9BQ0NPVU5UX0lOQUNUSVZFEAISLgoqU0VUVExFTUVOVF9CTE9DS0VEX1JFQVNPTl9QUk9WSURFUl9SRUZVU0VEEAMSLgoqU0VUVExFTUVOVF9CTE9DS0VEX1JFQVNPTl9QTEFURk9STV9CQUxBTkNFEAQSMAosU0VUVExFTUVOVF9CTE9DS0VEX1JFQVNPTl9QUk9WSURFUl9USFJPVFRMRUQQBRItCilTRVRUTEVNRU5UX0JMT0NLRURfUkVBU09OX1JFQ09OQ0lMRV9FUlJPUhAGEi0KKVNFVFRMRU1FTlRfQkxPQ0tFRF9SRUFTT05fU09VUkNFX0NBUEFDSVRZEAcqkQEKEkVhcm5pbmdzSG9sZFJlYXNvbhIkCiBFQVJOSU5HU19IT0xEX1JFQVNPTl9VTlNQRUNJRklFRBAAEjAKLEVBUk5JTkdTX0hPTERfUkVBU09OX1BBWU9VVF9BQ0NPVU5UX0lOQUNUSVZFEAESIwofRUFSTklOR1NfSE9MRF9SRUFTT05fUFJPQ0VTU0lORxACKqABChJQYXltZW50QW5vbWFseUtpbmQSJAogUEFZTUVOVF9BTk9NQUxZX0tJTkRfVU5TUEVDSUZJRUQQABIgChxQQVlNRU5UX0FOT01BTFlfS0lORF9QQVlNRU5UEAESHwobUEFZTUVOVF9BTk9NQUxZX0tJTkRfUkVGVU5EEAISIQodUEFZTUVOVF9BTk9NQUxZX0tJTkRfTU9WRU1FTlQQAyqLAQoVUGF5bWVudEFub21hbHlPdXRjb21lEicKI1BBWU1FTlRfQU5PTUFMWV9PVVRDT01FX1VOU1BFQ0lGSUVEEAASJQohUEFZTUVOVF9BTk9NQUxZX09VVENPTUVfU1VDQ0VFREVEEAESIgoeUEFZTUVOVF9BTk9NQUxZX09VVENPTUVfRkFJTEVEEAIqtAIKHlBheW1lbnRBbm9tYWx5UmVzb2x1dGlvblJlYXNvbhIxCi1QQVlNRU5UX0FOT01BTFlfUkVTT0xVVElPTl9SRUFTT05fVU5TUEVDSUZJRUQQABJECkBQQVlNRU5UX0FOT01BTFlfUkVTT0xVVElPTl9SRUFTT05fUFJPVklERVJfRVhFQ1VURURfTk9UX1JFQ09SREVEEAESOwo3UEFZTUVOVF9BTk9NQUxZX1JFU09MVVRJT05fUkVBU09OX1BST1ZJREVSX05PVF9FWEVDVVRFRBACEi8KK1BBWU1FTlRfQU5PTUFMWV9SRVNPTFVUSU9OX1JFQVNPTl9EVVBMSUNBVEUQAxIrCidQQVlNRU5UX0FOT01BTFlfUkVTT0xVVElPTl9SRUFTT05fT1RIRVIQBDLrAQoRUGF5bWVudEFwcFNlcnZpY2UScQoNQ3JlYXRlUGF5bWVudBIsLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuQ3JlYXRlUGF5bWVudFJlcXVlc3QaLS5oYXdrci5wYXltZW50LnYxYWxwaGExLkNyZWF0ZVBheW1lbnRSZXNwb25zZSIDkAICEmMKCkdldFBheW1lbnQSKS5oYXdrci5wYXltZW50LnYxYWxwaGExLkdldFBheW1lbnRSZXF1ZXN0GiouaGF3a3IucGF5bWVudC52MWFscGhhMS5HZXRQYXltZW50UmVzcG9uc2ViBnByb3RvMw", [file_google_api_field_behavior, file_google_protobuf_timestamp]);
+export const file_hawkr_payment_v1alpha1_payment: GenFile =
+	/*@__PURE__*/
+	fileDesc(
+		"CiRoYXdrci9wYXltZW50L3YxYWxwaGExL3BheW1lbnQucHJvdG8SFmhhd2tyLnBheW1lbnQudjFhbHBoYTEi4wEKB1BheW1lbnQSEAoIb3JkZXJfbm8YASABKAkSNQoGc3RhdHVzGAIgASgOMiUuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50U3RhdHVzEiIKBmFtb3VudBgDIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5Ei0KCXBhaWRfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPAoHc2Vzc2lvbhgFIAEoCzImLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudFNlc3Npb25CA+BBAyJcCg5QYXltZW50U2Vzc2lvbhI+CgZzdHJpcGUYASABKAsyLC5oYXdrci5wYXltZW50LnYxYWxwaGExLlN0cmlwZVBheW1lbnRTZXNzaW9uSABCCgoIcHJvdmlkZXIiRgoUU3RyaXBlUGF5bWVudFNlc3Npb24SFQoNY2xpZW50X3NlY3JldBgBIAEoCRIXCg9wdWJsaXNoYWJsZV9rZXkYAiABKAkiLQoUQ3JlYXRlUGF5bWVudFJlcXVlc3QSFQoIb3JkZXJfbm8YASABKAlCA+BBAiJJChVDcmVhdGVQYXltZW50UmVzcG9uc2USMAoHcGF5bWVudBgBIAEoCzIfLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudCIqChFHZXRQYXltZW50UmVxdWVzdBIVCghvcmRlcl9ubxgBIAEoCUID4EECIkYKEkdldFBheW1lbnRSZXNwb25zZRIwCgdwYXltZW50GAEgASgLMh8uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50KokCCg1QYXltZW50U3RhdHVzEh4KGlBBWU1FTlRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGwoXUEFZTUVOVF9TVEFUVVNfQ1JFQVRJTkcQARIjCh9QQVlNRU5UX1NUQVRVU19BV0FJVElOR19QQVlNRU5UEAISHQoZUEFZTUVOVF9TVEFUVVNfUFJPQ0VTU0lORxADEhwKGFBBWU1FTlRfU1RBVFVTX1NVQ0NFRURFRBAEEhsKF1BBWU1FTlRfU1RBVFVTX0NBTkNFTEVEEAUSIAocUEFZTUVOVF9TVEFUVVNfQ1JFQVRFX0ZBSUxFRBAGEhoKFlBBWU1FTlRfU1RBVFVTX0FOT01BTFkQByqEAgoUUGF5bWVudEFjY291bnRTdGF0dXMSJgoiUEFZTUVOVF9BQ0NPVU5UX1NUQVRVU19VTlNQRUNJRklFRBAAEiYKIlBBWU1FTlRfQUNDT1VOVF9TVEFUVVNfTk9UX0NSRUFURUQQARInCiNQQVlNRU5UX0FDQ09VTlRfU1RBVFVTX1VOREVSX1JFVklFVxACEioKJlBBWU1FTlRfQUNDT1VOVF9TVEFUVVNfQUNUSU9OX1JFUVVJUkVEEAMSIgoeUEFZTUVOVF9BQ0NPVU5UX1NUQVRVU19FTkFCTEVEEAQSIwofUEFZTUVOVF9BQ0NPVU5UX1NUQVRVU19ESVNBQkxFRBAFKokBChVSZXF1aXJlbWVudENvbGxlY3Rpb24SJgoiUkVRVUlSRU1FTlRfQ09MTEVDVElPTl9VTlNQRUNJRklFRBAAEiMKH1JFUVVJUkVNRU5UX0NPTExFQ1RJT05fUFJPVklERVIQARIjCh9SRVFVSVJFTUVOVF9DT0xMRUNUSU9OX1BMQVRGT1JNEAIqewoZRW1iZWRkZWRPbmJvYXJkaW5nUnVudGltZRIrCidFTUJFRERFRF9PTkJPQVJESU5HX1JVTlRJTUVfVU5TUEVDSUZJRUQQABIxCi1FTUJFRERFRF9PTkJPQVJESU5HX1JVTlRJTUVfU1RSSVBFX0NPTk5FQ1RfSlMQASruAQoTUGF5bWVudFJlZnVuZFN0YXR1cxIlCiFQQVlNRU5UX1JFRlVORF9TVEFUVVNfVU5TUEVDSUZJRUQQABIhCh1QQVlNRU5UX1JFRlVORF9TVEFUVVNfUEVORElORxABEiMKH1BBWU1FTlRfUkVGVU5EX1NUQVRVU19SRUZVTkRJTkcQAhIjCh9QQVlNRU5UX1JFRlVORF9TVEFUVVNfU1VDQ0VFREVEEAMSIAocUEFZTUVOVF9SRUZVTkRfU1RBVFVTX0ZBSUxFRBAEEiEKHVBBWU1FTlRfUkVGVU5EX1NUQVRVU19BTk9NQUxZEAUq1QEKFVBheW1lbnRNb3ZlbWVudFN0YXR1cxInCiNQQVlNRU5UX01PVkVNRU5UX1NUQVRVU19VTlNQRUNJRklFRBAAEiMKH1BBWU1FTlRfTU9WRU1FTlRfU1RBVFVTX0NBTExJTkcQARIlCiFQQVlNRU5UX01PVkVNRU5UX1NUQVRVU19TVUNDRUVERUQQAhIiCh5QQVlNRU5UX01PVkVNRU5UX1NUQVRVU19GQUlMRUQQAxIjCh9QQVlNRU5UX01PVkVNRU5UX1NUQVRVU19BTk9NQUxZEAQqhAEKE1BheW1lbnRNb3ZlbWVudEtpbmQSJQohUEFZTUVOVF9NT1ZFTUVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASIgoeUEFZTUVOVF9NT1ZFTUVOVF9LSU5EX1RSQU5TRkVSEAESIgoeUEFZTUVOVF9NT1ZFTUVOVF9LSU5EX1JFVkVSU0FMEAIqkQMKF1NldHRsZW1lbnRCbG9ja2VkUmVhc29uEikKJVNFVFRMRU1FTlRfQkxPQ0tFRF9SRUFTT05fVU5TUEVDSUZJRUQQABIrCidTRVRUTEVNRU5UX0JMT0NLRURfUkVBU09OX0ZBQ1RTX1BFTkRJTkcQARIuCipTRVRUTEVNRU5UX0JMT0NLRURfUkVBU09OX0FDQ09VTlRfSU5BQ1RJVkUQAhIuCipTRVRUTEVNRU5UX0JMT0NLRURfUkVBU09OX1BST1ZJREVSX1JFRlVTRUQQAxIuCipTRVRUTEVNRU5UX0JMT0NLRURfUkVBU09OX1BMQVRGT1JNX0JBTEFOQ0UQBBIwCixTRVRUTEVNRU5UX0JMT0NLRURfUkVBU09OX1BST1ZJREVSX1RIUk9UVExFRBAFEi0KKVNFVFRMRU1FTlRfQkxPQ0tFRF9SRUFTT05fUkVDT05DSUxFX0VSUk9SEAYSLQopU0VUVExFTUVOVF9CTE9DS0VEX1JFQVNPTl9TT1VSQ0VfQ0FQQUNJVFkQByqRAQoSRWFybmluZ3NIb2xkUmVhc29uEiQKIEVBUk5JTkdTX0hPTERfUkVBU09OX1VOU1BFQ0lGSUVEEAASMAosRUFSTklOR1NfSE9MRF9SRUFTT05fUEFZT1VUX0FDQ09VTlRfSU5BQ1RJVkUQARIjCh9FQVJOSU5HU19IT0xEX1JFQVNPTl9QUk9DRVNTSU5HEAIqoAEKElBheW1lbnRBbm9tYWx5S2luZBIkCiBQQVlNRU5UX0FOT01BTFlfS0lORF9VTlNQRUNJRklFRBAAEiAKHFBBWU1FTlRfQU5PTUFMWV9LSU5EX1BBWU1FTlQQARIfChtQQVlNRU5UX0FOT01BTFlfS0lORF9SRUZVTkQQAhIhCh1QQVlNRU5UX0FOT01BTFlfS0lORF9NT1ZFTUVOVBADKosBChVQYXltZW50QW5vbWFseU91dGNvbWUSJwojUEFZTUVOVF9BTk9NQUxZX09VVENPTUVfVU5TUEVDSUZJRUQQABIlCiFQQVlNRU5UX0FOT01BTFlfT1VUQ09NRV9TVUNDRUVERUQQARIiCh5QQVlNRU5UX0FOT01BTFlfT1VUQ09NRV9GQUlMRUQQAiq0AgoeUGF5bWVudEFub21hbHlSZXNvbHV0aW9uUmVhc29uEjEKLVBBWU1FTlRfQU5PTUFMWV9SRVNPTFVUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEkQKQFBBWU1FTlRfQU5PTUFMWV9SRVNPTFVUSU9OX1JFQVNPTl9QUk9WSURFUl9FWEVDVVRFRF9OT1RfUkVDT1JERUQQARI7CjdQQVlNRU5UX0FOT01BTFlfUkVTT0xVVElPTl9SRUFTT05fUFJPVklERVJfTk9UX0VYRUNVVEVEEAISLworUEFZTUVOVF9BTk9NQUxZX1JFU09MVVRJT05fUkVBU09OX0RVUExJQ0FURRADEisKJ1BBWU1FTlRfQU5PTUFMWV9SRVNPTFVUSU9OX1JFQVNPTl9PVEhFUhAEMusBChFQYXltZW50QXBwU2VydmljZRJxCg1DcmVhdGVQYXltZW50EiwuaGF3a3IucGF5bWVudC52MWFscGhhMS5DcmVhdGVQYXltZW50UmVxdWVzdBotLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuQ3JlYXRlUGF5bWVudFJlc3BvbnNlIgOQAgISYwoKR2V0UGF5bWVudBIpLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuR2V0UGF5bWVudFJlcXVlc3QaKi5oYXdrci5wYXltZW50LnYxYWxwaGExLkdldFBheW1lbnRSZXNwb25zZWIGcHJvdG8z",
+		[
+			file_google_api_field_behavior,
+			file_google_protobuf_timestamp,
+			file_google_type_money,
+		],
+	);
 
 /**
  * Payment 是買家對一張訂單的付款（order_no 是請求的那張訂單）。
@@ -25,167 +45,180 @@ export const file_hawkr_payment_v1alpha1_payment: GenFile = /*@__PURE__*/
  * @generated from message hawkr.payment.v1alpha1.Payment
  */
 export type Payment = Message<"hawkr.payment.v1alpha1.Payment"> & {
-  /**
-   * @generated from field: string order_no = 1;
-   */
-  orderNo: string;
+	/**
+	 * @generated from field: string order_no = 1;
+	 */
+	orderNo: string;
 
-  /**
-   * @generated from field: hawkr.payment.v1alpha1.PaymentStatus status = 2;
-   */
-  status: PaymentStatus;
+	/**
+	 * @generated from field: hawkr.payment.v1alpha1.PaymentStatus status = 2;
+	 */
+	status: PaymentStatus;
 
-  /**
-   * 付款金額（這筆付款的總額，不帶幣別；一次付一張訂單時就是訂單的金額）。
-   *
-   * @generated from field: int64 amount = 3;
-   */
-  amount: bigint;
+	/**
+	 * @generated from field: google.type.Money amount = 3;
+	 */
+	amount?: Money | undefined;
 
-  /**
-   * 入帳時間；沒有入帳時不設。
-   *
-   * @generated from field: google.protobuf.Timestamp paid_time = 4;
-   */
-  paidTime?: Timestamp | undefined;
+	/**
+	 * 入帳時間；沒有入帳時不設。
+	 *
+	 * @generated from field: google.protobuf.Timestamp paid_time = 4;
+	 */
+	paidTime?: Timestamp | undefined;
 
-  /**
-   * 完成付款所需的初始化資料；只有狀態 AWAITING_PAYMENT 且金流商還在等待付款時才有。
-   *
-   * @generated from field: hawkr.payment.v1alpha1.PaymentSession session = 5;
-   */
-  session?: PaymentSession | undefined;
+	/**
+	 * 完成付款所需的初始化資料；只有狀態 AWAITING_PAYMENT 且金流商還在等待付款時才有。
+	 *
+	 * @generated from field: hawkr.payment.v1alpha1.PaymentSession session = 5;
+	 */
+	session?: PaymentSession | undefined;
 };
 
 /**
  * Describes the message hawkr.payment.v1alpha1.Payment.
  * Use `create(PaymentSchema)` to create a new message.
  */
-export const PaymentSchema: GenMessage<Payment> = /*@__PURE__*/
-  messageDesc(file_hawkr_payment_v1alpha1_payment, 0);
+export const PaymentSchema: GenMessage<Payment> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_payment_v1alpha1_payment, 0);
 
 /**
  * PaymentSession 是完成付款的初始化資料，依金流商分支。
  *
  * @generated from message hawkr.payment.v1alpha1.PaymentSession
  */
-export type PaymentSession = Message<"hawkr.payment.v1alpha1.PaymentSession"> & {
-  /**
-   * @generated from oneof hawkr.payment.v1alpha1.PaymentSession.provider
-   */
-  provider: {
-    /**
-     * @generated from field: hawkr.payment.v1alpha1.StripePaymentSession stripe = 1;
-     */
-    value: StripePaymentSession;
-    case: "stripe";
-  } | { case: undefined; value?: undefined };
-};
+export type PaymentSession =
+	Message<"hawkr.payment.v1alpha1.PaymentSession"> & {
+		/**
+		 * @generated from oneof hawkr.payment.v1alpha1.PaymentSession.provider
+		 */
+		provider:
+			| {
+					/**
+					 * @generated from field: hawkr.payment.v1alpha1.StripePaymentSession stripe = 1;
+					 */
+					value: StripePaymentSession;
+					case: "stripe";
+			  }
+			| { case: undefined; value?: undefined };
+	};
 
 /**
  * Describes the message hawkr.payment.v1alpha1.PaymentSession.
  * Use `create(PaymentSessionSchema)` to create a new message.
  */
-export const PaymentSessionSchema: GenMessage<PaymentSession> = /*@__PURE__*/
-  messageDesc(file_hawkr_payment_v1alpha1_payment, 1);
+export const PaymentSessionSchema: GenMessage<PaymentSession> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_payment_v1alpha1_payment, 1);
 
 /**
  * StripePaymentSession 是 Stripe Payment Element（web）與 PaymentSheet（App）的初始化資料。
  *
  * @generated from message hawkr.payment.v1alpha1.StripePaymentSession
  */
-export type StripePaymentSession = Message<"hawkr.payment.v1alpha1.StripePaymentSession"> & {
-  /**
-   * PaymentIntent 的 client secret；只給這個買家的 client，不記錄、不快取。
-   *
-   * @generated from field: string client_secret = 1;
-   */
-  clientSecret: string;
+export type StripePaymentSession =
+	Message<"hawkr.payment.v1alpha1.StripePaymentSession"> & {
+		/**
+		 * PaymentIntent 的 client secret；只給這個買家的 client，不記錄、不快取。
+		 *
+		 * @generated from field: string client_secret = 1;
+		 */
+		clientSecret: string;
 
-  /**
-   * 初始化 Stripe.js 與 PaymentSheet 用的公開金鑰（不是 secret）。
-   *
-   * @generated from field: string publishable_key = 2;
-   */
-  publishableKey: string;
-};
+		/**
+		 * 初始化 Stripe.js 與 PaymentSheet 用的公開金鑰（不是 secret）。
+		 *
+		 * @generated from field: string publishable_key = 2;
+		 */
+		publishableKey: string;
+	};
 
 /**
  * Describes the message hawkr.payment.v1alpha1.StripePaymentSession.
  * Use `create(StripePaymentSessionSchema)` to create a new message.
  */
-export const StripePaymentSessionSchema: GenMessage<StripePaymentSession> = /*@__PURE__*/
-  messageDesc(file_hawkr_payment_v1alpha1_payment, 2);
+export const StripePaymentSessionSchema: GenMessage<StripePaymentSession> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_payment_v1alpha1_payment, 2);
 
 /**
  * @generated from message hawkr.payment.v1alpha1.CreatePaymentRequest
  */
-export type CreatePaymentRequest = Message<"hawkr.payment.v1alpha1.CreatePaymentRequest"> & {
-  /**
-   * 要付款的訂單編號。
-   *
-   * @generated from field: string order_no = 1;
-   */
-  orderNo: string;
-};
+export type CreatePaymentRequest =
+	Message<"hawkr.payment.v1alpha1.CreatePaymentRequest"> & {
+		/**
+		 * 要付款的訂單編號。
+		 *
+		 * @generated from field: string order_no = 1;
+		 */
+		orderNo: string;
+	};
 
 /**
  * Describes the message hawkr.payment.v1alpha1.CreatePaymentRequest.
  * Use `create(CreatePaymentRequestSchema)` to create a new message.
  */
-export const CreatePaymentRequestSchema: GenMessage<CreatePaymentRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_payment_v1alpha1_payment, 3);
+export const CreatePaymentRequestSchema: GenMessage<CreatePaymentRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_payment_v1alpha1_payment, 3);
 
 /**
  * @generated from message hawkr.payment.v1alpha1.CreatePaymentResponse
  */
-export type CreatePaymentResponse = Message<"hawkr.payment.v1alpha1.CreatePaymentResponse"> & {
-  /**
-   * @generated from field: hawkr.payment.v1alpha1.Payment payment = 1;
-   */
-  payment?: Payment | undefined;
-};
+export type CreatePaymentResponse =
+	Message<"hawkr.payment.v1alpha1.CreatePaymentResponse"> & {
+		/**
+		 * @generated from field: hawkr.payment.v1alpha1.Payment payment = 1;
+		 */
+		payment?: Payment | undefined;
+	};
 
 /**
  * Describes the message hawkr.payment.v1alpha1.CreatePaymentResponse.
  * Use `create(CreatePaymentResponseSchema)` to create a new message.
  */
-export const CreatePaymentResponseSchema: GenMessage<CreatePaymentResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_payment_v1alpha1_payment, 4);
+export const CreatePaymentResponseSchema: GenMessage<CreatePaymentResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_payment_v1alpha1_payment, 4);
 
 /**
  * @generated from message hawkr.payment.v1alpha1.GetPaymentRequest
  */
-export type GetPaymentRequest = Message<"hawkr.payment.v1alpha1.GetPaymentRequest"> & {
-  /**
-   * @generated from field: string order_no = 1;
-   */
-  orderNo: string;
-};
+export type GetPaymentRequest =
+	Message<"hawkr.payment.v1alpha1.GetPaymentRequest"> & {
+		/**
+		 * @generated from field: string order_no = 1;
+		 */
+		orderNo: string;
+	};
 
 /**
  * Describes the message hawkr.payment.v1alpha1.GetPaymentRequest.
  * Use `create(GetPaymentRequestSchema)` to create a new message.
  */
-export const GetPaymentRequestSchema: GenMessage<GetPaymentRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_payment_v1alpha1_payment, 5);
+export const GetPaymentRequestSchema: GenMessage<GetPaymentRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_payment_v1alpha1_payment, 5);
 
 /**
  * @generated from message hawkr.payment.v1alpha1.GetPaymentResponse
  */
-export type GetPaymentResponse = Message<"hawkr.payment.v1alpha1.GetPaymentResponse"> & {
-  /**
-   * @generated from field: hawkr.payment.v1alpha1.Payment payment = 1;
-   */
-  payment?: Payment | undefined;
-};
+export type GetPaymentResponse =
+	Message<"hawkr.payment.v1alpha1.GetPaymentResponse"> & {
+		/**
+		 * @generated from field: hawkr.payment.v1alpha1.Payment payment = 1;
+		 */
+		payment?: Payment | undefined;
+	};
 
 /**
  * Describes the message hawkr.payment.v1alpha1.GetPaymentResponse.
  * Use `create(GetPaymentResponseSchema)` to create a new message.
  */
-export const GetPaymentResponseSchema: GenMessage<GetPaymentResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_payment_v1alpha1_payment, 6);
+export const GetPaymentResponseSchema: GenMessage<GetPaymentResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_payment_v1alpha1_payment, 6);
 
 /**
  * PaymentStatus 是付款的狀態，只由金流商回報的 PaymentIntent 狀態推導。
@@ -193,66 +226,67 @@ export const GetPaymentResponseSchema: GenMessage<GetPaymentResponse> = /*@__PUR
  * @generated from enum hawkr.payment.v1alpha1.PaymentStatus
  */
 export enum PaymentStatus {
-  /**
-   * @generated from enum value: PAYMENT_STATUS_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: PAYMENT_STATUS_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 付款已記錄，金流商那邊的付款物件還沒確認建立（含呼叫過、結果不明）；背景補做，client 稍後重讀。
-   *
-   * @generated from enum value: PAYMENT_STATUS_CREATING = 1;
-   */
-  CREATING = 1,
+	/**
+	 * 付款已記錄，金流商那邊的付款物件還沒確認建立（含呼叫過、結果不明）；背景補做，client 稍後重讀。
+	 *
+	 * @generated from enum value: PAYMENT_STATUS_CREATING = 1;
+	 */
+	CREATING = 1,
 
-  /**
-   * 已建立，等買家付款（含需要 3DS 的額外驗證）。
-   *
-   * @generated from enum value: PAYMENT_STATUS_AWAITING_PAYMENT = 2;
-   */
-  AWAITING_PAYMENT = 2,
+	/**
+	 * 已建立，等買家付款（含需要 3DS 的額外驗證）。
+	 *
+	 * @generated from enum value: PAYMENT_STATUS_AWAITING_PAYMENT = 2;
+	 */
+	AWAITING_PAYMENT = 2,
 
-  /**
-   * 買家已送出付款，金流商處理中。
-   *
-   * @generated from enum value: PAYMENT_STATUS_PROCESSING = 3;
-   */
-  PROCESSING = 3,
+	/**
+	 * 買家已送出付款，金流商處理中。
+	 *
+	 * @generated from enum value: PAYMENT_STATUS_PROCESSING = 3;
+	 */
+	PROCESSING = 3,
 
-  /**
-   * 已入帳（終局）。
-   *
-   * @generated from enum value: PAYMENT_STATUS_SUCCEEDED = 4;
-   */
-  SUCCEEDED = 4,
+	/**
+	 * 已入帳（終局）。
+	 *
+	 * @generated from enum value: PAYMENT_STATUS_SUCCEEDED = 4;
+	 */
+	SUCCEEDED = 4,
 
-  /**
-   * 已取消（之後的入帳仍勝出）；訂單仍可付時 CreatePayment 會換新的嘗試。
-   *
-   * @generated from enum value: PAYMENT_STATUS_CANCELED = 5;
-   */
-  CANCELED = 5,
+	/**
+	 * 已取消（之後的入帳仍勝出）；訂單仍可付時 CreatePayment 會換新的嘗試。
+	 *
+	 * @generated from enum value: PAYMENT_STATUS_CANCELED = 5;
+	 */
+	CANCELED = 5,
 
-  /**
-   * 建立被金流商永久拒絕，或查回證明金流商沒有這筆。
-   *
-   * @generated from enum value: PAYMENT_STATUS_CREATE_FAILED = 6;
-   */
-  CREATE_FAILED = 6,
+	/**
+	 * 建立被金流商永久拒絕，或查回證明金流商沒有這筆。
+	 *
+	 * @generated from enum value: PAYMENT_STATUS_CREATE_FAILED = 6;
+	 */
+	CREATE_FAILED = 6,
 
-  /**
-   * 建立的結果與金流商對不起來：待營運人工處理，買家不能重試。
-   *
-   * @generated from enum value: PAYMENT_STATUS_ANOMALY = 7;
-   */
-  ANOMALY = 7,
+	/**
+	 * 建立的結果與金流商對不起來：待營運人工處理，買家不能重試。
+	 *
+	 * @generated from enum value: PAYMENT_STATUS_ANOMALY = 7;
+	 */
+	ANOMALY = 7,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.PaymentStatus.
  */
-export const PaymentStatusSchema: GenEnum<PaymentStatus> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 0);
+export const PaymentStatusSchema: GenEnum<PaymentStatus> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 0);
 
 /**
  * PaymentAccountStatus 是收款帳戶的中立狀態，由金流商的轉帳能力推導（不是金流商自己的狀態名）。
@@ -260,52 +294,53 @@ export const PaymentStatusSchema: GenEnum<PaymentStatus> = /*@__PURE__*/
  * @generated from enum hawkr.payment.v1alpha1.PaymentAccountStatus
  */
 export enum PaymentAccountStatus {
-  /**
-   * @generated from enum value: PAYMENT_ACCOUNT_STATUS_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: PAYMENT_ACCOUNT_STATUS_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 平台已核准，外部帳戶還在建立（背景程序處理，失敗時進後台待辦）。
-   *
-   * @generated from enum value: PAYMENT_ACCOUNT_STATUS_NOT_CREATED = 1;
-   */
-  NOT_CREATED = 1,
+	/**
+	 * 平台已核准，外部帳戶還在建立（背景程序處理，失敗時進後台待辦）。
+	 *
+	 * @generated from enum value: PAYMENT_ACCOUNT_STATUS_NOT_CREATED = 1;
+	 */
+	NOT_CREATED = 1,
 
-  /**
-   * 轉帳能力還沒啟用，等金流商審核，賣家沒有要做的事。
-   *
-   * @generated from enum value: PAYMENT_ACCOUNT_STATUS_UNDER_REVIEW = 2;
-   */
-  UNDER_REVIEW = 2,
+	/**
+	 * 轉帳能力還沒啟用，等金流商審核，賣家沒有要做的事。
+	 *
+	 * @generated from enum value: PAYMENT_ACCOUNT_STATUS_UNDER_REVIEW = 2;
+	 */
+	UNDER_REVIEW = 2,
 
-  /**
-   * 賣家要補資料（包含新帳戶尚未開通）：重新取得開通 session 完成。
-   *
-   * @generated from enum value: PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED = 3;
-   */
-  ACTION_REQUIRED = 3,
+	/**
+	 * 賣家要補資料（包含新帳戶尚未開通）：重新取得開通 session 完成。
+	 *
+	 * @generated from enum value: PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED = 3;
+	 */
+	ACTION_REQUIRED = 3,
 
-  /**
-   * 轉帳能力已啟用；平台審核同時核准時，店家通過開通閘門（SELLER_REQUIREMENT_ONBOARDING_COMPLETE）。
-   *
-   * @generated from enum value: PAYMENT_ACCOUNT_STATUS_ENABLED = 4;
-   */
-  ENABLED = 4,
+	/**
+	 * 轉帳能力已啟用；平台審核同時核准時，店家通過開通閘門（SELLER_REQUIREMENT_ONBOARDING_COMPLETE）。
+	 *
+	 * @generated from enum value: PAYMENT_ACCOUNT_STATUS_ENABLED = 4;
+	 */
+	ENABLED = 4,
 
-  /**
-   * 被金流商拒絕、不支援或限制，賣家補件解不開，要由平台或金流商處理。
-   *
-   * @generated from enum value: PAYMENT_ACCOUNT_STATUS_DISABLED = 5;
-   */
-  DISABLED = 5,
+	/**
+	 * 被金流商拒絕、不支援或限制，賣家補件解不開，要由平台或金流商處理。
+	 *
+	 * @generated from enum value: PAYMENT_ACCOUNT_STATUS_DISABLED = 5;
+	 */
+	DISABLED = 5,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.PaymentAccountStatus.
  */
-export const PaymentAccountStatusSchema: GenEnum<PaymentAccountStatus> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 1);
+export const PaymentAccountStatusSchema: GenEnum<PaymentAccountStatus> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 1);
 
 /**
  * RequirementCollection 是誰向賣家收身分與銀行資料。
@@ -313,31 +348,32 @@ export const PaymentAccountStatusSchema: GenEnum<PaymentAccountStatus> = /*@__PU
  * @generated from enum hawkr.payment.v1alpha1.RequirementCollection
  */
 export enum RequirementCollection {
-  /**
-   * @generated from enum value: REQUIREMENT_COLLECTION_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: REQUIREMENT_COLLECTION_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 金流商收件（託管頁面為預設）：平台不經手身分與銀行資料。
-   *
-   * @generated from enum value: REQUIREMENT_COLLECTION_PROVIDER = 1;
-   */
-  PROVIDER = 1,
+	/**
+	 * 金流商收件（託管頁面為預設）：平台不經手身分與銀行資料。
+	 *
+	 * @generated from enum value: REQUIREMENT_COLLECTION_PROVIDER = 1;
+	 */
+	PROVIDER = 1,
 
-  /**
-   * 平台收件（金流商的內嵌元件）：資料在網頁上由元件直接送給金流商。
-   *
-   * @generated from enum value: REQUIREMENT_COLLECTION_PLATFORM = 2;
-   */
-  PLATFORM = 2,
+	/**
+	 * 平台收件（金流商的內嵌元件）：資料在網頁上由元件直接送給金流商。
+	 *
+	 * @generated from enum value: REQUIREMENT_COLLECTION_PLATFORM = 2;
+	 */
+	PLATFORM = 2,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.RequirementCollection.
  */
-export const RequirementCollectionSchema: GenEnum<RequirementCollection> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 2);
+export const RequirementCollectionSchema: GenEnum<RequirementCollection> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 2);
 
 /**
  * EmbeddedOnboardingRuntime 是呼叫端能承載的內嵌開通執行環境。
@@ -345,24 +381,25 @@ export const RequirementCollectionSchema: GenEnum<RequirementCollection> = /*@__
  * @generated from enum hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
  */
 export enum EmbeddedOnboardingRuntime {
-  /**
-   * @generated from enum value: EMBEDDED_ONBOARDING_RUNTIME_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: EMBEDDED_ONBOARDING_RUNTIME_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * Stripe Connect.js（瀏覽器）。
-   *
-   * @generated from enum value: EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS = 1;
-   */
-  STRIPE_CONNECT_JS = 1,
+	/**
+	 * Stripe Connect.js（瀏覽器）。
+	 *
+	 * @generated from enum value: EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS = 1;
+	 */
+	STRIPE_CONNECT_JS = 1,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime.
  */
-export const EmbeddedOnboardingRuntimeSchema: GenEnum<EmbeddedOnboardingRuntime> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 3);
+export const EmbeddedOnboardingRuntimeSchema: GenEnum<EmbeddedOnboardingRuntime> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 3);
 
 /**
  * PaymentRefundStatus 是退款的狀態（只給後台）。
@@ -370,222 +407,228 @@ export const EmbeddedOnboardingRuntimeSchema: GenEnum<EmbeddedOnboardingRuntime>
  * @generated from enum hawkr.payment.v1alpha1.PaymentRefundStatus
  */
 export enum PaymentRefundStatus {
-  /**
-   * @generated from enum value: PAYMENT_REFUND_STATUS_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: PAYMENT_REFUND_STATUS_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 已記錄，還沒呼叫金流商。
-   *
-   * @generated from enum value: PAYMENT_REFUND_STATUS_PENDING = 1;
-   */
-  PENDING = 1,
+	/**
+	 * 已記錄，還沒呼叫金流商。
+	 *
+	 * @generated from enum value: PAYMENT_REFUND_STATUS_PENDING = 1;
+	 */
+	PENDING = 1,
 
-  /**
-   * 已呼叫金流商，等結果。
-   *
-   * @generated from enum value: PAYMENT_REFUND_STATUS_REFUNDING = 2;
-   */
-  REFUNDING = 2,
+	/**
+	 * 已呼叫金流商，等結果。
+	 *
+	 * @generated from enum value: PAYMENT_REFUND_STATUS_REFUNDING = 2;
+	 */
+	REFUNDING = 2,
 
-  /**
-   * 退款成功。
-   *
-   * @generated from enum value: PAYMENT_REFUND_STATUS_SUCCEEDED = 3;
-   */
-  SUCCEEDED = 3,
+	/**
+	 * 退款成功。
+	 *
+	 * @generated from enum value: PAYMENT_REFUND_STATUS_SUCCEEDED = 3;
+	 */
+	SUCCEEDED = 3,
 
-  /**
-   * 退款失敗，不佔累計額度。
-   *
-   * @generated from enum value: PAYMENT_REFUND_STATUS_FAILED = 4;
-   */
-  FAILED = 4,
+	/**
+	 * 退款失敗，不佔累計額度。
+	 *
+	 * @generated from enum value: PAYMENT_REFUND_STATUS_FAILED = 4;
+	 */
+	FAILED = 4,
 
-  /**
-   * 與金流商對不起來：仍佔額度，待營運人工結案。
-   *
-   * @generated from enum value: PAYMENT_REFUND_STATUS_ANOMALY = 5;
-   */
-  ANOMALY = 5,
+	/**
+	 * 與金流商對不起來：仍佔額度，待營運人工結案。
+	 *
+	 * @generated from enum value: PAYMENT_REFUND_STATUS_ANOMALY = 5;
+	 */
+	ANOMALY = 5,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.PaymentRefundStatus.
  */
-export const PaymentRefundStatusSchema: GenEnum<PaymentRefundStatus> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 4);
+export const PaymentRefundStatusSchema: GenEnum<PaymentRefundStatus> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 4);
 
 /**
  * @generated from enum hawkr.payment.v1alpha1.PaymentMovementStatus
  */
 export enum PaymentMovementStatus {
-  /**
-   * @generated from enum value: PAYMENT_MOVEMENT_STATUS_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: PAYMENT_MOVEMENT_STATUS_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: PAYMENT_MOVEMENT_STATUS_CALLING = 1;
-   */
-  CALLING = 1,
+	/**
+	 * @generated from enum value: PAYMENT_MOVEMENT_STATUS_CALLING = 1;
+	 */
+	CALLING = 1,
 
-  /**
-   * @generated from enum value: PAYMENT_MOVEMENT_STATUS_SUCCEEDED = 2;
-   */
-  SUCCEEDED = 2,
+	/**
+	 * @generated from enum value: PAYMENT_MOVEMENT_STATUS_SUCCEEDED = 2;
+	 */
+	SUCCEEDED = 2,
 
-  /**
-   * @generated from enum value: PAYMENT_MOVEMENT_STATUS_FAILED = 3;
-   */
-  FAILED = 3,
+	/**
+	 * @generated from enum value: PAYMENT_MOVEMENT_STATUS_FAILED = 3;
+	 */
+	FAILED = 3,
 
-  /**
-   * @generated from enum value: PAYMENT_MOVEMENT_STATUS_ANOMALY = 4;
-   */
-  ANOMALY = 4,
+	/**
+	 * @generated from enum value: PAYMENT_MOVEMENT_STATUS_ANOMALY = 4;
+	 */
+	ANOMALY = 4,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.PaymentMovementStatus.
  */
-export const PaymentMovementStatusSchema: GenEnum<PaymentMovementStatus> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 5);
+export const PaymentMovementStatusSchema: GenEnum<PaymentMovementStatus> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 5);
 
 /**
  * @generated from enum hawkr.payment.v1alpha1.PaymentMovementKind
  */
 export enum PaymentMovementKind {
-  /**
-   * @generated from enum value: PAYMENT_MOVEMENT_KIND_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: PAYMENT_MOVEMENT_KIND_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: PAYMENT_MOVEMENT_KIND_TRANSFER = 1;
-   */
-  TRANSFER = 1,
+	/**
+	 * @generated from enum value: PAYMENT_MOVEMENT_KIND_TRANSFER = 1;
+	 */
+	TRANSFER = 1,
 
-  /**
-   * @generated from enum value: PAYMENT_MOVEMENT_KIND_REVERSAL = 2;
-   */
-  REVERSAL = 2,
+	/**
+	 * @generated from enum value: PAYMENT_MOVEMENT_KIND_REVERSAL = 2;
+	 */
+	REVERSAL = 2,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.PaymentMovementKind.
  */
-export const PaymentMovementKindSchema: GenEnum<PaymentMovementKind> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 6);
+export const PaymentMovementKindSchema: GenEnum<PaymentMovementKind> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 6);
 
 /**
  * @generated from enum hawkr.payment.v1alpha1.SettlementBlockedReason
  */
 export enum SettlementBlockedReason {
-  /**
-   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: SETTLEMENT_BLOCKED_REASON_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_FACTS_PENDING = 1;
-   */
-  FACTS_PENDING = 1,
+	/**
+	 * @generated from enum value: SETTLEMENT_BLOCKED_REASON_FACTS_PENDING = 1;
+	 */
+	FACTS_PENDING = 1,
 
-  /**
-   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_ACCOUNT_INACTIVE = 2;
-   */
-  ACCOUNT_INACTIVE = 2,
+	/**
+	 * @generated from enum value: SETTLEMENT_BLOCKED_REASON_ACCOUNT_INACTIVE = 2;
+	 */
+	ACCOUNT_INACTIVE = 2,
 
-  /**
-   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED = 3;
-   */
-  PROVIDER_REFUSED = 3,
+	/**
+	 * @generated from enum value: SETTLEMENT_BLOCKED_REASON_PROVIDER_REFUSED = 3;
+	 */
+	PROVIDER_REFUSED = 3,
 
-  /**
-   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE = 4;
-   */
-  PLATFORM_BALANCE = 4,
+	/**
+	 * @generated from enum value: SETTLEMENT_BLOCKED_REASON_PLATFORM_BALANCE = 4;
+	 */
+	PLATFORM_BALANCE = 4,
 
-  /**
-   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED = 5;
-   */
-  PROVIDER_THROTTLED = 5,
+	/**
+	 * @generated from enum value: SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED = 5;
+	 */
+	PROVIDER_THROTTLED = 5,
 
-  /**
-   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR = 6;
-   */
-  RECONCILE_ERROR = 6,
+	/**
+	 * @generated from enum value: SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR = 6;
+	 */
+	RECONCILE_ERROR = 6,
 
-  /**
-   * @generated from enum value: SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY = 7;
-   */
-  SOURCE_CAPACITY = 7,
+	/**
+	 * @generated from enum value: SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY = 7;
+	 */
+	SOURCE_CAPACITY = 7,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.SettlementBlockedReason.
  */
-export const SettlementBlockedReasonSchema: GenEnum<SettlementBlockedReason> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 7);
+export const SettlementBlockedReasonSchema: GenEnum<SettlementBlockedReason> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 7);
 
 /**
  * @generated from enum hawkr.payment.v1alpha1.EarningsHoldReason
  */
 export enum EarningsHoldReason {
-  /**
-   * @generated from enum value: EARNINGS_HOLD_REASON_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: EARNINGS_HOLD_REASON_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE = 1;
-   */
-  PAYOUT_ACCOUNT_INACTIVE = 1,
+	/**
+	 * @generated from enum value: EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE = 1;
+	 */
+	PAYOUT_ACCOUNT_INACTIVE = 1,
 
-  /**
-   * @generated from enum value: EARNINGS_HOLD_REASON_PROCESSING = 2;
-   */
-  PROCESSING = 2,
+	/**
+	 * @generated from enum value: EARNINGS_HOLD_REASON_PROCESSING = 2;
+	 */
+	PROCESSING = 2,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.EarningsHoldReason.
  */
-export const EarningsHoldReasonSchema: GenEnum<EarningsHoldReason> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 8);
+export const EarningsHoldReasonSchema: GenEnum<EarningsHoldReason> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 8);
 
 /**
  * @generated from enum hawkr.payment.v1alpha1.PaymentAnomalyKind
  */
 export enum PaymentAnomalyKind {
-  /**
-   * @generated from enum value: PAYMENT_ANOMALY_KIND_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: PAYMENT_ANOMALY_KIND_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: PAYMENT_ANOMALY_KIND_PAYMENT = 1;
-   */
-  PAYMENT = 1,
+	/**
+	 * @generated from enum value: PAYMENT_ANOMALY_KIND_PAYMENT = 1;
+	 */
+	PAYMENT = 1,
 
-  /**
-   * @generated from enum value: PAYMENT_ANOMALY_KIND_REFUND = 2;
-   */
-  REFUND = 2,
+	/**
+	 * @generated from enum value: PAYMENT_ANOMALY_KIND_REFUND = 2;
+	 */
+	REFUND = 2,
 
-  /**
-   * @generated from enum value: PAYMENT_ANOMALY_KIND_MOVEMENT = 3;
-   */
-  MOVEMENT = 3,
+	/**
+	 * @generated from enum value: PAYMENT_ANOMALY_KIND_MOVEMENT = 3;
+	 */
+	MOVEMENT = 3,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.PaymentAnomalyKind.
  */
-export const PaymentAnomalyKindSchema: GenEnum<PaymentAnomalyKind> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 9);
+export const PaymentAnomalyKindSchema: GenEnum<PaymentAnomalyKind> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 9);
 
 /**
  * PaymentAnomalyOutcome 是人工結案的結果（只給後台）。
@@ -593,31 +636,32 @@ export const PaymentAnomalyKindSchema: GenEnum<PaymentAnomalyKind> = /*@__PURE__
  * @generated from enum hawkr.payment.v1alpha1.PaymentAnomalyOutcome
  */
 export enum PaymentAnomalyOutcome {
-  /**
-   * @generated from enum value: PAYMENT_ANOMALY_OUTCOME_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: PAYMENT_ANOMALY_OUTCOME_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 核對金流商之後確認它確實執行了（要附金流商物件 ID 為證據）。
-   *
-   * @generated from enum value: PAYMENT_ANOMALY_OUTCOME_SUCCEEDED = 1;
-   */
-  SUCCEEDED = 1,
+	/**
+	 * 核對金流商之後確認它確實執行了（要附金流商物件 ID 為證據）。
+	 *
+	 * @generated from enum value: PAYMENT_ANOMALY_OUTCOME_SUCCEEDED = 1;
+	 */
+	SUCCEEDED = 1,
 
-  /**
-   * 核對金流商之後確認它沒有執行。
-   *
-   * @generated from enum value: PAYMENT_ANOMALY_OUTCOME_FAILED = 2;
-   */
-  FAILED = 2,
+	/**
+	 * 核對金流商之後確認它沒有執行。
+	 *
+	 * @generated from enum value: PAYMENT_ANOMALY_OUTCOME_FAILED = 2;
+	 */
+	FAILED = 2,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.PaymentAnomalyOutcome.
  */
-export const PaymentAnomalyOutcomeSchema: GenEnum<PaymentAnomalyOutcome> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 10);
+export const PaymentAnomalyOutcomeSchema: GenEnum<PaymentAnomalyOutcome> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 10);
 
 /**
  * PaymentAnomalyResolutionReason 是人工結案的原因代碼（只給後台）：ANOMALY 結案時管理員必選，與自由文字備註一起寫進後台動作紀錄。
@@ -625,45 +669,46 @@ export const PaymentAnomalyOutcomeSchema: GenEnum<PaymentAnomalyOutcome> = /*@__
  * @generated from enum hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason
  */
 export enum PaymentAnomalyResolutionReason {
-  /**
-   * @generated from enum value: PAYMENT_ANOMALY_RESOLUTION_REASON_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: PAYMENT_ANOMALY_RESOLUTION_REASON_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 金流商已執行、本地沒有記到結果（只搭配結果 SUCCEEDED）。
-   *
-   * @generated from enum value: PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED = 1;
-   */
-  PROVIDER_EXECUTED_NOT_RECORDED = 1,
+	/**
+	 * 金流商已執行、本地沒有記到結果（只搭配結果 SUCCEEDED）。
+	 *
+	 * @generated from enum value: PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED = 1;
+	 */
+	PROVIDER_EXECUTED_NOT_RECORDED = 1,
 
-  /**
-   * 金流商沒有執行這次呼叫（只搭配結果 FAILED）。
-   *
-   * @generated from enum value: PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED = 2;
-   */
-  PROVIDER_NOT_EXECUTED = 2,
+	/**
+	 * 金流商沒有執行這次呼叫（只搭配結果 FAILED）。
+	 *
+	 * @generated from enum value: PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED = 2;
+	 */
+	PROVIDER_NOT_EXECUTED = 2,
 
-  /**
-   * 重複：同一件事已由另一筆紀錄處理（搭配任一結果）。
-   *
-   * @generated from enum value: PAYMENT_ANOMALY_RESOLUTION_REASON_DUPLICATE = 3;
-   */
-  DUPLICATE = 3,
+	/**
+	 * 重複：同一件事已由另一筆紀錄處理（搭配任一結果）。
+	 *
+	 * @generated from enum value: PAYMENT_ANOMALY_RESOLUTION_REASON_DUPLICATE = 3;
+	 */
+	DUPLICATE = 3,
 
-  /**
-   * 其他原因，細節寫在備註（搭配任一結果）。
-   *
-   * @generated from enum value: PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER = 4;
-   */
-  OTHER = 4,
+	/**
+	 * 其他原因，細節寫在備註（搭配任一結果）。
+	 *
+	 * @generated from enum value: PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER = 4;
+	 */
+	OTHER = 4,
 }
 
 /**
  * Describes the enum hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason.
  */
-export const PaymentAnomalyResolutionReasonSchema: GenEnum<PaymentAnomalyResolutionReason> = /*@__PURE__*/
-  enumDesc(file_hawkr_payment_v1alpha1_payment, 11);
+export const PaymentAnomalyResolutionReasonSchema: GenEnum<PaymentAnomalyResolutionReason> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_payment_v1alpha1_payment, 11);
 
 /**
  * PaymentAppService 只有登入的顧客帳號（買家）能呼叫；只讀寫呼叫者自己的付款（他人的訂單回 not_found）。
@@ -671,30 +716,28 @@ export const PaymentAnomalyResolutionReasonSchema: GenEnum<PaymentAnomalyResolut
  * @generated from service hawkr.payment.v1alpha1.PaymentAppService
  */
 export const PaymentAppService: GenService<{
-  /**
-   * CreatePayment 對買家自己的一張待付款訂單建立付款（冪等：同一張訂單只有一筆付款、同時只有一個有效的 PaymentIntent，重複呼叫回目前的付款）。
-   * 訂單不是呼叫者的回 not_found；訂單不可付（已取消、已付款以外的狀態）、零元訂單、金額或店家與既有付款不同回 failed_precondition；沒有設定付款 provider 回 failed_precondition。
-   * provider 暫時失敗或逾時時回狀態 CREATING 的付款（沒有 session），背景補做之後以 GetPayment 重讀；provider 永久拒絕時回狀態 CREATE_FAILED（不是錯誤），訂單仍可付時再呼叫一次會換新的嘗試。
-   * 狀態 AWAITING_PAYMENT 時帶 session。
-   *
-   * @generated from rpc hawkr.payment.v1alpha1.PaymentAppService.CreatePayment
-   */
-  createPayment: {
-    methodKind: "unary";
-    input: typeof CreatePaymentRequestSchema;
-    output: typeof CreatePaymentResponseSchema;
-  },
-  /**
-   * GetPayment 讀買家自己的付款（沒有付款或不是呼叫者的回 not_found）。狀態 AWAITING_PAYMENT 時帶 session（client secret 是每次向 provider 讀的，不存）；
-   * provider 那邊已往前（買家剛付款）時不帶 session、狀態仍是 AWAITING_PAYMENT，背景同步後再讀會是 PROCESSING 或 SUCCEEDED。回應含 client secret，不標 NO_SIDE_EFFECTS（那會允許 GET 與快取），所以一律 POST。
-   *
-   * @generated from rpc hawkr.payment.v1alpha1.PaymentAppService.GetPayment
-   */
-  getPayment: {
-    methodKind: "unary";
-    input: typeof GetPaymentRequestSchema;
-    output: typeof GetPaymentResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_hawkr_payment_v1alpha1_payment, 0);
-
+	/**
+	 * CreatePayment 對買家自己的一張待付款訂單建立付款（冪等：同一張訂單只有一筆付款、同時只有一個有效的 PaymentIntent，重複呼叫回目前的付款）。
+	 * 訂單不是呼叫者的回 not_found；訂單不可付（已取消、已付款以外的狀態）、零元訂單、金額或店家與既有付款不同回 failed_precondition；沒有設定付款 provider 回 failed_precondition。
+	 * provider 暫時失敗或逾時時回狀態 CREATING 的付款（沒有 session），背景補做之後以 GetPayment 重讀；provider 永久拒絕時回狀態 CREATE_FAILED（不是錯誤），訂單仍可付時再呼叫一次會換新的嘗試。
+	 * 狀態 AWAITING_PAYMENT 時帶 session。
+	 *
+	 * @generated from rpc hawkr.payment.v1alpha1.PaymentAppService.CreatePayment
+	 */
+	createPayment: {
+		methodKind: "unary";
+		input: typeof CreatePaymentRequestSchema;
+		output: typeof CreatePaymentResponseSchema;
+	};
+	/**
+	 * GetPayment 讀買家自己的付款（沒有付款或不是呼叫者的回 not_found）。狀態 AWAITING_PAYMENT 時帶 session（client secret 是每次向 provider 讀的，不存）；
+	 * provider 那邊已往前（買家剛付款）時不帶 session、狀態仍是 AWAITING_PAYMENT，背景同步後再讀會是 PROCESSING 或 SUCCEEDED。回應含 client secret，不標 NO_SIDE_EFFECTS（那會允許 GET 與快取），所以一律 POST。
+	 *
+	 * @generated from rpc hawkr.payment.v1alpha1.PaymentAppService.GetPayment
+	 */
+	getPayment: {
+		methodKind: "unary";
+		input: typeof GetPaymentRequestSchema;
+		output: typeof GetPaymentResponseSchema;
+	};
+}> = /*@__PURE__*/ serviceDesc(file_hawkr_payment_v1alpha1_payment, 0);

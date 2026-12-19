@@ -96,7 +96,7 @@ func (q *Queries) AdminListBlockedSettlements(ctx context.Context, arg AdminList
 }
 
 const adminListMovements = `-- name: AdminListMovements :many
-SELECT m.id, o.payment_id, m.payment_order_id, o.order_no, o.store_id, m.kind, m.target_movement_id, m.amount, m.status, m.external_id, m.failure_reason, m.provider_error_code, m.created_at
+SELECT m.id, o.payment_id, m.payment_order_id, o.order_no, o.store_id, m.kind, m.target_movement_id, m.amount, m.currency, m.status, m.external_id, m.failure_reason, m.provider_error_code, m.created_at
 FROM payment.movements m
 JOIN payment.payment_orders o ON o.id = m.payment_order_id
 WHERE ($1::text = '' OR m.status = $1::text)
@@ -124,6 +124,7 @@ type AdminListMovementsRow struct {
 	Kind              string
 	TargetMovementID  *uuid.UUID
 	Amount            int64
+	Currency          string
 	Status            string
 	ExternalID        *string
 	FailureReason     *string
@@ -155,6 +156,7 @@ func (q *Queries) AdminListMovements(ctx context.Context, arg AdminListMovements
 			&i.Kind,
 			&i.TargetMovementID,
 			&i.Amount,
+			&i.Currency,
 			&i.Status,
 			&i.ExternalID,
 			&i.FailureReason,
@@ -235,7 +237,7 @@ func (q *Queries) AdminListPayments(ctx context.Context, arg AdminListPaymentsPa
 }
 
 const adminListRefunds = `-- name: AdminListRefunds :many
-SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.auto, r.status,
+SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.currency, r.auto, r.status,
        r.external_refund_id, r.failure_reason, r.created_at
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
@@ -262,6 +264,7 @@ type AdminListRefundsRow struct {
 	OrderNo          string
 	RequestKey       string
 	Amount           int64
+	Currency         string
 	Auto             bool
 	Status           string
 	ExternalRefundID *string
@@ -291,6 +294,7 @@ func (q *Queries) AdminListRefunds(ctx context.Context, arg AdminListRefundsPara
 			&i.OrderNo,
 			&i.RequestKey,
 			&i.Amount,
+			&i.Currency,
 			&i.Auto,
 			&i.Status,
 			&i.ExternalRefundID,
@@ -308,7 +312,7 @@ func (q *Queries) AdminListRefunds(ctx context.Context, arg AdminListRefundsPara
 }
 
 const adminPaymentOrders = `-- name: AdminPaymentOrders :many
-SELECT id, payment_id, order_no, store_id, amount
+SELECT id, payment_id, order_no, store_id, amount, currency
 FROM payment.payment_orders
 WHERE payment_id = ANY($1::uuid[])
 ORDER BY payment_id, id
@@ -320,6 +324,7 @@ type AdminPaymentOrdersRow struct {
 	OrderNo   string
 	StoreID   int64
 	Amount    int64
+	Currency  string
 }
 
 func (q *Queries) AdminPaymentOrders(ctx context.Context, paymentIds []uuid.UUID) ([]AdminPaymentOrdersRow, error) {
@@ -337,6 +342,7 @@ func (q *Queries) AdminPaymentOrders(ctx context.Context, paymentIds []uuid.UUID
 			&i.OrderNo,
 			&i.StoreID,
 			&i.Amount,
+			&i.Currency,
 		); err != nil {
 			return nil, err
 		}

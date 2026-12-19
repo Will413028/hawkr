@@ -103,8 +103,8 @@
    "id": "refund-key-is-the-order",
    "stack": "go",
    "file": "backend/internal/legacy/paymentserver/server.go",
-   "old": "OrderNo: strings.TrimSpace(m.GetTradeNo()), Amount: amount, RequestKey: key,",
-   "new": "OrderNo: strings.TrimSpace(m.GetTradeNo()), Amount: amount, RequestKey: m.GetTradeNo(),",
+   "old": "OrderNo: orderNo, Amount: amount, RequestKey: key,",
+   "new": "OrderNo: orderNo, Amount: amount, RequestKey: m.GetTradeNo(),",
    "test": "internal/legacy/paymentserver ^TestCreateRefundPassesTheKeyAndMarksOnlyAutoPrefixedKeysAsAutomatic$",
    "why": "冪等鍵換成訂單編號：同一張訂單的第二筆退款被當成同一筆"
   },

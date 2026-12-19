@@ -135,6 +135,10 @@ func (h *App) GetMyOrderEarnings(ctx context.Context, req *connect.Request[pb.Ge
 	if err != nil {
 		return nil, err
 	}
-	out := &pb.GetMyOrderEarningsResponse{NetAmount: got.NetAmount, OutstandingAmount: got.Outstanding, HoldReason: rpc.EnumToProto[paymentpb.EarningsHoldReason](got.HoldReason)}
+	amounts := rpc.NewAmounts(got.Currency)
+	out := &pb.GetMyOrderEarningsResponse{NetAmount: amounts.Opt(got.NetAmount), OutstandingAmount: amounts.Opt(got.Outstanding), HoldReason: rpc.EnumToProto[paymentpb.EarningsHoldReason](got.HoldReason)}
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(out), nil
 }

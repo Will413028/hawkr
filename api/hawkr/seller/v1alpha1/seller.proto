@@ -21,6 +21,7 @@ import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
 import "google/rpc/error_details.proto";
 import "google/type/date.proto";
+import "google/type/money.proto";
 
 // SellerAppService 是登入的帳號的方法。除了 ApplyStore 與措施、申覆的方法之外，都以呼叫者目前的店家操作，店家是
 // 呼叫者的現任店家，不接受指定；沒有店家時回 not_found。措施與申覆（ListMyMeasures、GetMyMeasure、SubmitAppeal）
@@ -574,8 +575,8 @@ message GetMyOrderEarningsRequest {
 message GetMyOrderEarningsResponse {
   reserved 1;
   reserved "entries";
-  int64 net_amount = 2;
-  optional int64 outstanding_amount = 3;
+  google.type.Money net_amount = 2;
+  google.type.Money outstanding_amount = 3;
   hawkr.payment.v1alpha1.EarningsHoldReason hold_reason = 4;
 }
 

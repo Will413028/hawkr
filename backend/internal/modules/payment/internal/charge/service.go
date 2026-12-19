@@ -430,14 +430,14 @@ func (s *Service) toModelWithOrders(ctx context.Context, r store.PaymentPayment,
 func toPaymentOrders(rows []store.PaymentPaymentOrder) []model.PaymentOrder {
 	out := make([]model.PaymentOrder, len(rows))
 	for i, o := range rows {
-		out[i] = model.PaymentOrder{ID: o.ID, OrderNo: o.OrderNo, StoreID: o.StoreID, Amount: o.Amount}
+		out[i] = model.PaymentOrder{ID: o.ID, OrderNo: o.OrderNo, StoreID: o.StoreID, Amount: o.Amount, Currency: o.Currency}
 	}
 	return out
 }
 
 func toModel(r store.PaymentPayment, orders []store.PaymentPaymentOrder, clientSecret string) model.Payment {
 	p := model.Payment{
-		ID: r.ID, BuyerID: r.BuyerID, Amount: r.Amount, Provider: r.Provider,
+		ID: r.ID, BuyerID: r.BuyerID, Amount: r.Amount, Currency: r.Currency, Provider: r.Provider,
 		Status: model.PaymentStatus(r.Status), PaidAt: r.PaidAt, CreatedAt: r.CreatedAt, ClientSecret: clientSecret, Orders: toPaymentOrders(orders),
 	}
 	if r.LastError != nil {

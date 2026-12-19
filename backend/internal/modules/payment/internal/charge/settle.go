@@ -439,7 +439,7 @@ func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (m
 		if err != nil {
 			return err
 		}
-		out = model.SettlementRelease{Amount: max(order.Amount-refunds.NonFailed, 0), ReleasedAt: *order.ReleasedAt}
+		out = model.SettlementRelease{Amount: max(order.Amount-refunds.NonFailed, 0), Currency: order.Currency, ReleasedAt: *order.ReleasedAt}
 		if fresh {
 			return s.requestSettle(ctx, q, order.ID)
 		}

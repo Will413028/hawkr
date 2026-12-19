@@ -90,3 +90,4 @@
 - 店家的收款帳戶（建立、審核狀態、轉帳能力）由 payment 模組擁有（規格 `backend/docs/modules/payment.md`）；seller 只在核准的 transaction 內呼叫 `RequestAccount`、個資清理時呼叫 `ForgetOwners`，並存轉帳能力的閘門副本（§13.1）。單體沒有 PayUni 的註冊、綁定、同步、輪詢、webhook 或狀態觀測。
 - 平台審核的事件（`KYCSubmitted`、`KYCApproved`、`KYCRejected`、`KYCCancelled`）在寫入的 transaction 內發出，`EventID` 是審核紀錄的 UUIDv7；它們沒有轉成舊的 `merchant.verification.*`（`internal/legacy/sellerrelay` 只轉店家生命週期、停權、資料與曝光五種事件）。守門：`TestSellerRelaySubscribesOnlyTheStoreEvents`。
 - 舊契約（`internal/legacy/sellerserver`）的 `SellerMeta` 商店代號欄位與 `GetSellerShippingProfile` 的 `mer_id` 一律是空字串，單體不由 `store_code` 組出商店代號。守門：`TestMerchantIDFieldsAreEmpty`。
+- 賣家端的單張訂單收入（`GetMyOrderEarnings`，路由在 `httpapi/seller`，資料與規則由 payment 擁有，見 `payment/charges.md`「對外金額」）：`net_amount`、`outstanding_amount` 是 `google.type.Money`，只帶入帳幣別；入帳幣別未定時兩者都不設，原因由 `hold_reason` 的 `PROCESSING` 表達。

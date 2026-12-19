@@ -13,7 +13,7 @@ const awaitingPayment = {
 	payment: {
 		orderNo: ORDER_NO,
 		status: "PAYMENT_STATUS_AWAITING_PAYMENT",
-		amount: "1280",
+		amount: { currencyCode: "TWD", units: "1280" },
 		session: {
 			stripe: {
 				clientSecret: "pi_test_secret_e2e",
@@ -24,7 +24,11 @@ const awaitingPayment = {
 };
 
 const withStatus = (status: string) => ({
-	payment: { orderNo: ORDER_NO, status, amount: "1280" },
+	payment: {
+		orderNo: ORDER_NO,
+		status,
+		amount: { currencyCode: "TWD", units: "1280" },
+	},
 });
 
 test("pay step goes to the success page only after GetPayment reports SUCCEEDED", {

@@ -38,10 +38,14 @@ func NewApp(m AppModule, buyers rpc.BuyerLookup, publishableKey string) *App {
 const providerStripe = "stripe"
 
 func (h *App) toPayment(p payment.Payment, orderNo string) (*paymentpb.Payment, error) {
+	amounts := rpc.NewAmounts(p.Currency)
 	out := &paymentpb.Payment{
 		OrderNo: orderNo,
 		Status:  rpc.EnumToProto[paymentpb.PaymentStatus](p.Status),
-		Amount:  p.Amount,
+		Amount:  amounts.Of(p.Amount),
+	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
 	}
 	if p.PaidAt != nil {
 		out.PaidTime = timestamppb.New(*p.PaidAt)

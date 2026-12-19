@@ -173,30 +173,43 @@ func (h *Admin) DeletePaymentAccountMapping(ctx context.Context, req *connect.Re
 
 var listPaths = rpc.FieldPaths{"Status": "status", "OrderNo": "order_no", "PageSize": "page_size"}
 
-func toAdminPayment(r payment.PaymentRecord) *adminpb.Payment {
+func toAdminPayment(r payment.PaymentRecord) (*adminpb.Payment, error) {
 	orders := make([]*adminpb.PaymentOrder, len(r.Orders))
 	for i, o := range r.Orders {
-		orders[i] = &adminpb.PaymentOrder{Id: o.ID.String(), OrderNo: o.OrderNo, StoreId: rpc.FormatID(o.StoreID), Amount: o.Amount}
+		amounts := rpc.NewAmounts(o.Currency)
+		orders[i] = &adminpb.PaymentOrder{Id: o.ID.String(), OrderNo: o.OrderNo, StoreId: rpc.FormatID(o.StoreID), Amount: amounts.Of(o.Amount)}
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
 	}
-	return &adminpb.Payment{
-		Id: r.ID.String(), Orders: orders, BuyerId: rpc.FormatID(r.BuyerID), Amount: r.Amount, Provider: r.Provider,
+	amounts := rpc.NewAmounts(r.Currency)
+	out := &adminpb.Payment{
+		Id: r.ID.String(), Orders: orders, BuyerId: rpc.FormatID(r.BuyerID), Amount: amounts.Of(r.Amount), Provider: r.Provider,
 		Status:            rpc.EnumToProto[paymentpb.PaymentStatus](r.Status),
 		ExternalPaymentId: r.ExternalPaymentID, PaidTime: optTimestamp(r.PaidAt), LastError: r.LastError, FailureReason: r.FailureReason,
 		CreateTime: timestamppb.New(r.CreatedAt), UpdateTime: timestamppb.New(r.UpdatedAt),
 	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
-func toAdminMovement(m payment.PaymentMovement, paymentID uuid.UUID, orderNo, externalID string) *adminpb.PaymentMovement {
+func toAdminMovement(m payment.PaymentMovement, paymentID uuid.UUID, orderNo, externalID string) (*adminpb.PaymentMovement, error) {
+	amounts := rpc.NewAmounts(m.Currency)
 	out := &adminpb.PaymentMovement{
 		Id: m.ID.String(), PaymentId: paymentID.String(), PaymentOrderId: m.PaymentOrderID.String(), OrderNo: orderNo, StoreId: rpc.FormatID(m.StoreID),
 		Kind:   rpc.EnumToProto[paymentpb.PaymentMovementKind](m.Kind),
-		Amount: m.Amount, Status: rpc.EnumToProto[paymentpb.PaymentMovementStatus](m.Status),
+		Amount: amounts.Of(m.Amount), Status: rpc.EnumToProto[paymentpb.PaymentMovementStatus](m.Status),
 		ExternalId: externalID, FailureReason: m.FailureReason, ProviderErrorCode: m.ProviderErrorCode, CreateTime: timestamppb.New(m.CreatedAt),
 	}
 	if m.TargetMovementID != nil {
 		out.TargetMovementId = m.TargetMovementID.String()
 	}
-	return out
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (h *Admin) account(ctx context.Context, a payment.Account) (*adminpb.PaymentAccount, error) {
@@ -209,13 +222,17 @@ func (h *Admin) account(ctx context.Context, a payment.Account) (*adminpb.Paymen
 	return out, nil
 }
 
-func toAdminRefund(r payment.RefundRecord) *adminpb.PaymentRefund {
+func toAdminRefund(r payment.RefundRecord) (*adminpb.PaymentRefund, error) {
+	amounts := rpc.NewAmounts(r.Currency)
 	out := &adminpb.PaymentRefund{
-		Id: r.ID.String(), PaymentId: r.PaymentID.String(), PaymentOrderId: r.PaymentOrderID.String(), OrderNo: r.OrderNo, Amount: r.Amount, Auto: r.Auto,
+		Id: r.ID.String(), PaymentId: r.PaymentID.String(), PaymentOrderId: r.PaymentOrderID.String(), OrderNo: r.OrderNo, Amount: amounts.Of(r.Amount), Auto: r.Auto,
 		Status:           rpc.EnumToProto[paymentpb.PaymentRefundStatus](r.Status),
 		ExternalRefundId: r.ExternalRefundID, FailureReason: r.FailureReason, RequestKey: r.RequestKey, CreateTime: timestamppb.New(r.CreatedAt),
 	}
-	return out
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func pageCursor(scope, token string) (*payment.RecordCursor, error) {
@@ -241,7 +258,9 @@ func (h *Admin) ListPayments(ctx context.Context, req *connect.Request[adminpb.L
 	}
 	out := &adminpb.ListPaymentsResponse{Payments: make([]*adminpb.Payment, len(page.Records))}
 	for i, r := range page.Records {
-		out.Payments[i] = toAdminPayment(r)
+		if out.Payments[i], err = toAdminPayment(r); err != nil {
+			return nil, err
+		}
 	}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
@@ -274,7 +293,9 @@ func (h *Admin) ListPaymentMovements(ctx context.Context, req *connect.Request[a
 	}
 	out := &adminpb.ListPaymentMovementsResponse{Movements: make([]*adminpb.PaymentMovement, len(page.Records))}
 	for i, r := range page.Records {
-		out.Movements[i] = toAdminMovement(r.Movement, r.PaymentID, r.OrderNo, r.ExternalID)
+		if out.Movements[i], err = toAdminMovement(r.Movement, r.PaymentID, r.OrderNo, r.ExternalID); err != nil {
+			return nil, err
+		}
 	}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
@@ -301,12 +322,18 @@ func (h *Admin) ListBlockedSettlements(ctx context.Context, req *connect.Request
 	}
 	out := &adminpb.ListBlockedSettlementsResponse{Settlements: make([]*adminpb.BlockedSettlement, len(page.Settlements))}
 	for i, b := range page.Settlements {
+		amounts := rpc.NewAmounts(b.SettlementCurrency)
 		item := &adminpb.BlockedSettlement{
 			PaymentOrderId: b.PaymentOrderID.String(), OrderNo: b.OrderNo, StoreId: rpc.FormatID(b.StoreID), PaymentId: b.PaymentID.String(),
-			Reason: rpc.EnumToProto[paymentpb.SettlementBlockedReason](b.Reason), BlockedTime: timestamppb.New(b.BlockedAt), OutstandingAmount: b.Outstanding,
+			Reason: rpc.EnumToProto[paymentpb.SettlementBlockedReason](b.Reason), BlockedTime: timestamppb.New(b.BlockedAt), OutstandingAmount: amounts.Opt(b.Outstanding),
+		}
+		if err := amounts.Err(); err != nil {
+			return nil, err
 		}
 		if b.LastRefused != nil {
-			item.LastRefusedMovement = toAdminMovement(*b.LastRefused, b.PaymentID, b.OrderNo, "")
+			if item.LastRefusedMovement, err = toAdminMovement(*b.LastRefused, b.PaymentID, b.OrderNo, ""); err != nil {
+				return nil, err
+			}
 		}
 		out.Settlements[i] = item
 	}
@@ -354,7 +381,9 @@ func (h *Admin) ListPaymentRefunds(ctx context.Context, req *connect.Request[adm
 	}
 	out := &adminpb.ListPaymentRefundsResponse{Refunds: make([]*adminpb.PaymentRefund, len(page.Records))}
 	for i, r := range page.Records {
-		out.Refunds[i] = toAdminRefund(r)
+		if out.Refunds[i], err = toAdminRefund(r); err != nil {
+			return nil, err
+		}
 	}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)

@@ -13,6 +13,12 @@ import {
 	SettlementBlockedReason,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import {
+	formatMoney,
+	MoneyError,
+	type MoneyValue,
+	moneyToMinor,
+} from "@hawkr/api/proto/money";
+import {
 	paymentPaymentMovementKind,
 	paymentPaymentMovementStatus,
 	paymentPaymentRefundStatus,
@@ -20,7 +26,7 @@ import {
 	paymentSettlementBlockedReason,
 } from "@hawkr/ui-text/keys";
 import type { BadgeVariant } from "@/components/UI/StatusBadge";
-import { formatAmount, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 import {
 	movementResolveTargets,
@@ -225,8 +231,9 @@ export function movementStatusVariant(
 	}
 }
 
-export function amountText(amount: bigint): string {
-	return formatAmount(amount.toString());
+export function amountText(amount: MoneyValue | undefined): string {
+	if (amount === undefined) throw new MoneyError("amount is missing");
+	return formatMoney(amount);
 }
 
 function timeText(ts: Payment["createTime"]): string {
@@ -344,12 +351,16 @@ export function movementRow(m: PaymentMovement): MovementRow {
 
 export const OUTSTANDING_UNKNOWN_TEXT = "尚未確定";
 
-export function outstandingText(amount: bigint | undefined): string {
+export function outstandingText(amount: MoneyValue | undefined): string {
 	if (amount === undefined) return OUTSTANDING_UNKNOWN_TEXT;
-	if (amount === BigInt(0)) return amountText(amount);
-	return amount > BigInt(0)
-		? `待補 ${amountText(amount)}`
-		: `待收回 ${amountText(-amount)}`;
+	const minor = moneyToMinor(amount);
+	if (minor === BigInt(0)) return formatMoney(amount);
+	const shown = formatMoney({
+		...amount,
+		units: amount.units < BigInt(0) ? -amount.units : amount.units,
+		nanos: Math.abs(amount.nanos),
+	});
+	return minor > BigInt(0) ? `待補 ${shown}` : `待收回 ${shown}`;
 }
 
 export interface BlockedRow {

@@ -7,344 +7,389 @@
 // 處理一項待辦在它所屬的頁面（通報、案件、來函、措施、商家認證），項目帶對象的 ID 讓 client 連過去。
 // 每一項都有期限（Deadline.start_time、due_time 都由伺服器給）；client 只拿現在和它們比較，不重建起算規則。
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Message } from "@bufbuild/protobuf";
+import type {
+	GenEnum,
+	GenFile,
+	GenMessage,
+	GenService,
+} from "@bufbuild/protobuf/codegenv2";
+import {
+	enumDesc,
+	fileDesc,
+	messageDesc,
+	serviceDesc,
+} from "@bufbuild/protobuf/codegenv2";
+import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
 import type { Deadline } from "../../../common/v1alpha1/deadline_pb";
 import { file_hawkr_common_v1alpha1_deadline } from "../../../common/v1alpha1/deadline_pb";
-import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
-import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/admin/reviewqueue/v1alpha1/review_queue.proto.
  */
-export const file_hawkr_admin_reviewqueue_v1alpha1_review_queue: GenFile = /*@__PURE__*/
-  fileDesc("CjNoYXdrci9hZG1pbi9yZXZpZXdxdWV1ZS92MWFscGhhMS9yZXZpZXdfcXVldWUucHJvdG8SIGhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExIoUBChZMaXN0UmV2aWV3UXVldWVSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEkQKBWtpbmRzGAMgAygOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZCJ0ChdMaXN0UmV2aWV3UXVldWVSZXNwb25zZRJACgVpdGVtcxgBIAMoCzIxLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlJldmlld1F1ZXVlSXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkivAYKD1Jldmlld1F1ZXVlSXRlbRJICgRraW5kGAEgASgOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZEID4EECEhMKCXJlcG9ydF9pZBgCIAEoCUgAEhEKB2Nhc2VfaWQYAyABKAlIABJICgxjYXNlX2lucXVpcnkYBCABKAsyMC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5DYXNlSW5xdWlyeVJlZkgAEhwKEmF1dGhvcml0eV9vcmRlcl9pZBgFIAEoCUgAElAKEGF1dGhvcml0eV90YXJnZXQYBiABKAsyNC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5BdXRob3JpdHlUYXJnZXRSZWZIABJOCg9tZWFzdXJlX3JlcXVlc3QYByABKAsyMy5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5NZWFzdXJlUmVxdWVzdFJlZkgAEhQKCm1lYXN1cmVfaWQYCCABKAlIABJOCg9reWNfYXBwbGljYXRpb24YCSABKAsyMy5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5LWUNBcHBsaWNhdGlvblJlZkgAEk4KD3BheW1lbnRfYWNjb3VudBgKIAEoCzIzLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlBheW1lbnRBY2NvdW50UmVmSAASVQoTc2hhcmVkX2JhbmtfYWNjb3VudBgLIAEoCzI2Lmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlNoYXJlZEJhbmtBY2NvdW50UmVmSAASHAoSbW9kZXJhdGlvbl9jYXNlX2lkGA8gASgJSAASGQoPbWF0Y2hfcmV2aWV3X2lkGBAgASgJSAASEAoIc3RvcmVfaWQYDCABKAkSEgoKc3RvcmVfbmFtZRgNIAEoCRI2CghkZWFkbGluZRgOIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EECQgkKB3N1YmplY3QiNQoOQ2FzZUlucXVpcnlSZWYSDwoHY2FzZV9pZBgBIAEoCRISCgppbnF1aXJ5X2lkGAIgASgJIkwKEkF1dGhvcml0eVRhcmdldFJlZhIQCghvcmRlcl9pZBgBIAEoCRIQCghwb3NpdGlvbhgCIAEoBRISCgphY2NvdW50X2lkGAMgASgJIjsKEU1lYXN1cmVSZXF1ZXN0UmVmEhIKCm1lYXN1cmVfaWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCSIlChFQYXltZW50QWNjb3VudFJlZhIQCghzdG9yZV9pZBgBIAEoCSI+ChRTaGFyZWRCYW5rQWNjb3VudFJlZhISCgptZWFzdXJlX2lkGAEgASgJEhIKCmFjY291bnRfaWQYAiABKAkiPQoRS1lDQXBwbGljYXRpb25SZWYSEAoIc3RvcmVfaWQYASABKAkSFgoOYXBwbGljYXRpb25faWQYAiABKAkqzQUKE1Jldmlld1F1ZXVlSXRlbUtpbmQSJgoiUkVWSUVXX1FVRVVFX0lURU1fS0lORF9VTlNQRUNJRklFRBAAEigKJFJFVklFV19RVUVVRV9JVEVNX0tJTkRfUkVQT1JUX1RSSUFHRRABEigKJFJFVklFV19RVUVVRV9JVEVNX0tJTkRfQ0FTRV9ERUNJU0lPThACEi8KK1JFVklFV19RVUVVRV9JVEVNX0tJTkRfQ0FTRV9JTlFVSVJZX09WRVJEVUUQAxIqCiZSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX0FVVEhPUklUWV9PUkRFUhAEEjIKLlJFVklFV19RVUVVRV9JVEVNX0tJTkRfQVVUSE9SSVRZX1RBUkdFVF9OT1RJQ0UQBRIpCiVSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX01FQVNVUkVfQVBQRUFMEAYSLworUkVWSUVXX1FVRVVFX0lURU1fS0lORF9NRUFTVVJFX0xJRlRfUkVRVUVTVBAHEikKJVJFVklFV19RVUVVRV9JVEVNX0tJTkRfTUVBU1VSRV9SRVZJRVcQCBIqCiZSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX0tZQ19BUFBMSUNBVElPThAJEjgKNFJFVklFV19RVUVVRV9JVEVNX0tJTkRfUEFZTUVOVF9BQ0NPVU5UX0NSRUFURV9GQUlMRUQQChIuCipSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1NIQVJFRF9CQU5LX0FDQ09VTlQQCxI2CjJSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1BBWU1FTlRfQUNDT1VOVF9QVVJHRV9TVFVDSxAMEioKJlJFVklFV19RVUVVRV9JVEVNX0tJTkRfTU9ERVJBVElPTl9DQVNFEA0SKAokUkVWSUVXX1FVRVVFX0lURU1fS0lORF9DT05URU5UX01BVENIEA4ypwEKF1Jldmlld1F1ZXVlQWRtaW5TZXJ2aWNlEosBCg9MaXN0UmV2aWV3UXVldWUSOC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5MaXN0UmV2aWV3UXVldWVSZXF1ZXN0GjkuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuTGlzdFJldmlld1F1ZXVlUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_hawkr_common_v1alpha1_deadline, file_google_api_field_behavior]);
+export const file_hawkr_admin_reviewqueue_v1alpha1_review_queue: GenFile =
+	/*@__PURE__*/
+	fileDesc(
+		"CjNoYXdrci9hZG1pbi9yZXZpZXdxdWV1ZS92MWFscGhhMS9yZXZpZXdfcXVldWUucHJvdG8SIGhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExIoUBChZMaXN0UmV2aWV3UXVldWVSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEkQKBWtpbmRzGAMgAygOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZCJ0ChdMaXN0UmV2aWV3UXVldWVSZXNwb25zZRJACgVpdGVtcxgBIAMoCzIxLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlJldmlld1F1ZXVlSXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkivAYKD1Jldmlld1F1ZXVlSXRlbRJICgRraW5kGAEgASgOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZEID4EECEhMKCXJlcG9ydF9pZBgCIAEoCUgAEhEKB2Nhc2VfaWQYAyABKAlIABJICgxjYXNlX2lucXVpcnkYBCABKAsyMC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5DYXNlSW5xdWlyeVJlZkgAEhwKEmF1dGhvcml0eV9vcmRlcl9pZBgFIAEoCUgAElAKEGF1dGhvcml0eV90YXJnZXQYBiABKAsyNC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5BdXRob3JpdHlUYXJnZXRSZWZIABJOCg9tZWFzdXJlX3JlcXVlc3QYByABKAsyMy5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5NZWFzdXJlUmVxdWVzdFJlZkgAEhQKCm1lYXN1cmVfaWQYCCABKAlIABJOCg9reWNfYXBwbGljYXRpb24YCSABKAsyMy5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5LWUNBcHBsaWNhdGlvblJlZkgAEk4KD3BheW1lbnRfYWNjb3VudBgKIAEoCzIzLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlBheW1lbnRBY2NvdW50UmVmSAASVQoTc2hhcmVkX2JhbmtfYWNjb3VudBgLIAEoCzI2Lmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlNoYXJlZEJhbmtBY2NvdW50UmVmSAASHAoSbW9kZXJhdGlvbl9jYXNlX2lkGA8gASgJSAASGQoPbWF0Y2hfcmV2aWV3X2lkGBAgASgJSAASEAoIc3RvcmVfaWQYDCABKAkSEgoKc3RvcmVfbmFtZRgNIAEoCRI2CghkZWFkbGluZRgOIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EECQgkKB3N1YmplY3QiNQoOQ2FzZUlucXVpcnlSZWYSDwoHY2FzZV9pZBgBIAEoCRISCgppbnF1aXJ5X2lkGAIgASgJIkwKEkF1dGhvcml0eVRhcmdldFJlZhIQCghvcmRlcl9pZBgBIAEoCRIQCghwb3NpdGlvbhgCIAEoBRISCgphY2NvdW50X2lkGAMgASgJIjsKEU1lYXN1cmVSZXF1ZXN0UmVmEhIKCm1lYXN1cmVfaWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCSIlChFQYXltZW50QWNjb3VudFJlZhIQCghzdG9yZV9pZBgBIAEoCSI+ChRTaGFyZWRCYW5rQWNjb3VudFJlZhISCgptZWFzdXJlX2lkGAEgASgJEhIKCmFjY291bnRfaWQYAiABKAkiPQoRS1lDQXBwbGljYXRpb25SZWYSEAoIc3RvcmVfaWQYASABKAkSFgoOYXBwbGljYXRpb25faWQYAiABKAkqzQUKE1Jldmlld1F1ZXVlSXRlbUtpbmQSJgoiUkVWSUVXX1FVRVVFX0lURU1fS0lORF9VTlNQRUNJRklFRBAAEigKJFJFVklFV19RVUVVRV9JVEVNX0tJTkRfUkVQT1JUX1RSSUFHRRABEigKJFJFVklFV19RVUVVRV9JVEVNX0tJTkRfQ0FTRV9ERUNJU0lPThACEi8KK1JFVklFV19RVUVVRV9JVEVNX0tJTkRfQ0FTRV9JTlFVSVJZX09WRVJEVUUQAxIqCiZSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX0FVVEhPUklUWV9PUkRFUhAEEjIKLlJFVklFV19RVUVVRV9JVEVNX0tJTkRfQVVUSE9SSVRZX1RBUkdFVF9OT1RJQ0UQBRIpCiVSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX01FQVNVUkVfQVBQRUFMEAYSLworUkVWSUVXX1FVRVVFX0lURU1fS0lORF9NRUFTVVJFX0xJRlRfUkVRVUVTVBAHEikKJVJFVklFV19RVUVVRV9JVEVNX0tJTkRfTUVBU1VSRV9SRVZJRVcQCBIqCiZSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX0tZQ19BUFBMSUNBVElPThAJEjgKNFJFVklFV19RVUVVRV9JVEVNX0tJTkRfUEFZTUVOVF9BQ0NPVU5UX0NSRUFURV9GQUlMRUQQChIuCipSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1NIQVJFRF9CQU5LX0FDQ09VTlQQCxI2CjJSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1BBWU1FTlRfQUNDT1VOVF9QVVJHRV9TVFVDSxAMEioKJlJFVklFV19RVUVVRV9JVEVNX0tJTkRfTU9ERVJBVElPTl9DQVNFEA0SKAokUkVWSUVXX1FVRVVFX0lURU1fS0lORF9DT05URU5UX01BVENIEA4ypwEKF1Jldmlld1F1ZXVlQWRtaW5TZXJ2aWNlEosBCg9MaXN0UmV2aWV3UXVldWUSOC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5MaXN0UmV2aWV3UXVldWVSZXF1ZXN0GjkuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuTGlzdFJldmlld1F1ZXVlUmVzcG9uc2UiA5ACAWIGcHJvdG8z",
+		[file_hawkr_common_v1alpha1_deadline, file_google_api_field_behavior],
+	);
 
 /**
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest
  */
-export type ListReviewQueueRequest = Message<"hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest"> & {
-  /**
-   * 每頁筆數：0 用預設值 50，上限 100（超過以 100 計）；負數回 INVALID_ARGUMENT。
-   *
-   * @generated from field: int32 page_size = 1;
-   */
-  pageSize: number;
+export type ListReviewQueueRequest =
+	Message<"hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest"> & {
+		/**
+		 * 每頁筆數：0 用預設值 50，上限 100（超過以 100 計）；負數回 INVALID_ARGUMENT。
+		 *
+		 * @generated from field: int32 page_size = 1;
+		 */
+		pageSize: number;
 
-  /**
-   * 上一頁回的 next_page_token；token 綁住 kinds（順序不同但集合相同算相同），其他不符或無法解讀回 INVALID_ARGUMENT。
-   *
-   * @generated from field: string page_token = 2;
-   */
-  pageToken: string;
+		/**
+		 * 上一頁回的 next_page_token；token 綁住 kinds（順序不同但集合相同算相同），其他不符或無法解讀回 INVALID_ARGUMENT。
+		 *
+		 * @generated from field: string page_token = 2;
+		 */
+		pageToken: string;
 
-  /**
-   * 只列這些種類（任一相符就列出）；空的不篩，列出呼叫者有權的全部。含 UNSPECIFIED 或不認得的值回 INVALID_ARGUMENT。
-   *
-   * @generated from field: repeated hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind kinds = 3;
-   */
-  kinds: ReviewQueueItemKind[];
-};
+		/**
+		 * 只列這些種類（任一相符就列出）；空的不篩，列出呼叫者有權的全部。含 UNSPECIFIED 或不認得的值回 INVALID_ARGUMENT。
+		 *
+		 * @generated from field: repeated hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind kinds = 3;
+		 */
+		kinds: ReviewQueueItemKind[];
+	};
 
 /**
  * Describes the message hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest.
  * Use `create(ListReviewQueueRequestSchema)` to create a new message.
  */
-export const ListReviewQueueRequestSchema: GenMessage<ListReviewQueueRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 0);
+export const ListReviewQueueRequestSchema: GenMessage<ListReviewQueueRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 0);
 
 /**
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueResponse
  */
-export type ListReviewQueueResponse = Message<"hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueResponse"> & {
-  /**
-   * @generated from field: repeated hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem items = 1;
-   */
-  items: ReviewQueueItem[];
+export type ListReviewQueueResponse =
+	Message<"hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueResponse"> & {
+		/**
+		 * @generated from field: repeated hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem items = 1;
+		 */
+		items: ReviewQueueItem[];
 
-  /**
-   * 空字串表示最後一頁。
-   *
-   * @generated from field: string next_page_token = 2;
-   */
-  nextPageToken: string;
-};
+		/**
+		 * 空字串表示最後一頁。
+		 *
+		 * @generated from field: string next_page_token = 2;
+		 */
+		nextPageToken: string;
+	};
 
 /**
  * Describes the message hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueResponse.
  * Use `create(ListReviewQueueResponseSchema)` to create a new message.
  */
-export const ListReviewQueueResponseSchema: GenMessage<ListReviewQueueResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 1);
+export const ListReviewQueueResponseSchema: GenMessage<ListReviewQueueResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 1);
 
 /**
  * ReviewQueueItem 是一件待辦。
  *
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem
  */
-export type ReviewQueueItem = Message<"hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem"> & {
-  /**
-   * @generated from field: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind kind = 1;
-   */
-  kind: ReviewQueueItemKind;
+export type ReviewQueueItem =
+	Message<"hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem"> & {
+		/**
+		 * @generated from field: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind kind = 1;
+		 */
+		kind: ReviewQueueItemKind;
 
-  /**
-   * 待辦的對象；設定的是哪一支由 kind 決定（見 ReviewQueueItemKind 各值的註解）。
-   *
-   * @generated from oneof hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem.subject
-   */
-  subject: {
-    /**
-     * @generated from field: string report_id = 2;
-     */
-    value: string;
-    case: "reportId";
-  } | {
-    /**
-     * @generated from field: string case_id = 3;
-     */
-    value: string;
-    case: "caseId";
-  } | {
-    /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.CaseInquiryRef case_inquiry = 4;
-     */
-    value: CaseInquiryRef;
-    case: "caseInquiry";
-  } | {
-    /**
-     * @generated from field: string authority_order_id = 5;
-     */
-    value: string;
-    case: "authorityOrderId";
-  } | {
-    /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.AuthorityTargetRef authority_target = 6;
-     */
-    value: AuthorityTargetRef;
-    case: "authorityTarget";
-  } | {
-    /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.MeasureRequestRef measure_request = 7;
-     */
-    value: MeasureRequestRef;
-    case: "measureRequest";
-  } | {
-    /**
-     * @generated from field: string measure_id = 8;
-     */
-    value: string;
-    case: "measureId";
-  } | {
-    /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.KYCApplicationRef kyc_application = 9;
-     */
-    value: KYCApplicationRef;
-    case: "kycApplication";
-  } | {
-    /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentAccountRef payment_account = 10;
-     */
-    value: PaymentAccountRef;
-    case: "paymentAccount";
-  } | {
-    /**
-     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.SharedBankAccountRef shared_bank_account = 11;
-     */
-    value: SharedBankAccountRef;
-    case: "sharedBankAccount";
-  } | {
-    /**
-     * moderation 的案件 ID（與 case_id 不同：case_id 是 seller 的案件）。
-     *
-     * @generated from field: string moderation_case_id = 15;
-     */
-    value: string;
-    case: "moderationCaseId";
-  } | {
-    /**
-     * @generated from field: string match_review_id = 16;
-     */
-    value: string;
-    case: "matchReviewId";
-  } | { case: undefined; value?: undefined };
+		/**
+		 * 待辦的對象；設定的是哪一支由 kind 決定（見 ReviewQueueItemKind 各值的註解）。
+		 *
+		 * @generated from oneof hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem.subject
+		 */
+		subject:
+			| {
+					/**
+					 * @generated from field: string report_id = 2;
+					 */
+					value: string;
+					case: "reportId";
+			  }
+			| {
+					/**
+					 * @generated from field: string case_id = 3;
+					 */
+					value: string;
+					case: "caseId";
+			  }
+			| {
+					/**
+					 * @generated from field: hawkr.admin.reviewqueue.v1alpha1.CaseInquiryRef case_inquiry = 4;
+					 */
+					value: CaseInquiryRef;
+					case: "caseInquiry";
+			  }
+			| {
+					/**
+					 * @generated from field: string authority_order_id = 5;
+					 */
+					value: string;
+					case: "authorityOrderId";
+			  }
+			| {
+					/**
+					 * @generated from field: hawkr.admin.reviewqueue.v1alpha1.AuthorityTargetRef authority_target = 6;
+					 */
+					value: AuthorityTargetRef;
+					case: "authorityTarget";
+			  }
+			| {
+					/**
+					 * @generated from field: hawkr.admin.reviewqueue.v1alpha1.MeasureRequestRef measure_request = 7;
+					 */
+					value: MeasureRequestRef;
+					case: "measureRequest";
+			  }
+			| {
+					/**
+					 * @generated from field: string measure_id = 8;
+					 */
+					value: string;
+					case: "measureId";
+			  }
+			| {
+					/**
+					 * @generated from field: hawkr.admin.reviewqueue.v1alpha1.KYCApplicationRef kyc_application = 9;
+					 */
+					value: KYCApplicationRef;
+					case: "kycApplication";
+			  }
+			| {
+					/**
+					 * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentAccountRef payment_account = 10;
+					 */
+					value: PaymentAccountRef;
+					case: "paymentAccount";
+			  }
+			| {
+					/**
+					 * @generated from field: hawkr.admin.reviewqueue.v1alpha1.SharedBankAccountRef shared_bank_account = 11;
+					 */
+					value: SharedBankAccountRef;
+					case: "sharedBankAccount";
+			  }
+			| {
+					/**
+					 * moderation 的案件 ID（與 case_id 不同：case_id 是 seller 的案件）。
+					 *
+					 * @generated from field: string moderation_case_id = 15;
+					 */
+					value: string;
+					case: "moderationCaseId";
+			  }
+			| {
+					/**
+					 * @generated from field: string match_review_id = 16;
+					 */
+					value: string;
+					case: "matchReviewId";
+			  }
+			| { case: undefined; value?: undefined };
 
-  /**
-   * 對象所屬的店家；空字串表示這個項目沒有單一店家（例如來函）。
-   *
-   * @generated from field: string store_id = 12;
-   */
-  storeId: string;
+		/**
+		 * 對象所屬的店家；空字串表示這個項目沒有單一店家（例如來函）。
+		 *
+		 * @generated from field: string store_id = 12;
+		 */
+		storeId: string;
 
-  /**
-   * 店名；沒有店家或店家的個資已清理時是空字串（client 顯示「店家 {id}」）。
-   *
-   * @generated from field: string store_name = 13;
-   */
-  storeName: string;
+		/**
+		 * 店名；沒有店家或店家的個資已清理時是空字串（client 顯示「店家 {id}」）。
+		 *
+		 * @generated from field: string store_name = 13;
+		 */
+		storeName: string;
 
-  /**
-   * 這件待辦的開始時間與期限。
-   *
-   * @generated from field: hawkr.common.v1alpha1.Deadline deadline = 14;
-   */
-  deadline?: Deadline | undefined;
-};
+		/**
+		 * 這件待辦的開始時間與期限。
+		 *
+		 * @generated from field: hawkr.common.v1alpha1.Deadline deadline = 14;
+		 */
+		deadline?: Deadline | undefined;
+	};
 
 /**
  * Describes the message hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem.
  * Use `create(ReviewQueueItemSchema)` to create a new message.
  */
-export const ReviewQueueItemSchema: GenMessage<ReviewQueueItem> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 2);
+export const ReviewQueueItemSchema: GenMessage<ReviewQueueItem> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 2);
 
 /**
  * CaseInquiryRef 指到案件裡的一筆詢問。
  *
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.CaseInquiryRef
  */
-export type CaseInquiryRef = Message<"hawkr.admin.reviewqueue.v1alpha1.CaseInquiryRef"> & {
-  /**
-   * @generated from field: string case_id = 1;
-   */
-  caseId: string;
+export type CaseInquiryRef =
+	Message<"hawkr.admin.reviewqueue.v1alpha1.CaseInquiryRef"> & {
+		/**
+		 * @generated from field: string case_id = 1;
+		 */
+		caseId: string;
 
-  /**
-   * @generated from field: string inquiry_id = 2;
-   */
-  inquiryId: string;
-};
+		/**
+		 * @generated from field: string inquiry_id = 2;
+		 */
+		inquiryId: string;
+	};
 
 /**
  * Describes the message hawkr.admin.reviewqueue.v1alpha1.CaseInquiryRef.
  * Use `create(CaseInquiryRefSchema)` to create a new message.
  */
-export const CaseInquiryRefSchema: GenMessage<CaseInquiryRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 3);
+export const CaseInquiryRefSchema: GenMessage<CaseInquiryRef> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 3);
 
 /**
  * AuthorityTargetRef 指到來函的一個被指名的對象。
  *
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.AuthorityTargetRef
  */
-export type AuthorityTargetRef = Message<"hawkr.admin.reviewqueue.v1alpha1.AuthorityTargetRef"> & {
-  /**
-   * @generated from field: string order_id = 1;
-   */
-  orderId: string;
+export type AuthorityTargetRef =
+	Message<"hawkr.admin.reviewqueue.v1alpha1.AuthorityTargetRef"> & {
+		/**
+		 * @generated from field: string order_id = 1;
+		 */
+		orderId: string;
 
-  /**
-   * 對象在來函的位置（從 0 起，同 AuthorityOrder.targets 的順序）。
-   *
-   * @generated from field: int32 position = 2;
-   */
-  position: number;
+		/**
+		 * 對象在來函的位置（從 0 起，同 AuthorityOrder.targets 的順序）。
+		 *
+		 * @generated from field: int32 position = 2;
+		 */
+		position: number;
 
-  /**
-   * 被指名的帳號 ID（對象沒有指定店家時，client 以「帳號 {id}」顯示）。
-   *
-   * @generated from field: string account_id = 3;
-   */
-  accountId: string;
-};
+		/**
+		 * 被指名的帳號 ID（對象沒有指定店家時，client 以「帳號 {id}」顯示）。
+		 *
+		 * @generated from field: string account_id = 3;
+		 */
+		accountId: string;
+	};
 
 /**
  * Describes the message hawkr.admin.reviewqueue.v1alpha1.AuthorityTargetRef.
  * Use `create(AuthorityTargetRefSchema)` to create a new message.
  */
-export const AuthorityTargetRefSchema: GenMessage<AuthorityTargetRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 4);
+export const AuthorityTargetRefSchema: GenMessage<AuthorityTargetRef> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 4);
 
 /**
  * MeasureRequestRef 指到措施的一筆請求（申覆或解除請求）。
  *
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.MeasureRequestRef
  */
-export type MeasureRequestRef = Message<"hawkr.admin.reviewqueue.v1alpha1.MeasureRequestRef"> & {
-  /**
-   * @generated from field: string measure_id = 1;
-   */
-  measureId: string;
+export type MeasureRequestRef =
+	Message<"hawkr.admin.reviewqueue.v1alpha1.MeasureRequestRef"> & {
+		/**
+		 * @generated from field: string measure_id = 1;
+		 */
+		measureId: string;
 
-  /**
-   * @generated from field: string request_id = 2;
-   */
-  requestId: string;
-};
+		/**
+		 * @generated from field: string request_id = 2;
+		 */
+		requestId: string;
+	};
 
 /**
  * Describes the message hawkr.admin.reviewqueue.v1alpha1.MeasureRequestRef.
  * Use `create(MeasureRequestRefSchema)` to create a new message.
  */
-export const MeasureRequestRefSchema: GenMessage<MeasureRequestRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 5);
+export const MeasureRequestRefSchema: GenMessage<MeasureRequestRef> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 5);
 
 /**
  * PaymentAccountRef 指到店家的收款帳戶（一店一個）。
  *
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.PaymentAccountRef
  */
-export type PaymentAccountRef = Message<"hawkr.admin.reviewqueue.v1alpha1.PaymentAccountRef"> & {
-  /**
-   * @generated from field: string store_id = 1;
-   */
-  storeId: string;
-};
+export type PaymentAccountRef =
+	Message<"hawkr.admin.reviewqueue.v1alpha1.PaymentAccountRef"> & {
+		/**
+		 * @generated from field: string store_id = 1;
+		 */
+		storeId: string;
+	};
 
 /**
  * Describes the message hawkr.admin.reviewqueue.v1alpha1.PaymentAccountRef.
  * Use `create(PaymentAccountRefSchema)` to create a new message.
  */
-export const PaymentAccountRefSchema: GenMessage<PaymentAccountRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 6);
+export const PaymentAccountRefSchema: GenMessage<PaymentAccountRef> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 6);
 
 /**
  * SharedBankAccountRef 指到處分頁上的一個關聯帳號（處分、命中的帳號）。
  *
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.SharedBankAccountRef
  */
-export type SharedBankAccountRef = Message<"hawkr.admin.reviewqueue.v1alpha1.SharedBankAccountRef"> & {
-  /**
-   * @generated from field: string measure_id = 1;
-   */
-  measureId: string;
+export type SharedBankAccountRef =
+	Message<"hawkr.admin.reviewqueue.v1alpha1.SharedBankAccountRef"> & {
+		/**
+		 * @generated from field: string measure_id = 1;
+		 */
+		measureId: string;
 
-  /**
-   * @generated from field: string account_id = 2;
-   */
-  accountId: string;
-};
+		/**
+		 * @generated from field: string account_id = 2;
+		 */
+		accountId: string;
+	};
 
 /**
  * Describes the message hawkr.admin.reviewqueue.v1alpha1.SharedBankAccountRef.
  * Use `create(SharedBankAccountRefSchema)` to create a new message.
  */
-export const SharedBankAccountRefSchema: GenMessage<SharedBankAccountRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 7);
+export const SharedBankAccountRefSchema: GenMessage<SharedBankAccountRef> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 7);
 
 /**
  * KYCApplicationRef 指到店家的一筆商家認證申請。
  *
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.KYCApplicationRef
  */
-export type KYCApplicationRef = Message<"hawkr.admin.reviewqueue.v1alpha1.KYCApplicationRef"> & {
-  /**
-   * @generated from field: string store_id = 1;
-   */
-  storeId: string;
+export type KYCApplicationRef =
+	Message<"hawkr.admin.reviewqueue.v1alpha1.KYCApplicationRef"> & {
+		/**
+		 * @generated from field: string store_id = 1;
+		 */
+		storeId: string;
 
-  /**
-   * @generated from field: string application_id = 2;
-   */
-  applicationId: string;
-};
+		/**
+		 * @generated from field: string application_id = 2;
+		 */
+		applicationId: string;
+	};
 
 /**
  * Describes the message hawkr.admin.reviewqueue.v1alpha1.KYCApplicationRef.
  * Use `create(KYCApplicationRefSchema)` to create a new message.
  */
-export const KYCApplicationRefSchema: GenMessage<KYCApplicationRef> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 8);
+export const KYCApplicationRefSchema: GenMessage<KYCApplicationRef> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 8);
 
 /**
  * ReviewQueueItemKind 是待辦的種類。值的順序不是排序依據：排序是期限。
@@ -352,113 +397,114 @@ export const KYCApplicationRefSchema: GenMessage<KYCApplicationRef> = /*@__PURE_
  * @generated from enum hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind
  */
 export enum ReviewQueueItemKind {
-  /**
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 待分案的通報（subject 是 report_id）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE = 1;
-   */
-  REPORT_TRIAGE = 1,
+	/**
+	 * 待分案的通報（subject 是 report_id）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE = 1;
+	 */
+	REPORT_TRIAGE = 1,
 
-  /**
-   * 待決定的案件（subject 是 case_id）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_CASE_DECISION = 2;
-   */
-  CASE_DECISION = 2,
+	/**
+	 * 待決定的案件（subject 是 case_id）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_CASE_DECISION = 2;
+	 */
+	CASE_DECISION = 2,
 
-  /**
-   * 案件裡逾期未回覆的詢問，營運要跟進（subject 是 case_inquiry）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_CASE_INQUIRY_OVERDUE = 3;
-   */
-  CASE_INQUIRY_OVERDUE = 3,
+	/**
+	 * 案件裡逾期未回覆的詢問，營運要跟進（subject 是 case_inquiry）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_CASE_INQUIRY_OVERDUE = 3;
+	 */
+	CASE_INQUIRY_OVERDUE = 3,
 
-  /**
-   * 處理中的主管機關來函（subject 是 authority_order_id）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_AUTHORITY_ORDER = 4;
-   */
-  AUTHORITY_ORDER = 4,
+	/**
+	 * 處理中的主管機關來函（subject 是 authority_order_id）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_AUTHORITY_ORDER = 4;
+	 */
+	AUTHORITY_ORDER = 4,
 
-  /**
-   * 來函中暫不告知的對象，確認日期已到，要確認是否可以告知（subject 是 authority_target）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_AUTHORITY_TARGET_NOTICE = 5;
-   */
-  AUTHORITY_TARGET_NOTICE = 5,
+	/**
+	 * 來函中暫不告知的對象，確認日期已到，要確認是否可以告知（subject 是 authority_target）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_AUTHORITY_TARGET_NOTICE = 5;
+	 */
+	AUTHORITY_TARGET_NOTICE = 5,
 
-  /**
-   * 待裁定的申覆（subject 是 measure_request）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MEASURE_APPEAL = 6;
-   */
-  MEASURE_APPEAL = 6,
+	/**
+	 * 待裁定的申覆（subject 是 measure_request）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MEASURE_APPEAL = 6;
+	 */
+	MEASURE_APPEAL = 6,
 
-  /**
-   * 待裁定的解除請求（subject 是 measure_request）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MEASURE_LIFT_REQUEST = 7;
-   */
-  MEASURE_LIFT_REQUEST = 7,
+	/**
+	 * 待裁定的解除請求（subject 是 measure_request）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MEASURE_LIFT_REQUEST = 7;
+	 */
+	MEASURE_LIFT_REQUEST = 7,
 
-  /**
-   * 複審期限將到的風險停權（subject 是 measure_id）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MEASURE_REVIEW = 8;
-   */
-  MEASURE_REVIEW = 8,
+	/**
+	 * 複審期限將到的風險停權（subject 是 measure_id）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MEASURE_REVIEW = 8;
+	 */
+	MEASURE_REVIEW = 8,
 
-  /**
-   * 待審核的商家認證（subject 是 kyc_application）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_KYC_APPLICATION = 9;
-   */
-  KYC_APPLICATION = 9,
+	/**
+	 * 待審核的商家認證（subject 是 kyc_application）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_KYC_APPLICATION = 9;
+	 */
+	KYC_APPLICATION = 9,
 
-  /**
-   * 建立重試用完的收款帳戶，等管理員重試建立（subject 是 payment_account）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_CREATE_FAILED = 10;
-   */
-  PAYMENT_ACCOUNT_CREATE_FAILED = 10,
+	/**
+	 * 建立重試用完的收款帳戶，等管理員重試建立（subject 是 payment_account）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_CREATE_FAILED = 10;
+	 */
+	PAYMENT_ACCOUNT_CREATE_FAILED = 10,
 
-  /**
-   * 處分建立之後，又有別的帳號同步了與被處分帳號相同的銀行帳號 fingerprint，等管理員在處分頁檢視這個關聯帳號（subject 是 shared_bank_account）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_SHARED_BANK_ACCOUNT = 11;
-   */
-  SHARED_BANK_ACCOUNT = 11,
+	/**
+	 * 處分建立之後，又有別的帳號同步了與被處分帳號相同的銀行帳號 fingerprint，等管理員在處分頁檢視這個關聯帳號（subject 是 shared_bank_account）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_SHARED_BANK_ACCOUNT = 11;
+	 */
+	SHARED_BANK_ACCOUNT = 11,
 
-  /**
-   * 收款帳戶的清理無法完成（金流商拒絕關閉，或等待清理超過 7 天仍關不掉），等管理員重試關閉或確認已在金流商處理後刪除對應（subject 是 payment_account）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_PURGE_STUCK = 12;
-   */
-  PAYMENT_ACCOUNT_PURGE_STUCK = 12,
+	/**
+	 * 收款帳戶的清理無法完成（金流商拒絕關閉，或等待清理超過 7 天仍關不掉），等管理員重試關閉或確認已在金流商處理後刪除對應（subject 是 payment_account）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_ACCOUNT_PURGE_STUCK = 12;
+	 */
+	PAYMENT_ACCOUNT_PURGE_STUCK = 12,
 
-  /**
-   * 等待決定的社群檢舉案件（subject 是 moderation_case_id）。
-   *
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MODERATION_CASE = 13;
-   */
-  MODERATION_CASE = 13,
+	/**
+	 * 等待決定的社群檢舉案件（subject 是 moderation_case_id）。
+	 *
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_MODERATION_CASE = 13;
+	 */
+	MODERATION_CASE = 13,
 
-  /**
-   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_CONTENT_MATCH = 14;
-   */
-  CONTENT_MATCH = 14,
+	/**
+	 * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_CONTENT_MATCH = 14;
+	 */
+	CONTENT_MATCH = 14,
 }
 
 /**
  * Describes the enum hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind.
  */
-export const ReviewQueueItemKindSchema: GenEnum<ReviewQueueItemKind> = /*@__PURE__*/
-  enumDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 0);
+export const ReviewQueueItemKindSchema: GenEnum<ReviewQueueItemKind> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 0);
 
 /**
  * ReviewQueueAdminService 只有管理員能呼叫。
@@ -466,19 +512,19 @@ export const ReviewQueueItemKindSchema: GenEnum<ReviewQueueItemKind> = /*@__PURE
  * @generated from service hawkr.admin.reviewqueue.v1alpha1.ReviewQueueAdminService
  */
 export const ReviewQueueAdminService: GenService<{
-  /**
-   * ListReviewQueue 列出此刻等待營運處理的事項，依期限由急到緩：期限、開始時間、種類、對象鍵的全序（同期限同開始時間的項目順序固定，翻頁不重複也不漏）。
-   * 權限 reviewqueue.items.list 只決定能不能呼叫；看得到哪些種類由呼叫者對各來源（通報與案件、來函、措施、商家認證）的讀取權決定：
-   * 沒有讀取權的種類不出現，kinds 空的時候就是有權的全部，全部都沒有權限時回空清單（不是 PERMISSION_DENIED）。
-   * 翻頁途中被營運自己改過排序鍵的項目（改案件嚴重度、延後複審、暫不告知換成仍已到期的確認日期），可能在後面的頁重複或不出現，重新整理就正確。
-   *
-   * @generated from rpc hawkr.admin.reviewqueue.v1alpha1.ReviewQueueAdminService.ListReviewQueue
-   */
-  listReviewQueue: {
-    methodKind: "unary";
-    input: typeof ListReviewQueueRequestSchema;
-    output: typeof ListReviewQueueResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 0);
-
+	/**
+	 * ListReviewQueue 列出此刻等待營運處理的事項，依期限由急到緩：期限、開始時間、種類、對象鍵的全序（同期限同開始時間的項目順序固定，翻頁不重複也不漏）。
+	 * 權限 reviewqueue.items.list 只決定能不能呼叫；看得到哪些種類由呼叫者對各來源（通報與案件、來函、措施、商家認證）的讀取權決定：
+	 * 沒有讀取權的種類不出現，kinds 空的時候就是有權的全部，全部都沒有權限時回空清單（不是 PERMISSION_DENIED）。
+	 * 翻頁途中被營運自己改過排序鍵的項目（改案件嚴重度、延後複審、暫不告知換成仍已到期的確認日期），可能在後面的頁重複或不出現，重新整理就正確。
+	 *
+	 * @generated from rpc hawkr.admin.reviewqueue.v1alpha1.ReviewQueueAdminService.ListReviewQueue
+	 */
+	listReviewQueue: {
+		methodKind: "unary";
+		input: typeof ListReviewQueueRequestSchema;
+		output: typeof ListReviewQueueResponseSchema;
+	};
+}> =
+	/*@__PURE__*/
+	serviceDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 0);

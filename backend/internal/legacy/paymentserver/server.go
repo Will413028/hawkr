@@ -3,6 +3,7 @@ package paymentserver
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/payment"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/payment/paymentconnect"
+	"github.com/Will413028/hawkr/backend/internal/legacy/legacyamount"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -30,7 +32,6 @@ const (
 	closedMessage         = "關閉成功"
 	nothingToCloseMessage = "無需關閉"
 	isoSecondLayout       = "2006-01-02T15:04:05Z"
-	maxAmountDigits       = 18
 )
 
 const (
@@ -60,6 +61,7 @@ var _ Payments = (*payment.Module)(nil)
 type Server struct {
 	paymentconnect.UnimplementedPaymentServiceHandler
 	payments Payments
+	log      *slog.Logger
 }
 
 var _ paymentconnect.PaymentServiceHandler = (*Server)(nil)
@@ -68,7 +70,14 @@ func New(payments Payments) *Server {
 	if payments == nil {
 		panic("paymentserver: missing dependency")
 	}
-	return &Server{payments: payments}
+	return &Server{payments: payments, log: slog.Default()}
+}
+
+func (s *Server) logger() *slog.Logger {
+	if s.log != nil {
+		return s.log
+	}
+	return slog.Default()
 }
 
 func businessCode(err error) (code int32, ok bool) {
@@ -119,15 +128,24 @@ func refundStatus(s payment.PaymentRefundStatus) (string, error) {
 	return "", fmt.Errorf("paymentserver：不認得的退款狀態 %q", s)
 }
 
-func parseAmount(raw string) (amount int64, problem string) {
-	if len(raw) == 0 || len(raw) > maxAmountDigits {
-		return 0, "金額不合法"
+func (s *Server) wholeUnits(ctx context.Context, currency string) error {
+	return legacyamount.Check(ctx, s.logger(), currency)
+}
+
+func (s *Server) formatAmount(ctx context.Context, currency string, minor int64) (string, error) {
+	return legacyamount.Format(ctx, s.logger(), currency, minor)
+}
+
+func (s *Server) parseAmount(ctx context.Context, currency, raw string) (amount int64, problem string, err error) {
+	return legacyamount.Parse(ctx, s.logger(), currency, raw)
+}
+
+func (s *Server) orderCurrency(ctx context.Context, orderNo string) (string, error) {
+	p, err := s.payments.PaymentByOrderNo(ctx, orderNo)
+	if err != nil {
+		return "", err
 	}
-	v, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || v <= 0 {
-		return 0, "金額必須是正整數"
-	}
-	return v, ""
+	return p.Order.Currency, nil
 }
 
 func (s *Server) GrantPayment(ctx context.Context, req *connect.Request[pb.GrantPaymentRequest]) (*connect.Response[pb.GrantPaymentResponse], error) {
@@ -135,19 +153,34 @@ func (s *Server) GrantPayment(ctx context.Context, req *connect.Request[pb.Grant
 	if orderNo == "" {
 		return connect.NewResponse(&pb.GrantPaymentResponse{Code: codeInvalidInput, Message: "order_no 必填"}), nil
 	}
+	currency, err := s.orderCurrency(ctx, orderNo)
+	if err == nil {
+		err = s.wholeUnits(ctx, currency)
+	}
+	if err != nil {
+		return s.grantFailure(err)
+	}
 	tr, err := s.payments.ReleaseOrderSettlement(ctx, orderNo)
 	if err != nil {
-		if code, ok := businessCode(err); ok && code != codeFailedPrecondition {
-			return connect.NewResponse(&pb.GrantPaymentResponse{Code: code, Message: err.Error()}), nil
-		}
+		return s.grantFailure(err)
+	}
+	amount, err := s.formatAmount(ctx, tr.Currency, tr.Amount)
+	if err != nil {
 		return nil, connectError(err)
 	}
 	return connect.NewResponse(&pb.GrantPaymentResponse{
 		Code: codeSuccess, Message: successMessage, GrantOutcome: grantOutcomeGranted,
 		Data: &pb.GrantPaymentResult{
-			TradeNo: orderNo, OrderId: orderNo, Amount: strconv.FormatInt(tr.Amount, 10), GrantedAt: millis(tr.ReleasedAt),
+			TradeNo: orderNo, OrderId: orderNo, Amount: amount, GrantedAt: millis(tr.ReleasedAt),
 		},
 	}), nil
+}
+
+func (s *Server) grantFailure(err error) (*connect.Response[pb.GrantPaymentResponse], error) {
+	if code, ok := businessCode(err); ok && code != codeFailedPrecondition {
+		return connect.NewResponse(&pb.GrantPaymentResponse{Code: code, Message: err.Error()}), nil
+	}
+	return nil, connectError(err)
 }
 
 func (s *Server) CreateRefund(ctx context.Context, req *connect.Request[pb.CreateRefundRequest]) (*connect.Response[pb.CreateRefundResponse], error) {
@@ -156,20 +189,28 @@ func (s *Server) CreateRefund(ctx context.Context, req *connect.Request[pb.Creat
 	if key == "" {
 		return connect.NewResponse(&pb.CreateRefundResponse{Code: codeInvalidInput, Message: "refund_no（冪等鍵）必填"}), nil
 	}
-	amount, problem := parseAmount(m.GetAmount())
+	orderNo := strings.TrimSpace(m.GetTradeNo())
+	if orderNo == "" {
+		return connect.NewResponse(&pb.CreateRefundResponse{Code: codeInvalidInput, Message: "trade_no 必填"}), nil
+	}
+	currency, err := s.orderCurrency(ctx, orderNo)
+	if err != nil {
+		return s.refundFailure(err)
+	}
+	amount, problem, err := s.parseAmount(ctx, currency, m.GetAmount())
+	if err != nil {
+		return s.refundFailure(err)
+	}
 	if problem != "" {
 		return connect.NewResponse(&pb.CreateRefundResponse{Code: codeInvalidInput, Message: problem}), nil
 	}
 	r, err := s.payments.CreatePaymentRefund(ctx, payment.RefundRequest{
-		OrderNo: strings.TrimSpace(m.GetTradeNo()), Amount: amount, RequestKey: key, Auto: strings.HasPrefix(key, autoRefundKeyPrefix),
+		OrderNo: orderNo, Amount: amount, RequestKey: key, Auto: strings.HasPrefix(key, autoRefundKeyPrefix),
 	})
 	if err != nil {
-		if code, ok := businessCode(err); ok {
-			return connect.NewResponse(&pb.CreateRefundResponse{Code: code, Message: err.Error()}), nil
-		}
-		return nil, connectError(err)
+		return s.refundFailure(err)
 	}
-	detail, err := refundDetail(r)
+	detail, err := s.refundDetail(ctx, r)
 	if err != nil {
 		return nil, connectError(err)
 	}
@@ -177,13 +218,24 @@ func (s *Server) CreateRefund(ctx context.Context, req *connect.Request[pb.Creat
 	return connect.NewResponse(&pb.CreateRefundResponse{Code: codeSuccess, Message: successMessage, Data: detail}), nil
 }
 
-func refundDetail(r payment.PaymentRefund) (*pb.RefundDetail, error) {
+func (s *Server) refundFailure(err error) (*connect.Response[pb.CreateRefundResponse], error) {
+	if code, ok := businessCode(err); ok {
+		return connect.NewResponse(&pb.CreateRefundResponse{Code: code, Message: err.Error()}), nil
+	}
+	return nil, connectError(err)
+}
+
+func (s *Server) refundDetail(ctx context.Context, r payment.PaymentRefund) (*pb.RefundDetail, error) {
 	status, err := refundStatus(r.Status)
 	if err != nil {
 		return nil, err
 	}
+	amount, err := s.formatAmount(ctx, r.Currency, r.Amount)
+	if err != nil {
+		return nil, err
+	}
 	return &pb.RefundDetail{
-		RefundNo: r.RequestKey, TradeNo: r.OrderNo, OrderId: r.OrderNo, Amount: strconv.FormatInt(r.Amount, 10), Status: status,
+		RefundNo: r.RequestKey, TradeNo: r.OrderNo, OrderId: r.OrderNo, Amount: amount, Status: status,
 		ProviderStatus: string(r.Status), ProviderMessage: r.FailureReason, CreatedAt: millis(r.CreatedAt),
 	}, nil
 }
@@ -200,7 +252,7 @@ func (s *Server) GetRefund(ctx context.Context, req *connect.Request[pb.GetRefun
 		}
 		return nil, connectError(err)
 	}
-	detail, err := refundDetail(r)
+	detail, err := s.refundDetail(ctx, r)
 	if err != nil {
 		return nil, connectError(err)
 	}
@@ -272,18 +324,26 @@ func (s *Server) GetActivePaymentStatusByOrderNo(ctx context.Context, req *conne
 	if err != nil {
 		return nil, connectError(apperr.FailedPrecondition(err.Error()))
 	}
-	return connect.NewResponse(&pb.GetActivePaymentStatusByOrderNoResponse{Code: codeSuccess, Message: successMessage, Data: paymentDetail(p, status)}), nil
+	detail, err := s.paymentDetail(ctx, p, status)
+	if err != nil {
+		return nil, connectError(err)
+	}
+	return connect.NewResponse(&pb.GetActivePaymentStatusByOrderNoResponse{Code: codeSuccess, Message: successMessage, Data: detail}), nil
 }
 
-func paymentDetail(p payment.OrderPayment, status string) *pb.PaymentDetail {
+func (s *Server) paymentDetail(ctx context.Context, p payment.OrderPayment, status string) (*pb.PaymentDetail, error) {
+	amount, err := s.formatAmount(ctx, p.Order.Currency, p.Order.Amount)
+	if err != nil {
+		return nil, err
+	}
 	d := &pb.PaymentDetail{
-		TradeNo: p.Order.OrderNo, OrderId: p.Order.OrderNo, BuyerId: strconv.FormatInt(p.BuyerID, 10), Amount: strconv.FormatInt(p.Order.Amount, 10),
+		TradeNo: p.Order.OrderNo, OrderId: p.Order.OrderNo, BuyerId: strconv.FormatInt(p.BuyerID, 10), Amount: amount,
 		Status: status, ProviderStatus: string(p.Status), ProviderMessage: p.LastError, CreatedAt: millis(p.CreatedAt),
 	}
 	if p.PaidAt != nil {
 		d.PayTime = millis(*p.PaidAt)
 	}
-	return d
+	return d, nil
 }
 
 func (s *Server) ClosePaymentByOrderNo(ctx context.Context, req *connect.Request[pb.ClosePaymentByOrderNoRequest]) (*connect.Response[pb.ClosePaymentByOrderNoResponse], error) {

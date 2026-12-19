@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
+	"google.golang.org/protobuf/proto"
 
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
@@ -19,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -254,13 +257,14 @@ func TestGetMyOrderEarningsRequiresAStoreInTheContext(t *testing.T) {
 }
 
 func TestGetMyOrderEarningsReturnsTheNetAndTheOutstandingAmount(t *testing.T) {
-	m := &paymentModule{order: payment.OrderEarnings{NetAmount: -300}}
+	owed, net := int64(40), int64(-300)
+	m := &paymentModule{order: payment.OrderEarnings{NetAmount: &net, Currency: "USD", Outstanding: &owed}}
 	app := &App{payments: m}
 	got, err := app.GetMyOrderEarnings(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyOrderEarningsRequest{OrderNo: "A1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.earningsStore != currentStore().StoreID || got.Msg.GetNetAmount() != -300 {
+	if m.earningsStore != currentStore().StoreID || !proto.Equal(got.Msg.GetNetAmount(), usd(-300)) || !proto.Equal(got.Msg.GetOutstandingAmount(), usd(40)) {
 		t.Fatalf("store=%d got=%v", m.earningsStore, got.Msg)
 	}
 }
@@ -270,5 +274,25 @@ func TestGetMyOrderEarningsPassesNotFoundThrough(t *testing.T) {
 	_, err := app.GetMyOrderEarnings(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyOrderEarningsRequest{OrderNo: "X"}))
 	if apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("err=%v", err)
+	}
+}
+
+func usd(minor int64) *moneypb.Money {
+	m, err := money.ToProto("USD", minor)
+	if err != nil {
+		panic(err)
+	}
+	return m
+}
+
+func TestGetMyOrderEarningsOmitsTheNetAmountWhileTheSettlementCurrencyIsUnknown(t *testing.T) {
+	m := &paymentModule{order: payment.OrderEarnings{HoldReason: "PROCESSING"}}
+	app := &App{payments: m}
+	got, err := app.GetMyOrderEarnings(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyOrderEarningsRequest{OrderNo: "A1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Msg.GetNetAmount() != nil || got.Msg.GetOutstandingAmount() != nil || got.Msg.GetHoldReason() != paymentpb.EarningsHoldReason_EARNINGS_HOLD_REASON_PROCESSING {
+		t.Fatalf("got=%v", got.Msg)
 	}
 }

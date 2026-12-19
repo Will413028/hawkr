@@ -12,6 +12,7 @@ package paymentv1alpha1
 
 import (
 	_ "google.golang.org/genproto/googleapis/api/annotations"
+	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -713,8 +714,7 @@ type Payment struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	OrderNo string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
 	Status  PaymentStatus          `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.payment.v1alpha1.PaymentStatus" json:"status,omitempty"`
-	// 付款金額（這筆付款的總額，不帶幣別；一次付一張訂單時就是訂單的金額）。
-	Amount int64 `protobuf:"varint,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	Amount  *money.Money           `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
 	// 入帳時間；沒有入帳時不設。
 	PaidTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=paid_time,json=paidTime,proto3" json:"paid_time,omitempty"`
 	// 完成付款所需的初始化資料；只有狀態 AWAITING_PAYMENT 且金流商還在等待付款時才有。
@@ -767,11 +767,11 @@ func (x *Payment) GetStatus() PaymentStatus {
 	return PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
 }
 
-func (x *Payment) GetAmount() int64 {
+func (x *Payment) GetAmount() *money.Money {
 	if x != nil {
 		return x.Amount
 	}
-	return 0
+	return nil
 }
 
 func (x *Payment) GetPaidTime() *timestamppb.Timestamp {
@@ -1091,11 +1091,11 @@ var File_hawkr_payment_v1alpha1_payment_proto protoreflect.FileDescriptor
 
 const file_hawkr_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\n" +
-	"$hawkr/payment/v1alpha1/payment.proto\x12\x16hawkr.payment.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfb\x01\n" +
+	"$hawkr/payment/v1alpha1/payment.proto\x12\x16hawkr.payment.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\"\x8f\x02\n" +
 	"\aPayment\x12\x19\n" +
 	"\border_no\x18\x01 \x01(\tR\aorderNo\x12=\n" +
-	"\x06status\x18\x02 \x01(\x0e2%.hawkr.payment.v1alpha1.PaymentStatusR\x06status\x12\x16\n" +
-	"\x06amount\x18\x03 \x01(\x03R\x06amount\x127\n" +
+	"\x06status\x18\x02 \x01(\x0e2%.hawkr.payment.v1alpha1.PaymentStatusR\x06status\x12*\n" +
+	"\x06amount\x18\x03 \x01(\v2\x12.google.type.MoneyR\x06amount\x127\n" +
 	"\tpaid_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bpaidTime\x12E\n" +
 	"\asession\x18\x05 \x01(\v2&.hawkr.payment.v1alpha1.PaymentSessionB\x03\xe0A\x03R\asession\"d\n" +
 	"\x0ePaymentSession\x12F\n" +
@@ -1221,24 +1221,26 @@ var file_hawkr_payment_v1alpha1_payment_proto_goTypes = []any{
 	(*CreatePaymentResponse)(nil),       // 16: hawkr.payment.v1alpha1.CreatePaymentResponse
 	(*GetPaymentRequest)(nil),           // 17: hawkr.payment.v1alpha1.GetPaymentRequest
 	(*GetPaymentResponse)(nil),          // 18: hawkr.payment.v1alpha1.GetPaymentResponse
-	(*timestamppb.Timestamp)(nil),       // 19: google.protobuf.Timestamp
+	(*money.Money)(nil),                 // 19: google.type.Money
+	(*timestamppb.Timestamp)(nil),       // 20: google.protobuf.Timestamp
 }
 var file_hawkr_payment_v1alpha1_payment_proto_depIdxs = []int32{
 	0,  // 0: hawkr.payment.v1alpha1.Payment.status:type_name -> hawkr.payment.v1alpha1.PaymentStatus
-	19, // 1: hawkr.payment.v1alpha1.Payment.paid_time:type_name -> google.protobuf.Timestamp
-	13, // 2: hawkr.payment.v1alpha1.Payment.session:type_name -> hawkr.payment.v1alpha1.PaymentSession
-	14, // 3: hawkr.payment.v1alpha1.PaymentSession.stripe:type_name -> hawkr.payment.v1alpha1.StripePaymentSession
-	12, // 4: hawkr.payment.v1alpha1.CreatePaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
-	12, // 5: hawkr.payment.v1alpha1.GetPaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
-	15, // 6: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:input_type -> hawkr.payment.v1alpha1.CreatePaymentRequest
-	17, // 7: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:input_type -> hawkr.payment.v1alpha1.GetPaymentRequest
-	16, // 8: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:output_type -> hawkr.payment.v1alpha1.CreatePaymentResponse
-	18, // 9: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:output_type -> hawkr.payment.v1alpha1.GetPaymentResponse
-	8,  // [8:10] is the sub-list for method output_type
-	6,  // [6:8] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	19, // 1: hawkr.payment.v1alpha1.Payment.amount:type_name -> google.type.Money
+	20, // 2: hawkr.payment.v1alpha1.Payment.paid_time:type_name -> google.protobuf.Timestamp
+	13, // 3: hawkr.payment.v1alpha1.Payment.session:type_name -> hawkr.payment.v1alpha1.PaymentSession
+	14, // 4: hawkr.payment.v1alpha1.PaymentSession.stripe:type_name -> hawkr.payment.v1alpha1.StripePaymentSession
+	12, // 5: hawkr.payment.v1alpha1.CreatePaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
+	12, // 6: hawkr.payment.v1alpha1.GetPaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
+	15, // 7: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:input_type -> hawkr.payment.v1alpha1.CreatePaymentRequest
+	17, // 8: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:input_type -> hawkr.payment.v1alpha1.GetPaymentRequest
+	16, // 9: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:output_type -> hawkr.payment.v1alpha1.CreatePaymentResponse
+	18, // 10: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:output_type -> hawkr.payment.v1alpha1.GetPaymentResponse
+	9,  // [9:11] is the sub-list for method output_type
+	7,  // [7:9] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_payment_v1alpha1_payment_proto_init() }

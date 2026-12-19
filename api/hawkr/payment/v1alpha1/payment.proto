@@ -7,6 +7,7 @@ package hawkr.payment.v1alpha1;
 
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
 
 // PaymentAppService 只有登入的顧客帳號（買家）能呼叫；只讀寫呼叫者自己的付款（他人的訂單回 not_found）。
 service PaymentAppService {
@@ -46,8 +47,7 @@ enum PaymentStatus {
 message Payment {
   string order_no = 1;
   PaymentStatus status = 2;
-  // 付款金額（這筆付款的總額，不帶幣別；一次付一張訂單時就是訂單的金額）。
-  int64 amount = 3;
+  google.type.Money amount = 3;
   // 入帳時間；沒有入帳時不設。
   google.protobuf.Timestamp paid_time = 4;
   // 完成付款所需的初始化資料；只有狀態 AWAITING_PAYMENT 且金流商還在等待付款時才有。

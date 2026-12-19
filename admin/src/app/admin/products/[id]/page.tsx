@@ -4,7 +4,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { ConnectError } from "@connectrpc/connect";
 import { skipToken, useQuery } from "@connectrpc/connect-query";
 import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
-import { type MoneyValue, moneyToNumber } from "@hawkr/api/proto/money";
+import { formatMoney, type MoneyValue } from "@hawkr/api/proto/money";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { catalogProductAvailability } from "@hawkr/ui-text/keys";
 import Image from "next/image";
@@ -23,7 +23,7 @@ import { useCategoryNames, useStoreNames } from "../use-product-lookups";
 import DescriptionBlockView from "./DescriptionBlockView";
 
 function amount(value: MoneyValue): string {
-	return `NT$ ${moneyToNumber(value).toLocaleString()}`;
+	return formatMoney(value);
 }
 
 export default function ProductDetailPage() {

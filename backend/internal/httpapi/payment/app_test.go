@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -47,7 +48,7 @@ func accountCtx(id int64) context.Context {
 }
 
 func awaiting(provider, secret string) payment.Payment {
-	return payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120}}, Amount: 120, Provider: provider, Status: payment.PaymentAwaitingPayment, ClientSecret: secret}
+	return payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: provider, Status: payment.PaymentAwaitingPayment, ClientSecret: secret}
 }
 
 func TestPaymentAppUsesTheCallersBuyerIDNotAnythingFromTheRequest(t *testing.T) {
@@ -83,10 +84,10 @@ func TestPaymentAppReturnsTheStripeSessionOnlyWhenTheModuleReturnedASecret(t *te
 		wantKey    string
 	}{
 		{"待付款帶 session", awaiting("stripe", "pi_1_secret_x"), paymentpb.PaymentStatus_PAYMENT_STATUS_AWAITING_PAYMENT, "pk_test_1"},
-		{"待付款但 provider 已往前，沒有 secret", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120}}, Amount: 120, Provider: "stripe", Status: payment.PaymentAwaitingPayment}, paymentpb.PaymentStatus_PAYMENT_STATUS_AWAITING_PAYMENT, ""},
-		{"已入帳", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120}}, Amount: 120, Provider: "stripe", Status: payment.PaymentSucceeded, PaidAt: &paid}, paymentpb.PaymentStatus_PAYMENT_STATUS_SUCCEEDED, ""},
-		{"建立中", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120}}, Amount: 120, Provider: "stripe", Status: payment.PaymentCreating}, paymentpb.PaymentStatus_PAYMENT_STATUS_CREATING, ""},
-		{"建立失敗", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120}}, Amount: 120, Provider: "stripe", Status: payment.PaymentCreateFailed}, paymentpb.PaymentStatus_PAYMENT_STATUS_CREATE_FAILED, ""},
+		{"待付款但 provider 已往前，沒有 secret", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: "stripe", Status: payment.PaymentAwaitingPayment}, paymentpb.PaymentStatus_PAYMENT_STATUS_AWAITING_PAYMENT, ""},
+		{"已入帳", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: "stripe", Status: payment.PaymentSucceeded, PaidAt: &paid}, paymentpb.PaymentStatus_PAYMENT_STATUS_SUCCEEDED, ""},
+		{"建立中", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: "stripe", Status: payment.PaymentCreating}, paymentpb.PaymentStatus_PAYMENT_STATUS_CREATING, ""},
+		{"建立失敗", payment.Payment{Orders: []payment.PaymentOrderReceivable{{OrderNo: "O1", Amount: 120, Currency: "USD"}}, Amount: 120, Currency: "USD", Provider: "stripe", Status: payment.PaymentCreateFailed}, paymentpb.PaymentStatus_PAYMENT_STATUS_CREATE_FAILED, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -96,7 +97,7 @@ func TestPaymentAppReturnsTheStripeSessionOnlyWhenTheModuleReturnedASecret(t *te
 				t.Fatal(err)
 			}
 			p := got.Msg.GetPayment()
-			if p.GetStatus() != c.wantStatus || p.GetAmount() != 120 || p.GetOrderNo() != "O1" {
+			if p.GetStatus() != c.wantStatus || !proto.Equal(p.GetAmount(), moneyOf("USD", 120)) || p.GetOrderNo() != "O1" {
 				t.Fatalf("payment=%v", p)
 			}
 			if (p.GetPaidTime() != nil) != (c.p.PaidAt != nil) {
@@ -158,4 +159,13 @@ func TestPaymentEnumsMatchTheModuleValues(t *testing.T) {
 
 func codeOf(err error) connect.Code {
 	return connect.CodeOf(rpc.ConnectError(context.Background(), err))
+}
+
+func TestPaymentAppRefusesAnAmountWhoseCurrencyIsNotInThePlatformTable(t *testing.T) {
+	p := awaiting("stripe", "pi_1_secret_x")
+	p.Currency = "JPY"
+	h := NewApp(&fakeAppModule{payment: p}, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
+	if _, err := h.GetPayment(accountCtx(5), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"})); err == nil {
+		t.Fatal("a payment without a known currency must not be returned as a bare number")
+	}
 }

@@ -8,24 +8,45 @@
 // ID 是不透明的字串（貼文、留言、討論區留言與檢舉是 UUID，買家是過渡期的十進位整數字串），client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
-import { file_google_api_field_info } from "../../../google/api/field_info_pb";
+import type { Message } from "@bufbuild/protobuf";
+import type {
+	GenEnum,
+	GenFile,
+	GenMessage,
+	GenService,
+} from "@bufbuild/protobuf/codegenv2";
+import {
+	enumDesc,
+	fileDesc,
+	messageDesc,
+	serviceDesc,
+} from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
+import { file_google_api_field_info } from "../../../google/api/field_info_pb";
 import { file_hawkr_common_v1alpha1_accepted_values } from "../../common/v1alpha1/accepted_values_pb";
 import type { PolicyCategory } from "../../common/v1alpha1/policy_category_pb";
 import { file_hawkr_common_v1alpha1_policy_category } from "../../common/v1alpha1/policy_category_pb";
 import type { StoreReport } from "../../seller/v1alpha1/report_pb";
 import { file_hawkr_seller_v1alpha1_report } from "../../seller/v1alpha1/report_pb";
-import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/moderation/v1alpha1/moderation.proto.
  */
-export const file_hawkr_moderation_v1alpha1_moderation: GenFile = /*@__PURE__*/
-  fileDesc("CipoYXdrci9tb2RlcmF0aW9uL3YxYWxwaGExL21vZGVyYXRpb24ucHJvdG8SGWhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEiXwoMUmVwb3J0VGFyZ2V0Ej4KBGtpbmQYASABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldEtpbmRCA+BBAhIPCgJpZBgCIAEoCUID4EECItABChNTdWJtaXRSZXBvcnRSZXF1ZXN0EjwKBnRhcmdldBgBIAEoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0QgPgQQISSAoIY2F0ZWdvcnkYAiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCD+BBAoq1GAgODxARBAEIDRITCgtkZXNjcmlwdGlvbhgDIAEoCRIcCgpyZXF1ZXN0X2lkGAQgASgJQgjijM/XCAIIASJaChRTdWJtaXRSZXBvcnRSZXNwb25zZRIRCglyZXBvcnRfaWQYASABKAkSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj0KFExpc3RNeVJlcG9ydHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJImoKFUxpc3RNeVJlcG9ydHNSZXNwb25zZRI4CgdyZXBvcnRzGAEgAygLMicuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5NeVJlcG9ydEl0ZW0SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIkIKGUxpc3RNeVN0b3JlUmVwb3J0c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkibwoaTGlzdE15U3RvcmVSZXBvcnRzUmVzcG9uc2USOAoHcmVwb3J0cxgBIAMoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLiAgoMTXlSZXBvcnRJdGVtEgoKAmlkGAEgASgJEjcKCGNhdGVnb3J5GAIgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5EhMKC2Rlc2NyaXB0aW9uGAMgASgJEi8KC2NyZWF0ZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1CgxyZXNvbHZlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSAGIAQESPwoJY29tbXVuaXR5GAYgASgLMiouaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5Db21tdW5pdHlSZXBvcnRIABIzCgVzdG9yZRgHIAEoCzIiLmhhd2tyLnNlbGxlci52MWFscGhhMS5TdG9yZVJlcG9ydEgAQgkKB3N1YmplY3RCDwoNX3Jlc29sdmVfdGltZSKWAQoPQ29tbXVuaXR5UmVwb3J0EjcKBnRhcmdldBgBIAEoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0Ej4KB291dGNvbWUYAiABKA4yKC5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydE91dGNvbWVIAIgBAUIKCghfb3V0Y29tZSqeAgoQUmVwb3J0VGFyZ2V0S2luZBIiCh5SRVBPUlRfVEFSR0VUX0tJTkRfVU5TUEVDSUZJRUQQABIbChdSRVBPUlRfVEFSR0VUX0tJTkRfUE9TVBABEh4KGlJFUE9SVF9UQVJHRVRfS0lORF9DT01NRU5UEAISIgoeUkVQT1JUX1RBUkdFVF9LSU5EX0ZPUlVNX0VOVFJZEAMSHAoYUkVQT1JUX1RBUkdFVF9LSU5EX0JVWUVSEAQSHQoZUkVQT1JUX1RBUkdFVF9LSU5EX1JFVklFVxAFEiMKH1JFUE9SVF9UQVJHRVRfS0lORF9DSEFUX01FU1NBR0UQBhIjCh9SRVBPUlRfVEFSR0VUX0tJTkRfUkVWSUVXX1JFUExZEAcqjAEKDVJlcG9ydE91dGNvbWUSHgoaUkVQT1JUX09VVENPTUVfVU5TUEVDSUZJRUQQABIcChhSRVBPUlRfT1VUQ09NRV9WSU9MQVRJT04QAhIfChtSRVBPUlRfT1VUQ09NRV9OT19WSU9MQVRJT04QAyIECAEQASoWUkVQT1JUX09VVENPTUVfUEVORElORzKJAwoUTW9kZXJhdGlvbkFwcFNlcnZpY2USbwoMU3VibWl0UmVwb3J0Ei4uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXF1ZXN0Gi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXNwb25zZRJ3Cg1MaXN0TXlSZXBvcnRzEi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5MaXN0TXlSZXBvcnRzUmVxdWVzdBowLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15UmVwb3J0c1Jlc3BvbnNlIgOQAgEShgEKEkxpc3RNeVN0b3JlUmVwb3J0cxI0Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVxdWVzdBo1Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_google_api_field_behavior, file_google_api_field_info, file_google_protobuf_timestamp, file_hawkr_common_v1alpha1_accepted_values, file_hawkr_common_v1alpha1_policy_category, file_hawkr_seller_v1alpha1_report]);
+export const file_hawkr_moderation_v1alpha1_moderation: GenFile =
+	/*@__PURE__*/
+	fileDesc(
+		"CipoYXdrci9tb2RlcmF0aW9uL3YxYWxwaGExL21vZGVyYXRpb24ucHJvdG8SGWhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEiXwoMUmVwb3J0VGFyZ2V0Ej4KBGtpbmQYASABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldEtpbmRCA+BBAhIPCgJpZBgCIAEoCUID4EECItABChNTdWJtaXRSZXBvcnRSZXF1ZXN0EjwKBnRhcmdldBgBIAEoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0QgPgQQISSAoIY2F0ZWdvcnkYAiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCD+BBAoq1GAgODxARBAEIDRITCgtkZXNjcmlwdGlvbhgDIAEoCRIcCgpyZXF1ZXN0X2lkGAQgASgJQgjijM/XCAIIASJaChRTdWJtaXRSZXBvcnRSZXNwb25zZRIRCglyZXBvcnRfaWQYASABKAkSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj0KFExpc3RNeVJlcG9ydHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJImoKFUxpc3RNeVJlcG9ydHNSZXNwb25zZRI4CgdyZXBvcnRzGAEgAygLMicuaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5NeVJlcG9ydEl0ZW0SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIkIKGUxpc3RNeVN0b3JlUmVwb3J0c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkibwoaTGlzdE15U3RvcmVSZXBvcnRzUmVzcG9uc2USOAoHcmVwb3J0cxgBIAMoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTXlSZXBvcnRJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLiAgoMTXlSZXBvcnRJdGVtEgoKAmlkGAEgASgJEjcKCGNhdGVnb3J5GAIgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5EhMKC2Rlc2NyaXB0aW9uGAMgASgJEi8KC2NyZWF0ZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1CgxyZXNvbHZlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSAGIAQESPwoJY29tbXVuaXR5GAYgASgLMiouaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5Db21tdW5pdHlSZXBvcnRIABIzCgVzdG9yZRgHIAEoCzIiLmhhd2tyLnNlbGxlci52MWFscGhhMS5TdG9yZVJlcG9ydEgAQgkKB3N1YmplY3RCDwoNX3Jlc29sdmVfdGltZSKWAQoPQ29tbXVuaXR5UmVwb3J0EjcKBnRhcmdldBgBIAEoCzInLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuUmVwb3J0VGFyZ2V0Ej4KB291dGNvbWUYAiABKA4yKC5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydE91dGNvbWVIAIgBAUIKCghfb3V0Y29tZSqeAgoQUmVwb3J0VGFyZ2V0S2luZBIiCh5SRVBPUlRfVEFSR0VUX0tJTkRfVU5TUEVDSUZJRUQQABIbChdSRVBPUlRfVEFSR0VUX0tJTkRfUE9TVBABEh4KGlJFUE9SVF9UQVJHRVRfS0lORF9DT01NRU5UEAISIgoeUkVQT1JUX1RBUkdFVF9LSU5EX0ZPUlVNX0VOVFJZEAMSHAoYUkVQT1JUX1RBUkdFVF9LSU5EX0JVWUVSEAQSHQoZUkVQT1JUX1RBUkdFVF9LSU5EX1JFVklFVxAFEiMKH1JFUE9SVF9UQVJHRVRfS0lORF9DSEFUX01FU1NBR0UQBhIjCh9SRVBPUlRfVEFSR0VUX0tJTkRfUkVWSUVXX1JFUExZEAcqjAEKDVJlcG9ydE91dGNvbWUSHgoaUkVQT1JUX09VVENPTUVfVU5TUEVDSUZJRUQQABIcChhSRVBPUlRfT1VUQ09NRV9WSU9MQVRJT04QAhIfChtSRVBPUlRfT1VUQ09NRV9OT19WSU9MQVRJT04QAyIECAEQASoWUkVQT1JUX09VVENPTUVfUEVORElORzKJAwoUTW9kZXJhdGlvbkFwcFNlcnZpY2USbwoMU3VibWl0UmVwb3J0Ei4uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXF1ZXN0Gi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5TdWJtaXRSZXBvcnRSZXNwb25zZRJ3Cg1MaXN0TXlSZXBvcnRzEi8uaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5MaXN0TXlSZXBvcnRzUmVxdWVzdBowLmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15UmVwb3J0c1Jlc3BvbnNlIgOQAgEShgEKEkxpc3RNeVN0b3JlUmVwb3J0cxI0Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVxdWVzdBo1Lmhhd2tyLm1vZGVyYXRpb24udjFhbHBoYTEuTGlzdE15U3RvcmVSZXBvcnRzUmVzcG9uc2UiA5ACAWIGcHJvdG8z",
+		[
+			file_google_api_field_behavior,
+			file_google_api_field_info,
+			file_google_protobuf_timestamp,
+			file_hawkr_common_v1alpha1_accepted_values,
+			file_hawkr_common_v1alpha1_policy_category,
+			file_hawkr_seller_v1alpha1_report,
+		],
+	);
 
 /**
  * ReportTarget 是被檢舉的對象。
@@ -33,179 +54,192 @@ export const file_hawkr_moderation_v1alpha1_moderation: GenFile = /*@__PURE__*/
  * @generated from message hawkr.moderation.v1alpha1.ReportTarget
  */
 export type ReportTarget = Message<"hawkr.moderation.v1alpha1.ReportTarget"> & {
-  /**
-   * @generated from field: hawkr.moderation.v1alpha1.ReportTargetKind kind = 1;
-   */
-  kind: ReportTargetKind;
+	/**
+	 * @generated from field: hawkr.moderation.v1alpha1.ReportTargetKind kind = 1;
+	 */
+	kind: ReportTargetKind;
 
-  /**
-   * @generated from field: string id = 2;
-   */
-  id: string;
+	/**
+	 * @generated from field: string id = 2;
+	 */
+	id: string;
 };
 
 /**
  * Describes the message hawkr.moderation.v1alpha1.ReportTarget.
  * Use `create(ReportTargetSchema)` to create a new message.
  */
-export const ReportTargetSchema: GenMessage<ReportTarget> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 0);
+export const ReportTargetSchema: GenMessage<ReportTarget> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_moderation_v1alpha1_moderation, 0);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.SubmitReportRequest
  */
-export type SubmitReportRequest = Message<"hawkr.moderation.v1alpha1.SubmitReportRequest"> & {
-  /**
-   * @generated from field: hawkr.moderation.v1alpha1.ReportTarget target = 1;
-   */
-  target?: ReportTarget | undefined;
+export type SubmitReportRequest =
+	Message<"hawkr.moderation.v1alpha1.SubmitReportRequest"> & {
+		/**
+		 * @generated from field: hawkr.moderation.v1alpha1.ReportTarget target = 1;
+		 */
+		target?: ReportTarget | undefined;
 
-  /**
-   * 檢舉原因：只接受 accepted_policy_categories 列出的值，其他值（含 UNSPECIFIED）回 invalid_argument。
-   *
-   * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 2;
-   */
-  category: PolicyCategory;
+		/**
+		 * 檢舉原因：只接受 accepted_policy_categories 列出的值，其他值（含 UNSPECIFIED）回 invalid_argument。
+		 *
+		 * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 2;
+		 */
+		category: PolicyCategory;
 
-  /**
-   * 選填的說明，去除首尾空白後最多 500 個字元（以 Unicode 字元計）。
-   *
-   * @generated from field: string description = 3;
-   */
-  description: string;
+		/**
+		 * 選填的說明，去除首尾空白後最多 500 個字元（以 Unicode 字元計）。
+		 *
+		 * @generated from field: string description = 3;
+		 */
+		description: string;
 
-  /**
-   * 選填，UUIDv4（AIP-155）：同一位檢舉人以同一個 request_id 重送回第一次的結果；內容不同回 invalid_argument。
-   *
-   * @generated from field: string request_id = 4;
-   */
-  requestId: string;
-};
+		/**
+		 * 選填，UUIDv4（AIP-155）：同一位檢舉人以同一個 request_id 重送回第一次的結果；內容不同回 invalid_argument。
+		 *
+		 * @generated from field: string request_id = 4;
+		 */
+		requestId: string;
+	};
 
 /**
  * Describes the message hawkr.moderation.v1alpha1.SubmitReportRequest.
  * Use `create(SubmitReportRequestSchema)` to create a new message.
  */
-export const SubmitReportRequestSchema: GenMessage<SubmitReportRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 1);
+export const SubmitReportRequestSchema: GenMessage<SubmitReportRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_moderation_v1alpha1_moderation, 1);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.SubmitReportResponse
  */
-export type SubmitReportResponse = Message<"hawkr.moderation.v1alpha1.SubmitReportResponse"> & {
-  /**
-   * 檢舉 ID。
-   *
-   * @generated from field: string report_id = 1;
-   */
-  reportId: string;
+export type SubmitReportResponse =
+	Message<"hawkr.moderation.v1alpha1.SubmitReportResponse"> & {
+		/**
+		 * 檢舉 ID。
+		 *
+		 * @generated from field: string report_id = 1;
+		 */
+		reportId: string;
 
-  /**
-   * 收件時間；重送回第一次的時間。
-   *
-   * @generated from field: google.protobuf.Timestamp create_time = 2;
-   */
-  createTime?: Timestamp | undefined;
-};
+		/**
+		 * 收件時間；重送回第一次的時間。
+		 *
+		 * @generated from field: google.protobuf.Timestamp create_time = 2;
+		 */
+		createTime?: Timestamp | undefined;
+	};
 
 /**
  * Describes the message hawkr.moderation.v1alpha1.SubmitReportResponse.
  * Use `create(SubmitReportResponseSchema)` to create a new message.
  */
-export const SubmitReportResponseSchema: GenMessage<SubmitReportResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 2);
+export const SubmitReportResponseSchema: GenMessage<SubmitReportResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_moderation_v1alpha1_moderation, 2);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.ListMyReportsRequest
  */
-export type ListMyReportsRequest = Message<"hawkr.moderation.v1alpha1.ListMyReportsRequest"> & {
-  /**
-   * 預設 20，上限 50。
-   *
-   * @generated from field: int32 page_size = 1;
-   */
-  pageSize: number;
+export type ListMyReportsRequest =
+	Message<"hawkr.moderation.v1alpha1.ListMyReportsRequest"> & {
+		/**
+		 * 預設 20，上限 50。
+		 *
+		 * @generated from field: int32 page_size = 1;
+		 */
+		pageSize: number;
 
-  /**
-   * @generated from field: string page_token = 2;
-   */
-  pageToken: string;
-};
+		/**
+		 * @generated from field: string page_token = 2;
+		 */
+		pageToken: string;
+	};
 
 /**
  * Describes the message hawkr.moderation.v1alpha1.ListMyReportsRequest.
  * Use `create(ListMyReportsRequestSchema)` to create a new message.
  */
-export const ListMyReportsRequestSchema: GenMessage<ListMyReportsRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 3);
+export const ListMyReportsRequestSchema: GenMessage<ListMyReportsRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_moderation_v1alpha1_moderation, 3);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.ListMyReportsResponse
  */
-export type ListMyReportsResponse = Message<"hawkr.moderation.v1alpha1.ListMyReportsResponse"> & {
-  /**
-   * @generated from field: repeated hawkr.moderation.v1alpha1.MyReportItem reports = 1;
-   */
-  reports: MyReportItem[];
+export type ListMyReportsResponse =
+	Message<"hawkr.moderation.v1alpha1.ListMyReportsResponse"> & {
+		/**
+		 * @generated from field: repeated hawkr.moderation.v1alpha1.MyReportItem reports = 1;
+		 */
+		reports: MyReportItem[];
 
-  /**
-   * @generated from field: string next_page_token = 2;
-   */
-  nextPageToken: string;
-};
+		/**
+		 * @generated from field: string next_page_token = 2;
+		 */
+		nextPageToken: string;
+	};
 
 /**
  * Describes the message hawkr.moderation.v1alpha1.ListMyReportsResponse.
  * Use `create(ListMyReportsResponseSchema)` to create a new message.
  */
-export const ListMyReportsResponseSchema: GenMessage<ListMyReportsResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 4);
+export const ListMyReportsResponseSchema: GenMessage<ListMyReportsResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_moderation_v1alpha1_moderation, 4);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.ListMyStoreReportsRequest
  */
-export type ListMyStoreReportsRequest = Message<"hawkr.moderation.v1alpha1.ListMyStoreReportsRequest"> & {
-  /**
-   * 預設 20，上限 50。
-   *
-   * @generated from field: int32 page_size = 1;
-   */
-  pageSize: number;
+export type ListMyStoreReportsRequest =
+	Message<"hawkr.moderation.v1alpha1.ListMyStoreReportsRequest"> & {
+		/**
+		 * 預設 20，上限 50。
+		 *
+		 * @generated from field: int32 page_size = 1;
+		 */
+		pageSize: number;
 
-  /**
-   * @generated from field: string page_token = 2;
-   */
-  pageToken: string;
-};
+		/**
+		 * @generated from field: string page_token = 2;
+		 */
+		pageToken: string;
+	};
 
 /**
  * Describes the message hawkr.moderation.v1alpha1.ListMyStoreReportsRequest.
  * Use `create(ListMyStoreReportsRequestSchema)` to create a new message.
  */
-export const ListMyStoreReportsRequestSchema: GenMessage<ListMyStoreReportsRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 5);
+export const ListMyStoreReportsRequestSchema: GenMessage<ListMyStoreReportsRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_moderation_v1alpha1_moderation, 5);
 
 /**
  * @generated from message hawkr.moderation.v1alpha1.ListMyStoreReportsResponse
  */
-export type ListMyStoreReportsResponse = Message<"hawkr.moderation.v1alpha1.ListMyStoreReportsResponse"> & {
-  /**
-   * @generated from field: repeated hawkr.moderation.v1alpha1.MyReportItem reports = 1;
-   */
-  reports: MyReportItem[];
+export type ListMyStoreReportsResponse =
+	Message<"hawkr.moderation.v1alpha1.ListMyStoreReportsResponse"> & {
+		/**
+		 * @generated from field: repeated hawkr.moderation.v1alpha1.MyReportItem reports = 1;
+		 */
+		reports: MyReportItem[];
 
-  /**
-   * @generated from field: string next_page_token = 2;
-   */
-  nextPageToken: string;
-};
+		/**
+		 * @generated from field: string next_page_token = 2;
+		 */
+		nextPageToken: string;
+	};
 
 /**
  * Describes the message hawkr.moderation.v1alpha1.ListMyStoreReportsResponse.
  * Use `create(ListMyStoreReportsResponseSchema)` to create a new message.
  */
-export const ListMyStoreReportsResponseSchema: GenMessage<ListMyStoreReportsResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 6);
+export const ListMyStoreReportsResponseSchema: GenMessage<ListMyStoreReportsResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_moderation_v1alpha1_moderation, 6);
 
 /**
  * MyReportItem 是呼叫者送出的一筆檢舉：共用欄位加依種類的 subject。
@@ -213,85 +247,91 @@ export const ListMyStoreReportsResponseSchema: GenMessage<ListMyStoreReportsResp
  * @generated from message hawkr.moderation.v1alpha1.MyReportItem
  */
 export type MyReportItem = Message<"hawkr.moderation.v1alpha1.MyReportItem"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
+	/**
+	 * @generated from field: string id = 1;
+	 */
+	id: string;
 
-  /**
-   * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 2;
-   */
-  category: PolicyCategory;
+	/**
+	 * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 2;
+	 */
+	category: PolicyCategory;
 
-  /**
-   * 送出時的說明；沒有或已超過保留期被清除時是空字串。
-   *
-   * @generated from field: string description = 3;
-   */
-  description: string;
+	/**
+	 * 送出時的說明；沒有或已超過保留期被清除時是空字串。
+	 *
+	 * @generated from field: string description = 3;
+	 */
+	description: string;
 
-  /**
-   * @generated from field: google.protobuf.Timestamp create_time = 4;
-   */
-  createTime?: Timestamp | undefined;
+	/**
+	 * @generated from field: google.protobuf.Timestamp create_time = 4;
+	 */
+	createTime?: Timestamp | undefined;
 
-  /**
-   * 結果設定或案件結案的時間；處理中不設。
-   *
-   * @generated from field: optional google.protobuf.Timestamp resolve_time = 5;
-   */
-  resolveTime?: Timestamp | undefined;
+	/**
+	 * 結果設定或案件結案的時間；處理中不設。
+	 *
+	 * @generated from field: optional google.protobuf.Timestamp resolve_time = 5;
+	 */
+	resolveTime?: Timestamp | undefined;
 
-  /**
-   * @generated from oneof hawkr.moderation.v1alpha1.MyReportItem.subject
-   */
-  subject: {
-    /**
-     * @generated from field: hawkr.moderation.v1alpha1.CommunityReport community = 6;
-     */
-    value: CommunityReport;
-    case: "community";
-  } | {
-    /**
-     * @generated from field: hawkr.seller.v1alpha1.StoreReport store = 7;
-     */
-    value: StoreReport;
-    case: "store";
-  } | { case: undefined; value?: undefined };
+	/**
+	 * @generated from oneof hawkr.moderation.v1alpha1.MyReportItem.subject
+	 */
+	subject:
+		| {
+				/**
+				 * @generated from field: hawkr.moderation.v1alpha1.CommunityReport community = 6;
+				 */
+				value: CommunityReport;
+				case: "community";
+		  }
+		| {
+				/**
+				 * @generated from field: hawkr.seller.v1alpha1.StoreReport store = 7;
+				 */
+				value: StoreReport;
+				case: "store";
+		  }
+		| { case: undefined; value?: undefined };
 };
 
 /**
  * Describes the message hawkr.moderation.v1alpha1.MyReportItem.
  * Use `create(MyReportItemSchema)` to create a new message.
  */
-export const MyReportItemSchema: GenMessage<MyReportItem> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 7);
+export const MyReportItemSchema: GenMessage<MyReportItem> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_moderation_v1alpha1_moderation, 7);
 
 /**
  * CommunityReport 是社群內容或買家的檢舉：對象與由案件的決定推導的結果。
  *
  * @generated from message hawkr.moderation.v1alpha1.CommunityReport
  */
-export type CommunityReport = Message<"hawkr.moderation.v1alpha1.CommunityReport"> & {
-  /**
-   * @generated from field: hawkr.moderation.v1alpha1.ReportTarget target = 1;
-   */
-  target?: ReportTarget | undefined;
+export type CommunityReport =
+	Message<"hawkr.moderation.v1alpha1.CommunityReport"> & {
+		/**
+		 * @generated from field: hawkr.moderation.v1alpha1.ReportTarget target = 1;
+		 */
+		target?: ReportTarget | undefined;
 
-  /**
-   * 案件還在處理中時不設值。
-   *
-   * @generated from field: optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 2;
-   */
-  outcome?: ReportOutcome | undefined;
-};
+		/**
+		 * 案件還在處理中時不設值。
+		 *
+		 * @generated from field: optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 2;
+		 */
+		outcome?: ReportOutcome | undefined;
+	};
 
 /**
  * Describes the message hawkr.moderation.v1alpha1.CommunityReport.
  * Use `create(CommunityReportSchema)` to create a new message.
  */
-export const CommunityReportSchema: GenMessage<CommunityReport> = /*@__PURE__*/
-  messageDesc(file_hawkr_moderation_v1alpha1_moderation, 8);
+export const CommunityReportSchema: GenMessage<CommunityReport> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_moderation_v1alpha1_moderation, 8);
 
 /**
  * ReportTargetKind 是檢舉對象的種類。
@@ -299,60 +339,61 @@ export const CommunityReportSchema: GenMessage<CommunityReport> = /*@__PURE__*/
  * @generated from enum hawkr.moderation.v1alpha1.ReportTargetKind
  */
 export enum ReportTargetKind {
-  /**
-   * @generated from enum value: REPORT_TARGET_KIND_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: REPORT_TARGET_KIND_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: REPORT_TARGET_KIND_POST = 1;
-   */
-  POST = 1,
+	/**
+	 * @generated from enum value: REPORT_TARGET_KIND_POST = 1;
+	 */
+	POST = 1,
 
-  /**
-   * @generated from enum value: REPORT_TARGET_KIND_COMMENT = 2;
-   */
-  COMMENT = 2,
+	/**
+	 * @generated from enum value: REPORT_TARGET_KIND_COMMENT = 2;
+	 */
+	COMMENT = 2,
 
-  /**
-   * @generated from enum value: REPORT_TARGET_KIND_FORUM_ENTRY = 3;
-   */
-  FORUM_ENTRY = 3,
+	/**
+	 * @generated from enum value: REPORT_TARGET_KIND_FORUM_ENTRY = 3;
+	 */
+	FORUM_ENTRY = 3,
 
-  /**
-   * 買家；id 是買家的 ID。
-   *
-   * @generated from enum value: REPORT_TARGET_KIND_BUYER = 4;
-   */
-  BUYER = 4,
+	/**
+	 * 買家；id 是買家的 ID。
+	 *
+	 * @generated from enum value: REPORT_TARGET_KIND_BUYER = 4;
+	 */
+	BUYER = 4,
 
-  /**
-   * 買家寫的評價；id 是評價 ID。
-   *
-   * @generated from enum value: REPORT_TARGET_KIND_REVIEW = 5;
-   */
-  REVIEW = 5,
+	/**
+	 * 買家寫的評價；id 是評價 ID。
+	 *
+	 * @generated from enum value: REPORT_TARGET_KIND_REVIEW = 5;
+	 */
+	REVIEW = 5,
 
-  /**
-   * 買家與店家之間的一則聊天訊息；id 是訊息 ID。
-   *
-   * @generated from enum value: REPORT_TARGET_KIND_CHAT_MESSAGE = 6;
-   */
-  CHAT_MESSAGE = 6,
+	/**
+	 * 買家與店家之間的一則聊天訊息；id 是訊息 ID。
+	 *
+	 * @generated from enum value: REPORT_TARGET_KIND_CHAT_MESSAGE = 6;
+	 */
+	CHAT_MESSAGE = 6,
 
-  /**
-   * 店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。
-   *
-   * @generated from enum value: REPORT_TARGET_KIND_REVIEW_REPLY = 7;
-   */
-  REVIEW_REPLY = 7,
+	/**
+	 * 店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。
+	 *
+	 * @generated from enum value: REPORT_TARGET_KIND_REVIEW_REPLY = 7;
+	 */
+	REVIEW_REPLY = 7,
 }
 
 /**
  * Describes the enum hawkr.moderation.v1alpha1.ReportTargetKind.
  */
-export const ReportTargetKindSchema: GenEnum<ReportTargetKind> = /*@__PURE__*/
-  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 0);
+export const ReportTargetKindSchema: GenEnum<ReportTargetKind> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_moderation_v1alpha1_moderation, 0);
 
 /**
  * ReportOutcome 是一筆檢舉的結果，由所屬案件的決定推導。案件還在處理中時，使用它的 optional 欄位不設值；UNSPECIFIED 不帶意義，伺服器不回。
@@ -360,31 +401,32 @@ export const ReportTargetKindSchema: GenEnum<ReportTargetKind> = /*@__PURE__*/
  * @generated from enum hawkr.moderation.v1alpha1.ReportOutcome
  */
 export enum ReportOutcome {
-  /**
-   * @generated from enum value: REPORT_OUTCOME_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: REPORT_OUTCOME_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 案件認定違規。
-   *
-   * @generated from enum value: REPORT_OUTCOME_VIOLATION = 2;
-   */
-  VIOLATION = 2,
+	/**
+	 * 案件認定違規。
+	 *
+	 * @generated from enum value: REPORT_OUTCOME_VIOLATION = 2;
+	 */
+	VIOLATION = 2,
 
-  /**
-   * 案件認定不違規。
-   *
-   * @generated from enum value: REPORT_OUTCOME_NO_VIOLATION = 3;
-   */
-  NO_VIOLATION = 3,
+	/**
+	 * 案件認定不違規。
+	 *
+	 * @generated from enum value: REPORT_OUTCOME_NO_VIOLATION = 3;
+	 */
+	NO_VIOLATION = 3,
 }
 
 /**
  * Describes the enum hawkr.moderation.v1alpha1.ReportOutcome.
  */
-export const ReportOutcomeSchema: GenEnum<ReportOutcome> = /*@__PURE__*/
-  enumDesc(file_hawkr_moderation_v1alpha1_moderation, 1);
+export const ReportOutcomeSchema: GenEnum<ReportOutcome> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_moderation_v1alpha1_moderation, 1);
 
 /**
  * ModerationAppService 是登入的買家檢舉與讀自己的檢舉；對聊天訊息的檢舉，檢舉人是買家或店家：由訊息所屬的對話推導呼叫者是哪一方（店家由呼叫者此刻的店推導，請求不帶身分）。
@@ -393,42 +435,40 @@ export const ReportOutcomeSchema: GenEnum<ReportOutcome> = /*@__PURE__*/
  * @generated from service hawkr.moderation.v1alpha1.ModerationAppService
  */
 export const ModerationAppService: GenService<{
-  /**
-   * SubmitReport 送出一筆檢舉。檢舉人是買家；對象是聊天訊息時，呼叫者是該訊息所屬對話的任一方（買家，或呼叫者此刻的店）都可以送，不是對話的一方回 not_found，與訊息不存在相同。
-   * 對象不存在、已刪除或不是公開可讀回 not_found；檢舉自己的內容或自己回 invalid_argument；每位檢舉人每個台北日最多新增 20 筆，
-   * 超過回 resource_exhausted。同一位檢舉人對同一個對象在案件進行中時再送，回原本那一筆（不吃額度）；案件結案後再送是新的檢舉。
-   * 帶 request_id 時，同一個 request_id 重送一律回第一次的結果，不看案件現在的狀態；內容不同回 invalid_argument。
-   *
-   * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.SubmitReport
-   */
-  submitReport: {
-    methodKind: "unary";
-    input: typeof SubmitReportRequestSchema;
-    output: typeof SubmitReportResponseSchema;
-  },
-  /**
-   * ListMyReports 列出呼叫者自己送出的全部檢舉（社群內容與買家的，以及店家的），新到舊（建立時間，相同時社群在前，再依 id 新到舊）。
-   * 每筆帶共用欄位與依種類的 subject：社群檢舉帶對象與結果（處理中、違規、不違規），店家檢舉帶 SellerReportAppService 的 StoreReport
-   * （含結果與結果說明；補充與佐證由 GetMyReport 讀）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫。
-   *
-   * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.ListMyReports
-   */
-  listMyReports: {
-    methodKind: "unary";
-    input: typeof ListMyReportsRequestSchema;
-    output: typeof ListMyReportsResponseSchema;
-  },
-  /**
-   * ListMyStoreReports 列出呼叫者此刻的店以店家身分送出的檢舉（對象只有聊天訊息），新到舊（建立時間，再依 id 新到舊）；請求不帶 store_id。
-   * 每筆的 subject 是 community（對象與結果）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫；沒有店回 not_found，店家退場後沒有此刻的店，所以讀不到。
-   *
-   * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.ListMyStoreReports
-   */
-  listMyStoreReports: {
-    methodKind: "unary";
-    input: typeof ListMyStoreReportsRequestSchema;
-    output: typeof ListMyStoreReportsResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_hawkr_moderation_v1alpha1_moderation, 0);
-
+	/**
+	 * SubmitReport 送出一筆檢舉。檢舉人是買家；對象是聊天訊息時，呼叫者是該訊息所屬對話的任一方（買家，或呼叫者此刻的店）都可以送，不是對話的一方回 not_found，與訊息不存在相同。
+	 * 對象不存在、已刪除或不是公開可讀回 not_found；檢舉自己的內容或自己回 invalid_argument；每位檢舉人每個台北日最多新增 20 筆，
+	 * 超過回 resource_exhausted。同一位檢舉人對同一個對象在案件進行中時再送，回原本那一筆（不吃額度）；案件結案後再送是新的檢舉。
+	 * 帶 request_id 時，同一個 request_id 重送一律回第一次的結果，不看案件現在的狀態；內容不同回 invalid_argument。
+	 *
+	 * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.SubmitReport
+	 */
+	submitReport: {
+		methodKind: "unary";
+		input: typeof SubmitReportRequestSchema;
+		output: typeof SubmitReportResponseSchema;
+	};
+	/**
+	 * ListMyReports 列出呼叫者自己送出的全部檢舉（社群內容與買家的，以及店家的），新到舊（建立時間，相同時社群在前，再依 id 新到舊）。
+	 * 每筆帶共用欄位與依種類的 subject：社群檢舉帶對象與結果（處理中、違規、不違規），店家檢舉帶 SellerReportAppService 的 StoreReport
+	 * （含結果與結果說明；補充與佐證由 GetMyReport 讀）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫。
+	 *
+	 * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.ListMyReports
+	 */
+	listMyReports: {
+		methodKind: "unary";
+		input: typeof ListMyReportsRequestSchema;
+		output: typeof ListMyReportsResponseSchema;
+	};
+	/**
+	 * ListMyStoreReports 列出呼叫者此刻的店以店家身分送出的檢舉（對象只有聊天訊息），新到舊（建立時間，再依 id 新到舊）；請求不帶 store_id。
+	 * 每筆的 subject 是 community（對象與結果）。page_token 不透明，換了查詢就不能沿用。停權的帳號也可以呼叫；沒有店回 not_found，店家退場後沒有此刻的店，所以讀不到。
+	 *
+	 * @generated from rpc hawkr.moderation.v1alpha1.ModerationAppService.ListMyStoreReports
+	 */
+	listMyStoreReports: {
+		methodKind: "unary";
+		input: typeof ListMyStoreReportsRequestSchema;
+		output: typeof ListMyStoreReportsResponseSchema;
+	};
+}> = /*@__PURE__*/ serviceDesc(file_hawkr_moderation_v1alpha1_moderation, 0);

@@ -31,7 +31,7 @@ func (q *Queries) SellerHasOrderPayment(ctx context.Context, arg SellerHasOrderP
 }
 
 const sellerOrderSettlement = `-- name: SellerOrderSettlement :one
-SELECT o.id, o.payment_id, o.amount, o.settlement_net, o.released_at, o.settle_blocked_reason
+SELECT o.id, o.payment_id, o.amount, o.currency, o.settlement_currency, o.settlement_net, o.released_at, o.settle_blocked_reason
 FROM payment.payment_orders o
 WHERE o.store_id = $1::bigint AND o.order_no = $2::text
 `
@@ -45,6 +45,8 @@ type SellerOrderSettlementRow struct {
 	ID                  uuid.UUID
 	PaymentID           uuid.UUID
 	Amount              int64
+	Currency            string
+	SettlementCurrency  *string
 	SettlementNet       *int64
 	ReleasedAt          *time.Time
 	SettleBlockedReason *string
@@ -57,6 +59,8 @@ func (q *Queries) SellerOrderSettlement(ctx context.Context, arg SellerOrderSett
 		&i.ID,
 		&i.PaymentID,
 		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
 		&i.SettlementNet,
 		&i.ReleasedAt,
 		&i.SettleBlockedReason,

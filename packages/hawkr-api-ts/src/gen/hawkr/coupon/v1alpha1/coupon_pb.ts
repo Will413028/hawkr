@@ -12,22 +12,41 @@
 // ID 是不透明的字串（活動與券是 UUID，買家與店家是過渡期的十進位整數字串），client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。金額是 google.type.Money，幣別是活動的幣別。
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
+import type { Message } from "@bufbuild/protobuf";
+import type {
+	GenEnum,
+	GenFile,
+	GenMessage,
+	GenService,
+} from "@bufbuild/protobuf/codegenv2";
+import {
+	enumDesc,
+	fileDesc,
+	messageDesc,
+	serviceDesc,
+} from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
 import type { Money } from "../../../google/type/money_pb";
 import { file_google_type_money } from "../../../google/type/money_pb";
 import type { StoreCard } from "../../common/v1alpha1/store_card_pb";
 import { file_hawkr_common_v1alpha1_store_card } from "../../common/v1alpha1/store_card_pb";
-import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/coupon/v1alpha1/coupon.proto.
  */
-export const file_hawkr_coupon_v1alpha1_coupon: GenFile = /*@__PURE__*/
-  fileDesc("CiJoYXdrci9jb3Vwb24vdjFhbHBoYTEvY291cG9uLnByb3RvEhVoYXdrci5jb3Vwb24udjFhbHBoYTEiNwoMQ2FzaERpc2NvdW50EicKBmFtb3VudBgBIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQIiVAoPUGVyY2VudERpc2NvdW50EhQKB3BlcmNlbnQYASABKAVCA+BBAhIrCgptYXhfYW1vdW50GAIgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAiLpAwoIQ2FtcGFpZ24SDwoCaWQYASABKAlCA+BBCBISCgV0aXRsZRgCIAEoCUID4EEDEjgKBGNhc2gYAyABKAsyIy5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ2FzaERpc2NvdW50QgPgQQNIABI+CgdwZXJjZW50GAQgASgLMiYuaGF3a3IuY291cG9uLnYxYWxwaGExLlBlcmNlbnREaXNjb3VudEID4EEDSAASMQoQdGhyZXNob2xkX2Ftb3VudBgFIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSOwoLdGFyZ2V0X3R5cGUYBiABKA4yIS5oYXdrci5jb3Vwb24udjFhbHBoYTEuVGFyZ2V0VHlwZUID4EEDEjkKBXN0b3JlGAcgASgLMiAuaGF3a3IuY29tbW9uLnYxYWxwaGExLlN0b3JlQ2FyZEID4EEDSAGIAQESFQoIc3RvcmVfaWQYCCABKAlCA+BBAxIzCgpzdGFydF90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjEKCGVuZF90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDQgoKCGRpc2NvdW50QggKBl9zdG9yZSLlAgoHVm91Y2hlchIPCgJpZBgBIAEoCUID4EEIEjYKCGNhbXBhaWduGAIgASgLMh8uaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduQgPgQQMSOQoGc3RhdHVzGAMgASgOMiQuaGF3a3IuY291cG9uLnYxYWxwaGExLlZvdWNoZXJTdGF0dXNCA+BBAxI5CgZvcmlnaW4YBCABKA4yJC5oYXdrci5jb3Vwb24udjFhbHBoYTEuVm91Y2hlck9yaWdpbkID4EEDEhQKB2V4cGlyZWQYBSABKAhCA+BBAxI0CgtjcmVhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI4ChJlc3RpbWF0ZWRfZGlzY291bnQYByABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDSACIAQFCFQoTX2VzdGltYXRlZF9kaXNjb3VudCJQCghDaGVja291dBIVCghzdG9yZV9pZBgBIAEoCUID4EECEi0KDG9yZGVyX2Ftb3VudBgCIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQIiuwEKFUxpc3RNeVZvdWNoZXJzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRI2CghzdGF0dXNlcxgDIAMoDjIkLmhhd2tyLmNvdXBvbi52MWFscGhhMS5Wb3VjaGVyU3RhdHVzEjYKCGNoZWNrb3V0GAQgASgLMh8uaGF3a3IuY291cG9uLnYxYWxwaGExLkNoZWNrb3V0SACIAQFCCwoJX2NoZWNrb3V0ImMKFkxpc3RNeVZvdWNoZXJzUmVzcG9uc2USMAoIdm91Y2hlcnMYASADKAsyHi5oYXdrci5jb3Vwb24udjFhbHBoYTEuVm91Y2hlchIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiagodTGlzdENsYWltYWJsZUNhbXBhaWduc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSFQoIc3RvcmVfaWQYAyABKAlIAIgBAUILCglfc3RvcmVfaWQibQoeTGlzdENsYWltYWJsZUNhbXBhaWduc1Jlc3BvbnNlEjIKCWNhbXBhaWducxgBIAMoCzIfLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYW1wYWlnbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiLgoSQ2xhaW1Db3Vwb25SZXF1ZXN0EhgKC2NhbXBhaWduX2lkGAEgASgJQgPgQQIiRgoTQ2xhaW1Db3Vwb25SZXNwb25zZRIvCgd2b3VjaGVyGAEgASgLMh4uaGF3a3IuY291cG9uLnYxYWxwaGExLlZvdWNoZXIi7wIKDlNlbGxlckNhbXBhaWduEjYKCGNhbXBhaWduGAEgASgLMh8uaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduQgPgQQMSOgoGc3RhdHVzGAIgASgOMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduU3RhdHVzQgPgQQMSIwoRdG90YWxfaXNzdWVfbGltaXQYAyABKAVCA+BBA0gAiAEBEhkKDGlzc3VlZF9jb3VudBgEIAEoBUID4EEDEhQKB2V4cGlyZWQYBSABKAhCA+BBAxI0CgtjcmVhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI4CgplbmRlZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDSAGIAQFCFAoSX3RvdGFsX2lzc3VlX2xpbWl0Qg0KC19lbmRlZF90aW1lIssDCg1DYW1wYWlnbklucHV0EhIKBXRpdGxlGAEgASgJQgPgQQISMwoEY2FzaBgCIAEoCzIjLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYXNoRGlzY291bnRIABI5CgdwZXJjZW50GAMgASgLMiYuaGF3a3IuY291cG9uLnYxYWxwaGExLlBlcmNlbnREaXNjb3VudEgAEjEKEHRocmVzaG9sZF9hbW91bnQYBCABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EECEjsKC3RhcmdldF90eXBlGAUgASgOMiEuaGF3a3IuY291cG9uLnYxYWxwaGExLlRhcmdldFR5cGVCA+BBAhIzCgpzdGFydF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEjEKCGVuZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEh4KEXRvdGFsX2lzc3VlX2xpbWl0GAggASgFSAGIAQESHAoUZGVzaWduYXRlZF9idXllcl9pZHMYCSADKAlCCgoIZGlzY291bnRCFAoSX3RvdGFsX2lzc3VlX2xpbWl0IlQKFUNyZWF0ZUNhbXBhaWduUmVxdWVzdBI7CghjYW1wYWlnbhgBIAEoCzIkLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYW1wYWlnbklucHV0QgPgQQIiUQoWQ3JlYXRlQ2FtcGFpZ25SZXNwb25zZRI3CghjYW1wYWlnbhgBIAEoCzIlLmhhd2tyLmNvdXBvbi52MWFscGhhMS5TZWxsZXJDYW1wYWlnbiKEAQoUTGlzdENhbXBhaWduc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSOgoGc3RhdHVzGAMgASgOMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduU3RhdHVzSACIAQFCCQoHX3N0YXR1cyKiAQoVTGlzdENhbXBhaWduc1Jlc3BvbnNlEjgKCWNhbXBhaWducxgBIAMoCzIlLmhhd2tyLmNvdXBvbi52MWFscGhhMS5TZWxsZXJDYW1wYWlnbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSHAoUbWF4X2FjdGl2ZV9jYW1wYWlnbnMYAyABKAUSGAoQYWN0aXZlX2NhbXBhaWducxgEIAEoBSIuChJHZXRDYW1wYWlnblJlcXVlc3QSGAoLY2FtcGFpZ25faWQYASABKAlCA+BBAiI/Cg9EZXNpZ25hdGVkQnV5ZXISEAoIYnV5ZXJfaWQYASABKAkSEQoEbmFtZRgCIAEoCUgAiAEBQgcKBV9uYW1lIu4BChNHZXRDYW1wYWlnblJlc3BvbnNlEjcKCGNhbXBhaWduGAEgASgLMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLlNlbGxlckNhbXBhaWduEkEKEWRlc2lnbmF0ZWRfYnV5ZXJzGAIgAygLMiYuaGF3a3IuY291cG9uLnYxYWxwaGExLkRlc2lnbmF0ZWRCdXllchIXCg9hdmFpbGFibGVfY291bnQYAyABKAUSFAoMbG9ja2VkX2NvdW50GAQgASgFEhYKDnJlZGVlbWVkX2NvdW50GAUgASgFEhQKDHZvaWRlZF9jb3VudBgGIAEoBSIuChJFbmRDYW1wYWlnblJlcXVlc3QSGAoLY2FtcGFpZ25faWQYASABKAlCA+BBAiJnChNFbmRDYW1wYWlnblJlc3BvbnNlEjcKCGNhbXBhaWduGAEgASgLMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLlNlbGxlckNhbXBhaWduEhcKD3ZvaWRlZF92b3VjaGVycxgCIAEoBSpgCgxEaXNjb3VudFR5cGUSHQoZRElTQ09VTlRfVFlQRV9VTlNQRUNJRklFRBAAEhYKEkRJU0NPVU5UX1RZUEVfQ0FTSBABEhkKFURJU0NPVU5UX1RZUEVfUEVSQ0VOVBACKpABCgpUYXJnZXRUeXBlEhsKF1RBUkdFVF9UWVBFX1VOU1BFQ0lGSUVEEAASEwoPVEFSR0VUX1RZUEVfQUxMEAESFgoSVEFSR0VUX1RZUEVfTUVNQkVSEAISGgoWVEFSR0VUX1RZUEVfREVTSUdOQVRFRBADEhwKGFRBUkdFVF9UWVBFX0NPTVBFTlNBVElPThAEKoMBCg5DYW1wYWlnblN0YXR1cxIfChtDQU1QQUlHTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIZChVDQU1QQUlHTl9TVEFUVVNfRFJBRlQQARIaChZDQU1QQUlHTl9TVEFUVVNfQUNUSVZFEAISGQoVQ0FNUEFJR05fU1RBVFVTX0VOREVEEAMqoAEKDVZvdWNoZXJTdGF0dXMSHgoaVk9VQ0hFUl9TVEFUVVNfVU5TUEVDSUZJRUQQABIcChhWT1VDSEVSX1NUQVRVU19BVkFJTEFCTEUQARIZChVWT1VDSEVSX1NUQVRVU19MT0NLRUQQAhIbChdWT1VDSEVSX1NUQVRVU19SRURFRU1FRBADEhkKFVZPVUNIRVJfU1RBVFVTX1ZPSURFRBAEKoQBCg1Wb3VjaGVyT3JpZ2luEh4KGlZPVUNIRVJfT1JJR0lOX1VOU1BFQ0lGSUVEEAASGAoUVk9VQ0hFUl9PUklHSU5fQ0xBSU0QARIYChRWT1VDSEVSX09SSUdJTl9HUkFOVBACEh8KG1ZPVUNIRVJfT1JJR0lOX0NPTVBFTlNBVElPThADMrQGChBDb3Vwb25BcHBTZXJ2aWNlEnIKDkxpc3RNeVZvdWNoZXJzEiwuaGF3a3IuY291cG9uLnYxYWxwaGExLkxpc3RNeVZvdWNoZXJzUmVxdWVzdBotLmhhd2tyLmNvdXBvbi52MWFscGhhMS5MaXN0TXlWb3VjaGVyc1Jlc3BvbnNlIgOQAgESigEKFkxpc3RDbGFpbWFibGVDYW1wYWlnbnMSNC5oYXdrci5jb3Vwb24udjFhbHBoYTEuTGlzdENsYWltYWJsZUNhbXBhaWduc1JlcXVlc3QaNS5oYXdrci5jb3Vwb24udjFhbHBoYTEuTGlzdENsYWltYWJsZUNhbXBhaWduc1Jlc3BvbnNlIgOQAgESaQoLQ2xhaW1Db3Vwb24SKS5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ2xhaW1Db3Vwb25SZXF1ZXN0GiouaGF3a3IuY291cG9uLnYxYWxwaGExLkNsYWltQ291cG9uUmVzcG9uc2UiA5ACAhJtCg5DcmVhdGVDYW1wYWlnbhIsLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DcmVhdGVDYW1wYWlnblJlcXVlc3QaLS5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ3JlYXRlQ2FtcGFpZ25SZXNwb25zZRJvCg1MaXN0Q2FtcGFpZ25zEisuaGF3a3IuY291cG9uLnYxYWxwaGExLkxpc3RDYW1wYWlnbnNSZXF1ZXN0GiwuaGF3a3IuY291cG9uLnYxYWxwaGExLkxpc3RDYW1wYWlnbnNSZXNwb25zZSIDkAIBEmkKC0dldENhbXBhaWduEikuaGF3a3IuY291cG9uLnYxYWxwaGExLkdldENhbXBhaWduUmVxdWVzdBoqLmhhd2tyLmNvdXBvbi52MWFscGhhMS5HZXRDYW1wYWlnblJlc3BvbnNlIgOQAgESaQoLRW5kQ2FtcGFpZ24SKS5oYXdrci5jb3Vwb24udjFhbHBoYTEuRW5kQ2FtcGFpZ25SZXF1ZXN0GiouaGF3a3IuY291cG9uLnYxYWxwaGExLkVuZENhbXBhaWduUmVzcG9uc2UiA5ACAmIGcHJvdG8z", [file_google_api_field_behavior, file_google_protobuf_timestamp, file_google_type_money, file_hawkr_common_v1alpha1_store_card]);
+export const file_hawkr_coupon_v1alpha1_coupon: GenFile =
+	/*@__PURE__*/
+	fileDesc(
+		"CiJoYXdrci9jb3Vwb24vdjFhbHBoYTEvY291cG9uLnByb3RvEhVoYXdrci5jb3Vwb24udjFhbHBoYTEiNwoMQ2FzaERpc2NvdW50EicKBmFtb3VudBgBIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQIiVAoPUGVyY2VudERpc2NvdW50EhQKB3BlcmNlbnQYASABKAVCA+BBAhIrCgptYXhfYW1vdW50GAIgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAiLpAwoIQ2FtcGFpZ24SDwoCaWQYASABKAlCA+BBCBISCgV0aXRsZRgCIAEoCUID4EEDEjgKBGNhc2gYAyABKAsyIy5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ2FzaERpc2NvdW50QgPgQQNIABI+CgdwZXJjZW50GAQgASgLMiYuaGF3a3IuY291cG9uLnYxYWxwaGExLlBlcmNlbnREaXNjb3VudEID4EEDSAASMQoQdGhyZXNob2xkX2Ftb3VudBgFIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSOwoLdGFyZ2V0X3R5cGUYBiABKA4yIS5oYXdrci5jb3Vwb24udjFhbHBoYTEuVGFyZ2V0VHlwZUID4EEDEjkKBXN0b3JlGAcgASgLMiAuaGF3a3IuY29tbW9uLnYxYWxwaGExLlN0b3JlQ2FyZEID4EEDSAGIAQESFQoIc3RvcmVfaWQYCCABKAlCA+BBAxIzCgpzdGFydF90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjEKCGVuZF90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDQgoKCGRpc2NvdW50QggKBl9zdG9yZSLlAgoHVm91Y2hlchIPCgJpZBgBIAEoCUID4EEIEjYKCGNhbXBhaWduGAIgASgLMh8uaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduQgPgQQMSOQoGc3RhdHVzGAMgASgOMiQuaGF3a3IuY291cG9uLnYxYWxwaGExLlZvdWNoZXJTdGF0dXNCA+BBAxI5CgZvcmlnaW4YBCABKA4yJC5oYXdrci5jb3Vwb24udjFhbHBoYTEuVm91Y2hlck9yaWdpbkID4EEDEhQKB2V4cGlyZWQYBSABKAhCA+BBAxI0CgtjcmVhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI4ChJlc3RpbWF0ZWRfZGlzY291bnQYByABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDSACIAQFCFQoTX2VzdGltYXRlZF9kaXNjb3VudCJQCghDaGVja291dBIVCghzdG9yZV9pZBgBIAEoCUID4EECEi0KDG9yZGVyX2Ftb3VudBgCIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQIiuwEKFUxpc3RNeVZvdWNoZXJzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRI2CghzdGF0dXNlcxgDIAMoDjIkLmhhd2tyLmNvdXBvbi52MWFscGhhMS5Wb3VjaGVyU3RhdHVzEjYKCGNoZWNrb3V0GAQgASgLMh8uaGF3a3IuY291cG9uLnYxYWxwaGExLkNoZWNrb3V0SACIAQFCCwoJX2NoZWNrb3V0ImMKFkxpc3RNeVZvdWNoZXJzUmVzcG9uc2USMAoIdm91Y2hlcnMYASADKAsyHi5oYXdrci5jb3Vwb24udjFhbHBoYTEuVm91Y2hlchIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiagodTGlzdENsYWltYWJsZUNhbXBhaWduc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSFQoIc3RvcmVfaWQYAyABKAlIAIgBAUILCglfc3RvcmVfaWQibQoeTGlzdENsYWltYWJsZUNhbXBhaWduc1Jlc3BvbnNlEjIKCWNhbXBhaWducxgBIAMoCzIfLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYW1wYWlnbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiLgoSQ2xhaW1Db3Vwb25SZXF1ZXN0EhgKC2NhbXBhaWduX2lkGAEgASgJQgPgQQIiRgoTQ2xhaW1Db3Vwb25SZXNwb25zZRIvCgd2b3VjaGVyGAEgASgLMh4uaGF3a3IuY291cG9uLnYxYWxwaGExLlZvdWNoZXIi7wIKDlNlbGxlckNhbXBhaWduEjYKCGNhbXBhaWduGAEgASgLMh8uaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduQgPgQQMSOgoGc3RhdHVzGAIgASgOMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduU3RhdHVzQgPgQQMSIwoRdG90YWxfaXNzdWVfbGltaXQYAyABKAVCA+BBA0gAiAEBEhkKDGlzc3VlZF9jb3VudBgEIAEoBUID4EEDEhQKB2V4cGlyZWQYBSABKAhCA+BBAxI0CgtjcmVhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI4CgplbmRlZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDSAGIAQFCFAoSX3RvdGFsX2lzc3VlX2xpbWl0Qg0KC19lbmRlZF90aW1lIssDCg1DYW1wYWlnbklucHV0EhIKBXRpdGxlGAEgASgJQgPgQQISMwoEY2FzaBgCIAEoCzIjLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYXNoRGlzY291bnRIABI5CgdwZXJjZW50GAMgASgLMiYuaGF3a3IuY291cG9uLnYxYWxwaGExLlBlcmNlbnREaXNjb3VudEgAEjEKEHRocmVzaG9sZF9hbW91bnQYBCABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EECEjsKC3RhcmdldF90eXBlGAUgASgOMiEuaGF3a3IuY291cG9uLnYxYWxwaGExLlRhcmdldFR5cGVCA+BBAhIzCgpzdGFydF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEjEKCGVuZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEh4KEXRvdGFsX2lzc3VlX2xpbWl0GAggASgFSAGIAQESHAoUZGVzaWduYXRlZF9idXllcl9pZHMYCSADKAlCCgoIZGlzY291bnRCFAoSX3RvdGFsX2lzc3VlX2xpbWl0IlQKFUNyZWF0ZUNhbXBhaWduUmVxdWVzdBI7CghjYW1wYWlnbhgBIAEoCzIkLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYW1wYWlnbklucHV0QgPgQQIiUQoWQ3JlYXRlQ2FtcGFpZ25SZXNwb25zZRI3CghjYW1wYWlnbhgBIAEoCzIlLmhhd2tyLmNvdXBvbi52MWFscGhhMS5TZWxsZXJDYW1wYWlnbiKEAQoUTGlzdENhbXBhaWduc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSOgoGc3RhdHVzGAMgASgOMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduU3RhdHVzSACIAQFCCQoHX3N0YXR1cyKiAQoVTGlzdENhbXBhaWduc1Jlc3BvbnNlEjgKCWNhbXBhaWducxgBIAMoCzIlLmhhd2tyLmNvdXBvbi52MWFscGhhMS5TZWxsZXJDYW1wYWlnbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSHAoUbWF4X2FjdGl2ZV9jYW1wYWlnbnMYAyABKAUSGAoQYWN0aXZlX2NhbXBhaWducxgEIAEoBSIuChJHZXRDYW1wYWlnblJlcXVlc3QSGAoLY2FtcGFpZ25faWQYASABKAlCA+BBAiI/Cg9EZXNpZ25hdGVkQnV5ZXISEAoIYnV5ZXJfaWQYASABKAkSEQoEbmFtZRgCIAEoCUgAiAEBQgcKBV9uYW1lIu4BChNHZXRDYW1wYWlnblJlc3BvbnNlEjcKCGNhbXBhaWduGAEgASgLMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLlNlbGxlckNhbXBhaWduEkEKEWRlc2lnbmF0ZWRfYnV5ZXJzGAIgAygLMiYuaGF3a3IuY291cG9uLnYxYWxwaGExLkRlc2lnbmF0ZWRCdXllchIXCg9hdmFpbGFibGVfY291bnQYAyABKAUSFAoMbG9ja2VkX2NvdW50GAQgASgFEhYKDnJlZGVlbWVkX2NvdW50GAUgASgFEhQKDHZvaWRlZF9jb3VudBgGIAEoBSIuChJFbmRDYW1wYWlnblJlcXVlc3QSGAoLY2FtcGFpZ25faWQYASABKAlCA+BBAiJnChNFbmRDYW1wYWlnblJlc3BvbnNlEjcKCGNhbXBhaWduGAEgASgLMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLlNlbGxlckNhbXBhaWduEhcKD3ZvaWRlZF92b3VjaGVycxgCIAEoBSpgCgxEaXNjb3VudFR5cGUSHQoZRElTQ09VTlRfVFlQRV9VTlNQRUNJRklFRBAAEhYKEkRJU0NPVU5UX1RZUEVfQ0FTSBABEhkKFURJU0NPVU5UX1RZUEVfUEVSQ0VOVBACKpABCgpUYXJnZXRUeXBlEhsKF1RBUkdFVF9UWVBFX1VOU1BFQ0lGSUVEEAASEwoPVEFSR0VUX1RZUEVfQUxMEAESFgoSVEFSR0VUX1RZUEVfTUVNQkVSEAISGgoWVEFSR0VUX1RZUEVfREVTSUdOQVRFRBADEhwKGFRBUkdFVF9UWVBFX0NPTVBFTlNBVElPThAEKoMBCg5DYW1wYWlnblN0YXR1cxIfChtDQU1QQUlHTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIZChVDQU1QQUlHTl9TVEFUVVNfRFJBRlQQARIaChZDQU1QQUlHTl9TVEFUVVNfQUNUSVZFEAISGQoVQ0FNUEFJR05fU1RBVFVTX0VOREVEEAMqoAEKDVZvdWNoZXJTdGF0dXMSHgoaVk9VQ0hFUl9TVEFUVVNfVU5TUEVDSUZJRUQQABIcChhWT1VDSEVSX1NUQVRVU19BVkFJTEFCTEUQARIZChVWT1VDSEVSX1NUQVRVU19MT0NLRUQQAhIbChdWT1VDSEVSX1NUQVRVU19SRURFRU1FRBADEhkKFVZPVUNIRVJfU1RBVFVTX1ZPSURFRBAEKoQBCg1Wb3VjaGVyT3JpZ2luEh4KGlZPVUNIRVJfT1JJR0lOX1VOU1BFQ0lGSUVEEAASGAoUVk9VQ0hFUl9PUklHSU5fQ0xBSU0QARIYChRWT1VDSEVSX09SSUdJTl9HUkFOVBACEh8KG1ZPVUNIRVJfT1JJR0lOX0NPTVBFTlNBVElPThADMrQGChBDb3Vwb25BcHBTZXJ2aWNlEnIKDkxpc3RNeVZvdWNoZXJzEiwuaGF3a3IuY291cG9uLnYxYWxwaGExLkxpc3RNeVZvdWNoZXJzUmVxdWVzdBotLmhhd2tyLmNvdXBvbi52MWFscGhhMS5MaXN0TXlWb3VjaGVyc1Jlc3BvbnNlIgOQAgESigEKFkxpc3RDbGFpbWFibGVDYW1wYWlnbnMSNC5oYXdrci5jb3Vwb24udjFhbHBoYTEuTGlzdENsYWltYWJsZUNhbXBhaWduc1JlcXVlc3QaNS5oYXdrci5jb3Vwb24udjFhbHBoYTEuTGlzdENsYWltYWJsZUNhbXBhaWduc1Jlc3BvbnNlIgOQAgESaQoLQ2xhaW1Db3Vwb24SKS5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ2xhaW1Db3Vwb25SZXF1ZXN0GiouaGF3a3IuY291cG9uLnYxYWxwaGExLkNsYWltQ291cG9uUmVzcG9uc2UiA5ACAhJtCg5DcmVhdGVDYW1wYWlnbhIsLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DcmVhdGVDYW1wYWlnblJlcXVlc3QaLS5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ3JlYXRlQ2FtcGFpZ25SZXNwb25zZRJvCg1MaXN0Q2FtcGFpZ25zEisuaGF3a3IuY291cG9uLnYxYWxwaGExLkxpc3RDYW1wYWlnbnNSZXF1ZXN0GiwuaGF3a3IuY291cG9uLnYxYWxwaGExLkxpc3RDYW1wYWlnbnNSZXNwb25zZSIDkAIBEmkKC0dldENhbXBhaWduEikuaGF3a3IuY291cG9uLnYxYWxwaGExLkdldENhbXBhaWduUmVxdWVzdBoqLmhhd2tyLmNvdXBvbi52MWFscGhhMS5HZXRDYW1wYWlnblJlc3BvbnNlIgOQAgESaQoLRW5kQ2FtcGFpZ24SKS5oYXdrci5jb3Vwb24udjFhbHBoYTEuRW5kQ2FtcGFpZ25SZXF1ZXN0GiouaGF3a3IuY291cG9uLnYxYWxwaGExLkVuZENhbXBhaWduUmVzcG9uc2UiA5ACAmIGcHJvdG8z",
+		[
+			file_google_api_field_behavior,
+			file_google_protobuf_timestamp,
+			file_google_type_money,
+			file_hawkr_common_v1alpha1_store_card,
+		],
+	);
 
 /**
  * CashDiscount 是現金折抵。
@@ -35,48 +54,51 @@ export const file_hawkr_coupon_v1alpha1_coupon: GenFile = /*@__PURE__*/
  * @generated from message hawkr.coupon.v1alpha1.CashDiscount
  */
 export type CashDiscount = Message<"hawkr.coupon.v1alpha1.CashDiscount"> & {
-  /**
-   * 折抵金額，至少 1。
-   *
-   * @generated from field: google.type.Money amount = 1;
-   */
-  amount?: Money | undefined;
+	/**
+	 * 折抵金額，至少 1。
+	 *
+	 * @generated from field: google.type.Money amount = 1;
+	 */
+	amount?: Money | undefined;
 };
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.CashDiscount.
  * Use `create(CashDiscountSchema)` to create a new message.
  */
-export const CashDiscountSchema: GenMessage<CashDiscount> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 0);
+export const CashDiscountSchema: GenMessage<CashDiscount> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 0);
 
 /**
  * PercentDiscount 是百分比折抵：訂單金額乘以 percent 除以 100（整數截斷），不超過 max_amount。
  *
  * @generated from message hawkr.coupon.v1alpha1.PercentDiscount
  */
-export type PercentDiscount = Message<"hawkr.coupon.v1alpha1.PercentDiscount"> & {
-  /**
-   * 1 到 99。
-   *
-   * @generated from field: int32 percent = 1;
-   */
-  percent: number;
+export type PercentDiscount =
+	Message<"hawkr.coupon.v1alpha1.PercentDiscount"> & {
+		/**
+		 * 1 到 99。
+		 *
+		 * @generated from field: int32 percent = 1;
+		 */
+		percent: number;
 
-  /**
-   * 折抵上限，至少 1。
-   *
-   * @generated from field: google.type.Money max_amount = 2;
-   */
-  maxAmount?: Money | undefined;
-};
+		/**
+		 * 折抵上限，至少 1。
+		 *
+		 * @generated from field: google.type.Money max_amount = 2;
+		 */
+		maxAmount?: Money | undefined;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.PercentDiscount.
  * Use `create(PercentDiscountSchema)` to create a new message.
  */
-export const PercentDiscountSchema: GenMessage<PercentDiscount> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 1);
+export const PercentDiscountSchema: GenMessage<PercentDiscount> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 1);
 
 /**
  * Campaign 是活動的公開部分：買家與店家都看得到的規則。
@@ -84,78 +106,82 @@ export const PercentDiscountSchema: GenMessage<PercentDiscount> = /*@__PURE__*/
  * @generated from message hawkr.coupon.v1alpha1.Campaign
  */
 export type Campaign = Message<"hawkr.coupon.v1alpha1.Campaign"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
+	/**
+	 * @generated from field: string id = 1;
+	 */
+	id: string;
 
-  /**
-   * @generated from field: string title = 2;
-   */
-  title: string;
+	/**
+	 * @generated from field: string title = 2;
+	 */
+	title: string;
 
-  /**
-   * @generated from oneof hawkr.coupon.v1alpha1.Campaign.discount
-   */
-  discount: {
-    /**
-     * @generated from field: hawkr.coupon.v1alpha1.CashDiscount cash = 3;
-     */
-    value: CashDiscount;
-    case: "cash";
-  } | {
-    /**
-     * @generated from field: hawkr.coupon.v1alpha1.PercentDiscount percent = 4;
-     */
-    value: PercentDiscount;
-    case: "percent";
-  } | { case: undefined; value?: undefined };
+	/**
+	 * @generated from oneof hawkr.coupon.v1alpha1.Campaign.discount
+	 */
+	discount:
+		| {
+				/**
+				 * @generated from field: hawkr.coupon.v1alpha1.CashDiscount cash = 3;
+				 */
+				value: CashDiscount;
+				case: "cash";
+		  }
+		| {
+				/**
+				 * @generated from field: hawkr.coupon.v1alpha1.PercentDiscount percent = 4;
+				 */
+				value: PercentDiscount;
+				case: "percent";
+		  }
+		| { case: undefined; value?: undefined };
 
-  /**
-   * 訂單金額的門檻；0 是沒有門檻。
-   *
-   * @generated from field: google.type.Money threshold_amount = 5;
-   */
-  thresholdAmount?: Money | undefined;
+	/**
+	 * 訂單金額的門檻；0 是沒有門檻。
+	 *
+	 * @generated from field: google.type.Money threshold_amount = 5;
+	 */
+	thresholdAmount?: Money | undefined;
 
-  /**
-   * @generated from field: hawkr.coupon.v1alpha1.TargetType target_type = 6;
-   */
-  targetType: TargetType;
+	/**
+	 * @generated from field: hawkr.coupon.v1alpha1.TargetType target_type = 6;
+	 */
+	targetType: TargetType;
 
-  /**
-   * 適用店家的展示卡片；可缺少，不作為適用範圍判斷依據。
-   *
-   * @generated from field: optional hawkr.common.v1alpha1.StoreCard store = 7;
-   */
-  store?: StoreCard | undefined;
+	/**
+	 * 適用店家的展示卡片；可缺少，不作為適用範圍判斷依據。
+	 *
+	 * @generated from field: optional hawkr.common.v1alpha1.StoreCard store = 7;
+	 */
+	store?: StoreCard | undefined;
 
-  /**
-   * 限店活動的店家 ID；只有限店活動設定，是適用範圍的唯一依據。
-   *
-   * @generated from field: string store_id = 8;
-   */
-  storeId: string;
+	/**
+	 * 限店活動的店家 ID；只有限店活動設定，是適用範圍的唯一依據。
+	 *
+	 * @generated from field: string store_id = 8;
+	 */
+	storeId: string;
 
-  /**
-   * 生效時間窗。
-   *
-   * @generated from field: google.protobuf.Timestamp start_time = 9;
-   */
-  startTime?: Timestamp | undefined;
+	/**
+	 * 生效時間窗。
+	 *
+	 * @generated from field: google.protobuf.Timestamp start_time = 9;
+	 */
+	startTime?: Timestamp | undefined;
 
-  /**
-   * @generated from field: google.protobuf.Timestamp end_time = 10;
-   */
-  endTime?: Timestamp | undefined;
+	/**
+	 * @generated from field: google.protobuf.Timestamp end_time = 10;
+	 */
+	endTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.Campaign.
  * Use `create(CampaignSchema)` to create a new message.
  */
-export const CampaignSchema: GenMessage<Campaign> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 2);
+export const CampaignSchema: GenMessage<Campaign> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 2);
 
 /**
  * Voucher 是買家持有的一張券。
@@ -163,52 +189,53 @@ export const CampaignSchema: GenMessage<Campaign> = /*@__PURE__*/
  * @generated from message hawkr.coupon.v1alpha1.Voucher
  */
 export type Voucher = Message<"hawkr.coupon.v1alpha1.Voucher"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
+	/**
+	 * @generated from field: string id = 1;
+	 */
+	id: string;
 
-  /**
-   * @generated from field: hawkr.coupon.v1alpha1.Campaign campaign = 2;
-   */
-  campaign?: Campaign | undefined;
+	/**
+	 * @generated from field: hawkr.coupon.v1alpha1.Campaign campaign = 2;
+	 */
+	campaign?: Campaign | undefined;
 
-  /**
-   * @generated from field: hawkr.coupon.v1alpha1.VoucherStatus status = 3;
-   */
-  status: VoucherStatus;
+	/**
+	 * @generated from field: hawkr.coupon.v1alpha1.VoucherStatus status = 3;
+	 */
+	status: VoucherStatus;
 
-  /**
-   * @generated from field: hawkr.coupon.v1alpha1.VoucherOrigin origin = 4;
-   */
-  origin: VoucherOrigin;
+	/**
+	 * @generated from field: hawkr.coupon.v1alpha1.VoucherOrigin origin = 4;
+	 */
+	origin: VoucherOrigin;
 
-  /**
-   * 活動的時間窗已過（只對 AVAILABLE 有意義；到期的券不能使用）。
-   *
-   * @generated from field: bool expired = 5;
-   */
-  expired: boolean;
+	/**
+	 * 活動的時間窗已過（只對 AVAILABLE 有意義；到期的券不能使用）。
+	 *
+	 * @generated from field: bool expired = 5;
+	 */
+	expired: boolean;
 
-  /**
-   * @generated from field: google.protobuf.Timestamp create_time = 6;
-   */
-  createTime?: Timestamp | undefined;
+	/**
+	 * @generated from field: google.protobuf.Timestamp create_time = 6;
+	 */
+	createTime?: Timestamp | undefined;
 
-  /**
-   * 預估折抵金額；只有帶 checkout 的 ListMyVouchers 才設。
-   *
-   * @generated from field: optional google.type.Money estimated_discount = 7;
-   */
-  estimatedDiscount?: Money | undefined;
+	/**
+	 * 預估折抵金額；只有帶 checkout 的 ListMyVouchers 才設。
+	 *
+	 * @generated from field: optional google.type.Money estimated_discount = 7;
+	 */
+	estimatedDiscount?: Money | undefined;
 };
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.Voucher.
  * Use `create(VoucherSchema)` to create a new message.
  */
-export const VoucherSchema: GenMessage<Voucher> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 3);
+export const VoucherSchema: GenMessage<Voucher> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 3);
 
 /**
  * Checkout 是結帳情境：哪一家店、訂單金額多少。
@@ -216,168 +243,181 @@ export const VoucherSchema: GenMessage<Voucher> = /*@__PURE__*/
  * @generated from message hawkr.coupon.v1alpha1.Checkout
  */
 export type Checkout = Message<"hawkr.coupon.v1alpha1.Checkout"> & {
-  /**
-   * @generated from field: string store_id = 1;
-   */
-  storeId: string;
+	/**
+	 * @generated from field: string store_id = 1;
+	 */
+	storeId: string;
 
-  /**
-   * 至少 1。
-   *
-   * @generated from field: google.type.Money order_amount = 2;
-   */
-  orderAmount?: Money | undefined;
+	/**
+	 * 至少 1。
+	 *
+	 * @generated from field: google.type.Money order_amount = 2;
+	 */
+	orderAmount?: Money | undefined;
 };
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.Checkout.
  * Use `create(CheckoutSchema)` to create a new message.
  */
-export const CheckoutSchema: GenMessage<Checkout> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 4);
+export const CheckoutSchema: GenMessage<Checkout> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 4);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListMyVouchersRequest
  */
-export type ListMyVouchersRequest = Message<"hawkr.coupon.v1alpha1.ListMyVouchersRequest"> & {
-  /**
-   * 預設 20，上限 100；0 用預設，超過上限以上限計，負數回 invalid_argument。
-   *
-   * @generated from field: int32 page_size = 1;
-   */
-  pageSize: number;
+export type ListMyVouchersRequest =
+	Message<"hawkr.coupon.v1alpha1.ListMyVouchersRequest"> & {
+		/**
+		 * 預設 20，上限 100；0 用預設，超過上限以上限計，負數回 invalid_argument。
+		 *
+		 * @generated from field: int32 page_size = 1;
+		 */
+		pageSize: number;
 
-  /**
-   * @generated from field: string page_token = 2;
-   */
-  pageToken: string;
+		/**
+		 * @generated from field: string page_token = 2;
+		 */
+		pageToken: string;
 
-  /**
-   * @generated from field: repeated hawkr.coupon.v1alpha1.VoucherStatus statuses = 3;
-   */
-  statuses: VoucherStatus[];
+		/**
+		 * @generated from field: repeated hawkr.coupon.v1alpha1.VoucherStatus statuses = 3;
+		 */
+		statuses: VoucherStatus[];
 
-  /**
-   * @generated from field: optional hawkr.coupon.v1alpha1.Checkout checkout = 4;
-   */
-  checkout?: Checkout | undefined;
-};
+		/**
+		 * @generated from field: optional hawkr.coupon.v1alpha1.Checkout checkout = 4;
+		 */
+		checkout?: Checkout | undefined;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.ListMyVouchersRequest.
  * Use `create(ListMyVouchersRequestSchema)` to create a new message.
  */
-export const ListMyVouchersRequestSchema: GenMessage<ListMyVouchersRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 5);
+export const ListMyVouchersRequestSchema: GenMessage<ListMyVouchersRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 5);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListMyVouchersResponse
  */
-export type ListMyVouchersResponse = Message<"hawkr.coupon.v1alpha1.ListMyVouchersResponse"> & {
-  /**
-   * @generated from field: repeated hawkr.coupon.v1alpha1.Voucher vouchers = 1;
-   */
-  vouchers: Voucher[];
+export type ListMyVouchersResponse =
+	Message<"hawkr.coupon.v1alpha1.ListMyVouchersResponse"> & {
+		/**
+		 * @generated from field: repeated hawkr.coupon.v1alpha1.Voucher vouchers = 1;
+		 */
+		vouchers: Voucher[];
 
-  /**
-   * 空字串表示最後一頁。
-   *
-   * @generated from field: string next_page_token = 2;
-   */
-  nextPageToken: string;
-};
+		/**
+		 * 空字串表示最後一頁。
+		 *
+		 * @generated from field: string next_page_token = 2;
+		 */
+		nextPageToken: string;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.ListMyVouchersResponse.
  * Use `create(ListMyVouchersResponseSchema)` to create a new message.
  */
-export const ListMyVouchersResponseSchema: GenMessage<ListMyVouchersResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 6);
+export const ListMyVouchersResponseSchema: GenMessage<ListMyVouchersResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 6);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest
  */
-export type ListClaimableCampaignsRequest = Message<"hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest"> & {
-  /**
-   * 預設 20，上限 100；0 用預設，超過上限以上限計，負數回 invalid_argument。
-   *
-   * @generated from field: int32 page_size = 1;
-   */
-  pageSize: number;
+export type ListClaimableCampaignsRequest =
+	Message<"hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest"> & {
+		/**
+		 * 預設 20，上限 100；0 用預設，超過上限以上限計，負數回 invalid_argument。
+		 *
+		 * @generated from field: int32 page_size = 1;
+		 */
+		pageSize: number;
 
-  /**
-   * @generated from field: string page_token = 2;
-   */
-  pageToken: string;
+		/**
+		 * @generated from field: string page_token = 2;
+		 */
+		pageToken: string;
 
-  /**
-   * @generated from field: optional string store_id = 3;
-   */
-  storeId?: string | undefined;
-};
+		/**
+		 * @generated from field: optional string store_id = 3;
+		 */
+		storeId?: string | undefined;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest.
  * Use `create(ListClaimableCampaignsRequestSchema)` to create a new message.
  */
-export const ListClaimableCampaignsRequestSchema: GenMessage<ListClaimableCampaignsRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 7);
+export const ListClaimableCampaignsRequestSchema: GenMessage<ListClaimableCampaignsRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 7);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse
  */
-export type ListClaimableCampaignsResponse = Message<"hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse"> & {
-  /**
-   * @generated from field: repeated hawkr.coupon.v1alpha1.Campaign campaigns = 1;
-   */
-  campaigns: Campaign[];
+export type ListClaimableCampaignsResponse =
+	Message<"hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse"> & {
+		/**
+		 * @generated from field: repeated hawkr.coupon.v1alpha1.Campaign campaigns = 1;
+		 */
+		campaigns: Campaign[];
 
-  /**
-   * @generated from field: string next_page_token = 2;
-   */
-  nextPageToken: string;
-};
+		/**
+		 * @generated from field: string next_page_token = 2;
+		 */
+		nextPageToken: string;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse.
  * Use `create(ListClaimableCampaignsResponseSchema)` to create a new message.
  */
-export const ListClaimableCampaignsResponseSchema: GenMessage<ListClaimableCampaignsResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 8);
+export const ListClaimableCampaignsResponseSchema: GenMessage<ListClaimableCampaignsResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 8);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ClaimCouponRequest
  */
-export type ClaimCouponRequest = Message<"hawkr.coupon.v1alpha1.ClaimCouponRequest"> & {
-  /**
-   * @generated from field: string campaign_id = 1;
-   */
-  campaignId: string;
-};
+export type ClaimCouponRequest =
+	Message<"hawkr.coupon.v1alpha1.ClaimCouponRequest"> & {
+		/**
+		 * @generated from field: string campaign_id = 1;
+		 */
+		campaignId: string;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.ClaimCouponRequest.
  * Use `create(ClaimCouponRequestSchema)` to create a new message.
  */
-export const ClaimCouponRequestSchema: GenMessage<ClaimCouponRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 9);
+export const ClaimCouponRequestSchema: GenMessage<ClaimCouponRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 9);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ClaimCouponResponse
  */
-export type ClaimCouponResponse = Message<"hawkr.coupon.v1alpha1.ClaimCouponResponse"> & {
-  /**
-   * @generated from field: hawkr.coupon.v1alpha1.Voucher voucher = 1;
-   */
-  voucher?: Voucher | undefined;
-};
+export type ClaimCouponResponse =
+	Message<"hawkr.coupon.v1alpha1.ClaimCouponResponse"> & {
+		/**
+		 * @generated from field: hawkr.coupon.v1alpha1.Voucher voucher = 1;
+		 */
+		voucher?: Voucher | undefined;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.ClaimCouponResponse.
  * Use `create(ClaimCouponResponseSchema)` to create a new message.
  */
-export const ClaimCouponResponseSchema: GenMessage<ClaimCouponResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 10);
+export const ClaimCouponResponseSchema: GenMessage<ClaimCouponResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 10);
 
 /**
  * SellerCampaign 是店家看到的活動：公開規則加上狀態與發行數。SellerCampaign 只由以呼叫者此刻的店為範圍的方法回傳；舊資料沒有公開店家卡片時 campaign.store 不設，但活動仍屬於呼叫者此刻的店。
@@ -385,56 +425,57 @@ export const ClaimCouponResponseSchema: GenMessage<ClaimCouponResponse> = /*@__P
  * @generated from message hawkr.coupon.v1alpha1.SellerCampaign
  */
 export type SellerCampaign = Message<"hawkr.coupon.v1alpha1.SellerCampaign"> & {
-  /**
-   * @generated from field: hawkr.coupon.v1alpha1.Campaign campaign = 1;
-   */
-  campaign?: Campaign | undefined;
+	/**
+	 * @generated from field: hawkr.coupon.v1alpha1.Campaign campaign = 1;
+	 */
+	campaign?: Campaign | undefined;
 
-  /**
-   * @generated from field: hawkr.coupon.v1alpha1.CampaignStatus status = 2;
-   */
-  status: CampaignStatus;
+	/**
+	 * @generated from field: hawkr.coupon.v1alpha1.CampaignStatus status = 2;
+	 */
+	status: CampaignStatus;
 
-  /**
-   * 總發行量；不設是無上限（與 0 不同：上限至少 1）。
-   *
-   * @generated from field: optional int32 total_issue_limit = 3;
-   */
-  totalIssueLimit?: number | undefined;
+	/**
+	 * 總發行量；不設是無上限（與 0 不同：上限至少 1）。
+	 *
+	 * @generated from field: optional int32 total_issue_limit = 3;
+	 */
+	totalIssueLimit?: number | undefined;
 
-  /**
-   * 已發行（已被領取或發放）的張數。
-   *
-   * @generated from field: int32 issued_count = 4;
-   */
-  issuedCount: number;
+	/**
+	 * 已發行（已被領取或發放）的張數。
+	 *
+	 * @generated from field: int32 issued_count = 4;
+	 */
+	issuedCount: number;
 
-  /**
-   * 活動的時間窗已過。
-   *
-   * @generated from field: bool expired = 5;
-   */
-  expired: boolean;
+	/**
+	 * 活動的時間窗已過。
+	 *
+	 * @generated from field: bool expired = 5;
+	 */
+	expired: boolean;
 
-  /**
-   * @generated from field: google.protobuf.Timestamp create_time = 6;
-   */
-  createTime?: Timestamp | undefined;
+	/**
+	 * @generated from field: google.protobuf.Timestamp create_time = 6;
+	 */
+	createTime?: Timestamp | undefined;
 
-  /**
-   * 提前結束的時間；沒有結束時不設。
-   *
-   * @generated from field: optional google.protobuf.Timestamp ended_time = 7;
-   */
-  endedTime?: Timestamp | undefined;
+	/**
+	 * 提前結束的時間；沒有結束時不設。
+	 *
+	 * @generated from field: optional google.protobuf.Timestamp ended_time = 7;
+	 */
+	endedTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.SellerCampaign.
  * Use `create(SellerCampaignSchema)` to create a new message.
  */
-export const SellerCampaignSchema: GenMessage<SellerCampaign> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 11);
+export const SellerCampaignSchema: GenMessage<SellerCampaign> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 11);
 
 /**
  * CampaignInput 是建立活動的內容。
@@ -442,304 +483,326 @@ export const SellerCampaignSchema: GenMessage<SellerCampaign> = /*@__PURE__*/
  * @generated from message hawkr.coupon.v1alpha1.CampaignInput
  */
 export type CampaignInput = Message<"hawkr.coupon.v1alpha1.CampaignInput"> & {
-  /**
-   * 1 到 100 個字元（去掉前後空白後）。
-   *
-   * @generated from field: string title = 1;
-   */
-  title: string;
+	/**
+	 * 1 到 100 個字元（去掉前後空白後）。
+	 *
+	 * @generated from field: string title = 1;
+	 */
+	title: string;
 
-  /**
-   * @generated from oneof hawkr.coupon.v1alpha1.CampaignInput.discount
-   */
-  discount: {
-    /**
-     * @generated from field: hawkr.coupon.v1alpha1.CashDiscount cash = 2;
-     */
-    value: CashDiscount;
-    case: "cash";
-  } | {
-    /**
-     * @generated from field: hawkr.coupon.v1alpha1.PercentDiscount percent = 3;
-     */
-    value: PercentDiscount;
-    case: "percent";
-  } | { case: undefined; value?: undefined };
+	/**
+	 * @generated from oneof hawkr.coupon.v1alpha1.CampaignInput.discount
+	 */
+	discount:
+		| {
+				/**
+				 * @generated from field: hawkr.coupon.v1alpha1.CashDiscount cash = 2;
+				 */
+				value: CashDiscount;
+				case: "cash";
+		  }
+		| {
+				/**
+				 * @generated from field: hawkr.coupon.v1alpha1.PercentDiscount percent = 3;
+				 */
+				value: PercentDiscount;
+				case: "percent";
+		  }
+		| { case: undefined; value?: undefined };
 
-  /**
-   * 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
-   *
-   * @generated from field: google.type.Money threshold_amount = 4;
-   */
-  thresholdAmount?: Money | undefined;
+	/**
+	 * 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
+	 *
+	 * @generated from field: google.type.Money threshold_amount = 4;
+	 */
+	thresholdAmount?: Money | undefined;
 
-  /**
-   * 店家可以建 ALL、MEMBER 與 DESIGNATED；MEMBER 依店家的消費紀錄判斷。
-   *
-   * @generated from field: hawkr.coupon.v1alpha1.TargetType target_type = 5;
-   */
-  targetType: TargetType;
+	/**
+	 * 店家可以建 ALL、MEMBER 與 DESIGNATED；MEMBER 依店家的消費紀錄判斷。
+	 *
+	 * @generated from field: hawkr.coupon.v1alpha1.TargetType target_type = 5;
+	 */
+	targetType: TargetType;
 
-  /**
-   * @generated from field: google.protobuf.Timestamp start_time = 6;
-   */
-  startTime?: Timestamp | undefined;
+	/**
+	 * @generated from field: google.protobuf.Timestamp start_time = 6;
+	 */
+	startTime?: Timestamp | undefined;
 
-  /**
-   * 必須晚於現在與 start_time。
-   *
-   * @generated from field: google.protobuf.Timestamp end_time = 7;
-   */
-  endTime?: Timestamp | undefined;
+	/**
+	 * 必須晚於現在與 start_time。
+	 *
+	 * @generated from field: google.protobuf.Timestamp end_time = 7;
+	 */
+	endTime?: Timestamp | undefined;
 
-  /**
-   * 總發行量；不設是無上限，設了至少 1（0 回 invalid_argument，不當成無上限）。
-   *
-   * @generated from field: optional int32 total_issue_limit = 8;
-   */
-  totalIssueLimit?: number | undefined;
+	/**
+	 * 總發行量；不設是無上限，設了至少 1（0 回 invalid_argument，不當成無上限）。
+	 *
+	 * @generated from field: optional int32 total_issue_limit = 8;
+	 */
+	totalIssueLimit?: number | undefined;
 
-  /**
-   * DESIGNATED 的名單（買家 ID），最多 500 位；只能是這家店的 CRM 客戶，不是客戶的 ID 回 invalid_argument；其他資格不得帶。
-   *
-   * @generated from field: repeated string designated_buyer_ids = 9;
-   */
-  designatedBuyerIds: string[];
+	/**
+	 * DESIGNATED 的名單（買家 ID），最多 500 位；只能是這家店的 CRM 客戶，不是客戶的 ID 回 invalid_argument；其他資格不得帶。
+	 *
+	 * @generated from field: repeated string designated_buyer_ids = 9;
+	 */
+	designatedBuyerIds: string[];
 };
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.CampaignInput.
  * Use `create(CampaignInputSchema)` to create a new message.
  */
-export const CampaignInputSchema: GenMessage<CampaignInput> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 12);
+export const CampaignInputSchema: GenMessage<CampaignInput> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 12);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.CreateCampaignRequest
  */
-export type CreateCampaignRequest = Message<"hawkr.coupon.v1alpha1.CreateCampaignRequest"> & {
-  /**
-   * @generated from field: hawkr.coupon.v1alpha1.CampaignInput campaign = 1;
-   */
-  campaign?: CampaignInput | undefined;
-};
+export type CreateCampaignRequest =
+	Message<"hawkr.coupon.v1alpha1.CreateCampaignRequest"> & {
+		/**
+		 * @generated from field: hawkr.coupon.v1alpha1.CampaignInput campaign = 1;
+		 */
+		campaign?: CampaignInput | undefined;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.CreateCampaignRequest.
  * Use `create(CreateCampaignRequestSchema)` to create a new message.
  */
-export const CreateCampaignRequestSchema: GenMessage<CreateCampaignRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 13);
+export const CreateCampaignRequestSchema: GenMessage<CreateCampaignRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 13);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.CreateCampaignResponse
  */
-export type CreateCampaignResponse = Message<"hawkr.coupon.v1alpha1.CreateCampaignResponse"> & {
-  /**
-   * @generated from field: hawkr.coupon.v1alpha1.SellerCampaign campaign = 1;
-   */
-  campaign?: SellerCampaign | undefined;
-};
+export type CreateCampaignResponse =
+	Message<"hawkr.coupon.v1alpha1.CreateCampaignResponse"> & {
+		/**
+		 * @generated from field: hawkr.coupon.v1alpha1.SellerCampaign campaign = 1;
+		 */
+		campaign?: SellerCampaign | undefined;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.CreateCampaignResponse.
  * Use `create(CreateCampaignResponseSchema)` to create a new message.
  */
-export const CreateCampaignResponseSchema: GenMessage<CreateCampaignResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 14);
+export const CreateCampaignResponseSchema: GenMessage<CreateCampaignResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 14);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListCampaignsRequest
  */
-export type ListCampaignsRequest = Message<"hawkr.coupon.v1alpha1.ListCampaignsRequest"> & {
-  /**
-   * 預設 20，上限 100；0 用預設，超過上限以上限計，負數回 invalid_argument。
-   *
-   * @generated from field: int32 page_size = 1;
-   */
-  pageSize: number;
+export type ListCampaignsRequest =
+	Message<"hawkr.coupon.v1alpha1.ListCampaignsRequest"> & {
+		/**
+		 * 預設 20，上限 100；0 用預設，超過上限以上限計，負數回 invalid_argument。
+		 *
+		 * @generated from field: int32 page_size = 1;
+		 */
+		pageSize: number;
 
-  /**
-   * @generated from field: string page_token = 2;
-   */
-  pageToken: string;
+		/**
+		 * @generated from field: string page_token = 2;
+		 */
+		pageToken: string;
 
-  /**
-   * 只列這個狀態；不設是全部。明確送出 CAMPAIGN_STATUS_UNSPECIFIED 回 invalid_argument。
-   *
-   * @generated from field: optional hawkr.coupon.v1alpha1.CampaignStatus status = 3;
-   */
-  status?: CampaignStatus | undefined;
-};
+		/**
+		 * 只列這個狀態；不設是全部。明確送出 CAMPAIGN_STATUS_UNSPECIFIED 回 invalid_argument。
+		 *
+		 * @generated from field: optional hawkr.coupon.v1alpha1.CampaignStatus status = 3;
+		 */
+		status?: CampaignStatus | undefined;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.ListCampaignsRequest.
  * Use `create(ListCampaignsRequestSchema)` to create a new message.
  */
-export const ListCampaignsRequestSchema: GenMessage<ListCampaignsRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 15);
+export const ListCampaignsRequestSchema: GenMessage<ListCampaignsRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 15);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListCampaignsResponse
  */
-export type ListCampaignsResponse = Message<"hawkr.coupon.v1alpha1.ListCampaignsResponse"> & {
-  /**
-   * @generated from field: repeated hawkr.coupon.v1alpha1.SellerCampaign campaigns = 1;
-   */
-  campaigns: SellerCampaign[];
+export type ListCampaignsResponse =
+	Message<"hawkr.coupon.v1alpha1.ListCampaignsResponse"> & {
+		/**
+		 * @generated from field: repeated hawkr.coupon.v1alpha1.SellerCampaign campaigns = 1;
+		 */
+		campaigns: SellerCampaign[];
 
-  /**
-   * @generated from field: string next_page_token = 2;
-   */
-  nextPageToken: string;
+		/**
+		 * @generated from field: string next_page_token = 2;
+		 */
+		nextPageToken: string;
 
-  /**
-   * 店家同時進行中的活動數上限。
-   *
-   * @generated from field: int32 max_active_campaigns = 3;
-   */
-  maxActiveCampaigns: number;
+		/**
+		 * 店家同時進行中的活動數上限。
+		 *
+		 * @generated from field: int32 max_active_campaigns = 3;
+		 */
+		maxActiveCampaigns: number;
 
-  /**
-   * 目前同時進行中的活動數（進行中、時間窗沒過、不含補償）。
-   *
-   * @generated from field: int32 active_campaigns = 4;
-   */
-  activeCampaigns: number;
-};
+		/**
+		 * 目前同時進行中的活動數（進行中、時間窗沒過、不含補償）。
+		 *
+		 * @generated from field: int32 active_campaigns = 4;
+		 */
+		activeCampaigns: number;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.ListCampaignsResponse.
  * Use `create(ListCampaignsResponseSchema)` to create a new message.
  */
-export const ListCampaignsResponseSchema: GenMessage<ListCampaignsResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 16);
+export const ListCampaignsResponseSchema: GenMessage<ListCampaignsResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 16);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.GetCampaignRequest
  */
-export type GetCampaignRequest = Message<"hawkr.coupon.v1alpha1.GetCampaignRequest"> & {
-  /**
-   * @generated from field: string campaign_id = 1;
-   */
-  campaignId: string;
-};
+export type GetCampaignRequest =
+	Message<"hawkr.coupon.v1alpha1.GetCampaignRequest"> & {
+		/**
+		 * @generated from field: string campaign_id = 1;
+		 */
+		campaignId: string;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.GetCampaignRequest.
  * Use `create(GetCampaignRequestSchema)` to create a new message.
  */
-export const GetCampaignRequestSchema: GenMessage<GetCampaignRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 17);
+export const GetCampaignRequestSchema: GenMessage<GetCampaignRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 17);
 
 /**
  * DesignatedBuyer 是 DESIGNATED 名單裡的一位買家；暱稱由 buyer 補（買家已刪除時不設）。
  *
  * @generated from message hawkr.coupon.v1alpha1.DesignatedBuyer
  */
-export type DesignatedBuyer = Message<"hawkr.coupon.v1alpha1.DesignatedBuyer"> & {
-  /**
-   * @generated from field: string buyer_id = 1;
-   */
-  buyerId: string;
+export type DesignatedBuyer =
+	Message<"hawkr.coupon.v1alpha1.DesignatedBuyer"> & {
+		/**
+		 * @generated from field: string buyer_id = 1;
+		 */
+		buyerId: string;
 
-  /**
-   * @generated from field: optional string name = 2;
-   */
-  name?: string | undefined;
-};
+		/**
+		 * @generated from field: optional string name = 2;
+		 */
+		name?: string | undefined;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.DesignatedBuyer.
  * Use `create(DesignatedBuyerSchema)` to create a new message.
  */
-export const DesignatedBuyerSchema: GenMessage<DesignatedBuyer> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 18);
+export const DesignatedBuyerSchema: GenMessage<DesignatedBuyer> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 18);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.GetCampaignResponse
  */
-export type GetCampaignResponse = Message<"hawkr.coupon.v1alpha1.GetCampaignResponse"> & {
-  /**
-   * @generated from field: hawkr.coupon.v1alpha1.SellerCampaign campaign = 1;
-   */
-  campaign?: SellerCampaign | undefined;
+export type GetCampaignResponse =
+	Message<"hawkr.coupon.v1alpha1.GetCampaignResponse"> & {
+		/**
+		 * @generated from field: hawkr.coupon.v1alpha1.SellerCampaign campaign = 1;
+		 */
+		campaign?: SellerCampaign | undefined;
 
-  /**
-   * @generated from field: repeated hawkr.coupon.v1alpha1.DesignatedBuyer designated_buyers = 2;
-   */
-  designatedBuyers: DesignatedBuyer[];
+		/**
+		 * @generated from field: repeated hawkr.coupon.v1alpha1.DesignatedBuyer designated_buyers = 2;
+		 */
+		designatedBuyers: DesignatedBuyer[];
 
-  /**
-   * 各狀態的券數。
-   *
-   * @generated from field: int32 available_count = 3;
-   */
-  availableCount: number;
+		/**
+		 * 各狀態的券數。
+		 *
+		 * @generated from field: int32 available_count = 3;
+		 */
+		availableCount: number;
 
-  /**
-   * @generated from field: int32 locked_count = 4;
-   */
-  lockedCount: number;
+		/**
+		 * @generated from field: int32 locked_count = 4;
+		 */
+		lockedCount: number;
 
-  /**
-   * @generated from field: int32 redeemed_count = 5;
-   */
-  redeemedCount: number;
+		/**
+		 * @generated from field: int32 redeemed_count = 5;
+		 */
+		redeemedCount: number;
 
-  /**
-   * @generated from field: int32 voided_count = 6;
-   */
-  voidedCount: number;
-};
+		/**
+		 * @generated from field: int32 voided_count = 6;
+		 */
+		voidedCount: number;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.GetCampaignResponse.
  * Use `create(GetCampaignResponseSchema)` to create a new message.
  */
-export const GetCampaignResponseSchema: GenMessage<GetCampaignResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 19);
+export const GetCampaignResponseSchema: GenMessage<GetCampaignResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 19);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.EndCampaignRequest
  */
-export type EndCampaignRequest = Message<"hawkr.coupon.v1alpha1.EndCampaignRequest"> & {
-  /**
-   * @generated from field: string campaign_id = 1;
-   */
-  campaignId: string;
-};
+export type EndCampaignRequest =
+	Message<"hawkr.coupon.v1alpha1.EndCampaignRequest"> & {
+		/**
+		 * @generated from field: string campaign_id = 1;
+		 */
+		campaignId: string;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.EndCampaignRequest.
  * Use `create(EndCampaignRequestSchema)` to create a new message.
  */
-export const EndCampaignRequestSchema: GenMessage<EndCampaignRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 20);
+export const EndCampaignRequestSchema: GenMessage<EndCampaignRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 20);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.EndCampaignResponse
  */
-export type EndCampaignResponse = Message<"hawkr.coupon.v1alpha1.EndCampaignResponse"> & {
-  /**
-   * @generated from field: hawkr.coupon.v1alpha1.SellerCampaign campaign = 1;
-   */
-  campaign?: SellerCampaign | undefined;
+export type EndCampaignResponse =
+	Message<"hawkr.coupon.v1alpha1.EndCampaignResponse"> & {
+		/**
+		 * @generated from field: hawkr.coupon.v1alpha1.SellerCampaign campaign = 1;
+		 */
+		campaign?: SellerCampaign | undefined;
 
-  /**
-   * 這次作廢的券數。
-   *
-   * @generated from field: int32 voided_vouchers = 2;
-   */
-  voidedVouchers: number;
-};
+		/**
+		 * 這次作廢的券數。
+		 *
+		 * @generated from field: int32 voided_vouchers = 2;
+		 */
+		voidedVouchers: number;
+	};
 
 /**
  * Describes the message hawkr.coupon.v1alpha1.EndCampaignResponse.
  * Use `create(EndCampaignResponseSchema)` to create a new message.
  */
-export const EndCampaignResponseSchema: GenMessage<EndCampaignResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 21);
+export const EndCampaignResponseSchema: GenMessage<EndCampaignResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_coupon_v1alpha1_coupon, 21);
 
 /**
  * DiscountType 是折抵方式。
@@ -747,31 +810,32 @@ export const EndCampaignResponseSchema: GenMessage<EndCampaignResponse> = /*@__P
  * @generated from enum hawkr.coupon.v1alpha1.DiscountType
  */
 export enum DiscountType {
-  /**
-   * @generated from enum value: DISCOUNT_TYPE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: DISCOUNT_TYPE_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 現金折抵固定金額。
-   *
-   * @generated from enum value: DISCOUNT_TYPE_CASH = 1;
-   */
-  CASH = 1,
+	/**
+	 * 現金折抵固定金額。
+	 *
+	 * @generated from enum value: DISCOUNT_TYPE_CASH = 1;
+	 */
+	CASH = 1,
 
-  /**
-   * 百分比折抵，有折抵上限。
-   *
-   * @generated from enum value: DISCOUNT_TYPE_PERCENT = 2;
-   */
-  PERCENT = 2,
+	/**
+	 * 百分比折抵，有折抵上限。
+	 *
+	 * @generated from enum value: DISCOUNT_TYPE_PERCENT = 2;
+	 */
+	PERCENT = 2,
 }
 
 /**
  * Describes the enum hawkr.coupon.v1alpha1.DiscountType.
  */
-export const DiscountTypeSchema: GenEnum<DiscountType> = /*@__PURE__*/
-  enumDesc(file_hawkr_coupon_v1alpha1_coupon, 0);
+export const DiscountTypeSchema: GenEnum<DiscountType> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_coupon_v1alpha1_coupon, 0);
 
 /**
  * TargetType 是活動的資格。
@@ -779,45 +843,46 @@ export const DiscountTypeSchema: GenEnum<DiscountType> = /*@__PURE__*/
  * @generated from enum hawkr.coupon.v1alpha1.TargetType
  */
 export enum TargetType {
-  /**
-   * @generated from enum value: TARGET_TYPE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: TARGET_TYPE_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 每一位買家。
-   *
-   * @generated from enum value: TARGET_TYPE_ALL = 1;
-   */
-  ALL = 1,
+	/**
+	 * 每一位買家。
+	 *
+	 * @generated from enum value: TARGET_TYPE_ALL = 1;
+	 */
+	ALL = 1,
 
-  /**
-   * 在該店有消費紀錄的買家。
-   *
-   * @generated from enum value: TARGET_TYPE_MEMBER = 2;
-   */
-  MEMBER = 2,
+	/**
+	 * 在該店有消費紀錄的買家。
+	 *
+	 * @generated from enum value: TARGET_TYPE_MEMBER = 2;
+	 */
+	MEMBER = 2,
 
-  /**
-   * 名單內的買家。
-   *
-   * @generated from enum value: TARGET_TYPE_DESIGNATED = 3;
-   */
-  DESIGNATED = 3,
+	/**
+	 * 名單內的買家。
+	 *
+	 * @generated from enum value: TARGET_TYPE_DESIGNATED = 3;
+	 */
+	DESIGNATED = 3,
 
-  /**
-   * 售後或營運補償：只有收補償的那位買家，由系統建立。
-   *
-   * @generated from enum value: TARGET_TYPE_COMPENSATION = 4;
-   */
-  COMPENSATION = 4,
+	/**
+	 * 售後或營運補償：只有收補償的那位買家，由系統建立。
+	 *
+	 * @generated from enum value: TARGET_TYPE_COMPENSATION = 4;
+	 */
+	COMPENSATION = 4,
 }
 
 /**
  * Describes the enum hawkr.coupon.v1alpha1.TargetType.
  */
-export const TargetTypeSchema: GenEnum<TargetType> = /*@__PURE__*/
-  enumDesc(file_hawkr_coupon_v1alpha1_coupon, 1);
+export const TargetTypeSchema: GenEnum<TargetType> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_coupon_v1alpha1_coupon, 1);
 
 /**
  * CampaignStatus 是活動的狀態。到期不是狀態：看 Campaign 的 end_time。
@@ -825,34 +890,35 @@ export const TargetTypeSchema: GenEnum<TargetType> = /*@__PURE__*/
  * @generated from enum hawkr.coupon.v1alpha1.CampaignStatus
  */
 export enum CampaignStatus {
-  /**
-   * @generated from enum value: CAMPAIGN_STATUS_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: CAMPAIGN_STATUS_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: CAMPAIGN_STATUS_DRAFT = 1;
-   */
-  DRAFT = 1,
+	/**
+	 * @generated from enum value: CAMPAIGN_STATUS_DRAFT = 1;
+	 */
+	DRAFT = 1,
 
-  /**
-   * @generated from enum value: CAMPAIGN_STATUS_ACTIVE = 2;
-   */
-  ACTIVE = 2,
+	/**
+	 * @generated from enum value: CAMPAIGN_STATUS_ACTIVE = 2;
+	 */
+	ACTIVE = 2,
 
-  /**
-   * 提前結束。
-   *
-   * @generated from enum value: CAMPAIGN_STATUS_ENDED = 3;
-   */
-  ENDED = 3,
+	/**
+	 * 提前結束。
+	 *
+	 * @generated from enum value: CAMPAIGN_STATUS_ENDED = 3;
+	 */
+	ENDED = 3,
 }
 
 /**
  * Describes the enum hawkr.coupon.v1alpha1.CampaignStatus.
  */
-export const CampaignStatusSchema: GenEnum<CampaignStatus> = /*@__PURE__*/
-  enumDesc(file_hawkr_coupon_v1alpha1_coupon, 2);
+export const CampaignStatusSchema: GenEnum<CampaignStatus> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_coupon_v1alpha1_coupon, 2);
 
 /**
  * VoucherStatus 是券的狀態。到期的券仍是 AVAILABLE，以 Voucher.expired 呈現。
@@ -860,45 +926,46 @@ export const CampaignStatusSchema: GenEnum<CampaignStatus> = /*@__PURE__*/
  * @generated from enum hawkr.coupon.v1alpha1.VoucherStatus
  */
 export enum VoucherStatus {
-  /**
-   * @generated from enum value: VOUCHER_STATUS_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: VOUCHER_STATUS_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 可使用。
-   *
-   * @generated from enum value: VOUCHER_STATUS_AVAILABLE = 1;
-   */
-  AVAILABLE = 1,
+	/**
+	 * 可使用。
+	 *
+	 * @generated from enum value: VOUCHER_STATUS_AVAILABLE = 1;
+	 */
+	AVAILABLE = 1,
 
-  /**
-   * 已被一筆訂單鎖定。
-   *
-   * @generated from enum value: VOUCHER_STATUS_LOCKED = 2;
-   */
-  LOCKED = 2,
+	/**
+	 * 已被一筆訂單鎖定。
+	 *
+	 * @generated from enum value: VOUCHER_STATUS_LOCKED = 2;
+	 */
+	LOCKED = 2,
 
-  /**
-   * 已使用（訂單核銷）。
-   *
-   * @generated from enum value: VOUCHER_STATUS_REDEEMED = 3;
-   */
-  REDEEMED = 3,
+	/**
+	 * 已使用（訂單核銷）。
+	 *
+	 * @generated from enum value: VOUCHER_STATUS_REDEEMED = 3;
+	 */
+	REDEEMED = 3,
 
-  /**
-   * 已作廢（活動被結束或營運作廢）。
-   *
-   * @generated from enum value: VOUCHER_STATUS_VOIDED = 4;
-   */
-  VOIDED = 4,
+	/**
+	 * 已作廢（活動被結束或營運作廢）。
+	 *
+	 * @generated from enum value: VOUCHER_STATUS_VOIDED = 4;
+	 */
+	VOIDED = 4,
 }
 
 /**
  * Describes the enum hawkr.coupon.v1alpha1.VoucherStatus.
  */
-export const VoucherStatusSchema: GenEnum<VoucherStatus> = /*@__PURE__*/
-  enumDesc(file_hawkr_coupon_v1alpha1_coupon, 3);
+export const VoucherStatusSchema: GenEnum<VoucherStatus> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_coupon_v1alpha1_coupon, 3);
 
 /**
  * VoucherOrigin 是券的來源。
@@ -906,38 +973,39 @@ export const VoucherStatusSchema: GenEnum<VoucherStatus> = /*@__PURE__*/
  * @generated from enum hawkr.coupon.v1alpha1.VoucherOrigin
  */
 export enum VoucherOrigin {
-  /**
-   * @generated from enum value: VOUCHER_ORIGIN_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: VOUCHER_ORIGIN_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 買家自己領取。
-   *
-   * @generated from enum value: VOUCHER_ORIGIN_CLAIM = 1;
-   */
-  CLAIM = 1,
+	/**
+	 * 買家自己領取。
+	 *
+	 * @generated from enum value: VOUCHER_ORIGIN_CLAIM = 1;
+	 */
+	CLAIM = 1,
 
-  /**
-   * 指定發放。
-   *
-   * @generated from enum value: VOUCHER_ORIGIN_GRANT = 2;
-   */
-  GRANT = 2,
+	/**
+	 * 指定發放。
+	 *
+	 * @generated from enum value: VOUCHER_ORIGIN_GRANT = 2;
+	 */
+	GRANT = 2,
 
-  /**
-   * 補償。
-   *
-   * @generated from enum value: VOUCHER_ORIGIN_COMPENSATION = 3;
-   */
-  COMPENSATION = 3,
+	/**
+	 * 補償。
+	 *
+	 * @generated from enum value: VOUCHER_ORIGIN_COMPENSATION = 3;
+	 */
+	COMPENSATION = 3,
 }
 
 /**
  * Describes the enum hawkr.coupon.v1alpha1.VoucherOrigin.
  */
-export const VoucherOriginSchema: GenEnum<VoucherOrigin> = /*@__PURE__*/
-  enumDesc(file_hawkr_coupon_v1alpha1_coupon, 4);
+export const VoucherOriginSchema: GenEnum<VoucherOrigin> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_coupon_v1alpha1_coupon, 4);
 
 /**
  * CouponAppService 是登入帳號的優惠券。
@@ -945,84 +1013,82 @@ export const VoucherOriginSchema: GenEnum<VoucherOrigin> = /*@__PURE__*/
  * @generated from service hawkr.coupon.v1alpha1.CouponAppService
  */
 export const CouponAppService: GenService<{
-  /**
-   * ListMyVouchers 列出呼叫者（買家）持有的券，新到舊。statuses 為空是全部狀態；到期的券仍是 AVAILABLE，以 expired 呈現。
-   * 帶 checkout 時是結帳情境：statuses 必須為空或只含 AVAILABLE，只回這筆訂單現在用得上的券（與鎖券同一組檢查：狀態、時間窗、店家停權、資格、店家範圍、門檻、折抵大於 0），
-   * 每張附 estimated_discount。page_token 只能用在同一組 statuses 與 checkout。
-   *
-   * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers
-   */
-  listMyVouchers: {
-    methodKind: "unary";
-    input: typeof ListMyVouchersRequestSchema;
-    output: typeof ListMyVouchersResponseSchema;
-  },
-  /**
-   * ListClaimableCampaigns 列出呼叫者現在領得到的活動，新到舊：進行中、在時間窗內、還有名額、呼叫者符合資格、而且還沒有這個活動的券（與 ClaimCoupon 同一個資格判定）。
-   * store_id 有值時只列該店與全平台的活動。page_token 只能用在同一個 store_id。
-   *
-   * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns
-   */
-  listClaimableCampaigns: {
-    methodKind: "unary";
-    input: typeof ListClaimableCampaignsRequestSchema;
-    output: typeof ListClaimableCampaignsResponseSchema;
-  },
-  /**
-   * ClaimCoupon 領取活動的券，回傳領到的券。已經領過回既有的那張（冪等，不再計數）。活動不存在回 not_found；活動店家沒有公開店家卡片回 failed_precondition 與 COUPON_STORE_NOT_PUBLIC；不是進行中、不在時間窗、發行店家停權、
-   * 不符合資格回 failed_precondition（reason 見 ErrorReason 的 COUPON_*）；領完了回 failed_precondition 與 COUPON_ISSUE_LIMIT_REACHED；
-   * 曾經領過但券已被作廢回 failed_precondition。
-   *
-   * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon
-   */
-  claimCoupon: {
-    methodKind: "unary";
-    input: typeof ClaimCouponRequestSchema;
-    output: typeof ClaimCouponResponseSchema;
-  },
-  /**
-   * CreateCampaign 以呼叫者此刻的店建立活動，直接生效（ACTIVE）。沒有公開店家卡片回 failed_precondition 與 COUPON_STORE_NOT_PUBLIC。需要賣家能力 CAP_MARKETING。每家店同時進行的活動數有上限（預設 5），超過回
-   * failed_precondition 與 COUPON_QUOTA_EXCEEDED。DESIGNATED 的名單不得為空、不得含呼叫者自己的買家身分。欄位不合法回 invalid_argument 並指出欄位。
-   *
-   * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign
-   */
-  createCampaign: {
-    methodKind: "unary";
-    input: typeof CreateCampaignRequestSchema;
-    output: typeof CreateCampaignResponseSchema;
-  },
-  /**
-   * ListCampaigns 列出呼叫者此刻的店自己發的活動，新到舊（不含系統建立的補償活動）。需要賣家能力 CAP_MARKETING（唯讀也要）。
-   * 回應附店家的活動配額與同時進行中的活動數。page_token 只能用在同一個 status。
-   *
-   * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns
-   */
-  listCampaigns: {
-    methodKind: "unary";
-    input: typeof ListCampaignsRequestSchema;
-    output: typeof ListCampaignsResponseSchema;
-  },
-  /**
-   * GetCampaign 讀店家自己的活動：名單（DESIGNATED）與各狀態的券數。需要賣家能力 CAP_MARKETING。不存在與不是這家店發的一律 not_found。
-   *
-   * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.GetCampaign
-   */
-  getCampaign: {
-    methodKind: "unary";
-    input: typeof GetCampaignRequestSchema;
-    output: typeof GetCampaignResponseSchema;
-  },
-  /**
-   * EndCampaign 提前結束店家自己的活動：擋掉新的領取與鎖定，作廢還沒被使用的券（AVAILABLE），已被訂單鎖定的券照常核銷或釋放。收縮型動作，
-   * 需要賣家能力 CAP_CONTENT_CONTRACT（停權的店家仍可結束自己的活動）。已經結束的重送成功。不存在與不是這家店發的一律 not_found。
-   *
-   * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.EndCampaign
-   */
-  endCampaign: {
-    methodKind: "unary";
-    input: typeof EndCampaignRequestSchema;
-    output: typeof EndCampaignResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_hawkr_coupon_v1alpha1_coupon, 0);
-
+	/**
+	 * ListMyVouchers 列出呼叫者（買家）持有的券，新到舊。statuses 為空是全部狀態；到期的券仍是 AVAILABLE，以 expired 呈現。
+	 * 帶 checkout 時是結帳情境：statuses 必須為空或只含 AVAILABLE，只回這筆訂單現在用得上的券（與鎖券同一組檢查：狀態、時間窗、店家停權、資格、店家範圍、門檻、折抵大於 0），
+	 * 每張附 estimated_discount。page_token 只能用在同一組 statuses 與 checkout。
+	 *
+	 * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers
+	 */
+	listMyVouchers: {
+		methodKind: "unary";
+		input: typeof ListMyVouchersRequestSchema;
+		output: typeof ListMyVouchersResponseSchema;
+	};
+	/**
+	 * ListClaimableCampaigns 列出呼叫者現在領得到的活動，新到舊：進行中、在時間窗內、還有名額、呼叫者符合資格、而且還沒有這個活動的券（與 ClaimCoupon 同一個資格判定）。
+	 * store_id 有值時只列該店與全平台的活動。page_token 只能用在同一個 store_id。
+	 *
+	 * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns
+	 */
+	listClaimableCampaigns: {
+		methodKind: "unary";
+		input: typeof ListClaimableCampaignsRequestSchema;
+		output: typeof ListClaimableCampaignsResponseSchema;
+	};
+	/**
+	 * ClaimCoupon 領取活動的券，回傳領到的券。已經領過回既有的那張（冪等，不再計數）。活動不存在回 not_found；活動店家沒有公開店家卡片回 failed_precondition 與 COUPON_STORE_NOT_PUBLIC；不是進行中、不在時間窗、發行店家停權、
+	 * 不符合資格回 failed_precondition（reason 見 ErrorReason 的 COUPON_*）；領完了回 failed_precondition 與 COUPON_ISSUE_LIMIT_REACHED；
+	 * 曾經領過但券已被作廢回 failed_precondition。
+	 *
+	 * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon
+	 */
+	claimCoupon: {
+		methodKind: "unary";
+		input: typeof ClaimCouponRequestSchema;
+		output: typeof ClaimCouponResponseSchema;
+	};
+	/**
+	 * CreateCampaign 以呼叫者此刻的店建立活動，直接生效（ACTIVE）。沒有公開店家卡片回 failed_precondition 與 COUPON_STORE_NOT_PUBLIC。需要賣家能力 CAP_MARKETING。每家店同時進行的活動數有上限（預設 5），超過回
+	 * failed_precondition 與 COUPON_QUOTA_EXCEEDED。DESIGNATED 的名單不得為空、不得含呼叫者自己的買家身分。欄位不合法回 invalid_argument 並指出欄位。
+	 *
+	 * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign
+	 */
+	createCampaign: {
+		methodKind: "unary";
+		input: typeof CreateCampaignRequestSchema;
+		output: typeof CreateCampaignResponseSchema;
+	};
+	/**
+	 * ListCampaigns 列出呼叫者此刻的店自己發的活動，新到舊（不含系統建立的補償活動）。需要賣家能力 CAP_MARKETING（唯讀也要）。
+	 * 回應附店家的活動配額與同時進行中的活動數。page_token 只能用在同一個 status。
+	 *
+	 * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns
+	 */
+	listCampaigns: {
+		methodKind: "unary";
+		input: typeof ListCampaignsRequestSchema;
+		output: typeof ListCampaignsResponseSchema;
+	};
+	/**
+	 * GetCampaign 讀店家自己的活動：名單（DESIGNATED）與各狀態的券數。需要賣家能力 CAP_MARKETING。不存在與不是這家店發的一律 not_found。
+	 *
+	 * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.GetCampaign
+	 */
+	getCampaign: {
+		methodKind: "unary";
+		input: typeof GetCampaignRequestSchema;
+		output: typeof GetCampaignResponseSchema;
+	};
+	/**
+	 * EndCampaign 提前結束店家自己的活動：擋掉新的領取與鎖定，作廢還沒被使用的券（AVAILABLE），已被訂單鎖定的券照常核銷或釋放。收縮型動作，
+	 * 需要賣家能力 CAP_CONTENT_CONTRACT（停權的店家仍可結束自己的活動）。已經結束的重送成功。不存在與不是這家店發的一律 not_found。
+	 *
+	 * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.EndCampaign
+	 */
+	endCampaign: {
+		methodKind: "unary";
+		input: typeof EndCampaignRequestSchema;
+		output: typeof EndCampaignResponseSchema;
+	};
+}> = /*@__PURE__*/ serviceDesc(file_hawkr_coupon_v1alpha1_coupon, 0);

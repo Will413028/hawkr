@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	currencyDecimals,
 	DEFAULT_CURRENCY,
+	formatMoney,
 	MoneyError,
 	minorToMoney,
 	moneyToMinor,
@@ -23,7 +24,7 @@ describe("moneyToMinor", () => {
 	});
 
 	it("unknown currency throws instead of defaulting to zero decimals", () => {
-		expect(() => moneyToMinor(twd(1, 0, "USD"))).toThrow(MoneyError);
+		expect(() => moneyToMinor(twd(1, 0, "JPY"))).toThrow(MoneyError);
 		expect(() => moneyToMinor(twd(1, 0, ""))).toThrow(MoneyError);
 		expect(() => currencyDecimals("twd")).toThrow(MoneyError);
 	});
@@ -68,13 +69,22 @@ describe("minorToMoney", () => {
 		}
 	});
 
+	it("USD 的記帳小數位是 2：最小單位拆成 units 與 nanos", () => {
+		expect(minorToMoney("USD", 1234)).toEqual({
+			currencyCode: "USD",
+			units: BigInt(12),
+			nanos: 340_000_000,
+		});
+		expect(moneyToMinor(minorToMoney("USD", -1234))).toBe(BigInt(-1234));
+	});
+
 	it("表外幣別丟錯", () => {
-		expect(() => minorToMoney("USD", 1)).toThrow(MoneyError);
+		expect(() => minorToMoney("JPY", 1)).toThrow(MoneyError);
 	});
 });
 
 describe("幣別表與後端一致", () => {
-	it("backend/internal/platform/money 收單清單的記帳小數位與這裡相同", () => {
+	it("backend/internal/platform/money 記帳表的每個幣別，小數位都與這裡相同", () => {
 		const source = readFileSync(
 			new URL(
 				"../../../backend/internal/platform/money/money.go",
@@ -95,18 +105,23 @@ describe("幣別表與後端一致", () => {
 			].map(([, code, exponent]) => [code as string, Number(exponent)]),
 		);
 		expect(booking.size).toBeGreaterThan(0);
-		const accepted =
-			/var accepted = map\[string\]struct\{\}\{([^}]*(?:\{[^}]*\}[^}]*)*)\n\}/.exec(
-				source,
-			);
-		expect(accepted).not.toBeNull();
-		const codes = [...(accepted?.[1] ?? "").matchAll(/"([A-Z]{3})":/g)];
-		expect(codes.length).toBeGreaterThan(0);
-		for (const [, code] of codes) {
-			expect(currencyDecimals(code as string)).toBe(
-				booking.get(code as string),
-			);
+		for (const [code, exponent] of booking) {
+			expect(currencyDecimals(code)).toBe(exponent);
 		}
+		expect(() => currencyDecimals("JPY")).toThrow(MoneyError);
 		expect(currencyDecimals(DEFAULT_CURRENCY)).toBeDefined();
+	});
+});
+
+describe("formatMoney", () => {
+	it("shows the currency and its own decimals", () => {
+		expect(formatMoney(twd(1234567))).toBe("NT$ 1,234,567");
+		expect(formatMoney(minorToMoney("USD", 123400))).toBe("US$ 1,234.00");
+		expect(formatMoney(minorToMoney("USD", 5))).toBe("US$ 0.05");
+		expect(formatMoney(minorToMoney("USD", -1234))).toBe("US$ -12.34");
+	});
+
+	it("rejects a currency outside the platform table", () => {
+		expect(() => formatMoney(twd(1, 0, "JPY"))).toThrow(MoneyError);
 	});
 });

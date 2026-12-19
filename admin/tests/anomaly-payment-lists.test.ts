@@ -16,6 +16,7 @@ import {
 	PaymentStatus,
 	SettlementBlockedReason,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import { MoneyError, minorToMoney } from "@hawkr/api/proto/money";
 import {
 	BLOCKED_REASON_OPTIONS,
 	blockedReasonText,
@@ -35,6 +36,10 @@ import {
 	refundRow,
 } from "../src/app/admin/anomalies/payment-lists";
 import { currentToken, firstPage, nextPage } from "../src/lib/keyset-pages";
+
+function twd(minor: number) {
+	return minorToMoney("TWD", minor);
+}
 
 test("selecting ANOMALY sends that status; all sends none", () => {
 	const anomaly = listPaymentsRequest(
@@ -103,7 +108,7 @@ test("page token is passed through and bound to the page", () => {
 	assert.equal(req.kind, PaymentMovementKind.REVERSAL);
 });
 
-test("payment row shows int64 amount with separators and dashes for empty fields", () => {
+test("payment row shows the money amount with separators and dashes for empty fields", () => {
 	const row = paymentRow(
 		create(PaymentSchema, {
 			id: "p1",
@@ -111,7 +116,7 @@ test("payment row shows int64 amount with separators and dashes for empty fields
 				create(PaymentOrderSchema, { orderNo: "O1", storeId: "7" }),
 				create(PaymentOrderSchema, { orderNo: "", storeId: "9" }),
 			],
-			amount: BigInt(1234567),
+			amount: twd(1234567),
 			status: PaymentStatus.ANOMALY,
 			failureReason: "mismatch",
 			createTime: timestampFromDate(new Date("2026-01-01T00:00:00Z")),
@@ -131,7 +136,7 @@ test("refund row maps statuses and the auto flag; no create time shows a dash", 
 	const row = refundRow(
 		create(PaymentRefundSchema, {
 			id: "r1",
-			amount: BigInt(100),
+			amount: twd(100),
 			auto: true,
 			status: PaymentRefundStatus.SUCCEEDED,
 		}),
@@ -158,7 +163,7 @@ test("movement row shows the kind, only anomalies are resolvable, and a reversal
 		create(PaymentMovementSchema, {
 			id: "m1",
 			kind: PaymentMovementKind.REVERSAL,
-			amount: BigInt(200),
+			amount: twd(200),
 			status: PaymentMovementStatus.ANOMALY,
 			providerErrorCode: "code_1",
 		}),
@@ -167,7 +172,7 @@ test("movement row shows the kind, only anomalies are resolvable, and a reversal
 		create(PaymentMovementSchema, {
 			id: "m2",
 			kind: PaymentMovementKind.TRANSFER,
-			amount: BigInt(500),
+			amount: twd(500),
 			status: PaymentMovementStatus.CALLING,
 		}),
 	);
@@ -211,9 +216,9 @@ test("blocked list defaults to every reason, drops unspecified, and has no accou
 
 test("outstanding text separates owed from to-be-recovered and shows unknown when absent", () => {
 	assert.equal(outstandingText(undefined), "尚未確定");
-	assert.equal(outstandingText(BigInt(120)), "待補 NT$ 120");
-	assert.equal(outstandingText(BigInt(-30)), "待收回 NT$ 30");
-	assert.equal(outstandingText(BigInt(0)), "NT$ 0");
+	assert.equal(outstandingText(twd(120)), "待補 NT$ 120");
+	assert.equal(outstandingText(twd(-30)), "待收回 NT$ 30");
+	assert.equal(outstandingText(twd(0)), "NT$ 0");
 });
 
 test("blocked row carries the last refused movement and a dash when there is none", () => {
@@ -223,10 +228,10 @@ test("blocked row carries the last refused movement and a dash when there is non
 			orderNo: "O1",
 			storeId: "7",
 			reason: SettlementBlockedReason.PROVIDER_REFUSED,
-			outstandingAmount: BigInt(100),
+			outstandingAmount: twd(100),
 			lastRefusedMovement: create(PaymentMovementSchema, {
 				kind: PaymentMovementKind.TRANSFER,
-				amount: BigInt(100),
+				amount: twd(100),
 				providerErrorCode: "account_closed",
 			}),
 		}),
@@ -243,4 +248,56 @@ test("blocked row carries the last refused movement and a dash when there is non
 	assert.equal(waiting.outstanding, "尚未確定");
 	assert.equal(waiting.lastRefused, "—");
 	assert.equal(waiting.orderNo, "—");
+});
+
+test("a row without its money amount fails loudly instead of showing zero", () => {
+	assert.throws(
+		() => paymentRow(create(PaymentSchema, { id: "p1" })),
+		MoneyError,
+	);
+	assert.throws(
+		() => refundRow(create(PaymentRefundSchema, { id: "r1" })),
+		MoneyError,
+	);
+	assert.throws(
+		() => movementRow(create(PaymentMovementSchema, { id: "m1" })),
+		MoneyError,
+	);
+});
+
+test("a USD amount shows its own currency and two decimals, and owed or recovered text keeps them", () => {
+	const usd = (minor: number) => minorToMoney("USD", minor);
+	const refund = refundRow(
+		create(PaymentRefundSchema, { id: "r1", amount: usd(123400) }),
+	);
+	assert.equal(refund.amount, "US$ 1,234.00");
+	assert.equal(
+		refundRow(create(PaymentRefundSchema, { id: "r2", amount: usd(5) })).amount,
+		"US$ 0.05",
+	);
+	assert.equal(outstandingText(usd(1234)), "待補 US$ 12.34");
+	assert.equal(outstandingText(usd(-1234)), "待收回 US$ 12.34");
+	assert.equal(outstandingText(usd(0)), "US$ 0.00");
+	const refused = blockedRow(
+		create(BlockedSettlementSchema, {
+			paymentOrderId: "po1",
+			lastRefusedMovement: create(PaymentMovementSchema, {
+				amount: usd(1234),
+			}),
+		}),
+	);
+	assert.match(refused.lastRefused, /US\$ 12\.34/);
+});
+
+test("an amount in a currency outside the platform table is rejected", () => {
+	assert.throws(
+		() =>
+			refundRow(
+				create(PaymentRefundSchema, {
+					id: "r1",
+					amount: { currencyCode: "JPY", units: BigInt(1), nanos: 0 },
+				}),
+			),
+		MoneyError,
+	);
 });

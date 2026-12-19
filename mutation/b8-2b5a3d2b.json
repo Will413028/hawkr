@@ -1,0 +1,175 @@
+{
+ "mutants": [
+  {
+   "id": "buyer-payment-amount-ignores-the-data-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/app.go",
+   "old": "amounts := rpc.NewAmounts(p.Currency)",
+   "new": "amounts := rpc.NewAmounts(\"TWD\")",
+   "test": "internal/httpapi/payment ^TestPaymentAppReturnsTheStripeSessionOnlyWhenTheModuleReturnedASecret$",
+   "why": "買家 Payment.amount 不用付款資料的幣別、寫死 TWD；測試的付款是 USD，變紅的行是 p.GetAmount() 與 moneyOf(\"USD\", 120) 的 proto.Equal。"
+  },
+  {
+   "id": "admin-payment-amount-ignores-the-data-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin.go",
+   "old": "amounts := rpc.NewAmounts(r.Currency)\n\tout := &adminpb.Payment{",
+   "new": "amounts := rpc.NewAmounts(\"TWD\")\n\tout := &adminpb.Payment{",
+   "test": "internal/httpapi/payment ^TestListPaymentsMapsEveryFieldAndPaginatesWithAFilterBoundToken$",
+   "why": "後台 Payment.amount 寫死 TWD；變紅的行是 r.GetAmount() 與 moneyOf(\"USD\", 120) 的 proto.Equal。"
+  },
+  {
+   "id": "admin-payment-order-amount-ignores-the-data-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin.go",
+   "old": "amounts := rpc.NewAmounts(o.Currency)",
+   "new": "amounts := rpc.NewAmounts(\"TWD\")",
+   "test": "internal/httpapi/payment ^TestListPaymentsMapsEveryFieldAndPaginatesWithAFilterBoundToken$",
+   "why": "後台 PaymentOrder.amount 寫死 TWD；變紅的行是 r.GetOrders()[1].GetAmount() 與 moneyOf(\"USD\", 50) 的 proto.Equal。"
+  },
+  {
+   "id": "admin-movement-amount-ignores-the-data-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin.go",
+   "old": "amounts := rpc.NewAmounts(m.Currency)",
+   "new": "amounts := rpc.NewAmounts(\"TWD\")",
+   "test": "internal/httpapi/payment ^TestListRefundsAndMovementsMapStatusesAndKinds$",
+   "why": "後台 PaymentMovement.amount 寫死 TWD；變紅的行是 x.GetAmount() 與 moneyOf(\"USD\", 40) 的 proto.Equal。"
+  },
+  {
+   "id": "admin-refund-amount-ignores-the-data-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin.go",
+   "old": "amounts := rpc.NewAmounts(r.Currency)\n\tout := &adminpb.PaymentRefund{",
+   "new": "amounts := rpc.NewAmounts(\"TWD\")\n\tout := &adminpb.PaymentRefund{",
+   "test": "internal/httpapi/payment ^TestListRefundsAndMovementsMapStatusesAndKinds$",
+   "why": "後台 PaymentRefund.amount 寫死 TWD；變紅的行是 r.GetAmount() 與 moneyOf(\"USD\", 50) 的 proto.Equal。"
+  },
+  {
+   "id": "admin-outstanding-amount-ignores-the-settlement-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin.go",
+   "old": "amounts := rpc.NewAmounts(b.SettlementCurrency)",
+   "new": "amounts := rpc.NewAmounts(\"TWD\")",
+   "test": "internal/httpapi/payment ^TestListBlockedSettlementsMapsTheOutstandingAmountAndTheLastRefusedMovement$",
+   "why": "後台 BlockedSettlement.outstanding_amount 不帶入帳幣別；變紅的行是 first.GetOutstandingAmount() 與 moneyOf(\"USD\", -30) 的 proto.Equal。"
+  },
+  {
+   "id": "seller-net-amount-ignores-the-settlement-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/payment.go",
+   "old": "NetAmount: amounts.Opt(got.NetAmount)",
+   "new": "NetAmount: rpc.NewAmounts(\"TWD\").Opt(got.NetAmount)",
+   "test": "internal/httpapi/seller ^TestGetMyOrderEarningsReturnsTheNetAndTheOutstandingAmount$",
+   "why": "賣家 net_amount 不帶入帳幣別；變紅的行是 got.Msg.GetNetAmount() 與 usd(-300) 的 proto.Equal。"
+  },
+  {
+   "id": "seller-outstanding-amount-ignores-the-settlement-currency",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/payment.go",
+   "old": "OutstandingAmount: amounts.Opt(got.Outstanding)",
+   "new": "OutstandingAmount: rpc.NewAmounts(\"TWD\").Opt(got.Outstanding)",
+   "test": "internal/httpapi/seller ^TestGetMyOrderEarningsReturnsTheNetAndTheOutstandingAmount$",
+   "why": "賣家 outstanding_amount 不帶入帳幣別；變紅的行是 got.Msg.GetOutstandingAmount() 與 usd(40) 的 proto.Equal。"
+  },
+  {
+   "id": "earnings-currency-is-the-order-currency-not-the-settlement-currency",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/earnings.go",
+   "old": "Currency: *row.SettlementCurrency}",
+   "new": "Currency: row.Currency}",
+   "test": "internal/modules/payment ^TestTheCurrenciesOfTheReadsAreTheOrderCurrencyForThePaymentAndTheSettlementCurrencyForTheMovesAndTheEarnings$",
+   "why": "賣家的淨額幣別取成訂單幣別而不是入帳幣別；變紅的行是 earn.Currency != \"USD\"。"
+  },
+  {
+   "id": "legacy-guard-removed-unit",
+   "stack": "go",
+   "file": "backend/internal/legacy/legacyamount/legacyamount.go",
+   "old": "\tif err == nil && exponent == 0 {\n\t\treturn nil\n\t}",
+   "new": "\tif true {\n\t\treturn nil\n\t}",
+   "test": "internal/legacy/paymentserver ^TestEveryAmountPathRefusesAnOrderWhoseBookingUnitIsNotWhole$",
+   "why": "舊付款介面的整數單位守門拿掉：小數位不是 0 的訂單照樣收發金額；變紅的行是 CreateRefund 的 refund.Msg.GetCode() != codeFailedPrecondition。"
+  },
+  {
+   "id": "legacy-guard-removed-integration",
+   "stack": "go-integration",
+   "file": "backend/internal/legacy/legacyamount/legacyamount.go",
+   "old": "\tif err == nil && exponent == 0 {\n\t\treturn nil\n\t}",
+   "new": "\tif true {\n\t\treturn nil\n\t}",
+   "test": "internal/legacy/paymentserver ^TestAStoreWhoseBookingUnitIsNotWholeIsRefusedOnEveryLegacyAmountPath$",
+   "why": "守門拿掉後，已入帳的 USD 訂單在舊介面被放行撥款、建立退款；變紅的行是 refund.Msg.GetCode() != 428 與 grant 的 FailedPrecondition 斷言。"
+  },
+  {
+   "id": "second-currency-accepted-while-the-legacy-interface-exists",
+   "stack": "go",
+   "file": "backend/internal/platform/money/money.go",
+   "old": "var accepted = map[string]struct{}{\n\t\"TWD\": {},\n}",
+   "new": "var accepted = map[string]struct{}{\n\t\"TWD\": {},\n\t\"USD\": {},\n}",
+   "test": "internal/arch ^TestLegacyPaymentServerExistsOnlyWhileThePlatformHasOneCurrency$",
+   "why": "舊付款介面還在時加入第二個可收幣別，沒有被擋；變紅的行是 len(codes) != 1 的 t.Fatalf。"
+  },
+  {
+   "id": "admin-missing-money-shows-zero",
+   "stack": "admin",
+   "file": "admin/src/app/admin/anomalies/payment-lists.ts",
+   "old": "if (amount === undefined) throw new MoneyError(\"amount is missing\");",
+   "new": "if (amount === undefined) return BigInt(0);",
+   "test": "tests/anomaly-payment-lists.test.ts a row without its money amount fails loudly instead of showing zero",
+   "why": "後台列缺少 Money 時顯示 NT$ 0 而不是丟錯；變紅的是 assert.throws(() => paymentRow(...), MoneyError)。"
+  },
+  {
+   "id": "list-payments-literal-drops-order-currency",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/records.go",
+   "old": ", Amount: o.Amount, Currency: o.Currency})",
+   "new": ", Amount: o.Amount})",
+   "test": "internal/modules/payment ^TestListPaymentsCarriesTheOrderCurrencyOnThePaymentAndOnEveryOrder$",
+   "why": "後台付款清單手組的訂單應收列沒帶 currency，訂單幣別變空字串；變紅的行是 rec.Orders[0].Currency != \"TWD\"。"
+  },
+  {
+   "id": "admin-payment-orders-query-drops-currency",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/admin.sql.go",
+   "old": "SELECT id, payment_id, order_no, store_id, amount, currency\nFROM payment.payment_orders",
+   "new": "SELECT id, payment_id, order_no, store_id, amount, ''::text AS currency\nFROM payment.payment_orders",
+   "test": "internal/modules/payment ^TestListPaymentsCarriesTheOrderCurrencyOnThePaymentAndOnEveryOrder$",
+   "why": "AdminPaymentOrders 查詢沒有選真正的 currency（欄位個數不變）；變紅的行是 rec.Orders[0].Currency != \"TWD\"。"
+  },
+  {
+   "id": "earnings-net-falls-back-to-the-order-currency",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/earnings.go",
+   "old": "\tvar out model.OrderEarnings\n\tif row.SettlementCurrency != nil {\n\t\tnet := moved.Transferred - moved.Reversed\n\t\tout = model.OrderEarnings{NetAmount: &net, Currency: *row.SettlementCurrency}\n\t}\n",
+   "new": "\tnet := moved.Transferred - moved.Reversed\n\tout := model.OrderEarnings{NetAmount: &net, Currency: row.Currency}\n\tif row.SettlementCurrency != nil {\n\t\tout.Currency = *row.SettlementCurrency\n\t}\n",
+   "test": "internal/modules/payment ^TestTheOrderEarningsHaveNoNetAmountBeforeTheSettlementFactsArrive$",
+   "why": "入帳幣別未定時又退用訂單幣別帶出 net_amount；變紅的行是 got.NetAmount != nil || got.Currency != \"\" 的 t.Fatalf。"
+  },
+  {
+   "id": "relay-payment-guard-checks-a-fixed-currency",
+   "stack": "go",
+   "file": "backend/internal/legacy/paymentrelay/relay.go",
+   "old": "legacyamount.Check(ctx, slog.Default(), o.Currency)",
+   "new": "legacyamount.Check(ctx, slog.Default(), \"TWD\")",
+   "test": "internal/legacy/paymentrelay ^TestAnOrderWhoseBookingUnitIsNotWholeIsNeverRelayedAndFailsTheJob$",
+   "why": "付款事件的守門不看每張訂單的幣別：USD 訂單的整數金額被送給舊 Java；變紅的行是 OnPaymentChanged 對含 USD 訂單的事件沒有回錯。"
+  },
+  {
+   "id": "relay-refund-succeeded-skips-the-guard",
+   "stack": "go",
+   "file": "backend/internal/legacy/paymentrelay/relay.go",
+   "old": "\t\tcase payment.RefundSucceeded:\n\t\t\tif err := legacyamount.Check(ctx, slog.Default(), e.Currency); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n",
+   "new": "\t\tcase payment.RefundSucceeded:\n",
+   "test": "internal/legacy/paymentrelay ^TestAnOrderWhoseBookingUnitIsNotWholeIsNeverRelayedAndFailsTheJob$",
+   "why": "退款成功事件沒有守門：USD 退款被送出；變紅的行是 OnRefundChanged 的 err == nil || len(q.args) != 0。"
+  },
+  {
+   "id": "relay-refund-failed-skips-the-guard",
+   "stack": "go",
+   "file": "backend/internal/legacy/paymentrelay/relay.go",
+   "old": "\t\tcase payment.RefundFailed:\n\t\t\tif err := legacyamount.Check(ctx, slog.Default(), e.Currency); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n",
+   "new": "\t\tcase payment.RefundFailed:\n",
+   "test": "internal/legacy/paymentrelay ^TestAnOrderWhoseBookingUnitIsNotWholeIsNeverRelayedAndFailsTheJob$",
+   "why": "退款失敗事件沒有守門：USD 退款被送出；變紅的行同上。"
+  }
+ ]
+}

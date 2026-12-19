@@ -12,6 +12,8 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
+	"google.golang.org/protobuf/proto"
 	"uuid"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
@@ -21,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 )
 
 type paymentAdminModule struct {
@@ -238,7 +241,7 @@ func TestListPaymentsMapsEveryFieldAndPaginatesWithAFilterBoundToken(t *testing.
 	paid := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
 	m := &paymentAdminModule{payments: payment.PaymentRecordPage{
 		Records: []payment.PaymentRecord{{
-			Payment:           payment.Payment{ID: id, Orders: []payment.PaymentOrderReceivable{{ID: uuid.MustParse("01930000-0000-7000-8000-0000000000d1"), OrderNo: "O1", StoreID: 7, Amount: 70}, {ID: uuid.MustParse("01930000-0000-7000-8000-0000000000d2"), OrderNo: "O2", StoreID: 9, Amount: 50}}, BuyerID: 8, Amount: 120, Provider: "stripe", Status: payment.PaymentSucceeded, PaidAt: &paid, LastError: "card_declined", CreatedAt: paid},
+			Payment:           payment.Payment{ID: id, Orders: []payment.PaymentOrderReceivable{{ID: uuid.MustParse("01930000-0000-7000-8000-0000000000d1"), OrderNo: "O1", StoreID: 7, Amount: 70, Currency: "USD"}, {ID: uuid.MustParse("01930000-0000-7000-8000-0000000000d2"), OrderNo: "O2", StoreID: 9, Amount: 50, Currency: "USD"}}, BuyerID: 8, Amount: 120, Currency: "USD", Provider: "stripe", Status: payment.PaymentSucceeded, PaidAt: &paid, LastError: "card_declined", CreatedAt: paid},
 			ExternalPaymentID: "pi_1", FailureReason: "", UpdatedAt: paid,
 		}},
 		Next: &payment.RecordCursor{ID: next},
@@ -253,10 +256,10 @@ func TestListPaymentsMapsEveryFieldAndPaginatesWithAFilterBoundToken(t *testing.
 		t.Fatalf("模組收到 filter=%v after=%v size=%d", m.paymentFilter, m.gotAfter, m.gotSize)
 	}
 	r := got.Msg.GetPayments()[0]
-	if len(r.GetOrders()) != 2 || r.GetOrders()[1].GetOrderNo() != "O2" || r.GetOrders()[1].GetStoreId() != "9" || r.GetOrders()[1].GetAmount() != 50 || r.GetOrders()[0].GetId() == "" {
+	if len(r.GetOrders()) != 2 || r.GetOrders()[1].GetOrderNo() != "O2" || r.GetOrders()[1].GetStoreId() != "9" || !proto.Equal(r.GetOrders()[1].GetAmount(), moneyOf("USD", 50)) || r.GetOrders()[0].GetId() == "" {
 		t.Fatalf("orders=%v", r.GetOrders())
 	}
-	if r.GetId() != id.String() || r.GetOrders()[0].GetOrderNo() != "O1" || r.GetOrders()[0].GetStoreId() != "7" || r.GetBuyerId() != "8" || r.GetAmount() != 120 || r.GetProvider() != "stripe" || r.GetExternalPaymentId() != "pi_1" ||
+	if r.GetId() != id.String() || r.GetOrders()[0].GetOrderNo() != "O1" || r.GetOrders()[0].GetStoreId() != "7" || r.GetBuyerId() != "8" || !proto.Equal(r.GetAmount(), moneyOf("USD", 120)) || r.GetProvider() != "stripe" || r.GetExternalPaymentId() != "pi_1" ||
 		r.GetStatus() != st || r.GetPaidTime() == nil || r.GetLastError() != "card_declined" || r.GetCreateTime() == nil || r.GetUpdateTime() == nil {
 		t.Fatalf("payment=%v", r)
 	}
@@ -293,11 +296,11 @@ func TestListRefundsAndMovementsMapStatusesAndKinds(t *testing.T) {
 	at := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
 	m := &paymentAdminModule{
 		refunds: payment.RefundRecordPage{Records: []payment.RefundRecord{{
-			Refund:    payment.PaymentRefund{ID: rid, PaymentOrderID: oid, RequestKey: "case-1", Amount: 50, Auto: true, Status: payment.RefundSucceeded, FailureReason: "x", CreatedAt: at},
+			Refund:    payment.PaymentRefund{ID: rid, PaymentOrderID: oid, RequestKey: "case-1", Amount: 50, Currency: "USD", Auto: true, Status: payment.RefundSucceeded, FailureReason: "x", CreatedAt: at},
 			PaymentID: pid, OrderNo: "O1", ExternalRefundID: "re_1",
 		}}},
 		movements: payment.MovementRecordPage{Records: []payment.MovementRecord{{
-			Movement:  payment.PaymentMovement{ID: mid, PaymentOrderID: oid, StoreID: 7, Kind: payment.MovementReversal, TargetMovementID: &target, Amount: 40, Status: payment.MovementAnomaly, FailureReason: "mismatch", ProviderErrorCode: "code_1", CreatedAt: at},
+			Movement:  payment.PaymentMovement{ID: mid, PaymentOrderID: oid, StoreID: 7, Kind: payment.MovementReversal, TargetMovementID: &target, Amount: 40, Currency: "USD", Status: payment.MovementAnomaly, FailureReason: "mismatch", ProviderErrorCode: "code_1", CreatedAt: at},
 			PaymentID: pid, OrderNo: "O1", ExternalID: "trr_1",
 		}}},
 	}
@@ -311,7 +314,7 @@ func TestListRefundsAndMovementsMapStatusesAndKinds(t *testing.T) {
 	}
 	r := rr.Msg.GetRefunds()[0]
 	if r.GetId() != rid.String() || r.GetOrderNo() != "O1" || !r.GetAuto() || r.GetStatus() != paymentpb.PaymentRefundStatus_PAYMENT_REFUND_STATUS_SUCCEEDED ||
-		r.GetExternalRefundId() != "re_1" || r.GetPaymentOrderId() != oid.String() || r.GetPaymentId() != pid.String() || r.GetRequestKey() != "case-1" {
+		r.GetExternalRefundId() != "re_1" || r.GetPaymentOrderId() != oid.String() || r.GetPaymentId() != pid.String() || r.GetRequestKey() != "case-1" || !proto.Equal(r.GetAmount(), moneyOf("USD", 50)) {
 		t.Fatalf("refund=%v", r)
 	}
 	kind := paymentpb.PaymentMovementKind_PAYMENT_MOVEMENT_KIND_REVERSAL
@@ -324,7 +327,7 @@ func TestListRefundsAndMovementsMapStatusesAndKinds(t *testing.T) {
 		t.Fatalf("filter=%v", m.movementFilter)
 	}
 	x := mr.Msg.GetMovements()[0]
-	if x.GetId() != mid.String() || x.GetStoreId() != "7" || x.GetKind() != kind || x.GetTargetMovementId() != target.String() || x.GetAmount() != 40 || x.GetStatus() != status ||
+	if x.GetId() != mid.String() || x.GetStoreId() != "7" || x.GetKind() != kind || x.GetTargetMovementId() != target.String() || !proto.Equal(x.GetAmount(), moneyOf("USD", 40)) || x.GetStatus() != status ||
 		x.GetExternalId() != "trr_1" || x.GetPaymentOrderId() != oid.String() || x.GetPaymentId() != pid.String() || x.GetFailureReason() != "mismatch" || x.GetProviderErrorCode() != "code_1" || x.GetOrderNo() != "O1" {
 		t.Fatalf("movement=%v", x)
 	}
@@ -345,8 +348,8 @@ func TestListBlockedSettlementsMapsTheOutstandingAmountAndTheLastRefusedMovement
 	owed := int64(-30)
 	m := &paymentAdminModule{blocked: payment.BlockedSettlementPage{
 		Settlements: []payment.BlockedSettlement{
-			{PaymentOrderID: oid, PaymentID: pid, OrderNo: "O1", StoreID: 7, Reason: payment.SettleProviderRefused, BlockedAt: at, Outstanding: &owed,
-				LastRefused: &payment.PaymentMovement{ID: mid, PaymentOrderID: oid, StoreID: 7, Kind: payment.MovementTransfer, Amount: 100, Status: payment.MovementFailed, ProviderErrorCode: "account_closed", CreatedAt: at}},
+			{PaymentOrderID: oid, PaymentID: pid, OrderNo: "O1", StoreID: 7, Reason: payment.SettleProviderRefused, BlockedAt: at, Outstanding: &owed, SettlementCurrency: "USD",
+				LastRefused: &payment.PaymentMovement{ID: mid, PaymentOrderID: oid, StoreID: 7, Kind: payment.MovementTransfer, Amount: 100, Currency: "USD", Status: payment.MovementFailed, ProviderErrorCode: "account_closed", CreatedAt: at}},
 			{PaymentOrderID: pid, PaymentID: pid, OrderNo: "O2", StoreID: 8, Reason: payment.SettleFactsPending, BlockedAt: at},
 		},
 		Next: &payment.BlockedCursor{BlockedAt: at, ID: oid},
@@ -361,7 +364,7 @@ func TestListBlockedSettlementsMapsTheOutstandingAmountAndTheLastRefusedMovement
 		t.Fatalf("filter=%v after=%v size=%d", m.blockedFilter, m.blockedAfter, m.gotSize)
 	}
 	first, second := got.Msg.GetSettlements()[0], got.Msg.GetSettlements()[1]
-	if first.GetPaymentOrderId() != oid.String() || first.GetStoreId() != "7" || first.GetReason() != reason || first.OutstandingAmount == nil || first.GetOutstandingAmount() != -30 ||
+	if first.GetPaymentOrderId() != oid.String() || first.GetStoreId() != "7" || first.GetReason() != reason || !proto.Equal(first.GetOutstandingAmount(), moneyOf("USD", -30)) || !proto.Equal(first.GetLastRefusedMovement().GetAmount(), moneyOf("USD", 100)) ||
 		first.GetLastRefusedMovement().GetId() != mid.String() || first.GetLastRefusedMovement().GetProviderErrorCode() != "account_closed" || first.GetBlockedTime() == nil {
 		t.Fatalf("first=%v", first)
 	}
@@ -513,4 +516,12 @@ func fieldViolations(err error) string {
 		}
 	}
 	return strings.Join(out, " ")
+}
+
+func moneyOf(currency string, minor int64) *moneypb.Money {
+	m, err := money.ToProto(currency, minor)
+	if err != nil {
+		panic(err)
+	}
+	return m
 }

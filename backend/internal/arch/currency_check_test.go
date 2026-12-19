@@ -42,3 +42,17 @@ func TestCurrencyChecksListExactlyThePlatformCurrencyTable(t *testing.T) {
 		t.Fatalf("只找到 %d 個幣別 CHECK，預期 seller 的 stores、catalog 的 products、product_skus、product_collections 與 coupon 的 coupon_campaigns、procurement 的 request_revisions、rfq_publication_approvals、seller_response_versions、buyer_quote_acceptances 都有", found)
 	}
 }
+
+func TestLegacyPaymentServerExistsOnlyWhileThePlatformHasOneCurrency(t *testing.T) {
+	dir := filepath.Join(moduleRoot(t), "internal", "legacy", "paymentserver")
+	info, err := os.Stat(dir)
+	if os.IsNotExist(err) {
+		return
+	}
+	if err != nil || !info.IsDir() {
+		t.Fatalf("stat %s: %v", dir, err)
+	}
+	if codes := money.Codes(); len(codes) != 1 {
+		t.Fatalf("legacy paymentserver 的金額介面只能表示一種整數幣別，幣別表現在有 %v；加第二個幣別之前要先刪除 %s", codes, dir)
+	}
+}

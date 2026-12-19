@@ -4,47 +4,61 @@
 
 // buyer 模組給後台的 API：買家統計（設計書 59）。前台的 API 在 hawkr.buyer.v1alpha1。
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
+import type {
+	GenFile,
+	GenMessage,
+	GenService,
+} from "@bufbuild/protobuf/codegenv2";
+import {
+	fileDesc,
+	messageDesc,
+	serviceDesc,
+} from "@bufbuild/protobuf/codegenv2";
 
 /**
  * Describes the file hawkr/admin/buyer/v1alpha1/buyer.proto.
  */
-export const file_hawkr_admin_buyer_v1alpha1_buyer: GenFile = /*@__PURE__*/
-  fileDesc("CiZoYXdrci9hZG1pbi9idXllci92MWFscGhhMS9idXllci5wcm90bxIaaGF3a3IuYWRtaW4uYnV5ZXIudjFhbHBoYTEiFgoUR2V0QnV5ZXJTdGF0c1JlcXVlc3QiLQoVR2V0QnV5ZXJTdGF0c1Jlc3BvbnNlEhQKDHRvdGFsX2J1eWVycxgBIAEoBTKOAQoRQnV5ZXJBZG1pblNlcnZpY2USeQoNR2V0QnV5ZXJTdGF0cxIwLmhhd2tyLmFkbWluLmJ1eWVyLnYxYWxwaGExLkdldEJ1eWVyU3RhdHNSZXF1ZXN0GjEuaGF3a3IuYWRtaW4uYnV5ZXIudjFhbHBoYTEuR2V0QnV5ZXJTdGF0c1Jlc3BvbnNlIgOQAgFiBnByb3RvMw");
+export const file_hawkr_admin_buyer_v1alpha1_buyer: GenFile =
+	/*@__PURE__*/
+	fileDesc(
+		"CiZoYXdrci9hZG1pbi9idXllci92MWFscGhhMS9idXllci5wcm90bxIaaGF3a3IuYWRtaW4uYnV5ZXIudjFhbHBoYTEiFgoUR2V0QnV5ZXJTdGF0c1JlcXVlc3QiLQoVR2V0QnV5ZXJTdGF0c1Jlc3BvbnNlEhQKDHRvdGFsX2J1eWVycxgBIAEoBTKOAQoRQnV5ZXJBZG1pblNlcnZpY2USeQoNR2V0QnV5ZXJTdGF0cxIwLmhhd2tyLmFkbWluLmJ1eWVyLnYxYWxwaGExLkdldEJ1eWVyU3RhdHNSZXF1ZXN0GjEuaGF3a3IuYWRtaW4uYnV5ZXIudjFhbHBoYTEuR2V0QnV5ZXJTdGF0c1Jlc3BvbnNlIgOQAgFiBnByb3RvMw",
+	);
 
 /**
  * @generated from message hawkr.admin.buyer.v1alpha1.GetBuyerStatsRequest
  */
-export type GetBuyerStatsRequest = Message<"hawkr.admin.buyer.v1alpha1.GetBuyerStatsRequest"> & {
-};
+export type GetBuyerStatsRequest =
+	Message<"hawkr.admin.buyer.v1alpha1.GetBuyerStatsRequest"> & {};
 
 /**
  * Describes the message hawkr.admin.buyer.v1alpha1.GetBuyerStatsRequest.
  * Use `create(GetBuyerStatsRequestSchema)` to create a new message.
  */
-export const GetBuyerStatsRequestSchema: GenMessage<GetBuyerStatsRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_buyer_v1alpha1_buyer, 0);
+export const GetBuyerStatsRequestSchema: GenMessage<GetBuyerStatsRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_buyer_v1alpha1_buyer, 0);
 
 /**
  * @generated from message hawkr.admin.buyer.v1alpha1.GetBuyerStatsResponse
  */
-export type GetBuyerStatsResponse = Message<"hawkr.admin.buyer.v1alpha1.GetBuyerStatsResponse"> & {
-  /**
-   * 目前的買家數（不含已刪除的）。
-   *
-   * @generated from field: int32 total_buyers = 1;
-   */
-  totalBuyers: number;
-};
+export type GetBuyerStatsResponse =
+	Message<"hawkr.admin.buyer.v1alpha1.GetBuyerStatsResponse"> & {
+		/**
+		 * 目前的買家數（不含已刪除的）。
+		 *
+		 * @generated from field: int32 total_buyers = 1;
+		 */
+		totalBuyers: number;
+	};
 
 /**
  * Describes the message hawkr.admin.buyer.v1alpha1.GetBuyerStatsResponse.
  * Use `create(GetBuyerStatsResponseSchema)` to create a new message.
  */
-export const GetBuyerStatsResponseSchema: GenMessage<GetBuyerStatsResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_buyer_v1alpha1_buyer, 1);
+export const GetBuyerStatsResponseSchema: GenMessage<GetBuyerStatsResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_buyer_v1alpha1_buyer, 1);
 
 /**
  * BuyerAdminService 只有管理員能呼叫。
@@ -52,16 +66,14 @@ export const GetBuyerStatsResponseSchema: GenMessage<GetBuyerStatsResponse> = /*
  * @generated from service hawkr.admin.buyer.v1alpha1.BuyerAdminService
  */
 export const BuyerAdminService: GenService<{
-  /**
-   * GetBuyerStats 回傳買家的統計（會員管理頁）。
-   *
-   * @generated from rpc hawkr.admin.buyer.v1alpha1.BuyerAdminService.GetBuyerStats
-   */
-  getBuyerStats: {
-    methodKind: "unary";
-    input: typeof GetBuyerStatsRequestSchema;
-    output: typeof GetBuyerStatsResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_hawkr_admin_buyer_v1alpha1_buyer, 0);
-
+	/**
+	 * GetBuyerStats 回傳買家的統計（會員管理頁）。
+	 *
+	 * @generated from rpc hawkr.admin.buyer.v1alpha1.BuyerAdminService.GetBuyerStats
+	 */
+	getBuyerStats: {
+		methodKind: "unary";
+		input: typeof GetBuyerStatsRequestSchema;
+		output: typeof GetBuyerStatsResponseSchema;
+	};
+}> = /*@__PURE__*/ serviceDesc(file_hawkr_admin_buyer_v1alpha1_buyer, 0);

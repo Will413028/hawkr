@@ -1,6 +1,9 @@
 const NANOS_PER_UNIT = 1_000_000_000;
 
-const DECIMALS: ReadonlyMap<string, number> = new Map([["TWD", 0]]);
+const DECIMALS: ReadonlyMap<string, number> = new Map([
+	["TWD", 0],
+	["USD", 2],
+]);
 
 export const DEFAULT_CURRENCY = "TWD";
 
@@ -66,4 +69,21 @@ export function minorToMoney(
 		units: value / scale,
 		nanos: Number(value % scale) * (NANOS_PER_UNIT / 10 ** decimals),
 	};
+}
+
+const CURRENCY_PREFIX: Record<string, string> = { TWD: "NT$", USD: "US$" };
+
+export function formatMoney(money: MoneyValue): string {
+	const minor = moneyToMinor(money);
+	const decimals = currencyDecimals(money.currencyCode);
+	const scale = BigInt(10) ** BigInt(decimals);
+	const negative = minor < BigInt(0);
+	const abs = negative ? -minor : minor;
+	const whole = (abs / scale).toLocaleString("en-US");
+	const fraction =
+		decimals === 0
+			? ""
+			: `.${(abs % scale).toString().padStart(decimals, "0")}`;
+	const prefix = CURRENCY_PREFIX[money.currencyCode] ?? money.currencyCode;
+	return `${prefix} ${negative ? "-" : ""}${whole}${fraction}`;
 }

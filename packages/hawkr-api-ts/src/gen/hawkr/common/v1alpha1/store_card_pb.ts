@@ -2,121 +2,130 @@
 // @generated from file hawkr/common/v1alpha1/store_card.proto (package hawkr.common.v1alpha1, syntax proto3)
 /* eslint-disable */
 
-import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import type { Message } from "@bufbuild/protobuf";
+import type {
+	GenEnum,
+	GenFile,
+	GenMessage,
+} from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
 import type { Image } from "./image_pb";
 import { file_hawkr_common_v1alpha1_image } from "./image_pb";
-import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
-import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/common/v1alpha1/store_card.proto.
  */
-export const file_hawkr_common_v1alpha1_store_card: GenFile = /*@__PURE__*/
-  fileDesc("CiZoYXdrci9jb21tb24vdjFhbHBoYTEvc3RvcmVfY2FyZC5wcm90bxIVaGF3a3IuY29tbW9uLnYxYWxwaGExIogDCglTdG9yZUNhcmQSDwoCaWQYASABKAlCA+BBCBIXCgpzdG9yZV9jb2RlGAIgASgJQgPgQQMSEQoEbmFtZRgDIAEoCUgAiAEBEioKBGxvZ28YBCABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2USMQoLY292ZXJfaW1hZ2UYBSABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2USNgoGc3RhdHVzGAYgASgOMiYuaGF3a3IuY29tbW9uLnYxYWxwaGExLlN0b3JlQ2FyZFN0YXR1cxITCgtyZWdpb25fY29kZRgHIAEoCRIbChNhZG1pbmlzdHJhdGl2ZV9hcmVhGAggASgJEhAKCGxvY2FsaXR5GAkgASgJEhkKDHJldmlld19jb3VudBgKIAEoBUgBiAEBEhsKDnJhdGluZ19hdmVyYWdlGAsgASgCSAKIAQFCBwoFX25hbWVCDwoNX3Jldmlld19jb3VudEIRCg9fcmF0aW5nX2F2ZXJhZ2UqjAEKD1N0b3JlQ2FyZFN0YXR1cxIhCh1TVE9SRV9DQVJEX1NUQVRVU19VTlNQRUNJRklFRBAAEhoKFlNUT1JFX0NBUkRfU1RBVFVTX09QRU4QARIcChhTVE9SRV9DQVJEX1NUQVRVU19QQVVTRUQQAhIcChhTVE9SRV9DQVJEX1NUQVRVU19DTE9TRUQQA2IGcHJvdG8z", [file_hawkr_common_v1alpha1_image, file_google_api_field_behavior]);
+export const file_hawkr_common_v1alpha1_store_card: GenFile =
+	/*@__PURE__*/
+	fileDesc(
+		"CiZoYXdrci9jb21tb24vdjFhbHBoYTEvc3RvcmVfY2FyZC5wcm90bxIVaGF3a3IuY29tbW9uLnYxYWxwaGExIogDCglTdG9yZUNhcmQSDwoCaWQYASABKAlCA+BBCBIXCgpzdG9yZV9jb2RlGAIgASgJQgPgQQMSEQoEbmFtZRgDIAEoCUgAiAEBEioKBGxvZ28YBCABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2USMQoLY292ZXJfaW1hZ2UYBSABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2USNgoGc3RhdHVzGAYgASgOMiYuaGF3a3IuY29tbW9uLnYxYWxwaGExLlN0b3JlQ2FyZFN0YXR1cxITCgtyZWdpb25fY29kZRgHIAEoCRIbChNhZG1pbmlzdHJhdGl2ZV9hcmVhGAggASgJEhAKCGxvY2FsaXR5GAkgASgJEhkKDHJldmlld19jb3VudBgKIAEoBUgBiAEBEhsKDnJhdGluZ19hdmVyYWdlGAsgASgCSAKIAQFCBwoFX25hbWVCDwoNX3Jldmlld19jb3VudEIRCg9fcmF0aW5nX2F2ZXJhZ2UqjAEKD1N0b3JlQ2FyZFN0YXR1cxIhCh1TVE9SRV9DQVJEX1NUQVRVU19VTlNQRUNJRklFRBAAEhoKFlNUT1JFX0NBUkRfU1RBVFVTX09QRU4QARIcChhTVE9SRV9DQVJEX1NUQVRVU19QQVVTRUQQAhIcChhTVE9SRV9DQVJEX1NUQVRVU19DTE9TRUQQA2IGcHJvdG8z",
+		[file_hawkr_common_v1alpha1_image, file_google_api_field_behavior],
+	);
 
 /**
  * @generated from message hawkr.common.v1alpha1.StoreCard
  */
 export type StoreCard = Message<"hawkr.common.v1alpha1.StoreCard"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
+	/**
+	 * @generated from field: string id = 1;
+	 */
+	id: string;
 
-  /**
-   * @generated from field: string store_code = 2;
-   */
-  storeCode: string;
+	/**
+	 * @generated from field: string store_code = 2;
+	 */
+	storeCode: string;
 
-  /**
-   * @generated from field: optional string name = 3;
-   */
-  name?: string | undefined;
+	/**
+	 * @generated from field: optional string name = 3;
+	 */
+	name?: string | undefined;
 
-  /**
-   * @generated from field: hawkr.common.v1alpha1.Image logo = 4;
-   */
-  logo?: Image | undefined;
+	/**
+	 * @generated from field: hawkr.common.v1alpha1.Image logo = 4;
+	 */
+	logo?: Image | undefined;
 
-  /**
-   * @generated from field: hawkr.common.v1alpha1.Image cover_image = 5;
-   */
-  coverImage?: Image | undefined;
+	/**
+	 * @generated from field: hawkr.common.v1alpha1.Image cover_image = 5;
+	 */
+	coverImage?: Image | undefined;
 
-  /**
-   * @generated from field: hawkr.common.v1alpha1.StoreCardStatus status = 6;
-   */
-  status: StoreCardStatus;
+	/**
+	 * @generated from field: hawkr.common.v1alpha1.StoreCardStatus status = 6;
+	 */
+	status: StoreCardStatus;
 
-  /**
-   * @generated from field: string region_code = 7;
-   */
-  regionCode: string;
+	/**
+	 * @generated from field: string region_code = 7;
+	 */
+	regionCode: string;
 
-  /**
-   * @generated from field: string administrative_area = 8;
-   */
-  administrativeArea: string;
+	/**
+	 * @generated from field: string administrative_area = 8;
+	 */
+	administrativeArea: string;
 
-  /**
-   * @generated from field: string locality = 9;
-   */
-  locality: string;
+	/**
+	 * @generated from field: string locality = 9;
+	 */
+	locality: string;
 
-  /**
-   * @generated from field: optional int32 review_count = 10;
-   */
-  reviewCount?: number | undefined;
+	/**
+	 * @generated from field: optional int32 review_count = 10;
+	 */
+	reviewCount?: number | undefined;
 
-  /**
-   * @generated from field: optional float rating_average = 11;
-   */
-  ratingAverage?: number | undefined;
+	/**
+	 * @generated from field: optional float rating_average = 11;
+	 */
+	ratingAverage?: number | undefined;
 };
 
 /**
  * Describes the message hawkr.common.v1alpha1.StoreCard.
  * Use `create(StoreCardSchema)` to create a new message.
  */
-export const StoreCardSchema: GenMessage<StoreCard> = /*@__PURE__*/
-  messageDesc(file_hawkr_common_v1alpha1_store_card, 0);
+export const StoreCardSchema: GenMessage<StoreCard> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_common_v1alpha1_store_card, 0);
 
 /**
  * @generated from enum hawkr.common.v1alpha1.StoreCardStatus
  */
 export enum StoreCardStatus {
-  /**
-   * @generated from enum value: STORE_CARD_STATUS_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: STORE_CARD_STATUS_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 營業中：此刻可以公開曝光（營運中、沒有停權、身分認證核准且收款帳戶可收款、店名與 logo 與所在地齊全），有公開的店面頁，
-   * 也可以被追蹤。
-   *
-   * @generated from enum value: STORE_CARD_STATUS_OPEN = 1;
-   */
-  OPEN = 1,
+	/**
+	 * 營業中：此刻可以公開曝光（營運中、沒有停權、身分認證核准且收款帳戶可收款、店名與 logo 與所在地齊全），有公開的店面頁，
+	 * 也可以被追蹤。
+	 *
+	 * @generated from enum value: STORE_CARD_STATUS_OPEN = 1;
+	 */
+	OPEN = 1,
 
-  /**
-   * 暫停：沒有關閉，但此刻不可公開曝光（停權、等待刪除、身分認證未核准或收款帳戶還不能收款、缺店名或 logo 或所在地）。
-   *
-   * @generated from enum value: STORE_CARD_STATUS_PAUSED = 2;
-   */
-  PAUSED = 2,
+	/**
+	 * 暫停：沒有關閉，但此刻不可公開曝光（停權、等待刪除、身分認證未核准或收款帳戶還不能收款、缺店名或 logo 或所在地）。
+	 *
+	 * @generated from enum value: STORE_CARD_STATUS_PAUSED = 2;
+	 */
+	PAUSED = 2,
 
-  /**
-   * 已關閉。
-   *
-   * @generated from enum value: STORE_CARD_STATUS_CLOSED = 3;
-   */
-  CLOSED = 3,
+	/**
+	 * 已關閉。
+	 *
+	 * @generated from enum value: STORE_CARD_STATUS_CLOSED = 3;
+	 */
+	CLOSED = 3,
 }
 
 /**
  * Describes the enum hawkr.common.v1alpha1.StoreCardStatus.
  */
-export const StoreCardStatusSchema: GenEnum<StoreCardStatus> = /*@__PURE__*/
-  enumDesc(file_hawkr_common_v1alpha1_store_card, 0);
-
+export const StoreCardStatusSchema: GenEnum<StoreCardStatus> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_common_v1alpha1_store_card, 0);

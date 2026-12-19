@@ -21,7 +21,7 @@ func TestTheOrderEarningsNetIsWhatWasMovedAndAnOutstandingAmountWaitsForTheAccou
 	f.settle(t)
 	got, err := f.module.OrderEarnings(ctx, 7, "E-2")
 	must(t, err)
-	if got.NetAmount != 0 || got.Outstanding == nil || *got.Outstanding != 100 || got.HoldReason != "PAYOUT_ACCOUNT_INACTIVE" {
+	if !netIs(got, 0) || got.Outstanding == nil || *got.Outstanding != 100 || got.HoldReason != "PAYOUT_ACCOUNT_INACTIVE" {
 		t.Fatalf("帳戶未開通：%+v", got)
 	}
 	f.enableAccount(t, 7, "acct_7", true)
@@ -29,7 +29,7 @@ func TestTheOrderEarningsNetIsWhatWasMovedAndAnOutstandingAmountWaitsForTheAccou
 	f.settle(t)
 	got, err = f.module.OrderEarnings(ctx, 7, "E-2")
 	must(t, err)
-	if got.NetAmount != 100 || got.Outstanding != nil || got.HoldReason != "" {
+	if !netIs(got, 100) || got.Outstanding != nil || got.HoldReason != "" {
 		t.Fatalf("轉帳之後：%+v", got)
 	}
 }
@@ -56,7 +56,7 @@ func TestATransferRefusedThreeTimesThenAcceptedCountsOnlyTheAcceptedTransferInTh
 		f.settle(t)
 		earn, err := f.module.OrderEarnings(ctx, 7, "E-10")
 		must(t, err)
-		if earn.NetAmount != 0 || earn.Outstanding == nil || *earn.Outstanding != 100 {
+		if !netIs(earn, 0) || earn.Outstanding == nil || *earn.Outstanding != 100 {
 			t.Fatalf("第 %d 次被拒之後：%+v", i, earn)
 		}
 	}
@@ -68,7 +68,7 @@ func TestATransferRefusedThreeTimesThenAcceptedCountsOnlyTheAcceptedTransferInTh
 	}
 	earn, err := f.module.OrderEarnings(ctx, 7, "E-10")
 	must(t, err)
-	if earn.NetAmount != 100 || earn.Outstanding != nil {
+	if !netIs(earn, 100) || earn.Outstanding != nil {
 		t.Fatalf("成功之後：%+v", earn)
 	}
 }
@@ -93,7 +93,7 @@ func TestARefundThatSucceededAndThenFailedBeforeTheTransferIsTheSellerGetsTheFul
 	wantShape(t, f.movements(t, "E-12"), "TRANSFER:SUCCEEDED:100")
 	earn, err := f.module.OrderEarnings(ctx, 7, "E-12")
 	must(t, err)
-	if earn.NetAmount != 100 || earn.Outstanding != nil {
+	if !netIs(earn, 100) || earn.Outstanding != nil {
 		t.Fatalf("%+v", earn)
 	}
 }
@@ -113,7 +113,7 @@ func TestARefundThatSucceededAndThenFailedAfterTheReversalIsTransferredBack(t *t
 	wantShape(t, f.movements(t, "E-13"), "TRANSFER:SUCCEEDED:100", "REVERSAL:SUCCEEDED:30", "TRANSFER:SUCCEEDED:30")
 	earn, err := f.module.OrderEarnings(ctx, 7, "E-13")
 	must(t, err)
-	if earn.NetAmount != 100 || earn.Outstanding != nil {
+	if !netIs(earn, 100) || earn.Outstanding != nil {
 		t.Fatalf("%+v", earn)
 	}
 }
@@ -159,12 +159,74 @@ SELECT $1, id, 'TRANSFER', 100, 'acct_7', 'SUCCEEDED', 'tr_snapshot', 1, now(), 
 	}))
 	r := <-done
 	must(t, r.err)
-	if r.got.NetAmount != 0 || r.got.Outstanding == nil || *r.got.Outstanding != 100 {
+	if !netIs(r.got, 0) || r.got.Outstanding == nil || *r.got.Outstanding != 100 {
 		t.Fatalf("呼叫開始之後才提交的轉帳不該出現在這次讀取：%+v", r.got)
 	}
 	after, err := f.module.OrderEarnings(context.Background(), 7, "E-14")
 	must(t, err)
-	if after.NetAmount != 100 || after.Outstanding != nil {
+	if !netIs(after, 100) || after.Outstanding != nil {
 		t.Fatalf("提交之後：%+v", after)
+	}
+}
+
+func TestTheCurrenciesOfTheReadsAreTheOrderCurrencyForThePaymentAndTheSettlementCurrencyForTheMovesAndTheEarnings(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	ctx := context.Background()
+	f.crossCurrency(feeOfExample)
+	f.ready(t, "E-20", 333)
+	f.settle(t)
+
+	earn, err := f.module.OrderEarnings(ctx, 7, "E-20")
+	must(t, err)
+	if earn.Currency != "USD" || earn.NetAmount == nil || *earn.NetAmount == 0 {
+		t.Fatalf("賣家的淨額要帶入帳幣別 USD：%+v", earn)
+	}
+	pay, err := f.module.PaymentByOrderNo(ctx, "E-20")
+	must(t, err)
+	if pay.Currency != "TWD" || pay.Order.Currency != "TWD" {
+		t.Fatalf("付款與訂單應收要帶訂單幣別 TWD：%+v", pay)
+	}
+	moves, err := f.module.ListPaymentMovements(ctx, MovementFilter{OrderNo: "E-20"}, nil, 10)
+	must(t, err)
+	if len(moves.Records) == 0 {
+		t.Fatal("沒有移動")
+	}
+	for _, r := range moves.Records {
+		if r.Currency != "USD" {
+			t.Fatalf("移動要帶入帳幣別 USD：%+v", r.Movement)
+		}
+	}
+}
+
+func TestListPaymentsCarriesTheOrderCurrencyOnThePaymentAndOnEveryOrder(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	ctx := context.Background()
+	f.paidPayment(t, "E-21", 120)
+	page, err := f.module.ListPayments(ctx, PaymentFilter{OrderNo: "E-21"}, nil, 10)
+	must(t, err)
+	if len(page.Records) != 1 || len(page.Records[0].Orders) != 1 {
+		t.Fatalf("records = %+v", page.Records)
+	}
+	rec := page.Records[0]
+	if rec.Currency != "TWD" || rec.Orders[0].Currency != "TWD" {
+		t.Fatalf("付款與底下的訂單應收要帶訂單幣別 TWD：%+v", rec)
+	}
+}
+
+func netIs(e OrderEarnings, want int64) bool { return e.NetAmount != nil && *e.NetAmount == want }
+
+func TestTheOrderEarningsHaveNoNetAmountBeforeTheSettlementFactsArrive(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	ctx := context.Background()
+	f.fake.HoldSettlement(true)
+	f.paidPayment(t, "E-22", 100)
+	f.release(t, "E-22")
+	got, err := f.module.OrderEarnings(ctx, 7, "E-22")
+	must(t, err)
+	if got.NetAmount != nil || got.Currency != "" || got.HoldReason != "PROCESSING" {
+		t.Fatalf("入帳幣別未定時不帶淨額：%+v", got)
 	}
 }

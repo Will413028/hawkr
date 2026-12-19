@@ -310,8 +310,8 @@
    "id": "order-earnings-net-ignores-the-reversals",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/earnings.go",
-   "old": "NetAmount: moved.Transferred - moved.Reversed",
-   "new": "NetAmount: moved.Transferred",
+   "old": "net := moved.Transferred - moved.Reversed",
+   "new": "net := moved.Transferred",
    "test": "internal/modules/payment ^TestARefundThatSucceededAndThenFailedAfterTheReversalIsTransferredBack$",
    "why": "訂單淨額不扣收回的金額，刪掉逐筆清單之後沒有別的地方會發現。"
   },

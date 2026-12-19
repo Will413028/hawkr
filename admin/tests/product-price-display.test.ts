@@ -20,10 +20,20 @@ test("兩端皆缺席時回佔位符而非空白或 undefined", () => {
 	assert.equal(formatProductPriceRange(null, null), "--");
 });
 
+test("USD 價格印自己的幣別與小數位", () => {
+	assert.equal(
+		formatProductPriceRange(
+			{ currencyCode: "USD", units: BigInt(5), nanos: 500_000_000 },
+			undefined,
+		),
+		"US$ 5.50",
+	);
+});
+
 test("表外幣別丟錯，不印成 NT$", () => {
 	assert.throws(() =>
 		formatProductPriceRange(
-			{ currencyCode: "USD", units: BigInt(5), nanos: 0 },
+			{ currencyCode: "JPY", units: BigInt(5), nanos: 0 },
 			undefined,
 		),
 	);

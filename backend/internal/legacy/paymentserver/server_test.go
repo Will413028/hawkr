@@ -28,9 +28,15 @@ type fakePayments struct {
 	closed      bool
 	closeErr    error
 	gotKeys     []string
+	released    int
+}
+
+func inCurrency(currency string) payment.OrderPayment {
+	return payment.OrderPayment{Order: payment.PaymentOrderReceivable{OrderNo: "O1", Currency: currency}}
 }
 
 func (f *fakePayments) ReleaseOrderSettlement(context.Context, string) (payment.SettlementRelease, error) {
+	f.released++
 	return f.transfer, f.transferErr
 }
 
@@ -104,7 +110,7 @@ func TestRefundStatusMapsEveryStateAndNeverInventsOne(t *testing.T) {
 func TestCreateRefundPassesTheKeyAndMarksOnlyAutoPrefixedKeysAsAutomatic(t *testing.T) {
 	t.Parallel()
 	for key, wantAuto := range map[string]bool{"AUTO:O1:O1": true, "C123-0": false} {
-		f := &fakePayments{refund: payment.PaymentRefund{RequestKey: key, OrderNo: "O1", Amount: 120, Status: payment.RefundPending, CreatedAt: created}}
+		f := &fakePayments{payment: inCurrency("TWD"), refund: payment.PaymentRefund{RequestKey: key, OrderNo: "O1", Amount: 120, Currency: "TWD", Status: payment.RefundPending, CreatedAt: created}}
 		resp, err := New(f).CreateRefund(context.Background(), connect.NewRequest(&pb.CreateRefundRequest{TradeNo: " O1 ", Amount: "120", Reason: "售後退款", RefundNo: key}))
 		if err != nil {
 			t.Fatal(err)
@@ -128,7 +134,7 @@ func TestCreateRefundRejectsABadRequestWithoutCallingTheModule(t *testing.T) {
 		"decimal amount":  {TradeNo: "O1", Amount: "1.5", RefundNo: "k"},
 		"empty amount":    {TradeNo: "O1", RefundNo: "k"},
 	} {
-		f := &fakePayments{}
+		f := &fakePayments{payment: inCurrency("TWD")}
 		resp, err := New(f).CreateRefund(context.Background(), connect.NewRequest(req))
 		if err != nil || resp.Msg.GetCode() != codeInvalidInput || f.gotRefund != (payment.RefundRequest{}) {
 			t.Errorf("%s: code=%d err=%v module=%+v", name, resp.Msg.GetCode(), err, f.gotRefund)
@@ -149,7 +155,7 @@ func TestModuleErrorsBecomeBusinessCodesOrGRPCErrors(t *testing.T) {
 		"unavailable":         {apperr.Unavailable("x"), 0, true},
 		"plain":               {errors.New("boom"), 0, true},
 	} {
-		f := &fakePayments{refundErr: tc.err}
+		f := &fakePayments{payment: inCurrency("TWD"), refundErr: tc.err}
 		resp, err := New(f).CreateRefund(context.Background(), connect.NewRequest(&pb.CreateRefundRequest{TradeNo: "O1", Amount: "10", RefundNo: "k"}))
 		if tc.wantGRPC {
 			if err == nil {
@@ -165,14 +171,14 @@ func TestModuleErrorsBecomeBusinessCodesOrGRPCErrors(t *testing.T) {
 
 func TestGrantPaymentRetriesUnmetPreconditionsAsGRPCErrorsButNotFoundIsABusinessCode(t *testing.T) {
 	t.Parallel()
-	ok, err := New(&fakePayments{transfer: payment.SettlementRelease{Amount: 300, ReleasedAt: created}}).GrantPayment(context.Background(), connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O1"}))
+	ok, err := New(&fakePayments{payment: inCurrency("TWD"), transfer: payment.SettlementRelease{Amount: 300, Currency: "TWD", ReleasedAt: created}}).GrantPayment(context.Background(), connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O1"}))
 	if err != nil || ok.Msg.GetCode() != 0 || ok.Msg.GetGrantOutcome() != "GRANTED" || ok.Msg.GetData().GetAmount() != "300" || ok.Msg.GetData().GetTradeNo() != "O1" || ok.Msg.GetData().GetGrantedAt() == "" {
 		t.Fatalf("success = %v, %v", ok, err)
 	}
-	if _, err := New(&fakePayments{transferErr: apperr.FailedPrecondition("seller account not enabled")}).GrantPayment(context.Background(), connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O1"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := New(&fakePayments{payment: inCurrency("TWD"), transferErr: apperr.FailedPrecondition("seller account not enabled")}).GrantPayment(context.Background(), connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O1"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("precondition error = %v, want a FailedPrecondition gRPC error so the order worker retries", err)
 	}
-	nf, err := New(&fakePayments{transferErr: apperr.NotFound("none")}).GrantPayment(context.Background(), connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O1"}))
+	nf, err := New(&fakePayments{payment: inCurrency("TWD"), transferErr: apperr.NotFound("none")}).GrantPayment(context.Background(), connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O1"}))
 	if err != nil || nf.Msg.GetCode() != 404 {
 		t.Fatalf("not found = %v, %v", nf, err)
 	}
@@ -185,7 +191,7 @@ func TestActivePaymentStatusHasNoDataWhenThereIsNoPaymentAndFailsClosedOnAnomaly
 		t.Fatalf("no payment = %v, %v", none, err)
 	}
 	paid := created.Add(time.Minute)
-	got, err := New(&fakePayments{payment: payment.OrderPayment{Payment: payment.Payment{BuyerID: 7, Amount: 99, Status: payment.PaymentSucceeded, PaidAt: &paid, CreatedAt: created}, Order: payment.PaymentOrderReceivable{OrderNo: "O1", Amount: 99}}}).
+	got, err := New(&fakePayments{payment: payment.OrderPayment{Payment: payment.Payment{BuyerID: 7, Amount: 99, Status: payment.PaymentSucceeded, PaidAt: &paid, CreatedAt: created}, Order: payment.PaymentOrderReceivable{OrderNo: "O1", Amount: 99, Currency: "TWD"}}}).
 		GetActivePaymentStatusByOrderNo(context.Background(), connect.NewRequest(&pb.GetActivePaymentStatusByOrderNoRequest{OrderNo: "O1"}))
 	d := got.Msg.GetData()
 	if err != nil || d.GetStatus() != "1" || d.GetTradeNo() != "O1" || d.GetBuyerId() != "7" || d.GetAmount() != "99" || d.GetPayTime() != strconv.FormatInt(paid.UnixMilli(), 10) || d.GetProviderStatus() != "SUCCEEDED" {
@@ -231,7 +237,7 @@ func TestClosePaymentByOrderNoReportsWhetherAJobWasQueued(t *testing.T) {
 
 func TestGetRefundIsKeyedByTheCallersKey(t *testing.T) {
 	t.Parallel()
-	f := &fakePayments{refund: payment.PaymentRefund{RequestKey: "C1-0", OrderNo: "O1", Amount: 5, Status: payment.RefundSucceeded, CreatedAt: created}}
+	f := &fakePayments{refund: payment.PaymentRefund{RequestKey: "C1-0", OrderNo: "O1", Amount: 5, Currency: "TWD", Status: payment.RefundSucceeded, CreatedAt: created}}
 	r, err := New(f).GetRefund(context.Background(), connect.NewRequest(&pb.GetRefundRequest{RefundNo: "C1-0"}))
 	if err != nil || f.gotKeys[0] != "C1-0" || r.Msg.GetData().GetStatus() != "2" || r.Msg.GetData().GetRefundNo() != "C1-0" {
 		t.Fatalf("%v, %v, keys=%v", r, err, f.gotKeys)
@@ -239,5 +245,38 @@ func TestGetRefundIsKeyedByTheCallersKey(t *testing.T) {
 	nf, err := New(&fakePayments{refundErr: apperr.NotFound("none")}).GetRefund(context.Background(), connect.NewRequest(&pb.GetRefundRequest{RefundNo: "x"}))
 	if err != nil || nf.Msg.GetCode() != 404 || nf.Msg.GetData() != nil {
 		t.Fatalf("not found = %v, %v", nf, err)
+	}
+}
+
+func TestEveryAmountPathRefusesAnOrderWhoseBookingUnitIsNotWhole(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	usd := inCurrency("USD")
+	usd.Order.Amount = 500
+	usd.Status = payment.PaymentSucceeded
+	f := &fakePayments{payment: usd, transfer: payment.SettlementRelease{Amount: 500, Currency: "USD", ReleasedAt: created}, refund: payment.PaymentRefund{RequestKey: "k", OrderNo: "O1", Amount: 500, Currency: "USD", Status: payment.RefundPending, CreatedAt: created}}
+	srv := New(f)
+
+	refund, err := srv.CreateRefund(ctx, connect.NewRequest(&pb.CreateRefundRequest{TradeNo: "O1", Amount: "5", RefundNo: "k"}))
+	if err != nil || refund.Msg.GetCode() != codeFailedPrecondition || refund.Msg.GetData() != nil || f.gotRefund != (payment.RefundRequest{}) {
+		t.Errorf("CreateRefund = %v, %v, module = %+v", refund, err, f.gotRefund)
+	}
+	if _, err := srv.GrantPayment(ctx, connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O1"})); connect.CodeOf(err) != connect.CodeFailedPrecondition || f.released != 0 {
+		t.Errorf("GrantPayment err = %v, released = %d", err, f.released)
+	}
+	if _, err := srv.GetRefund(ctx, connect.NewRequest(&pb.GetRefundRequest{RefundNo: "k"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("GetRefund err = %v", err)
+	}
+	if _, err := srv.GetActivePaymentStatusByOrderNo(ctx, connect.NewRequest(&pb.GetActivePaymentStatusByOrderNoRequest{OrderNo: "O1"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("GetActivePaymentStatusByOrderNo err = %v", err)
+	}
+}
+
+func TestAnUnknownCurrencyIsRefusedLikeANonWholeOne(t *testing.T) {
+	t.Parallel()
+	f := &fakePayments{payment: inCurrency("")}
+	resp, err := New(f).CreateRefund(context.Background(), connect.NewRequest(&pb.CreateRefundRequest{TradeNo: "O1", Amount: "5", RefundNo: "k"}))
+	if err != nil || resp.Msg.GetCode() != codeFailedPrecondition || f.gotRefund != (payment.RefundRequest{}) {
+		t.Fatalf("CreateRefund = %v, %v", resp, err)
 	}
 }

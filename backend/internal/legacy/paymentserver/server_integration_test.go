@@ -99,6 +99,7 @@ func setup(t *testing.T) *fixture {
 		PaymentOrders: orders{
 			"O-PAID": {OrderNo: "O-PAID", BuyerID: 11, StoreID: 7, Amount: 500, Payable: true, Description: "商品"},
 			"O-OPEN": {OrderNo: "O-OPEN", BuyerID: 12, StoreID: 7, Amount: 300, Payable: true, Description: "商品"},
+			"O-USD":  {OrderNo: "O-USD", BuyerID: 13, StoreID: 7, Amount: 500, Currency: "USD", Payable: true, Description: "商品"},
 		},
 	})
 	srv := httptest.NewUnstartedServer(nil)
@@ -131,13 +132,15 @@ func (f *fixture) count(t *testing.T, sql string, args ...any) int64 {
 	return n
 }
 
-func (f *fixture) paid(t *testing.T) {
+func (f *fixture) paid(t *testing.T) { f.paidOrder(t, 11, "O-PAID") }
+
+func (f *fixture) paidOrder(t *testing.T, buyerID int64, orderNo string) {
 	t.Helper()
 	ctx := context.Background()
-	p, err := f.module.CreatePayment(ctx, 11, []string{"O-PAID"})
+	p, err := f.module.CreatePayment(ctx, buyerID, []string{orderNo})
 	must(t, err)
 	var external string
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT external_payment_id FROM payment.payments WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-PAID')").Scan(&external))
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT external_payment_id FROM payment.payments WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = $1)", orderNo).Scan(&external))
 	must(t, f.fake.Settle(external, payment.PaymentStateSucceeded, f.now))
 	_, err = f.module.SyncPayment(ctx, p.ID)
 	must(t, err)
@@ -316,5 +319,28 @@ func TestClosePaymentByOrderNoQueuesACancelOnlyForAnUnpaidPayment(t *testing.T) 
 	must(t, f.module.CloseOrderPaymentAttempt(ctx, paymentID))
 	if n := f.count(t, "SELECT count(*) FROM payment.payments WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-OPEN') AND status = 'CANCELED'"); n != 1 {
 		t.Fatalf("the payment must be CANCELED after the close job runs")
+	}
+}
+
+func TestAStoreWhoseBookingUnitIsNotWholeIsRefusedOnEveryLegacyAmountPath(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	f.paidOrder(t, 13, "O-USD")
+	f.enableSeller(t)
+
+	refund, err := f.client.CreateRefund(ctx, connect.NewRequest(&pb.CreateRefundRequest{TradeNo: "O-USD", Amount: "100", RefundNo: "U1-0"}))
+	must(t, err)
+	if refund.Msg.GetCode() != 428 || refund.Msg.GetData() != nil || f.count(t, "SELECT count(*) FROM payment.refunds") != 0 {
+		t.Fatalf("refund = %v", refund.Msg)
+	}
+	if _, err := f.client.GrantPayment(ctx, connect.NewRequest(&pb.GrantPaymentRequest{OrderNo: "O-USD"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("grant err = %v", err)
+	}
+	if n := f.count(t, "SELECT count(*) FROM payment.payment_orders WHERE order_no = 'O-USD' AND released_at IS NOT NULL"); n != 0 {
+		t.Fatalf("a refused grant must not release the order")
+	}
+	if _, err := f.client.GetActivePaymentStatusByOrderNo(ctx, connect.NewRequest(&pb.GetActivePaymentStatusByOrderNoRequest{OrderNo: "O-USD"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("read err = %v", err)
 	}
 }

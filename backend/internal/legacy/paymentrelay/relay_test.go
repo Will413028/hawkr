@@ -82,7 +82,7 @@ func check(t *testing.T, a rabbitmq.PublishArgs, payload map[string]any, key str
 func changed(status payment.PaymentStatus) payment.PaymentChanged {
 	return payment.PaymentChanged{
 		OccurredAt: occurred, PaymentID: uuid.NewV7(), BuyerID: 7, Amount: 350, Provider: "stripe",
-		Orders: []payment.PaymentOrderReceivable{{ID: uuid.NewV7(), OrderNo: "O20261124001", StoreID: 91, Amount: 350}},
+		Orders: []payment.PaymentOrderReceivable{{ID: uuid.NewV7(), OrderNo: "O20261124001", StoreID: 91, Amount: 350, Currency: "TWD"}},
 		Status: status, Previous: payment.PaymentAwaitingPayment,
 	}
 }
@@ -92,7 +92,7 @@ func TestAPaymentOfTwoOrdersRelaysOneMessagePerOrderWithItsOwnAmount(t *testing.
 	e := changed(payment.PaymentSucceeded)
 	e.PaidAt = &paidAt
 	e.Amount = 350
-	e.Orders = []payment.PaymentOrderReceivable{{OrderNo: "OA", StoreID: 91, Amount: 100}, {OrderNo: "OB", StoreID: 92, Amount: 250}}
+	e.Orders = []payment.PaymentOrderReceivable{{OrderNo: "OA", StoreID: 91, Amount: 100, Currency: "TWD"}, {OrderNo: "OB", StoreID: 92, Amount: 250, Currency: "TWD"}}
 	q := &recordingJobs{}
 	if err := OnPaymentChanged(q)(context.Background(), e); err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestPaymentClosedWire(t *testing.T) {
 
 func refundChanged(status payment.PaymentRefundStatus) payment.RefundChanged {
 	return payment.RefundChanged{
-		OccurredAt: occurred, RefundID: uuid.NewV7(), PaymentID: uuid.NewV7(), OrderNo: "O20261124001", StoreID: 91, BuyerID: 7, Amount: 120,
+		OccurredAt: occurred, RefundID: uuid.NewV7(), PaymentID: uuid.NewV7(), OrderNo: "O20261124001", StoreID: 91, BuyerID: 7, Amount: 120, Currency: "TWD",
 		RequestKey: "C77-0", Status: status, Previous: payment.RefundRefunding,
 	}
 }
@@ -274,5 +274,30 @@ func TestRoutingKeysMatchEventsCSV(t *testing.T) {
 	}
 	if len(sent) != 5 {
 		t.Errorf("relay sent %d distinct routing keys, want 5: %v", len(sent), sent)
+	}
+}
+
+func TestAnOrderWhoseBookingUnitIsNotWholeIsNeverRelayedAndFailsTheJob(t *testing.T) {
+	t.Parallel()
+	q := &recordingJobs{}
+	e := changed(payment.PaymentSucceeded)
+	e.PaidAt = &paidAt
+	e.Orders = []payment.PaymentOrderReceivable{{OrderNo: "OA", StoreID: 91, Amount: 100, Currency: "TWD"}, {OrderNo: "OB", StoreID: 92, Amount: 250, Currency: "USD"}}
+	if err := OnPaymentChanged(q)(context.Background(), e); err == nil {
+		t.Fatal("a USD order must fail the relay instead of publishing a whole-unit amount")
+	}
+	if len(q.args) != 0 {
+		t.Fatalf("nothing may be published when any order is refused, got %d", len(q.args))
+	}
+	for _, status := range []payment.PaymentRefundStatus{payment.RefundSucceeded, payment.RefundFailed} {
+		r := refundChanged(status)
+		r.Currency = "USD"
+		if err := OnRefundChanged(q)(context.Background(), r); err == nil || len(q.args) != 0 {
+			t.Fatalf("%s: err=%v published=%d", status, err, len(q.args))
+		}
+		r.Currency = ""
+		if err := OnRefundChanged(q)(context.Background(), r); err == nil || len(q.args) != 0 {
+			t.Fatalf("%s without a currency: err=%v published=%d", status, err, len(q.args))
+		}
 	}
 }

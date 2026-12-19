@@ -9,6 +9,7 @@ import "hawkr/payment/v1alpha1/payment.proto";
 import "google/api/field_behavior.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
 
 // PaymentAdminService 只有管理員能呼叫。
 service PaymentAdminService {
@@ -148,8 +149,7 @@ message PaymentOrder {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   string order_no = 2;
   string store_id = 3;
-  // 這張訂單的應收金額（訂單的整數金額，不帶幣別）。
-  int64 amount = 4;
+  google.type.Money amount = 4;
 }
 
 // Payment 是後台看到的付款（含金流商的外部 ID 與失敗原因）：一筆付款（一個金流商付款物件）對 orders 底下 N 張訂單應收（過渡期 N 是 1）。
@@ -158,8 +158,7 @@ message Payment {
   reserved 2, 3;
   reserved "order_no", "store_id";
   string buyer_id = 4;
-  // 付款金額（各訂單應收的總額，不帶幣別）。
-  int64 amount = 5;
+  google.type.Money amount = 5;
   // 金流商的代碼（例如 stripe）。
   string provider = 6;
   hawkr.payment.v1alpha1.PaymentStatus status = 7;
@@ -185,7 +184,7 @@ message PaymentMovement {
   string store_id = 5;
   hawkr.payment.v1alpha1.PaymentMovementKind kind = 6;
   string target_movement_id = 7;
-  int64 amount = 8;
+  google.type.Money amount = 8;
   hawkr.payment.v1alpha1.PaymentMovementStatus status = 9;
   string external_id = 10;
   string failure_reason = 11;
@@ -198,7 +197,7 @@ message PaymentRefund {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   string payment_id = 2;
   string order_no = 3;
-  int64 amount = 4;
+  google.type.Money amount = 4;
   // 是否為自動退款（訂單已不可付時由系統發起）。
   bool auto = 5;
   hawkr.payment.v1alpha1.PaymentRefundStatus status = 6;
@@ -247,7 +246,7 @@ message BlockedSettlement {
   string payment_id = 4;
   hawkr.payment.v1alpha1.SettlementBlockedReason reason = 5;
   google.protobuf.Timestamp blocked_time = 6;
-  optional int64 outstanding_amount = 7;
+  google.type.Money outstanding_amount = 7;
   optional PaymentMovement last_refused_movement = 8;
 }
 

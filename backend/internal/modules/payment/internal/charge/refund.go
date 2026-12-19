@@ -154,7 +154,7 @@ func (s *Service) refundable(pay store.PaymentPayment) bool {
 
 func toRefund(r store.PaymentRefund) model.Refund {
 	out := model.Refund{
-		ID: r.ID, PaymentOrderID: r.PaymentOrderID, RequestKey: r.RequestKey, Amount: r.Amount, Auto: r.Auto,
+		ID: r.ID, PaymentOrderID: r.PaymentOrderID, RequestKey: r.RequestKey, Amount: r.Amount, Currency: r.Currency, Auto: r.Auto,
 		Status: model.RefundStatus(r.Status), CreatedAt: r.CreatedAt,
 	}
 	if r.FailureReason != nil {
@@ -367,7 +367,7 @@ func (s *Service) publishRefundResult(ctx context.Context, q *store.Queries, r s
 		return err
 	}
 	if err := events.Publish(ctx, s.d.Events, model.RefundChanged{
-		OccurredAt: r.UpdatedAt, RefundID: r.ID, PaymentID: pay.ID, OrderNo: order.OrderNo, StoreID: order.StoreID, BuyerID: pay.BuyerID, Amount: r.Amount,
+		OccurredAt: r.UpdatedAt, RefundID: r.ID, PaymentID: pay.ID, OrderNo: order.OrderNo, StoreID: order.StoreID, BuyerID: pay.BuyerID, Amount: r.Amount, Currency: r.Currency,
 		Auto: r.Auto, RequestKey: r.RequestKey, Status: model.RefundStatus(r.Status), Previous: previous, FailureReason: derefString(r.FailureReason),
 	}); err != nil {
 		return err

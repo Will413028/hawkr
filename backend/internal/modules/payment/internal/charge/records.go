@@ -64,7 +64,7 @@ func (s *Service) ListPayments(ctx context.Context, f model.PaymentFilter, after
 	}
 	ordersOf := make(map[uuid.UUID][]store.PaymentPaymentOrder, len(rows))
 	for _, o := range orderRows {
-		ordersOf[o.PaymentID] = append(ordersOf[o.PaymentID], store.PaymentPaymentOrder{ID: o.ID, PaymentID: o.PaymentID, OrderNo: o.OrderNo, StoreID: o.StoreID, Amount: o.Amount})
+		ordersOf[o.PaymentID] = append(ordersOf[o.PaymentID], store.PaymentPaymentOrder{ID: o.ID, PaymentID: o.PaymentID, OrderNo: o.OrderNo, StoreID: o.StoreID, Amount: o.Amount, Currency: o.Currency})
 	}
 	out := model.PaymentRecordPage{Records: make([]model.PaymentRecord, len(rows))}
 	for i, r := range rows {
@@ -106,7 +106,7 @@ func (s *Service) ListMovements(ctx context.Context, f model.MovementFilter, aft
 	for i, r := range rows {
 		out.Records[i] = model.MovementRecord{
 			Movement: model.Movement{
-				ID: r.ID, PaymentOrderID: r.PaymentOrderID, StoreID: r.StoreID, Kind: model.MovementKind(r.Kind), TargetMovementID: r.TargetMovementID, Amount: r.Amount,
+				ID: r.ID, PaymentOrderID: r.PaymentOrderID, StoreID: r.StoreID, Kind: model.MovementKind(r.Kind), TargetMovementID: r.TargetMovementID, Amount: r.Amount, Currency: r.Currency,
 				Status: model.MovementStatus(r.Status), FailureReason: derefString(r.FailureReason), ProviderErrorCode: derefString(r.ProviderErrorCode), CreatedAt: r.CreatedAt,
 			},
 			PaymentID: r.PaymentID, OrderNo: r.OrderNo, ExternalID: derefString(r.ExternalID),
@@ -120,7 +120,7 @@ func (s *Service) ListMovements(ctx context.Context, f model.MovementFilter, aft
 
 func toMovement(m store.PaymentMovement, storeID int64) model.Movement {
 	return model.Movement{
-		ID: m.ID, PaymentOrderID: m.PaymentOrderID, StoreID: storeID, Kind: model.MovementKind(m.Kind), TargetMovementID: m.TargetMovementID, Amount: m.Amount,
+		ID: m.ID, PaymentOrderID: m.PaymentOrderID, StoreID: storeID, Kind: model.MovementKind(m.Kind), TargetMovementID: m.TargetMovementID, Amount: m.Amount, Currency: m.Currency,
 		Status: model.MovementStatus(m.Status), FailureReason: derefString(m.FailureReason), ProviderErrorCode: derefString(m.ProviderErrorCode), CreatedAt: m.CreatedAt,
 	}
 }
@@ -185,6 +185,9 @@ func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSet
 			return model.BlockedSettlementPage{}, err
 		}
 		item.Outstanding = outstanding
+		if outstanding != nil {
+			item.SettlementCurrency = derefString(order.SettlementCurrency)
+		}
 		out.Settlements[i] = item
 	}
 	if more && len(rows) > 0 {
@@ -222,7 +225,7 @@ func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *
 	for i, r := range rows {
 		rec := model.RefundRecord{
 			Refund: model.Refund{
-				ID: r.ID, PaymentOrderID: r.PaymentOrderID, OrderNo: r.OrderNo, RequestKey: r.RequestKey, Amount: r.Amount, Auto: r.Auto, Status: model.RefundStatus(r.Status),
+				ID: r.ID, PaymentOrderID: r.PaymentOrderID, OrderNo: r.OrderNo, RequestKey: r.RequestKey, Amount: r.Amount, Currency: r.Currency, Auto: r.Auto, Status: model.RefundStatus(r.Status),
 				CreatedAt: r.CreatedAt,
 			},
 			PaymentID: r.PaymentID,

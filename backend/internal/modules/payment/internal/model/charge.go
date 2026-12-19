@@ -61,6 +61,7 @@ type Movement struct {
 	Kind             MovementKind
 	TargetMovementID *uuid.UUID
 	Amount           int64
+	Currency         string
 	Status           MovementStatus
 
 	FailureReason     string
@@ -92,6 +93,7 @@ func SettleBlockedReasonValues() []SettleBlockedReason {
 
 type SettlementRelease struct {
 	Amount     int64
+	Currency   string
 	ReleasedAt time.Time
 }
 
@@ -114,16 +116,18 @@ func RefundStatusValues() []RefundStatus {
 }
 
 type PaymentOrder struct {
-	ID      uuid.UUID
-	OrderNo string
-	StoreID int64
-	Amount  int64
+	ID       uuid.UUID
+	OrderNo  string
+	StoreID  int64
+	Amount   int64
+	Currency string
 }
 
 type Payment struct {
 	ID        uuid.UUID
 	BuyerID   int64
 	Amount    int64
+	Currency  string
 	Provider  string
 	Status    PaymentStatus
 	PaidAt    *time.Time
@@ -210,6 +214,7 @@ type Refund struct {
 	OrderNo    string
 	RequestKey string
 	Amount     int64
+	Currency   string
 	Auto       bool
 	Status     RefundStatus
 
@@ -225,6 +230,7 @@ type RefundChanged struct {
 	StoreID       int64
 	BuyerID       int64
 	Amount        int64
+	Currency      string
 	Auto          bool
 	RequestKey    string
 	Status        RefundStatus

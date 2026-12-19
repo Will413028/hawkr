@@ -68,7 +68,8 @@ type BlockedSettlement struct {
 	Reason         SettleBlockedReason
 	BlockedAt      time.Time
 
-	Outstanding *int64
+	Outstanding        *int64
+	SettlementCurrency string
 
 	LastRefused *Movement
 }
@@ -110,7 +111,8 @@ const (
 )
 
 type OrderEarnings struct {
-	NetAmount int64
+	NetAmount *int64
+	Currency  string
 
 	Outstanding *int64
 	HoldReason  EarningsHoldReason

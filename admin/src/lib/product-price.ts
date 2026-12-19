@@ -1,9 +1,12 @@
-import { type MoneyValue, moneyToNumber } from "@hawkr/api/proto/money";
+import {
+	formatMoney,
+	type MoneyValue,
+	moneyToMinor,
+} from "@hawkr/api/proto/money";
 
-function positiveAmount(raw?: MoneyValue | null): number | null {
+function positiveAmount(raw?: MoneyValue | null): MoneyValue | null {
 	if (!raw) return null;
-	const n = moneyToNumber(raw);
-	return n > 0 ? n : null;
+	return moneyToMinor(raw) > BigInt(0) ? raw : null;
 }
 
 export function formatProductPriceRange(
@@ -14,8 +17,8 @@ export function formatProductPriceRange(
 	const maxN = positiveAmount(max);
 	if (minN === null && maxN === null) return "--";
 	if (minN === null || maxN === null) {
-		return `NT$ ${(minN ?? maxN)?.toLocaleString()}`;
+		return formatMoney((minN ?? maxN) as MoneyValue);
 	}
-	if (minN === maxN) return `NT$ ${minN.toLocaleString()}`;
-	return `NT$ ${minN.toLocaleString()} - NT$ ${maxN.toLocaleString()}`;
+	if (moneyToMinor(minN) === moneyToMinor(maxN)) return formatMoney(minN);
+	return `${formatMoney(minN)} - ${formatMoney(maxN)}`;
 }

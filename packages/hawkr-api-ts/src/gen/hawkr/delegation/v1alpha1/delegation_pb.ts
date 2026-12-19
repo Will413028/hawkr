@@ -8,383 +8,392 @@ import { enumDesc, fileDesc } from "@bufbuild/protobuf/codegenv2";
 /**
  * Describes the file hawkr/delegation/v1alpha1/delegation.proto.
  */
-export const file_hawkr_delegation_v1alpha1_delegation: GenFile = /*@__PURE__*/
-  fileDesc("CipoYXdrci9kZWxlZ2F0aW9uL3YxYWxwaGExL2RlbGVnYXRpb24ucHJvdG8SGWhhd2tyLmRlbGVnYXRpb24udjFhbHBoYTEq2wYKC0F1ZGl0QWN0aW9uEhwKGEFVRElUX0FDVElPTl9VTlNQRUNJRklFRBAAEiIKHkFVRElUX0FDVElPTl9TVE9SRUZST05UX1VQREFURRABEicKI0FVRElUX0FDVElPTl9TVE9SRUZST05UX0xPR09fVVBEQVRFEAISKAokQVVESVRfQUNUSU9OX1NUT1JFRlJPTlRfQ09WRVJfVVBEQVRFEAMSHwobQVVESVRfQUNUSU9OX1BST0RVQ1RfQ1JFQVRFEAQSHwobQVVESVRfQUNUSU9OX1BST0RVQ1RfVVBEQVRFEAUSIAocQVVESVRfQUNUSU9OX1BST0RVQ1RfUFVCTElTSBAGEiIKHkFVRElUX0FDVElPTl9QUk9EVUNUX1VOUFVCTElTSBAHEigKJEFVRElUX0FDVElPTl9QUk9EVUNUX0JBVENIX1VOUFVCTElTSBAIEh8KG0FVRElUX0FDVElPTl9QUk9EVUNUX0RFTEVURRAJEiUKIUFVRElUX0FDVElPTl9QUk9EVUNUX1NUT0NLX0FESlVTVBAKEiIKHkFVRElUX0FDVElPTl9QUk9EVUNUX1NUT0NLX1NFVBALEh4KGkFVRElUX0FDVElPTl9QUk9EVUNUX0RSQUZUEAwSHAoYQVVESVRfQUNUSU9OX1BPU1RfQ1JFQVRFEA0SHAoYQVVESVRfQUNUSU9OX1BPU1RfVVBEQVRFEA4SHQoZQVVESVRfQUNUSU9OX1BPU1RfUFVCTElTSBAPEh8KG0FVRElUX0FDVElPTl9QT1NUX1VOUFVCTElTSBAQEh4KGkFVRElUX0FDVElPTl9QT1NUX1NDSEVEVUxFEBESIQodQVVESVRfQUNUSU9OX09SREVSX1BJSV9SRVZFQUwQEhIgChxBVURJVF9BQ1RJT05fU1RPUkVGUk9OVF9SRUFEEBMSHQoZQVVESVRfQUNUSU9OX1BST0RVQ1RfUkVBRBAUEhoKFkFVRElUX0FDVElPTl9QT1NUX1JFQUQQFRIbChdBVURJVF9BQ1RJT05fT1JERVJfUkVBRBAWEiEKHUFVRElUX0FDVElPTl9BVURJVF9DT1JSRUNUSU9OEBcSHQoZQVVESVRfQUNUSU9OX01FRElBX1VQTE9BRBAYKvUCCgpDYXBhYmlsaXR5EhoKFkNBUEFCSUxJVFlfVU5TUEVDSUZJRUQQABIeChpDQVBBQklMSVRZX1NUT1JFRlJPTlRfUkVBRBABEh8KG0NBUEFCSUxJVFlfU1RPUkVGUk9OVF9XUklURRACEhwKGENBUEFCSUxJVFlfUFJPRFVDVFNfUkVBRBADEh0KGUNBUEFCSUxJVFlfUFJPRFVDVFNfV1JJVEUQBBIfChtDQVBBQklMSVRZX1BST0RVQ1RTX1BVQkxJU0gQBRIeChpDQVBBQklMSVRZX1BST0RVQ1RTX0RFTEVURRAGEhkKFUNBUEFCSUxJVFlfUE9TVFNfUkVBRBAHEhoKFkNBUEFCSUxJVFlfUE9TVFNfV1JJVEUQCBIcChhDQVBBQklMSVRZX1BPU1RTX1BVQkxJU0gQCRIaChZDQVBBQklMSVRZX09SREVSU19SRUFEEAoSGwoXQ0FQQUJJTElUWV9NRURJQV9VUExPQUQQCyrZAQoRQXVkaXRSZXNvdXJjZVR5cGUSIwofQVVESVRfUkVTT1VSQ0VfVFlQRV9VTlNQRUNJRklFRBAAEiIKHkFVRElUX1JFU09VUkNFX1RZUEVfU1RPUkVGUk9OVBABEh8KG0FVRElUX1JFU09VUkNFX1RZUEVfUFJPRFVDVBACEhwKGEFVRElUX1JFU09VUkNFX1RZUEVfUE9TVBADEh0KGUFVRElUX1JFU09VUkNFX1RZUEVfT1JERVIQBBIdChlBVURJVF9SRVNPVVJDRV9UWVBFX01FRElBEAUqZwoJUmlza0xldmVsEhoKFlJJU0tfTEVWRUxfVU5TUEVDSUZJRUQQABISCg5SSVNLX0xFVkVMX0xPVxABEhUKEVJJU0tfTEVWRUxfTUVESVVNEAISEwoPUklTS19MRVZFTF9ISUdIEAMqlQEKC0F1ZGl0UmVzdWx0EhwKGEFVRElUX1JFU1VMVF9VTlNQRUNJRklFRBAAEhgKFEFVRElUX1JFU1VMVF9QRU5ESU5HEAESGgoWQVVESVRfUkVTVUxUX1NVQ0NFRURFRBACEhcKE0FVRElUX1JFU1VMVF9GQUlMRUQQAxIZChVBVURJVF9SRVNVTFRfUkVQTEFZRUQQBCqxAQoQRGVsZWdhdGlvblJlYXNvbhIhCh1ERUxFR0FUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiQKIERFTEVHQVRJT05fUkVBU09OX1NFTExFUl9SRVFVRVNUEAESKgomREVMRUdBVElPTl9SRUFTT05fUExBVEZPUk1fTUFJTlRFTkFOQ0UQAhIoCiRERUxFR0FUSU9OX1JFQVNPTl9DT05URU5UX0dPVkVSTkFOQ0UQAyqRAQoQRGVsZWdhdGlvblN0YXR1cxIhCh1ERUxFR0FUSU9OX1NUQVRVU19VTlNQRUNJRklFRBAAEhwKGERFTEVHQVRJT05fU1RBVFVTX0FDVElWRRABEh0KGURFTEVHQVRJT05fU1RBVFVTX0VYUElSRUQQAhIdChlERUxFR0FUSU9OX1NUQVRVU19SRVZPS0VEEANiBnByb3RvMw");
+export const file_hawkr_delegation_v1alpha1_delegation: GenFile =
+	/*@__PURE__*/
+	fileDesc(
+		"CipoYXdrci9kZWxlZ2F0aW9uL3YxYWxwaGExL2RlbGVnYXRpb24ucHJvdG8SGWhhd2tyLmRlbGVnYXRpb24udjFhbHBoYTEq2wYKC0F1ZGl0QWN0aW9uEhwKGEFVRElUX0FDVElPTl9VTlNQRUNJRklFRBAAEiIKHkFVRElUX0FDVElPTl9TVE9SRUZST05UX1VQREFURRABEicKI0FVRElUX0FDVElPTl9TVE9SRUZST05UX0xPR09fVVBEQVRFEAISKAokQVVESVRfQUNUSU9OX1NUT1JFRlJPTlRfQ09WRVJfVVBEQVRFEAMSHwobQVVESVRfQUNUSU9OX1BST0RVQ1RfQ1JFQVRFEAQSHwobQVVESVRfQUNUSU9OX1BST0RVQ1RfVVBEQVRFEAUSIAocQVVESVRfQUNUSU9OX1BST0RVQ1RfUFVCTElTSBAGEiIKHkFVRElUX0FDVElPTl9QUk9EVUNUX1VOUFVCTElTSBAHEigKJEFVRElUX0FDVElPTl9QUk9EVUNUX0JBVENIX1VOUFVCTElTSBAIEh8KG0FVRElUX0FDVElPTl9QUk9EVUNUX0RFTEVURRAJEiUKIUFVRElUX0FDVElPTl9QUk9EVUNUX1NUT0NLX0FESlVTVBAKEiIKHkFVRElUX0FDVElPTl9QUk9EVUNUX1NUT0NLX1NFVBALEh4KGkFVRElUX0FDVElPTl9QUk9EVUNUX0RSQUZUEAwSHAoYQVVESVRfQUNUSU9OX1BPU1RfQ1JFQVRFEA0SHAoYQVVESVRfQUNUSU9OX1BPU1RfVVBEQVRFEA4SHQoZQVVESVRfQUNUSU9OX1BPU1RfUFVCTElTSBAPEh8KG0FVRElUX0FDVElPTl9QT1NUX1VOUFVCTElTSBAQEh4KGkFVRElUX0FDVElPTl9QT1NUX1NDSEVEVUxFEBESIQodQVVESVRfQUNUSU9OX09SREVSX1BJSV9SRVZFQUwQEhIgChxBVURJVF9BQ1RJT05fU1RPUkVGUk9OVF9SRUFEEBMSHQoZQVVESVRfQUNUSU9OX1BST0RVQ1RfUkVBRBAUEhoKFkFVRElUX0FDVElPTl9QT1NUX1JFQUQQFRIbChdBVURJVF9BQ1RJT05fT1JERVJfUkVBRBAWEiEKHUFVRElUX0FDVElPTl9BVURJVF9DT1JSRUNUSU9OEBcSHQoZQVVESVRfQUNUSU9OX01FRElBX1VQTE9BRBAYKvUCCgpDYXBhYmlsaXR5EhoKFkNBUEFCSUxJVFlfVU5TUEVDSUZJRUQQABIeChpDQVBBQklMSVRZX1NUT1JFRlJPTlRfUkVBRBABEh8KG0NBUEFCSUxJVFlfU1RPUkVGUk9OVF9XUklURRACEhwKGENBUEFCSUxJVFlfUFJPRFVDVFNfUkVBRBADEh0KGUNBUEFCSUxJVFlfUFJPRFVDVFNfV1JJVEUQBBIfChtDQVBBQklMSVRZX1BST0RVQ1RTX1BVQkxJU0gQBRIeChpDQVBBQklMSVRZX1BST0RVQ1RTX0RFTEVURRAGEhkKFUNBUEFCSUxJVFlfUE9TVFNfUkVBRBAHEhoKFkNBUEFCSUxJVFlfUE9TVFNfV1JJVEUQCBIcChhDQVBBQklMSVRZX1BPU1RTX1BVQkxJU0gQCRIaChZDQVBBQklMSVRZX09SREVSU19SRUFEEAoSGwoXQ0FQQUJJTElUWV9NRURJQV9VUExPQUQQCyrZAQoRQXVkaXRSZXNvdXJjZVR5cGUSIwofQVVESVRfUkVTT1VSQ0VfVFlQRV9VTlNQRUNJRklFRBAAEiIKHkFVRElUX1JFU09VUkNFX1RZUEVfU1RPUkVGUk9OVBABEh8KG0FVRElUX1JFU09VUkNFX1RZUEVfUFJPRFVDVBACEhwKGEFVRElUX1JFU09VUkNFX1RZUEVfUE9TVBADEh0KGUFVRElUX1JFU09VUkNFX1RZUEVfT1JERVIQBBIdChlBVURJVF9SRVNPVVJDRV9UWVBFX01FRElBEAUqZwoJUmlza0xldmVsEhoKFlJJU0tfTEVWRUxfVU5TUEVDSUZJRUQQABISCg5SSVNLX0xFVkVMX0xPVxABEhUKEVJJU0tfTEVWRUxfTUVESVVNEAISEwoPUklTS19MRVZFTF9ISUdIEAMqlQEKC0F1ZGl0UmVzdWx0EhwKGEFVRElUX1JFU1VMVF9VTlNQRUNJRklFRBAAEhgKFEFVRElUX1JFU1VMVF9QRU5ESU5HEAESGgoWQVVESVRfUkVTVUxUX1NVQ0NFRURFRBACEhcKE0FVRElUX1JFU1VMVF9GQUlMRUQQAxIZChVBVURJVF9SRVNVTFRfUkVQTEFZRUQQBCqxAQoQRGVsZWdhdGlvblJlYXNvbhIhCh1ERUxFR0FUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEiQKIERFTEVHQVRJT05fUkVBU09OX1NFTExFUl9SRVFVRVNUEAESKgomREVMRUdBVElPTl9SRUFTT05fUExBVEZPUk1fTUFJTlRFTkFOQ0UQAhIoCiRERUxFR0FUSU9OX1JFQVNPTl9DT05URU5UX0dPVkVSTkFOQ0UQAyqRAQoQRGVsZWdhdGlvblN0YXR1cxIhCh1ERUxFR0FUSU9OX1NUQVRVU19VTlNQRUNJRklFRBAAEhwKGERFTEVHQVRJT05fU1RBVFVTX0FDVElWRRABEh0KGURFTEVHQVRJT05fU1RBVFVTX0VYUElSRUQQAhIdChlERUxFR0FUSU9OX1NUQVRVU19SRVZPS0VEEANiBnByb3RvMw",
+	);
 
 /**
  * @generated from enum hawkr.delegation.v1alpha1.AuditAction
  */
 export enum AuditAction {
-  /**
-   * @generated from enum value: AUDIT_ACTION_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_STOREFRONT_UPDATE = 1;
-   */
-  STOREFRONT_UPDATE = 1,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_STOREFRONT_UPDATE = 1;
+	 */
+	STOREFRONT_UPDATE = 1,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_STOREFRONT_LOGO_UPDATE = 2;
-   */
-  STOREFRONT_LOGO_UPDATE = 2,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_STOREFRONT_LOGO_UPDATE = 2;
+	 */
+	STOREFRONT_LOGO_UPDATE = 2,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_STOREFRONT_COVER_UPDATE = 3;
-   */
-  STOREFRONT_COVER_UPDATE = 3,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_STOREFRONT_COVER_UPDATE = 3;
+	 */
+	STOREFRONT_COVER_UPDATE = 3,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_PRODUCT_CREATE = 4;
-   */
-  PRODUCT_CREATE = 4,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_PRODUCT_CREATE = 4;
+	 */
+	PRODUCT_CREATE = 4,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_PRODUCT_UPDATE = 5;
-   */
-  PRODUCT_UPDATE = 5,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_PRODUCT_UPDATE = 5;
+	 */
+	PRODUCT_UPDATE = 5,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_PRODUCT_PUBLISH = 6;
-   */
-  PRODUCT_PUBLISH = 6,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_PRODUCT_PUBLISH = 6;
+	 */
+	PRODUCT_PUBLISH = 6,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_PRODUCT_UNPUBLISH = 7;
-   */
-  PRODUCT_UNPUBLISH = 7,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_PRODUCT_UNPUBLISH = 7;
+	 */
+	PRODUCT_UNPUBLISH = 7,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH = 8;
-   */
-  PRODUCT_BATCH_UNPUBLISH = 8,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH = 8;
+	 */
+	PRODUCT_BATCH_UNPUBLISH = 8,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_PRODUCT_DELETE = 9;
-   */
-  PRODUCT_DELETE = 9,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_PRODUCT_DELETE = 9;
+	 */
+	PRODUCT_DELETE = 9,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_PRODUCT_STOCK_ADJUST = 10;
-   */
-  PRODUCT_STOCK_ADJUST = 10,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_PRODUCT_STOCK_ADJUST = 10;
+	 */
+	PRODUCT_STOCK_ADJUST = 10,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_PRODUCT_STOCK_SET = 11;
-   */
-  PRODUCT_STOCK_SET = 11,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_PRODUCT_STOCK_SET = 11;
+	 */
+	PRODUCT_STOCK_SET = 11,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_PRODUCT_DRAFT = 12;
-   */
-  PRODUCT_DRAFT = 12,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_PRODUCT_DRAFT = 12;
+	 */
+	PRODUCT_DRAFT = 12,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_POST_CREATE = 13;
-   */
-  POST_CREATE = 13,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_POST_CREATE = 13;
+	 */
+	POST_CREATE = 13,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_POST_UPDATE = 14;
-   */
-  POST_UPDATE = 14,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_POST_UPDATE = 14;
+	 */
+	POST_UPDATE = 14,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_POST_PUBLISH = 15;
-   */
-  POST_PUBLISH = 15,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_POST_PUBLISH = 15;
+	 */
+	POST_PUBLISH = 15,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_POST_UNPUBLISH = 16;
-   */
-  POST_UNPUBLISH = 16,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_POST_UNPUBLISH = 16;
+	 */
+	POST_UNPUBLISH = 16,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_POST_SCHEDULE = 17;
-   */
-  POST_SCHEDULE = 17,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_POST_SCHEDULE = 17;
+	 */
+	POST_SCHEDULE = 17,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_ORDER_PII_REVEAL = 18;
-   */
-  ORDER_PII_REVEAL = 18,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_ORDER_PII_REVEAL = 18;
+	 */
+	ORDER_PII_REVEAL = 18,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_STOREFRONT_READ = 19;
-   */
-  STOREFRONT_READ = 19,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_STOREFRONT_READ = 19;
+	 */
+	STOREFRONT_READ = 19,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_PRODUCT_READ = 20;
-   */
-  PRODUCT_READ = 20,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_PRODUCT_READ = 20;
+	 */
+	PRODUCT_READ = 20,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_POST_READ = 21;
-   */
-  POST_READ = 21,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_POST_READ = 21;
+	 */
+	POST_READ = 21,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_ORDER_READ = 22;
-   */
-  ORDER_READ = 22,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_ORDER_READ = 22;
+	 */
+	ORDER_READ = 22,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_AUDIT_CORRECTION = 23;
-   */
-  AUDIT_CORRECTION = 23,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_AUDIT_CORRECTION = 23;
+	 */
+	AUDIT_CORRECTION = 23,
 
-  /**
-   * @generated from enum value: AUDIT_ACTION_MEDIA_UPLOAD = 24;
-   */
-  MEDIA_UPLOAD = 24,
+	/**
+	 * @generated from enum value: AUDIT_ACTION_MEDIA_UPLOAD = 24;
+	 */
+	MEDIA_UPLOAD = 24,
 }
 
 /**
  * Describes the enum hawkr.delegation.v1alpha1.AuditAction.
  */
-export const AuditActionSchema: GenEnum<AuditAction> = /*@__PURE__*/
-  enumDesc(file_hawkr_delegation_v1alpha1_delegation, 0);
+export const AuditActionSchema: GenEnum<AuditAction> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_delegation_v1alpha1_delegation, 0);
 
 /**
  * @generated from enum hawkr.delegation.v1alpha1.Capability
  */
 export enum Capability {
-  /**
-   * @generated from enum value: CAPABILITY_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: CAPABILITY_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: CAPABILITY_STOREFRONT_READ = 1;
-   */
-  STOREFRONT_READ = 1,
+	/**
+	 * @generated from enum value: CAPABILITY_STOREFRONT_READ = 1;
+	 */
+	STOREFRONT_READ = 1,
 
-  /**
-   * @generated from enum value: CAPABILITY_STOREFRONT_WRITE = 2;
-   */
-  STOREFRONT_WRITE = 2,
+	/**
+	 * @generated from enum value: CAPABILITY_STOREFRONT_WRITE = 2;
+	 */
+	STOREFRONT_WRITE = 2,
 
-  /**
-   * @generated from enum value: CAPABILITY_PRODUCTS_READ = 3;
-   */
-  PRODUCTS_READ = 3,
+	/**
+	 * @generated from enum value: CAPABILITY_PRODUCTS_READ = 3;
+	 */
+	PRODUCTS_READ = 3,
 
-  /**
-   * @generated from enum value: CAPABILITY_PRODUCTS_WRITE = 4;
-   */
-  PRODUCTS_WRITE = 4,
+	/**
+	 * @generated from enum value: CAPABILITY_PRODUCTS_WRITE = 4;
+	 */
+	PRODUCTS_WRITE = 4,
 
-  /**
-   * @generated from enum value: CAPABILITY_PRODUCTS_PUBLISH = 5;
-   */
-  PRODUCTS_PUBLISH = 5,
+	/**
+	 * @generated from enum value: CAPABILITY_PRODUCTS_PUBLISH = 5;
+	 */
+	PRODUCTS_PUBLISH = 5,
 
-  /**
-   * @generated from enum value: CAPABILITY_PRODUCTS_DELETE = 6;
-   */
-  PRODUCTS_DELETE = 6,
+	/**
+	 * @generated from enum value: CAPABILITY_PRODUCTS_DELETE = 6;
+	 */
+	PRODUCTS_DELETE = 6,
 
-  /**
-   * @generated from enum value: CAPABILITY_POSTS_READ = 7;
-   */
-  POSTS_READ = 7,
+	/**
+	 * @generated from enum value: CAPABILITY_POSTS_READ = 7;
+	 */
+	POSTS_READ = 7,
 
-  /**
-   * @generated from enum value: CAPABILITY_POSTS_WRITE = 8;
-   */
-  POSTS_WRITE = 8,
+	/**
+	 * @generated from enum value: CAPABILITY_POSTS_WRITE = 8;
+	 */
+	POSTS_WRITE = 8,
 
-  /**
-   * @generated from enum value: CAPABILITY_POSTS_PUBLISH = 9;
-   */
-  POSTS_PUBLISH = 9,
+	/**
+	 * @generated from enum value: CAPABILITY_POSTS_PUBLISH = 9;
+	 */
+	POSTS_PUBLISH = 9,
 
-  /**
-   * @generated from enum value: CAPABILITY_ORDERS_READ = 10;
-   */
-  ORDERS_READ = 10,
+	/**
+	 * @generated from enum value: CAPABILITY_ORDERS_READ = 10;
+	 */
+	ORDERS_READ = 10,
 
-  /**
-   * @generated from enum value: CAPABILITY_MEDIA_UPLOAD = 11;
-   */
-  MEDIA_UPLOAD = 11,
+	/**
+	 * @generated from enum value: CAPABILITY_MEDIA_UPLOAD = 11;
+	 */
+	MEDIA_UPLOAD = 11,
 }
 
 /**
  * Describes the enum hawkr.delegation.v1alpha1.Capability.
  */
-export const CapabilitySchema: GenEnum<Capability> = /*@__PURE__*/
-  enumDesc(file_hawkr_delegation_v1alpha1_delegation, 1);
+export const CapabilitySchema: GenEnum<Capability> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_delegation_v1alpha1_delegation, 1);
 
 /**
  * @generated from enum hawkr.delegation.v1alpha1.AuditResourceType
  */
 export enum AuditResourceType {
-  /**
-   * @generated from enum value: AUDIT_RESOURCE_TYPE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: AUDIT_RESOURCE_TYPE_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: AUDIT_RESOURCE_TYPE_STOREFRONT = 1;
-   */
-  STOREFRONT = 1,
+	/**
+	 * @generated from enum value: AUDIT_RESOURCE_TYPE_STOREFRONT = 1;
+	 */
+	STOREFRONT = 1,
 
-  /**
-   * @generated from enum value: AUDIT_RESOURCE_TYPE_PRODUCT = 2;
-   */
-  PRODUCT = 2,
+	/**
+	 * @generated from enum value: AUDIT_RESOURCE_TYPE_PRODUCT = 2;
+	 */
+	PRODUCT = 2,
 
-  /**
-   * @generated from enum value: AUDIT_RESOURCE_TYPE_POST = 3;
-   */
-  POST = 3,
+	/**
+	 * @generated from enum value: AUDIT_RESOURCE_TYPE_POST = 3;
+	 */
+	POST = 3,
 
-  /**
-   * @generated from enum value: AUDIT_RESOURCE_TYPE_ORDER = 4;
-   */
-  ORDER = 4,
+	/**
+	 * @generated from enum value: AUDIT_RESOURCE_TYPE_ORDER = 4;
+	 */
+	ORDER = 4,
 
-  /**
-   * @generated from enum value: AUDIT_RESOURCE_TYPE_MEDIA = 5;
-   */
-  MEDIA = 5,
+	/**
+	 * @generated from enum value: AUDIT_RESOURCE_TYPE_MEDIA = 5;
+	 */
+	MEDIA = 5,
 }
 
 /**
  * Describes the enum hawkr.delegation.v1alpha1.AuditResourceType.
  */
-export const AuditResourceTypeSchema: GenEnum<AuditResourceType> = /*@__PURE__*/
-  enumDesc(file_hawkr_delegation_v1alpha1_delegation, 2);
+export const AuditResourceTypeSchema: GenEnum<AuditResourceType> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_delegation_v1alpha1_delegation, 2);
 
 /**
  * @generated from enum hawkr.delegation.v1alpha1.RiskLevel
  */
 export enum RiskLevel {
-  /**
-   * @generated from enum value: RISK_LEVEL_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: RISK_LEVEL_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: RISK_LEVEL_LOW = 1;
-   */
-  LOW = 1,
+	/**
+	 * @generated from enum value: RISK_LEVEL_LOW = 1;
+	 */
+	LOW = 1,
 
-  /**
-   * @generated from enum value: RISK_LEVEL_MEDIUM = 2;
-   */
-  MEDIUM = 2,
+	/**
+	 * @generated from enum value: RISK_LEVEL_MEDIUM = 2;
+	 */
+	MEDIUM = 2,
 
-  /**
-   * @generated from enum value: RISK_LEVEL_HIGH = 3;
-   */
-  HIGH = 3,
+	/**
+	 * @generated from enum value: RISK_LEVEL_HIGH = 3;
+	 */
+	HIGH = 3,
 }
 
 /**
  * Describes the enum hawkr.delegation.v1alpha1.RiskLevel.
  */
-export const RiskLevelSchema: GenEnum<RiskLevel> = /*@__PURE__*/
-  enumDesc(file_hawkr_delegation_v1alpha1_delegation, 3);
+export const RiskLevelSchema: GenEnum<RiskLevel> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_delegation_v1alpha1_delegation, 3);
 
 /**
  * @generated from enum hawkr.delegation.v1alpha1.AuditResult
  */
 export enum AuditResult {
-  /**
-   * @generated from enum value: AUDIT_RESULT_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: AUDIT_RESULT_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: AUDIT_RESULT_PENDING = 1;
-   */
-  PENDING = 1,
+	/**
+	 * @generated from enum value: AUDIT_RESULT_PENDING = 1;
+	 */
+	PENDING = 1,
 
-  /**
-   * @generated from enum value: AUDIT_RESULT_SUCCEEDED = 2;
-   */
-  SUCCEEDED = 2,
+	/**
+	 * @generated from enum value: AUDIT_RESULT_SUCCEEDED = 2;
+	 */
+	SUCCEEDED = 2,
 
-  /**
-   * @generated from enum value: AUDIT_RESULT_FAILED = 3;
-   */
-  FAILED = 3,
+	/**
+	 * @generated from enum value: AUDIT_RESULT_FAILED = 3;
+	 */
+	FAILED = 3,
 
-  /**
-   * @generated from enum value: AUDIT_RESULT_REPLAYED = 4;
-   */
-  REPLAYED = 4,
+	/**
+	 * @generated from enum value: AUDIT_RESULT_REPLAYED = 4;
+	 */
+	REPLAYED = 4,
 }
 
 /**
  * Describes the enum hawkr.delegation.v1alpha1.AuditResult.
  */
-export const AuditResultSchema: GenEnum<AuditResult> = /*@__PURE__*/
-  enumDesc(file_hawkr_delegation_v1alpha1_delegation, 4);
+export const AuditResultSchema: GenEnum<AuditResult> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_delegation_v1alpha1_delegation, 4);
 
 /**
  * @generated from enum hawkr.delegation.v1alpha1.DelegationReason
  */
 export enum DelegationReason {
-  /**
-   * @generated from enum value: DELEGATION_REASON_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: DELEGATION_REASON_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: DELEGATION_REASON_SELLER_REQUEST = 1;
-   */
-  SELLER_REQUEST = 1,
+	/**
+	 * @generated from enum value: DELEGATION_REASON_SELLER_REQUEST = 1;
+	 */
+	SELLER_REQUEST = 1,
 
-  /**
-   * @generated from enum value: DELEGATION_REASON_PLATFORM_MAINTENANCE = 2;
-   */
-  PLATFORM_MAINTENANCE = 2,
+	/**
+	 * @generated from enum value: DELEGATION_REASON_PLATFORM_MAINTENANCE = 2;
+	 */
+	PLATFORM_MAINTENANCE = 2,
 
-  /**
-   * @generated from enum value: DELEGATION_REASON_CONTENT_GOVERNANCE = 3;
-   */
-  CONTENT_GOVERNANCE = 3,
+	/**
+	 * @generated from enum value: DELEGATION_REASON_CONTENT_GOVERNANCE = 3;
+	 */
+	CONTENT_GOVERNANCE = 3,
 }
 
 /**
  * Describes the enum hawkr.delegation.v1alpha1.DelegationReason.
  */
-export const DelegationReasonSchema: GenEnum<DelegationReason> = /*@__PURE__*/
-  enumDesc(file_hawkr_delegation_v1alpha1_delegation, 5);
+export const DelegationReasonSchema: GenEnum<DelegationReason> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_delegation_v1alpha1_delegation, 5);
 
 /**
  * @generated from enum hawkr.delegation.v1alpha1.DelegationStatus
  */
 export enum DelegationStatus {
-  /**
-   * @generated from enum value: DELEGATION_STATUS_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: DELEGATION_STATUS_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * @generated from enum value: DELEGATION_STATUS_ACTIVE = 1;
-   */
-  ACTIVE = 1,
+	/**
+	 * @generated from enum value: DELEGATION_STATUS_ACTIVE = 1;
+	 */
+	ACTIVE = 1,
 
-  /**
-   * @generated from enum value: DELEGATION_STATUS_EXPIRED = 2;
-   */
-  EXPIRED = 2,
+	/**
+	 * @generated from enum value: DELEGATION_STATUS_EXPIRED = 2;
+	 */
+	EXPIRED = 2,
 
-  /**
-   * @generated from enum value: DELEGATION_STATUS_REVOKED = 3;
-   */
-  REVOKED = 3,
+	/**
+	 * @generated from enum value: DELEGATION_STATUS_REVOKED = 3;
+	 */
+	REVOKED = 3,
 }
 
 /**
  * Describes the enum hawkr.delegation.v1alpha1.DelegationStatus.
  */
-export const DelegationStatusSchema: GenEnum<DelegationStatus> = /*@__PURE__*/
-  enumDesc(file_hawkr_delegation_v1alpha1_delegation, 6);
-
+export const DelegationStatusSchema: GenEnum<DelegationStatus> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_delegation_v1alpha1_delegation, 6);

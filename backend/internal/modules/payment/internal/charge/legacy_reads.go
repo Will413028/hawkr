@@ -67,7 +67,7 @@ func (s *Service) PaymentsByOrderNos(ctx context.Context, orderNos []string) ([]
 		}
 		out = append(out, model.OrderPayment{
 			Payment: toModel(r.PaymentPayment, orders, ""),
-			Order:   model.PaymentOrder{ID: r.PaymentPaymentOrder.ID, OrderNo: r.PaymentPaymentOrder.OrderNo, StoreID: r.PaymentPaymentOrder.StoreID, Amount: r.PaymentPaymentOrder.Amount},
+			Order:   model.PaymentOrder{ID: r.PaymentPaymentOrder.ID, OrderNo: r.PaymentPaymentOrder.OrderNo, StoreID: r.PaymentPaymentOrder.StoreID, Amount: r.PaymentPaymentOrder.Amount, Currency: r.PaymentPaymentOrder.Currency},
 		})
 	}
 	return out, nil

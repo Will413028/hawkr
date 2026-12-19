@@ -11,233 +11,262 @@
 // 代行營運：管理員代行店家時以 X-HK-Operation-Session 標頭呼叫這四個方法（能力 media.upload），上傳者是管理員並綁定被代行的店；機敏檔的段走單體的 /api/files/delegated/secure_uploads 端點。
 // 設計：ADR docs/adr/2026-11-22-media-upload-channels.md；代行上傳 plan B1-D16。
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
+import type { Message } from "@bufbuild/protobuf";
+import type {
+	GenEnum,
+	GenFile,
+	GenMessage,
+	GenService,
+} from "@bufbuild/protobuf/codegenv2";
+import {
+	enumDesc,
+	fileDesc,
+	messageDesc,
+	serviceDesc,
+} from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Message } from "@bufbuild/protobuf";
+import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
 
 /**
  * Describes the file hawkr/media/v1alpha1/media.proto.
  */
-export const file_hawkr_media_v1alpha1_media: GenFile = /*@__PURE__*/
-  fileDesc("CiBoYXdrci9tZWRpYS92MWFscGhhMS9tZWRpYS5wcm90bxIUaGF3a3IubWVkaWEudjFhbHBoYTEiVAoSQmVnaW5VcGxvYWRSZXF1ZXN0EhEKBHNpemUYASABKANCA+BBAhIZCgxjb250ZW50X3R5cGUYAiABKAlCA+BBAhIQCgNtZDUYAyABKAlCA+BBAiKQAgoTQmVnaW5VcGxvYWRSZXNwb25zZRIZCgxzdGFnZWRfdG9rZW4YASABKAlCA+BBAxIXCgp1cGxvYWRfdXJsGAIgASgJQgPgQQMSWQoOdXBsb2FkX2hlYWRlcnMYAyADKAsyPC5oYXdrci5tZWRpYS52MWFscGhhMS5CZWdpblVwbG9hZFJlc3BvbnNlLlVwbG9hZEhlYWRlcnNFbnRyeUID4EEDEjQKC2V4cGlyZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDGjQKElVwbG9hZEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIjIKFUNvbXBsZXRlVXBsb2FkUmVxdWVzdBIZCgxzdGFnZWRfdG9rZW4YASABKAlCA+BBAiIYChZDb21wbGV0ZVVwbG9hZFJlc3BvbnNlIi0KEEdldFVwbG9hZFJlcXVlc3QSGQoMc3RhZ2VkX3Rva2VuGAEgASgJQgPgQQIi1wEKEUdldFVwbG9hZFJlc3BvbnNlEjUKBXN0YXRlGAEgASgOMiEuaGF3a3IubWVkaWEudjFhbHBoYTEuVXBsb2FkU3RhdGVCA+BBAxJDCg1yZWplY3RfcmVhc29uGAIgASgOMiIuaGF3a3IubWVkaWEudjFhbHBoYTEuUmVqZWN0UmVhc29uQgPgQQNIAIgBARI0CgtleHBpcmVfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA0IQCg5fcmVqZWN0X3JlYXNvbiItChhCZWdpblNlY3VyZVVwbG9hZFJlcXVlc3QSEQoEc2l6ZRgBIAEoA0ID4EECIp8BChlCZWdpblNlY3VyZVVwbG9hZFJlc3BvbnNlEhkKDHN0YWdlZF90b2tlbhgBIAEoCUID4EEDEhcKCmNodW5rX3NpemUYAiABKAVCA+BBAxIYCgtjaHVua19jb3VudBgDIAEoBUID4EEDEjQKC2V4cGlyZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDKuQBCgtVcGxvYWRTdGF0ZRIcChhVUExPQURfU1RBVEVfVU5TUEVDSUZJRUQQABIYChRVUExPQURfU1RBVEVfUEVORElORxABEhkKFVVQTE9BRF9TVEFURV9VUExPQURFRBACEhYKElVQTE9BRF9TVEFURV9SRUFEWRADEhkKFVVQTE9BRF9TVEFURV9SRUpFQ1RFRBAEEhoKFlVQTE9BRF9TVEFURV9DT05GSVJNRUQQBRIZChVVUExPQURfU1RBVEVfREVMRVRJTkcQBhIYChRVUExPQURfU1RBVEVfREVMRVRFRBAHKtoBCgxSZWplY3RSZWFzb24SHQoZUkVKRUNUX1JFQVNPTl9VTlNQRUNJRklFRBAAEiUKIVJFSkVDVF9SRUFTT05fVU5SRUNPR05JWkVEX0ZPUk1BVBABEh8KG1JFSkVDVF9SRUFTT05fU0laRV9NSVNNQVRDSBACEiMKH1JFSkVDVF9SRUFTT05fQ0hFQ0tTVU1fTUlTTUFUQ0gQAxIjCh9SRUpFQ1RfUkVBU09OX1BST0NFU1NJTkdfRkFJTEVEEAQSGQoVUkVKRUNUX1JFQVNPTl9FWFBJUkVEEAUyuwMKD01lZGlhQXBwU2VydmljZRJiCgtCZWdpblVwbG9hZBIoLmhhd2tyLm1lZGlhLnYxYWxwaGExLkJlZ2luVXBsb2FkUmVxdWVzdBopLmhhd2tyLm1lZGlhLnYxYWxwaGExLkJlZ2luVXBsb2FkUmVzcG9uc2UScAoOQ29tcGxldGVVcGxvYWQSKy5oYXdrci5tZWRpYS52MWFscGhhMS5Db21wbGV0ZVVwbG9hZFJlcXVlc3QaLC5oYXdrci5tZWRpYS52MWFscGhhMS5Db21wbGV0ZVVwbG9hZFJlc3BvbnNlIgOQAgISXAoJR2V0VXBsb2FkEiYuaGF3a3IubWVkaWEudjFhbHBoYTEuR2V0VXBsb2FkUmVxdWVzdBonLmhhd2tyLm1lZGlhLnYxYWxwaGExLkdldFVwbG9hZFJlc3BvbnNlEnQKEUJlZ2luU2VjdXJlVXBsb2FkEi4uaGF3a3IubWVkaWEudjFhbHBoYTEuQmVnaW5TZWN1cmVVcGxvYWRSZXF1ZXN0Gi8uaGF3a3IubWVkaWEudjFhbHBoYTEuQmVnaW5TZWN1cmVVcGxvYWRSZXNwb25zZWIGcHJvdG8z", [file_google_api_field_behavior, file_google_protobuf_timestamp]);
+export const file_hawkr_media_v1alpha1_media: GenFile =
+	/*@__PURE__*/
+	fileDesc(
+		"CiBoYXdrci9tZWRpYS92MWFscGhhMS9tZWRpYS5wcm90bxIUaGF3a3IubWVkaWEudjFhbHBoYTEiVAoSQmVnaW5VcGxvYWRSZXF1ZXN0EhEKBHNpemUYASABKANCA+BBAhIZCgxjb250ZW50X3R5cGUYAiABKAlCA+BBAhIQCgNtZDUYAyABKAlCA+BBAiKQAgoTQmVnaW5VcGxvYWRSZXNwb25zZRIZCgxzdGFnZWRfdG9rZW4YASABKAlCA+BBAxIXCgp1cGxvYWRfdXJsGAIgASgJQgPgQQMSWQoOdXBsb2FkX2hlYWRlcnMYAyADKAsyPC5oYXdrci5tZWRpYS52MWFscGhhMS5CZWdpblVwbG9hZFJlc3BvbnNlLlVwbG9hZEhlYWRlcnNFbnRyeUID4EEDEjQKC2V4cGlyZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDGjQKElVwbG9hZEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIjIKFUNvbXBsZXRlVXBsb2FkUmVxdWVzdBIZCgxzdGFnZWRfdG9rZW4YASABKAlCA+BBAiIYChZDb21wbGV0ZVVwbG9hZFJlc3BvbnNlIi0KEEdldFVwbG9hZFJlcXVlc3QSGQoMc3RhZ2VkX3Rva2VuGAEgASgJQgPgQQIi1wEKEUdldFVwbG9hZFJlc3BvbnNlEjUKBXN0YXRlGAEgASgOMiEuaGF3a3IubWVkaWEudjFhbHBoYTEuVXBsb2FkU3RhdGVCA+BBAxJDCg1yZWplY3RfcmVhc29uGAIgASgOMiIuaGF3a3IubWVkaWEudjFhbHBoYTEuUmVqZWN0UmVhc29uQgPgQQNIAIgBARI0CgtleHBpcmVfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA0IQCg5fcmVqZWN0X3JlYXNvbiItChhCZWdpblNlY3VyZVVwbG9hZFJlcXVlc3QSEQoEc2l6ZRgBIAEoA0ID4EECIp8BChlCZWdpblNlY3VyZVVwbG9hZFJlc3BvbnNlEhkKDHN0YWdlZF90b2tlbhgBIAEoCUID4EEDEhcKCmNodW5rX3NpemUYAiABKAVCA+BBAxIYCgtjaHVua19jb3VudBgDIAEoBUID4EEDEjQKC2V4cGlyZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDKuQBCgtVcGxvYWRTdGF0ZRIcChhVUExPQURfU1RBVEVfVU5TUEVDSUZJRUQQABIYChRVUExPQURfU1RBVEVfUEVORElORxABEhkKFVVQTE9BRF9TVEFURV9VUExPQURFRBACEhYKElVQTE9BRF9TVEFURV9SRUFEWRADEhkKFVVQTE9BRF9TVEFURV9SRUpFQ1RFRBAEEhoKFlVQTE9BRF9TVEFURV9DT05GSVJNRUQQBRIZChVVUExPQURfU1RBVEVfREVMRVRJTkcQBhIYChRVUExPQURfU1RBVEVfREVMRVRFRBAHKtoBCgxSZWplY3RSZWFzb24SHQoZUkVKRUNUX1JFQVNPTl9VTlNQRUNJRklFRBAAEiUKIVJFSkVDVF9SRUFTT05fVU5SRUNPR05JWkVEX0ZPUk1BVBABEh8KG1JFSkVDVF9SRUFTT05fU0laRV9NSVNNQVRDSBACEiMKH1JFSkVDVF9SRUFTT05fQ0hFQ0tTVU1fTUlTTUFUQ0gQAxIjCh9SRUpFQ1RfUkVBU09OX1BST0NFU1NJTkdfRkFJTEVEEAQSGQoVUkVKRUNUX1JFQVNPTl9FWFBJUkVEEAUyuwMKD01lZGlhQXBwU2VydmljZRJiCgtCZWdpblVwbG9hZBIoLmhhd2tyLm1lZGlhLnYxYWxwaGExLkJlZ2luVXBsb2FkUmVxdWVzdBopLmhhd2tyLm1lZGlhLnYxYWxwaGExLkJlZ2luVXBsb2FkUmVzcG9uc2UScAoOQ29tcGxldGVVcGxvYWQSKy5oYXdrci5tZWRpYS52MWFscGhhMS5Db21wbGV0ZVVwbG9hZFJlcXVlc3QaLC5oYXdrci5tZWRpYS52MWFscGhhMS5Db21wbGV0ZVVwbG9hZFJlc3BvbnNlIgOQAgISXAoJR2V0VXBsb2FkEiYuaGF3a3IubWVkaWEudjFhbHBoYTEuR2V0VXBsb2FkUmVxdWVzdBonLmhhd2tyLm1lZGlhLnYxYWxwaGExLkdldFVwbG9hZFJlc3BvbnNlEnQKEUJlZ2luU2VjdXJlVXBsb2FkEi4uaGF3a3IubWVkaWEudjFhbHBoYTEuQmVnaW5TZWN1cmVVcGxvYWRSZXF1ZXN0Gi8uaGF3a3IubWVkaWEudjFhbHBoYTEuQmVnaW5TZWN1cmVVcGxvYWRSZXNwb25zZWIGcHJvdG8z",
+		[file_google_api_field_behavior, file_google_protobuf_timestamp],
+	);
 
 /**
  * @generated from message hawkr.media.v1alpha1.BeginUploadRequest
  */
-export type BeginUploadRequest = Message<"hawkr.media.v1alpha1.BeginUploadRequest"> & {
-  /**
-   * 檔案的位元組數；必須大於零且不超過伺服器的上限，超過回 invalid_argument 指向 size，訊息是在地化文字。
-   *
-   * @generated from field: int64 size = 1;
-   */
-  size: bigint;
+export type BeginUploadRequest =
+	Message<"hawkr.media.v1alpha1.BeginUploadRequest"> & {
+		/**
+		 * 檔案的位元組數；必須大於零且不超過伺服器的上限，超過回 invalid_argument 指向 size，訊息是在地化文字。
+		 *
+		 * @generated from field: int64 size = 1;
+		 */
+		size: bigint;
 
-  /**
-   * 檔案的 MIME 型別，只能是 image/jpeg、image/png、image/webp、image/gif；伺服器依內容辨認，宣告的型別只用來簽網址。
-   *
-   * @generated from field: string content_type = 2;
-   */
-  contentType: string;
+		/**
+		 * 檔案的 MIME 型別，只能是 image/jpeg、image/png、image/webp、image/gif；伺服器依內容辨認，宣告的型別只用來簽網址。
+		 *
+		 * @generated from field: string content_type = 2;
+		 */
+		contentType: string;
 
-  /**
-   * 檔案內容 MD5 的標準 base64（16 位元組）；簽進網址，內容不符時物件儲存拒收。
-   *
-   * @generated from field: string md5 = 3;
-   */
-  md5: string;
-};
+		/**
+		 * 檔案內容 MD5 的標準 base64（16 位元組）；簽進網址，內容不符時物件儲存拒收。
+		 *
+		 * @generated from field: string md5 = 3;
+		 */
+		md5: string;
+	};
 
 /**
  * Describes the message hawkr.media.v1alpha1.BeginUploadRequest.
  * Use `create(BeginUploadRequestSchema)` to create a new message.
  */
-export const BeginUploadRequestSchema: GenMessage<BeginUploadRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_media_v1alpha1_media, 0);
+export const BeginUploadRequestSchema: GenMessage<BeginUploadRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_media_v1alpha1_media, 0);
 
 /**
  * @generated from message hawkr.media.v1alpha1.BeginUploadResponse
  */
-export type BeginUploadResponse = Message<"hawkr.media.v1alpha1.BeginUploadResponse"> & {
-  /**
-   * 不透明的憑證，交給 CompleteUpload、GetUpload 與擁有者的 API；只出現這一次。
-   *
-   * @generated from field: string staged_token = 1;
-   */
-  stagedToken: string;
+export type BeginUploadResponse =
+	Message<"hawkr.media.v1alpha1.BeginUploadResponse"> & {
+		/**
+		 * 不透明的憑證，交給 CompleteUpload、GetUpload 與擁有者的 API；只出現這一次。
+		 *
+		 * @generated from field: string staged_token = 1;
+		 */
+		stagedToken: string;
 
-  /**
-   * 預簽的 PUT 網址。
-   *
-   * @generated from field: string upload_url = 2;
-   */
-  uploadUrl: string;
+		/**
+		 * 預簽的 PUT 網址。
+		 *
+		 * @generated from field: string upload_url = 2;
+		 */
+		uploadUrl: string;
 
-  /**
-   * PUT 時必須原樣帶上的請求標頭（已簽入網址的值）；少帶、改值或多帶簽章以外的內容被物件儲存拒收。不含 Content-Length（瀏覽器不允許腳本設定）：
-   * 請求本文必須恰好是 BeginUploadRequest.size 位元組，由傳輸層帶 Content-Length；長度不符被物件儲存拒收。
-   *
-   * @generated from field: map<string, string> upload_headers = 3;
-   */
-  uploadHeaders: { [key: string]: string };
+		/**
+		 * PUT 時必須原樣帶上的請求標頭（已簽入網址的值）；少帶、改值或多帶簽章以外的內容被物件儲存拒收。不含 Content-Length（瀏覽器不允許腳本設定）：
+		 * 請求本文必須恰好是 BeginUploadRequest.size 位元組，由傳輸層帶 Content-Length；長度不符被物件儲存拒收。
+		 *
+		 * @generated from field: map<string, string> upload_headers = 3;
+		 */
+		uploadHeaders: { [key: string]: string };
 
-  /**
-   * 暫存的到期時間；過了之後 staged token 不能再用。預簽網址的有效期短於它。
-   *
-   * @generated from field: google.protobuf.Timestamp expire_time = 4;
-   */
-  expireTime?: Timestamp | undefined;
-};
+		/**
+		 * 暫存的到期時間；過了之後 staged token 不能再用。預簽網址的有效期短於它。
+		 *
+		 * @generated from field: google.protobuf.Timestamp expire_time = 4;
+		 */
+		expireTime?: Timestamp | undefined;
+	};
 
 /**
  * Describes the message hawkr.media.v1alpha1.BeginUploadResponse.
  * Use `create(BeginUploadResponseSchema)` to create a new message.
  */
-export const BeginUploadResponseSchema: GenMessage<BeginUploadResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_media_v1alpha1_media, 1);
+export const BeginUploadResponseSchema: GenMessage<BeginUploadResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_media_v1alpha1_media, 1);
 
 /**
  * @generated from message hawkr.media.v1alpha1.CompleteUploadRequest
  */
-export type CompleteUploadRequest = Message<"hawkr.media.v1alpha1.CompleteUploadRequest"> & {
-  /**
-   * BeginUpload 回傳的 staged token。
-   *
-   * @generated from field: string staged_token = 1;
-   */
-  stagedToken: string;
-};
+export type CompleteUploadRequest =
+	Message<"hawkr.media.v1alpha1.CompleteUploadRequest"> & {
+		/**
+		 * BeginUpload 回傳的 staged token。
+		 *
+		 * @generated from field: string staged_token = 1;
+		 */
+		stagedToken: string;
+	};
 
 /**
  * Describes the message hawkr.media.v1alpha1.CompleteUploadRequest.
  * Use `create(CompleteUploadRequestSchema)` to create a new message.
  */
-export const CompleteUploadRequestSchema: GenMessage<CompleteUploadRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_media_v1alpha1_media, 2);
+export const CompleteUploadRequestSchema: GenMessage<CompleteUploadRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_media_v1alpha1_media, 2);
 
 /**
  * @generated from message hawkr.media.v1alpha1.CompleteUploadResponse
  */
-export type CompleteUploadResponse = Message<"hawkr.media.v1alpha1.CompleteUploadResponse"> & {
-};
+export type CompleteUploadResponse =
+	Message<"hawkr.media.v1alpha1.CompleteUploadResponse"> & {};
 
 /**
  * Describes the message hawkr.media.v1alpha1.CompleteUploadResponse.
  * Use `create(CompleteUploadResponseSchema)` to create a new message.
  */
-export const CompleteUploadResponseSchema: GenMessage<CompleteUploadResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_media_v1alpha1_media, 3);
+export const CompleteUploadResponseSchema: GenMessage<CompleteUploadResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_media_v1alpha1_media, 3);
 
 /**
  * @generated from message hawkr.media.v1alpha1.GetUploadRequest
  */
-export type GetUploadRequest = Message<"hawkr.media.v1alpha1.GetUploadRequest"> & {
-  /**
-   * BeginUpload 回傳的 staged token。
-   *
-   * @generated from field: string staged_token = 1;
-   */
-  stagedToken: string;
-};
+export type GetUploadRequest =
+	Message<"hawkr.media.v1alpha1.GetUploadRequest"> & {
+		/**
+		 * BeginUpload 回傳的 staged token。
+		 *
+		 * @generated from field: string staged_token = 1;
+		 */
+		stagedToken: string;
+	};
 
 /**
  * Describes the message hawkr.media.v1alpha1.GetUploadRequest.
  * Use `create(GetUploadRequestSchema)` to create a new message.
  */
-export const GetUploadRequestSchema: GenMessage<GetUploadRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_media_v1alpha1_media, 4);
+export const GetUploadRequestSchema: GenMessage<GetUploadRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_media_v1alpha1_media, 4);
 
 /**
  * @generated from message hawkr.media.v1alpha1.GetUploadResponse
  */
-export type GetUploadResponse = Message<"hawkr.media.v1alpha1.GetUploadResponse"> & {
-  /**
-   * @generated from field: hawkr.media.v1alpha1.UploadState state = 1;
-   */
-  state: UploadState;
+export type GetUploadResponse =
+	Message<"hawkr.media.v1alpha1.GetUploadResponse"> & {
+		/**
+		 * @generated from field: hawkr.media.v1alpha1.UploadState state = 1;
+		 */
+		state: UploadState;
 
-  /**
-   * 只在 state 是 REJECTED 時設值。
-   *
-   * @generated from field: optional hawkr.media.v1alpha1.RejectReason reject_reason = 2;
-   */
-  rejectReason?: RejectReason | undefined;
+		/**
+		 * 只在 state 是 REJECTED 時設值。
+		 *
+		 * @generated from field: optional hawkr.media.v1alpha1.RejectReason reject_reason = 2;
+		 */
+		rejectReason?: RejectReason | undefined;
 
-  /**
-   * 暫存的到期時間。
-   *
-   * @generated from field: google.protobuf.Timestamp expire_time = 3;
-   */
-  expireTime?: Timestamp | undefined;
-};
+		/**
+		 * 暫存的到期時間。
+		 *
+		 * @generated from field: google.protobuf.Timestamp expire_time = 3;
+		 */
+		expireTime?: Timestamp | undefined;
+	};
 
 /**
  * Describes the message hawkr.media.v1alpha1.GetUploadResponse.
  * Use `create(GetUploadResponseSchema)` to create a new message.
  */
-export const GetUploadResponseSchema: GenMessage<GetUploadResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_media_v1alpha1_media, 5);
+export const GetUploadResponseSchema: GenMessage<GetUploadResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_media_v1alpha1_media, 5);
 
 /**
  * @generated from message hawkr.media.v1alpha1.BeginSecureUploadRequest
  */
-export type BeginSecureUploadRequest = Message<"hawkr.media.v1alpha1.BeginSecureUploadRequest"> & {
-  /**
-   * 檔案的明文位元組數；必須大於零且不超過伺服器的上限，段總數由它算出。
-   *
-   * @generated from field: int64 size = 1;
-   */
-  size: bigint;
-};
+export type BeginSecureUploadRequest =
+	Message<"hawkr.media.v1alpha1.BeginSecureUploadRequest"> & {
+		/**
+		 * 檔案的明文位元組數；必須大於零且不超過伺服器的上限，段總數由它算出。
+		 *
+		 * @generated from field: int64 size = 1;
+		 */
+		size: bigint;
+	};
 
 /**
  * Describes the message hawkr.media.v1alpha1.BeginSecureUploadRequest.
  * Use `create(BeginSecureUploadRequestSchema)` to create a new message.
  */
-export const BeginSecureUploadRequestSchema: GenMessage<BeginSecureUploadRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_media_v1alpha1_media, 6);
+export const BeginSecureUploadRequestSchema: GenMessage<BeginSecureUploadRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_media_v1alpha1_media, 6);
 
 /**
  * @generated from message hawkr.media.v1alpha1.BeginSecureUploadResponse
  */
-export type BeginSecureUploadResponse = Message<"hawkr.media.v1alpha1.BeginSecureUploadResponse"> & {
-  /**
-   * 不透明的憑證，放在段上傳與暫存預覽的網址路徑裡，交給擁有者的 API 轉正；只出現這一次。
-   *
-   * @generated from field: string staged_token = 1;
-   */
-  stagedToken: string;
+export type BeginSecureUploadResponse =
+	Message<"hawkr.media.v1alpha1.BeginSecureUploadResponse"> & {
+		/**
+		 * 不透明的憑證，放在段上傳與暫存預覽的網址路徑裡，交給擁有者的 API 轉正；只出現這一次。
+		 *
+		 * @generated from field: string staged_token = 1;
+		 */
+		stagedToken: string;
 
-  /**
-   * 每段的位元組數；除最後一段外每段剛好這個大小，最後一段是餘數。client 不寫死。
-   *
-   * @generated from field: int32 chunk_size = 2;
-   */
-  chunkSize: number;
+		/**
+		 * 每段的位元組數；除最後一段外每段剛好這個大小，最後一段是餘數。client 不寫死。
+		 *
+		 * @generated from field: int32 chunk_size = 2;
+		 */
+		chunkSize: number;
 
-  /**
-   * 段總數；段序號是 0 到 chunk_count - 1。
-   *
-   * @generated from field: int32 chunk_count = 3;
-   */
-  chunkCount: number;
+		/**
+		 * 段總數；段序號是 0 到 chunk_count - 1。
+		 *
+		 * @generated from field: int32 chunk_count = 3;
+		 */
+		chunkCount: number;
 
-  /**
-   * 會話的到期時間；過了之後 staged token 不能再用。
-   *
-   * @generated from field: google.protobuf.Timestamp expire_time = 4;
-   */
-  expireTime?: Timestamp | undefined;
-};
+		/**
+		 * 會話的到期時間；過了之後 staged token 不能再用。
+		 *
+		 * @generated from field: google.protobuf.Timestamp expire_time = 4;
+		 */
+		expireTime?: Timestamp | undefined;
+	};
 
 /**
  * Describes the message hawkr.media.v1alpha1.BeginSecureUploadResponse.
  * Use `create(BeginSecureUploadResponseSchema)` to create a new message.
  */
-export const BeginSecureUploadResponseSchema: GenMessage<BeginSecureUploadResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_media_v1alpha1_media, 7);
+export const BeginSecureUploadResponseSchema: GenMessage<BeginSecureUploadResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_media_v1alpha1_media, 7);
 
 /**
  * UploadState 是一筆暫存上傳的狀態。client 遇到 UNSPECIFIED 或不認得的值走「未知」的呈現。
@@ -245,66 +274,67 @@ export const BeginSecureUploadResponseSchema: GenMessage<BeginSecureUploadRespon
  * @generated from enum hawkr.media.v1alpha1.UploadState
  */
 export enum UploadState {
-  /**
-   * @generated from enum value: UPLOAD_STATE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: UPLOAD_STATE_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 已發網址，還沒收到 CompleteUpload。
-   *
-   * @generated from enum value: UPLOAD_STATE_PENDING = 1;
-   */
-  PENDING = 1,
+	/**
+	 * 已發網址，還沒收到 CompleteUpload。
+	 *
+	 * @generated from enum value: UPLOAD_STATE_PENDING = 1;
+	 */
+	PENDING = 1,
 
-  /**
-   * 已收到 CompleteUpload，等待處理。
-   *
-   * @generated from enum value: UPLOAD_STATE_UPLOADED = 2;
-   */
-  UPLOADED = 2,
+	/**
+	 * 已收到 CompleteUpload，等待處理。
+	 *
+	 * @generated from enum value: UPLOAD_STATE_UPLOADED = 2;
+	 */
+	UPLOADED = 2,
 
-  /**
-   * 處理完成，staged token 可以交給擁有者轉正。
-   *
-   * @generated from enum value: UPLOAD_STATE_READY = 3;
-   */
-  READY = 3,
+	/**
+	 * 處理完成，staged token 可以交給擁有者轉正。
+	 *
+	 * @generated from enum value: UPLOAD_STATE_READY = 3;
+	 */
+	READY = 3,
 
-  /**
-   * 處理被拒絕，原因在 GetUploadResponse.reject_reason；要重新 BeginUpload。
-   *
-   * @generated from enum value: UPLOAD_STATE_REJECTED = 4;
-   */
-  REJECTED = 4,
+	/**
+	 * 處理被拒絕，原因在 GetUploadResponse.reject_reason；要重新 BeginUpload。
+	 *
+	 * @generated from enum value: UPLOAD_STATE_REJECTED = 4;
+	 */
+	REJECTED = 4,
 
-  /**
-   * 已被擁有者轉正。
-   *
-   * @generated from enum value: UPLOAD_STATE_CONFIRMED = 5;
-   */
-  CONFIRMED = 5,
+	/**
+	 * 已被擁有者轉正。
+	 *
+	 * @generated from enum value: UPLOAD_STATE_CONFIRMED = 5;
+	 */
+	CONFIRMED = 5,
 
-  /**
-   * 正在回收（過期或被放棄）。
-   *
-   * @generated from enum value: UPLOAD_STATE_DELETING = 6;
-   */
-  DELETING = 6,
+	/**
+	 * 正在回收（過期或被放棄）。
+	 *
+	 * @generated from enum value: UPLOAD_STATE_DELETING = 6;
+	 */
+	DELETING = 6,
 
-  /**
-   * 已回收。
-   *
-   * @generated from enum value: UPLOAD_STATE_DELETED = 7;
-   */
-  DELETED = 7,
+	/**
+	 * 已回收。
+	 *
+	 * @generated from enum value: UPLOAD_STATE_DELETED = 7;
+	 */
+	DELETED = 7,
 }
 
 /**
  * Describes the enum hawkr.media.v1alpha1.UploadState.
  */
-export const UploadStateSchema: GenEnum<UploadState> = /*@__PURE__*/
-  enumDesc(file_hawkr_media_v1alpha1_media, 0);
+export const UploadStateSchema: GenEnum<UploadState> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_media_v1alpha1_media, 0);
 
 /**
  * RejectReason 是處理拒絕一筆暫存上傳的原因。
@@ -312,52 +342,53 @@ export const UploadStateSchema: GenEnum<UploadState> = /*@__PURE__*/
  * @generated from enum hawkr.media.v1alpha1.RejectReason
  */
 export enum RejectReason {
-  /**
-   * @generated from enum value: REJECT_REASON_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: REJECT_REASON_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 辨認不出是支援的圖片格式。
-   *
-   * @generated from enum value: REJECT_REASON_UNRECOGNIZED_FORMAT = 1;
-   */
-  UNRECOGNIZED_FORMAT = 1,
+	/**
+	 * 辨認不出是支援的圖片格式。
+	 *
+	 * @generated from enum value: REJECT_REASON_UNRECOGNIZED_FORMAT = 1;
+	 */
+	UNRECOGNIZED_FORMAT = 1,
 
-  /**
-   * 實際大小與宣告的不符。
-   *
-   * @generated from enum value: REJECT_REASON_SIZE_MISMATCH = 2;
-   */
-  SIZE_MISMATCH = 2,
+	/**
+	 * 實際大小與宣告的不符。
+	 *
+	 * @generated from enum value: REJECT_REASON_SIZE_MISMATCH = 2;
+	 */
+	SIZE_MISMATCH = 2,
 
-  /**
-   * 實際內容與宣告的 MD5 不符。
-   *
-   * @generated from enum value: REJECT_REASON_CHECKSUM_MISMATCH = 3;
-   */
-  CHECKSUM_MISMATCH = 3,
+	/**
+	 * 實際內容與宣告的 MD5 不符。
+	 *
+	 * @generated from enum value: REJECT_REASON_CHECKSUM_MISMATCH = 3;
+	 */
+	CHECKSUM_MISMATCH = 3,
 
-  /**
-   * 處理失敗（例如圖片損毀或超過像素上限），重試不會成功。
-   *
-   * @generated from enum value: REJECT_REASON_PROCESSING_FAILED = 4;
-   */
-  PROCESSING_FAILED = 4,
+	/**
+	 * 處理失敗（例如圖片損毀或超過像素上限），重試不會成功。
+	 *
+	 * @generated from enum value: REJECT_REASON_PROCESSING_FAILED = 4;
+	 */
+	PROCESSING_FAILED = 4,
 
-  /**
-   * 暫存在處理完成前過期。
-   *
-   * @generated from enum value: REJECT_REASON_EXPIRED = 5;
-   */
-  EXPIRED = 5,
+	/**
+	 * 暫存在處理完成前過期。
+	 *
+	 * @generated from enum value: REJECT_REASON_EXPIRED = 5;
+	 */
+	EXPIRED = 5,
 }
 
 /**
  * Describes the enum hawkr.media.v1alpha1.RejectReason.
  */
-export const RejectReasonSchema: GenEnum<RejectReason> = /*@__PURE__*/
-  enumDesc(file_hawkr_media_v1alpha1_media, 1);
+export const RejectReasonSchema: GenEnum<RejectReason> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_media_v1alpha1_media, 1);
 
 /**
  * MediaAppService 是登入的買家與賣家上傳公開圖片；管理員等非顧客帳號的身分不能呼叫（permission_denied），代行 session 例外。
@@ -365,54 +396,52 @@ export const RejectReasonSchema: GenEnum<RejectReason> = /*@__PURE__*/
  * @generated from service hawkr.media.v1alpha1.MediaAppService
  */
 export const MediaAppService: GenService<{
-  /**
-   * BeginUpload 宣告要上傳的檔案，回傳預簽的 PUT 網址、client 必須原樣帶上的標頭與 staged token。
-   * 回 invalid_argument 且不發網址的情況：size 不大於零或超過伺服器的上限（訊息是在地化文字，說明上限）；content_type 不是 image/jpeg、
-   * image/png、image/webp、image/gif 之一（HEIC 等由 client 先轉換）；md5 不是 16 位元組的標準 base64。
-   * 每次呼叫建立新的一筆暫存；網址與 staged token 只在這個回應出現一次，沒有用到的暫存由伺服器回收。
-   *
-   * @generated from rpc hawkr.media.v1alpha1.MediaAppService.BeginUpload
-   */
-  beginUpload: {
-    methodKind: "unary";
-    input: typeof BeginUploadRequestSchema;
-    output: typeof BeginUploadResponseSchema;
-  },
-  /**
-   * CompleteUpload 在 client 把檔案 PUT 完之後呼叫，伺服器開始非同步處理。可重送：已經完成的重送一律成功。
-   * staged token 不存在或不是呼叫者的回 not_found（兩者不可區分）；暫存已過期回 failed_precondition。
-   *
-   * @generated from rpc hawkr.media.v1alpha1.MediaAppService.CompleteUpload
-   */
-  completeUpload: {
-    methodKind: "unary";
-    input: typeof CompleteUploadRequestSchema;
-    output: typeof CompleteUploadResponseSchema;
-  },
-  /**
-   * GetUpload 讀暫存的處理狀態。staged token 是憑證，所以不標 NO_SIDE_EFFECTS（以 POST 呼叫、不放進網址；規範第三節）；client 輪詢，失敗下一輪再讀。
-   * staged token 不存在或不是呼叫者的回 not_found（兩者不可區分）。
-   *
-   * @generated from rpc hawkr.media.v1alpha1.MediaAppService.GetUpload
-   */
-  getUpload: {
-    methodKind: "unary";
-    input: typeof GetUploadRequestSchema;
-    output: typeof GetUploadResponseSchema;
-  },
-  /**
-   * BeginSecureUpload 開一個機敏檔案的分段上傳會話（B1-D17）。回傳 staged token、段大小與段總數；client 依段大小把檔案切段，
-   * 從第 0 段起依序以 `PUT /api/files/secure_uploads/{staged_token}/chunks/{index}`（原始位元組 body，不經 Connect；規範第十三節）送出。
-   * size 小於一或超過伺服器的上限回 invalid_argument 指向 size（訊息是在地化文字）；伺服器沒有設定加密金鑰回 unavailable。
-   * 每次呼叫建立新的會話；沒有送完的由伺服器回收。
-   *
-   * @generated from rpc hawkr.media.v1alpha1.MediaAppService.BeginSecureUpload
-   */
-  beginSecureUpload: {
-    methodKind: "unary";
-    input: typeof BeginSecureUploadRequestSchema;
-    output: typeof BeginSecureUploadResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_hawkr_media_v1alpha1_media, 0);
-
+	/**
+	 * BeginUpload 宣告要上傳的檔案，回傳預簽的 PUT 網址、client 必須原樣帶上的標頭與 staged token。
+	 * 回 invalid_argument 且不發網址的情況：size 不大於零或超過伺服器的上限（訊息是在地化文字，說明上限）；content_type 不是 image/jpeg、
+	 * image/png、image/webp、image/gif 之一（HEIC 等由 client 先轉換）；md5 不是 16 位元組的標準 base64。
+	 * 每次呼叫建立新的一筆暫存；網址與 staged token 只在這個回應出現一次，沒有用到的暫存由伺服器回收。
+	 *
+	 * @generated from rpc hawkr.media.v1alpha1.MediaAppService.BeginUpload
+	 */
+	beginUpload: {
+		methodKind: "unary";
+		input: typeof BeginUploadRequestSchema;
+		output: typeof BeginUploadResponseSchema;
+	};
+	/**
+	 * CompleteUpload 在 client 把檔案 PUT 完之後呼叫，伺服器開始非同步處理。可重送：已經完成的重送一律成功。
+	 * staged token 不存在或不是呼叫者的回 not_found（兩者不可區分）；暫存已過期回 failed_precondition。
+	 *
+	 * @generated from rpc hawkr.media.v1alpha1.MediaAppService.CompleteUpload
+	 */
+	completeUpload: {
+		methodKind: "unary";
+		input: typeof CompleteUploadRequestSchema;
+		output: typeof CompleteUploadResponseSchema;
+	};
+	/**
+	 * GetUpload 讀暫存的處理狀態。staged token 是憑證，所以不標 NO_SIDE_EFFECTS（以 POST 呼叫、不放進網址；規範第三節）；client 輪詢，失敗下一輪再讀。
+	 * staged token 不存在或不是呼叫者的回 not_found（兩者不可區分）。
+	 *
+	 * @generated from rpc hawkr.media.v1alpha1.MediaAppService.GetUpload
+	 */
+	getUpload: {
+		methodKind: "unary";
+		input: typeof GetUploadRequestSchema;
+		output: typeof GetUploadResponseSchema;
+	};
+	/**
+	 * BeginSecureUpload 開一個機敏檔案的分段上傳會話（B1-D17）。回傳 staged token、段大小與段總數；client 依段大小把檔案切段，
+	 * 從第 0 段起依序以 `PUT /api/files/secure_uploads/{staged_token}/chunks/{index}`（原始位元組 body，不經 Connect；規範第十三節）送出。
+	 * size 小於一或超過伺服器的上限回 invalid_argument 指向 size（訊息是在地化文字）；伺服器沒有設定加密金鑰回 unavailable。
+	 * 每次呼叫建立新的會話；沒有送完的由伺服器回收。
+	 *
+	 * @generated from rpc hawkr.media.v1alpha1.MediaAppService.BeginSecureUpload
+	 */
+	beginSecureUpload: {
+		methodKind: "unary";
+		input: typeof BeginSecureUploadRequestSchema;
+		output: typeof BeginSecureUploadResponseSchema;
+	};
+}> = /*@__PURE__*/ serviceDesc(file_hawkr_media_v1alpha1_media, 0);

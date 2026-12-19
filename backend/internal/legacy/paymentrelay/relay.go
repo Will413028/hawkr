@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/legacy/legacyamount"
 	"github.com/Will413028/hawkr/backend/internal/legacy/rabbitmq"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -102,6 +104,11 @@ func OnPaymentChanged(q jobs.Enqueuer) func(context.Context, payment.PaymentChan
 			return fmt.Errorf("paymentrelay：付款 %s 沒有訂單應收", e.PaymentID)
 		}
 		for _, o := range e.Orders {
+			if err := legacyamount.Check(ctx, slog.Default(), o.Currency); err != nil {
+				return err
+			}
+		}
+		for _, o := range e.Orders {
 			id := uuid.NewV7().String()
 			var err error
 			switch e.Status {
@@ -139,12 +146,18 @@ func OnRefundChanged(q jobs.Enqueuer) func(context.Context, payment.RefundChange
 		id := uuid.NewV7().String()
 		switch e.Status {
 		case payment.RefundSucceeded:
+			if err := legacyamount.Check(ctx, slog.Default(), e.Currency); err != nil {
+				return err
+			}
 			return enqueuePublish(ctx, q, id, exchangePayment, "refund.succeeded", refundSucceeded{
 				envelope: env(id, "refund.succeeded", aggregateRefund, e.RequestKey, e.OccurredAt),
 				RefundNo: e.RequestKey, TradeNo: e.OrderNo, OrderID: e.OrderNo, Amount: e.Amount,
 				CompletedAt: at(e.OccurredAt), OccurredAtCamel: at(e.OccurredAt),
 			})
 		case payment.RefundFailed:
+			if err := legacyamount.Check(ctx, slog.Default(), e.Currency); err != nil {
+				return err
+			}
 			return enqueuePublish(ctx, q, id, exchangePayment, "refund.failed", refundFailed{
 				envelope: env(id, "refund.failed", aggregateRefund, e.RequestKey, e.OccurredAt),
 				RefundNo: e.RequestKey, TradeNo: e.OrderNo, OrderID: e.OrderNo, Amount: e.Amount,

@@ -10,24 +10,48 @@
 // ID 是不透明的字串（案件、檢舉與社群內容是 UUID，買家是過渡期的十進位整數字串），client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
+import type { Message } from "@bufbuild/protobuf";
+import type {
+	GenEnum,
+	GenFile,
+	GenMessage,
+	GenService,
+} from "@bufbuild/protobuf/codegenv2";
+import {
+	enumDesc,
+	fileDesc,
+	messageDesc,
+	serviceDesc,
+} from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
 import type { PolicyCategory } from "../../../common/v1alpha1/policy_category_pb";
 import { file_hawkr_common_v1alpha1_policy_category } from "../../../common/v1alpha1/policy_category_pb";
-import type { ReportOutcome, ReportTarget, ReportTargetKind } from "../../../moderation/v1alpha1/moderation_pb";
+import type {
+	ReportOutcome,
+	ReportTarget,
+	ReportTargetKind,
+} from "../../../moderation/v1alpha1/moderation_pb";
 import { file_hawkr_moderation_v1alpha1_moderation } from "../../../moderation/v1alpha1/moderation_pb";
 import type { ViolationSeverity } from "../../../seller/v1alpha1/seller_pb";
 import { file_hawkr_seller_v1alpha1_seller } from "../../../seller/v1alpha1/seller_pb";
-import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/admin/moderation/v1alpha1/moderation.proto.
  */
-export const file_hawkr_admin_moderation_v1alpha1_moderation: GenFile = /*@__PURE__*/
-  fileDesc("CjBoYXdrci9hZG1pbi9tb2RlcmF0aW9uL3YxYWxwaGExL21vZGVyYXRpb24ucHJvdG8SH2hhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEi0wUKBENhc2USDwoCaWQYASABKAlCA+BBAxI8CgZ0YXJnZXQYAiABKAsyJy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldEID4EEDEj4KBXN0YXRlGAMgASgOMiouaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlU3RhdGVCA+BBAxI0CgtjcmVhdGVfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxJECghkZWNpc2lvbhgFIAEoDjItLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuQ2FzZURlY2lzaW9uQgPgQQMSPAoIY2F0ZWdvcnkYBiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAxJACgZhY3Rpb24YByABKA4yKy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkNhc2VBY3Rpb25CA+BBAxIXCgpkZWNpZGVkX2J5GAggASgJQgPgQQMSOgoMcmVzb2x2ZV90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDSACIAQESEQoEZXRhZxgKIAEoCUID4EEDEhkKDHJlcG9ydF9jb3VudBgLIAEoA0ID4EEDEhwKCm1lYXN1cmVfaWQYDCABKAlCA+BBA0gBiAEBEhoKCHN0b3JlX2lkGA0gASgJQgPgQQNIAogBARJJCghyZXZlcnNhbBgOIAEoCzItLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuQ2FzZVJldmVyc2FsQgPgQQNIA4gBAUIPCg1fcmVzb2x2ZV90aW1lQg0KC19tZWFzdXJlX2lkQgsKCV9zdG9yZV9pZEILCglfcmV2ZXJzYWwidAoMQ2FzZVJldmVyc2FsEjUKDHJldmVyc2VfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIYCgtyZXZlcnNlZF9ieRgCIAEoCUID4EEDEhMKBnJlYXNvbhgDIAEoCUID4EEDIvgCChdSZXBvcnRlZENvbnRlbnRTbmFwc2hvdBJBCgZzb2NpYWwYASABKAsyLy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLlNvY2lhbFNuYXBzaG90SAASPwoFYnV5ZXIYAiABKAsyLi5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkJ1eWVyU25hcHNob3RIABJBCgZyZXZpZXcYAyABKAsyLy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLlJldmlld1NuYXBzaG90SAASPQoEY2hhdBgEIAEoCzItLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuQ2hhdFNuYXBzaG90SAASTAoMcmV2aWV3X3JlcGx5GAUgASgLMjQuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5SZXZpZXdSZXBseVNuYXBzaG90SABCCQoHY29udGVudCK8AQoOU29jaWFsU25hcHNob3QSGAoLYXV0aG9yX2tpbmQYASABKAlCA+BBAxIWCglhdXRob3JfaWQYAiABKAlCA+BBAxIRCgRib2R5GAMgASgJQgPgQQMSFgoJYXNzZXRfaWRzGAQgAygJQgPgQQMSOwoNYXV0aG9yZWRfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA0gAiAEBQhAKDl9hdXRob3JlZF90aW1lIkgKDUJ1eWVyU25hcHNob3QSGQoMZGlzcGxheV9uYW1lGAEgASgJQgPgQQMSHAoPYXZhdGFyX2Fzc2V0X2lkGAIgASgJQgPgQQMigAIKDlJldmlld1NuYXBzaG90EhYKCWF1dGhvcl9pZBgBIAEoCUID4EEDEhUKCHN0b3JlX2lkGAIgASgJQgPgQQMSFwoKcHJvZHVjdF9pZBgDIAEoCUID4EEDEhMKBnJhdGluZxgEIAEoBUID4EEDEhEKBGJvZHkYBSABKAlCA+BBAxIWCglhc3NldF9pZHMYBiADKAlCA+BBAxI7Cg1hdXRob3JlZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDSACIAQESFwoKcmVwbHlfYm9keRgIIAEoCUID4EEDQhAKDl9hdXRob3JlZF90aW1lIsABChNSZXZpZXdSZXBseVNuYXBzaG90EhUKCHN0b3JlX2lkGAEgASgJQgPgQQMSFgoJcmV2aWV3X2lkGAIgASgJQgPgQQMSGAoLcmV2aWV3ZXJfaWQYAyABKAlCA+BBAxIRCgRib2R5GAQgASgJQgPgQQMSOwoNYXV0aG9yZWRfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA0gAiAEBQhAKDl9hdXRob3JlZF90aW1lIrUCCgxDaGF0U25hcHNob3QSGAoLYXV0aG9yX2tpbmQYASABKAlCA+BBAxIWCglhdXRob3JfaWQYAiABKAlCA+BBAxIRCgRib2R5GAMgASgJQgPgQQMSFgoJYXNzZXRfaWRzGAQgAygJQgPgQQMSOwoNYXV0aG9yZWRfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA0gAiAEBEhwKD2NvbnZlcnNhdGlvbl9pZBgGIAEoCUID4EEDEhAKA3NlcRgHIAEoA0ID4EEDEkkKB2NvbnRleHQYCCADKAsyMy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkNoYXRDb250ZXh0TWVzc2FnZUID4EEDQhAKDl9hdXRob3JlZF90aW1lIvQBChJDaGF0Q29udGV4dE1lc3NhZ2USEAoDc2VxGAEgASgDQgPgQQMSGAoLc2VuZGVyX2tpbmQYAiABKAlCA+BBAxIWCglzZW5kZXJfaWQYAyABKAlCA+BBAxIRCgR0eXBlGAQgASgJQgPgQQMSEQoEYm9keRgFIAEoCUID4EEDEhYKCWFzc2V0X2lkcxgGIAMoCUID4EEDEjIKCXNlbmRfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxITCgZoaWRkZW4YCCABKAhCA+BBAxITCgZlcmFzZWQYCSABKAhCA+BBAyKuAgoKQ2FzZVJlcG9ydBIPCgJpZBgBIAEoCUID4EEDEhsKEXJlcG9ydGVyX2J1eWVyX2lkGAIgASgJSAASGwoRcmVwb3J0ZXJfc3RvcmVfaWQYByABKAlIABI3CghjYXRlZ29yeRgDIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeRITCgtkZXNjcmlwdGlvbhgEIAEoCRI+CgdvdXRjb21lGAUgASgOMiguaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5SZXBvcnRPdXRjb21lSAGIAQESLwoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgoKCHJlcG9ydGVyQgoKCF9vdXRjb21lIrYBChBMaXN0Q2FzZXNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEjkKBXN0YXRlGAMgASgOMiouaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlU3RhdGUSQAoLdGFyZ2V0X2tpbmQYBCABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldEtpbmQiYgoRTGlzdENhc2VzUmVzcG9uc2USNAoFY2FzZXMYASADKAsyJS5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkNhc2USFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIiEKDkdldENhc2VSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQIi4gEKD0dldENhc2VSZXNwb25zZRIzCgRjYXNlGAEgASgLMiUuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlEjwKB3JlcG9ydHMYAiADKAsyKy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkNhc2VSZXBvcnQSTwoIc25hcHNob3QYAyABKAsyOC5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydGVkQ29udGVudFNuYXBzaG90SACIAQFCCwoJX3NuYXBzaG90Is8CChFEZWNpZGVDYXNlUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEhEKBGV0YWcYAiABKAlCA+BBAhJECghkZWNpc2lvbhgDIAEoDjItLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuQ2FzZURlY2lzaW9uQgPgQQISNwoIY2F0ZWdvcnkYBCABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnkSOwoGYWN0aW9uGAUgASgOMisuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlQWN0aW9uEg4KBnJlYXNvbhgGIAEoCRI6CghzZXZlcml0eRgIIAEoDjIoLmhhd2tyLnNlbGxlci52MWFscGhhMS5WaW9sYXRpb25TZXZlcml0eUoECAcQCFIIc3RvcmVfaWQihwEKEkRlY2lkZUNhc2VSZXNwb25zZRIzCgRjYXNlGAEgASgLMiUuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlEjwKB3JlcG9ydHMYAiADKAsyKy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkNhc2VSZXBvcnQiOgoSUmV2ZXJzZUhpZGVSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISEwoGcmVhc29uGAIgASgJQgPgQQIiiAEKE1JldmVyc2VIaWRlUmVzcG9uc2USMwoEY2FzZRgBIAEoCzIlLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuQ2FzZRI8CgdyZXBvcnRzGAIgAygLMisuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlUmVwb3J0KlMKCUNhc2VTdGF0ZRIaChZDQVNFX1NUQVRFX1VOU1BFQ0lGSUVEEAASEwoPQ0FTRV9TVEFURV9PUEVOEAESFQoRQ0FTRV9TVEFURV9DTE9TRUQQAipqCgxDYXNlRGVjaXNpb24SHQoZQ0FTRV9ERUNJU0lPTl9VTlNQRUNJRklFRBAAEhsKF0NBU0VfREVDSVNJT05fVklPTEFUSU9OEAESHgoaQ0FTRV9ERUNJU0lPTl9OT19WSU9MQVRJT04QAiqEAQoKQ2FzZUFjdGlvbhIbChdDQVNFX0FDVElPTl9VTlNQRUNJRklFRBAAEhQKEENBU0VfQUNUSU9OX0hJREUQARIUChBDQVNFX0FDVElPTl9XQVJOEAISEwoPQ0FTRV9BQ1RJT05fQkFOEAMSGAoUQ0FTRV9BQ1RJT05fVEFLRURPV04QBDL1AwoWTW9kZXJhdGlvbkFkbWluU2VydmljZRJ3CglMaXN0Q2FzZXMSMS5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RDYXNlc1JlcXVlc3QaMi5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RDYXNlc1Jlc3BvbnNlIgOQAgEScQoHR2V0Q2FzZRIvLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuR2V0Q2FzZVJlcXVlc3QaMC5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkdldENhc2VSZXNwb25zZSIDkAIBEnUKCkRlY2lkZUNhc2USMi5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkRlY2lkZUNhc2VSZXF1ZXN0GjMuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5EZWNpZGVDYXNlUmVzcG9uc2USeAoLUmV2ZXJzZUhpZGUSMy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLlJldmVyc2VIaWRlUmVxdWVzdBo0Lmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuUmV2ZXJzZUhpZGVSZXNwb25zZWIGcHJvdG8z", [file_google_api_field_behavior, file_google_protobuf_timestamp, file_hawkr_common_v1alpha1_policy_category, file_hawkr_moderation_v1alpha1_moderation, file_hawkr_seller_v1alpha1_seller]);
+export const file_hawkr_admin_moderation_v1alpha1_moderation: GenFile =
+	/*@__PURE__*/
+	fileDesc(
+		"CjBoYXdrci9hZG1pbi9tb2RlcmF0aW9uL3YxYWxwaGExL21vZGVyYXRpb24ucHJvdG8SH2hhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEi0wUKBENhc2USDwoCaWQYASABKAlCA+BBAxI8CgZ0YXJnZXQYAiABKAsyJy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldEID4EEDEj4KBXN0YXRlGAMgASgOMiouaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlU3RhdGVCA+BBAxI0CgtjcmVhdGVfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxJECghkZWNpc2lvbhgFIAEoDjItLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuQ2FzZURlY2lzaW9uQgPgQQMSPAoIY2F0ZWdvcnkYBiABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnlCA+BBAxJACgZhY3Rpb24YByABKA4yKy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkNhc2VBY3Rpb25CA+BBAxIXCgpkZWNpZGVkX2J5GAggASgJQgPgQQMSOgoMcmVzb2x2ZV90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDSACIAQESEQoEZXRhZxgKIAEoCUID4EEDEhkKDHJlcG9ydF9jb3VudBgLIAEoA0ID4EEDEhwKCm1lYXN1cmVfaWQYDCABKAlCA+BBA0gBiAEBEhoKCHN0b3JlX2lkGA0gASgJQgPgQQNIAogBARJJCghyZXZlcnNhbBgOIAEoCzItLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuQ2FzZVJldmVyc2FsQgPgQQNIA4gBAUIPCg1fcmVzb2x2ZV90aW1lQg0KC19tZWFzdXJlX2lkQgsKCV9zdG9yZV9pZEILCglfcmV2ZXJzYWwidAoMQ2FzZVJldmVyc2FsEjUKDHJldmVyc2VfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIYCgtyZXZlcnNlZF9ieRgCIAEoCUID4EEDEhMKBnJlYXNvbhgDIAEoCUID4EEDIvgCChdSZXBvcnRlZENvbnRlbnRTbmFwc2hvdBJBCgZzb2NpYWwYASABKAsyLy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLlNvY2lhbFNuYXBzaG90SAASPwoFYnV5ZXIYAiABKAsyLi5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkJ1eWVyU25hcHNob3RIABJBCgZyZXZpZXcYAyABKAsyLy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLlJldmlld1NuYXBzaG90SAASPQoEY2hhdBgEIAEoCzItLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuQ2hhdFNuYXBzaG90SAASTAoMcmV2aWV3X3JlcGx5GAUgASgLMjQuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5SZXZpZXdSZXBseVNuYXBzaG90SABCCQoHY29udGVudCK8AQoOU29jaWFsU25hcHNob3QSGAoLYXV0aG9yX2tpbmQYASABKAlCA+BBAxIWCglhdXRob3JfaWQYAiABKAlCA+BBAxIRCgRib2R5GAMgASgJQgPgQQMSFgoJYXNzZXRfaWRzGAQgAygJQgPgQQMSOwoNYXV0aG9yZWRfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA0gAiAEBQhAKDl9hdXRob3JlZF90aW1lIkgKDUJ1eWVyU25hcHNob3QSGQoMZGlzcGxheV9uYW1lGAEgASgJQgPgQQMSHAoPYXZhdGFyX2Fzc2V0X2lkGAIgASgJQgPgQQMigAIKDlJldmlld1NuYXBzaG90EhYKCWF1dGhvcl9pZBgBIAEoCUID4EEDEhUKCHN0b3JlX2lkGAIgASgJQgPgQQMSFwoKcHJvZHVjdF9pZBgDIAEoCUID4EEDEhMKBnJhdGluZxgEIAEoBUID4EEDEhEKBGJvZHkYBSABKAlCA+BBAxIWCglhc3NldF9pZHMYBiADKAlCA+BBAxI7Cg1hdXRob3JlZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDSACIAQESFwoKcmVwbHlfYm9keRgIIAEoCUID4EEDQhAKDl9hdXRob3JlZF90aW1lIsABChNSZXZpZXdSZXBseVNuYXBzaG90EhUKCHN0b3JlX2lkGAEgASgJQgPgQQMSFgoJcmV2aWV3X2lkGAIgASgJQgPgQQMSGAoLcmV2aWV3ZXJfaWQYAyABKAlCA+BBAxIRCgRib2R5GAQgASgJQgPgQQMSOwoNYXV0aG9yZWRfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA0gAiAEBQhAKDl9hdXRob3JlZF90aW1lIrUCCgxDaGF0U25hcHNob3QSGAoLYXV0aG9yX2tpbmQYASABKAlCA+BBAxIWCglhdXRob3JfaWQYAiABKAlCA+BBAxIRCgRib2R5GAMgASgJQgPgQQMSFgoJYXNzZXRfaWRzGAQgAygJQgPgQQMSOwoNYXV0aG9yZWRfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA0gAiAEBEhwKD2NvbnZlcnNhdGlvbl9pZBgGIAEoCUID4EEDEhAKA3NlcRgHIAEoA0ID4EEDEkkKB2NvbnRleHQYCCADKAsyMy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkNoYXRDb250ZXh0TWVzc2FnZUID4EEDQhAKDl9hdXRob3JlZF90aW1lIvQBChJDaGF0Q29udGV4dE1lc3NhZ2USEAoDc2VxGAEgASgDQgPgQQMSGAoLc2VuZGVyX2tpbmQYAiABKAlCA+BBAxIWCglzZW5kZXJfaWQYAyABKAlCA+BBAxIRCgR0eXBlGAQgASgJQgPgQQMSEQoEYm9keRgFIAEoCUID4EEDEhYKCWFzc2V0X2lkcxgGIAMoCUID4EEDEjIKCXNlbmRfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxITCgZoaWRkZW4YCCABKAhCA+BBAxITCgZlcmFzZWQYCSABKAhCA+BBAyKuAgoKQ2FzZVJlcG9ydBIPCgJpZBgBIAEoCUID4EEDEhsKEXJlcG9ydGVyX2J1eWVyX2lkGAIgASgJSAASGwoRcmVwb3J0ZXJfc3RvcmVfaWQYByABKAlIABI3CghjYXRlZ29yeRgDIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeRITCgtkZXNjcmlwdGlvbhgEIAEoCRI+CgdvdXRjb21lGAUgASgOMiguaGF3a3IubW9kZXJhdGlvbi52MWFscGhhMS5SZXBvcnRPdXRjb21lSAGIAQESLwoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgoKCHJlcG9ydGVyQgoKCF9vdXRjb21lIrYBChBMaXN0Q2FzZXNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEjkKBXN0YXRlGAMgASgOMiouaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlU3RhdGUSQAoLdGFyZ2V0X2tpbmQYBCABKA4yKy5oYXdrci5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydFRhcmdldEtpbmQiYgoRTGlzdENhc2VzUmVzcG9uc2USNAoFY2FzZXMYASADKAsyJS5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkNhc2USFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIiEKDkdldENhc2VSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQIi4gEKD0dldENhc2VSZXNwb25zZRIzCgRjYXNlGAEgASgLMiUuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlEjwKB3JlcG9ydHMYAiADKAsyKy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkNhc2VSZXBvcnQSTwoIc25hcHNob3QYAyABKAsyOC5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLlJlcG9ydGVkQ29udGVudFNuYXBzaG90SACIAQFCCwoJX3NuYXBzaG90Is8CChFEZWNpZGVDYXNlUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEhEKBGV0YWcYAiABKAlCA+BBAhJECghkZWNpc2lvbhgDIAEoDjItLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuQ2FzZURlY2lzaW9uQgPgQQISNwoIY2F0ZWdvcnkYBCABKA4yJS5oYXdrci5jb21tb24udjFhbHBoYTEuUG9saWN5Q2F0ZWdvcnkSOwoGYWN0aW9uGAUgASgOMisuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlQWN0aW9uEg4KBnJlYXNvbhgGIAEoCRI6CghzZXZlcml0eRgIIAEoDjIoLmhhd2tyLnNlbGxlci52MWFscGhhMS5WaW9sYXRpb25TZXZlcml0eUoECAcQCFIIc3RvcmVfaWQihwEKEkRlY2lkZUNhc2VSZXNwb25zZRIzCgRjYXNlGAEgASgLMiUuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlEjwKB3JlcG9ydHMYAiADKAsyKy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkNhc2VSZXBvcnQiOgoSUmV2ZXJzZUhpZGVSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISEwoGcmVhc29uGAIgASgJQgPgQQIiiAEKE1JldmVyc2VIaWRlUmVzcG9uc2USMwoEY2FzZRgBIAEoCzIlLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuQ2FzZRI8CgdyZXBvcnRzGAIgAygLMisuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5DYXNlUmVwb3J0KlMKCUNhc2VTdGF0ZRIaChZDQVNFX1NUQVRFX1VOU1BFQ0lGSUVEEAASEwoPQ0FTRV9TVEFURV9PUEVOEAESFQoRQ0FTRV9TVEFURV9DTE9TRUQQAipqCgxDYXNlRGVjaXNpb24SHQoZQ0FTRV9ERUNJU0lPTl9VTlNQRUNJRklFRBAAEhsKF0NBU0VfREVDSVNJT05fVklPTEFUSU9OEAESHgoaQ0FTRV9ERUNJU0lPTl9OT19WSU9MQVRJT04QAiqEAQoKQ2FzZUFjdGlvbhIbChdDQVNFX0FDVElPTl9VTlNQRUNJRklFRBAAEhQKEENBU0VfQUNUSU9OX0hJREUQARIUChBDQVNFX0FDVElPTl9XQVJOEAISEwoPQ0FTRV9BQ1RJT05fQkFOEAMSGAoUQ0FTRV9BQ1RJT05fVEFLRURPV04QBDL1AwoWTW9kZXJhdGlvbkFkbWluU2VydmljZRJ3CglMaXN0Q2FzZXMSMS5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RDYXNlc1JlcXVlc3QaMi5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkxpc3RDYXNlc1Jlc3BvbnNlIgOQAgEScQoHR2V0Q2FzZRIvLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuR2V0Q2FzZVJlcXVlc3QaMC5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkdldENhc2VSZXNwb25zZSIDkAIBEnUKCkRlY2lkZUNhc2USMi5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLkRlY2lkZUNhc2VSZXF1ZXN0GjMuaGF3a3IuYWRtaW4ubW9kZXJhdGlvbi52MWFscGhhMS5EZWNpZGVDYXNlUmVzcG9uc2USeAoLUmV2ZXJzZUhpZGUSMy5oYXdrci5hZG1pbi5tb2RlcmF0aW9uLnYxYWxwaGExLlJldmVyc2VIaWRlUmVxdWVzdBo0Lmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuUmV2ZXJzZUhpZGVSZXNwb25zZWIGcHJvdG8z",
+		[
+			file_google_api_field_behavior,
+			file_google_protobuf_timestamp,
+			file_hawkr_common_v1alpha1_policy_category,
+			file_hawkr_moderation_v1alpha1_moderation,
+			file_hawkr_seller_v1alpha1_seller,
+		],
+	);
 
 /**
  * Case 是一個案件。
@@ -35,769 +59,813 @@ export const file_hawkr_admin_moderation_v1alpha1_moderation: GenFile = /*@__PUR
  * @generated from message hawkr.admin.moderation.v1alpha1.Case
  */
 export type Case = Message<"hawkr.admin.moderation.v1alpha1.Case"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
+	/**
+	 * @generated from field: string id = 1;
+	 */
+	id: string;
 
-  /**
-   * @generated from field: hawkr.moderation.v1alpha1.ReportTarget target = 2;
-   */
-  target?: ReportTarget | undefined;
+	/**
+	 * @generated from field: hawkr.moderation.v1alpha1.ReportTarget target = 2;
+	 */
+	target?: ReportTarget | undefined;
 
-  /**
-   * @generated from field: hawkr.admin.moderation.v1alpha1.CaseState state = 3;
-   */
-  state: CaseState;
+	/**
+	 * @generated from field: hawkr.admin.moderation.v1alpha1.CaseState state = 3;
+	 */
+	state: CaseState;
 
-  /**
-   * 開案時間。
-   *
-   * @generated from field: google.protobuf.Timestamp create_time = 4;
-   */
-  createTime?: Timestamp | undefined;
+	/**
+	 * 開案時間。
+	 *
+	 * @generated from field: google.protobuf.Timestamp create_time = 4;
+	 */
+	createTime?: Timestamp | undefined;
 
-  /**
-   * 決定；進行中不設（UNSPECIFIED）。
-   *
-   * @generated from field: hawkr.admin.moderation.v1alpha1.CaseDecision decision = 5;
-   */
-  decision: CaseDecision;
+	/**
+	 * 決定；進行中不設（UNSPECIFIED）。
+	 *
+	 * @generated from field: hawkr.admin.moderation.v1alpha1.CaseDecision decision = 5;
+	 */
+	decision: CaseDecision;
 
-  /**
-   * 違規的認定類別；沒有違規決定時 UNSPECIFIED。
-   *
-   * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 6;
-   */
-  category: PolicyCategory;
+	/**
+	 * 違規的認定類別；沒有違規決定時 UNSPECIFIED。
+	 *
+	 * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 6;
+	 */
+	category: PolicyCategory;
 
-  /**
-   * 違規的處置；沒有違規決定時 UNSPECIFIED。
-   *
-   * @generated from field: hawkr.admin.moderation.v1alpha1.CaseAction action = 7;
-   */
-  action: CaseAction;
+	/**
+	 * 違規的處置；沒有違規決定時 UNSPECIFIED。
+	 *
+	 * @generated from field: hawkr.admin.moderation.v1alpha1.CaseAction action = 7;
+	 */
+	action: CaseAction;
 
-  /**
-   * 結案的管理員（帳號 ID）；進行中不設。
-   *
-   * @generated from field: string decided_by = 8;
-   */
-  decidedBy: string;
+	/**
+	 * 結案的管理員（帳號 ID）；進行中不設。
+	 *
+	 * @generated from field: string decided_by = 8;
+	 */
+	decidedBy: string;
 
-  /**
-   * 結案時間；進行中不設。
-   *
-   * @generated from field: optional google.protobuf.Timestamp resolve_time = 9;
-   */
-  resolveTime?: Timestamp | undefined;
+	/**
+	 * 結案時間；進行中不設。
+	 *
+	 * @generated from field: optional google.protobuf.Timestamp resolve_time = 9;
+	 */
+	resolveTime?: Timestamp | undefined;
 
-  /**
-   * 樂觀鎖版本；DecideCase 必須帶讀到的值。
-   *
-   * @generated from field: string etag = 10;
-   */
-  etag: string;
+	/**
+	 * 樂觀鎖版本；DecideCase 必須帶讀到的值。
+	 *
+	 * @generated from field: string etag = 10;
+	 */
+	etag: string;
 
-  /**
-   * 案件裡全部檢舉的筆數（進行中與已結案都是該案件的全部）。
-   *
-   * @generated from field: int64 report_count = 11;
-   */
-  reportCount: bigint;
+	/**
+	 * 案件裡全部檢舉的筆數（進行中與已結案都是該案件的全部）。
+	 *
+	 * @generated from field: int64 report_count = 11;
+	 */
+	reportCount: bigint;
 
-  /**
-   * 這個案件的 TAKEDOWN 決定建立的店家措施（seller 的措施 ID）；進行中、沒有下架處置的案件不設。
-   *
-   * @generated from field: optional string measure_id = 12;
-   */
-  measureId?: string | undefined;
+	/**
+	 * 這個案件的 TAKEDOWN 決定建立的店家措施（seller 的措施 ID）；進行中、沒有下架處置的案件不設。
+	 *
+	 * @generated from field: optional string measure_id = 12;
+	 */
+	measureId?: string | undefined;
 
-  /**
-   * 案件內容快照裡凍結的作者店家（過渡期的十進位整數字串）；買家對象、沒有快照（結案滿保留期後被清除）或內容不是店家寫的不設。
-   *
-   * @generated from field: optional string store_id = 13;
-   */
-  storeId?: string | undefined;
+	/**
+	 * 案件內容快照裡凍結的作者店家（過渡期的十進位整數字串）；買家對象、沒有快照（結案滿保留期後被清除）或內容不是店家寫的不設。
+	 *
+	 * @generated from field: optional string store_id = 13;
+	 */
+	storeId?: string | undefined;
 
-  /**
-   * HIDE 決定的撤銷（ReverseHide）；沒有撤銷不設。決定本身不改。
-   *
-   * @generated from field: optional hawkr.admin.moderation.v1alpha1.CaseReversal reversal = 14;
-   */
-  reversal?: CaseReversal | undefined;
+	/**
+	 * HIDE 決定的撤銷（ReverseHide）；沒有撤銷不設。決定本身不改。
+	 *
+	 * @generated from field: optional hawkr.admin.moderation.v1alpha1.CaseReversal reversal = 14;
+	 */
+	reversal?: CaseReversal | undefined;
 };
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.Case.
  * Use `create(CaseSchema)` to create a new message.
  */
-export const CaseSchema: GenMessage<Case> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 0);
+export const CaseSchema: GenMessage<Case> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 0);
 
 /**
  * CaseReversal 是案件上 HIDE 決定的撤銷紀錄。
  *
  * @generated from message hawkr.admin.moderation.v1alpha1.CaseReversal
  */
-export type CaseReversal = Message<"hawkr.admin.moderation.v1alpha1.CaseReversal"> & {
-  /**
-   * @generated from field: google.protobuf.Timestamp reverse_time = 1;
-   */
-  reverseTime?: Timestamp | undefined;
+export type CaseReversal =
+	Message<"hawkr.admin.moderation.v1alpha1.CaseReversal"> & {
+		/**
+		 * @generated from field: google.protobuf.Timestamp reverse_time = 1;
+		 */
+		reverseTime?: Timestamp | undefined;
 
-  /**
-   * 撤銷的管理員（帳號 ID）。
-   *
-   * @generated from field: string reversed_by = 2;
-   */
-  reversedBy: string;
+		/**
+		 * 撤銷的管理員（帳號 ID）。
+		 *
+		 * @generated from field: string reversed_by = 2;
+		 */
+		reversedBy: string;
 
-  /**
-   * @generated from field: string reason = 3;
-   */
-  reason: string;
-};
+		/**
+		 * @generated from field: string reason = 3;
+		 */
+		reason: string;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.CaseReversal.
  * Use `create(CaseReversalSchema)` to create a new message.
  */
-export const CaseReversalSchema: GenMessage<CaseReversal> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 1);
+export const CaseReversalSchema: GenMessage<CaseReversal> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 1);
 
 /**
  * @generated from message hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot
  */
-export type ReportedContentSnapshot = Message<"hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot"> & {
-  /**
-   * @generated from oneof hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot.content
-   */
-  content: {
-    /**
-     * @generated from field: hawkr.admin.moderation.v1alpha1.SocialSnapshot social = 1;
-     */
-    value: SocialSnapshot;
-    case: "social";
-  } | {
-    /**
-     * @generated from field: hawkr.admin.moderation.v1alpha1.BuyerSnapshot buyer = 2;
-     */
-    value: BuyerSnapshot;
-    case: "buyer";
-  } | {
-    /**
-     * @generated from field: hawkr.admin.moderation.v1alpha1.ReviewSnapshot review = 3;
-     */
-    value: ReviewSnapshot;
-    case: "review";
-  } | {
-    /**
-     * @generated from field: hawkr.admin.moderation.v1alpha1.ChatSnapshot chat = 4;
-     */
-    value: ChatSnapshot;
-    case: "chat";
-  } | {
-    /**
-     * @generated from field: hawkr.admin.moderation.v1alpha1.ReviewReplySnapshot review_reply = 5;
-     */
-    value: ReviewReplySnapshot;
-    case: "reviewReply";
-  } | { case: undefined; value?: undefined };
-};
+export type ReportedContentSnapshot =
+	Message<"hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot"> & {
+		/**
+		 * @generated from oneof hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot.content
+		 */
+		content:
+			| {
+					/**
+					 * @generated from field: hawkr.admin.moderation.v1alpha1.SocialSnapshot social = 1;
+					 */
+					value: SocialSnapshot;
+					case: "social";
+			  }
+			| {
+					/**
+					 * @generated from field: hawkr.admin.moderation.v1alpha1.BuyerSnapshot buyer = 2;
+					 */
+					value: BuyerSnapshot;
+					case: "buyer";
+			  }
+			| {
+					/**
+					 * @generated from field: hawkr.admin.moderation.v1alpha1.ReviewSnapshot review = 3;
+					 */
+					value: ReviewSnapshot;
+					case: "review";
+			  }
+			| {
+					/**
+					 * @generated from field: hawkr.admin.moderation.v1alpha1.ChatSnapshot chat = 4;
+					 */
+					value: ChatSnapshot;
+					case: "chat";
+			  }
+			| {
+					/**
+					 * @generated from field: hawkr.admin.moderation.v1alpha1.ReviewReplySnapshot review_reply = 5;
+					 */
+					value: ReviewReplySnapshot;
+					case: "reviewReply";
+			  }
+			| { case: undefined; value?: undefined };
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot.
  * Use `create(ReportedContentSnapshotSchema)` to create a new message.
  */
-export const ReportedContentSnapshotSchema: GenMessage<ReportedContentSnapshot> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 2);
+export const ReportedContentSnapshotSchema: GenMessage<ReportedContentSnapshot> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 2);
 
 /**
  * SocialSnapshot 是貼文、留言與討論區留言的快照。
  *
  * @generated from message hawkr.admin.moderation.v1alpha1.SocialSnapshot
  */
-export type SocialSnapshot = Message<"hawkr.admin.moderation.v1alpha1.SocialSnapshot"> & {
-  /**
-   * 作者種類：BUYER 或 STORE。
-   *
-   * @generated from field: string author_kind = 1;
-   */
-  authorKind: string;
+export type SocialSnapshot =
+	Message<"hawkr.admin.moderation.v1alpha1.SocialSnapshot"> & {
+		/**
+		 * 作者種類：BUYER 或 STORE。
+		 *
+		 * @generated from field: string author_kind = 1;
+		 */
+		authorKind: string;
 
-  /**
-   * 作者 ID（過渡期的十進位整數字串）。
-   *
-   * @generated from field: string author_id = 2;
-   */
-  authorId: string;
+		/**
+		 * 作者 ID（過渡期的十進位整數字串）。
+		 *
+		 * @generated from field: string author_id = 2;
+		 */
+		authorId: string;
 
-  /**
-   * @generated from field: string body = 3;
-   */
-  body: string;
+		/**
+		 * @generated from field: string body = 3;
+		 */
+		body: string;
 
-  /**
-   * @generated from field: repeated string asset_ids = 4;
-   */
-  assetIds: string[];
+		/**
+		 * @generated from field: repeated string asset_ids = 4;
+		 */
+		assetIds: string[];
 
-  /**
-   * @generated from field: optional google.protobuf.Timestamp authored_time = 5;
-   */
-  authoredTime?: Timestamp | undefined;
-};
+		/**
+		 * @generated from field: optional google.protobuf.Timestamp authored_time = 5;
+		 */
+		authoredTime?: Timestamp | undefined;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.SocialSnapshot.
  * Use `create(SocialSnapshotSchema)` to create a new message.
  */
-export const SocialSnapshotSchema: GenMessage<SocialSnapshot> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 3);
+export const SocialSnapshotSchema: GenMessage<SocialSnapshot> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 3);
 
 /**
  * BuyerSnapshot 是被檢舉買家的公開檔案快照。
  *
  * @generated from message hawkr.admin.moderation.v1alpha1.BuyerSnapshot
  */
-export type BuyerSnapshot = Message<"hawkr.admin.moderation.v1alpha1.BuyerSnapshot"> & {
-  /**
-   * @generated from field: string display_name = 1;
-   */
-  displayName: string;
+export type BuyerSnapshot =
+	Message<"hawkr.admin.moderation.v1alpha1.BuyerSnapshot"> & {
+		/**
+		 * @generated from field: string display_name = 1;
+		 */
+		displayName: string;
 
-  /**
-   * @generated from field: string avatar_asset_id = 2;
-   */
-  avatarAssetId: string;
-};
+		/**
+		 * @generated from field: string avatar_asset_id = 2;
+		 */
+		avatarAssetId: string;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.BuyerSnapshot.
  * Use `create(BuyerSnapshotSchema)` to create a new message.
  */
-export const BuyerSnapshotSchema: GenMessage<BuyerSnapshot> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 4);
+export const BuyerSnapshotSchema: GenMessage<BuyerSnapshot> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 4);
 
 /**
  * ReviewSnapshot 是評價的快照；作者永遠是買家。
  *
  * @generated from message hawkr.admin.moderation.v1alpha1.ReviewSnapshot
  */
-export type ReviewSnapshot = Message<"hawkr.admin.moderation.v1alpha1.ReviewSnapshot"> & {
-  /**
-   * @generated from field: string author_id = 1;
-   */
-  authorId: string;
+export type ReviewSnapshot =
+	Message<"hawkr.admin.moderation.v1alpha1.ReviewSnapshot"> & {
+		/**
+		 * @generated from field: string author_id = 1;
+		 */
+		authorId: string;
 
-  /**
-   * 評價所屬的店家（上下文，不是作者）。
-   *
-   * @generated from field: string store_id = 2;
-   */
-  storeId: string;
+		/**
+		 * 評價所屬的店家（上下文，不是作者）。
+		 *
+		 * @generated from field: string store_id = 2;
+		 */
+		storeId: string;
 
-  /**
-   * @generated from field: string product_id = 3;
-   */
-  productId: string;
+		/**
+		 * @generated from field: string product_id = 3;
+		 */
+		productId: string;
 
-  /**
-   * @generated from field: int32 rating = 4;
-   */
-  rating: number;
+		/**
+		 * @generated from field: int32 rating = 4;
+		 */
+		rating: number;
 
-  /**
-   * @generated from field: string body = 5;
-   */
-  body: string;
+		/**
+		 * @generated from field: string body = 5;
+		 */
+		body: string;
 
-  /**
-   * @generated from field: repeated string asset_ids = 6;
-   */
-  assetIds: string[];
+		/**
+		 * @generated from field: repeated string asset_ids = 6;
+		 */
+		assetIds: string[];
 
-  /**
-   * @generated from field: optional google.protobuf.Timestamp authored_time = 7;
-   */
-  authoredTime?: Timestamp | undefined;
+		/**
+		 * @generated from field: optional google.protobuf.Timestamp authored_time = 7;
+		 */
+		authoredTime?: Timestamp | undefined;
 
-  /**
-   * 店家回覆（上下文，不是被檢舉的內容）；沒有回覆是空字串。
-   *
-   * @generated from field: string reply_body = 8;
-   */
-  replyBody: string;
-};
+		/**
+		 * 店家回覆（上下文，不是被檢舉的內容）；沒有回覆是空字串。
+		 *
+		 * @generated from field: string reply_body = 8;
+		 */
+		replyBody: string;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.ReviewSnapshot.
  * Use `create(ReviewSnapshotSchema)` to create a new message.
  */
-export const ReviewSnapshotSchema: GenMessage<ReviewSnapshot> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 5);
+export const ReviewSnapshotSchema: GenMessage<ReviewSnapshot> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 5);
 
 /**
  * ReviewReplySnapshot 是店家對評價的回覆的快照；作者永遠是評價所屬的店家。
  *
  * @generated from message hawkr.admin.moderation.v1alpha1.ReviewReplySnapshot
  */
-export type ReviewReplySnapshot = Message<"hawkr.admin.moderation.v1alpha1.ReviewReplySnapshot"> & {
-  /**
-   * 回覆的店家，也是評價所屬的店家。
-   *
-   * @generated from field: string store_id = 1;
-   */
-  storeId: string;
+export type ReviewReplySnapshot =
+	Message<"hawkr.admin.moderation.v1alpha1.ReviewReplySnapshot"> & {
+		/**
+		 * 回覆的店家，也是評價所屬的店家。
+		 *
+		 * @generated from field: string store_id = 1;
+		 */
+		storeId: string;
 
-  /**
-   * 評價 ID（回覆沒有自己的 ID）。
-   *
-   * @generated from field: string review_id = 2;
-   */
-  reviewId: string;
+		/**
+		 * 評價 ID（回覆沒有自己的 ID）。
+		 *
+		 * @generated from field: string review_id = 2;
+		 */
+		reviewId: string;
 
-  /**
-   * @generated from field: string reviewer_id = 3;
-   */
-  reviewerId: string;
+		/**
+		 * @generated from field: string reviewer_id = 3;
+		 */
+		reviewerId: string;
 
-  /**
-   * @generated from field: string body = 4;
-   */
-  body: string;
+		/**
+		 * @generated from field: string body = 4;
+		 */
+		body: string;
 
-  /**
-   * @generated from field: optional google.protobuf.Timestamp authored_time = 5;
-   */
-  authoredTime?: Timestamp | undefined;
-};
+		/**
+		 * @generated from field: optional google.protobuf.Timestamp authored_time = 5;
+		 */
+		authoredTime?: Timestamp | undefined;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.ReviewReplySnapshot.
  * Use `create(ReviewReplySnapshotSchema)` to create a new message.
  */
-export const ReviewReplySnapshotSchema: GenMessage<ReviewReplySnapshot> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 6);
+export const ReviewReplySnapshotSchema: GenMessage<ReviewReplySnapshot> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 6);
 
 /**
  * ChatSnapshot 是被檢舉的聊天訊息與前後各 5 則的快照。
  *
  * @generated from message hawkr.admin.moderation.v1alpha1.ChatSnapshot
  */
-export type ChatSnapshot = Message<"hawkr.admin.moderation.v1alpha1.ChatSnapshot"> & {
-  /**
-   * 寄件方種類：BUYER 或 STORE。
-   *
-   * @generated from field: string author_kind = 1;
-   */
-  authorKind: string;
+export type ChatSnapshot =
+	Message<"hawkr.admin.moderation.v1alpha1.ChatSnapshot"> & {
+		/**
+		 * 寄件方種類：BUYER 或 STORE。
+		 *
+		 * @generated from field: string author_kind = 1;
+		 */
+		authorKind: string;
 
-  /**
-   * @generated from field: string author_id = 2;
-   */
-  authorId: string;
+		/**
+		 * @generated from field: string author_id = 2;
+		 */
+		authorId: string;
 
-  /**
-   * @generated from field: string body = 3;
-   */
-  body: string;
+		/**
+		 * @generated from field: string body = 3;
+		 */
+		body: string;
 
-  /**
-   * @generated from field: repeated string asset_ids = 4;
-   */
-  assetIds: string[];
+		/**
+		 * @generated from field: repeated string asset_ids = 4;
+		 */
+		assetIds: string[];
 
-  /**
-   * @generated from field: optional google.protobuf.Timestamp authored_time = 5;
-   */
-  authoredTime?: Timestamp | undefined;
+		/**
+		 * @generated from field: optional google.protobuf.Timestamp authored_time = 5;
+		 */
+		authoredTime?: Timestamp | undefined;
 
-  /**
-   * @generated from field: string conversation_id = 6;
-   */
-  conversationId: string;
+		/**
+		 * @generated from field: string conversation_id = 6;
+		 */
+		conversationId: string;
 
-  /**
-   * @generated from field: int64 seq = 7;
-   */
-  seq: bigint;
+		/**
+		 * @generated from field: int64 seq = 7;
+		 */
+		seq: bigint;
 
-  /**
-   * 前後文，依 seq 由小到大，不含被檢舉的那則。
-   *
-   * @generated from field: repeated hawkr.admin.moderation.v1alpha1.ChatContextMessage context = 8;
-   */
-  context: ChatContextMessage[];
-};
+		/**
+		 * 前後文，依 seq 由小到大，不含被檢舉的那則。
+		 *
+		 * @generated from field: repeated hawkr.admin.moderation.v1alpha1.ChatContextMessage context = 8;
+		 */
+		context: ChatContextMessage[];
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.ChatSnapshot.
  * Use `create(ChatSnapshotSchema)` to create a new message.
  */
-export const ChatSnapshotSchema: GenMessage<ChatSnapshot> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 7);
+export const ChatSnapshotSchema: GenMessage<ChatSnapshot> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 7);
 
 /**
  * ChatContextMessage 是聊天前後文的一則；已隱藏或已抹除的是墓碑（不帶 body 與 asset_ids）。
  *
  * @generated from message hawkr.admin.moderation.v1alpha1.ChatContextMessage
  */
-export type ChatContextMessage = Message<"hawkr.admin.moderation.v1alpha1.ChatContextMessage"> & {
-  /**
-   * @generated from field: int64 seq = 1;
-   */
-  seq: bigint;
+export type ChatContextMessage =
+	Message<"hawkr.admin.moderation.v1alpha1.ChatContextMessage"> & {
+		/**
+		 * @generated from field: int64 seq = 1;
+		 */
+		seq: bigint;
 
-  /**
-   * @generated from field: string sender_kind = 2;
-   */
-  senderKind: string;
+		/**
+		 * @generated from field: string sender_kind = 2;
+		 */
+		senderKind: string;
 
-  /**
-   * @generated from field: string sender_id = 3;
-   */
-  senderId: string;
+		/**
+		 * @generated from field: string sender_id = 3;
+		 */
+		senderId: string;
 
-  /**
-   * 訊息類型：TEXT 或 IMAGE。
-   *
-   * @generated from field: string type = 4;
-   */
-  type: string;
+		/**
+		 * 訊息類型：TEXT 或 IMAGE。
+		 *
+		 * @generated from field: string type = 4;
+		 */
+		type: string;
 
-  /**
-   * @generated from field: string body = 5;
-   */
-  body: string;
+		/**
+		 * @generated from field: string body = 5;
+		 */
+		body: string;
 
-  /**
-   * @generated from field: repeated string asset_ids = 6;
-   */
-  assetIds: string[];
+		/**
+		 * @generated from field: repeated string asset_ids = 6;
+		 */
+		assetIds: string[];
 
-  /**
-   * @generated from field: google.protobuf.Timestamp send_time = 7;
-   */
-  sendTime?: Timestamp | undefined;
+		/**
+		 * @generated from field: google.protobuf.Timestamp send_time = 7;
+		 */
+		sendTime?: Timestamp | undefined;
 
-  /**
-   * @generated from field: bool hidden = 8;
-   */
-  hidden: boolean;
+		/**
+		 * @generated from field: bool hidden = 8;
+		 */
+		hidden: boolean;
 
-  /**
-   * @generated from field: bool erased = 9;
-   */
-  erased: boolean;
-};
+		/**
+		 * @generated from field: bool erased = 9;
+		 */
+		erased: boolean;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.ChatContextMessage.
  * Use `create(ChatContextMessageSchema)` to create a new message.
  */
-export const ChatContextMessageSchema: GenMessage<ChatContextMessage> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 8);
+export const ChatContextMessageSchema: GenMessage<ChatContextMessage> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 8);
 
 /**
  * CaseReport 是案件裡的一筆檢舉。
  *
  * @generated from message hawkr.admin.moderation.v1alpha1.CaseReport
  */
-export type CaseReport = Message<"hawkr.admin.moderation.v1alpha1.CaseReport"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
+export type CaseReport =
+	Message<"hawkr.admin.moderation.v1alpha1.CaseReport"> & {
+		/**
+		 * @generated from field: string id = 1;
+		 */
+		id: string;
 
-  /**
-   * 檢舉人：買家或店家，恰好設一個（店家只會檢舉店家聊天訊息）。
-   *
-   * @generated from oneof hawkr.admin.moderation.v1alpha1.CaseReport.reporter
-   */
-  reporter: {
-    /**
-     * 買家 ID（過渡期的十進位整數字串）。
-     *
-     * @generated from field: string reporter_buyer_id = 2;
-     */
-    value: string;
-    case: "reporterBuyerId";
-  } | {
-    /**
-     * 店家 ID（過渡期的十進位整數字串）。
-     *
-     * @generated from field: string reporter_store_id = 7;
-     */
-    value: string;
-    case: "reporterStoreId";
-  } | { case: undefined; value?: undefined };
+		/**
+		 * 檢舉人：買家或店家，恰好設一個（店家只會檢舉店家聊天訊息）。
+		 *
+		 * @generated from oneof hawkr.admin.moderation.v1alpha1.CaseReport.reporter
+		 */
+		reporter:
+			| {
+					/**
+					 * 買家 ID（過渡期的十進位整數字串）。
+					 *
+					 * @generated from field: string reporter_buyer_id = 2;
+					 */
+					value: string;
+					case: "reporterBuyerId";
+			  }
+			| {
+					/**
+					 * 店家 ID（過渡期的十進位整數字串）。
+					 *
+					 * @generated from field: string reporter_store_id = 7;
+					 */
+					value: string;
+					case: "reporterStoreId";
+			  }
+			| { case: undefined; value?: undefined };
 
-  /**
-   * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 3;
-   */
-  category: PolicyCategory;
+		/**
+		 * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 3;
+		 */
+		category: PolicyCategory;
 
-  /**
-   * 送出時的說明；沒有或已超過保留期被清除時是空字串。
-   *
-   * @generated from field: string description = 4;
-   */
-  description: string;
+		/**
+		 * 送出時的說明；沒有或已超過保留期被清除時是空字串。
+		 *
+		 * @generated from field: string description = 4;
+		 */
+		description: string;
 
-  /**
-   * 結果由案件的決定推導：進行中不設值。
-   *
-   * @generated from field: optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 5;
-   */
-  outcome?: ReportOutcome | undefined;
+		/**
+		 * 結果由案件的決定推導：進行中不設值。
+		 *
+		 * @generated from field: optional hawkr.moderation.v1alpha1.ReportOutcome outcome = 5;
+		 */
+		outcome?: ReportOutcome | undefined;
 
-  /**
-   * @generated from field: google.protobuf.Timestamp create_time = 6;
-   */
-  createTime?: Timestamp | undefined;
-};
+		/**
+		 * @generated from field: google.protobuf.Timestamp create_time = 6;
+		 */
+		createTime?: Timestamp | undefined;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.CaseReport.
  * Use `create(CaseReportSchema)` to create a new message.
  */
-export const CaseReportSchema: GenMessage<CaseReport> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 9);
+export const CaseReportSchema: GenMessage<CaseReport> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 9);
 
 /**
  * @generated from message hawkr.admin.moderation.v1alpha1.ListCasesRequest
  */
-export type ListCasesRequest = Message<"hawkr.admin.moderation.v1alpha1.ListCasesRequest"> & {
-  /**
-   * 每頁筆數：0 用預設值 20，上限 50，負數回 INVALID_ARGUMENT。
-   *
-   * @generated from field: int32 page_size = 1;
-   */
-  pageSize: number;
+export type ListCasesRequest =
+	Message<"hawkr.admin.moderation.v1alpha1.ListCasesRequest"> & {
+		/**
+		 * 每頁筆數：0 用預設值 20，上限 50，負數回 INVALID_ARGUMENT。
+		 *
+		 * @generated from field: int32 page_size = 1;
+		 */
+		pageSize: number;
 
-  /**
-   * @generated from field: string page_token = 2;
-   */
-  pageToken: string;
+		/**
+		 * @generated from field: string page_token = 2;
+		 */
+		pageToken: string;
 
-  /**
-   * 只列這個狀態的案件；UNSPECIFIED 不篩選。
-   *
-   * @generated from field: hawkr.admin.moderation.v1alpha1.CaseState state = 3;
-   */
-  state: CaseState;
+		/**
+		 * 只列這個狀態的案件；UNSPECIFIED 不篩選。
+		 *
+		 * @generated from field: hawkr.admin.moderation.v1alpha1.CaseState state = 3;
+		 */
+		state: CaseState;
 
-  /**
-   * 只列這個種類對象的案件；UNSPECIFIED 不篩選。
-   *
-   * @generated from field: hawkr.moderation.v1alpha1.ReportTargetKind target_kind = 4;
-   */
-  targetKind: ReportTargetKind;
-};
+		/**
+		 * 只列這個種類對象的案件；UNSPECIFIED 不篩選。
+		 *
+		 * @generated from field: hawkr.moderation.v1alpha1.ReportTargetKind target_kind = 4;
+		 */
+		targetKind: ReportTargetKind;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.ListCasesRequest.
  * Use `create(ListCasesRequestSchema)` to create a new message.
  */
-export const ListCasesRequestSchema: GenMessage<ListCasesRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 10);
+export const ListCasesRequestSchema: GenMessage<ListCasesRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 10);
 
 /**
  * @generated from message hawkr.admin.moderation.v1alpha1.ListCasesResponse
  */
-export type ListCasesResponse = Message<"hawkr.admin.moderation.v1alpha1.ListCasesResponse"> & {
-  /**
-   * @generated from field: repeated hawkr.admin.moderation.v1alpha1.Case cases = 1;
-   */
-  cases: Case[];
+export type ListCasesResponse =
+	Message<"hawkr.admin.moderation.v1alpha1.ListCasesResponse"> & {
+		/**
+		 * @generated from field: repeated hawkr.admin.moderation.v1alpha1.Case cases = 1;
+		 */
+		cases: Case[];
 
-  /**
-   * @generated from field: string next_page_token = 2;
-   */
-  nextPageToken: string;
-};
+		/**
+		 * @generated from field: string next_page_token = 2;
+		 */
+		nextPageToken: string;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.ListCasesResponse.
  * Use `create(ListCasesResponseSchema)` to create a new message.
  */
-export const ListCasesResponseSchema: GenMessage<ListCasesResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 11);
+export const ListCasesResponseSchema: GenMessage<ListCasesResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 11);
 
 /**
  * @generated from message hawkr.admin.moderation.v1alpha1.GetCaseRequest
  */
-export type GetCaseRequest = Message<"hawkr.admin.moderation.v1alpha1.GetCaseRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-};
+export type GetCaseRequest =
+	Message<"hawkr.admin.moderation.v1alpha1.GetCaseRequest"> & {
+		/**
+		 * @generated from field: string id = 1;
+		 */
+		id: string;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.GetCaseRequest.
  * Use `create(GetCaseRequestSchema)` to create a new message.
  */
-export const GetCaseRequestSchema: GenMessage<GetCaseRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 12);
+export const GetCaseRequestSchema: GenMessage<GetCaseRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 12);
 
 /**
  * @generated from message hawkr.admin.moderation.v1alpha1.GetCaseResponse
  */
-export type GetCaseResponse = Message<"hawkr.admin.moderation.v1alpha1.GetCaseResponse"> & {
-  /**
-   * @generated from field: hawkr.admin.moderation.v1alpha1.Case case = 1;
-   */
-  case?: Case | undefined;
+export type GetCaseResponse =
+	Message<"hawkr.admin.moderation.v1alpha1.GetCaseResponse"> & {
+		/**
+		 * @generated from field: hawkr.admin.moderation.v1alpha1.Case case = 1;
+		 */
+		case?: Case | undefined;
 
-  /**
-   * 全部檢舉，送出時間由舊到新。
-   *
-   * @generated from field: repeated hawkr.admin.moderation.v1alpha1.CaseReport reports = 2;
-   */
-  reports: CaseReport[];
+		/**
+		 * 全部檢舉，送出時間由舊到新。
+		 *
+		 * @generated from field: repeated hawkr.admin.moderation.v1alpha1.CaseReport reports = 2;
+		 */
+		reports: CaseReport[];
 
-  /**
-   * 案件最近一份凍結的被檢舉內容；沒有快照（結案滿保留期後被清除）不設。
-   *
-   * @generated from field: optional hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot snapshot = 3;
-   */
-  snapshot?: ReportedContentSnapshot | undefined;
-};
+		/**
+		 * 案件最近一份凍結的被檢舉內容；沒有快照（結案滿保留期後被清除）不設。
+		 *
+		 * @generated from field: optional hawkr.admin.moderation.v1alpha1.ReportedContentSnapshot snapshot = 3;
+		 */
+		snapshot?: ReportedContentSnapshot | undefined;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.GetCaseResponse.
  * Use `create(GetCaseResponseSchema)` to create a new message.
  */
-export const GetCaseResponseSchema: GenMessage<GetCaseResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 13);
+export const GetCaseResponseSchema: GenMessage<GetCaseResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 13);
 
 /**
  * @generated from message hawkr.admin.moderation.v1alpha1.DecideCaseRequest
  */
-export type DecideCaseRequest = Message<"hawkr.admin.moderation.v1alpha1.DecideCaseRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
+export type DecideCaseRequest =
+	Message<"hawkr.admin.moderation.v1alpha1.DecideCaseRequest"> & {
+		/**
+		 * @generated from field: string id = 1;
+		 */
+		id: string;
 
-  /**
-   * 讀到的案件的 etag。
-   *
-   * @generated from field: string etag = 2;
-   */
-  etag: string;
+		/**
+		 * 讀到的案件的 etag。
+		 *
+		 * @generated from field: string etag = 2;
+		 */
+		etag: string;
 
-  /**
-   * @generated from field: hawkr.admin.moderation.v1alpha1.CaseDecision decision = 3;
-   */
-  decision: CaseDecision;
+		/**
+		 * @generated from field: hawkr.admin.moderation.v1alpha1.CaseDecision decision = 3;
+		 */
+		decision: CaseDecision;
 
-  /**
-   * 違規必填：認定的類別，必須是該處置能用的類別。
-   *
-   * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 4;
-   */
-  category: PolicyCategory;
+		/**
+		 * 違規必填：認定的類別，必須是該處置能用的類別。
+		 *
+		 * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 4;
+		 */
+		category: PolicyCategory;
 
-  /**
-   * 違規必填：處置。
-   *
-   * @generated from field: hawkr.admin.moderation.v1alpha1.CaseAction action = 5;
-   */
-  action: CaseAction;
+		/**
+		 * 違規必填：處置。
+		 *
+		 * @generated from field: hawkr.admin.moderation.v1alpha1.CaseAction action = 5;
+		 */
+		action: CaseAction;
 
-  /**
-   * 違規必填：給作者的理由，去除首尾空白後最多 500 個字元（以 Unicode 字元計）。
-   *
-   * @generated from field: string reason = 6;
-   */
-  reason: string;
+		/**
+		 * 違規必填：給作者的理由，去除首尾空白後最多 500 個字元（以 Unicode 字元計）。
+		 *
+		 * @generated from field: string reason = 6;
+		 */
+		reason: string;
 
-  /**
-   * TAKEDOWN 必填：認定的嚴重度。
-   *
-   * @generated from field: hawkr.seller.v1alpha1.ViolationSeverity severity = 8;
-   */
-  severity: ViolationSeverity;
-};
+		/**
+		 * TAKEDOWN 必填：認定的嚴重度。
+		 *
+		 * @generated from field: hawkr.seller.v1alpha1.ViolationSeverity severity = 8;
+		 */
+		severity: ViolationSeverity;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.DecideCaseRequest.
  * Use `create(DecideCaseRequestSchema)` to create a new message.
  */
-export const DecideCaseRequestSchema: GenMessage<DecideCaseRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 14);
+export const DecideCaseRequestSchema: GenMessage<DecideCaseRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 14);
 
 /**
  * @generated from message hawkr.admin.moderation.v1alpha1.DecideCaseResponse
  */
-export type DecideCaseResponse = Message<"hawkr.admin.moderation.v1alpha1.DecideCaseResponse"> & {
-  /**
-   * @generated from field: hawkr.admin.moderation.v1alpha1.Case case = 1;
-   */
-  case?: Case | undefined;
+export type DecideCaseResponse =
+	Message<"hawkr.admin.moderation.v1alpha1.DecideCaseResponse"> & {
+		/**
+		 * @generated from field: hawkr.admin.moderation.v1alpha1.Case case = 1;
+		 */
+		case?: Case | undefined;
 
-  /**
-   * @generated from field: repeated hawkr.admin.moderation.v1alpha1.CaseReport reports = 2;
-   */
-  reports: CaseReport[];
-};
+		/**
+		 * @generated from field: repeated hawkr.admin.moderation.v1alpha1.CaseReport reports = 2;
+		 */
+		reports: CaseReport[];
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.DecideCaseResponse.
  * Use `create(DecideCaseResponseSchema)` to create a new message.
  */
-export const DecideCaseResponseSchema: GenMessage<DecideCaseResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 15);
+export const DecideCaseResponseSchema: GenMessage<DecideCaseResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 15);
 
 /**
  * @generated from message hawkr.admin.moderation.v1alpha1.ReverseHideRequest
  */
-export type ReverseHideRequest = Message<"hawkr.admin.moderation.v1alpha1.ReverseHideRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
+export type ReverseHideRequest =
+	Message<"hawkr.admin.moderation.v1alpha1.ReverseHideRequest"> & {
+		/**
+		 * @generated from field: string id = 1;
+		 */
+		id: string;
 
-  /**
-   * 撤銷原因，去除首尾空白後 1 到 500 個字元（以 Unicode 字元計）。
-   *
-   * @generated from field: string reason = 2;
-   */
-  reason: string;
-};
+		/**
+		 * 撤銷原因，去除首尾空白後 1 到 500 個字元（以 Unicode 字元計）。
+		 *
+		 * @generated from field: string reason = 2;
+		 */
+		reason: string;
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.ReverseHideRequest.
  * Use `create(ReverseHideRequestSchema)` to create a new message.
  */
-export const ReverseHideRequestSchema: GenMessage<ReverseHideRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 16);
+export const ReverseHideRequestSchema: GenMessage<ReverseHideRequest> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 16);
 
 /**
  * @generated from message hawkr.admin.moderation.v1alpha1.ReverseHideResponse
  */
-export type ReverseHideResponse = Message<"hawkr.admin.moderation.v1alpha1.ReverseHideResponse"> & {
-  /**
-   * @generated from field: hawkr.admin.moderation.v1alpha1.Case case = 1;
-   */
-  case?: Case | undefined;
+export type ReverseHideResponse =
+	Message<"hawkr.admin.moderation.v1alpha1.ReverseHideResponse"> & {
+		/**
+		 * @generated from field: hawkr.admin.moderation.v1alpha1.Case case = 1;
+		 */
+		case?: Case | undefined;
 
-  /**
-   * @generated from field: repeated hawkr.admin.moderation.v1alpha1.CaseReport reports = 2;
-   */
-  reports: CaseReport[];
-};
+		/**
+		 * @generated from field: repeated hawkr.admin.moderation.v1alpha1.CaseReport reports = 2;
+		 */
+		reports: CaseReport[];
+	};
 
 /**
  * Describes the message hawkr.admin.moderation.v1alpha1.ReverseHideResponse.
  * Use `create(ReverseHideResponseSchema)` to create a new message.
  */
-export const ReverseHideResponseSchema: GenMessage<ReverseHideResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 17);
+export const ReverseHideResponseSchema: GenMessage<ReverseHideResponse> =
+	/*@__PURE__*/
+	messageDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 17);
 
 /**
  * CaseState 是案件的狀態。
@@ -805,31 +873,32 @@ export const ReverseHideResponseSchema: GenMessage<ReverseHideResponse> = /*@__P
  * @generated from enum hawkr.admin.moderation.v1alpha1.CaseState
  */
 export enum CaseState {
-  /**
-   * @generated from enum value: CASE_STATE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: CASE_STATE_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 進行中：還沒有決定。
-   *
-   * @generated from enum value: CASE_STATE_OPEN = 1;
-   */
-  OPEN = 1,
+	/**
+	 * 進行中：還沒有決定。
+	 *
+	 * @generated from enum value: CASE_STATE_OPEN = 1;
+	 */
+	OPEN = 1,
 
-  /**
-   * 已結案：已有決定。
-   *
-   * @generated from enum value: CASE_STATE_CLOSED = 2;
-   */
-  CLOSED = 2,
+	/**
+	 * 已結案：已有決定。
+	 *
+	 * @generated from enum value: CASE_STATE_CLOSED = 2;
+	 */
+	CLOSED = 2,
 }
 
 /**
  * Describes the enum hawkr.admin.moderation.v1alpha1.CaseState.
  */
-export const CaseStateSchema: GenEnum<CaseState> = /*@__PURE__*/
-  enumDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 0);
+export const CaseStateSchema: GenEnum<CaseState> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 0);
 
 /**
  * CaseDecision 是案件的決定。
@@ -837,31 +906,32 @@ export const CaseStateSchema: GenEnum<CaseState> = /*@__PURE__*/
  * @generated from enum hawkr.admin.moderation.v1alpha1.CaseDecision
  */
 export enum CaseDecision {
-  /**
-   * @generated from enum value: CASE_DECISION_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: CASE_DECISION_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 違規：要帶 category、action 與 reason。
-   *
-   * @generated from enum value: CASE_DECISION_VIOLATION = 1;
-   */
-  VIOLATION = 1,
+	/**
+	 * 違規：要帶 category、action 與 reason。
+	 *
+	 * @generated from enum value: CASE_DECISION_VIOLATION = 1;
+	 */
+	VIOLATION = 1,
 
-  /**
-   * 不違規：不帶其他欄位。
-   *
-   * @generated from enum value: CASE_DECISION_NO_VIOLATION = 2;
-   */
-  NO_VIOLATION = 2,
+	/**
+	 * 不違規：不帶其他欄位。
+	 *
+	 * @generated from enum value: CASE_DECISION_NO_VIOLATION = 2;
+	 */
+	NO_VIOLATION = 2,
 }
 
 /**
  * Describes the enum hawkr.admin.moderation.v1alpha1.CaseDecision.
  */
-export const CaseDecisionSchema: GenEnum<CaseDecision> = /*@__PURE__*/
-  enumDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 1);
+export const CaseDecisionSchema: GenEnum<CaseDecision> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 1);
 
 /**
  * CaseAction 是違規的處置種類；能用在哪種對象由伺服器檢查（不適用回 INVALID_ARGUMENT）。
@@ -869,45 +939,46 @@ export const CaseDecisionSchema: GenEnum<CaseDecision> = /*@__PURE__*/
  * @generated from enum hawkr.admin.moderation.v1alpha1.CaseAction
  */
 export enum CaseAction {
-  /**
-   * @generated from enum value: CASE_ACTION_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
+	/**
+	 * @generated from enum value: CASE_ACTION_UNSPECIFIED = 0;
+	 */
+	UNSPECIFIED = 0,
 
-  /**
-   * 隱藏買家寫的留言、討論區留言、評價或聊天訊息；店家寫的聊天訊息回 FAILED_PRECONDITION。
-   *
-   * @generated from enum value: CASE_ACTION_HIDE = 1;
-   */
-  HIDE = 1,
+	/**
+	 * 隱藏買家寫的留言、討論區留言、評價或聊天訊息；店家寫的聊天訊息回 FAILED_PRECONDITION。
+	 *
+	 * @generated from enum value: CASE_ACTION_HIDE = 1;
+	 */
+	HIDE = 1,
 
-  /**
-   * 警告買家（作者是買家的留言、討論區留言、評價、聊天訊息，或被檢舉的買家）。
-   *
-   * @generated from enum value: CASE_ACTION_WARN = 2;
-   */
-  WARN = 2,
+	/**
+	 * 警告買家（作者是買家的留言、討論區留言、評價、聊天訊息，或被檢舉的買家）。
+	 *
+	 * @generated from enum value: CASE_ACTION_WARN = 2;
+	 */
+	WARN = 2,
 
-  /**
-   * 停權買家帳號；帳號擁有店家時回 FAILED_PRECONDITION。
-   *
-   * @generated from enum value: CASE_ACTION_BAN = 3;
-   */
-  BAN = 3,
+	/**
+	 * 停權買家帳號；帳號擁有店家時回 FAILED_PRECONDITION。
+	 *
+	 * @generated from enum value: CASE_ACTION_BAN = 3;
+	 */
+	BAN = 3,
 
-  /**
-   * 店家寫的內容的下架措施（貼文、留言、討論區留言）；要帶 severity；店家取自案件的內容快照。
-   *
-   * @generated from enum value: CASE_ACTION_TAKEDOWN = 4;
-   */
-  TAKEDOWN = 4,
+	/**
+	 * 店家寫的內容的下架措施（貼文、留言、討論區留言）；要帶 severity；店家取自案件的內容快照。
+	 *
+	 * @generated from enum value: CASE_ACTION_TAKEDOWN = 4;
+	 */
+	TAKEDOWN = 4,
 }
 
 /**
  * Describes the enum hawkr.admin.moderation.v1alpha1.CaseAction.
  */
-export const CaseActionSchema: GenEnum<CaseAction> = /*@__PURE__*/
-  enumDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 2);
+export const CaseActionSchema: GenEnum<CaseAction> =
+	/*@__PURE__*/
+	enumDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 2);
 
 /**
  * ModerationAdminService 只有管理員能呼叫。
@@ -915,49 +986,49 @@ export const CaseActionSchema: GenEnum<CaseAction> = /*@__PURE__*/
  * @generated from service hawkr.admin.moderation.v1alpha1.ModerationAdminService
  */
 export const ModerationAdminService: GenService<{
-  /**
-   * ListCases 列出案件，開案時間新到舊（同時間依案件 ID 由大到小）；依狀態與對象種類篩選。
-   *
-   * @generated from rpc hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListCases
-   */
-  listCases: {
-    methodKind: "unary";
-    input: typeof ListCasesRequestSchema;
-    output: typeof ListCasesResponseSchema;
-  },
-  /**
-   * GetCase 讀一個案件與它的全部檢舉。案件不存在回 NOT_FOUND。
-   *
-   * @generated from rpc hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetCase
-   */
-  getCase: {
-    methodKind: "unary";
-    input: typeof GetCaseRequestSchema;
-    output: typeof GetCaseResponseSchema;
-  },
-  /**
-   * DecideCase 對進行中的案件下決定並結案：違規要帶認定的類別、處置與給作者的理由，處置（社群內容的隱藏或警告、買家停權、店家寫的內容的下架措施）
-   * 與結案在同一個 transaction，任何一步失敗都整個回滾；不違規不帶這些欄位。結案是終態，沒有重開。etag 必填。
-   *
-   * @generated from rpc hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideCase
-   */
-  decideCase: {
-    methodKind: "unary";
-    input: typeof DecideCaseRequestSchema;
-    output: typeof DecideCaseResponseSchema;
-  },
-  /**
-   * ReverseHide 撤銷已結案案件的隱藏決定：案件維持結案、決定不改，撤銷（時間、管理員、原因）記在案件上；同 transaction 還原擁有內容的模組（社群、評價、聊天訊息）
-   * 由這個案件造成的未還原隱藏。案件不存在回 NOT_FOUND；案件進行中、處置不是隱藏、已撤銷過、沒有未還原的隱藏或未還原的隱藏是別的案件造成的回 FAILED_PRECONDITION；
-   * 內容已被清除或刪除時仍記下撤銷並回成功（同隱藏）。
-   *
-   * @generated from rpc hawkr.admin.moderation.v1alpha1.ModerationAdminService.ReverseHide
-   */
-  reverseHide: {
-    methodKind: "unary";
-    input: typeof ReverseHideRequestSchema;
-    output: typeof ReverseHideResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 0);
-
+	/**
+	 * ListCases 列出案件，開案時間新到舊（同時間依案件 ID 由大到小）；依狀態與對象種類篩選。
+	 *
+	 * @generated from rpc hawkr.admin.moderation.v1alpha1.ModerationAdminService.ListCases
+	 */
+	listCases: {
+		methodKind: "unary";
+		input: typeof ListCasesRequestSchema;
+		output: typeof ListCasesResponseSchema;
+	};
+	/**
+	 * GetCase 讀一個案件與它的全部檢舉。案件不存在回 NOT_FOUND。
+	 *
+	 * @generated from rpc hawkr.admin.moderation.v1alpha1.ModerationAdminService.GetCase
+	 */
+	getCase: {
+		methodKind: "unary";
+		input: typeof GetCaseRequestSchema;
+		output: typeof GetCaseResponseSchema;
+	};
+	/**
+	 * DecideCase 對進行中的案件下決定並結案：違規要帶認定的類別、處置與給作者的理由，處置（社群內容的隱藏或警告、買家停權、店家寫的內容的下架措施）
+	 * 與結案在同一個 transaction，任何一步失敗都整個回滾；不違規不帶這些欄位。結案是終態，沒有重開。etag 必填。
+	 *
+	 * @generated from rpc hawkr.admin.moderation.v1alpha1.ModerationAdminService.DecideCase
+	 */
+	decideCase: {
+		methodKind: "unary";
+		input: typeof DecideCaseRequestSchema;
+		output: typeof DecideCaseResponseSchema;
+	};
+	/**
+	 * ReverseHide 撤銷已結案案件的隱藏決定：案件維持結案、決定不改，撤銷（時間、管理員、原因）記在案件上；同 transaction 還原擁有內容的模組（社群、評價、聊天訊息）
+	 * 由這個案件造成的未還原隱藏。案件不存在回 NOT_FOUND；案件進行中、處置不是隱藏、已撤銷過、沒有未還原的隱藏或未還原的隱藏是別的案件造成的回 FAILED_PRECONDITION；
+	 * 內容已被清除或刪除時仍記下撤銷並回成功（同隱藏）。
+	 *
+	 * @generated from rpc hawkr.admin.moderation.v1alpha1.ModerationAdminService.ReverseHide
+	 */
+	reverseHide: {
+		methodKind: "unary";
+		input: typeof ReverseHideRequestSchema;
+		output: typeof ReverseHideResponseSchema;
+	};
+}> =
+	/*@__PURE__*/
+	serviceDesc(file_hawkr_admin_moderation_v1alpha1_moderation, 0);

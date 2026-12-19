@@ -48,7 +48,11 @@ func (s *Service) withOutstanding(ctx context.Context, storeID int64, orderNo st
 	if err != nil {
 		return model.OrderEarnings{}, err
 	}
-	out := model.OrderEarnings{NetAmount: moved.Transferred - moved.Reversed}
+	var out model.OrderEarnings
+	if row.SettlementCurrency != nil {
+		net := moved.Transferred - moved.Reversed
+		out = model.OrderEarnings{NetAmount: &net, Currency: *row.SettlementCurrency}
+	}
 	if row.ReleasedAt == nil {
 		return out, nil
 	}
