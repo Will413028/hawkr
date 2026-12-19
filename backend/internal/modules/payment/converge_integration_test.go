@@ -205,6 +205,9 @@ func TestARepeatedlyThrottledFirstCreateKeepsItsCallTimeAndKeyAndIsNeverLookedUp
 		if f.statusOf(t, "C-15") != PaymentCreating || f.keyOf(t, "C-15") != key || f.fake.LookupCalls() != 0 || f.text(t, calledSQL, p.ID) != called {
 			t.Fatalf("持續限流之後：%s，查回 %d 次，called_at=%q", f.statusOf(t, "C-15"), f.fake.LookupCalls(), f.text(t, calledSQL, p.ID))
 		}
+		if !strings.Contains(f.logs.String(), "provider 對建立 PaymentIntent 限流，沒有執行，同一把鍵稍後重送") {
+			t.Fatalf("限流沒有寫出限流 WARN log：%s", f.logs.String())
+		}
 	}
 	f.now = f.now.Add(time.Hour)
 	must(t, f.module.CreatePaymentIntent(ctx, p.ID, false))

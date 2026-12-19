@@ -187,7 +187,7 @@
    "old": "\tcase errors.Is(err, ErrThrottled):\n\t\treturn callThrottled\n",
    "new": "",
    "test": "internal/modules/payment ^(TestARepeatedlyThrottledFirstCreateKeepsItsCallTimeAndKeyAndIsNeverLookedUpOrFailed|TestARepeatedlyThrottledFirstRefundKeepsItsCallTimeAndKeyAndIsNeverLookedUpOrFailed)$",
-   "why": "限流落入「結果不明」：持續限流時走查回，重送被當成結果不明（查回次數大於 0）。"
+   "why": "限流落入「結果不明」：兩個分支唯一的差別是限流 WARN log，持續限流的迴圈內斷言 f.logs 含「provider 對建立 PaymentIntent 限流，沒有執行，同一把鍵稍後重送」（退款是「對建立退款限流」），mutant 下沒有這行而 t.Fatalf「限流沒有寫出限流 WARN log」變紅。"
   },
   {
    "id": "throttled-create-clears-the-call-time",

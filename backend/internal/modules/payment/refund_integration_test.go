@@ -759,6 +759,9 @@ func TestARepeatedlyThrottledFirstRefundKeepsItsCallTimeAndKeyAndIsNeverLookedUp
 		if f.refundText(t, "status", r.ID) != "PENDING" || f.refundKey(t, r.ID) != key || f.fake.LookupCalls() != 0 || f.refundAttemptText(t, "called_at", r.ID) != called {
 			t.Fatalf("持續限流之後：%s，查回 %d 次", f.refundText(t, "status", r.ID), f.fake.LookupCalls())
 		}
+		if !strings.Contains(f.logs.String(), "provider 對建立退款限流，沒有執行，同一把鍵稍後重送") {
+			t.Fatalf("限流沒有寫出限流 WARN log：%s", f.logs.String())
+		}
 	}
 	f.now = f.now.Add(time.Hour)
 	must(t, f.runRefund(r.ID, false))
