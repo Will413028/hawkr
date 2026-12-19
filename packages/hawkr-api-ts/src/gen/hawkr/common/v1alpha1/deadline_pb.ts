@@ -2,22 +2,18 @@
 // @generated from file hawkr/common/v1alpha1/deadline.proto (package hawkr.common.v1alpha1, syntax proto3)
 /* eslint-disable */
 
-import type { Message } from "@bufbuild/protobuf";
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/common/v1alpha1/deadline.proto.
  */
-export const file_hawkr_common_v1alpha1_deadline: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CiRoYXdrci9jb21tb24vdjFhbHBoYTEvZGVhZGxpbmUucHJvdG8SFWhhd2tyLmNvbW1vbi52MWFscGhhMSJyCghEZWFkbGluZRIzCgpzdGFydF90aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEjEKCGR1ZV90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECYgZwcm90bzM",
-		[file_google_api_field_behavior, file_google_protobuf_timestamp],
-	);
+export const file_hawkr_common_v1alpha1_deadline: GenFile = /*@__PURE__*/
+  fileDesc("CiRoYXdrci9jb21tb24vdjFhbHBoYTEvZGVhZGxpbmUucHJvdG8SFWhhd2tyLmNvbW1vbi52MWFscGhhMSJyCghEZWFkbGluZRIzCgpzdGFydF90aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEjEKCGR1ZV90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECYgZwcm90bzM", [file_google_api_field_behavior, file_google_protobuf_timestamp]);
 
 /**
  * Deadline 是一個有期限的義務：從 start_time 起算，到 due_time 到期。兩者都由伺服器給：依審閱政策算出，
@@ -29,21 +25,21 @@ export const file_hawkr_common_v1alpha1_deadline: GenFile =
  * @generated from message hawkr.common.v1alpha1.Deadline
  */
 export type Deadline = Message<"hawkr.common.v1alpha1.Deadline"> & {
-	/**
-	 * @generated from field: google.protobuf.Timestamp start_time = 1;
-	 */
-	startTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp start_time = 1;
+   */
+  startTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp due_time = 2;
-	 */
-	dueTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp due_time = 2;
+   */
+  dueTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.common.v1alpha1.Deadline.
  * Use `create(DeadlineSchema)` to create a new message.
  */
-export const DeadlineSchema: GenMessage<Deadline> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_common_v1alpha1_deadline, 0);
+export const DeadlineSchema: GenMessage<Deadline> = /*@__PURE__*/
+  messageDesc(file_hawkr_common_v1alpha1_deadline, 0);
+

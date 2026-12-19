@@ -2,25 +2,17 @@
 // @generated from file hawkr/common/v1alpha1/limits.proto (package hawkr.common.v1alpha1, syntax proto3)
 /* eslint-disable */
 
-import type { Message } from "@bufbuild/protobuf";
-import type {
-	GenExtension,
-	GenFile,
-	GenMessage,
-} from "@bufbuild/protobuf/codegenv2";
+import type { GenExtension, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { extDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { FieldOptions } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/common/v1alpha1/limits.proto.
  */
-export const file_hawkr_common_v1alpha1_limits: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CiJoYXdrci9jb21tb24vdjFhbHBoYTEvbGltaXRzLnByb3RvEhVoYXdrci5jb21tb24udjFhbHBoYTEiYAoGTGltaXRzEhEKCW1heF9pdGVtcxgBIAEoBRIRCgltYXhfcnVuZXMYAiABKAUSFwoPbWF4X3RvdGFsX3J1bmVzGAMgASgFEhcKD21heF9pbWFnZV9pdGVtcxgEIAEoBTpWCgZsaW1pdHMSHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNKGAyABKAsyHS5oYXdrci5jb21tb24udjFhbHBoYTEuTGltaXRzUgZsaW1pdHNiBnByb3RvMw",
-		[file_google_protobuf_descriptor],
-	);
+export const file_hawkr_common_v1alpha1_limits: GenFile = /*@__PURE__*/
+  fileDesc("CiJoYXdrci9jb21tb24vdjFhbHBoYTEvbGltaXRzLnByb3RvEhVoYXdrci5jb21tb24udjFhbHBoYTEiYAoGTGltaXRzEhEKCW1heF9pdGVtcxgBIAEoBRIRCgltYXhfcnVuZXMYAiABKAUSFwoPbWF4X3RvdGFsX3J1bmVzGAMgASgFEhcKD21heF9pbWFnZV9pdGVtcxgEIAEoBTpWCgZsaW1pdHMSHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGNKGAyABKAsyHS5oYXdrci5jb21tb24udjFhbHBoYTEuTGltaXRzUgZsaW1pdHNiBnByb3RvMw", [file_google_protobuf_descriptor]);
 
 /**
  * Limits 是一個欄位的內容上限，至少設一種，每種必須大於 0。
@@ -30,42 +22,41 @@ export const file_hawkr_common_v1alpha1_limits: GenFile =
  * @generated from message hawkr.common.v1alpha1.Limits
  */
 export type Limits = Message<"hawkr.common.v1alpha1.Limits"> & {
-	/**
-	 * 元素個數上限。
-	 *
-	 * @generated from field: int32 max_items = 1;
-	 */
-	maxItems: number;
+  /**
+   * 元素個數上限。
+   *
+   * @generated from field: int32 max_items = 1;
+   */
+  maxItems: number;
 
-	/**
-	 * code point 數上限。
-	 *
-	 * @generated from field: int32 max_runes = 2;
-	 */
-	maxRunes: number;
+  /**
+   * code point 數上限。
+   *
+   * @generated from field: int32 max_runes = 2;
+   */
+  maxRunes: number;
 
-	/**
-	 * 所有元素內文字的 code point 總數上限：只算內容文字（段落、清單項目、表格儲存格），不含圖片的替代文字。
-	 *
-	 * @generated from field: int32 max_total_runes = 3;
-	 */
-	maxTotalRunes: number;
+  /**
+   * 所有元素內文字的 code point 總數上限：只算內容文字（段落、清單項目、表格儲存格），不含圖片的替代文字。
+   *
+   * @generated from field: int32 max_total_runes = 3;
+   */
+  maxTotalRunes: number;
 
-	/**
-	 * 所有元素裡帶圖片的元素個數上限。
-	 *
-	 * @generated from field: int32 max_image_items = 4;
-	 */
-	maxImageItems: number;
+  /**
+   * 所有元素裡帶圖片的元素個數上限。
+   *
+   * @generated from field: int32 max_image_items = 4;
+   */
+  maxImageItems: number;
 };
 
 /**
  * Describes the message hawkr.common.v1alpha1.Limits.
  * Use `create(LimitsSchema)` to create a new message.
  */
-export const LimitsSchema: GenMessage<Limits> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_common_v1alpha1_limits, 0);
+export const LimitsSchema: GenMessage<Limits> = /*@__PURE__*/
+  messageDesc(file_hawkr_common_v1alpha1_limits, 0);
 
 /**
  * limits 宣告這個欄位的內容上限。伺服器照樣驗證，儲存端的 CHECK 與上限一致（由測試守）。
@@ -73,6 +64,6 @@ export const LimitsSchema: GenMessage<Limits> =
  *
  * @generated from extension: hawkr.common.v1alpha1.Limits limits = 50002;
  */
-export const limits: GenExtension<FieldOptions, Limits> =
-	/*@__PURE__*/
-	extDesc(file_hawkr_common_v1alpha1_limits, 0);
+export const limits: GenExtension<FieldOptions, Limits> = /*@__PURE__*/
+  extDesc(file_hawkr_common_v1alpha1_limits, 0);
+

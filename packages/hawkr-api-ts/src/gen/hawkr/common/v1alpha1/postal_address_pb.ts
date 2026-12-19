@@ -2,55 +2,51 @@
 // @generated from file hawkr/common/v1alpha1/postal_address.proto (package hawkr.common.v1alpha1, syntax proto3)
 /* eslint-disable */
 
-import type { Message } from "@bufbuild/protobuf";
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/common/v1alpha1/postal_address.proto.
  */
-export const file_hawkr_common_v1alpha1_postal_address: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CipoYXdrci9jb21tb24vdjFhbHBoYTEvcG9zdGFsX2FkZHJlc3MucHJvdG8SFWhhd2tyLmNvbW1vbi52MWFscGhhMSKEAQoNUG9zdGFsQWRkcmVzcxIYCgtyZWdpb25fY29kZRgBIAEoCUID4EECEhMKC3Bvc3RhbF9jb2RlGAIgASgJEhsKE2FkbWluaXN0cmF0aXZlX2FyZWEYAyABKAkSEAoIbG9jYWxpdHkYBCABKAkSFQoNYWRkcmVzc19saW5lcxgFIAMoCWIGcHJvdG8z",
-		[file_google_api_field_behavior],
-	);
+export const file_hawkr_common_v1alpha1_postal_address: GenFile = /*@__PURE__*/
+  fileDesc("CipoYXdrci9jb21tb24vdjFhbHBoYTEvcG9zdGFsX2FkZHJlc3MucHJvdG8SFWhhd2tyLmNvbW1vbi52MWFscGhhMSKEAQoNUG9zdGFsQWRkcmVzcxIYCgtyZWdpb25fY29kZRgBIAEoCUID4EECEhMKC3Bvc3RhbF9jb2RlGAIgASgJEhsKE2FkbWluaXN0cmF0aXZlX2FyZWEYAyABKAkSEAoIbG9jYWxpdHkYBCABKAkSFQoNYWRkcmVzc19saW5lcxgFIAMoCWIGcHJvdG8z", [file_google_api_field_behavior]);
 
 /**
  * @generated from message hawkr.common.v1alpha1.PostalAddress
  */
 export type PostalAddress = Message<"hawkr.common.v1alpha1.PostalAddress"> & {
-	/**
-	 * @generated from field: string region_code = 1;
-	 */
-	regionCode: string;
+  /**
+   * @generated from field: string region_code = 1;
+   */
+  regionCode: string;
 
-	/**
-	 * @generated from field: string postal_code = 2;
-	 */
-	postalCode: string;
+  /**
+   * @generated from field: string postal_code = 2;
+   */
+  postalCode: string;
 
-	/**
-	 * @generated from field: string administrative_area = 3;
-	 */
-	administrativeArea: string;
+  /**
+   * @generated from field: string administrative_area = 3;
+   */
+  administrativeArea: string;
 
-	/**
-	 * @generated from field: string locality = 4;
-	 */
-	locality: string;
+  /**
+   * @generated from field: string locality = 4;
+   */
+  locality: string;
 
-	/**
-	 * @generated from field: repeated string address_lines = 5;
-	 */
-	addressLines: string[];
+  /**
+   * @generated from field: repeated string address_lines = 5;
+   */
+  addressLines: string[];
 };
 
 /**
  * Describes the message hawkr.common.v1alpha1.PostalAddress.
  * Use `create(PostalAddressSchema)` to create a new message.
  */
-export const PostalAddressSchema: GenMessage<PostalAddress> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_common_v1alpha1_postal_address, 0);
+export const PostalAddressSchema: GenMessage<PostalAddress> = /*@__PURE__*/
+  messageDesc(file_hawkr_common_v1alpha1_postal_address, 0);
+

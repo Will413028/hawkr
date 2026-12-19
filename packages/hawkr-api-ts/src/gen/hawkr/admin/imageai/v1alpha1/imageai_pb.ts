@@ -12,43 +12,22 @@
 // 縮圖是 hawkr.common.v1alpha1.Image，只出現在回應；換圖時在 thumbnail_staged_token 帶 media 上傳完成後
 // 拿到的 staged token，沒帶表示沿用目前的圖。
 
-import type { Message } from "@bufbuild/protobuf";
-import type {
-	GenFile,
-	GenMessage,
-	GenService,
-} from "@bufbuild/protobuf/codegenv2";
-import {
-	fileDesc,
-	messageDesc,
-	serviceDesc,
-} from "@bufbuild/protobuf/codegenv2";
-import type { FieldMask, Timestamp } from "@bufbuild/protobuf/wkt";
-import {
-	file_google_protobuf_field_mask,
-	file_google_protobuf_timestamp,
-} from "@bufbuild/protobuf/wkt";
+import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
+import type { FieldMask, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_field_mask, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Image } from "../../../common/v1alpha1/image_pb";
 import { file_hawkr_common_v1alpha1_image } from "../../../common/v1alpha1/image_pb";
 import type { AiStyleCategory } from "../../../imageai/v1alpha1/imageai_pb";
 import { file_hawkr_imageai_v1alpha1_imageai } from "../../../imageai/v1alpha1/imageai_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/admin/imageai/v1alpha1/imageai.proto.
  */
-export const file_hawkr_admin_imageai_v1alpha1_imageai: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CipoYXdrci9hZG1pbi9pbWFnZWFpL3YxYWxwaGExL2ltYWdlYWkucHJvdG8SHGhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEitQMKB0FpU3R5bGUSDwoCaWQYASABKAlCA+BBCBIUCgRuYW1lGAIgASgJQgbgQQLgQQUSEgoFbGFiZWwYAyABKAlCA+BBAhITCgZwcm9tcHQYBCABKAlCA+BBAhI0Cgl0aHVtYm5haWwYBSABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2VCA+BBAxIjChZ0aHVtYm5haWxfc3RhZ2VkX3Rva2VuGAYgASgJQgPgQQQSFQoNZGlzcGxheV9vcmRlchgHIAEoBRIaCg1kZWZhdWx0X3N0eWxlGAggASgIQgPgQQMSDwoHZW5hYmxlZBgJIAEoCBJBCghjYXRlZ29yeRgKIAEoDjInLmhhd2tyLmltYWdlYWkudjFhbHBoYTEuQWlTdHlsZUNhdGVnb3J5QgbgQQLgQQUSNAoLY3JlYXRlX3RpbWUYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSNAoLdXBkYXRlX3RpbWUYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSDAoEZXRhZxgNIAEoCSLAAQoHQWlRdW90YRIYCghzdG9yZV9pZBgBIAEoCUIG4EEI4EEFEhkKDHdlZWtseV9saW1pdBgCIAEoBUID4EECEhkKDHdlZWtseV91c2FnZRgDIAEoBUID4EEDEgwKBG1lbW8YBCABKAkSEwoGY3VzdG9tGAUgASgIQgPgQQMSNAoLdXBkYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSDAoEZXRhZxgHIAEoCSJqChtMaXN0QWlTdHlsZXNGb3JBZG1pblJlcXVlc3QSPgoIY2F0ZWdvcnkYASABKA4yJy5oYXdrci5pbWFnZWFpLnYxYWxwaGExLkFpU3R5bGVDYXRlZ29yeUgAiAEBQgsKCV9jYXRlZ29yeSJYChxMaXN0QWlTdHlsZXNGb3JBZG1pblJlc3BvbnNlEjgKCWFpX3N0eWxlcxgBIAMoCzIlLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuQWlTdHlsZSJUChRDcmVhdGVBaVN0eWxlUmVxdWVzdBI8CghhaV9zdHlsZRgBIAEoCzIlLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuQWlTdHlsZUID4EECIlAKFUNyZWF0ZUFpU3R5bGVSZXNwb25zZRI3CghhaV9zdHlsZRgBIAEoCzIlLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuQWlTdHlsZSKFAQoUVXBkYXRlQWlTdHlsZVJlcXVlc3QSPAoIYWlfc3R5bGUYASABKAsyJS5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkFpU3R5bGVCA+BBAhIvCgt1cGRhdGVfbWFzaxgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE1hc2siUAoVVXBkYXRlQWlTdHlsZVJlc3BvbnNlEjcKCGFpX3N0eWxlGAEgASgLMiUuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5BaVN0eWxlIjkKGFNldERlZmF1bHRBaVN0eWxlUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEgwKBGV0YWcYAiABKAkiVAoZU2V0RGVmYXVsdEFpU3R5bGVSZXNwb25zZRI3CghhaV9zdHlsZRgBIAEoCzIlLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuQWlTdHlsZSI1ChREZWxldGVBaVN0eWxlUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEgwKBGV0YWcYAiABKAkiFwoVRGVsZXRlQWlTdHlsZVJlc3BvbnNlIioKEUdldEFpUXVvdGFSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiTQoSR2V0QWlRdW90YVJlc3BvbnNlEjcKCGFpX3F1b3RhGAEgASgLMiUuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5BaVF1b3RhIoUBChRVcGRhdGVBaVF1b3RhUmVxdWVzdBI8CghhaV9xdW90YRgBIAEoCzIlLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuQWlRdW90YUID4EECEi8KC3VwZGF0ZV9tYXNrGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFzayJQChVVcGRhdGVBaVF1b3RhUmVzcG9uc2USNwoIYWlfcXVvdGEYASABKAsyJS5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkFpUXVvdGEiOwoURGVsZXRlQWlRdW90YVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAhIMCgRldGFnGAIgASgJIhcKFURlbGV0ZUFpUXVvdGFSZXNwb25zZTKJCAoTSW1hZ2VBaUFkbWluU2VydmljZRKSAQoUTGlzdEFpU3R5bGVzRm9yQWRtaW4SOS5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkxpc3RBaVN0eWxlc0ZvckFkbWluUmVxdWVzdBo6Lmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuTGlzdEFpU3R5bGVzRm9yQWRtaW5SZXNwb25zZSIDkAIBEngKDUNyZWF0ZUFpU3R5bGUSMi5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkNyZWF0ZUFpU3R5bGVSZXF1ZXN0GjMuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5DcmVhdGVBaVN0eWxlUmVzcG9uc2USeAoNVXBkYXRlQWlTdHlsZRIyLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuVXBkYXRlQWlTdHlsZVJlcXVlc3QaMy5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLlVwZGF0ZUFpU3R5bGVSZXNwb25zZRKEAQoRU2V0RGVmYXVsdEFpU3R5bGUSNi5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLlNldERlZmF1bHRBaVN0eWxlUmVxdWVzdBo3Lmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuU2V0RGVmYXVsdEFpU3R5bGVSZXNwb25zZRJ4Cg1EZWxldGVBaVN0eWxlEjIuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5EZWxldGVBaVN0eWxlUmVxdWVzdBozLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuRGVsZXRlQWlTdHlsZVJlc3BvbnNlEnQKCkdldEFpUXVvdGESLy5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkdldEFpUXVvdGFSZXF1ZXN0GjAuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5HZXRBaVF1b3RhUmVzcG9uc2UiA5ACARJ4Cg1VcGRhdGVBaVF1b3RhEjIuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5VcGRhdGVBaVF1b3RhUmVxdWVzdBozLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuVXBkYXRlQWlRdW90YVJlc3BvbnNlEngKDURlbGV0ZUFpUXVvdGESMi5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkRlbGV0ZUFpUXVvdGFSZXF1ZXN0GjMuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5EZWxldGVBaVF1b3RhUmVzcG9uc2ViBnByb3RvMw",
-		[
-			file_google_api_field_behavior,
-			file_google_protobuf_field_mask,
-			file_google_protobuf_timestamp,
-			file_hawkr_common_v1alpha1_image,
-			file_hawkr_imageai_v1alpha1_imageai,
-		],
-	);
+export const file_hawkr_admin_imageai_v1alpha1_imageai: GenFile = /*@__PURE__*/
+  fileDesc("CipoYXdrci9hZG1pbi9pbWFnZWFpL3YxYWxwaGExL2ltYWdlYWkucHJvdG8SHGhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEitQMKB0FpU3R5bGUSDwoCaWQYASABKAlCA+BBCBIUCgRuYW1lGAIgASgJQgbgQQLgQQUSEgoFbGFiZWwYAyABKAlCA+BBAhITCgZwcm9tcHQYBCABKAlCA+BBAhI0Cgl0aHVtYm5haWwYBSABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2VCA+BBAxIjChZ0aHVtYm5haWxfc3RhZ2VkX3Rva2VuGAYgASgJQgPgQQQSFQoNZGlzcGxheV9vcmRlchgHIAEoBRIaCg1kZWZhdWx0X3N0eWxlGAggASgIQgPgQQMSDwoHZW5hYmxlZBgJIAEoCBJBCghjYXRlZ29yeRgKIAEoDjInLmhhd2tyLmltYWdlYWkudjFhbHBoYTEuQWlTdHlsZUNhdGVnb3J5QgbgQQLgQQUSNAoLY3JlYXRlX3RpbWUYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSNAoLdXBkYXRlX3RpbWUYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSDAoEZXRhZxgNIAEoCSLAAQoHQWlRdW90YRIYCghzdG9yZV9pZBgBIAEoCUIG4EEI4EEFEhkKDHdlZWtseV9saW1pdBgCIAEoBUID4EECEhkKDHdlZWtseV91c2FnZRgDIAEoBUID4EEDEgwKBG1lbW8YBCABKAkSEwoGY3VzdG9tGAUgASgIQgPgQQMSNAoLdXBkYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSDAoEZXRhZxgHIAEoCSJqChtMaXN0QWlTdHlsZXNGb3JBZG1pblJlcXVlc3QSPgoIY2F0ZWdvcnkYASABKA4yJy5oYXdrci5pbWFnZWFpLnYxYWxwaGExLkFpU3R5bGVDYXRlZ29yeUgAiAEBQgsKCV9jYXRlZ29yeSJYChxMaXN0QWlTdHlsZXNGb3JBZG1pblJlc3BvbnNlEjgKCWFpX3N0eWxlcxgBIAMoCzIlLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuQWlTdHlsZSJUChRDcmVhdGVBaVN0eWxlUmVxdWVzdBI8CghhaV9zdHlsZRgBIAEoCzIlLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuQWlTdHlsZUID4EECIlAKFUNyZWF0ZUFpU3R5bGVSZXNwb25zZRI3CghhaV9zdHlsZRgBIAEoCzIlLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuQWlTdHlsZSKFAQoUVXBkYXRlQWlTdHlsZVJlcXVlc3QSPAoIYWlfc3R5bGUYASABKAsyJS5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkFpU3R5bGVCA+BBAhIvCgt1cGRhdGVfbWFzaxgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE1hc2siUAoVVXBkYXRlQWlTdHlsZVJlc3BvbnNlEjcKCGFpX3N0eWxlGAEgASgLMiUuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5BaVN0eWxlIjkKGFNldERlZmF1bHRBaVN0eWxlUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEgwKBGV0YWcYAiABKAkiVAoZU2V0RGVmYXVsdEFpU3R5bGVSZXNwb25zZRI3CghhaV9zdHlsZRgBIAEoCzIlLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuQWlTdHlsZSI1ChREZWxldGVBaVN0eWxlUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEgwKBGV0YWcYAiABKAkiFwoVRGVsZXRlQWlTdHlsZVJlc3BvbnNlIioKEUdldEFpUXVvdGFSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiTQoSR2V0QWlRdW90YVJlc3BvbnNlEjcKCGFpX3F1b3RhGAEgASgLMiUuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5BaVF1b3RhIoUBChRVcGRhdGVBaVF1b3RhUmVxdWVzdBI8CghhaV9xdW90YRgBIAEoCzIlLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuQWlRdW90YUID4EECEi8KC3VwZGF0ZV9tYXNrGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFzayJQChVVcGRhdGVBaVF1b3RhUmVzcG9uc2USNwoIYWlfcXVvdGEYASABKAsyJS5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkFpUXVvdGEiOwoURGVsZXRlQWlRdW90YVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAhIMCgRldGFnGAIgASgJIhcKFURlbGV0ZUFpUXVvdGFSZXNwb25zZTKJCAoTSW1hZ2VBaUFkbWluU2VydmljZRKSAQoUTGlzdEFpU3R5bGVzRm9yQWRtaW4SOS5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkxpc3RBaVN0eWxlc0ZvckFkbWluUmVxdWVzdBo6Lmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuTGlzdEFpU3R5bGVzRm9yQWRtaW5SZXNwb25zZSIDkAIBEngKDUNyZWF0ZUFpU3R5bGUSMi5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkNyZWF0ZUFpU3R5bGVSZXF1ZXN0GjMuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5DcmVhdGVBaVN0eWxlUmVzcG9uc2USeAoNVXBkYXRlQWlTdHlsZRIyLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuVXBkYXRlQWlTdHlsZVJlcXVlc3QaMy5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLlVwZGF0ZUFpU3R5bGVSZXNwb25zZRKEAQoRU2V0RGVmYXVsdEFpU3R5bGUSNi5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLlNldERlZmF1bHRBaVN0eWxlUmVxdWVzdBo3Lmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuU2V0RGVmYXVsdEFpU3R5bGVSZXNwb25zZRJ4Cg1EZWxldGVBaVN0eWxlEjIuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5EZWxldGVBaVN0eWxlUmVxdWVzdBozLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuRGVsZXRlQWlTdHlsZVJlc3BvbnNlEnQKCkdldEFpUXVvdGESLy5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkdldEFpUXVvdGFSZXF1ZXN0GjAuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5HZXRBaVF1b3RhUmVzcG9uc2UiA5ACARJ4Cg1VcGRhdGVBaVF1b3RhEjIuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5VcGRhdGVBaVF1b3RhUmVxdWVzdBozLmhhd2tyLmFkbWluLmltYWdlYWkudjFhbHBoYTEuVXBkYXRlQWlRdW90YVJlc3BvbnNlEngKDURlbGV0ZUFpUXVvdGESMi5oYXdrci5hZG1pbi5pbWFnZWFpLnYxYWxwaGExLkRlbGV0ZUFpUXVvdGFSZXF1ZXN0GjMuaGF3a3IuYWRtaW4uaW1hZ2VhaS52MWFscGhhMS5EZWxldGVBaVF1b3RhUmVzcG9uc2ViBnByb3RvMw", [file_google_api_field_behavior, file_google_protobuf_field_mask, file_google_protobuf_timestamp, file_hawkr_common_v1alpha1_image, file_hawkr_imageai_v1alpha1_imageai]);
 
 /**
  * AiStyle 是後台看到的修圖風格。
@@ -56,98 +35,97 @@ export const file_hawkr_admin_imageai_v1alpha1_imageai: GenFile =
  * @generated from message hawkr.admin.imageai.v1alpha1.AiStyle
  */
 export type AiStyle = Message<"hawkr.admin.imageai.v1alpha1.AiStyle"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * 風格的識別名稱；建立後不能修改。
-	 *
-	 * @generated from field: string name = 2;
-	 */
-	name: string;
+  /**
+   * 風格的識別名稱；建立後不能修改。
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
 
-	/**
-	 * 顯示用的名稱。
-	 *
-	 * @generated from field: string label = 3;
-	 */
-	label: string;
+  /**
+   * 顯示用的名稱。
+   *
+   * @generated from field: string label = 3;
+   */
+  label: string;
 
-	/**
-	 * 套用這個風格時送給模型的提示詞；去掉頭尾空白後至少 1 個、最多 500 個字元（以 Unicode 字元計）。
-	 *
-	 * @generated from field: string prompt = 4;
-	 */
-	prompt: string;
+  /**
+   * 套用這個風格時送給模型的提示詞；去掉頭尾空白後至少 1 個、最多 500 個字元（以 Unicode 字元計）。
+   *
+   * @generated from field: string prompt = 4;
+   */
+  prompt: string;
 
-	/**
-	 * @generated from field: hawkr.common.v1alpha1.Image thumbnail = 5;
-	 */
-	thumbnail?: Image | undefined;
+  /**
+   * @generated from field: hawkr.common.v1alpha1.Image thumbnail = 5;
+   */
+  thumbnail?: Image | undefined;
 
-	/**
-	 * 換成剛上傳的縮圖；空字串表示沿用目前的圖。建立時必填。
-	 *
-	 * @generated from field: string thumbnail_staged_token = 6;
-	 */
-	thumbnailStagedToken: string;
+  /**
+   * 換成剛上傳的縮圖；空字串表示沿用目前的圖。建立時必填。
+   *
+   * @generated from field: string thumbnail_staged_token = 6;
+   */
+  thumbnailStagedToken: string;
 
-	/**
-	 * 顯示順序，小的在前。
-	 *
-	 * @generated from field: int32 display_order = 7;
-	 */
-	displayOrder: number;
+  /**
+   * 顯示順序，小的在前。
+   *
+   * @generated from field: int32 display_order = 7;
+   */
+  displayOrder: number;
 
-	/**
-	 * 是否為該用途的預設風格；同一個用途只有一個預設。唯讀：新增的風格都不是預設，修改時 update_mask 內的這個欄位會被忽略，
-	 * 換預設用 SetDefaultAiStyle。目前的預設風格不能刪除，也不能停用（failed_precondition）。
-	 *
-	 * @generated from field: bool default_style = 8;
-	 */
-	defaultStyle: boolean;
+  /**
+   * 是否為該用途的預設風格；同一個用途只有一個預設。唯讀：新增的風格都不是預設，修改時 update_mask 內的這個欄位會被忽略，
+   * 換預設用 SetDefaultAiStyle。目前的預設風格不能刪除，也不能停用（failed_precondition）。
+   *
+   * @generated from field: bool default_style = 8;
+   */
+  defaultStyle: boolean;
 
-	/**
-	 * 停用的風格前台看不到。
-	 *
-	 * @generated from field: bool enabled = 9;
-	 */
-	enabled: boolean;
+  /**
+   * 停用的風格前台看不到。
+   *
+   * @generated from field: bool enabled = 9;
+   */
+  enabled: boolean;
 
-	/**
-	 * 適用的用途；建立後不能修改。
-	 *
-	 * @generated from field: hawkr.imageai.v1alpha1.AiStyleCategory category = 10;
-	 */
-	category: AiStyleCategory;
+  /**
+   * 適用的用途；建立後不能修改。
+   *
+   * @generated from field: hawkr.imageai.v1alpha1.AiStyleCategory category = 10;
+   */
+  category: AiStyleCategory;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 11;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 11;
+   */
+  createTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp update_time = 12;
-	 */
-	updateTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 12;
+   */
+  updateTime?: Timestamp | undefined;
 
-	/**
-	 * 目前的版本，client 當成不透明的字串。修改時帶讀到的值。
-	 *
-	 * @generated from field: string etag = 13;
-	 */
-	etag: string;
+  /**
+   * 目前的版本，client 當成不透明的字串。修改時帶讀到的值。
+   *
+   * @generated from field: string etag = 13;
+   */
+  etag: string;
 };
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.AiStyle.
  * Use `create(AiStyleSchema)` to create a new message.
  */
-export const AiStyleSchema: GenMessage<AiStyle> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 0);
+export const AiStyleSchema: GenMessage<AiStyle> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 0);
 
 /**
  * AiQuota 是一家店的每週修圖額度。
@@ -155,394 +133,363 @@ export const AiStyleSchema: GenMessage<AiStyle> =
  * @generated from message hawkr.admin.imageai.v1alpha1.AiQuota
  */
 export type AiQuota = Message<"hawkr.admin.imageai.v1alpha1.AiQuota"> & {
-	/**
-	 * 店家的 ID。
-	 *
-	 * @generated from field: string store_id = 1;
-	 */
-	storeId: string;
+  /**
+   * 店家的 ID。
+   *
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
 
-	/**
-	 * 每週可修圖的次數上限，0 到 1000。
-	 *
-	 * @generated from field: int32 weekly_limit = 2;
-	 */
-	weeklyLimit: number;
+  /**
+   * 每週可修圖的次數上限，0 到 1000。
+   *
+   * @generated from field: int32 weekly_limit = 2;
+   */
+  weeklyLimit: number;
 
-	/**
-	 * 本週已使用的次數。
-	 *
-	 * @generated from field: int32 weekly_usage = 3;
-	 */
-	weeklyUsage: number;
+  /**
+   * 本週已使用的次數。
+   *
+   * @generated from field: int32 weekly_usage = 3;
+   */
+  weeklyUsage: number;
 
-	/**
-	 * 營運的備註，為什麼個別調整。
-	 *
-	 * @generated from field: string memo = 4;
-	 */
-	memo: string;
+  /**
+   * 營運的備註，為什麼個別調整。
+   *
+   * @generated from field: string memo = 4;
+   */
+  memo: string;
 
-	/**
-	 * 這個額度是個別設定的（true），還是預設值（false）。
-	 *
-	 * @generated from field: bool custom = 5;
-	 */
-	custom: boolean;
+  /**
+   * 這個額度是個別設定的（true），還是預設值（false）。
+   *
+   * @generated from field: bool custom = 5;
+   */
+  custom: boolean;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp update_time = 6;
-	 */
-	updateTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 6;
+   */
+  updateTime?: Timestamp | undefined;
 
-	/**
-	 * 目前的版本，client 當成不透明的字串；預設額度沒有。修改時帶讀到的值。
-	 *
-	 * @generated from field: string etag = 7;
-	 */
-	etag: string;
+  /**
+   * 目前的版本，client 當成不透明的字串；預設額度沒有。修改時帶讀到的值。
+   *
+   * @generated from field: string etag = 7;
+   */
+  etag: string;
 };
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.AiQuota.
  * Use `create(AiQuotaSchema)` to create a new message.
  */
-export const AiQuotaSchema: GenMessage<AiQuota> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 1);
+export const AiQuotaSchema: GenMessage<AiQuota> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 1);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.ListAiStylesForAdminRequest
  */
-export type ListAiStylesForAdminRequest =
-	Message<"hawkr.admin.imageai.v1alpha1.ListAiStylesForAdminRequest"> & {
-		/**
-		 * 沒有設定時列出全部用途。
-		 *
-		 * @generated from field: optional hawkr.imageai.v1alpha1.AiStyleCategory category = 1;
-		 */
-		category?: AiStyleCategory | undefined;
-	};
+export type ListAiStylesForAdminRequest = Message<"hawkr.admin.imageai.v1alpha1.ListAiStylesForAdminRequest"> & {
+  /**
+   * 沒有設定時列出全部用途。
+   *
+   * @generated from field: optional hawkr.imageai.v1alpha1.AiStyleCategory category = 1;
+   */
+  category?: AiStyleCategory | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.ListAiStylesForAdminRequest.
  * Use `create(ListAiStylesForAdminRequestSchema)` to create a new message.
  */
-export const ListAiStylesForAdminRequestSchema: GenMessage<ListAiStylesForAdminRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 2);
+export const ListAiStylesForAdminRequestSchema: GenMessage<ListAiStylesForAdminRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 2);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.ListAiStylesForAdminResponse
  */
-export type ListAiStylesForAdminResponse =
-	Message<"hawkr.admin.imageai.v1alpha1.ListAiStylesForAdminResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.imageai.v1alpha1.AiStyle ai_styles = 1;
-		 */
-		aiStyles: AiStyle[];
-	};
+export type ListAiStylesForAdminResponse = Message<"hawkr.admin.imageai.v1alpha1.ListAiStylesForAdminResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.imageai.v1alpha1.AiStyle ai_styles = 1;
+   */
+  aiStyles: AiStyle[];
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.ListAiStylesForAdminResponse.
  * Use `create(ListAiStylesForAdminResponseSchema)` to create a new message.
  */
-export const ListAiStylesForAdminResponseSchema: GenMessage<ListAiStylesForAdminResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 3);
+export const ListAiStylesForAdminResponseSchema: GenMessage<ListAiStylesForAdminResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 3);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.CreateAiStyleRequest
  */
-export type CreateAiStyleRequest =
-	Message<"hawkr.admin.imageai.v1alpha1.CreateAiStyleRequest"> & {
-		/**
-		 * thumbnail_staged_token 必填，不需要 etag。
-		 *
-		 * @generated from field: hawkr.admin.imageai.v1alpha1.AiStyle ai_style = 1;
-		 */
-		aiStyle?: AiStyle | undefined;
-	};
+export type CreateAiStyleRequest = Message<"hawkr.admin.imageai.v1alpha1.CreateAiStyleRequest"> & {
+  /**
+   * thumbnail_staged_token 必填，不需要 etag。
+   *
+   * @generated from field: hawkr.admin.imageai.v1alpha1.AiStyle ai_style = 1;
+   */
+  aiStyle?: AiStyle | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.CreateAiStyleRequest.
  * Use `create(CreateAiStyleRequestSchema)` to create a new message.
  */
-export const CreateAiStyleRequestSchema: GenMessage<CreateAiStyleRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 4);
+export const CreateAiStyleRequestSchema: GenMessage<CreateAiStyleRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 4);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.CreateAiStyleResponse
  */
-export type CreateAiStyleResponse =
-	Message<"hawkr.admin.imageai.v1alpha1.CreateAiStyleResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.imageai.v1alpha1.AiStyle ai_style = 1;
-		 */
-		aiStyle?: AiStyle | undefined;
-	};
+export type CreateAiStyleResponse = Message<"hawkr.admin.imageai.v1alpha1.CreateAiStyleResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.imageai.v1alpha1.AiStyle ai_style = 1;
+   */
+  aiStyle?: AiStyle | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.CreateAiStyleResponse.
  * Use `create(CreateAiStyleResponseSchema)` to create a new message.
  */
-export const CreateAiStyleResponseSchema: GenMessage<CreateAiStyleResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 5);
+export const CreateAiStyleResponseSchema: GenMessage<CreateAiStyleResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 5);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.UpdateAiStyleRequest
  */
-export type UpdateAiStyleRequest =
-	Message<"hawkr.admin.imageai.v1alpha1.UpdateAiStyleRequest"> & {
-		/**
-		 * id 與 etag 必填。
-		 *
-		 * @generated from field: hawkr.admin.imageai.v1alpha1.AiStyle ai_style = 1;
-		 */
-		aiStyle?: AiStyle | undefined;
+export type UpdateAiStyleRequest = Message<"hawkr.admin.imageai.v1alpha1.UpdateAiStyleRequest"> & {
+  /**
+   * id 與 etag 必填。
+   *
+   * @generated from field: hawkr.admin.imageai.v1alpha1.AiStyle ai_style = 1;
+   */
+  aiStyle?: AiStyle | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.FieldMask update_mask = 2;
-		 */
-		updateMask?: FieldMask | undefined;
-	};
+  /**
+   * @generated from field: google.protobuf.FieldMask update_mask = 2;
+   */
+  updateMask?: FieldMask | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.UpdateAiStyleRequest.
  * Use `create(UpdateAiStyleRequestSchema)` to create a new message.
  */
-export const UpdateAiStyleRequestSchema: GenMessage<UpdateAiStyleRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 6);
+export const UpdateAiStyleRequestSchema: GenMessage<UpdateAiStyleRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 6);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.UpdateAiStyleResponse
  */
-export type UpdateAiStyleResponse =
-	Message<"hawkr.admin.imageai.v1alpha1.UpdateAiStyleResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.imageai.v1alpha1.AiStyle ai_style = 1;
-		 */
-		aiStyle?: AiStyle | undefined;
-	};
+export type UpdateAiStyleResponse = Message<"hawkr.admin.imageai.v1alpha1.UpdateAiStyleResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.imageai.v1alpha1.AiStyle ai_style = 1;
+   */
+  aiStyle?: AiStyle | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.UpdateAiStyleResponse.
  * Use `create(UpdateAiStyleResponseSchema)` to create a new message.
  */
-export const UpdateAiStyleResponseSchema: GenMessage<UpdateAiStyleResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 7);
+export const UpdateAiStyleResponseSchema: GenMessage<UpdateAiStyleResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 7);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.SetDefaultAiStyleRequest
  */
-export type SetDefaultAiStyleRequest =
-	Message<"hawkr.admin.imageai.v1alpha1.SetDefaultAiStyleRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type SetDefaultAiStyleRequest = Message<"hawkr.admin.imageai.v1alpha1.SetDefaultAiStyleRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * 選填；帶了就必須與目前的版本相符。
-		 *
-		 * @generated from field: string etag = 2;
-		 */
-		etag: string;
-	};
+  /**
+   * 選填；帶了就必須與目前的版本相符。
+   *
+   * @generated from field: string etag = 2;
+   */
+  etag: string;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.SetDefaultAiStyleRequest.
  * Use `create(SetDefaultAiStyleRequestSchema)` to create a new message.
  */
-export const SetDefaultAiStyleRequestSchema: GenMessage<SetDefaultAiStyleRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 8);
+export const SetDefaultAiStyleRequestSchema: GenMessage<SetDefaultAiStyleRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 8);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.SetDefaultAiStyleResponse
  */
-export type SetDefaultAiStyleResponse =
-	Message<"hawkr.admin.imageai.v1alpha1.SetDefaultAiStyleResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.imageai.v1alpha1.AiStyle ai_style = 1;
-		 */
-		aiStyle?: AiStyle | undefined;
-	};
+export type SetDefaultAiStyleResponse = Message<"hawkr.admin.imageai.v1alpha1.SetDefaultAiStyleResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.imageai.v1alpha1.AiStyle ai_style = 1;
+   */
+  aiStyle?: AiStyle | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.SetDefaultAiStyleResponse.
  * Use `create(SetDefaultAiStyleResponseSchema)` to create a new message.
  */
-export const SetDefaultAiStyleResponseSchema: GenMessage<SetDefaultAiStyleResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 9);
+export const SetDefaultAiStyleResponseSchema: GenMessage<SetDefaultAiStyleResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 9);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.DeleteAiStyleRequest
  */
-export type DeleteAiStyleRequest =
-	Message<"hawkr.admin.imageai.v1alpha1.DeleteAiStyleRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type DeleteAiStyleRequest = Message<"hawkr.admin.imageai.v1alpha1.DeleteAiStyleRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * 選填；帶了就必須與目前的版本相符。
-		 *
-		 * @generated from field: string etag = 2;
-		 */
-		etag: string;
-	};
+  /**
+   * 選填；帶了就必須與目前的版本相符。
+   *
+   * @generated from field: string etag = 2;
+   */
+  etag: string;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.DeleteAiStyleRequest.
  * Use `create(DeleteAiStyleRequestSchema)` to create a new message.
  */
-export const DeleteAiStyleRequestSchema: GenMessage<DeleteAiStyleRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 10);
+export const DeleteAiStyleRequestSchema: GenMessage<DeleteAiStyleRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 10);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.DeleteAiStyleResponse
  */
-export type DeleteAiStyleResponse =
-	Message<"hawkr.admin.imageai.v1alpha1.DeleteAiStyleResponse"> & {};
+export type DeleteAiStyleResponse = Message<"hawkr.admin.imageai.v1alpha1.DeleteAiStyleResponse"> & {
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.DeleteAiStyleResponse.
  * Use `create(DeleteAiStyleResponseSchema)` to create a new message.
  */
-export const DeleteAiStyleResponseSchema: GenMessage<DeleteAiStyleResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 11);
+export const DeleteAiStyleResponseSchema: GenMessage<DeleteAiStyleResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 11);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.GetAiQuotaRequest
  */
-export type GetAiQuotaRequest =
-	Message<"hawkr.admin.imageai.v1alpha1.GetAiQuotaRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type GetAiQuotaRequest = Message<"hawkr.admin.imageai.v1alpha1.GetAiQuotaRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.GetAiQuotaRequest.
  * Use `create(GetAiQuotaRequestSchema)` to create a new message.
  */
-export const GetAiQuotaRequestSchema: GenMessage<GetAiQuotaRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 12);
+export const GetAiQuotaRequestSchema: GenMessage<GetAiQuotaRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 12);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.GetAiQuotaResponse
  */
-export type GetAiQuotaResponse =
-	Message<"hawkr.admin.imageai.v1alpha1.GetAiQuotaResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.imageai.v1alpha1.AiQuota ai_quota = 1;
-		 */
-		aiQuota?: AiQuota | undefined;
-	};
+export type GetAiQuotaResponse = Message<"hawkr.admin.imageai.v1alpha1.GetAiQuotaResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.imageai.v1alpha1.AiQuota ai_quota = 1;
+   */
+  aiQuota?: AiQuota | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.GetAiQuotaResponse.
  * Use `create(GetAiQuotaResponseSchema)` to create a new message.
  */
-export const GetAiQuotaResponseSchema: GenMessage<GetAiQuotaResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 13);
+export const GetAiQuotaResponseSchema: GenMessage<GetAiQuotaResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 13);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.UpdateAiQuotaRequest
  */
-export type UpdateAiQuotaRequest =
-	Message<"hawkr.admin.imageai.v1alpha1.UpdateAiQuotaRequest"> & {
-		/**
-		 * store_id 與 weekly_limit 必填；etag 的規則見 UpdateAiQuota。
-		 *
-		 * @generated from field: hawkr.admin.imageai.v1alpha1.AiQuota ai_quota = 1;
-		 */
-		aiQuota?: AiQuota | undefined;
+export type UpdateAiQuotaRequest = Message<"hawkr.admin.imageai.v1alpha1.UpdateAiQuotaRequest"> & {
+  /**
+   * store_id 與 weekly_limit 必填；etag 的規則見 UpdateAiQuota。
+   *
+   * @generated from field: hawkr.admin.imageai.v1alpha1.AiQuota ai_quota = 1;
+   */
+  aiQuota?: AiQuota | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.FieldMask update_mask = 2;
-		 */
-		updateMask?: FieldMask | undefined;
-	};
+  /**
+   * @generated from field: google.protobuf.FieldMask update_mask = 2;
+   */
+  updateMask?: FieldMask | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.UpdateAiQuotaRequest.
  * Use `create(UpdateAiQuotaRequestSchema)` to create a new message.
  */
-export const UpdateAiQuotaRequestSchema: GenMessage<UpdateAiQuotaRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 14);
+export const UpdateAiQuotaRequestSchema: GenMessage<UpdateAiQuotaRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 14);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.UpdateAiQuotaResponse
  */
-export type UpdateAiQuotaResponse =
-	Message<"hawkr.admin.imageai.v1alpha1.UpdateAiQuotaResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.imageai.v1alpha1.AiQuota ai_quota = 1;
-		 */
-		aiQuota?: AiQuota | undefined;
-	};
+export type UpdateAiQuotaResponse = Message<"hawkr.admin.imageai.v1alpha1.UpdateAiQuotaResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.imageai.v1alpha1.AiQuota ai_quota = 1;
+   */
+  aiQuota?: AiQuota | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.UpdateAiQuotaResponse.
  * Use `create(UpdateAiQuotaResponseSchema)` to create a new message.
  */
-export const UpdateAiQuotaResponseSchema: GenMessage<UpdateAiQuotaResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 15);
+export const UpdateAiQuotaResponseSchema: GenMessage<UpdateAiQuotaResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 15);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.DeleteAiQuotaRequest
  */
-export type DeleteAiQuotaRequest =
-	Message<"hawkr.admin.imageai.v1alpha1.DeleteAiQuotaRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
+export type DeleteAiQuotaRequest = Message<"hawkr.admin.imageai.v1alpha1.DeleteAiQuotaRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
 
-		/**
-		 * 選填；帶了就必須與目前的版本相符。
-		 *
-		 * @generated from field: string etag = 2;
-		 */
-		etag: string;
-	};
+  /**
+   * 選填；帶了就必須與目前的版本相符。
+   *
+   * @generated from field: string etag = 2;
+   */
+  etag: string;
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.DeleteAiQuotaRequest.
  * Use `create(DeleteAiQuotaRequestSchema)` to create a new message.
  */
-export const DeleteAiQuotaRequestSchema: GenMessage<DeleteAiQuotaRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 16);
+export const DeleteAiQuotaRequestSchema: GenMessage<DeleteAiQuotaRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 16);
 
 /**
  * @generated from message hawkr.admin.imageai.v1alpha1.DeleteAiQuotaResponse
  */
-export type DeleteAiQuotaResponse =
-	Message<"hawkr.admin.imageai.v1alpha1.DeleteAiQuotaResponse"> & {};
+export type DeleteAiQuotaResponse = Message<"hawkr.admin.imageai.v1alpha1.DeleteAiQuotaResponse"> & {
+};
 
 /**
  * Describes the message hawkr.admin.imageai.v1alpha1.DeleteAiQuotaResponse.
  * Use `create(DeleteAiQuotaResponseSchema)` to create a new message.
  */
-export const DeleteAiQuotaResponseSchema: GenMessage<DeleteAiQuotaResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 17);
+export const DeleteAiQuotaResponseSchema: GenMessage<DeleteAiQuotaResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 17);
 
 /**
  * ImageAiAdminService 只有管理員能呼叫。
@@ -550,88 +497,90 @@ export const DeleteAiQuotaResponseSchema: GenMessage<DeleteAiQuotaResponse> =
  * @generated from service hawkr.admin.imageai.v1alpha1.ImageAiAdminService
  */
 export const ImageAiAdminService: GenService<{
-	/**
-	 * ListAiStylesForAdmin 列出風格（含停用的），依 display_order 排列。不分頁：風格由營運維護，數量有限。
-	 *
-	 * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.ListAiStylesForAdmin
-	 */
-	listAiStylesForAdmin: {
-		methodKind: "unary";
-		input: typeof ListAiStylesForAdminRequestSchema;
-		output: typeof ListAiStylesForAdminResponseSchema;
-	};
-	/**
-	 * CreateAiStyle 新增風格；縮圖必須是新上傳的圖。
-	 *
-	 * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.CreateAiStyle
-	 */
-	createAiStyle: {
-		methodKind: "unary";
-		input: typeof CreateAiStyleRequestSchema;
-		output: typeof CreateAiStyleResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.UpdateAiStyle
-	 */
-	updateAiStyle: {
-		methodKind: "unary";
-		input: typeof UpdateAiStyleRequestSchema;
-		output: typeof UpdateAiStyleResponseSchema;
-	};
-	/**
-	 * SetDefaultAiStyle（自訂方法，AIP-136）把風格設成它用途的預設風格：同一個 transaction 內取消同用途原本的預設，
-	 * 回傳更新後的風格。目標是停用的回 failed_precondition，不存在回 not_found；已經是預設時成功且不改任何東西（仍回傳該風格）。
-	 * 帶了 etag 就必須與目前的版本相符，不符回 ABORTED（VERSION_CONFLICT）。
-	 *
-	 * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.SetDefaultAiStyle
-	 */
-	setDefaultAiStyle: {
-		methodKind: "unary";
-		input: typeof SetDefaultAiStyleRequestSchema;
-		output: typeof SetDefaultAiStyleResponseSchema;
-	};
-	/**
-	 * DeleteAiStyle 刪除風格，並釋放它的縮圖。刪除用途的預設風格回 failed_precondition；要換預設，
-	 * 先對另一個風格呼叫 SetDefaultAiStyle。
-	 *
-	 * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.DeleteAiStyle
-	 */
-	deleteAiStyle: {
-		methodKind: "unary";
-		input: typeof DeleteAiStyleRequestSchema;
-		output: typeof DeleteAiStyleResponseSchema;
-	};
-	/**
-	 * GetAiQuota 回傳一家店目前的每週額度與本週使用量；沒有為這家店個別設定時回預設額度（custom 為 false）。
-	 * 店家不存在回 not_found。
-	 *
-	 * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.GetAiQuota
-	 */
-	getAiQuota: {
-		methodKind: "unary";
-		input: typeof GetAiQuotaRequestSchema;
-		output: typeof GetAiQuotaResponseSchema;
-	};
-	/**
-	 * UpdateAiQuota 為一家店個別設定每週額度。額度以店家為 key，沒有 Create：還沒有個別設定時（custom 為 false），
-	 * 不帶 etag 的呼叫建立它；已經有個別設定卻沒帶 etag 回 ALREADY_EXISTS（VERSION_CONFLICT）；
-	 * 帶了過期的 etag 回 ABORTED（VERSION_CONFLICT）。店家不存在回 not_found。
-	 *
-	 * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.UpdateAiQuota
-	 */
-	updateAiQuota: {
-		methodKind: "unary";
-		input: typeof UpdateAiQuotaRequestSchema;
-		output: typeof UpdateAiQuotaResponseSchema;
-	};
-	/**
-	 * DeleteAiQuota 刪除一家店的個別設定，回到預設額度。店家不存在或沒有個別設定時回 NOT_FOUND。
-	 *
-	 * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.DeleteAiQuota
-	 */
-	deleteAiQuota: {
-		methodKind: "unary";
-		input: typeof DeleteAiQuotaRequestSchema;
-		output: typeof DeleteAiQuotaResponseSchema;
-	};
-}> = /*@__PURE__*/ serviceDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 0);
+  /**
+   * ListAiStylesForAdmin 列出風格（含停用的），依 display_order 排列。不分頁：風格由營運維護，數量有限。
+   *
+   * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.ListAiStylesForAdmin
+   */
+  listAiStylesForAdmin: {
+    methodKind: "unary";
+    input: typeof ListAiStylesForAdminRequestSchema;
+    output: typeof ListAiStylesForAdminResponseSchema;
+  },
+  /**
+   * CreateAiStyle 新增風格；縮圖必須是新上傳的圖。
+   *
+   * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.CreateAiStyle
+   */
+  createAiStyle: {
+    methodKind: "unary";
+    input: typeof CreateAiStyleRequestSchema;
+    output: typeof CreateAiStyleResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.UpdateAiStyle
+   */
+  updateAiStyle: {
+    methodKind: "unary";
+    input: typeof UpdateAiStyleRequestSchema;
+    output: typeof UpdateAiStyleResponseSchema;
+  },
+  /**
+   * SetDefaultAiStyle（自訂方法，AIP-136）把風格設成它用途的預設風格：同一個 transaction 內取消同用途原本的預設，
+   * 回傳更新後的風格。目標是停用的回 failed_precondition，不存在回 not_found；已經是預設時成功且不改任何東西（仍回傳該風格）。
+   * 帶了 etag 就必須與目前的版本相符，不符回 ABORTED（VERSION_CONFLICT）。
+   *
+   * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.SetDefaultAiStyle
+   */
+  setDefaultAiStyle: {
+    methodKind: "unary";
+    input: typeof SetDefaultAiStyleRequestSchema;
+    output: typeof SetDefaultAiStyleResponseSchema;
+  },
+  /**
+   * DeleteAiStyle 刪除風格，並釋放它的縮圖。刪除用途的預設風格回 failed_precondition；要換預設，
+   * 先對另一個風格呼叫 SetDefaultAiStyle。
+   *
+   * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.DeleteAiStyle
+   */
+  deleteAiStyle: {
+    methodKind: "unary";
+    input: typeof DeleteAiStyleRequestSchema;
+    output: typeof DeleteAiStyleResponseSchema;
+  },
+  /**
+   * GetAiQuota 回傳一家店目前的每週額度與本週使用量；沒有為這家店個別設定時回預設額度（custom 為 false）。
+   * 店家不存在回 not_found。
+   *
+   * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.GetAiQuota
+   */
+  getAiQuota: {
+    methodKind: "unary";
+    input: typeof GetAiQuotaRequestSchema;
+    output: typeof GetAiQuotaResponseSchema;
+  },
+  /**
+   * UpdateAiQuota 為一家店個別設定每週額度。額度以店家為 key，沒有 Create：還沒有個別設定時（custom 為 false），
+   * 不帶 etag 的呼叫建立它；已經有個別設定卻沒帶 etag 回 ALREADY_EXISTS（VERSION_CONFLICT）；
+   * 帶了過期的 etag 回 ABORTED（VERSION_CONFLICT）。店家不存在回 not_found。
+   *
+   * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.UpdateAiQuota
+   */
+  updateAiQuota: {
+    methodKind: "unary";
+    input: typeof UpdateAiQuotaRequestSchema;
+    output: typeof UpdateAiQuotaResponseSchema;
+  },
+  /**
+   * DeleteAiQuota 刪除一家店的個別設定，回到預設額度。店家不存在或沒有個別設定時回 NOT_FOUND。
+   *
+   * @generated from rpc hawkr.admin.imageai.v1alpha1.ImageAiAdminService.DeleteAiQuota
+   */
+  deleteAiQuota: {
+    methodKind: "unary";
+    input: typeof DeleteAiQuotaRequestSchema;
+    output: typeof DeleteAiQuotaResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_hawkr_admin_imageai_v1alpha1_imageai, 0);
+

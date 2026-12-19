@@ -2,331 +2,294 @@
 // @generated from file hawkr/delegation/v1alpha1/delegation_app.proto (package hawkr.delegation.v1alpha1, syntax proto3)
 /* eslint-disable */
 
-import type { Message } from "@bufbuild/protobuf";
-import type {
-	GenEnum,
-	GenFile,
-	GenMessage,
-	GenService,
-} from "@bufbuild/protobuf/codegenv2";
-import {
-	enumDesc,
-	fileDesc,
-	messageDesc,
-	serviceDesc,
-} from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
-import type {
-	AuditAction,
-	AuditResourceType,
-	AuditResult,
-	Capability,
-	DelegationReason,
-} from "./delegation_pb";
+import type { AuditAction, AuditResourceType, AuditResult, Capability, DelegationReason } from "./delegation_pb";
 import { file_hawkr_delegation_v1alpha1_delegation } from "./delegation_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/delegation/v1alpha1/delegation_app.proto.
  */
-export const file_hawkr_delegation_v1alpha1_delegation_app: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"Ci5oYXdrci9kZWxlZ2F0aW9uL3YxYWxwaGExL2RlbGVnYXRpb25fYXBwLnByb3RvEhloYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExIsgDChdTZWxsZXJEZWxlZ2F0aW9uU2Vzc2lvbhIKCgJpZBgBIAEoCRIUCgxkaXNwbGF5X2NvZGUYAiABKAkSGgoSYWRtaW5fZGlzcGxheV9uYW1lGAMgASgJEjsKBnJlYXNvbhgEIAEoDjIrLmhhd2tyLmRlbGVnYXRpb24udjFhbHBoYTEuRGVsZWdhdGlvblJlYXNvbhIWCg5jYXNlX3JlZmVyZW5jZRgFIAEoCRI7CgxjYXBhYmlsaXRpZXMYBiADKA4yJS5oYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExLkNhcGFiaWxpdHkSLgoKc3RhcnRfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEj8KBXN0YXRlGAkgASgOMjAuaGF3a3IuZGVsZWdhdGlvbi52MWFscGhhMS5TZWxsZXJEZWxlZ2F0aW9uU3RhdGUSEgoKcmVhZF9jb3VudBgKIAEoBRIUCgxjaGFuZ2VfY291bnQYCyABKAUSFAoMcmV2ZWFsX2NvdW50GAwgASgFIvECChZTZWxsZXJEZWxlZ2F0aW9uQWN0aW9uEgoKAmlkGAEgASgJEjYKBmFjdGlvbhgCIAEoDjImLmhhd2tyLmRlbGVnYXRpb24udjFhbHBoYTEuQXVkaXRBY3Rpb24SOQoKY2FwYWJpbGl0eRgDIAEoDjIlLmhhd2tyLmRlbGVnYXRpb24udjFhbHBoYTEuQ2FwYWJpbGl0eRJDCg1yZXNvdXJjZV90eXBlGAQgASgOMiwuaGF3a3IuZGVsZWdhdGlvbi52MWFscGhhMS5BdWRpdFJlc291cmNlVHlwZRITCgtyZXNvdXJjZV9pZBgFIAEoCRIVCg1yZXNvdXJjZV9uYW1lGAYgASgJEjYKBnJlc3VsdBgHIAEoDjImLmhhd2tyLmRlbGVnYXRpb24udjFhbHBoYTEuQXVkaXRSZXN1bHQSLwoLY3JlYXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkgKH0xpc3RNeURlbGVnYXRpb25TZXNzaW9uc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkigQEKIExpc3RNeURlbGVnYXRpb25TZXNzaW9uc1Jlc3BvbnNlEkQKCHNlc3Npb25zGAEgAygLMjIuaGF3a3IuZGVsZWdhdGlvbi52MWFscGhhMS5TZWxsZXJEZWxlZ2F0aW9uU2Vzc2lvbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiYAoeTGlzdE15RGVsZWdhdGlvbkFjdGlvbnNSZXF1ZXN0EhcKCnNlc3Npb25faWQYASABKAlCA+BBAhIRCglwYWdlX3NpemUYAiABKAUSEgoKcGFnZV90b2tlbhgDIAEoCSJ+Ch9MaXN0TXlEZWxlZ2F0aW9uQWN0aW9uc1Jlc3BvbnNlEkIKB2FjdGlvbnMYASADKAsyMS5oYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExLlNlbGxlckRlbGVnYXRpb25BY3Rpb24SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJKtEBChVTZWxsZXJEZWxlZ2F0aW9uU3RhdGUSJwojU0VMTEVSX0RFTEVHQVRJT05fU1RBVEVfVU5TUEVDSUZJRUQQABIiCh5TRUxMRVJfREVMRUdBVElPTl9TVEFURV9BQ1RJVkUQARIhCh1TRUxMRVJfREVMRUdBVElPTl9TVEFURV9FTkRFRBACEiMKH1NFTExFUl9ERUxFR0FUSU9OX1NUQVRFX0VYUElSRUQQAxIjCh9TRUxMRVJfREVMRUdBVElPTl9TVEFURV9SRVZPS0VEEAQyyQIKFERlbGVnYXRpb25BcHBTZXJ2aWNlEpgBChhMaXN0TXlEZWxlZ2F0aW9uU2Vzc2lvbnMSOi5oYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExLkxpc3RNeURlbGVnYXRpb25TZXNzaW9uc1JlcXVlc3QaOy5oYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExLkxpc3RNeURlbGVnYXRpb25TZXNzaW9uc1Jlc3BvbnNlIgOQAgESlQEKF0xpc3RNeURlbGVnYXRpb25BY3Rpb25zEjkuaGF3a3IuZGVsZWdhdGlvbi52MWFscGhhMS5MaXN0TXlEZWxlZ2F0aW9uQWN0aW9uc1JlcXVlc3QaOi5oYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExLkxpc3RNeURlbGVnYXRpb25BY3Rpb25zUmVzcG9uc2UiA5ACAWIGcHJvdG8z",
-		[
-			file_google_api_field_behavior,
-			file_google_protobuf_timestamp,
-			file_hawkr_delegation_v1alpha1_delegation,
-		],
-	);
+export const file_hawkr_delegation_v1alpha1_delegation_app: GenFile = /*@__PURE__*/
+  fileDesc("Ci5oYXdrci9kZWxlZ2F0aW9uL3YxYWxwaGExL2RlbGVnYXRpb25fYXBwLnByb3RvEhloYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExIsgDChdTZWxsZXJEZWxlZ2F0aW9uU2Vzc2lvbhIKCgJpZBgBIAEoCRIUCgxkaXNwbGF5X2NvZGUYAiABKAkSGgoSYWRtaW5fZGlzcGxheV9uYW1lGAMgASgJEjsKBnJlYXNvbhgEIAEoDjIrLmhhd2tyLmRlbGVnYXRpb24udjFhbHBoYTEuRGVsZWdhdGlvblJlYXNvbhIWCg5jYXNlX3JlZmVyZW5jZRgFIAEoCRI7CgxjYXBhYmlsaXRpZXMYBiADKA4yJS5oYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExLkNhcGFiaWxpdHkSLgoKc3RhcnRfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEj8KBXN0YXRlGAkgASgOMjAuaGF3a3IuZGVsZWdhdGlvbi52MWFscGhhMS5TZWxsZXJEZWxlZ2F0aW9uU3RhdGUSEgoKcmVhZF9jb3VudBgKIAEoBRIUCgxjaGFuZ2VfY291bnQYCyABKAUSFAoMcmV2ZWFsX2NvdW50GAwgASgFIvECChZTZWxsZXJEZWxlZ2F0aW9uQWN0aW9uEgoKAmlkGAEgASgJEjYKBmFjdGlvbhgCIAEoDjImLmhhd2tyLmRlbGVnYXRpb24udjFhbHBoYTEuQXVkaXRBY3Rpb24SOQoKY2FwYWJpbGl0eRgDIAEoDjIlLmhhd2tyLmRlbGVnYXRpb24udjFhbHBoYTEuQ2FwYWJpbGl0eRJDCg1yZXNvdXJjZV90eXBlGAQgASgOMiwuaGF3a3IuZGVsZWdhdGlvbi52MWFscGhhMS5BdWRpdFJlc291cmNlVHlwZRITCgtyZXNvdXJjZV9pZBgFIAEoCRIVCg1yZXNvdXJjZV9uYW1lGAYgASgJEjYKBnJlc3VsdBgHIAEoDjImLmhhd2tyLmRlbGVnYXRpb24udjFhbHBoYTEuQXVkaXRSZXN1bHQSLwoLY3JlYXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkgKH0xpc3RNeURlbGVnYXRpb25TZXNzaW9uc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkigQEKIExpc3RNeURlbGVnYXRpb25TZXNzaW9uc1Jlc3BvbnNlEkQKCHNlc3Npb25zGAEgAygLMjIuaGF3a3IuZGVsZWdhdGlvbi52MWFscGhhMS5TZWxsZXJEZWxlZ2F0aW9uU2Vzc2lvbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiYAoeTGlzdE15RGVsZWdhdGlvbkFjdGlvbnNSZXF1ZXN0EhcKCnNlc3Npb25faWQYASABKAlCA+BBAhIRCglwYWdlX3NpemUYAiABKAUSEgoKcGFnZV90b2tlbhgDIAEoCSJ+Ch9MaXN0TXlEZWxlZ2F0aW9uQWN0aW9uc1Jlc3BvbnNlEkIKB2FjdGlvbnMYASADKAsyMS5oYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExLlNlbGxlckRlbGVnYXRpb25BY3Rpb24SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJKtEBChVTZWxsZXJEZWxlZ2F0aW9uU3RhdGUSJwojU0VMTEVSX0RFTEVHQVRJT05fU1RBVEVfVU5TUEVDSUZJRUQQABIiCh5TRUxMRVJfREVMRUdBVElPTl9TVEFURV9BQ1RJVkUQARIhCh1TRUxMRVJfREVMRUdBVElPTl9TVEFURV9FTkRFRBACEiMKH1NFTExFUl9ERUxFR0FUSU9OX1NUQVRFX0VYUElSRUQQAxIjCh9TRUxMRVJfREVMRUdBVElPTl9TVEFURV9SRVZPS0VEEAQyyQIKFERlbGVnYXRpb25BcHBTZXJ2aWNlEpgBChhMaXN0TXlEZWxlZ2F0aW9uU2Vzc2lvbnMSOi5oYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExLkxpc3RNeURlbGVnYXRpb25TZXNzaW9uc1JlcXVlc3QaOy5oYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExLkxpc3RNeURlbGVnYXRpb25TZXNzaW9uc1Jlc3BvbnNlIgOQAgESlQEKF0xpc3RNeURlbGVnYXRpb25BY3Rpb25zEjkuaGF3a3IuZGVsZWdhdGlvbi52MWFscGhhMS5MaXN0TXlEZWxlZ2F0aW9uQWN0aW9uc1JlcXVlc3QaOi5oYXdrci5kZWxlZ2F0aW9uLnYxYWxwaGExLkxpc3RNeURlbGVnYXRpb25BY3Rpb25zUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_google_api_field_behavior, file_google_protobuf_timestamp, file_hawkr_delegation_v1alpha1_delegation]);
 
 /**
  * @generated from message hawkr.delegation.v1alpha1.SellerDelegationSession
  */
-export type SellerDelegationSession =
-	Message<"hawkr.delegation.v1alpha1.SellerDelegationSession"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type SellerDelegationSession = Message<"hawkr.delegation.v1alpha1.SellerDelegationSession"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: string display_code = 2;
-		 */
-		displayCode: string;
+  /**
+   * @generated from field: string display_code = 2;
+   */
+  displayCode: string;
 
-		/**
-		 * @generated from field: string admin_display_name = 3;
-		 */
-		adminDisplayName: string;
+  /**
+   * @generated from field: string admin_display_name = 3;
+   */
+  adminDisplayName: string;
 
-		/**
-		 * @generated from field: hawkr.delegation.v1alpha1.DelegationReason reason = 4;
-		 */
-		reason: DelegationReason;
+  /**
+   * @generated from field: hawkr.delegation.v1alpha1.DelegationReason reason = 4;
+   */
+  reason: DelegationReason;
 
-		/**
-		 * @generated from field: string case_reference = 5;
-		 */
-		caseReference: string;
+  /**
+   * @generated from field: string case_reference = 5;
+   */
+  caseReference: string;
 
-		/**
-		 * @generated from field: repeated hawkr.delegation.v1alpha1.Capability capabilities = 6;
-		 */
-		capabilities: Capability[];
+  /**
+   * @generated from field: repeated hawkr.delegation.v1alpha1.Capability capabilities = 6;
+   */
+  capabilities: Capability[];
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp start_time = 7;
-		 */
-		startTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp start_time = 7;
+   */
+  startTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp end_time = 8;
-		 */
-		endTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp end_time = 8;
+   */
+  endTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: hawkr.delegation.v1alpha1.SellerDelegationState state = 9;
-		 */
-		state: SellerDelegationState;
+  /**
+   * @generated from field: hawkr.delegation.v1alpha1.SellerDelegationState state = 9;
+   */
+  state: SellerDelegationState;
 
-		/**
-		 * @generated from field: int32 read_count = 10;
-		 */
-		readCount: number;
+  /**
+   * @generated from field: int32 read_count = 10;
+   */
+  readCount: number;
 
-		/**
-		 * @generated from field: int32 change_count = 11;
-		 */
-		changeCount: number;
+  /**
+   * @generated from field: int32 change_count = 11;
+   */
+  changeCount: number;
 
-		/**
-		 * @generated from field: int32 reveal_count = 12;
-		 */
-		revealCount: number;
-	};
+  /**
+   * @generated from field: int32 reveal_count = 12;
+   */
+  revealCount: number;
+};
 
 /**
  * Describes the message hawkr.delegation.v1alpha1.SellerDelegationSession.
  * Use `create(SellerDelegationSessionSchema)` to create a new message.
  */
-export const SellerDelegationSessionSchema: GenMessage<SellerDelegationSession> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 0);
+export const SellerDelegationSessionSchema: GenMessage<SellerDelegationSession> = /*@__PURE__*/
+  messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 0);
 
 /**
  * @generated from message hawkr.delegation.v1alpha1.SellerDelegationAction
  */
-export type SellerDelegationAction =
-	Message<"hawkr.delegation.v1alpha1.SellerDelegationAction"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type SellerDelegationAction = Message<"hawkr.delegation.v1alpha1.SellerDelegationAction"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: hawkr.delegation.v1alpha1.AuditAction action = 2;
-		 */
-		action: AuditAction;
+  /**
+   * @generated from field: hawkr.delegation.v1alpha1.AuditAction action = 2;
+   */
+  action: AuditAction;
 
-		/**
-		 * @generated from field: hawkr.delegation.v1alpha1.Capability capability = 3;
-		 */
-		capability: Capability;
+  /**
+   * @generated from field: hawkr.delegation.v1alpha1.Capability capability = 3;
+   */
+  capability: Capability;
 
-		/**
-		 * @generated from field: hawkr.delegation.v1alpha1.AuditResourceType resource_type = 4;
-		 */
-		resourceType: AuditResourceType;
+  /**
+   * @generated from field: hawkr.delegation.v1alpha1.AuditResourceType resource_type = 4;
+   */
+  resourceType: AuditResourceType;
 
-		/**
-		 * @generated from field: string resource_id = 5;
-		 */
-		resourceId: string;
+  /**
+   * @generated from field: string resource_id = 5;
+   */
+  resourceId: string;
 
-		/**
-		 * @generated from field: string resource_name = 6;
-		 */
-		resourceName: string;
+  /**
+   * @generated from field: string resource_name = 6;
+   */
+  resourceName: string;
 
-		/**
-		 * @generated from field: hawkr.delegation.v1alpha1.AuditResult result = 7;
-		 */
-		result: AuditResult;
+  /**
+   * @generated from field: hawkr.delegation.v1alpha1.AuditResult result = 7;
+   */
+  result: AuditResult;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp create_time = 8;
-		 */
-		createTime?: Timestamp | undefined;
-	};
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 8;
+   */
+  createTime?: Timestamp | undefined;
+};
 
 /**
  * Describes the message hawkr.delegation.v1alpha1.SellerDelegationAction.
  * Use `create(SellerDelegationActionSchema)` to create a new message.
  */
-export const SellerDelegationActionSchema: GenMessage<SellerDelegationAction> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 1);
+export const SellerDelegationActionSchema: GenMessage<SellerDelegationAction> = /*@__PURE__*/
+  messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 1);
 
 /**
  * @generated from message hawkr.delegation.v1alpha1.ListMyDelegationSessionsRequest
  */
-export type ListMyDelegationSessionsRequest =
-	Message<"hawkr.delegation.v1alpha1.ListMyDelegationSessionsRequest"> & {
-		/**
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListMyDelegationSessionsRequest = Message<"hawkr.delegation.v1alpha1.ListMyDelegationSessionsRequest"> & {
+  /**
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.delegation.v1alpha1.ListMyDelegationSessionsRequest.
  * Use `create(ListMyDelegationSessionsRequestSchema)` to create a new message.
  */
-export const ListMyDelegationSessionsRequestSchema: GenMessage<ListMyDelegationSessionsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 2);
+export const ListMyDelegationSessionsRequestSchema: GenMessage<ListMyDelegationSessionsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 2);
 
 /**
  * @generated from message hawkr.delegation.v1alpha1.ListMyDelegationSessionsResponse
  */
-export type ListMyDelegationSessionsResponse =
-	Message<"hawkr.delegation.v1alpha1.ListMyDelegationSessionsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.delegation.v1alpha1.SellerDelegationSession sessions = 1;
-		 */
-		sessions: SellerDelegationSession[];
+export type ListMyDelegationSessionsResponse = Message<"hawkr.delegation.v1alpha1.ListMyDelegationSessionsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.delegation.v1alpha1.SellerDelegationSession sessions = 1;
+   */
+  sessions: SellerDelegationSession[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.delegation.v1alpha1.ListMyDelegationSessionsResponse.
  * Use `create(ListMyDelegationSessionsResponseSchema)` to create a new message.
  */
-export const ListMyDelegationSessionsResponseSchema: GenMessage<ListMyDelegationSessionsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 3);
+export const ListMyDelegationSessionsResponseSchema: GenMessage<ListMyDelegationSessionsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 3);
 
 /**
  * @generated from message hawkr.delegation.v1alpha1.ListMyDelegationActionsRequest
  */
-export type ListMyDelegationActionsRequest =
-	Message<"hawkr.delegation.v1alpha1.ListMyDelegationActionsRequest"> & {
-		/**
-		 * @generated from field: string session_id = 1;
-		 */
-		sessionId: string;
+export type ListMyDelegationActionsRequest = Message<"hawkr.delegation.v1alpha1.ListMyDelegationActionsRequest"> & {
+  /**
+   * @generated from field: string session_id = 1;
+   */
+  sessionId: string;
 
-		/**
-		 * @generated from field: int32 page_size = 2;
-		 */
-		pageSize: number;
+  /**
+   * @generated from field: int32 page_size = 2;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 3;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 3;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.delegation.v1alpha1.ListMyDelegationActionsRequest.
  * Use `create(ListMyDelegationActionsRequestSchema)` to create a new message.
  */
-export const ListMyDelegationActionsRequestSchema: GenMessage<ListMyDelegationActionsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 4);
+export const ListMyDelegationActionsRequestSchema: GenMessage<ListMyDelegationActionsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 4);
 
 /**
  * @generated from message hawkr.delegation.v1alpha1.ListMyDelegationActionsResponse
  */
-export type ListMyDelegationActionsResponse =
-	Message<"hawkr.delegation.v1alpha1.ListMyDelegationActionsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.delegation.v1alpha1.SellerDelegationAction actions = 1;
-		 */
-		actions: SellerDelegationAction[];
+export type ListMyDelegationActionsResponse = Message<"hawkr.delegation.v1alpha1.ListMyDelegationActionsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.delegation.v1alpha1.SellerDelegationAction actions = 1;
+   */
+  actions: SellerDelegationAction[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.delegation.v1alpha1.ListMyDelegationActionsResponse.
  * Use `create(ListMyDelegationActionsResponseSchema)` to create a new message.
  */
-export const ListMyDelegationActionsResponseSchema: GenMessage<ListMyDelegationActionsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 5);
+export const ListMyDelegationActionsResponseSchema: GenMessage<ListMyDelegationActionsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_delegation_v1alpha1_delegation_app, 5);
 
 /**
  * @generated from enum hawkr.delegation.v1alpha1.SellerDelegationState
  */
 export enum SellerDelegationState {
-	/**
-	 * @generated from enum value: SELLER_DELEGATION_STATE_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: SELLER_DELEGATION_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * @generated from enum value: SELLER_DELEGATION_STATE_ACTIVE = 1;
-	 */
-	ACTIVE = 1,
+  /**
+   * @generated from enum value: SELLER_DELEGATION_STATE_ACTIVE = 1;
+   */
+  ACTIVE = 1,
 
-	/**
-	 * @generated from enum value: SELLER_DELEGATION_STATE_ENDED = 2;
-	 */
-	ENDED = 2,
+  /**
+   * @generated from enum value: SELLER_DELEGATION_STATE_ENDED = 2;
+   */
+  ENDED = 2,
 
-	/**
-	 * @generated from enum value: SELLER_DELEGATION_STATE_EXPIRED = 3;
-	 */
-	EXPIRED = 3,
+  /**
+   * @generated from enum value: SELLER_DELEGATION_STATE_EXPIRED = 3;
+   */
+  EXPIRED = 3,
 
-	/**
-	 * @generated from enum value: SELLER_DELEGATION_STATE_REVOKED = 4;
-	 */
-	REVOKED = 4,
+  /**
+   * @generated from enum value: SELLER_DELEGATION_STATE_REVOKED = 4;
+   */
+  REVOKED = 4,
 }
 
 /**
  * Describes the enum hawkr.delegation.v1alpha1.SellerDelegationState.
  */
-export const SellerDelegationStateSchema: GenEnum<SellerDelegationState> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_delegation_v1alpha1_delegation_app, 0);
+export const SellerDelegationStateSchema: GenEnum<SellerDelegationState> = /*@__PURE__*/
+  enumDesc(file_hawkr_delegation_v1alpha1_delegation_app, 0);
 
 /**
  * @generated from service hawkr.delegation.v1alpha1.DelegationAppService
  */
 export const DelegationAppService: GenService<{
-	/**
-	 * @generated from rpc hawkr.delegation.v1alpha1.DelegationAppService.ListMyDelegationSessions
-	 */
-	listMyDelegationSessions: {
-		methodKind: "unary";
-		input: typeof ListMyDelegationSessionsRequestSchema;
-		output: typeof ListMyDelegationSessionsResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.delegation.v1alpha1.DelegationAppService.ListMyDelegationActions
-	 */
-	listMyDelegationActions: {
-		methodKind: "unary";
-		input: typeof ListMyDelegationActionsRequestSchema;
-		output: typeof ListMyDelegationActionsResponseSchema;
-	};
-}> =
-	/*@__PURE__*/
-	serviceDesc(file_hawkr_delegation_v1alpha1_delegation_app, 0);
+  /**
+   * @generated from rpc hawkr.delegation.v1alpha1.DelegationAppService.ListMyDelegationSessions
+   */
+  listMyDelegationSessions: {
+    methodKind: "unary";
+    input: typeof ListMyDelegationSessionsRequestSchema;
+    output: typeof ListMyDelegationSessionsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.delegation.v1alpha1.DelegationAppService.ListMyDelegationActions
+   */
+  listMyDelegationActions: {
+    methodKind: "unary";
+    input: typeof ListMyDelegationActionsRequestSchema;
+    output: typeof ListMyDelegationActionsResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_hawkr_delegation_v1alpha1_delegation_app, 0);
+

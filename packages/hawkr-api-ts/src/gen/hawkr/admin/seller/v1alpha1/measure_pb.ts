@@ -6,56 +6,26 @@
 // （governance.proto），店家詳情帶生效中的措施（seller.proto 的 GetStoreResponse.active_measures），所以這些訊息獨立成
 // 一個檔案，兩邊都 import 它。
 
-import type { Message } from "@bufbuild/protobuf";
-import type {
-	GenEnum,
-	GenFile,
-	GenMessage,
-} from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
-import type { LocalizedMessage } from "../../../../google/rpc/error_details_pb";
-import { file_google_rpc_error_details } from "../../../../google/rpc/error_details_pb";
 import type { Deadline } from "../../../common/v1alpha1/deadline_pb";
 import { file_hawkr_common_v1alpha1_deadline } from "../../../common/v1alpha1/deadline_pb";
 import type { PolicyCategory } from "../../../common/v1alpha1/policy_category_pb";
 import { file_hawkr_common_v1alpha1_policy_category } from "../../../common/v1alpha1/policy_category_pb";
-import type {
-	ContentKind,
-	ContentRef,
-	MeasureBasis,
-	MeasureKind,
-	MeasurePeriod,
-	MeasureRequestCloseCause,
-	MeasureRequestKind,
-	MeasureRequestState,
-	MeasureState,
-	RevokeReason,
-	RiskGround,
-	TerminationGround,
-	ViolationSeverity,
-	ViolationStatus,
-} from "../../../seller/v1alpha1/seller_pb";
+import type { ContentKind, ContentRef, MeasureBasis, MeasureKind, MeasurePeriod, MeasureRequestCloseCause, MeasureRequestKind, MeasureRequestState, MeasureState, RevokeReason, RiskGround, TerminationGround, ViolationSeverity, ViolationStatus } from "../../../seller/v1alpha1/seller_pb";
 import { file_hawkr_seller_v1alpha1_seller } from "../../../seller/v1alpha1/seller_pb";
+import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { LocalizedMessage } from "../../../../google/rpc/error_details_pb";
+import { file_google_rpc_error_details } from "../../../../google/rpc/error_details_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/admin/seller/v1alpha1/measure.proto.
  */
-export const file_hawkr_admin_seller_v1alpha1_measure: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CiloYXdrci9hZG1pbi9zZWxsZXIvdjFhbHBoYTEvbWVhc3VyZS5wcm90bxIbaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExIi4KCEV2aWRlbmNlEhAKCHBvc2l0aW9uGAEgASgFEhAKCHZpZXdfdXJpGAIgASgJIq4FCglWaW9sYXRpb24SDwoCaWQYASABKAlCA+BBCBIVCghzdG9yZV9pZBgCIAEoCUID4EEDEhcKCmFjY291bnRfaWQYAyABKAlCA+BBAxIeChFzb3VyY2VfcmVwb3J0X2lkcxgEIAMoCUID4EEDEjwKCGNhdGVnb3J5GAUgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5QgPgQQMSPwoIc2V2ZXJpdHkYBiABKA4yKC5oYXdrci5zZWxsZXIudjFhbHBoYTEuVmlvbGF0aW9uU2V2ZXJpdHlCA+BBAxJFCg5lc2NhbGF0ZWRfZnJvbRgHIAEoDjIoLmhhd2tyLnNlbGxlci52MWFscGhhMS5WaW9sYXRpb25TZXZlcml0eUID4EEDEjsKBnN0YXR1cxgIIAEoDjImLmhhd2tyLnNlbGxlci52MWFscGhhMS5WaW9sYXRpb25TdGF0dXNCA+BBAxI/Cg1yZXZva2VfcmVhc29uGAkgASgOMiMuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlJldm9rZVJlYXNvbkID4EEDEjQKC3Jldm9rZV90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEh4KEW9yaWdpbl9tZWFzdXJlX2lkGAsgASgJQgPgQQMSNAoLY3JlYXRlX3RpbWUYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSQgoKcmV2b2tlZF9ieRgNIAEoCzIpLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlQWN0b3JCA+BBAxIsCh9yZXZva2VkX2Nhc2NhZGVfZnJvbV9tZWFzdXJlX2lkGA4gASgJQgPgQQMihAIKD01lYXN1cmVSZXZpc2lvbhIQCghyZXZpc2lvbhgBIAEoBRIRCglzdGF0ZW1lbnQYAiABKAkSLAoIZW5kX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2NyZWF0ZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI+CgZhdXRob3IYByABKAsyKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdG9yQgPgQQNKBAgEEAVKBAgGEAdSE2NyZWF0ZWRfYnlfYWRtaW5faWRSDHN5c3RlbV9jYXVzZSKLBgoLTWF0Y2hSZXZpZXcSDwoCaWQYASABKAlCA+BBCBIRCgRldGFnGAIgASgJQgPgQQMSQwoGc3RhdHVzGAMgASgOMi4uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLk1hdGNoUmV2aWV3U3RhdHVzQgPgQQMSFQoIc3RvcmVfaWQYBCABKAlCA+BBAxIXCgpzdG9yZV9uYW1lGAUgASgJQgPgQQMSFwoKYWNjb3VudF9pZBgGIAEoCUID4EEDEh4KEXNvdXJjZV9tZWFzdXJlX2lkGAcgASgJQgPgQQMSHQoQZW50cnlfbWVhc3VyZV9pZBgIIAEoCUID4EEDEj0KDGNvbnRlbnRfa2luZBgJIAEoDjIiLmhhd2tyLnNlbGxlci52MWFscGhhMS5Db250ZW50S2luZEID4EEDEhcKCmNvbnRlbnRfaWQYCiABKAlCA+BBAxIXCgptZWFzdXJlX2lkGAsgASgJQgPgQQMSGQoMcGRxX2Rpc3RhbmNlGAwgASgFQgPgQQMSGgoNdGl0bGVfamFjY2FyZBgNIAEoAUID4EEDEjIKCW9wZW5fdGltZRgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIxCghkdWVfdGltZRgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI0CgtjcmVhdGVfdGltZRgQIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI0Cgt1cGRhdGVfdGltZRgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIzCgpjbG9zZV90aW1lGBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEkEKCWNsb3NlZF9ieRgTIAEoCzIpLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlQWN0b3JCA+BBAxIYCgtjYW5fcmVzb2x2ZRgUIAEoCEID4EEDInQKDE1lYXN1cmVBY3RvchISCghhZG1pbl9pZBgBIAEoCUgAEkcKDHN5c3RlbV9jYXVzZRgCIAEoDjIvLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlU3lzdGVtQ2F1c2VIAEIHCgVhY3RvciLWBAoOTWVhc3VyZVJlcXVlc3QSDwoCaWQYASABKAlCA+BBCBI5CgVzdGF0ZRgCIAEoDjIqLmhhd2tyLnNlbGxlci52MWFscGhhMS5NZWFzdXJlUmVxdWVzdFN0YXRlEg4KBnJlYXNvbhgDIAEoCRIvCgtzdWJtaXRfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoPZGVjaXNpb25fcmVhc29uGAUgASgJEi8KC2RlY2lkZV90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI3CghldmlkZW5jZRgIIAMoCzIlLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5FdmlkZW5jZRIQCghyZXZpc2lvbhgJIAEoBRJJCgtjbG9zZV9jYXVzZRgKIAEoDjIvLmhhd2tyLnNlbGxlci52MWFscGhhMS5NZWFzdXJlUmVxdWVzdENsb3NlQ2F1c2VCA+BBAxI8CgRraW5kGAsgASgOMikuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLk1lYXN1cmVSZXF1ZXN0S2luZEID4EEDEj0KD2RlY2lkZV9kZWFkbGluZRgMIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EEDEj8KB2RlY2lkZXIYDSABKAsyKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdG9yQgPgQQNKBAgGEAdSE2RlY2lkZWRfYnlfYWRtaW5faWQirBMKB01lYXN1cmUSDwoCaWQYASABKAlCA+BBCBIVCghzdG9yZV9pZBgCIAEoCUID4EEDEhcKCmFjY291bnRfaWQYAyABKAlCA+BBAxI1CgRraW5kGAQgASgOMiIuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLk1lYXN1cmVLaW5kQgPgQQMSNwoFYmFzaXMYBSABKA4yIy5oYXdrci5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUJhc2lzQgPgQQMSPQoIZmluZGluZ3MYBiADKAsyJi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuVmlvbGF0aW9uQgPgQQMSOwoLcmlza19ncm91bmQYByABKA4yIS5oYXdrci5zZWxsZXIudjFhbHBoYTEuUmlza0dyb3VuZEID4EEDEhEKCXN0YXRlbWVudBgIIAEoCRIsCghlbmRfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoJcmV2aWV3X2J5GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjcKBXN0YXRlGAsgASgOMiMuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLk1lYXN1cmVTdGF0ZUID4EEDEj8KDXJldm9rZV9yZWFzb24YDCABKA4yIy5oYXdrci5zZWxsZXIudjFhbHBoYTEuUmV2b2tlUmVhc29uQgPgQQMSNAoLcmV2b2tlX3RpbWUYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSOQoGcGVyaW9kGA8gASgLMiQuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLk1lYXN1cmVQZXJpb2RCA+BBAxI0CgtjcmVhdGVfdGltZRgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI0Cgt1cGRhdGVfdGltZRgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIMCgRldGFnGBMgASgJEh0KEGN1cnJlbnRfcmV2aXNpb24YFCABKAVCA+BBAxJECglyZXZpc2lvbnMYFSADKAsyLC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZVJldmlzaW9uQgPgQQMSIQoUY2FuX3VwZGF0ZV9zdGF0ZW1lbnQYFiABKAhCA+BBAxIXCgpjYW5fZXh0ZW5kGBcgASgIQgPgQQMSGAoLY2FuX3Nob3J0ZW4YGCABKAhCA+BBAxIUCgdjYW5fZW5kGBkgASgIQgPgQQMSFwoKY2FuX3Jldm9rZRgaIAEoCEID4EEDEiAKE2Nhbl9zY2hlZHVsZV9yZXZpZXcYGyABKAhCA+BBAxIeChFjYW5fZGVjaWRlX2FwcGVhbBgcIAEoCEID4EEDEiMKFmNhbl9kZWNpZGVfcmVtZWRpYXRpb24YHSABKAhCA+BBAxI+ChVuZXh0X3JlbWVkaWF0aW9uX3RpbWUYHiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSQgoIcmVxdWVzdHMYHyADKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZVJlcXVlc3RCA+BBAxJJChJ0ZXJtaW5hdGlvbl9ncm91bmQYICABKA4yKC5oYXdrci5zZWxsZXIudjFhbHBoYTEuVGVybWluYXRpb25Hcm91bmRCA+BBAxIeChFzb3VyY2VfbWVhc3VyZV9pZBghIAEoCUID4EEDEj0KFGFwcGVhbF9kZWFkbGluZV90aW1lGCIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEkgKD2xpbmtlZF9hY2NvdW50cxgjIAMoCzIqLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5MaW5rZWRBY2NvdW50QgPgQQMSFwoKc3RvcmVfbmFtZRgkIAEoCUID4EEDEmgKIXVwZGF0ZV9zdGF0ZW1lbnRfdW5hdmFpbGFiaWxpdGllcxglIAMoCzI4Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlQWN0aW9uVW5hdmFpbGFiaWxpdHlCA+BBAxJeChdleHRlbmRfdW5hdmFpbGFiaWxpdGllcxgmIAMoCzI4Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlQWN0aW9uVW5hdmFpbGFiaWxpdHlCA+BBAxJfChhzaG9ydGVuX3VuYXZhaWxhYmlsaXRpZXMYJyADKAsyOC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQMSXgoXcmV2b2tlX3VuYXZhaWxhYmlsaXRpZXMYKCADKAsyOC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQMSWwoUZW5kX3VuYXZhaWxhYmlsaXRpZXMYKSADKAsyOC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQMSIAoTY2FuX3Jldm9rZV9maW5kaW5ncxgqIAEoCEID4EEDEj0KD3Jldmlld19kZWFkbGluZRgrIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EEDEjgKCGNvbnRlbnRzGCwgAygLMiEuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkNvbnRlbnRSZWZCA+BBAxJMCg5jb250ZW50X2JvZGllcxgtIAMoCzIvLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlQ29udGVudEJvZHlCA+BBAxI/CgdjcmVhdG9yGC4gASgLMikuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLk1lYXN1cmVBY3RvckID4EEDEkIKCnJldm9rZWRfYnkYLyABKAsyKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdG9yQgPgQQMSLAofcmV2b2tlZF9jYXNjYWRlX2Zyb21fbWVhc3VyZV9pZBgwIAEoCUID4EEDSgQIDRAOSgQIEBARUhNyZXZva2VkX2J5X2FkbWluX2lkUhNjcmVhdGVkX2J5X2FkbWluX2lkIokBChJNZWFzdXJlQ29udGVudEJvZHkSNQoEa2luZBgBIAEoDjIiLmhhd2tyLnNlbGxlci52MWFscGhhMS5Db250ZW50S2luZEID4EEDEg8KAmlkGAIgASgJQgPgQQMSEQoEYm9keRgDIAEoCUID4EEDEhgKC2ltYWdlX2NvdW50GAQgASgFQgPgQQMiowEKG01lYXN1cmVBY3Rpb25VbmF2YWlsYWJpbGl0eRJQCgZyZWFzb24YASABKA4yOy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdGlvblVuYXZhaWxhYmxlUmVhc29uQgPgQQMSMgoHbWVzc2FnZRgCIAEoCzIcLmdvb2dsZS5ycGMuTG9jYWxpemVkTWVzc2FnZUID4EEDIoUDCg1MaW5rZWRBY2NvdW50EhIKCmFjY291bnRfaWQYASABKAkSEAoIc3RvcmVfaWQYAiABKAkSEgoKc3RvcmVfY29kZRgDIAEoCRJFChBtYXRjaGVkX2lkZW50aXR5GAQgASgOMisuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpbmtlZElkZW50aXR5EhkKEWxpbmtlZF9tZWFzdXJlX2lkGAUgASgJEiUKHWNhbl9jcmVhdGVfbGlua2VkX3Rlcm1pbmF0aW9uGAYgASgIEk8KEnRlcm1pbmF0aW9uX29wdGlvbhgHIAEoCzIuLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5UZXJtaW5hdGlvbk9wdGlvbkID4EEDEigKG3NoYXJlZF9iYW5rX2FjY291bnRfcGVuZGluZxgIIAEoCEID4EEDEjYKDXJldmlld2VkX3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMipQIKEVRlcm1pbmF0aW9uT3B0aW9uEj0KBmdyb3VuZBgBIAEoDjIoLmhhd2tyLnNlbGxlci52MWFscGhhMS5UZXJtaW5hdGlvbkdyb3VuZEID4EEDEjcKDmVmZmVjdGl2ZV90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjYKC2V4cGxhbmF0aW9uGAMgASgLMhwuZ29vZ2xlLnJwYy5Mb2NhbGl6ZWRNZXNzYWdlQgPgQQMSYAoVdmlvbGF0aW9uX3JlcXVpcmVtZW50GAQgASgOMjwuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlRlcm1pbmF0aW9uVmlvbGF0aW9uUmVxdWlyZW1lbnRCA+BBAyqxAQoSTWVhc3VyZVN5c3RlbUNhdXNlEiQKIE1FQVNVUkVfU1lTVEVNX0NBVVNFX1VOU1BFQ0lGSUVEEAASJQohTUVBU1VSRV9TWVNURU1fQ0FVU0VfU1RPUkVfQ0xPU0VEEAESJgoiTUVBU1VSRV9TWVNURU1fQ0FVU0VfQ09OVEVOVF9NQVRDSBACEiYKIk1FQVNVUkVfU1lTVEVNX0NBVVNFX01FQVNVUkVfRU5ERUQQAyq7AQoRTWF0Y2hSZXZpZXdTdGF0dXMSIwofTUFUQ0hfUkVWSUVXX1NUQVRVU19VTlNQRUNJRklFRBAAEhwKGE1BVENIX1JFVklFV19TVEFUVVNfT1BFThABEiAKHE1BVENIX1JFVklFV19TVEFUVVNfUkVMRUFTRUQQAhIhCh1NQVRDSF9SRVZJRVdfU1RBVFVTX0NPTkZJUk1FRBADEh4KGk1BVENIX1JFVklFV19TVEFUVVNfVk9JREVEEAQqggEKE01hdGNoUmV2aWV3RGVjaXNpb24SJQohTUFUQ0hfUkVWSUVXX0RFQ0lTSU9OX1VOU1BFQ0lGSUVEEAASIQodTUFUQ0hfUkVWSUVXX0RFQ0lTSU9OX0NPTkZJUk0QARIhCh1NQVRDSF9SRVZJRVdfREVDSVNJT05fUkVMRUFTRRACKtYECh5NZWFzdXJlQWN0aW9uVW5hdmFpbGFibGVSZWFzb24SMQotTUVBU1VSRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLQopTUVBU1VSRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX1JFVk9LRUQQARIwCixNRUFTVVJFX0FDVElPTl9VTkFWQUlMQUJMRV9SRUFTT05fTk9UX0FDVElWRRACEjoKNk1FQVNVUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9LSU5EX0hBU19OT19FTkRfVElNRRADEjoKNk1FQVNVUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9URVJNSU5BVElPTl9SRUNSRUFURRAEEjwKOE1FQVNVUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9SRVFVRVNUX1BFTkRJTkdfRlJPWkVOEAUSNAowTUVBU1VSRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX0FQUEVBTF9QRU5ESU5HEAYSNQoxTUVBU1VSRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX1ZJT0xBVElPTl9CQVNJUxAHEjkKNU1FQVNVUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9SRU1FRElBVElPTl9QRU5ESU5HEAgSQgo+TUVBU1VSRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX0NPTlRFTlRfVEFLRURPV05fUkVWT0tFX09OTFkQCSpsCg5MaW5rZWRJZGVudGl0eRIfChtMSU5LRURfSURFTlRJVFlfVU5TUEVDSUZJRUQQABIXChNMSU5LRURfSURFTlRJVFlfVUJOEAESIAocTElOS0VEX0lERU5USVRZX0JBTktfQUNDT1VOVBACKuUBCh9UZXJtaW5hdGlvblZpb2xhdGlvblJlcXVpcmVtZW50EjEKLVRFUk1JTkFUSU9OX1ZJT0xBVElPTl9SRVFVSVJFTUVOVF9VTlNQRUNJRklFRBAAEi4KKlRFUk1JTkFUSU9OX1ZJT0xBVElPTl9SRVFVSVJFTUVOVF9SRVFVSVJFRBABEi4KKlRFUk1JTkFUSU9OX1ZJT0xBVElPTl9SRVFVSVJFTUVOVF9PUFRJT05BTBACEi8KK1RFUk1JTkFUSU9OX1ZJT0xBVElPTl9SRVFVSVJFTUVOVF9GT1JCSURERU4QA2IGcHJvdG8z",
-		[
-			file_hawkr_common_v1alpha1_deadline,
-			file_hawkr_common_v1alpha1_policy_category,
-			file_hawkr_seller_v1alpha1_seller,
-			file_google_api_field_behavior,
-			file_google_protobuf_timestamp,
-			file_google_rpc_error_details,
-		],
-	);
+export const file_hawkr_admin_seller_v1alpha1_measure: GenFile = /*@__PURE__*/
+  fileDesc("CiloYXdrci9hZG1pbi9zZWxsZXIvdjFhbHBoYTEvbWVhc3VyZS5wcm90bxIbaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExIi4KCEV2aWRlbmNlEhAKCHBvc2l0aW9uGAEgASgFEhAKCHZpZXdfdXJpGAIgASgJIq4FCglWaW9sYXRpb24SDwoCaWQYASABKAlCA+BBCBIVCghzdG9yZV9pZBgCIAEoCUID4EEDEhcKCmFjY291bnRfaWQYAyABKAlCA+BBAxIeChFzb3VyY2VfcmVwb3J0X2lkcxgEIAMoCUID4EEDEjwKCGNhdGVnb3J5GAUgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5QgPgQQMSPwoIc2V2ZXJpdHkYBiABKA4yKC5oYXdrci5zZWxsZXIudjFhbHBoYTEuVmlvbGF0aW9uU2V2ZXJpdHlCA+BBAxJFCg5lc2NhbGF0ZWRfZnJvbRgHIAEoDjIoLmhhd2tyLnNlbGxlci52MWFscGhhMS5WaW9sYXRpb25TZXZlcml0eUID4EEDEjsKBnN0YXR1cxgIIAEoDjImLmhhd2tyLnNlbGxlci52MWFscGhhMS5WaW9sYXRpb25TdGF0dXNCA+BBAxI/Cg1yZXZva2VfcmVhc29uGAkgASgOMiMuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlJldm9rZVJlYXNvbkID4EEDEjQKC3Jldm9rZV90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEh4KEW9yaWdpbl9tZWFzdXJlX2lkGAsgASgJQgPgQQMSNAoLY3JlYXRlX3RpbWUYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSQgoKcmV2b2tlZF9ieRgNIAEoCzIpLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlQWN0b3JCA+BBAxIsCh9yZXZva2VkX2Nhc2NhZGVfZnJvbV9tZWFzdXJlX2lkGA4gASgJQgPgQQMihAIKD01lYXN1cmVSZXZpc2lvbhIQCghyZXZpc2lvbhgBIAEoBRIRCglzdGF0ZW1lbnQYAiABKAkSLAoIZW5kX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2NyZWF0ZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI+CgZhdXRob3IYByABKAsyKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdG9yQgPgQQNKBAgEEAVKBAgGEAdSE2NyZWF0ZWRfYnlfYWRtaW5faWRSDHN5c3RlbV9jYXVzZSKLBgoLTWF0Y2hSZXZpZXcSDwoCaWQYASABKAlCA+BBCBIRCgRldGFnGAIgASgJQgPgQQMSQwoGc3RhdHVzGAMgASgOMi4uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLk1hdGNoUmV2aWV3U3RhdHVzQgPgQQMSFQoIc3RvcmVfaWQYBCABKAlCA+BBAxIXCgpzdG9yZV9uYW1lGAUgASgJQgPgQQMSFwoKYWNjb3VudF9pZBgGIAEoCUID4EEDEh4KEXNvdXJjZV9tZWFzdXJlX2lkGAcgASgJQgPgQQMSHQoQZW50cnlfbWVhc3VyZV9pZBgIIAEoCUID4EEDEj0KDGNvbnRlbnRfa2luZBgJIAEoDjIiLmhhd2tyLnNlbGxlci52MWFscGhhMS5Db250ZW50S2luZEID4EEDEhcKCmNvbnRlbnRfaWQYCiABKAlCA+BBAxIXCgptZWFzdXJlX2lkGAsgASgJQgPgQQMSGQoMcGRxX2Rpc3RhbmNlGAwgASgFQgPgQQMSGgoNdGl0bGVfamFjY2FyZBgNIAEoAUID4EEDEjIKCW9wZW5fdGltZRgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIxCghkdWVfdGltZRgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI0CgtjcmVhdGVfdGltZRgQIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI0Cgt1cGRhdGVfdGltZRgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIzCgpjbG9zZV90aW1lGBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEkEKCWNsb3NlZF9ieRgTIAEoCzIpLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlQWN0b3JCA+BBAxIYCgtjYW5fcmVzb2x2ZRgUIAEoCEID4EEDInQKDE1lYXN1cmVBY3RvchISCghhZG1pbl9pZBgBIAEoCUgAEkcKDHN5c3RlbV9jYXVzZRgCIAEoDjIvLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlU3lzdGVtQ2F1c2VIAEIHCgVhY3RvciLWBAoOTWVhc3VyZVJlcXVlc3QSDwoCaWQYASABKAlCA+BBCBI5CgVzdGF0ZRgCIAEoDjIqLmhhd2tyLnNlbGxlci52MWFscGhhMS5NZWFzdXJlUmVxdWVzdFN0YXRlEg4KBnJlYXNvbhgDIAEoCRIvCgtzdWJtaXRfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoPZGVjaXNpb25fcmVhc29uGAUgASgJEi8KC2RlY2lkZV90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI3CghldmlkZW5jZRgIIAMoCzIlLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5FdmlkZW5jZRIQCghyZXZpc2lvbhgJIAEoBRJJCgtjbG9zZV9jYXVzZRgKIAEoDjIvLmhhd2tyLnNlbGxlci52MWFscGhhMS5NZWFzdXJlUmVxdWVzdENsb3NlQ2F1c2VCA+BBAxI8CgRraW5kGAsgASgOMikuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLk1lYXN1cmVSZXF1ZXN0S2luZEID4EEDEj0KD2RlY2lkZV9kZWFkbGluZRgMIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EEDEj8KB2RlY2lkZXIYDSABKAsyKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdG9yQgPgQQNKBAgGEAdSE2RlY2lkZWRfYnlfYWRtaW5faWQirBMKB01lYXN1cmUSDwoCaWQYASABKAlCA+BBCBIVCghzdG9yZV9pZBgCIAEoCUID4EEDEhcKCmFjY291bnRfaWQYAyABKAlCA+BBAxI1CgRraW5kGAQgASgOMiIuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLk1lYXN1cmVLaW5kQgPgQQMSNwoFYmFzaXMYBSABKA4yIy5oYXdrci5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUJhc2lzQgPgQQMSPQoIZmluZGluZ3MYBiADKAsyJi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuVmlvbGF0aW9uQgPgQQMSOwoLcmlza19ncm91bmQYByABKA4yIS5oYXdrci5zZWxsZXIudjFhbHBoYTEuUmlza0dyb3VuZEID4EEDEhEKCXN0YXRlbWVudBgIIAEoCRIsCghlbmRfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoJcmV2aWV3X2J5GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjcKBXN0YXRlGAsgASgOMiMuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLk1lYXN1cmVTdGF0ZUID4EEDEj8KDXJldm9rZV9yZWFzb24YDCABKA4yIy5oYXdrci5zZWxsZXIudjFhbHBoYTEuUmV2b2tlUmVhc29uQgPgQQMSNAoLcmV2b2tlX3RpbWUYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSOQoGcGVyaW9kGA8gASgLMiQuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLk1lYXN1cmVQZXJpb2RCA+BBAxI0CgtjcmVhdGVfdGltZRgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI0Cgt1cGRhdGVfdGltZRgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIMCgRldGFnGBMgASgJEh0KEGN1cnJlbnRfcmV2aXNpb24YFCABKAVCA+BBAxJECglyZXZpc2lvbnMYFSADKAsyLC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZVJldmlzaW9uQgPgQQMSIQoUY2FuX3VwZGF0ZV9zdGF0ZW1lbnQYFiABKAhCA+BBAxIXCgpjYW5fZXh0ZW5kGBcgASgIQgPgQQMSGAoLY2FuX3Nob3J0ZW4YGCABKAhCA+BBAxIUCgdjYW5fZW5kGBkgASgIQgPgQQMSFwoKY2FuX3Jldm9rZRgaIAEoCEID4EEDEiAKE2Nhbl9zY2hlZHVsZV9yZXZpZXcYGyABKAhCA+BBAxIeChFjYW5fZGVjaWRlX2FwcGVhbBgcIAEoCEID4EEDEiMKFmNhbl9kZWNpZGVfcmVtZWRpYXRpb24YHSABKAhCA+BBAxI+ChVuZXh0X3JlbWVkaWF0aW9uX3RpbWUYHiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSQgoIcmVxdWVzdHMYHyADKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZVJlcXVlc3RCA+BBAxJJChJ0ZXJtaW5hdGlvbl9ncm91bmQYICABKA4yKC5oYXdrci5zZWxsZXIudjFhbHBoYTEuVGVybWluYXRpb25Hcm91bmRCA+BBAxIeChFzb3VyY2VfbWVhc3VyZV9pZBghIAEoCUID4EEDEj0KFGFwcGVhbF9kZWFkbGluZV90aW1lGCIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEkgKD2xpbmtlZF9hY2NvdW50cxgjIAMoCzIqLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5MaW5rZWRBY2NvdW50QgPgQQMSFwoKc3RvcmVfbmFtZRgkIAEoCUID4EEDEmgKIXVwZGF0ZV9zdGF0ZW1lbnRfdW5hdmFpbGFiaWxpdGllcxglIAMoCzI4Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlQWN0aW9uVW5hdmFpbGFiaWxpdHlCA+BBAxJeChdleHRlbmRfdW5hdmFpbGFiaWxpdGllcxgmIAMoCzI4Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlQWN0aW9uVW5hdmFpbGFiaWxpdHlCA+BBAxJfChhzaG9ydGVuX3VuYXZhaWxhYmlsaXRpZXMYJyADKAsyOC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQMSXgoXcmV2b2tlX3VuYXZhaWxhYmlsaXRpZXMYKCADKAsyOC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQMSWwoUZW5kX3VuYXZhaWxhYmlsaXRpZXMYKSADKAsyOC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQMSIAoTY2FuX3Jldm9rZV9maW5kaW5ncxgqIAEoCEID4EEDEj0KD3Jldmlld19kZWFkbGluZRgrIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EEDEjgKCGNvbnRlbnRzGCwgAygLMiEuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLkNvbnRlbnRSZWZCA+BBAxJMCg5jb250ZW50X2JvZGllcxgtIAMoCzIvLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlQ29udGVudEJvZHlCA+BBAxI/CgdjcmVhdG9yGC4gASgLMikuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLk1lYXN1cmVBY3RvckID4EEDEkIKCnJldm9rZWRfYnkYLyABKAsyKS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdG9yQgPgQQMSLAofcmV2b2tlZF9jYXNjYWRlX2Zyb21fbWVhc3VyZV9pZBgwIAEoCUID4EEDSgQIDRAOSgQIEBARUhNyZXZva2VkX2J5X2FkbWluX2lkUhNjcmVhdGVkX2J5X2FkbWluX2lkIokBChJNZWFzdXJlQ29udGVudEJvZHkSNQoEa2luZBgBIAEoDjIiLmhhd2tyLnNlbGxlci52MWFscGhhMS5Db250ZW50S2luZEID4EEDEg8KAmlkGAIgASgJQgPgQQMSEQoEYm9keRgDIAEoCUID4EEDEhgKC2ltYWdlX2NvdW50GAQgASgFQgPgQQMiowEKG01lYXN1cmVBY3Rpb25VbmF2YWlsYWJpbGl0eRJQCgZyZWFzb24YASABKA4yOy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTWVhc3VyZUFjdGlvblVuYXZhaWxhYmxlUmVhc29uQgPgQQMSMgoHbWVzc2FnZRgCIAEoCzIcLmdvb2dsZS5ycGMuTG9jYWxpemVkTWVzc2FnZUID4EEDIoUDCg1MaW5rZWRBY2NvdW50EhIKCmFjY291bnRfaWQYASABKAkSEAoIc3RvcmVfaWQYAiABKAkSEgoKc3RvcmVfY29kZRgDIAEoCRJFChBtYXRjaGVkX2lkZW50aXR5GAQgASgOMisuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpbmtlZElkZW50aXR5EhkKEWxpbmtlZF9tZWFzdXJlX2lkGAUgASgJEiUKHWNhbl9jcmVhdGVfbGlua2VkX3Rlcm1pbmF0aW9uGAYgASgIEk8KEnRlcm1pbmF0aW9uX29wdGlvbhgHIAEoCzIuLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5UZXJtaW5hdGlvbk9wdGlvbkID4EEDEigKG3NoYXJlZF9iYW5rX2FjY291bnRfcGVuZGluZxgIIAEoCEID4EEDEjYKDXJldmlld2VkX3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMipQIKEVRlcm1pbmF0aW9uT3B0aW9uEj0KBmdyb3VuZBgBIAEoDjIoLmhhd2tyLnNlbGxlci52MWFscGhhMS5UZXJtaW5hdGlvbkdyb3VuZEID4EEDEjcKDmVmZmVjdGl2ZV90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjYKC2V4cGxhbmF0aW9uGAMgASgLMhwuZ29vZ2xlLnJwYy5Mb2NhbGl6ZWRNZXNzYWdlQgPgQQMSYAoVdmlvbGF0aW9uX3JlcXVpcmVtZW50GAQgASgOMjwuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlRlcm1pbmF0aW9uVmlvbGF0aW9uUmVxdWlyZW1lbnRCA+BBAyqxAQoSTWVhc3VyZVN5c3RlbUNhdXNlEiQKIE1FQVNVUkVfU1lTVEVNX0NBVVNFX1VOU1BFQ0lGSUVEEAASJQohTUVBU1VSRV9TWVNURU1fQ0FVU0VfU1RPUkVfQ0xPU0VEEAESJgoiTUVBU1VSRV9TWVNURU1fQ0FVU0VfQ09OVEVOVF9NQVRDSBACEiYKIk1FQVNVUkVfU1lTVEVNX0NBVVNFX01FQVNVUkVfRU5ERUQQAyq7AQoRTWF0Y2hSZXZpZXdTdGF0dXMSIwofTUFUQ0hfUkVWSUVXX1NUQVRVU19VTlNQRUNJRklFRBAAEhwKGE1BVENIX1JFVklFV19TVEFUVVNfT1BFThABEiAKHE1BVENIX1JFVklFV19TVEFUVVNfUkVMRUFTRUQQAhIhCh1NQVRDSF9SRVZJRVdfU1RBVFVTX0NPTkZJUk1FRBADEh4KGk1BVENIX1JFVklFV19TVEFUVVNfVk9JREVEEAQqggEKE01hdGNoUmV2aWV3RGVjaXNpb24SJQohTUFUQ0hfUkVWSUVXX0RFQ0lTSU9OX1VOU1BFQ0lGSUVEEAASIQodTUFUQ0hfUkVWSUVXX0RFQ0lTSU9OX0NPTkZJUk0QARIhCh1NQVRDSF9SRVZJRVdfREVDSVNJT05fUkVMRUFTRRACKtYECh5NZWFzdXJlQWN0aW9uVW5hdmFpbGFibGVSZWFzb24SMQotTUVBU1VSRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLQopTUVBU1VSRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX1JFVk9LRUQQARIwCixNRUFTVVJFX0FDVElPTl9VTkFWQUlMQUJMRV9SRUFTT05fTk9UX0FDVElWRRACEjoKNk1FQVNVUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9LSU5EX0hBU19OT19FTkRfVElNRRADEjoKNk1FQVNVUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9URVJNSU5BVElPTl9SRUNSRUFURRAEEjwKOE1FQVNVUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9SRVFVRVNUX1BFTkRJTkdfRlJPWkVOEAUSNAowTUVBU1VSRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX0FQUEVBTF9QRU5ESU5HEAYSNQoxTUVBU1VSRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX1ZJT0xBVElPTl9CQVNJUxAHEjkKNU1FQVNVUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9SRU1FRElBVElPTl9QRU5ESU5HEAgSQgo+TUVBU1VSRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX0NPTlRFTlRfVEFLRURPV05fUkVWT0tFX09OTFkQCSpsCg5MaW5rZWRJZGVudGl0eRIfChtMSU5LRURfSURFTlRJVFlfVU5TUEVDSUZJRUQQABIXChNMSU5LRURfSURFTlRJVFlfVUJOEAESIAocTElOS0VEX0lERU5USVRZX0JBTktfQUNDT1VOVBACKuUBCh9UZXJtaW5hdGlvblZpb2xhdGlvblJlcXVpcmVtZW50EjEKLVRFUk1JTkFUSU9OX1ZJT0xBVElPTl9SRVFVSVJFTUVOVF9VTlNQRUNJRklFRBAAEi4KKlRFUk1JTkFUSU9OX1ZJT0xBVElPTl9SRVFVSVJFTUVOVF9SRVFVSVJFRBABEi4KKlRFUk1JTkFUSU9OX1ZJT0xBVElPTl9SRVFVSVJFTUVOVF9PUFRJT05BTBACEi8KK1RFUk1JTkFUSU9OX1ZJT0xBVElPTl9SRVFVSVJFTUVOVF9GT1JCSURERU4QA2IGcHJvdG8z", [file_hawkr_common_v1alpha1_deadline, file_hawkr_common_v1alpha1_policy_category, file_hawkr_seller_v1alpha1_seller, file_google_api_field_behavior, file_google_protobuf_timestamp, file_google_rpc_error_details]);
 
 /**
  * Evidence 是一張佐證（圖片或 PDF；詢問回覆的附件也是）。佐證是機敏檔：沒有圖片的 ID 與公開網址，只經 view_uri 讀，每次讀取都記錄。
@@ -63,31 +33,30 @@ export const file_hawkr_admin_seller_v1alpha1_measure: GenFile =
  * @generated from message hawkr.admin.seller.v1alpha1.Evidence
  */
 export type Evidence = Message<"hawkr.admin.seller.v1alpha1.Evidence"> & {
-	/**
-	 * 佐證在這筆通報或申覆裡的順序（從 0 起）。
-	 *
-	 * @generated from field: int32 position = 1;
-	 */
-	position: number;
+  /**
+   * 佐證在這筆通報或申覆裡的順序（從 0 起）。
+   *
+   * @generated from field: int32 position = 1;
+   */
+  position: number;
 
-	/**
-	 * 相對於 API 的網址：通報的佐證是 GET /api/files/admin/seller/reports/{report_id}/evidence/{position}，申覆的佐證是
-	 * GET /api/files/admin/seller/measure_requests/{request_id}/evidence/{position}，詢問回覆的附件是
-	 * GET /api/files/admin/seller/case_inquiries/{inquiry_id}/evidence/{position}；管理員的驗證與 Connect 方法相同
-	 * （Authorization: Bearer；admin 的 BFF 以 /api/bff 為前綴轉送）。回應是檔案本身，Cache-Control: no-store。
-	 *
-	 * @generated from field: string view_uri = 2;
-	 */
-	viewUri: string;
+  /**
+   * 相對於 API 的網址：通報的佐證是 GET /api/files/admin/seller/reports/{report_id}/evidence/{position}，申覆的佐證是
+   * GET /api/files/admin/seller/measure_requests/{request_id}/evidence/{position}，詢問回覆的附件是
+   * GET /api/files/admin/seller/case_inquiries/{inquiry_id}/evidence/{position}；管理員的驗證與 Connect 方法相同
+   * （Authorization: Bearer；admin 的 BFF 以 /api/bff 為前綴轉送）。回應是檔案本身，Cache-Control: no-store。
+   *
+   * @generated from field: string view_uri = 2;
+   */
+  viewUri: string;
 };
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.Evidence.
  * Use `create(EvidenceSchema)` to create a new message.
  */
-export const EvidenceSchema: GenMessage<Evidence> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 0);
+export const EvidenceSchema: GenMessage<Evidence> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 0);
 
 /**
  * Violation 是措施依據的認定（違規）：只讀。
@@ -95,98 +64,97 @@ export const EvidenceSchema: GenMessage<Evidence> =
  * @generated from message hawkr.admin.seller.v1alpha1.Violation
  */
 export type Violation = Message<"hawkr.admin.seller.v1alpha1.Violation"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * @generated from field: string store_id = 2;
-	 */
-	storeId: string;
+  /**
+   * @generated from field: string store_id = 2;
+   */
+  storeId: string;
 
-	/**
-	 * @generated from field: string account_id = 3;
-	 */
-	accountId: string;
+  /**
+   * @generated from field: string account_id = 3;
+   */
+  accountId: string;
 
-	/**
-	 * 成立這個認定的通報，依 id 排序；沒有時是空。
-	 *
-	 * @generated from field: repeated string source_report_ids = 4;
-	 */
-	sourceReportIds: string[];
+  /**
+   * 成立這個認定的通報，依 id 排序；沒有時是空。
+   *
+   * @generated from field: repeated string source_report_ids = 4;
+   */
+  sourceReportIds: string[];
 
-	/**
-	 * 認定的類別：政策分類中平台判定與認定可用的值（不含 OTHER）。
-	 *
-	 * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 5;
-	 */
-	category: PolicyCategory;
+  /**
+   * 認定的類別：政策分類中平台判定與認定可用的值（不含 OTHER）。
+   *
+   * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 5;
+   */
+  category: PolicyCategory;
 
-	/**
-	 * 套用的嚴重度。
-	 *
-	 * @generated from field: hawkr.seller.v1alpha1.ViolationSeverity severity = 6;
-	 */
-	severity: ViolationSeverity;
+  /**
+   * 套用的嚴重度。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.ViolationSeverity severity = 6;
+   */
+  severity: ViolationSeverity;
 
-	/**
-	 * 升級規則提高嚴重度時是原本的嚴重度；沒有升級時是 UNSPECIFIED。
-	 *
-	 * @generated from field: hawkr.seller.v1alpha1.ViolationSeverity escalated_from = 7;
-	 */
-	escalatedFrom: ViolationSeverity;
+  /**
+   * 升級規則提高嚴重度時是原本的嚴重度；沒有升級時是 UNSPECIFIED。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.ViolationSeverity escalated_from = 7;
+   */
+  escalatedFrom: ViolationSeverity;
 
-	/**
-	 * @generated from field: hawkr.seller.v1alpha1.ViolationStatus status = 8;
-	 */
-	status: ViolationStatus;
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.ViolationStatus status = 8;
+   */
+  status: ViolationStatus;
 
-	/**
-	 * 撤銷的原因；生效中時是 UNSPECIFIED。
-	 *
-	 * @generated from field: hawkr.seller.v1alpha1.RevokeReason revoke_reason = 9;
-	 */
-	revokeReason: RevokeReason;
+  /**
+   * 撤銷的原因；生效中時是 UNSPECIFIED。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.RevokeReason revoke_reason = 9;
+   */
+  revokeReason: RevokeReason;
 
-	/**
-	 * 生效中時不設。
-	 *
-	 * @generated from field: google.protobuf.Timestamp revoke_time = 10;
-	 */
-	revokeTime?: Timestamp | undefined;
+  /**
+   * 生效中時不設。
+   *
+   * @generated from field: google.protobuf.Timestamp revoke_time = 10;
+   */
+  revokeTime?: Timestamp | undefined;
 
-	/**
-	 * 建立這個認定的措施。
-	 *
-	 * @generated from field: string origin_measure_id = 11;
-	 */
-	originMeasureId: string;
+  /**
+   * 建立這個認定的措施。
+   *
+   * @generated from field: string origin_measure_id = 11;
+   */
+  originMeasureId: string;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 12;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 12;
+   */
+  createTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor revoked_by = 13;
-	 */
-	revokedBy?: MeasureActor | undefined;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor revoked_by = 13;
+   */
+  revokedBy?: MeasureActor | undefined;
 
-	/**
-	 * @generated from field: string revoked_cascade_from_measure_id = 14;
-	 */
-	revokedCascadeFromMeasureId: string;
+  /**
+   * @generated from field: string revoked_cascade_from_measure_id = 14;
+   */
+  revokedCascadeFromMeasureId: string;
 };
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.Violation.
  * Use `create(ViolationSchema)` to create a new message.
  */
-export const ViolationSchema: GenMessage<Violation> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 1);
+export const ViolationSchema: GenMessage<Violation> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 1);
 
 /**
  * MeasureRevision 是措施的一個版本：賣家看得到的完整內容，與誰、何時寫入。第 1 版在建立措施時寫入，之後每次實際改了
@@ -194,284 +162,274 @@ export const ViolationSchema: GenMessage<Violation> =
  *
  * @generated from message hawkr.admin.seller.v1alpha1.MeasureRevision
  */
-export type MeasureRevision =
-	Message<"hawkr.admin.seller.v1alpha1.MeasureRevision"> & {
-		/**
-		 * 從 1 起連號。
-		 *
-		 * @generated from field: int32 revision = 1;
-		 */
-		revision: number;
+export type MeasureRevision = Message<"hawkr.admin.seller.v1alpha1.MeasureRevision"> & {
+  /**
+   * 從 1 起連號。
+   *
+   * @generated from field: int32 revision = 1;
+   */
+  revision: number;
 
-		/**
-		 * @generated from field: string statement = 2;
-		 */
-		statement: string;
+  /**
+   * @generated from field: string statement = 2;
+   */
+  statement: string;
 
-		/**
-		 * 這一版的結束時間；沒有固定期間（與警告）時不設。預告終止在預告期間內因店家關閉而結束的那一版，結束時間（關店的時間）早於措施的開始時間。
-		 *
-		 * @generated from field: google.protobuf.Timestamp end_time = 3;
-		 */
-		endTime?: Timestamp | undefined;
+  /**
+   * 這一版的結束時間；沒有固定期間（與警告）時不設。預告終止在預告期間內因店家關閉而結束的那一版，結束時間（關店的時間）早於措施的開始時間。
+   *
+   * @generated from field: google.protobuf.Timestamp end_time = 3;
+   */
+  endTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp create_time = 5;
-		 */
-		createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 5;
+   */
+  createTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor author = 7;
-		 */
-		author?: MeasureActor | undefined;
-	};
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor author = 7;
+   */
+  author?: MeasureActor | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.MeasureRevision.
  * Use `create(MeasureRevisionSchema)` to create a new message.
  */
-export const MeasureRevisionSchema: GenMessage<MeasureRevision> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 2);
+export const MeasureRevisionSchema: GenMessage<MeasureRevision> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 2);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.MatchReview
  */
 export type MatchReview = Message<"hawkr.admin.seller.v1alpha1.MatchReview"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * @generated from field: string etag = 2;
-	 */
-	etag: string;
+  /**
+   * @generated from field: string etag = 2;
+   */
+  etag: string;
 
-	/**
-	 * @generated from field: hawkr.admin.seller.v1alpha1.MatchReviewStatus status = 3;
-	 */
-	status: MatchReviewStatus;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.MatchReviewStatus status = 3;
+   */
+  status: MatchReviewStatus;
 
-	/**
-	 * @generated from field: string store_id = 4;
-	 */
-	storeId: string;
+  /**
+   * @generated from field: string store_id = 4;
+   */
+  storeId: string;
 
-	/**
-	 * @generated from field: string store_name = 5;
-	 */
-	storeName: string;
+  /**
+   * @generated from field: string store_name = 5;
+   */
+  storeName: string;
 
-	/**
-	 * @generated from field: string account_id = 6;
-	 */
-	accountId: string;
+  /**
+   * @generated from field: string account_id = 6;
+   */
+  accountId: string;
 
-	/**
-	 * @generated from field: string source_measure_id = 7;
-	 */
-	sourceMeasureId: string;
+  /**
+   * @generated from field: string source_measure_id = 7;
+   */
+  sourceMeasureId: string;
 
-	/**
-	 * @generated from field: string entry_measure_id = 8;
-	 */
-	entryMeasureId: string;
+  /**
+   * @generated from field: string entry_measure_id = 8;
+   */
+  entryMeasureId: string;
 
-	/**
-	 * @generated from field: hawkr.seller.v1alpha1.ContentKind content_kind = 9;
-	 */
-	contentKind: ContentKind;
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.ContentKind content_kind = 9;
+   */
+  contentKind: ContentKind;
 
-	/**
-	 * @generated from field: string content_id = 10;
-	 */
-	contentId: string;
+  /**
+   * @generated from field: string content_id = 10;
+   */
+  contentId: string;
 
-	/**
-	 * @generated from field: string measure_id = 11;
-	 */
-	measureId: string;
+  /**
+   * @generated from field: string measure_id = 11;
+   */
+  measureId: string;
 
-	/**
-	 * @generated from field: int32 pdq_distance = 12;
-	 */
-	pdqDistance: number;
+  /**
+   * @generated from field: int32 pdq_distance = 12;
+   */
+  pdqDistance: number;
 
-	/**
-	 * @generated from field: double title_jaccard = 13;
-	 */
-	titleJaccard: number;
+  /**
+   * @generated from field: double title_jaccard = 13;
+   */
+  titleJaccard: number;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp open_time = 14;
-	 */
-	openTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp open_time = 14;
+   */
+  openTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp due_time = 15;
-	 */
-	dueTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp due_time = 15;
+   */
+  dueTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 16;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 16;
+   */
+  createTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp update_time = 17;
-	 */
-	updateTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 17;
+   */
+  updateTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp close_time = 18;
-	 */
-	closeTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp close_time = 18;
+   */
+  closeTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor closed_by = 19;
-	 */
-	closedBy?: MeasureActor | undefined;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor closed_by = 19;
+   */
+  closedBy?: MeasureActor | undefined;
 
-	/**
-	 * @generated from field: bool can_resolve = 20;
-	 */
-	canResolve: boolean;
+  /**
+   * @generated from field: bool can_resolve = 20;
+   */
+  canResolve: boolean;
 };
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.MatchReview.
  * Use `create(MatchReviewSchema)` to create a new message.
  */
-export const MatchReviewSchema: GenMessage<MatchReview> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 3);
+export const MatchReviewSchema: GenMessage<MatchReview> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 3);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.MeasureActor
  */
-export type MeasureActor =
-	Message<"hawkr.admin.seller.v1alpha1.MeasureActor"> & {
-		/**
-		 * @generated from oneof hawkr.admin.seller.v1alpha1.MeasureActor.actor
-		 */
-		actor:
-			| {
-					/**
-					 * @generated from field: string admin_id = 1;
-					 */
-					value: string;
-					case: "adminId";
-			  }
-			| {
-					/**
-					 * @generated from field: hawkr.admin.seller.v1alpha1.MeasureSystemCause system_cause = 2;
-					 */
-					value: MeasureSystemCause;
-					case: "systemCause";
-			  }
-			| { case: undefined; value?: undefined };
-	};
+export type MeasureActor = Message<"hawkr.admin.seller.v1alpha1.MeasureActor"> & {
+  /**
+   * @generated from oneof hawkr.admin.seller.v1alpha1.MeasureActor.actor
+   */
+  actor: {
+    /**
+     * @generated from field: string admin_id = 1;
+     */
+    value: string;
+    case: "adminId";
+  } | {
+    /**
+     * @generated from field: hawkr.admin.seller.v1alpha1.MeasureSystemCause system_cause = 2;
+     */
+    value: MeasureSystemCause;
+    case: "systemCause";
+  } | { case: undefined; value?: undefined };
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.MeasureActor.
  * Use `create(MeasureActorSchema)` to create a new message.
  */
-export const MeasureActorSchema: GenMessage<MeasureActor> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 4);
+export const MeasureActorSchema: GenMessage<MeasureActor> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 4);
 
 /**
  * 措施已不在生效中而仍待處理的解除請求，state 推導為 CLOSED、close_cause 為 ENDED、decide_time 為措施結束時間；decider 為系統（MEASURE_SYSTEM_CAUSE_MEASURE_ENDED）。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.MeasureRequest
  */
-export type MeasureRequest =
-	Message<"hawkr.admin.seller.v1alpha1.MeasureRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type MeasureRequest = Message<"hawkr.admin.seller.v1alpha1.MeasureRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: hawkr.seller.v1alpha1.MeasureRequestState state = 2;
-		 */
-		state: MeasureRequestState;
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.MeasureRequestState state = 2;
+   */
+  state: MeasureRequestState;
 
-		/**
-		 * @generated from field: string reason = 3;
-		 */
-		reason: string;
+  /**
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp submit_time = 4;
-		 */
-		submitTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp submit_time = 4;
+   */
+  submitTime?: Timestamp | undefined;
 
-		/**
-		 * 裁定的理由（接受與駁回都有）；待處理或結案時是空字串。
-		 *
-		 * @generated from field: string decision_reason = 5;
-		 */
-		decisionReason: string;
+  /**
+   * 裁定的理由（接受與駁回都有）；待處理或結案時是空字串。
+   *
+   * @generated from field: string decision_reason = 5;
+   */
+  decisionReason: string;
 
-		/**
-		 * 裁定或結案的時間；待處理時不設。
-		 *
-		 * @generated from field: google.protobuf.Timestamp decide_time = 7;
-		 */
-		decideTime?: Timestamp | undefined;
+  /**
+   * 裁定或結案的時間；待處理時不設。
+   *
+   * @generated from field: google.protobuf.Timestamp decide_time = 7;
+   */
+  decideTime?: Timestamp | undefined;
 
-		/**
-		 * 佐證。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.Evidence evidence = 8;
-		 */
-		evidence: Evidence[];
+  /**
+   * 佐證。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.Evidence evidence = 8;
+   */
+  evidence: Evidence[];
 
-		/**
-		 * 賣家提出請求時措施的那一版（Measure.revisions 的 revision）；之後措施再被修改也不變，裁定時與目前的版本對照。
-		 *
-		 * @generated from field: int32 revision = 9;
-		 */
-		revision: number;
+  /**
+   * 賣家提出請求時措施的那一版（Measure.revisions 的 revision）；之後措施再被修改也不變，裁定時與目前的版本對照。
+   *
+   * @generated from field: int32 revision = 9;
+   */
+  revision: number;
 
-		/**
-		 * 結案的原因；只有 state 是 CLOSED 時設，其他是 UNSPECIFIED。
-		 *
-		 * @generated from field: hawkr.seller.v1alpha1.MeasureRequestCloseCause close_cause = 10;
-		 */
-		closeCause: MeasureRequestCloseCause;
+  /**
+   * 結案的原因；只有 state 是 CLOSED 時設，其他是 UNSPECIFIED。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.MeasureRequestCloseCause close_cause = 10;
+   */
+  closeCause: MeasureRequestCloseCause;
 
-		/**
-		 * 請求的種類；ACCEPTED 的效果依種類而不同：申覆接受是措施撤銷，解除請求接受是措施結束。
-		 *
-		 * @generated from field: hawkr.seller.v1alpha1.MeasureRequestKind kind = 11;
-		 */
-		kind: MeasureRequestKind;
+  /**
+   * 請求的種類；ACCEPTED 的效果依種類而不同：申覆接受是措施撤銷，解除請求接受是措施結束。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.MeasureRequestKind kind = 11;
+   */
+  kind: MeasureRequestKind;
 
-		/**
-		 * 裁定的期限，只在待處理時設（解除請求還要措施在生效中；已不在生效中的解除請求推導為 CLOSED，沒有期限）：開始時間是 submit_time，期限 7 天（申覆與解除請求相同）。
-		 *
-		 * @generated from field: hawkr.common.v1alpha1.Deadline decide_deadline = 12;
-		 */
-		decideDeadline?: Deadline | undefined;
+  /**
+   * 裁定的期限，只在待處理時設（解除請求還要措施在生效中；已不在生效中的解除請求推導為 CLOSED，沒有期限）：開始時間是 submit_time，期限 7 天（申覆與解除請求相同）。
+   *
+   * @generated from field: hawkr.common.v1alpha1.Deadline decide_deadline = 12;
+   */
+  decideDeadline?: Deadline | undefined;
 
-		/**
-		 * 待處理時不設；系統結案時由 close_cause 推導為 MEASURE_SYSTEM_CAUSE_MEASURE_ENDED。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor decider = 13;
-		 */
-		decider?: MeasureActor | undefined;
-	};
+  /**
+   * 待處理時不設；系統結案時由 close_cause 推導為 MEASURE_SYSTEM_CAUSE_MEASURE_ENDED。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor decider = 13;
+   */
+  decider?: MeasureActor | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.MeasureRequest.
  * Use `create(MeasureRequestSchema)` to create a new message.
  */
-export const MeasureRequestSchema: GenMessage<MeasureRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 5);
+export const MeasureRequestSchema: GenMessage<MeasureRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 5);
 
 /**
  * Measure 是後台看到的措施。只有 statement、end_time 與 etag 可以經 UpdateMeasure 修改；其他欄位都是 OUTPUT_ONLY。
@@ -480,347 +438,344 @@ export const MeasureRequestSchema: GenMessage<MeasureRequest> =
  * @generated from message hawkr.admin.seller.v1alpha1.Measure
  */
 export type Measure = Message<"hawkr.admin.seller.v1alpha1.Measure"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * @generated from field: string store_id = 2;
-	 */
-	storeId: string;
+  /**
+   * @generated from field: string store_id = 2;
+   */
+  storeId: string;
 
-	/**
-	 * @generated from field: string account_id = 3;
-	 */
-	accountId: string;
+  /**
+   * @generated from field: string account_id = 3;
+   */
+  accountId: string;
 
-	/**
-	 * @generated from field: hawkr.seller.v1alpha1.MeasureKind kind = 4;
-	 */
-	kind: MeasureKind;
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.MeasureKind kind = 4;
+   */
+  kind: MeasureKind;
 
-	/**
-	 * @generated from field: hawkr.seller.v1alpha1.MeasureBasis basis = 5;
-	 */
-	basis: MeasureBasis;
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.MeasureBasis basis = 5;
+   */
+  basis: MeasureBasis;
 
-	/**
-	 * VIOLATION 依據的認定；第一筆是主要依據（建立時由規則決定：有新的認定是新的認定，否則是最嚴重、同嚴重度最新建立的引用認定），其餘依建立時間。
-	 * RISK 依據沒有。清單（ListMeasures）也帶。
-	 *
-	 * @generated from field: repeated hawkr.admin.seller.v1alpha1.Violation findings = 6;
-	 */
-	findings: Violation[];
+  /**
+   * VIOLATION 依據的認定；第一筆是主要依據（建立時由規則決定：有新的認定是新的認定，否則是最嚴重、同嚴重度最新建立的引用認定），其餘依建立時間。
+   * RISK 依據沒有。清單（ListMeasures）也帶。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.Violation findings = 6;
+   */
+  findings: Violation[];
 
-	/**
-	 * RISK 依據的風險類型；VIOLATION 依據是 UNSPECIFIED。
-	 *
-	 * @generated from field: hawkr.seller.v1alpha1.RiskGround risk_ground = 7;
-	 */
-	riskGround: RiskGround;
+  /**
+   * RISK 依據的風險類型；VIOLATION 依據是 UNSPECIFIED。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.RiskGround risk_ground = 7;
+   */
+  riskGround: RiskGround;
 
-	/**
-	 * 給賣家的理由（目前那一版）；最多 2000 字。
-	 *
-	 * @generated from field: string statement = 8;
-	 */
-	statement: string;
+  /**
+   * 給賣家的理由（目前那一版）；最多 2000 字。
+   *
+   * @generated from field: string statement = 8;
+   */
+  statement: string;
 
-	/**
-	 * 結束時間；沒有固定期間（RISK 的開放式措施）與警告時不設。
-	 *
-	 * @generated from field: google.protobuf.Timestamp end_time = 9;
-	 */
-	endTime?: Timestamp | undefined;
+  /**
+   * 結束時間；沒有固定期間（RISK 的開放式措施）與警告時不設。
+   *
+   * @generated from field: google.protobuf.Timestamp end_time = 9;
+   */
+  endTime?: Timestamp | undefined;
 
-	/**
-	 * RISK 的複審期限；其他不設。只給後台看，賣家看不到。
-	 *
-	 * @generated from field: google.protobuf.Timestamp review_by = 10;
-	 */
-	reviewBy?: Timestamp | undefined;
+  /**
+   * RISK 的複審期限；其他不設。只給後台看，賣家看不到。
+   *
+   * @generated from field: google.protobuf.Timestamp review_by = 10;
+   */
+  reviewBy?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: hawkr.seller.v1alpha1.MeasureState state = 11;
-	 */
-	state: MeasureState;
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.MeasureState state = 11;
+   */
+  state: MeasureState;
 
-	/**
-	 * @generated from field: hawkr.seller.v1alpha1.RevokeReason revoke_reason = 12;
-	 */
-	revokeReason: RevokeReason;
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.RevokeReason revoke_reason = 12;
+   */
+  revokeReason: RevokeReason;
 
-	/**
-	 * 生效中時不設。
-	 *
-	 * @generated from field: google.protobuf.Timestamp revoke_time = 14;
-	 */
-	revokeTime?: Timestamp | undefined;
+  /**
+   * 生效中時不設。
+   *
+   * @generated from field: google.protobuf.Timestamp revoke_time = 14;
+   */
+  revokeTime?: Timestamp | undefined;
 
-	/**
-	 * 期間；警告不設。
-	 *
-	 * @generated from field: hawkr.seller.v1alpha1.MeasurePeriod period = 15;
-	 */
-	period?: MeasurePeriod | undefined;
+  /**
+   * 期間；警告不設。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.MeasurePeriod period = 15;
+   */
+  period?: MeasurePeriod | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 17;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 17;
+   */
+  createTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp update_time = 18;
-	 */
-	updateTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 18;
+   */
+  updateTime?: Timestamp | undefined;
 
-	/**
-	 * 由 version 產生：版本、狀態、複審期限、請求狀態改變時變；寫內部註記不變。
-	 *
-	 * @generated from field: string etag = 19;
-	 */
-	etag: string;
+  /**
+   * 由 version 產生：版本、狀態、複審期限、請求狀態改變時變；寫內部註記不變。
+   *
+   * @generated from field: string etag = 19;
+   */
+  etag: string;
 
-	/**
-	 * 目前的版本，是 revisions 裡最後一版的 revision。
-	 *
-	 * @generated from field: int32 current_revision = 20;
-	 */
-	currentRevision: number;
+  /**
+   * 目前的版本，是 revisions 裡最後一版的 revision。
+   *
+   * @generated from field: int32 current_revision = 20;
+   */
+  currentRevision: number;
 
-	/**
-	 * 全部版本，舊到新；只有單筆讀取與寫入的回應帶，清單不設。
-	 *
-	 * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureRevision revisions = 21;
-	 */
-	revisions: MeasureRevision[];
+  /**
+   * 全部版本，舊到新；只有單筆讀取與寫入的回應帶，清單不設。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureRevision revisions = 21;
+   */
+  revisions: MeasureRevision[];
 
-	/**
-	 * 以下 can_* 由伺服器判斷，與對應方法的前置檢查是同一個規則（model/measure.go）。
-	 *
-	 * @generated from field: bool can_update_statement = 22;
-	 */
-	canUpdateStatement: boolean;
+  /**
+   * 以下 can_* 由伺服器判斷，與對應方法的前置檢查是同一個規則（model/measure.go）。
+   *
+   * @generated from field: bool can_update_statement = 22;
+   */
+  canUpdateStatement: boolean;
 
-	/**
-	 * @generated from field: bool can_extend = 23;
-	 */
-	canExtend: boolean;
+  /**
+   * @generated from field: bool can_extend = 23;
+   */
+  canExtend: boolean;
 
-	/**
-	 * @generated from field: bool can_shorten = 24;
-	 */
-	canShorten: boolean;
+  /**
+   * @generated from field: bool can_shorten = 24;
+   */
+  canShorten: boolean;
 
-	/**
-	 * 不看店家是否關閉（措施以帳號為範圍）。
-	 *
-	 * @generated from field: bool can_end = 25;
-	 */
-	canEnd: boolean;
+  /**
+   * 不看店家是否關閉（措施以帳號為範圍）。
+   *
+   * @generated from field: bool can_end = 25;
+   */
+  canEnd: boolean;
 
-	/**
-	 * @generated from field: bool can_revoke = 26;
-	 */
-	canRevoke: boolean;
+  /**
+   * @generated from field: bool can_revoke = 26;
+   */
+  canRevoke: boolean;
 
-	/**
-	 * @generated from field: bool can_schedule_review = 27;
-	 */
-	canScheduleReview: boolean;
+  /**
+   * @generated from field: bool can_schedule_review = 27;
+   */
+  canScheduleReview: boolean;
 
-	/**
-	 * @generated from field: bool can_decide_appeal = 28;
-	 */
-	canDecideAppeal: boolean;
+  /**
+   * @generated from field: bool can_decide_appeal = 28;
+   */
+  canDecideAppeal: boolean;
 
-	/**
-	 * 有待處理的解除請求而且措施生效中（DecideRemediation 的前置條件）。措施已結束而仍待處理的解除請求不能裁定（它的 state 已是 CLOSED）。
-	 *
-	 * @generated from field: bool can_decide_remediation = 29;
-	 */
-	canDecideRemediation: boolean;
+  /**
+   * 有待處理的解除請求而且措施生效中（DecideRemediation 的前置條件）。措施已結束而仍待處理的解除請求不能裁定（它的 state 已是 CLOSED）。
+   *
+   * @generated from field: bool can_decide_remediation = 29;
+   */
+  canDecideRemediation: boolean;
 
-	/**
-	 * 賣家的解除請求冷卻期的結束時間；只在 RISK 依據、措施生效中而且在冷卻期內設。
-	 *
-	 * @generated from field: google.protobuf.Timestamp next_remediation_time = 30;
-	 */
-	nextRemediationTime?: Timestamp | undefined;
+  /**
+   * 賣家的解除請求冷卻期的結束時間；只在 RISK 依據、措施生效中而且在冷卻期內設。
+   *
+   * @generated from field: google.protobuf.Timestamp next_remediation_time = 30;
+   */
+  nextRemediationTime?: Timestamp | undefined;
 
-	/**
-	 * 措施上賣家的請求（申覆與解除請求，看 MeasureRequest.kind），新到舊，含佐證（單筆讀取與寫入的回應）；清單也帶（佐證除外）。每一筆的 state 由
-	 * 伺服器推導（見 MeasureRequest），ListMeasures 的 request_state 篩選用同一個推導。
-	 *
-	 * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureRequest requests = 31;
-	 */
-	requests: MeasureRequest[];
+  /**
+   * 措施上賣家的請求（申覆與解除請求，看 MeasureRequest.kind），新到舊，含佐證（單筆讀取與寫入的回應）；清單也帶（佐證除外）。每一筆的 state 由
+   * 伺服器推導（見 MeasureRequest），ListMeasures 的 request_state 篩選用同一個推導。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureRequest requests = 31;
+   */
+  requests: MeasureRequest[];
 
-	/**
-	 * 終止合作（kind 是 TERMINATION）的事由；其他種類是 UNSPECIFIED。
-	 *
-	 * @generated from field: hawkr.seller.v1alpha1.TerminationGround termination_ground = 32;
-	 */
-	terminationGround: TerminationGround;
+  /**
+   * 終止合作（kind 是 TERMINATION）的事由；其他種類是 UNSPECIFIED。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.TerminationGround termination_ground = 32;
+   */
+  terminationGround: TerminationGround;
 
-	/**
-	 * 關聯帳號的終止（termination_ground 是 LINKED_ACCOUNT）的來源措施 id：來源撤銷時這筆一併撤銷（revoke_reason 是 CASCADED）；其他是空字串。
-	 *
-	 * @generated from field: string source_measure_id = 33;
-	 */
-	sourceMeasureId: string;
+  /**
+   * 關聯帳號的終止（termination_ground 是 LINKED_ACCOUNT）的來源措施 id：來源撤銷時這筆一併撤銷（revoke_reason 是 CASCADED）；其他是空字串。
+   *
+   * @generated from field: string source_measure_id = 33;
+   */
+  sourceMeasureId: string;
 
-	/**
-	 * 終止合作的申覆期限（生效後 184 天，見 hawkr.seller.v1alpha1.Measure.appeal_deadline_time）；其他種類不設。
-	 *
-	 * @generated from field: google.protobuf.Timestamp appeal_deadline_time = 34;
-	 */
-	appealDeadlineTime?: Timestamp | undefined;
+  /**
+   * 終止合作的申覆期限（生效後 184 天，見 hawkr.seller.v1alpha1.Measure.appeal_deadline_time）；其他種類不設。
+   *
+   * @generated from field: google.protobuf.Timestamp appeal_deadline_time = 34;
+   */
+  appealDeadlineTime?: Timestamp | undefined;
 
-	/**
-	 * 與這筆措施的帳號使用同一個身分證明文件或統一編號的其他帳號（由本措施建立時的身分快照反查）；只有單筆讀取（GetMeasure）帶，清單與寫入的回應
-	 * 不設。只有留有身分快照的措施有：停權，以及非預告（NOTICE）的終止合作；快照在措施撤銷時刪除，個資清理之後也取不到新的命中。
-	 *
-	 * @generated from field: repeated hawkr.admin.seller.v1alpha1.LinkedAccount linked_accounts = 35;
-	 */
-	linkedAccounts: LinkedAccount[];
+  /**
+   * 與這筆措施的帳號使用同一個身分證明文件或統一編號的其他帳號（由本措施建立時的身分快照反查）；只有單筆讀取（GetMeasure）帶，清單與寫入的回應
+   * 不設。只有留有身分快照的措施有：停權，以及非預告（NOTICE）的終止合作；快照在措施撤銷時刪除，個資清理之後也取不到新的命中。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.LinkedAccount linked_accounts = 35;
+   */
+  linkedAccounts: LinkedAccount[];
 
-	/**
-	 * 店名；空字串表示沒有（個資清理之後也是：一般關店滿保留期（6 個月），終止合作關店要等申覆期滿）。清單與單筆都帶。
-	 *
-	 * @generated from field: string store_name = 36;
-	 */
-	storeName: string;
+  /**
+   * 店名；空字串表示沒有（個資清理之後也是：一般關店滿保留期（6 個月），終止合作關店要等申覆期滿）。清單與單筆都帶。
+   *
+   * @generated from field: string store_name = 36;
+   */
+  storeName: string;
 
-	/**
-	 * 不能改給賣家的理由的原因，依優先序排列（結構性的在前）；空表示可以改（can_update_statement 是 true）。
-	 *
-	 * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureActionUnavailability update_statement_unavailabilities = 37;
-	 */
-	updateStatementUnavailabilities: MeasureActionUnavailability[];
+  /**
+   * 不能改給賣家的理由的原因，依優先序排列（結構性的在前）；空表示可以改（can_update_statement 是 true）。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureActionUnavailability update_statement_unavailabilities = 37;
+   */
+  updateStatementUnavailabilities: MeasureActionUnavailability[];
 
-	/**
-	 * 不能延長結束時間的原因；空表示可以延長（can_extend 是 true）。
-	 *
-	 * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureActionUnavailability extend_unavailabilities = 38;
-	 */
-	extendUnavailabilities: MeasureActionUnavailability[];
+  /**
+   * 不能延長結束時間的原因；空表示可以延長（can_extend 是 true）。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureActionUnavailability extend_unavailabilities = 38;
+   */
+  extendUnavailabilities: MeasureActionUnavailability[];
 
-	/**
-	 * 不能縮短結束時間的原因；空表示可以縮短（can_shorten 是 true）。
-	 *
-	 * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureActionUnavailability shorten_unavailabilities = 39;
-	 */
-	shortenUnavailabilities: MeasureActionUnavailability[];
+  /**
+   * 不能縮短結束時間的原因；空表示可以縮短（can_shorten 是 true）。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureActionUnavailability shorten_unavailabilities = 39;
+   */
+  shortenUnavailabilities: MeasureActionUnavailability[];
 
-	/**
-	 * 不能撤銷的原因；空表示可以撤銷（can_revoke 是 true）。
-	 *
-	 * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureActionUnavailability revoke_unavailabilities = 40;
-	 */
-	revokeUnavailabilities: MeasureActionUnavailability[];
+  /**
+   * 不能撤銷的原因；空表示可以撤銷（can_revoke 是 true）。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureActionUnavailability revoke_unavailabilities = 40;
+   */
+  revokeUnavailabilities: MeasureActionUnavailability[];
 
-	/**
-	 * 不能結束的原因；空表示可以結束（can_end 是 true）。依據違規認定的停權沒有結束入口，原因是 VIOLATION_BASIS，client 直接顯示它的句子。
-	 *
-	 * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureActionUnavailability end_unavailabilities = 41;
-	 */
-	endUnavailabilities: MeasureActionUnavailability[];
+  /**
+   * 不能結束的原因；空表示可以結束（can_end 是 true）。依據違規認定的停權沒有結束入口，原因是 VIOLATION_BASIS，client 直接顯示它的句子。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureActionUnavailability end_unavailabilities = 41;
+   */
+  endUnavailabilities: MeasureActionUnavailability[];
 
-	/**
-	 * 撤銷或接受申覆時能不能一併撤銷認定（RevokeMeasureRequest、DecideAppealRequest 的 revoke_findings）：依據是 VIOLATION，而且這個措施自己建立了至少一筆
-	 * 尚未撤銷的認定；只引用別的措施建立的認定時是 false。與兩個方法對 revoke_findings 的檢查是同一個規則（model/measure.go）。
-	 *
-	 * @generated from field: bool can_revoke_findings = 42;
-	 */
-	canRevokeFindings: boolean;
+  /**
+   * 撤銷或接受申覆時能不能一併撤銷認定（RevokeMeasureRequest、DecideAppealRequest 的 revoke_findings）：依據是 VIOLATION，而且這個措施自己建立了至少一筆
+   * 尚未撤銷的認定；只引用別的措施建立的認定時是 false。與兩個方法對 revoke_findings 的檢查是同一個規則（model/measure.go）。
+   *
+   * @generated from field: bool can_revoke_findings = 42;
+   */
+  canRevokeFindings: boolean;
 
-	/**
-	 * 複審的期限，只在風險類型（RISK）的措施、生效中、而且已進入 review_by 前 24 小時時設：開始時間是 review_by 前 24 小時，期限是 review_by；
-	 * review_by 過了之後仍在，直到措施結束或撤銷。review_by 本身是事實欄位，撤銷後仍輸出。
-	 *
-	 * @generated from field: hawkr.common.v1alpha1.Deadline review_deadline = 43;
-	 */
-	reviewDeadline?: Deadline | undefined;
+  /**
+   * 複審的期限，只在風險類型（RISK）的措施、生效中、而且已進入 review_by 前 24 小時時設：開始時間是 review_by 前 24 小時，期限是 review_by；
+   * review_by 過了之後仍在，直到措施結束或撤銷。review_by 本身是事實欄位，撤銷後仍輸出。
+   *
+   * @generated from field: hawkr.common.v1alpha1.Deadline review_deadline = 43;
+   */
+  reviewDeadline?: Deadline | undefined;
 
-	/**
-	 * 內容下架（kind 是 CONTENT_TAKEDOWN）的對象，依種類、id 排序；其他種類沒有。建立後不能改（UpdateMeasure 不收），要改就撤銷再建立。
-	 *
-	 * @generated from field: repeated hawkr.seller.v1alpha1.ContentRef contents = 44;
-	 */
-	contents: ContentRef[];
+  /**
+   * 內容下架（kind 是 CONTENT_TAKEDOWN）的對象，依種類、id 排序；其他種類沒有。建立後不能改（UpdateMeasure 不收），要改就撤銷再建立。
+   *
+   * @generated from field: repeated hawkr.seller.v1alpha1.ContentRef contents = 44;
+   */
+  contents: ContentRef[];
 
-	/**
-	 * contents 裡 snapshot_state 是 CAPTURED 的對象的快照全文與圖片張數（contents 的 excerpt 是截斷的摘要）；依種類、id 排序，只含有快照的對象。
-	 *
-	 * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureContentBody content_bodies = 45;
-	 */
-	contentBodies: MeasureContentBody[];
+  /**
+   * contents 裡 snapshot_state 是 CAPTURED 的對象的快照全文與圖片張數（contents 的 excerpt 是截斷的摘要）；依種類、id 排序，只含有快照的對象。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.MeasureContentBody content_bodies = 45;
+   */
+  contentBodies: MeasureContentBody[];
 
-	/**
-	 * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor creator = 46;
-	 */
-	creator?: MeasureActor | undefined;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor creator = 46;
+   */
+  creator?: MeasureActor | undefined;
 
-	/**
-	 * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor revoked_by = 47;
-	 */
-	revokedBy?: MeasureActor | undefined;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActor revoked_by = 47;
+   */
+  revokedBy?: MeasureActor | undefined;
 
-	/**
-	 * @generated from field: string revoked_cascade_from_measure_id = 48;
-	 */
-	revokedCascadeFromMeasureId: string;
+  /**
+   * @generated from field: string revoked_cascade_from_measure_id = 48;
+   */
+  revokedCascadeFromMeasureId: string;
 };
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.Measure.
  * Use `create(MeasureSchema)` to create a new message.
  */
-export const MeasureSchema: GenMessage<Measure> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 6);
+export const MeasureSchema: GenMessage<Measure> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 6);
 
 /**
  * MeasureContentBody 是內容下架措施的一個對象在建立措施時凍結的本文全文（後台看全文，賣家只看摘要）。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.MeasureContentBody
  */
-export type MeasureContentBody =
-	Message<"hawkr.admin.seller.v1alpha1.MeasureContentBody"> & {
-		/**
-		 * @generated from field: hawkr.seller.v1alpha1.ContentKind kind = 1;
-		 */
-		kind: ContentKind;
+export type MeasureContentBody = Message<"hawkr.admin.seller.v1alpha1.MeasureContentBody"> & {
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.ContentKind kind = 1;
+   */
+  kind: ContentKind;
 
-		/**
-		 * @generated from field: string id = 2;
-		 */
-		id: string;
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
 
-		/**
-		 * 本文全文。
-		 *
-		 * @generated from field: string body = 3;
-		 */
-		body: string;
+  /**
+   * 本文全文。
+   *
+   * @generated from field: string body = 3;
+   */
+  body: string;
 
-		/**
-		 * 原內容的圖片張數（不存圖片）。
-		 *
-		 * @generated from field: int32 image_count = 4;
-		 */
-		imageCount: number;
-	};
+  /**
+   * 原內容的圖片張數（不存圖片）。
+   *
+   * @generated from field: int32 image_count = 4;
+   */
+  imageCount: number;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.MeasureContentBody.
  * Use `create(MeasureContentBodySchema)` to create a new message.
  */
-export const MeasureContentBodySchema: GenMessage<MeasureContentBody> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 7);
+export const MeasureContentBodySchema: GenMessage<MeasureContentBody> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 7);
 
 /**
  * MeasureActionUnavailability 是 admin 此刻不能對措施做某個動作（改理由、延長、縮短、結束或撤銷）的一個原因。與對應方法的前置檢查是同一個規則
@@ -828,108 +783,104 @@ export const MeasureContentBodySchema: GenMessage<MeasureContentBody> =
  *
  * @generated from message hawkr.admin.seller.v1alpha1.MeasureActionUnavailability
  */
-export type MeasureActionUnavailability =
-	Message<"hawkr.admin.seller.v1alpha1.MeasureActionUnavailability"> & {
-		/**
-		 * 原因，給 client 依原因分支用（例如申覆待裁定時導向裁定）。伺服器一律設，不會是 UNSPECIFIED。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason reason = 1;
-		 */
-		reason: MeasureActionUnavailableReason;
+export type MeasureActionUnavailability = Message<"hawkr.admin.seller.v1alpha1.MeasureActionUnavailability"> & {
+  /**
+   * 原因，給 client 依原因分支用（例如申覆待裁定時導向裁定）。伺服器一律設，不會是 UNSPECIFIED。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason reason = 1;
+   */
+  reason: MeasureActionUnavailableReason;
 
-		/**
-		 * 給使用者看的完整一句話（admin RPC 固定 zh-TW，受眾是員工），有主詞、不含 client 的畫面或選單名稱；client 直接顯示，不另建原因對照表，沒有 message 時才顯示通用文字。
-		 *
-		 * @generated from field: google.rpc.LocalizedMessage message = 2;
-		 */
-		message?: LocalizedMessage | undefined;
-	};
+  /**
+   * 給使用者看的完整一句話（admin RPC 固定 zh-TW，受眾是員工），有主詞、不含 client 的畫面或選單名稱；client 直接顯示，不另建原因對照表，沒有 message 時才顯示通用文字。
+   *
+   * @generated from field: google.rpc.LocalizedMessage message = 2;
+   */
+  message?: LocalizedMessage | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.MeasureActionUnavailability.
  * Use `create(MeasureActionUnavailabilitySchema)` to create a new message.
  */
-export const MeasureActionUnavailabilitySchema: GenMessage<MeasureActionUnavailability> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 8);
+export const MeasureActionUnavailabilitySchema: GenMessage<MeasureActionUnavailability> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 8);
 
 /**
  * LinkedAccount 是措施詳情上「相同身分的其他帳號」的一列。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.LinkedAccount
  */
-export type LinkedAccount =
-	Message<"hawkr.admin.seller.v1alpha1.LinkedAccount"> & {
-		/**
-		 * @generated from field: string account_id = 1;
-		 */
-		accountId: string;
+export type LinkedAccount = Message<"hawkr.admin.seller.v1alpha1.LinkedAccount"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
 
-		/**
-		 * 這個帳號目前的店家；沒有目前的店家時是最近的一個 stint。
-		 *
-		 * @generated from field: string store_id = 2;
-		 */
-		storeId: string;
+  /**
+   * 這個帳號目前的店家；沒有目前的店家時是最近的一個 stint。
+   *
+   * @generated from field: string store_id = 2;
+   */
+  storeId: string;
 
-		/**
-		 * @generated from field: string store_code = 3;
-		 */
-		storeCode: string;
+  /**
+   * @generated from field: string store_code = 3;
+   */
+  storeCode: string;
 
-		/**
-		 * 命中的身分類別；同時命中多種時依 UBN、BANK_ACCOUNT 的順序取第一種。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.LinkedIdentity matched_identity = 4;
-		 */
-		matchedIdentity: LinkedIdentity;
+  /**
+   * 命中的身分類別；同時命中多種時依 UBN、BANK_ACCOUNT 的順序取第一種。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.LinkedIdentity matched_identity = 4;
+   */
+  matchedIdentity: LinkedIdentity;
 
-		/**
-		 * 以本措施為來源、仍生效（未撤銷）的關聯終止；還沒有時是空字串（管理員可以用 CreateMeasure 建立）。
-		 *
-		 * @generated from field: string linked_measure_id = 5;
-		 */
-		linkedMeasureId: string;
+  /**
+   * 以本措施為來源、仍生效（未撤銷）的關聯終止；還沒有時是空字串（管理員可以用 CreateMeasure 建立）。
+   *
+   * @generated from field: string linked_measure_id = 5;
+   */
+  linkedMeasureId: string;
 
-		/**
-		 * 此刻能不能對這個帳號建立以本措施為來源的關聯終止（CreateMeasure，termination.ground 是 LINKED_ACCOUNT）。由伺服器推導，與 CreateMeasure 的
-		 * 前置條件是同一份規則：本措施是仍生效、第 21.3 條事由的終止合作（預告終止與關聯帳號的終止不能當來源；停權不行）、這個帳號還沒有以本措施為來源
-		 * 的生效中關聯終止（linked_measure_id 為空），而且這個帳號的店家允許關聯帳號事由。false 時 client 不顯示建立按鈕；已建立的由 linked_measure_id 呈現。
-		 *
-		 * @generated from field: bool can_create_linked_termination = 6;
-		 */
-		canCreateLinkedTermination: boolean;
+  /**
+   * 此刻能不能對這個帳號建立以本措施為來源的關聯終止（CreateMeasure，termination.ground 是 LINKED_ACCOUNT）。由伺服器推導，與 CreateMeasure 的
+   * 前置條件是同一份規則：本措施是仍生效、第 21.3 條事由的終止合作（預告終止與關聯帳號的終止不能當來源；停權不行）、這個帳號還沒有以本措施為來源
+   * 的生效中關聯終止（linked_measure_id 為空），而且這個帳號的店家允許關聯帳號事由。false 時 client 不顯示建立按鈕；已建立的由 linked_measure_id 呈現。
+   *
+   * @generated from field: bool can_create_linked_termination = 6;
+   */
+  canCreateLinkedTermination: boolean;
 
-		/**
-		 * can_create_linked_termination 為 true 時，建立這筆關聯終止的生效時機與給員工的說明句；false 時不設。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.TerminationOption termination_option = 7;
-		 */
-		terminationOption?: TerminationOption | undefined;
+  /**
+   * can_create_linked_termination 為 true 時，建立這筆關聯終止的生效時機與給員工的說明句；false 時不設。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.TerminationOption termination_option = 7;
+   */
+  terminationOption?: TerminationOption | undefined;
 
-		/**
-		 * 這一對（本措施、這個帳號）此刻在後台待辦（SHARED_BANK_ACCOUNT）：措施建立之後，這個帳號才同步了相同的銀行帳號 fingerprint，而且還沒有人標為已檢視。
-		 * 由伺服器推導（待辦的成員定義 seller.review_shared_bank_account）；true 時 client 顯示「標為已檢視」。
-		 *
-		 * @generated from field: bool shared_bank_account_pending = 8;
-		 */
-		sharedBankAccountPending: boolean;
+  /**
+   * 這一對（本措施、這個帳號）此刻在後台待辦（SHARED_BANK_ACCOUNT）：措施建立之後，這個帳號才同步了相同的銀行帳號 fingerprint，而且還沒有人標為已檢視。
+   * 由伺服器推導（待辦的成員定義 seller.review_shared_bank_account）；true 時 client 顯示「標為已檢視」。
+   *
+   * @generated from field: bool shared_bank_account_pending = 8;
+   */
+  sharedBankAccountPending: boolean;
 
-		/**
-		 * 管理員標為已檢視的時間；還沒有時不設。
-		 *
-		 * @generated from field: google.protobuf.Timestamp reviewed_time = 9;
-		 */
-		reviewedTime?: Timestamp | undefined;
-	};
+  /**
+   * 管理員標為已檢視的時間；還沒有時不設。
+   *
+   * @generated from field: google.protobuf.Timestamp reviewed_time = 9;
+   */
+  reviewedTime?: Timestamp | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.LinkedAccount.
  * Use `create(LinkedAccountSchema)` to create a new message.
  */
-export const LinkedAccountSchema: GenMessage<LinkedAccount> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 9);
+export const LinkedAccountSchema: GenMessage<LinkedAccount> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 9);
 
 /**
  * TerminationOption 是可以對某個事由建立的終止合作，帶建立之後措施何時生效，以及給員工的那一句說明。生效時間由伺服器依自己的預告期規則算，與 CreateMeasure 排定的
@@ -937,139 +888,134 @@ export const LinkedAccountSchema: GenMessage<LinkedAccount> =
  *
  * @generated from message hawkr.admin.seller.v1alpha1.TerminationOption
  */
-export type TerminationOption =
-	Message<"hawkr.admin.seller.v1alpha1.TerminationOption"> & {
-		/**
-		 * @generated from field: hawkr.seller.v1alpha1.TerminationGround ground = 1;
-		 */
-		ground: TerminationGround;
+export type TerminationOption = Message<"hawkr.admin.seller.v1alpha1.TerminationOption"> & {
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.TerminationGround ground = 1;
+   */
+  ground: TerminationGround;
 
-		/**
-		 * 排程生效（預告終止）時，以讀取當下為建立時間推算的生效時間；立即生效時不設。實際生效時間以建立後措施的 period.start_time 為準。
-		 *
-		 * @generated from field: google.protobuf.Timestamp effective_time = 2;
-		 */
-		effectiveTime?: Timestamp | undefined;
+  /**
+   * 排程生效（預告終止）時，以讀取當下為建立時間推算的生效時間；立即生效時不設。實際生效時間以建立後措施的 period.start_time 為準。
+   *
+   * @generated from field: google.protobuf.Timestamp effective_time = 2;
+   */
+  effectiveTime?: Timestamp | undefined;
 
-		/**
-		 * 生效時機與這個事由的建立條件（admin RPC 固定 zh-TW，受眾是員工），一則完整的訊息；排程生效句含預告天數與 effective_time 的台北時間（YYYY/MM/DD HH:mm）。client 直接顯示。
-		 *
-		 * @generated from field: google.rpc.LocalizedMessage explanation = 3;
-		 */
-		explanation?: LocalizedMessage | undefined;
+  /**
+   * 生效時機與這個事由的建立條件（admin RPC 固定 zh-TW，受眾是員工），一則完整的訊息；排程生效句含預告天數與 effective_time 的台北時間（YYYY/MM/DD HH:mm）。client 直接顯示。
+   *
+   * @generated from field: google.rpc.LocalizedMessage explanation = 3;
+   */
+  explanation?: LocalizedMessage | undefined;
 
-		/**
-		 * 建立這個事由的終止時，TerminationInput.violation 的需求；與 CreateMeasure 的驗證是同一個規則（model.TerminationGround.ViolationRequirement）。
-		 * REQUIRED 時要引用至少一筆認定，條件寫在 explanation。client 只依它顯示與檢查欄位，不顯示它的文字。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.TerminationViolationRequirement violation_requirement = 4;
-		 */
-		violationRequirement: TerminationViolationRequirement;
-	};
+  /**
+   * 建立這個事由的終止時，TerminationInput.violation 的需求；與 CreateMeasure 的驗證是同一個規則（model.TerminationGround.ViolationRequirement）。
+   * REQUIRED 時要引用至少一筆認定，條件寫在 explanation。client 只依它顯示與檢查欄位，不顯示它的文字。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.TerminationViolationRequirement violation_requirement = 4;
+   */
+  violationRequirement: TerminationViolationRequirement;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.TerminationOption.
  * Use `create(TerminationOptionSchema)` to create a new message.
  */
-export const TerminationOptionSchema: GenMessage<TerminationOption> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 10);
+export const TerminationOptionSchema: GenMessage<TerminationOption> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_measure, 10);
 
 /**
  * @generated from enum hawkr.admin.seller.v1alpha1.MeasureSystemCause
  */
 export enum MeasureSystemCause {
-	/**
-	 * @generated from enum value: MEASURE_SYSTEM_CAUSE_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: MEASURE_SYSTEM_CAUSE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * @generated from enum value: MEASURE_SYSTEM_CAUSE_STORE_CLOSED = 1;
-	 */
-	STORE_CLOSED = 1,
+  /**
+   * @generated from enum value: MEASURE_SYSTEM_CAUSE_STORE_CLOSED = 1;
+   */
+  STORE_CLOSED = 1,
 
-	/**
-	 * @generated from enum value: MEASURE_SYSTEM_CAUSE_CONTENT_MATCH = 2;
-	 */
-	CONTENT_MATCH = 2,
+  /**
+   * @generated from enum value: MEASURE_SYSTEM_CAUSE_CONTENT_MATCH = 2;
+   */
+  CONTENT_MATCH = 2,
 
-	/**
-	 * @generated from enum value: MEASURE_SYSTEM_CAUSE_MEASURE_ENDED = 3;
-	 */
-	MEASURE_ENDED = 3,
+  /**
+   * @generated from enum value: MEASURE_SYSTEM_CAUSE_MEASURE_ENDED = 3;
+   */
+  MEASURE_ENDED = 3,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.MeasureSystemCause.
  */
-export const MeasureSystemCauseSchema: GenEnum<MeasureSystemCause> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 0);
+export const MeasureSystemCauseSchema: GenEnum<MeasureSystemCause> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 0);
 
 /**
  * @generated from enum hawkr.admin.seller.v1alpha1.MatchReviewStatus
  */
 export enum MatchReviewStatus {
-	/**
-	 * @generated from enum value: MATCH_REVIEW_STATUS_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: MATCH_REVIEW_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * @generated from enum value: MATCH_REVIEW_STATUS_OPEN = 1;
-	 */
-	OPEN = 1,
+  /**
+   * @generated from enum value: MATCH_REVIEW_STATUS_OPEN = 1;
+   */
+  OPEN = 1,
 
-	/**
-	 * @generated from enum value: MATCH_REVIEW_STATUS_RELEASED = 2;
-	 */
-	RELEASED = 2,
+  /**
+   * @generated from enum value: MATCH_REVIEW_STATUS_RELEASED = 2;
+   */
+  RELEASED = 2,
 
-	/**
-	 * @generated from enum value: MATCH_REVIEW_STATUS_CONFIRMED = 3;
-	 */
-	CONFIRMED = 3,
+  /**
+   * @generated from enum value: MATCH_REVIEW_STATUS_CONFIRMED = 3;
+   */
+  CONFIRMED = 3,
 
-	/**
-	 * @generated from enum value: MATCH_REVIEW_STATUS_VOIDED = 4;
-	 */
-	VOIDED = 4,
+  /**
+   * @generated from enum value: MATCH_REVIEW_STATUS_VOIDED = 4;
+   */
+  VOIDED = 4,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.MatchReviewStatus.
  */
-export const MatchReviewStatusSchema: GenEnum<MatchReviewStatus> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 1);
+export const MatchReviewStatusSchema: GenEnum<MatchReviewStatus> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 1);
 
 /**
  * @generated from enum hawkr.admin.seller.v1alpha1.MatchReviewDecision
  */
 export enum MatchReviewDecision {
-	/**
-	 * @generated from enum value: MATCH_REVIEW_DECISION_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: MATCH_REVIEW_DECISION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * @generated from enum value: MATCH_REVIEW_DECISION_CONFIRM = 1;
-	 */
-	CONFIRM = 1,
+  /**
+   * @generated from enum value: MATCH_REVIEW_DECISION_CONFIRM = 1;
+   */
+  CONFIRM = 1,
 
-	/**
-	 * @generated from enum value: MATCH_REVIEW_DECISION_RELEASE = 2;
-	 */
-	RELEASE = 2,
+  /**
+   * @generated from enum value: MATCH_REVIEW_DECISION_RELEASE = 2;
+   */
+  RELEASE = 2,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.MatchReviewDecision.
  */
-export const MatchReviewDecisionSchema: GenEnum<MatchReviewDecision> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 2);
+export const MatchReviewDecisionSchema: GenEnum<MatchReviewDecision> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 2);
 
 /**
  * MeasureActionUnavailableReason 是 admin 此刻不能修改措施（改理由、延長、縮短）、結束或撤銷的原因（MeasureActionUnavailability.reason），依優先序排列；
@@ -1078,81 +1024,80 @@ export const MatchReviewDecisionSchema: GenEnum<MatchReviewDecision> =
  * @generated from enum hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason
  */
 export enum MeasureActionUnavailableReason {
-	/**
-	 * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 措施已撤銷。
-	 *
-	 * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_REVOKED = 1;
-	 */
-	REVOKED = 1,
+  /**
+   * 措施已撤銷。
+   *
+   * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_REVOKED = 1;
+   */
+  REVOKED = 1,
 
-	/**
-	 * 措施不在生效中：已結束、已撤銷，或還沒開始（預定生效的停權與終止合作）；延長與縮短時警告也算（警告沒有生效中的期間）。
-	 *
-	 * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_NOT_ACTIVE = 2;
-	 */
-	NOT_ACTIVE = 2,
+  /**
+   * 措施不在生效中：已結束、已撤銷，或還沒開始（預定生效的停權與終止合作）；延長與縮短時警告也算（警告沒有生效中的期間）。
+   *
+   * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_NOT_ACTIVE = 2;
+   */
+  NOT_ACTIVE = 2,
 
-	/**
-	 * 警告沒有結束時間可調。
-	 *
-	 * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_KIND_HAS_NO_END_TIME = 3;
-	 */
-	KIND_HAS_NO_END_TIME = 3,
+  /**
+   * 警告沒有結束時間可調。
+   *
+   * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_KIND_HAS_NO_END_TIME = 3;
+   */
+  KIND_HAS_NO_END_TIME = 3,
 
-	/**
-	 * 生效或預定生效（未撤銷）的終止合作沒有可調的結束時間，要改請撤銷後重建；已撤銷的終止合作只有 REVOKED。
-	 *
-	 * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_TERMINATION_RECREATE = 4;
-	 */
-	TERMINATION_RECREATE = 4,
+  /**
+   * 生效或預定生效（未撤銷）的終止合作沒有可調的結束時間，要改請撤銷後重建；已撤銷的終止合作只有 REVOKED。
+   *
+   * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_TERMINATION_RECREATE = 4;
+   */
+  TERMINATION_RECREATE = 4,
 
-	/**
-	 * 賣家提出過申覆（含已裁定），或有待處理的解除請求：給賣家的理由與延長凍結；縮短與撤銷不受影響。
-	 *
-	 * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_REQUEST_PENDING_FROZEN = 5;
-	 */
-	REQUEST_PENDING_FROZEN = 5,
+  /**
+   * 賣家提出過申覆（含已裁定），或有待處理的解除請求：給賣家的理由與延長凍結；縮短與撤銷不受影響。
+   *
+   * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_REQUEST_PENDING_FROZEN = 5;
+   */
+  REQUEST_PENDING_FROZEN = 5,
 
-	/**
-	 * 申覆待裁定時不能撤銷，只經 DecideAppeal。
-	 *
-	 * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_APPEAL_PENDING = 6;
-	 */
-	APPEAL_PENDING = 6,
+  /**
+   * 申覆待裁定時不能撤銷，只經 DecideAppeal。
+   *
+   * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_APPEAL_PENDING = 6;
+   */
+  APPEAL_PENDING = 6,
 
-	/**
-	 * 結束：依據違規認定的措施沒有結束入口，認定是只讀的，撤銷與申覆裁定都對措施進行。
-	 *
-	 * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_VIOLATION_BASIS = 7;
-	 */
-	VIOLATION_BASIS = 7,
+  /**
+   * 結束：依據違規認定的措施沒有結束入口，認定是只讀的，撤銷與申覆裁定都對措施進行。
+   *
+   * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_VIOLATION_BASIS = 7;
+   */
+  VIOLATION_BASIS = 7,
 
-	/**
-	 * 結束：有待處理的解除請求，要先裁定（接受解除請求就是結束）。
-	 *
-	 * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_REMEDIATION_PENDING = 8;
-	 */
-	REMEDIATION_PENDING = 8,
+  /**
+   * 結束：有待處理的解除請求，要先裁定（接受解除請求就是結束）。
+   *
+   * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_REMEDIATION_PENDING = 8;
+   */
+  REMEDIATION_PENDING = 8,
 
-	/**
-	 * 內容下架沒有結束時間，也沒有結束入口（延長、縮短、結束）；要讓內容恢復只能撤銷，或接受申覆。取代警告、不在生效中與依據違規認定這三個原因在內容下架的說法。
-	 *
-	 * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_CONTENT_TAKEDOWN_REVOKE_ONLY = 9;
-	 */
-	CONTENT_TAKEDOWN_REVOKE_ONLY = 9,
+  /**
+   * 內容下架沒有結束時間，也沒有結束入口（延長、縮短、結束）；要讓內容恢復只能撤銷，或接受申覆。取代警告、不在生效中與依據違規認定這三個原因在內容下架的說法。
+   *
+   * @generated from enum value: MEASURE_ACTION_UNAVAILABLE_REASON_CONTENT_TAKEDOWN_REVOKE_ONLY = 9;
+   */
+  CONTENT_TAKEDOWN_REVOKE_ONLY = 9,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.MeasureActionUnavailableReason.
  */
-export const MeasureActionUnavailableReasonSchema: GenEnum<MeasureActionUnavailableReason> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 3);
+export const MeasureActionUnavailableReasonSchema: GenEnum<MeasureActionUnavailableReason> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 3);
 
 /**
  * LinkedIdentity 是兩個帳號相同的身分類別。
@@ -1160,32 +1105,31 @@ export const MeasureActionUnavailableReasonSchema: GenEnum<MeasureActionUnavaila
  * @generated from enum hawkr.admin.seller.v1alpha1.LinkedIdentity
  */
 export enum LinkedIdentity {
-	/**
-	 * @generated from enum value: LINKED_IDENTITY_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: LINKED_IDENTITY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 統一編號相同。
-	 *
-	 * @generated from enum value: LINKED_IDENTITY_UBN = 1;
-	 */
-	UBN = 1,
+  /**
+   * 統一編號相同。
+   *
+   * @generated from enum value: LINKED_IDENTITY_UBN = 1;
+   */
+  UBN = 1,
 
-	/**
-	 * 金流商回報的銀行帳號指紋相同。只列出，不能據以建立關聯終止（can_create_linked_termination 為 false，除非同時命中統一編號）。
-	 *
-	 * @generated from enum value: LINKED_IDENTITY_BANK_ACCOUNT = 2;
-	 */
-	BANK_ACCOUNT = 2,
+  /**
+   * 金流商回報的銀行帳號指紋相同。只列出，不能據以建立關聯終止（can_create_linked_termination 為 false，除非同時命中統一編號）。
+   *
+   * @generated from enum value: LINKED_IDENTITY_BANK_ACCOUNT = 2;
+   */
+  BANK_ACCOUNT = 2,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.LinkedIdentity.
  */
-export const LinkedIdentitySchema: GenEnum<LinkedIdentity> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 4);
+export const LinkedIdentitySchema: GenEnum<LinkedIdentity> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 4);
 
 /**
  * TerminationViolationRequirement 是建立某個事由的終止合作時，依據（TerminationInput.violation）的需求。
@@ -1193,36 +1137,36 @@ export const LinkedIdentitySchema: GenEnum<LinkedIdentity> =
  * @generated from enum hawkr.admin.seller.v1alpha1.TerminationViolationRequirement
  */
 export enum TerminationViolationRequirement {
-	/**
-	 * @generated from enum value: TERMINATION_VIOLATION_REQUIREMENT_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: TERMINATION_VIOLATION_REQUIREMENT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 必須引用至少一筆認定。
-	 *
-	 * @generated from enum value: TERMINATION_VIOLATION_REQUIREMENT_REQUIRED = 1;
-	 */
-	REQUIRED = 1,
+  /**
+   * 必須引用至少一筆認定。
+   *
+   * @generated from enum value: TERMINATION_VIOLATION_REQUIREMENT_REQUIRED = 1;
+   */
+  REQUIRED = 1,
 
-	/**
-	 * 可以帶依據，也可以不帶。
-	 *
-	 * @generated from enum value: TERMINATION_VIOLATION_REQUIREMENT_OPTIONAL = 2;
-	 */
-	OPTIONAL = 2,
+  /**
+   * 可以帶依據，也可以不帶。
+   *
+   * @generated from enum value: TERMINATION_VIOLATION_REQUIREMENT_OPTIONAL = 2;
+   */
+  OPTIONAL = 2,
 
-	/**
-	 * 不可帶依據：只能依據契約條款。
-	 *
-	 * @generated from enum value: TERMINATION_VIOLATION_REQUIREMENT_FORBIDDEN = 3;
-	 */
-	FORBIDDEN = 3,
+  /**
+   * 不可帶依據：只能依據契約條款。
+   *
+   * @generated from enum value: TERMINATION_VIOLATION_REQUIREMENT_FORBIDDEN = 3;
+   */
+  FORBIDDEN = 3,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.TerminationViolationRequirement.
  */
-export const TerminationViolationRequirementSchema: GenEnum<TerminationViolationRequirement> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 5);
+export const TerminationViolationRequirementSchema: GenEnum<TerminationViolationRequirement> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_measure, 5);
+

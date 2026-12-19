@@ -7,525 +7,462 @@
 // 後台沒有商品的寫入：管理員強制下架是商品限制措施（由 seller 模組擁有），不直接改商品狀態；分類只在 migration 變動，沒有分類管理。
 // 圖片、描述區塊、SKU 等值型別沿用前台的定義（API 設計規範（Connect）第五節）。
 
-import type { Message } from "@bufbuild/protobuf";
-import type {
-	GenEnum,
-	GenFile,
-	GenMessage,
-	GenService,
-} from "@bufbuild/protobuf/codegenv2";
-import {
-	enumDesc,
-	fileDesc,
-	messageDesc,
-	serviceDesc,
-} from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
 import type { Money } from "../../../../google/type/money_pb";
 import { file_google_type_money } from "../../../../google/type/money_pb";
-import type {
-	BulletList,
-	OptionAxis,
-	ProductDescriptionBlock,
-	ProductFilter,
-	ProductHashtag,
-	ProductImage,
-	ProductSort,
-	ProductStatus,
-	Sku,
-	Table,
-} from "../../../catalog/v1alpha1/catalog_pb";
+import type { BulletList, OptionAxis, ProductDescriptionBlock, ProductFilter, ProductHashtag, ProductImage, ProductSort, ProductStatus, Sku, Table } from "../../../catalog/v1alpha1/catalog_pb";
 import { file_hawkr_catalog_v1alpha1_catalog } from "../../../catalog/v1alpha1/catalog_pb";
 import type { Image } from "../../../common/v1alpha1/image_pb";
 import { file_hawkr_common_v1alpha1_image } from "../../../common/v1alpha1/image_pb";
 import { file_hawkr_common_v1alpha1_limits } from "../../../common/v1alpha1/limits_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/admin/catalog/v1alpha1/catalog.proto.
  */
-export const file_hawkr_admin_catalog_v1alpha1_catalog: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CipoYXdrci9hZG1pbi9jYXRhbG9nL3YxYWxwaGExL2NhdGFsb2cucHJvdG8SHGhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEinAEKE0xpc3RQcm9kdWN0c1JlcXVlc3QSFQoFcXVlcnkYASABKAlCBpK1GAIQZBIQCghzdG9yZV9pZBgCIAEoCRIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCRI1CgZzdGF0dXMYBSABKA4yJS5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RTdGF0dXMiiAEKFExpc3RQcm9kdWN0c1Jlc3BvbnNlEj4KCHByb2R1Y3RzGAEgAygLMiwuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0U3VtbWFyeRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSFwoKdG90YWxfc2l6ZRgDIAEoBUID4EEDIioKFkdldFByb2R1Y3RTdGF0c1JlcXVlc3QSEAoIc3RvcmVfaWQYASABKAkikQEKF0dldFByb2R1Y3RTdGF0c1Jlc3BvbnNlEhsKDnRvdGFsX3Byb2R1Y3RzGAEgASgFQgPgQQMSGwoOZHJhZnRfcHJvZHVjdHMYAiABKAVCA+BBAxIcCg9hY3RpdmVfcHJvZHVjdHMYAyABKAVCA+BBAxIeChFhcmNoaXZlZF9wcm9kdWN0cxgEIAEoBUID4EEDIiwKEUdldFByb2R1Y3RSZXF1ZXN0EhcKCnByb2R1Y3RfaWQYASABKAlCA+BBAiJMChJHZXRQcm9kdWN0UmVzcG9uc2USNgoHcHJvZHVjdBgBIAEoCzIlLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdCI2ChpHZXRFdmlkZW5jZVNuYXBzaG90UmVxdWVzdBIYCgtzbmFwc2hvdF9pZBgBIAEoCUID4EECIl8KG0dldEV2aWRlbmNlU25hcHNob3RSZXNwb25zZRJACghzbmFwc2hvdBgBIAEoCzIuLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuRXZpZGVuY2VTbmFwc2hvdCL0BAoQRXZpZGVuY2VTbmFwc2hvdBIYCgtzbmFwc2hvdF9pZBgBIAEoCUID4EEIEhcKCnByb2R1Y3RfaWQYAiABKAlCA+BBCBIVCghzdG9yZV9pZBgDIAEoCUID4EEDEhwKD2NvbnRlbnRfdmVyc2lvbhgEIAEoA0ID4EEDEjQKC2NhcHR1cmVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEhIKBXRpdGxlGAYgASgJQgPgQQMSGAoLY2F0ZWdvcnlfaWQYByABKAlCA+BBAxIqCgltaW5fcHJpY2UYCCABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEioKCW1heF9wcmljZRgJIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSQQoHZ2FsbGVyeRgKIAMoCzIrLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuRXZpZGVuY2VJbWFnZUID4EEDEkUKC2Rlc2NyaXB0aW9uGAsgAygLMisuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5FdmlkZW5jZUJsb2NrQgPgQQMSNQoEYXhlcxgMIAMoCzIiLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuT3B0aW9uQXhpc0ID4EEDEjwKBHNrdXMYDSADKAsyKS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkV2aWRlbmNlU2t1QgPgQQMSPQoIaGFzaHRhZ3MYDiADKAsyJi5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RIYXNodGFnQgPgQQMiXwoNRXZpZGVuY2VJbWFnZRIeChFvcmlnaW5hbF9hc3NldF9pZBgBIAEoCUID4EEDEhwKD3NlY3VyZV9hc3NldF9pZBgCIAEoCUID4EEDEhAKA2FsdBgDIAEoCUID4EEDIuoBCg1FdmlkZW5jZUJsb2NrEhgKCXBhcmFncmFwaBgBIAEoCUID4EEDSAASQQoFaW1hZ2UYAiABKAsyKy5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkV2aWRlbmNlSW1hZ2VCA+BBA0gAEj4KC2J1bGxldF9saXN0GAMgASgLMiIuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5CdWxsZXRMaXN0QgPgQQNIABIzCgV0YWJsZRgEIAEoCzIdLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuVGFibGVCA+BBA0gAQgcKBWJsb2NrIpQBCgtFdmlkZW5jZVNrdRIUCgdvcHRpb24xGAEgASgJQgPgQQMSFAoHb3B0aW9uMhgCIAEoCUID4EEDEiYKBXByaWNlGAMgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIxChBjb21wYXJlX2F0X3ByaWNlGAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAyKlAwoOUHJvZHVjdFN1bW1hcnkSDwoCaWQYASABKAlCA+BBCBIVCghzdG9yZV9pZBgCIAEoCUID4EEDEhIKBXRpdGxlGAMgASgJQgPgQQMSOgoGc3RhdHVzGAQgASgOMiUuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0U3RhdHVzQgPgQQMSNgoLY292ZXJfaW1hZ2UYBSABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2VCA+BBAxIqCgltaW5fcHJpY2UYBiABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEioKCW1heF9wcmljZRgHIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSOwoSZmlyc3RfcHVibGlzaF90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjQKC2NyZWF0ZV90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEhgKC2NhdGVnb3J5X2lkGAogASgJQgPgQQMi0AYKB1Byb2R1Y3QSDwoCaWQYASABKAlCA+BBCBIVCghzdG9yZV9pZBgCIAEoCUID4EEDEhgKC2NhdGVnb3J5X2lkGAMgASgJQgPgQQMSEgoFdGl0bGUYBCABKAlCA+BBAxI6CgZzdGF0dXMYBSABKA4yJS5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RTdGF0dXNCA+BBAxI7ChJmaXJzdF9wdWJsaXNoX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSKgoJbWluX3ByaWNlGAcgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIqCgltYXhfcHJpY2UYCCABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEhgKC3NhbGVzX2NvdW50GAkgASgFQgPgQQMSGwoOZmF2b3JpdGVfY291bnQYCiABKAVCA+BBAxIgCg5yYXRpbmdfYXZlcmFnZRgLIAEoAkID4EEDSACIAQESGQoMcmV2aWV3X2NvdW50GAwgASgFQgPgQQMSOgoHZ2FsbGVyeRgNIAMoCzIkLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdEltYWdlQgPgQQMSSQoLZGVzY3JpcHRpb24YDiADKAsyLy5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3REZXNjcmlwdGlvbkJsb2NrQgPgQQMSNQoEYXhlcxgPIAMoCzIiLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuT3B0aW9uQXhpc0ID4EEDEi4KBHNrdXMYECADKAsyGy5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlNrdUID4EEDEj0KCGhhc2h0YWdzGBEgAygLMiYuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0SGFzaHRhZ0ID4EEDEjQKC2NyZWF0ZV90aW1lGBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjQKC3VwZGF0ZV90aW1lGBMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDQhEKD19yYXRpbmdfYXZlcmFnZSL8AQoPQ29sbGVjdGlvbklucHV0Ej8KBGtpbmQYASABKA4yLC5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkNvbGxlY3Rpb25LaW5kQgPgQQISFwoEbmFtZRgCIAEoCUIJ4EECkrUYAhBkEjoKC3J1bGVfZmlsdGVyGAMgASgLMiUuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0RmlsdGVyEjYKCXJ1bGVfc29ydBgEIAEoDjIjLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdFNvcnQSGwoLcHJvZHVjdF9pZHMYBSADKAlCBpK1GAIIZCLvAgoKQ29sbGVjdGlvbhIPCgJpZBgBIAEoCUID4EEDEjoKBGtpbmQYAiABKA4yLC5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkNvbGxlY3Rpb25LaW5kEgwKBG5hbWUYAyABKAkSOgoLcnVsZV9maWx0ZXIYBCABKAsyJS5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RGaWx0ZXISNgoJcnVsZV9zb3J0GAUgASgOMiMuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0U29ydBITCgtwcm9kdWN0X2lkcxgGIAMoCRIRCgRldGFnGAcgASgJQgPgQQMSNAoLY3JlYXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSNAoLdXBkYXRlX3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMiPwoWTGlzdENvbGxlY3Rpb25zUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJxChdMaXN0Q29sbGVjdGlvbnNSZXNwb25zZRI9Cgtjb2xsZWN0aW9ucxgBIAMoCzIoLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuQ29sbGVjdGlvbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiMgoUR2V0Q29sbGVjdGlvblJlcXVlc3QSGgoNY29sbGVjdGlvbl9pZBgBIAEoCUID4EECIlUKFUdldENvbGxlY3Rpb25SZXNwb25zZRI8Cgpjb2xsZWN0aW9uGAEgASgLMiguaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5Db2xsZWN0aW9uImEKF0NyZWF0ZUNvbGxlY3Rpb25SZXF1ZXN0EkYKCmNvbGxlY3Rpb24YASABKAsyLS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkNvbGxlY3Rpb25JbnB1dEID4EECIlgKGENyZWF0ZUNvbGxlY3Rpb25SZXNwb25zZRI8Cgpjb2xsZWN0aW9uGAEgASgLMiguaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5Db2xsZWN0aW9uIpABChdVcGRhdGVDb2xsZWN0aW9uUmVxdWVzdBIaCg1jb2xsZWN0aW9uX2lkGAEgASgJQgPgQQISEQoEZXRhZxgCIAEoCUID4EECEkYKCmNvbGxlY3Rpb24YAyABKAsyLS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkNvbGxlY3Rpb25JbnB1dEID4EECIlgKGFVwZGF0ZUNvbGxlY3Rpb25SZXNwb25zZRI8Cgpjb2xsZWN0aW9uGAEgASgLMiguaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5Db2xsZWN0aW9uIkgKF0RlbGV0ZUNvbGxlY3Rpb25SZXF1ZXN0EhoKDWNvbGxlY3Rpb25faWQYASABKAlCA+BBAhIRCgRldGFnGAIgASgJQgPgQQIiGgoYRGVsZXRlQ29sbGVjdGlvblJlc3BvbnNlKmcKDkNvbGxlY3Rpb25LaW5kEh8KG0NPTExFQ1RJT05fS0lORF9VTlNQRUNJRklFRBAAEhgKFENPTExFQ1RJT05fS0lORF9SVUxFEAESGgoWQ09MTEVDVElPTl9LSU5EX01BTlVBTBACMroJChNDYXRhbG9nQWRtaW5TZXJ2aWNlEnoKDExpc3RQcm9kdWN0cxIxLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuTGlzdFByb2R1Y3RzUmVxdWVzdBoyLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuTGlzdFByb2R1Y3RzUmVzcG9uc2UiA5ACARJ0CgpHZXRQcm9kdWN0Ei8uaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5HZXRQcm9kdWN0UmVxdWVzdBowLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0UHJvZHVjdFJlc3BvbnNlIgOQAgESgwEKD0dldFByb2R1Y3RTdGF0cxI0Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0UHJvZHVjdFN0YXRzUmVxdWVzdBo1Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0UHJvZHVjdFN0YXRzUmVzcG9uc2UiA5ACARKPAQoTR2V0RXZpZGVuY2VTbmFwc2hvdBI4Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0RXZpZGVuY2VTbmFwc2hvdFJlcXVlc3QaOS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkdldEV2aWRlbmNlU25hcHNob3RSZXNwb25zZSIDkAIBEoMBCg9MaXN0Q29sbGVjdGlvbnMSNC5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkxpc3RDb2xsZWN0aW9uc1JlcXVlc3QaNS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkxpc3RDb2xsZWN0aW9uc1Jlc3BvbnNlIgOQAgESfQoNR2V0Q29sbGVjdGlvbhIyLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0Q29sbGVjdGlvblJlcXVlc3QaMy5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkdldENvbGxlY3Rpb25SZXNwb25zZSIDkAIBEoEBChBDcmVhdGVDb2xsZWN0aW9uEjUuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5DcmVhdGVDb2xsZWN0aW9uUmVxdWVzdBo2Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuQ3JlYXRlQ29sbGVjdGlvblJlc3BvbnNlEoYBChBVcGRhdGVDb2xsZWN0aW9uEjUuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5VcGRhdGVDb2xsZWN0aW9uUmVxdWVzdBo2Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuVXBkYXRlQ29sbGVjdGlvblJlc3BvbnNlIgOQAgIShgEKEERlbGV0ZUNvbGxlY3Rpb24SNS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkRlbGV0ZUNvbGxlY3Rpb25SZXF1ZXN0GjYuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5EZWxldGVDb2xsZWN0aW9uUmVzcG9uc2UiA5ACAmIGcHJvdG8z",
-		[
-			file_google_api_field_behavior,
-			file_google_protobuf_timestamp,
-			file_google_type_money,
-			file_hawkr_catalog_v1alpha1_catalog,
-			file_hawkr_common_v1alpha1_image,
-			file_hawkr_common_v1alpha1_limits,
-		],
-	);
+export const file_hawkr_admin_catalog_v1alpha1_catalog: GenFile = /*@__PURE__*/
+  fileDesc("CipoYXdrci9hZG1pbi9jYXRhbG9nL3YxYWxwaGExL2NhdGFsb2cucHJvdG8SHGhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEinAEKE0xpc3RQcm9kdWN0c1JlcXVlc3QSFQoFcXVlcnkYASABKAlCBpK1GAIQZBIQCghzdG9yZV9pZBgCIAEoCRIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCRI1CgZzdGF0dXMYBSABKA4yJS5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RTdGF0dXMiiAEKFExpc3RQcm9kdWN0c1Jlc3BvbnNlEj4KCHByb2R1Y3RzGAEgAygLMiwuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0U3VtbWFyeRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSFwoKdG90YWxfc2l6ZRgDIAEoBUID4EEDIioKFkdldFByb2R1Y3RTdGF0c1JlcXVlc3QSEAoIc3RvcmVfaWQYASABKAkikQEKF0dldFByb2R1Y3RTdGF0c1Jlc3BvbnNlEhsKDnRvdGFsX3Byb2R1Y3RzGAEgASgFQgPgQQMSGwoOZHJhZnRfcHJvZHVjdHMYAiABKAVCA+BBAxIcCg9hY3RpdmVfcHJvZHVjdHMYAyABKAVCA+BBAxIeChFhcmNoaXZlZF9wcm9kdWN0cxgEIAEoBUID4EEDIiwKEUdldFByb2R1Y3RSZXF1ZXN0EhcKCnByb2R1Y3RfaWQYASABKAlCA+BBAiJMChJHZXRQcm9kdWN0UmVzcG9uc2USNgoHcHJvZHVjdBgBIAEoCzIlLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdCI2ChpHZXRFdmlkZW5jZVNuYXBzaG90UmVxdWVzdBIYCgtzbmFwc2hvdF9pZBgBIAEoCUID4EECIl8KG0dldEV2aWRlbmNlU25hcHNob3RSZXNwb25zZRJACghzbmFwc2hvdBgBIAEoCzIuLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuRXZpZGVuY2VTbmFwc2hvdCL0BAoQRXZpZGVuY2VTbmFwc2hvdBIYCgtzbmFwc2hvdF9pZBgBIAEoCUID4EEIEhcKCnByb2R1Y3RfaWQYAiABKAlCA+BBCBIVCghzdG9yZV9pZBgDIAEoCUID4EEDEhwKD2NvbnRlbnRfdmVyc2lvbhgEIAEoA0ID4EEDEjQKC2NhcHR1cmVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEhIKBXRpdGxlGAYgASgJQgPgQQMSGAoLY2F0ZWdvcnlfaWQYByABKAlCA+BBAxIqCgltaW5fcHJpY2UYCCABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEioKCW1heF9wcmljZRgJIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSQQoHZ2FsbGVyeRgKIAMoCzIrLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuRXZpZGVuY2VJbWFnZUID4EEDEkUKC2Rlc2NyaXB0aW9uGAsgAygLMisuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5FdmlkZW5jZUJsb2NrQgPgQQMSNQoEYXhlcxgMIAMoCzIiLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuT3B0aW9uQXhpc0ID4EEDEjwKBHNrdXMYDSADKAsyKS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkV2aWRlbmNlU2t1QgPgQQMSPQoIaGFzaHRhZ3MYDiADKAsyJi5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RIYXNodGFnQgPgQQMiXwoNRXZpZGVuY2VJbWFnZRIeChFvcmlnaW5hbF9hc3NldF9pZBgBIAEoCUID4EEDEhwKD3NlY3VyZV9hc3NldF9pZBgCIAEoCUID4EEDEhAKA2FsdBgDIAEoCUID4EEDIuoBCg1FdmlkZW5jZUJsb2NrEhgKCXBhcmFncmFwaBgBIAEoCUID4EEDSAASQQoFaW1hZ2UYAiABKAsyKy5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkV2aWRlbmNlSW1hZ2VCA+BBA0gAEj4KC2J1bGxldF9saXN0GAMgASgLMiIuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5CdWxsZXRMaXN0QgPgQQNIABIzCgV0YWJsZRgEIAEoCzIdLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuVGFibGVCA+BBA0gAQgcKBWJsb2NrIpQBCgtFdmlkZW5jZVNrdRIUCgdvcHRpb24xGAEgASgJQgPgQQMSFAoHb3B0aW9uMhgCIAEoCUID4EEDEiYKBXByaWNlGAMgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIxChBjb21wYXJlX2F0X3ByaWNlGAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAyKlAwoOUHJvZHVjdFN1bW1hcnkSDwoCaWQYASABKAlCA+BBCBIVCghzdG9yZV9pZBgCIAEoCUID4EEDEhIKBXRpdGxlGAMgASgJQgPgQQMSOgoGc3RhdHVzGAQgASgOMiUuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0U3RhdHVzQgPgQQMSNgoLY292ZXJfaW1hZ2UYBSABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2VCA+BBAxIqCgltaW5fcHJpY2UYBiABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEioKCW1heF9wcmljZRgHIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSOwoSZmlyc3RfcHVibGlzaF90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjQKC2NyZWF0ZV90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEhgKC2NhdGVnb3J5X2lkGAogASgJQgPgQQMi0AYKB1Byb2R1Y3QSDwoCaWQYASABKAlCA+BBCBIVCghzdG9yZV9pZBgCIAEoCUID4EEDEhgKC2NhdGVnb3J5X2lkGAMgASgJQgPgQQMSEgoFdGl0bGUYBCABKAlCA+BBAxI6CgZzdGF0dXMYBSABKA4yJS5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RTdGF0dXNCA+BBAxI7ChJmaXJzdF9wdWJsaXNoX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSKgoJbWluX3ByaWNlGAcgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIqCgltYXhfcHJpY2UYCCABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEhgKC3NhbGVzX2NvdW50GAkgASgFQgPgQQMSGwoOZmF2b3JpdGVfY291bnQYCiABKAVCA+BBAxIgCg5yYXRpbmdfYXZlcmFnZRgLIAEoAkID4EEDSACIAQESGQoMcmV2aWV3X2NvdW50GAwgASgFQgPgQQMSOgoHZ2FsbGVyeRgNIAMoCzIkLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdEltYWdlQgPgQQMSSQoLZGVzY3JpcHRpb24YDiADKAsyLy5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3REZXNjcmlwdGlvbkJsb2NrQgPgQQMSNQoEYXhlcxgPIAMoCzIiLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuT3B0aW9uQXhpc0ID4EEDEi4KBHNrdXMYECADKAsyGy5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlNrdUID4EEDEj0KCGhhc2h0YWdzGBEgAygLMiYuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0SGFzaHRhZ0ID4EEDEjQKC2NyZWF0ZV90aW1lGBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjQKC3VwZGF0ZV90aW1lGBMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDQhEKD19yYXRpbmdfYXZlcmFnZSL8AQoPQ29sbGVjdGlvbklucHV0Ej8KBGtpbmQYASABKA4yLC5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkNvbGxlY3Rpb25LaW5kQgPgQQISFwoEbmFtZRgCIAEoCUIJ4EECkrUYAhBkEjoKC3J1bGVfZmlsdGVyGAMgASgLMiUuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0RmlsdGVyEjYKCXJ1bGVfc29ydBgEIAEoDjIjLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdFNvcnQSGwoLcHJvZHVjdF9pZHMYBSADKAlCBpK1GAIIZCLvAgoKQ29sbGVjdGlvbhIPCgJpZBgBIAEoCUID4EEDEjoKBGtpbmQYAiABKA4yLC5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkNvbGxlY3Rpb25LaW5kEgwKBG5hbWUYAyABKAkSOgoLcnVsZV9maWx0ZXIYBCABKAsyJS5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RGaWx0ZXISNgoJcnVsZV9zb3J0GAUgASgOMiMuaGF3a3IuY2F0YWxvZy52MWFscGhhMS5Qcm9kdWN0U29ydBITCgtwcm9kdWN0X2lkcxgGIAMoCRIRCgRldGFnGAcgASgJQgPgQQMSNAoLY3JlYXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSNAoLdXBkYXRlX3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMiPwoWTGlzdENvbGxlY3Rpb25zUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJxChdMaXN0Q29sbGVjdGlvbnNSZXNwb25zZRI9Cgtjb2xsZWN0aW9ucxgBIAMoCzIoLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuQ29sbGVjdGlvbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiMgoUR2V0Q29sbGVjdGlvblJlcXVlc3QSGgoNY29sbGVjdGlvbl9pZBgBIAEoCUID4EECIlUKFUdldENvbGxlY3Rpb25SZXNwb25zZRI8Cgpjb2xsZWN0aW9uGAEgASgLMiguaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5Db2xsZWN0aW9uImEKF0NyZWF0ZUNvbGxlY3Rpb25SZXF1ZXN0EkYKCmNvbGxlY3Rpb24YASABKAsyLS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkNvbGxlY3Rpb25JbnB1dEID4EECIlgKGENyZWF0ZUNvbGxlY3Rpb25SZXNwb25zZRI8Cgpjb2xsZWN0aW9uGAEgASgLMiguaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5Db2xsZWN0aW9uIpABChdVcGRhdGVDb2xsZWN0aW9uUmVxdWVzdBIaCg1jb2xsZWN0aW9uX2lkGAEgASgJQgPgQQISEQoEZXRhZxgCIAEoCUID4EECEkYKCmNvbGxlY3Rpb24YAyABKAsyLS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkNvbGxlY3Rpb25JbnB1dEID4EECIlgKGFVwZGF0ZUNvbGxlY3Rpb25SZXNwb25zZRI8Cgpjb2xsZWN0aW9uGAEgASgLMiguaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5Db2xsZWN0aW9uIkgKF0RlbGV0ZUNvbGxlY3Rpb25SZXF1ZXN0EhoKDWNvbGxlY3Rpb25faWQYASABKAlCA+BBAhIRCgRldGFnGAIgASgJQgPgQQIiGgoYRGVsZXRlQ29sbGVjdGlvblJlc3BvbnNlKmcKDkNvbGxlY3Rpb25LaW5kEh8KG0NPTExFQ1RJT05fS0lORF9VTlNQRUNJRklFRBAAEhgKFENPTExFQ1RJT05fS0lORF9SVUxFEAESGgoWQ09MTEVDVElPTl9LSU5EX01BTlVBTBACMroJChNDYXRhbG9nQWRtaW5TZXJ2aWNlEnoKDExpc3RQcm9kdWN0cxIxLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuTGlzdFByb2R1Y3RzUmVxdWVzdBoyLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuTGlzdFByb2R1Y3RzUmVzcG9uc2UiA5ACARJ0CgpHZXRQcm9kdWN0Ei8uaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5HZXRQcm9kdWN0UmVxdWVzdBowLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0UHJvZHVjdFJlc3BvbnNlIgOQAgESgwEKD0dldFByb2R1Y3RTdGF0cxI0Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0UHJvZHVjdFN0YXRzUmVxdWVzdBo1Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0UHJvZHVjdFN0YXRzUmVzcG9uc2UiA5ACARKPAQoTR2V0RXZpZGVuY2VTbmFwc2hvdBI4Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0RXZpZGVuY2VTbmFwc2hvdFJlcXVlc3QaOS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkdldEV2aWRlbmNlU25hcHNob3RSZXNwb25zZSIDkAIBEoMBCg9MaXN0Q29sbGVjdGlvbnMSNC5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkxpc3RDb2xsZWN0aW9uc1JlcXVlc3QaNS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkxpc3RDb2xsZWN0aW9uc1Jlc3BvbnNlIgOQAgESfQoNR2V0Q29sbGVjdGlvbhIyLmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuR2V0Q29sbGVjdGlvblJlcXVlc3QaMy5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkdldENvbGxlY3Rpb25SZXNwb25zZSIDkAIBEoEBChBDcmVhdGVDb2xsZWN0aW9uEjUuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5DcmVhdGVDb2xsZWN0aW9uUmVxdWVzdBo2Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuQ3JlYXRlQ29sbGVjdGlvblJlc3BvbnNlEoYBChBVcGRhdGVDb2xsZWN0aW9uEjUuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5VcGRhdGVDb2xsZWN0aW9uUmVxdWVzdBo2Lmhhd2tyLmFkbWluLmNhdGFsb2cudjFhbHBoYTEuVXBkYXRlQ29sbGVjdGlvblJlc3BvbnNlIgOQAgIShgEKEERlbGV0ZUNvbGxlY3Rpb24SNS5oYXdrci5hZG1pbi5jYXRhbG9nLnYxYWxwaGExLkRlbGV0ZUNvbGxlY3Rpb25SZXF1ZXN0GjYuaGF3a3IuYWRtaW4uY2F0YWxvZy52MWFscGhhMS5EZWxldGVDb2xsZWN0aW9uUmVzcG9uc2UiA5ACAmIGcHJvdG8z", [file_google_api_field_behavior, file_google_protobuf_timestamp, file_google_type_money, file_hawkr_catalog_v1alpha1_catalog, file_hawkr_common_v1alpha1_image, file_hawkr_common_v1alpha1_limits]);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.ListProductsRequest
  */
-export type ListProductsRequest =
-	Message<"hawkr.admin.catalog.v1alpha1.ListProductsRequest"> & {
-		/**
-		 * 關鍵字，比對標題、描述、標籤、分類與選項；去頭尾空白後空的是不篩選。
-		 *
-		 * @generated from field: string query = 1;
-		 */
-		query: string;
+export type ListProductsRequest = Message<"hawkr.admin.catalog.v1alpha1.ListProductsRequest"> & {
+  /**
+   * 關鍵字，比對標題、描述、標籤、分類與選項；去頭尾空白後空的是不篩選。
+   *
+   * @generated from field: string query = 1;
+   */
+  query: string;
 
-		/**
-		 * 只列這家店的商品；空是不篩選。
-		 *
-		 * @generated from field: string store_id = 2;
-		 */
-		storeId: string;
+  /**
+   * 只列這家店的商品；空是不篩選。
+   *
+   * @generated from field: string store_id = 2;
+   */
+  storeId: string;
 
-		/**
-		 * 預設 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 3;
-		 */
-		pageSize: number;
+  /**
+   * 預設 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 3;
+   */
+  pageSize: number;
 
-		/**
-		 * page_token 與 query、store_id 綁定。
-		 *
-		 * @generated from field: string page_token = 4;
-		 */
-		pageToken: string;
+  /**
+   * page_token 與 query、store_id 綁定。
+   *
+   * @generated from field: string page_token = 4;
+   */
+  pageToken: string;
 
-		/**
-		 * @generated from field: hawkr.catalog.v1alpha1.ProductStatus status = 5;
-		 */
-		status: ProductStatus;
-	};
+  /**
+   * @generated from field: hawkr.catalog.v1alpha1.ProductStatus status = 5;
+   */
+  status: ProductStatus;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.ListProductsRequest.
  * Use `create(ListProductsRequestSchema)` to create a new message.
  */
-export const ListProductsRequestSchema: GenMessage<ListProductsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 0);
+export const ListProductsRequestSchema: GenMessage<ListProductsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 0);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.ListProductsResponse
  */
-export type ListProductsResponse =
-	Message<"hawkr.admin.catalog.v1alpha1.ListProductsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.catalog.v1alpha1.ProductSummary products = 1;
-		 */
-		products: ProductSummary[];
+export type ListProductsResponse = Message<"hawkr.admin.catalog.v1alpha1.ListProductsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.catalog.v1alpha1.ProductSummary products = 1;
+   */
+  products: ProductSummary[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
 
-		/**
-		 * 符合條件的商品總數；每一頁都回（不隨游標變），不是上限也不是估計。
-		 *
-		 * @generated from field: int32 total_size = 3;
-		 */
-		totalSize: number;
-	};
+  /**
+   * 符合條件的商品總數；每一頁都回（不隨游標變），不是上限也不是估計。
+   *
+   * @generated from field: int32 total_size = 3;
+   */
+  totalSize: number;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.ListProductsResponse.
  * Use `create(ListProductsResponseSchema)` to create a new message.
  */
-export const ListProductsResponseSchema: GenMessage<ListProductsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 1);
+export const ListProductsResponseSchema: GenMessage<ListProductsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 1);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.GetProductStatsRequest
  */
-export type GetProductStatsRequest =
-	Message<"hawkr.admin.catalog.v1alpha1.GetProductStatsRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type GetProductStatsRequest = Message<"hawkr.admin.catalog.v1alpha1.GetProductStatsRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.GetProductStatsRequest.
  * Use `create(GetProductStatsRequestSchema)` to create a new message.
  */
-export const GetProductStatsRequestSchema: GenMessage<GetProductStatsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 2);
+export const GetProductStatsRequestSchema: GenMessage<GetProductStatsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 2);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.GetProductStatsResponse
  */
-export type GetProductStatsResponse =
-	Message<"hawkr.admin.catalog.v1alpha1.GetProductStatsResponse"> & {
-		/**
-		 * @generated from field: int32 total_products = 1;
-		 */
-		totalProducts: number;
+export type GetProductStatsResponse = Message<"hawkr.admin.catalog.v1alpha1.GetProductStatsResponse"> & {
+  /**
+   * @generated from field: int32 total_products = 1;
+   */
+  totalProducts: number;
 
-		/**
-		 * @generated from field: int32 draft_products = 2;
-		 */
-		draftProducts: number;
+  /**
+   * @generated from field: int32 draft_products = 2;
+   */
+  draftProducts: number;
 
-		/**
-		 * @generated from field: int32 active_products = 3;
-		 */
-		activeProducts: number;
+  /**
+   * @generated from field: int32 active_products = 3;
+   */
+  activeProducts: number;
 
-		/**
-		 * @generated from field: int32 archived_products = 4;
-		 */
-		archivedProducts: number;
-	};
+  /**
+   * @generated from field: int32 archived_products = 4;
+   */
+  archivedProducts: number;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.GetProductStatsResponse.
  * Use `create(GetProductStatsResponseSchema)` to create a new message.
  */
-export const GetProductStatsResponseSchema: GenMessage<GetProductStatsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 3);
+export const GetProductStatsResponseSchema: GenMessage<GetProductStatsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 3);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.GetProductRequest
  */
-export type GetProductRequest =
-	Message<"hawkr.admin.catalog.v1alpha1.GetProductRequest"> & {
-		/**
-		 * @generated from field: string product_id = 1;
-		 */
-		productId: string;
-	};
+export type GetProductRequest = Message<"hawkr.admin.catalog.v1alpha1.GetProductRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.GetProductRequest.
  * Use `create(GetProductRequestSchema)` to create a new message.
  */
-export const GetProductRequestSchema: GenMessage<GetProductRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 4);
+export const GetProductRequestSchema: GenMessage<GetProductRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 4);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.GetProductResponse
  */
-export type GetProductResponse =
-	Message<"hawkr.admin.catalog.v1alpha1.GetProductResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.catalog.v1alpha1.Product product = 1;
-		 */
-		product?: Product | undefined;
-	};
+export type GetProductResponse = Message<"hawkr.admin.catalog.v1alpha1.GetProductResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.catalog.v1alpha1.Product product = 1;
+   */
+  product?: Product | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.GetProductResponse.
  * Use `create(GetProductResponseSchema)` to create a new message.
  */
-export const GetProductResponseSchema: GenMessage<GetProductResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 5);
+export const GetProductResponseSchema: GenMessage<GetProductResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 5);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest
  */
-export type GetEvidenceSnapshotRequest =
-	Message<"hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest"> & {
-		/**
-		 * @generated from field: string snapshot_id = 1;
-		 */
-		snapshotId: string;
-	};
+export type GetEvidenceSnapshotRequest = Message<"hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest"> & {
+  /**
+   * @generated from field: string snapshot_id = 1;
+   */
+  snapshotId: string;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotRequest.
  * Use `create(GetEvidenceSnapshotRequestSchema)` to create a new message.
  */
-export const GetEvidenceSnapshotRequestSchema: GenMessage<GetEvidenceSnapshotRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 6);
+export const GetEvidenceSnapshotRequestSchema: GenMessage<GetEvidenceSnapshotRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 6);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse
  */
-export type GetEvidenceSnapshotResponse =
-	Message<"hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot snapshot = 1;
-		 */
-		snapshot?: EvidenceSnapshot | undefined;
-	};
+export type GetEvidenceSnapshotResponse = Message<"hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.catalog.v1alpha1.EvidenceSnapshot snapshot = 1;
+   */
+  snapshot?: EvidenceSnapshot | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.GetEvidenceSnapshotResponse.
  * Use `create(GetEvidenceSnapshotResponseSchema)` to create a new message.
  */
-export const GetEvidenceSnapshotResponseSchema: GenMessage<GetEvidenceSnapshotResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 7);
+export const GetEvidenceSnapshotResponseSchema: GenMessage<GetEvidenceSnapshotResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 7);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.EvidenceSnapshot
  */
-export type EvidenceSnapshot =
-	Message<"hawkr.admin.catalog.v1alpha1.EvidenceSnapshot"> & {
-		/**
-		 * @generated from field: string snapshot_id = 1;
-		 */
-		snapshotId: string;
+export type EvidenceSnapshot = Message<"hawkr.admin.catalog.v1alpha1.EvidenceSnapshot"> & {
+  /**
+   * @generated from field: string snapshot_id = 1;
+   */
+  snapshotId: string;
 
-		/**
-		 * @generated from field: string product_id = 2;
-		 */
-		productId: string;
+  /**
+   * @generated from field: string product_id = 2;
+   */
+  productId: string;
 
-		/**
-		 * @generated from field: string store_id = 3;
-		 */
-		storeId: string;
+  /**
+   * @generated from field: string store_id = 3;
+   */
+  storeId: string;
 
-		/**
-		 * @generated from field: int64 content_version = 4;
-		 */
-		contentVersion: bigint;
+  /**
+   * @generated from field: int64 content_version = 4;
+   */
+  contentVersion: bigint;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp captured_at = 5;
-		 */
-		capturedAt?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp captured_at = 5;
+   */
+  capturedAt?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: string title = 6;
-		 */
-		title: string;
+  /**
+   * @generated from field: string title = 6;
+   */
+  title: string;
 
-		/**
-		 * @generated from field: string category_id = 7;
-		 */
-		categoryId: string;
+  /**
+   * @generated from field: string category_id = 7;
+   */
+  categoryId: string;
 
-		/**
-		 * @generated from field: google.type.Money min_price = 8;
-		 */
-		minPrice?: Money | undefined;
+  /**
+   * @generated from field: google.type.Money min_price = 8;
+   */
+  minPrice?: Money | undefined;
 
-		/**
-		 * @generated from field: google.type.Money max_price = 9;
-		 */
-		maxPrice?: Money | undefined;
+  /**
+   * @generated from field: google.type.Money max_price = 9;
+   */
+  maxPrice?: Money | undefined;
 
-		/**
-		 * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceImage gallery = 10;
-		 */
-		gallery: EvidenceImage[];
+  /**
+   * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceImage gallery = 10;
+   */
+  gallery: EvidenceImage[];
 
-		/**
-		 * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceBlock description = 11;
-		 */
-		description: EvidenceBlock[];
+  /**
+   * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceBlock description = 11;
+   */
+  description: EvidenceBlock[];
 
-		/**
-		 * @generated from field: repeated hawkr.catalog.v1alpha1.OptionAxis axes = 12;
-		 */
-		axes: OptionAxis[];
+  /**
+   * @generated from field: repeated hawkr.catalog.v1alpha1.OptionAxis axes = 12;
+   */
+  axes: OptionAxis[];
 
-		/**
-		 * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceSku skus = 13;
-		 */
-		skus: EvidenceSku[];
+  /**
+   * @generated from field: repeated hawkr.admin.catalog.v1alpha1.EvidenceSku skus = 13;
+   */
+  skus: EvidenceSku[];
 
-		/**
-		 * @generated from field: repeated hawkr.catalog.v1alpha1.ProductHashtag hashtags = 14;
-		 */
-		hashtags: ProductHashtag[];
-	};
+  /**
+   * @generated from field: repeated hawkr.catalog.v1alpha1.ProductHashtag hashtags = 14;
+   */
+  hashtags: ProductHashtag[];
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.EvidenceSnapshot.
  * Use `create(EvidenceSnapshotSchema)` to create a new message.
  */
-export const EvidenceSnapshotSchema: GenMessage<EvidenceSnapshot> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 8);
+export const EvidenceSnapshotSchema: GenMessage<EvidenceSnapshot> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 8);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.EvidenceImage
  */
-export type EvidenceImage =
-	Message<"hawkr.admin.catalog.v1alpha1.EvidenceImage"> & {
-		/**
-		 * @generated from field: string original_asset_id = 1;
-		 */
-		originalAssetId: string;
+export type EvidenceImage = Message<"hawkr.admin.catalog.v1alpha1.EvidenceImage"> & {
+  /**
+   * @generated from field: string original_asset_id = 1;
+   */
+  originalAssetId: string;
 
-		/**
-		 * @generated from field: string secure_asset_id = 2;
-		 */
-		secureAssetId: string;
+  /**
+   * @generated from field: string secure_asset_id = 2;
+   */
+  secureAssetId: string;
 
-		/**
-		 * @generated from field: string alt = 3;
-		 */
-		alt: string;
-	};
+  /**
+   * @generated from field: string alt = 3;
+   */
+  alt: string;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.EvidenceImage.
  * Use `create(EvidenceImageSchema)` to create a new message.
  */
-export const EvidenceImageSchema: GenMessage<EvidenceImage> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 9);
+export const EvidenceImageSchema: GenMessage<EvidenceImage> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 9);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.EvidenceBlock
  */
-export type EvidenceBlock =
-	Message<"hawkr.admin.catalog.v1alpha1.EvidenceBlock"> & {
-		/**
-		 * @generated from oneof hawkr.admin.catalog.v1alpha1.EvidenceBlock.block
-		 */
-		block:
-			| {
-					/**
-					 * @generated from field: string paragraph = 1;
-					 */
-					value: string;
-					case: "paragraph";
-			  }
-			| {
-					/**
-					 * @generated from field: hawkr.admin.catalog.v1alpha1.EvidenceImage image = 2;
-					 */
-					value: EvidenceImage;
-					case: "image";
-			  }
-			| {
-					/**
-					 * @generated from field: hawkr.catalog.v1alpha1.BulletList bullet_list = 3;
-					 */
-					value: BulletList;
-					case: "bulletList";
-			  }
-			| {
-					/**
-					 * @generated from field: hawkr.catalog.v1alpha1.Table table = 4;
-					 */
-					value: Table;
-					case: "table";
-			  }
-			| { case: undefined; value?: undefined };
-	};
+export type EvidenceBlock = Message<"hawkr.admin.catalog.v1alpha1.EvidenceBlock"> & {
+  /**
+   * @generated from oneof hawkr.admin.catalog.v1alpha1.EvidenceBlock.block
+   */
+  block: {
+    /**
+     * @generated from field: string paragraph = 1;
+     */
+    value: string;
+    case: "paragraph";
+  } | {
+    /**
+     * @generated from field: hawkr.admin.catalog.v1alpha1.EvidenceImage image = 2;
+     */
+    value: EvidenceImage;
+    case: "image";
+  } | {
+    /**
+     * @generated from field: hawkr.catalog.v1alpha1.BulletList bullet_list = 3;
+     */
+    value: BulletList;
+    case: "bulletList";
+  } | {
+    /**
+     * @generated from field: hawkr.catalog.v1alpha1.Table table = 4;
+     */
+    value: Table;
+    case: "table";
+  } | { case: undefined; value?: undefined };
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.EvidenceBlock.
  * Use `create(EvidenceBlockSchema)` to create a new message.
  */
-export const EvidenceBlockSchema: GenMessage<EvidenceBlock> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 10);
+export const EvidenceBlockSchema: GenMessage<EvidenceBlock> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 10);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.EvidenceSku
  */
-export type EvidenceSku =
-	Message<"hawkr.admin.catalog.v1alpha1.EvidenceSku"> & {
-		/**
-		 * @generated from field: string option1 = 1;
-		 */
-		option1: string;
+export type EvidenceSku = Message<"hawkr.admin.catalog.v1alpha1.EvidenceSku"> & {
+  /**
+   * @generated from field: string option1 = 1;
+   */
+  option1: string;
 
-		/**
-		 * @generated from field: string option2 = 2;
-		 */
-		option2: string;
+  /**
+   * @generated from field: string option2 = 2;
+   */
+  option2: string;
 
-		/**
-		 * @generated from field: google.type.Money price = 3;
-		 */
-		price?: Money | undefined;
+  /**
+   * @generated from field: google.type.Money price = 3;
+   */
+  price?: Money | undefined;
 
-		/**
-		 * @generated from field: google.type.Money compare_at_price = 4;
-		 */
-		compareAtPrice?: Money | undefined;
-	};
+  /**
+   * @generated from field: google.type.Money compare_at_price = 4;
+   */
+  compareAtPrice?: Money | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.EvidenceSku.
  * Use `create(EvidenceSkuSchema)` to create a new message.
  */
-export const EvidenceSkuSchema: GenMessage<EvidenceSku> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 11);
+export const EvidenceSkuSchema: GenMessage<EvidenceSku> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 11);
 
 /**
  * ProductSummary 是後台列表的一列。
  *
  * @generated from message hawkr.admin.catalog.v1alpha1.ProductSummary
  */
-export type ProductSummary =
-	Message<"hawkr.admin.catalog.v1alpha1.ProductSummary"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type ProductSummary = Message<"hawkr.admin.catalog.v1alpha1.ProductSummary"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: string store_id = 2;
-		 */
-		storeId: string;
+  /**
+   * @generated from field: string store_id = 2;
+   */
+  storeId: string;
 
-		/**
-		 * @generated from field: string title = 3;
-		 */
-		title: string;
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
 
-		/**
-		 * @generated from field: hawkr.catalog.v1alpha1.ProductStatus status = 4;
-		 */
-		status: ProductStatus;
+  /**
+   * @generated from field: hawkr.catalog.v1alpha1.ProductStatus status = 4;
+   */
+  status: ProductStatus;
 
-		/**
-		 * @generated from field: hawkr.common.v1alpha1.Image cover_image = 5;
-		 */
-		coverImage?: Image | undefined;
+  /**
+   * @generated from field: hawkr.common.v1alpha1.Image cover_image = 5;
+   */
+  coverImage?: Image | undefined;
 
-		/**
-		 * @generated from field: google.type.Money min_price = 6;
-		 */
-		minPrice?: Money | undefined;
+  /**
+   * @generated from field: google.type.Money min_price = 6;
+   */
+  minPrice?: Money | undefined;
 
-		/**
-		 * @generated from field: google.type.Money max_price = 7;
-		 */
-		maxPrice?: Money | undefined;
+  /**
+   * @generated from field: google.type.Money max_price = 7;
+   */
+  maxPrice?: Money | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp first_publish_time = 8;
-		 */
-		firstPublishTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp first_publish_time = 8;
+   */
+  firstPublishTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp create_time = 9;
-		 */
-		createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 9;
+   */
+  createTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: string category_id = 10;
-		 */
-		categoryId: string;
-	};
+  /**
+   * @generated from field: string category_id = 10;
+   */
+  categoryId: string;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.ProductSummary.
  * Use `create(ProductSummarySchema)` to create a new message.
  */
-export const ProductSummarySchema: GenMessage<ProductSummary> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 12);
+export const ProductSummarySchema: GenMessage<ProductSummary> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 12);
 
 /**
  * Product 是後台看到的商品完整內容。沒有 etag：後台不寫入。
@@ -533,443 +470,419 @@ export const ProductSummarySchema: GenMessage<ProductSummary> =
  * @generated from message hawkr.admin.catalog.v1alpha1.Product
  */
 export type Product = Message<"hawkr.admin.catalog.v1alpha1.Product"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * @generated from field: string store_id = 2;
-	 */
-	storeId: string;
+  /**
+   * @generated from field: string store_id = 2;
+   */
+  storeId: string;
 
-	/**
-	 * @generated from field: string category_id = 3;
-	 */
-	categoryId: string;
+  /**
+   * @generated from field: string category_id = 3;
+   */
+  categoryId: string;
 
-	/**
-	 * @generated from field: string title = 4;
-	 */
-	title: string;
+  /**
+   * @generated from field: string title = 4;
+   */
+  title: string;
 
-	/**
-	 * @generated from field: hawkr.catalog.v1alpha1.ProductStatus status = 5;
-	 */
-	status: ProductStatus;
+  /**
+   * @generated from field: hawkr.catalog.v1alpha1.ProductStatus status = 5;
+   */
+  status: ProductStatus;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp first_publish_time = 6;
-	 */
-	firstPublishTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp first_publish_time = 6;
+   */
+  firstPublishTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.type.Money min_price = 7;
-	 */
-	minPrice?: Money | undefined;
+  /**
+   * @generated from field: google.type.Money min_price = 7;
+   */
+  minPrice?: Money | undefined;
 
-	/**
-	 * @generated from field: google.type.Money max_price = 8;
-	 */
-	maxPrice?: Money | undefined;
+  /**
+   * @generated from field: google.type.Money max_price = 8;
+   */
+  maxPrice?: Money | undefined;
 
-	/**
-	 * @generated from field: int32 sales_count = 9;
-	 */
-	salesCount: number;
+  /**
+   * @generated from field: int32 sales_count = 9;
+   */
+  salesCount: number;
 
-	/**
-	 * @generated from field: int32 favorite_count = 10;
-	 */
-	favoriteCount: number;
+  /**
+   * @generated from field: int32 favorite_count = 10;
+   */
+  favoriteCount: number;
 
-	/**
-	 * @generated from field: optional float rating_average = 11;
-	 */
-	ratingAverage?: number | undefined;
+  /**
+   * @generated from field: optional float rating_average = 11;
+   */
+  ratingAverage?: number | undefined;
 
-	/**
-	 * @generated from field: int32 review_count = 12;
-	 */
-	reviewCount: number;
+  /**
+   * @generated from field: int32 review_count = 12;
+   */
+  reviewCount: number;
 
-	/**
-	 * @generated from field: repeated hawkr.catalog.v1alpha1.ProductImage gallery = 13;
-	 */
-	gallery: ProductImage[];
+  /**
+   * @generated from field: repeated hawkr.catalog.v1alpha1.ProductImage gallery = 13;
+   */
+  gallery: ProductImage[];
 
-	/**
-	 * @generated from field: repeated hawkr.catalog.v1alpha1.ProductDescriptionBlock description = 14;
-	 */
-	description: ProductDescriptionBlock[];
+  /**
+   * @generated from field: repeated hawkr.catalog.v1alpha1.ProductDescriptionBlock description = 14;
+   */
+  description: ProductDescriptionBlock[];
 
-	/**
-	 * @generated from field: repeated hawkr.catalog.v1alpha1.OptionAxis axes = 15;
-	 */
-	axes: OptionAxis[];
+  /**
+   * @generated from field: repeated hawkr.catalog.v1alpha1.OptionAxis axes = 15;
+   */
+  axes: OptionAxis[];
 
-	/**
-	 * @generated from field: repeated hawkr.catalog.v1alpha1.Sku skus = 16;
-	 */
-	skus: Sku[];
+  /**
+   * @generated from field: repeated hawkr.catalog.v1alpha1.Sku skus = 16;
+   */
+  skus: Sku[];
 
-	/**
-	 * @generated from field: repeated hawkr.catalog.v1alpha1.ProductHashtag hashtags = 17;
-	 */
-	hashtags: ProductHashtag[];
+  /**
+   * @generated from field: repeated hawkr.catalog.v1alpha1.ProductHashtag hashtags = 17;
+   */
+  hashtags: ProductHashtag[];
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 18;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 18;
+   */
+  createTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp update_time = 19;
-	 */
-	updateTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 19;
+   */
+  updateTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.Product.
  * Use `create(ProductSchema)` to create a new message.
  */
-export const ProductSchema: GenMessage<Product> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 13);
+export const ProductSchema: GenMessage<Product> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 13);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.CollectionInput
  */
-export type CollectionInput =
-	Message<"hawkr.admin.catalog.v1alpha1.CollectionInput"> & {
-		/**
-		 * @generated from field: hawkr.admin.catalog.v1alpha1.CollectionKind kind = 1;
-		 */
-		kind: CollectionKind;
+export type CollectionInput = Message<"hawkr.admin.catalog.v1alpha1.CollectionInput"> & {
+  /**
+   * @generated from field: hawkr.admin.catalog.v1alpha1.CollectionKind kind = 1;
+   */
+  kind: CollectionKind;
 
-		/**
-		 * @generated from field: string name = 2;
-		 */
-		name: string;
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
 
-		/**
-		 * @generated from field: hawkr.catalog.v1alpha1.ProductFilter rule_filter = 3;
-		 */
-		ruleFilter?: ProductFilter | undefined;
+  /**
+   * @generated from field: hawkr.catalog.v1alpha1.ProductFilter rule_filter = 3;
+   */
+  ruleFilter?: ProductFilter | undefined;
 
-		/**
-		 * @generated from field: hawkr.catalog.v1alpha1.ProductSort rule_sort = 4;
-		 */
-		ruleSort: ProductSort;
+  /**
+   * @generated from field: hawkr.catalog.v1alpha1.ProductSort rule_sort = 4;
+   */
+  ruleSort: ProductSort;
 
-		/**
-		 * @generated from field: repeated string product_ids = 5;
-		 */
-		productIds: string[];
-	};
+  /**
+   * @generated from field: repeated string product_ids = 5;
+   */
+  productIds: string[];
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.CollectionInput.
  * Use `create(CollectionInputSchema)` to create a new message.
  */
-export const CollectionInputSchema: GenMessage<CollectionInput> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 14);
+export const CollectionInputSchema: GenMessage<CollectionInput> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 14);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.Collection
  */
 export type Collection = Message<"hawkr.admin.catalog.v1alpha1.Collection"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * @generated from field: hawkr.admin.catalog.v1alpha1.CollectionKind kind = 2;
-	 */
-	kind: CollectionKind;
+  /**
+   * @generated from field: hawkr.admin.catalog.v1alpha1.CollectionKind kind = 2;
+   */
+  kind: CollectionKind;
 
-	/**
-	 * @generated from field: string name = 3;
-	 */
-	name: string;
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
 
-	/**
-	 * @generated from field: hawkr.catalog.v1alpha1.ProductFilter rule_filter = 4;
-	 */
-	ruleFilter?: ProductFilter | undefined;
+  /**
+   * @generated from field: hawkr.catalog.v1alpha1.ProductFilter rule_filter = 4;
+   */
+  ruleFilter?: ProductFilter | undefined;
 
-	/**
-	 * @generated from field: hawkr.catalog.v1alpha1.ProductSort rule_sort = 5;
-	 */
-	ruleSort: ProductSort;
+  /**
+   * @generated from field: hawkr.catalog.v1alpha1.ProductSort rule_sort = 5;
+   */
+  ruleSort: ProductSort;
 
-	/**
-	 * @generated from field: repeated string product_ids = 6;
-	 */
-	productIds: string[];
+  /**
+   * @generated from field: repeated string product_ids = 6;
+   */
+  productIds: string[];
 
-	/**
-	 * @generated from field: string etag = 7;
-	 */
-	etag: string;
+  /**
+   * @generated from field: string etag = 7;
+   */
+  etag: string;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 8;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 8;
+   */
+  createTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp update_time = 9;
-	 */
-	updateTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 9;
+   */
+  updateTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.Collection.
  * Use `create(CollectionSchema)` to create a new message.
  */
-export const CollectionSchema: GenMessage<Collection> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 15);
+export const CollectionSchema: GenMessage<Collection> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 15);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.ListCollectionsRequest
  */
-export type ListCollectionsRequest =
-	Message<"hawkr.admin.catalog.v1alpha1.ListCollectionsRequest"> & {
-		/**
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListCollectionsRequest = Message<"hawkr.admin.catalog.v1alpha1.ListCollectionsRequest"> & {
+  /**
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.ListCollectionsRequest.
  * Use `create(ListCollectionsRequestSchema)` to create a new message.
  */
-export const ListCollectionsRequestSchema: GenMessage<ListCollectionsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 16);
+export const ListCollectionsRequestSchema: GenMessage<ListCollectionsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 16);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.ListCollectionsResponse
  */
-export type ListCollectionsResponse =
-	Message<"hawkr.admin.catalog.v1alpha1.ListCollectionsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.catalog.v1alpha1.Collection collections = 1;
-		 */
-		collections: Collection[];
+export type ListCollectionsResponse = Message<"hawkr.admin.catalog.v1alpha1.ListCollectionsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.catalog.v1alpha1.Collection collections = 1;
+   */
+  collections: Collection[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.ListCollectionsResponse.
  * Use `create(ListCollectionsResponseSchema)` to create a new message.
  */
-export const ListCollectionsResponseSchema: GenMessage<ListCollectionsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 17);
+export const ListCollectionsResponseSchema: GenMessage<ListCollectionsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 17);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.GetCollectionRequest
  */
-export type GetCollectionRequest =
-	Message<"hawkr.admin.catalog.v1alpha1.GetCollectionRequest"> & {
-		/**
-		 * @generated from field: string collection_id = 1;
-		 */
-		collectionId: string;
-	};
+export type GetCollectionRequest = Message<"hawkr.admin.catalog.v1alpha1.GetCollectionRequest"> & {
+  /**
+   * @generated from field: string collection_id = 1;
+   */
+  collectionId: string;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.GetCollectionRequest.
  * Use `create(GetCollectionRequestSchema)` to create a new message.
  */
-export const GetCollectionRequestSchema: GenMessage<GetCollectionRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 18);
+export const GetCollectionRequestSchema: GenMessage<GetCollectionRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 18);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.GetCollectionResponse
  */
-export type GetCollectionResponse =
-	Message<"hawkr.admin.catalog.v1alpha1.GetCollectionResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.catalog.v1alpha1.Collection collection = 1;
-		 */
-		collection?: Collection | undefined;
-	};
+export type GetCollectionResponse = Message<"hawkr.admin.catalog.v1alpha1.GetCollectionResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.catalog.v1alpha1.Collection collection = 1;
+   */
+  collection?: Collection | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.GetCollectionResponse.
  * Use `create(GetCollectionResponseSchema)` to create a new message.
  */
-export const GetCollectionResponseSchema: GenMessage<GetCollectionResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 19);
+export const GetCollectionResponseSchema: GenMessage<GetCollectionResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 19);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.CreateCollectionRequest
  */
-export type CreateCollectionRequest =
-	Message<"hawkr.admin.catalog.v1alpha1.CreateCollectionRequest"> & {
-		/**
-		 * @generated from field: hawkr.admin.catalog.v1alpha1.CollectionInput collection = 1;
-		 */
-		collection?: CollectionInput | undefined;
-	};
+export type CreateCollectionRequest = Message<"hawkr.admin.catalog.v1alpha1.CreateCollectionRequest"> & {
+  /**
+   * @generated from field: hawkr.admin.catalog.v1alpha1.CollectionInput collection = 1;
+   */
+  collection?: CollectionInput | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.CreateCollectionRequest.
  * Use `create(CreateCollectionRequestSchema)` to create a new message.
  */
-export const CreateCollectionRequestSchema: GenMessage<CreateCollectionRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 20);
+export const CreateCollectionRequestSchema: GenMessage<CreateCollectionRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 20);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.CreateCollectionResponse
  */
-export type CreateCollectionResponse =
-	Message<"hawkr.admin.catalog.v1alpha1.CreateCollectionResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.catalog.v1alpha1.Collection collection = 1;
-		 */
-		collection?: Collection | undefined;
-	};
+export type CreateCollectionResponse = Message<"hawkr.admin.catalog.v1alpha1.CreateCollectionResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.catalog.v1alpha1.Collection collection = 1;
+   */
+  collection?: Collection | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.CreateCollectionResponse.
  * Use `create(CreateCollectionResponseSchema)` to create a new message.
  */
-export const CreateCollectionResponseSchema: GenMessage<CreateCollectionResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 21);
+export const CreateCollectionResponseSchema: GenMessage<CreateCollectionResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 21);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.UpdateCollectionRequest
  */
-export type UpdateCollectionRequest =
-	Message<"hawkr.admin.catalog.v1alpha1.UpdateCollectionRequest"> & {
-		/**
-		 * @generated from field: string collection_id = 1;
-		 */
-		collectionId: string;
+export type UpdateCollectionRequest = Message<"hawkr.admin.catalog.v1alpha1.UpdateCollectionRequest"> & {
+  /**
+   * @generated from field: string collection_id = 1;
+   */
+  collectionId: string;
 
-		/**
-		 * @generated from field: string etag = 2;
-		 */
-		etag: string;
+  /**
+   * @generated from field: string etag = 2;
+   */
+  etag: string;
 
-		/**
-		 * @generated from field: hawkr.admin.catalog.v1alpha1.CollectionInput collection = 3;
-		 */
-		collection?: CollectionInput | undefined;
-	};
+  /**
+   * @generated from field: hawkr.admin.catalog.v1alpha1.CollectionInput collection = 3;
+   */
+  collection?: CollectionInput | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.UpdateCollectionRequest.
  * Use `create(UpdateCollectionRequestSchema)` to create a new message.
  */
-export const UpdateCollectionRequestSchema: GenMessage<UpdateCollectionRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 22);
+export const UpdateCollectionRequestSchema: GenMessage<UpdateCollectionRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 22);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.UpdateCollectionResponse
  */
-export type UpdateCollectionResponse =
-	Message<"hawkr.admin.catalog.v1alpha1.UpdateCollectionResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.catalog.v1alpha1.Collection collection = 1;
-		 */
-		collection?: Collection | undefined;
-	};
+export type UpdateCollectionResponse = Message<"hawkr.admin.catalog.v1alpha1.UpdateCollectionResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.catalog.v1alpha1.Collection collection = 1;
+   */
+  collection?: Collection | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.UpdateCollectionResponse.
  * Use `create(UpdateCollectionResponseSchema)` to create a new message.
  */
-export const UpdateCollectionResponseSchema: GenMessage<UpdateCollectionResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 23);
+export const UpdateCollectionResponseSchema: GenMessage<UpdateCollectionResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 23);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.DeleteCollectionRequest
  */
-export type DeleteCollectionRequest =
-	Message<"hawkr.admin.catalog.v1alpha1.DeleteCollectionRequest"> & {
-		/**
-		 * @generated from field: string collection_id = 1;
-		 */
-		collectionId: string;
+export type DeleteCollectionRequest = Message<"hawkr.admin.catalog.v1alpha1.DeleteCollectionRequest"> & {
+  /**
+   * @generated from field: string collection_id = 1;
+   */
+  collectionId: string;
 
-		/**
-		 * @generated from field: string etag = 2;
-		 */
-		etag: string;
-	};
+  /**
+   * @generated from field: string etag = 2;
+   */
+  etag: string;
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.DeleteCollectionRequest.
  * Use `create(DeleteCollectionRequestSchema)` to create a new message.
  */
-export const DeleteCollectionRequestSchema: GenMessage<DeleteCollectionRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 24);
+export const DeleteCollectionRequestSchema: GenMessage<DeleteCollectionRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 24);
 
 /**
  * @generated from message hawkr.admin.catalog.v1alpha1.DeleteCollectionResponse
  */
-export type DeleteCollectionResponse =
-	Message<"hawkr.admin.catalog.v1alpha1.DeleteCollectionResponse"> & {};
+export type DeleteCollectionResponse = Message<"hawkr.admin.catalog.v1alpha1.DeleteCollectionResponse"> & {
+};
 
 /**
  * Describes the message hawkr.admin.catalog.v1alpha1.DeleteCollectionResponse.
  * Use `create(DeleteCollectionResponseSchema)` to create a new message.
  */
-export const DeleteCollectionResponseSchema: GenMessage<DeleteCollectionResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 25);
+export const DeleteCollectionResponseSchema: GenMessage<DeleteCollectionResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 25);
 
 /**
  * @generated from enum hawkr.admin.catalog.v1alpha1.CollectionKind
  */
 export enum CollectionKind {
-	/**
-	 * @generated from enum value: COLLECTION_KIND_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: COLLECTION_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * @generated from enum value: COLLECTION_KIND_RULE = 1;
-	 */
-	RULE = 1,
+  /**
+   * @generated from enum value: COLLECTION_KIND_RULE = 1;
+   */
+  RULE = 1,
 
-	/**
-	 * @generated from enum value: COLLECTION_KIND_MANUAL = 2;
-	 */
-	MANUAL = 2,
+  /**
+   * @generated from enum value: COLLECTION_KIND_MANUAL = 2;
+   */
+  MANUAL = 2,
 }
 
 /**
  * Describes the enum hawkr.admin.catalog.v1alpha1.CollectionKind.
  */
-export const CollectionKindSchema: GenEnum<CollectionKind> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 0);
+export const CollectionKindSchema: GenEnum<CollectionKind> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 0);
 
 /**
  * CatalogAdminService 只有管理員能呼叫；權限 catalog.products.list、catalog.products.get（adminauth，唯讀不留稽核）。
@@ -977,80 +890,82 @@ export const CollectionKindSchema: GenEnum<CollectionKind> =
  * @generated from service hawkr.admin.catalog.v1alpha1.CatalogAdminService
  */
 export const CatalogAdminService: GenService<{
-	/**
-	 * ListProducts 列出全站沒刪除的商品（任何狀態），最新建立的在前；游標分頁，回應帶符合條件的總數。
-	 *
-	 * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts
-	 */
-	listProducts: {
-		methodKind: "unary";
-		input: typeof ListProductsRequestSchema;
-		output: typeof ListProductsResponseSchema;
-	};
-	/**
-	 * GetProduct 讀一個商品的完整內容（任何狀態，沒刪除）。不存在回 not_found。
-	 *
-	 * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct
-	 */
-	getProduct: {
-		methodKind: "unary";
-		input: typeof GetProductRequestSchema;
-		output: typeof GetProductResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProductStats
-	 */
-	getProductStats: {
-		methodKind: "unary";
-		input: typeof GetProductStatsRequestSchema;
-		output: typeof GetProductStatsResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot
-	 */
-	getEvidenceSnapshot: {
-		methodKind: "unary";
-		input: typeof GetEvidenceSnapshotRequestSchema;
-		output: typeof GetEvidenceSnapshotResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListCollections
-	 */
-	listCollections: {
-		methodKind: "unary";
-		input: typeof ListCollectionsRequestSchema;
-		output: typeof ListCollectionsResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetCollection
-	 */
-	getCollection: {
-		methodKind: "unary";
-		input: typeof GetCollectionRequestSchema;
-		output: typeof GetCollectionResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.CreateCollection
-	 */
-	createCollection: {
-		methodKind: "unary";
-		input: typeof CreateCollectionRequestSchema;
-		output: typeof CreateCollectionResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.UpdateCollection
-	 */
-	updateCollection: {
-		methodKind: "unary";
-		input: typeof UpdateCollectionRequestSchema;
-		output: typeof UpdateCollectionResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.DeleteCollection
-	 */
-	deleteCollection: {
-		methodKind: "unary";
-		input: typeof DeleteCollectionRequestSchema;
-		output: typeof DeleteCollectionResponseSchema;
-	};
-}> = /*@__PURE__*/ serviceDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 0);
+  /**
+   * ListProducts 列出全站沒刪除的商品（任何狀態），最新建立的在前；游標分頁，回應帶符合條件的總數。
+   *
+   * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListProducts
+   */
+  listProducts: {
+    methodKind: "unary";
+    input: typeof ListProductsRequestSchema;
+    output: typeof ListProductsResponseSchema;
+  },
+  /**
+   * GetProduct 讀一個商品的完整內容（任何狀態，沒刪除）。不存在回 not_found。
+   *
+   * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProduct
+   */
+  getProduct: {
+    methodKind: "unary";
+    input: typeof GetProductRequestSchema;
+    output: typeof GetProductResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetProductStats
+   */
+  getProductStats: {
+    methodKind: "unary";
+    input: typeof GetProductStatsRequestSchema;
+    output: typeof GetProductStatsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetEvidenceSnapshot
+   */
+  getEvidenceSnapshot: {
+    methodKind: "unary";
+    input: typeof GetEvidenceSnapshotRequestSchema;
+    output: typeof GetEvidenceSnapshotResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.ListCollections
+   */
+  listCollections: {
+    methodKind: "unary";
+    input: typeof ListCollectionsRequestSchema;
+    output: typeof ListCollectionsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.GetCollection
+   */
+  getCollection: {
+    methodKind: "unary";
+    input: typeof GetCollectionRequestSchema;
+    output: typeof GetCollectionResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.CreateCollection
+   */
+  createCollection: {
+    methodKind: "unary";
+    input: typeof CreateCollectionRequestSchema;
+    output: typeof CreateCollectionResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.UpdateCollection
+   */
+  updateCollection: {
+    methodKind: "unary";
+    input: typeof UpdateCollectionRequestSchema;
+    output: typeof UpdateCollectionResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.catalog.v1alpha1.CatalogAdminService.DeleteCollection
+   */
+  deleteCollection: {
+    methodKind: "unary";
+    input: typeof DeleteCollectionRequestSchema;
+    output: typeof DeleteCollectionResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_hawkr_admin_catalog_v1alpha1_catalog, 0);
+

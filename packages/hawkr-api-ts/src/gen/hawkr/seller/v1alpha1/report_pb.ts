@@ -7,43 +7,23 @@
 // 檢舉人是買家，不是店家。食品安全事件也由登入的買家以 CreateReport（類別 FOOD_SAFETY）檢舉，沒有匿名入口（ADR 2026-10-27-general-ecommerce-scope-cut D3）。後台的分案、設定結果與結案在 hawkr.admin.seller.v1alpha1 的 SellerGovernanceAdminService
 // （後台稱「通報」與「案件」，檢舉人看到的是這裡的「檢舉」與結果）。
 
-import type { Message } from "@bufbuild/protobuf";
-import type {
-	GenEnum,
-	GenFile,
-	GenMessage,
-	GenService,
-} from "@bufbuild/protobuf/codegenv2";
-import {
-	enumDesc,
-	fileDesc,
-	messageDesc,
-	serviceDesc,
-} from "@bufbuild/protobuf/codegenv2";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
-import type { LocalizedMessage } from "../../../google/rpc/error_details_pb";
-import { file_google_rpc_error_details } from "../../../google/rpc/error_details_pb";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_hawkr_common_v1alpha1_accepted_values } from "../../common/v1alpha1/accepted_values_pb";
 import type { PolicyCategory } from "../../common/v1alpha1/policy_category_pb";
 import { file_hawkr_common_v1alpha1_policy_category } from "../../common/v1alpha1/policy_category_pb";
+import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { LocalizedMessage } from "../../../google/rpc/error_details_pb";
+import { file_google_rpc_error_details } from "../../../google/rpc/error_details_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/seller/v1alpha1/report.proto.
  */
-export const file_hawkr_seller_v1alpha1_report: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CiJoYXdrci9zZWxsZXIvdjFhbHBoYTEvcmVwb3J0LnByb3RvEhVoYXdrci5zZWxsZXIudjFhbHBoYTEi7QIKC1N0b3JlUmVwb3J0Eg8KAmlkGAEgASgJQgPgQQgSEAoIc3RvcmVfaWQYAiABKAkSEgoKcHJvZHVjdF9pZBgDIAEoCRIQCghvcmRlcl9ubxgEIAEoCRI3CghjYXRlZ29yeRgFIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeRITCgtkZXNjcmlwdGlvbhgGIAEoCRIXCg9yZXNvbHV0aW9uX25vdGUYByABKAkSLwoLY3JlYXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHJlc29sdmVfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPwoHb3V0Y29tZRgKIAEoDjIkLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXBvcnRPdXRjb21lQgPgQQNIAIgBAUIKCghfb3V0Y29tZSLaAQoTQ3JlYXRlUmVwb3J0UmVxdWVzdBIVCghzdG9yZV9pZBgBIAEoCUID4EECEkwKCGNhdGVnb3J5GAIgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5QhPgQQKKtRgMAQIDBAUGBwgJCgsNEhgKC2Rlc2NyaXB0aW9uGAMgASgJQgPgQQISEgoKcHJvZHVjdF9pZBgEIAEoCRIQCghvcmRlcl9ubxgFIAEoCRIeChZldmlkZW5jZV9zdGFnZWRfdG9rZW5zGAYgAygJIpgBChRDcmVhdGVSZXBvcnRSZXNwb25zZRIyCgZyZXBvcnQYASABKAsyIi5oYXdrci5zZWxsZXIudjFhbHBoYTEuU3RvcmVSZXBvcnQSGQoMc3VwcGxlbWVudGVkGAIgASgIQgPgQQMSMQoGbm90aWNlGAMgASgLMhwuZ29vZ2xlLnJwYy5Mb2NhbGl6ZWRNZXNzYWdlQgPgQQMiLAoSR2V0TXlSZXBvcnRSZXF1ZXN0EhYKCXJlcG9ydF9pZBgBIAEoCUID4EECIvoBChNHZXRNeVJlcG9ydFJlc3BvbnNlEjIKBnJlcG9ydBgBIAEoCzIiLmhhd2tyLnNlbGxlci52MWFscGhhMS5TdG9yZVJlcG9ydBI8CgtzdXBwbGVtZW50cxgCIAMoCzInLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXBvcnRTdXBwbGVtZW50EjcKCGV2aWRlbmNlGAMgAygLMiUuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlJlcG9ydEV2aWRlbmNlEhsKDmNhbl9zdXBwbGVtZW50GAQgASgIQgPgQQMSGwoOc3VwcGxlbWVudF9tYXgYBSABKAVCA+BBAyKAAQoQUmVwb3J0U3VwcGxlbWVudBIKCgJpZBgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIvCgtjcmVhdGVfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZXZpZGVuY2VfcG9zaXRpb25zGAQgAygFIiIKDlJlcG9ydEV2aWRlbmNlEhAKCHBvc2l0aW9uGAEgASgFIm4KGkFkZFJlcG9ydFN1cHBsZW1lbnRSZXF1ZXN0EhYKCXJlcG9ydF9pZBgBIAEoCUID4EECEhgKC2Rlc2NyaXB0aW9uGAIgASgJQgPgQQISHgoWZXZpZGVuY2Vfc3RhZ2VkX3Rva2VucxgDIAMoCSKCAgobQWRkUmVwb3J0U3VwcGxlbWVudFJlc3BvbnNlEjIKBnJlcG9ydBgBIAEoCzIiLmhhd2tyLnNlbGxlci52MWFscGhhMS5TdG9yZVJlcG9ydBI8CgtzdXBwbGVtZW50cxgCIAMoCzInLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXBvcnRTdXBwbGVtZW50EjcKCGV2aWRlbmNlGAMgAygLMiUuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlJlcG9ydEV2aWRlbmNlEhsKDmNhbl9zdXBwbGVtZW50GAQgASgIQgPgQQMSGwoOc3VwcGxlbWVudF9tYXgYBSABKAVCA+BBAyrMAQoNUmVwb3J0T3V0Y29tZRIeChpSRVBPUlRfT1VUQ09NRV9VTlNQRUNJRklFRBAAEh8KG1JFUE9SVF9PVVRDT01FX0FDVElPTl9UQUtFThABEh8KG1JFUE9SVF9PVVRDT01FX05PX1ZJT0xBVElPThACEh8KG1JFUE9SVF9PVVRDT01FX0lOU1VGRklDSUVOVBADEhwKGFJFUE9SVF9PVVRDT01FX0RVUExJQ0FURRAEEhoKFlJFUE9SVF9PVVRDT01FX0FCVVNJVkUQBTLqAgoWU2VsbGVyUmVwb3J0QXBwU2VydmljZRJnCgxDcmVhdGVSZXBvcnQSKi5oYXdrci5zZWxsZXIudjFhbHBoYTEuQ3JlYXRlUmVwb3J0UmVxdWVzdBorLmhhd2tyLnNlbGxlci52MWFscGhhMS5DcmVhdGVSZXBvcnRSZXNwb25zZRJpCgtHZXRNeVJlcG9ydBIpLmhhd2tyLnNlbGxlci52MWFscGhhMS5HZXRNeVJlcG9ydFJlcXVlc3QaKi5oYXdrci5zZWxsZXIudjFhbHBoYTEuR2V0TXlSZXBvcnRSZXNwb25zZSIDkAIBEnwKE0FkZFJlcG9ydFN1cHBsZW1lbnQSMS5oYXdrci5zZWxsZXIudjFhbHBoYTEuQWRkUmVwb3J0U3VwcGxlbWVudFJlcXVlc3QaMi5oYXdrci5zZWxsZXIudjFhbHBoYTEuQWRkUmVwb3J0U3VwcGxlbWVudFJlc3BvbnNlYgZwcm90bzM",
-		[
-			file_hawkr_common_v1alpha1_accepted_values,
-			file_hawkr_common_v1alpha1_policy_category,
-			file_google_api_field_behavior,
-			file_google_protobuf_timestamp,
-			file_google_rpc_error_details,
-		],
-	);
+export const file_hawkr_seller_v1alpha1_report: GenFile = /*@__PURE__*/
+  fileDesc("CiJoYXdrci9zZWxsZXIvdjFhbHBoYTEvcmVwb3J0LnByb3RvEhVoYXdrci5zZWxsZXIudjFhbHBoYTEi7QIKC1N0b3JlUmVwb3J0Eg8KAmlkGAEgASgJQgPgQQgSEAoIc3RvcmVfaWQYAiABKAkSEgoKcHJvZHVjdF9pZBgDIAEoCRIQCghvcmRlcl9ubxgEIAEoCRI3CghjYXRlZ29yeRgFIAEoDjIlLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb2xpY3lDYXRlZ29yeRITCgtkZXNjcmlwdGlvbhgGIAEoCRIXCg9yZXNvbHV0aW9uX25vdGUYByABKAkSLwoLY3JlYXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHJlc29sdmVfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPwoHb3V0Y29tZRgKIAEoDjIkLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXBvcnRPdXRjb21lQgPgQQNIAIgBAUIKCghfb3V0Y29tZSLaAQoTQ3JlYXRlUmVwb3J0UmVxdWVzdBIVCghzdG9yZV9pZBgBIAEoCUID4EECEkwKCGNhdGVnb3J5GAIgASgOMiUuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvbGljeUNhdGVnb3J5QhPgQQKKtRgMAQIDBAUGBwgJCgsNEhgKC2Rlc2NyaXB0aW9uGAMgASgJQgPgQQISEgoKcHJvZHVjdF9pZBgEIAEoCRIQCghvcmRlcl9ubxgFIAEoCRIeChZldmlkZW5jZV9zdGFnZWRfdG9rZW5zGAYgAygJIpgBChRDcmVhdGVSZXBvcnRSZXNwb25zZRIyCgZyZXBvcnQYASABKAsyIi5oYXdrci5zZWxsZXIudjFhbHBoYTEuU3RvcmVSZXBvcnQSGQoMc3VwcGxlbWVudGVkGAIgASgIQgPgQQMSMQoGbm90aWNlGAMgASgLMhwuZ29vZ2xlLnJwYy5Mb2NhbGl6ZWRNZXNzYWdlQgPgQQMiLAoSR2V0TXlSZXBvcnRSZXF1ZXN0EhYKCXJlcG9ydF9pZBgBIAEoCUID4EECIvoBChNHZXRNeVJlcG9ydFJlc3BvbnNlEjIKBnJlcG9ydBgBIAEoCzIiLmhhd2tyLnNlbGxlci52MWFscGhhMS5TdG9yZVJlcG9ydBI8CgtzdXBwbGVtZW50cxgCIAMoCzInLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXBvcnRTdXBwbGVtZW50EjcKCGV2aWRlbmNlGAMgAygLMiUuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlJlcG9ydEV2aWRlbmNlEhsKDmNhbl9zdXBwbGVtZW50GAQgASgIQgPgQQMSGwoOc3VwcGxlbWVudF9tYXgYBSABKAVCA+BBAyKAAQoQUmVwb3J0U3VwcGxlbWVudBIKCgJpZBgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIvCgtjcmVhdGVfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZXZpZGVuY2VfcG9zaXRpb25zGAQgAygFIiIKDlJlcG9ydEV2aWRlbmNlEhAKCHBvc2l0aW9uGAEgASgFIm4KGkFkZFJlcG9ydFN1cHBsZW1lbnRSZXF1ZXN0EhYKCXJlcG9ydF9pZBgBIAEoCUID4EECEhgKC2Rlc2NyaXB0aW9uGAIgASgJQgPgQQISHgoWZXZpZGVuY2Vfc3RhZ2VkX3Rva2VucxgDIAMoCSKCAgobQWRkUmVwb3J0U3VwcGxlbWVudFJlc3BvbnNlEjIKBnJlcG9ydBgBIAEoCzIiLmhhd2tyLnNlbGxlci52MWFscGhhMS5TdG9yZVJlcG9ydBI8CgtzdXBwbGVtZW50cxgCIAMoCzInLmhhd2tyLnNlbGxlci52MWFscGhhMS5SZXBvcnRTdXBwbGVtZW50EjcKCGV2aWRlbmNlGAMgAygLMiUuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLlJlcG9ydEV2aWRlbmNlEhsKDmNhbl9zdXBwbGVtZW50GAQgASgIQgPgQQMSGwoOc3VwcGxlbWVudF9tYXgYBSABKAVCA+BBAyrMAQoNUmVwb3J0T3V0Y29tZRIeChpSRVBPUlRfT1VUQ09NRV9VTlNQRUNJRklFRBAAEh8KG1JFUE9SVF9PVVRDT01FX0FDVElPTl9UQUtFThABEh8KG1JFUE9SVF9PVVRDT01FX05PX1ZJT0xBVElPThACEh8KG1JFUE9SVF9PVVRDT01FX0lOU1VGRklDSUVOVBADEhwKGFJFUE9SVF9PVVRDT01FX0RVUExJQ0FURRAEEhoKFlJFUE9SVF9PVVRDT01FX0FCVVNJVkUQBTLqAgoWU2VsbGVyUmVwb3J0QXBwU2VydmljZRJnCgxDcmVhdGVSZXBvcnQSKi5oYXdrci5zZWxsZXIudjFhbHBoYTEuQ3JlYXRlUmVwb3J0UmVxdWVzdBorLmhhd2tyLnNlbGxlci52MWFscGhhMS5DcmVhdGVSZXBvcnRSZXNwb25zZRJpCgtHZXRNeVJlcG9ydBIpLmhhd2tyLnNlbGxlci52MWFscGhhMS5HZXRNeVJlcG9ydFJlcXVlc3QaKi5oYXdrci5zZWxsZXIudjFhbHBoYTEuR2V0TXlSZXBvcnRSZXNwb25zZSIDkAIBEnwKE0FkZFJlcG9ydFN1cHBsZW1lbnQSMS5oYXdrci5zZWxsZXIudjFhbHBoYTEuQWRkUmVwb3J0U3VwcGxlbWVudFJlcXVlc3QaMi5oYXdrci5zZWxsZXIudjFhbHBoYTEuQWRkUmVwb3J0U3VwcGxlbWVudFJlc3BvbnNlYgZwcm90bzM", [file_hawkr_common_v1alpha1_accepted_values, file_hawkr_common_v1alpha1_policy_category, file_google_api_field_behavior, file_google_protobuf_timestamp, file_google_rpc_error_details]);
 
 /**
  * StoreReport 是檢舉人看到的自己的店家檢舉。平台內部的分案（案件、嚴重度、處理的管理員）與轉報主管機關的紀錄不在這裡；
@@ -52,273 +32,262 @@ export const file_hawkr_seller_v1alpha1_report: GenFile =
  * @generated from message hawkr.seller.v1alpha1.StoreReport
  */
 export type StoreReport = Message<"hawkr.seller.v1alpha1.StoreReport"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * @generated from field: string store_id = 2;
-	 */
-	storeId: string;
+  /**
+   * @generated from field: string store_id = 2;
+   */
+  storeId: string;
 
-	/**
-	 * 空字串表示沒有提供。
-	 *
-	 * @generated from field: string product_id = 3;
-	 */
-	productId: string;
+  /**
+   * 空字串表示沒有提供。
+   *
+   * @generated from field: string product_id = 3;
+   */
+  productId: string;
 
-	/**
-	 * 空字串表示沒有提供。
-	 *
-	 * @generated from field: string order_no = 4;
-	 */
-	orderNo: string;
+  /**
+   * 空字串表示沒有提供。
+   *
+   * @generated from field: string order_no = 4;
+   */
+  orderNo: string;
 
-	/**
-	 * 檢舉人選的類別。
-	 *
-	 * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 5;
-	 */
-	category: PolicyCategory;
+  /**
+   * 檢舉人選的類別。
+   *
+   * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 5;
+   */
+  category: PolicyCategory;
 
-	/**
-	 * @generated from field: string description = 6;
-	 */
-	description: string;
+  /**
+   * @generated from field: string description = 6;
+   */
+  description: string;
 
-	/**
-	 * 平台給檢舉人的結果說明；還沒有結果或結果沒有說明時是空字串。
-	 *
-	 * @generated from field: string resolution_note = 7;
-	 */
-	resolutionNote: string;
+  /**
+   * 平台給檢舉人的結果說明；還沒有結果或結果沒有說明時是空字串。
+   *
+   * @generated from field: string resolution_note = 7;
+   */
+  resolutionNote: string;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 8;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 8;
+   */
+  createTime?: Timestamp | undefined;
 
-	/**
-	 * 結果設定的時間；還沒有結果時不設。
-	 *
-	 * @generated from field: google.protobuf.Timestamp resolve_time = 9;
-	 */
-	resolveTime?: Timestamp | undefined;
+  /**
+   * 結果設定的時間；還沒有結果時不設。
+   *
+   * @generated from field: google.protobuf.Timestamp resolve_time = 9;
+   */
+  resolveTime?: Timestamp | undefined;
 
-	/**
-	 * 結果；還沒有結果時不設（與 resolve_time 不設同時成立）。
-	 *
-	 * @generated from field: optional hawkr.seller.v1alpha1.ReportOutcome outcome = 10;
-	 */
-	outcome?: ReportOutcome | undefined;
+  /**
+   * 結果；還沒有結果時不設（與 resolve_time 不設同時成立）。
+   *
+   * @generated from field: optional hawkr.seller.v1alpha1.ReportOutcome outcome = 10;
+   */
+  outcome?: ReportOutcome | undefined;
 };
 
 /**
  * Describes the message hawkr.seller.v1alpha1.StoreReport.
  * Use `create(StoreReportSchema)` to create a new message.
  */
-export const StoreReportSchema: GenMessage<StoreReport> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_seller_v1alpha1_report, 0);
+export const StoreReportSchema: GenMessage<StoreReport> = /*@__PURE__*/
+  messageDesc(file_hawkr_seller_v1alpha1_report, 0);
 
 /**
  * @generated from message hawkr.seller.v1alpha1.CreateReportRequest
  */
-export type CreateReportRequest =
-	Message<"hawkr.seller.v1alpha1.CreateReportRequest"> & {
-		/**
-		 * 被檢舉的店家 id（店家卡片的 id，不是 store_code）。
-		 *
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
+export type CreateReportRequest = Message<"hawkr.seller.v1alpha1.CreateReportRequest"> & {
+  /**
+   * 被檢舉的店家 id（店家卡片的 id，不是 store_code）。
+   *
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
 
-		/**
-		 * 檢舉的類別：只接受 accepted_policy_categories 列出的值，其他值（含 UNSPECIFIED）回 invalid_argument。
-		 *
-		 * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 2;
-		 */
-		category: PolicyCategory;
+  /**
+   * 檢舉的類別：只接受 accepted_policy_categories 列出的值，其他值（含 UNSPECIFIED）回 invalid_argument。
+   *
+   * @generated from field: hawkr.common.v1alpha1.PolicyCategory category = 2;
+   */
+  category: PolicyCategory;
 
-		/**
-		 * 檢舉內容，最多 2000 字。
-		 *
-		 * @generated from field: string description = 3;
-		 */
-		description: string;
+  /**
+   * 檢舉內容，最多 2000 字。
+   *
+   * @generated from field: string description = 3;
+   */
+  description: string;
 
-		/**
-		 * 相關的商品 id，最多 64 字；可以不填。
-		 *
-		 * @generated from field: string product_id = 4;
-		 */
-		productId: string;
+  /**
+   * 相關的商品 id，最多 64 字；可以不填。
+   *
+   * @generated from field: string product_id = 4;
+   */
+  productId: string;
 
-		/**
-		 * 相關的訂單編號，最多 64 字；可以不填。
-		 *
-		 * @generated from field: string order_no = 5;
-		 */
-		orderNo: string;
+  /**
+   * 相關的訂單編號，最多 64 字；可以不填。
+   *
+   * @generated from field: string order_no = 5;
+   */
+  orderNo: string;
 
-		/**
-		 * 佐證圖片的 staged token，最多 5 張。
-		 *
-		 * @generated from field: repeated string evidence_staged_tokens = 6;
-		 */
-		evidenceStagedTokens: string[];
-	};
+  /**
+   * 佐證圖片的 staged token，最多 5 張。
+   *
+   * @generated from field: repeated string evidence_staged_tokens = 6;
+   */
+  evidenceStagedTokens: string[];
+};
 
 /**
  * Describes the message hawkr.seller.v1alpha1.CreateReportRequest.
  * Use `create(CreateReportRequestSchema)` to create a new message.
  */
-export const CreateReportRequestSchema: GenMessage<CreateReportRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_seller_v1alpha1_report, 1);
+export const CreateReportRequestSchema: GenMessage<CreateReportRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_seller_v1alpha1_report, 1);
 
 /**
  * @generated from message hawkr.seller.v1alpha1.CreateReportResponse
  */
-export type CreateReportResponse =
-	Message<"hawkr.seller.v1alpha1.CreateReportResponse"> & {
-		/**
-		 * 新的檢舉；supplemented 時是原本那一筆（去重的鍵含買家，所以一定是呼叫者自己的）。
-		 *
-		 * @generated from field: hawkr.seller.v1alpha1.StoreReport report = 1;
-		 */
-		report?: StoreReport | undefined;
+export type CreateReportResponse = Message<"hawkr.seller.v1alpha1.CreateReportResponse"> & {
+  /**
+   * 新的檢舉；supplemented 時是原本那一筆（去重的鍵含買家，所以一定是呼叫者自己的）。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.StoreReport report = 1;
+   */
+  report?: StoreReport | undefined;
 
-		/**
-		 * 這次的內容補充到同一個台北日、同一家店、同一個類別、還沒有結果的那一筆。
-		 *
-		 * @generated from field: bool supplemented = 2;
-		 */
-		supplemented: boolean;
+  /**
+   * 這次的內容補充到同一個台北日、同一家店、同一個類別、還沒有結果的那一筆。
+   *
+   * @generated from field: bool supplemented = 2;
+   */
+  supplemented: boolean;
 
-		/**
-		 * supplemented 時給檢舉人看的那一句（伺服器的句子：它說的是伺服器的去重規則）；沒有補充時不設。
-		 *
-		 * @generated from field: google.rpc.LocalizedMessage notice = 3;
-		 */
-		notice?: LocalizedMessage | undefined;
-	};
+  /**
+   * supplemented 時給檢舉人看的那一句（伺服器的句子：它說的是伺服器的去重規則）；沒有補充時不設。
+   *
+   * @generated from field: google.rpc.LocalizedMessage notice = 3;
+   */
+  notice?: LocalizedMessage | undefined;
+};
 
 /**
  * Describes the message hawkr.seller.v1alpha1.CreateReportResponse.
  * Use `create(CreateReportResponseSchema)` to create a new message.
  */
-export const CreateReportResponseSchema: GenMessage<CreateReportResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_seller_v1alpha1_report, 2);
+export const CreateReportResponseSchema: GenMessage<CreateReportResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_seller_v1alpha1_report, 2);
 
 /**
  * @generated from message hawkr.seller.v1alpha1.GetMyReportRequest
  */
-export type GetMyReportRequest =
-	Message<"hawkr.seller.v1alpha1.GetMyReportRequest"> & {
-		/**
-		 * 檢舉的 id。
-		 *
-		 * @generated from field: string report_id = 1;
-		 */
-		reportId: string;
-	};
+export type GetMyReportRequest = Message<"hawkr.seller.v1alpha1.GetMyReportRequest"> & {
+  /**
+   * 檢舉的 id。
+   *
+   * @generated from field: string report_id = 1;
+   */
+  reportId: string;
+};
 
 /**
  * Describes the message hawkr.seller.v1alpha1.GetMyReportRequest.
  * Use `create(GetMyReportRequestSchema)` to create a new message.
  */
-export const GetMyReportRequestSchema: GenMessage<GetMyReportRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_seller_v1alpha1_report, 3);
+export const GetMyReportRequestSchema: GenMessage<GetMyReportRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_seller_v1alpha1_report, 3);
 
 /**
  * @generated from message hawkr.seller.v1alpha1.GetMyReportResponse
  */
-export type GetMyReportResponse =
-	Message<"hawkr.seller.v1alpha1.GetMyReportResponse"> & {
-		/**
-		 * @generated from field: hawkr.seller.v1alpha1.StoreReport report = 1;
-		 */
-		report?: StoreReport | undefined;
+export type GetMyReportResponse = Message<"hawkr.seller.v1alpha1.GetMyReportResponse"> & {
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.StoreReport report = 1;
+   */
+  report?: StoreReport | undefined;
 
-		/**
-		 * 補充（去重併入的與檢舉人主動補充的合在一起），舊到新。
-		 *
-		 * @generated from field: repeated hawkr.seller.v1alpha1.ReportSupplement supplements = 2;
-		 */
-		supplements: ReportSupplement[];
+  /**
+   * 補充（去重併入的與檢舉人主動補充的合在一起），舊到新。
+   *
+   * @generated from field: repeated hawkr.seller.v1alpha1.ReportSupplement supplements = 2;
+   */
+  supplements: ReportSupplement[];
 
-		/**
-		 * 原檢舉與全部補充的佐證，依送出的順序。
-		 *
-		 * @generated from field: repeated hawkr.seller.v1alpha1.ReportEvidence evidence = 3;
-		 */
-		evidence: ReportEvidence[];
+  /**
+   * 原檢舉與全部補充的佐證，依送出的順序。
+   *
+   * @generated from field: repeated hawkr.seller.v1alpha1.ReportEvidence evidence = 3;
+   */
+  evidence: ReportEvidence[];
 
-		/**
-		 * 檢舉人此刻能不能補充（還沒有結果，且補充數未達 supplement_max）；由伺服器判斷，與 AddReportSupplement 的前置檢查是同一個規則，client 不自己從結果與補充數推導。
-		 *
-		 * @generated from field: bool can_supplement = 4;
-		 */
-		canSupplement: boolean;
+  /**
+   * 檢舉人此刻能不能補充（還沒有結果，且補充數未達 supplement_max）；由伺服器判斷，與 AddReportSupplement 的前置檢查是同一個規則，client 不自己從結果與補充數推導。
+   *
+   * @generated from field: bool can_supplement = 4;
+   */
+  canSupplement: boolean;
 
-		/**
-		 * 每筆檢舉最多的補充數（伺服器的上限，達到後 AddReportSupplement 回 failed_precondition）；client 用它顯示「n/上限」。
-		 *
-		 * @generated from field: int32 supplement_max = 5;
-		 */
-		supplementMax: number;
-	};
+  /**
+   * 每筆檢舉最多的補充數（伺服器的上限，達到後 AddReportSupplement 回 failed_precondition）；client 用它顯示「n/上限」。
+   *
+   * @generated from field: int32 supplement_max = 5;
+   */
+  supplementMax: number;
+};
 
 /**
  * Describes the message hawkr.seller.v1alpha1.GetMyReportResponse.
  * Use `create(GetMyReportResponseSchema)` to create a new message.
  */
-export const GetMyReportResponseSchema: GenMessage<GetMyReportResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_seller_v1alpha1_report, 4);
+export const GetMyReportResponseSchema: GenMessage<GetMyReportResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_seller_v1alpha1_report, 4);
 
 /**
  * ReportSupplement 是檢舉的一則補充；只新增，每筆檢舉最多 10 則。
  *
  * @generated from message hawkr.seller.v1alpha1.ReportSupplement
  */
-export type ReportSupplement =
-	Message<"hawkr.seller.v1alpha1.ReportSupplement"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type ReportSupplement = Message<"hawkr.seller.v1alpha1.ReportSupplement"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: string description = 2;
-		 */
-		description: string;
+  /**
+   * @generated from field: string description = 2;
+   */
+  description: string;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp create_time = 3;
-		 */
-		createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 3;
+   */
+  createTime?: Timestamp | undefined;
 
-		/**
-		 * 這則補充帶來的佐證在 GetMyReportResponse.evidence 的 position。
-		 *
-		 * @generated from field: repeated int32 evidence_positions = 4;
-		 */
-		evidencePositions: number[];
-	};
+  /**
+   * 這則補充帶來的佐證在 GetMyReportResponse.evidence 的 position。
+   *
+   * @generated from field: repeated int32 evidence_positions = 4;
+   */
+  evidencePositions: number[];
+};
 
 /**
  * Describes the message hawkr.seller.v1alpha1.ReportSupplement.
  * Use `create(ReportSupplementSchema)` to create a new message.
  */
-export const ReportSupplementSchema: GenMessage<ReportSupplement> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_seller_v1alpha1_report, 5);
+export const ReportSupplementSchema: GenMessage<ReportSupplement> = /*@__PURE__*/
+  messageDesc(file_hawkr_seller_v1alpha1_report, 5);
 
 /**
  * ReportEvidence 是檢舉的一張佐證。佐證是機敏檔：回應只帶它在這筆檢舉裡的順序，不帶檔案的網址。
@@ -326,101 +295,96 @@ export const ReportSupplementSchema: GenMessage<ReportSupplement> =
  * @generated from message hawkr.seller.v1alpha1.ReportEvidence
  */
 export type ReportEvidence = Message<"hawkr.seller.v1alpha1.ReportEvidence"> & {
-	/**
-	 * 佐證在這筆檢舉裡的順序（從 0 起）。
-	 *
-	 * @generated from field: int32 position = 1;
-	 */
-	position: number;
+  /**
+   * 佐證在這筆檢舉裡的順序（從 0 起）。
+   *
+   * @generated from field: int32 position = 1;
+   */
+  position: number;
 };
 
 /**
  * Describes the message hawkr.seller.v1alpha1.ReportEvidence.
  * Use `create(ReportEvidenceSchema)` to create a new message.
  */
-export const ReportEvidenceSchema: GenMessage<ReportEvidence> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_seller_v1alpha1_report, 6);
+export const ReportEvidenceSchema: GenMessage<ReportEvidence> = /*@__PURE__*/
+  messageDesc(file_hawkr_seller_v1alpha1_report, 6);
 
 /**
  * @generated from message hawkr.seller.v1alpha1.AddReportSupplementRequest
  */
-export type AddReportSupplementRequest =
-	Message<"hawkr.seller.v1alpha1.AddReportSupplementRequest"> & {
-		/**
-		 * 要補充的檢舉 id。
-		 *
-		 * @generated from field: string report_id = 1;
-		 */
-		reportId: string;
+export type AddReportSupplementRequest = Message<"hawkr.seller.v1alpha1.AddReportSupplementRequest"> & {
+  /**
+   * 要補充的檢舉 id。
+   *
+   * @generated from field: string report_id = 1;
+   */
+  reportId: string;
 
-		/**
-		 * 補充內容，最多 2000 字（規則同 CreateReport 的 description）。
-		 *
-		 * @generated from field: string description = 2;
-		 */
-		description: string;
+  /**
+   * 補充內容，最多 2000 字（規則同 CreateReport 的 description）。
+   *
+   * @generated from field: string description = 2;
+   */
+  description: string;
 
-		/**
-		 * 佐證圖片的 staged token，最多 5 張（同 CreateReport）。
-		 *
-		 * @generated from field: repeated string evidence_staged_tokens = 3;
-		 */
-		evidenceStagedTokens: string[];
-	};
+  /**
+   * 佐證圖片的 staged token，最多 5 張（同 CreateReport）。
+   *
+   * @generated from field: repeated string evidence_staged_tokens = 3;
+   */
+  evidenceStagedTokens: string[];
+};
 
 /**
  * Describes the message hawkr.seller.v1alpha1.AddReportSupplementRequest.
  * Use `create(AddReportSupplementRequestSchema)` to create a new message.
  */
-export const AddReportSupplementRequestSchema: GenMessage<AddReportSupplementRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_seller_v1alpha1_report, 7);
+export const AddReportSupplementRequestSchema: GenMessage<AddReportSupplementRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_seller_v1alpha1_report, 7);
 
 /**
  * @generated from message hawkr.seller.v1alpha1.AddReportSupplementResponse
  */
-export type AddReportSupplementResponse =
-	Message<"hawkr.seller.v1alpha1.AddReportSupplementResponse"> & {
-		/**
-		 * 補充之後的檢舉、全部補充與佐證（同 GetMyReportResponse）。
-		 *
-		 * @generated from field: hawkr.seller.v1alpha1.StoreReport report = 1;
-		 */
-		report?: StoreReport | undefined;
+export type AddReportSupplementResponse = Message<"hawkr.seller.v1alpha1.AddReportSupplementResponse"> & {
+  /**
+   * 補充之後的檢舉、全部補充與佐證（同 GetMyReportResponse）。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.StoreReport report = 1;
+   */
+  report?: StoreReport | undefined;
 
-		/**
-		 * @generated from field: repeated hawkr.seller.v1alpha1.ReportSupplement supplements = 2;
-		 */
-		supplements: ReportSupplement[];
+  /**
+   * @generated from field: repeated hawkr.seller.v1alpha1.ReportSupplement supplements = 2;
+   */
+  supplements: ReportSupplement[];
 
-		/**
-		 * @generated from field: repeated hawkr.seller.v1alpha1.ReportEvidence evidence = 3;
-		 */
-		evidence: ReportEvidence[];
+  /**
+   * @generated from field: repeated hawkr.seller.v1alpha1.ReportEvidence evidence = 3;
+   */
+  evidence: ReportEvidence[];
 
-		/**
-		 * 檢舉人此刻能不能補充（還沒有結果，且補充數未達 supplement_max）；由伺服器判斷，與 AddReportSupplement 的前置檢查是同一個規則，client 不自己從結果與補充數推導。
-		 *
-		 * @generated from field: bool can_supplement = 4;
-		 */
-		canSupplement: boolean;
+  /**
+   * 檢舉人此刻能不能補充（還沒有結果，且補充數未達 supplement_max）；由伺服器判斷，與 AddReportSupplement 的前置檢查是同一個規則，client 不自己從結果與補充數推導。
+   *
+   * @generated from field: bool can_supplement = 4;
+   */
+  canSupplement: boolean;
 
-		/**
-		 * 每筆檢舉最多的補充數（伺服器的上限，達到後 AddReportSupplement 回 failed_precondition）；client 用它顯示「n/上限」。
-		 *
-		 * @generated from field: int32 supplement_max = 5;
-		 */
-		supplementMax: number;
-	};
+  /**
+   * 每筆檢舉最多的補充數（伺服器的上限，達到後 AddReportSupplement 回 failed_precondition）；client 用它顯示「n/上限」。
+   *
+   * @generated from field: int32 supplement_max = 5;
+   */
+  supplementMax: number;
+};
 
 /**
  * Describes the message hawkr.seller.v1alpha1.AddReportSupplementResponse.
  * Use `create(AddReportSupplementResponseSchema)` to create a new message.
  */
-export const AddReportSupplementResponseSchema: GenMessage<AddReportSupplementResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_seller_v1alpha1_report, 8);
+export const AddReportSupplementResponseSchema: GenMessage<AddReportSupplementResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_seller_v1alpha1_report, 8);
 
 /**
  * ReportOutcome 是一筆檢舉的結果（step10e-reports-brief R2）。還沒有結果時，使用它的 optional 欄位不設值；UNSPECIFIED 不帶意義，伺服器不回。
@@ -428,53 +392,52 @@ export const AddReportSupplementResponseSchema: GenMessage<AddReportSupplementRe
  * @generated from enum hawkr.seller.v1alpha1.ReportOutcome
  */
 export enum ReportOutcome {
-	/**
-	 * @generated from enum value: REPORT_OUTCOME_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: REPORT_OUTCOME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 平台採取了措施（只會是案件裡的檢舉）。
-	 *
-	 * @generated from enum value: REPORT_OUTCOME_ACTION_TAKEN = 1;
-	 */
-	ACTION_TAKEN = 1,
+  /**
+   * 平台採取了措施（只會是案件裡的檢舉）。
+   *
+   * @generated from enum value: REPORT_OUTCOME_ACTION_TAKEN = 1;
+   */
+  ACTION_TAKEN = 1,
 
-	/**
-	 * 查過之後沒有違規。
-	 *
-	 * @generated from enum value: REPORT_OUTCOME_NO_VIOLATION = 2;
-	 */
-	NO_VIOLATION = 2,
+  /**
+   * 查過之後沒有違規。
+   *
+   * @generated from enum value: REPORT_OUTCOME_NO_VIOLATION = 2;
+   */
+  NO_VIOLATION = 2,
 
-	/**
-	 * 內容不足，無法判斷。
-	 *
-	 * @generated from enum value: REPORT_OUTCOME_INSUFFICIENT = 3;
-	 */
-	INSUFFICIENT = 3,
+  /**
+   * 內容不足，無法判斷。
+   *
+   * @generated from enum value: REPORT_OUTCOME_INSUFFICIENT = 3;
+   */
+  INSUFFICIENT = 3,
 
-	/**
-	 * 與另一筆檢舉重複。
-	 *
-	 * @generated from enum value: REPORT_OUTCOME_DUPLICATE = 4;
-	 */
-	DUPLICATE = 4,
+  /**
+   * 與另一筆檢舉重複。
+   *
+   * @generated from enum value: REPORT_OUTCOME_DUPLICATE = 4;
+   */
+  DUPLICATE = 4,
 
-	/**
-	 * 濫用檢舉。
-	 *
-	 * @generated from enum value: REPORT_OUTCOME_ABUSIVE = 5;
-	 */
-	ABUSIVE = 5,
+  /**
+   * 濫用檢舉。
+   *
+   * @generated from enum value: REPORT_OUTCOME_ABUSIVE = 5;
+   */
+  ABUSIVE = 5,
 }
 
 /**
  * Describes the enum hawkr.seller.v1alpha1.ReportOutcome.
  */
-export const ReportOutcomeSchema: GenEnum<ReportOutcome> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_seller_v1alpha1_report, 0);
+export const ReportOutcomeSchema: GenEnum<ReportOutcome> = /*@__PURE__*/
+  enumDesc(file_hawkr_seller_v1alpha1_report, 0);
 
 /**
  * SellerReportAppService 是登入的買家的檢舉。
@@ -482,42 +445,44 @@ export const ReportOutcomeSchema: GenEnum<ReportOutcome> =
  * @generated from service hawkr.seller.v1alpha1.SellerReportAppService
  */
 export const SellerReportAppService: GenService<{
-	/**
-	 * CreateReport 以呼叫者的買家身分檢舉一家店。店家必須是曾經公開過的店（BatchGetStores 回得到的；已關閉的也可以），否則回
-	 * not_found；店家屬於呼叫者的帳號時回 invalid_argument（store_id）。同一個買家對同一家店、同一個類別，一個台北日曆日內、
-	 * 還沒有結果的那一筆存在時，這次的內容補充到它（supplemented 為 true，report 是原本那一筆，notice 說明發生了什麼）；原本那一筆
-	 * 已經有結果時，這次是新的檢舉。原本那一筆已有 10 則補充時回 failed_precondition。每個帳號 10 分鐘最多 5 次、1 小時最多 10 次，
-	 * 超過回 resource_exhausted（帶 RetryInfo）。
-	 *
-	 * @generated from rpc hawkr.seller.v1alpha1.SellerReportAppService.CreateReport
-	 */
-	createReport: {
-		methodKind: "unary";
-		input: typeof CreateReportRequestSchema;
-		output: typeof CreateReportResponseSchema;
-	};
-	/**
-	 * GetMyReport 讀呼叫者自己的一筆店家檢舉：檢舉本身、補充與佐證。別人的或不存在的 report_id 一律回 not_found（不洩漏存在與否）。
-	 * 呼叫者的全部檢舉（社群與店家）的清單是 hawkr.moderation.v1alpha1.ModerationAppService.ListMyReports。
-	 *
-	 * @generated from rpc hawkr.seller.v1alpha1.SellerReportAppService.GetMyReport
-	 */
-	getMyReport: {
-		methodKind: "unary";
-		input: typeof GetMyReportRequestSchema;
-		output: typeof GetMyReportResponseSchema;
-	};
-	/**
-	 * AddReportSupplement 為呼叫者自己、還沒有結果的一筆店家檢舉補充內容。與 CreateReport 去重時併入的補充是同一串、同一個上限
-	 * （每筆檢舉合計最多 10 則），admin 看到的是同一串補充。別人的或不存在的 report_id 回 not_found；檢舉已經有結果，或補充已
-	 * 達 10 則時回 failed_precondition。每個帳號 10 分鐘最多 5 次、1 小時最多 10 次（與 CreateReport 同樣的額度，各自計數），超過回
-	 * resource_exhausted（帶 RetryInfo）。
-	 *
-	 * @generated from rpc hawkr.seller.v1alpha1.SellerReportAppService.AddReportSupplement
-	 */
-	addReportSupplement: {
-		methodKind: "unary";
-		input: typeof AddReportSupplementRequestSchema;
-		output: typeof AddReportSupplementResponseSchema;
-	};
-}> = /*@__PURE__*/ serviceDesc(file_hawkr_seller_v1alpha1_report, 0);
+  /**
+   * CreateReport 以呼叫者的買家身分檢舉一家店。店家必須是曾經公開過的店（BatchGetStores 回得到的；已關閉的也可以），否則回
+   * not_found；店家屬於呼叫者的帳號時回 invalid_argument（store_id）。同一個買家對同一家店、同一個類別，一個台北日曆日內、
+   * 還沒有結果的那一筆存在時，這次的內容補充到它（supplemented 為 true，report 是原本那一筆，notice 說明發生了什麼）；原本那一筆
+   * 已經有結果時，這次是新的檢舉。原本那一筆已有 10 則補充時回 failed_precondition。每個帳號 10 分鐘最多 5 次、1 小時最多 10 次，
+   * 超過回 resource_exhausted（帶 RetryInfo）。
+   *
+   * @generated from rpc hawkr.seller.v1alpha1.SellerReportAppService.CreateReport
+   */
+  createReport: {
+    methodKind: "unary";
+    input: typeof CreateReportRequestSchema;
+    output: typeof CreateReportResponseSchema;
+  },
+  /**
+   * GetMyReport 讀呼叫者自己的一筆店家檢舉：檢舉本身、補充與佐證。別人的或不存在的 report_id 一律回 not_found（不洩漏存在與否）。
+   * 呼叫者的全部檢舉（社群與店家）的清單是 hawkr.moderation.v1alpha1.ModerationAppService.ListMyReports。
+   *
+   * @generated from rpc hawkr.seller.v1alpha1.SellerReportAppService.GetMyReport
+   */
+  getMyReport: {
+    methodKind: "unary";
+    input: typeof GetMyReportRequestSchema;
+    output: typeof GetMyReportResponseSchema;
+  },
+  /**
+   * AddReportSupplement 為呼叫者自己、還沒有結果的一筆店家檢舉補充內容。與 CreateReport 去重時併入的補充是同一串、同一個上限
+   * （每筆檢舉合計最多 10 則），admin 看到的是同一串補充。別人的或不存在的 report_id 回 not_found；檢舉已經有結果，或補充已
+   * 達 10 則時回 failed_precondition。每個帳號 10 分鐘最多 5 次、1 小時最多 10 次（與 CreateReport 同樣的額度，各自計數），超過回
+   * resource_exhausted（帶 RetryInfo）。
+   *
+   * @generated from rpc hawkr.seller.v1alpha1.SellerReportAppService.AddReportSupplement
+   */
+  addReportSupplement: {
+    methodKind: "unary";
+    input: typeof AddReportSupplementRequestSchema;
+    output: typeof AddReportSupplementResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_hawkr_seller_v1alpha1_report, 0);
+

@@ -7,72 +7,50 @@
 // 後台由 Cloudflare Access 保護；BFF 將 Access JWT 以 Authorization: Bearer 轉送單體驗證。
 // Access 白名單開通管理員，第一次認證時以 JWT 的 sub 建立管理員列。
 
-import type { Message } from "@bufbuild/protobuf";
-import type {
-	GenFile,
-	GenMessage,
-	GenService,
-} from "@bufbuild/protobuf/codegenv2";
-import {
-	fileDesc,
-	messageDesc,
-	serviceDesc,
-} from "@bufbuild/protobuf/codegenv2";
+import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { DeleteAccountResponse_DeletionState, Role } from "../../../identity/v1alpha1/identity_pb";
+import { file_hawkr_identity_v1alpha1_identity } from "../../../identity/v1alpha1/identity_pb";
+import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
-import type {
-	DeleteAccountResponse_DeletionState,
-	Role,
-} from "../../../identity/v1alpha1/identity_pb";
-import { file_hawkr_identity_v1alpha1_identity } from "../../../identity/v1alpha1/identity_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/admin/identity/v1alpha1/identity.proto.
  */
-export const file_hawkr_admin_identity_v1alpha1_identity: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CixoYXdrci9hZG1pbi9pZGVudGl0eS92MWFscGhhMS9pZGVudGl0eS5wcm90bxIdaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEiEwoRR2V0U2Vzc2lvblJlcXVlc3QiSQoSR2V0U2Vzc2lvblJlc3BvbnNlEjMKBWFkbWluGAEgASgLMiQuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuQWRtaW4iLAoFQWRtaW4SDwoCaWQYASABKAlCA+BBCBISCgVlbWFpbBgCIAEoCUID4EEDIocBChNMaXN0QWNjb3VudHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEisKBHJvbGUYAyABKA4yHS5oYXdrci5pZGVudGl0eS52MWFscGhhMS5Sb2xlEg0KBXF1ZXJ5GAQgASgJEg0KBWVtYWlsGAUgASgJIn0KFExpc3RBY2NvdW50c1Jlc3BvbnNlEjgKCGFjY291bnRzGAEgAygLMiYuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuQWNjb3VudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEgoKdG90YWxfc2l6ZRgDIAEoBSIsChFHZXRBY2NvdW50UmVxdWVzdBIXCgphY2NvdW50X2lkGAEgASgJQgPgQQIiTQoSR2V0QWNjb3VudFJlc3BvbnNlEjcKB2FjY291bnQYASABKAsyJi5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5BY2NvdW50Iq8BCgdBY2NvdW50Eg8KAmlkGAEgASgJQgPgQQgSEgoFZW1haWwYAiABKAlCA+BBAxIxCgVyb2xlcxgDIAMoDjIdLmhhd2tyLmlkZW50aXR5LnYxYWxwaGExLlJvbGVCA+BBAxIWCglzdXNwZW5kZWQYBCABKAhCA+BBAxI0CgtjcmVhdGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAyIQCg5TaWduT3V0UmVxdWVzdCIRCg9TaWduT3V0UmVzcG9uc2UiRAoURGVsZXRlQWNjb3VudFJlcXVlc3QSFwoKYWNjb3VudF9pZBgBIAEoCUID4EECEhMKBnJlYXNvbhgCIAEoCUID4EECImQKFURlbGV0ZUFjY291bnRSZXNwb25zZRJLCgVzdGF0ZRgBIAEoDjI8Lmhhd2tyLmlkZW50aXR5LnYxYWxwaGExLkRlbGV0ZUFjY291bnRSZXNwb25zZS5EZWxldGlvblN0YXRlMuoEChRJZGVudGl0eUFkbWluU2VydmljZRJ2CgpHZXRTZXNzaW9uEjAuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuR2V0U2Vzc2lvblJlcXVlc3QaMS5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5HZXRTZXNzaW9uUmVzcG9uc2UiA5ACARJ8CgxMaXN0QWNjb3VudHMSMi5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5MaXN0QWNjb3VudHNSZXF1ZXN0GjMuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuTGlzdEFjY291bnRzUmVzcG9uc2UiA5ACARJ2CgpHZXRBY2NvdW50EjAuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuR2V0QWNjb3VudFJlcXVlc3QaMS5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5HZXRBY2NvdW50UmVzcG9uc2UiA5ACARJ6Cg1EZWxldGVBY2NvdW50EjMuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuRGVsZXRlQWNjb3VudFJlcXVlc3QaNC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5EZWxldGVBY2NvdW50UmVzcG9uc2USaAoHU2lnbk91dBItLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLlNpZ25PdXRSZXF1ZXN0Gi4uaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuU2lnbk91dFJlc3BvbnNlYgZwcm90bzM",
-		[
-			file_hawkr_identity_v1alpha1_identity,
-			file_google_api_field_behavior,
-			file_google_protobuf_timestamp,
-		],
-	);
+export const file_hawkr_admin_identity_v1alpha1_identity: GenFile = /*@__PURE__*/
+  fileDesc("CixoYXdrci9hZG1pbi9pZGVudGl0eS92MWFscGhhMS9pZGVudGl0eS5wcm90bxIdaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEiEwoRR2V0U2Vzc2lvblJlcXVlc3QiSQoSR2V0U2Vzc2lvblJlc3BvbnNlEjMKBWFkbWluGAEgASgLMiQuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuQWRtaW4iLAoFQWRtaW4SDwoCaWQYASABKAlCA+BBCBISCgVlbWFpbBgCIAEoCUID4EEDIocBChNMaXN0QWNjb3VudHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEisKBHJvbGUYAyABKA4yHS5oYXdrci5pZGVudGl0eS52MWFscGhhMS5Sb2xlEg0KBXF1ZXJ5GAQgASgJEg0KBWVtYWlsGAUgASgJIn0KFExpc3RBY2NvdW50c1Jlc3BvbnNlEjgKCGFjY291bnRzGAEgAygLMiYuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuQWNjb3VudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEgoKdG90YWxfc2l6ZRgDIAEoBSIsChFHZXRBY2NvdW50UmVxdWVzdBIXCgphY2NvdW50X2lkGAEgASgJQgPgQQIiTQoSR2V0QWNjb3VudFJlc3BvbnNlEjcKB2FjY291bnQYASABKAsyJi5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5BY2NvdW50Iq8BCgdBY2NvdW50Eg8KAmlkGAEgASgJQgPgQQgSEgoFZW1haWwYAiABKAlCA+BBAxIxCgVyb2xlcxgDIAMoDjIdLmhhd2tyLmlkZW50aXR5LnYxYWxwaGExLlJvbGVCA+BBAxIWCglzdXNwZW5kZWQYBCABKAhCA+BBAxI0CgtjcmVhdGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAyIQCg5TaWduT3V0UmVxdWVzdCIRCg9TaWduT3V0UmVzcG9uc2UiRAoURGVsZXRlQWNjb3VudFJlcXVlc3QSFwoKYWNjb3VudF9pZBgBIAEoCUID4EECEhMKBnJlYXNvbhgCIAEoCUID4EECImQKFURlbGV0ZUFjY291bnRSZXNwb25zZRJLCgVzdGF0ZRgBIAEoDjI8Lmhhd2tyLmlkZW50aXR5LnYxYWxwaGExLkRlbGV0ZUFjY291bnRSZXNwb25zZS5EZWxldGlvblN0YXRlMuoEChRJZGVudGl0eUFkbWluU2VydmljZRJ2CgpHZXRTZXNzaW9uEjAuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuR2V0U2Vzc2lvblJlcXVlc3QaMS5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5HZXRTZXNzaW9uUmVzcG9uc2UiA5ACARJ8CgxMaXN0QWNjb3VudHMSMi5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5MaXN0QWNjb3VudHNSZXF1ZXN0GjMuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuTGlzdEFjY291bnRzUmVzcG9uc2UiA5ACARJ2CgpHZXRBY2NvdW50EjAuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuR2V0QWNjb3VudFJlcXVlc3QaMS5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5HZXRBY2NvdW50UmVzcG9uc2UiA5ACARJ6Cg1EZWxldGVBY2NvdW50EjMuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuRGVsZXRlQWNjb3VudFJlcXVlc3QaNC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5EZWxldGVBY2NvdW50UmVzcG9uc2USaAoHU2lnbk91dBItLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLlNpZ25PdXRSZXF1ZXN0Gi4uaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuU2lnbk91dFJlc3BvbnNlYgZwcm90bzM", [file_hawkr_identity_v1alpha1_identity, file_google_api_field_behavior, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.GetSessionRequest
  */
-export type GetSessionRequest =
-	Message<"hawkr.admin.identity.v1alpha1.GetSessionRequest"> & {};
+export type GetSessionRequest = Message<"hawkr.admin.identity.v1alpha1.GetSessionRequest"> & {
+};
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.GetSessionRequest.
  * Use `create(GetSessionRequestSchema)` to create a new message.
  */
-export const GetSessionRequestSchema: GenMessage<GetSessionRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 0);
+export const GetSessionRequestSchema: GenMessage<GetSessionRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 0);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.GetSessionResponse
  */
-export type GetSessionResponse =
-	Message<"hawkr.admin.identity.v1alpha1.GetSessionResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.identity.v1alpha1.Admin admin = 1;
-		 */
-		admin?: Admin | undefined;
-	};
+export type GetSessionResponse = Message<"hawkr.admin.identity.v1alpha1.GetSessionResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.identity.v1alpha1.Admin admin = 1;
+   */
+  admin?: Admin | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.GetSessionResponse.
  * Use `create(GetSessionResponseSchema)` to create a new message.
  */
-export const GetSessionResponseSchema: GenMessage<GetSessionResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 1);
+export const GetSessionResponseSchema: GenMessage<GetSessionResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 1);
 
 /**
  * Admin 是管理員。
@@ -80,143 +58,134 @@ export const GetSessionResponseSchema: GenMessage<GetSessionResponse> =
  * @generated from message hawkr.admin.identity.v1alpha1.Admin
  */
 export type Admin = Message<"hawkr.admin.identity.v1alpha1.Admin"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * Access JWT 的 email，供後台顯示。
-	 *
-	 * @generated from field: string email = 2;
-	 */
-	email: string;
+  /**
+   * Access JWT 的 email，供後台顯示。
+   *
+   * @generated from field: string email = 2;
+   */
+  email: string;
 };
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.Admin.
  * Use `create(AdminSchema)` to create a new message.
  */
-export const AdminSchema: GenMessage<Admin> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 2);
+export const AdminSchema: GenMessage<Admin> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 2);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.ListAccountsRequest
  */
-export type ListAccountsRequest =
-	Message<"hawkr.admin.identity.v1alpha1.ListAccountsRequest"> & {
-		/**
-		 * 每頁筆數：0 用預設值 10，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListAccountsRequest = Message<"hawkr.admin.identity.v1alpha1.ListAccountsRequest"> & {
+  /**
+   * 每頁筆數：0 用預設值 10，上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
 
-		/**
-		 * 只列出有這個角色的帳號；ROLE_UNSPECIFIED 是全部（每個帳號都是買家，所以「買家」就是全部）。
-		 *
-		 * @generated from field: hawkr.identity.v1alpha1.Role role = 3;
-		 */
-		role: Role;
+  /**
+   * 只列出有這個角色的帳號；ROLE_UNSPECIFIED 是全部（每個帳號都是買家，所以「買家」就是全部）。
+   *
+   * @generated from field: hawkr.identity.v1alpha1.Role role = 3;
+   */
+  role: Role;
 
-		/**
-		 * 帳號 ID 完全相符，或 email 包含這段文字的帳號（不分大小寫）；空字串不篩選。
-		 *
-		 * @generated from field: string query = 4;
-		 */
-		query: string;
+  /**
+   * 帳號 ID 完全相符，或 email 包含這段文字的帳號（不分大小寫）；空字串不篩選。
+   *
+   * @generated from field: string query = 4;
+   */
+  query: string;
 
-		/**
-		 * email 完全相符的帳號（不分大小寫，比對前去掉前後空白）；空字串不篩選。email 不是唯一的（不同帳號可以有相同的 email），
-		 * 可能符合多個帳號；後台以信箱找店家時搭配 role 與分頁走完所有符合的帳號。
-		 *
-		 * @generated from field: string email = 5;
-		 */
-		email: string;
-	};
+  /**
+   * email 完全相符的帳號（不分大小寫，比對前去掉前後空白）；空字串不篩選。email 不是唯一的（不同帳號可以有相同的 email），
+   * 可能符合多個帳號；後台以信箱找店家時搭配 role 與分頁走完所有符合的帳號。
+   *
+   * @generated from field: string email = 5;
+   */
+  email: string;
+};
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.ListAccountsRequest.
  * Use `create(ListAccountsRequestSchema)` to create a new message.
  */
-export const ListAccountsRequestSchema: GenMessage<ListAccountsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 3);
+export const ListAccountsRequestSchema: GenMessage<ListAccountsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 3);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.ListAccountsResponse
  */
-export type ListAccountsResponse =
-	Message<"hawkr.admin.identity.v1alpha1.ListAccountsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.identity.v1alpha1.Account accounts = 1;
-		 */
-		accounts: Account[];
+export type ListAccountsResponse = Message<"hawkr.admin.identity.v1alpha1.ListAccountsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.identity.v1alpha1.Account accounts = 1;
+   */
+  accounts: Account[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
 
-		/**
-		 * 符合篩選的帳號總數（後台以它顯示頁數）。
-		 *
-		 * @generated from field: int32 total_size = 3;
-		 */
-		totalSize: number;
-	};
+  /**
+   * 符合篩選的帳號總數（後台以它顯示頁數）。
+   *
+   * @generated from field: int32 total_size = 3;
+   */
+  totalSize: number;
+};
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.ListAccountsResponse.
  * Use `create(ListAccountsResponseSchema)` to create a new message.
  */
-export const ListAccountsResponseSchema: GenMessage<ListAccountsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 4);
+export const ListAccountsResponseSchema: GenMessage<ListAccountsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 4);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.GetAccountRequest
  */
-export type GetAccountRequest =
-	Message<"hawkr.admin.identity.v1alpha1.GetAccountRequest"> & {
-		/**
-		 * @generated from field: string account_id = 1;
-		 */
-		accountId: string;
-	};
+export type GetAccountRequest = Message<"hawkr.admin.identity.v1alpha1.GetAccountRequest"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+};
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.GetAccountRequest.
  * Use `create(GetAccountRequestSchema)` to create a new message.
  */
-export const GetAccountRequestSchema: GenMessage<GetAccountRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 5);
+export const GetAccountRequestSchema: GenMessage<GetAccountRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 5);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.GetAccountResponse
  */
-export type GetAccountResponse =
-	Message<"hawkr.admin.identity.v1alpha1.GetAccountResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.identity.v1alpha1.Account account = 1;
-		 */
-		account?: Account | undefined;
-	};
+export type GetAccountResponse = Message<"hawkr.admin.identity.v1alpha1.GetAccountResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.identity.v1alpha1.Account account = 1;
+   */
+  account?: Account | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.GetAccountResponse.
  * Use `create(GetAccountResponseSchema)` to create a new message.
  */
-export const GetAccountResponseSchema: GenMessage<GetAccountResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 6);
+export const GetAccountResponseSchema: GenMessage<GetAccountResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 6);
 
 /**
  * Account 是帳號。
@@ -224,116 +193,109 @@ export const GetAccountResponseSchema: GenMessage<GetAccountResponse> =
  * @generated from message hawkr.admin.identity.v1alpha1.Account
  */
 export type Account = Message<"hawkr.admin.identity.v1alpha1.Account"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * 最近一次登入時 provider 回報的已驗證 email（也是寄件地址）；沒有時是空字串（例如 LINE 沒有給 email）。
-	 *
-	 * @generated from field: string email = 2;
-	 */
-	email: string;
+  /**
+   * 最近一次登入時 provider 回報的已驗證 email（也是寄件地址）；沒有時是空字串（例如 LINE 沒有給 email）。
+   *
+   * @generated from field: string email = 2;
+   */
+  email: string;
 
-	/**
-	 * 另外申請的角色（目前只有 ROLE_SELLER）；每個帳號都是買家，不列出。
-	 *
-	 * @generated from field: repeated hawkr.identity.v1alpha1.Role roles = 3;
-	 */
-	roles: Role[];
+  /**
+   * 另外申請的角色（目前只有 ROLE_SELLER）；每個帳號都是買家，不列出。
+   *
+   * @generated from field: repeated hawkr.identity.v1alpha1.Role roles = 3;
+   */
+  roles: Role[];
 
-	/**
-	 * @generated from field: bool suspended = 4;
-	 */
-	suspended: boolean;
+  /**
+   * @generated from field: bool suspended = 4;
+   */
+  suspended: boolean;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 5;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 5;
+   */
+  createTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.Account.
  * Use `create(AccountSchema)` to create a new message.
  */
-export const AccountSchema: GenMessage<Account> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 7);
+export const AccountSchema: GenMessage<Account> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 7);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.SignOutRequest
  */
-export type SignOutRequest =
-	Message<"hawkr.admin.identity.v1alpha1.SignOutRequest"> & {};
+export type SignOutRequest = Message<"hawkr.admin.identity.v1alpha1.SignOutRequest"> & {
+};
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.SignOutRequest.
  * Use `create(SignOutRequestSchema)` to create a new message.
  */
-export const SignOutRequestSchema: GenMessage<SignOutRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 8);
+export const SignOutRequestSchema: GenMessage<SignOutRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 8);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.SignOutResponse
  */
-export type SignOutResponse =
-	Message<"hawkr.admin.identity.v1alpha1.SignOutResponse"> & {};
+export type SignOutResponse = Message<"hawkr.admin.identity.v1alpha1.SignOutResponse"> & {
+};
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.SignOutResponse.
  * Use `create(SignOutResponseSchema)` to create a new message.
  */
-export const SignOutResponseSchema: GenMessage<SignOutResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 9);
+export const SignOutResponseSchema: GenMessage<SignOutResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 9);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.DeleteAccountRequest
  */
-export type DeleteAccountRequest =
-	Message<"hawkr.admin.identity.v1alpha1.DeleteAccountRequest"> & {
-		/**
-		 * @generated from field: string account_id = 1;
-		 */
-		accountId: string;
+export type DeleteAccountRequest = Message<"hawkr.admin.identity.v1alpha1.DeleteAccountRequest"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
 
-		/**
-		 * 刪除的理由，最多 1000 字；記在刪除的申請紀錄。
-		 *
-		 * @generated from field: string reason = 2;
-		 */
-		reason: string;
-	};
+  /**
+   * 刪除的理由，最多 1000 字；記在刪除的申請紀錄。
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+};
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.DeleteAccountRequest.
  * Use `create(DeleteAccountRequestSchema)` to create a new message.
  */
-export const DeleteAccountRequestSchema: GenMessage<DeleteAccountRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 10);
+export const DeleteAccountRequestSchema: GenMessage<DeleteAccountRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 10);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.DeleteAccountResponse
  */
-export type DeleteAccountResponse =
-	Message<"hawkr.admin.identity.v1alpha1.DeleteAccountResponse"> & {
-		/**
-		 * @generated from field: hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState state = 1;
-		 */
-		state: DeleteAccountResponse_DeletionState;
-	};
+export type DeleteAccountResponse = Message<"hawkr.admin.identity.v1alpha1.DeleteAccountResponse"> & {
+  /**
+   * @generated from field: hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState state = 1;
+   */
+  state: DeleteAccountResponse_DeletionState;
+};
 
 /**
  * Describes the message hawkr.admin.identity.v1alpha1.DeleteAccountResponse.
  * Use `create(DeleteAccountResponseSchema)` to create a new message.
  */
-export const DeleteAccountResponseSchema: GenMessage<DeleteAccountResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 11);
+export const DeleteAccountResponseSchema: GenMessage<DeleteAccountResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 11);
 
 /**
  * IdentityAdminService 只有管理員能呼叫。
@@ -341,58 +303,60 @@ export const DeleteAccountResponseSchema: GenMessage<DeleteAccountResponse> =
  * @generated from service hawkr.admin.identity.v1alpha1.IdentityAdminService
  */
 export const IdentityAdminService: GenService<{
-	/**
-	 * GetSession 回傳登入的管理員。
-	 *
-	 * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.GetSession
-	 */
-	getSession: {
-		methodKind: "unary";
-		input: typeof GetSessionRequestSchema;
-		output: typeof GetSessionResponseSchema;
-	};
-	/**
-	 * ListAccounts 列出存活的帳號（不含已刪除的），新到舊。
-	 *
-	 * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAccounts
-	 */
-	listAccounts: {
-		methodKind: "unary";
-		input: typeof ListAccountsRequestSchema;
-		output: typeof ListAccountsResponseSchema;
-	};
-	/**
-	 * GetAccount 以 ID 讀一個存活的帳號。已刪除（墓碑）與不存在的帳號都回 not_found，與 ListAccounts 只列存活帳號一致。
-	 *
-	 * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount
-	 */
-	getAccount: {
-		methodKind: "unary";
-		input: typeof GetAccountRequestSchema;
-		output: typeof GetAccountResponseSchema;
-	};
-	/**
-	 * DeleteAccount 刪除整個帳號（連同買家與目前的店家）。帳號與店家沒有未完成的訂單時立即刪除，否則帳號、買家與店家一起進入
-	 * 等待，最後一筆訂單完成後自動刪除（state 回報是哪一種）；流程中再呼叫回目前的狀態，每次受理都記管理員與理由。只讓店家退出
-	 * （帳號留著）要建立終止合作的措施（SellerGovernanceAdminService.CreateMeasure，帶 termination）；管理員沒有直接關店的方法。管理員也不能
-	 * 略過未完成的訂單。
-	 *
-	 * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.DeleteAccount
-	 */
-	deleteAccount: {
-		methodKind: "unary";
-		input: typeof DeleteAccountRequestSchema;
-		output: typeof DeleteAccountResponseSchema;
-	};
-	/**
-	 * SignOut 在管理員登出之前呼叫：撤銷他進行中的代行（設計書 56 §4.5）。登出本身由 Access 處理；沒有進行中的代行時
-	 * 也成功。
-	 *
-	 * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.SignOut
-	 */
-	signOut: {
-		methodKind: "unary";
-		input: typeof SignOutRequestSchema;
-		output: typeof SignOutResponseSchema;
-	};
-}> = /*@__PURE__*/ serviceDesc(file_hawkr_admin_identity_v1alpha1_identity, 0);
+  /**
+   * GetSession 回傳登入的管理員。
+   *
+   * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.GetSession
+   */
+  getSession: {
+    methodKind: "unary";
+    input: typeof GetSessionRequestSchema;
+    output: typeof GetSessionResponseSchema;
+  },
+  /**
+   * ListAccounts 列出存活的帳號（不含已刪除的），新到舊。
+   *
+   * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.ListAccounts
+   */
+  listAccounts: {
+    methodKind: "unary";
+    input: typeof ListAccountsRequestSchema;
+    output: typeof ListAccountsResponseSchema;
+  },
+  /**
+   * GetAccount 以 ID 讀一個存活的帳號。已刪除（墓碑）與不存在的帳號都回 not_found，與 ListAccounts 只列存活帳號一致。
+   *
+   * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount
+   */
+  getAccount: {
+    methodKind: "unary";
+    input: typeof GetAccountRequestSchema;
+    output: typeof GetAccountResponseSchema;
+  },
+  /**
+   * DeleteAccount 刪除整個帳號（連同買家與目前的店家）。帳號與店家沒有未完成的訂單時立即刪除，否則帳號、買家與店家一起進入
+   * 等待，最後一筆訂單完成後自動刪除（state 回報是哪一種）；流程中再呼叫回目前的狀態，每次受理都記管理員與理由。只讓店家退出
+   * （帳號留著）要建立終止合作的措施（SellerGovernanceAdminService.CreateMeasure，帶 termination）；管理員沒有直接關店的方法。管理員也不能
+   * 略過未完成的訂單。
+   *
+   * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.DeleteAccount
+   */
+  deleteAccount: {
+    methodKind: "unary";
+    input: typeof DeleteAccountRequestSchema;
+    output: typeof DeleteAccountResponseSchema;
+  },
+  /**
+   * SignOut 在管理員登出之前呼叫：撤銷他進行中的代行（設計書 56 §4.5）。登出本身由 Access 處理；沒有進行中的代行時
+   * 也成功。
+   *
+   * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.SignOut
+   */
+  signOut: {
+    methodKind: "unary";
+    input: typeof SignOutRequestSchema;
+    output: typeof SignOutResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_hawkr_admin_identity_v1alpha1_identity, 0);
+

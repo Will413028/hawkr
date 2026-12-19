@@ -9,31 +9,9 @@
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。圖片是 hawkr.common.v1alpha1.Image
 // （ADR 2026-09-25-api-image-uri-template）。
 
-import type { Message } from "@bufbuild/protobuf";
-import type {
-	GenEnum,
-	GenFile,
-	GenMessage,
-	GenService,
-} from "@bufbuild/protobuf/codegenv2";
-import {
-	enumDesc,
-	fileDesc,
-	messageDesc,
-	serviceDesc,
-} from "@bufbuild/protobuf/codegenv2";
-import type { FieldMask, Timestamp } from "@bufbuild/protobuf/wkt";
-import {
-	file_google_protobuf_field_mask,
-	file_google_protobuf_timestamp,
-} from "@bufbuild/protobuf/wkt";
-import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
-import type { Date } from "../../../google/type/date_pb";
-import { file_google_type_date } from "../../../google/type/date_pb";
-import type {
-	ProductAvailability,
-	ProductSummary,
-} from "../../catalog/v1alpha1/catalog_pb";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ProductAvailability, ProductSummary } from "../../catalog/v1alpha1/catalog_pb";
 import { file_hawkr_catalog_v1alpha1_catalog } from "../../catalog/v1alpha1/catalog_pb";
 import type { Image } from "../../common/v1alpha1/image_pb";
 import { file_hawkr_common_v1alpha1_image } from "../../common/v1alpha1/image_pb";
@@ -41,25 +19,18 @@ import type { PostalAddress } from "../../common/v1alpha1/postal_address_pb";
 import { file_hawkr_common_v1alpha1_postal_address } from "../../common/v1alpha1/postal_address_pb";
 import type { StoreCard } from "../../common/v1alpha1/store_card_pb";
 import { file_hawkr_common_v1alpha1_store_card } from "../../common/v1alpha1/store_card_pb";
+import { file_google_api_field_behavior } from "../../../google/api/field_behavior_pb";
+import type { FieldMask, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_field_mask, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Date } from "../../../google/type/date_pb";
+import { file_google_type_date } from "../../../google/type/date_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/buyer/v1alpha1/buyer.proto.
  */
-export const file_hawkr_buyer_v1alpha1_buyer: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CiBoYXdrci9idXllci92MWFscGhhMS9idXllci5wcm90bxIUaGF3a3IuYnV5ZXIudjFhbHBoYTEiywMKB1Byb2ZpbGUSDwoCaWQYASABKAlCA+BBCBIZCgxkaXNwbGF5X25hbWUYAiABKAlCA+BBAhINCgVwaG9uZRgDIAEoCRIxCgZnZW5kZXIYBCABKA4yHC5oYXdrci5idXllci52MWFscGhhMS5HZW5kZXJIAIgBARIlCgpiaXJ0aF9kYXRlGAUgASgLMhEuZ29vZ2xlLnR5cGUuRGF0ZRIMCgRjaXR5GAYgASgJEgsKA2pvYhgHIAEoCRIxCgZhdmF0YXIYCCABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2VCA+BBAxI2CgZzdGF0dXMYCSABKA4yIS5oYXdrci5idXllci52MWFscGhhMS5CdXllclN0YXR1c0ID4EEDEjQKC2NyZWF0ZV90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjQKC3VwZGF0ZV90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEgwKBGV0YWcYDCABKAkSIAoTYXZhdGFyX3N0YWdlZF90b2tlbhgNIAEoCUID4EEEQgkKB19nZW5kZXIiqQIKB0FkZHJlc3MSDwoCaWQYASABKAlCA+BBCBIaCg1yZWNlaXZlcl9uYW1lGAIgASgJQgPgQQISGwoOcmVjZWl2ZXJfcGhvbmUYAyABKAlCA+BBAhJBCg5wb3N0YWxfYWRkcmVzcxgEIAEoCzIkLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb3N0YWxBZGRyZXNzQgPgQQISFwoPZGVmYXVsdF9hZGRyZXNzGAUgASgIEjQKC2NyZWF0ZV90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjQKC3VwZGF0ZV90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEgwKBGV0YWcYCCABKAki3gIKC1Byb2R1Y3RDYXJkEgoKAmlkGAEgASgJEg8KB2RlbGV0ZWQYAiABKAgSDAoEbmFtZRgDIAEoCRIrCgVpbWFnZRgEIAEoCzIcLmhhd2tyLmNvbW1vbi52MWFscGhhMS5JbWFnZRIRCgltaW5fcHJpY2UYBSABKAMSEQoJbWF4X3ByaWNlGAYgASgDEhMKBnJhdGluZxgHIAEoAkgAiAEBEkEKDGF2YWlsYWJpbGl0eRgIIAEoDjIrLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdEF2YWlsYWJpbGl0eRIaChJyZXN0b2NrX3N1YnNjcmliZWQYCSABKAgSEAoIc3RvcmVfaWQYCiABKAkSLwoFc3RvcmUYCyABKAsyIC5oYXdrci5jb21tb24udjFhbHBoYTEuU3RvcmVDYXJkEg8KB3Zpc2libGUYDCABKAhCCQoHX3JhdGluZyJvCghGYXZvcml0ZRIyCgdwcm9kdWN0GAEgASgLMiEuaGF3a3IuYnV5ZXIudjFhbHBoYTEuUHJvZHVjdENhcmQSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wInwKBkZvbGxvdxIQCghzdG9yZV9pZBgBIAEoCRIvCgVzdG9yZRgCIAEoCzIgLmhhd2tyLmNvbW1vbi52MWFscGhhMS5TdG9yZUNhcmQSLwoLY3JlYXRlX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wImsKBVZpc2l0EjIKB3Byb2R1Y3QYASABKAsyIS5oYXdrci5idXllci52MWFscGhhMS5Qcm9kdWN0Q2FyZBIuCgp2aXNpdF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKKAQoTUmVzdG9ja1N1YnNjcmlwdGlvbhIyCgdwcm9kdWN0GAEgASgLMiEuaGF3a3IuYnV5ZXIudjFhbHBoYTEuUHJvZHVjdENhcmQSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnNrdV9pZBgDIAEoCSJxCgpNZW1iZXJDYXJkEhAKCHN0b3JlX2lkGAEgASgJEi8KBXN0b3JlGAIgASgLMiAuaGF3a3IuY29tbW9uLnYxYWxwaGExLlN0b3JlQ2FyZBITCgt0b3RhbF9zcGVudBgDIAEoAxILCgN2aXAYBCABKAgilwEKDlNwZW5kaW5nUmVjb3JkEhQKDG9yZGVyX251bWJlchgBIAEoCRIOCgZhbW91bnQYAiABKAMSFwoPcmVmdW5kZWRfYW1vdW50GAMgASgDEhYKDmNvdXBvbl9hcHBsaWVkGAQgASgIEi4KCm9yZGVyX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhMKEUdldFByb2ZpbGVSZXF1ZXN0IkQKEkdldFByb2ZpbGVSZXNwb25zZRIuCgdwcm9maWxlGAEgASgLMh0uaGF3a3IuYnV5ZXIudjFhbHBoYTEuUHJvZmlsZSJ8ChRVcGRhdGVQcm9maWxlUmVxdWVzdBIzCgdwcm9maWxlGAEgASgLMh0uaGF3a3IuYnV5ZXIudjFhbHBoYTEuUHJvZmlsZUID4EECEi8KC3VwZGF0ZV9tYXNrGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFzayJHChVVcGRhdGVQcm9maWxlUmVzcG9uc2USLgoHcHJvZmlsZRgBIAEoCzIdLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlByb2ZpbGUiPQoUTGlzdEFkZHJlc3Nlc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkiYgoVTGlzdEFkZHJlc3Nlc1Jlc3BvbnNlEjAKCWFkZHJlc3NlcxgBIAMoCzIdLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkFkZHJlc3MSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIiQKEUdldEFkZHJlc3NSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQIiRAoSR2V0QWRkcmVzc1Jlc3BvbnNlEi4KB2FkZHJlc3MYASABKAsyHS5oYXdrci5idXllci52MWFscGhhMS5BZGRyZXNzIksKFENyZWF0ZUFkZHJlc3NSZXF1ZXN0EjMKB2FkZHJlc3MYASABKAsyHS5oYXdrci5idXllci52MWFscGhhMS5BZGRyZXNzQgPgQQIiRwoVQ3JlYXRlQWRkcmVzc1Jlc3BvbnNlEi4KB2FkZHJlc3MYASABKAsyHS5oYXdrci5idXllci52MWFscGhhMS5BZGRyZXNzInwKFFVwZGF0ZUFkZHJlc3NSZXF1ZXN0EjMKB2FkZHJlc3MYASABKAsyHS5oYXdrci5idXllci52MWFscGhhMS5BZGRyZXNzQgPgQQISLwoLdXBkYXRlX21hc2sYAiABKAsyGi5nb29nbGUucHJvdG9idWYuRmllbGRNYXNrIkcKFVVwZGF0ZUFkZHJlc3NSZXNwb25zZRIuCgdhZGRyZXNzGAEgASgLMh0uaGF3a3IuYnV5ZXIudjFhbHBoYTEuQWRkcmVzcyI1ChREZWxldGVBZGRyZXNzUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEgwKBGV0YWcYAiABKAkiFwoVRGVsZXRlQWRkcmVzc1Jlc3BvbnNlIkkKIExpc3RGb2xsb3dlZFN0b3JlUHJvZHVjdHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJInYKIUxpc3RGb2xsb3dlZFN0b3JlUHJvZHVjdHNSZXNwb25zZRI4Cghwcm9kdWN0cxgBIAMoCzImLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdFN1bW1hcnkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIj0KFExpc3RGYXZvcml0ZXNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIncKFUxpc3RGYXZvcml0ZXNSZXNwb25zZRIxCglmYXZvcml0ZXMYASADKAsyHi5oYXdrci5idXllci52MWFscGhhMS5GYXZvcml0ZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEgoKdG90YWxfc2l6ZRgDIAEoBSIvChRDaGVja0Zhdm9yaXRlUmVxdWVzdBIXCgpwcm9kdWN0X2lkGAEgASgJQgPgQQIiKgoVQ2hlY2tGYXZvcml0ZVJlc3BvbnNlEhEKCWZhdm9yaXRlZBgBIAEoCCIxChpCYXRjaENoZWNrRmF2b3JpdGVzUmVxdWVzdBITCgtwcm9kdWN0X2lkcxgBIAMoCSI8ChtCYXRjaENoZWNrRmF2b3JpdGVzUmVzcG9uc2USHQoVZmF2b3JpdGVkX3Byb2R1Y3RfaWRzGAEgAygJIi0KEkFkZEZhdm9yaXRlUmVxdWVzdBIXCgpwcm9kdWN0X2lkGAEgASgJQgPgQQIiFQoTQWRkRmF2b3JpdGVSZXNwb25zZSIwChVSZW1vdmVGYXZvcml0ZVJlcXVlc3QSFwoKcHJvZHVjdF9pZBgBIAEoCUID4EECIhgKFlJlbW92ZUZhdm9yaXRlUmVzcG9uc2UiOwoSTGlzdEZvbGxvd3NSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJInEKE0xpc3RGb2xsb3dzUmVzcG9uc2USLQoHZm9sbG93cxgBIAMoCzIcLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkZvbGxvdxIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEgoKdG90YWxfc2l6ZRgDIAEoBSIrChJDaGVja0ZvbGxvd1JlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiIoChNDaGVja0ZvbGxvd1Jlc3BvbnNlEhEKCWZvbGxvd2luZxgBIAEoCCItChhCYXRjaENoZWNrRm9sbG93c1JlcXVlc3QSEQoJc3RvcmVfaWRzGAEgAygJIjcKGUJhdGNoQ2hlY2tGb2xsb3dzUmVzcG9uc2USGgoSZm9sbG93ZWRfc3RvcmVfaWRzGAEgAygJIisKEkZvbGxvd1N0b3JlUmVxdWVzdBIVCghzdG9yZV9pZBgBIAEoCUID4EECIhUKE0ZvbGxvd1N0b3JlUmVzcG9uc2UiLQoUVW5mb2xsb3dTdG9yZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiIXChVVbmZvbGxvd1N0b3JlUmVzcG9uc2UiPwoWTGlzdE1lbWJlckNhcmRzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJqChdMaXN0TWVtYmVyQ2FyZHNSZXNwb25zZRI2CgxtZW1iZXJfY2FyZHMYASADKAsyIC5oYXdrci5idXllci52MWFscGhhMS5NZW1iZXJDYXJkEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJaChpMaXN0U3BlbmRpbmdSZWNvcmRzUmVxdWVzdBIVCghzdG9yZV9pZBgBIAEoCUID4EECEhEKCXBhZ2Vfc2l6ZRgCIAEoBRISCgpwYWdlX3Rva2VuGAMgASgJIpoBChtMaXN0U3BlbmRpbmdSZWNvcmRzUmVzcG9uc2USNQoHcmVjb3JkcxgBIAMoCzIkLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlNwZW5kaW5nUmVjb3JkEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRITCgt0b3RhbF9zcGVudBgDIAEoAxIWCg50b3RhbF9yZWZ1bmRlZBgEIAEoAyI6ChFMaXN0VmlzaXRzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJaChJMaXN0VmlzaXRzUmVzcG9uc2USKwoGdmlzaXRzGAEgAygLMhsuaGF3a3IuYnV5ZXIudjFhbHBoYTEuVmlzaXQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIi0KElJlY29yZFZpc2l0UmVxdWVzdBIXCgpwcm9kdWN0X2lkGAEgASgJQgPgQQIiFQoTUmVjb3JkVmlzaXRSZXNwb25zZSIUChJDbGVhclZpc2l0c1JlcXVlc3QiFQoTQ2xlYXJWaXNpdHNSZXNwb25zZSJICh9MaXN0UmVzdG9ja1N1YnNjcmlwdGlvbnNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIoUBCiBMaXN0UmVzdG9ja1N1YnNjcmlwdGlvbnNSZXNwb25zZRJIChVyZXN0b2NrX3N1YnNjcmlwdGlvbnMYASADKAsyKS5oYXdrci5idXllci52MWFscGhhMS5SZXN0b2NrU3Vic2NyaXB0aW9uEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJHChdTdWJzY3JpYmVSZXN0b2NrUmVxdWVzdBIXCgpwcm9kdWN0X2lkGAEgASgJQgPgQQISEwoGc2t1X2lkGAIgASgJQgPgQQIiGgoYU3Vic2NyaWJlUmVzdG9ja1Jlc3BvbnNlIjAKGVVuc3Vic2NyaWJlUmVzdG9ja1JlcXVlc3QSEwoGc2t1X2lkGAEgASgJQgPgQQIiHAoaVW5zdWJzY3JpYmVSZXN0b2NrUmVzcG9uc2UieQoSQmxvY2tBdXRob3JSZXF1ZXN0EhQKCmNvbW1lbnRfaWQYASABKAlIABIYCg5mb3J1bV9lbnRyeV9pZBgCIAEoCUgAEhMKCXJldmlld19pZBgDIAEoCUgAEhQKCm1lc3NhZ2VfaWQYBCABKAlIAEIICgZzb3VyY2UiJgoTQmxvY2tBdXRob3JSZXNwb25zZRIPCgdjaGFuZ2VkGAEgASgIIioKEUJsb2NrU3RvcmVSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiJQoSQmxvY2tTdG9yZVJlc3BvbnNlEg8KB2NoYW5nZWQYASABKAgiLAoTVW5ibG9ja0J1eWVyUmVxdWVzdBIVCghidXllcl9pZBgBIAEoCUID4EECIicKFFVuYmxvY2tCdXllclJlc3BvbnNlEg8KB2NoYW5nZWQYASABKAgiLAoTVW5ibG9ja1N0b3JlUmVxdWVzdBIVCghzdG9yZV9pZBgBIAEoCUID4EECIicKFFVuYmxvY2tTdG9yZVJlc3BvbnNlEg8KB2NoYW5nZWQYASABKAgiQQoYTGlzdEJsb2NrZWRCdXllcnNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJInAKGUxpc3RCbG9ja2VkQnV5ZXJzUmVzcG9uc2USOgoOYmxvY2tlZF9idXllcnMYASADKAsyIi5oYXdrci5idXllci52MWFscGhhMS5CbG9ja2VkQnV5ZXISFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIkEKGExpc3RCbG9ja2VkU3RvcmVzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJwChlMaXN0QmxvY2tlZFN0b3Jlc1Jlc3BvbnNlEjoKDmJsb2NrZWRfc3RvcmVzGAEgAygLMiIuaGF3a3IuYnV5ZXIudjFhbHBoYTEuQmxvY2tlZFN0b3JlEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSKmAQoMQmxvY2tlZEJ1eWVyEhAKCGJ1eWVyX2lkGAEgASgJEg8KB2RlbGV0ZWQYAiABKAgSFAoMZGlzcGxheV9uYW1lGAMgASgJEiwKBmF2YXRhchgEIAEoCzIcLmhhd2tyLmNvbW1vbi52MWFscGhhMS5JbWFnZRIvCgtjcmVhdGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiggEKDEJsb2NrZWRTdG9yZRIQCghzdG9yZV9pZBgBIAEoCRIvCgVzdG9yZRgCIAEoCzIgLmhhd2tyLmNvbW1vbi52MWFscGhhMS5TdG9yZUNhcmQSLwoLY3JlYXRlX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wKmcKC0J1eWVyU3RhdHVzEhwKGEJVWUVSX1NUQVRVU19VTlNQRUNJRklFRBAAEhcKE0JVWUVSX1NUQVRVU19BQ1RJVkUQARIhCh1CVVlFUl9TVEFUVVNfUEVORElOR19ERUxFVElPThACKlYKBkdlbmRlchIWChJHRU5ERVJfVU5TUEVDSUZJRUQQABIPCgtHRU5ERVJfTUFMRRABEhEKDUdFTkRFUl9GRU1BTEUQAhIQCgxHRU5ERVJfT1RIRVIQAzK0HAoPQnV5ZXJBcHBTZXJ2aWNlEmQKCkdldFByb2ZpbGUSJy5oYXdrci5idXllci52MWFscGhhMS5HZXRQcm9maWxlUmVxdWVzdBooLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkdldFByb2ZpbGVSZXNwb25zZSIDkAIBEmgKDVVwZGF0ZVByb2ZpbGUSKi5oYXdrci5idXllci52MWFscGhhMS5VcGRhdGVQcm9maWxlUmVxdWVzdBorLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlVwZGF0ZVByb2ZpbGVSZXNwb25zZRJtCg1MaXN0QWRkcmVzc2VzEiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdEFkZHJlc3Nlc1JlcXVlc3QaKy5oYXdrci5idXllci52MWFscGhhMS5MaXN0QWRkcmVzc2VzUmVzcG9uc2UiA5ACARJkCgpHZXRBZGRyZXNzEicuaGF3a3IuYnV5ZXIudjFhbHBoYTEuR2V0QWRkcmVzc1JlcXVlc3QaKC5oYXdrci5idXllci52MWFscGhhMS5HZXRBZGRyZXNzUmVzcG9uc2UiA5ACARJoCg1DcmVhdGVBZGRyZXNzEiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuQ3JlYXRlQWRkcmVzc1JlcXVlc3QaKy5oYXdrci5idXllci52MWFscGhhMS5DcmVhdGVBZGRyZXNzUmVzcG9uc2USaAoNVXBkYXRlQWRkcmVzcxIqLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlVwZGF0ZUFkZHJlc3NSZXF1ZXN0GisuaGF3a3IuYnV5ZXIudjFhbHBoYTEuVXBkYXRlQWRkcmVzc1Jlc3BvbnNlEmgKDURlbGV0ZUFkZHJlc3MSKi5oYXdrci5idXllci52MWFscGhhMS5EZWxldGVBZGRyZXNzUmVxdWVzdBorLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkRlbGV0ZUFkZHJlc3NSZXNwb25zZRJtCg1MaXN0RmF2b3JpdGVzEiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdEZhdm9yaXRlc1JlcXVlc3QaKy5oYXdrci5idXllci52MWFscGhhMS5MaXN0RmF2b3JpdGVzUmVzcG9uc2UiA5ACARJtCg1DaGVja0Zhdm9yaXRlEiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuQ2hlY2tGYXZvcml0ZVJlcXVlc3QaKy5oYXdrci5idXllci52MWFscGhhMS5DaGVja0Zhdm9yaXRlUmVzcG9uc2UiA5ACARJ/ChNCYXRjaENoZWNrRmF2b3JpdGVzEjAuaGF3a3IuYnV5ZXIudjFhbHBoYTEuQmF0Y2hDaGVja0Zhdm9yaXRlc1JlcXVlc3QaMS5oYXdrci5idXllci52MWFscGhhMS5CYXRjaENoZWNrRmF2b3JpdGVzUmVzcG9uc2UiA5ACARJnCgtBZGRGYXZvcml0ZRIoLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkFkZEZhdm9yaXRlUmVxdWVzdBopLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkFkZEZhdm9yaXRlUmVzcG9uc2UiA5ACAhJwCg5SZW1vdmVGYXZvcml0ZRIrLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlJlbW92ZUZhdm9yaXRlUmVxdWVzdBosLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlJlbW92ZUZhdm9yaXRlUmVzcG9uc2UiA5ACAhKRAQoZTGlzdEZvbGxvd2VkU3RvcmVQcm9kdWN0cxI2Lmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RGb2xsb3dlZFN0b3JlUHJvZHVjdHNSZXF1ZXN0GjcuaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdEZvbGxvd2VkU3RvcmVQcm9kdWN0c1Jlc3BvbnNlIgOQAgESZwoLTGlzdEZvbGxvd3MSKC5oYXdrci5idXllci52MWFscGhhMS5MaXN0Rm9sbG93c1JlcXVlc3QaKS5oYXdrci5idXllci52MWFscGhhMS5MaXN0Rm9sbG93c1Jlc3BvbnNlIgOQAgESZwoLQ2hlY2tGb2xsb3cSKC5oYXdrci5idXllci52MWFscGhhMS5DaGVja0ZvbGxvd1JlcXVlc3QaKS5oYXdrci5idXllci52MWFscGhhMS5DaGVja0ZvbGxvd1Jlc3BvbnNlIgOQAgESeQoRQmF0Y2hDaGVja0ZvbGxvd3MSLi5oYXdrci5idXllci52MWFscGhhMS5CYXRjaENoZWNrRm9sbG93c1JlcXVlc3QaLy5oYXdrci5idXllci52MWFscGhhMS5CYXRjaENoZWNrRm9sbG93c1Jlc3BvbnNlIgOQAgESZwoLRm9sbG93U3RvcmUSKC5oYXdrci5idXllci52MWFscGhhMS5Gb2xsb3dTdG9yZVJlcXVlc3QaKS5oYXdrci5idXllci52MWFscGhhMS5Gb2xsb3dTdG9yZVJlc3BvbnNlIgOQAgISbQoNVW5mb2xsb3dTdG9yZRIqLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlVuZm9sbG93U3RvcmVSZXF1ZXN0GisuaGF3a3IuYnV5ZXIudjFhbHBoYTEuVW5mb2xsb3dTdG9yZVJlc3BvbnNlIgOQAgIScwoPTGlzdE1lbWJlckNhcmRzEiwuaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdE1lbWJlckNhcmRzUmVxdWVzdBotLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RNZW1iZXJDYXJkc1Jlc3BvbnNlIgOQAgESfwoTTGlzdFNwZW5kaW5nUmVjb3JkcxIwLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RTcGVuZGluZ1JlY29yZHNSZXF1ZXN0GjEuaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdFNwZW5kaW5nUmVjb3Jkc1Jlc3BvbnNlIgOQAgESZAoKTGlzdFZpc2l0cxInLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RWaXNpdHNSZXF1ZXN0GiguaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdFZpc2l0c1Jlc3BvbnNlIgOQAgESYgoLUmVjb3JkVmlzaXQSKC5oYXdrci5idXllci52MWFscGhhMS5SZWNvcmRWaXNpdFJlcXVlc3QaKS5oYXdrci5idXllci52MWFscGhhMS5SZWNvcmRWaXNpdFJlc3BvbnNlEmcKC0NsZWFyVmlzaXRzEiguaGF3a3IuYnV5ZXIudjFhbHBoYTEuQ2xlYXJWaXNpdHNSZXF1ZXN0GikuaGF3a3IuYnV5ZXIudjFhbHBoYTEuQ2xlYXJWaXNpdHNSZXNwb25zZSIDkAICEo4BChhMaXN0UmVzdG9ja1N1YnNjcmlwdGlvbnMSNS5oYXdrci5idXllci52MWFscGhhMS5MaXN0UmVzdG9ja1N1YnNjcmlwdGlvbnNSZXF1ZXN0GjYuaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdFJlc3RvY2tTdWJzY3JpcHRpb25zUmVzcG9uc2UiA5ACARJ2ChBTdWJzY3JpYmVSZXN0b2NrEi0uaGF3a3IuYnV5ZXIudjFhbHBoYTEuU3Vic2NyaWJlUmVzdG9ja1JlcXVlc3QaLi5oYXdrci5idXllci52MWFscGhhMS5TdWJzY3JpYmVSZXN0b2NrUmVzcG9uc2UiA5ACAhJ8ChJVbnN1YnNjcmliZVJlc3RvY2sSLy5oYXdrci5idXllci52MWFscGhhMS5VbnN1YnNjcmliZVJlc3RvY2tSZXF1ZXN0GjAuaGF3a3IuYnV5ZXIudjFhbHBoYTEuVW5zdWJzY3JpYmVSZXN0b2NrUmVzcG9uc2UiA5ACAhJnCgtCbG9ja0F1dGhvchIoLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkJsb2NrQXV0aG9yUmVxdWVzdBopLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkJsb2NrQXV0aG9yUmVzcG9uc2UiA5ACAhJkCgpCbG9ja1N0b3JlEicuaGF3a3IuYnV5ZXIudjFhbHBoYTEuQmxvY2tTdG9yZVJlcXVlc3QaKC5oYXdrci5idXllci52MWFscGhhMS5CbG9ja1N0b3JlUmVzcG9uc2UiA5ACAhJqCgxVbmJsb2NrQnV5ZXISKS5oYXdrci5idXllci52MWFscGhhMS5VbmJsb2NrQnV5ZXJSZXF1ZXN0GiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuVW5ibG9ja0J1eWVyUmVzcG9uc2UiA5ACAhJqCgxVbmJsb2NrU3RvcmUSKS5oYXdrci5idXllci52MWFscGhhMS5VbmJsb2NrU3RvcmVSZXF1ZXN0GiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuVW5ibG9ja1N0b3JlUmVzcG9uc2UiA5ACAhJ5ChFMaXN0QmxvY2tlZEJ1eWVycxIuLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RCbG9ja2VkQnV5ZXJzUmVxdWVzdBovLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RCbG9ja2VkQnV5ZXJzUmVzcG9uc2UiA5ACARJ5ChFMaXN0QmxvY2tlZFN0b3JlcxIuLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RCbG9ja2VkU3RvcmVzUmVxdWVzdBovLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RCbG9ja2VkU3RvcmVzUmVzcG9uc2UiA5ACAWIGcHJvdG8z",
-		[
-			file_hawkr_catalog_v1alpha1_catalog,
-			file_hawkr_common_v1alpha1_image,
-			file_hawkr_common_v1alpha1_postal_address,
-			file_hawkr_common_v1alpha1_store_card,
-			file_google_api_field_behavior,
-			file_google_protobuf_field_mask,
-			file_google_protobuf_timestamp,
-			file_google_type_date,
-		],
-	);
+export const file_hawkr_buyer_v1alpha1_buyer: GenFile = /*@__PURE__*/
+  fileDesc("CiBoYXdrci9idXllci92MWFscGhhMS9idXllci5wcm90bxIUaGF3a3IuYnV5ZXIudjFhbHBoYTEiywMKB1Byb2ZpbGUSDwoCaWQYASABKAlCA+BBCBIZCgxkaXNwbGF5X25hbWUYAiABKAlCA+BBAhINCgVwaG9uZRgDIAEoCRIxCgZnZW5kZXIYBCABKA4yHC5oYXdrci5idXllci52MWFscGhhMS5HZW5kZXJIAIgBARIlCgpiaXJ0aF9kYXRlGAUgASgLMhEuZ29vZ2xlLnR5cGUuRGF0ZRIMCgRjaXR5GAYgASgJEgsKA2pvYhgHIAEoCRIxCgZhdmF0YXIYCCABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2VCA+BBAxI2CgZzdGF0dXMYCSABKA4yIS5oYXdrci5idXllci52MWFscGhhMS5CdXllclN0YXR1c0ID4EEDEjQKC2NyZWF0ZV90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjQKC3VwZGF0ZV90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEgwKBGV0YWcYDCABKAkSIAoTYXZhdGFyX3N0YWdlZF90b2tlbhgNIAEoCUID4EEEQgkKB19nZW5kZXIiqQIKB0FkZHJlc3MSDwoCaWQYASABKAlCA+BBCBIaCg1yZWNlaXZlcl9uYW1lGAIgASgJQgPgQQISGwoOcmVjZWl2ZXJfcGhvbmUYAyABKAlCA+BBAhJBCg5wb3N0YWxfYWRkcmVzcxgEIAEoCzIkLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb3N0YWxBZGRyZXNzQgPgQQISFwoPZGVmYXVsdF9hZGRyZXNzGAUgASgIEjQKC2NyZWF0ZV90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjQKC3VwZGF0ZV90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEgwKBGV0YWcYCCABKAki3gIKC1Byb2R1Y3RDYXJkEgoKAmlkGAEgASgJEg8KB2RlbGV0ZWQYAiABKAgSDAoEbmFtZRgDIAEoCRIrCgVpbWFnZRgEIAEoCzIcLmhhd2tyLmNvbW1vbi52MWFscGhhMS5JbWFnZRIRCgltaW5fcHJpY2UYBSABKAMSEQoJbWF4X3ByaWNlGAYgASgDEhMKBnJhdGluZxgHIAEoAkgAiAEBEkEKDGF2YWlsYWJpbGl0eRgIIAEoDjIrLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdEF2YWlsYWJpbGl0eRIaChJyZXN0b2NrX3N1YnNjcmliZWQYCSABKAgSEAoIc3RvcmVfaWQYCiABKAkSLwoFc3RvcmUYCyABKAsyIC5oYXdrci5jb21tb24udjFhbHBoYTEuU3RvcmVDYXJkEg8KB3Zpc2libGUYDCABKAhCCQoHX3JhdGluZyJvCghGYXZvcml0ZRIyCgdwcm9kdWN0GAEgASgLMiEuaGF3a3IuYnV5ZXIudjFhbHBoYTEuUHJvZHVjdENhcmQSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wInwKBkZvbGxvdxIQCghzdG9yZV9pZBgBIAEoCRIvCgVzdG9yZRgCIAEoCzIgLmhhd2tyLmNvbW1vbi52MWFscGhhMS5TdG9yZUNhcmQSLwoLY3JlYXRlX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wImsKBVZpc2l0EjIKB3Byb2R1Y3QYASABKAsyIS5oYXdrci5idXllci52MWFscGhhMS5Qcm9kdWN0Q2FyZBIuCgp2aXNpdF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKKAQoTUmVzdG9ja1N1YnNjcmlwdGlvbhIyCgdwcm9kdWN0GAEgASgLMiEuaGF3a3IuYnV5ZXIudjFhbHBoYTEuUHJvZHVjdENhcmQSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnNrdV9pZBgDIAEoCSJxCgpNZW1iZXJDYXJkEhAKCHN0b3JlX2lkGAEgASgJEi8KBXN0b3JlGAIgASgLMiAuaGF3a3IuY29tbW9uLnYxYWxwaGExLlN0b3JlQ2FyZBITCgt0b3RhbF9zcGVudBgDIAEoAxILCgN2aXAYBCABKAgilwEKDlNwZW5kaW5nUmVjb3JkEhQKDG9yZGVyX251bWJlchgBIAEoCRIOCgZhbW91bnQYAiABKAMSFwoPcmVmdW5kZWRfYW1vdW50GAMgASgDEhYKDmNvdXBvbl9hcHBsaWVkGAQgASgIEi4KCm9yZGVyX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhMKEUdldFByb2ZpbGVSZXF1ZXN0IkQKEkdldFByb2ZpbGVSZXNwb25zZRIuCgdwcm9maWxlGAEgASgLMh0uaGF3a3IuYnV5ZXIudjFhbHBoYTEuUHJvZmlsZSJ8ChRVcGRhdGVQcm9maWxlUmVxdWVzdBIzCgdwcm9maWxlGAEgASgLMh0uaGF3a3IuYnV5ZXIudjFhbHBoYTEuUHJvZmlsZUID4EECEi8KC3VwZGF0ZV9tYXNrGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFzayJHChVVcGRhdGVQcm9maWxlUmVzcG9uc2USLgoHcHJvZmlsZRgBIAEoCzIdLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlByb2ZpbGUiPQoUTGlzdEFkZHJlc3Nlc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkiYgoVTGlzdEFkZHJlc3Nlc1Jlc3BvbnNlEjAKCWFkZHJlc3NlcxgBIAMoCzIdLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkFkZHJlc3MSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIiQKEUdldEFkZHJlc3NSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQIiRAoSR2V0QWRkcmVzc1Jlc3BvbnNlEi4KB2FkZHJlc3MYASABKAsyHS5oYXdrci5idXllci52MWFscGhhMS5BZGRyZXNzIksKFENyZWF0ZUFkZHJlc3NSZXF1ZXN0EjMKB2FkZHJlc3MYASABKAsyHS5oYXdrci5idXllci52MWFscGhhMS5BZGRyZXNzQgPgQQIiRwoVQ3JlYXRlQWRkcmVzc1Jlc3BvbnNlEi4KB2FkZHJlc3MYASABKAsyHS5oYXdrci5idXllci52MWFscGhhMS5BZGRyZXNzInwKFFVwZGF0ZUFkZHJlc3NSZXF1ZXN0EjMKB2FkZHJlc3MYASABKAsyHS5oYXdrci5idXllci52MWFscGhhMS5BZGRyZXNzQgPgQQISLwoLdXBkYXRlX21hc2sYAiABKAsyGi5nb29nbGUucHJvdG9idWYuRmllbGRNYXNrIkcKFVVwZGF0ZUFkZHJlc3NSZXNwb25zZRIuCgdhZGRyZXNzGAEgASgLMh0uaGF3a3IuYnV5ZXIudjFhbHBoYTEuQWRkcmVzcyI1ChREZWxldGVBZGRyZXNzUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEgwKBGV0YWcYAiABKAkiFwoVRGVsZXRlQWRkcmVzc1Jlc3BvbnNlIkkKIExpc3RGb2xsb3dlZFN0b3JlUHJvZHVjdHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJInYKIUxpc3RGb2xsb3dlZFN0b3JlUHJvZHVjdHNSZXNwb25zZRI4Cghwcm9kdWN0cxgBIAMoCzImLmhhd2tyLmNhdGFsb2cudjFhbHBoYTEuUHJvZHVjdFN1bW1hcnkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIj0KFExpc3RGYXZvcml0ZXNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIncKFUxpc3RGYXZvcml0ZXNSZXNwb25zZRIxCglmYXZvcml0ZXMYASADKAsyHi5oYXdrci5idXllci52MWFscGhhMS5GYXZvcml0ZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEgoKdG90YWxfc2l6ZRgDIAEoBSIvChRDaGVja0Zhdm9yaXRlUmVxdWVzdBIXCgpwcm9kdWN0X2lkGAEgASgJQgPgQQIiKgoVQ2hlY2tGYXZvcml0ZVJlc3BvbnNlEhEKCWZhdm9yaXRlZBgBIAEoCCIxChpCYXRjaENoZWNrRmF2b3JpdGVzUmVxdWVzdBITCgtwcm9kdWN0X2lkcxgBIAMoCSI8ChtCYXRjaENoZWNrRmF2b3JpdGVzUmVzcG9uc2USHQoVZmF2b3JpdGVkX3Byb2R1Y3RfaWRzGAEgAygJIi0KEkFkZEZhdm9yaXRlUmVxdWVzdBIXCgpwcm9kdWN0X2lkGAEgASgJQgPgQQIiFQoTQWRkRmF2b3JpdGVSZXNwb25zZSIwChVSZW1vdmVGYXZvcml0ZVJlcXVlc3QSFwoKcHJvZHVjdF9pZBgBIAEoCUID4EECIhgKFlJlbW92ZUZhdm9yaXRlUmVzcG9uc2UiOwoSTGlzdEZvbGxvd3NSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJInEKE0xpc3RGb2xsb3dzUmVzcG9uc2USLQoHZm9sbG93cxgBIAMoCzIcLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkZvbGxvdxIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEgoKdG90YWxfc2l6ZRgDIAEoBSIrChJDaGVja0ZvbGxvd1JlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiIoChNDaGVja0ZvbGxvd1Jlc3BvbnNlEhEKCWZvbGxvd2luZxgBIAEoCCItChhCYXRjaENoZWNrRm9sbG93c1JlcXVlc3QSEQoJc3RvcmVfaWRzGAEgAygJIjcKGUJhdGNoQ2hlY2tGb2xsb3dzUmVzcG9uc2USGgoSZm9sbG93ZWRfc3RvcmVfaWRzGAEgAygJIisKEkZvbGxvd1N0b3JlUmVxdWVzdBIVCghzdG9yZV9pZBgBIAEoCUID4EECIhUKE0ZvbGxvd1N0b3JlUmVzcG9uc2UiLQoUVW5mb2xsb3dTdG9yZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiIXChVVbmZvbGxvd1N0b3JlUmVzcG9uc2UiPwoWTGlzdE1lbWJlckNhcmRzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJqChdMaXN0TWVtYmVyQ2FyZHNSZXNwb25zZRI2CgxtZW1iZXJfY2FyZHMYASADKAsyIC5oYXdrci5idXllci52MWFscGhhMS5NZW1iZXJDYXJkEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJaChpMaXN0U3BlbmRpbmdSZWNvcmRzUmVxdWVzdBIVCghzdG9yZV9pZBgBIAEoCUID4EECEhEKCXBhZ2Vfc2l6ZRgCIAEoBRISCgpwYWdlX3Rva2VuGAMgASgJIpoBChtMaXN0U3BlbmRpbmdSZWNvcmRzUmVzcG9uc2USNQoHcmVjb3JkcxgBIAMoCzIkLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlNwZW5kaW5nUmVjb3JkEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRITCgt0b3RhbF9zcGVudBgDIAEoAxIWCg50b3RhbF9yZWZ1bmRlZBgEIAEoAyI6ChFMaXN0VmlzaXRzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJaChJMaXN0VmlzaXRzUmVzcG9uc2USKwoGdmlzaXRzGAEgAygLMhsuaGF3a3IuYnV5ZXIudjFhbHBoYTEuVmlzaXQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIi0KElJlY29yZFZpc2l0UmVxdWVzdBIXCgpwcm9kdWN0X2lkGAEgASgJQgPgQQIiFQoTUmVjb3JkVmlzaXRSZXNwb25zZSIUChJDbGVhclZpc2l0c1JlcXVlc3QiFQoTQ2xlYXJWaXNpdHNSZXNwb25zZSJICh9MaXN0UmVzdG9ja1N1YnNjcmlwdGlvbnNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIoUBCiBMaXN0UmVzdG9ja1N1YnNjcmlwdGlvbnNSZXNwb25zZRJIChVyZXN0b2NrX3N1YnNjcmlwdGlvbnMYASADKAsyKS5oYXdrci5idXllci52MWFscGhhMS5SZXN0b2NrU3Vic2NyaXB0aW9uEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSJHChdTdWJzY3JpYmVSZXN0b2NrUmVxdWVzdBIXCgpwcm9kdWN0X2lkGAEgASgJQgPgQQISEwoGc2t1X2lkGAIgASgJQgPgQQIiGgoYU3Vic2NyaWJlUmVzdG9ja1Jlc3BvbnNlIjAKGVVuc3Vic2NyaWJlUmVzdG9ja1JlcXVlc3QSEwoGc2t1X2lkGAEgASgJQgPgQQIiHAoaVW5zdWJzY3JpYmVSZXN0b2NrUmVzcG9uc2UieQoSQmxvY2tBdXRob3JSZXF1ZXN0EhQKCmNvbW1lbnRfaWQYASABKAlIABIYCg5mb3J1bV9lbnRyeV9pZBgCIAEoCUgAEhMKCXJldmlld19pZBgDIAEoCUgAEhQKCm1lc3NhZ2VfaWQYBCABKAlIAEIICgZzb3VyY2UiJgoTQmxvY2tBdXRob3JSZXNwb25zZRIPCgdjaGFuZ2VkGAEgASgIIioKEUJsb2NrU3RvcmVSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiJQoSQmxvY2tTdG9yZVJlc3BvbnNlEg8KB2NoYW5nZWQYASABKAgiLAoTVW5ibG9ja0J1eWVyUmVxdWVzdBIVCghidXllcl9pZBgBIAEoCUID4EECIicKFFVuYmxvY2tCdXllclJlc3BvbnNlEg8KB2NoYW5nZWQYASABKAgiLAoTVW5ibG9ja1N0b3JlUmVxdWVzdBIVCghzdG9yZV9pZBgBIAEoCUID4EECIicKFFVuYmxvY2tTdG9yZVJlc3BvbnNlEg8KB2NoYW5nZWQYASABKAgiQQoYTGlzdEJsb2NrZWRCdXllcnNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJInAKGUxpc3RCbG9ja2VkQnV5ZXJzUmVzcG9uc2USOgoOYmxvY2tlZF9idXllcnMYASADKAsyIi5oYXdrci5idXllci52MWFscGhhMS5CbG9ja2VkQnV5ZXISFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIkEKGExpc3RCbG9ja2VkU3RvcmVzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJwChlMaXN0QmxvY2tlZFN0b3Jlc1Jlc3BvbnNlEjoKDmJsb2NrZWRfc3RvcmVzGAEgAygLMiIuaGF3a3IuYnV5ZXIudjFhbHBoYTEuQmxvY2tlZFN0b3JlEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSKmAQoMQmxvY2tlZEJ1eWVyEhAKCGJ1eWVyX2lkGAEgASgJEg8KB2RlbGV0ZWQYAiABKAgSFAoMZGlzcGxheV9uYW1lGAMgASgJEiwKBmF2YXRhchgEIAEoCzIcLmhhd2tyLmNvbW1vbi52MWFscGhhMS5JbWFnZRIvCgtjcmVhdGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiggEKDEJsb2NrZWRTdG9yZRIQCghzdG9yZV9pZBgBIAEoCRIvCgVzdG9yZRgCIAEoCzIgLmhhd2tyLmNvbW1vbi52MWFscGhhMS5TdG9yZUNhcmQSLwoLY3JlYXRlX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wKmcKC0J1eWVyU3RhdHVzEhwKGEJVWUVSX1NUQVRVU19VTlNQRUNJRklFRBAAEhcKE0JVWUVSX1NUQVRVU19BQ1RJVkUQARIhCh1CVVlFUl9TVEFUVVNfUEVORElOR19ERUxFVElPThACKlYKBkdlbmRlchIWChJHRU5ERVJfVU5TUEVDSUZJRUQQABIPCgtHRU5ERVJfTUFMRRABEhEKDUdFTkRFUl9GRU1BTEUQAhIQCgxHRU5ERVJfT1RIRVIQAzK0HAoPQnV5ZXJBcHBTZXJ2aWNlEmQKCkdldFByb2ZpbGUSJy5oYXdrci5idXllci52MWFscGhhMS5HZXRQcm9maWxlUmVxdWVzdBooLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkdldFByb2ZpbGVSZXNwb25zZSIDkAIBEmgKDVVwZGF0ZVByb2ZpbGUSKi5oYXdrci5idXllci52MWFscGhhMS5VcGRhdGVQcm9maWxlUmVxdWVzdBorLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlVwZGF0ZVByb2ZpbGVSZXNwb25zZRJtCg1MaXN0QWRkcmVzc2VzEiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdEFkZHJlc3Nlc1JlcXVlc3QaKy5oYXdrci5idXllci52MWFscGhhMS5MaXN0QWRkcmVzc2VzUmVzcG9uc2UiA5ACARJkCgpHZXRBZGRyZXNzEicuaGF3a3IuYnV5ZXIudjFhbHBoYTEuR2V0QWRkcmVzc1JlcXVlc3QaKC5oYXdrci5idXllci52MWFscGhhMS5HZXRBZGRyZXNzUmVzcG9uc2UiA5ACARJoCg1DcmVhdGVBZGRyZXNzEiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuQ3JlYXRlQWRkcmVzc1JlcXVlc3QaKy5oYXdrci5idXllci52MWFscGhhMS5DcmVhdGVBZGRyZXNzUmVzcG9uc2USaAoNVXBkYXRlQWRkcmVzcxIqLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlVwZGF0ZUFkZHJlc3NSZXF1ZXN0GisuaGF3a3IuYnV5ZXIudjFhbHBoYTEuVXBkYXRlQWRkcmVzc1Jlc3BvbnNlEmgKDURlbGV0ZUFkZHJlc3MSKi5oYXdrci5idXllci52MWFscGhhMS5EZWxldGVBZGRyZXNzUmVxdWVzdBorLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkRlbGV0ZUFkZHJlc3NSZXNwb25zZRJtCg1MaXN0RmF2b3JpdGVzEiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdEZhdm9yaXRlc1JlcXVlc3QaKy5oYXdrci5idXllci52MWFscGhhMS5MaXN0RmF2b3JpdGVzUmVzcG9uc2UiA5ACARJtCg1DaGVja0Zhdm9yaXRlEiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuQ2hlY2tGYXZvcml0ZVJlcXVlc3QaKy5oYXdrci5idXllci52MWFscGhhMS5DaGVja0Zhdm9yaXRlUmVzcG9uc2UiA5ACARJ/ChNCYXRjaENoZWNrRmF2b3JpdGVzEjAuaGF3a3IuYnV5ZXIudjFhbHBoYTEuQmF0Y2hDaGVja0Zhdm9yaXRlc1JlcXVlc3QaMS5oYXdrci5idXllci52MWFscGhhMS5CYXRjaENoZWNrRmF2b3JpdGVzUmVzcG9uc2UiA5ACARJnCgtBZGRGYXZvcml0ZRIoLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkFkZEZhdm9yaXRlUmVxdWVzdBopLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkFkZEZhdm9yaXRlUmVzcG9uc2UiA5ACAhJwCg5SZW1vdmVGYXZvcml0ZRIrLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlJlbW92ZUZhdm9yaXRlUmVxdWVzdBosLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlJlbW92ZUZhdm9yaXRlUmVzcG9uc2UiA5ACAhKRAQoZTGlzdEZvbGxvd2VkU3RvcmVQcm9kdWN0cxI2Lmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RGb2xsb3dlZFN0b3JlUHJvZHVjdHNSZXF1ZXN0GjcuaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdEZvbGxvd2VkU3RvcmVQcm9kdWN0c1Jlc3BvbnNlIgOQAgESZwoLTGlzdEZvbGxvd3MSKC5oYXdrci5idXllci52MWFscGhhMS5MaXN0Rm9sbG93c1JlcXVlc3QaKS5oYXdrci5idXllci52MWFscGhhMS5MaXN0Rm9sbG93c1Jlc3BvbnNlIgOQAgESZwoLQ2hlY2tGb2xsb3cSKC5oYXdrci5idXllci52MWFscGhhMS5DaGVja0ZvbGxvd1JlcXVlc3QaKS5oYXdrci5idXllci52MWFscGhhMS5DaGVja0ZvbGxvd1Jlc3BvbnNlIgOQAgESeQoRQmF0Y2hDaGVja0ZvbGxvd3MSLi5oYXdrci5idXllci52MWFscGhhMS5CYXRjaENoZWNrRm9sbG93c1JlcXVlc3QaLy5oYXdrci5idXllci52MWFscGhhMS5CYXRjaENoZWNrRm9sbG93c1Jlc3BvbnNlIgOQAgESZwoLRm9sbG93U3RvcmUSKC5oYXdrci5idXllci52MWFscGhhMS5Gb2xsb3dTdG9yZVJlcXVlc3QaKS5oYXdrci5idXllci52MWFscGhhMS5Gb2xsb3dTdG9yZVJlc3BvbnNlIgOQAgISbQoNVW5mb2xsb3dTdG9yZRIqLmhhd2tyLmJ1eWVyLnYxYWxwaGExLlVuZm9sbG93U3RvcmVSZXF1ZXN0GisuaGF3a3IuYnV5ZXIudjFhbHBoYTEuVW5mb2xsb3dTdG9yZVJlc3BvbnNlIgOQAgIScwoPTGlzdE1lbWJlckNhcmRzEiwuaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdE1lbWJlckNhcmRzUmVxdWVzdBotLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RNZW1iZXJDYXJkc1Jlc3BvbnNlIgOQAgESfwoTTGlzdFNwZW5kaW5nUmVjb3JkcxIwLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RTcGVuZGluZ1JlY29yZHNSZXF1ZXN0GjEuaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdFNwZW5kaW5nUmVjb3Jkc1Jlc3BvbnNlIgOQAgESZAoKTGlzdFZpc2l0cxInLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RWaXNpdHNSZXF1ZXN0GiguaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdFZpc2l0c1Jlc3BvbnNlIgOQAgESYgoLUmVjb3JkVmlzaXQSKC5oYXdrci5idXllci52MWFscGhhMS5SZWNvcmRWaXNpdFJlcXVlc3QaKS5oYXdrci5idXllci52MWFscGhhMS5SZWNvcmRWaXNpdFJlc3BvbnNlEmcKC0NsZWFyVmlzaXRzEiguaGF3a3IuYnV5ZXIudjFhbHBoYTEuQ2xlYXJWaXNpdHNSZXF1ZXN0GikuaGF3a3IuYnV5ZXIudjFhbHBoYTEuQ2xlYXJWaXNpdHNSZXNwb25zZSIDkAICEo4BChhMaXN0UmVzdG9ja1N1YnNjcmlwdGlvbnMSNS5oYXdrci5idXllci52MWFscGhhMS5MaXN0UmVzdG9ja1N1YnNjcmlwdGlvbnNSZXF1ZXN0GjYuaGF3a3IuYnV5ZXIudjFhbHBoYTEuTGlzdFJlc3RvY2tTdWJzY3JpcHRpb25zUmVzcG9uc2UiA5ACARJ2ChBTdWJzY3JpYmVSZXN0b2NrEi0uaGF3a3IuYnV5ZXIudjFhbHBoYTEuU3Vic2NyaWJlUmVzdG9ja1JlcXVlc3QaLi5oYXdrci5idXllci52MWFscGhhMS5TdWJzY3JpYmVSZXN0b2NrUmVzcG9uc2UiA5ACAhJ8ChJVbnN1YnNjcmliZVJlc3RvY2sSLy5oYXdrci5idXllci52MWFscGhhMS5VbnN1YnNjcmliZVJlc3RvY2tSZXF1ZXN0GjAuaGF3a3IuYnV5ZXIudjFhbHBoYTEuVW5zdWJzY3JpYmVSZXN0b2NrUmVzcG9uc2UiA5ACAhJnCgtCbG9ja0F1dGhvchIoLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkJsb2NrQXV0aG9yUmVxdWVzdBopLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkJsb2NrQXV0aG9yUmVzcG9uc2UiA5ACAhJkCgpCbG9ja1N0b3JlEicuaGF3a3IuYnV5ZXIudjFhbHBoYTEuQmxvY2tTdG9yZVJlcXVlc3QaKC5oYXdrci5idXllci52MWFscGhhMS5CbG9ja1N0b3JlUmVzcG9uc2UiA5ACAhJqCgxVbmJsb2NrQnV5ZXISKS5oYXdrci5idXllci52MWFscGhhMS5VbmJsb2NrQnV5ZXJSZXF1ZXN0GiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuVW5ibG9ja0J1eWVyUmVzcG9uc2UiA5ACAhJqCgxVbmJsb2NrU3RvcmUSKS5oYXdrci5idXllci52MWFscGhhMS5VbmJsb2NrU3RvcmVSZXF1ZXN0GiouaGF3a3IuYnV5ZXIudjFhbHBoYTEuVW5ibG9ja1N0b3JlUmVzcG9uc2UiA5ACAhJ5ChFMaXN0QmxvY2tlZEJ1eWVycxIuLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RCbG9ja2VkQnV5ZXJzUmVxdWVzdBovLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RCbG9ja2VkQnV5ZXJzUmVzcG9uc2UiA5ACARJ5ChFMaXN0QmxvY2tlZFN0b3JlcxIuLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RCbG9ja2VkU3RvcmVzUmVxdWVzdBovLmhhd2tyLmJ1eWVyLnYxYWxwaGExLkxpc3RCbG9ja2VkU3RvcmVzUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_hawkr_catalog_v1alpha1_catalog, file_hawkr_common_v1alpha1_image, file_hawkr_common_v1alpha1_postal_address, file_hawkr_common_v1alpha1_store_card, file_google_api_field_behavior, file_google_protobuf_field_mask, file_google_protobuf_timestamp, file_google_type_date]);
 
 /**
  * Profile 是買家的個人資料。
@@ -67,89 +38,88 @@ export const file_hawkr_buyer_v1alpha1_buyer: GenFile =
  * @generated from message hawkr.buyer.v1alpha1.Profile
  */
 export type Profile = Message<"hawkr.buyer.v1alpha1.Profile"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * 暱稱，1–100 字。
-	 *
-	 * @generated from field: string display_name = 2;
-	 */
-	displayName: string;
+  /**
+   * 暱稱，1–100 字。
+   *
+   * @generated from field: string display_name = 2;
+   */
+  displayName: string;
 
-	/**
-	 * 聯絡電話，台灣的手機或市話；空字串表示沒有填。
-	 *
-	 * @generated from field: string phone = 3;
-	 */
-	phone: string;
+  /**
+   * 聯絡電話，台灣的手機或市話；空字串表示沒有填。
+   *
+   * @generated from field: string phone = 3;
+   */
+  phone: string;
 
-	/**
-	 * 買家自填的性別；沒有填時不設。UpdateProfile 把 gender 列進 update_mask 而沒有設值時清除；不接受 GENDER_UNSPECIFIED。
-	 *
-	 * @generated from field: optional hawkr.buyer.v1alpha1.Gender gender = 4;
-	 */
-	gender?: Gender | undefined;
+  /**
+   * 買家自填的性別；沒有填時不設。UpdateProfile 把 gender 列進 update_mask 而沒有設值時清除；不接受 GENDER_UNSPECIFIED。
+   *
+   * @generated from field: optional hawkr.buyer.v1alpha1.Gender gender = 4;
+   */
+  gender?: Gender | undefined;
 
-	/**
-	 * @generated from field: google.type.Date birth_date = 5;
-	 */
-	birthDate?: Date | undefined;
+  /**
+   * @generated from field: google.type.Date birth_date = 5;
+   */
+  birthDate?: Date | undefined;
 
-	/**
-	 * @generated from field: string city = 6;
-	 */
-	city: string;
+  /**
+   * @generated from field: string city = 6;
+   */
+  city: string;
 
-	/**
-	 * @generated from field: string job = 7;
-	 */
-	job: string;
+  /**
+   * @generated from field: string job = 7;
+   */
+  job: string;
 
-	/**
-	 * 沒有設定時不設，client 顯示預設頭像。
-	 *
-	 * @generated from field: hawkr.common.v1alpha1.Image avatar = 8;
-	 */
-	avatar?: Image | undefined;
+  /**
+   * 沒有設定時不設，client 顯示預設頭像。
+   *
+   * @generated from field: hawkr.common.v1alpha1.Image avatar = 8;
+   */
+  avatar?: Image | undefined;
 
-	/**
-	 * @generated from field: hawkr.buyer.v1alpha1.BuyerStatus status = 9;
-	 */
-	status: BuyerStatus;
+  /**
+   * @generated from field: hawkr.buyer.v1alpha1.BuyerStatus status = 9;
+   */
+  status: BuyerStatus;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 10;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 10;
+   */
+  createTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp update_time = 11;
-	 */
-	updateTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 11;
+   */
+  updateTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: string etag = 12;
-	 */
-	etag: string;
+  /**
+   * @generated from field: string etag = 12;
+   */
+  etag: string;
 
-	/**
-	 * 上傳完成後拿到的 staged token；換頭像時列進 update_mask，沒有列進去就保留目前的頭像。沒有清掉頭像的操作。
-	 *
-	 * @generated from field: string avatar_staged_token = 13;
-	 */
-	avatarStagedToken: string;
+  /**
+   * 上傳完成後拿到的 staged token；換頭像時列進 update_mask，沒有列進去就保留目前的頭像。沒有清掉頭像的操作。
+   *
+   * @generated from field: string avatar_staged_token = 13;
+   */
+  avatarStagedToken: string;
 };
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.Profile.
  * Use `create(ProfileSchema)` to create a new message.
  */
-export const ProfileSchema: GenMessage<Profile> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 0);
+export const ProfileSchema: GenMessage<Profile> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 0);
 
 /**
  * Address 是收貨地址。
@@ -157,56 +127,55 @@ export const ProfileSchema: GenMessage<Profile> =
  * @generated from message hawkr.buyer.v1alpha1.Address
  */
 export type Address = Message<"hawkr.buyer.v1alpha1.Address"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * @generated from field: string receiver_name = 2;
-	 */
-	receiverName: string;
+  /**
+   * @generated from field: string receiver_name = 2;
+   */
+  receiverName: string;
 
-	/**
-	 * @generated from field: string receiver_phone = 3;
-	 */
-	receiverPhone: string;
+  /**
+   * @generated from field: string receiver_phone = 3;
+   */
+  receiverPhone: string;
 
-	/**
-	 * @generated from field: hawkr.common.v1alpha1.PostalAddress postal_address = 4;
-	 */
-	postalAddress?: PostalAddress | undefined;
+  /**
+   * @generated from field: hawkr.common.v1alpha1.PostalAddress postal_address = 4;
+   */
+  postalAddress?: PostalAddress | undefined;
 
-	/**
-	 * 是否為預設地址。
-	 *
-	 * @generated from field: bool default_address = 5;
-	 */
-	defaultAddress: boolean;
+  /**
+   * 是否為預設地址。
+   *
+   * @generated from field: bool default_address = 5;
+   */
+  defaultAddress: boolean;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 6;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 6;
+   */
+  createTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp update_time = 7;
-	 */
-	updateTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 7;
+   */
+  updateTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: string etag = 8;
-	 */
-	etag: string;
+  /**
+   * @generated from field: string etag = 8;
+   */
+  etag: string;
 };
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.Address.
  * Use `create(AddressSchema)` to create a new message.
  */
-export const AddressSchema: GenMessage<Address> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 1);
+export const AddressSchema: GenMessage<Address> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 1);
 
 /**
  * ProductCard 是清單上的商品卡片。
@@ -214,84 +183,83 @@ export const AddressSchema: GenMessage<Address> =
  * @generated from message hawkr.buyer.v1alpha1.ProductCard
  */
 export type ProductCard = Message<"hawkr.buyer.v1alpha1.ProductCard"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * 商品已經刪除：只有 id，其他欄位不設，client 顯示「商品已不存在」。
-	 *
-	 * @generated from field: bool deleted = 2;
-	 */
-	deleted: boolean;
+  /**
+   * 商品已經刪除：只有 id，其他欄位不設，client 顯示「商品已不存在」。
+   *
+   * @generated from field: bool deleted = 2;
+   */
+  deleted: boolean;
 
-	/**
-	 * @generated from field: string name = 3;
-	 */
-	name: string;
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
 
-	/**
-	 * @generated from field: hawkr.common.v1alpha1.Image image = 4;
-	 */
-	image?: Image | undefined;
+  /**
+   * @generated from field: hawkr.common.v1alpha1.Image image = 4;
+   */
+  image?: Image | undefined;
 
-	/**
-	 * 規格中最低與最高的價格，新台幣元。
-	 *
-	 * @generated from field: int64 min_price = 5;
-	 */
-	minPrice: bigint;
+  /**
+   * 規格中最低與最高的價格，新台幣元。
+   *
+   * @generated from field: int64 min_price = 5;
+   */
+  minPrice: bigint;
 
-	/**
-	 * @generated from field: int64 max_price = 6;
-	 */
-	maxPrice: bigint;
+  /**
+   * @generated from field: int64 max_price = 6;
+   */
+  maxPrice: bigint;
 
-	/**
-	 * 平均評分 0–5；沒有評價時不設。
-	 *
-	 * @generated from field: optional float rating = 7;
-	 */
-	rating?: number | undefined;
+  /**
+   * 平均評分 0–5；沒有評價時不設。
+   *
+   * @generated from field: optional float rating = 7;
+   */
+  rating?: number | undefined;
 
-	/**
-	 * @generated from field: hawkr.catalog.v1alpha1.ProductAvailability availability = 8;
-	 */
-	availability: ProductAvailability;
+  /**
+   * @generated from field: hawkr.catalog.v1alpha1.ProductAvailability availability = 8;
+   */
+  availability: ProductAvailability;
 
-	/**
-	 * 呼叫者已訂閱這個商品任一規格（SKU）的補貨通知。
-	 *
-	 * @generated from field: bool restock_subscribed = 9;
-	 */
-	restockSubscribed: boolean;
+  /**
+   * 呼叫者已訂閱這個商品任一規格（SKU）的補貨通知。
+   *
+   * @generated from field: bool restock_subscribed = 9;
+   */
+  restockSubscribed: boolean;
 
-	/**
-	 * @generated from field: string store_id = 10;
-	 */
-	storeId: string;
+  /**
+   * @generated from field: string store_id = 10;
+   */
+  storeId: string;
 
-	/**
-	 * 商品所屬店家的卡片；不設表示這家店不顯示（從沒公開過或不存在）。
-	 *
-	 * @generated from field: hawkr.common.v1alpha1.StoreCard store = 11;
-	 */
-	store?: StoreCard | undefined;
+  /**
+   * 商品所屬店家的卡片；不設表示這家店不顯示（從沒公開過或不存在）。
+   *
+   * @generated from field: hawkr.common.v1alpha1.StoreCard store = 11;
+   */
+  store?: StoreCard | undefined;
 
-	/**
-	 * @generated from field: bool visible = 12;
-	 */
-	visible: boolean;
+  /**
+   * @generated from field: bool visible = 12;
+   */
+  visible: boolean;
 };
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ProductCard.
  * Use `create(ProductCardSchema)` to create a new message.
  */
-export const ProductCardSchema: GenMessage<ProductCard> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 2);
+export const ProductCardSchema: GenMessage<ProductCard> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 2);
 
 /**
  * Favorite 是收藏的商品。
@@ -299,24 +267,23 @@ export const ProductCardSchema: GenMessage<ProductCard> =
  * @generated from message hawkr.buyer.v1alpha1.Favorite
  */
 export type Favorite = Message<"hawkr.buyer.v1alpha1.Favorite"> & {
-	/**
-	 * @generated from field: hawkr.buyer.v1alpha1.ProductCard product = 1;
-	 */
-	product?: ProductCard | undefined;
+  /**
+   * @generated from field: hawkr.buyer.v1alpha1.ProductCard product = 1;
+   */
+  product?: ProductCard | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 2;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 2;
+   */
+  createTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.Favorite.
  * Use `create(FavoriteSchema)` to create a new message.
  */
-export const FavoriteSchema: GenMessage<Favorite> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 3);
+export const FavoriteSchema: GenMessage<Favorite> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 3);
 
 /**
  * Follow 是追蹤的店家。
@@ -324,31 +291,30 @@ export const FavoriteSchema: GenMessage<Favorite> =
  * @generated from message hawkr.buyer.v1alpha1.Follow
  */
 export type Follow = Message<"hawkr.buyer.v1alpha1.Follow"> & {
-	/**
-	 * @generated from field: string store_id = 1;
-	 */
-	storeId: string;
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
 
-	/**
-	 * 不設表示這家店不顯示（從沒公開過或不存在）。
-	 *
-	 * @generated from field: hawkr.common.v1alpha1.StoreCard store = 2;
-	 */
-	store?: StoreCard | undefined;
+  /**
+   * 不設表示這家店不顯示（從沒公開過或不存在）。
+   *
+   * @generated from field: hawkr.common.v1alpha1.StoreCard store = 2;
+   */
+  store?: StoreCard | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 3;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 3;
+   */
+  createTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.Follow.
  * Use `create(FollowSchema)` to create a new message.
  */
-export const FollowSchema: GenMessage<Follow> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 4);
+export const FollowSchema: GenMessage<Follow> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 4);
 
 /**
  * Visit 是瀏覽過的商品。
@@ -356,57 +322,54 @@ export const FollowSchema: GenMessage<Follow> =
  * @generated from message hawkr.buyer.v1alpha1.Visit
  */
 export type Visit = Message<"hawkr.buyer.v1alpha1.Visit"> & {
-	/**
-	 * @generated from field: hawkr.buyer.v1alpha1.ProductCard product = 1;
-	 */
-	product?: ProductCard | undefined;
+  /**
+   * @generated from field: hawkr.buyer.v1alpha1.ProductCard product = 1;
+   */
+  product?: ProductCard | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp visit_time = 2;
-	 */
-	visitTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp visit_time = 2;
+   */
+  visitTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.Visit.
  * Use `create(VisitSchema)` to create a new message.
  */
-export const VisitSchema: GenMessage<Visit> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 5);
+export const VisitSchema: GenMessage<Visit> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 5);
 
 /**
  * RestockSubscription 是等待補貨通知的商品規格（SKU）。
  *
  * @generated from message hawkr.buyer.v1alpha1.RestockSubscription
  */
-export type RestockSubscription =
-	Message<"hawkr.buyer.v1alpha1.RestockSubscription"> & {
-		/**
-		 * @generated from field: hawkr.buyer.v1alpha1.ProductCard product = 1;
-		 */
-		product?: ProductCard | undefined;
+export type RestockSubscription = Message<"hawkr.buyer.v1alpha1.RestockSubscription"> & {
+  /**
+   * @generated from field: hawkr.buyer.v1alpha1.ProductCard product = 1;
+   */
+  product?: ProductCard | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp create_time = 2;
-		 */
-		createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 2;
+   */
+  createTime?: Timestamp | undefined;
 
-		/**
-		 * 訂閱的規格；補貨通知依規格發送。
-		 *
-		 * @generated from field: string sku_id = 3;
-		 */
-		skuId: string;
-	};
+  /**
+   * 訂閱的規格；補貨通知依規格發送。
+   *
+   * @generated from field: string sku_id = 3;
+   */
+  skuId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.RestockSubscription.
  * Use `create(RestockSubscriptionSchema)` to create a new message.
  */
-export const RestockSubscriptionSchema: GenMessage<RestockSubscription> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 6);
+export const RestockSubscriptionSchema: GenMessage<RestockSubscription> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 6);
 
 /**
  * MemberCard 是買家在一個店家的會員卡。
@@ -414,40 +377,39 @@ export const RestockSubscriptionSchema: GenMessage<RestockSubscription> =
  * @generated from message hawkr.buyer.v1alpha1.MemberCard
  */
 export type MemberCard = Message<"hawkr.buyer.v1alpha1.MemberCard"> & {
-	/**
-	 * @generated from field: string store_id = 1;
-	 */
-	storeId: string;
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
 
-	/**
-	 * 不設表示這家店不顯示（從沒公開過或不存在）。
-	 *
-	 * @generated from field: hawkr.common.v1alpha1.StoreCard store = 2;
-	 */
-	store?: StoreCard | undefined;
+  /**
+   * 不設表示這家店不顯示（從沒公開過或不存在）。
+   *
+   * @generated from field: hawkr.common.v1alpha1.StoreCard store = 2;
+   */
+  store?: StoreCard | undefined;
 
-	/**
-	 * 累計消費額（扣除退款），新台幣元。
-	 *
-	 * @generated from field: int64 total_spent = 3;
-	 */
-	totalSpent: bigint;
+  /**
+   * 累計消費額（扣除退款），新台幣元。
+   *
+   * @generated from field: int64 total_spent = 3;
+   */
+  totalSpent: bigint;
 
-	/**
-	 * 買家是這個店家的 VIP。
-	 *
-	 * @generated from field: bool vip = 4;
-	 */
-	vip: boolean;
+  /**
+   * 買家是這個店家的 VIP。
+   *
+   * @generated from field: bool vip = 4;
+   */
+  vip: boolean;
 };
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.MemberCard.
  * Use `create(MemberCardSchema)` to create a new message.
  */
-export const MemberCardSchema: GenMessage<MemberCard> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 7);
+export const MemberCardSchema: GenMessage<MemberCard> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 7);
 
 /**
  * SpendingRecord 是一筆訂單的消費紀錄。
@@ -455,1436 +417,1313 @@ export const MemberCardSchema: GenMessage<MemberCard> =
  * @generated from message hawkr.buyer.v1alpha1.SpendingRecord
  */
 export type SpendingRecord = Message<"hawkr.buyer.v1alpha1.SpendingRecord"> & {
-	/**
-	 * @generated from field: string order_number = 1;
-	 */
-	orderNumber: string;
+  /**
+   * @generated from field: string order_number = 1;
+   */
+  orderNumber: string;
 
-	/**
-	 * 訂單金額，新台幣元。
-	 *
-	 * @generated from field: int64 amount = 2;
-	 */
-	amount: bigint;
+  /**
+   * 訂單金額，新台幣元。
+   *
+   * @generated from field: int64 amount = 2;
+   */
+  amount: bigint;
 
-	/**
-	 * 已退款的金額，新台幣元。
-	 *
-	 * @generated from field: int64 refunded_amount = 3;
-	 */
-	refundedAmount: bigint;
+  /**
+   * 已退款的金額，新台幣元。
+   *
+   * @generated from field: int64 refunded_amount = 3;
+   */
+  refundedAmount: bigint;
 
-	/**
-	 * 訂單使用了優惠券。
-	 *
-	 * @generated from field: bool coupon_applied = 4;
-	 */
-	couponApplied: boolean;
+  /**
+   * 訂單使用了優惠券。
+   *
+   * @generated from field: bool coupon_applied = 4;
+   */
+  couponApplied: boolean;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp order_time = 5;
-	 */
-	orderTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp order_time = 5;
+   */
+  orderTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.SpendingRecord.
  * Use `create(SpendingRecordSchema)` to create a new message.
  */
-export const SpendingRecordSchema: GenMessage<SpendingRecord> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 8);
+export const SpendingRecordSchema: GenMessage<SpendingRecord> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 8);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.GetProfileRequest
  */
-export type GetProfileRequest =
-	Message<"hawkr.buyer.v1alpha1.GetProfileRequest"> & {};
+export type GetProfileRequest = Message<"hawkr.buyer.v1alpha1.GetProfileRequest"> & {
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.GetProfileRequest.
  * Use `create(GetProfileRequestSchema)` to create a new message.
  */
-export const GetProfileRequestSchema: GenMessage<GetProfileRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 9);
+export const GetProfileRequestSchema: GenMessage<GetProfileRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 9);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.GetProfileResponse
  */
-export type GetProfileResponse =
-	Message<"hawkr.buyer.v1alpha1.GetProfileResponse"> & {
-		/**
-		 * @generated from field: hawkr.buyer.v1alpha1.Profile profile = 1;
-		 */
-		profile?: Profile | undefined;
-	};
+export type GetProfileResponse = Message<"hawkr.buyer.v1alpha1.GetProfileResponse"> & {
+  /**
+   * @generated from field: hawkr.buyer.v1alpha1.Profile profile = 1;
+   */
+  profile?: Profile | undefined;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.GetProfileResponse.
  * Use `create(GetProfileResponseSchema)` to create a new message.
  */
-export const GetProfileResponseSchema: GenMessage<GetProfileResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 10);
+export const GetProfileResponseSchema: GenMessage<GetProfileResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 10);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UpdateProfileRequest
  */
-export type UpdateProfileRequest =
-	Message<"hawkr.buyer.v1alpha1.UpdateProfileRequest"> & {
-		/**
-		 * etag 必填。換頭像時把 avatar_staged_token 設成上傳完成後拿到的 token，並列進 update_mask。
-		 *
-		 * @generated from field: hawkr.buyer.v1alpha1.Profile profile = 1;
-		 */
-		profile?: Profile | undefined;
+export type UpdateProfileRequest = Message<"hawkr.buyer.v1alpha1.UpdateProfileRequest"> & {
+  /**
+   * etag 必填。換頭像時把 avatar_staged_token 設成上傳完成後拿到的 token，並列進 update_mask。
+   *
+   * @generated from field: hawkr.buyer.v1alpha1.Profile profile = 1;
+   */
+  profile?: Profile | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.FieldMask update_mask = 2;
-		 */
-		updateMask?: FieldMask | undefined;
-	};
+  /**
+   * @generated from field: google.protobuf.FieldMask update_mask = 2;
+   */
+  updateMask?: FieldMask | undefined;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UpdateProfileRequest.
  * Use `create(UpdateProfileRequestSchema)` to create a new message.
  */
-export const UpdateProfileRequestSchema: GenMessage<UpdateProfileRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 11);
+export const UpdateProfileRequestSchema: GenMessage<UpdateProfileRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 11);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UpdateProfileResponse
  */
-export type UpdateProfileResponse =
-	Message<"hawkr.buyer.v1alpha1.UpdateProfileResponse"> & {
-		/**
-		 * @generated from field: hawkr.buyer.v1alpha1.Profile profile = 1;
-		 */
-		profile?: Profile | undefined;
-	};
+export type UpdateProfileResponse = Message<"hawkr.buyer.v1alpha1.UpdateProfileResponse"> & {
+  /**
+   * @generated from field: hawkr.buyer.v1alpha1.Profile profile = 1;
+   */
+  profile?: Profile | undefined;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UpdateProfileResponse.
  * Use `create(UpdateProfileResponseSchema)` to create a new message.
  */
-export const UpdateProfileResponseSchema: GenMessage<UpdateProfileResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 12);
+export const UpdateProfileResponseSchema: GenMessage<UpdateProfileResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 12);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListAddressesRequest
  */
-export type ListAddressesRequest =
-	Message<"hawkr.buyer.v1alpha1.ListAddressesRequest"> & {
-		/**
-		 * 預設 20（等於每個買家的地址上限），上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListAddressesRequest = Message<"hawkr.buyer.v1alpha1.ListAddressesRequest"> & {
+  /**
+   * 預設 20（等於每個買家的地址上限），上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListAddressesRequest.
  * Use `create(ListAddressesRequestSchema)` to create a new message.
  */
-export const ListAddressesRequestSchema: GenMessage<ListAddressesRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 13);
+export const ListAddressesRequestSchema: GenMessage<ListAddressesRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 13);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListAddressesResponse
  */
-export type ListAddressesResponse =
-	Message<"hawkr.buyer.v1alpha1.ListAddressesResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.buyer.v1alpha1.Address addresses = 1;
-		 */
-		addresses: Address[];
+export type ListAddressesResponse = Message<"hawkr.buyer.v1alpha1.ListAddressesResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.buyer.v1alpha1.Address addresses = 1;
+   */
+  addresses: Address[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListAddressesResponse.
  * Use `create(ListAddressesResponseSchema)` to create a new message.
  */
-export const ListAddressesResponseSchema: GenMessage<ListAddressesResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 14);
+export const ListAddressesResponseSchema: GenMessage<ListAddressesResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 14);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.GetAddressRequest
  */
-export type GetAddressRequest =
-	Message<"hawkr.buyer.v1alpha1.GetAddressRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
-	};
+export type GetAddressRequest = Message<"hawkr.buyer.v1alpha1.GetAddressRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.GetAddressRequest.
  * Use `create(GetAddressRequestSchema)` to create a new message.
  */
-export const GetAddressRequestSchema: GenMessage<GetAddressRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 15);
+export const GetAddressRequestSchema: GenMessage<GetAddressRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 15);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.GetAddressResponse
  */
-export type GetAddressResponse =
-	Message<"hawkr.buyer.v1alpha1.GetAddressResponse"> & {
-		/**
-		 * @generated from field: hawkr.buyer.v1alpha1.Address address = 1;
-		 */
-		address?: Address | undefined;
-	};
+export type GetAddressResponse = Message<"hawkr.buyer.v1alpha1.GetAddressResponse"> & {
+  /**
+   * @generated from field: hawkr.buyer.v1alpha1.Address address = 1;
+   */
+  address?: Address | undefined;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.GetAddressResponse.
  * Use `create(GetAddressResponseSchema)` to create a new message.
  */
-export const GetAddressResponseSchema: GenMessage<GetAddressResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 16);
+export const GetAddressResponseSchema: GenMessage<GetAddressResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 16);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.CreateAddressRequest
  */
-export type CreateAddressRequest =
-	Message<"hawkr.buyer.v1alpha1.CreateAddressRequest"> & {
-		/**
-		 * @generated from field: hawkr.buyer.v1alpha1.Address address = 1;
-		 */
-		address?: Address | undefined;
-	};
+export type CreateAddressRequest = Message<"hawkr.buyer.v1alpha1.CreateAddressRequest"> & {
+  /**
+   * @generated from field: hawkr.buyer.v1alpha1.Address address = 1;
+   */
+  address?: Address | undefined;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.CreateAddressRequest.
  * Use `create(CreateAddressRequestSchema)` to create a new message.
  */
-export const CreateAddressRequestSchema: GenMessage<CreateAddressRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 17);
+export const CreateAddressRequestSchema: GenMessage<CreateAddressRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 17);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.CreateAddressResponse
  */
-export type CreateAddressResponse =
-	Message<"hawkr.buyer.v1alpha1.CreateAddressResponse"> & {
-		/**
-		 * @generated from field: hawkr.buyer.v1alpha1.Address address = 1;
-		 */
-		address?: Address | undefined;
-	};
+export type CreateAddressResponse = Message<"hawkr.buyer.v1alpha1.CreateAddressResponse"> & {
+  /**
+   * @generated from field: hawkr.buyer.v1alpha1.Address address = 1;
+   */
+  address?: Address | undefined;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.CreateAddressResponse.
  * Use `create(CreateAddressResponseSchema)` to create a new message.
  */
-export const CreateAddressResponseSchema: GenMessage<CreateAddressResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 18);
+export const CreateAddressResponseSchema: GenMessage<CreateAddressResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 18);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UpdateAddressRequest
  */
-export type UpdateAddressRequest =
-	Message<"hawkr.buyer.v1alpha1.UpdateAddressRequest"> & {
-		/**
-		 * id 與 etag 必填。
-		 *
-		 * @generated from field: hawkr.buyer.v1alpha1.Address address = 1;
-		 */
-		address?: Address | undefined;
+export type UpdateAddressRequest = Message<"hawkr.buyer.v1alpha1.UpdateAddressRequest"> & {
+  /**
+   * id 與 etag 必填。
+   *
+   * @generated from field: hawkr.buyer.v1alpha1.Address address = 1;
+   */
+  address?: Address | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.FieldMask update_mask = 2;
-		 */
-		updateMask?: FieldMask | undefined;
-	};
+  /**
+   * @generated from field: google.protobuf.FieldMask update_mask = 2;
+   */
+  updateMask?: FieldMask | undefined;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UpdateAddressRequest.
  * Use `create(UpdateAddressRequestSchema)` to create a new message.
  */
-export const UpdateAddressRequestSchema: GenMessage<UpdateAddressRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 19);
+export const UpdateAddressRequestSchema: GenMessage<UpdateAddressRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 19);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UpdateAddressResponse
  */
-export type UpdateAddressResponse =
-	Message<"hawkr.buyer.v1alpha1.UpdateAddressResponse"> & {
-		/**
-		 * @generated from field: hawkr.buyer.v1alpha1.Address address = 1;
-		 */
-		address?: Address | undefined;
-	};
+export type UpdateAddressResponse = Message<"hawkr.buyer.v1alpha1.UpdateAddressResponse"> & {
+  /**
+   * @generated from field: hawkr.buyer.v1alpha1.Address address = 1;
+   */
+  address?: Address | undefined;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UpdateAddressResponse.
  * Use `create(UpdateAddressResponseSchema)` to create a new message.
  */
-export const UpdateAddressResponseSchema: GenMessage<UpdateAddressResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 20);
+export const UpdateAddressResponseSchema: GenMessage<UpdateAddressResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 20);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.DeleteAddressRequest
  */
-export type DeleteAddressRequest =
-	Message<"hawkr.buyer.v1alpha1.DeleteAddressRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type DeleteAddressRequest = Message<"hawkr.buyer.v1alpha1.DeleteAddressRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * 帶了就檢查版本。
-		 *
-		 * @generated from field: string etag = 2;
-		 */
-		etag: string;
-	};
+  /**
+   * 帶了就檢查版本。
+   *
+   * @generated from field: string etag = 2;
+   */
+  etag: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.DeleteAddressRequest.
  * Use `create(DeleteAddressRequestSchema)` to create a new message.
  */
-export const DeleteAddressRequestSchema: GenMessage<DeleteAddressRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 21);
+export const DeleteAddressRequestSchema: GenMessage<DeleteAddressRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 21);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.DeleteAddressResponse
  */
-export type DeleteAddressResponse =
-	Message<"hawkr.buyer.v1alpha1.DeleteAddressResponse"> & {};
+export type DeleteAddressResponse = Message<"hawkr.buyer.v1alpha1.DeleteAddressResponse"> & {
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.DeleteAddressResponse.
  * Use `create(DeleteAddressResponseSchema)` to create a new message.
  */
-export const DeleteAddressResponseSchema: GenMessage<DeleteAddressResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 22);
+export const DeleteAddressResponseSchema: GenMessage<DeleteAddressResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 22);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListFollowedStoreProductsRequest
  */
-export type ListFollowedStoreProductsRequest =
-	Message<"hawkr.buyer.v1alpha1.ListFollowedStoreProductsRequest"> & {
-		/**
-		 * 預設 20，上限 100；負數回 invalid_argument。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListFollowedStoreProductsRequest = Message<"hawkr.buyer.v1alpha1.ListFollowedStoreProductsRequest"> & {
+  /**
+   * 預設 20，上限 100；負數回 invalid_argument。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListFollowedStoreProductsRequest.
  * Use `create(ListFollowedStoreProductsRequestSchema)` to create a new message.
  */
-export const ListFollowedStoreProductsRequestSchema: GenMessage<ListFollowedStoreProductsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 23);
+export const ListFollowedStoreProductsRequestSchema: GenMessage<ListFollowedStoreProductsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 23);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListFollowedStoreProductsResponse
  */
-export type ListFollowedStoreProductsResponse =
-	Message<"hawkr.buyer.v1alpha1.ListFollowedStoreProductsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.catalog.v1alpha1.ProductSummary products = 1;
-		 */
-		products: ProductSummary[];
+export type ListFollowedStoreProductsResponse = Message<"hawkr.buyer.v1alpha1.ListFollowedStoreProductsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.catalog.v1alpha1.ProductSummary products = 1;
+   */
+  products: ProductSummary[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListFollowedStoreProductsResponse.
  * Use `create(ListFollowedStoreProductsResponseSchema)` to create a new message.
  */
-export const ListFollowedStoreProductsResponseSchema: GenMessage<ListFollowedStoreProductsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 24);
+export const ListFollowedStoreProductsResponseSchema: GenMessage<ListFollowedStoreProductsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 24);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListFavoritesRequest
  */
-export type ListFavoritesRequest =
-	Message<"hawkr.buyer.v1alpha1.ListFavoritesRequest"> & {
-		/**
-		 * 預設 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListFavoritesRequest = Message<"hawkr.buyer.v1alpha1.ListFavoritesRequest"> & {
+  /**
+   * 預設 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListFavoritesRequest.
  * Use `create(ListFavoritesRequestSchema)` to create a new message.
  */
-export const ListFavoritesRequestSchema: GenMessage<ListFavoritesRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 25);
+export const ListFavoritesRequestSchema: GenMessage<ListFavoritesRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 25);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListFavoritesResponse
  */
-export type ListFavoritesResponse =
-	Message<"hawkr.buyer.v1alpha1.ListFavoritesResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.buyer.v1alpha1.Favorite favorites = 1;
-		 */
-		favorites: Favorite[];
+export type ListFavoritesResponse = Message<"hawkr.buyer.v1alpha1.ListFavoritesResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.buyer.v1alpha1.Favorite favorites = 1;
+   */
+  favorites: Favorite[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
 
-		/**
-		 * 收藏的總數（收藏頁的分頁標籤）。
-		 *
-		 * @generated from field: int32 total_size = 3;
-		 */
-		totalSize: number;
-	};
+  /**
+   * 收藏的總數（收藏頁的分頁標籤）。
+   *
+   * @generated from field: int32 total_size = 3;
+   */
+  totalSize: number;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListFavoritesResponse.
  * Use `create(ListFavoritesResponseSchema)` to create a new message.
  */
-export const ListFavoritesResponseSchema: GenMessage<ListFavoritesResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 26);
+export const ListFavoritesResponseSchema: GenMessage<ListFavoritesResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 26);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.CheckFavoriteRequest
  */
-export type CheckFavoriteRequest =
-	Message<"hawkr.buyer.v1alpha1.CheckFavoriteRequest"> & {
-		/**
-		 * @generated from field: string product_id = 1;
-		 */
-		productId: string;
-	};
+export type CheckFavoriteRequest = Message<"hawkr.buyer.v1alpha1.CheckFavoriteRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.CheckFavoriteRequest.
  * Use `create(CheckFavoriteRequestSchema)` to create a new message.
  */
-export const CheckFavoriteRequestSchema: GenMessage<CheckFavoriteRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 27);
+export const CheckFavoriteRequestSchema: GenMessage<CheckFavoriteRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 27);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.CheckFavoriteResponse
  */
-export type CheckFavoriteResponse =
-	Message<"hawkr.buyer.v1alpha1.CheckFavoriteResponse"> & {
-		/**
-		 * @generated from field: bool favorited = 1;
-		 */
-		favorited: boolean;
-	};
+export type CheckFavoriteResponse = Message<"hawkr.buyer.v1alpha1.CheckFavoriteResponse"> & {
+  /**
+   * @generated from field: bool favorited = 1;
+   */
+  favorited: boolean;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.CheckFavoriteResponse.
  * Use `create(CheckFavoriteResponseSchema)` to create a new message.
  */
-export const CheckFavoriteResponseSchema: GenMessage<CheckFavoriteResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 28);
+export const CheckFavoriteResponseSchema: GenMessage<CheckFavoriteResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 28);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.BatchCheckFavoritesRequest
  */
-export type BatchCheckFavoritesRequest =
-	Message<"hawkr.buyer.v1alpha1.BatchCheckFavoritesRequest"> & {
-		/**
-		 * 空清單回傳空結果；最多 100 個 ID。
-		 *
-		 * @generated from field: repeated string product_ids = 1;
-		 */
-		productIds: string[];
-	};
+export type BatchCheckFavoritesRequest = Message<"hawkr.buyer.v1alpha1.BatchCheckFavoritesRequest"> & {
+  /**
+   * 空清單回傳空結果；最多 100 個 ID。
+   *
+   * @generated from field: repeated string product_ids = 1;
+   */
+  productIds: string[];
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.BatchCheckFavoritesRequest.
  * Use `create(BatchCheckFavoritesRequestSchema)` to create a new message.
  */
-export const BatchCheckFavoritesRequestSchema: GenMessage<BatchCheckFavoritesRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 29);
+export const BatchCheckFavoritesRequestSchema: GenMessage<BatchCheckFavoritesRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 29);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.BatchCheckFavoritesResponse
  */
-export type BatchCheckFavoritesResponse =
-	Message<"hawkr.buyer.v1alpha1.BatchCheckFavoritesResponse"> & {
-		/**
-		 * @generated from field: repeated string favorited_product_ids = 1;
-		 */
-		favoritedProductIds: string[];
-	};
+export type BatchCheckFavoritesResponse = Message<"hawkr.buyer.v1alpha1.BatchCheckFavoritesResponse"> & {
+  /**
+   * @generated from field: repeated string favorited_product_ids = 1;
+   */
+  favoritedProductIds: string[];
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.BatchCheckFavoritesResponse.
  * Use `create(BatchCheckFavoritesResponseSchema)` to create a new message.
  */
-export const BatchCheckFavoritesResponseSchema: GenMessage<BatchCheckFavoritesResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 30);
+export const BatchCheckFavoritesResponseSchema: GenMessage<BatchCheckFavoritesResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 30);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.AddFavoriteRequest
  */
-export type AddFavoriteRequest =
-	Message<"hawkr.buyer.v1alpha1.AddFavoriteRequest"> & {
-		/**
-		 * @generated from field: string product_id = 1;
-		 */
-		productId: string;
-	};
+export type AddFavoriteRequest = Message<"hawkr.buyer.v1alpha1.AddFavoriteRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.AddFavoriteRequest.
  * Use `create(AddFavoriteRequestSchema)` to create a new message.
  */
-export const AddFavoriteRequestSchema: GenMessage<AddFavoriteRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 31);
+export const AddFavoriteRequestSchema: GenMessage<AddFavoriteRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 31);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.AddFavoriteResponse
  */
-export type AddFavoriteResponse =
-	Message<"hawkr.buyer.v1alpha1.AddFavoriteResponse"> & {};
+export type AddFavoriteResponse = Message<"hawkr.buyer.v1alpha1.AddFavoriteResponse"> & {
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.AddFavoriteResponse.
  * Use `create(AddFavoriteResponseSchema)` to create a new message.
  */
-export const AddFavoriteResponseSchema: GenMessage<AddFavoriteResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 32);
+export const AddFavoriteResponseSchema: GenMessage<AddFavoriteResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 32);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.RemoveFavoriteRequest
  */
-export type RemoveFavoriteRequest =
-	Message<"hawkr.buyer.v1alpha1.RemoveFavoriteRequest"> & {
-		/**
-		 * @generated from field: string product_id = 1;
-		 */
-		productId: string;
-	};
+export type RemoveFavoriteRequest = Message<"hawkr.buyer.v1alpha1.RemoveFavoriteRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.RemoveFavoriteRequest.
  * Use `create(RemoveFavoriteRequestSchema)` to create a new message.
  */
-export const RemoveFavoriteRequestSchema: GenMessage<RemoveFavoriteRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 33);
+export const RemoveFavoriteRequestSchema: GenMessage<RemoveFavoriteRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 33);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.RemoveFavoriteResponse
  */
-export type RemoveFavoriteResponse =
-	Message<"hawkr.buyer.v1alpha1.RemoveFavoriteResponse"> & {};
+export type RemoveFavoriteResponse = Message<"hawkr.buyer.v1alpha1.RemoveFavoriteResponse"> & {
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.RemoveFavoriteResponse.
  * Use `create(RemoveFavoriteResponseSchema)` to create a new message.
  */
-export const RemoveFavoriteResponseSchema: GenMessage<RemoveFavoriteResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 34);
+export const RemoveFavoriteResponseSchema: GenMessage<RemoveFavoriteResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 34);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListFollowsRequest
  */
-export type ListFollowsRequest =
-	Message<"hawkr.buyer.v1alpha1.ListFollowsRequest"> & {
-		/**
-		 * 預設 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListFollowsRequest = Message<"hawkr.buyer.v1alpha1.ListFollowsRequest"> & {
+  /**
+   * 預設 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListFollowsRequest.
  * Use `create(ListFollowsRequestSchema)` to create a new message.
  */
-export const ListFollowsRequestSchema: GenMessage<ListFollowsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 35);
+export const ListFollowsRequestSchema: GenMessage<ListFollowsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 35);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListFollowsResponse
  */
-export type ListFollowsResponse =
-	Message<"hawkr.buyer.v1alpha1.ListFollowsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.buyer.v1alpha1.Follow follows = 1;
-		 */
-		follows: Follow[];
+export type ListFollowsResponse = Message<"hawkr.buyer.v1alpha1.ListFollowsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.buyer.v1alpha1.Follow follows = 1;
+   */
+  follows: Follow[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
 
-		/**
-		 * 追蹤的總數（收藏頁的分頁標籤）。
-		 *
-		 * @generated from field: int32 total_size = 3;
-		 */
-		totalSize: number;
-	};
+  /**
+   * 追蹤的總數（收藏頁的分頁標籤）。
+   *
+   * @generated from field: int32 total_size = 3;
+   */
+  totalSize: number;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListFollowsResponse.
  * Use `create(ListFollowsResponseSchema)` to create a new message.
  */
-export const ListFollowsResponseSchema: GenMessage<ListFollowsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 36);
+export const ListFollowsResponseSchema: GenMessage<ListFollowsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 36);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.CheckFollowRequest
  */
-export type CheckFollowRequest =
-	Message<"hawkr.buyer.v1alpha1.CheckFollowRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type CheckFollowRequest = Message<"hawkr.buyer.v1alpha1.CheckFollowRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.CheckFollowRequest.
  * Use `create(CheckFollowRequestSchema)` to create a new message.
  */
-export const CheckFollowRequestSchema: GenMessage<CheckFollowRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 37);
+export const CheckFollowRequestSchema: GenMessage<CheckFollowRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 37);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.CheckFollowResponse
  */
-export type CheckFollowResponse =
-	Message<"hawkr.buyer.v1alpha1.CheckFollowResponse"> & {
-		/**
-		 * @generated from field: bool following = 1;
-		 */
-		following: boolean;
-	};
+export type CheckFollowResponse = Message<"hawkr.buyer.v1alpha1.CheckFollowResponse"> & {
+  /**
+   * @generated from field: bool following = 1;
+   */
+  following: boolean;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.CheckFollowResponse.
  * Use `create(CheckFollowResponseSchema)` to create a new message.
  */
-export const CheckFollowResponseSchema: GenMessage<CheckFollowResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 38);
+export const CheckFollowResponseSchema: GenMessage<CheckFollowResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 38);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.BatchCheckFollowsRequest
  */
-export type BatchCheckFollowsRequest =
-	Message<"hawkr.buyer.v1alpha1.BatchCheckFollowsRequest"> & {
-		/**
-		 * 空清單回傳空結果；最多 100 個 ID。
-		 *
-		 * @generated from field: repeated string store_ids = 1;
-		 */
-		storeIds: string[];
-	};
+export type BatchCheckFollowsRequest = Message<"hawkr.buyer.v1alpha1.BatchCheckFollowsRequest"> & {
+  /**
+   * 空清單回傳空結果；最多 100 個 ID。
+   *
+   * @generated from field: repeated string store_ids = 1;
+   */
+  storeIds: string[];
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.BatchCheckFollowsRequest.
  * Use `create(BatchCheckFollowsRequestSchema)` to create a new message.
  */
-export const BatchCheckFollowsRequestSchema: GenMessage<BatchCheckFollowsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 39);
+export const BatchCheckFollowsRequestSchema: GenMessage<BatchCheckFollowsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 39);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.BatchCheckFollowsResponse
  */
-export type BatchCheckFollowsResponse =
-	Message<"hawkr.buyer.v1alpha1.BatchCheckFollowsResponse"> & {
-		/**
-		 * @generated from field: repeated string followed_store_ids = 1;
-		 */
-		followedStoreIds: string[];
-	};
+export type BatchCheckFollowsResponse = Message<"hawkr.buyer.v1alpha1.BatchCheckFollowsResponse"> & {
+  /**
+   * @generated from field: repeated string followed_store_ids = 1;
+   */
+  followedStoreIds: string[];
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.BatchCheckFollowsResponse.
  * Use `create(BatchCheckFollowsResponseSchema)` to create a new message.
  */
-export const BatchCheckFollowsResponseSchema: GenMessage<BatchCheckFollowsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 40);
+export const BatchCheckFollowsResponseSchema: GenMessage<BatchCheckFollowsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 40);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.FollowStoreRequest
  */
-export type FollowStoreRequest =
-	Message<"hawkr.buyer.v1alpha1.FollowStoreRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type FollowStoreRequest = Message<"hawkr.buyer.v1alpha1.FollowStoreRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.FollowStoreRequest.
  * Use `create(FollowStoreRequestSchema)` to create a new message.
  */
-export const FollowStoreRequestSchema: GenMessage<FollowStoreRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 41);
+export const FollowStoreRequestSchema: GenMessage<FollowStoreRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 41);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.FollowStoreResponse
  */
-export type FollowStoreResponse =
-	Message<"hawkr.buyer.v1alpha1.FollowStoreResponse"> & {};
+export type FollowStoreResponse = Message<"hawkr.buyer.v1alpha1.FollowStoreResponse"> & {
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.FollowStoreResponse.
  * Use `create(FollowStoreResponseSchema)` to create a new message.
  */
-export const FollowStoreResponseSchema: GenMessage<FollowStoreResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 42);
+export const FollowStoreResponseSchema: GenMessage<FollowStoreResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 42);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UnfollowStoreRequest
  */
-export type UnfollowStoreRequest =
-	Message<"hawkr.buyer.v1alpha1.UnfollowStoreRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type UnfollowStoreRequest = Message<"hawkr.buyer.v1alpha1.UnfollowStoreRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UnfollowStoreRequest.
  * Use `create(UnfollowStoreRequestSchema)` to create a new message.
  */
-export const UnfollowStoreRequestSchema: GenMessage<UnfollowStoreRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 43);
+export const UnfollowStoreRequestSchema: GenMessage<UnfollowStoreRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 43);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UnfollowStoreResponse
  */
-export type UnfollowStoreResponse =
-	Message<"hawkr.buyer.v1alpha1.UnfollowStoreResponse"> & {};
+export type UnfollowStoreResponse = Message<"hawkr.buyer.v1alpha1.UnfollowStoreResponse"> & {
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UnfollowStoreResponse.
  * Use `create(UnfollowStoreResponseSchema)` to create a new message.
  */
-export const UnfollowStoreResponseSchema: GenMessage<UnfollowStoreResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 44);
+export const UnfollowStoreResponseSchema: GenMessage<UnfollowStoreResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 44);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListMemberCardsRequest
  */
-export type ListMemberCardsRequest =
-	Message<"hawkr.buyer.v1alpha1.ListMemberCardsRequest"> & {
-		/**
-		 * 預設 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListMemberCardsRequest = Message<"hawkr.buyer.v1alpha1.ListMemberCardsRequest"> & {
+  /**
+   * 預設 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListMemberCardsRequest.
  * Use `create(ListMemberCardsRequestSchema)` to create a new message.
  */
-export const ListMemberCardsRequestSchema: GenMessage<ListMemberCardsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 45);
+export const ListMemberCardsRequestSchema: GenMessage<ListMemberCardsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 45);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListMemberCardsResponse
  */
-export type ListMemberCardsResponse =
-	Message<"hawkr.buyer.v1alpha1.ListMemberCardsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.buyer.v1alpha1.MemberCard member_cards = 1;
-		 */
-		memberCards: MemberCard[];
+export type ListMemberCardsResponse = Message<"hawkr.buyer.v1alpha1.ListMemberCardsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.buyer.v1alpha1.MemberCard member_cards = 1;
+   */
+  memberCards: MemberCard[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListMemberCardsResponse.
  * Use `create(ListMemberCardsResponseSchema)` to create a new message.
  */
-export const ListMemberCardsResponseSchema: GenMessage<ListMemberCardsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 46);
+export const ListMemberCardsResponseSchema: GenMessage<ListMemberCardsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 46);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListSpendingRecordsRequest
  */
-export type ListSpendingRecordsRequest =
-	Message<"hawkr.buyer.v1alpha1.ListSpendingRecordsRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
+export type ListSpendingRecordsRequest = Message<"hawkr.buyer.v1alpha1.ListSpendingRecordsRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
 
-		/**
-		 * 預設 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 2;
-		 */
-		pageSize: number;
+  /**
+   * 預設 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 2;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 3;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 3;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListSpendingRecordsRequest.
  * Use `create(ListSpendingRecordsRequestSchema)` to create a new message.
  */
-export const ListSpendingRecordsRequestSchema: GenMessage<ListSpendingRecordsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 47);
+export const ListSpendingRecordsRequestSchema: GenMessage<ListSpendingRecordsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 47);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListSpendingRecordsResponse
  */
-export type ListSpendingRecordsResponse =
-	Message<"hawkr.buyer.v1alpha1.ListSpendingRecordsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.buyer.v1alpha1.SpendingRecord records = 1;
-		 */
-		records: SpendingRecord[];
+export type ListSpendingRecordsResponse = Message<"hawkr.buyer.v1alpha1.ListSpendingRecordsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.buyer.v1alpha1.SpendingRecord records = 1;
+   */
+  records: SpendingRecord[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
 
-		/**
-		 * 在這個店家的累計消費額與退款額，新台幣元。
-		 *
-		 * @generated from field: int64 total_spent = 3;
-		 */
-		totalSpent: bigint;
+  /**
+   * 在這個店家的累計消費額與退款額，新台幣元。
+   *
+   * @generated from field: int64 total_spent = 3;
+   */
+  totalSpent: bigint;
 
-		/**
-		 * @generated from field: int64 total_refunded = 4;
-		 */
-		totalRefunded: bigint;
-	};
+  /**
+   * @generated from field: int64 total_refunded = 4;
+   */
+  totalRefunded: bigint;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListSpendingRecordsResponse.
  * Use `create(ListSpendingRecordsResponseSchema)` to create a new message.
  */
-export const ListSpendingRecordsResponseSchema: GenMessage<ListSpendingRecordsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 48);
+export const ListSpendingRecordsResponseSchema: GenMessage<ListSpendingRecordsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 48);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListVisitsRequest
  */
-export type ListVisitsRequest =
-	Message<"hawkr.buyer.v1alpha1.ListVisitsRequest"> & {
-		/**
-		 * 預設 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListVisitsRequest = Message<"hawkr.buyer.v1alpha1.ListVisitsRequest"> & {
+  /**
+   * 預設 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListVisitsRequest.
  * Use `create(ListVisitsRequestSchema)` to create a new message.
  */
-export const ListVisitsRequestSchema: GenMessage<ListVisitsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 49);
+export const ListVisitsRequestSchema: GenMessage<ListVisitsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 49);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListVisitsResponse
  */
-export type ListVisitsResponse =
-	Message<"hawkr.buyer.v1alpha1.ListVisitsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.buyer.v1alpha1.Visit visits = 1;
-		 */
-		visits: Visit[];
+export type ListVisitsResponse = Message<"hawkr.buyer.v1alpha1.ListVisitsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.buyer.v1alpha1.Visit visits = 1;
+   */
+  visits: Visit[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListVisitsResponse.
  * Use `create(ListVisitsResponseSchema)` to create a new message.
  */
-export const ListVisitsResponseSchema: GenMessage<ListVisitsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 50);
+export const ListVisitsResponseSchema: GenMessage<ListVisitsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 50);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.RecordVisitRequest
  */
-export type RecordVisitRequest =
-	Message<"hawkr.buyer.v1alpha1.RecordVisitRequest"> & {
-		/**
-		 * @generated from field: string product_id = 1;
-		 */
-		productId: string;
-	};
+export type RecordVisitRequest = Message<"hawkr.buyer.v1alpha1.RecordVisitRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.RecordVisitRequest.
  * Use `create(RecordVisitRequestSchema)` to create a new message.
  */
-export const RecordVisitRequestSchema: GenMessage<RecordVisitRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 51);
+export const RecordVisitRequestSchema: GenMessage<RecordVisitRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 51);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.RecordVisitResponse
  */
-export type RecordVisitResponse =
-	Message<"hawkr.buyer.v1alpha1.RecordVisitResponse"> & {};
+export type RecordVisitResponse = Message<"hawkr.buyer.v1alpha1.RecordVisitResponse"> & {
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.RecordVisitResponse.
  * Use `create(RecordVisitResponseSchema)` to create a new message.
  */
-export const RecordVisitResponseSchema: GenMessage<RecordVisitResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 52);
+export const RecordVisitResponseSchema: GenMessage<RecordVisitResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 52);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ClearVisitsRequest
  */
-export type ClearVisitsRequest =
-	Message<"hawkr.buyer.v1alpha1.ClearVisitsRequest"> & {};
+export type ClearVisitsRequest = Message<"hawkr.buyer.v1alpha1.ClearVisitsRequest"> & {
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ClearVisitsRequest.
  * Use `create(ClearVisitsRequestSchema)` to create a new message.
  */
-export const ClearVisitsRequestSchema: GenMessage<ClearVisitsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 53);
+export const ClearVisitsRequestSchema: GenMessage<ClearVisitsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 53);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ClearVisitsResponse
  */
-export type ClearVisitsResponse =
-	Message<"hawkr.buyer.v1alpha1.ClearVisitsResponse"> & {};
+export type ClearVisitsResponse = Message<"hawkr.buyer.v1alpha1.ClearVisitsResponse"> & {
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ClearVisitsResponse.
  * Use `create(ClearVisitsResponseSchema)` to create a new message.
  */
-export const ClearVisitsResponseSchema: GenMessage<ClearVisitsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 54);
+export const ClearVisitsResponseSchema: GenMessage<ClearVisitsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 54);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListRestockSubscriptionsRequest
  */
-export type ListRestockSubscriptionsRequest =
-	Message<"hawkr.buyer.v1alpha1.ListRestockSubscriptionsRequest"> & {
-		/**
-		 * 預設 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListRestockSubscriptionsRequest = Message<"hawkr.buyer.v1alpha1.ListRestockSubscriptionsRequest"> & {
+  /**
+   * 預設 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListRestockSubscriptionsRequest.
  * Use `create(ListRestockSubscriptionsRequestSchema)` to create a new message.
  */
-export const ListRestockSubscriptionsRequestSchema: GenMessage<ListRestockSubscriptionsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 55);
+export const ListRestockSubscriptionsRequestSchema: GenMessage<ListRestockSubscriptionsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 55);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListRestockSubscriptionsResponse
  */
-export type ListRestockSubscriptionsResponse =
-	Message<"hawkr.buyer.v1alpha1.ListRestockSubscriptionsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.buyer.v1alpha1.RestockSubscription restock_subscriptions = 1;
-		 */
-		restockSubscriptions: RestockSubscription[];
+export type ListRestockSubscriptionsResponse = Message<"hawkr.buyer.v1alpha1.ListRestockSubscriptionsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.buyer.v1alpha1.RestockSubscription restock_subscriptions = 1;
+   */
+  restockSubscriptions: RestockSubscription[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListRestockSubscriptionsResponse.
  * Use `create(ListRestockSubscriptionsResponseSchema)` to create a new message.
  */
-export const ListRestockSubscriptionsResponseSchema: GenMessage<ListRestockSubscriptionsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 56);
+export const ListRestockSubscriptionsResponseSchema: GenMessage<ListRestockSubscriptionsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 56);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.SubscribeRestockRequest
  */
-export type SubscribeRestockRequest =
-	Message<"hawkr.buyer.v1alpha1.SubscribeRestockRequest"> & {
-		/**
-		 * @generated from field: string product_id = 1;
-		 */
-		productId: string;
+export type SubscribeRestockRequest = Message<"hawkr.buyer.v1alpha1.SubscribeRestockRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
 
-		/**
-		 * 要等補貨的規格，必須屬於 product_id；規格目前有貨時拒絕（failed_precondition，reason RESTOCK_SKU_IN_STOCK），不存在或已刪除是 not_found。
-		 *
-		 * @generated from field: string sku_id = 2;
-		 */
-		skuId: string;
-	};
+  /**
+   * 要等補貨的規格，必須屬於 product_id；規格目前有貨時拒絕（failed_precondition，reason RESTOCK_SKU_IN_STOCK），不存在或已刪除是 not_found。
+   *
+   * @generated from field: string sku_id = 2;
+   */
+  skuId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.SubscribeRestockRequest.
  * Use `create(SubscribeRestockRequestSchema)` to create a new message.
  */
-export const SubscribeRestockRequestSchema: GenMessage<SubscribeRestockRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 57);
+export const SubscribeRestockRequestSchema: GenMessage<SubscribeRestockRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 57);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.SubscribeRestockResponse
  */
-export type SubscribeRestockResponse =
-	Message<"hawkr.buyer.v1alpha1.SubscribeRestockResponse"> & {};
+export type SubscribeRestockResponse = Message<"hawkr.buyer.v1alpha1.SubscribeRestockResponse"> & {
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.SubscribeRestockResponse.
  * Use `create(SubscribeRestockResponseSchema)` to create a new message.
  */
-export const SubscribeRestockResponseSchema: GenMessage<SubscribeRestockResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 58);
+export const SubscribeRestockResponseSchema: GenMessage<SubscribeRestockResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 58);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UnsubscribeRestockRequest
  */
-export type UnsubscribeRestockRequest =
-	Message<"hawkr.buyer.v1alpha1.UnsubscribeRestockRequest"> & {
-		/**
-		 * @generated from field: string sku_id = 1;
-		 */
-		skuId: string;
-	};
+export type UnsubscribeRestockRequest = Message<"hawkr.buyer.v1alpha1.UnsubscribeRestockRequest"> & {
+  /**
+   * @generated from field: string sku_id = 1;
+   */
+  skuId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UnsubscribeRestockRequest.
  * Use `create(UnsubscribeRestockRequestSchema)` to create a new message.
  */
-export const UnsubscribeRestockRequestSchema: GenMessage<UnsubscribeRestockRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 59);
+export const UnsubscribeRestockRequestSchema: GenMessage<UnsubscribeRestockRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 59);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UnsubscribeRestockResponse
  */
-export type UnsubscribeRestockResponse =
-	Message<"hawkr.buyer.v1alpha1.UnsubscribeRestockResponse"> & {};
+export type UnsubscribeRestockResponse = Message<"hawkr.buyer.v1alpha1.UnsubscribeRestockResponse"> & {
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UnsubscribeRestockResponse.
  * Use `create(UnsubscribeRestockResponseSchema)` to create a new message.
  */
-export const UnsubscribeRestockResponseSchema: GenMessage<UnsubscribeRestockResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 60);
+export const UnsubscribeRestockResponseSchema: GenMessage<UnsubscribeRestockResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 60);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.BlockAuthorRequest
  */
-export type BlockAuthorRequest =
-	Message<"hawkr.buyer.v1alpha1.BlockAuthorRequest"> & {
-		/**
-		 * 要封鎖的作者所寫的內容。
-		 *
-		 * @generated from oneof hawkr.buyer.v1alpha1.BlockAuthorRequest.source
-		 */
-		source:
-			| {
-					/**
-					 * 留言 ID。
-					 *
-					 * @generated from field: string comment_id = 1;
-					 */
-					value: string;
-					case: "commentId";
-			  }
-			| {
-					/**
-					 * 討論區留言 ID。
-					 *
-					 * @generated from field: string forum_entry_id = 2;
-					 */
-					value: string;
-					case: "forumEntryId";
-			  }
-			| {
-					/**
-					 * 評價 ID：封鎖這則評價的回覆店家（呼叫者讀得到的評價，而且有店家的回覆）。封鎖後同一個參照可能已讀不到（評價因店家被封鎖而被過濾），重試回 not_found，client 以封鎖名單為準。
-					 *
-					 * @generated from field: string review_id = 3;
-					 */
-					value: string;
-					case: "reviewId";
-			  }
-			| {
-					/**
-					 * 聊天訊息 ID：封鎖這則訊息所屬對話的店家（呼叫者要是該對話的買家；不是回 not_found，與訊息不存在相同）。訊息已隱藏或抹除仍可當參照。
-					 *
-					 * @generated from field: string message_id = 4;
-					 */
-					value: string;
-					case: "messageId";
-			  }
-			| { case: undefined; value?: undefined };
-	};
+export type BlockAuthorRequest = Message<"hawkr.buyer.v1alpha1.BlockAuthorRequest"> & {
+  /**
+   * 要封鎖的作者所寫的內容。
+   *
+   * @generated from oneof hawkr.buyer.v1alpha1.BlockAuthorRequest.source
+   */
+  source: {
+    /**
+     * 留言 ID。
+     *
+     * @generated from field: string comment_id = 1;
+     */
+    value: string;
+    case: "commentId";
+  } | {
+    /**
+     * 討論區留言 ID。
+     *
+     * @generated from field: string forum_entry_id = 2;
+     */
+    value: string;
+    case: "forumEntryId";
+  } | {
+    /**
+     * 評價 ID：封鎖這則評價的回覆店家（呼叫者讀得到的評價，而且有店家的回覆）。封鎖後同一個參照可能已讀不到（評價因店家被封鎖而被過濾），重試回 not_found，client 以封鎖名單為準。
+     *
+     * @generated from field: string review_id = 3;
+     */
+    value: string;
+    case: "reviewId";
+  } | {
+    /**
+     * 聊天訊息 ID：封鎖這則訊息所屬對話的店家（呼叫者要是該對話的買家；不是回 not_found，與訊息不存在相同）。訊息已隱藏或抹除仍可當參照。
+     *
+     * @generated from field: string message_id = 4;
+     */
+    value: string;
+    case: "messageId";
+  } | { case: undefined; value?: undefined };
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.BlockAuthorRequest.
  * Use `create(BlockAuthorRequestSchema)` to create a new message.
  */
-export const BlockAuthorRequestSchema: GenMessage<BlockAuthorRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 61);
+export const BlockAuthorRequestSchema: GenMessage<BlockAuthorRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 61);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.BlockAuthorResponse
  */
-export type BlockAuthorResponse =
-	Message<"hawkr.buyer.v1alpha1.BlockAuthorResponse"> & {
-		/**
-		 * 封鎖的狀態是否因這次呼叫而改變；本來就封鎖時為 false。
-		 *
-		 * @generated from field: bool changed = 1;
-		 */
-		changed: boolean;
-	};
+export type BlockAuthorResponse = Message<"hawkr.buyer.v1alpha1.BlockAuthorResponse"> & {
+  /**
+   * 封鎖的狀態是否因這次呼叫而改變；本來就封鎖時為 false。
+   *
+   * @generated from field: bool changed = 1;
+   */
+  changed: boolean;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.BlockAuthorResponse.
  * Use `create(BlockAuthorResponseSchema)` to create a new message.
  */
-export const BlockAuthorResponseSchema: GenMessage<BlockAuthorResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 62);
+export const BlockAuthorResponseSchema: GenMessage<BlockAuthorResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 62);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.BlockStoreRequest
  */
-export type BlockStoreRequest =
-	Message<"hawkr.buyer.v1alpha1.BlockStoreRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type BlockStoreRequest = Message<"hawkr.buyer.v1alpha1.BlockStoreRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.BlockStoreRequest.
  * Use `create(BlockStoreRequestSchema)` to create a new message.
  */
-export const BlockStoreRequestSchema: GenMessage<BlockStoreRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 63);
+export const BlockStoreRequestSchema: GenMessage<BlockStoreRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 63);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.BlockStoreResponse
  */
-export type BlockStoreResponse =
-	Message<"hawkr.buyer.v1alpha1.BlockStoreResponse"> & {
-		/**
-		 * 同 BlockAuthorResponse.changed。
-		 *
-		 * @generated from field: bool changed = 1;
-		 */
-		changed: boolean;
-	};
+export type BlockStoreResponse = Message<"hawkr.buyer.v1alpha1.BlockStoreResponse"> & {
+  /**
+   * 同 BlockAuthorResponse.changed。
+   *
+   * @generated from field: bool changed = 1;
+   */
+  changed: boolean;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.BlockStoreResponse.
  * Use `create(BlockStoreResponseSchema)` to create a new message.
  */
-export const BlockStoreResponseSchema: GenMessage<BlockStoreResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 64);
+export const BlockStoreResponseSchema: GenMessage<BlockStoreResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 64);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UnblockBuyerRequest
  */
-export type UnblockBuyerRequest =
-	Message<"hawkr.buyer.v1alpha1.UnblockBuyerRequest"> & {
-		/**
-		 * @generated from field: string buyer_id = 1;
-		 */
-		buyerId: string;
-	};
+export type UnblockBuyerRequest = Message<"hawkr.buyer.v1alpha1.UnblockBuyerRequest"> & {
+  /**
+   * @generated from field: string buyer_id = 1;
+   */
+  buyerId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UnblockBuyerRequest.
  * Use `create(UnblockBuyerRequestSchema)` to create a new message.
  */
-export const UnblockBuyerRequestSchema: GenMessage<UnblockBuyerRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 65);
+export const UnblockBuyerRequestSchema: GenMessage<UnblockBuyerRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 65);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UnblockBuyerResponse
  */
-export type UnblockBuyerResponse =
-	Message<"hawkr.buyer.v1alpha1.UnblockBuyerResponse"> & {
-		/**
-		 * 解除是否改變了狀態；本來就沒有封鎖時為 false。
-		 *
-		 * @generated from field: bool changed = 1;
-		 */
-		changed: boolean;
-	};
+export type UnblockBuyerResponse = Message<"hawkr.buyer.v1alpha1.UnblockBuyerResponse"> & {
+  /**
+   * 解除是否改變了狀態；本來就沒有封鎖時為 false。
+   *
+   * @generated from field: bool changed = 1;
+   */
+  changed: boolean;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UnblockBuyerResponse.
  * Use `create(UnblockBuyerResponseSchema)` to create a new message.
  */
-export const UnblockBuyerResponseSchema: GenMessage<UnblockBuyerResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 66);
+export const UnblockBuyerResponseSchema: GenMessage<UnblockBuyerResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 66);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UnblockStoreRequest
  */
-export type UnblockStoreRequest =
-	Message<"hawkr.buyer.v1alpha1.UnblockStoreRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type UnblockStoreRequest = Message<"hawkr.buyer.v1alpha1.UnblockStoreRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UnblockStoreRequest.
  * Use `create(UnblockStoreRequestSchema)` to create a new message.
  */
-export const UnblockStoreRequestSchema: GenMessage<UnblockStoreRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 67);
+export const UnblockStoreRequestSchema: GenMessage<UnblockStoreRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 67);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.UnblockStoreResponse
  */
-export type UnblockStoreResponse =
-	Message<"hawkr.buyer.v1alpha1.UnblockStoreResponse"> & {
-		/**
-		 * 同 UnblockBuyerResponse.changed。
-		 *
-		 * @generated from field: bool changed = 1;
-		 */
-		changed: boolean;
-	};
+export type UnblockStoreResponse = Message<"hawkr.buyer.v1alpha1.UnblockStoreResponse"> & {
+  /**
+   * 同 UnblockBuyerResponse.changed。
+   *
+   * @generated from field: bool changed = 1;
+   */
+  changed: boolean;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.UnblockStoreResponse.
  * Use `create(UnblockStoreResponseSchema)` to create a new message.
  */
-export const UnblockStoreResponseSchema: GenMessage<UnblockStoreResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 68);
+export const UnblockStoreResponseSchema: GenMessage<UnblockStoreResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 68);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListBlockedBuyersRequest
  */
-export type ListBlockedBuyersRequest =
-	Message<"hawkr.buyer.v1alpha1.ListBlockedBuyersRequest"> & {
-		/**
-		 * 預設 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListBlockedBuyersRequest = Message<"hawkr.buyer.v1alpha1.ListBlockedBuyersRequest"> & {
+  /**
+   * 預設 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListBlockedBuyersRequest.
  * Use `create(ListBlockedBuyersRequestSchema)` to create a new message.
  */
-export const ListBlockedBuyersRequestSchema: GenMessage<ListBlockedBuyersRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 69);
+export const ListBlockedBuyersRequestSchema: GenMessage<ListBlockedBuyersRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 69);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListBlockedBuyersResponse
  */
-export type ListBlockedBuyersResponse =
-	Message<"hawkr.buyer.v1alpha1.ListBlockedBuyersResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.buyer.v1alpha1.BlockedBuyer blocked_buyers = 1;
-		 */
-		blockedBuyers: BlockedBuyer[];
+export type ListBlockedBuyersResponse = Message<"hawkr.buyer.v1alpha1.ListBlockedBuyersResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.buyer.v1alpha1.BlockedBuyer blocked_buyers = 1;
+   */
+  blockedBuyers: BlockedBuyer[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListBlockedBuyersResponse.
  * Use `create(ListBlockedBuyersResponseSchema)` to create a new message.
  */
-export const ListBlockedBuyersResponseSchema: GenMessage<ListBlockedBuyersResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 70);
+export const ListBlockedBuyersResponseSchema: GenMessage<ListBlockedBuyersResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 70);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListBlockedStoresRequest
  */
-export type ListBlockedStoresRequest =
-	Message<"hawkr.buyer.v1alpha1.ListBlockedStoresRequest"> & {
-		/**
-		 * 預設 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListBlockedStoresRequest = Message<"hawkr.buyer.v1alpha1.ListBlockedStoresRequest"> & {
+  /**
+   * 預設 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListBlockedStoresRequest.
  * Use `create(ListBlockedStoresRequestSchema)` to create a new message.
  */
-export const ListBlockedStoresRequestSchema: GenMessage<ListBlockedStoresRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 71);
+export const ListBlockedStoresRequestSchema: GenMessage<ListBlockedStoresRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 71);
 
 /**
  * @generated from message hawkr.buyer.v1alpha1.ListBlockedStoresResponse
  */
-export type ListBlockedStoresResponse =
-	Message<"hawkr.buyer.v1alpha1.ListBlockedStoresResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.buyer.v1alpha1.BlockedStore blocked_stores = 1;
-		 */
-		blockedStores: BlockedStore[];
+export type ListBlockedStoresResponse = Message<"hawkr.buyer.v1alpha1.ListBlockedStoresResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.buyer.v1alpha1.BlockedStore blocked_stores = 1;
+   */
+  blockedStores: BlockedStore[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.ListBlockedStoresResponse.
  * Use `create(ListBlockedStoresResponseSchema)` to create a new message.
  */
-export const ListBlockedStoresResponseSchema: GenMessage<ListBlockedStoresResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 72);
+export const ListBlockedStoresResponseSchema: GenMessage<ListBlockedStoresResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 72);
 
 /**
  * BlockedBuyer 是呼叫者封鎖的買家。
@@ -1892,41 +1731,40 @@ export const ListBlockedStoresResponseSchema: GenMessage<ListBlockedStoresRespon
  * @generated from message hawkr.buyer.v1alpha1.BlockedBuyer
  */
 export type BlockedBuyer = Message<"hawkr.buyer.v1alpha1.BlockedBuyer"> & {
-	/**
-	 * @generated from field: string buyer_id = 1;
-	 */
-	buyerId: string;
+  /**
+   * @generated from field: string buyer_id = 1;
+   */
+  buyerId: string;
 
-	/**
-	 * 對方已刪除帳號：不帶名稱與頭像，client 顯示「已刪除的帳號」，仍可解除。
-	 *
-	 * @generated from field: bool deleted = 2;
-	 */
-	deleted: boolean;
+  /**
+   * 對方已刪除帳號：不帶名稱與頭像，client 顯示「已刪除的帳號」，仍可解除。
+   *
+   * @generated from field: bool deleted = 2;
+   */
+  deleted: boolean;
 
-	/**
-	 * @generated from field: string display_name = 3;
-	 */
-	displayName: string;
+  /**
+   * @generated from field: string display_name = 3;
+   */
+  displayName: string;
 
-	/**
-	 * @generated from field: hawkr.common.v1alpha1.Image avatar = 4;
-	 */
-	avatar?: Image | undefined;
+  /**
+   * @generated from field: hawkr.common.v1alpha1.Image avatar = 4;
+   */
+  avatar?: Image | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 5;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 5;
+   */
+  createTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.BlockedBuyer.
  * Use `create(BlockedBuyerSchema)` to create a new message.
  */
-export const BlockedBuyerSchema: GenMessage<BlockedBuyer> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 73);
+export const BlockedBuyerSchema: GenMessage<BlockedBuyer> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 73);
 
 /**
  * BlockedStore 是呼叫者封鎖的店家。
@@ -1934,31 +1772,30 @@ export const BlockedBuyerSchema: GenMessage<BlockedBuyer> =
  * @generated from message hawkr.buyer.v1alpha1.BlockedStore
  */
 export type BlockedStore = Message<"hawkr.buyer.v1alpha1.BlockedStore"> & {
-	/**
-	 * @generated from field: string store_id = 1;
-	 */
-	storeId: string;
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
 
-	/**
-	 * 不設表示這家店不顯示（從沒公開過或不存在）；已關閉的店家有卡片，status 是 CLOSED。
-	 *
-	 * @generated from field: hawkr.common.v1alpha1.StoreCard store = 2;
-	 */
-	store?: StoreCard | undefined;
+  /**
+   * 不設表示這家店不顯示（從沒公開過或不存在）；已關閉的店家有卡片，status 是 CLOSED。
+   *
+   * @generated from field: hawkr.common.v1alpha1.StoreCard store = 2;
+   */
+  store?: StoreCard | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 3;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 3;
+   */
+  createTime?: Timestamp | undefined;
 };
 
 /**
  * Describes the message hawkr.buyer.v1alpha1.BlockedStore.
  * Use `create(BlockedStoreSchema)` to create a new message.
  */
-export const BlockedStoreSchema: GenMessage<BlockedStore> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_buyer_v1alpha1_buyer, 74);
+export const BlockedStoreSchema: GenMessage<BlockedStore> = /*@__PURE__*/
+  messageDesc(file_hawkr_buyer_v1alpha1_buyer, 74);
 
 /**
  * BuyerStatus 是買家的狀態。
@@ -1966,30 +1803,29 @@ export const BlockedStoreSchema: GenMessage<BlockedStore> =
  * @generated from enum hawkr.buyer.v1alpha1.BuyerStatus
  */
 export enum BuyerStatus {
-	/**
-	 * @generated from enum value: BUYER_STATUS_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: BUYER_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * @generated from enum value: BUYER_STATUS_ACTIVE = 1;
-	 */
-	ACTIVE = 1,
+  /**
+   * @generated from enum value: BUYER_STATUS_ACTIVE = 1;
+   */
+  ACTIVE = 1,
 
-	/**
-	 * 申請刪除帳號，等待未完成的訂單結束。
-	 *
-	 * @generated from enum value: BUYER_STATUS_PENDING_DELETION = 2;
-	 */
-	PENDING_DELETION = 2,
+  /**
+   * 申請刪除帳號，等待未完成的訂單結束。
+   *
+   * @generated from enum value: BUYER_STATUS_PENDING_DELETION = 2;
+   */
+  PENDING_DELETION = 2,
 }
 
 /**
  * Describes the enum hawkr.buyer.v1alpha1.BuyerStatus.
  */
-export const BuyerStatusSchema: GenEnum<BuyerStatus> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_buyer_v1alpha1_buyer, 0);
+export const BuyerStatusSchema: GenEnum<BuyerStatus> = /*@__PURE__*/
+  enumDesc(file_hawkr_buyer_v1alpha1_buyer, 0);
 
 /**
  * Gender 是買家自填的性別。
@@ -1997,33 +1833,32 @@ export const BuyerStatusSchema: GenEnum<BuyerStatus> =
  * @generated from enum hawkr.buyer.v1alpha1.Gender
  */
 export enum Gender {
-	/**
-	 * @generated from enum value: GENDER_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: GENDER_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * @generated from enum value: GENDER_MALE = 1;
-	 */
-	MALE = 1,
+  /**
+   * @generated from enum value: GENDER_MALE = 1;
+   */
+  MALE = 1,
 
-	/**
-	 * @generated from enum value: GENDER_FEMALE = 2;
-	 */
-	FEMALE = 2,
+  /**
+   * @generated from enum value: GENDER_FEMALE = 2;
+   */
+  FEMALE = 2,
 
-	/**
-	 * @generated from enum value: GENDER_OTHER = 3;
-	 */
-	OTHER = 3,
+  /**
+   * @generated from enum value: GENDER_OTHER = 3;
+   */
+  OTHER = 3,
 }
 
 /**
  * Describes the enum hawkr.buyer.v1alpha1.Gender.
  */
-export const GenderSchema: GenEnum<Gender> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_buyer_v1alpha1_buyer, 1);
+export const GenderSchema: GenEnum<Gender> = /*@__PURE__*/
+  enumDesc(file_hawkr_buyer_v1alpha1_buyer, 1);
 
 /**
  * BuyerAppService 是登入的帳號的方法。以呼叫者的買家身分操作，帳號沒有買家角色時回 permission_denied。
@@ -2031,333 +1866,335 @@ export const GenderSchema: GenEnum<Gender> =
  * @generated from service hawkr.buyer.v1alpha1.BuyerAppService
  */
 export const BuyerAppService: GenService<{
-	/**
-	 * GetProfile 回傳呼叫者的買家 profile。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.GetProfile
-	 */
-	getProfile: {
-		methodKind: "unary";
-		input: typeof GetProfileRequestSchema;
-		output: typeof GetProfileResponseSchema;
-	};
-	/**
-	 * UpdateProfile 修改 profile 的欄位（update_mask），含頭像（avatar_staged_token）。etag 必填；換頭像與文字欄位在
-	 * 同一個版本條件下一起寫入，任何一項失敗都不會寫入；沒有任何欄位改變時不寫入，etag 不變。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UpdateProfile
-	 */
-	updateProfile: {
-		methodKind: "unary";
-		input: typeof UpdateProfileRequestSchema;
-		output: typeof UpdateProfileResponseSchema;
-	};
-	/**
-	 * ListAddresses 列出收貨地址，預設地址在最前，其餘依修改時間新到舊。每個買家最多 20 筆（見 CreateAddress），
-	 * 預設頁大小等於上限，所以通常一頁就是完整清單；client 仍要照 next_page_token 讀到底，上限調整時不會被截斷。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListAddresses
-	 */
-	listAddresses: {
-		methodKind: "unary";
-		input: typeof ListAddressesRequestSchema;
-		output: typeof ListAddressesResponseSchema;
-	};
-	/**
-	 * GetAddress 回傳一筆收貨地址。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.GetAddress
-	 */
-	getAddress: {
-		methodKind: "unary";
-		input: typeof GetAddressRequestSchema;
-		output: typeof GetAddressResponseSchema;
-	};
-	/**
-	 * CreateAddress 新增收貨地址。第一筆地址自動成為預設地址。每個買家最多 20 筆：已有 20 筆時回
-	 * failed_precondition（帶 LocalizedMessage），要先刪掉一筆。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.CreateAddress
-	 */
-	createAddress: {
-		methodKind: "unary";
-		input: typeof CreateAddressRequestSchema;
-		output: typeof CreateAddressResponseSchema;
-	};
-	/**
-	 * UpdateAddress 修改收貨地址。default_address 設為 true 時取代原本的預設地址；有地址時一定有一筆預設，
-	 * 所以不能把預設地址改成 false，要改選另一筆。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UpdateAddress
-	 */
-	updateAddress: {
-		methodKind: "unary";
-		input: typeof UpdateAddressRequestSchema;
-		output: typeof UpdateAddressResponseSchema;
-	};
-	/**
-	 * DeleteAddress 刪除收貨地址。刪掉的是預設地址時，最近修改的另一筆成為預設。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.DeleteAddress
-	 */
-	deleteAddress: {
-		methodKind: "unary";
-		input: typeof DeleteAddressRequestSchema;
-		output: typeof DeleteAddressResponseSchema;
-	};
-	/**
-	 * ListFavorites 列出收藏的商品，新到舊。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListFavorites
-	 */
-	listFavorites: {
-		methodKind: "unary";
-		input: typeof ListFavoritesRequestSchema;
-		output: typeof ListFavoritesResponseSchema;
-	};
-	/**
-	 * CheckFavorite 回傳商品是否已收藏。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.CheckFavorite
-	 */
-	checkFavorite: {
-		methodKind: "unary";
-		input: typeof CheckFavoriteRequestSchema;
-		output: typeof CheckFavoriteResponseSchema;
-	};
-	/**
-	 * BatchCheckFavorites 回傳畫面上已收藏的商品 ID；一次最多 100 個。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFavorites
-	 */
-	batchCheckFavorites: {
-		methodKind: "unary";
-		input: typeof BatchCheckFavoritesRequestSchema;
-		output: typeof BatchCheckFavoritesResponseSchema;
-	};
-	/**
-	 * AddFavorite 收藏商品；已收藏時也成功。帳號在刪除流程中（等待訂單完成）時回 failed_precondition。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.AddFavorite
-	 */
-	addFavorite: {
-		methodKind: "unary";
-		input: typeof AddFavoriteRequestSchema;
-		output: typeof AddFavoriteResponseSchema;
-	};
-	/**
-	 * RemoveFavorite 取消收藏；沒有收藏時也成功。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.RemoveFavorite
-	 */
-	removeFavorite: {
-		methodKind: "unary";
-		input: typeof RemoveFavoriteRequestSchema;
-		output: typeof RemoveFavoriteResponseSchema;
-	};
-	/**
-	 * ListFollowedStoreProducts 列出呼叫者追蹤的店家的公開商品（「追蹤中」動態），最新上架在前；只含公開可見的商品
-	 * （ACTIVE、沒刪除、店家此刻可曝光）。沒有追蹤任何店家回空清單。商品卡片與公開列表相同（hawkr.catalog.v1alpha1.ProductSummary）。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListFollowedStoreProducts
-	 */
-	listFollowedStoreProducts: {
-		methodKind: "unary";
-		input: typeof ListFollowedStoreProductsRequestSchema;
-		output: typeof ListFollowedStoreProductsResponseSchema;
-	};
-	/**
-	 * ListFollows 列出追蹤的店家，新到舊。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListFollows
-	 */
-	listFollows: {
-		methodKind: "unary";
-		input: typeof ListFollowsRequestSchema;
-		output: typeof ListFollowsResponseSchema;
-	};
-	/**
-	 * CheckFollow 回傳是否已追蹤店家。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.CheckFollow
-	 */
-	checkFollow: {
-		methodKind: "unary";
-		input: typeof CheckFollowRequestSchema;
-		output: typeof CheckFollowResponseSchema;
-	};
-	/**
-	 * BatchCheckFollows 回傳畫面上已追蹤的店家 ID；一次最多 100 個。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFollows
-	 */
-	batchCheckFollows: {
-		methodKind: "unary";
-		input: typeof BatchCheckFollowsRequestSchema;
-		output: typeof BatchCheckFollowsResponseSchema;
-	};
-	/**
-	 * FollowStore 追蹤店家；已追蹤時也成功。店家不存在或不公開時回 not_found，追蹤自己的店回 invalid_argument，
-	 * 帳號在刪除流程中時回 failed_precondition。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.FollowStore
-	 */
-	followStore: {
-		methodKind: "unary";
-		input: typeof FollowStoreRequestSchema;
-		output: typeof FollowStoreResponseSchema;
-	};
-	/**
-	 * UnfollowStore 取消追蹤；沒有追蹤時也成功。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UnfollowStore
-	 */
-	unfollowStore: {
-		methodKind: "unary";
-		input: typeof UnfollowStoreRequestSchema;
-		output: typeof UnfollowStoreResponseSchema;
-	};
-	/**
-	 * ListMemberCards 列出買家消費過的店家與累計消費額（會員卡），消費額高到低。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListMemberCards
-	 */
-	listMemberCards: {
-		methodKind: "unary";
-		input: typeof ListMemberCardsRequestSchema;
-		output: typeof ListMemberCardsResponseSchema;
-	};
-	/**
-	 * ListSpendingRecords 列出買家在一個店家的消費紀錄，新到舊。沒有紀錄時回空的清單。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListSpendingRecords
-	 */
-	listSpendingRecords: {
-		methodKind: "unary";
-		input: typeof ListSpendingRecordsRequestSchema;
-		output: typeof ListSpendingRecordsResponseSchema;
-	};
-	/**
-	 * ListVisits 列出瀏覽過的商品，依最後瀏覽時間新到舊。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListVisits
-	 */
-	listVisits: {
-		methodKind: "unary";
-		input: typeof ListVisitsRequestSchema;
-		output: typeof ListVisitsResponseSchema;
-	};
-	/**
-	 * RecordVisit 記錄一次商品瀏覽；每次呼叫都算一次瀏覽，client 不自動重送。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.RecordVisit
-	 */
-	recordVisit: {
-		methodKind: "unary";
-		input: typeof RecordVisitRequestSchema;
-		output: typeof RecordVisitResponseSchema;
-	};
-	/**
-	 * ClearVisits 清除全部瀏覽紀錄。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ClearVisits
-	 */
-	clearVisits: {
-		methodKind: "unary";
-		input: typeof ClearVisitsRequestSchema;
-		output: typeof ClearVisitsResponseSchema;
-	};
-	/**
-	 * ListRestockSubscriptions 列出等待補貨通知的商品規格（SKU），新到舊。通知送出或取消之後就不在清單上。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListRestockSubscriptions
-	 */
-	listRestockSubscriptions: {
-		methodKind: "unary";
-		input: typeof ListRestockSubscriptionsRequestSchema;
-		output: typeof ListRestockSubscriptionsResponseSchema;
-	};
-	/**
-	 * SubscribeRestock 訂閱商品某個規格（SKU）的補貨通知：一次性，通知送出後訂閱就消失，不設到期；已訂閱時也成功。規格目前有貨時回 failed_precondition，
-	 * ErrorInfo.reason 是 RESTOCK_SKU_IN_STOCK；規格不存在、已刪除或不屬於 product_id 回 not_found。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.SubscribeRestock
-	 */
-	subscribeRestock: {
-		methodKind: "unary";
-		input: typeof SubscribeRestockRequestSchema;
-		output: typeof SubscribeRestockResponseSchema;
-	};
-	/**
-	 * UnsubscribeRestock 取消規格（SKU）的補貨通知；沒有訂閱時也成功。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UnsubscribeRestock
-	 */
-	unsubscribeRestock: {
-		methodKind: "unary";
-		input: typeof UnsubscribeRestockRequestSchema;
-		output: typeof UnsubscribeRestockResponseSchema;
-	};
-	/**
-	 * BlockAuthor 封鎖一則留言或討論區留言的作者：作者是買家時封鎖那位買家（雙方互相看不到對方的留言，A7-1b），是店家時封鎖那家店
-	 * （該店的貼文與討論區不再出現）。參照是呼叫者讀得到的內容；讀不到（不存在、已刪除、被隱藏、貼文不公開、已被雙方的封鎖排除）一律回
-	 * not_found，不區分原因。作者是呼叫者自己、或是呼叫者自己的店，回 invalid_argument。已經封鎖時也成功，changed 為 false。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.BlockAuthor
-	 */
-	blockAuthor: {
-		methodKind: "unary";
-		input: typeof BlockAuthorRequestSchema;
-		output: typeof BlockAuthorResponseSchema;
-	};
-	/**
-	 * BlockStore 從店面頁封鎖店家；已經封鎖時也成功，changed 為 false。店家不存在或從沒公開過回 not_found，封鎖自己的店回 invalid_argument。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.BlockStore
-	 */
-	blockStore: {
-		methodKind: "unary";
-		input: typeof BlockStoreRequestSchema;
-		output: typeof BlockStoreResponseSchema;
-	};
-	/**
-	 * UnblockBuyer 解除對買家的封鎖；沒有封鎖時也成功，changed 為 false。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UnblockBuyer
-	 */
-	unblockBuyer: {
-		methodKind: "unary";
-		input: typeof UnblockBuyerRequestSchema;
-		output: typeof UnblockBuyerResponseSchema;
-	};
-	/**
-	 * UnblockStore 解除對店家的封鎖；沒有封鎖時也成功，changed 為 false。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UnblockStore
-	 */
-	unblockStore: {
-		methodKind: "unary";
-		input: typeof UnblockStoreRequestSchema;
-		output: typeof UnblockStoreResponseSchema;
-	};
-	/**
-	 * ListBlockedBuyers 列出呼叫者封鎖的買家，新到舊。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedBuyers
-	 */
-	listBlockedBuyers: {
-		methodKind: "unary";
-		input: typeof ListBlockedBuyersRequestSchema;
-		output: typeof ListBlockedBuyersResponseSchema;
-	};
-	/**
-	 * ListBlockedStores 列出呼叫者封鎖的店家，新到舊；已關閉的店家照樣在名單裡（store 的 status 是 CLOSED），好讓使用者解除。
-	 *
-	 * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedStores
-	 */
-	listBlockedStores: {
-		methodKind: "unary";
-		input: typeof ListBlockedStoresRequestSchema;
-		output: typeof ListBlockedStoresResponseSchema;
-	};
-}> = /*@__PURE__*/ serviceDesc(file_hawkr_buyer_v1alpha1_buyer, 0);
+  /**
+   * GetProfile 回傳呼叫者的買家 profile。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.GetProfile
+   */
+  getProfile: {
+    methodKind: "unary";
+    input: typeof GetProfileRequestSchema;
+    output: typeof GetProfileResponseSchema;
+  },
+  /**
+   * UpdateProfile 修改 profile 的欄位（update_mask），含頭像（avatar_staged_token）。etag 必填；換頭像與文字欄位在
+   * 同一個版本條件下一起寫入，任何一項失敗都不會寫入；沒有任何欄位改變時不寫入，etag 不變。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UpdateProfile
+   */
+  updateProfile: {
+    methodKind: "unary";
+    input: typeof UpdateProfileRequestSchema;
+    output: typeof UpdateProfileResponseSchema;
+  },
+  /**
+   * ListAddresses 列出收貨地址，預設地址在最前，其餘依修改時間新到舊。每個買家最多 20 筆（見 CreateAddress），
+   * 預設頁大小等於上限，所以通常一頁就是完整清單；client 仍要照 next_page_token 讀到底，上限調整時不會被截斷。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListAddresses
+   */
+  listAddresses: {
+    methodKind: "unary";
+    input: typeof ListAddressesRequestSchema;
+    output: typeof ListAddressesResponseSchema;
+  },
+  /**
+   * GetAddress 回傳一筆收貨地址。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.GetAddress
+   */
+  getAddress: {
+    methodKind: "unary";
+    input: typeof GetAddressRequestSchema;
+    output: typeof GetAddressResponseSchema;
+  },
+  /**
+   * CreateAddress 新增收貨地址。第一筆地址自動成為預設地址。每個買家最多 20 筆：已有 20 筆時回
+   * failed_precondition（帶 LocalizedMessage），要先刪掉一筆。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.CreateAddress
+   */
+  createAddress: {
+    methodKind: "unary";
+    input: typeof CreateAddressRequestSchema;
+    output: typeof CreateAddressResponseSchema;
+  },
+  /**
+   * UpdateAddress 修改收貨地址。default_address 設為 true 時取代原本的預設地址；有地址時一定有一筆預設，
+   * 所以不能把預設地址改成 false，要改選另一筆。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UpdateAddress
+   */
+  updateAddress: {
+    methodKind: "unary";
+    input: typeof UpdateAddressRequestSchema;
+    output: typeof UpdateAddressResponseSchema;
+  },
+  /**
+   * DeleteAddress 刪除收貨地址。刪掉的是預設地址時，最近修改的另一筆成為預設。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.DeleteAddress
+   */
+  deleteAddress: {
+    methodKind: "unary";
+    input: typeof DeleteAddressRequestSchema;
+    output: typeof DeleteAddressResponseSchema;
+  },
+  /**
+   * ListFavorites 列出收藏的商品，新到舊。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListFavorites
+   */
+  listFavorites: {
+    methodKind: "unary";
+    input: typeof ListFavoritesRequestSchema;
+    output: typeof ListFavoritesResponseSchema;
+  },
+  /**
+   * CheckFavorite 回傳商品是否已收藏。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.CheckFavorite
+   */
+  checkFavorite: {
+    methodKind: "unary";
+    input: typeof CheckFavoriteRequestSchema;
+    output: typeof CheckFavoriteResponseSchema;
+  },
+  /**
+   * BatchCheckFavorites 回傳畫面上已收藏的商品 ID；一次最多 100 個。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFavorites
+   */
+  batchCheckFavorites: {
+    methodKind: "unary";
+    input: typeof BatchCheckFavoritesRequestSchema;
+    output: typeof BatchCheckFavoritesResponseSchema;
+  },
+  /**
+   * AddFavorite 收藏商品；已收藏時也成功。帳號在刪除流程中（等待訂單完成）時回 failed_precondition。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.AddFavorite
+   */
+  addFavorite: {
+    methodKind: "unary";
+    input: typeof AddFavoriteRequestSchema;
+    output: typeof AddFavoriteResponseSchema;
+  },
+  /**
+   * RemoveFavorite 取消收藏；沒有收藏時也成功。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.RemoveFavorite
+   */
+  removeFavorite: {
+    methodKind: "unary";
+    input: typeof RemoveFavoriteRequestSchema;
+    output: typeof RemoveFavoriteResponseSchema;
+  },
+  /**
+   * ListFollowedStoreProducts 列出呼叫者追蹤的店家的公開商品（「追蹤中」動態），最新上架在前；只含公開可見的商品
+   * （ACTIVE、沒刪除、店家此刻可曝光）。沒有追蹤任何店家回空清單。商品卡片與公開列表相同（hawkr.catalog.v1alpha1.ProductSummary）。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListFollowedStoreProducts
+   */
+  listFollowedStoreProducts: {
+    methodKind: "unary";
+    input: typeof ListFollowedStoreProductsRequestSchema;
+    output: typeof ListFollowedStoreProductsResponseSchema;
+  },
+  /**
+   * ListFollows 列出追蹤的店家，新到舊。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListFollows
+   */
+  listFollows: {
+    methodKind: "unary";
+    input: typeof ListFollowsRequestSchema;
+    output: typeof ListFollowsResponseSchema;
+  },
+  /**
+   * CheckFollow 回傳是否已追蹤店家。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.CheckFollow
+   */
+  checkFollow: {
+    methodKind: "unary";
+    input: typeof CheckFollowRequestSchema;
+    output: typeof CheckFollowResponseSchema;
+  },
+  /**
+   * BatchCheckFollows 回傳畫面上已追蹤的店家 ID；一次最多 100 個。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.BatchCheckFollows
+   */
+  batchCheckFollows: {
+    methodKind: "unary";
+    input: typeof BatchCheckFollowsRequestSchema;
+    output: typeof BatchCheckFollowsResponseSchema;
+  },
+  /**
+   * FollowStore 追蹤店家；已追蹤時也成功。店家不存在或不公開時回 not_found，追蹤自己的店回 invalid_argument，
+   * 帳號在刪除流程中時回 failed_precondition。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.FollowStore
+   */
+  followStore: {
+    methodKind: "unary";
+    input: typeof FollowStoreRequestSchema;
+    output: typeof FollowStoreResponseSchema;
+  },
+  /**
+   * UnfollowStore 取消追蹤；沒有追蹤時也成功。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UnfollowStore
+   */
+  unfollowStore: {
+    methodKind: "unary";
+    input: typeof UnfollowStoreRequestSchema;
+    output: typeof UnfollowStoreResponseSchema;
+  },
+  /**
+   * ListMemberCards 列出買家消費過的店家與累計消費額（會員卡），消費額高到低。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListMemberCards
+   */
+  listMemberCards: {
+    methodKind: "unary";
+    input: typeof ListMemberCardsRequestSchema;
+    output: typeof ListMemberCardsResponseSchema;
+  },
+  /**
+   * ListSpendingRecords 列出買家在一個店家的消費紀錄，新到舊。沒有紀錄時回空的清單。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListSpendingRecords
+   */
+  listSpendingRecords: {
+    methodKind: "unary";
+    input: typeof ListSpendingRecordsRequestSchema;
+    output: typeof ListSpendingRecordsResponseSchema;
+  },
+  /**
+   * ListVisits 列出瀏覽過的商品，依最後瀏覽時間新到舊。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListVisits
+   */
+  listVisits: {
+    methodKind: "unary";
+    input: typeof ListVisitsRequestSchema;
+    output: typeof ListVisitsResponseSchema;
+  },
+  /**
+   * RecordVisit 記錄一次商品瀏覽；每次呼叫都算一次瀏覽，client 不自動重送。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.RecordVisit
+   */
+  recordVisit: {
+    methodKind: "unary";
+    input: typeof RecordVisitRequestSchema;
+    output: typeof RecordVisitResponseSchema;
+  },
+  /**
+   * ClearVisits 清除全部瀏覽紀錄。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ClearVisits
+   */
+  clearVisits: {
+    methodKind: "unary";
+    input: typeof ClearVisitsRequestSchema;
+    output: typeof ClearVisitsResponseSchema;
+  },
+  /**
+   * ListRestockSubscriptions 列出等待補貨通知的商品規格（SKU），新到舊。通知送出或取消之後就不在清單上。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListRestockSubscriptions
+   */
+  listRestockSubscriptions: {
+    methodKind: "unary";
+    input: typeof ListRestockSubscriptionsRequestSchema;
+    output: typeof ListRestockSubscriptionsResponseSchema;
+  },
+  /**
+   * SubscribeRestock 訂閱商品某個規格（SKU）的補貨通知：一次性，通知送出後訂閱就消失，不設到期；已訂閱時也成功。規格目前有貨時回 failed_precondition，
+   * ErrorInfo.reason 是 RESTOCK_SKU_IN_STOCK；規格不存在、已刪除或不屬於 product_id 回 not_found。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.SubscribeRestock
+   */
+  subscribeRestock: {
+    methodKind: "unary";
+    input: typeof SubscribeRestockRequestSchema;
+    output: typeof SubscribeRestockResponseSchema;
+  },
+  /**
+   * UnsubscribeRestock 取消規格（SKU）的補貨通知；沒有訂閱時也成功。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UnsubscribeRestock
+   */
+  unsubscribeRestock: {
+    methodKind: "unary";
+    input: typeof UnsubscribeRestockRequestSchema;
+    output: typeof UnsubscribeRestockResponseSchema;
+  },
+  /**
+   * BlockAuthor 封鎖一則留言或討論區留言的作者：作者是買家時封鎖那位買家（雙方互相看不到對方的留言，A7-1b），是店家時封鎖那家店
+   * （該店的貼文與討論區不再出現）。參照是呼叫者讀得到的內容；讀不到（不存在、已刪除、被隱藏、貼文不公開、已被雙方的封鎖排除）一律回
+   * not_found，不區分原因。作者是呼叫者自己、或是呼叫者自己的店，回 invalid_argument。已經封鎖時也成功，changed 為 false。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.BlockAuthor
+   */
+  blockAuthor: {
+    methodKind: "unary";
+    input: typeof BlockAuthorRequestSchema;
+    output: typeof BlockAuthorResponseSchema;
+  },
+  /**
+   * BlockStore 從店面頁封鎖店家；已經封鎖時也成功，changed 為 false。店家不存在或從沒公開過回 not_found，封鎖自己的店回 invalid_argument。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.BlockStore
+   */
+  blockStore: {
+    methodKind: "unary";
+    input: typeof BlockStoreRequestSchema;
+    output: typeof BlockStoreResponseSchema;
+  },
+  /**
+   * UnblockBuyer 解除對買家的封鎖；沒有封鎖時也成功，changed 為 false。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UnblockBuyer
+   */
+  unblockBuyer: {
+    methodKind: "unary";
+    input: typeof UnblockBuyerRequestSchema;
+    output: typeof UnblockBuyerResponseSchema;
+  },
+  /**
+   * UnblockStore 解除對店家的封鎖；沒有封鎖時也成功，changed 為 false。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.UnblockStore
+   */
+  unblockStore: {
+    methodKind: "unary";
+    input: typeof UnblockStoreRequestSchema;
+    output: typeof UnblockStoreResponseSchema;
+  },
+  /**
+   * ListBlockedBuyers 列出呼叫者封鎖的買家，新到舊。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedBuyers
+   */
+  listBlockedBuyers: {
+    methodKind: "unary";
+    input: typeof ListBlockedBuyersRequestSchema;
+    output: typeof ListBlockedBuyersResponseSchema;
+  },
+  /**
+   * ListBlockedStores 列出呼叫者封鎖的店家，新到舊；已關閉的店家照樣在名單裡（store 的 status 是 CLOSED），好讓使用者解除。
+   *
+   * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.ListBlockedStores
+   */
+  listBlockedStores: {
+    methodKind: "unary";
+    input: typeof ListBlockedStoresRequestSchema;
+    output: typeof ListBlockedStoresResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_hawkr_buyer_v1alpha1_buyer, 0);
+

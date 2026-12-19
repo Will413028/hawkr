@@ -10,26 +10,18 @@ import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
 /**
  * Describes the file hawkr/common/v1alpha1/policy_category_applicability.proto.
  */
-export const file_hawkr_common_v1alpha1_policy_category_applicability: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CjloYXdrci9jb21tb24vdjFhbHBoYTEvcG9saWN5X2NhdGVnb3J5X2FwcGxpY2FiaWxpdHkucHJvdG8SFWhhd2tyLmNvbW1vbi52MWFscGhhMTpdChhhcHBsaWNhYmxlX2NvbnRlbnRfa2luZHMSIS5nb29nbGUucHJvdG9idWYuRW51bVZhbHVlT3B0aW9ucxjShgMgAygJUhZhcHBsaWNhYmxlQ29udGVudEtpbmRzOk4KEHN0b3JlX2Fzc2Vzc2FibGUSIS5nb29nbGUucHJvdG9idWYuRW51bVZhbHVlT3B0aW9ucxjThgMgASgIUg9zdG9yZUFzc2Vzc2FibGViBnByb3RvMw",
-		[file_google_protobuf_descriptor],
-	);
+export const file_hawkr_common_v1alpha1_policy_category_applicability: GenFile = /*@__PURE__*/
+  fileDesc("CjloYXdrci9jb21tb24vdjFhbHBoYTEvcG9saWN5X2NhdGVnb3J5X2FwcGxpY2FiaWxpdHkucHJvdG8SFWhhd2tyLmNvbW1vbi52MWFscGhhMTpdChhhcHBsaWNhYmxlX2NvbnRlbnRfa2luZHMSIS5nb29nbGUucHJvdG9idWYuRW51bVZhbHVlT3B0aW9ucxjShgMgAygJUhZhcHBsaWNhYmxlQ29udGVudEtpbmRzOk4KEHN0b3JlX2Fzc2Vzc2FibGUSIS5nb29nbGUucHJvdG9idWYuRW51bVZhbHVlT3B0aW9ucxjThgMgASgIUg9zdG9yZUFzc2Vzc2FibGViBnByb3RvMw", [file_google_protobuf_descriptor]);
 
 /**
  * @generated from extension: repeated string applicable_content_kinds = 50002;
  */
-export const applicable_content_kinds: GenExtension<
-	EnumValueOptions,
-	string[]
-> =
-	/*@__PURE__*/
-	extDesc(file_hawkr_common_v1alpha1_policy_category_applicability, 0);
+export const applicable_content_kinds: GenExtension<EnumValueOptions, string[]> = /*@__PURE__*/
+  extDesc(file_hawkr_common_v1alpha1_policy_category_applicability, 0);
 
 /**
  * @generated from extension: bool store_assessable = 50003;
  */
-export const store_assessable: GenExtension<EnumValueOptions, boolean> =
-	/*@__PURE__*/
-	extDesc(file_hawkr_common_v1alpha1_policy_category_applicability, 1);
+export const store_assessable: GenExtension<EnumValueOptions, boolean> = /*@__PURE__*/
+  extDesc(file_hawkr_common_v1alpha1_policy_category_applicability, 1);
+

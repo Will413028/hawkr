@@ -7,225 +7,197 @@
 // ID 是不透明的字串；過渡期店家的 ID 是十進位整數字串，client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。店家卡片是 hawkr.common.v1alpha1.StoreCard。
 
-import type { Message } from "@bufbuild/protobuf";
-import type {
-	GenEnum,
-	GenFile,
-	GenMessage,
-	GenService,
-} from "@bufbuild/protobuf/codegenv2";
-import {
-	enumDesc,
-	fileDesc,
-	messageDesc,
-	serviceDesc,
-} from "@bufbuild/protobuf/codegenv2";
-import type { ProductSummary } from "../../catalog/v1alpha1/catalog_pb";
-import { file_hawkr_catalog_v1alpha1_catalog } from "../../catalog/v1alpha1/catalog_pb";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { StoreCard } from "../../common/v1alpha1/store_card_pb";
 import { file_hawkr_common_v1alpha1_store_card } from "../../common/v1alpha1/store_card_pb";
+import type { ProductSummary } from "../../catalog/v1alpha1/catalog_pb";
+import { file_hawkr_catalog_v1alpha1_catalog } from "../../catalog/v1alpha1/catalog_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/discovery/v1alpha1/discovery.proto.
  */
-export const file_hawkr_discovery_v1alpha1_discovery: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CihoYXdrci9kaXNjb3ZlcnkvdjFhbHBoYTEvZGlzY292ZXJ5LnByb3RvEhhoYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEiNwogU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1JlcXVlc3QSEwoLbWF4X3Jlc3VsdHMYASABKAUiYQohU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1Jlc3BvbnNlEjwKB3NlbGxlcnMYASADKAsyKy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuUmVjb21tZW5kZWRTZWxsZXIidAoRUmVjb21tZW5kZWRTZWxsZXISLwoFc3RvcmUYASABKAsyIC5oYXdrci5jb21tb24udjFhbHBoYTEuU3RvcmVDYXJkEhsKDmZvbGxvd2VyX2NvdW50GAIgASgFSACIAQFCEQoPX2ZvbGxvd2VyX2NvdW50IhcKFUxpc3RIb21lQmxvY2tzUmVxdWVzdCJeChZMaXN0SG9tZUJsb2Nrc1Jlc3BvbnNlEjMKBmJsb2NrcxgBIAMoCzIjLmhhd2tyLmRpc2NvdmVyeS52MWFscGhhMS5Ib21lQmxvY2sSDwoHcGFydGlhbBgCIAEoCCLzAQoJSG9tZUJsb2NrEhAKCHBvc2l0aW9uGAEgASgFEjUKBGtpbmQYAiABKA4yJy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuSG9tZUJsb2NrS2luZBIaCg1jb2xsZWN0aW9uX2lkGAMgASgJSACIAQESDQoFdGl0bGUYBCABKAkSDQoFaW50cm8YBSABKAkSOAoIcHJvZHVjdHMYBiADKAsyJi5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RTdW1tYXJ5EhcKD25leHRfcGFnZV90b2tlbhgHIAEoCUIQCg5fY29sbGVjdGlvbl9pZCqUAQoNSG9tZUJsb2NrS2luZBIfChtIT01FX0JMT0NLX0tJTkRfVU5TUEVDSUZJRUQQABIeChpIT01FX0JMT0NLX0tJTkRfQ09MTEVDVElPThABEicKI0hPTUVfQkxPQ0tfS0lORF9SRUNPTU1FTkRFRF9TRUxMRVJTEAISGQoVSE9NRV9CTE9DS19LSU5EX1BPU1RTEAMyrgIKFkRpc2NvdmVyeVB1YmxpY1NlcnZpY2USmQEKGVN1Z2dlc3RSZWNvbW1lbmRlZFNlbGxlcnMSOi5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1JlcXVlc3QaOy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1Jlc3BvbnNlIgOQAgESeAoOTGlzdEhvbWVCbG9ja3MSLy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuTGlzdEhvbWVCbG9ja3NSZXF1ZXN0GjAuaGF3a3IuZGlzY292ZXJ5LnYxYWxwaGExLkxpc3RIb21lQmxvY2tzUmVzcG9uc2UiA5ACAWIGcHJvdG8z",
-		[
-			file_hawkr_common_v1alpha1_store_card,
-			file_hawkr_catalog_v1alpha1_catalog,
-		],
-	);
+export const file_hawkr_discovery_v1alpha1_discovery: GenFile = /*@__PURE__*/
+  fileDesc("CihoYXdrci9kaXNjb3ZlcnkvdjFhbHBoYTEvZGlzY292ZXJ5LnByb3RvEhhoYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEiNwogU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1JlcXVlc3QSEwoLbWF4X3Jlc3VsdHMYASABKAUiYQohU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1Jlc3BvbnNlEjwKB3NlbGxlcnMYASADKAsyKy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuUmVjb21tZW5kZWRTZWxsZXIidAoRUmVjb21tZW5kZWRTZWxsZXISLwoFc3RvcmUYASABKAsyIC5oYXdrci5jb21tb24udjFhbHBoYTEuU3RvcmVDYXJkEhsKDmZvbGxvd2VyX2NvdW50GAIgASgFSACIAQFCEQoPX2ZvbGxvd2VyX2NvdW50IhcKFUxpc3RIb21lQmxvY2tzUmVxdWVzdCJeChZMaXN0SG9tZUJsb2Nrc1Jlc3BvbnNlEjMKBmJsb2NrcxgBIAMoCzIjLmhhd2tyLmRpc2NvdmVyeS52MWFscGhhMS5Ib21lQmxvY2sSDwoHcGFydGlhbBgCIAEoCCLzAQoJSG9tZUJsb2NrEhAKCHBvc2l0aW9uGAEgASgFEjUKBGtpbmQYAiABKA4yJy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuSG9tZUJsb2NrS2luZBIaCg1jb2xsZWN0aW9uX2lkGAMgASgJSACIAQESDQoFdGl0bGUYBCABKAkSDQoFaW50cm8YBSABKAkSOAoIcHJvZHVjdHMYBiADKAsyJi5oYXdrci5jYXRhbG9nLnYxYWxwaGExLlByb2R1Y3RTdW1tYXJ5EhcKD25leHRfcGFnZV90b2tlbhgHIAEoCUIQCg5fY29sbGVjdGlvbl9pZCqUAQoNSG9tZUJsb2NrS2luZBIfChtIT01FX0JMT0NLX0tJTkRfVU5TUEVDSUZJRUQQABIeChpIT01FX0JMT0NLX0tJTkRfQ09MTEVDVElPThABEicKI0hPTUVfQkxPQ0tfS0lORF9SRUNPTU1FTkRFRF9TRUxMRVJTEAISGQoVSE9NRV9CTE9DS19LSU5EX1BPU1RTEAMyrgIKFkRpc2NvdmVyeVB1YmxpY1NlcnZpY2USmQEKGVN1Z2dlc3RSZWNvbW1lbmRlZFNlbGxlcnMSOi5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1JlcXVlc3QaOy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuU3VnZ2VzdFJlY29tbWVuZGVkU2VsbGVyc1Jlc3BvbnNlIgOQAgESeAoOTGlzdEhvbWVCbG9ja3MSLy5oYXdrci5kaXNjb3ZlcnkudjFhbHBoYTEuTGlzdEhvbWVCbG9ja3NSZXF1ZXN0GjAuaGF3a3IuZGlzY292ZXJ5LnYxYWxwaGExLkxpc3RIb21lQmxvY2tzUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_hawkr_common_v1alpha1_store_card, file_hawkr_catalog_v1alpha1_catalog]);
 
 /**
  * @generated from message hawkr.discovery.v1alpha1.SuggestRecommendedSellersRequest
  */
-export type SuggestRecommendedSellersRequest =
-	Message<"hawkr.discovery.v1alpha1.SuggestRecommendedSellersRequest"> & {
-		/**
-		 * 最多回傳幾家，1 到 50；0 表示預設值 10，超過 50 以 50 計（與分頁的 page_size 相同），負數回 invalid_argument。
-		 *
-		 * @generated from field: int32 max_results = 1;
-		 */
-		maxResults: number;
-	};
+export type SuggestRecommendedSellersRequest = Message<"hawkr.discovery.v1alpha1.SuggestRecommendedSellersRequest"> & {
+  /**
+   * 最多回傳幾家，1 到 50；0 表示預設值 10，超過 50 以 50 計（與分頁的 page_size 相同），負數回 invalid_argument。
+   *
+   * @generated from field: int32 max_results = 1;
+   */
+  maxResults: number;
+};
 
 /**
  * Describes the message hawkr.discovery.v1alpha1.SuggestRecommendedSellersRequest.
  * Use `create(SuggestRecommendedSellersRequestSchema)` to create a new message.
  */
-export const SuggestRecommendedSellersRequestSchema: GenMessage<SuggestRecommendedSellersRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_discovery_v1alpha1_discovery, 0);
+export const SuggestRecommendedSellersRequestSchema: GenMessage<SuggestRecommendedSellersRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_discovery_v1alpha1_discovery, 0);
 
 /**
  * @generated from message hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse
  */
-export type SuggestRecommendedSellersResponse =
-	Message<"hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.discovery.v1alpha1.RecommendedSeller sellers = 1;
-		 */
-		sellers: RecommendedSeller[];
-	};
+export type SuggestRecommendedSellersResponse = Message<"hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.discovery.v1alpha1.RecommendedSeller sellers = 1;
+   */
+  sellers: RecommendedSeller[];
+};
 
 /**
  * Describes the message hawkr.discovery.v1alpha1.SuggestRecommendedSellersResponse.
  * Use `create(SuggestRecommendedSellersResponseSchema)` to create a new message.
  */
-export const SuggestRecommendedSellersResponseSchema: GenMessage<SuggestRecommendedSellersResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_discovery_v1alpha1_discovery, 1);
+export const SuggestRecommendedSellersResponseSchema: GenMessage<SuggestRecommendedSellersResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_discovery_v1alpha1_discovery, 1);
 
 /**
  * RecommendedSeller 是排行上的一家店。
  *
  * @generated from message hawkr.discovery.v1alpha1.RecommendedSeller
  */
-export type RecommendedSeller =
-	Message<"hawkr.discovery.v1alpha1.RecommendedSeller"> & {
-		/**
-		 * 店家卡片；清單上的每家店都有營業中（OPEN）的卡片。
-		 *
-		 * @generated from field: hawkr.common.v1alpha1.StoreCard store = 1;
-		 */
-		store?: StoreCard | undefined;
+export type RecommendedSeller = Message<"hawkr.discovery.v1alpha1.RecommendedSeller"> & {
+  /**
+   * 店家卡片；清單上的每家店都有營業中（OPEN）的卡片。
+   *
+   * @generated from field: hawkr.common.v1alpha1.StoreCard store = 1;
+   */
+  store?: StoreCard | undefined;
 
-		/**
-		 * 評價數與平均評分由卡片提供（store.review_count、store.rating_average）；排名用的評價只留在快照內。
-		 * 粉絲數；0 是確實沒有粉絲，讀取失敗時不設。
-		 *
-		 * @generated from field: optional int32 follower_count = 2;
-		 */
-		followerCount?: number | undefined;
-	};
+  /**
+   * 評價數與平均評分由卡片提供（store.review_count、store.rating_average）；排名用的評價只留在快照內。
+   * 粉絲數；0 是確實沒有粉絲，讀取失敗時不設。
+   *
+   * @generated from field: optional int32 follower_count = 2;
+   */
+  followerCount?: number | undefined;
+};
 
 /**
  * Describes the message hawkr.discovery.v1alpha1.RecommendedSeller.
  * Use `create(RecommendedSellerSchema)` to create a new message.
  */
-export const RecommendedSellerSchema: GenMessage<RecommendedSeller> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_discovery_v1alpha1_discovery, 2);
+export const RecommendedSellerSchema: GenMessage<RecommendedSeller> = /*@__PURE__*/
+  messageDesc(file_hawkr_discovery_v1alpha1_discovery, 2);
 
 /**
  * @generated from message hawkr.discovery.v1alpha1.ListHomeBlocksRequest
  */
-export type ListHomeBlocksRequest =
-	Message<"hawkr.discovery.v1alpha1.ListHomeBlocksRequest"> & {};
+export type ListHomeBlocksRequest = Message<"hawkr.discovery.v1alpha1.ListHomeBlocksRequest"> & {
+};
 
 /**
  * Describes the message hawkr.discovery.v1alpha1.ListHomeBlocksRequest.
  * Use `create(ListHomeBlocksRequestSchema)` to create a new message.
  */
-export const ListHomeBlocksRequestSchema: GenMessage<ListHomeBlocksRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_discovery_v1alpha1_discovery, 3);
+export const ListHomeBlocksRequestSchema: GenMessage<ListHomeBlocksRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_discovery_v1alpha1_discovery, 3);
 
 /**
  * @generated from message hawkr.discovery.v1alpha1.ListHomeBlocksResponse
  */
-export type ListHomeBlocksResponse =
-	Message<"hawkr.discovery.v1alpha1.ListHomeBlocksResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.discovery.v1alpha1.HomeBlock blocks = 1;
-		 */
-		blocks: HomeBlock[];
+export type ListHomeBlocksResponse = Message<"hawkr.discovery.v1alpha1.ListHomeBlocksResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.discovery.v1alpha1.HomeBlock blocks = 1;
+   */
+  blocks: HomeBlock[];
 
-		/**
-		 * @generated from field: bool partial = 2;
-		 */
-		partial: boolean;
-	};
+  /**
+   * @generated from field: bool partial = 2;
+   */
+  partial: boolean;
+};
 
 /**
  * Describes the message hawkr.discovery.v1alpha1.ListHomeBlocksResponse.
  * Use `create(ListHomeBlocksResponseSchema)` to create a new message.
  */
-export const ListHomeBlocksResponseSchema: GenMessage<ListHomeBlocksResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_discovery_v1alpha1_discovery, 4);
+export const ListHomeBlocksResponseSchema: GenMessage<ListHomeBlocksResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_discovery_v1alpha1_discovery, 4);
 
 /**
  * @generated from message hawkr.discovery.v1alpha1.HomeBlock
  */
 export type HomeBlock = Message<"hawkr.discovery.v1alpha1.HomeBlock"> & {
-	/**
-	 * @generated from field: int32 position = 1;
-	 */
-	position: number;
+  /**
+   * @generated from field: int32 position = 1;
+   */
+  position: number;
 
-	/**
-	 * @generated from field: hawkr.discovery.v1alpha1.HomeBlockKind kind = 2;
-	 */
-	kind: HomeBlockKind;
+  /**
+   * @generated from field: hawkr.discovery.v1alpha1.HomeBlockKind kind = 2;
+   */
+  kind: HomeBlockKind;
 
-	/**
-	 * @generated from field: optional string collection_id = 3;
-	 */
-	collectionId?: string | undefined;
+  /**
+   * @generated from field: optional string collection_id = 3;
+   */
+  collectionId?: string | undefined;
 
-	/**
-	 * @generated from field: string title = 4;
-	 */
-	title: string;
+  /**
+   * @generated from field: string title = 4;
+   */
+  title: string;
 
-	/**
-	 * @generated from field: string intro = 5;
-	 */
-	intro: string;
+  /**
+   * @generated from field: string intro = 5;
+   */
+  intro: string;
 
-	/**
-	 * @generated from field: repeated hawkr.catalog.v1alpha1.ProductSummary products = 6;
-	 */
-	products: ProductSummary[];
+  /**
+   * @generated from field: repeated hawkr.catalog.v1alpha1.ProductSummary products = 6;
+   */
+  products: ProductSummary[];
 
-	/**
-	 * @generated from field: string next_page_token = 7;
-	 */
-	nextPageToken: string;
+  /**
+   * @generated from field: string next_page_token = 7;
+   */
+  nextPageToken: string;
 };
 
 /**
  * Describes the message hawkr.discovery.v1alpha1.HomeBlock.
  * Use `create(HomeBlockSchema)` to create a new message.
  */
-export const HomeBlockSchema: GenMessage<HomeBlock> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_discovery_v1alpha1_discovery, 5);
+export const HomeBlockSchema: GenMessage<HomeBlock> = /*@__PURE__*/
+  messageDesc(file_hawkr_discovery_v1alpha1_discovery, 5);
 
 /**
  * @generated from enum hawkr.discovery.v1alpha1.HomeBlockKind
  */
 export enum HomeBlockKind {
-	/**
-	 * @generated from enum value: HOME_BLOCK_KIND_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: HOME_BLOCK_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * @generated from enum value: HOME_BLOCK_KIND_COLLECTION = 1;
-	 */
-	COLLECTION = 1,
+  /**
+   * @generated from enum value: HOME_BLOCK_KIND_COLLECTION = 1;
+   */
+  COLLECTION = 1,
 
-	/**
-	 * @generated from enum value: HOME_BLOCK_KIND_RECOMMENDED_SELLERS = 2;
-	 */
-	RECOMMENDED_SELLERS = 2,
+  /**
+   * @generated from enum value: HOME_BLOCK_KIND_RECOMMENDED_SELLERS = 2;
+   */
+  RECOMMENDED_SELLERS = 2,
 
-	/**
-	 * @generated from enum value: HOME_BLOCK_KIND_POSTS = 3;
-	 */
-	POSTS = 3,
+  /**
+   * @generated from enum value: HOME_BLOCK_KIND_POSTS = 3;
+   */
+  POSTS = 3,
 }
 
 /**
  * Describes the enum hawkr.discovery.v1alpha1.HomeBlockKind.
  */
-export const HomeBlockKindSchema: GenEnum<HomeBlockKind> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_discovery_v1alpha1_discovery, 0);
+export const HomeBlockKindSchema: GenEnum<HomeBlockKind> = /*@__PURE__*/
+  enumDesc(file_hawkr_discovery_v1alpha1_discovery, 0);
 
 /**
  * DiscoveryPublicService 是任何人都能讀的探索資料，不需要登入。
@@ -233,27 +205,29 @@ export const HomeBlockKindSchema: GenEnum<HomeBlockKind> =
  * @generated from service hawkr.discovery.v1alpha1.DiscoveryPublicService
  */
 export const DiscoveryPublicService: GenService<{
-	/**
-	 * SuggestRecommendedSellers 依推薦分數由高到低回傳前幾家可以公開曝光的店家：沒有分頁（排行只取前面幾筆），數量由
-	 * max_results 決定。分數是排程每 15 分鐘重算的快照；曝光資格是 seller 的「可公開曝光」規則（營運中、沒有停權、身分認證核准且
-	 * 收款帳戶可收款、店名與 logo 與所在地齊全），每次讀取即時檢查，停權立刻生效。店家卡片上的評價統計（review_count、
-	 * rating_average）與其他清單上同一家店的卡片一致，是讀取時批次查詢評價的結果，不是排名用的快照；評價讀取失敗時卡片不設
-	 * 評價欄位。沒有任何合格的店家時回空清單；排行上的店家若此刻沒有營業中的卡片（資料不一致，或剛好在兩次讀取之間不再可
-	 * 曝光）會被略過，所以回傳的家數可能少於 max_results。粉絲數來自別的模組：讀取失敗時該欄位不設，不會是 0。
-	 *
-	 * @generated from rpc hawkr.discovery.v1alpha1.DiscoveryPublicService.SuggestRecommendedSellers
-	 */
-	suggestRecommendedSellers: {
-		methodKind: "unary";
-		input: typeof SuggestRecommendedSellersRequestSchema;
-		output: typeof SuggestRecommendedSellersResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.discovery.v1alpha1.DiscoveryPublicService.ListHomeBlocks
-	 */
-	listHomeBlocks: {
-		methodKind: "unary";
-		input: typeof ListHomeBlocksRequestSchema;
-		output: typeof ListHomeBlocksResponseSchema;
-	};
-}> = /*@__PURE__*/ serviceDesc(file_hawkr_discovery_v1alpha1_discovery, 0);
+  /**
+   * SuggestRecommendedSellers 依推薦分數由高到低回傳前幾家可以公開曝光的店家：沒有分頁（排行只取前面幾筆），數量由
+   * max_results 決定。分數是排程每 15 分鐘重算的快照；曝光資格是 seller 的「可公開曝光」規則（營運中、沒有停權、身分認證核准且
+   * 收款帳戶可收款、店名與 logo 與所在地齊全），每次讀取即時檢查，停權立刻生效。店家卡片上的評價統計（review_count、
+   * rating_average）與其他清單上同一家店的卡片一致，是讀取時批次查詢評價的結果，不是排名用的快照；評價讀取失敗時卡片不設
+   * 評價欄位。沒有任何合格的店家時回空清單；排行上的店家若此刻沒有營業中的卡片（資料不一致，或剛好在兩次讀取之間不再可
+   * 曝光）會被略過，所以回傳的家數可能少於 max_results。粉絲數來自別的模組：讀取失敗時該欄位不設，不會是 0。
+   *
+   * @generated from rpc hawkr.discovery.v1alpha1.DiscoveryPublicService.SuggestRecommendedSellers
+   */
+  suggestRecommendedSellers: {
+    methodKind: "unary";
+    input: typeof SuggestRecommendedSellersRequestSchema;
+    output: typeof SuggestRecommendedSellersResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.discovery.v1alpha1.DiscoveryPublicService.ListHomeBlocks
+   */
+  listHomeBlocks: {
+    methodKind: "unary";
+    input: typeof ListHomeBlocksRequestSchema;
+    output: typeof ListHomeBlocksResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_hawkr_discovery_v1alpha1_discovery, 0);
+

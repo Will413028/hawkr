@@ -10,916 +10,859 @@
 // CompleteAuthorityOrder、ExtendAuthorityOrderHold、RecordAuthorityTargetNotice、RevokeAuthorityOrder）在 SellerGovernanceAdminService（governance.proto）。
 // 來函建立後不能改（文號、種類、對象）；登記錯了：在完成之前撤銷登記（RevokeAuthorityOrder，附原因、解除保存、紀錄保留），再登記正確的一筆。
 
-import type { Message } from "@bufbuild/protobuf";
-import type {
-	GenEnum,
-	GenFile,
-	GenMessage,
-} from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Deadline } from "../../../common/v1alpha1/deadline_pb";
+import { file_hawkr_common_v1alpha1_deadline } from "../../../common/v1alpha1/deadline_pb";
 import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
 import { file_google_api_field_info } from "../../../../google/api/field_info_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { LocalizedMessage } from "../../../../google/rpc/error_details_pb";
 import { file_google_rpc_error_details } from "../../../../google/rpc/error_details_pb";
 import type { Date } from "../../../../google/type/date_pb";
 import { file_google_type_date } from "../../../../google/type/date_pb";
-import type { Deadline } from "../../../common/v1alpha1/deadline_pb";
-import { file_hawkr_common_v1alpha1_deadline } from "../../../common/v1alpha1/deadline_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/admin/seller/v1alpha1/authority_order.proto.
  */
-export const file_hawkr_admin_seller_v1alpha1_authority_order: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CjFoYXdrci9hZG1pbi9zZWxsZXIvdjFhbHBoYTEvYXV0aG9yaXR5X29yZGVyLnByb3RvEhtoYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEipQEKHEF1dGhvcml0eU9yZGVyVW5hdmFpbGFiaWxpdHkSUQoGcmVhc29uGAEgASgOMjwuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyVW5hdmFpbGFibGVSZWFzb25CA+BBAxIyCgdtZXNzYWdlGAIgASgLMhwuZ29vZ2xlLnJwYy5Mb2NhbGl6ZWRNZXNzYWdlQgPgQQMi1wgKDkF1dGhvcml0eU9yZGVyEg8KAmlkGAEgASgJQgPgQQgSEwoGYWdlbmN5GAIgASgJQgPgQQMSGAoLZG9jdW1lbnRfbm8YAyABKAlCA+BBAxI1CgxyZWNlaXZlX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSQgoEa2luZBgFIAEoDjIvLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlPcmRlcktpbmRCA+BBAxIUCgdzdW1tYXJ5GAYgASgJQgPgQQMSRwoHdGFyZ2V0cxgHIAMoCzIxLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlPcmRlclRhcmdldEID4EEDEkQKBXN0YXRlGAggASgOMjAuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyU3RhdGVCA+BBAxI2Cg1jb21wbGV0ZV90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEiIKFWNvbXBsZXRlZF9ieV9hZG1pbl9pZBgKIAEoCUID4EEDEh8KEnJlc29sdXRpb25fc3VtbWFyeRgLIAEoCUID4EEDEjMKCmhvbGRfdW50aWwYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSGAoLaG9sZF9hY3RpdmUYDSABKAhCA+BBAxIjChZyZWdpc3RlcmVkX2J5X2FkbWluX2lkGA4gASgJQgPgQQMSNAoLY3JlYXRlX3RpbWUYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSDAoEZXRhZxgQIAEoCRIZCgxjYW5fY29tcGxldGUYESABKAhCA+BBAxIcCg9jYW5fZXh0ZW5kX2hvbGQYEiABKAhCA+BBAxJRCg9ob2xkX2V4dGVuc2lvbnMYEyADKAsyMy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5SG9sZEV4dGVuc2lvbkID4EEDEjQKC3Jldm9rZV90aW1lGBQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEiAKE3Jldm9rZWRfYnlfYWRtaW5faWQYFSABKAlCA+BBAxIaCg1yZXZva2VfcmVhc29uGBYgASgJQgPgQQMSFwoKY2FuX3Jldm9rZRgXIAEoCEID4EEDEl8KF3Jldm9rZV91bmF2YWlsYWJpbGl0aWVzGBggAygLMjkuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyVW5hdmFpbGFiaWxpdHlCA+BBAxI2CghkZWFkbGluZRgZIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EEDIqgDChRBdXRob3JpdHlPcmRlclRhcmdldBISCgphY2NvdW50X2lkGAEgASgJEhAKCHN0b3JlX2lkGAIgASgJEhcKCnN0b3JlX25hbWUYAyABKAlCA+BBAxITCgtwcm9kdWN0X2lkcxgEIAMoCRJOCg5jb3ZlcmVkX3N0b3JlcxgFIAMoCzIxLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlUYXJnZXRTdG9yZUID4EEDEhsKDm5vX3NlbGxlcl9kYXRhGAYgASgIQgPgQQMSRwoGbm90aWNlGAcgASgLMjIuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eVRhcmdldE5vdGljZUID4EEDEh4KEWNhbl9yZWNvcmRfbm90aWNlGAggASgIQgPgQQMSZgoecmVjb3JkX25vdGljZV91bmF2YWlsYWJpbGl0aWVzGAkgAygLMjkuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyVW5hdmFpbGFiaWxpdHlCA+BBAyLJAQoUQXV0aG9yaXR5VGFyZ2V0U3RvcmUSEAoIc3RvcmVfaWQYASABKAkSEgoKc3RvcmVfbmFtZRgCIAEoCRJFCghjb3ZlcmFnZRgDIAEoDjIzLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlTdG9yZUNvdmVyYWdlEh8KEmNhbl9jcmVhdGVfbWVhc3VyZRgEIAEoCEID4EEDEiMKFmNhbl9jcmVhdGVfdGVybWluYXRpb24YBSABKAhCA+BBAyKQAgoWQXV0aG9yaXR5SG9sZEV4dGVuc2lvbhItCglmcm9tX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3RvX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkcKBWNhdXNlGAMgASgOMjguaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eUhvbGRFeHRlbnNpb25DYXVzZRIOCgZyZWFzb24YBCABKAkSEAoIYWRtaW5faWQYBSABKAkSLwoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIp4CChVBdXRob3JpdHlUYXJnZXROb3RpY2USRAoEa2luZBgBIAEoDjI2Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlUYXJnZXROb3RpY2VLaW5kEi8KC25vdGlmeV90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRub3RlGAMgASgJEicKDHJlY2hlY2tfZGF0ZRgEIAEoCzIRLmdvb2dsZS50eXBlLkRhdGUSNAoLcmVjb3JkX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSIQoUcmVjb3JkZWRfYnlfYWRtaW5faWQYBiABKAlCA+BBAyLyAgobQ3JlYXRlQXV0aG9yaXR5T3JkZXJSZXF1ZXN0EhMKBmFnZW5jeRgBIAEoCUID4EECEhgKC2RvY3VtZW50X25vGAIgASgJQgPgQQISNQoMcmVjZWl2ZV90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEkIKBGtpbmQYBCABKA4yLy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXJLaW5kQgPgQQISFAoHc3VtbWFyeRgFIAEoCUID4EECEkcKB3RhcmdldHMYBiADKAsyMS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXJUYXJnZXRCA+BBAhIsCghkdWVfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHAoKcmVxdWVzdF9pZBgIIAEoCUII4ozP1wgCCAEiWgocQ3JlYXRlQXV0aG9yaXR5T3JkZXJSZXNwb25zZRI6CgVvcmRlchgBIAEoCzIrLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlPcmRlciKYAQoaTGlzdEF1dGhvcml0eU9yZGVyc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSPwoFc3RhdGUYAyABKA4yMC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXJTdGF0ZRISCgphY2NvdW50X2lkGAQgASgJInMKG0xpc3RBdXRob3JpdHlPcmRlcnNSZXNwb25zZRI7CgZvcmRlcnMYASADKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXISFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIisKGEdldEF1dGhvcml0eU9yZGVyUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECIlcKGUdldEF1dGhvcml0eU9yZGVyUmVzcG9uc2USOgoFb3JkZXIYASABKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXIi4wEKHUNvbXBsZXRlQXV0aG9yaXR5T3JkZXJSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISHwoScmVzb2x1dGlvbl9zdW1tYXJ5GAIgASgJQgPgQQISEQoEZXRhZxgDIAEoCUID4EECEjAKDHByb3ZpZGVfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASSwoOdGFyZ2V0X25vdGljZXMYBSADKAsyLi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuVGFyZ2V0Tm90aWNlSW5wdXRCA+BBAiJwChFUYXJnZXROb3RpY2VJbnB1dBIXCg90YXJnZXRfcG9zaXRpb24YASABKAUSQgoGbm90aWNlGAIgASgLMjIuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eVRhcmdldE5vdGljZSJcCh5Db21wbGV0ZUF1dGhvcml0eU9yZGVyUmVzcG9uc2USOgoFb3JkZXIYASABKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXIijwEKH0V4dGVuZEF1dGhvcml0eU9yZGVySG9sZFJlcXVlc3QSDwoCaWQYASABKAlCA+BBAhIzCgpob2xkX3VudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEhMKBnJlYXNvbhgDIAEoCUID4EECEhEKBGV0YWcYBCABKAlCA+BBAiJeCiBFeHRlbmRBdXRob3JpdHlPcmRlckhvbGRSZXNwb25zZRI6CgVvcmRlchgBIAEoCzIrLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlPcmRlciKqAQoiUmVjb3JkQXV0aG9yaXR5VGFyZ2V0Tm90aWNlUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEhcKD3RhcmdldF9wb3NpdGlvbhgCIAEoBRJHCgZub3RpY2UYAyABKAsyMi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5VGFyZ2V0Tm90aWNlQgPgQQISEQoEZXRhZxgEIAEoCUID4EECImEKI1JlY29yZEF1dGhvcml0eVRhcmdldE5vdGljZVJlc3BvbnNlEjoKBW9yZGVyGAEgASgLMisuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyIlYKG1Jldm9rZUF1dGhvcml0eU9yZGVyUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEhMKBnJlYXNvbhgCIAEoCUID4EECEhEKBGV0YWcYAyABKAlCA+BBAiJzChxSZXZva2VBdXRob3JpdHlPcmRlclJlc3BvbnNlEjoKBW9yZGVyGAEgASgLMisuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyEhcKD2FscmVhZHlfcmV2b2tlZBgCIAEoCCrWAQoSQXV0aG9yaXR5T3JkZXJLaW5kEiQKIEFVVEhPUklUWV9PUkRFUl9LSU5EX1VOU1BFQ0lGSUVEEAASKQolQVVUSE9SSVRZX09SREVSX0tJTkRfUkVTVFJJQ1RfUFJPRFVDVBABEiUKIUFVVEhPUklUWV9PUkRFUl9LSU5EX0RBVEFfUkVRVUVTVBACEigKJEFVVEhPUklUWV9PUkRFUl9LSU5EX1NVU1BFTkRfQUNDT1VOVBADEh4KGkFVVEhPUklUWV9PUkRFUl9LSU5EX09USEVSEAQqpAEKE0F1dGhvcml0eU9yZGVyU3RhdGUSJQohQVVUSE9SSVRZX09SREVSX1NUQVRFX1VOU1BFQ0lGSUVEEAASHgoaQVVUSE9SSVRZX09SREVSX1NUQVRFX09QRU4QARIjCh9BVVRIT1JJVFlfT1JERVJfU1RBVEVfQ09NUExFVEVEEAISIQodQVVUSE9SSVRZX09SREVSX1NUQVRFX1JFVk9LRUQQAyrzAQofQXV0aG9yaXR5T3JkZXJVbmF2YWlsYWJsZVJlYXNvbhIyCi5BVVRIT1JJVFlfT1JERVJfVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLgoqQVVUSE9SSVRZX09SREVSX1VOQVZBSUxBQkxFX1JFQVNPTl9SRVZPS0VEEAESMAosQVVUSE9SSVRZX09SREVSX1VOQVZBSUxBQkxFX1JFQVNPTl9DT01QTEVURUQQAhI6CjZBVVRIT1JJVFlfT1JERVJfVU5BVkFJTEFCTEVfUkVBU09OX05PVElDRV9OT1RfV0lUSEhFTEQQAyq3AgoWQXV0aG9yaXR5U3RvcmVDb3ZlcmFnZRIoCiRBVVRIT1JJVFlfU1RPUkVfQ09WRVJBR0VfVU5TUEVDSUZJRUQQABIhCh1BVVRIT1JJVFlfU1RPUkVfQ09WRVJBR0VfSEVMRBABEjcKM0FVVEhPUklUWV9TVE9SRV9DT1ZFUkFHRV9QVVJHRURfQkVGT1JFX1JFR0lTVFJBVElPThACEicKI0FVVEhPUklUWV9TVE9SRV9DT1ZFUkFHRV9IT0xEX0VOREVEEAMSNAowQVVUSE9SSVRZX1NUT1JFX0NPVkVSQUdFX1BVUkdFRF9BRlRFUl9IT0xEX0VOREVEEAQSOAo0QVVUSE9SSVRZX1NUT1JFX0NPVkVSQUdFX0hPTERfUkVMRUFTRURfQllfUkVWT0NBVElPThAFKqkBChtBdXRob3JpdHlIb2xkRXh0ZW5zaW9uQ2F1c2USLgoqQVVUSE9SSVRZX0hPTERfRVhURU5TSU9OX0NBVVNFX1VOU1BFQ0lGSUVEEAASKAokQVVUSE9SSVRZX0hPTERfRVhURU5TSU9OX0NBVVNFX0FETUlOEAESMAosQVVUSE9SSVRZX0hPTERfRVhURU5TSU9OX0NBVVNFX0RBVEFfUFJPVklERUQQAirTAQoZQXV0aG9yaXR5VGFyZ2V0Tm90aWNlS2luZBIsCihBVVRIT1JJVFlfVEFSR0VUX05PVElDRV9LSU5EX1VOU1BFQ0lGSUVEEAASKQolQVVUSE9SSVRZX1RBUkdFVF9OT1RJQ0VfS0lORF9OT1RJRklFRBABEikKJUFVVEhPUklUWV9UQVJHRVRfTk9USUNFX0tJTkRfV0lUSEhFTEQQAhIyCi5BVVRIT1JJVFlfVEFSR0VUX05PVElDRV9LSU5EX01FQVNVUkVfSVNfTk9USUNFEANiBnByb3RvMw",
-		[
-			file_hawkr_common_v1alpha1_deadline,
-			file_google_api_field_behavior,
-			file_google_api_field_info,
-			file_google_protobuf_timestamp,
-			file_google_rpc_error_details,
-			file_google_type_date,
-		],
-	);
+export const file_hawkr_admin_seller_v1alpha1_authority_order: GenFile = /*@__PURE__*/
+  fileDesc("CjFoYXdrci9hZG1pbi9zZWxsZXIvdjFhbHBoYTEvYXV0aG9yaXR5X29yZGVyLnByb3RvEhtoYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEipQEKHEF1dGhvcml0eU9yZGVyVW5hdmFpbGFiaWxpdHkSUQoGcmVhc29uGAEgASgOMjwuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyVW5hdmFpbGFibGVSZWFzb25CA+BBAxIyCgdtZXNzYWdlGAIgASgLMhwuZ29vZ2xlLnJwYy5Mb2NhbGl6ZWRNZXNzYWdlQgPgQQMi1wgKDkF1dGhvcml0eU9yZGVyEg8KAmlkGAEgASgJQgPgQQgSEwoGYWdlbmN5GAIgASgJQgPgQQMSGAoLZG9jdW1lbnRfbm8YAyABKAlCA+BBAxI1CgxyZWNlaXZlX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSQgoEa2luZBgFIAEoDjIvLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlPcmRlcktpbmRCA+BBAxIUCgdzdW1tYXJ5GAYgASgJQgPgQQMSRwoHdGFyZ2V0cxgHIAMoCzIxLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlPcmRlclRhcmdldEID4EEDEkQKBXN0YXRlGAggASgOMjAuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyU3RhdGVCA+BBAxI2Cg1jb21wbGV0ZV90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEiIKFWNvbXBsZXRlZF9ieV9hZG1pbl9pZBgKIAEoCUID4EEDEh8KEnJlc29sdXRpb25fc3VtbWFyeRgLIAEoCUID4EEDEjMKCmhvbGRfdW50aWwYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSGAoLaG9sZF9hY3RpdmUYDSABKAhCA+BBAxIjChZyZWdpc3RlcmVkX2J5X2FkbWluX2lkGA4gASgJQgPgQQMSNAoLY3JlYXRlX3RpbWUYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSDAoEZXRhZxgQIAEoCRIZCgxjYW5fY29tcGxldGUYESABKAhCA+BBAxIcCg9jYW5fZXh0ZW5kX2hvbGQYEiABKAhCA+BBAxJRCg9ob2xkX2V4dGVuc2lvbnMYEyADKAsyMy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5SG9sZEV4dGVuc2lvbkID4EEDEjQKC3Jldm9rZV90aW1lGBQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEiAKE3Jldm9rZWRfYnlfYWRtaW5faWQYFSABKAlCA+BBAxIaCg1yZXZva2VfcmVhc29uGBYgASgJQgPgQQMSFwoKY2FuX3Jldm9rZRgXIAEoCEID4EEDEl8KF3Jldm9rZV91bmF2YWlsYWJpbGl0aWVzGBggAygLMjkuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyVW5hdmFpbGFiaWxpdHlCA+BBAxI2CghkZWFkbGluZRgZIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EEDIqgDChRBdXRob3JpdHlPcmRlclRhcmdldBISCgphY2NvdW50X2lkGAEgASgJEhAKCHN0b3JlX2lkGAIgASgJEhcKCnN0b3JlX25hbWUYAyABKAlCA+BBAxITCgtwcm9kdWN0X2lkcxgEIAMoCRJOCg5jb3ZlcmVkX3N0b3JlcxgFIAMoCzIxLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlUYXJnZXRTdG9yZUID4EEDEhsKDm5vX3NlbGxlcl9kYXRhGAYgASgIQgPgQQMSRwoGbm90aWNlGAcgASgLMjIuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eVRhcmdldE5vdGljZUID4EEDEh4KEWNhbl9yZWNvcmRfbm90aWNlGAggASgIQgPgQQMSZgoecmVjb3JkX25vdGljZV91bmF2YWlsYWJpbGl0aWVzGAkgAygLMjkuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyVW5hdmFpbGFiaWxpdHlCA+BBAyLJAQoUQXV0aG9yaXR5VGFyZ2V0U3RvcmUSEAoIc3RvcmVfaWQYASABKAkSEgoKc3RvcmVfbmFtZRgCIAEoCRJFCghjb3ZlcmFnZRgDIAEoDjIzLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlTdG9yZUNvdmVyYWdlEh8KEmNhbl9jcmVhdGVfbWVhc3VyZRgEIAEoCEID4EEDEiMKFmNhbl9jcmVhdGVfdGVybWluYXRpb24YBSABKAhCA+BBAyKQAgoWQXV0aG9yaXR5SG9sZEV4dGVuc2lvbhItCglmcm9tX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3RvX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkcKBWNhdXNlGAMgASgOMjguaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eUhvbGRFeHRlbnNpb25DYXVzZRIOCgZyZWFzb24YBCABKAkSEAoIYWRtaW5faWQYBSABKAkSLwoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIp4CChVBdXRob3JpdHlUYXJnZXROb3RpY2USRAoEa2luZBgBIAEoDjI2Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlUYXJnZXROb3RpY2VLaW5kEi8KC25vdGlmeV90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRub3RlGAMgASgJEicKDHJlY2hlY2tfZGF0ZRgEIAEoCzIRLmdvb2dsZS50eXBlLkRhdGUSNAoLcmVjb3JkX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSIQoUcmVjb3JkZWRfYnlfYWRtaW5faWQYBiABKAlCA+BBAyLyAgobQ3JlYXRlQXV0aG9yaXR5T3JkZXJSZXF1ZXN0EhMKBmFnZW5jeRgBIAEoCUID4EECEhgKC2RvY3VtZW50X25vGAIgASgJQgPgQQISNQoMcmVjZWl2ZV90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEkIKBGtpbmQYBCABKA4yLy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXJLaW5kQgPgQQISFAoHc3VtbWFyeRgFIAEoCUID4EECEkcKB3RhcmdldHMYBiADKAsyMS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXJUYXJnZXRCA+BBAhIsCghkdWVfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHAoKcmVxdWVzdF9pZBgIIAEoCUII4ozP1wgCCAEiWgocQ3JlYXRlQXV0aG9yaXR5T3JkZXJSZXNwb25zZRI6CgVvcmRlchgBIAEoCzIrLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlPcmRlciKYAQoaTGlzdEF1dGhvcml0eU9yZGVyc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSPwoFc3RhdGUYAyABKA4yMC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXJTdGF0ZRISCgphY2NvdW50X2lkGAQgASgJInMKG0xpc3RBdXRob3JpdHlPcmRlcnNSZXNwb25zZRI7CgZvcmRlcnMYASADKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXISFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIisKGEdldEF1dGhvcml0eU9yZGVyUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECIlcKGUdldEF1dGhvcml0eU9yZGVyUmVzcG9uc2USOgoFb3JkZXIYASABKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXIi4wEKHUNvbXBsZXRlQXV0aG9yaXR5T3JkZXJSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISHwoScmVzb2x1dGlvbl9zdW1tYXJ5GAIgASgJQgPgQQISEQoEZXRhZxgDIAEoCUID4EECEjAKDHByb3ZpZGVfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASSwoOdGFyZ2V0X25vdGljZXMYBSADKAsyLi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuVGFyZ2V0Tm90aWNlSW5wdXRCA+BBAiJwChFUYXJnZXROb3RpY2VJbnB1dBIXCg90YXJnZXRfcG9zaXRpb24YASABKAUSQgoGbm90aWNlGAIgASgLMjIuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eVRhcmdldE5vdGljZSJcCh5Db21wbGV0ZUF1dGhvcml0eU9yZGVyUmVzcG9uc2USOgoFb3JkZXIYASABKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5T3JkZXIijwEKH0V4dGVuZEF1dGhvcml0eU9yZGVySG9sZFJlcXVlc3QSDwoCaWQYASABKAlCA+BBAhIzCgpob2xkX3VudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEhMKBnJlYXNvbhgDIAEoCUID4EECEhEKBGV0YWcYBCABKAlCA+BBAiJeCiBFeHRlbmRBdXRob3JpdHlPcmRlckhvbGRSZXNwb25zZRI6CgVvcmRlchgBIAEoCzIrLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5BdXRob3JpdHlPcmRlciKqAQoiUmVjb3JkQXV0aG9yaXR5VGFyZ2V0Tm90aWNlUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEhcKD3RhcmdldF9wb3NpdGlvbhgCIAEoBRJHCgZub3RpY2UYAyABKAsyMi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXV0aG9yaXR5VGFyZ2V0Tm90aWNlQgPgQQISEQoEZXRhZxgEIAEoCUID4EECImEKI1JlY29yZEF1dGhvcml0eVRhcmdldE5vdGljZVJlc3BvbnNlEjoKBW9yZGVyGAEgASgLMisuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyIlYKG1Jldm9rZUF1dGhvcml0eU9yZGVyUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECEhMKBnJlYXNvbhgCIAEoCUID4EECEhEKBGV0YWcYAyABKAlCA+BBAiJzChxSZXZva2VBdXRob3JpdHlPcmRlclJlc3BvbnNlEjoKBW9yZGVyGAEgASgLMisuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkF1dGhvcml0eU9yZGVyEhcKD2FscmVhZHlfcmV2b2tlZBgCIAEoCCrWAQoSQXV0aG9yaXR5T3JkZXJLaW5kEiQKIEFVVEhPUklUWV9PUkRFUl9LSU5EX1VOU1BFQ0lGSUVEEAASKQolQVVUSE9SSVRZX09SREVSX0tJTkRfUkVTVFJJQ1RfUFJPRFVDVBABEiUKIUFVVEhPUklUWV9PUkRFUl9LSU5EX0RBVEFfUkVRVUVTVBACEigKJEFVVEhPUklUWV9PUkRFUl9LSU5EX1NVU1BFTkRfQUNDT1VOVBADEh4KGkFVVEhPUklUWV9PUkRFUl9LSU5EX09USEVSEAQqpAEKE0F1dGhvcml0eU9yZGVyU3RhdGUSJQohQVVUSE9SSVRZX09SREVSX1NUQVRFX1VOU1BFQ0lGSUVEEAASHgoaQVVUSE9SSVRZX09SREVSX1NUQVRFX09QRU4QARIjCh9BVVRIT1JJVFlfT1JERVJfU1RBVEVfQ09NUExFVEVEEAISIQodQVVUSE9SSVRZX09SREVSX1NUQVRFX1JFVk9LRUQQAyrzAQofQXV0aG9yaXR5T3JkZXJVbmF2YWlsYWJsZVJlYXNvbhIyCi5BVVRIT1JJVFlfT1JERVJfVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASLgoqQVVUSE9SSVRZX09SREVSX1VOQVZBSUxBQkxFX1JFQVNPTl9SRVZPS0VEEAESMAosQVVUSE9SSVRZX09SREVSX1VOQVZBSUxBQkxFX1JFQVNPTl9DT01QTEVURUQQAhI6CjZBVVRIT1JJVFlfT1JERVJfVU5BVkFJTEFCTEVfUkVBU09OX05PVElDRV9OT1RfV0lUSEhFTEQQAyq3AgoWQXV0aG9yaXR5U3RvcmVDb3ZlcmFnZRIoCiRBVVRIT1JJVFlfU1RPUkVfQ09WRVJBR0VfVU5TUEVDSUZJRUQQABIhCh1BVVRIT1JJVFlfU1RPUkVfQ09WRVJBR0VfSEVMRBABEjcKM0FVVEhPUklUWV9TVE9SRV9DT1ZFUkFHRV9QVVJHRURfQkVGT1JFX1JFR0lTVFJBVElPThACEicKI0FVVEhPUklUWV9TVE9SRV9DT1ZFUkFHRV9IT0xEX0VOREVEEAMSNAowQVVUSE9SSVRZX1NUT1JFX0NPVkVSQUdFX1BVUkdFRF9BRlRFUl9IT0xEX0VOREVEEAQSOAo0QVVUSE9SSVRZX1NUT1JFX0NPVkVSQUdFX0hPTERfUkVMRUFTRURfQllfUkVWT0NBVElPThAFKqkBChtBdXRob3JpdHlIb2xkRXh0ZW5zaW9uQ2F1c2USLgoqQVVUSE9SSVRZX0hPTERfRVhURU5TSU9OX0NBVVNFX1VOU1BFQ0lGSUVEEAASKAokQVVUSE9SSVRZX0hPTERfRVhURU5TSU9OX0NBVVNFX0FETUlOEAESMAosQVVUSE9SSVRZX0hPTERfRVhURU5TSU9OX0NBVVNFX0RBVEFfUFJPVklERUQQAirTAQoZQXV0aG9yaXR5VGFyZ2V0Tm90aWNlS2luZBIsCihBVVRIT1JJVFlfVEFSR0VUX05PVElDRV9LSU5EX1VOU1BFQ0lGSUVEEAASKQolQVVUSE9SSVRZX1RBUkdFVF9OT1RJQ0VfS0lORF9OT1RJRklFRBABEikKJUFVVEhPUklUWV9UQVJHRVRfTk9USUNFX0tJTkRfV0lUSEhFTEQQAhIyCi5BVVRIT1JJVFlfVEFSR0VUX05PVElDRV9LSU5EX01FQVNVUkVfSVNfTk9USUNFEANiBnByb3RvMw", [file_hawkr_common_v1alpha1_deadline, file_google_api_field_behavior, file_google_api_field_info, file_google_protobuf_timestamp, file_google_rpc_error_details, file_google_type_date]);
 
 /**
  * AuthorityOrderUnavailability 是此刻不能做某個動作的一個原因；message 與該方法被拒絕時錯誤的 LocalizedMessage 是同一句（同一個 Go 函式）。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability
  */
-export type AuthorityOrderUnavailability =
-	Message<"hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailableReason reason = 1;
-		 */
-		reason: AuthorityOrderUnavailableReason;
+export type AuthorityOrderUnavailability = Message<"hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailableReason reason = 1;
+   */
+  reason: AuthorityOrderUnavailableReason;
 
-		/**
-		 * @generated from field: google.rpc.LocalizedMessage message = 2;
-		 */
-		message?: LocalizedMessage | undefined;
-	};
+  /**
+   * @generated from field: google.rpc.LocalizedMessage message = 2;
+   */
+  message?: LocalizedMessage | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability.
  * Use `create(AuthorityOrderUnavailabilitySchema)` to create a new message.
  */
-export const AuthorityOrderUnavailabilitySchema: GenMessage<AuthorityOrderUnavailability> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 0);
+export const AuthorityOrderUnavailabilitySchema: GenMessage<AuthorityOrderUnavailability> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 0);
 
 /**
  * AuthorityOrder 是主管機關的一份來函。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.AuthorityOrder
  */
-export type AuthorityOrder =
-	Message<"hawkr.admin.seller.v1alpha1.AuthorityOrder"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type AuthorityOrder = Message<"hawkr.admin.seller.v1alpha1.AuthorityOrder"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * 機關名稱，1 到 100 字。
-		 *
-		 * @generated from field: string agency = 2;
-		 */
-		agency: string;
+  /**
+   * 機關名稱，1 到 100 字。
+   *
+   * @generated from field: string agency = 2;
+   */
+  agency: string;
 
-		/**
-		 * 文號，1 到 100 字。
-		 *
-		 * @generated from field: string document_no = 3;
-		 */
-		documentNo: string;
+  /**
+   * 文號，1 到 100 字。
+   *
+   * @generated from field: string document_no = 3;
+   */
+  documentNo: string;
 
-		/**
-		 * 收文時間（管理員填）；期限與保存都從它起算。
-		 *
-		 * @generated from field: google.protobuf.Timestamp receive_time = 4;
-		 */
-		receiveTime?: Timestamp | undefined;
+  /**
+   * 收文時間（管理員填）；期限與保存都從它起算。
+   *
+   * @generated from field: google.protobuf.Timestamp receive_time = 4;
+   */
+  receiveTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrderKind kind = 5;
-		 */
-		kind: AuthorityOrderKind;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrderKind kind = 5;
+   */
+  kind: AuthorityOrderKind;
 
-		/**
-		 * 來函內容摘要，1 到 4000 字。
-		 *
-		 * @generated from field: string summary = 6;
-		 */
-		summary: string;
+  /**
+   * 來函內容摘要，1 到 4000 字。
+   *
+   * @generated from field: string summary = 6;
+   */
+  summary: string;
 
-		/**
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityOrderTarget targets = 7;
-		 */
-		targets: AuthorityOrderTarget[];
+  /**
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityOrderTarget targets = 7;
+   */
+  targets: AuthorityOrderTarget[];
 
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrderState state = 8;
-		 */
-		state: AuthorityOrderState;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrderState state = 8;
+   */
+  state: AuthorityOrderState;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp complete_time = 9;
-		 */
-		completeTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp complete_time = 9;
+   */
+  completeTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: string completed_by_admin_id = 10;
-		 */
-		completedByAdminId: string;
+  /**
+   * @generated from field: string completed_by_admin_id = 10;
+   */
+  completedByAdminId: string;
 
-		/**
-		 * 處理摘要，1 到 4000 字。
-		 *
-		 * @generated from field: string resolution_summary = 11;
-		 */
-		resolutionSummary: string;
+  /**
+   * 處理摘要，1 到 4000 字。
+   *
+   * @generated from field: string resolution_summary = 11;
+   */
+  resolutionSummary: string;
 
-		/**
-		 * 保存期限：被指名者在 seller 的個資到這時之前不清理（預設收文後 184 天；只能延長）。
-		 *
-		 * @generated from field: google.protobuf.Timestamp hold_until = 12;
-		 */
-		holdUntil?: Timestamp | undefined;
+  /**
+   * 保存期限：被指名者在 seller 的個資到這時之前不清理（預設收文後 184 天；只能延長）。
+   *
+   * @generated from field: google.protobuf.Timestamp hold_until = 12;
+   */
+  holdUntil?: Timestamp | undefined;
 
-		/**
-		 * 現在早於 hold_until。
-		 *
-		 * @generated from field: bool hold_active = 13;
-		 */
-		holdActive: boolean;
+  /**
+   * 現在早於 hold_until。
+   *
+   * @generated from field: bool hold_active = 13;
+   */
+  holdActive: boolean;
 
-		/**
-		 * @generated from field: string registered_by_admin_id = 14;
-		 */
-		registeredByAdminId: string;
+  /**
+   * @generated from field: string registered_by_admin_id = 14;
+   */
+  registeredByAdminId: string;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp create_time = 15;
-		 */
-		createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 15;
+   */
+  createTime?: Timestamp | undefined;
 
-		/**
-		 * 來函的版本；完成、延長保存與記下告知都讓它前進。
-		 *
-		 * @generated from field: string etag = 16;
-		 */
-		etag: string;
+  /**
+   * 來函的版本；完成、延長保存與記下告知都讓它前進。
+   *
+   * @generated from field: string etag = 16;
+   */
+  etag: string;
 
-		/**
-		 * @generated from field: bool can_complete = 17;
-		 */
-		canComplete: boolean;
+  /**
+   * @generated from field: bool can_complete = 17;
+   */
+  canComplete: boolean;
 
-		/**
-		 * @generated from field: bool can_extend_hold = 18;
-		 */
-		canExtendHold: boolean;
+  /**
+   * @generated from field: bool can_extend_hold = 18;
+   */
+  canExtendHold: boolean;
 
-		/**
-		 * 保存期限的延長歷史，舊到新；只有 GetAuthorityOrder 帶。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityHoldExtension hold_extensions = 19;
-		 */
-		holdExtensions: AuthorityHoldExtension[];
+  /**
+   * 保存期限的延長歷史，舊到新；只有 GetAuthorityOrder 帶。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityHoldExtension hold_extensions = 19;
+   */
+  holdExtensions: AuthorityHoldExtension[];
 
-		/**
-		 * 只在 REVOKED：撤銷登記的時間、管理員與原因（1 到 2000 字）。
-		 *
-		 * @generated from field: google.protobuf.Timestamp revoke_time = 20;
-		 */
-		revokeTime?: Timestamp | undefined;
+  /**
+   * 只在 REVOKED：撤銷登記的時間、管理員與原因（1 到 2000 字）。
+   *
+   * @generated from field: google.protobuf.Timestamp revoke_time = 20;
+   */
+  revokeTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: string revoked_by_admin_id = 21;
-		 */
-		revokedByAdminId: string;
+  /**
+   * @generated from field: string revoked_by_admin_id = 21;
+   */
+  revokedByAdminId: string;
 
-		/**
-		 * @generated from field: string revoke_reason = 22;
-		 */
-		revokeReason: string;
+  /**
+   * @generated from field: string revoke_reason = 22;
+   */
+  revokeReason: string;
 
-		/**
-		 * 此刻能不能撤銷登記（還沒完成、還沒撤銷）；等於 revoke_unavailabilities 是空的。
-		 *
-		 * @generated from field: bool can_revoke = 23;
-		 */
-		canRevoke: boolean;
+  /**
+   * 此刻能不能撤銷登記（還沒完成、還沒撤銷）；等於 revoke_unavailabilities 是空的。
+   *
+   * @generated from field: bool can_revoke = 23;
+   */
+  canRevoke: boolean;
 
-		/**
-		 * 不能撤銷登記的原因，依優先序；第一個的句子就是 RevokeAuthorityOrder 被拒絕時的訊息。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability revoke_unavailabilities = 24;
-		 */
-		revokeUnavailabilities: AuthorityOrderUnavailability[];
+  /**
+   * 不能撤銷登記的原因，依優先序；第一個的句子就是 RevokeAuthorityOrder 被拒絕時的訊息。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability revoke_unavailabilities = 24;
+   */
+  revokeUnavailabilities: AuthorityOrderUnavailability[];
 
-		/**
-		 * 處理來函的期限，只在 OPEN 時設（義務還在時才輸出）：開始時間是 receive_time，期限是登記時存下的 due_at。
-		 *
-		 * @generated from field: hawkr.common.v1alpha1.Deadline deadline = 25;
-		 */
-		deadline?: Deadline | undefined;
-	};
+  /**
+   * 處理來函的期限，只在 OPEN 時設（義務還在時才輸出）：開始時間是 receive_time，期限是登記時存下的 due_at。
+   *
+   * @generated from field: hawkr.common.v1alpha1.Deadline deadline = 25;
+   */
+  deadline?: Deadline | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.AuthorityOrder.
  * Use `create(AuthorityOrderSchema)` to create a new message.
  */
-export const AuthorityOrderSchema: GenMessage<AuthorityOrder> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 1);
+export const AuthorityOrderSchema: GenMessage<AuthorityOrder> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 1);
 
 /**
  * AuthorityOrderTarget 是來函指名的對象：帳號（任何帳號，不一定是賣家），選填店家與商品。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.AuthorityOrderTarget
  */
-export type AuthorityOrderTarget =
-	Message<"hawkr.admin.seller.v1alpha1.AuthorityOrderTarget"> & {
-		/**
-		 * 被指名的帳號；建立時必須存在（identity 驗證）。
-		 *
-		 * @generated from field: string account_id = 1;
-		 */
-		accountId: string;
+export type AuthorityOrderTarget = Message<"hawkr.admin.seller.v1alpha1.AuthorityOrderTarget"> & {
+  /**
+   * 被指名的帳號；建立時必須存在（identity 驗證）。
+   *
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
 
-		/**
-		 * 選填：只指名這個店家（必須屬於帳號）；空字串＝帳號全部的店家。指定時只算那一家，同帳號的新 stint 不在指名內。
-		 *
-		 * @generated from field: string store_id = 2;
-		 */
-		storeId: string;
+  /**
+   * 選填：只指名這個店家（必須屬於帳號）；空字串＝帳號全部的店家。指定時只算那一家，同帳號的新 stint 不在指名內。
+   *
+   * @generated from field: string store_id = 2;
+   */
+  storeId: string;
 
-		/**
-		 * 店名；個資已清理的店家是空字串。
-		 *
-		 * @generated from field: string store_name = 3;
-		 */
-		storeName: string;
+  /**
+   * 店名；個資已清理的店家是空字串。
+   *
+   * @generated from field: string store_name = 3;
+   */
+  storeName: string;
 
-		/**
-		 * 選填：catalog 商品 UUID，最多 50 個；商品須存在且屬於目標，指定店家時須屬於該店家，否則須屬於該帳號。
-		 *
-		 * @generated from field: repeated string product_ids = 4;
-		 */
-		productIds: string[];
+  /**
+   * 選填：catalog 商品 UUID，最多 50 個；商品須存在且屬於目標，指定店家時須屬於該店家，否則須屬於該帳號。
+   *
+   * @generated from field: repeated string product_ids = 4;
+   */
+  productIds: string[];
 
-		/**
-		 * 保存涵蓋的範圍，逐家列出，不聚合；帳號在 seller 沒有店家時是空的，並且 no_seller_data 為 true。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityTargetStore covered_stores = 5;
-		 */
-		coveredStores: AuthorityTargetStore[];
+  /**
+   * 保存涵蓋的範圍，逐家列出，不聚合；帳號在 seller 沒有店家時是空的，並且 no_seller_data 為 true。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityTargetStore covered_stores = 5;
+   */
+  coveredStores: AuthorityTargetStore[];
 
-		/**
-		 * 這個帳號在 seller 沒有店家資料：買家與帳號資料的保存尚未支援（照樣登記、照樣進待辦）。
-		 *
-		 * @generated from field: bool no_seller_data = 6;
-		 */
-		noSellerData: boolean;
+  /**
+   * 這個帳號在 seller 沒有店家資料：買家與帳號資料的保存尚未支援（照樣登記、照樣進待辦）。
+   *
+   * @generated from field: bool no_seller_data = 6;
+   */
+  noSellerData: boolean;
 
-		/**
-		 * 告知；完成前不設。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityTargetNotice notice = 7;
-		 */
-		notice?: AuthorityTargetNotice | undefined;
+  /**
+   * 告知；完成前不設。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityTargetNotice notice = 7;
+   */
+  notice?: AuthorityTargetNotice | undefined;
 
-		/**
-		 * 此刻能不能對這個對象 RecordAuthorityTargetNotice（來函已完成、沒有撤銷，而且目前的告知是暫不告知）；等於 record_notice_unavailabilities 是空的。
-		 *
-		 * @generated from field: bool can_record_notice = 8;
-		 */
-		canRecordNotice: boolean;
+  /**
+   * 此刻能不能對這個對象 RecordAuthorityTargetNotice（來函已完成、沒有撤銷，而且目前的告知是暫不告知）；等於 record_notice_unavailabilities 是空的。
+   *
+   * @generated from field: bool can_record_notice = 8;
+   */
+  canRecordNotice: boolean;
 
-		/**
-		 * 不能記下告知的原因，依優先序；第一個的句子就是 RecordAuthorityTargetNotice 被拒絕時的訊息。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability record_notice_unavailabilities = 9;
-		 */
-		recordNoticeUnavailabilities: AuthorityOrderUnavailability[];
-	};
+  /**
+   * 不能記下告知的原因，依優先序；第一個的句子就是 RecordAuthorityTargetNotice 被拒絕時的訊息。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailability record_notice_unavailabilities = 9;
+   */
+  recordNoticeUnavailabilities: AuthorityOrderUnavailability[];
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.AuthorityOrderTarget.
  * Use `create(AuthorityOrderTargetSchema)` to create a new message.
  */
-export const AuthorityOrderTargetSchema: GenMessage<AuthorityOrderTarget> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 2);
+export const AuthorityOrderTargetSchema: GenMessage<AuthorityOrderTarget> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 2);
 
 /**
  * AuthorityTargetStore 是被指名範圍內的一家店與保存對它的涵蓋狀態。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.AuthorityTargetStore
  */
-export type AuthorityTargetStore =
-	Message<"hawkr.admin.seller.v1alpha1.AuthorityTargetStore"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
+export type AuthorityTargetStore = Message<"hawkr.admin.seller.v1alpha1.AuthorityTargetStore"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
 
-		/**
-		 * 店名；個資已清理的店家是空字串。
-		 *
-		 * @generated from field: string store_name = 2;
-		 */
-		storeName: string;
+  /**
+   * 店名；個資已清理的店家是空字串。
+   *
+   * @generated from field: string store_name = 2;
+   */
+  storeName: string;
 
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityStoreCoverage coverage = 3;
-		 */
-		coverage: AuthorityStoreCoverage;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityStoreCoverage coverage = 3;
+   */
+  coverage: AuthorityStoreCoverage;
 
-		/**
-		 * 此刻能不能從這份來函對這家店建立警告、停權或風險措施（與 CreateMeasure 同一份規則：店家還沒關閉）；來函已撤銷登記時一律不行。
-		 *
-		 * @generated from field: bool can_create_measure = 4;
-		 */
-		canCreateMeasure: boolean;
+  /**
+   * 此刻能不能從這份來函對這家店建立警告、停權或風險措施（與 CreateMeasure 同一份規則：店家還沒關閉）；來函已撤銷登記時一律不行。
+   *
+   * @generated from field: bool can_create_measure = 4;
+   */
+  canCreateMeasure: boolean;
 
-		/**
-		 * 此刻能不能從這份來函對這家店所屬的帳號建立終止合作（與 GetStoreResponse.can_create_termination 同一份規則：開著的店可以；已關閉的店只有帳號最近的一個
-		 * 可以建立第 21.3 條的事由）；來函已撤銷登記時一律不行。可以建立的事由與生效時機讀 GetStore 的 available_terminations。
-		 *
-		 * @generated from field: bool can_create_termination = 5;
-		 */
-		canCreateTermination: boolean;
-	};
+  /**
+   * 此刻能不能從這份來函對這家店所屬的帳號建立終止合作（與 GetStoreResponse.can_create_termination 同一份規則：開著的店可以；已關閉的店只有帳號最近的一個
+   * 可以建立第 21.3 條的事由）；來函已撤銷登記時一律不行。可以建立的事由與生效時機讀 GetStore 的 available_terminations。
+   *
+   * @generated from field: bool can_create_termination = 5;
+   */
+  canCreateTermination: boolean;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.AuthorityTargetStore.
  * Use `create(AuthorityTargetStoreSchema)` to create a new message.
  */
-export const AuthorityTargetStoreSchema: GenMessage<AuthorityTargetStore> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 3);
+export const AuthorityTargetStoreSchema: GenMessage<AuthorityTargetStore> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 3);
 
 /**
  * AuthorityHoldExtension 是保存期限的一次延長。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.AuthorityHoldExtension
  */
-export type AuthorityHoldExtension =
-	Message<"hawkr.admin.seller.v1alpha1.AuthorityHoldExtension"> & {
-		/**
-		 * @generated from field: google.protobuf.Timestamp from_time = 1;
-		 */
-		fromTime?: Timestamp | undefined;
+export type AuthorityHoldExtension = Message<"hawkr.admin.seller.v1alpha1.AuthorityHoldExtension"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp from_time = 1;
+   */
+  fromTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp to_time = 2;
-		 */
-		toTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp to_time = 2;
+   */
+  toTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityHoldExtensionCause cause = 3;
-		 */
-		cause: AuthorityHoldExtensionCause;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityHoldExtensionCause cause = 3;
+   */
+  cause: AuthorityHoldExtensionCause;
 
-		/**
-		 * 原因，只有 ADMIN 才有，1 到 2000 字。
-		 *
-		 * @generated from field: string reason = 4;
-		 */
-		reason: string;
+  /**
+   * 原因，只有 ADMIN 才有，1 到 2000 字。
+   *
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
 
-		/**
-		 * DATA_PROVIDED 是完成來函的管理員。
-		 *
-		 * @generated from field: string admin_id = 5;
-		 */
-		adminId: string;
+  /**
+   * DATA_PROVIDED 是完成來函的管理員。
+   *
+   * @generated from field: string admin_id = 5;
+   */
+  adminId: string;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp create_time = 6;
-		 */
-		createTime?: Timestamp | undefined;
-	};
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 6;
+   */
+  createTime?: Timestamp | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.AuthorityHoldExtension.
  * Use `create(AuthorityHoldExtensionSchema)` to create a new message.
  */
-export const AuthorityHoldExtensionSchema: GenMessage<AuthorityHoldExtension> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 4);
+export const AuthorityHoldExtensionSchema: GenMessage<AuthorityHoldExtension> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 4);
 
 /**
  * AuthorityTargetNotice 是一個對象的告知狀態。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.AuthorityTargetNotice
  */
-export type AuthorityTargetNotice =
-	Message<"hawkr.admin.seller.v1alpha1.AuthorityTargetNotice"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeKind kind = 1;
-		 */
-		kind: AuthorityTargetNoticeKind;
+export type AuthorityTargetNotice = Message<"hawkr.admin.seller.v1alpha1.AuthorityTargetNotice"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeKind kind = 1;
+   */
+  kind: AuthorityTargetNoticeKind;
 
-		/**
-		 * 只在 NOTIFIED：告知的時間。
-		 *
-		 * @generated from field: google.protobuf.Timestamp notify_time = 2;
-		 */
-		notifyTime?: Timestamp | undefined;
+  /**
+   * 只在 NOTIFIED：告知的時間。
+   *
+   * @generated from field: google.protobuf.Timestamp notify_time = 2;
+   */
+  notifyTime?: Timestamp | undefined;
 
-		/**
-		 * 告知的方式或說明，最多 2000 字。
-		 *
-		 * @generated from field: string note = 3;
-		 */
-		note: string;
+  /**
+   * 告知的方式或說明，最多 2000 字。
+   *
+   * @generated from field: string note = 3;
+   */
+  note: string;
 
-		/**
-		 * 只在 WITHHELD：向機關確認能否告知的日期（台北）。
-		 *
-		 * @generated from field: google.type.Date recheck_date = 4;
-		 */
-		recheckDate?: Date | undefined;
+  /**
+   * 只在 WITHHELD：向機關確認能否告知的日期（台北）。
+   *
+   * @generated from field: google.type.Date recheck_date = 4;
+   */
+  recheckDate?: Date | undefined;
 
-		/**
-		 * 記進系統的時間。
-		 *
-		 * @generated from field: google.protobuf.Timestamp record_time = 5;
-		 */
-		recordTime?: Timestamp | undefined;
+  /**
+   * 記進系統的時間。
+   *
+   * @generated from field: google.protobuf.Timestamp record_time = 5;
+   */
+  recordTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: string recorded_by_admin_id = 6;
-		 */
-		recordedByAdminId: string;
-	};
+  /**
+   * @generated from field: string recorded_by_admin_id = 6;
+   */
+  recordedByAdminId: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.AuthorityTargetNotice.
  * Use `create(AuthorityTargetNoticeSchema)` to create a new message.
  */
-export const AuthorityTargetNoticeSchema: GenMessage<AuthorityTargetNotice> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 5);
+export const AuthorityTargetNoticeSchema: GenMessage<AuthorityTargetNotice> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 5);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest
  */
-export type CreateAuthorityOrderRequest =
-	Message<"hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest"> & {
-		/**
-		 * @generated from field: string agency = 1;
-		 */
-		agency: string;
+export type CreateAuthorityOrderRequest = Message<"hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest"> & {
+  /**
+   * @generated from field: string agency = 1;
+   */
+  agency: string;
 
-		/**
-		 * @generated from field: string document_no = 2;
-		 */
-		documentNo: string;
+  /**
+   * @generated from field: string document_no = 2;
+   */
+  documentNo: string;
 
-		/**
-		 * 不晚於現在、不早於 1 年前。
-		 *
-		 * @generated from field: google.protobuf.Timestamp receive_time = 3;
-		 */
-		receiveTime?: Timestamp | undefined;
+  /**
+   * 不晚於現在、不早於 1 年前。
+   *
+   * @generated from field: google.protobuf.Timestamp receive_time = 3;
+   */
+  receiveTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrderKind kind = 4;
-		 */
-		kind: AuthorityOrderKind;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrderKind kind = 4;
+   */
+  kind: AuthorityOrderKind;
 
-		/**
-		 * @generated from field: string summary = 5;
-		 */
-		summary: string;
+  /**
+   * @generated from field: string summary = 5;
+   */
+  summary: string;
 
-		/**
-		 * 1 到 20 個；同一個 (帳號, 店家) 不可重複；同一個帳號已經整個列為對象（不指定店家）時，不能再列它的店家（重疊，invalid_argument）；
-		 * 帳號必須存在（identity），店家必須屬於帳號。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityOrderTarget targets = 6;
-		 */
-		targets: AuthorityOrderTarget[];
+  /**
+   * 1 到 20 個；同一個 (帳號, 店家) 不可重複；同一個帳號已經整個列為對象（不指定店家）時，不能再列它的店家（重疊，invalid_argument）；
+   * 帳號必須存在（identity），店家必須屬於帳號。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityOrderTarget targets = 6;
+   */
+  targets: AuthorityOrderTarget[];
 
-		/**
-		 * 選填：來函自訂的期限，收文後 1 小時到 30 天。不設時依種類：限制或移除商品、暫停帳號 48 小時；調取資料、其他 72 小時。
-		 *
-		 * @generated from field: google.protobuf.Timestamp due_time = 7;
-		 */
-		dueTime?: Timestamp | undefined;
+  /**
+   * 選填：來函自訂的期限，收文後 1 小時到 30 天。不設時依種類：限制或移除商品、暫停帳號 48 小時；調取資料、其他 72 小時。
+   *
+   * @generated from field: google.protobuf.Timestamp due_time = 7;
+   */
+  dueTime?: Timestamp | undefined;
 
-		/**
-		 * 選填，UUIDv4（AIP-155）：同一位管理員以同一個 request_id 重送回原本那一筆；內容不同回 invalid_argument。範圍是（登記的管理員, request_id），同 CreateMeasure。
-		 *
-		 * @generated from field: string request_id = 8;
-		 */
-		requestId: string;
-	};
+  /**
+   * 選填，UUIDv4（AIP-155）：同一位管理員以同一個 request_id 重送回原本那一筆；內容不同回 invalid_argument。範圍是（登記的管理員, request_id），同 CreateMeasure。
+   *
+   * @generated from field: string request_id = 8;
+   */
+  requestId: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.CreateAuthorityOrderRequest.
  * Use `create(CreateAuthorityOrderRequestSchema)` to create a new message.
  */
-export const CreateAuthorityOrderRequestSchema: GenMessage<CreateAuthorityOrderRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 6);
+export const CreateAuthorityOrderRequestSchema: GenMessage<CreateAuthorityOrderRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 6);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.CreateAuthorityOrderResponse
  */
-export type CreateAuthorityOrderResponse =
-	Message<"hawkr.admin.seller.v1alpha1.CreateAuthorityOrderResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
-		 */
-		order?: AuthorityOrder | undefined;
-	};
+export type CreateAuthorityOrderResponse = Message<"hawkr.admin.seller.v1alpha1.CreateAuthorityOrderResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
+   */
+  order?: AuthorityOrder | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.CreateAuthorityOrderResponse.
  * Use `create(CreateAuthorityOrderResponseSchema)` to create a new message.
  */
-export const CreateAuthorityOrderResponseSchema: GenMessage<CreateAuthorityOrderResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 7);
+export const CreateAuthorityOrderResponseSchema: GenMessage<CreateAuthorityOrderResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 7);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ListAuthorityOrdersRequest
  */
-export type ListAuthorityOrdersRequest =
-	Message<"hawkr.admin.seller.v1alpha1.ListAuthorityOrdersRequest"> & {
-		/**
-		 * 每頁筆數：0 用預設值 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListAuthorityOrdersRequest = Message<"hawkr.admin.seller.v1alpha1.ListAuthorityOrdersRequest"> & {
+  /**
+   * 每頁筆數：0 用預設值 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
 
-		/**
-		 * OPEN 依期限舊到新；COMPLETED、REVOKED 依收文時間新到舊；UNSPECIFIED 不篩選，依收文時間新到舊。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrderState state = 3;
-		 */
-		state: AuthorityOrderState;
+  /**
+   * OPEN 依期限舊到新；COMPLETED、REVOKED 依收文時間新到舊；UNSPECIFIED 不篩選，依收文時間新到舊。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrderState state = 3;
+   */
+  state: AuthorityOrderState;
 
-		/**
-		 * 只列指名這個帳號的來函；空字串不篩選。
-		 *
-		 * @generated from field: string account_id = 4;
-		 */
-		accountId: string;
-	};
+  /**
+   * 只列指名這個帳號的來函；空字串不篩選。
+   *
+   * @generated from field: string account_id = 4;
+   */
+  accountId: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ListAuthorityOrdersRequest.
  * Use `create(ListAuthorityOrdersRequestSchema)` to create a new message.
  */
-export const ListAuthorityOrdersRequestSchema: GenMessage<ListAuthorityOrdersRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 8);
+export const ListAuthorityOrdersRequestSchema: GenMessage<ListAuthorityOrdersRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 8);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ListAuthorityOrdersResponse
  */
-export type ListAuthorityOrdersResponse =
-	Message<"hawkr.admin.seller.v1alpha1.ListAuthorityOrdersResponse"> & {
-		/**
-		 * 清單的來函帶對象與涵蓋狀態，不帶延長歷史（GetAuthorityOrder 才有）。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityOrder orders = 1;
-		 */
-		orders: AuthorityOrder[];
+export type ListAuthorityOrdersResponse = Message<"hawkr.admin.seller.v1alpha1.ListAuthorityOrdersResponse"> & {
+  /**
+   * 清單的來函帶對象與涵蓋狀態，不帶延長歷史（GetAuthorityOrder 才有）。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.AuthorityOrder orders = 1;
+   */
+  orders: AuthorityOrder[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ListAuthorityOrdersResponse.
  * Use `create(ListAuthorityOrdersResponseSchema)` to create a new message.
  */
-export const ListAuthorityOrdersResponseSchema: GenMessage<ListAuthorityOrdersResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 9);
+export const ListAuthorityOrdersResponseSchema: GenMessage<ListAuthorityOrdersResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 9);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.GetAuthorityOrderRequest
  */
-export type GetAuthorityOrderRequest =
-	Message<"hawkr.admin.seller.v1alpha1.GetAuthorityOrderRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
-	};
+export type GetAuthorityOrderRequest = Message<"hawkr.admin.seller.v1alpha1.GetAuthorityOrderRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.GetAuthorityOrderRequest.
  * Use `create(GetAuthorityOrderRequestSchema)` to create a new message.
  */
-export const GetAuthorityOrderRequestSchema: GenMessage<GetAuthorityOrderRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 10);
+export const GetAuthorityOrderRequestSchema: GenMessage<GetAuthorityOrderRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 10);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.GetAuthorityOrderResponse
  */
-export type GetAuthorityOrderResponse =
-	Message<"hawkr.admin.seller.v1alpha1.GetAuthorityOrderResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
-		 */
-		order?: AuthorityOrder | undefined;
-	};
+export type GetAuthorityOrderResponse = Message<"hawkr.admin.seller.v1alpha1.GetAuthorityOrderResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
+   */
+  order?: AuthorityOrder | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.GetAuthorityOrderResponse.
  * Use `create(GetAuthorityOrderResponseSchema)` to create a new message.
  */
-export const GetAuthorityOrderResponseSchema: GenMessage<GetAuthorityOrderResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 11);
+export const GetAuthorityOrderResponseSchema: GenMessage<GetAuthorityOrderResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 11);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderRequest
  */
-export type CompleteAuthorityOrderRequest =
-	Message<"hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type CompleteAuthorityOrderRequest = Message<"hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * 處理摘要，1 到 4000 字。
-		 *
-		 * @generated from field: string resolution_summary = 2;
-		 */
-		resolutionSummary: string;
+  /**
+   * 處理摘要，1 到 4000 字。
+   *
+   * @generated from field: string resolution_summary = 2;
+   */
+  resolutionSummary: string;
 
-		/**
-		 * 讀到的來函 etag。
-		 *
-		 * @generated from field: string etag = 3;
-		 */
-		etag: string;
+  /**
+   * 讀到的來函 etag。
+   *
+   * @generated from field: string etag = 3;
+   */
+  etag: string;
 
-		/**
-		 * 選填：實際提供資料的時間（只給調取資料的來函，其他種類帶了回 invalid_argument；不設時是現在）；必須在 [收文時間, 現在] 之內。
-		 * 調取資料完成時保存期限延到 max(目前, 提供時間＋184 天)，記一列 DATA_PROVIDED。
-		 *
-		 * @generated from field: google.protobuf.Timestamp provide_time = 4;
-		 */
-		provideTime?: Timestamp | undefined;
+  /**
+   * 選填：實際提供資料的時間（只給調取資料的來函，其他種類帶了回 invalid_argument；不設時是現在）；必須在 [收文時間, 現在] 之內。
+   * 調取資料完成時保存期限延到 max(目前, 提供時間＋184 天)，記一列 DATA_PROVIDED。
+   *
+   * @generated from field: google.protobuf.Timestamp provide_time = 4;
+   */
+  provideTime?: Timestamp | undefined;
 
-		/**
-		 * 必填：每個對象一筆（依 targets 的位置），不可缺漏、不可重複。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.TargetNoticeInput target_notices = 5;
-		 */
-		targetNotices: TargetNoticeInput[];
-	};
+  /**
+   * 必填：每個對象一筆（依 targets 的位置），不可缺漏、不可重複。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.TargetNoticeInput target_notices = 5;
+   */
+  targetNotices: TargetNoticeInput[];
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderRequest.
  * Use `create(CompleteAuthorityOrderRequestSchema)` to create a new message.
  */
-export const CompleteAuthorityOrderRequestSchema: GenMessage<CompleteAuthorityOrderRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 12);
+export const CompleteAuthorityOrderRequestSchema: GenMessage<CompleteAuthorityOrderRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 12);
 
 /**
  * TargetNoticeInput 是完成來函時一個對象的告知。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.TargetNoticeInput
  */
-export type TargetNoticeInput =
-	Message<"hawkr.admin.seller.v1alpha1.TargetNoticeInput"> & {
-		/**
-		 * 對象在 AuthorityOrder.targets 的位置（從 0 起）。
-		 *
-		 * @generated from field: int32 target_position = 1;
-		 */
-		targetPosition: number;
+export type TargetNoticeInput = Message<"hawkr.admin.seller.v1alpha1.TargetNoticeInput"> & {
+  /**
+   * 對象在 AuthorityOrder.targets 的位置（從 0 起）。
+   *
+   * @generated from field: int32 target_position = 1;
+   */
+  targetPosition: number;
 
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityTargetNotice notice = 2;
-		 */
-		notice?: AuthorityTargetNotice | undefined;
-	};
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityTargetNotice notice = 2;
+   */
+  notice?: AuthorityTargetNotice | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.TargetNoticeInput.
  * Use `create(TargetNoticeInputSchema)` to create a new message.
  */
-export const TargetNoticeInputSchema: GenMessage<TargetNoticeInput> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 13);
+export const TargetNoticeInputSchema: GenMessage<TargetNoticeInput> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 13);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderResponse
  */
-export type CompleteAuthorityOrderResponse =
-	Message<"hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
-		 */
-		order?: AuthorityOrder | undefined;
-	};
+export type CompleteAuthorityOrderResponse = Message<"hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
+   */
+  order?: AuthorityOrder | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.CompleteAuthorityOrderResponse.
  * Use `create(CompleteAuthorityOrderResponseSchema)` to create a new message.
  */
-export const CompleteAuthorityOrderResponseSchema: GenMessage<CompleteAuthorityOrderResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 14);
+export const CompleteAuthorityOrderResponseSchema: GenMessage<CompleteAuthorityOrderResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 14);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldRequest
  */
-export type ExtendAuthorityOrderHoldRequest =
-	Message<"hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type ExtendAuthorityOrderHoldRequest = Message<"hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * 必須晚於目前的 hold_until。
-		 *
-		 * @generated from field: google.protobuf.Timestamp hold_until = 2;
-		 */
-		holdUntil?: Timestamp | undefined;
+  /**
+   * 必須晚於目前的 hold_until。
+   *
+   * @generated from field: google.protobuf.Timestamp hold_until = 2;
+   */
+  holdUntil?: Timestamp | undefined;
 
-		/**
-		 * 例如「進入訴訟，延長到裁判確定後 3 個月」，1 到 2000 字，存在延長的那一列。
-		 *
-		 * @generated from field: string reason = 3;
-		 */
-		reason: string;
+  /**
+   * 例如「進入訴訟，延長到裁判確定後 3 個月」，1 到 2000 字，存在延長的那一列。
+   *
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
 
-		/**
-		 * @generated from field: string etag = 4;
-		 */
-		etag: string;
-	};
+  /**
+   * @generated from field: string etag = 4;
+   */
+  etag: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldRequest.
  * Use `create(ExtendAuthorityOrderHoldRequestSchema)` to create a new message.
  */
-export const ExtendAuthorityOrderHoldRequestSchema: GenMessage<ExtendAuthorityOrderHoldRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 15);
+export const ExtendAuthorityOrderHoldRequestSchema: GenMessage<ExtendAuthorityOrderHoldRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 15);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldResponse
  */
-export type ExtendAuthorityOrderHoldResponse =
-	Message<"hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
-		 */
-		order?: AuthorityOrder | undefined;
-	};
+export type ExtendAuthorityOrderHoldResponse = Message<"hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
+   */
+  order?: AuthorityOrder | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ExtendAuthorityOrderHoldResponse.
  * Use `create(ExtendAuthorityOrderHoldResponseSchema)` to create a new message.
  */
-export const ExtendAuthorityOrderHoldResponseSchema: GenMessage<ExtendAuthorityOrderHoldResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 16);
+export const ExtendAuthorityOrderHoldResponseSchema: GenMessage<ExtendAuthorityOrderHoldResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 16);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeRequest
  */
-export type RecordAuthorityTargetNoticeRequest =
-	Message<"hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type RecordAuthorityTargetNoticeRequest = Message<"hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: int32 target_position = 2;
-		 */
-		targetPosition: number;
+  /**
+   * @generated from field: int32 target_position = 2;
+   */
+  targetPosition: number;
 
-		/**
-		 * 只能是 NOTIFIED 或新的 WITHHELD（寫新的 recheck_date），而且對象目前的告知必須是 WITHHELD（來函完成之後才能記）。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityTargetNotice notice = 3;
-		 */
-		notice?: AuthorityTargetNotice | undefined;
+  /**
+   * 只能是 NOTIFIED 或新的 WITHHELD（寫新的 recheck_date），而且對象目前的告知必須是 WITHHELD（來函完成之後才能記）。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityTargetNotice notice = 3;
+   */
+  notice?: AuthorityTargetNotice | undefined;
 
-		/**
-		 * @generated from field: string etag = 4;
-		 */
-		etag: string;
-	};
+  /**
+   * @generated from field: string etag = 4;
+   */
+  etag: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeRequest.
  * Use `create(RecordAuthorityTargetNoticeRequestSchema)` to create a new message.
  */
-export const RecordAuthorityTargetNoticeRequestSchema: GenMessage<RecordAuthorityTargetNoticeRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 17);
+export const RecordAuthorityTargetNoticeRequestSchema: GenMessage<RecordAuthorityTargetNoticeRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 17);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeResponse
  */
-export type RecordAuthorityTargetNoticeResponse =
-	Message<"hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
-		 */
-		order?: AuthorityOrder | undefined;
-	};
+export type RecordAuthorityTargetNoticeResponse = Message<"hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
+   */
+  order?: AuthorityOrder | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.RecordAuthorityTargetNoticeResponse.
  * Use `create(RecordAuthorityTargetNoticeResponseSchema)` to create a new message.
  */
-export const RecordAuthorityTargetNoticeResponseSchema: GenMessage<RecordAuthorityTargetNoticeResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 18);
+export const RecordAuthorityTargetNoticeResponseSchema: GenMessage<RecordAuthorityTargetNoticeResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 18);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderRequest
  */
-export type RevokeAuthorityOrderRequest =
-	Message<"hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type RevokeAuthorityOrderRequest = Message<"hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * 撤銷的原因（例如哪裡登記錯了），1 到 2000 字。
-		 *
-		 * @generated from field: string reason = 2;
-		 */
-		reason: string;
+  /**
+   * 撤銷的原因（例如哪裡登記錯了），1 到 2000 字。
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
 
-		/**
-		 * 讀到的來函 etag。
-		 *
-		 * @generated from field: string etag = 3;
-		 */
-		etag: string;
-	};
+  /**
+   * 讀到的來函 etag。
+   *
+   * @generated from field: string etag = 3;
+   */
+  etag: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderRequest.
  * Use `create(RevokeAuthorityOrderRequestSchema)` to create a new message.
  */
-export const RevokeAuthorityOrderRequestSchema: GenMessage<RevokeAuthorityOrderRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 19);
+export const RevokeAuthorityOrderRequestSchema: GenMessage<RevokeAuthorityOrderRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 19);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderResponse
  */
-export type RevokeAuthorityOrderResponse =
-	Message<"hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
-		 */
-		order?: AuthorityOrder | undefined;
+export type RevokeAuthorityOrderResponse = Message<"hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.AuthorityOrder order = 1;
+   */
+  order?: AuthorityOrder | undefined;
 
-		/**
-		 * 這份來函之前已由同一位管理員撤銷：order 是目前的紀錄，這次的輸入沒有寫入。
-		 *
-		 * @generated from field: bool already_revoked = 2;
-		 */
-		alreadyRevoked: boolean;
-	};
+  /**
+   * 這份來函之前已由同一位管理員撤銷：order 是目前的紀錄，這次的輸入沒有寫入。
+   *
+   * @generated from field: bool already_revoked = 2;
+   */
+  alreadyRevoked: boolean;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.RevokeAuthorityOrderResponse.
  * Use `create(RevokeAuthorityOrderResponseSchema)` to create a new message.
  */
-export const RevokeAuthorityOrderResponseSchema: GenMessage<RevokeAuthorityOrderResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 20);
+export const RevokeAuthorityOrderResponseSchema: GenMessage<RevokeAuthorityOrderResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 20);
 
 /**
  * AuthorityOrderKind 是來函要平台做的事。
@@ -927,44 +870,43 @@ export const RevokeAuthorityOrderResponseSchema: GenMessage<RevokeAuthorityOrder
  * @generated from enum hawkr.admin.seller.v1alpha1.AuthorityOrderKind
  */
 export enum AuthorityOrderKind {
-	/**
-	 * @generated from enum value: AUTHORITY_ORDER_KIND_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: AUTHORITY_ORDER_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 限制或移除商品（食安法草案第 43-1 條、食藥署請下架）。商品限制措施在 B4；在那之前處理方式寫在完成的處理摘要。
-	 *
-	 * @generated from enum value: AUTHORITY_ORDER_KIND_RESTRICT_PRODUCT = 1;
-	 */
-	RESTRICT_PRODUCT = 1,
+  /**
+   * 限制或移除商品（食安法草案第 43-1 條、食藥署請下架）。商品限制措施在 B4；在那之前處理方式寫在完成的處理摘要。
+   *
+   * @generated from enum value: AUTHORITY_ORDER_KIND_RESTRICT_PRODUCT = 1;
+   */
+  RESTRICT_PRODUCT = 1,
 
-	/**
-	 * 調取資料（詐欺犯罪危害防制條例第 37 條第 2 項：三日內提供，並保存六個月）。
-	 *
-	 * @generated from enum value: AUTHORITY_ORDER_KIND_DATA_REQUEST = 2;
-	 */
-	DATA_REQUEST = 2,
+  /**
+   * 調取資料（詐欺犯罪危害防制條例第 37 條第 2 項：三日內提供，並保存六個月）。
+   *
+   * @generated from enum value: AUTHORITY_ORDER_KIND_DATA_REQUEST = 2;
+   */
+  DATA_REQUEST = 2,
 
-	/**
-	 * 暫停帳號（同條例第 36 條第 3 項）。
-	 *
-	 * @generated from enum value: AUTHORITY_ORDER_KIND_SUSPEND_ACCOUNT = 3;
-	 */
-	SUSPEND_ACCOUNT = 3,
+  /**
+   * 暫停帳號（同條例第 36 條第 3 項）。
+   *
+   * @generated from enum value: AUTHORITY_ORDER_KIND_SUSPEND_ACCOUNT = 3;
+   */
+  SUSPEND_ACCOUNT = 3,
 
-	/**
-	 * @generated from enum value: AUTHORITY_ORDER_KIND_OTHER = 4;
-	 */
-	OTHER = 4,
+  /**
+   * @generated from enum value: AUTHORITY_ORDER_KIND_OTHER = 4;
+   */
+  OTHER = 4,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.AuthorityOrderKind.
  */
-export const AuthorityOrderKindSchema: GenEnum<AuthorityOrderKind> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 0);
+export const AuthorityOrderKindSchema: GenEnum<AuthorityOrderKind> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 0);
 
 /**
  * AuthorityOrderState 由伺服器推導（完成時間有沒有值）。
@@ -972,39 +914,38 @@ export const AuthorityOrderKindSchema: GenEnum<AuthorityOrderKind> =
  * @generated from enum hawkr.admin.seller.v1alpha1.AuthorityOrderState
  */
 export enum AuthorityOrderState {
-	/**
-	 * @generated from enum value: AUTHORITY_ORDER_STATE_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: AUTHORITY_ORDER_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 處理中。
-	 *
-	 * @generated from enum value: AUTHORITY_ORDER_STATE_OPEN = 1;
-	 */
-	OPEN = 1,
+  /**
+   * 處理中。
+   *
+   * @generated from enum value: AUTHORITY_ORDER_STATE_OPEN = 1;
+   */
+  OPEN = 1,
 
-	/**
-	 * 已完成（終態；保存期限不因完成而解除）。
-	 *
-	 * @generated from enum value: AUTHORITY_ORDER_STATE_COMPLETED = 2;
-	 */
-	COMPLETED = 2,
+  /**
+   * 已完成（終態；保存期限不因完成而解除）。
+   *
+   * @generated from enum value: AUTHORITY_ORDER_STATE_COMPLETED = 2;
+   */
+  COMPLETED = 2,
 
-	/**
-	 * 已撤銷登記（登記錯誤，終態）：保存解除，不在處理中，不能再當作措施的來源；紀錄保留。
-	 *
-	 * @generated from enum value: AUTHORITY_ORDER_STATE_REVOKED = 3;
-	 */
-	REVOKED = 3,
+  /**
+   * 已撤銷登記（登記錯誤，終態）：保存解除，不在處理中，不能再當作措施的來源；紀錄保留。
+   *
+   * @generated from enum value: AUTHORITY_ORDER_STATE_REVOKED = 3;
+   */
+  REVOKED = 3,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.AuthorityOrderState.
  */
-export const AuthorityOrderStateSchema: GenEnum<AuthorityOrderState> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 1);
+export const AuthorityOrderStateSchema: GenEnum<AuthorityOrderState> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 1);
 
 /**
  * AuthorityOrderUnavailableReason 是此刻不能對來函（或它的一個對象）做某個動作的原因（AuthorityOrderUnavailability.reason），依優先序排列。
@@ -1012,39 +953,38 @@ export const AuthorityOrderStateSchema: GenEnum<AuthorityOrderState> =
  * @generated from enum hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailableReason
  */
 export enum AuthorityOrderUnavailableReason {
-	/**
-	 * @generated from enum value: AUTHORITY_ORDER_UNAVAILABLE_REASON_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: AUTHORITY_ORDER_UNAVAILABLE_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 來函已撤銷登記。
-	 *
-	 * @generated from enum value: AUTHORITY_ORDER_UNAVAILABLE_REASON_REVOKED = 1;
-	 */
-	REVOKED = 1,
+  /**
+   * 來函已撤銷登記。
+   *
+   * @generated from enum value: AUTHORITY_ORDER_UNAVAILABLE_REASON_REVOKED = 1;
+   */
+  REVOKED = 1,
 
-	/**
-	 * 來函已完成。
-	 *
-	 * @generated from enum value: AUTHORITY_ORDER_UNAVAILABLE_REASON_COMPLETED = 2;
-	 */
-	COMPLETED = 2,
+  /**
+   * 來函已完成。
+   *
+   * @generated from enum value: AUTHORITY_ORDER_UNAVAILABLE_REASON_COMPLETED = 2;
+   */
+  COMPLETED = 2,
 
-	/**
-	 * 這個對象目前不是暫不告知（來函還沒完成所以還沒有告知，或已經告知、由措施告知）。
-	 *
-	 * @generated from enum value: AUTHORITY_ORDER_UNAVAILABLE_REASON_NOTICE_NOT_WITHHELD = 3;
-	 */
-	NOTICE_NOT_WITHHELD = 3,
+  /**
+   * 這個對象目前不是暫不告知（來函還沒完成所以還沒有告知，或已經告知、由措施告知）。
+   *
+   * @generated from enum value: AUTHORITY_ORDER_UNAVAILABLE_REASON_NOTICE_NOT_WITHHELD = 3;
+   */
+  NOTICE_NOT_WITHHELD = 3,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailableReason.
  */
-export const AuthorityOrderUnavailableReasonSchema: GenEnum<AuthorityOrderUnavailableReason> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 2);
+export const AuthorityOrderUnavailableReasonSchema: GenEnum<AuthorityOrderUnavailableReason> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 2);
 
 /**
  * AuthorityStoreCoverage 是保存對指名範圍內某一家店的涵蓋狀態（伺服器推導，逐家列出，不聚合）。
@@ -1052,53 +992,52 @@ export const AuthorityOrderUnavailableReasonSchema: GenEnum<AuthorityOrderUnavai
  * @generated from enum hawkr.admin.seller.v1alpha1.AuthorityStoreCoverage
  */
 export enum AuthorityStoreCoverage {
-	/**
-	 * @generated from enum value: AUTHORITY_STORE_COVERAGE_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: AUTHORITY_STORE_COVERAGE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 保存中：保存期限還沒到，這家店的個資不會被清理。
-	 *
-	 * @generated from enum value: AUTHORITY_STORE_COVERAGE_HELD = 1;
-	 */
-	HELD = 1,
+  /**
+   * 保存中：保存期限還沒到，這家店的個資不會被清理。
+   *
+   * @generated from enum value: AUTHORITY_STORE_COVERAGE_HELD = 1;
+   */
+  HELD = 1,
 
-	/**
-	 * 登記當下（伺服器鎖住店家列之後讀到）這家店的個資已依保留期限清除：登記太晚，要回覆機關「資料已依保留期限刪除」。
-	 *
-	 * @generated from enum value: AUTHORITY_STORE_COVERAGE_PURGED_BEFORE_REGISTRATION = 2;
-	 */
-	PURGED_BEFORE_REGISTRATION = 2,
+  /**
+   * 登記當下（伺服器鎖住店家列之後讀到）這家店的個資已依保留期限清除：登記太晚，要回覆機關「資料已依保留期限刪除」。
+   *
+   * @generated from enum value: AUTHORITY_STORE_COVERAGE_PURGED_BEFORE_REGISTRATION = 2;
+   */
+  PURGED_BEFORE_REGISTRATION = 2,
 
-	/**
-	 * 保存期限已過，這家店的個資還沒被清理（個資清掉之後不會是這個值）。
-	 *
-	 * @generated from enum value: AUTHORITY_STORE_COVERAGE_HOLD_ENDED = 3;
-	 */
-	HOLD_ENDED = 3,
+  /**
+   * 保存期限已過，這家店的個資還沒被清理（個資清掉之後不會是這個值）。
+   *
+   * @generated from enum value: AUTHORITY_STORE_COVERAGE_HOLD_ENDED = 3;
+   */
+  HOLD_ENDED = 3,
 
-	/**
-	 * 登記之後、保存期限已過時，這家店的個資已依保留期限清除；之後即使延長保存，清掉的資料也回不來，所以與目前的保存是否有效無關。
-	 *
-	 * @generated from enum value: AUTHORITY_STORE_COVERAGE_PURGED_AFTER_HOLD_ENDED = 4;
-	 */
-	PURGED_AFTER_HOLD_ENDED = 4,
+  /**
+   * 登記之後、保存期限已過時，這家店的個資已依保留期限清除；之後即使延長保存，清掉的資料也回不來，所以與目前的保存是否有效無關。
+   *
+   * @generated from enum value: AUTHORITY_STORE_COVERAGE_PURGED_AFTER_HOLD_ENDED = 4;
+   */
+  PURGED_AFTER_HOLD_ENDED = 4,
 
-	/**
-	 * 來函已撤銷登記，保存在撤銷時解除（保存期限可能還沒到，所以不是「保存期限已過」）；與個資是否已清理無關，只有登記當下就已清理的店家仍是 PURGED_BEFORE_REGISTRATION。
-	 *
-	 * @generated from enum value: AUTHORITY_STORE_COVERAGE_HOLD_RELEASED_BY_REVOCATION = 5;
-	 */
-	HOLD_RELEASED_BY_REVOCATION = 5,
+  /**
+   * 來函已撤銷登記，保存在撤銷時解除（保存期限可能還沒到，所以不是「保存期限已過」）；與個資是否已清理無關，只有登記當下就已清理的店家仍是 PURGED_BEFORE_REGISTRATION。
+   *
+   * @generated from enum value: AUTHORITY_STORE_COVERAGE_HOLD_RELEASED_BY_REVOCATION = 5;
+   */
+  HOLD_RELEASED_BY_REVOCATION = 5,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.AuthorityStoreCoverage.
  */
-export const AuthorityStoreCoverageSchema: GenEnum<AuthorityStoreCoverage> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 3);
+export const AuthorityStoreCoverageSchema: GenEnum<AuthorityStoreCoverage> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 3);
 
 /**
  * AuthorityHoldExtensionCause 是保存期限被延長的原因。
@@ -1106,32 +1045,31 @@ export const AuthorityStoreCoverageSchema: GenEnum<AuthorityStoreCoverage> =
  * @generated from enum hawkr.admin.seller.v1alpha1.AuthorityHoldExtensionCause
  */
 export enum AuthorityHoldExtensionCause {
-	/**
-	 * @generated from enum value: AUTHORITY_HOLD_EXTENSION_CAUSE_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: AUTHORITY_HOLD_EXTENSION_CAUSE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 管理員延長（例如進入訴訟，延長到裁判確定後 3 個月）。
-	 *
-	 * @generated from enum value: AUTHORITY_HOLD_EXTENSION_CAUSE_ADMIN = 1;
-	 */
-	ADMIN = 1,
+  /**
+   * 管理員延長（例如進入訴訟，延長到裁判確定後 3 個月）。
+   *
+   * @generated from enum value: AUTHORITY_HOLD_EXTENSION_CAUSE_ADMIN = 1;
+   */
+  ADMIN = 1,
 
-	/**
-	 * 調取資料的來函完成時，依提供資料的時間自動延到「提供之後 6 個月」（取收文與提供兩者較晚的）。
-	 *
-	 * @generated from enum value: AUTHORITY_HOLD_EXTENSION_CAUSE_DATA_PROVIDED = 2;
-	 */
-	DATA_PROVIDED = 2,
+  /**
+   * 調取資料的來函完成時，依提供資料的時間自動延到「提供之後 6 個月」（取收文與提供兩者較晚的）。
+   *
+   * @generated from enum value: AUTHORITY_HOLD_EXTENSION_CAUSE_DATA_PROVIDED = 2;
+   */
+  DATA_PROVIDED = 2,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.AuthorityHoldExtensionCause.
  */
-export const AuthorityHoldExtensionCauseSchema: GenEnum<AuthorityHoldExtensionCause> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 4);
+export const AuthorityHoldExtensionCauseSchema: GenEnum<AuthorityHoldExtensionCause> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 4);
 
 /**
  * AuthorityTargetNoticeKind 是被指名者的告知方式（DSA 9(5)、10(5) 的基準，機關要求時可以延後告知）。
@@ -1139,38 +1077,38 @@ export const AuthorityHoldExtensionCauseSchema: GenEnum<AuthorityHoldExtensionCa
  * @generated from enum hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeKind
  */
 export enum AuthorityTargetNoticeKind {
-	/**
-	 * @generated from enum value: AUTHORITY_TARGET_NOTICE_KIND_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: AUTHORITY_TARGET_NOTICE_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 已告知：必填 notify_time（告知的時間，收文之後、不晚於現在），note 寫方式。
-	 *
-	 * @generated from enum value: AUTHORITY_TARGET_NOTICE_KIND_NOTIFIED = 1;
-	 */
-	NOTIFIED = 1,
+  /**
+   * 已告知：必填 notify_time（告知的時間，收文之後、不晚於現在），note 寫方式。
+   *
+   * @generated from enum value: AUTHORITY_TARGET_NOTICE_KIND_NOTIFIED = 1;
+   */
+  NOTIFIED = 1,
 
-	/**
-	 * 機關要求暫不告知（例如偵查不公開）：必填 recheck_date（向機關確認能否告知的日期），到期進待辦「告知被指名者」；之後以
-	 * RecordAuthorityTargetNotice 改成 NOTIFIED 或寫新的 recheck_date（每次改變留歷史）。
-	 *
-	 * @generated from enum value: AUTHORITY_TARGET_NOTICE_KIND_WITHHELD = 2;
-	 */
-	WITHHELD = 2,
+  /**
+   * 機關要求暫不告知（例如偵查不公開）：必填 recheck_date（向機關確認能否告知的日期），到期進待辦「告知被指名者」；之後以
+   * RecordAuthorityTargetNotice 改成 NOTIFIED 或寫新的 recheck_date（每次改變留歷史）。
+   *
+   * @generated from enum value: AUTHORITY_TARGET_NOTICE_KIND_WITHHELD = 2;
+   */
+  WITHHELD = 2,
 
-	/**
-	 * 由措施告知：只限「暫停帳號」「限制或移除商品」的來函，而且完成（或改告知）時這個對象已有這筆來函導出的措施
-	 * （伺服器以 ListMeasures(source_authority_order_id) 的同一個定義驗證）；措施的理由書就是告知。「調取資料」與「其他」不能選。
-	 *
-	 * @generated from enum value: AUTHORITY_TARGET_NOTICE_KIND_MEASURE_IS_NOTICE = 3;
-	 */
-	MEASURE_IS_NOTICE = 3,
+  /**
+   * 由措施告知：只限「暫停帳號」「限制或移除商品」的來函，而且完成（或改告知）時這個對象已有這筆來函導出的措施
+   * （伺服器以 ListMeasures(source_authority_order_id) 的同一個定義驗證）；措施的理由書就是告知。「調取資料」與「其他」不能選。
+   *
+   * @generated from enum value: AUTHORITY_TARGET_NOTICE_KIND_MEASURE_IS_NOTICE = 3;
+   */
+  MEASURE_IS_NOTICE = 3,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeKind.
  */
-export const AuthorityTargetNoticeKindSchema: GenEnum<AuthorityTargetNoticeKind> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 5);
+export const AuthorityTargetNoticeKindSchema: GenEnum<AuthorityTargetNoticeKind> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_authority_order, 5);
+

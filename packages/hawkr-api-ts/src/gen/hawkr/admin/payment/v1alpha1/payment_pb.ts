@@ -6,419 +6,364 @@
 // （store_id）；賣家自己的收款帳戶讀取與開通 session 留在 SellerAppService（seller 確認店家擁有者之後呼叫 payment）。狀態與收件方式的列舉沿用
 // hawkr.payment.v1alpha1 的定義（賣家與後台看到同一組值）。
 
-import type { JsonObject, Message } from "@bufbuild/protobuf";
-import type {
-	GenFile,
-	GenMessage,
-	GenService,
-} from "@bufbuild/protobuf/codegenv2";
-import {
-	fileDesc,
-	messageDesc,
-	serviceDesc,
-} from "@bufbuild/protobuf/codegenv2";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import {
-	file_google_protobuf_struct,
-	file_google_protobuf_timestamp,
-} from "@bufbuild/protobuf/wkt";
+import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "../../../payment/v1alpha1/payment_pb";
+import { file_hawkr_payment_v1alpha1_payment } from "../../../payment/v1alpha1/payment_pb";
 import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_struct, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Money } from "../../../../google/type/money_pb";
 import { file_google_type_money } from "../../../../google/type/money_pb";
-import type {
-	PaymentAccountStatus,
-	PaymentAnomalyKind,
-	PaymentAnomalyOutcome,
-	PaymentAnomalyResolutionReason,
-	PaymentMovementKind,
-	PaymentMovementStatus,
-	PaymentRefundStatus,
-	PaymentStatus,
-	RequirementCollection,
-	SettlementBlockedReason,
-} from "../../../payment/v1alpha1/payment_pb";
-import { file_hawkr_payment_v1alpha1_payment } from "../../../payment/v1alpha1/payment_pb";
+import type { JsonObject, Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/admin/payment/v1alpha1/payment.proto.
  */
-export const file_hawkr_admin_payment_v1alpha1_payment: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CipoYXdrci9hZG1pbi9wYXltZW50L3YxYWxwaGExL3BheW1lbnQucHJvdG8SHGhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEijAYKDlBheW1lbnRBY2NvdW50EhAKCHN0b3JlX2lkGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEhsKE2V4dGVybmFsX2FjY291bnRfaWQYAyABKAkSPAoGc3RhdHVzGAQgASgOMiwuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudFN0YXR1cxJNChZyZXF1aXJlbWVudF9jb2xsZWN0aW9uGAUgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5SZXF1aXJlbWVudENvbGxlY3Rpb24SGAoQdHJhbnNmZXJzX2FjdGl2ZRgGIAEoCBIWCg5wYXlvdXRzX2FjdGl2ZRgHIAEoCBItCgxyZXF1aXJlbWVudHMYCCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhUKDXN0YXR1c19yZWFzb24YCSABKAkSLgoKZmV0Y2hfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNgoSY3JlYXRlX2ZhaWxlZF90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtjcmVhdGVfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLdXBkYXRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEnB1cmdlX2Jsb2NrZWRfdGltZRgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHAoUcHVyZ2VfYmxvY2tlZF9yZWFzb24YDyABKAkSGQoRY3JlYXRlX3VucmVzb2x2ZWQYECABKAgSNgoScHVyZ2VfcGVuZGluZ190aW1lGBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIcChRwdXJnZV9yZXBsYXlfcGVuZGluZxgSIAEoCBIjCht3YWl0aW5nX2FjY291bnRfb3JkZXJfY291bnQYEyABKAMiMQoYR2V0UGF5bWVudEFjY291bnRSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiWgoZR2V0UGF5bWVudEFjY291bnRSZXNwb25zZRI9CgdhY2NvdW50GAEgASgLMiwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudCI1ChxSZWZyZXNoUGF5bWVudEFjY291bnRSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiXgodUmVmcmVzaFBheW1lbnRBY2NvdW50UmVzcG9uc2USPQoHYWNjb3VudBgBIAEoCzIsLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFjY291bnQiZwogUmV0cnlQYXltZW50QWNjb3VudENyZWF0ZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAhIsCh9hY2tub3dsZWRnZV9ub19wcm92aWRlcl9hY2NvdW50GAIgASgIQgPgQQEiYgohUmV0cnlQYXltZW50QWNjb3VudENyZWF0ZVJlc3BvbnNlEj0KB2FjY291bnQYASABKAsyLC5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRBY2NvdW50IjgKH1JldHJ5UGF5bWVudEFjY291bnRQdXJnZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiJhCiBSZXRyeVBheW1lbnRBY2NvdW50UHVyZ2VSZXNwb25zZRI9CgdhY2NvdW50GAEgASgLMiwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudCI7CiJEZWxldGVQYXltZW50QWNjb3VudE1hcHBpbmdSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiJQojRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVzcG9uc2UiZwoMUGF5bWVudE9yZGVyEg8KAmlkGAEgASgJQgPgQQgSEAoIb3JkZXJfbm8YAiABKAkSEAoIc3RvcmVfaWQYAyABKAkSIgoGYW1vdW50GAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkizwMKB1BheW1lbnQSDwoCaWQYASABKAlCA+BBCBIQCghidXllcl9pZBgEIAEoCRIiCgZhbW91bnQYBSABKAsyEi5nb29nbGUudHlwZS5Nb25leRIQCghwcm92aWRlchgGIAEoCRI1CgZzdGF0dXMYByABKA4yJS5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRTdGF0dXMSGwoTZXh0ZXJuYWxfcGF5bWVudF9pZBgIIAEoCRItCglwYWlkX3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmxhc3RfZXJyb3IYCiABKAkSFgoOZmFpbHVyZV9yZWFzb24YCyABKAkSLwoLY3JlYXRlX3RpbWUYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3VwZGF0ZV90aW1lGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI6CgZvcmRlcnMYDiADKAsyKi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRPcmRlckoECAIQA0oECAMQBFIIb3JkZXJfbm9SCHN0b3JlX2lkIqkDCg9QYXltZW50TW92ZW1lbnQSDwoCaWQYASABKAlCA+BBCBISCgpwYXltZW50X2lkGAIgASgJEhgKEHBheW1lbnRfb3JkZXJfaWQYAyABKAkSEAoIb3JkZXJfbm8YBCABKAkSEAoIc3RvcmVfaWQYBSABKAkSOQoEa2luZBgGIAEoDjIrLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50S2luZBIaChJ0YXJnZXRfbW92ZW1lbnRfaWQYByABKAkSIgoGYW1vdW50GAggASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkSPQoGc3RhdHVzGAkgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50TW92ZW1lbnRTdGF0dXMSEwoLZXh0ZXJuYWxfaWQYCiABKAkSFgoOZmFpbHVyZV9yZWFzb24YCyABKAkSGwoTcHJvdmlkZXJfZXJyb3JfY29kZRgMIAEoCRIvCgtjcmVhdGVfdGltZRgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiyQIKDVBheW1lbnRSZWZ1bmQSDwoCaWQYASABKAlCA+BBCBISCgpwYXltZW50X2lkGAIgASgJEhAKCG9yZGVyX25vGAMgASgJEiIKBmFtb3VudBgEIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5EgwKBGF1dG8YBSABKAgSOwoGc3RhdHVzGAYgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kU3RhdHVzEhoKEmV4dGVybmFsX3JlZnVuZF9pZBgHIAEoCRIWCg5mYWlsdXJlX3JlYXNvbhgIIAEoCRITCgtyZXF1ZXN0X2tleRgJIAEoCRIvCgtjcmVhdGVfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQcGF5bWVudF9vcmRlcl9pZBgLIAEoCSKVAQoTTGlzdFBheW1lbnRzUmVxdWVzdBI6CgZzdGF0dXMYASABKA4yJS5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRTdGF0dXNIAIgBARIQCghvcmRlcl9ubxgCIAEoCRIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCUIJCgdfc3RhdHVzImgKFExpc3RQYXltZW50c1Jlc3BvbnNlEjcKCHBheW1lbnRzGAEgAygLMiUuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLuAQobTGlzdFBheW1lbnRNb3ZlbWVudHNSZXF1ZXN0EkIKBnN0YXR1cxgBIAEoDjItLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50U3RhdHVzSACIAQESPgoEa2luZBgCIAEoDjIrLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50S2luZEgBiAEBEhAKCG9yZGVyX25vGAMgASgJEhEKCXBhZ2Vfc2l6ZRgEIAEoBRISCgpwYWdlX3Rva2VuGAUgASgJQgkKB19zdGF0dXNCBwoFX2tpbmQieQocTGlzdFBheW1lbnRNb3ZlbWVudHNSZXNwb25zZRJACgltb3ZlbWVudHMYASADKAsyLS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRNb3ZlbWVudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAki+gIKEUJsb2NrZWRTZXR0bGVtZW50Eh0KEHBheW1lbnRfb3JkZXJfaWQYASABKAlCA+BBCBIQCghvcmRlcl9ubxgCIAEoCRIQCghzdG9yZV9pZBgDIAEoCRISCgpwYXltZW50X2lkGAQgASgJEj8KBnJlYXNvbhgFIAEoDjIvLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuU2V0dGxlbWVudEJsb2NrZWRSZWFzb24SMAoMYmxvY2tlZF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuChJvdXRzdGFuZGluZ19hbW91bnQYByABKAsyEi5nb29nbGUudHlwZS5Nb25leRJRChVsYXN0X3JlZnVzZWRfbW92ZW1lbnQYCCABKAsyLS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRNb3ZlbWVudEgAiAEBQhgKFl9sYXN0X3JlZnVzZWRfbW92ZW1lbnQiqQEKHUxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXF1ZXN0EkQKBnJlYXNvbhgBIAEoDjIvLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuU2V0dGxlbWVudEJsb2NrZWRSZWFzb25IAIgBARIQCghvcmRlcl9ubxgCIAEoCRIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCUIJCgdfcmVhc29uIn8KHkxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXNwb25zZRJECgtzZXR0bGVtZW50cxgBIAMoCzIvLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuQmxvY2tlZFNldHRsZW1lbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIk8KG1JldHJ5T3JkZXJTZXR0bGVtZW50UmVxdWVzdBIdChBwYXltZW50X29yZGVyX2lkGAEgASgJQgPgQQISEQoEbm90ZRgCIAEoCUID4EECIh4KHFJldHJ5T3JkZXJTZXR0bGVtZW50UmVzcG9uc2UitwEKGUxpc3RQYXltZW50UmVmdW5kc1JlcXVlc3QSQAoGc3RhdHVzGAEgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kU3RhdHVzSACIAQESEAoIb3JkZXJfbm8YAiABKAkSFAoMYW5vbWFseV9vbmx5GAMgASgIEhEKCXBhZ2Vfc2l6ZRgEIAEoBRISCgpwYWdlX3Rva2VuGAUgASgJQgkKB19zdGF0dXMicwoaTGlzdFBheW1lbnRSZWZ1bmRzUmVzcG9uc2USPAoHcmVmdW5kcxgBIAMoCzIrLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudFJlZnVuZBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiqgIKHFJlc29sdmVQYXltZW50QW5vbWFseVJlcXVlc3QSPQoEa2luZBgBIAEoDjIqLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFub21hbHlLaW5kQgPgQQISDwoCaWQYAiABKAlCA+BBAhJDCgdvdXRjb21lGAMgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QW5vbWFseU91dGNvbWVCA+BBAhIVCghldmlkZW5jZRgEIAEoCUID4EEBEksKBnJlYXNvbhgFIAEoDjI2Lmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFub21hbHlSZXNvbHV0aW9uUmVhc29uQgPgQQISEQoEbm90ZRgGIAEoCUID4EECIh8KHVJlc29sdmVQYXltZW50QW5vbWFseVJlc3BvbnNlMvIMChNQYXltZW50QWRtaW5TZXJ2aWNlEokBChFHZXRQYXltZW50QWNjb3VudBI2Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuR2V0UGF5bWVudEFjY291bnRSZXF1ZXN0GjcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5HZXRQYXltZW50QWNjb3VudFJlc3BvbnNlIgOQAgESkAEKFVJlZnJlc2hQYXltZW50QWNjb3VudBI6Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVxdWVzdBo7Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVzcG9uc2USnAEKGVJldHJ5UGF5bWVudEFjY291bnRDcmVhdGUSPi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5UGF5bWVudEFjY291bnRDcmVhdGVSZXF1ZXN0Gj8uaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5SZXRyeVBheW1lbnRBY2NvdW50Q3JlYXRlUmVzcG9uc2USmQEKGFJldHJ5UGF5bWVudEFjY291bnRQdXJnZRI9Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVxdWVzdBo+Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVzcG9uc2USogEKG0RlbGV0ZVBheW1lbnRBY2NvdW50TWFwcGluZxJALmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVxdWVzdBpBLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVzcG9uc2USegoMTGlzdFBheW1lbnRzEjEuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXF1ZXN0GjIuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXNwb25zZSIDkAIBEpIBChRMaXN0UGF5bWVudE1vdmVtZW50cxI5Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuTGlzdFBheW1lbnRNb3ZlbWVudHNSZXF1ZXN0GjouaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudE1vdmVtZW50c1Jlc3BvbnNlIgOQAgESmAEKFkxpc3RCbG9ja2VkU2V0dGxlbWVudHMSOy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLkxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXF1ZXN0GjwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0QmxvY2tlZFNldHRsZW1lbnRzUmVzcG9uc2UiA5ACARKNAQoUUmV0cnlPcmRlclNldHRsZW1lbnQSOS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5T3JkZXJTZXR0bGVtZW50UmVxdWVzdBo6Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlPcmRlclNldHRsZW1lbnRSZXNwb25zZRKMAQoSTGlzdFBheW1lbnRSZWZ1bmRzEjcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudFJlZnVuZHNSZXF1ZXN0GjguaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudFJlZnVuZHNSZXNwb25zZSIDkAIBEpABChVSZXNvbHZlUGF5bWVudEFub21hbHkSOi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlc29sdmVQYXltZW50QW5vbWFseVJlcXVlc3QaOy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlc29sdmVQYXltZW50QW5vbWFseVJlc3BvbnNlYgZwcm90bzM",
-		[
-			file_hawkr_payment_v1alpha1_payment,
-			file_google_api_field_behavior,
-			file_google_protobuf_struct,
-			file_google_protobuf_timestamp,
-			file_google_type_money,
-		],
-	);
+export const file_hawkr_admin_payment_v1alpha1_payment: GenFile = /*@__PURE__*/
+  fileDesc("CipoYXdrci9hZG1pbi9wYXltZW50L3YxYWxwaGExL3BheW1lbnQucHJvdG8SHGhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEijAYKDlBheW1lbnRBY2NvdW50EhAKCHN0b3JlX2lkGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEhsKE2V4dGVybmFsX2FjY291bnRfaWQYAyABKAkSPAoGc3RhdHVzGAQgASgOMiwuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudFN0YXR1cxJNChZyZXF1aXJlbWVudF9jb2xsZWN0aW9uGAUgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5SZXF1aXJlbWVudENvbGxlY3Rpb24SGAoQdHJhbnNmZXJzX2FjdGl2ZRgGIAEoCBIWCg5wYXlvdXRzX2FjdGl2ZRgHIAEoCBItCgxyZXF1aXJlbWVudHMYCCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhUKDXN0YXR1c19yZWFzb24YCSABKAkSLgoKZmV0Y2hfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNgoSY3JlYXRlX2ZhaWxlZF90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtjcmVhdGVfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLdXBkYXRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEnB1cmdlX2Jsb2NrZWRfdGltZRgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHAoUcHVyZ2VfYmxvY2tlZF9yZWFzb24YDyABKAkSGQoRY3JlYXRlX3VucmVzb2x2ZWQYECABKAgSNgoScHVyZ2VfcGVuZGluZ190aW1lGBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIcChRwdXJnZV9yZXBsYXlfcGVuZGluZxgSIAEoCBIjCht3YWl0aW5nX2FjY291bnRfb3JkZXJfY291bnQYEyABKAMiMQoYR2V0UGF5bWVudEFjY291bnRSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiWgoZR2V0UGF5bWVudEFjY291bnRSZXNwb25zZRI9CgdhY2NvdW50GAEgASgLMiwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudCI1ChxSZWZyZXNoUGF5bWVudEFjY291bnRSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiXgodUmVmcmVzaFBheW1lbnRBY2NvdW50UmVzcG9uc2USPQoHYWNjb3VudBgBIAEoCzIsLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFjY291bnQiZwogUmV0cnlQYXltZW50QWNjb3VudENyZWF0ZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAhIsCh9hY2tub3dsZWRnZV9ub19wcm92aWRlcl9hY2NvdW50GAIgASgIQgPgQQEiYgohUmV0cnlQYXltZW50QWNjb3VudENyZWF0ZVJlc3BvbnNlEj0KB2FjY291bnQYASABKAsyLC5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRBY2NvdW50IjgKH1JldHJ5UGF5bWVudEFjY291bnRQdXJnZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiJhCiBSZXRyeVBheW1lbnRBY2NvdW50UHVyZ2VSZXNwb25zZRI9CgdhY2NvdW50GAEgASgLMiwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudCI7CiJEZWxldGVQYXltZW50QWNjb3VudE1hcHBpbmdSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiJQojRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVzcG9uc2UiZwoMUGF5bWVudE9yZGVyEg8KAmlkGAEgASgJQgPgQQgSEAoIb3JkZXJfbm8YAiABKAkSEAoIc3RvcmVfaWQYAyABKAkSIgoGYW1vdW50GAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkizwMKB1BheW1lbnQSDwoCaWQYASABKAlCA+BBCBIQCghidXllcl9pZBgEIAEoCRIiCgZhbW91bnQYBSABKAsyEi5nb29nbGUudHlwZS5Nb25leRIQCghwcm92aWRlchgGIAEoCRI1CgZzdGF0dXMYByABKA4yJS5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRTdGF0dXMSGwoTZXh0ZXJuYWxfcGF5bWVudF9pZBgIIAEoCRItCglwYWlkX3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmxhc3RfZXJyb3IYCiABKAkSFgoOZmFpbHVyZV9yZWFzb24YCyABKAkSLwoLY3JlYXRlX3RpbWUYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3VwZGF0ZV90aW1lGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI6CgZvcmRlcnMYDiADKAsyKi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRPcmRlckoECAIQA0oECAMQBFIIb3JkZXJfbm9SCHN0b3JlX2lkIqkDCg9QYXltZW50TW92ZW1lbnQSDwoCaWQYASABKAlCA+BBCBISCgpwYXltZW50X2lkGAIgASgJEhgKEHBheW1lbnRfb3JkZXJfaWQYAyABKAkSEAoIb3JkZXJfbm8YBCABKAkSEAoIc3RvcmVfaWQYBSABKAkSOQoEa2luZBgGIAEoDjIrLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50S2luZBIaChJ0YXJnZXRfbW92ZW1lbnRfaWQYByABKAkSIgoGYW1vdW50GAggASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkSPQoGc3RhdHVzGAkgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50TW92ZW1lbnRTdGF0dXMSEwoLZXh0ZXJuYWxfaWQYCiABKAkSFgoOZmFpbHVyZV9yZWFzb24YCyABKAkSGwoTcHJvdmlkZXJfZXJyb3JfY29kZRgMIAEoCRIvCgtjcmVhdGVfdGltZRgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiyQIKDVBheW1lbnRSZWZ1bmQSDwoCaWQYASABKAlCA+BBCBISCgpwYXltZW50X2lkGAIgASgJEhAKCG9yZGVyX25vGAMgASgJEiIKBmFtb3VudBgEIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5EgwKBGF1dG8YBSABKAgSOwoGc3RhdHVzGAYgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kU3RhdHVzEhoKEmV4dGVybmFsX3JlZnVuZF9pZBgHIAEoCRIWCg5mYWlsdXJlX3JlYXNvbhgIIAEoCRITCgtyZXF1ZXN0X2tleRgJIAEoCRIvCgtjcmVhdGVfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQcGF5bWVudF9vcmRlcl9pZBgLIAEoCSKVAQoTTGlzdFBheW1lbnRzUmVxdWVzdBI6CgZzdGF0dXMYASABKA4yJS5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRTdGF0dXNIAIgBARIQCghvcmRlcl9ubxgCIAEoCRIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCUIJCgdfc3RhdHVzImgKFExpc3RQYXltZW50c1Jlc3BvbnNlEjcKCHBheW1lbnRzGAEgAygLMiUuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLuAQobTGlzdFBheW1lbnRNb3ZlbWVudHNSZXF1ZXN0EkIKBnN0YXR1cxgBIAEoDjItLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50U3RhdHVzSACIAQESPgoEa2luZBgCIAEoDjIrLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50S2luZEgBiAEBEhAKCG9yZGVyX25vGAMgASgJEhEKCXBhZ2Vfc2l6ZRgEIAEoBRISCgpwYWdlX3Rva2VuGAUgASgJQgkKB19zdGF0dXNCBwoFX2tpbmQieQocTGlzdFBheW1lbnRNb3ZlbWVudHNSZXNwb25zZRJACgltb3ZlbWVudHMYASADKAsyLS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRNb3ZlbWVudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAki+gIKEUJsb2NrZWRTZXR0bGVtZW50Eh0KEHBheW1lbnRfb3JkZXJfaWQYASABKAlCA+BBCBIQCghvcmRlcl9ubxgCIAEoCRIQCghzdG9yZV9pZBgDIAEoCRISCgpwYXltZW50X2lkGAQgASgJEj8KBnJlYXNvbhgFIAEoDjIvLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuU2V0dGxlbWVudEJsb2NrZWRSZWFzb24SMAoMYmxvY2tlZF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuChJvdXRzdGFuZGluZ19hbW91bnQYByABKAsyEi5nb29nbGUudHlwZS5Nb25leRJRChVsYXN0X3JlZnVzZWRfbW92ZW1lbnQYCCABKAsyLS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRNb3ZlbWVudEgAiAEBQhgKFl9sYXN0X3JlZnVzZWRfbW92ZW1lbnQiqQEKHUxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXF1ZXN0EkQKBnJlYXNvbhgBIAEoDjIvLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuU2V0dGxlbWVudEJsb2NrZWRSZWFzb25IAIgBARIQCghvcmRlcl9ubxgCIAEoCRIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCUIJCgdfcmVhc29uIn8KHkxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXNwb25zZRJECgtzZXR0bGVtZW50cxgBIAMoCzIvLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuQmxvY2tlZFNldHRsZW1lbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIk8KG1JldHJ5T3JkZXJTZXR0bGVtZW50UmVxdWVzdBIdChBwYXltZW50X29yZGVyX2lkGAEgASgJQgPgQQISEQoEbm90ZRgCIAEoCUID4EECIh4KHFJldHJ5T3JkZXJTZXR0bGVtZW50UmVzcG9uc2UitwEKGUxpc3RQYXltZW50UmVmdW5kc1JlcXVlc3QSQAoGc3RhdHVzGAEgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kU3RhdHVzSACIAQESEAoIb3JkZXJfbm8YAiABKAkSFAoMYW5vbWFseV9vbmx5GAMgASgIEhEKCXBhZ2Vfc2l6ZRgEIAEoBRISCgpwYWdlX3Rva2VuGAUgASgJQgkKB19zdGF0dXMicwoaTGlzdFBheW1lbnRSZWZ1bmRzUmVzcG9uc2USPAoHcmVmdW5kcxgBIAMoCzIrLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudFJlZnVuZBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiqgIKHFJlc29sdmVQYXltZW50QW5vbWFseVJlcXVlc3QSPQoEa2luZBgBIAEoDjIqLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFub21hbHlLaW5kQgPgQQISDwoCaWQYAiABKAlCA+BBAhJDCgdvdXRjb21lGAMgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QW5vbWFseU91dGNvbWVCA+BBAhIVCghldmlkZW5jZRgEIAEoCUID4EEBEksKBnJlYXNvbhgFIAEoDjI2Lmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFub21hbHlSZXNvbHV0aW9uUmVhc29uQgPgQQISEQoEbm90ZRgGIAEoCUID4EECIh8KHVJlc29sdmVQYXltZW50QW5vbWFseVJlc3BvbnNlMvIMChNQYXltZW50QWRtaW5TZXJ2aWNlEokBChFHZXRQYXltZW50QWNjb3VudBI2Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuR2V0UGF5bWVudEFjY291bnRSZXF1ZXN0GjcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5HZXRQYXltZW50QWNjb3VudFJlc3BvbnNlIgOQAgESkAEKFVJlZnJlc2hQYXltZW50QWNjb3VudBI6Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVxdWVzdBo7Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVzcG9uc2USnAEKGVJldHJ5UGF5bWVudEFjY291bnRDcmVhdGUSPi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5UGF5bWVudEFjY291bnRDcmVhdGVSZXF1ZXN0Gj8uaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5SZXRyeVBheW1lbnRBY2NvdW50Q3JlYXRlUmVzcG9uc2USmQEKGFJldHJ5UGF5bWVudEFjY291bnRQdXJnZRI9Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVxdWVzdBo+Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVzcG9uc2USogEKG0RlbGV0ZVBheW1lbnRBY2NvdW50TWFwcGluZxJALmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVxdWVzdBpBLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVzcG9uc2USegoMTGlzdFBheW1lbnRzEjEuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXF1ZXN0GjIuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXNwb25zZSIDkAIBEpIBChRMaXN0UGF5bWVudE1vdmVtZW50cxI5Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuTGlzdFBheW1lbnRNb3ZlbWVudHNSZXF1ZXN0GjouaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudE1vdmVtZW50c1Jlc3BvbnNlIgOQAgESmAEKFkxpc3RCbG9ja2VkU2V0dGxlbWVudHMSOy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLkxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXF1ZXN0GjwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0QmxvY2tlZFNldHRsZW1lbnRzUmVzcG9uc2UiA5ACARKNAQoUUmV0cnlPcmRlclNldHRsZW1lbnQSOS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5T3JkZXJTZXR0bGVtZW50UmVxdWVzdBo6Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlPcmRlclNldHRsZW1lbnRSZXNwb25zZRKMAQoSTGlzdFBheW1lbnRSZWZ1bmRzEjcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudFJlZnVuZHNSZXF1ZXN0GjguaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudFJlZnVuZHNSZXNwb25zZSIDkAIBEpABChVSZXNvbHZlUGF5bWVudEFub21hbHkSOi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlc29sdmVQYXltZW50QW5vbWFseVJlcXVlc3QaOy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlc29sdmVQYXltZW50QW5vbWFseVJlc3BvbnNlYgZwcm90bzM", [file_hawkr_payment_v1alpha1_payment, file_google_api_field_behavior, file_google_protobuf_struct, file_google_protobuf_timestamp, file_google_type_money]);
 
 /**
  * PaymentAccount 是後台看到的店家收款帳戶（payment 模組擁有，擁有者是店家）。
  *
  * @generated from message hawkr.admin.payment.v1alpha1.PaymentAccount
  */
-export type PaymentAccount =
-	Message<"hawkr.admin.payment.v1alpha1.PaymentAccount"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
+export type PaymentAccount = Message<"hawkr.admin.payment.v1alpha1.PaymentAccount"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
 
-		/**
-		 * provider 的代碼（例如 stripe）。
-		 *
-		 * @generated from field: string provider = 2;
-		 */
-		provider: string;
+  /**
+   * provider 的代碼（例如 stripe）。
+   *
+   * @generated from field: string provider = 2;
+   */
+  provider: string;
 
-		/**
-		 * 外部帳戶 ID；還沒有建立時是空字串。
-		 *
-		 * @generated from field: string external_account_id = 3;
-		 */
-		externalAccountId: string;
+  /**
+   * 外部帳戶 ID；還沒有建立時是空字串。
+   *
+   * @generated from field: string external_account_id = 3;
+   */
+  externalAccountId: string;
 
-		/**
-		 * @generated from field: hawkr.payment.v1alpha1.PaymentAccountStatus status = 4;
-		 */
-		status: PaymentAccountStatus;
+  /**
+   * @generated from field: hawkr.payment.v1alpha1.PaymentAccountStatus status = 4;
+   */
+  status: PaymentAccountStatus;
 
-		/**
-		 * @generated from field: hawkr.payment.v1alpha1.RequirementCollection requirement_collection = 5;
-		 */
-		requirementCollection: RequirementCollection;
+  /**
+   * @generated from field: hawkr.payment.v1alpha1.RequirementCollection requirement_collection = 5;
+   */
+  requirementCollection: RequirementCollection;
 
-		/**
-		 * @generated from field: bool transfers_active = 6;
-		 */
-		transfersActive: boolean;
+  /**
+   * @generated from field: bool transfers_active = 6;
+   */
+  transfersActive: boolean;
 
-		/**
-		 * @generated from field: bool payouts_active = 7;
-		 */
-		payoutsActive: boolean;
+  /**
+   * @generated from field: bool payouts_active = 7;
+   */
+  payoutsActive: boolean;
 
-		/**
-		 * 金流商回報的待補條件原始內容（物件）。
-		 *
-		 * @generated from field: google.protobuf.Struct requirements = 8;
-		 */
-		requirements?: JsonObject | undefined;
+  /**
+   * 金流商回報的待補條件原始內容（物件）。
+   *
+   * @generated from field: google.protobuf.Struct requirements = 8;
+   */
+  requirements?: JsonObject | undefined;
 
-		/**
-		 * 導出目前狀態的金流商原因碼（只給後台）；沒有時是空字串。
-		 *
-		 * @generated from field: string status_reason = 9;
-		 */
-		statusReason: string;
+  /**
+   * 導出目前狀態的金流商原因碼（只給後台）；沒有時是空字串。
+   *
+   * @generated from field: string status_reason = 9;
+   */
+  statusReason: string;
 
-		/**
-		 * 最近一次向金流商讀取帳戶的時間；還沒讀過時不設。
-		 *
-		 * @generated from field: google.protobuf.Timestamp fetch_time = 10;
-		 */
-		fetchTime?: Timestamp | undefined;
+  /**
+   * 最近一次向金流商讀取帳戶的時間；還沒讀過時不設。
+   *
+   * @generated from field: google.protobuf.Timestamp fetch_time = 10;
+   */
+  fetchTime?: Timestamp | undefined;
 
-		/**
-		 * 建立重試用完的時間；只有還沒有外部帳戶而且建立失敗的帳戶才有。
-		 *
-		 * @generated from field: google.protobuf.Timestamp create_failed_time = 11;
-		 */
-		createFailedTime?: Timestamp | undefined;
+  /**
+   * 建立重試用完的時間；只有還沒有外部帳戶而且建立失敗的帳戶才有。
+   *
+   * @generated from field: google.protobuf.Timestamp create_failed_time = 11;
+   */
+  createFailedTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp create_time = 12;
-		 */
-		createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 12;
+   */
+  createTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp update_time = 13;
-		 */
-		updateTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 13;
+   */
+  updateTime?: Timestamp | undefined;
 
-		/**
-		 * 清理進終局的時間（待辦 PAYMENT_ACCOUNT_PURGE_STUCK 的開始時間）；沒有進終局時不設。
-		 *
-		 * @generated from field: google.protobuf.Timestamp purge_blocked_time = 14;
-		 */
-		purgeBlockedTime?: Timestamp | undefined;
+  /**
+   * 清理進終局的時間（待辦 PAYMENT_ACCOUNT_PURGE_STUCK 的開始時間）；沒有進終局時不設。
+   *
+   * @generated from field: google.protobuf.Timestamp purge_blocked_time = 14;
+   */
+  purgeBlockedTime?: Timestamp | undefined;
 
-		/**
-		 * 清理被擋下的原因（原因代碼，冒號之後是金流商的說明；只給後台）；沒有進終局時是空字串。
-		 *
-		 * @generated from field: string purge_blocked_reason = 15;
-		 */
-		purgeBlockedReason: string;
+  /**
+   * 清理被擋下的原因（原因代碼，冒號之後是金流商的說明；只給後台）；沒有進終局時是空字串。
+   *
+   * @generated from field: string purge_blocked_reason = 15;
+   */
+  purgeBlockedReason: string;
 
-		/**
-		 * 建立結果不明（呼叫過、沒有外部 ID）的建立失敗帳戶（待辦 PAYMENT_ACCOUNT_CREATE_FAILED）已超過金流商保存冪等鍵的期間（30 天）時為真：重試建立前要先請管理員確認
-		 * 金流商那邊沒有這家店的收款帳戶（RetryPaymentAccountCreateRequest.acknowledge_no_provider_account）。保存期內為假，即使已超過自動重送的 7 天，重試只是以同一把鍵重送。
-		 * 清理終局的原因是 unresolved_creation（待辦 PAYMENT_ACCOUNT_PURGE_STUCK）而且已超過保存期時同樣為真：同一把鍵不能再重送，重試關閉不會有結果（RetryPaymentAccountPurge
-		 * 回 failed_precondition），後台隱藏「重試關閉」，只剩刪除對應。
-		 *
-		 * @generated from field: bool create_unresolved = 16;
-		 */
-		createUnresolved: boolean;
+  /**
+   * 建立結果不明（呼叫過、沒有外部 ID）的建立失敗帳戶（待辦 PAYMENT_ACCOUNT_CREATE_FAILED）已超過金流商保存冪等鍵的期間（30 天）時為真：重試建立前要先請管理員確認
+   * 金流商那邊沒有這家店的收款帳戶（RetryPaymentAccountCreateRequest.acknowledge_no_provider_account）。保存期內為假，即使已超過自動重送的 7 天，重試只是以同一把鍵重送。
+   * 清理終局的原因是 unresolved_creation（待辦 PAYMENT_ACCOUNT_PURGE_STUCK）而且已超過保存期時同樣為真：同一把鍵不能再重送，重試關閉不會有結果（RetryPaymentAccountPurge
+   * 回 failed_precondition），後台隱藏「重試關閉」，只剩刪除對應。
+   *
+   * @generated from field: bool create_unresolved = 16;
+   */
+  createUnresolved: boolean;
 
-		/**
-		 * 清理已要求、還沒完成（等待關閉）的時間（D63）；沒有等待清理時不設。等待清理而還沒進終局時，卡片顯示「關閉中」並隱藏其他動作；進了終局（purge_blocked_time）改顯示被擋下的原因。
-		 *
-		 * @generated from field: google.protobuf.Timestamp purge_pending_time = 17;
-		 */
-		purgePendingTime?: Timestamp | undefined;
+  /**
+   * 清理已要求、還沒完成（等待關閉）的時間（D63）；沒有等待清理時不設。等待清理而還沒進終局時，卡片顯示「關閉中」並隱藏其他動作；進了終局（purge_blocked_time）改顯示被擋下的原因。
+   *
+   * @generated from field: google.protobuf.Timestamp purge_pending_time = 17;
+   */
+  purgePendingTime?: Timestamp | undefined;
 
-		/**
-		 * 管理員對清理終局（unresolved_creation）要求的「以同一把鍵重送」排隊中或進行中時為真：重送取回的外部帳戶 ID 在帳戶列被刪之後無人關閉，所以這段期間
-		 * RetryPaymentAccountPurge 與 DeletePaymentAccountMapping 都回 failed_precondition，後台隱藏「重試關閉」與「已在金流商處理，刪除對應」。重送結束（不論結果）後為假。
-		 *
-		 * @generated from field: bool purge_replay_pending = 18;
-		 */
-		purgeReplayPending: boolean;
+  /**
+   * 管理員對清理終局（unresolved_creation）要求的「以同一把鍵重送」排隊中或進行中時為真：重送取回的外部帳戶 ID 在帳戶列被刪之後無人關閉，所以這段期間
+   * RetryPaymentAccountPurge 與 DeletePaymentAccountMapping 都回 failed_precondition，後台隱藏「重試關閉」與「已在金流商處理，刪除對應」。重送結束（不論結果）後為假。
+   *
+   * @generated from field: bool purge_replay_pending = 18;
+   */
+  purgeReplayPending: boolean;
 
-		/**
-		 * @generated from field: int64 waiting_account_order_count = 19;
-		 */
-		waitingAccountOrderCount: bigint;
-	};
+  /**
+   * @generated from field: int64 waiting_account_order_count = 19;
+   */
+  waitingAccountOrderCount: bigint;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.PaymentAccount.
  * Use `create(PaymentAccountSchema)` to create a new message.
  */
-export const PaymentAccountSchema: GenMessage<PaymentAccount> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 0);
+export const PaymentAccountSchema: GenMessage<PaymentAccount> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 0);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.GetPaymentAccountRequest
  */
-export type GetPaymentAccountRequest =
-	Message<"hawkr.admin.payment.v1alpha1.GetPaymentAccountRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type GetPaymentAccountRequest = Message<"hawkr.admin.payment.v1alpha1.GetPaymentAccountRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.GetPaymentAccountRequest.
  * Use `create(GetPaymentAccountRequestSchema)` to create a new message.
  */
-export const GetPaymentAccountRequestSchema: GenMessage<GetPaymentAccountRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 1);
+export const GetPaymentAccountRequestSchema: GenMessage<GetPaymentAccountRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 1);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.GetPaymentAccountResponse
  */
-export type GetPaymentAccountResponse =
-	Message<"hawkr.admin.payment.v1alpha1.GetPaymentAccountResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.payment.v1alpha1.PaymentAccount account = 1;
-		 */
-		account?: PaymentAccount | undefined;
-	};
+export type GetPaymentAccountResponse = Message<"hawkr.admin.payment.v1alpha1.GetPaymentAccountResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.payment.v1alpha1.PaymentAccount account = 1;
+   */
+  account?: PaymentAccount | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.GetPaymentAccountResponse.
  * Use `create(GetPaymentAccountResponseSchema)` to create a new message.
  */
-export const GetPaymentAccountResponseSchema: GenMessage<GetPaymentAccountResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 2);
+export const GetPaymentAccountResponseSchema: GenMessage<GetPaymentAccountResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 2);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.RefreshPaymentAccountRequest
  */
-export type RefreshPaymentAccountRequest =
-	Message<"hawkr.admin.payment.v1alpha1.RefreshPaymentAccountRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type RefreshPaymentAccountRequest = Message<"hawkr.admin.payment.v1alpha1.RefreshPaymentAccountRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.RefreshPaymentAccountRequest.
  * Use `create(RefreshPaymentAccountRequestSchema)` to create a new message.
  */
-export const RefreshPaymentAccountRequestSchema: GenMessage<RefreshPaymentAccountRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 3);
+export const RefreshPaymentAccountRequestSchema: GenMessage<RefreshPaymentAccountRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 3);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.RefreshPaymentAccountResponse
  */
-export type RefreshPaymentAccountResponse =
-	Message<"hawkr.admin.payment.v1alpha1.RefreshPaymentAccountResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.payment.v1alpha1.PaymentAccount account = 1;
-		 */
-		account?: PaymentAccount | undefined;
-	};
+export type RefreshPaymentAccountResponse = Message<"hawkr.admin.payment.v1alpha1.RefreshPaymentAccountResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.payment.v1alpha1.PaymentAccount account = 1;
+   */
+  account?: PaymentAccount | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.RefreshPaymentAccountResponse.
  * Use `create(RefreshPaymentAccountResponseSchema)` to create a new message.
  */
-export const RefreshPaymentAccountResponseSchema: GenMessage<RefreshPaymentAccountResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 4);
+export const RefreshPaymentAccountResponseSchema: GenMessage<RefreshPaymentAccountResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 4);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateRequest
  */
-export type RetryPaymentAccountCreateRequest =
-	Message<"hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
+export type RetryPaymentAccountCreateRequest = Message<"hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
 
-		/**
-		 * 管理員聲明金流商那邊沒有這家店的收款帳戶；只有帳戶的 create_unresolved 為真時才需要（見 RetryPaymentAccountCreate），其餘狀態忽略。
-		 *
-		 * @generated from field: bool acknowledge_no_provider_account = 2;
-		 */
-		acknowledgeNoProviderAccount: boolean;
-	};
+  /**
+   * 管理員聲明金流商那邊沒有這家店的收款帳戶；只有帳戶的 create_unresolved 為真時才需要（見 RetryPaymentAccountCreate），其餘狀態忽略。
+   *
+   * @generated from field: bool acknowledge_no_provider_account = 2;
+   */
+  acknowledgeNoProviderAccount: boolean;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateRequest.
  * Use `create(RetryPaymentAccountCreateRequestSchema)` to create a new message.
  */
-export const RetryPaymentAccountCreateRequestSchema: GenMessage<RetryPaymentAccountCreateRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 5);
+export const RetryPaymentAccountCreateRequestSchema: GenMessage<RetryPaymentAccountCreateRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 5);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateResponse
  */
-export type RetryPaymentAccountCreateResponse =
-	Message<"hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.payment.v1alpha1.PaymentAccount account = 1;
-		 */
-		account?: PaymentAccount | undefined;
-	};
+export type RetryPaymentAccountCreateResponse = Message<"hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.payment.v1alpha1.PaymentAccount account = 1;
+   */
+  account?: PaymentAccount | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateResponse.
  * Use `create(RetryPaymentAccountCreateResponseSchema)` to create a new message.
  */
-export const RetryPaymentAccountCreateResponseSchema: GenMessage<RetryPaymentAccountCreateResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 6);
+export const RetryPaymentAccountCreateResponseSchema: GenMessage<RetryPaymentAccountCreateResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 6);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeRequest
  */
-export type RetryPaymentAccountPurgeRequest =
-	Message<"hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type RetryPaymentAccountPurgeRequest = Message<"hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeRequest.
  * Use `create(RetryPaymentAccountPurgeRequestSchema)` to create a new message.
  */
-export const RetryPaymentAccountPurgeRequestSchema: GenMessage<RetryPaymentAccountPurgeRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 7);
+export const RetryPaymentAccountPurgeRequestSchema: GenMessage<RetryPaymentAccountPurgeRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 7);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeResponse
  */
-export type RetryPaymentAccountPurgeResponse =
-	Message<"hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.payment.v1alpha1.PaymentAccount account = 1;
-		 */
-		account?: PaymentAccount | undefined;
-	};
+export type RetryPaymentAccountPurgeResponse = Message<"hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.payment.v1alpha1.PaymentAccount account = 1;
+   */
+  account?: PaymentAccount | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeResponse.
  * Use `create(RetryPaymentAccountPurgeResponseSchema)` to create a new message.
  */
-export const RetryPaymentAccountPurgeResponseSchema: GenMessage<RetryPaymentAccountPurgeResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 8);
+export const RetryPaymentAccountPurgeResponseSchema: GenMessage<RetryPaymentAccountPurgeResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 8);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingRequest
  */
-export type DeletePaymentAccountMappingRequest =
-	Message<"hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type DeletePaymentAccountMappingRequest = Message<"hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingRequest.
  * Use `create(DeletePaymentAccountMappingRequestSchema)` to create a new message.
  */
-export const DeletePaymentAccountMappingRequestSchema: GenMessage<DeletePaymentAccountMappingRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 9);
+export const DeletePaymentAccountMappingRequestSchema: GenMessage<DeletePaymentAccountMappingRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 9);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingResponse
  */
-export type DeletePaymentAccountMappingResponse =
-	Message<"hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingResponse"> & {};
+export type DeletePaymentAccountMappingResponse = Message<"hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingResponse"> & {
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingResponse.
  * Use `create(DeletePaymentAccountMappingResponseSchema)` to create a new message.
  */
-export const DeletePaymentAccountMappingResponseSchema: GenMessage<DeletePaymentAccountMappingResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 10);
+export const DeletePaymentAccountMappingResponseSchema: GenMessage<DeletePaymentAccountMappingResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 10);
 
 /**
  * PaymentOrder 是付款底下一張訂單的應收：退款上限與轉帳都以它為單位。
  *
  * @generated from message hawkr.admin.payment.v1alpha1.PaymentOrder
  */
-export type PaymentOrder =
-	Message<"hawkr.admin.payment.v1alpha1.PaymentOrder"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type PaymentOrder = Message<"hawkr.admin.payment.v1alpha1.PaymentOrder"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: string order_no = 2;
-		 */
-		orderNo: string;
+  /**
+   * @generated from field: string order_no = 2;
+   */
+  orderNo: string;
 
-		/**
-		 * @generated from field: string store_id = 3;
-		 */
-		storeId: string;
+  /**
+   * @generated from field: string store_id = 3;
+   */
+  storeId: string;
 
-		/**
-		 * @generated from field: google.type.Money amount = 4;
-		 */
-		amount?: Money | undefined;
-	};
+  /**
+   * @generated from field: google.type.Money amount = 4;
+   */
+  amount?: Money | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.PaymentOrder.
  * Use `create(PaymentOrderSchema)` to create a new message.
  */
-export const PaymentOrderSchema: GenMessage<PaymentOrder> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 11);
+export const PaymentOrderSchema: GenMessage<PaymentOrder> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 11);
 
 /**
  * Payment 是後台看到的付款（含金流商的外部 ID 與失敗原因）：一筆付款（一個金流商付款物件）對 orders 底下 N 張訂單應收（過渡期 N 是 1）。
@@ -426,653 +371,624 @@ export const PaymentOrderSchema: GenMessage<PaymentOrder> =
  * @generated from message hawkr.admin.payment.v1alpha1.Payment
  */
 export type Payment = Message<"hawkr.admin.payment.v1alpha1.Payment"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * @generated from field: string buyer_id = 4;
-	 */
-	buyerId: string;
+  /**
+   * @generated from field: string buyer_id = 4;
+   */
+  buyerId: string;
 
-	/**
-	 * @generated from field: google.type.Money amount = 5;
-	 */
-	amount?: Money | undefined;
+  /**
+   * @generated from field: google.type.Money amount = 5;
+   */
+  amount?: Money | undefined;
 
-	/**
-	 * 金流商的代碼（例如 stripe）。
-	 *
-	 * @generated from field: string provider = 6;
-	 */
-	provider: string;
+  /**
+   * 金流商的代碼（例如 stripe）。
+   *
+   * @generated from field: string provider = 6;
+   */
+  provider: string;
 
-	/**
-	 * @generated from field: hawkr.payment.v1alpha1.PaymentStatus status = 7;
-	 */
-	status: PaymentStatus;
+  /**
+   * @generated from field: hawkr.payment.v1alpha1.PaymentStatus status = 7;
+   */
+  status: PaymentStatus;
 
-	/**
-	 * 金流商的付款物件 ID；還沒建立時是空字串。
-	 *
-	 * @generated from field: string external_payment_id = 8;
-	 */
-	externalPaymentId: string;
+  /**
+   * 金流商的付款物件 ID；還沒建立時是空字串。
+   *
+   * @generated from field: string external_payment_id = 8;
+   */
+  externalPaymentId: string;
 
-	/**
-	 * 入帳時間；沒有入帳時不設。
-	 *
-	 * @generated from field: google.protobuf.Timestamp paid_time = 9;
-	 */
-	paidTime?: Timestamp | undefined;
+  /**
+   * 入帳時間；沒有入帳時不設。
+   *
+   * @generated from field: google.protobuf.Timestamp paid_time = 9;
+   */
+  paidTime?: Timestamp | undefined;
 
-	/**
-	 * 最近一次嘗試失敗的金流商原因碼（只給後台）；沒有時是空字串。
-	 *
-	 * @generated from field: string last_error = 10;
-	 */
-	lastError: string;
+  /**
+   * 最近一次嘗試失敗的金流商原因碼（只給後台）；沒有時是空字串。
+   *
+   * @generated from field: string last_error = 10;
+   */
+  lastError: string;
 
-	/**
-	 * 進入 CREATE_FAILED 或 ANOMALY 的原因；其餘狀態是空字串。
-	 *
-	 * @generated from field: string failure_reason = 11;
-	 */
-	failureReason: string;
+  /**
+   * 進入 CREATE_FAILED 或 ANOMALY 的原因；其餘狀態是空字串。
+   *
+   * @generated from field: string failure_reason = 11;
+   */
+  failureReason: string;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 12;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 12;
+   */
+  createTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp update_time = 13;
-	 */
-	updateTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 13;
+   */
+  updateTime?: Timestamp | undefined;
 
-	/**
-	 * 付款底下的訂單應收，依建立順序，至少一張。
-	 *
-	 * @generated from field: repeated hawkr.admin.payment.v1alpha1.PaymentOrder orders = 14;
-	 */
-	orders: PaymentOrder[];
+  /**
+   * 付款底下的訂單應收，依建立順序，至少一張。
+   *
+   * @generated from field: repeated hawkr.admin.payment.v1alpha1.PaymentOrder orders = 14;
+   */
+  orders: PaymentOrder[];
 };
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.Payment.
  * Use `create(PaymentSchema)` to create a new message.
  */
-export const PaymentSchema: GenMessage<Payment> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 12);
+export const PaymentSchema: GenMessage<Payment> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 12);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.PaymentMovement
  */
-export type PaymentMovement =
-	Message<"hawkr.admin.payment.v1alpha1.PaymentMovement"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type PaymentMovement = Message<"hawkr.admin.payment.v1alpha1.PaymentMovement"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: string payment_id = 2;
-		 */
-		paymentId: string;
+  /**
+   * @generated from field: string payment_id = 2;
+   */
+  paymentId: string;
 
-		/**
-		 * @generated from field: string payment_order_id = 3;
-		 */
-		paymentOrderId: string;
+  /**
+   * @generated from field: string payment_order_id = 3;
+   */
+  paymentOrderId: string;
 
-		/**
-		 * @generated from field: string order_no = 4;
-		 */
-		orderNo: string;
+  /**
+   * @generated from field: string order_no = 4;
+   */
+  orderNo: string;
 
-		/**
-		 * @generated from field: string store_id = 5;
-		 */
-		storeId: string;
+  /**
+   * @generated from field: string store_id = 5;
+   */
+  storeId: string;
 
-		/**
-		 * @generated from field: hawkr.payment.v1alpha1.PaymentMovementKind kind = 6;
-		 */
-		kind: PaymentMovementKind;
+  /**
+   * @generated from field: hawkr.payment.v1alpha1.PaymentMovementKind kind = 6;
+   */
+  kind: PaymentMovementKind;
 
-		/**
-		 * @generated from field: string target_movement_id = 7;
-		 */
-		targetMovementId: string;
+  /**
+   * @generated from field: string target_movement_id = 7;
+   */
+  targetMovementId: string;
 
-		/**
-		 * @generated from field: google.type.Money amount = 8;
-		 */
-		amount?: Money | undefined;
+  /**
+   * @generated from field: google.type.Money amount = 8;
+   */
+  amount?: Money | undefined;
 
-		/**
-		 * @generated from field: hawkr.payment.v1alpha1.PaymentMovementStatus status = 9;
-		 */
-		status: PaymentMovementStatus;
+  /**
+   * @generated from field: hawkr.payment.v1alpha1.PaymentMovementStatus status = 9;
+   */
+  status: PaymentMovementStatus;
 
-		/**
-		 * @generated from field: string external_id = 10;
-		 */
-		externalId: string;
+  /**
+   * @generated from field: string external_id = 10;
+   */
+  externalId: string;
 
-		/**
-		 * @generated from field: string failure_reason = 11;
-		 */
-		failureReason: string;
+  /**
+   * @generated from field: string failure_reason = 11;
+   */
+  failureReason: string;
 
-		/**
-		 * @generated from field: string provider_error_code = 12;
-		 */
-		providerErrorCode: string;
+  /**
+   * @generated from field: string provider_error_code = 12;
+   */
+  providerErrorCode: string;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp create_time = 13;
-		 */
-		createTime?: Timestamp | undefined;
-	};
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 13;
+   */
+  createTime?: Timestamp | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.PaymentMovement.
  * Use `create(PaymentMovementSchema)` to create a new message.
  */
-export const PaymentMovementSchema: GenMessage<PaymentMovement> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 13);
+export const PaymentMovementSchema: GenMessage<PaymentMovement> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 13);
 
 /**
  * PaymentRefund 是後台看到的退款。
  *
  * @generated from message hawkr.admin.payment.v1alpha1.PaymentRefund
  */
-export type PaymentRefund =
-	Message<"hawkr.admin.payment.v1alpha1.PaymentRefund"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type PaymentRefund = Message<"hawkr.admin.payment.v1alpha1.PaymentRefund"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: string payment_id = 2;
-		 */
-		paymentId: string;
+  /**
+   * @generated from field: string payment_id = 2;
+   */
+  paymentId: string;
 
-		/**
-		 * @generated from field: string order_no = 3;
-		 */
-		orderNo: string;
+  /**
+   * @generated from field: string order_no = 3;
+   */
+  orderNo: string;
 
-		/**
-		 * @generated from field: google.type.Money amount = 4;
-		 */
-		amount?: Money | undefined;
+  /**
+   * @generated from field: google.type.Money amount = 4;
+   */
+  amount?: Money | undefined;
 
-		/**
-		 * 是否為自動退款（訂單已不可付時由系統發起）。
-		 *
-		 * @generated from field: bool auto = 5;
-		 */
-		auto: boolean;
+  /**
+   * 是否為自動退款（訂單已不可付時由系統發起）。
+   *
+   * @generated from field: bool auto = 5;
+   */
+  auto: boolean;
 
-		/**
-		 * @generated from field: hawkr.payment.v1alpha1.PaymentRefundStatus status = 6;
-		 */
-		status: PaymentRefundStatus;
+  /**
+   * @generated from field: hawkr.payment.v1alpha1.PaymentRefundStatus status = 6;
+   */
+  status: PaymentRefundStatus;
 
-		/**
-		 * 金流商的退款物件 ID；還沒有時是空字串。
-		 *
-		 * @generated from field: string external_refund_id = 7;
-		 */
-		externalRefundId: string;
+  /**
+   * 金流商的退款物件 ID；還沒有時是空字串。
+   *
+   * @generated from field: string external_refund_id = 7;
+   */
+  externalRefundId: string;
 
-		/**
-		 * 失敗或 ANOMALY 的原因；其餘狀態是空字串。
-		 *
-		 * @generated from field: string failure_reason = 8;
-		 */
-		failureReason: string;
+  /**
+   * 失敗或 ANOMALY 的原因；其餘狀態是空字串。
+   *
+   * @generated from field: string failure_reason = 8;
+   */
+  failureReason: string;
 
-		/**
-		 * 呼叫端（售後或自動退款）建立退款時給的冪等鍵。
-		 *
-		 * @generated from field: string request_key = 9;
-		 */
-		requestKey: string;
+  /**
+   * 呼叫端（售後或自動退款）建立退款時給的冪等鍵。
+   *
+   * @generated from field: string request_key = 9;
+   */
+  requestKey: string;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp create_time = 10;
-		 */
-		createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 10;
+   */
+  createTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: string payment_order_id = 11;
-		 */
-		paymentOrderId: string;
-	};
+  /**
+   * @generated from field: string payment_order_id = 11;
+   */
+  paymentOrderId: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.PaymentRefund.
  * Use `create(PaymentRefundSchema)` to create a new message.
  */
-export const PaymentRefundSchema: GenMessage<PaymentRefund> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 14);
+export const PaymentRefundSchema: GenMessage<PaymentRefund> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 14);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentsRequest
  */
-export type ListPaymentsRequest =
-	Message<"hawkr.admin.payment.v1alpha1.ListPaymentsRequest"> & {
-		/**
-		 * 只列這個狀態的付款；不設是不篩。
-		 *
-		 * @generated from field: optional hawkr.payment.v1alpha1.PaymentStatus status = 1;
-		 */
-		status?: PaymentStatus | undefined;
+export type ListPaymentsRequest = Message<"hawkr.admin.payment.v1alpha1.ListPaymentsRequest"> & {
+  /**
+   * 只列這個狀態的付款；不設是不篩。
+   *
+   * @generated from field: optional hawkr.payment.v1alpha1.PaymentStatus status = 1;
+   */
+  status?: PaymentStatus | undefined;
 
-		/**
-		 * 只列含這張訂單的付款（付款底下任一張訂單的訂單編號完全比對）；空字串是不篩。
-		 *
-		 * @generated from field: string order_no = 2;
-		 */
-		orderNo: string;
+  /**
+   * 只列含這張訂單的付款（付款底下任一張訂單的訂單編號完全比對）；空字串是不篩。
+   *
+   * @generated from field: string order_no = 2;
+   */
+  orderNo: string;
 
-		/**
-		 * 每頁筆數：預設 20，上限 100；負數回 invalid_argument。
-		 *
-		 * @generated from field: int32 page_size = 3;
-		 */
-		pageSize: number;
+  /**
+   * 每頁筆數：預設 20，上限 100；負數回 invalid_argument。
+   *
+   * @generated from field: int32 page_size = 3;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 4;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 4;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentsRequest.
  * Use `create(ListPaymentsRequestSchema)` to create a new message.
  */
-export const ListPaymentsRequestSchema: GenMessage<ListPaymentsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 15);
+export const ListPaymentsRequestSchema: GenMessage<ListPaymentsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 15);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentsResponse
  */
-export type ListPaymentsResponse =
-	Message<"hawkr.admin.payment.v1alpha1.ListPaymentsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.payment.v1alpha1.Payment payments = 1;
-		 */
-		payments: Payment[];
+export type ListPaymentsResponse = Message<"hawkr.admin.payment.v1alpha1.ListPaymentsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.payment.v1alpha1.Payment payments = 1;
+   */
+  payments: Payment[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentsResponse.
  * Use `create(ListPaymentsResponseSchema)` to create a new message.
  */
-export const ListPaymentsResponseSchema: GenMessage<ListPaymentsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 16);
+export const ListPaymentsResponseSchema: GenMessage<ListPaymentsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 16);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest
  */
-export type ListPaymentMovementsRequest =
-	Message<"hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest"> & {
-		/**
-		 * @generated from field: optional hawkr.payment.v1alpha1.PaymentMovementStatus status = 1;
-		 */
-		status?: PaymentMovementStatus | undefined;
+export type ListPaymentMovementsRequest = Message<"hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest"> & {
+  /**
+   * @generated from field: optional hawkr.payment.v1alpha1.PaymentMovementStatus status = 1;
+   */
+  status?: PaymentMovementStatus | undefined;
 
-		/**
-		 * @generated from field: optional hawkr.payment.v1alpha1.PaymentMovementKind kind = 2;
-		 */
-		kind?: PaymentMovementKind | undefined;
+  /**
+   * @generated from field: optional hawkr.payment.v1alpha1.PaymentMovementKind kind = 2;
+   */
+  kind?: PaymentMovementKind | undefined;
 
-		/**
-		 * @generated from field: string order_no = 3;
-		 */
-		orderNo: string;
+  /**
+   * @generated from field: string order_no = 3;
+   */
+  orderNo: string;
 
-		/**
-		 * @generated from field: int32 page_size = 4;
-		 */
-		pageSize: number;
+  /**
+   * @generated from field: int32 page_size = 4;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 5;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 5;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest.
  * Use `create(ListPaymentMovementsRequestSchema)` to create a new message.
  */
-export const ListPaymentMovementsRequestSchema: GenMessage<ListPaymentMovementsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 17);
+export const ListPaymentMovementsRequestSchema: GenMessage<ListPaymentMovementsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 17);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentMovementsResponse
  */
-export type ListPaymentMovementsResponse =
-	Message<"hawkr.admin.payment.v1alpha1.ListPaymentMovementsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.payment.v1alpha1.PaymentMovement movements = 1;
-		 */
-		movements: PaymentMovement[];
+export type ListPaymentMovementsResponse = Message<"hawkr.admin.payment.v1alpha1.ListPaymentMovementsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.payment.v1alpha1.PaymentMovement movements = 1;
+   */
+  movements: PaymentMovement[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentMovementsResponse.
  * Use `create(ListPaymentMovementsResponseSchema)` to create a new message.
  */
-export const ListPaymentMovementsResponseSchema: GenMessage<ListPaymentMovementsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 18);
+export const ListPaymentMovementsResponseSchema: GenMessage<ListPaymentMovementsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 18);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.BlockedSettlement
  */
-export type BlockedSettlement =
-	Message<"hawkr.admin.payment.v1alpha1.BlockedSettlement"> & {
-		/**
-		 * @generated from field: string payment_order_id = 1;
-		 */
-		paymentOrderId: string;
+export type BlockedSettlement = Message<"hawkr.admin.payment.v1alpha1.BlockedSettlement"> & {
+  /**
+   * @generated from field: string payment_order_id = 1;
+   */
+  paymentOrderId: string;
 
-		/**
-		 * @generated from field: string order_no = 2;
-		 */
-		orderNo: string;
+  /**
+   * @generated from field: string order_no = 2;
+   */
+  orderNo: string;
 
-		/**
-		 * @generated from field: string store_id = 3;
-		 */
-		storeId: string;
+  /**
+   * @generated from field: string store_id = 3;
+   */
+  storeId: string;
 
-		/**
-		 * @generated from field: string payment_id = 4;
-		 */
-		paymentId: string;
+  /**
+   * @generated from field: string payment_id = 4;
+   */
+  paymentId: string;
 
-		/**
-		 * @generated from field: hawkr.payment.v1alpha1.SettlementBlockedReason reason = 5;
-		 */
-		reason: SettlementBlockedReason;
+  /**
+   * @generated from field: hawkr.payment.v1alpha1.SettlementBlockedReason reason = 5;
+   */
+  reason: SettlementBlockedReason;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp blocked_time = 6;
-		 */
-		blockedTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp blocked_time = 6;
+   */
+  blockedTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: google.type.Money outstanding_amount = 7;
-		 */
-		outstandingAmount?: Money | undefined;
+  /**
+   * @generated from field: google.type.Money outstanding_amount = 7;
+   */
+  outstandingAmount?: Money | undefined;
 
-		/**
-		 * @generated from field: optional hawkr.admin.payment.v1alpha1.PaymentMovement last_refused_movement = 8;
-		 */
-		lastRefusedMovement?: PaymentMovement | undefined;
-	};
+  /**
+   * @generated from field: optional hawkr.admin.payment.v1alpha1.PaymentMovement last_refused_movement = 8;
+   */
+  lastRefusedMovement?: PaymentMovement | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.BlockedSettlement.
  * Use `create(BlockedSettlementSchema)` to create a new message.
  */
-export const BlockedSettlementSchema: GenMessage<BlockedSettlement> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 19);
+export const BlockedSettlementSchema: GenMessage<BlockedSettlement> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 19);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest
  */
-export type ListBlockedSettlementsRequest =
-	Message<"hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest"> & {
-		/**
-		 * @generated from field: optional hawkr.payment.v1alpha1.SettlementBlockedReason reason = 1;
-		 */
-		reason?: SettlementBlockedReason | undefined;
+export type ListBlockedSettlementsRequest = Message<"hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest"> & {
+  /**
+   * @generated from field: optional hawkr.payment.v1alpha1.SettlementBlockedReason reason = 1;
+   */
+  reason?: SettlementBlockedReason | undefined;
 
-		/**
-		 * @generated from field: string order_no = 2;
-		 */
-		orderNo: string;
+  /**
+   * @generated from field: string order_no = 2;
+   */
+  orderNo: string;
 
-		/**
-		 * @generated from field: int32 page_size = 3;
-		 */
-		pageSize: number;
+  /**
+   * @generated from field: int32 page_size = 3;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 4;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 4;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest.
  * Use `create(ListBlockedSettlementsRequestSchema)` to create a new message.
  */
-export const ListBlockedSettlementsRequestSchema: GenMessage<ListBlockedSettlementsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 20);
+export const ListBlockedSettlementsRequestSchema: GenMessage<ListBlockedSettlementsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 20);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse
  */
-export type ListBlockedSettlementsResponse =
-	Message<"hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.payment.v1alpha1.BlockedSettlement settlements = 1;
-		 */
-		settlements: BlockedSettlement[];
+export type ListBlockedSettlementsResponse = Message<"hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.payment.v1alpha1.BlockedSettlement settlements = 1;
+   */
+  settlements: BlockedSettlement[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse.
  * Use `create(ListBlockedSettlementsResponseSchema)` to create a new message.
  */
-export const ListBlockedSettlementsResponseSchema: GenMessage<ListBlockedSettlementsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 21);
+export const ListBlockedSettlementsResponseSchema: GenMessage<ListBlockedSettlementsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 21);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest
  */
-export type RetryOrderSettlementRequest =
-	Message<"hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest"> & {
-		/**
-		 * @generated from field: string payment_order_id = 1;
-		 */
-		paymentOrderId: string;
+export type RetryOrderSettlementRequest = Message<"hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest"> & {
+  /**
+   * @generated from field: string payment_order_id = 1;
+   */
+  paymentOrderId: string;
 
-		/**
-		 * @generated from field: string note = 2;
-		 */
-		note: string;
-	};
+  /**
+   * @generated from field: string note = 2;
+   */
+  note: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest.
  * Use `create(RetryOrderSettlementRequestSchema)` to create a new message.
  */
-export const RetryOrderSettlementRequestSchema: GenMessage<RetryOrderSettlementRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 22);
+export const RetryOrderSettlementRequestSchema: GenMessage<RetryOrderSettlementRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 22);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse
  */
-export type RetryOrderSettlementResponse =
-	Message<"hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse"> & {};
+export type RetryOrderSettlementResponse = Message<"hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse"> & {
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse.
  * Use `create(RetryOrderSettlementResponseSchema)` to create a new message.
  */
-export const RetryOrderSettlementResponseSchema: GenMessage<RetryOrderSettlementResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 23);
+export const RetryOrderSettlementResponseSchema: GenMessage<RetryOrderSettlementResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 23);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest
  */
-export type ListPaymentRefundsRequest =
-	Message<"hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest"> & {
-		/**
-		 * @generated from field: optional hawkr.payment.v1alpha1.PaymentRefundStatus status = 1;
-		 */
-		status?: PaymentRefundStatus | undefined;
+export type ListPaymentRefundsRequest = Message<"hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest"> & {
+  /**
+   * @generated from field: optional hawkr.payment.v1alpha1.PaymentRefundStatus status = 1;
+   */
+  status?: PaymentRefundStatus | undefined;
 
-		/**
-		 * 只列這張訂單的退款（完全比對）；空字串是不篩。
-		 *
-		 * @generated from field: string order_no = 2;
-		 */
-		orderNo: string;
+  /**
+   * 只列這張訂單的退款（完全比對）；空字串是不篩。
+   *
+   * @generated from field: string order_no = 2;
+   */
+  orderNo: string;
 
-		/**
-		 * @generated from field: bool anomaly_only = 3;
-		 */
-		anomalyOnly: boolean;
+  /**
+   * @generated from field: bool anomaly_only = 3;
+   */
+  anomalyOnly: boolean;
 
-		/**
-		 * 每頁筆數：預設 20，上限 100；負數回 invalid_argument。
-		 *
-		 * @generated from field: int32 page_size = 4;
-		 */
-		pageSize: number;
+  /**
+   * 每頁筆數：預設 20，上限 100；負數回 invalid_argument。
+   *
+   * @generated from field: int32 page_size = 4;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 5;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 5;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest.
  * Use `create(ListPaymentRefundsRequestSchema)` to create a new message.
  */
-export const ListPaymentRefundsRequestSchema: GenMessage<ListPaymentRefundsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 24);
+export const ListPaymentRefundsRequestSchema: GenMessage<ListPaymentRefundsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 24);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse
  */
-export type ListPaymentRefundsResponse =
-	Message<"hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.payment.v1alpha1.PaymentRefund refunds = 1;
-		 */
-		refunds: PaymentRefund[];
+export type ListPaymentRefundsResponse = Message<"hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.payment.v1alpha1.PaymentRefund refunds = 1;
+   */
+  refunds: PaymentRefund[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse.
  * Use `create(ListPaymentRefundsResponseSchema)` to create a new message.
  */
-export const ListPaymentRefundsResponseSchema: GenMessage<ListPaymentRefundsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 25);
+export const ListPaymentRefundsResponseSchema: GenMessage<ListPaymentRefundsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 25);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest
  */
-export type ResolvePaymentAnomalyRequest =
-	Message<"hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest"> & {
-		/**
-		 * @generated from field: hawkr.payment.v1alpha1.PaymentAnomalyKind kind = 1;
-		 */
-		kind: PaymentAnomalyKind;
+export type ResolvePaymentAnomalyRequest = Message<"hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest"> & {
+  /**
+   * @generated from field: hawkr.payment.v1alpha1.PaymentAnomalyKind kind = 1;
+   */
+  kind: PaymentAnomalyKind;
 
-		/**
-		 * @generated from field: string id = 2;
-		 */
-		id: string;
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: hawkr.payment.v1alpha1.PaymentAnomalyOutcome outcome = 3;
-		 */
-		outcome: PaymentAnomalyOutcome;
+  /**
+   * @generated from field: hawkr.payment.v1alpha1.PaymentAnomalyOutcome outcome = 3;
+   */
+  outcome: PaymentAnomalyOutcome;
 
-		/**
-		 * 結案成功時必填：核對到的金流商物件 ID；結案成失敗時可省略。
-		 *
-		 * @generated from field: string evidence = 4;
-		 */
-		evidence: string;
+  /**
+   * 結案成功時必填：核對到的金流商物件 ID；結案成失敗時可省略。
+   *
+   * @generated from field: string evidence = 4;
+   */
+  evidence: string;
 
-		/**
-		 * 結案原因代碼，必填（不得是 UNSPECIFIED）。PROVIDER_EXECUTED_NOT_RECORDED 只搭配結果 SUCCEEDED，PROVIDER_NOT_EXECUTED 只搭配 FAILED；
-		 * DUPLICATE 與 OTHER 搭配任一結果。
-		 *
-		 * @generated from field: hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason reason = 5;
-		 */
-		reason: PaymentAnomalyResolutionReason;
+  /**
+   * 結案原因代碼，必填（不得是 UNSPECIFIED）。PROVIDER_EXECUTED_NOT_RECORDED 只搭配結果 SUCCEEDED，PROVIDER_NOT_EXECUTED 只搭配 FAILED；
+   * DUPLICATE 與 OTHER 搭配任一結果。
+   *
+   * @generated from field: hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason reason = 5;
+   */
+  reason: PaymentAnomalyResolutionReason;
 
-		/**
-		 * 結案備註，必填：去除首尾空白後 1 到 255 個字元（以 Unicode 字元計）；與原因代碼一起寫進後台動作紀錄。
-		 *
-		 * @generated from field: string note = 6;
-		 */
-		note: string;
-	};
+  /**
+   * 結案備註，必填：去除首尾空白後 1 到 255 個字元（以 Unicode 字元計）；與原因代碼一起寫進後台動作紀錄。
+   *
+   * @generated from field: string note = 6;
+   */
+  note: string;
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest.
  * Use `create(ResolvePaymentAnomalyRequestSchema)` to create a new message.
  */
-export const ResolvePaymentAnomalyRequestSchema: GenMessage<ResolvePaymentAnomalyRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 26);
+export const ResolvePaymentAnomalyRequestSchema: GenMessage<ResolvePaymentAnomalyRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 26);
 
 /**
  * @generated from message hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyResponse
  */
-export type ResolvePaymentAnomalyResponse =
-	Message<"hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyResponse"> & {};
+export type ResolvePaymentAnomalyResponse = Message<"hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyResponse"> & {
+};
 
 /**
  * Describes the message hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyResponse.
  * Use `create(ResolvePaymentAnomalyResponseSchema)` to create a new message.
  */
-export const ResolvePaymentAnomalyResponseSchema: GenMessage<ResolvePaymentAnomalyResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 27);
+export const ResolvePaymentAnomalyResponseSchema: GenMessage<ResolvePaymentAnomalyResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 27);
 
 /**
  * PaymentAdminService 只有管理員能呼叫。
@@ -1080,120 +996,122 @@ export const ResolvePaymentAnomalyResponseSchema: GenMessage<ResolvePaymentAnoma
  * @generated from service hawkr.admin.payment.v1alpha1.PaymentAdminService
  */
 export const PaymentAdminService: GenService<{
-	/**
-	 * GetPaymentAccount 讀店家的收款帳戶（外部帳戶的本地快取：狀態、轉帳與撥款能力、待補條件的原始內容、停用原因）。店家還沒有收款帳戶
-	 * （平台審核還沒核准，或沒有設定收款開通）時回 not_found。
-	 *
-	 * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.GetPaymentAccount
-	 */
-	getPaymentAccount: {
-		methodKind: "unary";
-		input: typeof GetPaymentAccountRequestSchema;
-		output: typeof GetPaymentAccountResponseSchema;
-	};
-	/**
-	 * RefreshPaymentAccount 同步向金流商重讀外部帳戶並回最新帳戶（營運工具；與賣家端的重讀同一條路徑、同一個名額：同一帳戶上次讀取在 10 秒內就不向金流商讀，
-	 * 快取已涵蓋該次讀取時回成功，否則回 resource_exhausted 並帶剩餘秒數（RetryInfo）；重讀失敗原樣回 unavailable）。
-	 * 沒有設定收款開通、外部帳戶還沒有建立或帳戶在等待關閉時回 failed_precondition，店家沒有收款帳戶回 not_found。
-	 *
-	 * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RefreshPaymentAccount
-	 */
-	refreshPaymentAccount: {
-		methodKind: "unary";
-		input: typeof RefreshPaymentAccountRequestSchema;
-		output: typeof RefreshPaymentAccountResponseSchema;
-	};
-	/**
-	 * RetryPaymentAccountCreate 對建立失敗（重試用完，後台待辦 PAYMENT_ACCOUNT_CREATE_FAILED）的收款帳戶重新排入建立。沒有 etag，由狀態檢查保護：
-	 * 帳戶不是建立失敗的狀態回 failed_precondition，店家沒有收款帳戶回 not_found。建立結果不明（呼叫過、沒有外部 ID）時，金流商保存冪等鍵的期間（30 天）內重試以同一把鍵重送，
-	 * 不會多出帳戶，不需要確認；帳戶的 create_unresolved 為真時（超過保存期），重試會換新的冪等鍵、建立新的收款帳戶，請求必須帶 acknowledge_no_provider_account = true（管理員聲明金流商那邊沒有這家店的帳戶），否則回 failed_precondition。
-	 * 同一個交易寫一筆後台紀錄（platform admin audit log，動作是這支 RPC 的程序名）。
-	 *
-	 * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountCreate
-	 */
-	retryPaymentAccountCreate: {
-		methodKind: "unary";
-		input: typeof RetryPaymentAccountCreateRequestSchema;
-		output: typeof RetryPaymentAccountCreateResponseSchema;
-	};
-	/**
-	 * RetryPaymentAccountPurge 對清理進了終局（後台待辦 PAYMENT_ACCOUNT_PURGE_STUCK：金流商拒絕關閉，或等待清理超過 7 天仍關不掉）的收款帳戶重試關閉：
-	 * 清除終局、期限從現在重新計算，並重新排入清理。終局原因是 unresolved_creation（建立結果不明、沒有外部 ID）時看金流商保存冪等鍵的期間（30 天）：保存期內以同一把鍵重送取回
-	 * 外部 ID，取回後清除終局並關閉；帳戶的 create_unresolved 為真（超過保存期）時回 failed_precondition，只能刪除對應。同一個交易寫一筆後台紀錄。
-	 * 帳戶不是終局的狀態、或帳戶的 purge_replay_pending 為真（重送進行中）時回 failed_precondition，店家沒有收款帳戶回 not_found。
-	 *
-	 * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountPurge
-	 */
-	retryPaymentAccountPurge: {
-		methodKind: "unary";
-		input: typeof RetryPaymentAccountPurgeRequestSchema;
-		output: typeof RetryPaymentAccountPurgeResponseSchema;
-	};
-	/**
-	 * DeletePaymentAccountMapping 是「已在金流商處理，刪除對應」：只有清理進了終局的收款帳戶可以做，管理員確認金流商那邊的帳戶已另行處理。
-	 * 不呼叫金流商；同一個交易寫一筆只增不改的紀錄（店家、金流商、外部帳戶 ID、操作的管理員與時間）並刪除帳戶列。帳戶不是終局的狀態回 failed_precondition，
-	 * 店家沒有收款帳戶回 not_found。帳戶的 purge_replay_pending 為真（重送取回外部 ID 進行中）時回 failed_precondition。需要權限 payment.accounts.delete_mapping。
-	 *
-	 * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.DeletePaymentAccountMapping
-	 */
-	deletePaymentAccountMapping: {
-		methodKind: "unary";
-		input: typeof DeletePaymentAccountMappingRequestSchema;
-		output: typeof DeletePaymentAccountMappingResponseSchema;
-	};
-	/**
-	 * ListPayments 列付款，建立時間新的在前（營運查詢；取代舊後台的付款交易列表）。篩選條件都可省略；page_token 只能用在同一組篩選。需要權限 payment.payments.list。
-	 *
-	 * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPayments
-	 */
-	listPayments: {
-		methodKind: "unary";
-		input: typeof ListPaymentsRequestSchema;
-		output: typeof ListPaymentsResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentMovements
-	 */
-	listPaymentMovements: {
-		methodKind: "unary";
-		input: typeof ListPaymentMovementsRequestSchema;
-		output: typeof ListPaymentMovementsResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListBlockedSettlements
-	 */
-	listBlockedSettlements: {
-		methodKind: "unary";
-		input: typeof ListBlockedSettlementsRequestSchema;
-		output: typeof ListBlockedSettlementsResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryOrderSettlement
-	 */
-	retryOrderSettlement: {
-		methodKind: "unary";
-		input: typeof RetryOrderSettlementRequestSchema;
-		output: typeof RetryOrderSettlementResponseSchema;
-	};
-	/**
-	 * ListPaymentRefunds 列退款，建立時間新的在前。篩選條件都可省略；page_token 只能用在同一組篩選。需要權限 payment.refunds.list。
-	 *
-	 * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefunds
-	 */
-	listPaymentRefunds: {
-		methodKind: "unary";
-		input: typeof ListPaymentRefundsRequestSchema;
-		output: typeof ListPaymentRefundsResponseSchema;
-	};
-	/**
-	 * ResolvePaymentAnomaly 是對 ANOMALY 的付款、退款或移動（轉帳、收回）的人工結案：管理員核對金流商之後結案成成功（附金流商物件 ID 為證據）或失敗。
-	 * 必填結案原因代碼（reason）與備註（note，去除首尾空白後 1 到 255 個字元），連同領域變更寫進同一個交易的一筆後台紀錄。物件不存在回 not_found；缺原因、原因與結果不相容、備註空白或過長回 invalid_argument（指到出錯的欄位）；物件不在 ANOMALY 或證據不合回 failed_precondition 或 invalid_argument（依模組）。需要權限 payment.anomalies.resolve。
-	 *
-	 * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentAnomaly
-	 */
-	resolvePaymentAnomaly: {
-		methodKind: "unary";
-		input: typeof ResolvePaymentAnomalyRequestSchema;
-		output: typeof ResolvePaymentAnomalyResponseSchema;
-	};
-}> = /*@__PURE__*/ serviceDesc(file_hawkr_admin_payment_v1alpha1_payment, 0);
+  /**
+   * GetPaymentAccount 讀店家的收款帳戶（外部帳戶的本地快取：狀態、轉帳與撥款能力、待補條件的原始內容、停用原因）。店家還沒有收款帳戶
+   * （平台審核還沒核准，或沒有設定收款開通）時回 not_found。
+   *
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.GetPaymentAccount
+   */
+  getPaymentAccount: {
+    methodKind: "unary";
+    input: typeof GetPaymentAccountRequestSchema;
+    output: typeof GetPaymentAccountResponseSchema;
+  },
+  /**
+   * RefreshPaymentAccount 同步向金流商重讀外部帳戶並回最新帳戶（營運工具；與賣家端的重讀同一條路徑、同一個名額：同一帳戶上次讀取在 10 秒內就不向金流商讀，
+   * 快取已涵蓋該次讀取時回成功，否則回 resource_exhausted 並帶剩餘秒數（RetryInfo）；重讀失敗原樣回 unavailable）。
+   * 沒有設定收款開通、外部帳戶還沒有建立或帳戶在等待關閉時回 failed_precondition，店家沒有收款帳戶回 not_found。
+   *
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RefreshPaymentAccount
+   */
+  refreshPaymentAccount: {
+    methodKind: "unary";
+    input: typeof RefreshPaymentAccountRequestSchema;
+    output: typeof RefreshPaymentAccountResponseSchema;
+  },
+  /**
+   * RetryPaymentAccountCreate 對建立失敗（重試用完，後台待辦 PAYMENT_ACCOUNT_CREATE_FAILED）的收款帳戶重新排入建立。沒有 etag，由狀態檢查保護：
+   * 帳戶不是建立失敗的狀態回 failed_precondition，店家沒有收款帳戶回 not_found。建立結果不明（呼叫過、沒有外部 ID）時，金流商保存冪等鍵的期間（30 天）內重試以同一把鍵重送，
+   * 不會多出帳戶，不需要確認；帳戶的 create_unresolved 為真時（超過保存期），重試會換新的冪等鍵、建立新的收款帳戶，請求必須帶 acknowledge_no_provider_account = true（管理員聲明金流商那邊沒有這家店的帳戶），否則回 failed_precondition。
+   * 同一個交易寫一筆後台紀錄（platform admin audit log，動作是這支 RPC 的程序名）。
+   *
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountCreate
+   */
+  retryPaymentAccountCreate: {
+    methodKind: "unary";
+    input: typeof RetryPaymentAccountCreateRequestSchema;
+    output: typeof RetryPaymentAccountCreateResponseSchema;
+  },
+  /**
+   * RetryPaymentAccountPurge 對清理進了終局（後台待辦 PAYMENT_ACCOUNT_PURGE_STUCK：金流商拒絕關閉，或等待清理超過 7 天仍關不掉）的收款帳戶重試關閉：
+   * 清除終局、期限從現在重新計算，並重新排入清理。終局原因是 unresolved_creation（建立結果不明、沒有外部 ID）時看金流商保存冪等鍵的期間（30 天）：保存期內以同一把鍵重送取回
+   * 外部 ID，取回後清除終局並關閉；帳戶的 create_unresolved 為真（超過保存期）時回 failed_precondition，只能刪除對應。同一個交易寫一筆後台紀錄。
+   * 帳戶不是終局的狀態、或帳戶的 purge_replay_pending 為真（重送進行中）時回 failed_precondition，店家沒有收款帳戶回 not_found。
+   *
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountPurge
+   */
+  retryPaymentAccountPurge: {
+    methodKind: "unary";
+    input: typeof RetryPaymentAccountPurgeRequestSchema;
+    output: typeof RetryPaymentAccountPurgeResponseSchema;
+  },
+  /**
+   * DeletePaymentAccountMapping 是「已在金流商處理，刪除對應」：只有清理進了終局的收款帳戶可以做，管理員確認金流商那邊的帳戶已另行處理。
+   * 不呼叫金流商；同一個交易寫一筆只增不改的紀錄（店家、金流商、外部帳戶 ID、操作的管理員與時間）並刪除帳戶列。帳戶不是終局的狀態回 failed_precondition，
+   * 店家沒有收款帳戶回 not_found。帳戶的 purge_replay_pending 為真（重送取回外部 ID 進行中）時回 failed_precondition。需要權限 payment.accounts.delete_mapping。
+   *
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.DeletePaymentAccountMapping
+   */
+  deletePaymentAccountMapping: {
+    methodKind: "unary";
+    input: typeof DeletePaymentAccountMappingRequestSchema;
+    output: typeof DeletePaymentAccountMappingResponseSchema;
+  },
+  /**
+   * ListPayments 列付款，建立時間新的在前（營運查詢；取代舊後台的付款交易列表）。篩選條件都可省略；page_token 只能用在同一組篩選。需要權限 payment.payments.list。
+   *
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPayments
+   */
+  listPayments: {
+    methodKind: "unary";
+    input: typeof ListPaymentsRequestSchema;
+    output: typeof ListPaymentsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentMovements
+   */
+  listPaymentMovements: {
+    methodKind: "unary";
+    input: typeof ListPaymentMovementsRequestSchema;
+    output: typeof ListPaymentMovementsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListBlockedSettlements
+   */
+  listBlockedSettlements: {
+    methodKind: "unary";
+    input: typeof ListBlockedSettlementsRequestSchema;
+    output: typeof ListBlockedSettlementsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryOrderSettlement
+   */
+  retryOrderSettlement: {
+    methodKind: "unary";
+    input: typeof RetryOrderSettlementRequestSchema;
+    output: typeof RetryOrderSettlementResponseSchema;
+  },
+  /**
+   * ListPaymentRefunds 列退款，建立時間新的在前。篩選條件都可省略；page_token 只能用在同一組篩選。需要權限 payment.refunds.list。
+   *
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefunds
+   */
+  listPaymentRefunds: {
+    methodKind: "unary";
+    input: typeof ListPaymentRefundsRequestSchema;
+    output: typeof ListPaymentRefundsResponseSchema;
+  },
+  /**
+   * ResolvePaymentAnomaly 是對 ANOMALY 的付款、退款或移動（轉帳、收回）的人工結案：管理員核對金流商之後結案成成功（附金流商物件 ID 為證據）或失敗。
+   * 必填結案原因代碼（reason）與備註（note，去除首尾空白後 1 到 255 個字元），連同領域變更寫進同一個交易的一筆後台紀錄。物件不存在回 not_found；缺原因、原因與結果不相容、備註空白或過長回 invalid_argument（指到出錯的欄位）；物件不在 ANOMALY 或證據不合回 failed_precondition 或 invalid_argument（依模組）。需要權限 payment.anomalies.resolve。
+   *
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentAnomaly
+   */
+  resolvePaymentAnomaly: {
+    methodKind: "unary";
+    input: typeof ResolvePaymentAnomalyRequestSchema;
+    output: typeof ResolvePaymentAnomalyResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_hawkr_admin_payment_v1alpha1_payment, 0);
+

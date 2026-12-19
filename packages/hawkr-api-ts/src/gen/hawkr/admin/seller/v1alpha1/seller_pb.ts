@@ -12,91 +12,59 @@
 // ApproveKYC、RejectKYC 必須帶讀到的 etag，沒帶回 INVALID_ARGUMENT，與目前版本不符回 ABORTED，ErrorInfo.reason 是
 // VERSION_CONFLICT。管理員只以 ID 記錄（審核），顯示名稱由 client 經 IdentityAdminService 查。
 
-import type { Message } from "@bufbuild/protobuf";
-import type {
-	GenEnum,
-	GenFile,
-	GenMessage,
-	GenService,
-} from "@bufbuild/protobuf/codegenv2";
-import {
-	enumDesc,
-	fileDesc,
-	messageDesc,
-	serviceDesc,
-} from "@bufbuild/protobuf/codegenv2";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
-import type { LocalizedMessage } from "../../../../google/rpc/error_details_pb";
-import { file_google_rpc_error_details } from "../../../../google/rpc/error_details_pb";
-import type { Date } from "../../../../google/type/date_pb";
-import { file_google_type_date } from "../../../../google/type/date_pb";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Measure, TerminationOption } from "./measure_pb";
+import { file_hawkr_admin_seller_v1alpha1_measure } from "./measure_pb";
 import type { Deadline } from "../../../common/v1alpha1/deadline_pb";
 import { file_hawkr_common_v1alpha1_deadline } from "../../../common/v1alpha1/deadline_pb";
 import type { Image } from "../../../common/v1alpha1/image_pb";
 import { file_hawkr_common_v1alpha1_image } from "../../../common/v1alpha1/image_pb";
 import type { PostalAddress } from "../../../common/v1alpha1/postal_address_pb";
 import { file_hawkr_common_v1alpha1_postal_address } from "../../../common/v1alpha1/postal_address_pb";
-import type {
-	KYCField,
-	KYCIssue,
-	KYCStatus,
-	OnboardingTask,
-	StoreStatus,
-} from "../../../seller/v1alpha1/seller_pb";
+import type { KYCField, KYCIssue, KYCStatus, OnboardingTask, StoreStatus } from "../../../seller/v1alpha1/seller_pb";
 import { file_hawkr_seller_v1alpha1_seller } from "../../../seller/v1alpha1/seller_pb";
-import type { Measure, TerminationOption } from "./measure_pb";
-import { file_hawkr_admin_seller_v1alpha1_measure } from "./measure_pb";
+import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { LocalizedMessage } from "../../../../google/rpc/error_details_pb";
+import { file_google_rpc_error_details } from "../../../../google/rpc/error_details_pb";
+import type { Date } from "../../../../google/type/date_pb";
+import { file_google_type_date } from "../../../../google/type/date_pb";
+import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hawkr/admin/seller/v1alpha1/seller.proto.
  */
-export const file_hawkr_admin_seller_v1alpha1_seller: GenFile =
-	/*@__PURE__*/
-	fileDesc(
-		"CihoYXdrci9hZG1pbi9zZWxsZXIvdjFhbHBoYTEvc2VsbGVyLnByb3RvEhtoYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEinwEKGVN0b3JlQWN0aW9uVW5hdmFpbGFiaWxpdHkSTgoGcmVhc29uGAEgASgOMjkuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlN0b3JlQWN0aW9uVW5hdmFpbGFibGVSZWFzb25CA+BBAxIyCgdtZXNzYWdlGAIgASgLMhwuZ29vZ2xlLnJwYy5Mb2NhbGl6ZWRNZXNzYWdlQgPgQQMiVwoHQ2xvc3VyZRI4CgZjbG9zZXIYASABKA4yKC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuU3RvcmVDbG9zZXISEgoKbWVhc3VyZV9pZBgCIAEoCSL5BQoFU3RvcmUSDwoCaWQYASABKAlCA+BBCBIXCgpzdG9yZV9jb2RlGAIgASgJQgPgQQMSFwoKYWNjb3VudF9pZBgDIAEoCUID4EEDEhcKCnN0b3JlX25hbWUYBCABKAlCA+BBAxIYCgtkZXNjcmlwdGlvbhgFIAEoCUID4EEDEhoKDWNvbnRhY3RfcGhvbmUYBiABKAlCA+BBAxISCgVwcml6ZRgHIAEoCUID4EEDEhgKC3dlYnNpdGVfdXJsGAggASgJQgPgQQMSIQoUb25ib2FyZGluZ19jb21wbGV0ZWQYCSABKAhCA+BBAxIvCgRsb2dvGAogASgLMhwuaGF3a3IuY29tbW9uLnYxYWxwaGExLkltYWdlQgPgQQMSNgoLY292ZXJfaW1hZ2UYCyABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2VCA+BBAxI3CgZzdGF0dXMYDCABKA4yIi5oYXdrci5zZWxsZXIudjFhbHBoYTEuU3RvcmVTdGF0dXNCA+BBAxI0CgtjcmVhdGVfdGltZRgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI0Cgt1cGRhdGVfdGltZRgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIzCgpjbG9zZV90aW1lGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjoKB2Nsb3N1cmUYECABKAsyJC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2xvc3VyZUID4EEDEjoKB2FkZHJlc3MYESABKAsyJC5oYXdrci5jb21tb24udjFhbHBoYTEuUG9zdGFsQWRkcmVzc0ID4EEDEhkKDGNvbnRhY3RfbmFtZRgSIAEoCUID4EEDEhsKDmNvbnRhY3RfbW9iaWxlGBMgASgJQgPgQQMSGgoNc3VwcG9ydF9lbWFpbBgUIAEoCUID4EEDIoECCg1TdG9yZUxpc3RJdGVtEjEKBXN0b3JlGAEgASgLMiIuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlN0b3JlEjkKCmt5Y19zdGF0dXMYAiABKA4yIC5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDU3RhdHVzSACIAQESEQoJc3VzcGVuZGVkGAMgASgIEmAKG2RlbGVnYXRpb25fdW5hdmFpbGFiaWxpdGllcxgEIAMoCzI2Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5TdG9yZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQNCDQoLX2t5Y19zdGF0dXMi9wEKCktZQ1N1bW1hcnkSFgoOYXBwbGljYXRpb25faWQYASABKAkSMAoGc3RhdHVzGAIgASgOMiAuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLktZQ1N0YXR1cxIvCgtzdWJtaXRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGVjaWRlX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEj0KD2RlY2lkZV9kZWFkbGluZRgFIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EEDIooCChFMaXN0U3RvcmVzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRINCgVxdWVyeRgDIAEoCRIyCgZzdGF0dXMYBCABKA4yIi5oYXdrci5zZWxsZXIudjFhbHBoYTEuU3RvcmVTdGF0dXMSNAoKa3ljX3N0YXR1cxgFIAEoDjIgLmhhd2tyLnNlbGxlci52MWFscGhhMS5LWUNTdGF0dXMSEgoKYWNjb3VudF9pZBgGIAEoCRIWCglzdXNwZW5kZWQYByABKAhIAIgBARIbChNreWNfYXdhaXRpbmdfcmV2aWV3GAggASgIQgwKCl9zdXNwZW5kZWQiaQoSTGlzdFN0b3Jlc1Jlc3BvbnNlEjoKBnN0b3JlcxgBIAMoCzIqLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5TdG9yZUxpc3RJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIWChRHZXRTdG9yZVN0YXRzUmVxdWVzdCKqAQoVR2V0U3RvcmVTdGF0c1Jlc3BvbnNlEhQKDHRvdGFsX3N0b3JlcxgBIAEoBRIbChNreWNfYXBwcm92ZWRfc3RvcmVzGAIgASgFEhsKE2t5Y19yZWplY3RlZF9zdG9yZXMYAyABKAUSHQoVbmV3X3N0b3Jlc190aGlzX21vbnRoGAQgASgFEiIKGmt5Y19hd2FpdGluZ19yZXZpZXdfc3RvcmVzGAUgASgFIikKFUJhdGNoR2V0U3RvcmVzUmVxdWVzdBIQCgNpZHMYASADKAlCA+BBAiJMChZCYXRjaEdldFN0b3Jlc1Jlc3BvbnNlEjIKBnN0b3JlcxgBIAMoCzIiLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5TdG9yZSIiCg9HZXRTdG9yZVJlcXVlc3QSDwoCaWQYASABKAlCA+BBAiIyChlHZXRTdG9yZU9uYm9hcmRpbmdSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIibgoaR2V0U3RvcmVPbmJvYXJkaW5nUmVzcG9uc2USOQoFdGFza3MYASADKAsyJS5oYXdrci5zZWxsZXIudjFhbHBoYTEuT25ib2FyZGluZ1Rhc2tCA+BBAxIVCghjb21wbGV0ZRgCIAEoCEID4EEDIrsDChBHZXRTdG9yZVJlc3BvbnNlEjEKBXN0b3JlGAEgASgLMiIuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlN0b3JlEjQKA2t5YxgCIAEoCzInLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5LWUNTdW1tYXJ5Ej0KD2FjdGl2ZV9tZWFzdXJlcxgDIAMoCzIkLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlEiMKFmNhbl9jcmVhdGVfdGVybWluYXRpb24YBCABKAhCA+BBAxJTChZhdmFpbGFibGVfdGVybWluYXRpb25zGAUgAygLMi4uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlRlcm1pbmF0aW9uT3B0aW9uQgPgQQMSHwoSY2FuX2NyZWF0ZV9tZWFzdXJlGAYgASgIQgPgQQMSZAofY3JlYXRlX21lYXN1cmVfdW5hdmFpbGFiaWxpdGllcxgHIAMoCzI2Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5TdG9yZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQMicwoLS1lDRG9jdW1lbnQSLgoFZmllbGQYASABKA4yHy5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDRmllbGQSEAoIcG9zaXRpb24YAiABKAUSEAoIdmlld191cmkYAyABKAkSEAoIYXNzZXRfaWQYBCABKAkiuwEKEUtZQ0RvY3VtZW50QWNjZXNzEg8KAmlkGAEgASgJQgPgQQgSEAoIYWRtaW5faWQYAiABKAkSLgoFZmllbGQYAyABKA4yHy5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDRmllbGQSEAoIcG9zaXRpb24YBCABKAUSLwoLYWNjZXNzX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGFzc2V0X2lkGAYgASgJIg8KDUluZGl2aWR1YWxLWUMiuwEKC0J1c2luZXNzS1lDEhQKDGNvbXBhbnlfbmFtZRgBIAEoCRIOCgZ0YXhfaWQYAiABKAkSMAoVY29tcGFueV9yZWdpc3Rlcl9kYXRlGAMgASgLMhEuZ29vZ2xlLnR5cGUuRGF0ZRIVCg1jb21wYW55X3Bob25lGAQgASgJEj0KD2NvbXBhbnlfYWRkcmVzcxgFIAEoCzIkLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb3N0YWxBZGRyZXNzIuECCglLWUNSZXZpZXcSDwoCaWQYASABKAlCA+BBCBI8CgZhY3Rpb24YAiABKA4yLC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDUmV2aWV3QWN0aW9uEhkKEXJldmlld2VyX2FkbWluX2lkGAMgASgJEg4KBnJlYXNvbhgEIAEoCRIvCgtkZWNpZGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHgoWcmVnaXN0cmF0aW9uX2NoZWNrX3NlcRgGIAEoAxJBCh1yZWdpc3RyYXRpb25fY2hlY2tfcXVlcnlfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoGaXNzdWVzGAggAygLMh8uaGF3a3Iuc2VsbGVyLnYxYWxwaGExLktZQ0lzc3VlEhUKDWludGVybmFsX25vdGUYCSABKAkilgMKD0tZQ1JlZ2lzdHJhdGlvbhIOCgZ0YXhfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdhZGRyZXNzGAMgASgJEjwKDnBvc3RhbF9hZGRyZXNzGAQgASgLMiQuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvc3RhbEFkZHJlc3MSJQoKc2V0dXBfZGF0ZRgFIAEoCzIRLmdvb2dsZS50eXBlLkRhdGUSGQoRb3JnYW5pemF0aW9uX3R5cGUYBiABKAkSQgoGc3RhdHVzGAcgASgOMjIuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLktZQ1JlZ2lzdHJhdGlvblN0YXR1cxITCgtzdGF0dXNfdGV4dBgIIAEoCRItChJzdXNwZW5kX3N0YXJ0X2RhdGUYCSABKAsyES5nb29nbGUudHlwZS5EYXRlEisKEHN1c3BlbmRfZW5kX2RhdGUYCiABKAsyES5nb29nbGUudHlwZS5EYXRlEh8KEnN1c3BlbmRlZF9hdF9xdWVyeRgLIAEoCEID4EEDIrwDChRLWUNSZWdpc3RyYXRpb25DaGVjaxILCgNzZXEYASABKAMSRAoHb3V0Y29tZRgCIAEoDjIzLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5LWUNSZWdpc3RyYXRpb25PdXRjb21lEi4KCnF1ZXJ5X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkIKDHJlZ2lzdHJhdGlvbhgEIAEoCzIsLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5LWUNSZWdpc3RyYXRpb24SOgoRbWlzbWF0Y2hlZF9maWVsZHMYBSADKA4yHy5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDRmllbGQSPAoTdW52ZXJpZmlhYmxlX2ZpZWxkcxgGIAMoDjIfLmhhd2tyLnNlbGxlci52MWFscGhhMS5LWUNGaWVsZBIwCgxyZXF1ZXN0X3RpbWUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKDWRlYWRsaW5lX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIqsKCg5LWUNBcHBsaWNhdGlvbhIPCgJpZBgBIAEoCUID4EEIEhAKCHN0b3JlX2lkGAIgASgJEhIKCmFjY291bnRfaWQYAyABKAkSMAoGc3RhdHVzGAQgASgOMiAuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLktZQ1N0YXR1cxIMCgRldGFnGAUgASgJEhQKDHByb2R1Y3RfdHlwZRgGIAEoCRITCgt3ZWJzaXRlX3VybBgHIAEoCRJACgppbmRpdmlkdWFsGAggASgLMiouaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkluZGl2aWR1YWxLWUNIABI8CghidXNpbmVzcxgJIAEoCzIoLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5CdXNpbmVzc0tZQ0gAEjsKCWRvY3VtZW50cxgKIAMoCzIoLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5LWUNEb2N1bWVudBI3CgdyZXZpZXdzGAsgAygLMiYuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLktZQ1JldmlldxIvCgtzdWJtaXRfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGVjaWRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2NyZWF0ZV90aW1lGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgt1cGRhdGVfdGltZRgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASUgoScmVnaXN0cmF0aW9uX2NoZWNrGBAgASgLMjEuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLktZQ1JlZ2lzdHJhdGlvbkNoZWNrQgPgQQMSWgoacGVuZGluZ19yZWdpc3RyYXRpb25fY2hlY2sYESABKAsyMS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDUmVnaXN0cmF0aW9uQ2hlY2tCA+BBAxJAChJvdXRzdGFuZGluZ19pc3N1ZXMYEiADKAsyHy5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDSXNzdWVCA+BBAxI9Cg9pc3N1YWJsZV9maWVsZHMYEyADKA4yHy5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDRmllbGRCA+BBAxIYCgtjYW5fYXBwcm92ZRgUIAEoCEID4EEDEl0KGGFwcHJvdmVfdW5hdmFpbGFiaWxpdGllcxgVIAMoCzI2Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5TdG9yZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQMSFwoKY2FuX3JlamVjdBgWIAEoCEID4EEDElwKF3JlamVjdF91bmF2YWlsYWJpbGl0aWVzGBcgAygLMjYuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlN0b3JlQWN0aW9uVW5hdmFpbGFiaWxpdHlCA+BBAxIlChhjYW5fcmVxdWVyeV9yZWdpc3RyYXRpb24YGCABKAhCA+BBAxJqCiVyZXF1ZXJ5X3JlZ2lzdHJhdGlvbl91bmF2YWlsYWJpbGl0aWVzGBkgAygLMjYuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlN0b3JlQWN0aW9uVW5hdmFpbGFiaWxpdHlCA+BBA0IJCgdzdWJqZWN0It0CChVLWUNBcHBsaWNhdGlvblN1bW1hcnkSDwoCaWQYASABKAlCA+BBCBIQCghzdG9yZV9pZBgCIAEoCRISCgphY2NvdW50X2lkGAMgASgJEjAKBnN0YXR1cxgEIAEoDjIgLmhhd2tyLnNlbGxlci52MWFscGhhMS5LWUNTdGF0dXMSPwoLc2VsbGVyX3R5cGUYBSABKA4yKi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDU2VsbGVyVHlwZRIUCgxjb21wYW55X25hbWUYBiABKAkSDgoGdGF4X2lkGAcgASgJEi8KC3N1Ym1pdF90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtkZWNpZGVfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKc3RvcmVfbmFtZRgKIAEoCSKEAQoaTGlzdEtZQ0FwcGxpY2F0aW9uc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSMAoGc3RhdHVzGAMgASgOMiAuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLktZQ1N0YXR1cxINCgVxdWVyeRgEIAEoCSKAAQobTGlzdEtZQ0FwcGxpY2F0aW9uc1Jlc3BvbnNlEkgKDGFwcGxpY2F0aW9ucxgBIAMoCzIyLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5LWUNBcHBsaWNhdGlvblN1bW1hcnkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIisKGEdldEtZQ0FwcGxpY2F0aW9uUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECIl0KGUdldEtZQ0FwcGxpY2F0aW9uUmVzcG9uc2USQAoLYXBwbGljYXRpb24YASABKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDQXBwbGljYXRpb24iWAoeTGlzdEtZQ0RvY3VtZW50QWNjZXNzZXNSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISEQoJcGFnZV9zaXplGAIgASgFEhIKCnBhZ2VfdG9rZW4YAyABKAkihQEKH0xpc3RLWUNEb2N1bWVudEFjY2Vzc2VzUmVzcG9uc2USSQoRZG9jdW1lbnRfYWNjZXNzZXMYASADKAsyLi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDRG9jdW1lbnRBY2Nlc3MSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIkgKEUFwcHJvdmVLWUNSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISEQoEZXRhZxgCIAEoCUID4EECEg8KB2NvbW1lbnQYAyABKAkiVgoSQXBwcm92ZUtZQ1Jlc3BvbnNlEkAKC2FwcGxpY2F0aW9uGAEgASgLMisuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLktZQ0FwcGxpY2F0aW9uIpgBChBSZWplY3RLWUNSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISEQoEZXRhZxgCIAEoCUID4EECEhMKBnJlYXNvbhgDIAEoCUID4EECEjQKBmlzc3VlcxgEIAMoCzIfLmhhd2tyLnNlbGxlci52MWFscGhhMS5LWUNJc3N1ZUID4EECEhUKDWludGVybmFsX25vdGUYBSABKAkiVQoRUmVqZWN0S1lDUmVzcG9uc2USQAoLYXBwbGljYXRpb24YASABKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDQXBwbGljYXRpb24iMAodUmVxdWVyeUtZQ1JlZ2lzdHJhdGlvblJlcXVlc3QSDwoCaWQYASABKAlCA+BBAiJvCh5SZXF1ZXJ5S1lDUmVnaXN0cmF0aW9uUmVzcG9uc2USTQoScmVnaXN0cmF0aW9uX2NoZWNrGAEgASgLMjEuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLktZQ1JlZ2lzdHJhdGlvbkNoZWNrKuECChxTdG9yZUFjdGlvblVuYXZhaWxhYmxlUmVhc29uEi8KK1NUT1JFX0FDVElPTl9VTkFWQUlMQUJMRV9SRUFTT05fVU5TUEVDSUZJRUQQABI1CjFTVE9SRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX0tZQ19OT1RfU1VCTUlUVEVEEAESNAowU1RPUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9LWUNfTk9UX0JVU0lORVNTEAISMAosU1RPUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9TVE9SRV9DTE9TRUQQAxI6CjZTVE9SRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX1NUT1JFX1BFTkRJTkdfREVMRVRJT04QBBI1CjFTVE9SRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX0FDQ09VTlRfU1VTUEVOREVEEAUqjAEKC1N0b3JlQ2xvc2VyEhwKGFNUT1JFX0NMT1NFUl9VTlNQRUNJRklFRBAAEh4KGlNUT1JFX0NMT1NFUl9BQ0NPVU5UX09XTkVSEAESIQodU1RPUkVfQ0xPU0VSX0FDQ09VTlRfREVMRVRJT04QAhIcChhTVE9SRV9DTE9TRVJfVEVSTUlOQVRJT04QAyptCg1LWUNTZWxsZXJUeXBlEh8KG0tZQ19TRUxMRVJfVFlQRV9VTlNQRUNJRklFRBAAEh4KGktZQ19TRUxMRVJfVFlQRV9JTkRJVklEVUFMEAESGwoXS1lDX1NFTExFUl9UWVBFX0NPTVBBTlkQAiqtAQoPS1lDUmV2aWV3QWN0aW9uEiEKHUtZQ19SRVZJRVdfQUNUSU9OX1VOU1BFQ0lGSUVEEAASHAoYS1lDX1JFVklFV19BQ1RJT05fU1VCTUlUEAESHQoZS1lDX1JFVklFV19BQ1RJT05fQVBQUk9WRRACEhwKGEtZQ19SRVZJRVdfQUNUSU9OX1JFSkVDVBADEhwKGEtZQ19SRVZJRVdfQUNUSU9OX0NBTkNFTBAEKrgBChZLWUNSZWdpc3RyYXRpb25PdXRjb21lEigKJEtZQ19SRUdJU1RSQVRJT05fT1VUQ09NRV9VTlNQRUNJRklFRBAAEiIKHktZQ19SRUdJU1RSQVRJT05fT1VUQ09NRV9GT1VORBABEiYKIktZQ19SRUdJU1RSQVRJT05fT1VUQ09NRV9OT1RfRk9VTkQQAhIoCiRLWUNfUkVHSVNUUkFUSU9OX09VVENPTUVfVU5BVkFJTEFCTEUQAyriAQoVS1lDUmVnaXN0cmF0aW9uU3RhdHVzEicKI0tZQ19SRUdJU1RSQVRJT05fU1RBVFVTX1VOU1BFQ0lGSUVEEAASIgoeS1lDX1JFR0lTVFJBVElPTl9TVEFUVVNfQUNUSVZFEAESLworS1lDX1JFR0lTVFJBVElPTl9TVEFUVVNfT1JERVJFRF9UT19ESVNTT0xWRRACEiYKIktZQ19SRUdJU1RSQVRJT05fU1RBVFVTX1RFUk1JTkFURUQQAxIjCh9LWUNfUkVHSVNUUkFUSU9OX1NUQVRVU19VTktOT1dOEAQypQsKElNlbGxlckFkbWluU2VydmljZRJyCgpMaXN0U3RvcmVzEi4uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RTdG9yZXNSZXF1ZXN0Gi8uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RTdG9yZXNSZXNwb25zZSIDkAIBEnsKDUdldFN0b3JlU3RhdHMSMS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuR2V0U3RvcmVTdGF0c1JlcXVlc3QaMi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuR2V0U3RvcmVTdGF0c1Jlc3BvbnNlIgOQAgESfgoOQmF0Y2hHZXRTdG9yZXMSMi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQmF0Y2hHZXRTdG9yZXNSZXF1ZXN0GjMuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkJhdGNoR2V0U3RvcmVzUmVzcG9uc2UiA5ACARJsCghHZXRTdG9yZRIsLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5HZXRTdG9yZVJlcXVlc3QaLS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuR2V0U3RvcmVSZXNwb25zZSIDkAIBEooBChJHZXRTdG9yZU9uYm9hcmRpbmcSNi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuR2V0U3RvcmVPbmJvYXJkaW5nUmVxdWVzdBo3Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5HZXRTdG9yZU9uYm9hcmRpbmdSZXNwb25zZSIDkAIBEo0BChNMaXN0S1lDQXBwbGljYXRpb25zEjcuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RLWUNBcHBsaWNhdGlvbnNSZXF1ZXN0GjguaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RLWUNBcHBsaWNhdGlvbnNSZXNwb25zZSIDkAIBEocBChFHZXRLWUNBcHBsaWNhdGlvbhI1Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5HZXRLWUNBcHBsaWNhdGlvblJlcXVlc3QaNi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuR2V0S1lDQXBwbGljYXRpb25SZXNwb25zZSIDkAIBEpkBChdMaXN0S1lDRG9jdW1lbnRBY2Nlc3NlcxI7Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5MaXN0S1lDRG9jdW1lbnRBY2Nlc3Nlc1JlcXVlc3QaPC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTGlzdEtZQ0RvY3VtZW50QWNjZXNzZXNSZXNwb25zZSIDkAIBEm0KCkFwcHJvdmVLWUMSLi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXBwcm92ZUtZQ1JlcXVlc3QaLy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXBwcm92ZUtZQ1Jlc3BvbnNlEmoKCVJlamVjdEtZQxItLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5SZWplY3RLWUNSZXF1ZXN0Gi4uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlamVjdEtZQ1Jlc3BvbnNlEpEBChZSZXF1ZXJ5S1lDUmVnaXN0cmF0aW9uEjouaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcXVlcnlLWUNSZWdpc3RyYXRpb25SZXF1ZXN0GjsuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcXVlcnlLWUNSZWdpc3RyYXRpb25SZXNwb25zZWIGcHJvdG8z",
-		[
-			file_hawkr_admin_seller_v1alpha1_measure,
-			file_hawkr_common_v1alpha1_deadline,
-			file_hawkr_common_v1alpha1_image,
-			file_hawkr_common_v1alpha1_postal_address,
-			file_hawkr_seller_v1alpha1_seller,
-			file_google_api_field_behavior,
-			file_google_protobuf_timestamp,
-			file_google_rpc_error_details,
-			file_google_type_date,
-		],
-	);
+export const file_hawkr_admin_seller_v1alpha1_seller: GenFile = /*@__PURE__*/
+  fileDesc("CihoYXdrci9hZG1pbi9zZWxsZXIvdjFhbHBoYTEvc2VsbGVyLnByb3RvEhtoYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEinwEKGVN0b3JlQWN0aW9uVW5hdmFpbGFiaWxpdHkSTgoGcmVhc29uGAEgASgOMjkuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlN0b3JlQWN0aW9uVW5hdmFpbGFibGVSZWFzb25CA+BBAxIyCgdtZXNzYWdlGAIgASgLMhwuZ29vZ2xlLnJwYy5Mb2NhbGl6ZWRNZXNzYWdlQgPgQQMiVwoHQ2xvc3VyZRI4CgZjbG9zZXIYASABKA4yKC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuU3RvcmVDbG9zZXISEgoKbWVhc3VyZV9pZBgCIAEoCSL5BQoFU3RvcmUSDwoCaWQYASABKAlCA+BBCBIXCgpzdG9yZV9jb2RlGAIgASgJQgPgQQMSFwoKYWNjb3VudF9pZBgDIAEoCUID4EEDEhcKCnN0b3JlX25hbWUYBCABKAlCA+BBAxIYCgtkZXNjcmlwdGlvbhgFIAEoCUID4EEDEhoKDWNvbnRhY3RfcGhvbmUYBiABKAlCA+BBAxISCgVwcml6ZRgHIAEoCUID4EEDEhgKC3dlYnNpdGVfdXJsGAggASgJQgPgQQMSIQoUb25ib2FyZGluZ19jb21wbGV0ZWQYCSABKAhCA+BBAxIvCgRsb2dvGAogASgLMhwuaGF3a3IuY29tbW9uLnYxYWxwaGExLkltYWdlQgPgQQMSNgoLY292ZXJfaW1hZ2UYCyABKAsyHC5oYXdrci5jb21tb24udjFhbHBoYTEuSW1hZ2VCA+BBAxI3CgZzdGF0dXMYDCABKA4yIi5oYXdrci5zZWxsZXIudjFhbHBoYTEuU3RvcmVTdGF0dXNCA+BBAxI0CgtjcmVhdGVfdGltZRgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI0Cgt1cGRhdGVfdGltZRgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxIzCgpjbG9zZV90aW1lGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjoKB2Nsb3N1cmUYECABKAsyJC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQ2xvc3VyZUID4EEDEjoKB2FkZHJlc3MYESABKAsyJC5oYXdrci5jb21tb24udjFhbHBoYTEuUG9zdGFsQWRkcmVzc0ID4EEDEhkKDGNvbnRhY3RfbmFtZRgSIAEoCUID4EEDEhsKDmNvbnRhY3RfbW9iaWxlGBMgASgJQgPgQQMSGgoNc3VwcG9ydF9lbWFpbBgUIAEoCUID4EEDIoECCg1TdG9yZUxpc3RJdGVtEjEKBXN0b3JlGAEgASgLMiIuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlN0b3JlEjkKCmt5Y19zdGF0dXMYAiABKA4yIC5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDU3RhdHVzSACIAQESEQoJc3VzcGVuZGVkGAMgASgIEmAKG2RlbGVnYXRpb25fdW5hdmFpbGFiaWxpdGllcxgEIAMoCzI2Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5TdG9yZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQNCDQoLX2t5Y19zdGF0dXMi9wEKCktZQ1N1bW1hcnkSFgoOYXBwbGljYXRpb25faWQYASABKAkSMAoGc3RhdHVzGAIgASgOMiAuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLktZQ1N0YXR1cxIvCgtzdWJtaXRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGVjaWRlX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEj0KD2RlY2lkZV9kZWFkbGluZRgFIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EEDIooCChFMaXN0U3RvcmVzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRINCgVxdWVyeRgDIAEoCRIyCgZzdGF0dXMYBCABKA4yIi5oYXdrci5zZWxsZXIudjFhbHBoYTEuU3RvcmVTdGF0dXMSNAoKa3ljX3N0YXR1cxgFIAEoDjIgLmhhd2tyLnNlbGxlci52MWFscGhhMS5LWUNTdGF0dXMSEgoKYWNjb3VudF9pZBgGIAEoCRIWCglzdXNwZW5kZWQYByABKAhIAIgBARIbChNreWNfYXdhaXRpbmdfcmV2aWV3GAggASgIQgwKCl9zdXNwZW5kZWQiaQoSTGlzdFN0b3Jlc1Jlc3BvbnNlEjoKBnN0b3JlcxgBIAMoCzIqLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5TdG9yZUxpc3RJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIWChRHZXRTdG9yZVN0YXRzUmVxdWVzdCKqAQoVR2V0U3RvcmVTdGF0c1Jlc3BvbnNlEhQKDHRvdGFsX3N0b3JlcxgBIAEoBRIbChNreWNfYXBwcm92ZWRfc3RvcmVzGAIgASgFEhsKE2t5Y19yZWplY3RlZF9zdG9yZXMYAyABKAUSHQoVbmV3X3N0b3Jlc190aGlzX21vbnRoGAQgASgFEiIKGmt5Y19hd2FpdGluZ19yZXZpZXdfc3RvcmVzGAUgASgFIikKFUJhdGNoR2V0U3RvcmVzUmVxdWVzdBIQCgNpZHMYASADKAlCA+BBAiJMChZCYXRjaEdldFN0b3Jlc1Jlc3BvbnNlEjIKBnN0b3JlcxgBIAMoCzIiLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5TdG9yZSIiCg9HZXRTdG9yZVJlcXVlc3QSDwoCaWQYASABKAlCA+BBAiIyChlHZXRTdG9yZU9uYm9hcmRpbmdSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIibgoaR2V0U3RvcmVPbmJvYXJkaW5nUmVzcG9uc2USOQoFdGFza3MYASADKAsyJS5oYXdrci5zZWxsZXIudjFhbHBoYTEuT25ib2FyZGluZ1Rhc2tCA+BBAxIVCghjb21wbGV0ZRgCIAEoCEID4EEDIrsDChBHZXRTdG9yZVJlc3BvbnNlEjEKBXN0b3JlGAEgASgLMiIuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlN0b3JlEjQKA2t5YxgCIAEoCzInLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5LWUNTdW1tYXJ5Ej0KD2FjdGl2ZV9tZWFzdXJlcxgDIAMoCzIkLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5NZWFzdXJlEiMKFmNhbl9jcmVhdGVfdGVybWluYXRpb24YBCABKAhCA+BBAxJTChZhdmFpbGFibGVfdGVybWluYXRpb25zGAUgAygLMi4uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlRlcm1pbmF0aW9uT3B0aW9uQgPgQQMSHwoSY2FuX2NyZWF0ZV9tZWFzdXJlGAYgASgIQgPgQQMSZAofY3JlYXRlX21lYXN1cmVfdW5hdmFpbGFiaWxpdGllcxgHIAMoCzI2Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5TdG9yZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQMicwoLS1lDRG9jdW1lbnQSLgoFZmllbGQYASABKA4yHy5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDRmllbGQSEAoIcG9zaXRpb24YAiABKAUSEAoIdmlld191cmkYAyABKAkSEAoIYXNzZXRfaWQYBCABKAkiuwEKEUtZQ0RvY3VtZW50QWNjZXNzEg8KAmlkGAEgASgJQgPgQQgSEAoIYWRtaW5faWQYAiABKAkSLgoFZmllbGQYAyABKA4yHy5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDRmllbGQSEAoIcG9zaXRpb24YBCABKAUSLwoLYWNjZXNzX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGFzc2V0X2lkGAYgASgJIg8KDUluZGl2aWR1YWxLWUMiuwEKC0J1c2luZXNzS1lDEhQKDGNvbXBhbnlfbmFtZRgBIAEoCRIOCgZ0YXhfaWQYAiABKAkSMAoVY29tcGFueV9yZWdpc3Rlcl9kYXRlGAMgASgLMhEuZ29vZ2xlLnR5cGUuRGF0ZRIVCg1jb21wYW55X3Bob25lGAQgASgJEj0KD2NvbXBhbnlfYWRkcmVzcxgFIAEoCzIkLmhhd2tyLmNvbW1vbi52MWFscGhhMS5Qb3N0YWxBZGRyZXNzIuECCglLWUNSZXZpZXcSDwoCaWQYASABKAlCA+BBCBI8CgZhY3Rpb24YAiABKA4yLC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDUmV2aWV3QWN0aW9uEhkKEXJldmlld2VyX2FkbWluX2lkGAMgASgJEg4KBnJlYXNvbhgEIAEoCRIvCgtkZWNpZGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHgoWcmVnaXN0cmF0aW9uX2NoZWNrX3NlcRgGIAEoAxJBCh1yZWdpc3RyYXRpb25fY2hlY2tfcXVlcnlfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoGaXNzdWVzGAggAygLMh8uaGF3a3Iuc2VsbGVyLnYxYWxwaGExLktZQ0lzc3VlEhUKDWludGVybmFsX25vdGUYCSABKAkilgMKD0tZQ1JlZ2lzdHJhdGlvbhIOCgZ0YXhfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdhZGRyZXNzGAMgASgJEjwKDnBvc3RhbF9hZGRyZXNzGAQgASgLMiQuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvc3RhbEFkZHJlc3MSJQoKc2V0dXBfZGF0ZRgFIAEoCzIRLmdvb2dsZS50eXBlLkRhdGUSGQoRb3JnYW5pemF0aW9uX3R5cGUYBiABKAkSQgoGc3RhdHVzGAcgASgOMjIuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLktZQ1JlZ2lzdHJhdGlvblN0YXR1cxITCgtzdGF0dXNfdGV4dBgIIAEoCRItChJzdXNwZW5kX3N0YXJ0X2RhdGUYCSABKAsyES5nb29nbGUudHlwZS5EYXRlEisKEHN1c3BlbmRfZW5kX2RhdGUYCiABKAsyES5nb29nbGUudHlwZS5EYXRlEh8KEnN1c3BlbmRlZF9hdF9xdWVyeRgLIAEoCEID4EEDIrwDChRLWUNSZWdpc3RyYXRpb25DaGVjaxILCgNzZXEYASABKAMSRAoHb3V0Y29tZRgCIAEoDjIzLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5LWUNSZWdpc3RyYXRpb25PdXRjb21lEi4KCnF1ZXJ5X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkIKDHJlZ2lzdHJhdGlvbhgEIAEoCzIsLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5LWUNSZWdpc3RyYXRpb24SOgoRbWlzbWF0Y2hlZF9maWVsZHMYBSADKA4yHy5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDRmllbGQSPAoTdW52ZXJpZmlhYmxlX2ZpZWxkcxgGIAMoDjIfLmhhd2tyLnNlbGxlci52MWFscGhhMS5LWUNGaWVsZBIwCgxyZXF1ZXN0X3RpbWUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKDWRlYWRsaW5lX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIqsKCg5LWUNBcHBsaWNhdGlvbhIPCgJpZBgBIAEoCUID4EEIEhAKCHN0b3JlX2lkGAIgASgJEhIKCmFjY291bnRfaWQYAyABKAkSMAoGc3RhdHVzGAQgASgOMiAuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLktZQ1N0YXR1cxIMCgRldGFnGAUgASgJEhQKDHByb2R1Y3RfdHlwZRgGIAEoCRITCgt3ZWJzaXRlX3VybBgHIAEoCRJACgppbmRpdmlkdWFsGAggASgLMiouaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkluZGl2aWR1YWxLWUNIABI8CghidXNpbmVzcxgJIAEoCzIoLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5CdXNpbmVzc0tZQ0gAEjsKCWRvY3VtZW50cxgKIAMoCzIoLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5LWUNEb2N1bWVudBI3CgdyZXZpZXdzGAsgAygLMiYuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLktZQ1JldmlldxIvCgtzdWJtaXRfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZGVjaWRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2NyZWF0ZV90aW1lGA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgt1cGRhdGVfdGltZRgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASUgoScmVnaXN0cmF0aW9uX2NoZWNrGBAgASgLMjEuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLktZQ1JlZ2lzdHJhdGlvbkNoZWNrQgPgQQMSWgoacGVuZGluZ19yZWdpc3RyYXRpb25fY2hlY2sYESABKAsyMS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDUmVnaXN0cmF0aW9uQ2hlY2tCA+BBAxJAChJvdXRzdGFuZGluZ19pc3N1ZXMYEiADKAsyHy5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDSXNzdWVCA+BBAxI9Cg9pc3N1YWJsZV9maWVsZHMYEyADKA4yHy5oYXdrci5zZWxsZXIudjFhbHBoYTEuS1lDRmllbGRCA+BBAxIYCgtjYW5fYXBwcm92ZRgUIAEoCEID4EEDEl0KGGFwcHJvdmVfdW5hdmFpbGFiaWxpdGllcxgVIAMoCzI2Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5TdG9yZUFjdGlvblVuYXZhaWxhYmlsaXR5QgPgQQMSFwoKY2FuX3JlamVjdBgWIAEoCEID4EEDElwKF3JlamVjdF91bmF2YWlsYWJpbGl0aWVzGBcgAygLMjYuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlN0b3JlQWN0aW9uVW5hdmFpbGFiaWxpdHlCA+BBAxIlChhjYW5fcmVxdWVyeV9yZWdpc3RyYXRpb24YGCABKAhCA+BBAxJqCiVyZXF1ZXJ5X3JlZ2lzdHJhdGlvbl91bmF2YWlsYWJpbGl0aWVzGBkgAygLMjYuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlN0b3JlQWN0aW9uVW5hdmFpbGFiaWxpdHlCA+BBA0IJCgdzdWJqZWN0It0CChVLWUNBcHBsaWNhdGlvblN1bW1hcnkSDwoCaWQYASABKAlCA+BBCBIQCghzdG9yZV9pZBgCIAEoCRISCgphY2NvdW50X2lkGAMgASgJEjAKBnN0YXR1cxgEIAEoDjIgLmhhd2tyLnNlbGxlci52MWFscGhhMS5LWUNTdGF0dXMSPwoLc2VsbGVyX3R5cGUYBSABKA4yKi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDU2VsbGVyVHlwZRIUCgxjb21wYW55X25hbWUYBiABKAkSDgoGdGF4X2lkGAcgASgJEi8KC3N1Ym1pdF90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtkZWNpZGVfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKc3RvcmVfbmFtZRgKIAEoCSKEAQoaTGlzdEtZQ0FwcGxpY2F0aW9uc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSMAoGc3RhdHVzGAMgASgOMiAuaGF3a3Iuc2VsbGVyLnYxYWxwaGExLktZQ1N0YXR1cxINCgVxdWVyeRgEIAEoCSKAAQobTGlzdEtZQ0FwcGxpY2F0aW9uc1Jlc3BvbnNlEkgKDGFwcGxpY2F0aW9ucxgBIAMoCzIyLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5LWUNBcHBsaWNhdGlvblN1bW1hcnkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIisKGEdldEtZQ0FwcGxpY2F0aW9uUmVxdWVzdBIPCgJpZBgBIAEoCUID4EECIl0KGUdldEtZQ0FwcGxpY2F0aW9uUmVzcG9uc2USQAoLYXBwbGljYXRpb24YASABKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDQXBwbGljYXRpb24iWAoeTGlzdEtZQ0RvY3VtZW50QWNjZXNzZXNSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISEQoJcGFnZV9zaXplGAIgASgFEhIKCnBhZ2VfdG9rZW4YAyABKAkihQEKH0xpc3RLWUNEb2N1bWVudEFjY2Vzc2VzUmVzcG9uc2USSQoRZG9jdW1lbnRfYWNjZXNzZXMYASADKAsyLi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDRG9jdW1lbnRBY2Nlc3MSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIkgKEUFwcHJvdmVLWUNSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISEQoEZXRhZxgCIAEoCUID4EECEg8KB2NvbW1lbnQYAyABKAkiVgoSQXBwcm92ZUtZQ1Jlc3BvbnNlEkAKC2FwcGxpY2F0aW9uGAEgASgLMisuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLktZQ0FwcGxpY2F0aW9uIpgBChBSZWplY3RLWUNSZXF1ZXN0Eg8KAmlkGAEgASgJQgPgQQISEQoEZXRhZxgCIAEoCUID4EECEhMKBnJlYXNvbhgDIAEoCUID4EECEjQKBmlzc3VlcxgEIAMoCzIfLmhhd2tyLnNlbGxlci52MWFscGhhMS5LWUNJc3N1ZUID4EECEhUKDWludGVybmFsX25vdGUYBSABKAkiVQoRUmVqZWN0S1lDUmVzcG9uc2USQAoLYXBwbGljYXRpb24YASABKAsyKy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuS1lDQXBwbGljYXRpb24iMAodUmVxdWVyeUtZQ1JlZ2lzdHJhdGlvblJlcXVlc3QSDwoCaWQYASABKAlCA+BBAiJvCh5SZXF1ZXJ5S1lDUmVnaXN0cmF0aW9uUmVzcG9uc2USTQoScmVnaXN0cmF0aW9uX2NoZWNrGAEgASgLMjEuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLktZQ1JlZ2lzdHJhdGlvbkNoZWNrKuECChxTdG9yZUFjdGlvblVuYXZhaWxhYmxlUmVhc29uEi8KK1NUT1JFX0FDVElPTl9VTkFWQUlMQUJMRV9SRUFTT05fVU5TUEVDSUZJRUQQABI1CjFTVE9SRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX0tZQ19OT1RfU1VCTUlUVEVEEAESNAowU1RPUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9LWUNfTk9UX0JVU0lORVNTEAISMAosU1RPUkVfQUNUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9TVE9SRV9DTE9TRUQQAxI6CjZTVE9SRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX1NUT1JFX1BFTkRJTkdfREVMRVRJT04QBBI1CjFTVE9SRV9BQ1RJT05fVU5BVkFJTEFCTEVfUkVBU09OX0FDQ09VTlRfU1VTUEVOREVEEAUqjAEKC1N0b3JlQ2xvc2VyEhwKGFNUT1JFX0NMT1NFUl9VTlNQRUNJRklFRBAAEh4KGlNUT1JFX0NMT1NFUl9BQ0NPVU5UX09XTkVSEAESIQodU1RPUkVfQ0xPU0VSX0FDQ09VTlRfREVMRVRJT04QAhIcChhTVE9SRV9DTE9TRVJfVEVSTUlOQVRJT04QAyptCg1LWUNTZWxsZXJUeXBlEh8KG0tZQ19TRUxMRVJfVFlQRV9VTlNQRUNJRklFRBAAEh4KGktZQ19TRUxMRVJfVFlQRV9JTkRJVklEVUFMEAESGwoXS1lDX1NFTExFUl9UWVBFX0NPTVBBTlkQAiqtAQoPS1lDUmV2aWV3QWN0aW9uEiEKHUtZQ19SRVZJRVdfQUNUSU9OX1VOU1BFQ0lGSUVEEAASHAoYS1lDX1JFVklFV19BQ1RJT05fU1VCTUlUEAESHQoZS1lDX1JFVklFV19BQ1RJT05fQVBQUk9WRRACEhwKGEtZQ19SRVZJRVdfQUNUSU9OX1JFSkVDVBADEhwKGEtZQ19SRVZJRVdfQUNUSU9OX0NBTkNFTBAEKrgBChZLWUNSZWdpc3RyYXRpb25PdXRjb21lEigKJEtZQ19SRUdJU1RSQVRJT05fT1VUQ09NRV9VTlNQRUNJRklFRBAAEiIKHktZQ19SRUdJU1RSQVRJT05fT1VUQ09NRV9GT1VORBABEiYKIktZQ19SRUdJU1RSQVRJT05fT1VUQ09NRV9OT1RfRk9VTkQQAhIoCiRLWUNfUkVHSVNUUkFUSU9OX09VVENPTUVfVU5BVkFJTEFCTEUQAyriAQoVS1lDUmVnaXN0cmF0aW9uU3RhdHVzEicKI0tZQ19SRUdJU1RSQVRJT05fU1RBVFVTX1VOU1BFQ0lGSUVEEAASIgoeS1lDX1JFR0lTVFJBVElPTl9TVEFUVVNfQUNUSVZFEAESLworS1lDX1JFR0lTVFJBVElPTl9TVEFUVVNfT1JERVJFRF9UT19ESVNTT0xWRRACEiYKIktZQ19SRUdJU1RSQVRJT05fU1RBVFVTX1RFUk1JTkFURUQQAxIjCh9LWUNfUkVHSVNUUkFUSU9OX1NUQVRVU19VTktOT1dOEAQypQsKElNlbGxlckFkbWluU2VydmljZRJyCgpMaXN0U3RvcmVzEi4uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RTdG9yZXNSZXF1ZXN0Gi8uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RTdG9yZXNSZXNwb25zZSIDkAIBEnsKDUdldFN0b3JlU3RhdHMSMS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuR2V0U3RvcmVTdGF0c1JlcXVlc3QaMi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuR2V0U3RvcmVTdGF0c1Jlc3BvbnNlIgOQAgESfgoOQmF0Y2hHZXRTdG9yZXMSMi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQmF0Y2hHZXRTdG9yZXNSZXF1ZXN0GjMuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkJhdGNoR2V0U3RvcmVzUmVzcG9uc2UiA5ACARJsCghHZXRTdG9yZRIsLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5HZXRTdG9yZVJlcXVlc3QaLS5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuR2V0U3RvcmVSZXNwb25zZSIDkAIBEooBChJHZXRTdG9yZU9uYm9hcmRpbmcSNi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuR2V0U3RvcmVPbmJvYXJkaW5nUmVxdWVzdBo3Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5HZXRTdG9yZU9uYm9hcmRpbmdSZXNwb25zZSIDkAIBEo0BChNMaXN0S1lDQXBwbGljYXRpb25zEjcuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RLWUNBcHBsaWNhdGlvbnNSZXF1ZXN0GjguaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLkxpc3RLWUNBcHBsaWNhdGlvbnNSZXNwb25zZSIDkAIBEocBChFHZXRLWUNBcHBsaWNhdGlvbhI1Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5HZXRLWUNBcHBsaWNhdGlvblJlcXVlc3QaNi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuR2V0S1lDQXBwbGljYXRpb25SZXNwb25zZSIDkAIBEpkBChdMaXN0S1lDRG9jdW1lbnRBY2Nlc3NlcxI7Lmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5MaXN0S1lDRG9jdW1lbnRBY2Nlc3Nlc1JlcXVlc3QaPC5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuTGlzdEtZQ0RvY3VtZW50QWNjZXNzZXNSZXNwb25zZSIDkAIBEm0KCkFwcHJvdmVLWUMSLi5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXBwcm92ZUtZQ1JlcXVlc3QaLy5oYXdrci5hZG1pbi5zZWxsZXIudjFhbHBoYTEuQXBwcm92ZUtZQ1Jlc3BvbnNlEmoKCVJlamVjdEtZQxItLmhhd2tyLmFkbWluLnNlbGxlci52MWFscGhhMS5SZWplY3RLWUNSZXF1ZXN0Gi4uaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlamVjdEtZQ1Jlc3BvbnNlEpEBChZSZXF1ZXJ5S1lDUmVnaXN0cmF0aW9uEjouaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcXVlcnlLWUNSZWdpc3RyYXRpb25SZXF1ZXN0GjsuaGF3a3IuYWRtaW4uc2VsbGVyLnYxYWxwaGExLlJlcXVlcnlLWUNSZWdpc3RyYXRpb25SZXNwb25zZWIGcHJvdG8z", [file_hawkr_admin_seller_v1alpha1_measure, file_hawkr_common_v1alpha1_deadline, file_hawkr_common_v1alpha1_image, file_hawkr_common_v1alpha1_postal_address, file_hawkr_seller_v1alpha1_seller, file_google_api_field_behavior, file_google_protobuf_timestamp, file_google_rpc_error_details, file_google_type_date]);
 
 /**
  * StoreActionUnavailability 是此刻不能做某個動作的一個原因；message 與該方法被拒絕時錯誤的 LocalizedMessage 是同一句（同一個 Go 函式）。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.StoreActionUnavailability
  */
-export type StoreActionUnavailability =
-	Message<"hawkr.admin.seller.v1alpha1.StoreActionUnavailability"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.StoreActionUnavailableReason reason = 1;
-		 */
-		reason: StoreActionUnavailableReason;
+export type StoreActionUnavailability = Message<"hawkr.admin.seller.v1alpha1.StoreActionUnavailability"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.StoreActionUnavailableReason reason = 1;
+   */
+  reason: StoreActionUnavailableReason;
 
-		/**
-		 * 給員工看的完整一句話（admin RPC 固定 zh-TW，以「。」結尾），有主詞、不含 client 的畫面名稱；client 直接顯示、不加標點，
-		 * 沒有 message 時才顯示通用文字。
-		 *
-		 * @generated from field: google.rpc.LocalizedMessage message = 2;
-		 */
-		message?: LocalizedMessage | undefined;
-	};
+  /**
+   * 給員工看的完整一句話（admin RPC 固定 zh-TW，以「。」結尾），有主詞、不含 client 的畫面名稱；client 直接顯示、不加標點，
+   * 沒有 message 時才顯示通用文字。
+   *
+   * @generated from field: google.rpc.LocalizedMessage message = 2;
+   */
+  message?: LocalizedMessage | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.StoreActionUnavailability.
  * Use `create(StoreActionUnavailabilitySchema)` to create a new message.
  */
-export const StoreActionUnavailabilitySchema: GenMessage<StoreActionUnavailability> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 0);
+export const StoreActionUnavailabilitySchema: GenMessage<StoreActionUnavailability> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 0);
 
 /**
  * Closure 是店家目前這一次關閉的紀錄（店家恢復後這一次的紀錄結束、歷史留著，這裡不再有）。
@@ -104,26 +72,25 @@ export const StoreActionUnavailabilitySchema: GenMessage<StoreActionUnavailabili
  * @generated from message hawkr.admin.seller.v1alpha1.Closure
  */
 export type Closure = Message<"hawkr.admin.seller.v1alpha1.Closure"> & {
-	/**
-	 * @generated from field: hawkr.admin.seller.v1alpha1.StoreCloser closer = 1;
-	 */
-	closer: StoreCloser;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.StoreCloser closer = 1;
+   */
+  closer: StoreCloser;
 
-	/**
-	 * closer 是 TERMINATION 時才有：造成關店的終止合作措施 id。
-	 *
-	 * @generated from field: string measure_id = 2;
-	 */
-	measureId: string;
+  /**
+   * closer 是 TERMINATION 時才有：造成關店的終止合作措施 id。
+   *
+   * @generated from field: string measure_id = 2;
+   */
+  measureId: string;
 };
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.Closure.
  * Use `create(ClosureSchema)` to create a new message.
  */
-export const ClosureSchema: GenMessage<Closure> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 1);
+export const ClosureSchema: GenMessage<Closure> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 1);
 
 /**
  * Store 是後台看到的店家，欄位都是唯讀。
@@ -131,179 +98,176 @@ export const ClosureSchema: GenMessage<Closure> =
  * @generated from message hawkr.admin.seller.v1alpha1.Store
  */
 export type Store = Message<"hawkr.admin.seller.v1alpha1.Store"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * 店家網址的路徑段。
-	 *
-	 * @generated from field: string store_code = 2;
-	 */
-	storeCode: string;
+  /**
+   * 店家網址的路徑段。
+   *
+   * @generated from field: string store_code = 2;
+   */
+  storeCode: string;
 
-	/**
-	 * 店家所屬的帳號；刪整個帳號時用。
-	 *
-	 * @generated from field: string account_id = 3;
-	 */
-	accountId: string;
+  /**
+   * 店家所屬的帳號；刪整個帳號時用。
+   *
+   * @generated from field: string account_id = 3;
+   */
+  accountId: string;
 
-	/**
-	 * 空字串表示沒有（個資清理之後也是：一般關店滿保留期（6 個月），終止合作關店要等申覆期滿）。
-	 *
-	 * @generated from field: string store_name = 4;
-	 */
-	storeName: string;
+  /**
+   * 空字串表示沒有（個資清理之後也是：一般關店滿保留期（6 個月），終止合作關店要等申覆期滿）。
+   *
+   * @generated from field: string store_name = 4;
+   */
+  storeName: string;
 
-	/**
-	 * @generated from field: string description = 5;
-	 */
-	description: string;
+  /**
+   * @generated from field: string description = 5;
+   */
+  description: string;
 
-	/**
-	 * @generated from field: string contact_phone = 6;
-	 */
-	contactPhone: string;
+  /**
+   * @generated from field: string contact_phone = 6;
+   */
+  contactPhone: string;
 
-	/**
-	 * @generated from field: string prize = 7;
-	 */
-	prize: string;
+  /**
+   * @generated from field: string prize = 7;
+   */
+  prize: string;
 
-	/**
-	 * @generated from field: string website_url = 8;
-	 */
-	websiteUrl: string;
+  /**
+   * @generated from field: string website_url = 8;
+   */
+  websiteUrl: string;
 
-	/**
-	 * @generated from field: bool onboarding_completed = 9;
-	 */
-	onboardingCompleted: boolean;
+  /**
+   * @generated from field: bool onboarding_completed = 9;
+   */
+  onboardingCompleted: boolean;
 
-	/**
-	 * 沒有設定時不設。
-	 *
-	 * @generated from field: hawkr.common.v1alpha1.Image logo = 10;
-	 */
-	logo?: Image | undefined;
+  /**
+   * 沒有設定時不設。
+   *
+   * @generated from field: hawkr.common.v1alpha1.Image logo = 10;
+   */
+  logo?: Image | undefined;
 
-	/**
-	 * 沒有設定時不設。
-	 *
-	 * @generated from field: hawkr.common.v1alpha1.Image cover_image = 11;
-	 */
-	coverImage?: Image | undefined;
+  /**
+   * 沒有設定時不設。
+   *
+   * @generated from field: hawkr.common.v1alpha1.Image cover_image = 11;
+   */
+  coverImage?: Image | undefined;
 
-	/**
-	 * @generated from field: hawkr.seller.v1alpha1.StoreStatus status = 12;
-	 */
-	status: StoreStatus;
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.StoreStatus status = 12;
+   */
+  status: StoreStatus;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp create_time = 13;
-	 */
-	createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 13;
+   */
+  createTime?: Timestamp | undefined;
 
-	/**
-	 * 店家資料最後一次被編輯的時間。
-	 *
-	 * @generated from field: google.protobuf.Timestamp update_time = 14;
-	 */
-	updateTime?: Timestamp | undefined;
+  /**
+   * 店家資料最後一次被編輯的時間。
+   *
+   * @generated from field: google.protobuf.Timestamp update_time = 14;
+   */
+  updateTime?: Timestamp | undefined;
 
-	/**
-	 * 關店的時間；沒有關閉時不設。
-	 *
-	 * @generated from field: google.protobuf.Timestamp close_time = 15;
-	 */
-	closeTime?: Timestamp | undefined;
+  /**
+   * 關店的時間；沒有關閉時不設。
+   *
+   * @generated from field: google.protobuf.Timestamp close_time = 15;
+   */
+  closeTime?: Timestamp | undefined;
 
-	/**
-	 * 關店的紀錄；已關閉的店一定有，沒有關閉時不設。
-	 *
-	 * @generated from field: hawkr.admin.seller.v1alpha1.Closure closure = 16;
-	 */
-	closure?: Closure | undefined;
+  /**
+   * 關店的紀錄；已關閉的店一定有，沒有關閉時不設。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.Closure closure = 16;
+   */
+  closure?: Closure | undefined;
 
-	/**
-	 * @generated from field: hawkr.common.v1alpha1.PostalAddress address = 17;
-	 */
-	address?: PostalAddress | undefined;
+  /**
+   * @generated from field: hawkr.common.v1alpha1.PostalAddress address = 17;
+   */
+  address?: PostalAddress | undefined;
 
-	/**
-	 * 聯絡人姓名；沒有填或個資清除之後是空字串。
-	 *
-	 * @generated from field: string contact_name = 18;
-	 */
-	contactName: string;
+  /**
+   * 聯絡人姓名；沒有填或個資清除之後是空字串。
+   *
+   * @generated from field: string contact_name = 18;
+   */
+  contactName: string;
 
-	/**
-	 * 聯絡人手機；沒有填或個資清除之後是空字串。
-	 *
-	 * @generated from field: string contact_mobile = 19;
-	 */
-	contactMobile: string;
+  /**
+   * 聯絡人手機；沒有填或個資清除之後是空字串。
+   *
+   * @generated from field: string contact_mobile = 19;
+   */
+  contactMobile: string;
 
-	/**
-	 * 客服電子信箱；沒有填或個資清除之後是空字串。
-	 *
-	 * @generated from field: string support_email = 20;
-	 */
-	supportEmail: string;
+  /**
+   * 客服電子信箱；沒有填或個資清除之後是空字串。
+   *
+   * @generated from field: string support_email = 20;
+   */
+  supportEmail: string;
 };
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.Store.
  * Use `create(StoreSchema)` to create a new message.
  */
-export const StoreSchema: GenMessage<Store> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 2);
+export const StoreSchema: GenMessage<Store> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 2);
 
 /**
  * StoreListItem 是清單的一列：店家，加上帳號此刻是否停權與目前申請的狀態。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.StoreListItem
  */
-export type StoreListItem =
-	Message<"hawkr.admin.seller.v1alpha1.StoreListItem"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.Store store = 1;
-		 */
-		store?: Store | undefined;
+export type StoreListItem = Message<"hawkr.admin.seller.v1alpha1.StoreListItem"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.Store store = 1;
+   */
+  store?: Store | undefined;
 
-		/**
-		 * 目前申請的狀態；沒有申請（或申請已取消）時不設。
-		 *
-		 * @generated from field: optional hawkr.seller.v1alpha1.KYCStatus kyc_status = 2;
-		 */
-		kycStatus?: KYCStatus | undefined;
+  /**
+   * 目前申請的狀態；沒有申請（或申請已取消）時不設。
+   *
+   * @generated from field: optional hawkr.seller.v1alpha1.KYCStatus kyc_status = 2;
+   */
+  kycStatus?: KYCStatus | undefined;
 
-		/**
-		 * 帳號此刻是否停權（任何一個店家的生效中措施都算）。
-		 *
-		 * @generated from field: bool suspended = 3;
-		 */
-		suspended: boolean;
+  /**
+   * 帳號此刻是否停權（任何一個店家的生效中措施都算）。
+   *
+   * @generated from field: bool suspended = 3;
+   */
+  suspended: boolean;
 
-		/**
-		 * 店家此刻不能被代行營運的店家狀態原因（已關閉、等待刪除、停權），與代行 preflight 的店家狀態檢查同一個規則；空不表示能代行：
-		 * 授權、管理員資格與進行中的代行在 preflight 判斷。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreActionUnavailability delegation_unavailabilities = 4;
-		 */
-		delegationUnavailabilities: StoreActionUnavailability[];
-	};
+  /**
+   * 店家此刻不能被代行營運的店家狀態原因（已關閉、等待刪除、停權），與代行 preflight 的店家狀態檢查同一個規則；空不表示能代行：
+   * 授權、管理員資格與進行中的代行在 preflight 判斷。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreActionUnavailability delegation_unavailabilities = 4;
+   */
+  delegationUnavailabilities: StoreActionUnavailability[];
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.StoreListItem.
  * Use `create(StoreListItemSchema)` to create a new message.
  */
-export const StoreListItemSchema: GenMessage<StoreListItem> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 3);
+export const StoreListItemSchema: GenMessage<StoreListItem> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 3);
 
 /**
  * KYCSummary 是店家身分認證的摘要；申請的內容與審核在後台的 KYC 審核方法。
@@ -311,371 +275,351 @@ export const StoreListItemSchema: GenMessage<StoreListItem> =
  * @generated from message hawkr.admin.seller.v1alpha1.KYCSummary
  */
 export type KYCSummary = Message<"hawkr.admin.seller.v1alpha1.KYCSummary"> & {
-	/**
-	 * @generated from field: string application_id = 1;
-	 */
-	applicationId: string;
+  /**
+   * @generated from field: string application_id = 1;
+   */
+  applicationId: string;
 
-	/**
-	 * @generated from field: hawkr.seller.v1alpha1.KYCStatus status = 2;
-	 */
-	status: KYCStatus;
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.KYCStatus status = 2;
+   */
+  status: KYCStatus;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp submit_time = 3;
-	 */
-	submitTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp submit_time = 3;
+   */
+  submitTime?: Timestamp | undefined;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp decide_time = 4;
-	 */
-	decideTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp decide_time = 4;
+   */
+  decideTime?: Timestamp | undefined;
 
-	/**
-	 * 審核的期限，只在審核中（SUBMITTED）時設：開始時間是 submit_time，期限 7 天。
-	 *
-	 * @generated from field: hawkr.common.v1alpha1.Deadline decide_deadline = 5;
-	 */
-	decideDeadline?: Deadline | undefined;
+  /**
+   * 審核的期限，只在審核中（SUBMITTED）時設：開始時間是 submit_time，期限 7 天。
+   *
+   * @generated from field: hawkr.common.v1alpha1.Deadline decide_deadline = 5;
+   */
+  decideDeadline?: Deadline | undefined;
 };
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.KYCSummary.
  * Use `create(KYCSummarySchema)` to create a new message.
  */
-export const KYCSummarySchema: GenMessage<KYCSummary> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 4);
+export const KYCSummarySchema: GenMessage<KYCSummary> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 4);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ListStoresRequest
  */
-export type ListStoresRequest =
-	Message<"hawkr.admin.seller.v1alpha1.ListStoresRequest"> & {
-		/**
-		 * 每頁筆數：0 用預設值 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListStoresRequest = Message<"hawkr.admin.seller.v1alpha1.ListStoresRequest"> & {
+  /**
+   * 每頁筆數：0 用預設值 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
 
-		/**
-		 * 店名或聯絡電話包含這段文字（不分大小寫），或 store_code 完全相同；空字串不篩選。
-		 *
-		 * @generated from field: string query = 3;
-		 */
-		query: string;
+  /**
+   * 店名或聯絡電話包含這段文字（不分大小寫），或 store_code 完全相同；空字串不篩選。
+   *
+   * @generated from field: string query = 3;
+   */
+  query: string;
 
-		/**
-		 * 只列這個生命週期的店家；UNSPECIFIED 是目前的店家（營運中與等待刪除），CLOSED 要明列。
-		 *
-		 * @generated from field: hawkr.seller.v1alpha1.StoreStatus status = 4;
-		 */
-		status: StoreStatus;
+  /**
+   * 只列這個生命週期的店家；UNSPECIFIED 是目前的店家（營運中與等待刪除），CLOSED 要明列。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.StoreStatus status = 4;
+   */
+  status: StoreStatus;
 
-		/**
-		 * 只列目前那一筆還沒取消的身分認證申請是這個狀態的店家；UNSPECIFIED 不篩選，只接受 APPROVED、REJECTED，SUBMITTED、DRAFT
-		 * （賣家自己的草稿）與 CANCELLED 回 invalid_argument（「待審核」用 kyc_awaiting_review）。
-		 *
-		 * @generated from field: hawkr.seller.v1alpha1.KYCStatus kyc_status = 5;
-		 */
-		kycStatus: KYCStatus;
+  /**
+   * 只列目前那一筆還沒取消的身分認證申請是這個狀態的店家；UNSPECIFIED 不篩選，只接受 APPROVED、REJECTED，SUBMITTED、DRAFT
+   * （賣家自己的草稿）與 CANCELLED 回 invalid_argument（「待審核」用 kyc_awaiting_review）。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.KYCStatus kyc_status = 5;
+   */
+  kycStatus: KYCStatus;
 
-		/**
-		 * 只列這個帳號的店家（完全相符，用 IdentityAdminService.ListAccounts 找到帳號之後接過來）；空字串不篩選。已關閉的店
-		 * 要在 status 明列。
-		 *
-		 * @generated from field: string account_id = 6;
-		 */
-		accountId: string;
+  /**
+   * 只列這個帳號的店家（完全相符，用 IdentityAdminService.ListAccounts 找到帳號之後接過來）；空字串不篩選。已關閉的店
+   * 要在 status 明列。
+   *
+   * @generated from field: string account_id = 6;
+   */
+  accountId: string;
 
-		/**
-		 * true 只列帳號此刻停權中的店家（有生效中的措施），false 只列沒有停權的；沒有設定不篩選。
-		 *
-		 * @generated from field: optional bool suspended = 7;
-		 */
-		suspended?: boolean | undefined;
+  /**
+   * true 只列帳號此刻停權中的店家（有生效中的措施），false 只列沒有停權的；沒有設定不篩選。
+   *
+   * @generated from field: optional bool suspended = 7;
+   */
+  suspended?: boolean | undefined;
 
-		/**
-		 * true 只列商家認證申請在後台待辦裡的店家：審核中、店家營運中、帳號沒有停權，與後台待辦、GetStoreStatsResponse.kyc_awaiting_review_stores
-		 * 同一個成員；false 不篩選。
-		 *
-		 * @generated from field: bool kyc_awaiting_review = 8;
-		 */
-		kycAwaitingReview: boolean;
-	};
+  /**
+   * true 只列商家認證申請在後台待辦裡的店家：審核中、店家營運中、帳號沒有停權，與後台待辦、GetStoreStatsResponse.kyc_awaiting_review_stores
+   * 同一個成員；false 不篩選。
+   *
+   * @generated from field: bool kyc_awaiting_review = 8;
+   */
+  kycAwaitingReview: boolean;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ListStoresRequest.
  * Use `create(ListStoresRequestSchema)` to create a new message.
  */
-export const ListStoresRequestSchema: GenMessage<ListStoresRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 5);
+export const ListStoresRequestSchema: GenMessage<ListStoresRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 5);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ListStoresResponse
  */
-export type ListStoresResponse =
-	Message<"hawkr.admin.seller.v1alpha1.ListStoresResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreListItem stores = 1;
-		 */
-		stores: StoreListItem[];
+export type ListStoresResponse = Message<"hawkr.admin.seller.v1alpha1.ListStoresResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreListItem stores = 1;
+   */
+  stores: StoreListItem[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ListStoresResponse.
  * Use `create(ListStoresResponseSchema)` to create a new message.
  */
-export const ListStoresResponseSchema: GenMessage<ListStoresResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 6);
+export const ListStoresResponseSchema: GenMessage<ListStoresResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 6);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.GetStoreStatsRequest
  */
-export type GetStoreStatsRequest =
-	Message<"hawkr.admin.seller.v1alpha1.GetStoreStatsRequest"> & {};
+export type GetStoreStatsRequest = Message<"hawkr.admin.seller.v1alpha1.GetStoreStatsRequest"> & {
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.GetStoreStatsRequest.
  * Use `create(GetStoreStatsRequestSchema)` to create a new message.
  */
-export const GetStoreStatsRequestSchema: GenMessage<GetStoreStatsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 7);
+export const GetStoreStatsRequestSchema: GenMessage<GetStoreStatsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 7);
 
 /**
  * GetStoreStatsResponse 的家數都只算目前的店家（營運中與等待刪除），來自同一個 snapshot。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.GetStoreStatsResponse
  */
-export type GetStoreStatsResponse =
-	Message<"hawkr.admin.seller.v1alpha1.GetStoreStatsResponse"> & {
-		/**
-		 * @generated from field: int32 total_stores = 1;
-		 */
-		totalStores: number;
+export type GetStoreStatsResponse = Message<"hawkr.admin.seller.v1alpha1.GetStoreStatsResponse"> & {
+  /**
+   * @generated from field: int32 total_stores = 1;
+   */
+  totalStores: number;
 
-		/**
-		 * 申請已核准的店家數。
-		 *
-		 * @generated from field: int32 kyc_approved_stores = 2;
-		 */
-		kycApprovedStores: number;
+  /**
+   * 申請已核准的店家數。
+   *
+   * @generated from field: int32 kyc_approved_stores = 2;
+   */
+  kycApprovedStores: number;
 
-		/**
-		 * 申請被退回的店家數。
-		 *
-		 * @generated from field: int32 kyc_rejected_stores = 3;
-		 */
-		kycRejectedStores: number;
+  /**
+   * 申請被退回的店家數。
+   *
+   * @generated from field: int32 kyc_rejected_stores = 3;
+   */
+  kycRejectedStores: number;
 
-		/**
-		 * 台北時間本月新開的店家數。
-		 *
-		 * @generated from field: int32 new_stores_this_month = 4;
-		 */
-		newStoresThisMonth: number;
+  /**
+   * 台北時間本月新開的店家數。
+   *
+   * @generated from field: int32 new_stores_this_month = 4;
+   */
+  newStoresThisMonth: number;
 
-		/**
-		 * 商家認證申請在後台待辦裡的店家數（審核中、店家營運中、帳號沒有停權），與 ListStoresRequest.kyc_awaiting_review 同一個成員。
-		 *
-		 * @generated from field: int32 kyc_awaiting_review_stores = 5;
-		 */
-		kycAwaitingReviewStores: number;
-	};
+  /**
+   * 商家認證申請在後台待辦裡的店家數（審核中、店家營運中、帳號沒有停權），與 ListStoresRequest.kyc_awaiting_review 同一個成員。
+   *
+   * @generated from field: int32 kyc_awaiting_review_stores = 5;
+   */
+  kycAwaitingReviewStores: number;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.GetStoreStatsResponse.
  * Use `create(GetStoreStatsResponseSchema)` to create a new message.
  */
-export const GetStoreStatsResponseSchema: GenMessage<GetStoreStatsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 8);
+export const GetStoreStatsResponseSchema: GenMessage<GetStoreStatsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 8);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.BatchGetStoresRequest
  */
-export type BatchGetStoresRequest =
-	Message<"hawkr.admin.seller.v1alpha1.BatchGetStoresRequest"> & {
-		/**
-		 * @generated from field: repeated string ids = 1;
-		 */
-		ids: string[];
-	};
+export type BatchGetStoresRequest = Message<"hawkr.admin.seller.v1alpha1.BatchGetStoresRequest"> & {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.BatchGetStoresRequest.
  * Use `create(BatchGetStoresRequestSchema)` to create a new message.
  */
-export const BatchGetStoresRequestSchema: GenMessage<BatchGetStoresRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 9);
+export const BatchGetStoresRequestSchema: GenMessage<BatchGetStoresRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 9);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.BatchGetStoresResponse
  */
-export type BatchGetStoresResponse =
-	Message<"hawkr.admin.seller.v1alpha1.BatchGetStoresResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.Store stores = 1;
-		 */
-		stores: Store[];
-	};
+export type BatchGetStoresResponse = Message<"hawkr.admin.seller.v1alpha1.BatchGetStoresResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.Store stores = 1;
+   */
+  stores: Store[];
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.BatchGetStoresResponse.
  * Use `create(BatchGetStoresResponseSchema)` to create a new message.
  */
-export const BatchGetStoresResponseSchema: GenMessage<BatchGetStoresResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 10);
+export const BatchGetStoresResponseSchema: GenMessage<BatchGetStoresResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 10);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.GetStoreRequest
  */
-export type GetStoreRequest =
-	Message<"hawkr.admin.seller.v1alpha1.GetStoreRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
-	};
+export type GetStoreRequest = Message<"hawkr.admin.seller.v1alpha1.GetStoreRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.GetStoreRequest.
  * Use `create(GetStoreRequestSchema)` to create a new message.
  */
-export const GetStoreRequestSchema: GenMessage<GetStoreRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 11);
+export const GetStoreRequestSchema: GenMessage<GetStoreRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 11);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.GetStoreOnboardingRequest
  */
-export type GetStoreOnboardingRequest =
-	Message<"hawkr.admin.seller.v1alpha1.GetStoreOnboardingRequest"> & {
-		/**
-		 * @generated from field: string store_id = 1;
-		 */
-		storeId: string;
-	};
+export type GetStoreOnboardingRequest = Message<"hawkr.admin.seller.v1alpha1.GetStoreOnboardingRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.GetStoreOnboardingRequest.
  * Use `create(GetStoreOnboardingRequestSchema)` to create a new message.
  */
-export const GetStoreOnboardingRequestSchema: GenMessage<GetStoreOnboardingRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 12);
+export const GetStoreOnboardingRequestSchema: GenMessage<GetStoreOnboardingRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 12);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse
  */
-export type GetStoreOnboardingResponse =
-	Message<"hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse"> & {
-		/**
-		 * 必要任務，依顯示順序，與 hawkr.seller.v1alpha1.GetMyOnboardingResponse.tasks 相同。
-		 *
-		 * @generated from field: repeated hawkr.seller.v1alpha1.OnboardingTask tasks = 1;
-		 */
-		tasks: OnboardingTask[];
+export type GetStoreOnboardingResponse = Message<"hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse"> & {
+  /**
+   * 必要任務，依顯示順序，與 hawkr.seller.v1alpha1.GetMyOnboardingResponse.tasks 相同。
+   *
+   * @generated from field: repeated hawkr.seller.v1alpha1.OnboardingTask tasks = 1;
+   */
+  tasks: OnboardingTask[];
 
-		/**
-		 * 開通閘門是否通過，與 hawkr.seller.v1alpha1.GetMyOnboardingResponse.complete 相同。
-		 *
-		 * @generated from field: bool complete = 2;
-		 */
-		complete: boolean;
-	};
+  /**
+   * 開通閘門是否通過，與 hawkr.seller.v1alpha1.GetMyOnboardingResponse.complete 相同。
+   *
+   * @generated from field: bool complete = 2;
+   */
+  complete: boolean;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse.
  * Use `create(GetStoreOnboardingResponseSchema)` to create a new message.
  */
-export const GetStoreOnboardingResponseSchema: GenMessage<GetStoreOnboardingResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 13);
+export const GetStoreOnboardingResponseSchema: GenMessage<GetStoreOnboardingResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 13);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.GetStoreResponse
  */
-export type GetStoreResponse =
-	Message<"hawkr.admin.seller.v1alpha1.GetStoreResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.Store store = 1;
-		 */
-		store?: Store | undefined;
+export type GetStoreResponse = Message<"hawkr.admin.seller.v1alpha1.GetStoreResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.Store store = 1;
+   */
+  store?: Store | undefined;
 
-		/**
-		 * 身分認證的摘要；沒有送出過的申請（沒有申請、已取消、只有草稿）時不設。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.KYCSummary kyc = 2;
-		 */
-		kyc?: KYCSummary | undefined;
+  /**
+   * 身分認證的摘要；沒有送出過的申請（沒有申請、已取消、只有草稿）時不設。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCSummary kyc = 2;
+   */
+  kyc?: KYCSummary | undefined;
 
-		/**
-		 * 帳號此刻所有生效中的措施（停權與生效中的終止合作，終止的 state 是 ACTIVE；預定生效的預告終止 state 是 SCHEDULED，不在內，用 ListMeasures 讀），
-		 * 與 store 來自同一次讀取。措施以帳號為範圍，記在舊 stint、新 stint 繼承的也在內。結束或撤銷用 Measure 的 id 與 etag 呼叫
-		 * SellerGovernanceAdminService。沒有生效中的措施時是空清單。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.Measure active_measures = 3;
-		 */
-		activeMeasures: Measure[];
+  /**
+   * 帳號此刻所有生效中的措施（停權與生效中的終止合作，終止的 state 是 ACTIVE；預定生效的預告終止 state 是 SCHEDULED，不在內，用 ListMeasures 讀），
+   * 與 store 來自同一次讀取。措施以帳號為範圍，記在舊 stint、新 stint 繼承的也在內。結束或撤銷用 Measure 的 id 與 etag 呼叫
+   * SellerGovernanceAdminService。沒有生效中的措施時是空清單。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.Measure active_measures = 3;
+   */
+  activeMeasures: Measure[];
 
-		/**
-		 * 此刻能不能對這個店家所屬的帳號建立終止合作（CreateMeasure 的 termination）。由伺服器推導，與 CreateMeasure 的前置條件是同一份規則：
-		 * 店家開著時所有事由都可以；店家已經關閉時，只剩帳號最近的一個店家可以建立第 21.3 條的事由（效果只剩禁止入駐），預告終止不行；
-		 * 已關閉而且帳號有較新店家時都不行。等於 available_terminations 不為空。client 只呈現，不從 store.status 推導。
-		 *
-		 * @generated from field: bool can_create_termination = 4;
-		 */
-		canCreateTermination: boolean;
+  /**
+   * 此刻能不能對這個店家所屬的帳號建立終止合作（CreateMeasure 的 termination）。由伺服器推導，與 CreateMeasure 的前置條件是同一份規則：
+   * 店家開著時所有事由都可以；店家已經關閉時，只剩帳號最近的一個店家可以建立第 21.3 條的事由（效果只剩禁止入駐），預告終止不行；
+   * 已關閉而且帳號有較新店家時都不行。等於 available_terminations 不為空。client 只呈現，不從 store.status 推導。
+   *
+   * @generated from field: bool can_create_termination = 4;
+   */
+  canCreateTermination: boolean;
 
-		/**
-		 * 此刻可以建立的終止合作（依 TerminationGround 的數字順序），每個事由一筆，帶生效時機與給員工的說明句；生效時間與句子由伺服器產生，client 不推算。
-		 * 關聯帳號（LINKED_ACCOUNT）不在內：它要指定來源措施，能不能建立看 LinkedAccount.can_create_linked_termination。每個選項的 violation_requirement 說明建立時依據（termination.violation）的需求，
-		 * 條件（例如引用的認定須存在多久）寫在它的 explanation；那是輸入的條件，不是帳號的狀態，不符回 invalid_argument 指到 termination.violation.cited_finding_ids。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.TerminationOption available_terminations = 5;
-		 */
-		availableTerminations: TerminationOption[];
+  /**
+   * 此刻可以建立的終止合作（依 TerminationGround 的數字順序），每個事由一筆，帶生效時機與給員工的說明句；生效時間與句子由伺服器產生，client 不推算。
+   * 關聯帳號（LINKED_ACCOUNT）不在內：它要指定來源措施，能不能建立看 LinkedAccount.can_create_linked_termination。每個選項的 violation_requirement 說明建立時依據（termination.violation）的需求，
+   * 條件（例如引用的認定須存在多久）寫在它的 explanation；那是輸入的條件，不是帳號的狀態，不符回 invalid_argument 指到 termination.violation.cited_finding_ids。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.TerminationOption available_terminations = 5;
+   */
+  availableTerminations: TerminationOption[];
 
-		/**
-		 * 此刻能不能對這個店家建立警告、停權與風險措施（CreateMeasure）。與 CreateMeasure 的前置條件同一份規則：店家還沒關閉。
-		 * 等於 create_measure_unavailabilities 是空的。client 只呈現，不從 store.status 推導。
-		 *
-		 * @generated from field: bool can_create_measure = 6;
-		 */
-		canCreateMeasure: boolean;
+  /**
+   * 此刻能不能對這個店家建立警告、停權與風險措施（CreateMeasure）。與 CreateMeasure 的前置條件同一份規則：店家還沒關閉。
+   * 等於 create_measure_unavailabilities 是空的。client 只呈現，不從 store.status 推導。
+   *
+   * @generated from field: bool can_create_measure = 6;
+   */
+  canCreateMeasure: boolean;
 
-		/**
-		 * 不能建立的原因（只會有 STORE_CLOSED）；CreateMeasure 被拒絕時訊息是第一句。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreActionUnavailability create_measure_unavailabilities = 7;
-		 */
-		createMeasureUnavailabilities: StoreActionUnavailability[];
-	};
+  /**
+   * 不能建立的原因（只會有 STORE_CLOSED）；CreateMeasure 被拒絕時訊息是第一句。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreActionUnavailability create_measure_unavailabilities = 7;
+   */
+  createMeasureUnavailabilities: StoreActionUnavailability[];
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.GetStoreResponse.
  * Use `create(GetStoreResponseSchema)` to create a new message.
  */
-export const GetStoreResponseSchema: GenMessage<GetStoreResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 14);
+export const GetStoreResponseSchema: GenMessage<GetStoreResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 14);
 
 /**
  * KYCDocument 是申請上的一張公司補充文件：位置、asset_id 與檢視網址。
@@ -683,110 +627,106 @@ export const GetStoreResponseSchema: GenMessage<GetStoreResponse> =
  * @generated from message hawkr.admin.seller.v1alpha1.KYCDocument
  */
 export type KYCDocument = Message<"hawkr.admin.seller.v1alpha1.KYCDocument"> & {
-	/**
-	 * 文件所屬的欄位：BUSINESS_COMPANY_DOCUMENTS。
-	 *
-	 * @generated from field: hawkr.seller.v1alpha1.KYCField field = 1;
-	 */
-	field: KYCField;
+  /**
+   * 文件所屬的欄位：BUSINESS_COMPANY_DOCUMENTS。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.KYCField field = 1;
+   */
+  field: KYCField;
 
-	/**
-	 * 同一個欄位內的順序（從 0 起）。
-	 *
-	 * @generated from field: int32 position = 2;
-	 */
-	position: number;
+  /**
+   * 同一個欄位內的順序（從 0 起）。
+   *
+   * @generated from field: int32 position = 2;
+   */
+  position: number;
 
-	/**
-	 * 相對於 API 的網址：GET /api/files/admin/seller/kyc_applications/{application_id}/documents/{position}，同樣的管理員
-	 * 驗證（Authorization: Bearer；admin 的 BFF 以 /api/bff 為前綴轉送）。回應是圖片本身，Cache-Control: no-store；每次讀取都寫稽核。
-	 *
-	 * @generated from field: string view_uri = 3;
-	 */
-	viewUri: string;
+  /**
+   * 相對於 API 的網址：GET /api/files/admin/seller/kyc_applications/{application_id}/documents/{position}，同樣的管理員
+   * 驗證（Authorization: Bearer；admin 的 BFF 以 /api/bff 為前綴轉送）。回應是圖片本身，Cache-Control: no-store；每次讀取都寫稽核。
+   *
+   * @generated from field: string view_uri = 3;
+   */
+  viewUri: string;
 
-	/**
-	 * 這張圖片的 asset_id（不是個資）：退回時用它指出有問題的那一張（RejectKYCRequest.issues 的 document_asset_id），
-	 * 公司文件換順序也不會指錯。
-	 *
-	 * @generated from field: string asset_id = 4;
-	 */
-	assetId: string;
+  /**
+   * 這張圖片的 asset_id（不是個資）：退回時用它指出有問題的那一張（RejectKYCRequest.issues 的 document_asset_id），
+   * 公司文件換順序也不會指錯。
+   *
+   * @generated from field: string asset_id = 4;
+   */
+  assetId: string;
 };
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.KYCDocument.
  * Use `create(KYCDocumentSchema)` to create a new message.
  */
-export const KYCDocumentSchema: GenMessage<KYCDocument> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 15);
+export const KYCDocumentSchema: GenMessage<KYCDocument> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 15);
 
 /**
  * KYCDocumentAccess 是一筆補充文件的讀取紀錄：哪位管理員、讀哪一張（asset_id 與當時的位置）、何時。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.KYCDocumentAccess
  */
-export type KYCDocumentAccess =
-	Message<"hawkr.admin.seller.v1alpha1.KYCDocumentAccess"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type KYCDocumentAccess = Message<"hawkr.admin.seller.v1alpha1.KYCDocumentAccess"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: string admin_id = 2;
-		 */
-		adminId: string;
+  /**
+   * @generated from field: string admin_id = 2;
+   */
+  adminId: string;
 
-		/**
-		 * 讀的文件所屬的欄位（同 KYCDocument.field）。
-		 *
-		 * @generated from field: hawkr.seller.v1alpha1.KYCField field = 3;
-		 */
-		field: KYCField;
+  /**
+   * 讀的文件所屬的欄位（同 KYCDocument.field）。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.KYCField field = 3;
+   */
+  field: KYCField;
 
-		/**
-		 * @generated from field: int32 position = 4;
-		 */
-		position: number;
+  /**
+   * @generated from field: int32 position = 4;
+   */
+  position: number;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp access_time = 5;
-		 */
-		accessTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp access_time = 5;
+   */
+  accessTime?: Timestamp | undefined;
 
-		/**
-		 * 實際送出的那張圖片的 asset_id（文件換過圖之後還查得出當時看的是哪一張）。
-		 *
-		 * @generated from field: string asset_id = 6;
-		 */
-		assetId: string;
-	};
+  /**
+   * 實際送出的那張圖片的 asset_id（文件換過圖之後還查得出當時看的是哪一張）。
+   *
+   * @generated from field: string asset_id = 6;
+   */
+  assetId: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.KYCDocumentAccess.
  * Use `create(KYCDocumentAccessSchema)` to create a new message.
  */
-export const KYCDocumentAccessSchema: GenMessage<KYCDocumentAccess> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 16);
+export const KYCDocumentAccessSchema: GenMessage<KYCDocumentAccess> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 16);
 
 /**
  * IndividualKYC 是個人賣家專屬的欄位；目前沒有欄位（平台不收身分證號，收款開通 ADR D22），設定它表示賣家型態是個人。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.IndividualKYC
  */
-export type IndividualKYC =
-	Message<"hawkr.admin.seller.v1alpha1.IndividualKYC"> & {};
+export type IndividualKYC = Message<"hawkr.admin.seller.v1alpha1.IndividualKYC"> & {
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.IndividualKYC.
  * Use `create(IndividualKYCSchema)` to create a new message.
  */
-export const IndividualKYCSchema: GenMessage<IndividualKYC> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 17);
+export const IndividualKYCSchema: GenMessage<IndividualKYC> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 17);
 
 /**
  * BusinessKYC 是企業賣家專屬的欄位。
@@ -794,39 +734,38 @@ export const IndividualKYCSchema: GenMessage<IndividualKYC> =
  * @generated from message hawkr.admin.seller.v1alpha1.BusinessKYC
  */
 export type BusinessKYC = Message<"hawkr.admin.seller.v1alpha1.BusinessKYC"> & {
-	/**
-	 * @generated from field: string company_name = 1;
-	 */
-	companyName: string;
+  /**
+   * @generated from field: string company_name = 1;
+   */
+  companyName: string;
 
-	/**
-	 * @generated from field: string tax_id = 2;
-	 */
-	taxId: string;
+  /**
+   * @generated from field: string tax_id = 2;
+   */
+  taxId: string;
 
-	/**
-	 * @generated from field: google.type.Date company_register_date = 3;
-	 */
-	companyRegisterDate?: Date | undefined;
+  /**
+   * @generated from field: google.type.Date company_register_date = 3;
+   */
+  companyRegisterDate?: Date | undefined;
 
-	/**
-	 * @generated from field: string company_phone = 4;
-	 */
-	companyPhone: string;
+  /**
+   * @generated from field: string company_phone = 4;
+   */
+  companyPhone: string;
 
-	/**
-	 * @generated from field: hawkr.common.v1alpha1.PostalAddress company_address = 5;
-	 */
-	companyAddress?: PostalAddress | undefined;
+  /**
+   * @generated from field: hawkr.common.v1alpha1.PostalAddress company_address = 5;
+   */
+  companyAddress?: PostalAddress | undefined;
 };
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.BusinessKYC.
  * Use `create(BusinessKYCSchema)` to create a new message.
  */
-export const BusinessKYCSchema: GenMessage<BusinessKYC> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 18);
+export const BusinessKYCSchema: GenMessage<BusinessKYC> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 18);
 
 /**
  * KYCReview 是一筆審核紀錄：誰、何時、什麼決定與理由，不含任何欄位值。
@@ -834,798 +773,762 @@ export const BusinessKYCSchema: GenMessage<BusinessKYC> =
  * @generated from message hawkr.admin.seller.v1alpha1.KYCReview
  */
 export type KYCReview = Message<"hawkr.admin.seller.v1alpha1.KYCReview"> & {
-	/**
-	 * @generated from field: string id = 1;
-	 */
-	id: string;
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-	/**
-	 * @generated from field: hawkr.admin.seller.v1alpha1.KYCReviewAction action = 2;
-	 */
-	action: KYCReviewAction;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCReviewAction action = 2;
+   */
+  action: KYCReviewAction;
 
-	/**
-	 * 管理員的動作才有；賣家自己的動作（送出、取消）是空字串。
-	 *
-	 * @generated from field: string reviewer_admin_id = 3;
-	 */
-	reviewerAdminId: string;
+  /**
+   * 管理員的動作才有；賣家自己的動作（送出、取消）是空字串。
+   *
+   * @generated from field: string reviewer_admin_id = 3;
+   */
+  reviewerAdminId: string;
 
-	/**
-	 * 退回的理由、核准的備註、賣家取消的原因；沒有時是空字串。
-	 *
-	 * @generated from field: string reason = 4;
-	 */
-	reason: string;
+  /**
+   * 退回的理由、核准的備註、賣家取消的原因；沒有時是空字串。
+   *
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp decide_time = 5;
-	 */
-	decideTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp decide_time = 5;
+   */
+  decideTime?: Timestamp | undefined;
 
-	/**
-	 * 核准或退回當下後台顯示的登記資料查詢（審核的依據）：它的序號與查詢完成的時間，內容用 GetKYCApplication 的
-	 * registration_check（只顯示目前這一輪送件的最新一筆已完成查詢）；沒有引用時序號是 0、時間不設（賣家自己的動作、個人型申請、當時沒有已完成的查詢，
-	 * 或個資清理之後）。
-	 *
-	 * @generated from field: int64 registration_check_seq = 6;
-	 */
-	registrationCheckSeq: bigint;
+  /**
+   * 核准或退回當下後台顯示的登記資料查詢（審核的依據）：它的序號與查詢完成的時間，內容用 GetKYCApplication 的
+   * registration_check（只顯示目前這一輪送件的最新一筆已完成查詢）；沒有引用時序號是 0、時間不設（賣家自己的動作、個人型申請、當時沒有已完成的查詢，
+   * 或個資清理之後）。
+   *
+   * @generated from field: int64 registration_check_seq = 6;
+   */
+  registrationCheckSeq: bigint;
 
-	/**
-	 * @generated from field: google.protobuf.Timestamp registration_check_query_time = 7;
-	 */
-	registrationCheckQueryTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp registration_check_query_time = 7;
+   */
+  registrationCheckQueryTime?: Timestamp | undefined;
 
-	/**
-	 * 退回時逐項指出的問題；其他動作是空的。
-	 *
-	 * @generated from field: repeated hawkr.seller.v1alpha1.KYCIssue issues = 8;
-	 */
-	issues: KYCIssue[];
+  /**
+   * 退回時逐項指出的問題；其他動作是空的。
+   *
+   * @generated from field: repeated hawkr.seller.v1alpha1.KYCIssue issues = 8;
+   */
+  issues: KYCIssue[];
 
-	/**
-	 * 退回時審核員寫的內部備註，只有後台看得到（賣家端的 KYCRejection 沒有這個欄位）；沒有時是空字串。
-	 *
-	 * @generated from field: string internal_note = 9;
-	 */
-	internalNote: string;
+  /**
+   * 退回時審核員寫的內部備註，只有後台看得到（賣家端的 KYCRejection 沒有這個欄位）；沒有時是空字串。
+   *
+   * @generated from field: string internal_note = 9;
+   */
+  internalNote: string;
 };
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.KYCReview.
  * Use `create(KYCReviewSchema)` to create a new message.
  */
-export const KYCReviewSchema: GenMessage<KYCReview> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 19);
+export const KYCReviewSchema: GenMessage<KYCReview> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 19);
 
 /**
  * KYCRegistration 是查詢當時取得的登記資料（來源的值，不是申請填的值）。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.KYCRegistration
  */
-export type KYCRegistration =
-	Message<"hawkr.admin.seller.v1alpha1.KYCRegistration"> & {
-		/**
-		 * @generated from field: string tax_id = 1;
-		 */
-		taxId: string;
+export type KYCRegistration = Message<"hawkr.admin.seller.v1alpha1.KYCRegistration"> & {
+  /**
+   * @generated from field: string tax_id = 1;
+   */
+  taxId: string;
 
-		/**
-		 * @generated from field: string name = 2;
-		 */
-		name: string;
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
 
-		/**
-		 * 來源的地址原文。
-		 *
-		 * @generated from field: string address = 3;
-		 */
-		address: string;
+  /**
+   * 來源的地址原文。
+   *
+   * @generated from field: string address = 3;
+   */
+  address: string;
 
-		/**
-		 * @generated from field: hawkr.common.v1alpha1.PostalAddress postal_address = 4;
-		 */
-		postalAddress?: PostalAddress | undefined;
+  /**
+   * @generated from field: hawkr.common.v1alpha1.PostalAddress postal_address = 4;
+   */
+  postalAddress?: PostalAddress | undefined;
 
-		/**
-		 * 設立日期；來源缺漏時不設。
-		 *
-		 * @generated from field: google.type.Date setup_date = 5;
-		 */
-		setupDate?: Date | undefined;
+  /**
+   * 設立日期；來源缺漏時不設。
+   *
+   * @generated from field: google.type.Date setup_date = 5;
+   */
+  setupDate?: Date | undefined;
 
-		/**
-		 * 組織型態：公司取自名稱的結尾，商業登記取自登記的組織型態；判斷不出時是空字串。
-		 *
-		 * @generated from field: string organization_type = 6;
-		 */
-		organizationType: string;
+  /**
+   * 組織型態：公司取自名稱的結尾，商業登記取自登記的組織型態；判斷不出時是空字串。
+   *
+   * @generated from field: string organization_type = 6;
+   */
+  organizationType: string;
 
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistrationStatus status = 7;
-		 */
-		status: KYCRegistrationStatus;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistrationStatus status = 7;
+   */
+  status: KYCRegistrationStatus;
 
-		/**
-		 * 來源的現況原文。
-		 *
-		 * @generated from field: string status_text = 8;
-		 */
-		statusText: string;
+  /**
+   * 來源的現況原文。
+   *
+   * @generated from field: string status_text = 8;
+   */
+  statusText: string;
 
-		/**
-		 * 公司登記的停業期間；沒有時不設。快照只存期間；查詢當天是否在期間內由伺服器算好（suspended_at_query），顯示端不再自己比對日期。
-		 *
-		 * @generated from field: google.type.Date suspend_start_date = 9;
-		 */
-		suspendStartDate?: Date | undefined;
+  /**
+   * 公司登記的停業期間；沒有時不設。快照只存期間；查詢當天是否在期間內由伺服器算好（suspended_at_query），顯示端不再自己比對日期。
+   *
+   * @generated from field: google.type.Date suspend_start_date = 9;
+   */
+  suspendStartDate?: Date | undefined;
 
-		/**
-		 * @generated from field: google.type.Date suspend_end_date = 10;
-		 */
-		suspendEndDate?: Date | undefined;
+  /**
+   * @generated from field: google.type.Date suspend_end_date = 10;
+   */
+  suspendEndDate?: Date | undefined;
 
-		/**
-		 * 查詢當天（台北日期，KYCRegistrationCheck.query_time）落在停業期間內（含起迄兩天；只有起日表示起日之後、只有迄日表示迄日之前）。
-		 *
-		 * @generated from field: bool suspended_at_query = 11;
-		 */
-		suspendedAtQuery: boolean;
-	};
+  /**
+   * 查詢當天（台北日期，KYCRegistrationCheck.query_time）落在停業期間內（含起迄兩天；只有起日表示起日之後、只有迄日表示迄日之前）。
+   *
+   * @generated from field: bool suspended_at_query = 11;
+   */
+  suspendedAtQuery: boolean;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.KYCRegistration.
  * Use `create(KYCRegistrationSchema)` to create a new message.
  */
-export const KYCRegistrationSchema: GenMessage<KYCRegistration> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 20);
+export const KYCRegistrationSchema: GenMessage<KYCRegistration> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 20);
 
 /**
  * KYCRegistrationCheck 是一次登記資料查詢的結果與比對。只有公司型申請會有。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.KYCRegistrationCheck
  */
-export type KYCRegistrationCheck =
-	Message<"hawkr.admin.seller.v1alpha1.KYCRegistrationCheck"> & {
-		/**
-		 * 同一份申請內遞增的序號；審核紀錄以它指出依據。
-		 *
-		 * @generated from field: int64 seq = 1;
-		 */
-		seq: bigint;
+export type KYCRegistrationCheck = Message<"hawkr.admin.seller.v1alpha1.KYCRegistrationCheck"> & {
+  /**
+   * 同一份申請內遞增的序號；審核紀錄以它指出依據。
+   *
+   * @generated from field: int64 seq = 1;
+   */
+  seq: bigint;
 
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistrationOutcome outcome = 2;
-		 */
-		outcome: KYCRegistrationOutcome;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistrationOutcome outcome = 2;
+   */
+  outcome: KYCRegistrationOutcome;
 
-		/**
-		 * 查詢完成的時間。
-		 *
-		 * @generated from field: google.protobuf.Timestamp query_time = 3;
-		 */
-		queryTime?: Timestamp | undefined;
+  /**
+   * 查詢完成的時間。
+   *
+   * @generated from field: google.protobuf.Timestamp query_time = 3;
+   */
+  queryTime?: Timestamp | undefined;
 
-		/**
-		 * 只有 outcome 是 FOUND 時才設。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistration registration = 4;
-		 */
-		registration?: KYCRegistration | undefined;
+  /**
+   * 只有 outcome 是 FOUND 時才設。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistration registration = 4;
+   */
+  registration?: KYCRegistration | undefined;
 
-		/**
-		 * 申請填的值與登記資料不一致的欄位（只有 FOUND 才有）：business.company_name、company_address、company_register_date
-		 * 之中的。只是提示，不改申請狀態，由審核員判斷。
-		 *
-		 * @generated from field: repeated hawkr.seller.v1alpha1.KYCField mismatched_fields = 5;
-		 */
-		mismatchedFields: KYCField[];
+  /**
+   * 申請填的值與登記資料不一致的欄位（只有 FOUND 才有）：business.company_name、company_address、company_register_date
+   * 之中的。只是提示，不改申請狀態，由審核員判斷。
+   *
+   * @generated from field: repeated hawkr.seller.v1alpha1.KYCField mismatched_fields = 5;
+   */
+  mismatchedFields: KYCField[];
 
-		/**
-		 * 無法比對的欄位：來源缺漏，或地址拆不開。
-		 *
-		 * @generated from field: repeated hawkr.seller.v1alpha1.KYCField unverifiable_fields = 6;
-		 */
-		unverifiableFields: KYCField[];
+  /**
+   * 無法比對的欄位：來源缺漏，或地址拆不開。
+   *
+   * @generated from field: repeated hawkr.seller.v1alpha1.KYCField unverifiable_fields = 6;
+   */
+  unverifiableFields: KYCField[];
 
-		/**
-		 * 這筆查詢被要求的時間（送件或後台重新查詢）。
-		 *
-		 * @generated from field: google.protobuf.Timestamp request_time = 7;
-		 */
-		requestTime?: Timestamp | undefined;
+  /**
+   * 這筆查詢被要求的時間（送件或後台重新查詢）。
+   *
+   * @generated from field: google.protobuf.Timestamp request_time = 7;
+   */
+  requestTime?: Timestamp | undefined;
 
-		/**
-		 * 只有進行中的查詢（KYCApplication.pending_registration_check、RequeryKYCRegistrationResponse.registration_check）才設：建立查詢時
-		 * 寫下的期限（15 分鐘；資料來源沒有 SLA，互動情境要幾分鐘內有結果，逾時收成不可用讓人重新查詢）。伺服器保證這筆查詢在這個時間之前
-		 * 到終態（查到、查無或不可用）：執行時已過期限的 job 直接記不可用，掃描 job 提前一個掃描間隔收掉過期的；超過就是伺服器的錯誤，不是
-		 * client 要繼續等的理由。已完成的查詢不設。
-		 *
-		 * @generated from field: google.protobuf.Timestamp deadline_time = 8;
-		 */
-		deadlineTime?: Timestamp | undefined;
-	};
+  /**
+   * 只有進行中的查詢（KYCApplication.pending_registration_check、RequeryKYCRegistrationResponse.registration_check）才設：建立查詢時
+   * 寫下的期限（15 分鐘；資料來源沒有 SLA，互動情境要幾分鐘內有結果，逾時收成不可用讓人重新查詢）。伺服器保證這筆查詢在這個時間之前
+   * 到終態（查到、查無或不可用）：執行時已過期限的 job 直接記不可用，掃描 job 提前一個掃描間隔收掉過期的；超過就是伺服器的錯誤，不是
+   * client 要繼續等的理由。已完成的查詢不設。
+   *
+   * @generated from field: google.protobuf.Timestamp deadline_time = 8;
+   */
+  deadlineTime?: Timestamp | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.
  * Use `create(KYCRegistrationCheckSchema)` to create a new message.
  */
-export const KYCRegistrationCheckSchema: GenMessage<KYCRegistrationCheck> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 21);
+export const KYCRegistrationCheckSchema: GenMessage<KYCRegistrationCheck> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 21);
 
 /**
  * KYCApplication 是後台看到的身分認證申請：沒有任何寫入用的欄位（平台不收身分證號、銀行帳號與證件影像，收款開通 ADR D22）。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.KYCApplication
  */
-export type KYCApplication =
-	Message<"hawkr.admin.seller.v1alpha1.KYCApplication"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type KYCApplication = Message<"hawkr.admin.seller.v1alpha1.KYCApplication"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: string store_id = 2;
-		 */
-		storeId: string;
+  /**
+   * @generated from field: string store_id = 2;
+   */
+  storeId: string;
 
-		/**
-		 * @generated from field: string account_id = 3;
-		 */
-		accountId: string;
+  /**
+   * @generated from field: string account_id = 3;
+   */
+  accountId: string;
 
-		/**
-		 * @generated from field: hawkr.seller.v1alpha1.KYCStatus status = 4;
-		 */
-		status: KYCStatus;
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.KYCStatus status = 4;
+   */
+  status: KYCStatus;
 
-		/**
-		 * 核准與退回要帶這個版本（申請的版本加顯示的登記資料查詢的序號，格式不透明）。
-		 *
-		 * @generated from field: string etag = 5;
-		 */
-		etag: string;
+  /**
+   * 核准與退回要帶這個版本（申請的版本加顯示的登記資料查詢的序號，格式不透明）。
+   *
+   * @generated from field: string etag = 5;
+   */
+  etag: string;
 
-		/**
-		 * @generated from field: string product_type = 6;
-		 */
-		productType: string;
+  /**
+   * @generated from field: string product_type = 6;
+   */
+  productType: string;
 
-		/**
-		 * @generated from field: string website_url = 7;
-		 */
-		websiteUrl: string;
+  /**
+   * @generated from field: string website_url = 7;
+   */
+  websiteUrl: string;
 
-		/**
-		 * @generated from oneof hawkr.admin.seller.v1alpha1.KYCApplication.subject
-		 */
-		subject:
-			| {
-					/**
-					 * @generated from field: hawkr.admin.seller.v1alpha1.IndividualKYC individual = 8;
-					 */
-					value: IndividualKYC;
-					case: "individual";
-			  }
-			| {
-					/**
-					 * @generated from field: hawkr.admin.seller.v1alpha1.BusinessKYC business = 9;
-					 */
-					value: BusinessKYC;
-					case: "business";
-			  }
-			| { case: undefined; value?: undefined };
+  /**
+   * @generated from oneof hawkr.admin.seller.v1alpha1.KYCApplication.subject
+   */
+  subject: {
+    /**
+     * @generated from field: hawkr.admin.seller.v1alpha1.IndividualKYC individual = 8;
+     */
+    value: IndividualKYC;
+    case: "individual";
+  } | {
+    /**
+     * @generated from field: hawkr.admin.seller.v1alpha1.BusinessKYC business = 9;
+     */
+    value: BusinessKYC;
+    case: "business";
+  } | { case: undefined; value?: undefined };
 
-		/**
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.KYCDocument documents = 10;
-		 */
-		documents: KYCDocument[];
+  /**
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.KYCDocument documents = 10;
+   */
+  documents: KYCDocument[];
 
-		/**
-		 * 審核紀錄，舊到新（筆數由人工動作限制，所以內嵌）。補充文件的讀取紀錄隨使用增長，另用 ListKYCDocumentAccesses 分頁讀。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.KYCReview reviews = 11;
-		 */
-		reviews: KYCReview[];
+  /**
+   * 審核紀錄，舊到新（筆數由人工動作限制，所以內嵌）。補充文件的讀取紀錄隨使用增長，另用 ListKYCDocumentAccesses 分頁讀。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.KYCReview reviews = 11;
+   */
+  reviews: KYCReview[];
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp submit_time = 12;
-		 */
-		submitTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp submit_time = 12;
+   */
+  submitTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp decide_time = 13;
-		 */
-		decideTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp decide_time = 13;
+   */
+  decideTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp create_time = 14;
-		 */
-		createTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp create_time = 14;
+   */
+  createTime?: Timestamp | undefined;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp update_time = 15;
-		 */
-		updateTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 15;
+   */
+  updateTime?: Timestamp | undefined;
 
-		/**
-		 * 對經濟部商業司登記資料的查詢：申請目前這一輪送件（退回後重送是新的一輪）、序號最大的已完成查詢；這一輪還沒有已完成的查詢時不設
-		 * （上一輪的快照不顯示）。只有公司型申請會有。etag 由申請的版本與這一筆的序號（沒有時是 0）組成：顯示的查詢變了而 etag 是舊的，核准與退回回 aborted（VERSION_CONFLICT）。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck registration_check = 16;
-		 */
-		registrationCheck?: KYCRegistrationCheck | undefined;
+  /**
+   * 對經濟部商業司登記資料的查詢：申請目前這一輪送件（退回後重送是新的一輪）、序號最大的已完成查詢；這一輪還沒有已完成的查詢時不設
+   * （上一輪的快照不顯示）。只有公司型申請會有。etag 由申請的版本與這一筆的序號（沒有時是 0）組成：顯示的查詢變了而 etag 是舊的，核准與退回回 aborted（VERSION_CONFLICT）。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck registration_check = 16;
+   */
+  registrationCheck?: KYCRegistrationCheck | undefined;
 
-		/**
-		 * 申請審核中（SUBMITTED），而且目前這一輪有比顯示的這一筆更新的查詢還在進行中：這筆進行中的查詢（seq、request_time、
-		 * deadline_time；outcome 是 UNSPECIFIED，其他欄位不設）。伺服器保證在 deadline_time 之前到終態，顯示端可以提示「查詢中，
-		 * 最晚 HH:mm 會有結果」；沒有進行中的查詢時不設（其他狀態的申請一律不設）。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck pending_registration_check = 17;
-		 */
-		pendingRegistrationCheck?: KYCRegistrationCheck | undefined;
+  /**
+   * 申請審核中（SUBMITTED），而且目前這一輪有比顯示的這一筆更新的查詢還在進行中：這筆進行中的查詢（seq、request_time、
+   * deadline_time；outcome 是 UNSPECIFIED，其他欄位不設）。伺服器保證在 deadline_time 之前到終態，顯示端可以提示「查詢中，
+   * 最晚 HH:mm 會有結果」；沒有進行中的查詢時不設（其他狀態的申請一律不設）。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck pending_registration_check = 17;
+   */
+  pendingRegistrationCheck?: KYCRegistrationCheck | undefined;
 
-		/**
-		 * 最近一次退回指出的問題裡賣家還沒處理的（與賣家端 KYCApplication.outstanding_issues 同一份）；重新送出、核准或取消之後是空的。
-		 *
-		 * @generated from field: repeated hawkr.seller.v1alpha1.KYCIssue outstanding_issues = 18;
-		 */
-		outstandingIssues: KYCIssue[];
+  /**
+   * 最近一次退回指出的問題裡賣家還沒處理的（與賣家端 KYCApplication.outstanding_issues 同一份）；重新送出、核准或取消之後是空的。
+   *
+   * @generated from field: repeated hawkr.seller.v1alpha1.KYCIssue outstanding_issues = 18;
+   */
+  outstandingIssues: KYCIssue[];
 
-		/**
-		 * 這份申請可以在退回時指出問題的欄位（依賣家型態：個人與企業各自的欄位，與 RejectKYC 驗證 KYCIssue.field 用的是同一份規則），
-		 * 依 KYCField 的數字順序。後台的退回表單以它決定欄位選項，不自己寫一份型態對欄位的對照。
-		 *
-		 * @generated from field: repeated hawkr.seller.v1alpha1.KYCField issuable_fields = 19;
-		 */
-		issuableFields: KYCField[];
+  /**
+   * 這份申請可以在退回時指出問題的欄位（依賣家型態：個人與企業各自的欄位，與 RejectKYC 驗證 KYCIssue.field 用的是同一份規則），
+   * 依 KYCField 的數字順序。後台的退回表單以它決定欄位選項，不自己寫一份型態對欄位的對照。
+   *
+   * @generated from field: repeated hawkr.seller.v1alpha1.KYCField issuable_fields = 19;
+   */
+  issuableFields: KYCField[];
 
-		/**
-		 * 此刻能不能核准：審核中、店家營運中、帳號沒有停權。等於 approve_unavailabilities 是空的。身分命中別的帳號生效中的處分時核准仍回
-		 * failed_precondition，不列在原因裡（不透露）。
-		 *
-		 * @generated from field: bool can_approve = 20;
-		 */
-		canApprove: boolean;
+  /**
+   * 此刻能不能核准：審核中、店家營運中、帳號沒有停權。等於 approve_unavailabilities 是空的。身分命中別的帳號生效中的處分時核准仍回
+   * failed_precondition，不列在原因裡（不透露）。
+   *
+   * @generated from field: bool can_approve = 20;
+   */
+  canApprove: boolean;
 
-		/**
-		 * 不能核准的原因，依先後；ApproveKYC 被拒絕時訊息是第一句。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreActionUnavailability approve_unavailabilities = 21;
-		 */
-		approveUnavailabilities: StoreActionUnavailability[];
+  /**
+   * 不能核准的原因，依先後；ApproveKYC 被拒絕時訊息是第一句。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreActionUnavailability approve_unavailabilities = 21;
+   */
+  approveUnavailabilities: StoreActionUnavailability[];
 
-		/**
-		 * 此刻能不能退回：審核中、店家營運中（帳號停權不擋退回）。等於 reject_unavailabilities 是空的。
-		 *
-		 * @generated from field: bool can_reject = 22;
-		 */
-		canReject: boolean;
+  /**
+   * 此刻能不能退回：審核中、店家營運中（帳號停權不擋退回）。等於 reject_unavailabilities 是空的。
+   *
+   * @generated from field: bool can_reject = 22;
+   */
+  canReject: boolean;
 
-		/**
-		 * 不能退回的原因，依先後；RejectKYC 被拒絕時訊息是第一句。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreActionUnavailability reject_unavailabilities = 23;
-		 */
-		rejectUnavailabilities: StoreActionUnavailability[];
+  /**
+   * 不能退回的原因，依先後；RejectKYC 被拒絕時訊息是第一句。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreActionUnavailability reject_unavailabilities = 23;
+   */
+  rejectUnavailabilities: StoreActionUnavailability[];
 
-		/**
-		 * 此刻能不能重新查詢登記資料：審核中、公司型、店家營運中。等於 requery_registration_unavailabilities 是空的。
-		 *
-		 * @generated from field: bool can_requery_registration = 24;
-		 */
-		canRequeryRegistration: boolean;
+  /**
+   * 此刻能不能重新查詢登記資料：審核中、公司型、店家營運中。等於 requery_registration_unavailabilities 是空的。
+   *
+   * @generated from field: bool can_requery_registration = 24;
+   */
+  canRequeryRegistration: boolean;
 
-		/**
-		 * 不能重新查詢的原因，依先後；RequeryKYCRegistration 被拒絕時訊息是第一句。
-		 *
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreActionUnavailability requery_registration_unavailabilities = 25;
-		 */
-		requeryRegistrationUnavailabilities: StoreActionUnavailability[];
-	};
+  /**
+   * 不能重新查詢的原因，依先後；RequeryKYCRegistration 被拒絕時訊息是第一句。
+   *
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.StoreActionUnavailability requery_registration_unavailabilities = 25;
+   */
+  requeryRegistrationUnavailabilities: StoreActionUnavailability[];
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.KYCApplication.
  * Use `create(KYCApplicationSchema)` to create a new message.
  */
-export const KYCApplicationSchema: GenMessage<KYCApplication> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 22);
+export const KYCApplicationSchema: GenMessage<KYCApplication> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 22);
 
 /**
  * KYCApplicationSummary 是審核佇列的一列：店名、公司名稱與統編。
  *
  * @generated from message hawkr.admin.seller.v1alpha1.KYCApplicationSummary
  */
-export type KYCApplicationSummary =
-	Message<"hawkr.admin.seller.v1alpha1.KYCApplicationSummary"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type KYCApplicationSummary = Message<"hawkr.admin.seller.v1alpha1.KYCApplicationSummary"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: string store_id = 2;
-		 */
-		storeId: string;
+  /**
+   * @generated from field: string store_id = 2;
+   */
+  storeId: string;
 
-		/**
-		 * @generated from field: string account_id = 3;
-		 */
-		accountId: string;
+  /**
+   * @generated from field: string account_id = 3;
+   */
+  accountId: string;
 
-		/**
-		 * @generated from field: hawkr.seller.v1alpha1.KYCStatus status = 4;
-		 */
-		status: KYCStatus;
+  /**
+   * @generated from field: hawkr.seller.v1alpha1.KYCStatus status = 4;
+   */
+  status: KYCStatus;
 
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.KYCSellerType seller_type = 5;
-		 */
-		sellerType: KYCSellerType;
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCSellerType seller_type = 5;
+   */
+  sellerType: KYCSellerType;
 
-		/**
-		 * 企業賣家才有。
-		 *
-		 * @generated from field: string company_name = 6;
-		 */
-		companyName: string;
+  /**
+   * 企業賣家才有。
+   *
+   * @generated from field: string company_name = 6;
+   */
+  companyName: string;
 
-		/**
-		 * @generated from field: string tax_id = 7;
-		 */
-		taxId: string;
+  /**
+   * @generated from field: string tax_id = 7;
+   */
+  taxId: string;
 
-		/**
-		 * @generated from field: google.protobuf.Timestamp submit_time = 8;
-		 */
-		submitTime?: Timestamp | undefined;
+  /**
+   * @generated from field: google.protobuf.Timestamp submit_time = 8;
+   */
+  submitTime?: Timestamp | undefined;
 
-		/**
-		 * 核准或退回的時間；還沒有決定時不設。
-		 *
-		 * @generated from field: google.protobuf.Timestamp decide_time = 9;
-		 */
-		decideTime?: Timestamp | undefined;
+  /**
+   * 核准或退回的時間；還沒有決定時不設。
+   *
+   * @generated from field: google.protobuf.Timestamp decide_time = 9;
+   */
+  decideTime?: Timestamp | undefined;
 
-		/**
-		 * 審核期限只在商家詳情的 KYCSummary.decide_deadline（清單沒有消費者）。
-		 * 申請所屬店家的店名（D37：審核佇列的列名）。
-		 *
-		 * @generated from field: string store_name = 10;
-		 */
-		storeName: string;
-	};
+  /**
+   * 審核期限只在商家詳情的 KYCSummary.decide_deadline（清單沒有消費者）。
+   * 申請所屬店家的店名（D37：審核佇列的列名）。
+   *
+   * @generated from field: string store_name = 10;
+   */
+  storeName: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.KYCApplicationSummary.
  * Use `create(KYCApplicationSummarySchema)` to create a new message.
  */
-export const KYCApplicationSummarySchema: GenMessage<KYCApplicationSummary> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 23);
+export const KYCApplicationSummarySchema: GenMessage<KYCApplicationSummary> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 23);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ListKYCApplicationsRequest
  */
-export type ListKYCApplicationsRequest =
-	Message<"hawkr.admin.seller.v1alpha1.ListKYCApplicationsRequest"> & {
-		/**
-		 * 每頁筆數：0 用預設值 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 1;
-		 */
-		pageSize: number;
+export type ListKYCApplicationsRequest = Message<"hawkr.admin.seller.v1alpha1.ListKYCApplicationsRequest"> & {
+  /**
+   * 每頁筆數：0 用預設值 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 1;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 2;
-		 */
-		pageToken: string;
+  /**
+   * @generated from field: string page_token = 2;
+   */
+  pageToken: string;
 
-		/**
-		 * 只列這個狀態的申請；UNSPECIFIED 不篩選，DRAFT 回 invalid_argument。SUBMITTED 的佇列舊到新，其他新到舊。
-		 *
-		 * @generated from field: hawkr.seller.v1alpha1.KYCStatus status = 3;
-		 */
-		status: KYCStatus;
+  /**
+   * 只列這個狀態的申請；UNSPECIFIED 不篩選，DRAFT 回 invalid_argument。SUBMITTED 的佇列舊到新，其他新到舊。
+   *
+   * @generated from field: hawkr.seller.v1alpha1.KYCStatus status = 3;
+   */
+  status: KYCStatus;
 
-		/**
-		 * 店名、公司名稱或統編包含這段文字（不分大小寫）；空字串不篩選。
-		 *
-		 * @generated from field: string query = 4;
-		 */
-		query: string;
-	};
+  /**
+   * 店名、公司名稱或統編包含這段文字（不分大小寫）；空字串不篩選。
+   *
+   * @generated from field: string query = 4;
+   */
+  query: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ListKYCApplicationsRequest.
  * Use `create(ListKYCApplicationsRequestSchema)` to create a new message.
  */
-export const ListKYCApplicationsRequestSchema: GenMessage<ListKYCApplicationsRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 24);
+export const ListKYCApplicationsRequestSchema: GenMessage<ListKYCApplicationsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 24);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ListKYCApplicationsResponse
  */
-export type ListKYCApplicationsResponse =
-	Message<"hawkr.admin.seller.v1alpha1.ListKYCApplicationsResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.KYCApplicationSummary applications = 1;
-		 */
-		applications: KYCApplicationSummary[];
+export type ListKYCApplicationsResponse = Message<"hawkr.admin.seller.v1alpha1.ListKYCApplicationsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.KYCApplicationSummary applications = 1;
+   */
+  applications: KYCApplicationSummary[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ListKYCApplicationsResponse.
  * Use `create(ListKYCApplicationsResponseSchema)` to create a new message.
  */
-export const ListKYCApplicationsResponseSchema: GenMessage<ListKYCApplicationsResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 25);
+export const ListKYCApplicationsResponseSchema: GenMessage<ListKYCApplicationsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 25);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.GetKYCApplicationRequest
  */
-export type GetKYCApplicationRequest =
-	Message<"hawkr.admin.seller.v1alpha1.GetKYCApplicationRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
-	};
+export type GetKYCApplicationRequest = Message<"hawkr.admin.seller.v1alpha1.GetKYCApplicationRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.GetKYCApplicationRequest.
  * Use `create(GetKYCApplicationRequestSchema)` to create a new message.
  */
-export const GetKYCApplicationRequestSchema: GenMessage<GetKYCApplicationRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 26);
+export const GetKYCApplicationRequestSchema: GenMessage<GetKYCApplicationRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 26);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.GetKYCApplicationResponse
  */
-export type GetKYCApplicationResponse =
-	Message<"hawkr.admin.seller.v1alpha1.GetKYCApplicationResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.KYCApplication application = 1;
-		 */
-		application?: KYCApplication | undefined;
-	};
+export type GetKYCApplicationResponse = Message<"hawkr.admin.seller.v1alpha1.GetKYCApplicationResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCApplication application = 1;
+   */
+  application?: KYCApplication | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.GetKYCApplicationResponse.
  * Use `create(GetKYCApplicationResponseSchema)` to create a new message.
  */
-export const GetKYCApplicationResponseSchema: GenMessage<GetKYCApplicationResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 27);
+export const GetKYCApplicationResponseSchema: GenMessage<GetKYCApplicationResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 27);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesRequest
  */
-export type ListKYCDocumentAccessesRequest =
-	Message<"hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type ListKYCDocumentAccessesRequest = Message<"hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * 每頁筆數：0 用預設值 20，上限 100。
-		 *
-		 * @generated from field: int32 page_size = 2;
-		 */
-		pageSize: number;
+  /**
+   * 每頁筆數：0 用預設值 20，上限 100。
+   *
+   * @generated from field: int32 page_size = 2;
+   */
+  pageSize: number;
 
-		/**
-		 * @generated from field: string page_token = 3;
-		 */
-		pageToken: string;
-	};
+  /**
+   * @generated from field: string page_token = 3;
+   */
+  pageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesRequest.
  * Use `create(ListKYCDocumentAccessesRequestSchema)` to create a new message.
  */
-export const ListKYCDocumentAccessesRequestSchema: GenMessage<ListKYCDocumentAccessesRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 28);
+export const ListKYCDocumentAccessesRequestSchema: GenMessage<ListKYCDocumentAccessesRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 28);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesResponse
  */
-export type ListKYCDocumentAccessesResponse =
-	Message<"hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesResponse"> & {
-		/**
-		 * @generated from field: repeated hawkr.admin.seller.v1alpha1.KYCDocumentAccess document_accesses = 1;
-		 */
-		documentAccesses: KYCDocumentAccess[];
+export type ListKYCDocumentAccessesResponse = Message<"hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.seller.v1alpha1.KYCDocumentAccess document_accesses = 1;
+   */
+  documentAccesses: KYCDocumentAccess[];
 
-		/**
-		 * @generated from field: string next_page_token = 2;
-		 */
-		nextPageToken: string;
-	};
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesResponse.
  * Use `create(ListKYCDocumentAccessesResponseSchema)` to create a new message.
  */
-export const ListKYCDocumentAccessesResponseSchema: GenMessage<ListKYCDocumentAccessesResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 29);
+export const ListKYCDocumentAccessesResponseSchema: GenMessage<ListKYCDocumentAccessesResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 29);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ApproveKYCRequest
  */
-export type ApproveKYCRequest =
-	Message<"hawkr.admin.seller.v1alpha1.ApproveKYCRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type ApproveKYCRequest = Message<"hawkr.admin.seller.v1alpha1.ApproveKYCRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * 讀到的申請的 etag。
-		 *
-		 * @generated from field: string etag = 2;
-		 */
-		etag: string;
+  /**
+   * 讀到的申請的 etag。
+   *
+   * @generated from field: string etag = 2;
+   */
+  etag: string;
 
-		/**
-		 * 備註，可以不填，最多 1000 字。
-		 *
-		 * @generated from field: string comment = 3;
-		 */
-		comment: string;
-	};
+  /**
+   * 備註，可以不填，最多 1000 字。
+   *
+   * @generated from field: string comment = 3;
+   */
+  comment: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ApproveKYCRequest.
  * Use `create(ApproveKYCRequestSchema)` to create a new message.
  */
-export const ApproveKYCRequestSchema: GenMessage<ApproveKYCRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 30);
+export const ApproveKYCRequestSchema: GenMessage<ApproveKYCRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 30);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.ApproveKYCResponse
  */
-export type ApproveKYCResponse =
-	Message<"hawkr.admin.seller.v1alpha1.ApproveKYCResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.KYCApplication application = 1;
-		 */
-		application?: KYCApplication | undefined;
-	};
+export type ApproveKYCResponse = Message<"hawkr.admin.seller.v1alpha1.ApproveKYCResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCApplication application = 1;
+   */
+  application?: KYCApplication | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.ApproveKYCResponse.
  * Use `create(ApproveKYCResponseSchema)` to create a new message.
  */
-export const ApproveKYCResponseSchema: GenMessage<ApproveKYCResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 31);
+export const ApproveKYCResponseSchema: GenMessage<ApproveKYCResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 31);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.RejectKYCRequest
  */
-export type RejectKYCRequest =
-	Message<"hawkr.admin.seller.v1alpha1.RejectKYCRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
+export type RejectKYCRequest = Message<"hawkr.admin.seller.v1alpha1.RejectKYCRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
 
-		/**
-		 * @generated from field: string etag = 2;
-		 */
-		etag: string;
+  /**
+   * @generated from field: string etag = 2;
+   */
+  etag: string;
 
-		/**
-		 * 退回的理由，最多 1000 字；賣家看得到。
-		 *
-		 * @generated from field: string reason = 3;
-		 */
-		reason: string;
+  /**
+   * 退回的理由，最多 1000 字；賣家看得到。
+   *
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
 
-		/**
-		 * 逐項指出的問題，至少 1 項；賣家看得到。每項的 field 與 code 不可以是 UNSPECIFIED，message 必填（1 到 500 字）；
-		 * field 要是 KYCApplication.issuable_fields 之一。document_asset_id 要是這筆申請目前實際有的文件（來自 GetKYCApplication 回應的
-		 * KYCDocument.asset_id），而且 field 要是文件類的欄位，非文件類的欄位不可以帶；文件類欄位依原因碼：UNREADABLE、EXPIRED、
-		 * MISMATCH、INVALID 必須帶，MISSING 不可以帶，OTHER 兩者皆可（見 KYCIssue.document_asset_id）。
-		 * 違反時回 invalid_argument，FieldViolation 指到 issues[i] 的欄位。
-		 *
-		 * @generated from field: repeated hawkr.seller.v1alpha1.KYCIssue issues = 4;
-		 */
-		issues: KYCIssue[];
+  /**
+   * 逐項指出的問題，至少 1 項；賣家看得到。每項的 field 與 code 不可以是 UNSPECIFIED，message 必填（1 到 500 字）；
+   * field 要是 KYCApplication.issuable_fields 之一。document_asset_id 要是這筆申請目前實際有的文件（來自 GetKYCApplication 回應的
+   * KYCDocument.asset_id），而且 field 要是文件類的欄位，非文件類的欄位不可以帶；文件類欄位依原因碼：UNREADABLE、EXPIRED、
+   * MISMATCH、INVALID 必須帶，MISSING 不可以帶，OTHER 兩者皆可（見 KYCIssue.document_asset_id）。
+   * 違反時回 invalid_argument，FieldViolation 指到 issues[i] 的欄位。
+   *
+   * @generated from field: repeated hawkr.seller.v1alpha1.KYCIssue issues = 4;
+   */
+  issues: KYCIssue[];
 
-		/**
-		 * 內部備註，選填，最多 1000 字；只給後台看，賣家看不到。
-		 *
-		 * @generated from field: string internal_note = 5;
-		 */
-		internalNote: string;
-	};
+  /**
+   * 內部備註，選填，最多 1000 字；只給後台看，賣家看不到。
+   *
+   * @generated from field: string internal_note = 5;
+   */
+  internalNote: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.RejectKYCRequest.
  * Use `create(RejectKYCRequestSchema)` to create a new message.
  */
-export const RejectKYCRequestSchema: GenMessage<RejectKYCRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 32);
+export const RejectKYCRequestSchema: GenMessage<RejectKYCRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 32);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.RejectKYCResponse
  */
-export type RejectKYCResponse =
-	Message<"hawkr.admin.seller.v1alpha1.RejectKYCResponse"> & {
-		/**
-		 * @generated from field: hawkr.admin.seller.v1alpha1.KYCApplication application = 1;
-		 */
-		application?: KYCApplication | undefined;
-	};
+export type RejectKYCResponse = Message<"hawkr.admin.seller.v1alpha1.RejectKYCResponse"> & {
+  /**
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCApplication application = 1;
+   */
+  application?: KYCApplication | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.RejectKYCResponse.
  * Use `create(RejectKYCResponseSchema)` to create a new message.
  */
-export const RejectKYCResponseSchema: GenMessage<RejectKYCResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 33);
+export const RejectKYCResponseSchema: GenMessage<RejectKYCResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 33);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationRequest
  */
-export type RequeryKYCRegistrationRequest =
-	Message<"hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationRequest"> & {
-		/**
-		 * @generated from field: string id = 1;
-		 */
-		id: string;
-	};
+export type RequeryKYCRegistrationRequest = Message<"hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationRequest.
  * Use `create(RequeryKYCRegistrationRequestSchema)` to create a new message.
  */
-export const RequeryKYCRegistrationRequestSchema: GenMessage<RequeryKYCRegistrationRequest> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 34);
+export const RequeryKYCRegistrationRequestSchema: GenMessage<RequeryKYCRegistrationRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 34);
 
 /**
  * @generated from message hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationResponse
  */
-export type RequeryKYCRegistrationResponse =
-	Message<"hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationResponse"> & {
-		/**
-		 * 這筆進行中的查詢（同 KYCApplication.pending_registration_check：seq、request_time、deadline_time）。
-		 *
-		 * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck registration_check = 1;
-		 */
-		registrationCheck?: KYCRegistrationCheck | undefined;
-	};
+export type RequeryKYCRegistrationResponse = Message<"hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationResponse"> & {
+  /**
+   * 這筆進行中的查詢（同 KYCApplication.pending_registration_check：seq、request_time、deadline_time）。
+   *
+   * @generated from field: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck registration_check = 1;
+   */
+  registrationCheck?: KYCRegistrationCheck | undefined;
+};
 
 /**
  * Describes the message hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationResponse.
  * Use `create(RequeryKYCRegistrationResponseSchema)` to create a new message.
  */
-export const RequeryKYCRegistrationResponseSchema: GenMessage<RequeryKYCRegistrationResponse> =
-	/*@__PURE__*/
-	messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 35);
+export const RequeryKYCRegistrationResponseSchema: GenMessage<RequeryKYCRegistrationResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_seller_v1alpha1_seller, 35);
 
 /**
  * StoreActionUnavailableReason 是 admin 此刻不能對店家（或它的帳號、商家認證申請）做某個動作的原因
@@ -1637,53 +1540,52 @@ export const RequeryKYCRegistrationResponseSchema: GenMessage<RequeryKYCRegistra
  * @generated from enum hawkr.admin.seller.v1alpha1.StoreActionUnavailableReason
  */
 export enum StoreActionUnavailableReason {
-	/**
-	 * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 商家認證申請不在審核中（SUBMITTED）。表示沒有入口。
-	 *
-	 * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_SUBMITTED = 1;
-	 */
-	KYC_NOT_SUBMITTED = 1,
+  /**
+   * 商家認證申請不在審核中（SUBMITTED）。表示沒有入口。
+   *
+   * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_SUBMITTED = 1;
+   */
+  KYC_NOT_SUBMITTED = 1,
 
-	/**
-	 * 不是公司型的申請，沒有登記資料可以查詢。表示沒有入口。
-	 *
-	 * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_BUSINESS = 2;
-	 */
-	KYC_NOT_BUSINESS = 2,
+  /**
+   * 不是公司型的申請，沒有登記資料可以查詢。表示沒有入口。
+   *
+   * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_BUSINESS = 2;
+   */
+  KYC_NOT_BUSINESS = 2,
 
-	/**
-	 * 店家已關閉。
-	 *
-	 * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSED = 3;
-	 */
-	STORE_CLOSED = 3,
+  /**
+   * 店家已關閉。
+   *
+   * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSED = 3;
+   */
+  STORE_CLOSED = 3,
 
-	/**
-	 * 店家等待刪除（帳號刪除在等未完成的訂單）。
-	 *
-	 * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_STORE_PENDING_DELETION = 4;
-	 */
-	STORE_PENDING_DELETION = 4,
+  /**
+   * 店家等待刪除（帳號刪除在等未完成的訂單）。
+   *
+   * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_STORE_PENDING_DELETION = 4;
+   */
+  STORE_PENDING_DELETION = 4,
 
-	/**
-	 * 帳號有生效中的停權措施。
-	 *
-	 * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_ACCOUNT_SUSPENDED = 5;
-	 */
-	ACCOUNT_SUSPENDED = 5,
+  /**
+   * 帳號有生效中的停權措施。
+   *
+   * @generated from enum value: STORE_ACTION_UNAVAILABLE_REASON_ACCOUNT_SUSPENDED = 5;
+   */
+  ACCOUNT_SUSPENDED = 5,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.StoreActionUnavailableReason.
  */
-export const StoreActionUnavailableReasonSchema: GenEnum<StoreActionUnavailableReason> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 0);
+export const StoreActionUnavailableReasonSchema: GenEnum<StoreActionUnavailableReason> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 0);
 
 /**
  * StoreCloser 是關閉店家的原因。管理員沒有直接關店的方法：平台關店一律經終止合作的措施（理由與作者記在措施裡）。
@@ -1691,39 +1593,38 @@ export const StoreActionUnavailableReasonSchema: GenEnum<StoreActionUnavailableR
  * @generated from enum hawkr.admin.seller.v1alpha1.StoreCloser
  */
 export enum StoreCloser {
-	/**
-	 * @generated from enum value: STORE_CLOSER_UNSPECIFIED = 0;
-	 */
-	UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: STORE_CLOSER_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
 
-	/**
-	 * 賣家自己關店。
-	 *
-	 * @generated from enum value: STORE_CLOSER_ACCOUNT_OWNER = 1;
-	 */
-	ACCOUNT_OWNER = 1,
+  /**
+   * 賣家自己關店。
+   *
+   * @generated from enum value: STORE_CLOSER_ACCOUNT_OWNER = 1;
+   */
+  ACCOUNT_OWNER = 1,
 
-	/**
-	 * 隨帳號刪除關閉。
-	 *
-	 * @generated from enum value: STORE_CLOSER_ACCOUNT_DELETION = 2;
-	 */
-	ACCOUNT_DELETION = 2,
+  /**
+   * 隨帳號刪除關閉。
+   *
+   * @generated from enum value: STORE_CLOSER_ACCOUNT_DELETION = 2;
+   */
+  ACCOUNT_DELETION = 2,
 
-	/**
-	 * 終止合作生效且沒有未結訂單後由系統關店；關閉的措施是 Closure.measure_id。
-	 *
-	 * @generated from enum value: STORE_CLOSER_TERMINATION = 3;
-	 */
-	TERMINATION = 3,
+  /**
+   * 終止合作生效且沒有未結訂單後由系統關店；關閉的措施是 Closure.measure_id。
+   *
+   * @generated from enum value: STORE_CLOSER_TERMINATION = 3;
+   */
+  TERMINATION = 3,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.StoreCloser.
  */
-export const StoreCloserSchema: GenEnum<StoreCloser> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 1);
+export const StoreCloserSchema: GenEnum<StoreCloser> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 1);
 
 /**
  * KYCSellerType 是賣家型態。
@@ -1731,32 +1632,31 @@ export const StoreCloserSchema: GenEnum<StoreCloser> =
  * @generated from enum hawkr.admin.seller.v1alpha1.KYCSellerType
  */
 export enum KYCSellerType {
-	/**
-	 * @generated from enum value: KYC_SELLER_TYPE_UNSPECIFIED = 0;
-	 */
-	KYC_SELLER_TYPE_UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: KYC_SELLER_TYPE_UNSPECIFIED = 0;
+   */
+  KYC_SELLER_TYPE_UNSPECIFIED = 0,
 
-	/**
-	 * 個人賣家。
-	 *
-	 * @generated from enum value: KYC_SELLER_TYPE_INDIVIDUAL = 1;
-	 */
-	KYC_SELLER_TYPE_INDIVIDUAL = 1,
+  /**
+   * 個人賣家。
+   *
+   * @generated from enum value: KYC_SELLER_TYPE_INDIVIDUAL = 1;
+   */
+  KYC_SELLER_TYPE_INDIVIDUAL = 1,
 
-	/**
-	 * 企業賣家：有統編與公司資料。
-	 *
-	 * @generated from enum value: KYC_SELLER_TYPE_COMPANY = 2;
-	 */
-	KYC_SELLER_TYPE_COMPANY = 2,
+  /**
+   * 企業賣家：有統編與公司資料。
+   *
+   * @generated from enum value: KYC_SELLER_TYPE_COMPANY = 2;
+   */
+  KYC_SELLER_TYPE_COMPANY = 2,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.KYCSellerType.
  */
-export const KYCSellerTypeSchema: GenEnum<KYCSellerType> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 2);
+export const KYCSellerTypeSchema: GenEnum<KYCSellerType> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 2);
 
 /**
  * KYCReviewAction 是審核紀錄的動作。
@@ -1764,42 +1664,41 @@ export const KYCSellerTypeSchema: GenEnum<KYCSellerType> =
  * @generated from enum hawkr.admin.seller.v1alpha1.KYCReviewAction
  */
 export enum KYCReviewAction {
-	/**
-	 * @generated from enum value: KYC_REVIEW_ACTION_UNSPECIFIED = 0;
-	 */
-	KYC_REVIEW_ACTION_UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: KYC_REVIEW_ACTION_UNSPECIFIED = 0;
+   */
+  KYC_REVIEW_ACTION_UNSPECIFIED = 0,
 
-	/**
-	 * 賣家送出。
-	 *
-	 * @generated from enum value: KYC_REVIEW_ACTION_SUBMIT = 1;
-	 */
-	KYC_REVIEW_ACTION_SUBMIT = 1,
+  /**
+   * 賣家送出。
+   *
+   * @generated from enum value: KYC_REVIEW_ACTION_SUBMIT = 1;
+   */
+  KYC_REVIEW_ACTION_SUBMIT = 1,
 
-	/**
-	 * @generated from enum value: KYC_REVIEW_ACTION_APPROVE = 2;
-	 */
-	KYC_REVIEW_ACTION_APPROVE = 2,
+  /**
+   * @generated from enum value: KYC_REVIEW_ACTION_APPROVE = 2;
+   */
+  KYC_REVIEW_ACTION_APPROVE = 2,
 
-	/**
-	 * @generated from enum value: KYC_REVIEW_ACTION_REJECT = 3;
-	 */
-	KYC_REVIEW_ACTION_REJECT = 3,
+  /**
+   * @generated from enum value: KYC_REVIEW_ACTION_REJECT = 3;
+   */
+  KYC_REVIEW_ACTION_REJECT = 3,
 
-	/**
-	 * 賣家取消。
-	 *
-	 * @generated from enum value: KYC_REVIEW_ACTION_CANCEL = 4;
-	 */
-	KYC_REVIEW_ACTION_CANCEL = 4,
+  /**
+   * 賣家取消。
+   *
+   * @generated from enum value: KYC_REVIEW_ACTION_CANCEL = 4;
+   */
+  KYC_REVIEW_ACTION_CANCEL = 4,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.KYCReviewAction.
  */
-export const KYCReviewActionSchema: GenEnum<KYCReviewAction> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 3);
+export const KYCReviewActionSchema: GenEnum<KYCReviewAction> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 3);
 
 /**
  * KYCRegistrationOutcome 是一次已完成的登記資料查詢的結果。
@@ -1807,41 +1706,40 @@ export const KYCReviewActionSchema: GenEnum<KYCReviewAction> =
  * @generated from enum hawkr.admin.seller.v1alpha1.KYCRegistrationOutcome
  */
 export enum KYCRegistrationOutcome {
-	/**
-	 * 沒有「還沒查完」的值：查詢中不是一個結果，用 KYCApplication.pending_registration_check 表示（registration_check 顯示的永遠是已完成的查詢）。
-	 *
-	 * @generated from enum value: KYC_REGISTRATION_OUTCOME_UNSPECIFIED = 0;
-	 */
-	KYC_REGISTRATION_OUTCOME_UNSPECIFIED = 0,
+  /**
+   * 沒有「還沒查完」的值：查詢中不是一個結果，用 KYCApplication.pending_registration_check 表示（registration_check 顯示的永遠是已完成的查詢）。
+   *
+   * @generated from enum value: KYC_REGISTRATION_OUTCOME_UNSPECIFIED = 0;
+   */
+  KYC_REGISTRATION_OUTCOME_UNSPECIFIED = 0,
 
-	/**
-	 * 查到登記資料。
-	 *
-	 * @generated from enum value: KYC_REGISTRATION_OUTCOME_FOUND = 1;
-	 */
-	KYC_REGISTRATION_OUTCOME_FOUND = 1,
+  /**
+   * 查到登記資料。
+   *
+   * @generated from enum value: KYC_REGISTRATION_OUTCOME_FOUND = 1;
+   */
+  KYC_REGISTRATION_OUTCOME_FOUND = 1,
 
-	/**
-	 * 公司登記與商業登記都查無這個統編。
-	 *
-	 * @generated from enum value: KYC_REGISTRATION_OUTCOME_NOT_FOUND = 2;
-	 */
-	KYC_REGISTRATION_OUTCOME_NOT_FOUND = 2,
+  /**
+   * 公司登記與商業登記都查無這個統編。
+   *
+   * @generated from enum value: KYC_REGISTRATION_OUTCOME_NOT_FOUND = 2;
+   */
+  KYC_REGISTRATION_OUTCOME_NOT_FOUND = 2,
 
-	/**
-	 * 資料來源在重試之後仍然不可用；不代表查無。
-	 *
-	 * @generated from enum value: KYC_REGISTRATION_OUTCOME_UNAVAILABLE = 3;
-	 */
-	KYC_REGISTRATION_OUTCOME_UNAVAILABLE = 3,
+  /**
+   * 資料來源在重試之後仍然不可用；不代表查無。
+   *
+   * @generated from enum value: KYC_REGISTRATION_OUTCOME_UNAVAILABLE = 3;
+   */
+  KYC_REGISTRATION_OUTCOME_UNAVAILABLE = 3,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.KYCRegistrationOutcome.
  */
-export const KYCRegistrationOutcomeSchema: GenEnum<KYCRegistrationOutcome> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 4);
+export const KYCRegistrationOutcomeSchema: GenEnum<KYCRegistrationOutcome> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 4);
 
 /**
  * KYCRegistrationStatus 是登記現況的分類。
@@ -1849,46 +1747,45 @@ export const KYCRegistrationOutcomeSchema: GenEnum<KYCRegistrationOutcome> =
  * @generated from enum hawkr.admin.seller.v1alpha1.KYCRegistrationStatus
  */
 export enum KYCRegistrationStatus {
-	/**
-	 * @generated from enum value: KYC_REGISTRATION_STATUS_UNSPECIFIED = 0;
-	 */
-	KYC_REGISTRATION_STATUS_UNSPECIFIED = 0,
+  /**
+   * @generated from enum value: KYC_REGISTRATION_STATUS_UNSPECIFIED = 0;
+   */
+  KYC_REGISTRATION_STATUS_UNSPECIFIED = 0,
 
-	/**
-	 * 核准設立。
-	 *
-	 * @generated from enum value: KYC_REGISTRATION_STATUS_ACTIVE = 1;
-	 */
-	KYC_REGISTRATION_STATUS_ACTIVE = 1,
+  /**
+   * 核准設立。
+   *
+   * @generated from enum value: KYC_REGISTRATION_STATUS_ACTIVE = 1;
+   */
+  KYC_REGISTRATION_STATUS_ACTIVE = 1,
 
-	/**
-	 * 核准設立，但已命令解散。
-	 *
-	 * @generated from enum value: KYC_REGISTRATION_STATUS_ORDERED_TO_DISSOLVE = 2;
-	 */
-	KYC_REGISTRATION_STATUS_ORDERED_TO_DISSOLVE = 2,
+  /**
+   * 核准設立，但已命令解散。
+   *
+   * @generated from enum value: KYC_REGISTRATION_STATUS_ORDERED_TO_DISSOLVE = 2;
+   */
+  KYC_REGISTRATION_STATUS_ORDERED_TO_DISSOLVE = 2,
 
-	/**
-	 * 解散、撤銷、破產、合併解散、撤回登記、廢止，以及這些之後的清算完結。
-	 *
-	 * @generated from enum value: KYC_REGISTRATION_STATUS_TERMINATED = 3;
-	 */
-	KYC_REGISTRATION_STATUS_TERMINATED = 3,
+  /**
+   * 解散、撤銷、破產、合併解散、撤回登記、廢止，以及這些之後的清算完結。
+   *
+   * @generated from enum value: KYC_REGISTRATION_STATUS_TERMINATED = 3;
+   */
+  KYC_REGISTRATION_STATUS_TERMINATED = 3,
 
-	/**
-	 * 來源的現況文字不在對照表內；以 status_text 的原文為準。
-	 *
-	 * @generated from enum value: KYC_REGISTRATION_STATUS_UNKNOWN = 4;
-	 */
-	KYC_REGISTRATION_STATUS_UNKNOWN = 4,
+  /**
+   * 來源的現況文字不在對照表內；以 status_text 的原文為準。
+   *
+   * @generated from enum value: KYC_REGISTRATION_STATUS_UNKNOWN = 4;
+   */
+  KYC_REGISTRATION_STATUS_UNKNOWN = 4,
 }
 
 /**
  * Describes the enum hawkr.admin.seller.v1alpha1.KYCRegistrationStatus.
  */
-export const KYCRegistrationStatusSchema: GenEnum<KYCRegistrationStatus> =
-	/*@__PURE__*/
-	enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 5);
+export const KYCRegistrationStatusSchema: GenEnum<KYCRegistrationStatus> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_seller_v1alpha1_seller, 5);
 
 /**
  * SellerAdminService 只有管理員能呼叫。
@@ -1896,130 +1793,132 @@ export const KYCRegistrationStatusSchema: GenEnum<KYCRegistrationStatus> =
  * @generated from service hawkr.admin.seller.v1alpha1.SellerAdminService
  */
 export const SellerAdminService: GenService<{
-	/**
-	 * ListStores 列出店家，新到舊。預設只列目前的店家（營運中與等待刪除），已關閉的要在 status 明列。
-	 *
-	 * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.ListStores
-	 */
-	listStores: {
-		methodKind: "unary";
-		input: typeof ListStoresRequestSchema;
-		output: typeof ListStoresResponseSchema;
-	};
-	/**
-	 * GetStoreStats 回傳目前店家的統計（後台首頁與商家管理頁）。
-	 *
-	 * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreStats
-	 */
-	getStoreStats: {
-		methodKind: "unary";
-		input: typeof GetStoreStatsRequestSchema;
-		output: typeof GetStoreStatsResponseSchema;
-	};
-	/**
-	 * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.BatchGetStores
-	 */
-	batchGetStores: {
-		methodKind: "unary";
-		input: typeof BatchGetStoresRequestSchema;
-		output: typeof BatchGetStoresResponseSchema;
-	};
-	/**
-	 * GetStore 回傳一家店，連同帳號此刻生效中的措施（active_measures）與身分認證（KYC）的摘要。已關閉的店照樣回傳。
-	 *
-	 * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.GetStore
-	 */
-	getStore: {
-		methodKind: "unary";
-		input: typeof GetStoreRequestSchema;
-		output: typeof GetStoreResponseSchema;
-	};
-	/**
-	 * GetStoreOnboarding 回傳一家店的開通任務（與賣家自己看到的 GetMyOnboarding 同一份推導：同一個函式、同一組來源欄位），後台只讀取，不重讀金流商。
-	 * 平台審核、收款帳戶與運費設定各自讀取：單一來源讀不到只讓該項是 UNKNOWN。文字是賣家受眾的句子，語系依請求。賣家的草稿與沒送出就取消的申請對後台不可見（草稿是賣家私有的），所以後台的平台審核項把它們當成還沒送出，句子與賣家看到的不同。已關閉的店照樣回傳。
-	 *
-	 * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreOnboarding
-	 */
-	getStoreOnboarding: {
-		methodKind: "unary";
-		input: typeof GetStoreOnboardingRequestSchema;
-		output: typeof GetStoreOnboardingResponseSchema;
-	};
-	/**
-	 * ListKYCApplications 是身分認證的審核佇列：只列送出過的申請（不含賣家的草稿，也不含沒送出就取消的）。依送出時間排序：
-	 * status 是 SUBMITTED（待審核）時舊到新，等最久的在最前面；其他（含沒有指定）新到舊。DRAFT 回 invalid_argument。
-	 *
-	 * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCApplications
-	 */
-	listKYCApplications: {
-		methodKind: "unary";
-		input: typeof ListKYCApplicationsRequestSchema;
-		output: typeof ListKYCApplicationsResponseSchema;
-	};
-	/**
-	 * GetKYCApplication 讀一筆申請：登記資料、審核紀錄與公司補充文件（每張帶檢視網址與 asset_id；有後台的 KYC 讀取權限就能讀，
-	 * 每次讀取寫一列稽核）。讀取紀錄用 ListKYCDocumentAccesses。
-	 * 賣家的草稿讀不到（not_found）。
-	 *
-	 * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.GetKYCApplication
-	 */
-	getKYCApplication: {
-		methodKind: "unary";
-		input: typeof GetKYCApplicationRequestSchema;
-		output: typeof GetKYCApplicationResponseSchema;
-	};
-	/**
-	 * ListKYCDocumentAccesses 列出一筆申請的補充文件讀取紀錄（誰、哪一張、何時），新到舊。申請不存在或是賣家的
-	 * 草稿回 not_found。
-	 *
-	 * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCDocumentAccesses
-	 */
-	listKYCDocumentAccesses: {
-		methodKind: "unary";
-		input: typeof ListKYCDocumentAccessesRequestSchema;
-		output: typeof ListKYCDocumentAccessesResponseSchema;
-	};
-	/**
-	 * ApproveKYC 核准審核中的申請，並在同一個 transaction 排入收款帳戶的建立（建立由背景程序完成）。etag 必填。身分命中
-	 * 別的帳號生效中的處分回 failed_precondition，文案不透露欄位或帳號。申請不能核准（不在審核中、店家已關閉或等待刪除、
-	 * 帳號停權中）時回 failed_precondition，訊息是 KYCApplication.approve_unavailabilities 的第一句。
-	 * 帳號停權時不能核准、可以退回；
-	 * 店家不是營運中或帳號停權的這段期間，申請不在後台待辦、沒有審核期限，恢復之後自動回到待辦。
-	 * 收款已設定時，賣家帳號沒有可用的聯絡信箱（登入信箱與自填信箱都沒有或格式不合）也回 failed_precondition，訊息說明這點，請賣家先填寫。
-	 * etag 與目前的版本不符（包含核准已經生效後再帶舊 etag 送一次）一律回 aborted（VERSION_CONFLICT），不寫入。
-	 *
-	 * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.ApproveKYC
-	 */
-	approveKYC: {
-		methodKind: "unary";
-		input: typeof ApproveKYCRequestSchema;
-		output: typeof ApproveKYCResponseSchema;
-	};
-	/**
-	 * RejectKYC 退回審核中的申請，賣家修改後可以重送。etag 必填；reason 必填；etag 不符回 aborted（VERSION_CONFLICT），不寫入。
-	 * 申請不能退回（不在審核中、店家已關閉或等待刪除）時回 failed_precondition，訊息是 KYCApplication.reject_unavailabilities 的第一句；
-	 * 帳號停權中仍可退回。
-	 *
-	 * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.RejectKYC
-	 */
-	rejectKYC: {
-		methodKind: "unary";
-		input: typeof RejectKYCRequestSchema;
-		output: typeof RejectKYCResponseSchema;
-	};
-	/**
-	 * RequeryKYCRegistration 對審核中（SUBMITTED）的公司型申請重新查一次經濟部商業司的登記資料（送件時已查過一次，這是
-	 * 手動補查：例如當時來源不可用或查無）。回應不等結果：排入背景工作，回傳這筆進行中的查詢（含期限），結果從 GetKYCApplication 的
-	 * registration_check 看（查詢中時 pending_registration_check 有值）。伺服器保證這筆查詢在 deadline_time 之前到終態（查到、查無或
-	 * 不可用），client 輪詢到終態或期限即可，不需要自己猜上限。這一輪還沒查完的查詢（任何原因留下的，例如 job 遺失）一律被取代：
-	 * 先收掉再新增一筆，所以重送沒有「已有查詢中就什麼都不做」的情形。申請不能重新查詢（不在審核中、不是公司型、店家已關閉或等待刪除）
-	 * 時回 failed_precondition，訊息是 KYCApplication.requery_registration_unavailabilities 的第一句；申請不存在或是賣家的草稿回 not_found。
-	 *
-	 * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.RequeryKYCRegistration
-	 */
-	requeryKYCRegistration: {
-		methodKind: "unary";
-		input: typeof RequeryKYCRegistrationRequestSchema;
-		output: typeof RequeryKYCRegistrationResponseSchema;
-	};
-}> = /*@__PURE__*/ serviceDesc(file_hawkr_admin_seller_v1alpha1_seller, 0);
+  /**
+   * ListStores 列出店家，新到舊。預設只列目前的店家（營運中與等待刪除），已關閉的要在 status 明列。
+   *
+   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.ListStores
+   */
+  listStores: {
+    methodKind: "unary";
+    input: typeof ListStoresRequestSchema;
+    output: typeof ListStoresResponseSchema;
+  },
+  /**
+   * GetStoreStats 回傳目前店家的統計（後台首頁與商家管理頁）。
+   *
+   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreStats
+   */
+  getStoreStats: {
+    methodKind: "unary";
+    input: typeof GetStoreStatsRequestSchema;
+    output: typeof GetStoreStatsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.BatchGetStores
+   */
+  batchGetStores: {
+    methodKind: "unary";
+    input: typeof BatchGetStoresRequestSchema;
+    output: typeof BatchGetStoresResponseSchema;
+  },
+  /**
+   * GetStore 回傳一家店，連同帳號此刻生效中的措施（active_measures）與身分認證（KYC）的摘要。已關閉的店照樣回傳。
+   *
+   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.GetStore
+   */
+  getStore: {
+    methodKind: "unary";
+    input: typeof GetStoreRequestSchema;
+    output: typeof GetStoreResponseSchema;
+  },
+  /**
+   * GetStoreOnboarding 回傳一家店的開通任務（與賣家自己看到的 GetMyOnboarding 同一份推導：同一個函式、同一組來源欄位），後台只讀取，不重讀金流商。
+   * 平台審核、收款帳戶與運費設定各自讀取：單一來源讀不到只讓該項是 UNKNOWN。文字是賣家受眾的句子，語系依請求。賣家的草稿與沒送出就取消的申請對後台不可見（草稿是賣家私有的），所以後台的平台審核項把它們當成還沒送出，句子與賣家看到的不同。已關閉的店照樣回傳。
+   *
+   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreOnboarding
+   */
+  getStoreOnboarding: {
+    methodKind: "unary";
+    input: typeof GetStoreOnboardingRequestSchema;
+    output: typeof GetStoreOnboardingResponseSchema;
+  },
+  /**
+   * ListKYCApplications 是身分認證的審核佇列：只列送出過的申請（不含賣家的草稿，也不含沒送出就取消的）。依送出時間排序：
+   * status 是 SUBMITTED（待審核）時舊到新，等最久的在最前面；其他（含沒有指定）新到舊。DRAFT 回 invalid_argument。
+   *
+   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCApplications
+   */
+  listKYCApplications: {
+    methodKind: "unary";
+    input: typeof ListKYCApplicationsRequestSchema;
+    output: typeof ListKYCApplicationsResponseSchema;
+  },
+  /**
+   * GetKYCApplication 讀一筆申請：登記資料、審核紀錄與公司補充文件（每張帶檢視網址與 asset_id；有後台的 KYC 讀取權限就能讀，
+   * 每次讀取寫一列稽核）。讀取紀錄用 ListKYCDocumentAccesses。
+   * 賣家的草稿讀不到（not_found）。
+   *
+   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.GetKYCApplication
+   */
+  getKYCApplication: {
+    methodKind: "unary";
+    input: typeof GetKYCApplicationRequestSchema;
+    output: typeof GetKYCApplicationResponseSchema;
+  },
+  /**
+   * ListKYCDocumentAccesses 列出一筆申請的補充文件讀取紀錄（誰、哪一張、何時），新到舊。申請不存在或是賣家的
+   * 草稿回 not_found。
+   *
+   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCDocumentAccesses
+   */
+  listKYCDocumentAccesses: {
+    methodKind: "unary";
+    input: typeof ListKYCDocumentAccessesRequestSchema;
+    output: typeof ListKYCDocumentAccessesResponseSchema;
+  },
+  /**
+   * ApproveKYC 核准審核中的申請，並在同一個 transaction 排入收款帳戶的建立（建立由背景程序完成）。etag 必填。身分命中
+   * 別的帳號生效中的處分回 failed_precondition，文案不透露欄位或帳號。申請不能核准（不在審核中、店家已關閉或等待刪除、
+   * 帳號停權中）時回 failed_precondition，訊息是 KYCApplication.approve_unavailabilities 的第一句。
+   * 帳號停權時不能核准、可以退回；
+   * 店家不是營運中或帳號停權的這段期間，申請不在後台待辦、沒有審核期限，恢復之後自動回到待辦。
+   * 收款已設定時，賣家帳號沒有可用的聯絡信箱（登入信箱與自填信箱都沒有或格式不合）也回 failed_precondition，訊息說明這點，請賣家先填寫。
+   * etag 與目前的版本不符（包含核准已經生效後再帶舊 etag 送一次）一律回 aborted（VERSION_CONFLICT），不寫入。
+   *
+   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.ApproveKYC
+   */
+  approveKYC: {
+    methodKind: "unary";
+    input: typeof ApproveKYCRequestSchema;
+    output: typeof ApproveKYCResponseSchema;
+  },
+  /**
+   * RejectKYC 退回審核中的申請，賣家修改後可以重送。etag 必填；reason 必填；etag 不符回 aborted（VERSION_CONFLICT），不寫入。
+   * 申請不能退回（不在審核中、店家已關閉或等待刪除）時回 failed_precondition，訊息是 KYCApplication.reject_unavailabilities 的第一句；
+   * 帳號停權中仍可退回。
+   *
+   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.RejectKYC
+   */
+  rejectKYC: {
+    methodKind: "unary";
+    input: typeof RejectKYCRequestSchema;
+    output: typeof RejectKYCResponseSchema;
+  },
+  /**
+   * RequeryKYCRegistration 對審核中（SUBMITTED）的公司型申請重新查一次經濟部商業司的登記資料（送件時已查過一次，這是
+   * 手動補查：例如當時來源不可用或查無）。回應不等結果：排入背景工作，回傳這筆進行中的查詢（含期限），結果從 GetKYCApplication 的
+   * registration_check 看（查詢中時 pending_registration_check 有值）。伺服器保證這筆查詢在 deadline_time 之前到終態（查到、查無或
+   * 不可用），client 輪詢到終態或期限即可，不需要自己猜上限。這一輪還沒查完的查詢（任何原因留下的，例如 job 遺失）一律被取代：
+   * 先收掉再新增一筆，所以重送沒有「已有查詢中就什麼都不做」的情形。申請不能重新查詢（不在審核中、不是公司型、店家已關閉或等待刪除）
+   * 時回 failed_precondition，訊息是 KYCApplication.requery_registration_unavailabilities 的第一句；申請不存在或是賣家的草稿回 not_found。
+   *
+   * @generated from rpc hawkr.admin.seller.v1alpha1.SellerAdminService.RequeryKYCRegistration
+   */
+  requeryKYCRegistration: {
+    methodKind: "unary";
+    input: typeof RequeryKYCRegistrationRequestSchema;
+    output: typeof RequeryKYCRegistrationResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_hawkr_admin_seller_v1alpha1_seller, 0);
+
