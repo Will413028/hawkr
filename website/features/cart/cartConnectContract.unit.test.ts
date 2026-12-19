@@ -131,7 +131,9 @@ describe("cart Connect contract", () => {
 				}),
 			),
 		);
-		expect(html).toContain(messages.sellerShippingFee.latestUnconfigured);
+		expect(html).toContain(
+			messages.sellerShippingProfiles.cartPreview.latestUnconfigured,
+		);
 	});
 
 	it("renders the server message for unavailable cart lines", () => {

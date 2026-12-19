@@ -549,6 +549,7 @@ message SellerProduct {
   string etag = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp update_time = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string shipping_profile_id = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // SellerProductSummary 是賣家清單的一列。
@@ -606,6 +607,7 @@ message ProductInput {
   // 低庫存提醒門檻（每個 SKU 的庫存小於或等於它且大於 0 就算偏低）；不設是用平台預設值（CountMyProductsResponse.default_low_stock_threshold）。
   // 0 到 9999；整體取代時不帶就是清掉，改回預設值。
   optional int32 low_stock_threshold = 8;
+  optional string shipping_profile_id = 9;
 }
 
 // ImageInput 是寫入時的一張圖：新上傳的圖帶 staged token，商品現有的圖帶它的 asset_id，兩者剛好給一個。

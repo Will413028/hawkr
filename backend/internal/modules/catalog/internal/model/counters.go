@@ -35,6 +35,8 @@ type SkuSnapshot struct {
 	StoreID          int64
 	ProductTitle     string
 
+	ShippingProfileID *int64
+
 	SkuName string
 
 	CoverKey string

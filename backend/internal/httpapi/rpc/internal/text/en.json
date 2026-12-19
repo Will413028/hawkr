@@ -75,6 +75,9 @@
     "DELEGATION_HANDOFF_UNAVAILABLE": {
       "message": "This delegation can no longer hand off. Please start a new one."
     },
+    "DESTINATION_NOT_SERVED": {
+      "message": "This item can't be shipped to the selected address."
+    },
     "IDEMPOTENCY_KEY_REUSED": {
       "message": "This request was already sent with different content. Please start the action again."
     },

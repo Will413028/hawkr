@@ -20,6 +20,9 @@ type noCatalogSeller struct{}
 func (noCatalogSeller) hasActive(context.Context, uuid.UUID) (bool, error)         { return false, nil }
 func (noCatalogSeller) hasOpenReview(context.Context, uuid.UUID) (bool, error)     { return false, nil }
 func (noCatalogSeller) shippingFeeConfigured(context.Context, int64) (bool, error) { return true, nil }
+func (noCatalogSeller) shippingProfileInStore(context.Context, int64, int64) (bool, error) {
+	return true, nil
+}
 func (noCatalogSeller) assessRepost(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error) {
 	return seller.AssessRepostResult{}, errors.New("app test: seller repost assessment is not wired")
 }
@@ -55,6 +58,9 @@ func withScreenStubs(d catalog.Deps) catalog.Deps {
 	}
 	if d.StoreAccount == nil {
 		d.StoreAccount = noStoreAccount
+	}
+	if d.ShippingProfileInStore == nil {
+		d.ShippingProfileInStore = func(context.Context, int64, int64) (bool, error) { return true, nil }
 	}
 	if d.StoreCurrency == nil {
 		d.StoreCurrency = noCatalogSeller{}.storeCurrency

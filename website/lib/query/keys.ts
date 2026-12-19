@@ -211,8 +211,12 @@ export const queryKeys = {
 			["seller", ...idPrefix(id), "contact-email"] as const,
 		dashboard: (id: QueryIdentity) =>
 			["seller", ...idPrefix(id), "dashboard"] as const,
-		shippingFee: (id: QueryIdentity) =>
-			["seller", ...idPrefix(id), "shipping-fee"] as const,
+		shippingProfiles: (id: QueryIdentity) =>
+			["seller", ...idPrefix(id), "shipping-profiles"] as const,
+		shippingProfile: (id: QueryIdentity, profileId: string) =>
+			["seller", ...idPrefix(id), "shipping-profiles", profileId] as const,
+		shippingZoneTemplates: (id: QueryIdentity) =>
+			["seller", ...idPrefix(id), "shipping-zone-templates"] as const,
 		orders: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["seller", ...idPrefix(id), "orders", params ?? {}] as const,
 		order: (

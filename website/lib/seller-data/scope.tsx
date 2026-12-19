@@ -15,6 +15,10 @@ import {
 	sellerPostRepo,
 	sellerStorefrontRepo,
 } from "@/lib/seller/repo";
+import {
+	createShippingProfileRepo,
+	type ShippingProfileRepo,
+} from "@/lib/seller/shipping-profile";
 
 export type SellerDataArea = "storefront" | "products" | "posts" | "orders";
 
@@ -147,6 +151,11 @@ export function useSellerDataScope(): SellerDataScope {
 	);
 
 	return injected ?? sellerScope;
+}
+
+export function useShippingProfileRepo(): ShippingProfileRepo {
+	const { transport } = useSellerDataScope();
+	return React.useMemo(() => createShippingProfileRepo(transport), [transport]);
 }
 
 export function useProductRepo(): ProductRepo {

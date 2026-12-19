@@ -20,7 +20,7 @@ import (
 func fullProduct(status catalog.ProductStatus) catalog.Product {
 	first := time.Date(2026, 11, 1, 8, 0, 0, 0, time.UTC)
 	cmp := int64(150)
-	low := int32(7)
+	low, profile := int32(7), int64(42)
 	asset := uuid.UUID{9}
 	return catalog.Product{
 		ID: uuid.UUID{1}, StoreID: 9002, CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
@@ -38,6 +38,7 @@ func fullProduct(status catalog.ProductStatus) catalog.Product {
 		CreatedAt:         first.Add(-time.Hour),
 		UpdatedAt:         first.Add(time.Hour),
 		LowStockThreshold: &low,
+		ShippingProfileID: &profile,
 		Version:           13,
 	}
 }
@@ -218,8 +219,8 @@ func TestSellerProductMapsEveryField(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireAllSet(t, "SellerProduct", got)
-	if got.GetEtag() != catalog.Etag(13) || got.GetStatus() != pb.ProductStatus_PRODUCT_STATUS_ARCHIVED || got.GetLowStockThreshold() != 7 {
-		t.Fatalf("etag/狀態/門檻 = %q %v %d", got.GetEtag(), got.GetStatus(), got.GetLowStockThreshold())
+	if got.GetEtag() != catalog.Etag(13) || got.GetStatus() != pb.ProductStatus_PRODUCT_STATUS_ARCHIVED || got.GetLowStockThreshold() != 7 || got.GetShippingProfileId() != "42" {
+		t.Fatalf("etag/狀態/門檻/設定檔 = %q %v %d %q", got.GetEtag(), got.GetStatus(), got.GetLowStockThreshold(), got.GetShippingProfileId())
 	}
 	if got.GetGallery()[0].GetAssetId() != (uuid.UUID{8}).String() || got.GetDescription()[1].GetImage().GetAssetId() != (uuid.UUID{9}).String() {
 		t.Fatal("賣家讀取要帶資產 ID（沿用現有的圖時寫入要用）")
@@ -272,9 +273,10 @@ func TestAdminProductMapsEveryField(t *testing.T) {
 func TestToInputCarriesEveryField(t *testing.T) {
 	t.Parallel()
 	low, cmp := int32(7), int64(150)
+	profileID := "42"
 	asset := uuid.UUID{9}
 	in, err := toInput(&pb.ProductInput{
-		Title: "山藥", CategoryId: uuid.UUID{2}.String(), HashtagInputs: []string{"#tea"}, LowStockThreshold: &low,
+		Title: "山藥", CategoryId: uuid.UUID{2}.String(), HashtagInputs: []string{"#tea"}, LowStockThreshold: &low, ShippingProfileId: &profileID,
 		Gallery: []*pb.ImageInput{{Source: &pb.ImageInput_StagedToken{StagedToken: "tok"}, Alt: "a"}, {Source: &pb.ImageInput_AssetId{AssetId: asset.String()}}, {}},
 		Description: []*pb.DescriptionBlock{
 			{Block: &pb.DescriptionBlock_Paragraph{Paragraph: "段"}},
@@ -289,7 +291,7 @@ func TestToInputCarriesEveryField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if in.Title != "山藥" || in.CategoryID != (uuid.UUID{2}) || in.Hashtags[0] != "#tea" || *in.LowStockThreshold != 7 {
+	if in.Title != "山藥" || in.CategoryID != (uuid.UUID{2}) || in.Hashtags[0] != "#tea" || *in.LowStockThreshold != 7 || in.ShippingProfileID == nil || *in.ShippingProfileID != 42 {
 		t.Fatalf("純量欄位 = %+v", in)
 	}
 	if in.Gallery[0].Token != "tok" || in.Gallery[0].Alt != "a" || in.Gallery[1].AssetID != asset || (in.Gallery[2] != catalog.Image{}) {

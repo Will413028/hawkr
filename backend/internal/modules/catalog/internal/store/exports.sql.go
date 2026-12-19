@@ -160,7 +160,7 @@ func (q *Queries) GetProductStoreIDs(ctx context.Context, ids []uuid.UUID) ([]Ge
 }
 
 const getSkuSnapshots = `-- name: GetSkuSnapshots :many
-SELECT s.id AS sku_id, s.product_id, p.store_id, p.title, p.status,
+SELECT s.id AS sku_id, s.product_id, p.store_id, p.shipping_profile_id, p.title, p.status,
        (p.deleted_at IS NOT NULL)::boolean AS product_deleted,
        (s.deleted_at IS NOT NULL)::boolean AS sku_deleted,
        EXISTS (SELECT 1 FROM catalog.products v WHERE v.id = p.id AND v.status = 'ACTIVE' AND v.deleted_at IS NULL AND v.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = v.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = v.id)) AS product_visible,
@@ -177,21 +177,22 @@ type GetSkuSnapshotsParams struct {
 }
 
 type GetSkuSnapshotsRow struct {
-	SkuID          uuid.UUID
-	ProductID      uuid.UUID
-	StoreID        int64
-	Title          string
-	Status         string
-	ProductDeleted bool
-	SkuDeleted     bool
-	ProductVisible bool
-	Option1Value   *string
-	Option2Value   *string
-	Price          int64
-	CompareAtPrice *int64
-	Currency       string
-	StockQty       int32
-	CoverKey       string
+	SkuID             uuid.UUID
+	ProductID         uuid.UUID
+	StoreID           int64
+	ShippingProfileID *int64
+	Title             string
+	Status            string
+	ProductDeleted    bool
+	SkuDeleted        bool
+	ProductVisible    bool
+	Option1Value      *string
+	Option2Value      *string
+	Price             int64
+	CompareAtPrice    *int64
+	Currency          string
+	StockQty          int32
+	CoverKey          string
 }
 
 func (q *Queries) GetSkuSnapshots(ctx context.Context, arg GetSkuSnapshotsParams) ([]GetSkuSnapshotsRow, error) {
@@ -207,6 +208,7 @@ func (q *Queries) GetSkuSnapshots(ctx context.Context, arg GetSkuSnapshotsParams
 			&i.SkuID,
 			&i.ProductID,
 			&i.StoreID,
+			&i.ShippingProfileID,
 			&i.Title,
 			&i.Status,
 			&i.ProductDeleted,

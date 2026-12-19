@@ -19,7 +19,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var pg *testdb.Server
@@ -60,19 +63,29 @@ func (c *fakeCatalog) SkuCartInfo(_ context.Context, ids []uuid.UUID) (map[uuid.
 
 type fakeStores struct {
 	own  map[int64][]int64
-	fees map[int64]seller.ShippingFeeRule
+	fees map[int64]shipzone.Rate
 }
 
 func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID int64) ([]int64, error) {
 	return s.own[accountID], nil
 }
 
-func (s *fakeStores) ShippingFee(_ context.Context, storeID int64) (*seller.ShippingFeeSettings, error) {
-	rule, ok := s.fees[storeID]
+func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, _ postaladdr.Address) (seller.ShippingQuote, error) {
+	rate, ok := s.fees[storeID]
 	if !ok {
-		return nil, apperr.NotFound("not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
+		return seller.ShippingQuote{}, apperr.FailedPrecondition("not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
 	}
-	return &seller.ShippingFeeSettings{Rule: rule}, nil
+	var quantity int32
+	var subtotal int64
+	for _, l := range lines {
+		quantity += l.Quantity
+		subtotal += l.Subtotal
+	}
+	q, err := seller.QuoteShippingRate(uitext.LocaleFrom(ctx), rate, quantity, subtotal)
+	if err != nil {
+		return seller.ShippingQuote{}, err
+	}
+	return seller.ShippingQuote{Total: q.Fee, Currency: rate.Currency}, nil
 }
 
 type fixture struct {
@@ -94,7 +107,7 @@ func setup(t *testing.T) *fixture {
 		catalog: &fakeCatalog{skus: map[uuid.UUID]catalog.SkuSnapshot{}},
 		stores: &fakeStores{
 			own:  map[int64][]int64{accountA: {storeOwn}},
-			fees: map[int64]seller.ShippingFeeRule{storeX: {FlatFee: 60, FreeShippingThreshold: ptr(int64(500))}},
+			fees: map[int64]shipzone.Rate{storeX: {Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}},
 		},
 		clock: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
 	}

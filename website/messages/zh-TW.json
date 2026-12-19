@@ -279,25 +279,88 @@
 		"supplementSubmit": "送出補充說明",
 		"supplementReceived": "已收到補充說明"
 	},
-	"sellerShippingFee": {
-		"title": "運費設定",
-		"metadataTitle": "運費設定 — 賣家中心",
-		"loading": "載入運費設定中…",
-		"loadFailed": "無法載入運費設定",
+	"sellerShippingProfiles": {
+		"title": "運送設定",
+		"metadataTitle": "運送設定 — 賣家中心",
+		"loading": "載入運送設定中…",
+		"loadFailed": "無法載入運送設定",
 		"retry": "重新載入",
-		"flatFee": "固定運費（每筆訂單）NT$",
-		"threshold": "免運門檻（選填）NT$",
-		"thresholdHelp": "商品小計達到門檻免運；運費 0 時不能設",
-		"handlingDays": "處理天數",
-		"handlingDaysHelp": "付款後幾天內出貨",
-		"days": "{days} 天",
-		"save": "儲存",
-		"saving": "儲存運費設定中…",
-		"configured": "已設定運費",
-		"versionConflict": "運費設定已被其他裝置更新，請對照最新內容後再儲存。",
-		"latestWithThreshold": "目前最新：NT${flatFee}／滿 NT${threshold} 免運／{days} 天",
-		"latestWithoutThreshold": "目前最新：NT${flatFee}／{days} 天",
-		"latestUnconfigured": "目前最新：尚未設定運費"
+		"defaultZoneName": "台灣全區",
+		"versionConflict": "資料已被更新，已載入最新版本並保留你的輸入，請確認後再儲存",
+		"template": {
+			"TW_OFFSHORE_ISLANDS": "台灣離島"
+		},
+		"list": {
+			"empty": "設定運費後才能上架商品",
+			"createFirst": "建立運送設定檔",
+			"add": "新增運送設定檔",
+			"edit": "編輯",
+			"defaultBadge": "預設",
+			"zoneCount": "{count} 個區域",
+			"separator": "、",
+			"productCount": "{count} 件商品使用"
+		},
+		"editor": {
+			"title": "編輯運送設定檔",
+			"titleNew": "建立運送設定檔",
+			"metadataTitle": "編輯運送設定檔 — 賣家中心",
+			"metadataTitleNew": "建立運送設定檔 — 賣家中心",
+			"back": "運送設定",
+			"name": "設定檔名稱",
+			"makeDefault": "設為預設設定檔",
+			"zones": "運送區域",
+			"addZone": "新增區域",
+			"fromTemplate": "從範本加入：{name}",
+			"save": "儲存",
+			"saving": "儲存中…",
+			"delete": "刪除設定檔",
+			"cancel": "取消",
+			"deleteTitle": "刪除運送設定檔",
+			"deleteBody": "確定要刪除這個運送設定檔嗎？",
+			"deleteWithProducts": "這 {count} 件商品會改用預設設定檔。確定要刪除嗎？",
+			"deleteConfirm": "刪除"
+		},
+		"restOfWorld": {
+			"label": "其他地區：寄送到上面區域以外的地址",
+			"zoneName": "其他地區",
+			"description": "寄送到上面區域以外的地址"
+		},
+		"zoneCard": {
+			"edit": "編輯",
+			"remove": "刪除",
+			"separator": "、",
+			"flat": "每筆訂單 {amount}",
+			"perItem": "第一件 {first}，每多一件 {more}",
+			"freeAbove": "滿 {amount} 免運",
+			"times": "出貨 {handling} 個工作天，運送 {min}–{max} 天"
+		},
+		"zoneDialog": {
+			"title": "運送區域",
+			"name": "區域名稱",
+			"destinations": "寄送目的地",
+			"country": "國家或地區",
+			"county": "縣市（全部）",
+			"town": "鄉鎮市區（全部）",
+			"addDestination": "加入",
+			"removeDestination": "移除 {label}",
+			"overlap": "這個目的地已包含在這個設定檔的其他區域",
+			"excludeHint": "同一個設定檔內，每個目的地只能屬於一個區域。",
+			"rateKind": "計費方式",
+			"amount": "運費",
+			"additionalItemAmount": "每多一件",
+			"threshold": "免運門檻（留空表示沒有）",
+			"thresholdHelp": "商品小計達到門檻免運；運費為 0 時不能設定",
+			"handlingDays": "處理天數",
+			"workingDays": "{days} 個工作天",
+			"transitDaysMin": "運送天數（最少）",
+			"transitDaysMax": "運送天數（最多）",
+			"cancel": "取消",
+			"save": "完成"
+		},
+		"cartPreview": {
+			"configured": "已設定運費",
+			"latestUnconfigured": "目前最新：尚未設定運費"
+		}
 	},
 	"sellerCenter": {
 		"products": {
@@ -569,6 +632,13 @@
 			"publish": "上架中…",
 			"unpublish": "下架中…"
 		},
-		"uploadingHint": "圖片上傳中，完成後才能儲存"
+		"uploadingHint": "圖片上傳中，完成後才能儲存",
+		"shipping": {
+			"title": "運送設定檔",
+			"description": "決定這項商品的運費與出貨時間。",
+			"profile": "運送設定檔",
+			"defaultOption": "預設（{name}）",
+			"failed": "無法載入運送設定檔"
+		}
 	}
 }

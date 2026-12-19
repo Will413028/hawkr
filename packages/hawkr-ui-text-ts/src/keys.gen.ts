@@ -18,7 +18,7 @@ import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/h
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
-import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, ShippingRateKind, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import type { CommentState } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import type { UiMessage } from "./message";
 
@@ -440,6 +440,8 @@ export type UiTextKey =
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_NAME"
+	| "seller.ShippingRateKind.SHIPPING_RATE_KIND_FLAT"
+	| "seller.ShippingRateKind.SHIPPING_RATE_KIND_PER_ITEM"
 	| "seller.StoreField.STORE_FIELD_ADDRESS"
 	| "seller.StoreField.STORE_FIELD_CONTACT_MOBILE"
 	| "seller.StoreField.STORE_FIELD_CONTACT_NAME"
@@ -1746,6 +1748,17 @@ const SELLER_SELLER_REQUIREMENT: Readonly<Partial<Record<number, UiTextKey>>> = 
 
 export function sellerSellerRequirement(v: SellerRequirement): UiMessage | undefined {
 	const key = SELLER_SELLER_REQUIREMENT[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const SELLER_SHIPPING_RATE_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "seller.ShippingRateKind.SHIPPING_RATE_KIND_FLAT",
+	2: "seller.ShippingRateKind.SHIPPING_RATE_KIND_PER_ITEM",
+};
+
+export function sellerShippingRateKind(v: ShippingRateKind): UiMessage | undefined {
+	const key = SELLER_SHIPPING_RATE_KIND[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

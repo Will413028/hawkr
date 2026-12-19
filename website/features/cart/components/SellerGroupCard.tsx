@@ -52,7 +52,7 @@ export function SellerGroupCard({
 	onRemove,
 }: Props) {
 	const storeText = useStoreCardText();
-	const shippingText = useTranslations("sellerShippingFee");
+	const shippingText = useTranslations("sellerShippingProfiles.cartPreview");
 	const storeView = storeCardView(group.store, storeText);
 	const selectionInputRef = React.useRef<HTMLInputElement | null>(null);
 	const restoreSelectionFocusRef = React.useRef(false);

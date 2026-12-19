@@ -25,7 +25,7 @@ func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
 	return catalog.New(catalog.Deps{
 		DB: d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
 		ContentMatch: matcher, MatchCandidates: matcher, MeasureLinkedAccountIDs: lookup.linkedAccountIDs, Restock: catalogRestock{buyer: buyers},
-		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, ShippingFeeConfigured: lookup.shippingFeeConfigured, AssessRepost: lookup.assessRepost, StoreCurrency: lookup.storeCurrency,
+		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, ShippingFeeConfigured: lookup.shippingFeeConfigured, ShippingProfileInStore: lookup.shippingProfileInStore, AssessRepost: lookup.assessRepost, StoreCurrency: lookup.storeCurrency,
 		StoreAccount: storeAccount, LockStoreNotRetired: lockStore,
 	})
 }
@@ -34,6 +34,7 @@ type catalogSeller interface {
 	hasActive(context.Context, uuid.UUID) (bool, error)
 	hasOpenReview(context.Context, uuid.UUID) (bool, error)
 	shippingFeeConfigured(context.Context, int64) (bool, error)
+	shippingProfileInStore(context.Context, int64, int64) (bool, error)
 	assessRepost(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 	linkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 	storeCurrency(context.Context, int64) (string, error)
@@ -63,6 +64,13 @@ func (l *sellerMeasureLookup) shippingFeeConfigured(ctx context.Context, storeID
 		return false, errors.New("catalog: seller shipping fee lookup is not bound")
 	}
 	return l.module.ShippingFeeConfigured(ctx, storeID)
+}
+
+func (l *sellerMeasureLookup) shippingProfileInStore(ctx context.Context, storeID, profileID int64) (bool, error) {
+	if l.module == nil {
+		return false, errors.New("catalog: seller shipping profile lookup is not bound")
+	}
+	return l.module.ShippingProfileInStore(ctx, storeID, profileID)
 }
 
 func (l *sellerMeasureLookup) assessRepost(ctx context.Context, in seller.AssessRepostInput) (seller.AssessRepostResult, error) {

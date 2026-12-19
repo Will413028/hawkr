@@ -17,6 +17,7 @@ func inputPaths(prefix string) rpc.FieldPaths {
 		"Title":                       "title",
 		"CategoryID":                  "category_id",
 		"LowStockThreshold":           "low_stock_threshold",
+		"ShippingProfileID":           "shipping_profile_id",
 		"Hashtags":                    "hashtag_inputs",
 		"Gallery":                     "gallery",
 		"Gallery[]":                   "gallery[]",
@@ -186,6 +187,8 @@ func fieldLabel(field string) string {
 		return "規格"
 	case "LowStockThreshold":
 		return "低庫存門檻"
+	case "ShippingProfileID":
+		return "運送設定檔"
 	case "Etag":
 		return "etag"
 	case "Status", "StockStatus":

@@ -15,6 +15,13 @@ import (
 
 func toInput(in *pb.ProductInput) (catalog.ProductInput, error) {
 	out := catalog.ProductInput{Title: in.GetTitle(), Hashtags: in.GetHashtagInputs(), LowStockThreshold: in.LowStockThreshold}
+	if raw := in.ShippingProfileId; raw != nil {
+		id, err := rpc.ParseID("product.shipping_profile_id", *raw)
+		if err != nil {
+			return out, err
+		}
+		out.ShippingProfileID = &id
+	}
 	if raw := in.GetCategoryId(); raw != "" {
 		id, err := rpc.ParseUUID("product.category_id", raw)
 		if err != nil {

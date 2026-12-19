@@ -195,7 +195,7 @@ func (q *Queries) DeleteProductImages(ctx context.Context, productID uuid.UUID) 
 }
 
 const getAdminProduct = `-- name: GetAdminProduct :one
-SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.shipping_profile_id, p.content_version, p.created_at, p.updated_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', i.kind, 'asset_id', i.asset_id, 'object_key', i.object_key, 'alt', i.alt) ORDER BY i.kind, i.position)
                  FROM catalog.product_images i WHERE i.product_id = p.id), '[]'::jsonb)::jsonb AS images,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'values', COALESCE((SELECT jsonb_agg(v.value ORDER BY v.position)
@@ -225,6 +225,7 @@ type GetAdminProductRow struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
+	ShippingProfileID *int64
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -253,6 +254,7 @@ func (q *Queries) GetAdminProduct(ctx context.Context, id uuid.UUID) (GetAdminPr
 		&i.RatingAverage,
 		&i.ReviewCount,
 		&i.LowStockThreshold,
+		&i.ShippingProfileID,
 		&i.ContentVersion,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -265,7 +267,7 @@ func (q *Queries) GetAdminProduct(ctx context.Context, id uuid.UUID) (GetAdminPr
 }
 
 const getOwnProduct = `-- name: GetOwnProduct :one
-SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.shipping_profile_id, p.content_version, p.created_at, p.updated_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', i.kind, 'asset_id', i.asset_id, 'object_key', i.object_key, 'alt', i.alt) ORDER BY i.kind, i.position)
                  FROM catalog.product_images i WHERE i.product_id = p.id), '[]'::jsonb)::jsonb AS images,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'values', COALESCE((SELECT jsonb_agg(v.value ORDER BY v.position)
@@ -300,6 +302,7 @@ type GetOwnProductRow struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
+	ShippingProfileID *int64
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -328,6 +331,7 @@ func (q *Queries) GetOwnProduct(ctx context.Context, arg GetOwnProductParams) (G
 		&i.RatingAverage,
 		&i.ReviewCount,
 		&i.LowStockThreshold,
+		&i.ShippingProfileID,
 		&i.ContentVersion,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -340,7 +344,7 @@ func (q *Queries) GetOwnProduct(ctx context.Context, arg GetOwnProductParams) (G
 }
 
 const getPublicProduct = `-- name: GetPublicProduct :one
-SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.shipping_profile_id, p.content_version, p.created_at, p.updated_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', i.kind, 'asset_id', i.asset_id, 'object_key', i.object_key, 'alt', i.alt) ORDER BY i.kind, i.position)
                  FROM catalog.product_images i WHERE i.product_id = p.id), '[]'::jsonb)::jsonb AS images,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'values', COALESCE((SELECT jsonb_agg(v.value ORDER BY v.position)
@@ -378,6 +382,7 @@ type GetPublicProductRow struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
+	ShippingProfileID *int64
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -406,6 +411,7 @@ func (q *Queries) GetPublicProduct(ctx context.Context, arg GetPublicProductPara
 		&i.RatingAverage,
 		&i.ReviewCount,
 		&i.LowStockThreshold,
+		&i.ShippingProfileID,
 		&i.ContentVersion,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -454,9 +460,9 @@ func (q *Queries) InsertOptionValue(ctx context.Context, arg InsertOptionValuePa
 }
 
 const insertProduct = `-- name: InsertProduct :exec
-INSERT INTO catalog.products (id, store_id, category_id, title, description, status, first_published_at, min_price, max_price, currency, searchable_text, low_stock_threshold, created_at, updated_at)
+INSERT INTO catalog.products (id, store_id, category_id, title, description, status, first_published_at, min_price, max_price, currency, searchable_text, low_stock_threshold, shipping_profile_id, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8, $9, $10, $11, $12, $13, $13)
+        $8, $9, $10, $11, $12, $13, $14, $14)
 `
 
 type InsertProductParams struct {
@@ -472,6 +478,7 @@ type InsertProductParams struct {
 	Currency          string
 	SearchableText    string
 	LowStockThreshold *int32
+	ShippingProfileID *int64
 	Now               time.Time
 }
 
@@ -489,6 +496,7 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) er
 		arg.Currency,
 		arg.SearchableText,
 		arg.LowStockThreshold,
+		arg.ShippingProfileID,
 		arg.Now,
 	)
 	return err
@@ -1810,6 +1818,22 @@ func (q *Queries) RecomputePriceRange(ctx context.Context, arg RecomputePriceRan
 	return result.RowsAffected(), nil
 }
 
+const releaseShippingProfile = `-- name: ReleaseShippingProfile :exec
+UPDATE catalog.products
+SET shipping_profile_id = NULL
+WHERE store_id = $1 AND shipping_profile_id = $2
+`
+
+type ReleaseShippingProfileParams struct {
+	StoreID   int64
+	ProfileID *int64
+}
+
+func (q *Queries) ReleaseShippingProfile(ctx context.Context, arg ReleaseShippingProfileParams) error {
+	_, err := q.db.Exec(ctx, releaseShippingProfile, arg.StoreID, arg.ProfileID)
+	return err
+}
+
 const setProductStatus = `-- name: SetProductStatus :exec
 UPDATE catalog.products
 SET status = $1::text, content_version = content_version + 1,
@@ -1827,6 +1851,38 @@ type SetProductStatusParams struct {
 func (q *Queries) SetProductStatus(ctx context.Context, arg SetProductStatusParams) error {
 	_, err := q.db.Exec(ctx, setProductStatus, arg.Status, arg.Now, arg.ID)
 	return err
+}
+
+const shippingProfileUsage = `-- name: ShippingProfileUsage :many
+SELECT shipping_profile_id::bigint AS profile_id, count(*)::bigint AS products
+FROM catalog.products
+WHERE store_id = $1 AND shipping_profile_id IS NOT NULL AND deleted_at IS NULL
+GROUP BY shipping_profile_id
+`
+
+type ShippingProfileUsageRow struct {
+	ProfileID int64
+	Products  int64
+}
+
+func (q *Queries) ShippingProfileUsage(ctx context.Context, storeID int64) ([]ShippingProfileUsageRow, error) {
+	rows, err := q.db.Query(ctx, shippingProfileUsage, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ShippingProfileUsageRow{}
+	for rows.Next() {
+		var i ShippingProfileUsageRow
+		if err := rows.Scan(&i.ProfileID, &i.Products); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const softDeleteLiveSkus = `-- name: SoftDeleteLiveSkus :exec
@@ -2031,9 +2087,9 @@ func (q *Queries) TrendingHashtags(ctx context.Context, arg TrendingHashtagsPara
 const updateProductContent = `-- name: UpdateProductContent :exec
 UPDATE catalog.products
 SET category_id = $1, title = $2, description = $3,
-    searchable_text = $4, low_stock_threshold = $5,
-    content_version = content_version + $6::bigint, updated_at = $7
-WHERE id = $8
+    searchable_text = $4, low_stock_threshold = $5, shipping_profile_id = $6,
+    content_version = content_version + $7::bigint, updated_at = $8
+WHERE id = $9
 `
 
 type UpdateProductContentParams struct {
@@ -2042,6 +2098,7 @@ type UpdateProductContentParams struct {
 	Description       []byte
 	SearchableText    string
 	LowStockThreshold *int32
+	ShippingProfileID *int64
 	VersionBump       int64
 	Now               time.Time
 	ID                uuid.UUID
@@ -2054,6 +2111,7 @@ func (q *Queries) UpdateProductContent(ctx context.Context, arg UpdateProductCon
 		arg.Description,
 		arg.SearchableText,
 		arg.LowStockThreshold,
+		arg.ShippingProfileID,
 		arg.VersionBump,
 		arg.Now,
 		arg.ID,

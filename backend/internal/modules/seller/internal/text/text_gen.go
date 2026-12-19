@@ -820,12 +820,36 @@ func SeverityUnchanged() uitext.Message {
 	return uitext.Message{Text: "嚴重度和目前相同。", Locale: uitext.ZhTW}
 }
 
-func ShippingFeeFlatFeeNegative(l uitext.Locale) uitext.Message {
+func ShippingFeeAdditionalItemAmountInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The flat shipping fee cannot be negative.", Locale: uitext.EN}
+		return uitext.Message{Text: "A flat rate cannot set an additional-item amount.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "固定運費不能是負數。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "固定運費不能設定每多一件的運費。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeAmountRange(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Shipping amounts and thresholds must be between 0 and 1,000,000,000 minor units.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費與免運門檻必須介於 0 到 1,000,000,000（最小單位）。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeCurrencyMismatch(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The shipping currency must match the store's settlement currency.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費的幣別必須與店家結算幣別相同。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeDefaultRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A store must keep one default shipping profile; make another profile the default instead.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店家必須有一個預設運送設定檔；要換預設請把另一個設定檔設為預設。", Locale: uitext.ZhTW}
 }
 
 func ShippingFeeHandlingDaysRange(l uitext.Locale) uitext.Message {
@@ -836,12 +860,76 @@ func ShippingFeeHandlingDaysRange(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "處理天數必須是 1 到 7 天。", Locale: uitext.ZhTW}
 }
 
+func ShippingFeeMemberInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A destination needs a country code, and a locality needs an administrative area.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "涵蓋地區不合法：必須有國家代碼，縣市層級要有國家，鄉鎮層級要有縣市。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeMembersOverlap(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Destinations in one profile cannot overlap.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "同一個設定檔內，涵蓋地區不能重複或互相包含。", Locale: uitext.ZhTW}
+}
+
 func ShippingFeeNotConfigured(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This store has not set up shipping fees yet.", Locale: uitext.EN}
+		return uitext.Message{Text: "This store has no shipping profile yet.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "這家店還沒有設定運費。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "這家店還沒有設定運送設定檔。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeProfileLimit(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A store can have at most 20 shipping profiles.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運送設定檔最多 20 個。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeProfileNameInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The profile name is required and can have at most 50 characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "設定檔名稱必填，最多 50 個字。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeProfileNameTaken(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A shipping profile with this name already exists.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "已經有同名的運送設定檔。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeQuantityInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The item quantity must be greater than 0.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商品數量必須大於 0。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeRateKindInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The rate type must be flat or per item.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費類型必須是固定運費或按件數計費。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeRestOfWorldInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A profile can have one rest-of-world zone, and it cannot list destinations.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "「其他地區」每個設定檔最多一個，而且不能指定涵蓋地區。", Locale: uitext.ZhTW}
 }
 
 func ShippingFeeSubtotalNegative(l uitext.Locale) uitext.Message {
@@ -863,17 +951,49 @@ func ShippingFeeThresholdNotPositive(l uitext.Locale) uitext.Message {
 func ShippingFeeThresholdRequiresPositiveFlatFee(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A free shipping threshold requires a flat shipping fee greater than 0.", Locale: uitext.EN}
+		return uitext.Message{Text: "A free shipping threshold requires a first-item amount greater than 0.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "設定免運門檻時，固定運費必須大於 0。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "設定免運門檻時，首件運費必須大於 0。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeTransitDaysRange(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Transit time must be between 1 and 90 days, and the minimum cannot exceed the maximum.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運送天數必須是 1 到 90 天，而且最短不能大於最長。", Locale: uitext.ZhTW}
 }
 
 func ShippingFeeVersionInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The settings version cannot be negative.", Locale: uitext.EN}
+		return uitext.Message{Text: "The profile version cannot be negative.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "運費設定版本不能是負數。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "運送設定版本不能是負數。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeZoneMembersRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A zone needs between 1 and 250 destinations; only the rest-of-world zone has none.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "區域至少要有一個涵蓋地區，最多 250 個；只有「其他地區」可以不指定。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeZoneNameInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The zone name is required and can have at most 50 characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "區域名稱必填，最多 50 個字。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeZonesRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A profile needs between 1 and 50 shipping zones.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "至少要有一個運送區域，最多 50 個。", Locale: uitext.ZhTW}
 }
 
 func SourceReportNegated() uitext.Message {

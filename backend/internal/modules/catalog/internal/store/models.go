@@ -51,6 +51,7 @@ type CatalogProduct struct {
 	SearchableText    string
 	ContentVersion    int64
 	LowStockThreshold *int32
+	ShippingProfileID *int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }

@@ -3046,11 +3046,12 @@ type SellerProduct struct {
 	// 賣家設的低庫存門檻；沒設不設（用平台預設值）。
 	LowStockThreshold *int32 `protobuf:"varint,17,opt,name=low_stock_threshold,json=lowStockThreshold,proto3,oneof" json:"low_stock_threshold,omitempty"`
 	// 修改、上下架與刪除時帶回，client 視為不透明字串。範圍是賣家可編輯的內容與狀態；庫存、銷量、收藏數、評分、首次上架時間不影響它。
-	Etag          string                 `protobuf:"bytes,18,opt,name=etag,proto3" json:"etag,omitempty"`
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Etag              string                 `protobuf:"bytes,18,opt,name=etag,proto3" json:"etag,omitempty"`
+	CreateTime        *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	UpdateTime        *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	ShippingProfileId *string                `protobuf:"bytes,21,opt,name=shipping_profile_id,json=shippingProfileId,proto3,oneof" json:"shipping_profile_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *SellerProduct) Reset() {
@@ -3221,6 +3222,13 @@ func (x *SellerProduct) GetUpdateTime() *timestamppb.Timestamp {
 		return x.UpdateTime
 	}
 	return nil
+}
+
+func (x *SellerProduct) GetShippingProfileId() string {
+	if x != nil && x.ShippingProfileId != nil {
+		return *x.ShippingProfileId
+	}
+	return ""
 }
 
 // SellerProductSummary 是賣家清單的一列。
@@ -3427,7 +3435,8 @@ type ProductInput struct {
 	Skus []*SkuInput `protobuf:"bytes,7,rep,name=skus,proto3" json:"skus,omitempty"`
 	// 低庫存提醒門檻（每個 SKU 的庫存小於或等於它且大於 0 就算偏低）；不設是用平台預設值（CountMyProductsResponse.default_low_stock_threshold）。
 	// 0 到 9999；整體取代時不帶就是清掉，改回預設值。
-	LowStockThreshold *int32 `protobuf:"varint,8,opt,name=low_stock_threshold,json=lowStockThreshold,proto3,oneof" json:"low_stock_threshold,omitempty"`
+	LowStockThreshold *int32  `protobuf:"varint,8,opt,name=low_stock_threshold,json=lowStockThreshold,proto3,oneof" json:"low_stock_threshold,omitempty"`
+	ShippingProfileId *string `protobuf:"bytes,9,opt,name=shipping_profile_id,json=shippingProfileId,proto3,oneof" json:"shipping_profile_id,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -3516,6 +3525,13 @@ func (x *ProductInput) GetLowStockThreshold() int32 {
 		return *x.LowStockThreshold
 	}
 	return 0
+}
+
+func (x *ProductInput) GetShippingProfileId() string {
+	if x != nil && x.ShippingProfileId != nil {
+		return *x.ShippingProfileId
+	}
+	return ""
 }
 
 // ImageInput 是寫入時的一張圖：新上傳的圖帶 staged token，商品現有的圖帶它的 asset_id，兩者剛好給一個。
@@ -4426,7 +4442,7 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x14compare_at_min_price\x18\x0f \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x11compareAtMinPrice\x12H\n" +
 	"\x14compare_at_max_price\x18\x10 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x11compareAtMaxPriceB\x11\n" +
 	"\x0f_rating_averageB\x10\n" +
-	"\x0e_single_sku_id\"\xea\b\n" +
+	"\x0e_single_sku_id\"\xbc\t\n" +
 	"\rSellerProduct\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12$\n" +
 	"\vcategory_id\x18\x02 \x01(\tB\x03\xe0A\x03R\n" +
@@ -4452,9 +4468,11 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\vcreate_time\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"createTime\x12@\n" +
 	"\vupdate_time\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"updateTimeB\x11\n" +
+	"updateTime\x128\n" +
+	"\x13shipping_profile_id\x18\x15 \x01(\tB\x03\xe0A\x03H\x02R\x11shippingProfileId\x88\x01\x01B\x11\n" +
 	"\x0f_rating_averageB\x16\n" +
-	"\x14_low_stock_threshold\"\xd4\a\n" +
+	"\x14_low_stock_thresholdB\x16\n" +
+	"\x14_shipping_profile_id\"\xd4\a\n" +
 	"\x14SellerProductSummary\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12$\n" +
 	"\vcategory_id\x18\x02 \x01(\tB\x03\xe0A\x03R\n" +
@@ -4481,7 +4499,7 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\x14compare_at_min_price\x18\x11 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x11compareAtMinPrice\x12H\n" +
 	"\x14compare_at_max_price\x18\x12 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x11compareAtMaxPriceB\x11\n" +
 	"\x0f_rating_averageB\x16\n" +
-	"\x14_low_stock_threshold\"\xee\x03\n" +
+	"\x14_low_stock_threshold\"\xbb\x04\n" +
 	"\fProductInput\x12\x1f\n" +
 	"\x05title\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10dR\x05title\x12$\n" +
 	"\vcategory_id\x18\x02 \x01(\tB\x03\xe0A\x02R\n" +
@@ -4491,8 +4509,10 @@ const file_hawkr_catalog_v1alpha1_catalog_proto_rawDesc = "" +
 	"\vdescription\x18\x05 \x03(\v2(.hawkr.catalog.v1alpha1.DescriptionBlockB\v\x92\xb5\x18\a\bd\x18\xb8\x17 \x14R\vdescription\x12C\n" +
 	"\x04axes\x18\x06 \x03(\v2'.hawkr.catalog.v1alpha1.OptionAxisInputB\x06\x92\xb5\x18\x02\b\x02R\x04axes\x12?\n" +
 	"\x04skus\x18\a \x03(\v2 .hawkr.catalog.v1alpha1.SkuInputB\t\xe0A\x02\x92\xb5\x18\x02\bdR\x04skus\x123\n" +
-	"\x13low_stock_threshold\x18\b \x01(\x05H\x00R\x11lowStockThreshold\x88\x01\x01B\x16\n" +
-	"\x14_low_stock_threshold\"s\n" +
+	"\x13low_stock_threshold\x18\b \x01(\x05H\x00R\x11lowStockThreshold\x88\x01\x01\x123\n" +
+	"\x13shipping_profile_id\x18\t \x01(\tH\x01R\x11shippingProfileId\x88\x01\x01B\x16\n" +
+	"\x14_low_stock_thresholdB\x16\n" +
+	"\x14_shipping_profile_id\"s\n" +
 	"\n" +
 	"ImageInput\x12#\n" +
 	"\fstaged_token\x18\x01 \x01(\tH\x00R\vstagedToken\x12\x1b\n" +

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -27,7 +28,7 @@ type Catalog interface {
 
 type Stores interface {
 	StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error)
-	ShippingFee(ctx context.Context, storeID int64) (*seller.ShippingFeeSettings, error)
+	QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest postaladdr.Address) (seller.ShippingQuote, error)
 }
 
 type Deps struct {

@@ -292,6 +292,31 @@ export default function ProductEditorPage({
 				</SectionCard>
 
 				<SectionCard
+					id="section-shipping"
+					title={t("shipping.title")}
+					description={t("shipping.description")}
+				>
+					<Select
+						variant="bordered"
+						label={t("shipping.profile")}
+						value={draft.shippingProfileId}
+						disabled={readOnly}
+						errorMessage={
+							editor.shippingProfilesFailed ? t("shipping.failed") : undefined
+						}
+						onChange={(e) => update({ shippingProfileId: e.target.value })}
+					>
+						{editor.shippingProfiles.map((p) => (
+							<option key={p.profileId} value={p.isDefault ? "" : p.profileId}>
+								{p.isDefault
+									? t("shipping.defaultOption", { name: p.name })
+									: p.name}
+							</option>
+						))}
+					</Select>
+				</SectionCard>
+
+				<SectionCard
 					id="section-advanced"
 					title={t("advanced.title")}
 					description={t("advanced.description")}

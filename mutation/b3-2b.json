@@ -19,15 +19,6 @@
       "why": "運費檢查也套到已上架商品的重送，違反 R6 已上架商品不受影響"
     },
     {
-      "id": "wire-always-configured",
-      "stack": "go-integration",
-      "file": "backend/internal/app/catalog.go",
-      "old": "\treturn l.module.ShippingFeeConfigured(ctx, storeID)\n",
-      "new": "\treturn true, nil\n",
-      "test": "internal/app ^TestActivationReadsSellerShippingFeeSettings$",
-      "why": "接線不讀 seller 的運費設定，檢查形同虛設"
-    },
-    {
       "id": "drop-reason-mapping",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/product/product.go",

@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"io"
 	"log/slog"
 	"strings"
@@ -185,7 +186,7 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 	}); err != nil {
 		return 0, err
 	}
-	if _, err := module.SaveShippingFee(ctx, seller.SaveShippingFeeInput{StoreID: created.StoreID, Rule: seller.ShippingFeeRule{FlatFee: 60, HandlingDays: 3}}); err != nil {
+	if _, err := module.SaveShippingProfile(ctx, DefaultShippingProfile(created.StoreID)); err != nil {
 		return 0, err
 	}
 	exposed, err := module.ExposableStores(ctx, []int64{created.StoreID})
@@ -217,4 +218,15 @@ func BlockBuyer(ctx context.Context, d *db.DB, storeID, buyerID int64, now time.
 	}
 	_, err = module.BlockBuyer(ctx, storeID, buyerID)
 	return err
+}
+
+func DefaultShippingProfile(storeID int64) seller.SaveShippingProfileInput {
+	return seller.SaveShippingProfileInput{
+		StoreID: storeID, Name: "預設", IsDefault: true,
+		Zones: []shipzone.Zone{{
+			Name: "台灣", HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3,
+			Members: []shipzone.Member{{RegionCode: "TW"}},
+			Rate:    shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60},
+		}},
+	}
 }

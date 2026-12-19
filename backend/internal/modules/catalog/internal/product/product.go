@@ -37,6 +37,7 @@ type Deps struct {
 	HasActiveMeasure func(context.Context, uuid.UUID) (bool, error)
 	HasOpenReview    func(context.Context, uuid.UUID) (bool, error)
 	ShippingFeeSet   func(context.Context, int64) (bool, error)
+	ProfileInStore   func(context.Context, int64, int64) (bool, error)
 	Screen           func(context.Context, uuid.UUID, int64) error
 	LockStore        func(context.Context, int64) error
 	StoreCurrency    func(context.Context, int64) (string, error)
@@ -75,6 +76,9 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 		if err := checkCurrency(currency, p.skus); err != nil {
 			return err
 		}
+		if err := s.checkProfile(ctx, storeID, p.profileID); err != nil {
+			return err
+		}
 		if err := s.confirmImages(ctx, uploader, &p); err != nil {
 			return err
 		}
@@ -85,7 +89,7 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 		}
 		err = q.InsertProduct(ctx, store.InsertProductParams{
 			ID: id, StoreID: storeID, CategoryID: p.categoryID, Title: p.title, Description: []byte("[]"), Status: string(model.StatusDraft), Currency: currency,
-			LowStockThreshold: p.lowStock, Now: now,
+			LowStockThreshold: p.lowStock, ShippingProfileID: p.profileID, Now: now,
 		})
 		if err != nil {
 			return err
@@ -98,7 +102,7 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 			return err
 		}
 		if err := q.UpdateProductContent(ctx, store.UpdateProductContentParams{
-			ID: id, CategoryID: p.categoryID, Title: p.title, Description: descJSON, SearchableText: searchableText(p, catName), LowStockThreshold: p.lowStock, VersionBump: 0, Now: now,
+			ID: id, CategoryID: p.categoryID, Title: p.title, Description: descJSON, SearchableText: searchableText(p, catName), LowStockThreshold: p.lowStock, ShippingProfileID: p.profileID, VersionBump: 0, Now: now,
 		}); err != nil {
 			return err
 		}
@@ -147,6 +151,9 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 		if err := checkCurrency(currency, p.skus); err != nil {
 			return err
 		}
+		if err := s.checkProfile(ctx, storeID, p.profileID); err != nil {
+			return err
+		}
 		if model.ProductStatus(cur.Status) == model.StatusActive && len(p.gallery) == 0 {
 			return model.ErrActiveRequiresGalleryImage
 		}
@@ -167,7 +174,7 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 			return err
 		}
 		if err := q.UpdateProductContent(ctx, store.UpdateProductContentParams{
-			ID: productID, CategoryID: p.categoryID, Title: p.title, Description: descJSON, SearchableText: searchableText(p, catName), LowStockThreshold: p.lowStock, VersionBump: 1, Now: now,
+			ID: productID, CategoryID: p.categoryID, Title: p.title, Description: descJSON, SearchableText: searchableText(p, catName), LowStockThreshold: p.lowStock, ShippingProfileID: p.profileID, VersionBump: 1, Now: now,
 		}); err != nil {
 			return err
 		}
@@ -653,4 +660,34 @@ func (s *Service) StockWritten(ctx context.Context, storeID int64, productID uui
 		return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockSet{ProductWritten: w, StockChange: change}, actor)
 	}
 	return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockAdjusted{ProductWritten: w, StockChange: change}, actor)
+}
+
+func (s *Service) checkProfile(ctx context.Context, storeID int64, profileID *int64) error {
+	if profileID == nil {
+		return nil
+	}
+	ok, err := s.d.ProfileInStore(ctx, storeID, *profileID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return model.Invalid("ShippingProfileID", model.ReasonUnknown)
+	}
+	return nil
+}
+
+func (s *Service) ProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error) {
+	rows, err := s.q(ctx).ShippingProfileUsage(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]int64, len(rows))
+	for _, r := range rows {
+		out[r.ProfileID] = r.Products
+	}
+	return out, nil
+}
+
+func (s *Service) ReleaseProfile(ctx context.Context, storeID, profileID int64) error {
+	return s.q(ctx).ReleaseShippingProfile(ctx, store.ReleaseShippingProfileParams{StoreID: storeID, ProfileID: &profileID})
 }

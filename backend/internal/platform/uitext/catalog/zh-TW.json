@@ -1859,6 +1859,16 @@
       "message": "店名",
       "description": "有店名。"
     },
+    "seller.ShippingRateKind.SHIPPING_RATE_KIND_FLAT": {
+      "message": "每筆訂單固定",
+      "description": "每個運送設定檔、每筆訂單收一次固定運費。",
+      "descriptionOverride": "每個運送設定檔、每筆訂單收一次固定運費。"
+    },
+    "seller.ShippingRateKind.SHIPPING_RATE_KIND_PER_ITEM": {
+      "message": "第一件＋每多一件",
+      "description": "第一件收首件運費，每多一件加收一筆固定金額。",
+      "descriptionOverride": "第一件收首件運費，每多一件加收一筆固定金額。"
+    },
     "seller.StoreField.STORE_FIELD_ADDRESS": {
       "message": "店家地址",
       "description": "店家地址（鄉鎮市區與地址明細）。"

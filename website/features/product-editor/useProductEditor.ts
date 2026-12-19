@@ -14,7 +14,11 @@ import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import type { ProductInput } from "@/lib/products/repo";
 import { queryKeys } from "@/lib/query/keys";
-import { useProductRepo, useSellerDataScope } from "@/lib/seller-data/scope";
+import {
+	useProductRepo,
+	useSellerDataScope,
+	useShippingProfileRepo,
+} from "@/lib/seller-data/scope";
 import {
 	draftFromProduct,
 	type EditorIssue,
@@ -85,6 +89,13 @@ export function useProductEditor({
 		queryKey: queryKeys.categories.publicTree(),
 		queryFn: ({ signal }) => listCategories({ signal }),
 		staleTime: 5 * 60 * 1000,
+	});
+
+	const shippingProfileRepo = useShippingProfileRepo();
+	const shippingProfiles = useQuery({
+		queryKey: scope.keys.products({ shippingProfiles: true }),
+		queryFn: () => shippingProfileRepo.list(),
+		staleTime: 0,
 	});
 
 	const [product, setProduct] = React.useState<SellerProduct | null>(null);
@@ -330,6 +341,8 @@ export function useProductEditor({
 		canEnhanceImages,
 		categories: categories.data ?? [],
 		categoriesFailed: categories.isError,
+		shippingProfiles: shippingProfiles.data ?? [],
+		shippingProfilesFailed: shippingProfiles.isError,
 		upload: scope.repos.media.uploadImageFile,
 	};
 }

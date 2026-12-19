@@ -521,14 +521,41 @@ type SellerReportSupplement struct {
 	CreatedAt   time.Time
 }
 
-type SellerShippingFeeSetting struct {
-	StoreID               int64
-	FlatFee               int64
+type SellerShippingProfile struct {
+	ProfileID int64
+	StoreID   int64
+	Name      string
+	IsDefault bool
+	Version   int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type SellerShippingRate struct {
+	ZoneID                int64
+	Kind                  string
+	Amount                int64
+	AdditionalItemAmount  int64
 	FreeShippingThreshold *int64
-	HandlingDays          int32
-	Version               int64
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
+	Currency              string
+}
+
+type SellerShippingZone struct {
+	ZoneID         int64
+	ProfileID      int64
+	Position       int32
+	Name           string
+	IsRestOfWorld  bool
+	HandlingDays   int32
+	TransitDaysMin int32
+	TransitDaysMax int32
+}
+
+type SellerShippingZoneMember struct {
+	ZoneID             int64
+	RegionCode         string
+	AdministrativeArea string
+	Locality           string
 }
 
 type SellerStore struct {

@@ -101,8 +101,15 @@ export function paymentMethod(method: "CreatePayment" | "GetPayment"): RegExp {
 }
 export const GET_MY_KYC_URL = sellerMethod("GetMyKYC");
 export const GET_MY_PAYMENT_ACCOUNT_URL = sellerMethod("GetMyPaymentAccount");
-export const GET_MY_SHIPPING_FEE_URL = sellerMethod("GetMyShippingFee");
-export const SAVE_MY_SHIPPING_FEE_URL = sellerMethod("SaveMyShippingFee");
+export const LIST_MY_SHIPPING_PROFILES_URL = sellerMethod(
+	"ListMyShippingProfiles",
+);
+export const SAVE_MY_SHIPPING_PROFILE_URL = sellerMethod(
+	"SaveMyShippingProfile",
+);
+export const LIST_SHIPPING_ZONE_TEMPLATES_URL = sellerMethod(
+	"ListShippingZoneTemplates",
+);
 export const GET_MY_ONBOARDING_URL = sellerMethod("GetMyOnboarding");
 export const REFRESH_MY_PAYMENT_ACCOUNT_URL = sellerMethod(
 	"RefreshMyPaymentAccount",
@@ -703,19 +710,21 @@ export async function mockMyKyc(
 		});
 	});
 	await mockMyOnboarding(page, flow.onboarding ?? onboardingOf(flow));
-	await page.route(GET_MY_SHIPPING_FEE_URL, (route) => {
-		void fulfillConnectError(route, "not_found", "尚未設定運費", undefined, [
-			errorInfoDetail("SHIPPING_FEE_NOT_CONFIGURED"),
-		]);
+	await page.route(LIST_MY_SHIPPING_PROFILES_URL, (route) => {
+		void fulfillConnect(route, { profiles: [] });
 	});
-	await page.route(SAVE_MY_SHIPPING_FEE_URL, (route) => {
-		const settings = connectRequestMessage(route).settings;
+	await page.route(LIST_SHIPPING_ZONE_TEMPLATES_URL, (route) => {
+		void fulfillConnect(route, { templates: [] });
+	});
+	await page.route(SAVE_MY_SHIPPING_PROFILE_URL, (route) => {
+		const profile = connectRequestMessage(route).profile;
 		void fulfillConnect(route, {
-			settings: {
-				...(typeof settings === "object" && settings !== null
-					? (settings as Record<string, unknown>)
+			profile: {
+				...(typeof profile === "object" && profile !== null
+					? (profile as Record<string, unknown>)
 					: {}),
-				etag: "shipping-fee-v1",
+				profileId: "1",
+				etag: "1",
 			},
 		});
 	});

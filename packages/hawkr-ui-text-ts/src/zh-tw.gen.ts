@@ -457,6 +457,8 @@ return "生效中";
 	"seller.SellerRequirement.SELLER_REQUIREMENT_LOGO": () => "logo",
 	"seller.SellerRequirement.SELLER_REQUIREMENT_ADDRESS": () => "所在地",
 	"seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION": () => "店家未在刪除中",
+	"seller.ShippingRateKind.SHIPPING_RATE_KIND_FLAT": () => "每筆訂單固定",
+	"seller.ShippingRateKind.SHIPPING_RATE_KIND_PER_ITEM": () => "第一件＋每多一件",
 	"seller.StoreField.STORE_FIELD_ADDRESS": () => "店家地址",
 	"seller.StoreField.STORE_FIELD_CONTACT_NAME": () => "聯絡人姓名",
 	"seller.StoreField.STORE_FIELD_CONTACT_MOBILE": () => "聯絡人手機",

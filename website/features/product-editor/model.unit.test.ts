@@ -162,6 +162,14 @@ describe("product editor model", () => {
 		const draft = draftFromProduct(product);
 		expect(draft.hashtags).toBe("Mug");
 		expect(draft.lowStockThreshold).toBe("3");
+		expect(draft.shippingProfileId).toBe("");
+		expect(toProductInput(draft, "TWD")).not.toHaveProperty(
+			"shippingProfileId",
+		);
+		expect(
+			toProductInput({ ...draft, shippingProfileId: "7" }, "TWD")
+				.shippingProfileId,
+		).toBe("7");
 		const input = toProductInput(draft, "TWD");
 		expect(input.skus).toEqual([
 			{ option1: "Red", option2: "", price: twdPlain(50), initialStock: 4 },

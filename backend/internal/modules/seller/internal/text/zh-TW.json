@@ -247,17 +247,61 @@
       },
       "description": "登入的檢舉人重複送出，而原本那一筆的補充已達上限（MaxSupplements）。max 是上限。"
     },
-    "shipping_fee.flat_fee_negative": {
-      "message": "固定運費不能是負數。",
-      "description": "運費設定：固定運費小於 0。"
+    "shipping_fee.additional_item_amount_invalid": {
+      "message": "固定運費不能設定每多一件的運費。",
+      "description": "運送設定：FLAT 費率的 additional_item_amount 不是 0。"
+    },
+    "shipping_fee.amount_range": {
+      "message": "運費與免運門檻必須介於 0 到 1,000,000,000（最小單位）。",
+      "description": "運送設定：首件運費、每多一件運費或免運門檻超出範圍。"
+    },
+    "shipping_fee.currency_mismatch": {
+      "message": "運費的幣別必須與店家結算幣別相同。",
+      "description": "運送設定：費率幣別不等於店家幣別。"
+    },
+    "shipping_fee.default_required": {
+      "message": "店家必須有一個預設運送設定檔；要換預設請把另一個設定檔設為預設。",
+      "description": "運送設定：把目前的預設設定檔改成非預設，或店家第一個設定檔不是預設。"
     },
     "shipping_fee.handling_days_range": {
       "message": "處理天數必須是 1 到 7 天。",
-      "description": "運費設定：處理天數不在 1 到 7。"
+      "description": "運送設定：區域的處理天數不在 1 到 7。"
+    },
+    "shipping_fee.member_invalid": {
+      "message": "涵蓋地區不合法：必須有國家代碼，縣市層級要有國家，鄉鎮層級要有縣市。",
+      "description": "運送設定：成員的 region_code 不合法，或有 locality 卻沒有 administrative_area。"
+    },
+    "shipping_fee.members_overlap": {
+      "message": "同一個設定檔內，涵蓋地區不能重複或互相包含。",
+      "description": "運送設定：同設定檔內的成員重疊。"
     },
     "shipping_fee.not_configured": {
-      "message": "這家店還沒有設定運費。",
-      "description": "報價：店家沒有運費設定列（還沒設定），不給預設值。"
+      "message": "這家店還沒有設定運送設定檔。",
+      "description": "報價：店家沒有預設運送設定檔，不給預設值。"
+    },
+    "shipping_fee.profile_limit": {
+      "message": "運送設定檔最多 20 個。",
+      "description": "運送設定：店家的設定檔數量已達上限。"
+    },
+    "shipping_fee.profile_name_invalid": {
+      "message": "設定檔名稱必填，最多 50 個字。",
+      "description": "運送設定：設定檔名稱空白或超過 50 字。"
+    },
+    "shipping_fee.profile_name_taken": {
+      "message": "已經有同名的運送設定檔。",
+      "description": "運送設定：同店設定檔名稱重複。"
+    },
+    "shipping_fee.quantity_invalid": {
+      "message": "商品數量必須大於 0。",
+      "description": "運費報價：商品數量小於 1。"
+    },
+    "shipping_fee.rate_kind_invalid": {
+      "message": "運費類型必須是固定運費或按件數計費。",
+      "description": "運送設定：rate kind 不在 FLAT、PER_ITEM。"
+    },
+    "shipping_fee.rest_of_world_invalid": {
+      "message": "「其他地區」每個設定檔最多一個，而且不能指定涵蓋地區。",
+      "description": "運送設定：其他地區區域重複，或帶有成員。"
     },
     "shipping_fee.subtotal_negative": {
       "message": "商品小計不能是負數。",
@@ -268,12 +312,28 @@
       "description": "運費設定：免運門檻有值但不大於 0（沒有門檻是不填，不是 0）。"
     },
     "shipping_fee.threshold_requires_positive_flat_fee": {
-      "message": "設定免運門檻時，固定運費必須大於 0。",
-      "description": "運費設定：免運門檻有值但固定運費為 0。"
+      "message": "設定免運門檻時，首件運費必須大於 0。",
+      "description": "運送設定：免運門檻有值但首件運費為 0。"
+    },
+    "shipping_fee.transit_days_range": {
+      "message": "運送天數必須是 1 到 90 天，而且最短不能大於最長。",
+      "description": "運送設定：運送天數區間不合法。"
     },
     "shipping_fee.version_invalid": {
-      "message": "運費設定版本不能是負數。",
-      "description": "運費設定：預期版本小於 0。"
+      "message": "運送設定版本不能是負數。",
+      "description": "運送設定：預期版本小於 0。"
+    },
+    "shipping_fee.zone_members_required": {
+      "message": "區域至少要有一個涵蓋地區，最多 250 個；只有「其他地區」可以不指定。",
+      "description": "運送設定：一般區域沒有成員或成員超過 250。"
+    },
+    "shipping_fee.zone_name_invalid": {
+      "message": "區域名稱必填，最多 50 個字。",
+      "description": "運送設定：區域名稱空白或超過 50 字。"
+    },
+    "shipping_fee.zones_required": {
+      "message": "至少要有一個運送區域，最多 50 個。",
+      "description": "運送設定：設定檔的區域數量為 0 或超過 50。"
     }
   },
   "staff": {

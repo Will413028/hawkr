@@ -681,6 +681,12 @@
     "seller.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE": {
       "message": "Platform review and payout account both completed"
     },
+    "seller.ShippingRateKind.SHIPPING_RATE_KIND_FLAT": {
+      "message": "Flat per order"
+    },
+    "seller.ShippingRateKind.SHIPPING_RATE_KIND_PER_ITEM": {
+      "message": "First item plus each additional item"
+    },
     "seller.StoreReport.outcome_unset": {
       "message": "Under review"
     },

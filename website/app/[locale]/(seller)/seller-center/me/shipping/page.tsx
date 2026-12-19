@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import ShippingClient from "@/features/seller-center/profile/shipping/ShippingClient";
+import ShippingProfilesClient from "@/features/seller-center/profile/shipping/ShippingProfilesClient";
 
 export async function generateMetadata({
 	params,
@@ -7,10 +7,13 @@ export async function generateMetadata({
 	params: Promise<{ locale: string }>;
 }) {
 	const { locale } = await params;
-	const t = await getTranslations({ locale, namespace: "sellerShippingFee" });
+	const t = await getTranslations({
+		locale,
+		namespace: "sellerShippingProfiles",
+	});
 	return { title: t("metadataTitle") };
 }
 
 export default function Page() {
-	return <ShippingClient />;
+	return <ShippingProfilesClient />;
 }

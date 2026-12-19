@@ -63,12 +63,21 @@ const (
 	// SellerAppServiceCompleteMyStoreOnboardingProcedure is the fully-qualified name of the
 	// SellerAppService's CompleteMyStoreOnboarding RPC.
 	SellerAppServiceCompleteMyStoreOnboardingProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CompleteMyStoreOnboarding"
-	// SellerAppServiceGetMyShippingFeeProcedure is the fully-qualified name of the SellerAppService's
-	// GetMyShippingFee RPC.
-	SellerAppServiceGetMyShippingFeeProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyShippingFee"
-	// SellerAppServiceSaveMyShippingFeeProcedure is the fully-qualified name of the SellerAppService's
-	// SaveMyShippingFee RPC.
-	SellerAppServiceSaveMyShippingFeeProcedure = "/hawkr.seller.v1alpha1.SellerAppService/SaveMyShippingFee"
+	// SellerAppServiceListMyShippingProfilesProcedure is the fully-qualified name of the
+	// SellerAppService's ListMyShippingProfiles RPC.
+	SellerAppServiceListMyShippingProfilesProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyShippingProfiles"
+	// SellerAppServiceGetMyShippingProfileProcedure is the fully-qualified name of the
+	// SellerAppService's GetMyShippingProfile RPC.
+	SellerAppServiceGetMyShippingProfileProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyShippingProfile"
+	// SellerAppServiceSaveMyShippingProfileProcedure is the fully-qualified name of the
+	// SellerAppService's SaveMyShippingProfile RPC.
+	SellerAppServiceSaveMyShippingProfileProcedure = "/hawkr.seller.v1alpha1.SellerAppService/SaveMyShippingProfile"
+	// SellerAppServiceDeleteMyShippingProfileProcedure is the fully-qualified name of the
+	// SellerAppService's DeleteMyShippingProfile RPC.
+	SellerAppServiceDeleteMyShippingProfileProcedure = "/hawkr.seller.v1alpha1.SellerAppService/DeleteMyShippingProfile"
+	// SellerAppServiceListShippingZoneTemplatesProcedure is the fully-qualified name of the
+	// SellerAppService's ListShippingZoneTemplates RPC.
+	SellerAppServiceListShippingZoneTemplatesProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListShippingZoneTemplates"
 	// SellerAppServiceListMyFollowersProcedure is the fully-qualified name of the SellerAppService's
 	// ListMyFollowers RPC.
 	SellerAppServiceListMyFollowersProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyFollowers"
@@ -180,16 +189,11 @@ type SellerAppServiceClient interface {
 	UpdateMyStore(context.Context, *connect.Request[v1alpha1.UpdateMyStoreRequest]) (*connect.Response[v1alpha1.UpdateMyStoreResponse], error)
 	// CompleteMyStoreOnboarding 標記新手引導完成；已經完成時不改變任何東西（etag 仍要相符）。
 	CompleteMyStoreOnboarding(context.Context, *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error)
-	// GetMyShippingFee 回傳呼叫者店家的運費設定；還沒設定時回 not_found。
-	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
-	GetMyShippingFee(context.Context, *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error)
-	// SaveMyShippingFee 建立或覆寫呼叫者店家的運費設定。設定是店家的單例資源（沒有 Create，也沒有 ID）：店家還沒有設定時，
-	// 不帶 etag 的呼叫建立它；已經有設定時 etag 必填，沒帶 etag 回 already_exists、與目前的版本不符回 aborted，兩者的
-	// ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：保留輸入、顯示最新版本）。設定只有三個欄位且互相搭配（門檻
-	// 要大於 0 才有意義），所以整組覆寫、沒有 update_mask；內容與目前相同時不寫入，etag 不變。任何一欄不合法都不會寫入，
-	// 欄位錯誤逐欄位列在 BadRequest。不帶配送方式：出貨只有賣家自寄。
-	// 需要賣家能力 CAP_STOREFRONT_WRITE：停權與等待刪除的店家不能寫入。
-	SaveMyShippingFee(context.Context, *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error)
+	ListMyShippingProfiles(context.Context, *connect.Request[v1alpha1.ListMyShippingProfilesRequest]) (*connect.Response[v1alpha1.ListMyShippingProfilesResponse], error)
+	GetMyShippingProfile(context.Context, *connect.Request[v1alpha1.GetMyShippingProfileRequest]) (*connect.Response[v1alpha1.GetMyShippingProfileResponse], error)
+	SaveMyShippingProfile(context.Context, *connect.Request[v1alpha1.SaveMyShippingProfileRequest]) (*connect.Response[v1alpha1.SaveMyShippingProfileResponse], error)
+	DeleteMyShippingProfile(context.Context, *connect.Request[v1alpha1.DeleteMyShippingProfileRequest]) (*connect.Response[v1alpha1.DeleteMyShippingProfileResponse], error)
+	ListShippingZoneTemplates(context.Context, *connect.Request[v1alpha1.ListShippingZoneTemplatesRequest]) (*connect.Response[v1alpha1.ListShippingZoneTemplatesResponse], error)
 	// ListMyFollowers 列出追蹤呼叫者店家的買家，新到舊。
 	ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error)
 	// GetMyDashboard 回傳呼叫者店家的首頁儀表板：最近 7 個完整的台北日曆日（不含今天）與前一個 7 日的銷售、粉絲、商品
@@ -333,17 +337,38 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
-		getMyShippingFee: connect.NewClient[v1alpha1.GetMyShippingFeeRequest, v1alpha1.GetMyShippingFeeResponse](
+		listMyShippingProfiles: connect.NewClient[v1alpha1.ListMyShippingProfilesRequest, v1alpha1.ListMyShippingProfilesResponse](
 			httpClient,
-			baseURL+SellerAppServiceGetMyShippingFeeProcedure,
-			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyShippingFee")),
+			baseURL+SellerAppServiceListMyShippingProfilesProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("ListMyShippingProfiles")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
-		saveMyShippingFee: connect.NewClient[v1alpha1.SaveMyShippingFeeRequest, v1alpha1.SaveMyShippingFeeResponse](
+		getMyShippingProfile: connect.NewClient[v1alpha1.GetMyShippingProfileRequest, v1alpha1.GetMyShippingProfileResponse](
 			httpClient,
-			baseURL+SellerAppServiceSaveMyShippingFeeProcedure,
-			connect.WithSchema(sellerAppServiceMethods.ByName("SaveMyShippingFee")),
+			baseURL+SellerAppServiceGetMyShippingProfileProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyShippingProfile")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		saveMyShippingProfile: connect.NewClient[v1alpha1.SaveMyShippingProfileRequest, v1alpha1.SaveMyShippingProfileResponse](
+			httpClient,
+			baseURL+SellerAppServiceSaveMyShippingProfileProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("SaveMyShippingProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMyShippingProfile: connect.NewClient[v1alpha1.DeleteMyShippingProfileRequest, v1alpha1.DeleteMyShippingProfileResponse](
+			httpClient,
+			baseURL+SellerAppServiceDeleteMyShippingProfileProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("DeleteMyShippingProfile")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		listShippingZoneTemplates: connect.NewClient[v1alpha1.ListShippingZoneTemplatesRequest, v1alpha1.ListShippingZoneTemplatesResponse](
+			httpClient,
+			baseURL+SellerAppServiceListShippingZoneTemplatesProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("ListShippingZoneTemplates")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		listMyFollowers: connect.NewClient[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse](
@@ -496,8 +521,11 @@ type sellerAppServiceClient struct {
 	refreshMyPaymentAccount        *connect.Client[v1alpha1.RefreshMyPaymentAccountRequest, v1alpha1.RefreshMyPaymentAccountResponse]
 	updateMyStore                  *connect.Client[v1alpha1.UpdateMyStoreRequest, v1alpha1.UpdateMyStoreResponse]
 	completeMyStoreOnboarding      *connect.Client[v1alpha1.CompleteMyStoreOnboardingRequest, v1alpha1.CompleteMyStoreOnboardingResponse]
-	getMyShippingFee               *connect.Client[v1alpha1.GetMyShippingFeeRequest, v1alpha1.GetMyShippingFeeResponse]
-	saveMyShippingFee              *connect.Client[v1alpha1.SaveMyShippingFeeRequest, v1alpha1.SaveMyShippingFeeResponse]
+	listMyShippingProfiles         *connect.Client[v1alpha1.ListMyShippingProfilesRequest, v1alpha1.ListMyShippingProfilesResponse]
+	getMyShippingProfile           *connect.Client[v1alpha1.GetMyShippingProfileRequest, v1alpha1.GetMyShippingProfileResponse]
+	saveMyShippingProfile          *connect.Client[v1alpha1.SaveMyShippingProfileRequest, v1alpha1.SaveMyShippingProfileResponse]
+	deleteMyShippingProfile        *connect.Client[v1alpha1.DeleteMyShippingProfileRequest, v1alpha1.DeleteMyShippingProfileResponse]
+	listShippingZoneTemplates      *connect.Client[v1alpha1.ListShippingZoneTemplatesRequest, v1alpha1.ListShippingZoneTemplatesResponse]
 	listMyFollowers                *connect.Client[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse]
 	getMyDashboard                 *connect.Client[v1alpha1.GetMyDashboardRequest, v1alpha1.GetMyDashboardResponse]
 	closeMyStore                   *connect.Client[v1alpha1.CloseMyStoreRequest, v1alpha1.CloseMyStoreResponse]
@@ -556,14 +584,29 @@ func (c *sellerAppServiceClient) CompleteMyStoreOnboarding(ctx context.Context, 
 	return c.completeMyStoreOnboarding.CallUnary(ctx, req)
 }
 
-// GetMyShippingFee calls hawkr.seller.v1alpha1.SellerAppService.GetMyShippingFee.
-func (c *sellerAppServiceClient) GetMyShippingFee(ctx context.Context, req *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error) {
-	return c.getMyShippingFee.CallUnary(ctx, req)
+// ListMyShippingProfiles calls hawkr.seller.v1alpha1.SellerAppService.ListMyShippingProfiles.
+func (c *sellerAppServiceClient) ListMyShippingProfiles(ctx context.Context, req *connect.Request[v1alpha1.ListMyShippingProfilesRequest]) (*connect.Response[v1alpha1.ListMyShippingProfilesResponse], error) {
+	return c.listMyShippingProfiles.CallUnary(ctx, req)
 }
 
-// SaveMyShippingFee calls hawkr.seller.v1alpha1.SellerAppService.SaveMyShippingFee.
-func (c *sellerAppServiceClient) SaveMyShippingFee(ctx context.Context, req *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error) {
-	return c.saveMyShippingFee.CallUnary(ctx, req)
+// GetMyShippingProfile calls hawkr.seller.v1alpha1.SellerAppService.GetMyShippingProfile.
+func (c *sellerAppServiceClient) GetMyShippingProfile(ctx context.Context, req *connect.Request[v1alpha1.GetMyShippingProfileRequest]) (*connect.Response[v1alpha1.GetMyShippingProfileResponse], error) {
+	return c.getMyShippingProfile.CallUnary(ctx, req)
+}
+
+// SaveMyShippingProfile calls hawkr.seller.v1alpha1.SellerAppService.SaveMyShippingProfile.
+func (c *sellerAppServiceClient) SaveMyShippingProfile(ctx context.Context, req *connect.Request[v1alpha1.SaveMyShippingProfileRequest]) (*connect.Response[v1alpha1.SaveMyShippingProfileResponse], error) {
+	return c.saveMyShippingProfile.CallUnary(ctx, req)
+}
+
+// DeleteMyShippingProfile calls hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingProfile.
+func (c *sellerAppServiceClient) DeleteMyShippingProfile(ctx context.Context, req *connect.Request[v1alpha1.DeleteMyShippingProfileRequest]) (*connect.Response[v1alpha1.DeleteMyShippingProfileResponse], error) {
+	return c.deleteMyShippingProfile.CallUnary(ctx, req)
+}
+
+// ListShippingZoneTemplates calls hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates.
+func (c *sellerAppServiceClient) ListShippingZoneTemplates(ctx context.Context, req *connect.Request[v1alpha1.ListShippingZoneTemplatesRequest]) (*connect.Response[v1alpha1.ListShippingZoneTemplatesResponse], error) {
+	return c.listShippingZoneTemplates.CallUnary(ctx, req)
 }
 
 // ListMyFollowers calls hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers.
@@ -705,16 +748,11 @@ type SellerAppServiceHandler interface {
 	UpdateMyStore(context.Context, *connect.Request[v1alpha1.UpdateMyStoreRequest]) (*connect.Response[v1alpha1.UpdateMyStoreResponse], error)
 	// CompleteMyStoreOnboarding 標記新手引導完成；已經完成時不改變任何東西（etag 仍要相符）。
 	CompleteMyStoreOnboarding(context.Context, *connect.Request[v1alpha1.CompleteMyStoreOnboardingRequest]) (*connect.Response[v1alpha1.CompleteMyStoreOnboardingResponse], error)
-	// GetMyShippingFee 回傳呼叫者店家的運費設定；還沒設定時回 not_found。
-	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
-	GetMyShippingFee(context.Context, *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error)
-	// SaveMyShippingFee 建立或覆寫呼叫者店家的運費設定。設定是店家的單例資源（沒有 Create，也沒有 ID）：店家還沒有設定時，
-	// 不帶 etag 的呼叫建立它；已經有設定時 etag 必填，沒帶 etag 回 already_exists、與目前的版本不符回 aborted，兩者的
-	// ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：保留輸入、顯示最新版本）。設定只有三個欄位且互相搭配（門檻
-	// 要大於 0 才有意義），所以整組覆寫、沒有 update_mask；內容與目前相同時不寫入，etag 不變。任何一欄不合法都不會寫入，
-	// 欄位錯誤逐欄位列在 BadRequest。不帶配送方式：出貨只有賣家自寄。
-	// 需要賣家能力 CAP_STOREFRONT_WRITE：停權與等待刪除的店家不能寫入。
-	SaveMyShippingFee(context.Context, *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error)
+	ListMyShippingProfiles(context.Context, *connect.Request[v1alpha1.ListMyShippingProfilesRequest]) (*connect.Response[v1alpha1.ListMyShippingProfilesResponse], error)
+	GetMyShippingProfile(context.Context, *connect.Request[v1alpha1.GetMyShippingProfileRequest]) (*connect.Response[v1alpha1.GetMyShippingProfileResponse], error)
+	SaveMyShippingProfile(context.Context, *connect.Request[v1alpha1.SaveMyShippingProfileRequest]) (*connect.Response[v1alpha1.SaveMyShippingProfileResponse], error)
+	DeleteMyShippingProfile(context.Context, *connect.Request[v1alpha1.DeleteMyShippingProfileRequest]) (*connect.Response[v1alpha1.DeleteMyShippingProfileResponse], error)
+	ListShippingZoneTemplates(context.Context, *connect.Request[v1alpha1.ListShippingZoneTemplatesRequest]) (*connect.Response[v1alpha1.ListShippingZoneTemplatesResponse], error)
 	// ListMyFollowers 列出追蹤呼叫者店家的買家，新到舊。
 	ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error)
 	// GetMyDashboard 回傳呼叫者店家的首頁儀表板：最近 7 個完整的台北日曆日（不含今天）與前一個 7 日的銷售、粉絲、商品
@@ -854,17 +892,38 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
-	sellerAppServiceGetMyShippingFeeHandler := connect.NewUnaryHandler(
-		SellerAppServiceGetMyShippingFeeProcedure,
-		svc.GetMyShippingFee,
-		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyShippingFee")),
+	sellerAppServiceListMyShippingProfilesHandler := connect.NewUnaryHandler(
+		SellerAppServiceListMyShippingProfilesProcedure,
+		svc.ListMyShippingProfiles,
+		connect.WithSchema(sellerAppServiceMethods.ByName("ListMyShippingProfiles")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
-	sellerAppServiceSaveMyShippingFeeHandler := connect.NewUnaryHandler(
-		SellerAppServiceSaveMyShippingFeeProcedure,
-		svc.SaveMyShippingFee,
-		connect.WithSchema(sellerAppServiceMethods.ByName("SaveMyShippingFee")),
+	sellerAppServiceGetMyShippingProfileHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetMyShippingProfileProcedure,
+		svc.GetMyShippingProfile,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyShippingProfile")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceSaveMyShippingProfileHandler := connect.NewUnaryHandler(
+		SellerAppServiceSaveMyShippingProfileProcedure,
+		svc.SaveMyShippingProfile,
+		connect.WithSchema(sellerAppServiceMethods.ByName("SaveMyShippingProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceDeleteMyShippingProfileHandler := connect.NewUnaryHandler(
+		SellerAppServiceDeleteMyShippingProfileProcedure,
+		svc.DeleteMyShippingProfile,
+		connect.WithSchema(sellerAppServiceMethods.ByName("DeleteMyShippingProfile")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceListShippingZoneTemplatesHandler := connect.NewUnaryHandler(
+		SellerAppServiceListShippingZoneTemplatesProcedure,
+		svc.ListShippingZoneTemplates,
+		connect.WithSchema(sellerAppServiceMethods.ByName("ListShippingZoneTemplates")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	sellerAppServiceListMyFollowersHandler := connect.NewUnaryHandler(
@@ -1021,10 +1080,16 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 			sellerAppServiceUpdateMyStoreHandler.ServeHTTP(w, r)
 		case SellerAppServiceCompleteMyStoreOnboardingProcedure:
 			sellerAppServiceCompleteMyStoreOnboardingHandler.ServeHTTP(w, r)
-		case SellerAppServiceGetMyShippingFeeProcedure:
-			sellerAppServiceGetMyShippingFeeHandler.ServeHTTP(w, r)
-		case SellerAppServiceSaveMyShippingFeeProcedure:
-			sellerAppServiceSaveMyShippingFeeHandler.ServeHTTP(w, r)
+		case SellerAppServiceListMyShippingProfilesProcedure:
+			sellerAppServiceListMyShippingProfilesHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetMyShippingProfileProcedure:
+			sellerAppServiceGetMyShippingProfileHandler.ServeHTTP(w, r)
+		case SellerAppServiceSaveMyShippingProfileProcedure:
+			sellerAppServiceSaveMyShippingProfileHandler.ServeHTTP(w, r)
+		case SellerAppServiceDeleteMyShippingProfileProcedure:
+			sellerAppServiceDeleteMyShippingProfileHandler.ServeHTTP(w, r)
+		case SellerAppServiceListShippingZoneTemplatesProcedure:
+			sellerAppServiceListShippingZoneTemplatesHandler.ServeHTTP(w, r)
 		case SellerAppServiceListMyFollowersProcedure:
 			sellerAppServiceListMyFollowersHandler.ServeHTTP(w, r)
 		case SellerAppServiceGetMyDashboardProcedure:
@@ -1104,12 +1169,24 @@ func (UnimplementedSellerAppServiceHandler) CompleteMyStoreOnboarding(context.Co
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding is not implemented"))
 }
 
-func (UnimplementedSellerAppServiceHandler) GetMyShippingFee(context.Context, *connect.Request[v1alpha1.GetMyShippingFeeRequest]) (*connect.Response[v1alpha1.GetMyShippingFeeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyShippingFee is not implemented"))
+func (UnimplementedSellerAppServiceHandler) ListMyShippingProfiles(context.Context, *connect.Request[v1alpha1.ListMyShippingProfilesRequest]) (*connect.Response[v1alpha1.ListMyShippingProfilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.ListMyShippingProfiles is not implemented"))
 }
 
-func (UnimplementedSellerAppServiceHandler) SaveMyShippingFee(context.Context, *connect.Request[v1alpha1.SaveMyShippingFeeRequest]) (*connect.Response[v1alpha1.SaveMyShippingFeeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.SaveMyShippingFee is not implemented"))
+func (UnimplementedSellerAppServiceHandler) GetMyShippingProfile(context.Context, *connect.Request[v1alpha1.GetMyShippingProfileRequest]) (*connect.Response[v1alpha1.GetMyShippingProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyShippingProfile is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) SaveMyShippingProfile(context.Context, *connect.Request[v1alpha1.SaveMyShippingProfileRequest]) (*connect.Response[v1alpha1.SaveMyShippingProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.SaveMyShippingProfile is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) DeleteMyShippingProfile(context.Context, *connect.Request[v1alpha1.DeleteMyShippingProfileRequest]) (*connect.Response[v1alpha1.DeleteMyShippingProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingProfile is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) ListShippingZoneTemplates(context.Context, *connect.Request[v1alpha1.ListShippingZoneTemplatesRequest]) (*connect.Response[v1alpha1.ListShippingZoneTemplatesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates is not implemented"))
 }
 
 func (UnimplementedSellerAppServiceHandler) ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error) {

@@ -82,7 +82,7 @@ func (s *Service) SkuSnapshots(ctx context.Context, ids []uuid.UUID) (map[uuid.U
 		deleted := r.ProductDeleted || r.SkuDeleted
 		status := model.ProductStatus(r.Status)
 		out[r.SkuID] = model.SkuSnapshot{
-			SkuID: r.SkuID, ProductID: r.ProductID, StoreID: r.StoreID, ProductTitle: r.Title,
+			SkuID: r.SkuID, ProductID: r.ProductID, StoreID: r.StoreID, ShippingProfileID: r.ShippingProfileID, ProductTitle: r.Title,
 			SkuName:  skuName(r.Option1Value, r.Option2Value),
 			CoverKey: r.CoverKey, Price: r.Price, CompareAtPrice: r.CompareAtPrice, Currency: r.Currency, StockQty: r.StockQty,
 			Status: status, Deleted: deleted,

@@ -54,7 +54,7 @@
 
 ## 4. 結帳
 
-- 預覽（`PreviewCheckout`）：請求帶 `(sku_id, 件數, 預期單價)` 與可選券，不帶配送溫層與配送方式（B3 後只有一種賣家自管配送）；無 Redis 快照，依請求內容用 `catalog.CheckoutSnapshot`（`catalog.go:493`）重算，運費用 `seller.QuoteStoreShippingFee(ctx, storeID, subtotal)`（`backend/internal/modules/seller/shipping_fee.go:39`，只回 `Fee`、`FreeShippingRemaining`；本模組要求擴充為同時回 `HandlingDays` 與規則版本，seller 變更歸計畫步驟 3（N4）），券用 `coupon.Quote`（`coupon.go:221`）。價格與預期單價不符回 `failed_precondition`（reason `CHECKOUT_PRICE_CHANGED`），不默默用新價。
+- 預覽（`PreviewCheckout`）：請求帶 `(sku_id, 件數, 預期單價)` 與可選券，不帶配送溫層與配送方式（B3 後只有一種賣家自管配送）；無 Redis 快照，依請求內容用 `catalog.CheckoutSnapshot`（`catalog.go:493`）重算，運費用 `seller.QuoteStoreShippingFee(ctx, storeID, lines, dest)`（`backend/internal/modules/seller/shipping_fee.go`；行帶 `ShippingProfileID`、件數與小計，`dest` 是收貨地址 `postaladdr.Address`；回每個設定檔的運費、命中區域、處理與運送天數、設定檔版本與總額，目的地不涵蓋回 `DESTINATION_NOT_SERVED`；2b5b 已完成，N4 的 seller 部分已落地，ordering 取用歸計畫步驟 3），券用 `coupon.Quote`（`coupon.go:221`）。價格與預期單價不符回 `failed_precondition`（reason `CHECKOUT_PRICE_CHANGED`），不默默用新價。
 - 送出（`ConfirmCheckout`）：先在 tx 外讀所有必要資料；單一 transaction 內，依 `platform/lockorder` 的順序（`backend/internal/platform/lockorder/lockorder.go:3-33`：…catalog、cart、coupon、ordering…）：
   0. `INSERT checkouts`（見下方冪等）。
   1. `catalog.DeductStock(key, items)`（`catalog.go:465`，冪等鍵取自 `checkout_id`＋店家）。
@@ -206,7 +206,7 @@ ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂�
 | N2 | 退款與轉帳在 ordering tx 內以 River 交易式入列（不另存請求表），commit 後 job 呼叫 payment，結果只向 payment 讀；不改 payment | §2、§3、§5、§6.4、§7 |
 | N3 | 送出結帳時檢查營運日曆涵蓋範圍，不涵蓋就拒絕結帳（`CHECKOUT_CALENDAR_NOT_COVERED`）；次年日曆未匯入時每日告警（ADR 修訂 2） | §5、§11 |
 | N10 | 付款期限 30 分鐘，由 ordering 擁有，寫進 `orders.payment_due_at`；逾時取消歸還庫存與券；取消後才付款成功的由 payment `AutoRefundCompleted` 自動退款 | §3、§4 |
-| N4 | 擴充 seller 的運費報價，同時回處理天數與規則版本 | §2 `orders`、§4 |
+| N4 | seller 的運費報價同時回處理天數與規則版本（2b5b 已實作：`ShippingQuote.Profiles[].HandlingDays`、`ProfileVersion`） | §2 `orders`、§4 |
 | N5 | 全額退款後訂單維持 `shipped` 至完成；完成時不轉帳、券 `Release`、不計銷量；0 元訂單不開售後 | §3 |
 | N6 | 退貨 5 值原因碼、整單退、證據申請時最多 3 張且不補件、買家取消不需原因 | §2 `after_sale_evidence`、§6.2 |
 | N7 | 後台不做售後列表與覆寫；後台訂單詳情內含售後唯讀 | §8.1 |

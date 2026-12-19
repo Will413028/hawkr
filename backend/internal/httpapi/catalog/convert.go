@@ -224,6 +224,10 @@ func sellerProduct(images rpc.Images, p catalog.Product) (*pb.SellerProduct, err
 		LowStockThreshold: p.LowStockThreshold, Etag: catalog.Etag(p.Version),
 		CreateTime: timestamppb.New(p.CreatedAt), UpdateTime: timestamppb.New(p.UpdatedAt),
 	}
+	if p.ShippingProfileID != nil {
+		id := rpc.FormatID(*p.ShippingProfileID)
+		out.ShippingProfileId = &id
+	}
 	if err := amounts.Err(); err != nil {
 		return nil, err
 	}

@@ -1,8 +1,8 @@
 
 -- name: InsertProduct :exec
-INSERT INTO catalog.products (id, store_id, category_id, title, description, status, first_published_at, min_price, max_price, currency, searchable_text, low_stock_threshold, created_at, updated_at)
+INSERT INTO catalog.products (id, store_id, category_id, title, description, status, first_published_at, min_price, max_price, currency, searchable_text, low_stock_threshold, shipping_profile_id, created_at, updated_at)
 VALUES (sqlc.arg(id), sqlc.arg(store_id), sqlc.arg(category_id), sqlc.arg(title), sqlc.arg(description), sqlc.arg(status), sqlc.narg(first_published_at),
-        sqlc.arg(min_price), sqlc.arg(max_price), sqlc.arg(currency), sqlc.arg(searchable_text), sqlc.narg(low_stock_threshold), sqlc.arg(now), sqlc.arg(now));
+        sqlc.arg(min_price), sqlc.arg(max_price), sqlc.arg(currency), sqlc.arg(searchable_text), sqlc.narg(low_stock_threshold), sqlc.narg(shipping_profile_id), sqlc.arg(now), sqlc.arg(now));
 
 -- name: LockOwnProduct :one
 SELECT id, title, status, first_published_at, content_version FROM catalog.products
@@ -12,7 +12,7 @@ FOR UPDATE;
 -- name: UpdateProductContent :exec
 UPDATE catalog.products
 SET category_id = sqlc.arg(category_id), title = sqlc.arg(title), description = sqlc.arg(description),
-    searchable_text = sqlc.arg(searchable_text), low_stock_threshold = sqlc.narg(low_stock_threshold),
+    searchable_text = sqlc.arg(searchable_text), low_stock_threshold = sqlc.narg(low_stock_threshold), shipping_profile_id = sqlc.narg(shipping_profile_id),
     content_version = content_version + sqlc.arg(version_bump)::bigint, updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id);
 
@@ -85,7 +85,7 @@ DELETE FROM catalog.product_hashtags WHERE product_id = sqlc.arg(product_id);
 INSERT INTO catalog.product_hashtags (product_id, name, display_name, position) VALUES (sqlc.arg(product_id), sqlc.arg(name), sqlc.arg(display_name), sqlc.arg(position));
 
 -- name: GetOwnProduct :one
-SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.shipping_profile_id, p.content_version, p.created_at, p.updated_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', i.kind, 'asset_id', i.asset_id, 'object_key', i.object_key, 'alt', i.alt) ORDER BY i.kind, i.position)
                  FROM catalog.product_images i WHERE i.product_id = p.id), '[]'::jsonb)::jsonb AS images,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'values', COALESCE((SELECT jsonb_agg(v.value ORDER BY v.position)
@@ -99,7 +99,7 @@ SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.firs
 FROM catalog.products p WHERE p.id = sqlc.arg(id) AND p.store_id = sqlc.arg(store_id) AND p.deleted_at IS NULL;
 
 -- name: GetPublicProduct :one
-SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.shipping_profile_id, p.content_version, p.created_at, p.updated_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', i.kind, 'asset_id', i.asset_id, 'object_key', i.object_key, 'alt', i.alt) ORDER BY i.kind, i.position)
                  FROM catalog.product_images i WHERE i.product_id = p.id), '[]'::jsonb)::jsonb AS images,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'values', COALESCE((SELECT jsonb_agg(v.value ORDER BY v.position)
@@ -116,7 +116,7 @@ WHERE p.id = sqlc.arg(id)::uuid
   AND p.status IN ('ACTIVE', 'ARCHIVED') AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id);
 
 -- name: GetAdminProduct :one
-SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at, p.updated_at,
+SELECT p.id, p.store_id, p.category_id, p.title, p.description, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.shipping_profile_id, p.content_version, p.created_at, p.updated_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', i.kind, 'asset_id', i.asset_id, 'object_key', i.object_key, 'alt', i.alt) ORDER BY i.kind, i.position)
                  FROM catalog.product_images i WHERE i.product_id = p.id), '[]'::jsonb)::jsonb AS images,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'values', COALESCE((SELECT jsonb_agg(v.value ORDER BY v.position)
@@ -468,3 +468,14 @@ UPDATE catalog.products SET deleted_at = sqlc.arg(now), updated_at = sqlc.arg(no
 
 -- name: ListImageAssetsOfProducts :many
 SELECT DISTINCT asset_id FROM catalog.product_images WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[]) ORDER BY asset_id;
+
+-- name: ShippingProfileUsage :many
+SELECT shipping_profile_id::bigint AS profile_id, count(*)::bigint AS products
+FROM catalog.products
+WHERE store_id = sqlc.arg(store_id) AND shipping_profile_id IS NOT NULL AND deleted_at IS NULL
+GROUP BY shipping_profile_id;
+
+-- name: ReleaseShippingProfile :exec
+UPDATE catalog.products
+SET shipping_profile_id = NULL
+WHERE store_id = sqlc.arg(store_id) AND shipping_profile_id = sqlc.arg(profile_id);

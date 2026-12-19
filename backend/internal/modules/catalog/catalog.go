@@ -274,6 +274,7 @@ type Deps struct {
 	HasActiveMeasure        func(context.Context, uuid.UUID) (bool, error)
 	HasOpenMatchReview      func(context.Context, uuid.UUID) (bool, error)
 	ShippingFeeConfigured   func(context.Context, int64) (bool, error)
+	ShippingProfileInStore  func(context.Context, int64, int64) (bool, error)
 	StoreAccount            func(context.Context, int64) (int64, error)
 	LockStoreNotRetired     func(context.Context, int64) error
 	StoreCurrency           func(context.Context, int64) (string, error)
@@ -323,12 +324,15 @@ func New(d Deps) *Module {
 	if d.LockStoreNotRetired == nil {
 		panic("catalog：LockStoreNotRetired 是必要的")
 	}
+	if d.ShippingProfileInStore == nil {
+		panic("catalog：ShippingProfileInStore 是必要的")
+	}
 	if d.StoreCurrency == nil {
 		panic("catalog：StoreCurrency 是必要的")
 	}
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Notifier: d.Restock})
 	screenJobs := screen.NewEnqueuer(d.Jobs)
-	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency})
+	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount)
 	sc := screen.New(screen.Deps{DB: d.DB, Products: products, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Now: d.Now})
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
@@ -485,6 +489,14 @@ func (m *Module) SetStock(ctx context.Context, storeID int64, skuID uuid.UUID, q
 
 func (m *Module) ProductCards(ctx context.Context, at time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]ProductCard, error) {
 	return m.product.Cards(ctx, at, ids, includeInactive)
+}
+
+func (m *Module) ShippingProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error) {
+	return m.product.ProfileUsage(ctx, storeID)
+}
+
+func (m *Module) ReleaseShippingProfile(ctx context.Context, storeID, profileID int64) error {
+	return m.product.ReleaseProfile(ctx, storeID, profileID)
 }
 
 func (m *Module) ProductStoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {

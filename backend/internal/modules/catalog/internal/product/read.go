@@ -34,6 +34,7 @@ type head struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
+	ShippingProfileID *int64
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -137,7 +138,7 @@ func (s *Service) loadScoped(ctx context.Context, q *store.Queries, id uuid.UUID
 		ID: h.ID, StoreID: h.StoreID, CategoryID: h.CategoryID, Title: h.Title, Status: model.ProductStatus(h.Status),
 		FirstPublishedAt: h.FirstPublishedAt, MinPrice: h.MinPrice, MaxPrice: h.MaxPrice, Currency: h.Currency, SalesCount: h.SalesCount,
 		FavoriteCount: h.FavoriteCount, RatingAverage: h.RatingAverage, ReviewCount: h.ReviewCount, CreatedAt: h.CreatedAt, UpdatedAt: h.UpdatedAt,
-		LowStockThreshold: h.LowStockThreshold, Version: h.ContentVersion,
+		LowStockThreshold: h.LowStockThreshold, ShippingProfileID: h.ShippingProfileID, Version: h.ContentVersion,
 	}
 	if !p.Status.Valid() {
 		return model.Product{}, errors.New("catalog: stored product status is not valid: " + h.Status)

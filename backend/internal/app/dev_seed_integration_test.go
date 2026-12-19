@@ -202,11 +202,11 @@ func TestDevSeedWritesStoresThatTheModuleServesAsExposable(t *testing.T) {
 			t.Errorf("種子帳號名下的店家 %d 不在可曝光的集合裡（%v）", s.StoreID, got)
 		}
 		var fees int
-		if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM seller.shipping_fee_settings WHERE store_id = $1`, s.StoreID).Scan(&fees); err != nil {
+		if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM seller.shipping_profiles WHERE store_id = $1 AND is_default`, s.StoreID).Scan(&fees); err != nil {
 			t.Fatal(err)
 		}
 		if fees != 1 {
-			t.Errorf("店 %d 種子後運費設定 %d 列，want 1（R6：上架要求已設定運費）", s.StoreID, fees)
+			t.Errorf("店 %d 種子後預設運送設定檔 %d 個，want 1（R6：上架要求已設定運費）", s.StoreID, fees)
 		}
 		var provider, paymentStatus string
 		var transfers, copied bool

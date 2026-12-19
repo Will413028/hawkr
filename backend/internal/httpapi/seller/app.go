@@ -43,9 +43,12 @@ type Module interface {
 	AccountInquiries(context.Context, model.AccountInquiryListInput) (model.SellerInquiryPage, error)
 	AccountInquiry(ctx context.Context, accountID int64, inquiryID uuid.UUID) (model.SellerInquiry, error)
 	ReplyToInquiry(context.Context, model.ReplyToInquiryInput) (model.SellerInquiry, error)
-	ShippingFee(ctx context.Context, storeID int64) (*model.ShippingFeeSettings, error)
+	ShippingProfiles(ctx context.Context, storeID int64) ([]model.ShippingProfile, error)
+	ShippingProfile(ctx context.Context, storeID, profileID int64) (model.ShippingProfile, error)
+	ShippingProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error)
 	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
-	SaveShippingFee(context.Context, model.SaveShippingFeeInput) (model.ShippingFeeSettings, error)
+	SaveShippingProfile(context.Context, model.SaveShippingProfileInput) (model.ShippingProfile, error)
+	DeleteShippingProfile(ctx context.Context, storeID, profileID, expectedVersion int64) error
 	blockModule
 }
 

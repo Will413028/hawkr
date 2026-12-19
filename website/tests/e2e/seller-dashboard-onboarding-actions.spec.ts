@@ -255,9 +255,11 @@ const APPROVED_TASK_ACTIONS: TaskActionCase[] = [
 		location: "/seller-center/me/shipping",
 		verify: async (page) => {
 			await expect(
-				page.getByRole("heading", { name: "運費設定", exact: true }),
+				page.getByRole("heading", { name: "運送設定", exact: true }),
 			).toBeVisible();
-			await expect(page.getByLabel("固定運費（每筆訂單）NT$")).toBeVisible();
+			await expect(
+				page.getByRole("link", { name: "建立運送設定檔" }),
+			).toBeVisible();
 		},
 	},
 	{

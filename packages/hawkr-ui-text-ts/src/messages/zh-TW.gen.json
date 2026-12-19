@@ -646,6 +646,10 @@
       "SELLER_REQUIREMENT_STORE_ACTIVE": "店家未關閉",
       "SELLER_REQUIREMENT_STORE_NAME": "店名"
     },
+    "ShippingRateKind": {
+      "SHIPPING_RATE_KIND_FLAT": "每筆訂單固定",
+      "SHIPPING_RATE_KIND_PER_ITEM": "第一件＋每多一件"
+    },
     "StoreField": {
       "STORE_FIELD_ADDRESS": "店家地址",
       "STORE_FIELD_CONTACT_MOBILE": "聯絡人手機",

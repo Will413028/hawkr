@@ -19,6 +19,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
@@ -524,7 +525,7 @@ func TestGetMyOnboardingShippingFeeTaskDoesNotChangeComplete(t *testing.T) {
 	if shippingTask == nil || shippingTask.GetState() != pb.OnboardingTaskState_ONBOARDING_TASK_STATE_ACTION_REQUIRED || shippingTask.GetAction() != pb.OnboardingAction_ONBOARDING_ACTION_EDIT_SHIPPING_FEE || first.Msg.GetComplete() {
 		t.Fatalf("before save: task=%+v complete=%v", shippingTask, first.Msg.GetComplete())
 	}
-	_, err = f.app.SaveMyShippingFee(ctx, connect.NewRequest(&pb.SaveMyShippingFeeRequest{Settings: &pb.ShippingFeeSettings{FlatFee: ptr(int64(60)), HandlingDays: 3}}))
+	_, err = f.app.SaveMyShippingProfile(ctx, connect.NewRequest(&pb.SaveMyShippingProfileRequest{Profile: twShippingProfile("一般", true, 60)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -543,38 +544,57 @@ func TestGetMyOnboardingShippingFeeTaskDoesNotChangeComplete(t *testing.T) {
 	}
 }
 
-func TestGetMyShippingFeeNotConfiguredReasonAndEnglishLocale(t *testing.T) {
+func twShippingProfile(name string, isDefault bool, amount int64) *pb.ShippingProfile {
+	return &pb.ShippingProfile{
+		Name: name, IsDefault: isDefault,
+		Zones: []*pb.ShippingZone{{
+			Name: "台灣", HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3,
+			Members: []*pb.ShippingZoneMember{{RegionCode: "TW"}},
+			Rate: &pb.ShippingRate{
+				Kind:   pb.ShippingRateKind_SHIPPING_RATE_KIND_FLAT,
+				Amount: &moneypb.Money{CurrencyCode: "TWD", Units: amount},
+			},
+		}},
+	}
+}
+
+func TestShippingProfilesRoundTripThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	f.apply(t)
-	req := connect.NewRequest(&pb.GetMyShippingFeeRequest{})
-	req.Header().Set("Accept-Language", "en")
-	_, err := f.app.GetMyShippingFee(ctx, req)
-	wantCode(t, err, connect.CodeNotFound, "SHIPPING_FEE_NOT_CONFIGURED")
-	var localized *errdetails.LocalizedMessage
-	var ce *connect.Error
-	if !errors.As(err, &ce) {
-		t.Fatalf("error=%v", err)
+	empty, err := f.app.ListMyShippingProfiles(ctx, connect.NewRequest(&pb.ListMyShippingProfilesRequest{}))
+	if err != nil || len(empty.Msg.GetProfiles()) != 0 {
+		t.Fatalf("尚未設定要回空清單：%+v %v", empty, err)
 	}
-	for _, detail := range ce.Details() {
-		value, detailErr := detail.Value()
-		if detailErr != nil {
-			t.Fatal(detailErr)
-		}
-		if message, ok := value.(*errdetails.LocalizedMessage); ok {
-			localized = message
-		}
+	saved, err := f.app.SaveMyShippingProfile(ctx, connect.NewRequest(&pb.SaveMyShippingProfileRequest{Profile: twShippingProfile("一般", true, 60)}))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if localized == nil || localized.GetLocale() != "en" || localized.GetMessage() != "This store has not set up shipping fees yet. Please set them up first." {
-		t.Fatalf("localized message=%v", localized)
+	got := saved.Msg.GetProfile()
+	if got.GetProfileId() == "" || got.GetEtag() != "1" || got.GetZones()[0].GetRate().GetAmount().GetUnits() != 60 || got.GetZones()[0].GetRate().GetAmount().GetCurrencyCode() != "TWD" {
+		t.Fatalf("saved = %+v", got)
+	}
+	read, err := f.app.GetMyShippingProfile(ctx, connect.NewRequest(&pb.GetMyShippingProfileRequest{ProfileId: got.GetProfileId()}))
+	if err != nil || read.Msg.GetProfile().GetName() != "一般" {
+		t.Fatalf("read = %+v %v", read, err)
+	}
+	overlap := twShippingProfile("重疊", false, 60)
+	overlap.Zones = append(overlap.Zones, &pb.ShippingZone{
+		Name: "離島", HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3,
+		Members: []*pb.ShippingZoneMember{{RegionCode: "TW", AdministrativeArea: "10016"}},
+		Rate:    &pb.ShippingRate{Kind: pb.ShippingRateKind_SHIPPING_RATE_KIND_FLAT, Amount: &moneypb.Money{CurrencyCode: "TWD", Units: 200}},
+	})
+	_, err = f.app.SaveMyShippingProfile(ctx, connect.NewRequest(&pb.SaveMyShippingProfileRequest{Profile: overlap}))
+	wantCode(t, err, connect.CodeInvalidArgument, "")
+	tpl, err := f.app.ListShippingZoneTemplates(ctx, connect.NewRequest(&pb.ListShippingZoneTemplatesRequest{}))
+	if err != nil || len(tpl.Msg.GetTemplates()) != 1 || len(tpl.Msg.GetTemplates()[0].GetMembers()) != 6 {
+		t.Fatalf("templates = %+v %v", tpl, err)
 	}
 	if _, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{})); err != nil {
 		t.Fatal(err)
 	}
-	closedReq := connect.NewRequest(&pb.GetMyShippingFeeRequest{})
-	closedReq.Header().Set("Accept-Language", "en")
-	_, err = f.app.GetMyShippingFee(ctx, closedReq)
+	_, err = f.app.ListMyShippingProfiles(ctx, connect.NewRequest(&pb.ListMyShippingProfilesRequest{}))
 	wantCode(t, err, connect.CodeNotFound, "")
 }
 

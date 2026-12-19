@@ -64,8 +64,8 @@
 | `CancelKYC` | `CAP_STOREFRONT_WRITE` | 取消草稿或審核中的申請 |
 | `LookupBusinessRegistration` | `CAP_STOREFRONT_WRITE` | 表單輔助：以統編代為查經濟部商業司公開資料；每個帳號每分鐘最多 10 次 |
 | `GetMyOnboarding` | `CAP_ACCOUNT_SELF_READ` | 開通任務清單（`NO_SIDE_EFFECTS`，停權的店家也能讀，已關閉回 `not_found`）：商店資料、平台審核、收款帳戶、運費設定四項，每項帶狀態（只供 client 分支）、下一步與賣家受眾的句子（語系依請求）；`complete` 等於開通閘門，運費設定不納入。只讀本地：KYC 申請、payment 的帳戶快取與 seller 的運費設定，不呼叫金流商。單一來源讀不到只讓需要它的任務是 `UNKNOWN`，方法本身不失敗 |
-| `GetMyShippingFee` | `CAP_ACCOUNT_SELF_READ` | 回傳呼叫者店家的運費設定；未設定時回 `not_found`。停權的店家也能讀 |
-| `SaveMyShippingFee` | `CAP_STOREFRONT_WRITE` | 建立或整組覆寫呼叫者店家的設定；店家未設定時不帶 etag 建立，已設定時需帶目前 etag。停權與等待刪除不能寫入 |
+| `ListMyShippingProfiles`、`GetMyShippingProfile`、`ListShippingZoneTemplates` | `CAP_ACCOUNT_SELF_READ` | 運送設定檔的讀取與平台範本；行為見 `operations.md` §24。停權的店家也能讀 |
+| `SaveMyShippingProfile`、`DeleteMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 運送設定檔整組覆寫與刪除；行為見 `operations.md` §24。停權與等待刪除不能寫入 |
 | `RefreshMyPaymentAccount` | `CAP_STOREFRONT_WRITE` | 向金流商重讀呼叫者店家的收款帳戶並更新快取（呼叫 payment 的 `SyncAccountUnlessFresh`，間隔內已有讀取就不呼叫金流商：快取已涵蓋那次讀取才成功，否則（那次失敗或進行中）`resource_exhausted` 帶 `RetryInfo`（窗的剩餘時間），D33；之後讀 `GetMyOnboarding`）。重讀失敗：暫時性 `unavailable`，金流商沒有這個帳戶或沒有設定收款開通 `failed_precondition`；client 是自動呼叫（進入認證頁、從開通流程返回、App 回前景，任務已完成或鎖住時不呼叫），任何失敗都不顯示、不擋讀 `GetMyOnboarding` |
 | `GetMyPaymentAccount` | `CAP_ACCOUNT_SELF_READ` | 呼叫者店家的收款帳戶：中立的狀態、撥款能力是否啟用與最近一次讀取的時間（`NO_SIDE_EFFECTS`，停權時仍可以）；沒有帳戶回 `not_found`。開通 session 的形狀不在這裡：由 `CreatePaymentOnboardingSession` 的回應決定 |
 | `CreatePaymentOnboardingSession` | `CAP_STOREFRONT_WRITE` | 為收款帳戶產生開通 session（呼叫金流商，停權與等待刪除時不能做；每次呼叫產生新的 session，不冪等）。請求是回跳目的地（`OnboardingReturnDestination`，必填）與呼叫端能承載的內嵌執行環境清單（`embedded_runtimes`，空表示不能內嵌；不認得的值與 UNSPECIFIED 忽略），沒有 `locale`：回跳網址的語系前綴取自 `Accept-Language`（rpc interceptor 協商成 `uitext.LocaleFrom(ctx)`）。回應是兩種互斥的 `oneof session`：`hosted`（金流商的一次性、短效連結）或 `embedded`（再以 `oneof provider` 分金流商，Stripe 帶 `client_secret` 與 `publishable_key`）；形狀由 payment 的 `ChooseSession` 決定（見 `payment.md`）。外部帳戶還沒建立、帳戶被停用或沒有設定收款開通回 `failed_precondition` |

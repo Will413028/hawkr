@@ -213,6 +213,14 @@ func ReasonDelegationHandoffUnavailable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個代行工作階段已經不能再取得交接連結，請重新開始代行。", Locale: uitext.ZhTW}
 }
 
+func ReasonDestinationNotServed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This item can't be shipped to the selected address.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個商品無法寄送到所選的收件地址。", Locale: uitext.ZhTW}
+}
+
 func ReasonIdempotencyKeyReused(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -617,6 +625,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonCrmTagNameTaken(l), true
 	case "DELEGATION_HANDOFF_UNAVAILABLE":
 		return ReasonDelegationHandoffUnavailable(l), true
+	case "DESTINATION_NOT_SERVED":
+		return ReasonDestinationNotServed(l), true
 	case "IDEMPOTENCY_KEY_REUSED":
 		return ReasonIdempotencyKeyReused(l), true
 	case "IDENTITY_ALREADY_LINKED":

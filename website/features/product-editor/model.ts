@@ -88,6 +88,7 @@ export interface ProductDraft {
 	axes: AxisDraft[];
 	skus: Record<string, SkuDraft>;
 	lowStockThreshold: string;
+	shippingProfileId: string;
 }
 
 export interface Combination {
@@ -127,6 +128,7 @@ export function emptyDraft(): ProductDraft {
 		axes: [],
 		skus: { "": blankSku() },
 		lowStockThreshold: "",
+		shippingProfileId: "",
 	};
 }
 
@@ -268,6 +270,7 @@ export function draftFromProduct(product: SellerProduct): ProductDraft {
 			product.lowStockThreshold === undefined
 				? ""
 				: String(product.lowStockThreshold),
+		shippingProfileId: product.shippingProfileId ?? "",
 	};
 }
 
@@ -351,6 +354,9 @@ export function toProductInput(
 		...(draft.lowStockThreshold.trim() === ""
 			? {}
 			: { lowStockThreshold: Number(draft.lowStockThreshold.trim()) }),
+		...(draft.shippingProfileId === ""
+			? {}
+			: { shippingProfileId: draft.shippingProfileId }),
 	};
 }
 

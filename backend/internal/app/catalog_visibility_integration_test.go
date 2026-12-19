@@ -947,12 +947,12 @@ func mediaPhysicalState(t *testing.T, f *visibilityFixture, id uuid.UUID) string
 	return state
 }
 
-func TestActivationReadsSellerShippingFeeSettings(t *testing.T) {
+func TestActivationReadsSellerShippingProfiles(t *testing.T) {
 	t.Parallel()
 	f := newVisibilityFixture(t)
 	ctx := context.Background()
 	storeID, accountID := f.store()
-	if _, err := f.d.Pool().Exec(ctx, `DELETE FROM seller.shipping_fee_settings WHERE store_id = $1`, storeID); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, `DELETE FROM seller.shipping_profiles WHERE store_id = $1`, storeID); err != nil {
 		t.Fatal(err)
 	}
 	draft := f.product(storeID, accountID, catalog.StatusDraft, 5)

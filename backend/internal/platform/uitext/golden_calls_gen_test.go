@@ -275,6 +275,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.SellerRiskGround(goldenEnum(c.Value, "RISK_GROUND_"))
 	case "seller.SellerRequirement":
 		return t.SellerSellerRequirement(goldenEnum(c.Value, "SELLER_REQUIREMENT_"))
+	case "seller.ShippingRateKind":
+		return t.SellerShippingRateKind(goldenEnum(c.Value, "SHIPPING_RATE_KIND_"))
 	case "seller.StoreField":
 		return t.SellerStoreField(goldenEnum(c.Value, "STORE_FIELD_"))
 	case "seller.StoreReport.outcome_unset":

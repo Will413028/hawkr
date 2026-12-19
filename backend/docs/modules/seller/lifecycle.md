@@ -20,7 +20,7 @@
 | Capability | 語意 | 啟用時 | 停權時 |
 |---|---|:---:|:---:|
 | `CAP_ACCOUNT_SELF_READ` | 看自己 profile 與停權狀態 | ✓ | ✓ |
-| `CAP_STOREFRONT_WRITE` | 店面設定寫入（profile、logo、封面、onboarding、KYC 草稿、送出與取消、運費設定） | ✓ | ✗ |
+| `CAP_STOREFRONT_WRITE` | 店面設定寫入（profile、logo、封面、onboarding、KYC 草稿、送出與取消、運送設定檔） | ✓ | ✗ |
 | `CAP_PRODUCT_MANAGE` | 供給定義：商品建立、編輯、上下架、匯入、分類、運費試算、認證、hashtag；物流方案供給 | ✓ | ✗ |
 | `CAP_ORDER_FULFILL` | 既有契約的履約：出貨、物流、售後、訂單查詢；結算與撥款檢視 | ✓ | ✓ |
 | `CAP_ORDER_CONTRACT` | 收縮型：取消出貨與退款受理 | ✓ | ✓ |

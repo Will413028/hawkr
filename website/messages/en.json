@@ -279,25 +279,88 @@
 		"supplementSubmit": "Submit details",
 		"supplementReceived": "Additional details received"
 	},
-	"sellerShippingFee": {
-		"title": "Shipping fee settings",
-		"metadataTitle": "Shipping fee settings — Seller Center",
-		"loading": "Loading shipping fee settings…",
-		"loadFailed": "Could not load shipping fee settings",
+	"sellerShippingProfiles": {
+		"title": "Shipping",
+		"metadataTitle": "Shipping — Seller Center",
+		"loading": "Loading shipping settings…",
+		"loadFailed": "Could not load shipping settings",
 		"retry": "Reload",
-		"flatFee": "Flat fee per order (NT$)",
-		"threshold": "Free shipping threshold (optional, NT$)",
-		"thresholdHelp": "Shipping is free when the item subtotal reaches the threshold. Not available when the fee is 0.",
-		"handlingDays": "Handling time",
-		"handlingDaysHelp": "Ship within this many days after payment",
-		"days": "{days} days",
-		"save": "Save",
-		"saving": "Saving shipping fee settings…",
-		"configured": "Shipping fee configured",
-		"versionConflict": "Shipping fee settings were updated on another device. Compare the latest settings before saving again.",
-		"latestWithThreshold": "Latest: NT${flatFee} / free shipping at NT${threshold} / {days} days",
-		"latestWithoutThreshold": "Latest: NT${flatFee} / {days} days",
-		"latestUnconfigured": "Latest: no shipping fee is configured"
+		"defaultZoneName": "All of Taiwan",
+		"versionConflict": "This was updated elsewhere. The latest version is loaded and your input is kept. Review it and save again.",
+		"template": {
+			"TW_OFFSHORE_ISLANDS": "Taiwan offshore islands"
+		},
+		"list": {
+			"empty": "Set up shipping before you can list products",
+			"createFirst": "Create shipping profile",
+			"add": "Add shipping profile",
+			"edit": "Edit",
+			"defaultBadge": "Default",
+			"zoneCount": "{count, plural, one {# zone} other {# zones}}",
+			"separator": ", ",
+			"productCount": "{count, plural, one {# product uses it} other {# products use it}}"
+		},
+		"editor": {
+			"title": "Edit shipping profile",
+			"titleNew": "Create shipping profile",
+			"metadataTitle": "Edit shipping profile — Seller Center",
+			"metadataTitleNew": "Create shipping profile — Seller Center",
+			"back": "Shipping",
+			"name": "Profile name",
+			"makeDefault": "Make this the default profile",
+			"zones": "Shipping zones",
+			"addZone": "Add zone",
+			"fromTemplate": "Add from template: {name}",
+			"save": "Save",
+			"saving": "Saving…",
+			"delete": "Delete profile",
+			"cancel": "Cancel",
+			"deleteTitle": "Delete shipping profile",
+			"deleteBody": "Delete this shipping profile?",
+			"deleteWithProducts": "{count, plural, one {# product will} other {# products will}} use the default profile instead. Delete it?",
+			"deleteConfirm": "Delete"
+		},
+		"restOfWorld": {
+			"label": "Rest of world: ship to addresses outside the zones above",
+			"zoneName": "Rest of world",
+			"description": "Addresses outside the zones above"
+		},
+		"zoneCard": {
+			"edit": "Edit",
+			"remove": "Remove",
+			"separator": ", ",
+			"flat": "{amount} per order",
+			"perItem": "First item {first}, each additional {more}",
+			"freeAbove": "free over {amount}",
+			"times": "Ships in {handling} working days, delivery {min}–{max} days"
+		},
+		"zoneDialog": {
+			"title": "Shipping zone",
+			"name": "Zone name",
+			"destinations": "Destinations",
+			"country": "Country or region",
+			"county": "County (all)",
+			"town": "Town (all)",
+			"addDestination": "Add",
+			"removeDestination": "Remove {label}",
+			"overlap": "This destination is already covered by another zone in this profile",
+			"excludeHint": "Within one profile, each destination can belong to only one zone.",
+			"rateKind": "Rate type",
+			"amount": "Shipping fee",
+			"additionalItemAmount": "Each additional item",
+			"threshold": "Free shipping threshold (blank for none)",
+			"thresholdHelp": "Shipping is free once the item subtotal reaches the threshold. Cannot be set when the fee is 0.",
+			"handlingDays": "Handling time",
+			"workingDays": "{days, plural, one {# working day} other {# working days}}",
+			"transitDaysMin": "Delivery days (min)",
+			"transitDaysMax": "Delivery days (max)",
+			"cancel": "Cancel",
+			"save": "Done"
+		},
+		"cartPreview": {
+			"configured": "Shipping fee configured",
+			"latestUnconfigured": "Latest: no shipping fee is configured"
+		}
 	},
 	"sellerCenter": {
 		"products": {
@@ -569,6 +632,13 @@
 			"publish": "Publishing…",
 			"unpublish": "Unpublishing…"
 		},
-		"uploadingHint": "Images are still uploading. Save once they finish."
+		"uploadingHint": "Images are still uploading. Save once they finish.",
+		"shipping": {
+			"title": "Shipping profile",
+			"description": "Sets the shipping fee and handling time for this product.",
+			"profile": "Shipping profile",
+			"defaultOption": "Default ({name})",
+			"failed": "Could not load shipping profiles"
+		}
 	}
 }

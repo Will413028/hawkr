@@ -80,7 +80,10 @@ var clearChildrenSQL = []string{
 	`DELETE FROM seller.case_inquiry_reply_evidence WHERE inquiry_id IN (SELECT id FROM seller.case_inquiries WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.case_inquiries WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.cases WHERE store_id = ANY($1)`,
-	`DELETE FROM seller.shipping_fee_settings WHERE store_id = ANY($1)`,
+	`DELETE FROM seller.shipping_rates WHERE zone_id IN (SELECT zone_id FROM seller.shipping_zones WHERE profile_id IN (SELECT profile_id FROM seller.shipping_profiles WHERE store_id = ANY($1)))`,
+	`DELETE FROM seller.shipping_zone_members WHERE zone_id IN (SELECT zone_id FROM seller.shipping_zones WHERE profile_id IN (SELECT profile_id FROM seller.shipping_profiles WHERE store_id = ANY($1)))`,
+	`DELETE FROM seller.shipping_zones WHERE profile_id IN (SELECT profile_id FROM seller.shipping_profiles WHERE store_id = ANY($1))`,
+	`DELETE FROM seller.shipping_profiles WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.payout_capabilities WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.agreement_acceptances WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.kyc_document_accesses WHERE application_id IN (SELECT application_id FROM seller.kyc_applications WHERE store_id = ANY($1))`,
@@ -94,7 +97,15 @@ var clearChildrenSQL = []string{
 	`DELETE FROM seller.product_view_events WHERE store_id = ANY($1)`,
 }
 
-const insertShippingFeeSQL = `INSERT INTO seller.shipping_fee_settings (store_id, flat_fee, free_shipping_threshold, handling_days, created_at, updated_at) VALUES ($1, 60, 1000, 3, $2, $2)`
+const insertShippingProfileSQL = `WITH p AS (
+	INSERT INTO seller.shipping_profiles (store_id, name, is_default, created_at, updated_at) VALUES ($1, '預設運送設定檔', TRUE, $2, $2) RETURNING profile_id
+), z AS (
+	INSERT INTO seller.shipping_zones (profile_id, position, name, is_rest_of_world, handling_days, transit_days_min, transit_days_max)
+	SELECT profile_id, 1, '台灣', FALSE, 3, 1, 3 FROM p RETURNING zone_id
+), m AS (
+	INSERT INTO seller.shipping_zone_members (zone_id, region_code) SELECT zone_id, 'TW' FROM z
+)
+INSERT INTO seller.shipping_rates (zone_id, kind, amount, free_shipping_threshold, currency) SELECT zone_id, 'FLAT', 60, 1000, $3 FROM z`
 
 const profileExpr = `jsonb_build_array(s.store_name, s.description, s.contact_phone, s.contact_name, s.contact_mobile, s.support_email, s.region_code, s.postal_code, s.administrative_area, s.locality, s.address_line1, s.address_line2, s.logo_key, s.logo_asset_id,
     s.prize, s.website_url, s.onboarding_completed)::text`
@@ -487,7 +498,7 @@ func (s *Service) seedOne(ctx context.Context, q *store.Queries, st Store, now t
 	if tag.RowsAffected() == 0 {
 		return errors.New("店家列不在 fixture 的生命週期狀態（ACTIVE、沒有關閉紀錄），種子不還原它")
 	}
-	if _, err := conn.Exec(ctx, insertShippingFeeSQL, st.StoreID, now); err != nil {
+	if _, err := conn.Exec(ctx, insertShippingProfileSQL, st.StoreID, now, currency); err != nil {
 		return err
 	}
 	_, submitID, err := s.d.KYC.SeedApproved(ctx, q, st.StoreID, st.KYC, now)

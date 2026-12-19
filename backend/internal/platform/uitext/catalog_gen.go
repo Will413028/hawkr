@@ -2240,6 +2240,24 @@ func (t Text) SellerSellerRequirement(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) SellerShippingRateKind(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "FLAT":
+			return "Flat per order", true
+		case "PER_ITEM":
+			return "First item plus each additional item", true
+		}
+	}
+	switch v {
+	case "FLAT":
+		return "每筆訂單固定", true
+	case "PER_ITEM":
+		return "第一件＋每多一件", true
+	}
+	return "", false
+}
+
 func (t Text) SellerStoreField(v string) (string, bool) {
 	switch v {
 	case "ADDRESS":

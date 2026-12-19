@@ -229,6 +229,7 @@ type ProductInput struct {
 	Hashtags    []string
 
 	LowStockThreshold *int32
+	ShippingProfileID *int64
 }
 
 type Product struct {
@@ -254,6 +255,7 @@ type Product struct {
 	UpdatedAt        time.Time
 
 	LowStockThreshold *int32
+	ShippingProfileID *int64
 
 	Version int64
 }

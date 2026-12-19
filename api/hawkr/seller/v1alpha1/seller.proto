@@ -76,19 +76,23 @@ service SellerAppService {
     option idempotency_level = IDEMPOTENT;
   }
 
-  // GetMyShippingFee 回傳呼叫者店家的運費設定；還沒設定時回 not_found。
-  // 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
-  rpc GetMyShippingFee(GetMyShippingFeeRequest) returns (GetMyShippingFeeResponse) {
+  rpc ListMyShippingProfiles(ListMyShippingProfilesRequest) returns (ListMyShippingProfilesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // SaveMyShippingFee 建立或覆寫呼叫者店家的運費設定。設定是店家的單例資源（沒有 Create，也沒有 ID）：店家還沒有設定時，
-  // 不帶 etag 的呼叫建立它；已經有設定時 etag 必填，沒帶 etag 回 already_exists、與目前的版本不符回 aborted，兩者的
-  // ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：保留輸入、顯示最新版本）。設定只有三個欄位且互相搭配（門檻
-  // 要大於 0 才有意義），所以整組覆寫、沒有 update_mask；內容與目前相同時不寫入，etag 不變。任何一欄不合法都不會寫入，
-  // 欄位錯誤逐欄位列在 BadRequest。不帶配送方式：出貨只有賣家自寄。
-  // 需要賣家能力 CAP_STOREFRONT_WRITE：停權與等待刪除的店家不能寫入。
-  rpc SaveMyShippingFee(SaveMyShippingFeeRequest) returns (SaveMyShippingFeeResponse);
+  rpc GetMyShippingProfile(GetMyShippingProfileRequest) returns (GetMyShippingProfileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc SaveMyShippingProfile(SaveMyShippingProfileRequest) returns (SaveMyShippingProfileResponse);
+
+  rpc DeleteMyShippingProfile(DeleteMyShippingProfileRequest) returns (DeleteMyShippingProfileResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc ListShippingZoneTemplates(ListShippingZoneTemplatesRequest) returns (ListShippingZoneTemplatesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // ListMyFollowers 列出追蹤呼叫者店家的買家，新到舊。
   rpc ListMyFollowers(ListMyFollowersRequest) returns (ListMyFollowersResponse) {
@@ -593,30 +597,84 @@ message CompleteMyStoreOnboardingResponse {
   Store store = 1;
 }
 
-message ShippingFeeSettings {
-  // 新台幣整數元，範圍為 0 以上；0 表示免運。
-  optional int64 flat_fee = 1 [(google.api.field_behavior) = REQUIRED];
-  // 新台幣整數元，範圍為 1 以上；未設定表示不提供免運。設定時 flat_fee 必須大於 0。
-  optional int64 free_shipping_threshold = 2;
-  // 必填，範圍為 1 到 7 天。
-  int32 handling_days = 3 [(google.api.field_behavior) = REQUIRED];
-  string etag = 4;
-  google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
-  google.protobuf.Timestamp update_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+enum ShippingRateKind {
+  SHIPPING_RATE_KIND_UNSPECIFIED = 0;
+  SHIPPING_RATE_KIND_FLAT = 1;
+  SHIPPING_RATE_KIND_PER_ITEM = 2;
 }
 
-message GetMyShippingFeeRequest {}
-
-message GetMyShippingFeeResponse {
-  ShippingFeeSettings settings = 1 [(google.api.field_behavior) = REQUIRED];
+message ShippingZoneMember {
+  string region_code = 1 [(google.api.field_behavior) = REQUIRED];
+  string administrative_area = 2;
+  string locality = 3;
 }
 
-message SaveMyShippingFeeRequest {
-  ShippingFeeSettings settings = 1 [(google.api.field_behavior) = REQUIRED];
+message ShippingRate {
+  ShippingRateKind kind = 1 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money amount = 2 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money additional_item_amount = 3;
+  google.type.Money free_shipping_threshold = 4;
 }
 
-message SaveMyShippingFeeResponse {
-  ShippingFeeSettings settings = 1;
+message ShippingZone {
+  string name = 1 [(google.api.field_behavior) = REQUIRED];
+  bool is_rest_of_world = 2;
+  repeated ShippingZoneMember members = 3;
+  ShippingRate rate = 4 [(google.api.field_behavior) = REQUIRED];
+  int32 handling_days = 5 [(google.api.field_behavior) = REQUIRED];
+  int32 transit_days_min = 6 [(google.api.field_behavior) = REQUIRED];
+  int32 transit_days_max = 7 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ShippingProfile {
+  string profile_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string name = 2 [(google.api.field_behavior) = REQUIRED];
+  bool is_default = 3;
+  repeated ShippingZone zones = 4;
+  string etag = 5;
+  int32 product_count = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ShippingZoneTemplate {
+  string key = 1;
+  repeated ShippingZoneMember members = 2;
+}
+
+message ListMyShippingProfilesRequest {}
+
+message ListMyShippingProfilesResponse {
+  repeated ShippingProfile profiles = 1;
+}
+
+message GetMyShippingProfileRequest {
+  string profile_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetMyShippingProfileResponse {
+  ShippingProfile profile = 1;
+}
+
+message SaveMyShippingProfileRequest {
+  ShippingProfile profile = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message SaveMyShippingProfileResponse {
+  ShippingProfile profile = 1;
+}
+
+message DeleteMyShippingProfileRequest {
+  string profile_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string etag = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message DeleteMyShippingProfileResponse {}
+
+message ListShippingZoneTemplatesRequest {}
+
+message ListShippingZoneTemplatesResponse {
+  repeated ShippingZoneTemplate templates = 1;
 }
 
 message ListMyFollowersRequest {

@@ -41,10 +41,12 @@ CREATE TABLE catalog.products (
     searchable_text    TEXT             NOT NULL DEFAULT '',
     content_version    BIGINT           NOT NULL DEFAULT 1,
     low_stock_threshold INTEGER,
+    shipping_profile_id BIGINT,
     created_at         TIMESTAMPTZ      NOT NULL,
     updated_at         TIMESTAMPTZ      NOT NULL,
     CONSTRAINT products_store_check CHECK (store_id > 0),
     CONSTRAINT products_version_check CHECK (content_version >= 1),
+    CONSTRAINT products_shipping_profile_check CHECK (shipping_profile_id IS NULL OR shipping_profile_id > 0),
     CONSTRAINT products_low_stock_check CHECK (low_stock_threshold IS NULL OR (low_stock_threshold >= 0 AND low_stock_threshold <= 9999)),
     CONSTRAINT products_title_check CHECK (char_length(title) >= 1 AND char_length(title) <= 100 AND title !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT products_description_check CHECK (jsonb_typeof(description) = 'array'),
@@ -56,6 +58,8 @@ CREATE TABLE catalog.products (
     CONSTRAINT products_counts_check CHECK (sales_count >= 0 AND favorite_count >= 0 AND review_count >= 0),
     CONSTRAINT products_rating_check CHECK (rating_average >= 0 AND rating_average <= 5 AND (review_count > 0 OR rating_average = 0))
 );
+
+CREATE INDEX products_shipping_profile_idx ON catalog.products (store_id, shipping_profile_id) WHERE shipping_profile_id IS NOT NULL;
 
 CREATE INDEX products_store_idx ON catalog.products (store_id, created_at DESC, id DESC) WHERE deleted_at IS NULL;
 CREATE INDEX products_category_idx ON catalog.products (category_id, id) WHERE deleted_at IS NULL AND status = 'ACTIVE';

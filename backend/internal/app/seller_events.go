@@ -25,6 +25,14 @@ func subscribeSellerRelay(bus *events.Bus, queue jobs.Enqueuer) {
 
 type sellerProducts struct{ catalog *catalog.Module }
 
+func (p sellerProducts) ProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error) {
+	return p.catalog.ShippingProfileUsage(ctx, storeID)
+}
+
+func (p sellerProducts) ReleaseProfile(ctx context.Context, storeID, profileID int64) error {
+	return p.catalog.ReleaseShippingProfile(ctx, storeID, profileID)
+}
+
 func (p sellerProducts) StoreIDs(ctx context.Context, productIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
 	stores, err := p.catalog.ProductStoreIDs(ctx, productIDs)
 	if err != nil {

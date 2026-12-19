@@ -22,6 +22,7 @@ type prepared struct {
 	skus       []model.SkuInput
 	tags       []hashtag.Tag
 	lowStock   *int32
+	profileID  *int64
 	confirmed  map[uuid.UUID]bool
 }
 
@@ -43,6 +44,12 @@ func prepare(in model.ProductInput) (prepared, error) {
 			return p, model.Invalid("LowStockThreshold", model.ReasonOutOfRange)
 		}
 		p.lowStock = t
+	}
+	if id := in.ShippingProfileID; id != nil {
+		if *id <= 0 {
+			return p, model.Invalid("ShippingProfileID", model.ReasonInvalid)
+		}
+		p.profileID = id
 	}
 
 	var err error

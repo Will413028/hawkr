@@ -26,7 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/profile"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/purge"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/shipfee"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/shipprofile"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/views"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -78,30 +78,31 @@ type Deps struct {
 
 	Registry Registry
 
-	ProductStores ProductStores
-	Now           func() time.Time
-	StoreCode     func(now time.Time) (int64, error)
-	Logger        *slog.Logger
-	Calendar      Calendar
-	ContentMatch  ContentMatch
-	Audit         *adminaudit.Log
+	ProductStores   ProductStores
+	ProfileProducts ProfileProducts
+	Now             func() time.Time
+	StoreCode       func(now time.Time) (int64, error)
+	Logger          *slog.Logger
+	Calendar        Calendar
+	ContentMatch    ContentMatch
+	Audit           *adminaudit.Log
 }
 
 type Module struct {
-	onboarding *onboarding.Service
-	profile    *profile.Service
-	suspension *suspension.Service
-	closing    *closing.Service
-	governance *governance.Service
-	measure    *measure.Service
-	kyc        *kyc.Service
-	payout     *payout.Service
-	purge      *purge.Service
-	prospect   *prospect.Service
-	views      *views.Service
-	block      *block.Service
-	shipFee    *shipfee.Service
-	devSeed    *devseed.Service
+	onboarding  *onboarding.Service
+	profile     *profile.Service
+	suspension  *suspension.Service
+	closing     *closing.Service
+	governance  *governance.Service
+	measure     *measure.Service
+	kyc         *kyc.Service
+	payout      *payout.Service
+	purge       *purge.Service
+	prospect    *prospect.Service
+	views       *views.Service
+	block       *block.Service
+	shipProfile *shipprofile.Service
+	devSeed     *devseed.Service
 }
 
 func New(d Deps) *Module {
@@ -110,6 +111,9 @@ func New(d Deps) *Module {
 	}
 	if d.Now == nil {
 		panic("seller: Now is required")
+	}
+	if d.ProfileProducts == nil {
+		d.ProfileProducts = unconfiguredProfileProducts{}
 	}
 	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
@@ -148,10 +152,10 @@ func New(d Deps) *Module {
 		prospect: prospect.New(prospect.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Now: d.Now,
 		}),
-		block:   block.New(block.Deps{DB: d.DB, Now: d.Now}),
-		shipFee: shipfee.New(shipfee.Deps{DB: d.DB, Now: d.Now}),
-		views:   views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),
-		devSeed: devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
+		block:       block.New(block.Deps{DB: d.DB, Now: d.Now}),
+		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Products: d.ProfileProducts, Now: d.Now}),
+		views:       views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),
+		devSeed:     devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
 	}
 }
 

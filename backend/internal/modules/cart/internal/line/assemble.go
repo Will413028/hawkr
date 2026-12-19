@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -28,6 +29,7 @@ func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []u
 	}
 	var out model.Cart
 	index := map[int64]int{}
+	quoteLines := map[int64][]seller.ShippingQuoteLine{}
 	for _, l := range lines {
 		v := model.LineView{Line: l}
 		snap, ok := snaps[l.SkuID]
@@ -53,6 +55,9 @@ func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []u
 		if chosen[l.SkuID] && v.Purchase.Status == catalog.PurchaseOK {
 			g.SelectedSubtotal += snap.Price * int64(l.Quantity)
 			g.ShippingFee = &model.ShippingFeePreview{}
+			quoteLines[snap.StoreID] = append(quoteLines[snap.StoreID], seller.ShippingQuoteLine{
+				ProductID: snap.ProductID, ShippingProfileID: snap.ShippingProfileID, Quantity: l.Quantity, Subtotal: snap.Price * int64(l.Quantity),
+			})
 		}
 	}
 	for i := range out.Groups {
@@ -60,7 +65,7 @@ func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []u
 		if g.ShippingFee == nil {
 			continue
 		}
-		preview, err := s.preview(ctx, g.StoreID, g.SelectedSubtotal)
+		preview, err := s.preview(ctx, g.StoreID, quoteLines[g.StoreID])
 		if err != nil {
 			return model.Cart{}, err
 		}
@@ -89,17 +94,13 @@ func quantityLimit(loc uitext.Locale, p catalog.Purchase) (int32, *uitext.Messag
 	return maxQuantity, &message
 }
 
-func (s *Service) preview(ctx context.Context, storeID, subtotal int64) (model.ShippingFeePreview, error) {
-	settings, err := s.d.Stores.ShippingFee(ctx, storeID)
-	if e := (*apperr.Error)(nil); errors.As(err, &e) && e.Reason == apperr.ReasonShippingFeeNotConfigured {
+func (s *Service) preview(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine) (model.ShippingFeePreview, error) {
+	quote, err := s.d.Stores.QuoteStoreShippingFee(ctx, storeID, lines, postaladdr.Address{RegionCode: postaladdr.SellerRegion})
+	if e := (*apperr.Error)(nil); errors.As(err, &e) && (e.Reason == apperr.ReasonShippingFeeNotConfigured || e.Reason == apperr.ReasonDestinationNotServed) {
 		return model.ShippingFeePreview{}, nil
 	}
 	if err != nil {
 		return model.ShippingFeePreview{}, err
 	}
-	quote, err := seller.QuoteShippingFee(uitext.LocaleFrom(ctx), settings.Rule, subtotal)
-	if err != nil {
-		return model.ShippingFeePreview{}, err
-	}
-	return model.ShippingFeePreview{Configured: true, Fee: quote.Fee}, nil
+	return model.ShippingFeePreview{Configured: true, Fee: quote.Total}, nil
 }
