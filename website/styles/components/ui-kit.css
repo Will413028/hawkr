@@ -1061,7 +1061,7 @@ body[data-hk-overlay-open="true"] .tsqd-open-btn-container {
 	color: var(--hkui-foreground-soft);
 }
 .hkui-login__hint--error {
-	color: var(--hkui-danger);
+	color: var(--hkui-danger-text);
 }
 
 
