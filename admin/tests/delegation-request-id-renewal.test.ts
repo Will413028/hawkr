@@ -99,8 +99,8 @@ function failFirstOnNetwork(
 	};
 }
 
-function nowPlus(seconds: number) {
-	return timestampFromDate(new Date(Date.now() + seconds * 1000));
+function at(base: number, seconds: number) {
+	return timestampFromDate(new Date(base + seconds * 1000));
 }
 
 function preflight() {
@@ -146,6 +146,7 @@ function startRig(
 	rig.transport = createRouterTransport(({ service }) => {
 		service(DelegationAdminService, {
 			startDelegation: (req) => {
+				const base = Date.now();
 				rig.starts.push(req.requestId);
 				const fail = failures[attempt++];
 				if (fail && !viaNetwork) throw fail();
@@ -154,8 +155,8 @@ function startRig(
 						reason: req.reason,
 						caseReference: req.caseReference,
 						capabilities: req.capabilities,
-						issueTime: nowPlus(0),
-						expireTime: nowPlus(req.ttlSeconds ?? 600),
+						issueTime: at(base, 0),
+						expireTime: at(base, req.ttlSeconds ?? 600),
 					}),
 				};
 			},
@@ -205,17 +206,15 @@ async function fillAndStart(rig: StartRig) {
 	return view;
 }
 
-test("暖機：第一次載入整串 client 模組可能很慢，不計入下面各案的等待時限", async () => {
+test("伺服器核發的 session 時間不受測試時鐘走動影響：每次讀時鐘前進 7ms 仍完成導向", async (t) => {
+	const realNow = Date.now;
+	let tick = 0;
 	const rig = startRig([]);
 	await fillAndStart(rig);
+	t.mock.method(Date, "now", () => realNow() + 7 * tick++);
 	await click("建立工作階段");
-	const deadline = Date.now() + 60000;
-	while (rig.navigated.length === 0 && Date.now() < deadline) {
-		await React.act(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 5));
-		});
-	}
-	assert.equal(rig.navigated.length, 1);
+	await until(() => rig.navigated.length === 1, "導向");
+	assert.deepEqual(rig.navigated, [HANDOFF]);
 });
 
 test("只有 create 權限（讀取摘要與列表都 PERMISSION_DENIED）也能完成 start、換交接網址、導向", async () => {
