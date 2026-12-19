@@ -206,6 +206,15 @@
       "new": "\treturn true, nil\n",
       "test": "internal/app ^TestActivationReadsSellerShippingProfiles$",
       "why": "接線不讀 seller 的預設設定檔，上架檢查形同虛設（取代 b3-2b 舊測試名）。"
+    },
+    {
+      "id": "update-checks-profile-after-locking-the-product",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/product.go",
+      "old": "\t\tif err := s.checkProfile(ctx, storeID, p.profileID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tcur, err := s.lock(ctx, q, storeID, productID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n",
+      "new": "\t\tcur, err := s.lock(ctx, q, storeID, productID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.checkProfile(ctx, storeID, p.profileID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+      "test": "internal/modules/catalog ^TestProductShippingProfileMustBelongToTheSameStore$",
+      "why": "Update 先鎖商品列才檢查設定檔（FOR SHARE），鎖順序與刪除端相反；鎖順序檢查器（testdb）會在該測試的 Update 呼叫上失敗（失敗訊息：鎖順序倒退）。前提是該測試有走 Update 路徑，若沒有，CI 會顯示存活。"
     }
   ]
 }

@@ -195,9 +195,6 @@
     "shipping_fee.members_overlap": {
       "message": "Destinations in one profile cannot overlap."
     },
-    "shipping_fee.not_configured": {
-      "message": "This store has no shipping profile yet."
-    },
     "shipping_fee.profile_limit": {
       "message": "A store can have at most 20 shipping profiles."
     },

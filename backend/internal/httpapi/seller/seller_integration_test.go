@@ -82,6 +82,12 @@ func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, e
 	return nil, nil
 }
 
+func (noProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
+	return map[int64]int64{}, nil
+}
+
+func (noProducts) ReleaseProfile(context.Context, int64, int64) error { return nil }
+
 type fixture struct {
 	app       sellerconnect.SellerAppServiceClient
 	other     sellerconnect.SellerAppServiceClient
@@ -158,7 +164,7 @@ func setup(t *testing.T) *fixture {
 	payments := payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	m := seller.New(seller.Deps{
 		DB: d, Events: bus, Jobs: queue, Identity: id, Media: newStagedMedia(), Orders: o, KYCMAC: kycMAC,
-		ProductStores: noProducts{}, Registry: registry, Now: time.Now, Logger: log,
+		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: registry, Now: time.Now, Logger: log,
 		Payment: payments,
 	})
 	images, err := rpc.NewImages("https://media.example.test")

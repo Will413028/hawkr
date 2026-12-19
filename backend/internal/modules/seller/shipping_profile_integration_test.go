@@ -139,7 +139,8 @@ func TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore(t *testi
 	ctx := context.Background()
 	in := func(id int64) SaveShippingProfileInput { return profileInput(id, "一般", true, twZone("台灣", 60)) }
 	_, unapproved := f.open(t)
-	if _, err := f.module.SaveShippingProfile(ctx, in(unapproved.StoreID)); err != nil {
+	created, err := f.module.SaveShippingProfile(ctx, in(unapproved.StoreID))
+	if err != nil {
 		t.Fatalf("尚未完成收款開通仍可設定運費：%v", err)
 	}
 	_, suspended := f.exposable(t)
@@ -159,8 +160,6 @@ func TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore(t *testi
 	if profiles, err := f.module.ShippingProfiles(ctx, other.StoreID); err != nil || len(profiles) != 0 {
 		t.Fatalf("另一家店不能有設定：%+v %v", profiles, err)
 	}
-	created, err := f.module.SaveShippingProfile(ctx, in(unapproved.StoreID))
-	must(t, err)
 	if _, err := f.module.ShippingProfile(ctx, other.StoreID, created.ID); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不能讀別家店的設定檔：%v", err)
 	}

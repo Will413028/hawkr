@@ -275,10 +275,6 @@
       "message": "同一個設定檔內，涵蓋地區不能重複或互相包含。",
       "description": "運送設定：同設定檔內的成員重疊。"
     },
-    "shipping_fee.not_configured": {
-      "message": "這家店還沒有設定運送設定檔。",
-      "description": "報價：店家沒有預設運送設定檔，不給預設值。"
-    },
     "shipping_fee.profile_limit": {
       "message": "運送設定檔最多 20 個。",
       "description": "運送設定：店家的設定檔數量已達上限。"

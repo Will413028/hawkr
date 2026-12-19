@@ -876,14 +876,6 @@ func ShippingFeeMembersOverlap(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "同一個設定檔內，涵蓋地區不能重複或互相包含。", Locale: uitext.ZhTW}
 }
 
-func ShippingFeeNotConfigured(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This store has no shipping profile yet.", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這家店還沒有設定運送設定檔。", Locale: uitext.ZhTW}
-}
-
 func ShippingFeeProfileLimit(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

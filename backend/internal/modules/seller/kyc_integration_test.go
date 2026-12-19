@@ -1004,7 +1004,7 @@ func TestStartupChecksThatEveryKeyReferencedByTheDatabaseIsConfigured(t *testing
 	modWith := func(macSpec string) *Module {
 		mac, err := seal.ParseMAC(macSpec)
 		must(t, err)
-		return New(Deps{DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: f.media, Orders: f.orders, KYCMAC: mac, ProductStores: f.products, Registry: f.registry, Payment: f.payments,
+		return New(Deps{DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: f.media, Orders: f.orders, KYCMAC: mac, ProductStores: f.products, ProfileProducts: f.products, Registry: f.registry, Payment: f.payments,
 			Now: func() time.Time { return f.now }, StoreCode: func(time.Time) (int64, error) { return 0, errors.New("unused") }})
 	}
 	oldMAC := "test1:" + b64("test-kyc-hash-hmac-key-000000001")
@@ -1877,7 +1877,7 @@ func TestKYCDocumentRejectsAPublicTokenWithTheMediaVisibilityMismatch(t *testing
 	fake := media.NewFake()
 	fake.Staged = map[string]media.Visibility{"public-doc": media.VisibilityPublic, "secure-doc": media.VisibilitySecure}
 	m := New(Deps{
-		DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: fake, Orders: f.orders, KYCMAC: sealtest.MAC(t), Payment: f.payments, ProductStores: f.products, Registry: f.registry,
+		DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: fake, Orders: f.orders, KYCMAC: sealtest.MAC(t), Payment: f.payments, ProductStores: f.products, ProfileProducts: f.products, Registry: f.registry,
 		Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	in := companyDraft(accountID, taxIDOne)

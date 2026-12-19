@@ -14,6 +14,9 @@ import {
 	catalogPublicMethod,
 	couponMethod,
 	fulfillConnect,
+	GET_MY_SHIPPING_PROFILE_URL,
+	LIST_MY_SHIPPING_PROFILES_URL,
+	LIST_SHIPPING_ZONE_TEMPLATES_URL,
 	type MockStore,
 	mockBuyerAddresses,
 	mockChatConversations,
@@ -37,6 +40,7 @@ const PRODUCT_ID = "500";
 const ORDER_NO = "HK-ROUTE-SMOKE";
 const CASE_NO = "AS-ROUTE-SMOKE";
 const COUPON_ID = "900";
+const SHIPPING_PROFILE_ID = "700";
 
 type UserRole = Exclude<DynamicRouteAccess, "public">;
 type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -460,6 +464,53 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		},
 	},
 	{
+		id: "seller-shipping-profile-edit",
+		pattern: "/seller-center/me/shipping/[profileId]",
+		role: "seller",
+		url: `/seller-center/me/shipping/${SHIPPING_PROFILE_ID}`,
+		pathname: `/seller-center/me/shipping/${SHIPPING_PROFILE_ID}`,
+		mocks: [],
+		async setup(page) {
+			const profile = {
+				profileId: SHIPPING_PROFILE_ID,
+				name: "路由測試運送設定檔",
+				isDefault: true,
+				etag: "1",
+				productCount: 0,
+				zones: [
+					{
+						name: "台灣",
+						isRestOfWorld: false,
+						handlingDays: 3,
+						transitDaysMin: 1,
+						transitDaysMax: 3,
+						members: [
+							{ regionCode: "TW", administrativeArea: "", locality: "" },
+						],
+						rate: {
+							kind: "SHIPPING_RATE_KIND_FLAT",
+							amount: { currencyCode: "TWD", units: "60" },
+						},
+					},
+				],
+			};
+			await page.route(GET_MY_SHIPPING_PROFILE_URL, (route) =>
+				fulfillConnect(route, { profile }),
+			);
+			await page.route(LIST_MY_SHIPPING_PROFILES_URL, (route) =>
+				fulfillConnect(route, { profiles: [profile] }),
+			);
+			await page.route(LIST_SHIPPING_ZONE_TEMPLATES_URL, (route) =>
+				fulfillConnect(route, { templates: [] }),
+			);
+		},
+		requiredRequests: [],
+		async assertVisible(page) {
+			await assertHeading(page, "路由測試運送設定檔");
+			await assertText(page, "台灣");
+		},
+	},
+	{
 		id: "seller-message-thread",
 		pattern: "/seller-center/messages/[targetId]",
 		role: "seller",
@@ -830,7 +881,7 @@ test.describe("authenticated protected dynamic route smoke", {
 				entry.access !== "account",
 		).map(({ access, pattern }) => ({ role: access, pattern }));
 		const covered = ROUTE_CASES.map(({ role, pattern }) => ({ role, pattern }));
-		expect(covered).toHaveLength(15);
+		expect(covered).toHaveLength(16);
 		expect(covered).toEqual(expected);
 	});
 

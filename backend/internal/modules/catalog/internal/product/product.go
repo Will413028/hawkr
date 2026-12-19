@@ -137,6 +137,9 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 		if err := s.confirmImages(ctx, uploader, &p); err != nil {
 			return err
 		}
+		if err := s.checkProfile(ctx, storeID, p.profileID); err != nil {
+			return err
+		}
 		cur, err := s.lock(ctx, q, storeID, productID)
 		if err != nil {
 			return err
@@ -149,9 +152,6 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 			return err
 		}
 		if err := checkCurrency(currency, p.skus); err != nil {
-			return err
-		}
-		if err := s.checkProfile(ctx, storeID, p.profileID); err != nil {
 			return err
 		}
 		if model.ProductStatus(cur.Status) == model.StatusActive && len(p.gallery) == 0 {

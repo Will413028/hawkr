@@ -151,7 +151,7 @@ func (s *Service) Quote(ctx context.Context, storeID int64, lines []model.QuoteL
 	q := store.New(s.d.DB.Conn(ctx))
 	defaultID, err := q.DefaultShippingProfileID(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ShippingQuote{}, apperr.FailedPrecondition("%s", sellertext.ShippingFeeNotConfigured(l)).WithReason(apperr.ReasonShippingFeeNotConfigured)
+		return model.ShippingQuote{}, apperr.FailedPrecondition("the store has no default shipping profile").WithReason(apperr.ReasonShippingFeeNotConfigured)
 	}
 	if err != nil {
 		return model.ShippingQuote{}, err
@@ -372,13 +372,13 @@ func (s *Service) Delete(ctx context.Context, storeID, profileID, expectedVersio
 		if existing.IsDefault {
 			return apperr.FailedPrecondition("%s", sellertext.ShippingFeeDefaultRequired(uitext.LocaleFrom(ctx)))
 		}
-		if err := s.d.Products.ReleaseProfile(ctx, storeID, profileID); err != nil {
-			return err
-		}
 		if err := q.DeleteShippingZones(ctx, profileID); err != nil {
 			return err
 		}
-		return q.DeleteShippingProfile(ctx, store.DeleteShippingProfileParams{StoreID: storeID, ProfileID: profileID})
+		if err := q.DeleteShippingProfile(ctx, store.DeleteShippingProfileParams{StoreID: storeID, ProfileID: profileID}); err != nil {
+			return err
+		}
+		return s.d.Products.ReleaseProfile(ctx, storeID, profileID)
 	})
 }
 

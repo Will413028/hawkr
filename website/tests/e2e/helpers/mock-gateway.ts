@@ -104,6 +104,7 @@ export const GET_MY_PAYMENT_ACCOUNT_URL = sellerMethod("GetMyPaymentAccount");
 export const LIST_MY_SHIPPING_PROFILES_URL = sellerMethod(
 	"ListMyShippingProfiles",
 );
+export const GET_MY_SHIPPING_PROFILE_URL = sellerMethod("GetMyShippingProfile");
 export const SAVE_MY_SHIPPING_PROFILE_URL = sellerMethod(
 	"SaveMyShippingProfile",
 );
