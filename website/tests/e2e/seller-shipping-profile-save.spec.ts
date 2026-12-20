@@ -3,6 +3,7 @@ import {
 	CREATE_MY_SHIPPING_PROFILE_URL,
 	connectRequestMessage,
 	fulfillConnect,
+	LIST_MY_SHIPPING_OPTIONS_URL,
 	LIST_MY_SHIPPING_PROFILES_URL,
 	LIST_SHIPPING_ZONE_TEMPLATES_URL,
 	type MockStore,
@@ -33,6 +34,11 @@ test.describe("seller shipping profile create", { tag: ["@ui"] }, () => {
 		await page.route(LIST_MY_SHIPPING_PROFILES_URL, (route) => {
 			void fulfillConnect(route, { profiles: [] });
 		});
+		await page.route(LIST_MY_SHIPPING_OPTIONS_URL, (route) => {
+			void fulfillConnect(route, {
+				options: [{ optionId: "1", name: "標準運費", etag: "1", zoneCount: 0 }],
+			});
+		});
 		await page.route(LIST_SHIPPING_ZONE_TEMPLATES_URL, (route) => {
 			void fulfillConnect(route, { templates: [] });
 		});
@@ -59,17 +65,27 @@ test.describe("seller shipping profile create", { tag: ["@ui"] }, () => {
 		const profile = saved[0] as {
 			name: string;
 			isDefault: boolean;
+			handlingDays: number;
 			zones: {
 				members: { regionCode: string }[];
-				rate: { amount: { currencyCode: string; units: string } };
+				rates: {
+					optionId: string;
+					amount: { currencyCode: string; units: string };
+					transitDaysMin: number;
+					transitDaysMax: number;
+				}[];
 			}[];
 		};
 		expect(profile.name).toBe("標準運送");
 		expect(profile.isDefault).toBe(true);
 		expect(profile.zones[0]?.members[0]?.regionCode).toBe("TW");
-		expect(profile.zones[0]?.rate.amount).toMatchObject({
-			currencyCode: "TWD",
-			units: "60",
+		expect(profile.handlingDays).toBe(3);
+		expect(profile.zones[0]?.rates).toHaveLength(1);
+		expect(profile.zones[0]?.rates[0]).toMatchObject({
+			optionId: "1",
+			amount: { currencyCode: "TWD", units: "60" },
+			transitDaysMin: 1,
+			transitDaysMax: 3,
 		});
 	});
 });

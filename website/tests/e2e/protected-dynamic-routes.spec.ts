@@ -519,7 +519,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		async assertVisible(page) {
 			await assertHeading(page, "路由測試運送設定檔");
 			await assertText(page, "台灣");
-			await assertText(page, "標準運費");
+			await assertText(page, "標準運費　每筆訂單 NT$ 60 · 1–3 天");
 		},
 	},
 	{

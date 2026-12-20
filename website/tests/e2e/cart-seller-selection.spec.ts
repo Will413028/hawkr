@@ -430,7 +430,10 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 	await expect(
 		seller(page, FARM).getByRole("radio", { name: "標準運費 NT$ 60" }),
 	).toBeChecked();
-	await seller(page, FARM).getByRole("radio", { name: "快遞 NT$ 150" }).check();
+	await seller(page, FARM).getByRole("radio", { name: "快遞 NT$ 150" }).click();
+	await expect(
+		seller(page, FARM).getByRole("radio", { name: "快遞 NT$ 150" }),
+	).toBeChecked();
 	await expect(page.locator('[data-shipping-segment="amount"]')).toHaveText(
 		"・運費 NT$ 150",
 	);
@@ -439,7 +442,10 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 	]);
 	await seller(page, FARM)
 		.getByRole("radio", { name: "標準運費 NT$ 60" })
-		.check();
+		.click();
+	await expect(
+		seller(page, FARM).getByRole("radio", { name: "標準運費 NT$ 60" }),
+	).toBeChecked();
 	await expect(page.locator('[data-shipping-segment="amount"]')).toHaveText(
 		"・運費 NT$ 60",
 	);
