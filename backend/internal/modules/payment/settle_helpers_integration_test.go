@@ -323,8 +323,10 @@ func (f *chargeFixture) awaitAdvisoryWaiter(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
 	_, err := f.db.Conn(ctx).Exec(ctx, `DO $$ BEGIN
+PERFORM pg_stat_clear_snapshot();
 WHILE NOT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory') LOOP
   PERFORM pg_sleep(0.005);
+  PERFORM pg_stat_clear_snapshot();
 END LOOP;
 END $$`)
 	must(t, err)
