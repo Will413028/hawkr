@@ -86,8 +86,6 @@ func (noProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) 
 	return map[int64]int64{}, nil
 }
 
-func (noProducts) ReleaseProfile(context.Context, int64, int64) error { return nil }
-
 type fixture struct {
 	app       sellerconnect.SellerAppServiceClient
 	other     sellerconnect.SellerAppServiceClient
@@ -531,7 +529,7 @@ func TestGetMyOnboardingShippingFeeTaskDoesNotChangeComplete(t *testing.T) {
 	if shippingTask == nil || shippingTask.GetState() != pb.OnboardingTaskState_ONBOARDING_TASK_STATE_ACTION_REQUIRED || shippingTask.GetAction() != pb.OnboardingAction_ONBOARDING_ACTION_EDIT_SHIPPING_FEE || first.Msg.GetComplete() {
 		t.Fatalf("before save: task=%+v complete=%v", shippingTask, first.Msg.GetComplete())
 	}
-	_, err = f.app.SaveMyShippingProfile(ctx, connect.NewRequest(&pb.SaveMyShippingProfileRequest{Profile: twShippingProfile("一般", true, 60)}))
+	_, err = f.app.CreateMyShippingProfile(ctx, connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: twShippingProfile("一般", true, 60)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -573,7 +571,7 @@ func TestShippingProfilesRoundTripThroughTheAPI(t *testing.T) {
 	if err != nil || len(empty.Msg.GetProfiles()) != 0 {
 		t.Fatalf("尚未設定要回空清單：%+v %v", empty, err)
 	}
-	saved, err := f.app.SaveMyShippingProfile(ctx, connect.NewRequest(&pb.SaveMyShippingProfileRequest{Profile: twShippingProfile("一般", true, 60)}))
+	saved, err := f.app.CreateMyShippingProfile(ctx, connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: twShippingProfile("一般", true, 60)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -585,13 +583,24 @@ func TestShippingProfilesRoundTripThroughTheAPI(t *testing.T) {
 	if err != nil || read.Msg.GetProfile().GetName() != "一般" {
 		t.Fatalf("read = %+v %v", read, err)
 	}
+	edit := twShippingProfile("一般", true, 80)
+	edit.ProfileId = got.GetProfileId()
+	_, err = f.app.UpdateMyShippingProfile(ctx, connect.NewRequest(&pb.UpdateMyShippingProfileRequest{Profile: edit}))
+	wantCode(t, err, connect.CodeInvalidArgument, "")
+	edit.Etag = got.GetEtag()
+	updated, err := f.app.UpdateMyShippingProfile(ctx, connect.NewRequest(&pb.UpdateMyShippingProfileRequest{Profile: edit}))
+	if err != nil || updated.Msg.GetProfile().GetEtag() != "2" || updated.Msg.GetProfile().GetZones()[0].GetRate().GetAmount().GetUnits() != 80 {
+		t.Fatalf("updated = %+v %v", updated, err)
+	}
+	_, err = f.app.UpdateMyShippingProfile(ctx, connect.NewRequest(&pb.UpdateMyShippingProfileRequest{Profile: edit}))
+	wantCode(t, err, connect.CodeAborted, "")
 	overlap := twShippingProfile("重疊", false, 60)
 	overlap.Zones = append(overlap.Zones, &pb.ShippingZone{
 		Name: "離島", HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3,
 		Members: []*pb.ShippingZoneMember{{RegionCode: "TW", AdministrativeArea: "10016"}},
 		Rate:    &pb.ShippingRate{Kind: pb.ShippingRateKind_SHIPPING_RATE_KIND_FLAT, Amount: &moneypb.Money{CurrencyCode: "TWD", Units: 200}},
 	})
-	_, err = f.app.SaveMyShippingProfile(ctx, connect.NewRequest(&pb.SaveMyShippingProfileRequest{Profile: overlap}))
+	_, err = f.app.CreateMyShippingProfile(ctx, connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: overlap}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
 	tpl, err := f.app.ListShippingZoneTemplates(ctx, connect.NewRequest(&pb.ListShippingZoneTemplatesRequest{}))
 	if err != nil || len(tpl.Msg.GetTemplates()) != 1 || len(tpl.Msg.GetTemplates()[0].GetMembers()) != 6 {

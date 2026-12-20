@@ -495,8 +495,8 @@ func (m *Module) ShippingProfileUsage(ctx context.Context, storeID int64) (map[i
 	return m.product.ProfileUsage(ctx, storeID)
 }
 
-func (m *Module) ReleaseShippingProfile(ctx context.Context, storeID, profileID int64) error {
-	return m.product.ReleaseProfile(ctx, storeID, profileID)
+func (m *Module) OnShippingProfileDeleted(ctx context.Context, e seller.ShippingProfileDeleted) error {
+	return m.product.ReleaseProfile(ctx, e.StoreID, e.ProfileID)
 }
 
 func (m *Module) ProductStoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {

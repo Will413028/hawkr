@@ -12,6 +12,7 @@ import {
 	mapSort,
 	normaliseCategorySelections,
 } from "@/lib/market/listFilters";
+import { formatPriceFilterRange } from "@/lib/market/price-filter-currency";
 
 const SORT_OPTIONS: Array<{ value: string; sort: ProductSort }> = [
 	{ value: "推薦", sort: ProductSort.RELEVANCE },
@@ -220,14 +221,17 @@ export function deriveMarketListView(
 		});
 	}
 	if (currentPriceMin || currentPriceMax) {
-		const value = `${currentPriceMin ? `NT$ ${currentPriceMin}` : "NT$ 0"} – ${
-			currentPriceMax ? `NT$ ${currentPriceMax}` : "不限"
-		}`;
+		const priceRange = {
+			min: currentPriceMin,
+			max: currentPriceMax,
+			noMax: "不限",
+		};
 		appliedChips.push({
 			key: "price",
 			kind: "price",
 			label: "價格",
-			value,
+			value: formatPriceFilterRange(priceRange, ""),
+			priceRange,
 			href: buildHref({ priceMin: undefined, priceMax: undefined }),
 			ariaLabel: "移除價格範圍",
 		});

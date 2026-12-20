@@ -2,6 +2,7 @@ import {
 	currencyDecimals,
 	MoneyError,
 	type MoneyValue,
+	minorToMoney,
 	moneyToMinor,
 	moneyToNumber,
 } from "@hawkr/api/proto/money";
@@ -13,6 +14,21 @@ function wholeUnits(money: MoneyValue): MoneyValue {
 		);
 	}
 	return money;
+}
+
+export function isWholeUnitCurrency(currency: string): boolean {
+	try {
+		return currencyDecimals(currency) === 0;
+	} catch {
+		return false;
+	}
+}
+
+export function minorToWholeMoney(
+	currency: string,
+	minor: bigint | number,
+): MoneyValue {
+	return wholeUnits(minorToMoney(currency, minor));
 }
 
 export function minorUnits(money: MoneyValue): bigint {

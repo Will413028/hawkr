@@ -1,6 +1,6 @@
 import {
 	listProducts,
-	type ProductCard,
+	type ProductCardPage,
 	type ProductListFilter,
 	searchProducts,
 	toProductCard,
@@ -14,6 +14,7 @@ import type { MarketProductItem } from "./types";
 export interface MarketTokenPage {
 	products: MarketProductItem[];
 	nextPageToken: string;
+	priceFilterCurrencyCode?: string;
 }
 
 function toListFilter(params: MarketFetchParams): ProductListFilter {
@@ -31,7 +32,7 @@ async function fetchCards(
 	pageToken: string,
 	signal: AbortSignal | undefined,
 	transport: PublicTransportOptions,
-): Promise<{ items: ProductCard[]; nextPageToken: string }> {
+): Promise<ProductCardPage> {
 	if (params.followedStores) {
 		const res = await buyerAppClient().listFollowedStoreProducts(
 			{ pageSize, pageToken },
@@ -77,5 +78,6 @@ export async function fetchMarketTokenPage({
 	return {
 		products: page.items.map(productCardToItem),
 		nextPageToken: page.nextPageToken,
+		priceFilterCurrencyCode: page.priceFilterCurrencyCode,
 	};
 }

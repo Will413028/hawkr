@@ -19,13 +19,13 @@
    "why": "入帳幣別 CHECK 少了記帳表的 USD；變紅的行是 !slices.Equal(got, wantBooking)。"
   },
   {
-   "id": "generated-money-table-accepts-usd",
+   "id": "generated-booking-table-wrong-usd-exponent",
    "stack": "ts-package:hawkr-api-ts",
    "file": "packages/hawkr-api-ts/src/proto/money.gen.ts",
-   "old": "\t\"TWD\",\n];",
-   "new": "\t\"TWD\",\n\t\"USD\",\n];",
-   "test": "tests/money.test.ts 收件幣別與後端 accepted 表逐一相同，記帳表獨有的幣別不收",
-   "why": "生成的收件幣別表多收 USD；變紅的行是 expect([...ACCEPTED_CURRENCIES].sort()).toEqual(accepted)。"
+   "old": "\t[\"USD\", 2],",
+   "new": "\t[\"USD\", 0],",
+   "test": "tests/money.test.ts 記帳表的每個幣別，小數位都與生成的表相同，且沒有多出來的幣別",
+   "why": "生成的記帳表把 USD 的小數位寫成 0；變紅的行是 expect(new Map(BOOKING_DECIMALS)).toEqual(booking)。收件幣別表沒有消費端，2b5 design-review 已從生成器移除，原本鎖它的測試與這個 mutant 的目標一併改指向記帳表。"
   }
  ]
 }

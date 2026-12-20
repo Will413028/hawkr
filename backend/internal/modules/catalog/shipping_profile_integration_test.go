@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -20,7 +21,7 @@ func (f *productFixture) extraProfile(storeID int64, name string) int64 {
 	in := sellerfixture.DefaultShippingProfile(storeID)
 	in.Name, in.IsDefault = name, false
 	in.Zones[0].Rate = shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 300}
-	saved, err := sellers.SaveShippingProfile(f.ct, in)
+	saved, err := sellers.CreateShippingProfile(f.ct, in)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -73,7 +74,7 @@ func withProfile(in ProductInput, id int64) ProductInput {
 	return in
 }
 
-func TestShippingProfileUsageCountsLiveProductsAndReleaseFallsBackToDefault(t *testing.T) {
+func TestShippingProfileUsageCountsLiveProductsAndTheDeletedEventFallsBackToDefault(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
@@ -86,7 +87,7 @@ func TestShippingProfileUsageCountsLiveProductsAndReleaseFallsBackToDefault(t *t
 	if err != nil || usage[profile] != 2 || len(usage) != 1 {
 		t.Fatalf("usage = %v %v", usage, err)
 	}
-	if err := f.m.ReleaseShippingProfile(f.ct, storeID, profile); err != nil {
+	if err := f.m.OnShippingProfileDeleted(f.ct, seller.ShippingProfileDeleted{StoreID: storeID, ProfileID: profile}); err != nil {
 		t.Fatal(err)
 	}
 	usage, err = f.m.ShippingProfileUsage(f.ct, storeID)

@@ -20,7 +20,7 @@ const emptyMarketData = {
 	trendingHashtags: [],
 };
 
-test("market price range derives numeric bounds and a Taiwan-dollar chip", () => {
+test("market price range derives numeric bounds and a price chip that waits for the server currency", () => {
 	const view = deriveMarketListView(
 		{ priceMin: "100", priceMax: "500", tab: "nearby" },
 		emptyMarketData,
@@ -35,7 +35,8 @@ test("market price range derives numeric bounds and a Taiwan-dollar chip", () =>
 			key: "price",
 			kind: "price",
 			label: "價格",
-			value: "NT$ 100 – NT$ 500",
+			value: "100 – 500",
+			priceRange: { min: "100", max: "500", noMax: "不限" },
 			href: "/market/products?tab=nearby",
 			ariaLabel: "移除價格範圍",
 		},

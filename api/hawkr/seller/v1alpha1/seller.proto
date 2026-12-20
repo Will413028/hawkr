@@ -84,7 +84,9 @@ service SellerAppService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  rpc SaveMyShippingProfile(SaveMyShippingProfileRequest) returns (SaveMyShippingProfileResponse);
+  rpc CreateMyShippingProfile(CreateMyShippingProfileRequest) returns (CreateMyShippingProfileResponse);
+
+  rpc UpdateMyShippingProfile(UpdateMyShippingProfileRequest) returns (UpdateMyShippingProfileResponse);
 
   rpc DeleteMyShippingProfile(DeleteMyShippingProfileRequest) returns (DeleteMyShippingProfileResponse) {
     option idempotency_level = IDEMPOTENT;
@@ -656,11 +658,19 @@ message GetMyShippingProfileResponse {
   ShippingProfile profile = 1;
 }
 
-message SaveMyShippingProfileRequest {
+message CreateMyShippingProfileRequest {
   ShippingProfile profile = 1 [(google.api.field_behavior) = REQUIRED];
 }
 
-message SaveMyShippingProfileResponse {
+message CreateMyShippingProfileResponse {
+  ShippingProfile profile = 1;
+}
+
+message UpdateMyShippingProfileRequest {
+  ShippingProfile profile = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message UpdateMyShippingProfileResponse {
   ShippingProfile profile = 1;
 }
 

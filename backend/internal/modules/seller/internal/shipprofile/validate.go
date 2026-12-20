@@ -43,7 +43,7 @@ func validRegion(code string) bool {
 
 func validAmount(v int64) bool { return v >= 0 && v <= model.MaxShippingAmount }
 
-func Validate(ctx context.Context, currency string, in model.SaveShippingProfileInput) error {
+func Validate(ctx context.Context, currency string, in model.ShippingProfileInput) error {
 	l := uitext.LocaleFrom(ctx)
 	c := &collector{}
 	if !validName(in.Name) {

@@ -29,8 +29,6 @@ func (f *fakeProductStores) ProfileUsage(context.Context, int64) (map[int64]int6
 	return map[int64]int64{}, nil
 }
 
-func (f *fakeProductStores) ReleaseProfile(context.Context, int64, int64) error { return nil }
-
 func pid(n int64) uuid.UUID {
 	var id uuid.UUID
 	binary.BigEndian.PutUint64(id[8:], uint64(n))

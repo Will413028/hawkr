@@ -2,7 +2,7 @@
 
 import { fieldMessage, submitError } from "@hawkr/api/connect/submit";
 import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { formatMoney, minorToMoney } from "@hawkr/api/proto/money";
+import { MoneyError } from "@hawkr/api/proto/money";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/Input";
 import { Switch } from "@/components/ui/Switch";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
+import { isWholeUnitCurrency } from "@/lib/money/minor-units";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { queryKeys } from "@/lib/query/keys";
 import { useShippingProfileRepo } from "@/lib/seller-data/scope";
@@ -21,7 +22,6 @@ import { useStoreCurrency } from "@/lib/seller-data/useStoreCurrency";
 import {
 	blankProfile,
 	blankZone,
-	chargesAdditionalItems,
 	draftFromProfile,
 	type MemberDraft,
 	memberLabel,
@@ -32,6 +32,7 @@ import {
 	withLatestEtag,
 	type ZoneDraft,
 	zoneFromTemplate,
+	zoneRateText,
 	zoneServerErrors,
 } from "./shippingProfileModel";
 import ZoneDialog, { useRegionName } from "./ZoneDialog";
@@ -95,8 +96,13 @@ export default function ShippingProfileEditorClient({
 	}, [draft, profileId, profileQuery.data, listQuery.data, t]);
 
 	const loadError =
-		profileQuery.error ?? listQuery.error ?? storeCurrency.error;
-	if (draft === null || currency === undefined) {
+		profileQuery.error ??
+		listQuery.error ??
+		storeCurrency.error ??
+		(currency !== undefined && !isWholeUnitCurrency(currency)
+			? new MoneyError("store currency cannot be edited as whole units")
+			: null);
+	if (draft === null || currency === undefined || loadError) {
 		return (
 			<SellerPageShell
 				title={
@@ -155,21 +161,12 @@ export default function ShippingProfileEditorClient({
 		);
 	};
 
-	const rateText = (zone: ZoneDraft) => {
-		const money = (value: string) =>
-			formatMoney(minorToMoney(currency, BigInt(value || "0")));
-		const base = chargesAdditionalItems(zone)
-			? t("zoneCard.perItem", {
-					first: money(zone.amount),
-					more: money(zone.additionalItemAmount),
-				})
-			: t("zoneCard.flat", { amount: money(zone.amount) });
-		const free =
-			zone.threshold === ""
-				? ""
-				: ` · ${t("zoneCard.freeAbove", { amount: money(zone.threshold) })}`;
-		return `${base}${free}`;
-	};
+	const rateText = (zone: ZoneDraft) =>
+		zoneRateText(zone, currency, {
+			perItem: (values) => t("zoneCard.perItem", values),
+			flat: (values) => t("zoneCard.flat", values),
+			freeAbove: (values) => t("zoneCard.freeAbove", values),
+		});
 
 	const submit = async () => {
 		setFieldErrors({});
@@ -177,7 +174,8 @@ export default function ShippingProfileEditorClient({
 		setConflict(false);
 		setSaving(true);
 		try {
-			const saved = await repo.save(toProfileInput(draft, currency));
+			const input = toProfileInput(draft, currency);
+			const saved = isNew ? await repo.create(input) : await repo.update(input);
 			queryClient.setQueryData(
 				queryKeys.seller.shippingProfile(identity, saved.profileId),
 				saved,
@@ -193,7 +191,9 @@ export default function ShippingProfileEditorClient({
 			const result = submitError(
 				error,
 				defaults,
-				SellerAppService.method.saveMyShippingProfile,
+				isNew
+					? SellerAppService.method.createMyShippingProfile
+					: SellerAppService.method.updateMyShippingProfile,
 			);
 			if (result.kind === "fields") {
 				setFieldErrors(result.fields);

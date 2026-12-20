@@ -42,6 +42,10 @@ func (dirNoRegistry) Lookup(context.Context, string) (gcis.Registration, bool, e
 
 type dirNoProducts struct{}
 
+func (dirNoProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
+	return map[int64]int64{}, nil
+}
+
 func (dirNoProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return nil, nil
 }
@@ -68,7 +72,7 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	}
 	events.Subscribe(bus, b.OnAccountCreated)
 	sl := seller.New(seller.Deps{
-		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), Orders: dirNoOrders{}, ProductStores: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
+		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), Orders: dirNoOrders{}, ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log}),
 	})
 	dir := NewDirectory(b, sl)

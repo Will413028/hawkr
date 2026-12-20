@@ -63,7 +63,7 @@ func setupContent(t *testing.T, missing map[int64]bool) *fixture {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	q := nopReportingJobs{}
 	sl := seller.New(seller.Deps{
-		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), Orders: dirNoOrders{}, ProductStores: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
+		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), Orders: dirNoOrders{}, ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log}),
 	})
 	resolver := NewResolver(buyers, sl, &fakeReporters{})

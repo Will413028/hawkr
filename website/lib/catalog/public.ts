@@ -64,6 +64,7 @@ export interface ProductListFilter {
 export interface ProductCardPage {
 	items: ProductCard[];
 	nextPageToken: string;
+	priceFilterCurrencyCode?: string;
 }
 
 export interface ProductSearchPage extends ProductCardPage {
@@ -174,6 +175,7 @@ export async function listProducts(
 	return {
 		items: res.products.map(toProductCard),
 		nextPageToken: res.nextPageToken,
+		priceFilterCurrencyCode: res.priceFilterCurrencyCode,
 	};
 }
 
@@ -201,6 +203,7 @@ export async function searchProducts(
 	return {
 		items: res.products.map(toProductCard),
 		nextPageToken: res.nextPageToken,
+		priceFilterCurrencyCode: res.priceFilterCurrencyCode,
 		total: res.totalSize,
 		totalIsLowerBound: res.totalSizeIsLowerBound,
 	};

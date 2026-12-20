@@ -1,4 +1,5 @@
 import { ShippingRateKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { MoneyError } from "@hawkr/api/proto/money";
 import { describe, expect, it } from "vitest";
 import {
 	blankProfile,
@@ -11,6 +12,7 @@ import {
 	toProfileInput,
 	withLatestEtag,
 	zoneProblems,
+	zoneRateText,
 	zoneServerErrors,
 } from "./shippingProfileModel";
 
@@ -111,10 +113,17 @@ describe("toProfileInput", () => {
 		zone.amount = "6";
 		zone.additionalItemAmount = "2";
 		zone.threshold = "100";
-		const rate = toProfileInput(draft, "USD").zones[0]?.rate;
-		expect(rate?.amount).toMatchObject({ currencyCode: "USD" });
-		expect(rate?.additionalItemAmount).toMatchObject({ currencyCode: "USD" });
-		expect(rate?.freeShippingThreshold).toMatchObject({ currencyCode: "USD" });
+		const rate = toProfileInput(draft, "TWD").zones[0]?.rate;
+		expect(rate?.amount).toMatchObject({ currencyCode: "TWD" });
+		expect(rate?.additionalItemAmount).toMatchObject({ currencyCode: "TWD" });
+		expect(rate?.freeShippingThreshold).toMatchObject({ currencyCode: "TWD" });
+	});
+	it("refuses a currency whose minor unit is not a whole unit instead of misreading the digits", () => {
+		const draft = blankProfile("標準", "台灣", true);
+		const zone = draft.zones[0];
+		if (!zone) throw new Error("zone missing");
+		zone.amount = "100";
+		expect(() => toProfileInput(draft, "USD")).toThrow(MoneyError);
 	});
 	it("omits profileId for a new profile and members for rest of world", () => {
 		const draft = blankProfile("a", "b", false);
@@ -168,5 +177,21 @@ describe("withLatestEtag", () => {
 		expect(next.etag).toBe("4");
 		expect(next.name).toBe("我的名稱");
 		expect(next.zones).toBe(draft.zones);
+	});
+});
+
+describe("zoneRateText", () => {
+	const labels = {
+		perItem: (v: { first: string; more: string }) => `${v.first}+${v.more}`,
+		flat: (v: { amount: string }) => v.amount,
+		freeAbove: (v: { amount: string }) => `free ${v.amount}`,
+	};
+	it("formats the preview in the store currency", () => {
+		const zone = validZone();
+		zone.threshold = "1000";
+		expect(zoneRateText(zone, "TWD", labels)).toBe("NT$ 60 · free NT$ 1,000");
+	});
+	it("refuses a currency whose minor unit is not a whole unit", () => {
+		expect(() => zoneRateText(validZone(), "USD", labels)).toThrow(MoneyError);
 	});
 });

@@ -175,7 +175,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	sellerMedia := newStagedMedia()
 	m := seller.New(seller.Deps{
 		DB: d, Events: bus, Jobs: queue, Identity: id, Media: sellerMedia, Orders: orders, KYCMAC: kycMAC,
-		ProductStores: noProducts{}, Registry: f.registry, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit,
+		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: f.registry, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit,
 		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: f.now, Logger: log}),
 	})
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Now: time.Now, Logger: log})

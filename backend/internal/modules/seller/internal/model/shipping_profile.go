@@ -31,7 +31,14 @@ type ShippingProfile struct {
 	UpdatedAt time.Time
 }
 
-type SaveShippingProfileInput struct {
+const ShippingProfileCatalogSubscriber = "catalog.shipping_profile_deleted"
+
+type ShippingProfileDeleted struct {
+	StoreID   int64
+	ProfileID int64
+}
+
+type ShippingProfileInput struct {
 	StoreID         int64
 	ProfileID       int64
 	ExpectedVersion int64
@@ -50,7 +57,6 @@ type QuoteLine struct {
 type ProfileQuote struct {
 	ProfileID             int64
 	ProfileVersion        int64
-	ZoneID                int64
 	ZoneName              string
 	IsRestOfWorld         bool
 	Fee                   int64

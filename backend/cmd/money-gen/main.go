@@ -36,11 +36,6 @@ func render() ([]byte, error) {
 		}
 		fmt.Fprintf(&b, "\t[%q, %d],\n", code, exp)
 	}
-	b.WriteString("]);\n\n")
-	b.WriteString("export const ACCEPTED_CURRENCIES: readonly string[] = [\n")
-	for _, code := range money.Codes() {
-		fmt.Fprintf(&b, "\t%q,\n", code)
-	}
-	b.WriteString("];\n")
+	b.WriteString("]);\n")
 	return b.Bytes(), nil
 }

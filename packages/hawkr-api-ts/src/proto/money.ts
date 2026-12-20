@@ -1,4 +1,4 @@
-import { ACCEPTED_CURRENCIES, BOOKING_DECIMALS } from "./money.gen";
+import { BOOKING_DECIMALS } from "./money.gen";
 
 const NANOS_PER_UNIT = 1_000_000_000;
 
@@ -13,10 +13,6 @@ export class MoneyError extends Error {
 		super(message);
 		this.name = "MoneyError";
 	}
-}
-
-export function isAcceptedCurrency(currency: string): boolean {
-	return ACCEPTED_CURRENCIES.includes(currency);
 }
 
 export function currencyDecimals(currency: string): number {
@@ -72,6 +68,10 @@ export function minorToMoney(
 
 const CURRENCY_PREFIX: Record<string, string> = { TWD: "NT$", USD: "US$" };
 
+export function currencyPrefix(currency: string): string {
+	return CURRENCY_PREFIX[currency] ?? currency;
+}
+
 export function formatMoney(money: MoneyValue): string {
 	const minor = moneyToMinor(money);
 	const decimals = currencyDecimals(money.currencyCode);
@@ -83,6 +83,5 @@ export function formatMoney(money: MoneyValue): string {
 		decimals === 0
 			? ""
 			: `.${(abs % scale).toString().padStart(decimals, "0")}`;
-	const prefix = CURRENCY_PREFIX[money.currencyCode] ?? money.currencyCode;
-	return `${prefix} ${negative ? "-" : ""}${whole}${fraction}`;
+	return `${currencyPrefix(money.currencyCode)} ${negative ? "-" : ""}${whole}${fraction}`;
 }

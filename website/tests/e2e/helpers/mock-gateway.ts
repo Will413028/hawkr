@@ -105,8 +105,11 @@ export const LIST_MY_SHIPPING_PROFILES_URL = sellerMethod(
 	"ListMyShippingProfiles",
 );
 export const GET_MY_SHIPPING_PROFILE_URL = sellerMethod("GetMyShippingProfile");
-export const SAVE_MY_SHIPPING_PROFILE_URL = sellerMethod(
-	"SaveMyShippingProfile",
+export const CREATE_MY_SHIPPING_PROFILE_URL = sellerMethod(
+	"CreateMyShippingProfile",
+);
+export const UPDATE_MY_SHIPPING_PROFILE_URL = sellerMethod(
+	"UpdateMyShippingProfile",
 );
 export const LIST_SHIPPING_ZONE_TEMPLATES_URL = sellerMethod(
 	"ListShippingZoneTemplates",
@@ -717,7 +720,7 @@ export async function mockMyKyc(
 	await page.route(LIST_SHIPPING_ZONE_TEMPLATES_URL, (route) => {
 		void fulfillConnect(route, { templates: [] });
 	});
-	await page.route(SAVE_MY_SHIPPING_PROFILE_URL, (route) => {
+	await page.route(CREATE_MY_SHIPPING_PROFILE_URL, (route) => {
 		const profile = connectRequestMessage(route).profile;
 		void fulfillConnect(route, {
 			profile: {

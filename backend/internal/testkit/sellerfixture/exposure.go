@@ -44,6 +44,10 @@ func (orders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return 
 
 type products struct{}
 
+func (products) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
+	return map[int64]int64{}, nil
+}
+
 func (products) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return map[uuid.UUID]int64{}, nil
 }
@@ -103,7 +107,7 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, storeCode func(t
 	}
 	deps := seller.Deps{
 		DB: d, Events: bus, Jobs: queue, Identity: identityModule, Media: media.NewFake(), Orders: orders{},
-		KYCMAC: mac, Payment: payments, ProductStores: products{}, Registry: registry{}, Now: now,
+		KYCMAC: mac, Payment: payments, ProductStores: products{}, ProfileProducts: products{}, Registry: registry{}, Now: now,
 		StoreCode: storeCode,
 	}
 	for _, c := range configure {
@@ -186,7 +190,7 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 	}); err != nil {
 		return 0, err
 	}
-	if _, err := module.SaveShippingProfile(ctx, DefaultShippingProfile(created.StoreID)); err != nil {
+	if _, err := module.CreateShippingProfile(ctx, DefaultShippingProfile(created.StoreID)); err != nil {
 		return 0, err
 	}
 	exposed, err := module.ExposableStores(ctx, []int64{created.StoreID})
@@ -220,8 +224,8 @@ func BlockBuyer(ctx context.Context, d *db.DB, storeID, buyerID int64, now time.
 	return err
 }
 
-func DefaultShippingProfile(storeID int64) seller.SaveShippingProfileInput {
-	return seller.SaveShippingProfileInput{
+func DefaultShippingProfile(storeID int64) seller.ShippingProfileInput {
+	return seller.ShippingProfileInput{
 		StoreID: storeID, Name: "預設", IsDefault: true,
 		Zones: []shipzone.Zone{{
 			Name: "台灣", HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3,

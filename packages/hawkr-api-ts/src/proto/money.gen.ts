@@ -4,7 +4,3 @@ export const BOOKING_DECIMALS: ReadonlyMap<string, number> = new Map([
 	["TWD", 0],
 	["USD", 2],
 ]);
-
-export const ACCEPTED_CURRENCIES: readonly string[] = [
-	"TWD",
-];

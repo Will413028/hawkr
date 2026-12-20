@@ -1,7 +1,9 @@
 import { MoneyError } from "@hawkr/api/proto/money";
 import { describe, expect, it } from "vitest";
 import {
+	isWholeUnitCurrency,
 	minorNumber,
+	minorToWholeMoney,
 	minorUnits,
 	minorUnitsOrUndefined,
 	minorUnitsOrZero,
@@ -23,5 +25,21 @@ describe("minor-units", () => {
 		expect(() => minorUnits(usd)).toThrow(MoneyError);
 		expect(() => minorUnitsOrUndefined(usd)).toThrow(MoneyError);
 		expect(() => minorUnitsOrZero(usd)).toThrow(MoneyError);
+	});
+});
+
+describe("whole-unit guard for writes", () => {
+	it("accepts the zero-decimal currency and builds a whole-unit amount", () => {
+		expect(isWholeUnitCurrency("TWD")).toBe(true);
+		expect(minorToWholeMoney("TWD", 60)).toMatchObject({
+			currencyCode: "TWD",
+			units: BigInt(60),
+		});
+	});
+
+	it("refuses a currency with decimals and an unknown currency", () => {
+		expect(isWholeUnitCurrency("USD")).toBe(false);
+		expect(isWholeUnitCurrency("JPY")).toBe(false);
+		expect(() => minorToWholeMoney("USD", 100)).toThrow(MoneyError);
 	});
 });

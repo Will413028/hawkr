@@ -157,7 +157,27 @@ func parseShippingZone(i int, z *pb.ShippingZone) (shipzone.Zone, error) {
 	return out, nil
 }
 
-func (h *App) SaveMyShippingProfile(ctx context.Context, req *connect.Request[pb.SaveMyShippingProfileRequest]) (*connect.Response[pb.SaveMyShippingProfileResponse], error) {
+func parseShippingProfileInput(storeID int64, msg *pb.ShippingProfile) (model.ShippingProfileInput, error) {
+	in := model.ShippingProfileInput{StoreID: storeID, Name: msg.GetName(), IsDefault: msg.GetIsDefault()}
+	for i, z := range msg.GetZones() {
+		zone, err := parseShippingZone(i, z)
+		if err != nil {
+			return model.ShippingProfileInput{}, err
+		}
+		in.Zones = append(in.Zones, zone)
+	}
+	return in, nil
+}
+
+func (h *App) shippingProfileResponse(ctx context.Context, storeID int64, saved model.ShippingProfile) (*pb.ShippingProfile, error) {
+	usage, err := h.m.ShippingProfileUsage(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	return toShippingProfile(saved, usage[saved.ID])
+}
+
+func (h *App) CreateMyShippingProfile(ctx context.Context, req *connect.Request[pb.CreateMyShippingProfileRequest]) (*connect.Response[pb.CreateMyShippingProfileResponse], error) {
 	current, err := storeFrom(ctx)
 	if err != nil {
 		return nil, err
@@ -166,39 +186,52 @@ func (h *App) SaveMyShippingProfile(ctx context.Context, req *connect.Request[pb
 	if msg == nil {
 		return nil, rpc.RequiredField("profile", "profile 必填")
 	}
-	var profileID int64
-	if msg.GetProfileId() != "" {
-		if profileID, err = rpc.ParseID("profile.profile_id", msg.GetProfileId()); err != nil {
-			return nil, err
-		}
-	}
-	version, err := rpc.VersionFromEtag(msg.GetEtag())
+	in, err := parseShippingProfileInput(current.StoreID, msg)
 	if err != nil {
 		return nil, err
 	}
-	in := model.SaveShippingProfileInput{
-		StoreID: current.StoreID, ProfileID: profileID, ExpectedVersion: version, Name: msg.GetName(), IsDefault: msg.GetIsDefault(),
-	}
-	for i, z := range msg.GetZones() {
-		zone, err := parseShippingZone(i, z)
-		if err != nil {
-			return nil, err
-		}
-		in.Zones = append(in.Zones, zone)
-	}
-	saved, err := h.m.SaveShippingProfile(ctx, in)
+	saved, err := h.m.CreateShippingProfile(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, shippingProfilePaths)
 	}
-	usage, err := h.m.ShippingProfileUsage(ctx, current.StoreID)
+	out, err := h.shippingProfileResponse(ctx, current.StoreID, saved)
 	if err != nil {
 		return nil, err
 	}
-	out, err := toShippingProfile(saved, usage[saved.ID])
+	return connect.NewResponse(&pb.CreateMyShippingProfileResponse{Profile: out}), nil
+}
+
+func (h *App) UpdateMyShippingProfile(ctx context.Context, req *connect.Request[pb.UpdateMyShippingProfileRequest]) (*connect.Response[pb.UpdateMyShippingProfileResponse], error) {
+	current, err := storeFrom(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.SaveMyShippingProfileResponse{Profile: out}), nil
+	msg := req.Msg.GetProfile()
+	if msg == nil {
+		return nil, rpc.RequiredField("profile", "profile 必填")
+	}
+	profileID, err := rpc.ParseID("profile.profile_id", msg.GetProfileId())
+	if err != nil {
+		return nil, err
+	}
+	version, err := rpc.RequiredVersionField(msg.GetEtag(), "profile.etag")
+	if err != nil {
+		return nil, err
+	}
+	in, err := parseShippingProfileInput(current.StoreID, msg)
+	if err != nil {
+		return nil, err
+	}
+	in.ProfileID, in.ExpectedVersion = profileID, version
+	saved, err := h.m.UpdateShippingProfile(ctx, in)
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, shippingProfilePaths)
+	}
+	out, err := h.shippingProfileResponse(ctx, current.StoreID, saved)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.UpdateMyShippingProfileResponse{Profile: out}), nil
 }
 
 func (h *App) DeleteMyShippingProfile(ctx context.Context, req *connect.Request[pb.DeleteMyShippingProfileRequest]) (*connect.Response[pb.DeleteMyShippingProfileResponse], error) {

@@ -1,0 +1,157 @@
+{
+ "mutants": [
+  {
+   "id": "update-accepts-a-missing-etag",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/shipping_profile.go",
+   "old": "rpc.RequiredVersionField(msg.GetEtag(), \"profile.etag\")",
+   "new": "rpc.VersionFromEtag(msg.GetEtag())",
+   "test": "internal/httpapi/seller ^TestUpdateMyShippingProfileRejectsBadInputBeforeTheModule$",
+   "why": "Update 不帶 etag 也送到模組；變紅的行是 t.Errorf(\"%s：err=%v\", name, err)（子案例「沒有 etag」）與 m.saves != 0 的 Fatalf。"
+  },
+  {
+   "id": "create-handler-routes-to-update",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/shipping_profile.go",
+   "old": "saved, err := h.m.CreateShippingProfile(ctx, in)",
+   "new": "saved, err := h.m.UpdateShippingProfile(ctx, in)",
+   "test": "internal/httpapi/seller ^TestCreateMyShippingProfileIgnoresIdentityAndEtagAndUsesTheCreatePath$",
+   "why": "Create 呼叫了模組的 Update；變紅的行是 t.Fatalf(\"creates=%d saved=%+v\", m.creates, m.saved)。"
+  },
+  {
+   "id": "update-accepts-version-zero",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+   "old": "if in.ExpectedVersion <= 0 {",
+   "new": "if in.ExpectedVersion < 0 {",
+   "test": "internal/modules/seller ^TestShippingProfileRejectsOverlapsAndStaleVersions$",
+   "why": "模組的 Update 接受版本 0，回 VERSION_CONFLICT 而不是 invalid_argument；變紅的行是 t.Fatalf(\"更新沒帶版本：%v\", err)。"
+  },
+  {
+   "id": "delete-publishes-without-requiring-a-subscriber",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+   "old": "return events.PublishRequired(ctx, s.d.Events, model.ShippingProfileDeleted{StoreID: storeID, ProfileID: profileID}, model.ShippingProfileCatalogSubscriber)",
+   "new": "return events.Publish(ctx, s.d.Events, model.ShippingProfileDeleted{StoreID: storeID, ProfileID: profileID})",
+   "test": "internal/modules/seller ^TestShippingProfileDeleteFailsAndKeepsTheRowsWhenNoCatalogSubscriberIsWired$",
+   "why": "catalog 沒接線時刪除照常完成，商品留著指向已刪設定檔的參照；變紅的行是 t.Fatalf(\"沒有 catalog 訂閱者時刪除要失敗：%v\", err)。"
+  },
+  {
+   "id": "delete-publishes-nothing",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+   "old": "return events.PublishRequired(ctx, s.d.Events, model.ShippingProfileDeleted{StoreID: storeID, ProfileID: profileID}, model.ShippingProfileCatalogSubscriber)",
+   "new": "_ = events.ErrNoSubscriber\n\t\treturn nil",
+   "test": "internal/modules/seller ^TestShippingProfileDeleteReleasesProductsAndRemovesRows$",
+   "why": "刪除設定檔不發事件；變紅的行是 t.Fatalf(\"刪除要在同一個 transaction 發出 ShippingProfileDeleted：%+v\", got)。"
+  },
+  {
+   "id": "delete-event-swaps-store-and-profile",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+   "old": "model.ShippingProfileDeleted{StoreID: storeID, ProfileID: profileID}, model.ShippingProfileCatalogSubscriber)",
+   "new": "model.ShippingProfileDeleted{StoreID: profileID, ProfileID: storeID}, model.ShippingProfileCatalogSubscriber)",
+   "test": "internal/modules/seller ^TestShippingProfileDeleteReleasesProductsAndRemovesRows$",
+   "why": "事件裡店家與設定檔的 ID 對調；變紅的行同上 t.Fatalf(\"刪除要在同一個 transaction 發出 ShippingProfileDeleted：%+v\", got)。"
+  },
+  {
+   "id": "catalog-ignores-the-profile-deleted-event",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/catalog.go",
+   "old": "return m.product.ReleaseProfile(ctx, e.StoreID, e.ProfileID)",
+   "new": "_ = e\n\treturn nil",
+   "test": "internal/modules/catalog ^TestShippingProfileUsageCountsLiveProductsAndTheDeletedEventFallsBackToDefault$",
+   "why": "catalog 收到事件不清除商品的設定檔參照；變紅的行是 t.Fatalf(\"release 後 usage = %v %v\", usage, err)。"
+  },
+  {
+   "id": "app-does-not-subscribe-catalog-to-profile-deletion",
+   "stack": "go-integration",
+   "file": "backend/internal/app/catalog.go",
+   "old": "events.SubscribeNamed(bus, seller.ShippingProfileCatalogSubscriber, module.OnShippingProfileDeleted)",
+   "new": "_ = module",
+   "test": "internal/app ^TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction$",
+   "why": "組裝層沒有把 catalog 接到設定檔刪除事件，PublishRequired 讓刪除失敗；變紅的行是刪除呼叫後的 t.Fatal(err)。"
+  },
+  {
+   "id": "money-gen-emits-an-unused-accepted-table",
+   "stack": "go",
+   "file": "backend/cmd/money-gen/main.go",
+   "old": "b.WriteString(\"]);\\n\")",
+   "new": "b.WriteString(\"]);\\n\\nexport const ACCEPTED_CURRENCIES: readonly string[] = [];\\n\")",
+   "test": "cmd/money-gen ^TestRenderListsOnlyTheBookingTable$",
+   "why": "生成器又輸出沒有消費端的收件幣別表；變紅的行是 t.Fatalf(\"no consumer reads an accepted-currency table, so none is generated:...\")。"
+  },
+  {
+   "id": "buyer-amount-treats-minor-units-as-whole-units",
+   "stack": "website",
+   "file": "website/features/procurement-assistant/buyer-currency.ts",
+   "old": "formatMoney(minorToMoney(currencyCode, BigInt(amountMinor)))",
+   "new": "formatMoney({ currencyCode, units: BigInt(amountMinor), nanos: 0 })",
+   "test": "features/procurement-assistant/buyer-currency.unit.test.ts does not show NT$ or 新台幣 for another currency",
+   "why": "採購金額把最小單位當整數單位顯示；變紅的行是 expect(formatBuyerAmount(\"12000\", \"USD\")).toBe(\"US$ 120.00\")。"
+  },
+  {
+   "id": "price-chip-ignores-the-reported-currency",
+   "stack": "website",
+   "file": "website/lib/market/price-filter-currency.ts",
+   "old": "formatMoney(minorToMoney(currency, BigInt(raw)))",
+   "new": "formatMoney(minorToMoney(\"TWD\", BigInt(raw)))",
+   "test": "lib/market/price-filter-currency.unit.test.ts formats each bound in the currency the server reported",
+   "why": "價格篩選標籤不看回應的幣別；變紅的行是 expect(formatPriceFilterRange({ min: \"1250\", max: \"\", noMax: \"OPEN\" }, \"USD\")).toBe(\"US$ 12.50 – OPEN\")。"
+  },
+  {
+   "id": "market-page-does-not-publish-the-price-filter-currency",
+   "stack": "website",
+   "file": "website/lib/hooks/useMarketProducts.ts",
+   "old": "publishPriceFilterCurrency(result.priceFilterCurrencyCode ?? \"\");",
+   "new": "publishPriceFilterCurrency(\"\");",
+   "test": "lib/market/price-filter-currency.unit.test.ts publishes the code the page response carries",
+   "why": "列表回應的幣別沒有送到標籤；變紅的行是 expect(readPriceFilterCurrency()).toBe(\"USD\")。"
+  },
+  {
+   "id": "list-products-drops-the-price-filter-currency",
+   "stack": "website",
+   "file": "website/lib/catalog/public.ts",
+   "old": "nextPageToken: res.nextPageToken,\n\t\tpriceFilterCurrencyCode: res.priceFilterCurrencyCode,\n\t};\n}\n\nexport async function searchProducts",
+   "new": "nextPageToken: res.nextPageToken,\n\t};\n}\n\nexport async function searchProducts",
+   "test": "lib/catalog/public.unit.test.ts returns the currency the server used for the price filter",
+   "why": "listProducts 的回傳沒帶 price_filter_currency_code；變紅的行是 expect((await listProducts({})).priceFilterCurrencyCode).toBe(\"TWD\")。"
+  },
+  {
+   "id": "shipping-basis-hides-a-non-taiwan-default-address",
+   "stack": "website",
+   "file": "website/features/cart/components/ShippingBasisLine.tsx",
+   "old": ".filter(Boolean)\n\t\t.join(\" \");",
+   "new": ".filter(Boolean)\n\t\t.join(\" \")\n\t\t.slice(0, 0);",
+   "test": "features/cart/shippingPreview.unit.test.ts still names the default address when it is outside Taiwan",
+   "why": "非 TW 的預設地址被當成沒有地址；變紅的行是 expect(html).toContain(\"運費依預設地址（JP 13 Shibuya）試算\")。"
+  },
+  {
+   "id": "whole-unit-guard-dropped-on-writes",
+   "stack": "website",
+   "file": "website/lib/money/minor-units.ts",
+   "old": "return wholeUnits(minorToMoney(currency, minor));",
+   "new": "return minorToMoney(currency, minor);",
+   "test": "features/seller-center/profile/shipping/shippingProfileModel.unit.test.ts refuses a currency whose minor unit is not a whole unit instead of misreading the digits",
+   "why": "運送設定檔存檔對小數位不為 0 的幣別不丟錯，輸入「100」會靜默存成 1.00；變紅的行是 expect(() => toProfileInput(draft, \"USD\")).toThrow(MoneyError)。"
+  },
+  {
+   "id": "rate-preview-skips-the-whole-unit-guard",
+   "stack": "website",
+   "file": "website/features/seller-center/profile/shipping/shippingProfileModel.ts",
+   "old": "formatMoney(minorToWholeMoney(currency, BigInt(value || \"0\")))",
+   "new": "formatMoney({ currencyCode: currency, units: BigInt(value || \"0\"), nanos: 0 })",
+   "test": "features/seller-center/profile/shipping/shippingProfileModel.unit.test.ts zoneRateText refuses a currency whose minor unit is not a whole unit",
+   "why": "費率預覽對小數位不為 0 的幣別不丟錯；變紅的行是 expect(() => zoneRateText(validZone(), \"USD\", labels)).toThrow(MoneyError)。"
+  },
+  {
+   "id": "repo-create-calls-update",
+   "stack": "website",
+   "file": "website/lib/seller/shipping-profile.ts",
+   "old": "client.createMyShippingProfile({ profile })",
+   "new": "client.updateMyShippingProfile({ profile })",
+   "test": "lib/seller/shipping-profile.unit.test.ts creates through CreateMyShippingProfile without an etag",
+   "why": "新設定檔存檔走了 Update；變紅的行是 expect(calls).toEqual([\"create:標準:\"])。"
+  }
+ ]
+}

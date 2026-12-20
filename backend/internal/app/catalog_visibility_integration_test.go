@@ -79,7 +79,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	calendar := bizcalendar.New(d, audit)
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
 	f.seller = seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, Orders: noOrders{}, ProductStores: &productStoresStub{}, Registry: noRegistry{},
+		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, Orders: noOrders{}, ProductStores: &productStoresStub{}, ProfileProducts: &productStoresStub{}, Registry: noRegistry{},
 		KYCMAC: sealtest.MAC(t), Now: clock, Logger: logger, Calendar: calendar, ContentMatch: matcher, Audit: audit,
 		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})
@@ -88,6 +88,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	f.catalog = newCatalogWithContentMatch(d, bus, f.media, buyers, queue, lookup, matcher, clock, storeLookup.accountID, storeLookup.lockNotRetired)
 	subscribeCatalogMeasures(bus, f.catalog)
 	subscribeCatalogAuthorityOrders(bus, f.catalog)
+	subscribeCatalogShippingProfiles(bus, f.catalog)
 	subscribeContentMatchMeasures(bus, d, matcher)
 	return f
 }
@@ -149,6 +150,51 @@ func TestAuthorityOrderTargetsFreezeSnapshotAndCopies(t *testing.T) {
 	var holds int
 	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM preservation.holds WHERE snapshot_id = $1 AND holder_kind = 'AUTHORITY_ORDER' AND holder_id = $2", snapshotID, order.ID).Scan(&holds); err != nil || holds != 1 {
 		t.Fatalf("store retirement holds=%d err=%v", holds, err)
+	}
+}
+
+func TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	ctx := context.Background()
+	storeID, accountID := f.store()
+	in := sellerfixture.DefaultShippingProfile(storeID)
+	in.Name, in.IsDefault = "大件", false
+	in.Zones[0].Rate.Amount = 300
+	extra, err := f.seller.CreateShippingProfile(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cats, err := f.catalog.Categories(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var leaf uuid.UUID
+	for _, c := range cats {
+		if c.IsLeaf() {
+			leaf = c.ID
+			break
+		}
+	}
+	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: accountID}, catalog.ProductInput{
+		Title: "大件商品", CategoryID: leaf, Gallery: []catalog.Image{{Token: "img-profile"}}, ShippingProfileID: &extra.ID,
+		Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 1}},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.ShippingProfileID == nil || *p.ShippingProfileID != extra.ID {
+		t.Fatalf("商品要綁著設定檔：%v", p.ShippingProfileID)
+	}
+	if err := f.seller.DeleteShippingProfile(ctx, storeID, extra.ID, extra.Version); err != nil {
+		t.Fatal(err)
+	}
+	after, err := f.catalog.Product(ctx, storeID, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.ShippingProfileID != nil {
+		t.Fatalf("刪除設定檔後商品要回到預設：%v", *after.ShippingProfileID)
 	}
 }
 

@@ -2,6 +2,11 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "@/components/shared/Link";
+import {
+	formatPriceFilterRange,
+	type PriceFilterRange,
+	usePriceFilterCurrency,
+} from "@/lib/market/price-filter-currency";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 
 export interface AppliedChip {
@@ -11,6 +16,8 @@ export interface AppliedChip {
 	label?: string;
 
 	value: string;
+
+	priceRange?: PriceFilterRange;
 
 	crumb?: string;
 
@@ -29,6 +36,7 @@ export default function AppliedFilters({
 }: AppliedFiltersProps) {
 	const reduceMotion = useReducedMotion();
 	const router = useObservedRouter("market_applied_filters");
+	const priceCurrency = usePriceFilterCurrency();
 	const hasChips = chips.length > 0;
 
 	const ease = [0.16, 1, 0.3, 1] as const;
@@ -110,6 +118,8 @@ export default function AppliedFilters({
 													</>
 												) : chip.kind === "hashtag" ? (
 													`#${chip.value}`
+												) : chip.kind === "price" && chip.priceRange ? (
+													formatPriceFilterRange(chip.priceRange, priceCurrency)
 												) : (
 													chip.value
 												)}

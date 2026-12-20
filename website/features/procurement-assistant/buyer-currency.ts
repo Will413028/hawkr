@@ -1,16 +1,11 @@
+import {
+	currencyPrefix,
+	formatMoney,
+	minorToMoney,
+} from "@hawkr/api/proto/money";
+
 export function buyerCurrencySymbol(currencyCode: string): string {
-	if (!currencyCode) return "";
-	try {
-		const parts = new Intl.NumberFormat("en", {
-			style: "currency",
-			currency: currencyCode,
-		}).formatToParts(0);
-		return (
-			parts.find((part) => part.type === "currency")?.value ?? currencyCode
-		);
-	} catch {
-		return currencyCode;
-	}
+	return currencyCode ? currencyPrefix(currencyCode) : "";
 }
 
 export function buyerCurrencyName(
@@ -28,8 +23,9 @@ export function buyerCurrencyName(
 	}
 }
 
-export function formatBuyerAmount(value: string, currencyCode: string): string {
-	const [integer, fraction] = value.split(".");
-	const grouped = new Intl.NumberFormat("zh-TW").format(BigInt(integer));
-	return `${buyerCurrencySymbol(currencyCode)}${grouped}${fraction ? `.${fraction}` : ""}`;
+export function formatBuyerAmount(
+	amountMinor: string,
+	currencyCode: string,
+): string {
+	return formatMoney(minorToMoney(currencyCode, BigInt(amountMinor)));
 }

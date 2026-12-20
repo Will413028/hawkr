@@ -24,13 +24,13 @@ describe("buyer currency labels follow the server currency", () => {
 	it("labels TWD as NT$ and 新台幣", () => {
 		expect(buyerCurrencySymbol("TWD")).toBe("NT$");
 		expect(buyerCurrencyName("TWD")).toBe("新台幣");
-		expect(formatBuyerAmount("12000", "TWD")).toBe("NT$12,000");
+		expect(formatBuyerAmount("12000", "TWD")).toBe("NT$ 12,000");
 	});
 
 	it("does not show NT$ or 新台幣 for another currency", () => {
 		expect(buyerCurrencySymbol("USD")).not.toContain("NT$");
 		expect(buyerCurrencyName("USD")).not.toContain("新台幣");
-		expect(formatBuyerAmount("12000", "USD")).not.toContain("NT$");
+		expect(formatBuyerAmount("12000", "USD")).toBe("US$ 120.00");
 		const message = validateBuyerDesiredRange("abc", "2", "USD", "zh-TW", t);
 		expect(message).not.toBeNull();
 		expect(message).not.toContain("新台幣");

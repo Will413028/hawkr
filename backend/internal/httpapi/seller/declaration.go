@@ -53,7 +53,8 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceListMyShippingProfilesProcedure:    requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceGetMyShippingProfileProcedure:      requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceListShippingZoneTemplatesProcedure: requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceSaveMyShippingProfileProcedure:     requires(model.CapStorefrontWrite),
+	sellerv1alpha1connect.SellerAppServiceCreateMyShippingProfileProcedure:   requires(model.CapStorefrontWrite),
+	sellerv1alpha1connect.SellerAppServiceUpdateMyShippingProfileProcedure:   requires(model.CapStorefrontWrite),
 	sellerv1alpha1connect.SellerAppServiceDeleteMyShippingProfileProcedure:   requires(model.CapStorefrontWrite),
 
 	sellerv1alpha1connect.SellerAppServiceBlockBuyerProcedure:        requires(model.CapContentContract),

@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
 	currencyDecimals,
+	currencyPrefix,
 	formatMoney,
-	isAcceptedCurrency,
 	MoneyError,
 	minorToMoney,
 	moneyToMinor,
 	moneyToNumber,
 } from "../src/proto/money";
-import { ACCEPTED_CURRENCIES, BOOKING_DECIMALS } from "../src/proto/money.gen";
+import { BOOKING_DECIMALS } from "../src/proto/money.gen";
 
 const twd = (units: number, nanos = 0, currencyCode = "TWD") => ({
 	currencyCode,
@@ -84,25 +84,6 @@ describe("minorToMoney", () => {
 	});
 });
 
-function parseAcceptedCodes(source: string): string[] {
-	const table =
-		/var accepted = map\[string\]struct\{\}\{([^}]*(?:\{[^}]*\}[^}]*)*)\n\}/.exec(
-			source,
-		);
-	expect(table).not.toBeNull();
-	return [...(table?.[1] ?? "").matchAll(/"([A-Z]{3})":/g)].map(
-		([, code]) => code as string,
-	);
-}
-
-describe("parseAcceptedCodes", () => {
-	it("reads every entry of a multi-entry map", () => {
-		const source =
-			'var accepted = map[string]struct{}{\n\t"TWD": {},\n\t"JPY": {},\n}\n\nvar other = map[string]string{\n\t"TW": "TWD",\n}';
-		expect(parseAcceptedCodes(source)).toEqual(["TWD", "JPY"]);
-	});
-});
-
 describe("幣別表與後端一致", () => {
 	const source = readFileSync(
 		new URL(
@@ -132,16 +113,13 @@ describe("幣別表與後端一致", () => {
 		}
 		expect(() => currencyDecimals("JPY")).toThrow(MoneyError);
 	});
+});
 
-	it("收件幣別與後端 accepted 表逐一相同，記帳表獨有的幣別不收", () => {
-		const accepted = parseAcceptedCodes(source).sort();
-		expect(accepted.length).toBeGreaterThan(0);
-		expect([...ACCEPTED_CURRENCIES].sort()).toEqual(accepted);
-		for (const code of BOOKING_DECIMALS.keys()) {
-			expect(isAcceptedCurrency(code)).toBe(accepted.includes(code));
-		}
-		expect(isAcceptedCurrency("JPY")).toBe(false);
-		expect(isAcceptedCurrency("twd")).toBe(false);
+describe("currencyPrefix", () => {
+	it("uses the platform prefix and falls back to the code", () => {
+		expect(currencyPrefix("TWD")).toBe("NT$");
+		expect(currencyPrefix("USD")).toBe("US$");
+		expect(currencyPrefix("JPY")).toBe("JPY");
 	});
 });
 

@@ -5,9 +5,13 @@ import {
 	type ShippingZoneMember,
 	type ShippingZoneTemplate,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { formatMoney, minorToMoney } from "@hawkr/api/proto/money";
+import { formatMoney } from "@hawkr/api/proto/money";
 import { countyByCode, townByCode } from "@hawkr/twaddr/lookup";
-import { minorUnits, minorUnitsOrUndefined } from "@/lib/money/minor-units";
+import {
+	minorToWholeMoney,
+	minorUnits,
+	minorUnitsOrUndefined,
+} from "@/lib/money/minor-units";
 
 export const SHIPPING_REGIONS: readonly string[] = ["TW"];
 export const TAIWAN = "TW";
@@ -256,8 +260,32 @@ export function profileProblem(draft: ProfileDraft): boolean {
 	);
 }
 
+export function zoneRateText(
+	zone: ZoneDraft,
+	currency: string,
+	labels: {
+		perItem: (values: { first: string; more: string }) => string;
+		flat: (values: { amount: string }) => string;
+		freeAbove: (values: { amount: string }) => string;
+	},
+): string {
+	const money = (value: string) =>
+		formatMoney(minorToWholeMoney(currency, BigInt(value || "0")));
+	const base = chargesAdditionalItems(zone)
+		? labels.perItem({
+				first: money(zone.amount),
+				more: money(zone.additionalItemAmount),
+			})
+		: labels.flat({ amount: money(zone.amount) });
+	const free =
+		zone.threshold === ""
+			? ""
+			: ` · ${labels.freeAbove({ amount: money(zone.threshold) })}`;
+	return `${base}${free}`;
+}
+
 export function toProfileInput(draft: ProfileDraft, currency: string) {
-	const money = (value: string) => minorToMoney(currency, BigInt(value));
+	const money = (value: string) => minorToWholeMoney(currency, BigInt(value));
 	return {
 		...(draft.profileId === "" ? {} : { profileId: draft.profileId }),
 		name: draft.name.trim(),

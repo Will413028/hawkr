@@ -74,6 +74,10 @@ func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, erro
 
 type noProducts struct{}
 
+func (noProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
+	return map[int64]int64{}, nil
+}
+
 func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return nil, nil
 }
@@ -194,7 +198,7 @@ func setup(t *testing.T) *fixture {
 	owner := ownerMedia{m: fm}
 	f.identity = identity.New(identity.Deps{DB: d, Events: bus, Now: f.clock, Logger: log})
 	f.buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: owner, Now: f.clock, Logger: log})
-	f.seller = seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: f.identity, Media: owner, Orders: noOrders{}, ProductStores: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: log,
+	f.seller = seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: f.identity, Media: owner, Orders: noOrders{}, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, f.clock), Events: bus, Jobs: q, Now: f.clock, Logger: log})})
 	f.sellerRd = seller.NewReader(d, f.clock)
 	f.social = social.New(social.Deps{

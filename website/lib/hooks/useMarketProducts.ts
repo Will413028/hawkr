@@ -21,6 +21,7 @@ import {
 } from "@/lib/market/headRefresh";
 import type { MarketFetchParams } from "@/lib/market/listFilters";
 import type { MarketListSnapshot } from "@/lib/market/listSnapshot";
+import { publishPriceFilterCurrency } from "@/lib/market/price-filter-currency";
 import type { MarketProductItem } from "@/lib/market/types";
 import {
 	MAIN_TAB_FULL_RECONCILE_MS,
@@ -105,6 +106,7 @@ export async function fetchMarketProductsPage({
 		pageToken,
 		signal,
 	});
+	publishPriceFilterCurrency(result.priceFilterCurrencyCode ?? "");
 	return {
 		products: result.products,
 		hasMore: result.nextPageToken !== "",

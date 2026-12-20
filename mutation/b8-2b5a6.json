@@ -58,10 +58,10 @@
       "id": "web-shipping-profile-currency-hardcoded",
       "stack": "website",
       "file": "website/features/seller-center/profile/shipping/shippingProfileModel.ts",
-      "old": "const money = (value: string) => minorToMoney(currency, BigInt(value));",
-      "new": "const money = (value: string) => minorToMoney(\"TWD\", BigInt(value));",
-      "test": "features/seller-center/profile/shipping/shippingProfileModel.unit.test.ts prices every amount in the currency it is given",
-      "why": "運送設定檔的運費不取店家幣別，寫死 TWD"
+      "old": "const money = (value: string) => minorToWholeMoney(currency, BigInt(value));",
+      "new": "const money = (value: string) => minorToWholeMoney(\"TWD\", BigInt(value));",
+      "test": "features/seller-center/profile/shipping/shippingProfileModel.unit.test.ts refuses a currency whose minor unit is not a whole unit instead of misreading the digits",
+      "why": "運送設定檔的運費不取店家幣別，寫死 TWD；唯一的零小數位幣別就是 TWD，所以改由 USD 被拒絕來分辨：寫死後 USD 不再丟錯，變紅的行是 expect(() => toProfileInput(draft, \"USD\")).toThrow(MoneyError)"
     },
     {
       "id": "web-store-currency-ignores-store",

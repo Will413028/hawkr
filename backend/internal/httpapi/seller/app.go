@@ -47,7 +47,8 @@ type Module interface {
 	ShippingProfile(ctx context.Context, storeID, profileID int64) (model.ShippingProfile, error)
 	ShippingProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error)
 	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
-	SaveShippingProfile(context.Context, model.SaveShippingProfileInput) (model.ShippingProfile, error)
+	CreateShippingProfile(context.Context, model.ShippingProfileInput) (model.ShippingProfile, error)
+	UpdateShippingProfile(context.Context, model.ShippingProfileInput) (model.ShippingProfile, error)
 	DeleteShippingProfile(ctx context.Context, storeID, profileID, expectedVersion int64) error
 	blockModule
 }

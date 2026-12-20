@@ -20,8 +20,9 @@ type fakeShippingProfileModule struct {
 	Module
 	profiles []model.ShippingProfile
 	usage    map[int64]int64
-	saved    model.SaveShippingProfileInput
+	saved    model.ShippingProfileInput
 	saves    int
+	creates  int
 	deleted  [3]int64
 }
 
@@ -42,7 +43,12 @@ func (f *fakeShippingProfileModule) ShippingProfileUsage(context.Context, int64)
 	return f.usage, nil
 }
 
-func (f *fakeShippingProfileModule) SaveShippingProfile(_ context.Context, in model.SaveShippingProfileInput) (model.ShippingProfile, error) {
+func (f *fakeShippingProfileModule) CreateShippingProfile(ctx context.Context, in model.ShippingProfileInput) (model.ShippingProfile, error) {
+	f.creates++
+	return f.UpdateShippingProfile(ctx, in)
+}
+
+func (f *fakeShippingProfileModule) UpdateShippingProfile(_ context.Context, in model.ShippingProfileInput) (model.ShippingProfile, error) {
 	f.saved = in
 	f.saves++
 	at := time.Date(2026, 12, 19, 1, 0, 0, 0, time.UTC)
@@ -77,7 +83,8 @@ func validProfileMsg() *pb.ShippingProfile {
 
 func TestShippingProfileMethodsDeclareTheirCapabilities(t *testing.T) {
 	for proc, want := range map[string]model.Capability{
-		sellerv1alpha1connect.SellerAppServiceSaveMyShippingProfileProcedure:     model.CapStorefrontWrite,
+		sellerv1alpha1connect.SellerAppServiceCreateMyShippingProfileProcedure:   model.CapStorefrontWrite,
+		sellerv1alpha1connect.SellerAppServiceUpdateMyShippingProfileProcedure:   model.CapStorefrontWrite,
 		sellerv1alpha1connect.SellerAppServiceDeleteMyShippingProfileProcedure:   model.CapStorefrontWrite,
 		sellerv1alpha1connect.SellerAppServiceListMyShippingProfilesProcedure:    model.CapAccountSelfRead,
 		sellerv1alpha1connect.SellerAppServiceGetMyShippingProfileProcedure:      model.CapAccountSelfRead,
@@ -89,12 +96,12 @@ func TestShippingProfileMethodsDeclareTheirCapabilities(t *testing.T) {
 	}
 }
 
-func TestSaveMyShippingProfileMapsMoneyZonesAndTheActingStore(t *testing.T) {
+func TestUpdateMyShippingProfileMapsMoneyZonesAndTheActingStore(t *testing.T) {
 	m := &fakeShippingProfileModule{}
 	h := profileApp(t, m)
 	msg := validProfileMsg()
 	msg.ProfileId, msg.Etag = "9", "4"
-	resp, err := h.SaveMyShippingProfile(ctxWithStore(currentStore()), connect.NewRequest(&pb.SaveMyShippingProfileRequest{Profile: msg}))
+	resp, err := h.UpdateMyShippingProfile(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyShippingProfileRequest{Profile: msg}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,19 +123,29 @@ func TestSaveMyShippingProfileMapsMoneyZonesAndTheActingStore(t *testing.T) {
 	}
 }
 
-func TestSaveMyShippingProfileRejectsBadInputBeforeTheModule(t *testing.T) {
+func updatableProfileMsg() *pb.ShippingProfile {
+	msg := validProfileMsg()
+	msg.ProfileId, msg.Etag = "9", "4"
+	return msg
+}
+
+func TestUpdateMyShippingProfileRejectsBadInputBeforeTheModule(t *testing.T) {
 	m := &fakeShippingProfileModule{}
 	h := profileApp(t, m)
-	mixed := validProfileMsg()
+	mixed := updatableProfileMsg()
 	mixed.Zones[0].Rate.FreeShippingThreshold = &moneypb.Money{CurrencyCode: "USD", Units: 5}
-	fractional := validProfileMsg()
+	fractional := updatableProfileMsg()
 	fractional.Zones[0].Rate.Amount = &moneypb.Money{CurrencyCode: "TWD", Units: 1, Nanos: 500_000_000}
-	noRate := validProfileMsg()
+	noRate := updatableProfileMsg()
 	noRate.Zones[0].Rate = nil
-	badID := validProfileMsg()
+	badID := updatableProfileMsg()
 	badID.ProfileId = "abc"
-	badEtag := validProfileMsg()
+	noID := updatableProfileMsg()
+	noID.ProfileId = ""
+	badEtag := updatableProfileMsg()
 	badEtag.Etag = "x"
+	noEtag := updatableProfileMsg()
+	noEtag.Etag = ""
 	for name, c := range map[string]struct {
 		profile *pb.ShippingProfile
 		kind    apperr.Kind
@@ -138,9 +155,11 @@ func TestSaveMyShippingProfileRejectsBadInputBeforeTheModule(t *testing.T) {
 		"小數超過最小單位":   {fractional, apperr.KindInvalidInput},
 		"沒有費率":       {noRate, apperr.KindInvalidInput},
 		"壞的 ID":      {badID, apperr.KindInvalidInput},
+		"沒有 ID":      {noID, apperr.KindInvalidInput},
 		"壞的 etag":    {badEtag, apperr.KindVersionConflict},
+		"沒有 etag":    {noEtag, apperr.KindInvalidInput},
 	} {
-		_, err := h.SaveMyShippingProfile(ctxWithStore(currentStore()), connect.NewRequest(&pb.SaveMyShippingProfileRequest{Profile: c.profile}))
+		_, err := h.UpdateMyShippingProfile(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyShippingProfileRequest{Profile: c.profile}))
 		if apperr.KindOf(err) != c.kind {
 			t.Errorf("%s：err=%v", name, err)
 		}
@@ -150,8 +169,21 @@ func TestSaveMyShippingProfileRejectsBadInputBeforeTheModule(t *testing.T) {
 	}
 }
 
+func TestCreateMyShippingProfileIgnoresIdentityAndEtagAndUsesTheCreatePath(t *testing.T) {
+	m := &fakeShippingProfileModule{}
+	h := profileApp(t, m)
+	msg := validProfileMsg()
+	msg.ProfileId, msg.Etag = "9", "4"
+	if _, err := h.CreateMyShippingProfile(ctxWithStore(currentStore()), connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: msg})); err != nil {
+		t.Fatal(err)
+	}
+	if m.creates != 1 || m.saved.ProfileID != 0 || m.saved.ExpectedVersion != 0 || m.saved.StoreID != 11 {
+		t.Fatalf("creates=%d saved=%+v", m.creates, m.saved)
+	}
+}
+
 func TestShippingProfilePathsPointAtRequestFields(t *testing.T) {
-	if missing := rpc.CheckFieldPaths((&pb.SaveMyShippingProfileRequest{}).ProtoReflect().Descriptor(), shippingProfilePaths); len(missing) > 0 {
+	if missing := rpc.CheckFieldPaths((&pb.UpdateMyShippingProfileRequest{}).ProtoReflect().Descriptor(), shippingProfilePaths); len(missing) > 0 {
 		t.Fatalf("不存在的路徑 %v", missing)
 	}
 }
@@ -193,9 +225,11 @@ func TestShippingProfileHandlersWithoutAnActingStoreFailClosed(t *testing.T) {
 	if _, err := h.ListMyShippingProfiles(context.Background(), connect.NewRequest(&pb.ListMyShippingProfilesRequest{})); apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("list: %v", err)
 	}
-	req := connect.NewRequest(&pb.SaveMyShippingProfileRequest{Profile: validProfileMsg()})
-	if _, err := h.SaveMyShippingProfile(context.Background(), req); apperr.KindOf(err) != apperr.KindInternal || m.saves != 0 {
-		t.Fatalf("save: %v saves=%d", err, m.saves)
+	if _, err := h.CreateMyShippingProfile(context.Background(), connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: validProfileMsg()})); apperr.KindOf(err) != apperr.KindInternal || m.saves != 0 {
+		t.Fatalf("create: %v saves=%d", err, m.saves)
+	}
+	if _, err := h.UpdateMyShippingProfile(context.Background(), connect.NewRequest(&pb.UpdateMyShippingProfileRequest{Profile: validProfileMsg()})); apperr.KindOf(err) != apperr.KindInternal || m.saves != 0 {
+		t.Fatalf("update: %v saves=%d", err, m.saves)
 	}
 }
 

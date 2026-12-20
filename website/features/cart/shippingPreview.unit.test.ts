@@ -162,6 +162,38 @@ describe("shipping basis line", () => {
 		expect(html).toContain("變更");
 	});
 
+	it("still names the default address when it is outside Taiwan", () => {
+		const html = renderToStaticMarkup(
+			provide(
+				React.createElement(ShippingBasisLine, {
+					destination: create(PostalAddressSchema, {
+						regionCode: "JP",
+						administrativeArea: "13",
+						locality: "Shibuya",
+					}),
+				}),
+			),
+		);
+		expect(html).toContain("運費依預設地址（JP 13 Shibuya）試算");
+		expect(html).toContain('data-shipping-basis="address"');
+		expect(html).not.toContain("新增地址");
+	});
+
+	it("falls back to the raw codes for a Taiwan locality the table does not know", () => {
+		const html = renderToStaticMarkup(
+			provide(
+				React.createElement(ShippingBasisLine, {
+					destination: create(PostalAddressSchema, {
+						regionCode: "TW",
+						administrativeArea: "99999",
+						locality: "99999999",
+					}),
+				}),
+			),
+		);
+		expect(html).toContain('data-shipping-basis="address"');
+	});
+
 	it("asks for a default address when there is none", () => {
 		const html = renderToStaticMarkup(
 			provide(

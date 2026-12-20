@@ -184,8 +184,8 @@
       "id": "profile-save-authorized-with-read-capability",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
-      "old": "stint.Load(ctx, q, locked, now)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := model.Authorize(current, model.CapStorefrontWrite)",
-      "new": "stint.Load(ctx, q, locked, now)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := model.Authorize(current, model.CapAccountSelfRead)",
+      "old": "model.Authorize(current, model.CapStorefrontWrite); err != nil {\n\t\treturn time.Time{}, err",
+      "new": "model.Authorize(current, model.CapAccountSelfRead); err != nil {\n\t\treturn time.Time{}, err",
       "test": "internal/modules/seller ^TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore$",
       "why": "只讀能力會允許停權店家儲存運送設定檔（失敗行：停權要回 PermissionDenied；取代 b3-2a save-authorized-with-read-capability）。"
     },
@@ -195,7 +195,7 @@
       "file": "backend/internal/modules/seller/shipping_fee.go",
       "old": "return m.shipProfile.Configured(ctx, storeID)",
       "new": "return true, nil",
-      "test": "internal/modules/seller ^TestShippingProfileSaveReplacesTheWholeGroupAndBumpsTheVersion$",
+      "test": "internal/modules/seller ^TestShippingProfileUpdateReplacesTheWholeGroupAndBumpsTheVersion$",
       "why": "尚未設定的店家必須回報未設定（失敗行：尚未設定 configured=false；取代 b3-2a 同名 mutant）。"
     },
     {

@@ -4,17 +4,19 @@ package seller_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 )
 
-func profileInput(storeID int64, name string, isDefault bool, zones ...shipzone.Zone) SaveShippingProfileInput {
-	return SaveShippingProfileInput{StoreID: storeID, Name: name, IsDefault: isDefault, Zones: zones}
+func profileInput(storeID int64, name string, isDefault bool, zones ...shipzone.Zone) ShippingProfileInput {
+	return ShippingProfileInput{StoreID: storeID, Name: name, IsDefault: isDefault, Zones: zones}
 }
 
 func twZone(name string, amount int64, members ...shipzone.Member) shipzone.Zone {
@@ -27,7 +29,7 @@ func twZone(name string, amount int64, members ...shipzone.Member) shipzone.Zone
 	}
 }
 
-func TestShippingProfileSaveReplacesTheWholeGroupAndBumpsTheVersion(t *testing.T) {
+func TestShippingProfileUpdateReplacesTheWholeGroupAndBumpsTheVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -35,7 +37,7 @@ func TestShippingProfileSaveReplacesTheWholeGroupAndBumpsTheVersion(t *testing.T
 	if configured, err := f.module.ShippingFeeConfigured(ctx, s.StoreID); err != nil || configured {
 		t.Fatalf("尚未設定：configured=%v err=%v", configured, err)
 	}
-	created, err := f.module.SaveShippingProfile(ctx, profileInput(s.StoreID, "一般", true, twZone("台灣", 60)))
+	created, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "一般", true, twZone("台灣", 60)))
 	must(t, err)
 	if created.Version != 1 || !created.IsDefault || len(created.Zones) != 1 || created.Zones[0].Rate.Amount != 60 {
 		t.Fatalf("created = %+v", created)
@@ -45,7 +47,7 @@ func TestShippingProfileSaveReplacesTheWholeGroupAndBumpsTheVersion(t *testing.T
 	}
 	in := profileInput(s.StoreID, "一般", true, twZone("本島", 70, shipzone.Member{RegionCode: "TW", AdministrativeArea: "63000"}), twZone("離島", 200, shipzone.Member{RegionCode: "TW", AdministrativeArea: "10016"}))
 	in.ProfileID, in.ExpectedVersion = created.ID, created.Version
-	updated, err := f.module.SaveShippingProfile(ctx, in)
+	updated, err := f.module.UpdateShippingProfile(ctx, in)
 	must(t, err)
 	if updated.Version != 2 || len(updated.Zones) != 2 || updated.Zones[0].Name != "本島" || updated.Zones[1].Rate.Amount != 200 {
 		t.Fatalf("updated = %+v", updated)
@@ -56,7 +58,7 @@ func TestShippingProfileSaveReplacesTheWholeGroupAndBumpsTheVersion(t *testing.T
 		t.Fatalf("舊區域要整組換掉：%d", zones)
 	}
 	in.ExpectedVersion = updated.Version
-	same, err := f.module.SaveShippingProfile(ctx, in)
+	same, err := f.module.UpdateShippingProfile(ctx, in)
 	must(t, err)
 	if same.Version != 2 {
 		t.Fatalf("內容相同不寫入：version = %d", same.Version)
@@ -69,7 +71,7 @@ func TestShippingProfileRejectsOverlapsAndStaleVersions(t *testing.T) {
 	ctx := context.Background()
 	_, s := f.exposable(t)
 	overlap := profileInput(s.StoreID, "一般", true, twZone("台灣", 60), twZone("離島", 200, shipzone.Member{RegionCode: "TW", AdministrativeArea: "10016"}))
-	if _, err := f.module.SaveShippingProfile(ctx, overlap); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.CreateShippingProfile(ctx, overlap); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("成員重疊：%v", err)
 	}
 	var rows int
@@ -77,12 +79,17 @@ func TestShippingProfileRejectsOverlapsAndStaleVersions(t *testing.T) {
 	if rows != 0 {
 		t.Fatalf("驗證失敗不能留列：%d", rows)
 	}
-	created, err := f.module.SaveShippingProfile(ctx, profileInput(s.StoreID, "一般", true, twZone("台灣", 60)))
+	created, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "一般", true, twZone("台灣", 60)))
 	must(t, err)
 	stale := profileInput(s.StoreID, "一般", true, twZone("台灣", 80))
 	stale.ProfileID, stale.ExpectedVersion = created.ID, created.Version+5
-	if _, err := f.module.SaveShippingProfile(ctx, stale); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.UpdateShippingProfile(ctx, stale); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("版本不符：%v", err)
+	}
+	unversioned := profileInput(s.StoreID, "一般", true, twZone("台灣", 80))
+	unversioned.ProfileID = created.ID
+	if _, err := f.module.UpdateShippingProfile(ctx, unversioned); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("更新沒帶版本：%v", err)
 	}
 }
 
@@ -91,12 +98,12 @@ func TestShippingProfileKeepsExactlyOneDefault(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.exposable(t)
-	if _, err := f.module.SaveShippingProfile(ctx, profileInput(s.StoreID, "第一個", false, twZone("台灣", 60))); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "第一個", false, twZone("台灣", 60))); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("第一個設定檔必須是預設：%v", err)
 	}
-	first, err := f.module.SaveShippingProfile(ctx, profileInput(s.StoreID, "一般", true, twZone("台灣", 60)))
+	first, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "一般", true, twZone("台灣", 60)))
 	must(t, err)
-	second, err := f.module.SaveShippingProfile(ctx, profileInput(s.StoreID, "大件", true, twZone("台灣", 300)))
+	second, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "大件", true, twZone("台灣", 300)))
 	must(t, err)
 	got, err := f.module.ShippingProfile(ctx, s.StoreID, first.ID)
 	must(t, err)
@@ -105,7 +112,7 @@ func TestShippingProfileKeepsExactlyOneDefault(t *testing.T) {
 	}
 	demote := profileInput(s.StoreID, "大件", false, twZone("台灣", 300))
 	demote.ProfileID, demote.ExpectedVersion = second.ID, second.Version
-	if _, err := f.module.SaveShippingProfile(ctx, demote); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.UpdateShippingProfile(ctx, demote); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("不能把預設檔改成非預設：%v", err)
 	}
 	if err := f.module.DeleteShippingProfile(ctx, s.StoreID, second.ID, second.Version); apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -113,19 +120,54 @@ func TestShippingProfileKeepsExactlyOneDefault(t *testing.T) {
 	}
 }
 
-func TestShippingProfileDeleteReleasesProductsAndRemovesRows(t *testing.T) {
+func (f *fixture) profileDeletions() *recorded[ShippingProfileDeleted] {
+	r := &recorded[ShippingProfileDeleted]{}
+	events.SubscribeNamed(f.bus, ShippingProfileCatalogSubscriber, func(_ context.Context, e ShippingProfileDeleted) error {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.items = append(r.items, e)
+		return nil
+	})
+	return r
+}
+
+func TestShippingProfileDeleteFailsAndKeepsTheRowsWhenNoCatalogSubscriberIsWired(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.exposable(t)
-	_, err := f.module.SaveShippingProfile(ctx, profileInput(s.StoreID, "一般", true, twZone("台灣", 60)))
+	_, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "一般", true, twZone("台灣", 60)))
 	must(t, err)
-	extra, err := f.module.SaveShippingProfile(ctx, profileInput(s.StoreID, "大件", false, twZone("台灣", 300)))
+	extra, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "大件", false, twZone("台灣", 300)))
+	must(t, err)
+	if err := f.module.DeleteShippingProfile(ctx, s.StoreID, extra.ID, extra.Version); !errors.Is(err, events.ErrNoSubscriber) {
+		t.Fatalf("沒有 catalog 訂閱者時刪除要失敗：%v", err)
+	}
+	if _, err := f.module.ShippingProfile(ctx, s.StoreID, extra.ID); err != nil {
+		t.Fatalf("失敗的刪除不能留下半套狀態：%v", err)
+	}
+}
+
+func TestShippingProfileDeleteReleasesProductsAndRemovesRows(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	deleted := f.profileDeletions()
+	ctx := context.Background()
+	_, s := f.exposable(t)
+	_, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "一般", true, twZone("台灣", 60)))
+	must(t, err)
+	extra, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "大件", false, twZone("台灣", 300)))
 	must(t, err)
 	if err := f.module.DeleteShippingProfile(ctx, s.StoreID, extra.ID, extra.Version+1); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("版本不符：%v", err)
 	}
+	if got := deleted.all(); len(got) != 0 {
+		t.Fatalf("失敗的刪除不能發事件：%+v", got)
+	}
 	must(t, f.module.DeleteShippingProfile(ctx, s.StoreID, extra.ID, extra.Version))
+	if got := deleted.all(); len(got) != 1 || got[0] != (ShippingProfileDeleted{StoreID: s.StoreID, ProfileID: extra.ID}) {
+		t.Fatalf("刪除要在同一個 transaction 發出 ShippingProfileDeleted：%+v", got)
+	}
 	var rows int
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT (SELECT count(*) FROM seller.shipping_profiles WHERE store_id = $1) + (SELECT count(*) FROM seller.shipping_zones WHERE profile_id = $2) + (SELECT count(*) FROM seller.shipping_rates r WHERE NOT EXISTS (SELECT 1 FROM seller.shipping_zones z WHERE z.zone_id = r.zone_id))", s.StoreID, extra.ID).Scan(&rows))
 	if rows != 1 {
@@ -137,23 +179,23 @@ func TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore(t *testi
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	in := func(id int64) SaveShippingProfileInput { return profileInput(id, "一般", true, twZone("台灣", 60)) }
+	in := func(id int64) ShippingProfileInput { return profileInput(id, "一般", true, twZone("台灣", 60)) }
 	_, unapproved := f.open(t)
-	created, err := f.module.SaveShippingProfile(ctx, in(unapproved.StoreID))
+	created, err := f.module.CreateShippingProfile(ctx, in(unapproved.StoreID))
 	if err != nil {
 		t.Fatalf("尚未完成收款開通仍可設定運費：%v", err)
 	}
 	_, suspended := f.exposable(t)
 	f.suspend(t, suspended.StoreID)
-	if _, err := f.module.SaveShippingProfile(ctx, in(suspended.StoreID)); apperr.KindOf(err) != apperr.KindPermissionDenied {
+	if _, err := f.module.CreateShippingProfile(ctx, in(suspended.StoreID)); apperr.KindOf(err) != apperr.KindPermissionDenied {
 		t.Fatalf("停權：%v", err)
 	}
 	accountID, pendingDeletion := f.open(t)
 	f.beginDeletion(t, accountID, pendingDeletion.StoreID)
-	if _, err := f.module.SaveShippingProfile(ctx, in(pendingDeletion.StoreID)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.CreateShippingProfile(ctx, in(pendingDeletion.StoreID)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("等待刪除：%v", err)
 	}
-	if _, err := f.module.SaveShippingProfile(ctx, in(suspended.StoreID+100000)); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.CreateShippingProfile(ctx, in(suspended.StoreID+100000)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("店家不存在：%v", err)
 	}
 	_, other := f.exposable(t)
@@ -180,11 +222,11 @@ func TestQuoteStoreShippingFeeAddsEveryProfileAndRefusesUnservedDestinations(t *
 	}
 	flat := twZone("台灣", 60)
 	flat.Rate.FreeShippingThreshold = ptr(int64(500))
-	def, err := f.module.SaveShippingProfile(ctx, profileInput(s.StoreID, "一般", true, flat))
+	def, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "一般", true, flat))
 	must(t, err)
 	perItem := twZone("台灣", 300)
 	perItem.Rate.Kind, perItem.Rate.AdditionalItemAmount = shipzone.RatePerItem, 100
-	big, err := f.module.SaveShippingProfile(ctx, profileInput(s.StoreID, "大件", false, perItem))
+	big, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "大件", false, perItem))
 	must(t, err)
 	q, err := f.module.QuoteStoreShippingFee(ctx, s.StoreID, lines, tw)
 	must(t, err)
@@ -213,11 +255,12 @@ func TestQuoteStoreShippingFeeAddsEveryProfileAndRefusesUnservedDestinations(t *
 func TestShippingProfileDeleteWaitsForAProductWriteThatChecksTheProfile(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
+	f.profileDeletions()
 	ctx := context.Background()
 	_, s := f.exposable(t)
-	_, err := f.module.SaveShippingProfile(ctx, profileInput(s.StoreID, "一般", true, twZone("台灣", 60)))
+	_, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "一般", true, twZone("台灣", 60)))
 	must(t, err)
-	extra, err := f.module.SaveShippingProfile(ctx, profileInput(s.StoreID, "大件", false, twZone("台灣", 300)))
+	extra, err := f.module.CreateShippingProfile(ctx, profileInput(s.StoreID, "大件", false, twZone("台灣", 300)))
 	must(t, err)
 
 	deleted := make(chan error, 1)

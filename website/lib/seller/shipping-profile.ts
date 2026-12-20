@@ -5,16 +5,17 @@ import {
 	type ShippingZoneTemplate,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 
-type SaveRequest = Parameters<
+type ProfileRequest = Parameters<
 	ReturnType<
 		typeof createClient<typeof SellerAppService>
-	>["saveMyShippingProfile"]
+	>["createMyShippingProfile"]
 >[0];
 
 export interface ShippingProfileRepo {
 	list(): Promise<ShippingProfile[]>;
 	get(profileId: string): Promise<ShippingProfile>;
-	save(profile: SaveRequest["profile"]): Promise<ShippingProfile>;
+	create(profile: ProfileRequest["profile"]): Promise<ShippingProfile>;
+	update(profile: ProfileRequest["profile"]): Promise<ShippingProfile>;
 	remove(profileId: string, etag: string): Promise<void>;
 	templates(): Promise<ShippingZoneTemplate[]>;
 }
@@ -37,9 +38,14 @@ export function createShippingProfileRepo(
 				(await client.getMyShippingProfile({ profileId })).profile,
 			);
 		},
-		async save(profile) {
+		async create(profile) {
 			return requireProfile(
-				(await client.saveMyShippingProfile({ profile })).profile,
+				(await client.createMyShippingProfile({ profile })).profile,
+			);
+		},
+		async update(profile) {
+			return requireProfile(
+				(await client.updateMyShippingProfile({ profile })).profile,
 			);
 		},
 		async remove(profileId, etag) {

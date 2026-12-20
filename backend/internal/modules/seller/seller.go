@@ -106,14 +106,11 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.Orders == nil || d.KYCMAC == nil || d.ProductStores == nil || d.Registry == nil || d.Payment == nil {
+	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.Orders == nil || d.KYCMAC == nil || d.ProductStores == nil || d.ProfileProducts == nil || d.Registry == nil || d.Payment == nil {
 		panic("seller: missing dependency")
 	}
 	if d.Now == nil {
 		panic("seller: Now is required")
-	}
-	if d.ProfileProducts == nil {
-		d.ProfileProducts = unconfiguredProfileProducts{}
 	}
 	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
@@ -153,7 +150,7 @@ func New(d Deps) *Module {
 			DB: d.DB, Events: d.Events, Media: d.Media, Now: d.Now,
 		}),
 		block:       block.New(block.Deps{DB: d.DB, Now: d.Now}),
-		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Products: d.ProfileProducts, Now: d.Now}),
+		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Events: d.Events, Products: d.ProfileProducts, Now: d.Now}),
 		views:       views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),
 		devSeed:     devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
 	}

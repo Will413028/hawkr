@@ -179,6 +179,10 @@ func subscribeCatalogMeasures(bus *events.Bus, module *catalog.Module) {
 	})
 }
 
+func subscribeCatalogShippingProfiles(bus *events.Bus, module *catalog.Module) {
+	events.SubscribeNamed(bus, seller.ShippingProfileCatalogSubscriber, module.OnShippingProfileDeleted)
+}
+
 func subscribeCatalogAuthorityOrders(bus *events.Bus, module *catalog.Module) {
 	events.SubscribeNamed(bus, seller.AuthorityOrderCatalogSubscriber, func(ctx context.Context, event seller.AuthorityOrderTargetsRecorded) error {
 		return module.OnAuthorityOrderTargetsRecorded(ctx, event)

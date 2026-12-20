@@ -62,7 +62,7 @@ ADR `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`�
 - 規則（app 層驗證，違反回 `invalid_argument` 並逐欄位列出）：每店恰一個預設設定檔（店家的第一個設定檔必須是預設；把預設檔改成非預設不允許，要換預設就把另一個設為預設，舊預設在同一個交易降級並加一版）；名稱 1–50 字且同店不重複；每個設定檔至少一個、最多 50 個區域；一般區域至少一個、最多 250 個成員，`locality` 要有 `administrative_area`，`region_code` 是兩個大寫字母；「其他地區」區域每個設定檔最多一個且不帶成員；同一設定檔內任兩個成員不得重疊（國家包含縣市、縣市包含鄉鎮，重複成員也算重疊）；每個區域恰一個費率；每店最多 20 個設定檔。
 - 區域時效：處理天數 1–7 個工作日，運送天數區間 1–90 且最短不大於最長。
 - 費率：`kind` 是 `FLAT`（每個設定檔每次報價一次運費 `amount`）或 `PER_ITEM`（第一件 `amount`，每多一件加 `additional_item_amount`；`FLAT` 不得設 `additional_item_amount`）。`free_shipping_threshold` 可為空，非空時大於 0 且 `amount` 大於 0（沿用「門檻 >0 且運費 >0」），金額與門檻上限 1,000,000,000 最小單位。
-- 存檔整組換掉：同一個交易內鎖店家列、驗證、更新設定檔列（版本加一）、刪除舊區域（成員與費率隨之刪除）後重寫。內容與目前相同時不寫入、版本不變。版本不符回 `aborted`（`VERSION_CONFLICT`）。
+- 更新整組換掉：同一個交易內鎖店家列、驗證、更新設定檔列（版本加一）、刪除舊區域（成員與費率隨之刪除）後重寫。內容與目前相同時不寫入、版本不變。版本不符回 `aborted`（`VERSION_CONFLICT`）。
 - 解析（`platform/shipzone.Resolve(profile, postaladdr.Address)`）：取唯一命中的成員（同一設定檔不重疊保證至多一個），未命中用「其他地區」區域，都沒有回 `failed_precondition`、reason `DESTINATION_NOT_SERVED`。平台範本（`TW_OFFSHORE_ISLANDS`：澎湖、金門、連江三縣與綠島、蘭嶼、琉球三鄉）是 `shipzone` 的資料檔，只是預填資料，測試斷言每個代碼存在於 twaddr。
 - 計價：`QuoteStoreShippingFee(ctx, storeID, lines []{ProductID, ShippingProfileID, Quantity, Subtotal}, dest)`。呼叫端帶每行的商品設定檔（`ShippingProfileID` 空代表用店家預設檔；商品所屬設定檔是 catalog 的資料，seller 不讀 catalog）；各設定檔依行分組（件數與小計各自相加）、分別解析目的地並計價（免運門檻以該設定檔的商品小計比較）、運費相加。回傳每個設定檔的運費、免運差額、命中區域（含是否「其他地區」）、處理與運送天數、設定檔版本（規則版本）與總額和幣別。店家沒有預設設定檔回 `failed_precondition`＋`SHIPPING_FEE_NOT_CONFIGURED`；行指到別家店的設定檔回 `not_found`；任一設定檔不涵蓋目的地整筆回 `DESTINATION_NOT_SERVED`。小計不得為負、件數至少 1。
 
@@ -74,8 +74,9 @@ ADR `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`�
 | `ShippingProfileInStore(ctx, storeID, profileID)` | 模組內讀取 | 設定檔是否屬於該店，供 catalog 寫商品時驗證 |
 | `ListMyShippingProfiles` | `CAP_ACCOUNT_SELF_READ` | 預設檔在前；每筆帶區域、成員、費率（`google.type.Money`）與使用中的商品數（`product_count`，預設檔的數字只算明確指定它的商品）；停權店家可讀 |
 | `GetMyShippingProfile` | `CAP_ACCOUNT_SELF_READ` | 讀一個設定檔，別家店的 ID 回 `not_found` |
-| `SaveMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 不帶 `profile_id` 建立（不帶 etag）；帶 `profile_id` 時整組覆寫且必須帶目前 etag。金額幣別不一致、小數超過幣別最小單位回 `invalid_argument`；欄位錯誤以 `profile.zones[i]...` 路徑列在 BadRequest。停權與等待刪除不能寫入 |
-| `DeleteMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 需帶 etag；預設檔不能刪（`failed_precondition`）；使用它的商品改為未指定（用預設），同一個交易內完成 |
+| `CreateMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 建立設定檔，不帶 etag；`profile_id` 由伺服器產生。同名回 `already_exists`。金額幣別不一致、小數超過幣別最小單位回 `invalid_argument`；欄位錯誤以 `profile.zones[i]...` 路徑列在 BadRequest。停權與等待刪除不能寫入 |
+| `UpdateMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 整組覆寫，`profile_id` 與目前 etag 必填（沒帶 etag 回 `invalid_argument`，過期回 `aborted`＋`VERSION_CONFLICT`）；其餘規則同建立 |
+| `DeleteMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 需帶 etag；預設檔不能刪（`failed_precondition`）；同一個交易內發出 `ShippingProfileDeleted{StoreID, ProfileID}`（`events.PublishRequired`，訂閱者名稱 `catalog.shipping_profile_deleted`，沒有接線就整筆失敗），catalog 的訂閱者在同一個交易內把使用它的商品改為未指定（用預設）；刪除先鎖設定檔列，所以會等正在檢查該設定檔的商品存檔提交之後才執行 |
 | `ListShippingZoneTemplates` | `CAP_ACCOUNT_SELF_READ` | 平台範本（key 與成員），不帶顯示名稱 |
 
 `SHIPPING_FEE` 是 `GetMyOnboarding` 與 `GetStoreOnboarding` 共用任務清單中的伺服器推導任務：有預設設定檔時是 `COMPLETED`，沒有時是 `ACTION_REQUIRED`，下一步為 `EDIT_SHIPPING_FEE`。這個任務不改變 `complete`、`ONBOARDING_COMPLETE` 或 `onboarding_complete` view；也不加入 `MissingExposure`。預設運送設定檔是商品上架檢查的資料來源，不能因尚未建立而改變店家公開狀態。

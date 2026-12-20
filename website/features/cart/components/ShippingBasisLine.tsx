@@ -7,19 +7,28 @@ import { storeLocation } from "@/lib/seller/store-location";
 
 const ADDRESS_BOOK_HREF = "/account/addresses";
 
+function basisArea(destination: PostalAddress): string {
+	const location = storeLocation({
+		regionCode: destination.regionCode,
+		locality: destination.locality,
+	});
+	if (location) return `${location.city}${location.district}`;
+	return [
+		destination.regionCode,
+		destination.administrativeArea,
+		destination.locality,
+	]
+		.filter(Boolean)
+		.join(" ");
+}
+
 export function ShippingBasisLine({
 	destination,
 }: {
 	destination: PostalAddress | undefined;
 }) {
 	const t = useTranslations("cartShippingPreview");
-	const location = destination
-		? storeLocation({
-				regionCode: destination.regionCode,
-				locality: destination.locality,
-			})
-		: undefined;
-	const area = location ? `${location.city}${location.district}` : undefined;
+	const area = destination ? basisArea(destination) : undefined;
 	return (
 		<p
 			className="cart-type-support text-hk-body m-0"

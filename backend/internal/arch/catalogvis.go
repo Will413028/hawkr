@@ -31,7 +31,7 @@ var CatalogNonBuyerProductQueries = map[string]string{
 	"SoftDeleteProducts":        "店家退場時軟刪該店商品",
 	"UpdateProductContent":      "賣家更新自己的商品內容",
 	"ShippingProfileUsage":      "賣家讀各運送設定檔被幾件未刪除商品使用（設定檔清單與刪除確認）",
-	"ReleaseShippingProfile":    "刪除運送設定檔時把該店商品改回預設設定檔（不看可見性）",
+	"ReleaseShippingProfile":    "運送設定檔被刪除的事件把該店商品改回預設設定檔（不看可見性）",
 	"AdjustOwnSkuStock":         "賣家調整自己的庫存",
 	"GetOwnLiveSku":             "賣家讀自己的 SKU",
 	"GetOwnSkuState":            "賣家讀自己的 SKU 狀態",

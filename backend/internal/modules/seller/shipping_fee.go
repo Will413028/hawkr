@@ -2,7 +2,6 @@ package seller
 
 import (
 	"context"
-	"errors"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/shipprofile"
@@ -12,7 +11,7 @@ import (
 )
 
 type ShippingProfile = model.ShippingProfile
-type SaveShippingProfileInput = model.SaveShippingProfileInput
+type ShippingProfileInput = model.ShippingProfileInput
 type ShippingQuoteLine = model.QuoteLine
 type ShippingProfileQuote = model.ProfileQuote
 type ShippingQuote = model.ShippingQuote
@@ -51,8 +50,12 @@ func (m *Module) ShippingProfileInStore(ctx context.Context, storeID, profileID 
 	return m.shipProfile.InStore(ctx, storeID, profileID)
 }
 
-func (m *Module) SaveShippingProfile(ctx context.Context, in SaveShippingProfileInput) (ShippingProfile, error) {
-	return m.shipProfile.Save(ctx, in)
+func (m *Module) CreateShippingProfile(ctx context.Context, in ShippingProfileInput) (ShippingProfile, error) {
+	return m.shipProfile.Create(ctx, in)
+}
+
+func (m *Module) UpdateShippingProfile(ctx context.Context, in ShippingProfileInput) (ShippingProfile, error) {
+	return m.shipProfile.Update(ctx, in)
 }
 
 func (m *Module) DeleteShippingProfile(ctx context.Context, storeID, profileID, expectedVersion int64) error {
@@ -61,14 +64,4 @@ func (m *Module) DeleteShippingProfile(ctx context.Context, storeID, profileID, 
 
 func (m *Module) QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []ShippingQuoteLine, dest postaladdr.Address) (ShippingQuote, error) {
 	return m.shipProfile.Quote(ctx, storeID, lines, dest)
-}
-
-type unconfiguredProfileProducts struct{}
-
-func (unconfiguredProfileProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
-	return nil, errors.New("seller: Deps.ProfileProducts is not configured")
-}
-
-func (unconfiguredProfileProducts) ReleaseProfile(context.Context, int64, int64) error {
-	return errors.New("seller: Deps.ProfileProducts is not configured")
 }

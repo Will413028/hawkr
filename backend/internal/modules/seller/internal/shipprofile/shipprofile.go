@@ -15,6 +15,7 @@ import (
 	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -22,18 +23,23 @@ import (
 
 type Products interface {
 	ProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error)
-	ReleaseProfile(ctx context.Context, storeID, profileID int64) error
 }
 
 type Deps struct {
 	DB       *db.DB
+	Events   *events.Bus
 	Products Products
 	Now      func() time.Time
 }
 
 type Service struct{ d Deps }
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	if d.DB == nil || d.Events == nil || d.Products == nil || d.Now == nil {
+		panic("shipprofile: missing dependency")
+	}
+	return &Service{d: d}
+}
 
 const nameKey = "shipping_profiles_store_name_key"
 
@@ -232,7 +238,7 @@ func priceProfiles(l uitext.Locale, profiles []model.ShippingProfile, groups map
 		}
 		out.Total += rq.Fee
 		out.Profiles = append(out.Profiles, model.ProfileQuote{
-			ProfileID: p.ID, ProfileVersion: p.Version, ZoneID: zone.ID, ZoneName: zone.Name, IsRestOfWorld: zone.IsRestOfWorld,
+			ProfileID: p.ID, ProfileVersion: p.Version, ZoneName: zone.Name, IsRestOfWorld: zone.IsRestOfWorld,
 			Fee: rq.Fee, FreeShippingRemaining: rq.FreeShippingRemaining, HandlingDays: zone.HandlingDays,
 			TransitDaysMin: zone.TransitDaysMin, TransitDaysMax: zone.TransitDaysMax, Currency: zone.Rate.Currency,
 		})
@@ -240,61 +246,58 @@ func priceProfiles(l uitext.Locale, profiles []model.ShippingProfile, groups map
 	return out, nil
 }
 
-func (s *Service) Save(ctx context.Context, in model.SaveShippingProfileInput) (model.ShippingProfile, error) {
+func (s *Service) Create(ctx context.Context, in model.ShippingProfileInput) (model.ShippingProfile, error) {
 	if err := model.Positive(in.StoreID); err != nil {
 		return model.ShippingProfile{}, err
 	}
-	if in.ProfileID < 0 {
-		return model.ShippingProfile{}, errNotFound()
-	}
-	if in.ExpectedVersion < 0 {
-		return model.ShippingProfile{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "%s", sellertext.ShippingFeeVersionInvalid(uitext.LocaleFrom(ctx)))
-	}
 	var saved int64
-	var result model.ShippingProfile
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		locked, err := stint.Lock(ctx, q, in.StoreID)
+		now, err := s.beginWrite(ctx, q, in)
 		if err != nil {
-			return err
-		}
-		now := s.d.Now().UTC()
-		current, err := stint.Load(ctx, q, locked, now)
-		if err != nil {
-			return err
-		}
-		if err := model.Authorize(current, model.CapStorefrontWrite); err != nil {
-			return err
-		}
-		if err := Validate(ctx, locked.Currency, in); err != nil {
 			return err
 		}
 		l := uitext.LocaleFrom(ctx)
-		if in.ProfileID == 0 {
-			if in.ExpectedVersion != 0 {
-				return errVersionConflict()
-			}
-			count, err := q.CountShippingProfiles(ctx, in.StoreID)
-			if err != nil {
+		count, err := q.CountShippingProfiles(ctx, in.StoreID)
+		if err != nil {
+			return err
+		}
+		if count >= model.MaxProfilesPerStore {
+			return apperr.FailedPrecondition("%s", sellertext.ShippingFeeProfileLimit(l))
+		}
+		if count == 0 && !in.IsDefault {
+			return apperr.InvalidInputOn([]string{"IsDefault"}, "%s", sellertext.ShippingFeeDefaultRequired(l))
+		}
+		if in.IsDefault {
+			if _, err := q.DemoteDefaultShippingProfile(ctx, store.DemoteDefaultShippingProfileParams{StoreID: in.StoreID, ProfileID: 0, Now: now}); err != nil {
 				return err
 			}
-			if count >= model.MaxProfilesPerStore {
-				return apperr.FailedPrecondition("%s", sellertext.ShippingFeeProfileLimit(l))
-			}
-			if count == 0 && !in.IsDefault {
-				return apperr.InvalidInputOn([]string{"IsDefault"}, "%s", sellertext.ShippingFeeDefaultRequired(l))
-			}
-			if in.IsDefault {
-				if _, err := q.DemoteDefaultShippingProfile(ctx, store.DemoteDefaultShippingProfileParams{StoreID: in.StoreID, ProfileID: 0, Now: now}); err != nil {
-					return err
-				}
-			}
-			row, err := q.InsertShippingProfile(ctx, store.InsertShippingProfileParams{StoreID: in.StoreID, Name: in.Name, IsDefault: in.IsDefault, Now: now})
-			if err != nil {
-				return mapWriteError(ctx, err)
-			}
-			saved = row.ProfileID
-			return writeZones(ctx, q, row.ProfileID, in.Zones)
+		}
+		row, err := q.InsertShippingProfile(ctx, store.InsertShippingProfileParams{StoreID: in.StoreID, Name: in.Name, IsDefault: in.IsDefault, Now: now})
+		if err != nil {
+			return mapWriteError(ctx, err)
+		}
+		saved = row.ProfileID
+		return writeZones(ctx, q, row.ProfileID, in.Zones)
+	})
+	if err != nil {
+		return model.ShippingProfile{}, err
+	}
+	return s.Get(ctx, in.StoreID, saved)
+}
+
+func (s *Service) Update(ctx context.Context, in model.ShippingProfileInput) (model.ShippingProfile, error) {
+	if err := model.Positive(in.StoreID, in.ProfileID); err != nil {
+		return model.ShippingProfile{}, err
+	}
+	if in.ExpectedVersion <= 0 {
+		return model.ShippingProfile{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "%s", sellertext.ShippingFeeVersionInvalid(uitext.LocaleFrom(ctx)))
+	}
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := store.New(s.d.DB.Conn(ctx))
+		now, err := s.beginWrite(ctx, q, in)
+		if err != nil {
+			return err
 		}
 		existing, err := q.ShippingProfile(ctx, store.ShippingProfileParams{StoreID: in.StoreID, ProfileID: in.ProfileID})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -307,9 +310,8 @@ func (s *Service) Save(ctx context.Context, in model.SaveShippingProfileInput) (
 			return errVersionConflict()
 		}
 		if existing.IsDefault && !in.IsDefault {
-			return apperr.InvalidInputOn([]string{"IsDefault"}, "%s", sellertext.ShippingFeeDefaultRequired(l))
+			return apperr.InvalidInputOn([]string{"IsDefault"}, "%s", sellertext.ShippingFeeDefaultRequired(uitext.LocaleFrom(ctx)))
 		}
-		saved = existing.ProfileID
 		loaded, err := assemble(ctx, q, []store.SellerShippingProfile{existing})
 		if err != nil {
 			return err
@@ -338,8 +340,26 @@ func (s *Service) Save(ctx context.Context, in model.SaveShippingProfileInput) (
 	if err != nil {
 		return model.ShippingProfile{}, err
 	}
-	result, err = s.Get(ctx, in.StoreID, saved)
-	return result, err
+	return s.Get(ctx, in.StoreID, in.ProfileID)
+}
+
+func (s *Service) beginWrite(ctx context.Context, q *store.Queries, in model.ShippingProfileInput) (time.Time, error) {
+	locked, err := stint.Lock(ctx, q, in.StoreID)
+	if err != nil {
+		return time.Time{}, err
+	}
+	now := s.d.Now().UTC()
+	current, err := stint.Load(ctx, q, locked, now)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if err := model.Authorize(current, model.CapStorefrontWrite); err != nil {
+		return time.Time{}, err
+	}
+	if err := Validate(ctx, locked.Currency, in); err != nil {
+		return time.Time{}, err
+	}
+	return now, nil
 }
 
 func (s *Service) Delete(ctx context.Context, storeID, profileID, expectedVersion int64) error {
@@ -378,7 +398,7 @@ func (s *Service) Delete(ctx context.Context, storeID, profileID, expectedVersio
 		if err := q.DeleteShippingProfile(ctx, store.DeleteShippingProfileParams{StoreID: storeID, ProfileID: profileID}); err != nil {
 			return err
 		}
-		return s.d.Products.ReleaseProfile(ctx, storeID, profileID)
+		return events.PublishRequired(ctx, s.d.Events, model.ShippingProfileDeleted{StoreID: storeID, ProfileID: profileID}, model.ShippingProfileCatalogSubscriber)
 	})
 }
 
@@ -408,7 +428,7 @@ func writeZones(ctx context.Context, q *store.Queries, profileID int64, zones []
 	return nil
 }
 
-func sameContent(p model.ShippingProfile, in model.SaveShippingProfileInput) bool {
+func sameContent(p model.ShippingProfile, in model.ShippingProfileInput) bool {
 	if p.Name != in.Name || p.IsDefault != in.IsDefault || len(p.Zones) != len(in.Zones) {
 		return false
 	}

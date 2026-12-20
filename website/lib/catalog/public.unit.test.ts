@@ -84,6 +84,25 @@ describe("catalog public reads", () => {
 		);
 	});
 
+	it("returns the currency the server used for the price filter", async () => {
+		client.listProducts.mockResolvedValue({
+			products: [],
+			nextPageToken: "",
+			priceFilterCurrencyCode: "TWD",
+		});
+		client.searchProducts.mockResolvedValue({
+			products: [],
+			nextPageToken: "",
+			totalSize: 0,
+			totalSizeIsLowerBound: false,
+			priceFilterCurrencyCode: "USD",
+		});
+		expect((await listProducts({})).priceFilterCurrencyCode).toBe("TWD");
+		expect(
+			(await searchProducts({ query: "芒果" })).priceFilterCurrencyCode,
+		).toBe("USD");
+	});
+
 	it("leaves unset prices out and matches any hashtag by default", async () => {
 		client.listProducts.mockResolvedValue({ products: [], nextPageToken: "" });
 		await listProducts({});

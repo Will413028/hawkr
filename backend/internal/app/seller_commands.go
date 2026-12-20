@@ -85,6 +85,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	storeLookup.bind(module)
 	subscribeCatalogMeasures(bus, catalogModule)
 	subscribeCatalogAuthorityOrders(bus, catalogModule)
+	subscribeCatalogShippingProfiles(bus, catalogModule)
 	subscribeContentMatchMeasures(bus, d, contentMatch)
 	owners.bind(module)
 	subscribeSellerPayout(bus, module)

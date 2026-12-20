@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+	CREATE_MY_SHIPPING_PROFILE_URL,
 	connectRequestMessage,
 	fulfillConnect,
 	LIST_MY_SHIPPING_PROFILES_URL,
@@ -7,14 +8,13 @@ import {
 	type MockStore,
 	mockMyKyc,
 	mockMyStore,
-	SAVE_MY_SHIPPING_PROFILE_URL,
 	setupGatewayMocks,
 } from "./helpers/mock-gateway";
 
 const SELLER_ID = "200";
 const STORE: MockStore = { id: SELLER_ID, storeName: "運送設定測試商店" };
 
-test.describe("seller shipping profile save", { tag: ["@ui"] }, () => {
+test.describe("seller shipping profile create", { tag: ["@ui"] }, () => {
 	test("first profile is saved as the default with Taiwan as the destination", async ({
 		page,
 		baseURL,
@@ -37,7 +37,7 @@ test.describe("seller shipping profile save", { tag: ["@ui"] }, () => {
 			void fulfillConnect(route, { templates: [] });
 		});
 		const saved: Record<string, unknown>[] = [];
-		await page.route(SAVE_MY_SHIPPING_PROFILE_URL, (route) => {
+		await page.route(CREATE_MY_SHIPPING_PROFILE_URL, (route) => {
 			const profile = connectRequestMessage(route).profile as Record<
 				string,
 				unknown

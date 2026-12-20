@@ -20,6 +20,7 @@ cart-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 | 沒有購物車主表：買家鎖用 `pg_advisory_xact_lock`、整台修改時間以改寫每一列的 `updated_at` 模擬（B6-2、B6-6a 新增，非沿用） | 「一張 `cart_lines`」（D1） | 不成立：系統未上線、schema 可改；模擬讓 `updated_at` 兼單列與整台兩種意思、過期要 `GROUP BY` 全表並另加索引 | commercetools `Cart`、Saleor `Checkout`、Shopify `Cart`、Medusa `cart` 都是一台一筆紀錄、修改時間掛在上面，列在底下 | 新增 `cart.carts`（主鍵 `buyer_id`），鎖、修改時間與期限都掛在它；`cart_lines` FK cascade（ADR D20，Will 2026-12-11） |
 | 讀取時查不到的規格歸到店家 ID 0 的組（B6-3a 新增，非沿用） | 讓查不到與已刪的規格沿用依店家分組 | 不成立：catalog 只軟刪，快照會帶已刪規格的店家；查不到只在資料不一致時發生 | 擁有資料的一方不硬刪，或硬刪時發事件讓參照方同 transaction 清掉（repo 的 `BuyerDeleted` 模式） | 已刪的規格留在原店家的組；查不到回內部錯誤；arch 測試禁止硬刪 catalog 商品與規格（ADR D19，Will 2026-12-11） |
 | 讀取時 catalog 失敗降級成 `LOOKUP_FAILED` | 讀取要盡量顯示 | 不成立：單體內同一個 DB，失敗代表系統錯誤（D4） | 整個請求失敗 | 刪除，讀取失敗整個請求失敗 |
+| 運費預覽用寫死的台灣占位地址試算（2b5c 之前，不帶目的地） | 運費依目的地區域不同，預覽要有目的地 | 不成立：運費區域由賣家自訂（ADR `2026-12-20-shipping-profiles-seller-zones-money-consolidated` S1），占位地址會讓離島、海外買家看到錯的數字 | 購物車以買家已存的預設地址預估運費，沒有地址就要求輸入（Shopify 的購物車運費預估需要地址，推測，依記憶） | **2b5c**：預覽以 buyer 的預設地址（`DefaultAddress`，每次讀取查一次）報價；沒有預設地址回 `address_required`，目的地沒有任何區域寄送回 `not_served`，店家沒有設定回 `not_configured`，其餘是金額或免運 |
 
 ## 傳輸層的沿用盤點
 

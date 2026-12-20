@@ -22,8 +22,8 @@ func zone(name string, members ...shipzone.Member) shipzone.Zone {
 	return shipzone.Zone{Name: name, HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3, Members: members, Rate: rate(60)}
 }
 
-func input(zones ...shipzone.Zone) model.SaveShippingProfileInput {
-	return model.SaveShippingProfileInput{StoreID: 1, Name: "一般", IsDefault: true, Zones: zones}
+func input(zones ...shipzone.Zone) model.ShippingProfileInput {
+	return model.ShippingProfileInput{StoreID: 1, Name: "一般", IsDefault: true, Zones: zones}
 }
 
 func fields(err error) map[string]bool {
@@ -175,7 +175,7 @@ func TestPriceProfilesAddsEveryProfile(t *testing.T) {
 	if got.Total != 360 || got.Currency != "TWD" || len(got.Profiles) != 2 {
 		t.Fatalf("quote = %+v", got)
 	}
-	if first := got.Profiles[0]; first.ProfileID != 1 || first.Fee != 60 || first.ZoneID != 11 || first.ProfileVersion != 11 || first.HandlingDays != 2 || first.TransitDaysMax != 3 {
+	if first := got.Profiles[0]; first.ProfileID != 1 || first.Fee != 60 || first.ProfileVersion != 11 || first.HandlingDays != 2 || first.TransitDaysMax != 3 {
 		t.Fatalf("第一個：%+v", first)
 	}
 	if second := got.Profiles[1]; second.ProfileID != 2 || second.Fee != 300 {

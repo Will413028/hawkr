@@ -117,6 +117,7 @@ func subscribeAppEvents(w appEventWiring) error {
 	subscribeCatalogStoreRetired(w.Bus, w.Catalog)
 	subscribeCatalogMeasures(w.Bus, w.Catalog)
 	subscribeCatalogAuthorityOrders(w.Bus, w.Catalog)
+	subscribeCatalogShippingProfiles(w.Bus, w.Catalog)
 	subscribeSellerPayout(w.Bus, w.Seller)
 	subscribeSellerViews(w.Bus, w.Seller)
 	subscribeModuleEvents(w.moduleEventWiring)
