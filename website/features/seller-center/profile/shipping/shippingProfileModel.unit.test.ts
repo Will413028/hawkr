@@ -191,7 +191,7 @@ describe("zoneRateText", () => {
 		zone.threshold = "1000";
 		expect(zoneRateText(zone, "TWD", labels)).toBe("NT$ 60 · free NT$ 1,000");
 	});
-	it("refuses a currency whose minor unit is not a whole unit", () => {
+	it("rejects a preview in a currency with decimals", () => {
 		expect(() => zoneRateText(validZone(), "USD", labels)).toThrow(MoneyError);
 	});
 });

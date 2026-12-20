@@ -87,7 +87,7 @@
    "file": "website/features/procurement-assistant/buyer-currency.ts",
    "old": "formatMoney(minorToMoney(currencyCode, BigInt(amountMinor)))",
    "new": "formatMoney({ currencyCode, units: BigInt(amountMinor), nanos: 0 })",
-   "test": "features/procurement-assistant/buyer-currency.unit.test.ts does not show NT$ or 新台幣 for another currency",
+   "test": "features/procurement-assistant/buyer-currency.unit.test.ts does not show NT\\$ or 新台幣 for another currency",
    "why": "採購金額把最小單位當整數單位顯示；變紅的行是 expect(formatBuyerAmount(\"12000\", \"USD\")).toBe(\"US$ 120.00\")。"
   },
   {
@@ -141,7 +141,7 @@
    "file": "website/features/seller-center/profile/shipping/shippingProfileModel.ts",
    "old": "formatMoney(minorToWholeMoney(currency, BigInt(value || \"0\")))",
    "new": "formatMoney({ currencyCode: currency, units: BigInt(value || \"0\"), nanos: 0 })",
-   "test": "features/seller-center/profile/shipping/shippingProfileModel.unit.test.ts zoneRateText refuses a currency whose minor unit is not a whole unit",
+   "test": "features/seller-center/profile/shipping/shippingProfileModel.unit.test.ts rejects a preview in a currency with decimals",
    "why": "費率預覽對小數位不為 0 的幣別不丟錯；變紅的行是 expect(() => zoneRateText(validZone(), \"USD\", labels)).toThrow(MoneyError)。"
   },
   {

@@ -593,7 +593,7 @@ func TestShippingProfilesRoundTripThroughTheAPI(t *testing.T) {
 		t.Fatalf("updated = %+v %v", updated, err)
 	}
 	_, err = f.app.UpdateMyShippingProfile(ctx, connect.NewRequest(&pb.UpdateMyShippingProfileRequest{Profile: edit}))
-	wantCode(t, err, connect.CodeAborted, "")
+	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
 	overlap := twShippingProfile("重疊", false, 60)
 	overlap.Zones = append(overlap.Zones, &pb.ShippingZone{
 		Name: "離島", HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3,
