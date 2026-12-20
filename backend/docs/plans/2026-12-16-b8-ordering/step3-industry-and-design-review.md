@@ -155,3 +155,13 @@
 | 9 | should | 納入 3a／修 §8.1–§8.2 | `ordering.md` §8.1 補 `CheckoutValidate` 退場說明、§8.2 補 `HasOpenStoreOrders`、`SellerOrderStatusCounts`、`OwnsOrder`；過時 `inventory/` 欄位清理排入步驟 3a 實作與 `CARRYOVER.md` |
 | 10 | nit | 修 | `ordering.md` §12 改為步驟 3b 分段定稿骨架與結帳段，移除與步驟 3 衝突的 D12 阻塞句 |
 
+---
+
+## 四、第 2 輪設計審查與收斂（只審 `a135c72aa..2f9ba0b1f`）
+
+計數：findings 2（blocking 0、should 1、nit 1），修 2、記 0、交給使用者拍板 0、駁回 0。
+
+1. **[B][should]** `ConfirmCheckout` 應先依 `(buyer_id, idempotency_key)` 判定冪等重放或雜湊衝突，確認為新請求才執行自買防護、運費變動比對與 `buyer.LockActive`（否則重試會被後續調價或帳號刪除鎖誤拒）→ 已修訂 `ordering.md` §4 與計畫步驟 3b。
+2. **[B][nit]** 計畫步驟 3a 誤將 `source_kind（CATALOG／QUOTE）與 CHECK（D8）` 寫在 `order_items` 欄目下 → 已移回 `orders` 欄目，與 D8 ADR 及 `ordering.md` §2 一致。
+
+
