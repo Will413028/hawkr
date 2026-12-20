@@ -6,7 +6,7 @@
 | 領域 | seller |
 | 日期 | 2026-12-06 |
 | 影響範圍 | `backend/internal/httpapi`、`backend/internal/modules/{seller,buyer,social,crm,accountsuspension}`、`backend/internal/legacy/gatewayproxy`、gateway 的 `authz`／`storeid`／`buyerid` |
-| 取代 | `2026-09-29-seller-suspension-and-business-identity-in-monolith.md`（原檔亦取代 `2026-09-18-seller-capability-authorization.md` 之 D3、D4 與 `2026-08-19-identity-current-store-id-rpc.md`） |
+| 取代 | `2026-09-29-seller-suspension-and-business-identity-in-monolith.md`（原檔亦取代 `2026-09-18-seller-capability-authorization.md` 之 D3、D4 與 2026-08-19-identity-current-store-id-rpc（已刪除，見 git 歷史）） |
 | 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md`（決定第 2 項，步驟 1、7） |
 
 > 本檔整合 `2026-09-29-seller-suspension-and-business-identity-in-monolith.md` 的原決策與其 6 則修訂；已隨時間刪除的過渡細節（例如已刪除的 pricebook gateway 路由、已刪除的 `legacy/accountservice` `SuspendAccount`）不保留，歷史見原檔。

@@ -1,6 +1,6 @@
 # Go gRPC 錯誤處理規範
 
-> **適用範圍（2026-09-24 起）**：只適用遷移期間仍在運作的舊服務。單體的模組之間是 in-process 呼叫（`docs/adr/2026-09-24-go-modular-monolith.md` D1），內部 gRPC 在遷移計畫階段 C 移除，本規範隨之退場。
+> **適用範圍（2026-09-24 起）**：只適用遷移期間仍在運作的舊服務。單體的模組之間是 in-process 呼叫（`docs/adr/2026-12-06-go-modular-monolith-consolidated.md` D1），內部 gRPC 在遷移計畫階段 C 移除，本規範隨之退場。
 
 
 > **本文件為所有 Go 微服務 gRPC 錯誤處理的唯一規範**。新增或修改 RPC 方法時必須遵守。

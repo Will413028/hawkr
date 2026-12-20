@@ -1,12 +1,11 @@
 # procurement 模組行為規格
 
-本文是單體 `procurement` 模組行為的唯一來源。目前有資料層與 run 帳本（第 2 節）：買家採購（RFQ）與賣家報價；採購的另一半（賣家回報價）也在這裡。
+本文是單體 `procurement` 模組行為的唯一來源。目前有資料層與 run 帳本（第 2 節）：買家採購（RFQ）與賣家報價。
 
 ## 1. 範圍與公開介面
 
-- 來源是 ai-service；搬遷決定見 ADR `docs/adr/2026-11-19-ai-service-monolith-scope.md`（邊界 A9-D3）與 `docs/adr/2026-11-20-ai-service-a9-execution-decisions.md`（其餘 A9-D 編號）。
+- 來源是 ai-service；搬遷決定見 ADR `docs/adr/2026-11-19-ai-service-monolith-scope.md`（邊界 A9-D3）與 `docs/adr/2026-11-20-ai-service-a9-execution-decisions.md`（其餘 A9-D 編號）；`docs/adr/2026-09-18-procurement-assistant-mvp-a-decisions.md` 的 D1、D4、D6 仍有效。
 - 依賴：ordering、catalog、buyer、seller；不依賴 notification（notification 依賴 procurement，方向見 `internal/arch/modules.go`）。
-- 公開介面與行為隨 A9-2 到 A9-4 的實作補上。
 
 ## 2. run 帳本與串流（A9-3b）
 

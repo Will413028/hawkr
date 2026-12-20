@@ -1,6 +1,6 @@
 # identity 模組行為規格
 
-本文是單體 `identity` 模組行為的唯一來源。誰在使用系統：登入的帳號（每個帳號都是買家，賣家是另外申請的角色）與管理員、帳號的角色與狀態。顧客以 Google、LINE 聯合登入，OAuth 與 session 由本模組自己做，後台由 Cloudflare Access 保護；決策見 ADR `docs/adr/2026-10-30-identity-self-hosted-federated-login.md` 與 `docs/adr/2026-09-27-identity-opaque-sessions.md`。代行的授權、工作階段、稽核與編排由 delegation 擁有。
+本文是單體 `identity` 模組行為的唯一來源。誰在使用系統：登入的帳號（每個帳號都是買家，賣家是另外申請的角色）與管理員、帳號的角色與狀態。顧客以 Google、LINE 聯合登入，OAuth 與 session 由本模組自己做，後台由 Cloudflare Access 保護；決策見 ADR `docs/adr/2026-12-06-identity-self-hosted-federated-login-consolidated.md` 與 `docs/adr/2026-09-27-identity-opaque-sessions.md`。代行的授權、工作階段、稽核與編排由 delegation 擁有。
 
 ## 1. 認證
 

@@ -2,11 +2,11 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will 2026-12-17 起分次決定，各項日期在決策段；整合 `2026-12-17-shipping-profiles-seller-zones-money.md` 的原決策與 4 則修訂，原檔保留歷史） |
+| 狀態 | accepted（Will 2026-12-17 起分次決定，各項日期在決策段；整合 2026-12-17-shipping-profiles-seller-zones-money（已刪除，見 git 歷史） 的原決策與 4 則修訂） |
 | 領域 | contract |
 | 日期 | 2026-12-20 |
 | 影響範圍 | seller 運費設定（`seller.shipping_fee_settings`、`SaveMyShippingFee`／`GetMyShippingFee`）、`QuoteStoreShippingFee`；catalog 商品；cart `ShippingFeePreview`；未來的 ordering；procurement 報價金額；所有價格與金額欄位；website 賣家運費設定與購物車 |
-| 取代 | `docs/adr/2026-12-17-shipping-profiles-seller-zones-money.md`（原決策與 4 則修訂整合於本檔） |
+| 取代 | 2026-12-17-shipping-profiles-seller-zones-money（已刪除，見 git 歷史）（原決策與 4 則修訂整合於本檔） |
 | 相關 | 取代 `docs/adr/2026-12-16-international-postal-address-model.md` 的 A5 修訂；延續 `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md`（賣家自寄、不串物流商）；計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2b5 |
 
 ## 脈絡

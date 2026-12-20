@@ -1,6 +1,6 @@
 # 多副本排程搶佔規範（Scheduler Claim）
 
-> **適用範圍（2026-09-24 起）**：只適用遷移期間仍在運作的舊服務。單體的非同步工作與排程由 River 認領與執行，不自己實作 lease（`docs/adr/2026-09-24-go-modular-monolith.md` D6）。
+> **適用範圍（2026-09-24 起）**：只適用遷移期間仍運作的舊服務。單體的非同步工作與排程由 River 處理，不自建 lease（`docs/adr/2026-12-06-go-modular-monolith-consolidated.md` D6）。
 
 
 > 適用對象：所有 `@Scheduled` / cron worker / outbox dispatcher / MQ 補償 worker —— 凡是「**批次讀候選 → 逐筆做副作用**」形狀的程式碼，不分 Java 或 Go。

@@ -68,7 +68,7 @@ ai-service（59 支 RPC、40 張表、約 37k 行）搬進三個模組，範圍�
 收尾後的 pending（Will 2026-11-25：之後再改），主計畫 A9 段只留摘要：
 
 - P1 D5 例外：assistant 的輪次在 serve 行程內以 goroutine 呼叫 LLM、imageai 在請求內同步呼叫（D38），都沒有 intent 列加 River job；補寫例外或改成 job。觸發：下次動兩模組的外部呼叫路徑，或上線前。
-- P2 6 份 ai-service 時期 ADR 標 superseded：`2026-08-22-agent-runtime-v6-divergence`、`2026-08-22-agent-runtime-delivery-decisions`、`2026-09-13-procurement-category-fallback`、`2026-09-18-ai-service-architecture-decisions`（D1、D2→D9，D12→D27，D14→D10）、`2026-09-18-procurement-assistant-mvp-a-decisions`（D2、D3、D5）、`2026-09-18-procurement-llm-extract-retry-and-timeout`；逐項標。觸發：下次有人查這些 ADR，或上線前。
+- P2 6 份 ai-service 時期 ADR 標 superseded：2026-08-22-agent-runtime-v6-divergence（已刪除，見 git 歷史）、2026-08-22-agent-runtime-delivery-decisions（已刪除，見 git 歷史）、`2026-09-13-procurement-category-fallback`、2026-09-18-ai-service-architecture-decisions（已刪除，見 git 歷史）（D1、D2→D9，D12→D27，D14→D10）、`2026-09-18-procurement-assistant-mvp-a-decisions`（D2、D3、D5）、2026-09-18-procurement-llm-extract-retry-and-timeout（已刪除，見 git 歷史）；逐項標。觸發：下次有人查這些 ADR，或上線前。
 - P3 三份 `CARRYOVER.md` 補「公司時期未完成項」。觸發：同 P2。
 - P4 沒參與實作的 agent 審整個 A9 的 diff。觸發：上線前。
 - P5 Gemini、DeepSeek API key 放進單體 secret（Will）；`website/messages/en.json` `procurementAssistant` 的 14 條 en 文案待 Will 審；真 provider 冒煙由 Will 決定；website 與 App 各一個替身 LLM 撐 150 秒的重連測試；Vercel preview 實量 rewrite 是否限總時長（需 Will 授權部署）。觸發：上線前。

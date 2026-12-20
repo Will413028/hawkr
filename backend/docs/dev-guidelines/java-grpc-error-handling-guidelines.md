@@ -1,6 +1,6 @@
 # Java gRPC 錯誤處理規範
 
-> **適用範圍（2026-09-24 起）**：只適用遷移期間仍在運作的 Java 服務，Java 服務全部改寫成 Go 後（遷移計畫階段 B）退場（`docs/adr/2026-09-24-go-modular-monolith.md` D1）。
+> **適用範圍（2026-09-24 起）**：只適用遷移期間仍在運作的 Java 服務，Java 服務全部改寫成 Go 後（遷移計畫階段 B）退場（`docs/adr/2026-12-06-go-modular-monolith-consolidated.md` D1）。
 
 
 > **本文件為所有 Java 微服務 gRPC 錯誤處理的唯一規範**。新增或修改 RPC 方法時必須遵守。

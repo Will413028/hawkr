@@ -4,7 +4,7 @@
 
 **用途**：Go modular monolith 遷移時逐項打勾的清單（見計畫檔的「模組完成的定義」）。每個模組搬遷完成時，屬於它的 RPC、事件、副本都必須有去向：`rpc-servers.csv`、`events.csv`、`replicas.csv` 的 `disposition` 欄由 `backend/scripts/check-migration-inventory.py` 在 CI 檢查（格式與規則見該腳本的說明）。
 
-**優先序**：分析當時的建議和 ADR `docs/adr/2026-09-24-go-modular-monolith.md` 衝突時，以 ADR 為準。例如 `flows.md` D4 建議「改 join `sellers.status`」，但 ADR D3 禁止跨 schema SQL，所以改為 catalog 的 `store_state` 讀取模型。
+**優先序**：分析當時的建議和 ADR `docs/adr/2026-12-06-go-modular-monolith-consolidated.md` 衝突時，以 ADR 為準。例如 `flows.md` D4 建議「改 join `sellers.status`」，但 ADR D3 禁止跨 schema SQL，所以改為 catalog 的 `store_state` 讀取模型。
 
 **生命週期**：這些是遷移前的快照，不會隨程式碼更新。遷移完成後，連同計畫一起封存。
 

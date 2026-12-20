@@ -2,7 +2,7 @@
 
 > 現況（作品集轉 public 步驟 2，D7）：公司時期的部署環境設定已刪除——`infra/mq/envs/{dev,prod}`、`mq-topology.yml` 等部署 workflow、`monitoring/` 的 prod exporter 與 `prod-infra.json`、image-gateway 的 dev／production 環境與 custom domain、website／admin 的 `wrangler.jsonc` env 區塊。下文提到這些的部署、plan／apply 與環境操作段落是公司時期的歷史紀錄，不是現行流程；部署設定等選定 demo 部署目標時重寫。
 
-> **適用範圍（2026-09-24 起）**：只適用遷移期間仍在運作的舊服務。單體不使用 RabbitMQ：需要原子性的狀態變更用同一個 transaction 內的 in-process 事件，其餘改用 River job（`docs/adr/2026-09-24-go-modular-monolith.md` D4、D6）。RabbitMQ 在遷移計畫階段 C 移除，本規範隨之退場。
+> **適用範圍（2026-09-24 起）**：只適用遷移期間仍在運作的舊服務。單體不使用 RabbitMQ：需要原子性的狀態變更用同一個 transaction 內的 in-process 事件，其餘改用 River job（`docs/adr/2026-12-06-go-modular-monolith-consolidated.md` D4、D6）。RabbitMQ 在遷移計畫階段 C 移除，本規範隨之退場。
 
 
 > **本規範為 MQ / Event 設計流程規範**，與 `backend/docs/detailed-design/36-mq-and-event-catalog.md`（內容 SSOT）配合使用。

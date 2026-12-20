@@ -6,7 +6,7 @@
 | 領域 | seller |
 | 日期 | 2026-09-29 |
 | 影響範圍 | `internal/httpapi`（入口、`rpc` 的授權）、`internal/modules/seller`、`internal/modules/buyer`、`internal/legacy/gatewayproxy`、gateway 的 `authz`、`storeid`、`buyerid` |
-| 取代 | `2026-09-18-seller-capability-authorization.md` 的 D3、D4；`2026-08-19-identity-current-store-id-rpc.md` |
+| 取代 | `2026-09-18-seller-capability-authorization.md` 的 D3、D4；2026-08-19-identity-current-store-id-rpc（已刪除，見 git 歷史） |
 | 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md`（決定第 2 項，步驟 1、7） |
 | 路徑基準 | `backend/` |
 

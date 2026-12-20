@@ -1,6 +1,6 @@
 # Java 微服務開發規範
 
-> **適用範圍（2026-09-24 起）**：只適用遷移期間仍在運作的 Java 服務，Java 服務全部改寫成 Go 後（遷移計畫階段 B）退場（`docs/adr/2026-09-24-go-modular-monolith.md` D1）。其中與語言無關的契約規則（型別、TSID、身分與授權、CodeMeta）已併入 `backend/AGENTS.md`。
+> **適用範圍（2026-09-24 起）**：只適用遷移期間仍在運作的 Java 服務，Java 服務全部改寫成 Go 後（遷移計畫階段 B）退場（`docs/adr/2026-12-06-go-modular-monolith-consolidated.md` D1）。其中與語言無關的契約規則（型別、TSID、身分與授權、CodeMeta）已併入 `backend/AGENTS.md`。
 
 
 本文件彙整 Java 微服務開發的強制規範，供開發者日常參照。

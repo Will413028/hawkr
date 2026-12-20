@@ -1,6 +1,6 @@
 # 共用文案目錄的格式與生成器
 
-決策：ADR `docs/adr/2026-10-17-multi-locale-architecture.md`（含「目錄分界」修訂）。本檔是目錄來源檔、key、ICU 子集與生成器驗證的現行規則，抽自 A3 步驟 10e 刀 L′ 的實作設計（原文：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-Lprime-design.md`，含當時的現況查證、文案核可與 commit 計畫）。文中「審查 Dn」「L-brief」「labels-brief」指該設計的審查與簡報。
+決策：ADR `docs/adr/2026-12-06-multi-locale-architecture-consolidated.md` D2（含「目錄分界」）。本檔是目錄來源檔、key、ICU 子集與生成器驗證的現行規則，抽自 A3 步驟 10e 刀 L′ 的實作設計（原文：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-Lprime-design.md`，含當時的現況查證、文案核可與 commit 計畫）。文中「審查 Dn」「L-brief」「labels-brief」指該設計的審查與簡報。
 
 ## 目錄的來源、結構與擁有者
 

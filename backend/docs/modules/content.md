@@ -6,7 +6,7 @@
 
 - 擁有 schema `content`：`banners`、`app_version_gates`，asset ID 欄位是 UUID，資產由 media 擁有。沒有 `pub_*`，沒有讀取模型。
 - 根套件保留 `Module`、`New`、`Migrations`、公開型別別名與轉呼叫方法；整合測試以 `content_test` 經公開 API 驗證。
-- 根套件的 `Deps` 是組裝 API；`internal/model` 只定義對外型別；`internal/banner`、`internal/appversion` 各自宣告最小 `Deps` 並實作 use case 和規則。
+- 根套件的 `Deps` 是組裝 API；`internal/model` 只定義對外型別；`internal/banner`、`internal/appversion` 各自宣告最小 `Deps` 並實作 use case 和規則。App 版本檢查的決策見 ADR `docs/adr/2026-09-18-app-version-gate-decisions.md`。
 - `internal/images` 封裝 media 的圖片確認與退場資產的集合差；`internal/validation` 放共用的純輸入檢查；每頁筆數由 `internal/platform/pagination` 擁有；`internal/store` 是 sqlc 生成的查詢套件。
 - 模組內依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 - 寫入方法收到的 `adminID` 只用來告訴 media 圖片是誰上傳的；認證與授權在 http 層。

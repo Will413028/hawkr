@@ -7,7 +7,7 @@
 | 日期 | 2026-09-11 |
 | 影響範圍 | shipping-service 免運與補貼成本歸屬 |
 
-- **脈絡**：`2026-09-11-logistics-amount-semantics-separation.md` 把金額拆開之後，還剩一個問題沒答：`buyer_shipping_charge = 0` 時，
+- **脈絡**：2026-09-11-logistics-amount-semantics-separation（已刪除，見 git 歷史） 把金額拆開之後，還剩一個問題沒答：`buyer_shipping_charge = 0` 時，
   物流成本由誰吸收？既有模型的 `ShippingFeePayer` 只有 `BUYER(3101)`／`SELLER(3102)`
   ——它表達得出「賣家吸收」，**表達不出「平台吸收」，更表達不出「兩邊各吸收一部分」**。
 
@@ -41,7 +41,7 @@
    負擔者由**促銷／運費補貼政策**決定並記錄。
    ⚠️ 特別是：**平台主辦補貼時平台只負擔「明確的補貼金額」**，
    **不得因為買家配送費為 0 就推導平台全額吸收 Uber 成本**。
-1b. 🔴 **`platform_subsidy` 與「平台原因造成的成本」是兩件事，不得混記**（`2026-09-11-responsibility-based-cost-attribution.md`）：
+1b. 🔴 **`platform_subsidy` 與「平台原因造成的成本」是兩件事，不得混記**（2026-09-11-responsibility-based-cost-attribution（已刪除，見 git 歷史））：
    前者是**商業促銷**（行銷費用／活動成效），後者是**平台或系統錯誤的成本責任**
    （損失賠付／事故成本）。合成一個數字之後，財務歸因與營運分析都會失真。
 2. 🔴 **賣家補貼不影響線 B**：它改變的是「買家付多少」，不改變「賣家要付平台多少」。

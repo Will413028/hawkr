@@ -2,7 +2,7 @@
 
 **Goal：** 把 21 個 deployable（12 Go、9 Java）加 gateway，改成一個 Go module、一個 binary、一個資料庫的 modular monolith。完成後刪除內部 gRPC／proto、RabbitMQ、Flyway 與 Java toolchain。
 
-**決策與理由：** `docs/adr/2026-09-24-go-modular-monolith.md`（D1–D9）。本檔只寫步驟、驗收與進度，不重複理由。
+**決策與理由：** `docs/adr/2026-12-06-go-modular-monolith-consolidated.md`（D1–D9）。本檔只寫步驟、驗收與進度，不重複理由。
 
 **盤點資料：** `2026-09-24-go-modular-monolith/`，快照為 monorepo `6c8bc0c15`，說明見該目錄的 `README.md`。
 
@@ -371,7 +371,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - Stripe 對平台持有資金的時間上限：以 Stripe 官方文件查證並附連結；短於「完成期限加售後期限」時收款模式改 destination charges 加手動撥款。觸發：決定上線前。代理收付的法規前提同此觸發。
     - live 網域的 Apple Pay 註冊：每個顯示 Apple Pay 的網域用平台金鑰呼叫 `POST /v1/payment_method_domains`（docs.stripe.com/payments/payment-methods/pmd-registration）。觸發：決定上線前。
     - 非 B2 造成的 ADR 殘句與漏標狀態列（`adr-review.md`）：`membership-billing-payuni-period` 改 superseded by scope cut；`logistics-amount-semantics-separation`、`logistics-cost-true-up`、`responsibility-based-cost-attribution` 補 superseded by 11-15；`seller-governance-consolidated` 的保留期引用改指 `2026-11-13-seller-platform-review-and-identity-matching`；`public-store-identity-and-visibility` 的 PayUni 曝光條件與 MerID 句、`optimistic-concurrency-etag` :60 的 `RebindPayUni` 例子改寫。觸發：下一次動到該 ADR，最晚 B3 收尾。
-    - `2026-09-18-webhook-two-phase-transaction` 標 superseded。觸發：B3 刪 `payuni-webhook-service`（Uber 切片仍用兩段交易）。
+    - 2026-09-18-webhook-two-phase-transaction（已刪除，見 git 歷史） 標 superseded。觸發：B3 刪 `payuni-webhook-service`（Uber 切片仍用兩段交易）。
 - [x] **B3 fulfillment**（不建 `fulfillment` 模組）：2026-12-08 完成（子計畫步驟 0–8；PR #571、#575、#576、#577、#591、#603、#605）。
   - 決定見 ADR `docs/adr/2026-12-08-fulfillment-b3-execution-decisions.md`（P1–P6、R1–R10）；計畫已壓縮刪除，取回：`git show 762bad82d:./backend/docs/plans/2026-11-24-b3-fulfillment.md`（附件同目錄）。本段以下的條目若與該 ADR 衝突，以 ADR 為準。
   - 範圍（ADR `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md` 與其 2026-11-24 修訂）：出貨只做賣家自寄；`internal/modules/seller` 擁有賣家的運費設定（固定運費、免運門檻可空、處理天數 1–7、預設 3 個工作日）與純函式報價，經 Connect 對外，賣家設定畫面在本步做；出貨記錄與含出貨的訂單狀態機歸 B8 ordering，不在本步。`internal/arch/modules.go` 刪除 `fulfillment` 模組與指向它的邊。

@@ -4,7 +4,7 @@
 
 account-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模組完成的定義」）。對外 API（舊 gateway 的入口與 auth handler）的機制在下一節。代行的沿用盤點在 delegation 的 `CARRYOVER.md`。
 
-**歷史標記：** 本檔下面兩張盤點表與「與 account-service 的差異」中提到 Clerk 或 Apple 登入的列，記錄 2026-09-27 至 2026-10-30 的 Clerk 時期的判斷；Clerk 與 Apple 登入已隨 ADR `docs/adr/2026-10-30-identity-self-hosted-federated-login.md` 移除，那些列保留作決策歷史，不是現況。自建登入之後的盤點在緊接著的「自建登入的沿用盤點」。
+**歷史標記：** 本檔下面兩張盤點表與「與 account-service 的差異」中提到 Clerk 或 Apple 登入的列，記錄 2026-09-27 至 2026-10-30 的 Clerk 時期的判斷；Clerk 與 Apple 登入已隨 ADR `docs/adr/2026-12-06-identity-self-hosted-federated-login-consolidated.md` 移除，那些列保留作決策歷史，不是現況。自建登入之後的盤點在緊接著的「自建登入的沿用盤點」。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|

@@ -9,7 +9,7 @@
 | 上層決策 | `2026-09-24-go-modular-monolith.md` D1、D5；`2026-09-26-external-contract-protobuf-connect.md` D6（入口在 A2 移到單體） |
 | 路徑基準 | `backend/` |
 
-取代 `2026-09-18-web-session-ssot-and-cache-layering.md`（三個決策的前提都不成立，見脈絡）與 `2026-09-18-mitake-sms-otp-backend-issued.md` 的 D6。設計書 17 的 JWT、refresh、Bearer 撤銷與 Redis 快取各節，以及設計書 51 的 Redis key 設計，在 identity 搬進單體（遷移計畫 A2）時由本檔取代，兩份設計書各加單體註記。
+取代 2026-09-18-web-session-ssot-and-cache-layering（已刪除，見 git 歷史）（三個決策的前提都不成立，見脈絡）與 2026-09-18-mitake-sms-otp-backend-issued（已刪除，見 git 歷史） 的 D6。設計書 17 的 JWT、refresh、Bearer 撤銷與 Redis 快取各節，以及設計書 51 的 Redis key 設計，在 identity 搬進單體（遷移計畫 A2）時由本檔取代，兩份設計書各加單體註記。
 
 ## 脈絡
 

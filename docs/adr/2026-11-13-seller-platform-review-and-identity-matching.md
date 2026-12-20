@@ -6,7 +6,7 @@
 | 領域 | seller |
 | 日期 | 2026-11-13 |
 | 影響範圍 | `internal/modules/seller`（KYC 申請與審核、登記資料查詢、防詐身分雜湊、入駐同意、關店與個資清理）、`internal/platform/seal`、`internal/legacy`（`seller.deleted` 的 relay）、admin、website、seller-app |
-| 取代 | `2026-10-19-seller-kyc-payuni-consolidated.md`（它標 `superseded by` 本檔；它取代的 `2026-10-02-seller-kyc-payuni-in-monolith.md` 與修訂的 `2026-07-20-seller-kyc-pii-encryption-scope.md` 一併被本檔承接，加密範圍不再存在） |
+| 取代 | `2026-10-19-seller-kyc-payuni-consolidated.md`（它標 `superseded by` 本檔；它取代的 2026-10-02-seller-kyc-payuni-in-monolith（已刪除，見 git 歷史） 與修訂的 2026-07-20-seller-kyc-pii-encryption-scope（已刪除，見 git 歷史） 一併被本檔承接，加密範圍不再存在） |
 | 相關 | 收款帳戶、payment port、Stripe、開通狀態推導：`2026-11-13-payment-onboarding-provider-port-stripe.md`。治理（措施、停權、終止合作、關聯帳號）：`2026-10-18-seller-governance-consolidated.md`。後台待辦：`2026-10-20-admin-review-queue.md` |
 | 路徑基準 | `backend/` |
 
@@ -25,7 +25,7 @@
 - 繼承：外部呼叫不在 transaction 內、寫入意圖與排入 job 在同一個 transaction（`backend/AGENTS.md` 單體規則 5）。仍成立，登記資料查詢與核准後建立收款帳戶都照此。
 - 不再成立：PayUni 子商店 API 的限制（MerID 一次性、`update_merchant` 只能改聯絡方式、會員 Email 綁定後不能改）：沒有 PayUni 註冊了，聯絡欄位上限、身分欄位鎖與店名鎖都是它的衍生物，一併拿掉。
 - 不再成立：ADR 2026-07-20 的加密範圍（身分證號、銀行帳號加密、姓名生日明文）與「沿用 `pkg/crypto`、單一 master key」：沒有要加密的個資。`internal/platform/seal` 只剩 HMAC 金鑰環。
-- 不再成立：PayUni webhook 的 inbox 在 Java 舊服務（ADR `2026-09-18-webhook-two-phase-transaction`）：單體不再收 PayUni 的任何事件；外部事件 inbox 由 platform 提供，屬收款帳戶 ADR。
+- 不再成立：PayUni webhook 的 inbox 在 Java 舊服務（ADR 2026-09-18-webhook-two-phase-transaction（已刪除，見 git 歷史））：單體不再收 PayUni 的任何事件；外部事件 inbox 由 platform 提供，屬收款帳戶 ADR。
 
 ## 考慮過的方案
 

@@ -77,10 +77,10 @@
    **這是技術債不是安全缺陷**：撥款資格的 G0 軸守門就是 `commerce_model = PLATFORM_CONSIGNMENT`，
    現行的不可達性由**上游**保證：`OrderPolicyResolver` 一律回 `SELLER_DIRECT`
    ⇒ 沒有訂單填那個值 ⇒ **整條鏈自然惰性、不會誤撥任何一筆**。
-   **「不得改接到 `SELLER_DIRECT`」已被 `2026-09-11-ledger-carrier-model-compatibility.md` 取代**。
+   **「不得改接到 `SELLER_DIRECT`」已被 2026-09-11-ledger-carrier-model-compatibility（已刪除，見 git 歷史） 取代**。
 3. **U-1（受託代銷附約）對 Uber 不再適用**；U-3 的開票時點確認改為對賣家開票那一側仍需會計確認。
-4. **新增三格待裁決**：`2026-09-11-uber-logistics-fee-charge-trigger.md`（收費時點）／`2026-09-11-responsibility-based-cost-attribution.md`（取消與退款政策）／`2026-09-11-payuni-channel-fee-bearer.md`（1% 負擔方）。
-5. **`2026-09-06-fulfillment-docs-split-into-six.md` 的第 4／5 列理由要回灌**（見該 ADR 的「什麼情況要重新檢視」）。
+4. **新增三格待裁決**：`2026-09-11-uber-logistics-fee-charge-trigger.md`（收費時點）／2026-09-11-responsibility-based-cost-attribution（已刪除，見 git 歷史）（取消與退款政策）／2026-09-11-payuni-channel-fee-bearer（已刪除，見 git 歷史）（1% 負擔方）。
+5. **2026-09-06-fulfillment-docs-split-into-six（已刪除，見 git 歷史） 的第 4／5 列理由要回灌**（見該 ADR 的「什麼情況要重新檢視」）。
 
 ## 什麼情況要重新檢視
 

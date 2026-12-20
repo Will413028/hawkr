@@ -110,7 +110,7 @@ else writeReflowTask(affected); // 補償任務基礎設施
 
 ## 七、例外（罕見）
 
-> **單體（2026-09-24 起）**：下列 1、2 兩類例外的前提是「跨服務、沒有共用的 transaction」。單體內模組共用同一個 transaction（`docs/adr/2026-09-24-go-modular-monolith.md` D4），跨模組的業務 unwind 與「commit 後保證事件發出」都不再需要 saga 或 outbox；剩下的例外只有外部 provider 呼叫，做法見 D5。本節只適用遷移期間仍在運作的舊服務。
+> **單體（2026-09-24 起）**：下列 1、2 兩類例外的前提是「跨服務、沒有共用的 transaction」。單體內模組共用同一個 transaction（`docs/adr/2026-12-06-go-modular-monolith-consolidated.md` D4），跨模組的業務 unwind 與「commit 後保證事件發出」都不再需要 saga 或 outbox；剩下的例外只有外部 provider 呼叫，做法見 D5。本節只適用遷移期間仍在運作的舊服務。
 
 下列情況可考慮例外，需於設計書明確標注理由：
 

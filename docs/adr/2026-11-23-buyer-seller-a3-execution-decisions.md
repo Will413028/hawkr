@@ -43,7 +43,7 @@ buyer-service（48 支 RPC、12 張表）與 seller-service（98 支 RPC、25 �
 | 10c 第 4C 刀路徑存取表 | website 以一張表 `requiredAccessForPath` 取代前綴陣列，新增 `account`（登入即可、不分工作區）；middleware、登入後導頁、`RoleZoneGuard` 都由同一張表推導；違規頁移到 `/seller/violations`、不留轉址（店家全關的帳號沒有 `ROLE_SELLER`，進不了工作區） | 前綴陣列各處各寫一份 |
 | 10d 公開讀取 | 進店入口依來源分（商品、貼文直接用 `storeCode`；聊天、訂單等每畫面一次 `BatchGetStores`）；店面 not_found 一頁不分原因；公開路由對所有呼叫者回一樣的內容、不加店主例外，賣家預覽改讀店主自己的端點；店家 sitemap 由 `SellerPublicService.ListStores`（AIP-132）產生，超過 45,000 家才分片；buyer-app 路由改 `/merchant/:storeCode` | 公開路由對店主放寬（快取與可見性規則分岔） |
 | 10e 後台的小項 | 業者圖片改走通用的 `/app/media` 上傳；`IdentityAdminService.ListAccounts` 加精確 email 篩選、新增 `GetAccount`；`ProspectMatchReason` 用 enum（client 會分支的封閉集合）；地址標籤整個刪除（沒有畫面設定也沒有讀者）；買家性別改用 proto `Gender`、沒有填顯示「尚未設定」；admin 對話框全部改用共用 `components/UI/Dialog`；client 手寫 enum 文字的守門由依語法形狀改成依條件判斷（`enum-text-guard-design.md`） | 在既有守門工具上加一條三元式規則（形狀規則會一直漏） |
-| 10f-5、I-legal 取消 | 權利人通報與法律文件保存期都取消、不留觸發條件：法律文件在 2026-10-25 已換成示範專案說明（`2026-10-24-portfolio-public.md` D10） | 照原計畫做（服務已不存在的前提） |
+| 10f-5、I-legal 取消 | 權利人通報與法律文件保存期都取消、不留觸發條件：法律文件在 2026-10-25 已換成示範專案說明（2026-10-24-portfolio-public（已刪除，見 git 歷史） D10） | 照原計畫做（服務已不存在的前提） |
 | 11c、11e 收尾 | identity 的 `source_id` 欄位、柵欄查詢與 `OtherRoleState` 刪除，proto 號碼與名稱 `reserved`；`buyer.proto`、`account.proto`、`seller.proto` 修剪成只留有呼叫方的 legacy RPC；舊 issue #2806 由 Stripe ADR 取代結案 | 留著過渡欄位（沒有讀者） |
 
 ### 預設（沒有真正的替代方案）

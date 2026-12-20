@@ -2,11 +2,11 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | superseded by 2026-11-13-seller-platform-review-and-identity-matching.md（原狀態 accepted：整合 `2026-10-02-seller-kyc-payuni-in-monolith.md` 的原決策與 8 次修訂，2026-10-19） |
+| 狀態 | superseded by 2026-11-13-seller-platform-review-and-identity-matching.md（原狀態 accepted：整合 2026-10-02-seller-kyc-payuni-in-monolith（已刪除，見 git 歷史） 的原決策與 8 次修訂，2026-10-19） |
 | 領域 | seller |
 | 日期 | 2026-10-19 |
 | 影響範圍 | `internal/modules/seller`（KYC、PayUni、登記資料查詢、入駐同意、關店與個資清理）、`internal/platform/seal`、`internal/platform/payuni`、`internal/legacy`（PayUni webhook 的 consumer、`merchant.verification.*` 與 `seller.deleted` 的 relay）、admin、website、seller-app |
-| 取代 | `2026-10-02-seller-kyc-payuni-in-monolith.md`（本檔取代它，它標 `superseded by` 本檔）。原 ADR 修訂 `2026-07-20-seller-kyc-pii-encryption-scope.md` 的加密實作（範圍不變），本檔承接這個修訂 |
+| 取代 | 2026-10-02-seller-kyc-payuni-in-monolith（已刪除，見 git 歷史）（本檔取代它，它標 `superseded by` 本檔）。原 ADR 修訂 2026-07-20-seller-kyc-pii-encryption-scope（已刪除，見 git 歷史） 的加密實作（範圍不變），本檔承接這個修訂 |
 | 計畫 | `git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller.md` 步驟 7c、10a、10b、10c、10e |
 | 路徑基準 | `backend/` |
 
@@ -21,7 +21,7 @@ KYC 認證與 PayUni 子商店從 seller-service 搬進 seller 模組。舊實�
 - 外部：詐欺犯罪危害防制條例第 37 條第 1 項（合理期間保存足以重建使用者與個別交易的資料）與第 2 項（調取資料保存六個月）；6 個月這個值上線前請律師確認（2026-10-19）。P2B 第 4 條第 3 項（撤回終止時恢復並交還生效前的資料）、DSA 第 20 條第 1 項（申訴期至少六個月）（2026-10-15）。
 - 繼承：KYC 的加密範圍（身分證號、銀行帳號加密；姓名、生日明文供後台模糊搜尋），計畫決定第 5 項。仍成立。
 - 繼承：停權以帳號為單位、由措施在讀取時推導（ADR `2026-10-18-seller-governance-consolidated.md`）。仍成立，身分比對用同一個推導。
-- 繼承：PayUni webhook 的 inbox 在 Java `payuni-webhook-service`（ADR `2026-09-18-webhook-two-phase-transaction`），到 payment 搬進單體前不變。
+- 繼承：PayUni webhook 的 inbox 在 Java `payuni-webhook-service`（ADR 2026-09-18-webhook-two-phase-transaction（已刪除，見 git 歷史）），到 payment 搬進單體前不變。
 - 不再成立：ADR 2026-07-20 的「沿用 `pkg/crypto`、單一 master key」與「密文存 Base64 varchar」——當時是為了與既有服務一致，新 schema 沒有資料要搬。
 
 ## 考慮過的方案

@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 171 份 ADR：現行有效 132 份、已取代 39 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 137 份 ADR：現行有效 110 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -16,7 +16,6 @@
 | 2026-11-14 | [後台動作的紀錄放在平台層：每個後台寫入在領域變更的同一個 transaction 內留一筆](2026-11-14-platform-admin-audit-log.md) |  |
 | 2026-10-31 | [AGENTS.md 分層、大小上限與子領域檔案（整合 2026-10-28-agents-md-layering 與它的三則修訂，加上 F＋B）](2026-10-31-agents-md-layering-consolidated.md) | accepted；取代 `2026-10-28-agents-md-layering.md`（該檔修訂已滿 3 段，依 `README.md` 慣例整合；它的脈… |
 | 2026-10-27 | [改成一般電商：生鮮專屬功能直接刪除，不改成「不分品類」](2026-10-27-general-ecommerce-scope-cut.md) |  |
-| 2026-10-24 | [作品集轉 public：改名 Hawkr、單一初始 commit 的新 repo，文件清洗後公開，名字類檢查只在本機](2026-10-24-portfolio-public.md) |  |
 | 2026-09-27 | [模組內部的結構：根套件只當門面，實作依子領域放進 internal/](2026-09-27-module-internal-structure.md) |  |
 | 2026-09-25 | [資料列的識別依資料性質決定：實體用 UUIDv7，值的集合與關聯表用複合鍵](2026-09-25-row-identity-by-data-kind.md) |  |
 | 2026-09-25 | [修改以 etag 做樂觀鎖，取代「最後寫入者獲勝」](2026-09-25-optimistic-concurrency-etag.md) |  |
@@ -56,8 +55,6 @@
 | 2026-09-30 | [刪除帳號是 accountdeletion 模組擁有的流程，不放在傳輸層](2026-09-30-account-deletion-module.md) |  |
 | 2026-09-30 | [建立帳號時同步建立買家身分](2026-09-30-account-created-provisions-buyer.md) | accepted（2026-09-30、2026-10-01 修訂，見文末；部分取代見下列） |
 | 2026-09-27 | [登入憑證一律是存在 Postgres 的 opaque session；OTP 也存 Postgres，簡訊由 River job 發送](2026-09-27-identity-opaque-sessions.md) | accepted（D1、D2、D3 恢復有效（2026-10-30，Will，… |
-| 2026-09-18 | [手機 OTP 改由後端經三竹發送](2026-09-18-mitake-sms-otp-backend-issued.md) | accepted；D1 的「存 Redis」與 D6 superseded by… |
-| 2026-09-18 | [Sign in with Apple 的後端驗證機制選型](2026-09-18-apple-oauth-verification-strategy.md) |  |
 | 2026-09-18 | [代行營運：工作區落在哪個 repo、憑證怎麼跨 host、身分由什麼承擔](2026-09-18-adm-delegation-workspace-host.md) |  |
 | 2026-09-18 | [代行營運：停權即時失效、通知通道與 PII 揭露](2026-09-18-adm-delegation-suspension-and-notification.md) | accepted；§2 的逐筆可選通知與讀取、揭露不讓賣家看見的部分 superseded by… |
 | 2026-09-18 | [代行營運：工作階段的到期機制、併發範圍與識別碼](2026-09-18-adm-delegation-session-lifecycle.md) | accepted；§6 superseded（遷移計畫 A2，2026-09-27）：它的前提是 `display_code` 由 TSID 的 `id` 推導… |
@@ -108,7 +105,6 @@
 | 2026-11-22 | [media 切換不保留舊上傳路徑：舊服務的上傳流程暫時失敗到各自改寫](2026-11-22-media-cutover-without-legacy-path.md) |  |
 | 2026-11-21 | [media 遷移 B1 的執行決定：client 一次切換、特性測試對 Java 跑、Confirm 只在同一 transaction 冪等、代行上傳另立能力](2026-11-21-media-b1-execution-decisions.md) |  |
 | 2026-10-03 | [媒體引用由擁有者端的同步 job 單一寫入：終點是 media 不認識業務，過渡是精確解除](2026-10-03-media-references-owner-side.md) |  |
-| 2026-09-18 | [定期配送 hold 壽命：用冗餘欄 ＋ 單表 CHECK，而不是代數消去或 trigger](2026-09-18-subscription-hold-expiry-redundant-column.md) |  |
 | 2026-09-18 | [多媒體儲存與圖片出口：R2 ＋ Image Gateway Worker](2026-09-18-media-storage-r2-image-gateway.md) | accepted（ADR-08 superseded by `2026-09-25-api-image-uri-template.md`） |
 
 ## 金流、收款、退款與撥款（`payment`）
@@ -119,8 +115,6 @@
 | 2026-12-18 | [跨幣別結算：以訂單幣別收款、入帳幣別轉帳，退款匯差照金流商實際扣的金額算](2026-12-18-cross-currency-settlement.md) |  |
 | 2026-11-23 | [payment 模組的付款、退款與轉帳：一筆付款對 N 張訂單應收、退款可並行、補償由訂單方發起](2026-11-23-payment-module-charges-refunds-transfers.md) |  |
 | 2026-11-13 | [賣家收款開通：經 provider 中立的 payment port，作品集接 Stripe Connect 測試模式](2026-11-13-payment-onboarding-provider-port-stripe.md) |  |
-| 2026-09-18 | [payuni-webhook 接收流程採兩段獨立交易 ＋ status-aware replay](2026-09-18-webhook-two-phase-transaction.md) |  |
-| 2026-08-29 | [會員訂閱計費採 PayUni 續期收款，支付頁模式，不設重試](2026-08-29-membership-billing-payuni-period.md) |  |
 
 ## 物流、出貨、運費與發票（`fulfillment`）
 
@@ -132,13 +126,6 @@
 | 2026-12-08 | [B3 fulfillment 的執行決定：出貨歸訂單、運費設定歸 seller、舊物流整段刪除不留轉接](2026-12-08-fulfillment-b3-execution-decisions.md) |  |
 | 2026-11-15 | [出貨以賣家自寄為主線，物流商只留 port 與模擬 adapter](2026-11-15-fulfillment-seller-managed-shipping.md) |  |
 | 2026-09-18 | [order-service 的事件可靠性走「同 tx outbox」，不補「會傳遞失敗的 publish 變體」](2026-09-18-order-outbox-over-failing-publish-variant.md) |  |
-| 2026-09-18 | [節假日資料的快取位置與覆蓋度監測方式](2026-09-18-holiday-cache-and-coverage-monitoring.md) |  |
-| 2026-09-12 | [逆向 leg 的分類器收回 canonical：`ReturnShippingRules` 取代 `PAYUNI_RETURN_*`](2026-09-12-return-leg-classifier-canonical.md) |  |
-| 2026-09-12 | [`InboundCapability` 的簽章改為 `InboundPayload`：raw bytes 必須到得了 adapter](2026-09-12-inbound-payload-raw-bytes.md) |  |
-| 2026-09-11 | [Uber 額外成本的責任歸屬：**依責任成因判定，不依費用名稱**](2026-09-11-responsibility-based-cost-attribution.md) |  |
-| 2026-09-11 | [物流成本採實支實付：暫估先行、月結依實際成本補收或退還](2026-09-11-logistics-cost-true-up.md) |  |
-| 2026-09-11 | [物流金額語意分離：買家配送費 ／ 物流商實際成本 ／ 平台向賣家收的費用互不推導](2026-09-11-logistics-amount-semantics-separation.md) |  |
-| 2026-09-06 | [物流履約領域切成一組六本文件，而不是一本](2026-09-06-fulfillment-docs-split-into-six.md) |  |
 
 ## 社群、審核、內容與版本門檻（`social-content`）
 
@@ -149,7 +136,6 @@
 | 2026-10-23 | [社群計數存在獨立的 stats 表，由 trigger 在同一個 transaction 維護，外部事實改變時重算，每日對帳](2026-10-23-social-counts-in-stats-tables.md) |  |
 | 2026-10-17 | [社群互動者的身分：記成 (kind, id)，店家身分只用在回應自己的內容，由伺服器依資源推導](2026-10-17-social-actor-identity.md) |  |
 | 2026-09-26 | [App 只發 iOS：拿掉平台維度與 UI 的平台分支，Google 登入統一以 web client id 為 audience](2026-09-26-app-ios-only.md) |  |
-| 2026-09-18 | [首頁動態版面：結構／數據分離與排序融合](2026-09-18-homepage-dynamic-layout-ranking.md) |  |
 | 2026-09-18 | [內容審核（檢舉 · 封鎖 · 平台下架）的架構收斂裁決](2026-09-18-content-moderation-consolidation.md) |  |
 | 2026-09-18 | [App 版本檢查與強制更新（App Version Gate）的架構決策](2026-09-18-app-version-gate-decisions.md) | accepted（D8 與 D11 的 `X-App-Platform` 已 superseded by… |
 
@@ -163,7 +149,6 @@
 | 2026-11-22 | [評價、聊天、CRM 搬進單體的產品與資料政策](2026-11-22-review-chat-crm-policy-in-monolith.md) |  |
 | 2026-11-22 | [聊天即時通道：Connect server streaming 加 Postgres LISTEN/NOTIFY](2026-11-22-im-realtime-delivery-connect-streaming.md) |  |
 | 2026-10-05 | [通知模組：通知型別定義在程式碼、收件人是帳號加受眾、email 是交易渠道](2026-10-05-notification-module.md) |  |
-| 2026-09-18 | [Realtime 推播平台：SSE、內嵌 gateway、不引入 Redis](2026-09-18-sse-push-platform-architecture.md) |  |
 
 ## AI 採購、買家助理與修圖（`ai-agent`）
 
@@ -172,15 +157,8 @@
 | 2026-11-23 | [買家接受報價比對「賣家實際收到內容的 hash」，不再比對確認快照的 hash](2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md) | accepted；取代 `2026-09-18-rfq-snapshot-hash-preimage.md`（supersedes） |
 | 2026-11-20 | [ai-service 遷移 A9 的執行決定：記憶體輪次、每 run 一個 job、草稿加單次核准、邀請制詢價、修圖計數器配額](2026-11-20-ai-service-a9-execution-decisions.md) |  |
 | 2026-11-19 | [ai-service 搬進單體：只留平台內採購、三個模組、串流改 Connect](2026-11-19-ai-service-monolith-scope.md) |  |
-| 2026-09-20 | [賣家換 stint 之後看不到前一段 stint 的助理對話歷史](2026-09-20-seller-stint-assistant-history.md) |  |
-| 2026-09-20 | [coordinator 與 all-tools fallback 的取捨](2026-09-20-coordinator-vs-all-tools-fallback.md) |  |
-| 2026-09-18 | [Hawkr 幫找的 LLM 抽取：從「不重試」改為「有條件重試」，逾時上限三次調整](2026-09-18-procurement-llm-extract-retry-and-timeout.md) |  |
 | 2026-09-18 | [Hawkr 幫找採購助手 MVP-A 的六項架構決策](2026-09-18-procurement-assistant-mvp-a-decisions.md) |  |
-| 2026-09-18 | [ai-service 架構決策集](2026-09-18-ai-service-architecture-decisions.md) | accepted（D7／D8 已 superseded，見各節） |
 | 2026-09-13 | [採購品項檢索用盡後的分類選擇](2026-09-13-procurement-category-fallback.md) | accepted（決策 1、5 的 Pricebook 部分已由 `2026-10-27-general-ecommerce-scope-cut.md` 取代） |
-| 2026-09-13 | [採購品項的分類別名由離線 LLM 生成，不逐列覆核](2026-09-13-category-alias-offline-generation.md) |  |
-| 2026-08-22 | [Agent Runtime 與外部 v6.0 規格摘錄的分歧](2026-08-22-agent-runtime-v6-divergence.md) |  |
-| 2026-08-22 | [Agent Runtime 的五項交付裁決](2026-08-22-agent-runtime-delivery-decisions.md) | accepted（D2／D4 已 superseded，見各節） |
 
 ## Website、Admin 與行動端（`frontend`）
 
@@ -200,42 +178,30 @@
 
 | 日期 | ADR | 狀態 |
 |---|---|---|
-| 2026-12-17 | [運費改用賣家自訂的運送設定檔與區域，金額帶幣別](2026-12-17-shipping-profiles-seller-zones-money.md) | superseded by `2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`（修訂超過 3 段；本檔保留原決策與歷史）… |
 | 2026-10-30 | [身分驗證自建：Google、LINE 聯合登入，憑證是 identity 的 opaque session，OAuth 由單體做](2026-10-30-identity-self-hosted-federated-login.md) | superseded by `2026-12-06-identity-self-hosted-federated-login-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷… |
 | 2026-10-28 | [AGENTS.md 分三層、各有上限；模組規格移到 `docs/modules/`](2026-10-28-agents-md-layering.md) | superseded by `2026-10-31-agents-md-layering-consolidated.md`（修訂已滿 3 段，整合並加上子領域檔案；本檔保留脈絡、方案與歷史） |
-| 2026-10-19 | [單體裡的賣家 KYC 與 PayUni（整合版）：身分比對、非同步綁定、登記資料快照、入駐同意、個資保留](2026-10-19-seller-kyc-payuni-consolidated.md) | superseded by 2026-11-13-seller-platform-review-and-identity-matching.md（原狀態 accepted：整合… |
+| 2026-10-19 | [單體裡的賣家 KYC 與 PayUni（整合版）：身分比對、非同步綁定、登記資料快照、入駐同意、個資保留](2026-10-19-seller-kyc-payuni-consolidated.md) | superseded by 2026-11-13-seller-platform-review-and-identity-matching.md（原狀態 accepted：整合 2026-10-02-… |
 | 2026-10-18 | [單體裡的商家治理（整合版）：通報與案件、認定與措施分開、效果由措施推導、通知走事件](2026-10-18-seller-governance-consolidated.md) | superseded by `2026-12-06-seller-governance-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 2026-10-17 | [多語系架構：買家與賣家介面 zh-TW／en，語系由各介面自己的來源決定，admin 只有 zh-TW](2026-10-17-multi-locale-architecture.md) | superseded by `2026-12-06-multi-locale-architecture-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 2026-10-05 | [店家可曝光以事件傳給 Java，legacy 的店家能力拆成上架與接單](2026-10-05-store-exposure-to-legacy.md) | superseded by `2026-11-24-catalog-from-scratch-design.md`（B4 D7，2026-12-13 B4-6d 刪除… |
 | 2026-10-04 | [台灣地址以內政部鄉鎮市區代碼表示，client 的對照表由同一份資料生成](2026-10-04-address-town-code.md) | superseded by `docs/adr/2026-12-16-international-postal-address-model.md`（Will 2026-12-16：平台不是台灣專用，地… |
 | 2026-10-03 | [單體裡的 vendor portal：以邀請為單位的存取、可重複兌換的連結](2026-10-03-vendor-portal-invite-scoped-access.md) | superseded by `2026-11-19-ai-service-monolith-scope.md`（A9-D1：刪站外業者路線與供應商入口，Will 2026-11-19） |
-| 2026-10-02 | [單體裡的賣家 KYC 與 PayUni：身分比對、非同步綁定、個資保留](2026-10-02-seller-kyc-payuni-in-monolith.md) | superseded by 2026-10-19-seller-kyc-payuni-consolidated.md（修訂超過 3 段，整合成一份；本檔保留歷史，現況讀新檔） |
 | 2026-10-02 | [單體裡的商家治理：統一通報、違規與處分分離、通知走事件](2026-10-02-seller-governance-in-monolith.md) | superseded by 2026-10-18-seller-governance-consolidated.md（修訂超過 3 段，整合成一份；本檔保留歷史，現況讀新檔） |
 | 2026-09-29 | [單體裡的賣家停權檢查與業務身分的傳遞](2026-09-29-seller-suspension-and-business-identity-in-monolith.md) | superseded by `2026-12-06-seller-suspension-and-business-identity-consolidated.md`（整合修訂超過 3 段；本檔保留原決… |
 | 2026-09-27 | [身分驗證改用 Clerk：顧客與後台各一個 application，帳號、角色與停權留在 identity](2026-09-27-identity-clerk.md) | superseded by `2026-10-30-identity-self-hosted-federated-login.md`（2026-10-30，Will；沿用與作廢見新 ADR） |
 | 2026-09-27 | [代行整個成為 delegation 模組：授權、session、稽核與編排不再拆在 identity](2026-09-27-delegation-module.md) | superseded by `2026-12-08-delegation-module-consolidated.md`（整合原決策與修訂；本檔保留歷史） |
 | 2026-09-25 | [對外 HTTP 契約的生成工具](2026-09-25-openapi-toolchain.md) | superseded by `2026-09-26-external-contract-protobuf-connect.md` |
 | 2026-09-24 | [後端改為 Go modular monolith：架構決策集](2026-09-24-go-modular-monolith.md) | superseded by `2026-12-06-go-modular-monolith-consolidated.md`（整合修訂超過 3 段；本檔保留原決策、D7 superseded 紀錄與歷… |
-| 2026-09-18 | [Web session 的 SSOT 與快取分層](2026-09-18-web-session-ssot-and-cache-layering.md) | superseded by `2026-09-27-identity-opaque-sessions.md`（單體裡驗證憑證與 session 的資料在同一個 process，三個決策的前提都不成立）… |
 | 2026-09-18 | [運費費率快取不做 warm-up、不做排程刷新](2026-09-18-shipping-fee-cache-no-warmup-no-scheduler.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |
 | 2026-09-18 | [賣家能力權限層（Seller Capability Authorization）的設計裁決](2026-09-18-seller-capability-authorization.md) | superseded by `2026-12-08-seller-capability-authorization-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 2026-09-18 | [`payload_hash` 的 preimage 要涵蓋賣家實際看到的內容](2026-09-18-rfq-snapshot-hash-preimage.md) | superseded by `2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md`（原則「原像涵蓋賣家實際看到的內容」保留；載體由確認快… |
 | 2026-09-18 | [買家接受與建單的原子性：Outbox ＋ 冪等建單命令](2026-09-18-rfq-acceptance-order-atomicity.md) | superseded by `2026-09-24-go-modular-monolith.md`（D4：接受與建單同一個 transaction）。遷移計畫 B8 落地前，現行程式仍依本檔運作 |
 | 2026-09-18 | [社群計數器走非同步 MQ delta，並保留一支收斂 reconciler](2026-09-18-mq-social-counter-async-delta.md) | superseded by 2026-10-23-social-counts-in-stats-tables.md（social 搬進單體，計數改存 stats 表、trigger 同 transac… |
 | 2026-09-18 | [電子發票服務（invoice-service）架構決策](2026-09-18-invoice-service-architecture.md) | superseded by `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`（Will 2026-12-16… |
-| 2026-09-18 | [IM 即時通訊：投遞策略與連線架構](2026-09-18-im-websocket-delivery-architecture.md) | superseded by 2026-11-22-im-realtime-delivery-connect-streaming.md |
-| 2026-09-18 | [成交溫度計 v1 的 outcome 定義與色帶依據](2026-09-18-deal-temperature-outcome-definition.md) | superseded by `2026-10-27-general-ecommerce-scope-cut.md`（D2：報價只看供應商報的價，成交溫度計與 pricebook 行情一併刪除） |
 | 2026-09-18 | [結帳：免運判定基準與運費服務降級策略](2026-09-18-checkout-free-shipping-and-degradation.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |
-| 2026-09-18 | [`account:blocked:<id>` 的寫入責任在 use case，不在呼叫端](2026-09-18-account-blacklist-writer-in-usecase.md) | superseded by `2026-09-27-identity-opaque-sessions.md`（單體沒有 `account:blocked:*`：停權在同一個 transaction 內… |
 | 2026-09-14 | [Uber 建單冪等性：以我方 pre-commit 鍵為第一道，官方 `idempotency_key` 為第二道](2026-09-14-uber-create-idempotency-precommit-key.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |
-| 2026-09-14 | [Pricebook 的新鮮度只描述資料多舊，不改寫預測點的狀態](2026-09-14-pricebook-freshness-describes-age-not-usability.md) | superseded by `2026-10-27-general-ecommerce-scope-cut.md`（D1：pricebook-service 整個刪除，新鮮度標籤與預測狀態隨之退場） |
 | 2026-09-11 | [Uber 物流服務費的收費時點（Charge Trigger）](2026-09-11-uber-logistics-fee-charge-trigger.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |
 | 2026-09-11 | [Uber Direct 的商流由「平台受託代銷」改為「賣家直營 ＋ 平台向賣家收物流服務費」](2026-09-11-uber-commerce-model-seller-direct.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |
-| 2026-09-11 | [PayUni 代理商收付通道交易手續費的經濟負擔方](2026-09-11-payuni-channel-fee-bearer.md) | superseded by `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`（D1、D20 修訂：收款改為 Stripe… |
 | 2026-09-11 | [物流財務事實的 domain ownership：shipping 發出成本事實，Logistics Finance 持有債權](2026-09-11-logistics-finance-domain-ownership.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（賣家自行出貨，平台不收也不負擔運費，物流財務結算已整體刪除）；原為 … |
-| 2026-09-11 | [帳本載體：放寬 `chk_ledgtxn_model`，並用 txn_type × commerce_model 相容性守住互斥](2026-09-11-ledger-carrier-model-compatibility.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（賣家自行出貨，平台不收也不負擔運費，物流財務結算已整體刪除）；原為 … |
 | 2026-09-11 | [免運／補貼的成本歸屬：賣家主辦、平台主辦、雙方共同是三件事](2026-09-11-free-shipping-subsidy-attribution.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |
-| 2026-09-11 | [收款通道手續費：gross-up 由 payment adapter 負責，domain 只給目標淨額](2026-09-11-channel-fee-grossup-in-adapter.md) | superseded by `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`（D1、D20 修訂：收款改為 Stripe… |
 | 2026-09-06 | [Uber webhook 落點：在 payuni-webhook-service 新增垂直切片，共用 inbox/outbox 兩張表](2026-09-06-uber-webhook-slice-in-payuni-webhook-service.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |
-| 2026-08-19 | [`storeid.Resolver` 用專屬 RPC，不解析共用 RPC 的業務碼](2026-08-19-identity-current-store-id-rpc.md) | superseded by `2026-09-29-seller-suspension-and-business-identity-in-monolith.md`（A3，2026-09-29）：入口解… |
-| 2026-07-20 | [賣家實名認證 PII 的 at-rest 加密範圍](2026-07-20-seller-kyc-pii-encryption-scope.md) | superseded by `2026-11-13-seller-platform-review-and-identity-matching.md`（平台不再保存身分證號與銀行帳號，沒有要加密的個資）… |

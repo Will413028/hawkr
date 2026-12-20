@@ -24,13 +24,13 @@
 | **Provider Fulfillment Facts**（配送履約事實：狀態、責任成因、provider 原生線索） | **shipping-service** | 唯一知道「這趟配送發生了什麼」；成因判定原料（`cancelation_reason`／`undeliverable_reason`）在 `uber_deliveries`；與 shipment 狀態可同交易 |
 | **Provider Cost Facts**（暫估成本、實際 provider 成本的事實面） | **shipping-service** | 與履約事實同源、同交易；🔴 **只發事實，不持有應收** |
 | **Seller Logistics Receivable**（建立／金額／狀態／true-up） | **payment-service / Logistics Finance module** | 賣家層級的債權，跨越單筆 shipment 生命週期 |
-| **Seller Logistics Credit**（賣家物流貸記餘額） | **payment-service / Logistics Finance module** | `2026-09-11-logistics-cost-true-up.md` 的四條保證（永久可追蹤／不得過期／不得因無交易消失／平台最終仍欠）是**賣家層級餘額**，不是單筆 |
+| **Seller Logistics Credit**（賣家物流貸記餘額） | **payment-service / Logistics Finance module** | 2026-09-11-logistics-cost-true-up（已刪除，見 git 歷史） 的四條保證（永久可追蹤／不得過期／不得因無交易消失／平台最終仍欠）是**賣家層級餘額**，不是單筆 |
 | **Collection Attempt**（收款嘗試的生命週期、實際手續費、失敗處置） | **payment-service / Logistics Finance module** | 餘額不足／次日失敗／重試是**收款生命週期**，與債權狀態同一個交易邊界 |
 | **PayUni Collection**（`agent_fee` 提交、查詢、取實際手續費） | **payment-service / Logistics Finance module** | 所有 PayUni 通道收斂於 payment-service（`PayUniHttpClient.callAgentApi` 已被 `grant` 使用）；05 詳設 `:17` 已逐字認列本通道 |
-| **Financial Ledger**（雙分錄帳本與分錄） | **payment-service / Logistics Finance module** | 五元組載體（`account_code` ＋ `owner_type` ＋ `owner_ref_id` ＋ `direction` ＋ `amount`）與 `2026-09-11-ledger-carrier-model-compatibility.md` 的 `txn_type` 互斥約束同一張表 |
+| **Financial Ledger**（雙分錄帳本與分錄） | **payment-service / Logistics Finance module** | 五元組載體（`account_code` ＋ `owner_type` ＋ `owner_ref_id` ＋ `direction` ＋ `amount`）與 2026-09-11-ledger-carrier-model-compatibility（已刪除，見 git 歷史） 的 `txn_type` 互斥約束同一張表 |
 | **Provider Financial Reconciliation**（provider 應付、帳單匯入、差異案件） | **payment-service / Logistics Finance module** | 月結對帳是**跨筆聚合**，單筆軸表達不了；`provider_settlement_lines` 無 `commerce_model` 限制 |
 | **Invoice / Adjustment Document**（平台→賣家服務費發票與折讓） | **invoice-service** | 方向二已在 `allowedIssuanceCombos` 第三列 `{PLATFORM, SELLER, manualLines}` |
-| **買家端金額**〔原表沿用，本次裁決未觸及〕 | **order-service** | 既有；🔴 且 reconciliation **一律不得回寫**（`2026-09-11-logistics-cost-true-up.md`） |
+| **買家端金額**〔原表沿用，本次裁決未觸及〕 | **order-service** | 既有；🔴 且 reconciliation **一律不得回寫**（2026-09-11-logistics-cost-true-up（已刪除，見 git 歷史）） |
 
 🔴 **界線的一句話**：「這趟配送的 Uber 成本是 120」是**物流事實**（shipping-service）；
 「賣家因此欠平台 120」是**債權**（Logistics Finance module）。
@@ -50,7 +50,7 @@
 
 - **為什麼不放 shipping-service**（三個具體理由，不是風格偏好；**這一段不受 2026-09-12 裁決影響**，
   它論證的是「不該由 Fulfillment 持有債權」，與債權由誰執行無關）：
-  1. `seller_logistics_credit` 的**四條保證**（`2026-09-11-logistics-cost-true-up.md`）是**賣家層級餘額**，
+  1. `seller_logistics_credit` 的**四條保證**（2026-09-11-logistics-cost-true-up（已刪除，見 git 歷史））是**賣家層級餘額**，
      而 shipping 的資料模型全部以 shipment 為軸
   2. 月結對帳是**跨筆聚合**，單筆軸表達不了
   3. `agent_fee` 的失敗處置（餘額不足／次日失敗／重試）是**收款生命週期**，與配送狀態機正交
@@ -65,7 +65,7 @@
   3. **代價**：domain 邏輯要從 Go 重寫成 Java（V9 已把 9 張表落在 `hawkr_payment`），
      並靠 `io.github.will413028.hawkr.payment.logistics.{domain,application,repository,infrastructure,scheduler}`
      維持內部分層。
-- **已落實於**：`2026-09-11-ledger-carrier-model-compatibility.md`／`2026-09-11-channel-fee-grossup-in-adapter.md`；66 詳設 §1.6.1 的 punt 由本 ADR 承接；
+- **已落實於**：2026-09-11-ledger-carrier-model-compatibility（已刪除，見 git 歷史）／2026-09-11-channel-fee-grossup-in-adapter（已刪除，見 git 歷史）；66 詳設 §1.6.1 的 punt 由本 ADR 承接；
   70 號（設計書已刪除） §1 的 Runtime Owner 標示；
   `services/java/payment-service/src/main/resources/db/migration/V9__add_logistics_finance_tables.sql`。
 

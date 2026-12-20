@@ -1,6 +1,6 @@
 # Proto 管理規範
 
-> **適用範圍（2026-09-24 起）**：只適用遷移期間仍在運作的舊服務。單體的模組之間是 in-process 呼叫，不使用 proto（`docs/adr/2026-09-24-go-modular-monolith.md` D1）；內部 gRPC 與 proto 在遷移計畫階段 C 移除，本規範隨之退場。
+> **適用範圍（2026-09-24 起）**：只適用遷移期間仍在運作的舊服務。單體的模組之間是 in-process 呼叫，不使用 proto（`docs/adr/2026-12-06-go-modular-monolith-consolidated.md` D1）；內部 gRPC 與 proto 在遷移計畫階段 C 移除，本規範隨之退場。
 
 
 本文件規範 Proto 檔案的管理方式、修改流程、版本控制與數字欄位設計規則。
