@@ -147,7 +147,7 @@
 | 1 | blocking | 修 | `ordering.md` §2 與計畫 3a 全面改用 `UPPER_SNAKE_CASE`（符合 `TestStoredCodesInChecksAreUpperSnake`） |
 | 2 | blocking | 修 | `ordering.md` §2／§4 與計畫 3a／3b 補 `currency TEXT NOT NULL`＋CHECK、同步更新 `arch/currency_check_test.go`、`OrderCurrency` 與 `platform/money` 轉換 |
 | 3 | blocking | 修 | 計畫步驟 6 補列 `review.reviews.order_item_id` 遷為 `UUID` 並改讀訂單副本 |
-| 4 | blocking | 交 Will 拍板（已決 **D35**） | Will 2026-12-21 拍板：訂單明細擁有獨立圖片副本（tx 寫入來源圖並入列非同步 `media.CopyPublic`＋`Confirm` job；`catalog.SkuSnapshot` 補 `CoverAssetID`）；移除「登記媒體引用」與新增 media API 停止條件 |
+| 4 | blocking | 交 Will 拍板（已決 **D35**） | Will 2026-12-21 最終拍板採 **Shopify／Amazon 做法**：訂單明細不存圖片欄，由展示層（`httpapi`）讀 `catalog` 目前商品圖（`catalog` 只軟刪不硬刪）；移除 `CopyPublic` job 與「登記媒體引用」；步驟 6 同步移除 `review.reviews.item_image_key` 改讀 `catalog` 目前商品圖 |
 | 5 | blocking | 修 | `ordering.md` §4 與計畫 3a／3b 改採 `postaladdr.Normalize`＋`platform/idempotency.Hash`（32-byte `BYTEA`），並納入 `shipping_option_handle` 與 `expected_shipping_fee` |
 | 6 | should | 修 | 補 `order_shipping_profiles` 多設定檔快照子表、`ConfirmCheckout` 帶 `expected_shipping_fee` 比對，與 `DeductStock` 鎖後同 tx 重讀 `CheckoutSnapshot` |
 | 7 | should | 修 | 補 `seller.StoreIDsByAccount` 自買防護與 `buyer.LockActive`（`lockorder` 首位） |
