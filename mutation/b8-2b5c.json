@@ -32,7 +32,7 @@
 			"stack": "go-integration",
 			"file": "backend/internal/modules/cart/internal/line/assemble.go",
 			"old": "if err != nil || !ok {\n\t\treturn nil, err",
-			"new": "if err != nil {\n\t\treturn nil, err",
+			"new": "if err != nil || (!ok && err != nil) {\n\t\treturn nil, err",
 			"test": "internal/modules/cart ^TestCartPreviewQuotesTheDefaultAddress$",
 			"why": "沒有預設地址時仍回空的目的地物件（失敗行：destination = ... want none without a default address）。"
 		},
