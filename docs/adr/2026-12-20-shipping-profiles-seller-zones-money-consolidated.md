@@ -31,9 +31,9 @@ A5（2026-12-16）由平台手寫互斥區 `TW_MAIN`／`TW_ISLANDS`，每店一�
 - **範圍**：台灣賣家寄全世界買家。外國賣家進駐另案（觸發：第一個外國賣家）。
 - **S1 區域**：zone 屬於 profile，成員是 `region_code`，可加 `administrative_area`、`locality` 收窄；同一 profile 內成員不得重疊（存檔驗證），解析取唯一命中，未命中落到「其他地區」zone（有設才寄）。平台提供範本（例：台灣離島＝澎湖、金門、連江三縣與綠島、蘭嶼、琉球三鄉），只是預填資料。
 - **S2 設定檔**：一店多個 profile、一個預設；商品指定一個（未指定用預設）。訂單含多個 profile 時各 profile 分別計價後相加。
-- **S3 計價**：rate 有型別，現做 `FLAT`（每 profile 一次）與 `PER_ITEM`（第一件＋每多一件）；免運門檻以該 profile 商品小計比較。依重量與物流商運費延後（觸發：串接物流商）。
+- **S3 計價**（rate 層級由 S10 修訂）：rate 有型別，現做 `FLAT`（每 profile 一次）與 `PER_ITEM`（第一件＋每多一件）；免運門檻以該 profile 商品小計比較。依重量與物流商運費延後（觸發：串接物流商）。
 - **S4 幣別**（範圍與例外見 S6、S9）：所有金額用 `google.type.Money`（含商品價格、運費、門檻、procurement 報價）；一張訂單單一幣別＝店家結算幣別，現在只有 TWD。
-- **S5 時效與拒收**：每 zone 有處理天數與運送天數區間；目的地不在任何 zone 時結帳拒絕 `DESTINATION_NOT_SERVED`，購物車預覽 `address_required`／`not_served`。
+- **S5 時效與拒收**（天數層級由 S10 修訂）：每 zone 有處理天數與運送天數區間；目的地不在任何 zone 時結帳拒絕 `DESTINATION_NOT_SERVED`，購物車預覽 `address_required`／`not_served`。
 - **平台抽成不含運費**；跨境關稅由買家到貨自付（DAP），結帳頁明示；運費以含稅金額儲存。
 - RFQ（QUOTE 來源）訂單不經運費設定，沿用 A5。
 
@@ -66,6 +66,7 @@ A5（2026-12-16）由平台手寫互斥區 `TW_MAIN`／`TW_ISLANDS`，每店一�
 - 未採：B1，維持 Money、client 把伺服器給的幣別原樣送回（多一個只驗伺服器自己值的比對，client 持舊值會被拒；偏離業界的唯一理由是 S4 字面）；跨幣別換算篩選（結果隨匯率變動、與結帳金額不一致，需要匯率來源與換算索引）；買家自選顯示幣別（平台沒有展示幣別，結帳幣別仍是店家幣別）。
 - 撤銷條件：平台做展示幣別或多市場定價（Shopify Markets 式 price list）時，重新檢視買家輸入參數的幣別來源；procurement 開放台灣以外送貨地時，以需求的送貨國別取代 `DefaultBuyerRegion`。
 - 簡報：`backend/docs/plans/2026-12-16-b8-ordering/client-currency-source-brief.md`（經兩輪獨立審查）。
+- **S10 寄送選項**（Will 2026-12-20，簡報 `backend/docs/plans/2026-12-16-b8-ordering/shipping-options-brief.md`，兩輪獨立審查）：取代 S3「每 zone 一個 rate」與 S5「時效在 zone」。每店一份寄送選項清單（伺服器發 `option_id`，顯示名稱可改）；每個 zone 對每個選項可有一個 rate，鍵 `(zone_id, option_id)`，rate 型別與免運門檻在 rate 上。買家每店選一次；同店多個 profile 依 `option_id` 合併相加，沒有共同選項時合成「標準運費」（各 profile 最便宜者加總，保留 handle `combined`，不與賣家選項衝突）。選擇存在購物車；選項失效時預覽退回最便宜並標示，送出由結帳價格比對拒絕。處理天數移到 profile（多 profile 取最大值），運送天數在 rate。業界基準：Shopify CartDeliveryGroup／CartDeliveryOption（opaque handle）、combined shipping rates；WooCommerce shipping zones。未採用：名稱當鍵（改名使已選失效）、每 profile 各選（一店多個選擇器）、維持一 zone 一 rate（之後連 ordering 一起改）。級距費率（依重量或金額）延後，觸發：賣家需要；商品目前無重量欄位。
 
 ## 理由
 
