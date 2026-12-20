@@ -73,3 +73,4 @@ tests/hawkr-bd-sheet-dry-run.test.ts
 
 .claude-verify/
 .impeccable/critique/2026-08-04T22-55-22Z__features-seller-components-descriptioneditor-tsx.md
+/.vitest/
