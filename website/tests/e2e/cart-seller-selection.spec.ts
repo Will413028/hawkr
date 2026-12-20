@@ -208,9 +208,10 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 						},
 						...(selectedPurchasableLines.length > 0
 							? {
-									shippingFeePreview: {
-										amount: { currencyCode: "TWD", units: "0" },
-									},
+									shippingFeePreview:
+										storeId === "901"
+											? { amount: { currencyCode: "TWD", units: "60" } }
+											: { notServed: true },
 								}
 							: {}),
 					};
@@ -219,6 +220,11 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 			return fulfillConnect(route, {
 				cart: {
 					groups,
+					shippingDestination: {
+						regionCode: "TW",
+						administrativeArea: "63000",
+						locality: "63000050",
+					},
 					totalQuantity: lines.reduce((sum, row) => sum + row.quantity, 0),
 				},
 			});
@@ -377,6 +383,12 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 		0,
 	);
 	await expect(page.locator(".cart-page__checkout-seller")).toContainText(FARM);
+	await expect(page.locator("[data-shipping-basis]")).toContainText(
+		"運費依預設地址（臺北市中正區）試算",
+	);
+	await expect(page.locator('[data-shipping-segment="amount"]')).toHaveText(
+		"・運費 NT$ 60",
+	);
 	await expectSummaryTotals(page, "NT$ 320");
 	await reloadStreamed(page);
 	await expect(page.locator("li.cart-tile")).toHaveCount(5);

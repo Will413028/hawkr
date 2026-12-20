@@ -39,9 +39,24 @@ type LineView struct {
 	MaxQuantityMessage *uitext.Message
 }
 
+type ShippingFeeState int
+
+const (
+	ShippingFeeNotConfigured ShippingFeeState = iota
+	ShippingFeeAmount
+	ShippingFeeAddressRequired
+	ShippingFeeNotServed
+)
+
 type ShippingFeePreview struct {
-	Configured bool
-	Fee        int64
+	State ShippingFeeState
+	Fee   int64
+}
+
+type ShippingDestination struct {
+	RegionCode         string
+	AdministrativeArea string
+	Locality           string
 }
 
 type StoreGroup struct {
@@ -53,6 +68,7 @@ type StoreGroup struct {
 }
 
 type Cart struct {
-	Groups        []StoreGroup
-	TotalQuantity int32
+	Groups              []StoreGroup
+	TotalQuantity       int32
+	ShippingDestination *ShippingDestination
 }

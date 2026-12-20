@@ -339,6 +339,34 @@ func TestAddressCap(t *testing.T) {
 	must(t, err)
 }
 
+func TestDefaultAddressFollowsTheDefaultFlag(t *testing.T) {
+	t.Parallel()
+	fixture := setup(t)
+	ctx := context.Background()
+	buyer := profile(t, fixture, 1)
+	if _, ok, err := fixture.module.DefaultAddress(ctx, buyer.BuyerID); err != nil || ok {
+		t.Fatalf("without addresses: ok=%v err=%v; want no default", ok, err)
+	}
+	first, err := fixture.module.AddAddress(ctx, addressInput(buyer.BuyerID))
+	must(t, err)
+	got, ok, err := fixture.module.DefaultAddress(ctx, buyer.BuyerID)
+	if err != nil || !ok || got.AddressID != first.AddressID {
+		t.Fatalf("first address: got=%+v ok=%v err=%v; want it as the default", got, ok, err)
+	}
+	other := addressInput(buyer.BuyerID)
+	other.Postal.Locality = "63000040"
+	other.IsDefault = true
+	second, err := fixture.module.AddAddress(ctx, other)
+	must(t, err)
+	got, ok, err = fixture.module.DefaultAddress(ctx, buyer.BuyerID)
+	if err != nil || !ok || got.AddressID != second.AddressID || got.Postal.Locality != "63000040" {
+		t.Fatalf("after switching: got=%+v ok=%v err=%v; want the second address", got, ok, err)
+	}
+	if _, ok, err := fixture.module.DefaultAddress(ctx, buyer.BuyerID+1000); err != nil || ok {
+		t.Fatalf("other buyer: ok=%v err=%v; want no default", ok, err)
+	}
+}
+
 func TestAddAddressStoresTheNormalizedPostalAddress(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)

@@ -23,6 +23,7 @@ import {
 } from "@/features/cart/components/CartProductTile";
 import { CouponSelectionSheet } from "@/features/cart/components/CouponSelectionSheet";
 import { SellerGroupCard } from "@/features/cart/components/SellerGroupCard";
+import { ShippingBasisLine } from "@/features/cart/components/ShippingBasisLine";
 import { addressText } from "@/lib/addresses/repo";
 import { trackRemoveFromCart, trackViewCart } from "@/lib/analytics/events";
 import { useAuth } from "@/lib/auth/context";
@@ -819,6 +820,11 @@ export default function CartClient() {
 					<div className="flex flex-col gap-5">
 						<CartRowOperationContext.Provider value={rowOperationCoordinator}>
 							<div className="flex flex-col gap-4">
+								{signedIn ? (
+									<ShippingBasisLine
+										destination={cart.cart.shippingDestination}
+									/>
+								) : null}
 								{cart.groups.map((group, groupIndex) => {
 									const groupKey = cartSellerKeyOf(group, groupIndex);
 									const isLocked =

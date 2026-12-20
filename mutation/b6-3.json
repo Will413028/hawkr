@@ -49,8 +49,8 @@
    "id": "shipping-unconfigured-as-zero",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/assemble.go",
-   "old": "\t\treturn model.ShippingFeePreview{}, nil\n",
-   "new": "\t\treturn model.ShippingFeePreview{Configured: true}, nil\n",
+   "old": "return model.ShippingFeePreview{State: model.ShippingFeeNotConfigured}, nil",
+   "new": "return model.ShippingFeePreview{State: model.ShippingFeeAmount}, nil",
    "test": "internal/modules/cart ^TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore$",
    "why": "未設定運費顯示成 0 元運費（D10）。"
   },
@@ -157,8 +157,8 @@
    "id": "handler-not-configured-as-zero",
    "stack": "go",
    "file": "backend/internal/httpapi/cart/app.go",
-   "old": "\tif !p.Configured {\n",
-   "new": "\tif false {\n",
+   "old": "\treturn &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_NotConfigured{NotConfigured: true}}\n}",
+   "new": "\treturn &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_Amount{Amount: amounts.Of(p.Fee)}}\n}",
    "test": "internal/httpapi/cart ^TestGetCartRendersLinesGroupsAndUnavailability$",
    "why": "未設定運費顯示成免運 0（D10）。"
   },

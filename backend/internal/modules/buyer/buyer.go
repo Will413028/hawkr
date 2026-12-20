@@ -245,6 +245,10 @@ func (module *Module) ListAddresses(ctx context.Context, buyerID int64) ([]Addre
 	return module.address.List(ctx, buyerID)
 }
 
+func (module *Module) DefaultAddress(ctx context.Context, buyerID int64) (Address, bool, error) {
+	return module.address.Default(ctx, buyerID)
+}
+
 func (module *Module) PageAddresses(ctx context.Context, input AddressListInput) (AddressPage, error) {
 	return module.address.Page(ctx, input)
 }

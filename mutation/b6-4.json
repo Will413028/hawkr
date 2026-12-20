@@ -12,10 +12,10 @@
 		{
 			"id": "not-configured-shipping-as-zero",
 			"stack": "website",
-			"file": "website/features/cart/components/SellerGroupCard.tsx",
-			"old": "? shippingText(\"latestUnconfigured\")",
-			"new": "? \"NT$ 0\"",
-			"test": "features/cart/cartConnectContract.unit.test.ts renders the existing localized not configured shipping text",
+			"file": "website/features/cart/shippingFeeSegment.ts",
+			"old": "return { kind: \"notConfigured\" };",
+			"new": "return { kind: \"free\" };",
+			"test": "features/cart/cartConnectContract.unit.test.ts renders the localized not configured shipping text",
 			"why": "未設定運費被顯示成零元，掩蓋伺服器回傳的未設定狀態。"
 		},
 		{

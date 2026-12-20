@@ -7,6 +7,7 @@ import "google/rpc/error_details.proto";
 import "google/type/money.proto";
 import "hawkr/common/v1alpha1/image.proto";
 import "hawkr/common/v1alpha1/limits.proto";
+import "hawkr/common/v1alpha1/postal_address.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
 
 service CartAppService {
@@ -65,6 +66,7 @@ message RemoveCartItemsResponse {
 message Cart {
   repeated CartStoreGroup groups = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 total_quantity = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.PostalAddress shipping_destination = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message CartStoreGroup {
@@ -78,6 +80,8 @@ message ShippingFeePreview {
   oneof fee {
     google.type.Money amount = 1;
     bool not_configured = 2;
+    bool address_required = 3;
+    bool not_served = 4;
   }
 }
 

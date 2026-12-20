@@ -359,11 +359,18 @@
 			"transitDaysMax": "Delivery days (max)",
 			"cancel": "Cancel",
 			"save": "Done"
-		},
-		"cartPreview": {
-			"configured": "Shipping fee configured",
-			"latestUnconfigured": "Latest: no shipping fee is configured"
 		}
+	},
+	"cartShippingPreview": {
+		"fee": "Shipping",
+		"free": "Free shipping",
+		"pending": "Shipping to be determined",
+		"notServed": "This store does not ship to your default address",
+		"notConfigured": "This store has not set up shipping",
+		"basis": "Shipping estimated for your default address ({area})",
+		"change": "Change",
+		"missing": "Set a default shipping address to estimate shipping",
+		"add": "Add address"
 	},
 	"sellerCenter": {
 		"products": {

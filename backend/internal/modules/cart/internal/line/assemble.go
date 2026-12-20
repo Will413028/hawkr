@@ -14,7 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []uuid.UUID) (model.Cart, error) {
+func (s *Service) assemble(ctx context.Context, buyerID int64, lines []model.Line, selected []uuid.UUID) (model.Cart, error) {
 	ids := make([]uuid.UUID, len(lines))
 	for i, l := range lines {
 		ids[i] = l.SkuID
@@ -23,11 +23,15 @@ func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []u
 	if err != nil {
 		return model.Cart{}, err
 	}
+	dest, err := s.destination(ctx, buyerID)
+	if err != nil {
+		return model.Cart{}, err
+	}
 	chosen := make(map[uuid.UUID]bool, len(selected))
 	for _, id := range selected {
 		chosen[id] = true
 	}
-	var out model.Cart
+	out := model.Cart{ShippingDestination: dest}
 	index := map[int64]int{}
 	quoteLines := map[int64][]seller.ShippingQuoteLine{}
 	for _, l := range lines {
@@ -65,7 +69,7 @@ func (s *Service) assemble(ctx context.Context, lines []model.Line, selected []u
 		if g.ShippingFee == nil {
 			continue
 		}
-		preview, err := s.preview(ctx, g.StoreID, quoteLines[g.StoreID])
+		preview, err := s.preview(ctx, g.StoreID, quoteLines[g.StoreID], dest)
 		if err != nil {
 			return model.Cart{}, err
 		}
@@ -94,13 +98,29 @@ func quantityLimit(loc uitext.Locale, p catalog.Purchase) (int32, *uitext.Messag
 	return maxQuantity, &message
 }
 
-func (s *Service) preview(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine) (model.ShippingFeePreview, error) {
-	quote, err := s.d.Stores.QuoteStoreShippingFee(ctx, storeID, lines, postaladdr.Address{RegionCode: postaladdr.SellerRegion})
-	if e := (*apperr.Error)(nil); errors.As(err, &e) && (e.Reason == apperr.ReasonShippingFeeNotConfigured || e.Reason == apperr.ReasonDestinationNotServed) {
-		return model.ShippingFeePreview{}, nil
+func (s *Service) destination(ctx context.Context, buyerID int64) (*model.ShippingDestination, error) {
+	addr, ok, err := s.d.Buyers.DefaultAddress(ctx, buyerID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return &model.ShippingDestination{RegionCode: addr.Postal.RegionCode, AdministrativeArea: addr.Postal.AdministrativeArea, Locality: addr.Postal.Locality}, nil
+}
+
+func (s *Service) preview(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest *model.ShippingDestination) (model.ShippingFeePreview, error) {
+	if dest == nil {
+		return model.ShippingFeePreview{State: model.ShippingFeeAddressRequired}, nil
+	}
+	quote, err := s.d.Stores.QuoteStoreShippingFee(ctx, storeID, lines, postaladdr.Address{RegionCode: dest.RegionCode, AdministrativeArea: dest.AdministrativeArea, Locality: dest.Locality})
+	if e := (*apperr.Error)(nil); errors.As(err, &e) {
+		switch e.Reason {
+		case apperr.ReasonShippingFeeNotConfigured:
+			return model.ShippingFeePreview{State: model.ShippingFeeNotConfigured}, nil
+		case apperr.ReasonDestinationNotServed:
+			return model.ShippingFeePreview{State: model.ShippingFeeNotServed}, nil
+		}
 	}
 	if err != nil {
 		return model.ShippingFeePreview{}, err
 	}
-	return model.ShippingFeePreview{Configured: true, Fee: quote.Total}, nil
+	return model.ShippingFeePreview{State: model.ShippingFeeAmount, Fee: quote.Total}, nil
 }

@@ -29,30 +29,41 @@ func Migrations() fs.FS {
 }
 
 const (
+	ShippingFeeNotConfigured   = model.ShippingFeeNotConfigured
+	ShippingFeeAmount          = model.ShippingFeeAmount
+	ShippingFeeAddressRequired = model.ShippingFeeAddressRequired
+	ShippingFeeNotServed       = model.ShippingFeeNotServed
+)
+
+const (
 	MaxLines        = model.MaxLines
 	MaxLineQuantity = model.MaxLineQuantity
 	ExpireAfter     = model.ExpireAfter
 )
 
 type (
-	Owner              = model.Owner
-	Line               = model.Line
-	Purchased          = model.Purchased
-	LineView           = model.LineView
-	ShippingFeePreview = model.ShippingFeePreview
-	StoreGroup         = model.StoreGroup
-	Cart               = model.Cart
+	Owner               = model.Owner
+	Line                = model.Line
+	Purchased           = model.Purchased
+	LineView            = model.LineView
+	ShippingFeePreview  = model.ShippingFeePreview
+	ShippingFeeState    = model.ShippingFeeState
+	ShippingDestination = model.ShippingDestination
+	StoreGroup          = model.StoreGroup
+	Cart                = model.Cart
 )
 
 type (
 	Catalog = line.Catalog
 	Stores  = line.Stores
+	Buyers  = line.Buyers
 )
 
 type Deps struct {
 	DB      *db.DB
 	Catalog Catalog
 	Stores  Stores
+	Buyers  Buyers
 	Now     func() time.Time
 }
 
@@ -61,7 +72,17 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	return &Module{line: line.New(line.Deps{DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Now: d.Now})}
+	switch {
+	case d.DB == nil:
+		panic("cart: missing dependency DB")
+	case d.Catalog == nil:
+		panic("cart: missing dependency Catalog")
+	case d.Stores == nil:
+		panic("cart: missing dependency Stores")
+	case d.Buyers == nil:
+		panic("cart: missing dependency Buyers")
+	}
+	return &Module{line: line.New(line.Deps{DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Buyers: d.Buyers, Now: d.Now})}
 }
 
 func (m *Module) Cart(ctx context.Context, buyerID int64, selected []uuid.UUID) (Cart, error) {

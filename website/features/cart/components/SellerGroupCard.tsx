@@ -6,8 +6,9 @@ import AppIcon from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
 import Button from "@/components/ui/Button";
 import { selectedPurchasableLineCount } from "@/features/cart/cartSelection";
+import { shippingFeeSegment } from "@/features/cart/shippingFeeSegment";
 import type { CartLine, CartStoreGroup } from "@/lib/cart";
-import { minorUnits, minorUnitsOrZero } from "@/lib/money/minor-units";
+import { minorUnitsOrZero } from "@/lib/money/minor-units";
 import { storeLocation } from "@/lib/seller/store-location";
 import { storeCardView } from "@/lib/seller/storeCardView";
 import { useStoreCardText } from "@/lib/seller/useStoreCardViews";
@@ -52,7 +53,7 @@ export function SellerGroupCard({
 	onRemove,
 }: Props) {
 	const storeText = useStoreCardText();
-	const shippingText = useTranslations("sellerShippingProfiles.cartPreview");
+	const shippingText = useTranslations("cartShippingPreview");
 	const storeView = storeCardView(group.store, storeText);
 	const selectionInputRef = React.useRef<HTMLInputElement | null>(null);
 	const restoreSelectionFocusRef = React.useRef(false);
@@ -80,12 +81,12 @@ export function SellerGroupCard({
 	const locationText = [location?.city, location?.district]
 		.filter(Boolean)
 		.join("");
-	const shippingPreview =
-		group.shippingFeePreview?.fee.case === "notConfigured"
-			? shippingText("latestUnconfigured")
-			: group.shippingFeePreview?.fee.case === "amount"
-				? `${shippingText("configured")} ${ntFormat(minorUnits(group.shippingFeePreview.fee.value))}`
-				: undefined;
+	const segment = shippingFeeSegment(group.shippingFeePreview);
+	const shippingPreview = segment
+		? segment.kind === "amount"
+			? `${shippingText("fee")} ${ntFormat(segment.amount)}`
+			: shippingText(segment.kind)
+		: undefined;
 	const sellerName =
 		storeView?.name ?? group.store?.name ?? storeText.closedStore;
 
@@ -171,9 +172,20 @@ export function SellerGroupCard({
 						{selectedItemCount > 0 && selectionPreviewReady
 							? `已選 ${selectedItemCount} 項・${ntFormat(selectedSubtotal)}`
 							: `本店 ${group.lines.length} 項商品`}
-						{selectedItemCount > 0 && selectionPreviewReady && shippingPreview
-							? `・${shippingPreview}`
-							: ""}
+						{selectedItemCount > 0 &&
+						selectionPreviewReady &&
+						shippingPreview ? (
+							<span
+								data-shipping-segment={segment?.kind}
+								className={
+									segment?.kind === "notServed"
+										? "cart-page__shipping-not-served"
+										: undefined
+								}
+							>
+								{`・${shippingPreview}`}
+							</span>
+						) : null}
 					</span>
 				</div>
 			</div>

@@ -87,7 +87,7 @@ describe("cart Connect contract", () => {
 		});
 	});
 
-	it("renders the existing localized not configured shipping text", () => {
+	it("renders the localized not configured shipping text", () => {
 		const item = create(CartLineSchema, {
 			skuId: "sku-1",
 			productId: "product-1",
@@ -131,9 +131,7 @@ describe("cart Connect contract", () => {
 				}),
 			),
 		);
-		expect(html).toContain(
-			messages.sellerShippingProfiles.cartPreview.latestUnconfigured,
-		);
+		expect(html).toContain(messages.cartShippingPreview.notConfigured);
 	});
 
 	it("renders the server message for unavailable cart lines", () => {

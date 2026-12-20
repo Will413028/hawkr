@@ -1,6 +1,5 @@
 @import "./cart-typography.css";
 
-
 :root {
 	--cart-danger: #c0392b;
 	--cart-danger-rgb: 192 57 43;
@@ -135,6 +134,10 @@
 	overflow-wrap: anywhere;
 }
 
+.cart-page__shipping-not-served {
+	color: var(--hkui-danger-text);
+}
+
 .cart-page__seller-switch {
 	min-height: 44px;
 	height: auto;
@@ -158,9 +161,6 @@
 	color: var(--ink-body);
 	overflow-wrap: anywhere;
 }
-
-
-
 
 .cart-page__shop-icon {
 	width: 28px;
@@ -209,7 +209,6 @@
 	text-decoration: underline;
 }
 
-
 .cart-page__summary-action {
 	width: 100%;
 	padding: 11px 14px;
@@ -242,7 +241,6 @@
 	);
 	transform: translateY(-1px);
 }
-
 
 .cart-page__checkout {
 	justify-content: center;
@@ -277,8 +275,6 @@
 .cart-page__summary-foot a:hover {
 	text-decoration: underline;
 }
-
-
 
 .cart-tile {
 	display: grid;
@@ -538,7 +534,6 @@
 	background: rgb(var(--cart-danger-rgb) / 0.08);
 }
 
-
 .cart-page__multi-seller {
 	padding: 12px 16px;
 	border-radius: var(--radius-md);
@@ -548,14 +543,11 @@
 	font-size: var(--cart-type-support);
 }
 
-
 .shipping-group {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
 }
-
-
 
 .shipping-group__target {
 	display: flex;
@@ -600,7 +592,6 @@
 	font-weight: var(--cart-weight-body);
 	line-height: calc(20 / 14);
 }
-
 
 .coupon-dialog {
 	--coupon-row-background: var(--hkui-surface);
@@ -903,7 +894,6 @@
 	color: var(--cart-danger-on-dark);
 }
 
-
 .cart-page__coupon-trigger {
 	width: 100%;
 	padding: 12px 14px;
@@ -923,7 +913,6 @@
 	background: rgb(var(--color-brand-primary-rgb) / 0.06);
 }
 
-
 @media (max-width: 960px) {
 	.cart-page__seller-group {
 		--cart-group-inline: 16px;
@@ -932,8 +921,6 @@
 	.cart-page__seller-summary {
 		min-width: 0;
 	}
-
-
 }
 
 @media (max-width: 560px) {
@@ -1050,8 +1037,6 @@
 	.cart-page__seller-summary {
 		white-space: normal;
 	}
-
-
 }
 
 @container (max-width: 600px) {

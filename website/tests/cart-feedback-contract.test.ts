@@ -114,11 +114,8 @@ test("cart renders server-owned unavailable messages and selected shipping previ
 	assert.doesNotMatch(client, /目前僅剩/);
 	const group = read("features/cart/components/SellerGroupCard.tsx");
 	assert.match(group, /shippingFeePreview/);
-	assert.match(group, /latestUnconfigured/);
-	assert.match(
-		group,
-		/fee\.case === "notConfigured"\s*\?\s*shippingText\("latestUnconfigured"\)/,
-	);
+	assert.match(group, /shippingFeeSegment\(group\.shippingFeePreview\)/);
+	assert.doesNotMatch(group, /latestUnconfigured/);
 	assert.match(tile, /item\.unavailability\?\.message\?\.message/);
 });
 

@@ -166,6 +166,9 @@ func (h *App) toCart(ctx context.Context, c cart.Cart) (*pb.Cart, error) {
 	}
 	loc := uitext.LocaleFrom(ctx)
 	out := &pb.Cart{TotalQuantity: c.TotalQuantity, Groups: make([]*pb.CartStoreGroup, len(c.Groups))}
+	if d := c.ShippingDestination; d != nil {
+		out.ShippingDestination = &commonpb.PostalAddress{RegionCode: d.RegionCode, AdministrativeArea: d.AdministrativeArea, Locality: d.Locality}
+	}
 	for i, g := range c.Groups {
 		amounts := rpc.NewAmounts(g.Currency)
 		group := &pb.CartStoreGroup{Store: cards[g.StoreID], SelectedSubtotal: amounts.Of(g.SelectedSubtotal), Lines: make([]*pb.CartLine, len(g.Lines))}
@@ -188,10 +191,16 @@ func (h *App) toCart(ctx context.Context, c cart.Cart) (*pb.Cart, error) {
 }
 
 func toPreview(amounts *rpc.Amounts, p cart.ShippingFeePreview) *pb.ShippingFeePreview {
-	if !p.Configured {
-		return &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_NotConfigured{NotConfigured: true}}
+	switch p.State {
+	case cart.ShippingFeeAmount:
+		return &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_Amount{Amount: amounts.Of(p.Fee)}}
+	case cart.ShippingFeeAddressRequired:
+		return &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_AddressRequired{AddressRequired: true}}
+	case cart.ShippingFeeNotServed:
+		return &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_NotServed{NotServed: true}}
+	case cart.ShippingFeeNotConfigured:
 	}
-	return &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_Amount{Amount: amounts.Of(p.Fee)}}
+	return &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_NotConfigured{NotConfigured: true}}
 }
 
 func (h *App) toLine(loc uitext.Locale, l cart.LineView) (*pb.CartLine, error) {

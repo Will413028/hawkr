@@ -15,14 +15,18 @@ import (
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
+	buyerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
 	cartpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1/cartv1alpha1connect"
 	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 )
 
 type connectDriver struct {
 	carts    map[ch.Caller]cartv1alpha1connect.CartAppServiceClient
+	buyers   map[ch.Caller]buyerv1alpha1connect.BuyerAppServiceClient
 	sellers  map[ch.Caller]catalogv1alpha1connect.SellerCatalogAppServiceClient
 	public   catalogv1alpha1connect.CatalogPublicServiceClient
 	stores   map[ch.Caller]string
@@ -34,6 +38,7 @@ var _ Driver = (*connectDriver)(nil)
 func newConnectDriver(httpClient *http.Client, base string, tokens, stores map[ch.Caller]string) *connectDriver {
 	d := &connectDriver{
 		carts:   map[ch.Caller]cartv1alpha1connect.CartAppServiceClient{},
+		buyers:  map[ch.Caller]buyerv1alpha1connect.BuyerAppServiceClient{},
 		sellers: map[ch.Caller]catalogv1alpha1connect.SellerCatalogAppServiceClient{},
 		stores:  stores,
 	}
@@ -48,6 +53,7 @@ func newConnectDriver(httpClient *http.Client, base string, tokens, stores map[c
 			}
 		}))
 		d.carts[c] = cartv1alpha1connect.NewCartAppServiceClient(httpClient, base, auth)
+		d.buyers[c] = buyerv1alpha1connect.NewBuyerAppServiceClient(httpClient, base, auth)
 		d.sellers[c] = catalogv1alpha1connect.NewSellerCatalogAppServiceClient(httpClient, base, auth)
 	}
 	d.public = catalogv1alpha1connect.NewCatalogPublicServiceClient(httpClient, base)
@@ -138,6 +144,14 @@ func (d *connectDriver) Unlist(ctx context.Context, seller ch.Caller, sku Sku) e
 	return err
 }
 
+func (d *connectDriver) SetDefaultAddress(ctx context.Context, c ch.Caller) error {
+	_, err := d.buyers[c].CreateAddress(ctx, connect.NewRequest(&buyerpb.CreateAddressRequest{Address: &buyerpb.Address{
+		ReceiverName: "測試收件人", ReceiverPhone: "+886912345678", DefaultAddress: true,
+		PostalAddress: &commonpb.PostalAddress{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", AddressLines: []string{"測試路一號"}},
+	}}))
+	return err
+}
+
 func (d *connectDriver) Get(ctx context.Context, c ch.Caller, selected ...string) (Cart, error) {
 	res, err := d.carts[c].GetCart(ctx, connect.NewRequest(&cartpb.GetCartRequest{SelectedSkuIds: selected}))
 	if err != nil {
@@ -208,11 +222,16 @@ var unavailableFromProto = map[cartpb.CartLineUnavailableReason]Unavailable{
 }
 
 func fromProto(c *cartpb.Cart) Cart {
-	out := Cart{TotalQuantity: c.GetTotalQuantity()}
+	out := Cart{TotalQuantity: c.GetTotalQuantity(), Destination: c.GetShippingDestination().GetLocality()}
 	for _, g := range c.GetGroups() {
 		group := Group{
 			StoreID: g.GetStore().GetId(), SelectedSubtotal: g.GetSelectedSubtotal().GetUnits(),
 			HasFeePreview: g.GetShippingFeePreview() != nil, FeeNotConfigured: g.GetShippingFeePreview().GetNotConfigured(),
+			FeeAddressNeeded: g.GetShippingFeePreview().GetAddressRequired(),
+		}
+		if a := g.GetShippingFeePreview().GetAmount(); a != nil {
+			units := a.GetUnits()
+			group.FeeAmount = &units
 		}
 		for _, l := range g.GetLines() {
 			line := Line{

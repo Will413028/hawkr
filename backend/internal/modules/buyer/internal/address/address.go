@@ -103,6 +103,19 @@ func (service *Service) List(ctx context.Context, buyerID int64) ([]model.Addres
 	return result, err
 }
 
+func (service *Service) Default(ctx context.Context, buyerID int64) (model.Address, bool, error) {
+	addresses, err := service.List(ctx, buyerID)
+	if err != nil {
+		return model.Address{}, false, err
+	}
+	for _, address := range addresses {
+		if address.IsDefault {
+			return address, true, nil
+		}
+	}
+	return model.Address{}, false, nil
+}
+
 func (service *Service) Page(ctx context.Context, input model.AddressListInput) (model.AddressPage, error) {
 	if err := model.Positive(input.BuyerID); err != nil {
 		return model.AddressPage{}, err

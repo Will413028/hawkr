@@ -61,19 +61,49 @@ func (c *fakeCatalog) SkuCartInfo(_ context.Context, ids []uuid.UUID) (map[uuid.
 	return out, nil
 }
 
+type fakeBuyers struct {
+	mu       sync.Mutex
+	defaults map[int64]buyer.Address
+}
+
+func (b *fakeBuyers) DefaultAddress(_ context.Context, buyerID int64) (buyer.Address, bool, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	a, ok := b.defaults[buyerID]
+	return a, ok, nil
+}
+
+func (b *fakeBuyers) setDefault(buyerID int64, a *buyer.Address) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if a == nil {
+		delete(b.defaults, buyerID)
+		return
+	}
+	b.defaults[buyerID] = *a
+}
+
+func townAddress(locality string) *buyer.Address {
+	return &buyer.Address{IsDefault: true, Postal: postaladdr.Address{RegionCode: "TW", PostalCode: "106", AdministrativeArea: "63000", Locality: locality, Lines: []string{"信義路 1 號"}}}
+}
+
 type fakeStores struct {
-	own  map[int64][]int64
-	fees map[int64]shipzone.Rate
+	own    map[int64][]int64
+	fees   map[int64]shipzone.Rate
+	served map[int64]string
 }
 
 func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID int64) ([]int64, error) {
 	return s.own[accountID], nil
 }
 
-func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, _ postaladdr.Address) (seller.ShippingQuote, error) {
+func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest postaladdr.Address) (seller.ShippingQuote, error) {
 	rate, ok := s.fees[storeID]
 	if !ok {
 		return seller.ShippingQuote{}, apperr.FailedPrecondition("not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
+	}
+	if only, restricted := s.served[storeID]; restricted && dest.Locality != only {
+		return seller.ShippingQuote{}, apperr.FailedPrecondition("not served").WithReason(apperr.ReasonDestinationNotServed)
 	}
 	var quantity int32
 	var subtotal int64
@@ -93,6 +123,7 @@ type fixture struct {
 	db      *db.DB
 	catalog *fakeCatalog
 	stores  *fakeStores
+	buyers  *fakeBuyers
 	m       *cart.Module
 	clock   time.Time
 	mu      sync.Mutex
@@ -109,9 +140,10 @@ func setup(t *testing.T) *fixture {
 			own:  map[int64][]int64{accountA: {storeOwn}},
 			fees: map[int64]shipzone.Rate{storeX: {Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}},
 		},
-		clock: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
+		buyers: &fakeBuyers{defaults: map[int64]buyer.Address{buyerA: *townAddress("63000010")}},
+		clock:  time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
 	}
-	f.m = cart.New(cart.Deps{DB: d, Catalog: f.catalog, Stores: f.stores, Now: f.now})
+	f.m = cart.New(cart.Deps{DB: d, Catalog: f.catalog, Stores: f.stores, Buyers: f.buyers, Now: f.now})
 	return f
 }
 
@@ -411,10 +443,10 @@ func TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore(t *
 	if x.Lines[3].Purchase.Status != catalog.PurchaseNotPurchasable || x.Lines[3].MaxQuantity != 0 || x.Lines[3].MaxQuantityMessage != nil {
 		t.Fatalf("discontinued line = %+v; want not purchasable, 0 and no message", x.Lines[3])
 	}
-	if x.SelectedSubtotal != 400 || x.ShippingFee == nil || !x.ShippingFee.Configured || x.ShippingFee.Fee != 60 {
+	if x.SelectedSubtotal != 400 || x.ShippingFee == nil || x.ShippingFee.State != cart.ShippingFeeAmount || x.ShippingFee.Fee != 60 {
 		t.Fatalf("store X subtotal = %d, fee = %+v; want 400 and configured 60", x.SelectedSubtotal, x.ShippingFee)
 	}
-	if y.StoreID != storeY || y.SelectedSubtotal != 30 || y.ShippingFee == nil || y.ShippingFee.Configured {
+	if y.StoreID != storeY || y.SelectedSubtotal != 30 || y.ShippingFee == nil || y.ShippingFee.State != cart.ShippingFeeNotConfigured {
 		t.Fatalf("store Y group = %+v, fee = %+v; want subtotal 30 and fee not configured", y, y.ShippingFee)
 	}
 	if y.Lines[0].MaxQuantity != 99 || y.Lines[0].MaxQuantityMessage == nil || y.Lines[0].MaxQuantityMessage.Text != "同一個規格在購物車裡最多 99 件" {
@@ -443,6 +475,49 @@ func TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore(t *
 		t.Fatalf("free shipping group = %+v, fee = %+v; want 600 and fee 0", g, g.ShippingFee)
 	}
 	if free.Groups[1].ShippingFee != nil {
+		t.Fatal("unselected store has a shipping preview")
+	}
+}
+
+func TestCartPreviewQuotesTheDefaultAddress(t *testing.T) {
+	f := setup(t)
+	f.stores.served = map[int64]string{storeX: "63000010"}
+	sku := f.sku(storeX, 200, 50)
+	if _, err := f.m.AddItem(context.Background(), ownerA, sku, 2); err != nil {
+		t.Fatal(err)
+	}
+	selected := []uuid.UUID{sku}
+	get := func() cart.Cart {
+		c, err := f.m.Cart(context.Background(), buyerA, selected)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	c := get()
+	if d := c.ShippingDestination; d == nil || d.RegionCode != "TW" || d.AdministrativeArea != "63000" || d.Locality != "63000010" {
+		t.Fatalf("destination = %+v; want the default address area", c.ShippingDestination)
+	}
+	if p := *c.Groups[0].ShippingFee; p.State != cart.ShippingFeeAmount || p.Fee != 60 {
+		t.Fatalf("served default address preview = %+v; want amount 60", p)
+	}
+	f.buyers.setDefault(buyerA, townAddress("63000020"))
+	if p := *get().Groups[0].ShippingFee; p.State != cart.ShippingFeeNotServed || p.Fee != 0 {
+		t.Fatalf("unserved default address preview = %+v; want not served", p)
+	}
+	f.buyers.setDefault(buyerA, nil)
+	c = get()
+	if c.ShippingDestination != nil {
+		t.Fatalf("destination = %+v; want none without a default address", c.ShippingDestination)
+	}
+	if p := *c.Groups[0].ShippingFee; p.State != cart.ShippingFeeAddressRequired || p.Fee != 0 {
+		t.Fatalf("preview without default address = %+v; want address required", p)
+	}
+	none, err := f.m.Cart(context.Background(), buyerA, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if none.Groups[0].ShippingFee != nil {
 		t.Fatal("unselected store has a shipping preview")
 	}
 }

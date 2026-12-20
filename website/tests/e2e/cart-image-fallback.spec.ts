@@ -146,6 +146,11 @@ test("購物車缺圖與載入失敗縮圖不裁切，正常圖片及數量／�
 								},
 							]
 						: [],
+					shippingDestination: {
+						regionCode: "TW",
+						administrativeArea: "63000",
+						locality: "63000050",
+					},
 					totalQuantity: quantity,
 				},
 			});

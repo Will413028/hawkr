@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
@@ -31,10 +32,15 @@ type Stores interface {
 	QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest postaladdr.Address) (seller.ShippingQuote, error)
 }
 
+type Buyers interface {
+	DefaultAddress(ctx context.Context, buyerID int64) (buyer.Address, bool, error)
+}
+
 type Deps struct {
 	DB      *db.DB
 	Catalog Catalog
 	Stores  Stores
+	Buyers  Buyers
 	Now     func() time.Time
 }
 
@@ -61,7 +67,7 @@ func (s *Service) Get(ctx context.Context, buyerID int64, selected []uuid.UUID) 
 	for i, r := range rows {
 		lines[i] = model.Line{SkuID: r.SkuID, Quantity: r.Quantity, AddedAt: r.CreatedAt}
 	}
-	return s.assemble(ctx, lines, selected)
+	return s.assemble(ctx, buyerID, lines, selected)
 }
 
 func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, quantity int32) error {

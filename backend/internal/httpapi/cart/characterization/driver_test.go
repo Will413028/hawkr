@@ -50,11 +50,14 @@ type Group struct {
 	SelectedSubtotal int64
 	HasFeePreview    bool
 	FeeNotConfigured bool
+	FeeAmount        *int64
+	FeeAddressNeeded bool
 }
 
 type Cart struct {
 	Groups        []Group
 	TotalQuantity int32
+	Destination   string
 }
 
 func (c Cart) Line(sku string) (Line, bool) {
@@ -80,6 +83,8 @@ type Driver interface {
 	Listed(ctx context.Context, seller ch.Caller, price int64, stock int32) (Sku, error)
 	SetStock(ctx context.Context, seller ch.Caller, sku Sku, quantity int32) error
 	Unlist(ctx context.Context, seller ch.Caller, sku Sku) error
+
+	SetDefaultAddress(ctx context.Context, c ch.Caller) error
 
 	Get(ctx context.Context, c ch.Caller, selected ...string) (Cart, error)
 	Add(ctx context.Context, c ch.Caller, sku string, quantity int32) (Cart, error)

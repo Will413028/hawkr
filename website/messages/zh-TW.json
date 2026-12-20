@@ -359,11 +359,18 @@
 			"transitDaysMax": "運送天數（最多）",
 			"cancel": "取消",
 			"save": "完成"
-		},
-		"cartPreview": {
-			"configured": "已設定運費",
-			"latestUnconfigured": "目前最新：尚未設定運費"
 		}
+	},
+	"cartShippingPreview": {
+		"fee": "運費",
+		"free": "免運",
+		"pending": "運費待定",
+		"notServed": "此店家不寄送到你的預設地址",
+		"notConfigured": "店家尚未設定運費",
+		"basis": "運費依預設地址（{area}）試算",
+		"change": "變更",
+		"missing": "設定預設收件地址後即可試算運費",
+		"add": "新增地址"
 	},
 	"sellerCenter": {
 		"products": {

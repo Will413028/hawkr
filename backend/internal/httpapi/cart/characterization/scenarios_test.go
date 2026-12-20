@@ -118,6 +118,9 @@ var scenarios = []ch.Scenario[Driver]{
 		a := listed(ctx, t, d, ch.Seller, 100, 10)
 		b := listed(ctx, t, d, ch.Seller, 30, 10)
 		other := listed(ctx, t, d, ch.Seller2, 500, 10)
+		if err := d.SetDefaultAddress(ctx, ch.Buyer); err != nil {
+			t.Fatalf("設預設地址：%v", err)
+		}
 		ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, a.SkuID, 2)))
 		ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, other.SkuID, 1)))
 		ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, b.SkuID, 3)))
@@ -129,11 +132,20 @@ var scenarios = []ch.Scenario[Driver]{
 		if len(first.Lines) != 2 || first.Lines[0].SkuID != a.SkuID || first.Lines[1].SkuID != b.SkuID {
 			t.Errorf("組內順序 %+v，預期依加入時間", first.Lines)
 		}
-		if first.SelectedSubtotal != 200 || !first.HasFeePreview || first.FeeNotConfigured {
-			t.Errorf("勾選小計 %d、運費預覽 %v、未設定 %v，預期 200 且有金額預覽（測試店家設好了運費）", first.SelectedSubtotal, first.HasFeePreview, first.FeeNotConfigured)
+		if first.SelectedSubtotal != 200 || first.FeeAmount == nil || *first.FeeAmount != 60 || c.Destination != "63000050" {
+			t.Errorf("勾選小計 %d、運費金額 %v、目的地 %q，預期 200、60（測試店家的區域運費是固定 60）、63000050（買家預設地址）", first.SelectedSubtotal, first.FeeAmount, c.Destination)
 		}
 		if second := c.Groups[1]; second.SelectedSubtotal != 0 || second.HasFeePreview {
 			t.Errorf("沒勾選的組 %+v，預期小計 0、沒有運費預覽", second)
+		}
+	}},
+	{Name: "a buyer without a default address gets address_required instead of a fee preview", Run: func(ctx context.Context, t ch.T, d Driver) {
+		s := listed(ctx, t, d, ch.Seller, 100, 10)
+		ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, s.SkuID, 2)))
+		c := ch.Must(t, ch.Ret(d.Get(ctx, ch.Buyer, s.SkuID)))
+		g := c.Groups[0]
+		if !g.FeeAddressNeeded || g.FeeAmount != nil || g.FeeNotConfigured || c.Destination != "" {
+			t.Errorf("運費預覽 %+v、目的地 %q，預期 address_required、沒有金額、沒有目的地", g, c.Destination)
 		}
 	}},
 	{Name: "adding more than the stock is rejected with the available quantity, not truncated (D4)", Run: func(ctx context.Context, t ch.T, d Driver) {

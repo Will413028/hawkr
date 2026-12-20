@@ -9,7 +9,7 @@
 - 給 ordering：只有 `RemovePurchased(buyerID, [(sku, 件數)])`。訂單依結帳請求的確認內容建立，不讀購物車（ADR 2026-12-09 修訂）。
 - 事件：訂閱 `buyer.BuyerDeleted`（`cart.buyer_deleted`），在發布者的 transaction 內刪該買家的購物車（主表那一列，列跟著 cascade 刪除）。模組不發布事件。
 - 背景 job：`cart.expire`（每天，見 §2 保存期限）。
-- 依賴：catalog（`SkuCartInfo`）、seller（`StoreIDsByAccount`、`ShippingFee` 與純函式 `QuoteShippingFee`）、buyer（事件型別）。
+- 依賴：catalog（`SkuCartInfo`）、seller（`StoreIDsByAccount`、`QuoteStoreShippingFee`）、buyer（事件型別、`DefaultAddress`）。
 
 ## 2. 列與上限
 
@@ -40,7 +40,7 @@
 - 每列的 `MaxQuantity` 是可購買時 `min(MaxLineQuantity, Purchase.Available)`，不能買、庫存為 0 或規格已軟刪時是 0；只有能以目前數量購買的列才會一併產生 `MaxQuantityMessage`。
 - 依店家分組：組內依加入時間由舊到新；組的順序依組內最早加入的列。
 - `TotalQuantity` 是所有列的數量總和。
-- 勾選：呼叫方給的 SKU 清單（最多 100 個，不在購物車裡的忽略、重複的視為一個）。每組的 `SelectedSubtotal` 是勾選而且能買的列的售價乘數量。組內有勾選能買的列時才算運費預覽：店家沒設定運費是「未設定」（不是 0），有設定時用 seller `QuoteShippingFee` 依小計算（達免運門檻是 0）。
+- 勾選：呼叫方給的 SKU 清單（最多 100 個，不在購物車裡的忽略、重複的視為一個）。每組的 `SelectedSubtotal` 是勾選而且能買的列的售價乘數量。組內有勾選能買的列時才算運費預覽，目的地是買家的預設收貨地址（buyer `DefaultAddress`，每次讀取查一次，不論有沒有勾選都查，供 `Cart.ShippingDestination`）。四種結果：沒有預設地址是「需要地址」（不呼叫 seller）；店家沒有預設運送設定檔是「未設定」（不是 0）；店家的設定檔不寄到預設地址（seller 回 `DESTINATION_NOT_SERVED`）是「不寄送」，不是 0 也不是錯誤；其餘用 seller `QuoteStoreShippingFee` 依預設地址與小計算金額（達免運門檻是 0）。預覽只是提示，購物車不擋勾選，不寄送由結帳擋下（ordering）。`ShippingDestination` 只帶預設地址的 `region_code`、`administrative_area`、`locality`，不帶郵遞區號與街道行，沒有預設地址時是空（`TestCartPreviewQuotesTheDefaultAddress`）。
 
 ## 5. 給 ordering 的移除
 
@@ -62,7 +62,7 @@ handler 在 `internal/httpapi/cart`，只做身分、ID 解析與畫面組裝；
 清單上限以去重後的個數計（重複的 ID 視為一個）；請求清單上限不小於列數上限，滿車時能全選、一次清空（`limits_test.go`）。
 
 - 錯誤 code 與 reason 照 §2、§3；每個錯誤都帶伺服器的 `LocalizedMessage`。寫入方法回傳寫入後的整台購物車（勾選為空）。
-- `Cart.groups` 的順序與內容照 §4。`CartStoreGroup.store` 是店家卡片（與其他畫面同一個 `StoreCard`），讀不到卡片的店（例如已退場）不設。`selected_subtotal` 照 §4，是 `google.type.Money`，幣別是該店群組的幣別（組內規格的店家幣別，`StoreGroup.Currency`），沒有勾選時是 0；`shipping_fee_preview` 在組內沒有勾選能買的列時不設，`not_configured` 表示店家還沒設定運費（不是免運），`amount` 是預覽金額（`google.type.Money`，幣別同群組；達免運門檻是 0），實際運費在結帳時決定。
+- `Cart.groups` 的順序與內容照 §4。`CartStoreGroup.store` 是店家卡片（與其他畫面同一個 `StoreCard`），讀不到卡片的店（例如已退場）不設。`selected_subtotal` 照 §4，是 `google.type.Money`，幣別是該店群組的幣別（組內規格的店家幣別，`StoreGroup.Currency`），沒有勾選時是 0；`shipping_fee_preview` 在組內沒有勾選能買的列時不設，`not_configured` 表示店家還沒設定運費（不是免運），`amount` 是預覽金額（`google.type.Money`，幣別同群組；達免運門檻是 0），`address_required` 表示買家沒有預設收貨地址、無法試算，`not_served` 表示該店不寄送到預設地址；實際運費在結帳時決定。`Cart.shipping_destination`（`PostalAddress`，OUTPUT_ONLY）是預覽用的預設地址，只填 `region_code`、`administrative_area`、`locality`，沒有預設地址時不設；client 用它顯示「運費依預設地址（縣市鄉鎮）試算」，沒勾選任何商品時也能顯示。
 - `CartLine`：`product_id`、`title`、`sku_name`（選項值以「 / 」相接，單一規格是空字串，與 catalog 匯出的 `SkuName` 同一份）在規格已軟刪時是空字串；`image` 是商品主圖，沒有圖不設；`price`（`google.type.Money`）在規格已軟刪時不設，`compare_at_price` 只在有原價時設。購物車不存價格也不存幣別，Money 由讀取當下 catalog 的 SKU 快照（含 `currency`）組成；換算規則見 catalog 規格 §5「金額與幣別」。`available_quantity` 是現在能買的件數（庫存），不能買或已不存在時是 0。
 - 購買狀態只依 catalog 的 `AvailabilityOf`：只有 `IN_STOCK` 進入件數檢查；`OUT_OF_STOCK` 不可買且可買數量為 0，`DISCONTINUED` 與 `UNSPECIFIED` 不可買。另以 `SkuSnapshot.Active` 拒絕不可見或已刪除的商品／規格。
 - `max_quantity` 是單列上限 99 與可購買庫存的較小值；不能買、庫存為 0 或規格已軟刪時是 0。`max_quantity_message` 只在 `max_quantity > 0` 且這一列能以目前數量購買時設定，說明是庫存還是單列上限生效；client 原樣顯示，不另設數量上限。

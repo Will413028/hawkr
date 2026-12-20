@@ -1,0 +1,59 @@
+package cart
+
+import (
+	"context"
+	"testing"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+)
+
+type stubCatalog struct{}
+
+func (stubCatalog) SkuCartInfo(context.Context, []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error) {
+	return nil, nil
+}
+
+type stubStores struct{}
+
+func (stubStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) { return nil, nil }
+
+func (stubStores) QuoteStoreShippingFee(context.Context, int64, []seller.ShippingQuoteLine, postaladdr.Address) (seller.ShippingQuote, error) {
+	return seller.ShippingQuote{}, nil
+}
+
+type stubBuyers struct{}
+
+func (stubBuyers) DefaultAddress(context.Context, int64) (buyer.Address, bool, error) {
+	return buyer.Address{}, false, nil
+}
+
+func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
+	full := func() Deps {
+		return Deps{DB: &db.DB{}, Catalog: stubCatalog{}, Stores: stubStores{}, Buyers: stubBuyers{}}
+	}
+	for name, mutate := range map[string]func(*Deps){
+		"DB":      func(d *Deps) { d.DB = nil },
+		"Catalog": func(d *Deps) { d.Catalog = nil },
+		"Stores":  func(d *Deps) { d.Stores = nil },
+		"Buyers":  func(d *Deps) { d.Buyers = nil },
+	} {
+		d := full()
+		mutate(&d)
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("缺 %s 時 New 要在建構時 panic，不能等到第一次讀購物車", name)
+				}
+			}()
+			New(d)
+		}()
+	}
+	if New(full()) == nil {
+		t.Fatal("依賴齊全時 New 要成功")
+	}
+}

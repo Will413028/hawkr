@@ -38,6 +38,7 @@
 ## 4. 收貨地址
 
 - 每個買家最多一個 default 地址（DB partial UNIQUE）。寫入先鎖買家：新增首筆自動成為預設，修改保留原預設，刪除預設後按 `updated_at`、`address_id` 遞補。
+- 公開 Go API `DefaultAddress(ctx, buyerID) (Address, bool, error)` 給 cart 預覽運費：沒有預設地址回 `false`，不是錯誤；在呼叫方的 transaction 內讀取，不鎖買家（`TestDefaultAddressFollowsTheDefaultFlag`）。
 - 預設地址切換會遞增受影響地址的版本。清單用 keyset 分頁。
 - 每個買家的地址數以 `model.MaxAddresses`（20）為上限：新增時在買家列鎖內計數，超過回 FailedPrecondition（要先刪掉一筆，〈API 設計規範（Connect）〉§八）。地址清單的預設頁大小等於上限，一頁就是完整清單。
 - 收貨地址（`Address.postal_address`）是國際地址結構 `hawkr.common.v1alpha1.PostalAddress`：`region_code`（ISO 3166-1 alpha-2 大寫，必填，必須是 `postaladdr.EnabledRegions()`，現在只有 `TW`）、`postal_code`、`administrative_area`、`locality`、`address_lines`（1 到 2 行，每行 1 到 255 字，至少 1 行）（ADR `2026-12-16-international-postal-address-model`）。寫入前由 `platform/postaladdr` 的 `Normalize(…, ForShipping(), "address.postal_address")` 驗證並正規化，違規回 `invalid_argument`，欄位路徑是 `address.postal_address.<欄位>`（行是 `address_lines[i]`）。

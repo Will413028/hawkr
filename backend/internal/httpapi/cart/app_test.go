@@ -110,13 +110,43 @@ func sampleCart() cart.Cart {
 	b := catalog.SkuSnapshot{SkuID: skuB, ProductID: product, StoreID: 7, ProductTitle: "手工皂", Price: 80, Currency: "TWD", StockQty: 1, Status: catalog.StatusActive, Active: true}
 	aMessage := cart.TextInsufficientStock(uitext.ZhTW, 5)
 	return cart.Cart{TotalQuantity: 6, Groups: []cart.StoreGroup{
-		{StoreID: 7, Currency: "TWD", SelectedSubtotal: 240, ShippingFee: &cart.ShippingFeePreview{Configured: true, Fee: 60}, Lines: []cart.LineView{
+		{StoreID: 7, Currency: "TWD", SelectedSubtotal: 240, ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeAmount, Fee: 60}, Lines: []cart.LineView{
 			{Line: cart.Line{SkuID: skuA, Quantity: 2}, Sku: &a, Purchase: a.Purchase(2), MaxQuantity: 5, MaxQuantityMessage: &aMessage},
 			{Line: cart.Line{SkuID: skuB, Quantity: 3}, Sku: &b, Purchase: b.Purchase(3), MaxQuantity: 1},
 		}},
 		{StoreID: 8, Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{}, Lines: nil},
 		{StoreID: 9, Currency: "TWD", Lines: []cart.LineView{{Line: cart.Line{SkuID: skuGone, Quantity: 1}, Purchase: catalog.Purchase{Status: catalog.PurchaseNotPurchasable}}}},
 	}}
+}
+
+func TestGetCartRendersEveryShippingPreviewStateAndTheDestination(t *testing.T) {
+	c := cart.Cart{
+		ShippingDestination: &cart.ShippingDestination{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000010"},
+		Groups: []cart.StoreGroup{
+			{StoreID: 1, Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeAddressRequired}},
+			{StoreID: 2, Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeNotServed}},
+			{StoreID: 3, Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeAmount}},
+			{StoreID: 4, Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeNotConfigured}},
+		},
+	}
+	h := newTestApp(t, &fakeModule{cart: c}, &fakeCards{})
+	res, err := h.GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := res.Msg.GetCart()
+	if d := got.GetShippingDestination(); d.GetRegionCode() != "TW" || d.GetAdministrativeArea() != "63000" || d.GetLocality() != "63000010" || len(d.GetAddressLines()) != 0 || d.GetPostalCode() != "" {
+		t.Fatalf("destination=%v", d)
+	}
+	g := got.GetGroups()
+	if !g[0].GetShippingFeePreview().GetAddressRequired() || !g[1].GetShippingFeePreview().GetNotServed() ||
+		g[2].GetShippingFeePreview().GetAmount() == nil || g[2].GetShippingFeePreview().GetAmount().GetUnits() != 0 || !g[3].GetShippingFeePreview().GetNotConfigured() {
+		t.Fatalf("previews=%v %v %v %v", g[0].GetShippingFeePreview(), g[1].GetShippingFeePreview(), g[2].GetShippingFeePreview(), g[3].GetShippingFeePreview())
+	}
+	none, err := newTestApp(t, &fakeModule{cart: cart.Cart{}}, &fakeCards{}).GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
+	if err != nil || none.Msg.GetCart().ShippingDestination != nil {
+		t.Fatalf("destination without default address=%v err=%v", none.Msg.GetCart().GetShippingDestination(), err)
+	}
 }
 
 func TestGetCartUsesTheCallersBuyerAndPassesTheSelection(t *testing.T) {
