@@ -1,0 +1,37 @@
+# ordering 模組的沿用盤點
+
+本檔記錄 `order-service` 與 `aftersales-service` 搬進單體 `ordering` 模組時對沿用機制的重新判斷。決定依據：`docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1–D14）、`docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`（發票退場、售後併入 ordering）、`docs/adr/2026-12-16-ordering-aftersales-mainline-rules.md`（N1–N11）、`docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`（D8）、`docs/adr/2026-12-16-international-postal-address-model.md`（國際地址）、`docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`（D15–D19、D33、D34）。現況盤點見 `backend/docs/plans/2026-12-16-b8-ordering/inventory/`，規格見 `backend/docs/modules/ordering.md`。
+
+## 沿用盤點
+
+| 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
+|---|---|---|---|---|
+| TSID 主鍵與 `"O" + TSID % 10^9` 訂單號（`OrderNoGenerator`） | 跨服務需依賴可排序 BIGINT 且對外短碼固定長度 | 不成立：系統未上線（無舊資料）；主鍵採 UUIDv7，取模 10^9 在高量會碰撞且舊碼無重試（defects D-15） | 主鍵用 UUIDv7；對外可見單號用獨立 `UNIQUE` 隨機碼加資料庫衝突重試（D2） | 改：各表主鍵用應用層 UUIDv7（無 DEFAULT）；`order_no` 為 `O`＋12 碼 Crockford Base32（`crypto/rand` 60-bit 熵，總長 13），於交易內以 `db.InSavepoint` 重試 `23505`（D2） |
+| 雙階段庫存補償表 `stock_tx_records` 與 `StockCompensationWorker` | 跨微服務無法在單一交易扣庫存 | 不成立：單體內 `ordering` 與 `catalog` 同庫同交易（D1） | 同交易扣庫存與建單，失敗整筆回滾 | 刪除表與補償 worker：在 `ConfirmCheckout` 單一 `DB.InTx` 內呼叫 `catalog.DeductStock`（D1） |
+| 結帳預覽寫入 Redis 快照（TTL）與 `CheckoutValidate` | 跨服務快取避免重算 | 不成立：單體可即時讀取 `catalog`、`seller`、`coupon`；Redis 快照有被 `getAndDelete` 誤刪的競態（defects D-14） | 請求帶預期單價、選用選項與 idempotency key，於交易時向權威來源重算與比價（Stripe idempotent requests） | 刪除 Redis 快照與 `CheckoutValidate`：改為 `PreviewCheckout`／`ConfirmCheckout` 即時重算比對，並以 `ordering.checkouts(buyer_id, idempotency_key)`＋`request_hash`（SHA-256 32 bytes）保證冪等（`ordering.md` §4） |
+| 政策常數 5 欄（`commerce`、`collection`、`fulfillment_mode`、`invoice_model`、`policy_version`） | 同一套引擎需切換多套商業與開票規則 | 不成立：發票退場、物流商退場且只有一種賣家自管履約，`OrderPolicyResolver` 恆回同一組常數（D7） | 不在核心表存未啟用的死常數欄 | 刪除 5 欄（D7） |
+| 訂單舊物流欄（`delivery_temp`、`cvs_*`、`sender_*`、`dimension_sum`、backstop） | 支援超商、溫層與平台向物流商建單 | 不成立：B3 刪除物流商建單與溫層，改由賣家自管出貨（ADR fulfillment-seller-managed-shipping） | 獨立 `shipments` 子表記錄承運商與追蹤號，支援一單多筆（0..N） | 刪除舊物流欄；新增 `ordering.shipments`（D1、計畫範圍） |
+| 單欄 `shipping_fee` 無運費規則快照 | 全店只有單一固定運費設定 | 不成立：賣家可建多個運送設定檔、自訂區域與多寄送選項（D15、D34、N4） | 在訂單保留計價當下的選項摘要，並在子表快照各設定檔的區域、版本、費率、處理與運送天數（Shopify ShippingLine） | 保留 `orders.shipping_fee` 並新增選項摘要欄（`shipping_option_handle`、`shipping_option_name`、`shipping_option_combined`、`handling_days`）與子表 `ordering.order_shipping_profiles`（不存 `zone_id`，D34、N4） |
+| `order_items.image_object_key` 存快照圖檔 key | 訂單明細需獨立保存商品圖避免商品刪除後破圖 | 不成立：`catalog` 只軟刪不硬刪（`TestCatalogNeverHardDeletesProductsOrSkus`）；存複本還要非同步複製媒體（D35） | 展示層向商品目錄讀取目前商品／SKU 封面圖（Shopify／Amazon；`QUOTE` 單無圖） | 刪除圖片欄位：不複製媒體，由 `httpapi` 展示層向 `catalog` 讀目前封面圖（D35） |
+| 獨立服務 `aftersales-service`、MQ 倒數暫停與申訴佔位 | 售後案件需獨立生命週期與平台介入裁決 | 不成立：B9 不做平台介入裁決，售後併入 `ordering`（ADR invoice-retirement D3）；被拒案件仍佔位會擋死買家再申請（N1） | 退貨與未收到為訂單的子實體；未結案以 `EXISTS` 推導並以 partial UNIQUE index 確保同時至多一筆未結案（D3、N1） | 併入 `ordering` 的 `return_requests`、`not_received_reports`、`after_sale_evidence`；廢除倒數暫停、`DELIVERED`、`DELIVERY_FAILED_NO_REFUND` 與申訴（D3、D5、D6、N1、N6、N8、N9） |
+| 請求表 `refund_requests`、`grant_payment_tasks`、`auto_refund_tasks`、`financial_logs` | 跨服務非同步追蹤金流指令與重試狀態 | 不成立：`payment` 與 `ordering` 同庫，但 `payment` 命令拒絕在 tx 內呼叫且 `lockorder` 排在 `ordering` 之前（N2） | 交易內寫業務列與 River 交易式 job，commit 後呼叫 `payment`；結果事實向 `payment` 查詢，不複製帳務副本 | 刪除四張表：改用 River job `ordering.submit_refund`、`ordering.submit_transfer`、`ordering.close_payment`，重試耗盡寫 `ordering.job_discarded` error log（N2、N11） |
+| 台灣地址欄位與單一新台幣整數欄 | 僅服務台灣國內訂單與新台幣整數 | 不成立：採用國際郵政地址模型（ADR `2026-12-16-international-postal-address-model`）與全契約幣別模型（D16、ADR S6） | 存 `region_code`、`postal_code`、`administrative_area`、`locality`、`address_line1`、`address_line2`，金額帶 `currency`（CHECK 限平台幣別表） | `orders` 採國際地址欄位（TW 加格式 CHECK）與 `currency TEXT NOT NULL CHECK (currency IN ('TWD'))`（2b2、2b5a） |
+| 付款逾期掃描 24h／12h（反查 payment）與工作日無覆蓋檢查 | 長付款窗可避免短時回調競爭，且未定義日曆缺失行為 | 不成立：付款窗統一 30 分鐘（N10）；逾期取消前不反查，事後收到付款由 `payment` 自動退款；結帳需先確保營運日曆涵蓋處理天數（N3） | 建單寫入 `payment_due_at`；結帳先驗 `bizcalendar` 涵蓋，並於 12 月起每日告警次年日曆缺失（N3、N10、N11） | 寫死 `payment_due_at`＝建單＋30 分鐘；新增每日 River job `ordering.calendar_coverage_check` 在 12 月 1 日起檢查次年日曆（N3、N10、N11） |
+| RFQ 非目錄明細共用同表並建隱藏 SKU | 舊設計預留 `sku_id` 可空或另建臨時商品 | 不成立：D8 明定 `source_kind` 區分 `CATALOG`／`QUOTE` 並在 `order_items` 支援小數數量與單位 | `orders` 帶 `source_kind` 互斥檢查，`order_items` 存 `NUMERIC(18, 4)` 數量與 `unit` | 實作 `source_kind`（`CATALOG`／`QUOTE`）互斥 CHECK 與 `quantity NUMERIC(18, 4)`＋`unit`（D8） |
+| 訂單發票快照表 `order_invoice_snapshots` 與發票事件 | 系統需開立台灣電子發票 | 不成立：台灣電子發票已退場（ADR `2026-12-16-invoice-retirement-and-aftersales-in-ordering` D1） | 不建相關表與欄位 | 刪除（D1） |
+| `order_outbox` 與 RabbitMQ 消費者／發布者 | `order-service` 與 `aftersales`、`invoice`、`review`、`crm` 靠 MQ 溝通 | 不成立：模組都在單體內同庫同交易，`invoice` 已退場，`aftersales` 已併入 | 模組內用 `platform/events` 同交易事件與 River job（單體規則 4） | 刪除 outbox；步驟 3c 僅於 `legacy/paymentrelay` 以 `OwnsOrder` 分流舊系統事件，B8a 全刪（D32） |
+
+## 傳輸層的沿用盤點
+
+| 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
+|---|---|---|---|---|
+| gRPC metadata 傳 `account_id` 並當成 `buyer_id` | 假設兩者數值相同或信任上游轉傳 | 不成立：`account_id` 與 `buyer_id`／`store_id` 不可互換 | 入口由 session 解析帳號後向 `buyer`／`seller` 解析業務鍵（`httpapi` 職責） | 刪除：模組方法收業務鍵 `buyer_id`／`store_id`（步驟 3b 起，Connect 在 `httpapi/ordering`） |
+| `GrpcResponseCode` 與舊 REST 字串數字欄位 | 舊版 gateway REST 與 gRPC 相容 | 不成立：改用 Connect 與 protobuf JSON 規範（`docs/conventions/api-design-guidelines-connect.md`） | Connect status code＋`apperr` `ErrorReason`＋`google.type.Money` | 改為 Connect `OrderingAppService`／`OrderingAdminService`（步驟 3b–8，本步 3a 不含 Connect） |
+| 內部服務 RPC 不檢查呼叫者權限（defects D-11） | 跨服務內網邊界信任 | 不成立：模組間為 Go in-process 呼叫，無網路邊界 | 對外只暴露買家／賣家／後台 Connect，跨模組改為 Go 方法（`OwnsOrder` 等） | 改為 Go 公開方法；舊內部 RPC 隨 B8a 刪除 |
+
+## 與舊服務的差異
+
+- 系統從未上線，不搬移 `order-service`／`aftersales-service` 資料，建立全新 9 張表的 Atlas baseline schema（`checkouts`、`orders`、`order_shipping_profiles`、`order_items`、`shipments`、`cancellations`、`return_requests`、`not_received_reports`、`after_sale_evidence`）。
+- 發票快照與相關流程全面退場；售後主線併入 `ordering`；平台介入裁決、補償券、倒數暫停、`DELIVERED`／`DELIVERY_FAILED_NO_REFUND` 狀態與獨立金流任務表全部刪除。
+- `order_no` 改為 `O`＋12 碼 Crockford Base32 隨機碼並於 `db.InSavepoint` 重試碰撞；`orders` 支援 `CATALOG`／`QUOTE` 來源、國際地址模型、平台幣別表與運送設定檔快照；`order_items` 支援小數數量、不存圖片欄。
+- 新增每日 River periodic job `ordering.calendar_coverage_check` 與跨模組唯讀查詢 `OwnsOrder`。

@@ -57,6 +57,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -117,6 +118,7 @@ type serveAssemblyDeps struct {
 	Buyer           *buyer.Module
 	Seller          *seller.Module
 	CRM             *crm.Module
+	Ordering        *ordering.Module
 	DB              *db.DB
 	Jobs            procurement.JobQueue
 	Logger          *slog.Logger
@@ -187,6 +189,9 @@ func (deps serveAssemblyDeps) validate() error {
 	}
 	if deps.CRM == nil {
 		return errors.New("app: missing required serve dependency CRM")
+	}
+	if deps.Ordering == nil {
+		return errors.New("app: missing required serve dependency Ordering")
 	}
 	if deps.Jobs == nil {
 		return errors.New("app: missing required serve dependency Jobs")
@@ -417,6 +422,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
 	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
+	orderingModule := newOrdering(d, calendar, log)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
@@ -504,7 +510,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		Logger:                log,
 	}
 	serveGraph, err := assembleServeGraph(serveAssemblyDeps{
-		Events: eventWiring, Coupon: couponModule, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,
+		Events: eventWiring, Coupon: couponModule, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule, Ordering: orderingModule,
 		DB: d, Jobs: jc, Logger: log, HandlerDeps: handlerDeps, IMRun: imModule.Run, NotificationRun: notificationModule.Run,
 		MountLegacy: func(mux *http.ServeMux) {
 			mux.Handle(accountconnect.NewAccountServiceHandler(accountservice.New(id, log)))
@@ -631,6 +637,7 @@ type workerAssemblyDeps struct {
 	Identity          *identity.Module
 	ContentMatch      *contentmatch.Module
 	Delegation        *delegation.Module
+	Ordering          *ordering.Module
 }
 
 func (deps workerAssemblyDeps) validate() error {
@@ -745,6 +752,9 @@ func (deps workerAssemblyDeps) validate() error {
 	if deps.Identity == nil {
 		return errors.New("app: missing required worker dependency Identity")
 	}
+	if deps.Ordering == nil {
+		return errors.New("app: missing required worker dependency Ordering")
+	}
 	return validateAppEventWiring(deps.Events)
 }
 
@@ -803,6 +813,8 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.CRM.PeriodicJobs())
 	registry.addWorkers(deps.Cart.AddWorkers)
 	registry.addPeriodic(deps.Cart.PeriodicJobs())
+	registry.addWorkers(deps.Ordering.AddWorkers)
+	registry.addPeriodic(deps.Ordering.PeriodicJobs())
 	registerCouponWorkers(registry, deps.Coupon)
 	registry.addWorkers(deps.BuyerConsumer.AddWorkers)
 	registerCRMConsumer(registry, deps.CRMConsumer)
@@ -991,6 +1003,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
 	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
+	orderingModule := newOrdering(d, calendar, log)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
@@ -1040,7 +1053,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
 		Payments: payments, Inbox: box, Idempotency: idem, Social: socialModule, IM: imModule,
 		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,
-		Deletion: deletion, Publisher: publisher, Identity: id, ContentMatch: contentMatch, Delegation: del,
+		Deletion: deletion, Publisher: publisher, Identity: id, ContentMatch: contentMatch, Delegation: del, Ordering: orderingModule,
 	})
 	if err != nil {
 		return nil, err

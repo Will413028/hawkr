@@ -1,0 +1,212 @@
+CREATE SCHEMA IF NOT EXISTS public;
+
+CREATE SCHEMA ordering;
+
+CREATE TABLE ordering.checkouts (
+    id              UUID        PRIMARY KEY,
+    buyer_id        BIGINT      NOT NULL,
+    idempotency_key TEXT        NOT NULL,
+    request_hash    BYTEA       NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL,
+    CONSTRAINT checkouts_buyer_idempotency_key UNIQUE (buyer_id, idempotency_key),
+    CONSTRAINT checkouts_buyer_check CHECK (buyer_id > 0),
+    CONSTRAINT checkouts_idempotency_key_check CHECK (char_length(idempotency_key) BETWEEN 1 AND 128),
+    CONSTRAINT checkouts_request_hash_check CHECK (octet_length(request_hash) = 32)
+);
+
+CREATE TABLE ordering.orders (
+    id                       UUID        PRIMARY KEY,
+    source_kind              TEXT        NOT NULL,
+    checkout_id              UUID        REFERENCES ordering.checkouts (id),
+    quote_acceptance_id      UUID,
+    order_no                 TEXT        NOT NULL,
+    buyer_id                 BIGINT      NOT NULL,
+    store_id                 BIGINT      NOT NULL,
+    status                   TEXT        NOT NULL,
+    currency                 TEXT        NOT NULL,
+    items_subtotal           BIGINT      NOT NULL,
+    shipping_fee             BIGINT      NOT NULL,
+    discount_amount          BIGINT      NOT NULL,
+    payable_amount           BIGINT      NOT NULL,
+    voucher_id               UUID,
+    receiver_name            TEXT        NOT NULL,
+    receiver_phone           TEXT        NOT NULL,
+    region_code              TEXT        NOT NULL,
+    postal_code              TEXT        NOT NULL,
+    administrative_area      TEXT        NOT NULL,
+    locality                 TEXT        NOT NULL,
+    address_line1            TEXT        NOT NULL,
+    address_line2            TEXT,
+    buyer_note               TEXT        NOT NULL DEFAULT '',
+    shipping_option_handle   TEXT,
+    shipping_option_name     TEXT,
+    shipping_option_combined BOOLEAN,
+    handling_days            INTEGER     NOT NULL,
+    placed_at                TIMESTAMPTZ NOT NULL,
+    payment_due_at           TIMESTAMPTZ NOT NULL,
+    paid_at                  TIMESTAMPTZ,
+    handling_due_at          TIMESTAMPTZ,
+    shipped_at               TIMESTAMPTZ,
+    receipt_confirmed_at     TIMESTAMPTZ,
+    completion_due_at        TIMESTAMPTZ,
+    completed_at             TIMESTAMPTZ,
+    cancelled_at             TIMESTAMPTZ,
+    CONSTRAINT orders_order_no_key UNIQUE (order_no),
+    CONSTRAINT orders_quote_acceptance_id_key UNIQUE (quote_acceptance_id),
+    CONSTRAINT orders_source_kind_check CHECK (source_kind IN ('CATALOG', 'QUOTE')),
+    CONSTRAINT orders_status_check CHECK (status IN ('PENDING_PAYMENT', 'PAID', 'SHIPPED', 'COMPLETED', 'CANCELLED')),
+    CONSTRAINT orders_currency_check CHECK (currency IN ('TWD')),
+    CONSTRAINT orders_order_no_check CHECK (char_length(order_no) BETWEEN 1 AND 64),
+    CONSTRAINT orders_buyer_store_check CHECK (buyer_id > 0 AND store_id > 0),
+    CONSTRAINT orders_amounts_check CHECK (items_subtotal >= 0 AND shipping_fee >= 0 AND discount_amount >= 0 AND payable_amount >= 0),
+    CONSTRAINT orders_receiver_name_check CHECK (char_length(receiver_name) BETWEEN 1 AND 100 AND receiver_name !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT orders_receiver_phone_check CHECK (char_length(receiver_phone) BETWEEN 1 AND 50 AND receiver_phone !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT orders_buyer_note_check CHECK (char_length(buyer_note) <= 500 AND buyer_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT orders_region_code_check CHECK (region_code ~ '^[A-Z]{2}$'),
+    CONSTRAINT orders_tw_address_check CHECK (region_code <> 'TW' OR (administrative_area ~ '^[0-9]{5}$' AND locality ~ '^[0-9]{8}$' AND left(locality, 5) = administrative_area AND postal_code ~ '^[0-9]{3}$')),
+    CONSTRAINT orders_address_line1_check CHECK (char_length(address_line1) BETWEEN 1 AND 255),
+    CONSTRAINT orders_address_line2_check CHECK (address_line2 IS NULL OR (char_length(address_line2) BETWEEN 1 AND 255)),
+    CONSTRAINT orders_handling_days_check CHECK (handling_days >= 0),
+    CONSTRAINT orders_shipping_option_handle_check CHECK (shipping_option_handle IS NULL OR char_length(shipping_option_handle) BETWEEN 1 AND 64),
+    CONSTRAINT orders_shipping_option_name_check CHECK (shipping_option_name IS NULL OR char_length(shipping_option_name) BETWEEN 1 AND 50),
+    CONSTRAINT orders_source_check CHECK (
+        (source_kind = 'CATALOG' AND checkout_id IS NOT NULL AND quote_acceptance_id IS NULL AND shipping_option_handle IS NOT NULL AND shipping_option_name IS NOT NULL AND shipping_option_combined IS NOT NULL) OR
+        (source_kind = 'QUOTE' AND checkout_id IS NULL AND quote_acceptance_id IS NOT NULL AND shipping_option_handle IS NULL AND shipping_option_name IS NULL AND shipping_option_combined IS NULL)
+    )
+);
+CREATE INDEX orders_checkout ON ordering.orders (checkout_id) WHERE checkout_id IS NOT NULL;
+CREATE INDEX orders_buyer_placed ON ordering.orders (buyer_id, placed_at DESC, id DESC);
+CREATE INDEX orders_store_placed ON ordering.orders (store_id, placed_at DESC, id DESC);
+CREATE INDEX orders_status_payment_due ON ordering.orders (payment_due_at) WHERE status = 'PENDING_PAYMENT';
+CREATE INDEX orders_status_handling_due ON ordering.orders (handling_due_at) WHERE status = 'PAID' AND handling_due_at IS NOT NULL;
+CREATE INDEX orders_status_completion_due ON ordering.orders (completion_due_at) WHERE status = 'SHIPPED' AND completion_due_at IS NOT NULL;
+
+CREATE TABLE ordering.order_shipping_profiles (
+    id                    UUID    PRIMARY KEY,
+    order_id              UUID    NOT NULL REFERENCES ordering.orders (id) ON DELETE CASCADE,
+    profile_id            BIGINT  NOT NULL,
+    profile_version       BIGINT  NOT NULL,
+    zone_name             TEXT    NOT NULL,
+    is_rest_of_world      BOOLEAN NOT NULL,
+    option_id             BIGINT  NOT NULL,
+    option_name           TEXT    NOT NULL,
+    rate_kind             TEXT    NOT NULL,
+    fee                   BIGINT  NOT NULL,
+    free_shipping_applied BOOLEAN NOT NULL,
+    handling_days         INTEGER NOT NULL,
+    transit_days_min      INTEGER NOT NULL,
+    transit_days_max      INTEGER NOT NULL,
+    CONSTRAINT order_shipping_profiles_ids_check CHECK (profile_id > 0 AND profile_version >= 1 AND option_id > 0),
+    CONSTRAINT order_shipping_profiles_names_check CHECK (char_length(zone_name) BETWEEN 1 AND 50 AND char_length(option_name) BETWEEN 1 AND 50),
+    CONSTRAINT order_shipping_profiles_rate_kind_check CHECK (rate_kind IN ('FLAT', 'PER_ITEM')),
+    CONSTRAINT order_shipping_profiles_fee_check CHECK (fee >= 0),
+    CONSTRAINT order_shipping_profiles_days_check CHECK (handling_days >= 0 AND transit_days_min >= 0 AND transit_days_max >= transit_days_min)
+);
+CREATE INDEX order_shipping_profiles_order ON ordering.order_shipping_profiles (order_id);
+
+CREATE TABLE ordering.order_items (
+    id            UUID           PRIMARY KEY,
+    order_id      UUID           NOT NULL REFERENCES ordering.orders (id) ON DELETE CASCADE,
+    sku_id        UUID,
+    product_id    UUID,
+    product_title TEXT           NOT NULL,
+    sku_name      TEXT           NOT NULL,
+    unit_price    BIGINT         NOT NULL,
+    quantity      NUMERIC(18, 4) NOT NULL,
+    unit          TEXT           NOT NULL,
+    line_total    BIGINT         NOT NULL,
+    CONSTRAINT order_items_title_check CHECK (char_length(product_title) BETWEEN 1 AND 255 AND char_length(sku_name) BETWEEN 1 AND 255),
+    CONSTRAINT order_items_quantity_check CHECK (quantity > 0),
+    CONSTRAINT order_items_price_check CHECK (unit_price >= 0 AND line_total >= 0),
+    CONSTRAINT order_items_unit_check CHECK (char_length(unit) BETWEEN 1 AND 32)
+);
+CREATE INDEX order_items_order ON ordering.order_items (order_id);
+
+CREATE TABLE ordering.shipments (
+    id           UUID        PRIMARY KEY,
+    order_id     UUID        NOT NULL REFERENCES ordering.orders (id),
+    carrier_code TEXT        NOT NULL,
+    tracking_no  TEXT        NOT NULL,
+    shipped_at   TIMESTAMPTZ NOT NULL,
+    CONSTRAINT shipments_carrier_check CHECK (char_length(carrier_code) BETWEEN 1 AND 64),
+    CONSTRAINT shipments_tracking_check CHECK (char_length(tracking_no) BETWEEN 1 AND 128)
+);
+CREATE INDEX shipments_order ON ordering.shipments (order_id, shipped_at, id);
+
+CREATE TABLE ordering.cancellations (
+    id          UUID        PRIMARY KEY,
+    order_id    UUID        NOT NULL REFERENCES ordering.orders (id),
+    role        TEXT        NOT NULL,
+    reason_code TEXT,
+    remark      TEXT,
+    created_at  TIMESTAMPTZ NOT NULL,
+    CONSTRAINT cancellations_order_key UNIQUE (order_id),
+    CONSTRAINT cancellations_role_check CHECK (role IN ('BUYER', 'SELLER', 'SYSTEM')),
+    CONSTRAINT cancellations_seller_reason_check CHECK (role <> 'SELLER' OR reason_code IS NOT NULL),
+    CONSTRAINT cancellations_reason_code_check CHECK (reason_code IS NULL OR char_length(reason_code) BETWEEN 1 AND 64),
+    CONSTRAINT cancellations_remark_check CHECK (remark IS NULL OR char_length(remark) <= 500)
+);
+
+CREATE TABLE ordering.return_requests (
+    id                  UUID        PRIMARY KEY,
+    order_id            UUID        NOT NULL REFERENCES ordering.orders (id),
+    status              TEXT        NOT NULL,
+    reason_code         TEXT        NOT NULL,
+    description         TEXT,
+    requested_at        TIMESTAMPTZ NOT NULL,
+    respond_due_at      TIMESTAMPTZ NOT NULL,
+    responded_at        TIMESTAMPTZ,
+    reject_reason       TEXT,
+    ship_back_due_at    TIMESTAMPTZ,
+    return_carrier_code TEXT,
+    return_tracking_no  TEXT,
+    shipped_back_at     TIMESTAMPTZ,
+    confirm_due_at      TIMESTAMPTZ,
+    received_at         TIMESTAMPTZ,
+    refund_amount       BIGINT,
+    short_refund_reason TEXT,
+    closed_at           TIMESTAMPTZ,
+    CONSTRAINT return_requests_status_check CHECK (status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK', 'RECEIVED', 'REJECTED', 'WITHDRAWN', 'LAPSED')),
+    CONSTRAINT return_requests_reason_code_check CHECK (reason_code IN ('DEFECTIVE', 'WRONG_ITEM', 'NOT_AS_DESCRIBED', 'CHANGE_OF_MIND', 'OTHER')),
+    CONSTRAINT return_requests_refund_amount_check CHECK (refund_amount IS NULL OR refund_amount >= 0),
+    CONSTRAINT return_requests_description_check CHECK (description IS NULL OR char_length(description) <= 2000),
+    CONSTRAINT return_requests_reject_reason_check CHECK (reject_reason IS NULL OR char_length(reject_reason) BETWEEN 1 AND 500),
+    CONSTRAINT return_requests_short_refund_reason_check CHECK (short_refund_reason IS NULL OR char_length(short_refund_reason) BETWEEN 1 AND 500),
+    CONSTRAINT return_requests_carrier_check CHECK (return_carrier_code IS NULL OR char_length(return_carrier_code) BETWEEN 1 AND 64),
+    CONSTRAINT return_requests_tracking_check CHECK (return_tracking_no IS NULL OR char_length(return_tracking_no) BETWEEN 1 AND 128),
+    CONSTRAINT return_requests_rejected_reason_check CHECK (status <> 'REJECTED' OR reject_reason IS NOT NULL)
+);
+CREATE UNIQUE INDEX return_requests_open_order ON ordering.return_requests (order_id) WHERE status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK');
+CREATE INDEX return_requests_order ON ordering.return_requests (order_id, requested_at DESC, id DESC);
+
+CREATE TABLE ordering.not_received_reports (
+    id             UUID        PRIMARY KEY,
+    order_id       UUID        NOT NULL REFERENCES ordering.orders (id),
+    status         TEXT        NOT NULL,
+    reason_code    TEXT,
+    description    TEXT,
+    reported_at    TIMESTAMPTZ NOT NULL,
+    respond_due_at TIMESTAMPTZ NOT NULL,
+    responded_at   TIMESTAMPTZ,
+    reject_reason  TEXT,
+    closed_at      TIMESTAMPTZ,
+    CONSTRAINT not_received_reports_status_check CHECK (status IN ('REPORTED', 'APPROVED', 'REJECTED', 'WITHDRAWN')),
+    CONSTRAINT not_received_reports_reason_code_check CHECK (reason_code IS NULL OR char_length(reason_code) BETWEEN 1 AND 64),
+    CONSTRAINT not_received_reports_description_check CHECK (description IS NULL OR char_length(description) <= 2000),
+    CONSTRAINT not_received_reports_reject_reason_check CHECK (reject_reason IS NULL OR char_length(reject_reason) BETWEEN 1 AND 500),
+    CONSTRAINT not_received_reports_rejected_reason_check CHECK (status <> 'REJECTED' OR reject_reason IS NOT NULL)
+);
+CREATE UNIQUE INDEX not_received_reports_open_order ON ordering.not_received_reports (order_id) WHERE status IN ('REPORTED');
+CREATE INDEX not_received_reports_order ON ordering.not_received_reports (order_id, reported_at DESC, id DESC);
+
+CREATE TABLE ordering.after_sale_evidence (
+    id                     UUID PRIMARY KEY,
+    return_request_id      UUID REFERENCES ordering.return_requests (id),
+    not_received_report_id UUID REFERENCES ordering.not_received_reports (id),
+    asset_id               UUID NOT NULL,
+    role                   TEXT NOT NULL,
+    CONSTRAINT after_sale_evidence_role_check CHECK (role IN ('BUYER_CLAIM', 'SELLER_INSPECTION')),
+    CONSTRAINT after_sale_evidence_target_check CHECK (((return_request_id IS NOT NULL)::int + (not_received_report_id IS NOT NULL)::int) = 1)
+);
+CREATE INDEX after_sale_evidence_return ON ordering.after_sale_evidence (return_request_id) WHERE return_request_id IS NOT NULL;
+CREATE INDEX after_sale_evidence_not_received ON ordering.after_sale_evidence (not_received_report_id) WHERE not_received_report_id IS NOT NULL;

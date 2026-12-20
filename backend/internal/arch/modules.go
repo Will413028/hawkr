@@ -40,6 +40,13 @@ type InternalGraph struct {
 }
 
 var InternalDependencies = map[string]InternalGraph{
+	"ordering": {Packages: map[string][]string{
+		"calendar": {},
+		"model":    {},
+		"orderno":  {},
+		"read":     {"store"},
+		"store":    {},
+	}},
 	"cart":    {Packages: map[string][]string{"line": {"model", "store", "text"}, "model": {}, "store": {}, "text": {}}},
 	"catalog": {Packages: map[string][]string{"collection": {"model", "product", "store"}, "counter": {"model", "store"}, "description": {"model"}, "evidence": {"model", "store"}, "model": {}, "product": {"description", "model", "restock", "store", "text"}, "restock": {"model", "store"}, "screen": {"model"}, "stock": {"model", "restock", "store"}, "store": {}, "taxonomy": {"model", "store"}, "text": {}}},
 	"coupon": {Packages: map[string][]string{

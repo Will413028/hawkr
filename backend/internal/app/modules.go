@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -54,6 +55,7 @@ func modules() []migrate.Module {
 		{Name: "notification", Dir: notification.Migrations()},
 		{Name: "catalog", Dir: catalog.Migrations()},
 		{Name: "cart", Dir: cart.Migrations()},
+		{Name: "ordering", Dir: ordering.Migrations()},
 	}
 }
 

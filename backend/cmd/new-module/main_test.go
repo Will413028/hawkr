@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"go/format"
 	"os"
 	"os/exec"
@@ -11,6 +12,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/arch"
 )
+
+const sampleModule = "sample"
+
+var testDeps = map[string][]string{sampleModule: {}}
 
 func scaffold(t *testing.T, legacy string) string {
 	t.Helper()
@@ -35,8 +40,8 @@ func scaffold(t *testing.T, legacy string) string {
 	if err := os.WriteFile(filepath.Join(root, "internal", "arch", "modules.go"), archSource, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	d := data{Name: "ordering", Legacy: legacy, Module: arch.ModulePath}
-	if err := newModule(root, d); err != nil {
+	d := data{Name: sampleModule, Legacy: legacy, Module: arch.ModulePath}
+	if err := newModuleWith(root, d, testDeps); err != nil {
 		t.Fatal(err)
 	}
 	if err := newCharacterization(root, d); err != nil {
@@ -75,7 +80,7 @@ func TestGeneratedFilesAreValid(t *testing.T) {
 				t.Errorf("%s 留著沒有渲染的模板語法", f)
 			}
 		}
-		chDir := filepath.Join(root, "internal", "httpapi", "ordering", "characterization")
+		chDir := filepath.Join(root, "internal", "httpapi", sampleModule, "characterization")
 		_, restErr := os.Stat(filepath.Join(chDir, "rest_test.go"))
 		if (restErr == nil) != (legacy != "") {
 			t.Errorf("legacy = %q：rest_test.go 存在 = %v", legacy, restErr == nil)
@@ -97,10 +102,10 @@ func TestGeneratedSkeletonCompiles(t *testing.T) {
 	files := map[string]string{
 		"go.mod":                     "module " + arch.ModulePath + "\n\ngo 1.27.1\n",
 		"internal/platform/db/db.go": "package db\ntype DB struct{}\n",
-		"internal/modules/ordering/db/migrations/001.sql":   "-- migration\n",
-		"internal/modules/ordering/db/migrations/atlas.sum": "h1:test\n",
-		"internal/arch/check.go":                            string(archCheck),
-		"internal/arch/generated_test.go": `package arch
+		"internal/modules/" + sampleModule + "/db/migrations/001.sql":   "-- migration\n",
+		"internal/modules/" + sampleModule + "/db/migrations/atlas.sum": "h1:test\n",
+		"internal/arch/check.go": string(archCheck),
+		"internal/arch/generated_test.go": fmt.Sprintf(`package arch
 
 import (
 	"os/exec"
@@ -109,19 +114,19 @@ import (
 )
 
 func TestGeneratedGraph(t *testing.T) {
-	cmd := exec.Command("go", "list", "-f", "{{.ImportPath}}{{range .Imports}} {{.}}{{end}}{{range .TestImports}} {{.}}{{end}}{{range .XTestImports}} {{.}}{{end}}", "./internal/modules/ordering/...")
+	cmd := exec.Command("go", "list", "-f", "{{.ImportPath}}{{range .Imports}} {{.}}{{end}}{{range .TestImports}} {{.}}{{end}}{{range .XTestImports}} {{.}}{{end}}", "./internal/modules/%s/...")
 	cmd.Dir = "../.."
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("go list: %v\n%s", err, out)
+		t.Fatalf("go list: %%v\n%%s", err, out)
 	}
 	var pkgs []Package
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		fields := strings.Fields(line)
 		pkgs = append(pkgs, Package{ImportPath: fields[0], Imports: fields[1:]})
 	}
-	graph := map[string]InternalGraph{"ordering": InternalDependencies["ordering"]}
-	for _, v := range CheckInternal(pkgs, graph, []string{"ordering"}) {
+	graph := map[string]InternalGraph{%q: InternalDependencies[%q]}
+	for _, v := range CheckInternal(pkgs, graph, []string{%q}) {
 		t.Error(v)
 	}
 	for _, problem := range ValidateInternalGraphs(graph) {
@@ -129,7 +134,7 @@ func TestGeneratedGraph(t *testing.T) {
 	}
 }
 
-`,
+`, sampleModule, sampleModule, sampleModule, sampleModule),
 	}
 	for path, body := range files {
 		full := filepath.Join(root, path)
@@ -140,7 +145,7 @@ func TestGeneratedGraph(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.CommandContext(t.Context(), "go", "test", "./internal/arch", "./internal/modules/ordering/...")
+	cmd := exec.CommandContext(t.Context(), "go", "test", "./internal/arch", "./internal/modules/"+sampleModule+"/...")
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOCACHE="+t.TempDir())
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -198,7 +203,7 @@ func TestNewModulePreparesRegistrationsBeforeWriting(t *testing.T) {
 	if err := os.WriteFile(modulesPath, []byte("package app\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := newModule(root, data{Name: "ordering", Module: arch.ModulePath}); err == nil {
+	if err := newModuleWith(root, data{Name: sampleModule, Module: arch.ModulePath}, testDeps); err == nil {
 		t.Fatal("缺少登記清單時仍建立了模組")
 	}
 	got, err := os.ReadFile(graphPath)
@@ -208,13 +213,13 @@ func TestNewModulePreparesRegistrationsBeforeWriting(t *testing.T) {
 	if string(got) != string(graph) {
 		t.Error("登記失敗卻已改寫內部依賴圖")
 	}
-	if _, err := os.Stat(filepath.Join(root, "internal", "modules", "ordering")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, "internal", "modules", sampleModule)); !os.IsNotExist(err) {
 		t.Errorf("登記失敗卻已產生模組：%v", err)
 	}
 }
 
 func TestGeneratedAgentsLeavesTheAuditToFill(t *testing.T) {
-	dir := filepath.Join(scaffold(t, "account-service"), "internal", "modules", "ordering")
+	dir := filepath.Join(scaffold(t, "account-service"), "internal", "modules", sampleModule)
 	read := func(name string) string {
 		b, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
@@ -244,19 +249,19 @@ func TestGeneratedAgentsLeavesTheAuditToFill(t *testing.T) {
 }
 
 func TestGeneratedAgentsPointsToTheSpec(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join(scaffold(t, ""), "internal", "modules", "ordering", "AGENTS.md"))
+	b, err := os.ReadFile(filepath.Join(scaffold(t, ""), "internal", "modules", sampleModule, "AGENTS.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	agents := string(b)
-	spec := "backend/docs/modules/" + "ordering.md"
+	spec := "backend/docs/modules/" + sampleModule + ".md"
 	if !strings.Contains(agents, "`"+spec+"`") {
 		t.Errorf("AGENTS.md 要指向模組規格 %s", spec)
 	}
 	if !strings.Contains(agents, "`internal/<子領域>/AGENTS.md`（選用") {
 		t.Error("不變量節的註解要說明子領域 AGENTS.md 的規則")
 	}
-	nested, err := filepath.Glob(filepath.Join(scaffold(t, ""), "internal", "modules", "ordering", "internal", "*", "AGENTS.md"))
+	nested, err := filepath.Glob(filepath.Join(scaffold(t, ""), "internal", "modules", sampleModule, "internal", "*", "AGENTS.md"))
 	if err != nil || len(nested) != 0 {
 		t.Errorf("骨架不該產生子領域的 AGENTS.md：%v %v", nested, err)
 	}
@@ -269,22 +274,23 @@ func TestRegisterAppendsTheModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(src)
-	if !strings.Contains(s, `"`+arch.ModulePath+`/internal/modules/ordering"`) {
+	if !strings.Contains(s, `"`+arch.ModulePath+`/internal/modules/`+sampleModule+`"`) {
 		t.Error("沒有 import 新模組")
 	}
 	content := strings.Index(s, `{Name: "content"`)
-	ordering := strings.Index(s, `{Name: "ordering", Dir: ordering.Migrations()}`)
-	if content < 0 || ordering < content {
+	sampleIdx := strings.Index(s, fmt.Sprintf(`{Name: %q, Dir: %s.Migrations()}`, sampleModule, sampleModule))
+	if content < 0 || sampleIdx < content {
 		t.Errorf("新模組要加在清單最後（migrate 依序套用）：\n%s", s)
 	}
 	graph, err := os.ReadFile(filepath.Join(root, "internal", "arch", "modules.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(graph), `"ordering": {Packages: map[string][]string{"feature": {}, "model": {}, "store": {}}`) {
+	wantGraph := fmt.Sprintf(`%q: {Packages: map[string][]string{"feature": {}, "model": {}, "store": {}}`, sampleModule)
+	if !strings.Contains(string(graph), wantGraph) {
 		t.Error("新模組沒有登記內部依賴圖")
 	}
-	deps, err := os.ReadFile(filepath.Join(root, "internal", "modules", "ordering", "ordering.go"))
+	deps, err := os.ReadFile(filepath.Join(root, "internal", "modules", sampleModule, sampleModule+".go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,14 +302,14 @@ func TestRegisterAppendsTheModule(t *testing.T) {
 	if !strings.Contains(string(deps), "type Deps struct{}") || strings.Contains(string(deps), "internal/platform/db") || strings.Contains(string(deps), "uuid") {
 		t.Error("空骨架不應預設資料庫、ID 或其他尚未使用的依賴")
 	}
-	model, err := os.ReadFile(filepath.Join(root, "internal", "modules", "ordering", "internal", "model", "model.go"))
+	model, err := os.ReadFile(filepath.Join(root, "internal", "modules", sampleModule, "internal", "model", "model.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(model), "type Deps") || strings.Contains(string(model), "internal/platform/db") {
 		t.Error("model 不得擁有組裝依賴")
 	}
-	feature, err := os.ReadFile(filepath.Join(root, "internal", "modules", "ordering", "internal", "feature", "feature.go"))
+	feature, err := os.ReadFile(filepath.Join(root, "internal", "modules", sampleModule, "internal", "feature", "feature.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,7 +320,7 @@ func TestRegisterAppendsTheModule(t *testing.T) {
 
 func TestRefusesUnknownOrExistingModules(t *testing.T) {
 	root := scaffold(t, "")
-	if err := newModule(root, data{Name: "ordering", Module: arch.ModulePath}); err == nil {
+	if err := newModuleWith(root, data{Name: sampleModule, Module: arch.ModulePath}, testDeps); err == nil {
 		t.Error("已經存在的模組被覆寫了")
 	}
 	if err := newModule(root, data{Name: "nosuchmodule", Module: arch.ModulePath}); err == nil {
@@ -326,7 +332,7 @@ func TestRefusesUnknownOrExistingModules(t *testing.T) {
 	if err := run([]string{"module", "Bad-Name"}); err == nil {
 		t.Error("不合法的名稱被接受了")
 	}
-	if _, err := registerInternalGraph(filepath.Join(root, "internal", "arch", "modules.go"), data{Name: "ordering"}); err == nil {
+	if _, err := registerInternalGraph(filepath.Join(root, "internal", "arch", "modules.go"), data{Name: sampleModule}); err == nil {
 		t.Error("內部依賴圖接受了重複的模組 key")
 	}
 }

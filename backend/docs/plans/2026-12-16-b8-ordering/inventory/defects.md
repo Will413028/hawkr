@@ -16,7 +16,7 @@
 ## D-3 付款成功事件的金額沒有與訂單應收比對
 - 位置：`J`mq/PaymentEventHandler.java:94-103（只擋金額小於 0 與 ZERO_AMOUNT）、:143-200（handlePendingPaymentOrder 取事件金額寫 financial_logs，未與 total_actual_amount 比較）。
 - 症狀：付款金額不符時訂單仍被標為已付款，且入帳以事件金額記帳。
-- 處置：修（新模組在同 tx 讀 payment 的付款單並比對訂單應收；不符走 payment 的異常流程）。是否另增「金額不符」錯誤原因待決。
+- 處置：修（新模組在 `PaymentChanged` 訂閱同 tx 讀 payment 的付款單並比對訂單應收 `payable_amount` 與幣別；金額不符不轉 `PAID` 並記 error log，不另增對外錯誤原因）。
 
 ## D-4 已付款訂單收到第二筆付款成功被忽略，沒有退款
 - 位置：`J`mq/PaymentEventHandler.java:124-125（status==PAID 只記 log）。
@@ -31,7 +31,7 @@
 ## D-6 order.sales.accumulated 在付款成功時發，不是完成時
 - 位置：`J`mq/PaymentEventHandler.java:236-257；對照 backend/docs/modules/catalog.md:22 與 ADR 2026-11-24-catalog-from-scratch-design（銷量於訂單完成累計）。
 - 症狀：事件名與規格的「完成」口徑不一致；已付款後被取消／退款的訂單銷量不會扣回。
-- 處置：待決（銷量計在付款或完成；見 summary 的取捨）。
+- 處置：修（D4 已決：於訂單完成同 tx 呼叫 `catalog.RecordSales` 累計銷量；取消與全額退款不計，N5）。
 
 ## D-7 確認收貨先處理照片再驗證訂單歸屬與狀態
 - 位置：`J`grpc/OrderGrpcService.java:517-549（FinalizeImages／LinkImages）早於 :560 之後的 confirmReceipt 驗證。

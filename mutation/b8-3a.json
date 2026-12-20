@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "orderno-no-retry-on-conflict",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/orderno/orderno.go",
+      "old": "\t\tif !IsOrderNoConflict(err) {",
+      "new": "\t\tif err != nil {",
+      "test": "internal/modules/ordering/internal/orderno ^TestInsertWithOrderNoRetriesOnOrderNoConflict$",
+      "why": "訂單號唯一鍵碰撞時直接回錯不重試（失敗行：InsertWithOrderNo() error != nil）。"
+    },
+    {
+      "id": "orderno-integration-no-retry-on-conflict",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/orderno/orderno.go",
+      "old": "\t\tif !IsOrderNoConflict(err) {",
+      "new": "\t\tif err != nil {",
+      "test": "internal/modules/ordering ^TestInsertWithOrderNoRetriesCollisionInSavepoint$",
+      "why": "整合層：真實 Postgres 23505 碰撞時不經 savepoint 重試而失敗（失敗行：InTx + InsertWithOrderNo error != nil）。"
+    },
+    {
+      "id": "calendar-coverage-alert-removed",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/calendar/calendar.go",
+      "old": "\tif !cal.Covers(nextYear) {\n\t\ts.d.Logger.ErrorContext(ctx, \"ordering.calendar_next_year_missing\", \"next_year\", nextYear, \"ordering_calendar_next_year_missing\", 1)\n\t}",
+      "new": "\tif false && !cal.Covers(nextYear) {\n\t\ts.d.Logger.ErrorContext(ctx, \"ordering.calendar_next_year_missing\", \"next_year\", nextYear, \"ordering_calendar_next_year_missing\", 1)\n\t}",
+      "test": "internal/modules/ordering/internal/calendar ^TestCheckCoverageAlertsFromDecemberFirstWhenNextYearMissing$",
+      "why": "12 月 1 日起次年日曆未涵蓋時不寫 error 結構化 log（失敗行：got 0 log records, want 1）。"
+    },
+    {
+      "id": "calendar-coverage-december-check-skipped",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/calendar/calendar.go",
+      "old": "\tif today.Month() != time.December {",
+      "new": "\tif today.Month() == time.December {",
+      "test": "internal/modules/ordering/internal/calendar ^TestCheckCoverageSkipsBeforeDecember$",
+      "why": "11 月底誤進入次年日曆檢查並觸發報警（失敗行：loader calls = 1, want 0 in November）。"
+    }
+  ]
+}

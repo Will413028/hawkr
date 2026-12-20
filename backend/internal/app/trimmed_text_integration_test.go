@@ -114,6 +114,9 @@ var trimmedColumns = []trimmedColumn{
 		extra: map[string]any{"write_closed_reason": "DECLINED", "write_closed_at": sellerEpoch}},
 	{table: "procurement.agent_run_inputs", column: "buyer_message", constraint: "agent_run_inputs_message_check"},
 	{table: "procurement.agent_run_inputs", column: "option_id", constraint: "agent_run_inputs_option_check"},
+	{table: "ordering.orders", column: "receiver_name", constraint: "orders_receiver_name_check"},
+	{table: "ordering.orders", column: "receiver_phone", constraint: "orders_receiver_phone_check"},
+	{table: "ordering.orders", column: "buyer_note", constraint: "orders_buyer_note_check"},
 }
 
 func TestTrimmedTextChecksUseTheCanonicalPattern(t *testing.T) {

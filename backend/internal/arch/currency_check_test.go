@@ -54,8 +54,8 @@ func TestCurrencyChecksListExactlyThePlatformCurrencyTable(t *testing.T) {
 			foundSettlement++
 		}
 	}
-	if found != 13 {
-		t.Fatalf("只找到 %d 個幣別 CHECK，預期 seller 的 stores、shipping_rates、catalog 的 products、product_skus、product_collections 與 coupon 的 coupon_campaigns、payment 的 payments、procurement 的 request_revisions、rfq_publication_approvals、seller_response_versions、buyer_quote_acceptances、review 的 reviews、crm 的 customers 都有", found)
+	if found != 14 {
+		t.Fatalf("只找到 %d 個幣別 CHECK，預期 seller 的 stores、shipping_rates、catalog 的 products、product_skus、product_collections 與 coupon 的 coupon_campaigns、payment 的 payments、procurement 的 request_revisions、rfq_publication_approvals、seller_response_versions、buyer_quote_acceptances、review 的 reviews、crm 的 customers、ordering 的 orders 都有", found)
 	}
 	if foundSettlement != 1 {
 		t.Fatalf("入帳幣別 CHECK 找到 %d 個，預期 payment 的 payments 有 1 個", foundSettlement)

@@ -76,7 +76,11 @@ func run(args []string) error {
 }
 
 func newModule(root string, d data) error {
-	if _, ok := arch.Dependencies[d.Name]; !ok {
+	return newModuleWith(root, d, arch.Dependencies)
+}
+
+func newModuleWith(root string, d data, allowed map[string][]string) error {
+	if _, ok := allowed[d.Name]; !ok {
 		return fmt.Errorf("%s 不在依賴表（internal/arch/modules.go）：新模組要先寫進依賴表與 ADR D2 的表", d.Name)
 	}
 	dir := filepath.Join(root, "internal", "modules", d.Name)
