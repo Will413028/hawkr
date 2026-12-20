@@ -15,20 +15,21 @@
 
 ## 2. 資料與識別
 
-- 所有列的主鍵是 UUIDv7，由應用程式產生，欄位不設 DEFAULT（ADR 2026-09-25 row-identity-by-data-kind）。訂單另有使用者可見的 `order_no`：獨立的 UNIQUE 隨機碼，碰撞重試（ordering-b8 D2）；不用 TSID 取模（盤點 defects：舊訂單編號與售後案件編號的取模撞號）。子實體（取消、退貨、未收到、退款請求）只用 UUID，不另產使用者可見編號。
-- 金額是新台幣元的整數；狀態與原因欄位用 `TEXT` 加 `CHECK`；時間用 `timestamptz`。
-- 草擬 schema（步驟 3 的 Atlas 定稿，以此為輸入）：
+- 所有列的主鍵是 UUIDv7，由應用程式產生，欄位不設 DEFAULT（ADR 2026-09-25 row-identity-by-data-kind）。訂單另有使用者可見的 `order_no`：獨立的 UNIQUE 隨機碼（格式為 `O`＋12 碼 Crockford Base32，`crypto/rand` 60-bit 熵，總長 13 <= 64，符合 `review.reviews.order_no` 上限），在 `ConfirmCheckout` 單一 transaction 內以 `db.InSavepoint` 包住 `INSERT orders` 做碰撞重試（守 `backend/AGENTS.md` 單體規則 3，ordering-b8 D2）；不用 TSID 取模（盤點 defects：舊訂單編號與售後案件編號的取模撞號）。子實體（取消、退貨、未收到、退款請求）只用 UUID，不另產使用者可見編號。
+- 金額存該幣別最小單位的整數（對外契約用 `google.type.Money` 並經 `internal/platform/money` 轉換，ADR `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md` S6）；狀態、角色與原因欄位用 `TEXT` 加 `CHECK`（所有儲存代碼一律採 `UPPER_SNAKE_CASE`，符合 `arch/storedcodes_test.go` `TestStoredCodesInChecksAreUpperSnake`）；時間用 `timestamptz`。
+- 草擬 schema（步驟 3a 的 Atlas 定稿，以此為輸入）：
 
 | 表 | 欄位（摘要） | 約束與說明 |
 |---|---|---|
-| `orders` | `id`、`source_kind`（`CATALOG`／`QUOTE`）、`checkout_id`（外鍵 `checkouts(id)`，`CATALOG` 必填、`QUOTE` 為空）、`quote_acceptance_id`（`QUOTE` 必填、`UNIQUE`）、`order_no`、`buyer_id`、`store_id`、`status`、`items_subtotal`、`shipping_fee`、`discount_amount`、`payable_amount`、`voucher_id`（可空）、收件人姓名、電話、收件地址（國際地址模型，ADR `docs/adr/2026-12-16-international-postal-address-model.md`）、`buyer_note`、運費規則快照（版本與免運門檻）、`handling_days` 快照（`CATALOG` 取自擴充後的 seller 運費報價，§4；`QUOTE` 取自報價的處理天數）、`placed_at`、`payment_due_at`、`paid_at`、`handling_due_at`、`shipped_at`、`receipt_confirmed_at`、`completion_due_at`、`completed_at`、`cancelled_at` | `status` CHECK：`pending_payment`、`paid`、`shipped`、`completed`、`cancelled`（D3）。`UNIQUE(order_no)`。沒有履約模式、物流投影、付款副本、政策常數欄（commerce、collection、invoice_model、policy_version、fulfillment_mode 刪除，D7）。期限欄只存「事件時間加期限」算出的時間點，job 只比對時間（D6） |
-| `order_items` | `id`、`order_id`、`sku_id`、`product_id`、`product_title`、`sku_name`、`unit_price`、`quantity`、`line_total`、商品圖（media asset id） | 下單當下的快照，不回頭讀 catalog 補顯示。`sku_id` 在 `CATALOG` 單必填、`QUOTE` 單為空，數量可為小數並帶單位（D8，§9.1） |
+| `orders` | `id`、`source_kind`（`CATALOG`／`QUOTE`）、`checkout_id`（外鍵 `checkouts(id)`，`CATALOG` 必填、`QUOTE` 為空）、`quote_acceptance_id`（`QUOTE` 必填、`UNIQUE`）、`order_no`、`buyer_id`、`store_id`、`status`、`currency`、`items_subtotal`、`shipping_fee`、`discount_amount`、`payable_amount`、`voucher_id`（可空）、收件人姓名、電話、收件地址（國際地址模型，ADR `docs/adr/2026-12-16-international-postal-address-model.md`：`region_code`、`postal_code`、`administrative_area`、`locality`、`address_line1`、`address_line2`）、`buyer_note`、`shipping_option_handle`、`shipping_option_name`、`shipping_option_combined`、`handling_days` 快照（`CATALOG` 取自各設定檔處理天數最大值，`QUOTE` 取自報價的處理天數）、`placed_at`、`payment_due_at`、`paid_at`、`handling_due_at`、`shipped_at`、`receipt_confirmed_at`、`completion_due_at`、`completed_at`、`cancelled_at` | `status` CHECK：`PENDING_PAYMENT`、`PAID`、`SHIPPED`、`COMPLETED`、`CANCELLED`（D3）。`currency TEXT NOT NULL` 帶 `CONSTRAINT orders_currency_check CHECK (currency IN ('TWD'))`（同步更新 `arch/currency_check_test.go`）。`UNIQUE(order_no)`。沒有履約模式、物流投影、付款副本、政策常數欄（commerce、collection、invoice_model、policy_version、fulfillment_mode 刪除，D7）。期限欄只存「事件時間加期限」算出的時間點，job 只比對時間（D6） |
+| `order_shipping_profiles` | `id`、`order_id`（外鍵 `orders(id)`）、`profile_id`、`profile_version`、`zone_name`、`is_rest_of_world`、`option_id`、`option_name`、`rate_kind`（`FLAT`／`PER_ITEM`）、`fee`、`free_shipping_applied`、`handling_days`、`transit_days_min`、`transit_days_max`、`currency` | 一筆 `CATALOG` 訂單對應 1..N 個運送設定檔（D34、N4、`OptionQuote.Profiles`）；不存 `zone_id`（存檔重建區域後它不再指到任何東西）。`rate_kind` CHECK：`FLAT`、`PER_ITEM`；`currency` CHECK 同 `orders` |
+| `order_items` | `id`、`order_id`、`sku_id`、`product_id`、`product_title`、`sku_name`、`unit_price`、`quantity`、`line_total`、`source_image_asset_id`、`source_image_key`、`image_asset_id`、`image_object_key` | 下單當下的快照，不回頭讀 catalog 補顯示。`sku_id` 在 `CATALOG` 單必填、`QUOTE` 單為空，數量可為小數並帶單位（D8，§9.1）。圖片採獨立副本（D35）：下單記來源圖並排入非同步複製 job（`media.CopyPublic`＋`media.Confirm`）回填自有 `image_asset_id`＋`image_object_key`；CHECK `(source_image_asset_id IS NULL) = (source_image_key IS NULL)` 與 `(image_asset_id IS NULL) = (image_object_key IS NULL)` |
 | `shipments` | `id`、`order_id`、`carrier_code`、`tracking_no`、`shipped_at` | 0..N 筆；schema 從一開始支援 N 筆，第一版 UI 只回填一筆（計畫範圍）。訂單的「已出貨」由此推導，不另存冗餘旗標以外的來源 |
-| `cancellations` | `id`、`order_id`、`role`（`buyer`／`seller`／`system`）、`reason_code`、`remark`、`created_at` | `UNIQUE(order_id)`；賣家取消必填原因（D13）。沒有中間狀態：取消與訂單轉移、還庫存、還券在同一個 tx |
-| `return_requests` | `id`、`order_id`、`status`、`reason_code`、`description`、`requested_at`、`respond_due_at`、`responded_at`、`reject_reason`、`ship_back_due_at`、`return_carrier_code`、`return_tracking_no`、`shipped_back_at`、`confirm_due_at`、`received_at`、`refund_amount`、`short_refund_reason`、`closed_at` | `status` CHECK：`requested`、`approved`、`shipped_back`、`received`、`rejected`、`withdrawn`、`lapsed`。同一筆訂單同時只有一筆未結案：`UNIQUE(order_id) WHERE status IN ('requested','approved','shipped_back')`；結案後（被拒、撤回、逾期視為撤回）且訂單未完成時買家可再申請，累計次數不設上限（N1） |
-| `not_received_reports` | `id`、`order_id`、`status`、`reason_code`、`description`、`reported_at`、`respond_due_at`、`responded_at`、`reject_reason`、`closed_at` | `status` CHECK：`reported`、`approved`、`rejected`、`withdrawn`。同一筆訂單同時只有一筆未結案（partial UNIQUE，同上寫法） |
-| `after_sale_evidence` | `id`、`return_request_id` 或 `not_received_report_id`（二擇一，CHECK）、`asset_id`、`role`（`buyer_claim`／`seller_inspection`） | 只存 media asset id，不存 object key；上傳在 tx 外經 media `Confirm`（`backend/internal/modules/media/module.go:222`）。申請時一次附上，每筆申請最多 3 張，不補件（N6） |
-| `checkouts` | `id`、`buyer_id`、`idempotency_key`、`request_hash`、`created_at` | `UNIQUE(buyer_id, idempotency_key)`。一次結帳一列，底下一店一單；結帳送出的冪等以它為準（§4）。`request_hash` 是正規化後請求內容的 SHA-256（正規化範圍見 §4） |
+| `cancellations` | `id`、`order_id`、`role`（`BUYER`／`SELLER`／`SYSTEM`）、`reason_code`、`remark`、`created_at` | `UNIQUE(order_id)`；賣家取消必填原因（D13）。沒有中間狀態：取消與訂單轉移、還庫存、還券在同一個 tx |
+| `return_requests` | `id`、`order_id`、`status`、`reason_code`、`description`、`requested_at`、`respond_due_at`、`responded_at`、`reject_reason`、`ship_back_due_at`、`return_carrier_code`、`return_tracking_no`、`shipped_back_at`、`confirm_due_at`、`received_at`、`refund_amount`、`short_refund_reason`、`closed_at` | `status` CHECK：`REQUESTED`、`APPROVED`、`SHIPPED_BACK`、`RECEIVED`、`REJECTED`、`WITHDRAWN`、`LAPSED`。同一筆訂單同時只有一筆未結案：`UNIQUE(order_id) WHERE status IN ('REQUESTED','APPROVED','SHIPPED_BACK')`；結案後（被拒、撤回、逾期視為撤回）且訂單未完成時買家可再申請，累計次數不設上限（N1） |
+| `not_received_reports` | `id`、`order_id`、`status`、`reason_code`、`description`、`reported_at`、`respond_due_at`、`responded_at`、`reject_reason`、`closed_at` | `status` CHECK：`REPORTED`、`APPROVED`、`REJECTED`、`WITHDRAWN`。同一筆訂單同時只有一筆未結案（partial UNIQUE，同上寫法） |
+| `after_sale_evidence` | `id`、`return_request_id` 或 `not_received_report_id`（二擇一，CHECK）、`asset_id`、`role`（`BUYER_CLAIM`／`SELLER_INSPECTION`） | 只存 media asset id，不存 object key；上傳在 tx 外經 media `Confirm`（`backend/internal/modules/media/module.go:222`）。申請時一次附上，每筆申請最多 3 張，不補件（N6） |
+| `checkouts` | `id`、`buyer_id`、`idempotency_key`、`request_hash`、`created_at` | `UNIQUE(buyer_id, idempotency_key)`。一次結帳一列，底下一店一單；結帳送出的冪等以它為準（§4）。`request_hash` 是 `BYTEA NOT NULL`（`CHECK (octet_length(request_hash) = 32)`），以 `platform/idempotency.Hash` 對正規化後請求內容產出 SHA-256（正規化範圍見 §4） |
 
 - 「進行中售後」不存欄位，由 `EXISTS (退貨或未收到的未結案列)` 推導，並在判斷前鎖訂單列（D3）。
 - 不存的東西：付款與退款的狀態、金額副本（一律讀 payment，ordering 沒有退款或轉帳的請求表；意圖由 River job 承載，§6.4）、資金流水（`financial_logs` 退場，後台讀 payment）、發票快照（退場）、撥款任務表（轉帳由 payment 的 job 負責，ordering 只呼叫 `ReleaseOrderSettlement`，`payment.go:447`）。
@@ -54,17 +55,17 @@
 
 ## 4. 結帳
 
-- 預覽（`PreviewCheckout`）：請求帶 `(sku_id, 件數, 預期單價)` 與可選券，不帶配送溫層與配送方式（B3 後只有一種賣家自管配送）；無 Redis 快照，依請求內容用 `catalog.CheckoutSnapshot`（`catalog.go:493`）重算，運費用 `seller.QuoteStoreShippingFee(ctx, storeID, lines, dest)`（`backend/internal/modules/seller/shipping_fee.go`；行帶 `ShippingProfileID`、件數與小計，`dest` 是收貨地址 `postaladdr.Address`；回每個設定檔的運費、命中區域、處理與運送天數、設定檔版本與總額，目的地不涵蓋回 `DESTINATION_NOT_SERVED`；2b5b 已完成，N4 的 seller 部分已落地，ordering 取用歸計畫步驟 3），券用 `coupon.Quote`（`coupon.go:221`）。價格與預期單價不符回 `failed_precondition`（reason `CHECKOUT_PRICE_CHANGED`），不默默用新價。
-- 送出（`ConfirmCheckout`）：先在 tx 外讀所有必要資料；單一 transaction 內，依 `platform/lockorder` 的順序（`backend/internal/platform/lockorder/lockorder.go:3-33`：…catalog、cart、coupon、ordering…）：
-  0. `INSERT checkouts`（見下方冪等）。
-  1. `catalog.DeductStock(key, items)`（`catalog.go:465`，冪等鍵取自 `checkout_id`＋店家）。
+- 預覽（`PreviewCheckout`）：請求帶 `(sku_id, 件數, 預期單價)` 與可選券，不帶配送溫層與配送方式（B3 後只有一種賣家自管配送）；金額對外以 `google.type.Money` 經 `platform/money` 轉換。以 `seller.StoreIDsByAccount` 阻擋自買；無 Redis 快照，依請求內容用 `catalog.CheckoutSnapshot`（`catalog.go:493`）重算，運費用 `seller.QuoteStoreShippingFee(ctx, storeID, lines, dest)`（`backend/internal/modules/seller/shipping_fee.go`；行帶 `ShippingProfileID`、件數與小計，`dest` 是經 `postaladdr.Normalize(..., postaladdr.ForShipping(), ...)` 正規化的收貨地址 `postaladdr.Address`；回各寄送選項與 `Profiles []ProfileQuote`，目的地不涵蓋回 `DESTINATION_NOT_SERVED`），券用 `coupon.Quote`（`coupon.go:221`）。商品價格與預期單價不符回 `failed_precondition`（reason `CHECKOUT_PRICE_CHANGED`），不默默用新價。
+- 送出（`ConfirmCheckout`）：請求另帶買家所選寄送方式 handle（`combined` 或 `option_id`）與 `expected_shipping_fee`。先於 tx 外以 `seller.StoreIDsByAccount` 阻擋自買，並讀取 `catalog.CheckoutSnapshot`、`seller.QuoteStoreShippingFee`、驗證寄送選項未失效且總運費等於 `expected_shipping_fee`（選項失效或運費變動回 `CHECKOUT_PRICE_CHANGED`）；單一 transaction 內，依 `platform/lockorder` 的順序（`backend/internal/platform/lockorder/lockorder.go:3-33`：buyer、catalog、cart、coupon、ordering）：
+  0. `buyer.LockActive`（`FOR KEY SHARE`，序列化與 `accountdeletion.BeginDeletion` 併發）與 `INSERT checkouts`（見下方冪等）。
+  1. `catalog.DeductStock(key, items)`（`catalog.go:465`，冪等鍵取自 `checkout_id`＋店家，取得 `product_skus` 列鎖）後，同 tx 內再讀 `catalog.CheckoutSnapshot` 比對商品預期單價與有效狀態（消除 `READ COMMITTED` TOCTOU，不符即回滾）。
   2. `cart.RemovePurchased(buyerID, [(sku, 件數)])`（`cart.go:92`）。
-  3. `coupon.Lock(LockInput{VoucherID, BuyerID, OrderNo, StoreID, OrderAmount})`（`coupon.go:225`）。
-  4. 寫訂單、明細（一店一單，多店同 tx）；應付 0 的訂單同 tx 轉 `paid`（D10）。
-  5. 發 `OrderPlaced`（in-tx）。
-- 付款：client 取得訂單後呼叫 payment 的 `PaymentAppService.CreatePayment`（`api/hawkr/payment/v1alpha1/payment.proto`）；payment 經 `PaymentOrders.OrderForPayment(ctx, orderNo)`（`payment.go:279` 的 `type PaymentOrders = charge.Orders`；回傳 `Order{OrderNo, BuyerID, StoreID, Amount, Payable, Description}`，`payment/internal/charge/port.go:180-194`）向 ordering 取單，所以 ordering 要實作這個 port（只回付款需要的欄位，且只對 `pending_payment` 的單回成功）。ordering 在送出結帳的 tx 內不呼叫 payment（payment 的命令拒絕在 transaction 內呼叫，`errInTransaction`：`payment/internal/charge/service.go:100,107`、`refund.go:76-78`、`settle.go`；`db.InTx` 會合併進外層 tx，`platform/db/db.go:98-101`）。
-- 逾時（N10）：付款期限是 30 分鐘，由 ordering 擁有（payment 規格沒有付款窗），`payment_due_at`＝建單時間＋30 分鐘，建單時寫進訂單列。River job 比對 `payment_due_at`，逾時的 `pending_payment` 訂單取消：還庫存（`catalog.RestoreStock(key, deductKey, items)`，`catalog.go:469`）、還券（`coupon.Release(orderNo)`，`coupon.go:233`）、入列 `ordering.close_payment`（commit 後呼叫 `CloseOrderPayment(orderNo)`，`payment.go:524`，冪等）。取消前不先向 payment 查付款狀態；取消後才付款成功的單，由 payment 的自動退款（`AutoRefundCompleted`，`payment/events.go:13`）退回，ordering 不另做補救。
-- 冪等（照 Stripe idempotent requests 的做法：同鍵同參數回原結果，同鍵不同參數回錯誤）：結帳送出帶 idempotency key。同一個 tx 先 `INSERT INTO checkouts ... ON CONFLICT (buyer_id, idempotency_key) DO NOTHING`；插入成功才往下扣庫存、移除購物車、鎖券、建單，每張訂單帶 `checkout_id`。衝突時讀回既有列：`request_hash` 相同，不做任何寫入，以 `checkout_id` 查回該次結帳的所有訂單原樣回傳；`request_hash` 不同，回 `failed_precondition`、reason `CHECKOUT_IDEMPOTENCY_KEY_REUSED`。庫存扣減鍵取 `checkout_id` 加店家。`request_hash` 的正規化範圍：品項（`sku_id`、件數、預期單價）依 `sku_id` 排序後逐項串接；券 id（沒用券為空字串）；收件資料（姓名、電話、twaddr 8 碼代碼、地址明細，去頭尾空白）；買家備註；依此固定順序串成一個字串後取 SHA-256。idempotency key 本身與請求時間不納入。
+  3. `coupon.Lock(LockInput{VoucherID, BuyerID, OrderNo, StoreID, OrderAmount, OrderCurrency})`（`coupon.go:225`）。
+  4. 以 `db.InSavepoint` 包住 `INSERT orders` 做 `order_no` 碰撞重試，寫訂單、`order_shipping_profiles` 快照與明細（含 `source_image_asset_id`／`source_image_key`，一店一單，多店同 tx）；應付 0 的訂單同 tx 轉 `PAID`（D10）。
+  5. 同 tx 入列非同步圖片複製 River job（對有來源圖的明細，commit 後於 tx 外呼叫 `media.CopyPublic` 並在獨立 tx 內呼叫 `media.Confirm` 回填 `image_asset_id`／`image_object_key`，D35）；發 `OrderPlaced`（in-tx）。
+- 付款：client 取得訂單後呼叫 payment 的 `PaymentAppService.CreatePayment`（`api/hawkr/payment/v1alpha1/payment.proto`）；payment 經 `PaymentOrders.OrderForPayment(ctx, orderNo)`（`payment.go:279` 的 `type PaymentOrders = charge.Orders`；回傳 `Order{OrderNo, BuyerID, StoreID, Amount, Payable, Currency, Description}`，`payment/internal/charge/port.go:180-194`）向 ordering 取單，所以 ordering 要實作這個 port（只回付款需要的欄位，且只對 `PENDING_PAYMENT` 的單回成功）。ordering 在送出結帳的 tx 內不呼叫 payment（payment 的命令拒絕在 transaction 內呼叫，`errInTransaction`：`payment/internal/charge/service.go:100,107`、`refund.go:76-78`、`settle.go`；`db.InTx` 會合併進外層 tx，`platform/db/db.go:98-101`）。
+- 逾時（N10）：付款期限是 30 分鐘，由 ordering 擁有（payment 規格沒有付款窗），`payment_due_at`＝建單時間＋30 分鐘，建單時寫進訂單列。River job 比對 `payment_due_at`，逾時的 `PENDING_PAYMENT` 訂單取消：還庫存（`catalog.RestoreStock(key, deductKey, items)`，`catalog.go:469`）、還券（`coupon.Release(orderNo)`，`coupon.go:233`）、入列 `ordering.close_payment`（commit 後呼叫 `CloseOrderPayment(orderNo)`，`payment.go:524`，冪等）。取消前不先向 payment 查付款狀態；取消後才付款成功的單，由 payment 的自動退款（`AutoRefundCompleted`，`payment/events.go:13`）退回，ordering 不另做補救。
+- 冪等（照 Stripe idempotent requests 的做法：同鍵同參數回原結果，同鍵不同參數回錯誤）：結帳送出帶 idempotency key。同一個 tx 先 `INSERT INTO checkouts ... ON CONFLICT (buyer_id, idempotency_key) DO NOTHING`；插入成功才往下扣庫存、移除購物車、鎖券、建單，每張訂單帶 `checkout_id`。衝突時讀回既有列：`request_hash` 相同，不做任何寫入，以 `checkout_id` 查回該次結帳的所有訂單原樣回傳；`request_hash` 不同，回 `failed_precondition`、reason `CHECKOUT_IDEMPOTENCY_KEY_REUSED`。庫存扣減鍵取 `checkout_id` 加店家。`request_hash` 使用 `backend/internal/platform/idempotency.Hash`（`%d:%s|` 長度前綴 SHA-256，32-byte `BYTEA`），正規化範圍依序為：品項（`sku_id`、件數、預期單價、幣別）依 `sku_id` 排序後逐項納入、券 id（沒用券為空字串）、收件資料（去頭尾空白的姓名、電話，及經 `postaladdr.Normalize` 正規化後的 `region_code`、`postal_code`、`administrative_area`、`locality`、`address_line1`、`address_line2`）、寄送方式 handle（`shipping_option_handle`）、預期運費（`expected_shipping_fee` 與幣別）、去頭尾空白的買家備註；idempotency key 本身與請求時間不納入。
 - RFQ 接受報價建單：模組 API `CreateFromAcceptance`（§8），與 procurement 的接受報價同 tx，冪等鍵是接受單 UUID。明細與地址見 §9.1（D8）。
 
 ## 5. 完成與撥款
@@ -163,7 +164,7 @@
 | `OrderingAdminService` | `SearchOrders` | 後台 | `rpc.csv:SearchOrders`；`rest.csv:GET /api/v1/admin/orders` | — |
 | `OrderingAdminService` | `GetOrder` | 後台 | `rpc.csv:GetAdminOrderDetail`；`rest.csv:GET /api/v1/admin/orders/{order_no}` | 內含售後子實體與退款結果（讀 payment）的唯讀資料（N7） |
 
-- 方法的冪等性、停權帳號可否呼叫、請求上限，沿 `cart.md` §6 的寫法在步驟 3 契約定稿時補；本草稿只定方法面。
+- 方法的冪等性、停權帳號可否呼叫、請求上限，沿 `cart.md` §6 的寫法在步驟 3b 結帳契約定稿時補；本草稿只定方法面。舊 `rpc.csv:19` 與 `rest.csv:10` 的 `CheckoutValidate` 由 `PreviewCheckout` 與 `ConfirmCheckout` 內建重算與價格比對取代，不另設獨立 RPC。
 - 賣家方法需要的 seller 能力沿用舊 gateway 的 `CapOrderFulfill`（出貨、售後回應）與 `CapOrderContract`（取消）對應的 seller 模組能力宣告，步驟 8 對照。
 - 後台沒有任何售後寫入方法（平台介入裁決不做，B9），也沒有獨立的售後列表與卡住單覆寫；後台訂單詳情內含售後子實體與退款、轉帳請求的唯讀資料（N7）。卡住的單由期限 job 推進（D6、N9）。
 
@@ -180,6 +181,9 @@
 | `Module` | `BuyerOrdersForSeller` | buyer（消費紀錄） | `rpc.csv:GetBuyerOrdersForSeller` | — |
 | `Module` | `HasOrderBetween` | im | `rpc.csv:HasOrderBetween` | — |
 | `Module` | `HasOpenOrders` | accountdeletion、accountsuspension | `rpc.csv:GetMyOrderStatusCounts` | 以「有無未結訂單」布林取代整組計數 |
+| `Module` | `HasOpenStoreOrders` | seller（`seller.Orders` port） | `rpc.csv:GetSellerOrderStatusCounts` | 以「店家有無未結訂單」布林供賣家關店檢查 |
+| `Module` | `SellerOrderStatusCounts` | internal/app（`seller_dashboard.go`） | `rpc.csv:GetSellerOrderStatusCounts` | 供賣家儀表板讀取各狀態計數 |
+| `Module` | `OwnsOrder` | internal/legacy/paymentrelay（D32） | — | 步驟 3c 判斷訂單是否屬新 ordering，使新流程付款／退款事件不轉送 Java |
 | `Module` | `StoreOrderStats` | discovery | `rpc.csv:ListStoreOrderStats` | — |
 | `Module` | `StorePeriodOrderStats` | seller 儀表板 | `rpc.csv:GetStorePeriodOrderStats` | — |
 | `Module` | `SellerOrdersForDelegation` | delegation（代行營運唯讀） | `rpc.csv:GetSellerOrders`；`rpc.csv:GetSellerOrderDetail` | — |
@@ -235,6 +239,6 @@ ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂�
 
 ## 12. 已知限制
 
-- 本文是草稿：§9.2（D12）定案前，步驟 3 的 schema 與契約不得定稿。
-- 售後主線的通知型別、`ShipReturn` 的承運商清單、賣家能力名稱，在步驟 8、11 開工時裁決。
+- 本文為草稿，各步驟隨實作分段定稿：步驟 3b 定稿骨架與結帳契約（§1–§2、§4、§8.1 結帳方法、§8.2 3a／3b 方法）；D12 定案前不改寫步驟 8／11 的售後與出貨畫面流程。
+- 售後主線的通知型別、`ShipReturn` 的承運商清單、賣家能力名稱，在步驟 5、8、11 開工時裁決。
 - B8a 到 B8b 之間本地沒有售後（invoice-retirement D5），賣家首頁售後計數回 0。
