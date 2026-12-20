@@ -440,7 +440,7 @@ func TestShippingOptionDeleteRefusesTheLastOptionAndOptionsThatWouldEmptyAZone(t
 		t.Fatalf("最後一個選項不能刪：%v", err)
 	}
 	express := f.newOption(t, s.StoreID, "快遞")
-	zone := twZone("快遞專區", 150)
+	zone := twZone("快遞專區", 150, shipzone.Member{RegionCode: "JP"})
 	zone.Rates[0].OptionID = express.ID
 	_, err = f.module.CreateShippingProfile(ctx, f.profileInput(t, s.StoreID, "一般", true, twZone("台灣", 60), zone))
 	must(t, err)

@@ -1058,6 +1058,14 @@ async function mockCrmDefaults(page: Page): Promise<void> {
 	}
 }
 
+export async function mockShippingOptionDefaults(page: Page): Promise<void> {
+	await page.route(LIST_MY_SHIPPING_OPTIONS_URL, (route) => {
+		void fulfillConnect(route, {
+			options: [{ optionId: "1", name: "標準運費", etag: "1", zoneCount: 0 }],
+		});
+	});
+}
+
 export async function mockCouponDefaults(
 	page: Page,
 	role: "buyer" | "seller",
@@ -1397,6 +1405,7 @@ export async function setupGatewayMocks(
 	for (const role of new Set(identity.roles)) {
 		await mockCouponDefaults(page, role);
 	}
+	if (identity.roles.includes("seller")) await mockShippingOptionDefaults(page);
 
 	await mockMyMeasures(page, opts.measures ?? []);
 

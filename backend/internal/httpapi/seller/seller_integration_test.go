@@ -623,7 +623,7 @@ func TestShippingProfilesRoundTripThroughTheAPI(t *testing.T) {
 		t.Fatalf("renamed = %+v %v", renamed, err)
 	}
 	_, err = f.app.UpdateMyShippingOption(ctx, connect.NewRequest(&pb.UpdateMyShippingOptionRequest{Option: &pb.ShippingOption{OptionId: option.Msg.GetOption().GetOptionId(), Etag: "1", Name: "過期"}}))
-	wantCode(t, err, connect.CodeAborted, "")
+	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
 	_, err = f.app.DeleteMyShippingOption(ctx, connect.NewRequest(&pb.DeleteMyShippingOptionRequest{OptionId: option.Msg.GetOption().GetOptionId(), Etag: "2"}))
 	if err != nil {
 		t.Fatal(err)
