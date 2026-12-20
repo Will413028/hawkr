@@ -15,10 +15,12 @@ vi.mock("./gtag", () => gtag);
 
 import { twd } from "@/tests/helpers/money";
 import {
+	buildPurchaseParams,
 	trackAddPaymentInfo,
 	trackAddToCart,
 	trackBeginCheckout,
 	trackRemoveFromCart,
+	trackViewItem,
 } from "./events";
 
 beforeEach(() => vi.clearAllMocks());
@@ -50,6 +52,20 @@ describe("cart analytics seller attribution", () => {
 				}),
 			],
 		});
+	});
+
+	it("reports the currency given for view_item and omits value without one", () => {
+		trackViewItem({ item_id: "p", item_name: "商品", price: 9 }, "USD");
+		trackViewItem({ item_id: "p", item_name: "商品", price: 9 }, undefined);
+
+		expect(gtag.track).toHaveBeenNthCalledWith(1, "view_item", {
+			currency: "USD",
+			value: 9,
+			items: [{ item_id: "p", item_name: "商品", price: 9 }],
+		});
+		const [, withoutCurrency] = vi.mocked(gtag.track).mock.calls[1] ?? [];
+		expect(withoutCurrency).not.toHaveProperty("currency");
+		expect(withoutCurrency).not.toHaveProperty("value");
 	});
 
 	it("includes the seller name in remove, checkout, and payment items", () => {
@@ -89,5 +105,24 @@ describe("cart analytics seller attribution", () => {
 			expect(item?.affiliation).toBe("海岸商店");
 		}
 		expect(gtag.track).toHaveBeenCalledTimes(3);
+	});
+
+	it("reports the purchase currency it is given and sends value only with it", () => {
+		const order = {
+			orderNo: "O1",
+			storeId: "9",
+			status: "paid",
+			totalActualAmount: "980",
+			createdAt: 0,
+			items: [],
+		};
+		expect(buildPurchaseParams(order, "USD").currency).toBe("USD");
+		const withoutCurrency = buildPurchaseParams(
+			{ ...order, shippingFee: "80" },
+			undefined,
+		);
+		expect(withoutCurrency).not.toHaveProperty("currency");
+		expect(withoutCurrency).not.toHaveProperty("value");
+		expect(withoutCurrency).not.toHaveProperty("shipping");
 	});
 });

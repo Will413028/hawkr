@@ -283,7 +283,7 @@
    "id": "admin-coupon-threshold-currency-lost",
    "stack": "admin",
    "file": "admin/src/app/admin/coupons/coupon-management.ts",
-   "old": "thresholdAmount: minorToMoney(\n\t\t\tDEFAULT_CURRENCY,\n\t\t\tBigInt(form.threshold || \"0\"),\n\t\t),",
+   "old": "thresholdAmount: minorToMoney(currency, BigInt(form.threshold || \"0\")),",
    "new": "thresholdAmount: undefined,",
    "test": "tests/coupon-management.test.ts 沒有門檻時送 0 元的同幣別 Money",
    "why": "平台券建立請求沒帶門檻 Money"
@@ -292,7 +292,7 @@
    "id": "admin-coupon-discount-currency-lost",
    "stack": "admin",
    "file": "admin/src/app/admin/coupons/coupon-management.ts",
-   "old": "amount: minorToMoney(\n\t\t\t\t\t\t\tDEFAULT_CURRENCY,\n\t\t\t\t\t\t\tBigInt(form.discount.amount),\n\t\t\t\t\t\t),",
+   "old": "amount: minorToMoney(currency, BigInt(form.discount.amount)),",
    "new": "amount: minorToMoney(\"\", BigInt(form.discount.amount)),",
    "test": "tests/coupon-management.test.ts 沒有門檻時送 0 元的同幣別 Money",
    "why": "平台券現金折抵丟掉幣別"
@@ -301,7 +301,7 @@
    "id": "admin-coupon-max-amount-currency-lost",
    "stack": "admin",
    "file": "admin/src/app/admin/coupons/coupon-management.ts",
-   "old": "maxAmount: minorToMoney(\n\t\t\t\t\t\t\tDEFAULT_CURRENCY,\n\t\t\t\t\t\t\tBigInt(form.discount.maxDiscount),\n\t\t\t\t\t\t),",
+   "old": "maxAmount: minorToMoney(\n\t\t\t\t\t\t\tcurrency,\n\t\t\t\t\t\t\tBigInt(form.discount.maxDiscount),\n\t\t\t\t\t\t),",
    "new": "maxAmount: minorToMoney(\"\", BigInt(form.discount.maxDiscount)),",
    "test": "tests/coupon-management.test.ts 建立平台活動把不限與數量分別映射",
    "why": "平台券百分比折抵上限丟掉幣別"

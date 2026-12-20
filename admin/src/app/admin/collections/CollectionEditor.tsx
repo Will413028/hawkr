@@ -16,7 +16,7 @@ import {
 	HashtagMatch,
 	ProductSort,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { moneyToMinor } from "@hawkr/api/proto/money";
+import { MoneyError, moneyToMinor } from "@hawkr/api/proto/money";
 import {
 	adminCatalogCollectionKind,
 	catalogHashtagMatch,
@@ -26,13 +26,16 @@ import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { CurrencyField } from "@/components/connect/CurrencyField";
 import {
 	FieldErrorText,
 	VersionConflictNotice,
 } from "@/components/connect/FormFeedback";
 import { Button, Dialog, useToast } from "@/components/UI";
+import { chosenCurrency } from "@/lib/currency-choice";
 import { errorMessage } from "@/lib/error-text";
 import { staffTextOrUnknown } from "@/lib/ui-text";
+import { useAvailableCurrencies } from "@/lib/use-available-currencies";
 import {
 	CollectionPriceFormatError,
 	collectionDeleteRequest,
@@ -62,6 +65,7 @@ type Draft = {
 	sort: ProductSort;
 	productIds: string[];
 	currency: string | undefined;
+	pickedCurrency: string | undefined;
 };
 
 const emptyDraft = (): Draft => ({
@@ -77,6 +81,7 @@ const emptyDraft = (): Draft => ({
 	sort: ProductSort.LATEST,
 	productIds: [],
 	currency: undefined,
+	pickedCurrency: undefined,
 });
 
 const sortOptions = [
@@ -150,12 +155,14 @@ function RuleFields({
 	draft,
 	fieldErrors,
 	categories,
+	currencies,
 	update,
 	toggleCategory,
 }: {
 	draft: Draft;
 	fieldErrors: Record<string, string>;
 	categories: Category[];
+	currencies: readonly string[];
 	update: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
 	toggleCategory: (id: string) => void;
 }) {
@@ -176,11 +183,15 @@ function RuleFields({
 					)}
 				/>
 			</div>
-			{draft.currency && (
-				<p className="text-sm font-semibold text-[var(--hk-body)]">
-					價格幣別：{draft.currency}
-				</p>
-			)}
+			<CurrencyField
+				label="價格幣別"
+				available={currencies}
+				picked={draft.pickedCurrency}
+				fixed={draft.currency}
+				onPick={(currency) => update("pickedCurrency", currency)}
+				className="text-sm font-semibold text-[var(--hk-body)]"
+				selectClassName={inputClass}
+			/>
 			<div className="grid gap-4 sm:grid-cols-2">
 				<label className={labelClass}>
 					最低價格
@@ -483,6 +494,7 @@ export default function CollectionEditor({
 		[transport],
 	);
 	const { showToast } = useToast();
+	const { currencies, error: currenciesError } = useAvailableCurrencies();
 	const editing = Boolean(collectionId);
 	const [draft, setDraft] = useState<Draft>(emptyDraft);
 	const [etag, setEtag] = useState("");
@@ -644,7 +656,11 @@ export default function CollectionEditor({
 			name: draft.name.trim(),
 			ruleFilter:
 				draft.kind === CollectionKind.RULE
-					? collectionRuleFilter(draft, draft.currency)
+					? collectionRuleFilter(
+							draft,
+							draft.currency ??
+								chosenCurrency(currencies, draft.pickedCurrency),
+						)
 					: undefined,
 			ruleSort:
 				draft.kind === CollectionKind.RULE
@@ -681,6 +697,12 @@ export default function CollectionEditor({
 					[caught.field]: defaultErrorTextZhTW(Code.InvalidArgument),
 				});
 				setError("");
+				return;
+			}
+			if (caught instanceof MoneyError) {
+				setError(
+					currenciesError ? errorMessage(currenciesError) : "請選擇價格幣別",
+				);
 				return;
 			}
 			await handleSubmitFailure(
@@ -854,6 +876,7 @@ export default function CollectionEditor({
 					draft={draft}
 					fieldErrors={fieldErrors}
 					categories={categories}
+					currencies={currencies}
 					update={update}
 					toggleCategory={toggleCategory}
 				/>

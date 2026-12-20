@@ -31,17 +31,26 @@ afterEach(() => {
 });
 
 test("setPendingPurchase + readPendingPurchase round-trips orderNos", () => {
-	setPendingPurchase(["ORD-1", "ORD-2"]);
-	assert.deepEqual(readPendingPurchase(), ["ORD-1", "ORD-2"]);
+	setPendingPurchase(["ORD-1", "ORD-2"], "TWD");
+	assert.deepEqual(readPendingPurchase(), {
+		orderNos: ["ORD-1", "ORD-2"],
+		currency: "TWD",
+	});
 });
 
 test("readPendingPurchase stringifies non-string entries", () => {
-	setPendingPurchase([123 as unknown as string, "ORD-2"]);
-	assert.deepEqual(readPendingPurchase(), ["123", "ORD-2"]);
+	setPendingPurchase([123 as unknown as string, "ORD-2"], undefined);
+	assert.deepEqual(readPendingPurchase(), {
+		orderNos: ["123", "ORD-2"],
+		currency: undefined,
+	});
 });
 
-test("readPendingPurchase returns [] when nothing is set", () => {
-	assert.deepEqual(readPendingPurchase(), []);
+test("readPendingPurchase returns no orders and no currency when nothing is set", () => {
+	assert.deepEqual(readPendingPurchase(), {
+		orderNos: [],
+		currency: undefined,
+	});
 });
 
 test("markPurchaseTracked returns true first, false on repeat (core dedup)", () => {
@@ -55,8 +64,8 @@ test("markPurchaseTracked returns true for a different orderNo", () => {
 });
 
 test("clearPendingPurchase empties the pending list", () => {
-	setPendingPurchase(["ORD-1"]);
-	assert.deepEqual(readPendingPurchase(), ["ORD-1"]);
+	setPendingPurchase(["ORD-1"], undefined);
+	assert.deepEqual(readPendingPurchase().orderNos, ["ORD-1"]);
 	clearPendingPurchase();
-	assert.deepEqual(readPendingPurchase(), []);
+	assert.deepEqual(readPendingPurchase().orderNos, []);
 });

@@ -42,6 +42,7 @@ message GetSessionRequest {}
 
 message GetSessionResponse {
   Admin admin = 1;
+  repeated string available_currency_codes = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // Admin 是管理員。

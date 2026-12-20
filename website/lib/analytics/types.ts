@@ -1,5 +1,3 @@
-export const CURRENCY = "TWD";
-
 export type AnalyticsRole = "buyer" | "seller";
 
 export interface GA4Item {

@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
 	currencyDecimals,
-	DEFAULT_CURRENCY,
 	formatMoney,
 	isAcceptedCurrency,
 	MoneyError,
@@ -132,7 +131,6 @@ describe("幣別表與後端一致", () => {
 			expect(currencyDecimals(code)).toBe(exponent);
 		}
 		expect(() => currencyDecimals("JPY")).toThrow(MoneyError);
-		expect(currencyDecimals(DEFAULT_CURRENCY)).toBeDefined();
 	});
 
 	it("收件幣別與後端 accepted 表逐一相同，記帳表獨有的幣別不收", () => {

@@ -24,13 +24,21 @@ const ORDER: Order = {
 };
 
 test("buildPurchaseParams maps transaction_id, value, items, currency", () => {
-	const params = buildPurchaseParams(ORDER);
+	const params = buildPurchaseParams(ORDER, "TWD");
 	assert.equal(params.transaction_id, "O123");
 	assert.equal(params.value, 980);
 	assert.equal(params.currency, "TWD");
 	assert.equal(params.shipping, 80);
 	assert.equal(params.items.length, 1);
 	assert.equal(params.items[0].item_id, "555");
+});
+
+test("buildPurchaseParams reports the currency it is given and never invents one", () => {
+	assert.equal(buildPurchaseParams(ORDER, "USD").currency, "USD");
+	const bare = buildPurchaseParams(ORDER, undefined);
+	assert.equal("currency" in bare, false);
+	assert.equal("value" in bare, false);
+	assert.equal("shipping" in bare, false);
 });
 
 test("analytics role is categorical and clears to anonymous", () => {

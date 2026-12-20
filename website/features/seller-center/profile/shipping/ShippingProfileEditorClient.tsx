@@ -17,6 +17,7 @@ import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { queryKeys } from "@/lib/query/keys";
 import { useShippingProfileRepo } from "@/lib/seller-data/scope";
+import { useStoreCurrency } from "@/lib/seller-data/useStoreCurrency";
 import {
 	blankProfile,
 	blankZone,
@@ -67,6 +68,9 @@ export default function ShippingProfileEditorClient({
 		staleTime: 5 * 60_000,
 	});
 
+	const storeCurrency = useStoreCurrency();
+	const currency = storeCurrency.data;
+
 	const [draft, setDraft] = React.useState<ProfileDraft | null>(null);
 	const [dialog, setDialog] = React.useState<ZoneDraft | null>(null);
 	const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
@@ -90,8 +94,9 @@ export default function ShippingProfileEditorClient({
 		}
 	}, [draft, profileId, profileQuery.data, listQuery.data, t]);
 
-	const loadError = profileQuery.error ?? listQuery.error;
-	if (draft === null) {
+	const loadError =
+		profileQuery.error ?? listQuery.error ?? storeCurrency.error;
+	if (draft === null || currency === undefined) {
 		return (
 			<SellerPageShell
 				title={
@@ -105,6 +110,7 @@ export default function ShippingProfileEditorClient({
 							onClick={() => {
 								void profileQuery.refetch();
 								void listQuery.refetch();
+								void storeCurrency.refetch();
 							}}
 						>
 							{t("retry")}
@@ -151,7 +157,7 @@ export default function ShippingProfileEditorClient({
 
 	const rateText = (zone: ZoneDraft) => {
 		const money = (value: string) =>
-			formatMoney(minorToMoney("TWD", BigInt(value || "0")));
+			formatMoney(minorToMoney(currency, BigInt(value || "0")));
 		const base = chargesAdditionalItems(zone)
 			? t("zoneCard.perItem", {
 					first: money(zone.amount),
@@ -171,7 +177,7 @@ export default function ShippingProfileEditorClient({
 		setConflict(false);
 		setSaving(true);
 		try {
-			const saved = await repo.save(toProfileInput(draft));
+			const saved = await repo.save(toProfileInput(draft, currency));
 			queryClient.setQueryData(
 				queryKeys.seller.shippingProfile(identity, saved.profileId),
 				saved,

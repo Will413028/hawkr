@@ -90,7 +90,7 @@ describe("toProfileInput", () => {
 		if (!zone) throw new Error("zone missing");
 		zone.amount = "60";
 		zone.threshold = "1000";
-		const input = toProfileInput(draft);
+		const input = toProfileInput(draft, "TWD");
 		expect(input.name).toBe("標準");
 		expect(input.isDefault).toBe(true);
 		expect(input.zones).toHaveLength(1);
@@ -103,6 +103,19 @@ describe("toProfileInput", () => {
 		expect(rate).not.toHaveProperty("additionalItemAmount");
 		expect(profileProblem(draft)).toBe(false);
 	});
+	it("prices every amount in the currency it is given", () => {
+		const draft = blankProfile("標準", "台灣", true);
+		const zone = draft.zones[0];
+		if (!zone) throw new Error("zone missing");
+		zone.kind = ShippingRateKind.PER_ITEM;
+		zone.amount = "6";
+		zone.additionalItemAmount = "2";
+		zone.threshold = "100";
+		const rate = toProfileInput(draft, "USD").zones[0]?.rate;
+		expect(rate?.amount).toMatchObject({ currencyCode: "USD" });
+		expect(rate?.additionalItemAmount).toMatchObject({ currencyCode: "USD" });
+		expect(rate?.freeShippingThreshold).toMatchObject({ currencyCode: "USD" });
+	});
 	it("omits profileId for a new profile and members for rest of world", () => {
 		const draft = blankProfile("a", "b", false);
 		draft.zones.push(
@@ -113,7 +126,7 @@ describe("toProfileInput", () => {
 				members: [memberOf("JP", "", "")],
 			}),
 		);
-		const input = toProfileInput(draft);
+		const input = toProfileInput(draft, "TWD");
 		expect(input).not.toHaveProperty("profileId");
 		expect(input.zones[1]?.members).toEqual([]);
 	});

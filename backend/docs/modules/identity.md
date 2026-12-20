@@ -58,6 +58,7 @@
 - 撤掉最後一個 OWNER 是允許的；`AdminRoleChange.HolderRemains` 讓 CLI 警告。
 - `AdminAllows` 給 delegation 在自己的 transaction 內檢查權限：以 `FOR SHARE` 讀角色列，與撤銷的 DELETE 互相等待；不在 transaction 內呼叫回錯誤。
 - 後台按鈕登出的 Connect handler 直接呼叫 delegation 撤銷進行中的代行；Access 在其他地方登出或 session 到期不會觸發這個呼叫。
+- 後台 `GetSession` 另回 `available_currency_codes`：平台幣別表的收件幣別（`internal/platform/money` 的 accepted 表，不含只供記帳的幣別）。它是平台參考資料，任何已登入的管理員都讀得到，不綁任何權限；後台建立平台券與合輯的表單用它決定幣別，只有一個時顯示唯讀標籤，多於一個時改成下拉選單，送出的金額帶所選（或既有合輯已存）的幣別，不使用 client 端預設值。
 - 管理員沒有停用的功能（後台沒有管理員管理的畫面）。停用單體內的權限是撤銷他的角色（`admin-role revoke`，同時撤銷進行中的代行）；離職處置另須從 Access 白名單移除、在 Zero Trust 撤銷該使用者的 Access sessions，並撤回 delegation 的代行資格。`admins` 的列保留，供代行的歷史 ID 與角色事件參照。
 - 角色只有 OWNER，授予只有 CLI、沒有經過驗證的操作者。
 

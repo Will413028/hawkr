@@ -18,7 +18,7 @@ describe("minor-units", () => {
 		expect(minorUnitsOrZero(undefined)).toBe(BigInt(0));
 	});
 
-	it("refuses a currency that is not shown as whole TWD units instead of printing it as NT$", () => {
+	it("refuses a currency that is not shown as whole units instead of printing it as NT$", () => {
 		expect(() => minorNumber(usd)).toThrow(MoneyError);
 		expect(() => minorUnits(usd)).toThrow(MoneyError);
 		expect(() => minorUnitsOrUndefined(usd)).toThrow(MoneyError);

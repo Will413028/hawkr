@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { create } from "@bufbuild/protobuf";
-import { CartLineSchema } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import {
+	type CartLine,
+	CartLineSchema,
+} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
 import {
 	cartItemToGA4,
 	marketItemToGA4,

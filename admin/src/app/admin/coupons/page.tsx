@@ -31,6 +31,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import { CurrencyField } from "@/components/connect/CurrencyField";
 import {
 	Button,
 	Dialog,
@@ -38,6 +39,7 @@ import {
 	StatusBadge,
 	useToast,
 } from "@/components/UI";
+import { chosenCurrency } from "@/lib/currency-choice";
 import { errorMessage } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
 import {
@@ -48,6 +50,7 @@ import {
 	previousPage,
 } from "@/lib/keyset-pages";
 import { staffTextOrUnknown } from "@/lib/ui-text";
+import { useAvailableCurrencies } from "@/lib/use-available-currencies";
 import {
 	buildCreateCampaignRequest,
 	type CouponCampaignForm,
@@ -63,6 +66,7 @@ const EMPTY_FORM: CouponCampaignForm = {
 	title: "",
 	discount: { kind: "cash", amount: "" },
 	threshold: "0",
+	currency: undefined,
 	targetType: TargetType.ALL,
 	designatedBuyerIds: "",
 	startTime: "",
@@ -203,6 +207,7 @@ export default function CouponsPage() {
 		},
 		{ enabled: buyerId !== "" },
 	);
+	const { currencies, error: currenciesError } = useAvailableCurrencies();
 	const createCampaign = useMutation(CouponAdminService.method.createCampaign);
 	const voidVoucher = useMutation(CouponAdminService.method.voidVoucher);
 	const campaigns = list.data?.campaigns ?? [];
@@ -264,11 +269,21 @@ export default function CouponsPage() {
 			setDialogError("請輸入指定買家 ID");
 			return;
 		}
+		const currency = chosenCurrency(currencies, form.currency);
+		if (currency === undefined) {
+			setDialogError(
+				currenciesError ? errorMessage(currenciesError) : "請選擇活動幣別",
+			);
+			return;
+		}
 		setBusy(true);
 		setDialogError("");
 		try {
 			await createCampaign.mutateAsync({
-				campaign: buildCreateCampaignRequest(form).campaign,
+				campaign: buildCreateCampaignRequest({
+					...form,
+					currency,
+				}).campaign,
 			});
 			void queryClient.invalidateQueries({
 				queryKey: createConnectQueryKey({
@@ -731,6 +746,15 @@ export default function CouponsPage() {
 								</label>
 							</>
 						)}
+						<CurrencyField
+							label="活動幣別"
+							available={currencies}
+							picked={form.currency}
+							onPick={(currency) => setForm((f) => ({ ...f, currency }))}
+							disabled={busy}
+							className="coupon-full-row"
+							selectClassName="form-input"
+						/>
 						<label>
 							消費門檻（元）
 							<input

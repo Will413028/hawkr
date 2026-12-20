@@ -1,5 +1,5 @@
 import {
-	DEFAULT_CURRENCY,
+	currencyDecimals,
 	MoneyError,
 	type MoneyValue,
 	moneyToMinor,
@@ -7,9 +7,9 @@ import {
 } from "@hawkr/api/proto/money";
 
 function wholeUnits(money: MoneyValue): MoneyValue {
-	if (money.currencyCode !== DEFAULT_CURRENCY) {
+	if (currencyDecimals(money.currencyCode) !== 0) {
 		throw new MoneyError(
-			`currency ${JSON.stringify(money.currencyCode)} cannot be shown as whole ${DEFAULT_CURRENCY} units`,
+			`currency ${JSON.stringify(money.currencyCode)} cannot be shown as whole units`,
 		);
 	}
 	return money;

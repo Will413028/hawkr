@@ -20,14 +20,18 @@ export default function PurchaseTracker({
 		firedRef.current = true;
 		const pending = readPendingPurchase();
 		const orderNos =
-			pending.length > 0 ? pending : fallbackOrderNo ? [fallbackOrderNo] : [];
+			pending.orderNos.length > 0
+				? pending.orderNos
+				: fallbackOrderNo
+					? [fallbackOrderNo]
+					: [];
 		if (orderNos.length === 0) return;
 		void (async () => {
 			for (const orderNo of orderNos) {
 				if (!markPurchaseTracked(orderNo)) continue;
 				try {
 					const order = await fetchOrder(orderNo);
-					trackPurchase(order);
+					trackPurchase(order, pending.currency);
 				} catch {}
 			}
 			clearPendingPurchase();

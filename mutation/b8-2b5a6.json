@@ -1,0 +1,166 @@
+{
+  "mutants": [
+    {
+      "id": "admin-coupon-currency-not-from-form",
+      "stack": "admin",
+      "file": "admin/src/app/admin/coupons/coupon-management.ts",
+      "old": "const currency = requireCurrency(form.currency);",
+      "new": "const currency = requireCurrency(\"TWD\");",
+      "test": "tests/coupon-management.test.ts 平台活動的三個金額都帶活動自己的幣別",
+      "why": "平台券送出幣別不取活動，寫死 TWD"
+    },
+    {
+      "id": "admin-collection-currency-defaults-to-twd",
+      "stack": "admin",
+      "file": "admin/src/app/admin/collections/collection-layout.ts",
+      "old": "return minorToMoney(requireCurrency(currency), BigInt(input));",
+      "new": "return minorToMoney(currency ?? \"TWD\", BigInt(input));",
+      "test": "tests/collections-layout.test.ts a new collection takes the currency the server offers and refuses to guess",
+      "why": "新建合輯沒有幣別時退回 TWD 而不是拒絕"
+    },
+    {
+      "id": "admin-collection-ignores-offered-currency",
+      "stack": "admin",
+      "file": "admin/src/app/admin/collections/collection-layout.ts",
+      "old": "return minorToMoney(requireCurrency(currency), BigInt(input));",
+      "new": "return minorToMoney(\"TWD\", BigInt(input));",
+      "test": "tests/collections-layout.test.ts a new collection takes the currency the server offers and refuses to guess",
+      "why": "新建合輯的價格條件不取後端提供的幣別"
+    },
+    {
+      "id": "admin-single-currency-auto-pick-lost",
+      "stack": "admin",
+      "file": "admin/src/lib/currency-choice.ts",
+      "old": "return available.length === 1 ? available[0] : undefined;",
+      "new": "return available[0];",
+      "test": "tests/currency-choice.test.ts several available currencies need an explicit pick from the list",
+      "why": "多個可用幣別時替營運者自動挑第一個"
+    },
+    {
+      "id": "admin-currency-guard-accepts-empty",
+      "stack": "admin",
+      "file": "admin/src/lib/currency-choice.ts",
+      "old": "if (currency === undefined || currency === \"\") {",
+      "new": "if (currency === undefined) {",
+      "test": "tests/currency-choice.test.ts a missing currency is refused instead of defaulted",
+      "why": "空字串幣別被當成有效"
+    },
+    {
+      "id": "api-session-available-currencies-empty",
+      "stack": "go",
+      "file": "backend/internal/httpapi/identity/admin.go",
+      "old": "AvailableCurrencyCodes: money.Codes(),",
+      "new": "AvailableCurrencyCodes: []string{},",
+      "test": "internal/httpapi/identity ^TestAdminSessionCarriesThePlatformAcceptedCurrencies$",
+      "why": "後台 session 的可用幣別不取平台幣別表"
+    },
+    {
+      "id": "web-shipping-profile-currency-hardcoded",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/shipping/shippingProfileModel.ts",
+      "old": "const money = (value: string) => minorToMoney(currency, BigInt(value));",
+      "new": "const money = (value: string) => minorToMoney(\"TWD\", BigInt(value));",
+      "test": "features/seller-center/profile/shipping/shippingProfileModel.unit.test.ts prices every amount in the currency it is given",
+      "why": "運送設定檔的運費不取店家幣別，寫死 TWD"
+    },
+    {
+      "id": "web-store-currency-ignores-store",
+      "stack": "website",
+      "file": "website/lib/seller-data/store-currency.ts",
+      "old": "const currency = response.store?.currencyCode;",
+      "new": "const currency = \"TWD\" + (response.store?.currencyCode ?? \"\").slice(0, 0);",
+      "test": "lib/seller-data/store-currency.unit.test.ts is the currency the store reports",
+      "why": "店家幣別讀取不取店家回傳的值"
+    },
+    {
+      "id": "web-store-currency-defaults-to-twd",
+      "stack": "website",
+      "file": "website/lib/seller-data/store-currency.ts",
+      "old": "if (!currency) throw new MoneyError(\"store currency is missing\");\n\treturn currency;",
+      "new": "return currency || \"TWD\";",
+      "test": "lib/seller-data/store-currency.unit.test.ts refuses a store without a currency instead of defaulting",
+      "why": "店家沒有幣別時退回 TWD"
+    },
+    {
+      "id": "web-ga4-view-item-currency-hardcoded",
+      "stack": "website",
+      "file": "website/lib/analytics/events.ts",
+      "old": "...moneyParams(currency, item.price ?? 0),",
+      "new": "...moneyParams(\"TWD\", item.price ?? 0),",
+      "test": "lib/analytics/events.cart.unit.test.ts reports the currency given for view_item",
+      "why": "GA4 view_item 的幣別寫死 TWD"
+    },
+    {
+      "id": "web-ga4-cart-currency-hardcoded",
+      "stack": "website",
+      "file": "website/lib/analytics/items.ts",
+      "old": "return sharedCurrency(lines.map((line) => line.price?.currencyCode));",
+      "new": "return \"TWD\";",
+      "test": "lib/analytics/items.unit.test.ts is the currency the line prices share",
+      "why": "GA4 購物車事件的幣別寫死 TWD"
+    },
+    {
+      "id": "web-ga4-currency-falls-back-to-twd",
+      "stack": "website",
+      "file": "website/lib/analytics/items.ts",
+      "old": "return currency === undefined ? {} : { currency, value };",
+      "new": "return { currency: currency ?? \"TWD\", value };",
+      "test": "lib/analytics/items.unit.test.ts sends currency and value together or neither",
+      "why": "GA4 不知道幣別時退回 TWD"
+    },
+    {
+      "id": "web-ga4-purchase-currency-hardcoded",
+      "stack": "website",
+      "file": "website/lib/analytics/events.ts",
+      "old": "...moneyParams(currency, numericAmount(order.totalActualAmount) ?? 0),",
+      "new": "...moneyParams(\"TWD\", numericAmount(order.totalActualAmount) ?? 0),",
+      "test": "lib/analytics/events.cart.unit.test.ts reports the purchase currency it is given",
+      "why": "GA4 purchase 的幣別寫死 TWD"
+    },
+    {
+      "id": "web-jsonld-aggregate-offer-currency-hardcoded",
+      "stack": "website",
+      "file": "website/lib/seo/jsonld.ts",
+      "old": "highPrice: input.priceRange.high,\n\t\t\tpriceCurrency,",
+      "new": "highPrice: input.priceRange.high,\n\t\t\tpriceCurrency: \"TWD\",",
+      "test": "lib/seo/jsonld.unit.test.ts puts the given currency on an aggregate offer",
+      "why": "JSON-LD AggregateOffer 的 priceCurrency 寫死 TWD"
+    },
+    {
+      "id": "web-jsonld-offer-currency-hardcoded",
+      "stack": "website",
+      "file": "website/lib/seo/jsonld.ts",
+      "old": "price: input.price,\n\t\t\tpriceCurrency,",
+      "new": "price: input.price,\n\t\t\tpriceCurrency: \"TWD\",",
+      "test": "lib/seo/jsonld.unit.test.ts puts the given currency on a single offer",
+      "why": "JSON-LD Offer 的 priceCurrency 寫死 TWD"
+    },
+    {
+      "id": "web-jsonld-offer-without-currency",
+      "stack": "website",
+      "file": "website/lib/seo/jsonld.ts",
+      "old": "} else if (priceCurrency !== undefined && typeof input.price === \"number\") {",
+      "new": "} else if (typeof input.price === \"number\") {",
+      "test": "lib/seo/jsonld.unit.test.ts leaves the offer out instead of guessing when no currency is known",
+      "why": "JSON-LD 不知道幣別時仍輸出 Offer"
+    },
+    {
+      "id": "web-minor-units-guard-removed",
+      "stack": "website",
+      "file": "website/lib/money/minor-units.ts",
+      "old": "if (currencyDecimals(money.currencyCode) !== 0) {",
+      "new": "if (false) {",
+      "test": "lib/money/minor-units.unit.test.ts refuses a currency that is not shown as whole units",
+      "why": "顯示守門不再擋非整數單位幣別"
+    },
+    {
+      "id": "web-ga4-purchase-value-without-currency",
+      "stack": "website",
+      "file": "website/lib/analytics/events.ts",
+      "old": "...moneyParams(currency, numericAmount(order.totalActualAmount) ?? 0),",
+      "new": "value: numericAmount(order.totalActualAmount) ?? 0,\n\t\t...(currency === undefined ? {} : { currency }),",
+      "test": "lib/analytics/events.cart.unit.test.ts reports the purchase currency it is given and sends value only with it",
+      "why": "GA4 purchase 沒有幣別時仍單獨送 value"
+    }
+  ]
+}

@@ -13,6 +13,7 @@ import {
 } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import { HomeBlockInputSchema } from "@hawkr/api/gen/hawkr/admin/discovery/v1alpha1/discovery_pb";
 import { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
+import { MoneyError } from "@hawkr/api/proto/money";
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import {
 	CollectionPriceFormatError,
@@ -32,6 +33,7 @@ import {
 	parseCollectionPrice,
 	reindexHomeBlockFieldErrors,
 } from "../src/app/admin/collections/collection-layout";
+import { chosenCurrency } from "../src/lib/currency-choice";
 
 test("collection update request carries the current etag", () => {
 	const request = collectionUpdateRequest("collection-1", "etag-7", {
@@ -312,9 +314,18 @@ test("saving a loaded collection sends the price currency it was loaded with", (
 	assert.equal(filter.priceMax?.currencyCode, "USD");
 });
 
-test("a new collection uses the default currency until the server supplies one", () => {
+test("a new collection takes the currency the server offers and refuses to guess", () => {
 	assert.equal(loadedCollectionCurrency(undefined), undefined);
 	assert.equal(loadedCollectionCurrency({}), undefined);
-	const filter = collectionRuleFilter(ruleDraft, undefined);
-	assert.equal(filter.priceMin?.currencyCode, "TWD");
+	const filter = collectionRuleFilter(
+		ruleDraft,
+		chosenCurrency(["USD"], undefined),
+	);
+	assert.equal(filter.priceMin?.currencyCode, "USD");
+	assert.throws(() => collectionRuleFilter(ruleDraft, undefined), MoneyError);
+	const noPrice = collectionRuleFilter(
+		{ ...ruleDraft, priceMin: "", priceMax: "" },
+		undefined,
+	);
+	assert.equal(noPrice.priceMin, undefined);
 });

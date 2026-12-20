@@ -5,12 +5,14 @@ import { setUserProperties, track } from "./gtag";
 import {
 	cartGroupsToGA4,
 	cartItemToGA4,
+	cartLinesCurrency,
 	marketItemToGA4,
+	moneyParams,
 	numericAmount,
 	orderItemToGA4,
 	sumValue,
 } from "./items";
-import { type AnalyticsRole, CURRENCY, type GA4Item } from "./types";
+import type { AnalyticsRole, GA4Item } from "./types";
 
 interface ListContext {
 	listId: string;
@@ -51,10 +53,12 @@ export function trackSelectItem(
 	});
 }
 
-export function trackViewItem(item: GA4Item): void {
+export function trackViewItem(
+	item: GA4Item,
+	currency: string | undefined,
+): void {
 	track("view_item", {
-		currency: CURRENCY,
-		value: item.price ?? 0,
+		...moneyParams(currency, item.price ?? 0),
 		items: [item],
 	});
 }
@@ -66,8 +70,7 @@ export function trackAddToCart(
 ): void {
 	const item = { ...cartItemToGA4(line, sellerName), quantity };
 	track("add_to_cart", {
-		currency: CURRENCY,
-		value: (item.price ?? 0) * quantity,
+		...moneyParams(cartLinesCurrency([line]), (item.price ?? 0) * quantity),
 		items: [item],
 	});
 }
@@ -78,8 +81,10 @@ export function trackRemoveFromCart(
 ): void {
 	const item = cartItemToGA4(cartItem, sellerName);
 	track("remove_from_cart", {
-		currency: CURRENCY,
-		value: (item.price ?? 0) * (item.quantity ?? 1),
+		...moneyParams(
+			cartLinesCurrency([cartItem]),
+			(item.price ?? 0) * (item.quantity ?? 1),
+		),
 		items: [item],
 	});
 }
@@ -87,7 +92,13 @@ export function trackRemoveFromCart(
 export function trackViewCart(groups: CartStoreGroup[]): void {
 	const items = cartGroupsToGA4(groups);
 	if (items.length === 0) return;
-	track("view_cart", { currency: CURRENCY, value: sumValue(items), items });
+	track("view_cart", {
+		...moneyParams(
+			cartLinesCurrency(groups.flatMap((group) => group.lines)),
+			sumValue(items),
+		),
+		items,
+	});
 }
 
 function cartItemsWithSellerName(
@@ -108,10 +119,10 @@ export function trackAddToWishlist(args: {
 	productId: string | number;
 	productName?: string;
 	price?: number;
+	currency?: string;
 }): void {
 	track("add_to_wishlist", {
-		currency: CURRENCY,
-		value: args.price ?? 0,
+		...(args.price === undefined ? {} : moneyParams(args.currency, args.price)),
 		items: [
 			{
 				item_id: String(args.productId),
@@ -128,8 +139,7 @@ export function trackBeginCheckout(
 	groups: CartStoreGroup[],
 ): void {
 	track("begin_checkout", {
-		currency: CURRENCY,
-		value: ctx.value,
+		...moneyParams(cartLinesCurrency(cartItems), ctx.value),
 		...(ctx.coupon ? { coupon: ctx.coupon } : {}),
 		items: cartItemsWithSellerName(cartItems, groups),
 	});
@@ -141,8 +151,7 @@ export function trackAddPaymentInfo(
 	groups: CartStoreGroup[],
 ): void {
 	track("add_payment_info", {
-		currency: CURRENCY,
-		value: ctx.value,
+		...moneyParams(cartLinesCurrency(cartItems), ctx.value),
 		payment_type: ctx.paymentType,
 		...(ctx.coupon ? { coupon: ctx.coupon } : {}),
 		items: cartItemsWithSellerName(cartItems, groups),
@@ -151,25 +160,30 @@ export function trackAddPaymentInfo(
 
 export interface PurchaseParams {
 	transaction_id: string;
-	value: number;
-	currency: string;
+	value?: number;
+	currency?: string;
 	shipping?: number;
 	items: GA4Item[];
 }
 
-export function buildPurchaseParams(order: Order): PurchaseParams {
+export function buildPurchaseParams(
+	order: Order,
+	currency: string | undefined,
+): PurchaseParams {
 	const shipping = numericAmount(order.shippingFee) ?? 0;
 	return {
 		transaction_id: order.orderNo,
-		value: numericAmount(order.totalActualAmount) ?? 0,
-		currency: CURRENCY,
-		...(shipping > 0 ? { shipping } : {}),
+		...moneyParams(currency, numericAmount(order.totalActualAmount) ?? 0),
+		...(currency !== undefined && shipping > 0 ? { shipping } : {}),
 		items: order.items.map(orderItemToGA4),
 	};
 }
 
-export function trackPurchase(order: Order): void {
-	track("purchase", { ...buildPurchaseParams(order) });
+export function trackPurchase(
+	order: Order,
+	currency: string | undefined,
+): void {
+	track("purchase", { ...buildPurchaseParams(order, currency) });
 }
 
 export function trackLogin(method: "google" | "line"): void {

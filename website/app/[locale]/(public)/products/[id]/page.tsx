@@ -10,7 +10,7 @@ import { prerenderSafe } from "@/lib/api/prerender";
 import { SENTINEL_PRODUCT_ID } from "@/lib/api/static-params";
 import type { AppLocale } from "@/lib/intl/locales";
 import { imageUri } from "@/lib/media/image";
-import { minorNumber } from "@/lib/money/minor-units";
+import { currencyCodeOf, minorNumber } from "@/lib/money/minor-units";
 import {
 	breadcrumbSchema,
 	productSchema,
@@ -84,6 +84,7 @@ export default async function Page({ params }: Props) {
 	const { product, view } = read;
 	const canonical = productUrl(id, locale);
 
+	const currency = currencyCodeOf(product.minPrice);
 	const low = minorNumber(product.minPrice);
 	const high = minorNumber(product.maxPrice);
 	const availability = schemaAvailability(product.availability);
@@ -97,6 +98,7 @@ export default async function Page({ params }: Props) {
 					url: canonical,
 					image: imageUri(view.images[0], "detail") ?? "",
 					description: productSeoDescription(view),
+					priceCurrency: currency,
 					...(high > low && low > 0
 						? { priceRange: { low, high } }
 						: low > 0
@@ -128,7 +130,7 @@ export default async function Page({ params }: Props) {
 	return (
 		<>
 			{jsonLd}
-			<ViewItemTracker item={viewItem} />
+			<ViewItemTracker item={viewItem} currency={currency} />
 			<ProductDetailPage productId={id} locale={locale} />
 		</>
 	);

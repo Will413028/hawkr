@@ -2,8 +2,6 @@ import { ACCEPTED_CURRENCIES, BOOKING_DECIMALS } from "./money.gen";
 
 const NANOS_PER_UNIT = 1_000_000_000;
 
-export const DEFAULT_CURRENCY = "TWD";
-
 export type MoneyValue = {
 	currencyCode: string;
 	units: bigint;

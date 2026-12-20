@@ -22,6 +22,27 @@ export function marketItemToGA4(p: MarketProductItem, index?: number): GA4Item {
 	});
 }
 
+export function sharedCurrency(
+	codes: readonly (string | undefined)[],
+): string | undefined {
+	const first = codes[0];
+	if (first === undefined || first === "") return undefined;
+	return codes.every((code) => code === first) ? first : undefined;
+}
+
+export function cartLinesCurrency(
+	lines: readonly CartLine[],
+): string | undefined {
+	return sharedCurrency(lines.map((line) => line.price?.currencyCode));
+}
+
+export function moneyParams(
+	currency: string | undefined,
+	value: number,
+): { currency: string; value: number } | Record<string, never> {
+	return currency === undefined ? {} : { currency, value };
+}
+
 export function numericAmount(
 	value: string | number | undefined,
 ): number | undefined {

@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/money"
 )
 
 type Admin struct {
@@ -39,9 +40,14 @@ func (h *Admin) GetSession(ctx context.Context, _ *connect.Request[adminpb.GetSe
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&adminpb.GetSessionResponse{
-		Admin: &adminpb.Admin{Id: rpc.FormatID(a.ID), Email: a.Email},
-	}), nil
+	return connect.NewResponse(adminSession(a)), nil
+}
+
+func adminSession(a identity.Admin) *adminpb.GetSessionResponse {
+	return &adminpb.GetSessionResponse{
+		Admin:                  &adminpb.Admin{Id: rpc.FormatID(a.ID), Email: a.Email},
+		AvailableCurrencyCodes: money.Codes(),
+	}
 }
 
 func (h *Admin) ListAccounts(ctx context.Context, req *connect.Request[adminpb.ListAccountsRequest]) (*connect.Response[adminpb.ListAccountsResponse], error) {

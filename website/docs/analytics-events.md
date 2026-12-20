@@ -29,7 +29,7 @@ All dispatch goes through `lib/analytics/gtag.ts`, gated on
 
 ```
 lib/analytics/
-  types.ts                # GA4Item, CURRENCY="TWD", AnalyticsRole
+  types.ts                # GA4Item, AnalyticsRole
   gtag.ts                 # isEnabled / track / setUserProperties /
                           #   setConsent  (the only dispatch seam)
   items.ts                # domain → GA4Item mappers (price/id/variant rules)
@@ -45,7 +45,7 @@ components/analytics/
 
 ## Event catalog (15 analytics events)
 
-`currency` is always the constant `"TWD"`. `item_id` is always a **stringified**
+`currency` always comes from the amount itself (the cart line price, the product price, or the currency stored with the pending purchase); there is no constant. When no currency is known the event is sent without `currency` and `value`. `item_id` is always a **stringified**
 int64 snowflake (precision-safe). `value` is numeric NT$.
 
 | Event | Trigger (file) | Key params | Timing / dedup |

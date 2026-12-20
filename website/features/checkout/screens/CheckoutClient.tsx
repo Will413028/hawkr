@@ -12,6 +12,7 @@ import {
 	trackAddPaymentInfo,
 	trackBeginCheckout,
 } from "@/lib/analytics/events";
+import { cartLinesCurrency } from "@/lib/analytics/items";
 import { setPendingPurchase } from "@/lib/analytics/purchase-store";
 import { useZoneIdentity } from "@/lib/auth/zone-identity";
 import type { CartLine } from "@/lib/cart";
@@ -653,7 +654,7 @@ export default function CheckoutClient() {
 				cart.groups,
 			);
 			void cart.refresh();
-			setPendingPurchase(confirm.orderNos);
+			setPendingPurchase(confirm.orderNos, cartLinesCurrency(selectedItems));
 			router.push(
 				confirm.totalPayAmount === BigInt(0)
 					? `/checkout/success?order=${encodeURIComponent(orderNo)}`

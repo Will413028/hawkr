@@ -73,6 +73,7 @@ test("every builder output is JSON-serializable", () => {
 					name: "x",
 					url: "https://example.com/products/1",
 					price: 10,
+					priceCurrency: "TWD",
 					availability: "InStock",
 				}),
 			),
@@ -107,6 +108,7 @@ test("productSchema with a single price emits a plain Offer in TWD", () => {
 			image: "https://img.example/42.jpg",
 			description: "宜蘭三星有機紅蘿蔔，整箱 1 公斤。",
 			price: 120,
+			priceCurrency: "TWD",
 			availability: "InStock",
 		});
 		assert.equal(p["@type"], "Product");
@@ -132,6 +134,7 @@ test("productSchema leaves availability out when the wire reports no stock", () 
 			name: "庫存未回報的商品",
 			url: "https://example.com/products/43",
 			price: 120,
+			priceCurrency: "TWD",
 		});
 		const offer = p.offers as { price: number; availability?: string };
 		assert.equal(offer.price, 120);
@@ -145,6 +148,7 @@ test("productSchema with a price range emits an AggregateOffer", () => {
 			name: "綜合蔬菜箱",
 			url: "https://example.com/products/7",
 			priceRange: { low: 200, high: 480 },
+			priceCurrency: "JPY",
 			availability: "OutOfStock",
 		});
 		const offer = p.offers as {
@@ -157,6 +161,7 @@ test("productSchema with a price range emits an AggregateOffer", () => {
 		assert.equal(offer["@type"], "AggregateOffer");
 		assert.equal(offer.lowPrice, 200);
 		assert.equal(offer.highPrice, 480);
+		assert.equal(offer.priceCurrency, "JPY");
 		assert.equal(offer.availability, "https://schema.org/OutOfStock");
 	});
 });
@@ -167,6 +172,7 @@ test("productSchema never advertises InStock when backend says the product is no
 			name: "季節性暫停販售商品",
 			url: "https://example.com/products/42",
 			price: 120,
+			priceCurrency: "TWD",
 			availability: "InStock",
 			purchasable: false,
 		});
@@ -181,6 +187,7 @@ test("productSchema omits aggregateRating when there are no reviews", () => {
 			name: "x",
 			url: "https://example.com/products/1",
 			price: 10,
+			priceCurrency: "TWD",
 			availability: "InStock",
 			rating: { value: 4.5, count: 0 },
 		});
@@ -194,6 +201,7 @@ test("productSchema includes aggregateRating only with real reviews", () => {
 			name: "x",
 			url: "https://example.com/products/1",
 			price: 10,
+			priceCurrency: "TWD",
 			availability: "InStock",
 			rating: { value: 4.5, count: 23 },
 		});

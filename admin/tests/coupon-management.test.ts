@@ -5,6 +5,7 @@ import {
 	CampaignStatus,
 	TargetType,
 } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+import { MoneyError } from "@hawkr/api/proto/money";
 import {
 	buildCreateCampaignRequest,
 	type CouponCampaignForm,
@@ -22,6 +23,7 @@ const baseForm: Omit<CouponCampaignForm, "issueLimit"> = {
 	title: "夏日活動",
 	discount: { kind: "percent" as const, percent: "15", maxDiscount: "300" },
 	threshold: "1000",
+	currency: "TWD",
 	targetType: TargetType.DESIGNATED,
 	designatedBuyerIds: "buyer-1\nbuyer-2",
 	startTime: "2026-12-10T09:00",
@@ -68,6 +70,43 @@ test("沒有門檻時送 0 元的同幣別 Money，現金折抵也帶幣別", ()
 	} else {
 		assert.fail("expected cash discount");
 	}
+});
+
+test("平台活動的三個金額都帶活動自己的幣別，沒有幣別時拒絕送出", () => {
+	const request = buildCreateCampaignRequest({
+		...baseForm,
+		currency: "USD",
+		issueLimit: { kind: "unlimited" },
+	});
+	assert.equal(request.campaign?.thresholdAmount?.currencyCode, "USD");
+	if (request.campaign?.discount.case === "percent") {
+		assert.equal(
+			request.campaign.discount.value.maxAmount?.currencyCode,
+			"USD",
+		);
+	} else {
+		assert.fail("expected percent discount");
+	}
+	const cash = buildCreateCampaignRequest({
+		...baseForm,
+		currency: "USD",
+		discount: { kind: "cash", amount: "120" },
+		issueLimit: { kind: "unlimited" },
+	});
+	if (cash.campaign?.discount.case === "cash") {
+		assert.equal(cash.campaign.discount.value.amount?.currencyCode, "USD");
+	} else {
+		assert.fail("expected cash discount");
+	}
+	assert.throws(
+		() =>
+			buildCreateCampaignRequest({
+				...baseForm,
+				currency: undefined,
+				issueLimit: { kind: "unlimited" },
+			}),
+		MoneyError,
+	);
 });
 
 test("顯示把 Money 轉回最小單位，缺值時拒絕", () => {

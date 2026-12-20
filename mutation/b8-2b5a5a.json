@@ -76,10 +76,10 @@
    "id": "admin-collection-save-ignores-loaded-currency",
    "stack": "admin",
    "file": "admin/src/app/admin/collections/collection-layout.ts",
-   "old": "const currency = loadedCurrency ?? DEFAULT_CURRENCY;",
-   "new": "const currency = DEFAULT_CURRENCY;\n\tvoid loadedCurrency;",
+   "old": "\"collection.rule_filter.price_min\",\n\t\t\tcurrency,",
+   "new": "\"collection.rule_filter.price_min\",\n\t\t\t\"TWD\",",
    "test": "tests/collections-layout.test.ts saving a loaded collection sends the price currency it was loaded with",
-   "why": "編輯既有合輯存檔時價格幣別改回 DEFAULT_CURRENCY，不是載入時的幣別"
+   "why": "編輯既有合輯存檔時價格幣別改成寫死的 TWD，不是載入時的幣別"
   }
  ]
 }

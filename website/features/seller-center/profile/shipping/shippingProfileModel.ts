@@ -5,11 +5,7 @@ import {
 	type ShippingZoneMember,
 	type ShippingZoneTemplate,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import {
-	DEFAULT_CURRENCY,
-	formatMoney,
-	minorToMoney,
-} from "@hawkr/api/proto/money";
+import { formatMoney, minorToMoney } from "@hawkr/api/proto/money";
 import { countyByCode, townByCode } from "@hawkr/twaddr/lookup";
 import { minorUnits, minorUnitsOrUndefined } from "@/lib/money/minor-units";
 
@@ -260,11 +256,8 @@ export function profileProblem(draft: ProfileDraft): boolean {
 	);
 }
 
-function money(value: string) {
-	return minorToMoney(DEFAULT_CURRENCY, BigInt(value));
-}
-
-export function toProfileInput(draft: ProfileDraft) {
+export function toProfileInput(draft: ProfileDraft, currency: string) {
+	const money = (value: string) => minorToMoney(currency, BigInt(value));
 	return {
 		...(draft.profileId === "" ? {} : { profileId: draft.profileId }),
 		name: draft.name.trim(),

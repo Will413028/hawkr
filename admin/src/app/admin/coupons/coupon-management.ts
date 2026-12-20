@@ -13,12 +13,12 @@ import {
 	TargetType,
 } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
 import {
-	DEFAULT_CURRENCY,
 	MoneyError,
 	type MoneyValue,
 	minorToMoney,
 	moneyToMinor,
 } from "@hawkr/api/proto/money";
+import { requireCurrency } from "@/lib/currency-choice";
 
 export type CouponCampaignForm = {
 	title: string;
@@ -26,6 +26,7 @@ export type CouponCampaignForm = {
 		| { kind: "cash"; amount: string }
 		| { kind: "percent"; percent: string; maxDiscount: string };
 	threshold: string;
+	currency: string | undefined;
 	targetType: TargetType.ALL | TargetType.DESIGNATED;
 	designatedBuyerIds: string;
 	startTime: string;
@@ -56,15 +57,13 @@ export function isDesignatedTarget(targetType: TargetType | undefined) {
 }
 
 export function buildCreateCampaignRequest(form: CouponCampaignForm) {
+	const currency = requireCurrency(form.currency);
 	const discount =
 		form.discount.kind === "cash"
 			? {
 					case: "cash" as const,
 					value: create(CashDiscountSchema, {
-						amount: minorToMoney(
-							DEFAULT_CURRENCY,
-							BigInt(form.discount.amount),
-						),
+						amount: minorToMoney(currency, BigInt(form.discount.amount)),
 					}),
 				}
 			: {
@@ -72,7 +71,7 @@ export function buildCreateCampaignRequest(form: CouponCampaignForm) {
 					value: create(PercentDiscountSchema, {
 						percent: Number(form.discount.percent),
 						maxAmount: minorToMoney(
-							DEFAULT_CURRENCY,
+							currency,
 							BigInt(form.discount.maxDiscount),
 						),
 					}),
@@ -80,10 +79,7 @@ export function buildCreateCampaignRequest(form: CouponCampaignForm) {
 	const campaign = create(AdminCampaignInputSchema, {
 		title: form.title.trim(),
 		discount,
-		thresholdAmount: minorToMoney(
-			DEFAULT_CURRENCY,
-			BigInt(form.threshold || "0"),
-		),
+		thresholdAmount: minorToMoney(currency, BigInt(form.threshold || "0")),
 		targetType: form.targetType,
 		startTime: timestampFromDate(new Date(form.startTime)),
 		endTime: timestampFromDate(new Date(form.endTime)),

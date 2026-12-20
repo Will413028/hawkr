@@ -66,10 +66,11 @@ func (*GetSessionRequest) Descriptor() ([]byte, []int) {
 }
 
 type GetSessionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Admin         *Admin                 `protobuf:"bytes,1,opt,name=admin,proto3" json:"admin,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	Admin                  *Admin                 `protobuf:"bytes,1,opt,name=admin,proto3" json:"admin,omitempty"`
+	AvailableCurrencyCodes []string               `protobuf:"bytes,2,rep,name=available_currency_codes,json=availableCurrencyCodes,proto3" json:"available_currency_codes,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *GetSessionResponse) Reset() {
@@ -105,6 +106,13 @@ func (*GetSessionResponse) Descriptor() ([]byte, []int) {
 func (x *GetSessionResponse) GetAdmin() *Admin {
 	if x != nil {
 		return x.Admin
+	}
+	return nil
+}
+
+func (x *GetSessionResponse) GetAvailableCurrencyCodes() []string {
+	if x != nil {
+		return x.AvailableCurrencyCodes
 	}
 	return nil
 }
@@ -646,9 +654,10 @@ var File_hawkr_admin_identity_v1alpha1_identity_proto protoreflect.FileDescripto
 const file_hawkr_admin_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"\n" +
 	",hawkr/admin/identity/v1alpha1/identity.proto\x12\x1dhawkr.admin.identity.v1alpha1\x1a&hawkr/identity/v1alpha1/identity.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x13\n" +
-	"\x11GetSessionRequest\"P\n" +
+	"\x11GetSessionRequest\"\x8f\x01\n" +
 	"\x12GetSessionResponse\x12:\n" +
-	"\x05admin\x18\x01 \x01(\v2$.hawkr.admin.identity.v1alpha1.AdminR\x05admin\"7\n" +
+	"\x05admin\x18\x01 \x01(\v2$.hawkr.admin.identity.v1alpha1.AdminR\x05admin\x12=\n" +
+	"\x18available_currency_codes\x18\x02 \x03(\tB\x03\xe0A\x03R\x16availableCurrencyCodes\"7\n" +
 	"\x05Admin\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x19\n" +
 	"\x05email\x18\x02 \x01(\tB\x03\xe0A\x03R\x05email\"\xb0\x01\n" +

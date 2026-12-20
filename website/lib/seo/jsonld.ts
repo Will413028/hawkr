@@ -58,6 +58,8 @@ export interface ProductSchemaInput {
 
 	priceRange?: { low: number; high: number };
 
+	priceCurrency?: string;
+
 	availability?: SchemaAvailability;
 
 	purchasable?: boolean;
@@ -106,20 +108,21 @@ export function productSchema(input: ProductSchemaInput): WithContext<Product> {
 		  }
 		| undefined;
 	const availabilityField = availability === undefined ? {} : { availability };
-	if (input.priceRange) {
+	const priceCurrency = input.priceCurrency;
+	if (priceCurrency !== undefined && input.priceRange) {
 		offers = {
 			"@type": "AggregateOffer" as const,
 			lowPrice: input.priceRange.low,
 			highPrice: input.priceRange.high,
-			priceCurrency: "TWD",
+			priceCurrency,
 			...availabilityField,
 			url: input.url,
 		};
-	} else if (typeof input.price === "number") {
+	} else if (priceCurrency !== undefined && typeof input.price === "number") {
 		offers = {
 			"@type": "Offer" as const,
 			price: input.price,
-			priceCurrency: "TWD",
+			priceCurrency,
 			...availabilityField,
 			url: input.url,
 		};
