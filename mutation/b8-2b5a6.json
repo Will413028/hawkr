@@ -50,7 +50,7 @@
       "stack": "go",
       "file": "backend/internal/httpapi/identity/admin.go",
       "old": "AvailableCurrencyCodes: money.Codes(),",
-      "new": "AvailableCurrencyCodes: []string{},",
+      "new": "AvailableCurrencyCodes: money.Codes()[:0],",
       "test": "internal/httpapi/identity ^TestAdminSessionCarriesThePlatformAcceptedCurrencies$",
       "why": "後台 session 的可用幣別不取平台幣別表"
     },
