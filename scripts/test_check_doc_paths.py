@@ -153,5 +153,35 @@ class CheckDocPathsTest(unittest.TestCase):
             self.errors()
 
 
+    def test_citing_superseded_adr_warns_without_failing(self):
+        self.write("docs/adr/new.md", "# new\n\n| 狀態 | accepted |\n")
+        self.write("docs/adr/old.md", "# old\n\n| 狀態 | superseded by `docs/adr/new.md`（理由） |\n")
+        self.write("backend/docs/modules/m.md", "規則。（ADR `docs/adr/old.md`）\n")
+        self.assertEqual(self.errors(), [])
+        self.assertEqual(cdp.superseded_warnings(self.root), [
+            "backend/docs/modules/m.md:1: docs/adr/old.md is superseded by docs/adr/new.md"])
+
+    def test_superseded_without_parseable_replacement_still_warns(self):
+        self.write("docs/adr/old.md", "# old\n\n| 狀態 | superseded（範圍取消） |\n")
+        self.write("AGENTS.md", "see docs/adr/old.md\n")
+        self.assertEqual(cdp.superseded_warnings(self.root), [
+            "AGENTS.md:1: docs/adr/old.md is superseded"])
+
+    def test_partially_superseded_and_adr_to_adr_citations_do_not_warn(self):
+        self.write("docs/adr/part.md", "# p\n\n| 狀態 | accepted（D2 已 superseded） |\n")
+        self.write("docs/adr/old.md", "# old\n\n| 狀態 | superseded by part.md |\n")
+        self.write("docs/adr/other.md", "見 `docs/adr/old.md`\n")
+        self.write("AGENTS.md", "see `docs/adr/part.md`\n")
+        self.assertEqual(cdp.superseded_warnings(self.root), [])
+
+    def test_main_exit_code_ignores_warnings(self):
+        self.write("docs/adr/old.md", "# old\n\n| 狀態 | superseded |\n")
+        self.write("AGENTS.md", "see `docs/adr/old.md`\n")
+        result = subprocess.run(
+            ["python3", str(Path(__file__).with_name("check-doc-paths.py")), "--root", str(self.root)],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("warning: AGENTS.md:1: docs/adr/old.md is superseded", result.stderr)
+
 if __name__ == "__main__":
     unittest.main()

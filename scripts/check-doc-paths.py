@@ -10,6 +10,8 @@ Rules (docs/README.md is the source of truth):
   first, then the repo root.
 - Markdown links: relative links resolve against the file's directory,
   links starting with "/" against the repo root; both are URL-decoded.
+- A file outside docs/adr/ that cites an ADR whose 狀態 row starts with
+  "superseded" gets a warning naming the replacement; warnings do not fail.
 
 Usage: check-doc-paths.py [--root DIR]
 """
@@ -40,6 +42,10 @@ BASE_ROW = re.compile(r"^\|\s*路徑基準\s*\|\s*`?([^`|\s]+)`?\s*\|", re.M)
 PLACEHOLDER = re.compile(r"YYYY|<|\{|\*|\.\.\.|…|%[sdvq]")
 TEMPLATE_NEXT = set("<{*")
 HEADER_LINES = 20
+ADR_DIR = "docs/adr/"
+ADR_CITE = re.compile(r"(?<![\w\-])docs/adr/([\w.\-]+\.md)")
+STATUS_ROW = re.compile(r"^\|\s*狀態\s*\|\s*([^|]*)\|", re.M)
+REPLACED_BY = re.compile(r"superseded by\s*`?(?:docs/adr/)?([\w.\-]+\.md)")
 
 
 class Tree:
@@ -179,10 +185,56 @@ def run(root: Path) -> list[str]:
     return errors
 
 
+def superseded_adrs(root: Path, files: list[str]) -> dict[str, str]:
+    """Map superseded ADR file name to its replacement name ("" if not parseable)."""
+    out = {}
+    for rel in files:
+        if not rel.startswith(ADR_DIR) or not rel.endswith(".md"):
+            continue
+        try:
+            head = "\n".join((root / rel).read_text(encoding="utf-8").splitlines()[:HEADER_LINES])
+        except (OSError, UnicodeDecodeError):
+            continue
+        m = STATUS_ROW.search(head)
+        if not m or not m.group(1).strip().lower().startswith("superseded"):
+            continue
+        by = REPLACED_BY.search(m.group(1))
+        out[posixpath.basename(rel)] = by.group(1) if by else ""
+    return out
+
+
+def superseded_warnings(root: Path) -> list[str]:
+    files = tracked_files(root)
+    tree = Tree(files)
+    legacy = readme_legacy(root, tree)
+    old = superseded_adrs(root, files)
+    warnings = []
+    if not old:
+        return warnings
+    for rel in files:
+        if rel.startswith(ADR_DIR) or rel in SELF or under(rel, legacy):
+            continue
+        path = root / rel
+        try:
+            if not path.is_file() or path.stat().st_size > MAX_BYTES:
+                continue
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            for name in ADR_CITE.findall(line):
+                if name in old:
+                    by = f" by {ADR_DIR}{old[name]}" if old[name] else ""
+                    warnings.append(f"{rel}:{lineno}: {ADR_DIR}{name} is superseded{by}")
+    return warnings
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
     args = parser.parse_args()
+    for w in superseded_warnings(args.root):
+        print(f"warning: {w}", file=sys.stderr)
     errors = run(args.root)
     for e in errors:
         print(e)
