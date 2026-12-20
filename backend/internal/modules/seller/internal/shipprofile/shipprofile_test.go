@@ -8,22 +8,23 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func rate(amount int64) shipzone.Rate {
-	return shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: amount}
+func rate(option, amount int64) shipzone.Rate {
+	return shipzone.Rate{OptionID: option, Kind: shipzone.RateFlat, Currency: "TWD", Amount: amount, TransitDaysMin: 1, TransitDaysMax: 3}
 }
 
 func zone(name string, members ...shipzone.Member) shipzone.Zone {
-	return shipzone.Zone{Name: name, HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3, Members: members, Rate: rate(60)}
+	return shipzone.Zone{Name: name, Members: members, Rates: []shipzone.Rate{rate(1, 60)}}
 }
 
 func input(zones ...shipzone.Zone) model.ShippingProfileInput {
-	return model.ShippingProfileInput{StoreID: 1, Name: "一般", IsDefault: true, Zones: zones}
+	return model.ShippingProfileInput{StoreID: 1, Name: "一般", IsDefault: true, HandlingDays: 3, Zones: zones}
 }
 
 func fields(err error) map[string]bool {
@@ -73,13 +74,13 @@ func TestValidateRejectsOverlapInsideOneZone(t *testing.T) {
 
 func TestValidateChecksZonesAndRates(t *testing.T) {
 	bad := zone("", shipzone.Member{RegionCode: "tw"})
-	bad.HandlingDays = 8
-	bad.TransitDaysMin, bad.TransitDaysMax = 5, 2
-	bad.Rate = shipzone.Rate{Kind: "WEIGHT", Currency: "USD", Amount: -1, AdditionalItemAmount: 5, FreeShippingThreshold: i64(0)}
-	err := Validate(context.Background(), "TWD", input(bad))
+	bad.Rates = []shipzone.Rate{{OptionID: 1, Kind: "WEIGHT", Currency: "USD", Amount: -1, AdditionalItemAmount: 5, FreeShippingThreshold: i64(0), TransitDaysMin: 5, TransitDaysMax: 2}}
+	in := input(bad)
+	in.HandlingDays = 8
+	err := Validate(context.Background(), "TWD", in)
 	want := []string{
-		"Zones[0].Name", "Zones[0].HandlingDays", "Zones[0].TransitDays", "Zones[0].Members[0]",
-		"Zones[0].Rate.Kind", "Zones[0].Rate.Currency", "Zones[0].Rate.Amount", "Zones[0].Rate.FreeShippingThreshold",
+		"HandlingDays", "Zones[0].Name", "Zones[0].Members[0]",
+		"Zones[0].Rates[0].TransitDays", "Zones[0].Rates[0].Kind", "Zones[0].Rates[0].Currency", "Zones[0].Rates[0].Amount", "Zones[0].Rates[0].FreeShippingThreshold",
 	}
 	got := fields(err)
 	for _, f := range want {
@@ -99,26 +100,46 @@ func TestValidateRuleBoundaries(t *testing.T) {
 		mutate func(*shipzone.Zone)
 		valid  bool
 	}{
-		"處理天數 1":        {func(z *shipzone.Zone) { z.HandlingDays = 1 }, true},
-		"處理天數 7":        {func(z *shipzone.Zone) { z.HandlingDays = 7 }, true},
-		"處理天數 0":        {func(z *shipzone.Zone) { z.HandlingDays = 0 }, false},
-		"處理天數 8":        {func(z *shipzone.Zone) { z.HandlingDays = 8 }, false},
-		"門檻 1":          {func(z *shipzone.Zone) { z.Rate.FreeShippingThreshold = i64(1) }, true},
-		"零運費有門檻":        {func(z *shipzone.Zone) { z.Rate.Amount = 0; z.Rate.FreeShippingThreshold = i64(500) }, false},
-		"零運費沒有門檻":       {func(z *shipzone.Zone) { z.Rate.Amount = 0 }, true},
-		"固定運費不能設每多一件":   {func(z *shipzone.Zone) { z.Rate.AdditionalItemAmount = 5 }, false},
-		"按件數可設每多一件":     {func(z *shipzone.Zone) { z.Rate.Kind = shipzone.RatePerItem; z.Rate.AdditionalItemAmount = 5 }, true},
-		"運送天數 1 到 90":   {func(z *shipzone.Zone) { z.TransitDaysMax = 90 }, true},
-		"運送天數上限 91":     {func(z *shipzone.Zone) { z.TransitDaysMax = 91 }, false},
+		"門檻 1":          {func(z *shipzone.Zone) { z.Rates[0].FreeShippingThreshold = i64(1) }, true},
+		"零運費有門檻":        {func(z *shipzone.Zone) { z.Rates[0].Amount = 0; z.Rates[0].FreeShippingThreshold = i64(500) }, false},
+		"零運費沒有門檻":       {func(z *shipzone.Zone) { z.Rates[0].Amount = 0 }, true},
+		"固定運費不能設每多一件":   {func(z *shipzone.Zone) { z.Rates[0].AdditionalItemAmount = 5 }, false},
+		"按件數可設每多一件":     {func(z *shipzone.Zone) { z.Rates[0].Kind = shipzone.RatePerItem; z.Rates[0].AdditionalItemAmount = 5 }, true},
+		"運送天數 1 到 90":   {func(z *shipzone.Zone) { z.Rates[0].TransitDaysMax = 90 }, true},
+		"運送天數上限 91":     {func(z *shipzone.Zone) { z.Rates[0].TransitDaysMax = 91 }, false},
 		"一般區域沒有成員":      {func(z *shipzone.Zone) { z.Members = nil }, false},
 		"locality 沒有縣市": {func(z *shipzone.Zone) { z.Members = []shipzone.Member{{RegionCode: "TW", Locality: "10014160"}} }, false},
 		"其他地區帶成員":       {func(z *shipzone.Zone) { z.IsRestOfWorld = true }, false},
 		"其他地區沒有成員":      {func(z *shipzone.Zone) { z.IsRestOfWorld = true; z.Members = nil }, true},
-		"運費超過上限":        {func(z *shipzone.Zone) { z.Rate.Amount = model.MaxShippingAmount + 1 }, false},
-		"運費剛好上限":        {func(z *shipzone.Zone) { z.Rate.Amount = model.MaxShippingAmount }, true},
+		"運費超過上限":        {func(z *shipzone.Zone) { z.Rates[0].Amount = model.MaxShippingAmount + 1 }, false},
+		"運費剛好上限":        {func(z *shipzone.Zone) { z.Rates[0].Amount = model.MaxShippingAmount }, true},
+		"區域沒有任何費率":      {func(z *shipzone.Zone) { z.Rates = nil }, false},
+		"同一選項出現兩次":      {func(z *shipzone.Zone) { z.Rates = append(z.Rates, rate(1, 80)) }, false},
+		"兩個不同選項":        {func(z *shipzone.Zone) { z.Rates = append(z.Rates, rate(2, 150)) }, true},
+		"選項代號為 0":       {func(z *shipzone.Zone) { z.Rates[0].OptionID = 0 }, false},
+		"一個區域 10 個選項":   {func(z *shipzone.Zone) { z.Rates = manyRates(model.MaxRatesPerZone) }, true},
+		"一個區域 11 個選項":   {func(z *shipzone.Zone) { z.Rates = manyRates(model.MaxRatesPerZone + 1) }, false},
 	} {
 		if err := ok(c.mutate); (err == nil) != c.valid {
 			t.Errorf("%s：err = %v，預期合法 = %v", name, err, c.valid)
+		}
+	}
+}
+
+func manyRates(n int) []shipzone.Rate {
+	out := make([]shipzone.Rate, n)
+	for i := range out {
+		out[i] = rate(int64(i+1), 60)
+	}
+	return out
+}
+
+func TestValidateHandlingDaysLiveOnTheProfile(t *testing.T) {
+	for days, valid := range map[int32]bool{0: false, 1: true, 7: true, 8: false} {
+		in := input(zone("本島", shipzone.Member{RegionCode: "TW"}))
+		in.HandlingDays = days
+		if err := Validate(context.Background(), "TWD", in); (err == nil) != valid {
+			t.Errorf("處理天數 %d：err = %v，預期合法 = %v", days, err, valid)
 		}
 	}
 }
@@ -164,29 +185,117 @@ func TestGroupLinesUsesTheDefaultProfileWhenAProductHasNone(t *testing.T) {
 	}
 }
 
-func TestPriceProfilesAddsEveryProfile(t *testing.T) {
-	tw := shipzone.Member{RegionCode: "TW"}
-	a := profileOf(1, shipzone.Zone{ID: 11, Name: "本島", Members: []shipzone.Member{tw}, Rate: rate(60), HandlingDays: 2, TransitDaysMin: 1, TransitDaysMax: 3})
-	b := profileOf(2, shipzone.Zone{ID: 21, Name: "大件", Members: []shipzone.Member{tw}, Rate: rate(300), HandlingDays: 5, TransitDaysMin: 2, TransitDaysMax: 4})
-	got, err := priceProfiles(uitext.ZhTW, []model.ShippingProfile{b, a}, map[int64]*group{1: {1, 100}, 2: {1, 900}}, postaladdr.Address{RegionCode: "TW"})
+func options(names ...string) []store.StoreShippingOptionsRow {
+	out := make([]store.StoreShippingOptionsRow, len(names))
+	for i, n := range names {
+		out[i] = store.StoreShippingOptionsRow{OptionID: int64(i + 1), Name: n}
+	}
+	return out
+}
+
+func rateWith(option, amount int64, transit int32) shipzone.Rate {
+	r := rate(option, amount)
+	r.TransitDaysMax = transit
+	return r
+}
+
+func zoneWith(id int64, rates ...shipzone.Rate) shipzone.Zone {
+	return shipzone.Zone{ID: id, Name: "本島", Members: []shipzone.Member{{RegionCode: "TW"}}, Rates: rates}
+}
+
+func profileWith(id, days int64, z shipzone.Zone) model.ShippingProfile {
+	p := profileOf(id, z)
+	p.HandlingDays = int32(days)
+	return p
+}
+
+func price(t *testing.T, opts []store.StoreShippingOptionsRow, profiles ...model.ShippingProfile) model.ShippingQuote {
+	t.Helper()
+	groups := map[int64]*group{}
+	for _, p := range profiles {
+		groups[p.ID] = &group{1, 100}
+	}
+	got, err := priceProfiles(uitext.ZhTW, profiles, groups, postaladdr.Address{RegionCode: "TW"}, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Total != 360 || got.Currency != "TWD" || len(got.Profiles) != 2 {
+	return got
+}
+
+func TestPriceProfilesReturnsEveryOptionOfASingleProfile(t *testing.T) {
+	a := profileWith(1, 2, zoneWith(11, rate(1, 60), rateWith(2, 150, 1)))
+	got := price(t, options("標準運費", "快遞"), a)
+	if len(got.Options) != 2 || got.Currency != "TWD" || got.HandlingDays != 2 {
 		t.Fatalf("quote = %+v", got)
 	}
-	if first := got.Profiles[0]; first.ProfileID != 1 || first.Fee != 60 || first.ProfileVersion != 11 || first.HandlingDays != 2 || first.TransitDaysMax != 3 {
-		t.Fatalf("第一個：%+v", first)
+	if o := got.Options[0]; o.Handle != "1" || o.Name != "標準運費" || o.Fee != 60 || o.Combined || o.Profiles[0].ProfileVersion != 11 || o.Profiles[0].TransitDaysMax != 3 {
+		t.Fatalf("第一個：%+v", o)
 	}
-	if second := got.Profiles[1]; second.ProfileID != 2 || second.Fee != 300 {
-		t.Fatalf("第二個：%+v", second)
+	if o := got.Options[1]; o.Handle != "2" || o.Name != "快遞" || o.Fee != 150 || o.Profiles[0].TransitDaysMax != 1 {
+		t.Fatalf("第二個：%+v", o)
+	}
+}
+
+func TestPriceProfilesMergesProfilesByOptionIDAndAddsTheFees(t *testing.T) {
+	a := profileWith(1, 2, zoneWith(11, rate(1, 60), rate(2, 150)))
+	b := profileWith(2, 5, zoneWith(21, rate(2, 400), rate(1, 300)))
+	got := price(t, options("標準運費", "快遞"), b, a)
+	if len(got.Options) != 2 || got.Options[0].Fee != 360 || got.Options[1].Fee != 550 {
+		t.Fatalf("要依 option_id 相加：%+v", got.Options)
+	}
+	if first := got.Options[0].Profiles; len(first) != 2 || first[0].ProfileID != 1 || first[0].Fee != 60 || first[1].ProfileID != 2 || first[1].Fee != 300 {
+		t.Fatalf("各設定檔的明細：%+v", first)
+	}
+}
+
+func TestPriceProfilesListsOnlyTheOptionsEveryProfileOffers(t *testing.T) {
+	a := profileWith(1, 2, zoneWith(11, rate(1, 60), rate(2, 150)))
+	b := profileWith(2, 2, zoneWith(21, rate(2, 400), rate(3, 50)))
+	got := price(t, options("標準運費", "快遞", "超商"), a, b)
+	if len(got.Options) != 1 || got.Options[0].Handle != "2" || got.Options[0].Fee != 550 {
+		t.Fatalf("只列共同選項：%+v", got.Options)
+	}
+}
+
+func TestPriceProfilesSynthesizesACombinedOptionWhenNoOptionIsShared(t *testing.T) {
+	a := profileWith(1, 2, zoneWith(11, rate(1, 60), rate(2, 150)))
+	b := profileWith(2, 2, zoneWith(21, rate(3, 400), rate(4, 300)))
+	got := price(t, options("標準運費", "快遞", "超商", "宅配"), a, b)
+	if len(got.Options) != 1 {
+		t.Fatalf("options = %+v", got.Options)
+	}
+	c := got.Options[0]
+	if !c.Combined || c.Handle != model.CombinedOptionHandle || c.OptionID != 0 || c.Fee != 360 || c.Name != "標準運費" {
+		t.Fatalf("合成選項：%+v", c)
+	}
+	if len(c.Profiles) != 2 || c.Profiles[0].OptionID != 1 || c.Profiles[1].OptionID != 4 {
+		t.Fatalf("各設定檔取最便宜的：%+v", c.Profiles)
+	}
+}
+
+func TestPriceProfilesTakesTheLargestHandlingDays(t *testing.T) {
+	a := profileWith(1, 2, zoneWith(11, rate(1, 60)))
+	b := profileWith(2, 6, zoneWith(21, rate(1, 60)))
+	c := profileWith(3, 4, zoneWith(31, rate(1, 60)))
+	if got := price(t, options("標準運費"), a, b, c); got.HandlingDays != 6 {
+		t.Fatalf("處理天數取最大：%d", got.HandlingDays)
+	}
+}
+
+func TestPriceProfilesAppliesTheFreeShippingThresholdOfEachRate(t *testing.T) {
+	free := rate(1, 60)
+	free.FreeShippingThreshold = i64(100)
+	a := profileWith(1, 2, zoneWith(11, free, rate(2, 150)))
+	got := price(t, options("標準運費", "快遞"), a)
+	if got.Options[0].Fee != 0 || got.Options[0].Profiles[0].FreeShippingRemaining == nil || got.Options[1].Fee != 150 || got.Options[1].Profiles[0].FreeShippingRemaining != nil {
+		t.Fatalf("門檻只套用在自己的選項：%+v", got.Options)
 	}
 }
 
 func TestPriceProfilesFailsWhenAnyProfileDoesNotServeTheDestination(t *testing.T) {
-	a := profileOf(1, shipzone.Zone{ID: 11, Members: []shipzone.Member{{RegionCode: "TW"}}, Rate: rate(60)})
-	b := profileOf(2, shipzone.Zone{ID: 21, Members: []shipzone.Member{{RegionCode: "JP"}}, Rate: rate(60)})
-	_, err := priceProfiles(uitext.ZhTW, []model.ShippingProfile{a, b}, map[int64]*group{1: {1, 100}, 2: {1, 100}}, postaladdr.Address{RegionCode: "TW"})
+	a := profileOf(1, shipzone.Zone{ID: 11, Members: []shipzone.Member{{RegionCode: "TW"}}, Rates: []shipzone.Rate{rate(1, 60)}})
+	b := profileOf(2, shipzone.Zone{ID: 21, Members: []shipzone.Member{{RegionCode: "JP"}}, Rates: []shipzone.Rate{rate(1, 60)}})
+	_, err := priceProfiles(uitext.ZhTW, []model.ShippingProfile{a, b}, map[int64]*group{1: {1, 100}, 2: {1, 100}}, postaladdr.Address{RegionCode: "TW"}, options("標準運費"))
 	var e *apperr.Error
 	errors.As(err, &e)
 	if e == nil || e.Reason != apperr.ReasonDestinationNotServed {
@@ -194,17 +303,32 @@ func TestPriceProfilesFailsWhenAnyProfileDoesNotServeTheDestination(t *testing.T
 	}
 }
 
-func TestSameContentIgnoresMemberOrderAndIDs(t *testing.T) {
+func TestSameContentIgnoresMemberOrderRateOrderAndIDs(t *testing.T) {
 	m1, m2 := shipzone.Member{RegionCode: "TW", AdministrativeArea: "10016"}, shipzone.Member{RegionCode: "TW", AdministrativeArea: "09020"}
-	cur := model.ShippingProfile{Profile: shipzone.Profile{ID: 5, Name: "一般", IsDefault: true, Zones: []shipzone.Zone{{ID: 9, Name: "離島", Members: []shipzone.Member{m1, m2}, Rate: rate(60), HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3}}}}
-	same := input(shipzone.Zone{Name: "離島", Members: []shipzone.Member{m2, m1}, Rate: rate(60), HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3})
+	cur := model.ShippingProfile{Profile: shipzone.Profile{ID: 5, Name: "一般", IsDefault: true, HandlingDays: 3, Zones: []shipzone.Zone{{ID: 9, Name: "離島", Members: []shipzone.Member{m1, m2}, Rates: []shipzone.Rate{rate(1, 60), rate(2, 150)}}}}}
+	same := input(shipzone.Zone{Name: "離島", Members: []shipzone.Member{m2, m1}, Rates: []shipzone.Rate{rate(2, 150), rate(1, 60)}})
 	same.Name = "一般"
 	if !sameContent(cur, same) {
-		t.Fatal("成員順序與 ID 不算內容差異")
+		t.Fatal("成員順序、費率順序與 ID 不算內容差異")
 	}
 	changed := same
-	changed.Zones = []shipzone.Zone{{Name: "離島", Members: []shipzone.Member{m2, m1}, Rate: rate(61), HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3}}
+	changed.Zones = []shipzone.Zone{{Name: "離島", Members: []shipzone.Member{m2, m1}, Rates: []shipzone.Rate{rate(2, 150), rate(1, 61)}}}
 	if sameContent(cur, changed) {
 		t.Fatal("運費不同要算有變更")
+	}
+	days := same
+	days.HandlingDays = 4
+	if sameContent(cur, days) {
+		t.Fatal("處理天數不同要算有變更")
+	}
+}
+
+func TestPriceProfilesFailsInsteadOfPanickingWhenAnOfferedOptionIsGone(t *testing.T) {
+	a := profileWith(1, 2, zoneWith(11, rate(1, 60)))
+	b := profileWith(2, 2, zoneWith(21, rate(2, 90)))
+	groups := map[int64]*group{1: {1, 100}, 2: {1, 100}}
+	_, err := priceProfiles(uitext.ZhTW, []model.ShippingProfile{a, b}, groups, postaladdr.Address{RegionCode: "TW"}, nil)
+	if err == nil {
+		t.Fatal("選項清單讀到時已被刪光，要回錯誤")
 	}
 }

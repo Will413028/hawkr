@@ -1,8 +1,11 @@
 import { create } from "@bufbuild/protobuf";
 import { createRouterTransport } from "@connectrpc/connect";
 import {
+	CreateMyShippingOptionResponseSchema,
 	CreateMyShippingProfileResponseSchema,
+	ListMyShippingOptionsResponseSchema,
 	SellerAppService,
+	ShippingOptionSchema,
 	ShippingProfileSchema,
 	UpdateMyShippingProfileResponseSchema,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
@@ -13,6 +16,27 @@ function repoWithCalls() {
 	const calls: string[] = [];
 	const transport = createRouterTransport(({ service }) => {
 		service(SellerAppService, {
+			listMyShippingOptions() {
+				calls.push("listOptions");
+				return create(ListMyShippingOptionsResponseSchema, {
+					options: [
+						create(ShippingOptionSchema, { optionId: "1", name: "標準運費" }),
+					],
+				});
+			},
+			createMyShippingOption(req) {
+				calls.push(`createOption:${req.option?.name}`);
+				return create(CreateMyShippingOptionResponseSchema, {
+					option: create(ShippingOptionSchema, {
+						optionId: "2",
+						name: req.option?.name ?? "",
+					}),
+				});
+			},
+			deleteMyShippingOption(req) {
+				calls.push(`removeOption:${req.optionId}:${req.etag}`);
+				return {};
+			},
 			createMyShippingProfile(req) {
 				calls.push(`create:${req.profile?.name}:${req.profile?.etag}`);
 				return create(CreateMyShippingProfileResponseSchema, {
@@ -55,5 +79,17 @@ describe("shipping profile repo", () => {
 		});
 		expect(calls).toEqual(["update:7:1"]);
 		expect(saved.etag).toBe("2");
+	});
+
+	it("lists, creates and deletes shipping options", async () => {
+		const { calls, repo } = repoWithCalls();
+		expect((await repo.listOptions()).map((o) => o.name)).toEqual(["標準運費"]);
+		expect((await repo.createOption({ name: "快遞" })).optionId).toBe("2");
+		await repo.removeOption("2", "5");
+		expect(calls).toEqual([
+			"listOptions",
+			"createOption:快遞",
+			"removeOption:2:5",
+		]);
 	});
 });

@@ -15,6 +15,7 @@ import {
 	couponMethod,
 	fulfillConnect,
 	GET_MY_SHIPPING_PROFILE_URL,
+	LIST_MY_SHIPPING_OPTIONS_URL,
 	LIST_MY_SHIPPING_PROFILES_URL,
 	LIST_SHIPPING_ZONE_TEMPLATES_URL,
 	type MockStore,
@@ -477,20 +478,23 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				isDefault: true,
 				etag: "1",
 				productCount: 0,
+				handlingDays: 3,
 				zones: [
 					{
 						name: "台灣",
 						isRestOfWorld: false,
-						handlingDays: 3,
-						transitDaysMin: 1,
-						transitDaysMax: 3,
 						members: [
 							{ regionCode: "TW", administrativeArea: "", locality: "" },
 						],
-						rate: {
-							kind: "SHIPPING_RATE_KIND_FLAT",
-							amount: { currencyCode: "TWD", units: "60" },
-						},
+						rates: [
+							{
+								optionId: "1",
+								kind: "SHIPPING_RATE_KIND_FLAT",
+								amount: { currencyCode: "TWD", units: "60" },
+								transitDaysMin: 1,
+								transitDaysMax: 3,
+							},
+						],
 					},
 				],
 			};
@@ -500,6 +504,13 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 			await page.route(LIST_MY_SHIPPING_PROFILES_URL, (route) =>
 				fulfillConnect(route, { profiles: [profile] }),
 			);
+			await page.route(LIST_MY_SHIPPING_OPTIONS_URL, (route) =>
+				fulfillConnect(route, {
+					options: [
+						{ optionId: "1", name: "標準運費", etag: "1", zoneCount: 1 },
+					],
+				}),
+			);
 			await page.route(LIST_SHIPPING_ZONE_TEMPLATES_URL, (route) =>
 				fulfillConnect(route, { templates: [] }),
 			);
@@ -508,6 +519,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		async assertVisible(page) {
 			await assertHeading(page, "路由測試運送設定檔");
 			await assertText(page, "台灣");
+			await assertText(page, "標準運費");
 		},
 	},
 	{

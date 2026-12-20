@@ -22,3 +22,10 @@ type CartCartLine struct {
 	Quantity  int32
 	CreatedAt time.Time
 }
+
+type CartCartShippingSelection struct {
+	BuyerID   int64
+	StoreID   int64
+	OptionID  *int64
+	UpdatedAt time.Time
+}

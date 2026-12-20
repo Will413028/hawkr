@@ -10,6 +10,7 @@ import { BackLink } from "@/components/shared/BackLink";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { Dropdown } from "@/components/ui/Dropdown";
 import { Input } from "@/components/ui/Input";
 import { Switch } from "@/components/ui/Switch";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
@@ -21,18 +22,23 @@ import { useShippingProfileRepo } from "@/lib/seller-data/scope";
 import { useStoreCurrency } from "@/lib/seller-data/useStoreCurrency";
 import {
 	blankProfile,
+	blankRate,
 	blankZone,
 	draftFromProfile,
+	handlingDaysProblem,
+	MAX_HANDLING_DAYS,
 	type MemberDraft,
 	memberLabel,
 	type ProfileDraft,
 	profileProblem,
 	profileServerErrors,
+	type RateDraft,
+	rateServerErrors,
+	rateText,
 	toProfileInput,
 	withLatestEtag,
 	type ZoneDraft,
 	zoneFromTemplate,
-	zoneRateText,
 	zoneServerErrors,
 } from "./shippingProfileModel";
 import ZoneDialog, { useRegionName } from "./ZoneDialog";
@@ -63,6 +69,11 @@ export default function ShippingProfileEditorClient({
 		queryFn: () => repo.list(),
 		staleTime: 30_000,
 	});
+	const optionsQuery = useQuery({
+		queryKey: queryKeys.seller.shippingOptions(identity),
+		queryFn: () => repo.listOptions(),
+		staleTime: 30_000,
+	});
 	const templateQuery = useQuery({
 		queryKey: queryKeys.seller.shippingZoneTemplates(identity),
 		queryFn: () => repo.templates(),
@@ -88,21 +99,40 @@ export default function ShippingProfileEditorClient({
 			if (profileQuery.data) setDraft(draftFromProfile(profileQuery.data));
 			return;
 		}
-		if (listQuery.data) {
+		const firstOption = optionsQuery.data?.[0];
+		if (listQuery.data && firstOption) {
 			setDraft(
-				blankProfile("", t("defaultZoneName"), listQuery.data.length === 0),
+				blankProfile(
+					"",
+					t("defaultZoneName"),
+					listQuery.data.length === 0,
+					firstOption.optionId,
+				),
 			);
 		}
-	}, [draft, profileId, profileQuery.data, listQuery.data, t]);
+	}, [
+		draft,
+		profileId,
+		profileQuery.data,
+		listQuery.data,
+		optionsQuery.data,
+		t,
+	]);
 
 	const loadError =
 		profileQuery.error ??
 		listQuery.error ??
+		optionsQuery.error ??
 		storeCurrency.error ??
 		(currency !== undefined && !isWholeUnitCurrency(currency)
 			? new MoneyError("store currency cannot be edited as whole units")
 			: null);
-	if (draft === null || currency === undefined || loadError) {
+	if (
+		draft === null ||
+		currency === undefined ||
+		optionsQuery.data === undefined ||
+		loadError
+	) {
 		return (
 			<SellerPageShell
 				title={
@@ -116,6 +146,7 @@ export default function ShippingProfileEditorClient({
 							onClick={() => {
 								void profileQuery.refetch();
 								void listQuery.refetch();
+								void optionsQuery.refetch();
 								void storeCurrency.refetch();
 							}}
 						>
@@ -129,6 +160,10 @@ export default function ShippingProfileEditorClient({
 		);
 	}
 
+	const options = optionsQuery.data;
+	const optionName = (optionId: string) =>
+		options.find((o) => o.optionId === optionId)?.name ?? "";
+	const firstOptionId = options[0]?.optionId ?? "";
 	const isNew = draft.profileId === "";
 	const regularZones = draft.zones.filter((z) => !z.isRestOfWorld);
 	const restOfWorld = draft.zones.find((z) => z.isRestOfWorld);
@@ -161,12 +196,21 @@ export default function ShippingProfileEditorClient({
 		);
 	};
 
-	const rateText = (zone: ZoneDraft) =>
-		zoneRateText(zone, currency, {
-			perItem: (values) => t("zoneCard.perItem", values),
-			flat: (values) => t("zoneCard.flat", values),
-			freeAbove: (values) => t("zoneCard.freeAbove", values),
+	const rateLine = (rate: RateDraft) =>
+		t("zoneCard.rateLine", {
+			name: optionName(rate.optionId),
+			rate: rateText(rate, currency, {
+				perItem: (values) => t("zoneCard.perItem", values),
+				flat: (values) => t("zoneCard.flat", values),
+				freeAbove: (values) => t("zoneCard.freeAbove", values),
+			}),
+			min: rate.transitDaysMin,
+			max: rate.transitDaysMax,
 		});
+	const dayItems = Array.from({ length: MAX_HANDLING_DAYS }, (_, index) => ({
+		value: String(index + 1),
+		label: t("editor.workingDays", { days: index + 1 }),
+	}));
 
 	const submit = async () => {
 		setFieldErrors({});
@@ -278,14 +322,13 @@ export default function ShippingProfileEditorClient({
 							.join(t("zoneCard.separator"))}
 					</p>
 				)}
-				<p className="m-0 text-sm">{rateText(zone)}</p>
-				<p className="m-0 text-sm">
-					{t("zoneCard.times", {
-						handling: zone.handlingDays,
-						min: zone.transitDaysMin,
-						max: zone.transitDaysMax,
-					})}
-				</p>
+				<ul className="m-0 flex list-none flex-col gap-1 p-0">
+					{zone.rates.map((rate) => (
+						<li key={rate.optionId} className="text-sm">
+							{rateLine(rate)}
+						</li>
+					))}
+				</ul>
 				{message ? <p role="alert">{message}</p> : null}
 			</li>
 		);
@@ -304,6 +347,18 @@ export default function ShippingProfileEditorClient({
 					onChange={(event) => update({ name: event.target.value })}
 					isInvalid={Boolean(server.name)}
 					errorMessage={server.name}
+				/>
+				<Dropdown
+					label={t("editor.handlingDays")}
+					variant="bordered"
+					value={draft.handlingDays}
+					onChange={(value) => update({ handlingDays: value })}
+					items={dayItems}
+					isInvalid={
+						handlingDaysProblem(draft.handlingDays) ||
+						Boolean(server.handlingDays)
+					}
+					errorMessage={server.handlingDays}
 				/>
 				<div className="flex items-center gap-3">
 					<Switch
@@ -328,7 +383,9 @@ export default function ShippingProfileEditorClient({
 					<Button
 						variant="bordered"
 						color="default"
-						onClick={() => setDialog(blankZone())}
+						onClick={() =>
+							setDialog(blankZone({ rates: [blankRate(firstOptionId)] }))
+						}
 					>
 						{t("editor.addZone")}
 					</Button>
@@ -339,7 +396,11 @@ export default function ShippingProfileEditorClient({
 							color="default"
 							onClick={() =>
 								setDialog(
-									zoneFromTemplate(template, t(`template.${template.key}`)),
+									zoneFromTemplate(
+										template,
+										t(`template.${template.key}`),
+										firstOptionId,
+									),
 								)
 							}
 						>
@@ -386,11 +447,19 @@ export default function ShippingProfileEditorClient({
 				<ZoneDialog
 					open
 					zone={dialog}
+					options={options}
 					otherMembers={otherMembers}
 					serverErrors={zoneServerErrors(
 						fieldErrors,
 						draft.zones.findIndex((z) => z.key === dialog.key),
 					)}
+					rateServerErrors={(rateIndex) =>
+						rateServerErrors(
+							fieldErrors,
+							draft.zones.findIndex((z) => z.key === dialog.key),
+							rateIndex,
+						)
+					}
 					onSave={saveZone}
 					onClose={() => setDialog(null)}
 				/>

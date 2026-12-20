@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/cart/v1alpha1/cart.proto.
  */
 export const file_hawkr_cart_v1alpha1_cart: GenFile = /*@__PURE__*/
-  fileDesc("Ch5oYXdrci9jYXJ0L3YxYWxwaGExL2NhcnQucHJvdG8SE2hhd2tyLmNhcnQudjFhbHBoYTEiMgoOR2V0Q2FydFJlcXVlc3QSIAoQc2VsZWN0ZWRfc2t1X2lkcxgBIAMoCUIGkrUYAghkIjoKD0dldENhcnRSZXNwb25zZRInCgRjYXJ0GAEgASgLMhkuaGF3a3IuY2FydC52MWFscGhhMS5DYXJ0IkAKEkFkZENhcnRJdGVtUmVxdWVzdBITCgZza3VfaWQYASABKAlCA+BBAhIVCghxdWFudGl0eRgCIAEoBUID4EECIj4KE0FkZENhcnRJdGVtUmVzcG9uc2USJwoEY2FydBgBIAEoCzIZLmhhd2tyLmNhcnQudjFhbHBoYTEuQ2FydCJLCh1VcGRhdGVDYXJ0SXRlbVF1YW50aXR5UmVxdWVzdBITCgZza3VfaWQYASABKAlCA+BBAhIVCghxdWFudGl0eRgCIAEoBUID4EECIkkKHlVwZGF0ZUNhcnRJdGVtUXVhbnRpdHlSZXNwb25zZRInCgRjYXJ0GAEgASgLMhkuaGF3a3IuY2FydC52MWFscGhhMS5DYXJ0IjQKFlJlbW92ZUNhcnRJdGVtc1JlcXVlc3QSGgoHc2t1X2lkcxgBIAMoCUIJ4EECkrUYAghkIkIKF1JlbW92ZUNhcnRJdGVtc1Jlc3BvbnNlEicKBGNhcnQYASABKAsyGS5oYXdrci5jYXJ0LnYxYWxwaGExLkNhcnQipgEKBENhcnQSOAoGZ3JvdXBzGAEgAygLMiMuaGF3a3IuY2FydC52MWFscGhhMS5DYXJ0U3RvcmVHcm91cEID4EEDEhsKDnRvdGFsX3F1YW50aXR5GAIgASgFQgPgQQMSRwoUc2hpcHBpbmdfZGVzdGluYXRpb24YAyABKAsyJC5oYXdrci5jb21tb24udjFhbHBoYTEuUG9zdGFsQWRkcmVzc0ID4EEDIvkBCg5DYXJ0U3RvcmVHcm91cBI0CgVzdG9yZRgBIAEoCzIgLmhhd2tyLmNvbW1vbi52MWFscGhhMS5TdG9yZUNhcmRCA+BBAxIxCgVsaW5lcxgCIAMoCzIdLmhhd2tyLmNhcnQudjFhbHBoYTEuQ2FydExpbmVCA+BBAxIyChFzZWxlY3RlZF9zdWJ0b3RhbBgDIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSSgoUc2hpcHBpbmdfZmVlX3ByZXZpZXcYBCABKAsyJy5oYXdrci5jYXJ0LnYxYWxwaGExLlNoaXBwaW5nRmVlUHJldmlld0ID4EEDIo0BChJTaGlwcGluZ0ZlZVByZXZpZXcSJAoGYW1vdW50GAEgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlIABIYCg5ub3RfY29uZmlndXJlZBgCIAEoCEgAEhoKEGFkZHJlc3NfcmVxdWlyZWQYAyABKAhIABIUCgpub3Rfc2VydmVkGAQgASgISABCBQoDZmVlIs4DCghDYXJ0TGluZRITCgZza3VfaWQYASABKAlCA+BBAxIXCgpwcm9kdWN0X2lkGAIgASgJQgPgQQMSEgoFdGl0bGUYAyABKAlCA+BBAxIVCghza3VfbmFtZRgEIAEoCUID4EEDEjAKBWltYWdlGAUgASgLMhwuaGF3a3IuY29tbW9uLnYxYWxwaGExLkltYWdlQgPgQQMSJgoFcHJpY2UYBiABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEjEKEGNvbXBhcmVfYXRfcHJpY2UYByABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEhUKCHF1YW50aXR5GAggASgFQgPgQQMSHwoSYXZhaWxhYmxlX3F1YW50aXR5GAkgASgFQgPgQQMSSAoOdW5hdmFpbGFiaWxpdHkYCiABKAsyKy5oYXdrci5jYXJ0LnYxYWxwaGExLkNhcnRMaW5lVW5hdmFpbGFiaWxpdHlCA+BBAxIZCgxtYXhfcXVhbnRpdHkYCyABKAVCA+BBAxI/ChRtYXhfcXVhbnRpdHlfbWVzc2FnZRgMIAEoCzIcLmdvb2dsZS5ycGMuTG9jYWxpemVkTWVzc2FnZUID4EEDIpEBChZDYXJ0TGluZVVuYXZhaWxhYmlsaXR5EkMKBnJlYXNvbhgBIAEoDjIuLmhhd2tyLmNhcnQudjFhbHBoYTEuQ2FydExpbmVVbmF2YWlsYWJsZVJlYXNvbkID4EEDEjIKB21lc3NhZ2UYAiABKAsyHC5nb29nbGUucnBjLkxvY2FsaXplZE1lc3NhZ2VCA+BBAyrfAQoZQ2FydExpbmVVbmF2YWlsYWJsZVJlYXNvbhIsCihDQVJUX0xJTkVfVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASMAosQ0FSVF9MSU5FX1VOQVZBSUxBQkxFX1JFQVNPTl9OT1RfUFVSQ0hBU0FCTEUQARItCilDQVJUX0xJTkVfVU5BVkFJTEFCTEVfUkVBU09OX09VVF9PRl9TVE9DSxACEjMKL0NBUlRfTElORV9VTkFWQUlMQUJMRV9SRUFTT05fSU5TVUZGSUNJRU5UX1NUT0NLEAMyyQMKDkNhcnRBcHBTZXJ2aWNlElkKB0dldENhcnQSIy5oYXdrci5jYXJ0LnYxYWxwaGExLkdldENhcnRSZXF1ZXN0GiQuaGF3a3IuY2FydC52MWFscGhhMS5HZXRDYXJ0UmVzcG9uc2UiA5ACARJgCgtBZGRDYXJ0SXRlbRInLmhhd2tyLmNhcnQudjFhbHBoYTEuQWRkQ2FydEl0ZW1SZXF1ZXN0GiguaGF3a3IuY2FydC52MWFscGhhMS5BZGRDYXJ0SXRlbVJlc3BvbnNlEoYBChZVcGRhdGVDYXJ0SXRlbVF1YW50aXR5EjIuaGF3a3IuY2FydC52MWFscGhhMS5VcGRhdGVDYXJ0SXRlbVF1YW50aXR5UmVxdWVzdBozLmhhd2tyLmNhcnQudjFhbHBoYTEuVXBkYXRlQ2FydEl0ZW1RdWFudGl0eVJlc3BvbnNlIgOQAgIScQoPUmVtb3ZlQ2FydEl0ZW1zEisuaGF3a3IuY2FydC52MWFscGhhMS5SZW1vdmVDYXJ0SXRlbXNSZXF1ZXN0GiwuaGF3a3IuY2FydC52MWFscGhhMS5SZW1vdmVDYXJ0SXRlbXNSZXNwb25zZSIDkAICYgZwcm90bzM", [file_google_api_field_behavior, file_google_rpc_error_details, file_google_type_money, file_hawkr_common_v1alpha1_image, file_hawkr_common_v1alpha1_limits, file_hawkr_common_v1alpha1_postal_address, file_hawkr_common_v1alpha1_store_card]);
+  fileDesc("Ch5oYXdrci9jYXJ0L3YxYWxwaGExL2NhcnQucHJvdG8SE2hhd2tyLmNhcnQudjFhbHBoYTEiMgoOR2V0Q2FydFJlcXVlc3QSIAoQc2VsZWN0ZWRfc2t1X2lkcxgBIAMoCUIGkrUYAghkIjoKD0dldENhcnRSZXNwb25zZRInCgRjYXJ0GAEgASgLMhkuaGF3a3IuY2FydC52MWFscGhhMS5DYXJ0IkAKEkFkZENhcnRJdGVtUmVxdWVzdBITCgZza3VfaWQYASABKAlCA+BBAhIVCghxdWFudGl0eRgCIAEoBUID4EECIj4KE0FkZENhcnRJdGVtUmVzcG9uc2USJwoEY2FydBgBIAEoCzIZLmhhd2tyLmNhcnQudjFhbHBoYTEuQ2FydCJLCh1VcGRhdGVDYXJ0SXRlbVF1YW50aXR5UmVxdWVzdBITCgZza3VfaWQYASABKAlCA+BBAhIVCghxdWFudGl0eRgCIAEoBUID4EECIkkKHlVwZGF0ZUNhcnRJdGVtUXVhbnRpdHlSZXNwb25zZRInCgRjYXJ0GAEgASgLMhkuaGF3a3IuY2FydC52MWFscGhhMS5DYXJ0IjQKFlJlbW92ZUNhcnRJdGVtc1JlcXVlc3QSGgoHc2t1X2lkcxgBIAMoCUIJ4EECkrUYAghkIkIKF1JlbW92ZUNhcnRJdGVtc1Jlc3BvbnNlEicKBGNhcnQYASABKAsyGS5oYXdrci5jYXJ0LnYxYWxwaGExLkNhcnQicgobU2V0U2hpcHBpbmdTZWxlY3Rpb25SZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQISGgoNb3B0aW9uX2hhbmRsZRgCIAEoCUID4EECEiAKEHNlbGVjdGVkX3NrdV9pZHMYAyADKAlCBpK1GAIIZCJHChxTZXRTaGlwcGluZ1NlbGVjdGlvblJlc3BvbnNlEicKBGNhcnQYASABKAsyGS5oYXdrci5jYXJ0LnYxYWxwaGExLkNhcnQipgEKBENhcnQSOAoGZ3JvdXBzGAEgAygLMiMuaGF3a3IuY2FydC52MWFscGhhMS5DYXJ0U3RvcmVHcm91cEID4EEDEhsKDnRvdGFsX3F1YW50aXR5GAIgASgFQgPgQQMSRwoUc2hpcHBpbmdfZGVzdGluYXRpb24YAyABKAsyJC5oYXdrci5jb21tb24udjFhbHBoYTEuUG9zdGFsQWRkcmVzc0ID4EEDIvkBCg5DYXJ0U3RvcmVHcm91cBI0CgVzdG9yZRgBIAEoCzIgLmhhd2tyLmNvbW1vbi52MWFscGhhMS5TdG9yZUNhcmRCA+BBAxIxCgVsaW5lcxgCIAMoCzIdLmhhd2tyLmNhcnQudjFhbHBoYTEuQ2FydExpbmVCA+BBAxIyChFzZWxlY3RlZF9zdWJ0b3RhbBgDIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSSgoUc2hpcHBpbmdfZmVlX3ByZXZpZXcYBCABKAsyJy5oYXdrci5jYXJ0LnYxYWxwaGExLlNoaXBwaW5nRmVlUHJldmlld0ID4EEDIpQCChJTaGlwcGluZ0ZlZVByZXZpZXcSJAoGYW1vdW50GAEgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlIABIYCg5ub3RfY29uZmlndXJlZBgCIAEoCEgAEhoKEGFkZHJlc3NfcmVxdWlyZWQYAyABKAhIABIUCgpub3Rfc2VydmVkGAQgASgISAASQAoHb3B0aW9ucxgFIAMoCzIqLmhhd2tyLmNhcnQudjFhbHBoYTEuU2hpcHBpbmdPcHRpb25QcmV2aWV3QgPgQQMSIwoWc2VsZWN0ZWRfb3B0aW9uX2hhbmRsZRgGIAEoCUID4EEDEh4KEXNlbGVjdGlvbl9jaGFuZ2VkGAcgASgIQgPgQQNCBQoDZmVlImgKFVNoaXBwaW5nT3B0aW9uUHJldmlldxITCgZoYW5kbGUYASABKAlCA+BBAxIRCgRuYW1lGAIgASgJQgPgQQMSJwoGYW1vdW50GAMgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAyLOAwoIQ2FydExpbmUSEwoGc2t1X2lkGAEgASgJQgPgQQMSFwoKcHJvZHVjdF9pZBgCIAEoCUID4EEDEhIKBXRpdGxlGAMgASgJQgPgQQMSFQoIc2t1X25hbWUYBCABKAlCA+BBAxIwCgVpbWFnZRgFIAEoCzIcLmhhd2tyLmNvbW1vbi52MWFscGhhMS5JbWFnZUID4EEDEiYKBXByaWNlGAYgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIxChBjb21wYXJlX2F0X3ByaWNlGAcgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIVCghxdWFudGl0eRgIIAEoBUID4EEDEh8KEmF2YWlsYWJsZV9xdWFudGl0eRgJIAEoBUID4EEDEkgKDnVuYXZhaWxhYmlsaXR5GAogASgLMisuaGF3a3IuY2FydC52MWFscGhhMS5DYXJ0TGluZVVuYXZhaWxhYmlsaXR5QgPgQQMSGQoMbWF4X3F1YW50aXR5GAsgASgFQgPgQQMSPwoUbWF4X3F1YW50aXR5X21lc3NhZ2UYDCABKAsyHC5nb29nbGUucnBjLkxvY2FsaXplZE1lc3NhZ2VCA+BBAyKRAQoWQ2FydExpbmVVbmF2YWlsYWJpbGl0eRJDCgZyZWFzb24YASABKA4yLi5oYXdrci5jYXJ0LnYxYWxwaGExLkNhcnRMaW5lVW5hdmFpbGFibGVSZWFzb25CA+BBAxIyCgdtZXNzYWdlGAIgASgLMhwuZ29vZ2xlLnJwYy5Mb2NhbGl6ZWRNZXNzYWdlQgPgQQMq3wEKGUNhcnRMaW5lVW5hdmFpbGFibGVSZWFzb24SLAooQ0FSVF9MSU5FX1VOQVZBSUxBQkxFX1JFQVNPTl9VTlNQRUNJRklFRBAAEjAKLENBUlRfTElORV9VTkFWQUlMQUJMRV9SRUFTT05fTk9UX1BVUkNIQVNBQkxFEAESLQopQ0FSVF9MSU5FX1VOQVZBSUxBQkxFX1JFQVNPTl9PVVRfT0ZfU1RPQ0sQAhIzCi9DQVJUX0xJTkVfVU5BVkFJTEFCTEVfUkVBU09OX0lOU1VGRklDSUVOVF9TVE9DSxADMswECg5DYXJ0QXBwU2VydmljZRJZCgdHZXRDYXJ0EiMuaGF3a3IuY2FydC52MWFscGhhMS5HZXRDYXJ0UmVxdWVzdBokLmhhd2tyLmNhcnQudjFhbHBoYTEuR2V0Q2FydFJlc3BvbnNlIgOQAgESYAoLQWRkQ2FydEl0ZW0SJy5oYXdrci5jYXJ0LnYxYWxwaGExLkFkZENhcnRJdGVtUmVxdWVzdBooLmhhd2tyLmNhcnQudjFhbHBoYTEuQWRkQ2FydEl0ZW1SZXNwb25zZRKGAQoWVXBkYXRlQ2FydEl0ZW1RdWFudGl0eRIyLmhhd2tyLmNhcnQudjFhbHBoYTEuVXBkYXRlQ2FydEl0ZW1RdWFudGl0eVJlcXVlc3QaMy5oYXdrci5jYXJ0LnYxYWxwaGExLlVwZGF0ZUNhcnRJdGVtUXVhbnRpdHlSZXNwb25zZSIDkAICEnEKD1JlbW92ZUNhcnRJdGVtcxIrLmhhd2tyLmNhcnQudjFhbHBoYTEuUmVtb3ZlQ2FydEl0ZW1zUmVxdWVzdBosLmhhd2tyLmNhcnQudjFhbHBoYTEuUmVtb3ZlQ2FydEl0ZW1zUmVzcG9uc2UiA5ACAhKAAQoUU2V0U2hpcHBpbmdTZWxlY3Rpb24SMC5oYXdrci5jYXJ0LnYxYWxwaGExLlNldFNoaXBwaW5nU2VsZWN0aW9uUmVxdWVzdBoxLmhhd2tyLmNhcnQudjFhbHBoYTEuU2V0U2hpcHBpbmdTZWxlY3Rpb25SZXNwb25zZSIDkAICYgZwcm90bzM", [file_google_api_field_behavior, file_google_rpc_error_details, file_google_type_money, file_hawkr_common_v1alpha1_image, file_hawkr_common_v1alpha1_limits, file_hawkr_common_v1alpha1_postal_address, file_hawkr_common_v1alpha1_store_card]);
 
 /**
  * @generated from message hawkr.cart.v1alpha1.GetCartRequest
@@ -171,6 +171,50 @@ export const RemoveCartItemsResponseSchema: GenMessage<RemoveCartItemsResponse> 
   messageDesc(file_hawkr_cart_v1alpha1_cart, 7);
 
 /**
+ * @generated from message hawkr.cart.v1alpha1.SetShippingSelectionRequest
+ */
+export type SetShippingSelectionRequest = Message<"hawkr.cart.v1alpha1.SetShippingSelectionRequest"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+
+  /**
+   * @generated from field: string option_handle = 2;
+   */
+  optionHandle: string;
+
+  /**
+   * @generated from field: repeated string selected_sku_ids = 3;
+   */
+  selectedSkuIds: string[];
+};
+
+/**
+ * Describes the message hawkr.cart.v1alpha1.SetShippingSelectionRequest.
+ * Use `create(SetShippingSelectionRequestSchema)` to create a new message.
+ */
+export const SetShippingSelectionRequestSchema: GenMessage<SetShippingSelectionRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_cart_v1alpha1_cart, 8);
+
+/**
+ * @generated from message hawkr.cart.v1alpha1.SetShippingSelectionResponse
+ */
+export type SetShippingSelectionResponse = Message<"hawkr.cart.v1alpha1.SetShippingSelectionResponse"> & {
+  /**
+   * @generated from field: hawkr.cart.v1alpha1.Cart cart = 1;
+   */
+  cart?: Cart | undefined;
+};
+
+/**
+ * Describes the message hawkr.cart.v1alpha1.SetShippingSelectionResponse.
+ * Use `create(SetShippingSelectionResponseSchema)` to create a new message.
+ */
+export const SetShippingSelectionResponseSchema: GenMessage<SetShippingSelectionResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_cart_v1alpha1_cart, 9);
+
+/**
  * @generated from message hawkr.cart.v1alpha1.Cart
  */
 export type Cart = Message<"hawkr.cart.v1alpha1.Cart"> & {
@@ -195,7 +239,7 @@ export type Cart = Message<"hawkr.cart.v1alpha1.Cart"> & {
  * Use `create(CartSchema)` to create a new message.
  */
 export const CartSchema: GenMessage<Cart> = /*@__PURE__*/
-  messageDesc(file_hawkr_cart_v1alpha1_cart, 8);
+  messageDesc(file_hawkr_cart_v1alpha1_cart, 10);
 
 /**
  * @generated from message hawkr.cart.v1alpha1.CartStoreGroup
@@ -227,7 +271,7 @@ export type CartStoreGroup = Message<"hawkr.cart.v1alpha1.CartStoreGroup"> & {
  * Use `create(CartStoreGroupSchema)` to create a new message.
  */
 export const CartStoreGroupSchema: GenMessage<CartStoreGroup> = /*@__PURE__*/
-  messageDesc(file_hawkr_cart_v1alpha1_cart, 9);
+  messageDesc(file_hawkr_cart_v1alpha1_cart, 11);
 
 /**
  * @generated from message hawkr.cart.v1alpha1.ShippingFeePreview
@@ -261,6 +305,21 @@ export type ShippingFeePreview = Message<"hawkr.cart.v1alpha1.ShippingFeePreview
     value: boolean;
     case: "notServed";
   } | { case: undefined; value?: undefined };
+
+  /**
+   * @generated from field: repeated hawkr.cart.v1alpha1.ShippingOptionPreview options = 5;
+   */
+  options: ShippingOptionPreview[];
+
+  /**
+   * @generated from field: string selected_option_handle = 6;
+   */
+  selectedOptionHandle: string;
+
+  /**
+   * @generated from field: bool selection_changed = 7;
+   */
+  selectionChanged: boolean;
 };
 
 /**
@@ -268,7 +327,34 @@ export type ShippingFeePreview = Message<"hawkr.cart.v1alpha1.ShippingFeePreview
  * Use `create(ShippingFeePreviewSchema)` to create a new message.
  */
 export const ShippingFeePreviewSchema: GenMessage<ShippingFeePreview> = /*@__PURE__*/
-  messageDesc(file_hawkr_cart_v1alpha1_cart, 10);
+  messageDesc(file_hawkr_cart_v1alpha1_cart, 12);
+
+/**
+ * @generated from message hawkr.cart.v1alpha1.ShippingOptionPreview
+ */
+export type ShippingOptionPreview = Message<"hawkr.cart.v1alpha1.ShippingOptionPreview"> & {
+  /**
+   * @generated from field: string handle = 1;
+   */
+  handle: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: google.type.Money amount = 3;
+   */
+  amount?: Money | undefined;
+};
+
+/**
+ * Describes the message hawkr.cart.v1alpha1.ShippingOptionPreview.
+ * Use `create(ShippingOptionPreviewSchema)` to create a new message.
+ */
+export const ShippingOptionPreviewSchema: GenMessage<ShippingOptionPreview> = /*@__PURE__*/
+  messageDesc(file_hawkr_cart_v1alpha1_cart, 13);
 
 /**
  * @generated from message hawkr.cart.v1alpha1.CartLine
@@ -340,7 +426,7 @@ export type CartLine = Message<"hawkr.cart.v1alpha1.CartLine"> & {
  * Use `create(CartLineSchema)` to create a new message.
  */
 export const CartLineSchema: GenMessage<CartLine> = /*@__PURE__*/
-  messageDesc(file_hawkr_cart_v1alpha1_cart, 11);
+  messageDesc(file_hawkr_cart_v1alpha1_cart, 14);
 
 /**
  * @generated from message hawkr.cart.v1alpha1.CartLineUnavailability
@@ -362,7 +448,7 @@ export type CartLineUnavailability = Message<"hawkr.cart.v1alpha1.CartLineUnavai
  * Use `create(CartLineUnavailabilitySchema)` to create a new message.
  */
 export const CartLineUnavailabilitySchema: GenMessage<CartLineUnavailability> = /*@__PURE__*/
-  messageDesc(file_hawkr_cart_v1alpha1_cart, 12);
+  messageDesc(file_hawkr_cart_v1alpha1_cart, 15);
 
 /**
  * @generated from enum hawkr.cart.v1alpha1.CartLineUnavailableReason
@@ -430,6 +516,14 @@ export const CartAppService: GenService<{
     methodKind: "unary";
     input: typeof RemoveCartItemsRequestSchema;
     output: typeof RemoveCartItemsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.cart.v1alpha1.CartAppService.SetShippingSelection
+   */
+  setShippingSelection: {
+    methodKind: "unary";
+    input: typeof SetShippingSelectionRequestSchema;
+    output: typeof SetShippingSelectionResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_hawkr_cart_v1alpha1_cart, 0);

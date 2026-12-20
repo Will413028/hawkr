@@ -24,6 +24,10 @@ service CartAppService {
   rpc RemoveCartItems(RemoveCartItemsRequest) returns (RemoveCartItemsResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+
+  rpc SetShippingSelection(SetShippingSelectionRequest) returns (SetShippingSelectionResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 }
 
 message GetCartRequest {
@@ -63,6 +67,16 @@ message RemoveCartItemsResponse {
   Cart cart = 1;
 }
 
+message SetShippingSelectionRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string option_handle = 2 [(google.api.field_behavior) = REQUIRED];
+  repeated string selected_sku_ids = 3 [(hawkr.common.v1alpha1.limits).max_items = 100];
+}
+
+message SetShippingSelectionResponse {
+  Cart cart = 1;
+}
+
 message Cart {
   repeated CartStoreGroup groups = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 total_quantity = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -83,6 +97,15 @@ message ShippingFeePreview {
     bool address_required = 3;
     bool not_served = 4;
   }
+  repeated ShippingOptionPreview options = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string selected_option_handle = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool selection_changed = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ShippingOptionPreview {
+  string handle = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money amount = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message CartLine {

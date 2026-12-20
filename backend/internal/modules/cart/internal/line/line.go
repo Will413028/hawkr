@@ -151,6 +151,56 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 	})
 }
 
+func parseHandle(ctx context.Context, handle string) (*int64, error) {
+	if handle == seller.CombinedOptionHandle {
+		return nil, nil
+	}
+	id, err := strconv.ParseInt(handle, 10, 64)
+	if err != nil || id < 1 || strconv.FormatInt(id, 10) != handle {
+		return nil, apperr.InvalidInputOn([]string{"option_handle"}, "%s", text.CartShippingOptionInvalid(uitext.LocaleFrom(ctx)))
+	}
+	return &id, nil
+}
+
+func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID int64, handle string, selected []uuid.UUID) error {
+	optionID, err := parseHandle(ctx, handle)
+	if err != nil {
+		return err
+	}
+	current, err := s.Get(ctx, buyerID, selected)
+	if err != nil {
+		return err
+	}
+	l := uitext.LocaleFrom(ctx)
+	var group *model.StoreGroup
+	for i := range current.Groups {
+		if current.Groups[i].StoreID == storeID {
+			group = &current.Groups[i]
+		}
+	}
+	if group == nil {
+		return apperr.NotFound("%s", text.CartShippingStoreNotInCart(l))
+	}
+	if p := group.ShippingFee; p != nil && len(p.Options) > 0 && !slices.ContainsFunc(p.Options, func(o model.ShippingOption) bool { return o.Handle == handle }) {
+		return apperr.FailedPrecondition("%s", text.CartShippingOptionUnavailable(l))
+	}
+	now := s.d.Now().UTC()
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		locked, err := q.LockCart(ctx, buyerID)
+		if err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return apperr.NotFound("%s", text.CartShippingStoreNotInCart(l))
+		}
+		if err := q.UpsertShippingSelection(ctx, store.UpsertShippingSelectionParams{BuyerID: buyerID, StoreID: storeID, OptionID: optionID, Now: now}); err != nil {
+			return err
+		}
+		return q.TouchCart(ctx, store.TouchCartParams{BuyerID: buyerID, Now: now})
+	})
+}
+
 func (s *Service) Remove(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
 	skuIDs = distinct(skuIDs)
 	if len(skuIDs) == 0 || len(skuIDs) > model.MaxRemoveCartItemsRequestSkuIds {

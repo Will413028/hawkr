@@ -158,9 +158,13 @@ func TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction
 	f := newVisibilityFixture(t)
 	ctx := context.Background()
 	storeID, accountID := f.store()
-	in := sellerfixture.DefaultShippingProfile(storeID)
+	optionID, err := sellerfixture.StandardOptionID(ctx, f.seller, storeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := sellerfixture.DefaultShippingProfile(storeID, optionID)
 	in.Name, in.IsDefault = "大件", false
-	in.Zones[0].Rate.Amount = 300
+	in.Zones[0].Rates[0].Amount = 300
 	extra, err := f.seller.CreateShippingProfile(ctx, in)
 	if err != nil {
 		t.Fatal(err)

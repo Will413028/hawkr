@@ -321,7 +321,9 @@
 			"deleteTitle": "Delete shipping profile",
 			"deleteBody": "Delete this shipping profile?",
 			"deleteWithProducts": "{count, plural, one {# product will} other {# products will}} use the default profile instead. Delete it?",
-			"deleteConfirm": "Delete"
+			"deleteConfirm": "Delete",
+			"handlingDays": "Handling time",
+			"workingDays": "{days, plural, one {# working day} other {# working days}}"
 		},
 		"restOfWorld": {
 			"label": "Rest of world: ship to addresses outside the zones above",
@@ -335,7 +337,7 @@
 			"flat": "{amount} per order",
 			"perItem": "First item {first}, each additional {more}",
 			"freeAbove": "free over {amount}",
-			"times": "Ships in {handling} working days, delivery {min}–{max} days"
+			"rateLine": "{name}  {rate} · {min}–{max} days"
 		},
 		"zoneDialog": {
 			"title": "Shipping zone",
@@ -353,12 +355,37 @@
 			"additionalItemAmount": "Each additional item",
 			"threshold": "Free shipping threshold (blank for none)",
 			"thresholdHelp": "Shipping is free once the item subtotal reaches the threshold. Cannot be set when the fee is 0.",
-			"handlingDays": "Handling time",
-			"workingDays": "{days, plural, one {# working day} other {# working days}}",
 			"transitDaysMin": "Delivery days (min)",
 			"transitDaysMax": "Delivery days (max)",
 			"cancel": "Cancel",
-			"save": "Done"
+			"save": "Done",
+			"options": "Shipping options",
+			"offerOption": "Offer this option",
+			"offerOptionNamed": "Offer “{name}”"
+		},
+		"options": {
+			"title": "Shipping options",
+			"description": "The delivery methods buyers can choose at checkout. Each zone in a profile picks which options it offers.",
+			"loadFailed": "Could not load shipping options",
+			"retry": "Reload",
+			"zoneCount": "Used by {count, plural, one {# zone} other {# zones}}",
+			"rename": "Edit",
+			"remove": "Delete",
+			"add": "Add shipping option",
+			"addTitle": "Add shipping option",
+			"renameTitle": "Edit shipping option",
+			"name": "Option name",
+			"cancel": "Cancel",
+			"save": "Save",
+			"removeTitle": "Delete shipping option",
+			"removeBody": "Delete this shipping option?",
+			"removeBodyWithZones": "The rates for this option in these zones will be removed too:",
+			"removeConfirm": "Delete",
+			"versionConflict": "This was updated elsewhere. The latest version has been loaded; review it and try again.",
+			"removeBlocked": "These zones offer only this option. Add another option to them in their profiles first:",
+			"zoneRef": "{profile}  {zone}",
+			"close": "Close",
+			"gone": "This shipping option no longer exists. The list has been refreshed."
 		}
 	},
 	"cartShippingPreview": {
@@ -370,7 +397,11 @@
 		"basis": "Shipping estimated for your default address ({area})",
 		"change": "Change",
 		"missing": "Set a default shipping address to estimate shipping",
-		"add": "Add address"
+		"add": "Add address",
+		"method": "Shipping method",
+		"optionWithFee": "{name} {amount}",
+		"selectionChanged": "The shipping method you chose is no longer offered. Switched to {name}.",
+		"methodSelect": "Choose shipping method"
 	},
 	"sellerCenter": {
 		"products": {

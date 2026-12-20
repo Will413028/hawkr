@@ -5,6 +5,7 @@ import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
 import Button from "@/components/ui/Button";
+import { Dropdown } from "@/components/ui/Dropdown";
 import { selectedPurchasableLineCount } from "@/features/cart/cartSelection";
 import { shippingFeeSegment } from "@/features/cart/shippingFeeSegment";
 import type { CartLine, CartStoreGroup } from "@/lib/cart";
@@ -28,6 +29,7 @@ interface Props {
 	onChangeQty: (id: string, raw: string) => void;
 	onCommitQty: (id: string) => void;
 	onUpdateQty: (item: CartLine, next: number) => void;
+	onSelectShipping?: (storeId: string, optionHandle: string) => void;
 	onSaveForLater: (item: CartLine) => void;
 	onRemove: (item: CartLine) => void;
 }
@@ -49,6 +51,7 @@ export function SellerGroupCard({
 	onChangeQty,
 	onCommitQty,
 	onUpdateQty,
+	onSelectShipping,
 	onSaveForLater,
 	onRemove,
 }: Props) {
@@ -87,6 +90,22 @@ export function SellerGroupCard({
 			? `${shippingText("fee")} ${ntFormat(segment.amount)}`
 			: shippingText(segment.kind)
 		: undefined;
+	const shippingOptions = group.shippingFeePreview?.options ?? [];
+	const storeId = group.store?.id ?? "";
+	const showShippingSelector =
+		selectedItemCount > 0 &&
+		selectionPreviewReady &&
+		storeId !== "" &&
+		group.shippingFeePreview?.fee.case === "amount" &&
+		shippingOptions.length > 1;
+	const optionLabel = (option: (typeof shippingOptions)[number]) =>
+		shippingText("optionWithFee", {
+			name: option.name,
+			amount: option.amount ? ntFormat(minorUnitsOrZero(option.amount)) : "",
+		});
+	const selectedHandle = group.shippingFeePreview?.selectedOptionHandle ?? "";
+	const selectedOptionName =
+		shippingOptions.find((o) => o.handle === selectedHandle)?.name ?? "";
 	const sellerName =
 		storeView?.name ?? group.store?.name ?? storeText.closedStore;
 
@@ -188,6 +207,55 @@ export function SellerGroupCard({
 						) : null}
 					</span>
 				</div>
+				{showShippingSelector ? (
+					<div className="cart-page__shipping-method flex flex-col gap-1">
+						{shippingOptions.length <= 3 ? (
+							<div
+								role="radiogroup"
+								aria-label={shippingText("method")}
+								className="flex flex-wrap items-center gap-x-4 gap-y-1"
+							>
+								<span>{shippingText("method")}</span>
+								{shippingOptions.map((option) => (
+									<label
+										key={option.handle}
+										className="flex items-center gap-2"
+									>
+										<input
+											type="radio"
+											name={`shipping-method-${groupKey}`}
+											className="accent-hk-primary-strong"
+											checked={option.handle === selectedHandle}
+											disabled={selectionBusy}
+											onChange={() =>
+												onSelectShipping?.(storeId, option.handle)
+											}
+										/>
+										<span>{optionLabel(option)}</span>
+									</label>
+								))}
+							</div>
+						) : (
+							<Dropdown
+								label={shippingText("method")}
+								variant="bordered"
+								size="sm"
+								value={selectedHandle}
+								disabled={selectionBusy}
+								onChange={(handle) => onSelectShipping?.(storeId, handle)}
+								items={shippingOptions.map((option) => ({
+									value: option.handle,
+									label: optionLabel(option),
+								}))}
+							/>
+						)}
+						{group.shippingFeePreview?.selectionChanged ? (
+							<small role="status" className="cart-type-support">
+								{shippingText("selectionChanged", { name: selectedOptionName })}
+							</small>
+						) : null}
+					</div>
+				) : null}
 			</div>
 
 			<ul className="list-none m-0 p-0 flex flex-col">

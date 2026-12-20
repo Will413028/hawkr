@@ -10,6 +10,7 @@ import type { Cart, CartLine } from "@/lib/cart";
 import {
 	addToCart,
 	CART_UPDATED_EVENT,
+	chooseShipping,
 	clearCart,
 	loadCart,
 	removeFromCart,
@@ -42,6 +43,10 @@ interface UseCartResult {
 	updateQty: (skuId: string, n: number) => Promise<MutationOutcome>;
 	remove: (skuId: string) => Promise<MutationOutcome>;
 	clear: () => Promise<MutationOutcome>;
+	selectShipping: (
+		storeId: string,
+		optionHandle: string,
+	) => Promise<MutationOutcome>;
 }
 
 function queryKeyForCart(
@@ -234,6 +239,12 @@ export function useCart(
 		[runMutation],
 	);
 
+	const selectShipping = React.useCallback(
+		(storeId: string, optionHandle: string) =>
+			runMutation(() => chooseShipping(storeId, optionHandle, selectedKey)),
+		[runMutation, selectedKey],
+	);
+
 	const clearPendingRef = React.useRef<Promise<MutationOutcome> | null>(null);
 	const clearAll = React.useCallback(() => {
 		if (clearPendingRef.current) return clearPendingRef.current;
@@ -260,5 +271,6 @@ export function useCart(
 		updateQty,
 		remove,
 		clear: clearAll,
+		selectShipping,
 	};
 }

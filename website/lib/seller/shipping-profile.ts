@@ -1,6 +1,7 @@
 import { createClient, type Transport } from "@connectrpc/connect";
 import {
 	SellerAppService,
+	type ShippingOption,
 	type ShippingProfile,
 	type ShippingZoneTemplate,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
@@ -11,6 +12,12 @@ type ProfileRequest = Parameters<
 	>["createMyShippingProfile"]
 >[0];
 
+export interface ShippingOptionInput {
+	optionId?: string;
+	name: string;
+	etag?: string;
+}
+
 export interface ShippingProfileRepo {
 	list(): Promise<ShippingProfile[]>;
 	get(profileId: string): Promise<ShippingProfile>;
@@ -18,6 +25,15 @@ export interface ShippingProfileRepo {
 	update(profile: ProfileRequest["profile"]): Promise<ShippingProfile>;
 	remove(profileId: string, etag: string): Promise<void>;
 	templates(): Promise<ShippingZoneTemplate[]>;
+	listOptions(): Promise<ShippingOption[]>;
+	createOption(input: ShippingOptionInput): Promise<ShippingOption>;
+	updateOption(input: ShippingOptionInput): Promise<ShippingOption>;
+	removeOption(optionId: string, etag: string): Promise<void>;
+}
+
+function requireOption(option: ShippingOption | undefined): ShippingOption {
+	if (option === undefined) throw new Error("shipping option missing");
+	return option;
 }
 
 function requireProfile(profile: ShippingProfile | undefined): ShippingProfile {
@@ -53,6 +69,22 @@ export function createShippingProfileRepo(
 		},
 		async templates() {
 			return (await client.listShippingZoneTemplates({})).templates;
+		},
+		async listOptions() {
+			return (await client.listMyShippingOptions({})).options;
+		},
+		async createOption(option) {
+			return requireOption(
+				(await client.createMyShippingOption({ option })).option,
+			);
+		},
+		async updateOption(option) {
+			return requireOption(
+				(await client.updateMyShippingOption({ option })).option,
+			);
+		},
+		async removeOption(optionId, etag) {
+			await client.deleteMyShippingOption({ optionId, etag });
 		},
 	};
 }

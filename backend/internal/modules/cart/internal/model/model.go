@@ -48,9 +48,18 @@ const (
 	ShippingFeeNotServed
 )
 
+type ShippingOption struct {
+	Handle string
+	Name   string
+	Fee    int64
+}
+
 type ShippingFeePreview struct {
-	State ShippingFeeState
-	Fee   int64
+	State            ShippingFeeState
+	Fee              int64
+	Options          []ShippingOption
+	SelectedHandle   string
+	SelectionChanged bool
 }
 
 type ShippingDestination struct {

@@ -1,148 +1,148 @@
 {
-	"mutants": [
-		{
-			"id": "no-default-address-returns-zero-amount",
-			"stack": "go-integration",
-			"file": "backend/internal/modules/cart/internal/line/assemble.go",
-			"old": "return model.ShippingFeePreview{State: model.ShippingFeeAddressRequired}, nil",
-			"new": "return model.ShippingFeePreview{State: model.ShippingFeeAmount}, nil",
-			"test": "internal/modules/cart ^TestCartPreviewQuotesTheDefaultAddress$",
-			"why": "沒有預設地址時回 0 元金額而不是需要地址（失敗行：preview without default address = ... want address required）。"
-		},
-		{
-			"id": "not-served-returns-amount",
-			"stack": "go-integration",
-			"file": "backend/internal/modules/cart/internal/line/assemble.go",
-			"old": "return model.ShippingFeePreview{State: model.ShippingFeeNotServed}, nil",
-			"new": "return model.ShippingFeePreview{State: model.ShippingFeeAmount, Fee: quote.Total}, nil",
-			"test": "internal/modules/cart ^TestCartPreviewQuotesTheDefaultAddress$",
-			"why": "店家不寄送到預設地址時回金額狀態（失敗行：unserved default address preview = ... want not served）。"
-		},
-		{
-			"id": "preview-quotes-placeholder-region",
-			"stack": "go-integration",
-			"file": "backend/internal/modules/cart/internal/line/assemble.go",
-			"old": "postaladdr.Address{RegionCode: dest.RegionCode, AdministrativeArea: dest.AdministrativeArea, Locality: dest.Locality}",
-			"new": "postaladdr.Address{RegionCode: postaladdr.SellerRegion}",
-			"test": "internal/modules/cart ^TestCartPreviewQuotesTheDefaultAddress$",
-			"why": "報價仍用只有國別的占位地址，不取預設地址的鄉鎮（失敗行：served default address preview = ... want amount 60，限定鄉鎮的店家被判不寄送）。"
-		},
-		{
-			"id": "missing-default-address-yields-empty-destination",
-			"stack": "go-integration",
-			"file": "backend/internal/modules/cart/internal/line/assemble.go",
-			"old": "if err != nil || !ok {\n\t\treturn nil, err",
-			"new": "if err != nil || (!ok && err != nil) {\n\t\treturn nil, err",
-			"test": "internal/modules/cart ^TestCartPreviewQuotesTheDefaultAddress$",
-			"why": "沒有預設地址時仍回空的目的地物件（失敗行：destination = ... want none without a default address）。"
-		},
-		{
-			"id": "http-not-served-mapped-to-not-configured",
-			"stack": "go",
-			"file": "backend/internal/httpapi/cart/app.go",
-			"old": "&pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_NotServed{NotServed: true}}",
-			"new": "&pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_NotConfigured{NotConfigured: true}}",
-			"test": "internal/httpapi/cart ^TestGetCartRendersEveryShippingPreviewStateAndTheDestination$",
-			"why": "httpapi 把不寄送送成未設定（失敗行：previews=... 的 GetNotServed 檢查）。"
-		},
-		{
-			"id": "http-address-required-mapped-to-amount",
-			"stack": "go",
-			"file": "backend/internal/httpapi/cart/app.go",
-			"old": "&pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_AddressRequired{AddressRequired: true}}",
-			"new": "&pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_Amount{Amount: amounts.Of(p.Fee)}}",
-			"test": "internal/httpapi/cart ^TestGetCartRendersEveryShippingPreviewStateAndTheDestination$",
-			"why": "httpapi 把需要地址送成 0 元金額（失敗行：previews=... 的 GetAddressRequired 檢查）。"
-		},
-		{
-			"id": "http-destination-drops-locality",
-			"stack": "go",
-			"file": "backend/internal/httpapi/cart/app.go",
-			"old": "Locality: d.Locality}",
-			"new": "Locality: \"\"}",
-			"test": "internal/httpapi/cart ^TestGetCartRendersEveryShippingPreviewStateAndTheDestination$",
-			"why": "回應的目的地不帶鄉鎮市區（失敗行：destination=... 的 d.GetLocality() 檢查）。"
-		},
-		{
-			"id": "buyer-default-address-picks-non-default",
-			"stack": "go-integration",
-			"file": "backend/internal/modules/buyer/internal/address/address.go",
-			"old": "if address.IsDefault {\n\t\t\treturn address, true, nil",
-			"new": "if !address.IsDefault {\n\t\t\treturn address, true, nil",
-			"test": "internal/modules/buyer ^TestDefaultAddressFollowsTheDefaultFlag$",
-			"why": "公開讀預設地址回了非預設的地址（失敗行：first address 與 after switching 的 got.AddressID 檢查）。"
-		},
-		{
-			"id": "segment-zero-shown-as-amount",
-			"stack": "website",
-			"file": "website/features/cart/shippingFeeSegment.ts",
-			"old": "amount > BigInt(0) ? {",
-			"new": "amount >= BigInt(0) ? {",
-			"test": "features/cart/shippingPreview.unit.test.ts maps every preview state to its segment",
-			"why": "金額 0 不顯示免運而顯示運費 NT$ 0（失敗行：金額 0 的 toEqual({ kind: \"free\" }) 檢查）。"
-		},
-		{
-			"id": "segment-not-served-shown-as-pending",
-			"stack": "website",
-			"file": "website/features/cart/shippingFeeSegment.ts",
-			"old": "return { kind: \"notServed\" };",
-			"new": "return { kind: \"pending\" };",
-			"test": "features/cart/shippingPreview.unit.test.ts maps every preview state to its segment",
-			"why": "不寄送狀態被對應成運費待定（失敗行：notServed 的 toEqual 檢查）。"
-		},
-		{
-			"id": "segment-address-required-shown-as-not-configured",
-			"stack": "website",
-			"file": "website/features/cart/shippingFeeSegment.ts",
-			"old": "return { kind: \"pending\" };",
-			"new": "return { kind: \"notConfigured\" };",
-			"test": "features/cart/shippingPreview.unit.test.ts shows the pending label without the danger style",
-			"why": "需要地址狀態被對應成店家尚未設定運費（失敗行：expect(html).toContain(\"・運費待定\")）。"
-		},
-		{
-			"id": "card-not-served-loses-danger-style",
-			"stack": "website",
-			"file": "website/features/cart/components/SellerGroupCard.tsx",
-			"old": "segment?.kind === \"notServed\"",
-			"new": "segment?.kind === \"notConfigured\"",
-			"test": "features/cart/shippingPreview.unit.test.ts shows not served in the danger style",
-			"why": "不寄送片段沒有 danger 樣式、未設定反而有（失敗行：cart-page__shipping-not-served 的 toMatch 檢查）。"
-		},
-		{
-			"id": "card-not-configured-gets-danger-style",
-			"stack": "website",
-			"file": "website/features/cart/components/SellerGroupCard.tsx",
-			"old": "segment?.kind === \"notServed\"",
-			"new": "segment?.kind !== \"amount\"",
-			"test": "features/cart/shippingPreview.unit.test.ts shows the pending label without the danger style",
-			"why": "待定、未設定也套用 danger 樣式（失敗行：expect(html).not.toContain(\"cart-page__shipping-not-served\")）。"
-		},
-		{
-			"id": "basis-line-ignores-default-address",
-			"stack": "website",
-			"file": "website/features/cart/components/ShippingBasisLine.tsx",
-			"old": "{area ? t(\"basis\", { area }) : t(\"missing\")}{\" \"}",
-			"new": "{t(\"missing\")}{\" \"}",
-			"test": "features/cart/shippingPreview.unit.test.ts names the default address area and links to the address book",
-			"why": "頂部 A 行有預設地址時仍顯示要設定地址（失敗行：expect(html).toContain(\"運費依預設地址（臺北市中正區）試算\")）。"
-		},
-		{
-			"id": "basis-line-add-link-when-default-exists",
-			"stack": "website",
-			"file": "website/features/cart/components/ShippingBasisLine.tsx",
-			"old": "{area ? t(\"change\") : t(\"add\")}",
-			"new": "{t(\"add\")}",
-			"test": "features/cart/shippingPreview.unit.test.ts names the default address area and links to the address book",
-			"why": "有預設地址時連結文字不是「變更」（失敗行：expect(html).toContain(\"變更\")）。"
-		},
-		{
-			"id": "basis-line-drops-locality",
-			"stack": "website",
-			"file": "website/features/cart/components/ShippingBasisLine.tsx",
-			"old": "locality: destination.locality,",
-			"new": "locality: \"\",",
-			"test": "features/cart/shippingPreview.unit.test.ts names the default address area and links to the address book",
-			"why": "A 行不用目的地的鄉鎮代碼，查不到縣市鄉鎮（失敗行：expect(html).toContain(\"運費依預設地址（臺北市中正區）試算\")）。"
-		}
-	]
+  "mutants": [
+    {
+      "id": "no-default-address-returns-zero-amount",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "return model.ShippingFeePreview{State: model.ShippingFeeAddressRequired}, nil",
+      "new": "return model.ShippingFeePreview{State: model.ShippingFeeAmount}, nil",
+      "test": "internal/modules/cart ^TestCartPreviewQuotesTheDefaultAddress$",
+      "why": "沒有預設地址時回 0 元金額而不是需要地址（失敗行：preview without default address = ... want address required）。"
+    },
+    {
+      "id": "not-served-returns-amount",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "\t\tcase apperr.ReasonDestinationNotServed:\n\t\t\treturn model.ShippingFeePreview{State: model.ShippingFeeNotServed}, nil",
+      "new": "\t\tcase apperr.ReasonDestinationNotServed:\n\t\t\treturn model.ShippingFeePreview{State: model.ShippingFeeAmount}, nil",
+      "test": "internal/modules/cart ^TestCartPreviewQuotesTheDefaultAddress$",
+      "why": "店家不寄送到預設地址時回金額狀態（失敗行：unserved default address preview = ... want not served）。"
+    },
+    {
+      "id": "preview-quotes-placeholder-region",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "postaladdr.Address{RegionCode: dest.RegionCode, AdministrativeArea: dest.AdministrativeArea, Locality: dest.Locality}",
+      "new": "postaladdr.Address{RegionCode: postaladdr.SellerRegion}",
+      "test": "internal/modules/cart ^TestCartPreviewQuotesTheDefaultAddress$",
+      "why": "報價仍用只有國別的占位地址，不取預設地址的鄉鎮（失敗行：served default address preview = ... want amount 60，限定鄉鎮的店家被判不寄送）。"
+    },
+    {
+      "id": "missing-default-address-yields-empty-destination",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "if err != nil || !ok {\n\t\treturn nil, err",
+      "new": "if err != nil || (!ok && err != nil) {\n\t\treturn nil, err",
+      "test": "internal/modules/cart ^TestCartPreviewQuotesTheDefaultAddress$",
+      "why": "沒有預設地址時仍回空的目的地物件（失敗行：destination = ... want none without a default address）。"
+    },
+    {
+      "id": "http-not-served-mapped-to-not-configured",
+      "stack": "go",
+      "file": "backend/internal/httpapi/cart/app.go",
+      "old": "&pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_NotServed{NotServed: true}}",
+      "new": "&pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_NotConfigured{NotConfigured: true}}",
+      "test": "internal/httpapi/cart ^TestGetCartRendersEveryShippingPreviewStateAndTheDestination$",
+      "why": "httpapi 把不寄送送成未設定（失敗行：previews=... 的 GetNotServed 檢查）。"
+    },
+    {
+      "id": "http-address-required-mapped-to-amount",
+      "stack": "go",
+      "file": "backend/internal/httpapi/cart/app.go",
+      "old": "&pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_AddressRequired{AddressRequired: true}}",
+      "new": "&pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_Amount{Amount: amounts.Of(p.Fee)}}",
+      "test": "internal/httpapi/cart ^TestGetCartRendersEveryShippingPreviewStateAndTheDestination$",
+      "why": "httpapi 把需要地址送成 0 元金額（失敗行：previews=... 的 GetAddressRequired 檢查）。"
+    },
+    {
+      "id": "http-destination-drops-locality",
+      "stack": "go",
+      "file": "backend/internal/httpapi/cart/app.go",
+      "old": "Locality: d.Locality}",
+      "new": "Locality: \"\"}",
+      "test": "internal/httpapi/cart ^TestGetCartRendersEveryShippingPreviewStateAndTheDestination$",
+      "why": "回應的目的地不帶鄉鎮市區（失敗行：destination=... 的 d.GetLocality() 檢查）。"
+    },
+    {
+      "id": "buyer-default-address-picks-non-default",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/address/address.go",
+      "old": "if address.IsDefault {\n\t\t\treturn address, true, nil",
+      "new": "if !address.IsDefault {\n\t\t\treturn address, true, nil",
+      "test": "internal/modules/buyer ^TestDefaultAddressFollowsTheDefaultFlag$",
+      "why": "公開讀預設地址回了非預設的地址（失敗行：first address 與 after switching 的 got.AddressID 檢查）。"
+    },
+    {
+      "id": "segment-zero-shown-as-amount",
+      "stack": "website",
+      "file": "website/features/cart/shippingFeeSegment.ts",
+      "old": "amount > BigInt(0) ? {",
+      "new": "amount >= BigInt(0) ? {",
+      "test": "features/cart/shippingPreview.unit.test.ts maps every preview state to its segment",
+      "why": "金額 0 不顯示免運而顯示運費 NT$ 0（失敗行：金額 0 的 toEqual({ kind: \"free\" }) 檢查）。"
+    },
+    {
+      "id": "segment-not-served-shown-as-pending",
+      "stack": "website",
+      "file": "website/features/cart/shippingFeeSegment.ts",
+      "old": "return { kind: \"notServed\" };",
+      "new": "return { kind: \"pending\" };",
+      "test": "features/cart/shippingPreview.unit.test.ts maps every preview state to its segment",
+      "why": "不寄送狀態被對應成運費待定（失敗行：notServed 的 toEqual 檢查）。"
+    },
+    {
+      "id": "segment-address-required-shown-as-not-configured",
+      "stack": "website",
+      "file": "website/features/cart/shippingFeeSegment.ts",
+      "old": "return { kind: \"pending\" };",
+      "new": "return { kind: \"notConfigured\" };",
+      "test": "features/cart/shippingPreview.unit.test.ts shows the pending label without the danger style",
+      "why": "需要地址狀態被對應成店家尚未設定運費（失敗行：expect(html).toContain(\"・運費待定\")）。"
+    },
+    {
+      "id": "card-not-served-loses-danger-style",
+      "stack": "website",
+      "file": "website/features/cart/components/SellerGroupCard.tsx",
+      "old": "segment?.kind === \"notServed\"",
+      "new": "segment?.kind === \"notConfigured\"",
+      "test": "features/cart/shippingPreview.unit.test.ts shows not served in the danger style",
+      "why": "不寄送片段沒有 danger 樣式、未設定反而有（失敗行：cart-page__shipping-not-served 的 toMatch 檢查）。"
+    },
+    {
+      "id": "card-not-configured-gets-danger-style",
+      "stack": "website",
+      "file": "website/features/cart/components/SellerGroupCard.tsx",
+      "old": "segment?.kind === \"notServed\"",
+      "new": "segment?.kind !== \"amount\"",
+      "test": "features/cart/shippingPreview.unit.test.ts shows the pending label without the danger style",
+      "why": "待定、未設定也套用 danger 樣式（失敗行：expect(html).not.toContain(\"cart-page__shipping-not-served\")）。"
+    },
+    {
+      "id": "basis-line-ignores-default-address",
+      "stack": "website",
+      "file": "website/features/cart/components/ShippingBasisLine.tsx",
+      "old": "{area ? t(\"basis\", { area }) : t(\"missing\")}{\" \"}",
+      "new": "{t(\"missing\")}{\" \"}",
+      "test": "features/cart/shippingPreview.unit.test.ts names the default address area and links to the address book",
+      "why": "頂部 A 行有預設地址時仍顯示要設定地址（失敗行：expect(html).toContain(\"運費依預設地址（臺北市中正區）試算\")）。"
+    },
+    {
+      "id": "basis-line-add-link-when-default-exists",
+      "stack": "website",
+      "file": "website/features/cart/components/ShippingBasisLine.tsx",
+      "old": "{area ? t(\"change\") : t(\"add\")}",
+      "new": "{t(\"add\")}",
+      "test": "features/cart/shippingPreview.unit.test.ts names the default address area and links to the address book",
+      "why": "有預設地址時連結文字不是「變更」（失敗行：expect(html).toContain(\"變更\")）。"
+    },
+    {
+      "id": "basis-line-drops-locality",
+      "stack": "website",
+      "file": "website/features/cart/components/ShippingBasisLine.tsx",
+      "old": "locality: destination.locality,",
+      "new": "locality: \"\",",
+      "test": "features/cart/shippingPreview.unit.test.ts names the default address area and links to the address book",
+      "why": "A 行不用目的地的鄉鎮代碼，查不到縣市鄉鎮（失敗行：expect(html).toContain(\"運費依預設地址（臺北市中正區）試算\")）。"
+    }
+  ]
 }

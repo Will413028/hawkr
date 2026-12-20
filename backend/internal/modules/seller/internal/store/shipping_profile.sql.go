@@ -10,6 +10,31 @@ import (
 	"time"
 )
 
+const bumpProfilesUsingOption = `-- name: BumpProfilesUsingOption :execrows
+UPDATE seller.shipping_profiles p
+SET version = p.version + 1, updated_at = $1
+WHERE p.store_id = $2
+  AND p.profile_id IN (
+      SELECT z.profile_id FROM seller.shipping_zones z
+      JOIN seller.shipping_rates r ON r.zone_id = z.zone_id
+      WHERE r.option_id = $3
+  )
+`
+
+type BumpProfilesUsingOptionParams struct {
+	Now      time.Time
+	StoreID  int64
+	OptionID int64
+}
+
+func (q *Queries) BumpProfilesUsingOption(ctx context.Context, arg BumpProfilesUsingOptionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bumpProfilesUsingOption, arg.Now, arg.StoreID, arg.OptionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countShippingProfiles = `-- name: CountShippingProfiles :one
 SELECT count(*)
 FROM seller.shipping_profiles
@@ -21,6 +46,17 @@ func (q *Queries) CountShippingProfiles(ctx context.Context, storeID int64) (int
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countStoreShippingOptions = `-- name: CountStoreShippingOptions :one
+SELECT count(*)::integer FROM seller.store_shipping_options WHERE store_id = $1
+`
+
+func (q *Queries) CountStoreShippingOptions(ctx context.Context, storeID int64) (int32, error) {
+	row := q.db.QueryRow(ctx, countStoreShippingOptions, storeID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const defaultShippingProfileID = `-- name: DefaultShippingProfileID :one
@@ -61,6 +97,21 @@ func (q *Queries) DeleteShippingZones(ctx context.Context, profileID int64) erro
 	return err
 }
 
+const deleteStoreShippingOption = `-- name: DeleteStoreShippingOption :exec
+DELETE FROM seller.store_shipping_options
+WHERE store_id = $1 AND option_id = $2
+`
+
+type DeleteStoreShippingOptionParams struct {
+	StoreID  int64
+	OptionID int64
+}
+
+func (q *Queries) DeleteStoreShippingOption(ctx context.Context, arg DeleteStoreShippingOptionParams) error {
+	_, err := q.db.Exec(ctx, deleteStoreShippingOption, arg.StoreID, arg.OptionID)
+	return err
+}
+
 const demoteDefaultShippingProfile = `-- name: DemoteDefaultShippingProfile :execrows
 UPDATE seller.shipping_profiles
 SET is_default = FALSE,
@@ -84,16 +135,17 @@ func (q *Queries) DemoteDefaultShippingProfile(ctx context.Context, arg DemoteDe
 }
 
 const insertShippingProfile = `-- name: InsertShippingProfile :one
-INSERT INTO seller.shipping_profiles (store_id, name, is_default, version, created_at, updated_at)
-VALUES ($1, $2, $3, 1, $4, $4)
-RETURNING profile_id, store_id, name, is_default, version, created_at, updated_at
+INSERT INTO seller.shipping_profiles (store_id, name, is_default, handling_days, version, created_at, updated_at)
+VALUES ($1, $2, $3, $4, 1, $5, $5)
+RETURNING profile_id, store_id, name, is_default, handling_days, version, created_at, updated_at
 `
 
 type InsertShippingProfileParams struct {
-	StoreID   int64
-	Name      string
-	IsDefault bool
-	Now       time.Time
+	StoreID      int64
+	Name         string
+	IsDefault    bool
+	HandlingDays int32
+	Now          time.Time
 }
 
 func (q *Queries) InsertShippingProfile(ctx context.Context, arg InsertShippingProfileParams) (SellerShippingProfile, error) {
@@ -101,6 +153,7 @@ func (q *Queries) InsertShippingProfile(ctx context.Context, arg InsertShippingP
 		arg.StoreID,
 		arg.Name,
 		arg.IsDefault,
+		arg.HandlingDays,
 		arg.Now,
 	)
 	var i SellerShippingProfile
@@ -109,6 +162,7 @@ func (q *Queries) InsertShippingProfile(ctx context.Context, arg InsertShippingP
 		&i.StoreID,
 		&i.Name,
 		&i.IsDefault,
+		&i.HandlingDays,
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -117,45 +171,48 @@ func (q *Queries) InsertShippingProfile(ctx context.Context, arg InsertShippingP
 }
 
 const insertShippingRate = `-- name: InsertShippingRate :exec
-INSERT INTO seller.shipping_rates (zone_id, kind, amount, additional_item_amount, free_shipping_threshold, currency)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO seller.shipping_rates (zone_id, option_id, kind, amount, additional_item_amount, free_shipping_threshold, currency, transit_days_min, transit_days_max)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertShippingRateParams struct {
 	ZoneID                int64
+	OptionID              int64
 	Kind                  string
 	Amount                int64
 	AdditionalItemAmount  int64
 	FreeShippingThreshold *int64
 	Currency              string
+	TransitDaysMin        int32
+	TransitDaysMax        int32
 }
 
 func (q *Queries) InsertShippingRate(ctx context.Context, arg InsertShippingRateParams) error {
 	_, err := q.db.Exec(ctx, insertShippingRate,
 		arg.ZoneID,
+		arg.OptionID,
 		arg.Kind,
 		arg.Amount,
 		arg.AdditionalItemAmount,
 		arg.FreeShippingThreshold,
 		arg.Currency,
+		arg.TransitDaysMin,
+		arg.TransitDaysMax,
 	)
 	return err
 }
 
 const insertShippingZone = `-- name: InsertShippingZone :one
-INSERT INTO seller.shipping_zones (profile_id, position, name, is_rest_of_world, handling_days, transit_days_min, transit_days_max)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO seller.shipping_zones (profile_id, position, name, is_rest_of_world)
+VALUES ($1, $2, $3, $4)
 RETURNING zone_id
 `
 
 type InsertShippingZoneParams struct {
-	ProfileID      int64
-	Position       int32
-	Name           string
-	IsRestOfWorld  bool
-	HandlingDays   int32
-	TransitDaysMin int32
-	TransitDaysMax int32
+	ProfileID     int64
+	Position      int32
+	Name          string
+	IsRestOfWorld bool
 }
 
 func (q *Queries) InsertShippingZone(ctx context.Context, arg InsertShippingZoneParams) (int64, error) {
@@ -164,9 +221,6 @@ func (q *Queries) InsertShippingZone(ctx context.Context, arg InsertShippingZone
 		arg.Position,
 		arg.Name,
 		arg.IsRestOfWorld,
-		arg.HandlingDays,
-		arg.TransitDaysMin,
-		arg.TransitDaysMax,
 	)
 	var zone_id int64
 	err := row.Scan(&zone_id)
@@ -195,8 +249,64 @@ func (q *Queries) InsertShippingZoneMember(ctx context.Context, arg InsertShippi
 	return err
 }
 
+const insertStoreShippingOption = `-- name: InsertStoreShippingOption :one
+INSERT INTO seller.store_shipping_options (store_id, name, version, created_at, updated_at)
+VALUES ($1, $2, 1, $3, $3)
+RETURNING option_id, store_id, name, version, created_at, updated_at
+`
+
+type InsertStoreShippingOptionParams struct {
+	StoreID int64
+	Name    string
+	Now     time.Time
+}
+
+func (q *Queries) InsertStoreShippingOption(ctx context.Context, arg InsertStoreShippingOptionParams) (SellerStoreShippingOption, error) {
+	row := q.db.QueryRow(ctx, insertStoreShippingOption, arg.StoreID, arg.Name, arg.Now)
+	var i SellerStoreShippingOption
+	err := row.Scan(
+		&i.OptionID,
+		&i.StoreID,
+		&i.Name,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const shippingOptionIDsInStore = `-- name: ShippingOptionIDsInStore :many
+SELECT option_id FROM seller.store_shipping_options
+WHERE store_id = $1 AND option_id = ANY($2::bigint[])
+`
+
+type ShippingOptionIDsInStoreParams struct {
+	StoreID   int64
+	OptionIds []int64
+}
+
+func (q *Queries) ShippingOptionIDsInStore(ctx context.Context, arg ShippingOptionIDsInStoreParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, shippingOptionIDsInStore, arg.StoreID, arg.OptionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var option_id int64
+		if err := rows.Scan(&option_id); err != nil {
+			return nil, err
+		}
+		items = append(items, option_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const shippingProfile = `-- name: ShippingProfile :one
-SELECT profile_id, store_id, name, is_default, version, created_at, updated_at
+SELECT profile_id, store_id, name, is_default, handling_days, version, created_at, updated_at
 FROM seller.shipping_profiles
 WHERE store_id = $1 AND profile_id = $2
 `
@@ -214,6 +324,7 @@ func (q *Queries) ShippingProfile(ctx context.Context, arg ShippingProfileParams
 		&i.StoreID,
 		&i.Name,
 		&i.IsDefault,
+		&i.HandlingDays,
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -237,7 +348,7 @@ func (q *Queries) ShippingProfileConfigured(ctx context.Context, storeID int64) 
 }
 
 const shippingProfileForUpdate = `-- name: ShippingProfileForUpdate :one
-SELECT profile_id, store_id, name, is_default, version, created_at, updated_at
+SELECT profile_id, store_id, name, is_default, handling_days, version, created_at, updated_at
 FROM seller.shipping_profiles
 WHERE store_id = $1 AND profile_id = $2
 FOR UPDATE
@@ -256,6 +367,7 @@ func (q *Queries) ShippingProfileForUpdate(ctx context.Context, arg ShippingProf
 		&i.StoreID,
 		&i.Name,
 		&i.IsDefault,
+		&i.HandlingDays,
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -285,7 +397,7 @@ func (q *Queries) ShippingProfileInStore(ctx context.Context, arg ShippingProfil
 }
 
 const shippingProfilesByStore = `-- name: ShippingProfilesByStore :many
-SELECT profile_id, store_id, name, is_default, version, created_at, updated_at
+SELECT profile_id, store_id, name, is_default, handling_days, version, created_at, updated_at
 FROM seller.shipping_profiles
 WHERE store_id = $1
 ORDER BY is_default DESC, profile_id
@@ -305,6 +417,7 @@ func (q *Queries) ShippingProfilesByStore(ctx context.Context, storeID int64) ([
 			&i.StoreID,
 			&i.Name,
 			&i.IsDefault,
+			&i.HandlingDays,
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -320,10 +433,11 @@ func (q *Queries) ShippingProfilesByStore(ctx context.Context, storeID int64) ([
 }
 
 const shippingRatesByProfiles = `-- name: ShippingRatesByProfiles :many
-SELECT r.zone_id, r.kind, r.amount, r.additional_item_amount, r.free_shipping_threshold, r.currency
+SELECT r.zone_id, r.option_id, r.kind, r.amount, r.additional_item_amount, r.free_shipping_threshold, r.currency, r.transit_days_min, r.transit_days_max
 FROM seller.shipping_rates r
 JOIN seller.shipping_zones z ON z.zone_id = r.zone_id
 WHERE z.profile_id = ANY($1::bigint[])
+ORDER BY r.zone_id, r.option_id
 `
 
 func (q *Queries) ShippingRatesByProfiles(ctx context.Context, profileIds []int64) ([]SellerShippingRate, error) {
@@ -337,11 +451,14 @@ func (q *Queries) ShippingRatesByProfiles(ctx context.Context, profileIds []int6
 		var i SellerShippingRate
 		if err := rows.Scan(
 			&i.ZoneID,
+			&i.OptionID,
 			&i.Kind,
 			&i.Amount,
 			&i.AdditionalItemAmount,
 			&i.FreeShippingThreshold,
 			&i.Currency,
+			&i.TransitDaysMin,
+			&i.TransitDaysMax,
 		); err != nil {
 			return nil, err
 		}
@@ -387,7 +504,7 @@ func (q *Queries) ShippingZoneMembersByProfiles(ctx context.Context, profileIds 
 }
 
 const shippingZonesByProfiles = `-- name: ShippingZonesByProfiles :many
-SELECT zone_id, profile_id, position, name, is_rest_of_world, handling_days, transit_days_min, transit_days_max
+SELECT zone_id, profile_id, position, name, is_rest_of_world
 FROM seller.shipping_zones
 WHERE profile_id = ANY($1::bigint[])
 ORDER BY profile_id, position
@@ -408,9 +525,78 @@ func (q *Queries) ShippingZonesByProfiles(ctx context.Context, profileIds []int6
 			&i.Position,
 			&i.Name,
 			&i.IsRestOfWorld,
-			&i.HandlingDays,
-			&i.TransitDaysMin,
-			&i.TransitDaysMax,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const storeShippingOptionForUpdate = `-- name: StoreShippingOptionForUpdate :one
+SELECT option_id, store_id, name, version, created_at, updated_at
+FROM seller.store_shipping_options
+WHERE store_id = $1 AND option_id = $2
+FOR UPDATE
+`
+
+type StoreShippingOptionForUpdateParams struct {
+	StoreID  int64
+	OptionID int64
+}
+
+func (q *Queries) StoreShippingOptionForUpdate(ctx context.Context, arg StoreShippingOptionForUpdateParams) (SellerStoreShippingOption, error) {
+	row := q.db.QueryRow(ctx, storeShippingOptionForUpdate, arg.StoreID, arg.OptionID)
+	var i SellerStoreShippingOption
+	err := row.Scan(
+		&i.OptionID,
+		&i.StoreID,
+		&i.Name,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const storeShippingOptions = `-- name: StoreShippingOptions :many
+SELECT o.option_id, o.store_id, o.name, o.version, o.created_at, o.updated_at,
+       (SELECT count(DISTINCT r.zone_id) FROM seller.shipping_rates r WHERE r.option_id = o.option_id)::integer AS zone_count
+FROM seller.store_shipping_options o
+WHERE o.store_id = $1
+ORDER BY o.option_id
+`
+
+type StoreShippingOptionsRow struct {
+	OptionID  int64
+	StoreID   int64
+	Name      string
+	Version   int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	ZoneCount int32
+}
+
+func (q *Queries) StoreShippingOptions(ctx context.Context, storeID int64) ([]StoreShippingOptionsRow, error) {
+	rows, err := q.db.Query(ctx, storeShippingOptions, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StoreShippingOptionsRow{}
+	for rows.Next() {
+		var i StoreShippingOptionsRow
+		if err := rows.Scan(
+			&i.OptionID,
+			&i.StoreID,
+			&i.Name,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ZoneCount,
 		); err != nil {
 			return nil, err
 		}
@@ -426,15 +612,17 @@ const updateShippingProfile = `-- name: UpdateShippingProfile :one
 UPDATE seller.shipping_profiles
 SET name = $1,
     is_default = $2,
+    handling_days = $3,
     version = version + 1,
-    updated_at = $3
-WHERE store_id = $4 AND profile_id = $5 AND version = $6
-RETURNING profile_id, store_id, name, is_default, version, created_at, updated_at
+    updated_at = $4
+WHERE store_id = $5 AND profile_id = $6 AND version = $7
+RETURNING profile_id, store_id, name, is_default, handling_days, version, created_at, updated_at
 `
 
 type UpdateShippingProfileParams struct {
 	Name            string
 	IsDefault       bool
+	HandlingDays    int32
 	Now             time.Time
 	StoreID         int64
 	ProfileID       int64
@@ -445,6 +633,7 @@ func (q *Queries) UpdateShippingProfile(ctx context.Context, arg UpdateShippingP
 	row := q.db.QueryRow(ctx, updateShippingProfile,
 		arg.Name,
 		arg.IsDefault,
+		arg.HandlingDays,
 		arg.Now,
 		arg.StoreID,
 		arg.ProfileID,
@@ -456,9 +645,58 @@ func (q *Queries) UpdateShippingProfile(ctx context.Context, arg UpdateShippingP
 		&i.StoreID,
 		&i.Name,
 		&i.IsDefault,
+		&i.HandlingDays,
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const updateStoreShippingOption = `-- name: UpdateStoreShippingOption :one
+UPDATE seller.store_shipping_options
+SET name = $1, version = version + 1, updated_at = $2
+WHERE store_id = $3 AND option_id = $4 AND version = $5
+RETURNING option_id, store_id, name, version, created_at, updated_at
+`
+
+type UpdateStoreShippingOptionParams struct {
+	Name            string
+	Now             time.Time
+	StoreID         int64
+	OptionID        int64
+	ExpectedVersion int64
+}
+
+func (q *Queries) UpdateStoreShippingOption(ctx context.Context, arg UpdateStoreShippingOptionParams) (SellerStoreShippingOption, error) {
+	row := q.db.QueryRow(ctx, updateStoreShippingOption,
+		arg.Name,
+		arg.Now,
+		arg.StoreID,
+		arg.OptionID,
+		arg.ExpectedVersion,
+	)
+	var i SellerStoreShippingOption
+	err := row.Scan(
+		&i.OptionID,
+		&i.StoreID,
+		&i.Name,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const zonesLeftWithoutRateByOption = `-- name: ZonesLeftWithoutRateByOption :one
+SELECT count(*)::integer FROM seller.shipping_rates r
+WHERE r.option_id = $1
+  AND NOT EXISTS (SELECT 1 FROM seller.shipping_rates o WHERE o.zone_id = r.zone_id AND o.option_id <> $1)
+`
+
+func (q *Queries) ZonesLeftWithoutRateByOption(ctx context.Context, optionID int64) (int32, error) {
+	row := q.db.QueryRow(ctx, zonesLeftWithoutRateByOption, optionID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }

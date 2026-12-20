@@ -166,6 +166,37 @@ func (q *Queries) ListLines(ctx context.Context, buyerID int64) ([]ListLinesRow,
 	return items, nil
 }
 
+const listShippingSelections = `-- name: ListShippingSelections :many
+SELECT store_id, option_id
+FROM cart.cart_shipping_selections
+WHERE buyer_id = $1
+`
+
+type ListShippingSelectionsRow struct {
+	StoreID  int64
+	OptionID *int64
+}
+
+func (q *Queries) ListShippingSelections(ctx context.Context, buyerID int64) ([]ListShippingSelectionsRow, error) {
+	rows, err := q.db.Query(ctx, listShippingSelections, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListShippingSelectionsRow{}
+	for rows.Next() {
+		var i ListShippingSelectionsRow
+		if err := rows.Scan(&i.StoreID, &i.OptionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockCart = `-- name: LockCart :many
 SELECT buyer_id FROM cart.carts WHERE buyer_id = $1 FOR UPDATE
 `
@@ -257,6 +288,29 @@ func (q *Queries) UpsertLine(ctx context.Context, arg UpsertLineParams) error {
 		arg.BuyerID,
 		arg.SkuID,
 		arg.Quantity,
+		arg.Now,
+	)
+	return err
+}
+
+const upsertShippingSelection = `-- name: UpsertShippingSelection :exec
+INSERT INTO cart.cart_shipping_selections (buyer_id, store_id, option_id, updated_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (buyer_id, store_id) DO UPDATE SET option_id = EXCLUDED.option_id, updated_at = EXCLUDED.updated_at
+`
+
+type UpsertShippingSelectionParams struct {
+	BuyerID  int64
+	StoreID  int64
+	OptionID *int64
+	Now      time.Time
+}
+
+func (q *Queries) UpsertShippingSelection(ctx context.Context, arg UpsertShippingSelectionParams) error {
+	_, err := q.db.Exec(ctx, upsertShippingSelection,
+		arg.BuyerID,
+		arg.StoreID,
+		arg.OptionID,
 		arg.Now,
 	)
 	return err

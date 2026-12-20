@@ -44,6 +44,9 @@ const (
 	// CartAppServiceRemoveCartItemsProcedure is the fully-qualified name of the CartAppService's
 	// RemoveCartItems RPC.
 	CartAppServiceRemoveCartItemsProcedure = "/hawkr.cart.v1alpha1.CartAppService/RemoveCartItems"
+	// CartAppServiceSetShippingSelectionProcedure is the fully-qualified name of the CartAppService's
+	// SetShippingSelection RPC.
+	CartAppServiceSetShippingSelectionProcedure = "/hawkr.cart.v1alpha1.CartAppService/SetShippingSelection"
 )
 
 // CartAppServiceClient is a client for the hawkr.cart.v1alpha1.CartAppService service.
@@ -52,6 +55,7 @@ type CartAppServiceClient interface {
 	AddCartItem(context.Context, *connect.Request[v1alpha1.AddCartItemRequest]) (*connect.Response[v1alpha1.AddCartItemResponse], error)
 	UpdateCartItemQuantity(context.Context, *connect.Request[v1alpha1.UpdateCartItemQuantityRequest]) (*connect.Response[v1alpha1.UpdateCartItemQuantityResponse], error)
 	RemoveCartItems(context.Context, *connect.Request[v1alpha1.RemoveCartItemsRequest]) (*connect.Response[v1alpha1.RemoveCartItemsResponse], error)
+	SetShippingSelection(context.Context, *connect.Request[v1alpha1.SetShippingSelectionRequest]) (*connect.Response[v1alpha1.SetShippingSelectionResponse], error)
 }
 
 // NewCartAppServiceClient constructs a client for the hawkr.cart.v1alpha1.CartAppService service.
@@ -92,6 +96,13 @@ func NewCartAppServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
+		setShippingSelection: connect.NewClient[v1alpha1.SetShippingSelectionRequest, v1alpha1.SetShippingSelectionResponse](
+			httpClient,
+			baseURL+CartAppServiceSetShippingSelectionProcedure,
+			connect.WithSchema(cartAppServiceMethods.ByName("SetShippingSelection")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -101,6 +112,7 @@ type cartAppServiceClient struct {
 	addCartItem            *connect.Client[v1alpha1.AddCartItemRequest, v1alpha1.AddCartItemResponse]
 	updateCartItemQuantity *connect.Client[v1alpha1.UpdateCartItemQuantityRequest, v1alpha1.UpdateCartItemQuantityResponse]
 	removeCartItems        *connect.Client[v1alpha1.RemoveCartItemsRequest, v1alpha1.RemoveCartItemsResponse]
+	setShippingSelection   *connect.Client[v1alpha1.SetShippingSelectionRequest, v1alpha1.SetShippingSelectionResponse]
 }
 
 // GetCart calls hawkr.cart.v1alpha1.CartAppService.GetCart.
@@ -123,12 +135,18 @@ func (c *cartAppServiceClient) RemoveCartItems(ctx context.Context, req *connect
 	return c.removeCartItems.CallUnary(ctx, req)
 }
 
+// SetShippingSelection calls hawkr.cart.v1alpha1.CartAppService.SetShippingSelection.
+func (c *cartAppServiceClient) SetShippingSelection(ctx context.Context, req *connect.Request[v1alpha1.SetShippingSelectionRequest]) (*connect.Response[v1alpha1.SetShippingSelectionResponse], error) {
+	return c.setShippingSelection.CallUnary(ctx, req)
+}
+
 // CartAppServiceHandler is an implementation of the hawkr.cart.v1alpha1.CartAppService service.
 type CartAppServiceHandler interface {
 	GetCart(context.Context, *connect.Request[v1alpha1.GetCartRequest]) (*connect.Response[v1alpha1.GetCartResponse], error)
 	AddCartItem(context.Context, *connect.Request[v1alpha1.AddCartItemRequest]) (*connect.Response[v1alpha1.AddCartItemResponse], error)
 	UpdateCartItemQuantity(context.Context, *connect.Request[v1alpha1.UpdateCartItemQuantityRequest]) (*connect.Response[v1alpha1.UpdateCartItemQuantityResponse], error)
 	RemoveCartItems(context.Context, *connect.Request[v1alpha1.RemoveCartItemsRequest]) (*connect.Response[v1alpha1.RemoveCartItemsResponse], error)
+	SetShippingSelection(context.Context, *connect.Request[v1alpha1.SetShippingSelectionRequest]) (*connect.Response[v1alpha1.SetShippingSelectionResponse], error)
 }
 
 // NewCartAppServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -165,6 +183,13 @@ func NewCartAppServiceHandler(svc CartAppServiceHandler, opts ...connect.Handler
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
+	cartAppServiceSetShippingSelectionHandler := connect.NewUnaryHandler(
+		CartAppServiceSetShippingSelectionProcedure,
+		svc.SetShippingSelection,
+		connect.WithSchema(cartAppServiceMethods.ByName("SetShippingSelection")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.cart.v1alpha1.CartAppService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CartAppServiceGetCartProcedure:
@@ -175,6 +200,8 @@ func NewCartAppServiceHandler(svc CartAppServiceHandler, opts ...connect.Handler
 			cartAppServiceUpdateCartItemQuantityHandler.ServeHTTP(w, r)
 		case CartAppServiceRemoveCartItemsProcedure:
 			cartAppServiceRemoveCartItemsHandler.ServeHTTP(w, r)
+		case CartAppServiceSetShippingSelectionProcedure:
+			cartAppServiceSetShippingSelectionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -198,4 +225,8 @@ func (UnimplementedCartAppServiceHandler) UpdateCartItemQuantity(context.Context
 
 func (UnimplementedCartAppServiceHandler) RemoveCartItems(context.Context, *connect.Request[v1alpha1.RemoveCartItemsRequest]) (*connect.Response[v1alpha1.RemoveCartItemsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.cart.v1alpha1.CartAppService.RemoveCartItems is not implemented"))
+}
+
+func (UnimplementedCartAppServiceHandler) SetShippingSelection(context.Context, *connect.Request[v1alpha1.SetShippingSelectionRequest]) (*connect.Response[v1alpha1.SetShippingSelectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.cart.v1alpha1.CartAppService.SetShippingSelection is not implemented"))
 }

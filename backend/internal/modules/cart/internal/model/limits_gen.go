@@ -4,6 +4,7 @@
 package model
 
 const (
-	MaxGetCartRequestSelectedSkuIds = 100
-	MaxRemoveCartItemsRequestSkuIds = 100
+	MaxGetCartRequestSelectedSkuIds              = 100
+	MaxRemoveCartItemsRequestSkuIds              = 100
+	MaxSetShippingSelectionRequestSelectedSkuIds = 100
 )

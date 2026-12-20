@@ -47,3 +47,16 @@ export async function removeCartItems(
 	});
 	return requireCart(response.cart);
 }
+
+export async function setShippingSelection(
+	storeId: string,
+	optionHandle: string,
+	selectedSkuIds: readonly string[],
+): Promise<Cart> {
+	const response = await cartAppClient().setShippingSelection({
+		storeId,
+		optionHandle,
+		selectedSkuIds: [...selectedSkuIds],
+	});
+	return requireCart(response.cart);
+}

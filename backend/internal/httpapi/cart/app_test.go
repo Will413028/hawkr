@@ -29,6 +29,15 @@ type fakeModule struct {
 	selected []uuid.UUID
 	skus     []uuid.UUID
 	qty      []int32
+	picked   struct {
+		buyer, store int64
+		handle       string
+	}
+}
+
+func (m *fakeModule) SetShippingSelection(_ context.Context, buyerID, storeID int64, handle string, selected []uuid.UUID) (cart.Cart, error) {
+	m.picked.buyer, m.picked.store, m.picked.handle, m.selected = buyerID, storeID, handle, selected
+	return m.cart, m.err
 }
 
 func (m *fakeModule) Cart(_ context.Context, buyerID int64, selected []uuid.UUID) (cart.Cart, error) {
@@ -288,6 +297,7 @@ func TestOnlyAddCartItemIsNotSafeToRetry(t *testing.T) {
 		"AddCartItem":            descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
 		"UpdateCartItemQuantity": descriptorpb.MethodOptions_IDEMPOTENT,
 		"RemoveCartItems":        descriptorpb.MethodOptions_IDEMPOTENT,
+		"SetShippingSelection":   descriptorpb.MethodOptions_IDEMPOTENT,
 	}
 	methods := pb.File_hawkr_cart_v1alpha1_cart_proto.Services().ByName("CartAppService").Methods()
 	if methods.Len() != len(want) {
@@ -298,5 +308,56 @@ func TestOnlyAddCartItemIsNotSafeToRetry(t *testing.T) {
 		if got := m.Options().(*descriptorpb.MethodOptions).GetIdempotencyLevel(); got != want[m.Name()] {
 			t.Errorf("%s：%v，要 %v", m.Name(), got, want[m.Name()])
 		}
+	}
+}
+
+func TestGetCartRendersEveryShippingOptionTheSelectionAndTheChangedFlag(t *testing.T) {
+	c := cart.Cart{Groups: []cart.StoreGroup{{
+		StoreID: 3, Currency: "TWD",
+		ShippingFee: &cart.ShippingFeePreview{
+			State: cart.ShippingFeeAmount, Fee: 150, SelectedHandle: "6", SelectionChanged: true,
+			Options: []cart.ShippingOption{{Handle: "4", Name: "標準運費", Fee: 60}, {Handle: "6", Name: "快遞", Fee: 150}},
+		},
+	}}}
+	res, err := newTestApp(t, &fakeModule{cart: c}, &fakeCards{}).GetCart(accountCtx(5), connect.NewRequest(&pb.GetCartRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := res.Msg.GetCart().GetGroups()[0].GetShippingFeePreview()
+	if p.GetAmount().GetUnits() != 150 || p.GetSelectedOptionHandle() != "6" || !p.GetSelectionChanged() || len(p.GetOptions()) != 2 {
+		t.Fatalf("preview = %v", p)
+	}
+	if o := p.GetOptions()[0]; o.GetHandle() != "4" || o.GetName() != "標準運費" || o.GetAmount().GetUnits() != 60 || o.GetAmount().GetCurrencyCode() != "TWD" {
+		t.Fatalf("option = %v", o)
+	}
+}
+
+func TestSetShippingSelectionPassesTheBuyerStoreHandleAndSelectedSkus(t *testing.T) {
+	m := &fakeModule{cart: sampleCart()}
+	h := newTestApp(t, m, &fakeCards{})
+	res, err := h.SetShippingSelection(accountCtx(5), connect.NewRequest(&pb.SetShippingSelectionRequest{StoreId: "7", OptionHandle: "combined", SelectedSkuIds: []string{skuA.String()}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.picked.buyer != 50 || m.picked.store != 7 || m.picked.handle != "combined" || len(m.selected) != 1 || m.selected[0] != skuA || len(res.Msg.GetCart().GetGroups()) != 3 {
+		t.Fatalf("picked=%+v selected=%v", m.picked, m.selected)
+	}
+}
+
+func TestSetShippingSelectionRejectsBadInputBeforeTheModule(t *testing.T) {
+	m := &fakeModule{}
+	h := newTestApp(t, m, &fakeCards{})
+	for name, req := range map[string]*pb.SetShippingSelectionRequest{
+		"沒有店家":      {OptionHandle: "4"},
+		"壞的店家":      {StoreId: "x", OptionHandle: "4"},
+		"沒有 handle": {StoreId: "7"},
+		"壞的規格":      {StoreId: "7", OptionHandle: "4", SelectedSkuIds: []string{"1"}},
+	} {
+		if _, err := h.SetShippingSelection(accountCtx(5), connect.NewRequest(req)); err == nil {
+			t.Errorf("%s：應該失敗", name)
+		}
+	}
+	if m.picked.handle != "" {
+		t.Fatal("不合法的請求送到了模組")
 	}
 }

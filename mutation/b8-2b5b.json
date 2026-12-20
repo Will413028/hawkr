@@ -58,19 +58,19 @@
       "id": "multi-profile-quote-counts-one",
       "stack": "go",
       "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
-      "old": "\t\tout.Total += rq.Fee",
-      "new": "\t\tout.Total = rq.Fee",
-      "test": "internal/modules/seller/internal/shipprofile ^TestPriceProfilesAddsEveryProfile$",
-      "why": "多個設定檔的運費只算最後一個（失敗行：總額 360 的檢查）。"
+      "old": "\t\t\toq.Fee += pq.Fee",
+      "new": "\t\t\toq.Fee = pq.Fee",
+      "test": "internal/modules/seller/internal/shipprofile ^TestPriceProfilesMergesProfilesByOptionIDAndAddsTheFees$",
+      "why": "多個設定檔的同一選項運費只算最後一個（失敗行：got.Options[0].Fee != 360 的檢查，只剩 300）。"
     },
     {
       "id": "multi-profile-quote-counts-one-integration",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
-      "old": "\t\tout.Total += rq.Fee",
-      "new": "\t\tout.Total = rq.Fee",
-      "test": "internal/modules/seller ^TestQuoteStoreShippingFeeAddsEveryProfileAndRefusesUnservedDestinations$",
-      "why": "整合層：多設定檔報價只算一個（失敗行：q.Total != 560，兩個設定檔運費 60 與 500 都大於 0，只算最後一個會得 500）。"
+      "old": "\t\t\toq.Fee += pq.Fee",
+      "new": "\t\t\toq.Fee = pq.Fee",
+      "test": "internal/modules/seller ^TestQuoteStoreShippingFeeMergesProfilesByOptionAndSynthesizesCombined$",
+      "why": "整合層：多設定檔同一選項只算最後一個（失敗行：q.Options[0].Fee != 360，只算最後一個得 300）。"
     },
     {
       "id": "free-shipping-needs-more-than-threshold",
@@ -103,9 +103,9 @@
       "id": "handling-days-upper-bound-off-by-one",
       "stack": "go",
       "file": "backend/internal/modules/seller/internal/shipprofile/validate.go",
-      "old": "z.HandlingDays > model.MaxHandlingDays",
-      "new": "z.HandlingDays > model.MaxHandlingDays+1",
-      "test": "internal/modules/seller/internal/shipprofile ^TestValidateRuleBoundaries$",
+      "old": "in.HandlingDays > model.MaxHandlingDays",
+      "new": "in.HandlingDays > model.MaxHandlingDays+1",
+      "test": "internal/modules/seller/internal/shipprofile ^TestValidateHandlingDaysLiveOnTheProfile$",
       "why": "處理天數 8 被接受（失敗行：處理天數 8）。"
     },
     {
@@ -130,19 +130,19 @@
       "id": "website-threshold-allowed-with-zero-fee",
       "stack": "website",
       "file": "website/features/seller-center/profile/shipping/shippingProfileModel.ts",
-      "old": "(!POSITIVE.test(zone.threshold) || Number(zone.amount) === 0)",
-      "new": "!POSITIVE.test(zone.threshold)",
+      "old": "(!POSITIVE.test(rate.threshold) || Number(rate.amount) === 0)",
+      "new": "!POSITIVE.test(rate.threshold)",
       "test": "features/seller-center/profile/shipping/shippingProfileModel.unit.test.ts rejects a threshold when the fee is 0",
-      "why": "運費 0 時仍允許免運門檻，表單檢查測試應變紅（失敗行：expect(zoneProblems(...)).toContain(\"threshold\")）。"
+      "why": "運費 0 時仍允許免運門檻，表單檢查測試應變紅（失敗行：expect(rateProblems(...)).toContain(\"threshold\")）。"
     },
     {
       "id": "website-handling-days-upper-bound-off-by-one",
       "stack": "website",
       "file": "website/features/seller-center/profile/shipping/shippingProfileModel.ts",
-      "old": "days > MAX_HANDLING_DAYS)",
-      "new": "days > MAX_HANDLING_DAYS + 1)",
+      "old": "days > MAX_HANDLING_DAYS;",
+      "new": "days > MAX_HANDLING_DAYS + 1;",
       "test": "features/seller-center/profile/shipping/shippingProfileModel.unit.test.ts keeps handling days between 1 and 7",
-      "why": "處理天數上限放寬成 8，邊界測試應變紅（失敗行：handlingDays: \"8\" 應回報 handlingDays）。"
+      "why": "處理天數上限放寬成 8，邊界測試應變紅（失敗行：expect(handlingDaysProblem(\"8\")).toBe(true)）。"
     },
     {
       "id": "website-overlap-ignores-region",

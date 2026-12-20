@@ -206,7 +206,7 @@ ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂�
 | N2 | 退款與轉帳在 ordering tx 內以 River 交易式入列（不另存請求表），commit 後 job 呼叫 payment，結果只向 payment 讀；不改 payment | §2、§3、§5、§6.4、§7 |
 | N3 | 送出結帳時檢查營運日曆涵蓋範圍，不涵蓋就拒絕結帳（`CHECKOUT_CALENDAR_NOT_COVERED`）；次年日曆未匯入時每日告警（ADR 修訂 2） | §5、§11 |
 | N10 | 付款期限 30 分鐘，由 ordering 擁有，寫進 `orders.payment_due_at`；逾時取消歸還庫存與券；取消後才付款成功的由 payment `AutoRefundCompleted` 自動退款 | §3、§4 |
-| N4 | seller 的運費報價同時回處理天數與規則版本（2b5b 已實作：`ShippingQuote.Profiles[].HandlingDays`、`ProfileVersion`） | §2 `orders`、§4 |
+| N4 | seller 的運費報價同時回處理天數與規則版本（2b5d 起：`ShippingQuote.HandlingDays` 是各設定檔處理天數的最大值，`Options[].Profiles[]` 帶各設定檔的 `HandlingDays`、`ProfileVersion`、實際採用的選項與運送天數） | §2 `orders`、§4 |
 | N5 | 全額退款後訂單維持 `shipped` 至完成；完成時不轉帳、券 `Release`、不計銷量；0 元訂單不開售後 | §3 |
 | N6 | 退貨 5 值原因碼、整單退、證據申請時最多 3 張且不補件、買家取消不需原因 | §2 `after_sale_evidence`、§6.2 |
 | N7 | 後台不做售後列表與覆寫；後台訂單詳情內含售後唯讀 | §8.1 |

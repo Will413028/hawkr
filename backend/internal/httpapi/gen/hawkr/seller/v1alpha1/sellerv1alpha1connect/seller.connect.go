@@ -81,6 +81,18 @@ const (
 	// SellerAppServiceListShippingZoneTemplatesProcedure is the fully-qualified name of the
 	// SellerAppService's ListShippingZoneTemplates RPC.
 	SellerAppServiceListShippingZoneTemplatesProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListShippingZoneTemplates"
+	// SellerAppServiceListMyShippingOptionsProcedure is the fully-qualified name of the
+	// SellerAppService's ListMyShippingOptions RPC.
+	SellerAppServiceListMyShippingOptionsProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyShippingOptions"
+	// SellerAppServiceCreateMyShippingOptionProcedure is the fully-qualified name of the
+	// SellerAppService's CreateMyShippingOption RPC.
+	SellerAppServiceCreateMyShippingOptionProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CreateMyShippingOption"
+	// SellerAppServiceUpdateMyShippingOptionProcedure is the fully-qualified name of the
+	// SellerAppService's UpdateMyShippingOption RPC.
+	SellerAppServiceUpdateMyShippingOptionProcedure = "/hawkr.seller.v1alpha1.SellerAppService/UpdateMyShippingOption"
+	// SellerAppServiceDeleteMyShippingOptionProcedure is the fully-qualified name of the
+	// SellerAppService's DeleteMyShippingOption RPC.
+	SellerAppServiceDeleteMyShippingOptionProcedure = "/hawkr.seller.v1alpha1.SellerAppService/DeleteMyShippingOption"
 	// SellerAppServiceListMyFollowersProcedure is the fully-qualified name of the SellerAppService's
 	// ListMyFollowers RPC.
 	SellerAppServiceListMyFollowersProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyFollowers"
@@ -198,6 +210,10 @@ type SellerAppServiceClient interface {
 	UpdateMyShippingProfile(context.Context, *connect.Request[v1alpha1.UpdateMyShippingProfileRequest]) (*connect.Response[v1alpha1.UpdateMyShippingProfileResponse], error)
 	DeleteMyShippingProfile(context.Context, *connect.Request[v1alpha1.DeleteMyShippingProfileRequest]) (*connect.Response[v1alpha1.DeleteMyShippingProfileResponse], error)
 	ListShippingZoneTemplates(context.Context, *connect.Request[v1alpha1.ListShippingZoneTemplatesRequest]) (*connect.Response[v1alpha1.ListShippingZoneTemplatesResponse], error)
+	ListMyShippingOptions(context.Context, *connect.Request[v1alpha1.ListMyShippingOptionsRequest]) (*connect.Response[v1alpha1.ListMyShippingOptionsResponse], error)
+	CreateMyShippingOption(context.Context, *connect.Request[v1alpha1.CreateMyShippingOptionRequest]) (*connect.Response[v1alpha1.CreateMyShippingOptionResponse], error)
+	UpdateMyShippingOption(context.Context, *connect.Request[v1alpha1.UpdateMyShippingOptionRequest]) (*connect.Response[v1alpha1.UpdateMyShippingOptionResponse], error)
+	DeleteMyShippingOption(context.Context, *connect.Request[v1alpha1.DeleteMyShippingOptionRequest]) (*connect.Response[v1alpha1.DeleteMyShippingOptionResponse], error)
 	// ListMyFollowers 列出追蹤呼叫者店家的買家，新到舊。
 	ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error)
 	// GetMyDashboard 回傳呼叫者店家的首頁儀表板：最近 7 個完整的台北日曆日（不含今天）與前一個 7 日的銷售、粉絲、商品
@@ -381,6 +397,32 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listMyShippingOptions: connect.NewClient[v1alpha1.ListMyShippingOptionsRequest, v1alpha1.ListMyShippingOptionsResponse](
+			httpClient,
+			baseURL+SellerAppServiceListMyShippingOptionsProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("ListMyShippingOptions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		createMyShippingOption: connect.NewClient[v1alpha1.CreateMyShippingOptionRequest, v1alpha1.CreateMyShippingOptionResponse](
+			httpClient,
+			baseURL+SellerAppServiceCreateMyShippingOptionProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("CreateMyShippingOption")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMyShippingOption: connect.NewClient[v1alpha1.UpdateMyShippingOptionRequest, v1alpha1.UpdateMyShippingOptionResponse](
+			httpClient,
+			baseURL+SellerAppServiceUpdateMyShippingOptionProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("UpdateMyShippingOption")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMyShippingOption: connect.NewClient[v1alpha1.DeleteMyShippingOptionRequest, v1alpha1.DeleteMyShippingOptionResponse](
+			httpClient,
+			baseURL+SellerAppServiceDeleteMyShippingOptionProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("DeleteMyShippingOption")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 		listMyFollowers: connect.NewClient[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse](
 			httpClient,
 			baseURL+SellerAppServiceListMyFollowersProcedure,
@@ -537,6 +579,10 @@ type sellerAppServiceClient struct {
 	updateMyShippingProfile        *connect.Client[v1alpha1.UpdateMyShippingProfileRequest, v1alpha1.UpdateMyShippingProfileResponse]
 	deleteMyShippingProfile        *connect.Client[v1alpha1.DeleteMyShippingProfileRequest, v1alpha1.DeleteMyShippingProfileResponse]
 	listShippingZoneTemplates      *connect.Client[v1alpha1.ListShippingZoneTemplatesRequest, v1alpha1.ListShippingZoneTemplatesResponse]
+	listMyShippingOptions          *connect.Client[v1alpha1.ListMyShippingOptionsRequest, v1alpha1.ListMyShippingOptionsResponse]
+	createMyShippingOption         *connect.Client[v1alpha1.CreateMyShippingOptionRequest, v1alpha1.CreateMyShippingOptionResponse]
+	updateMyShippingOption         *connect.Client[v1alpha1.UpdateMyShippingOptionRequest, v1alpha1.UpdateMyShippingOptionResponse]
+	deleteMyShippingOption         *connect.Client[v1alpha1.DeleteMyShippingOptionRequest, v1alpha1.DeleteMyShippingOptionResponse]
 	listMyFollowers                *connect.Client[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse]
 	getMyDashboard                 *connect.Client[v1alpha1.GetMyDashboardRequest, v1alpha1.GetMyDashboardResponse]
 	closeMyStore                   *connect.Client[v1alpha1.CloseMyStoreRequest, v1alpha1.CloseMyStoreResponse]
@@ -623,6 +669,26 @@ func (c *sellerAppServiceClient) DeleteMyShippingProfile(ctx context.Context, re
 // ListShippingZoneTemplates calls hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates.
 func (c *sellerAppServiceClient) ListShippingZoneTemplates(ctx context.Context, req *connect.Request[v1alpha1.ListShippingZoneTemplatesRequest]) (*connect.Response[v1alpha1.ListShippingZoneTemplatesResponse], error) {
 	return c.listShippingZoneTemplates.CallUnary(ctx, req)
+}
+
+// ListMyShippingOptions calls hawkr.seller.v1alpha1.SellerAppService.ListMyShippingOptions.
+func (c *sellerAppServiceClient) ListMyShippingOptions(ctx context.Context, req *connect.Request[v1alpha1.ListMyShippingOptionsRequest]) (*connect.Response[v1alpha1.ListMyShippingOptionsResponse], error) {
+	return c.listMyShippingOptions.CallUnary(ctx, req)
+}
+
+// CreateMyShippingOption calls hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingOption.
+func (c *sellerAppServiceClient) CreateMyShippingOption(ctx context.Context, req *connect.Request[v1alpha1.CreateMyShippingOptionRequest]) (*connect.Response[v1alpha1.CreateMyShippingOptionResponse], error) {
+	return c.createMyShippingOption.CallUnary(ctx, req)
+}
+
+// UpdateMyShippingOption calls hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingOption.
+func (c *sellerAppServiceClient) UpdateMyShippingOption(ctx context.Context, req *connect.Request[v1alpha1.UpdateMyShippingOptionRequest]) (*connect.Response[v1alpha1.UpdateMyShippingOptionResponse], error) {
+	return c.updateMyShippingOption.CallUnary(ctx, req)
+}
+
+// DeleteMyShippingOption calls hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingOption.
+func (c *sellerAppServiceClient) DeleteMyShippingOption(ctx context.Context, req *connect.Request[v1alpha1.DeleteMyShippingOptionRequest]) (*connect.Response[v1alpha1.DeleteMyShippingOptionResponse], error) {
+	return c.deleteMyShippingOption.CallUnary(ctx, req)
 }
 
 // ListMyFollowers calls hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers.
@@ -770,6 +836,10 @@ type SellerAppServiceHandler interface {
 	UpdateMyShippingProfile(context.Context, *connect.Request[v1alpha1.UpdateMyShippingProfileRequest]) (*connect.Response[v1alpha1.UpdateMyShippingProfileResponse], error)
 	DeleteMyShippingProfile(context.Context, *connect.Request[v1alpha1.DeleteMyShippingProfileRequest]) (*connect.Response[v1alpha1.DeleteMyShippingProfileResponse], error)
 	ListShippingZoneTemplates(context.Context, *connect.Request[v1alpha1.ListShippingZoneTemplatesRequest]) (*connect.Response[v1alpha1.ListShippingZoneTemplatesResponse], error)
+	ListMyShippingOptions(context.Context, *connect.Request[v1alpha1.ListMyShippingOptionsRequest]) (*connect.Response[v1alpha1.ListMyShippingOptionsResponse], error)
+	CreateMyShippingOption(context.Context, *connect.Request[v1alpha1.CreateMyShippingOptionRequest]) (*connect.Response[v1alpha1.CreateMyShippingOptionResponse], error)
+	UpdateMyShippingOption(context.Context, *connect.Request[v1alpha1.UpdateMyShippingOptionRequest]) (*connect.Response[v1alpha1.UpdateMyShippingOptionResponse], error)
+	DeleteMyShippingOption(context.Context, *connect.Request[v1alpha1.DeleteMyShippingOptionRequest]) (*connect.Response[v1alpha1.DeleteMyShippingOptionResponse], error)
 	// ListMyFollowers 列出追蹤呼叫者店家的買家，新到舊。
 	ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error)
 	// GetMyDashboard 回傳呼叫者店家的首頁儀表板：最近 7 個完整的台北日曆日（不含今天）與前一個 7 日的銷售、粉絲、商品
@@ -949,6 +1019,32 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	sellerAppServiceListMyShippingOptionsHandler := connect.NewUnaryHandler(
+		SellerAppServiceListMyShippingOptionsProcedure,
+		svc.ListMyShippingOptions,
+		connect.WithSchema(sellerAppServiceMethods.ByName("ListMyShippingOptions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceCreateMyShippingOptionHandler := connect.NewUnaryHandler(
+		SellerAppServiceCreateMyShippingOptionProcedure,
+		svc.CreateMyShippingOption,
+		connect.WithSchema(sellerAppServiceMethods.ByName("CreateMyShippingOption")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceUpdateMyShippingOptionHandler := connect.NewUnaryHandler(
+		SellerAppServiceUpdateMyShippingOptionProcedure,
+		svc.UpdateMyShippingOption,
+		connect.WithSchema(sellerAppServiceMethods.ByName("UpdateMyShippingOption")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceDeleteMyShippingOptionHandler := connect.NewUnaryHandler(
+		SellerAppServiceDeleteMyShippingOptionProcedure,
+		svc.DeleteMyShippingOption,
+		connect.WithSchema(sellerAppServiceMethods.ByName("DeleteMyShippingOption")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	sellerAppServiceListMyFollowersHandler := connect.NewUnaryHandler(
 		SellerAppServiceListMyFollowersProcedure,
 		svc.ListMyFollowers,
@@ -1115,6 +1211,14 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 			sellerAppServiceDeleteMyShippingProfileHandler.ServeHTTP(w, r)
 		case SellerAppServiceListShippingZoneTemplatesProcedure:
 			sellerAppServiceListShippingZoneTemplatesHandler.ServeHTTP(w, r)
+		case SellerAppServiceListMyShippingOptionsProcedure:
+			sellerAppServiceListMyShippingOptionsHandler.ServeHTTP(w, r)
+		case SellerAppServiceCreateMyShippingOptionProcedure:
+			sellerAppServiceCreateMyShippingOptionHandler.ServeHTTP(w, r)
+		case SellerAppServiceUpdateMyShippingOptionProcedure:
+			sellerAppServiceUpdateMyShippingOptionHandler.ServeHTTP(w, r)
+		case SellerAppServiceDeleteMyShippingOptionProcedure:
+			sellerAppServiceDeleteMyShippingOptionHandler.ServeHTTP(w, r)
 		case SellerAppServiceListMyFollowersProcedure:
 			sellerAppServiceListMyFollowersHandler.ServeHTTP(w, r)
 		case SellerAppServiceGetMyDashboardProcedure:
@@ -1216,6 +1320,22 @@ func (UnimplementedSellerAppServiceHandler) DeleteMyShippingProfile(context.Cont
 
 func (UnimplementedSellerAppServiceHandler) ListShippingZoneTemplates(context.Context, *connect.Request[v1alpha1.ListShippingZoneTemplatesRequest]) (*connect.Response[v1alpha1.ListShippingZoneTemplatesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) ListMyShippingOptions(context.Context, *connect.Request[v1alpha1.ListMyShippingOptionsRequest]) (*connect.Response[v1alpha1.ListMyShippingOptionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.ListMyShippingOptions is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) CreateMyShippingOption(context.Context, *connect.Request[v1alpha1.CreateMyShippingOptionRequest]) (*connect.Response[v1alpha1.CreateMyShippingOptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingOption is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) UpdateMyShippingOption(context.Context, *connect.Request[v1alpha1.UpdateMyShippingOptionRequest]) (*connect.Response[v1alpha1.UpdateMyShippingOptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingOption is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) DeleteMyShippingOption(context.Context, *connect.Request[v1alpha1.DeleteMyShippingOptionRequest]) (*connect.Response[v1alpha1.DeleteMyShippingOptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingOption is not implemented"))
 }
 
 func (UnimplementedSellerAppServiceHandler) ListMyFollowers(context.Context, *connect.Request[v1alpha1.ListMyFollowersRequest]) (*connect.Response[v1alpha1.ListMyFollowersResponse], error) {

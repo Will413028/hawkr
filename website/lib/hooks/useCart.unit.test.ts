@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const cartRepo = vi.hoisted(() => ({
 	addToCart: vi.fn(),
+	chooseShipping: vi.fn(),
 	clearCart: vi.fn(),
 	loadCart: vi.fn(),
 	removeFromCart: vi.fn(),
@@ -147,6 +148,32 @@ describe("useCart write and preview behavior", () => {
 		);
 		expect(cartRepo.loadCart).toHaveBeenCalledTimes(2);
 		expect(outcome?.ok).toBe(true);
+	});
+
+	it("persists the chosen shipping option with the selected lines and re-reads the preview", async () => {
+		cartRepo.loadCart
+			.mockResolvedValueOnce(cart("before"))
+			.mockResolvedValueOnce(cart("after"));
+		cartRepo.chooseShipping.mockResolvedValue(cart("write-response"));
+		const { Wrapper } = queryWrapper();
+		const { result } = renderHook(() => useCart(["sku-2", "sku-1"]), {
+			wrapper: Wrapper,
+		});
+		await waitFor(() => expect(result.current.items[0]?.title).toBe("before"));
+
+		let outcome:
+			| Awaited<ReturnType<typeof result.current.selectShipping>>
+			| undefined;
+		await act(async () => {
+			outcome = await result.current.selectShipping("store-1", "2");
+		});
+
+		expect(outcome?.ok).toBe(true);
+		expect(cartRepo.chooseShipping).toHaveBeenCalledWith("store-1", "2", [
+			"sku-1",
+			"sku-2",
+		]);
+		await waitFor(() => expect(result.current.items[0]?.title).toBe("after"));
 	});
 
 	it("keeps a successful remove successful when the selection preview read fails", async () => {

@@ -50,6 +50,10 @@ type Module interface {
 	CreateShippingProfile(context.Context, model.ShippingProfileInput) (model.ShippingProfile, error)
 	UpdateShippingProfile(context.Context, model.ShippingProfileInput) (model.ShippingProfile, error)
 	DeleteShippingProfile(ctx context.Context, storeID, profileID, expectedVersion int64) error
+	ShippingOptions(ctx context.Context, storeID int64) ([]model.ShippingOption, error)
+	CreateShippingOption(context.Context, model.ShippingOptionInput) (model.ShippingOption, error)
+	UpdateShippingOption(context.Context, model.ShippingOptionInput) (model.ShippingOption, error)
+	DeleteShippingOption(ctx context.Context, storeID, optionID, expectedVersion int64) error
 	blockModule
 }
 

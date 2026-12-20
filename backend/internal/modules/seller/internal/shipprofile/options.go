@@ -1,0 +1,194 @@
+package shipprofile
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+const optionNameKey = "store_shipping_options_store_name_key"
+
+func (s *Service) Options(ctx context.Context, storeID int64) ([]model.ShippingOption, error) {
+	if err := model.Positive(storeID); err != nil {
+		return nil, err
+	}
+	rows, err := store.New(s.d.DB.Conn(ctx)).StoreShippingOptions(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.ShippingOption, len(rows))
+	for i, r := range rows {
+		out[i] = model.ShippingOption{ID: r.OptionID, StoreID: r.StoreID, Name: r.Name, Version: r.Version, ZoneCount: r.ZoneCount, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	}
+	return out, nil
+}
+
+func (s *Service) optionAfterWrite(ctx context.Context, storeID, optionID int64) (model.ShippingOption, error) {
+	all, err := s.Options(ctx, storeID)
+	if err != nil {
+		return model.ShippingOption{}, err
+	}
+	for _, o := range all {
+		if o.ID == optionID {
+			return o, nil
+		}
+	}
+	return model.ShippingOption{}, errOptionNotFound()
+}
+
+func (s *Service) beginOptionWrite(ctx context.Context, q *store.Queries, storeID int64) error {
+	locked, err := stint.Lock(ctx, q, storeID)
+	if err != nil {
+		return err
+	}
+	current, err := stint.Load(ctx, q, locked, s.d.Now().UTC())
+	if err != nil {
+		return err
+	}
+	return model.Authorize(current, model.CapStorefrontWrite)
+}
+
+func validOptionName(name string) bool { return validName(name) }
+
+func (s *Service) CreateOption(ctx context.Context, in model.ShippingOptionInput) (model.ShippingOption, error) {
+	if err := model.Positive(in.StoreID); err != nil {
+		return model.ShippingOption{}, err
+	}
+	l := uitext.LocaleFrom(ctx)
+	var saved int64
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := store.New(s.d.DB.Conn(ctx))
+		if err := s.beginOptionWrite(ctx, q, in.StoreID); err != nil {
+			return err
+		}
+		if !validOptionName(in.Name) {
+			return apperr.InvalidInputOn([]string{"Name"}, "%s", sellertext.ShippingFeeOptionNameInvalid(l))
+		}
+		count, err := q.CountStoreShippingOptions(ctx, in.StoreID)
+		if err != nil {
+			return err
+		}
+		if count >= model.MaxOptionsPerStore {
+			return apperr.FailedPrecondition("%s", sellertext.ShippingFeeOptionLimit(l))
+		}
+		row, err := q.InsertStoreShippingOption(ctx, store.InsertStoreShippingOptionParams{StoreID: in.StoreID, Name: in.Name, Now: s.d.Now().UTC()})
+		if err != nil {
+			return mapOptionWriteError(ctx, err)
+		}
+		saved = row.OptionID
+		return nil
+	})
+	if err != nil {
+		return model.ShippingOption{}, err
+	}
+	return s.optionAfterWrite(ctx, in.StoreID, saved)
+}
+
+func (s *Service) UpdateOption(ctx context.Context, in model.ShippingOptionInput) (model.ShippingOption, error) {
+	if err := model.Positive(in.StoreID, in.OptionID); err != nil {
+		return model.ShippingOption{}, err
+	}
+	l := uitext.LocaleFrom(ctx)
+	if in.ExpectedVersion <= 0 {
+		return model.ShippingOption{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "%s", sellertext.ShippingFeeVersionInvalid(l))
+	}
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := store.New(s.d.DB.Conn(ctx))
+		if err := s.beginOptionWrite(ctx, q, in.StoreID); err != nil {
+			return err
+		}
+		if !validOptionName(in.Name) {
+			return apperr.InvalidInputOn([]string{"Name"}, "%s", sellertext.ShippingFeeOptionNameInvalid(l))
+		}
+		existing, err := q.StoreShippingOptionForUpdate(ctx, store.StoreShippingOptionForUpdateParams{StoreID: in.StoreID, OptionID: in.OptionID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errOptionNotFound()
+		}
+		if err != nil {
+			return err
+		}
+		if existing.Version != in.ExpectedVersion {
+			return errOptionVersionConflict()
+		}
+		if existing.Name == in.Name {
+			return nil
+		}
+		if _, err := q.UpdateStoreShippingOption(ctx, store.UpdateStoreShippingOptionParams{
+			StoreID: in.StoreID, OptionID: in.OptionID, ExpectedVersion: in.ExpectedVersion, Name: in.Name, Now: s.d.Now().UTC(),
+		}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return errOptionVersionConflict()
+			}
+			return mapOptionWriteError(ctx, err)
+		}
+		return nil
+	})
+	if err != nil {
+		return model.ShippingOption{}, err
+	}
+	return s.optionAfterWrite(ctx, in.StoreID, in.OptionID)
+}
+
+func (s *Service) DeleteOption(ctx context.Context, storeID, optionID, expectedVersion int64) error {
+	if err := model.Positive(storeID, optionID); err != nil {
+		return err
+	}
+	l := uitext.LocaleFrom(ctx)
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := store.New(s.d.DB.Conn(ctx))
+		if err := s.beginOptionWrite(ctx, q, storeID); err != nil {
+			return err
+		}
+		existing, err := q.StoreShippingOptionForUpdate(ctx, store.StoreShippingOptionForUpdateParams{StoreID: storeID, OptionID: optionID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errOptionNotFound()
+		}
+		if err != nil {
+			return err
+		}
+		if existing.Version != expectedVersion {
+			return errOptionVersionConflict()
+		}
+		count, err := q.CountStoreShippingOptions(ctx, storeID)
+		if err != nil {
+			return err
+		}
+		if count <= 1 {
+			return apperr.FailedPrecondition("%s", sellertext.ShippingFeeOptionLast(l))
+		}
+		emptied, err := q.ZonesLeftWithoutRateByOption(ctx, optionID)
+		if err != nil {
+			return err
+		}
+		if emptied > 0 {
+			return apperr.FailedPrecondition("%s", sellertext.ShippingFeeOptionWouldEmptyZone(l))
+		}
+		if _, err := q.BumpProfilesUsingOption(ctx, store.BumpProfilesUsingOptionParams{StoreID: storeID, OptionID: optionID, Now: s.d.Now().UTC()}); err != nil {
+			return err
+		}
+		return q.DeleteStoreShippingOption(ctx, store.DeleteStoreShippingOptionParams{StoreID: storeID, OptionID: optionID})
+	})
+}
+
+func errOptionNotFound() error { return apperr.NotFound("shipping option not found") }
+
+func errOptionVersionConflict() error {
+	return apperr.VersionConflict("shipping option was changed")
+}
+
+func mapOptionWriteError(ctx context.Context, err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.ConstraintName == optionNameKey {
+		return apperr.AlreadyExists("%s", sellertext.ShippingFeeOptionNameTaken(uitext.LocaleFrom(ctx)))
+	}
+	return err
+}

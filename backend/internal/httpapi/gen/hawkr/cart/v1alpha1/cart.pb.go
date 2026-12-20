@@ -445,6 +445,110 @@ func (x *RemoveCartItemsResponse) GetCart() *Cart {
 	return nil
 }
 
+type SetShippingSelectionRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	StoreId        string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	OptionHandle   string                 `protobuf:"bytes,2,opt,name=option_handle,json=optionHandle,proto3" json:"option_handle,omitempty"`
+	SelectedSkuIds []string               `protobuf:"bytes,3,rep,name=selected_sku_ids,json=selectedSkuIds,proto3" json:"selected_sku_ids,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SetShippingSelectionRequest) Reset() {
+	*x = SetShippingSelectionRequest{}
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetShippingSelectionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetShippingSelectionRequest) ProtoMessage() {}
+
+func (x *SetShippingSelectionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetShippingSelectionRequest.ProtoReflect.Descriptor instead.
+func (*SetShippingSelectionRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SetShippingSelectionRequest) GetStoreId() string {
+	if x != nil {
+		return x.StoreId
+	}
+	return ""
+}
+
+func (x *SetShippingSelectionRequest) GetOptionHandle() string {
+	if x != nil {
+		return x.OptionHandle
+	}
+	return ""
+}
+
+func (x *SetShippingSelectionRequest) GetSelectedSkuIds() []string {
+	if x != nil {
+		return x.SelectedSkuIds
+	}
+	return nil
+}
+
+type SetShippingSelectionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cart          *Cart                  `protobuf:"bytes,1,opt,name=cart,proto3" json:"cart,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetShippingSelectionResponse) Reset() {
+	*x = SetShippingSelectionResponse{}
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetShippingSelectionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetShippingSelectionResponse) ProtoMessage() {}
+
+func (x *SetShippingSelectionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetShippingSelectionResponse.ProtoReflect.Descriptor instead.
+func (*SetShippingSelectionResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SetShippingSelectionResponse) GetCart() *Cart {
+	if x != nil {
+		return x.Cart
+	}
+	return nil
+}
+
 type Cart struct {
 	state               protoimpl.MessageState  `protogen:"open.v1"`
 	Groups              []*CartStoreGroup       `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
@@ -456,7 +560,7 @@ type Cart struct {
 
 func (x *Cart) Reset() {
 	*x = Cart{}
-	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[8]
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -468,7 +572,7 @@ func (x *Cart) String() string {
 func (*Cart) ProtoMessage() {}
 
 func (x *Cart) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[8]
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -481,7 +585,7 @@ func (x *Cart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cart.ProtoReflect.Descriptor instead.
 func (*Cart) Descriptor() ([]byte, []int) {
-	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{8}
+	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Cart) GetGroups() []*CartStoreGroup {
@@ -517,7 +621,7 @@ type CartStoreGroup struct {
 
 func (x *CartStoreGroup) Reset() {
 	*x = CartStoreGroup{}
-	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[9]
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -529,7 +633,7 @@ func (x *CartStoreGroup) String() string {
 func (*CartStoreGroup) ProtoMessage() {}
 
 func (x *CartStoreGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[9]
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -542,7 +646,7 @@ func (x *CartStoreGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CartStoreGroup.ProtoReflect.Descriptor instead.
 func (*CartStoreGroup) Descriptor() ([]byte, []int) {
-	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{9}
+	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CartStoreGroup) GetStore() *v1alpha1.StoreCard {
@@ -581,14 +685,17 @@ type ShippingFeePreview struct {
 	//	*ShippingFeePreview_NotConfigured
 	//	*ShippingFeePreview_AddressRequired
 	//	*ShippingFeePreview_NotServed
-	Fee           isShippingFeePreview_Fee `protobuf_oneof:"fee"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Fee                  isShippingFeePreview_Fee `protobuf_oneof:"fee"`
+	Options              []*ShippingOptionPreview `protobuf:"bytes,5,rep,name=options,proto3" json:"options,omitempty"`
+	SelectedOptionHandle string                   `protobuf:"bytes,6,opt,name=selected_option_handle,json=selectedOptionHandle,proto3" json:"selected_option_handle,omitempty"`
+	SelectionChanged     bool                     `protobuf:"varint,7,opt,name=selection_changed,json=selectionChanged,proto3" json:"selection_changed,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ShippingFeePreview) Reset() {
 	*x = ShippingFeePreview{}
-	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[10]
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -600,7 +707,7 @@ func (x *ShippingFeePreview) String() string {
 func (*ShippingFeePreview) ProtoMessage() {}
 
 func (x *ShippingFeePreview) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[10]
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -613,7 +720,7 @@ func (x *ShippingFeePreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShippingFeePreview.ProtoReflect.Descriptor instead.
 func (*ShippingFeePreview) Descriptor() ([]byte, []int) {
-	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{10}
+	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ShippingFeePreview) GetFee() isShippingFeePreview_Fee {
@@ -659,6 +766,27 @@ func (x *ShippingFeePreview) GetNotServed() bool {
 	return false
 }
 
+func (x *ShippingFeePreview) GetOptions() []*ShippingOptionPreview {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+func (x *ShippingFeePreview) GetSelectedOptionHandle() string {
+	if x != nil {
+		return x.SelectedOptionHandle
+	}
+	return ""
+}
+
+func (x *ShippingFeePreview) GetSelectionChanged() bool {
+	if x != nil {
+		return x.SelectionChanged
+	}
+	return false
+}
+
 type isShippingFeePreview_Fee interface {
 	isShippingFeePreview_Fee()
 }
@@ -687,6 +815,66 @@ func (*ShippingFeePreview_AddressRequired) isShippingFeePreview_Fee() {}
 
 func (*ShippingFeePreview_NotServed) isShippingFeePreview_Fee() {}
 
+type ShippingOptionPreview struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Handle        string                 `protobuf:"bytes,1,opt,name=handle,proto3" json:"handle,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Amount        *money.Money           `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShippingOptionPreview) Reset() {
+	*x = ShippingOptionPreview{}
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShippingOptionPreview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShippingOptionPreview) ProtoMessage() {}
+
+func (x *ShippingOptionPreview) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShippingOptionPreview.ProtoReflect.Descriptor instead.
+func (*ShippingOptionPreview) Descriptor() ([]byte, []int) {
+	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ShippingOptionPreview) GetHandle() string {
+	if x != nil {
+		return x.Handle
+	}
+	return ""
+}
+
+func (x *ShippingOptionPreview) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ShippingOptionPreview) GetAmount() *money.Money {
+	if x != nil {
+		return x.Amount
+	}
+	return nil
+}
+
 type CartLine struct {
 	state              protoimpl.MessageState       `protogen:"open.v1"`
 	SkuId              string                       `protobuf:"bytes,1,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`
@@ -707,7 +895,7 @@ type CartLine struct {
 
 func (x *CartLine) Reset() {
 	*x = CartLine{}
-	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[11]
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -719,7 +907,7 @@ func (x *CartLine) String() string {
 func (*CartLine) ProtoMessage() {}
 
 func (x *CartLine) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[11]
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -732,7 +920,7 @@ func (x *CartLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CartLine.ProtoReflect.Descriptor instead.
 func (*CartLine) Descriptor() ([]byte, []int) {
-	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{11}
+	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CartLine) GetSkuId() string {
@@ -829,7 +1017,7 @@ type CartLineUnavailability struct {
 
 func (x *CartLineUnavailability) Reset() {
 	*x = CartLineUnavailability{}
-	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[12]
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -841,7 +1029,7 @@ func (x *CartLineUnavailability) String() string {
 func (*CartLineUnavailability) ProtoMessage() {}
 
 func (x *CartLineUnavailability) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[12]
+	mi := &file_hawkr_cart_v1alpha1_cart_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -854,7 +1042,7 @@ func (x *CartLineUnavailability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CartLineUnavailability.ProtoReflect.Descriptor instead.
 func (*CartLineUnavailability) Descriptor() ([]byte, []int) {
-	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{12}
+	return file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CartLineUnavailability) GetReason() CartLineUnavailableReason {
@@ -893,6 +1081,12 @@ const file_hawkr_cart_v1alpha1_cart_proto_rawDesc = "" +
 	"\x16RemoveCartItemsRequest\x12\"\n" +
 	"\asku_ids\x18\x01 \x03(\tB\t\xe0A\x02\x92\xb5\x18\x02\bdR\x06skuIds\"H\n" +
 	"\x17RemoveCartItemsResponse\x12-\n" +
+	"\x04cart\x18\x01 \x01(\v2\x19.hawkr.cart.v1alpha1.CartR\x04cart\"\x99\x01\n" +
+	"\x1bSetShippingSelectionRequest\x12\x1e\n" +
+	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\x12(\n" +
+	"\roption_handle\x18\x02 \x01(\tB\x03\xe0A\x02R\foptionHandle\x120\n" +
+	"\x10selected_sku_ids\x18\x03 \x03(\tB\x06\x92\xb5\x18\x02\bdR\x0eselectedSkuIds\"M\n" +
+	"\x1cSetShippingSelectionResponse\x12-\n" +
 	"\x04cart\x18\x01 \x01(\v2\x19.hawkr.cart.v1alpha1.CartR\x04cart\"\xd2\x01\n" +
 	"\x04Cart\x12@\n" +
 	"\x06groups\x18\x01 \x03(\v2#.hawkr.cart.v1alpha1.CartStoreGroupB\x03\xe0A\x03R\x06groups\x12*\n" +
@@ -902,14 +1096,21 @@ const file_hawkr_cart_v1alpha1_cart_proto_rawDesc = "" +
 	"\x05store\x18\x01 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x128\n" +
 	"\x05lines\x18\x02 \x03(\v2\x1d.hawkr.cart.v1alpha1.CartLineB\x03\xe0A\x03R\x05lines\x12D\n" +
 	"\x11selected_subtotal\x18\x03 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x10selectedSubtotal\x12^\n" +
-	"\x14shipping_fee_preview\x18\x04 \x01(\v2'.hawkr.cart.v1alpha1.ShippingFeePreviewB\x03\xe0A\x03R\x12shippingFeePreview\"\xc0\x01\n" +
+	"\x14shipping_fee_preview\x18\x04 \x01(\v2'.hawkr.cart.v1alpha1.ShippingFeePreviewB\x03\xe0A\x03R\x12shippingFeePreview\"\xf8\x02\n" +
 	"\x12ShippingFeePreview\x12,\n" +
 	"\x06amount\x18\x01 \x01(\v2\x12.google.type.MoneyH\x00R\x06amount\x12'\n" +
 	"\x0enot_configured\x18\x02 \x01(\bH\x00R\rnotConfigured\x12+\n" +
 	"\x10address_required\x18\x03 \x01(\bH\x00R\x0faddressRequired\x12\x1f\n" +
 	"\n" +
-	"not_served\x18\x04 \x01(\bH\x00R\tnotServedB\x05\n" +
-	"\x03fee\"\xdc\x04\n" +
+	"not_served\x18\x04 \x01(\bH\x00R\tnotServed\x12I\n" +
+	"\aoptions\x18\x05 \x03(\v2*.hawkr.cart.v1alpha1.ShippingOptionPreviewB\x03\xe0A\x03R\aoptions\x129\n" +
+	"\x16selected_option_handle\x18\x06 \x01(\tB\x03\xe0A\x03R\x14selectedOptionHandle\x120\n" +
+	"\x11selection_changed\x18\a \x01(\bB\x03\xe0A\x03R\x10selectionChangedB\x05\n" +
+	"\x03fee\"~\n" +
+	"\x15ShippingOptionPreview\x12\x1b\n" +
+	"\x06handle\x18\x01 \x01(\tB\x03\xe0A\x03R\x06handle\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tB\x03\xe0A\x03R\x04name\x12/\n" +
+	"\x06amount\x18\x03 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x06amount\"\xdc\x04\n" +
 	"\bCartLine\x12\x1a\n" +
 	"\x06sku_id\x18\x01 \x01(\tB\x03\xe0A\x03R\x05skuId\x12\"\n" +
 	"\n" +
@@ -932,12 +1133,13 @@ const file_hawkr_cart_v1alpha1_cart_proto_rawDesc = "" +
 	"(CART_LINE_UNAVAILABLE_REASON_UNSPECIFIED\x10\x00\x120\n" +
 	",CART_LINE_UNAVAILABLE_REASON_NOT_PURCHASABLE\x10\x01\x12-\n" +
 	")CART_LINE_UNAVAILABLE_REASON_OUT_OF_STOCK\x10\x02\x123\n" +
-	"/CART_LINE_UNAVAILABLE_REASON_INSUFFICIENT_STOCK\x10\x032\xc9\x03\n" +
+	"/CART_LINE_UNAVAILABLE_REASON_INSUFFICIENT_STOCK\x10\x032\xcc\x04\n" +
 	"\x0eCartAppService\x12Y\n" +
 	"\aGetCart\x12#.hawkr.cart.v1alpha1.GetCartRequest\x1a$.hawkr.cart.v1alpha1.GetCartResponse\"\x03\x90\x02\x01\x12`\n" +
 	"\vAddCartItem\x12'.hawkr.cart.v1alpha1.AddCartItemRequest\x1a(.hawkr.cart.v1alpha1.AddCartItemResponse\x12\x86\x01\n" +
 	"\x16UpdateCartItemQuantity\x122.hawkr.cart.v1alpha1.UpdateCartItemQuantityRequest\x1a3.hawkr.cart.v1alpha1.UpdateCartItemQuantityResponse\"\x03\x90\x02\x02\x12q\n" +
-	"\x0fRemoveCartItems\x12+.hawkr.cart.v1alpha1.RemoveCartItemsRequest\x1a,.hawkr.cart.v1alpha1.RemoveCartItemsResponse\"\x03\x90\x02\x02B\xed\x01\n" +
+	"\x0fRemoveCartItems\x12+.hawkr.cart.v1alpha1.RemoveCartItemsRequest\x1a,.hawkr.cart.v1alpha1.RemoveCartItemsResponse\"\x03\x90\x02\x02\x12\x80\x01\n" +
+	"\x14SetShippingSelection\x120.hawkr.cart.v1alpha1.SetShippingSelectionRequest\x1a1.hawkr.cart.v1alpha1.SetShippingSelectionResponse\"\x03\x90\x02\x02B\xed\x01\n" +
 	"\x17com.hawkr.cart.v1alpha1B\tCartProtoP\x01ZYgithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1;cartv1alpha1\xa2\x02\x03HCX\xaa\x02\x13Hawkr.Cart.V1alpha1\xca\x02\x13Hawkr\\Cart\\V1alpha1\xe2\x02\x1fHawkr\\Cart\\V1alpha1\\GPBMetadata\xea\x02\x15Hawkr::Cart::V1alpha1b\x06proto3"
 
 var (
@@ -953,7 +1155,7 @@ func file_hawkr_cart_v1alpha1_cart_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_cart_v1alpha1_cart_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_hawkr_cart_v1alpha1_cart_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_hawkr_cart_v1alpha1_cart_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_hawkr_cart_v1alpha1_cart_proto_goTypes = []any{
 	(CartLineUnavailableReason)(0),         // 0: hawkr.cart.v1alpha1.CartLineUnavailableReason
 	(*GetCartRequest)(nil),                 // 1: hawkr.cart.v1alpha1.GetCartRequest
@@ -964,49 +1166,57 @@ var file_hawkr_cart_v1alpha1_cart_proto_goTypes = []any{
 	(*UpdateCartItemQuantityResponse)(nil), // 6: hawkr.cart.v1alpha1.UpdateCartItemQuantityResponse
 	(*RemoveCartItemsRequest)(nil),         // 7: hawkr.cart.v1alpha1.RemoveCartItemsRequest
 	(*RemoveCartItemsResponse)(nil),        // 8: hawkr.cart.v1alpha1.RemoveCartItemsResponse
-	(*Cart)(nil),                           // 9: hawkr.cart.v1alpha1.Cart
-	(*CartStoreGroup)(nil),                 // 10: hawkr.cart.v1alpha1.CartStoreGroup
-	(*ShippingFeePreview)(nil),             // 11: hawkr.cart.v1alpha1.ShippingFeePreview
-	(*CartLine)(nil),                       // 12: hawkr.cart.v1alpha1.CartLine
-	(*CartLineUnavailability)(nil),         // 13: hawkr.cart.v1alpha1.CartLineUnavailability
-	(*v1alpha1.PostalAddress)(nil),         // 14: hawkr.common.v1alpha1.PostalAddress
-	(*v1alpha1.StoreCard)(nil),             // 15: hawkr.common.v1alpha1.StoreCard
-	(*money.Money)(nil),                    // 16: google.type.Money
-	(*v1alpha1.Image)(nil),                 // 17: hawkr.common.v1alpha1.Image
-	(*errdetails.LocalizedMessage)(nil),    // 18: google.rpc.LocalizedMessage
+	(*SetShippingSelectionRequest)(nil),    // 9: hawkr.cart.v1alpha1.SetShippingSelectionRequest
+	(*SetShippingSelectionResponse)(nil),   // 10: hawkr.cart.v1alpha1.SetShippingSelectionResponse
+	(*Cart)(nil),                           // 11: hawkr.cart.v1alpha1.Cart
+	(*CartStoreGroup)(nil),                 // 12: hawkr.cart.v1alpha1.CartStoreGroup
+	(*ShippingFeePreview)(nil),             // 13: hawkr.cart.v1alpha1.ShippingFeePreview
+	(*ShippingOptionPreview)(nil),          // 14: hawkr.cart.v1alpha1.ShippingOptionPreview
+	(*CartLine)(nil),                       // 15: hawkr.cart.v1alpha1.CartLine
+	(*CartLineUnavailability)(nil),         // 16: hawkr.cart.v1alpha1.CartLineUnavailability
+	(*v1alpha1.PostalAddress)(nil),         // 17: hawkr.common.v1alpha1.PostalAddress
+	(*v1alpha1.StoreCard)(nil),             // 18: hawkr.common.v1alpha1.StoreCard
+	(*money.Money)(nil),                    // 19: google.type.Money
+	(*v1alpha1.Image)(nil),                 // 20: hawkr.common.v1alpha1.Image
+	(*errdetails.LocalizedMessage)(nil),    // 21: google.rpc.LocalizedMessage
 }
 var file_hawkr_cart_v1alpha1_cart_proto_depIdxs = []int32{
-	9,  // 0: hawkr.cart.v1alpha1.GetCartResponse.cart:type_name -> hawkr.cart.v1alpha1.Cart
-	9,  // 1: hawkr.cart.v1alpha1.AddCartItemResponse.cart:type_name -> hawkr.cart.v1alpha1.Cart
-	9,  // 2: hawkr.cart.v1alpha1.UpdateCartItemQuantityResponse.cart:type_name -> hawkr.cart.v1alpha1.Cart
-	9,  // 3: hawkr.cart.v1alpha1.RemoveCartItemsResponse.cart:type_name -> hawkr.cart.v1alpha1.Cart
-	10, // 4: hawkr.cart.v1alpha1.Cart.groups:type_name -> hawkr.cart.v1alpha1.CartStoreGroup
-	14, // 5: hawkr.cart.v1alpha1.Cart.shipping_destination:type_name -> hawkr.common.v1alpha1.PostalAddress
-	15, // 6: hawkr.cart.v1alpha1.CartStoreGroup.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	12, // 7: hawkr.cart.v1alpha1.CartStoreGroup.lines:type_name -> hawkr.cart.v1alpha1.CartLine
-	16, // 8: hawkr.cart.v1alpha1.CartStoreGroup.selected_subtotal:type_name -> google.type.Money
-	11, // 9: hawkr.cart.v1alpha1.CartStoreGroup.shipping_fee_preview:type_name -> hawkr.cart.v1alpha1.ShippingFeePreview
-	16, // 10: hawkr.cart.v1alpha1.ShippingFeePreview.amount:type_name -> google.type.Money
-	17, // 11: hawkr.cart.v1alpha1.CartLine.image:type_name -> hawkr.common.v1alpha1.Image
-	16, // 12: hawkr.cart.v1alpha1.CartLine.price:type_name -> google.type.Money
-	16, // 13: hawkr.cart.v1alpha1.CartLine.compare_at_price:type_name -> google.type.Money
-	13, // 14: hawkr.cart.v1alpha1.CartLine.unavailability:type_name -> hawkr.cart.v1alpha1.CartLineUnavailability
-	18, // 15: hawkr.cart.v1alpha1.CartLine.max_quantity_message:type_name -> google.rpc.LocalizedMessage
-	0,  // 16: hawkr.cart.v1alpha1.CartLineUnavailability.reason:type_name -> hawkr.cart.v1alpha1.CartLineUnavailableReason
-	18, // 17: hawkr.cart.v1alpha1.CartLineUnavailability.message:type_name -> google.rpc.LocalizedMessage
-	1,  // 18: hawkr.cart.v1alpha1.CartAppService.GetCart:input_type -> hawkr.cart.v1alpha1.GetCartRequest
-	3,  // 19: hawkr.cart.v1alpha1.CartAppService.AddCartItem:input_type -> hawkr.cart.v1alpha1.AddCartItemRequest
-	5,  // 20: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:input_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityRequest
-	7,  // 21: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:input_type -> hawkr.cart.v1alpha1.RemoveCartItemsRequest
-	2,  // 22: hawkr.cart.v1alpha1.CartAppService.GetCart:output_type -> hawkr.cart.v1alpha1.GetCartResponse
-	4,  // 23: hawkr.cart.v1alpha1.CartAppService.AddCartItem:output_type -> hawkr.cart.v1alpha1.AddCartItemResponse
-	6,  // 24: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:output_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityResponse
-	8,  // 25: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:output_type -> hawkr.cart.v1alpha1.RemoveCartItemsResponse
-	22, // [22:26] is the sub-list for method output_type
-	18, // [18:22] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	11, // 0: hawkr.cart.v1alpha1.GetCartResponse.cart:type_name -> hawkr.cart.v1alpha1.Cart
+	11, // 1: hawkr.cart.v1alpha1.AddCartItemResponse.cart:type_name -> hawkr.cart.v1alpha1.Cart
+	11, // 2: hawkr.cart.v1alpha1.UpdateCartItemQuantityResponse.cart:type_name -> hawkr.cart.v1alpha1.Cart
+	11, // 3: hawkr.cart.v1alpha1.RemoveCartItemsResponse.cart:type_name -> hawkr.cart.v1alpha1.Cart
+	11, // 4: hawkr.cart.v1alpha1.SetShippingSelectionResponse.cart:type_name -> hawkr.cart.v1alpha1.Cart
+	12, // 5: hawkr.cart.v1alpha1.Cart.groups:type_name -> hawkr.cart.v1alpha1.CartStoreGroup
+	17, // 6: hawkr.cart.v1alpha1.Cart.shipping_destination:type_name -> hawkr.common.v1alpha1.PostalAddress
+	18, // 7: hawkr.cart.v1alpha1.CartStoreGroup.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	15, // 8: hawkr.cart.v1alpha1.CartStoreGroup.lines:type_name -> hawkr.cart.v1alpha1.CartLine
+	19, // 9: hawkr.cart.v1alpha1.CartStoreGroup.selected_subtotal:type_name -> google.type.Money
+	13, // 10: hawkr.cart.v1alpha1.CartStoreGroup.shipping_fee_preview:type_name -> hawkr.cart.v1alpha1.ShippingFeePreview
+	19, // 11: hawkr.cart.v1alpha1.ShippingFeePreview.amount:type_name -> google.type.Money
+	14, // 12: hawkr.cart.v1alpha1.ShippingFeePreview.options:type_name -> hawkr.cart.v1alpha1.ShippingOptionPreview
+	19, // 13: hawkr.cart.v1alpha1.ShippingOptionPreview.amount:type_name -> google.type.Money
+	20, // 14: hawkr.cart.v1alpha1.CartLine.image:type_name -> hawkr.common.v1alpha1.Image
+	19, // 15: hawkr.cart.v1alpha1.CartLine.price:type_name -> google.type.Money
+	19, // 16: hawkr.cart.v1alpha1.CartLine.compare_at_price:type_name -> google.type.Money
+	16, // 17: hawkr.cart.v1alpha1.CartLine.unavailability:type_name -> hawkr.cart.v1alpha1.CartLineUnavailability
+	21, // 18: hawkr.cart.v1alpha1.CartLine.max_quantity_message:type_name -> google.rpc.LocalizedMessage
+	0,  // 19: hawkr.cart.v1alpha1.CartLineUnavailability.reason:type_name -> hawkr.cart.v1alpha1.CartLineUnavailableReason
+	21, // 20: hawkr.cart.v1alpha1.CartLineUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	1,  // 21: hawkr.cart.v1alpha1.CartAppService.GetCart:input_type -> hawkr.cart.v1alpha1.GetCartRequest
+	3,  // 22: hawkr.cart.v1alpha1.CartAppService.AddCartItem:input_type -> hawkr.cart.v1alpha1.AddCartItemRequest
+	5,  // 23: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:input_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityRequest
+	7,  // 24: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:input_type -> hawkr.cart.v1alpha1.RemoveCartItemsRequest
+	9,  // 25: hawkr.cart.v1alpha1.CartAppService.SetShippingSelection:input_type -> hawkr.cart.v1alpha1.SetShippingSelectionRequest
+	2,  // 26: hawkr.cart.v1alpha1.CartAppService.GetCart:output_type -> hawkr.cart.v1alpha1.GetCartResponse
+	4,  // 27: hawkr.cart.v1alpha1.CartAppService.AddCartItem:output_type -> hawkr.cart.v1alpha1.AddCartItemResponse
+	6,  // 28: hawkr.cart.v1alpha1.CartAppService.UpdateCartItemQuantity:output_type -> hawkr.cart.v1alpha1.UpdateCartItemQuantityResponse
+	8,  // 29: hawkr.cart.v1alpha1.CartAppService.RemoveCartItems:output_type -> hawkr.cart.v1alpha1.RemoveCartItemsResponse
+	10, // 30: hawkr.cart.v1alpha1.CartAppService.SetShippingSelection:output_type -> hawkr.cart.v1alpha1.SetShippingSelectionResponse
+	26, // [26:31] is the sub-list for method output_type
+	21, // [21:26] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_cart_v1alpha1_cart_proto_init() }
@@ -1014,7 +1224,7 @@ func file_hawkr_cart_v1alpha1_cart_proto_init() {
 	if File_hawkr_cart_v1alpha1_cart_proto != nil {
 		return
 	}
-	file_hawkr_cart_v1alpha1_cart_proto_msgTypes[10].OneofWrappers = []any{
+	file_hawkr_cart_v1alpha1_cart_proto_msgTypes[12].OneofWrappers = []any{
 		(*ShippingFeePreview_Amount)(nil),
 		(*ShippingFeePreview_NotConfigured)(nil),
 		(*ShippingFeePreview_AddressRequired)(nil),
@@ -1026,7 +1236,7 @@ func file_hawkr_cart_v1alpha1_cart_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_cart_v1alpha1_cart_proto_rawDesc), len(file_hawkr_cart_v1alpha1_cart_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

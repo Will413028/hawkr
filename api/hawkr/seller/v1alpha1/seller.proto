@@ -96,6 +96,18 @@ service SellerAppService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  rpc ListMyShippingOptions(ListMyShippingOptionsRequest) returns (ListMyShippingOptionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc CreateMyShippingOption(CreateMyShippingOptionRequest) returns (CreateMyShippingOptionResponse);
+
+  rpc UpdateMyShippingOption(UpdateMyShippingOptionRequest) returns (UpdateMyShippingOptionResponse);
+
+  rpc DeleteMyShippingOption(DeleteMyShippingOptionRequest) returns (DeleteMyShippingOptionResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
   // ListMyFollowers 列出追蹤呼叫者店家的買家，新到舊。
   rpc ListMyFollowers(ListMyFollowersRequest) returns (ListMyFollowersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -612,20 +624,20 @@ message ShippingZoneMember {
 }
 
 message ShippingRate {
-  ShippingRateKind kind = 1 [(google.api.field_behavior) = REQUIRED];
-  google.type.Money amount = 2 [(google.api.field_behavior) = REQUIRED];
-  google.type.Money additional_item_amount = 3;
-  google.type.Money free_shipping_threshold = 4;
+  string option_id = 1 [(google.api.field_behavior) = REQUIRED];
+  ShippingRateKind kind = 2 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money amount = 3 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money additional_item_amount = 4;
+  google.type.Money free_shipping_threshold = 5;
+  int32 transit_days_min = 6 [(google.api.field_behavior) = REQUIRED];
+  int32 transit_days_max = 7 [(google.api.field_behavior) = REQUIRED];
 }
 
 message ShippingZone {
   string name = 1 [(google.api.field_behavior) = REQUIRED];
   bool is_rest_of_world = 2;
   repeated ShippingZoneMember members = 3;
-  ShippingRate rate = 4 [(google.api.field_behavior) = REQUIRED];
-  int32 handling_days = 5 [(google.api.field_behavior) = REQUIRED];
-  int32 transit_days_min = 6 [(google.api.field_behavior) = REQUIRED];
-  int32 transit_days_max = 7 [(google.api.field_behavior) = REQUIRED];
+  repeated ShippingRate rates = 4 [(google.api.field_behavior) = REQUIRED];
 }
 
 message ShippingProfile {
@@ -637,7 +649,44 @@ message ShippingProfile {
   int32 product_count = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp update_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 handling_days = 9 [(google.api.field_behavior) = REQUIRED];
 }
+
+message ShippingOption {
+  string option_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string name = 2 [(google.api.field_behavior) = REQUIRED];
+  string etag = 3;
+  int32 zone_count = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListMyShippingOptionsRequest {}
+
+message ListMyShippingOptionsResponse {
+  repeated ShippingOption options = 1;
+}
+
+message CreateMyShippingOptionRequest {
+  ShippingOption option = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message CreateMyShippingOptionResponse {
+  ShippingOption option = 1;
+}
+
+message UpdateMyShippingOptionRequest {
+  ShippingOption option = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message UpdateMyShippingOptionResponse {
+  ShippingOption option = 1;
+}
+
+message DeleteMyShippingOptionRequest {
+  string option_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string etag = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message DeleteMyShippingOptionResponse {}
 
 message ShippingZoneTemplate {
   string key = 1;

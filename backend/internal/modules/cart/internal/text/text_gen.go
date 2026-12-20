@@ -77,6 +77,30 @@ func CartQuantityLimitExceeded(l uitext.Locale, a CartQuantityLimitExceededArgs)
 	return uitext.Message{Text: "同一個規格在購物車裡最多 " + strconv.Itoa(a.Max) + " 件", Locale: uitext.ZhTW}
 }
 
+func CartShippingOptionInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The shipping method is not valid.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "寄送方式不正確。", Locale: uitext.ZhTW}
+}
+
+func CartShippingOptionUnavailable(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This shipping method is no longer available. Refresh and choose again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個寄送方式目前無法選擇，請重新整理後再選一次。", Locale: uitext.ZhTW}
+}
+
+func CartShippingStoreNotInCart(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your cart has no items from this store.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "購物車裡沒有這家店的商品。", Locale: uitext.ZhTW}
+}
+
 type CartSkuIdsInvalidArgs struct {
 	Max int
 }

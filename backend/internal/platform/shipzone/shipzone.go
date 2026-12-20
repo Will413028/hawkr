@@ -19,31 +19,32 @@ type Member struct {
 }
 
 type Rate struct {
+	OptionID              int64
 	Kind                  RateKind
 	Currency              string
 	Amount                int64
 	AdditionalItemAmount  int64
 	FreeShippingThreshold *int64
+	TransitDaysMin        int32
+	TransitDaysMax        int32
 }
 
 type Zone struct {
-	ID             int64
-	Name           string
-	IsRestOfWorld  bool
-	HandlingDays   int32
-	TransitDaysMin int32
-	TransitDaysMax int32
-	Members        []Member
-	Rate           Rate
+	ID            int64
+	Name          string
+	IsRestOfWorld bool
+	Members       []Member
+	Rates         []Rate
 }
 
 type Profile struct {
-	ID        int64
-	StoreID   int64
-	Name      string
-	IsDefault bool
-	Version   int64
-	Zones     []Zone
+	ID           int64
+	StoreID      int64
+	Name         string
+	IsDefault    bool
+	HandlingDays int32
+	Version      int64
+	Zones        []Zone
 }
 
 func (m Member) Matches(a postaladdr.Address) bool {

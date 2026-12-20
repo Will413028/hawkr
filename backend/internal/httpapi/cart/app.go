@@ -24,6 +24,7 @@ type Module interface {
 	AddItem(ctx context.Context, owner cart.Owner, skuID uuid.UUID, quantity int32) (cart.Cart, error)
 	SetItemQuantity(ctx context.Context, owner cart.Owner, skuID uuid.UUID, quantity int32) (cart.Cart, error)
 	RemoveItems(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) (cart.Cart, error)
+	SetShippingSelection(ctx context.Context, buyerID, storeID int64, handle string, selected []uuid.UUID) (cart.Cart, error)
 }
 
 type StoreCards interface {
@@ -155,6 +156,33 @@ func (h *App) RemoveCartItems(ctx context.Context, req *connect.Request[pb.Remov
 	return connect.NewResponse(&pb.RemoveCartItemsResponse{Cart: out}), nil
 }
 
+func (h *App) SetShippingSelection(ctx context.Context, req *connect.Request[pb.SetShippingSelectionRequest]) (*connect.Response[pb.SetShippingSelectionResponse], error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	storeID, err := rpc.ParseID("store_id", req.Msg.GetStoreId())
+	if err != nil {
+		return nil, err
+	}
+	if req.Msg.GetOptionHandle() == "" {
+		return nil, rpc.RequiredField("option_handle", "option_handle 必填")
+	}
+	selected, err := parseSkuIDs("selected_sku_ids", req.Msg.GetSelectedSkuIds())
+	if err != nil {
+		return nil, err
+	}
+	c, err := h.m.SetShippingSelection(ctx, o.BuyerID, storeID, req.Msg.GetOptionHandle(), selected)
+	if err != nil {
+		return nil, err
+	}
+	out, err := h.toCart(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.SetShippingSelectionResponse{Cart: out}), nil
+}
+
 func (h *App) toCart(ctx context.Context, c cart.Cart) (*pb.Cart, error) {
 	var storeIDs []int64
 	for _, g := range c.Groups {
@@ -193,7 +221,13 @@ func (h *App) toCart(ctx context.Context, c cart.Cart) (*pb.Cart, error) {
 func toPreview(amounts *rpc.Amounts, p cart.ShippingFeePreview) *pb.ShippingFeePreview {
 	switch p.State {
 	case cart.ShippingFeeAmount:
-		return &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_Amount{Amount: amounts.Of(p.Fee)}}
+		out := &pb.ShippingFeePreview{
+			Fee: &pb.ShippingFeePreview_Amount{Amount: amounts.Of(p.Fee)}, SelectedOptionHandle: p.SelectedHandle, SelectionChanged: p.SelectionChanged,
+		}
+		for _, o := range p.Options {
+			out.Options = append(out.Options, &pb.ShippingOptionPreview{Handle: o.Handle, Name: o.Name, Amount: amounts.Of(o.Fee)})
+		}
+		return out
 	case cart.ShippingFeeAddressRequired:
 		return &pb.ShippingFeePreview{Fee: &pb.ShippingFeePreview_AddressRequired{AddressRequired: true}}
 	case cart.ShippingFeeNotServed:

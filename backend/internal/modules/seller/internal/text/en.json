@@ -180,8 +180,14 @@
     "shipping_fee.amount_range": {
       "message": "Shipping amounts and thresholds must be between 0 and 1,000,000,000 minor units."
     },
+    "shipping_fee.combined_option_name": {
+      "message": "Standard shipping"
+    },
     "shipping_fee.currency_mismatch": {
       "message": "The shipping currency must match the store's settlement currency."
+    },
+    "shipping_fee.default_option_name": {
+      "message": "Standard shipping"
     },
     "shipping_fee.default_required": {
       "message": "A store must keep one default shipping profile; make another profile the default instead."
@@ -194,6 +200,24 @@
     },
     "shipping_fee.members_overlap": {
       "message": "Destinations in one profile cannot overlap."
+    },
+    "shipping_fee.option_last": {
+      "message": "A store must keep at least one shipping option; the last one cannot be deleted."
+    },
+    "shipping_fee.option_limit": {
+      "message": "A store can have at most 10 shipping options."
+    },
+    "shipping_fee.option_name_invalid": {
+      "message": "The shipping option name is required, up to 50 characters, without leading or trailing spaces."
+    },
+    "shipping_fee.option_name_taken": {
+      "message": "A shipping option with this name already exists."
+    },
+    "shipping_fee.option_unknown": {
+      "message": "A rate refers to a shipping option that does not exist. Refresh and try again."
+    },
+    "shipping_fee.option_would_empty_zone": {
+      "message": "Some zone offers only this shipping option. Add another option to that zone or remove the zone before deleting this option."
     },
     "shipping_fee.profile_limit": {
       "message": "A store can have at most 20 shipping profiles."
@@ -209,6 +233,9 @@
     },
     "shipping_fee.rate_kind_invalid": {
       "message": "The rate type must be flat or per item."
+    },
+    "shipping_fee.rates_required": {
+      "message": "Each zone must offer at least one shipping option, at most 10, and each option only once."
     },
     "shipping_fee.rest_of_world_invalid": {
       "message": "A profile can have one rest-of-world zone, and it cannot list destinations."

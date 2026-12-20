@@ -87,9 +87,15 @@ func townAddress(locality string) *buyer.Address {
 	return &buyer.Address{IsDefault: true, Postal: postaladdr.Address{RegionCode: "TW", PostalCode: "106", AdministrativeArea: "63000", Locality: locality, Lines: []string{"信義路 1 號"}}}
 }
 
+type fakeOption struct {
+	handle string
+	name   string
+	rate   shipzone.Rate
+}
+
 type fakeStores struct {
 	own    map[int64][]int64
-	fees   map[int64]shipzone.Rate
+	fees   map[int64][]fakeOption
 	served map[int64]string
 }
 
@@ -98,7 +104,7 @@ func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID int64) ([]in
 }
 
 func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest postaladdr.Address) (seller.ShippingQuote, error) {
-	rate, ok := s.fees[storeID]
+	options, ok := s.fees[storeID]
 	if !ok {
 		return seller.ShippingQuote{}, apperr.FailedPrecondition("not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
 	}
@@ -111,11 +117,15 @@ func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID int64, l
 		quantity += l.Quantity
 		subtotal += l.Subtotal
 	}
-	q, err := seller.QuoteShippingRate(uitext.LocaleFrom(ctx), rate, quantity, subtotal)
-	if err != nil {
-		return seller.ShippingQuote{}, err
+	out := seller.ShippingQuote{Currency: "TWD"}
+	for _, o := range options {
+		q, err := seller.QuoteShippingRate(uitext.LocaleFrom(ctx), o.rate, quantity, subtotal)
+		if err != nil {
+			return seller.ShippingQuote{}, err
+		}
+		out.Options = append(out.Options, seller.ShippingOptionQuote{Handle: o.handle, Name: o.name, Fee: q.Fee, Combined: o.handle == seller.CombinedOptionHandle})
 	}
-	return seller.ShippingQuote{Total: q.Fee, Currency: rate.Currency}, nil
+	return out, nil
 }
 
 type fixture struct {
@@ -138,7 +148,7 @@ func setup(t *testing.T) *fixture {
 		catalog: &fakeCatalog{skus: map[uuid.UUID]catalog.SkuSnapshot{}},
 		stores: &fakeStores{
 			own:  map[int64][]int64{accountA: {storeOwn}},
-			fees: map[int64]shipzone.Rate{storeX: {Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}},
+			fees: map[int64][]fakeOption{storeX: {{handle: "4", name: "標準運費", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
 		},
 		buyers: &fakeBuyers{defaults: map[int64]buyer.Address{buyerA: *townAddress("63000010")}},
 		clock:  time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
@@ -914,5 +924,142 @@ func TestSetQuantityFailsWhenTheLinesSkuIsUnknownToCatalog(t *testing.T) {
 	var appErr *apperr.Error
 	if err == nil || errors.As(err, &appErr) {
 		t.Fatalf("err = %v; want an internal error, not a client-facing one", err)
+	}
+}
+
+func (f *fixture) twoOptions() {
+	f.stores.fees[storeX] = []fakeOption{
+		{handle: "4", name: "標準運費", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60}},
+		{handle: "6", name: "快遞", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 150}},
+	}
+}
+
+func (f *fixture) previewOf(buyerID int64, selected []uuid.UUID) cart.ShippingFeePreview {
+	f.t.Helper()
+	c, err := f.m.Cart(context.Background(), buyerID, selected)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if len(c.Groups) == 0 || c.Groups[0].ShippingFee == nil {
+		f.t.Fatalf("沒有運費預覽：%+v", c)
+	}
+	return *c.Groups[0].ShippingFee
+}
+
+func TestShippingSelectionDefaultsToTheCheapestOptionAndIsPersisted(t *testing.T) {
+	f := setup(t)
+	f.twoOptions()
+	sku := f.sku(storeX, 200, 50)
+	f.add(ownerA, sku, 1)
+	selected := []uuid.UUID{sku}
+	p := f.previewOf(buyerA, selected)
+	if p.SelectedHandle != "4" || p.Fee != 60 || p.SelectionChanged || len(p.Options) != 2 || p.Options[1].Handle != "6" || p.Options[1].Fee != 150 {
+		t.Fatalf("預設選最便宜且不標示變更：%+v", p)
+	}
+	c, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, "6", selected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := *c.Groups[0].ShippingFee; got.SelectedHandle != "6" || got.Fee != 150 || got.SelectionChanged {
+		t.Fatalf("選擇後回傳的購物車：%+v", got)
+	}
+	if again := f.previewOf(buyerA, selected); again.SelectedHandle != "6" || again.Fee != 150 {
+		t.Fatalf("選擇存在購物車，重新讀取仍記得：%+v", again)
+	}
+}
+
+func TestShippingSelectionFallsBackToTheCheapestAndFlagsItWhenTheOptionDisappears(t *testing.T) {
+	f := setup(t)
+	f.twoOptions()
+	sku := f.sku(storeX, 200, 50)
+	f.add(ownerA, sku, 1)
+	selected := []uuid.UUID{sku}
+	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, "6", selected); err != nil {
+		t.Fatal(err)
+	}
+	f.stores.fees[storeX] = f.stores.fees[storeX][:1]
+	p := f.previewOf(buyerA, selected)
+	if p.SelectedHandle != "4" || p.Fee != 60 || !p.SelectionChanged {
+		t.Fatalf("選項消失要退回最便宜並標示：%+v", p)
+	}
+	f.stores.fees[storeX] = []fakeOption{
+		{handle: "4", name: "標準運費", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 500}},
+		{handle: "7", name: "超商", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 90}},
+	}
+	if p := f.previewOf(buyerA, selected); p.SelectedHandle != "7" || p.Fee != 90 || !p.SelectionChanged {
+		t.Fatalf("退回的是現在最便宜的，不是舊的預設：%+v", p)
+	}
+}
+
+func TestShippingSelectionCanBeTheCombinedHandleAndTiesPickTheFirstOption(t *testing.T) {
+	f := setup(t)
+	f.stores.fees[storeX] = []fakeOption{{handle: seller.CombinedOptionHandle, name: "標準運費", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 110}}}
+	sku := f.sku(storeX, 200, 50)
+	f.add(ownerA, sku, 1)
+	selected := []uuid.UUID{sku}
+	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, seller.CombinedOptionHandle, selected); err != nil {
+		t.Fatal(err)
+	}
+	var option *int64
+	var rows int
+	if err := f.db.Pool().QueryRow(context.Background(), "SELECT count(*), max(option_id) FROM cart.cart_shipping_selections WHERE buyer_id = $1", buyerA).Scan(&rows, &option); err != nil || rows != 1 || option != nil {
+		t.Fatalf("合成選項存成 NULL：rows=%d option=%v err=%v", rows, option, err)
+	}
+	if p := f.previewOf(buyerA, selected); p.SelectedHandle != seller.CombinedOptionHandle || p.SelectionChanged {
+		t.Fatalf("preview = %+v", p)
+	}
+	f.stores.fees[storeX] = []fakeOption{
+		{handle: "4", name: "甲", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60}},
+		{handle: "6", name: "乙", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60}},
+	}
+	if p := f.previewOf(buyerA, selected); p.SelectedHandle != "4" || !p.SelectionChanged {
+		t.Fatalf("合成選項不再成立，同價時取第一個：%+v", p)
+	}
+}
+
+func TestSetShippingSelectionRejectsUnknownHandlesAndStoresNotInTheCart(t *testing.T) {
+	f := setup(t)
+	f.twoOptions()
+	sku := f.sku(storeX, 200, 50)
+	f.add(ownerA, sku, 1)
+	selected := []uuid.UUID{sku}
+	ctx := context.Background()
+	for _, handle := range []string{"", "abc", "0", "-3", "06", "4.0"} {
+		_, err := f.m.SetShippingSelection(ctx, buyerA, storeX, handle, selected)
+		wantErr(t, err, apperr.KindInvalidInput, apperr.Reason{})
+	}
+	_, err := f.m.SetShippingSelection(ctx, buyerA, storeX, "99", selected)
+	wantErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{})
+	_, err = f.m.SetShippingSelection(ctx, buyerA, storeX+1000, "4", selected)
+	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
+	_, err = f.m.SetShippingSelection(ctx, buyerA+1, storeX, "4", selected)
+	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
+	var rows int
+	if err := f.db.Pool().QueryRow(ctx, "SELECT count(*) FROM cart.cart_shipping_selections").Scan(&rows); err != nil || rows != 0 {
+		t.Fatalf("被拒絕的請求不能留下選擇：%d %v", rows, err)
+	}
+}
+
+func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
+	f := setup(t)
+	f.twoOptions()
+	sku := f.sku(storeX, 200, 50)
+	f.add(ownerA, sku, 1)
+	other := cart.Owner{BuyerID: buyerA + 1, AccountID: accountA + 1}
+	f.add(other, sku, 1)
+	selected := []uuid.UUID{sku}
+	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, "6", selected); err != nil {
+		t.Fatal(err)
+	}
+	f.buyers.defaults[other.BuyerID] = *townAddress("63000010")
+	if p := f.previewOf(other.BuyerID, selected); p.SelectedHandle != "4" {
+		t.Fatalf("別的買家不受影響：%+v", p)
+	}
+	if err := f.m.OnBuyerDeleted(context.Background(), buyer.BuyerDeleted{BuyerID: buyerA}); err != nil {
+		t.Fatal(err)
+	}
+	var rows int
+	if err := f.db.Pool().QueryRow(context.Background(), "SELECT count(*) FROM cart.cart_shipping_selections WHERE buyer_id = $1", buyerA).Scan(&rows); err != nil || rows != 0 {
+		t.Fatalf("刪除買家要一併清掉選擇：%d %v", rows, err)
 	}
 }

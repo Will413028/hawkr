@@ -15,13 +15,19 @@ type ShippingProfileInput = model.ShippingProfileInput
 type ShippingQuoteLine = model.QuoteLine
 type ShippingProfileQuote = model.ProfileQuote
 type ShippingQuote = model.ShippingQuote
+type ShippingOptionQuote = model.OptionQuote
+type ShippingOption = model.ShippingOption
+type ShippingOptionInput = model.ShippingOptionInput
 type ShippingRateQuote = model.RateQuote
 type ShippingTemplate = shipzone.Template
 type ProfileProducts = shipprofile.Products
 
 const (
-	MinHandlingDays = model.MinHandlingDays
-	MaxHandlingDays = model.MaxHandlingDays
+	MinHandlingDays      = model.MinHandlingDays
+	MaxHandlingDays      = model.MaxHandlingDays
+	CombinedOptionHandle = model.CombinedOptionHandle
+	MaxOptionsPerStore   = model.MaxOptionsPerStore
+	MaxRatesPerZone      = model.MaxRatesPerZone
 )
 
 func QuoteShippingRate(locale uitext.Locale, rate shipzone.Rate, quantity int32, subtotal int64) (ShippingRateQuote, error) {
@@ -38,6 +44,22 @@ func (m *Module) ShippingProfile(ctx context.Context, storeID, profileID int64) 
 
 func (m *Module) ShippingProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error) {
 	return m.shipProfile.Usage(ctx, storeID)
+}
+
+func (m *Module) ShippingOptions(ctx context.Context, storeID int64) ([]ShippingOption, error) {
+	return m.shipProfile.Options(ctx, storeID)
+}
+
+func (m *Module) CreateShippingOption(ctx context.Context, in ShippingOptionInput) (ShippingOption, error) {
+	return m.shipProfile.CreateOption(ctx, in)
+}
+
+func (m *Module) UpdateShippingOption(ctx context.Context, in ShippingOptionInput) (ShippingOption, error) {
+	return m.shipProfile.UpdateOption(ctx, in)
+}
+
+func (m *Module) DeleteShippingOption(ctx context.Context, storeID, optionID, expectedVersion int64) error {
+	return m.shipProfile.DeleteOption(ctx, storeID, optionID, expectedVersion)
 }
 
 func ShippingTemplates() []ShippingTemplate { return shipzone.Templates() }

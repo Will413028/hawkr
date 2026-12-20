@@ -138,6 +138,12 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 	let refreshGate: ReturnType<typeof deferred> | undefined;
 	let fisheryGate: ReturnType<typeof deferred> | undefined;
 	let cartReads = 0;
+	let chosenShipping = "1";
+	const shippingChoices: {
+		storeId: string;
+		handle: string;
+		skuIds: string[];
+	}[] = [];
 	const READ_ONLY_CHECKOUT = ["/validate"];
 	await page.route("**/api/v1/app/checkout/**", (route) => {
 		const path = new URL(route.request().url()).pathname;
@@ -163,6 +169,19 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 							selectedSkuIds?: string[];
 						}
 					).selectedSkuIds ?? [];
+			} else if (method === "SetShippingSelection") {
+				const body = request.postDataJSON() as {
+					storeId: string;
+					optionHandle: string;
+					selectedSkuIds?: string[];
+				};
+				selectedSkuIds = body.selectedSkuIds ?? [];
+				chosenShipping = body.optionHandle;
+				shippingChoices.push({
+					storeId: body.storeId,
+					handle: body.optionHandle,
+					skuIds: selectedSkuIds,
+				});
 			} else if (method === "UpdateCartItemQuantity") {
 				const { skuId, quantity } = request.postDataJSON() as {
 					skuId: string;
@@ -210,7 +229,25 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 							? {
 									shippingFeePreview:
 										storeId === "901"
-											? { amount: { currencyCode: "TWD", units: "60" } }
+											? {
+													amount: {
+														currencyCode: "TWD",
+														units: chosenShipping === "2" ? "150" : "60",
+													},
+													options: [
+														{
+															handle: "1",
+															name: "標準運費",
+															amount: { currencyCode: "TWD", units: "60" },
+														},
+														{
+															handle: "2",
+															name: "快遞",
+															amount: { currencyCode: "TWD", units: "150" },
+														},
+													],
+													selectedOptionHandle: chosenShipping,
+												}
 											: { notServed: true },
 								}
 							: {}),
@@ -262,6 +299,7 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 	return {
 		mutations,
 		validations,
+		shippingChoices,
 		forbiddenTransactions,
 		get cartReads() {
 			return cartReads;
@@ -386,6 +424,22 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 	await expect(page.locator("[data-shipping-basis]")).toContainText(
 		"運費依預設地址（臺北市中正區）試算",
 	);
+	await expect(page.locator('[data-shipping-segment="amount"]')).toHaveText(
+		"・運費 NT$ 60",
+	);
+	await expect(
+		seller(page, FARM).getByRole("radio", { name: "標準運費 NT$ 60" }),
+	).toBeChecked();
+	await seller(page, FARM).getByRole("radio", { name: "快遞 NT$ 150" }).check();
+	await expect(page.locator('[data-shipping-segment="amount"]')).toHaveText(
+		"・運費 NT$ 150",
+	);
+	expect(fixture.shippingChoices).toEqual([
+		{ storeId: "901", handle: "2", skuIds: expect.arrayContaining([SKU.pear]) },
+	]);
+	await seller(page, FARM)
+		.getByRole("radio", { name: "標準運費 NT$ 60" })
+		.check();
 	await expect(page.locator('[data-shipping-segment="amount"]')).toHaveText(
 		"・運費 NT$ 60",
 	);

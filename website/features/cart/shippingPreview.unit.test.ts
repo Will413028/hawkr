@@ -6,6 +6,7 @@ import {
 	CartStoreGroupSchema,
 	type ShippingFeePreview,
 	ShippingFeePreviewSchema,
+	ShippingOptionPreviewSchema,
 } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
 import { PostalAddressSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_address_pb";
 import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
@@ -141,6 +142,53 @@ describe("seller summary shipping segment", () => {
 		const html = renderGroup(preview({ case: "notConfigured", value: true }));
 		expect(html).toContain("・店家尚未設定運費");
 		expect(html).not.toContain("cart-page__shipping-not-served");
+	});
+});
+
+function optionsPreview(count: number, selected: string, changed = false) {
+	return create(ShippingFeePreviewSchema, {
+		fee: { case: "amount", value: twd(60) },
+		options: Array.from({ length: count }, (_, i) =>
+			create(ShippingOptionPreviewSchema, {
+				handle: String(i + 1),
+				name: `方式${i + 1}`,
+				amount: twd(60 + i * 90),
+			}),
+		),
+		selectedOptionHandle: selected,
+		selectionChanged: changed,
+	});
+}
+
+describe("shipping method selector", () => {
+	it("shows no selector for a single option", () => {
+		const html = renderGroup(optionsPreview(1, "1"));
+		expect(html).not.toContain("寄送方式");
+		expect(html).not.toContain('type="radio"');
+	});
+
+	it("shows radios with the fee of each option for up to three options", () => {
+		const html = renderGroup(optionsPreview(2, "2"));
+		expect(html.match(/type="radio"/g)).toHaveLength(2);
+		expect(html).toContain("方式1 NT$ 60");
+		expect(html).toContain("方式2 NT$ 150");
+		expect(html).toMatch(/checked=""[^>]*\/?><span>方式2 NT\$ 150/);
+		expect(html).not.toMatch(/checked=""[^>]*\/?><span>方式1/);
+	});
+
+	it("uses a dropdown for more than three options", () => {
+		const html = renderGroup(optionsPreview(4, "1"));
+		expect(html).not.toContain('type="radio"');
+		expect(html).toContain("寄送方式");
+	});
+
+	it("explains a fallback to the cheapest option", () => {
+		expect(renderGroup(optionsPreview(2, "1", true))).toContain(
+			"原寄送方式已停用，已改為 方式1",
+		);
+		expect(renderGroup(optionsPreview(2, "1"))).not.toContain(
+			"原寄送方式已停用",
+		);
 	});
 });
 

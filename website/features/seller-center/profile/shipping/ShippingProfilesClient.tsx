@@ -10,6 +10,7 @@ import Button from "@/components/ui/Button";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { queryKeys } from "@/lib/query/keys";
 import { useShippingProfileRepo } from "@/lib/seller-data/scope";
+import ShippingOptionsSection from "./ShippingOptionsSection";
 
 const BASE = "/seller-center/me/shipping";
 
@@ -18,11 +19,12 @@ export function profileSummary(
 	joiner: string,
 ): string {
 	return profile.zones
-		.map((zone) =>
-			zone.rate?.amount === undefined
+		.map((zone) => {
+			const first = zone.rates[0]?.amount;
+			return first === undefined
 				? zone.name
-				: `${zone.name} ${formatMoney(zone.rate.amount)}`,
-		)
+				: `${zone.name} ${formatMoney(first)}`;
+		})
 		.join(joiner);
 }
 
@@ -39,6 +41,7 @@ export default function ShippingProfilesClient() {
 
 	return (
 		<SellerPageShell title={t("title")}>
+			<ShippingOptionsSection />
 			{query.isLoading ? <p role="status">{t("loading")}</p> : null}
 			{query.error ? (
 				<div role="alert">

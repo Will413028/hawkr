@@ -529,7 +529,7 @@ func TestGetMyOnboardingShippingFeeTaskDoesNotChangeComplete(t *testing.T) {
 	if shippingTask == nil || shippingTask.GetState() != pb.OnboardingTaskState_ONBOARDING_TASK_STATE_ACTION_REQUIRED || shippingTask.GetAction() != pb.OnboardingAction_ONBOARDING_ACTION_EDIT_SHIPPING_FEE || first.Msg.GetComplete() {
 		t.Fatalf("before save: task=%+v complete=%v", shippingTask, first.Msg.GetComplete())
 	}
-	_, err = f.app.CreateMyShippingProfile(ctx, connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: twShippingProfile("一般", true, 60)}))
+	_, err = f.app.CreateMyShippingProfile(ctx, connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: f.twShippingProfile(t, "一般", true, 60)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -548,16 +548,26 @@ func TestGetMyOnboardingShippingFeeTaskDoesNotChangeComplete(t *testing.T) {
 	}
 }
 
-func twShippingProfile(name string, isDefault bool, amount int64) *pb.ShippingProfile {
+func (f *fixture) standardOptionID(t *testing.T) string {
+	t.Helper()
+	list, err := f.app.ListMyShippingOptions(context.Background(), connect.NewRequest(&pb.ListMyShippingOptionsRequest{}))
+	if err != nil || len(list.Msg.GetOptions()) == 0 {
+		t.Fatalf("新店要有預設寄送選項：%+v %v", list, err)
+	}
+	return list.Msg.GetOptions()[0].GetOptionId()
+}
+
+func (f *fixture) twShippingProfile(t *testing.T, name string, isDefault bool, amount int64) *pb.ShippingProfile {
+	t.Helper()
 	return &pb.ShippingProfile{
-		Name: name, IsDefault: isDefault,
+		Name: name, IsDefault: isDefault, HandlingDays: 3,
 		Zones: []*pb.ShippingZone{{
-			Name: "台灣", HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3,
+			Name:    "台灣",
 			Members: []*pb.ShippingZoneMember{{RegionCode: "TW"}},
-			Rate: &pb.ShippingRate{
-				Kind:   pb.ShippingRateKind_SHIPPING_RATE_KIND_FLAT,
-				Amount: &moneypb.Money{CurrencyCode: "TWD", Units: amount},
-			},
+			Rates: []*pb.ShippingRate{{
+				OptionId: f.standardOptionID(t), Kind: pb.ShippingRateKind_SHIPPING_RATE_KIND_FLAT,
+				Amount: &moneypb.Money{CurrencyCode: "TWD", Units: amount}, TransitDaysMin: 1, TransitDaysMax: 3,
+			}},
 		}},
 	}
 }
@@ -571,37 +581,53 @@ func TestShippingProfilesRoundTripThroughTheAPI(t *testing.T) {
 	if err != nil || len(empty.Msg.GetProfiles()) != 0 {
 		t.Fatalf("尚未設定要回空清單：%+v %v", empty, err)
 	}
-	saved, err := f.app.CreateMyShippingProfile(ctx, connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: twShippingProfile("一般", true, 60)}))
+	saved, err := f.app.CreateMyShippingProfile(ctx, connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: f.twShippingProfile(t, "一般", true, 60)}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := saved.Msg.GetProfile()
-	if got.GetProfileId() == "" || got.GetEtag() != "1" || got.GetZones()[0].GetRate().GetAmount().GetUnits() != 60 || got.GetZones()[0].GetRate().GetAmount().GetCurrencyCode() != "TWD" {
+	if got.GetProfileId() == "" || got.GetEtag() != "1" || got.GetZones()[0].GetRates()[0].GetAmount().GetUnits() != 60 || got.GetZones()[0].GetRates()[0].GetAmount().GetCurrencyCode() != "TWD" {
 		t.Fatalf("saved = %+v", got)
 	}
 	read, err := f.app.GetMyShippingProfile(ctx, connect.NewRequest(&pb.GetMyShippingProfileRequest{ProfileId: got.GetProfileId()}))
 	if err != nil || read.Msg.GetProfile().GetName() != "一般" {
 		t.Fatalf("read = %+v %v", read, err)
 	}
-	edit := twShippingProfile("一般", true, 80)
+	edit := f.twShippingProfile(t, "一般", true, 80)
 	edit.ProfileId = got.GetProfileId()
 	_, err = f.app.UpdateMyShippingProfile(ctx, connect.NewRequest(&pb.UpdateMyShippingProfileRequest{Profile: edit}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
 	edit.Etag = got.GetEtag()
 	updated, err := f.app.UpdateMyShippingProfile(ctx, connect.NewRequest(&pb.UpdateMyShippingProfileRequest{Profile: edit}))
-	if err != nil || updated.Msg.GetProfile().GetEtag() != "2" || updated.Msg.GetProfile().GetZones()[0].GetRate().GetAmount().GetUnits() != 80 {
+	if err != nil || updated.Msg.GetProfile().GetEtag() != "2" || updated.Msg.GetProfile().GetZones()[0].GetRates()[0].GetAmount().GetUnits() != 80 {
 		t.Fatalf("updated = %+v %v", updated, err)
 	}
 	_, err = f.app.UpdateMyShippingProfile(ctx, connect.NewRequest(&pb.UpdateMyShippingProfileRequest{Profile: edit}))
 	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
-	overlap := twShippingProfile("重疊", false, 60)
+	overlap := f.twShippingProfile(t, "重疊", false, 60)
 	overlap.Zones = append(overlap.Zones, &pb.ShippingZone{
-		Name: "離島", HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3,
+		Name:    "離島",
 		Members: []*pb.ShippingZoneMember{{RegionCode: "TW", AdministrativeArea: "10016"}},
-		Rate:    &pb.ShippingRate{Kind: pb.ShippingRateKind_SHIPPING_RATE_KIND_FLAT, Amount: &moneypb.Money{CurrencyCode: "TWD", Units: 200}},
+		Rates:   []*pb.ShippingRate{{OptionId: f.standardOptionID(t), Kind: pb.ShippingRateKind_SHIPPING_RATE_KIND_FLAT, Amount: &moneypb.Money{CurrencyCode: "TWD", Units: 200}, TransitDaysMin: 1, TransitDaysMax: 3}},
 	})
 	_, err = f.app.CreateMyShippingProfile(ctx, connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: overlap}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
+	option, err := f.app.CreateMyShippingOption(ctx, connect.NewRequest(&pb.CreateMyShippingOptionRequest{Option: &pb.ShippingOption{Name: "快遞"}}))
+	if err != nil || option.Msg.GetOption().GetOptionId() == "" || option.Msg.GetOption().GetEtag() != "1" {
+		t.Fatalf("option = %+v %v", option, err)
+	}
+	_, err = f.app.CreateMyShippingOption(ctx, connect.NewRequest(&pb.CreateMyShippingOptionRequest{Option: &pb.ShippingOption{Name: "快遞"}}))
+	wantCode(t, err, connect.CodeAlreadyExists, "")
+	renamed, err := f.app.UpdateMyShippingOption(ctx, connect.NewRequest(&pb.UpdateMyShippingOptionRequest{Option: &pb.ShippingOption{OptionId: option.Msg.GetOption().GetOptionId(), Etag: "1", Name: "隔日快遞"}}))
+	if err != nil || renamed.Msg.GetOption().GetEtag() != "2" || renamed.Msg.GetOption().GetName() != "隔日快遞" {
+		t.Fatalf("renamed = %+v %v", renamed, err)
+	}
+	_, err = f.app.UpdateMyShippingOption(ctx, connect.NewRequest(&pb.UpdateMyShippingOptionRequest{Option: &pb.ShippingOption{OptionId: option.Msg.GetOption().GetOptionId(), Etag: "1", Name: "過期"}}))
+	wantCode(t, err, connect.CodeAborted, "")
+	_, err = f.app.DeleteMyShippingOption(ctx, connect.NewRequest(&pb.DeleteMyShippingOptionRequest{OptionId: option.Msg.GetOption().GetOptionId(), Etag: "2"}))
+	if err != nil {
+		t.Fatal(err)
+	}
 	tpl, err := f.app.ListShippingZoneTemplates(ctx, connect.NewRequest(&pb.ListShippingZoneTemplatesRequest{}))
 	if err != nil || len(tpl.Msg.GetTemplates()) != 1 || len(tpl.Msg.GetTemplates()[0].GetMembers()) != 6 {
 		t.Fatalf("templates = %+v %v", tpl, err)

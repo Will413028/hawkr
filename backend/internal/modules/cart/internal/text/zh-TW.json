@@ -43,6 +43,18 @@
       },
       "description": "加入購物車後，同一個規格的數量加總會超過單列上限，或顯示單列上限提示。"
     },
+    "cart.shipping_option_invalid": {
+      "message": "寄送方式不正確。",
+      "description": "設定寄送方式：option_handle 不是 combined 也不是正整數。"
+    },
+    "cart.shipping_option_unavailable": {
+      "message": "這個寄送方式目前無法選擇，請重新整理後再選一次。",
+      "description": "設定寄送方式：該店目前報價的選項裡沒有這個 handle。"
+    },
+    "cart.shipping_store_not_in_cart": {
+      "message": "購物車裡沒有這家店的商品。",
+      "description": "設定寄送方式：購物車裡沒有這家店的列。"
+    },
     "cart.sku_ids_invalid": {
       "message": "請指定 1 到 {max} 個商品規格",
       "params": {

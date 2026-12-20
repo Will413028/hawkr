@@ -3,6 +3,7 @@ import {
 	addCartItem as callAdd,
 	removeCartItems as callRemove,
 	setCartItemQuantity as callSetQuantity,
+	setShippingSelection as callSetShipping,
 	fetchCart,
 } from "./repo";
 import type { CartLine, CartStoreGroup } from "./types";
@@ -66,4 +67,12 @@ export async function clearCart(skuIds: readonly string[]): Promise<Cart> {
 	const cart = await callRemove(skuIds);
 	broadcastCartChanged(cart);
 	return cart;
+}
+
+export async function chooseShipping(
+	storeId: string,
+	optionHandle: string,
+	selectedSkuIds: readonly string[],
+): Promise<Cart> {
+	return callSetShipping(storeId, optionHandle, selectedSkuIds);
 }

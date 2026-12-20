@@ -23,7 +23,15 @@ const (
 	MaxZonesPerProfile   = 50
 	MaxMembersPerZone    = 250
 	MaxShippingNameRunes = 50
+	MaxOptionsPerStore   = 10
+	MaxRatesPerZone      = 10
 )
+
+const CombinedOptionHandle = "combined"
+
+func DefaultShippingOptionName(locale uitext.Locale) string {
+	return sellertext.ShippingFeeDefaultOptionName(locale).Text
+}
 
 type ShippingProfile struct {
 	shipzone.Profile
@@ -44,7 +52,25 @@ type ShippingProfileInput struct {
 	ExpectedVersion int64
 	Name            string
 	IsDefault       bool
+	HandlingDays    int32
 	Zones           []shipzone.Zone
+}
+
+type ShippingOption struct {
+	ID        int64
+	StoreID   int64
+	Name      string
+	Version   int64
+	ZoneCount int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type ShippingOptionInput struct {
+	StoreID         int64
+	OptionID        int64
+	ExpectedVersion int64
+	Name            string
 }
 
 type QuoteLine struct {
@@ -59,6 +85,9 @@ type ProfileQuote struct {
 	ProfileVersion        int64
 	ZoneName              string
 	IsRestOfWorld         bool
+	OptionID              int64
+	OptionName            string
+	Kind                  shipzone.RateKind
 	Fee                   int64
 	FreeShippingRemaining *int64
 	HandlingDays          int32
@@ -67,10 +96,19 @@ type ProfileQuote struct {
 	Currency              string
 }
 
-type ShippingQuote struct {
+type OptionQuote struct {
+	Handle   string
+	OptionID int64
+	Combined bool
+	Name     string
+	Fee      int64
 	Profiles []ProfileQuote
-	Total    int64
-	Currency string
+}
+
+type ShippingQuote struct {
+	Options      []OptionQuote
+	HandlingDays int32
+	Currency     string
 }
 
 type RateQuote struct {

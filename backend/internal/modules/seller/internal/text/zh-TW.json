@@ -255,9 +255,17 @@
       "message": "運費與免運門檻必須介於 0 到 1,000,000,000（最小單位）。",
       "description": "運送設定：首件運費、每多一件運費或免運門檻超出範圍。"
     },
+    "shipping_fee.combined_option_name": {
+      "message": "標準運費",
+      "description": "同店多個設定檔沒有共同寄送選項時，合成選項（handle 為 combined）的顯示名稱。"
+    },
     "shipping_fee.currency_mismatch": {
       "message": "運費的幣別必須與店家結算幣別相同。",
       "description": "運送設定：費率幣別不等於店家幣別。"
+    },
+    "shipping_fee.default_option_name": {
+      "message": "標準運費",
+      "description": "店家建立時自動建立的第一個寄送選項的名稱。"
     },
     "shipping_fee.default_required": {
       "message": "店家必須有一個預設運送設定檔；要換預設請把另一個設定檔設為預設。",
@@ -274,6 +282,30 @@
     "shipping_fee.members_overlap": {
       "message": "同一個設定檔內，涵蓋地區不能重複或互相包含。",
       "description": "運送設定：同設定檔內的成員重疊。"
+    },
+    "shipping_fee.option_last": {
+      "message": "店家至少要有一個寄送選項，最後一個不能刪除。",
+      "description": "寄送選項：刪除店家最後一個選項。"
+    },
+    "shipping_fee.option_limit": {
+      "message": "寄送選項最多 10 個。",
+      "description": "寄送選項：店家的選項數量已達上限。"
+    },
+    "shipping_fee.option_name_invalid": {
+      "message": "寄送選項名稱必填，最多 50 個字，前後不能有空白。",
+      "description": "寄送選項：名稱空白、超過 50 字或前後有空白。"
+    },
+    "shipping_fee.option_name_taken": {
+      "message": "已經有同名的寄送選項。",
+      "description": "寄送選項：同店名稱重複。"
+    },
+    "shipping_fee.option_unknown": {
+      "message": "費率指定的寄送選項不存在，請重新整理後再試。",
+      "description": "運送設定：費率的 option_id 不屬於這家店。"
+    },
+    "shipping_fee.option_would_empty_zone": {
+      "message": "有區域只提供這個寄送選項，請先為該區域加上其他選項，或移除該區域，再刪除這個選項。",
+      "description": "寄送選項：刪除後會有區域沒有任何費率。"
     },
     "shipping_fee.profile_limit": {
       "message": "運送設定檔最多 20 個。",
@@ -294,6 +326,10 @@
     "shipping_fee.rate_kind_invalid": {
       "message": "運費類型必須是固定運費或按件數計費。",
       "description": "運送設定：rate kind 不在 FLAT、PER_ITEM。"
+    },
+    "shipping_fee.rates_required": {
+      "message": "每個區域至少要提供一個寄送選項，最多 10 個，而且同一個選項只能出現一次。",
+      "description": "運送設定：區域的費率數量為 0、超過 10，或同一個 option_id 重複。"
     },
     "shipping_fee.rest_of_world_invalid": {
       "message": "「其他地區」每個設定檔最多一個，而且不能指定涵蓋地區。",

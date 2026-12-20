@@ -47,6 +47,7 @@ type (
 	Purchased           = model.Purchased
 	LineView            = model.LineView
 	ShippingFeePreview  = model.ShippingFeePreview
+	ShippingOption      = model.ShippingOption
 	ShippingFeeState    = model.ShippingFeeState
 	ShippingDestination = model.ShippingDestination
 	StoreGroup          = model.StoreGroup
@@ -108,6 +109,13 @@ func (m *Module) RemoveItems(ctx context.Context, buyerID int64, skuIDs []uuid.U
 		return Cart{}, err
 	}
 	return m.line.Get(ctx, buyerID, nil)
+}
+
+func (m *Module) SetShippingSelection(ctx context.Context, buyerID, storeID int64, handle string, selected []uuid.UUID) (Cart, error) {
+	if err := m.line.SetShippingSelection(ctx, buyerID, storeID, handle, selected); err != nil {
+		return Cart{}, err
+	}
+	return m.line.Get(ctx, buyerID, selected)
 }
 
 func (m *Module) RemovePurchased(ctx context.Context, buyerID int64, purchased []Purchased) error {

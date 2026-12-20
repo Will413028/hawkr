@@ -18,9 +18,13 @@ func (f *productFixture) extraProfile(storeID int64, name string) int64 {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	in := sellerfixture.DefaultShippingProfile(storeID)
+	optionID, err := sellerfixture.StandardOptionID(f.ct, sellers, storeID)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	in := sellerfixture.DefaultShippingProfile(storeID, optionID)
 	in.Name, in.IsDefault = name, false
-	in.Zones[0].Rate = shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 300}
+	in.Zones[0].Rates[0] = shipzone.Rate{OptionID: optionID, Kind: shipzone.RateFlat, Currency: "TWD", Amount: 300, TransitDaysMin: 1, TransitDaysMax: 3}
 	saved, err := sellers.CreateShippingProfile(f.ct, in)
 	if err != nil {
 		f.t.Fatal(err)

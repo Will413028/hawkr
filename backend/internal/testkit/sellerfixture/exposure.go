@@ -190,7 +190,11 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 	}); err != nil {
 		return 0, err
 	}
-	if _, err := module.CreateShippingProfile(ctx, DefaultShippingProfile(created.StoreID)); err != nil {
+	optionID, err := StandardOptionID(ctx, module, created.StoreID)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := module.CreateShippingProfile(ctx, DefaultShippingProfile(created.StoreID, optionID)); err != nil {
 		return 0, err
 	}
 	exposed, err := module.ExposableStores(ctx, []int64{created.StoreID})
@@ -224,13 +228,28 @@ func BlockBuyer(ctx context.Context, d *db.DB, storeID, buyerID int64, now time.
 	return err
 }
 
-func DefaultShippingProfile(storeID int64) seller.ShippingProfileInput {
+type optionLister interface {
+	ShippingOptions(ctx context.Context, storeID int64) ([]seller.ShippingOption, error)
+}
+
+func StandardOptionID(ctx context.Context, module optionLister, storeID int64) (int64, error) {
+	options, err := module.ShippingOptions(ctx, storeID)
+	if err != nil {
+		return 0, err
+	}
+	if len(options) == 0 {
+		return 0, fmt.Errorf("sellerfixture: store %d has no shipping option", storeID)
+	}
+	return options[0].ID, nil
+}
+
+func DefaultShippingProfile(storeID, optionID int64) seller.ShippingProfileInput {
 	return seller.ShippingProfileInput{
-		StoreID: storeID, Name: "預設", IsDefault: true,
+		StoreID: storeID, Name: "預設", IsDefault: true, HandlingDays: 3,
 		Zones: []shipzone.Zone{{
-			Name: "台灣", HandlingDays: 3, TransitDaysMin: 1, TransitDaysMax: 3,
+			Name:    "台灣",
 			Members: []shipzone.Member{{RegionCode: "TW"}},
-			Rate:    shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60},
+			Rates:   []shipzone.Rate{{OptionID: optionID, Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60, TransitDaysMin: 1, TransitDaysMax: 3}},
 		}},
 	}
 }

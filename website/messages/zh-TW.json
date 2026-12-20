@@ -321,7 +321,9 @@
 			"deleteTitle": "刪除運送設定檔",
 			"deleteBody": "確定要刪除這個運送設定檔嗎？",
 			"deleteWithProducts": "這 {count} 件商品會改用預設設定檔。確定要刪除嗎？",
-			"deleteConfirm": "刪除"
+			"deleteConfirm": "刪除",
+			"handlingDays": "處理天數",
+			"workingDays": "{days} 個工作天"
 		},
 		"restOfWorld": {
 			"label": "其他地區：寄送到上面區域以外的地址",
@@ -335,7 +337,7 @@
 			"flat": "每筆訂單 {amount}",
 			"perItem": "第一件 {first}，每多一件 {more}",
 			"freeAbove": "滿 {amount} 免運",
-			"times": "出貨 {handling} 個工作天，運送 {min}–{max} 天"
+			"rateLine": "{name}　{rate} · {min}–{max} 天"
 		},
 		"zoneDialog": {
 			"title": "運送區域",
@@ -353,12 +355,37 @@
 			"additionalItemAmount": "每多一件",
 			"threshold": "免運門檻（留空表示沒有）",
 			"thresholdHelp": "商品小計達到門檻免運；運費為 0 時不能設定",
-			"handlingDays": "處理天數",
-			"workingDays": "{days} 個工作天",
 			"transitDaysMin": "運送天數（最少）",
 			"transitDaysMax": "運送天數（最多）",
 			"cancel": "取消",
-			"save": "完成"
+			"save": "完成",
+			"options": "寄送選項",
+			"offerOption": "提供這個選項",
+			"offerOptionNamed": "提供「{name}」"
+		},
+		"options": {
+			"title": "寄送選項",
+			"description": "買家結帳時可以選擇的寄送方式。每個設定檔的區域可以勾選要提供哪些選項。",
+			"loadFailed": "無法載入寄送選項",
+			"retry": "重新載入",
+			"zoneCount": "{count} 個區域使用",
+			"rename": "編輯",
+			"remove": "刪除",
+			"add": "新增寄送選項",
+			"addTitle": "新增寄送選項",
+			"renameTitle": "編輯寄送選項",
+			"name": "選項名稱",
+			"cancel": "取消",
+			"save": "儲存",
+			"removeTitle": "刪除寄送選項",
+			"removeBody": "確定要刪除這個寄送選項嗎？",
+			"removeBodyWithZones": "這些區域的這個費率會一併移除：",
+			"removeConfirm": "刪除",
+			"versionConflict": "資料已被更新，已載入最新版本，請確認後再試",
+			"removeBlocked": "以下區域只提供這個選項，請先在設定檔中為它們加其他選項：",
+			"zoneRef": "{profile}　{zone}",
+			"close": "關閉",
+			"gone": "這個寄送選項已不存在，已更新清單"
 		}
 	},
 	"cartShippingPreview": {
@@ -370,7 +397,11 @@
 		"basis": "運費依預設地址（{area}）試算",
 		"change": "變更",
 		"missing": "設定預設收件地址後即可試算運費",
-		"add": "新增地址"
+		"add": "新增地址",
+		"method": "寄送方式",
+		"optionWithFee": "{name} {amount}",
+		"selectionChanged": "原寄送方式已停用，已改為 {name}",
+		"methodSelect": "選擇寄送方式"
 	},
 	"sellerCenter": {
 		"products": {

@@ -49,6 +49,9 @@ func Validate(ctx context.Context, currency string, in model.ShippingProfileInpu
 	if !validName(in.Name) {
 		c.add("Name", sellertext.ShippingFeeProfileNameInvalid(l))
 	}
+	if in.HandlingDays < model.MinHandlingDays || in.HandlingDays > model.MaxHandlingDays {
+		c.add("HandlingDays", sellertext.ShippingFeeHandlingDaysRange(l))
+	}
 	if len(in.Zones) < 1 || len(in.Zones) > model.MaxZonesPerProfile {
 		c.add("Zones", sellertext.ShippingFeeZonesRequired(l))
 	}
@@ -80,12 +83,6 @@ func validateZone(l uitext.Locale, c *collector, i int, z shipzone.Zone, currenc
 	if !validName(z.Name) {
 		c.add(at("Name"), sellertext.ShippingFeeZoneNameInvalid(l))
 	}
-	if z.HandlingDays < model.MinHandlingDays || z.HandlingDays > model.MaxHandlingDays {
-		c.add(at("HandlingDays"), sellertext.ShippingFeeHandlingDaysRange(l))
-	}
-	if z.TransitDaysMin < model.MinTransitDays || z.TransitDaysMax > model.MaxTransitDays || z.TransitDaysMax < z.TransitDaysMin {
-		c.add(at("TransitDays"), sellertext.ShippingFeeTransitDaysRange(l))
-	}
 	switch {
 	case z.IsRestOfWorld && len(z.Members) > 0:
 		c.add(at("Members"), sellertext.ShippingFeeRestOfWorldInvalid(l))
@@ -97,11 +94,27 @@ func validateZone(l uitext.Locale, c *collector, i int, z shipzone.Zone, currenc
 			c.add(fmt.Sprintf("Zones[%d].Members[%d]", i, j), sellertext.ShippingFeeMemberInvalid(l))
 		}
 	}
-	validateRate(l, c, i, z.Rate, currency)
+	if len(z.Rates) < 1 || len(z.Rates) > model.MaxRatesPerZone {
+		c.add(at("Rates"), sellertext.ShippingFeeRatesRequired(l))
+	}
+	seen := map[int64]bool{}
+	for j, r := range z.Rates {
+		if seen[r.OptionID] {
+			c.add(fmt.Sprintf("Zones[%d].Rates[%d].OptionID", i, j), sellertext.ShippingFeeRatesRequired(l))
+		}
+		seen[r.OptionID] = true
+		validateRate(l, c, i, j, r, currency)
+	}
 }
 
-func validateRate(l uitext.Locale, c *collector, i int, r shipzone.Rate, currency string) {
-	at := func(field string) string { return fmt.Sprintf("Zones[%d].Rate.%s", i, field) }
+func validateRate(l uitext.Locale, c *collector, i, j int, r shipzone.Rate, currency string) {
+	at := func(field string) string { return fmt.Sprintf("Zones[%d].Rates[%d].%s", i, j, field) }
+	if r.OptionID <= 0 {
+		c.add(at("OptionID"), sellertext.ShippingFeeOptionUnknown(l))
+	}
+	if r.TransitDaysMin < model.MinTransitDays || r.TransitDaysMax > model.MaxTransitDays || r.TransitDaysMax < r.TransitDaysMin {
+		c.add(at("TransitDays"), sellertext.ShippingFeeTransitDaysRange(l))
+	}
 	if r.Kind != shipzone.RateFlat && r.Kind != shipzone.RatePerItem {
 		c.add(at("Kind"), sellertext.ShippingFeeRateKindInvalid(l))
 	}

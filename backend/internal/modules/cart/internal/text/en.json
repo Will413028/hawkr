@@ -21,6 +21,15 @@
     "cart.quantity_limit_exceeded": {
       "message": "You can have at most {max} of the same item in your cart"
     },
+    "cart.shipping_option_invalid": {
+      "message": "The shipping method is not valid."
+    },
+    "cart.shipping_option_unavailable": {
+      "message": "This shipping method is no longer available. Refresh and choose again."
+    },
+    "cart.shipping_store_not_in_cart": {
+      "message": "Your cart has no items from this store."
+    },
     "cart.sku_ids_invalid": {
       "message": "Specify between 1 and {max} items"
     },

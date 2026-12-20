@@ -1,0 +1,184 @@
+{
+  "mutants": [
+    {
+      "id": "quote-lists-options-not-offered-by-every-profile",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+      "old": "\t\t\tif _, ok := offer[o.OptionID]; !ok {",
+      "new": "\t\t\tif len(offer) == 0 {",
+      "test": "internal/modules/seller/internal/shipprofile ^TestPriceProfilesListsOnlyTheOptionsEveryProfileOffers$",
+      "why": "合併不再依 option_id 取交集，只有部分設定檔提供的選項也被列出（失敗行：只列共同選項的 len(got.Options) != 1）。"
+    },
+    {
+      "id": "quote-merges-by-position-not-option-id",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+      "old": "\t\t\toffers[i][r.OptionID] = model.ProfileQuote{",
+      "new": "\t\t\toffers[i][int64(len(offers[i]))+1] = model.ProfileQuote{",
+      "test": "internal/modules/seller/internal/shipprofile ^TestPriceProfilesMergesProfilesByOptionIDAndAddsTheFees$",
+      "why": "依出現順序而不是 option_id 配對各設定檔的費率，兩個設定檔費率順序相反時金額配錯（失敗行：got.Options[0].Fee != 360）。"
+    },
+    {
+      "id": "combined-takes-the-priciest-instead-of-the-cheapest",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+      "old": "ok && (cheapest == nil || pq.Fee < cheapest.Fee)",
+      "new": "ok && (cheapest == nil || pq.Fee > cheapest.Fee)",
+      "test": "internal/modules/seller/internal/shipprofile ^TestPriceProfilesSynthesizesACombinedOptionWhenNoOptionIsShared$",
+      "why": "合成選項取各設定檔最貴的選項（失敗行：c.Fee != 360）。"
+    },
+    {
+      "id": "handling-days-uses-the-last-profile-not-the-max",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+      "old": "out.HandlingDays = max(out.HandlingDays, p.HandlingDays)",
+      "new": "out.HandlingDays = p.HandlingDays",
+      "test": "internal/modules/seller/internal/shipprofile ^TestPriceProfilesTakesTheLargestHandlingDays$",
+      "why": "多設定檔的處理天數取最後一個而不是最大（失敗行：處理天數取最大 got 4，預期 6）。"
+    },
+    {
+      "id": "handling-days-integration-not-the-max",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+      "old": "out.HandlingDays = max(out.HandlingDays, p.HandlingDays)",
+      "new": "out.HandlingDays = min(out.HandlingDays, p.HandlingDays)",
+      "test": "internal/modules/seller ^TestQuoteStoreShippingFeeMergesProfilesByOptionAndSynthesizesCombined$",
+      "why": "整合層：處理天數取最小（失敗行：q.HandlingDays != 6，得 0）。"
+    },
+    {
+      "id": "threshold-read-from-the-first-rate-not-its-own",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+      "old": "model.QuoteRate(l, r, g.quantity, g.subtotal)",
+      "new": "model.QuoteRate(l, zone.Rates[0], g.quantity, g.subtotal)",
+      "test": "internal/modules/seller/internal/shipprofile ^TestPriceProfilesAppliesTheFreeShippingThresholdOfEachRate$",
+      "why": "免運門檻與金額都取該區域第一個費率，第二個選項被誤判免運或金額錯（失敗行：門檻只套用在自己的選項）。"
+    },
+    {
+      "id": "invalid-selection-falls-back-to-the-first-option",
+      "stack": "go",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "\treturn cheapest, true\n}",
+      "new": "\treturn 0, true\n}",
+      "test": "internal/modules/cart/internal/line ^TestChooseFallsBackToTheCheapestAndFlagsAnInvalidSelection$",
+      "why": "已選選項失效時退回第一個而不是最便宜（失敗行：i=0 changed=true，預期 i=1）。"
+    },
+    {
+      "id": "invalid-selection-not-flagged",
+      "stack": "go",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "\treturn cheapest, true\n}",
+      "new": "\treturn cheapest, false\n}",
+      "test": "internal/modules/cart/internal/line ^TestChooseFallsBackToTheCheapestAndFlagsAnInvalidSelection$",
+      "why": "退回最便宜時不標示 selection_changed（失敗行：i=1 changed=false，預期 true）。"
+    },
+    {
+      "id": "invalid-selection-integration-keeps-a-stale-default",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/assemble.go",
+      "old": "\treturn cheapest, true\n}",
+      "new": "\treturn 0, true\n}",
+      "test": "internal/modules/cart ^TestShippingSelectionFallsBackToTheCheapestAndFlagsItWhenTheOptionDisappears$",
+      "why": "整合層：選項消失後退回第一個而不是現在最便宜的（失敗行：退回的是現在最便宜的，p.SelectedHandle 得 4，預期 7）。"
+    },
+    {
+      "id": "cart-selection-not-persisted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/line.go",
+      "old": "StoreID: storeID, OptionID: optionID, Now: now}",
+      "new": "StoreID: storeID, OptionID: func() *int64 { _ = optionID; return nil }(), Now: now}",
+      "test": "internal/modules/cart ^TestShippingSelectionDefaultsToTheCheapestOptionAndIsPersisted$",
+      "why": "選擇沒有存進購物車（失敗行：選擇存在購物車，重新讀取仍記得：again.SelectedHandle 得 4，預期 6）。"
+    },
+    {
+      "id": "selector-shown-for-a-single-option",
+      "stack": "website",
+      "file": "website/features/cart/components/SellerGroupCard.tsx",
+      "old": "shippingOptions.length > 1;",
+      "new": "shippingOptions.length > 0;",
+      "test": "features/cart/shippingPreview.unit.test.ts shows no selector for a single option",
+      "why": "只有一個選項也顯示選擇器（失敗行：expect(html).not.toContain(\"寄送方式\")）。"
+    },
+    {
+      "id": "selector-radio-limit-off-by-one",
+      "stack": "website",
+      "file": "website/features/cart/components/SellerGroupCard.tsx",
+      "old": "shippingOptions.length <= 3 ?",
+      "new": "shippingOptions.length <= 4 ?",
+      "test": "features/cart/shippingPreview.unit.test.ts uses a dropdown for more than three options",
+      "why": "四個選項仍用單選鈕（失敗行：expect(html).not.toContain('type=\"radio\"')）。"
+    },
+    {
+      "id": "selector-checks-the-wrong-option",
+      "stack": "website",
+      "file": "website/features/cart/components/SellerGroupCard.tsx",
+      "old": "checked={option.handle === selectedHandle}",
+      "new": "checked={option.handle === shippingOptions[0]?.handle}",
+      "test": "features/cart/shippingPreview.unit.test.ts shows radios with the fee of each option for up to three options",
+      "why": "單選鈕永遠勾第一個而不是伺服器回的已選選項（失敗行：checked 出現在方式2 之前的 regex）。"
+    },
+    {
+      "id": "selection-changed-notice-always-hidden",
+      "stack": "website",
+      "file": "website/features/cart/components/SellerGroupCard.tsx",
+      "old": "{group.shippingFeePreview?.selectionChanged ? (",
+      "new": "{false ? (",
+      "test": "features/cart/shippingPreview.unit.test.ts explains a fallback to the cheapest option",
+      "why": "選項被停用後沒有提示（失敗行：expect(...).toContain(\"原寄送方式已停用，已改為 方式1\")）。"
+    },
+    {
+      "id": "cart-selection-sent-without-the-selected-lines",
+      "stack": "website",
+      "file": "website/lib/hooks/useCart.ts",
+      "old": "runMutation(() => chooseShipping(storeId, optionHandle, selectedKey)),",
+      "new": "runMutation(() => chooseShipping(storeId, optionHandle, [])),",
+      "test": "lib/hooks/useCart.unit.test.ts persists the chosen shipping option with the selected lines and re-reads the preview",
+      "why": "選擇寄送方式時沒帶已選商品，伺服器無法對已選行驗證與報價（失敗行：chooseShipping toHaveBeenCalledWith(\"store-1\", \"2\", [\"sku-1\",\"sku-2\"])）。"
+    },
+    {
+      "id": "website-rate-threshold-sent-from-another-option",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/shipping/shippingProfileModel.ts",
+      "old": "optionId: rate.optionId,\n\t\t\t\tkind: rate.kind,",
+      "new": "optionId: zone.rates[0]?.optionId ?? rate.optionId,\n\t\t\t\tkind: rate.kind,",
+      "test": "features/seller-center/profile/shipping/shippingProfileModel.unit.test.ts keeps one rate per offered option with its own threshold",
+      "why": "表單送出時每個費率都帶第一個選項的代號，第二個選項的費率寫到錯的選項（失敗行：expect(rates.map((r) => r.optionId)).toEqual([\"1\", \"2\"])）。"
+    },
+    {
+      "id": "quote-combined-without-candidate-dereferences-nil",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
+      "old": "\t\tif cheapest == nil {",
+      "new": "\t\tif false {",
+      "test": "internal/modules/seller/internal/shipprofile ^TestPriceProfilesFailsInsteadOfPanickingWhenAnOfferedOptionIsGone$",
+      "why": "選項清單讀到時已被刪光，合成選項找不到候選卻照樣解參考而 panic（失敗行：test panic: nil pointer dereference，預期回錯誤）。"
+    },
+    {
+      "id": "option-conflict-keeps-the-stale-etag",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/shipping/ShippingOptionsSection.tsx",
+      "old": "\t\t\t\tawait reloadAfterConflict(editing.option.optionId);",
+      "new": "\t\t\t\tawait refresh();",
+      "test": "features/seller-center/profile/shipping/ShippingOptionsSection.unit.test.ts retries a rename with the latest etag after a version conflict",
+      "why": "版本衝突後只重整清單、對話框仍持舊 etag（失敗行：findByText 版本衝突提示逾時，且重試的 etag 仍是 1）。"
+    },
+    {
+      "id": "option-delete-blocked-never-shown",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/shipping/ShippingOptionsSection.tsx",
+      "old": "const blocked = usage.emptied.length > 0;",
+      "new": "const blocked = false;",
+      "test": "features/seller-center/profile/shipping/ShippingOptionsSection.unit.test.ts refuses to delete an option that would leave a zone empty",
+      "why": "會讓區域變空的選項仍顯示刪除確認（失敗行：findByText removeBlocked 逾時）。"
+    },
+    {
+      "id": "option-usage-counts-every-zone-as-emptied",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/shipping/shippingProfileModel.ts",
+      "old": "if (zone.rates.every((r) => r.optionId === optionId)) emptied.push(ref);",
+      "new": "emptied.push(ref);",
+      "test": "features/seller-center/profile/shipping/ShippingOptionsSection.unit.test.ts lists the zones whose rate goes away with the option",
+      "why": "還有其他選項的區域也被當成會變空而擋下刪除（失敗行：findByText removeBodyWithZones 逾時）。"
+    }
+  ]
+}

@@ -56,3 +56,13 @@ WHERE buyer_id IN (
     LIMIT @max_rows
     FOR UPDATE SKIP LOCKED
 );
+
+-- name: ListShippingSelections :many
+SELECT store_id, option_id
+FROM cart.cart_shipping_selections
+WHERE buyer_id = @buyer_id;
+
+-- name: UpsertShippingSelection :exec
+INSERT INTO cart.cart_shipping_selections (buyer_id, store_id, option_id, updated_at)
+VALUES (@buyer_id, @store_id, sqlc.narg(option_id), @now)
+ON CONFLICT (buyer_id, store_id) DO UPDATE SET option_id = EXCLUDED.option_id, updated_at = EXCLUDED.updated_at;

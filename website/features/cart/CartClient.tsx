@@ -844,6 +844,9 @@ export default function CartClient() {
 											onChangeQty={onChangeQty}
 											onCommitQty={commitQty}
 											onUpdateQty={directUpdateQty}
+											onSelectShipping={(storeId, handle) =>
+												void cart.selectShipping(storeId, handle)
+											}
 											onSaveForLater={handleSaveForLater}
 											onRemove={async (item) => {
 												if (

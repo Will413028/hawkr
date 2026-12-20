@@ -3,6 +3,7 @@ package line
 import (
 	"context"
 	"errors"
+	"strconv"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
@@ -30,6 +31,10 @@ func (s *Service) assemble(ctx context.Context, buyerID int64, lines []model.Lin
 	chosen := make(map[uuid.UUID]bool, len(selected))
 	for _, id := range selected {
 		chosen[id] = true
+	}
+	stored, err := s.shippingSelections(ctx, buyerID)
+	if err != nil {
+		return model.Cart{}, err
 	}
 	out := model.Cart{ShippingDestination: dest}
 	index := map[int64]int{}
@@ -69,7 +74,7 @@ func (s *Service) assemble(ctx context.Context, buyerID int64, lines []model.Lin
 		if g.ShippingFee == nil {
 			continue
 		}
-		preview, err := s.preview(ctx, g.StoreID, quoteLines[g.StoreID], dest)
+		preview, err := s.preview(ctx, g.StoreID, quoteLines[g.StoreID], dest, stored)
 		if err != nil {
 			return model.Cart{}, err
 		}
@@ -106,7 +111,23 @@ func (s *Service) destination(ctx context.Context, buyerID int64) (*model.Shippi
 	return &model.ShippingDestination{RegionCode: addr.Postal.RegionCode, AdministrativeArea: addr.Postal.AdministrativeArea, Locality: addr.Postal.Locality}, nil
 }
 
-func (s *Service) preview(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest *model.ShippingDestination) (model.ShippingFeePreview, error) {
+func (s *Service) shippingSelections(ctx context.Context, buyerID int64) (map[int64]string, error) {
+	rows, err := s.q(ctx).ListShippingSelections(ctx, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]string, len(rows))
+	for _, r := range rows {
+		if r.OptionID == nil {
+			out[r.StoreID] = seller.CombinedOptionHandle
+		} else {
+			out[r.StoreID] = strconv.FormatInt(*r.OptionID, 10)
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) preview(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest *model.ShippingDestination, stored map[int64]string) (model.ShippingFeePreview, error) {
 	if dest == nil {
 		return model.ShippingFeePreview{State: model.ShippingFeeAddressRequired}, nil
 	}
@@ -122,5 +143,34 @@ func (s *Service) preview(ctx context.Context, storeID int64, lines []seller.Shi
 	if err != nil {
 		return model.ShippingFeePreview{}, err
 	}
-	return model.ShippingFeePreview{State: model.ShippingFeeAmount, Fee: quote.Total}, nil
+	options := make([]model.ShippingOption, len(quote.Options))
+	for i, o := range quote.Options {
+		options[i] = model.ShippingOption{Handle: o.Handle, Name: o.Name, Fee: o.Fee}
+	}
+	if len(options) == 0 {
+		return model.ShippingFeePreview{State: model.ShippingFeeNotServed}, nil
+	}
+	handle, has := stored[storeID]
+	chosen, changed := choose(options, handle, has)
+	return model.ShippingFeePreview{
+		State: model.ShippingFeeAmount, Fee: options[chosen].Fee, Options: options, SelectedHandle: options[chosen].Handle, SelectionChanged: changed,
+	}, nil
+}
+
+func choose(options []model.ShippingOption, stored string, hasStored bool) (int, bool) {
+	cheapest := 0
+	for i, o := range options {
+		if o.Fee < options[cheapest].Fee {
+			cheapest = i
+		}
+	}
+	if !hasStored {
+		return cheapest, false
+	}
+	for i, o := range options {
+		if o.Handle == stored {
+			return i, false
+		}
+	}
+	return cheapest, true
 }
