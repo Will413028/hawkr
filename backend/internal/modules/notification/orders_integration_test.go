@@ -125,8 +125,9 @@ func TestPaymentTimeoutCancellationIsOneBuyerNoticePerGroupAndNeverReachesTheSel
 	}
 	other := uuid.NewV7()
 	emit(t, e.fixture, e.cancelled(&other, "OC", ordering.CancelReasonPaymentTimeout, []string{"OC"}, nil))
-	emit(t, e.fixture, e.cancelled(nil, "OQ", ordering.CancelReasonPaymentTimeout, []string{"OQ"}, nil))
-	emit(t, e.fixture, e.cancelled(nil, "OQ", ordering.CancelReasonPaymentTimeout, []string{"OQ"}, nil))
+	quote := e.cancelled(nil, "OQ", ordering.CancelReasonPaymentTimeout, []string{"OQ"}, nil)
+	emit(t, e.fixture, quote)
+	emit(t, e.fixture, quote)
 	if n := e.intents(t, "order_payment_timeout_buyer"); n != 3 {
 		t.Fatalf("三組（兩個結帳群組、一張 QUOTE 單）應有 3 筆意圖，實際 %d", n)
 	}

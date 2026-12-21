@@ -6,8 +6,8 @@
       "file": "backend/internal/modules/notification/internal/registry/orders.go",
       "old": "\tif checkoutID != nil {\n\t\treturn \"checkout/\" + checkoutID.String()\n\t}\n",
       "new": "\tif checkoutID != nil {\n\t\treturn \"order/\" + orderID.String()\n\t}\n",
-      "test": "internal/modules/notification ^TestACheckoutGroupSendsTheBuyerOneConfirmationAndEachSellerOneNewOrder$",
-      "why": "結帳群組的成立通知改以訂單為冪等鍵，重送同一個 CheckoutPaid 就會再寄一則；斷言「重送後只有一筆 order_paid_buyer 意圖」變紅。"
+      "test": "internal/modules/notification ^TestPaymentTimeoutCancellationIsOneBuyerNoticePerGroupAndNeverReachesTheSeller$",
+      "why": "結帳群組的通知改以訂單為冪等鍵：同一群組的兩張單（不同 order_id）各取消一次就各寄一則，重送同一個事件則仍被擋（所以重送測試殺不掉它）；斷言買家收件匣只有一則 order_payment_timeout_buyer 的那一行（`買家收件匣 %v，整組逾時取消只該一則`）變紅。"
     },
     {
       "id": "shipped-notification-without-idempotency",

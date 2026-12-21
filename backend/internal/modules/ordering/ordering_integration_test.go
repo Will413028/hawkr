@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -115,6 +116,7 @@ func TestOwnsOrderReturnsTrueOnlyForExistingOrderNo(t *testing.T) {
 		Cart:      stubCart{},
 		Coupon:    stubCoupon{},
 		Payments:  stubPayments{},
+		Events:    events.NewBus(),
 		Workspace: &recordingWorkspace{},
 		NewID:     uuid.NewV7,
 		Now:       func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
@@ -165,6 +167,7 @@ func TestInsertWithOrderNoRetriesCollisionInSavepoint(t *testing.T) {
 		Cart:      stubCart{},
 		Coupon:    stubCoupon{},
 		Payments:  stubPayments{},
+		Events:    events.NewBus(),
 		Workspace: &recordingWorkspace{},
 		NewID:     uuid.NewV7,
 		Now:       func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
@@ -543,6 +546,7 @@ func TestCalendarCoverageCheckIntegration(t *testing.T) {
 		Cart:      stubCart{},
 		Coupon:    stubCoupon{},
 		Payments:  stubPayments{},
+		Events:    events.NewBus(),
 		Workspace: &recordingWorkspace{},
 		NewID:     uuid.NewV7,
 		Now:       func() time.Time { return time.Date(2026, time.December, 1, 1, 0, 0, 0, time.UTC) },

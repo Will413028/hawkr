@@ -165,15 +165,15 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[seller.StoreRetired](options.bus, "catalog.store_retired") {
 		t.Fatal("worker app is missing the catalog store retirement subscriber")
 	}
-	if got := len(app.graph.periodic); got != 50 {
-		t.Fatalf("worker app periodic jobs = %d, want 50", got)
+	if got := len(app.graph.periodic); got != 51 {
+		t.Fatalf("worker app periodic jobs = %d, want 51", got)
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "procurement.order_provisioning", "crm.erase_party", "crm.erase_sweep",
 		"review.purge_author", "legacy.review_created", "legacy.buyer_order_completed",
 		"legacy.crm_order_completed", "legacy.crm_refund_completed", "contentmatch.cleanup_expired_bank_entries",
 		"catalog.restock_run", "catalog.purge_retired_store", "cart.expire", "ordering.calendar_coverage_check", "ordering.cancel_expired_payments",
-		"ordering.cancel_overdue_shipments", "ordering.complete_due_orders", "ordering.resubmit_transfers", "ordering.submit_transfer",
+		"ordering.cancel_overdue_shipments", "ordering.warn_handling_due", "ordering.complete_due_orders", "ordering.resubmit_transfers", "ordering.submit_transfer",
 	}
 	for _, kind := range wantKinds {
 		if err := app.client.Enqueue(t.Context(), assemblyJobArgs{name: kind}, &river.InsertOpts{Queue: river.QueueDefault}); err != nil {
