@@ -830,8 +830,8 @@ func TestStep4ModulePeriodicJobsCount(t *testing.T) {
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026)
 	jobs := f.ordering.PeriodicJobs()
-	if len(jobs) != 5 {
-		t.Fatalf("len(PeriodicJobs()) = %d, want 5", len(jobs))
+	if len(jobs) != 6 {
+		t.Fatalf("len(PeriodicJobs()) = %d, want 6", len(jobs))
 	}
 }
 

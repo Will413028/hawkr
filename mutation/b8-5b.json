@@ -59,7 +59,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
       "old": "if err := s.publishTransferSucceeded(ctx, locked, order, now); err != nil {",
-      "new": "if err := error(nil); err != nil {",
+      "new": "if _, err := order, error(nil); err != nil {",
       "test": "internal/modules/payment ^TestResolvingATransferAnomalyAsSucceededPublishesTransferSucceededOnceWithTheMovementID$",
       "why": "人工結案為成功不發 TransferSucceeded，賣家永遠收不到這筆轉帳通知；斷言 `len(f.transfers) != 1` 那一行變紅。"
     },
