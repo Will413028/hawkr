@@ -14,6 +14,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/grouppaid"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -51,16 +52,17 @@ type Payments interface {
 }
 
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Jobs     jobs.Enqueuer
-	Calendar Calendar
-	Catalog  Catalog
-	Coupon   Coupon
-	Payments Payments
-	NewID    func() uuid.UUID
-	Now      func() time.Time
-	Logger   *slog.Logger
+	DB        *db.DB
+	Events    *events.Bus
+	Jobs      jobs.Enqueuer
+	Calendar  Calendar
+	Catalog   Catalog
+	Coupon    Coupon
+	Payments  Payments
+	Workspace model.SellerWorkspace
+	NewID     func() uuid.UUID
+	Now       func() time.Time
+	Logger    *slog.Logger
 }
 
 type repo interface {
@@ -77,6 +79,7 @@ type repo interface {
 	InsertCancellation(ctx context.Context, arg store.InsertCancellationParams) error
 	PublishOrderPaid(ctx context.Context, evt model.OrderPaid) error
 	PublishOrderCancelled(ctx context.Context, evt model.OrderCancelled) error
+	PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error
 }
 
 type pgRepo struct {
@@ -137,6 +140,10 @@ func (r pgRepo) PublishOrderPaid(ctx context.Context, evt model.OrderPaid) error
 	return events.Publish(ctx, r.events, evt)
 }
 
+func (r pgRepo) PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error {
+	return grouppaid.Publish(ctx, r.db, r.events, checkoutID, paidAt)
+}
+
 func (r pgRepo) PublishOrderCancelled(ctx context.Context, evt model.OrderCancelled) error {
 	if r.events == nil {
 		return nil
@@ -170,6 +177,8 @@ func newWithRepo(d Deps, r repo) *Service {
 		panic("ordering/lifecycle: missing Coupon")
 	case d.Payments == nil:
 		panic("ordering/lifecycle: missing Payments")
+	case d.Workspace == nil:
+		panic("ordering/lifecycle: missing Workspace")
 	case d.NewID == nil:
 		panic("ordering/lifecycle: missing NewID")
 	case d.Now == nil:
@@ -220,6 +229,7 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 	}
 	return s.repo.InTx(ctx, func(ctx context.Context) error {
 		var cal *bizcalendar.Calendar
+		var paidCheckouts []uuid.UUID
 		for _, po := range orders {
 			row, err := s.repo.GetOrderForUpdateByOrderNo(ctx, po.OrderNo)
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -273,6 +283,12 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 					}); err != nil {
 						return err
 					}
+					if err := s.d.Workspace.SellerOrdersChanged(ctx, row.StoreID); err != nil {
+						return err
+					}
+					if row.CheckoutID != nil && !slices.Contains(paidCheckouts, *row.CheckoutID) {
+						paidCheckouts = append(paidCheckouts, *row.CheckoutID)
+					}
 				}
 			case model.StatusPaid, model.StatusShipped, model.StatusCompleted:
 				continue
@@ -289,6 +305,11 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 				}
 			}
 		}
+		for _, id := range paidCheckouts {
+			if err := s.repo.PublishCheckoutPaid(ctx, id, paidAt); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 }
@@ -297,7 +318,7 @@ func (s *Service) OnStoreSuspended(ctx context.Context, evt seller.StoreSuspende
 	if evt.StoreID <= 0 {
 		return nil
 	}
-	args := CancelStorePendingOrdersArgs{StoreID: evt.StoreID}
+	args := CancelStorePendingOrdersArgs{StoreID: evt.StoreID, SuspensionEventID: evt.EventID}
 	opts := args.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
@@ -317,7 +338,7 @@ func (s *Service) CancelExpiredPayments(ctx context.Context) error {
 		}
 		targets := uniqueTargetsFromExpired(rows)
 		for _, target := range targets {
-			if err := s.cancelPendingGroup(ctx, target, model.CancelReasonPaymentTimeout, 0, now); err != nil {
+			if err := s.cancelPendingGroup(ctx, target, model.CancelReasonPaymentTimeout, 0, nil, now); err != nil {
 				return err
 			}
 		}
@@ -327,9 +348,13 @@ func (s *Service) CancelExpiredPayments(ctx context.Context) error {
 	}
 }
 
-func (s *Service) CancelStorePendingOrders(ctx context.Context, storeID int64) error {
+func (s *Service) CancelStorePendingOrders(ctx context.Context, storeID int64, suspensionEventID uuid.UUID) error {
 	if storeID <= 0 {
 		return nil
+	}
+	var suspension *uuid.UUID
+	if suspensionEventID != (uuid.UUID{}) {
+		suspension = &suspensionEventID
 	}
 	now := s.d.Now().UTC()
 	for {
@@ -345,7 +370,7 @@ func (s *Service) CancelStorePendingOrders(ctx context.Context, storeID int64) e
 		}
 		targets := uniqueTargetsFromStore(rows)
 		for _, target := range targets {
-			if err := s.cancelPendingGroup(ctx, target, model.CancelReasonStoreSuspended, storeID, now); err != nil {
+			if err := s.cancelPendingGroup(ctx, target, model.CancelReasonStoreSuspended, storeID, suspension, now); err != nil {
 				return err
 			}
 		}
@@ -499,16 +524,19 @@ func (s *Service) loadCancelCandidates(ctx context.Context, target cancelTarget)
 	return candidates, itemsByOrder, nil
 }
 
-func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, baseReason model.CancellationReason, triggeredStoreID int64, now time.Time) error {
+func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, baseReason model.CancellationReason, triggeredStoreID int64, suspensionEventID *uuid.UUID, now time.Time) error {
 	for attempt := range maxGroupCancelRetries {
 		candidates, itemsByOrder, err := s.loadCancelCandidates(ctx, target)
 		if err != nil || len(candidates) == 0 {
 			return err
 		}
 		ids := make([]uuid.UUID, len(candidates))
+		groupOrderNos := make([]string, len(candidates))
 		for i, c := range candidates {
 			ids[i] = c.id
+			groupOrderNos[i] = c.orderNo
 		}
+		slices.Sort(groupOrderNos)
 
 		err = s.repo.InTx(ctx, func(ctx context.Context) error {
 			for _, c := range candidates {
@@ -559,6 +587,9 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, b
 					Role:        model.RoleSystem,
 					ReasonCode:  reason,
 					CancelledAt: now,
+
+					GroupOrderNos:     groupOrderNos,
+					SuspensionEventID: suspensionEventID,
 				}); err != nil {
 					return err
 				}
@@ -566,6 +597,15 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, b
 				opts := args.InsertOpts()
 				if err := s.d.Jobs.Enqueue(ctx, args, &opts); err != nil {
 					return err
+				}
+			}
+			checkouts := map[uuid.UUID]bool{}
+			for _, c := range candidates {
+				if c.checkoutID != nil && !checkouts[*c.checkoutID] {
+					checkouts[*c.checkoutID] = true
+					if err := s.repo.PublishCheckoutPaid(ctx, *c.checkoutID, now); err != nil {
+						return err
+					}
 				}
 			}
 			return nil

@@ -48,6 +48,35 @@
 | 帳號停權／解除 | 無 | - | 停權帳號無可用頁面 |
 | 收件匣（含後台公告） | 買家：`/account/notifications`；賣家：`/seller-center/notifications` | BUYER、STORE | 未知路徑與公告的目的地 |
 
+### 2.1 訂單生命週期通知型別目錄（B8 步驟 5b）
+
+所有型別的偏好分類是 `ORDER`（轉帳是 `PAYOUT`），收件匣與 email 不可關。訂閱者只呼叫 `intake.Accept`，不在事件 transaction 內做其他事。
+
+| 型別 | 觸發事件 | 受眾 | 渠道 | 冪等鍵 | 聚合鍵 | 深連結 |
+|---|---|---|---|---|---|---|
+| `order_paid_buyer` | `ordering.CheckoutPaid`；沒有結帳群組的 QUOTE 單用 `OrderPaid`、`OrderPlaced`（已付款） | BUYER | 收件匣、推播、email | 型別 + `checkout_id`；QUOTE 單（`checkout_id` 為空）型別 + `order_id` | 無 | 單張訂單 `/account/orders/{orderNo}`，多張 `/account/orders` |
+| `order_payment_timeout_buyer` | `OrderCancelled`（原因 `PAYMENT_TIMEOUT`） | BUYER | 收件匣、推播 | 同上（整組一則） | 無 | 同上 |
+| `order_store_suspended_buyer` | `OrderCancelled`（原因 `STORE_SUSPENDED`，帶 `SuspensionEventID`） | BUYER | 收件匣、推播、email | 型別 + 停權事件識別（`seller.StoreSuspended.EventID`）+ 買家 | 無 | `/account/orders` |
+| `order_handling_overdue_buyer` | `OrderCancelled`（原因 `HANDLING_OVERDUE`） | BUYER | 收件匣、推播、email | 型別 + `order_id` | 無 | `/account/orders/{orderNo}` |
+| `order_shipped_buyer` | `OrderShipped` | BUYER | 收件匣、推播、email | 型別 + `order_id` | 無 | `/account/orders/{orderNo}` |
+| `order_new_seller` | `OrderPaid`；0 元成立（不發 `OrderPaid`）用 `OrderPlaced`（已付款） | STORE | 收件匣、推播、email | 型別 + `order_id` | `new_order:<store_id>` | `/seller-center/orders/{orderNo}` |
+| `order_handling_due_soon_seller` | `OrderHandlingDueSoon` | STORE | 收件匣、推播 | 型別 + `order_id` | 無 | `/seller-center/orders/{orderNo}` |
+| `order_handling_overdue_seller` | `OrderCancelled`（原因 `HANDLING_OVERDUE`） | STORE | 收件匣、推播、email | 型別 + `order_id` | 無 | `/seller-center/orders/{orderNo}` |
+| `transfer_succeeded_seller` | `payment.TransferSucceeded` | STORE | 收件匣、推播、email | 型別 + 轉帳 id | `transfer:<store_id>:<台北日期 YYYYMMDD>` | `/seller-center/wallet` |
+
+規則：
+
+- 一次結帳包含多家店時，買家只收一則成立通知（`CheckoutPaid` 定義見 ordering 規格 §7）；賣家每張訂單各一筆意圖，未讀的新訂單列以聚合鍵合併，合併後的文案不含數量，只顯示最新一張訂單。
+- 不通知：賣家逾時取消（賣家從沒接到這張單）、賣家停權造成的取消（停權本身由 seller 發處分通知）、賣家自己操作的出貨、確認收貨（不通知賣家）、訂單完成。
+- 停權取消通知不含受影響訂單數：取消以結帳群組為單位在各自的 transaction 完成，事件發布時買家的總數未知，冪等鍵又是每次停權每位買家第一則勝出，寫數量會少算。
+- 型別尚未實作、列在這裡只是為了不重複裁決：
+
+| 型別（暫名） | 狀態 |
+|---|---|
+| 售後申請、同意、拒絕、撤回、買家寄回、確認收貨、逾期、未收到，賣家與買家兩側 | 步驟 11 實作 |
+| 已送達、自動完成提醒、付款失敗、待付款即將逾期 | 不做（沒有事件來源或不在範圍） |
+| `transfer_failed_seller` | 未做：無法從失敗原因判斷賣家是否需要處理收款資料（見 payment 規格 §5），待 Will 決定分類規則 |
+
 ## 3. 意圖管線
 
 逐筆代行寫入不建立通知；session 結束摘要由 B4-6b2f 定義與實作。

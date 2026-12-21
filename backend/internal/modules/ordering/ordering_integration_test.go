@@ -106,18 +106,19 @@ func TestOwnsOrderReturnsTrueOnlyForExistingOrderNo(t *testing.T) {
 	d := setup(t)
 	ctx := context.Background()
 	m := New(Deps{
-		DB:       d,
-		Jobs:     stubJobs{},
-		Calendar: bizcalendar.New(d, adminaudit.New(d, time.Now)),
-		Buyers:   stubBuyers{},
-		Stores:   stubStores{},
-		Catalog:  stubCatalog{},
-		Cart:     stubCart{},
-		Coupon:   stubCoupon{},
-		Payments: stubPayments{},
-		NewID:    uuid.NewV7,
-		Now:      func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
-		Logger:   slog.Default(),
+		DB:        d,
+		Jobs:      stubJobs{},
+		Calendar:  bizcalendar.New(d, adminaudit.New(d, time.Now)),
+		Buyers:    stubBuyers{},
+		Stores:    stubStores{},
+		Catalog:   stubCatalog{},
+		Cart:      stubCart{},
+		Coupon:    stubCoupon{},
+		Payments:  stubPayments{},
+		Workspace: &recordingWorkspace{},
+		NewID:     uuid.NewV7,
+		Now:       func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
+		Logger:    slog.Default(),
 	})
 
 	owned, err := m.OwnsOrder(ctx, "O000000000001")
@@ -155,18 +156,19 @@ func TestInsertWithOrderNoRetriesCollisionInSavepoint(t *testing.T) {
 	d := setup(t)
 	ctx := context.Background()
 	m := New(Deps{
-		DB:       d,
-		Jobs:     stubJobs{},
-		Calendar: bizcalendar.New(d, adminaudit.New(d, time.Now)),
-		Buyers:   stubBuyers{},
-		Stores:   stubStores{},
-		Catalog:  stubCatalog{},
-		Cart:     stubCart{},
-		Coupon:   stubCoupon{},
-		Payments: stubPayments{},
-		NewID:    uuid.NewV7,
-		Now:      func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
-		Logger:   slog.Default(),
+		DB:        d,
+		Jobs:      stubJobs{},
+		Calendar:  bizcalendar.New(d, adminaudit.New(d, time.Now)),
+		Buyers:    stubBuyers{},
+		Stores:    stubStores{},
+		Catalog:   stubCatalog{},
+		Cart:      stubCart{},
+		Coupon:    stubCoupon{},
+		Payments:  stubPayments{},
+		Workspace: &recordingWorkspace{},
+		NewID:     uuid.NewV7,
+		Now:       func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
+		Logger:    slog.Default(),
 	})
 
 	cid1 := insertCheckout(t, ctx, d.Pool(), 101, "idem-1")
@@ -532,18 +534,19 @@ func TestCalendarCoverageCheckIntegration(t *testing.T) {
 
 	capLog := &logCapture{}
 	m := New(Deps{
-		DB:       d,
-		Jobs:     stubJobs{},
-		Calendar: cal,
-		Buyers:   stubBuyers{},
-		Stores:   stubStores{},
-		Catalog:  stubCatalog{},
-		Cart:     stubCart{},
-		Coupon:   stubCoupon{},
-		Payments: stubPayments{},
-		NewID:    uuid.NewV7,
-		Now:      func() time.Time { return time.Date(2026, time.December, 1, 1, 0, 0, 0, time.UTC) },
-		Logger:   slog.New(capLog),
+		DB:        d,
+		Jobs:      stubJobs{},
+		Calendar:  cal,
+		Buyers:    stubBuyers{},
+		Stores:    stubStores{},
+		Catalog:   stubCatalog{},
+		Cart:      stubCart{},
+		Coupon:    stubCoupon{},
+		Payments:  stubPayments{},
+		Workspace: &recordingWorkspace{},
+		NewID:     uuid.NewV7,
+		Now:       func() time.Time { return time.Date(2026, time.December, 1, 1, 0, 0, 0, time.UTC) },
+		Logger:    slog.New(capLog),
 	})
 
 	if err := m.CheckCalendarCoverage(ctx); err != nil {

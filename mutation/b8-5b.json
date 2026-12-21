@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "group-placed-keyed-by-order",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/registry/orders.go",
+      "old": "\tif checkoutID != nil {\n\t\treturn \"checkout/\" + checkoutID.String()\n\t}\n",
+      "new": "\tif checkoutID != nil {\n\t\treturn \"order/\" + orderID.String()\n\t}\n",
+      "test": "internal/modules/notification ^TestACheckoutGroupSendsTheBuyerOneConfirmationAndEachSellerOneNewOrder$",
+      "why": "結帳群組的成立通知改以訂單為冪等鍵，重送同一個 CheckoutPaid 就會再寄一則；斷言「重送後只有一筆 order_paid_buyer 意圖」變紅。"
+    },
+    {
+      "id": "shipped-notification-without-idempotency",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/registry/orders.go",
+      "old": "IdempotencyKey:    func(p OrderShippedParams) string { return p.OrderID.String() },",
+      "new": "IdempotencyKey:    func(p OrderShippedParams) string { return p.OrderID.String() + time.Now().String() },",
+      "test": "internal/modules/notification ^TestShipmentNotifiesOnlyTheBuyerAndReceiptAndCompletionNotifyNobody$",
+      "why": "出貨通知的冪等鍵不再穩定，事件重送會重複通知；斷言「買家收件匣只有一則 order_shipped_buyer」變紅。"
+    },
+    {
+      "id": "checkout-paid-without-checkout-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+      "old": "FROM ordering.checkouts\nWHERE id = $1\nFOR UPDATE\n",
+      "new": "FROM ordering.checkouts\nWHERE id = $1\n",
+      "test": "internal/modules/ordering ^TestStep5bConcurrentPaymentsOfTheLastTwoOrdersFireCheckoutPaidExactlyOnce$",
+      "why": "重算群組前不鎖 checkouts 列，最後兩張單同時付款時兩個 tx 各自看到對方仍待付款而都不發布；斷言「每組恰好發布一次 CheckoutPaid」變紅（競態 mutant，八輪重試）。"
+    },
+    {
+      "id": "handling-warning-sent-early",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+      "old": "if !ok || warnAt.After(now) {",
+      "new": "if !ok {",
+      "test": "internal/modules/ordering ^TestStep5bHandlingDueSoonFiresOneBusinessDayBeforeTheDeadlineAndOnlyOnce$",
+      "why": "預警不比對預警時間，付款後立刻就發；斷言「預警時間前一刻沒有 OrderHandlingDueSoon」變紅。"
+    },
+    {
+      "id": "handling-warning-at-the-deadline",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/model/model.go",
+      "old": "for back := 1; back <= maxWarningLookback; back++ {",
+      "new": "for back := 0; back <= maxWarningLookback; back++ {",
+      "test": "internal/modules/ordering/internal/model ^TestHandlingWarningAtIsTheEndOfTheBusinessDayBeforeTheDeadlineDay$",
+      "why": "預警回看從期限當天起算而不是前一個營業日，算出的時間等於期限而被擋成無預警；model 單元測試表格的 `t.Errorf` 的 got／want 比對那一行（三天案例 got ok=false）變紅。"
+    },
+    {
+      "id": "cancel-skips-checkout-paid-recount",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+      "old": "if err := s.repo.PublishCheckoutPaid(ctx, *c.checkoutID, now); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/ordering ^TestStep5bZeroYuanOrderFiresCheckoutPaidWhenItsPendingSiblingTimesOut$",
+      "why": "待付款兄弟單取消後不重算群組，0 元單所在群組永遠不發 CheckoutPaid；斷言 `len(got) != 1` 的 CheckoutPaid 事件檢查那一行變紅。"
+    },
+    {
+      "id": "anomaly-resolution-skips-transfer-event",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
+      "old": "if err := s.publishTransferSucceeded(ctx, locked, order, now); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/payment ^TestResolvingATransferAnomalyAsSucceededPublishesTransferSucceededOnceWithTheMovementID$",
+      "why": "人工結案為成功不發 TransferSucceeded，賣家永遠收不到這筆轉帳通知；斷言 `len(f.transfers) != 1` 那一行變紅。"
+    },
+    {
+      "id": "transfer-succeeded-published-for-reversals",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/movement.go",
+      "old": "if row.Kind != string(model.MovementTransfer) {",
+      "new": "if false {",
+      "test": "internal/modules/payment ^TestAnAcceptedTransferPublishesTransferSucceededOnceInTheSameTransactionAndAReversalDoesNot$",
+      "why": "撤回成功也發 TransferSucceeded（賣家被通知收到錢）；斷言「撤回後事件仍是 1 個」變紅。零元轉帳（全額退款）本來就不產生移動列，無法用移除守衛來變異，該列由 TestAFullRefundBeforeTheTransferPublishesNoTransferSucceeded 以行為斷言守住。"
+    }
+  ]
+}

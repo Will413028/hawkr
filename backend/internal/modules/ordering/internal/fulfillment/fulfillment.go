@@ -54,16 +54,17 @@ type Calendar interface {
 }
 
 type Deps struct {
-	DB       *db.DB
-	Calendar Calendar
-	Events   *events.Bus
-	Jobs     jobs.Enqueuer
-	Catalog  Catalog
-	Coupon   Coupon
-	Payments Payments
-	NewID    func() uuid.UUID
-	Now      func() time.Time
-	Logger   *slog.Logger
+	DB        *db.DB
+	Calendar  Calendar
+	Events    *events.Bus
+	Jobs      jobs.Enqueuer
+	Catalog   Catalog
+	Coupon    Coupon
+	Payments  Payments
+	Workspace model.SellerWorkspace
+	NewID     func() uuid.UUID
+	Now       func() time.Time
+	Logger    *slog.Logger
 }
 
 type Service struct {
@@ -84,6 +85,8 @@ func New(d Deps) *Service {
 		panic("ordering/fulfillment: missing Coupon")
 	case d.Payments == nil:
 		panic("ordering/fulfillment: missing Payments")
+	case d.Workspace == nil:
+		panic("ordering/fulfillment: missing Workspace")
 	case d.NewID == nil:
 		panic("ordering/fulfillment: missing NewID")
 	case d.Now == nil:
@@ -218,7 +221,7 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 			return statusInvalid()
 		}
 		out = ShipResult{OrderNo: o.OrderNo, Status: model.StatusShipped, ShippedAt: now, CompletionDueAt: due}
-		return publish(ctx, s.d.Events, model.OrderShipped{
+		if err := publish(ctx, s.d.Events, model.OrderShipped{
 			OrderID:         o.ID,
 			OrderNo:         o.OrderNo,
 			CheckoutID:      o.CheckoutID,
@@ -229,7 +232,10 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 			TrackingNo:      tracking,
 			ShippedAt:       now,
 			CompletionDueAt: due,
-		})
+		}); err != nil {
+			return err
+		}
+		return s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID)
 	})
 	return out, err
 }
@@ -270,7 +276,7 @@ func (s *Service) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo str
 			return statusInvalid()
 		}
 		out = ConfirmReceiptResult{OrderNo: o.OrderNo, Status: model.StatusShipped, ReceiptConfirmedAt: now, CompletionDueAt: due}
-		return publish(ctx, s.d.Events, model.OrderReceiptConfirmed{
+		if err := publish(ctx, s.d.Events, model.OrderReceiptConfirmed{
 			OrderID:         o.ID,
 			OrderNo:         o.OrderNo,
 			CheckoutID:      o.CheckoutID,
@@ -278,7 +284,10 @@ func (s *Service) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo str
 			StoreID:         o.StoreID,
 			ConfirmedAt:     now,
 			CompletionDueAt: due,
-		})
+		}); err != nil {
+			return err
+		}
+		return s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID)
 	})
 	return out, err
 }
@@ -374,7 +383,12 @@ func (s *Service) CancelOverdueOrder(ctx context.Context, id uuid.UUID) error {
 			Role:        model.RoleSystem,
 			ReasonCode:  model.CancelReasonHandlingOverdue,
 			CancelledAt: now,
+
+			GroupOrderNos: []string{o.OrderNo},
 		}); err != nil {
+			return err
+		}
+		if err := s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID); err != nil {
 			return err
 		}
 		if o.PayableAmount <= 0 {
@@ -511,7 +525,7 @@ func (s *Service) CompleteOrder(ctx context.Context, id uuid.UUID) error {
 				return err
 			}
 		}
-		return publish(ctx, s.d.Events, model.OrderCompleted{
+		if err := publish(ctx, s.d.Events, model.OrderCompleted{
 			OrderID:       locked.ID,
 			OrderNo:       locked.OrderNo,
 			CheckoutID:    locked.CheckoutID,
@@ -521,7 +535,10 @@ func (s *Service) CompleteOrder(ctx context.Context, id uuid.UUID) error {
 			PayableAmount: locked.PayableAmount,
 			CompletedAt:   now,
 			FullyRefunded: refunded,
-		})
+		}); err != nil {
+			return err
+		}
+		return s.d.Workspace.SellerOrdersChanged(ctx, locked.StoreID)
 	})
 	if errors.Is(err, errStateChanged) {
 		return nil
@@ -575,4 +592,54 @@ func (s *Service) ResubmitUnreleasedTransfers(ctx context.Context) error {
 		}
 		after = rows[len(rows)-1].ID
 	}
+}
+
+func (s *Service) WarnHandlingDue(ctx context.Context) error {
+	now := s.d.Now().UTC()
+	var cal *bizcalendar.Calendar
+	var errs []error
+	var after uuid.UUID
+	for {
+		rows, err := s.q(ctx).ListHandlingWarningCandidates(ctx, store.ListHandlingWarningCandidatesParams{Now: &now, AfterID: after, BatchSize: sweepBatchSize})
+		if err != nil {
+			return errors.Join(append(errs, err)...)
+		}
+		for _, r := range rows {
+			if cal == nil {
+				if cal, err = s.d.Calendar.Load(ctx); err != nil {
+					return errors.Join(append(errs, err)...)
+				}
+			}
+			warnAt, ok := model.HandlingWarningAt(cal, *r.PaidAt, *r.HandlingDueAt)
+			if !ok || warnAt.After(now) {
+				continue
+			}
+			if err := s.warnHandlingDue(ctx, r, warnAt, now); err != nil {
+				errs = append(errs, fmt.Errorf("order %s: %w", r.ID, err))
+			}
+		}
+		if len(rows) < sweepBatchSize {
+			return errors.Join(errs...)
+		}
+		after = rows[len(rows)-1].ID
+	}
+}
+
+func (s *Service) warnHandlingDue(ctx context.Context, r store.ListHandlingWarningCandidatesRow, warnAt, now time.Time) error {
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		n, err := s.q(ctx).MarkHandlingWarned(ctx, store.MarkHandlingWarnedParams{ID: r.ID, WarnedAt: &now})
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return nil
+		}
+		return publish(ctx, s.d.Events, model.OrderHandlingDueSoon{
+			OrderID:       r.ID,
+			OrderNo:       r.OrderNo,
+			StoreID:       r.StoreID,
+			HandlingDueAt: *r.HandlingDueAt,
+			WarnAt:        warnAt,
+		})
+	})
 }

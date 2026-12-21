@@ -46,6 +46,7 @@ CREATE TABLE ordering.orders (
     payment_due_at           TIMESTAMPTZ NOT NULL,
     paid_at                  TIMESTAMPTZ,
     handling_due_at          TIMESTAMPTZ,
+    handling_warned_at       TIMESTAMPTZ,
     shipped_at               TIMESTAMPTZ,
     receipt_confirmed_at     TIMESTAMPTZ,
     completion_due_at        TIMESTAMPTZ,

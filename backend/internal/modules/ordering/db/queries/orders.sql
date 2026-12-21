@@ -219,3 +219,28 @@ ORDER BY product_id ASC;
 UPDATE ordering.orders
 SET status = 'COMPLETED', completed_at = @completed_at
 WHERE id = @id AND status = 'SHIPPED';
+
+-- name: LockCheckout :one
+SELECT id, buyer_id
+FROM ordering.checkouts
+WHERE id = @id
+FOR UPDATE;
+
+-- name: ListLiveCheckoutOrders :many
+SELECT id, order_no, status, currency, payable_amount
+FROM ordering.orders
+WHERE checkout_id = @checkout_id AND status <> 'CANCELLED'
+ORDER BY order_no ASC;
+
+-- name: ListHandlingWarningCandidates :many
+SELECT id, order_no, store_id, paid_at, handling_days, handling_due_at
+FROM ordering.orders
+WHERE status = 'PAID' AND handling_warned_at IS NULL AND handling_due_at IS NOT NULL AND paid_at IS NOT NULL
+  AND handling_due_at > @now AND id > @after_id
+ORDER BY id ASC
+LIMIT @batch_size;
+
+-- name: MarkHandlingWarned :execrows
+UPDATE ordering.orders
+SET handling_warned_at = @warned_at
+WHERE id = @id AND status = 'PAID' AND handling_warned_at IS NULL AND handling_due_at IS NOT NULL AND handling_due_at > @warned_at;

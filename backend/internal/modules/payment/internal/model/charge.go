@@ -240,6 +240,15 @@ type RefundChanged struct {
 	FailureReason string
 }
 
+type TransferSucceeded struct {
+	OccurredAt time.Time
+	TransferID uuid.UUID
+	StoreID    int64
+	OrderNo    string
+	Amount     int64
+	Currency   string
+}
+
 type AutoRefundCompleted struct {
 	OccurredAt time.Time
 	RefundID   uuid.UUID

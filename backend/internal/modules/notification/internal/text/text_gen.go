@@ -446,6 +446,202 @@ func KycRejectedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家審核被退回", Locale: uitext.ZhTW}
 }
 
+type OrderHandlingDueSoonSellerBodyArgs struct {
+	Deadline string
+	OrderNo  string
+}
+
+func OrderHandlingDueSoonSellerBody(l uitext.Locale, a OrderHandlingDueSoonSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order " + a.OrderNo + " must ship before " + a.Deadline + ". After that the system cancels it and refunds the buyer.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 須在 " + a.Deadline + " 前出貨，逾期系統會自動取消並退款給買家。", Locale: uitext.ZhTW}
+}
+
+func OrderHandlingDueSoonSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order is about to miss its shipping deadline", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單即將逾期未出貨", Locale: uitext.ZhTW}
+}
+
+type OrderHandlingOverdueBuyerBodyArgs struct {
+	OrderNo string
+}
+
+func OrderHandlingOverdueBuyerBody(l uitext.Locale, a OrderHandlingOverdueBuyerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled because the seller did not ship before the deadline. If you paid, the full amount will be refunded to your original payment method.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因賣家未在期限內出貨已取消。若你已付款，款項會全額退回原付款方式。", Locale: uitext.ZhTW}
+}
+
+func OrderHandlingOverdueBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order cancelled: seller did not ship in time", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單因賣家逾期未出貨已取消", Locale: uitext.ZhTW}
+}
+
+type OrderHandlingOverdueSellerBodyArgs struct {
+	OrderNo string
+}
+
+func OrderHandlingOverdueSellerBody(l uitext.Locale, a OrderHandlingOverdueSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled by the system because it was not shipped before the deadline. The buyer will be refunded.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因超過出貨期限被系統取消，款項會退回買家。", Locale: uitext.ZhTW}
+}
+
+func OrderHandlingOverdueSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order cancelled for late shipping", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單因逾期未出貨被取消", Locale: uitext.ZhTW}
+}
+
+type OrderNewSellerBodyArgs struct {
+	OrderNo string
+}
+
+func OrderNewSellerBody(l uitext.Locale, a OrderNewSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order " + a.OrderNo + " is paid. Please ship it soon.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 已付款成立，請盡快安排出貨。", Locale: uitext.ZhTW}
+}
+
+func OrderNewSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "New order", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "有新訂單", Locale: uitext.ZhTW}
+}
+
+type OrderPaidBuyerBodyMultipleArgs struct {
+	Count int
+}
+
+func OrderPaidBuyerBodyMultiple(l uitext.Locale, a OrderPaidBuyerBodyMultipleArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your " + strconv.Itoa(a.Count) + " orders are confirmed. Each seller will ship their own.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "你的 " + strconv.Itoa(a.Count) + " 張訂單已付款成立，各賣家會分別安排出貨。", Locale: uitext.ZhTW}
+}
+
+type OrderPaidBuyerBodySingleArgs struct {
+	OrderNo string
+}
+
+func OrderPaidBuyerBodySingle(l uitext.Locale, a OrderPaidBuyerBodySingleArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your order " + a.OrderNo + " is confirmed. The seller will ship it soon.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "你的訂單 " + a.OrderNo + " 已付款成立，賣家會盡快安排出貨。", Locale: uitext.ZhTW}
+}
+
+func OrderPaidBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order confirmed", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單已成立", Locale: uitext.ZhTW}
+}
+
+type OrderPaymentTimeoutBuyerBodyMultipleArgs struct {
+	Count int
+}
+
+func OrderPaymentTimeoutBuyerBodyMultiple(l uitext.Locale, a OrderPaymentTimeoutBuyerBodyMultipleArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your " + strconv.Itoa(a.Count) + " orders were cancelled because payment was not made in time.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "你的 " + strconv.Itoa(a.Count) + " 張訂單因超過付款期限已取消。", Locale: uitext.ZhTW}
+}
+
+type OrderPaymentTimeoutBuyerBodySingleArgs struct {
+	OrderNo string
+}
+
+func OrderPaymentTimeoutBuyerBodySingle(l uitext.Locale, a OrderPaymentTimeoutBuyerBodySingleArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled because payment was not made in time.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因超過付款期限已取消。", Locale: uitext.ZhTW}
+}
+
+func OrderPaymentTimeoutBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order cancelled", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單已取消", Locale: uitext.ZhTW}
+}
+
+type OrderShippedBuyerBodyCarrierArgs struct {
+	Carrier    string
+	OrderNo    string
+	TrackingNo string
+}
+
+func OrderShippedBuyerBodyCarrier(l uitext.Locale, a OrderShippedBuyerBodyCarrierArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order " + a.OrderNo + " was handed to " + a.Carrier + ". Tracking number: " + a.TrackingNo + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 已交由" + a.Carrier + "寄出，追蹤號碼 " + a.TrackingNo + "。", Locale: uitext.ZhTW}
+}
+
+type OrderShippedBuyerBodyOtherArgs struct {
+	OrderNo    string
+	TrackingNo string
+}
+
+func OrderShippedBuyerBodyOther(l uitext.Locale, a OrderShippedBuyerBodyOtherArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order " + a.OrderNo + " has shipped. Tracking number: " + a.TrackingNo + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 已寄出，追蹤號碼 " + a.TrackingNo + "。", Locale: uitext.ZhTW}
+}
+
+func OrderShippedBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your order has shipped", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單已出貨", Locale: uitext.ZhTW}
+}
+
+func OrderStoreSuspendedBuyerBody(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your unpaid orders were cancelled because one of the sellers' stores was suspended by the platform. See your orders for details.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "你尚未付款的訂單，因其中一間賣家的店家被平台停權而取消。請到訂單頁查看。", Locale: uitext.ZhTW}
+}
+
+func OrderStoreSuspendedBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order cancelled", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單已取消", Locale: uitext.ZhTW}
+}
+
 type PayoutAccountActivatedBodyArgs struct {
 	Time string
 }
@@ -990,6 +1186,26 @@ func StoreUnsuspendedTitle(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "Your store suspension has been lifted", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "店家已解除停權", Locale: uitext.ZhTW}
+}
+
+type TransferSucceededSellerBodyArgs struct {
+	Time string
+}
+
+func TransferSucceededSellerBody(l uitext.Locale, a TransferSucceededSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order proceeds were sent to your payout account at " + a.Time + ". See the Wallet for details.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單款項已於 " + a.Time + " 撥入你的收款帳戶，明細請到「錢包」查看。", Locale: uitext.ZhTW}
+}
+
+func TransferSucceededSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Payout sent to your payout account", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "款項已撥入收款帳戶", Locale: uitext.ZhTW}
 }
 
 type VoucherExpiringBodyArgs struct {

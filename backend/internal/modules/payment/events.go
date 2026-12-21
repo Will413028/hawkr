@@ -10,6 +10,8 @@ type RefundChanged = model.RefundChanged
 
 type AutoRefundCompleted = model.AutoRefundCompleted
 
+type TransferSucceeded = model.TransferSucceeded
+
 type PayoutDeadlineApproaching = model.PayoutDeadlineApproaching
 
 type DeadlineTier = model.DeadlineTier

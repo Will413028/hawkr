@@ -31,7 +31,7 @@ var Dependencies = map[string][]string{
 	"assistant":         {"ordering", "catalog", "buyer"},
 	"imageai":           {"seller", "media"},
 	"notification": {
-		"identity", "buyer", "seller", "review", "im", "social", "procurement", "delegation", "payment", "accountsuspension", "moderation", "coupon",
+		"identity", "buyer", "seller", "review", "im", "social", "procurement", "delegation", "payment", "accountsuspension", "moderation", "coupon", "ordering",
 	},
 }
 
@@ -42,9 +42,10 @@ type InternalGraph struct {
 var InternalDependencies = map[string]InternalGraph{
 	"ordering": {Packages: map[string][]string{
 		"calendar":    {},
-		"checkout":    {"model", "orderno", "store", "text"},
+		"checkout":    {"grouppaid", "model", "orderno", "store", "text"},
 		"fulfillment": {"lifecycle", "model", "store"},
-		"lifecycle":   {"model", "store"},
+		"grouppaid":   {"model", "store"},
+		"lifecycle":   {"grouppaid", "model", "store"},
 		"model":       {},
 		"orderno":     {},
 		"read":        {"store"},

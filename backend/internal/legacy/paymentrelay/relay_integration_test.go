@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -93,20 +94,26 @@ func (stubPayments) ReleaseOrderSettlement(context.Context, string) (payment.Set
 }
 func (stubPayments) CloseOrderPayment(context.Context, string) (bool, error) { return true, nil }
 
+type stubWorkspace struct{}
+
+func (stubWorkspace) SellerOrdersChanged(context.Context, int64) error { return nil }
+
 func newOrderingModule(d *db.DB) *ordering.Module {
 	return ordering.New(ordering.Deps{
-		DB:       d,
-		Jobs:     stubJobs{},
-		Calendar: stubCalendar{},
-		Buyers:   stubBuyers{},
-		Stores:   stubStores{},
-		Catalog:  stubCatalog{},
-		Cart:     stubCart{},
-		Coupon:   stubCoupon{},
-		Payments: stubPayments{},
-		NewID:    uuid.NewV7,
-		Now:      func() time.Time { return occurred },
-		Logger:   slog.Default(),
+		DB:        d,
+		Jobs:      stubJobs{},
+		Calendar:  stubCalendar{},
+		Buyers:    stubBuyers{},
+		Stores:    stubStores{},
+		Catalog:   stubCatalog{},
+		Cart:      stubCart{},
+		Coupon:    stubCoupon{},
+		Payments:  stubPayments{},
+		Events:    events.NewBus(),
+		Workspace: stubWorkspace{},
+		NewID:     uuid.NewV7,
+		Now:       func() time.Time { return occurred },
+		Logger:    slog.Default(),
 	})
 }
 

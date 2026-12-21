@@ -49,8 +49,8 @@
    "id": "a-movement-success-does-not-queue-the-settlement",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/movement.go",
-   "old": "\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn s.requestSettleAfterMovement(ctx, q, row)\n\t})\n\tif err == nil && late {",
-   "new": "\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn nil\n\t})\n\tif err == nil && late {",
+   "old": "\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.publishTransferSucceeded(ctx, row, order, now); err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn s.requestSettleAfterMovement(ctx, q, row)\n\t})\n\tif err == nil && late {",
+   "new": "\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.publishTransferSucceeded(ctx, row, order, now); err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn nil\n\t})\n\tif err == nil && late {",
    "test": "internal/modules/payment ^TestARefundThatFailsAfterSucceedingWhileItsReversalIsStillCallingIsToppedUpOnceTheReversalHasAnOutcome$",
    "why": "收回還在送出時退款由成功變失敗：收回有結果之後沒有重排對平，補轉永遠不會發生。"
   }

@@ -340,7 +340,8 @@ func (s *Service) resolveMovement(ctx context.Context, q *store.Queries, id uuid
 	if err != nil {
 		return "", err
 	}
-	if _, _, err := lockOrder(ctx, q, m.PaymentOrderID); err != nil {
+	_, order, err := lockOrder(ctx, q, m.PaymentOrderID)
+	if err != nil {
 		return "", err
 	}
 	locked, err := q.LockMovement(ctx, id)
@@ -385,6 +386,9 @@ func (s *Service) resolveMovement(ctx context.Context, q *store.Queries, id uuid
 	}
 	if locked.Kind == string(model.MovementTransfer) {
 		if err := s.adoptReversals(ctx, q, locked, proof.reversals, now); err != nil {
+			return "", err
+		}
+		if err := s.publishTransferSucceeded(ctx, locked, order, now); err != nil {
 			return "", err
 		}
 	}

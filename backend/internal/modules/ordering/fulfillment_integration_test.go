@@ -610,14 +610,15 @@ func (f *lifecycleFixture) fulfillmentServiceWith(t *testing.T, payments fulfill
 		t.Fatal(err)
 	}
 	return fulfillment.New(fulfillment.Deps{
-		DB:       f.d,
-		Calendar: f.calendar,
-		Events:   f.bus,
-		Jobs:     queue,
-		Catalog:  f.catalog,
-		Coupon:   f.coupon,
-		Payments: payments,
-		NewID:    uuid.NewV7,
+		DB:        f.d,
+		Calendar:  f.calendar,
+		Events:    f.bus,
+		Jobs:      queue,
+		Catalog:   f.catalog,
+		Coupon:    f.coupon,
+		Payments:  payments,
+		Workspace: f.workspace,
+		NewID:     uuid.NewV7,
 		Now: func() time.Time {
 			f.mu.Lock()
 			defer f.mu.Unlock()

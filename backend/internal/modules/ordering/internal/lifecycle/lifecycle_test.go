@@ -75,17 +75,30 @@ func (f *fakePayments) CloseOrderPayment(context.Context, string) (bool, error) 
 }
 
 type fakeRepo struct {
-	paymentRow  store.GetOrderForPaymentRow
-	paymentErr  error
-	ordersByNo  map[string]store.GetOrderForUpdateByOrderNoRow
-	markedPaid  []uuid.UUID
-	paidEvents  []model.OrderPaid
-	expiredRows []store.ListExpiredPendingOrdersRow
-	byCheckout  map[uuid.UUID][]store.ListPendingOrdersByCheckoutIDRow
-	itemsByID   []store.ListCatalogItemsByOrderIDsRow
-	cancelHook  func() []store.CancelPendingOrdersByIDsRow
-	cancels     []store.InsertCancellationParams
-	cancelEvts  []model.OrderCancelled
+	paymentRow   store.GetOrderForPaymentRow
+	paymentErr   error
+	ordersByNo   map[string]store.GetOrderForUpdateByOrderNoRow
+	markedPaid   []uuid.UUID
+	paidEvents   []model.OrderPaid
+	expiredRows  []store.ListExpiredPendingOrdersRow
+	byCheckout   map[uuid.UUID][]store.ListPendingOrdersByCheckoutIDRow
+	itemsByID    []store.ListCatalogItemsByOrderIDsRow
+	cancelHook   func() []store.CancelPendingOrdersByIDsRow
+	cancels      []store.InsertCancellationParams
+	cancelEvts   []model.OrderCancelled
+	checkoutPaid []uuid.UUID
+}
+
+type fakeWorkspace struct{ stores []int64 }
+
+func (w *fakeWorkspace) SellerOrdersChanged(_ context.Context, storeID int64) error {
+	w.stores = append(w.stores, storeID)
+	return nil
+}
+
+func (f *fakeRepo) PublishCheckoutPaid(_ context.Context, checkoutID uuid.UUID, _ time.Time) error {
+	f.checkoutPaid = append(f.checkoutPaid, checkoutID)
+	return nil
 }
 
 func newFakeRepo() *fakeRepo {
@@ -200,13 +213,14 @@ func TestOrderForPaymentPayableCutoff(t *testing.T) {
 		FirstProductTitle: "手工皂",
 	}
 	svc := newWithRepo(Deps{
-		Jobs:     &recordingJobs{},
-		Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
-		Catalog:  &fakeCatalog{},
-		Coupon:   &fakeCoupon{},
-		Payments: &fakePayments{},
-		NewID:    uuid.NewV7,
-		Now:      func() time.Time { return now },
+		Workspace: &fakeWorkspace{},
+		Jobs:      &recordingJobs{},
+		Calendar:  fakeCalendar{cal: buildCalendar(t, 2026)},
+		Catalog:   &fakeCatalog{},
+		Coupon:    &fakeCoupon{},
+		Payments:  &fakePayments{},
+		NewID:     uuid.NewV7,
+		Now:       func() time.Time { return now },
 	}, r)
 
 	got, err := svc.OrderForPayment(context.Background(), "O-1")
@@ -241,14 +255,15 @@ func TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund(t *tes
 	}
 
 	svc := newWithRepo(Deps{
-		Jobs:     j,
-		Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
-		Catalog:  &fakeCatalog{},
-		Coupon:   &fakeCoupon{},
-		Payments: &fakePayments{},
-		NewID:    uuid.NewV7,
-		Now:      func() time.Time { return now },
-		Logger:   logger,
+		Workspace: &fakeWorkspace{},
+		Jobs:      j,
+		Calendar:  fakeCalendar{cal: buildCalendar(t, 2026)},
+		Catalog:   &fakeCatalog{},
+		Coupon:    &fakeCoupon{},
+		Payments:  &fakePayments{},
+		NewID:     uuid.NewV7,
+		Now:       func() time.Time { return now },
+		Logger:    logger,
 	}, r)
 
 	pid := uuid.NewV7()

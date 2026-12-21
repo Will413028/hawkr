@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -44,7 +45,8 @@ func (ClosePaymentArgs) InsertOpts() river.InsertOpts {
 }
 
 type CancelStorePendingOrdersArgs struct {
-	StoreID int64 `json:"store_id"`
+	StoreID           int64     `json:"store_id"`
+	SuspensionEventID uuid.UUID `json:"suspension_event_id"`
 }
 
 func (CancelStorePendingOrdersArgs) Kind() string { return KindCancelStorePendingOrders }
@@ -90,7 +92,7 @@ type cancelStorePendingOrdersWorker struct {
 
 func (w *cancelStorePendingOrdersWorker) Work(ctx context.Context, job *river.Job[CancelStorePendingOrdersArgs]) error {
 	return RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.CancelStorePendingOrders(ctx, job.Args.StoreID)
+		return w.svc.CancelStorePendingOrders(ctx, job.Args.StoreID, job.Args.SuspensionEventID)
 	})
 }
 

@@ -666,6 +666,98 @@ func (q *Queries) ListExpiredPendingOrders(ctx context.Context, arg ListExpiredP
 	return items, nil
 }
 
+const listHandlingWarningCandidates = `-- name: ListHandlingWarningCandidates :many
+SELECT id, order_no, store_id, paid_at, handling_days, handling_due_at
+FROM ordering.orders
+WHERE status = 'PAID' AND handling_warned_at IS NULL AND handling_due_at IS NOT NULL AND paid_at IS NOT NULL
+  AND handling_due_at > $1 AND id > $2
+ORDER BY id ASC
+LIMIT $3
+`
+
+type ListHandlingWarningCandidatesParams struct {
+	Now       *time.Time
+	AfterID   uuid.UUID
+	BatchSize int32
+}
+
+type ListHandlingWarningCandidatesRow struct {
+	ID            uuid.UUID
+	OrderNo       string
+	StoreID       int64
+	PaidAt        *time.Time
+	HandlingDays  int32
+	HandlingDueAt *time.Time
+}
+
+func (q *Queries) ListHandlingWarningCandidates(ctx context.Context, arg ListHandlingWarningCandidatesParams) ([]ListHandlingWarningCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, listHandlingWarningCandidates, arg.Now, arg.AfterID, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListHandlingWarningCandidatesRow{}
+	for rows.Next() {
+		var i ListHandlingWarningCandidatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderNo,
+			&i.StoreID,
+			&i.PaidAt,
+			&i.HandlingDays,
+			&i.HandlingDueAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveCheckoutOrders = `-- name: ListLiveCheckoutOrders :many
+SELECT id, order_no, status, currency, payable_amount
+FROM ordering.orders
+WHERE checkout_id = $1 AND status <> 'CANCELLED'
+ORDER BY order_no ASC
+`
+
+type ListLiveCheckoutOrdersRow struct {
+	ID            uuid.UUID
+	OrderNo       string
+	Status        string
+	Currency      string
+	PayableAmount int64
+}
+
+func (q *Queries) ListLiveCheckoutOrders(ctx context.Context, checkoutID *uuid.UUID) ([]ListLiveCheckoutOrdersRow, error) {
+	rows, err := q.db.Query(ctx, listLiveCheckoutOrders, checkoutID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveCheckoutOrdersRow{}
+	for rows.Next() {
+		var i ListLiveCheckoutOrdersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderNo,
+			&i.Status,
+			&i.Currency,
+			&i.PayableAmount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrdersByCheckoutID = `-- name: ListOrdersByCheckoutID :many
 SELECT id, order_no, store_id, status, currency, items_subtotal, shipping_fee, discount_amount, payable_amount, payment_due_at, placed_at
 FROM ordering.orders
@@ -916,6 +1008,25 @@ func (q *Queries) ListTransferResubmitCandidates(ctx context.Context, arg ListTr
 	return items, nil
 }
 
+const lockCheckout = `-- name: LockCheckout :one
+SELECT id, buyer_id
+FROM ordering.checkouts
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockCheckoutRow struct {
+	ID      uuid.UUID
+	BuyerID int64
+}
+
+func (q *Queries) LockCheckout(ctx context.Context, id uuid.UUID) (LockCheckoutRow, error) {
+	row := q.db.QueryRow(ctx, lockCheckout, id)
+	var i LockCheckoutRow
+	err := row.Scan(&i.ID, &i.BuyerID)
+	return i, err
+}
+
 const lockOrderForFulfillmentByID = `-- name: LockOrderForFulfillmentByID :one
 SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, currency, payable_amount, voucher_id,
        handling_due_at, shipped_at, receipt_confirmed_at, completion_due_at
@@ -1008,6 +1119,25 @@ func (q *Queries) LockOrderForFulfillmentByOrderNo(ctx context.Context, orderNo 
 		&i.CompletionDueAt,
 	)
 	return i, err
+}
+
+const markHandlingWarned = `-- name: MarkHandlingWarned :execrows
+UPDATE ordering.orders
+SET handling_warned_at = $1
+WHERE id = $2 AND status = 'PAID' AND handling_warned_at IS NULL AND handling_due_at IS NOT NULL AND handling_due_at > $1
+`
+
+type MarkHandlingWarnedParams struct {
+	WarnedAt *time.Time
+	ID       uuid.UUID
+}
+
+func (q *Queries) MarkHandlingWarned(ctx context.Context, arg MarkHandlingWarnedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markHandlingWarned, arg.WarnedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const markOrderCompleted = `-- name: MarkOrderCompleted :execrows

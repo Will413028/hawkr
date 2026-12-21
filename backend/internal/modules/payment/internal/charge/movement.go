@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 const (
@@ -216,11 +217,12 @@ func (s *Service) acceptMovement(ctx context.Context, row store.PaymentMovement,
 	late := false
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		if _, _, err := lockOrder(ctx, q, row.PaymentOrderID); err != nil {
+		_, order, err := lockOrder(ctx, q, row.PaymentOrderID)
+		if err != nil {
 			return err
 		}
 		now := s.d.Now().UTC()
-		_, err := q.SucceedMovement(ctx, store.SucceedMovementParams{ID: row.ID, ExternalID: &snap.externalID, Now: now})
+		_, err = q.SucceedMovement(ctx, store.SucceedMovementParams{ID: row.ID, ExternalID: &snap.externalID, Now: now})
 		if errors.Is(err, pgx.ErrNoRows) {
 			cur, rerr := q.MovementByID(ctx, row.ID)
 			if rerr != nil {
@@ -234,11 +236,17 @@ func (s *Service) acceptMovement(ctx context.Context, row store.PaymentMovement,
 					return err
 				}
 				late = true
+				if err := s.publishTransferSucceeded(ctx, row, order, now); err != nil {
+					return err
+				}
 				return s.requestSettleAfterMovement(ctx, q, row)
 			}
 			return fmt.Errorf("charge: 移動 %s 已有不同的結果 %s", row.ID, cur.Status)
 		}
 		if err != nil {
+			return err
+		}
+		if err := s.publishTransferSucceeded(ctx, row, order, now); err != nil {
 			return err
 		}
 		return s.requestSettleAfterMovement(ctx, q, row)
@@ -248,6 +256,20 @@ func (s *Service) acceptMovement(ctx context.Context, row store.PaymentMovement,
 			"movement_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "movement_external_id", snap.externalID)
 	}
 	return err
+}
+
+func (s *Service) publishTransferSucceeded(ctx context.Context, row store.PaymentMovement, order store.PaymentPaymentOrder, at time.Time) error {
+	if row.Kind != string(model.MovementTransfer) {
+		return nil
+	}
+	return events.Publish(ctx, s.d.Events, model.TransferSucceeded{
+		OccurredAt: at,
+		TransferID: row.ID,
+		StoreID:    order.StoreID,
+		OrderNo:    order.OrderNo,
+		Amount:     row.Amount,
+		Currency:   row.Currency,
+	})
 }
 
 func (s *Service) requestSettleAfterMovement(ctx context.Context, q *store.Queries, row store.PaymentMovement) error {

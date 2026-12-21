@@ -122,7 +122,8 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
 	couponModule := newCoupon(d, sellers, buyers, bus)
 	cartModule := newCart(d, catalogModule, sellers, buyers)
-	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, logger)
+	orderingWorkspace := &sellerWorkspace{}
+	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, orderingWorkspace, logger)
 	delegationDeps := delegation.Deps{Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
@@ -134,6 +135,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
+	orderingWorkspace.bind(notificationModule)
 	procOrders := procurementOrders{&fakeRfqOrders{}}
 	procurementModule := procurement.New(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, procOrders, logger))
 	if err := subscribeAppEvents(appEventWiring{

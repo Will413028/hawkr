@@ -93,6 +93,19 @@ func (m *Module) subscriptions() []subscription {
 		notify(in.OnPayoutDeadlineApproaching, "payout_account_deadline"),
 		notify(in.OnRfqPublished, "rfq_invited"),
 		notify(in.OnDelegationSessionEnded, "delegation_session_ended"),
+
+		notify(in.OnCheckoutPaid, "order_paid_buyer"),
+		notify(in.OnOrderPaidBuyer, "order_paid_buyer"),
+		notify(in.OnOrderPaidSeller, "order_new_seller"),
+		notify(in.OnOrderPlacedBuyer, "order_paid_buyer"),
+		notify(in.OnOrderPlacedSeller, "order_new_seller"),
+		notify(in.OnOrderCancelledPaymentTimeout, "order_payment_timeout_buyer"),
+		notify(in.OnOrderCancelledStoreSuspended, "order_store_suspended_buyer"),
+		notify(in.OnOrderCancelledHandlingOverdueBuyer, "order_handling_overdue_buyer"),
+		notify(in.OnOrderCancelledHandlingOverdueSeller, "order_handling_overdue_seller"),
+		notify(in.OnOrderShipped, "order_shipped_buyer"),
+		notify(in.OnOrderHandlingDueSoon, "order_handling_due_soon_seller"),
+		notify(in.OnTransferSucceeded, "transfer_succeeded_seller"),
 	}
 }
 

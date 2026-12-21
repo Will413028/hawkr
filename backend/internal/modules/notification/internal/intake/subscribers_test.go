@@ -113,7 +113,7 @@ func TestSynchronousSubscribersOnlyAccept(t *testing.T) {
 	}
 }
 
-var pureSubscriberHelpers = []string{"partyOf"}
+var pureSubscriberHelpers = []string{"partyOf", "suspensionCancel", "paymentTimeoutCancel"}
 
 func TestAcceptOnlyInsertsTheIntentAndEnqueues(t *testing.T) {
 	const store = "github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"

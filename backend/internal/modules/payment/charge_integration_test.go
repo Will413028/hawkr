@@ -70,6 +70,8 @@ type chargeFixture struct {
 	changes         []PaymentChanged
 	refundChanges   []RefundChanged
 	autoDone        []AutoRefundCompleted
+	transfers       []TransferSucceeded
+	transferInTx    []bool
 	refundEventInTx []bool
 	inTx            []bool
 	logs            bytes.Buffer
@@ -101,6 +103,12 @@ func setupChargeWith(t *testing.T, wrap func(*ChargeFake) ChargeProvider) *charg
 		_, ok := db.TxFrom(ctx)
 		f.autoDone = append(f.autoDone, e)
 		f.refundEventInTx = append(f.refundEventInTx, ok)
+		return nil
+	})
+	events.Subscribe(bus, func(ctx context.Context, e TransferSucceeded) error {
+		_, ok := db.TxFrom(ctx)
+		f.transfers = append(f.transfers, e)
+		f.transferInTx = append(f.transferInTx, ok)
 		return nil
 	})
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))

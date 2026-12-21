@@ -31,8 +31,8 @@
    "id": "delegation-subscription-removed",
    "stack": "go",
    "file": "backend/internal/modules/notification/internal/registry/catalog.go",
-   "old": "var all = slices.Concat(accountTypes, announcementTypes, contentTypes, governanceTypes, couponTypes)",
-   "new": "var all = slices.Concat(accountTypes, announcementTypes, contentTypes, governanceTypes, couponTypes, []Entry{Define(Definition[struct{}]{Name: \"delegation_operation_completed\"})})",
+   "old": "var all = slices.Concat(accountTypes, announcementTypes, contentTypes, governanceTypes, couponTypes, orderTypes)",
+   "new": "var all = slices.Concat(accountTypes, announcementTypes, contentTypes, governanceTypes, couponTypes, orderTypes, []Entry{Define(Definition[struct{}]{Name: \"delegation_operation_completed\"})})",
    "test": "internal/modules/notification ^TestPerWriteDelegationNotificationIsNotRegistered$",
    "why": "把逐筆代行通知型別放回註冊表，缺席守門測試必須失敗"
   },

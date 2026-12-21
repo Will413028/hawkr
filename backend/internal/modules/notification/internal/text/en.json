@@ -141,6 +141,63 @@
     "kyc_rejected.title": {
       "message": "Your store verification was returned"
     },
+    "order_handling_due_soon_seller.body": {
+      "message": "Order {orderNo} must ship before {deadline}. After that the system cancels it and refunds the buyer."
+    },
+    "order_handling_due_soon_seller.title": {
+      "message": "Order is about to miss its shipping deadline"
+    },
+    "order_handling_overdue_buyer.body": {
+      "message": "Order {orderNo} was cancelled because the seller did not ship before the deadline. If you paid, the full amount will be refunded to your original payment method."
+    },
+    "order_handling_overdue_buyer.title": {
+      "message": "Order cancelled: seller did not ship in time"
+    },
+    "order_handling_overdue_seller.body": {
+      "message": "Order {orderNo} was cancelled by the system because it was not shipped before the deadline. The buyer will be refunded."
+    },
+    "order_handling_overdue_seller.title": {
+      "message": "Order cancelled for late shipping"
+    },
+    "order_new_seller.body": {
+      "message": "Order {orderNo} is paid. Please ship it soon."
+    },
+    "order_new_seller.title": {
+      "message": "New order"
+    },
+    "order_paid_buyer.body_multiple": {
+      "message": "Your {count} orders are confirmed. Each seller will ship their own."
+    },
+    "order_paid_buyer.body_single": {
+      "message": "Your order {orderNo} is confirmed. The seller will ship it soon."
+    },
+    "order_paid_buyer.title": {
+      "message": "Order confirmed"
+    },
+    "order_payment_timeout_buyer.body_multiple": {
+      "message": "Your {count} orders were cancelled because payment was not made in time."
+    },
+    "order_payment_timeout_buyer.body_single": {
+      "message": "Order {orderNo} was cancelled because payment was not made in time."
+    },
+    "order_payment_timeout_buyer.title": {
+      "message": "Order cancelled"
+    },
+    "order_shipped_buyer.body_carrier": {
+      "message": "Order {orderNo} was handed to {carrier}. Tracking number: {trackingNo}."
+    },
+    "order_shipped_buyer.body_other": {
+      "message": "Order {orderNo} has shipped. Tracking number: {trackingNo}."
+    },
+    "order_shipped_buyer.title": {
+      "message": "Your order has shipped"
+    },
+    "order_store_suspended_buyer.body": {
+      "message": "Your unpaid orders were cancelled because one of the sellers' stores was suspended by the platform. See your orders for details."
+    },
+    "order_store_suspended_buyer.title": {
+      "message": "Order cancelled"
+    },
     "payout_account_activated.body": {
       "message": "Your payout account became active on {time}. Order proceeds can now be paid out to it."
     },
@@ -314,6 +371,12 @@
     },
     "store_unsuspended.title": {
       "message": "Your store suspension has been lifted"
+    },
+    "transfer_succeeded_seller.body": {
+      "message": "Order proceeds were sent to your payout account at {time}. See the Wallet for details."
+    },
+    "transfer_succeeded_seller.title": {
+      "message": "Payout sent to your payout account"
     },
     "voucher_expiring.body": {
       "message": "You have a coupon that expires on {time}. Use it before then."

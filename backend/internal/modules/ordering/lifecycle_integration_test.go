@@ -67,25 +67,26 @@ func (noopPaymentOwners) OwnerContactEmail(context.Context, int64) (string, bool
 }
 
 type lifecycleFixture struct {
-	t        *testing.T
-	d        *db.DB
-	checker  *lockorder.Checker
-	bus      *events.Bus
-	accounts *identity.Module
-	buyers   *buyer.Module
-	sellers  *seller.Module
-	catalog  *catalog.Module
-	cart     *cart.Module
-	coupon   *coupon.Module
-	payments *payment.Module
-	ordering *Module
-	calendar *bizcalendar.Store
-	now      time.Time
-	mu       sync.Mutex
-	paid     []OrderPaid
-	cancels  []OrderCancelled
-	logs     bytes.Buffer
-	seq      int64
+	workspace *recordingWorkspace
+	t         *testing.T
+	d         *db.DB
+	checker   *lockorder.Checker
+	bus       *events.Bus
+	accounts  *identity.Module
+	buyers    *buyer.Module
+	sellers   *seller.Module
+	catalog   *catalog.Module
+	cart      *cart.Module
+	coupon    *coupon.Module
+	payments  *payment.Module
+	ordering  *Module
+	calendar  *bizcalendar.Store
+	now       time.Time
+	mu        sync.Mutex
+	paid      []OrderPaid
+	cancels   []OrderCancelled
+	logs      bytes.Buffer
+	seq       int64
 }
 
 func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
@@ -183,20 +184,23 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		Now:           clock,
 		Logger:        logger,
 	})
+	workspace := &recordingWorkspace{}
+	f.workspace = workspace
 	ord := New(Deps{
-		DB:       d,
-		Events:   f.bus,
-		Jobs:     queue,
-		Calendar: calendar,
-		Buyers:   buyers,
-		Stores:   sellers,
-		Catalog:  cat,
-		Cart:     crt,
-		Coupon:   coup,
-		Payments: payments,
-		NewID:    uuid.NewV7,
-		Now:      clock,
-		Logger:   logger,
+		DB:        d,
+		Events:    f.bus,
+		Jobs:      queue,
+		Calendar:  calendar,
+		Buyers:    buyers,
+		Stores:    sellers,
+		Catalog:   cat,
+		Cart:      crt,
+		Coupon:    coup,
+		Payments:  payments,
+		Workspace: workspace,
+		NewID:     uuid.NewV7,
+		Now:       clock,
+		Logger:    logger,
 	})
 	payOrders.bind(ord)
 	events.Subscribe(f.bus, ord.OnPaymentChanged)
@@ -797,7 +801,7 @@ func TestStep4StoreSuspendedCancelsCheckoutGroupAtomicallyWithLockOrder(t *testi
 		t.Fatalf("expected 1 ordering.cancel_store_pending_orders job, got %d", len(suspJobs))
 	}
 
-	if err := f.ordering.CancelStorePendingOrders(ctx, storeA); err != nil {
+	if err := f.ordering.CancelStorePendingOrders(ctx, storeA, uuid.NewV7()); err != nil {
 		t.Fatal(err)
 	}
 	if f.orderStatus(t, res.Orders[0].OrderNo) != string(StatusCancelled) || f.orderStatus(t, res.Orders[1].OrderNo) != string(StatusCancelled) {

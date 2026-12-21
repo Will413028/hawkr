@@ -28,11 +28,23 @@ func TestNewOrderingWiresDependenciesAndPeriodicJob(t *testing.T) {
 	t.Parallel()
 	d := &db.DB{}
 	cal := bizcalendar.New(d, adminaudit.New(d, time.Now))
-	m := newOrdering(d, events.NewBus(), stubOrderingJobs{}, cal, &buyer.Module{}, &seller.Module{}, &catalog.Module{}, &cart.Module{}, &coupon.Module{}, &payment.Module{}, slog.Default())
+	m := newOrdering(d, events.NewBus(), stubOrderingJobs{}, cal, &buyer.Module{}, &seller.Module{}, &catalog.Module{}, &cart.Module{}, &coupon.Module{}, &payment.Module{}, &sellerWorkspace{}, slog.Default())
 	if m == nil {
 		t.Fatal("newOrdering returned nil")
 	}
-	if got := len(m.PeriodicJobs()); got != 5 {
-		t.Fatalf("PeriodicJobs len = %d, want 5", got)
+	if got := len(m.PeriodicJobs()); got != 6 {
+		t.Fatalf("PeriodicJobs len = %d, want 6", got)
 	}
+}
+
+func TestNewOrderingRefusesAMissingEventsBus(t *testing.T) {
+	t.Parallel()
+	d := &db.DB{}
+	cal := bizcalendar.New(d, adminaudit.New(d, time.Now))
+	defer func() {
+		if recover() == nil {
+			t.Fatal("newOrdering without an events bus must panic instead of silently dropping events")
+		}
+	}()
+	newOrdering(d, nil, stubOrderingJobs{}, cal, &buyer.Module{}, &seller.Module{}, &catalog.Module{}, &cart.Module{}, &coupon.Module{}, &payment.Module{}, &sellerWorkspace{}, slog.Default())
 }

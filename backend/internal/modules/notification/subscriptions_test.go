@@ -48,12 +48,22 @@ var adjudicatedEvents = map[string][]string{
 	"payment.PayoutDeadlineApproaching": {"payout_account_deadline"},
 	"procurement.RfqPublished":          {"rfq_invited"},
 	"delegation.SessionEnded":           {"delegation_session_ended"},
+	"ordering.CheckoutPaid":             {"order_paid_buyer"},
+	"ordering.OrderPaid":                {"order_new_seller", "order_paid_buyer"},
+	"ordering.OrderPlaced":              {"order_new_seller", "order_paid_buyer"},
+	"ordering.OrderCancelled": {
+		"order_handling_overdue_buyer", "order_handling_overdue_seller", "order_payment_timeout_buyer", "order_store_suspended_buyer",
+	},
+	"ordering.OrderShipped":         {"order_shipped_buyer"},
+	"ordering.OrderHandlingDueSoon": {"order_handling_due_soon_seller"},
+	"payment.TransferSucceeded":     {"transfer_succeeded_seller"},
 }
 
 var notNotifiedEvents = []string{
 	"identity.AccountDeleted", "buyer.BuyerDeleted", "seller.StoreRetired",
 	"buyer.FavoriteAdded", "buyer.FavoriteRemoved", "buyer.ProductViewed",
 	"seller.MeasureRequestSubmitted", "seller.MeasureRequestClosed", "seller.KYCSubmitted", "seller.KYCCancelled",
+	"ordering.OrderReceiptConfirmed", "ordering.OrderCompleted",
 }
 
 var erasureEvents = []string{"identity.AccountDeleted", "buyer.BuyerDeleted", "seller.StoreRetired", "accountsuspension.Suspended"}

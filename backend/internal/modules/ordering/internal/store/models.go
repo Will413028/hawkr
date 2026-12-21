@@ -81,6 +81,7 @@ type OrderingOrder struct {
 	PaymentDueAt           time.Time
 	PaidAt                 *time.Time
 	HandlingDueAt          *time.Time
+	HandlingWarnedAt       *time.Time
 	ShippedAt              *time.Time
 	ReceiptConfirmedAt     *time.Time
 	CompletionDueAt        *time.Time

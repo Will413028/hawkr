@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"slices"
 	"time"
 	"uuid"
@@ -19,6 +20,10 @@ const (
 	MaxReceiverNameRunes     = 100
 	MaxBuyerNoteRunes        = 500
 )
+
+type SellerWorkspace interface {
+	SellerOrdersChanged(ctx context.Context, storeID int64) error
+}
 
 type Owner struct {
 	BuyerID   int64
@@ -168,6 +173,27 @@ type OrderCancelled struct {
 	Role        CancellationRole
 	ReasonCode  CancellationReason
 	CancelledAt time.Time
+
+	GroupOrderNos     []string
+	SuspensionEventID *uuid.UUID
+}
+
+type CheckoutPaid struct {
+	CheckoutID   uuid.UUID
+	BuyerID      int64
+	Currency     string
+	OrderIDs     []uuid.UUID
+	OrderNos     []string
+	PayableTotal int64
+	PaidAt       time.Time
+}
+
+type OrderHandlingDueSoon struct {
+	OrderID       uuid.UUID
+	OrderNo       string
+	StoreID       int64
+	HandlingDueAt time.Time
+	WarnAt        time.Time
 }
 
 type Status string
@@ -346,3 +372,25 @@ func laterOf(a, b time.Time) time.Time {
 func CompletionDueAfterReceipt(confirmedAt time.Time) time.Time {
 	return confirmedAt.Add(ReceiptConfirmedWindow)
 }
+
+func HandlingWarningAt(cal *bizcalendar.Calendar, paidAt, handlingDueAt time.Time) (time.Time, bool) {
+	deadlineDay := twtime.Day(handlingDueAt.Add(-time.Nanosecond))
+	for back := 1; back <= maxWarningLookback; back++ {
+		day := deadlineDay.AddDate(0, 0, -back)
+		business, ok := cal.IsBusinessDay(day)
+		if !ok {
+			return time.Time{}, false
+		}
+		if !business {
+			continue
+		}
+		at := time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, twtime.Taipei)
+		if !at.After(paidAt) || !at.Before(handlingDueAt) {
+			return time.Time{}, false
+		}
+		return at, true
+	}
+	return time.Time{}, false
+}
+
+const maxWarningLookback = 31

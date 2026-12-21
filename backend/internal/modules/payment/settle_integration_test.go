@@ -959,3 +959,68 @@ func TestTheWakeUpOfADueResendDoesNotPullForwardTheBackoffOfAReconcileThatKeepsF
 	f.settle(t)
 	wantShape(t, f.movements(t, "S-40"), "TRANSFER:FAILED:100", "TRANSFER:SUCCEEDED:100")
 }
+
+func TestAnAcceptedTransferPublishesTransferSucceededOnceInTheSameTransactionAndAReversalDoesNot(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.ready(t, "N-1", 100)
+	f.settle(t)
+	if len(f.transfers) != 1 {
+		t.Fatalf("TransferSucceeded 事件 %d 個，預期 1", len(f.transfers))
+	}
+	e := f.transfers[0]
+	if e.OrderNo != "N-1" || e.StoreID != 7 || e.Amount != 100 || e.TransferID == (uuid.UUID{}) || !f.transferInTx[0] {
+		t.Fatalf("事件 %+v，同交易 %v", e, f.transferInTx)
+	}
+	f.requeue(t, "N-1")
+	f.settle(t)
+	if len(f.transfers) != 1 {
+		t.Fatalf("重跑結算不該再發事件，現在 %d 個", len(f.transfers))
+	}
+	r := f.createRefund(t, "N-1", "k", 30, false)
+	must(t, f.runRefund(r.ID, false))
+	f.settle(t)
+	wantShape(t, f.movements(t, "N-1"), "TRANSFER:SUCCEEDED:100", "REVERSAL:SUCCEEDED:30")
+	if len(f.transfers) != 1 {
+		t.Fatalf("撤回不是賣家收到錢，不該發事件，現在 %d 個", len(f.transfers))
+	}
+}
+
+func TestAFullRefundBeforeTheTransferPublishesNoTransferSucceeded(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "N-2", 100)
+	f.acceptedRefund(t, "N-2", "a", 100)
+	f.enableAccount(t, 7, "acct_7", true)
+	f.release(t, "N-2")
+	f.settle(t)
+	if len(f.movements(t, "N-2")) != 0 || len(f.transfers) != 0 {
+		t.Fatalf("全額退款後應得為 0：移動 %v，事件 %d 個", shape(f.movements(t, "N-2")), len(f.transfers))
+	}
+}
+
+func TestResolvingATransferAnomalyAsSucceededPublishesTransferSucceededOnceWithTheMovementID(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	ctx := context.Background()
+	id := f.anomalousMovement(t, "N-3", 100)
+	if len(f.transfers) != 0 {
+		t.Fatalf("異常的轉帳還沒結案，不該有事件：%d 個", len(f.transfers))
+	}
+	ext := f.fake.TransferIDs()[0]
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyMovement, id, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))
+	f.settle(t)
+	if len(f.transfers) != 1 || f.transfers[0].TransferID != id || f.transfers[0].OrderNo != "N-3" || f.transfers[0].Amount != 100 || !f.transferInTx[0] {
+		t.Fatalf("結案為成功後的事件 %+v，同交易 %v", f.transfers, f.transferInTx)
+	}
+}
+
+func TestResolvingATransferAnomalyAsFailedPublishesNoTransferSucceeded(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	id := f.anomalousMovementExecuted(t, "N-4", 100, false)
+	must(t, f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyMovement, id, AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
+	if len(f.transfers) != 0 {
+		t.Fatalf("結案為失敗不該發 TransferSucceeded：%d 個", len(f.transfers))
+	}
+}

@@ -32,6 +32,19 @@ type fakeRepo struct {
 	insertedProfiles   []store.InsertOrderShippingProfileParams
 	insertedItems      []store.InsertOrderItemParams
 	publishedEvents    []model.OrderPlaced
+	checkoutPaid       []uuid.UUID
+}
+
+type fakeWorkspace struct{ stores []int64 }
+
+func (w *fakeWorkspace) SellerOrdersChanged(_ context.Context, storeID int64) error {
+	w.stores = append(w.stores, storeID)
+	return nil
+}
+
+func (f *fakeRepo) PublishCheckoutPaid(_ context.Context, checkoutID uuid.UUID, _ time.Time) error {
+	f.checkoutPaid = append(f.checkoutPaid, checkoutID)
+	return nil
 }
 
 func newFakeRepo() *fakeRepo {
@@ -300,14 +313,15 @@ func newTestService(t *testing.T, cal *bizcalendar.Calendar, buyers Buyers, stor
 func newTestServiceWithRepo(t *testing.T, cal *bizcalendar.Calendar, buyers Buyers, stores Stores, cat Catalog, coup Coupon, crt Cart, r repo, now time.Time) *Service {
 	t.Helper()
 	return newWithRepo(Deps{
-		Calendar: fakeCalendar{cal: cal},
-		Buyers:   buyers,
-		Stores:   stores,
-		Catalog:  cat,
-		Cart:     crt,
-		Coupon:   coup,
-		NewID:    uuid.NewV7,
-		Now:      func() time.Time { return now },
+		Calendar:  fakeCalendar{cal: cal},
+		Buyers:    buyers,
+		Stores:    stores,
+		Catalog:   cat,
+		Cart:      crt,
+		Coupon:    coup,
+		Workspace: &fakeWorkspace{},
+		NewID:     uuid.NewV7,
+		Now:       func() time.Time { return now },
 	}, r)
 }
 
@@ -570,6 +584,9 @@ func TestConfirmCheckoutAllowsBuyingExactRemainingStock(t *testing.T) {
 	if got.Orders[0].Status != model.StatusPendingPayment || got.PayableTotal != 830 {
 		t.Fatalf("unexpected result: %+v", got)
 	}
+	if len(r.checkoutPaid) != 0 {
+		t.Fatalf("a checkout with nothing paid must not ask for the group paid check, got %v", r.checkoutPaid)
+	}
 	if len(r.insertedOrders) != 1 || len(r.insertedProfiles) != 1 || len(r.insertedItems) != 1 || len(r.publishedEvents) != 1 || len(crt.removed) != 1 {
 		t.Fatalf("writes mismatch: orders=%d profiles=%d items=%d events=%d cart=%d",
 			len(r.insertedOrders), len(r.insertedProfiles), len(r.insertedItems), len(r.publishedEvents), len(crt.removed))
@@ -611,6 +628,9 @@ func TestConfirmCheckoutZeroYuanOrderBecomesPaidWithHandlingDueAndEvent(t *testi
 	}
 	if len(r.publishedEvents) != 1 || r.publishedEvents[0].Status != model.StatusPaid || r.publishedEvents[0].PayableAmount != 0 {
 		t.Fatalf("unexpected published event: %+v", r.publishedEvents)
+	}
+	if len(r.checkoutPaid) != 1 || r.checkoutPaid[0] != got.CheckoutID {
+		t.Fatalf("a zero-yuan checkout must ask for the group paid check once, got %v", r.checkoutPaid)
 	}
 }
 

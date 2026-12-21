@@ -294,6 +294,144 @@
       "message": "店家審核被退回",
       "description": "標題：KYC 退回（kyc_rejected 型別）。"
     },
+    "order_handling_due_soon_seller.body": {
+      "message": "訂單 {orderNo} 須在 {deadline} 前出貨，逾期系統會自動取消並退款給買家。",
+      "params": {
+        "deadline": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：deadline 是出貨期限（台北時間，到分鐘）。"
+    },
+    "order_handling_due_soon_seller.title": {
+      "message": "訂單即將逾期未出貨",
+      "description": "收件匣與推播的標題：出貨期限前 1 個工作日的預警（order_handling_due_soon_seller 型別）。"
+    },
+    "order_handling_overdue_buyer.body": {
+      "message": "訂單 {orderNo} 因賣家未在期限內出貨已取消。若你已付款，款項會全額退回原付款方式。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號。"
+    },
+    "order_handling_overdue_buyer.title": {
+      "message": "訂單因賣家逾期未出貨已取消",
+      "description": "收件匣、推播與 email 的標題：賣家超過出貨期限，訂單被系統取消（order_handling_overdue_buyer 型別）。"
+    },
+    "order_handling_overdue_seller.body": {
+      "message": "訂單 {orderNo} 因超過出貨期限被系統取消，款項會退回買家。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號。"
+    },
+    "order_handling_overdue_seller.title": {
+      "message": "訂單因逾期未出貨被取消",
+      "description": "收件匣、推播與 email 的標題：賣家的訂單超過出貨期限被系統取消（order_handling_overdue_seller 型別）。"
+    },
+    "order_new_seller.body": {
+      "message": "訂單 {orderNo} 已付款成立，請盡快安排出貨。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號；合併後的未讀列顯示最新一張。"
+    },
+    "order_new_seller.title": {
+      "message": "有新訂單",
+      "description": "收件匣、推播與 email 的標題：賣家的新訂單已付款成立（order_new_seller 型別，按訂單；收件匣未讀列依店家合併）。"
+    },
+    "order_paid_buyer.body_multiple": {
+      "message": "你的 {count} 張訂單已付款成立，各賣家會分別安排出貨。",
+      "params": {
+        "count": {
+          "type": "integer"
+        }
+      },
+      "description": "內文：同一次結帳有多張訂單。count 是訂單數。"
+    },
+    "order_paid_buyer.body_single": {
+      "message": "你的訂單 {orderNo} 已付款成立，賣家會盡快安排出貨。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：只有一張訂單。orderNo 是訂單號。"
+    },
+    "order_paid_buyer.title": {
+      "message": "訂單已成立",
+      "description": "收件匣、推播與 email 的標題：買家的訂單付款成立（order_paid_buyer 型別，按結帳群組一則；沒有結帳群組的訂單按訂單）。"
+    },
+    "order_payment_timeout_buyer.body_multiple": {
+      "message": "你的 {count} 張訂單因超過付款期限已取消。",
+      "params": {
+        "count": {
+          "type": "integer"
+        }
+      },
+      "description": "內文：同一次結帳有多張訂單被取消。count 是被取消的訂單數。"
+    },
+    "order_payment_timeout_buyer.body_single": {
+      "message": "訂單 {orderNo} 因超過付款期限已取消。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：只有一張訂單。orderNo 是訂單號。"
+    },
+    "order_payment_timeout_buyer.title": {
+      "message": "訂單已取消",
+      "description": "收件匣與推播的標題：買家的訂單因超過付款期限被取消（order_payment_timeout_buyer 型別，按結帳群組一則）。"
+    },
+    "order_shipped_buyer.body_carrier": {
+      "message": "訂單 {orderNo} 已交由{carrier}寄出，追蹤號碼 {trackingNo}。",
+      "params": {
+        "carrier": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        },
+        "trackingNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：承運商在固定清單內。carrier 是承運商的顯示文字，trackingNo 是追蹤號碼。"
+    },
+    "order_shipped_buyer.body_other": {
+      "message": "訂單 {orderNo} 已寄出，追蹤號碼 {trackingNo}。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        },
+        "trackingNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：承運商選「其他」時不顯示承運商名稱。"
+    },
+    "order_shipped_buyer.title": {
+      "message": "訂單已出貨",
+      "description": "收件匣、推播與 email 的標題：賣家已出貨（order_shipped_buyer 型別）。"
+    },
+    "order_store_suspended_buyer.body": {
+      "message": "你尚未付款的訂單，因其中一間賣家的店家被平台停權而取消。請到訂單頁查看。",
+      "description": "內文：不列訂單數，因為各結帳群組分別取消，單一通知無法得知整次停權的總數。"
+    },
+    "order_store_suspended_buyer.title": {
+      "message": "訂單已取消",
+      "description": "收件匣、推播與 email 的標題：買家尚未付款的訂單因賣家店家被停權而取消（order_store_suspended_buyer 型別，每次停權事件每位買家一則）。"
+    },
     "payout_account_activated.body": {
       "message": "你的收款帳戶已於 {time} 啟用，之後的訂單款項可以撥入。",
       "params": {
@@ -631,6 +769,19 @@
     "store_unsuspended.title": {
       "message": "店家已解除停權",
       "description": "標題：店家解除停權（store_unsuspended 型別）。"
+    },
+    "transfer_succeeded_seller.body": {
+      "message": "訂單款項已於 {time} 撥入你的收款帳戶，明細請到「錢包」查看。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：time 是轉帳完成時間（台北時間，到分鐘）；合併後的未讀列顯示最新一筆的時間。"
+    },
+    "transfer_succeeded_seller.title": {
+      "message": "款項已撥入收款帳戶",
+      "description": "收件匣、推播與 email 的標題：訂單款項轉帳完成（transfer_succeeded_seller 型別，收件匣未讀列依店家與日期合併）。"
     },
     "voucher_expiring.body": {
       "message": "你有一張優惠券將於 {time} 到期，把握時間使用。",

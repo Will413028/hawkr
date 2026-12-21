@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/grouppaid"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/orderno"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
@@ -63,16 +64,17 @@ type Coupon interface {
 }
 
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Calendar Calendar
-	Buyers   Buyers
-	Stores   Stores
-	Catalog  Catalog
-	Cart     Cart
-	Coupon   Coupon
-	NewID    func() uuid.UUID
-	Now      func() time.Time
+	DB        *db.DB
+	Events    *events.Bus
+	Calendar  Calendar
+	Buyers    Buyers
+	Stores    Stores
+	Catalog   Catalog
+	Cart      Cart
+	Coupon    Coupon
+	Workspace model.SellerWorkspace
+	NewID     func() uuid.UUID
+	Now       func() time.Time
 }
 
 type repo interface {
@@ -85,6 +87,7 @@ type repo interface {
 	InsertOrderShippingProfile(ctx context.Context, arg store.InsertOrderShippingProfileParams) error
 	InsertOrderItem(ctx context.Context, arg store.InsertOrderItemParams) error
 	PublishOrderPlaced(ctx context.Context, evt model.OrderPlaced) error
+	PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error
 }
 
 type pgRepo struct {
@@ -126,6 +129,10 @@ func (r pgRepo) InsertOrderItem(ctx context.Context, arg store.InsertOrderItemPa
 	return r.q(ctx).InsertOrderItem(ctx, arg)
 }
 
+func (r pgRepo) PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error {
+	return grouppaid.Publish(ctx, r.db, r.events, checkoutID, paidAt)
+}
+
 func (r pgRepo) PublishOrderPlaced(ctx context.Context, evt model.OrderPlaced) error {
 	if r.events == nil {
 		return nil
@@ -161,6 +168,8 @@ func newWithRepo(d Deps, r repo) *Service {
 		panic("ordering/checkout: missing Cart")
 	case d.Coupon == nil:
 		panic("ordering/checkout: missing Coupon")
+	case d.Workspace == nil:
+		panic("ordering/checkout: missing Workspace")
 	case d.NewID == nil:
 		panic("ordering/checkout: missing NewID")
 	case d.Now == nil:
@@ -543,6 +552,21 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 				return err
 			}
 			payableTotal += createdOrders[i].PayableAmount
+		}
+		anyPaid := false
+		for i, psTx := range preparedTx.stores {
+			if createdOrders[i].Status != model.StatusPaid {
+				continue
+			}
+			anyPaid = true
+			if err := s.d.Workspace.SellerOrdersChanged(ctx, psTx.storeID); err != nil {
+				return err
+			}
+		}
+		if anyPaid {
+			if err := s.repo.PublishCheckoutPaid(ctx, checkoutID, now); err != nil {
+				return err
+			}
 		}
 
 		out = model.ConfirmCheckoutResult{

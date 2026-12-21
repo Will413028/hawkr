@@ -47,6 +47,10 @@
 | 事件 | 方向 | 說明 |
 |---|---|---|
 | `OrderPlaced`、`OrderPaid`、`OrderShipped`、`OrderReceiptConfirmed`、`OrderCompleted`、`OrderCancelled` | 發布（in-tx，`platform/events`） | 下游：notification、crm 投影、review（`OrderCompleted`）、coupon MEMBER 累計（`OrderCompleted`；全額退款排除沿用 B7 D17） |
+| `CheckoutPaid{CheckoutID, BuyerID, Currency, OrderIDs, OrderNos, PayableTotal, PaidAt}` | 發布（in-tx） | 一次結帳群組「整組成立」時發布一次，供 notification 發買家一則成立通知。成立的定義：同一 `checkout_id` 下沒有任何 `pending_payment` 的訂單，且至少有一張未取消的訂單；已取消的子單不計入、也不出現在 `OrderIDs`；整組都取消則不發。發布時機是訂單轉 `paid`（含 0 元成立）或群組內待付款單被取消（逾時、停權、群組取消）的同一個 tx：先鎖 `checkouts` 列，再重新計算群組，所以最後兩張單同時付款時只會有一個 tx 看到整組成立。QUOTE 單沒有 `checkout_id`，不發。群組中一張單先因 0 元成立、其餘待付款單之後被取消時，取消的 tx 內重算後整組成立，照常發布一次 |
+| `OrderHandlingDueSoon{OrderID, OrderNo, StoreID, HandlingDueAt, WarnAt}` | 發布（in-tx） | 出貨期限前一個營業日結束時（`model.HandlingWarningAt`：由儲存的 `handling_due_at` 反推，取期限當天之前最近一個營業日的結束，必晚於 `paid_at` 且早於 `handling_due_at`；付款後才新增的假日不會讓預警被跳過）仍未出貨的 `paid` 訂單，每分鐘的 `ordering.warn_handling_due` 掃描發布一次。冪等靠 `orders.handling_warned_at`：tx 內守衛式 UPDATE 影響一列才發布，與 job 觸發時間無關 |
+| `OrderCancelled` 新增欄位 | 發布 | `GroupOrderNos`（同一結帳群組的所有訂單編號，排序，無群組時只有自己）與 `SuspensionEventID`（停權取消時為 `seller.StoreSuspended.EventID`，`CancelStorePendingOrdersArgs.suspension_event_id` 帶入） |
+| 賣家工作區 | 埠 | 訂單進入或離開賣家訂單清單的轉移（0 元成立、付款成立、出貨、確認收貨、逾期取消、完成）在同 tx 呼叫 `model.SellerWorkspace.SellerOrdersChanged(storeID)`，由 `internal/app` 的 `sellerWorkspace` 轉為 `notification.PublishSellerWorkspace(SellerOrderChanged)`；ordering 不 import notification。待付款的建立與取消不在賣家清單內，不呼叫 |
 | `ReturnRequested`、`ReturnApproved`、`ReturnRejected`、`ReturnShipped`、`ReturnReceiptConfirmed`（賣家確認或逾期視為收到，以 `auto` 欄區分，N9）、`ReturnLapsed`、`NotReceivedReported`、`NotReceivedApproved`、`NotReceivedRejected`、`AfterSaleWithdrawn` | 發布（in-tx） | 通知型別在步驟 11 開工時逐一裁決，建議：賣家可見的（申請、撤回、買家寄回）與買家可見的（同意、拒絕、確認收貨、逾期）都做 |
 | `RefundFinalized` | 發布（在 `RefundChanged` handler 的 tx 內，無持久化） | 退款終態後，由 `request_key` 前綴還原來源（§6.4） |
 | `payment.PaymentChanged`、`payment.RefundChanged`、`payment.AutoRefundCompleted` | 訂閱 | `PaymentChanged` 成功時轉 `paid`；`RefundChanged` 只用來發 `RefundFinalized`，不寫表 |

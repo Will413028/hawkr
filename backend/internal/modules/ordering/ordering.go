@@ -100,6 +100,9 @@ type (
 	OrderShipped           = model.OrderShipped
 	OrderReceiptConfirmed  = model.OrderReceiptConfirmed
 	OrderCompleted         = model.OrderCompleted
+	CheckoutPaid           = model.CheckoutPaid
+	OrderHandlingDueSoon   = model.OrderHandlingDueSoon
+	SellerWorkspace        = model.SellerWorkspace
 	ShipOrderInput         = fulfillment.ShipInput
 	Carrier                = model.Carrier
 	ShipOrderResult        = fulfillment.ShipResult
@@ -131,19 +134,20 @@ type Coupon interface {
 }
 
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Jobs     jobs.Enqueuer
-	Calendar CalendarLoader
-	Buyers   Buyers
-	Stores   Stores
-	Catalog  Catalog
-	Cart     Cart
-	Coupon   Coupon
-	Payments Payments
-	NewID    func() uuid.UUID
-	Now      func() time.Time
-	Logger   *slog.Logger
+	DB        *db.DB
+	Events    *events.Bus
+	Jobs      jobs.Enqueuer
+	Calendar  CalendarLoader
+	Buyers    Buyers
+	Stores    Stores
+	Catalog   Catalog
+	Cart      Cart
+	Coupon    Coupon
+	Payments  Payments
+	Workspace SellerWorkspace
+	NewID     func() uuid.UUID
+	Now       func() time.Time
+	Logger    *slog.Logger
 }
 
 type Module struct {
@@ -182,6 +186,12 @@ func New(d Deps) *Module {
 	if d.Payments == nil {
 		panic("ordering: missing dependency Payments")
 	}
+	if d.Events == nil {
+		panic("ordering: missing dependency Events")
+	}
+	if d.Workspace == nil {
+		panic("ordering: missing dependency Workspace")
+	}
 	if d.NewID == nil {
 		panic("ordering: missing dependency NewID")
 	}
@@ -195,40 +205,43 @@ func New(d Deps) *Module {
 		calendar: calendar.New(calendar.Deps{Calendar: d.Calendar, Now: d.Now, Logger: d.Logger}),
 		read:     read.New(read.Deps{DB: d.DB}),
 		checkout: checkout.New(checkout.Deps{
-			DB:       d.DB,
-			Events:   d.Events,
-			Calendar: d.Calendar,
-			Buyers:   d.Buyers,
-			Stores:   d.Stores,
-			Catalog:  d.Catalog,
-			Cart:     d.Cart,
-			Coupon:   d.Coupon,
-			NewID:    d.NewID,
-			Now:      d.Now,
+			DB:        d.DB,
+			Events:    d.Events,
+			Calendar:  d.Calendar,
+			Buyers:    d.Buyers,
+			Stores:    d.Stores,
+			Catalog:   d.Catalog,
+			Cart:      d.Cart,
+			Coupon:    d.Coupon,
+			Workspace: d.Workspace,
+			NewID:     d.NewID,
+			Now:       d.Now,
 		}),
 		lifecycle: lifecycle.New(lifecycle.Deps{
-			DB:       d.DB,
-			Events:   d.Events,
-			Jobs:     d.Jobs,
-			Calendar: d.Calendar,
-			Catalog:  d.Catalog,
-			Coupon:   d.Coupon,
-			Payments: d.Payments,
-			NewID:    d.NewID,
-			Now:      d.Now,
-			Logger:   d.Logger,
+			DB:        d.DB,
+			Events:    d.Events,
+			Jobs:      d.Jobs,
+			Calendar:  d.Calendar,
+			Catalog:   d.Catalog,
+			Coupon:    d.Coupon,
+			Payments:  d.Payments,
+			Workspace: d.Workspace,
+			NewID:     d.NewID,
+			Now:       d.Now,
+			Logger:    d.Logger,
 		}),
 		fulfill: fulfillment.New(fulfillment.Deps{
-			DB:       d.DB,
-			Calendar: d.Calendar,
-			Events:   d.Events,
-			Jobs:     d.Jobs,
-			Catalog:  d.Catalog,
-			Coupon:   d.Coupon,
-			Payments: d.Payments,
-			NewID:    d.NewID,
-			Now:      d.Now,
-			Logger:   d.Logger,
+			DB:        d.DB,
+			Calendar:  d.Calendar,
+			Events:    d.Events,
+			Jobs:      d.Jobs,
+			Catalog:   d.Catalog,
+			Coupon:    d.Coupon,
+			Payments:  d.Payments,
+			Workspace: d.Workspace,
+			NewID:     d.NewID,
+			Now:       d.Now,
+			Logger:    d.Logger,
 		}),
 	}
 }
@@ -261,8 +274,8 @@ func (m *Module) CancelExpiredPayments(ctx context.Context) error {
 	return m.lifecycle.CancelExpiredPayments(ctx)
 }
 
-func (m *Module) CancelStorePendingOrders(ctx context.Context, storeID int64) error {
-	return m.lifecycle.CancelStorePendingOrders(ctx, storeID)
+func (m *Module) CancelStorePendingOrders(ctx context.Context, storeID int64, suspensionEventID uuid.UUID) error {
+	return m.lifecycle.CancelStorePendingOrders(ctx, storeID, suspensionEventID)
 }
 
 func (m *Module) CheckCalendarCoverage(ctx context.Context) error {
@@ -279,6 +292,10 @@ func (m *Module) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo stri
 
 func (m *Module) CancelOverdueUnshipped(ctx context.Context) error {
 	return m.fulfill.CancelOverdueUnshipped(ctx)
+}
+
+func (m *Module) WarnHandlingDue(ctx context.Context) error {
+	return m.fulfill.WarnHandlingDue(ctx)
 }
 
 func (m *Module) CompleteDueOrders(ctx context.Context) error {

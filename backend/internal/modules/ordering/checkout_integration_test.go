@@ -40,22 +40,23 @@ import (
 )
 
 type checkoutFixture struct {
-	t        *testing.T
-	d        *db.DB
-	checker  *lockorder.Checker
-	bus      *events.Bus
-	accounts *identity.Module
-	buyers   *buyer.Module
-	sellers  *seller.Module
-	catalog  *catalog.Module
-	cart     *cart.Module
-	coupon   *coupon.Module
-	calendar *bizcalendar.Store
-	ordering *Module
-	now      time.Time
-	mu       sync.Mutex
-	placed   []OrderPlaced
-	seq      int64
+	workspace *recordingWorkspace
+	t         *testing.T
+	d         *db.DB
+	checker   *lockorder.Checker
+	bus       *events.Bus
+	accounts  *identity.Module
+	buyers    *buyer.Module
+	sellers   *seller.Module
+	catalog   *catalog.Module
+	cart      *cart.Module
+	coupon    *coupon.Module
+	calendar  *bizcalendar.Store
+	ordering  *Module
+	now       time.Time
+	mu        sync.Mutex
+	placed    []OrderPlaced
+	seq       int64
 }
 
 type noopRestock struct{}
@@ -186,20 +187,23 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	})
 	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{DB: d, StoreFacts: checkoutCouponStores{sellers}, Buyers: checkoutCouponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: clock})
+	workspace := &recordingWorkspace{}
+	f.workspace = workspace
 	ord := New(Deps{
-		DB:       d,
-		Events:   bus,
-		Jobs:     queue,
-		Calendar: calendar,
-		Buyers:   buyers,
-		Stores:   sellers,
-		Catalog:  cat,
-		Cart:     crt,
-		Coupon:   coup,
-		Payments: stubPayments{},
-		NewID:    uuid.NewV7,
-		Now:      clock,
-		Logger:   logger,
+		DB:        d,
+		Events:    bus,
+		Jobs:      queue,
+		Calendar:  calendar,
+		Buyers:    buyers,
+		Stores:    sellers,
+		Catalog:   cat,
+		Cart:      crt,
+		Coupon:    coup,
+		Payments:  stubPayments{},
+		Workspace: workspace,
+		NewID:     uuid.NewV7,
+		Now:       clock,
+		Logger:    logger,
 	})
 	events.Subscribe(bus, func(_ context.Context, e OrderPlaced) error {
 		f.mu.Lock()

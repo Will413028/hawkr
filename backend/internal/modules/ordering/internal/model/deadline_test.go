@@ -101,3 +101,56 @@ func TestCompletionCoveredRequiresCalendarThroughTheDeadline(t *testing.T) {
 		t.Fatal("handling days that leave 2026 must not be covered")
 	}
 }
+
+func TestHandlingWarningAtIsTheEndOfTheBusinessDayBeforeTheDeadlineDay(t *testing.T) {
+	t.Parallel()
+	cal := testCalendar(t, 2026)
+	monday := time.Date(2026, 3, 2, 2, 0, 0, 0, time.UTC)
+	saturday := time.Date(2026, 3, 7, 2, 0, 0, 0, time.UTC)
+	friday := time.Date(2026, 3, 6, 2, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name string
+		paid time.Time
+		days int
+		want time.Time
+		ok   bool
+	}{
+		{"three days from Monday warns when Thursday begins", monday, 3, taipeiEnd(2026, 3, 4), true},
+		{"one day from Monday warns when Tuesday begins", monday, 1, taipeiEnd(2026, 3, 2), true},
+		{"two days from Friday warns after the Monday business day", friday, 2, taipeiEnd(2026, 3, 9), true},
+		{"zero days has no earlier business day", monday, 0, time.Time{}, false},
+		{"one day paid on a Saturday has no business day to warn on before Monday", saturday, 1, time.Time{}, false},
+	} {
+		due, _ := BusinessDayEnd(cal, tc.paid, tc.days)
+		got, ok := HandlingWarningAt(cal, tc.paid, due)
+		if ok != tc.ok || !got.Equal(tc.want) {
+			t.Errorf("%s: got %v ok=%v, want %v ok=%v", tc.name, got, ok, tc.want, tc.ok)
+		}
+		if tc.ok {
+			next, _ := cal.AddBusinessDays(twtime.Day(got.Add(-time.Nanosecond)), 1)
+			if !due.Equal(taipeiEnd(next.Year(), next.Month(), next.Day())) {
+				t.Errorf("%s: deadline %v is not one business day after the warning %v", tc.name, due, got)
+			}
+		}
+	}
+}
+
+func TestHandlingWarningAtFollowsTheStoredDeadlineWhenAHolidayIsAddedAfterPayment(t *testing.T) {
+	t.Parallel()
+	monday := time.Date(2026, 3, 2, 2, 0, 0, 0, time.UTC)
+	original := testCalendar(t, 2026)
+	storedDue, _ := BusinessDayEnd(original, monday, 3)
+	before, ok := HandlingWarningAt(original, monday, storedDue)
+	if !ok || !before.Equal(taipeiEnd(2026, 3, 4)) {
+		t.Fatalf("warning before the holiday = %v ok=%v", before, ok)
+	}
+	wednesday := time.Date(2026, 3, 4, 0, 0, 0, 0, time.UTC).YearDay()
+	withHoliday := testCalendar(t, 2026, wednesday)
+	after, ok := HandlingWarningAt(withHoliday, monday, storedDue)
+	if !ok || !after.Before(storedDue) || !after.After(monday) {
+		t.Fatalf("a holiday added after payment must still warn strictly before the stored deadline %v, got %v ok=%v", storedDue, after, ok)
+	}
+	if !after.Equal(taipeiEnd(2026, 3, 3)) {
+		t.Fatalf("warning = %v, want the end of the last business day before the deadline day", after)
+	}
+}
