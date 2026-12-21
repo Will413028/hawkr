@@ -79,6 +79,7 @@ type lifecycleFixture struct {
 	coupon   *coupon.Module
 	payments *payment.Module
 	ordering *Module
+	calendar *bizcalendar.Store
 	now      time.Time
 	mu       sync.Mutex
 	paid     []OrderPaid
@@ -220,6 +221,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	f.coupon = coup
 	f.payments = payments
 	f.ordering = ord
+	f.calendar = calendar
 	return f
 }
 
@@ -824,8 +826,8 @@ func TestStep4ModulePeriodicJobsCount(t *testing.T) {
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026)
 	jobs := f.ordering.PeriodicJobs()
-	if len(jobs) != 2 {
-		t.Fatalf("len(PeriodicJobs()) = %d, want 2", len(jobs))
+	if len(jobs) != 5 {
+		t.Fatalf("len(PeriodicJobs()) = %d, want 5", len(jobs))
 	}
 }
 

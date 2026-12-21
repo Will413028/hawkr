@@ -303,6 +303,36 @@
     "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH": {
       "message": "Push"
     },
+    "ordering.Carrier.CARRIER_BLACK_CAT": {
+      "message": "Black Cat"
+    },
+    "ordering.Carrier.CARRIER_CHUNGHWA_POST": {
+      "message": "Chunghwa Post"
+    },
+    "ordering.Carrier.CARRIER_ECAN": {
+      "message": "Ecan"
+    },
+    "ordering.Carrier.CARRIER_FAMILY_MART": {
+      "message": "FamilyMart pickup"
+    },
+    "ordering.Carrier.CARRIER_HILIFE": {
+      "message": "Hi-Life"
+    },
+    "ordering.Carrier.CARRIER_HSINCHU_LOGISTICS": {
+      "message": "Hsinchu Logistics"
+    },
+    "ordering.Carrier.CARRIER_KERRY_TJ_LOGISTICS": {
+      "message": "Kerry TJ Logistics"
+    },
+    "ordering.Carrier.CARRIER_OK_MART": {
+      "message": "OK Mart"
+    },
+    "ordering.Carrier.CARRIER_OTHER": {
+      "message": "Other"
+    },
+    "ordering.Carrier.CARRIER_SEVEN_ELEVEN": {
+      "message": "7-ELEVEN pickup"
+    },
     "ordering.OrderStatus.ORDER_STATUS_CANCELLED": {
       "message": "Cancelled"
     },

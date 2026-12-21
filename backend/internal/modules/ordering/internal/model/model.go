@@ -1,18 +1,23 @@
 package model
 
 import (
+	"slices"
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
 const (
-	PaymentWindow          = 30 * time.Minute
-	MaxItemQuantity        = 99
-	MaxIdempotencyKeyRunes = 128
-	MaxReceiverNameRunes   = 100
-	MaxBuyerNoteRunes      = 500
+	ReceiptConfirmedWindow   = 7 * 24 * time.Hour
+	UnconfirmedMinimumWindow = 14 * 24 * time.Hour
+	PaymentWindow            = 30 * time.Minute
+	MaxItemQuantity          = 99
+	MaxIdempotencyKeyRunes   = 128
+	MaxReceiverNameRunes     = 100
+	MaxBuyerNoteRunes        = 500
 )
 
 type Owner struct {
@@ -139,6 +144,7 @@ const (
 	CancelReasonPaymentTimeout         CancellationReason = "PAYMENT_TIMEOUT"
 	CancelReasonStoreSuspended         CancellationReason = "STORE_SUSPENDED"
 	CancelReasonCheckoutGroupCancelled CancellationReason = "CHECKOUT_GROUP_CANCELLED"
+	CancelReasonHandlingOverdue        CancellationReason = "HANDLING_OVERDUE"
 )
 
 type OrderPaid struct {
@@ -233,3 +239,110 @@ const (
 	EvidenceBuyerClaim       EvidenceRole = "BUYER_CLAIM"
 	EvidenceSellerInspection EvidenceRole = "SELLER_INSPECTION"
 )
+
+type OrderShipped struct {
+	OrderID         uuid.UUID
+	OrderNo         string
+	CheckoutID      *uuid.UUID
+	BuyerID         int64
+	StoreID         int64
+	Carrier         Carrier
+	CarrierName     *string
+	TrackingNo      string
+	ShippedAt       time.Time
+	CompletionDueAt time.Time
+}
+
+type OrderReceiptConfirmed struct {
+	OrderID         uuid.UUID
+	OrderNo         string
+	CheckoutID      *uuid.UUID
+	BuyerID         int64
+	StoreID         int64
+	ConfirmedAt     time.Time
+	CompletionDueAt time.Time
+}
+
+type OrderCompleted struct {
+	OrderID       uuid.UUID
+	OrderNo       string
+	CheckoutID    *uuid.UUID
+	BuyerID       int64
+	StoreID       int64
+	Currency      string
+	PayableAmount int64
+	CompletedAt   time.Time
+	FullyRefunded bool
+}
+
+type Carrier string
+
+const (
+	CarrierBlackCat         Carrier = "BLACK_CAT"
+	CarrierHsinchuLogistics Carrier = "HSINCHU_LOGISTICS"
+	CarrierChunghwaPost     Carrier = "CHUNGHWA_POST"
+	CarrierKerryTJLogistics Carrier = "KERRY_TJ_LOGISTICS"
+	CarrierEcan             Carrier = "ECAN"
+	CarrierSevenEleven      Carrier = "SEVEN_ELEVEN"
+	CarrierFamilyMart       Carrier = "FAMILY_MART"
+	CarrierHiLife           Carrier = "HILIFE"
+	CarrierOKMart           Carrier = "OK_MART"
+	CarrierOther            Carrier = "OTHER"
+)
+
+var Carriers = []Carrier{
+	CarrierBlackCat, CarrierHsinchuLogistics, CarrierChunghwaPost, CarrierKerryTJLogistics, CarrierEcan,
+	CarrierSevenEleven, CarrierFamilyMart, CarrierHiLife, CarrierOKMart, CarrierOther,
+}
+
+func (c Carrier) Valid() bool { return slices.Contains(Carriers, c) }
+
+func BusinessDayEnd(cal *bizcalendar.Calendar, from time.Time, days int) (time.Time, bool) {
+	var day time.Time
+	if days <= 0 {
+		if _, ok := cal.IsBusinessDay(from); !ok {
+			return time.Time{}, false
+		}
+		day = twtime.Day(from)
+	} else {
+		d, ok := cal.AddBusinessDays(from, days)
+		if !ok {
+			return time.Time{}, false
+		}
+		day = d
+	}
+	return time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, twtime.Taipei), true
+}
+
+func CompletionDueAfterShipment(cal *bizcalendar.Calendar, shippedAt time.Time, transitDaysMax int) (time.Time, bool) {
+	transitEnd, ok := BusinessDayEnd(cal, shippedAt, transitDaysMax)
+	if !ok {
+		return time.Time{}, false
+	}
+	return laterOf(transitEnd.Add(ReceiptConfirmedWindow), shippedAt.Add(UnconfirmedMinimumWindow)), true
+}
+
+func CompletionCovered(cal *bizcalendar.Calendar, from time.Time, handlingDays, transitDaysMax int) bool {
+	handlingEnd, ok := BusinessDayEnd(cal, from, handlingDays)
+	if !ok {
+		return false
+	}
+	lastShipment := handlingEnd.Add(-time.Nanosecond)
+	due, ok := CompletionDueAfterShipment(cal, lastShipment, transitDaysMax)
+	if !ok {
+		return false
+	}
+	through, ok := cal.CoveredThrough(lastShipment)
+	return ok && !twtime.Day(due).After(through)
+}
+
+func laterOf(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+func CompletionDueAfterReceipt(confirmedAt time.Time) time.Time {
+	return confirmedAt.Add(ReceiptConfirmedWindow)
+}

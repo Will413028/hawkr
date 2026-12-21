@@ -360,6 +360,18 @@
     }
   },
   "ordering": {
+    "Carrier": {
+      "CARRIER_BLACK_CAT": "Black Cat",
+      "CARRIER_CHUNGHWA_POST": "Chunghwa Post",
+      "CARRIER_ECAN": "Ecan",
+      "CARRIER_FAMILY_MART": "FamilyMart pickup",
+      "CARRIER_HILIFE": "Hi-Life",
+      "CARRIER_HSINCHU_LOGISTICS": "Hsinchu Logistics",
+      "CARRIER_KERRY_TJ_LOGISTICS": "Kerry TJ Logistics",
+      "CARRIER_OK_MART": "OK Mart",
+      "CARRIER_OTHER": "Other",
+      "CARRIER_SEVEN_ELEVEN": "7-ELEVEN pickup"
+    },
     "OrderStatus": {
       "ORDER_STATUS_CANCELLED": "Cancelled",
       "ORDER_STATUS_COMPLETED": "Completed",

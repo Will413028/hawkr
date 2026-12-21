@@ -978,6 +978,56 @@
       "message": "推播",
       "description": "App 推播。"
     },
+    "ordering.Carrier.CARRIER_BLACK_CAT": {
+      "message": "黑貓宅急便",
+      "description": "賣家出貨與買家退貨可選的承運商：黑貓宅急便。",
+      "descriptionOverride": "賣家出貨與買家退貨可選的承運商：黑貓宅急便。"
+    },
+    "ordering.Carrier.CARRIER_CHUNGHWA_POST": {
+      "message": "中華郵政",
+      "description": "賣家出貨與買家退貨可選的承運商：中華郵政。",
+      "descriptionOverride": "賣家出貨與買家退貨可選的承運商：中華郵政。"
+    },
+    "ordering.Carrier.CARRIER_ECAN": {
+      "message": "宅配通",
+      "description": "賣家出貨與買家退貨可選的承運商：宅配通。",
+      "descriptionOverride": "賣家出貨與買家退貨可選的承運商：宅配通。"
+    },
+    "ordering.Carrier.CARRIER_FAMILY_MART": {
+      "message": "全家店到店",
+      "description": "賣家出貨與買家退貨可選的承運商：全家店到店。",
+      "descriptionOverride": "賣家出貨與買家退貨可選的承運商：全家店到店。"
+    },
+    "ordering.Carrier.CARRIER_HILIFE": {
+      "message": "萊爾富",
+      "description": "賣家出貨與買家退貨可選的承運商：萊爾富。",
+      "descriptionOverride": "賣家出貨與買家退貨可選的承運商：萊爾富。"
+    },
+    "ordering.Carrier.CARRIER_HSINCHU_LOGISTICS": {
+      "message": "新竹物流",
+      "description": "賣家出貨與買家退貨可選的承運商：新竹物流。",
+      "descriptionOverride": "賣家出貨與買家退貨可選的承運商：新竹物流。"
+    },
+    "ordering.Carrier.CARRIER_KERRY_TJ_LOGISTICS": {
+      "message": "嘉里大榮",
+      "description": "賣家出貨與買家退貨可選的承運商：嘉里大榮。",
+      "descriptionOverride": "賣家出貨與買家退貨可選的承運商：嘉里大榮。"
+    },
+    "ordering.Carrier.CARRIER_OK_MART": {
+      "message": "OK 超商",
+      "description": "賣家出貨與買家退貨可選的承運商：OK 超商。",
+      "descriptionOverride": "賣家出貨與買家退貨可選的承運商：OK 超商。"
+    },
+    "ordering.Carrier.CARRIER_OTHER": {
+      "message": "其他",
+      "description": "不在固定清單內的承運商，賣家要另填名稱。",
+      "descriptionOverride": "不在固定清單內的承運商，賣家要另填名稱。"
+    },
+    "ordering.Carrier.CARRIER_SEVEN_ELEVEN": {
+      "message": "7-11 交貨便",
+      "description": "賣家出貨與買家退貨可選的承運商：7-11 交貨便。",
+      "descriptionOverride": "賣家出貨與買家退貨可選的承運商：7-11 交貨便。"
+    },
     "ordering.OrderStatus.ORDER_STATUS_CANCELLED": {
       "message": "已取消",
       "description": "訂單已取消。",

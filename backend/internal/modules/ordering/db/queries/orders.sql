@@ -129,3 +129,93 @@ RETURNING o.id, o.order_no, o.checkout_id, o.buyer_id, o.store_id;
 INSERT INTO ordering.cancellations (id, order_id, role, reason_code, remark, created_at)
 VALUES (@id, @order_id, @role, @reason_code, @remark, @created_at)
 ON CONFLICT (order_id) DO NOTHING;
+
+-- name: LockOrderForFulfillmentByOrderNo :one
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, currency, payable_amount, voucher_id,
+       handling_due_at, shipped_at, receipt_confirmed_at, completion_due_at
+FROM ordering.orders
+WHERE order_no = @order_no
+FOR UPDATE;
+
+-- name: LockOrderForFulfillmentByID :one
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, currency, payable_amount, voucher_id,
+       handling_due_at, shipped_at, receipt_confirmed_at, completion_due_at
+FROM ordering.orders
+WHERE id = @id
+FOR UPDATE;
+
+-- name: GetOrderForFulfillmentByID :one
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, currency, payable_amount, voucher_id,
+       handling_due_at, shipped_at, receipt_confirmed_at, completion_due_at
+FROM ordering.orders
+WHERE id = @id;
+
+-- name: MaxTransitDaysByOrderID :one
+SELECT COALESCE(MAX(transit_days_max), 0)::int AS transit_days_max
+FROM ordering.order_shipping_profiles
+WHERE order_id = @order_id;
+
+-- name: InsertShipment :exec
+INSERT INTO ordering.shipments (id, order_id, carrier_code, carrier_name, tracking_no, shipped_at)
+VALUES (@id, @order_id, @carrier_code, @carrier_name, @tracking_no, @shipped_at);
+
+-- name: MarkOrderShipped :execrows
+UPDATE ordering.orders
+SET status = 'SHIPPED', shipped_at = @shipped_at, completion_due_at = @completion_due_at
+WHERE id = @id AND status = 'PAID';
+
+-- name: MarkReceiptConfirmed :execrows
+UPDATE ordering.orders
+SET receipt_confirmed_at = @receipt_confirmed_at, completion_due_at = @completion_due_at
+WHERE id = @id AND status = 'SHIPPED' AND receipt_confirmed_at IS NULL;
+
+-- name: ListOverdueUnshippedOrderIDs :many
+SELECT id
+FROM ordering.orders
+WHERE status = 'PAID' AND handling_due_at IS NOT NULL AND handling_due_at <= @now AND id > @after_id
+ORDER BY id ASC
+LIMIT @batch_size;
+
+-- name: CancelOverdueOrder :execrows
+UPDATE ordering.orders
+SET status = 'CANCELLED', cancelled_at = @cancelled_at
+WHERE id = @id AND status = 'PAID' AND handling_due_at IS NOT NULL AND handling_due_at <= @now;
+
+-- name: ListCompletionDueOrderIDs :many
+SELECT o.id
+FROM ordering.orders o
+WHERE o.status = 'SHIPPED' AND o.completion_due_at IS NOT NULL AND o.completion_due_at <= @now AND o.id > @after_id
+  AND NOT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))
+  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'REPORTED')
+ORDER BY o.id ASC
+LIMIT @batch_size;
+
+-- name: ListTransferResubmitCandidates :many
+SELECT o.id, o.order_no
+FROM ordering.orders o
+WHERE o.status = 'COMPLETED' AND o.payable_amount > 0
+  AND o.completed_at <= @completed_until AND o.id > @after_id
+  AND NOT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status = 'RECEIVED' HAVING SUM(COALESCE(r.refund_amount, 0)) >= o.payable_amount)
+  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED')
+ORDER BY o.id ASC
+LIMIT @batch_size;
+
+-- name: HasOpenAfterSale :one
+SELECT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = @order_id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))
+    OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = @order_id AND n.status = 'REPORTED');
+
+-- name: IsOrderFullyRefunded :one
+SELECT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = @order_id AND r.status = 'RECEIVED' HAVING SUM(COALESCE(r.refund_amount, 0)) >= @payable_amount::bigint)
+    OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = @order_id AND n.status = 'APPROVED');
+
+-- name: ListSalesItemsByOrderID :many
+SELECT product_id, SUM(quantity)::numeric AS quantity
+FROM ordering.order_items
+WHERE order_id = @order_id AND product_id IS NOT NULL
+GROUP BY product_id
+ORDER BY product_id ASC;
+
+-- name: MarkOrderCompleted :execrows
+UPDATE ordering.orders
+SET status = 'COMPLETED', completed_at = @completed_at
+WHERE id = @id AND status = 'SHIPPED';

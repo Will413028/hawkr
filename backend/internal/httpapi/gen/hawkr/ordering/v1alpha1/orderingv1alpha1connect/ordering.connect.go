@@ -39,12 +39,20 @@ const (
 	// OrderingAppServiceConfirmCheckoutProcedure is the fully-qualified name of the
 	// OrderingAppService's ConfirmCheckout RPC.
 	OrderingAppServiceConfirmCheckoutProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout"
+	// OrderingAppServiceShipOrderProcedure is the fully-qualified name of the OrderingAppService's
+	// ShipOrder RPC.
+	OrderingAppServiceShipOrderProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder"
+	// OrderingAppServiceConfirmReceiptProcedure is the fully-qualified name of the OrderingAppService's
+	// ConfirmReceipt RPC.
+	OrderingAppServiceConfirmReceiptProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmReceipt"
 )
 
 // OrderingAppServiceClient is a client for the hawkr.ordering.v1alpha1.OrderingAppService service.
 type OrderingAppServiceClient interface {
 	PreviewCheckout(context.Context, *connect.Request[v1alpha1.PreviewCheckoutRequest]) (*connect.Response[v1alpha1.PreviewCheckoutResponse], error)
 	ConfirmCheckout(context.Context, *connect.Request[v1alpha1.ConfirmCheckoutRequest]) (*connect.Response[v1alpha1.ConfirmCheckoutResponse], error)
+	ShipOrder(context.Context, *connect.Request[v1alpha1.ShipOrderRequest]) (*connect.Response[v1alpha1.ShipOrderResponse], error)
+	ConfirmReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReceiptResponse], error)
 }
 
 // NewOrderingAppServiceClient constructs a client for the
@@ -71,6 +79,19 @@ func NewOrderingAppServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
+		shipOrder: connect.NewClient[v1alpha1.ShipOrderRequest, v1alpha1.ShipOrderResponse](
+			httpClient,
+			baseURL+OrderingAppServiceShipOrderProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ShipOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmReceipt: connect.NewClient[v1alpha1.ConfirmReceiptRequest, v1alpha1.ConfirmReceiptResponse](
+			httpClient,
+			baseURL+OrderingAppServiceConfirmReceiptProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ConfirmReceipt")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -78,6 +99,8 @@ func NewOrderingAppServiceClient(httpClient connect.HTTPClient, baseURL string, 
 type orderingAppServiceClient struct {
 	previewCheckout *connect.Client[v1alpha1.PreviewCheckoutRequest, v1alpha1.PreviewCheckoutResponse]
 	confirmCheckout *connect.Client[v1alpha1.ConfirmCheckoutRequest, v1alpha1.ConfirmCheckoutResponse]
+	shipOrder       *connect.Client[v1alpha1.ShipOrderRequest, v1alpha1.ShipOrderResponse]
+	confirmReceipt  *connect.Client[v1alpha1.ConfirmReceiptRequest, v1alpha1.ConfirmReceiptResponse]
 }
 
 // PreviewCheckout calls hawkr.ordering.v1alpha1.OrderingAppService.PreviewCheckout.
@@ -90,11 +113,23 @@ func (c *orderingAppServiceClient) ConfirmCheckout(ctx context.Context, req *con
 	return c.confirmCheckout.CallUnary(ctx, req)
 }
 
+// ShipOrder calls hawkr.ordering.v1alpha1.OrderingAppService.ShipOrder.
+func (c *orderingAppServiceClient) ShipOrder(ctx context.Context, req *connect.Request[v1alpha1.ShipOrderRequest]) (*connect.Response[v1alpha1.ShipOrderResponse], error) {
+	return c.shipOrder.CallUnary(ctx, req)
+}
+
+// ConfirmReceipt calls hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt.
+func (c *orderingAppServiceClient) ConfirmReceipt(ctx context.Context, req *connect.Request[v1alpha1.ConfirmReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReceiptResponse], error) {
+	return c.confirmReceipt.CallUnary(ctx, req)
+}
+
 // OrderingAppServiceHandler is an implementation of the hawkr.ordering.v1alpha1.OrderingAppService
 // service.
 type OrderingAppServiceHandler interface {
 	PreviewCheckout(context.Context, *connect.Request[v1alpha1.PreviewCheckoutRequest]) (*connect.Response[v1alpha1.PreviewCheckoutResponse], error)
 	ConfirmCheckout(context.Context, *connect.Request[v1alpha1.ConfirmCheckoutRequest]) (*connect.Response[v1alpha1.ConfirmCheckoutResponse], error)
+	ShipOrder(context.Context, *connect.Request[v1alpha1.ShipOrderRequest]) (*connect.Response[v1alpha1.ShipOrderResponse], error)
+	ConfirmReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReceiptResponse], error)
 }
 
 // NewOrderingAppServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -117,12 +152,29 @@ func NewOrderingAppServiceHandler(svc OrderingAppServiceHandler, opts ...connect
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderingAppServiceShipOrderHandler := connect.NewUnaryHandler(
+		OrderingAppServiceShipOrderProcedure,
+		svc.ShipOrder,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ShipOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceConfirmReceiptHandler := connect.NewUnaryHandler(
+		OrderingAppServiceConfirmReceiptProcedure,
+		svc.ConfirmReceipt,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ConfirmReceipt")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.ordering.v1alpha1.OrderingAppService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrderingAppServicePreviewCheckoutProcedure:
 			orderingAppServicePreviewCheckoutHandler.ServeHTTP(w, r)
 		case OrderingAppServiceConfirmCheckoutProcedure:
 			orderingAppServiceConfirmCheckoutHandler.ServeHTTP(w, r)
+		case OrderingAppServiceShipOrderProcedure:
+			orderingAppServiceShipOrderHandler.ServeHTTP(w, r)
+		case OrderingAppServiceConfirmReceiptProcedure:
+			orderingAppServiceConfirmReceiptHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -138,4 +190,12 @@ func (UnimplementedOrderingAppServiceHandler) PreviewCheckout(context.Context, *
 
 func (UnimplementedOrderingAppServiceHandler) ConfirmCheckout(context.Context, *connect.Request[v1alpha1.ConfirmCheckoutRequest]) (*connect.Response[v1alpha1.ConfirmCheckoutResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ConfirmCheckout is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ShipOrder(context.Context, *connect.Request[v1alpha1.ShipOrderRequest]) (*connect.Response[v1alpha1.ShipOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ShipOrder is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ConfirmReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReceiptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt is not implemented"))
 }

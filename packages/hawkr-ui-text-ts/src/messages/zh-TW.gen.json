@@ -360,6 +360,18 @@
     }
   },
   "ordering": {
+    "Carrier": {
+      "CARRIER_BLACK_CAT": "黑貓宅急便",
+      "CARRIER_CHUNGHWA_POST": "中華郵政",
+      "CARRIER_ECAN": "宅配通",
+      "CARRIER_FAMILY_MART": "全家店到店",
+      "CARRIER_HILIFE": "萊爾富",
+      "CARRIER_HSINCHU_LOGISTICS": "新竹物流",
+      "CARRIER_KERRY_TJ_LOGISTICS": "嘉里大榮",
+      "CARRIER_OK_MART": "OK 超商",
+      "CARRIER_OTHER": "其他",
+      "CARRIER_SEVEN_ELEVEN": "7-11 交貨便"
+    },
     "OrderStatus": {
       "ORDER_STATUS_CANCELLED": "已取消",
       "ORDER_STATUS_COMPLETED": "已完成",

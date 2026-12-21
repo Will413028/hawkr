@@ -16,6 +16,12 @@ service OrderingAppService {
   rpc ConfirmCheckout(ConfirmCheckoutRequest) returns (ConfirmCheckoutResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+
+  rpc ShipOrder(ShipOrderRequest) returns (ShipOrderResponse);
+
+  rpc ConfirmReceipt(ConfirmReceiptRequest) returns (ConfirmReceiptResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 }
 
 message CheckoutItemInput {
@@ -127,6 +133,54 @@ message CheckoutCreatedOrder {
   google.type.Money discount_amount = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.type.Money payable_amount = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp payment_due_at = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ShipOrderRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+  Carrier carrier = 2 [(google.api.field_behavior) = REQUIRED];
+  string carrier_name = 3 [(hawkr.common.v1alpha1.limits).max_runes = 50];
+  string tracking_no = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 128
+  ];
+}
+
+message ShipOrderResponse {
+  string order_no = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp shipped_at = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp completion_due_at = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ConfirmReceiptRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+}
+
+message ConfirmReceiptResponse {
+  string order_no = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp receipt_confirmed_at = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp completion_due_at = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+enum Carrier {
+  CARRIER_UNSPECIFIED = 0;
+  CARRIER_BLACK_CAT = 1;
+  CARRIER_HSINCHU_LOGISTICS = 2;
+  CARRIER_CHUNGHWA_POST = 3;
+  CARRIER_KERRY_TJ_LOGISTICS = 4;
+  CARRIER_ECAN = 5;
+  CARRIER_SEVEN_ELEVEN = 6;
+  CARRIER_FAMILY_MART = 7;
+  CARRIER_HILIFE = 8;
+  CARRIER_OK_MART = 9;
+  CARRIER_OTHER = 10;
 }
 
 enum OrderStatus {

@@ -1,0 +1,98 @@
+# ordering 模組行為規格：對外契約、D8 與未決題、已定案的取捨
+
+模組規格索引：`backend/docs/modules/ordering.md`。各節沿用原 `§N` 編號。
+
+## 8. 對外契約
+
+### 8.1 Connect 服務
+
+- 買家與賣家共用的資源用 `hawkr.ordering.v1alpha1.OrderingAppService`；後台用 `hawkr.admin.ordering.v1alpha1.OrderingAdminService`（`docs/conventions/api-design-guidelines-connect.md`）。身分由帳號解析，不收 client 傳的買家或店家；跨擁有者存取一律回 `not_found`；列表一律 keyset（`page_size`、`page_token`、`next_page_token`）。ID 是不透明字串。
+- 方法表的「對應 inventory」欄列出對應的舊系統列（`檔:鍵`，鍵是 `rpc.csv` 的 method 或 `rest.csv` 的「METHOD path」，`aftersales/` 前綴表示 `inventory/aftersales/`）；沒有對應時在「新增理由」寫為什麼是新方法。這兩欄由 `check_inventory.py` 檢查。
+
+| 服務 | 方法 | 呼叫者 | 對應 inventory | 新增理由 |
+|---|---|---|---|---|
+| `OrderingAppService` | `PreviewCheckout` | 買家 | `rpc.csv:CheckoutPreview`；`rest.csv:POST /api/v1/app/checkout/preview` | — |
+| `OrderingAppService` | `ConfirmCheckout` | 買家 | `rpc.csv:CheckoutConfirm`；`rest.csv:POST /api/v1/app/checkout/confirm` | 改名：方法名動詞在前（API 規範），行為見 §4 |
+| `OrderingAppService` | `ListOrders` | 買家 | `rpc.csv:GetMyOrders`；`rest.csv:GET /api/v1/app/orders` | — |
+| `OrderingAppService` | `GetOrder` | 買家 | `rpc.csv:GetOrder`；`rest.csv:GET /api/v1/app/orders/{order_no}` | — |
+| `OrderingAppService` | `GetOrderStatusCounts` | 買家 | `rpc.csv:GetMyOrderStatusCounts`；`rest.csv:GET /api/v1/app/orders/status_counts` | — |
+| `OrderingAppService` | `CancelOrder` | 買家 | `rpc.csv:CancelOrder`；`rest.csv:POST /api/v1/app/orders/{order_no}/cancellations` | — |
+| `OrderingAppService` | `ConfirmReceipt` | 買家 | `rpc.csv:ConfirmReceipt`；`rest.csv:POST /api/v1/app/orders/{order_no}/confirm_receipt` | — |
+| `OrderingAppService` | `CreateReturnRequest` | 買家 | `aftersales/rpc.csv:CreateAfterSaleCase`；`aftersales/rest.csv:POST /api/v1/app/after_sales` | — |
+| `OrderingAppService` | `ReportNotReceived` | 買家 | `aftersales/rpc.csv:CreateAfterSaleCase` | Java 沒有「未收到」流程；D3、D6 新增 |
+| `OrderingAppService` | `WithdrawAfterSale` | 買家 | `aftersales/rpc.csv:CancelAfterSaleCase`；`aftersales/rest.csv:POST /api/v1/app/after_sales/{case_no}/cancel` | — |
+| `OrderingAppService` | `ShipReturn` | 買家 | — | 買家自寄退貨後回填承運商與追蹤號：Java 的退貨物流由平台建單（已走不通，A-1、物流商退場），D6 的「7 天內寄回」需要這個動作 |
+| `OrderingAppService` | `ListAfterSales` | 買家 | `aftersales/rpc.csv:GetMyAfterSaleCases`；`aftersales/rest.csv:GET /api/v1/app/after_sales` | — |
+| `OrderingAppService` | `GetAfterSale` | 買家 | `aftersales/rpc.csv:GetAfterSaleCaseDetail`；`aftersales/rest.csv:GET /api/v1/app/after_sales/{case_no}` | — |
+| `OrderingAppService` | `ListSellerOrders` | 賣家 | `rpc.csv:GetSellerOrders` | 買家與賣家分兩支方法，不再一條路徑兩種身分（`rest.csv:GET /api/v1/app/orders` 同列） |
+| `OrderingAppService` | `GetSellerOrder` | 賣家 | `rpc.csv:GetSellerOrderDetail` | — |
+| `OrderingAppService` | `GetSellerOrderStatusCounts` | 賣家 | `rpc.csv:GetSellerOrderStatusCounts` | — |
+| `OrderingAppService` | `ShipOrder` | 賣家 | — | 出貨記錄由 ordering 擁有（計畫範圍、ADR 2026-11-15 fulfillment-seller-managed-shipping D1）；舊 Java 的出貨路徑隨 shipping-service 在 B3 刪除，沒有可對應的現存列 |
+| `OrderingAppService` | `CancelSellerOrder` | 賣家 | `aftersales/rpc.csv:CancelShipment`；`rest.csv:POST /api/v1/app/orders/{order_no}/seller_cancellations` | — |
+| `OrderingAppService` | `ListSellerAfterSales` | 賣家 | `aftersales/rpc.csv:GetSellerAfterSaleCases`；`aftersales/rest.csv:GET /api/v1/app/seller/after_sales` | — |
+| `OrderingAppService` | `GetSellerAfterSale` | 賣家 | `aftersales/rpc.csv:GetSellerAfterSaleCaseDetail`；`aftersales/rest.csv:GET /api/v1/app/seller/after_sales/{case_no}` | — |
+| `OrderingAppService` | `ApproveReturnRequest` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase`；`aftersales/rest.csv:POST /api/v1/app/seller/after_sales/{case_no}/resolve` | — |
+| `OrderingAppService` | `RejectReturnRequest` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | — |
+| `OrderingAppService` | `ConfirmReturnReceipt` | 賣家 | `aftersales/rpc.csv:ConfirmReturnReceipt`；`aftersales/rest.csv:POST /api/v1/app/seller/after_sales/{case_no}/confirm_receipt` | — |
+| `OrderingAppService` | `ApproveNotReceivedReport` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | 「未收到」是新流程（D3、D6），Java 無對應 |
+| `OrderingAppService` | `RejectNotReceivedReport` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | 同上 |
+| `OrderingAdminService` | `SearchOrders` | 後台 | `rpc.csv:SearchOrders`；`rest.csv:GET /api/v1/admin/orders` | — |
+| `OrderingAdminService` | `GetOrder` | 後台 | `rpc.csv:GetAdminOrderDetail`；`rest.csv:GET /api/v1/admin/orders/{order_no}` | 內含售後子實體與退款結果（讀 payment）的唯讀資料（N7） |
+
+- 步驟 3b 結帳契約（`hawkr.ordering.v1alpha1.OrderingAppService`，`api/hawkr/ordering/v1alpha1/ordering.proto`）：handler 在 `internal/httpapi/ordering`，只做帳號與買家解析、UUID／Money／PostalAddress 欄位轉換、`StoreCards` 與 `CoverKey` 圖片組裝（D35）及 `rpc.WithFieldPaths` 欄位錯誤對映。
+
+| 方法 | 冪等性 | 停權帳號 | 請求上限與契約重點 |
+|---|---|---|---|
+| `PreviewCheckout` | 不標（`IDEMPOTENCY_UNKNOWN`；沿用 POST 試算） | 可讀（`EffectRead`） | `items` 1–100（不可重複 SKU）、`quantity` 1–99、`destination` 必填、`store_selections` 0–100（`shipping_option_handle` 可空或 `"combined"`／正整數 `option_id`）、`voucher_id` 選填。支援多店，依 `store_id ASC` 回傳；`CheckoutItemPreview.image` 讀 live `CoverKey`（D35） |
+| `ConfirmCheckout` | `IDEMPOTENT`（`checkouts` 冪等鍵＋`request_hash`） | 拒絕（`EffectWrite`） | `idempotency_key` 1–128 runes（不允許前後空白）、`items` 1–100、`quantity` 1–99、`receiver_name` 1–100 runes、`receiver_phone` 必填正規化台灣電話、`destination` 必填、`store_selections` 1–100（須涵蓋商品所屬全部店家，必填 `shipping_option_handle` 與 `expected_shipping_fee`；`buyer_note` <= 500 runes）、`voucher_id` 選填 |
+
+- 步驟 5a 出貨與收貨契約（同一個服務，handler 在 `internal/httpapi/ordering`）：
+
+| 方法 | 冪等性 | 停權帳號 | 請求上限與契約重點 |
+|---|---|---|---|
+| `ShipOrder` | 不標（`IDEMPOTENCY_UNKNOWN`；已出貨的訂單再送回 `ORDER_STATUS_INVALID`，不重放） | 拒絕（`EffectWrite`） | 賣家方法，店家由 `ActingStore(CapOrderFulfill)` 解析（目前只支援本人操作，代行寫入未接）；`order_no` 1–64 runes、`carrier`（`Carrier` enum，必填，不可 `UNSPECIFIED`）、`carrier_name`（只有 `CARRIER_OTHER` 時必填，1–50 runes，其他承運商不可填）、`tracking_no` 1–128 runes（去頭尾空白後驗證）；不提供追蹤連結；顯示文字走 uitext 目錄 `ordering.Carrier.*`；`ShipReturn`（步驟 8）之後共用同一份 `Carrier` 清單；賣家寫入 RPC 目前不經 delegation 的寫入守門（delegation 能力封閉的十一項拒絕履約，`ordering` 的 procedure 不在 `delegableProcedures()`，守門：`TestOrderingProceduresAreNeverDelegable`）；重複出貨回 `ORDER_STATUS_INVALID`；`ConfirmReceipt` 重複送出冪等（成功、不改期限）；應付 0 元的訂單完成時不入列轉帳；review 的「可評價」依 D35 屬步驟 6（review 的 `order_item_id` 改 UUID），本步完成時只發 `OrderCompleted`；回傳訂單號、狀態、`shipped_at`、`completion_due_at` |
+| `ConfirmReceipt` | `IDEMPOTENT`（重複確認回第一次的結果） | 拒絕（`EffectWrite`） | 買家方法；`order_no` 1–64 runes；回傳訂單號、狀態（仍是 `SHIPPED`）、`receipt_confirmed_at`、`completion_due_at` |
+
+- 其餘尚未實作的方法的冪等性、停權帳號可否呼叫、請求上限於對應步驟定稿。舊 `rpc.csv:19` 與 `rest.csv:10` 的 `CheckoutValidate` 由 `PreviewCheckout` 與 `ConfirmCheckout` 內建重算與價格比對取代，不另設獨立 RPC。
+- 賣家方法需要的 seller 能力沿用舊 gateway 的 `CapOrderFulfill`（出貨、售後回應）與 `CapOrderContract`（取消）對應的 seller 模組能力宣告，步驟 8 對照。
+- 後台沒有任何售後寫入方法（平台介入裁決不做，B9），也沒有獨立的售後列表與卡住單覆寫；後台訂單詳情內含售後子實體與退款、轉帳請求的唯讀資料（N7）。卡住的單由期限 job 推進（D6、N9）。
+
+### 8.2 模組公開方法（Go，給其他模組）
+
+| 服務 | 方法 | 呼叫者 | 對應 inventory | 新增理由 |
+|---|---|---|---|---|
+| `Module` | `PreviewCheckout` | httpapi（結帳預覽，步驟 3b–4 定稿） | `rpc.csv:CheckoutPreview` | — |
+| `Module` | `ConfirmCheckout` | httpapi（送出結帳，步驟 3b–4 定稿） | `rpc.csv:CheckoutConfirm` | — |
+| `Module` | `OrderForPayment` | payment（`PaymentOrders` port，`internal/app/payment_legacy.go` 雙軌優先讀 ordering，步驟 4 定稿） | `rpc.csv:GetOrderForPayment` | — |
+| `Module` | `OnPaymentChanged` | `events.Bus`（`payment.PaymentChanged`，步驟 4 定稿） | — | 處理付款入帳轉 `PAID`、金額核對（D-3）、已付款冪等（D-4）與逾期取消後晚到付款自動退款（N10） |
+| `Module` | `OnStoreSuspended` | `events.Bus`（`seller.StoreSuspended`，步驟 4 定稿） | `rpc.csv:CancelOrderInternal` | 入列 `ordering.cancel_store_pending_orders` 執行停權商店待付款群組原子取消 |
+| `Module` | `CreateFromAcceptance` | procurement（接受報價同 tx） | `rpc.csv:CreateRfqOrder` | — |
+| `Module` | `CancelBySystem` | seller 停權、accountdeletion、付款逾時 | `rpc.csv:CancelOrderInternal` | — |
+| `Module` | `OrderParties` | crm、procurement | `rpc.csv:GetOrderForAfterSales` | 舊名帶 AfterSales，語意是「訂單雙方與狀態」；售後併入後只剩 in-process 讀取 |
+| `Module` | `OrderForReview` | review | `rpc.csv:GetOrderForReview` | — |
+| `Module` | `BuyerMerchantSummary` | coupon（MEMBER 資格） | `rpc.csv:GetBuyerMerchantSummary` | — |
+| `Module` | `BuyerOrdersForSeller` | buyer（消費紀錄） | `rpc.csv:GetBuyerOrdersForSeller` | — |
+| `Module` | `HasOrderBetween` | im | `rpc.csv:HasOrderBetween` | — |
+| `Module` | `HasOpenOrders` | accountdeletion、accountsuspension | `rpc.csv:GetMyOrderStatusCounts` | 以「有無未結訂單」布林取代整組計數 |
+| `Module` | `HasOpenStoreOrders` | seller（`seller.Orders` port） | `rpc.csv:GetSellerOrderStatusCounts` | 以「店家有無未結訂單」布林供賣家關店檢查 |
+| `Module` | `SellerOrderStatusCounts` | internal/app（`seller_dashboard.go`） | `rpc.csv:GetSellerOrderStatusCounts` | 供賣家儀表板讀取各狀態計數 |
+| `Module` | `OwnsOrder` | internal/legacy/paymentrelay（D32） | — | 步驟 3a／3c 判斷訂單是否屬新 ordering，使新流程付款／退款事件不轉送 Java（已於步驟 3a 定稿） |
+| `Module` | `StoreOrderStats` | discovery | `rpc.csv:ListStoreOrderStats` | — |
+| `Module` | `StorePeriodOrderStats` | seller 儀表板 | `rpc.csv:GetStorePeriodOrderStats` | — |
+| `Module` | `SellerOrdersForDelegation` | delegation（代行營運唯讀） | `rpc.csv:GetSellerOrders`；`rpc.csv:GetSellerOrderDetail` | — |
+
+- 這張表只列步驟 2 能由盤點確定的方法；簽章在步驟 3 起隨實作定稿。
+
+## 9. D8 與未決題
+
+### 9.1 D8：RFQ 成交訂單（已決，Will 2026-12-16）
+
+ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂單帶 `source_kind`，`CHECK` 決定 `sku_id`、`checkout_id`、`quote_acceptance_id` 誰必填；明細存快照，`QUOTE` 明細存報價原數量（小數）、單位與整筆貨款含稅。扣庫存、還庫存與 `RecordSales` 只送 `CATALOG` 明細。`CreateFromAcceptance` 帶詢價修訂的收件地址快照、報價運費與處理天數；出貨期限 = 付款時間 + 處理天數（工作日，D6）。
+
+### 9.2 D12：client 畫面流程
+
+- 需要 Will 逐頁確認的是結帳送出後的付款頁、買家訂單詳情的售後入口、賣家訂單與售後的處理畫面。草擬原則：API 先以 §8 的方法面為準，畫面流程確認前不改 UI；確認結果可能改變的只有「買家取消入口是否包含已付款未出貨」與「賣家售後回應畫面的欄位」，不改模組規則。
+
+## 10. 已定案的取捨（N1–N10）
+
+N1–N10 全數定案並併入上文與計畫檔（`backend/docs/plans/2026-12-16-b8-ordering.md`）：N1 再申請（§2、§6.2）、N2 River 交易式入列金流（§2–§6.4）、N3 日曆檢查與告警（§5、§11）、N4 運送設定檔與處理天數（§2、§4）、N5 全額退款維持 `shipped`／0 元不開售後（§3）、N6 退貨輸入規則（§2、§6.2）、N7 後台唯讀（§8.1）、N8 未收到與確認收貨並行（§3、§6.3）、N9 逾期視為收到（§2、§6.2）、N10 付款 30 分鐘逾時與自動退款（§3–§4）。

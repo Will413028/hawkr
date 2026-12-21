@@ -67,7 +67,7 @@ type submitRefundWorker struct {
 }
 
 func (w *submitRefundWorker) Work(ctx context.Context, job *river.Job[SubmitRefundArgs]) error {
-	return runJob(ctx, w.svc.d.Logger, job, func() error {
+	return RunJob(ctx, w.svc.d.Logger, job, func() error {
 		return w.svc.SubmitRefund(ctx, job.Args)
 	})
 }
@@ -78,7 +78,7 @@ type closePaymentWorker struct {
 }
 
 func (w *closePaymentWorker) Work(ctx context.Context, job *river.Job[ClosePaymentArgs]) error {
-	return runJob(ctx, w.svc.d.Logger, job, func() error {
+	return RunJob(ctx, w.svc.d.Logger, job, func() error {
 		return w.svc.ClosePayment(ctx, job.Args.OrderNo)
 	})
 }
@@ -89,7 +89,7 @@ type cancelStorePendingOrdersWorker struct {
 }
 
 func (w *cancelStorePendingOrdersWorker) Work(ctx context.Context, job *river.Job[CancelStorePendingOrdersArgs]) error {
-	return runJob(ctx, w.svc.d.Logger, job, func() error {
+	return RunJob(ctx, w.svc.d.Logger, job, func() error {
 		return w.svc.CancelStorePendingOrders(ctx, job.Args.StoreID)
 	})
 }
@@ -100,12 +100,12 @@ type cancelExpiredPaymentsWorker struct {
 }
 
 func (w *cancelExpiredPaymentsWorker) Work(ctx context.Context, job *river.Job[CancelExpiredPaymentsArgs]) error {
-	return runJob(ctx, w.svc.d.Logger, job, func() error {
+	return RunJob(ctx, w.svc.d.Logger, job, func() error {
 		return w.svc.CancelExpiredPayments(ctx)
 	})
 }
 
-func runJob[T river.JobArgs](ctx context.Context, log *slog.Logger, job *river.Job[T], fn func() error) error {
+func RunJob[T river.JobArgs](ctx context.Context, log *slog.Logger, job *river.Job[T], fn func() error) error {
 	err := fn()
 	if err != nil && job.Attempt >= job.MaxAttempts {
 		log.ErrorContext(ctx, "ordering.job_discarded",

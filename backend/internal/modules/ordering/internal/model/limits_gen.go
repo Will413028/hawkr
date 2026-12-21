@@ -10,6 +10,10 @@ const (
 	MaxConfirmCheckoutRequestReceiverNameRunes   = 100
 	MaxConfirmCheckoutRequestReceiverPhoneRunes  = 50
 	MaxConfirmCheckoutRequestStoreSelections     = 100
+	MaxConfirmReceiptRequestOrderNoRunes         = 64
 	MaxPreviewCheckoutRequestItems               = 100
 	MaxPreviewCheckoutRequestStoreSelections     = 100
+	MaxShipOrderRequestOrderNoRunes              = 64
+	MaxShipOrderRequestCarrierNameRunes          = 50
+	MaxShipOrderRequestTrackingNoRunes           = 128
 )

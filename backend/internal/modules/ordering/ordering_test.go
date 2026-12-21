@@ -40,6 +40,7 @@ type stubCatalog struct{}
 func (stubCatalog) CheckoutSnapshot(context.Context, []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error) {
 	return nil, nil
 }
+func (stubCatalog) RecordSales(context.Context, string, []catalog.SalesItem) error { return nil }
 func (stubCatalog) DeductStock(context.Context, string, []catalog.StockItem) error { return nil }
 func (stubCatalog) RestoreStock(context.Context, string, string, []catalog.StockItem) error {
 	return nil
@@ -57,6 +58,9 @@ func (stubCoupon) Quote(context.Context, coupon.LockInput) (coupon.LockResult, e
 func (stubCoupon) Lock(context.Context, coupon.LockInput) (coupon.LockResult, error) {
 	return coupon.LockResult{}, nil
 }
+func (stubCoupon) Redeem(context.Context, string) (coupon.RedeemResult, error) {
+	return coupon.RedeemResult{}, nil
+}
 func (stubCoupon) Release(context.Context, string) (coupon.ReleaseResult, error) {
 	return coupon.ReleaseResult{}, nil
 }
@@ -69,6 +73,13 @@ type stubPayments struct{}
 
 func (stubPayments) CreatePaymentRefund(context.Context, payment.RefundRequest) (payment.PaymentRefund, error) {
 	return payment.PaymentRefund{}, nil
+}
+func (stubPayments) PaymentsByOrderNos(context.Context, []string) ([]payment.OrderPayment, error) {
+	return nil, nil
+}
+
+func (stubPayments) ReleaseOrderSettlement(context.Context, string) (payment.SettlementRelease, error) {
+	return payment.SettlementRelease{}, nil
 }
 func (stubPayments) CloseOrderPayment(context.Context, string) (bool, error) { return true, nil }
 

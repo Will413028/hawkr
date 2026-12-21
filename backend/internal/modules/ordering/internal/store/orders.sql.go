@@ -13,6 +13,26 @@ import (
 	"uuid"
 )
 
+const cancelOverdueOrder = `-- name: CancelOverdueOrder :execrows
+UPDATE ordering.orders
+SET status = 'CANCELLED', cancelled_at = $1
+WHERE id = $2 AND status = 'PAID' AND handling_due_at IS NOT NULL AND handling_due_at <= $3
+`
+
+type CancelOverdueOrderParams struct {
+	CancelledAt *time.Time
+	ID          uuid.UUID
+	Now         *time.Time
+}
+
+func (q *Queries) CancelOverdueOrder(ctx context.Context, arg CancelOverdueOrderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelOverdueOrder, arg.CancelledAt, arg.ID, arg.Now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const cancelPendingOrdersByIDs = `-- name: CancelPendingOrdersByIDs :many
 WITH locked AS (
     SELECT id
@@ -87,6 +107,52 @@ func (q *Queries) GetCheckoutByKey(ctx context.Context, arg GetCheckoutByKeyPara
 		&i.IdempotencyKey,
 		&i.RequestHash,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getOrderForFulfillmentByID = `-- name: GetOrderForFulfillmentByID :one
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, currency, payable_amount, voucher_id,
+       handling_due_at, shipped_at, receipt_confirmed_at, completion_due_at
+FROM ordering.orders
+WHERE id = $1
+`
+
+type GetOrderForFulfillmentByIDRow struct {
+	ID                 uuid.UUID
+	OrderNo            string
+	CheckoutID         *uuid.UUID
+	SourceKind         string
+	BuyerID            int64
+	StoreID            int64
+	Status             string
+	Currency           string
+	PayableAmount      int64
+	VoucherID          *uuid.UUID
+	HandlingDueAt      *time.Time
+	ShippedAt          *time.Time
+	ReceiptConfirmedAt *time.Time
+	CompletionDueAt    *time.Time
+}
+
+func (q *Queries) GetOrderForFulfillmentByID(ctx context.Context, id uuid.UUID) (GetOrderForFulfillmentByIDRow, error) {
+	row := q.db.QueryRow(ctx, getOrderForFulfillmentByID, id)
+	var i GetOrderForFulfillmentByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderNo,
+		&i.CheckoutID,
+		&i.SourceKind,
+		&i.BuyerID,
+		&i.StoreID,
+		&i.Status,
+		&i.Currency,
+		&i.PayableAmount,
+		&i.VoucherID,
+		&i.HandlingDueAt,
+		&i.ShippedAt,
+		&i.ReceiptConfirmedAt,
+		&i.CompletionDueAt,
 	)
 	return i, err
 }
@@ -207,6 +273,18 @@ func (q *Queries) GetPendingOrderByID(ctx context.Context, id uuid.UUID) (GetPen
 		&i.PaymentDueAt,
 	)
 	return i, err
+}
+
+const hasOpenAfterSale = `-- name: HasOpenAfterSale :one
+SELECT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = $1 AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))
+    OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = $1 AND n.status = 'REPORTED')
+`
+
+func (q *Queries) HasOpenAfterSale(ctx context.Context, orderID uuid.UUID) (*bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenAfterSale, orderID)
+	var column_1 *bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const insertCancellation = `-- name: InsertCancellation :exec
@@ -437,6 +515,49 @@ func (q *Queries) InsertOrderShippingProfile(ctx context.Context, arg InsertOrde
 	return err
 }
 
+const insertShipment = `-- name: InsertShipment :exec
+INSERT INTO ordering.shipments (id, order_id, carrier_code, carrier_name, tracking_no, shipped_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertShipmentParams struct {
+	ID          uuid.UUID
+	OrderID     uuid.UUID
+	CarrierCode string
+	CarrierName *string
+	TrackingNo  string
+	ShippedAt   time.Time
+}
+
+func (q *Queries) InsertShipment(ctx context.Context, arg InsertShipmentParams) error {
+	_, err := q.db.Exec(ctx, insertShipment,
+		arg.ID,
+		arg.OrderID,
+		arg.CarrierCode,
+		arg.CarrierName,
+		arg.TrackingNo,
+		arg.ShippedAt,
+	)
+	return err
+}
+
+const isOrderFullyRefunded = `-- name: IsOrderFullyRefunded :one
+SELECT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = $1 AND r.status = 'RECEIVED' HAVING SUM(COALESCE(r.refund_amount, 0)) >= $2::bigint)
+    OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = $1 AND n.status = 'APPROVED')
+`
+
+type IsOrderFullyRefundedParams struct {
+	OrderID       uuid.UUID
+	PayableAmount int64
+}
+
+func (q *Queries) IsOrderFullyRefunded(ctx context.Context, arg IsOrderFullyRefundedParams) (*bool, error) {
+	row := q.db.QueryRow(ctx, isOrderFullyRefunded, arg.OrderID, arg.PayableAmount)
+	var column_1 *bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listCatalogItemsByOrderIDs = `-- name: ListCatalogItemsByOrderIDs :many
 SELECT order_id, sku_id, quantity
 FROM ordering.order_items
@@ -463,6 +584,42 @@ func (q *Queries) ListCatalogItemsByOrderIDs(ctx context.Context, orderIds []uui
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCompletionDueOrderIDs = `-- name: ListCompletionDueOrderIDs :many
+SELECT o.id
+FROM ordering.orders o
+WHERE o.status = 'SHIPPED' AND o.completion_due_at IS NOT NULL AND o.completion_due_at <= $1 AND o.id > $2
+  AND NOT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))
+  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'REPORTED')
+ORDER BY o.id ASC
+LIMIT $3
+`
+
+type ListCompletionDueOrderIDsParams struct {
+	Now       *time.Time
+	AfterID   uuid.UUID
+	BatchSize int32
+}
+
+func (q *Queries) ListCompletionDueOrderIDs(ctx context.Context, arg ListCompletionDueOrderIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listCompletionDueOrderIDs, arg.Now, arg.AfterID, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -562,6 +719,40 @@ func (q *Queries) ListOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.U
 	return items, nil
 }
 
+const listOverdueUnshippedOrderIDs = `-- name: ListOverdueUnshippedOrderIDs :many
+SELECT id
+FROM ordering.orders
+WHERE status = 'PAID' AND handling_due_at IS NOT NULL AND handling_due_at <= $1 AND id > $2
+ORDER BY id ASC
+LIMIT $3
+`
+
+type ListOverdueUnshippedOrderIDsParams struct {
+	Now       *time.Time
+	AfterID   uuid.UUID
+	BatchSize int32
+}
+
+func (q *Queries) ListOverdueUnshippedOrderIDs(ctx context.Context, arg ListOverdueUnshippedOrderIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listOverdueUnshippedOrderIDs, arg.Now, arg.AfterID, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPendingOrdersByCheckoutID = `-- name: ListPendingOrdersByCheckoutID :many
 SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, voucher_id, payment_due_at
 FROM ordering.orders
@@ -650,6 +841,194 @@ func (q *Queries) ListPendingOrdersByStoreID(ctx context.Context, arg ListPendin
 	return items, nil
 }
 
+const listSalesItemsByOrderID = `-- name: ListSalesItemsByOrderID :many
+SELECT product_id, SUM(quantity)::numeric AS quantity
+FROM ordering.order_items
+WHERE order_id = $1 AND product_id IS NOT NULL
+GROUP BY product_id
+ORDER BY product_id ASC
+`
+
+type ListSalesItemsByOrderIDRow struct {
+	ProductID *uuid.UUID
+	Quantity  pgtype.Numeric
+}
+
+func (q *Queries) ListSalesItemsByOrderID(ctx context.Context, orderID uuid.UUID) ([]ListSalesItemsByOrderIDRow, error) {
+	rows, err := q.db.Query(ctx, listSalesItemsByOrderID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSalesItemsByOrderIDRow{}
+	for rows.Next() {
+		var i ListSalesItemsByOrderIDRow
+		if err := rows.Scan(&i.ProductID, &i.Quantity); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTransferResubmitCandidates = `-- name: ListTransferResubmitCandidates :many
+SELECT o.id, o.order_no
+FROM ordering.orders o
+WHERE o.status = 'COMPLETED' AND o.payable_amount > 0
+  AND o.completed_at <= $1 AND o.id > $2
+  AND NOT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status = 'RECEIVED' HAVING SUM(COALESCE(r.refund_amount, 0)) >= o.payable_amount)
+  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED')
+ORDER BY o.id ASC
+LIMIT $3
+`
+
+type ListTransferResubmitCandidatesParams struct {
+	CompletedUntil *time.Time
+	AfterID        uuid.UUID
+	BatchSize      int32
+}
+
+type ListTransferResubmitCandidatesRow struct {
+	ID      uuid.UUID
+	OrderNo string
+}
+
+func (q *Queries) ListTransferResubmitCandidates(ctx context.Context, arg ListTransferResubmitCandidatesParams) ([]ListTransferResubmitCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, listTransferResubmitCandidates, arg.CompletedUntil, arg.AfterID, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTransferResubmitCandidatesRow{}
+	for rows.Next() {
+		var i ListTransferResubmitCandidatesRow
+		if err := rows.Scan(&i.ID, &i.OrderNo); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockOrderForFulfillmentByID = `-- name: LockOrderForFulfillmentByID :one
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, currency, payable_amount, voucher_id,
+       handling_due_at, shipped_at, receipt_confirmed_at, completion_due_at
+FROM ordering.orders
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockOrderForFulfillmentByIDRow struct {
+	ID                 uuid.UUID
+	OrderNo            string
+	CheckoutID         *uuid.UUID
+	SourceKind         string
+	BuyerID            int64
+	StoreID            int64
+	Status             string
+	Currency           string
+	PayableAmount      int64
+	VoucherID          *uuid.UUID
+	HandlingDueAt      *time.Time
+	ShippedAt          *time.Time
+	ReceiptConfirmedAt *time.Time
+	CompletionDueAt    *time.Time
+}
+
+func (q *Queries) LockOrderForFulfillmentByID(ctx context.Context, id uuid.UUID) (LockOrderForFulfillmentByIDRow, error) {
+	row := q.db.QueryRow(ctx, lockOrderForFulfillmentByID, id)
+	var i LockOrderForFulfillmentByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderNo,
+		&i.CheckoutID,
+		&i.SourceKind,
+		&i.BuyerID,
+		&i.StoreID,
+		&i.Status,
+		&i.Currency,
+		&i.PayableAmount,
+		&i.VoucherID,
+		&i.HandlingDueAt,
+		&i.ShippedAt,
+		&i.ReceiptConfirmedAt,
+		&i.CompletionDueAt,
+	)
+	return i, err
+}
+
+const lockOrderForFulfillmentByOrderNo = `-- name: LockOrderForFulfillmentByOrderNo :one
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, currency, payable_amount, voucher_id,
+       handling_due_at, shipped_at, receipt_confirmed_at, completion_due_at
+FROM ordering.orders
+WHERE order_no = $1
+FOR UPDATE
+`
+
+type LockOrderForFulfillmentByOrderNoRow struct {
+	ID                 uuid.UUID
+	OrderNo            string
+	CheckoutID         *uuid.UUID
+	SourceKind         string
+	BuyerID            int64
+	StoreID            int64
+	Status             string
+	Currency           string
+	PayableAmount      int64
+	VoucherID          *uuid.UUID
+	HandlingDueAt      *time.Time
+	ShippedAt          *time.Time
+	ReceiptConfirmedAt *time.Time
+	CompletionDueAt    *time.Time
+}
+
+func (q *Queries) LockOrderForFulfillmentByOrderNo(ctx context.Context, orderNo string) (LockOrderForFulfillmentByOrderNoRow, error) {
+	row := q.db.QueryRow(ctx, lockOrderForFulfillmentByOrderNo, orderNo)
+	var i LockOrderForFulfillmentByOrderNoRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderNo,
+		&i.CheckoutID,
+		&i.SourceKind,
+		&i.BuyerID,
+		&i.StoreID,
+		&i.Status,
+		&i.Currency,
+		&i.PayableAmount,
+		&i.VoucherID,
+		&i.HandlingDueAt,
+		&i.ShippedAt,
+		&i.ReceiptConfirmedAt,
+		&i.CompletionDueAt,
+	)
+	return i, err
+}
+
+const markOrderCompleted = `-- name: MarkOrderCompleted :execrows
+UPDATE ordering.orders
+SET status = 'COMPLETED', completed_at = $1
+WHERE id = $2 AND status = 'SHIPPED'
+`
+
+type MarkOrderCompletedParams struct {
+	CompletedAt *time.Time
+	ID          uuid.UUID
+}
+
+func (q *Queries) MarkOrderCompleted(ctx context.Context, arg MarkOrderCompletedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markOrderCompleted, arg.CompletedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const markOrderPaid = `-- name: MarkOrderPaid :execrows
 UPDATE ordering.orders
 SET status = 'PAID', paid_at = $1, handling_due_at = $2
@@ -668,6 +1047,59 @@ func (q *Queries) MarkOrderPaid(ctx context.Context, arg MarkOrderPaidParams) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const markOrderShipped = `-- name: MarkOrderShipped :execrows
+UPDATE ordering.orders
+SET status = 'SHIPPED', shipped_at = $1, completion_due_at = $2
+WHERE id = $3 AND status = 'PAID'
+`
+
+type MarkOrderShippedParams struct {
+	ShippedAt       *time.Time
+	CompletionDueAt *time.Time
+	ID              uuid.UUID
+}
+
+func (q *Queries) MarkOrderShipped(ctx context.Context, arg MarkOrderShippedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markOrderShipped, arg.ShippedAt, arg.CompletionDueAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const markReceiptConfirmed = `-- name: MarkReceiptConfirmed :execrows
+UPDATE ordering.orders
+SET receipt_confirmed_at = $1, completion_due_at = $2
+WHERE id = $3 AND status = 'SHIPPED' AND receipt_confirmed_at IS NULL
+`
+
+type MarkReceiptConfirmedParams struct {
+	ReceiptConfirmedAt *time.Time
+	CompletionDueAt    *time.Time
+	ID                 uuid.UUID
+}
+
+func (q *Queries) MarkReceiptConfirmed(ctx context.Context, arg MarkReceiptConfirmedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markReceiptConfirmed, arg.ReceiptConfirmedAt, arg.CompletionDueAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const maxTransitDaysByOrderID = `-- name: MaxTransitDaysByOrderID :one
+SELECT COALESCE(MAX(transit_days_max), 0)::int AS transit_days_max
+FROM ordering.order_shipping_profiles
+WHERE order_id = $1
+`
+
+func (q *Queries) MaxTransitDaysByOrderID(ctx context.Context, orderID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, maxTransitDaysByOrderID, orderID)
+	var transit_days_max int32
+	err := row.Scan(&transit_days_max)
+	return transit_days_max, err
 }
 
 const ownsOrder = `-- name: OwnsOrder :one

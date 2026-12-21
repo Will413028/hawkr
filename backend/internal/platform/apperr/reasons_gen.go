@@ -76,6 +76,7 @@ var (
 	ReasonCheckoutPriceChanged         = Reason{name: "CHECKOUT_PRICE_CHANGED"}
 	ReasonCheckoutCalendarNotCovered   = Reason{name: "CHECKOUT_CALENDAR_NOT_COVERED"}
 	ReasonCheckoutVoucherUnavailable   = Reason{name: "CHECKOUT_VOUCHER_UNAVAILABLE"}
+	ReasonOrderStatusInvalid           = Reason{name: "ORDER_STATUS_INVALID"}
 )
 
 var allReasons = []Reason{
@@ -151,4 +152,5 @@ var allReasons = []Reason{
 	ReasonCheckoutPriceChanged,
 	ReasonCheckoutCalendarNotCovered,
 	ReasonCheckoutVoucherUnavailable,
+	ReasonOrderStatusInvalid,
 }

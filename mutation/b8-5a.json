@@ -1,0 +1,139 @@
+{
+  "mutants": [
+    {
+      "id": "complete-ignores-deadline",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+      "old": "!o.CompletionDueAt.After(now)\n}",
+      "new": "true\n}",
+      "test": "internal/modules/ordering ^TestStep5aCompleteOrderRechecksDeadlineAndOpenAfterSaleUnderLockAndRollsBack$",
+      "why": "自動完成不檢查完成期限，期限前一刻就完成並撥款。"
+    },
+    {
+      "id": "completion-list-ignores-deadline",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+      "old": "o.completion_due_at <= $1 AND",
+      "new": "$1::timestamptz IS NOT NULL AND",
+      "test": "internal/modules/ordering ^TestStep5aCompletionDueListExcludesNotDueAndOpenAfterSale$",
+      "why": "自動完成的候選查詢不比對完成期限，未到期的訂單也被列入。"
+    },
+    {
+      "id": "transfer-job-not-unique",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/jobs.go",
+      "old": "return jobs.UniqueByArgs(submitTransferMaxAttempts)",
+      "new": "return river.InsertOpts{MaxAttempts: submitTransferMaxAttempts}",
+      "test": "internal/modules/ordering ^TestStep5aSubmitTransferJobsAreUniqueByOrderNo$",
+      "why": "轉帳 job 拿掉依訂單號的冪等鍵，同一單可重複入列多筆。"
+    },
+    {
+      "id": "ship-by-any-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+      "old": "\t\tif o.StoreID != in.StoreID {",
+      "new": "\t\tif false && o.StoreID != in.StoreID {",
+      "test": "internal/modules/ordering ^TestStep5aShipOrderRecordsShipmentDeadlineAndRejectsWrongStoreAndStatus$",
+      "why": "非該訂單所屬店家也能回填出貨。"
+    },
+    {
+      "id": "confirm-receipt-completes-order",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+      "old": "SET receipt_confirmed_at = $1, completion_due_at = $2",
+      "new": "SET status = 'COMPLETED', receipt_confirmed_at = $1, completion_due_at = $2",
+      "test": "internal/modules/ordering ^TestStep5aConfirmReceiptOnlyMovesCompletionDeadlineAndNeverCompletes$",
+      "why": "買家確認收貨直接把訂單轉成已完成，而不是只改完成期限。"
+    },
+    {
+      "id": "completion-deadline-drops-transit-days",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/model/model.go",
+      "old": "transitEnd, ok := BusinessDayEnd(cal, shippedAt, transitDaysMax)",
+      "new": "transitEnd, ok := BusinessDayEnd(cal, shippedAt, 0)",
+      "test": "internal/modules/ordering/internal/model ^TestCompletionDueAfterShipmentCountsTransitInBusinessDaysThenAddsSevenCalendarDays$",
+      "why": "未確認收貨的完成期限去掉快照 transit_days_max 這一項。"
+    },
+    {
+      "id": "complete-ignores-open-after-sale-under-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+      "old": "if open != nil && *open {",
+      "new": "if false && open != nil && *open {",
+      "test": "internal/modules/ordering ^TestStep5aCompleteOrderRechecksDeadlineAndOpenAfterSaleUnderLockAndRollsBack$",
+      "why": "鎖訂單列後不再確認有無未結案售後，讓並行開出的售後擋不住完成。"
+    },
+    {
+      "id": "fully-refunded-order-counts-sales",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+      "old": "\tif !refunded {\n\t\trows, err := s.q(ctx).ListSalesItemsByOrderID",
+      "new": "\tif true {\n\t\trows, err := s.q(ctx).ListSalesItemsByOrderID",
+      "test": "internal/modules/ordering ^TestStep5aCompleteDueOrdersFullyRefundedSkipsTransferSalesAndReleasesVoucher$",
+      "why": "全額退款的訂單完成時仍計入銷量並撥款。"
+    },
+    {
+      "id": "overdue-cancel-skips-refund",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+      "old": "\t\tif o.PayableAmount <= 0 {\n\t\t\treturn nil\n\t\t}",
+      "new": "\t\tif true {\n\t\t\treturn nil\n\t\t}",
+      "test": "internal/modules/ordering ^TestStep5aCancelOverdueUnshippedBoundaryRestoresStockAndVoucherAndEnqueuesFullRefund$",
+      "why": "逾期未出貨取消後沒有入列全額退款。"
+    },
+    {
+      "id": "completion-deadline-uses-calendar-days",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/model/model.go",
+      "old": "transitEnd, ok := BusinessDayEnd(cal, shippedAt, transitDaysMax)",
+      "new": "transitEnd, ok := shippedAt.AddDate(0, 0, transitDaysMax), true",
+      "test": "internal/modules/ordering/internal/model ^TestCompletionDueAfterShipmentCountsTransitInBusinessDaysThenAddsSevenCalendarDays$",
+      "why": "完成期限把 transit_days_max 當日曆天而不是工作日算。"
+    },
+    {
+      "id": "checkout-coverage-ignores-transit-days",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "return model.CompletionCovered(cal, from, handlingDays, transitDaysMax)",
+      "new": "return model.CompletionCovered(cal, from, handlingDays, 0)",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutRejectsWhenCompletionDeadlineExceedsCalendar$",
+      "why": "結帳的日曆涵蓋檢查沒有把運送天數與 7 天算進去。"
+    },
+    {
+      "id": "other-carrier-accepts-empty-name",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+      "old": "if n := utf8.RuneCountInString(carrierName); n < 1 ||",
+      "new": "if n := utf8.RuneCountInString(carrierName); n < 0 ||",
+      "test": "internal/modules/ordering ^TestStep5aShipOrderCarrierRules$",
+      "why": "選擇「其他」承運商時不填名稱也能出貨。"
+    },
+    {
+      "id": "business-day-end-uses-day-start",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/model/model.go",
+      "old": "time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, twtime.Taipei), true",
+      "new": "time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, twtime.Taipei), true",
+      "test": "internal/modules/ordering/internal/model ^TestBusinessDayEndIsTheNextTaipeiMidnight$",
+      "why": "處理與運送期限停在最後一個工作日的 00:00（台北），而不是那天結束，賣家少一整天、買家少一整天。"
+    },
+    {
+      "id": "fully-refunded-compares-single-refund",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+      "old": "HAVING SUM(COALESCE(r.refund_amount, 0)) >= $2::bigint",
+      "new": "HAVING MAX(COALESCE(r.refund_amount, 0)) >= $2::bigint",
+      "test": "internal/modules/ordering ^TestStep5aTwoPartialRefundsSummingToPayableCountAsFullyRefunded$",
+      "why": "全額退款只比單筆退款金額，兩筆部分退款加總等於全額時仍計銷量、轉帳。"
+    },
+    {
+      "id": "transfer-resubmit-skips-completed-orders",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+      "old": "WHERE o.status = 'COMPLETED' AND o.payable_amount > 0",
+      "new": "WHERE o.status = 'SHIPPED' AND o.payable_amount > 0",
+      "test": "internal/modules/ordering ^TestStep5aResubmitSweepRequeuesCompletedUnreleasedTransfersAfterDiscard$",
+      "why": "補送轉帳的 sweep 沒有挑已完成的訂單，被丟棄的 submit_transfer 不會重送。"
+    }
+  ]
+}

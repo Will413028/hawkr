@@ -882,3 +882,31 @@ func TestMultiStoreStoreVoucherOnlySetsVoucherOnMatchedStoreAndRejectsSelfBuyOnS
 		t.Fatalf("store voucher must only set voucher_id on matched store: %v vs %v", r.insertedOrders[0].VoucherID, r.insertedOrders[1].VoucherID)
 	}
 }
+
+func TestConfirmCheckoutRejectsWhenCompletionDeadlineExceedsCalendar(t *testing.T) {
+	t.Parallel()
+	skuID := uuid.NewV7()
+	prodID := uuid.NewV7()
+	in := model.ConfirmCheckoutInput{
+		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+		IdempotencyKey: "idem-transit",
+		Items:          []model.CheckoutItemInput{{SkuID: skuID, Quantity: 1, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
+		ReceiverName:   "王小明",
+		ReceiverPhone:  "0912345678",
+		Destination:    validTWDest(),
+		StoreSelections: []model.ConfirmStoreSelection{{
+			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+		}},
+	}
+	quote := sampleShippingQuote()
+	quote.Options[0].Profiles[0].TransitDaysMax = 10
+	repo := newFakeRepo()
+	cat := &fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: quote}, cat, fakeCoupon{}, &fakeCart{}, repo, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+	if _, err := svc.Confirm(context.Background(), in); reasonOf(err) != apperr.ReasonCheckoutCalendarNotCovered {
+		t.Fatalf("err = %v, reason = %s, want CHECKOUT_CALENDAR_NOT_COVERED", err, reasonOf(err))
+	}
+	if repo.inTxCalls != 0 || cat.deductCalls != 0 {
+		t.Fatalf("must reject before tx and deduct: inTx=%d deduct=%d", repo.inTxCalls, cat.deductCalls)
+	}
+}

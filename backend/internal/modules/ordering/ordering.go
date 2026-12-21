@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/calendar"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/checkout"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/read"
@@ -53,6 +54,17 @@ const (
 	SourceCatalog = model.SourceCatalog
 	SourceQuote   = model.SourceQuote
 
+	CarrierBlackCat         = model.CarrierBlackCat
+	CarrierHsinchuLogistics = model.CarrierHsinchuLogistics
+	CarrierChunghwaPost     = model.CarrierChunghwaPost
+	CarrierKerryTJLogistics = model.CarrierKerryTJLogistics
+	CarrierEcan             = model.CarrierEcan
+	CarrierSevenEleven      = model.CarrierSevenEleven
+	CarrierFamilyMart       = model.CarrierFamilyMart
+	CarrierHiLife           = model.CarrierHiLife
+	CarrierOKMart           = model.CarrierOKMart
+	CarrierOther            = model.CarrierOther
+
 	RoleBuyer  = model.RoleBuyer
 	RoleSeller = model.RoleSeller
 	RoleSystem = model.RoleSystem
@@ -60,7 +72,10 @@ const (
 	CancelReasonPaymentTimeout         = model.CancelReasonPaymentTimeout
 	CancelReasonStoreSuspended         = model.CancelReasonStoreSuspended
 	CancelReasonCheckoutGroupCancelled = model.CancelReasonCheckoutGroupCancelled
+	CancelReasonHandlingOverdue        = model.CancelReasonHandlingOverdue
 )
+
+var Carriers = model.Carriers
 
 type (
 	Status                 = model.Status
@@ -82,6 +97,13 @@ type (
 	OrderPlaced            = model.OrderPlaced
 	OrderPaid              = model.OrderPaid
 	OrderCancelled         = model.OrderCancelled
+	OrderShipped           = model.OrderShipped
+	OrderReceiptConfirmed  = model.OrderReceiptConfirmed
+	OrderCompleted         = model.OrderCompleted
+	ShipOrderInput         = fulfillment.ShipInput
+	Carrier                = model.Carrier
+	ShipOrderResult        = fulfillment.ShipResult
+	ConfirmReceiptResult   = fulfillment.ConfirmReceiptResult
 )
 
 type (
@@ -89,17 +111,23 @@ type (
 	Buyers         = checkout.Buyers
 	Stores         = checkout.Stores
 	Cart           = checkout.Cart
-	Payments       = lifecycle.Payments
 )
+
+type Payments interface {
+	lifecycle.Payments
+	fulfillment.Payments
+}
 
 type Catalog interface {
 	checkout.Catalog
 	lifecycle.Catalog
+	fulfillment.Catalog
 }
 
 type Coupon interface {
 	checkout.Coupon
 	lifecycle.Coupon
+	fulfillment.Coupon
 }
 
 type Deps struct {
@@ -123,6 +151,7 @@ type Module struct {
 	read      *read.Service
 	checkout  *checkout.Service
 	lifecycle *lifecycle.Service
+	fulfill   *fulfillment.Service
 }
 
 func New(d Deps) *Module {
@@ -189,6 +218,18 @@ func New(d Deps) *Module {
 			Now:      d.Now,
 			Logger:   d.Logger,
 		}),
+		fulfill: fulfillment.New(fulfillment.Deps{
+			DB:       d.DB,
+			Calendar: d.Calendar,
+			Events:   d.Events,
+			Jobs:     d.Jobs,
+			Catalog:  d.Catalog,
+			Coupon:   d.Coupon,
+			Payments: d.Payments,
+			NewID:    d.NewID,
+			Now:      d.Now,
+			Logger:   d.Logger,
+		}),
 	}
 }
 
@@ -228,14 +269,36 @@ func (m *Module) CheckCalendarCoverage(ctx context.Context) error {
 	return m.calendar.CheckCoverage(ctx)
 }
 
+func (m *Module) ShipOrder(ctx context.Context, in ShipOrderInput) (ShipOrderResult, error) {
+	return m.fulfill.ShipOrder(ctx, in)
+}
+
+func (m *Module) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo string) (ConfirmReceiptResult, error) {
+	return m.fulfill.ConfirmReceipt(ctx, buyerID, orderNo)
+}
+
+func (m *Module) CancelOverdueUnshipped(ctx context.Context) error {
+	return m.fulfill.CancelOverdueUnshipped(ctx)
+}
+
+func (m *Module) CompleteDueOrders(ctx context.Context) error {
+	return m.fulfill.CompleteDueOrders(ctx)
+}
+
+func (m *Module) ResubmitUnreleasedTransfers(ctx context.Context) error {
+	return m.fulfill.ResubmitUnreleasedTransfers(ctx)
+}
+
 func (m *Module) AddWorkers(workers *river.Workers) {
 	calendar.AddWorkers(workers, m.calendar)
 	lifecycle.AddWorkers(workers, m.lifecycle)
+	fulfillment.AddWorkers(workers, m.fulfill)
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	jobs := make([]*river.PeriodicJob, 0, len(calendar.PeriodicJobs())+len(lifecycle.PeriodicJobs()))
+	var jobs []*river.PeriodicJob
 	jobs = append(jobs, calendar.PeriodicJobs()...)
 	jobs = append(jobs, lifecycle.PeriodicJobs()...)
+	jobs = append(jobs, fulfillment.PeriodicJobs()...)
 	return jobs
 }

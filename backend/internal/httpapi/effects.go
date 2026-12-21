@@ -170,6 +170,8 @@ var customerEffects = map[string]Effect{
 	"/hawkr.cart.v1alpha1.CartAppService/SetShippingSelection":                 EffectWrite,
 	"/hawkr.ordering.v1alpha1.OrderingAppService/PreviewCheckout":              EffectRead,
 	"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout":              EffectWrite,
+	"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder":                    EffectWrite,
+	"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmReceipt":               EffectWrite,
 	"/hawkr.coupon.v1alpha1.CouponAppService/ListMyVouchers":                   EffectRead,
 	"/hawkr.coupon.v1alpha1.CouponAppService/ListClaimableCampaigns":           EffectRead,
 	"/hawkr.coupon.v1alpha1.CouponAppService/ClaimCoupon":                      EffectWrite,

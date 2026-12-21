@@ -480,7 +480,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(cartv1alpha1connect.NewCartAppServiceHandler(cartApp, opts...))
-	orderingApp, err := httpordering.NewApp(deps.Ordering, deps.Buyer, deps.Seller, deps.Images)
+	orderingApp, err := httpordering.NewApp(deps.Ordering, deps.Buyer, deps.Seller, deps.Seller, deps.Images)
 	if err != nil {
 		return nil, err
 	}

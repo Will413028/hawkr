@@ -79,6 +79,7 @@ CREATE INDEX orders_buyer_placed ON ordering.orders (buyer_id, placed_at DESC, i
 CREATE INDEX orders_store_placed ON ordering.orders (store_id, placed_at DESC, id DESC);
 CREATE INDEX orders_status_payment_due ON ordering.orders (payment_due_at) WHERE status = 'PENDING_PAYMENT';
 CREATE INDEX orders_status_handling_due ON ordering.orders (handling_due_at) WHERE status = 'PAID' AND handling_due_at IS NOT NULL;
+CREATE INDEX orders_status_completed_at ON ordering.orders (completed_at) WHERE status = 'COMPLETED' AND completed_at IS NOT NULL;
 CREATE INDEX orders_status_completion_due ON ordering.orders (completion_due_at) WHERE status = 'SHIPPED' AND completion_due_at IS NOT NULL;
 
 CREATE TABLE ordering.order_shipping_profiles (
@@ -100,7 +101,7 @@ CREATE TABLE ordering.order_shipping_profiles (
     CONSTRAINT order_shipping_profiles_names_check CHECK (char_length(zone_name) >= 1 AND char_length(zone_name) <= 50 AND (char_length(option_name) >= 1 AND char_length(option_name) <= 50)),
     CONSTRAINT order_shipping_profiles_rate_kind_check CHECK (rate_kind IN ('FLAT', 'PER_ITEM')),
     CONSTRAINT order_shipping_profiles_fee_check CHECK (fee >= 0),
-    CONSTRAINT order_shipping_profiles_days_check CHECK (handling_days >= 0 AND transit_days_min >= 0 AND transit_days_max >= transit_days_min)
+    CONSTRAINT order_shipping_profiles_days_check CHECK (handling_days >= 0 AND transit_days_min >= 1 AND transit_days_max >= transit_days_min AND transit_days_max <= 90)
 );
 CREATE INDEX order_shipping_profiles_order ON ordering.order_shipping_profiles (order_id);
 
@@ -126,9 +127,11 @@ CREATE TABLE ordering.shipments (
     id           UUID        PRIMARY KEY,
     order_id     UUID        NOT NULL REFERENCES ordering.orders (id),
     carrier_code TEXT        NOT NULL,
+    carrier_name TEXT,
     tracking_no  TEXT        NOT NULL,
     shipped_at   TIMESTAMPTZ NOT NULL,
-    CONSTRAINT shipments_carrier_check CHECK (char_length(carrier_code) BETWEEN 1 AND 64),
+    CONSTRAINT shipments_carrier_check CHECK (carrier_code IN ('BLACK_CAT', 'HSINCHU_LOGISTICS', 'CHUNGHWA_POST', 'KERRY_TJ_LOGISTICS', 'ECAN', 'SEVEN_ELEVEN', 'FAMILY_MART', 'HILIFE', 'OK_MART', 'OTHER')),
+    CONSTRAINT shipments_carrier_name_check CHECK ((carrier_code = 'OTHER' AND carrier_name IS NOT NULL AND char_length(carrier_name) >= 1 AND char_length(carrier_name) <= 50) OR (carrier_code <> 'OTHER' AND carrier_name IS NULL)),
     CONSTRAINT shipments_tracking_check CHECK (char_length(tracking_no) BETWEEN 1 AND 128)
 );
 CREATE INDEX shipments_order ON ordering.shipments (order_id, shipped_at, id);

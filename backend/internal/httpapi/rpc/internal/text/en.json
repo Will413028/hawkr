@@ -111,6 +111,9 @@
     "ORDER_NOT_REVIEWABLE": {
       "message": "An order can be reviewed only after it is completed."
     },
+    "ORDER_STATUS_INVALID": {
+      "message": "This order is not in a state that allows this action. Please refresh and try again."
+    },
     "OUT_OF_STOCK": {
       "message": "This item is sold out"
     },

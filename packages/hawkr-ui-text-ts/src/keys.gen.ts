@@ -15,7 +15,7 @@ import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/disc
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
-import type { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import type { Carrier, OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
@@ -248,6 +248,16 @@ export type UiTextKey =
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_INBOX"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH"
+	| "ordering.Carrier.CARRIER_BLACK_CAT"
+	| "ordering.Carrier.CARRIER_CHUNGHWA_POST"
+	| "ordering.Carrier.CARRIER_ECAN"
+	| "ordering.Carrier.CARRIER_FAMILY_MART"
+	| "ordering.Carrier.CARRIER_HILIFE"
+	| "ordering.Carrier.CARRIER_HSINCHU_LOGISTICS"
+	| "ordering.Carrier.CARRIER_KERRY_TJ_LOGISTICS"
+	| "ordering.Carrier.CARRIER_OK_MART"
+	| "ordering.Carrier.CARRIER_OTHER"
+	| "ordering.Carrier.CARRIER_SEVEN_ELEVEN"
 	| "ordering.OrderStatus.ORDER_STATUS_CANCELLED"
 	| "ordering.OrderStatus.ORDER_STATUS_COMPLETED"
 	| "ordering.OrderStatus.ORDER_STATUS_PAID"
@@ -1149,6 +1159,25 @@ const NOTIFICATION_NOTIFICATION_CHANNEL: Readonly<Partial<Record<number, UiTextK
 
 export function notificationNotificationChannel(v: NotificationChannel): UiMessage | undefined {
 	const key = NOTIFICATION_NOTIFICATION_CHANNEL[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ORDERING_CARRIER: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.Carrier.CARRIER_BLACK_CAT",
+	2: "ordering.Carrier.CARRIER_HSINCHU_LOGISTICS",
+	3: "ordering.Carrier.CARRIER_CHUNGHWA_POST",
+	4: "ordering.Carrier.CARRIER_KERRY_TJ_LOGISTICS",
+	5: "ordering.Carrier.CARRIER_ECAN",
+	6: "ordering.Carrier.CARRIER_SEVEN_ELEVEN",
+	7: "ordering.Carrier.CARRIER_FAMILY_MART",
+	8: "ordering.Carrier.CARRIER_HILIFE",
+	9: "ordering.Carrier.CARRIER_OK_MART",
+	10: "ordering.Carrier.CARRIER_OTHER",
+};
+
+export function orderingCarrier(v: Carrier): UiMessage | undefined {
+	const key = ORDERING_CARRIER[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

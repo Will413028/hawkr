@@ -344,6 +344,17 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 			) VALUES ($1, $2, 1, 1, '台灣本島', false, 1, '宅配', 'FLAT', 60, false, 2, 5, 3)`,
 			mustUUID(t), orderID)
 		assertPgCode(t, err, "23514", "order_shipping_profiles_days_check")
+
+		for _, days := range [][2]int{{0, 3}, {1, 91}} {
+			_, err = pool.Exec(ctx, `
+				INSERT INTO ordering.order_shipping_profiles (
+					id, order_id, profile_id, profile_version, zone_name, is_rest_of_world,
+					option_id, option_name, rate_kind, fee, free_shipping_applied,
+					handling_days, transit_days_min, transit_days_max
+				) VALUES ($1, $2, 1, 1, '台灣本島', false, 1, '宅配', 'FLAT', 60, false, 2, $3, $4)`,
+				mustUUID(t), orderID, days[0], days[1])
+			assertPgCode(t, err, "23514", "order_shipping_profiles_days_check")
+		}
 	})
 
 	t.Run("order_items", func(t *testing.T) {
@@ -358,6 +369,15 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 	t.Run("shipments", func(t *testing.T) {
 		_, err := pool.Exec(ctx, `INSERT INTO ordering.shipments (id, order_id, carrier_code, tracking_no, shipped_at) VALUES ($1, $2, '', 'TRK1', $3)`, mustUUID(t), orderID, now)
 		assertPgCode(t, err, "23514", "shipments_carrier_check")
+
+		_, err = pool.Exec(ctx, `INSERT INTO ordering.shipments (id, order_id, carrier_code, tracking_no, shipped_at) VALUES ($1, $2, 'FEDEX', 'TRK1', $3)`, mustUUID(t), orderID, now)
+		assertPgCode(t, err, "23514", "shipments_carrier_check")
+
+		_, err = pool.Exec(ctx, `INSERT INTO ordering.shipments (id, order_id, carrier_code, tracking_no, shipped_at) VALUES ($1, $2, 'OTHER', 'TRK1', $3)`, mustUUID(t), orderID, now)
+		assertPgCode(t, err, "23514", "shipments_carrier_name_check")
+
+		_, err = pool.Exec(ctx, `INSERT INTO ordering.shipments (id, order_id, carrier_code, carrier_name, tracking_no, shipped_at) VALUES ($1, $2, 'BLACK_CAT', '黑貓', 'TRK1', $3)`, mustUUID(t), orderID, now)
+		assertPgCode(t, err, "23514", "shipments_carrier_name_check")
 	})
 
 	t.Run("cancellations", func(t *testing.T) {

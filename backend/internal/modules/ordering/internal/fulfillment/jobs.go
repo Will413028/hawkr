@@ -1,0 +1,126 @@
+package fulfillment
+
+import (
+	"context"
+	"time"
+
+	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+)
+
+const (
+	KindSubmitTransfer         = "ordering.submit_transfer"
+	KindCancelOverdueShipments = "ordering.cancel_overdue_shipments"
+	KindCompleteDueOrders      = "ordering.complete_due_orders"
+	KindResubmitTransfers      = "ordering.resubmit_transfers"
+	submitTransferMaxAttempts  = 7
+	fulfillmentSweepInterval   = time.Minute
+	resubmitTransfersInterval  = 10 * time.Minute
+)
+
+type SubmitTransferArgs struct {
+	OrderNo string `json:"order_no"`
+}
+
+func (SubmitTransferArgs) Kind() string { return KindSubmitTransfer }
+
+func (SubmitTransferArgs) InsertOpts() river.InsertOpts {
+	return jobs.UniqueByArgs(submitTransferMaxAttempts)
+}
+
+type CancelOverdueShipmentsArgs struct{}
+
+func (CancelOverdueShipmentsArgs) Kind() string { return KindCancelOverdueShipments }
+
+func (CancelOverdueShipmentsArgs) InsertOpts() river.InsertOpts {
+	return jobs.SweepOpts(fulfillmentSweepInterval)
+}
+
+type CompleteDueOrdersArgs struct{}
+
+func (CompleteDueOrdersArgs) Kind() string { return KindCompleteDueOrders }
+
+func (CompleteDueOrdersArgs) InsertOpts() river.InsertOpts {
+	return jobs.SweepOpts(fulfillmentSweepInterval)
+}
+
+type ResubmitTransfersArgs struct{}
+
+func (ResubmitTransfersArgs) Kind() string { return KindResubmitTransfers }
+
+func (ResubmitTransfersArgs) InsertOpts() river.InsertOpts {
+	return jobs.SweepOpts(resubmitTransfersInterval)
+}
+
+type resubmitTransfersWorker struct {
+	river.WorkerDefaults[ResubmitTransfersArgs]
+	svc *Service
+}
+
+func (w *resubmitTransfersWorker) Work(ctx context.Context, job *river.Job[ResubmitTransfersArgs]) error {
+	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
+		return w.svc.ResubmitUnreleasedTransfers(ctx)
+	})
+}
+
+type submitTransferWorker struct {
+	river.WorkerDefaults[SubmitTransferArgs]
+	svc *Service
+}
+
+func (w *submitTransferWorker) Work(ctx context.Context, job *river.Job[SubmitTransferArgs]) error {
+	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
+		return w.svc.SubmitTransfer(ctx, job.Args.OrderNo)
+	})
+}
+
+type cancelOverdueShipmentsWorker struct {
+	river.WorkerDefaults[CancelOverdueShipmentsArgs]
+	svc *Service
+}
+
+func (w *cancelOverdueShipmentsWorker) Work(ctx context.Context, job *river.Job[CancelOverdueShipmentsArgs]) error {
+	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
+		return w.svc.CancelOverdueUnshipped(ctx)
+	})
+}
+
+type completeDueOrdersWorker struct {
+	river.WorkerDefaults[CompleteDueOrdersArgs]
+	svc *Service
+}
+
+func (w *completeDueOrdersWorker) Work(ctx context.Context, job *river.Job[CompleteDueOrdersArgs]) error {
+	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
+		return w.svc.CompleteDueOrders(ctx)
+	})
+}
+
+func AddWorkers(workers *river.Workers, s *Service) {
+	river.AddWorker(workers, &submitTransferWorker{svc: s})
+	river.AddWorker(workers, &cancelOverdueShipmentsWorker{svc: s})
+	river.AddWorker(workers, &completeDueOrdersWorker{svc: s})
+	river.AddWorker(workers, &resubmitTransfersWorker{svc: s})
+}
+
+func PeriodicJobs() []*river.PeriodicJob {
+	return []*river.PeriodicJob{
+		river.NewPeriodicJob(
+			river.PeriodicInterval(fulfillmentSweepInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return CancelOverdueShipmentsArgs{}, nil },
+			&river.PeriodicJobOpts{ID: KindCancelOverdueShipments, RunOnStart: false},
+		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(fulfillmentSweepInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return CompleteDueOrdersArgs{}, nil },
+			&river.PeriodicJobOpts{ID: KindCompleteDueOrders, RunOnStart: false},
+		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(resubmitTransfersInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return ResubmitTransfersArgs{}, nil },
+			&river.PeriodicJobOpts{ID: KindResubmitTransfers, RunOnStart: false},
+		),
+	}
+}

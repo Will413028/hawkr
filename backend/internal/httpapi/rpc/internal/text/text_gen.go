@@ -313,6 +313,14 @@ func ReasonOrderNotReviewable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單完成後才能評價。", Locale: uitext.ZhTW}
 }
 
+func ReasonOrderStatusInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This order is not in a state that allows this action. Please refresh and try again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這張訂單目前的狀態無法執行這個操作，請重新整理後再試。", Locale: uitext.ZhTW}
+}
+
 func ReasonOutOfStock(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -677,6 +685,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonInsufficientStock(l, ReasonInsufficientStockArgs{AvailableQuantity: p0}), true
 	case "ORDER_NOT_REVIEWABLE":
 		return ReasonOrderNotReviewable(l), true
+	case "ORDER_STATUS_INVALID":
+		return ReasonOrderStatusInvalid(l), true
 	case "OUT_OF_STOCK":
 		return ReasonOutOfStock(l), true
 	case "PAYMENT_AMOUNT_TOO_SMALL":

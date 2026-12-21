@@ -7,7 +7,7 @@ ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().pare
 DESIGN = (
     Path(sys.argv[2])
     if len(sys.argv) > 2
-    else ROOT.parents[1] / "modules" / "ordering.md"
+    else ROOT.parents[1] / "modules" / "ordering"
 )
 DEST_HEADERS = ("建議去向", "新模組去向")
 
@@ -61,7 +61,10 @@ def collect():
 
 
 def design_rows():
-    text = DESIGN.read_text(encoding="utf-8")
+    if DESIGN.is_dir():
+        text = "\n".join(f.read_text(encoding="utf-8") for f in sorted(DESIGN.glob("*.md")))
+    else:
+        text = DESIGN.read_text(encoding="utf-8")
     out = []
     header = None
     for ln in text.splitlines():

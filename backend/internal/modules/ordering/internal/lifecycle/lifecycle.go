@@ -6,14 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
-	"math/big"
 	"slices"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
@@ -250,7 +247,7 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 						return err
 					}
 				}
-				due, ok := handlingDue(cal, paidAt, int(row.HandlingDays))
+				due, ok := model.BusinessDayEnd(cal, paidAt, int(row.HandlingDays))
 				if !ok {
 					return fmt.Errorf("ordering: calendar does not cover handling days for paid order %s", po.OrderNo)
 				}
@@ -490,7 +487,7 @@ func (s *Service) loadCancelCandidates(ctx context.Context, target cancelTarget)
 		if ir.SkuID == nil {
 			continue
 		}
-		qty, err := numericToInt32(ir.Quantity)
+		qty, err := model.QuantityToInt32(ir.Quantity)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -597,42 +594,9 @@ func reasonForCandidate(c pendingCandidate, baseReason model.CancellationReason,
 		return model.CancelReasonCheckoutGroupCancelled
 	case model.CancelReasonCheckoutGroupCancelled:
 		return model.CancelReasonCheckoutGroupCancelled
+	case model.CancelReasonHandlingOverdue:
+		return model.CancelReasonHandlingOverdue
 	default:
 		return baseReason
 	}
-}
-
-func handlingDue(cal *bizcalendar.Calendar, from time.Time, handlingDays int) (time.Time, bool) {
-	if handlingDays <= 0 {
-		_, ok := cal.IsBusinessDay(from)
-		return from, ok
-	}
-	return cal.AddBusinessDays(from, handlingDays)
-}
-
-func numericToInt32(n pgtype.Numeric) (int32, error) {
-	if !n.Valid || n.NaN || n.InfinityModifier != pgtype.Finite || n.Int == nil {
-		return 0, errors.New("ordering: invalid catalog item quantity")
-	}
-	v := new(big.Int).Set(n.Int)
-	switch {
-	case n.Exp > 0:
-		mul := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(n.Exp)), nil)
-		v.Mul(v, mul)
-	case n.Exp < 0:
-		div := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(-n.Exp)), nil)
-		rem := new(big.Int)
-		v.QuoRem(v, div, rem)
-		if rem.Sign() != 0 {
-			return 0, errors.New("ordering: fractional catalog item quantity")
-		}
-	}
-	if !v.IsInt64() {
-		return 0, errors.New("ordering: catalog item quantity overflow")
-	}
-	i64 := v.Int64()
-	if i64 <= 0 || i64 > math.MaxInt32 {
-		return 0, fmt.Errorf("ordering: catalog item quantity out of range: %d", i64)
-	}
-	return int32(i64), nil
 }

@@ -1070,6 +1070,56 @@ func (t Text) NotificationNotificationChannel(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingCarrier(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "BLACK_CAT":
+			return "Black Cat", true
+		case "HSINCHU_LOGISTICS":
+			return "Hsinchu Logistics", true
+		case "CHUNGHWA_POST":
+			return "Chunghwa Post", true
+		case "KERRY_TJ_LOGISTICS":
+			return "Kerry TJ Logistics", true
+		case "ECAN":
+			return "Ecan", true
+		case "SEVEN_ELEVEN":
+			return "7-ELEVEN pickup", true
+		case "FAMILY_MART":
+			return "FamilyMart pickup", true
+		case "HILIFE":
+			return "Hi-Life", true
+		case "OK_MART":
+			return "OK Mart", true
+		case "OTHER":
+			return "Other", true
+		}
+	}
+	switch v {
+	case "BLACK_CAT":
+		return "黑貓宅急便", true
+	case "HSINCHU_LOGISTICS":
+		return "新竹物流", true
+	case "CHUNGHWA_POST":
+		return "中華郵政", true
+	case "KERRY_TJ_LOGISTICS":
+		return "嘉里大榮", true
+	case "ECAN":
+		return "宅配通", true
+	case "SEVEN_ELEVEN":
+		return "7-11 交貨便", true
+	case "FAMILY_MART":
+		return "全家店到店", true
+	case "HILIFE":
+		return "萊爾富", true
+	case "OK_MART":
+		return "OK 超商", true
+	case "OTHER":
+		return "其他", true
+	}
+	return "", false
+}
+
 func (t Text) OrderingOrderStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {

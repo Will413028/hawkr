@@ -5,14 +5,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"math/big"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -297,7 +295,7 @@ func TestWorkerRunJobLogsDiscardedOnlyOnFinalAttempt(t *testing.T) {
 		JobRow: &rivertype.JobRow{ID: 42, Attempt: 6, MaxAttempts: 7},
 		Args:   ClosePaymentArgs{OrderNo: "O-1"},
 	}
-	if err := runJob(context.Background(), logger, jobRetry, func() error { return boom }); !errors.Is(err, boom) {
+	if err := RunJob(context.Background(), logger, jobRetry, func() error { return boom }); !errors.Is(err, boom) {
 		t.Fatalf("err = %v", err)
 	}
 	if logBuf.Len() != 0 {
@@ -308,18 +306,10 @@ func TestWorkerRunJobLogsDiscardedOnlyOnFinalAttempt(t *testing.T) {
 		JobRow: &rivertype.JobRow{ID: 42, Attempt: 7, MaxAttempts: 7},
 		Args:   ClosePaymentArgs{OrderNo: "O-1"},
 	}
-	if err := runJob(context.Background(), logger, jobFinal, func() error { return boom }); !errors.Is(err, boom) {
+	if err := RunJob(context.Background(), logger, jobFinal, func() error { return boom }); !errors.Is(err, boom) {
 		t.Fatalf("err = %v", err)
 	}
 	if !strings.Contains(logBuf.String(), "ordering.job_discarded") || !strings.Contains(logBuf.String(), KindClosePayment) {
 		t.Fatalf("expected ordering.job_discarded structured log, got %s", logBuf.String())
-	}
-}
-
-func TestNumericToInt32HandlesPostgresNumericScale(t *testing.T) {
-	t.Parallel()
-	got, err := numericToInt32(pgtype.Numeric{Int: big.NewInt(30000), Exp: -4, Valid: true})
-	if err != nil || got != 3 {
-		t.Fatalf("got = %d, err = %v, want 3", got, err)
 	}
 }

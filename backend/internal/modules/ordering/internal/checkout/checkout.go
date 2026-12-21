@@ -335,7 +335,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 	if !exactStoreSelectionMatch(prepared.stores, selMap) {
 		return model.ConfirmCheckoutResult{}, apperr.InvalidInputOn([]string{"store_selections"}, "%s", text.OrderingStoreSelectionMismatch(l))
 	}
-	_, _, maxHandlingDays, err := s.quoteAllAndMatch(ctx, prepared.currency, prepared.stores, normIn.Destination, selMap)
+	_, _, maxHandlingDays, maxTransitDays, err := s.quoteAllAndMatch(ctx, prepared.currency, prepared.stores, normIn.Destination, selMap)
 	if err != nil {
 		return model.ConfirmCheckoutResult{}, err
 	}
@@ -345,7 +345,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 	if err != nil {
 		return model.ConfirmCheckoutResult{}, err
 	}
-	if !calendarCovers(cal, paymentDueAt, int(maxHandlingDays)) {
+	if !calendarCovers(cal, paymentDueAt, int(maxHandlingDays), int(maxTransitDays)) {
 		return model.ConfirmCheckoutResult{}, apperr.FailedPrecondition("calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
 	}
 
@@ -401,11 +401,11 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 		if preparedTx.currency != prepared.currency || !exactStoreSelectionMatch(preparedTx.stores, selMap) {
 			return apperr.FailedPrecondition("checkout store or currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
 		}
-		quotesTx, optsTx, maxHandlingDaysTx, err := s.quoteAllAndMatch(ctx, preparedTx.currency, preparedTx.stores, normIn.Destination, selMap)
+		quotesTx, optsTx, maxHandlingDaysTx, maxTransitDaysTx, err := s.quoteAllAndMatch(ctx, preparedTx.currency, preparedTx.stores, normIn.Destination, selMap)
 		if err != nil {
 			return err
 		}
-		if !calendarCovers(cal, paymentDueAt, int(maxHandlingDaysTx)) {
+		if !calendarCovers(cal, paymentDueAt, int(maxHandlingDaysTx), int(maxTransitDaysTx)) {
 			return apperr.FailedPrecondition("calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
 		}
 
@@ -462,7 +462,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 				if payable == 0 {
 					status = model.StatusPaid
 					paidAt = &now
-					due, ok := handlingDue(cal, now, int(quoteTx.HandlingDays))
+					due, ok := model.BusinessDayEnd(cal, now, int(quoteTx.HandlingDays))
 					if !ok {
 						return apperr.FailedPrecondition("calendar does not cover handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
 					}
@@ -628,22 +628,24 @@ func exactStoreSelectionMatch(stores []preparedStore, selMap map[int64]model.Con
 	return true
 }
 
-func (s *Service) quoteAllAndMatch(ctx context.Context, currency string, stores []preparedStore, dest postaladdr.Address, selMap map[int64]model.ConfirmStoreSelection) ([]seller.ShippingQuote, []seller.ShippingOptionQuote, int32, error) {
+func (s *Service) quoteAllAndMatch(ctx context.Context, currency string, stores []preparedStore, dest postaladdr.Address, selMap map[int64]model.ConfirmStoreSelection) ([]seller.ShippingQuote, []seller.ShippingOptionQuote, int32, int32, error) {
 	quotes := make([]seller.ShippingQuote, len(stores))
 	opts := make([]seller.ShippingOptionQuote, len(stores))
-	var maxHandlingDays int32
+	var maxHandlingDays, maxTransitDays int32
 	for i, ps := range stores {
 		q, opt, err := s.quoteAndMatch(ctx, currency, ps, dest, selMap[ps.storeID])
 		if err != nil {
-			return nil, nil, 0, err
+			return nil, nil, 0, 0, err
 		}
 		quotes[i] = q
 		opts[i] = opt
 		if q.HandlingDays > maxHandlingDays {
 			maxHandlingDays = q.HandlingDays
 		}
+		_, transitMax := transitRange(opt.Profiles)
+		maxTransitDays = max(maxTransitDays, transitMax)
 	}
-	return quotes, opts, maxHandlingDays, nil
+	return quotes, opts, maxHandlingDays, maxTransitDays, nil
 }
 
 func (s *Service) handleExistingCheckout(ctx context.Context, existing store.OrderingCheckout, reqHash []byte) (model.ConfirmCheckoutResult, error) {
@@ -1019,17 +1021,8 @@ func mapCouponReason(r coupon.Reason) error {
 	return apperr.FailedPrecondition("voucher cannot be applied to this checkout").WithReason(apperr.ReasonCheckoutVoucherUnavailable)
 }
 
-func calendarCovers(cal *bizcalendar.Calendar, from time.Time, handlingDays int) bool {
-	_, ok := handlingDue(cal, from, handlingDays)
-	return ok
-}
-
-func handlingDue(cal *bizcalendar.Calendar, from time.Time, handlingDays int) (time.Time, bool) {
-	if handlingDays <= 0 {
-		_, ok := cal.IsBusinessDay(from)
-		return from, ok
-	}
-	return cal.AddBusinessDays(from, handlingDays)
+func calendarCovers(cal *bizcalendar.Calendar, from time.Time, handlingDays, transitDaysMax int) bool {
+	return model.CompletionCovered(cal, from, handlingDays, transitDaysMax)
 }
 
 func lineTwo(lines []string) *string {

@@ -22,6 +22,12 @@ import (
 type Module interface {
 	PreviewCheckout(ctx context.Context, in modordering.PreviewCheckoutInput) (modordering.PreviewCheckoutResult, error)
 	ConfirmCheckout(ctx context.Context, in modordering.ConfirmCheckoutInput) (modordering.ConfirmCheckoutResult, error)
+	ShipOrder(ctx context.Context, in modordering.ShipOrderInput) (modordering.ShipOrderResult, error)
+	ConfirmReceipt(ctx context.Context, buyerID int64, orderNo string) (modordering.ConfirmReceiptResult, error)
+}
+
+type ActingStores interface {
+	ActingStore(ctx context.Context, accountID int64, c seller.Capability) (seller.Store, error)
 }
 
 type StoreCards interface {
@@ -32,12 +38,13 @@ type App struct {
 	m      Module
 	buyers rpc.BuyerLookup
 	cards  StoreCards
+	stores ActingStores
 	images rpc.Images
 }
 
 var _ orderingv1alpha1connect.OrderingAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, images rpc.Images) (*App, error) {
+func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, stores ActingStores, images rpc.Images) (*App, error) {
 	switch {
 	case m == nil:
 		return nil, fmt.Errorf("httpapi/ordering：需要 ordering 模組")
@@ -45,8 +52,10 @@ func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, images rpc.Image
 		return nil, fmt.Errorf("httpapi/ordering：需要 BuyerLookup")
 	case cards == nil:
 		return nil, fmt.Errorf("httpapi/ordering：需要 StoreCards")
+	case stores == nil:
+		return nil, fmt.Errorf("httpapi/ordering：需要賣家的店家來源")
 	}
-	return &App{m: m, buyers: buyers, cards: cards, images: images}, nil
+	return &App{m: m, buyers: buyers, cards: cards, stores: stores, images: images}, nil
 }
 
 var (
@@ -128,6 +137,60 @@ func (h *App) ConfirmCheckout(ctx context.Context, req *connect.Request[pb.Confi
 		return nil, err
 	}
 	return connect.NewResponse(out), nil
+}
+
+var (
+	shipPaths = rpc.FieldPaths{
+		"order_no":     "order_no",
+		"carrier":      "carrier",
+		"carrier_name": "carrier_name",
+		"tracking_no":  "tracking_no",
+	}
+	receiptPaths = rpc.FieldPaths{"order_no": "order_no"}
+)
+
+func (h *App) ShipOrder(ctx context.Context, req *connect.Request[pb.ShipOrderRequest]) (*connect.Response[pb.ShipOrderResponse], error) {
+	p, err := rpc.RequireAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderFulfill)
+	if err != nil {
+		return nil, err
+	}
+	res, err := h.m.ShipOrder(ctx, modordering.ShipOrderInput{
+		StoreID:     st.StoreID,
+		OrderNo:     req.Msg.GetOrderNo(),
+		Carrier:     fromCarrier(req.Msg.GetCarrier()),
+		CarrierName: req.Msg.GetCarrierName(),
+		TrackingNo:  req.Msg.GetTrackingNo(),
+	})
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, shipPaths)
+	}
+	return connect.NewResponse(&pb.ShipOrderResponse{
+		OrderNo:         res.OrderNo,
+		Status:          toOrderStatus(res.Status),
+		ShippedAt:       timestamppb.New(res.ShippedAt),
+		CompletionDueAt: timestamppb.New(res.CompletionDueAt),
+	}), nil
+}
+
+func (h *App) ConfirmReceipt(ctx context.Context, req *connect.Request[pb.ConfirmReceiptRequest]) (*connect.Response[pb.ConfirmReceiptResponse], error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := h.m.ConfirmReceipt(ctx, o.BuyerID, req.Msg.GetOrderNo())
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, receiptPaths)
+	}
+	return connect.NewResponse(&pb.ConfirmReceiptResponse{
+		OrderNo:            res.OrderNo,
+		Status:             toOrderStatus(res.Status),
+		ReceiptConfirmedAt: timestamppb.New(res.ReceiptConfirmedAt),
+		CompletionDueAt:    timestamppb.New(res.CompletionDueAt),
+	}), nil
 }
 
 func buildPreviewInput(o modordering.Owner, msg *pb.PreviewCheckoutRequest) (modordering.PreviewCheckoutInput, error) {
@@ -337,6 +400,21 @@ func toConfirmResponse(res modordering.ConfirmCheckoutResult) (*pb.ConfirmChecko
 	}
 	return out, nil
 }
+
+var carriers = map[pb.Carrier]modordering.Carrier{
+	pb.Carrier_CARRIER_BLACK_CAT:          modordering.CarrierBlackCat,
+	pb.Carrier_CARRIER_HSINCHU_LOGISTICS:  modordering.CarrierHsinchuLogistics,
+	pb.Carrier_CARRIER_CHUNGHWA_POST:      modordering.CarrierChunghwaPost,
+	pb.Carrier_CARRIER_KERRY_TJ_LOGISTICS: modordering.CarrierKerryTJLogistics,
+	pb.Carrier_CARRIER_ECAN:               modordering.CarrierEcan,
+	pb.Carrier_CARRIER_SEVEN_ELEVEN:       modordering.CarrierSevenEleven,
+	pb.Carrier_CARRIER_FAMILY_MART:        modordering.CarrierFamilyMart,
+	pb.Carrier_CARRIER_HILIFE:             modordering.CarrierHiLife,
+	pb.Carrier_CARRIER_OK_MART:            modordering.CarrierOKMart,
+	pb.Carrier_CARRIER_OTHER:              modordering.CarrierOther,
+}
+
+func fromCarrier(c pb.Carrier) modordering.Carrier { return carriers[c] }
 
 func toOrderStatus(s modordering.Status) pb.OrderStatus {
 	switch s {

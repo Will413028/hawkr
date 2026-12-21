@@ -88,6 +88,14 @@ glob = "backend/internal/modules/payment/internal/*/AGENTS.md"
 spec = "backend/docs/modules/payment/*.md"
 
 [[rules.R3c.specs]]
+glob = "backend/internal/modules/ordering/AGENTS.md"
+spec = "backend/docs/modules/ordering/*.md"
+
+[[rules.R3c.specs]]
+glob = "backend/internal/modules/ordering/internal/*/AGENTS.md"
+spec = "backend/docs/modules/ordering/*.md"
+
+[[rules.R3c.specs]]
 glob = "backend/internal/modules/*/AGENTS.md"
 spec = "backend/docs/modules/{1}.md"
 

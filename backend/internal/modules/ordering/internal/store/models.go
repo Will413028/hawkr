@@ -143,6 +143,7 @@ type OrderingShipment struct {
 	ID          uuid.UUID
 	OrderID     uuid.UUID
 	CarrierCode string
+	CarrierName *string
 	TrackingNo  string
 	ShippedAt   time.Time
 }

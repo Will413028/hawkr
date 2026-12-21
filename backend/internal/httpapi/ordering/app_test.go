@@ -25,12 +25,42 @@ import (
 )
 
 type fakeModule struct {
-	previewIn  *modordering.PreviewCheckoutInput
-	previewRes modordering.PreviewCheckoutResult
-	previewErr error
-	confirmIn  *modordering.ConfirmCheckoutInput
-	confirmRes modordering.ConfirmCheckoutResult
-	confirmErr error
+	previewIn    *modordering.PreviewCheckoutInput
+	previewRes   modordering.PreviewCheckoutResult
+	previewErr   error
+	confirmIn    *modordering.ConfirmCheckoutInput
+	confirmRes   modordering.ConfirmCheckoutResult
+	confirmErr   error
+	shipIn       *modordering.ShipOrderInput
+	shipRes      modordering.ShipOrderResult
+	shipErr      error
+	receiptBuyer int64
+	receiptNo    string
+	receiptRes   modordering.ConfirmReceiptResult
+	receiptErr   error
+}
+
+func (m *fakeModule) ShipOrder(_ context.Context, in modordering.ShipOrderInput) (modordering.ShipOrderResult, error) {
+	m.shipIn = &in
+	return m.shipRes, m.shipErr
+}
+
+func (m *fakeModule) ConfirmReceipt(_ context.Context, buyerID int64, orderNo string) (modordering.ConfirmReceiptResult, error) {
+	m.receiptBuyer, m.receiptNo = buyerID, orderNo
+	return m.receiptRes, m.receiptErr
+}
+
+type fakeActing struct {
+	storeID  int64
+	err      error
+	asked    seller.Capability
+	accounts []int64
+}
+
+func (a *fakeActing) ActingStore(_ context.Context, accountID int64, c seller.Capability) (seller.Store, error) {
+	a.asked = c
+	a.accounts = append(a.accounts, accountID)
+	return seller.Store{StoreID: a.storeID}, a.err
 }
 
 func (m *fakeModule) PreviewCheckout(_ context.Context, in modordering.PreviewCheckoutInput) (modordering.PreviewCheckoutResult, error) {
@@ -76,11 +106,16 @@ func accountCtx(id int64) context.Context {
 
 func newTestApp(t *testing.T, m *fakeModule, cards *fakeCards) *App {
 	t.Helper()
+	return newTestAppWithActing(t, m, cards, &fakeActing{storeID: 700})
+}
+
+func newTestAppWithActing(t *testing.T, m *fakeModule, cards *fakeCards, acting *fakeActing) *App {
+	t.Helper()
 	images, err := rpc.NewImages("https://img.example")
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewApp(m, fakeBuyers{5: 50}, cards, images)
+	h, err := NewApp(m, fakeBuyers{5: 50}, cards, acting, images)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,6 +170,8 @@ func TestProtoIdempotencyLevels(t *testing.T) {
 	want := map[protoreflect.Name]descriptorpb.MethodOptions_IdempotencyLevel{
 		"PreviewCheckout": descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
 		"ConfirmCheckout": descriptorpb.MethodOptions_IDEMPOTENT,
+		"ShipOrder":       descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
+		"ConfirmReceipt":  descriptorpb.MethodOptions_IDEMPOTENT,
 	}
 	methods := pb.File_hawkr_ordering_v1alpha1_ordering_proto.Services().ByName("OrderingAppService").Methods()
 	if methods.Len() != len(want) {
@@ -309,5 +346,75 @@ func TestCheckoutRejectsUnauthenticatedAndMapsFieldViolations(t *testing.T) {
 	}))
 	if paths := fieldViolationPaths(t, err); !slices.Equal(paths, []string{"destination.postal_code"}) {
 		t.Fatalf("expected destination.postal_code violation, got %v (%v)", paths, err)
+	}
+}
+
+func TestShipOrderResolvesActingStoreWithFulfillCapabilityAndMapsResult(t *testing.T) {
+	t.Parallel()
+	shipped := time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)
+	m := &fakeModule{shipRes: modordering.ShipOrderResult{OrderNo: "O1", Status: modordering.StatusShipped, ShippedAt: shipped, CompletionDueAt: shipped.Add(14 * 24 * time.Hour)}}
+	acting := &fakeActing{storeID: 700}
+	h := newTestAppWithActing(t, m, &fakeCards{}, acting)
+	resp, err := h.ShipOrder(accountCtx(5), connect.NewRequest(&pb.ShipOrderRequest{OrderNo: "O1", Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "T1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if acting.asked != seller.CapOrderFulfill || m.shipIn == nil || m.shipIn.StoreID != 700 || m.shipIn.Carrier != modordering.CarrierBlackCat || m.shipIn.TrackingNo != "T1" {
+		t.Fatalf("acting=%v shipIn=%+v", acting.asked, m.shipIn)
+	}
+	if resp.Msg.GetStatus() != pb.OrderStatus_ORDER_STATUS_SHIPPED || !resp.Msg.GetCompletionDueAt().AsTime().Equal(shipped.Add(14*24*time.Hour)) {
+		t.Fatalf("resp = %+v", resp.Msg)
+	}
+}
+
+func TestShipOrderRejectsWhenActingStoreFailsAndSkipsModule(t *testing.T) {
+	t.Parallel()
+	m := &fakeModule{}
+	h := newTestAppWithActing(t, m, &fakeCards{}, &fakeActing{err: apperr.PermissionDenied("no")})
+	if _, err := h.ShipOrder(accountCtx(5), connect.NewRequest(&pb.ShipOrderRequest{OrderNo: "O1", Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "T1"})); err == nil {
+		t.Fatal("expected error")
+	}
+	if m.shipIn != nil {
+		t.Fatal("module must not be called")
+	}
+}
+
+func TestConfirmReceiptUsesCurrentBuyer(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)
+	m := &fakeModule{receiptRes: modordering.ConfirmReceiptResult{OrderNo: "O1", Status: modordering.StatusShipped, ReceiptConfirmedAt: at, CompletionDueAt: at.Add(7 * 24 * time.Hour)}}
+	h := newTestApp(t, m, &fakeCards{})
+	resp, err := h.ConfirmReceipt(accountCtx(5), connect.NewRequest(&pb.ConfirmReceiptRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.receiptBuyer != 50 || m.receiptNo != "O1" {
+		t.Fatalf("buyer=%d no=%q", m.receiptBuyer, m.receiptNo)
+	}
+	if !resp.Msg.GetCompletionDueAt().AsTime().Equal(at.Add(7 * 24 * time.Hour)) {
+		t.Fatalf("resp = %+v", resp.Msg)
+	}
+}
+
+func TestEveryDeclaredCarrierMapsToAModuleCarrier(t *testing.T) {
+	t.Parallel()
+	values := pb.Carrier(0).Descriptor().Values()
+	seen := map[modordering.Carrier]bool{}
+	for i := range values.Len() {
+		n := pb.Carrier(values.Get(i).Number())
+		if n == pb.Carrier_CARRIER_UNSPECIFIED {
+			if fromCarrier(n).Valid() {
+				t.Fatal("UNSPECIFIED must not map to a valid carrier")
+			}
+			continue
+		}
+		c := fromCarrier(n)
+		if !c.Valid() || seen[c] {
+			t.Fatalf("%v maps to %q (valid=%v, duplicate=%v)", n, c, c.Valid(), seen[c])
+		}
+		seen[c] = true
+	}
+	if len(seen) != len(modordering.Carriers) {
+		t.Fatalf("proto declares %d carriers, module %d", len(seen), len(modordering.Carriers))
 	}
 }

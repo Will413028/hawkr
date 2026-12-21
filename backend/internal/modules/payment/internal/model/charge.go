@@ -121,6 +121,8 @@ type PaymentOrder struct {
 	StoreID  int64
 	Amount   int64
 	Currency string
+
+	ReleasedAt *time.Time
 }
 
 type Payment struct {

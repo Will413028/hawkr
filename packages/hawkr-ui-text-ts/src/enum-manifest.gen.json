@@ -666,6 +666,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.ordering.v1alpha1.Carrier",
+      "tsName": "Carrier",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.ordering.v1alpha1.OrderStatus",
       "tsName": "OrderStatus",
       "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
