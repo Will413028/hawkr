@@ -31,6 +31,14 @@ const hideTarget = "00000000-0000-7000-8000-000000000001"
 
 var sellerEpoch = time.Date(2026, 10, 29, 0, 0, 0, 0, time.UTC)
 
+var orderingOrderTrimExtra = map[string]any{
+	"source_kind":              "CATALOG",
+	"checkout_id":              hideTarget,
+	"shipping_option_handle":   "1",
+	"shipping_option_name":     "宅配",
+	"shipping_option_combined": false,
+}
+
 var trimmedColumns = []trimmedColumn{
 	{table: "bizcalendar.days", column: "note", constraint: "days_note_check"},
 	{table: "identity.admin_role_events", column: "reason", constraint: "admin_role_events_reason_check"},
@@ -114,9 +122,9 @@ var trimmedColumns = []trimmedColumn{
 		extra: map[string]any{"write_closed_reason": "DECLINED", "write_closed_at": sellerEpoch}},
 	{table: "procurement.agent_run_inputs", column: "buyer_message", constraint: "agent_run_inputs_message_check"},
 	{table: "procurement.agent_run_inputs", column: "option_id", constraint: "agent_run_inputs_option_check"},
-	{table: "ordering.orders", column: "receiver_name", constraint: "orders_receiver_name_check"},
-	{table: "ordering.orders", column: "receiver_phone", constraint: "orders_receiver_phone_check"},
-	{table: "ordering.orders", column: "buyer_note", constraint: "orders_buyer_note_check"},
+	{table: "ordering.orders", column: "receiver_name", constraint: "orders_receiver_name_check", extra: orderingOrderTrimExtra},
+	{table: "ordering.orders", column: "receiver_phone", constraint: "orders_receiver_phone_check", extra: orderingOrderTrimExtra},
+	{table: "ordering.orders", column: "buyer_note", constraint: "orders_buyer_note_check", extra: orderingOrderTrimExtra},
 }
 
 func TestTrimmedTextChecksUseTheCanonicalPattern(t *testing.T) {

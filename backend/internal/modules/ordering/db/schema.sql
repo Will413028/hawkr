@@ -59,8 +59,8 @@ CREATE TABLE ordering.orders (
     CONSTRAINT orders_order_no_check CHECK (char_length(order_no) BETWEEN 1 AND 64),
     CONSTRAINT orders_buyer_store_check CHECK (buyer_id > 0 AND store_id > 0),
     CONSTRAINT orders_amounts_check CHECK (items_subtotal >= 0 AND shipping_fee >= 0 AND discount_amount >= 0 AND payable_amount >= 0),
-    CONSTRAINT orders_receiver_name_check CHECK (char_length(receiver_name) BETWEEN 1 AND 100 AND receiver_name !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT orders_receiver_phone_check CHECK (char_length(receiver_phone) BETWEEN 1 AND 50 AND receiver_phone !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT orders_receiver_name_check CHECK (char_length(receiver_name) >= 1 AND char_length(receiver_name) <= 100 AND receiver_name !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT orders_receiver_phone_check CHECK (char_length(receiver_phone) >= 1 AND char_length(receiver_phone) <= 50 AND receiver_phone !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT orders_buyer_note_check CHECK (char_length(buyer_note) <= 500 AND buyer_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT orders_region_code_check CHECK (region_code ~ '^[A-Z]{2}$'),
     CONSTRAINT orders_tw_address_check CHECK (region_code <> 'TW' OR (administrative_area ~ '^[0-9]{5}$' AND locality ~ '^[0-9]{8}$' AND left(locality, 5) = administrative_area AND postal_code ~ '^[0-9]{3}$')),
@@ -97,7 +97,7 @@ CREATE TABLE ordering.order_shipping_profiles (
     transit_days_min      INTEGER NOT NULL,
     transit_days_max      INTEGER NOT NULL,
     CONSTRAINT order_shipping_profiles_ids_check CHECK (profile_id > 0 AND profile_version >= 1 AND option_id > 0),
-    CONSTRAINT order_shipping_profiles_names_check CHECK (char_length(zone_name) BETWEEN 1 AND 50 AND char_length(option_name) BETWEEN 1 AND 50),
+    CONSTRAINT order_shipping_profiles_names_check CHECK (char_length(zone_name) >= 1 AND char_length(zone_name) <= 50 AND (char_length(option_name) >= 1 AND char_length(option_name) <= 50)),
     CONSTRAINT order_shipping_profiles_rate_kind_check CHECK (rate_kind IN ('FLAT', 'PER_ITEM')),
     CONSTRAINT order_shipping_profiles_fee_check CHECK (fee >= 0),
     CONSTRAINT order_shipping_profiles_days_check CHECK (handling_days >= 0 AND transit_days_min >= 0 AND transit_days_max >= transit_days_min)
@@ -115,7 +115,7 @@ CREATE TABLE ordering.order_items (
     quantity      NUMERIC(18, 4) NOT NULL,
     unit          TEXT           NOT NULL,
     line_total    BIGINT         NOT NULL,
-    CONSTRAINT order_items_title_check CHECK (char_length(product_title) BETWEEN 1 AND 255 AND char_length(sku_name) BETWEEN 1 AND 255),
+    CONSTRAINT order_items_title_check CHECK (char_length(product_title) >= 1 AND char_length(product_title) <= 255 AND (char_length(sku_name) >= 1 AND char_length(sku_name) <= 255)),
     CONSTRAINT order_items_quantity_check CHECK (quantity > 0),
     CONSTRAINT order_items_price_check CHECK (unit_price >= 0 AND line_total >= 0),
     CONSTRAINT order_items_unit_check CHECK (char_length(unit) BETWEEN 1 AND 32)
