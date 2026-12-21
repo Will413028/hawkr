@@ -862,7 +862,18 @@ func TestMultiStoreVoucherExcludesUnrelatedStores(t *testing.T) {
 	if err == nil {
 		t.Fatalf("ORD-B 未鎖定同券卻成功：%v", resB)
 	}
-	wantReason(t, err, coupon.ReasonVoucherLockedByOtherOrder)
+	wantReason(t, err, coupon.ReasonNotApplicableToStore)
+	if _, err := f.m.Lock(context.Background(), coupon.LockInput{
+		VoucherID:     v.ID,
+		BuyerID:       buyer1,
+		LockKey:       "checkout:other",
+		OrderCurrency: "TWD",
+		Orders:        []coupon.OrderShare{{OrderNo: "ORD-C", StoreID: storeA, Amount: 800}},
+	}); err == nil {
+		t.Fatal("同券已被另一個結帳鎖住，適用店家的 ORD-C 卻鎖定成功")
+	} else {
+		wantReason(t, err, coupon.ReasonVoucherLockedByOtherOrder)
+	}
 	v2 := f.claim(c, buyer2)
 	if _, err := f.m.Lock(context.Background(), coupon.LockInput{
 		VoucherID:     v2.ID,

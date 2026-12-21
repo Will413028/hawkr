@@ -594,7 +594,7 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 	}
 	f.setNow(ordA.PaymentDueAt.Add(-25 * time.Minute))
 
-	if err := events.Publish(ctx, f.bus, payment.PaymentChanged{
+	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
 		PaymentID: uuid.NewV7(),
 		Status:    payment.PaymentSucceeded,
 		Orders: []payment.PaymentOrderReceivable{
@@ -608,7 +608,7 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 		t.Fatalf("statuses after PaymentChanged = %s, %s", f.orderStatus(t, ordA.OrderNo), f.orderStatus(t, ordB.OrderNo))
 	}
 
-	if err := events.Publish(ctx, f.bus, payment.PaymentChanged{
+	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
 		PaymentID: uuid.NewV7(),
 		Status:    payment.PaymentSucceeded,
 		Orders:    []payment.PaymentOrderReceivable{{OrderNo: ordA.OrderNo, Amount: ordA.PayableAmount, Currency: "TWD"}},
@@ -622,7 +622,7 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 	if _, err := f.d.Pool().Exec(ctx, `UPDATE ordering.orders SET status = 'CANCELLED', cancelled_at = $1 WHERE order_no = $2`, f.now, ordB.OrderNo); err != nil {
 		t.Fatal(err)
 	}
-	if err := events.Publish(ctx, f.bus, payment.PaymentChanged{
+	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
 		PaymentID: uuid.NewV7(),
 		Status:    payment.PaymentSucceeded,
 		Orders:    []payment.PaymentOrderReceivable{{OrderNo: ordB.OrderNo, Amount: ordB.PayableAmount, Currency: "TWD"}},
@@ -781,7 +781,7 @@ func TestStep4StoreSuspendedCancelsCheckoutGroupAtomicallyWithLockOrder(t *testi
 		t.Fatal(err)
 	}
 
-	if err := events.Publish(ctx, f.bus, seller.StoreSuspended{
+	if err := publishInTx(ctx, f.d, f.bus, seller.StoreSuspended{
 		EventID:    uuid.NewV7(),
 		OccurredAt: f.now,
 		StoreID:    storeA,
@@ -827,4 +827,8 @@ func TestStep4ModulePeriodicJobsCount(t *testing.T) {
 	if len(jobs) != 2 {
 		t.Fatalf("len(PeriodicJobs()) = %d, want 2", len(jobs))
 	}
+}
+
+func publishInTx[E any](ctx context.Context, d *db.DB, bus *events.Bus, e E) error {
+	return d.InTx(ctx, func(ctx context.Context) error { return events.Publish(ctx, bus, e) })
 }
