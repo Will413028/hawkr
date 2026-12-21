@@ -72,3 +72,7 @@ Java order-service 與 aftersales-service 從零改寫成 ordering 模組（被�
 ## Followup
 
 - 完成後才發生的退款（晚確認、運送超過 7 天、chargeback）走 `CreatePaymentRefund`＋`ReversePaymentTransfer`；賣家餘額不足時沒有處理流程，記在計畫「延後」。
+
+## 修訂（2026-12-21）
+
+D5、D6 的「未確認收貨時出貨後 14 天完成」改為 max(出貨＋`transit_days_max`＋7 天, 出貨＋14 天)，以符合消保法第 19 條自收受起算的 7 天。原決策段保留歷史。新決策見 `docs/adr/2026-12-21-ordering-lifecycle-notifications-and-completion-deadline.md`（D38）。
