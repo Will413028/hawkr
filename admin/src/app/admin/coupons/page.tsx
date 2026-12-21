@@ -564,7 +564,11 @@ export default function CouponsPage() {
 														couponVoucherOrigin(voucher.origin),
 													)}
 												</td>
-												<td>{voucher.orderNo ?? "—"}</td>
+												<td>
+													{voucher.orderNos.length > 0
+														? voucher.orderNos.join(", ")
+														: "—"}
+												</td>
 												<td>{voucherTime(voucher)}</td>
 												<td>
 													{voucher.status === VoucherStatus.AVAILABLE ||

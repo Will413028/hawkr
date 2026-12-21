@@ -139,3 +139,48 @@ func TestInsertWithOrderNoValidatesInputs(t *testing.T) {
 		t.Fatal("expected error for nil insert")
 	}
 }
+
+func TestInsertWithOrderNosGeneratesUniqueBatchAndRetriesOnConflict(t *testing.T) {
+	t.Parallel()
+	runner := &fakeSavepointRunner{}
+	candidates := []string{
+		"O000000000001", "O000000000001", "O000000000002",
+		"O000000000003", "O000000000004",
+	}
+	idx := 0
+	gen := func() (string, error) {
+		c := candidates[idx]
+		idx++
+		return c, nil
+	}
+	var batches [][]string
+	got, err := InsertWithOrderNos(context.Background(), runner, 3, 2, gen, func(_ context.Context, orderNos []string) error {
+		batches = append(batches, append([]string(nil), orderNos...))
+		if len(batches) == 1 {
+			return &pgconn.PgError{Code: "23505", ConstraintName: orderNoConstraint}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("InsertWithOrderNos() error = %v", err)
+	}
+	if len(got) != 2 || got[0] != "O000000000003" || got[1] != "O000000000004" {
+		t.Fatalf("got = %v, want [O000000000003 O000000000004]", got)
+	}
+	if runner.calls != 2 || len(batches) != 2 {
+		t.Fatalf("savepoint calls = %d, batches = %d, want 2", runner.calls, len(batches))
+	}
+	if batches[0][0] != "O000000000001" || batches[0][1] != "O000000000002" {
+		t.Fatalf("first batch skipped local dup wrong: %v", batches[0])
+	}
+}
+
+func TestInsertWithOrderNosRejectsNonPositiveCount(t *testing.T) {
+	t.Parallel()
+	runner := &fakeSavepointRunner{}
+	gen := func() (string, error) { return "O000000000001", nil }
+	ins := func(context.Context, []string) error { return nil }
+	if _, err := InsertWithOrderNos(context.Background(), runner, 3, 0, gen, ins); err == nil {
+		t.Fatal("expected error for count=0")
+	}
+}

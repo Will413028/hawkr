@@ -1,0 +1,85 @@
+{
+  "mutants": [
+    {
+      "id": "coupon-allocate-not-proportional",
+      "stack": "go",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "\t\thi, lo := bits.Mul64(uint64(totalDiscount), uint64(o.Amount)) //nolint:gosec // totalDiscount >= 0 且 o.Amount > 0\n\t\tq, rem := bits.Div64(hi, lo, uint64(totalAmount))             //nolint:gosec // totalAmount > 0",
+      "new": "\t\t_ = o.Amount\n\t\t_ = totalAmount\n\t\thi, lo := bits.Mul64(uint64(totalDiscount), 1) //nolint:gosec // non-negative\n\t\tq, rem := bits.Div64(hi, lo, uint64(len(sorted))) //nolint:gosec // len(sorted) > 0",
+      "test": "internal/modules/coupon/internal/qualify ^TestAllocate",
+      "why": "平台券分攤不依各店小計比例，改成均分且不分配餘數，比例與最大餘數分攤測試要紅。"
+    },
+    {
+      "id": "ordering-payment-changed-skips-amount-check",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+      "old": "\t\t\t\tif po.Amount != row.PayableAmount || po.Currency != row.Currency {",
+      "new": "\t\t\t\tif false && (po.Amount != row.PayableAmount || po.Currency != row.Currency) {",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund$",
+      "why": "OnPaymentChanged(SUCCEEDED) 拿掉金額與幣別比對（D-3），實付與訂單應付不符仍把訂單轉成 PAID。"
+    },
+    {
+      "id": "ordering-timeout-cancel-skips-restore",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+      "old": "\t\t\t\tif c.sourceKind == string(model.SourceCatalog) && c.checkoutID != nil && len(itemsByOrder[c.id]) > 0 {",
+      "new": "\t\t\t\tif false && c.sourceKind == string(model.SourceCatalog) && c.checkoutID != nil && len(itemsByOrder[c.id]) > 0 {",
+      "test": "internal/modules/ordering ^TestStep4TimeoutBoundaryAndMixedZeroYuanGroupCancellation$",
+      "why": "付款逾時或停權群組取消時略過還庫存，測試要紅。"
+    },
+    {
+      "id": "ordering-payment-changed-skips-cancelled-refund",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+      "old": "\t\t\tcase model.StatusCancelled:\n\t\t\t\targs := SubmitRefundArgs{",
+      "new": "\t\t\tcase model.StatusCancelled:\n\t\t\t\tcontinue\n\t\t\t\targs := SubmitRefundArgs{",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund$",
+      "why": "已取消訂單收到 PAYMENT_SUCCEEDED 時不再入列自動退款（N10），測試要紅。"
+    },
+    {
+      "id": "ordering-payment-changed-refunds-paid",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+      "old": "\t\t\tcase model.StatusPaid, model.StatusShipped, model.StatusCompleted:\n\t\t\t\tcontinue",
+      "new": "\t\t\tcase model.StatusShipped, model.StatusCompleted:\n\t\t\t\tcontinue\n\t\t\tcase model.StatusPaid:\n\t\t\t\tfallthrough",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund$",
+      "why": "已付款訂單收到第二筆 PAYMENT_SUCCEEDED 時誤當成重複付款而入列自動退款，違反 D-4，測試要紅。"
+    },
+    {
+      "id": "ordering-worker-skips-job-discarded-log",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/jobs.go",
+      "old": "\tif err != nil && job.Attempt >= job.MaxAttempts {",
+      "new": "\tif false && err != nil && job.Attempt >= job.MaxAttempts {",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestWorkerRunJobLogsDiscardedOnlyOnFinalAttempt$",
+      "why": "River job 重試耗盡時不再寫出 ordering.job_discarded error log（N11），測試要紅。"
+    },
+    {
+      "id": "coupon-partial-release-returns-voucher",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "\t\tif remaining > 0 {",
+      "new": "\t\tif false && remaining > 0 {",
+      "test": "internal/modules/coupon ^TestMultiOrderRedeemAndReleaseSemantics$",
+      "why": "多店同券只釋放其中一張訂單且仍有其他進行中或已核銷訂單時，誤把券歸還或作廢，測試要紅。"
+    },
+    {
+      "id": "coupon-stale-lock-key-hurts-new-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "\t\tif cur.LockKey == nil || *cur.LockKey != vo.LockKey {\n\t\t\treturn nil\n\t\t}",
+      "new": "\t\tif false && (cur.LockKey == nil || *cur.LockKey != vo.LockKey) {\n\t\t\treturn nil\n\t\t}",
+      "test": "internal/modules/coupon ^TestMultiOrderRedeemAndReleaseSemantics$",
+      "why": "舊 lock_key 的 Release 不先核對券目前的 lock_key，讓舊結帳殘留重放誤傷新結帳鎖中的券，測試要紅。"
+    },
+    {
+      "id": "payment-create-skips-max-orders-cap",
+      "stack": "go",
+      "file": "backend/internal/modules/payment/internal/charge/service.go",
+      "old": "\tif len(in) > MaxPaymentOrders {",
+      "new": "\tif false && len(in) > MaxPaymentOrders {",
+      "test": "internal/modules/payment/internal/charge ^TestNormalizeOrderNosEnforcesMaxPaymentOrders$",
+      "why": "CreatePayment 的 normalizeOrderNos 拿掉 100 筆訂單上限檢查，測試要紅。"
+    }
+  ]
+}

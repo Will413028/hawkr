@@ -18,9 +18,6 @@
     "ordering.items_invalid": {
       "message": "Select between 1 and {max} items to check out."
     },
-    "ordering.multi_store_not_supported": {
-      "message": "Checkout currently supports one store at a time. Please check out separately."
-    },
     "ordering.own_store_item": {
       "message": "You cannot buy products from your own store."
     },

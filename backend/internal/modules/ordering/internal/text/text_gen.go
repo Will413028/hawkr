@@ -65,14 +65,6 @@ func OrderingItemsInvalid(l uitext.Locale, a OrderingItemsInvalidArgs) uitext.Me
 	return uitext.Message{Text: "請選擇 1 到 " + strconv.Itoa(a.Max) + " 個結帳商品規格。", Locale: uitext.ZhTW}
 }
 
-func OrderingMultiStoreNotSupported(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Checkout currently supports one store at a time. Please check out separately.", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "目前僅支援單一商店結帳，請分開結帳。", Locale: uitext.ZhTW}
-}
-
 func OrderingOwnStoreItem(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

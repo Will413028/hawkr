@@ -77,6 +77,8 @@ type Snapshot = account.Snapshot
 
 const ReasonClosed = account.ReasonClosed
 
+const MaxPaymentOrders = charge.MaxPaymentOrders
+
 type CapabilityState = account.CapabilityState
 
 const (

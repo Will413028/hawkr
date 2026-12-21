@@ -11,6 +11,7 @@
 package paymentv1alpha1
 
 import (
+	_ "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -709,12 +710,11 @@ func (PaymentAnomalyResolutionReason) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{11}
 }
 
-// Payment 是買家對一張訂單的付款（order_no 是請求的那張訂單）。
 type Payment struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	OrderNo string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	Status  PaymentStatus          `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.payment.v1alpha1.PaymentStatus" json:"status,omitempty"`
-	Amount  *money.Money           `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	OrderNos []string               `protobuf:"bytes,1,rep,name=order_nos,json=orderNos,proto3" json:"order_nos,omitempty"`
+	Status   PaymentStatus          `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.payment.v1alpha1.PaymentStatus" json:"status,omitempty"`
+	Amount   *money.Money           `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
 	// 入帳時間；沒有入帳時不設。
 	PaidTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=paid_time,json=paidTime,proto3" json:"paid_time,omitempty"`
 	// 完成付款所需的初始化資料；只有狀態 AWAITING_PAYMENT 且金流商還在等待付款時才有。
@@ -753,11 +753,11 @@ func (*Payment) Descriptor() ([]byte, []int) {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *Payment) GetOrderNo() string {
+func (x *Payment) GetOrderNos() []string {
 	if x != nil {
-		return x.OrderNo
+		return x.OrderNos
 	}
-	return ""
+	return nil
 }
 
 func (x *Payment) GetStatus() PaymentStatus {
@@ -911,9 +911,8 @@ func (x *StripePaymentSession) GetPublishableKey() string {
 }
 
 type CreatePaymentRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 要付款的訂單編號。
-	OrderNo       string `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderNos      []string               `protobuf:"bytes,1,rep,name=order_nos,json=orderNos,proto3" json:"order_nos,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -948,11 +947,11 @@ func (*CreatePaymentRequest) Descriptor() ([]byte, []int) {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *CreatePaymentRequest) GetOrderNo() string {
+func (x *CreatePaymentRequest) GetOrderNos() []string {
 	if x != nil {
-		return x.OrderNo
+		return x.OrderNos
 	}
-	return ""
+	return nil
 }
 
 type CreatePaymentResponse struct {
@@ -1091,9 +1090,9 @@ var File_hawkr_payment_v1alpha1_payment_proto protoreflect.FileDescriptor
 
 const file_hawkr_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\n" +
-	"$hawkr/payment/v1alpha1/payment.proto\x12\x16hawkr.payment.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\"\x8f\x02\n" +
-	"\aPayment\x12\x19\n" +
-	"\border_no\x18\x01 \x01(\tR\aorderNo\x12=\n" +
+	"$hawkr/payment/v1alpha1/payment.proto\x12\x16hawkr.payment.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\x1a\"hawkr/common/v1alpha1/limits.proto\"\x96\x02\n" +
+	"\aPayment\x12 \n" +
+	"\torder_nos\x18\x01 \x03(\tB\x03\xe0A\x03R\borderNos\x12=\n" +
 	"\x06status\x18\x02 \x01(\x0e2%.hawkr.payment.v1alpha1.PaymentStatusR\x06status\x12*\n" +
 	"\x06amount\x18\x03 \x01(\v2\x12.google.type.MoneyR\x06amount\x127\n" +
 	"\tpaid_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bpaidTime\x12E\n" +
@@ -1104,9 +1103,9 @@ const file_hawkr_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\bprovider\"d\n" +
 	"\x14StripePaymentSession\x12#\n" +
 	"\rclient_secret\x18\x01 \x01(\tR\fclientSecret\x12'\n" +
-	"\x0fpublishable_key\x18\x02 \x01(\tR\x0epublishableKey\"6\n" +
-	"\x14CreatePaymentRequest\x12\x1e\n" +
-	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x02R\aorderNo\"R\n" +
+	"\x0fpublishable_key\x18\x02 \x01(\tR\x0epublishableKey\">\n" +
+	"\x14CreatePaymentRequest\x12&\n" +
+	"\torder_nos\x18\x01 \x03(\tB\t\xe0A\x02\x92\xb5\x18\x02\bdR\borderNos\"R\n" +
 	"\x15CreatePaymentResponse\x129\n" +
 	"\apayment\x18\x01 \x01(\v2\x1f.hawkr.payment.v1alpha1.PaymentR\apayment\"3\n" +
 	"\x11GetPaymentRequest\x12\x1e\n" +

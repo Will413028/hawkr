@@ -106,7 +106,13 @@ func (f *fixture) claim(c coupon.Campaign, buyer int64) coupon.Voucher {
 
 func (f *fixture) lock(v coupon.Voucher, order string) {
 	f.t.Helper()
-	if _, err := f.m.Lock(context.Background(), coupon.LockInput{VoucherID: v.ID, BuyerID: v.BuyerID, OrderNo: order, StoreID: storeA, OrderCurrency: "TWD", OrderAmount: 1000}); err != nil {
+	if _, err := f.m.Lock(context.Background(), coupon.LockInput{
+		VoucherID:     v.ID,
+		BuyerID:       v.BuyerID,
+		LockKey:       order,
+		OrderCurrency: "TWD",
+		Orders:        []coupon.OrderShare{{OrderNo: order, StoreID: storeA, Amount: 1000}},
+	}); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -228,7 +234,7 @@ func TestReserveLocksTheBuyersVoucherForTheOrder(t *testing.T) {
 		t.Fatalf("別的訂單鎖已鎖住的券要失敗並說明原因：%+v", other)
 	}
 	requireNoKindPrefix(t, other.GetMessage())
-	if n := f.count("SELECT count(*) FROM coupon.coupon_vouchers WHERE order_no = 'ORDER-2'"); n != 0 {
+	if n := f.count("SELECT count(*) FROM coupon.voucher_orders WHERE order_no = 'ORDER-2' AND status IN ('LOCKED', 'REDEEMED')"); n != 0 {
 		t.Fatalf("別的訂單不可以持有這張券")
 	}
 }

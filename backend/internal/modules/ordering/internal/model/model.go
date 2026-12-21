@@ -133,6 +133,37 @@ type OrderPlaced struct {
 	PlacedAt      time.Time
 }
 
+type CancellationReason string
+
+const (
+	CancelReasonPaymentTimeout         CancellationReason = "PAYMENT_TIMEOUT"
+	CancelReasonStoreSuspended         CancellationReason = "STORE_SUSPENDED"
+	CancelReasonCheckoutGroupCancelled CancellationReason = "CHECKOUT_GROUP_CANCELLED"
+)
+
+type OrderPaid struct {
+	OrderID       uuid.UUID
+	OrderNo       string
+	CheckoutID    *uuid.UUID
+	BuyerID       int64
+	StoreID       int64
+	Currency      string
+	PayableAmount int64
+	PaidAt        time.Time
+	HandlingDueAt time.Time
+}
+
+type OrderCancelled struct {
+	OrderID     uuid.UUID
+	OrderNo     string
+	CheckoutID  *uuid.UUID
+	BuyerID     int64
+	StoreID     int64
+	Role        CancellationRole
+	ReasonCode  CancellationReason
+	CancelledAt time.Time
+}
+
 type Status string
 
 const (

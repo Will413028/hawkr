@@ -4,9 +4,10 @@ import { type PollResult, pollPayment } from "./poll";
 import { isSettled, paymentView } from "./state";
 
 export async function createPayment(
-	orderNo: string,
+	orderNos: string | string[],
 ): Promise<Payment | undefined> {
-	const res = await paymentAppClient().createPayment({ orderNo });
+	const list = Array.isArray(orderNos) ? orderNos : [orderNos];
+	const res = await paymentAppClient().createPayment({ orderNos: list });
 	return res.payment;
 }
 

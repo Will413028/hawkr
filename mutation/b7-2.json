@@ -67,10 +67,10 @@
    "id": "lock-order-conflict-mapping",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-   "old": "\tif isOrderNoConflict(err) {",
-   "new": "\tif false && isOrderNoConflict(err) {",
+   "old": "\t\t\t}); isActiveOrderConflict(err) {",
+   "new": "\t\t\t}); false && isActiveOrderConflict(err) {",
    "test": "internal/modules/coupon ^TestConcurrentLockOfTwoVouchersForOneOrder$",
-   "why": "拿掉 vouchers_order_no_key 唯一鍵衝突的對應：後到的 transaction 在 pg_locks 確認卡住、先到的 commit 後撞上唯一鍵，回 Internal 而不是 ORDER_HOLDS_ANOTHER_VOUCHER，時序是決定性的，測試每次都要紅。"
+   "why": "拿掉 voucher_orders_active_order 唯一鍵衝突的對應：後到的 transaction 在 pg_locks 確認卡住、先到的 commit 後撞上唯一鍵，回 Internal 而不是 ORDER_HOLDS_ANOTHER_VOUCHER，時序是決定性的，測試每次都要紅。"
   },
   {
    "id": "quota-counts-expired",
@@ -94,8 +94,8 @@
    "id": "lock-no-savepoint",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-   "old": "\ttx, ok := db.TxFrom(ctx)\n\tif !ok {\n\t\treturn store.New(s.d.DB.Conn(ctx)).LockVoucher(ctx, p)",
-   "new": "\ttx, ok := db.TxFrom(ctx)\n\tif true || !ok {\n\t\treturn store.New(s.d.DB.Conn(ctx)).LockVoucher(ctx, p)",
+   "old": "\terr = s.d.DB.InSavepoint(ctx, func(ctx context.Context) error {\n\t\tspq := s.q(ctx)\n\t\tvar lerr error\n\t\tlocked, lerr = spq.LockVoucher(ctx, store.LockVoucherParams{ID: vrow.ID, BuyerID: in.BuyerID, LockKey: &in.LockKey, Now: rows.TimePtr(now)})\n\t\tif errors.Is(lerr, pgx.ErrNoRows) {\n\t\t\tlost = true\n\t\t\treturn lerr\n\t\t}\n\t\tif isLockKeyConflict(lerr) {\n\t\t\treturn model.Precondition(ctx, model.ReasonOrderHoldsAnotherVoucher)\n\t\t}\n\t\tif lerr != nil {\n\t\t\treturn lerr\n\t\t}\n\t\tfor _, a := range alloc {\n\t\t\tif err := spq.InsertVoucherOrder(ctx, store.InsertVoucherOrderParams{\n\t\t\t\tLockKey:        in.LockKey,\n\t\t\t\tVoucherID:      locked.ID,\n\t\t\t\tOrderNo:        a.OrderNo,\n\t\t\t\tStoreID:        a.StoreID,\n\t\t\t\tDiscountAmount: a.Discount,\n\t\t\t}); isActiveOrderConflict(err) {\n\t\t\t\treturn model.Precondition(ctx, model.ReasonOrderHoldsAnotherVoucher)\n\t\t\t} else if err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t\treturn s.logOp(ctx, spq, store.InsertLogParams{CampaignID: locked.CampaignID, VoucherID: uid(locked.ID), BuyerID: &in.BuyerID, Action: \"LOCK\", OrderNo: &in.LockKey})\n\t})",
+   "new": "\terr = func(ctx context.Context) error {\n\t\tspq := s.q(ctx)\n\t\tvar lerr error\n\t\tlocked, lerr = spq.LockVoucher(ctx, store.LockVoucherParams{ID: vrow.ID, BuyerID: in.BuyerID, LockKey: &in.LockKey, Now: rows.TimePtr(now)})\n\t\tif errors.Is(lerr, pgx.ErrNoRows) {\n\t\t\tlost = true\n\t\t\treturn lerr\n\t\t}\n\t\tif isLockKeyConflict(lerr) {\n\t\t\treturn model.Precondition(ctx, model.ReasonOrderHoldsAnotherVoucher)\n\t\t}\n\t\tif lerr != nil {\n\t\t\treturn lerr\n\t\t}\n\t\tfor _, a := range alloc {\n\t\t\tif err := spq.InsertVoucherOrder(ctx, store.InsertVoucherOrderParams{\n\t\t\t\tLockKey:        in.LockKey,\n\t\t\t\tVoucherID:      locked.ID,\n\t\t\t\tOrderNo:        a.OrderNo,\n\t\t\t\tStoreID:        a.StoreID,\n\t\t\t\tDiscountAmount: a.Discount,\n\t\t\t}); isActiveOrderConflict(err) {\n\t\t\t\treturn model.Precondition(ctx, model.ReasonOrderHoldsAnotherVoucher)\n\t\t\t} else if err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t\treturn s.logOp(ctx, spq, store.InsertLogParams{CampaignID: locked.CampaignID, VoucherID: uid(locked.ID), BuyerID: &in.BuyerID, Action: \"LOCK\", OrderNo: &in.LockKey})\n\t}(ctx)",
    "test": "internal/modules/coupon ^TestConcurrentLockOfTwoVouchersForOneOrder$",
    "why": "鎖定的 UPDATE 不再包在 savepoint 內：唯一鍵衝突讓呼叫方的 transaction 被 Postgres 中止，衝突之後的 SELECT 1 與 commit 失敗，測試要紅。"
   },
@@ -103,8 +103,8 @@
    "id": "lock-replay-rejects-zero-discount",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-   "old": "\t\treturn LockResult{Voucher: rows.Voucher(vrow), Discount: discount, Replayed: true}, nil\n\t}\n\tnow := s.d.Now()",
-   "new": "\t\tif err := qualify.RequireDiscount(ctx, discount); err != nil {\n\t\t\treturn LockResult{}, err\n\t\t}\n\t\treturn LockResult{Voucher: rows.Voucher(vrow), Discount: discount, Replayed: true}, nil\n\t}\n\tnow := s.d.Now()",
+   "old": "\treturn LockResult{Voucher: v, Discount: discount, Allocated: alloc, Replayed: true}, nil",
+   "new": "\tif err := qualify.RequireDiscount(ctx, discount); err != nil {\n\t\treturn LockResult{}, err\n\t}\n\treturn LockResult{Voucher: v, Discount: discount, Allocated: alloc, Replayed: true}, nil",
    "test": "internal/modules/coupon ^TestReplayOfHeldVoucherIgnoresZeroDiscount$",
    "why": "零折抵檢查移回 Lock 的重送路徑：已由同一筆訂單持有的券以 0 元折抵重送 Lock 被拒絕（NO_DISCOUNT），重送測試要紅。"
   },
@@ -112,7 +112,7 @@
    "id": "quote-replay-rejects-zero-discount",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-   "old": "\t\tif !heldBy(vrow, in.OrderNo) {\n\t\t\tif err := qualify.RequireDiscount(ctx, discount); err != nil {",
+   "old": "\t\tif !replayed {\n\t\t\tif err := qualify.RequireDiscount(ctx, discount); err != nil {",
    "new": "\t\tif true {\n\t\t\tif err := qualify.RequireDiscount(ctx, discount); err != nil {",
    "test": "internal/modules/coupon ^TestReplayOfHeldVoucherIgnoresZeroDiscount$",
    "why": "Quote 對已持有的券也套用零折抵檢查：以 0 元折抵 Quote 被拒絕（NO_DISCOUNT），重送測試要紅。"

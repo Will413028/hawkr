@@ -13,6 +13,60 @@ import (
 	"uuid"
 )
 
+const cancelPendingOrdersByIDs = `-- name: CancelPendingOrdersByIDs :many
+WITH locked AS (
+    SELECT id
+    FROM ordering.orders
+    WHERE id = ANY($2::uuid[]) AND status = 'PENDING_PAYMENT'
+    ORDER BY order_no ASC
+    FOR UPDATE
+)
+UPDATE ordering.orders o
+SET status = 'CANCELLED', cancelled_at = $1
+FROM locked
+WHERE o.id = locked.id
+RETURNING o.id, o.order_no, o.checkout_id, o.buyer_id, o.store_id
+`
+
+type CancelPendingOrdersByIDsParams struct {
+	CancelledAt *time.Time
+	Ids         []uuid.UUID
+}
+
+type CancelPendingOrdersByIDsRow struct {
+	ID         uuid.UUID
+	OrderNo    string
+	CheckoutID *uuid.UUID
+	BuyerID    int64
+	StoreID    int64
+}
+
+func (q *Queries) CancelPendingOrdersByIDs(ctx context.Context, arg CancelPendingOrdersByIDsParams) ([]CancelPendingOrdersByIDsRow, error) {
+	rows, err := q.db.Query(ctx, cancelPendingOrdersByIDs, arg.CancelledAt, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CancelPendingOrdersByIDsRow{}
+	for rows.Next() {
+		var i CancelPendingOrdersByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderNo,
+			&i.CheckoutID,
+			&i.BuyerID,
+			&i.StoreID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getCheckoutByKey = `-- name: GetCheckoutByKey :one
 SELECT id, buyer_id, idempotency_key, request_hash, created_at
 FROM ordering.checkouts
@@ -35,6 +89,151 @@ func (q *Queries) GetCheckoutByKey(ctx context.Context, arg GetCheckoutByKeyPara
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const getOrderForPayment = `-- name: GetOrderForPayment :one
+SELECT
+    o.order_no,
+    o.buyer_id,
+    o.store_id,
+    o.status,
+    o.currency,
+    o.payable_amount,
+    o.payment_due_at,
+    COALESCE((
+        SELECT oi.product_title
+        FROM ordering.order_items oi
+        WHERE oi.order_id = o.id
+        ORDER BY oi.id ASC
+        LIMIT 1
+    ), '')::text AS first_product_title
+FROM ordering.orders o
+WHERE o.order_no = $1
+`
+
+type GetOrderForPaymentRow struct {
+	OrderNo           string
+	BuyerID           int64
+	StoreID           int64
+	Status            string
+	Currency          string
+	PayableAmount     int64
+	PaymentDueAt      time.Time
+	FirstProductTitle string
+}
+
+func (q *Queries) GetOrderForPayment(ctx context.Context, orderNo string) (GetOrderForPaymentRow, error) {
+	row := q.db.QueryRow(ctx, getOrderForPayment, orderNo)
+	var i GetOrderForPaymentRow
+	err := row.Scan(
+		&i.OrderNo,
+		&i.BuyerID,
+		&i.StoreID,
+		&i.Status,
+		&i.Currency,
+		&i.PayableAmount,
+		&i.PaymentDueAt,
+		&i.FirstProductTitle,
+	)
+	return i, err
+}
+
+const getOrderForUpdateByOrderNo = `-- name: GetOrderForUpdateByOrderNo :one
+SELECT id, order_no, checkout_id, buyer_id, store_id, status, currency, payable_amount, handling_days
+FROM ordering.orders
+WHERE order_no = $1
+FOR UPDATE
+`
+
+type GetOrderForUpdateByOrderNoRow struct {
+	ID            uuid.UUID
+	OrderNo       string
+	CheckoutID    *uuid.UUID
+	BuyerID       int64
+	StoreID       int64
+	Status        string
+	Currency      string
+	PayableAmount int64
+	HandlingDays  int32
+}
+
+func (q *Queries) GetOrderForUpdateByOrderNo(ctx context.Context, orderNo string) (GetOrderForUpdateByOrderNoRow, error) {
+	row := q.db.QueryRow(ctx, getOrderForUpdateByOrderNo, orderNo)
+	var i GetOrderForUpdateByOrderNoRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderNo,
+		&i.CheckoutID,
+		&i.BuyerID,
+		&i.StoreID,
+		&i.Status,
+		&i.Currency,
+		&i.PayableAmount,
+		&i.HandlingDays,
+	)
+	return i, err
+}
+
+const getPendingOrderByID = `-- name: GetPendingOrderByID :one
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, voucher_id, payment_due_at
+FROM ordering.orders
+WHERE id = $1 AND status = 'PENDING_PAYMENT'
+`
+
+type GetPendingOrderByIDRow struct {
+	ID           uuid.UUID
+	OrderNo      string
+	CheckoutID   *uuid.UUID
+	SourceKind   string
+	BuyerID      int64
+	StoreID      int64
+	Status       string
+	VoucherID    *uuid.UUID
+	PaymentDueAt time.Time
+}
+
+func (q *Queries) GetPendingOrderByID(ctx context.Context, id uuid.UUID) (GetPendingOrderByIDRow, error) {
+	row := q.db.QueryRow(ctx, getPendingOrderByID, id)
+	var i GetPendingOrderByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderNo,
+		&i.CheckoutID,
+		&i.SourceKind,
+		&i.BuyerID,
+		&i.StoreID,
+		&i.Status,
+		&i.VoucherID,
+		&i.PaymentDueAt,
+	)
+	return i, err
+}
+
+const insertCancellation = `-- name: InsertCancellation :exec
+INSERT INTO ordering.cancellations (id, order_id, role, reason_code, remark, created_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (order_id) DO NOTHING
+`
+
+type InsertCancellationParams struct {
+	ID         uuid.UUID
+	OrderID    uuid.UUID
+	Role       string
+	ReasonCode *string
+	Remark     *string
+	CreatedAt  time.Time
+}
+
+func (q *Queries) InsertCancellation(ctx context.Context, arg InsertCancellationParams) error {
+	_, err := q.db.Exec(ctx, insertCancellation,
+		arg.ID,
+		arg.OrderID,
+		arg.Role,
+		arg.ReasonCode,
+		arg.Remark,
+		arg.CreatedAt,
+	)
+	return err
 }
 
 const insertCheckout = `-- name: InsertCheckout :execrows
@@ -238,6 +437,78 @@ func (q *Queries) InsertOrderShippingProfile(ctx context.Context, arg InsertOrde
 	return err
 }
 
+const listCatalogItemsByOrderIDs = `-- name: ListCatalogItemsByOrderIDs :many
+SELECT order_id, sku_id, quantity
+FROM ordering.order_items
+WHERE order_id = ANY($1::uuid[]) AND sku_id IS NOT NULL
+ORDER BY order_id ASC, id ASC
+`
+
+type ListCatalogItemsByOrderIDsRow struct {
+	OrderID  uuid.UUID
+	SkuID    *uuid.UUID
+	Quantity pgtype.Numeric
+}
+
+func (q *Queries) ListCatalogItemsByOrderIDs(ctx context.Context, orderIds []uuid.UUID) ([]ListCatalogItemsByOrderIDsRow, error) {
+	rows, err := q.db.Query(ctx, listCatalogItemsByOrderIDs, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCatalogItemsByOrderIDsRow{}
+	for rows.Next() {
+		var i ListCatalogItemsByOrderIDsRow
+		if err := rows.Scan(&i.OrderID, &i.SkuID, &i.Quantity); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpiredPendingOrders = `-- name: ListExpiredPendingOrders :many
+SELECT id, checkout_id, store_id
+FROM ordering.orders
+WHERE status = 'PENDING_PAYMENT' AND payment_due_at <= $1
+ORDER BY payment_due_at ASC, id ASC
+LIMIT $2
+`
+
+type ListExpiredPendingOrdersParams struct {
+	Now       time.Time
+	BatchSize int32
+}
+
+type ListExpiredPendingOrdersRow struct {
+	ID         uuid.UUID
+	CheckoutID *uuid.UUID
+	StoreID    int64
+}
+
+func (q *Queries) ListExpiredPendingOrders(ctx context.Context, arg ListExpiredPendingOrdersParams) ([]ListExpiredPendingOrdersRow, error) {
+	rows, err := q.db.Query(ctx, listExpiredPendingOrders, arg.Now, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExpiredPendingOrdersRow{}
+	for rows.Next() {
+		var i ListExpiredPendingOrdersRow
+		if err := rows.Scan(&i.ID, &i.CheckoutID, &i.StoreID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrdersByCheckoutID = `-- name: ListOrdersByCheckoutID :many
 SELECT id, order_no, store_id, status, currency, items_subtotal, shipping_fee, discount_amount, payable_amount, payment_due_at, placed_at
 FROM ordering.orders
@@ -289,6 +560,114 @@ func (q *Queries) ListOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.U
 		return nil, err
 	}
 	return items, nil
+}
+
+const listPendingOrdersByCheckoutID = `-- name: ListPendingOrdersByCheckoutID :many
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, voucher_id, payment_due_at
+FROM ordering.orders
+WHERE checkout_id = $1 AND status = 'PENDING_PAYMENT'
+ORDER BY store_id ASC, id ASC
+`
+
+type ListPendingOrdersByCheckoutIDRow struct {
+	ID           uuid.UUID
+	OrderNo      string
+	CheckoutID   *uuid.UUID
+	SourceKind   string
+	BuyerID      int64
+	StoreID      int64
+	Status       string
+	VoucherID    *uuid.UUID
+	PaymentDueAt time.Time
+}
+
+func (q *Queries) ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]ListPendingOrdersByCheckoutIDRow, error) {
+	rows, err := q.db.Query(ctx, listPendingOrdersByCheckoutID, checkoutID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPendingOrdersByCheckoutIDRow{}
+	for rows.Next() {
+		var i ListPendingOrdersByCheckoutIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderNo,
+			&i.CheckoutID,
+			&i.SourceKind,
+			&i.BuyerID,
+			&i.StoreID,
+			&i.Status,
+			&i.VoucherID,
+			&i.PaymentDueAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingOrdersByStoreID = `-- name: ListPendingOrdersByStoreID :many
+SELECT id, checkout_id, store_id
+FROM ordering.orders
+WHERE store_id = $1 AND status = 'PENDING_PAYMENT'
+ORDER BY id ASC
+LIMIT $2
+`
+
+type ListPendingOrdersByStoreIDParams struct {
+	StoreID   int64
+	BatchSize int32
+}
+
+type ListPendingOrdersByStoreIDRow struct {
+	ID         uuid.UUID
+	CheckoutID *uuid.UUID
+	StoreID    int64
+}
+
+func (q *Queries) ListPendingOrdersByStoreID(ctx context.Context, arg ListPendingOrdersByStoreIDParams) ([]ListPendingOrdersByStoreIDRow, error) {
+	rows, err := q.db.Query(ctx, listPendingOrdersByStoreID, arg.StoreID, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPendingOrdersByStoreIDRow{}
+	for rows.Next() {
+		var i ListPendingOrdersByStoreIDRow
+		if err := rows.Scan(&i.ID, &i.CheckoutID, &i.StoreID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markOrderPaid = `-- name: MarkOrderPaid :execrows
+UPDATE ordering.orders
+SET status = 'PAID', paid_at = $1, handling_due_at = $2
+WHERE id = $3 AND status = 'PENDING_PAYMENT'
+`
+
+type MarkOrderPaidParams struct {
+	PaidAt        *time.Time
+	HandlingDueAt *time.Time
+	ID            uuid.UUID
+}
+
+func (q *Queries) MarkOrderPaid(ctx context.Context, arg MarkOrderPaidParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markOrderPaid, arg.PaidAt, arg.HandlingDueAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const ownsOrder = `-- name: OwnsOrder :one

@@ -66,7 +66,7 @@ CREATE TABLE coupon.coupon_vouchers (
     source_type TEXT,
     source_id   TEXT,
     status      TEXT        NOT NULL,
-    order_no    TEXT,
+    lock_key    TEXT,
     locked_at   TIMESTAMPTZ,
     redeemed_at TIMESTAMPTZ,
     voided_at   TIMESTAMPTZ,
@@ -81,17 +81,34 @@ CREATE TABLE coupon.coupon_vouchers (
         (origin = 'COMPENSATION' AND source_type IS NOT NULL AND source_id IS NOT NULL AND source_type IN ('AFTERSALES_CASE') AND char_length(source_id) >= 1 AND char_length(source_id) <= 128)
     ),
     CONSTRAINT vouchers_status_check CHECK (status IN ('AVAILABLE', 'LOCKED', 'REDEEMED', 'VOIDED')),
-    CONSTRAINT vouchers_order_no_check CHECK (char_length(order_no) >= 1 AND char_length(order_no) <= 128),
+    CONSTRAINT vouchers_lock_key_check CHECK (char_length(lock_key) >= 1 AND char_length(lock_key) <= 128),
     CONSTRAINT vouchers_state_check CHECK (
-        (status = 'AVAILABLE' AND order_no IS NULL AND locked_at IS NULL AND redeemed_at IS NULL AND voided_at IS NULL) OR
-        (status = 'LOCKED' AND order_no IS NOT NULL AND locked_at IS NOT NULL AND redeemed_at IS NULL AND voided_at IS NULL) OR
-        (status = 'REDEEMED' AND order_no IS NOT NULL AND locked_at IS NOT NULL AND redeemed_at IS NOT NULL AND voided_at IS NULL) OR
-        (status = 'VOIDED' AND order_no IS NULL AND locked_at IS NULL AND redeemed_at IS NULL AND voided_at IS NOT NULL)
+        (status = 'AVAILABLE' AND lock_key IS NULL AND locked_at IS NULL AND redeemed_at IS NULL AND voided_at IS NULL) OR
+        (status = 'LOCKED' AND lock_key IS NOT NULL AND locked_at IS NOT NULL AND redeemed_at IS NULL AND voided_at IS NULL) OR
+        (status = 'REDEEMED' AND lock_key IS NOT NULL AND locked_at IS NOT NULL AND redeemed_at IS NOT NULL AND voided_at IS NULL) OR
+        (status = 'VOIDED' AND lock_key IS NULL AND locked_at IS NULL AND redeemed_at IS NULL AND voided_at IS NOT NULL)
     )
 );
-CREATE UNIQUE INDEX vouchers_order_no_key ON coupon.coupon_vouchers (order_no) WHERE order_no IS NOT NULL;
+CREATE UNIQUE INDEX vouchers_lock_key_key ON coupon.coupon_vouchers (lock_key) WHERE lock_key IS NOT NULL;
 CREATE INDEX vouchers_by_buyer ON coupon.coupon_vouchers (buyer_id, status, created_at DESC, id DESC);
 CREATE INDEX vouchers_by_campaign ON coupon.coupon_vouchers (campaign_id, status);
+
+CREATE TABLE coupon.voucher_orders (
+    lock_key        TEXT   NOT NULL,
+    voucher_id      UUID   NOT NULL REFERENCES coupon.coupon_vouchers (id),
+    order_no        TEXT   NOT NULL,
+    store_id        BIGINT NOT NULL,
+    discount_amount BIGINT NOT NULL,
+    status          TEXT   NOT NULL,
+    PRIMARY KEY (lock_key, order_no),
+    CONSTRAINT voucher_orders_lock_key_check CHECK (char_length(lock_key) >= 1 AND char_length(lock_key) <= 128),
+    CONSTRAINT voucher_orders_order_no_check CHECK (char_length(order_no) >= 1 AND char_length(order_no) <= 128),
+    CONSTRAINT voucher_orders_store_check CHECK (store_id > 0),
+    CONSTRAINT voucher_orders_discount_check CHECK (discount_amount >= 0),
+    CONSTRAINT voucher_orders_status_check CHECK (status IN ('LOCKED', 'REDEEMED', 'RELEASED'))
+);
+CREATE UNIQUE INDEX voucher_orders_active_order ON coupon.voucher_orders (order_no) WHERE status IN ('LOCKED', 'REDEEMED');
+CREATE INDEX voucher_orders_by_voucher ON coupon.voucher_orders (voucher_id, lock_key);
 
 CREATE TABLE coupon.coupon_target_accounts (
     campaign_id UUID        NOT NULL REFERENCES coupon.coupon_campaigns (id),

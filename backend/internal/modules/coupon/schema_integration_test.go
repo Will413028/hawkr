@@ -58,18 +58,25 @@ func TestSchemaChecksAndUniqueKeys(t *testing.T) {
 	}
 
 	wantConstraint(t, f.exec("UPDATE coupon.coupon_vouchers SET status = 'LOCKED' WHERE id = $1", v.ID), "vouchers_state_check")
-	wantConstraint(t, f.exec("UPDATE coupon.coupon_vouchers SET order_no = 'O1' WHERE id = $1", v.ID), "vouchers_state_check")
+	wantConstraint(t, f.exec("UPDATE coupon.coupon_vouchers SET lock_key = 'O1' WHERE id = $1", v.ID), "vouchers_state_check")
 	wantConstraint(t, f.exec("UPDATE coupon.coupon_vouchers SET origin = 'BUY' WHERE id = $1", v.ID), "vouchers_origin_check")
 	wantConstraint(t, f.exec("UPDATE coupon.coupon_vouchers SET status = 'VOIDED' WHERE id = $1", v.ID), "vouchers_state_check")
 
-	const insertVoucher = `INSERT INTO coupon.coupon_vouchers (id, campaign_id, buyer_id, origin, status, order_no, locked_at, created_at, updated_at)
+	const insertVoucher = `INSERT INTO coupon.coupon_vouchers (id, campaign_id, buyer_id, origin, status, lock_key, locked_at, created_at, updated_at)
 		VALUES ($1, $2, $3, 'CLAIM', $4, $5, $6, now(), now())`
 	wantConstraint(t, f.exec(insertVoucher, "00000000-0000-7000-8000-000000000201", c.ID, buyer1, "AVAILABLE", nil, nil), "vouchers_campaign_buyer_key")
 	c2 := f.campaign()
 	if err := f.exec(insertVoucher, "00000000-0000-7000-8000-000000000202", c2.ID, buyer1, "LOCKED", "OX", f.now()); err != nil {
 		t.Fatal(err)
 	}
-	wantConstraint(t, f.exec(insertVoucher, "00000000-0000-7000-8000-000000000203", c2.ID, buyer2, "LOCKED", "OX", f.now()), "vouchers_order_no_key")
+	wantConstraint(t, f.exec(insertVoucher, "00000000-0000-7000-8000-000000000203", c2.ID, buyer2, "LOCKED", "OX", f.now()), "vouchers_lock_key_key")
+	const insertVoucherOrder = `INSERT INTO coupon.voucher_orders (lock_key, voucher_id, order_no, store_id, discount_amount, status)
+		VALUES ($1, $2, $3, 501, 10, $4)`
+	if err := f.exec(insertVoucherOrder, "OX", "00000000-0000-7000-8000-000000000202", "ORD-X", "LOCKED"); err != nil {
+		t.Fatal(err)
+	}
+	wantConstraint(t, f.exec(insertVoucherOrder, "OX2", "00000000-0000-7000-8000-000000000202", "ORD-X", "LOCKED"), "voucher_orders_active_order")
+	wantConstraint(t, f.exec(insertVoucherOrder, "OX", "00000000-0000-7000-8000-000000000202", "ORD-Y", "BAD"), "voucher_orders_status_check")
 	const insertComp = `INSERT INTO coupon.coupon_vouchers (id, campaign_id, buyer_id, origin, source_type, source_id, status, created_at, updated_at)
 		VALUES ($1, $2, $3, 'COMPENSATION', 'AFTERSALES_CASE', 'AS-9', 'AVAILABLE', now(), now())`
 	if err := f.exec(insertComp, "00000000-0000-7000-8000-000000000204", c2.ID, buyer3); err != nil {

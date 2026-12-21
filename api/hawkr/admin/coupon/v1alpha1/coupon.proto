@@ -79,8 +79,7 @@ message AdminVoucher {
   hawkr.coupon.v1alpha1.VoucherOrigin origin = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 活動的時間窗已過（只對 AVAILABLE 有意義）。
   bool expired = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 持有（鎖定或核銷）這張券的訂單編號；其他狀態不設。
-  optional string order_no = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string order_nos = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional google.protobuf.Timestamp locked_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional google.protobuf.Timestamp redeemed_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   optional google.protobuf.Timestamp voided_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];

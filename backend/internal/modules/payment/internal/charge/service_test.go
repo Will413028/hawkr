@@ -2,6 +2,7 @@ package charge
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/riverqueue/river"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
 type recordingEnqueuer struct{ opts []river.InsertOpts }
@@ -50,5 +53,16 @@ func TestPaymentDescriptionTrimsFallsBackToTheOrderNoAndCapsByRunes(t *testing.T
 		if got := paymentDescription(tc.in); got != tc.want || utf8.RuneCountInString(got) < 1 || utf8.RuneCountInString(got) > descriptionMax {
 			t.Errorf("%s：%q，want %q", name, got, tc.want)
 		}
+	}
+}
+
+func TestNormalizeOrderNosEnforcesMaxPaymentOrders(t *testing.T) {
+	t.Parallel()
+	over := make([]string, MaxPaymentOrders+1)
+	for i := range over {
+		over[i] = fmt.Sprintf("O-%d", i+1)
+	}
+	if _, err := normalizeOrderNos(over); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("超過 %d 筆時 err=%v，要 InvalidInput", MaxPaymentOrders, err)
 	}
 }

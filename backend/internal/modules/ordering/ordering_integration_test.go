@@ -107,12 +107,14 @@ func TestOwnsOrderReturnsTrueOnlyForExistingOrderNo(t *testing.T) {
 	ctx := context.Background()
 	m := New(Deps{
 		DB:       d,
+		Jobs:     stubJobs{},
 		Calendar: bizcalendar.New(d, adminaudit.New(d, time.Now)),
 		Buyers:   stubBuyers{},
 		Stores:   stubStores{},
 		Catalog:  stubCatalog{},
 		Cart:     stubCart{},
 		Coupon:   stubCoupon{},
+		Payments: stubPayments{},
 		NewID:    uuid.NewV7,
 		Now:      func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
 		Logger:   slog.Default(),
@@ -154,12 +156,14 @@ func TestInsertWithOrderNoRetriesCollisionInSavepoint(t *testing.T) {
 	ctx := context.Background()
 	m := New(Deps{
 		DB:       d,
+		Jobs:     stubJobs{},
 		Calendar: bizcalendar.New(d, adminaudit.New(d, time.Now)),
 		Buyers:   stubBuyers{},
 		Stores:   stubStores{},
 		Catalog:  stubCatalog{},
 		Cart:     stubCart{},
 		Coupon:   stubCoupon{},
+		Payments: stubPayments{},
 		NewID:    uuid.NewV7,
 		Now:      func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
 		Logger:   slog.Default(),
@@ -509,12 +513,14 @@ func TestCalendarCoverageCheckIntegration(t *testing.T) {
 	capLog := &logCapture{}
 	m := New(Deps{
 		DB:       d,
+		Jobs:     stubJobs{},
 		Calendar: cal,
 		Buyers:   stubBuyers{},
 		Stores:   stubStores{},
 		Catalog:  stubCatalog{},
 		Cart:     stubCart{},
 		Coupon:   stubCoupon{},
+		Payments: stubPayments{},
 		NewID:    uuid.NewV7,
 		Now:      func() time.Time { return time.Date(2026, time.December, 1, 1, 0, 0, 0, time.UTC) },
 		Logger:   slog.New(capLog),

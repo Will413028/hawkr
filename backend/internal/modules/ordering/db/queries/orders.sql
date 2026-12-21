@@ -49,3 +49,83 @@ INSERT INTO ordering.order_items (
 ) VALUES (
     @id, @order_id, @sku_id, @product_id, @product_title, @sku_name, @unit_price, @quantity, @unit, @line_total
 );
+
+-- name: GetOrderForPayment :one
+SELECT
+    o.order_no,
+    o.buyer_id,
+    o.store_id,
+    o.status,
+    o.currency,
+    o.payable_amount,
+    o.payment_due_at,
+    COALESCE((
+        SELECT oi.product_title
+        FROM ordering.order_items oi
+        WHERE oi.order_id = o.id
+        ORDER BY oi.id ASC
+        LIMIT 1
+    ), '')::text AS first_product_title
+FROM ordering.orders o
+WHERE o.order_no = @order_no;
+
+-- name: GetOrderForUpdateByOrderNo :one
+SELECT id, order_no, checkout_id, buyer_id, store_id, status, currency, payable_amount, handling_days
+FROM ordering.orders
+WHERE order_no = @order_no
+FOR UPDATE;
+
+-- name: MarkOrderPaid :execrows
+UPDATE ordering.orders
+SET status = 'PAID', paid_at = @paid_at, handling_due_at = @handling_due_at
+WHERE id = @id AND status = 'PENDING_PAYMENT';
+
+-- name: ListExpiredPendingOrders :many
+SELECT id, checkout_id, store_id
+FROM ordering.orders
+WHERE status = 'PENDING_PAYMENT' AND payment_due_at <= @now
+ORDER BY payment_due_at ASC, id ASC
+LIMIT @batch_size;
+
+-- name: ListPendingOrdersByStoreID :many
+SELECT id, checkout_id, store_id
+FROM ordering.orders
+WHERE store_id = @store_id AND status = 'PENDING_PAYMENT'
+ORDER BY id ASC
+LIMIT @batch_size;
+
+-- name: ListPendingOrdersByCheckoutID :many
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, voucher_id, payment_due_at
+FROM ordering.orders
+WHERE checkout_id = @checkout_id AND status = 'PENDING_PAYMENT'
+ORDER BY store_id ASC, id ASC;
+
+-- name: GetPendingOrderByID :one
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, voucher_id, payment_due_at
+FROM ordering.orders
+WHERE id = @id AND status = 'PENDING_PAYMENT';
+
+-- name: ListCatalogItemsByOrderIDs :many
+SELECT order_id, sku_id, quantity
+FROM ordering.order_items
+WHERE order_id = ANY(@order_ids::uuid[]) AND sku_id IS NOT NULL
+ORDER BY order_id ASC, id ASC;
+
+-- name: CancelPendingOrdersByIDs :many
+WITH locked AS (
+    SELECT id
+    FROM ordering.orders
+    WHERE id = ANY(@ids::uuid[]) AND status = 'PENDING_PAYMENT'
+    ORDER BY order_no ASC
+    FOR UPDATE
+)
+UPDATE ordering.orders o
+SET status = 'CANCELLED', cancelled_at = @cancelled_at
+FROM locked
+WHERE o.id = locked.id
+RETURNING o.id, o.order_no, o.checkout_id, o.buyer_id, o.store_id;
+
+-- name: InsertCancellation :exec
+INSERT INTO ordering.cancellations (id, order_id, role, reason_code, remark, created_at)
+VALUES (@id, @order_id, @role, @reason_code, @remark, @created_at)
+ON CONFLICT (order_id) DO NOTHING;

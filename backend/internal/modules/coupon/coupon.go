@@ -73,6 +73,8 @@ type (
 	CompensationResult = voucher.CompensationResult
 	LockInput          = voucher.LockInput
 	LockResult         = voucher.LockResult
+	OrderShare         = qualify.OrderShare
+	OrderDiscount      = qualify.OrderDiscount
 	RedeemResult       = voucher.RedeemResult
 	ReleaseResult      = voucher.ReleaseResult
 	VoidVoucherInput   = voucher.VoidInput

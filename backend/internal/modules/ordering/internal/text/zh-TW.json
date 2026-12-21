@@ -34,10 +34,6 @@
       },
       "description": "結帳品項清單為空或超過數量上限。"
     },
-    "ordering.multi_store_not_supported": {
-      "message": "目前僅支援單一商店結帳，請分開結帳。",
-      "description": "步驟 3b 單店結帳階段收到多店品項。"
-    },
     "ordering.own_store_item": {
       "message": "你不能購買自己商店的商品。",
       "description": "買家結帳自己經營的商店的商品。"

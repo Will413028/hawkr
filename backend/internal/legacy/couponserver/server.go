@@ -92,7 +92,12 @@ func (s *Server) ValidateCoupon(ctx context.Context, req *connect.Request[pb.Val
 	if err != nil {
 		return s.validateFailure(ctx, err, reply)
 	}
-	res, err := s.coupon.Quote(ctx, coupon.LockInput{VoucherID: v.ID, BuyerID: m.GetBuyerId(), StoreID: storeID, OrderCurrency: currency, OrderAmount: amount})
+	res, err := s.coupon.Quote(ctx, coupon.LockInput{
+		VoucherID:     v.ID,
+		BuyerID:       m.GetBuyerId(),
+		OrderCurrency: currency,
+		Orders:        []coupon.OrderShare{{StoreID: storeID, Amount: amount}},
+	})
 	if err != nil {
 		return s.validateFailure(ctx, err, reply)
 	}
@@ -145,7 +150,13 @@ func (s *Server) ReserveCoupon(ctx context.Context, req *connect.Request[pb.Rese
 		var currency string
 		if currency, err = s.stores.StoreCurrency(ctx, storeID); err == nil {
 			var res coupon.LockResult
-			res, err = s.coupon.Lock(ctx, coupon.LockInput{VoucherID: v.ID, BuyerID: m.GetBuyerId(), OrderNo: m.GetOrderNo(), StoreID: storeID, OrderCurrency: currency, OrderAmount: amount})
+			res, err = s.coupon.Lock(ctx, coupon.LockInput{
+				VoucherID:     v.ID,
+				BuyerID:       m.GetBuyerId(),
+				LockKey:       m.GetOrderNo(),
+				OrderCurrency: currency,
+				Orders:        []coupon.OrderShare{{OrderNo: m.GetOrderNo(), StoreID: storeID, Amount: amount}},
+			})
 			if err == nil {
 				return connect.NewResponse(&pb.ReserveCouponResponse{Code: codeOK, Message: "success", Success: true, InstanceId: res.Voucher.ID.String()}), nil
 			}

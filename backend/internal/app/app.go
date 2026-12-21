@@ -405,7 +405,8 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
 	currencies := &sellerStoreCurrencies{}
-	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders, currencies: currencies}, log)
+	payOrders := &paymentOrders{client: orders, currencies: currencies}
+	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, payOrders, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(sellerModule)
 	storeLookup.bind(sellerModule)
@@ -422,7 +423,8 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
 	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
-	orderingModule := newOrdering(d, bus, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, log)
+	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, log)
+	payOrders.bindOrdering(orderingModule)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
@@ -987,7 +989,8 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
 	currencies := &sellerStoreCurrencies{}
-	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, paymentOrders{client: orders, currencies: currencies}, log)
+	payOrders := &paymentOrders{client: orders, currencies: currencies}
+	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, payOrders, log)
 	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(sellerModule)
 	storeLookup.bind(sellerModule)
@@ -1004,7 +1007,8 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
 	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
-	orderingModule := newOrdering(d, bus, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, log)
+	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, log)
+	payOrders.bindOrdering(orderingModule)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)

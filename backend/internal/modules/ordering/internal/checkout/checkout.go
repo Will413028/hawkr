@@ -80,7 +80,7 @@ type repo interface {
 	ListOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]store.ListOrdersByCheckoutIDRow, error)
 	InTx(ctx context.Context, fn func(context.Context) error) error
 	InsertCheckout(ctx context.Context, arg store.InsertCheckoutParams) (int64, error)
-	InsertOrderWithNo(ctx context.Context, insert func(ctx context.Context, candidateNo string) error) (string, error)
+	InsertOrdersWithNos(ctx context.Context, count int, insert func(ctx context.Context, candidateNos []string) error) ([]string, error)
 	InsertOrder(ctx context.Context, arg store.InsertOrderParams) error
 	InsertOrderShippingProfile(ctx context.Context, arg store.InsertOrderShippingProfileParams) error
 	InsertOrderItem(ctx context.Context, arg store.InsertOrderItemParams) error
@@ -110,8 +110,8 @@ func (r pgRepo) InsertCheckout(ctx context.Context, arg store.InsertCheckoutPara
 	return r.q(ctx).InsertCheckout(ctx, arg)
 }
 
-func (r pgRepo) InsertOrderWithNo(ctx context.Context, insert func(ctx context.Context, candidateNo string) error) (string, error) {
-	return orderno.InsertWithOrderNo(ctx, r.db, orderno.DefaultMaxAttempts, orderno.Generate, insert)
+func (r pgRepo) InsertOrdersWithNos(ctx context.Context, count int, insert func(ctx context.Context, candidateNos []string) error) ([]string, error) {
+	return orderno.InsertWithOrderNos(ctx, r.db, orderno.DefaultMaxAttempts, count, orderno.Generate, insert)
 }
 
 func (r pgRepo) InsertOrder(ctx context.Context, arg store.InsertOrderParams) error {
@@ -171,11 +171,15 @@ func newWithRepo(d Deps, r repo) *Service {
 
 type preparedStore struct {
 	storeID       int64
-	currency      string
 	items         []model.CheckoutItemInput
-	snaps         map[uuid.UUID]catalog.SkuSnapshot
 	itemsSubtotal int64
 	quoteLines    []seller.ShippingQuoteLine
+}
+
+type preparedCheckout struct {
+	currency string
+	stores   []preparedStore
+	snaps    map[uuid.UUID]catalog.SkuSnapshot
 }
 
 func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (model.PreviewCheckoutResult, error) {
@@ -195,87 +199,116 @@ func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (m
 	if err != nil {
 		return model.PreviewCheckoutResult{}, err
 	}
-	ps, err := s.prepareStore(ctx, l, in.Owner.AccountID, in.Items, skuIDs)
+	prepared, err := s.prepareCheckout(ctx, l, in.Owner.AccountID, in.Items, skuIDs)
 	if err != nil {
 		return model.PreviewCheckoutResult{}, err
 	}
-	for storeID := range selByStore {
-		if storeID != ps.storeID {
-			return model.PreviewCheckoutResult{}, apperr.InvalidInputOn([]string{"store_selections"}, "%s", text.OrderingStoreSelectionMismatch(l))
+	if !allSelectionsInStores(selByStore, prepared.stores) {
+		return model.PreviewCheckoutResult{}, apperr.InvalidInputOn([]string{"store_selections"}, "%s", text.OrderingStoreSelectionMismatch(l))
+	}
+	quotes := make([]seller.ShippingQuote, len(prepared.stores))
+	selectedOpts := make([]seller.ShippingOptionQuote, len(prepared.stores))
+	for i, ps := range prepared.stores {
+		quote, err := s.d.Stores.QuoteStoreShippingFee(ctx, ps.storeID, ps.quoteLines, normDest)
+		if err != nil {
+			return model.PreviewCheckoutResult{}, err
 		}
+		if quote.Currency != prepared.currency {
+			return model.PreviewCheckoutResult{}, apperr.FailedPrecondition("shipping quote currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
+		}
+		selectedHandle := selByStore[ps.storeID]
+		opt, err := pickOption(quote.Options, selectedHandle, selectedHandle == "")
+		if err != nil {
+			return model.PreviewCheckoutResult{}, err
+		}
+		quotes[i] = quote
+		selectedOpts[i] = opt
 	}
-	quote, err := s.d.Stores.QuoteStoreShippingFee(ctx, ps.storeID, ps.quoteLines, normDest)
-	if err != nil {
-		return model.PreviewCheckoutResult{}, err
-	}
-	if quote.Currency != ps.currency {
-		return model.PreviewCheckoutResult{}, apperr.FailedPrecondition("shipping quote currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
-	}
-	selectedHandle := selByStore[ps.storeID]
-	selectedOpt, err := pickOption(quote.Options, selectedHandle, selectedHandle == "")
-	if err != nil {
-		return model.PreviewCheckoutResult{}, err
-	}
-	var discount int64
+	discountByStore := map[int64]int64{}
 	if in.VoucherID != nil {
+		shares := make([]coupon.OrderShare, len(prepared.stores))
+		for i, ps := range prepared.stores {
+			shares[i] = coupon.OrderShare{
+				OrderNo: fmt.Sprintf("preview-%d", ps.storeID),
+				StoreID: ps.storeID,
+				Amount:  ps.itemsSubtotal,
+			}
+		}
 		res, err := s.d.Coupon.Quote(ctx, coupon.LockInput{
 			VoucherID:     *in.VoucherID,
 			BuyerID:       in.Owner.BuyerID,
-			StoreID:       ps.storeID,
-			OrderCurrency: ps.currency,
-			OrderAmount:   ps.itemsSubtotal,
+			LockKey:       "",
+			OrderCurrency: prepared.currency,
+			Orders:        shares,
 		})
 		if err != nil {
 			return model.PreviewCheckoutResult{}, mapCouponError(err)
 		}
-		discount = res.Discount
-	}
-	payable := max(0, ps.itemsSubtotal+selectedOpt.Fee-discount)
-	itemPreviews := make([]model.CheckoutItemPreview, len(ps.items))
-	for i, it := range ps.items {
-		snap := ps.snaps[it.SkuID]
-		itemPreviews[i] = model.CheckoutItemPreview{
-			SkuID:        it.SkuID,
-			ProductID:    snap.ProductID,
-			ProductTitle: snap.ProductTitle,
-			SkuName:      snap.SkuName,
-			CoverKey:     snap.CoverKey,
-			Quantity:     it.Quantity,
-			UnitPrice:    snap.Price,
-			LineTotal:    snap.Price * int64(it.Quantity),
+		for _, a := range res.Allocated {
+			discountByStore[a.StoreID] = a.Discount
 		}
 	}
-	opts := make([]model.CheckoutShippingOption, len(quote.Options))
-	for i, o := range quote.Options {
-		minDays, maxDays := transitRange(o.Profiles)
-		opts[i] = model.CheckoutShippingOption{
-			Handle:         o.Handle,
-			Name:           o.Name,
-			Combined:       o.Combined,
-			Fee:            o.Fee,
-			TransitDaysMin: minDays,
-			TransitDaysMax: maxDays,
+	return buildPreviewResult(prepared, quotes, selectedOpts, discountByStore), nil
+}
+
+func buildPreviewResult(prepared preparedCheckout, quotes []seller.ShippingQuote, selectedOpts []seller.ShippingOptionQuote, discountByStore map[int64]int64) model.PreviewCheckoutResult {
+	stores := make([]model.CheckoutStorePreview, len(prepared.stores))
+	var itemsSubtotal, shippingFeeTotal, discountTotal, payableTotal int64
+	for i, ps := range prepared.stores {
+		opt := selectedOpts[i]
+		discount := discountByStore[ps.storeID]
+		payable := max(0, ps.itemsSubtotal+opt.Fee-discount)
+		itemPreviews := make([]model.CheckoutItemPreview, len(ps.items))
+		for j, it := range ps.items {
+			snap := prepared.snaps[it.SkuID]
+			itemPreviews[j] = model.CheckoutItemPreview{
+				SkuID:        it.SkuID,
+				ProductID:    snap.ProductID,
+				ProductTitle: snap.ProductTitle,
+				SkuName:      snap.SkuName,
+				CoverKey:     snap.CoverKey,
+				Quantity:     it.Quantity,
+				UnitPrice:    snap.Price,
+				LineTotal:    snap.Price * int64(it.Quantity),
+			}
 		}
-	}
-	return model.PreviewCheckoutResult{
-		Currency: ps.currency,
-		Stores: []model.CheckoutStorePreview{{
+		opts := make([]model.CheckoutShippingOption, len(quotes[i].Options))
+		for j, o := range quotes[i].Options {
+			minDays, maxDays := transitRange(o.Profiles)
+			opts[j] = model.CheckoutShippingOption{
+				Handle:         o.Handle,
+				Name:           o.Name,
+				Combined:       o.Combined,
+				Fee:            o.Fee,
+				TransitDaysMin: minDays,
+				TransitDaysMax: maxDays,
+			}
+		}
+		stores[i] = model.CheckoutStorePreview{
 			StoreID:                      ps.storeID,
-			Currency:                     ps.currency,
+			Currency:                     prepared.currency,
 			Items:                        itemPreviews,
 			ItemsSubtotal:                ps.itemsSubtotal,
 			ShippingOptions:              opts,
-			SelectedShippingOptionHandle: selectedOpt.Handle,
-			ShippingFee:                  selectedOpt.Fee,
+			SelectedShippingOptionHandle: opt.Handle,
+			ShippingFee:                  opt.Fee,
 			DiscountAmount:               discount,
 			PayableAmount:                payable,
-			HandlingDays:                 quote.HandlingDays,
-		}},
-		ItemsSubtotal:    ps.itemsSubtotal,
-		ShippingFeeTotal: selectedOpt.Fee,
-		DiscountTotal:    discount,
-		PayableTotal:     payable,
-	}, nil
+			HandlingDays:                 quotes[i].HandlingDays,
+		}
+		itemsSubtotal += ps.itemsSubtotal
+		shippingFeeTotal += opt.Fee
+		discountTotal += discount
+		payableTotal += payable
+	}
+	return model.PreviewCheckoutResult{
+		Currency:         prepared.currency,
+		Stores:           stores,
+		ItemsSubtotal:    itemsSubtotal,
+		ShippingFeeTotal: shippingFeeTotal,
+		DiscountTotal:    discountTotal,
+		PayableTotal:     payableTotal,
+	}
 }
 
 func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (model.ConfirmCheckoutResult, error) {
@@ -295,15 +328,14 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 		return model.ConfirmCheckoutResult{}, err
 	}
 
-	ps, err := s.prepareStore(ctx, l, normIn.Owner.AccountID, normIn.Items, skuIDs)
+	prepared, err := s.prepareCheckout(ctx, l, normIn.Owner.AccountID, normIn.Items, skuIDs)
 	if err != nil {
 		return model.ConfirmCheckoutResult{}, err
 	}
-	sel, ok := selMap[ps.storeID]
-	if !ok || len(selMap) != 1 {
+	if !exactStoreSelectionMatch(prepared.stores, selMap) {
 		return model.ConfirmCheckoutResult{}, apperr.InvalidInputOn([]string{"store_selections"}, "%s", text.OrderingStoreSelectionMismatch(l))
 	}
-	quote, _, err := s.quoteAndMatch(ctx, ps, normIn.Destination, sel)
+	_, _, maxHandlingDays, err := s.quoteAllAndMatch(ctx, prepared.currency, prepared.stores, normIn.Destination, selMap)
 	if err != nil {
 		return model.ConfirmCheckoutResult{}, err
 	}
@@ -313,7 +345,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 	if err != nil {
 		return model.ConfirmCheckoutResult{}, err
 	}
-	if !calendarCovers(cal, paymentDueAt, int(quote.HandlingDays)) {
+	if !calendarCovers(cal, paymentDueAt, int(maxHandlingDays)) {
 		return model.ConfirmCheckoutResult{}, apperr.FailedPrecondition("calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
 	}
 
@@ -349,26 +381,31 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 			return err
 		}
 
-		stockItems := make([]catalog.StockItem, len(ps.items))
-		purchased := make([]cart.Purchased, len(ps.items))
-		for i, it := range ps.items {
-			stockItems[i] = catalog.StockItem{SkuID: it.SkuID, Quantity: it.Quantity}
-			purchased[i] = cart.Purchased{SkuID: it.SkuID, Quantity: it.Quantity}
-		}
-		deductKey := fmt.Sprintf("checkout:%s:store:%d", checkoutID, ps.storeID)
-		if err := s.d.Catalog.DeductStock(ctx, deductKey, stockItems); err != nil {
-			return s.mapStockError(ctx, l, err)
+		purchased := make([]cart.Purchased, 0, len(normIn.Items))
+		for _, ps := range prepared.stores {
+			stockItems := make([]catalog.StockItem, len(ps.items))
+			for i, it := range ps.items {
+				stockItems[i] = catalog.StockItem{SkuID: it.SkuID, Quantity: it.Quantity}
+				purchased = append(purchased, cart.Purchased{SkuID: it.SkuID, Quantity: it.Quantity})
+			}
+			deductKey := fmt.Sprintf("checkout:%s:store:%d", checkoutID, ps.storeID)
+			if err := s.d.Catalog.DeductStock(ctx, deductKey, stockItems); err != nil {
+				return s.mapStockError(ctx, l, err)
+			}
 		}
 
-		psTx, err := s.reverifyStoreInTx(ctx, l, normIn.Items, skuIDs)
+		preparedTx, err := s.reverifyCheckoutInTx(ctx, l, normIn.Items, skuIDs)
 		if err != nil {
 			return err
 		}
-		quoteTx, optTx, err := s.quoteAndMatch(ctx, psTx, normIn.Destination, sel)
+		if preparedTx.currency != prepared.currency || !exactStoreSelectionMatch(preparedTx.stores, selMap) {
+			return apperr.FailedPrecondition("checkout store or currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
+		}
+		quotesTx, optsTx, maxHandlingDaysTx, err := s.quoteAllAndMatch(ctx, preparedTx.currency, preparedTx.stores, normIn.Destination, selMap)
 		if err != nil {
 			return err
 		}
-		if !calendarCovers(cal, paymentDueAt, int(quoteTx.HandlingDays)) {
+		if !calendarCovers(cal, paymentDueAt, int(maxHandlingDaysTx)) {
 			return apperr.FailedPrecondition("calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
 		}
 
@@ -376,148 +413,143 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 			return err
 		}
 
-		orderID := s.d.NewID()
-		var created model.CreatedOrder
-		orderNo, err := s.repo.InsertOrderWithNo(ctx, func(ctx context.Context, candidateNo string) error {
-			var discount int64
+		orderIDs := make([]uuid.UUID, len(preparedTx.stores))
+		for i := range orderIDs {
+			orderIDs[i] = s.d.NewID()
+		}
+		var createdOrders []model.CreatedOrder
+		orderNos, err := s.repo.InsertOrdersWithNos(ctx, len(preparedTx.stores), func(ctx context.Context, candidateNos []string) error {
+			discountByStore := map[int64]int64{}
+			allocatedStore := map[int64]bool{}
 			if normIn.VoucherID != nil {
+				shares := make([]coupon.OrderShare, len(preparedTx.stores))
+				for i, psTx := range preparedTx.stores {
+					shares[i] = coupon.OrderShare{
+						OrderNo: candidateNos[i],
+						StoreID: psTx.storeID,
+						Amount:  psTx.itemsSubtotal,
+					}
+				}
 				lockRes, err := s.d.Coupon.Lock(ctx, coupon.LockInput{
 					VoucherID:     *normIn.VoucherID,
 					BuyerID:       normIn.Owner.BuyerID,
-					OrderNo:       candidateNo,
-					StoreID:       psTx.storeID,
-					OrderCurrency: psTx.currency,
-					OrderAmount:   psTx.itemsSubtotal,
+					LockKey:       "checkout:" + checkoutID.String(),
+					OrderCurrency: preparedTx.currency,
+					Orders:        shares,
 				})
 				if err != nil {
 					return mapCouponError(err)
 				}
-				discount = lockRes.Discount
-			}
-			payable := max(0, psTx.itemsSubtotal+optTx.Fee-discount)
-			status := model.StatusPendingPayment
-			var paidAt, handlingDueAt *time.Time
-			if payable == 0 {
-				status = model.StatusPaid
-				paidAt = &now
-				due, ok := handlingDue(cal, now, int(quoteTx.HandlingDays))
-				if !ok {
-					return apperr.FailedPrecondition("calendar does not cover handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
+				for _, a := range lockRes.Allocated {
+					discountByStore[a.StoreID] = a.Discount
+					allocatedStore[a.StoreID] = true
 				}
-				handlingDueAt = &due
 			}
-			created = model.CreatedOrder{
-				OrderID:        orderID,
-				OrderNo:        candidateNo,
-				StoreID:        psTx.storeID,
-				Status:         status,
-				Currency:       psTx.currency,
-				ItemsSubtotal:  psTx.itemsSubtotal,
-				ShippingFee:    optTx.Fee,
-				DiscountAmount: discount,
-				PayableAmount:  payable,
-				PaymentDueAt:   paymentDueAt,
+
+			createdOrders = make([]model.CreatedOrder, len(preparedTx.stores))
+			for i, psTx := range preparedTx.stores {
+				optTx := optsTx[i]
+				quoteTx := quotesTx[i]
+				sel := selMap[psTx.storeID]
+				discount := discountByStore[psTx.storeID]
+				var orderVoucherID *uuid.UUID
+				if allocatedStore[psTx.storeID] {
+					orderVoucherID = normIn.VoucherID
+				}
+				payable := max(0, psTx.itemsSubtotal+optTx.Fee-discount)
+				status := model.StatusPendingPayment
+				var paidAt, handlingDueAt *time.Time
+				if payable == 0 {
+					status = model.StatusPaid
+					paidAt = &now
+					due, ok := handlingDue(cal, now, int(quoteTx.HandlingDays))
+					if !ok {
+						return apperr.FailedPrecondition("calendar does not cover handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
+					}
+					handlingDueAt = &due
+				}
+				created := model.CreatedOrder{
+					OrderID:        orderIDs[i],
+					OrderNo:        candidateNos[i],
+					StoreID:        psTx.storeID,
+					Status:         status,
+					Currency:       preparedTx.currency,
+					ItemsSubtotal:  psTx.itemsSubtotal,
+					ShippingFee:    optTx.Fee,
+					DiscountAmount: discount,
+					PayableAmount:  payable,
+					PaymentDueAt:   paymentDueAt,
+				}
+				if err := s.repo.InsertOrder(ctx, store.InsertOrderParams{
+					ID:                     orderIDs[i],
+					SourceKind:             string(model.SourceCatalog),
+					CheckoutID:             &checkoutID,
+					QuoteAcceptanceID:      nil,
+					OrderNo:                candidateNos[i],
+					BuyerID:                normIn.Owner.BuyerID,
+					StoreID:                psTx.storeID,
+					Status:                 string(status),
+					Currency:               preparedTx.currency,
+					ItemsSubtotal:          psTx.itemsSubtotal,
+					ShippingFee:            optTx.Fee,
+					DiscountAmount:         discount,
+					PayableAmount:          payable,
+					VoucherID:              orderVoucherID,
+					ReceiverName:           normIn.ReceiverName,
+					ReceiverPhone:          normIn.ReceiverPhone,
+					RegionCode:             normIn.Destination.RegionCode,
+					PostalCode:             normIn.Destination.PostalCode,
+					AdministrativeArea:     normIn.Destination.AdministrativeArea,
+					Locality:               normIn.Destination.Locality,
+					AddressLine1:           normIn.Destination.Lines[0],
+					AddressLine2:           lineTwo(normIn.Destination.Lines),
+					BuyerNote:              sel.BuyerNote,
+					ShippingOptionHandle:   &optTx.Handle,
+					ShippingOptionName:     &optTx.Name,
+					ShippingOptionCombined: &optTx.Combined,
+					HandlingDays:           quoteTx.HandlingDays,
+					PlacedAt:               now,
+					PaymentDueAt:           paymentDueAt,
+					PaidAt:                 paidAt,
+					HandlingDueAt:          handlingDueAt,
+				}); err != nil {
+					return err
+				}
+				createdOrders[i] = created
 			}
-			return s.repo.InsertOrder(ctx, store.InsertOrderParams{
-				ID:                     orderID,
-				SourceKind:             string(model.SourceCatalog),
-				CheckoutID:             &checkoutID,
-				QuoteAcceptanceID:      nil,
-				OrderNo:                candidateNo,
-				BuyerID:                normIn.Owner.BuyerID,
-				StoreID:                psTx.storeID,
-				Status:                 string(status),
-				Currency:               psTx.currency,
-				ItemsSubtotal:          psTx.itemsSubtotal,
-				ShippingFee:            optTx.Fee,
-				DiscountAmount:         discount,
-				PayableAmount:          payable,
-				VoucherID:              normIn.VoucherID,
-				ReceiverName:           normIn.ReceiverName,
-				ReceiverPhone:          normIn.ReceiverPhone,
-				RegionCode:             normIn.Destination.RegionCode,
-				PostalCode:             normIn.Destination.PostalCode,
-				AdministrativeArea:     normIn.Destination.AdministrativeArea,
-				Locality:               normIn.Destination.Locality,
-				AddressLine1:           normIn.Destination.Lines[0],
-				AddressLine2:           lineTwo(normIn.Destination.Lines),
-				BuyerNote:              sel.BuyerNote,
-				ShippingOptionHandle:   &optTx.Handle,
-				ShippingOptionName:     &optTx.Name,
-				ShippingOptionCombined: &optTx.Combined,
-				HandlingDays:           quoteTx.HandlingDays,
-				PlacedAt:               now,
-				PaymentDueAt:           paymentDueAt,
-				PaidAt:                 paidAt,
-				HandlingDueAt:          handlingDueAt,
-			})
+			return nil
 		})
 		if err != nil {
 			return err
 		}
-		created.OrderNo = orderNo
 
-		for _, pq := range optTx.Profiles {
-			freeApplied := pq.FreeShippingRemaining != nil && *pq.FreeShippingRemaining == 0
-			if err := s.repo.InsertOrderShippingProfile(ctx, store.InsertOrderShippingProfileParams{
-				ID:                  s.d.NewID(),
-				OrderID:             orderID,
-				ProfileID:           pq.ProfileID,
-				ProfileVersion:      pq.ProfileVersion,
-				ZoneName:            pq.ZoneName,
-				IsRestOfWorld:       pq.IsRestOfWorld,
-				OptionID:            pq.OptionID,
-				OptionName:          pq.OptionName,
-				RateKind:            string(pq.Kind),
-				Fee:                 pq.Fee,
-				FreeShippingApplied: freeApplied,
-				HandlingDays:        pq.HandlingDays,
-				TransitDaysMin:      pq.TransitDaysMin,
-				TransitDaysMax:      pq.TransitDaysMax,
+		var payableTotal int64
+		for i, psTx := range preparedTx.stores {
+			createdOrders[i].OrderNo = orderNos[i]
+			if err := s.insertStoreOrderChildren(ctx, orderIDs[i], psTx.items, preparedTx.snaps, optsTx[i].Profiles); err != nil {
+				return err
+			}
+			if err := s.repo.PublishOrderPlaced(ctx, model.OrderPlaced{
+				OrderID:       orderIDs[i],
+				OrderNo:       orderNos[i],
+				CheckoutID:    &checkoutID,
+				BuyerID:       normIn.Owner.BuyerID,
+				StoreID:       psTx.storeID,
+				Status:        createdOrders[i].Status,
+				Currency:      createdOrders[i].Currency,
+				PayableAmount: createdOrders[i].PayableAmount,
+				PlacedAt:      now,
 			}); err != nil {
 				return err
 			}
-		}
-
-		for _, it := range psTx.items {
-			snap := psTx.snaps[it.SkuID]
-			skuID := it.SkuID
-			productID := snap.ProductID
-			if err := s.repo.InsertOrderItem(ctx, store.InsertOrderItemParams{
-				ID:           s.d.NewID(),
-				OrderID:      orderID,
-				SkuID:        &skuID,
-				ProductID:    &productID,
-				ProductTitle: snap.ProductTitle,
-				SkuName:      snap.SkuName,
-				UnitPrice:    snap.Price,
-				Quantity:     pgtype.Numeric{Int: big.NewInt(int64(it.Quantity)), Valid: true},
-				Unit:         nil,
-				LineTotal:    snap.Price * int64(it.Quantity),
-			}); err != nil {
-				return err
-			}
-		}
-
-		if err := s.repo.PublishOrderPlaced(ctx, model.OrderPlaced{
-			OrderID:       orderID,
-			OrderNo:       orderNo,
-			CheckoutID:    &checkoutID,
-			BuyerID:       normIn.Owner.BuyerID,
-			StoreID:       psTx.storeID,
-			Status:        created.Status,
-			Currency:      created.Currency,
-			PayableAmount: created.PayableAmount,
-			PlacedAt:      now,
-		}); err != nil {
-			return err
+			payableTotal += createdOrders[i].PayableAmount
 		}
 
 		out = model.ConfirmCheckoutResult{
 			CheckoutID:   checkoutID,
-			Currency:     psTx.currency,
-			Orders:       []model.CreatedOrder{created},
-			PayableTotal: created.PayableAmount,
+			Currency:     preparedTx.currency,
+			Orders:       createdOrders,
+			PayableTotal: payableTotal,
 		}
 		return nil
 	})
@@ -525,6 +557,93 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 		return model.ConfirmCheckoutResult{}, err
 	}
 	return out, nil
+}
+
+func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID uuid.UUID, items []model.CheckoutItemInput, snaps map[uuid.UUID]catalog.SkuSnapshot, profiles []seller.ShippingProfileQuote) error {
+	for _, pq := range profiles {
+		freeApplied := pq.FreeShippingRemaining != nil && *pq.FreeShippingRemaining == 0
+		if err := s.repo.InsertOrderShippingProfile(ctx, store.InsertOrderShippingProfileParams{
+			ID:                  s.d.NewID(),
+			OrderID:             orderID,
+			ProfileID:           pq.ProfileID,
+			ProfileVersion:      pq.ProfileVersion,
+			ZoneName:            pq.ZoneName,
+			IsRestOfWorld:       pq.IsRestOfWorld,
+			OptionID:            pq.OptionID,
+			OptionName:          pq.OptionName,
+			RateKind:            string(pq.Kind),
+			Fee:                 pq.Fee,
+			FreeShippingApplied: freeApplied,
+			HandlingDays:        pq.HandlingDays,
+			TransitDaysMin:      pq.TransitDaysMin,
+			TransitDaysMax:      pq.TransitDaysMax,
+		}); err != nil {
+			return err
+		}
+	}
+	for _, it := range items {
+		snap := snaps[it.SkuID]
+		skuID := it.SkuID
+		productID := snap.ProductID
+		if err := s.repo.InsertOrderItem(ctx, store.InsertOrderItemParams{
+			ID:           s.d.NewID(),
+			OrderID:      orderID,
+			SkuID:        &skuID,
+			ProductID:    &productID,
+			ProductTitle: snap.ProductTitle,
+			SkuName:      snap.SkuName,
+			UnitPrice:    snap.Price,
+			Quantity:     pgtype.Numeric{Int: big.NewInt(int64(it.Quantity)), Valid: true},
+			Unit:         nil,
+			LineTotal:    snap.Price * int64(it.Quantity),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func allSelectionsInStores(selByStore map[int64]string, stores []preparedStore) bool {
+	set := make(map[int64]bool, len(stores))
+	for _, ps := range stores {
+		set[ps.storeID] = true
+	}
+	for storeID := range selByStore {
+		if !set[storeID] {
+			return false
+		}
+	}
+	return true
+}
+
+func exactStoreSelectionMatch(stores []preparedStore, selMap map[int64]model.ConfirmStoreSelection) bool {
+	if len(stores) != len(selMap) {
+		return false
+	}
+	for _, ps := range stores {
+		if _, ok := selMap[ps.storeID]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Service) quoteAllAndMatch(ctx context.Context, currency string, stores []preparedStore, dest postaladdr.Address, selMap map[int64]model.ConfirmStoreSelection) ([]seller.ShippingQuote, []seller.ShippingOptionQuote, int32, error) {
+	quotes := make([]seller.ShippingQuote, len(stores))
+	opts := make([]seller.ShippingOptionQuote, len(stores))
+	var maxHandlingDays int32
+	for i, ps := range stores {
+		q, opt, err := s.quoteAndMatch(ctx, currency, ps, dest, selMap[ps.storeID])
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		quotes[i] = q
+		opts[i] = opt
+		if q.HandlingDays > maxHandlingDays {
+			maxHandlingDays = q.HandlingDays
+		}
+	}
+	return quotes, opts, maxHandlingDays, nil
 }
 
 func (s *Service) handleExistingCheckout(ctx context.Context, existing store.OrderingCheckout, reqHash []byte) (model.ConfirmCheckoutResult, error) {
@@ -565,85 +684,87 @@ func (s *Service) handleExistingCheckout(ctx context.Context, existing store.Ord
 	}, nil
 }
 
-func (s *Service) prepareStore(ctx context.Context, l uitext.Locale, accountID int64, items []model.CheckoutItemInput, skuIDs []uuid.UUID) (preparedStore, error) {
-	ps, err := s.buildPreparedStore(ctx, l, items, skuIDs, true)
+func (s *Service) prepareCheckout(ctx context.Context, l uitext.Locale, accountID int64, items []model.CheckoutItemInput, skuIDs []uuid.UUID) (preparedCheckout, error) {
+	pc, err := s.buildPreparedCheckout(ctx, l, items, skuIDs, true)
 	if err != nil {
-		return preparedStore{}, err
+		return preparedCheckout{}, err
 	}
 	ownIDs, err := s.d.Stores.StoreIDsByAccount(ctx, accountID)
 	if err != nil {
-		return preparedStore{}, err
+		return preparedCheckout{}, err
 	}
-	if slices.Contains(ownIDs, ps.storeID) {
-		return preparedStore{}, apperr.FailedPrecondition("%s", text.OrderingOwnStoreItem(l))
+	for _, ps := range pc.stores {
+		if slices.Contains(ownIDs, ps.storeID) {
+			return preparedCheckout{}, apperr.FailedPrecondition("%s", text.OrderingOwnStoreItem(l))
+		}
 	}
-	return ps, nil
+	return pc, nil
 }
 
-func (s *Service) reverifyStoreInTx(ctx context.Context, l uitext.Locale, items []model.CheckoutItemInput, skuIDs []uuid.UUID) (preparedStore, error) {
-	return s.buildPreparedStore(ctx, l, items, skuIDs, false)
+func (s *Service) reverifyCheckoutInTx(ctx context.Context, l uitext.Locale, items []model.CheckoutItemInput, skuIDs []uuid.UUID) (preparedCheckout, error) {
+	return s.buildPreparedCheckout(ctx, l, items, skuIDs, false)
 }
 
-func (s *Service) buildPreparedStore(ctx context.Context, l uitext.Locale, items []model.CheckoutItemInput, skuIDs []uuid.UUID, checkStock bool) (preparedStore, error) {
+func (s *Service) buildPreparedCheckout(ctx context.Context, l uitext.Locale, items []model.CheckoutItemInput, skuIDs []uuid.UUID, checkStock bool) (preparedCheckout, error) {
 	snaps, err := s.d.Catalog.CheckoutSnapshot(ctx, skuIDs)
 	if err != nil {
-		return preparedStore{}, err
+		return preparedCheckout{}, err
 	}
-	var storeID int64
 	var currency string
-	var subtotal int64
-	quoteLines := make([]seller.ShippingQuoteLine, 0, len(items))
+	byStore := map[int64]*preparedStore{}
 	for _, it := range items {
 		snap, ok := snaps[it.SkuID]
 		if !ok {
-			return preparedStore{}, apperr.NotFound("%s", text.OrderingSkuNotFound(l))
+			return preparedCheckout{}, apperr.NotFound("%s", text.OrderingSkuNotFound(l))
 		}
 		if checkStock {
 			if err := checkPurchase(snap, it.Quantity); err != nil {
-				return preparedStore{}, err
+				return preparedCheckout{}, err
 			}
 		} else if snap.Deleted || !snap.Active || snap.Status != catalog.StatusActive {
-			return preparedStore{}, apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
+			return preparedCheckout{}, apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 		}
 		if it.ExpectedUnitPrice != snap.Price || it.ExpectedCurrency != snap.Currency {
-			return preparedStore{}, apperr.FailedPrecondition("checkout item price or currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
+			return preparedCheckout{}, apperr.FailedPrecondition("checkout item price or currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
 		}
-		if storeID == 0 {
-			storeID = snap.StoreID
+		if currency == "" {
 			currency = snap.Currency
-		} else {
-			if snap.Currency != currency {
-				return preparedStore{}, apperr.FailedPrecondition("%s", text.OrderingCurrencyMismatch(l))
-			}
-			if snap.StoreID != storeID {
-				return preparedStore{}, apperr.FailedPrecondition("%s", text.OrderingMultiStoreNotSupported(l))
-			}
+		} else if snap.Currency != currency {
+			return preparedCheckout{}, apperr.FailedPrecondition("%s", text.OrderingCurrencyMismatch(l))
+		}
+		ps, ok := byStore[snap.StoreID]
+		if !ok {
+			ps = &preparedStore{storeID: snap.StoreID}
+			byStore[snap.StoreID] = ps
 		}
 		lineTotal := snap.Price * int64(it.Quantity)
-		subtotal += lineTotal
-		quoteLines = append(quoteLines, seller.ShippingQuoteLine{
+		ps.items = append(ps.items, it)
+		ps.itemsSubtotal += lineTotal
+		ps.quoteLines = append(ps.quoteLines, seller.ShippingQuoteLine{
 			ProductID:         snap.ProductID,
 			ShippingProfileID: snap.ShippingProfileID,
 			Quantity:          it.Quantity,
 			Subtotal:          lineTotal,
 		})
 	}
-	return preparedStore{
-		storeID:       storeID,
-		currency:      currency,
-		items:         items,
-		snaps:         snaps,
-		itemsSubtotal: subtotal,
-		quoteLines:    quoteLines,
+	stores := make([]preparedStore, 0, len(byStore))
+	for _, ps := range byStore {
+		stores = append(stores, *ps)
+	}
+	slices.SortFunc(stores, func(a, b preparedStore) int { return cmp.Compare(a.storeID, b.storeID) })
+	return preparedCheckout{
+		currency: currency,
+		stores:   stores,
+		snaps:    snaps,
 	}, nil
 }
 
-func (s *Service) quoteAndMatch(ctx context.Context, ps preparedStore, dest postaladdr.Address, sel model.ConfirmStoreSelection) (seller.ShippingQuote, seller.ShippingOptionQuote, error) {
+func (s *Service) quoteAndMatch(ctx context.Context, currency string, ps preparedStore, dest postaladdr.Address, sel model.ConfirmStoreSelection) (seller.ShippingQuote, seller.ShippingOptionQuote, error) {
 	quote, err := s.d.Stores.QuoteStoreShippingFee(ctx, ps.storeID, ps.quoteLines, dest)
 	if err != nil {
 		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err
 	}
-	if quote.Currency != ps.currency {
+	if quote.Currency != currency {
 		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, apperr.FailedPrecondition("shipping quote currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
 	}
 	opt, err := pickOption(quote.Options, sel.ShippingOptionHandle, false)

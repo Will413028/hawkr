@@ -6,9 +6,12 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/riverqueue/river"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -38,6 +41,9 @@ func (stubCatalog) CheckoutSnapshot(context.Context, []uuid.UUID) (map[uuid.UUID
 	return nil, nil
 }
 func (stubCatalog) DeductStock(context.Context, string, []catalog.StockItem) error { return nil }
+func (stubCatalog) RestoreStock(context.Context, string, string, []catalog.StockItem) error {
+	return nil
+}
 
 type stubCart struct{}
 
@@ -51,30 +57,48 @@ func (stubCoupon) Quote(context.Context, coupon.LockInput) (coupon.LockResult, e
 func (stubCoupon) Lock(context.Context, coupon.LockInput) (coupon.LockResult, error) {
 	return coupon.LockResult{}, nil
 }
+func (stubCoupon) Release(context.Context, string) (coupon.ReleaseResult, error) {
+	return coupon.ReleaseResult{}, nil
+}
+
+type stubJobs struct{}
+
+func (stubJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
+
+type stubPayments struct{}
+
+func (stubPayments) CreatePaymentRefund(context.Context, payment.RefundRequest) (payment.PaymentRefund, error) {
+	return payment.PaymentRefund{}, nil
+}
+func (stubPayments) CloseOrderPayment(context.Context, string) (bool, error) { return true, nil }
 
 func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	t.Parallel()
 	full := func() Deps {
 		return Deps{
 			DB:       &db.DB{},
+			Jobs:     stubJobs{},
 			Calendar: stubCalendar{},
 			Buyers:   stubBuyers{},
 			Stores:   stubStores{},
 			Catalog:  stubCatalog{},
 			Cart:     stubCart{},
 			Coupon:   stubCoupon{},
+			Payments: stubPayments{},
 			NewID:    uuid.NewV7,
 			Now:      time.Now,
 		}
 	}
 	for name, mutate := range map[string]func(*Deps){
 		"DB":       func(d *Deps) { d.DB = nil },
+		"Jobs":     func(d *Deps) { d.Jobs = nil },
 		"Calendar": func(d *Deps) { d.Calendar = nil },
 		"Buyers":   func(d *Deps) { d.Buyers = nil },
 		"Stores":   func(d *Deps) { d.Stores = nil },
 		"Catalog":  func(d *Deps) { d.Catalog = nil },
 		"Cart":     func(d *Deps) { d.Cart = nil },
 		"Coupon":   func(d *Deps) { d.Coupon = nil },
+		"Payments": func(d *Deps) { d.Payments = nil },
 		"NewID":    func(d *Deps) { d.NewID = nil },
 		"Now":      func(d *Deps) { d.Now = nil },
 	} {

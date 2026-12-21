@@ -9,7 +9,7 @@ import { confirmAndSettle, paymentReturnUrl } from "./confirm";
 import { pollPayment } from "./poll";
 
 const payment = (status: PaymentStatus) =>
-	create(PaymentSchema, { orderNo: "O1", status });
+	create(PaymentSchema, { orderNos: ["O1"], status });
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

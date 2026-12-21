@@ -147,9 +147,14 @@ func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orderNos []s
 	return s.view(ctx, row)
 }
 
+const MaxPaymentOrders = model.MaxCreatePaymentRequestOrderNos
+
 func normalizeOrderNos(in []string) ([]string, error) {
 	if len(in) == 0 {
 		return nil, apperr.InvalidInput("至少要有一張訂單")
+	}
+	if len(in) > MaxPaymentOrders {
+		return nil, apperr.InvalidInput("單筆付款的訂單數超過上限")
 	}
 	seen := make(map[string]struct{}, len(in))
 	out := make([]string, len(in))

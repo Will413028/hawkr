@@ -1,0 +1,638 @@
+package lifecycle
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"math/big"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+)
+
+const (
+	cancelBatchSize       = 100
+	maxGroupCancelRetries = 3
+)
+
+var errGroupStateChanged = errors.New("ordering: pending group state changed concurrently")
+
+type Calendar interface {
+	Load(ctx context.Context) (*bizcalendar.Calendar, error)
+}
+
+type Catalog interface {
+	RestoreStock(ctx context.Context, key, deductKey string, items []catalog.StockItem) error
+}
+
+type Coupon interface {
+	Release(ctx context.Context, orderNo string) (coupon.ReleaseResult, error)
+}
+
+type Payments interface {
+	CreatePaymentRefund(ctx context.Context, in payment.RefundRequest) (payment.PaymentRefund, error)
+	CloseOrderPayment(ctx context.Context, orderNo string) (bool, error)
+}
+
+type Deps struct {
+	DB       *db.DB
+	Events   *events.Bus
+	Jobs     jobs.Enqueuer
+	Calendar Calendar
+	Catalog  Catalog
+	Coupon   Coupon
+	Payments Payments
+	NewID    func() uuid.UUID
+	Now      func() time.Time
+	Logger   *slog.Logger
+}
+
+type repo interface {
+	InTx(ctx context.Context, fn func(context.Context) error) error
+	GetOrderForPayment(ctx context.Context, orderNo string) (store.GetOrderForPaymentRow, error)
+	GetOrderForUpdateByOrderNo(ctx context.Context, orderNo string) (store.GetOrderForUpdateByOrderNoRow, error)
+	MarkOrderPaid(ctx context.Context, arg store.MarkOrderPaidParams) (int64, error)
+	ListExpiredPendingOrders(ctx context.Context, arg store.ListExpiredPendingOrdersParams) ([]store.ListExpiredPendingOrdersRow, error)
+	ListPendingOrdersByStoreID(ctx context.Context, arg store.ListPendingOrdersByStoreIDParams) ([]store.ListPendingOrdersByStoreIDRow, error)
+	ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]store.ListPendingOrdersByCheckoutIDRow, error)
+	GetPendingOrderByID(ctx context.Context, id uuid.UUID) (store.GetPendingOrderByIDRow, error)
+	ListCatalogItemsByOrderIDs(ctx context.Context, orderIDs []uuid.UUID) ([]store.ListCatalogItemsByOrderIDsRow, error)
+	CancelPendingOrdersByIDs(ctx context.Context, arg store.CancelPendingOrdersByIDsParams) ([]store.CancelPendingOrdersByIDsRow, error)
+	InsertCancellation(ctx context.Context, arg store.InsertCancellationParams) error
+	PublishOrderPaid(ctx context.Context, evt model.OrderPaid) error
+	PublishOrderCancelled(ctx context.Context, evt model.OrderCancelled) error
+}
+
+type pgRepo struct {
+	db     *db.DB
+	events *events.Bus
+}
+
+func (r pgRepo) q(ctx context.Context) *store.Queries { return store.New(r.db.Conn(ctx)) }
+
+func (r pgRepo) InTx(ctx context.Context, fn func(context.Context) error) error {
+	return r.db.InTx(ctx, fn)
+}
+
+func (r pgRepo) GetOrderForPayment(ctx context.Context, orderNo string) (store.GetOrderForPaymentRow, error) {
+	return r.q(ctx).GetOrderForPayment(ctx, orderNo)
+}
+
+func (r pgRepo) GetOrderForUpdateByOrderNo(ctx context.Context, orderNo string) (store.GetOrderForUpdateByOrderNoRow, error) {
+	return r.q(ctx).GetOrderForUpdateByOrderNo(ctx, orderNo)
+}
+
+func (r pgRepo) MarkOrderPaid(ctx context.Context, arg store.MarkOrderPaidParams) (int64, error) {
+	return r.q(ctx).MarkOrderPaid(ctx, arg)
+}
+
+func (r pgRepo) ListExpiredPendingOrders(ctx context.Context, arg store.ListExpiredPendingOrdersParams) ([]store.ListExpiredPendingOrdersRow, error) {
+	return r.q(ctx).ListExpiredPendingOrders(ctx, arg)
+}
+
+func (r pgRepo) ListPendingOrdersByStoreID(ctx context.Context, arg store.ListPendingOrdersByStoreIDParams) ([]store.ListPendingOrdersByStoreIDRow, error) {
+	return r.q(ctx).ListPendingOrdersByStoreID(ctx, arg)
+}
+
+func (r pgRepo) ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]store.ListPendingOrdersByCheckoutIDRow, error) {
+	return r.q(ctx).ListPendingOrdersByCheckoutID(ctx, checkoutID)
+}
+
+func (r pgRepo) GetPendingOrderByID(ctx context.Context, id uuid.UUID) (store.GetPendingOrderByIDRow, error) {
+	return r.q(ctx).GetPendingOrderByID(ctx, id)
+}
+
+func (r pgRepo) ListCatalogItemsByOrderIDs(ctx context.Context, orderIDs []uuid.UUID) ([]store.ListCatalogItemsByOrderIDsRow, error) {
+	return r.q(ctx).ListCatalogItemsByOrderIDs(ctx, orderIDs)
+}
+
+func (r pgRepo) CancelPendingOrdersByIDs(ctx context.Context, arg store.CancelPendingOrdersByIDsParams) ([]store.CancelPendingOrdersByIDsRow, error) {
+	return r.q(ctx).CancelPendingOrdersByIDs(ctx, arg)
+}
+
+func (r pgRepo) InsertCancellation(ctx context.Context, arg store.InsertCancellationParams) error {
+	return r.q(ctx).InsertCancellation(ctx, arg)
+}
+
+func (r pgRepo) PublishOrderPaid(ctx context.Context, evt model.OrderPaid) error {
+	if r.events == nil {
+		return nil
+	}
+	return events.Publish(ctx, r.events, evt)
+}
+
+func (r pgRepo) PublishOrderCancelled(ctx context.Context, evt model.OrderCancelled) error {
+	if r.events == nil {
+		return nil
+	}
+	return events.Publish(ctx, r.events, evt)
+}
+
+type Service struct {
+	d    Deps
+	repo repo
+}
+
+func New(d Deps) *Service {
+	if d.DB == nil {
+		panic("ordering/lifecycle: missing DB")
+	}
+	return newWithRepo(d, pgRepo{db: d.DB, events: d.Events})
+}
+
+func newWithRepo(d Deps, r repo) *Service {
+	switch {
+	case r == nil:
+		panic("ordering/lifecycle: missing repo")
+	case d.Jobs == nil:
+		panic("ordering/lifecycle: missing Jobs")
+	case d.Calendar == nil:
+		panic("ordering/lifecycle: missing Calendar")
+	case d.Catalog == nil:
+		panic("ordering/lifecycle: missing Catalog")
+	case d.Coupon == nil:
+		panic("ordering/lifecycle: missing Coupon")
+	case d.Payments == nil:
+		panic("ordering/lifecycle: missing Payments")
+	case d.NewID == nil:
+		panic("ordering/lifecycle: missing NewID")
+	case d.Now == nil:
+		panic("ordering/lifecycle: missing Now")
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Service{d: d, repo: r}
+}
+
+func (s *Service) OrderForPayment(ctx context.Context, orderNo string) (payment.PaymentOrder, error) {
+	trimmed := trimtext.Trim(orderNo)
+	if trimmed == "" {
+		return payment.PaymentOrder{}, apperr.NotFound("找不到這張訂單")
+	}
+	row, err := s.repo.GetOrderForPayment(ctx, trimmed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return payment.PaymentOrder{}, apperr.NotFound("找不到這張訂單")
+	}
+	if err != nil {
+		return payment.PaymentOrder{}, err
+	}
+	now := s.d.Now().UTC()
+	payable := row.Status == string(model.StatusPendingPayment) && now.Before(row.PaymentDueAt) && row.PayableAmount > 0
+	return payment.PaymentOrder{
+		OrderNo:     row.OrderNo,
+		BuyerID:     row.BuyerID,
+		StoreID:     row.StoreID,
+		Amount:      row.PayableAmount,
+		Currency:    row.Currency,
+		Payable:     payable,
+		Description: row.FirstProductTitle,
+	}, nil
+}
+
+func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChanged) error {
+	if evt.Status != payment.PaymentSucceeded || len(evt.Orders) == 0 {
+		return nil
+	}
+	orders := slices.Clone(evt.Orders)
+	slices.SortFunc(orders, func(a, b payment.PaymentOrderReceivable) int {
+		return cmp.Compare(a.OrderNo, b.OrderNo)
+	})
+	paidAt := s.d.Now().UTC()
+	if evt.PaidAt != nil {
+		paidAt = evt.PaidAt.UTC()
+	}
+	return s.repo.InTx(ctx, func(ctx context.Context) error {
+		var cal *bizcalendar.Calendar
+		for _, po := range orders {
+			row, err := s.repo.GetOrderForUpdateByOrderNo(ctx, po.OrderNo)
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			switch model.Status(row.Status) {
+			case model.StatusPendingPayment:
+				if po.Amount != row.PayableAmount || po.Currency != row.Currency {
+					s.d.Logger.ErrorContext(ctx, "ordering.payment_amount_mismatch",
+						"payment_id", evt.PaymentID,
+						"order_no", po.OrderNo,
+						"paid_amount", po.Amount,
+						"paid_currency", po.Currency,
+						"order_payable", row.PayableAmount,
+						"order_currency", row.Currency,
+					)
+					continue
+				}
+				if cal == nil {
+					cal, err = s.d.Calendar.Load(ctx)
+					if err != nil {
+						return err
+					}
+				}
+				due, ok := handlingDue(cal, paidAt, int(row.HandlingDays))
+				if !ok {
+					return fmt.Errorf("ordering: calendar does not cover handling days for paid order %s", po.OrderNo)
+				}
+				n, err := s.repo.MarkOrderPaid(ctx, store.MarkOrderPaidParams{
+					ID:            row.ID,
+					PaidAt:        &paidAt,
+					HandlingDueAt: &due,
+				})
+				if err != nil {
+					return err
+				}
+				if n == 1 {
+					if err := s.repo.PublishOrderPaid(ctx, model.OrderPaid{
+						OrderID:       row.ID,
+						OrderNo:       row.OrderNo,
+						CheckoutID:    row.CheckoutID,
+						BuyerID:       row.BuyerID,
+						StoreID:       row.StoreID,
+						Currency:      row.Currency,
+						PayableAmount: row.PayableAmount,
+						PaidAt:        paidAt,
+						HandlingDueAt: due,
+					}); err != nil {
+						return err
+					}
+				}
+			case model.StatusPaid, model.StatusShipped, model.StatusCompleted:
+				continue
+			case model.StatusCancelled:
+				args := SubmitRefundArgs{
+					OrderNo:    po.OrderNo,
+					Amount:     po.Amount,
+					RequestKey: fmt.Sprintf("late_pay:%s:%s", evt.PaymentID, po.OrderNo),
+					Auto:       true,
+				}
+				opts := args.InsertOpts()
+				if err := s.d.Jobs.Enqueue(ctx, args, &opts); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Service) OnStoreSuspended(ctx context.Context, evt seller.StoreSuspended) error {
+	if evt.StoreID <= 0 {
+		return nil
+	}
+	args := CancelStorePendingOrdersArgs{StoreID: evt.StoreID}
+	opts := args.InsertOpts()
+	return s.d.Jobs.Enqueue(ctx, args, &opts)
+}
+
+func (s *Service) CancelExpiredPayments(ctx context.Context) error {
+	now := s.d.Now().UTC()
+	for {
+		rows, err := s.repo.ListExpiredPendingOrders(ctx, store.ListExpiredPendingOrdersParams{
+			Now:       now,
+			BatchSize: cancelBatchSize,
+		})
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		targets := uniqueTargetsFromExpired(rows)
+		for _, target := range targets {
+			if err := s.cancelPendingGroup(ctx, target, model.CancelReasonPaymentTimeout, 0, now); err != nil {
+				return err
+			}
+		}
+		if len(rows) < cancelBatchSize {
+			return nil
+		}
+	}
+}
+
+func (s *Service) CancelStorePendingOrders(ctx context.Context, storeID int64) error {
+	if storeID <= 0 {
+		return nil
+	}
+	now := s.d.Now().UTC()
+	for {
+		rows, err := s.repo.ListPendingOrdersByStoreID(ctx, store.ListPendingOrdersByStoreIDParams{
+			StoreID:   storeID,
+			BatchSize: cancelBatchSize,
+		})
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		targets := uniqueTargetsFromStore(rows)
+		for _, target := range targets {
+			if err := s.cancelPendingGroup(ctx, target, model.CancelReasonStoreSuspended, storeID, now); err != nil {
+				return err
+			}
+		}
+		if len(rows) < cancelBatchSize {
+			return nil
+		}
+	}
+}
+
+func (s *Service) SubmitRefund(ctx context.Context, args SubmitRefundArgs) error {
+	_, err := s.d.Payments.CreatePaymentRefund(ctx, payment.RefundRequest{
+		OrderNo:    args.OrderNo,
+		Amount:     args.Amount,
+		RequestKey: args.RequestKey,
+		Auto:       args.Auto,
+	})
+	return err
+}
+
+func (s *Service) ClosePayment(ctx context.Context, orderNo string) error {
+	_, err := s.d.Payments.CloseOrderPayment(ctx, orderNo)
+	return err
+}
+
+type cancelTarget struct {
+	checkoutID *uuid.UUID
+	orderID    uuid.UUID
+}
+
+type pendingCandidate struct {
+	id           uuid.UUID
+	orderNo      string
+	checkoutID   *uuid.UUID
+	sourceKind   string
+	buyerID      int64
+	storeID      int64
+	voucherID    *uuid.UUID
+	paymentDueAt time.Time
+}
+
+func uniqueTargetsFromExpired(rows []store.ListExpiredPendingOrdersRow) []cancelTarget {
+	out := make([]cancelTarget, 0, len(rows))
+	seenCheckout := map[uuid.UUID]bool{}
+	seenOrder := map[uuid.UUID]bool{}
+	for _, r := range rows {
+		if r.CheckoutID != nil {
+			if seenCheckout[*r.CheckoutID] {
+				continue
+			}
+			seenCheckout[*r.CheckoutID] = true
+			cid := *r.CheckoutID
+			out = append(out, cancelTarget{checkoutID: &cid})
+			continue
+		}
+		if seenOrder[r.ID] {
+			continue
+		}
+		seenOrder[r.ID] = true
+		out = append(out, cancelTarget{orderID: r.ID})
+	}
+	return out
+}
+
+func uniqueTargetsFromStore(rows []store.ListPendingOrdersByStoreIDRow) []cancelTarget {
+	out := make([]cancelTarget, 0, len(rows))
+	seenCheckout := map[uuid.UUID]bool{}
+	seenOrder := map[uuid.UUID]bool{}
+	for _, r := range rows {
+		if r.CheckoutID != nil {
+			if seenCheckout[*r.CheckoutID] {
+				continue
+			}
+			seenCheckout[*r.CheckoutID] = true
+			cid := *r.CheckoutID
+			out = append(out, cancelTarget{checkoutID: &cid})
+			continue
+		}
+		if seenOrder[r.ID] {
+			continue
+		}
+		seenOrder[r.ID] = true
+		out = append(out, cancelTarget{orderID: r.ID})
+	}
+	return out
+}
+
+func (s *Service) loadCancelCandidates(ctx context.Context, target cancelTarget) ([]pendingCandidate, map[uuid.UUID][]catalog.StockItem, error) {
+	var candidates []pendingCandidate
+	if target.checkoutID != nil {
+		rows, err := s.repo.ListPendingOrdersByCheckoutID(ctx, target.checkoutID)
+		if err != nil {
+			return nil, nil, err
+		}
+		candidates = make([]pendingCandidate, len(rows))
+		for i, r := range rows {
+			candidates[i] = pendingCandidate{
+				id:           r.ID,
+				orderNo:      r.OrderNo,
+				checkoutID:   r.CheckoutID,
+				sourceKind:   r.SourceKind,
+				buyerID:      r.BuyerID,
+				storeID:      r.StoreID,
+				voucherID:    r.VoucherID,
+				paymentDueAt: r.PaymentDueAt,
+			}
+		}
+	} else {
+		r, err := s.repo.GetPendingOrderByID(ctx, target.orderID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil, nil
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		candidates = []pendingCandidate{{
+			id:           r.ID,
+			orderNo:      r.OrderNo,
+			checkoutID:   r.CheckoutID,
+			sourceKind:   r.SourceKind,
+			buyerID:      r.BuyerID,
+			storeID:      r.StoreID,
+			voucherID:    r.VoucherID,
+			paymentDueAt: r.PaymentDueAt,
+		}}
+	}
+	if len(candidates) == 0 {
+		return nil, nil, nil
+	}
+	ids := make([]uuid.UUID, len(candidates))
+	for i, c := range candidates {
+		ids[i] = c.id
+	}
+	itemRows, err := s.repo.ListCatalogItemsByOrderIDs(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	itemsByOrder := make(map[uuid.UUID][]catalog.StockItem, len(candidates))
+	for _, ir := range itemRows {
+		if ir.SkuID == nil {
+			continue
+		}
+		qty, err := numericToInt32(ir.Quantity)
+		if err != nil {
+			return nil, nil, err
+		}
+		itemsByOrder[ir.OrderID] = append(itemsByOrder[ir.OrderID], catalog.StockItem{
+			SkuID:    *ir.SkuID,
+			Quantity: qty,
+		})
+	}
+	return candidates, itemsByOrder, nil
+}
+
+func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, baseReason model.CancellationReason, triggeredStoreID int64, now time.Time) error {
+	for attempt := range maxGroupCancelRetries {
+		candidates, itemsByOrder, err := s.loadCancelCandidates(ctx, target)
+		if err != nil || len(candidates) == 0 {
+			return err
+		}
+		ids := make([]uuid.UUID, len(candidates))
+		for i, c := range candidates {
+			ids[i] = c.id
+		}
+
+		err = s.repo.InTx(ctx, func(ctx context.Context) error {
+			for _, c := range candidates {
+				if c.sourceKind == string(model.SourceCatalog) && c.checkoutID != nil && len(itemsByOrder[c.id]) > 0 {
+					deductKey := fmt.Sprintf("checkout:%s:store:%d", *c.checkoutID, c.storeID)
+					restoreKey := "cancel:" + c.id.String()
+					if err := s.d.Catalog.RestoreStock(ctx, restoreKey, deductKey, itemsByOrder[c.id]); err != nil {
+						return err
+					}
+				}
+			}
+			for _, c := range candidates {
+				if c.voucherID != nil {
+					if _, err := s.d.Coupon.Release(ctx, c.orderNo); err != nil {
+						return err
+					}
+				}
+			}
+			cancelled, err := s.repo.CancelPendingOrdersByIDs(ctx, store.CancelPendingOrdersByIDsParams{
+				CancelledAt: &now,
+				Ids:         ids,
+			})
+			if err != nil {
+				return err
+			}
+			if len(cancelled) != len(candidates) {
+				return errGroupStateChanged
+			}
+			for _, c := range candidates {
+				reason := reasonForCandidate(c, baseReason, triggeredStoreID, now)
+				reasonStr := string(reason)
+				if err := s.repo.InsertCancellation(ctx, store.InsertCancellationParams{
+					ID:         s.d.NewID(),
+					OrderID:    c.id,
+					Role:       string(model.RoleSystem),
+					ReasonCode: &reasonStr,
+					Remark:     nil,
+					CreatedAt:  now,
+				}); err != nil {
+					return err
+				}
+				if err := s.repo.PublishOrderCancelled(ctx, model.OrderCancelled{
+					OrderID:     c.id,
+					OrderNo:     c.orderNo,
+					CheckoutID:  c.checkoutID,
+					BuyerID:     c.buyerID,
+					StoreID:     c.storeID,
+					Role:        model.RoleSystem,
+					ReasonCode:  reason,
+					CancelledAt: now,
+				}); err != nil {
+					return err
+				}
+				args := ClosePaymentArgs{OrderNo: c.orderNo}
+				opts := args.InsertOpts()
+				if err := s.d.Jobs.Enqueue(ctx, args, &opts); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, errGroupStateChanged) || attempt == maxGroupCancelRetries-1 {
+			return err
+		}
+	}
+	return nil
+}
+
+func reasonForCandidate(c pendingCandidate, baseReason model.CancellationReason, triggeredStoreID int64, now time.Time) model.CancellationReason {
+	switch baseReason {
+	case model.CancelReasonStoreSuspended:
+		if c.storeID == triggeredStoreID {
+			return model.CancelReasonStoreSuspended
+		}
+		return model.CancelReasonCheckoutGroupCancelled
+	case model.CancelReasonPaymentTimeout:
+		if !c.paymentDueAt.After(now) {
+			return model.CancelReasonPaymentTimeout
+		}
+		return model.CancelReasonCheckoutGroupCancelled
+	case model.CancelReasonCheckoutGroupCancelled:
+		return model.CancelReasonCheckoutGroupCancelled
+	default:
+		return baseReason
+	}
+}
+
+func handlingDue(cal *bizcalendar.Calendar, from time.Time, handlingDays int) (time.Time, bool) {
+	if handlingDays <= 0 {
+		_, ok := cal.IsBusinessDay(from)
+		return from, ok
+	}
+	return cal.AddBusinessDays(from, handlingDays)
+}
+
+func numericToInt32(n pgtype.Numeric) (int32, error) {
+	if !n.Valid || n.NaN || n.InfinityModifier != pgtype.Finite || n.Int == nil {
+		return 0, errors.New("ordering: invalid catalog item quantity")
+	}
+	v := new(big.Int).Set(n.Int)
+	switch {
+	case n.Exp > 0:
+		mul := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(n.Exp)), nil)
+		v.Mul(v, mul)
+	case n.Exp < 0:
+		div := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(-n.Exp)), nil)
+		rem := new(big.Int)
+		v.QuoRem(v, div, rem)
+		if rem.Sign() != 0 {
+			return 0, errors.New("ordering: fractional catalog item quantity")
+		}
+	}
+	if !v.IsInt64() {
+		return 0, errors.New("ordering: catalog item quantity overflow")
+	}
+	i64 := v.Int64()
+	if i64 <= 0 || i64 > math.MaxInt32 {
+		return 0, fmt.Errorf("ordering: catalog item quantity out of range: %d", i64)
+	}
+	return int32(i64), nil
+}

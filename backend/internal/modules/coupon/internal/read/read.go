@@ -115,8 +115,15 @@ func (s *Service) ListVouchers(ctx context.Context, in VoucherListInput) (Vouche
 			if err != nil {
 				return err
 			}
+			orderNosByLockKey, err := s.voucherOrderNos(ctx, q, batch)
+			if err != nil {
+				return err
+			}
 			for _, row := range batch {
 				v := rows.Voucher(row)
+				if v.LockKey != "" {
+					v.OrderNos = orderNosByLockKey[v.LockKey]
+				}
 				c := campaigns[v.CampaignID]
 				view := VoucherView{Voucher: v, Campaign: c, Expired: c.Expired(now)}
 				if in.Checkout != nil {
@@ -161,6 +168,33 @@ func (s *Service) campaigns(ctx context.Context, q *store.Queries, vs []store.Co
 	}
 	for _, c := range cs {
 		out[c.ID] = rows.Campaign(c)
+	}
+	return out, nil
+}
+
+func (s *Service) voucherOrderNos(ctx context.Context, q *store.Queries, vs []store.CouponCouponVoucher) (map[string][]string, error) {
+	keys := make([]string, 0, len(vs))
+	seen := make(map[string]struct{}, len(vs))
+	for _, v := range vs {
+		if v.LockKey == nil {
+			continue
+		}
+		if _, ok := seen[*v.LockKey]; ok {
+			continue
+		}
+		seen[*v.LockKey] = struct{}{}
+		keys = append(keys, *v.LockKey)
+	}
+	out := make(map[string][]string, len(keys))
+	if len(keys) == 0 {
+		return out, nil
+	}
+	rows, err := q.ListVoucherOrdersByLockKeys(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.LockKey] = append(out[r.LockKey], r.OrderNo)
 	}
 	return out, nil
 }
@@ -458,7 +492,20 @@ func (s *Service) GetVoucher(ctx context.Context, buyerID int64, id uuid.UUID) (
 			return err
 		}
 		c := rows.Campaign(crow)
-		out = VoucherView{Voucher: rows.Voucher(vrow), Campaign: c, Expired: c.Expired(s.d.Now())}
+		v := rows.Voucher(vrow)
+		if vrow.LockKey != nil {
+			orders, err := q.ListVoucherOrdersByLockKey(ctx, *vrow.LockKey)
+			if err != nil {
+				return err
+			}
+			if len(orders) > 0 {
+				v.OrderNos = make([]string, len(orders))
+				for i, o := range orders {
+					v.OrderNos[i] = o.OrderNo
+				}
+			}
+		}
+		out = VoucherView{Voucher: v, Campaign: c, Expired: c.Expired(s.d.Now())}
 		return nil
 	})
 	return out, err

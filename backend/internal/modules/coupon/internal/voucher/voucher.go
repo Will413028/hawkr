@@ -79,14 +79,26 @@ func (s *Service) logOp(ctx context.Context, q *store.Queries, p store.InsertLog
 	return q.InsertLog(ctx, p)
 }
 
-func isOrderNoConflict(err error) bool {
+func isLockKeyConflict(err error) bool {
 	var pg *pgconn.PgError
-	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "vouchers_order_no_key"
+	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "vouchers_lock_key_key"
+}
+
+func isActiveOrderConflict(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23505" && (pg.ConstraintName == "voucher_orders_active_order" || pg.ConstraintName == "voucher_orders_pkey")
 }
 
 func validOrderNo(ctx context.Context, orderNo string) error {
 	if n := utf8.RuneCountInString(orderNo); n < 1 || n > model.MaxOrderNoLen {
 		return model.Invalid(ctx, "OrderNo", model.InvalidOrderNoInvalid)
+	}
+	return nil
+}
+
+func validLockKey(ctx context.Context, lockKey string) error {
+	if n := utf8.RuneCountInString(lockKey); n < 1 || n > model.MaxOrderNoLen {
+		return model.Invalid(ctx, "LockKey", model.InvalidOrderNoInvalid)
 	}
 	return nil
 }
@@ -407,26 +419,26 @@ func (s *Service) existingCompensation(ctx context.Context, q *store.Queries, in
 type LockInput struct {
 	VoucherID     uuid.UUID
 	BuyerID       int64
-	OrderNo       string
-	StoreID       int64
+	LockKey       string
 	OrderCurrency string
-	OrderAmount   int64
+	Orders        []qualify.OrderShare
 }
 
 type LockResult struct {
-	Voucher  model.Voucher
-	Discount int64
-	Replayed bool
+	Voucher   model.Voucher
+	Discount  int64
+	Allocated []qualify.OrderDiscount
+	Replayed  bool
 }
 
-func heldBy(v store.CouponCouponVoucher, orderNo string) bool {
+func heldBy(v store.CouponCouponVoucher, lockKey string) bool {
 	st := model.VoucherStatus(v.Status)
-	return (st == model.VoucherLocked || st == model.VoucherRedeemed) && v.OrderNo != nil && *v.OrderNo == orderNo
+	return (st == model.VoucherLocked || st == model.VoucherRedeemed) && v.LockKey != nil && *v.LockKey == lockKey
 }
 
 func (s *Service) Quote(ctx context.Context, in LockInput) (LockResult, error) {
-	if in.OrderNo != "" {
-		if err := validOrderNo(ctx, in.OrderNo); err != nil {
+	if in.LockKey != "" {
+		if err := validLockKey(ctx, in.LockKey); err != nil {
 			return LockResult{}, err
 		}
 	}
@@ -437,7 +449,8 @@ func (s *Service) Quote(ctx context.Context, in LockInput) (LockResult, error) {
 		if err != nil {
 			return err
 		}
-		if !heldBy(vrow, in.OrderNo) {
+		replayed := in.LockKey != "" && heldBy(vrow, in.LockKey)
+		if !replayed {
 			if err := availability(ctx, vrow); err != nil {
 				return err
 			}
@@ -445,16 +458,16 @@ func (s *Service) Quote(ctx context.Context, in LockInput) (LockResult, error) {
 				return err
 			}
 		}
-		discount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderCurrency, in.OrderAmount)
+		discount, alloc, err := qualify.Allocate(ctx, c, in.OrderCurrency, in.Orders)
 		if err != nil {
 			return err
 		}
-		if !heldBy(vrow, in.OrderNo) {
+		if !replayed {
 			if err := qualify.RequireDiscount(ctx, discount); err != nil {
 				return err
 			}
 		}
-		res = LockResult{Voucher: rows.Voucher(vrow), Discount: discount, Replayed: heldBy(vrow, in.OrderNo)}
+		res = LockResult{Voucher: rows.Voucher(vrow), Discount: discount, Allocated: alloc, Replayed: replayed}
 		return nil
 	})
 	return res, err
@@ -487,8 +500,25 @@ func (s *Service) load(ctx context.Context, q *store.Queries, in LockInput) (sto
 	return vrow, rows.Campaign(crow), nil
 }
 
+func validateLockOrderNos(ctx context.Context, orders []qualify.OrderShare) error {
+	seen := make(map[string]struct{}, len(orders))
+	for _, o := range orders {
+		if err := validOrderNo(ctx, o.OrderNo); err != nil {
+			return err
+		}
+		if _, dup := seen[o.OrderNo]; dup {
+			return model.Invalid(ctx, "OrderNo", model.InvalidOrderNoInvalid)
+		}
+		seen[o.OrderNo] = struct{}{}
+	}
+	return nil
+}
+
 func (s *Service) Lock(ctx context.Context, in LockInput) (LockResult, error) {
-	if err := validOrderNo(ctx, in.OrderNo); err != nil {
+	if err := validLockKey(ctx, in.LockKey); err != nil {
+		return LockResult{}, err
+	}
+	if err := validateLockOrderNos(ctx, in.Orders); err != nil {
 		return LockResult{}, err
 	}
 	var res LockResult
@@ -505,78 +535,112 @@ func (s *Service) lock(ctx context.Context, in LockInput) (LockResult, error) {
 	if err != nil {
 		return LockResult{}, err
 	}
-	if heldBy(vrow, in.OrderNo) {
-		discount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderCurrency, in.OrderAmount)
-		if err != nil {
-			return LockResult{}, err
-		}
-		return LockResult{Voucher: rows.Voucher(vrow), Discount: discount, Replayed: true}, nil
+	if heldBy(vrow, in.LockKey) {
+		return s.replayedLockResult(ctx, q, vrow, c, in)
 	}
 	now := s.d.Now()
 	if err := s.d.Qualify.Check(ctx, c, in.BuyerID, now); err != nil {
 		return LockResult{}, err
 	}
-	discount, err := qualify.Fit(ctx, c, in.StoreID, in.OrderCurrency, in.OrderAmount)
+	discount, alloc, err := qualify.Allocate(ctx, c, in.OrderCurrency, in.Orders)
 	if err != nil {
 		return LockResult{}, err
 	}
 	if err := qualify.RequireDiscount(ctx, discount); err != nil {
 		return LockResult{}, err
 	}
-	if other, err := q.GetVoucherByOrderNo(ctx, &in.OrderNo); err == nil && other.ID != vrow.ID {
-		return LockResult{}, model.Precondition(ctx, model.ReasonOrderHoldsAnotherVoucher)
-	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return LockResult{}, err
+	for _, a := range alloc {
+		if other, err := q.GetActiveVoucherOrderByOrderNo(ctx, a.OrderNo); err == nil && (other.VoucherID != vrow.ID || other.LockKey != in.LockKey) {
+			return LockResult{}, model.Precondition(ctx, model.ReasonOrderHoldsAnotherVoucher)
+		} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return LockResult{}, err
+		}
 	}
-	locked, err := s.lockVoucher(ctx, store.LockVoucherParams{ID: vrow.ID, BuyerID: in.BuyerID, OrderNo: &in.OrderNo, Now: rows.TimePtr(now)})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return s.lostLock(ctx, q, vrow.ID, in, discount)
-	}
-	if isOrderNoConflict(err) {
-		return LockResult{}, model.Precondition(ctx, model.ReasonOrderHoldsAnotherVoucher)
+	var locked store.LockVoucherRow
+	var lost bool
+	err = s.d.DB.InSavepoint(ctx, func(ctx context.Context) error {
+		spq := s.q(ctx)
+		var lerr error
+		locked, lerr = spq.LockVoucher(ctx, store.LockVoucherParams{ID: vrow.ID, BuyerID: in.BuyerID, LockKey: &in.LockKey, Now: rows.TimePtr(now)})
+		if errors.Is(lerr, pgx.ErrNoRows) {
+			lost = true
+			return lerr
+		}
+		if isLockKeyConflict(lerr) {
+			return model.Precondition(ctx, model.ReasonOrderHoldsAnotherVoucher)
+		}
+		if lerr != nil {
+			return lerr
+		}
+		for _, a := range alloc {
+			if err := spq.InsertVoucherOrder(ctx, store.InsertVoucherOrderParams{
+				LockKey:        in.LockKey,
+				VoucherID:      locked.ID,
+				OrderNo:        a.OrderNo,
+				StoreID:        a.StoreID,
+				DiscountAmount: a.Discount,
+			}); isActiveOrderConflict(err) {
+				return model.Precondition(ctx, model.ReasonOrderHoldsAnotherVoucher)
+			} else if err != nil {
+				return err
+			}
+		}
+		return s.logOp(ctx, spq, store.InsertLogParams{CampaignID: locked.CampaignID, VoucherID: uid(locked.ID), BuyerID: &in.BuyerID, Action: "LOCK", OrderNo: &in.LockKey})
+	})
+	if lost {
+		return s.lostLock(ctx, q, vrow.ID, c, in)
 	}
 	if err != nil {
-		return LockResult{}, err
-	}
-	if err := s.logOp(ctx, q, store.InsertLogParams{CampaignID: locked.CampaignID, VoucherID: uid(locked.ID), BuyerID: &in.BuyerID, Action: "LOCK", OrderNo: &in.OrderNo}); err != nil {
 		return LockResult{}, err
 	}
 	fresh, err := q.GetVoucher(ctx, locked.ID)
 	if err != nil {
 		return LockResult{}, err
 	}
-	return LockResult{Voucher: rows.Voucher(fresh), Discount: discount}, nil
+	v := rows.Voucher(fresh)
+	v.OrderNos = orderNosFromAllocated(alloc)
+	return LockResult{Voucher: v, Discount: discount, Allocated: alloc}, nil
 }
 
-func (s *Service) lockVoucher(ctx context.Context, p store.LockVoucherParams) (store.LockVoucherRow, error) {
-	tx, ok := db.TxFrom(ctx)
-	if !ok {
-		return store.New(s.d.DB.Conn(ctx)).LockVoucher(ctx, p)
-	}
-	sp, err := tx.Begin(ctx)
+func (s *Service) replayedLockResult(ctx context.Context, q *store.Queries, vrow store.CouponCouponVoucher, c model.Campaign, in LockInput) (LockResult, error) {
+	storedOrders, err := q.ListVoucherOrdersByLockKey(ctx, in.LockKey)
 	if err != nil {
-		return store.LockVoucherRow{}, err
+		return LockResult{}, err
 	}
-	v, err := store.New(sp).LockVoucher(ctx, p)
+	discount, alloc, err := qualify.Allocate(ctx, c, in.OrderCurrency, in.Orders)
 	if err != nil {
-		if rbErr := sp.Rollback(context.WithoutCancel(ctx)); rbErr != nil {
-			return store.LockVoucherRow{}, errors.Join(err, rbErr)
+		return LockResult{}, err
+	}
+	v := rows.Voucher(vrow)
+	if len(storedOrders) > 0 {
+		v.OrderNos = make([]string, len(storedOrders))
+		for i, so := range storedOrders {
+			v.OrderNos[i] = so.OrderNo
 		}
-		return store.LockVoucherRow{}, err
+	} else {
+		v.OrderNos = orderNosFromAllocated(alloc)
 	}
-	if err := sp.Commit(ctx); err != nil {
-		return store.LockVoucherRow{}, err
-	}
-	return v, nil
+	return LockResult{Voucher: v, Discount: discount, Allocated: alloc, Replayed: true}, nil
 }
 
-func (s *Service) lostLock(ctx context.Context, q *store.Queries, id uuid.UUID, in LockInput, discount int64) (LockResult, error) {
+func orderNosFromAllocated(alloc []qualify.OrderDiscount) []string {
+	if len(alloc) == 0 {
+		return nil
+	}
+	out := make([]string, len(alloc))
+	for i, a := range alloc {
+		out[i] = a.OrderNo
+	}
+	return out
+}
+
+func (s *Service) lostLock(ctx context.Context, q *store.Queries, id uuid.UUID, c model.Campaign, in LockInput) (LockResult, error) {
 	cur, err := q.GetVoucher(ctx, id)
 	if err != nil {
 		return LockResult{}, err
 	}
-	if heldBy(cur, in.OrderNo) {
-		return LockResult{Voucher: rows.Voucher(cur), Discount: discount, Replayed: true}, nil
+	if heldBy(cur, in.LockKey) {
+		return s.replayedLockResult(ctx, q, cur, c, in)
 	}
 	if err := availability(ctx, cur); err != nil {
 		return LockResult{}, err
@@ -596,28 +660,44 @@ func (s *Service) Redeem(ctx context.Context, orderNo string) (RedeemResult, err
 	var res RedeemResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		now := s.d.Now()
-		row, err := q.RedeemVoucher(ctx, store.RedeemVoucherParams{OrderNo: &orderNo, Now: rows.TimePtr(now)})
+		vo, err := q.GetActiveVoucherOrderByOrderNo(ctx, orderNo)
 		if errors.Is(err, pgx.ErrNoRows) {
-			cur, err := q.GetVoucherByOrderNo(ctx, &orderNo)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return model.NotFound(ctx, model.ReasonNoVoucherForOrder)
-			}
-			if err != nil {
-				return err
-			}
-			if model.VoucherStatus(cur.Status) != model.VoucherRedeemed {
-				return errors.New("coupon：持有訂單的券不是 LOCKED 也不是 REDEEMED")
-			}
-			res = RedeemResult{VoucherID: cur.ID, Replayed: true}
-			return nil
+			return model.NotFound(ctx, model.ReasonNoVoucherForOrder)
 		}
 		if err != nil {
 			return err
 		}
-		res = RedeemResult{VoucherID: row.ID}
-		buyer := row.BuyerID
-		return s.logOp(ctx, q, store.InsertLogParams{CampaignID: row.CampaignID, VoucherID: uid(row.ID), BuyerID: &buyer, Action: "REDEEM", OrderNo: &orderNo})
+		vrow, err := q.GetVoucherForUpdate(ctx, vo.VoucherID)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (vrow.LockKey == nil || *vrow.LockKey != vo.LockKey)) {
+			return model.NotFound(ctx, model.ReasonNoVoucherForOrder)
+		}
+		if err != nil {
+			return err
+		}
+		if vo.Status == "REDEEMED" {
+			res = RedeemResult{VoucherID: vrow.ID, Replayed: true}
+			return nil
+		}
+		now := s.d.Now()
+		if _, err := q.MarkVoucherOrderRedeemed(ctx, store.MarkVoucherOrderRedeemedParams{LockKey: vo.LockKey, OrderNo: orderNo}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				curVO, checkErr := q.GetActiveVoucherOrderByOrderNo(ctx, orderNo)
+				if checkErr == nil && curVO.LockKey == vo.LockKey && curVO.Status == "REDEEMED" {
+					res = RedeemResult{VoucherID: vrow.ID, Replayed: true}
+					return nil
+				}
+				return model.NotFound(ctx, model.ReasonNoVoucherForOrder)
+			}
+			return err
+		}
+		if model.VoucherStatus(vrow.Status) == model.VoucherLocked {
+			if _, err := q.RedeemVoucher(ctx, store.RedeemVoucherParams{ID: vrow.ID, LockKey: vrow.LockKey, Now: rows.TimePtr(now)}); err != nil {
+				return err
+			}
+		}
+		res = RedeemResult{VoucherID: vrow.ID}
+		buyer := vrow.BuyerID
+		return s.logOp(ctx, q, store.InsertLogParams{CampaignID: vrow.CampaignID, VoucherID: uid(vrow.ID), BuyerID: &buyer, Action: "REDEEM", OrderNo: &orderNo})
 	})
 	return res, err
 }
@@ -634,19 +714,44 @@ func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, e
 	var res ReleaseResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		cur, err := q.GetVoucherByOrderNo(ctx, &orderNo)
+		vo, err := q.GetActiveVoucherOrderByOrderNo(ctx, orderNo)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
+		cur, err := q.GetVoucherForUpdate(ctx, vo.VoucherID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if cur.LockKey == nil || *cur.LockKey != vo.LockKey {
+			return nil
+		}
+		if _, err := q.MarkVoucherOrderReleased(ctx, store.MarkVoucherOrderReleasedParams{LockKey: vo.LockKey, OrderNo: orderNo}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			return err
+		}
+		remaining, err := q.CountActiveVoucherOrders(ctx, vo.LockKey)
+		if err != nil {
+			return err
+		}
+		buyer := cur.BuyerID
+		if remaining > 0 {
+			res = ReleaseResult{Released: false, Voided: false}
+			return s.logOp(ctx, q, store.InsertLogParams{CampaignID: cur.CampaignID, VoucherID: uid(cur.ID), BuyerID: &buyer, Action: "RELEASE", OrderNo: &orderNo})
+		}
 		crow, err := q.GetCampaignForShare(ctx, cur.CampaignID)
 		if err != nil {
 			return err
 		}
 		now := s.d.Now()
-		p := store.ReleaseVoucherParams{ID: cur.ID, OrderNo: &orderNo, ToStatus: string(model.VoucherAvailable), Now: now}
+		p := store.ReleaseVoucherParams{ID: cur.ID, LockKey: cur.LockKey, ToStatus: string(model.VoucherAvailable), Now: now}
 		exists, err := s.buyerExists(ctx, cur.BuyerID)
 		if err != nil {
 			return err
@@ -662,7 +767,6 @@ func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, e
 			return err
 		}
 		res = ReleaseResult{Released: true, Voided: p.ToStatus == string(model.VoucherVoided)}
-		buyer := row.BuyerID
 		return s.logOp(ctx, q, store.InsertLogParams{CampaignID: row.CampaignID, VoucherID: uid(row.ID), BuyerID: &buyer, Action: "RELEASE", OrderNo: &orderNo})
 	})
 	return res, err
@@ -679,7 +783,20 @@ func (s *Service) ForCampaign(ctx context.Context, buyerID int64, campaignID uui
 	if err != nil {
 		return model.Voucher{}, err
 	}
-	return rows.Voucher(row), nil
+	v := rows.Voucher(row)
+	if row.LockKey != nil {
+		orders, err := s.q(ctx).ListVoucherOrdersByLockKey(ctx, *row.LockKey)
+		if err != nil {
+			return model.Voucher{}, err
+		}
+		if len(orders) > 0 {
+			v.OrderNos = make([]string, len(orders))
+			for i, o := range orders {
+				v.OrderNos[i] = o.OrderNo
+			}
+		}
+	}
+	return v, nil
 }
 
 type VoidInput struct {
@@ -698,18 +815,30 @@ func (s *Service) Void(ctx context.Context, in VoidInput) error {
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		now := s.d.Now()
-		row, err := q.VoidVoucher(ctx, store.VoidVoucherParams{ID: in.VoucherID, Now: rows.TimePtr(now)})
+		vrow, err := q.GetVoucherForUpdate(ctx, in.VoucherID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			if _, err := q.GetVoucher(ctx, in.VoucherID); errors.Is(err, pgx.ErrNoRows) {
-				return model.NotFound(ctx, model.ReasonVoucherNotFound)
-			} else if err != nil {
-				return err
-			}
-			return model.Precondition(ctx, model.ReasonInvalidStatus)
+			return model.NotFound(ctx, model.ReasonVoucherNotFound)
 		}
 		if err != nil {
 			return err
+		}
+		st := model.VoucherStatus(vrow.Status)
+		if st != model.VoucherAvailable && st != model.VoucherLocked {
+			return model.Precondition(ctx, model.ReasonInvalidStatus)
+		}
+		now := s.d.Now()
+		oldLockKey := vrow.LockKey
+		row, err := q.VoidVoucher(ctx, store.VoidVoucherParams{ID: in.VoucherID, Now: rows.TimePtr(now)})
+		if err != nil {
+			return err
+		}
+		if oldLockKey != nil {
+			if err := q.ReleaseLockedVoucherOrdersByLockKey(ctx, store.ReleaseLockedVoucherOrdersByLockKeyParams{
+				VoucherID: vrow.ID,
+				LockKey:   *oldLockKey,
+			}); err != nil {
+				return err
+			}
 		}
 		buyer, admin := row.BuyerID, in.AdminID
 		log := store.InsertLogParams{CampaignID: row.CampaignID, VoucherID: uid(row.ID), BuyerID: &buyer, Action: "VOID", OperatorAdminID: &admin}

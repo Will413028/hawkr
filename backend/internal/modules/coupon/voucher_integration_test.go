@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -141,7 +142,7 @@ func TestConcurrentLockSucceedsOnce(t *testing.T) {
 		t.Fatalf("成功 %d 筆，要 1", ok)
 	}
 	var order string
-	if err := f.db.Pool().QueryRow(context.Background(), "SELECT order_no FROM coupon.coupon_vouchers WHERE id = $1", v.ID).Scan(&order); err != nil {
+	if err := f.db.Pool().QueryRow(context.Background(), "SELECT lock_key FROM coupon.coupon_vouchers WHERE id = $1", v.ID).Scan(&order); err != nil {
 		t.Fatal(err)
 	}
 	if order != winner.Load() {
@@ -154,7 +155,7 @@ func TestLockIsIdempotentForTheSameOrder(t *testing.T) {
 	f := setup(t)
 	v := f.claim(f.campaign(), buyer1)
 	first := f.mustLock(v, "O1")
-	if first.Replayed || first.Discount != 100 || first.Voucher.Status != coupon.VoucherLocked || first.Voucher.OrderNo != "O1" {
+	if first.Replayed || first.Discount != 100 || first.Voucher.Status != coupon.VoucherLocked || first.Voucher.LockKey != "O1" || !slices.Equal(first.Voucher.OrderNos, []string{"O1"}) {
 		t.Fatalf("第一次鎖 = %+v", first)
 	}
 	for _, err := range parallel(6, func(int) error { _, err := f.lock(v, "O1"); return err }) {
@@ -218,19 +219,19 @@ func TestLockChecksWindowScopeThresholdAndComputesDiscount(t *testing.T) {
 	v := f.claim(cash, buyer1)
 
 	in := f.lockInput(v, "O1")
-	in.StoreID = storeB
+	in.Orders[0].StoreID = storeB
 	_, err := f.m.Lock(context.Background(), in)
 	wantReason(t, err, coupon.ReasonNotApplicableToStore)
 	in = f.lockInput(v, "O1")
-	in.OrderAmount = 299
+	in.Orders[0].Amount = 299
 	_, err = f.m.Lock(context.Background(), in)
 	wantReason(t, err, coupon.ReasonBelowThreshold)
-	in.OrderAmount = 0
+	in.Orders[0].Amount = 0
 	_, err = f.m.Lock(context.Background(), in)
 	if err == nil {
 		t.Fatal("訂單金額 0 要被擋下")
 	}
-	in.OrderAmount = 300
+	in.Orders[0].Amount = 300
 	if r, err := f.m.Quote(context.Background(), in); err != nil || r.Discount != 200 {
 		t.Fatalf("Quote = %+v, %v", r, err)
 	}
@@ -398,7 +399,7 @@ func TestCompensationResendCreatesOneVoucher(t *testing.T) {
 	}
 
 	li := f.lockInput(again.Voucher, "O1")
-	li.OrderAmount = 500
+	li.Orders[0].Amount = 500
 	if r, err := f.m.Lock(context.Background(), li); err != nil || r.Discount != 100 {
 		t.Fatalf("鎖補償券 = %+v, %v", r, err)
 	}
@@ -649,7 +650,9 @@ func TestConcurrentLockOfTwoVouchersForOneOrder(t *testing.T) {
 	firstDone := make(chan error, 1)
 	go func() {
 		firstDone <- f.db.InTx(ctx, func(ctx context.Context) error {
-			_, err := f.m.Lock(ctx, f.lockInput(v1, order))
+			in := f.lockInput(v1, order)
+			in.LockKey = "checkout:1"
+			_, err := f.m.Lock(ctx, in)
 			firstLocked <- err
 			if err != nil {
 				return err
@@ -671,7 +674,9 @@ func TestConcurrentLockOfTwoVouchersForOneOrder(t *testing.T) {
 	secondDone := make(chan error, 1)
 	go func() {
 		secondDone <- f.db.InTx(ctx, func(ctx context.Context) error {
-			_, secondLockErr = f.m.Lock(ctx, f.lockInput(v2, order))
+			in := f.lockInput(v2, order)
+			in.LockKey = "checkout:2"
+			_, secondLockErr = f.m.Lock(ctx, in)
 			_, err := f.db.Conn(ctx).Exec(ctx, "SELECT 1")
 			return err
 		})
@@ -727,7 +732,7 @@ func TestReplayOfHeldVoucherIgnoresZeroDiscount(t *testing.T) {
 		t.Fatalf("1000 元的 1%% 首次鎖定 = %+v", r)
 	}
 	in := f.lockInput(v, "O1")
-	in.OrderAmount = 50
+	in.Orders[0].Amount = 50
 	r, err := f.m.Lock(context.Background(), in)
 	if err != nil || !r.Replayed || r.Discount != 0 {
 		t.Fatalf("重送 Lock = %+v, %v，要 Replayed 且折抵 0", r, err)
@@ -740,7 +745,7 @@ func TestReplayOfHeldVoucherIgnoresZeroDiscount(t *testing.T) {
 		t.Fatalf("券狀態 = %s，要維持 LOCKED", got)
 	}
 	other := f.claim(c, buyer2)
-	if _, err := f.m.Quote(context.Background(), coupon.LockInput{OrderCurrency: "TWD", VoucherID: other.ID, BuyerID: buyer2, OrderNo: "O2", StoreID: storeA, OrderAmount: 50}); err == nil {
+	if _, err := f.m.Quote(context.Background(), coupon.LockInput{OrderCurrency: "TWD", VoucherID: other.ID, BuyerID: buyer2, LockKey: "O2", Orders: []coupon.OrderShare{{OrderNo: "O2", StoreID: storeA, Amount: 50}}}); err == nil {
 		t.Fatal("沒有持有的券 Quote 出 0 元折抵要被拒絕")
 	} else {
 		wantReason(t, err, coupon.ReasonNoDiscount)
@@ -755,13 +760,13 @@ func TestLockRejectsAPercentDiscountThatRoundsToZero(t *testing.T) {
 	})
 	v := f.claim(c, buyer1)
 	in := f.lockInput(v, "O1")
-	in.OrderAmount = 50
+	in.Orders[0].Amount = 50
 	_, err := f.m.Lock(context.Background(), in)
 	wantReason(t, err, coupon.ReasonNoDiscount)
 	if got := f.voucherStatus(v.ID); got != "AVAILABLE" {
 		t.Fatalf("券狀態 = %s，要維持 AVAILABLE", got)
 	}
-	in.OrderAmount = 1000
+	in.Orders[0].Amount = 1000
 	if r, err := f.m.Lock(context.Background(), in); err != nil || r.Discount != 10 {
 		t.Fatalf("1000 元的 1%% = %+v, %v", r, err)
 	}
@@ -783,5 +788,182 @@ func TestLengthsCountRunesAndIssueFailureReturnsNoResult(t *testing.T) {
 	wantReason(t, err, coupon.ReasonIssueLimitReached)
 	if r != (coupon.IssueResult{}) {
 		t.Fatalf("失敗的 Issue 要回空結果：%+v", r)
+	}
+}
+
+func TestMultiStorePlatformLockAllocateTieBreakerAndRoundedZero(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	c := f.campaign(func(in *coupon.CreateCampaignInput) { in.DiscountAmount = 1 })
+	v := f.claim(c, buyer1)
+	res, err := f.m.Lock(context.Background(), coupon.LockInput{
+		VoucherID:     v.ID,
+		BuyerID:       buyer1,
+		LockKey:       "checkout:tie",
+		OrderCurrency: "TWD",
+		Orders: []coupon.OrderShare{
+			{OrderNo: "ORD-B", StoreID: storeB, Amount: 500},
+			{OrderNo: "ORD-A", StoreID: storeA, Amount: 500},
+		},
+	})
+	if err != nil {
+		t.Fatalf("鎖定平台券：%v", err)
+	}
+	want := []coupon.OrderDiscount{
+		{OrderNo: "ORD-A", StoreID: storeA, Discount: 1},
+		{OrderNo: "ORD-B", StoreID: storeB, Discount: 0},
+	}
+	if res.Discount != 1 || !slices.Equal(res.Allocated, want) {
+		t.Fatalf("分攤結果 = (%d, %+v)，要 (1, %+v)", res.Discount, res.Allocated, want)
+	}
+	if !slices.Equal(res.Voucher.OrderNos, []string{"ORD-A", "ORD-B"}) {
+		t.Fatalf("OrderNos = %v，要 [ORD-A ORD-B]", res.Voucher.OrderNos)
+	}
+	page, err := f.m.ListVouchers(context.Background(), coupon.VoucherListInput{BuyerID: buyer1})
+	if err != nil || len(page.Vouchers) != 1 || !slices.Equal(page.Vouchers[0].Voucher.OrderNos, []string{"ORD-A", "ORD-B"}) {
+		t.Fatalf("ListVouchers OrderNos = %+v, err=%v", page.Vouchers, err)
+	}
+}
+
+func TestMultiStoreVoucherExcludesUnrelatedStores(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	c := f.campaign(func(in *coupon.CreateCampaignInput) {
+		in.StoreID = storeA
+		in.Issuer = coupon.Issuer{StoreID: storeA}
+		in.DiscountAmount = 100
+		in.ThresholdAmount = 500
+	})
+	v := f.claim(c, buyer1)
+	res, err := f.m.Lock(context.Background(), coupon.LockInput{
+		VoucherID:     v.ID,
+		BuyerID:       buyer1,
+		LockKey:       "checkout:store-only",
+		OrderCurrency: "TWD",
+		Orders: []coupon.OrderShare{
+			{OrderNo: "ORD-A", StoreID: storeA, Amount: 600},
+			{OrderNo: "ORD-B", StoreID: storeB, Amount: 800},
+		},
+	})
+	if err != nil {
+		t.Fatalf("鎖定店家券：%v", err)
+	}
+	want := []coupon.OrderDiscount{{OrderNo: "ORD-A", StoreID: storeA, Discount: 100}}
+	if res.Discount != 100 || !slices.Equal(res.Allocated, want) {
+		t.Fatalf("分攤結果 = (%d, %+v)，要 (100, %+v)", res.Discount, res.Allocated, want)
+	}
+	resB, err := f.m.Lock(context.Background(), coupon.LockInput{
+		VoucherID:     v.ID,
+		BuyerID:       buyer1,
+		LockKey:       "checkout:other",
+		OrderCurrency: "TWD",
+		Orders:        []coupon.OrderShare{{OrderNo: "ORD-B", StoreID: storeB, Amount: 800}},
+	})
+	if err == nil {
+		t.Fatalf("ORD-B 未鎖定同券卻成功：%v", resB)
+	}
+	wantReason(t, err, coupon.ReasonVoucherLockedByOtherOrder)
+	v2 := f.claim(c, buyer2)
+	if _, err := f.m.Lock(context.Background(), coupon.LockInput{
+		VoucherID:     v2.ID,
+		BuyerID:       buyer2,
+		LockKey:       "checkout:other-b",
+		OrderCurrency: "TWD",
+		Orders:        []coupon.OrderShare{{OrderNo: "ORD-B", StoreID: storeB, Amount: 800}},
+	}); err == nil {
+		t.Fatal("無符合店家時要被擋下")
+	} else {
+		wantReason(t, err, coupon.ReasonNotApplicableToStore)
+	}
+}
+
+func TestMultiOrderRedeemAndReleaseSemantics(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	c := f.campaign()
+	v1 := f.claim(c, buyer1)
+	if _, err := f.m.Lock(context.Background(), coupon.LockInput{
+		VoucherID:     v1.ID,
+		BuyerID:       buyer1,
+		LockKey:       "checkout:mix",
+		OrderCurrency: "TWD",
+		Orders: []coupon.OrderShare{
+			{OrderNo: "ORD-1", StoreID: storeA, Amount: 1000},
+			{OrderNo: "ORD-2", StoreID: storeB, Amount: 1000},
+		},
+	}); err != nil {
+		t.Fatalf("鎖定 v1：%v", err)
+	}
+	rr, err := f.m.Redeem(context.Background(), "ORD-1")
+	if err != nil || rr.VoucherID != v1.ID || rr.Replayed {
+		t.Fatalf("核銷 ORD-1 = %+v, %v", rr, err)
+	}
+	if f.voucherStatus(v1.ID) != "REDEEMED" {
+		t.Fatalf("v1 狀態 = %s，要 REDEEMED", f.voucherStatus(v1.ID))
+	}
+	rel, err := f.m.Release(context.Background(), "ORD-2")
+	if err != nil || rel.Released {
+		t.Fatalf("還有已核銷的 ORD-1 時釋放 ORD-2 = %+v, %v，要不歸還", rel, err)
+	}
+	if f.voucherStatus(v1.ID) != "REDEEMED" {
+		t.Fatalf("v1 狀態 = %s，要保持 REDEEMED", f.voucherStatus(v1.ID))
+	}
+
+	v2 := f.claim(c, buyer2)
+	if _, err := f.m.Lock(context.Background(), coupon.LockInput{
+		VoucherID:     v2.ID,
+		BuyerID:       buyer2,
+		LockKey:       "checkout:c1",
+		OrderCurrency: "TWD",
+		Orders: []coupon.OrderShare{
+			{OrderNo: "C1-A", StoreID: storeA, Amount: 1000},
+			{OrderNo: "C1-B", StoreID: storeB, Amount: 1000},
+		},
+	}); err != nil {
+		t.Fatalf("鎖定 v2：%v", err)
+	}
+	if rel1, err := f.m.Release(context.Background(), "C1-A"); err != nil || rel1.Released {
+		t.Fatalf("釋放第一筆 C1-A = %+v, %v，要尚未歸還", rel1, err)
+	}
+	if f.voucherStatus(v2.ID) != "LOCKED" {
+		t.Fatalf("v2 狀態 = %s，要維持 LOCKED", f.voucherStatus(v2.ID))
+	}
+	if rel2, err := f.m.Release(context.Background(), "C1-B"); err != nil || !rel2.Released || rel2.Voided {
+		t.Fatalf("釋放最後一筆 C1-B = %+v, %v，要歸還且未作廢", rel2, err)
+	}
+	if f.voucherStatus(v2.ID) != "AVAILABLE" {
+		t.Fatalf("v2 狀態 = %s，要回到 AVAILABLE", f.voucherStatus(v2.ID))
+	}
+	if _, err := f.m.Lock(context.Background(), coupon.LockInput{
+		VoucherID:     v2.ID,
+		BuyerID:       buyer2,
+		LockKey:       "checkout:c2",
+		OrderCurrency: "TWD",
+		Orders:        []coupon.OrderShare{{OrderNo: "C2-A", StoreID: storeA, Amount: 1000}},
+	}); err != nil {
+		t.Fatalf("第二次結帳鎖定 v2：%v", err)
+	}
+	if relStale, err := f.m.Release(context.Background(), "C1-A"); err != nil || relStale.Released {
+		t.Fatalf("重送過時的 Release(C1-A) = %+v, %v，不得影響第二次結帳", relStale, err)
+	}
+	if err := f.exec("INSERT INTO coupon.voucher_orders (lock_key, voucher_id, order_no, store_id, discount_amount, status) VALUES ('checkout:c1', $1, 'C1-STALE', $2, 10, 'LOCKED')", v2.ID, storeA); err != nil {
+		t.Fatalf("寫入舊鎖殘留列：%v", err)
+	}
+	if relOrphan, err := f.m.Release(context.Background(), "C1-STALE"); err != nil || relOrphan.Released {
+		t.Fatalf("舊 lock_key 的 Release(C1-STALE) = %+v, %v，不得釋放或影響新鎖", relOrphan, err)
+	}
+	if f.voucherStatus(v2.ID) != "LOCKED" {
+		t.Fatalf("v2 狀態 = %s，要維持第二次結帳的 LOCKED", f.voucherStatus(v2.ID))
+	}
+	if err := f.m.VoidVoucher(context.Background(), coupon.VoidVoucherInput{VoucherID: v2.ID, AdminID: adminID, Reason: "營運作廢"}); err != nil {
+		t.Fatalf("作廢多單鎖定中的券：%v", err)
+	}
+	if f.voucherStatus(v2.ID) != "VOIDED" {
+		t.Fatalf("v2 狀態 = %s，要為 VOIDED", f.voucherStatus(v2.ID))
+	}
+	if _, err := f.m.Redeem(context.Background(), "C2-A"); err == nil {
+		t.Fatal("已作廢後不得核銷")
+	} else {
+		wantReason(t, err, coupon.ReasonNoVoucherForOrder)
 	}
 }

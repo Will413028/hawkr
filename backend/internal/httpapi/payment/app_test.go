@@ -3,6 +3,7 @@ package payment
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -54,7 +55,7 @@ func awaiting(provider, secret string) payment.Payment {
 func TestPaymentAppUsesTheCallersBuyerIDNotAnythingFromTheRequest(t *testing.T) {
 	m := &fakeAppModule{payment: awaiting("stripe", "pi_1_secret_x")}
 	h := NewApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
-	if _, err := h.CreatePayment(accountCtx(5), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNo: "O1"})); err != nil {
+	if _, err := h.CreatePayment(accountCtx(5), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1"}})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.GetPayment(accountCtx(5), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"})); err != nil {
@@ -69,7 +70,7 @@ func TestPaymentAppRejectsACallerThatIsNotACustomerAccount(t *testing.T) {
 	m := &fakeAppModule{payment: awaiting("stripe", "s")}
 	h := NewApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk")
 	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 9})
-	_, err := h.CreatePayment(adminCtx, connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNo: "O1"}))
+	_, err := h.CreatePayment(adminCtx, connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1"}}))
 	if codeOf(err) != connect.CodePermissionDenied || len(m.orders) != 0 {
 		t.Fatalf("err=%v 模組呼叫=%v", err, m.orders)
 	}
@@ -97,7 +98,7 @@ func TestPaymentAppReturnsTheStripeSessionOnlyWhenTheModuleReturnedASecret(t *te
 				t.Fatal(err)
 			}
 			p := got.Msg.GetPayment()
-			if p.GetStatus() != c.wantStatus || !proto.Equal(p.GetAmount(), moneyOf("USD", 120)) || p.GetOrderNo() != "O1" {
+			if p.GetStatus() != c.wantStatus || !proto.Equal(p.GetAmount(), moneyOf("USD", 120)) || !slices.Equal(p.GetOrderNos(), []string{"O1"}) {
 				t.Fatalf("payment=%v", p)
 			}
 			if (p.GetPaidTime() != nil) != (c.p.PaidAt != nil) {
@@ -125,8 +126,30 @@ func TestPaymentAppFailsInsteadOfReturningASessionTheClientCannotUse(t *testing.
 
 func TestPaymentAppPassesModuleErrorsThrough(t *testing.T) {
 	h := NewApp(&fakeAppModule{err: apperr.NotFound("找不到這張訂單")}, fakeBuyers{map[int64]int64{5: 50}}, "pk")
-	if _, err := h.CreatePayment(accountCtx(5), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNo: "O9"})); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := h.CreatePayment(accountCtx(5), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O9"}})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestPaymentAppReturnsMultipleOrderNosFromPayment(t *testing.T) {
+	p := payment.Payment{
+		Orders: []payment.PaymentOrderReceivable{
+			{OrderNo: "O1", Amount: 100, Currency: "TWD"},
+			{OrderNo: "O2", Amount: 200, Currency: "TWD"},
+		},
+		Amount:   300,
+		Currency: "TWD",
+		Provider: "stripe",
+		Status:   payment.PaymentAwaitingPayment,
+	}
+	m := &fakeAppModule{payment: p}
+	h := NewApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
+	got, err := h.CreatePayment(accountCtx(5), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1", "O2"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Msg.GetPayment().GetOrderNos(), []string{"O1", "O2"}) || !slices.Equal(m.orders, []string{"O1", "O2"}) {
+		t.Fatalf("orderNos=%v, m.orders=%v", got.Msg.GetPayment().GetOrderNos(), m.orders)
 	}
 }
 

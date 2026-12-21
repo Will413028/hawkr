@@ -12,10 +12,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/calendar"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/checkout"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/read"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -48,11 +52,21 @@ const (
 
 	SourceCatalog = model.SourceCatalog
 	SourceQuote   = model.SourceQuote
+
+	RoleBuyer  = model.RoleBuyer
+	RoleSeller = model.RoleSeller
+	RoleSystem = model.RoleSystem
+
+	CancelReasonPaymentTimeout         = model.CancelReasonPaymentTimeout
+	CancelReasonStoreSuspended         = model.CancelReasonStoreSuspended
+	CancelReasonCheckoutGroupCancelled = model.CancelReasonCheckoutGroupCancelled
 )
 
 type (
 	Status                 = model.Status
 	SourceKind             = model.SourceKind
+	CancellationRole       = model.CancellationRole
+	CancellationReason     = model.CancellationReason
 	Owner                  = model.Owner
 	CheckoutItemInput      = model.CheckoutItemInput
 	PreviewStoreSelection  = model.PreviewStoreSelection
@@ -66,40 +80,57 @@ type (
 	CreatedOrder           = model.CreatedOrder
 	ConfirmCheckoutResult  = model.ConfirmCheckoutResult
 	OrderPlaced            = model.OrderPlaced
+	OrderPaid              = model.OrderPaid
+	OrderCancelled         = model.OrderCancelled
 )
 
 type (
 	CalendarLoader = calendar.Loader
 	Buyers         = checkout.Buyers
 	Stores         = checkout.Stores
-	Catalog        = checkout.Catalog
 	Cart           = checkout.Cart
-	Coupon         = checkout.Coupon
+	Payments       = lifecycle.Payments
 )
+
+type Catalog interface {
+	checkout.Catalog
+	lifecycle.Catalog
+}
+
+type Coupon interface {
+	checkout.Coupon
+	lifecycle.Coupon
+}
 
 type Deps struct {
 	DB       *db.DB
 	Events   *events.Bus
+	Jobs     jobs.Enqueuer
 	Calendar CalendarLoader
 	Buyers   Buyers
 	Stores   Stores
 	Catalog  Catalog
 	Cart     Cart
 	Coupon   Coupon
+	Payments Payments
 	NewID    func() uuid.UUID
 	Now      func() time.Time
 	Logger   *slog.Logger
 }
 
 type Module struct {
-	calendar *calendar.Service
-	read     *read.Service
-	checkout *checkout.Service
+	calendar  *calendar.Service
+	read      *read.Service
+	checkout  *checkout.Service
+	lifecycle *lifecycle.Service
 }
 
 func New(d Deps) *Module {
 	if d.DB == nil {
 		panic("ordering: missing dependency DB")
+	}
+	if d.Jobs == nil {
+		panic("ordering: missing dependency Jobs")
 	}
 	if d.Calendar == nil {
 		panic("ordering: missing dependency Calendar")
@@ -118,6 +149,9 @@ func New(d Deps) *Module {
 	}
 	if d.Coupon == nil {
 		panic("ordering: missing dependency Coupon")
+	}
+	if d.Payments == nil {
+		panic("ordering: missing dependency Payments")
 	}
 	if d.NewID == nil {
 		panic("ordering: missing dependency NewID")
@@ -143,6 +177,18 @@ func New(d Deps) *Module {
 			NewID:    d.NewID,
 			Now:      d.Now,
 		}),
+		lifecycle: lifecycle.New(lifecycle.Deps{
+			DB:       d.DB,
+			Events:   d.Events,
+			Jobs:     d.Jobs,
+			Calendar: d.Calendar,
+			Catalog:  d.Catalog,
+			Coupon:   d.Coupon,
+			Payments: d.Payments,
+			NewID:    d.NewID,
+			Now:      d.Now,
+			Logger:   d.Logger,
+		}),
 	}
 }
 
@@ -158,14 +204,38 @@ func (m *Module) OwnsOrder(ctx context.Context, orderNo string) (bool, error) {
 	return m.read.OwnsOrder(ctx, orderNo)
 }
 
+func (m *Module) OrderForPayment(ctx context.Context, orderNo string) (payment.PaymentOrder, error) {
+	return m.lifecycle.OrderForPayment(ctx, orderNo)
+}
+
+func (m *Module) OnPaymentChanged(ctx context.Context, evt payment.PaymentChanged) error {
+	return m.lifecycle.OnPaymentChanged(ctx, evt)
+}
+
+func (m *Module) OnStoreSuspended(ctx context.Context, evt seller.StoreSuspended) error {
+	return m.lifecycle.OnStoreSuspended(ctx, evt)
+}
+
+func (m *Module) CancelExpiredPayments(ctx context.Context) error {
+	return m.lifecycle.CancelExpiredPayments(ctx)
+}
+
+func (m *Module) CancelStorePendingOrders(ctx context.Context, storeID int64) error {
+	return m.lifecycle.CancelStorePendingOrders(ctx, storeID)
+}
+
 func (m *Module) CheckCalendarCoverage(ctx context.Context) error {
 	return m.calendar.CheckCoverage(ctx)
 }
 
 func (m *Module) AddWorkers(workers *river.Workers) {
 	calendar.AddWorkers(workers, m.calendar)
+	lifecycle.AddWorkers(workers, m.lifecycle)
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	return calendar.PeriodicJobs()
+	jobs := make([]*river.PeriodicJob, 0, len(calendar.PeriodicJobs())+len(lifecycle.PeriodicJobs()))
+	jobs = append(jobs, calendar.PeriodicJobs()...)
+	jobs = append(jobs, lifecycle.PeriodicJobs()...)
+	return jobs
 }

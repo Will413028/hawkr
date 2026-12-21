@@ -189,12 +189,14 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	ord := New(Deps{
 		DB:       d,
 		Events:   bus,
+		Jobs:     queue,
 		Calendar: calendar,
 		Buyers:   buyers,
 		Stores:   sellers,
 		Catalog:  cat,
 		Cart:     crt,
 		Coupon:   coup,
+		Payments: stubPayments{},
 		NewID:    uuid.NewV7,
 		Now:      clock,
 		Logger:   logger,
@@ -580,15 +582,16 @@ func TestCheckoutIntegrationPrechecksPriceFeeSelfBuyMultiStoreDestAndCalendar(t 
 		t.Fatalf("expected plain FailedPrecondition for self-buy, got %v", err)
 	}
 
-	if _, err := f.ordering.PreviewCheckout(ctx, PreviewCheckoutInput{
+	previewMulti, err := f.ordering.PreviewCheckout(ctx, PreviewCheckoutInput{
 		Owner: buyerOwner,
 		Items: []CheckoutItemInput{
-			{SkuID: skuA, Quantity: 1, ExpectedUnitPrice: 200, ExpectedCurrency: "TWD"},
 			{SkuID: skuB, Quantity: 1, ExpectedUnitPrice: 400, ExpectedCurrency: "TWD"},
+			{SkuID: skuA, Quantity: 1, ExpectedUnitPrice: 200, ExpectedCurrency: "TWD"},
 		},
 		Destination: checkoutTWDest(),
-	}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("expected multi-store rejection, got %v", err)
+	})
+	if err != nil || len(previewMulti.Stores) != 2 || previewMulti.Stores[0].StoreID != min(storeA, storeB) || previewMulti.Stores[1].StoreID != max(storeA, storeB) {
+		t.Fatalf("expected multi-store preview sorted by store_id ASC, got %+v err=%v", previewMulti, err)
 	}
 
 	profs, err := f.sellers.ShippingProfiles(ctx, storeB)

@@ -13,6 +13,18 @@ import (
 	"uuid"
 )
 
+const countActiveVoucherOrders = `-- name: CountActiveVoucherOrders :one
+SELECT count(*)::int FROM coupon.voucher_orders
+WHERE lock_key = $1 AND status IN ('LOCKED', 'REDEEMED')
+`
+
+func (q *Queries) CountActiveVoucherOrders(ctx context.Context, lockKey string) (int32, error) {
+	row := q.db.QueryRow(ctx, countActiveVoucherOrders, lockKey)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countCampaignVouchers = `-- name: CountCampaignVouchers :many
 SELECT status, count(*)::int AS n FROM coupon.coupon_vouchers WHERE campaign_id = $1 GROUP BY status
 `
@@ -42,8 +54,27 @@ func (q *Queries) CountCampaignVouchers(ctx context.Context, campaignID uuid.UUI
 	return items, nil
 }
 
+const getActiveVoucherOrderByOrderNo = `-- name: GetActiveVoucherOrderByOrderNo :one
+SELECT lock_key, voucher_id, order_no, store_id, discount_amount, status FROM coupon.voucher_orders
+WHERE order_no = $1 AND status IN ('LOCKED', 'REDEEMED')
+`
+
+func (q *Queries) GetActiveVoucherOrderByOrderNo(ctx context.Context, orderNo string) (CouponVoucherOrder, error) {
+	row := q.db.QueryRow(ctx, getActiveVoucherOrderByOrderNo, orderNo)
+	var i CouponVoucherOrder
+	err := row.Scan(
+		&i.LockKey,
+		&i.VoucherID,
+		&i.OrderNo,
+		&i.StoreID,
+		&i.DiscountAmount,
+		&i.Status,
+	)
+	return i, err
+}
+
 const getVoucher = `-- name: GetVoucher :one
-SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, order_no, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE id = $1
+SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE id = $1
 `
 
 func (q *Queries) GetVoucher(ctx context.Context, id uuid.UUID) (CouponCouponVoucher, error) {
@@ -57,7 +88,7 @@ func (q *Queries) GetVoucher(ctx context.Context, id uuid.UUID) (CouponCouponVou
 		&i.SourceType,
 		&i.SourceID,
 		&i.Status,
-		&i.OrderNo,
+		&i.LockKey,
 		&i.LockedAt,
 		&i.RedeemedAt,
 		&i.VoidedAt,
@@ -68,7 +99,7 @@ func (q *Queries) GetVoucher(ctx context.Context, id uuid.UUID) (CouponCouponVou
 }
 
 const getVoucherByCampaignBuyer = `-- name: GetVoucherByCampaignBuyer :one
-SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, order_no, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE campaign_id = $1 AND buyer_id = $2
+SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE campaign_id = $1 AND buyer_id = $2
 `
 
 type GetVoucherByCampaignBuyerParams struct {
@@ -87,7 +118,7 @@ func (q *Queries) GetVoucherByCampaignBuyer(ctx context.Context, arg GetVoucherB
 		&i.SourceType,
 		&i.SourceID,
 		&i.Status,
-		&i.OrderNo,
+		&i.LockKey,
 		&i.LockedAt,
 		&i.RedeemedAt,
 		&i.VoidedAt,
@@ -97,12 +128,12 @@ func (q *Queries) GetVoucherByCampaignBuyer(ctx context.Context, arg GetVoucherB
 	return i, err
 }
 
-const getVoucherByOrderNo = `-- name: GetVoucherByOrderNo :one
-SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, order_no, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE order_no = $1
+const getVoucherByLockKey = `-- name: GetVoucherByLockKey :one
+SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE lock_key = $1
 `
 
-func (q *Queries) GetVoucherByOrderNo(ctx context.Context, orderNo *string) (CouponCouponVoucher, error) {
-	row := q.db.QueryRow(ctx, getVoucherByOrderNo, orderNo)
+func (q *Queries) GetVoucherByLockKey(ctx context.Context, lockKey *string) (CouponCouponVoucher, error) {
+	row := q.db.QueryRow(ctx, getVoucherByLockKey, lockKey)
 	var i CouponCouponVoucher
 	err := row.Scan(
 		&i.ID,
@@ -112,7 +143,7 @@ func (q *Queries) GetVoucherByOrderNo(ctx context.Context, orderNo *string) (Cou
 		&i.SourceType,
 		&i.SourceID,
 		&i.Status,
-		&i.OrderNo,
+		&i.LockKey,
 		&i.LockedAt,
 		&i.RedeemedAt,
 		&i.VoidedAt,
@@ -123,7 +154,7 @@ func (q *Queries) GetVoucherByOrderNo(ctx context.Context, orderNo *string) (Cou
 }
 
 const getVoucherBySource = `-- name: GetVoucherBySource :one
-SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, order_no, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE source_type = $1 AND source_id = $2
+SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE source_type = $1 AND source_id = $2
 `
 
 type GetVoucherBySourceParams struct {
@@ -142,7 +173,32 @@ func (q *Queries) GetVoucherBySource(ctx context.Context, arg GetVoucherBySource
 		&i.SourceType,
 		&i.SourceID,
 		&i.Status,
-		&i.OrderNo,
+		&i.LockKey,
+		&i.LockedAt,
+		&i.RedeemedAt,
+		&i.VoidedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getVoucherForUpdate = `-- name: GetVoucherForUpdate :one
+SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetVoucherForUpdate(ctx context.Context, id uuid.UUID) (CouponCouponVoucher, error) {
+	row := q.db.QueryRow(ctx, getVoucherForUpdate, id)
+	var i CouponCouponVoucher
+	err := row.Scan(
+		&i.ID,
+		&i.CampaignID,
+		&i.BuyerID,
+		&i.Origin,
+		&i.SourceType,
+		&i.SourceID,
+		&i.Status,
+		&i.LockKey,
 		&i.LockedAt,
 		&i.RedeemedAt,
 		&i.VoidedAt,
@@ -218,8 +274,32 @@ func (q *Queries) InsertVoucher(ctx context.Context, arg InsertVoucherParams) (i
 	return result.RowsAffected(), nil
 }
 
+const insertVoucherOrder = `-- name: InsertVoucherOrder :exec
+INSERT INTO coupon.voucher_orders (lock_key, voucher_id, order_no, store_id, discount_amount, status)
+VALUES ($1, $2, $3, $4, $5, 'LOCKED')
+`
+
+type InsertVoucherOrderParams struct {
+	LockKey        string
+	VoucherID      uuid.UUID
+	OrderNo        string
+	StoreID        int64
+	DiscountAmount int64
+}
+
+func (q *Queries) InsertVoucherOrder(ctx context.Context, arg InsertVoucherOrderParams) error {
+	_, err := q.db.Exec(ctx, insertVoucherOrder,
+		arg.LockKey,
+		arg.VoucherID,
+		arg.OrderNo,
+		arg.StoreID,
+		arg.DiscountAmount,
+	)
+	return err
+}
+
 const listBuyerVouchers = `-- name: ListBuyerVouchers :many
-SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, order_no, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers
+SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers
 WHERE buyer_id = $1
   AND (cardinality($2::text[]) = 0 OR status = ANY($2::text[]))
   AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
@@ -258,7 +338,7 @@ func (q *Queries) ListBuyerVouchers(ctx context.Context, arg ListBuyerVouchersPa
 			&i.SourceType,
 			&i.SourceID,
 			&i.Status,
-			&i.OrderNo,
+			&i.LockKey,
 			&i.LockedAt,
 			&i.RedeemedAt,
 			&i.VoidedAt,
@@ -304,15 +384,88 @@ func (q *Queries) ListHeldBuyers(ctx context.Context, arg ListHeldBuyersParams) 
 	return items, nil
 }
 
+const listVoucherOrdersByLockKey = `-- name: ListVoucherOrdersByLockKey :many
+SELECT lock_key, voucher_id, order_no, store_id, discount_amount, status FROM coupon.voucher_orders
+WHERE lock_key = $1
+ORDER BY store_id ASC, order_no ASC
+`
+
+func (q *Queries) ListVoucherOrdersByLockKey(ctx context.Context, lockKey string) ([]CouponVoucherOrder, error) {
+	rows, err := q.db.Query(ctx, listVoucherOrdersByLockKey, lockKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CouponVoucherOrder{}
+	for rows.Next() {
+		var i CouponVoucherOrder
+		if err := rows.Scan(
+			&i.LockKey,
+			&i.VoucherID,
+			&i.OrderNo,
+			&i.StoreID,
+			&i.DiscountAmount,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVoucherOrdersByLockKeys = `-- name: ListVoucherOrdersByLockKeys :many
+SELECT lock_key, order_no, store_id, discount_amount, status FROM coupon.voucher_orders
+WHERE lock_key = ANY($1::text[])
+ORDER BY lock_key ASC, store_id ASC, order_no ASC
+`
+
+type ListVoucherOrdersByLockKeysRow struct {
+	LockKey        string
+	OrderNo        string
+	StoreID        int64
+	DiscountAmount int64
+	Status         string
+}
+
+func (q *Queries) ListVoucherOrdersByLockKeys(ctx context.Context, lockKeys []string) ([]ListVoucherOrdersByLockKeysRow, error) {
+	rows, err := q.db.Query(ctx, listVoucherOrdersByLockKeys, lockKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVoucherOrdersByLockKeysRow{}
+	for rows.Next() {
+		var i ListVoucherOrdersByLockKeysRow
+		if err := rows.Scan(
+			&i.LockKey,
+			&i.OrderNo,
+			&i.StoreID,
+			&i.DiscountAmount,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockVoucher = `-- name: LockVoucher :one
 UPDATE coupon.coupon_vouchers
-SET status = 'LOCKED', order_no = $1, locked_at = $2, updated_at = $2
+SET status = 'LOCKED', lock_key = $1, locked_at = $2, updated_at = $2
 WHERE id = $3 AND buyer_id = $4 AND status = 'AVAILABLE'
 RETURNING id, campaign_id, buyer_id
 `
 
 type LockVoucherParams struct {
-	OrderNo *string
+	LockKey *string
 	Now     *time.Time
 	ID      uuid.UUID
 	BuyerID int64
@@ -326,7 +479,7 @@ type LockVoucherRow struct {
 
 func (q *Queries) LockVoucher(ctx context.Context, arg LockVoucherParams) (LockVoucherRow, error) {
 	row := q.db.QueryRow(ctx, lockVoucher,
-		arg.OrderNo,
+		arg.LockKey,
 		arg.Now,
 		arg.ID,
 		arg.BuyerID,
@@ -336,16 +489,69 @@ func (q *Queries) LockVoucher(ctx context.Context, arg LockVoucherParams) (LockV
 	return i, err
 }
 
+const markVoucherOrderRedeemed = `-- name: MarkVoucherOrderRedeemed :one
+UPDATE coupon.voucher_orders
+SET status = 'REDEEMED'
+WHERE lock_key = $1 AND order_no = $2 AND status = 'LOCKED'
+RETURNING lock_key, voucher_id, order_no, store_id, discount_amount, status
+`
+
+type MarkVoucherOrderRedeemedParams struct {
+	LockKey string
+	OrderNo string
+}
+
+func (q *Queries) MarkVoucherOrderRedeemed(ctx context.Context, arg MarkVoucherOrderRedeemedParams) (CouponVoucherOrder, error) {
+	row := q.db.QueryRow(ctx, markVoucherOrderRedeemed, arg.LockKey, arg.OrderNo)
+	var i CouponVoucherOrder
+	err := row.Scan(
+		&i.LockKey,
+		&i.VoucherID,
+		&i.OrderNo,
+		&i.StoreID,
+		&i.DiscountAmount,
+		&i.Status,
+	)
+	return i, err
+}
+
+const markVoucherOrderReleased = `-- name: MarkVoucherOrderReleased :one
+UPDATE coupon.voucher_orders
+SET status = 'RELEASED'
+WHERE lock_key = $1 AND order_no = $2 AND status IN ('LOCKED', 'REDEEMED')
+RETURNING lock_key, voucher_id, order_no, store_id, discount_amount, status
+`
+
+type MarkVoucherOrderReleasedParams struct {
+	LockKey string
+	OrderNo string
+}
+
+func (q *Queries) MarkVoucherOrderReleased(ctx context.Context, arg MarkVoucherOrderReleasedParams) (CouponVoucherOrder, error) {
+	row := q.db.QueryRow(ctx, markVoucherOrderReleased, arg.LockKey, arg.OrderNo)
+	var i CouponVoucherOrder
+	err := row.Scan(
+		&i.LockKey,
+		&i.VoucherID,
+		&i.OrderNo,
+		&i.StoreID,
+		&i.DiscountAmount,
+		&i.Status,
+	)
+	return i, err
+}
+
 const redeemVoucher = `-- name: RedeemVoucher :one
 UPDATE coupon.coupon_vouchers
 SET status = 'REDEEMED', redeemed_at = $1, updated_at = $1
-WHERE order_no = $2 AND status = 'LOCKED'
+WHERE id = $2 AND lock_key = $3 AND status = 'LOCKED'
 RETURNING id, campaign_id, buyer_id
 `
 
 type RedeemVoucherParams struct {
 	Now     *time.Time
-	OrderNo *string
+	ID      uuid.UUID
+	LockKey *string
 }
 
 type RedeemVoucherRow struct {
@@ -355,17 +561,33 @@ type RedeemVoucherRow struct {
 }
 
 func (q *Queries) RedeemVoucher(ctx context.Context, arg RedeemVoucherParams) (RedeemVoucherRow, error) {
-	row := q.db.QueryRow(ctx, redeemVoucher, arg.Now, arg.OrderNo)
+	row := q.db.QueryRow(ctx, redeemVoucher, arg.Now, arg.ID, arg.LockKey)
 	var i RedeemVoucherRow
 	err := row.Scan(&i.ID, &i.CampaignID, &i.BuyerID)
 	return i, err
 }
 
+const releaseLockedVoucherOrdersByLockKey = `-- name: ReleaseLockedVoucherOrdersByLockKey :exec
+UPDATE coupon.voucher_orders
+SET status = 'RELEASED'
+WHERE voucher_id = $1 AND lock_key = $2 AND status = 'LOCKED'
+`
+
+type ReleaseLockedVoucherOrdersByLockKeyParams struct {
+	VoucherID uuid.UUID
+	LockKey   string
+}
+
+func (q *Queries) ReleaseLockedVoucherOrdersByLockKey(ctx context.Context, arg ReleaseLockedVoucherOrdersByLockKeyParams) error {
+	_, err := q.db.Exec(ctx, releaseLockedVoucherOrdersByLockKey, arg.VoucherID, arg.LockKey)
+	return err
+}
+
 const releaseVoucher = `-- name: ReleaseVoucher :one
 UPDATE coupon.coupon_vouchers
-SET status = $1::text, order_no = NULL, locked_at = NULL, redeemed_at = NULL,
+SET status = $1::text, lock_key = NULL, locked_at = NULL, redeemed_at = NULL,
     voided_at = $2, updated_at = $3
-WHERE id = $4 AND order_no = $5 AND status IN ('LOCKED', 'REDEEMED')
+WHERE id = $4 AND lock_key = $5 AND status IN ('LOCKED', 'REDEEMED')
 RETURNING id, campaign_id, buyer_id
 `
 
@@ -374,7 +596,7 @@ type ReleaseVoucherParams struct {
 	VoidedAt *time.Time
 	Now      time.Time
 	ID       uuid.UUID
-	OrderNo  *string
+	LockKey  *string
 }
 
 type ReleaseVoucherRow struct {
@@ -389,7 +611,7 @@ func (q *Queries) ReleaseVoucher(ctx context.Context, arg ReleaseVoucherParams) 
 		arg.VoidedAt,
 		arg.Now,
 		arg.ID,
-		arg.OrderNo,
+		arg.LockKey,
 	)
 	var i ReleaseVoucherRow
 	err := row.Scan(&i.ID, &i.CampaignID, &i.BuyerID)
@@ -416,7 +638,7 @@ func (q *Queries) VoidAvailableVouchers(ctx context.Context, arg VoidAvailableVo
 
 const voidVoucher = `-- name: VoidVoucher :one
 UPDATE coupon.coupon_vouchers
-SET status = 'VOIDED', order_no = NULL, locked_at = NULL, voided_at = $1, updated_at = $1
+SET status = 'VOIDED', lock_key = NULL, locked_at = NULL, voided_at = $1, updated_at = $1
 WHERE id = $2 AND status IN ('AVAILABLE', 'LOCKED')
 RETURNING id, campaign_id, buyer_id
 `

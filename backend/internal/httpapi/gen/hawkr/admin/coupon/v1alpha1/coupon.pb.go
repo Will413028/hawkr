@@ -130,9 +130,8 @@ type AdminVoucher struct {
 	Status   v1alpha1.VoucherStatus `protobuf:"varint,4,opt,name=status,proto3,enum=hawkr.coupon.v1alpha1.VoucherStatus" json:"status,omitempty"`
 	Origin   v1alpha1.VoucherOrigin `protobuf:"varint,5,opt,name=origin,proto3,enum=hawkr.coupon.v1alpha1.VoucherOrigin" json:"origin,omitempty"`
 	// 活動的時間窗已過（只對 AVAILABLE 有意義）。
-	Expired bool `protobuf:"varint,6,opt,name=expired,proto3" json:"expired,omitempty"`
-	// 持有（鎖定或核銷）這張券的訂單編號；其他狀態不設。
-	OrderNo       *string                `protobuf:"bytes,7,opt,name=order_no,json=orderNo,proto3,oneof" json:"order_no,omitempty"`
+	Expired       bool                   `protobuf:"varint,6,opt,name=expired,proto3" json:"expired,omitempty"`
+	OrderNos      []string               `protobuf:"bytes,7,rep,name=order_nos,json=orderNos,proto3" json:"order_nos,omitempty"`
 	LockedTime    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=locked_time,json=lockedTime,proto3,oneof" json:"locked_time,omitempty"`
 	RedeemedTime  *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=redeemed_time,json=redeemedTime,proto3,oneof" json:"redeemed_time,omitempty"`
 	VoidedTime    *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=voided_time,json=voidedTime,proto3,oneof" json:"voided_time,omitempty"`
@@ -213,11 +212,11 @@ func (x *AdminVoucher) GetExpired() bool {
 	return false
 }
 
-func (x *AdminVoucher) GetOrderNo() string {
-	if x != nil && x.OrderNo != nil {
-		return *x.OrderNo
+func (x *AdminVoucher) GetOrderNos() []string {
+	if x != nil {
+		return x.OrderNos
 	}
-	return ""
+	return nil
 }
 
 func (x *AdminVoucher) GetLockedTime() *timestamppb.Timestamp {
@@ -1559,24 +1558,23 @@ const file_hawkr_admin_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\bcampaign\x18\x01 \x01(\v2%.hawkr.coupon.v1alpha1.SellerCampaignB\x03\xe0A\x03R\bcampaign\x12-\n" +
 	"\x0fissuer_admin_id\x18\x02 \x01(\tB\x03\xe0A\x03H\x00R\rissuerAdminId\x12-\n" +
 	"\x0fissuer_store_id\x18\x03 \x01(\tB\x03\xe0A\x03H\x00R\rissuerStoreIdB\b\n" +
-	"\x06issuer\"\xa9\x05\n" +
+	"\x06issuer\"\x99\x05\n" +
 	"\fAdminVoucher\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12@\n" +
 	"\bcampaign\x18\x02 \x01(\v2\x1f.hawkr.coupon.v1alpha1.CampaignB\x03\xe0A\x03R\bcampaign\x12\x1e\n" +
 	"\bbuyer_id\x18\x03 \x01(\tB\x03\xe0A\x03R\abuyerId\x12A\n" +
 	"\x06status\x18\x04 \x01(\x0e2$.hawkr.coupon.v1alpha1.VoucherStatusB\x03\xe0A\x03R\x06status\x12A\n" +
 	"\x06origin\x18\x05 \x01(\x0e2$.hawkr.coupon.v1alpha1.VoucherOriginB\x03\xe0A\x03R\x06origin\x12\x1d\n" +
-	"\aexpired\x18\x06 \x01(\bB\x03\xe0A\x03R\aexpired\x12#\n" +
-	"\border_no\x18\a \x01(\tB\x03\xe0A\x03H\x00R\aorderNo\x88\x01\x01\x12E\n" +
-	"\vlocked_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03H\x01R\n" +
+	"\aexpired\x18\x06 \x01(\bB\x03\xe0A\x03R\aexpired\x12 \n" +
+	"\torder_nos\x18\a \x03(\tB\x03\xe0A\x03R\borderNos\x12E\n" +
+	"\vlocked_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03H\x00R\n" +
 	"lockedTime\x88\x01\x01\x12I\n" +
-	"\rredeemed_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03H\x02R\fredeemedTime\x88\x01\x01\x12E\n" +
+	"\rredeemed_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03H\x01R\fredeemedTime\x88\x01\x01\x12E\n" +
 	"\vvoided_time\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03H\x03R\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03H\x02R\n" +
 	"voidedTime\x88\x01\x01\x12@\n" +
 	"\vcreate_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"createTimeB\v\n" +
-	"\t_order_noB\x0e\n" +
+	"createTimeB\x0e\n" +
 	"\f_locked_timeB\x10\n" +
 	"\x0e_redeemed_timeB\x0e\n" +
 	"\f_voided_time\"\x10\n" +

@@ -11,7 +11,7 @@ const ORDER_NO = "O-PAY-STEP-1";
 
 const awaitingPayment = {
 	payment: {
-		orderNo: ORDER_NO,
+		orderNos: [ORDER_NO],
 		status: "PAYMENT_STATUS_AWAITING_PAYMENT",
 		amount: { currencyCode: "TWD", units: "1280" },
 		session: {
@@ -25,7 +25,7 @@ const awaitingPayment = {
 
 const withStatus = (status: string) => ({
 	payment: {
-		orderNo: ORDER_NO,
+		orderNos: [ORDER_NO],
 		status,
 		amount: { currencyCode: "TWD", units: "1280" },
 	},

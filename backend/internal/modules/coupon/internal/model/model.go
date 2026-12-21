@@ -121,7 +121,8 @@ type Voucher struct {
 	Origin     Origin
 	Status     VoucherStatus
 
-	OrderNo    string
+	LockKey    string
+	OrderNos   []string
 	LockedAt   *time.Time
 	RedeemedAt *time.Time
 	VoidedAt   *time.Time

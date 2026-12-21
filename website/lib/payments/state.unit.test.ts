@@ -20,7 +20,7 @@ const session = create(PaymentSessionSchema, {
 
 const payment = (status: PaymentStatus, withSession = false) =>
 	create(PaymentSchema, {
-		orderNo: "O1",
+		orderNos: ["O1"],
 		status,
 		...(withSession ? { session } : {}),
 	});

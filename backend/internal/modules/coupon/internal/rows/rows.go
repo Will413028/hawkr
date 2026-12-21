@@ -31,8 +31,8 @@ func Voucher(r store.CouponCouponVoucher) model.Voucher {
 		ID: r.ID, CampaignID: r.CampaignID, BuyerID: r.BuyerID, Origin: model.Origin(r.Origin), Status: model.VoucherStatus(r.Status),
 		LockedAt: r.LockedAt, RedeemedAt: r.RedeemedAt, VoidedAt: r.VoidedAt, CreatedAt: r.CreatedAt,
 	}
-	if r.OrderNo != nil {
-		v.OrderNo = *r.OrderNo
+	if r.LockKey != nil {
+		v.LockKey = *r.LockKey
 	}
 	return v
 }

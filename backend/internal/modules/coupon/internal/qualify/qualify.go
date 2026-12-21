@@ -1,8 +1,11 @@
 package qualify
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"math/bits"
+	"slices"
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
@@ -131,6 +134,18 @@ func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64) 
 	}
 }
 
+type OrderShare struct {
+	OrderNo string
+	StoreID int64
+	Amount  int64
+}
+
+type OrderDiscount struct {
+	OrderNo  string
+	StoreID  int64
+	Discount int64
+}
+
 func Fit(ctx context.Context, c model.Campaign, storeID int64, orderCurrency string, orderAmount int64) (int64, error) {
 	if storeID <= 0 {
 		return 0, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
@@ -151,6 +166,97 @@ func Fit(ctx context.Context, c model.Campaign, storeID int64, orderCurrency str
 		return 0, model.Precondition(ctx, model.ReasonBelowThreshold)
 	}
 	return model.Discount(c, orderAmount), nil
+}
+
+func Allocate(ctx context.Context, c model.Campaign, orderCurrency string, orders []OrderShare) (int64, []OrderDiscount, error) {
+	if len(orders) == 0 {
+		return 0, nil, model.Invalid(ctx, "Orders", model.InvalidOrderAmountInvalid)
+	}
+	if orderCurrency == "" {
+		return 0, nil, model.Invalid(ctx, "OrderCurrency", model.InvalidOrderCurrencyRequired)
+	}
+	seenStores := make(map[int64]struct{}, len(orders))
+	sorted := slices.Clone(orders)
+	for _, o := range sorted {
+		if o.StoreID <= 0 {
+			return 0, nil, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
+		}
+		if _, dup := seenStores[o.StoreID]; dup {
+			return 0, nil, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
+		}
+		seenStores[o.StoreID] = struct{}{}
+		if o.Amount <= 0 || o.Amount > model.MaxOrderAmount {
+			return 0, nil, model.Invalid(ctx, "OrderAmount", model.InvalidOrderAmountInvalid)
+		}
+	}
+	slices.SortFunc(sorted, func(a, b OrderShare) int {
+		if d := cmp.Compare(a.StoreID, b.StoreID); d != 0 {
+			return d
+		}
+		return cmp.Compare(a.OrderNo, b.OrderNo)
+	})
+	if orderCurrency != c.Currency {
+		return 0, nil, model.Precondition(ctx, model.ReasonNotApplicableToStore)
+	}
+	if c.StoreID != nil {
+		for _, o := range sorted {
+			if o.StoreID == *c.StoreID {
+				if o.Amount < c.ThresholdAmount {
+					return 0, nil, model.Precondition(ctx, model.ReasonBelowThreshold)
+				}
+				d := model.Discount(c, o.Amount)
+				return d, []OrderDiscount{{OrderNo: o.OrderNo, StoreID: o.StoreID, Discount: d}}, nil
+			}
+		}
+		return 0, nil, model.Precondition(ctx, model.ReasonNotApplicableToStore)
+	}
+	var totalAmount int64
+	for _, o := range sorted {
+		if o.Amount > model.MaxOrderAmount-totalAmount {
+			return 0, nil, model.Invalid(ctx, "OrderAmount", model.InvalidOrderAmountInvalid)
+		}
+		totalAmount += o.Amount
+	}
+	if totalAmount < c.ThresholdAmount {
+		return 0, nil, model.Precondition(ctx, model.ReasonBelowThreshold)
+	}
+	totalDiscount := model.Discount(c, totalAmount)
+	out := allocateProportionally(sorted, totalAmount, totalDiscount)
+	return totalDiscount, out, nil
+}
+
+func allocateProportionally(sorted []OrderShare, totalAmount, totalDiscount int64) []OrderDiscount {
+	type remEntry struct {
+		idx     int
+		rem     uint64
+		storeID int64
+		orderNo string
+	}
+	out := make([]OrderDiscount, len(sorted))
+	rems := make([]remEntry, len(sorted))
+	var assigned int64
+	for i, o := range sorted {
+		hi, lo := bits.Mul64(uint64(totalDiscount), uint64(o.Amount)) //nolint:gosec // totalDiscount >= 0 且 o.Amount > 0
+		q, rem := bits.Div64(hi, lo, uint64(totalAmount))             //nolint:gosec // totalAmount > 0
+		base := int64(q)                                              //nolint:gosec // q <= totalDiscount <= MaxOrderAmount
+		out[i] = OrderDiscount{OrderNo: o.OrderNo, StoreID: o.StoreID, Discount: base}
+		rems[i] = remEntry{idx: i, rem: rem, storeID: o.StoreID, orderNo: o.OrderNo}
+		assigned += base
+	}
+	leftover := totalDiscount - assigned
+	slices.SortFunc(rems, func(a, b remEntry) int {
+		if d := cmp.Compare(b.rem, a.rem); d != 0 {
+			return d
+		}
+		if d := cmp.Compare(a.storeID, b.storeID); d != 0 {
+			return d
+		}
+		return cmp.Compare(a.orderNo, b.orderNo)
+	})
+	for i := int64(0); i < leftover; i++ {
+		out[rems[i].idx].Discount++
+	}
+	return out
 }
 
 func RequireDiscount(ctx context.Context, discount int64) error {

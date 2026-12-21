@@ -187,7 +187,13 @@ func (f *fixture) claim(c coupon.Campaign, buyer int64) coupon.Voucher {
 }
 
 func (f *fixture) lockInput(v coupon.Voucher, order string) coupon.LockInput {
-	return coupon.LockInput{VoucherID: v.ID, BuyerID: v.BuyerID, OrderNo: order, StoreID: storeA, OrderCurrency: "TWD", OrderAmount: 1000}
+	return coupon.LockInput{
+		VoucherID:     v.ID,
+		BuyerID:       v.BuyerID,
+		LockKey:       order,
+		OrderCurrency: "TWD",
+		Orders:        []coupon.OrderShare{{OrderNo: order, StoreID: storeA, Amount: 1000}},
+	}
 }
 
 func (f *fixture) lock(v coupon.Voucher, order string) (coupon.LockResult, error) {

@@ -32,12 +32,31 @@ func (l *sellerStoreCurrencies) StoreCurrency(ctx context.Context, storeID int64
 	return l.module.StoreCurrency(ctx, storeID)
 }
 
+type orderingPaymentOrders interface {
+	OrderForPayment(ctx context.Context, orderNo string) (payment.PaymentOrder, error)
+}
+
 type paymentOrders struct {
+	ordering   orderingPaymentOrders
 	client     paymentOrdersClient
 	currencies storeCurrencies
 }
 
-func (o paymentOrders) OrderForPayment(ctx context.Context, orderNo string) (payment.PaymentOrder, error) {
+func (o *paymentOrders) bindOrdering(m orderingPaymentOrders) { o.ordering = m }
+
+func (o *paymentOrders) OrderForPayment(ctx context.Context, orderNo string) (payment.PaymentOrder, error) {
+	if o.ordering != nil {
+		po, err := o.ordering.OrderForPayment(ctx, orderNo)
+		if err == nil {
+			return po, nil
+		}
+		if apperr.KindOf(err) != apperr.KindNotFound {
+			return payment.PaymentOrder{}, err
+		}
+	}
+	if o.client == nil {
+		return payment.PaymentOrder{}, apperr.NotFound("找不到這張訂單")
+	}
 	order, err := o.client.OrderForPayment(ctx, orderNo)
 	if errors.Is(err, orderservice.ErrOrderNotFound) {
 		return payment.PaymentOrder{}, apperr.NotFound("找不到這張訂單")

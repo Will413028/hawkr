@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 	"uuid"
@@ -72,12 +73,15 @@ func (f *fakeRepo) InsertCheckout(_ context.Context, arg store.InsertCheckoutPar
 	return 1, nil
 }
 
-func (f *fakeRepo) InsertOrderWithNo(ctx context.Context, insert func(ctx context.Context, candidateNo string) error) (string, error) {
-	const candidate = "ORD-20261210-UNIT01"
-	if err := insert(ctx, candidate); err != nil {
-		return "", err
+func (f *fakeRepo) InsertOrdersWithNos(ctx context.Context, count int, insert func(ctx context.Context, candidateNos []string) error) ([]string, error) {
+	nos := make([]string, count)
+	for i := range count {
+		nos[i] = fmt.Sprintf("ORD-20261210-U%04d", i+1)
 	}
-	return candidate, nil
+	if err := insert(ctx, nos); err != nil {
+		return nil, err
+	}
+	return nos, nil
 }
 
 func (f *fakeRepo) InsertOrder(_ context.Context, arg store.InsertOrderParams) error {
@@ -133,6 +137,7 @@ func (f *fakeBuyers) LockActive(context.Context, int64) error {
 type fakeStores struct {
 	ownIDs   []int64
 	quote    seller.ShippingQuote
+	byStore  map[int64]seller.ShippingQuote
 	quoteErr error
 }
 
@@ -140,9 +145,12 @@ func (f fakeStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) {
 	return f.ownIDs, nil
 }
 
-func (f fakeStores) QuoteStoreShippingFee(context.Context, int64, []seller.ShippingQuoteLine, postaladdr.Address) (seller.ShippingQuote, error) {
+func (f fakeStores) QuoteStoreShippingFee(_ context.Context, storeID int64, _ []seller.ShippingQuoteLine, _ postaladdr.Address) (seller.ShippingQuote, error) {
 	if f.quoteErr != nil {
 		return seller.ShippingQuote{}, f.quoteErr
+	}
+	if q, ok := f.byStore[storeID]; ok {
+		return q, nil
 	}
 	return f.quote, nil
 }
@@ -187,14 +195,29 @@ type fakeCoupon struct {
 	quoteErr error
 	lockRes  coupon.LockResult
 	lockErr  error
+	lastLock *coupon.LockInput
 }
 
-func (f fakeCoupon) Quote(context.Context, coupon.LockInput) (coupon.LockResult, error) {
-	return f.quoteRes, f.quoteErr
+func fillAllocated(res coupon.LockResult, in coupon.LockInput) coupon.LockResult {
+	if len(res.Allocated) == 0 && res.Discount > 0 && len(in.Orders) > 0 {
+		res.Allocated = []coupon.OrderDiscount{{
+			OrderNo:  in.Orders[0].OrderNo,
+			StoreID:  in.Orders[0].StoreID,
+			Discount: res.Discount,
+		}}
+	}
+	return res
 }
 
-func (f fakeCoupon) Lock(context.Context, coupon.LockInput) (coupon.LockResult, error) {
-	return f.lockRes, f.lockErr
+func (f fakeCoupon) Quote(_ context.Context, in coupon.LockInput) (coupon.LockResult, error) {
+	return fillAllocated(f.quoteRes, in), f.quoteErr
+}
+
+func (f fakeCoupon) Lock(_ context.Context, in coupon.LockInput) (coupon.LockResult, error) {
+	if f.lastLock != nil {
+		*f.lastLock = in
+	}
+	return fillAllocated(f.lockRes, in), f.lockErr
 }
 
 func buildCalendar(t *testing.T, years ...int) *bizcalendar.Calendar {
@@ -729,5 +752,133 @@ func TestRequestHashDeterminismAndSensitivity(t *testing.T) {
 	}}
 	if hex.EncodeToString(hashConfirmRequest(in3)) == hex.EncodeToString(h1) {
 		t.Fatal("changing shipping_option_handle must change request_hash")
+	}
+}
+
+func TestMultiStorePreviewConfirmCouponAllocationAndMixedZeroYuan(t *testing.T) {
+	t.Parallel()
+	skuA, prodA := uuid.NewV7(), uuid.NewV7()
+	skuB, prodB := uuid.NewV7(), uuid.NewV7()
+	voucherID := uuid.NewV7()
+
+	quoteA := sampleShippingQuote()
+	quoteB := sampleShippingQuote()
+	quoteB.HandlingDays = 4
+
+	snaps := map[uuid.UUID]catalog.SkuSnapshot{
+		skuA: sampleSnap(skuA, prodA, 201, 200, 5),
+		skuB: sampleSnap(skuB, prodB, 202, 500, 5),
+	}
+	stores := fakeStores{byStore: map[int64]seller.ShippingQuote{201: quoteA, 202: quoteB}}
+	alloc := []coupon.OrderDiscount{
+		{OrderNo: "ORD-20261210-U0001", StoreID: 201, Discount: 280},
+		{OrderNo: "ORD-20261210-U0002", StoreID: 202, Discount: 100},
+	}
+	var lockedIn coupon.LockInput
+	coup := fakeCoupon{
+		quoteRes: coupon.LockResult{Discount: 380, Allocated: []coupon.OrderDiscount{{StoreID: 201, Discount: 280}, {StoreID: 202, Discount: 100}}},
+		lockRes:  coupon.LockResult{Discount: 380, Allocated: alloc},
+		lastLock: &lockedIn,
+	}
+	r := newFakeRepo()
+	crt := &fakeCart{}
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, stores, &fakeCatalog{snaps: snaps}, coup, crt, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+
+	items := []model.CheckoutItemInput{
+		{SkuID: skuB, Quantity: 1, ExpectedUnitPrice: 500, ExpectedCurrency: "TWD"},
+		{SkuID: skuA, Quantity: 1, ExpectedUnitPrice: 200, ExpectedCurrency: "TWD"},
+	}
+	prev, err := svc.Preview(context.Background(), model.PreviewCheckoutInput{
+		Owner:       model.Owner{BuyerID: 101, AccountID: 1},
+		Items:       items,
+		Destination: validTWDest(),
+		VoucherID:   &voucherID,
+	})
+	if err != nil {
+		t.Fatalf("Preview() err = %v", err)
+	}
+	if len(prev.Stores) != 2 || prev.Stores[0].StoreID != 201 || prev.Stores[1].StoreID != 202 {
+		t.Fatalf("stores not sorted by store_id ASC: %+v", prev.Stores)
+	}
+	if prev.ItemsSubtotal != 700 || prev.ShippingFeeTotal != 160 || prev.DiscountTotal != 380 || prev.PayableTotal != 480 {
+		t.Fatalf("preview totals mismatch: %+v", prev)
+	}
+
+	conf, err := svc.Confirm(context.Background(), model.ConfirmCheckoutInput{
+		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+		IdempotencyKey: "idem-multi-1",
+		Items:          items,
+		VoucherID:      &voucherID,
+		ReceiverName:   "王小明",
+		ReceiverPhone:  "0912345678",
+		Destination:    validTWDest(),
+		StoreSelections: []model.ConfirmStoreSelection{
+			{StoreID: 202, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
+			{StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Confirm() err = %v", err)
+	}
+	if conf.PayableTotal != 480 || len(conf.Orders) != 2 {
+		t.Fatalf("Confirm() = %+v", conf)
+	}
+	if conf.Orders[0].Status != model.StatusPaid || conf.Orders[0].PayableAmount != 0 || conf.Orders[1].Status != model.StatusPendingPayment || conf.Orders[1].PayableAmount != 480 {
+		t.Fatalf("mixed zero-yuan/pending mismatch: %+v", conf.Orders)
+	}
+	if lockedIn.LockKey != "checkout:"+conf.CheckoutID.String() || len(lockedIn.Orders) != 2 {
+		t.Fatalf("coupon.Lock input mismatch: %+v", lockedIn)
+	}
+	if r.insertedOrders[0].VoucherID == nil || r.insertedOrders[1].VoucherID == nil {
+		t.Fatalf("expected voucher_id on both allocated orders")
+	}
+}
+
+func TestMultiStoreStoreVoucherOnlySetsVoucherOnMatchedStoreAndRejectsSelfBuyOnSecondStore(t *testing.T) {
+	t.Parallel()
+	skuA, prodA := uuid.NewV7(), uuid.NewV7()
+	skuB, prodB := uuid.NewV7(), uuid.NewV7()
+	voucherID := uuid.NewV7()
+	snaps := map[uuid.UUID]catalog.SkuSnapshot{
+		skuA: sampleSnap(skuA, prodA, 201, 300, 5),
+		skuB: sampleSnap(skuB, prodB, 202, 400, 5),
+	}
+	items := []model.CheckoutItemInput{
+		{SkuID: skuA, Quantity: 1, ExpectedUnitPrice: 300, ExpectedCurrency: "TWD"},
+		{SkuID: skuB, Quantity: 1, ExpectedUnitPrice: 400, ExpectedCurrency: "TWD"},
+	}
+
+	selfBuySecond := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{ownIDs: []int64{202}, quote: sampleShippingQuote()},
+		&fakeCatalog{snaps: snaps}, fakeCoupon{})
+	if _, err := selfBuySecond.Preview(context.Background(), model.PreviewCheckoutInput{
+		Owner: model.Owner{BuyerID: 101, AccountID: 1}, Items: items, Destination: validTWDest(),
+	}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+		t.Fatalf("expected self-buy rejection on second store, got %v", err)
+	}
+
+	r := newFakeRepo()
+	coup := fakeCoupon{lockRes: coupon.LockResult{
+		Discount:  50,
+		Allocated: []coupon.OrderDiscount{{OrderNo: "ORD-20261210-U0001", StoreID: 201, Discount: 50}},
+	}}
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+		&fakeCatalog{snaps: snaps}, coup, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+	if _, err := svc.Confirm(context.Background(), model.ConfirmCheckoutInput{
+		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+		IdempotencyKey: "idem-store-voucher",
+		Items:          items,
+		VoucherID:      &voucherID,
+		ReceiverName:   "王小明",
+		ReceiverPhone:  "0912345678",
+		Destination:    validTWDest(),
+		StoreSelections: []model.ConfirmStoreSelection{
+			{StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
+			{StoreID: 202, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
+		},
+	}); err != nil {
+		t.Fatalf("Confirm() err = %v", err)
+	}
+	if r.insertedOrders[0].VoucherID == nil || r.insertedOrders[1].VoucherID != nil {
+		t.Fatalf("store voucher must only set voucher_id on matched store: %v vs %v", r.insertedOrders[0].VoucherID, r.insertedOrders[1].VoucherID)
 	}
 }

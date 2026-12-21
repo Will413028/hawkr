@@ -65,7 +65,7 @@ type CouponCouponVoucher struct {
 	SourceType *string
 	SourceID   *string
 	Status     string
-	OrderNo    *string
+	LockKey    *string
 	LockedAt   *time.Time
 	RedeemedAt *time.Time
 	VoidedAt   *time.Time
@@ -88,4 +88,13 @@ type CouponStoreBuyerMembership struct {
 type CouponVoucherExpiryReminder struct {
 	VoucherID  uuid.UUID
 	RemindedAt time.Time
+}
+
+type CouponVoucherOrder struct {
+	LockKey        string
+	VoucherID      uuid.UUID
+	OrderNo        string
+	StoreID        int64
+	DiscountAmount int64
+	Status         string
 }

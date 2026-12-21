@@ -637,7 +637,7 @@ func TestAdminListBuyerVouchersMapsEveryVoucherField(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
 	locked, redeemed, voided := now.Add(time.Minute), now.Add(2*time.Minute), now.Add(3*time.Minute)
 	v := coupon.Voucher{
-		ID: voucherA, CampaignID: campID, BuyerID: 9, Origin: coupon.OriginGrant, Status: coupon.VoucherLocked, OrderNo: "ORD-1",
+		ID: voucherA, CampaignID: campID, BuyerID: 9, Origin: coupon.OriginGrant, Status: coupon.VoucherLocked, OrderNos: []string{"ORD-1", "ORD-2"},
 		LockedAt: &locked, RedeemedAt: &redeemed, VoidedAt: &voided, CreatedAt: now,
 	}
 	r.module.page = coupon.VoucherPage{Vouchers: []coupon.VoucherView{{Voucher: v, Campaign: campaign(), Expired: true}}, Next: &coupon.Cursor{At: now, ID: voucherA}}
@@ -659,7 +659,7 @@ func TestAdminListBuyerVouchersMapsEveryVoucherField(t *testing.T) {
 	g := out[0]
 	if g.GetId() != voucherA.String() || g.GetCampaign().GetId() != campID.String() || g.GetBuyerId() != "9" ||
 		g.GetStatus() != pb.VoucherStatus_VOUCHER_STATUS_LOCKED || g.GetOrigin() != pb.VoucherOrigin_VOUCHER_ORIGIN_GRANT || !g.GetExpired() ||
-		g.GetOrderNo() != "ORD-1" || !g.GetLockedTime().AsTime().Equal(locked) || !g.GetRedeemedTime().AsTime().Equal(redeemed) ||
+		!slices.Equal(g.GetOrderNos(), []string{"ORD-1", "ORD-2"}) || !g.GetLockedTime().AsTime().Equal(locked) || !g.GetRedeemedTime().AsTime().Equal(redeemed) ||
 		!g.GetVoidedTime().AsTime().Equal(voided) || !g.GetCreateTime().AsTime().Equal(now) {
 		t.Fatalf("券 = %+v", g)
 	}
@@ -667,7 +667,7 @@ func TestAdminListBuyerVouchersMapsEveryVoucherField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plain.OrderNo != nil || plain.LockedTime != nil || plain.RedeemedTime != nil || plain.VoidedTime != nil {
+	if len(plain.OrderNos) != 0 || plain.LockedTime != nil || plain.RedeemedTime != nil || plain.VoidedTime != nil {
 		t.Fatalf("沒有的欄位不該設：%+v", plain)
 	}
 	for name, req := range map[string]*adminpb.ListBuyerVouchersRequest{

@@ -424,8 +424,8 @@ func toAdminVoucher(v coupon.VoucherView, cards map[int64]*commonpb.StoreCard) (
 		Status: rpc.EnumToProto[pb.VoucherStatus](v.Voucher.Status), Origin: rpc.EnumToProto[pb.VoucherOrigin](v.Voucher.Origin),
 		Expired: v.Expired, CreateTime: timestamppb.New(v.Voucher.CreatedAt),
 	}
-	if v.Voucher.OrderNo != "" {
-		out.OrderNo = &v.Voucher.OrderNo
+	if len(v.Voucher.OrderNos) > 0 {
+		out.OrderNos = append([]string(nil), v.Voucher.OrderNos...)
 	}
 	if v.Voucher.LockedAt != nil {
 		out.LockedTime = timestamppb.New(*v.Voucher.LockedAt)

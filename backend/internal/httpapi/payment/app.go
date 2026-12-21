@@ -37,12 +37,16 @@ func NewApp(m AppModule, buyers rpc.BuyerLookup, publishableKey string) *App {
 
 const providerStripe = "stripe"
 
-func (h *App) toPayment(p payment.Payment, orderNo string) (*paymentpb.Payment, error) {
+func (h *App) toPayment(p payment.Payment) (*paymentpb.Payment, error) {
 	amounts := rpc.NewAmounts(p.Currency)
+	orderNos := make([]string, len(p.Orders))
+	for i, o := range p.Orders {
+		orderNos[i] = o.OrderNo
+	}
 	out := &paymentpb.Payment{
-		OrderNo: orderNo,
-		Status:  rpc.EnumToProto[paymentpb.PaymentStatus](p.Status),
-		Amount:  amounts.Of(p.Amount),
+		OrderNos: orderNos,
+		Status:   rpc.EnumToProto[paymentpb.PaymentStatus](p.Status),
+		Amount:   amounts.Of(p.Amount),
 	}
 	if err := amounts.Err(); err != nil {
 		return nil, err
@@ -72,11 +76,11 @@ func (h *App) CreatePayment(ctx context.Context, req *connect.Request[paymentpb.
 	if err != nil {
 		return nil, err
 	}
-	p, err := h.m.CreatePayment(ctx, buyerID, []string{req.Msg.GetOrderNo()})
+	p, err := h.m.CreatePayment(ctx, buyerID, req.Msg.GetOrderNos())
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.toPayment(p, req.Msg.GetOrderNo())
+	out, err := h.toPayment(p)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +96,7 @@ func (h *App) GetPayment(ctx context.Context, req *connect.Request[paymentpb.Get
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.toPayment(p, req.Msg.GetOrderNo())
+	out, err := h.toPayment(p)
 	if err != nil {
 		return nil, err
 	}
