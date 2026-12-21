@@ -207,6 +207,12 @@ describe("manifest", () => {
 		).toMatchObject({
 			serverOwned: true,
 		});
-		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(70);
+		expect(
+			byName.get("hawkr.ordering.v1alpha1.OrderStatus"),
+		).toMatchObject({
+			inCatalog: true,
+			serverOwned: false,
+		});
+		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(71);
 	});
 });

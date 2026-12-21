@@ -73,6 +73,9 @@ var (
 	ReasonDelegationHandoffUnavailable = Reason{name: "DELEGATION_HANDOFF_UNAVAILABLE"}
 	ReasonPaymentAmountTooSmall        = Reason{name: "PAYMENT_AMOUNT_TOO_SMALL"}
 	ReasonDestinationNotServed         = Reason{name: "DESTINATION_NOT_SERVED"}
+	ReasonCheckoutPriceChanged         = Reason{name: "CHECKOUT_PRICE_CHANGED"}
+	ReasonCheckoutCalendarNotCovered   = Reason{name: "CHECKOUT_CALENDAR_NOT_COVERED"}
+	ReasonCheckoutVoucherUnavailable   = Reason{name: "CHECKOUT_VOUCHER_UNAVAILABLE"}
 )
 
 var allReasons = []Reason{
@@ -145,4 +148,7 @@ var allReasons = []Reason{
 	ReasonDelegationHandoffUnavailable,
 	ReasonPaymentAmountTooSmall,
 	ReasonDestinationNotServed,
+	ReasonCheckoutPriceChanged,
+	ReasonCheckoutCalendarNotCovered,
+	ReasonCheckoutVoucherUnavailable,
 }

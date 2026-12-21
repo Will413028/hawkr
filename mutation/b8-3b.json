@@ -1,0 +1,139 @@
+{
+  "mutants": [
+    {
+      "id": "checkout-allows-self-buy",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\tif slices.Contains(ownIDs, ps.storeID) {",
+      "new": "\tif false && slices.Contains(ownIDs, ps.storeID) {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutPrechecksRejectSelfBuyPriceChangeAndUncoveredCalendar$",
+      "why": "允許買家購買自己帳號名下店家的商品，不回 FailedPrecondition。"
+    },
+    {
+      "id": "checkout-ignores-price-change",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\t\tif it.ExpectedUnitPrice != snap.Price || it.ExpectedCurrency != snap.Currency {",
+      "new": "\t\tif false && (it.ExpectedUnitPrice != snap.Price || it.ExpectedCurrency != snap.Currency) {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutPrechecksRejectSelfBuyPriceChangeAndUncoveredCalendar$",
+      "why": "商品單價或幣別變動時不回 CHECKOUT_PRICE_CHANGED，默默用新價結帳。"
+    },
+    {
+      "id": "checkout-ignores-shipping-fee-change",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\tif opt.Fee != sel.ExpectedShippingFee || quote.Currency != sel.ExpectedShippingCurrency {",
+      "new": "\tif false && (opt.Fee != sel.ExpectedShippingFee || quote.Currency != sel.ExpectedShippingCurrency) {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutPrechecksRejectSelfBuyPriceChangeAndUncoveredCalendar$",
+      "why": "運費或運費幣別與前端預期不符時不回 CHECKOUT_PRICE_CHANGED。"
+    },
+    {
+      "id": "checkout-skips-calendar-coverage-check",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\tif !calendarCovers(cal, paymentDueAt, int(quote.HandlingDays)) {",
+      "new": "\tif false && !calendarCovers(cal, paymentDueAt, int(quote.HandlingDays)) {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutPrechecksRejectSelfBuyPriceChangeAndUncoveredCalendar$",
+      "why": "日曆未涵蓋付款截止＋處理天數時不拒絕，讓建單通過並可能後續卡死。"
+    },
+    {
+      "id": "checkout-reverify-rechecks-stock-rejecting-last-item",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\t\tif checkStock {\n\t\t\tif err := checkPurchase(snap, it.Quantity); err != nil {",
+      "new": "\t\tif true {\n\t\t\tif err := checkPurchase(snap, it.Quantity); err != nil {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutAllowsBuyingExactRemainingStock$",
+      "why": "扣完庫存後 tx 內重讀仍檢查剩餘庫存，導致剛好買光最後幾件失敗。"
+    },
+    {
+      "id": "checkout-zero-yuan-stays-pending-payment",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\t\t\tif payable == 0 {",
+      "new": "\t\t\tif false && payable == 0 {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutZeroYuanOrderBecomesPaidWithHandlingDueAndEvent$",
+      "why": "應付 0 元訂單未同 tx 轉成 PAID 與寫入 handling_due_at。"
+    },
+    {
+      "id": "checkout-idempotency-key-reused-check-skipped",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\tif !bytes.Equal(existing.RequestHash, reqHash) {",
+      "new": "\tif false && !bytes.Equal(existing.RequestHash, reqHash) {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutPreTxReplayAndKeyReuse$",
+      "why": "同 idempotency_key 換了請求內容仍直接重放原訂單，不回 IDEMPOTENCY_KEY_REUSED。"
+    },
+    {
+      "id": "checkout-zero-stock-returns-insufficient-without-metadata",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\t\t\tif snap, ok := snaps[ins.SkuID]; ok && snap.StockQty <= 0 {",
+      "new": "\t\t\tif snap, ok := snaps[ins.SkuID]; ok && snap.StockQty < 0 {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutErrorMappings$",
+      "why": "庫存為 0 時不回 OUT_OF_STOCK 而誤回 INSUFFICIENT_STOCK。"
+    },
+    {
+      "id": "checkout-voucher-fallback-not-mapped",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\tif apperr.KindOf(err) != apperr.KindInternal {",
+      "new": "\tif false && apperr.KindOf(err) != apperr.KindInternal {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutErrorMappings$",
+      "why": "非契約內的券錯誤沒有對映成 CHECKOUT_VOUCHER_UNAVAILABLE。"
+    },
+    {
+      "id": "checkout-http-paid-status-unmapped",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/app.go",
+      "old": "\tcase modordering.StatusPaid:\n\t\treturn pb.OrderStatus_ORDER_STATUS_PAID",
+      "new": "\tcase modordering.StatusPaid:\n\t\treturn pb.OrderStatus_ORDER_STATUS_UNSPECIFIED",
+      "test": "internal/httpapi/ordering ^TestConfirmCheckoutMapsOrdersStatusesAndErrors$",
+      "why": "0 元訂單轉 PAID 在 Connect 回應誤傳成 ORDER_STATUS_UNSPECIFIED。"
+    },
+    {
+      "id": "checkout-integration-reverify-skips-exact-stock-guard",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\t\tif checkStock {\n\t\t\tif err := checkPurchase(snap, it.Quantity); err != nil {",
+      "new": "\t\tif true {\n\t\t\tif err := checkPurchase(snap, it.Quantity); err != nil {",
+      "test": "internal/modules/ordering ^TestCheckoutIntegrationHappyPathExactStockAndCoupon$",
+      "why": "整合層：真實 catalog 扣光最後庫存後在同 tx 重讀誤被 checkPurchase 擋下。"
+    },
+    {
+      "id": "checkout-integration-idempotency-reused-hash-ignored",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\tif !bytes.Equal(existing.RequestHash, reqHash) {",
+      "new": "\tif false && !bytes.Equal(existing.RequestHash, reqHash) {",
+      "test": "internal/modules/ordering ^TestCheckoutIntegrationIdempotencyAndConcurrency$",
+      "why": "整合層：同 idempotency_key 不同請求未回 IDEMPOTENCY_KEY_REUSED。"
+    },
+    {
+      "id": "checkout-ignores-quote-shipping-error",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\tquote, err := s.d.Stores.QuoteStoreShippingFee(ctx, ps.storeID, ps.quoteLines, dest)\n\tif err != nil {\n\t\treturn seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err\n\t}",
+      "new": "\tquote, err := s.d.Stores.QuoteStoreShippingFee(ctx, ps.storeID, ps.quoteLines, dest)\n\tif false && err != nil {\n\t\treturn seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err\n\t}",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutErrorMappings$",
+      "why": "Confirm 的運費報價失敗（例如 DESTINATION_NOT_SERVED）被吞掉，錯進選項匹配。"
+    },
+    {
+      "id": "checkout-skips-pretx-idempotency-replay",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\tif existing, err := s.repo.GetCheckoutByKey(ctx, store.GetCheckoutByKeyParams{\n\t\tBuyerID:        normIn.Owner.BuyerID,\n\t\tIdempotencyKey: normIn.IdempotencyKey,\n\t}); err == nil {",
+      "new": "\tif existing, err := s.repo.GetCheckoutByKey(ctx, store.GetCheckoutByKeyParams{\n\t\tBuyerID:        normIn.Owner.BuyerID,\n\t\tIdempotencyKey: normIn.IdempotencyKey,\n\t}); false && err == nil {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutPreTxReplayAndKeyReuse$",
+      "why": "tx 外重複 idempotency_key 不直接重放而重跑扣庫存流程。"
+    },
+    {
+      "id": "checkout-skips-intx-idempotency-replay",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "\t\tif inserted == 0 {",
+      "new": "\t\tif false && inserted == 0 {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutInTxRaceReplayAndKeyReuse$",
+      "why": "並發寫入 checkouts 撞唯一鍵時不重放既有訂單，繼續鎖買家並重複扣庫存。"
+    }
+  ]
+}

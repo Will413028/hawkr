@@ -97,7 +97,7 @@ type OrderingOrderItem struct {
 	SkuName      string
 	UnitPrice    int64
 	Quantity     pgtype.Numeric
-	Unit         string
+	Unit         *string
 	LineTotal    int64
 }
 

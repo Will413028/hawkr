@@ -303,6 +303,21 @@
     "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH": {
       "message": "Push"
     },
+    "ordering.OrderStatus.ORDER_STATUS_CANCELLED": {
+      "message": "Cancelled"
+    },
+    "ordering.OrderStatus.ORDER_STATUS_COMPLETED": {
+      "message": "Completed"
+    },
+    "ordering.OrderStatus.ORDER_STATUS_PAID": {
+      "message": "Paid"
+    },
+    "ordering.OrderStatus.ORDER_STATUS_PENDING_PAYMENT": {
+      "message": "Pending payment"
+    },
+    "ordering.OrderStatus.ORDER_STATUS_SHIPPED": {
+      "message": "Shipped"
+    },
     "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": {
       "message": "Your payout account isn't active yet. We'll transfer this once it's active."
     },

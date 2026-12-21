@@ -62,6 +62,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1/notificationv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
 	paymentconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1/paymentv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
@@ -72,6 +73,7 @@ import (
 	httpmedia "github.com/Will413028/hawkr/backend/internal/httpapi/media"
 	httpmoderation "github.com/Will413028/hawkr/backend/internal/httpapi/moderation"
 	httpnotification "github.com/Will413028/hawkr/backend/internal/httpapi/notification"
+	httpordering "github.com/Will413028/hawkr/backend/internal/httpapi/ordering"
 	httppayment "github.com/Will413028/hawkr/backend/internal/httpapi/payment"
 	httpreview "github.com/Will413028/hawkr/backend/internal/httpapi/review"
 	httpreviewqueue "github.com/Will413028/hawkr/backend/internal/httpapi/reviewqueue"
@@ -95,6 +97,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -141,6 +144,8 @@ type Deps struct {
 	Coupon *coupon.Module
 
 	Cart *cart.Module
+
+	Ordering *ordering.Module
 
 	Catalog *modcatalog.Module
 
@@ -239,6 +244,9 @@ func NewHandler(deps Deps) (http.Handler, error) {
 	}
 	if deps.Cart == nil {
 		return nil, fmt.Errorf("httpapi：CartAppService 需要 Cart")
+	}
+	if deps.Ordering == nil {
+		return nil, fmt.Errorf("httpapi：OrderingAppService 需要 Ordering")
 	}
 	if deps.CRM == nil {
 		return nil, fmt.Errorf("httpapi：CrmAppService 需要 CRM")
@@ -472,6 +480,11 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(cartv1alpha1connect.NewCartAppServiceHandler(cartApp, opts...))
+	orderingApp, err := httpordering.NewApp(deps.Ordering, deps.Buyer, deps.Seller, deps.Images)
+	if err != nil {
+		return nil, err
+	}
+	add(orderingv1alpha1connect.NewOrderingAppServiceHandler(orderingApp, opts...))
 	add(admincouponconnect.NewCouponAdminServiceHandler(httpcoupon.NewAdmin(deps.Coupon, deps.Seller, deps.Images, deps.Logger), opts...))
 	moderationApp, err := httpmoderation.NewApp(deps.Moderation, deps.Seller, deps.Buyer, deps.IM, deps.Logger)
 	if err != nil {

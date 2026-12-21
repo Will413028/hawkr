@@ -253,3 +253,24 @@ func TestCartAndAssistantReasonsRenderTheirSentencePerLocale(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckoutReasonsRenderTheirSentencePerLocale(t *testing.T) {
+	for _, tc := range []struct {
+		reason apperr.Reason
+		zh, en string
+	}{
+		{apperr.ReasonCheckoutPriceChanged, "商品價格、運費或寄送方式已變動，請重新確認結帳內容。", "Item prices, shipping fees, or shipping options have changed. Please review your checkout again."},
+		{apperr.ReasonCheckoutCalendarNotCovered, "目前無法計算出貨工作日期限，暫時無法結帳，請稍後再試。", "Unable to calculate the business-day shipping deadline right now. Please try again later."},
+		{apperr.ReasonCheckoutVoucherUnavailable, "這張優惠券目前無法用於這筆結帳，請重新選擇。", "This coupon cannot be used for this checkout right now. Please choose another."},
+	} {
+		err := apperr.FailedPrecondition("developer message").WithReason(tc.reason)
+		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)
+		en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
+		if _, text := localizedOf(t, zh); text != tc.zh {
+			t.Errorf("%s zh-TW = %q", tc.reason, text)
+		}
+		if _, text := localizedOf(t, en); text != tc.en {
+			t.Errorf("%s en = %q", tc.reason, text)
+		}
+	}
+}

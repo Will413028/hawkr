@@ -15,6 +15,7 @@ import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/disc
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import type { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
@@ -247,6 +248,11 @@ export type UiTextKey =
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_INBOX"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH"
+	| "ordering.OrderStatus.ORDER_STATUS_CANCELLED"
+	| "ordering.OrderStatus.ORDER_STATUS_COMPLETED"
+	| "ordering.OrderStatus.ORDER_STATUS_PAID"
+	| "ordering.OrderStatus.ORDER_STATUS_PENDING_PAYMENT"
+	| "ordering.OrderStatus.ORDER_STATUS_SHIPPED"
 	| "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE"
 	| "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PROCESSING"
 	| "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED"
@@ -1143,6 +1149,20 @@ const NOTIFICATION_NOTIFICATION_CHANNEL: Readonly<Partial<Record<number, UiTextK
 
 export function notificationNotificationChannel(v: NotificationChannel): UiMessage | undefined {
 	const key = NOTIFICATION_NOTIFICATION_CHANNEL[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ORDERING_ORDER_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.OrderStatus.ORDER_STATUS_PENDING_PAYMENT",
+	2: "ordering.OrderStatus.ORDER_STATUS_PAID",
+	3: "ordering.OrderStatus.ORDER_STATUS_SHIPPED",
+	4: "ordering.OrderStatus.ORDER_STATUS_COMPLETED",
+	5: "ordering.OrderStatus.ORDER_STATUS_CANCELLED",
+};
+
+export function orderingOrderStatus(v: OrderStatus): UiMessage | undefined {
+	const key = ORDERING_ORDER_STATUS[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

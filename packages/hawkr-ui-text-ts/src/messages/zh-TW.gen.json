@@ -359,6 +359,15 @@
       "NOTIFICATION_CHANNEL_PUSH": "推播"
     }
   },
+  "ordering": {
+    "OrderStatus": {
+      "ORDER_STATUS_CANCELLED": "已取消",
+      "ORDER_STATUS_COMPLETED": "已完成",
+      "ORDER_STATUS_PAID": "待出貨",
+      "ORDER_STATUS_PENDING_PAYMENT": "待付款",
+      "ORDER_STATUS_SHIPPED": "已出貨"
+    }
+  },
   "payment": {
     "EarningsHoldReason": {
       "EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": "收款帳戶尚未開通，開通後會自動轉入。",

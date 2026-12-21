@@ -1070,6 +1070,36 @@ func (t Text) NotificationNotificationChannel(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingOrderStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PENDING_PAYMENT":
+			return "Pending payment", true
+		case "PAID":
+			return "Paid", true
+		case "SHIPPED":
+			return "Shipped", true
+		case "COMPLETED":
+			return "Completed", true
+		case "CANCELLED":
+			return "Cancelled", true
+		}
+	}
+	switch v {
+	case "PENDING_PAYMENT":
+		return "待付款", true
+	case "PAID":
+		return "待出貨", true
+	case "SHIPPED":
+		return "已出貨", true
+	case "COMPLETED":
+		return "已完成", true
+	case "CANCELLED":
+		return "已取消", true
+	}
+	return "", false
+}
+
 func (t Text) PaymentEarningsHoldReason(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {

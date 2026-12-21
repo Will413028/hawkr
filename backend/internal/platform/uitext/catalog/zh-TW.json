@@ -978,6 +978,31 @@
       "message": "推播",
       "description": "App 推播。"
     },
+    "ordering.OrderStatus.ORDER_STATUS_CANCELLED": {
+      "message": "已取消",
+      "description": "訂單已取消。",
+      "descriptionOverride": "訂單已取消。"
+    },
+    "ordering.OrderStatus.ORDER_STATUS_COMPLETED": {
+      "message": "已完成",
+      "description": "訂單已完成（鑑賞期結束）。",
+      "descriptionOverride": "訂單已完成（鑑賞期結束）。"
+    },
+    "ordering.OrderStatus.ORDER_STATUS_PAID": {
+      "message": "待出貨",
+      "description": "訂單已付款，待賣家出貨。",
+      "descriptionOverride": "訂單已付款，待賣家出貨。"
+    },
+    "ordering.OrderStatus.ORDER_STATUS_PENDING_PAYMENT": {
+      "message": "待付款",
+      "description": "訂單已建立，待買家付款。",
+      "descriptionOverride": "訂單已建立，待買家付款。"
+    },
+    "ordering.OrderStatus.ORDER_STATUS_SHIPPED": {
+      "message": "已出貨",
+      "description": "賣家已出貨，待買家收貨與鑑賞期結束。",
+      "descriptionOverride": "賣家已出貨，待買家收貨與鑑賞期結束。"
+    },
     "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": {
       "message": "收款帳戶尚未開通，開通後會自動轉入。",
       "description": "賣家要去開通收款帳戶。",

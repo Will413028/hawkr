@@ -12,12 +12,17 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -27,10 +32,47 @@ func (stubCalendar) Load(context.Context) (*bizcalendar.Calendar, error) {
 	return nil, errors.New("unused in paymentrelay integration test")
 }
 
+type stubBuyers struct{}
+
+func (stubBuyers) LockActive(context.Context, int64) error { return nil }
+
+type stubStores struct{}
+
+func (stubStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) { return nil, nil }
+func (stubStores) QuoteStoreShippingFee(context.Context, int64, []seller.ShippingQuoteLine, postaladdr.Address) (seller.ShippingQuote, error) {
+	return seller.ShippingQuote{}, nil
+}
+
+type stubCatalog struct{}
+
+func (stubCatalog) CheckoutSnapshot(context.Context, []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error) {
+	return nil, nil
+}
+func (stubCatalog) DeductStock(context.Context, string, []catalog.StockItem) error { return nil }
+
+type stubCart struct{}
+
+func (stubCart) RemovePurchased(context.Context, int64, []cart.Purchased) error { return nil }
+
+type stubCoupon struct{}
+
+func (stubCoupon) Quote(context.Context, coupon.LockInput) (coupon.LockResult, error) {
+	return coupon.LockResult{}, nil
+}
+func (stubCoupon) Lock(context.Context, coupon.LockInput) (coupon.LockResult, error) {
+	return coupon.LockResult{}, nil
+}
+
 func newOrderingModule(d *db.DB) *ordering.Module {
 	return ordering.New(ordering.Deps{
 		DB:       d,
 		Calendar: stubCalendar{},
+		Buyers:   stubBuyers{},
+		Stores:   stubStores{},
+		Catalog:  stubCatalog{},
+		Cart:     stubCart{},
+		Coupon:   stubCoupon{},
+		NewID:    uuid.NewV7,
 		Now:      func() time.Time { return occurred },
 		Logger:   slog.Default(),
 	})

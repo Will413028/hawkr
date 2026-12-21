@@ -1,0 +1,88 @@
+{
+  "default": {
+    "ordering.buyer_inactive": {
+      "message": "帳號狀態目前無法建立訂單。",
+      "description": "買家帳號已被刪除或無法鎖定建立訂單。"
+    },
+    "ordering.buyer_note_too_long": {
+      "message": "給賣家的備註最多 {max} 個字。",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "結帳送出時，買家備註超過字數上限。"
+    },
+    "ordering.currency_mismatch": {
+      "message": "結帳商品的幣別不一致，無法合併結帳。",
+      "description": "同一筆結帳送出不同幣別的品項或運費幣別與商品幣別不符。"
+    },
+    "ordering.idempotency_key_invalid": {
+      "message": "結帳請求識別碼格式不正確。",
+      "description": "結帳送出時，idempotency_key 為空、含頭尾空白或超過上限。"
+    },
+    "ordering.item_duplicate": {
+      "message": "結帳品項不可重複指定同一個商品規格。",
+      "description": "結帳品項清單包含重複的 sku_id。"
+    },
+    "ordering.items_invalid": {
+      "message": "請選擇 1 到 {max} 個結帳商品規格。",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "結帳品項清單為空或超過數量上限。"
+    },
+    "ordering.multi_store_not_supported": {
+      "message": "目前僅支援單一商店結帳，請分開結帳。",
+      "description": "步驟 3b 單店結帳階段收到多店品項。"
+    },
+    "ordering.own_store_item": {
+      "message": "你不能購買自己商店的商品。",
+      "description": "買家結帳自己經營的商店的商品。"
+    },
+    "ordering.quantity_invalid": {
+      "message": "每個規格的數量要在 1 到 {max} 件之間。",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "結帳品項數量小於 1 或超過單項上限。"
+    },
+    "ordering.receiver_name_invalid": {
+      "message": "收件人姓名長度必須為 1 到 {max} 個字。",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "結帳收件人姓名為空或超過長度上限。"
+    },
+    "ordering.receiver_phone_invalid": {
+      "message": "收件人電話格式不正確。",
+      "description": "結帳收件人電話無法通過格式驗證。"
+    },
+    "ordering.shipping_fee_negative": {
+      "message": "預期運費不可為負數。",
+      "description": "結帳送出的預期運費小於 0。"
+    },
+    "ordering.shipping_option_handle_invalid": {
+      "message": "寄送方式格式不正確。",
+      "description": "寄送方式 handle 不是 combined 也不是正整數。"
+    },
+    "ordering.sku_not_found": {
+      "message": "結帳的商品規格不存在。",
+      "description": "在 catalog 查不到指定的 sku_id。"
+    },
+    "ordering.store_selection_mismatch": {
+      "message": "商店的寄送方式設定不完整或與結帳商品不符。",
+      "description": "store_selections 缺少結帳商店、重複或包含不在本次結帳內的商店。"
+    },
+    "ordering.unit_price_negative": {
+      "message": "預期商品單價不可為負數。",
+      "description": "結帳送出的預期單價小於 0。"
+    }
+  }
+}

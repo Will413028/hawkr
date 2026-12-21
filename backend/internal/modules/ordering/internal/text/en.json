@@ -1,0 +1,52 @@
+{
+  "default": {
+    "ordering.buyer_inactive": {
+      "message": "Your account status does not allow placing orders right now."
+    },
+    "ordering.buyer_note_too_long": {
+      "message": "The note to the seller can be at most {max} characters."
+    },
+    "ordering.currency_mismatch": {
+      "message": "Items in this checkout use different currencies and cannot be checked out together."
+    },
+    "ordering.idempotency_key_invalid": {
+      "message": "The checkout request key is invalid."
+    },
+    "ordering.item_duplicate": {
+      "message": "Checkout items cannot contain duplicate product options."
+    },
+    "ordering.items_invalid": {
+      "message": "Select between 1 and {max} items to check out."
+    },
+    "ordering.multi_store_not_supported": {
+      "message": "Checkout currently supports one store at a time. Please check out separately."
+    },
+    "ordering.own_store_item": {
+      "message": "You cannot buy products from your own store."
+    },
+    "ordering.quantity_invalid": {
+      "message": "Each item quantity must be between 1 and {max}."
+    },
+    "ordering.receiver_name_invalid": {
+      "message": "Recipient name must be between 1 and {max} characters."
+    },
+    "ordering.receiver_phone_invalid": {
+      "message": "Recipient phone number is not valid."
+    },
+    "ordering.shipping_fee_negative": {
+      "message": "Expected shipping fee cannot be negative."
+    },
+    "ordering.shipping_option_handle_invalid": {
+      "message": "The shipping option format is invalid."
+    },
+    "ordering.sku_not_found": {
+      "message": "This product option could not be found."
+    },
+    "ordering.store_selection_mismatch": {
+      "message": "Store shipping selections are incomplete or do not match the checkout items."
+    },
+    "ordering.unit_price_negative": {
+      "message": "Expected unit price cannot be negative."
+    }
+  }
+}

@@ -7,7 +7,289 @@ package store
 
 import (
 	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"uuid"
 )
+
+const getCheckoutByKey = `-- name: GetCheckoutByKey :one
+SELECT id, buyer_id, idempotency_key, request_hash, created_at
+FROM ordering.checkouts
+WHERE buyer_id = $1 AND idempotency_key = $2
+`
+
+type GetCheckoutByKeyParams struct {
+	BuyerID        int64
+	IdempotencyKey string
+}
+
+func (q *Queries) GetCheckoutByKey(ctx context.Context, arg GetCheckoutByKeyParams) (OrderingCheckout, error) {
+	row := q.db.QueryRow(ctx, getCheckoutByKey, arg.BuyerID, arg.IdempotencyKey)
+	var i OrderingCheckout
+	err := row.Scan(
+		&i.ID,
+		&i.BuyerID,
+		&i.IdempotencyKey,
+		&i.RequestHash,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const insertCheckout = `-- name: InsertCheckout :execrows
+INSERT INTO ordering.checkouts (id, buyer_id, idempotency_key, request_hash, created_at)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (buyer_id, idempotency_key) DO NOTHING
+`
+
+type InsertCheckoutParams struct {
+	ID             uuid.UUID
+	BuyerID        int64
+	IdempotencyKey string
+	RequestHash    []byte
+	CreatedAt      time.Time
+}
+
+func (q *Queries) InsertCheckout(ctx context.Context, arg InsertCheckoutParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertCheckout,
+		arg.ID,
+		arg.BuyerID,
+		arg.IdempotencyKey,
+		arg.RequestHash,
+		arg.CreatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const insertOrder = `-- name: InsertOrder :exec
+INSERT INTO ordering.orders (
+    id, source_kind, checkout_id, quote_acceptance_id, order_no, buyer_id, store_id,
+    status, currency, items_subtotal, shipping_fee, discount_amount, payable_amount, voucher_id,
+    receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, buyer_note,
+    shipping_option_handle, shipping_option_name, shipping_option_combined, handling_days,
+    placed_at, payment_due_at, paid_at, handling_due_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $11, $12, $13, $14,
+    $15, $16, $17, $18, $19, $20, $21, $22, $23,
+    $24, $25, $26, $27,
+    $28, $29, $30, $31
+)
+`
+
+type InsertOrderParams struct {
+	ID                     uuid.UUID
+	SourceKind             string
+	CheckoutID             *uuid.UUID
+	QuoteAcceptanceID      *uuid.UUID
+	OrderNo                string
+	BuyerID                int64
+	StoreID                int64
+	Status                 string
+	Currency               string
+	ItemsSubtotal          int64
+	ShippingFee            int64
+	DiscountAmount         int64
+	PayableAmount          int64
+	VoucherID              *uuid.UUID
+	ReceiverName           string
+	ReceiverPhone          string
+	RegionCode             string
+	PostalCode             string
+	AdministrativeArea     string
+	Locality               string
+	AddressLine1           string
+	AddressLine2           *string
+	BuyerNote              string
+	ShippingOptionHandle   *string
+	ShippingOptionName     *string
+	ShippingOptionCombined *bool
+	HandlingDays           int32
+	PlacedAt               time.Time
+	PaymentDueAt           time.Time
+	PaidAt                 *time.Time
+	HandlingDueAt          *time.Time
+}
+
+func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) error {
+	_, err := q.db.Exec(ctx, insertOrder,
+		arg.ID,
+		arg.SourceKind,
+		arg.CheckoutID,
+		arg.QuoteAcceptanceID,
+		arg.OrderNo,
+		arg.BuyerID,
+		arg.StoreID,
+		arg.Status,
+		arg.Currency,
+		arg.ItemsSubtotal,
+		arg.ShippingFee,
+		arg.DiscountAmount,
+		arg.PayableAmount,
+		arg.VoucherID,
+		arg.ReceiverName,
+		arg.ReceiverPhone,
+		arg.RegionCode,
+		arg.PostalCode,
+		arg.AdministrativeArea,
+		arg.Locality,
+		arg.AddressLine1,
+		arg.AddressLine2,
+		arg.BuyerNote,
+		arg.ShippingOptionHandle,
+		arg.ShippingOptionName,
+		arg.ShippingOptionCombined,
+		arg.HandlingDays,
+		arg.PlacedAt,
+		arg.PaymentDueAt,
+		arg.PaidAt,
+		arg.HandlingDueAt,
+	)
+	return err
+}
+
+const insertOrderItem = `-- name: InsertOrderItem :exec
+INSERT INTO ordering.order_items (
+    id, order_id, sku_id, product_id, product_title, sku_name, unit_price, quantity, unit, line_total
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+)
+`
+
+type InsertOrderItemParams struct {
+	ID           uuid.UUID
+	OrderID      uuid.UUID
+	SkuID        *uuid.UUID
+	ProductID    *uuid.UUID
+	ProductTitle string
+	SkuName      string
+	UnitPrice    int64
+	Quantity     pgtype.Numeric
+	Unit         *string
+	LineTotal    int64
+}
+
+func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams) error {
+	_, err := q.db.Exec(ctx, insertOrderItem,
+		arg.ID,
+		arg.OrderID,
+		arg.SkuID,
+		arg.ProductID,
+		arg.ProductTitle,
+		arg.SkuName,
+		arg.UnitPrice,
+		arg.Quantity,
+		arg.Unit,
+		arg.LineTotal,
+	)
+	return err
+}
+
+const insertOrderShippingProfile = `-- name: InsertOrderShippingProfile :exec
+INSERT INTO ordering.order_shipping_profiles (
+    id, order_id, profile_id, profile_version, zone_name, is_rest_of_world,
+    option_id, option_name, rate_kind, fee, free_shipping_applied,
+    handling_days, transit_days_min, transit_days_max
+) VALUES (
+    $1, $2, $3, $4, $5, $6,
+    $7, $8, $9, $10, $11,
+    $12, $13, $14
+)
+`
+
+type InsertOrderShippingProfileParams struct {
+	ID                  uuid.UUID
+	OrderID             uuid.UUID
+	ProfileID           int64
+	ProfileVersion      int64
+	ZoneName            string
+	IsRestOfWorld       bool
+	OptionID            int64
+	OptionName          string
+	RateKind            string
+	Fee                 int64
+	FreeShippingApplied bool
+	HandlingDays        int32
+	TransitDaysMin      int32
+	TransitDaysMax      int32
+}
+
+func (q *Queries) InsertOrderShippingProfile(ctx context.Context, arg InsertOrderShippingProfileParams) error {
+	_, err := q.db.Exec(ctx, insertOrderShippingProfile,
+		arg.ID,
+		arg.OrderID,
+		arg.ProfileID,
+		arg.ProfileVersion,
+		arg.ZoneName,
+		arg.IsRestOfWorld,
+		arg.OptionID,
+		arg.OptionName,
+		arg.RateKind,
+		arg.Fee,
+		arg.FreeShippingApplied,
+		arg.HandlingDays,
+		arg.TransitDaysMin,
+		arg.TransitDaysMax,
+	)
+	return err
+}
+
+const listOrdersByCheckoutID = `-- name: ListOrdersByCheckoutID :many
+SELECT id, order_no, store_id, status, currency, items_subtotal, shipping_fee, discount_amount, payable_amount, payment_due_at, placed_at
+FROM ordering.orders
+WHERE checkout_id = $1
+ORDER BY store_id ASC, id ASC
+`
+
+type ListOrdersByCheckoutIDRow struct {
+	ID             uuid.UUID
+	OrderNo        string
+	StoreID        int64
+	Status         string
+	Currency       string
+	ItemsSubtotal  int64
+	ShippingFee    int64
+	DiscountAmount int64
+	PayableAmount  int64
+	PaymentDueAt   time.Time
+	PlacedAt       time.Time
+}
+
+func (q *Queries) ListOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.UUID) ([]ListOrdersByCheckoutIDRow, error) {
+	rows, err := q.db.Query(ctx, listOrdersByCheckoutID, checkoutID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrdersByCheckoutIDRow{}
+	for rows.Next() {
+		var i ListOrdersByCheckoutIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderNo,
+			&i.StoreID,
+			&i.Status,
+			&i.Currency,
+			&i.ItemsSubtotal,
+			&i.ShippingFee,
+			&i.DiscountAmount,
+			&i.PayableAmount,
+			&i.PaymentDueAt,
+			&i.PlacedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const ownsOrder = `-- name: OwnsOrder :one
 SELECT EXISTS (SELECT 1 FROM ordering.orders WHERE order_no = $1)

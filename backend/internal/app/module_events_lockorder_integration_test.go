@@ -116,12 +116,13 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	storeLookup.bind(sellers)
 	owners.bind(sellers)
 	orders := &lifecycleReviewOrders{}
-	orderingModule := newOrdering(d, calendar, logger)
 	socialModule := newSocial(d, bus, queue, buyers, sellers, med, contentMatch, socialProducts{catalog: catalogModule}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), logger)
 	reviewModule := newReview(d, bus, queue, buyers, sellers, catalogModule, med, orders, logger)
 	imModule := newIM(d, bus, queue, buyers, sellers, med, imNoOrders{}, logger)
 	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
 	couponModule := newCoupon(d, sellers, buyers, bus)
+	cartModule := newCart(d, catalogModule, sellers, buyers)
+	orderingModule := newOrdering(d, bus, calendar, buyers, sellers, catalogModule, cartModule, couponModule, logger)
 	delegationDeps := delegation.Deps{Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})

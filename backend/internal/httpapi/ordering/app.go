@@ -1,0 +1,375 @@
+package ordering
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"uuid"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
+	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+)
+
+type Module interface {
+	PreviewCheckout(ctx context.Context, in modordering.PreviewCheckoutInput) (modordering.PreviewCheckoutResult, error)
+	ConfirmCheckout(ctx context.Context, in modordering.ConfirmCheckoutInput) (modordering.ConfirmCheckoutResult, error)
+}
+
+type StoreCards interface {
+	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
+}
+
+type App struct {
+	m      Module
+	buyers rpc.BuyerLookup
+	cards  StoreCards
+	images rpc.Images
+}
+
+var _ orderingv1alpha1connect.OrderingAppServiceHandler = (*App)(nil)
+
+func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, images rpc.Images) (*App, error) {
+	switch {
+	case m == nil:
+		return nil, fmt.Errorf("httpapi/ordering：需要 ordering 模組")
+	case buyers == nil:
+		return nil, fmt.Errorf("httpapi/ordering：需要 BuyerLookup")
+	case cards == nil:
+		return nil, fmt.Errorf("httpapi/ordering：需要 StoreCards")
+	}
+	return &App{m: m, buyers: buyers, cards: cards, images: images}, nil
+}
+
+var (
+	previewPaths = postal.Merge(rpc.FieldPaths{
+		"items":                                     "items",
+		"items[].sku_id":                            "items[].sku_id",
+		"items[].quantity":                          "items[].quantity",
+		"items[].expected_unit_price":               "items[].expected_unit_price",
+		"store_selections":                          "store_selections",
+		"store_selections[].store_id":               "store_selections[].store_id",
+		"store_selections[].shipping_option_handle": "store_selections[].shipping_option_handle",
+		"voucher_id":                                "voucher_id",
+	}, postal.Paths("destination", "destination"))
+
+	confirmPaths = postal.Merge(rpc.FieldPaths{
+		"idempotency_key":             "idempotency_key",
+		"items":                       "items",
+		"items[].sku_id":              "items[].sku_id",
+		"items[].quantity":            "items[].quantity",
+		"items[].expected_unit_price": "items[].expected_unit_price",
+		"receiver_name":               "receiver_name",
+		"receiver_phone":              "receiver_phone",
+		"store_selections":            "store_selections",
+		"store_selections[].store_id": "store_selections[].store_id",
+		"store_selections[].shipping_option_handle": "store_selections[].shipping_option_handle",
+		"store_selections[].expected_shipping_fee":  "store_selections[].expected_shipping_fee",
+		"store_selections[].buyer_note":             "store_selections[].buyer_note",
+		"voucher_id":                                "voucher_id",
+	}, postal.Paths("destination", "destination"))
+)
+
+func (h *App) owner(ctx context.Context) (modordering.Owner, error) {
+	p, err := rpc.RequireAccount(ctx)
+	if err != nil {
+		return modordering.Owner{}, err
+	}
+	id, err := h.buyers.CurrentBuyerID(ctx, p.ID)
+	if err != nil {
+		return modordering.Owner{}, rpc.BuyerInvariant(p.ID, err)
+	}
+	return modordering.Owner{BuyerID: id, AccountID: p.ID}, nil
+}
+
+func (h *App) PreviewCheckout(ctx context.Context, req *connect.Request[pb.PreviewCheckoutRequest]) (*connect.Response[pb.PreviewCheckoutResponse], error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	in, err := buildPreviewInput(o, req.Msg)
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, previewPaths)
+	}
+	res, err := h.m.PreviewCheckout(ctx, in)
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, previewPaths)
+	}
+	out, err := h.toPreviewResponse(ctx, res)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *App) ConfirmCheckout(ctx context.Context, req *connect.Request[pb.ConfirmCheckoutRequest]) (*connect.Response[pb.ConfirmCheckoutResponse], error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	in, err := buildConfirmInput(o, req.Msg)
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, confirmPaths)
+	}
+	res, err := h.m.ConfirmCheckout(ctx, in)
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, confirmPaths)
+	}
+	out, err := toConfirmResponse(res)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func buildPreviewInput(o modordering.Owner, msg *pb.PreviewCheckoutRequest) (modordering.PreviewCheckoutInput, error) {
+	items, err := parseCheckoutItems(msg.GetItems())
+	if err != nil {
+		return modordering.PreviewCheckoutInput{}, err
+	}
+	sels := make([]modordering.PreviewStoreSelection, len(msg.GetStoreSelections()))
+	for i, sel := range msg.GetStoreSelections() {
+		storeID, err := rpc.ParseID(fmt.Sprintf("store_selections[%d].store_id", i), sel.GetStoreId())
+		if err != nil {
+			return modordering.PreviewCheckoutInput{}, err
+		}
+		sels[i] = modordering.PreviewStoreSelection{
+			StoreID:              storeID,
+			ShippingOptionHandle: sel.GetShippingOptionHandle(),
+		}
+	}
+	voucherID, err := parseOptionalUUID("voucher_id", msg.GetVoucherId())
+	if err != nil {
+		return modordering.PreviewCheckoutInput{}, err
+	}
+	return modordering.PreviewCheckoutInput{
+		Owner:           o,
+		Items:           items,
+		Destination:     postal.FromProto(msg.GetDestination()),
+		StoreSelections: sels,
+		VoucherID:       voucherID,
+	}, nil
+}
+
+func buildConfirmInput(o modordering.Owner, msg *pb.ConfirmCheckoutRequest) (modordering.ConfirmCheckoutInput, error) {
+	items, err := parseCheckoutItems(msg.GetItems())
+	if err != nil {
+		return modordering.ConfirmCheckoutInput{}, err
+	}
+	sels := make([]modordering.ConfirmStoreSelection, len(msg.GetStoreSelections()))
+	for i, sel := range msg.GetStoreSelections() {
+		at := fmt.Sprintf("store_selections[%d]", i)
+		storeID, err := rpc.ParseID(at+".store_id", sel.GetStoreId())
+		if err != nil {
+			return modordering.ConfirmCheckoutInput{}, err
+		}
+		currency, fee, err := rpc.ParseMoney(at+".expected_shipping_fee", sel.GetExpectedShippingFee())
+		if err != nil {
+			return modordering.ConfirmCheckoutInput{}, err
+		}
+		sels[i] = modordering.ConfirmStoreSelection{
+			StoreID:                  storeID,
+			ShippingOptionHandle:     sel.GetShippingOptionHandle(),
+			ExpectedShippingFee:      fee,
+			ExpectedShippingCurrency: currency,
+			BuyerNote:                sel.GetBuyerNote(),
+		}
+	}
+	voucherID, err := parseOptionalUUID("voucher_id", msg.GetVoucherId())
+	if err != nil {
+		return modordering.ConfirmCheckoutInput{}, err
+	}
+	return modordering.ConfirmCheckoutInput{
+		Owner:           o,
+		IdempotencyKey:  msg.GetIdempotencyKey(),
+		Items:           items,
+		ReceiverName:    msg.GetReceiverName(),
+		ReceiverPhone:   msg.GetReceiverPhone(),
+		Destination:     postal.FromProto(msg.GetDestination()),
+		StoreSelections: sels,
+		VoucherID:       voucherID,
+	}, nil
+}
+
+func parseCheckoutItems(raw []*pb.CheckoutItemInput) ([]modordering.CheckoutItemInput, error) {
+	items := make([]modordering.CheckoutItemInput, len(raw))
+	for i, it := range raw {
+		at := fmt.Sprintf("items[%d]", i)
+		skuID, err := rpc.ParseUUID(at+".sku_id", it.GetSkuId())
+		if err != nil {
+			return nil, err
+		}
+		currency, price, err := rpc.ParseMoney(at+".expected_unit_price", it.GetExpectedUnitPrice())
+		if err != nil {
+			return nil, err
+		}
+		items[i] = modordering.CheckoutItemInput{
+			SkuID:             skuID,
+			Quantity:          it.GetQuantity(),
+			ExpectedUnitPrice: price,
+			ExpectedCurrency:  currency,
+		}
+	}
+	return items, nil
+}
+
+func parseOptionalUUID(path, raw string) (*uuid.UUID, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := rpc.ParseUUID(path, raw)
+	if err != nil {
+		return nil, err
+	}
+	return &id, nil
+}
+
+func (h *App) toPreviewResponse(ctx context.Context, res modordering.PreviewCheckoutResult) (*pb.PreviewCheckoutResponse, error) {
+	storeIDs := make([]int64, len(res.Stores))
+	for i, s := range res.Stores {
+		storeIDs[i] = s.StoreID
+	}
+	cards, err := h.storeCards(ctx, storeIDs)
+	if err != nil {
+		return nil, err
+	}
+	totals := rpc.NewAmounts(res.Currency)
+	stores := make([]*pb.CheckoutStorePreview, len(res.Stores))
+	for i, st := range res.Stores {
+		amounts := rpc.NewAmounts(st.Currency)
+		items := make([]*pb.CheckoutItemPreview, len(st.Items))
+		for j, it := range st.Items {
+			var img *commonpb.Image
+			if it.CoverKey != "" {
+				if err := rpc.ObjectKey(it.CoverKey); err != nil {
+					return nil, err
+				}
+				img = h.images.Image(it.CoverKey)
+			}
+			items[j] = &pb.CheckoutItemPreview{
+				SkuId:        it.SkuID.String(),
+				ProductId:    it.ProductID.String(),
+				ProductTitle: it.ProductTitle,
+				SkuName:      it.SkuName,
+				Image:        img,
+				Quantity:     it.Quantity,
+				UnitPrice:    amounts.Of(it.UnitPrice),
+				LineTotal:    amounts.Of(it.LineTotal),
+			}
+		}
+		opts := make([]*pb.CheckoutShippingOption, len(st.ShippingOptions))
+		for j, o := range st.ShippingOptions {
+			opts[j] = &pb.CheckoutShippingOption{
+				Handle:         o.Handle,
+				Name:           o.Name,
+				Combined:       o.Combined,
+				Amount:         amounts.Of(o.Fee),
+				TransitDaysMin: o.TransitDaysMin,
+				TransitDaysMax: o.TransitDaysMax,
+			}
+		}
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
+		stores[i] = &pb.CheckoutStorePreview{
+			Store:                        cards[st.StoreID],
+			Items:                        items,
+			ItemsSubtotal:                amounts.Of(st.ItemsSubtotal),
+			ShippingOptions:              opts,
+			SelectedShippingOptionHandle: st.SelectedShippingOptionHandle,
+			ShippingFee:                  amounts.Of(st.ShippingFee),
+			DiscountAmount:               amounts.Of(st.DiscountAmount),
+			PayableAmount:                amounts.Of(st.PayableAmount),
+			HandlingDays:                 st.HandlingDays,
+		}
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
+	}
+	out := &pb.PreviewCheckoutResponse{
+		Stores:           stores,
+		ItemsSubtotal:    totals.Of(res.ItemsSubtotal),
+		ShippingFeeTotal: totals.Of(res.ShippingFeeTotal),
+		DiscountTotal:    totals.Of(res.DiscountTotal),
+		PayableTotal:     totals.Of(res.PayableTotal),
+	}
+	if err := totals.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func toConfirmResponse(res modordering.ConfirmCheckoutResult) (*pb.ConfirmCheckoutResponse, error) {
+	totals := rpc.NewAmounts(res.Currency)
+	orders := make([]*pb.CheckoutCreatedOrder, len(res.Orders))
+	for i, o := range res.Orders {
+		amounts := rpc.NewAmounts(o.Currency)
+		orders[i] = &pb.CheckoutCreatedOrder{
+			OrderId:        o.OrderID.String(),
+			OrderNo:        o.OrderNo,
+			StoreId:        strconv.FormatInt(o.StoreID, 10),
+			Status:         toOrderStatus(o.Status),
+			ItemsSubtotal:  amounts.Of(o.ItemsSubtotal),
+			ShippingFee:    amounts.Of(o.ShippingFee),
+			DiscountAmount: amounts.Of(o.DiscountAmount),
+			PayableAmount:  amounts.Of(o.PayableAmount),
+			PaymentDueAt:   timestamppb.New(o.PaymentDueAt),
+		}
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
+	}
+	out := &pb.ConfirmCheckoutResponse{
+		CheckoutId:   res.CheckoutID.String(),
+		Orders:       orders,
+		PayableTotal: totals.Of(res.PayableTotal),
+	}
+	if err := totals.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func toOrderStatus(s modordering.Status) pb.OrderStatus {
+	switch s {
+	case modordering.StatusPendingPayment:
+		return pb.OrderStatus_ORDER_STATUS_PENDING_PAYMENT
+	case modordering.StatusPaid:
+		return pb.OrderStatus_ORDER_STATUS_PAID
+	case modordering.StatusShipped:
+		return pb.OrderStatus_ORDER_STATUS_SHIPPED
+	case modordering.StatusCompleted:
+		return pb.OrderStatus_ORDER_STATUS_COMPLETED
+	case modordering.StatusCancelled:
+		return pb.OrderStatus_ORDER_STATUS_CANCELLED
+	default:
+		return pb.OrderStatus_ORDER_STATUS_UNSPECIFIED
+	}
+}
+
+func (h *App) storeCards(ctx context.Context, ids []int64) (map[int64]*commonpb.StoreCard, error) {
+	out := make(map[int64]*commonpb.StoreCard, len(ids))
+	for start := 0; start < len(ids); start += seller.MaxBatchSize {
+		end := min(start+seller.MaxBatchSize, len(ids))
+		rows, err := h.cards.StoreCards(ctx, ids[start:end])
+		if err != nil {
+			return nil, fmt.Errorf("httpapi/ordering：讀店家卡片：%w", err)
+		}
+		for _, c := range rows {
+			card, err := httpseller.ToStoreCard(h.images, c)
+			if err != nil {
+				return nil, err
+			}
+			out[c.StoreID] = card
+		}
+	}
+	return out, nil
+}

@@ -422,7 +422,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
 	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
-	orderingModule := newOrdering(d, calendar, log)
+	orderingModule := newOrdering(d, bus, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, log)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
@@ -469,6 +469,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		CRM:          crmModule,
 		Coupon:       couponModule,
 		Cart:         cartModule,
+		Ordering:     orderingModule,
 		Moderation:   moderationModule,
 		Notification: notificationModule,
 		Procurement:  nil,
@@ -1003,7 +1004,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
 	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
-	orderingModule := newOrdering(d, calendar, log)
+	orderingModule := newOrdering(d, bus, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, log)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)

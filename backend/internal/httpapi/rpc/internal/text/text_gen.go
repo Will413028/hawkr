@@ -93,6 +93,30 @@ func ReasonChatBlocked(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "目前無法在這個對話傳送訊息。", Locale: uitext.ZhTW}
 }
 
+func ReasonCheckoutCalendarNotCovered(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Unable to calculate the business-day shipping deadline right now. Please try again later.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "目前無法計算出貨工作日期限，暫時無法結帳，請稍後再試。", Locale: uitext.ZhTW}
+}
+
+func ReasonCheckoutPriceChanged(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Item prices, shipping fees, or shipping options have changed. Please review your checkout again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商品價格、運費或寄送方式已變動，請重新確認結帳內容。", Locale: uitext.ZhTW}
+}
+
+func ReasonCheckoutVoucherUnavailable(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This coupon cannot be used for this checkout right now. Please choose another.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這張優惠券目前無法用於這筆結帳，請重新選擇。", Locale: uitext.ZhTW}
+}
+
 func ReasonContactEmailRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -595,6 +619,12 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonCartLineLimitReached(l, ReasonCartLineLimitReachedArgs{Max: p0}), true
 	case "CHAT_BLOCKED":
 		return ReasonChatBlocked(l), true
+	case "CHECKOUT_CALENDAR_NOT_COVERED":
+		return ReasonCheckoutCalendarNotCovered(l), true
+	case "CHECKOUT_PRICE_CHANGED":
+		return ReasonCheckoutPriceChanged(l), true
+	case "CHECKOUT_VOUCHER_UNAVAILABLE":
+		return ReasonCheckoutVoucherUnavailable(l), true
 	case "CONTACT_EMAIL_REQUIRED":
 		return ReasonContactEmailRequired(l), true
 	case "CONTENT_MATCH_REVIEW_PENDING":

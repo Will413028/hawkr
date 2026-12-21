@@ -1,0 +1,733 @@
+package checkout
+
+import (
+	"context"
+	"encoding/hex"
+	"errors"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+type fakeRepo struct {
+	checkoutsByKey     map[string]store.OrderingCheckout
+	ordersByCheckoutID map[uuid.UUID][]store.ListOrdersByCheckoutIDRow
+	inTxCalls          int
+	insertedOrders     []store.InsertOrderParams
+	insertedProfiles   []store.InsertOrderShippingProfileParams
+	insertedItems      []store.InsertOrderItemParams
+	publishedEvents    []model.OrderPlaced
+}
+
+func newFakeRepo() *fakeRepo {
+	return &fakeRepo{
+		checkoutsByKey:     map[string]store.OrderingCheckout{},
+		ordersByCheckoutID: map[uuid.UUID][]store.ListOrdersByCheckoutIDRow{},
+	}
+}
+
+func keyFor(buyerID int64, idemKey string) string {
+	return string(rune(buyerID)) + ":" + idemKey
+}
+
+func (f *fakeRepo) GetCheckoutByKey(_ context.Context, arg store.GetCheckoutByKeyParams) (store.OrderingCheckout, error) {
+	if c, ok := f.checkoutsByKey[keyFor(arg.BuyerID, arg.IdempotencyKey)]; ok {
+		return c, nil
+	}
+	return store.OrderingCheckout{}, pgx.ErrNoRows
+}
+
+func (f *fakeRepo) ListOrdersByCheckoutID(_ context.Context, checkoutID *uuid.UUID) ([]store.ListOrdersByCheckoutIDRow, error) {
+	if checkoutID == nil {
+		return nil, nil
+	}
+	return f.ordersByCheckoutID[*checkoutID], nil
+}
+
+func (f *fakeRepo) InTx(ctx context.Context, fn func(context.Context) error) error {
+	f.inTxCalls++
+	return fn(ctx)
+}
+
+func (f *fakeRepo) InsertCheckout(_ context.Context, arg store.InsertCheckoutParams) (int64, error) {
+	k := keyFor(arg.BuyerID, arg.IdempotencyKey)
+	if _, exists := f.checkoutsByKey[k]; exists {
+		return 0, nil
+	}
+	f.checkoutsByKey[k] = store.OrderingCheckout(arg)
+	return 1, nil
+}
+
+func (f *fakeRepo) InsertOrderWithNo(ctx context.Context, insert func(ctx context.Context, candidateNo string) error) (string, error) {
+	const candidate = "ORD-20261210-UNIT01"
+	if err := insert(ctx, candidate); err != nil {
+		return "", err
+	}
+	return candidate, nil
+}
+
+func (f *fakeRepo) InsertOrder(_ context.Context, arg store.InsertOrderParams) error {
+	f.insertedOrders = append(f.insertedOrders, arg)
+	return nil
+}
+
+func (f *fakeRepo) InsertOrderShippingProfile(_ context.Context, arg store.InsertOrderShippingProfileParams) error {
+	f.insertedProfiles = append(f.insertedProfiles, arg)
+	return nil
+}
+
+func (f *fakeRepo) InsertOrderItem(_ context.Context, arg store.InsertOrderItemParams) error {
+	f.insertedItems = append(f.insertedItems, arg)
+	return nil
+}
+
+func (f *fakeRepo) PublishOrderPlaced(_ context.Context, evt model.OrderPlaced) error {
+	f.publishedEvents = append(f.publishedEvents, evt)
+	return nil
+}
+
+func reasonOf(err error) apperr.Reason {
+	var ae *apperr.Error
+	if errors.As(err, &ae) {
+		return ae.Reason
+	}
+	return apperr.Reason{}
+}
+
+type fakeCalendar struct {
+	cal *bizcalendar.Calendar
+	err error
+}
+
+func (f fakeCalendar) Load(context.Context) (*bizcalendar.Calendar, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.cal, nil
+}
+
+type fakeBuyers struct {
+	err       error
+	lockCalls int
+}
+
+func (f *fakeBuyers) LockActive(context.Context, int64) error {
+	f.lockCalls++
+	return f.err
+}
+
+type fakeStores struct {
+	ownIDs   []int64
+	quote    seller.ShippingQuote
+	quoteErr error
+}
+
+func (f fakeStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) {
+	return f.ownIDs, nil
+}
+
+func (f fakeStores) QuoteStoreShippingFee(context.Context, int64, []seller.ShippingQuoteLine, postaladdr.Address) (seller.ShippingQuote, error) {
+	if f.quoteErr != nil {
+		return seller.ShippingQuote{}, f.quoteErr
+	}
+	return f.quote, nil
+}
+
+type fakeCatalog struct {
+	snaps            map[uuid.UUID]catalog.SkuSnapshot
+	deductErr        error
+	deductCalls      int
+	deductDecrements bool
+}
+
+func (f *fakeCatalog) CheckoutSnapshot(context.Context, []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error) {
+	return f.snaps, nil
+}
+
+func (f *fakeCatalog) DeductStock(_ context.Context, _ string, items []catalog.StockItem) error {
+	f.deductCalls++
+	if f.deductErr != nil {
+		return f.deductErr
+	}
+	if f.deductDecrements {
+		for _, it := range items {
+			s := f.snaps[it.SkuID]
+			s.StockQty -= it.Quantity
+			f.snaps[it.SkuID] = s
+		}
+	}
+	return nil
+}
+
+type fakeCart struct {
+	removed []cart.Purchased
+}
+
+func (f *fakeCart) RemovePurchased(_ context.Context, _ int64, p []cart.Purchased) error {
+	f.removed = append(f.removed, p...)
+	return nil
+}
+
+type fakeCoupon struct {
+	quoteRes coupon.LockResult
+	quoteErr error
+	lockRes  coupon.LockResult
+	lockErr  error
+}
+
+func (f fakeCoupon) Quote(context.Context, coupon.LockInput) (coupon.LockResult, error) {
+	return f.quoteRes, f.quoteErr
+}
+
+func (f fakeCoupon) Lock(context.Context, coupon.LockInput) (coupon.LockResult, error) {
+	return f.lockRes, f.lockErr
+}
+
+func buildCalendar(t *testing.T, years ...int) *bizcalendar.Calendar {
+	t.Helper()
+	var days []bizcalendar.Day
+	for _, y := range years {
+		cur := time.Date(y, 1, 1, 0, 0, 0, 0, time.UTC)
+		for cur.Year() == y {
+			days = append(days, bizcalendar.Day{Date: cur, Holiday: cur.Weekday() == time.Saturday || cur.Weekday() == time.Sunday})
+			cur = cur.AddDate(0, 0, 1)
+		}
+	}
+	cal, err := bizcalendar.NewCalendar(days)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cal
+}
+
+func validTWDest() postaladdr.Address {
+	return postaladdr.Address{
+		RegionCode:         "TW",
+		PostalCode:         "106",
+		AdministrativeArea: "63000",
+		Locality:           "63000030",
+		Lines:              []string{"信義路 1 號"},
+	}
+}
+
+func sampleSnap(skuID, prodID uuid.UUID, storeID int64, price int64, stock int32) catalog.SkuSnapshot {
+	return catalog.SkuSnapshot{
+		SkuID:        skuID,
+		ProductID:    prodID,
+		StoreID:      storeID,
+		ProductTitle: "手工皂",
+		SkuName:      "",
+		CoverKey:     "products/cover.jpg",
+		Price:        price,
+		Currency:     "TWD",
+		StockQty:     stock,
+		Status:       catalog.StatusActive,
+		Active:       true,
+	}
+}
+
+func sampleShippingQuote() seller.ShippingQuote {
+	return seller.ShippingQuote{
+		Currency:     "TWD",
+		HandlingDays: 2,
+		Options: []seller.ShippingOptionQuote{
+			{
+				Handle:   "10",
+				OptionID: 10,
+				Name:     "宅配",
+				Fee:      80,
+				Profiles: []seller.ShippingProfileQuote{{
+					ProfileID: 1, ProfileVersion: 1, ZoneName: "台灣本島", OptionID: 10, OptionName: "宅配",
+					Kind: shipzone.RateFlat, Fee: 80, HandlingDays: 2, TransitDaysMin: 2, TransitDaysMax: 3, Currency: "TWD",
+				}},
+			},
+			{
+				Handle:   "11",
+				OptionID: 11,
+				Name:     "快速宅配",
+				Fee:      120,
+				Profiles: []seller.ShippingProfileQuote{{
+					ProfileID: 1, ProfileVersion: 1, ZoneName: "台灣本島", OptionID: 11, OptionName: "快速宅配",
+					Kind: shipzone.RateFlat, Fee: 120, HandlingDays: 2, TransitDaysMin: 1, TransitDaysMax: 2, Currency: "TWD",
+				}},
+			},
+		},
+	}
+}
+
+func newTestService(t *testing.T, cal *bizcalendar.Calendar, buyers Buyers, stores Stores, cat Catalog, coup Coupon) *Service {
+	t.Helper()
+	return newTestServiceWithRepo(t, cal, buyers, stores, cat, coup, &fakeCart{}, newFakeRepo(), time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+}
+
+func newTestServiceWithRepo(t *testing.T, cal *bizcalendar.Calendar, buyers Buyers, stores Stores, cat Catalog, coup Coupon, crt Cart, r repo, now time.Time) *Service {
+	t.Helper()
+	return newWithRepo(Deps{
+		Calendar: fakeCalendar{cal: cal},
+		Buyers:   buyers,
+		Stores:   stores,
+		Catalog:  cat,
+		Cart:     crt,
+		Coupon:   coup,
+		NewID:    uuid.NewV7,
+		Now:      func() time.Time { return now },
+	}, r)
+}
+
+func TestPreviewCheckoutSelectsCheapestOrRequestedOptionAndAppliesCoupon(t *testing.T) {
+	t.Parallel()
+	skuID := uuid.NewV7()
+	prodID := uuid.NewV7()
+	voucherID := uuid.NewV7()
+	svc := newTestService(
+		t,
+		buildCalendar(t, 2026),
+		&fakeBuyers{},
+		fakeStores{quote: sampleShippingQuote()},
+		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}},
+		fakeCoupon{quoteRes: coupon.LockResult{Discount: 50}},
+	)
+	res, err := svc.Preview(context.Background(), model.PreviewCheckoutInput{
+		Owner:       model.Owner{BuyerID: 101, AccountID: 1},
+		Items:       []model.CheckoutItemInput{{SkuID: skuID, Quantity: 2, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
+		Destination: validTWDest(),
+		VoucherID:   &voucherID,
+	})
+	if err != nil {
+		t.Fatalf("Preview() error = %v", err)
+	}
+	if len(res.Stores) != 1 || res.Stores[0].SelectedShippingOptionHandle != "10" || res.ShippingFeeTotal != 80 || res.DiscountTotal != 50 || res.PayableTotal != 530 {
+		t.Fatalf("Preview() = %+v", res)
+	}
+
+	resSel, err := svc.Preview(context.Background(), model.PreviewCheckoutInput{
+		Owner:           model.Owner{BuyerID: 101, AccountID: 1},
+		Items:           []model.CheckoutItemInput{{SkuID: skuID, Quantity: 2, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
+		Destination:     validTWDest(),
+		StoreSelections: []model.PreviewStoreSelection{{StoreID: 201, ShippingOptionHandle: "11"}},
+	})
+	if err != nil {
+		t.Fatalf("Preview(selected) error = %v", err)
+	}
+	if resSel.Stores[0].SelectedShippingOptionHandle != "11" || resSel.ShippingFeeTotal != 120 || resSel.PayableTotal != 620 {
+		t.Fatalf("Preview(selected) = %+v", resSel)
+	}
+}
+
+func TestConfirmCheckoutPrechecksRejectSelfBuyPriceChangeAndUncoveredCalendar(t *testing.T) {
+	t.Parallel()
+	skuID := uuid.NewV7()
+	prodID := uuid.NewV7()
+	baseInput := func() model.ConfirmCheckoutInput {
+		return model.ConfirmCheckoutInput{
+			Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+			IdempotencyKey: "idem-1",
+			Items:          []model.CheckoutItemInput{{SkuID: skuID, Quantity: 1, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
+			ReceiverName:   "王小明",
+			ReceiverPhone:  "0912345678",
+			Destination:    validTWDest(),
+			StoreSelections: []model.ConfirmStoreSelection{{
+				StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+			}},
+		}
+	}
+
+	selfBuySvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{ownIDs: []int64{201}, quote: sampleShippingQuote()},
+		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
+	if _, err := selfBuySvc.Confirm(context.Background(), baseInput()); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+		t.Fatalf("self buy err = %v", err)
+	}
+
+	priceSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 300, 5)}}, fakeCoupon{})
+	if _, err := priceSvc.Confirm(context.Background(), baseInput()); reasonOf(err) != apperr.ReasonCheckoutPriceChanged {
+		t.Fatalf("price change err = %v, reason = %s", err, reasonOf(err))
+	}
+
+	feeSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
+	inBadFee := baseInput()
+	inBadFee.StoreSelections[0].ExpectedShippingFee = 60
+	if _, err := feeSvc.Confirm(context.Background(), inBadFee); reasonOf(err) != apperr.ReasonCheckoutPriceChanged {
+		t.Fatalf("fee change err = %v, reason = %s", err, reasonOf(err))
+	}
+
+	lateRepo := newFakeRepo()
+	lateCat := &fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}
+	lateSvc := newTestServiceWithRepo(
+		t,
+		buildCalendar(t, 2026),
+		&fakeBuyers{},
+		fakeStores{quote: sampleShippingQuote()},
+		lateCat,
+		fakeCoupon{},
+		&fakeCart{},
+		lateRepo,
+		time.Date(2026, 12, 31, 15, 0, 0, 0, time.UTC),
+	)
+	if _, err := lateSvc.Confirm(context.Background(), baseInput()); reasonOf(err) != apperr.ReasonCheckoutCalendarNotCovered {
+		t.Fatalf("calendar not covered err = %v, reason = %s", err, reasonOf(err))
+	}
+	if lateRepo.inTxCalls != 0 || lateCat.deductCalls != 0 {
+		t.Fatalf("uncovered calendar must reject before tx and deduct: inTx=%d deduct=%d", lateRepo.inTxCalls, lateCat.deductCalls)
+	}
+}
+
+func TestConfirmCheckoutPreTxReplayAndKeyReuse(t *testing.T) {
+	t.Parallel()
+	skuID := uuid.NewV7()
+	prodID := uuid.NewV7()
+	in := model.ConfirmCheckoutInput{
+		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+		IdempotencyKey: "idem-replay",
+		Items:          []model.CheckoutItemInput{{SkuID: skuID, Quantity: 1, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
+		ReceiverName:   "王小明",
+		ReceiverPhone:  "0912345678",
+		Destination:    validTWDest(),
+		StoreSelections: []model.ConfirmStoreSelection{{
+			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+		}},
+	}
+	normIn, _, _, err := normalizeAndValidateConfirm(uitext.ZhTW, in)
+	if err != nil {
+		t.Fatalf("normalize failed: %v", err)
+	}
+	reqHash := hashConfirmRequest(normIn)
+	checkoutID := uuid.NewV7()
+	orderID := uuid.NewV7()
+	r := newFakeRepo()
+	r.checkoutsByKey[keyFor(101, "idem-replay")] = store.OrderingCheckout{
+		ID:             checkoutID,
+		BuyerID:        101,
+		IdempotencyKey: "idem-replay",
+		RequestHash:    reqHash,
+	}
+	r.ordersByCheckoutID[checkoutID] = []store.ListOrdersByCheckoutIDRow{{
+		ID:             orderID,
+		OrderNo:        "ORD-EXISTING",
+		StoreID:        201,
+		Status:         string(model.StatusPendingPayment),
+		Currency:       "TWD",
+		ItemsSubtotal:  250,
+		ShippingFee:    80,
+		DiscountAmount: 0,
+		PayableAmount:  330,
+		PaymentDueAt:   time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC),
+	}}
+	cat := &fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+
+	got, err := svc.Confirm(context.Background(), in)
+	if err != nil {
+		t.Fatalf("Confirm() replay err = %v", err)
+	}
+	if r.inTxCalls != 0 || cat.deductCalls != 0 {
+		t.Fatalf("replay should skip tx and deduct: inTx=%d deduct=%d", r.inTxCalls, cat.deductCalls)
+	}
+	if got.CheckoutID != checkoutID || len(got.Orders) != 1 || got.Orders[0].OrderNo != "ORD-EXISTING" || got.PayableTotal != 330 {
+		t.Fatalf("unexpected replay result: %+v", got)
+	}
+
+	diff := in
+	diff.ReceiverName = "李大華"
+	if _, err := svc.Confirm(context.Background(), diff); reasonOf(err) != apperr.ReasonIdempotencyKeyReused {
+		t.Fatalf("reused key err = %v, reason = %s", err, reasonOf(err))
+	}
+}
+
+func TestConfirmCheckoutInTxRaceReplayAndKeyReuse(t *testing.T) {
+	t.Parallel()
+	skuID := uuid.NewV7()
+	prodID := uuid.NewV7()
+	in := model.ConfirmCheckoutInput{
+		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+		IdempotencyKey: "idem-race",
+		Items:          []model.CheckoutItemInput{{SkuID: skuID, Quantity: 1, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
+		ReceiverName:   "王小明",
+		ReceiverPhone:  "0912345678",
+		Destination:    validTWDest(),
+		StoreSelections: []model.ConfirmStoreSelection{{
+			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+		}},
+	}
+	normIn, _, _, _ := normalizeAndValidateConfirm(uitext.ZhTW, in)
+	reqHash := hashConfirmRequest(normIn)
+	checkoutID := uuid.NewV7()
+
+	buyers := &fakeBuyers{}
+	cat := &fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}
+	r := &inTxRaceRepo{
+		fakeRepo: newFakeRepo(),
+		onInsertCheckout: func(fr *fakeRepo) {
+			fr.checkoutsByKey[keyFor(101, "idem-race")] = store.OrderingCheckout{
+				ID:             checkoutID,
+				BuyerID:        101,
+				IdempotencyKey: "idem-race",
+				RequestHash:    reqHash,
+			}
+			fr.ordersByCheckoutID[checkoutID] = []store.ListOrdersByCheckoutIDRow{{
+				ID:            uuid.NewV7(),
+				OrderNo:       "ORD-RACE",
+				StoreID:       201,
+				Status:        string(model.StatusPendingPayment),
+				Currency:      "TWD",
+				PayableAmount: 330,
+			}}
+		},
+	}
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), buyers, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+
+	got, err := svc.Confirm(context.Background(), in)
+	if err != nil {
+		t.Fatalf("Confirm() race replay err = %v", err)
+	}
+	if buyers.lockCalls != 0 || cat.deductCalls != 0 || got.Orders[0].OrderNo != "ORD-RACE" {
+		t.Fatalf("race replay unexpected: lock=%d deduct=%d got=%+v", buyers.lockCalls, cat.deductCalls, got)
+	}
+
+	diff := in
+	diff.ReceiverName = "李大華"
+	if _, err := svc.Confirm(context.Background(), diff); reasonOf(err) != apperr.ReasonIdempotencyKeyReused {
+		t.Fatalf("race key reused err = %v, reason = %s", err, reasonOf(err))
+	}
+}
+
+type inTxRaceRepo struct {
+	*fakeRepo
+	onInsertCheckout func(*fakeRepo)
+}
+
+func (r *inTxRaceRepo) InsertCheckout(_ context.Context, _ store.InsertCheckoutParams) (int64, error) {
+	if r.onInsertCheckout != nil {
+		r.onInsertCheckout(r.fakeRepo)
+	}
+	return 0, nil
+}
+
+func TestConfirmCheckoutAllowsBuyingExactRemainingStock(t *testing.T) {
+	t.Parallel()
+	skuID := uuid.NewV7()
+	prodID := uuid.NewV7()
+	r := newFakeRepo()
+	crt := &fakeCart{}
+	cat := &fakeCatalog{
+		snaps:            map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 3)},
+		deductDecrements: true,
+	}
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, crt, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+
+	got, err := svc.Confirm(context.Background(), model.ConfirmCheckoutInput{
+		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+		IdempotencyKey: "idem-last-stock",
+		Items:          []model.CheckoutItemInput{{SkuID: skuID, Quantity: 3, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
+		ReceiverName:   "王小明",
+		ReceiverPhone:  "0912345678",
+		Destination:    validTWDest(),
+		StoreSelections: []model.ConfirmStoreSelection{{
+			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD", BuyerNote: "注意易碎",
+		}},
+	})
+	if err != nil {
+		t.Fatalf("Confirm() exact last stock err = %v", err)
+	}
+	if got.Orders[0].Status != model.StatusPendingPayment || got.PayableTotal != 830 {
+		t.Fatalf("unexpected result: %+v", got)
+	}
+	if len(r.insertedOrders) != 1 || len(r.insertedProfiles) != 1 || len(r.insertedItems) != 1 || len(r.publishedEvents) != 1 || len(crt.removed) != 1 {
+		t.Fatalf("writes mismatch: orders=%d profiles=%d items=%d events=%d cart=%d",
+			len(r.insertedOrders), len(r.insertedProfiles), len(r.insertedItems), len(r.publishedEvents), len(crt.removed))
+	}
+	if r.insertedItems[0].Unit != nil || r.insertedItems[0].SkuName != "" {
+		t.Fatalf("expected nil unit and empty sku_name, got %+v", r.insertedItems[0])
+	}
+}
+
+func TestConfirmCheckoutZeroYuanOrderBecomesPaidWithHandlingDueAndEvent(t *testing.T) {
+	t.Parallel()
+	skuID := uuid.NewV7()
+	prodID := uuid.NewV7()
+	voucherID := uuid.NewV7()
+	r := newFakeRepo()
+	cat := &fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 200, 5)}}
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{lockRes: coupon.LockResult{Discount: 280}}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+
+	got, err := svc.Confirm(context.Background(), model.ConfirmCheckoutInput{
+		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+		IdempotencyKey: "idem-zero",
+		Items:          []model.CheckoutItemInput{{SkuID: skuID, Quantity: 1, ExpectedUnitPrice: 200, ExpectedCurrency: "TWD"}},
+		VoucherID:      &voucherID,
+		ReceiverName:   "王小明",
+		ReceiverPhone:  "0912345678",
+		Destination:    validTWDest(),
+		StoreSelections: []model.ConfirmStoreSelection{{
+			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+		}},
+	})
+	if err != nil {
+		t.Fatalf("Confirm() zero-yuan err = %v", err)
+	}
+	if got.Orders[0].Status != model.StatusPaid || got.PayableTotal != 0 {
+		t.Fatalf("unexpected zero-yuan order: %+v", got)
+	}
+	if r.insertedOrders[0].PaidAt == nil || r.insertedOrders[0].HandlingDueAt == nil {
+		t.Fatalf("expected PaidAt and HandlingDueAt set: %+v", r.insertedOrders[0])
+	}
+	if len(r.publishedEvents) != 1 || r.publishedEvents[0].Status != model.StatusPaid || r.publishedEvents[0].PayableAmount != 0 {
+		t.Fatalf("unexpected published event: %+v", r.publishedEvents)
+	}
+}
+
+func TestConfirmCheckoutErrorMappings(t *testing.T) {
+	t.Parallel()
+	skuID := uuid.NewV7()
+	prodID := uuid.NewV7()
+	voucherID := uuid.NewV7()
+	base := model.ConfirmCheckoutInput{
+		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+		IdempotencyKey: "idem-err",
+		Items:          []model.CheckoutItemInput{{SkuID: skuID, Quantity: 2, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
+		ReceiverName:   "王小明",
+		ReceiverPhone:  "0912345678",
+		Destination:    validTWDest(),
+		StoreSelections: []model.ConfirmStoreSelection{{
+			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+		}},
+	}
+
+	outOfStockSvc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+		&switchStockCatalog{
+			pre:  sampleSnap(skuID, prodID, 201, 250, 5),
+			post: sampleSnap(skuID, prodID, 201, 250, 1),
+			err:  &catalog.InsufficientStockError{SkuID: skuID},
+		}, fakeCoupon{}, &fakeCart{}, newFakeRepo(), time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+	if _, err := outOfStockSvc.Confirm(context.Background(), base); reasonOf(err) != apperr.ReasonInsufficientStock {
+		t.Fatalf("expected ReasonInsufficientStock, got %v (%s)", err, reasonOf(err))
+	}
+
+	outZeroSvc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+		&switchStockCatalog{
+			pre:  sampleSnap(skuID, prodID, 201, 250, 5),
+			post: sampleSnap(skuID, prodID, 201, 250, 0),
+			err:  &catalog.InsufficientStockError{SkuID: skuID},
+		}, fakeCoupon{}, &fakeCart{}, newFakeRepo(), time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+	if _, err := outZeroSvc.Confirm(context.Background(), base); reasonOf(err) != apperr.ReasonOutOfStock {
+		t.Fatalf("expected ReasonOutOfStock, got %v (%s)", err, reasonOf(err))
+	}
+
+	notPurchasableSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}, deductErr: catalog.ErrProductNotPurchasable}, fakeCoupon{})
+	if _, err := notPurchasableSvc.Confirm(context.Background(), base); reasonOf(err) != apperr.ReasonProductNotPurchasable {
+		t.Fatalf("expected ReasonProductNotPurchasable, got %v (%s)", err, reasonOf(err))
+	}
+
+	notServedSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{},
+		fakeStores{quoteErr: apperr.FailedPrecondition("dest not served").WithReason(apperr.ReasonDestinationNotServed)},
+		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
+	if _, err := notServedSvc.Preview(context.Background(), model.PreviewCheckoutInput{
+		Owner: base.Owner, Items: base.Items, Destination: base.Destination,
+	}); reasonOf(err) != apperr.ReasonDestinationNotServed {
+		t.Fatalf("expected ReasonDestinationNotServed on preview, got %v", err)
+	}
+	if _, err := notServedSvc.Confirm(context.Background(), base); reasonOf(err) != apperr.ReasonDestinationNotServed {
+		t.Fatalf("expected ReasonDestinationNotServed on confirm, got %v", err)
+	}
+
+	feeNotConfiguredSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{},
+		fakeStores{quoteErr: apperr.FailedPrecondition("shipping fee not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)},
+		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
+	if _, err := feeNotConfiguredSvc.Preview(context.Background(), model.PreviewCheckoutInput{
+		Owner: base.Owner, Items: base.Items, Destination: base.Destination,
+	}); reasonOf(err) != apperr.ReasonShippingFeeNotConfigured {
+		t.Fatalf("expected ReasonShippingFeeNotConfigured on preview, got %v", err)
+	}
+	if _, err := feeNotConfiguredSvc.Confirm(context.Background(), base); reasonOf(err) != apperr.ReasonShippingFeeNotConfigured {
+		t.Fatalf("expected ReasonShippingFeeNotConfigured on confirm, got %v", err)
+	}
+
+	inVoucher := base
+	inVoucher.VoucherID = &voucherID
+	coupFallbackSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}},
+		fakeCoupon{lockErr: apperr.FailedPrecondition("below coupon threshold")})
+	if _, err := coupFallbackSvc.Confirm(context.Background(), inVoucher); reasonOf(err) != apperr.ReasonCheckoutVoucherUnavailable {
+		t.Fatalf("expected ReasonCheckoutVoucherUnavailable, got %v", err)
+	}
+	if got := mapCouponReason(coupon.ReasonCampaignNotActive); reasonOf(got) != apperr.ReasonCouponCampaignNotActive {
+		t.Fatalf("expected ReasonCouponCampaignNotActive, got %v", got)
+	}
+	if got := mapCouponReason(coupon.ReasonStoreNotFound); apperr.KindOf(got) != apperr.KindNotFound || reasonOf(got) != apperr.ReasonCouponStoreNotFound {
+		t.Fatalf("expected KindNotFound + ReasonCouponStoreNotFound, got %v", got)
+	}
+	if got := mapCouponReason(coupon.ReasonBelowThreshold); reasonOf(got) != apperr.ReasonCheckoutVoucherUnavailable {
+		t.Fatalf("expected ReasonCheckoutVoucherUnavailable, got %v", got)
+	}
+}
+
+type switchStockCatalog struct {
+	pre   catalog.SkuSnapshot
+	post  catalog.SkuSnapshot
+	err   error
+	calls int
+}
+
+func (s *switchStockCatalog) CheckoutSnapshot(context.Context, []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error) {
+	s.calls++
+	if s.calls == 1 {
+		return map[uuid.UUID]catalog.SkuSnapshot{s.pre.SkuID: s.pre}, nil
+	}
+	return map[uuid.UUID]catalog.SkuSnapshot{s.post.SkuID: s.post}, nil
+}
+
+func (s *switchStockCatalog) DeductStock(context.Context, string, []catalog.StockItem) error {
+	return s.err
+}
+
+func TestRequestHashDeterminismAndSensitivity(t *testing.T) {
+	t.Parallel()
+	skuA := uuid.MustParse("01930000-0000-7000-8000-000000000001")
+	skuB := uuid.MustParse("01930000-0000-7000-8000-000000000002")
+	dest := validTWDest()
+	in1 := model.ConfirmCheckoutInput{
+		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+		IdempotencyKey: "k1",
+		Items: []model.CheckoutItemInput{
+			{SkuID: skuB, Quantity: 2, ExpectedUnitPrice: 200, ExpectedCurrency: "TWD"},
+			{SkuID: skuA, Quantity: 1, ExpectedUnitPrice: 100, ExpectedCurrency: "TWD"},
+		},
+		ReceiverName:  "王小明",
+		ReceiverPhone: "0912345678",
+		Destination:   dest,
+		StoreSelections: []model.ConfirmStoreSelection{{
+			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD", BuyerNote: "請放警衛室",
+		}},
+	}
+	in2 := in1
+	in2.IdempotencyKey = "k2"
+	in2.Items = []model.CheckoutItemInput{in1.Items[1], in1.Items[0]}
+	h1 := hashConfirmRequest(in1)
+	h2 := hashConfirmRequest(in2)
+	if len(h1) != 32 || hex.EncodeToString(h1) != hex.EncodeToString(h2) {
+		t.Fatalf("hashes should match independent of item order and idempotency key: %x vs %x", h1, h2)
+	}
+	in3 := in1
+	in3.StoreSelections = []model.ConfirmStoreSelection{{
+		StoreID: 201, ShippingOptionHandle: "11", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD", BuyerNote: "請放警衛室",
+	}}
+	if hex.EncodeToString(hashConfirmRequest(in3)) == hex.EncodeToString(h1) {
+		t.Fatal("changing shipping_option_handle must change request_hash")
+	}
+}

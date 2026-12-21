@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package hawkr.ordering.v1alpha1;
+
+import "google/api/field_behavior.proto";
+import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
+import "hawkr/common/v1alpha1/image.proto";
+import "hawkr/common/v1alpha1/limits.proto";
+import "hawkr/common/v1alpha1/postal_address.proto";
+import "hawkr/common/v1alpha1/store_card.proto";
+
+service OrderingAppService {
+  rpc PreviewCheckout(PreviewCheckoutRequest) returns (PreviewCheckoutResponse);
+
+  rpc ConfirmCheckout(ConfirmCheckoutRequest) returns (ConfirmCheckoutResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message CheckoutItemInput {
+  string sku_id = 1 [(google.api.field_behavior) = REQUIRED];
+  int32 quantity = 2 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money expected_unit_price = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message PreviewCheckoutStoreSelection {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string shipping_option_handle = 2;
+}
+
+message CheckoutStoreSelectionInput {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string shipping_option_handle = 2 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money expected_shipping_fee = 3 [(google.api.field_behavior) = REQUIRED];
+  string buyer_note = 4 [(hawkr.common.v1alpha1.limits).max_runes = 500];
+}
+
+message PreviewCheckoutRequest {
+  repeated CheckoutItemInput items = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_items = 100
+  ];
+  hawkr.common.v1alpha1.PostalAddress destination = 2 [(google.api.field_behavior) = REQUIRED];
+  repeated PreviewCheckoutStoreSelection store_selections = 3 [(hawkr.common.v1alpha1.limits).max_items = 100];
+  string voucher_id = 4;
+}
+
+message PreviewCheckoutResponse {
+  repeated CheckoutStorePreview stores = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money items_subtotal = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money shipping_fee_total = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money discount_total = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money payable_total = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message CheckoutStorePreview {
+  hawkr.common.v1alpha1.StoreCard store = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated CheckoutItemPreview items = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money items_subtotal = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated CheckoutShippingOption shipping_options = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string selected_shipping_option_handle = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money shipping_fee = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money discount_amount = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money payable_amount = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 handling_days = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message CheckoutItemPreview {
+  string sku_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string product_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string product_title = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string sku_name = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.Image image = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 quantity = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money unit_price = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money line_total = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message CheckoutShippingOption {
+  string handle = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool combined = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money amount = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 transit_days_min = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 transit_days_max = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ConfirmCheckoutRequest {
+  string idempotency_key = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 128
+  ];
+  repeated CheckoutItemInput items = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_items = 100
+  ];
+  string receiver_name = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 100
+  ];
+  string receiver_phone = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 50
+  ];
+  hawkr.common.v1alpha1.PostalAddress destination = 5 [(google.api.field_behavior) = REQUIRED];
+  repeated CheckoutStoreSelectionInput store_selections = 6 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_items = 100
+  ];
+  string voucher_id = 7;
+}
+
+message ConfirmCheckoutResponse {
+  string checkout_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated CheckoutCreatedOrder orders = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money payable_total = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message CheckoutCreatedOrder {
+  string order_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string order_no = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string store_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderStatus status = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money items_subtotal = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money shipping_fee = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money discount_amount = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money payable_amount = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp payment_due_at = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  ORDER_STATUS_PENDING_PAYMENT = 1;
+  ORDER_STATUS_PAID = 2;
+  ORDER_STATUS_SHIPPED = 3;
+  ORDER_STATUS_COMPLETED = 4;
+  ORDER_STATUS_CANCELLED = 5;
+}

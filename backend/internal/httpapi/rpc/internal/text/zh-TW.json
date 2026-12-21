@@ -45,6 +45,18 @@
       "message": "目前無法在這個對話傳送訊息。",
       "description": "買家與店家之間任一方向有封鎖，且沒有進行中的訂單或售後。"
     },
+    "CHECKOUT_CALENDAR_NOT_COVERED": {
+      "message": "目前無法計算出貨工作日期限，暫時無法結帳，請稍後再試。",
+      "description": "營運日曆未涵蓋結帳當下的付款期限加賣家最長處理天數。"
+    },
+    "CHECKOUT_PRICE_CHANGED": {
+      "message": "商品價格、運費或寄送方式已變動，請重新確認結帳內容。",
+      "description": "送出或預覽結帳時商品價格、幣別、運費或寄送選項已與預期不符。"
+    },
+    "CHECKOUT_VOUCHER_UNAVAILABLE": {
+      "message": "這張優惠券目前無法用於這筆結帳，請重新選擇。",
+      "description": "選用的優惠券目前無法套用於這筆結帳。"
+    },
     "CONTACT_EMAIL_REQUIRED": {
       "message": "請先填寫聯絡信箱，再送出申請。",
       "description": "帳號沒有聯絡信箱時送出身分認證申請。"

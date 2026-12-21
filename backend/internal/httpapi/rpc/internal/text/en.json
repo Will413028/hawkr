@@ -30,6 +30,15 @@
     "CHAT_BLOCKED": {
       "message": "This conversation cannot send messages right now."
     },
+    "CHECKOUT_CALENDAR_NOT_COVERED": {
+      "message": "Unable to calculate the business-day shipping deadline right now. Please try again later."
+    },
+    "CHECKOUT_PRICE_CHANGED": {
+      "message": "Item prices, shipping fees, or shipping options have changed. Please review your checkout again."
+    },
+    "CHECKOUT_VOUCHER_UNAVAILABLE": {
+      "message": "This coupon cannot be used for this checkout right now. Please choose another."
+    },
     "CONTACT_EMAIL_REQUIRED": {
       "message": "Add a contact email before submitting your application."
     },
