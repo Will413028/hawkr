@@ -384,6 +384,29 @@ func TestCheckoutIntegrationHappyPathExactStockAndCoupon(t *testing.T) {
 	}
 
 	_, storeB, _, skuB, optB := f.createStoreAndProduct(t, "seller-happy-b", "免費券店", "香氛蠟燭", 200, 5)
+	profsB, err := f.sellers.ShippingProfiles(ctx, storeB)
+	if err != nil || len(profsB) == 0 {
+		t.Fatalf("ShippingProfiles(%d): profs=%v err=%v", storeB, profsB, err)
+	}
+	optBID, err := strconv.ParseInt(optB, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.sellers.UpdateShippingProfile(ctx, seller.ShippingProfileInput{
+		StoreID:         storeB,
+		ProfileID:       profsB[0].ID,
+		ExpectedVersion: profsB[0].Version,
+		Name:            profsB[0].Name,
+		IsDefault:       profsB[0].IsDefault,
+		HandlingDays:    profsB[0].HandlingDays,
+		Zones: []shipzone.Zone{{
+			Name:    "全台灣免運",
+			Members: []shipzone.Member{{RegionCode: "TW"}},
+			Rates:   []shipzone.Rate{{OptionID: optBID, Kind: shipzone.RateFlat, Currency: "TWD", Amount: 0, TransitDaysMin: 1, TransitDaysMax: 2}},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	camp, err := f.coupon.CreateCampaign(ctx, coupon.CreateCampaignInput{
 		Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{
@@ -397,9 +420,6 @@ func TestCheckoutIntegrationHappyPathExactStockAndCoupon(t *testing.T) {
 		Issuer:     coupon.Issuer{StoreID: storeB},
 	})
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.coupon.PublishCampaign(ctx, camp.ID); err != nil {
 		t.Fatal(err)
 	}
 	claimed, err := f.coupon.Claim(ctx, camp.ID, buyerOwner.BuyerID)
@@ -418,7 +438,7 @@ func TestCheckoutIntegrationHappyPathExactStockAndCoupon(t *testing.T) {
 		StoreSelections: []ConfirmStoreSelection{{
 			StoreID:                  storeB,
 			ShippingOptionHandle:     optB,
-			ExpectedShippingFee:      60,
+			ExpectedShippingFee:      0,
 			ExpectedShippingCurrency: "TWD",
 		}},
 		VoucherID: &voucherID,
@@ -528,35 +548,36 @@ func TestCheckoutIntegrationPrechecksPriceFeeSelfBuyMultiStoreDestAndCalendar(t 
 	}
 	buyerOwner := f.newAccountAndBuyer(t, "buyer-check")
 
-	badPrice := ConfirmCheckoutInput{
-		Owner:          buyerOwner,
-		IdempotencyKey: "bad-price",
-		Items:          []CheckoutItemInput{{SkuID: skuA, Quantity: 1, ExpectedUnitPrice: 199, ExpectedCurrency: "TWD"}},
-		ReceiverName:   "王小明",
-		ReceiverPhone:  "0912345678",
-		Destination:    checkoutTWDest(),
-		StoreSelections: []ConfirmStoreSelection{{
-			StoreID: storeA, ShippingOptionHandle: optA, ExpectedShippingFee: 60, ExpectedShippingCurrency: "TWD",
-		}},
+	makeConfirm := func(key string) ConfirmCheckoutInput {
+		return ConfirmCheckoutInput{
+			Owner:          buyerOwner,
+			IdempotencyKey: key,
+			Items:          []CheckoutItemInput{{SkuID: skuA, Quantity: 1, ExpectedUnitPrice: 200, ExpectedCurrency: "TWD"}},
+			ReceiverName:   "王小明",
+			ReceiverPhone:  "0912345678",
+			Destination:    checkoutTWDest(),
+			StoreSelections: []ConfirmStoreSelection{{
+				StoreID: storeA, ShippingOptionHandle: optA, ExpectedShippingFee: 60, ExpectedShippingCurrency: "TWD",
+			}},
+		}
 	}
+
+	badPrice := makeConfirm("bad-price")
+	badPrice.Items[0].ExpectedUnitPrice = 199
 	if _, err := f.ordering.ConfirmCheckout(ctx, badPrice); checkoutReasonOf(err) != apperr.ReasonCheckoutPriceChanged {
 		t.Fatalf("expected CHECKOUT_PRICE_CHANGED for price, got %v", err)
 	}
 
-	badFee := badPrice
-	badFee.IdempotencyKey = "bad-fee"
-	badFee.Items[0].ExpectedUnitPrice = 200
+	badFee := makeConfirm("bad-fee")
 	badFee.StoreSelections[0].ExpectedShippingFee = 50
 	if _, err := f.ordering.ConfirmCheckout(ctx, badFee); checkoutReasonOf(err) != apperr.ReasonCheckoutPriceChanged {
 		t.Fatalf("expected CHECKOUT_PRICE_CHANGED for fee, got %v", err)
 	}
 
-	selfBuy := badPrice
+	selfBuy := makeConfirm("self-buy")
 	selfBuy.Owner = Owner{BuyerID: sellerProfA.BuyerID, AccountID: sellerAccount}
-	selfBuy.IdempotencyKey = "self-buy"
-	selfBuy.Items[0].ExpectedUnitPrice = 200
-	if _, err := f.ordering.ConfirmCheckout(ctx, selfBuy); apperr.KindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("expected FailedPrecondition for self-buy, got %v", err)
+	if _, err := f.ordering.ConfirmCheckout(ctx, selfBuy); apperr.KindOf(err) != apperr.KindFailedPrecondition || checkoutReasonOf(err) != (apperr.Reason{}) {
+		t.Fatalf("expected plain FailedPrecondition for self-buy, got %v", err)
 	}
 
 	if _, err := f.ordering.PreviewCheckout(ctx, PreviewCheckoutInput{
@@ -604,9 +625,7 @@ func TestCheckoutIntegrationPrechecksPriceFeeSelfBuyMultiStoreDestAndCalendar(t 
 	f.mu.Lock()
 	f.now = time.Date(2026, 12, 31, 15, 0, 0, 0, time.UTC)
 	f.mu.Unlock()
-	calErrIn := badPrice
-	calErrIn.IdempotencyKey = "cal-not-covered"
-	calErrIn.Items[0].ExpectedUnitPrice = 200
+	calErrIn := makeConfirm("cal-not-covered")
 	if _, err := f.ordering.ConfirmCheckout(ctx, calErrIn); checkoutReasonOf(err) != apperr.ReasonCheckoutCalendarNotCovered {
 		t.Fatalf("expected CHECKOUT_CALENDAR_NOT_COVERED, got %v", err)
 	}
@@ -617,11 +636,9 @@ func TestCheckoutIntegrationPrechecksPriceFeeSelfBuyMultiStoreDestAndCalendar(t 
 	if err := f.buyers.BeginDeletion(ctx, buyerOwner.BuyerID); err != nil {
 		t.Fatal(err)
 	}
-	inactiveIn := badPrice
-	inactiveIn.IdempotencyKey = "inactive-buyer"
-	inactiveIn.Items[0].ExpectedUnitPrice = 200
-	if _, err := f.ordering.ConfirmCheckout(ctx, inactiveIn); apperr.KindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("expected inactive buyer FailedPrecondition, got %v", err)
+	inactiveIn := makeConfirm("inactive-buyer")
+	if _, err := f.ordering.ConfirmCheckout(ctx, inactiveIn); apperr.KindOf(err) != apperr.KindFailedPrecondition || checkoutReasonOf(err) != (apperr.Reason{}) {
+		t.Fatalf("expected plain FailedPrecondition for inactive buyer, got %v", err)
 	}
 
 	snaps, err := f.catalog.CheckoutSnapshot(ctx, []uuid.UUID{skuA})
@@ -650,9 +667,6 @@ func TestCheckoutIntegrationInsufficientStockRollsBackCartAndVoucher(t *testing.
 		Issuer:     coupon.Issuer{StoreID: storeA},
 	})
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.coupon.PublishCampaign(ctx, camp.ID); err != nil {
 		t.Fatal(err)
 	}
 	claimed, err := f.coupon.Claim(ctx, camp.ID, buyerOwner.BuyerID)
@@ -938,9 +952,6 @@ func TestCheckoutIntegrationCouponErrors(t *testing.T) {
 		Issuer:     coupon.Issuer{StoreID: storeA},
 	})
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.coupon.PublishCampaign(ctx, campThreshold.ID); err != nil {
 		t.Fatal(err)
 	}
 	vThresh, err := f.coupon.Claim(ctx, campThreshold.ID, buyerOwner.BuyerID)

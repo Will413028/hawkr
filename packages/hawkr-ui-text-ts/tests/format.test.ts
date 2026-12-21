@@ -207,9 +207,7 @@ describe("manifest", () => {
 		).toMatchObject({
 			serverOwned: true,
 		});
-		expect(
-			byName.get("hawkr.ordering.v1alpha1.OrderStatus"),
-		).toMatchObject({
+		expect(byName.get("hawkr.ordering.v1alpha1.OrderStatus")).toMatchObject({
 			inCatalog: true,
 			serverOwned: false,
 		});
