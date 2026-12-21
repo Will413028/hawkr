@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -45,6 +46,7 @@ type appEventWiring struct {
 	Buyer        *buyer.Module
 	Seller       *seller.Module
 	Catalog      *catalog.Module
+	Ordering     *ordering.Module
 	ContentMatch *contentmatch.Module
 }
 
@@ -100,6 +102,9 @@ func validateAppEventWiring(w appEventWiring) error {
 	if w.Catalog == nil {
 		return errors.New("app: missing required event dependency Catalog")
 	}
+	if w.Ordering == nil {
+		return errors.New("app: missing required event dependency Ordering")
+	}
 	if w.ContentMatch == nil {
 		return errors.New("app: missing required event dependency ContentMatch")
 	}
@@ -111,7 +116,7 @@ func subscribeAppEvents(w appEventWiring) error {
 		return err
 	}
 	subscribeSellerRelay(w.Bus, w.Jobs)
-	subscribePaymentRelay(w.Bus, w.Jobs)
+	subscribePaymentRelay(w.Bus, w.Jobs, w.Ordering)
 	subscribeBuyerLifecycle(w.Bus, w.Buyer)
 	subscribeCatalogFavorites(w.Bus, w.Catalog)
 	subscribeCatalogStoreRetired(w.Bus, w.Catalog)

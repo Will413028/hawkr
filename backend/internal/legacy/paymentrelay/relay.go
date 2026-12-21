@@ -90,7 +90,14 @@ func env(id, eventType, aggregateType, aggregateID string, occurred time.Time) e
 	return envelope{EventID: id, EventType: eventType, AggregateType: aggregateType, AggregateID: aggregateID, OccurredAt: at(occurred)}
 }
 
-func OnPaymentChanged(q jobs.Enqueuer) func(context.Context, payment.PaymentChanged) error {
+type OrderOwner interface {
+	OwnsOrder(ctx context.Context, orderNo string) (bool, error)
+}
+
+func OnPaymentChanged(q jobs.Enqueuer, owner OrderOwner) func(context.Context, payment.PaymentChanged) error {
+	if owner == nil {
+		panic("paymentrelay: missing OrderOwner")
+	}
 	return func(ctx context.Context, e payment.PaymentChanged) error {
 		buyer := fmt.Sprint(e.BuyerID)
 		switch e.Status {
@@ -103,12 +110,26 @@ func OnPaymentChanged(q jobs.Enqueuer) func(context.Context, payment.PaymentChan
 		if len(e.Orders) == 0 {
 			return fmt.Errorf("paymentrelay：付款 %s 沒有訂單應收", e.PaymentID)
 		}
+		legacyOrders := make([]payment.PaymentOrderReceivable, 0, len(e.Orders))
 		for _, o := range e.Orders {
+			owned, err := owner.OwnsOrder(ctx, o.OrderNo)
+			if err != nil {
+				return err
+			}
+			if owned {
+				continue
+			}
+			legacyOrders = append(legacyOrders, o)
+		}
+		if len(legacyOrders) == 0 {
+			return nil
+		}
+		for _, o := range legacyOrders {
 			if err := legacyamount.Check(ctx, slog.Default(), o.Currency); err != nil {
 				return err
 			}
 		}
-		for _, o := range e.Orders {
+		for _, o := range legacyOrders {
 			id := uuid.NewV7().String()
 			var err error
 			switch e.Status {
@@ -141,8 +162,25 @@ func OnPaymentChanged(q jobs.Enqueuer) func(context.Context, payment.PaymentChan
 	}
 }
 
-func OnRefundChanged(q jobs.Enqueuer) func(context.Context, payment.RefundChanged) error {
+func OnRefundChanged(q jobs.Enqueuer, owner OrderOwner) func(context.Context, payment.RefundChanged) error {
+	if owner == nil {
+		panic("paymentrelay: missing OrderOwner")
+	}
 	return func(ctx context.Context, e payment.RefundChanged) error {
+		switch e.Status {
+		case payment.RefundSucceeded, payment.RefundFailed:
+		case payment.RefundPending, payment.RefundRefunding, payment.RefundAnomaly:
+			return nil
+		default:
+			return fmt.Errorf("paymentrelay：不認得的退款狀態 %q", e.Status)
+		}
+		owned, err := owner.OwnsOrder(ctx, e.OrderNo)
+		if err != nil {
+			return err
+		}
+		if owned {
+			return nil
+		}
 		id := uuid.NewV7().String()
 		switch e.Status {
 		case payment.RefundSucceeded:

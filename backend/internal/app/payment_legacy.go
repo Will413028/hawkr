@@ -54,7 +54,7 @@ func (o paymentOrders) OrderForPayment(ctx context.Context, orderNo string) (pay
 	}, nil
 }
 
-func subscribePaymentRelay(bus *events.Bus, queue jobs.Enqueuer) {
-	events.Subscribe(bus, paymentrelay.OnPaymentChanged(queue))
-	events.Subscribe(bus, paymentrelay.OnRefundChanged(queue))
+func subscribePaymentRelay(bus *events.Bus, queue jobs.Enqueuer, owner paymentrelay.OrderOwner) {
+	events.Subscribe(bus, paymentrelay.OnPaymentChanged(queue, owner))
+	events.Subscribe(bus, paymentrelay.OnRefundChanged(queue, owner))
 }

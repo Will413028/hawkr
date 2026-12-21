@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "relay-payment-skips-ownership-check",
+      "stack": "go",
+      "file": "backend/internal/legacy/paymentrelay/relay.go",
+      "old": "\t\t\tif owned {\n\t\t\t\tcontinue\n\t\t\t}",
+      "new": "\t\t\tif false && owned {\n\t\t\t\tcontinue\n\t\t\t}",
+      "test": "internal/legacy/paymentrelay ^TestOwnedOrdersAreNotRelayed$",
+      "why": "拿掉付款事件的分流判斷後，ordering 訂單也被轉送舊 RabbitMQ（失敗行：owned order relayed 1 jobs, want 0）。"
+    },
+    {
+      "id": "relay-refund-skips-ownership-check",
+      "stack": "go",
+      "file": "backend/internal/legacy/paymentrelay/relay.go",
+      "old": "\t\tif owned {\n\t\t\treturn nil\n\t\t}",
+      "new": "\t\tif false && owned {\n\t\t\treturn nil\n\t\t}",
+      "test": "internal/legacy/paymentrelay ^TestOwnedOrdersAreNotRelayed$",
+      "why": "拿掉退款事件的分流判斷後，ordering 退款也被轉送舊 RabbitMQ（失敗行：owned refund relayed 1 jobs, want 0）。"
+    },
+    {
+      "id": "relay-payment-integration-skips-ownership-check",
+      "stack": "go-integration",
+      "file": "backend/internal/legacy/paymentrelay/relay.go",
+      "old": "\t\t\tif owned {\n\t\t\t\tcontinue\n\t\t\t}",
+      "new": "\t\t\tif false && owned {\n\t\t\t\tcontinue\n\t\t\t}",
+      "test": "internal/legacy/paymentrelay ^TestOwnedOrderingOrderEventsAreNotRelayedToLegacyQueue$",
+      "why": "整合層：拿掉付款事件分流後，真實 ordering 訂單的付款事件被送進 legacy.rabbitmq_publish（失敗行：relayed jobs != OLD-1 only）。"
+    },
+    {
+      "id": "relay-refund-integration-skips-ownership-check",
+      "stack": "go-integration",
+      "file": "backend/internal/legacy/paymentrelay/relay.go",
+      "old": "\t\tif owned {\n\t\t\treturn nil\n\t\t}",
+      "new": "\t\tif false && owned {\n\t\t\treturn nil\n\t\t}",
+      "test": "internal/legacy/paymentrelay ^TestOwnedOrderingOrderEventsAreNotRelayedToLegacyQueue$",
+      "why": "整合層：拿掉退款事件分流後，真實 ordering 訂單的退款事件被送進 legacy.rabbitmq_publish（失敗行：relayed jobs != OLD-1 only）。"
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"os"
 	"reflect"
 	"strings"
@@ -60,12 +61,26 @@ func run[E any](t *testing.T, on func(*recordingJobs) func(context.Context, E) e
 	return a, payload
 }
 
+type stubOwner struct {
+	owned map[string]bool
+	err   error
+	calls int
+}
+
+func (s *stubOwner) OwnsOrder(_ context.Context, orderNo string) (bool, error) {
+	s.calls++
+	if s.err != nil {
+		return false, s.err
+	}
+	return s.owned[orderNo], nil
+}
+
 func onPayment(q *recordingJobs) func(context.Context, payment.PaymentChanged) error {
-	return OnPaymentChanged(q)
+	return OnPaymentChanged(q, &stubOwner{})
 }
 
 func onRefund(q *recordingJobs) func(context.Context, payment.RefundChanged) error {
-	return OnRefundChanged(q)
+	return OnRefundChanged(q, &stubOwner{})
 }
 
 func check(t *testing.T, a rabbitmq.PublishArgs, payload map[string]any, key string, want map[string]any) {
@@ -94,7 +109,7 @@ func TestAPaymentOfTwoOrdersRelaysOneMessagePerOrderWithItsOwnAmount(t *testing.
 	e.Amount = 350
 	e.Orders = []payment.PaymentOrderReceivable{{OrderNo: "OA", StoreID: 91, Amount: 100, Currency: "TWD"}, {OrderNo: "OB", StoreID: 92, Amount: 250, Currency: "TWD"}}
 	q := &recordingJobs{}
-	if err := OnPaymentChanged(q)(context.Background(), e); err != nil {
+	if err := OnPaymentChanged(q, &stubOwner{})(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
 	if len(q.args) != 2 {
@@ -123,7 +138,7 @@ func TestAPaymentWithoutOrdersIsRefusedInsteadOfRelayingNothing(t *testing.T) {
 	t.Parallel()
 	e := changed(payment.PaymentSucceeded)
 	e.Orders = nil
-	if err := OnPaymentChanged(&recordingJobs{})(context.Background(), e); err == nil {
+	if err := OnPaymentChanged(&recordingJobs{}, &stubOwner{})(context.Background(), e); err == nil {
 		t.Fatal("a payment without order receivables must not be silently dropped")
 	}
 }
@@ -194,20 +209,20 @@ func TestNonTerminalAndUnknownStatuses(t *testing.T) {
 	t.Parallel()
 	for _, s := range []payment.PaymentStatus{payment.PaymentCreating, payment.PaymentAwaitingPayment, payment.PaymentProcessing, payment.PaymentAnomaly} {
 		q := &recordingJobs{}
-		if err := OnPaymentChanged(q)(context.Background(), changed(s)); err != nil || len(q.args) != 0 {
+		if err := OnPaymentChanged(q, &stubOwner{})(context.Background(), changed(s)); err != nil || len(q.args) != 0 {
 			t.Errorf("%s: err=%v jobs=%d, want none", s, err, len(q.args))
 		}
 	}
 	for _, s := range []payment.PaymentRefundStatus{payment.RefundPending, payment.RefundRefunding, payment.RefundAnomaly} {
 		q := &recordingJobs{}
-		if err := OnRefundChanged(q)(context.Background(), refundChanged(s)); err != nil || len(q.args) != 0 {
+		if err := OnRefundChanged(q, &stubOwner{})(context.Background(), refundChanged(s)); err != nil || len(q.args) != 0 {
 			t.Errorf("%s: err=%v jobs=%d, want none", s, err, len(q.args))
 		}
 	}
-	if err := OnPaymentChanged(&recordingJobs{})(context.Background(), changed("")); err == nil {
+	if err := OnPaymentChanged(&recordingJobs{}, &stubOwner{})(context.Background(), changed("")); err == nil {
 		t.Error("an empty payment status must be an error")
 	}
-	if err := OnRefundChanged(&recordingJobs{})(context.Background(), refundChanged("MYSTERY")); err == nil {
+	if err := OnRefundChanged(&recordingJobs{}, &stubOwner{})(context.Background(), refundChanged("MYSTERY")); err == nil {
 		t.Error("an unknown refund status must be an error")
 	}
 }
@@ -216,7 +231,7 @@ func TestEveryEventGetsItsOwnID(t *testing.T) {
 	t.Parallel()
 	q := &recordingJobs{}
 	for range 2 {
-		if err := OnPaymentChanged(q)(context.Background(), changed(payment.PaymentCanceled)); err != nil {
+		if err := OnPaymentChanged(q, &stubOwner{})(context.Background(), changed(payment.PaymentCanceled)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -283,7 +298,7 @@ func TestAnOrderWhoseBookingUnitIsNotWholeIsNeverRelayedAndFailsTheJob(t *testin
 	e := changed(payment.PaymentSucceeded)
 	e.PaidAt = &paidAt
 	e.Orders = []payment.PaymentOrderReceivable{{OrderNo: "OA", StoreID: 91, Amount: 100, Currency: "TWD"}, {OrderNo: "OB", StoreID: 92, Amount: 250, Currency: "USD"}}
-	if err := OnPaymentChanged(q)(context.Background(), e); err == nil {
+	if err := OnPaymentChanged(q, &stubOwner{})(context.Background(), e); err == nil {
 		t.Fatal("a USD order must fail the relay instead of publishing a whole-unit amount")
 	}
 	if len(q.args) != 0 {
@@ -292,12 +307,125 @@ func TestAnOrderWhoseBookingUnitIsNotWholeIsNeverRelayedAndFailsTheJob(t *testin
 	for _, status := range []payment.PaymentRefundStatus{payment.RefundSucceeded, payment.RefundFailed} {
 		r := refundChanged(status)
 		r.Currency = "USD"
-		if err := OnRefundChanged(q)(context.Background(), r); err == nil || len(q.args) != 0 {
+		if err := OnRefundChanged(q, &stubOwner{})(context.Background(), r); err == nil || len(q.args) != 0 {
 			t.Fatalf("%s: err=%v published=%d", status, err, len(q.args))
 		}
 		r.Currency = ""
-		if err := OnRefundChanged(q)(context.Background(), r); err == nil || len(q.args) != 0 {
+		if err := OnRefundChanged(q, &stubOwner{})(context.Background(), r); err == nil || len(q.args) != 0 {
 			t.Fatalf("%s without a currency: err=%v published=%d", status, err, len(q.args))
 		}
+	}
+}
+
+func TestOwnedOrdersAreNotRelayed(t *testing.T) {
+	t.Parallel()
+	owner := &stubOwner{owned: map[string]bool{"O_NEW_1": true, "O_NEW_2": true}}
+
+	for _, status := range []payment.PaymentStatus{payment.PaymentSucceeded, payment.PaymentCreateFailed, payment.PaymentCanceled} {
+		for _, currency := range []string{"TWD", "USD"} {
+			q := &recordingJobs{}
+			e := changed(status)
+			e.PaidAt = &paidAt
+			e.Orders = []payment.PaymentOrderReceivable{{OrderNo: "O_NEW_1", StoreID: 91, Amount: 100, Currency: currency}}
+			if err := OnPaymentChanged(q, owner)(context.Background(), e); err != nil {
+				t.Fatalf("%s (%s) owned order error = %v", status, currency, err)
+			}
+			if len(q.args) != 0 {
+				t.Fatalf("%s (%s) owned order relayed %d jobs, want 0", status, currency, len(q.args))
+			}
+		}
+	}
+
+	q := &recordingJobs{}
+	mixed := changed(payment.PaymentSucceeded)
+	mixed.PaidAt = &paidAt
+	mixed.Orders = []payment.PaymentOrderReceivable{
+		{OrderNo: "O_NEW_1", StoreID: 91, Amount: 100, Currency: "USD"},
+		{OrderNo: "O_OLD_1", StoreID: 92, Amount: 250, Currency: "TWD"},
+	}
+	if err := OnPaymentChanged(q, owner)(context.Background(), mixed); err != nil {
+		t.Fatalf("mixed orders error = %v", err)
+	}
+	if len(q.args) != 1 {
+		t.Fatalf("mixed orders relayed %d jobs, want 1", len(q.args))
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(q.args[0].(rabbitmq.PublishArgs).Body, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["order_id"] != "O_OLD_1" {
+		t.Fatalf("relayed order_id = %v, want O_OLD_1", payload["order_id"])
+	}
+
+	for _, status := range []payment.PaymentRefundStatus{payment.RefundSucceeded, payment.RefundFailed} {
+		for _, currency := range []string{"TWD", "USD"} {
+			q := &recordingJobs{}
+			r := refundChanged(status)
+			r.OrderNo = "O_NEW_2"
+			r.Currency = currency
+			if err := OnRefundChanged(q, owner)(context.Background(), r); err != nil {
+				t.Fatalf("%s (%s) owned refund error = %v", status, currency, err)
+			}
+			if len(q.args) != 0 {
+				t.Fatalf("%s (%s) owned refund relayed %d jobs, want 0", status, currency, len(q.args))
+			}
+		}
+	}
+
+	noCallOwner := &stubOwner{owned: map[string]bool{"O_NEW_1": true}}
+	if err := OnPaymentChanged(&recordingJobs{}, noCallOwner)(context.Background(), changed(payment.PaymentAwaitingPayment)); err != nil {
+		t.Fatal(err)
+	}
+	if err := OnRefundChanged(&recordingJobs{}, noCallOwner)(context.Background(), refundChanged(payment.RefundPending)); err != nil {
+		t.Fatal(err)
+	}
+	if noCallOwner.calls != 0 {
+		t.Fatalf("non-terminal statuses called OwnsOrder %d times, want 0", noCallOwner.calls)
+	}
+}
+
+func TestOrderOwnerLookupErrorFailsClosedWithoutRelaying(t *testing.T) {
+	t.Parallel()
+	lookupErr := os.ErrClosed
+	owner := &stubOwner{err: lookupErr}
+
+	q := &recordingJobs{}
+	e := changed(payment.PaymentSucceeded)
+	e.PaidAt = &paidAt
+	e.Orders = []payment.PaymentOrderReceivable{
+		{OrderNo: "O_OLD_1", StoreID: 91, Amount: 100, Currency: "TWD"},
+		{OrderNo: "O_OLD_2", StoreID: 92, Amount: 200, Currency: "TWD"},
+	}
+	if err := OnPaymentChanged(q, owner)(context.Background(), e); !errors.Is(err, lookupErr) {
+		t.Fatalf("payment err = %v, want %v", err, lookupErr)
+	}
+	if len(q.args) != 0 {
+		t.Fatalf("payment error relayed %d jobs, want 0", len(q.args))
+	}
+
+	rq := &recordingJobs{}
+	if err := OnRefundChanged(rq, owner)(context.Background(), refundChanged(payment.RefundSucceeded)); !errors.Is(err, lookupErr) {
+		t.Fatalf("refund err = %v, want %v", err, lookupErr)
+	}
+	if len(rq.args) != 0 {
+		t.Fatalf("refund error relayed %d jobs, want 0", len(rq.args))
+	}
+}
+
+func TestNilOrderOwnerPanics(t *testing.T) {
+	t.Parallel()
+	q := &recordingJobs{}
+	for name, fn := range map[string]func(){
+		"payment": func() { _ = OnPaymentChanged(q, nil) },
+		"refund":  func() { _ = OnRefundChanged(q, nil) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: nil OrderOwner must panic", name)
+				}
+			}()
+			fn()
+		}()
 	}
 }

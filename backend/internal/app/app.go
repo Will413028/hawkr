@@ -441,7 +441,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule.Retention(), Notification: notificationModule,
 		},
-		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch,
+		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
 	}
 	discoveryModule := newDiscovery(d, orders, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
 	gateway, err := gatewayproxy.New(gatewayURL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
@@ -1036,7 +1036,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule, Notification: notificationModule,
 		},
-		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch,
+		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
 	}
 	crmConsumer := crmconsumer.Consumer{CRM: crmModule, Orders: orders, Jobs: jc}
 	couponConsumer := couponconsumer.Consumer{Coupon: couponModule}

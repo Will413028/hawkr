@@ -116,6 +116,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	storeLookup.bind(sellers)
 	owners.bind(sellers)
 	orders := &lifecycleReviewOrders{}
+	orderingModule := newOrdering(d, calendar, logger)
 	socialModule := newSocial(d, bus, queue, buyers, sellers, med, contentMatch, socialProducts{catalog: catalogModule}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), logger)
 	reviewModule := newReview(d, bus, queue, buyers, sellers, catalogModule, med, orders, logger)
 	imModule := newIM(d, bus, queue, buyers, sellers, med, imNoOrders{}, logger)
@@ -140,7 +141,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule.Retention(), Notification: notificationModule,
 		},
-		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch,
+		Buyer: buyers, Seller: sellers, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
 	}); err != nil {
 		t.Fatal(err)
 	}
