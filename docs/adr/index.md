@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 137 份 ADR：現行有效 110 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 138 份 ADR：現行有效 111 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -120,6 +120,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-21 | [訂單明細不存商品圖，顯示時向 catalog 讀取目前封面圖（D35）](2026-12-21-ordering-item-images-read-live-catalog.md) |  |
 | 2026-12-16 | [RFQ 成交訂單：訂單以來源區分、明細存快照，收件地址在詢價時確定](2026-12-16-rfq-orders-quote-source-and-request-ship-to.md) |  |
 | 2026-12-16 | [ordering 模組 B8 的決定：先建單再付款、鑑賞期滿才完成與撥款、售後由子實體推導、刪除補償券](2026-12-16-ordering-b8-checkout-lifecycle-decisions.md) |  |
 | 2026-12-16 | [ordering 售後主線細則：退款與轉帳經請求列非同步送出、退貨可再申請、賣家逾期視為收到](2026-12-16-ordering-aftersales-mainline-rules.md) |  |
