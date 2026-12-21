@@ -106,7 +106,7 @@ func (f *lifecycleFixture) timeColumn(t *testing.T, orderNo, column string) *tim
 func (f *lifecycleFixture) salesCount(t *testing.T, sku uuid.UUID) int32 {
 	t.Helper()
 	var n int32
-	if err := f.d.Pool().QueryRow(context.Background(), `SELECT p.sales_count FROM catalog.products p JOIN catalog.skus s ON s.product_id = p.id WHERE s.id = $1`, sku).Scan(&n); err != nil {
+	if err := f.d.Pool().QueryRow(context.Background(), `SELECT p.sales_count FROM catalog.products p JOIN catalog.product_skus s ON s.product_id = p.id WHERE s.id = $1`, sku).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n
@@ -115,7 +115,7 @@ func (f *lifecycleFixture) salesCount(t *testing.T, sku uuid.UUID) int32 {
 func (f *lifecycleFixture) skuStock(t *testing.T, sku uuid.UUID) int32 {
 	t.Helper()
 	var n int32
-	if err := f.d.Pool().QueryRow(context.Background(), `SELECT stock_qty FROM catalog.skus WHERE id = $1`, sku).Scan(&n); err != nil {
+	if err := f.d.Pool().QueryRow(context.Background(), `SELECT stock_qty FROM catalog.product_skus WHERE id = $1`, sku).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

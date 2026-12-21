@@ -105,7 +105,7 @@ func publish[E any](ctx context.Context, bus *events.Bus, e E) error {
 }
 
 func statusInvalid() error {
-	return apperr.FailedPrecondition("這張訂單目前的狀態無法執行這個操作").WithReason(apperr.ReasonOrderStatusInvalid)
+	return apperr.FailedPrecondition("order status does not allow this operation").WithReason(apperr.ReasonOrderStatusInvalid)
 }
 
 type order struct {
