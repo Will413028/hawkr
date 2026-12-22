@@ -75,6 +75,7 @@ func (taxonomy) CategoryTree(context.Context) ([]resolver.Node, error) {
 		{ID: catID(1), Name: "葉菜"}, {ID: catID(2), Name: "水果"}, {ID: catID(3), Name: "加工品"},
 		{ID: catID(18), ParentID: parentOf(1), Name: "帆布袋"},
 		{ID: catID(21), ParentID: parentOf(2), Name: "蘋果"}, {ID: catID(22), ParentID: parentOf(3), Name: "蘋果"},
+		{ID: catID(31), ParentID: parentOf(3), Name: "辦公椅"},
 	}, nil
 }
 

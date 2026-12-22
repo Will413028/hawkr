@@ -13,8 +13,8 @@
       "id": "accept-skips-valid-until-check",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/quote/judge.go",
-      "old": "case standing != Stands:",
-      "new": "case standing != Stands && standing != Expired:",
+      "old": "case standing == Expired:",
+      "new": "case standing == Expired && false:",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptRejectsAnExpiredVersion$",
       "why": "An expired version can be accepted."
     },

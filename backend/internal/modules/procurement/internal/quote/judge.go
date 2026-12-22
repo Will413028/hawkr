@@ -76,19 +76,16 @@ func (s Service) judge(ctx context.Context, q *store.Queries, in judgeInput) (ju
 		return j, fmt.Errorf("quote：回價 %s 沒有版本 %d", j.response.ID, in.Version)
 	}
 	withdrawn := j.response.WithdrawnVersion != nil && *j.response.WithdrawnVersion == in.Version
+	settled := Acceptability(standing, withdrawn, false, false)
 	switch {
 	case parties != nil:
 		j.refuse(model.AcceptabilityIneligible, parties)
-	case standing != Stands:
-		acceptability := Acceptability(standing, withdrawn, false, false)
-		switch standing {
-		case Replaced:
-			j.refuse(acceptability, VersionConflict("the seller response was revised or withdrawn", TargetSellerResponse))
-		case Declined:
-			j.refuse(acceptability, apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller))
-		default:
-			j.refuse(acceptability, apperr.FailedPrecondition("seller response version is past valid_until").WithReason(apperr.ReasonRfqResponseExpired))
-		}
+	case standing == Replaced:
+		j.refuse(settled, VersionConflict("the seller response was revised or withdrawn", TargetSellerResponse))
+	case standing == Declined:
+		j.refuse(settled, apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller))
+	case standing == Expired:
+		j.refuse(settled, apperr.FailedPrecondition("seller response version is past valid_until").WithReason(apperr.ReasonRfqResponseExpired))
 	case in.SellerFacingHash != nil && *in.SellerFacingHash != j.sellerHash:
 		j.refuse(model.AcceptabilityRequestChanged, VersionConflict("the seller quoted against a different publication", TargetPublication))
 	default:
