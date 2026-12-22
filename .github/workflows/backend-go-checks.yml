@@ -11,6 +11,7 @@ on:
       - 'backend/gateway/internal/proxy/testdata/agui-frames/*'
       - 'backend/scripts/check-test-skips.py'
       - 'backend/scripts/expected-skips.json'
+      - '.github/actions/libvips/**'
       - '.github/workflows/backend-go-checks.yml'
       - '!backend/cmd/**'
       - '!backend/internal/**'
@@ -43,7 +44,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: 安裝 libvips（media 模組以 cgo 連結）
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
+        uses: ./.github/actions/libvips
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/.go-version

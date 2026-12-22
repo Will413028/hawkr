@@ -1,0 +1,48 @@
+name: libvips
+description: 安裝 libvips-dev（media 模組以 cgo 連結）。安裝檔依 runner 映像版本放在 GitHub 快取，有快取時不連套件站；沒有時限時下載，太慢就換站。
+
+runs:
+  using: composite
+  steps:
+    - name: 決定快取的 key
+      id: key
+      shell: bash
+      run: |
+        : "${ImageOS:?runner 沒有提供 ImageOS}" "${ImageVersion:?runner 沒有提供 ImageVersion}"
+        echo "key=libvips-debs-${ImageOS}-${ImageVersion}-${RUNNER_ARCH}" >> "$GITHUB_OUTPUT"
+    - name: 取回安裝檔
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/libvips-debs
+        key: ${{ steps.key.outputs.key }}
+    - name: 下載安裝檔
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        debs="$HOME/libvips-debs"
+        mkdir -p "$debs/partial"
+        download() {
+          sudo timeout --kill-after=10 "$1" apt-get update &&
+            sudo timeout --kill-after=10 "$1" apt-get install -y --no-install-recommends --download-only \
+              -o Dir::Cache::archives="$debs" libvips-dev
+        }
+        if ! download 90; then
+          echo "::warning::預設的 Ubuntu 套件站太慢或失敗，改用 archive.ubuntu.com"
+          sudo grep -rl 'azure\.archive\.ubuntu\.com' /etc/apt | sudo xargs -r sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g'
+          download 240 || { echo "::error::兩個 Ubuntu 套件站都沒有在時限內下載完"; exit 1; }
+        fi
+        sudo rm -rf "$debs/partial" "$debs/lock"
+        sudo chown -R "$(id -u):$(id -g)" "$debs"
+        ls "$debs"/*.deb > /dev/null
+    - name: 安裝
+      shell: bash
+      run: |
+        sudo apt-get install -y --no-install-recommends "$HOME"/libvips-debs/*.deb
+        pkg-config --modversion vips
+    - name: 存安裝檔
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/libvips-debs
+        key: ${{ steps.key.outputs.key }}

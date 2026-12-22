@@ -4,6 +4,7 @@ updates:
     target-branch: "dev"
     directories:
       - "/"
+      - "/.github/actions/libvips"
       - "/.github/actions/pnpm-install"
     schedule:
       interval: "weekly"

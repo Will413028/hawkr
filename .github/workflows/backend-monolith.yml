@@ -23,6 +23,7 @@ on:
       - 'backend/api/proto/media/**'
       - 'backend/infra/mq/topology/topology.yaml'
       - 'api/**'
+      - '.github/actions/libvips/**'
       - '.github/workflows/backend-monolith.yml'
   push:
     branches: [main, dev]
@@ -57,7 +58,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 安裝 libvips（media 模組以 cgo 連結）
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
+        uses: ./.github/actions/libvips
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/.go-version
@@ -91,7 +92,7 @@ jobs:
       - name: integration package selector tests
         run: python3 -m unittest scripts/test_integration_packages.py
       - name: 安裝 libvips（media 模組以 cgo 連結）
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
+        uses: ./.github/actions/libvips
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/.go-version
@@ -151,7 +152,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 安裝 libvips（media 模組以 cgo 連結）
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev
+        uses: ./.github/actions/libvips
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/.go-version
