@@ -8,7 +8,7 @@
 | (b) Swift 6 語言模式編譯 | 成立 |
 | (c) 連線行為 | 四項都成立，但只對「真的 HTTP 層加假資料」測過，沒有對完整單體測 |
 | (d) 生成量與編譯時間 | 59 檔、64,799 行、3.0 MB；乾淨編譯 87–113 秒 |
-| (e) CI 的 `xcode-27` runner | 成立，但兩次都排隊約 10 分鐘 |
+| (e) CI 的 `xcode-27` runner | 不可靠，改用 `macos-26`（Will 2026-12-23 同意） |
 | (f) 傳遞依賴 | 共 16 個套件，6 個要釘回較早版本 |
 | (g) OSV-Scanner 讀 `Package.resolved` | 成立 |
 | (h) `--force-resolved-versions` | 部分成立：過期會失敗，缺檔不會 |
@@ -64,6 +64,8 @@ boot 步驟 success：15:05:22 → 15:08:40
 
 - 排隊：兩次 run 從建立到開始各約 10 分鐘（14:43:21→14:53:25、14:55:03→15:05:08）。只有兩個樣本。
 - 選模擬器要指定 runtime `iOS-27-2` 與裝置名稱。映像另有只給 iPhone Duo 用的 `iOS-27-2-iPhone19-4`，取「最後一個 iOS runtime」會選到它並以 code 403 失敗（第一次 run 因此紅）。
+- 正式 CI（run 51108941926）三次都等 15 分鐘後被取消，訊息是 `The job was not acquired by Runner of type hosted even after multiple attempts`；同樣回報見 actions/runner-images #15291。
+- 改用 `macos-26`、Xcode 26.6、iOS 26.5（run 51116555123）：排隊 11 分鐘，`make check` 5 分 06 秒、`make ui-test` 6 分 52 秒，都通過。只有一個樣本，它也可能缺機器。
 - 步驟 2a 因此只在 `ios/**`、`api/**` 與自身 workflow 改動時觸發。
 
 ## f：套件清單（Will 2026-12-22 同意）

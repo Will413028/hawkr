@@ -45,4 +45,4 @@
 | 項目 | 事實 |
 |---|---|
 | 本機 | Xcode 27.2（27B52）、Swift 6.4.2、iOS 27.2 SDK；`xcrun simctl list runtimes` 是空的，要先下載模擬器 runtime；系統磁碟剩 21 GiB |
-| CI | GitHub 標準 runner 標籤 `xcode-27`（arm64），映像有 Xcode 27.2 與 iOS 27.2 模擬器 SDK，預設是 27.1，要自己選版本；repo 是 public |
+| CI | GitHub 標準 runner `macos-26`（arm64），Xcode 26.6 與 iOS 26.5 模擬器；`xcode-27` 等不到機器（`spikes.md` e） |
