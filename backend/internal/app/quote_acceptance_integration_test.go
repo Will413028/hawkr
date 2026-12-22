@@ -233,7 +233,7 @@ func TestAcceptSellerQuoteCreatesTheOrderWithTheQuotedFieldsAndReplaysIt(t *test
 func TestAcceptSellerQuoteLeavesNothingWhenTheCalendarDoesNotCoverTheOrder(t *testing.T) {
 	w := newQuoteWorld(t)
 	in := w.quote(defaultTerms)
-	w.exec(`DELETE FROM bizcalendar.days WHERE day > $1::date`, w.now.Add(24*time.Hour))
+	w.exec(`DELETE FROM bizcalendar.days`)
 	_, err := w.procurement.AcceptSellerQuote(w.ctx, in)
 	wantReason(t, err, apperr.ReasonCheckoutCalendarNotCovered)
 	w.wantNothingCreated()
