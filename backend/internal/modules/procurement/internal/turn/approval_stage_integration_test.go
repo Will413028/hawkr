@@ -76,6 +76,7 @@ func TestPlannerStageFollowsTheUnexpiredPendingApproval(t *testing.T) {
 	} {
 		f := newFixture(t)
 		f.runTurn(ok)
+		f.mustAnswerAddress(addrTaipei)
 		f.approve(tc.ttl, tc.state)
 		reply := f.runTurn(tc.patch)
 		if tc.wantReply != "" {
@@ -93,6 +94,7 @@ func TestPlannerStageFollowsTheUnexpiredPendingApproval(t *testing.T) {
 func TestPlannerStageIsStaleWhenTheApprovalIsOnAnEarlierRevision(t *testing.T) {
 	f := newFixture(t)
 	f.runTurn(ok)
+	f.mustAnswerAddress(addrTaipei)
 	f.approve(time.Hour, "PENDING")
 	f.runTurn(`{"packaging":"箱"}`)
 	reply := f.runTurn(`{}`)

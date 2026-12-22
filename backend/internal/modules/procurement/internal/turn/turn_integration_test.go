@@ -315,6 +315,7 @@ func TestSuccessWritesRevisionTurnEventsAndKeepsUsageConsumed(t *testing.T) {
 func TestSecondTurnSupersedesCarriesProgressAndChainsRevisions(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
+	f.seed("臺北市", "CLARIFYING")
 	first := f.submit("a", uitext.ZhTW)
 	if err := f.runWith(ctx, first, f.executor(llmExtractor(&scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(ok)}}))); err != nil {
 		t.Fatal(err)
@@ -324,14 +325,15 @@ func TestSecondTurnSupersedesCarriesProgressAndChainsRevisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	revs, _ := store.New(f.d.Conn(ctx)).ListRevisions(ctx, store.ListRevisionsParams{RequestID: f.request, BuyerID: ptr(buyer)})
-	if len(revs) != 2 || revs[0].Status != "SUPERSEDED" || revs[1].Status != "ACTIVE" || revs[1].ParentRevisionID == nil || *revs[1].ParentRevisionID != revs[0].ID {
+	if len(revs) != 3 || revs[1].Status != "SUPERSEDED" || revs[2].Status != "ACTIVE" || revs[2].ParentRevisionID == nil || *revs[2].ParentRevisionID != revs[1].ID {
 		t.Fatalf("revisions = %+v", revs)
 	}
-	if revs[1].Packaging == nil || *revs[1].Packaging != "箱" || revs[1].Item == nil || *revs[1].Item != "小白菜" || revs[1].ItemResolutionCategoryID == nil {
-		t.Errorf("第二版要保留第一版的欄位與解析並加上包裝：%+v", revs[1])
+	if revs[2].Packaging == nil || *revs[2].Packaging != "箱" || revs[2].Item == nil || *revs[2].Item != "小白菜" || revs[2].ItemResolutionCategoryID == nil {
+		t.Errorf("第二輪要保留第一輪的欄位與解析並加上包裝：%+v", revs[2])
 	}
+	requireDestination(t, revs[2], revs[0])
 	last, err := store.New(f.d.Conn(ctx)).GetLatestTurnByRequest(ctx, store.GetLatestTurnByRequestParams{RequestID: f.request, BuyerID: buyer})
-	if err != nil || last.ResultRevisionID != revs[1].ID {
+	if err != nil || last.ResultRevisionID != revs[2].ID {
 		t.Fatalf("latest turn = %+v %v", last, err)
 	}
 	if last.OptionalStreak != 2 {
@@ -647,6 +649,7 @@ func TestMatchingRegressesOnlyWhenTheItemResolutionChanges(t *testing.T) {
 func TestLocaleIsStoredOnTheRunInputAndRendersTheReply(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
+	f.seed("臺北市", "CLARIFYING")
 	id := f.submit("x", uitext.EN)
 	in, err := store.New(f.d.Conn(ctx)).GetRunInput(ctx, store.GetRunInputParams{RunID: id, BuyerID: buyer})
 	if err != nil || in.Locale != "EN" {
