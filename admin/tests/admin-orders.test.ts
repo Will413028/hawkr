@@ -137,7 +137,7 @@ test("列表：網址參數帶進查詢，欄位顯示狀態、來源與已刪�
 		doc().querySelector("tbody a")?.getAttribute("href"),
 		"/admin/transactions/O1",
 	);
-	assert.equal(buttonByText("載入更多"), undefined);
+	assert.ok(!buttonByText("載入更多"));
 });
 
 test("列表：篩選操作寫回網址並重新查詢，標籤可移除", async () => {
@@ -208,7 +208,7 @@ test("列表：載入更多依游標接續，不重複不遺漏；換篩選回�
 		requests.map((r) => r.pageToken),
 		["", "p2", "p3"],
 	);
-	assert.equal(buttonByText("載入更多"), undefined);
+	assert.ok(!buttonByText("載入更多"));
 
 	await click("待付款");
 	await until(() => requests.length === 4, "換篩選");
@@ -378,7 +378,7 @@ test("詳情：詢價訂單沒有商品連結，顯示數量與單位，買家�
 	assert.ok(text.includes("來源：詢價"));
 	assert.ok(text.includes("—3 公斤"));
 	assert.ok(text.includes("已刪除"));
-	assert.equal(doc().querySelector('a[href^="/admin/products/"]'), null);
+	assert.ok(!doc().querySelector('a[href^="/admin/products/"]'));
 });
 
 test("詳情：出貨、取消、退款、轉帳與售後逐一顯示", async () => {
@@ -459,7 +459,7 @@ test("詳情：找不到訂單沒有重試；其他失敗顯示伺服器句子�
 		},
 	});
 	assert.ok(bodyText().includes("找不到訂單"));
-	assert.equal(buttonByText("重試"), undefined);
+	assert.ok(!buttonByText("重試"));
 	await m.unmount();
 
 	let calls = 0;
@@ -567,8 +567,8 @@ test("揭露：成功顯示完整資料，不進快取、網址與 storage，離
 	]) {
 		assert.ok(text.includes(expected), expected);
 	}
-	assert.equal(doc().querySelector('[role="dialog"]'), null);
-	assert.equal(buttonByText("查看完整資料"), undefined);
+	assert.ok(!doc().querySelector('[role="dialog"]'));
+	assert.ok(!buttonByText("查看完整資料"));
 
 	const cached = JSON.stringify(
 		m.queryClient
