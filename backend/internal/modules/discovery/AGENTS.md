@@ -2,7 +2,7 @@
 
 ## 職責
 
-推薦賣家排行（`GetRecommendedSellers` 的後端）：排程重算每家合格店家的分數並存成快照，讀取時依分數取出、再即時檢查曝光資格。另管理首頁區塊版面（有序、最多 20 段）。行為規格的唯一來源是 `backend/docs/modules/discovery.md`。
+推薦賣家排行（`SuggestRecommendedSellers` 的後端）：排程重算每家合格店家的分數並存成快照，讀取時依分數取出、再即時檢查曝光資格。另管理首頁區塊版面（有序、最多 20 段）。行為規格的唯一來源是 `backend/docs/modules/discovery.md`。
 
 ## 擁有的資料
 

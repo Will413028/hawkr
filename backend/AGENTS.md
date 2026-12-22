@@ -45,7 +45,7 @@ GOWORK=off go test -race -tags integration ./...  # integration，需要 Docker
 make lint-monolith
 make infra-up && make migrate && make serve  # 本機環境（:8080）；make worker 跑 River job
 make dev-token args='-account 2001'  # 本機登入（顧客以帳號 ID 識別；不帶 -account 建立新帳號）；管理員用 args='-admin -user dev_ops'
-make dev-seed  # 重置測試資料（前提見 Makefile 註解）
+make dev-seed  # 重置測試資料（先跑 make migrate）
 make sqlc  # 改 db/schema.sql、objects.sql、queries/ 後
 make jet  # 改 social 的 migration 或擁有者的 pub.sql 後
 make connect  # 改 api/ 的 proto 後

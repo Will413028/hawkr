@@ -1,6 +1,6 @@
 ---
 name: website-e2e-verify
-description: Runs and extends website's Playwright e2e suite (website/tests/e2e/) against mocked server responses. Use when a website change needs browser-level regression evidence or new e2e coverage; covers the run command, the required API_BASE_URL override, parallel-session ports, mock conventions, and the wire-shape and mutation rules that keep a mock-based spec discriminating.
+description: Runs and extends website's Playwright e2e suite (website/tests/e2e/) against mocked server responses. Use when a website change needs browser-level regression evidence or new e2e coverage; covers the run command, parallel-session ports, mock conventions, and the wire-shape and mutation rules that keep a mock-based spec discriminating.
 ---
 
 # website-e2e-verify
@@ -14,10 +14,10 @@ description: Runs and extends website's Playwright e2e suite (website/tests/e2e/
 在 `website/` 執行：
 
 ```bash
-API_BASE_URL=http://127.0.0.1:9/api/v1 pnpm exec playwright test tests/e2e/<file>.spec.ts --project=chromium
+pnpm exec playwright test tests/e2e/<file>.spec.ts --project=chromium
 ```
 
-- **一律帶 `API_BASE_URL`**：`playwright.config.ts` 的 `webServer.env` 沒有這個變數時，預設指向舊公司的 API，未攔截的 SSR 請求會連出去。指向一個不存在的本機 port，漏掉的 mock 會失敗而不是連到外部。
+- API base 由 `playwright.config.ts` 的 `webServer.env` 固定（瀏覽器端指向同一個 port，server 端指向 `tests/e2e/helpers/fake-session-upstream.main.ts`），指令前不用帶 `API_BASE_URL`。
 - **用 `pnpm exec`，不用 `npx`**：在 git worktree 裡 `npx` 會沿目錄往上找到主 checkout 的 `@playwright/test`，報 `Requiring @playwright/test second time` 與 `No tests found`。
 - 不用先 `pnpm dev`：`webServer` 會自己起 `next dev`（CI 是 `pnpm start`），`reuseExistingServer` 會沿用已在跑的那個。
 - 與其他 session 平行跑時，自己固定一個 port：`PLAYWRIGHT_PORT=3177`。不要為了清 port 去 kill 別人的 `next dev`。
@@ -26,13 +26,13 @@ API_BASE_URL=http://127.0.0.1:9/api/v1 pnpm exec playwright test tests/e2e/<file
 
 `package.json` 的封裝：`test:e2e`（全部）、`test:e2e:hermetic`（排除 `@live`）、`test:e2e:contract`（`@contract`）、`test:e2e:ui`（UI mode 除錯）、`test:reliability`、`test:seo`（另一份 config）。單一檔案用 `pnpm exec playwright test <file>` 或 `pnpm test:e2e -- <file>`，兩者等價。
 
-website CI（`.github/workflows/website-ci.yml`）不跑 Playwright，e2e 的證據只來自本機執行；回報時寫明跑了哪些檔、哪些 project、幾個 pass／skip。
+CI 由 `.github/workflows/website-e2e.yml` 跑 `test:e2e:hermetic`（分 8 片）與元件 browser 測試；PR 併入 `dev` 時不觸發，推到 `dev` 後才跑。e2e 的驗收以它的 job 結論為準，結果出來前標「待 CI」；本機有跑時寫明跑了哪些檔、哪些 project、幾個 pass／skip。
 
 ## Mock 慣例（`tests/e2e/helpers/mock-gateway.ts`）
 
 - Playwright 對同一個 URL 用**最後註冊**的 handler。萬用攔截（`**/api/v1/app/**` 回中性 `{code:0,data:{}}`）先註冊，精確路徑在它之後、`page.goto` 之前註冊。
 - 登入帳號來自單體的 identity Connect API（`GetSession`）：`setupGatewayMocks(page, { identity, session })` 組出標準回應；`seedStoredActiveRole(page, "buyer" | "seller")` 以 `addInitScript` 寫入 active role。Connect 回應用 `fulfillConnect`／`fulfillConnectError`。
-- 登入狀態本身屬於 Clerk：mock 造不出 Clerk session，middleware 擋住的受保護頁面需要真的 Clerk session。寫新 spec 前先確認目標頁面在沒有 Clerk session 時是否進得去。
+- 受保護頁面的登入狀態是單體的 session cookie：`setupGatewayMocks(page, { identity, session: "identity" })` 會經 `signInWithSessionCookie`（`tests/e2e/helpers/session-cookie.ts`）種 cookie，server 端的 `GetSession` 由 fake upstream 回同一個身分。
 - 漏 mock 的症狀通常不是報錯，而是停在 loading 或按鈕永遠 disabled：先確認萬用規則有接住，再往下查。
 - 採購相關的共用 mock 在 `tests/e2e/helpers/mock-procurement-rfq.ts`；已抽出共用 setup 的 spec，新情境直接呼叫共用函式，只換最後要斷言的那支 handler。現有 spec 以 `ls tests/e2e/*.spec.ts` 為準。
 
@@ -50,7 +50,3 @@ mock 造得出任何形狀，也就造得出一個永遠會過的測試。mock�
 - **突變驗證**：對關鍵的錯誤狀態、race 或 rollback 斷言，把被測的 production 防護拿掉，spec 必須紅；有沒有修正都綠，代表 mock 沒有鑑別力。只把 mock 改成回 200 只證明 fixture 變了。
 - 同步點用「request 已觀察到」或 UI 狀態，不用 sleep 猜請求送出了沒；控制回應時序用 deferred route。
 - 同一個判準（例如面板的掛載、開啟鈕、`hidden`）只能有一個來源函式；`tests/hawkr-agent-candidate-canvas.test.ts` 是對原始碼字面的 `node --test` 斷言，重構成共用函式後要改斷言去釘「共用同一個值」，不要改回內聯條件讓它變綠。
-
-## 領域入口
-
-- Pricebook 全市場、雷達、追蹤清單：[references/pricebook-market-watchlist.md](references/pricebook-market-watchlist.md)
