@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 145 份 ADR：現行有效 118 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 146 份 ADR：現行有效 119 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -46,6 +46,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-23 | [後台的店家聯絡資料與帳號 email 預設遮罩，揭露必選理由](2026-12-23-admin-store-contact-and-account-email-masking.md) |  |
 | 2026-12-22 | [代行全程用管理員自己的身分，並開放出貨與退款](2026-12-22-delegation-own-admin-identity-and-order-actions.md) | accepted（Will，2026-12-22）；取代 `2026-12-08-delegation-module-consolidated.md` 中代行憑… |
 | 2026-12-13 | [代行 session 的結束是單一狀態轉移：一個 finish、end_reason、到期由掃描工作落地，結束摘要由事件觸發](2026-12-13-delegation-session-end-state-machine.md) |  |
 | 2026-12-08 | [代行整個成為 delegation 模組：授權、session、稽核、排程與代行 Connect（整合版）](2026-12-08-delegation-module-consolidated.md) | accepted（整合並取代 `2026-09-27-delegation-module.md` 的原決策與 4 則修訂；原檔保留歷史）；「代行 Connect… |

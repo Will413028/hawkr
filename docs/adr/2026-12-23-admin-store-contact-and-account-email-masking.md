@@ -3,7 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2026-12-23）；把 `2026-12-22-order-recipient-pii-reveal-reason-masking-retention.md` 的揭露做法延伸到店家與帳號 |
-| 領域 | platform |
+| 領域 | identity |
 | 日期 | 2026-12-23 |
 | 影響範圍 | `api/hawkr/admin/seller`、`api/hawkr/admin/identity`、`backend/internal/httpapi/seller`、`backend/internal/httpapi/identity`、admin 的店家與帳號頁 |
 
