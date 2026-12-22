@@ -297,12 +297,10 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	e := options.env
 	addr := e.StringOr("HTTP_ADDR", ":8080")
 	dbc := dbConfig(e)
-	internalSecret := e.StringOr("INTERNAL_SERVICE_HMAC_SECRET", "")
 	mediaOrigin := e.String("MEDIA_ORIGIN")
 	webOrigin := e.String("PUBLIC_WEB_ORIGIN")
 	gatewayURL := e.String("GATEWAY_URL")
 	legacyAddr := e.String("LEGACY_GRPC_ADDR")
-	orderAddr := e.String("ORDER_SERVICE_ADDR")
 	origins := e.List("CORS_ALLOWED_ORIGINS")
 	originAuth := httpapi.OriginAuth{
 		Main: []byte(e.StringOr("ORIGIN_AUTH_SECRET", "")),
@@ -377,10 +375,6 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	orders, err := options.newOrders(orderAddr, internalSecret)
-	if err != nil {
-		return nil, err
-	}
 	bus := options.bus
 	audit := adminaudit.New(d, time.Now)
 	calendar := bizcalendar.New(d, audit)
@@ -426,7 +420,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, orderingWorkspace, log)
 	payOrders.bindOrdering(orderingModule)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
-	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
+	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, imOrders{orderReads}, log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
@@ -1011,7 +1005,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, orderingWorkspace, log)
 	payOrders.bindOrdering(orderingModule)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
-	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
+	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, imOrders{orderReads}, log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)

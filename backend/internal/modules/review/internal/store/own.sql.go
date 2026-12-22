@@ -24,7 +24,7 @@ func (q *Queries) AuthorInactive(ctx context.Context, buyerID int64) (bool, erro
 }
 
 const getReviewForDiagnosis = `-- name: GetReviewForDiagnosis :one
-SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.item_image_key, r.price, r.created_at, r.reply_content, r.replied_at, r.currency,
+SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency,
   EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL) AS hidden,
   EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id) AS author_inactive,
   EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'REVIEW_REPLY' AND td.content_id = r.id) AS reply_taken_down
@@ -35,14 +35,13 @@ WHERE r.id = $1
 type GetReviewForDiagnosisRow struct {
 	ID             uuid.UUID
 	OrderNo        string
-	OrderItemID    int64
+	OrderItemID    uuid.UUID
 	BuyerID        int64
 	StoreID        int64
 	ProductID      uuid.UUID
 	Rating         int16
 	Content        *string
 	SkuName        string
-	ItemImageKey   *string
 	Price          int64
 	CreatedAt      time.Time
 	ReplyContent   *string
@@ -66,7 +65,6 @@ func (q *Queries) GetReviewForDiagnosis(ctx context.Context, id uuid.UUID) (GetR
 		&i.Rating,
 		&i.Content,
 		&i.SkuName,
-		&i.ItemImageKey,
 		&i.Price,
 		&i.CreatedAt,
 		&i.ReplyContent,
@@ -100,26 +98,25 @@ func (q *Queries) GetReviewStore(ctx context.Context, id uuid.UUID) (GetReviewSt
 }
 
 const insertReview = `-- name: InsertReview :one
-INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, item_image_key, price, currency, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, price, currency, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (order_item_id) DO NOTHING
-RETURNING id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, item_image_key, price, created_at, reply_content, replied_at, currency
+RETURNING id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, price, created_at, reply_content, replied_at, currency
 `
 
 type InsertReviewParams struct {
-	ID           uuid.UUID
-	OrderNo      string
-	OrderItemID  int64
-	BuyerID      int64
-	StoreID      int64
-	ProductID    uuid.UUID
-	Rating       int16
-	Content      *string
-	SkuName      string
-	ItemImageKey *string
-	Price        int64
-	Currency     string
-	CreatedAt    time.Time
+	ID          uuid.UUID
+	OrderNo     string
+	OrderItemID uuid.UUID
+	BuyerID     int64
+	StoreID     int64
+	ProductID   uuid.UUID
+	Rating      int16
+	Content     *string
+	SkuName     string
+	Price       int64
+	Currency    string
+	CreatedAt   time.Time
 }
 
 func (q *Queries) InsertReview(ctx context.Context, arg InsertReviewParams) (ReviewReview, error) {
@@ -133,7 +130,6 @@ func (q *Queries) InsertReview(ctx context.Context, arg InsertReviewParams) (Rev
 		arg.Rating,
 		arg.Content,
 		arg.SkuName,
-		arg.ItemImageKey,
 		arg.Price,
 		arg.Currency,
 		arg.CreatedAt,
@@ -149,7 +145,6 @@ func (q *Queries) InsertReview(ctx context.Context, arg InsertReviewParams) (Rev
 		&i.Rating,
 		&i.Content,
 		&i.SkuName,
-		&i.ItemImageKey,
 		&i.Price,
 		&i.CreatedAt,
 		&i.ReplyContent,
@@ -182,9 +177,9 @@ func (q *Queries) InsertReviewImage(ctx context.Context, arg InsertReviewImagePa
 }
 
 const listMyReviews = `-- name: ListMyReviews :many
-SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.item_image_key, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
+SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.buyer_id = $1
-  AND ($2::bigint = 0 OR r.order_item_id = $2::bigint)
+  AND ($2::uuid IS NULL OR r.order_item_id = $2::uuid)
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND ($3::timestamptz IS NULL OR (r.created_at, r.id) < ($3::timestamptz, $4::uuid))
 ORDER BY r.created_at DESC, r.id DESC
@@ -193,7 +188,7 @@ LIMIT $5
 
 type ListMyReviewsParams struct {
 	BuyerID        int64
-	OrderItemID    int64
+	OrderItemID    *uuid.UUID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	PageSize       int32
@@ -224,7 +219,6 @@ func (q *Queries) ListMyReviews(ctx context.Context, arg ListMyReviewsParams) ([
 			&i.Rating,
 			&i.Content,
 			&i.SkuName,
-			&i.ItemImageKey,
 			&i.Price,
 			&i.CreatedAt,
 			&i.ReplyContent,
@@ -273,7 +267,7 @@ func (q *Queries) ListReviewImages(ctx context.Context, reviewIds []uuid.UUID) (
 }
 
 const lockReview = `-- name: LockReview :one
-SELECT id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, item_image_key, price, created_at, reply_content, replied_at, currency FROM review.reviews WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, price, created_at, reply_content, replied_at, currency FROM review.reviews WHERE id = $1 FOR NO KEY UPDATE
 `
 
 func (q *Queries) LockReview(ctx context.Context, id uuid.UUID) (ReviewReview, error) {
@@ -289,7 +283,6 @@ func (q *Queries) LockReview(ctx context.Context, id uuid.UUID) (ReviewReview, e
 		&i.Rating,
 		&i.Content,
 		&i.SkuName,
-		&i.ItemImageKey,
 		&i.Price,
 		&i.CreatedAt,
 		&i.ReplyContent,
@@ -307,7 +300,7 @@ WHERE r.id = $3
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'REVIEW_REPLY' AND td.content_id = r.id)
-RETURNING r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.item_image_key, r.price, r.created_at, r.reply_content, r.replied_at, r.currency
+RETURNING r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency
 `
 
 type ReplyToReviewParams struct {
@@ -335,7 +328,6 @@ func (q *Queries) ReplyToReview(ctx context.Context, arg ReplyToReviewParams) (R
 		&i.Rating,
 		&i.Content,
 		&i.SkuName,
-		&i.ItemImageKey,
 		&i.Price,
 		&i.CreatedAt,
 		&i.ReplyContent,

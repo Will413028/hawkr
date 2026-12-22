@@ -449,12 +449,12 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(deps.Media, deps.Delegation, deps.Logger), append(slices.Clone(opts), connect.WithInterceptors(mediaDelegated))...))
-	reviewPublic, err := httpreview.NewPublic(deps.Review, deps.Buyer, deps.Images, deps.Logger)
+	reviewPublic, err := httpreview.NewPublic(deps.Review, deps.Buyer, deps.Catalog, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
 	add(reviewv1alpha1connect.NewReviewPublicServiceHandler(reviewPublic, opts...))
-	reviewApp, err := httpreview.NewApp(deps.Review, deps.Review, deps.Buyer, deps.Seller, deps.Images, deps.Logger)
+	reviewApp, err := httpreview.NewApp(deps.Review, deps.Review, deps.Buyer, deps.Seller, deps.Catalog, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}

@@ -32,7 +32,7 @@ func service(o *orders) *Service {
 }
 
 func valid() model.SubmitInput {
-	return model.SubmitInput{BuyerID: 11, OrderNo: "N1", OrderItemID: 5, Rating: 5, Content: "很好喝"}
+	return model.SubmitInput{BuyerID: 11, OrderNo: "N1", OrderItemID: uuid.UUID{15: 5}, Rating: 5, Content: "很好喝"}
 }
 
 func TestSubmitCountsRunesNotBytes(t *testing.T) {
@@ -94,12 +94,12 @@ func TestSubmitSeparatesOrderNotFoundFromUnavailable(t *testing.T) {
 
 func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 	completed := now.Add(-time.Hour)
-	order := model.OrderForReview{OrderNo: "N1", BuyerID: 99, StoreID: 22, Status: "50", CompletedAt: completed, Items: []model.OrderItem{{OrderItemID: 5, ProductID: uuid.UUID{15: 7}, SkuName: "紅茶", Price: 100}}}
+	order := model.OrderForReview{OrderNo: "N1", BuyerID: 99, StoreID: 22, Status: model.OrderStatusCompleted, CompletedAt: completed, Items: []model.OrderItem{{OrderItemID: uuid.UUID{15: 5}, ProductID: uuid.UUID{15: 7}, SkuName: "紅茶", Price: 100}}}
 
 	_, absent := service(&orders{err: model.ErrOrderNotFound}).Submit(context.Background(), valid())
 
 	notDone := order
-	notDone.Status = "40"
+	notDone.Status = "SHIPPED"
 	_, err := service(&orders{order: notDone}).Submit(context.Background(), valid())
 	if apperr.KindOf(err) != apperr.KindNotFound || model.ReasonOf(err) != model.ReasonOrderNotFound {
 		t.Fatalf("別人且未完成的訂單要是 NotFound：%v", err)
@@ -115,7 +115,7 @@ func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 
 	own := order
 	own.BuyerID = 11
-	own.Status = "40"
+	own.Status = "SHIPPED"
 	_, err = service(&orders{order: own}).Submit(context.Background(), valid())
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || model.ReasonOf(err) != model.ReasonOrderNotReviewable {
 		t.Fatalf("自己的未完成訂單：%v", err)
@@ -136,7 +136,7 @@ func TestSubmitValidatesInputBeforeAnyCall(t *testing.T) {
 		{"rating 6", func(i *model.SubmitInput) { i.Rating = 6 }, "Rating"},
 		{"five tokens", func(i *model.SubmitInput) { i.StagedTokens = []string{"a", "b", "c", "d", "e"} }, "StagedTokens"},
 		{"no order", func(i *model.SubmitInput) { i.OrderNo = "" }, "OrderNo"},
-		{"bad item", func(i *model.SubmitInput) { i.OrderItemID = 0 }, "OrderItemID"},
+		{"bad item", func(i *model.SubmitInput) { i.OrderItemID = uuid.Nil() }, "OrderItemID"},
 		{"invalid utf8", func(i *model.SubmitInput) { i.Content = "\xff" }, "Content"},
 		{"dictionary", func(i *model.SubmitInput) { i.Content = dirty }, "Content"},
 	}

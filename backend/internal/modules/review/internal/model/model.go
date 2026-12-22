@@ -22,7 +22,7 @@ const (
 
 	ReviewWindow = 30 * 24 * time.Hour
 
-	OrderStatusCompleted = "50"
+	OrderStatusCompleted = "COMPLETED"
 
 	DefaultPageSize = 20
 	MaxPageSize     = 100
@@ -75,10 +75,9 @@ type OrderForReview struct {
 }
 
 type OrderItem struct {
-	OrderItemID int64
+	OrderItemID uuid.UUID
 	ProductID   uuid.UUID
 	SkuName     string
-	ImageKey    string
 	Price       int64
 }
 
@@ -97,21 +96,20 @@ type Reply struct {
 }
 
 type Review struct {
-	ID           uuid.UUID
-	OrderNo      string
-	OrderItemID  int64
-	BuyerID      int64
-	StoreID      int64
-	ProductID    uuid.UUID
-	Rating       int
-	Content      string
-	Images       []Image
-	SkuName      string
-	ItemImageKey *string
-	Price        int64
-	Currency     string
-	CreatedAt    time.Time
-	Reply        *Reply
+	ID          uuid.UUID
+	OrderNo     string
+	OrderItemID uuid.UUID
+	BuyerID     int64
+	StoreID     int64
+	ProductID   uuid.UUID
+	Rating      int
+	Content     string
+	Images      []Image
+	SkuName     string
+	Price       int64
+	Currency    string
+	CreatedAt   time.Time
+	Reply       *Reply
 }
 
 type ReportedReview struct {
@@ -155,7 +153,7 @@ type Filter struct {
 type SubmitInput struct {
 	BuyerID      int64
 	OrderNo      string
-	OrderItemID  int64
+	OrderItemID  uuid.UUID
 	Rating       int
 	Content      string
 	StagedTokens []string

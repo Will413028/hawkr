@@ -11,7 +11,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -25,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -52,7 +52,7 @@ import (
 type lifecycleReviewOrders struct {
 	buyerID   int64
 	storeID   int64
-	itemID    int64
+	itemID    uuid.UUID
 	productID uuid.UUID
 	created   time.Time
 }
@@ -67,10 +67,10 @@ func (lifecycleDeletionOrders) HasOpenStoreOrders(context.Context, int64) (bool,
 	return false, nil
 }
 
-func (o *lifecycleReviewOrders) OrderForReview(_ context.Context, orderNo string) (orderservice.ReviewOrder, error) {
-	return orderservice.ReviewOrder{
-		OrderNo: orderNo, BuyerID: o.buyerID, StoreID: o.storeID, Status: review.OrderStatusCompleted, CompletedAt: o.created,
-		Items: []orderservice.ReviewOrderItem{{OrderItemID: o.itemID, ProductID: o.productID, SkuName: "測試商品", Price: 100}},
+func (o *lifecycleReviewOrders) OrderForReview(_ context.Context, orderNo string) (ordering.ReviewOrder, error) {
+	return ordering.ReviewOrder{
+		OrderNo: orderNo, BuyerID: o.buyerID, StoreID: o.storeID, Status: ordering.StatusCompleted, CompletedAt: o.created,
+		Items: []ordering.ReviewOrderItem{{OrderItemID: o.itemID, ProductID: &o.productID, SkuName: "測試商品", Price: 100}},
 	}, nil
 }
 
@@ -175,8 +175,9 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if _, err := socialModule.CreateForumEntry(ctx, social.Caller{BuyerID: buyerProfile.BuyerID}, social.ForumInput{StoreID: store.StoreID, Body: "鎖順序測試討論"}); err != nil {
 		t.Fatal(err)
 	}
-	*orders = lifecycleReviewOrders{buyerID: buyerProfile.BuyerID, storeID: store.StoreID, itemID: 1, productID: uuid.NewV7(), created: time.Now().UTC()}
-	if _, err := reviewModule.Submit(ctx, review.SubmitInput{BuyerID: buyerProfile.BuyerID, OrderNo: "LOCK-ORDER-REVIEW", OrderItemID: 1, Rating: 5, Content: "測試評價"}); err != nil {
+	reviewItemID := uuid.NewV7()
+	*orders = lifecycleReviewOrders{buyerID: buyerProfile.BuyerID, storeID: store.StoreID, itemID: reviewItemID, productID: uuid.NewV7(), created: time.Now().UTC()}
+	if _, err := reviewModule.Submit(ctx, review.SubmitInput{BuyerID: buyerProfile.BuyerID, OrderNo: "LOCK-ORDER-REVIEW", OrderItemID: reviewItemID, Rating: 5, Content: "測試評價"}); err != nil {
 		t.Fatal(err)
 	}
 	chatMessage, err := imModule.Send(ctx, im.SendInput{

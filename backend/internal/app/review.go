@@ -7,10 +7,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/reviewrelay"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -41,12 +41,12 @@ func subscribeReviewRelay(bus *events.Bus, queue jobs.Enqueuer) {
 type reviewOrders struct{ client reviewOrderClient }
 
 type reviewOrderClient interface {
-	OrderForReview(ctx context.Context, orderNo string) (orderservice.ReviewOrder, error)
+	OrderForReview(ctx context.Context, orderNo string) (ordering.ReviewOrder, error)
 }
 
 func (a reviewOrders) OrderForReview(ctx context.Context, orderNo string) (review.OrderForReview, error) {
 	o, err := a.client.OrderForReview(ctx, orderNo)
-	if errors.Is(err, orderservice.ErrOrderNotFound) {
+	if errors.Is(err, ordering.ErrOrderNotFound) {
 		return review.OrderForReview{}, review.ErrOrderNotFound
 	}
 	if err != nil {
@@ -55,10 +55,13 @@ func (a reviewOrders) OrderForReview(ctx context.Context, orderNo string) (revie
 	return mapReviewOrder(o), nil
 }
 
-func mapReviewOrder(o orderservice.ReviewOrder) review.OrderForReview {
-	out := review.OrderForReview{OrderNo: o.OrderNo, BuyerID: o.BuyerID, StoreID: o.StoreID, Status: o.Status, CompletedAt: o.CompletedAt, Items: make([]review.OrderItem, len(o.Items))}
+func mapReviewOrder(o ordering.ReviewOrder) review.OrderForReview {
+	out := review.OrderForReview{OrderNo: o.OrderNo, BuyerID: o.BuyerID, StoreID: o.StoreID, Status: string(o.Status), CompletedAt: o.CompletedAt, Items: make([]review.OrderItem, len(o.Items))}
 	for i, it := range o.Items {
-		out.Items[i] = review.OrderItem{OrderItemID: it.OrderItemID, ProductID: it.ProductID, SkuName: it.SkuName, ImageKey: it.ImageKey, Price: it.Price}
+		out.Items[i] = review.OrderItem{OrderItemID: it.OrderItemID, SkuName: it.SkuName, Price: it.Price}
+		if it.ProductID != nil {
+			out.Items[i].ProductID = *it.ProductID
+		}
 	}
 	return out
 }

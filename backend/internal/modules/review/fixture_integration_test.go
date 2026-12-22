@@ -402,7 +402,7 @@ func (f *fixture) newBuyer(t *testing.T) buyer.Profile {
 
 type item struct {
 	orderNo string
-	itemID  int64
+	itemID  uuid.UUID
 }
 
 func (f *fixture) order(b buyer.Profile, storeID int64, productID int) item {
@@ -410,11 +410,12 @@ func (f *fixture) order(b buyer.Profile, storeID int64, productID int) item {
 	defer f.mu.Unlock()
 	n := f.ids.Add(1) + 1000
 	no := fmt.Sprintf("N%d", n)
+	itemID := uuid.NewV7()
 	f.orders.byNo[no] = review.OrderForReview{
 		OrderNo: no, BuyerID: b.BuyerID, StoreID: storeID, Status: review.OrderStatusCompleted, CompletedAt: f.now.Add(-24 * time.Hour),
-		Items: []review.OrderItem{{OrderItemID: n, ProductID: pid(productID), SkuName: "紅茶 100g", Price: 120, ImageKey: "order/img.jpg"}},
+		Items: []review.OrderItem{{OrderItemID: itemID, ProductID: pid(productID), SkuName: "紅茶 100g", Price: 120}},
 	}
-	return item{no, n}
+	return item{no, itemID}
 }
 
 func (f *fixture) submit(t *testing.T, b buyer.Profile, storeID int64, productID int, rating int, content string) review.Review {

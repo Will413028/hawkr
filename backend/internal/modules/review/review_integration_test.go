@@ -228,7 +228,7 @@ func TestRD6SnapshotComesFromTheOrderItem(t *testing.T) {
 	b := f.newBuyer(t)
 	it := f.order(b, storeID, 700)
 	r := must[review.Review](t)(f.module.Submit(ctx, review.SubmitInput{BuyerID: b.BuyerID, OrderNo: it.orderNo, OrderItemID: it.itemID, Rating: 5}))
-	if r.ProductID != pid(700) || r.StoreID != storeID || r.SkuName != "紅茶 100g" || r.Price != 120 || r.Currency != "TWD" || r.ItemImageKey == nil || *r.ItemImageKey != "order/img.jpg" {
+	if r.ProductID != pid(700) || r.StoreID != storeID || r.SkuName != "紅茶 100g" || r.Price != 120 || r.Currency != "TWD" {
 		t.Fatalf("快照要等於訂單項目：%+v", r)
 	}
 	f.orders.mu.Lock()
@@ -327,7 +327,7 @@ func TestRD10SingleReadUsesThePublicPredicate(t *testing.T) {
 	if _, err := f.module.GetReview(ctx, r.ID, 0); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("隱藏的評價單筆讀取：%v", err)
 	}
-	if mine := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, 0, nil, 50)); len(mine.Reviews) != 0 {
+	if mine := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, nil, nil, 50)); len(mine.Reviews) != 0 {
 		t.Fatalf("作者的歷史不含隱藏的（舊行為）：%d", len(mine.Reviews))
 	}
 	if _, err := f.module.GetReview(ctx, uuid.UUID{}, 0); kindOf(err) != apperr.KindNotFound {
@@ -372,18 +372,18 @@ func TestSubmitRules(t *testing.T) {
 	if _, err := f.module.Submit(ctx, review.SubmitInput{BuyerID: other.BuyerID, OrderNo: it2.orderNo, OrderItemID: it2.itemID, Rating: 5}); kindOf(err) != apperr.KindNotFound || review.ReasonOf(err) != review.ReasonOrderNotFound {
 		t.Fatalf("別人的訂單：%v", err)
 	}
-	if _, err := f.module.Submit(ctx, review.SubmitInput{BuyerID: b.BuyerID, OrderNo: it2.orderNo, OrderItemID: it2.itemID + 999, Rating: 5}); kindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.Submit(ctx, review.SubmitInput{BuyerID: b.BuyerID, OrderNo: it2.orderNo, OrderItemID: uuid.NewV7(), Rating: 5}); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("項目不在訂單：%v", err)
 	}
 	f.orders.mu.Lock()
 	o := f.orders.byNo[it2.orderNo]
-	o.Status = "40"
+	o.Status = "SHIPPED"
 	f.orders.byNo[it2.orderNo] = o
 	f.orders.mu.Unlock()
 	if _, err := f.module.Submit(ctx, review.SubmitInput{BuyerID: b.BuyerID, OrderNo: it2.orderNo, OrderItemID: it2.itemID, Rating: 5}); review.ReasonOf(err) != review.ReasonOrderNotReviewable {
 		t.Fatalf("未完成：%v", err)
 	}
-	o.Status = "50"
+	o.Status = review.OrderStatusCompleted
 	f.orders.mu.Lock()
 	f.orders.byNo[it2.orderNo] = o
 	f.orders.mu.Unlock()
@@ -598,18 +598,18 @@ func TestListMyReviewsFiltersByOrderItem(t *testing.T) {
 	r1 := f.submit(t, author, storeID, 700, 5, "好")
 	r2 := f.submit(t, author, storeID, 701, 4, "不錯")
 
-	one := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, r1.OrderItemID, nil, 50))
+	one := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, &r1.OrderItemID, nil, 50))
 	if !sameIDs(ids(one), r1.ID) {
 		t.Fatalf("帶 r1 的訂單項目只回 r1：%v", ids(one))
 	}
-	two := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, r2.OrderItemID, nil, 50))
+	two := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, &r2.OrderItemID, nil, 50))
 	if !sameIDs(ids(two), r2.ID) {
 		t.Fatalf("帶 r2 的訂單項目只回 r2：%v", ids(two))
 	}
-	if none := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, r2.OrderItemID+999999, nil, 50)); len(none.Reviews) != 0 {
+	if none := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, new(uuid.NewV7()), nil, 50)); len(none.Reviews) != 0 {
 		t.Fatalf("不存在的訂單項目回空：%v", ids(none))
 	}
-	if all := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, 0, nil, 50)); !sameIDs(ids(all), r2.ID, r1.ID) {
+	if all := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, nil, nil, 50)); !sameIDs(ids(all), r2.ID, r1.ID) {
 		t.Fatalf("不帶篩選回全部（新到舊）：%v", ids(all))
 	}
 }

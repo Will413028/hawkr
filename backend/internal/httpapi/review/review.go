@@ -16,6 +16,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -26,7 +27,7 @@ type Reads interface {
 	ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID int64, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
 	ListStoreReviews(ctx context.Context, storeID, viewerBuyerID int64, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
 	ListOwnStoreReviews(ctx context.Context, storeID int64, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
-	ListMyReviews(ctx context.Context, buyerID, orderItemID int64, after *review.Cursor, size int32) (review.Page, error)
+	ListMyReviews(ctx context.Context, buyerID int64, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error)
 	GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (review.Review, error)
 	ReviewStore(ctx context.Context, id uuid.UUID) (review.ReviewStore, error)
 	StoreStats(ctx context.Context, storeID int64) (review.StoreStats, error)
@@ -48,21 +49,29 @@ type Stores interface {
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
+type Products interface {
+	ProductCards(ctx context.Context, at time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]catalog.ProductCard, error)
+}
+
 type presenter struct {
 	buyers   Buyers
+	products Products
 	images   rpc.Images
 	log      *slog.Logger
 	reasonOf func(error) review.Reason
 }
 
-func newPresenter(buyers Buyers, images rpc.Images, log *slog.Logger) (*presenter, error) {
+func newPresenter(buyers Buyers, products Products, images rpc.Images, log *slog.Logger) (*presenter, error) {
 	if log == nil {
 		return nil, fmt.Errorf("httpapi/review：需要 logger")
 	}
 	if buyers == nil {
 		return nil, fmt.Errorf("httpapi/review：需要 Buyers")
 	}
-	return &presenter{buyers: buyers, images: images, log: log, reasonOf: review.ReasonOf}, nil
+	if products == nil {
+		return nil, fmt.Errorf("httpapi/review：需要 Products")
+	}
+	return &presenter{buyers: buyers, products: products, images: images, log: log, reasonOf: review.ReasonOf}, nil
 }
 
 func (p *presenter) viewer(ctx context.Context) (int64, error) {
@@ -158,6 +167,27 @@ func (p *presenter) failure(err error) error {
 }
 
 func (p *presenter) toReviews(ctx context.Context, in []review.Review, withOrder bool, viewer int64) ([]*pb.Review, error) {
+	covers, err := p.covers(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return p.present(ctx, in, covers, withOrder, viewer)
+}
+
+func (p *presenter) toWrittenReview(ctx context.Context, r review.Review, viewer int64) (*pb.Review, error) {
+	in := []review.Review{r}
+	covers, err := p.covers(ctx, in)
+	if err != nil {
+		p.log.WarnContext(ctx, "review saved but its product image could not be read", "review_id", r.ID, "error", err)
+	}
+	out, err := p.present(ctx, in, covers, true, viewer)
+	if err != nil {
+		return nil, err
+	}
+	return out[0], nil
+}
+
+func (p *presenter) present(ctx context.Context, in []review.Review, covers map[uuid.UUID]string, withOrder bool, viewer int64) ([]*pb.Review, error) {
 	ids := make([]int64, 0, len(in))
 	seen := make(map[int64]bool, len(in))
 	for _, r := range in {
@@ -178,7 +208,7 @@ func (p *presenter) toReviews(ctx context.Context, in []review.Review, withOrder
 	}
 	out := make([]*pb.Review, len(in))
 	for i, r := range in {
-		v, err := p.toReview(r, displays[r.BuyerID], withOrder, viewer)
+		v, err := p.toReview(r, displays[r.BuyerID], covers[r.ProductID], withOrder, viewer)
 		if err != nil {
 			return nil, err
 		}
@@ -187,7 +217,32 @@ func (p *presenter) toReviews(ctx context.Context, in []review.Review, withOrder
 	return out, nil
 }
 
-func (p *presenter) toReview(r review.Review, d buyer.Display, withOrder bool, viewer int64) (*pb.Review, error) {
+func (p *presenter) covers(ctx context.Context, in []review.Review) (map[uuid.UUID]string, error) {
+	if len(in) == 0 {
+		return nil, nil
+	}
+	ids := make([]uuid.UUID, 0, len(in))
+	seen := make(map[uuid.UUID]bool, len(in))
+	for _, r := range in {
+		if !seen[r.ProductID] {
+			seen[r.ProductID] = true
+			ids = append(ids, r.ProductID)
+		}
+	}
+	cards, err := p.products.ProductCards(ctx, time.Now(), ids, true)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]string, len(cards))
+	for id, card := range cards {
+		if card.Visible {
+			out[id] = card.CoverKey
+		}
+	}
+	return out, nil
+}
+
+func (p *presenter) toReview(r review.Review, d buyer.Display, cover string, withOrder bool, viewer int64) (*pb.Review, error) {
 	amounts := rpc.NewAmounts(r.Currency)
 	out := &pb.Review{
 		Id:         r.ID.String(),
@@ -211,8 +266,8 @@ func (p *presenter) toReview(r review.Review, d buyer.Display, withOrder bool, v
 		}
 		out.Images = append(out.Images, im)
 	}
-	if r.ItemImageKey != nil {
-		im, err := p.image(*r.ItemImageKey)
+	if cover != "" {
+		im, err := p.image(cover)
 		if err != nil {
 			return nil, err
 		}
@@ -232,7 +287,7 @@ func (p *presenter) toReview(r review.Review, d buyer.Display, withOrder bool, v
 		}
 	}
 	if withOrder {
-		orderNo, itemID := r.OrderNo, rpc.FormatID(r.OrderItemID)
+		orderNo, itemID := r.OrderNo, r.OrderItemID.String()
 		out.OrderNo, out.OrderItemId = &orderNo, &itemID
 	}
 	return out, nil

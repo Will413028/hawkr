@@ -1,6 +1,6 @@
 # review 模組行為規格
 
-本文是單體 `review` 模組中 `ReplyReview` 行為的唯一來源；模組其他行為尚未收進本檔，見 `backend/internal/modules/review/CARRYOVER.md`。決策見 ADR `docs/adr/2026-11-23-review-im-crm-a6-execution-decisions.md` 5b 與其 2026-12-12 修訂。
+本文是單體 `review` 模組中 `ReplyReview`、建立評價的拒絕原因與商品圖行為的唯一來源；模組其他行為尚未收進本檔，見 `backend/internal/modules/review/CARRYOVER.md`。決策見 ADR `docs/adr/2026-11-23-review-im-crm-a6-execution-decisions.md` 5b 與其 2026-12-12 修訂。
 
 ## 1. ReplyReview
 
@@ -22,3 +22,10 @@
 - 超過評價期限：`REVIEW_WINDOW_EXPIRED`。
 - 訂單項目沒有商品（沒有商品 ID）：`REVIEW_ITEM_HAS_NO_PRODUCT`，不併入 `ORDER_NOT_REVIEWABLE`（訂單已完成時「完成後才能評價」會誤導）。
 - 同一個訂單項目已有評價：`REVIEW_ALREADY_EXISTS`。
+- 訂單項目 ID 是 `ordering.order_items.id`（UUID）；`order_item_id` 不是 UUID 時回 invalid_argument。`ListMyReviews` 不帶 `order_item_id` 時不篩選。
+
+## 3. 評價上的商品圖
+
+- 評價回應的 `item_image` 是評價商品此刻的 catalog 主圖，不存下單或評價當下的圖（`docs/adr/2026-12-21-ordering-item-images-read-live-catalog.md`）。
+- 商品目前買家看不到（已刪除、未上架、平台下架、重刊待審、店家不可曝光；條件是 catalog 的可見性定義）或沒有圖時，不帶 `item_image`。
+- 同一頁的評價以商品 ID 批次讀一次 catalog；讀取方法讀不到 catalog 時整個請求失敗。`CreateReview`、`ReplyReview` 的寫入已經成立，讀不到 catalog 時仍回成功、不帶 `item_image`，並記 log。

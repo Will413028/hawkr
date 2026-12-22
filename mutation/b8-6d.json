@@ -1,0 +1,31 @@
+{
+  "mutants": [
+    {
+      "id": "review-item-image-ignores-catalog-cover",
+      "stack": "go",
+      "file": "backend/internal/httpapi/review/review.go",
+      "old": "out[id] = card.CoverKey",
+      "new": "_, _ = card, out",
+      "test": "internal/httpapi/review ^TestReviewItemImagesAreTheCurrentCatalogCoversReadOncePerPage$",
+      "why": "評價回應不讀 catalog 目前的商品圖，商品圖整個消失。"
+    },
+    {
+      "id": "review-item-image-shown-for-hidden-product",
+      "stack": "go",
+      "file": "backend/internal/httpapi/review/review.go",
+      "old": "if card.Visible {",
+      "new": "if card.Visible || !card.Visible {",
+      "test": "internal/httpapi/review ^TestReviewItemImageIsLeftOutWhenBuyersCannotSeeTheProduct$",
+      "why": "平台下架或未上架的商品圖仍出現在公開評價。"
+    },
+    {
+      "id": "review-duplicate-order-item-not-rejected",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/write/write.go",
+      "old": "OrderItemID: item.OrderItemID, BuyerID: in.BuyerID",
+      "new": "OrderItemID: id, BuyerID: in.BuyerID",
+      "test": "internal/modules/review ^TestSubmitRules$",
+      "why": "占用鍵不是訂單明細 ID，同一筆明細可以重複評價。"
+    }
+  ]
+}

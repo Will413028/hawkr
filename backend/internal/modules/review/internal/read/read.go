@@ -131,7 +131,7 @@ func (s *Service) ListOwnStoreReviews(ctx context.Context, storeID int64, f mode
 	return s.ListStoreReviews(ctx, storeID, 0, f, after, size)
 }
 
-func (s *Service) ListMyReviews(ctx context.Context, buyerID, orderItemID int64, after *model.Cursor, size int32) (model.Page, error) {
+func (s *Service) ListMyReviews(ctx context.Context, buyerID int64, orderItemID *uuid.UUID, after *model.Cursor, size int32) (model.Page, error) {
 	size = pageSize(size)
 	at, id := cursorParams(after)
 	list, err := s.q(ctx).ListMyReviews(ctx, store.ListMyReviewsParams{BuyerID: buyerID, OrderItemID: orderItemID, AfterCreatedAt: at, AfterID: id, PageSize: size + 1})

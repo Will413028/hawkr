@@ -178,7 +178,7 @@ func (m *Module) ListOwnStoreReviews(ctx context.Context, storeID int64, f Filte
 	return m.read.ListOwnStoreReviews(ctx, storeID, f, after, size)
 }
 
-func (m *Module) ListMyReviews(ctx context.Context, buyerID, orderItemID int64, after *Cursor, size int32) (Page, error) {
+func (m *Module) ListMyReviews(ctx context.Context, buyerID int64, orderItemID *uuid.UUID, after *Cursor, size int32) (Page, error) {
 	return m.read.ListMyReviews(ctx, buyerID, orderItemID, after, size)
 }
 

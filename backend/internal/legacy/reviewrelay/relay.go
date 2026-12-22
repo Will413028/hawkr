@@ -132,7 +132,7 @@ func (w *Worker) reviewCreated(ctx context.Context, a ReviewCreatedArgs) error {
 		keys[i] = im.ObjectKey
 	}
 	return w.enqueuePublish(ctx, a.EventID, exchangeReview, "review.created", reviewCreated{
-		baseEvent: base(a.EventID, a.Occurred, "REVIEW_CREATED"), OrderNo: r.OrderNo, OrderItemID: r.OrderItemID, StoreID: r.StoreID,
+		baseEvent: base(a.EventID, a.Occurred, "REVIEW_CREATED"), OrderNo: r.OrderNo, StoreID: r.StoreID,
 		BuyerID: r.BuyerID, Rating: int32(r.Rating), //nolint:gosec // rating 由 reviews_rating_check 保證 1 到 5
 		Content: r.Content, ImageKeys: keys,
 		CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339), AvgRating: st.Average, TotalCount: st.Count,

@@ -303,6 +303,8 @@ func TestSocialProductsVerifiesCatalogProductAndStoreOwnership(t *testing.T) {
 	}
 }
 
+func reviewItemID(n int) uuid.UUID { return uuid.UUID{15: byte(n)} }
+
 func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -315,22 +317,22 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 
 	f.orders.byNo["ORD-1"] = review.OrderForReview{
 		OrderNo: "ORD-1", BuyerID: b1, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-		Items: []review.OrderItem{{OrderItemID: 1, ProductID: prod.ID, SkuName: "預設", Price: 120}},
+		Items: []review.OrderItem{{OrderItemID: reviewItemID(1), ProductID: prod.ID, SkuName: "預設", Price: 120}},
 	}
 	f.orders.byNo["ORD-2"] = review.OrderForReview{
 		OrderNo: "ORD-2", BuyerID: b2, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-		Items: []review.OrderItem{{OrderItemID: 2, ProductID: prod.ID, SkuName: "預設", Price: 120}},
+		Items: []review.OrderItem{{OrderItemID: reviewItemID(2), ProductID: prod.ID, SkuName: "預設", Price: 120}},
 	}
 	f.orders.byNo["ORD-MISSING"] = review.OrderForReview{
 		OrderNo: "ORD-MISSING", BuyerID: b2, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-		Items: []review.OrderItem{{OrderItemID: 3, ProductID: uuid.NewV7(), SkuName: "預設", Price: 120}},
+		Items: []review.OrderItem{{OrderItemID: reviewItemID(3), ProductID: uuid.NewV7(), SkuName: "預設", Price: 120}},
 	}
 
-	r1, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b1, OrderNo: "ORD-1", OrderItemID: 1, Rating: 5, Content: "很棒"})
+	r1, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b1, OrderNo: "ORD-1", OrderItemID: reviewItemID(1), Rating: 5, Content: "很棒"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b2, OrderNo: "ORD-2", OrderItemID: 2, Rating: 4, Content: "不錯"}); err != nil {
+	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b2, OrderNo: "ORD-2", OrderItemID: reviewItemID(2), Rating: 4, Content: "不錯"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -374,7 +376,7 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 		t.Fatalf("Restore 後評分應為 (4.5, 2)：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
 	}
 
-	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b2, OrderNo: "ORD-MISSING", OrderItemID: 3, Rating: 5, Content: "不存在商品"}); err != nil {
+	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b2, OrderNo: "ORD-MISSING", OrderItemID: reviewItemID(3), Rating: 5, Content: "不存在商品"}); err != nil {
 		t.Fatalf("商品不存在不影響評價：%v", err)
 	}
 	var cnt int64
@@ -417,11 +419,11 @@ func TestReviewRatingProjectionConvergesAfterConcurrentSubmits(t *testing.T) {
 
 	f.orders.byNo["CONC-1"] = review.OrderForReview{
 		OrderNo: "CONC-1", BuyerID: b1, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-		Items: []review.OrderItem{{OrderItemID: 11, ProductID: prod.ID, SkuName: "預設", Price: 120}},
+		Items: []review.OrderItem{{OrderItemID: reviewItemID(11), ProductID: prod.ID, SkuName: "預設", Price: 120}},
 	}
 	f.orders.byNo["CONC-2"] = review.OrderForReview{
 		OrderNo: "CONC-2", BuyerID: b2, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-		Items: []review.OrderItem{{OrderItemID: 12, ProductID: prod.ID, SkuName: "預設", Price: 120}},
+		Items: []review.OrderItem{{OrderItemID: reviewItemID(12), ProductID: prod.ID, SkuName: "預設", Price: 120}},
 	}
 
 	start := make(chan struct{})
@@ -430,11 +432,11 @@ func TestReviewRatingProjectionConvergesAfterConcurrentSubmits(t *testing.T) {
 	for _, tc := range []struct {
 		buyerID int64
 		orderNo string
-		itemID  int64
+		itemID  uuid.UUID
 		rating  int
 	}{
-		{b1, "CONC-1", 11, 5},
-		{b2, "CONC-2", 12, 3},
+		{b1, "CONC-1", reviewItemID(11), 5},
+		{b2, "CONC-2", reviewItemID(12), 3},
 	} {
 		wg.Add(1)
 		go func() {
@@ -480,10 +482,10 @@ func TestRatingProjectionIsSerializedByCatalogLockAgainstStaleLeaseOwner(t *test
 	}{{"LEASE-1", b1}, {"LEASE-2", b2}} {
 		f.orders.byNo[o.no] = review.OrderForReview{
 			OrderNo: o.no, BuyerID: o.buyer, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-			Items: []review.OrderItem{{OrderItemID: int64(21 + i), ProductID: prod.ID, SkuName: "預設", Price: 120}},
+			Items: []review.OrderItem{{OrderItemID: reviewItemID(21 + i), ProductID: prod.ID, SkuName: "預設", Price: 120}},
 		}
 	}
-	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b1, OrderNo: "LEASE-1", OrderItemID: 21, Rating: 5, Content: "第一則"}); err != nil {
+	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b1, OrderNo: "LEASE-1", OrderItemID: reviewItemID(21), Rating: 5, Content: "第一則"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -492,7 +494,7 @@ func TestRatingProjectionIsSerializedByCatalogLockAgainstStaleLeaseOwner(t *test
 	go func() { aDone <- f.review.RunRatingProjection(ctx) }()
 	<-f.gate.firstSetEntered
 
-	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b2, OrderNo: "LEASE-2", OrderItemID: 22, Rating: 1, Content: "第二則"}); err != nil {
+	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b2, OrderNo: "LEASE-2", OrderItemID: reviewItemID(22), Rating: 1, Content: "第二則"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.d.Pool().Exec(ctx, `UPDATE review.rating_recompute_queue SET claimed_until = '2000-01-01'`); err != nil {

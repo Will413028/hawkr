@@ -127,7 +127,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 		id := s.d.NewID()
 		row, err := q.InsertReview(ctx, store.InsertReviewParams{
 			ID: id, OrderNo: order.OrderNo, OrderItemID: item.OrderItemID, BuyerID: in.BuyerID, StoreID: order.StoreID, ProductID: item.ProductID,
-			Rating: rating, Content: optional(content), SkuName: item.SkuName, ItemImageKey: optional(item.ImageKey), Price: item.Price, Currency: orderStore.Currency, CreatedAt: now,
+			Rating: rating, Content: optional(content), SkuName: item.SkuName, Price: item.Price, Currency: orderStore.Currency, CreatedAt: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return model.WithReason(apperr.AlreadyExists("the order item has already been reviewed"), model.ReasonAlreadyExists)
@@ -169,7 +169,7 @@ func (s *Service) checkSubmit(l uitext.Locale, in *model.SubmitInput) (string, i
 	if in.OrderNo == "" {
 		return "", 0, apperr.InvalidInputOn([]string{"OrderNo"}, "%s", text.ReviewOrderRequired(l))
 	}
-	if in.OrderItemID <= 0 {
+	if in.OrderItemID == uuid.Nil() {
 		return "", 0, apperr.InvalidInputOn([]string{"OrderItemID"}, "%s", text.ReviewOrderItemInvalid(l))
 	}
 	if in.Rating < model.MinRating || in.Rating > model.MaxRating {
@@ -206,7 +206,7 @@ func (s *Service) checkSubmit(l uitext.Locale, in *model.SubmitInput) (string, i
 	return content, int16(in.Rating), nil
 }
 
-func findItem(items []model.OrderItem, id int64) (model.OrderItem, bool) {
+func findItem(items []model.OrderItem, id uuid.UUID) (model.OrderItem, bool) {
 	for _, it := range items {
 		if it.OrderItemID == id {
 			return it, true

@@ -13,7 +13,7 @@ import (
 )
 
 const getPublicReviewAnonymous = `-- name: GetPublicReviewAnonymous :one
-SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.item_image_key, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
+SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.id = $1
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
@@ -32,7 +32,6 @@ func (q *Queries) GetPublicReviewAnonymous(ctx context.Context, id uuid.UUID) (R
 		&i.Rating,
 		&i.Content,
 		&i.SkuName,
-		&i.ItemImageKey,
 		&i.Price,
 		&i.CreatedAt,
 		&i.ReplyContent,
@@ -43,7 +42,7 @@ func (q *Queries) GetPublicReviewAnonymous(ctx context.Context, id uuid.UUID) (R
 }
 
 const getPublicReviewForViewer = `-- name: GetPublicReviewForViewer :one
-SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.item_image_key, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
+SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.id = $1
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
@@ -74,7 +73,6 @@ func (q *Queries) GetPublicReviewForViewer(ctx context.Context, arg GetPublicRev
 		&i.Rating,
 		&i.Content,
 		&i.SkuName,
-		&i.ItemImageKey,
 		&i.Price,
 		&i.CreatedAt,
 		&i.ReplyContent,
@@ -85,7 +83,7 @@ func (q *Queries) GetPublicReviewForViewer(ctx context.Context, arg GetPublicRev
 }
 
 const listProductReviewsAnonymous = `-- name: ListProductReviewsAnonymous :many
-SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.item_image_key, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
+SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.product_id = $1
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
@@ -131,7 +129,6 @@ func (q *Queries) ListProductReviewsAnonymous(ctx context.Context, arg ListProdu
 			&i.Rating,
 			&i.Content,
 			&i.SkuName,
-			&i.ItemImageKey,
 			&i.Price,
 			&i.CreatedAt,
 			&i.ReplyContent,
@@ -149,7 +146,7 @@ func (q *Queries) ListProductReviewsAnonymous(ctx context.Context, arg ListProdu
 }
 
 const listProductReviewsForViewer = `-- name: ListProductReviewsForViewer :many
-SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.item_image_key, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
+SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.product_id = $1
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
@@ -204,7 +201,6 @@ func (q *Queries) ListProductReviewsForViewer(ctx context.Context, arg ListProdu
 			&i.Rating,
 			&i.Content,
 			&i.SkuName,
-			&i.ItemImageKey,
 			&i.Price,
 			&i.CreatedAt,
 			&i.ReplyContent,
@@ -222,7 +218,7 @@ func (q *Queries) ListProductReviewsForViewer(ctx context.Context, arg ListProdu
 }
 
 const listStoreReviewsAnonymous = `-- name: ListStoreReviewsAnonymous :many
-SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.item_image_key, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
+SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.store_id = $1
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
@@ -268,7 +264,6 @@ func (q *Queries) ListStoreReviewsAnonymous(ctx context.Context, arg ListStoreRe
 			&i.Rating,
 			&i.Content,
 			&i.SkuName,
-			&i.ItemImageKey,
 			&i.Price,
 			&i.CreatedAt,
 			&i.ReplyContent,
@@ -286,7 +281,7 @@ func (q *Queries) ListStoreReviewsAnonymous(ctx context.Context, arg ListStoreRe
 }
 
 const listStoreReviewsForViewer = `-- name: ListStoreReviewsForViewer :many
-SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.item_image_key, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
+SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.store_id = $1
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
@@ -341,7 +336,6 @@ func (q *Queries) ListStoreReviewsForViewer(ctx context.Context, arg ListStoreRe
 			&i.Rating,
 			&i.Content,
 			&i.SkuName,
-			&i.ItemImageKey,
 			&i.Price,
 			&i.CreatedAt,
 			&i.ReplyContent,

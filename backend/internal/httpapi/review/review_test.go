@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -52,7 +53,7 @@ type fakeReads struct {
 	viewer  int64
 	id      int64
 	filter  review.Filter
-	item    int64
+	item    *uuid.UUID
 	after   *review.Cursor
 	size    int32
 	gotID   uuid.UUID
@@ -83,7 +84,7 @@ func (f *fakeReads) ListOwnStoreReviews(_ context.Context, storeID int64, flt re
 	return f.rec("ListOwnStoreReviews", storeID, 0, flt, after, size)
 }
 
-func (f *fakeReads) ListMyReviews(_ context.Context, buyerID, orderItemID int64, after *review.Cursor, size int32) (review.Page, error) {
+func (f *fakeReads) ListMyReviews(_ context.Context, buyerID int64, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error) {
 	f.item = orderItemID
 	return f.rec("ListMyReviews", buyerID, 0, review.Filter{}, after, size)
 }
@@ -154,6 +155,28 @@ func (f *fakeBuyers) BatchDisplay(_ context.Context, ids []int64) ([]buyer.Displ
 	return f.displays, nil
 }
 
+type fakeProducts struct {
+	covers   map[uuid.UUID]string
+	err      error
+	batches  [][]uuid.UUID
+	inactive []bool
+	hidden   map[uuid.UUID]bool
+}
+
+func (f *fakeProducts) ProductCards(_ context.Context, _ time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]catalog.ProductCard, error) {
+	f.batches = append(f.batches, slices.Clone(ids))
+	f.inactive = append(f.inactive, includeInactive)
+	out := map[uuid.UUID]catalog.ProductCard{}
+	for _, id := range ids {
+		if cover, ok := f.covers[id]; ok {
+			out[id] = catalog.ProductCard{ProductSummary: catalog.ProductSummary{ID: id, CoverKey: cover}, Visible: !f.hidden[id]}
+		}
+	}
+	return out, f.err
+}
+
+var orderItem501 = uuid.UUID{15: 0x51}
+
 type fakeStores struct {
 	own  *seller.Store
 	byID map[int64]seller.Store
@@ -216,6 +239,7 @@ type env struct {
 	reads  *fakeReads
 	writes *fakeWrites
 	buyers *fakeBuyers
+	goods  *fakeProducts
 	public *Public
 	app    *App
 }
@@ -239,12 +263,12 @@ func testReasonOf(err error) review.Reason {
 
 func newEnv(t *testing.T, store *seller.Store) *env {
 	t.Helper()
-	e := &env{reads: &fakeReads{}, writes: &fakeWrites{}, buyers: &fakeBuyers{}}
+	e := &env{reads: &fakeReads{}, writes: &fakeWrites{}, buyers: &fakeBuyers{}, goods: &fakeProducts{covers: map[uuid.UUID]string{pidU(31): "items/sku.jpg"}}}
 	var err error
-	if e.public, err = NewPublic(e.reads, e.buyers, images(t), slog.New(slog.DiscardHandler)); err != nil {
+	if e.public, err = NewPublic(e.reads, e.buyers, e.goods, images(t), slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)
 	}
-	if e.app, err = NewApp(e.reads, e.writes, e.buyers, fakeStores{own: store}, images(t), slog.New(slog.DiscardHandler)); err != nil {
+	if e.app, err = NewApp(e.reads, e.writes, e.buyers, fakeStores{own: store}, e.goods, images(t), slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)
 	}
 	e.app.reasonOf = testReasonOf
@@ -252,11 +276,10 @@ func newEnv(t *testing.T, store *seller.Store) *env {
 }
 
 func sampleReview(id byte) review.Review {
-	key := "items/sku.jpg"
 	return review.Review{
-		ID: uuid.UUID{id}, OrderNo: "ORD-1", OrderItemID: 501, BuyerID: 80, StoreID: 11, ProductID: pidU(31), Rating: 4, Content: "好吃",
+		ID: uuid.UUID{id}, OrderNo: "ORD-1", OrderItemID: orderItem501, BuyerID: 80, StoreID: 11, ProductID: pidU(31), Rating: 4, Content: "好吃",
 		Images:  []review.Image{{AssetID: uuid.UUID{0xa1}, ObjectKey: "reviews/a1.jpg"}, {AssetID: uuid.UUID{0xa2}, ObjectKey: "reviews/a2.jpg"}},
-		SkuName: "大份", ItemImageKey: &key, Price: 250, Currency: "USD", CreatedAt: at,
+		SkuName: "大份", Price: 250, Currency: "USD", CreatedAt: at,
 		Reply: &review.Reply{Content: "謝謝", RepliedAt: at.Add(time.Hour)},
 	}
 }
@@ -300,7 +323,8 @@ func TestListProductReviewsMapsEveryFieldAndHidesOrderDetailsInThePublicView(t *
 func TestReviewWithoutReplyAnItemImageOrAuthorDisplayLeavesThoseFieldsUnset(t *testing.T) {
 	e := newEnv(t, nil)
 	r := sampleReview(1)
-	r.Reply, r.ItemImageKey = nil, nil
+	r.Reply = nil
+	delete(e.goods.covers, pidU(31))
 	e.reads.page = review.Page{Reviews: []review.Review{r}}
 	e.buyers.displays = []buyer.Display{{BuyerID: 80, Deleted: true}}
 	resp, err := e.public.ListStoreReviews(context.Background(), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: "11"}))
@@ -310,6 +334,52 @@ func TestReviewWithoutReplyAnItemImageOrAuthorDisplayLeavesThoseFieldsUnset(t *t
 	got := resp.Msg.GetReviews()[0]
 	if got.Reply != nil || got.ItemImage != nil || got.GetAuthor().Name != nil || got.GetAuthor().GetAvatar() != nil {
 		t.Errorf("沒有的欄位不設：%v", got)
+	}
+}
+
+func TestReviewItemImagesAreTheCurrentCatalogCoversReadOncePerPage(t *testing.T) {
+	e := newEnv(t, nil)
+	first, second, third, fourth := sampleReview(1), sampleReview(2), sampleReview(3), sampleReview(4)
+	second.ProductID, fourth.ProductID, third.ProductID = pidU(32), pidU(33), pidU(31)
+	e.goods.covers = map[uuid.UUID]string{pidU(31): "covers/now-31.jpg", pidU(32): "covers/now-32.jpg", pidU(33): ""}
+	e.reads.page = review.Page{Reviews: []review.Review{first, second, third, fourth}}
+	resp, err := e.public.ListStoreReviews(context.Background(), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: "11"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := resp.Msg.GetReviews()
+	for i, want := range []string{"covers/now-31.jpg", "covers/now-32.jpg", "covers/now-31.jpg"} {
+		if uri := got[i].GetItemImage().GetUriTemplate(); uri != "https://media.example.test/i/{preset}/"+want {
+			t.Errorf("第 %d 則的商品圖 = %q，要是 %s", i, uri, want)
+		}
+	}
+	if got[3].ItemImage != nil {
+		t.Errorf("商品沒有圖時不帶欄位：%v", got[3].ItemImage)
+	}
+	if len(e.goods.batches) != 1 || !slices.Equal(e.goods.batches[0], []uuid.UUID{pidU(31), pidU(32), pidU(33)}) || !e.goods.inactive[0] {
+		t.Errorf("同一頁一次查完、商品不重複、含已封存：%v %v", e.goods.batches, e.goods.inactive)
+	}
+}
+
+func TestReviewItemImageIsLeftOutWhenBuyersCannotSeeTheProduct(t *testing.T) {
+	e := newEnv(t, nil)
+	e.goods.hidden = map[uuid.UUID]bool{pidU(31): true}
+	e.reads.page = review.Page{Reviews: []review.Review{sampleReview(1)}}
+	resp, err := e.public.ListStoreReviews(context.Background(), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: "11"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resp.Msg.GetReviews()[0]; got.ItemImage != nil {
+		t.Errorf("買家看不到的商品不帶圖：%v", got.ItemImage)
+	}
+}
+
+func TestReviewReadsFailWhenTheCatalogReadFails(t *testing.T) {
+	e := newEnv(t, nil)
+	e.goods.err = errors.New("boom")
+	e.reads.page = review.Page{Reviews: []review.Review{sampleReview(1)}}
+	if _, err := e.public.ListStoreReviews(context.Background(), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: "11"})); !errors.Is(err, e.goods.err) {
+		t.Fatalf("catalog 讀取失敗要回錯誤：%v", err)
 	}
 }
 
@@ -532,7 +602,7 @@ func TestReplyReviewActsAsTheCallersCurrentStoreAndReturnsTheStoreView(t *testin
 	if e.writes.reply.Store.StoreID != callerStoreID || e.writes.reply.ReviewID != (uuid.UUID{1}) || e.writes.reply.Content != "謝謝" {
 		t.Errorf("店家身分取自呼叫者此刻的店：%+v", e.writes.reply)
 	}
-	if resp.Msg.GetReview().GetOrderNo() != "ORD-1" || resp.Msg.GetReview().GetOrderItemId() != "501" {
+	if resp.Msg.GetReview().GetOrderNo() != "ORD-1" || resp.Msg.GetReview().GetOrderItemId() != orderItem501.String() {
 		t.Errorf("店家視圖帶訂單資訊：%v", resp.Msg.GetReview())
 	}
 }
@@ -612,7 +682,7 @@ func TestReplyReviewIsCheckedAgainstTheModulesMarketingCapability(t *testing.T) 
 	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{MeasureID: uuid.NewV7()})
 	suspended.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
 	wantBlocked := seller.Authorize(*suspended, declared.capability) != nil
-	h, err := NewApp(&fakeReads{one: sampleReview(1)}, moduleWrites{&review.Module{}}, &fakeBuyers{}, fakeStores{own: suspended}, images(t), slog.New(slog.DiscardHandler))
+	h, err := NewApp(&fakeReads{one: sampleReview(1)}, moduleWrites{&review.Module{}}, &fakeBuyers{}, fakeStores{own: suspended}, &fakeProducts{}, images(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -644,7 +714,7 @@ func TestReplyReviewOfAnActiveStorePassesTheModulesCapabilityCheck(t *testing.T)
 	st.Status = seller.Active
 	st.Sanctions = seller.NoSanctions()
 	st.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
-	h, err := NewApp(&fakeReads{one: sampleReview(1)}, moduleWrites{&review.Module{}}, &fakeBuyers{}, fakeStores{own: st}, images(t), slog.New(slog.DiscardHandler))
+	h, err := NewApp(&fakeReads{one: sampleReview(1)}, moduleWrites{&review.Module{}}, &fakeBuyers{}, fakeStores{own: st}, &fakeProducts{}, images(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -653,15 +723,32 @@ func TestReplyReviewOfAnActiveStorePassesTheModulesCapabilityCheck(t *testing.T)
 	}
 }
 
+func TestSavedReviewsAreReturnedWithoutAnImageWhenTheCatalogReadFails(t *testing.T) {
+	e := newEnv(t, &seller.Store{StoreID: callerStoreID, AccountID: callerAccount})
+	e.goods.err = errors.New("boom")
+	e.reads.one, e.writes.review = sampleReview(1), sampleReview(1)
+	created, err := e.app.CreateReview(signedIn(), connect.NewRequest(&pb.CreateReviewRequest{OrderNo: "ORD-1", OrderItemId: orderItem501.String(), Rating: 4}))
+	if err != nil {
+		t.Fatalf("評價已存下，讀不到商品圖不能回失敗：%v", err)
+	}
+	if created.Msg.GetReview().GetId() != sampleReview(1).ID.String() || created.Msg.GetReview().ItemImage != nil {
+		t.Errorf("回應 = %v", created.Msg.GetReview())
+	}
+	replied, err := e.app.ReplyReview(signedIn(), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "謝謝"}))
+	if err != nil || replied.Msg.GetReview().ItemImage != nil {
+		t.Fatalf("回覆已存下，讀不到商品圖不能回失敗：%v %v", replied, err)
+	}
+}
+
 func TestCreateReviewActsAsTheCallersBuyerAndReturnsTheAuthorView(t *testing.T) {
 	e := newEnv(t, nil)
 	e.writes.review = sampleReview(1)
-	req := &pb.CreateReviewRequest{OrderNo: "ORD-1", OrderItemId: "501", Rating: 4, Content: "好吃", ImageStagedTokens: []string{"t1", "t2"}}
+	req := &pb.CreateReviewRequest{OrderNo: "ORD-1", OrderItemId: orderItem501.String(), Rating: 4, Content: "好吃", ImageStagedTokens: []string{"t1", "t2"}}
 	resp, err := e.app.CreateReview(signedIn(), connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := review.SubmitInput{BuyerID: callerBuyer, OrderNo: "ORD-1", OrderItemID: 501, Rating: 4, Content: "好吃", StagedTokens: []string{"t1", "t2"}}
+	want := review.SubmitInput{BuyerID: callerBuyer, OrderNo: "ORD-1", OrderItemID: orderItem501, Rating: 4, Content: "好吃", StagedTokens: []string{"t1", "t2"}}
 	if !slices.Equal(e.writes.submit.StagedTokens, want.StagedTokens) {
 		t.Errorf("staged tokens：%v", e.writes.submit.StagedTokens)
 	}
@@ -670,7 +757,7 @@ func TestCreateReviewActsAsTheCallersBuyerAndReturnsTheAuthorView(t *testing.T) 
 	if e.writes.submit.BuyerID != want.BuyerID || e.writes.submit.OrderNo != want.OrderNo || e.writes.submit.OrderItemID != want.OrderItemID || e.writes.submit.Rating != want.Rating || e.writes.submit.Content != want.Content {
 		t.Errorf("輸入：%+v", e.writes.submit)
 	}
-	if resp.Msg.GetReview().GetOrderNo() != "ORD-1" || resp.Msg.GetReview().GetOrderItemId() != "501" {
+	if resp.Msg.GetReview().GetOrderNo() != "ORD-1" || resp.Msg.GetReview().GetOrderItemId() != orderItem501.String() {
 		t.Errorf("作者的視圖帶訂單資訊：%v", resp.Msg.GetReview())
 	}
 	if _, err := e.app.CreateReview(signedIn(), connect.NewRequest(&pb.CreateReviewRequest{OrderNo: "ORD-1", OrderItemId: "x", Rating: 4})); codeOf(err) != connect.CodeInvalidArgument {
@@ -695,7 +782,7 @@ func TestCreateReviewMapsModuleReasonsToTheContractReasons(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			e := newEnv(t, nil)
 			e.writes.err = c.err
-			_, err := e.app.CreateReview(signedIn(), connect.NewRequest(&pb.CreateReviewRequest{OrderNo: "ORD-1", OrderItemId: "501", Rating: 4}))
+			_, err := e.app.CreateReview(signedIn(), connect.NewRequest(&pb.CreateReviewRequest{OrderNo: "ORD-1", OrderItemId: orderItem501.String(), Rating: 4}))
 			if codeOf(err) != c.code || reasonOf(err) != c.reason {
 				t.Errorf("code=%v reason=%q，預期 %v %q", codeOf(err), reasonOf(err), c.code, c.reason)
 			}
@@ -735,13 +822,13 @@ func TestListMyReviewsFiltersByOrderItemAndScopesTheToken(t *testing.T) {
 	e := newEnv(t, nil)
 	next := review.Cursor{CreatedAt: at, ID: uuid.UUID{9}}
 	e.reads.page = review.Page{Reviews: []review.Review{sampleReview(1)}, Next: &next}
-	item := "501"
+	item := orderItem501.String()
 	resp, err := e.app.ListMyReviews(signedIn(), connect.NewRequest(&pb.ListMyReviewsRequest{OrderItemId: &item, PageSize: 5}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.reads.id != callerBuyer || e.reads.item != 501 || e.reads.size != 5 {
-		t.Errorf("買家 %d 訂單項目 %d size %d", e.reads.id, e.reads.item, e.reads.size)
+	if e.reads.id != callerBuyer || e.reads.item == nil || *e.reads.item != orderItem501 || e.reads.size != 5 {
+		t.Errorf("買家 %d 訂單項目 %v size %d", e.reads.id, e.reads.item, e.reads.size)
 	}
 	if resp.Msg.GetReviews()[0].GetOrderNo() != "ORD-1" {
 		t.Error("作者的視圖帶訂單資訊")
@@ -750,12 +837,12 @@ func TestListMyReviewsFiltersByOrderItemAndScopesTheToken(t *testing.T) {
 	if token == "" {
 		t.Fatal("有下一頁要帶 token")
 	}
-	other := "502"
+	other := (uuid.UUID{15: 0x52}).String()
 	if _, err := e.app.ListMyReviews(signedIn(), connect.NewRequest(&pb.ListMyReviewsRequest{OrderItemId: &other, PageToken: token})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("換了 order_item_id 不能沿用 token：%v", err)
 	}
-	if _, err := e.app.ListMyReviews(signedIn(), connect.NewRequest(&pb.ListMyReviewsRequest{})); err != nil || e.reads.item != 0 {
-		t.Errorf("不帶篩選是全部：%v item=%d", err, e.reads.item)
+	if _, err := e.app.ListMyReviews(signedIn(), connect.NewRequest(&pb.ListMyReviewsRequest{})); err != nil || e.reads.item != nil {
+		t.Errorf("不帶篩選是全部：%v item=%v", err, e.reads.item)
 	}
 	bad := "x"
 	if _, err := e.app.ListMyReviews(signedIn(), connect.NewRequest(&pb.ListMyReviewsRequest{OrderItemId: &bad})); codeOf(err) != connect.CodeInvalidArgument {
@@ -808,7 +895,7 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 		if err := checkDeclarations(short, svc); err == nil {
 			t.Errorf("缺 %s 的宣告卻通過了檢查", procedure)
 		}
-		if _, err := newApp(short, &fakeReads{}, &fakeWrites{}, &fakeBuyers{}, fakeStores{}, images(t), slog.New(slog.DiscardHandler)); err == nil {
+		if _, err := newApp(short, &fakeReads{}, &fakeWrites{}, &fakeBuyers{}, fakeStores{}, &fakeProducts{}, images(t), slog.New(slog.DiscardHandler)); err == nil {
 			t.Errorf("缺 %s 的宣告表要不能啟動", procedure)
 		}
 	}
@@ -837,13 +924,16 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 
 func TestConstructorsRequireTheirDependencies(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
-	if _, err := NewPublic(&fakeReads{}, &fakeBuyers{}, images(t), nil); err == nil {
+	if _, err := NewPublic(&fakeReads{}, &fakeBuyers{}, &fakeProducts{}, images(t), nil); err == nil {
 		t.Error("Public 需要 logger")
 	}
-	if _, err := NewPublic(&fakeReads{}, nil, images(t), log); err == nil {
+	if _, err := NewPublic(&fakeReads{}, nil, &fakeProducts{}, images(t), log); err == nil {
 		t.Error("Public 需要 Buyers")
 	}
-	if _, err := NewApp(&fakeReads{}, &fakeWrites{}, &fakeBuyers{}, nil, images(t), log); err == nil {
+	if _, err := NewPublic(&fakeReads{}, &fakeBuyers{}, nil, images(t), log); err == nil {
+		t.Error("Public 需要 Products")
+	}
+	if _, err := NewApp(&fakeReads{}, &fakeWrites{}, &fakeBuyers{}, nil, &fakeProducts{}, images(t), log); err == nil {
 		t.Error("App 需要 Stores")
 	}
 }

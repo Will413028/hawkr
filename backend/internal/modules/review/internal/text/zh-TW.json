@@ -39,7 +39,7 @@
     },
     "review.order_item_invalid": {
       "message": "訂單項目不合法",
-      "description": "order_item_id 不是正整數。"
+      "description": "order_item_id 不是有效的 ID。"
     },
     "review.order_not_found": {
       "message": "找不到這筆訂單",

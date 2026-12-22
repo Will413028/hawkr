@@ -70,14 +70,13 @@ type ReviewRatingRecomputeQueue struct {
 type ReviewReview struct {
 	ID           uuid.UUID
 	OrderNo      string
-	OrderItemID  int64
+	OrderItemID  uuid.UUID
 	BuyerID      int64
 	StoreID      int64
 	ProductID    uuid.UUID
 	Rating       int16
 	Content      *string
 	SkuName      string
-	ItemImageKey *string
 	Price        int64
 	CreatedAt    time.Time
 	ReplyContent *string

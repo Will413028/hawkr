@@ -82,7 +82,7 @@ var (
 func newFixture() (*Worker, *fakeReviews) {
 	r := &fakeReviews{
 		review: review.Review{
-			ID: reviewID, OrderNo: "O1", OrderItemID: 11, BuyerID: 301, StoreID: 91, ProductID: product700, Rating: 5, Content: "很甜",
+			ID: reviewID, OrderNo: "O1", OrderItemID: uuid.UUID{15: 11}, BuyerID: 301, StoreID: 91, ProductID: product700, Rating: 5, Content: "很甜",
 			Images: []review.Image{{AssetID: uuid.MustParse("01990000-0000-7000-8000-0000000000b1"), ObjectKey: "review/1.jpg"}, {AssetID: uuid.MustParse("01990000-0000-7000-8000-0000000000b2"), ObjectKey: "review/2.jpg"}}, CreatedAt: createdAt,
 		},
 		store: map[int64]review.StoreStats{91: {Count: 120, Average: 4.8}},
@@ -148,7 +148,7 @@ func TestReviewCreatedPayload(t *testing.T) {
 	m := body(t, got[0])
 	want := map[string]any{
 		"event_id": eventID.String(), "event_type": "REVIEW_CREATED", "version": "1.0", "timestamp": wireTimestamp, "source": "review-service",
-		"review_id": float64(0), "order_no": "O1", "order_item_id": float64(11), "store_id": float64(91),
+		"review_id": float64(0), "order_no": "O1", "order_item_id": float64(0), "store_id": float64(91),
 		"buyer_id": float64(301), "rating": float64(5), "content": "很甜", "image_keys": []any{"review/1.jpg", "review/2.jpg"},
 		"created_at": "2026-11-20T01:00:00Z", "avg_rating": 4.8, "total_count": float64(120),
 	}

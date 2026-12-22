@@ -25,12 +25,12 @@ type App struct {
 
 var _ reviewv1alpha1connect.ReviewAppServiceHandler = (*App)(nil)
 
-func NewApp(reads Reads, writes Writes, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
-	return newApp(declarations, reads, writes, buyers, stores, images, log)
+func NewApp(reads Reads, writes Writes, buyers Buyers, stores Stores, products Products, images rpc.Images, log *slog.Logger) (*App, error) {
+	return newApp(declarations, reads, writes, buyers, stores, products, images, log)
 }
 
-func newApp(table map[string]declaration, reads Reads, writes Writes, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
-	p, err := newPresenter(buyers, images, log)
+func newApp(table map[string]declaration, reads Reads, writes Writes, buyers Buyers, stores Stores, products Products, images rpc.Images, log *slog.Logger) (*App, error) {
+	p, err := newPresenter(buyers, products, images, log)
 	if err != nil {
 		return nil, err
 	}
@@ -118,16 +118,16 @@ func (h *App) ReplyReview(ctx context.Context, req *connect.Request[pb.ReplyRevi
 	if err != nil {
 		return nil, h.failure(err)
 	}
-	reviews, err := h.toReviews(ctx, []review.Review{r}, true, 0)
+	saved, err := h.toWrittenReview(ctx, r, 0)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.ReplyReviewResponse{Review: reviews[0]}), nil
+	return connect.NewResponse(&pb.ReplyReviewResponse{Review: saved}), nil
 }
 
 func (h *App) CreateReview(ctx context.Context, req *connect.Request[pb.CreateReviewRequest]) (*connect.Response[pb.CreateReviewResponse], error) {
 	msg := req.Msg
-	itemID, err := rpc.ParseID("order_item_id", msg.GetOrderItemId())
+	itemID, err := rpc.ParseUUID("order_item_id", msg.GetOrderItemId())
 	if err != nil {
 		return nil, err
 	}
@@ -142,27 +142,29 @@ func (h *App) CreateReview(ctx context.Context, req *connect.Request[pb.CreateRe
 	if err != nil {
 		return nil, h.failure(err)
 	}
-	reviews, err := h.toReviews(ctx, []review.Review{r}, true, buyerID)
+	saved, err := h.toWrittenReview(ctx, r, buyerID)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.CreateReviewResponse{Review: reviews[0]}), nil
+	return connect.NewResponse(&pb.CreateReviewResponse{Review: saved}), nil
 }
 
 func (h *App) ListMyReviews(ctx context.Context, req *connect.Request[pb.ListMyReviewsRequest]) (*connect.Response[pb.ListMyReviewsResponse], error) {
 	msg := req.Msg
-	var itemID int64
+	var itemID *uuid.UUID
+	var itemScope string
 	if msg.OrderItemId != nil {
-		var err error
-		if itemID, err = rpc.ParseID("order_item_id", msg.GetOrderItemId()); err != nil {
+		id, err := rpc.ParseUUID("order_item_id", msg.GetOrderItemId())
+		if err != nil {
 			return nil, err
 		}
+		itemID, itemScope = &id, id.String()
 	}
 	buyerID, err := h.buyerID(ctx)
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(reviewv1alpha1connect.ReviewAppServiceListMyReviewsProcedure, rpc.FormatID(buyerID), rpc.FormatID(itemID))
+	scope := rpc.FilterScope(reviewv1alpha1connect.ReviewAppServiceListMyReviewsProcedure, rpc.FormatID(buyerID), itemScope)
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

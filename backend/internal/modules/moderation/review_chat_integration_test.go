@@ -30,13 +30,14 @@ func (f *fixture) reviewBy(t *testing.T, b buyer.Profile, storeID int64, rating 
 	t.Helper()
 	n := f.next() + 1000
 	no := fmt.Sprintf("N%d", n)
+	itemID := uuid.NewV7()
 	f.orders.mu.Lock()
 	f.orders.byNo[no] = review.OrderForReview{
 		OrderNo: no, BuyerID: b.BuyerID, StoreID: storeID, Status: review.OrderStatusCompleted, CompletedAt: f.clock().Add(-24 * time.Hour),
-		Items: []review.OrderItem{{OrderItemID: n, ProductID: uuid.UUID{15: 77}, SkuName: "紅茶 100g", Price: 120, ImageKey: "order/img.jpg"}},
+		Items: []review.OrderItem{{OrderItemID: itemID, ProductID: uuid.UUID{15: 77}, SkuName: "紅茶 100g", Price: 120}},
 	}
 	f.orders.mu.Unlock()
-	r, err := f.review.Submit(context.Background(), review.SubmitInput{BuyerID: b.BuyerID, OrderNo: no, OrderItemID: n, Rating: rating, Content: content, StagedTokens: tokens})
+	r, err := f.review.Submit(context.Background(), review.SubmitInput{BuyerID: b.BuyerID, OrderNo: no, OrderItemID: itemID, Rating: rating, Content: content, StagedTokens: tokens})
 	if err != nil {
 		t.Fatal(err)
 	}

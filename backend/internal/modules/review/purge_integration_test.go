@@ -164,7 +164,7 @@ func TestPurgeLoopsOverBatches(t *testing.T) {
 	storeID := f.exposableStore(t)
 	b := f.newBuyer(t)
 	f.exec(t, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, sku_name, price, currency, created_at)
-		SELECT gen_random_uuid(), 'N' || n, 100000 + n, $1, $2, lpad(to_hex(700 + n % 3), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $3
+		SELECT gen_random_uuid(), 'N' || n, gen_random_uuid(), $1, $2, lpad(to_hex(700 + n % 3), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $3
 		FROM generate_series(1, 405) AS n`, b.BuyerID, storeID, f.clock())
 	f.requestDeletion(t, b)
 	if err := f.module.PurgeAuthor(context.Background(), b.BuyerID); err != nil {
@@ -223,7 +223,7 @@ func TestSweepPurgeReachesBuyersBeyondOneBatch(t *testing.T) {
 	f.exec(t, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
 		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', now(), now(), now() FROM generate_series(100000, $1::bigint) AS g`, last)
 	f.exec(t, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, sku_name, price, currency, created_at)
-		SELECT gen_random_uuid(), 'N' || g, g, g, $2, lpad(to_hex(700), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $3 FROM generate_series(100000, $1::bigint) AS g`, last, storeID, f.clock())
+		SELECT gen_random_uuid(), 'N' || g, gen_random_uuid(), g, $2, lpad(to_hex(700), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $3 FROM generate_series(100000, $1::bigint) AS g`, last, storeID, f.clock())
 	f.jobs.reset()
 	n, err := f.module.SweepPurge(ctx)
 	if err != nil || n != buyers {
@@ -254,7 +254,7 @@ func TestPurgeRequestsProductRatingRecomputePerProduct(t *testing.T) {
 	s1, s2 := f.exposableStore(t), f.exposableStore(t)
 	b := f.newBuyer(t)
 	f.exec(t, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, sku_name, price, currency, created_at)
-		SELECT gen_random_uuid(), 'N' || n, 100000 + n, $1, CASE WHEN n % 2 = 0 THEN $2::bigint ELSE $3::bigint END, lpad(to_hex(700 + n % 2), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $4
+		SELECT gen_random_uuid(), 'N' || n, gen_random_uuid(), $1, CASE WHEN n % 2 = 0 THEN $2::bigint ELSE $3::bigint END, lpad(to_hex(700 + n % 2), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $4
 		FROM generate_series(1, 250) AS n`, b.BuyerID, s1, s2, f.clock())
 	f.ratings.setCurrent(pid(700), 5, 125)
 	f.ratings.setCurrent(pid(701), 5, 125)
