@@ -58,6 +58,9 @@ overrides:
   # EXCEEDS-UPSTREAM: @opennextjs/cloudflare — exact 12.0.0 pin is vulnerable to GHSA-c6wh-w8c3-cv3g.
   # REMOVE-WHEN: requesters-demand >=14.0.6
   glob@12.0.0: 14.0.6
+  # EXCEEDS-UPSTREAM: jsdom — ^7.2.1 has no fixed 7.x release for GHSA-wp8c-jm64-5g84.
+  # REMOVE-WHEN: requesters-demand >=8.1.1
+  parse5@^7.0.0: 8.1.1
   # REMOVE-WHEN: requesters-demand >=2.1.6
   brace-expansion@^2.0.0: ^2.1.7
   # REMOVE-WHEN: requesters-demand >=3.1.8
