@@ -57,7 +57,7 @@ const STATUS_VALUE_BY_NAME: Record<string, string> = Object.fromEntries(
 	Object.entries(STATUS_NAME_BY_VALUE).map(([code, name]) => [name, code]),
 );
 
-export function denormalizeStatus(name: string): string {
+function denormalizeStatus(name: string): string {
 	if (!name.includes(",")) return STATUS_VALUE_BY_NAME[name] ?? name;
 	return name
 		.split(",")
@@ -744,9 +744,6 @@ export interface FetchOrdersParams {
 export interface OrderRepo {
 	fetchOrders(params?: FetchOrdersParams): Promise<OrderListResult>;
 	fetchOrder(orderNo: string, opts?: { view?: "seller" }): Promise<Order>;
-	fetchOrderStatusCounts(params?: {
-		signal?: AbortSignal;
-	}): Promise<OrderStatusCountsResult>;
 }
 
 export interface OrderRepoOptions {
@@ -761,8 +758,6 @@ export function createOrderRepo(
 	return {
 		fetchOrders: (params) => fetchOrdersWith(fetcher, root, params),
 		fetchOrder: (orderNo, opts) => fetchOrderWith(fetcher, root, orderNo, opts),
-		fetchOrderStatusCounts: (params) =>
-			fetchOrderStatusCountsWith(fetcher, root, params),
 	};
 }
 
@@ -849,40 +844,6 @@ async function fetchOrdersWith(
 export const fetchOrders: OrderRepo["fetchOrders"] = (params) =>
 	orderRepo.fetchOrders(params);
 
-export interface OrderStatusCountsResult {
-	countsByStatus: Record<string, number>;
-
-	total: number;
-}
-
-interface StatusCountsWire {
-	counts?: Array<{ status?: string | number; count?: string | number }>;
-	total?: string | number;
-}
-
-export const fetchOrderStatusCounts: OrderRepo["fetchOrderStatusCounts"] = (
-	params,
-) => orderRepo.fetchOrderStatusCounts(params);
-
-async function fetchOrderStatusCountsWith(
-	fetcher: RepoFetcher,
-	root: string,
-	params: { signal?: AbortSignal } = {},
-): Promise<OrderStatusCountsResult> {
-	const { signal } = params;
-	const env = await fetcher<StatusCountsWire>(`${root}/status_counts`, {
-		signal,
-	});
-	const wire = env.data ?? {};
-	const countsByStatus: Record<string, number> = {};
-	for (const row of wire.counts ?? []) {
-		const code = String(row.status ?? "");
-		if (!code) continue;
-		countsByStatus[code] = numberOrFallback(row.count, 0);
-	}
-	return { countsByStatus, total: numberOrFallback(wire.total, 0) };
-}
-
 export const fetchOrder: OrderRepo["fetchOrder"] = (orderNo, opts) =>
 	orderRepo.fetchOrder(orderNo, opts);
 
@@ -915,20 +876,6 @@ export async function createOrder(
 	};
 }
 
-export function canBuyerCancelOrder(
-	order: Pick<Order, "status"> | null | undefined,
-): boolean {
-	return order?.status === "pending_payment";
-}
-
-export async function cancelOrder(orderNo: string): Promise<boolean> {
-	const env = await authedFetch<{ success?: boolean }>(
-		`/app/orders/${encodeURIComponent(orderNo)}/cancellations`,
-		{ method: "POST" },
-	);
-	return env.data?.success === true || env.code === 0;
-}
-
 export interface SellerCancelResult {
 	orderNo: string;
 	refundAmount: string;
@@ -949,12 +896,4 @@ export async function cancelSellerOrder(
 		orderNo: String(data.orderNo ?? orderNo),
 		refundAmount: String(data.refundAmount ?? ""),
 	};
-}
-
-export async function confirmOrderReceipt(orderNo: string): Promise<boolean> {
-	const env = await authedFetch<{ success?: boolean }>(
-		`/app/orders/${encodeURIComponent(orderNo)}/confirm_receipt`,
-		{ method: "POST", throwOnHttpError: false },
-	);
-	return env.data?.success === true || env.code === 0;
 }

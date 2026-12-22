@@ -324,6 +324,24 @@
     "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH": {
       "message": "Push"
     },
+    "ordering.BuyerOrder.confirm_receipt_action": {
+      "message": "Confirm receipt"
+    },
+    "ordering.BuyerOrder.paid_banner": {
+      "message": "The seller is expected to ship before {time}."
+    },
+    "ordering.BuyerOrder.pay_action": {
+      "message": "Pay now"
+    },
+    "ordering.BuyerOrder.pending_payment_banner": {
+      "message": "Payment not completed. Pay before {time}, or the order is cancelled automatically."
+    },
+    "ordering.BuyerOrder.receipt_confirmed_banner": {
+      "message": "Receipt confirmed ({time}). The order will complete at {completion}."
+    },
+    "ordering.BuyerOrder.shipped_banner": {
+      "message": "Received your items? If you do not confirm, the order completes automatically at {time}."
+    },
     "ordering.Carrier.CARRIER_BLACK_CAT": {
       "message": "Black Cat"
     },

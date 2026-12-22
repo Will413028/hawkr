@@ -3,7 +3,6 @@ import {
 	formatTaipeiDate,
 	formatTaipeiDateTime,
 	formatTaipeiIsoDate,
-	formatTaipeiMonthDay,
 	formatTaipeiMonthDayTime,
 	formatTaipeiShortDate,
 	formatTaipeiTime,
@@ -157,17 +156,6 @@ describe("formatTaipeiMonthDayTime（MM/DD HH:mm）", () => {
 	});
 });
 
-describe("formatTaipeiMonthDay（M月D日）", () => {
-	it("不補零，對齊原本 zh-TW `{month:'short', day:'numeric'}` 的呈現", () => {
-		expect(formatTaipeiMonthDay(CROSS_MIDNIGHT_ISO)).toBe("7月31日");
-		expect(formatTaipeiMonthDay("2026-01-05T00:00:00Z")).toBe("1月5日");
-	});
-
-	it("無值回空字串", () => {
-		expect(formatTaipeiMonthDay(0)).toBe("");
-	});
-});
-
 describe("formatTaipeiShortDate（M/D，不補零）", () => {
 	it("跨日窗口取台北當日", () => {
 		expect(formatTaipeiShortDate(CROSS_MIDNIGHT_ISO)).toBe("7/31");
@@ -252,7 +240,6 @@ describe("反向驗證：四個輸出都與 runtime 時區脫鉤", () => {
 		expect(formatTaipeiDate(CROSS_MIDNIGHT_ISO)).toBe("2026/07/31");
 		expect(formatTaipeiDateTime(CROSS_MIDNIGHT_ISO)).toBe("2026/07/31 00:30");
 		expect(formatTaipeiMonthDayTime(CROSS_MIDNIGHT_ISO)).toBe("07/31 00:30");
-		expect(formatTaipeiMonthDay(CROSS_MIDNIGHT_ISO)).toBe("7月31日");
 		expect(formatTaipeiShortDate(CROSS_MIDNIGHT_ISO)).toBe("7/31");
 		expect(formatTaipeiTime(CROSS_MIDNIGHT_ISO)).toBe("00:30");
 	});

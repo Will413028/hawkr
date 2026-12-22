@@ -257,6 +257,12 @@ export type UiTextKey =
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_INBOX"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH"
+	| "ordering.BuyerOrder.confirm_receipt_action"
+	| "ordering.BuyerOrder.paid_banner"
+	| "ordering.BuyerOrder.pay_action"
+	| "ordering.BuyerOrder.pending_payment_banner"
+	| "ordering.BuyerOrder.receipt_confirmed_banner"
+	| "ordering.BuyerOrder.shipped_banner"
 	| "ordering.Carrier.CARRIER_BLACK_CAT"
 	| "ordering.Carrier.CARRIER_CHUNGHWA_POST"
 	| "ordering.Carrier.CARRIER_ECAN"
@@ -1196,6 +1202,30 @@ export function notificationNotificationChannel(v: NotificationChannel): UiMessa
 	const key = NOTIFICATION_NOTIFICATION_CHANNEL[v];
 	if (key === undefined) return undefined;
 	return { key };
+}
+
+export function orderingBuyerOrderConfirmReceiptAction(): UiMessage {
+	return { key: "ordering.BuyerOrder.confirm_receipt_action" };
+}
+
+export function orderingBuyerOrderPaidBanner(a: { time: string }): UiMessage {
+	return { key: "ordering.BuyerOrder.paid_banner", values: { time: a.time } };
+}
+
+export function orderingBuyerOrderPayAction(): UiMessage {
+	return { key: "ordering.BuyerOrder.pay_action" };
+}
+
+export function orderingBuyerOrderPendingPaymentBanner(a: { time: string }): UiMessage {
+	return { key: "ordering.BuyerOrder.pending_payment_banner", values: { time: a.time } };
+}
+
+export function orderingBuyerOrderReceiptConfirmedBanner(a: { time: string; completion: string }): UiMessage {
+	return { key: "ordering.BuyerOrder.receipt_confirmed_banner", values: { time: a.time, completion: a.completion } };
+}
+
+export function orderingBuyerOrderShippedBanner(a: { time: string }): UiMessage {
+	return { key: "ordering.BuyerOrder.shipped_banner", values: { time: a.time } };
 }
 
 const ORDERING_CARRIER: Readonly<Partial<Record<number, UiTextKey>>> = {

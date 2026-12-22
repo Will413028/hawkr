@@ -97,7 +97,6 @@ const CARD_REFERENCE_SOURCES = [
 	"features/account/screens/messages/ThreadClient.tsx",
 	"features/account/screens/recent/RecentClient.tsx",
 	"features/account/screens/wallet/WalletClient.tsx",
-	"features/account/screens/overview/AccountOverviewClient.tsx",
 ];
 
 test("reference entries take their store link from the store card, not the snapshot code", () => {

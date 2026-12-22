@@ -1,342 +1,210 @@
 "use client";
 
+import {
+	type BuyerOrder,
+	OrderLineReviewState,
+	OrderStatus,
+} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import {
+	orderingBuyerOrderConfirmReceiptAction,
+	orderingBuyerOrderPayAction,
+} from "@hawkr/ui-text/keys";
+import { useTranslations } from "next-intl";
 import * as React from "react";
-import AppImage from "@/components/shared/AppImage";
 import { Drawer } from "@/components/shared/Drawer";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
+import ConfirmReceiptDialog from "@/features/account/screens/orders/ConfirmReceiptDialog";
 import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/statusBadgeStyles";
-import { AfterSaleStatusBadge } from "@/features/after-sales/components/AfterSaleStatusBadge";
-import type { AfterSaleCase } from "@/lib/after-sales/types";
-import { formatTaipeiDateTime } from "@/lib/date/taipei";
-import { resolveCdnUrl } from "@/lib/media/cdn";
-import { useObservedRouter } from "@/lib/navigation/use-observed-router";
-import { confirmOrderReceipt } from "@/lib/orders/repo";
+import OrderLineList from "@/features/orders/components/OrderLineList";
 import {
-	canWriteOrderReview,
-	type Order,
-	STATUS_LABEL,
-} from "@/lib/orders/types";
-import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
+	formatOrderMoney,
+	formatOrderTime,
+	orderStatusText,
+} from "@/features/orders/components/orderPresentation";
+import { actionErrorText } from "@/lib/connect/error-text";
+import { useBuyerOrder } from "@/lib/hooks/useBuyerOrders";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
+import { storeCardView } from "@/lib/seller/storeCardView";
+import { useStoreCardText } from "@/lib/seller/useStoreCardViews";
 
 export default function OrderQuickActionDrawer({
-	order,
-	aftersale,
-	afterSaleLoading = false,
-	open,
+	orderNo,
 	onClose,
-	onMutated,
-	loading = false,
 }: {
-	order: Order | null;
-	aftersale?: AfterSaleCase;
-	afterSaleLoading?: boolean;
-	open: boolean;
+	orderNo: string | null;
 	onClose: () => void;
-
-	onMutated?: () => void;
-
-	loading?: boolean;
 }) {
-	const router = useObservedRouter("order_quick_action_drawer");
-	const [busy, setBusy] = React.useState(false);
-	const [error, setError] = React.useState<string | null>(null);
+	const t = useTranslations("buyerOrders.drawer");
+	const tCommon = useTranslations("common");
+	const defaultErrors = useDefaultErrorText();
+	const { order, error, retry } = useBuyerOrder(orderNo ?? undefined);
+	const [confirming, setConfirming] = React.useState(false);
 
-	const orderNo = order?.orderNo ?? null;
-	// biome-ignore lint/correctness/useExhaustiveDependencies: orderNo is the intended trigger — clear busy/error when the drawer switches orders, even though the body only calls stable setters.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: orderNo is the intended trigger.
 	React.useEffect(() => {
-		setBusy(false);
-		setError(null);
+		setConfirming(false);
 	}, [orderNo]);
 
-	const { views } = useStoreCardViews(order?.storeId ? [order.storeId] : []);
-	const storeView = order?.storeId ? views.get(order.storeId) : undefined;
-
-	const detailHref = orderNo ? `/account/orders/${orderNo}` : "#";
-
-	const handleConfirm = async () => {
-		if (!order) return;
-		if (
-			!window.confirm(
-				"確認收貨後不能再申請退換貨，且系統會通知賣家準備結算。確定嗎？",
-			)
-		) {
-			return;
-		}
-		setBusy(true);
-		setError(null);
-		try {
-			await confirmOrderReceipt(order.orderNo);
-			onMutated?.();
-			onClose();
-			router.push(`/account/orders/${order.orderNo}/review`);
-		} catch (e) {
-			setError(e instanceof Error ? e.message : "確認收貨失敗");
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	const itemCount = order
-		? order.items.reduce((sum, it) => sum + Number(it.quantity ?? 0), 0)
-		: 0;
-	const cover = order?.items[0]?.image;
-	const coverSrc = cover ? resolveCdnUrl(cover) : "";
-	const created = order?.createdAt
-		? new Date(
-				order.createdAt < 1e12 ? order.createdAt * 1000 : order.createdAt,
-			)
-		: null;
-
 	return (
-		<Drawer
-			open={open}
-			onClose={onClose}
-			onMutated={onMutated}
-			side="right"
-			title="訂單操作"
-			className="max-w-md"
-			footer={
-				order ? (
-					<div className="flex w-full flex-col gap-2">
-						{error ? (
-							<p
-								className="m-0 text-sm font-semibold text-danger-700"
-								role="alert"
+		<>
+			<Drawer
+				open={orderNo !== null}
+				onClose={onClose}
+				side="right"
+				title={t("title")}
+				className="max-w-md"
+				footer={
+					order ? (
+						<div className="flex w-full flex-col gap-2">
+							<NextStepAction
+								order={order}
+								onConfirm={() => setConfirming(true)}
+							/>
+							<Button
+								href={`/account/orders/${order.orderNo}`}
+								variant="bordered"
+								color="default"
+								onClick={onClose}
 							>
-								{error}
-							</p>
-						) : null}
-						<NextStepActions
-							order={order}
-							aftersale={aftersale}
-							afterSaleLoading={afterSaleLoading}
-							busy={busy}
-							onConfirm={handleConfirm}
-						/>
+								{t("viewDetail")}
+							</Button>
+						</div>
+					) : null
+				}
+			>
+				{order ? (
+					<DrawerOrder order={order} onNavigate={onClose} />
+				) : error ? (
+					<div className="flex flex-col items-center gap-3 py-6">
+						<p className="m-0 text-sm text-danger-700" role="alert">
+							{actionErrorText(error, defaultErrors)}
+						</p>
 						<Button
-							href={detailHref}
+							size="sm"
 							variant="bordered"
 							color="default"
-							onClick={onClose}
+							onClick={() => void retry()}
 						>
-							查看訂單詳情
+							{tCommon("retry")}
 						</Button>
 					</div>
-				) : null
-			}
-		>
-			{!order && loading ? (
-				<p className="py-6 text-center text-sm text-foreground-soft">
-					載入訂單中…
-				</p>
-			) : null}
-			{order ? (
-				<div className="flex flex-col gap-4">
-					<div className="flex items-center justify-between gap-3">
-						{storeView?.href ? (
-							<Link
-								href={storeView.href}
-								onClick={onClose}
-								className="text-base font-semibold text-inherit no-underline hover:text-hk-primary"
-							>
-								{order.sellerName || "未知賣家"}
-							</Link>
-						) : (
-							<strong className="text-base font-semibold">
-								{order.sellerName || "未知賣家"}
-								{storeView?.labelText ? (
-									<small className="ml-2 font-normal text-foreground-muted">
-										{storeView.labelText}
-									</small>
-								) : null}
-							</strong>
-						)}
-						<span className="inline-flex shrink-0 items-center gap-2">
-							{aftersale ? (
-								<AfterSaleStatusBadge
-									status={aftersale.status}
-									appealState={aftersale.appealState}
-									size="sm"
-								/>
-							) : null}
-							<span
-								className={`rounded-full px-2.5 py-1 text-xs font-semibold ${buyerOrderStatusBadgeClass(order.status)}`}
-							>
-								{STATUS_LABEL[order.status] || order.status}
-							</span>
-						</span>
-					</div>
-
-					<div className="grid grid-cols-[56px_1fr_auto] items-center gap-3">
-						{coverSrc ? (
-							order.items[0]?.productId ? (
-								<Link
-									href={`/products/${encodeURIComponent(String(order.items[0].productId))}`}
-									onClick={onClose}
-									className="block h-14 w-14"
-								>
-									<AppImage
-										src={coverSrc}
-										alt={order.items[0]?.name || ""}
-										width={56}
-										height={56}
-										className="h-14 w-14 rounded-hkui-md bg-default-100 object-cover"
-										loading="lazy"
-										sizes="56px"
-									/>
-								</Link>
-							) : (
-								<AppImage
-									src={coverSrc}
-									alt={order.items[0]?.name || ""}
-									width={56}
-									height={56}
-									className="h-14 w-14 rounded-hkui-md bg-default-100 object-cover"
-									loading="lazy"
-									sizes="56px"
-								/>
-							)
-						) : (
-							<span
-								className="h-14 w-14 rounded-hkui-md bg-default-100"
-								aria-hidden="true"
-							/>
-						)}
-						<div className="flex flex-col gap-[2px] text-sm text-hk-body">
-							{order.items.slice(0, 2).map((it) => (
-								<span key={String(it.orderItemId)}>
-									{it.productId ? (
-										<Link
-											href={`/products/${encodeURIComponent(String(it.productId))}`}
-											onClick={onClose}
-											className="text-inherit no-underline hover:text-hk-primary"
-										>
-											{it.name}
-										</Link>
-									) : (
-										it.name
-									)}
-									<small className="text-foreground-soft">
-										{" "}
-										× {it.quantity}
-									</small>
-								</span>
-							))}
-							{order.items.length > 2 ? (
-								<small className="text-foreground-soft">
-									等 {order.items.length} 項商品
-								</small>
-							) : null}
-						</div>
-						<div className="flex flex-col text-right">
-							<small className="text-xs text-foreground-soft">
-								共 {itemCount} 件
-							</small>
-							<strong className="text-base font-bold text-hk-primary">
-								NT$ {Number(order.totalActualAmount || 0).toLocaleString()}
-							</strong>
-						</div>
-					</div>
-
-					<dl className="m-0 flex flex-col gap-1 border-t border-divider pt-3 text-xs text-foreground-soft">
-						<div className="flex justify-between">
-							<dt>訂單編號</dt>
-							<dd className="m-0 font-medium text-hk-body">#{order.orderNo}</dd>
-						</div>
-						{created ? (
-							<div className="flex justify-between">
-								<dt>下單時間</dt>
-								<dd className="m-0 text-hk-body">
-									{formatTaipeiDateTime(created)}
-								</dd>
-							</div>
-						) : null}
-					</dl>
-					{aftersale ? (
-						<section className="rounded-hkui-md border border-divider bg-content2 px-3 py-2 text-sm">
-							<div className="flex items-center justify-between gap-2">
-								<strong className="text-foreground">售後案件</strong>
-								<AfterSaleStatusBadge
-									status={aftersale.status}
-									appealState={aftersale.appealState}
-									size="sm"
-								/>
-							</div>
-							<p className="m-0 mt-1 text-xs text-foreground-soft">
-								案件 #{aftersale.caseNo} 已建立，請從售後頁查看退貨與退款進度。
-							</p>
-						</section>
-					) : null}
-				</div>
-			) : null}
-		</Drawer>
+				) : (
+					<p className="py-6 text-center text-sm text-foreground-soft">
+						{t("loading")}
+					</p>
+				)}
+			</Drawer>
+			<ConfirmReceiptDialog
+				orderNo={orderNo ?? ""}
+				open={confirming}
+				onClose={() => setConfirming(false)}
+			/>
+		</>
 	);
 }
 
-function NextStepActions({
+function DrawerOrder({
 	order,
-	aftersale,
-	afterSaleLoading,
-	busy,
+	onNavigate,
+}: {
+	order: BuyerOrder;
+	onNavigate: () => void;
+}) {
+	const t = useTranslations("buyerOrders.drawer");
+	const ut = useUiText();
+	const storeText = useStoreCardText();
+	const store = storeCardView(order.store, storeText);
+
+	return (
+		<div className="flex flex-col gap-4">
+			<div className="flex items-center justify-between gap-3">
+				{store?.href ? (
+					<Link
+						href={store.href}
+						onClick={onNavigate}
+						className="text-base font-semibold text-inherit no-underline hover:text-hk-primary"
+					>
+						{store.name}
+					</Link>
+				) : (
+					<strong className="text-base font-semibold">
+						{store?.name}
+						{store?.labelText ? (
+							<small className="ml-2 font-normal text-foreground-muted">
+								{store.labelText}
+							</small>
+						) : null}
+					</strong>
+				)}
+				<span
+					className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${buyerOrderStatusBadgeClass(order.status)}`}
+				>
+					{orderStatusText(ut, order.status)}
+				</span>
+			</div>
+
+			<OrderLineList lines={order.lines} source={order.source} />
+
+			<dl className="m-0 flex flex-col gap-1 border-t border-divider pt-3 text-xs text-foreground-soft">
+				<div className="flex justify-between">
+					<dt>{t("payable")}</dt>
+					<dd className="m-0 font-bold text-hk-primary">
+						{formatOrderMoney(order.amounts?.payableAmount)}
+					</dd>
+				</div>
+				<div className="flex justify-between">
+					<dt>{t("orderNo")}</dt>
+					<dd className="m-0 font-medium text-hk-body">{order.orderNo}</dd>
+				</div>
+				<div className="flex justify-between">
+					<dt>{t("placedAt")}</dt>
+					<dd className="m-0 text-hk-body">
+						{formatOrderTime(order.timeline?.placedAt)}
+					</dd>
+				</div>
+			</dl>
+		</div>
+	);
+}
+
+function NextStepAction({
+	order,
 	onConfirm,
 }: {
-	order: Order;
-	aftersale?: AfterSaleCase;
-	afterSaleLoading: boolean;
-	busy: boolean;
+	order: BuyerOrder;
 	onConfirm: () => void;
 }) {
-	const base = `/account/orders/${order.orderNo}`;
+	const t = useTranslations("buyerOrders.actions");
+	const ut = useUiText();
 
-	if (aftersale) {
+	if (order.status === OrderStatus.PENDING_PAYMENT) {
 		return (
-			<Button href={`/account/after-sales/${aftersale.caseNo}`} color="primary">
-				查看售後案件
+			<Button href={`/orders/${encodeURIComponent(order.orderNo)}`}>
+				{ut(orderingBuyerOrderPayAction())}
 			</Button>
 		);
 	}
 
-	if (order.status === "pending_payment") {
+	if (
+		order.status === OrderStatus.SHIPPED &&
+		!order.timeline?.receiptConfirmedAt
+	) {
 		return (
-			<Button href={base} color="primary">
-				前往付款
+			<Button onClick={onConfirm}>
+				{ut(orderingBuyerOrderConfirmReceiptAction())}
 			</Button>
 		);
 	}
 
-	if (order.status === "delivered") {
+	if (
+		order.lines.some(
+			(line) => line.reviewState === OrderLineReviewState.REVIEWABLE,
+		)
+	) {
 		return (
-			<div className="flex flex-wrap gap-2">
-				{!order.countdownPausedAt && !afterSaleLoading ? (
-					<Button
-						href={`${base}/return`}
-						variant="bordered"
-						color="warning"
-						className="flex-1"
-						disabled={busy}
-					>
-						申請退換貨
-					</Button>
-				) : null}
-				<Button
-					color="primary"
-					className="flex-1"
-					disabled={busy}
-					isLoading={busy}
-					loadingLabel="確認收貨中…"
-					onClick={onConfirm}
-				>
-					確認收貨
-				</Button>
-			</div>
-		);
-	}
-
-	if (order.status === "completed" && canWriteOrderReview(order)) {
-		return (
-			<Button href={`${base}/review`} color="primary">
-				評價商品
+			<Button href={`/account/orders/${order.orderNo}/review`}>
+				{t("review")}
 			</Button>
 		);
 	}

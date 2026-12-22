@@ -34,13 +34,10 @@ test("shared upload previews and product gallery sinks normalize remote URLs but
 	assert.match(gallery, /<img src=\{p\.previewBlob\}/);
 });
 
-test("seller cover, AI style, and order review boundaries normalize backend media", () => {
+test("seller cover and AI style boundaries normalize backend media", () => {
 	const sellerCover = source("features/seller/components/SellerCoverMedia.tsx");
 	const aiDialog = source(
 		"features/seller/components/AiImageEnhanceDialog.tsx",
-	);
-	const orderDetail = source(
-		"features/account/screens/orders/OrderDetailClient.tsx",
 	);
 
 	assert.match(sellerCover, /const imageSrc = buildImageUrl\(src, "banner"\);/);
@@ -50,7 +47,6 @@ test("seller cover, AI style, and order review boundaries normalize backend medi
 		aiRepo,
 		/thumbnailUrl: resolveStyleThumbnail\(s\.thumbnailUrl\)/,
 	);
-	assert.match(orderDetail, /src=\{resolveCdnUrl\(url\)\}/);
 });
 
 test("seller and product metadata never emit raw backend image URLs", () => {

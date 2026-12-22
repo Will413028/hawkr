@@ -4,7 +4,6 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { checkFavorite, toggleFavorite } from "../favorites/repo";
 import { toggleFollow } from "../follow/repo";
-import { confirmOrderReceipt } from "../orders/repo";
 import { SseClient } from "../sse/client";
 import {
 	ACCOUNT_SUSPENDED_EVENT,
@@ -117,16 +116,6 @@ it("strict callers still receive network errors", async () => {
 	fetchMock.mockRejectedValue(new TypeError("offline"));
 	await expect(apiClient.authed.get("/private")).rejects.toThrow("offline");
 });
-
-for (const [name, write] of [
-	["confirmOrderReceipt", () => confirmOrderReceipt("123")],
-] as const) {
-	it(`${name} rejects network failure even with throwOnHttpError:false`, async () => {
-		fetchMock.mockRejectedValue(new TypeError("offline"));
-		await expect(write()).rejects.toThrow("offline");
-		expect(fetchMock).toHaveBeenCalledOnce();
-	});
-}
 
 it("GET retries after a network error send the same request again", async () => {
 	fetchMock

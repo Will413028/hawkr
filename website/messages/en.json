@@ -711,5 +711,105 @@
 			"defaultOption": "Default ({name})",
 			"failed": "Could not load shipping profiles"
 		}
+	},
+	"orders": {
+		"timeline": {
+			"label": "Order progress",
+			"placed": "Placed",
+			"paid": "Paid",
+			"shipped": "Shipped",
+			"completed": "Completed"
+		},
+		"lines": {
+			"quantityWithUnit": "{quantity} {unit}"
+		},
+		"shipping": {
+			"title": "Delivery",
+			"recipient": "Recipient",
+			"phone": "Phone",
+			"address": "Address",
+			"option": "Shipping method",
+			"copy": "Copy",
+			"copied": "Copied"
+		},
+		"amounts": {
+			"title": "Amount",
+			"subtotal": "Subtotal",
+			"shippingFee": "Shipping",
+			"discount": "Discount",
+			"payable": "Total paid",
+			"paidAt": "Paid at: {time}"
+		}
+	},
+	"buyerOrders": {
+		"list": {
+			"title": "My orders",
+			"subtitleAll": "{count} orders in total. Select an order for the next step or its details.",
+			"subtitleFiltered": "{status}: {count} orders. Select an order for the next step or its details.",
+			"filterLabel": "Filter orders by status",
+			"all": "All",
+			"loading": "Loading…",
+			"loadMore": "Load more",
+			"loadingMore": "Loading orders…",
+			"moreLines": "…{count} items in total",
+			"payable": "Due {amount}",
+			"empty": "No orders yet",
+			"emptyFiltered": "No orders: {status}",
+			"emptyHint": "Browse the Hawkr market for fresh produce from small farms.",
+			"shop": "Visit the market"
+		},
+		"countdown": {
+			"remaining": "Time left to pay {time}",
+			"expired": "Overdue, waiting for automatic cancellation"
+		},
+		"drawer": {
+			"title": "Order actions",
+			"loading": "Loading order…",
+			"viewDetail": "View details",
+			"payable": "Total",
+			"orderNo": "Order number",
+			"placedAt": "Placed at"
+		},
+		"actions": {
+			"review": "Review items"
+		},
+		"detail": {
+			"title": "Order details",
+			"loading": "Loading…",
+			"notFound": "Order not found",
+			"back": "← Back to orders",
+			"createdAt": "Created {time}",
+			"items": "Items ({count})",
+			"note": "My note: {note}",
+			"enterStore": "Visit store"
+		},
+		"confirmReceipt": {
+			"title": "Confirm receipt?",
+			"body": "Make sure you have received the items and that they are correct. The order completes 7 days after you confirm, and the seller is paid once it completes.",
+			"cancel": "Cancel",
+			"submit": "Confirm receipt",
+			"pending": "Confirming…"
+		},
+		"reviews": {
+			"loading": "Loading…",
+			"loadMore": "Load more",
+			"loadingMore": "Loading orders…",
+			"emptyTitle": "No orders waiting for a review",
+			"emptyHint": "Once an order completes you can review it here.",
+			"allOrders": "See all orders",
+			"badge": "Waiting for your review",
+			"write": "Write a review →",
+			"moreLines": "{count} items in total",
+			"itemCount": "{count} pcs",
+			"nothingToReview": "This order has no items to review right now"
+		},
+		"overview": {
+			"statsLabel": "Account shortcuts",
+			"recentTitle": "Recent orders",
+			"viewAll": "View all",
+			"loading": "Loading…",
+			"empty": "No orders yet",
+			"pendingReview": "To review"
+		}
 	}
 }

@@ -23,6 +23,7 @@ import {
 	mockChatConversations,
 	mockMyKyc,
 	mockMyStore,
+	orderingMethod,
 	setupGatewayMocks,
 	socialMethod,
 } from "./helpers/mock-gateway";
@@ -119,6 +120,58 @@ const ORDER_FIXTURE = {
 	},
 };
 
+function buyerOrderSetup(status: string, reviewState: string) {
+	const money = (units: string) => ({ currencyCode: "TWD", units });
+	return async (page: Page) => {
+		await page.route(orderingMethod("GetOrder"), (route) =>
+			fulfillConnect(route, {
+				order: {
+					orderNo: ORDER_NO,
+					status,
+					source: "ORDER_SOURCE_CATALOG",
+					store: {
+						id: SELLER_ID,
+						name: "路由測試商店",
+						status: "STORE_CARD_STATUS_OPEN",
+					},
+					lines: [
+						{
+							id: "701",
+							productId: PRODUCT_ID,
+							skuId: "1",
+							productTitle: "路由測試青菜",
+							quantity: 1,
+							unitPrice: money("120"),
+							lineTotal: money("120"),
+							reviewState,
+						},
+					],
+					amounts: {
+						itemsSubtotal: money("120"),
+						shippingFee: money("0"),
+						discountAmount: money("0"),
+						payableAmount: money("120"),
+					},
+					recipient: {
+						name: "路由測試收件人",
+						phone: "0912345678",
+						address: {
+							regionCode: "TW",
+							administrativeArea: "臺北市",
+							locality: "中正區",
+							addressLines: ["測試路1號"],
+						},
+					},
+					timeline: {
+						placedAt: "2026-01-01T00:00:00Z",
+						completionDueAt: "2026-01-08T00:00:00Z",
+					},
+				},
+			}),
+		);
+	};
+}
+
 const AFTER_SALE_FIXTURE = {
 	caseNo: CASE_NO,
 	orderNo: ORDER_NO,
@@ -143,11 +196,6 @@ const AFTER_SALE_FIXTURE = {
 	],
 	evidence: [],
 	resolutions: [],
-};
-
-const EMPTY_BUYER_AFTER_SALES: ApiMock = {
-	path: "/app/after_sales",
-	data: { records: [], total: 0 },
 };
 
 function chatSetup(
@@ -279,25 +327,19 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: `/account/orders/${ORDER_NO}`,
 		pathname: `/account/orders/${ORDER_NO}`,
-		mocks: [
-			{ path: `/app/orders/${ORDER_NO}`, data: ORDER_FIXTURE },
-			EMPTY_BUYER_AFTER_SALES,
-		],
-		requiredRequests: [
-			{ method: "GET", path: `/app/orders/${ORDER_NO}` },
-			{
-				method: "GET",
-				path: "/app/after_sales",
-				query: { page: "1", page_size: "100" },
-			},
-		],
+		mocks: [],
+		setup: buyerOrderSetup(
+			"ORDER_STATUS_SHIPPED",
+			"ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE",
+		),
+		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "訂單詳情");
-			await assertText(page, new RegExp(`#${ORDER_NO}`));
+			await assertText(page, new RegExp(ORDER_NO));
 			await assertHeading(page, "商品（1）");
 			await assertText(page, "路由測試青菜");
 			await assertHeading(page, "配送資訊");
-			await assertText(page, "路由測試收件人 · 0912345678");
+			await assertText(page, "路由測試收件人");
 			await assertText(page, "臺北市中正區測試路1號");
 		},
 	},
@@ -321,8 +363,12 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: `/account/orders/${ORDER_NO}/review`,
 		pathname: `/account/orders/${ORDER_NO}/review`,
-		mocks: [{ path: `/app/orders/${ORDER_NO}`, data: ORDER_FIXTURE }],
-		requiredRequests: [{ method: "GET", path: `/app/orders/${ORDER_NO}` }],
+		mocks: [],
+		setup: buyerOrderSetup(
+			"ORDER_STATUS_COMPLETED",
+			"ORDER_LINE_REVIEW_STATE_REVIEWABLE",
+		),
+		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "評價商品");
 			await assertText(page, "路由測試青菜");

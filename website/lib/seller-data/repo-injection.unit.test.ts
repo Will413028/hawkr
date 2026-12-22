@@ -124,9 +124,7 @@ describe("③ 注入的 fetcher：代行執行期照常運作", () => {
 
 	it("工廠不帶 root 時等於賣家路徑（預設值就是既有端點）", async () => {
 		const { seen, fetcher } = recordingFetcher();
-		await createOrderRepo(fetcher).fetchOrderStatusCounts();
-		expect(seen.map((call) => call.path)).toEqual([
-			"/app/orders/status_counts",
-		]);
+		await createOrderRepo(fetcher).fetchOrder("A1");
+		expect(seen.map((call) => call.path)).toEqual(["/app/orders/A1"]);
 	});
 });

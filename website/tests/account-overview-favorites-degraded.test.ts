@@ -67,21 +67,22 @@ async function renderOverview(items: Favorite[]): Promise<string> {
 			}),
 		},
 	});
-	mock.module("@/lib/hooks/useOrders", {
+	mock.module("@/lib/hooks/useBuyerOrders", {
 		exports: {
-			useOrderList: () => ({
+			useBuyerOrderCounts: () => undefined,
+			useBuyerOrderList: () => ({
 				orders: [],
-				total: 0,
 				loading: false,
 				error: null,
+				retry: async () => {},
 			}),
-			useOrderStatusCounts: () => ({ counts: {} }),
 		},
 	});
-	mock.module("@/lib/seller/useStoreCardViews", {
-		exports: {
-			useStoreCardViews: () => ({ views: new Map(), settled: false }),
-		},
+	mock.module("@/features/account/screens/orders/BuyerOrderRow", {
+		exports: { default: () => null },
+	});
+	mock.module("@/features/account/screens/orders/OrderQuickActionDrawer", {
+		exports: { default: () => null },
 	});
 	mock.module("@/features/seller/measures/MeasuresAccountEntry", {
 		exports: { default: () => null },

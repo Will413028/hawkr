@@ -113,11 +113,9 @@ test("buyer list, cart, checkout, and order media never waits for scroll", () =>
 			'src={productImage || ""}',
 		],
 		["features/account/screens/recent/RecentClient.tsx", "src={resolveCdnUrl("],
-		["features/account/screens/orders/OrdersClient.tsx", "src={coverSrc}"],
-		[
-			"features/account/screens/reviews/PendingReviewsList.tsx",
-			"src={resolveCdnUrl(cover)}",
-		],
+		["features/account/screens/orders/BuyerOrderRow.tsx", "src={coverSrc}"],
+		["features/orders/components/OrderLineList.tsx", "src={image}"],
+		["features/account/screens/reviews/PendingReviewsList.tsx", "src={cover}"],
 		[
 			"features/account/screens/reviews/ReviewedList.tsx",
 			'src={resolveCdnUrl(r.productImageUrl ?? "")}',
@@ -130,10 +128,6 @@ test("buyer list, cart, checkout, and order media never waits for scroll", () =>
 		[
 			"features/checkout/screens/CheckoutClient.tsx",
 			'src={imageUri(src, "thumb") ?? ""}',
-		],
-		[
-			"features/account/screens/orders/OrderDetailClient.tsx",
-			"src={resolveCdnUrl(it.image)}",
 		],
 	] as const;
 
@@ -157,7 +151,7 @@ test("buyer list, cart, checkout, and order media never waits for scroll", () =>
 		["features/checkout/screens/CheckoutClient.tsx", "src={src}"],
 		[
 			"features/account/screens/orders/OrderDetailClient.tsx",
-			"src={order.sellerLogo}",
+			"src={store.logoUrl}",
 		],
 	] as const;
 

@@ -78,19 +78,19 @@ test("cart row mutations keep per-SKU initiating identity until every request se
 });
 
 test("query-backed load-more buttons use fetchNextPage state", () => {
-	const ordersHook = source("lib/hooks/useOrders.ts");
 	const ordersClient = source(
 		"features/account/screens/orders/OrdersClient.tsx",
 	);
+	const buyerOrdersHook = source("lib/hooks/useBuyerOrders.ts");
 	const reviewsHook = source("lib/hooks/useMyReviews.ts");
 	const reviewedList = source(
 		"features/account/screens/reviews/ReviewedList.tsx",
 	);
 
-	assert.match(ordersHook, /loadingMore:\s*query\.isFetchingNextPage/);
-	assert.match(ordersHook, /await query\.fetchNextPage\(\)/);
+	assert.match(buyerOrdersHook, /loadingMore:\s*query\.isFetchingNextPage/);
+	assert.match(buyerOrdersHook, /await query\.fetchNextPage\(\)/);
 	assert.match(ordersClient, /isLoading=\{list\.loadingMore\}/);
-	assert.match(ordersClient, /loadingLabel="載入訂單中…"/);
+	assert.match(ordersClient, /loadingLabel=\{t\("loadingMore"\)\}/);
 
 	assert.match(reviewsHook, /loadingMore:\s*query\.isFetchingNextPage/);
 	assert.match(reviewsHook, /await query\.fetchNextPage\(\)/);

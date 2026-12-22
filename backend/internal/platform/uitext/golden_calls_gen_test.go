@@ -151,6 +151,18 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.NotificationNotificationCategory(goldenEnum(c.Value, "NOTIFICATION_CATEGORY_"))
 	case "notification.NotificationChannel":
 		return t.NotificationNotificationChannel(goldenEnum(c.Value, "NOTIFICATION_CHANNEL_"))
+	case "ordering.BuyerOrder.confirm_receipt_action":
+		return t.OrderingBuyerOrderConfirmReceiptAction(), true
+	case "ordering.BuyerOrder.paid_banner":
+		return t.OrderingBuyerOrderPaidBanner(goldenString(c, "time")), true
+	case "ordering.BuyerOrder.pay_action":
+		return t.OrderingBuyerOrderPayAction(), true
+	case "ordering.BuyerOrder.pending_payment_banner":
+		return t.OrderingBuyerOrderPendingPaymentBanner(goldenString(c, "time")), true
+	case "ordering.BuyerOrder.receipt_confirmed_banner":
+		return t.OrderingBuyerOrderReceiptConfirmedBanner(goldenString(c, "time"), goldenString(c, "completion")), true
+	case "ordering.BuyerOrder.shipped_banner":
+		return t.OrderingBuyerOrderShippedBanner(goldenString(c, "time")), true
 	case "ordering.Carrier":
 		return t.OrderingCarrier(goldenEnum(c.Value, "CARRIER_"))
 	case "ordering.OrderCancellationReason":

@@ -1170,6 +1170,24 @@ async function mockReviewDefaults(page: Page): Promise<void> {
 	}
 }
 
+export function orderingMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.ordering\\.v1alpha1\\.OrderingAppService/${method}(?:\\?|$)`,
+	);
+}
+
+async function mockOrderingDefaults(page: Page): Promise<void> {
+	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+		["ListOrders", { orders: [], nextPageToken: "" }],
+		["GetOrderStatusCounts", {}],
+	];
+	for (const [method, body] of empty) {
+		await page.route(orderingMethod(method), (route) => {
+			void fulfillConnect(route, body);
+		});
+	}
+}
+
 function chatMethod(method: string): RegExp {
 	return new RegExp(
 		`/api/connect/hawkr\\.chat\\.v1alpha1\\.ChatAppService/${method}(?:\\?|$)`,
@@ -1397,6 +1415,7 @@ export async function setupGatewayMocks(
 	await mockMyDashboard(page, {});
 	await mockSocialDefaults(page);
 	await mockReviewDefaults(page);
+	await mockOrderingDefaults(page);
 	await mockChatDefaults(page);
 	await mockProcurementDefaults(page);
 	await mockNotificationDefaults(page);

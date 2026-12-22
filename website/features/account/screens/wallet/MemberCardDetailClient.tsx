@@ -10,7 +10,6 @@ import OrderQuickActionDrawer from "@/features/account/screens/orders/OrderQuick
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
 import { useAccountStatus } from "@/lib/auth/use-account-status";
 import { formatTaipeiDate } from "@/lib/date/taipei";
-import { useOrder } from "@/lib/hooks/useOrders";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { fetchSpendingRecords } from "@/lib/member-cards/repo";
 import { queryKeys } from "@/lib/query/keys";
@@ -53,9 +52,6 @@ export default function MemberCardDetailClient({
 	const error = query.error instanceof Error ? query.error.message : null;
 
 	const [activeOrderSn, setActiveOrderSn] = React.useState<string | null>(null);
-	const { order: activeOrder } = useOrder(activeOrderSn ?? undefined);
-	const drawerOrder =
-		activeOrder && activeOrder.orderNo === activeOrderSn ? activeOrder : null;
 
 	const hasRefund = Number(totalRefund) > 0;
 
@@ -167,9 +163,7 @@ export default function MemberCardDetailClient({
 			</SellerPageShell>
 
 			<OrderQuickActionDrawer
-				order={drawerOrder}
-				open={activeOrderSn !== null}
-				loading={activeOrderSn !== null && !drawerOrder}
+				orderNo={activeOrderSn}
 				onClose={() => setActiveOrderSn(null)}
 			/>
 		</div>

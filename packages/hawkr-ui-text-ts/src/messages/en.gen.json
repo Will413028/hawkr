@@ -371,6 +371,14 @@
     }
   },
   "ordering": {
+    "BuyerOrder": {
+      "confirm_receipt_action": "Confirm receipt",
+      "paid_banner": "The seller is expected to ship before {time}.",
+      "pay_action": "Pay now",
+      "pending_payment_banner": "Payment not completed. Pay before {time}, or the order is cancelled automatically.",
+      "receipt_confirmed_banner": "Receipt confirmed ({time}). The order will complete at {completion}.",
+      "shipped_banner": "Received your items? If you do not confirm, the order completes automatically at {time}."
+    },
     "Carrier": {
       "CARRIER_BLACK_CAT": "Black Cat",
       "CARRIER_CHUNGHWA_POST": "Chunghwa Post",

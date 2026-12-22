@@ -711,5 +711,105 @@
 			"defaultOption": "預設（{name}）",
 			"failed": "無法載入運送設定檔"
 		}
+	},
+	"orders": {
+		"timeline": {
+			"label": "訂單狀態進度",
+			"placed": "下單",
+			"paid": "付款",
+			"shipped": "出貨",
+			"completed": "完成"
+		},
+		"lines": {
+			"quantityWithUnit": "{quantity} {unit}"
+		},
+		"shipping": {
+			"title": "配送資訊",
+			"recipient": "收件人",
+			"phone": "電話",
+			"address": "地址",
+			"option": "寄送方式",
+			"copy": "複製",
+			"copied": "已複製"
+		},
+		"amounts": {
+			"title": "金額",
+			"subtotal": "小計",
+			"shippingFee": "運費",
+			"discount": "折抵",
+			"payable": "實付",
+			"paidAt": "付款時間：{time}"
+		}
+	},
+	"buyerOrders": {
+		"list": {
+			"title": "我的訂單",
+			"subtitleAll": "總共 {count} 筆訂單。點訂單可操作下一步或查看詳情。",
+			"subtitleFiltered": "{status} {count} 筆訂單。點訂單可操作下一步或查看詳情。",
+			"filterLabel": "訂單狀態篩選",
+			"all": "全部",
+			"loading": "載入中…",
+			"loadMore": "載入更多",
+			"loadingMore": "載入訂單中…",
+			"moreLines": "…等 {count} 項",
+			"payable": "應付 {amount}",
+			"empty": "還沒有任何訂單",
+			"emptyFiltered": "{status}沒有訂單",
+			"emptyHint": "到 Hawkr 市集看看新鮮上架的小農好物吧。",
+			"shop": "去逛市集"
+		},
+		"countdown": {
+			"remaining": "付款剩餘 {time}",
+			"expired": "已逾期，等待系統取消"
+		},
+		"drawer": {
+			"title": "訂單操作",
+			"loading": "載入訂單中…",
+			"viewDetail": "查看詳情",
+			"payable": "實付",
+			"orderNo": "訂單編號",
+			"placedAt": "下單時間"
+		},
+		"actions": {
+			"review": "評價商品"
+		},
+		"detail": {
+			"title": "訂單詳情",
+			"loading": "載入中…",
+			"notFound": "找不到訂單",
+			"back": "← 回訂單列表",
+			"createdAt": "建立於 {time}",
+			"items": "商品（{count}）",
+			"note": "我的備註：{note}",
+			"enterStore": "進店"
+		},
+		"confirmReceipt": {
+			"title": "確認收貨？",
+			"body": "請確認已收到商品且內容無誤。確認後訂單會在 7 天後完成，完成後款項撥給賣家。",
+			"cancel": "取消",
+			"submit": "確認收貨",
+			"pending": "確認收貨中…"
+		},
+		"reviews": {
+			"loading": "載入中…",
+			"loadMore": "載入更多",
+			"loadingMore": "載入訂單中…",
+			"emptyTitle": "沒有待評價的訂單",
+			"emptyHint": "訂單完成後可以在這裡撰寫評價。",
+			"allOrders": "看全部訂單",
+			"badge": "等你評價",
+			"write": "寫評價 →",
+			"moreLines": "等 {count} 項商品",
+			"itemCount": "共 {count} 件",
+			"nothingToReview": "這筆訂單目前沒有可評價的商品"
+		},
+		"overview": {
+			"statsLabel": "帳號捷徑",
+			"recentTitle": "最近訂單",
+			"viewAll": "查看全部",
+			"loading": "載入中…",
+			"empty": "還沒有任何訂單",
+			"pendingReview": "待評價"
+		}
 	}
 }

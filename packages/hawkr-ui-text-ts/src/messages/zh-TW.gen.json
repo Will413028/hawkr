@@ -371,6 +371,14 @@
     }
   },
   "ordering": {
+    "BuyerOrder": {
+      "confirm_receipt_action": "確認收貨",
+      "paid_banner": "賣家預計於 {time} 前出貨。",
+      "pay_action": "前往付款",
+      "pending_payment_banner": "尚未完成付款。請在 {time} 前付款，逾時訂單會自動取消。",
+      "receipt_confirmed_banner": "已確認收貨（{time}）。訂單將於 {completion} 完成。",
+      "shipped_banner": "收到商品了嗎？未確認的話，訂單會在 {time} 自動完成。"
+    },
     "Carrier": {
       "CARRIER_BLACK_CAT": "黑貓宅急便",
       "CARRIER_CHUNGHWA_POST": "中華郵政",

@@ -1,82 +1,42 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 
-interface Props {
-	deadline?: number | null;
-	className?: string;
-
-	as?: "span" | "div" | "strong";
-}
-
-interface Remaining {
-	expired: boolean;
-	label: string;
-}
-
-function formatRemaining(deadline: number, now: number): Remaining {
-	const ms = deadline - now;
-	if (ms <= 0) return { expired: true, label: "已逾期，等待系統取消" };
-	const totalSec = Math.floor(ms / 1000);
-	const hours = Math.floor(totalSec / 3600);
-	const minutes = Math.floor((totalSec % 3600) / 60);
-	if (hours >= 1) {
-		return {
-			expired: false,
-			label: `剩 ${hours} 小時 ${minutes.toString().padStart(2, "0")} 分自動取消`,
-		};
-	}
-	const seconds = totalSec % 60;
-	if (minutes >= 1) {
-		return {
-			expired: false,
-			label: `剩 ${minutes} 分 ${seconds.toString().padStart(2, "0")} 秒自動取消`,
-		};
-	}
-	return { expired: false, label: `剩 ${seconds} 秒自動取消` };
+function clock(ms: number): string {
+	const total = Math.floor(ms / 1000);
+	const hours = Math.floor(total / 3600);
+	const minutes = Math.floor((total % 3600) / 60);
+	const seconds = String(total % 60).padStart(2, "0");
+	return hours > 0
+		? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
+		: `${minutes}:${seconds}`;
 }
 
 export default function OrderPaymentCountdown({
 	deadline,
 	className,
-	as = "span",
-}: Props) {
+}: {
+	deadline: number;
+	className?: string;
+}) {
+	const t = useTranslations("buyerOrders.countdown");
 	const [now, setNow] = React.useState(() => Date.now());
 
 	React.useEffect(() => {
-		if (!deadline) return;
 		setNow(Date.now());
-		const tick = () => setNow(Date.now());
-		const remainingMs = deadline - Date.now();
-		const id = window.setInterval(
-			tick,
-			remainingMs > 3_600_000 ? 30_000 : 1_000,
-		);
+		const id = window.setInterval(() => setNow(Date.now()), 1_000);
 		return () => window.clearInterval(id);
-	}, [deadline]);
+	}, []);
 
-	if (!deadline) return null;
+	const remaining = deadline - now;
+	const expired = remaining <= 0;
 
-	const { label, expired } = formatRemaining(deadline, now);
-	const Tag = as;
 	return (
-		<Tag
-			className={className}
-			data-expired={expired ? "true" : undefined}
-			aria-label={`付款期限：${label}`}
-		>
-			<AppIcon
-				name="clock"
-				size={15}
-				style={{ color: "var(--hkui-warning)" }}
-				className={
-					expired
-						? "-ml-0.5"
-						: "-ml-0.5 animate-pulse motion-reduce:animate-none"
-				}
-			/>
-			{label}
-		</Tag>
+		<span className={className} data-expired={expired || undefined}>
+			<AppIcon name="clock" size={14} />
+			{expired ? t("expired") : t("remaining", { time: clock(remaining) })}
+		</span>
 	);
 }

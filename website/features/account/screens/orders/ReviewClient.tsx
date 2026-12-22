@@ -1,6 +1,11 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
+import {
+	type OrderLine,
+	OrderLineReviewState,
+} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
@@ -8,12 +13,15 @@ import UploadLoadingIndicator from "@/components/shared/UploadLoadingIndicator";
 import { Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { ImageCropDialog } from "@/components/ui/ImageCropDialog";
-import { useOrder } from "@/lib/hooks/useOrders";
+import { formatOrderMoney } from "@/features/orders/components/orderPresentation";
+import {
+	useBuyerOrder,
+	useRefreshBuyerOrders,
+} from "@/lib/hooks/useBuyerOrders";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
-import { resolveCdnUrl } from "@/lib/media/cdn";
+import { imageUri } from "@/lib/media/image";
 import { uploadImageFile } from "@/lib/media/upload";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
-import type { OrderItem } from "@/lib/orders/types";
 import { REVIEW_PHOTO_LIMIT, submitOrderItemReview } from "@/lib/reviews/repo";
 
 interface ReviewPhoto {
@@ -33,7 +41,9 @@ const STAR_OPTIONS = [1, 2, 3, 4, 5];
 
 export default function ReviewClient({ orderNo }: { orderNo: string }) {
 	const router = useObservedRouter("order_review");
-	const { order, loading } = useOrder(orderNo);
+	const t = useTranslations("buyerOrders.reviews");
+	const { order, loading } = useBuyerOrder(orderNo);
+	const refreshOrders = useRefreshBuyerOrders();
 	const [drafts, setDrafts] = React.useState<Record<string, PerItemDraft>>({});
 	const [submittingItem, setSubmittingItem] = React.useState<string | null>(
 		null,
@@ -41,7 +51,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 	const defaultErrors = useDefaultErrorText();
 	const [error, setError] = React.useState<string | null>(null);
 	const [pendingCrop, setPendingCrop] = React.useState<{
-		item: OrderItem;
+		item: OrderLine;
 		files: File[];
 	} | null>(null);
 	const croppedFilesRef = React.useRef<File[]>([]);
@@ -50,13 +60,13 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		if (!order) return;
 		setDrafts((prev) => {
 			const next = { ...prev };
-			for (const it of order.items) {
-				const key = String(it.orderItemId);
+			for (const it of order.lines) {
+				const key = it.id;
 				if (!next[key]) {
 					next[key] = {
 						rating: 5,
 						content: "",
-						submitted: it.reviewed === true,
+						submitted: it.reviewState === OrderLineReviewState.REVIEWED,
 						photos: [],
 						uploading: false,
 					};
@@ -85,8 +95,8 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		);
 	}
 
-	const handlePickPhotos = (item: OrderItem, files: FileList | null) => {
-		const key = String(item.orderItemId);
+	const handlePickPhotos = (item: OrderLine, files: FileList | null) => {
+		const key = item.id;
 		const draft = drafts[key];
 		if (!draft || draft.submitted || !files || files.length === 0) return;
 		const room = REVIEW_PHOTO_LIMIT - draft.photos.length;
@@ -99,8 +109,8 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		setPendingCrop({ item, files: Array.from(files).slice(0, room) });
 	};
 
-	const handleAddPhotos = async (item: OrderItem, picked: File[]) => {
-		const key = String(item.orderItemId);
+	const handleAddPhotos = async (item: OrderLine, picked: File[]) => {
+		const key = item.id;
 		const draft = drafts[key];
 		if (!draft || draft.submitted || picked.length === 0) return;
 		setError(null);
@@ -134,8 +144,8 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		}
 	};
 
-	const handleRemovePhoto = (item: OrderItem, index: number) => {
-		const key = String(item.orderItemId);
+	const handleRemovePhoto = (item: OrderLine, index: number) => {
+		const key = item.id;
 		setDrafts((prev) => {
 			const d = prev[key];
 			if (!d) return prev;
@@ -146,8 +156,8 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		});
 	};
 
-	const handleSubmit = async (item: OrderItem) => {
-		const key = String(item.orderItemId);
+	const handleSubmit = async (item: OrderLine) => {
+		const key = item.id;
 		const draft = drafts[key];
 		if (!draft || draft.submitted || !draft.content.trim() || draft.uploading)
 			return;
@@ -156,7 +166,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		try {
 			await submitOrderItemReview({
 				orderNo: order.orderNo,
-				orderItemId: String(item.orderItemId),
+				orderItemId: item.id,
 				rating: draft.rating,
 				content: draft.content.trim(),
 				stagedTokens: draft.photos.map((p) => p.stagedToken),
@@ -165,6 +175,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 				...prev,
 				[key]: { ...draft, submitted: true },
 			}));
+			void refreshOrders();
 		} catch (e) {
 			setError(errorText(e, defaultErrors));
 		} finally {
@@ -172,9 +183,13 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		}
 	};
 
-	const allDone = order.items.every(
-		(it) => drafts[String(it.orderItemId)]?.submitted,
+	const lines = order.lines.filter(
+		(line) =>
+			line.reviewState === OrderLineReviewState.REVIEWABLE ||
+			line.reviewState === OrderLineReviewState.REVIEWED,
 	);
+	const allDone =
+		lines.length > 0 && lines.every((it) => drafts[it.id]?.submitted);
 
 	return (
 		<div>
@@ -192,11 +207,14 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 					</Button>
 				}
 			>
-				{order.items.map((item) => {
-					const key = String(item.orderItemId);
+				{lines.length === 0 ? (
+					<p className="text-sm text-foreground-soft">{t("nothingToReview")}</p>
+				) : null}
+				{lines.map((item) => {
+					const key = item.id;
 					const d = drafts[key];
 					if (!d) return null;
-					const imageSrc = item.image ? resolveCdnUrl(item.image) : "";
+					const imageSrc = imageUri(item.image, "thumb") ?? "";
 					return (
 						<section
 							className="bg-content1 border border-divider p-[18px] mb-4 shadow-hk-card"
@@ -206,7 +224,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 								{imageSrc ? (
 									<AppImage
 										src={imageSrc}
-										alt={item.name}
+										alt={item.productTitle}
 										width={56}
 										height={56}
 										sizes="56px"
@@ -220,10 +238,10 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 								)}
 								<div className="flex flex-col gap-0.5">
 									<strong className="text-[length:var(--hkui-text-medium)]">
-										{item.name}
+										{item.productTitle}
 									</strong>
 									<span className="text-[length:var(--hkui-text-small)] text-[color:var(--hkui-foreground-soft)]">
-										NT$ {item.price} · 數量 {item.quantity}
+										{formatOrderMoney(item.unitPrice)} · 數量 {item.quantity}
 									</span>
 								</div>
 							</header>

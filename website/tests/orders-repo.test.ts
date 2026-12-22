@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { __setEnvForTest } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
-import { fetchOrderStatusCounts, fetchOrders } from "../lib/orders/repo";
+import { fetchOrders } from "../lib/orders/repo";
 
 const realFetch = globalThis.fetch;
 const globals = globalThis as Record<string, unknown>;
@@ -176,40 +176,6 @@ test("fetchOrders reads the buyer avatar from the objectKey SSOT, not the URL tw
 		result.records[0].buyerAvatar,
 		"public/buyer_avatar/2623900520/a.png",
 	);
-});
-
-test("fetchOrderStatusCounts hits the rollup endpoint and folds counts by raw status", async () => {
-	globalThis.fetch = async (url: string | URL | Request) => {
-		fetchCalls.push({ url: String(url) });
-		return new Response(
-			JSON.stringify({
-				code: 0,
-				data: {
-					counts: [
-						{ status: "10", count: "3" },
-						{ status: "20", count: "2" },
-						{ status: "50", count: "5" },
-					],
-					total: "10",
-				},
-			}),
-			{ status: 200, headers: { "content-type": "application/json" } },
-		);
-	};
-
-	const result = await fetchOrderStatusCounts();
-	const url = new URL(fetchCalls[0].url);
-
-	assert.ok(url.pathname.endsWith("/app/orders/status_counts"));
-	assert.equal(url.searchParams.get("status"), null);
-	assert.equal(url.searchParams.get("page"), null);
-	assert.equal(url.searchParams.get("view"), null);
-	assert.equal(url.search, "");
-	assert.equal(result.total, 10);
-	assert.equal(result.countsByStatus["10"], 3);
-	assert.equal(result.countsByStatus["20"], 2);
-	assert.equal(result.countsByStatus["50"], 5);
-	assert.equal(result.countsByStatus["80"], undefined);
 });
 
 test("fetchOrders does not infer shipping from the seller store identity", async () => {

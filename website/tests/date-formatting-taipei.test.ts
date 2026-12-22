@@ -220,11 +220,6 @@ const LOCAL_TIME_ALLOWLIST: Record<string, LocalTimeBudget> = {
 			"聊天日期分隔線的分組鍵（dayKey）與「今天/昨天」判定。「今天」是個人時區語意" +
 			"還是商家時區語意需要業務裁決，且 dayKey 與標籤必須同進退，不能只改一半。待裁決。",
 	},
-	"features/account/screens/overview/AccountOverviewClient.tsx": {
-		count: 2,
-		reason:
-			"「本年度」期間篩選的起點。改成台北年初會位移 ≤8h，改變跨年前後訂單落在哪一年。待裁決。",
-	},
 	"features/seller-center/messages/SellerMessagesWorkspaceClient.tsx": {
 		count: 6,
 		reason:
@@ -352,7 +347,7 @@ test("日期／時間格式化不得裸用 toLocale*，一律走 lib/date/taipei
 		[],
 		"這些呼叫點的輸出會跟著 runtime 時區／ICU 版本飄（#374 的 root cause）。\n" +
 			"改用 @/lib/date/taipei 的 formatTaipeiDate / formatTaipeiDateTime /\n" +
-			"formatTaipeiMonthDayTime / formatTaipeiMonthDay；需要新的呈現格式就在該檔\n" +
+			"formatTaipeiMonthDayTime；需要新的呈現格式就在該檔\n" +
 			"加一個具名輸出，不要在呼叫點自己組 Intl。真的需要使用者裝置本地時區，\n" +
 			"把 `檔案:receiver` 加進本檔的 INTENTIONAL_DEVICE_TIMEZONE 並在程式碼寫明理由。",
 	);
@@ -415,13 +410,12 @@ test("共用 helper 自己不得依賴 runtime 時區（只准用 getUTC*）", (
 	);
 });
 
-test("helper 提供的具名輸出涵蓋全站四種日期呈現", () => {
+test("helper 提供的具名輸出涵蓋全站三種日期呈現", () => {
 	const src = readFileSync(path.join(repoRoot, "lib/date/taipei.ts"), "utf8");
 	for (const fn of [
 		"formatTaipeiDate",
 		"formatTaipeiDateTime",
 		"formatTaipeiMonthDayTime",
-		"formatTaipeiMonthDay",
 	]) {
 		assert.match(
 			src,
@@ -460,7 +454,6 @@ test("所有 formatter 的輸出與 runtime 時區脫鉤（含無時區標記的
 		"formatTaipeiDate",
 		"formatTaipeiDateTime",
 		"formatTaipeiMonthDayTime",
-		"formatTaipeiMonthDay",
 		"formatTaipeiShortDate",
 		"formatTaipeiTime",
 	] as const;

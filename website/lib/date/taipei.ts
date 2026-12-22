@@ -121,14 +121,6 @@ export function formatTaipeiMonthDayTime(raw: DateLike): string {
 	return `${pad(month)}/${pad(day)} ${pad(hour)}:${pad(minute)}`;
 }
 
-export function formatTaipeiMonthDay(raw: DateLike): string {
-	const ms = toEpochMs(raw);
-	if (ms === null) return "";
-
-	const { month, day } = partsFromMs(ms);
-	return `${month}月${day}日`;
-}
-
 export function formatTaipeiShortDate(raw: DateLike): string {
 	const ms = toEpochMs(raw);
 	if (ms === null) return "";

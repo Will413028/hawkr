@@ -13,11 +13,11 @@ test("general async actions bind the shared loader to the initiating Button", ()
 	assert.match(productUnavailable, /isLoading=\{status === "removing"\}/);
 	assert.match(productUnavailable, /loadingLabel="移除收藏中…"/);
 
-	const orderQuickAction = source(
-		"features/account/screens/orders/OrderQuickActionDrawer.tsx",
+	const confirmReceipt = source(
+		"features/account/screens/orders/ConfirmReceiptDialog.tsx",
 	);
-	assert.match(orderQuickAction, /isLoading=\{busy\}/);
-	assert.match(orderQuickAction, /loadingLabel="確認收貨中…"/);
+	assert.match(confirmReceipt, /isLoading=\{confirm\.isPending\}/);
+	assert.match(confirmReceipt, /loadingLabel=\{t\("pending"\)\}/);
 
 	const accountSidebar = source(
 		"features/account/components/AccountSidebar.tsx",

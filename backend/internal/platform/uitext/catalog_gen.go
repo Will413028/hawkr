@@ -1108,6 +1108,48 @@ func (t Text) NotificationNotificationChannel(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingBuyerOrderConfirmReceiptAction() string {
+	if t.Locale() == EN {
+		return "Confirm receipt"
+	}
+	return "確認收貨"
+}
+
+func (t Text) OrderingBuyerOrderPaidBanner(time string) string {
+	if t.Locale() == EN {
+		return "The seller is expected to ship before " + time + "."
+	}
+	return "賣家預計於 " + time + " 前出貨。"
+}
+
+func (t Text) OrderingBuyerOrderPayAction() string {
+	if t.Locale() == EN {
+		return "Pay now"
+	}
+	return "前往付款"
+}
+
+func (t Text) OrderingBuyerOrderPendingPaymentBanner(time string) string {
+	if t.Locale() == EN {
+		return "Payment not completed. Pay before " + time + ", or the order is cancelled automatically."
+	}
+	return "尚未完成付款。請在 " + time + " 前付款，逾時訂單會自動取消。"
+}
+
+func (t Text) OrderingBuyerOrderReceiptConfirmedBanner(time string, completion string) string {
+	if t.Locale() == EN {
+		return "Receipt confirmed (" + time + "). The order will complete at " + completion + "."
+	}
+	return "已確認收貨（" + time + "）。訂單將於 " + completion + " 完成。"
+}
+
+func (t Text) OrderingBuyerOrderShippedBanner(time string) string {
+	if t.Locale() == EN {
+		return "Received your items? If you do not confirm, the order completes automatically at " + time + "."
+	}
+	return "收到商品了嗎？未確認的話，訂單會在 " + time + " 自動完成。"
+}
+
 func (t Text) OrderingCarrier(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {

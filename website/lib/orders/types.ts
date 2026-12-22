@@ -105,12 +105,6 @@ export interface Order {
 	review?: OrderReview | null;
 }
 
-export function canWriteOrderReview(order: Order): boolean {
-	if (!order.canReview) return false;
-	if (order.isReviewed || order.review) return false;
-	return !order.items.some((item) => item.reviewed === true);
-}
-
 export interface OrderListResult {
 	records: Order[];
 	page: number;

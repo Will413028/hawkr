@@ -1016,6 +1016,53 @@
       "message": "推播",
       "description": "App 推播。"
     },
+    "ordering.BuyerOrder.confirm_receipt_action": {
+      "message": "確認收貨",
+      "description": "已出貨且尚未確認收貨的訂單開啟確認收貨對話框的按鈕。"
+    },
+    "ordering.BuyerOrder.paid_banner": {
+      "message": "賣家預計於 {time} 前出貨。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "待出貨訂單詳情的提示。time 是已格式化的出貨期限。"
+    },
+    "ordering.BuyerOrder.pay_action": {
+      "message": "前往付款",
+      "description": "待付款訂單前往付款頁的按鈕。"
+    },
+    "ordering.BuyerOrder.pending_payment_banner": {
+      "message": "尚未完成付款。請在 {time} 前付款，逾時訂單會自動取消。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "待付款訂單詳情的提示。time 是已格式化的付款期限。"
+    },
+    "ordering.BuyerOrder.receipt_confirmed_banner": {
+      "message": "已確認收貨（{time}）。訂單將於 {completion} 完成。",
+      "params": {
+        "completion": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "已出貨、買家已確認收貨時訂單詳情的提示。time 是已格式化的確認時間，completion 是已格式化的完成時間。"
+    },
+    "ordering.BuyerOrder.shipped_banner": {
+      "message": "收到商品了嗎？未確認的話，訂單會在 {time} 自動完成。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "已出貨、買家尚未確認收貨時訂單詳情的提示。time 是已格式化的自動完成時間。"
+    },
     "ordering.Carrier.CARRIER_BLACK_CAT": {
       "message": "黑貓宅急便",
       "description": "賣家出貨與買家退貨可選的承運商：黑貓宅急便。",

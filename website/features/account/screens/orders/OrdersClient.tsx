@@ -1,9 +1,10 @@
 "use client";
 
+import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { createParser, useQueryState } from "nuqs";
 import * as React from "react";
-import AppImage from "@/components/shared/AppImage";
 import Link from "@/components/shared/Link";
 import {
 	ScEmpty,
@@ -15,17 +16,15 @@ import {
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
 import { AccountEmptyStateIcon } from "@/features/account/components/AccountEmptyIcon";
-import OrderPaymentCountdown from "@/features/account/screens/orders/OrderPaymentCountdown";
+import BuyerOrderRow from "@/features/account/screens/orders/BuyerOrderRow";
 import OrderQuickActionDrawer from "@/features/account/screens/orders/OrderQuickActionDrawer";
-import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/statusBadgeStyles";
-import { AfterSaleStatusBadge } from "@/features/after-sales/components/AfterSaleStatusBadge";
-import type { AfterSaleCase } from "@/lib/after-sales/types";
-import { OrderStatus as CodeMetaOrderStatus } from "@/lib/codemeta/enums";
-import { formatTaipeiDateTime } from "@/lib/date/taipei";
-import { useMyAfterSales } from "@/lib/hooks/useMyAfterSales";
-import { useOrderList, useOrderStatusCounts } from "@/lib/hooks/useOrders";
-import { resolveCdnUrl } from "@/lib/media/cdn";
-import { type Order, STATUS_LABEL } from "@/lib/orders/types";
+import { orderStatusText } from "@/features/orders/components/orderPresentation";
+import { actionErrorText } from "@/lib/connect/error-text";
+import {
+	useBuyerOrderCounts,
+	useBuyerOrderList,
+} from "@/lib/hooks/useBuyerOrders";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 
 const PILL_BASE =
 	"inline-flex items-center gap-1.5 h-8 px-[14px] border rounded-[var(--radius-pill)] text-[0.8125rem] font-bold no-underline cursor-pointer transition-[background,color,border-color] duration-[160ms] ease-out";
@@ -34,65 +33,18 @@ const PILL_INACTIVE =
 const PILL_ACTIVE =
 	"border-transparent bg-hkui-primary text-hk-cream hover:bg-hkui-primary hover:text-hk-cream";
 
-interface StatusTab {
-	value: string;
-	label: string;
-
-	statusCsv?: string;
-}
-
-const STATUS_TABS: StatusTab[] = [
-	{ value: "", label: "全部" },
-	{
-		value: "pending_payment",
-		label: "待付款",
-		statusCsv: CodeMetaOrderStatus.PENDING_PAYMENT,
-	},
-	{
-		value: "preparing",
-		label: "待出貨",
-		statusCsv: [
-			CodeMetaOrderStatus.PAID,
-			CodeMetaOrderStatus.PENDING_SHIPMENT,
-		].join(","),
-	},
-	{
-		value: "shipping",
-		label: "運送中",
-		statusCsv: [
-			CodeMetaOrderStatus.IN_TRANSIT,
-			CodeMetaOrderStatus.WAITING_PICKUP,
-			CodeMetaOrderStatus.SHIPPING_ABNORMAL,
-			CodeMetaOrderStatus.DELIVERED,
-		].join(","),
-	},
-	{
-		value: "completed",
-		label: "已完成",
-		statusCsv: CodeMetaOrderStatus.COMPLETED,
-	},
-	{
-		value: "cancelled",
-		label: "取消/退款",
-		statusCsv: [
-			CodeMetaOrderStatus.PARTIALLY_REFUNDED,
-			CodeMetaOrderStatus.FULLY_REFUNDED,
-			CodeMetaOrderStatus.CANCELLED,
-		].join(","),
-	},
+const STATUS_TABS: ReadonlyArray<{ value: string; status?: OrderStatus }> = [
+	{ value: "" },
+	{ value: "pending_payment", status: OrderStatus.PENDING_PAYMENT },
+	{ value: "preparing", status: OrderStatus.PAID },
+	{ value: "shipping", status: OrderStatus.SHIPPED },
+	{ value: "completed", status: OrderStatus.COMPLETED },
+	{ value: "cancelled", status: OrderStatus.CANCELLED },
 ];
 
-function normalizeStatusTab(value: string | null | undefined) {
-	if (!value) return "";
-	const normalized = value.trim();
-	const tab = STATUS_TABS.find(
-		(item) => item.value === normalized || item.statusCsv === normalized,
-	);
-	return tab?.value ?? "";
-}
-
 const statusTabParser = createParser({
-	parse: (value) => normalizeStatusTab(value),
+	parse: (value) =>
+		STATUS_TABS.find((tab) => tab.value === value.trim())?.value ?? "",
 	serialize: (value: string) => value,
 }).withDefault("");
 
@@ -110,47 +62,62 @@ function hrefForStatusTab(
 	return query ? `/account/orders?${query}` : "/account/orders";
 }
 
-const COUNT_KEYS: ReadonlyArray<string> = STATUS_TABS.map(
-	(tab) => tab.statusCsv ?? "",
-);
-
 export default function OrdersClient() {
+	const t = useTranslations("buyerOrders.list");
+	const tCommon = useTranslations("common");
+	const ut = useUiText();
+	const defaultErrors = useDefaultErrorText();
 	const searchParams = useSearchParams();
 	const [status] = useQueryState("status", statusTabParser);
 	const activeTab =
 		STATUS_TABS.find((tab) => tab.value === status) ?? STATUS_TABS[0];
-	const list = useOrderList(activeTab.statusCsv);
-	const { counts } = useOrderStatusCounts(COUNT_KEYS);
-	const afterSales = useMyAfterSales();
-	const [activeOrder, setActiveOrder] = React.useState<Order | null>(null);
-	const activeAfterSale = activeOrder
-		? afterSales.lookup.get(activeOrder.orderNo)
-		: undefined;
-	const subtitle = activeTab.value
-		? `${activeTab.label} ${list.total} 筆訂單。點訂單可操作下一步或查看詳情。`
-		: `總共 ${list.total} 筆訂單。點訂單可操作下一步或查看詳情。`;
+	const statuses = React.useMemo(
+		() => (activeTab.status === undefined ? [] : [activeTab.status]),
+		[activeTab.status],
+	);
+	const list = useBuyerOrderList(statuses);
+	const counts = useBuyerOrderCounts();
+	const [activeOrderNo, setActiveOrderNo] = React.useState<string | null>(null);
+
+	const countFor = (value: OrderStatus | undefined) => {
+		if (!counts) return undefined;
+		if (value !== undefined) return counts[value];
+		return Object.values(counts).reduce((sum, n) => sum + n, 0);
+	};
+	const labelFor = (value: OrderStatus | undefined) =>
+		value === undefined ? t("all") : orderStatusText(ut, value);
+	const total = countFor(activeTab.status);
+	const subtitle =
+		total === undefined
+			? undefined
+			: activeTab.status === undefined
+				? t("subtitleAll", { count: total })
+				: t("subtitleFiltered", {
+						status: labelFor(activeTab.status),
+						count: total,
+					});
 
 	return (
 		<div className="orders-page">
 			<SellerPageShell
-				title="我的訂單"
+				title={t("title")}
 				subtitle={subtitle}
 				toolbar={
-					<ScFilters aria-label="訂單狀態篩選">
-						{STATUS_TABS.map((t) => {
-							const active = status === t.value;
-							const count = counts[t.statusCsv ?? ""];
+					<ScFilters aria-label={t("filterLabel")}>
+						{STATUS_TABS.map((tab) => {
+							const active = status === tab.value;
+							const count = countFor(tab.status);
 							return (
 								<Link
 									aria-current={active ? "page" : undefined}
 									className={[PILL_BASE, active ? PILL_ACTIVE : PILL_INACTIVE]
 										.filter(Boolean)
 										.join(" ")}
-									href={hrefForStatusTab(t.value, searchParams)}
-									key={t.value || "all"}
+									href={hrefForStatusTab(tab.value, searchParams)}
+									key={tab.value || "all"}
 									prefetch={false}
 								>
-									{t.label}
+									{labelFor(tab.status)}
 									{typeof count === "number" && count > 0 ? (
 										<ScPillCount active={active}>{count}</ScPillCount>
 									) : null}
@@ -160,26 +127,47 @@ export default function OrdersClient() {
 					</ScFilters>
 				}
 			>
-				{list.error && <p role="alert">{list.error}</p>}
+				{list.error ? (
+					<div className="flex flex-wrap items-center gap-3 mb-3">
+						<p className="m-0 text-sm text-danger-700" role="alert">
+							{actionErrorText(list.error, defaultErrors)}
+						</p>
+						<Button
+							size="sm"
+							variant="bordered"
+							color="default"
+							onClick={() => void list.retry()}
+						>
+							{tCommon("retry")}
+						</Button>
+					</div>
+				) : null}
 
 				{list.loading && list.orders.length === 0 ? (
-					<p className="text-foreground-soft text-sm">載入中…</p>
+					<p className="text-foreground-soft text-sm">{t("loading")}</p>
 				) : list.orders.length === 0 ? (
-					<EmptyOrders status={status} statusLabel={activeTab.label} />
+					list.error ? null : (
+						<EmptyOrders
+							title={
+								activeTab.status === undefined
+									? t("empty")
+									: t("emptyFiltered", { status: labelFor(activeTab.status) })
+							}
+						/>
+					)
 				) : (
 					<ul className="list-none m-0 p-0 flex flex-col gap-3">
 						{list.orders.map((order) => (
-							<OrderRow
+							<BuyerOrderRow
 								key={order.orderNo}
 								order={order}
-								aftersale={afterSales.lookup.get(order.orderNo)}
-								onOpen={setActiveOrder}
+								onOpen={setActiveOrderNo}
 							/>
 						))}
 					</ul>
 				)}
 
-				{list.hasMore && (
+				{list.hasMore ? (
 					<div className="flex justify-center mt-5">
 						<Button
 							variant="bordered"
@@ -187,156 +175,31 @@ export default function OrdersClient() {
 							onClick={() => void list.loadMore()}
 							disabled={list.loadingMore}
 							isLoading={list.loadingMore}
-							loadingLabel="載入訂單中…"
+							loadingLabel={t("loadingMore")}
 						>
-							載入更多
+							{t("loadMore")}
 						</Button>
 					</div>
-				)}
+				) : null}
 			</SellerPageShell>
 
 			<OrderQuickActionDrawer
-				order={activeOrder}
-				aftersale={activeAfterSale}
-				afterSaleLoading={afterSales.loading}
-				open={activeOrder !== null}
-				onClose={() => setActiveOrder(null)}
-				onMutated={() => {
-					void list.refresh();
-					void afterSales.refresh();
-				}}
+				orderNo={activeOrderNo}
+				onClose={() => setActiveOrderNo(null)}
 			/>
 		</div>
 	);
 }
 
-function OrderRow({
-	order,
-	aftersale,
-	onOpen,
-}: {
-	order: Order;
-	aftersale?: AfterSaleCase;
-	onOpen: (order: Order) => void;
-}) {
-	const itemCount = order.items.reduce(
-		(sum, it) => sum + Number(it.quantity ?? 0),
-		0,
-	);
-	const cover = order.items[0]?.image;
-	const coverSrc = cover ? resolveCdnUrl(cover) : "";
-	const created = order.createdAt
-		? new Date(
-				order.createdAt < 1e12 ? order.createdAt * 1000 : order.createdAt,
-			)
-		: null;
-	const statusLabel = STATUS_LABEL[order.status] || order.status;
-
-	return (
-		<li className="bg-content1 border border-divider rounded-hkui-lg transition-colors duration-200 hover:border-hkui-primary-200">
-			<button
-				type="button"
-				onClick={() => onOpen(order)}
-				className="flex w-full flex-col gap-3 p-4 text-left text-inherit no-underline cursor-pointer"
-			>
-				<div className="flex justify-between items-center">
-					<strong className="text-base font-semibold">
-						{order.sellerName || "未知賣家"}
-					</strong>
-					<span className="inline-flex items-center gap-2">
-						{aftersale ? (
-							<AfterSaleStatusBadge
-								status={aftersale.status}
-								appealState={aftersale.appealState}
-								size="sm"
-							/>
-						) : null}
-						<span
-							className={`text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(order.status)}`}
-						>
-							{statusLabel}
-						</span>
-					</span>
-				</div>
-				<div className="grid grid-cols-[64px_1fr_auto] gap-3 items-center">
-					{coverSrc ? (
-						<AppImage
-							src={coverSrc}
-							alt={order.items[0]?.name || ""}
-							width={64}
-							height={64}
-							className="w-16 h-16 rounded-hkui-md object-cover bg-default-100"
-							loading="eager"
-							sizes="64px"
-						/>
-					) : (
-						<span
-							className="w-16 h-16 rounded-hkui-md bg-default-100"
-							aria-hidden="true"
-						/>
-					)}
-					<div className="flex flex-col gap-[2px] text-sm text-hk-body">
-						{order.items.slice(0, 2).map((it) => (
-							<span key={String(it.orderItemId)}>
-								{it.name}
-								<small className="text-foreground-soft"> × {it.quantity}</small>
-							</span>
-						))}
-						{order.items.length > 2 && (
-							<small className="text-foreground-soft">
-								等 {order.items.length} 項商品
-							</small>
-						)}
-					</div>
-					<div className="text-right flex flex-col">
-						<small className="text-xs text-foreground-soft">
-							共 {itemCount} 件
-						</small>
-						<strong className="text-base text-hk-primary font-bold">
-							NT$ {Number(order.totalActualAmount || 0).toLocaleString()}
-						</strong>
-					</div>
-				</div>
-				{order.status === "pending_payment" && order.paymentDeadline ? (
-					<OrderPaymentCountdown
-						deadline={order.paymentDeadline}
-						className="inline-flex items-center gap-1 mt-1.5 text-xs font-semibold data-[expired=true]:text-foreground-soft data-[expired=true]:font-medium"
-					/>
-				) : null}
-				{aftersale ? (
-					<div className="rounded-hkui-md bg-content2 px-3 py-2 text-xs text-hk-body">
-						<span className="font-semibold">售後案件 #{aftersale.caseNo}</span>
-						<span className="text-foreground-soft">
-							{" "}
-							· 點開可查看退貨 / 退款進度
-						</span>
-					</div>
-				) : null}
-				<div className="flex justify-between text-xs text-foreground-soft">
-					<span>{formatTaipeiDateTime(created)}</span>
-					<span>#{order.orderNo}</span>
-				</div>
-			</button>
-		</li>
-	);
-}
-
-function EmptyOrders({
-	status,
-	statusLabel,
-}: {
-	status: string;
-	statusLabel: string;
-}) {
+function EmptyOrders({ title }: { title: string }) {
+	const t = useTranslations("buyerOrders.list");
 	return (
 		<ScEmpty>
 			<AccountEmptyStateIcon variant="orders" />
-			<ScEmptyTitle>
-				{status ? `${statusLabel}沒有訂單` : "還沒有任何訂單"}
-			</ScEmptyTitle>
-			<ScEmptyDesc>到 Hawkr 市集看看新鮮上架的小農好物吧。</ScEmptyDesc>
+			<ScEmptyTitle>{title}</ScEmptyTitle>
+			<ScEmptyDesc>{t("emptyHint")}</ScEmptyDesc>
 			<Button href="/market/products" size="lg" radius="full">
-				去逛市集
+				{t("shop")}
 			</Button>
 		</ScEmpty>
 	);

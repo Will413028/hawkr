@@ -1,0 +1,202 @@
+{
+  "mutants": [
+    {
+      "id": "pending-pay-action",
+      "stack": "website",
+      "file": "website/features/account/screens/orders/OrderDetailClient.tsx",
+      "old": "href={`/orders/${encodeURIComponent(order.orderNo)}`}",
+      "new": "href={undefined}",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts pending payment shows its banner",
+      "why": "待付款橫幅失去前往付款"
+    },
+    {
+      "id": "paid-banner-time-source",
+      "stack": "website",
+      "file": "website/features/account/screens/orders/OrderDetailClient.tsx",
+      "old": "orderingBuyerOrderPaidBanner({",
+      "new": "orderingBuyerOrderPendingPaymentBanner({",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts paid shows its banner",
+      "why": "待出貨顯示成待付款的句子"
+    },
+    {
+      "id": "shipped-confirm-action",
+      "stack": "website",
+      "file": "website/features/account/screens/orders/OrderDetailClient.tsx",
+      "old": "<Button onClick={onConfirm}>\n\t\t\t\t\t\t{ut(orderingBuyerOrderConfirmReceiptAction())}\n\t\t\t\t\t</Button>",
+      "new": "null",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts shipped shows its banner",
+      "why": "已出貨沒有確認收貨"
+    },
+    {
+      "id": "confirmed-still-asks",
+      "stack": "website",
+      "file": "website/features/account/screens/orders/OrderDetailClient.tsx",
+      "old": "if (confirmedAt) {",
+      "new": "if (!order) {",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts receipt confirmed shows its banner",
+      "why": "已確認收貨仍要求確認"
+    },
+    {
+      "id": "review-offered-without-state",
+      "stack": "website",
+      "file": "website/features/account/screens/orders/OrderDetailClient.tsx",
+      "old": "(line) => line.reviewState === OrderLineReviewState.REVIEWABLE,",
+      "new": "(line) => line.reviewState !== OrderLineReviewState.UNSPECIFIED,",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts offers no review",
+      "why": "不看 review_state 就給評價"
+    },
+    {
+      "id": "cancel-reason-dropped",
+      "stack": "website",
+      "file": "website/features/orders/components/OrderTimeline.tsx",
+      "old": "{reason ? <span className=\"text-sm\">{reason}</span> : null}",
+      "new": "",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts cancelled shows the system reason",
+      "why": "取消原因不顯示"
+    },
+    {
+      "id": "quote-gets-product-link",
+      "stack": "website",
+      "file": "website/features/orders/components/OrderLineList.tsx",
+      "old": "const quote = source === OrderSource.QUOTE;",
+      "new": "const quote = source === OrderSource.UNSPECIFIED;",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts a quote order has no product link",
+      "why": "詢價訂單被當成商品訂單"
+    },
+    {
+      "id": "not-found-as-error",
+      "stack": "website",
+      "file": "website/features/account/screens/orders/OrderDetailClient.tsx",
+      "old": "error.code === Code.NotFound",
+      "new": "error.code === Code.Unknown",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts not_found says",
+      "why": "找不到訂單顯示成一般錯誤"
+    },
+    {
+      "id": "detail-retry-noop",
+      "stack": "website",
+      "file": "website/features/account/screens/orders/OrderDetailClient.tsx",
+      "old": "onClick={() => void retry()}",
+      "new": "onClick={() => undefined}",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts another failure offers a retry",
+      "why": "詳情重試沒有作用"
+    },
+    {
+      "id": "cursor-not-passed",
+      "stack": "website",
+      "file": "website/lib/hooks/useBuyerOrders.ts",
+      "old": "getNextPageParam: (last) => last.nextPageToken || undefined,",
+      "new": "getNextPageParam: () => undefined,",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts loads the next cursor page",
+      "why": "游標分頁拿不到下一頁"
+    },
+    {
+      "id": "tab-status-ignored",
+      "stack": "website",
+      "file": "website/lib/hooks/useBuyerOrders.ts",
+      "old": "statuses: [...statuses],",
+      "new": "statuses: [],",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts asks for the tab's status",
+      "why": "分頁籤沒帶狀態"
+    },
+    {
+      "id": "list-retry-noop",
+      "stack": "website",
+      "file": "website/features/account/screens/orders/OrdersClient.tsx",
+      "old": "onClick={() => void list.retry()}",
+      "new": "onClick={() => undefined}",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts shows a retry when the list fails",
+      "why": "列表重試沒有作用"
+    },
+    {
+      "id": "confirm-no-refresh",
+      "stack": "website",
+      "file": "website/lib/hooks/useBuyerOrders.ts",
+      "old": "onSuccess: () => refresh(),",
+      "new": "onSuccess: () => undefined,",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts confirming from the drawer reloads",
+      "why": "確認收貨後列表與計數不更新"
+    },
+    {
+      "id": "pending-reviews-unfiltered",
+      "stack": "website",
+      "file": "website/features/account/screens/reviews/PendingReviewsList.tsx",
+      "old": "line.reviewState === OrderLineReviewState.REVIEWABLE,",
+      "new": "line.reviewState !== OrderLineReviewState.UNSPECIFIED,",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts lists only the lines that can be reviewed",
+      "why": "待評價清單混入已評價"
+    },
+    {
+      "id": "countdown-never-expires",
+      "stack": "website",
+      "file": "website/features/account/screens/orders/OrderPaymentCountdown.tsx",
+      "old": "const expired = remaining <= 0;",
+      "new": "const expired = false;",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts counts down to the contract deadline",
+      "why": "逾期仍顯示倒數"
+    },
+    {
+      "id": "overview-paid-count-from-wrong-status",
+      "stack": "website",
+      "file": "website/features/account/screens/overview/AccountOverviewClient.tsx",
+      "old": "const count = counts?.[bucket.status];",
+      "new": "const count = counts?.[OrderStatus.PENDING_PAYMENT];",
+      "test": "features/account/screens/overview/AccountOverviewClient.unit.test.ts takes the three counts",
+      "why": "待辦數字拿錯狀態"
+    },
+    {
+      "id": "overview-counts-zero-when-unknown",
+      "stack": "website",
+      "file": "website/features/account/screens/overview/AccountOverviewClient.tsx",
+      "old": "{count?.toLocaleString() ?? \"—\"}",
+      "new": "{count?.toLocaleString() ?? \"0\"}",
+      "test": "features/account/screens/overview/AccountOverviewClient.unit.test.ts instead of zero when the counts fail",
+      "why": "計數失敗顯示成零"
+    },
+    {
+      "id": "overview-reviews-gets-number",
+      "stack": "website",
+      "file": "website/features/account/screens/overview/AccountOverviewClient.tsx",
+      "old": "<span />",
+      "new": "<span>{counts?.[OrderStatus.COMPLETED]}</span>",
+      "test": "features/account/screens/overview/AccountOverviewClient.unit.test.ts without a number",
+      "why": "待評價顯示已完成筆數"
+    },
+    {
+      "id": "overview-recent-page-size",
+      "stack": "website",
+      "file": "website/features/account/screens/overview/AccountOverviewClient.tsx",
+      "old": "const RECENT_ORDERS = 3;",
+      "new": "const RECENT_ORDERS = 20;",
+      "test": "features/account/screens/overview/AccountOverviewClient.unit.test.ts asks for three orders",
+      "why": "最近訂單超過三筆"
+    },
+    {
+      "id": "overview-recent-error-as-empty",
+      "stack": "website",
+      "file": "website/features/account/screens/overview/AccountOverviewClient.tsx",
+      "old": "recent.error ? null : (",
+      "new": "recent.loading ? null : (",
+      "test": "features/account/screens/overview/AccountOverviewClient.unit.test.ts retry without the empty text",
+      "why": "讀取失敗顯示成沒有訂單"
+    },
+    {
+      "id": "overview-recent-retry-noop",
+      "stack": "website",
+      "file": "website/features/account/screens/overview/AccountOverviewClient.tsx",
+      "old": "onClick={() => void recent.retry()}",
+      "new": "onClick={() => undefined}",
+      "test": "features/account/screens/overview/AccountOverviewClient.unit.test.ts retry without the empty text",
+      "why": "重試沒有作用"
+    },
+    {
+      "id": "overview-recent-loading-as-empty",
+      "stack": "website",
+      "file": "website/features/account/screens/overview/AccountOverviewClient.tsx",
+      "old": "{recent.loading && recent.orders.length === 0 ? (",
+      "new": "{recent.error && recent.orders.length === 0 ? (",
+      "test": "features/account/screens/overview/AccountOverviewClient.unit.test.ts shows loading before",
+      "why": "載入中顯示成沒有訂單"
+    }
+  ]
+}

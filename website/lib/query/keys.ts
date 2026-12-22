@@ -100,6 +100,28 @@ export const queryKeys = {
 				String(orderNo),
 				params ?? {},
 			] as const,
+		orderingAll: (id: QueryIdentity) =>
+			["buyer", ...idPrefix(id), "orders"] as const,
+		orderingList: (
+			id: QueryIdentity,
+			statuses: readonly number[],
+			pageSize: number,
+		) =>
+			[
+				"buyer",
+				...idPrefix(id),
+				"orders",
+				{ view: "list", statuses, pageSize },
+			] as const,
+		orderingCounts: (id: QueryIdentity) =>
+			["buyer", ...idPrefix(id), "orders", { view: "counts" }] as const,
+		orderingOrder: (id: QueryIdentity, orderNo: string) =>
+			[
+				"buyer",
+				...idPrefix(id),
+				"orders",
+				{ view: "detail", orderNo },
+			] as const,
 		myReviews: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["buyer", ...idPrefix(id), "my-reviews", params ?? {}] as const,
 	},
