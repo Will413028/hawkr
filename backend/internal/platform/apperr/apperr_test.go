@@ -78,7 +78,7 @@ func TestReasonsListsEveryDeclaredReason(t *testing.T) {
 	byName := func(a, b Reason) int { return strings.Compare(a.String(), b.String()) }
 	slices.SortFunc(got, byName)
 	slices.SortFunc(want, byName)
-	if !slices.Equal(got, want) || len(got) != 77 {
+	if !slices.Equal(got, want) || len(got) != 78 {
 		t.Fatalf("Reasons() = %v", got)
 	}
 	if (VersionConflict("x").Reason) != ReasonVersionConflict || (NotFound("x").Reason != Reason{}) || (InvalidInput("x").Reason != Reason{}) || len(InvalidInput("x").Metadata) != 0 {

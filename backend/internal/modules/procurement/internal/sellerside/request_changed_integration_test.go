@@ -106,7 +106,7 @@ func TestAnActiveAcceptanceOutranksAChangedRequest(t *testing.T) {
 	f := newFixture(t)
 	v := f.submit(invitedStore, "", f.validQuote())
 	_, err := f.buyerQuotes().Accept(t.Context(), quote.AcceptInput{
-		BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: v.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash,
+		BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: v.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash, Recipient: recipient(),
 	})
 	must(t, err)
 	f.revise(func(p *store.InsertRevisionParams) { p.Quantity = ptr(int32(9)) })
