@@ -1,0 +1,372 @@
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		A10000000000000000000001 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Hawkr.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A10000000000000000000002 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = HawkrUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A10000000000000000000003 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Hawkr;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000004 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = HawkrUITests;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000005 = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000001,
+				A10000000000000000000002,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000006 = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000003,
+				A10000000000000000000004,
+				A10000000000000000000005,
+			);
+			sourceTree = "<group>";
+		};
+		A10000000000000000000007 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = HawkrKit;
+		};
+		A10000000000000000000008 = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = {
+				kind = exactVersion;
+				version = 10.1.0;
+			};
+		};
+		A10000000000000000000009 = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/line/line-sdk-ios-swift.git";
+			requirement = {
+				kind = exactVersion;
+				version = 5.18.0;
+			};
+		};
+		A1000000000000000000000A = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HawkrKit;
+		};
+		A1000000000000000000000B = {
+			isa = PBXBuildFile;
+			productRef = A1000000000000000000000A;
+		};
+		A1000000000000000000000C = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GoogleSignIn;
+			package = A10000000000000000000008;
+		};
+		A1000000000000000000000D = {
+			isa = PBXBuildFile;
+			productRef = A1000000000000000000000C;
+		};
+		A1000000000000000000000E = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LineSDK;
+			package = A10000000000000000000009;
+		};
+		A1000000000000000000000F = {
+			isa = PBXBuildFile;
+			productRef = A1000000000000000000000E;
+		};
+		A10000000000000000000010 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1.0;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.will413028.hawkr.app;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Hawkr;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				HAWKR_BASE_URL = "http://localhost:8080";
+			};
+			name = Debug;
+		};
+		A10000000000000000000011 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1.0;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.will413028.hawkr.app;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Hawkr;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+			};
+			name = Release;
+		};
+		A10000000000000000000012 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000010,
+				A10000000000000000000011,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000013 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1.0;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.will413028.hawkr.app.uitests;
+				TEST_TARGET_NAME = Hawkr;
+			};
+			name = Debug;
+		};
+		A10000000000000000000014 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1.0;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.will413028.hawkr.app.uitests;
+				TEST_TARGET_NAME = Hawkr;
+			};
+			name = Release;
+		};
+		A10000000000000000000015 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000013,
+				A10000000000000000000014,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000016 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000017 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000000B,
+				A1000000000000000000000D,
+				A1000000000000000000000F,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000018 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000019 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000012;
+			buildPhases = (
+				A10000000000000000000016,
+				A10000000000000000000017,
+				A10000000000000000000018,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000003,
+			);
+			name = Hawkr;
+			packageProductDependencies = (
+				A1000000000000000000000A,
+				A1000000000000000000000C,
+				A1000000000000000000000E,
+			);
+			productName = Hawkr;
+			productReference = A10000000000000000000001;
+			productType = "com.apple.product-type.application";
+		};
+		A1000000000000000000001B = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1000000000000000000001A;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000019;
+			remoteInfo = Hawkr;
+		};
+		A1000000000000000000001C = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000019;
+			targetProxy = A1000000000000000000001B;
+		};
+		A1000000000000000000001D = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000001E = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000001F = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000020 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000015;
+			buildPhases = (
+				A1000000000000000000001D,
+				A1000000000000000000001E,
+				A1000000000000000000001F,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1000000000000000000001C,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000004,
+			);
+			name = HawkrUITests;
+			packageProductDependencies = (
+			);
+			productName = HawkrUITests;
+			productReference = A10000000000000000000002;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		A10000000000000000000021 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A10000000000000000000022 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		A10000000000000000000023 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000021,
+				A10000000000000000000022,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1000000000000000000001A = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				TargetAttributes = {
+					A10000000000000000000020 = {
+						TestTargetID = A10000000000000000000019;
+					};
+				};
+			};
+			buildConfigurationList = A10000000000000000000023;
+			developmentRegion = "zh-Hant";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hant",
+				Base,
+			);
+			mainGroup = A10000000000000000000006;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A10000000000000000000007,
+				A10000000000000000000008,
+				A10000000000000000000009,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A10000000000000000000005;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000000000000000000019,
+				A10000000000000000000020,
+			);
+		};
+	};
+	rootObject = A1000000000000000000001A;
+}

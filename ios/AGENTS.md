@@ -1,0 +1,29 @@
+# hawkr iOS App
+
+SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-phase-one-foundations.md`）。進行中的工作見 `docs/plans/2026-12-22-ios-app.md`。
+
+## 指令
+
+在 repo 根目錄執行。需要 Xcode 27.2，`make generate` 另需 `api/.buf-version` 的 buf。
+
+| 指令 | 內容 |
+|---|---|
+| `make -C ios check` | 驗收入口：兩份 `Package.resolved` 在版控內且一致、`swift format lint --strict`、`swift test`、App 編譯 |
+| `make -C ios generate` | 由 `api/` 重新生成 Swift |
+| `make -C ios ui-test` | XCUITest；只在 CI 跑 |
+
+## 目錄
+
+- `ios/Hawkr/`：App target。畫面在 `ios/Hawkr/Features/`，介面文字在 `ios/Hawkr/Localizable.xcstrings`。
+- `ios/HawkrKit/Sources/HawkrKit/`：邏輯與 App 自己的型別，可在 macOS 上 `swift test`。
+- `ios/HawkrKit/Sources/HawkrAPI/gen/`：生成碼，不得手改。
+- `ios/HawkrUITests/`：XCUITest，以固定回應執行、不連網。
+- `ios/Config/Info.plist`：App 的 Info.plist；其餘鍵由 build setting 生成。
+
+## 規則
+
+- 生成的 Protobuf 型別不出 `HawkrKit` 的資料層，畫面只用 App 自己的型別。
+- 錯誤碼只讀 `response.error.code`，不讀由 HTTP 狀態推出的 `response.code`。
+- 介面文字放資源檔，程式裡不寫中文字串；只有繁中。
+- 依賴用 exact 版本；兩份 `Package.resolved` 都進版控，不得自動更新。
+- API 位址來自 build setting `HAWKR_BASE_URL`；Debug 預設本機單體，Release 沒有預設值。

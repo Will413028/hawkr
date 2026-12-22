@@ -13,6 +13,9 @@ on:
       - 'backend/workers/image-gateway/scripts/gen-client-presets.mjs'
       - 'website/lib/media/image-presets.generated.ts'
       - 'admin/src/utils/image-presets.generated.ts'
+      - 'ios/buf.gen.yaml'
+      - 'ios/HawkrKit/Sources/HawkrAPI/**'
+      - 'ios/Makefile'
       - '.github/actions/pnpm-install/**'
       - '.github/workflows/api-contract.yml'
   push:
@@ -55,12 +58,12 @@ jobs:
       - name: googleapis 的版本一致
         if: always()
         run: |
-          files=(api/buf.yaml packages/hawkr-api-ts/buf.gen.yaml)
+          files=(api/buf.yaml packages/hawkr-api-ts/buf.gen.yaml ios/buf.gen.yaml)
           lock=$(awk '/name: buf.build\/googleapis\/googleapis/{f=1; next} f && /commit:/{print $2; exit}' api/buf.lock)
           pins=$( { grep -ho 'buf.build/googleapis/googleapis:[0-9a-f]*' "${files[@]}" | sed 's/.*://'; echo "$lock"; } | sort -u)
           count=$(grep -hc 'buf.build/googleapis/googleapis:' "${files[@]}" | awk '{s+=$1} END {print s}')
           echo "$pins"
-          if [ -z "$lock" ] || [ "$(grep -c . <<<"$pins")" != 1 ] || [ "$count" != 2 ]; then
+          if [ -z "$lock" ] || [ "$(grep -c . <<<"$pins")" != 1 ] || [ "$count" != 3 ]; then
             echo "::error::googleapis 的版本不一致或缺少：api/buf.lock 與 ${files[*]}"
             exit 1
           fi
@@ -113,6 +116,32 @@ jobs:
       - name: vitest
         if: always()
         run: pnpm --filter @hawkr/api test
+
+  swift:
+    name: Swift 生成物（ios）：drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 讀取 buf 的版本
+        id: buf
+        run: echo "version=$(cat api/.buf-version)" >> "$GITHUB_OUTPUT"
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
+        with:
+          version: ${{ steps.buf.outputs.version }}
+          setup_only: true
+
+      - name: 生成物 drift
+        run: |
+          make -C ios generate
+          dir=ios/HawkrKit/Sources/HawkrAPI/gen
+          if [ -n "$(git status --porcelain --untracked-files=all -- "$dir")" ]; then
+            git status --short --untracked-files=all -- "$dir"
+            echo "::error::${dir} 與 api/ 不一致，請在本機跑 make -C ios generate 後 commit"
+            exit 1
+          fi
 
   presets:
     name: 圖片 preset 常數 drift

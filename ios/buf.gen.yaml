@@ -1,0 +1,15 @@
+version: v2
+clean: true
+plugins:
+  - remote: buf.build/apple/swift:v1.42.1
+    out: HawkrKit/Sources/HawkrAPI/gen
+    opt: [Visibility=Public, FileNaming=PathToUnderscores]
+    include_imports: true
+  - remote: buf.build/connectrpc/swift:v1.2.3
+    out: HawkrKit/Sources/HawkrAPI/gen
+    opt: [Visibility=Public, FileNaming=PathToUnderscores, GenerateAsyncMethods=true, GenerateCallbackMethods=false]
+inputs:
+  - directory: ../api
+    exclude_paths: [../api/hawkr/admin]
+  - module: buf.build/googleapis/googleapis:c17df5b2beca46928cc87d5656bd5343
+    paths: [google/rpc/error_details.proto]

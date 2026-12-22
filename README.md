@@ -20,6 +20,7 @@ admin (Next.js, operators) ───────┘
 | [`backend/`](backend/) | Go modular monolith |
 | [`website/`](website/) | Next.js site for buyers and sellers |
 | [`admin/`](admin/) | Next.js operator console |
+| [`ios/`](ios/) | SwiftUI iOS app |
 | [`api/`](api/) | Protobuf + Connect contract |
 | [`packages/`](packages/) | Shared TypeScript packages |
 | [`docs/`](docs/) | Architecture decision records and cross-project conventions |
@@ -39,7 +40,7 @@ Each project's README has its own setup and run commands:
 ## Development
 
 - **Checks:** CI lives in [`.github/workflows/`](.github/workflows/); run the same checks locally before pushing. Each project's README lists them.
-- **Changing the API:** edit `api/`, then regenerate every client in the same change (`make connect` in `backend/` and `pnpm --filter @hawkr/api gen:api`).
+- **Changing the API:** edit `api/`, then regenerate every client in the same change (`make connect` in `backend/`, `pnpm --filter @hawkr/api gen:api` and `make -C ios generate`).
 - **Conventions:** [`AGENTS.md`](AGENTS.md) holds the cross-project rules; decisions are recorded in [`docs/adr/`](docs/adr/).
 - **Branches:** work lands on `dev` through pull requests; `main` only receives `dev` via merge commits.
 

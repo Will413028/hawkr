@@ -1,0 +1,41 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+  name: "HawkrKit",
+  platforms: [.iOS("26.0"), .macOS("26.0")],
+  products: [
+    .library(name: "HawkrKit", targets: ["HawkrKit"])
+  ],
+  dependencies: [
+    .package(url: "https://github.com/connectrpc/connect-swift.git", exact: "1.2.3"),
+    .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.42.1"),
+  ],
+  targets: [
+    .target(
+      name: "HawkrAPI",
+      dependencies: [
+        .product(name: "Connect", package: "connect-swift"),
+        .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+      ]
+    ),
+    .target(
+      name: "HawkrKit",
+      dependencies: [
+        "HawkrAPI",
+        .product(name: "Connect", package: "connect-swift"),
+        .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+      ]
+    ),
+    .testTarget(
+      name: "HawkrKitTests",
+      dependencies: [
+        "HawkrKit",
+        "HawkrAPI",
+        .product(name: "Connect", package: "connect-swift"),
+        .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+      ]
+    ),
+  ],
+  swiftLanguageModes: [.v6]
+)

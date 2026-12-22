@@ -17,6 +17,7 @@
 | `packages/hawkr-icons-ts/` | Material Symbols（Apache-2.0）的 SVG 圖形與繪製元件 `MaterialSymbol`，套件名 `@hawkr/icons`；`src/material-symbols.gen.ts` 由 `tools/gen.ts` 依手寫的 `src/names.ts` 從 `@material-symbols/svg-400` 生成，不得手改，drift 由套件自己的測試守。website 與 admin 共用 | `.github/workflows/ts-packages.yml` |
 | `packages/hawkr-twaddr-ts/` | 台灣地區資料集：內政部縣市、鄉鎮市區代碼與郵遞區號的 TypeScript 版，套件名 `@hawkr/twaddr`；資料檔 `src/twaddr.gen.ts` 由 `backend/internal/platform/twaddr` 的 CSV 生成，不得手改，查詢 `src/lookup.ts` 是手寫的。website 與 admin 共用 | `.github/workflows/ts-packages.yml`、`.github/workflows/twaddr-generated-diff.yml` |
 | `packages/hawkr-ui-text-ts/` | 共用文案目錄（契約值到使用者面文字）的 TypeScript 版，套件名 `@hawkr/ui-text`；`src/**/*.gen.*` 與 `tests/*.gen.*` 由 `backend/cmd/uitext-gen` 生成，不得手改，`src/format.ts` 與守門工具 `tools/check-enum-text.ts` 是手寫的。website 與 admin 共用 | `.github/workflows/ts-packages.yml`、`.github/workflows/ui-text-generated-diff.yml` |
+| `ios/` | iOS App | `.github/workflows/ios.yml` |
 | `brand/` | 作品集改名後的品牌素材（`brand/hawkr/`：logo 的 SVG 與用法） | 無 |
 | `docs/` | ADR（索引 `docs/adr/index.md`）、共通規範、跨專案計畫；分界與路徑寫法見 `docs/README.md` | `.github/workflows/repo-hygiene.yml` |
 | `scripts/` | 跨專案的檢查 | `.github/workflows/repo-hygiene.yml` |
@@ -33,7 +34,7 @@
 
 | 契約 | 唯一來源 | 消費端 |
 |---|---|---|
-| 對外 API（Protobuf＋Connect） | `api/`（`buf lint`、`buf breaking`） | website、admin 經 `@hawkr/api`，client 不放自己的生成碼。各生成端用自己目錄的 `buf.gen.yaml`（backend 是 `buf.gen.connect.yaml`）生成：backend `make connect`、TS `pnpm --filter @hawkr/api gen:api`；不得手改生成檔。慣例：`docs/conventions/api-design-guidelines-connect.md`；決策：ADR `docs/adr/2026-09-26-external-contract-protobuf-connect.md` |
+| 對外 API（Protobuf＋Connect） | `api/`（`buf lint`、`buf breaking`） | website、admin 經 `@hawkr/api`、不放自己的生成碼。各生成端用自己目錄的 `buf.gen.yaml`（backend 是 `buf.gen.connect.yaml`）生成：backend `make connect`、TS `pnpm --filter @hawkr/api gen:api`、ios `make -C ios generate`；不得手改生成檔。慣例：`docs/conventions/api-design-guidelines-connect.md`；決策：ADR `docs/adr/2026-09-26-external-contract-protobuf-connect.md` |
 | 舊 gateway 的 REST（`/api/v1`，還沒搬進單體的模組） | 現有 API 清單 `backend/api/openapi/openapi.yaml`；gateway 由 CI 對齊它 | website、admin 的手寫 client。模組搬進單體時改用上一列生成的 client，刪除手寫的呼叫 |
 | 身分驗證（顧客 Google、LINE 聯合登入，後台 Cloudflare Access；不提供 Sign in with Apple） | ADR `docs/adr/2026-12-06-identity-self-hosted-federated-login-consolidated.md`；憑證是 opaque session（web cookie、App Bearer），讀取在 `backend/internal/httpapi/rpc/session.go` | website 經同源反代打 `/api/connect/*`、`/api/v1/*`、`/api/auth/*`、`/api/files/*`；App 帶 Bearer。admin 在 Access 後面，BFF 把 `Cf-Access-Jwt-Assertion` 轉成 Bearer（本機用 dev admin token），不讀 team domain 或 AUD tag；金鑰不進版控 |
 | 共享代碼值（列舉、錯誤原因） | 對外看得到的：`api/` 的 proto enum 與 `ErrorReason`；儲存的代碼：擁有資料的模組（Go 型別＋CHECK）；顯示文字：各 client 的呈現層（ADR `docs/adr/2026-09-25-codemeta-retirement.md`） | CodeMeta（`backend/docs/codemeta/`）凍結，只服務還沒搬進單體的舊契約，隨模組搬遷退場；不新增值域、不手改生成檔 |
