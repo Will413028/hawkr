@@ -125,6 +125,8 @@ test("§V.11.0：Slice A 只顯示三個 capability chip，未啟用的能力完
 	);
 });
 
+const messages = JSON.parse(read("messages/zh-TW.json"));
+
 test("入口只有一排帶入範本的 CTA——「從範例開始」那排重複的起手卡已移除", () => {
 	for (const chip of SLICE_A_CAPABILITY_CHIPS) {
 		assert.ok(

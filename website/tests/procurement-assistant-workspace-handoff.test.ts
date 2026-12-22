@@ -113,12 +113,15 @@ test("REQUIREMENT_READY 以真實 candidate-search 任務卡交接，不再只�
 	assert.match(taskCard, /isLoading=\{assigning\}/);
 });
 
-test("active question 讓底部 composer 進入 200 字 answer mode，文案直接接續後端 prompt——但 quantity 複合問題卡活躍時不進入這個 mode", () => {
+test("active question 讓底部 composer 進入依欄位限制字數的 answer mode，文案直接接續後端 prompt——但 quantity 複合問題卡活躍時不進入這個 mode", () => {
 	assert.match(
 		source,
 		/const composerAnswerMode =\s*canClarify &&\s*Boolean\(session\.question\) &&\s*!questionNeedsUnitPick &&\s*session\.question\?\.slotKey !== "delivery_address";/,
 	);
-	assert.match(source, /maxLength=\{composerAnswerMode \? 200 : undefined\}/);
+	assert.match(
+		source,
+		/maxLength=\{\s*composerAnswerMode\s*\? answerMaxLength\(session\.question\?\.slotKey \?\? ""\)\s*: undefined\s*\}/,
+	);
 	assert.match(source, /`直接回答：\$\{session\.question\.prompt\}/);
 	assert.match(source, /validateFreeTextAnswer/);
 });

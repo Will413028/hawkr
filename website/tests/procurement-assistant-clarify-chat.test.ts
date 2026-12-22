@@ -252,7 +252,10 @@ test("無固定選項的問題卡提供可輸入欄位，並以 slotKey + freeTe
 		/\(showCustomAnswer \|\| canRetryCropDescription\)\s*&&\s*question\.allowFreeText/,
 	);
 	assert.match(questionCard, /placeholder=\{inputHint\.placeholder\}/);
-	assert.match(questionCard, /maxLength=\{200\}/);
+	assert.match(
+		questionCard,
+		/maxLength=\{answerMaxLength\(question\.slotKey\)\}/,
+	);
 	assert.match(
 		questionCard,
 		/validateFreeTextAnswer\(question\.slotKey, answer\)/,
