@@ -58,16 +58,16 @@
 
 共同驗收（每一步）：`gofmt -l`、`make lint-monolith`、`GOWORK=off go vet -tags integration ./...`、integration 編譯檢查、改動套件的單元測試、`python3 scripts/mutation/run.py --validate mutation/*.json`；改 `api/` 另跑 `buf lint`、`make connect`、`pnpm --filter @hawkr/api gen:api`、`make -C backend uitext` 且生成檔無差異；website、admin 或共用套件有改動時跑該專案 CI 的檢查。每步新增 `mutation/a10-<步驟>.json`。integration、mutation、e2e 只由 CI 跑，結果出來前標「待 CI」。搜尋驗收一律排除 `**/node_modules/**`、`**/gen/**`、`backend/pkg/proto/**`、`**/db/migrations/**`、`backend/docs/**`、`website/docs/**`、`docs/**`。
 
-- [ ] **1. 代行資格併入角色**（被擋於：無）
+- [ ] **1. 代行資格併入角色**（程式完成，待 CI）（被擋於：無）
   - 刪除：`admin_eligibilities` 表（新 migration）與查詢、`internal/app/delegation_eligibility.go` 與子命令、`SetAdminEligibility`、`AdminEligible`、`AdminEligibilityChange`、`RevokeReasonDelegationDisabled`、`pkg/delegation/revoke_reason.go` 的對應值。
   - 修改：`internal/session/{authority,session}.go`、`internal/authorization/{authorization,service}.go`。治理方法不再查資格，由入口宣告的角色權限把關（`httpapi/adminauth`）。`DenialAdminNotAllowlisted` 保留：找不到管理員與沒有權限仍要它，語意與文字改成「沒有代行權限」。同一個 commit 更新 `monolith-development-guidelines.md`、`backend/docs/modules/delegation.md`、模組的 `AGENTS.md` 與 `CARRYOVER.md`。
   - 消費端與驗收搜尋（為 0）：`rg -n 'AdminEligib|DelegationEligib|AdminDelegation\b|admin_eligibilit|delegation-eligib|DelegationDisabled|delegation_disabled' backend admin website mutation`。
   - 不能動：撤銷角色時同一個 transaction 撤銷工作階段並取消排程；開始代行與撤銷角色以 `ListAdminRolesForShare` 的列鎖串行。
   - 驗收：共同驗收；integration：沒有角色不能開始、撤銷後工作階段與排程都失效。mutation：`StartDelegation` 拿掉權限檢查、排程重驗拿掉權限檢查，各要變紅。
-- [ ] **2. 刪 gateway 代行訂單、店面路由與兩段式稽核**（被擋於：D7）
+- [ ] **2. 刪 gateway 代行訂單、店面路由與兩段式稽核**（被擋於：步驟 1；兩步都改 delegation schema）
   - 理由：訂單頁是舊憑證鏈在 gateway 的最後一個使用者，先移走，步驟 3 才能整套刪除。
   - 範圍：附件標 2 的每一列。店面四條現在固定回 503，一起刪，`adm/api/storefront` 的寫入在步驟 6 前由 website 自己回「暫不可用」。工作階段四條路由還用到的 `delegated_capability.go`、`delegated_routes.go`、`delegation_context.go`、`delegation_client.go`、`pkg/delegation` 與 `DELEGATION_GRPC_*` 留到步驟 3。
-  - D7 選 A：刪 `website/features/delegated-operations/orders/**` 與 `adm/api/orders/**`，選單的「訂單」改成既有的空狀態，步驟 8 接上店主的訂單頁。選 B：先交畫面，再把 `repo.ts` 改接 `OrderingAppService`。
+  - 訂單頁（D7）：刪 `website/features/delegated-operations/orders/**` 與 `adm/api/orders/**`，選單的「訂單」改成既有的空狀態，步驟 8 接上店主的訂單頁。
   - 稽核：刪 `idempotency_key`、`biz_code`、前後快照、`PENDING`、`pending_audit_count` 與後台「結果未確認」的顯示；結束對話框只拿掉「未確認」那一列，其餘在步驟 3b。不加新的唯一約束：social 的列鎖與 `PENDING` 檢查已保證只發布一次。`account/delegation.proto` 的稽核 message 與 `numeric-allowlist.txt` 的對應行同步刪。`sql_exporter.yml` 的 delegation collector 整組核對，表名與狀態值已失效的改正，沒有使用者的刪除。
   - 消費端與驗收搜尋（為 0，另排除 `**/common/delegation.proto`，它在 B8 步驟 9 刪）：`rg -n 'RecordAuditIntent|ConfirmAuditResult|AUDIT_RESULT_PENDING|[pP]ending_?[aA]udit|\bAuditPending\b' backend api admin website`。
   - 不能動：單體的訂單查詢與收件資料的揭露紀錄；工作階段四條路由。
@@ -131,14 +131,14 @@
 | D3 店面聯絡人三欄（姓名、手機、客服信箱） | 不回傳也不能改，畫面標示由店主維護。重新評估：客服常需要代改 | 已決（Will 2026-12-22） |
 | D4 代行資格 | 併入角色，刪資格表。目前只有 OWNER 角色，所有 OWNER 都能代行 | 已決（Will 2026-12-22），ADR D6 |
 | D5 改店面的稽核 | 一次更新一筆 `STOREFRONT_UPDATE`，列出變更欄位。重新評估：要單獨篩選「換 logo」 | 已決（Will 2026-12-22） |
-| D7 代行訂單頁的過渡 | A（建議）：先移除，等 B8 步驟 8 的店主訂單頁完成後直接共用。B：現在改接，但新契約沒有總筆數、依篩選的狀態筆數、物流狀態與付款方式，要先改畫面，之後仍會被店主頁取代 | 未決，擋步驟 2 |
+| D7 代行訂單頁的過渡 | 先移除，等 B8 步驟 8 的店主訂單頁完成後直接共用；期間 dev 不能代行看訂單。不現在改接：新契約沒有總筆數、依篩選的狀態筆數、物流狀態與付款方式，改完仍會被店主頁取代 | 已決（Will 2026-12-22） |
 | D6 結束對話框 | 工作時長加各類成功操作的筆數，刪「稽核狀態」與「未執行任何出貨或財務操作」 | 已決（Will 2026-12-22） |
 
 ## 進度
 
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
-| 1 資格併入角色 | 未開始 | | | |
+| 1 資格併入角色 | 待 CI | lint、vet、單元、integration 編譯、mutation 清單驗證、文件檢查；`/code-review` 無發現 | integration、mutation（只由 CI 跑） | |
 | 2 刪 gateway 代行訂單與兩段式稽核 | 未開始 | | | |
 | 3 管理員身分取代代行憑證 | 未開始 | | | |
 | 4 session ID 改 UUIDv7 | 未開始 | | | |
