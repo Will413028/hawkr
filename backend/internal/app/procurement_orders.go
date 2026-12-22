@@ -9,6 +9,12 @@ import (
 
 const rfqOrderLane = "PLATFORM"
 
+type orderClientOpener func(addr, secret string) (*orderservice.Client, error)
+
+func openOrderClient(addr, secret string) (*orderservice.Client, error) {
+	return orderservice.New(addr, secret)
+}
+
 type procurementOrders struct{ client rfqOrderCreator }
 
 type rfqOrderCreator interface {

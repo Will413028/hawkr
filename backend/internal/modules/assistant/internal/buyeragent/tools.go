@@ -63,7 +63,7 @@ type trackingOutput struct {
 	Packages []trackingItem `json:"packages"`
 }
 
-const trackingStatuses = "20,30,32,35,40,54"
+const trackingStatuses = "PAID,SHIPPED"
 
 func upstream(err error) error {
 	if errors.Is(err, ErrOrderNotFound) {
@@ -131,7 +131,7 @@ func (d Deps) myOrdersTool() (*guardedTool, error) {
 }
 
 func (d Deps) orderDetailTool() (*guardedTool, error) {
-	return newTool(d, model.ToolGetBuyerOrderDetail, "get_buyer_order_detail", "以訂單編號查詢這位買家的單筆訂單：狀態碼、金額與運費（新台幣元）、店家、配送方式、收件人姓名、付款方式。需要先有訂單編號，沒有時先用 get_my_orders 找。不含商品明細、物流單號與預計送達時間；查不到這筆訂單時回 order_not_found。",
+	return newTool(d, model.ToolGetBuyerOrderDetail, "get_buyer_order_detail", "以訂單編號查詢這位買家的單筆訂單：狀態碼、金額與運費（新台幣元）、店家、配送方式、收件人姓名。需要先有訂單編號，沒有時先用 get_my_orders 找。不含商品明細、付款方式、物流單號與預計送達時間；查不到這筆訂單時回 order_not_found。",
 		func(ctx context.Context, buyerID int64, in orderDetailInput) (orderDetailOutput, error) {
 			detail, err := d.Orders.OrderDetail(ctx, buyerID, in.OrderNo)
 			if err != nil {
@@ -153,7 +153,7 @@ func (d Deps) orderDetailTool() (*guardedTool, error) {
 const trackingPageSize = 10
 
 func (d Deps) trackingTool() (*guardedTool, error) {
-	return newTool(d, model.ToolTrackMyPackage, "track_my_package", "列出這位買家在出貨與配送階段的訂單（待出貨、配送中、待取貨、物流異常、已送達、配送失敗未退款），每個包裹有自己的狀態碼、配送方式、店家與金額。不需要參數，最多 10 筆，不能指定單一訂單。不含物流單號、配送軌跡與預計送達時間；note 說明清單是否為空或不完整。",
+	return newTool(d, model.ToolTrackMyPackage, "track_my_package", "列出這位買家已付款到完成前的訂單（待出貨、已出貨；待出貨的還沒有物流資訊），每個包裹有自己的狀態碼、配送方式、店家與金額。不需要參數，最多 10 筆，不能指定單一訂單。不含物流單號、配送軌跡與預計送達時間；note 說明清單是否為空或不完整。",
 		func(ctx context.Context, buyerID int64, _ trackingInput) (trackingOutput, error) {
 			orders, err := d.Orders.MyOrders(ctx, buyerID, trackingStatuses, 1, trackingPageSize)
 			if err != nil {

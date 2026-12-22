@@ -2,7 +2,7 @@ package buyeragent
 
 import (
 	"errors"
-	"os"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -12,6 +12,7 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -116,55 +117,28 @@ func (n namedTool) Name() string      { return string(n) }
 func (namedTool) Description() string { return "" }
 func (namedTool) IsLongRunning() bool { return false }
 
-func TestStatusGuideListsExactlyTheOrderStatusCodesOfTheAuthoritativeSource(t *testing.T) {
-	raw, err := os.ReadFile("../../../../../docs/codemeta/business-status-codes.md")
-	if err != nil {
-		t.Fatal(err)
+func TestStatusGuideListsExactlyTheOrderingStatuses(t *testing.T) {
+	want := map[ordering.Status]string{
+		ordering.StatusPendingPayment: "待付款",
+		ordering.StatusPaid:           "待出貨",
+		ordering.StatusShipped:        "已出貨",
+		ordering.StatusCompleted:      "已完成",
+		ordering.StatusCancelled:      "已取消",
 	}
-	doc := string(raw)
-	start := strings.Index(doc, "## OrderStatus\n")
-	if start < 0 {
-		t.Fatal("找不到 OrderStatus")
+	got := map[ordering.Status]string{}
+	for _, m := range regexp.MustCompile(`([A-Z_]+)=([^,。]+)`).FindAllStringSubmatch(statusGuide, -1) {
+		got[ordering.Status(m[1])] = m[2]
 	}
-	section := doc[start+1:]
-	if end := strings.Index(section, "\n---"); end > 0 {
-		section = section[:end]
+	if !maps.Equal(got, want) {
+		t.Errorf("狀態碼表 = %v，要正好是 %v", got, want)
 	}
-	row := regexp.MustCompile(`(?m)^\| [A-Z_]+ \| [A-Z_]+ \| (\d+) \| ([^|]+) \|`)
-	want := map[string]string{}
-	for _, m := range row.FindAllStringSubmatch(section, -1) {
-		want[m[1]] = strings.TrimSpace(m[2])
+	tracking := []ordering.Status{ordering.StatusPaid, ordering.StatusShipped}
+	gotTracking := []ordering.Status{}
+	for code := range strings.SplitSeq(trackingStatuses, ",") {
+		gotTracking = append(gotTracking, ordering.Status(code))
 	}
-	if len(want) < 10 {
-		t.Fatalf("解析出的狀態碼太少：%v", want)
-	}
-	got := map[string]bool{}
-	for _, m := range regexp.MustCompile(`(\d+)=`).FindAllStringSubmatch(statusGuide, -1) {
-		got[m[1]] = true
-	}
-	for code, label := range want {
-		if !got[code] {
-			t.Errorf("狀態碼表缺 %s（%s）", code, label)
-		}
-	}
-	for code := range got {
-		if _, ok := want[code]; !ok {
-			t.Errorf("狀態碼表多了 %s，CodeMeta 沒有", code)
-		}
-	}
-	wantTracking := map[string]string{"20": "待出貨", "30": "配送中", "32": "待取貨", "35": "物流異常", "40": "已送達", "54": "配送失敗未退款（終態）"}
-	gotTracking := strings.Split(trackingStatuses, ",")
-	slices.Sort(gotTracking)
-	wantCodes := make([]string, 0, len(wantTracking))
-	for code, label := range wantTracking {
-		wantCodes = append(wantCodes, code)
-		if want[code] != label {
-			t.Errorf("trackingStatuses 的 %s：CodeMeta 是 %q，預期 %q", code, want[code], label)
-		}
-	}
-	slices.Sort(wantCodes)
-	if !slices.Equal(gotTracking, wantCodes) {
-		t.Errorf("trackingStatuses = %q（排序後 %v），要正好是 %v", trackingStatuses, gotTracking, wantCodes)
+	if !slices.Equal(gotTracking, tracking) {
+		t.Errorf("trackingStatuses = %v，要正好是 %v", gotTracking, tracking)
 	}
 }
 
@@ -177,9 +151,6 @@ func TestInstructionsFollowTheRequestLocaleOnlyAsAFallback(t *testing.T) {
 		if !strings.Contains(s, "以買家這則訊息使用的語言回覆") || strings.Contains(s, "使用繁體中文回覆") {
 			t.Fatalf("以買家訊息的語言為準，不得寫死語言：%s", s)
 		}
-	}
-	if strings.Contains(zh, "20=已出貨") {
-		t.Fatal("系統提示不得再有與 CodeMeta 不符的狀態碼")
 	}
 	if zh == en {
 		t.Fatal("退貨流程文案要依語系")

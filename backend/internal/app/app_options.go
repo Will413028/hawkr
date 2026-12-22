@@ -7,7 +7,6 @@ import (
 	"net"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/rabbitmq"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
@@ -22,7 +21,7 @@ type appOptions struct {
 	bus               *events.Bus
 	openDB            func(context.Context, db.Config) (*db.DB, error)
 	openMediaStore    func(media.StoreConfig) (media.ObjectStore, error)
-	newOrders         func(string, string) (*orderservice.Client, error)
+	newOrders         orderClientOpener
 	newImages         func(string) (rpc.Images, error)
 	newWebOrigin      func(string) (rpc.WebOrigin, error)
 	newPublisher      func(string) (rabbitmq.Sender, func() error, error)
@@ -35,7 +34,7 @@ func productionAppOptions(e *config.Env) appOptions {
 	return appOptions{
 		env: e, logger: newLogger(), bus: events.NewBus(),
 		openDB: db.Open, openMediaStore: media.OpenStore,
-		newOrders: orderservice.New,
+		newOrders: openOrderClient,
 		newImages: rpc.NewImages, newWebOrigin: rpc.NewWebOrigin,
 		newPublisher: func(url string) (rabbitmq.Sender, func() error, error) {
 			publisher, err := rabbitmq.New(url)

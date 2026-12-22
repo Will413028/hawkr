@@ -280,15 +280,6 @@
    "why": "TWD 以 ISO 的 2 位而不是平台記帳的 0 位換算，送給 Stripe 的金額差 100 倍。"
   },
   {
-   "id": "legacy-order-currency-is-hardcoded",
-   "stack": "go",
-   "file": "backend/internal/app/payment_legacy.go",
-   "old": "Amount: order.Amount, Currency: currency,",
-   "new": "Amount: order.Amount, Currency: \"TWD\" + currency[:0],",
-   "test": "internal/app ^TestTheLegacyOrderCarriesTheCurrencyOfItsStore$",
-   "why": "legacy 付款路徑把訂單幣別寫死，不依店家的幣別。"
-  },
-  {
    "id": "refund-overdue-alert-text-is-not-written",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settlement.go",

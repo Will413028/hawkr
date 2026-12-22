@@ -110,6 +110,29 @@ type (
 )
 
 type (
+	OrderParties            = model.OrderParties
+	ReviewOrder             = model.ReviewOrder
+	ReviewOrderItem         = model.ReviewOrderItem
+	MerchantSummary         = model.MerchantSummary
+	SpendingRecord          = model.SpendingRecord
+	SpendingPage            = model.SpendingPage
+	SellerOrderStatusCounts = model.SellerOrderStatusCounts
+	StoreOrderStats         = model.StoreOrderStats
+	StatsWindow             = model.StatsWindow
+	PeriodOrderStats        = model.PeriodOrderStats
+	BuyerOrderSummary       = model.BuyerOrderSummary
+	BuyerOrderDetail        = model.BuyerOrderDetail
+)
+
+var ErrOrderNotFound = model.ErrOrderNotFound
+
+type Reader = read.Service
+
+func NewReader(d *db.DB, now func() time.Time) *Reader {
+	return read.New(read.Deps{DB: d, Now: now})
+}
+
+type (
 	CalendarLoader = calendar.Loader
 	Buyers         = checkout.Buyers
 	Stores         = checkout.Stores
@@ -151,8 +174,8 @@ type Deps struct {
 }
 
 type Module struct {
+	*Reader
 	calendar  *calendar.Service
-	read      *read.Service
 	checkout  *checkout.Service
 	lifecycle *lifecycle.Service
 	fulfill   *fulfillment.Service
@@ -203,7 +226,7 @@ func New(d Deps) *Module {
 	}
 	return &Module{
 		calendar: calendar.New(calendar.Deps{Calendar: d.Calendar, Now: d.Now, Logger: d.Logger}),
-		read:     read.New(read.Deps{DB: d.DB}),
+		Reader:   NewReader(d.DB, d.Now),
 		checkout: checkout.New(checkout.Deps{
 			DB:        d.DB,
 			Events:    d.Events,
@@ -252,10 +275,6 @@ func (m *Module) PreviewCheckout(ctx context.Context, in PreviewCheckoutInput) (
 
 func (m *Module) ConfirmCheckout(ctx context.Context, in ConfirmCheckoutInput) (ConfirmCheckoutResult, error) {
 	return m.checkout.Confirm(ctx, in)
-}
-
-func (m *Module) OwnsOrder(ctx context.Context, orderNo string) (bool, error) {
-	return m.read.OwnsOrder(ctx, orderNo)
 }
 
 func (m *Module) OrderForPayment(ctx context.Context, orderNo string) (payment.PaymentOrder, error) {

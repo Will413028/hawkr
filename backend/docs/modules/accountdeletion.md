@@ -5,7 +5,7 @@
 ## 1. 範圍與公開介面
 
 - 根套件公開 `Module`（申請、完成等待中的申請、對帳）、型別別名 `RequestInput`、`Requester`、`State`，以及唯讀的 `Reader`。`Reader.AccountsWithOpenRequest(ctx, accountIDs)` 只需要 `*db.DB`，回傳其中有 `PENDING_ORDERS` 申請的帳號（依 ID 排序），給不備齊整個模組的組裝使用（本機種子的前提檢查）。
-- 根套件宣告 `Orders` port：買家側 `HasOpenOrders(buyerID)`、店家側 `HasOpenStoreOrders(storeID)`。實作是 `internal/legacy/orderservice` 的同一個 client。
+- 根套件宣告 `Orders` port：買家側 `HasOpenOrders(buyerID)`、店家側 `HasOpenStoreOrders(storeID)`。實作是 `ordering.Reader`。
 - 依賴 identity、buyer、seller，沒有模組依賴它；依賴圖的唯一來源是 `internal/arch/modules.go`。`internal/request` 執行申請，`internal/model` 定義輸入與狀態，`internal/store` 是 sqlc 生成的查詢。
 - 無讀取模型；公開 API 回傳流程 `State`。
 

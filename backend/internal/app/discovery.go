@@ -8,16 +8,16 @@ import (
 	"uuid"
 
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func newDiscovery(d *db.DB, orders *orderservice.Client, products *catalog.Module, reviews storeRatings, sellers *seller.Module, audit *adminaudit.Log, log *slog.Logger) *discovery.Module {
+func newDiscovery(d *db.DB, orders *ordering.Reader, products *catalog.Module, reviews storeRatings, sellers *seller.Module, audit *adminaudit.Log, log *slog.Logger) *discovery.Module {
 	return discovery.New(discovery.Deps{
 		DB: d, Orders: discoveryOrders{orders}, Products: products, Reviews: discoveryReviews{reviews}, Stores: sellers,
 		Collections: discoveryCollections{client: products}, Audit: audit,
@@ -35,10 +35,10 @@ func (c discoveryCollections) CollectionExists(ctx context.Context, id uuid.UUID
 	return err == nil, err
 }
 
-type discoveryOrders struct{ client *orderservice.Client }
+type discoveryOrders struct{ reads *ordering.Reader }
 
 func (o discoveryOrders) StoreOrderStats(ctx context.Context, days int) ([]discovery.OrderStats, error) {
-	stats, err := o.client.StoreOrderStats(ctx, days)
+	stats, err := o.reads.StoreOrderStats(ctx, days)
 	if err != nil {
 		return nil, err
 	}

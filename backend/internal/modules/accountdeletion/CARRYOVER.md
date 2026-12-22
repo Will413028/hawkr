@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | TSID 稽核 ID | 分散式產號 | 不成立；新實體依 row-identity ADR | UUIDv7 | 申請 id 用應用層 UUIDv7，無 DEFAULT |
 | buyer 狀態與 pending | 未結訂單阻止刪除 | 成立 | 流程管理者保存申請，參與者保存自身狀態 | 申請 PENDING_ORDERS；buyer PENDING_DELETION；完成時同交易關閉 |
-| order 的未結狀態集合 | Java ordering 仍在服務 | 過渡期成立 | 擁有訂單者提供查詢 API | Orders port 由 legacy/orderservice 以 CodeMeta 狀態集合實作；未知狀態失敗 |
+| order 的未結狀態集合 | 刪帳前要知道有沒有未結訂單 | 成立 | 擁有訂單者提供查詢 API | Orders port 由 `ordering.Reader` 實作，未結的口徑由 ordering 定義 |
 | buyer_id 查訂單 | 訂單以 buyer_id 為業務鍵 | 成立 | 以下單時的身分 ID 查 | 由 buyer 公開 API 解析帳號唯一的 current buyer_id，傳給 Orders port |
 | pending 重送回 9204 | 舊 REST 相容 | 不成立，未上線且新 Connect 契約回狀態 | 冪等請求回當前狀態 | 重送沿用同一 pending 狀態列，另追加不可變的 request_attempts；管理員後續申請亦留痕 |
 | pending 時移除角色及撤銷 token | 舊跨服務角色處理 | 不成立；等待期間仍是買家 | 待辦流程保留參與者直到可關閉 | pending 期間仍是買家；完成時 buyer.CloseForDeletion 關閉買家，identity 再刪帳（買家不是角色，W5，不移除角色） |
@@ -33,7 +33,7 @@
 | 自助帳號刪除的認證 | 已驗證 principal | 成立 | handler 只傳 account_id，流程模組重新查角色 | IdentityAppService.DeleteAccount 傳 ACCOUNT_OWNER |
 | 舊 gRPC envelope／錯誤碼 | 舊 client 分支 | 不成立 | Connect code 加 zh-TW LocalizedMessage | failed_precondition、unavailable 由 apperr 映射；不帶舊碼 |
 | 分頁／快取／請求大小／限流／trace | 外部 API 入口 | 成立但非流程職責 | 共用入口中介層 | 沿用 httpapi/rpc；模組不重做 |
-| order-service 五秒 deadline | 過渡期遠端查詢可能卡住 | 成立 | client 設定有界期限 | legacy/orderservice 保留五秒 timeout；錯誤由流程轉 unavailable |
+| order-service 五秒 deadline | 遠端查詢可能卡住 | 不成立：ordering 在單體內 | in-process 查詢沿用請求的 context | 刪除 |
 | 重試 | pending 與外部訂單查詢 | 成立 | 冪等操作可重送，每次完成前重查訂單 | Request 重送共用 pending 狀態並追加 attempt；CompletePending 重查且可重送；River 每小時補跑，order.completed consumer 只加速 |
 
 ## 與舊服務的差異

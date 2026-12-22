@@ -11,9 +11,9 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -27,12 +27,12 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type parties map[string][2]int64
 
-func (p parties) OrderParties(_ context.Context, orderNo string) (orderservice.OrderParties, error) {
+func (p parties) OrderParties(_ context.Context, orderNo string) (ordering.OrderParties, error) {
 	v, ok := p[orderNo]
 	if !ok {
-		return orderservice.OrderParties{}, orderservice.ErrOrderNotFound
+		return ordering.OrderParties{}, ordering.ErrOrderNotFound
 	}
-	return orderservice.OrderParties{OrderNo: orderNo, BuyerID: v[0], StoreID: v[1], Status: "50"}, nil
+	return ordering.OrderParties{OrderNo: orderNo, BuyerID: v[0], StoreID: v[1], Status: ordering.StatusCompleted}, nil
 }
 
 type openGuards struct{}

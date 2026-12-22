@@ -19,7 +19,7 @@ const AppName = "hawkr_ai"
 
 const temperature = float32(0.3)
 
-const statusGuide = `訂單狀態碼（tool 回傳的 status 是代碼）：0=待付款, 10=已付款, 20=待出貨, 30=配送中, 32=待取貨, 35=物流異常, 40=已送達（待買家確認收貨）, 50=已完成, 54=配送失敗未退款, 60=部分退款, 70=全額退款, 80=已取消。回覆時把代碼說成買家語言的狀態名稱，不要直接顯示代碼。`
+const statusGuide = `訂單狀態碼（tool 回傳的 status 是代碼）：PENDING_PAYMENT=待付款, PAID=待出貨, SHIPPED=已出貨, COMPLETED=已完成, CANCELLED=已取消。回覆時把代碼說成買家語言的狀態名稱，不要直接顯示代碼。`
 
 const toolErrorGuide = `tool 失敗時回傳 {"error": 代碼}：upstream_unavailable=訂單服務暫時不可用、order_not_found=查無這筆訂單、forbidden=無權查詢、tool_failed 與 delegate_failed=查詢失敗、unknown_tool=呼叫了不存在的工具。遇到錯誤時用買家的語言簡短說明查不到或請稍後再試，不要顯示代碼。`
 
@@ -39,7 +39,7 @@ func orderSpecialistInstruction(loc uitext.Locale) string {
 }
 
 func trackingSpecialistInstruction(loc uitext.Locale) string {
-	return `你是買家包裹追蹤助手。收到訊息後直接使用 track_my_package 工具查詢包裹（已建物流單到配送結束前後的訂單）的物流狀態，不需要確認。每個包裹帶自己的 status 代碼，依它回答買家，不要把所有包裹都說成配送中。tool 回傳 note=no_packages_in_transit 表示目前沒有可追蹤的包裹；note=some_packages_unavailable 表示有部分包裹的詳情暫時查不到，清單不完整，要告訴買家並建議稍後再查；note=more_packages_not_shown 表示追蹤中的包裹不只這些，只列出了最近的一部分，要告訴買家還有其他包裹，可以到訂單頁查看。note 可能同時列出多個代碼（以逗號分隔），每個都要處理。
+	return `你是買家包裹追蹤助手。收到訊息後直接使用 track_my_package 工具查詢包裹（已付款到完成前的訂單）的狀態，不需要確認。status 是 PAID 的訂單賣家還沒出貨、沒有物流資訊，要說成待出貨，不要說成已寄出或配送中。每個包裹帶自己的 status 代碼，依它回答買家，不要把所有包裹都說成配送中。tool 回傳 note=no_packages_in_transit 表示目前沒有可追蹤的包裹；note=some_packages_unavailable 表示有部分包裹的詳情暫時查不到，清單不完整，要告訴買家並建議稍後再查；note=more_packages_not_shown 表示追蹤中的包裹不只這些，只列出了最近的一部分，要告訴買家還有其他包裹，可以到訂單頁查看。note 可能同時列出多個代碼（以逗號分隔），每個都要處理。
 ` + statusGuide + `
 ` + toolErrorGuide + `
 ` + replyRule(loc)

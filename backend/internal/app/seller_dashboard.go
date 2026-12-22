@@ -4,17 +4,17 @@ import (
 	"context"
 
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 )
 
-type sellerDashboardOrders struct{ client *orderservice.Client }
+type sellerDashboardOrders struct{ reads *ordering.Reader }
 
 func (o sellerDashboardOrders) SalesStats(ctx context.Context, storeID int64, windows []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
-	legacy := make([]orderservice.Window, len(windows))
+	in := make([]ordering.StatsWindow, len(windows))
 	for i, w := range windows {
-		legacy[i] = orderservice.Window{Start: w.Start, End: w.End}
+		in[i] = ordering.StatsWindow{Start: w.Start, End: w.End}
 	}
-	stats, err := o.client.StorePeriodOrderStats(ctx, storeID, legacy)
+	stats, err := o.reads.StorePeriodOrderStats(ctx, storeID, in)
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +26,7 @@ func (o sellerDashboardOrders) SalesStats(ctx context.Context, storeID int64, wi
 }
 
 func (o sellerDashboardOrders) StatusCounts(ctx context.Context, storeID int64) (httpseller.OrderStatusCounts, error) {
-	counts, err := o.client.SellerOrderStatusCounts(ctx, storeID)
+	counts, err := o.reads.SellerOrderStatusCounts(ctx, storeID)
 	if err != nil {
 		return httpseller.OrderStatusCounts{}, err
 	}

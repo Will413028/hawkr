@@ -9,10 +9,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -42,8 +42,6 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 		}
 	}
 	dbc := dbConfig(e)
-	internalSecret := e.StringOr("INTERNAL_SERVICE_HMAC_SECRET", "")
-	orderAddr := e.String("ORDER_SERVICE_ADDR")
 	log := newLogger()
 	kycMAC := readKYCHashKeys(e)
 	paymentProvider := readPayment(e, log)
@@ -66,11 +64,6 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 		d.Close()
 		return nil, err
 	}
-	orders, err := orderservice.New(orderAddr, internalSecret)
-	if err != nil {
-		d.Close()
-		return nil, err
-	}
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	audit := adminaudit.New(d, time.Now)
@@ -80,7 +73,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	storeLookup := &sellerStoreAccountLookup{}
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}), jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
 	payments, owners := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, nil, log)
-	module := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
+	module := newSeller(d, bus, jc, id, med, ordering.NewReader(d, time.Now), sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(module)
 	storeLookup.bind(module)
 	subscribeCatalogMeasures(bus, catalogModule)

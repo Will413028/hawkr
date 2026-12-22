@@ -63,25 +63,43 @@
 |---|---|---|---|---|
 | `Module` | `PreviewCheckout` | httpapi（結帳預覽，步驟 3b–4 定稿） | `rpc.csv:CheckoutPreview` | — |
 | `Module` | `ConfirmCheckout` | httpapi（送出結帳，步驟 3b–4 定稿） | `rpc.csv:CheckoutConfirm` | — |
-| `Module` | `OrderForPayment` | payment（`PaymentOrders` port，`internal/app/payment_legacy.go` 雙軌優先讀 ordering，步驟 4 定稿） | `rpc.csv:GetOrderForPayment` | — |
+| `Module` | `OrderForPayment` | payment（`PaymentOrders` port，`internal/app/payment_legacy.go` 只讀 ordering，步驟 6b 定稿） | `rpc.csv:GetOrderForPayment` | — |
 | `Module` | `OnPaymentChanged` | `events.Bus`（`payment.PaymentChanged`，步驟 4 定稿） | — | 處理付款入帳轉 `PAID`、金額核對（D-3）、已付款冪等（D-4）與逾期取消後晚到付款自動退款（N10） |
 | `Module` | `OnStoreSuspended` | `events.Bus`（`seller.StoreSuspended`，步驟 4 定稿） | `rpc.csv:CancelOrderInternal` | 入列 `ordering.cancel_store_pending_orders` 執行停權商店待付款群組原子取消 |
 | `Module` | `CreateFromAcceptance` | procurement（接受報價同 tx） | `rpc.csv:CreateRfqOrder` | — |
 | `Module` | `CancelBySystem` | seller 停權、accountdeletion、付款逾時 | `rpc.csv:CancelOrderInternal` | — |
-| `Module` | `OrderParties` | crm、procurement | `rpc.csv:GetOrderForAfterSales` | 舊名帶 AfterSales，語意是「訂單雙方與狀態」；售後併入後只剩 in-process 讀取 |
+| `Module` | `OrderParties` | crm（`internal/legacy/crmconsumer`）、procurement（步驟 6a 改接） | `rpc.csv:GetOrderForAfterSales` | 舊名帶 AfterSales，語意是「訂單雙方與狀態」；售後併入後只剩 in-process 讀取 |
 | `Module` | `OrderForReview` | review | `rpc.csv:GetOrderForReview` | — |
-| `Module` | `BuyerMerchantSummary` | coupon（MEMBER 資格） | `rpc.csv:GetBuyerMerchantSummary` | — |
+| `Module` | `BuyerMerchantSummary` | buyer（`httpapi/buyer` 的消費摘要）、coupon（MEMBER 資格，步驟 7） | `rpc.csv:GetBuyerMerchantSummary` | — |
 | `Module` | `BuyerOrdersForSeller` | buyer（消費紀錄） | `rpc.csv:GetBuyerOrdersForSeller` | — |
-| `Module` | `HasOrderBetween` | im | `rpc.csv:HasOrderBetween` | — |
+| `Module` | `HasOrderBetween` | im（`Orders.OpenOrderBetween`） | `rpc.csv:HasOrderBetween` | — |
 | `Module` | `HasOpenOrders` | accountdeletion、accountsuspension | `rpc.csv:GetMyOrderStatusCounts` | 以「有無未結訂單」布林取代整組計數 |
 | `Module` | `HasOpenStoreOrders` | seller（`seller.Orders` port） | `rpc.csv:GetSellerOrderStatusCounts` | 以「店家有無未結訂單」布林供賣家關店檢查 |
 | `Module` | `SellerOrderStatusCounts` | internal/app（`seller_dashboard.go`） | `rpc.csv:GetSellerOrderStatusCounts` | 供賣家儀表板讀取各狀態計數 |
 | `Module` | `OwnsOrder` | internal/legacy/paymentrelay（D32） | — | 步驟 3a／3c 判斷訂單是否屬新 ordering，使新流程付款／退款事件不轉送 Java（已於步驟 3a 定稿） |
 | `Module` | `StoreOrderStats` | discovery | `rpc.csv:ListStoreOrderStats` | — |
 | `Module` | `StorePeriodOrderStats` | seller 儀表板 | `rpc.csv:GetStorePeriodOrderStats` | — |
+| `Module` | `BuyerOrders` | assistant | `rpc.csv:GetMyOrders` | — |
+| `Module` | `BuyerOrder` | assistant | `rpc.csv:GetOrder` | — |
 | `Module` | `SellerOrdersForDelegation` | delegation（代行營運唯讀） | `rpc.csv:GetSellerOrders`；`rpc.csv:GetSellerOrderDetail` | — |
 
 - 這張表只列步驟 2 能由盤點確定的方法；簽章在步驟 3 起隨實作定稿。
+
+步驟 6b 定稿的唯讀方法（`*ordering.Reader`，`*ordering.Module` 內嵌它；不需要其他依賴的呼叫端用 `ordering.NewReader(db, now)`）。都是不鎖列、不開 snapshot 的單純查詢；查無訂單回 `ordering.ErrOrderNotFound`：
+
+| 簽章（省略 `ctx` 與 `error`） | 口徑 |
+|---|---|
+| `OrderParties(orderNo) OrderParties` | 訂單號、買家、店家、狀態 |
+| `OrderForReview(orderNo) ReviewOrder` | 明細鍵是 `order_items.id`（UUID），不含商品圖（D35）；review 在步驟 6d 改接 |
+| `BuyerMerchantSummary(buyerID) []MerchantSummary` | 只計 `COMPLETED` 且未全額退款；`Spent` 是應付加總、`Refunded` 是已收貨退貨的退款加總；依最近下單時間新到舊 |
+| `BuyerOrdersForSeller(buyerID, storeID, page, size) SpendingPage` | 同上的訂單集合，依下單時間新到舊；`size` 1–1000 |
+| `HasOrderBetween(buyerID, storeID) bool` | 雙方之間有 `PAID`、`SHIPPED` 或有未結案售後的訂單；待付款不算（停權後只保留履約必要的溝通） |
+| `HasOpenOrders(buyerID) bool`、`HasOpenStoreOrders(storeID) bool` | `PENDING_PAYMENT`、`PAID`、`SHIPPED` 或有未結案售後（D3） |
+| `SellerOrderStatusCounts(storeID) SellerOrderStatusCounts` | 有未結案售後的訂單只計入 `Aftersales`（件數）；其餘 `PAID` 為待出貨、`SHIPPED` 為進行中、`COMPLETED` 與 `CANCELLED` 為已結；`SHIPPED` 但有已結案售後（退貨 `RECEIVED`、`LAPSED`，或「未收到」`APPROVED`）的也算已結 |
+| `StoreOrderStats(days) []StoreOrderStats` | 成立訂單是已付款、未取消、未全額退款，時間窗看 `paid_at`；賣家取消看 `cancelled_at` |
+| `StorePeriodOrderStats(storeID, []StatsWindow) []PeriodOrderStats` | 成立訂單同上，`paid_at` 落在 `[Start, End)`；營收是應付扣已收貨退款 |
+| `BuyerOrders(buyerID, []Status, page, size) []BuyerOrderSummary` | 狀態清單為空表示全部；`ItemCount` 是明細列數 |
+| `BuyerOrder(buyerID, orderNo) BuyerOrderDetail` | 不是這個買家的訂單回查無 |
 
 ## 9. D8 與未決題
 

@@ -37,8 +37,8 @@ func toolResults(evs []model.Event) []model.Event {
 
 func sampleOrders() *fakeOrders {
 	return &fakeOrders{
-		orders:  []buyeragent.Order{{OrderNo: "A1", Status: "30", SellerName: "店", Amount: 10}},
-		details: map[string]buyeragent.OrderDetail{"A1": {OrderNo: "A1", Status: "30", Amount: 10}},
+		orders:  []buyeragent.Order{{OrderNo: "A1", Status: "SHIPPED", SellerName: "店", Amount: 10}},
+		details: map[string]buyeragent.OrderDetail{"A1": {OrderNo: "A1", Status: "SHIPPED", Amount: 10}},
 	}
 }
 
@@ -162,7 +162,7 @@ func TestToolOutputsToTheModelAreLanguageNeutralCodes(t *testing.T) {
 	resp, _ := llm.seen()[1].FunctionResponsesBack[0]["response"].(map[string]any)
 	orders, _ := resp["orders"].([]any)
 	first, _ := orders[0].(map[string]any)
-	if first["status"] != "30" {
+	if first["status"] != "SHIPPED" {
 		t.Fatalf("status 要是代碼：%v", first)
 	}
 
@@ -284,7 +284,7 @@ func trackResponse(t *testing.T, llm *scriptedLLM, orders *fakeOrders) (map[stri
 
 func TestTrackingSelectsExactlyTheInTransitFamilyOfStatusesAndEachPackageCarriesItsCode(t *testing.T) {
 	orders := &fakeOrders{details: map[string]buyeragent.OrderDetail{}}
-	for _, st := range []string{"0", "10", "20", "30", "32", "35", "40", "50", "54", "60", "70", "80"} {
+	for _, st := range []string{"PENDING_PAYMENT", "PAID", "SHIPPED", "COMPLETED", "CANCELLED"} {
 		no := "O" + st
 		orders.orders = append(orders.orders, buyeragent.Order{OrderNo: no, Status: st})
 		orders.details[no] = buyeragent.OrderDetail{OrderNo: no, Status: st}
@@ -301,7 +301,7 @@ func TestTrackingSelectsExactlyTheInTransitFamilyOfStatusesAndEachPackageCarries
 		got = append(got, m["status"].(string))
 	}
 	slices.Sort(got)
-	if want := []string{"20", "30", "32", "35", "40", "54"}; !slices.Equal(got, want) {
+	if want := []string{"PAID", "SHIPPED"}; !slices.Equal(got, want) {
 		t.Fatalf("追蹤的狀態 = %v，要 %v", got, want)
 	}
 	if _, has := resp["note"]; has {
@@ -311,7 +311,7 @@ func TestTrackingSelectsExactlyTheInTransitFamilyOfStatusesAndEachPackageCarries
 
 func TestTrackingFailsWithUpstreamUnavailableWhenEveryDetailLookupFails(t *testing.T) {
 	orders := &fakeOrders{
-		orders:     []buyeragent.Order{{OrderNo: "A", Status: "30"}, {OrderNo: "B", Status: "20"}},
+		orders:     []buyeragent.Order{{OrderNo: "A", Status: "SHIPPED"}, {OrderNo: "B", Status: "PAID"}},
 		detailErrs: map[string]error{"A": errors.New("timeout"), "B": errors.New("timeout")},
 	}
 	llm := &scriptedLLM{script: []scriptedCall{call("track_my_package", nil), say("抱歉")}}
@@ -327,8 +327,8 @@ func TestTrackingFailsWithUpstreamUnavailableWhenEveryDetailLookupFails(t *testi
 
 func TestTrackingSucceedsWithANoteCodeWhenSomePackageDetailsCannotBeLoaded(t *testing.T) {
 	orders := &fakeOrders{
-		orders:     []buyeragent.Order{{OrderNo: "A", Status: "30"}, {OrderNo: "B", Status: "20"}},
-		details:    map[string]buyeragent.OrderDetail{"A": {OrderNo: "A", Status: "30"}},
+		orders:     []buyeragent.Order{{OrderNo: "A", Status: "SHIPPED"}, {OrderNo: "B", Status: "PAID"}},
+		details:    map[string]buyeragent.OrderDetail{"A": {OrderNo: "A", Status: "SHIPPED"}},
 		detailErrs: map[string]error{"B": errors.New("timeout")},
 	}
 	llm := &scriptedLLM{script: []scriptedCall{call("track_my_package", nil), say("好")}}
@@ -348,7 +348,7 @@ func TestTrackingAllFailingIsUpstreamUnavailableWhateverTheCausesAndTheirOrder(t
 	for name, errs := range map[string][2]error{"notfound-last": {boom, gone}, "notfound-first": {gone, boom}, "all-gone": {gone, gone}} {
 		t.Run(name, func(t *testing.T) {
 			orders := &fakeOrders{
-				orders:     []buyeragent.Order{{OrderNo: "A", Status: "30"}, {OrderNo: "B", Status: "20"}},
+				orders:     []buyeragent.Order{{OrderNo: "A", Status: "SHIPPED"}, {OrderNo: "B", Status: "PAID"}},
 				detailErrs: map[string]error{"A": errs[0], "B": errs[1]},
 			}
 			llm := &scriptedLLM{script: []scriptedCall{call("track_my_package", nil), say("抱歉")}}
@@ -363,8 +363,8 @@ func TestTrackingAllFailingIsUpstreamUnavailableWhateverTheCausesAndTheirOrder(t
 func TestTrackingDropsGoneOrdersSilentlyButNotesUpstreamFailures(t *testing.T) {
 	base := func(errB error) *fakeOrders {
 		return &fakeOrders{
-			orders:     []buyeragent.Order{{OrderNo: "A", Status: "30"}, {OrderNo: "B", Status: "20"}},
-			details:    map[string]buyeragent.OrderDetail{"A": {OrderNo: "A", Status: "30"}},
+			orders:     []buyeragent.Order{{OrderNo: "A", Status: "SHIPPED"}, {OrderNo: "B", Status: "PAID"}},
+			details:    map[string]buyeragent.OrderDetail{"A": {OrderNo: "A", Status: "SHIPPED"}},
 			detailErrs: map[string]error{"B": errB},
 		}
 	}
@@ -388,8 +388,8 @@ func TestTrackingNotesWhenThePageIsFull(t *testing.T) {
 		o := &fakeOrders{details: map[string]buyeragent.OrderDetail{}, detailErrs: map[string]error{}}
 		for i := range n {
 			no := fmt.Sprintf("O%d", i)
-			o.orders = append(o.orders, buyeragent.Order{OrderNo: no, Status: "30"})
-			o.details[no] = buyeragent.OrderDetail{OrderNo: no, Status: "30"}
+			o.orders = append(o.orders, buyeragent.Order{OrderNo: no, Status: "SHIPPED"})
+			o.details[no] = buyeragent.OrderDetail{OrderNo: no, Status: "SHIPPED"}
 		}
 		if failLast {
 			o.detailErrs[fmt.Sprintf("O%d", n-1)] = errors.New("timeout")
@@ -417,7 +417,7 @@ func TestTrackingLogsEachUpstreamCauseExactlyOnceWithOrderNoAndToolName(t *testi
 	t.Cleanup(func() { slog.SetDefault(old) })
 
 	all := &fakeOrders{
-		orders:     []buyeragent.Order{{OrderNo: "A1", Status: "30"}, {OrderNo: "B2", Status: "20"}},
+		orders:     []buyeragent.Order{{OrderNo: "A1", Status: "SHIPPED"}, {OrderNo: "B2", Status: "PAID"}},
 		detailErrs: map[string]error{"A1": errors.New("causeA"), "B2": errors.New("causeB")},
 	}
 	llm := &scriptedLLM{script: []scriptedCall{call("track_my_package", nil), say("抱歉")}}
@@ -431,8 +431,8 @@ func TestTrackingLogsEachUpstreamCauseExactlyOnceWithOrderNoAndToolName(t *testi
 
 	buf.Reset()
 	part := &fakeOrders{
-		orders:     []buyeragent.Order{{OrderNo: "A1", Status: "30"}, {OrderNo: "B2", Status: "20"}},
-		details:    map[string]buyeragent.OrderDetail{"A1": {OrderNo: "A1", Status: "30"}},
+		orders:     []buyeragent.Order{{OrderNo: "A1", Status: "SHIPPED"}, {OrderNo: "B2", Status: "PAID"}},
+		details:    map[string]buyeragent.OrderDetail{"A1": {OrderNo: "A1", Status: "SHIPPED"}},
 		detailErrs: map[string]error{"B2": errors.New("causeB")},
 	}
 	llm = &scriptedLLM{script: []scriptedCall{call("track_my_package", nil), say("好")}}

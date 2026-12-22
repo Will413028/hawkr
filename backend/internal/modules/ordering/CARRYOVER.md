@@ -20,6 +20,8 @@
 | RFQ 非目錄明細共用同表並建隱藏 SKU | 舊設計預留 `sku_id` 可空或另建臨時商品 | 不成立：D8 明定 `source_kind` 區分 `CATALOG`／`QUOTE` 並在 `order_items` 支援小數數量與單位 | `orders` 帶 `source_kind` 互斥檢查，`order_items` 存 `NUMERIC(18, 4)` 數量與 `unit` | 實作 `source_kind`（`CATALOG`／`QUOTE`）互斥 CHECK 與 `quantity NUMERIC(18, 4)`＋`unit`（D8） |
 | 訂單發票快照表 `order_invoice_snapshots` 與發票事件 | 系統需開立台灣電子發票 | 不成立：台灣電子發票已退場（ADR `2026-12-16-invoice-retirement-and-aftersales-in-ordering` D1） | 不建相關表與欄位 | 刪除（D1） |
 | `order_outbox` 與 RabbitMQ 消費者／發布者 | `order-service` 與 `aftersales`、`invoice`、`review`、`crm` 靠 MQ 溝通 | 不成立：模組都在單體內同庫同交易，`invoice` 已退場，`aftersales` 已併入 | 模組內用 `platform/events` 同交易事件與 River job（單體規則 4） | 刪除 outbox；步驟 3c 僅於 `legacy/paymentrelay` 以 `OwnsOrder` 分流舊系統事件，B8a 全刪（D32） |
+| 舊內部查詢的狀態碼集合（未結 `0,10,20,30,32,35,40`、聯絡放行 `10`–`40`、消費紀錄 `50,60`） | 消費端要知道哪些訂單算未結、成立與消費 | 成立，但代碼與狀態機已換 | 由訂單擁有者依自己的狀態機與子實體定義，回傳布林或已彙總的數字 | 改：消費端不持有狀態集合，口徑寫在規格 §8.2 |
+| 舊查詢回傳商品圖鍵、付款方式字串 | 訂單自己存圖與付款方式 | 不成立：D35 不存圖；付款事實屬 `payment` | 不在訂單讀取複製別人的事實 | 刪除：`OrderForReview` 不含圖鍵，assistant 的 `PaymentMethod` 留空 |
 
 ## 傳輸層的沿用盤點
 

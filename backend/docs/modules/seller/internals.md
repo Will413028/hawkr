@@ -46,7 +46,7 @@
 
 - **數字 ID**：`store_id` 與停權期間的 `period_id` 是 IDENTITY（BIGINT），因為 Java 的消費者（coupon-service 的 `SellerSuspendedConsumer`、`SellerUnsuspendedConsumer`）仍以 BIGINT 存（product 的停權快照以 `period_id` 為 scope，Java 稱它 suspensionId）。最後一個數字 ID 的消費者改寫時，依 row-identity ADR 換 UUID。通報、認定、措施、請求、KYC 申請與審核、稽核列的 ID 是應用層產生的 UUIDv7，沒有 Java 的消費者。
 
-- **未結訂單檢查的時間窗**：`Orders` port（§11）在 transaction 外問 ordering 的現況（現在的實作是 `internal/legacy/orderservice`），與之後鎖帳號、關店之間仍可能有新訂單成立，舊服務的訂單不在單體的鎖裡。解除條件：訂單搬進單體，以 ordering 自己的判斷在同一個 transaction 內檢查（`CARRYOVER.md`「7c 審查後的結論」）。
+- **未結訂單檢查的時間窗**：`Orders` port（§11）在 transaction 外問 ordering 的現況（實作是 `ordering.Reader`），與之後鎖帳號、關店之間仍可能有新訂單成立。解除條件：以 ordering 的判斷在同一個 transaction 內檢查（`CARRYOVER.md`「7c 審查後的結論」）。
 
 
 - **治理事件沒有訂閱者**：§18 的治理事件還沒有 notification 的訂閱與送達紀錄。解除條件：notification 與資料保存期限搬進單體。

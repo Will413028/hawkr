@@ -10,8 +10,8 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 )
 
 type recordedJobs struct{ args []river.JobArgs }
@@ -38,12 +38,12 @@ func (f *fakeCRM) RecordRefund(_ context.Context, r crm.Refund) (bool, error) {
 }
 
 type fakeParties struct {
-	p   orderservice.OrderParties
+	p   ordering.OrderParties
 	err error
 	got string
 }
 
-func (f *fakeParties) OrderParties(_ context.Context, orderNo string) (orderservice.OrderParties, error) {
+func (f *fakeParties) OrderParties(_ context.Context, orderNo string) (ordering.OrderParties, error) {
 	f.got = orderNo
 	return f.p, f.err
 }
@@ -263,7 +263,7 @@ func TestRefundWorkerResolvesPartiesAndClassifiesErrors(t *testing.T) {
 	t.Parallel()
 	args := RefundCompletedArgs{Key: "REF-1", OrderNo: "O1", Outcome: "PARTIAL_REFUND", Amount: 300}
 	f := &fakeCRM{}
-	parties := &fakeParties{p: orderservice.OrderParties{OrderNo: "O1", BuyerID: 71, StoreID: 5, Status: "50"}}
+	parties := &fakeParties{p: ordering.OrderParties{OrderNo: "O1", BuyerID: 71, StoreID: 5, Status: ordering.StatusCompleted}}
 	w := &refundCompletedWorker{crm: f, orders: parties}
 	if err := w.Work(t.Context(), &river.Job[RefundCompletedArgs]{Args: args}); err != nil {
 		t.Fatal(err)
@@ -274,12 +274,12 @@ func TestRefundWorkerResolvesPartiesAndClassifiesErrors(t *testing.T) {
 	}
 
 	var cancel *river.JobCancelError
-	w2 := &refundCompletedWorker{crm: &fakeCRM{}, orders: &fakeParties{err: orderservice.ErrOrderNotFound}}
+	w2 := &refundCompletedWorker{crm: &fakeCRM{}, orders: &fakeParties{err: ordering.ErrOrderNotFound}}
 	if err := w2.Work(t.Context(), &river.Job[RefundCompletedArgs]{Args: args}); !errors.As(err, &cancel) {
 		t.Fatalf("訂單不存在應取消，得到 %v", err)
 	}
 	crm2 := &fakeCRM{}
-	w3 := &refundCompletedWorker{crm: crm2, orders: &fakeParties{err: errors.New("order-service 逾時")}}
+	w3 := &refundCompletedWorker{crm: crm2, orders: &fakeParties{err: errors.New("ordering 逾時")}}
 	err := w3.Work(t.Context(), &river.Job[RefundCompletedArgs]{Args: args})
 	if err == nil || errors.As(err, &cancel) || len(crm2.refunds) != 0 {
 		t.Fatalf("訂單服務失敗應重試且不投影：err=%v refunds=%d", err, len(crm2.refunds))

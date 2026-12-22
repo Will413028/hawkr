@@ -10,8 +10,8 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -21,7 +21,7 @@ type Recorder interface {
 }
 
 type Parties interface {
-	OrderParties(ctx context.Context, orderNo string) (orderservice.OrderParties, error)
+	OrderParties(ctx context.Context, orderNo string) (ordering.OrderParties, error)
 }
 
 type Consumer struct {
@@ -191,7 +191,7 @@ type refundCompletedWorker struct {
 func (w *refundCompletedWorker) Work(ctx context.Context, job *river.Job[RefundCompletedArgs]) error {
 	a := job.Args
 	p, err := w.orders.OrderParties(ctx, a.OrderNo)
-	if errors.Is(err, orderservice.ErrOrderNotFound) {
+	if errors.Is(err, ordering.ErrOrderNotFound) {
 		return river.JobCancel(err)
 	}
 	if err != nil {

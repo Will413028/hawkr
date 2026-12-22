@@ -17,7 +17,7 @@ crm-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 | 退款冪等鍵 `external_ref_id`，缺時 `"AS_REFUND_"+case_no` | 上游沒有穩定的事件 ID：Java 每次建構 `RefundCompletedPayload` 都換新 UUID，`RefundSyncWorker` 每小時重發 | 成立 | 上游給穩定的事件 ID | 沿用（Java 不改）；鍵加命名空間前綴（`order:`、`refund:`），上限 128；ordering、aftersales 搬進單體後換單體事件 |
 | MQ handler 直接寫 DB、重試交給 broker | 無 | 不成立：單體有 River | consumer 只驗證並排 job，重試與觀測交給 job 系統 | 改：`legacy/crmconsumer` 的 handler 只解碼、驗證、排 River job；worker 在 transaction 外解析訂單、再投影；正確性來自 `ledger` 的 `UNIQUE(dedup_key)`，River 的 unique 只減少重複排程 |
 | 壞輸入的分類（`order.completed` 壞 JSON 丟棄、缺欄位重試、ID 為 0 丟棄；退款一律 permanent） | 壞輸入重試不會變好 | 成立 | 同一種壞輸入同一種分類 | 改：兩個事件的壞 JSON、缺必要欄位、ID 非正整數、金額非整數或為負、未知退款結果、鍵過長一律 permanent；訂單不存在 permanent，訂單服務或 DB 的錯誤重試 |
-| 退款在 transaction 外呼叫訂單服務取店家與買家（CD10） | 事件沒有帶店家與買家 | 成立 | 事件自帶，或 in-process 讀 | 接受：移到 River worker；`orderservice.OrderParties` 失敗時 fail-closed 重試；ordering 搬進單體後 in-process |
+| 退款在 transaction 外呼叫訂單服務取店家與買家（CD10） | 事件沒有帶店家與買家 | 成立 | 事件自帶，或 in-process 讀 | 接受：移到 River worker；`ordering.Reader.OrderParties`（in-process）失敗時 fail-closed 重試 |
 | 暱稱、電話快取欄＋列表讀取後非同步回寫（M9） | crm 要顯示暱稱與按暱稱搜尋 | 不成立：A6-D8 只留暱稱，buyer 有 `BatchDisplay` | 讀時補，不存個資副本 | 改：刪 `nickname`、`phone`；暱稱由 httpapi 讀時經 buyer 補（刪帳者顯示 Deleted） |
 | 列表的關鍵字搜尋（暱稱、電話 `ILIKE`） | 賣家要按名字找客戶 | 不成立：沒有個資副本，buyer 沒有搜尋 API 與 profile 變更事件 | 搜尋走擁有者的索引 | 不做（A6-D18 W5 (a)）；賣家以分類、標籤、排序找人；UI 改動在 A6-6，要先取得 Will 同意 |
 | `GetCustomer` 回電話、Email、預設地址、優惠券數（向 identity、buyer、coupon 取） | CRM 詳情要聯絡方式 | 不成立：A6-D8 只顯示暱稱與訂單統計 | 賣家看不到買家聯絡方式，除非有訂單履約需要 | 改：`Customer` 沒有聯絡欄位；去 identity 依賴；優惠券數不做、不建 coupon legacy client（W3）；訂單由擁有者提供（A6-5） |

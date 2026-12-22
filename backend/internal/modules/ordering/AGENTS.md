@@ -10,17 +10,17 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 
 ## 發布的讀取介面
 
-無（目前跨模組唯讀查詢透過 Go 公開方法 `OwnsOrder` 提供）。
+無 `pub_*`；跨模組唯讀查詢是 `*Reader` 的 Go 方法（清單與口徑見規格 §8.2）。
 
 ## 模組內部結構
 
-- 根套件只保留 `Module`、`New`、`Migrations`、公開轉呼叫方法、worker 與 periodic job 註冊（`PreviewCheckout`、`ConfirmCheckout`、`OwnsOrder`、`CheckCalendarCoverage`、`ShipOrder`、`ConfirmReceipt`）。
+- 根套件只保留 `Module`、`New`、`Migrations`、公開轉呼叫方法、worker 與 periodic job 註冊；`NewReader` 供只讀的呼叫端使用。
 - `internal/checkout`：單店結帳預覽與送出服務（步驟 3b），經 unexported `repo` port 與 `platform/db`、`orderno` 互動。
 - `internal/model`：結帳領域型別、事件（`OrderPlaced`）、狀態、來源、費率種類、取消角色與售後枚舉常數。
 - `internal/orderno`：`O`＋12 碼 Crockford Base32 隨機訂單號產生器與 `db.InSavepoint` 碰撞重試 helper。
 - `internal/calendar`：每日營運日曆涵蓋檢查 River periodic job（`ordering.calendar_coverage_check`）。
 - `internal/fulfillment`：出貨（`ShipOrder`）、確認收貨（`ConfirmReceipt`）、逾期未出貨取消（`ordering.cancel_overdue_shipments`）、完成期限屆滿自動完成（`ordering.complete_due_orders`）與轉帳送出（`ordering.submit_transfer`，步驟 5a）；退款 job 的 args 沿用 `internal/lifecycle`。
-- `internal/read`：`OwnsOrder` 等唯讀查詢服務。
+- `internal/read`：`Reader` 的唯讀查詢。
 - `internal/store`：sqlc 生成之資料庫查詢套件（不得手改）。
 - `internal/text`：由 `zh-TW.json`／`en.json` 生成之文案目錄（`text_gen.go`、`limits_gen.go` 不得手改）。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies["ordering"]`。

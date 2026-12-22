@@ -95,7 +95,7 @@ var toolIDs = map[string]model.Tool{
 }
 
 var fedBackDeviations = map[string]string{
-	"orders_happy_path":                  "status 由中文標籤改為狀態代碼（A9-D15 第 2 點）：「待出貨（物流單已建立，待出貨）」→ 20、「配送中」→ 30",
+	"orders_happy_path":                  "status 由中文標籤改為狀態代碼（A9-D15 第 2 點）：「待出貨（物流單已建立，待出貨）」→ PAID、「配送中」→ SHIPPED",
 	"llm_error_after_tool_call":          "同 orders_happy_path：status 由標籤改為代碼",
 	"order_detail_via_coordinator":       "同 orders_happy_path：訂單詳情的 status 由標籤改為代碼",
 	"tool_error_assistant_still_replies": "tool 錯誤不再把下游錯誤文字（「查詢訂單失敗: …」）給模型，改為代碼 upstream_unavailable（A9-D15 第 3 點）",
@@ -104,8 +104,8 @@ var fedBackDeviations = map[string]string{
 }
 
 var statusLabelToCode = map[string]string{
-	"待出貨（物流單已建立，待出貨）": "20",
-	"配送中": "30",
+	"待出貨（物流單已建立，待出貨）": "PAID",
+	"配送中": "SHIPPED",
 }
 
 func replaceStatusLabels(v any) any {
@@ -179,9 +179,11 @@ func substituteFedBack(scenario string, recorded []map[string]any) []map[string]
 }
 
 var statusRemap = map[string]string{
-	"tracking_no_packages":            "舊 tool 只選狀態 20：fixture 的 30（新集合會選中）改為 50，被選中的訂單與原錄製相同",
+	"tracking_no_packages":            "舊 tool 只選狀態 20：fixture 的 30（新集合會選中）改為 COMPLETED，被選中的訂單與原錄製相同",
 	"tracking_partial_detail_failure": "同 tracking_no_packages",
 }
+
+var legacyFixtureStatuses = map[string]string{"20": "PAID", "30": "SHIPPED"}
 
 func loadFixtures(t *testing.T) []fixture {
 	t.Helper()
@@ -223,10 +225,11 @@ func (f fixture) orders() *fakeOrders {
 		o.ordersErr = errors.New(f.Backend.OrdersError)
 	}
 	remap := func(status string) string {
-		if _, ok := statusRemap[f.Scenario]; ok {
-			if status == "30" {
-				return "50"
-			}
+		if _, ok := statusRemap[f.Scenario]; ok && status == "30" {
+			return "COMPLETED"
+		}
+		if code, ok := legacyFixtureStatuses[status]; ok {
+			return code
 		}
 		return status
 	}

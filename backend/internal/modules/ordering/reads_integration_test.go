@@ -1,0 +1,304 @@
+//go:build integration
+
+package ordering
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+)
+
+var readsNow = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+
+type seededOrder struct {
+	id uuid.UUID
+	no string
+}
+
+type readSeed struct {
+	t *testing.T
+	d *db.DB
+	n int
+}
+
+type orderSpec struct {
+	buyer, store, payable, discount int64
+	status                          Status
+	placedAgo                       time.Duration
+}
+
+func (s *readSeed) exec(sql string, args ...any) {
+	s.t.Helper()
+	if _, err := s.d.Conn(context.Background()).Exec(context.Background(), sql, args...); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+func (s *readSeed) order(o orderSpec) seededOrder {
+	s.t.Helper()
+	s.n++
+	if o.placedAgo == 0 {
+		o.placedAgo = time.Duration(100-s.n) * time.Minute
+	}
+	placed := readsNow.Add(-o.placedAgo)
+	id, no := uuid.NewV7(), fmt.Sprintf("OREAD%08d", s.n)
+	var paidAt, completedAt, cancelledAt *time.Time
+	switch o.status {
+	case StatusPaid, StatusShipped:
+		paidAt = &placed
+	case StatusCompleted:
+		paidAt, completedAt = &placed, &placed
+	case StatusCancelled:
+		cancelledAt = &placed
+	case StatusPendingPayment:
+	}
+	s.exec(`INSERT INTO ordering.orders (
+		id, source_kind, quote_acceptance_id, order_no, buyer_id, store_id, status, currency,
+		items_subtotal, shipping_fee, discount_amount, payable_amount,
+		receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1,
+		handling_days, placed_at, payment_due_at, paid_at, completed_at, cancelled_at
+	) VALUES ($1, 'QUOTE', $2, $3, $4, $5, $6, 'TWD', $7, 0, $8, $7, '王小明', '0912345678', 'TW', '100', '63000', '63000010', '忠孝東路一段 1 號', 2, $9, $9, $10, $11, $12)`,
+		id, uuid.NewV7(), no, o.buyer, o.store, string(o.status), o.payable, o.discount, placed, paidAt, completedAt, cancelledAt)
+	return seededOrder{id: id, no: no}
+}
+
+func (s *readSeed) item(orderID uuid.UUID, productID uuid.UUID) uuid.UUID {
+	s.t.Helper()
+	id := uuid.NewV7()
+	s.exec(`INSERT INTO ordering.order_items (id, order_id, product_id, product_title, sku_name, unit_price, quantity, line_total)
+		VALUES ($1, $2, $3, '高麗菜', '一箱', 120, 1, 120)`, id, orderID, productID)
+	return id
+}
+
+func (s *readSeed) returnRequest(orderID uuid.UUID, status string, refund *int64) {
+	s.t.Helper()
+	s.exec(`INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, refund_amount)
+		VALUES ($1, $2, $3, 'DEFECTIVE', $4, $4, $5)`, uuid.NewV7(), orderID, status, readsNow, refund)
+}
+
+func (s *readSeed) notReceived(orderID uuid.UUID, status string) {
+	s.t.Helper()
+	s.exec(`INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at)
+		VALUES ($1, $2, $3, $4, $4)`, uuid.NewV7(), orderID, status, readsNow)
+}
+
+func (s *readSeed) cancellation(orderID uuid.UUID, role string) {
+	s.t.Helper()
+	s.exec(`INSERT INTO ordering.cancellations (id, order_id, role, reason_code, created_at) VALUES ($1, $2, $3, 'OUT_OF_STOCK', $4)`,
+		uuid.NewV7(), orderID, role, readsNow)
+}
+
+func newReadSeed(t *testing.T) (*readSeed, *Reader) {
+	t.Helper()
+	d := setup(t)
+	return &readSeed{t: t, d: d}, NewReader(d, func() time.Time { return readsNow })
+}
+
+func amount(v int64) *int64 { return &v }
+
+func TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	open := map[Status]bool{StatusPendingPayment: true, StatusPaid: true, StatusShipped: true, StatusCompleted: false, StatusCancelled: false}
+	next := int64(0)
+	for status, want := range open {
+		next++
+		seed.order(orderSpec{buyer: next, store: 100 + next, payable: 100, status: status})
+		buyer, err := reads.HasOpenOrders(ctx, next)
+		if err != nil || buyer != want {
+			t.Fatalf("HasOpenOrders(%s) = %v, %v, want %v", status, buyer, err, want)
+		}
+		store, err := reads.HasOpenStoreOrders(ctx, 100+next)
+		if err != nil || store != want {
+			t.Fatalf("HasOpenStoreOrders(%s) = %v, %v, want %v", status, store, err, want)
+		}
+	}
+	withReturn := seed.order(orderSpec{buyer: 50, store: 150, payable: 100, status: StatusCompleted})
+	seed.returnRequest(withReturn.id, "REQUESTED", nil)
+	withReport := seed.order(orderSpec{buyer: 51, store: 151, payable: 100, status: StatusCompleted})
+	seed.notReceived(withReport.id, "REPORTED")
+	for _, buyer := range []int64{50, 51} {
+		got, err := reads.HasOpenOrders(ctx, buyer)
+		if err != nil || !got {
+			t.Fatalf("open after-sale must keep buyer %d open: %v, %v", buyer, got, err)
+		}
+	}
+	for _, store := range []int64{150, 151} {
+		got, err := reads.HasOpenStoreOrders(ctx, store)
+		if err != nil || !got {
+			t.Fatalf("open after-sale must keep store %d open: %v, %v", store, got, err)
+		}
+	}
+}
+
+func TestHasOrderBetweenMatchesBothPartiesAndOnlyOrdersInProgress(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped})
+	seed.order(orderSpec{buyer: 2, store: 20, payable: 100, status: StatusPaid})
+	seed.order(orderSpec{buyer: 3, store: 30, payable: 100, status: StatusCompleted})
+	seed.order(orderSpec{buyer: 3, store: 30, payable: 100, status: StatusPendingPayment})
+	for _, c := range []struct {
+		buyer, store int64
+		want         bool
+	}{{1, 10, true}, {2, 20, true}, {1, 20, false}, {2, 10, false}, {3, 30, false}} {
+		got, err := reads.HasOrderBetween(ctx, c.buyer, c.store)
+		if err != nil || got != c.want {
+			t.Fatalf("HasOrderBetween(%d, %d) = %v, %v, want %v", c.buyer, c.store, got, err, c.want)
+		}
+	}
+}
+
+func TestSellerStatisticsCountOnlyTheAskingStore(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid})
+	seed.order(orderSpec{buyer: 2, store: 10, payable: 200, status: StatusShipped})
+	partly := seed.order(orderSpec{buyer: 2, store: 10, payable: 300, status: StatusCompleted})
+	seed.returnRequest(partly.id, "RECEIVED", amount(50))
+	full := seed.order(orderSpec{buyer: 3, store: 10, payable: 400, status: StatusCompleted})
+	seed.returnRequest(full.id, "RECEIVED", amount(400))
+	disputed := seed.order(orderSpec{buyer: 4, store: 10, payable: 500, status: StatusShipped})
+	seed.returnRequest(disputed.id, "REQUESTED", nil)
+	seed.order(orderSpec{buyer: 5, store: 10, payable: 600, status: StatusCancelled})
+	seed.order(orderSpec{buyer: 9, store: 20, payable: 9000, status: StatusPaid})
+	seed.order(orderSpec{buyer: 9, store: 20, payable: 9000, status: StatusShipped})
+
+	counts, err := reads.SellerOrderStatusCounts(ctx, 10)
+	want := SellerOrderStatusCounts{PendingShipment: 1, InProgress: 1, Closed: 3, Aftersales: 1}
+	if err != nil || counts != want {
+		t.Fatalf("SellerOrderStatusCounts = %+v, %v, want %+v", counts, err, want)
+	}
+
+	stats, err := reads.StorePeriodOrderStats(ctx, 10, []StatsWindow{
+		{Start: readsNow.Add(-24 * time.Hour), End: readsNow},
+		{Start: readsNow.Add(-48 * time.Hour), End: readsNow.Add(-24 * time.Hour)},
+	})
+	wantStats := []PeriodOrderStats{{QualifyingOrders: 4, DistinctBuyers: 3, Revenue: 100 + 200 + 250 + 500}, {}}
+	if err != nil || !slices.Equal(stats, wantStats) {
+		t.Fatalf("StorePeriodOrderStats = %+v, %v, want %+v", stats, err, wantStats)
+	}
+}
+
+func TestShippedOrdersWithSettledAfterSalesCountAsClosed(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	returned := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped})
+	seed.returnRequest(returned.id, "RECEIVED", amount(100))
+	lapsed := seed.order(orderSpec{buyer: 2, store: 10, payable: 100, status: StatusShipped})
+	seed.returnRequest(lapsed.id, "LAPSED", nil)
+	lost := seed.order(orderSpec{buyer: 3, store: 10, payable: 100, status: StatusShipped})
+	seed.notReceived(lost.id, "APPROVED")
+	withdrawn := seed.order(orderSpec{buyer: 4, store: 10, payable: 100, status: StatusShipped})
+	seed.returnRequest(withdrawn.id, "WITHDRAWN", nil)
+	reopened := seed.order(orderSpec{buyer: 5, store: 10, payable: 100, status: StatusShipped})
+	seed.returnRequest(reopened.id, "LAPSED", nil)
+	seed.returnRequest(reopened.id, "REQUESTED", nil)
+
+	got, err := reads.SellerOrderStatusCounts(context.Background(), 10)
+	want := SellerOrderStatusCounts{InProgress: 1, Closed: 3, Aftersales: 1}
+	if err != nil || got != want {
+		t.Fatalf("SellerOrderStatusCounts = %+v, %v, want %+v", got, err, want)
+	}
+}
+
+func TestStoreOrderStatsFollowTheDiscoveryDefinition(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid})
+	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted})
+	seed.order(orderSpec{buyer: 2, store: 10, payable: 100, status: StatusPendingPayment})
+	seed.order(orderSpec{buyer: 3, store: 10, payable: 100, status: StatusPaid, placedAgo: 31 * 24 * time.Hour})
+	lost := seed.order(orderSpec{buyer: 4, store: 10, payable: 100, status: StatusShipped})
+	seed.notReceived(lost.id, "APPROVED")
+	bySeller := seed.order(orderSpec{buyer: 5, store: 10, payable: 100, status: StatusCancelled})
+	seed.cancellation(bySeller.id, "SELLER")
+	byBuyer := seed.order(orderSpec{buyer: 6, store: 10, payable: 100, status: StatusCancelled})
+	seed.cancellation(byBuyer.id, "BUYER")
+	seed.order(orderSpec{buyer: 7, store: 20, payable: 100, status: StatusShipped})
+
+	got, err := reads.StoreOrderStats(context.Background(), 30)
+	want := []StoreOrderStats{
+		{StoreID: 10, DistinctBuyers: 1, QualifyingOrders: 2, SellerCancelledOrders: 1},
+		{StoreID: 20, DistinctBuyers: 1, QualifyingOrders: 1},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("StoreOrderStats = %+v, %v, want %+v", got, err, want)
+	}
+}
+
+func TestBuyerSpendingCountsCompletedOrdersThatWereNotFullyRefunded(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	first := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, discount: 5, status: StatusCompleted})
+	partly := seed.order(orderSpec{buyer: 1, store: 10, payable: 300, status: StatusCompleted})
+	seed.returnRequest(partly.id, "RECEIVED", amount(50))
+	full := seed.order(orderSpec{buyer: 1, store: 10, payable: 400, status: StatusCompleted})
+	seed.returnRequest(full.id, "RECEIVED", amount(400))
+	seed.order(orderSpec{buyer: 1, store: 10, payable: 500, status: StatusShipped})
+	seed.order(orderSpec{buyer: 1, store: 20, payable: 700, status: StatusCompleted})
+	seed.order(orderSpec{buyer: 2, store: 10, payable: 900, status: StatusCompleted})
+
+	summary, err := reads.BuyerMerchantSummary(ctx, 1)
+	want := []MerchantSummary{{StoreID: 20, Spent: 700}, {StoreID: 10, Spent: 400, Refunded: 50}}
+	if err != nil || !slices.Equal(summary, want) {
+		t.Fatalf("BuyerMerchantSummary = %+v, %v, want %+v", summary, err, want)
+	}
+
+	page, err := reads.BuyerOrdersForSeller(ctx, 1, 10, 2, 1)
+	if err != nil || page.Total != 2 || len(page.Records) != 1 {
+		t.Fatalf("BuyerOrdersForSeller = %+v, %v", page, err)
+	}
+	if r := page.Records[0]; r.OrderNo != first.no || r.Amount != 100 || !r.CouponApplied || r.Refunded != 0 {
+		t.Fatalf("record = %+v, want the older order %s", r, first.no)
+	}
+}
+
+func TestOrderPartiesReviewAndBuyerReads(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	done := seed.order(orderSpec{buyer: 1, store: 10, payable: 120, status: StatusCompleted})
+	product := uuid.NewV7()
+	itemID := seed.item(done.id, product)
+	pending := seed.order(orderSpec{buyer: 1, store: 20, payable: 80, status: StatusPendingPayment})
+	seed.order(orderSpec{buyer: 2, store: 10, payable: 999, status: StatusPaid})
+
+	parties, err := reads.OrderParties(ctx, done.no)
+	if want := (OrderParties{OrderNo: done.no, BuyerID: 1, StoreID: 10, Status: StatusCompleted}); err != nil || parties != want {
+		t.Fatalf("OrderParties = %+v, %v", parties, err)
+	}
+
+	review, err := reads.OrderForReview(ctx, done.no)
+	if err != nil || review.BuyerID != 1 || review.Status != StatusCompleted || review.CompletedAt.IsZero() || len(review.Items) != 1 {
+		t.Fatalf("OrderForReview = %+v, %v", review, err)
+	}
+	if it := review.Items[0]; it.OrderItemID != itemID || it.ProductID == nil || *it.ProductID != product || it.Price != 120 || it.SkuName != "一箱" {
+		t.Fatalf("review item = %+v", it)
+	}
+
+	list, err := reads.BuyerOrders(ctx, 1, nil, 1, 10)
+	if err != nil || len(list) != 2 || list[0].OrderNo != pending.no || list[1].ItemCount != 1 {
+		t.Fatalf("BuyerOrders = %+v, %v", list, err)
+	}
+	filtered, err := reads.BuyerOrders(ctx, 1, []Status{StatusCompleted}, 1, 10)
+	if err != nil || len(filtered) != 1 || filtered[0].OrderNo != done.no {
+		t.Fatalf("filtered BuyerOrders = %+v, %v", filtered, err)
+	}
+	detail, err := reads.BuyerOrder(ctx, 1, done.no)
+	if err != nil || detail.PayableAmount != 120 || detail.ReceiverName != "王小明" || detail.StoreID != 10 {
+		t.Fatalf("BuyerOrder = %+v, %v", detail, err)
+	}
+	if _, err := reads.BuyerOrder(ctx, 2, done.no); !errors.Is(err, ErrOrderNotFound) {
+		t.Fatalf("another buyer's order err = %v", err)
+	}
+	if _, err := reads.OrderParties(ctx, "missing"); !errors.Is(err, ErrOrderNotFound) {
+		t.Fatalf("missing order err = %v", err)
+	}
+	if _, err := reads.OrderForReview(ctx, "missing"); !errors.Is(err, ErrOrderNotFound) {
+		t.Fatalf("missing review order err = %v", err)
+	}
+}

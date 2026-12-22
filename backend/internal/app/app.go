@@ -404,13 +404,12 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
 	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
-	currencies := &sellerStoreCurrencies{}
-	payOrders := &paymentOrders{client: orders, currencies: currencies}
+	orderReads := ordering.NewReader(d, time.Now)
+	payOrders := &paymentOrders{}
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, payOrders, log)
-	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
+	sellerModule := newSeller(d, bus, jc, id, med, orderReads, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(sellerModule)
 	storeLookup.bind(sellerModule)
-	currencies.bind(sellerModule)
 	owners.bind(sellerModule)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
 		return nil, err
@@ -429,7 +428,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
-	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orders, log)
+	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, imOrders{orderReads}, log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	del := newDelegation(bus, delegationDeps)
@@ -447,7 +446,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
 	}
-	discoveryModule := newDiscovery(d, orders, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
+	discoveryModule := newDiscovery(d, orderReads, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
 	gateway, err := gatewayproxy.New(gatewayURL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
 		p, ok := rpc.PrincipalFrom(ctx)
 		return gatewayproxy.Caller{Principal: p}, ok
@@ -459,8 +458,8 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orders, Now: time.Now, NewID: uuid.NewV7, Logger: log})
-	assistantModule = assistant.New(assistant.Deps{DB: d, LLM: options.newLLMModel(llm.Assistant, llmConfig, log).LLM(), Orders: assistantOrders{orders}, Now: time.Now})
+	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Now: time.Now, NewID: uuid.NewV7, Logger: log})
+	assistantModule = assistant.New(assistant.Deps{DB: d, LLM: options.newLLMModel(llm.Assistant, llmConfig, log).LLM(), Orders: assistantOrders{orders: orderReads, stores: sellerModule}, Now: time.Now})
 
 	handlerDeps := httpapi.Deps{
 		Assistant:    assistantModule,
@@ -498,9 +497,9 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		Discovery:             discoveryModule,
 		ReviewQueue:           reviewqueue.New(reviewqueue.Deps{DB: d}),
 		Stats:                 stats,
-		DashboardOrders:       sellerDashboardOrders{orders},
+		DashboardOrders:       sellerDashboardOrders{orderReads},
 		SocialProducts:        socialCards{catalogModule},
-		BuyerPorts:            httpbuyer.Ports{Products: buyerProducts{catalogModule}, Skus: buyerSkus{catalogModule}, Stores: sellerModule, Orders: buyerOrders{orders}},
+		BuyerPorts:            httpbuyer.Ports{Products: buyerProducts{catalogModule}, Skus: buyerSkus{catalogModule}, Stores: sellerModule, Orders: buyerOrders{orderReads}},
 		Deletion:              deletion,
 		Delegation:            del,
 		Idempotency:           idem,
@@ -990,13 +989,12 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
 	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
-	currencies := &sellerStoreCurrencies{}
-	payOrders := &paymentOrders{client: orders, currencies: currencies}
+	orderReads := ordering.NewReader(d, time.Now)
+	payOrders := &paymentOrders{}
 	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, payOrders, log)
-	sellerModule := newSeller(d, bus, jc, id, med, orders, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
+	sellerModule := newSeller(d, bus, jc, id, med, orderReads, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(sellerModule)
 	storeLookup.bind(sellerModule)
-	currencies.bind(sellerModule)
 	owners.bind(sellerModule)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
 		return nil, err
@@ -1015,13 +1013,13 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orders, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
-	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orders, log)
+	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, imOrders{orderReads}, log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	del := newDelegation(bus, delegationDeps)
 	idem := newIdempotency(d)
-	discoveryModule := newDiscovery(d, orders, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
-	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orders, Now: time.Now, NewID: uuid.NewV7, Logger: log})
+	discoveryModule := newDiscovery(d, orderReads, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
+	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 	consumer := buyerconsumer.Consumer{
 		Buyer: buyerModule,
 		Complete: func(ctx context.Context, accountID int64) error {
@@ -1047,7 +1045,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
 	}
-	crmConsumer := crmconsumer.Consumer{CRM: crmModule, Orders: orders, Jobs: jc}
+	crmConsumer := crmconsumer.Consumer{CRM: crmModule, Orders: orderReads, Jobs: jc}
 	couponConsumer := couponconsumer.Consumer{Coupon: couponModule}
 	catalogConsumer := catalogconsumer.Consumer{Catalog: catalogModule}
 	publisher := rabbitmq.NewWorker(pub)

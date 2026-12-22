@@ -1,0 +1,31 @@
+{
+  "mutants": [
+    {
+      "id": "period-stats-ignore-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
+      "old": "WHERE o.store_id = $1\n  AND o.status IN ('PAID', 'SHIPPED', 'COMPLETED')",
+      "new": "WHERE $1::bigint IS NOT NULL\n  AND o.status IN ('PAID', 'SHIPPED', 'COMPLETED')",
+      "test": "internal/modules/ordering ^TestSellerStatisticsCountOnlyTheAskingStore$",
+      "why": "賣家期間統計漏掉店家過濾，別店的訂單與營收被算進來。"
+    },
+    {
+      "id": "has-open-orders-treats-shipped-as-closed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
+      "old": "WHERE o.buyer_id = $1\n      AND (o.status IN ('PENDING_PAYMENT', 'PAID', 'SHIPPED')",
+      "new": "WHERE o.buyer_id = $1\n      AND (o.status IN ('PENDING_PAYMENT', 'PAID')",
+      "test": "internal/modules/ordering ^TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales$",
+      "why": "已出貨的訂單被當成已結，買家可在貨還在路上時刪除帳號。"
+    },
+    {
+      "id": "order-between-ignores-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
+      "old": "      AND o.store_id = $2\n      AND (o.status IN ('PAID', 'SHIPPED')",
+      "new": "      AND $2::bigint IS NOT NULL\n      AND (o.status IN ('PAID', 'SHIPPED')",
+      "test": "internal/modules/ordering ^TestHasOrderBetweenMatchesBothPartiesAndOnlyOrdersInProgress$",
+      "why": "只比對買家不比對店家，任何店家都能因買家在別店的訂單而被放行聯絡。"
+    }
+  ]
+}

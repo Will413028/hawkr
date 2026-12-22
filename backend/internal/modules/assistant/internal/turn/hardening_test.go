@@ -266,7 +266,7 @@ func TestOrderDetailResultIsWrappedInResult(t *testing.T) {
 		{Chunks: []chunk{{FunctionCall: &chunkCall{Name: "get_buyer_order_detail", Args: map[string]any{"order_no": "A1"}}}}},
 		{Chunks: []chunk{{Text: "好"}}},
 	}}
-	orders := &fakeOrders{details: map[string]buyeragent.OrderDetail{"A1": {OrderNo: "A1", Status: "30", Amount: 120}}}
+	orders := &fakeOrders{details: map[string]buyeragent.OrderDetail{"A1": {OrderNo: "A1", Status: "SHIPPED", Amount: 120}}}
 	e := newExecutor(t, llm, orders, nil)
 	ref, err := e.Submit(context.Background(), SubmitInput{BuyerID: buyer, Topic: model.TopicOrders, Message: "A1"})
 	if err != nil {
@@ -276,7 +276,7 @@ func TestOrderDetailResultIsWrappedInResult(t *testing.T) {
 	fed := llm.seen()[1].FunctionResponsesBack
 	resp, _ := fed[0]["response"].(map[string]any)
 	inner, _ := resp["result"].(map[string]any)
-	if inner["order_no"] != "A1" || inner["status"] != "30" || inner["amount_twd"] != float64(120) {
+	if inner["order_no"] != "A1" || inner["status"] != "SHIPPED" || inner["amount_twd"] != float64(120) {
 		t.Fatalf("回給 LLM 的結果要是 {result:{…}}：%v", fed)
 	}
 }

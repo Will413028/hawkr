@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"log/slog"
 	"time"
 	"uuid"
@@ -10,6 +11,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
+
+type imOrderReads interface {
+	HasOrderBetween(ctx context.Context, buyerID, storeID int64) (bool, error)
+}
+
+type imOrders struct{ reads imOrderReads }
+
+func (a imOrders) OpenOrderBetween(ctx context.Context, buyerID, storeID int64) (bool, error) {
+	return a.reads.HasOrderBetween(ctx, buyerID, storeID)
+}
 
 func newIM(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers im.Buyers, sellers im.Stores, med mediaPort, orders im.Orders, log *slog.Logger) *im.Module {
 	m := im.New(im.Deps{

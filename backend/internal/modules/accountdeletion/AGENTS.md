@@ -14,7 +14,7 @@ schema `accountdeletion`（`db/schema.sql`）：`deletion_requests`（流程狀�
 
 ## 模組內部結構
 
-- 根套件宣告公開 API 與 `Orders` port（買家側 `HasOpenOrders`、店家側 `HasOpenStoreOrders`，由 `internal/legacy/orderservice` 的同一個 client 實作）。
+- 根套件宣告公開 API 與 `Orders` port（買家側 `HasOpenOrders`、店家側 `HasOpenStoreOrders`，由 `ordering.Reader` 實作）。
 - `internal/request` 執行申請，`internal/model` 定義輸入與狀態，`internal/store` 是 sqlc 生成的查詢。
 - 依賴 identity、buyer、seller；依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 
@@ -38,7 +38,7 @@ schema `accountdeletion`（`db/schema.sql`）：`deletion_requests`（流程狀�
 
 - buyer stint、PII 與收藏等清理：buyer 模組。
 - 帳號的 SELLER 角色、墓碑與登入 session 的刪除：identity 模組。
-- 訂單狀態的來源：ordering；過渡期由 `internal/legacy/orderservice` 投影 CodeMeta。
+- 訂單是否未結的判斷：ordering。
 - Connect、legacy consumer 與後台路由：各入口及 `cmd` 組裝。
 
 ## 決策紀錄

@@ -12,27 +12,6 @@ import (
 	orderpb "github.com/Will413028/hawkr/backend/internal/legacy/gen/order"
 )
 
-type BuyerOrder struct {
-	OrderNo    string
-	Status     string
-	SellerName string
-	Amount     int64
-	CreateTime time.Time
-	ItemCount  int64
-}
-
-type BuyerOrderDetail struct {
-	OrderNo        string
-	Status         string
-	SellerName     string
-	ShippingMethod string
-	RecipientName  string
-	PaymentMethod  string
-	Amount         int64
-	CreateTime     time.Time
-	ShippingFee    int64
-}
-
 type RfqOrderCommand struct {
 	AcceptanceID int64
 	BuyerID      int64
@@ -53,102 +32,6 @@ type RfqOrderResult struct {
 	OrderNo         string
 	PaymentDeadline time.Time
 	Replayed        bool
-}
-
-func accountHeader[T any](req *connect.Request[T], buyerID int64) *connect.Request[T] {
-	req.Header().Set("x-account-id", strconv.FormatInt(buyerID, 10))
-	return req
-}
-
-func orderTime(raw string) (time.Time, error) {
-	if t, err := time.Parse(time.RFC3339Nano, raw); err == nil {
-		return t.UTC(), nil
-	}
-	ms, err := nonnegativeAmount(raw)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("orderservice：時間不合法: %q", raw)
-	}
-	return time.UnixMilli(ms).UTC(), nil
-}
-
-func (c *Client) MyOrders(ctx context.Context, buyerID int64, statusFilter string, page, pageSize int) ([]BuyerOrder, error) {
-	if buyerID <= 0 || page < 1 || pageSize < 1 {
-		return nil, fmt.Errorf("orderservice：MyOrders 參數不合法")
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	req := accountHeader(connect.NewRequest(&orderpb.GetMyOrdersRequest{
-		BuyerId:      buyerID,
-		StatusFilter: statusFilter,
-		Page:         &orderpb.PageRequest{Page: strconv.Itoa(page), Size: strconv.Itoa(pageSize)},
-	}), buyerID)
-	resp, err := c.rpc.GetMyOrders(ctx, req)
-	if err != nil {
-		return nil, fmt.Errorf("orderservice：GetMyOrders：%w", err)
-	}
-	if resp.Msg.GetCode() != 0 {
-		return nil, fmt.Errorf("orderservice：GetMyOrders code=%d", resp.Msg.GetCode())
-	}
-	out := make([]BuyerOrder, 0, len(resp.Msg.GetOrders()))
-	for _, o := range resp.Msg.GetOrders() {
-		if o.GetOrderNo() == "" {
-			return nil, fmt.Errorf("orderservice：訂單號缺失")
-		}
-		amount, err := nonnegativeAmount(o.GetTotalActualAmount())
-		if err != nil {
-			return nil, err
-		}
-		created, err := orderTime(o.GetCreateTime())
-		if err != nil {
-			return nil, err
-		}
-		count, err := nonnegativeAmount(o.GetItemCount())
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, BuyerOrder{OrderNo: o.GetOrderNo(), Status: o.GetStatus(), SellerName: o.GetSellerName(), Amount: amount, CreateTime: created, ItemCount: count})
-	}
-	return out, nil
-}
-
-func (c *Client) BuyerOrderDetail(ctx context.Context, buyerID int64, orderNo string) (BuyerOrderDetail, error) {
-	if buyerID <= 0 || strings.TrimSpace(orderNo) == "" {
-		return BuyerOrderDetail{}, fmt.Errorf("orderservice：BuyerOrderDetail 參數不合法")
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	resp, err := c.rpc.GetOrder(ctx, accountHeader(connect.NewRequest(&orderpb.GetOrderRequest{BuyerId: buyerID, OrderNo: orderNo}), buyerID))
-	if err != nil {
-		return BuyerOrderDetail{}, fmt.Errorf("orderservice：GetOrder：%w", err)
-	}
-	if resp.Msg.GetCode() == grpcNotFound {
-		return BuyerOrderDetail{}, ErrOrderNotFound
-	}
-	if resp.Msg.GetCode() != 0 {
-		return BuyerOrderDetail{}, fmt.Errorf("orderservice：GetOrder code=%d", resp.Msg.GetCode())
-	}
-	d := resp.Msg.GetData()
-	if d == nil {
-		return BuyerOrderDetail{}, ErrOrderNotFound
-	}
-	amount, err := nonnegativeAmount(d.GetTotalActualAmount())
-	if err != nil {
-		return BuyerOrderDetail{}, err
-	}
-	fee, err := nonnegativeAmount(d.GetShippingFee())
-	if err != nil {
-		return BuyerOrderDetail{}, err
-	}
-	created, err := orderTime(d.GetCreateTime())
-	if err != nil {
-		return BuyerOrderDetail{}, err
-	}
-	return BuyerOrderDetail{
-		OrderNo: d.GetOrderNo(), Status: d.GetStatus(), SellerName: d.GetSellerName(),
-		ShippingMethod: d.GetShippingMethod(),
-		RecipientName:  d.GetRecipientName(), PaymentMethod: d.GetPaymentMethod(),
-		Amount: amount, CreateTime: created, ShippingFee: fee,
-	}, nil
 }
 
 func (c *Client) CreateRfqOrder(ctx context.Context, cmd RfqOrderCommand) (RfqOrderResult, error) {

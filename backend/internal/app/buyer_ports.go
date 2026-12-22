@@ -7,8 +7,8 @@ import (
 	"uuid"
 
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
-	"github.com/Will413028/hawkr/backend/internal/legacy/orderservice"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 )
 
 type buyerProducts struct{ catalog *catalog.Module }
@@ -82,10 +82,10 @@ func (g *catalogSKUGuard) LockForSubscription(ctx context.Context, productID, sk
 	return g.module.LockSKUForSubscription(ctx, productID, skuID)
 }
 
-type buyerOrders struct{ client *orderservice.Client }
+type buyerOrders struct{ reads *ordering.Reader }
 
 func (a buyerOrders) MerchantSummary(ctx context.Context, buyerID int64) ([]httpbuyer.MerchantSummary, error) {
-	items, err := a.client.MerchantSummary(ctx, buyerID)
+	items, err := a.reads.BuyerMerchantSummary(ctx, buyerID)
 	if err != nil {
 		return nil, err
 	}
@@ -97,13 +97,13 @@ func (a buyerOrders) MerchantSummary(ctx context.Context, buyerID int64) ([]http
 }
 
 func (a buyerOrders) SpendingRecords(ctx context.Context, buyerID, storeID int64, page, size int) (httpbuyer.SpendingPage, error) {
-	response, err := a.client.SpendingRecords(ctx, buyerID, storeID, page, size)
+	response, err := a.reads.BuyerOrdersForSeller(ctx, buyerID, storeID, page, size)
 	if err != nil {
 		return httpbuyer.SpendingPage{}, err
 	}
 	out := httpbuyer.SpendingPage{Total: response.Total, Records: make([]httpbuyer.SpendingRecord, 0, len(response.Records))}
 	for _, record := range response.Records {
-		out.Records = append(out.Records, httpbuyer.SpendingRecord{OrderNo: record.OrderNo, OrderTime: record.OrderTime, Amount: record.Amount, Refunded: record.Refunded, CouponApplied: record.CouponApplied})
+		out.Records = append(out.Records, httpbuyer.SpendingRecord{OrderNo: record.OrderNo, OrderTime: record.PlacedAt, Amount: record.Amount, Refunded: record.Refunded, CouponApplied: record.CouponApplied})
 	}
 	return out, nil
 }

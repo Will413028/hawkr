@@ -215,15 +215,6 @@
    "new": "\tview.OrderNo = \"\"\n",
    "test": "internal/modules/payment ^TestLegacyReadsByOrderNoAndRequestKey$",
    "why": "建立退款的回傳沒有訂單編號，legacy 的 trade_no 會是空的"
-  },
-  {
-   "id": "payable-is-always-true",
-   "stack": "go",
-   "file": "backend/internal/legacy/orderservice/payment.go",
-   "old": "Payable: status == statusPendingPayment,",
-   "new": "Payable: true,",
-   "test": "internal/legacy/orderservice ^TestOrderForPaymentMapsTheOrderAndOnlyAPendingPaymentOrderIsPayable$",
-   "why": "已取消或已付款的訂單也可以建立付款"
   }
  ]
 }
