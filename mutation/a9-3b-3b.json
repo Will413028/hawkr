@@ -184,10 +184,10 @@
    "id": "skip-writes-the-empty-value-and-is-rejected",
    "stack": "go",
    "file": "backend/internal/modules/procurement/internal/turn/direct_answer.go",
-   "old": "\tif p.skip {\n\t\treturn patch, nil\n\t}\n",
-   "new": "\tif p.skip && p.slot == \"\" {\n\t\treturn patch, nil\n\t}\n",
+   "old": "\t\tif value != \"\" {\n\t\t\tpatch.Spec = &value\n\t\t}\n",
+   "new": "\t\tpatch.Spec = &value\n",
    "test": "internal/modules/procurement/internal/turn ^TestAnswerDecisionSkipIsNotARejectedInput$",
-   "why": "略過又照常寫入空值：PACKAGING 被 slots 以 EMPTY 拒絕，回覆說輸入被拒絕"
+   "why": "略過又照常寫入空值：SPEC 被 slots 以 EMPTY 拒絕，回覆說輸入被拒絕"
   },
   {
    "id": "skipped-slot-not-deduplicated",

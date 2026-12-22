@@ -243,9 +243,6 @@ func (p answerPlan) messageText() string {
 
 func (p answerPlan) patch(current slots.Set, res *slots.Resolution) (slots.Patch, error) {
 	patch := slots.Patch{Images: p.imageIDs}
-	if p.skip {
-		return patch, nil
-	}
 	value := p.text
 	if p.option != "" {
 		value = p.option
