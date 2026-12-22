@@ -79,7 +79,7 @@
       "old": "FROM procurement.rfq_publications WHERE id = $1 AND buyer_id = $2\n`\n\ntype GetPublicationParams",
       "new": "FROM procurement.rfq_publications WHERE id = $1 AND ($2::bigint IS NULL OR true)\n`\n\ntype GetPublicationParams",
       "test": "internal/modules/procurement/internal/quote ^TestListOnlyShowsTheRequestedPublicationOfTheBuyersOwnRequest$",
-      "why": "List loads another buyer's publication; the next owner-scoped read fails instead of returning NOT_FOUND."
+      "why": "List loads another buyer's publication; the owner-scoped conversation read then refuses with a different message, which tells a stranger the publication exists."
     },
     {
       "id": "list-query-drops-keyset",

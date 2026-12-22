@@ -237,12 +237,15 @@ func TestListOnlyShowsTheRequestedPublicationOfTheBuyersOwnRequest(t *testing.T)
 
 	stranger := f.listIn()
 	stranger.BuyerID = 99
-	_, err = f.service().List(t.Context(), stranger)
-	wantKind(t, err, apperr.KindNotFound)
+	_, strangerErr := f.service().List(t.Context(), stranger)
+	wantKind(t, strangerErr, apperr.KindNotFound)
 	unknown := f.listIn()
 	unknown.PublicationID = uuid.NewV7()
-	_, err = f.service().List(t.Context(), unknown)
-	wantKind(t, err, apperr.KindNotFound)
+	_, unknownErr := f.service().List(t.Context(), unknown)
+	wantKind(t, unknownErr, apperr.KindNotFound)
+	if strangerErr.Error() != unknownErr.Error() {
+		t.Fatalf("別人的發布要和不存在的發布回一樣的錯誤：%v／%v", strangerErr, unknownErr)
+	}
 	wrongRequest := f.listIn()
 	wrongRequest.RequestID = uuid.NewV7()
 	_, err = f.service().List(t.Context(), wrongRequest)
