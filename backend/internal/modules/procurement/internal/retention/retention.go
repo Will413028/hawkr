@@ -30,6 +30,13 @@ var steps = []step{
 	{"run", []string{"agent_runs"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
 		return q.DeleteBuyerRuns(ctx, b)
 	}},
+	{"修訂與需求的鎖", nil, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+		if _, err := q.LockBuyerRevisions(ctx, &b); err != nil {
+			return 0, err
+		}
+		_, err := q.LockBuyerRequests(ctx, &b)
+		return 0, err
+	}},
 	{"對話", []string{"conversations"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
 		return q.DeleteBuyerConversations(ctx, b)
 	}},

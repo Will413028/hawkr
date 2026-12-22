@@ -7,6 +7,8 @@ package store
 
 import (
 	"context"
+
+	"uuid"
 )
 
 const anonymizeBuyerAcceptances = `-- name: AnonymizeBuyerAcceptances :execrows
@@ -143,4 +145,55 @@ func (q *Queries) DeleteUnpublishedBuyerRequests(ctx context.Context, buyerID *i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const lockBuyerRequests = `-- name: LockBuyerRequests :many
+SELECT id FROM procurement.requests WHERE buyer_id = $1 ORDER BY id FOR UPDATE
+`
+
+func (q *Queries) LockBuyerRequests(ctx context.Context, buyerID *int64) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockBuyerRequests, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockBuyerRevisions = `-- name: LockBuyerRevisions :many
+SELECT v.id FROM procurement.request_revisions v JOIN procurement.requests r ON r.id = v.request_id
+WHERE r.buyer_id = $1
+ORDER BY v.id
+FOR UPDATE OF v
+`
+
+func (q *Queries) LockBuyerRevisions(ctx context.Context, buyerID *int64) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockBuyerRevisions, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

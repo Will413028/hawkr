@@ -1,4 +1,13 @@
 
+-- name: LockBuyerRevisions :many
+SELECT v.id FROM procurement.request_revisions v JOIN procurement.requests r ON r.id = v.request_id
+WHERE r.buyer_id = @buyer_id
+ORDER BY v.id
+FOR UPDATE OF v;
+
+-- name: LockBuyerRequests :many
+SELECT id FROM procurement.requests WHERE buyer_id = @buyer_id ORDER BY id FOR UPDATE;
+
 -- name: DeleteBuyerConversations :execrows
 DELETE FROM procurement.conversations WHERE buyer_id = @buyer_id;
 

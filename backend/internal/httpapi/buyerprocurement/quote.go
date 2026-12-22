@@ -141,6 +141,14 @@ func (h *App) AcceptSellerQuote(ctx context.Context, req *connect.Request[pb.Acc
 	if msg.GetExpectedSellerFacingHash() == "" {
 		return nil, rpc.RequiredField("expected_seller_facing_hash", "expected_seller_facing_hash 不能是空的")
 	}
+	switch {
+	case msg.GetReceiverName() == "":
+		return nil, rpc.RequiredField("receiver_name", "receiver_name 不能是空的")
+	case msg.GetReceiverPhone() == "":
+		return nil, rpc.RequiredField("receiver_phone", "receiver_phone 不能是空的")
+	case msg.GetDestination() == nil:
+		return nil, rpc.RequiredField("destination", "destination 必填")
+	}
 	a, err := h.m.AcceptSellerQuote(ctx, procurement.AcceptSellerQuoteInput{
 		BuyerID: buyerID, RequestID: requestID, ClientRequestID: cid, ResponseID: responseID, ExpectedVersion: version,
 		ExpectedSellerFacingHash: msg.GetExpectedSellerFacingHash(),

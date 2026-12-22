@@ -126,6 +126,41 @@ func TestGetSnapshotReturnsTheQuestionStillWaitingForAnAnswer(t *testing.T) {
 	}
 }
 
+func TestBuyerDeletedWaitsForAPublishingRequestBeforeTouchingItsConversation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	d := newDB(t)
+	c := seed(ctx, t, store.New(d.Pool()), 41, true)
+	m := New(Deps{DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus()})
+	deleted := make(chan error, 1)
+	err := d.InTx(ctx, func(tx context.Context) error {
+		if _, err := d.Conn(tx).Exec(tx, `SELECT 1 FROM procurement.request_revisions WHERE id = $1 FOR UPDATE`, c.revision); err != nil {
+			return err
+		}
+		go func() {
+			deleted <- d.InTx(ctx, func(ctx context.Context) error { return m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: 41}) })
+		}()
+		for {
+			var waiting int
+			if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
+				return err
+			}
+			if waiting > 0 {
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		_, err := d.Conn(tx).Exec(tx, `SELECT 1 FROM procurement.conversations WHERE id = $1 FOR SHARE NOWAIT`, c.conversation)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("發布持有修訂時，刪除帳號不能先鎖對話：%v", err)
+	}
+	if err := <-deleted; err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestBuyerDeletedClearsTheAcceptanceDigestAndKeepsTheArea(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
