@@ -1,0 +1,184 @@
+{
+ "mutants": [
+  {
+   "id": "url-status-read",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/order-filters.ts",
+   "old": "STATUS_TABS.find((v) => OrderStatus[v] === status) ??\n\t\t\tOrderStatus.UNSPECIFIED",
+   "new": "OrderStatus.UNSPECIFIED",
+   "test": "tests/admin-orders.test.ts 列表：網址參數帶進查詢",
+   "why": "網址的狀態沒帶進查詢"
+  },
+  {
+   "id": "url-buyer-write",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/order-filters.ts",
+   "old": "if (filters.buyerId) params.set(\"buyer_id\", filters.buyerId);",
+   "new": "",
+   "test": "tests/admin-orders.test.ts 列表：篩選操作寫回網址",
+   "why": "改篩選時掉了買家篩選"
+  },
+  {
+   "id": "chip-remove",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/page.tsx",
+   "old": "onRemove={() => change({ buyerId: \"\" })}",
+   "new": "onRemove={() => change({})}",
+   "test": "tests/admin-orders.test.ts 列表：篩選操作寫回網址",
+   "why": "標籤移除無效"
+  },
+  {
+   "id": "order-no-trim",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/page.tsx",
+   "old": "onApply(draft.trim());",
+   "new": "onApply(draft);",
+   "test": "tests/admin-orders.test.ts 列表：篩選操作寫回網址",
+   "why": "訂單編號沒去頭尾空白"
+  },
+  {
+   "id": "page-append",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/page.tsx",
+   "old": "const orders = pages.flatMap((page) => page.data?.orders ?? []);",
+   "new": "const orders = last.data?.orders ?? [];",
+   "test": "tests/admin-orders.test.ts 列表：載入更多依游標接續",
+   "why": "載入更多蓋掉前面的列"
+  },
+  {
+   "id": "page-reset-on-filter",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/page.tsx",
+   "old": "const tokens = paging.key === filterKey ? paging.tokens : firstPage();",
+   "new": "const tokens = paging.tokens;",
+   "test": "tests/admin-orders.test.ts 列表：載入更多依游標接續",
+   "why": "換篩選沿用舊游標"
+  },
+  {
+   "id": "refresh-first-page",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/page.tsx",
+   "old": "setPaging({ key: filterKey, tokens: firstPage() });\n\t\tvoid first.refetch();",
+   "new": "void first.refetch();",
+   "test": "tests/admin-orders.test.ts 列表：刷新只留第一頁",
+   "why": "刷新沒回第一頁"
+  },
+  {
+   "id": "retry-failed-page",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/page.tsx",
+   "old": "onClick={() => void failed.refetch()}",
+   "new": "onClick={() => void first.refetch()}",
+   "test": "tests/admin-orders.test.ts 列表：失敗顯示伺服器句子",
+   "why": "重試重抓錯頁"
+  },
+  {
+   "id": "quote-no-link",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
+   "old": "order.source !== OrderSource.QUOTE && line.productId",
+   "new": "line.productId",
+   "test": "tests/admin-orders.test.ts 詳情：詢價訂單",
+   "why": "詢價訂單出現商品連結"
+  },
+  {
+   "id": "quote-unit",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
+   "old": "quantityText(line.quantity, line.unit)",
+   "new": "line.quantity",
+   "test": "tests/admin-orders.test.ts 詳情：詢價訂單",
+   "why": "數量沒帶單位"
+  },
+  {
+   "id": "empty-shipment",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
+   "old": "<p>尚未出貨</p>",
+   "new": "<p />",
+   "test": "tests/admin-orders.test.ts 詳情：待出貨",
+   "why": "出貨空狀態消失"
+  },
+  {
+   "id": "empty-after-sales",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
+   "old": "returnRequests.length === 0 && notReceivedReports.length === 0",
+   "new": "returnRequests.length === 0",
+   "test": "tests/admin-orders.test.ts 詳情：只有未收到回報",
+   "why": "有售後紀錄時仍要能分辨：只看退貨會把未收到回報蓋成空狀態"
+  },
+  {
+   "id": "not-found",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
+   "old": "ConnectError.from(detail.error).code === Code.NotFound",
+   "new": "ConnectError.from(detail.error).code === Code.Internal",
+   "test": "tests/admin-orders.test.ts 詳情：找不到訂單",
+   "why": "找不到訂單沒有對應畫面"
+  },
+  {
+   "id": "reason-required",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/RevealRecipientDialog.tsx",
+   "old": "if (submitting || reason === RecipientRevealReason.UNSPECIFIED) return;",
+   "new": "if (submitting) return;",
+   "test": "tests/admin-orders.test.ts 揭露：理由必選",
+   "why": "沒選理由也送出"
+  },
+  {
+   "id": "case-trim",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/RevealRecipientDialog.tsx",
+   "old": "caseReference: caseReference.trim(),",
+   "new": "caseReference,",
+   "test": "tests/admin-orders.test.ts 揭露：成功顯示完整資料",
+   "why": "案件編號帶頭尾空白"
+  },
+  {
+   "id": "reveal-shows-full",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
+   "old": "const recipient = revealed ? revealed.recipient : order.recipient;",
+   "new": "const recipient = order.recipient;",
+   "test": "tests/admin-orders.test.ts 揭露：成功顯示完整資料",
+   "why": "揭露後仍是遮罩"
+  },
+  {
+   "id": "pagehide-mask",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
+   "old": "const mask = () => setRevealed(null);",
+   "new": "const mask = () => {};",
+   "test": "tests/admin-orders.test.ts 揭露：關頁",
+   "why": "關頁沒遮回"
+  },
+  {
+   "id": "failure-sentence",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/RevealRecipientDialog.tsx",
+   "old": "setError(errorMessage(caught));",
+   "new": "setError(\"\");",
+   "test": "tests/admin-orders.test.ts 揭露：案件編號不合",
+   "why": "失敗沒有顯示伺服器句子"
+  },
+  {
+   "id": "failure-resubmit",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/RevealRecipientDialog.tsx",
+   "old": "setError(errorMessage(caught));\n\t\t\tsetSubmitting(false);",
+   "new": "setError(errorMessage(caught));",
+   "test": "tests/admin-orders.test.ts 揭露：案件編號不合",
+   "why": "失敗後不能再送"
+  },
+  {
+   "id": "merchant-store-id",
+   "stack": "admin",
+   "file": "admin/src/app/admin/merchants/[id]/page.tsx",
+   "old": "? { storeId: storeIdStr, pageSize: MERCHANT_ORDER_PAGE_SIZE }",
+   "new": "? { pageSize: MERCHANT_ORDER_PAGE_SIZE }",
+   "test": "tests/admin-orders.test.ts 商家頁歷史訂單",
+   "why": "商家訂單沒有以店家篩選"
+  }
+ ]
+}
