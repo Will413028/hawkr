@@ -72,13 +72,6 @@ func (c *AccountClient) EndDelegationSession(ctx context.Context, credential, re
 	})
 }
 
-func (c *AccountClient) RevokeDelegationSession(ctx context.Context, req *pb.RevokeSessionRequest, deadlineMs int) (*pb.RevokeSessionResponse, error) {
-	ctx, cancel := withDelegationDeadline(ctx, deadlineMs)
-	defer cancel()
-
-	return c.delegation.RevokeSession(ctx, req)
-}
-
 func (c *AccountClient) RedeemDelegationHandoff(ctx context.Context, handoffCode, requestID string, deadlineMs int) (*pb.RedeemHandoffResponse, error) {
 	ctx, cancel := withDelegationDeadline(ctx, deadlineMs)
 	defer cancel()

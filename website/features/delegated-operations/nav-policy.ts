@@ -15,7 +15,6 @@ export const DELEGATED_AREA_CAPABILITY: Record<
 	DelegatedCapability | null
 > = {
 	"/seller-center/dashboard": null,
-	"/seller-center/orders": "orders.read",
 	"/seller-center/products": "products.read",
 	"/seller-center/posts": "posts.read",
 	"/seller-center/me": "storefront.read",

@@ -640,11 +640,6 @@
       "description": "代行稽核紀錄的結果：失敗",
       "descriptionOverride": "代行稽核紀錄的結果：失敗"
     },
-    "delegation.AuditResult.AUDIT_RESULT_PENDING": {
-      "message": "結果未確認",
-      "description": "代行稽核紀錄的結果：結果未確認",
-      "descriptionOverride": "代行稽核紀錄的結果：結果未確認"
-    },
     "delegation.AuditResult.AUDIT_RESULT_REPLAYED": {
       "message": "重送（重播）",
       "description": "代行稽核紀錄的結果：重送（重播）",
@@ -659,10 +654,6 @@
       "message": "未寫入",
       "description": "代行稽核表格的「變更摘要」欄在沒有欄位差異時的短句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_FAILED）"
     },
-    "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_PENDING": {
-      "message": "結果未確認",
-      "description": "代行稽核表格的「變更摘要」欄在沒有欄位差異時的短句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_PENDING）"
-    },
     "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_REPLAYED": {
       "message": "無欄位差異",
       "description": "代行稽核表格的「變更摘要」欄在沒有欄位差異時的短句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_REPLAYED）"
@@ -675,10 +666,6 @@
       "message": "這次操作未寫入，因此沒有欄位差異。",
       "description": "代行稽核紀錄沒有欄位差異時，變更內容區塊的說明句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_FAILED）"
     },
-    "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_PENDING": {
-      "message": "結果尚未確認，這一筆沒有已確認的欄位差異。",
-      "description": "代行稽核紀錄沒有欄位差異時，變更內容區塊的說明句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_PENDING）"
-    },
     "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_REPLAYED": {
       "message": "這次操作沒有產生欄位差異。",
       "description": "代行稽核紀錄沒有欄位差異時，變更內容區塊的說明句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_REPLAYED）"
@@ -686,10 +673,6 @@
     "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_SUCCEEDED": {
       "message": "這次操作沒有產生欄位差異。",
       "description": "代行稽核紀錄沒有欄位差異時，變更內容區塊的說明句，只由結果（AuditResult）決定。（值 AUDIT_RESULT_SUCCEEDED）"
-    },
-    "delegation.AuditResult.pending_notice.AUDIT_RESULT_PENDING": {
-      "message": "尚未收到結果確認，這一筆不計入成功數。",
-      "description": "代行稽核紀錄結果尚未確認時的補充說明；其他結果沒有這句。（值 AUDIT_RESULT_PENDING）"
     },
     "delegation.Capability.CAPABILITY_MEDIA_UPLOAD": {
       "message": "上傳檔案",
@@ -2169,16 +2152,6 @@
     },
     "delegation.AuditResult.no_diff_notice": {
       "description": "代行稽核紀錄沒有欄位差異時，變更內容區塊的說明句，只由結果（AuditResult）決定。"
-    },
-    "delegation.AuditResult.pending_notice": {
-      "omit": {
-        "default": [
-          "AUDIT_RESULT_SUCCEEDED",
-          "AUDIT_RESULT_FAILED",
-          "AUDIT_RESULT_REPLAYED"
-        ]
-      },
-      "description": "代行稽核紀錄結果尚未確認時的補充說明；其他結果沒有這句。"
     },
     "delegation.DelegationReason.seller_view": {
       "description": "賣家代行紀錄頁與通知顯示的代行理由，只由理由（DelegationReason）決定；與管理端的用語不同（例如「賣家要求」對管理端是「賣家請求（管理員記錄）」）。"

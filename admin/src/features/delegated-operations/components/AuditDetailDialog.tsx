@@ -13,7 +13,6 @@ import {
 	auditActionText,
 	auditNoDiffNoticeText,
 	auditOriginText,
-	auditPendingNoticeText,
 	auditResourceTypeText,
 	auditResultText,
 	capabilityText,
@@ -114,11 +113,6 @@ export default function AuditDetailDialog({
 				{entry.failureReason && (
 					<span className="adm-audit-detail-sub">{entry.failureReason}</span>
 				)}
-				{auditPendingNoticeText(entry.result) !== undefined && (
-					<span className="adm-audit-detail-sub">
-						{auditPendingNoticeText(entry.result)}
-					</span>
-				)}
 			</DetailRow>
 			<DetailRow label="風險等級">
 				<span
@@ -194,8 +188,7 @@ export default function AuditDetailDialog({
 			<DetailRow label="紀錄時間">
 				<span>{formatClockTime(entry.createTime)}</span>
 				<span className="adm-audit-detail-sub">
-					確認時間 ·{" "}
-					{entry.confirmTime ? formatClockTime(entry.confirmTime) : "未確認"}
+					確認時間 · {formatClockTime(entry.confirmTime)}
 				</span>
 				<span className="adm-audit-detail-sub">Audit Log ID · {entry.id}</span>
 			</DetailRow>

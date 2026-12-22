@@ -53,9 +53,7 @@ func (m *Module) SessionForAudit(ctx context.Context, in model.AuditSessionInput
 	case model.DelegationRevoked:
 		return s, model.Deny(model.DenialSessionRevoked, "代行工作階段已被撤銷")
 	case model.DelegationExpired:
-		if in.Origin != model.AuditScheduled {
-			return s, model.Deny(model.DenialSessionExpired, "代行工作階段已逾時")
-		}
+		return s, model.Deny(model.DenialSessionExpired, "代行工作階段已逾時")
 	case model.DelegationActive:
 	}
 	return s, nil
@@ -117,7 +115,6 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id int64) (model.
 		Duration:               duration,
 		OperationCount:         c.SucceededCount,
 		RiskOperationCount:     c.HighRiskCount,
-		PendingAuditCount:      c.PendingCount,
 		FulfillmentActionCount: c.FulfillmentCount,
 		FinanceActionCount:     c.FinanceCount,
 		AuditRetentionDays:     model.DelegationAuditRetentionDays,

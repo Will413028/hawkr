@@ -19,16 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	DelegationService_RedeemHandoff_FullMethodName           = "/hawkr.account.DelegationService/RedeemHandoff"
-	DelegationService_GetCurrentSession_FullMethodName       = "/hawkr.account.DelegationService/GetCurrentSession"
-	DelegationService_EndSession_FullMethodName              = "/hawkr.account.DelegationService/EndSession"
-	DelegationService_RevokeSession_FullMethodName           = "/hawkr.account.DelegationService/RevokeSession"
-	DelegationService_RevokeSessionsByActor_FullMethodName   = "/hawkr.account.DelegationService/RevokeSessionsByActor"
-	DelegationService_RecordAuditIntent_FullMethodName       = "/hawkr.account.DelegationService/RecordAuditIntent"
-	DelegationService_ConfirmAuditResult_FullMethodName      = "/hawkr.account.DelegationService/ConfirmAuditResult"
-	DelegationService_RecordAuditIntentBatch_FullMethodName  = "/hawkr.account.DelegationService/RecordAuditIntentBatch"
-	DelegationService_ConfirmAuditResultBatch_FullMethodName = "/hawkr.account.DelegationService/ConfirmAuditResultBatch"
-	DelegationService_GetSessionSummary_FullMethodName       = "/hawkr.account.DelegationService/GetSessionSummary"
+	DelegationService_RedeemHandoff_FullMethodName         = "/hawkr.account.DelegationService/RedeemHandoff"
+	DelegationService_GetCurrentSession_FullMethodName     = "/hawkr.account.DelegationService/GetCurrentSession"
+	DelegationService_EndSession_FullMethodName            = "/hawkr.account.DelegationService/EndSession"
+	DelegationService_RevokeSession_FullMethodName         = "/hawkr.account.DelegationService/RevokeSession"
+	DelegationService_RevokeSessionsByActor_FullMethodName = "/hawkr.account.DelegationService/RevokeSessionsByActor"
+	DelegationService_GetSessionSummary_FullMethodName     = "/hawkr.account.DelegationService/GetSessionSummary"
 )
 
 // DelegationServiceClient is the client API for DelegationService service.
@@ -106,29 +102,6 @@ type DelegationServiceClient interface {
 	//
 	//	因此不收 idempotency_key。
 	RevokeSessionsByActor(ctx context.Context, in *RevokeSessionsByActorRequest, opts ...grpc.CallOption) (*RevokeSessionsByActorResponse, error)
-	// 兩階段稽核的第一階段：在**任何** domain write 之前寫入 PENDING 稽核列。
-	// 寫入失敗即 fail-closed，呼叫方不得進行 domain write。
-	RecordAuditIntent(ctx context.Context, in *RecordAuditIntentRequest, opts ...grpc.CallOption) (*RecordAuditIntentResponse, error)
-	// 兩階段稽核的第二階段：把 PENDING 更新為 SUCCEEDED / FAILED，
-	// 並在同一個交易內寫入 outbox 列（Outbox 保 MQ 必發，§22 例外 2）。
-	// 呼叫方必須同步有限重試 3 次（指數退避，總計 < 2 秒）；仍失敗才留 PENDING。
-	ConfirmAuditResult(ctx context.Context, in *ConfirmAuditResultRequest, opts ...grpc.CallOption) (*ConfirmAuditResultResponse, error)
-	// 上兩支的批次版，供 §7.2.8 的批次端點使用。
-	// **語意完全等同於「呼叫 N 次單筆版」**，差別只在跳數與交易邊界：
-	//
-	//	仍然寫 N 列稽核、仍然逐項 idempotency_key、仍然逐項回 audit_log_id。
-	//	存在的理由是「Gateway 的跳數不得與 items 筆數成正比」（§7.2.8）。
-	//
-	// RecordAuditIntentBatch 是**逐項成敗**：某一項寫不進去只讓該項以 9279 收尾，
-	//
-	//	其餘照跑（§7.2.8 讀法 6）。實作必須逐項 SAVEPOINT —— PostgreSQL 交易內
-	//	任一句 SQL 失敗即整個交易 aborted（25P02），不設 SAVEPOINT 做不到部分成功。
-	RecordAuditIntentBatch(ctx context.Context, in *RecordAuditIntentBatchRequest, opts ...grpc.CallOption) (*RecordAuditIntentBatchResponse, error)
-	// ConfirmAuditResultBatch 相反，是 **all-or-nothing**：N 列 UPDATE 與 N′ 列 outbox
-	//
-	//	INSERT 在同一個交易內，失敗即 N 列一起停在 PENDING（寬度分析見 §7.3.3 視窗 A）。
-	//	重試次數與退避沿用單筆版的裁決，每次的 deadline 與總預算另有參數（§8.5.1 (B)）。
-	ConfirmAuditResultBatch(ctx context.Context, in *ConfirmAuditResultBatchRequest, opts ...grpc.CallOption) (*ConfirmAuditResultBatchResponse, error)
 	// 結束摘要（UI 的「結束本次代行？」modal）。唯讀。
 	// fulfillment_action_count / finance_action_count 結構上恆為 "0"。
 	// **兩支 HTTP 端點共用這一支 RPC，差別只在 session_id 從哪裡來**（§6.1.11）：
@@ -191,46 +164,6 @@ func (c *delegationServiceClient) RevokeSessionsByActor(ctx context.Context, in 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RevokeSessionsByActorResponse)
 	err := c.cc.Invoke(ctx, DelegationService_RevokeSessionsByActor_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) RecordAuditIntent(ctx context.Context, in *RecordAuditIntentRequest, opts ...grpc.CallOption) (*RecordAuditIntentResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(RecordAuditIntentResponse)
-	err := c.cc.Invoke(ctx, DelegationService_RecordAuditIntent_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) ConfirmAuditResult(ctx context.Context, in *ConfirmAuditResultRequest, opts ...grpc.CallOption) (*ConfirmAuditResultResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ConfirmAuditResultResponse)
-	err := c.cc.Invoke(ctx, DelegationService_ConfirmAuditResult_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) RecordAuditIntentBatch(ctx context.Context, in *RecordAuditIntentBatchRequest, opts ...grpc.CallOption) (*RecordAuditIntentBatchResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(RecordAuditIntentBatchResponse)
-	err := c.cc.Invoke(ctx, DelegationService_RecordAuditIntentBatch_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *delegationServiceClient) ConfirmAuditResultBatch(ctx context.Context, in *ConfirmAuditResultBatchRequest, opts ...grpc.CallOption) (*ConfirmAuditResultBatchResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ConfirmAuditResultBatchResponse)
-	err := c.cc.Invoke(ctx, DelegationService_ConfirmAuditResultBatch_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -322,29 +255,6 @@ type DelegationServiceServer interface {
 	//
 	//	因此不收 idempotency_key。
 	RevokeSessionsByActor(context.Context, *RevokeSessionsByActorRequest) (*RevokeSessionsByActorResponse, error)
-	// 兩階段稽核的第一階段：在**任何** domain write 之前寫入 PENDING 稽核列。
-	// 寫入失敗即 fail-closed，呼叫方不得進行 domain write。
-	RecordAuditIntent(context.Context, *RecordAuditIntentRequest) (*RecordAuditIntentResponse, error)
-	// 兩階段稽核的第二階段：把 PENDING 更新為 SUCCEEDED / FAILED，
-	// 並在同一個交易內寫入 outbox 列（Outbox 保 MQ 必發，§22 例外 2）。
-	// 呼叫方必須同步有限重試 3 次（指數退避，總計 < 2 秒）；仍失敗才留 PENDING。
-	ConfirmAuditResult(context.Context, *ConfirmAuditResultRequest) (*ConfirmAuditResultResponse, error)
-	// 上兩支的批次版，供 §7.2.8 的批次端點使用。
-	// **語意完全等同於「呼叫 N 次單筆版」**，差別只在跳數與交易邊界：
-	//
-	//	仍然寫 N 列稽核、仍然逐項 idempotency_key、仍然逐項回 audit_log_id。
-	//	存在的理由是「Gateway 的跳數不得與 items 筆數成正比」（§7.2.8）。
-	//
-	// RecordAuditIntentBatch 是**逐項成敗**：某一項寫不進去只讓該項以 9279 收尾，
-	//
-	//	其餘照跑（§7.2.8 讀法 6）。實作必須逐項 SAVEPOINT —— PostgreSQL 交易內
-	//	任一句 SQL 失敗即整個交易 aborted（25P02），不設 SAVEPOINT 做不到部分成功。
-	RecordAuditIntentBatch(context.Context, *RecordAuditIntentBatchRequest) (*RecordAuditIntentBatchResponse, error)
-	// ConfirmAuditResultBatch 相反，是 **all-or-nothing**：N 列 UPDATE 與 N′ 列 outbox
-	//
-	//	INSERT 在同一個交易內，失敗即 N 列一起停在 PENDING（寬度分析見 §7.3.3 視窗 A）。
-	//	重試次數與退避沿用單筆版的裁決，每次的 deadline 與總預算另有參數（§8.5.1 (B)）。
-	ConfirmAuditResultBatch(context.Context, *ConfirmAuditResultBatchRequest) (*ConfirmAuditResultBatchResponse, error)
 	// 結束摘要（UI 的「結束本次代行？」modal）。唯讀。
 	// fulfillment_action_count / finance_action_count 結構上恆為 "0"。
 	// **兩支 HTTP 端點共用這一支 RPC，差別只在 session_id 從哪裡來**（§6.1.11）：
@@ -377,18 +287,6 @@ func (UnimplementedDelegationServiceServer) RevokeSession(context.Context, *Revo
 }
 func (UnimplementedDelegationServiceServer) RevokeSessionsByActor(context.Context, *RevokeSessionsByActorRequest) (*RevokeSessionsByActorResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RevokeSessionsByActor not implemented")
-}
-func (UnimplementedDelegationServiceServer) RecordAuditIntent(context.Context, *RecordAuditIntentRequest) (*RecordAuditIntentResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method RecordAuditIntent not implemented")
-}
-func (UnimplementedDelegationServiceServer) ConfirmAuditResult(context.Context, *ConfirmAuditResultRequest) (*ConfirmAuditResultResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ConfirmAuditResult not implemented")
-}
-func (UnimplementedDelegationServiceServer) RecordAuditIntentBatch(context.Context, *RecordAuditIntentBatchRequest) (*RecordAuditIntentBatchResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method RecordAuditIntentBatch not implemented")
-}
-func (UnimplementedDelegationServiceServer) ConfirmAuditResultBatch(context.Context, *ConfirmAuditResultBatchRequest) (*ConfirmAuditResultBatchResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ConfirmAuditResultBatch not implemented")
 }
 func (UnimplementedDelegationServiceServer) GetSessionSummary(context.Context, *GetSessionSummaryRequest) (*GetSessionSummaryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSessionSummary not implemented")
@@ -504,78 +402,6 @@ func _DelegationService_RevokeSessionsByActor_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
-func _DelegationService_RecordAuditIntent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(RecordAuditIntentRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).RecordAuditIntent(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_RecordAuditIntent_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).RecordAuditIntent(ctx, req.(*RecordAuditIntentRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _DelegationService_ConfirmAuditResult_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ConfirmAuditResultRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).ConfirmAuditResult(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_ConfirmAuditResult_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).ConfirmAuditResult(ctx, req.(*ConfirmAuditResultRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _DelegationService_RecordAuditIntentBatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(RecordAuditIntentBatchRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).RecordAuditIntentBatch(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_RecordAuditIntentBatch_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).RecordAuditIntentBatch(ctx, req.(*RecordAuditIntentBatchRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _DelegationService_ConfirmAuditResultBatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ConfirmAuditResultBatchRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DelegationServiceServer).ConfirmAuditResultBatch(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DelegationService_ConfirmAuditResultBatch_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DelegationServiceServer).ConfirmAuditResultBatch(ctx, req.(*ConfirmAuditResultBatchRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _DelegationService_GetSessionSummary_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetSessionSummaryRequest)
 	if err := dec(in); err != nil {
@@ -620,22 +446,6 @@ var DelegationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RevokeSessionsByActor",
 			Handler:    _DelegationService_RevokeSessionsByActor_Handler,
-		},
-		{
-			MethodName: "RecordAuditIntent",
-			Handler:    _DelegationService_RecordAuditIntent_Handler,
-		},
-		{
-			MethodName: "ConfirmAuditResult",
-			Handler:    _DelegationService_ConfirmAuditResult_Handler,
-		},
-		{
-			MethodName: "RecordAuditIntentBatch",
-			Handler:    _DelegationService_RecordAuditIntentBatch_Handler,
-		},
-		{
-			MethodName: "ConfirmAuditResultBatch",
-			Handler:    _DelegationService_ConfirmAuditResultBatch_Handler,
 		},
 		{
 			MethodName: "GetSessionSummary",

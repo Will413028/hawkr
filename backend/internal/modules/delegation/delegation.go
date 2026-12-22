@@ -61,10 +61,6 @@ type auditor interface {
 	RecordOperation(ctx context.Context, in model.OperationAuditInput, outcome model.OperationOutcome) error
 	RecordFailure(ctx context.Context, in model.FailureAuditInput) error
 	DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error)
-	RecordDelegationAuditIntent(ctx context.Context, in model.AuditIntentInput) (model.AuditIntent, error)
-	RecordDelegationAuditIntents(ctx context.Context, items []model.AuditIntentInput) ([]model.AuditIntentOutcome, error)
-	ConfirmDelegationAudit(ctx context.Context, in model.AuditConfirmInput) (model.AuditLog, error)
-	ConfirmDelegationAudits(ctx context.Context, items []model.AuditConfirmInput) ([]model.AuditLog, error)
 	RecordScheduledPublish(ctx context.Context, in model.ScheduledPublishAuditInput) error
 	StoreSessionActions(ctx context.Context, storeID, sessionID int64, p model.DelegationPaging) (model.SellerActionPage, error)
 }
@@ -173,10 +169,6 @@ type AuditAction = model.AuditAction
 
 func AuditActions() []AuditAction { return model.AuditActions() }
 
-type AuditConfirmInput = model.AuditConfirmInput
-type AuditIntent = model.AuditIntent
-type AuditIntentInput = model.AuditIntentInput
-type AuditIntentOutcome = model.AuditIntentOutcome
 type AuditLog = model.AuditLog
 type AuditLogFilter = model.AuditLogFilter
 type AuditLogPage = model.AuditLogPage
@@ -309,7 +301,6 @@ const (
 )
 
 const (
-	AuditPending   = model.AuditPending
 	AuditSucceeded = model.AuditSucceeded
 	AuditFailed    = model.AuditFailed
 )
@@ -342,7 +333,7 @@ func AuditResourceTypes() []AuditResourceType {
 }
 
 func AuditResults() []AuditResult {
-	return []AuditResult{AuditPending, AuditSucceeded, AuditFailed, AuditReplayed}
+	return []AuditResult{AuditSucceeded, AuditFailed, AuditReplayed}
 }
 
 func RiskLevels() []RiskLevel { return []RiskLevel{RiskLow, RiskMedium, RiskHigh} }
@@ -367,14 +358,12 @@ const RevokeReasonAdminRoleRevoked = model.RevokeReasonAdminRoleRevoked
 const DenialActorBusy = model.DenialActorBusy
 const DenialAdminNotAllowlisted = model.DenialAdminNotAllowlisted
 const DenialAdminRequired = model.DenialAdminRequired
-const DenialAuditIntentFailed = model.DenialAuditIntentFailed
 const DenialAuthorizationAlreadyActive = model.DenialAuthorizationAlreadyActive
 const DenialAuthorizationNotFound = model.DenialAuthorizationNotFound
 const DenialAuthorizationRevoked = model.DenialAuthorizationRevoked
 const DenialCapabilityDenied = model.DenialCapabilityDenied
 const DenialCredentialInvalid = model.DenialCredentialInvalid
 const DenialHandoffInvalid = model.DenialHandoffInvalid
-const DenialIdempotencyKeyReused = model.DenialIdempotencyKeyReused
 const DenialInvalidCommand = model.DenialInvalidCommand
 const DenialSessionExpired = model.DenialSessionExpired
 const DenialSessionNotFound = model.DenialSessionNotFound
@@ -383,8 +372,6 @@ const DenialStoreBusy = model.DenialStoreBusy
 const DenialStoreNotDelegable = model.DenialStoreNotDelegable
 const DenialStoreNotOperable = model.DenialStoreNotOperable
 const DenialStoreClosed = model.DenialStoreClosed
-
-func DenialBizCodes() map[DelegationDenial]int32 { return model.DenialBizCodes() }
 
 func DenialCodes() map[DelegationDenial]string { return model.DenialCodes() }
 
@@ -460,22 +447,6 @@ func (m *Module) RevokeDelegation(ctx context.Context, in RevokeDelegationInput)
 
 func (m *Module) DelegationAuditLogs(ctx context.Context, f AuditLogFilter, p DelegationPaging) (AuditLogPage, error) {
 	return m.audit.DelegationAuditLogs(ctx, f, p)
-}
-
-func (m *Module) RecordDelegationAuditIntent(ctx context.Context, in AuditIntentInput) (AuditIntent, error) {
-	return m.audit.RecordDelegationAuditIntent(ctx, in)
-}
-
-func (m *Module) RecordDelegationAuditIntents(ctx context.Context, items []AuditIntentInput) ([]AuditIntentOutcome, error) {
-	return m.audit.RecordDelegationAuditIntents(ctx, items)
-}
-
-func (m *Module) ConfirmDelegationAudit(ctx context.Context, in AuditConfirmInput) (AuditLog, error) {
-	return m.audit.ConfirmDelegationAudit(ctx, in)
-}
-
-func (m *Module) ConfirmDelegationAudits(ctx context.Context, items []AuditConfirmInput) ([]AuditLog, error) {
-	return m.audit.ConfirmDelegationAudits(ctx, items)
 }
 
 func (m *Module) OnAdminRoleRevoked(ctx context.Context, e identity.AdminRoleRevoked) error {

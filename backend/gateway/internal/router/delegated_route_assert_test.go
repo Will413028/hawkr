@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Will413028/hawkr/gateway/internal/authz"
 	"github.com/Will413028/hawkr/gateway/internal/handler"
 	"github.com/Will413028/hawkr/gateway/internal/middleware"
 	"github.com/gin-gonic/gin"
@@ -20,16 +19,12 @@ func TestDelegatedRouteInventory(t *testing.T) {
 		mounted[ri.Method+" "+ri.Path] = struct{}{}
 	}
 
-	if got := len(authz.RegisteredAdmin()); got != 7 {
-		t.Errorf("delegatedHandle registry = %d 支，應為 7", got)
-	}
-
 	noAuth := registeredAdminNoAuth()
-	if len(noAuth) != 11 {
-		t.Errorf("credential-only 路由 = %d 支，A31 白名單11", len(noAuth))
+	if len(noAuth) != 4 {
+		t.Errorf("credential-only 路由 = %d 支，A31 白名單 4", len(noAuth))
 	}
-	if len(adminNoAuthWhitelist) != 11 {
-		t.Errorf("adminNoAuthWhitelist = %d 條，11", len(adminNoAuthWhitelist))
+	if len(adminNoAuthWhitelist) != 4 {
+		t.Errorf("adminNoAuthWhitelist = %d 條，4", len(adminNoAuthWhitelist))
 	}
 	if p := checkAdminNoAuthWhitelist(mounted, noAuth, adminNoAuthWhitelist); len(p) != 0 {
 		t.Errorf("白名單雙向比對不通過：%v", p)
@@ -51,8 +46,8 @@ func TestDelegatedRoutesAreAllRateLimitRegistered(t *testing.T) {
 	for _, k := range registeredAdminNoAuth() {
 		want[k] = struct{}{}
 	}
-	if len(want) != 11 {
-		t.Fatalf("代行端點合計 %d 支，總表為 11 —— 先修 TestDelegatedRouteInventory", len(want))
+	if len(want) != 4 {
+		t.Fatalf("代行端點合計 %d 支，總表為 4 —— 先修 TestDelegatedRouteInventory", len(want))
 	}
 
 	got := map[string]struct{}{}
@@ -70,74 +65,6 @@ func TestDelegatedRoutesAreAllRateLimitRegistered(t *testing.T) {
 		}
 		if _, ok := mounted[k]; !ok {
 			t.Errorf("登錄了一條沒有掛載的路由：%s", k)
-		}
-	}
-}
-
-func TestDelegatedRoutesUseSnakeCaseParams(t *testing.T) {
-	for _, rr := range append(authz.RegisteredAdmin(), regsFrom(adminNoAuthWhitelist)...) {
-		for _, seg := range strings.Split(rr.Path, "/") {
-			if !strings.HasPrefix(seg, ":") {
-				continue
-			}
-			if seg != strings.ToLower(seg) {
-				t.Errorf("%s 的 param %s 不是 snake_case", rr.Path, seg)
-			}
-		}
-	}
-}
-
-func regsFrom(entries []string) []authz.RegisteredAdminRoute {
-	out := make([]authz.RegisteredAdminRoute, 0, len(entries))
-	for _, e := range entries {
-		if i := strings.IndexByte(e, ' '); i > 0 {
-			out = append(out, authz.RegisteredAdminRoute{Method: e[:i], Path: e[i+1:]})
-		}
-	}
-	return out
-}
-
-func TestBootCheckD_CapabilityDeclared(t *testing.T) {
-	clean := make([]authz.RegisteredAdminRoute, 0, 2)
-	clean = append(clean, authz.RegisteredAdminRoute{Method: "GET", Path: adminPrefix + "/sellers/:store_id/products", Cap: authz.AdminCapProductsRead})
-	if p := checkAdminCapabilityDeclared(clean); len(p) != 0 {
-		t.Fatalf("正常註冊表不該有 finding：%v", p)
-	}
-
-	dirty := append([]authz.RegisteredAdminRoute{}, clean...)
-	dirty = append(dirty, authz.RegisteredAdminRoute{Method: "POST", Path: adminPrefix + "/sellers/:store_id/posts", Cap: ""})
-	p := checkAdminCapabilityDeclared(dirty)
-	if len(p) != 1 {
-		t.Fatalf("漏宣告 capability 應產生 1 個 finding，實得 %d：%v", len(p), p)
-	}
-	if !strings.Contains(p[0], "未宣告 capability") || !strings.Contains(p[0], "/posts") {
-		t.Errorf("訊息未指出命中原因與路由：%s", p[0])
-	}
-}
-
-func TestBootCheckE_ForbiddenWords(t *testing.T) {
-	clean := make([]authz.RegisteredAdminRoute, 0, 2)
-	clean = append(clean, authz.RegisteredAdminRoute{Method: "GET", Path: adminPrefix + "/sellers/:store_id/orders", Cap: authz.AdminCapOrdersRead})
-	if p := checkAdminPathForbiddenWords(clean); len(p) != 0 {
-		t.Fatalf("正常註冊表不該有 finding：%v", p)
-	}
-
-	dirty := append([]authz.RegisteredAdminRoute{}, clean...)
-	dirty = append(dirty, authz.RegisteredAdminRoute{
-		Method: "POST", Path: adminPrefix + "/sellers/:store_id/shipments", Cap: authz.AdminCapOrdersRead,
-	})
-	p := checkAdminPathForbiddenWords(dirty)
-	if len(p) != 1 {
-		t.Fatalf("禁字應產生 1 個 finding，實得 %d：%v", len(p), p)
-	}
-	if !strings.Contains(p[0], `"shipment"`) {
-		t.Errorf("訊息未指出命中的是哪一個禁字：%s", p[0])
-	}
-
-	for _, w := range delegatedPathForbiddenWords {
-		route := []authz.RegisteredAdminRoute{{Method: "GET", Path: adminPrefix + "/sellers/:store_id/" + w + "s", Cap: authz.AdminCapOrdersRead}}
-		if got := checkAdminPathForbiddenWords(route); len(got) == 0 {
-			t.Errorf("禁字 %q 未被攔下", w)
 		}
 	}
 }

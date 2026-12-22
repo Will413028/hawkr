@@ -18,10 +18,6 @@ type Coverage =
 	| { kind: "postHoc"; capability: string; file: string; marker: string }
 	| { kind: "exempt"; why: string; proof: [string, RegExp][] };
 
-const ORDERS_GATE = [
-	"features/delegated-operations/orders/useDelegatedOrders.ts",
-];
-
 const COVERAGE: Record<string, Coverage> = {
 	"[...area]": {
 		kind: "exempt",
@@ -40,10 +36,6 @@ const COVERAGE: Record<string, Coverage> = {
 		proof: [
 			[
 				"features/delegated-operations/dashboard/DelegatedDashboardPage.tsx",
-				/hasCapability\("orders\.read"\)/u,
-			],
-			[
-				"features/delegated-operations/dashboard/DelegatedDashboardPage.tsx",
 				/hasCapability\("products\.read"\)/u,
 			],
 			[
@@ -54,23 +46,6 @@ const COVERAGE: Record<string, Coverage> = {
 				"features/delegated-operations/dashboard/DelegatedDashboardPage.tsx",
 				/本次代行沒有可彙總的資料/u,
 			],
-		],
-	},
-
-	orders: {
-		kind: "component",
-		capability: "orders.read",
-		files: [
-			"features/delegated-operations/orders/DelegatedOrdersPage.tsx",
-			...ORDERS_GATE,
-		],
-	},
-	"orders/[orderNo]": {
-		kind: "component",
-		capability: "orders.read",
-		files: [
-			"features/delegated-operations/orders/DelegatedOrderDetailRoute.tsx",
-			...ORDERS_GATE,
 		],
 	},
 
@@ -138,7 +113,7 @@ function discoverRoutes(): string[] {
 test("代行工作區的每一條路由都在本表交代過缺 capability 的分支", () => {
 	const discovered = discoverRoutes();
 	assert.ok(
-		discovered.length >= 11,
+		discovered.length >= 9,
 		`只掃到 ${discovered.length} 條路由 —— 目錄搬家或掃描器壞了，要同步改這支測試而不是刪掉它`,
 	);
 	assert.deepEqual(

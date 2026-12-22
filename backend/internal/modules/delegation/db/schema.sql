@@ -183,24 +183,18 @@ CREATE TABLE delegation.admin_operation_audit_logs (
     resource_id              TEXT,
     resource_name            TEXT,
     result                   TEXT         NOT NULL,
-    biz_code                 INTEGER,
     failure_reason           TEXT,
     request_id               TEXT         NOT NULL,
     correlation_id           TEXT         NOT NULL,
-    idempotency_key          TEXT,
     payload_hash             TEXT,
-    before_snapshot          JSONB,
-    after_snapshot           JSONB,
     changed_fields           JSONB,
     resource_version_before  BIGINT,
     resource_version_after   BIGINT,
     user_agent               TEXT,
     risk_level               TEXT         NOT NULL,
     created_at               TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    confirmed_at             TIMESTAMPTZ,
-    CONSTRAINT admin_operation_audit_logs_result_check CHECK (result::text IN ('PENDING', 'SUCCEEDED', 'FAILED', 'REPLAYED')),
-    CONSTRAINT admin_operation_audit_logs_confirmed_check CHECK ((result = 'PENDING') = (confirmed_at IS NULL)),
-    CONSTRAINT admin_operation_audit_logs_biz_code_check CHECK (result = 'FAILED' OR biz_code IS NULL),
+    confirmed_at             TIMESTAMPTZ  NOT NULL,
+    CONSTRAINT admin_operation_audit_logs_result_check CHECK (result::text IN ('SUCCEEDED', 'FAILED', 'REPLAYED')),
     CONSTRAINT admin_operation_audit_logs_failure_reason_check CHECK (
         (result = 'FAILED') = (failure_reason IS NOT NULL)
         AND (failure_reason IS NULL OR (failure_reason ~ '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$' AND failure_reason <> 'UNSPECIFIED'))
@@ -231,10 +225,6 @@ CREATE TABLE delegation.admin_operation_audit_logs (
 
 CREATE INDEX idx_admin_operation_audit_logs_session_created_at
     ON delegation.admin_operation_audit_logs (session_id, created_at DESC);
-CREATE INDEX idx_admin_operation_audit_logs_pending
-    ON delegation.admin_operation_audit_logs (created_at) WHERE result = 'PENDING';
-CREATE UNIQUE INDEX uidx_admin_operation_audit_logs_idempotency
-    ON delegation.admin_operation_audit_logs (session_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
 CREATE INDEX idx_admin_operation_audit_logs_store_created_at
     ON delegation.admin_operation_audit_logs (target_store_id, created_at DESC);
 CREATE INDEX idx_admin_operation_audit_logs_actor_created_at

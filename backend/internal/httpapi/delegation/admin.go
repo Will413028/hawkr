@@ -411,7 +411,6 @@ func (h *Admin) GetSessionSummary(ctx context.Context, req *connect.Request[admi
 		DurationSeconds:        int32(min(int64(s.Duration.Seconds()), int64(^uint32(0)>>1))), //nolint:gosec // capped at MaxInt32
 		OperationCount:         total(s.OperationCount),
 		RiskOperationCount:     total(s.RiskOperationCount),
-		PendingAuditCount:      total(s.PendingAuditCount),
 		FulfillmentActionCount: total(s.FulfillmentActionCount),
 		FinanceActionCount:     total(s.FinanceActionCount),
 		AuditRetentionDays:     int32(s.AuditRetentionDays), //nolint:gosec // fixed at 730
@@ -471,7 +470,7 @@ func auditLogPB(l moddelegation.AuditLog) *adminpb.AuditLog {
 		Id:                    l.ID.String(),
 		SessionId:             rpc.FormatID(l.SessionID),
 		CreateTime:            timestamppb.New(l.CreatedAt),
-		ConfirmTime:           timePB(l.ConfirmedAt),
+		ConfirmTime:           timePB(&l.ConfirmedAt),
 		Actor:                 actorPB(l.Actor),
 		Target:                targetPB(l.Target),
 		Action:                auditActionToProto(l.Action),

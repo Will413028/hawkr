@@ -28,16 +28,7 @@ func TestParsing(t *testing.T) {
 			t.Errorf("parseID(%q) = %v", s, ok)
 		}
 	}
-	if tm, ok := parseTime("2026-09-27T12:00:00.123+08:00"); !ok || !tm.Equal(time.Date(2026, 9, 27, 4, 0, 0, 123e6, time.UTC)) {
-		t.Errorf("= %v, %v", tm, ok)
-	}
-	if _, ok := parseTime("2026-09-27"); ok {
-		t.Error("只接受 ISO 8601 的時刻")
-	}
 	if formatTime(time.Date(2026, 9, 27, 12, 0, 0, 999e6, time.FixedZone("TPE", 8*3600))) != "2026-09-27T04:00:00Z" {
 		t.Error("對外的時間是 UTC、截到秒")
-	}
-	if parseOptionalInt64("O123456789") != nil || *parseOptionalInt64("13") != 13 {
-		t.Error("parseOptionalInt64")
 	}
 }

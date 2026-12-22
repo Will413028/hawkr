@@ -239,21 +239,6 @@ export function delegatedAuditUrl(
 	return sessionId ? `${base}/${encodeURIComponent(sessionId)}` : base;
 }
 
-export function delegatedAnomalyUrl(
-	admOrigin: string,
-	handoff: {
-		storeId: string | null | undefined;
-		orderNo: string | null | undefined;
-		status?: string | null;
-	},
-): string {
-	const query = new URLSearchParams({ tab: "orders" });
-	if (handoff.storeId) query.set("store_id", handoff.storeId);
-	if (handoff.orderNo) query.set("order_no", handoff.orderNo);
-	if (handoff.status) query.set("status", handoff.status);
-	return `${admOrigin}/admin/anomalies?${query.toString()}`;
-}
-
 export function formatRemainingDuration(
 	expiresAt: string,
 	now: number | Date = Date.now(),

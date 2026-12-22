@@ -13,19 +13,12 @@ import { useMyProductCount } from "@/lib/hooks/useSellerProducts";
 import { optionalText, useUiText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import { createDelegatedPostRepo } from "@/lib/seller-data/delegated-repos";
-import { DELEGATED_ORDER_STAT_CARDS, orderStatusText } from "../orders/display";
-import { EMPTY_DELEGATED_ORDER_FILTERS } from "../orders/filters";
-import { useDelegatedOrderStatusTotals } from "../orders/useDelegatedOrders";
 import { useDelegatedSession } from "../state/DelegatedSessionContext";
 import {
 	canRenderDelegatedWorkspace,
 	DELEGATED_PENDING_IDENTITY,
 	delegatedIdentityOf,
 } from "../state/session";
-
-const ORDER_STAT_STATUSES = DELEGATED_ORDER_STAT_CARDS.map(
-	(card) => card.status,
-);
 
 function statValue(total: number | null | undefined): string {
 	return total == null ? "—" : total.toLocaleString();
@@ -46,15 +39,10 @@ export default function DelegatedDashboardPage() {
 		optionalText(ut, catalogProductStatus(status)) ?? "";
 	const storeId = summary?.target.storeId ?? "";
 	const ready = canRenderDelegatedWorkspace(state) && Boolean(summary);
-	const canReadOrders = ready && hasCapability("orders.read");
 	const canReadProducts = ready && hasCapability("products.read");
 	const canReadPosts = ready && hasCapability("posts.read");
 	const base = `/adm/${encodeURIComponent(storeId)}`;
 
-	const { totals: orderTotals } = useDelegatedOrderStatusTotals(
-		ORDER_STAT_STATUSES,
-		EMPTY_DELEGATED_ORDER_FILTERS,
-	);
 	const productsAll = useMyProductCount(undefined, {
 		enabled: canReadProducts,
 	});
@@ -72,18 +60,17 @@ export default function DelegatedDashboardPage() {
 	);
 	const postTotal = useDelegatedPostTotal(canReadPosts);
 	const grantedSections = [
-		canReadOrders ? "訂單" : "",
 		canReadProducts ? "商品" : "",
 		canReadPosts ? "動態" : "",
 	].filter(Boolean);
 
-	if (!canReadOrders && !canReadProducts && !canReadPosts) {
+	if (!canReadProducts && !canReadPosts) {
 		return (
 			<section className="adm-panel">
 				<h1 className="adm-panel__title">本次代行沒有可彙總的資料</h1>
 				<p className="adm-panel__hint">
 					{
-						"總覽由訂單、商品與動態三份唯讀清單的總數組成，本次工作階段一項讀取權限都沒有核發。需要查看請返回 ADM 重新建立工作階段。"
+						"總覽由商品與動態兩份唯讀清單的總數組成，本次工作階段沒有核發這兩項的讀取權限。需要查看請返回 ADM 重新建立工作階段。"
 					}
 				</p>
 			</section>
@@ -103,33 +90,6 @@ export default function DelegatedDashboardPage() {
 					營收、瀏覽數與追蹤者屬於統計端點，不在代行授權範圍，因此不呈現。
 				</span>
 			</div>
-
-			{canReadOrders ? (
-				<section className="adm-dashboard__section">
-					<div className="adm-dashboard__section-head">
-						<h2>訂單</h2>
-						<Link className="adm-dashboard__link" href={`${base}/orders`}>
-							前往訂單管理
-							<AppIcon name="arrow-right" size={16} />
-						</Link>
-					</div>
-					<div className="adm-dashboard__stats">
-						{DELEGATED_ORDER_STAT_CARDS.map((card) => (
-							<SummaryStatCard
-								key={card.status || "all"}
-								label={
-									"label" in card
-										? card.label
-										: orderStatusText(card.status, "")
-								}
-								value={statValue(orderTotals[card.status])}
-								tint={card.tint}
-								icon={<AppIcon name={card.icon} size={20} />}
-							/>
-						))}
-					</div>
-				</section>
-			) : null}
 
 			{canReadProducts ? (
 				<section className="adm-dashboard__section">

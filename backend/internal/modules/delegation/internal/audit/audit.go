@@ -1,16 +1,9 @@
 package audit
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
-	"slices"
-	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 )
@@ -28,11 +21,9 @@ func toAuditLog(l store.DelegationAdminOperationAuditLog) model.AuditLog {
 		ResourceID:            l.ResourceID,
 		ResourceName:          l.ResourceName,
 		Result:                model.AuditResult(l.Result),
-		BizCode:               l.BizCode,
 		FailureReason:         l.FailureReason,
 		RequestID:             l.RequestID,
 		CorrelationID:         l.CorrelationID,
-		IdempotencyKey:        l.IdempotencyKey,
 		ResourceVersionBefore: l.ResourceVersionBefore,
 		ResourceVersionAfter:  l.ResourceVersionAfter,
 		ChangedFields:         decodeChangedFields(l.ChangedFields),
@@ -78,206 +69,9 @@ func decodeChangedFields(raw []byte) []model.ChangedField {
 	return out
 }
 
-func (m *Module) RecordDelegationAuditIntent(ctx context.Context, in model.AuditIntentInput) (model.AuditIntent, error) {
-	now := m.d.Now()
-	q := m.q(ctx)
-	s, err := m.d.Session.SessionForAudit(ctx, model.AuditSessionInput{ID: in.SessionID, Origin: in.Origin, Now: now})
-	if err != nil {
-		return model.AuditIntent{}, err
-	}
-	if err := validateIntent(in); err != nil {
-		return model.AuditIntent{}, err
-	}
-	if in.IdempotencyKey != "" {
-		if intent, ok, err := replayedIntent(ctx, q, in); err != nil || ok {
-			return intent, err
-		}
-	}
-	var before []byte
-	if len(in.BeforeSnapshot) > 0 {
-		before = in.BeforeSnapshot
-	}
-	row, err := q.InsertDelegationAuditLog(ctx, store.InsertDelegationAuditLogParams{
-		ID:                    m.d.NewID(),
-		SessionID:             s.ID,
-		ActorAdminID:          s.Actor.AdminID,
-		ActorDisplayName:      s.Actor.DisplayName,
-		TargetStoreID:         s.Target.StoreID,
-		TargetSellerAccountID: s.Target.SellerAccountID,
-		TargetStoreName:       s.Target.StoreName,
-		Origin:                string(in.Origin),
-		Capability:            string(in.Capability),
-		Action:                string(in.Action),
-		ResourceType:          string(in.ResourceType),
-		ResourceID:            model.Optional(in.ResourceID),
-		ResourceName:          model.Optional(truncateRunes(in.ResourceName, model.ResourceNameMaxRunes)),
-		RequestID:             in.RequestID,
-		CorrelationID:         in.CorrelationID,
-		IdempotencyKey:        model.Optional(in.IdempotencyKey),
-		PayloadHash:           model.Optional(in.PayloadHash),
-		BeforeSnapshot:        before,
-		ResourceVersionBefore: in.ResourceVersionBefore,
-		UserAgent:             model.Optional(in.UserAgent),
-		RiskLevel:             string(in.Action.RiskLevel()),
-		Now:                   now,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		intent, ok, err := replayedIntent(ctx, q, in)
-		if err == nil && !ok {
-			err = errors.New("delegation：稽核 intent 撞到冪等鍵，卻讀不到那一列")
-		}
-		return intent, err
-	}
-	if err != nil {
-		return model.AuditIntent{}, fmt.Errorf("delegation：寫入稽核 intent：%w", err)
-	}
-	return model.AuditIntent{AuditLogID: row.ID, Result: model.AuditResult(row.Result)}, nil
-}
-
-func replayedIntent(ctx context.Context, q *store.Queries, in model.AuditIntentInput) (model.AuditIntent, bool, error) {
-	l, err := q.GetDelegationAuditLogByIdempotencyKey(ctx, store.GetDelegationAuditLogByIdempotencyKeyParams{
-		SessionID: in.SessionID, IdempotencyKey: model.Optional(in.IdempotencyKey),
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.AuditIntent{}, false, nil
-	}
-	if err != nil {
-		return model.AuditIntent{}, false, fmt.Errorf("delegation：讀取稽核的冪等鍵：%w", err)
-	}
-	if !sameIntent(l, in) {
-		return model.AuditIntent{}, false, model.Deny(model.DenialIdempotencyKeyReused, "冪等鍵已用於不同的請求內容")
-	}
-	return model.AuditIntent{AuditLogID: l.ID, Replayed: true, Result: model.AuditResult(l.Result)}, true, nil
-}
-
-func sameIntent(l store.DelegationAdminOperationAuditLog, in model.AuditIntentInput) bool {
-	if l.Action != string(in.Action) || l.ResourceType != string(in.ResourceType) {
-		return false
-	}
-	if in.ResourceID != "" && (l.ResourceID == nil || *l.ResourceID != in.ResourceID) {
-		return false
-	}
-	hash := model.Optional(in.PayloadHash)
-	return (l.PayloadHash == nil) == (hash == nil) && (hash == nil || *l.PayloadHash == *hash)
-}
-
-func validateIntent(in model.AuditIntentInput) error {
-	switch {
-	case !in.Action.Known():
-		return model.Deny(model.DenialInvalidCommand, "action 不在已登錄的稽核動作內")
-	case !in.ResourceType.Valid():
-		return model.Deny(model.DenialInvalidCommand, "resourceType 不正確")
-	case in.Origin != model.AuditInteractive && in.Origin != model.AuditScheduled:
-		return model.Deny(model.DenialInvalidCommand, "origin 不正確")
-	case in.Capability == "":
-		return model.Deny(model.DenialInvalidCommand, "capability 不得為空")
-	}
-	return nil
-}
-
 func truncateRunes(s string, n int) string {
 	if r := []rune(s); len(r) > n {
 		return string(r[:n])
 	}
 	return s
-}
-
-func (m *Module) RecordDelegationAuditIntents(ctx context.Context, items []model.AuditIntentInput) ([]model.AuditIntentOutcome, error) {
-	if len(items) == 0 || len(items) > model.DelegationMaxBatch {
-		return nil, model.Deny(model.DenialInvalidCommand, "items 必須為 1–%d 筆", model.DelegationMaxBatch)
-	}
-	out := make([]model.AuditIntentOutcome, len(items))
-	for i, it := range items {
-		out[i].Intent, out[i].Err = m.RecordDelegationAuditIntent(ctx, it)
-	}
-	return out, nil
-}
-
-func (m *Module) ConfirmDelegationAudit(ctx context.Context, in model.AuditConfirmInput) (model.AuditLog, error) {
-	var out model.AuditLog
-	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
-		var err error
-		out, err = m.confirmAudit(ctx, m.q(ctx), in, m.d.Now())
-		return err
-	})
-	return out, err
-}
-
-func (m *Module) ConfirmDelegationAudits(ctx context.Context, items []model.AuditConfirmInput) ([]model.AuditLog, error) {
-	if len(items) == 0 || len(items) > model.DelegationMaxBatch {
-		return nil, model.Deny(model.DenialInvalidCommand, "items 必須為 1–%d 筆", model.DelegationMaxBatch)
-	}
-	var out []model.AuditLog
-	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
-		out = out[:0]
-		q, now := m.q(ctx), m.d.Now()
-		for _, it := range items {
-			l, err := m.confirmAudit(ctx, q, it, now)
-			if err != nil {
-				return err
-			}
-			out = append(out, l)
-		}
-		return nil
-	})
-	return out, err
-}
-
-func (m *Module) confirmAudit(ctx context.Context, q *store.Queries, in model.AuditConfirmInput, now time.Time) (model.AuditLog, error) {
-	if in.Result != model.AuditSucceeded && in.Result != model.AuditFailed {
-		return model.AuditLog{}, model.Deny(model.DenialInvalidCommand, "result 必須是 SUCCEEDED 或 FAILED")
-	}
-	if in.Result == model.AuditFailed && in.FailureReason != "" && !model.LegalFailureReason(in.FailureReason) {
-		return model.AuditLog{}, model.Deny(model.DenialInvalidCommand, "failureReason 必須是大寫底線分隔的代碼（不得是 UNSPECIFIED）")
-	}
-	existing, err := q.GetDelegationAuditLog(ctx, in.AuditLogID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.AuditLog{}, model.Deny(model.DenialAuditIntentFailed, "找不到對應的稽核紀錄")
-	}
-	if err != nil {
-		return model.AuditLog{}, fmt.Errorf("delegation：讀取稽核：%w", err)
-	}
-	var session model.DelegationSession
-	if in.Result == model.AuditSucceeded {
-		if session, err = m.d.Session.Session(ctx, existing.SessionID); err != nil {
-			return model.AuditLog{}, fmt.Errorf("delegation：讀取代行：%w", err)
-		}
-		if !slices.Contains(session.Capabilities, model.Capability(existing.Capability)) {
-			return model.AuditLog{}, model.Deny(model.DenialCapabilityDenied, "稽核列的 capability 不在該工作階段的授權快照內")
-		}
-	}
-	changed, err := encodeChangedFields(in.ChangedFields)
-	if err != nil {
-		return model.AuditLog{}, fmt.Errorf("delegation：編碼變更的欄位：%w", err)
-	}
-	var bizCode *int32
-	if in.Result == model.AuditFailed && in.BizCode != 0 {
-		bizCode = &in.BizCode
-	}
-	var failureReason *string
-	if in.Result == model.AuditFailed {
-		fr := in.FailureReason
-		if fr == "" {
-			fr = model.FailureReasonInternal
-		}
-		failureReason = &fr
-	}
-	var after []byte
-	if len(in.AfterSnapshot) > 0 {
-		after = in.AfterSnapshot
-	}
-	row, err := q.ConfirmDelegationAuditLog(ctx, store.ConfirmDelegationAuditLogParams{
-		Result: string(in.Result), ResourceID: in.ResourceID, AfterSnapshot: after, ChangedFields: changed,
-		ResourceVersionAfter: in.ResourceVersionAfter, BizCode: bizCode, FailureReason: failureReason, Now: now, ID: in.AuditLogID,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		if existing, err = q.GetDelegationAuditLog(ctx, in.AuditLogID); err != nil {
-			return model.AuditLog{}, fmt.Errorf("delegation：讀取稽核：%w", err)
-		}
-		return toAuditLog(existing), nil
-	}
-	if err != nil {
-		return model.AuditLog{}, fmt.Errorf("delegation：確認稽核：%w", err)
-	}
-	return toAuditLog(row), nil
 }

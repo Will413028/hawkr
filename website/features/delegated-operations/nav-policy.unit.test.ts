@@ -3,7 +3,11 @@ import {
 	SELLER_FOOTER_ITEMS,
 	SELLER_NAV_GROUPS,
 } from "@/features/seller-center/components/sellerNav";
-import { DELEGATED_HIDDEN_HREFS, isDelegatedHiddenHref } from "./nav-policy";
+import {
+	DELEGATED_HIDDEN_HREFS,
+	delegatedAreaOperable,
+	isDelegatedHiddenHref,
+} from "./nav-policy";
 
 const DELEGATED_VISIBLE_HREFS = new Set([
 	"/seller-center/dashboard",
@@ -38,6 +42,13 @@ describe("delegated nav policy", () => {
 		expect(isDelegatedHiddenHref("/seller-center/notifications")).toBe(true);
 		expect(
 			isDelegatedHiddenHref("/seller-center/notifications/preferences"),
+		).toBe(false);
+	});
+
+	it("keeps the orders entry visible but not operable", () => {
+		expect(isDelegatedHiddenHref("/seller-center/orders")).toBe(false);
+		expect(
+			delegatedAreaOperable("/seller-center/orders", ["orders.read"]),
 		).toBe(false);
 	});
 

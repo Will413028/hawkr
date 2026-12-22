@@ -15,13 +15,9 @@ export function formatClockTime(ts: Timestamp | undefined): string {
 export function auditConfirmationText(
 	counts: {
 		operationCount: number;
-		pendingAuditCount: number;
 	},
 	failedCount: number | null,
 ): string {
-	if (counts.pendingAuditCount > 0) {
-		return `${counts.pendingAuditCount} 筆結果未確認`;
-	}
 	if (counts.operationCount > 0) return "所有結果均已確認";
 	if (failedCount === null) return "正在確認稽核紀錄";
 	return failedCount > 0 ? "所有結果均已確認" : "本次沒有任何操作紀錄";

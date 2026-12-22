@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"strconv"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -26,12 +25,29 @@ func New(m *delegation.Module, log *slog.Logger) *Server {
 	return &Server{m: m, log: log}
 }
 
-var bizCodes = delegation.DenialBizCodes()
+var bizCodes = map[delegation.DelegationDenial]int32{
+	delegation.DenialInvalidCommand:             9260,
+	delegation.DenialAdminRequired:              9261,
+	delegation.DenialCapabilityDenied:           9262,
+	delegation.DenialAuthorizationRevoked:       9264,
+	delegation.DenialStoreNotDelegable:          9265,
+	delegation.DenialStoreClosed:                9265,
+	delegation.DenialActorBusy:                  9268,
+	delegation.DenialStoreBusy:                  9269,
+	delegation.DenialSessionExpired:             9270,
+	delegation.DenialSessionRevoked:             9271,
+	delegation.DenialStoreNotOperable:           9272,
+	delegation.DenialCredentialInvalid:          9274,
+	delegation.DenialSessionNotFound:            9277,
+	delegation.DenialHandoffInvalid:             9282,
+	delegation.DenialAuthorizationAlreadyActive: 9285,
+	delegation.DenialAuthorizationNotFound:      9286,
+	delegation.DenialAdminNotAllowlisted:        9288,
+}
 
 var (
-	codeInvalidCommand    = bizCodes[delegation.DenialInvalidCommand]
-	codeSessionNotFound   = bizCodes[delegation.DenialSessionNotFound]
-	codeAuditIntentFailed = bizCodes[delegation.DenialAuditIntentFailed]
+	codeInvalidCommand  = bizCodes[delegation.DenialInvalidCommand]
+	codeSessionNotFound = bizCodes[delegation.DenialSessionNotFound]
 )
 
 func (s *Server) reject(ctx context.Context, rpc string, err error) (code int32, msg string, rpcErr error) {
@@ -99,38 +115,6 @@ func (s *Server) RevokeSession(ctx context.Context, req *connect.Request[pb.Revo
 func parseID(s string) (int64, bool) {
 	v, err := strconv.ParseInt(s, 10, 64)
 	return v, err == nil && v > 0
-}
-
-func parseUUID(s string) (uuid.UUID, bool) {
-	id, err := uuid.Parse(s)
-	return id, err == nil
-}
-
-func optionalString(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
-func parseOptionalInt64(s string) *int64 {
-	v, err := strconv.ParseInt(s, 10, 64)
-	if s == "" || err != nil {
-		return nil
-	}
-	return &v
-}
-
-func parseTime(s string) (*time.Time, bool) {
-	if s == "" {
-		return nil, true
-	}
-	t, err := time.Parse(time.RFC3339Nano, s)
-	if err != nil {
-		return nil, false
-	}
-	t = t.UTC()
-	return &t, true
 }
 
 func formatTime(t time.Time) string { return t.UTC().Truncate(time.Second).Format(time.RFC3339) }

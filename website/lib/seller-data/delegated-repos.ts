@@ -16,7 +16,6 @@ import type { SellerDataRepos } from "./scope";
 const STOREFRONT_ROOT = "/storefront";
 const POSTS_ROOT = "/posts";
 const MEDIA_ROOT = "/media/upload_sessions";
-const ORDERS_ROOT = "/orders";
 
 export class DelegatedEndpointMissingError extends Error {
 	constructor(operation: string) {
@@ -33,6 +32,9 @@ export class DelegatedRepoNotWiredError extends Error {
 		this.name = "DelegatedRepoNotWiredError";
 	}
 }
+
+const ordersUnavailable: RepoFetcher = () =>
+	Promise.reject(new DelegatedEndpointMissingError("orders.read"));
 
 function newIdempotencyKey(): string {
 	const random =
@@ -329,9 +331,7 @@ export function createDelegatedRepos(
 		repos: {
 			storefront: createDelegatedStorefrontRepo(fetcher, storeId),
 			posts,
-			orders: createOrderRepo(fetcher, {
-				root: `${ORDERS_ROOT}/${encodeURIComponent(storeId)}`,
-			}),
+			orders: createOrderRepo(ordersUnavailable),
 			media: createMediaUploadRepo(fetcher, { root: MEDIA_ROOT }),
 		},
 		posts,

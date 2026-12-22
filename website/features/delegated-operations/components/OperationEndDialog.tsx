@@ -95,24 +95,16 @@ function EndSummaryRows({ summary }: { summary: DelegatedEndSummary }) {
 		0,
 		Math.round(Number(summary.durationSeconds) / 60),
 	);
-	const pending = summary.pendingAuditCount;
 	return (
 		<>
 			<dl className="flex flex-col gap-2 rounded-hk-md bg-default-50 p-4 text-[0.8125rem]">
 				<Row label="工作時長" value={`${durationMinutes} 分鐘`} />
 
 				<Row label="成功操作" value={`${summary.operationCount} 項操作`} />
-				<Row
-					label="稽核狀態"
-					value={
-						pending === "0" ? "均已寫入稽核紀錄" : `${pending} 筆結果未確認`
-					}
-				/>
 			</dl>
 			<p className="text-[0.75rem] text-foreground-soft">
 				「成功操作」<strong>只含已成功</strong>
-				的紀錄，失敗不計入。完整的成功／失敗／結果未確認三態，請看 ADM
-				的「代行紀錄」。
+				的紀錄，失敗不計入。完整的成功／失敗紀錄，請看 ADM 的「代行紀錄」。
 			</p>
 		</>
 	);

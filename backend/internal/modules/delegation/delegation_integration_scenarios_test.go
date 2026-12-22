@@ -4,7 +4,6 @@ package delegation
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"regexp"
 	"slices"
@@ -632,21 +631,31 @@ func TestFailedSessionRevocationRollsBackTheRoleRevocation(t *testing.T) {
 	}
 }
 
-func intentInput(sessionID int64, key string) AuditIntentInput {
-	return AuditIntentInput{
+func operationInput(sessionID int64, key string) model.OperationAuditInput {
+	return model.OperationAuditInput{
 		SessionID: sessionID, Capability: CapabilityProductsWrite, Action: AuditProductUpdate, ResourceType: ResourceProduct,
 		ResourceID: "2701445588392017", ResourceName: "梨山水蜜桃",
-		IdempotencyKey: key, RequestID: "req-" + key, CorrelationID: "corr-" + key, Origin: model.AuditInteractive,
+		RequestID: "req-" + key, CorrelationID: "corr-" + key, PayloadHash: "hash-" + key,
 	}
 }
 
-func (f *fixture) intent(t *testing.T, in AuditIntentInput) AuditIntent {
+func (f *fixture) succeeded(t *testing.T, in model.OperationAuditInput) uuid.UUID {
 	t.Helper()
-	i, err := f.m.RecordDelegationAuditIntent(context.Background(), in)
-	if err != nil {
+	in.AuditID = uuid.NewV7()
+	if err := f.m.audit.RecordOperation(context.Background(), in, model.OperationOutcome{ResourceID: in.ResourceID, ResourceName: in.ResourceName}); err != nil {
 		t.Fatal(err)
 	}
-	return i
+	return in.AuditID
+}
+
+func (f *fixture) failed(t *testing.T, s DelegationSession, in model.OperationAuditInput) {
+	t.Helper()
+	if err := f.m.audit.RecordFailure(context.Background(), model.FailureAuditInput{
+		Session: s, Capability: in.Capability, Action: in.Action, ResourceType: in.ResourceType, ResourceID: in.ResourceID,
+		RequestID: in.RequestID, CorrelationID: in.CorrelationID, Cause: errors.New("boom"),
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (f *fixture) auditRow(t *testing.T, id uuid.UUID) AuditLog {
@@ -664,196 +673,101 @@ func (f *fixture) auditRow(t *testing.T, id uuid.UUID) AuditLog {
 	return AuditLog{}
 }
 
-func TestAuditIntentAndConfirm(t *testing.T) {
+func TestRecordedOperationCarriesTheOutcomeAndSessionReason(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
 
-	in := intentInput(s.Session.ID, "ik-intent")
-	in.BeforeSnapshot = json.RawMessage(`{"title":"舊的"}`)
-	in.ResourceVersionBefore = ptr(int64(12))
-	first := f.intent(t, in)
-	if first.Replayed || first.Result != model.AuditPending {
-		t.Fatalf("= %+v", first)
+	in := operationInput(s.Session.ID, "ik-outcome")
+	in.ResourceVersionBefore, in.AuditID = ptr(int64(12)), uuid.NewV7()
+	if err := f.m.audit.RecordOperation(ctx, in, model.OperationOutcome{VersionAfter: 13, ChangedFields: []ChangedField{{Field: "title", Label: "標題", Before: "舊的", After: "新的"}}}); err != nil {
+		t.Fatal(err)
 	}
-	if again := f.intent(t, in); !again.Replayed || again.AuditLogID != first.AuditLogID {
-		t.Fatalf("重放 = %+v", again)
+	l := f.auditRow(t, in.AuditID)
+	if l.Result != model.AuditSucceeded || l.ConfirmedAt.IsZero() || len(l.ChangedFields) != 1 ||
+		l.ResourceID == nil || *l.ResourceID != "2701445588392017" || l.ResourceVersionAfter == nil || *l.ResourceVersionAfter != 13 {
+		t.Fatalf("稽核列 = %+v", l)
 	}
-
-	f.now = f.now.Add(3 * time.Second)
-	confirmed, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{
-		AuditLogID: first.AuditLogID, Result: model.AuditSucceeded, ResourceVersionAfter: ptr(int64(13)),
-		AfterSnapshot: json.RawMessage(`{"title":"新的"}`), ChangedFields: []ChangedField{{Field: "title", Label: "標題", Before: "舊的", After: "新的"}},
-	})
-	if err != nil || confirmed.Result != model.AuditSucceeded || confirmed.ConfirmedAt == nil || len(confirmed.ChangedFields) != 1 ||
-		confirmed.ResourceID == nil || *confirmed.ResourceID != "2701445588392017" || confirmed.ResourceVersionAfter == nil || *confirmed.ResourceVersionAfter != 13 {
-		t.Fatalf("確認 = %+v, %v", confirmed, err)
+	if l.ReasonCode != string(s.Session.Reason) || l.ReasonLabel != s.Session.ReasonLabel || l.CaseReference != s.Session.CaseReference {
+		t.Fatalf("稽核讀取沒有回傳 session 的理由：%+v", l)
 	}
-	read := f.auditRow(t, first.AuditLogID)
-	if read.ReasonCode != string(s.Session.Reason) || read.ReasonLabel != s.Session.ReasonLabel || read.CaseReference != s.Session.CaseReference {
-		t.Fatalf("稽核讀取沒有回傳 session 的理由：%+v", read)
-	}
-	again, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: first.AuditLogID, Result: model.AuditFailed, BizCode: 9280})
-	if err != nil || again.Result != model.AuditSucceeded || again.BizCode != nil {
-		t.Fatalf("第二次確認 = %+v, %v", again, err)
-	}
-	failed := f.intent(t, intentInput(s.Session.ID, "ik-failed"))
-	if l, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: failed.AuditLogID, Result: model.AuditFailed, BizCode: 9266}); err != nil || l.BizCode == nil || *l.BizCode != 9266 {
-		t.Fatalf("= %+v, %v", l, err)
-	}
-	_, err = f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: failed.AuditLogID, Result: model.AuditPending})
-	wantDenial(t, err, DenialInvalidCommand)
-	_, err = f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: uuid.NewV7(), Result: model.AuditSucceeded})
-	wantDenial(t, err, DenialAuditIntentFailed)
 }
+
 func TestPIIRevealAuditUsesSessionReason(t *testing.T) {
 	f := setup(t)
-	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
 	s := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityOrdersRead))
-	i := f.intent(t, AuditIntentInput{
+	id := f.succeeded(t, model.OperationAuditInput{
 		SessionID: s.Session.ID, Capability: model.CapabilityOrdersRead, Action: model.AuditOrderPIIReveal, ResourceType: model.ResourceOrder,
-		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", Origin: model.AuditInteractive,
+		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", PayloadHash: "hash-pii",
 	})
-	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded}); err != nil {
-		t.Fatal(err)
-	}
-	l := f.auditRow(t, i.AuditLogID)
+	l := f.auditRow(t, id)
 	if l.ResourceID == nil || *l.ResourceID != "O123456789" || l.ResourceName != nil || l.RiskLevel != model.RiskHigh ||
 		l.ReasonCode != string(s.Session.Reason) || l.ReasonLabel != s.Session.ReasonLabel || l.CaseReference != s.Session.CaseReference {
 		t.Fatalf("= %+v", l)
 	}
 }
-func TestConfirmKeepsAuditTransactional(t *testing.T) {
+
+func TestOperationAuditChecksTheCapabilityOnlyOnSuccess(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
-	i := f.intent(t, intentInput(s.Session.ID, "ik-confirm"))
-	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded}); err != nil {
-		t.Fatal(err)
-	}
-	if l := f.auditRow(t, i.AuditLogID); l.Result != model.AuditSucceeded {
-		t.Fatalf("confirm 應以單一 transaction 更新稽核列：%+v", l)
-	}
-}
-func TestConfirmChecksTheCapabilityOnlyOnSuccess(t *testing.T) {
-	f := setup(t)
-	ctx := context.Background()
-	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
-	f.grant(t, admin, testStore)
-	s := f.start(t, startInput(admin, testStore, "ik-1"))
-	in := intentInput(s.Session.ID, "ik-posts")
+	in := operationInput(s.Session.ID, "ik-posts")
 	in.Capability, in.Action, in.ResourceType = model.CapabilityPostsPublish, model.AuditPostPublish, model.ResourcePost
-	i := f.intent(t, in)
-	_, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded})
-	wantDenial(t, err, DenialCapabilityDenied)
-	if l, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditFailed, BizCode: 9262}); err != nil || l.Result != model.AuditFailed {
-		t.Fatalf("= %+v, %v", l, err)
-	}
-	bad := intentInput(s.Session.ID, "ik-refund")
+	wantDenial(t, f.m.audit.RecordOperation(ctx, in, model.OperationOutcome{}), DenialCapabilityDenied)
+	f.failed(t, s.Session, in)
+	bad := operationInput(s.Session.ID, "ik-refund")
 	bad.Capability = "orders.refund"
-	if _, err := f.m.RecordDelegationAuditIntent(ctx, bad); err == nil || apperr.KindOf(err) != apperr.KindInternal {
+	err := f.m.audit.RecordFailure(ctx, model.FailureAuditInput{Session: s.Session, Capability: bad.Capability, Action: bad.Action, ResourceType: bad.ResourceType, Cause: errors.New("boom")})
+	if err == nil || apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("= %v", err)
 	}
 }
 
-func TestIntentRequiresAUsableSessionAndAValidInput(t *testing.T) {
+func TestOperationAuditRequiresAUsableSessionAndAValidInput(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
 	f.grant(t, admin, testStore+1)
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
+	record := func(in model.OperationAuditInput) error {
+		return f.m.audit.RecordOperation(ctx, in, model.OperationOutcome{})
+	}
 
-	invalid := map[string]func(*AuditIntentInput){
-		"不認得的動作": func(in *AuditIntentInput) { in.Action = "ORDER_REFUND_APPROVE" },
-		"資源種類":   func(in *AuditIntentInput) { in.ResourceType = "Product" },
-		"origin": func(in *AuditIntentInput) { in.Origin = "cron" },
-		"沒有能力":   func(in *AuditIntentInput) { in.Capability = "" },
+	invalid := map[string]func(*model.OperationAuditInput){
+		"不認得的動作": func(in *model.OperationAuditInput) { in.Action = "ORDER_REFUND_APPROVE" },
+		"資源種類":   func(in *model.OperationAuditInput) { in.ResourceType = "Product" },
+		"沒有能力":   func(in *model.OperationAuditInput) { in.Capability = "" },
+		"沒有內容雜湊": func(in *model.OperationAuditInput) { in.PayloadHash = "" },
 	}
 	for name, mut := range invalid {
-		in := intentInput(s.Session.ID, "ik-"+name)
+		in := operationInput(s.Session.ID, "ik-"+name)
 		mut(&in)
-		_, err := f.m.RecordDelegationAuditIntent(ctx, in)
+		err := record(in)
 		if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialInvalidCommand {
 			t.Errorf("%s = %v", name, err)
 		}
 	}
-	read := intentInput(s.Session.ID, "")
-	read.Action, read.Capability = model.AuditProductRead, model.CapabilityProductsRead
-	f.intent(t, read)
+	read := operationInput(s.Session.ID, "ik-read")
+	read.Action, read.Capability, read.PayloadHash = model.AuditProductRead, model.CapabilityProductsRead, ""
+	f.succeeded(t, read)
 
-	_, err := f.m.RecordDelegationAuditIntent(ctx, intentInput(999999999, "ik-x"))
-	wantDenial(t, err, DenialSessionNotFound)
+	wantDenial(t, record(operationInput(999999999, "ik-x")), DenialSessionNotFound)
 
 	f.now = s.Session.ExpiresAt
-	_, err = f.m.RecordDelegationAuditIntent(ctx, intentInput(s.Session.ID, "ik-late"))
-	wantDenial(t, err, DenialSessionExpired)
+	wantDenial(t, record(operationInput(s.Session.ID, "ik-late")), DenialSessionExpired)
 	f.now = f.now.Add(time.Minute)
 	live := f.start(t, startInput(admin, testStore+1, "ik-2"))
 	if _, err := f.m.RevokeDelegation(ctx, RevokeDelegationInput{SessionID: live.Session.ID, AdminID: admin, Reason: "中止"}); err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.m.RecordDelegationAuditIntent(ctx, intentInput(live.Session.ID, "ik-revoked"))
-	wantDenial(t, err, DenialSessionRevoked)
-	scheduled := intentInput(live.Session.ID, "schedule:1")
-	scheduled.Origin, scheduled.Action, scheduled.ResourceType = model.AuditScheduled, model.AuditPostPublish, model.ResourcePost
-	_, err = f.m.RecordDelegationAuditIntent(ctx, scheduled)
-	wantDenial(t, err, DenialSessionRevoked)
-}
-
-func TestScheduledIntentUsesTheSessionReason(t *testing.T) {
-	f := setup(t)
-	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
-	f.grant(t, admin, testStore)
-	s := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityPostsRead, model.CapabilityPostsWrite, model.CapabilityPostsPublish))
-	f.now = s.Session.ExpiresAt.Add(time.Hour)
-	run := AuditIntentInput{
-		SessionID: s.Session.ID, Capability: model.CapabilityPostsPublish, Action: model.AuditPostPublish, ResourceType: model.ResourcePost,
-		ResourceID: "2701445588392020", IdempotencyKey: "schedule:2701445588392020:1760000000", CorrelationID: "corr-worker", Origin: model.AuditScheduled,
-	}
-	published := f.intent(t, run)
-	log := f.auditRow(t, published.AuditLogID)
-	if log.ReasonCode != string(s.Session.Reason) || log.ReasonLabel != s.Session.ReasonLabel || log.CaseReference != s.Session.CaseReference || log.Origin != model.AuditScheduled {
-		t.Fatalf("排程稽核理由沒有取自 session：%+v", log)
-	}
-}
-func TestAuditBatches(t *testing.T) {
-	f := setup(t)
-	ctx := context.Background()
-	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
-	f.grant(t, admin, testStore)
-	s := f.start(t, startInput(admin, testStore, "ik-1"))
-
-	bad := intentInput(s.Session.ID, "ik-b")
-	bad.Action = "ORDER_REFUND_APPROVE"
-	outcomes, err := f.m.RecordDelegationAuditIntents(ctx, []AuditIntentInput{
-		intentInput(s.Session.ID, "ik-a"), bad, intentInput(s.Session.ID, "ik-c"),
-	})
-	if err != nil || len(outcomes) != 3 || outcomes[0].Err != nil || outcomes[2].Err != nil {
-		t.Fatalf("逐項成敗 = %+v, %v", outcomes, err)
-	}
-	wantDenial(t, outcomes[1].Err, DenialInvalidCommand)
-	for _, n := range []int{0, DelegationMaxBatch + 1} {
-		_, err := f.m.RecordDelegationAuditIntents(ctx, make([]AuditIntentInput, n))
-		wantDenial(t, err, DenialInvalidCommand)
-	}
-
-	a, c := outcomes[0].Intent.AuditLogID, outcomes[2].Intent.AuditLogID
-	_, err = f.m.ConfirmDelegationAudits(ctx, []AuditConfirmInput{{AuditLogID: a, Result: model.AuditSucceeded}, {AuditLogID: c, Result: "DONE"}})
-	wantDenial(t, err, DenialInvalidCommand)
-	if l := f.auditRow(t, a); l.Result != model.AuditPending {
-		t.Fatal("失敗的批次不得留下部分確認")
-	}
-	logs, err := f.m.ConfirmDelegationAudits(ctx, []AuditConfirmInput{{AuditLogID: a, Result: model.AuditSucceeded}, {AuditLogID: c, Result: model.AuditSucceeded}})
-	if err != nil || len(logs) != 2 || logs[0].ID != a || logs[1].Result != model.AuditSucceeded {
-		t.Fatalf("= %+v, %v", logs, err)
-	}
+	wantDenial(t, record(operationInput(live.Session.ID, "ik-revoked")), DenialSessionRevoked)
 }
 
 func TestAuditLogsAndSummary(t *testing.T) {
@@ -866,21 +780,15 @@ func TestAuditLogsAndSummary(t *testing.T) {
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
 	o := f.start(t, startInput(other, testStore+1, "ik-2"))
 
-	i := f.intent(t, intentInput(s.Session.ID, "ik-a"))
-	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded}); err != nil {
-		t.Fatal(err)
-	}
+	f.succeeded(t, operationInput(s.Session.ID, "ik-a"))
 	f.now = f.now.Add(time.Second)
-	publish := intentInput(s.Session.ID, "ik-b")
+	publish := operationInput(s.Session.ID, "ik-b")
 	publish.Action = model.AuditProductPublish
-	p := f.intent(t, publish)
-	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: p.AuditLogID, Result: model.AuditSucceeded}); err != nil {
-		t.Fatal(err)
-	}
-	f.intent(t, intentInput(o.Session.ID, "ik-c"))
+	published := f.succeeded(t, publish)
+	f.failed(t, o.Session, operationInput(o.Session.ID, "ik-c"))
 
 	page, err := f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID}, DelegationPaging{})
-	if err != nil || page.Total != 2 || len(page.Logs) != 2 || page.Logs[0].ID != p.AuditLogID || page.Paging.PageSize != 20 {
+	if err != nil || page.Total != 2 || len(page.Logs) != 2 || page.Logs[0].ID != published || page.Paging.PageSize != 20 {
 		t.Fatalf("時間線（新到舊）= %+v, %v", page, err)
 	}
 	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &s.Session.ID, Action: model.AuditProductPublish}, DelegationPaging{}); page.Total != 1 {
@@ -889,7 +797,7 @@ func TestAuditLogsAndSummary(t *testing.T) {
 	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{AdminID: &other}, DelegationPaging{}); page.Total != 1 || page.Logs[0].Actor.AdminID != other {
 		t.Fatalf("跨 session 以管理員篩選 = %+v", page)
 	}
-	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{Result: model.AuditPending}, DelegationPaging{Page: 1, PageSize: 1}); page.Total != 1 || len(page.Logs) != 1 {
+	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{Result: model.AuditFailed}, DelegationPaging{Page: 1, PageSize: 1}); page.Total != 1 || len(page.Logs) != 1 {
 		t.Fatalf("= %+v", page)
 	}
 	from := f.now.Add(time.Hour)
@@ -910,7 +818,7 @@ func TestAuditLogsAndSummary(t *testing.T) {
 	wantDenial(t, err, DenialSessionNotFound)
 
 	sum, err := f.m.DelegationSessionSummary(ctx, s.Session.ID)
-	if err != nil || sum.OperationCount != 2 || sum.RiskOperationCount != 1 || sum.PendingAuditCount != 0 ||
+	if err != nil || sum.OperationCount != 2 || sum.RiskOperationCount != 1 ||
 		sum.FulfillmentActionCount != 0 || sum.FinanceActionCount != 0 || sum.AuditRetentionDays != 730 || sum.Session.Status != model.DelegationActive {
 		t.Fatalf("摘要 = %+v, %v", sum, err)
 	}
@@ -918,9 +826,9 @@ func TestAuditLogsAndSummary(t *testing.T) {
 		_, err := f.db.Pool().Exec(ctx, `INSERT INTO delegation.admin_operation_audit_logs
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level,
-			 created_at, confirmed_at, biz_code, failure_reason)
+			 created_at, confirmed_at, failure_reason)
 			VALUES ($1, $2, $3, 'x', $4, 0, 'x', 'INTERACTIVE', 'ORDERS_READ', $5, 'ORDER', $6, 'r', 'c', 'HIGH',
-			        $7, CASE WHEN $6 = 'PENDING' THEN NULL ELSE $7::timestamptz END, CASE WHEN $6 = 'FAILED' THEN 9280 END, CASE WHEN $6 = 'FAILED' THEN 'INTERNAL' END)`,
+			        $7, $7, CASE WHEN $6 = 'FAILED' THEN 'INTERNAL' END)`,
 			uuid.NewV7(), s.Session.ID, admin, testStore, action, result, f.now)
 		return err
 	}
@@ -931,14 +839,14 @@ func TestAuditLogsAndSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, r := range []struct{ action, result string }{
-		{"ORDER_SHIPMENT_CREATE", "SUCCEEDED"}, {"ORDER_REFUND_APPROVE", "FAILED"}, {"ORDER_FULFILLMENT_CONFIRM", "PENDING"},
+		{"ORDER_SHIPMENT_CREATE", "SUCCEEDED"}, {"ORDER_REFUND_APPROVE", "FAILED"}, {"ORDER_FULFILLMENT_CONFIRM", "FAILED"},
 	} {
 		if err := insert(r.action, r.result); err != nil {
 			t.Fatal(err)
 		}
 	}
 	sum, _ = f.m.DelegationSessionSummary(ctx, s.Session.ID)
-	if sum.FulfillmentActionCount != 2 || sum.FinanceActionCount != 1 || sum.OperationCount != 3 || sum.PendingAuditCount != 1 {
+	if sum.FulfillmentActionCount != 2 || sum.FinanceActionCount != 1 || sum.OperationCount != 3 {
 		t.Fatalf("= %+v", sum)
 	}
 	_, err = f.m.DelegationSessionSummary(ctx, missing)
@@ -1268,7 +1176,7 @@ func TestDelegationCodeValuesMatchTheChecks(t *testing.T) {
 		{"delegated_operation_sessions_capabilities_check", fromCapabilities(model.Capabilities())},
 		{"seller_delegation_authorizations_capabilities_check", fromCapabilities(model.Capabilities())},
 		{"admin_operation_audit_logs_capability_check", fromCapabilities(model.Capabilities())},
-		{"admin_operation_audit_logs_result_check", []string{string(model.AuditPending), string(model.AuditSucceeded), string(model.AuditFailed), string(model.AuditReplayed)}},
+		{"admin_operation_audit_logs_result_check", []string{string(model.AuditSucceeded), string(model.AuditFailed), string(model.AuditReplayed)}},
 		{"admin_operation_audit_logs_origin_check", []string{string(model.AuditInteractive), string(model.AuditScheduled)}},
 		{"admin_operation_audit_logs_resource_type_check", []string{string(model.ResourceStorefront), string(ResourceProduct), string(model.ResourcePost), string(model.ResourceOrder), string(model.ResourceMedia)}},
 		{"admin_operation_audit_logs_risk_level_check", []string{string(model.RiskLow), string(RiskMedium), string(model.RiskHigh)}},
@@ -1303,44 +1211,6 @@ func auditActionStrings() []string {
 		out = append(out, string(a))
 	}
 	return out
-}
-
-func TestAuditIntentKeyIsBoundToTheCommandTheResourceAndThePayload(t *testing.T) {
-	f := setup(t)
-	ctx := context.Background()
-	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
-	f.grant(t, admin, testStore)
-	s := f.start(t, startInput(admin, testStore, "ik-1"))
-	in := intentInput(s.Session.ID, "ik-a")
-	in.PayloadHash = "hash-1"
-	first := f.intent(t, in)
-
-	for name, mut := range map[string]func(*AuditIntentInput){
-		"不同的內容": func(in *AuditIntentInput) { in.PayloadHash = "hash-2" },
-		"沒有內容":  func(in *AuditIntentInput) { in.PayloadHash = "" },
-		"不同的動作": func(in *AuditIntentInput) { in.Action = model.AuditProductPublish },
-		"不同的資源": func(in *AuditIntentInput) { in.ResourceID = "2701445588392099" },
-	} {
-		other := in
-		mut(&other)
-		_, err := f.m.RecordDelegationAuditIntent(ctx, other)
-		if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialIdempotencyKeyReused {
-			t.Errorf("%s = %v，預期 9267", name, err)
-		}
-	}
-	if again := f.intent(t, in); !again.Replayed || again.AuditLogID != first.AuditLogID {
-		t.Fatalf("同一個請求 = %+v", again)
-	}
-
-	create := intentInput(s.Session.ID, "ik-create")
-	create.Action, create.ResourceID, create.PayloadHash = model.AuditProductCreate, "", "hash-create"
-	c := f.intent(t, create)
-	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: c.AuditLogID, Result: model.AuditSucceeded, ResourceID: ptr("2701445588392100")}); err != nil {
-		t.Fatal(err)
-	}
-	if again := f.intent(t, create); !again.Replayed || again.AuditLogID != c.AuditLogID || again.Result != model.AuditSucceeded {
-		t.Fatalf("建立類的重放 = %+v", again)
-	}
 }
 
 func sanctionsOf(suspended bool) *seller.Sanctions {

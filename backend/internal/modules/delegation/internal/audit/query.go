@@ -29,7 +29,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, "action 篩選值不正確")
 	case f.ResourceType != "" && !f.ResourceType.Valid():
 		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, "resourceType 篩選值不正確")
-	case f.Result != "" && f.Result != model.AuditPending && f.Result != model.AuditSucceeded && f.Result != model.AuditFailed && f.Result != model.AuditReplayed:
+	case f.Result != "" && f.Result != model.AuditSucceeded && f.Result != model.AuditFailed && f.Result != model.AuditReplayed:
 		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, "result 篩選值不正確")
 	}
 	if err := model.ValidateRange(f.From, f.To); err != nil {

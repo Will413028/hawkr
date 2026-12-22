@@ -28,54 +28,6 @@ func LookupRoute(method, path string) (Capability, bool) {
 	return cap, ok
 }
 
-var (
-	adminRegistryMu sync.Mutex
-	adminRegistry   = map[string]AdminCapability{}
-)
-
-func RegisterAdmin(method, path string, cap AdminCapability) {
-	if !IsKnownAdmin(cap) {
-		panic("authz.RegisterAdmin: unknown admin capability " + string(cap) + " for " + routeKey(method, path))
-	}
-	adminRegistryMu.Lock()
-	adminRegistry[routeKey(method, path)] = cap
-	adminRegistryMu.Unlock()
-}
-
-func LookupAdminRoute(method, path string) (AdminCapability, bool) {
-	adminRegistryMu.Lock()
-	cap, ok := adminRegistry[routeKey(method, path)]
-	adminRegistryMu.Unlock()
-	return cap, ok
-}
-
-type RegisteredAdminRoute struct {
-	Method string
-	Path   string
-	Cap    AdminCapability
-}
-
-func RegisteredAdmin() []RegisteredAdminRoute {
-	adminRegistryMu.Lock()
-	out := make([]RegisteredAdminRoute, 0, len(adminRegistry))
-	for k, cap := range adminRegistry {
-		for i := 0; i < len(k); i++ {
-			if k[i] == ' ' {
-				out = append(out, RegisteredAdminRoute{Method: k[:i], Path: k[i+1:], Cap: cap})
-				break
-			}
-		}
-	}
-	adminRegistryMu.Unlock()
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Path != out[j].Path {
-			return out[i].Path < out[j].Path
-		}
-		return out[i].Method < out[j].Method
-	})
-	return out
-}
-
 type RegisteredRoute struct {
 	Method string
 	Path   string

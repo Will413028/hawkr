@@ -1,0 +1,13 @@
+{
+ "mutants": [
+  {
+   "id": "scheduled-publish-ignores-resolved-state",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/post/schedule.go",
+   "old": "\t\tif model.ScheduleState(peek.State) != model.SchedulePending {\n\t\t\treturn nil\n\t\t}\n\t\trow, err := q.LockPost(ctx, peek.PostID)\n\t\tgone := errors.Is(err, pgx.ErrNoRows)\n\t\tif err != nil && !gone {\n\t\t\treturn fmt.Errorf(\"social：鎖定貼文 %s：%w\", peek.PostID, err)\n\t\t}\n\t\tsc, err := q.LockSchedule(ctx, scheduleID)\n\t\tif err != nil {\n\t\t\treturn fmt.Errorf(\"social：鎖定排程 %s：%w\", scheduleID, err)\n\t\t}\n\t\tif model.ScheduleState(sc.State) != model.SchedulePending {\n\t\t\treturn nil\n\t\t}\n",
+   "new": "\t\trow, err := q.LockPost(ctx, peek.PostID)\n\t\tgone := errors.Is(err, pgx.ErrNoRows)\n\t\tif err != nil && !gone {\n\t\t\treturn fmt.Errorf(\"social：鎖定貼文 %s：%w\", peek.PostID, err)\n\t\t}\n\t\tsc, err := q.LockSchedule(ctx, scheduleID)\n\t\tif err != nil {\n\t\t\treturn fmt.Errorf(\"social：鎖定排程 %s：%w\", scheduleID, err)\n\t\t}\n",
+   "test": "internal/modules/delegation TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit",
+   "why": "拿掉排程發布上鎖前後兩道 PENDING 檢查：稽核表不再有唯一鍵，第二次執行只靠這兩道回 nil 且不再寫稽核"
+  }
+ ]
+}

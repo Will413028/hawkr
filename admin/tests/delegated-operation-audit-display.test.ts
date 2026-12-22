@@ -23,7 +23,6 @@ import {
 	auditActionText,
 	auditDiffSummaryEmptyText,
 	auditNoDiffNoticeText,
-	auditPendingNoticeText,
 	authorizationSourceHint,
 	delegatedAuditResourceDisplay,
 	grantSavedText,
@@ -70,49 +69,39 @@ test("列表與稽核內容對話框共用同一支顯示函式，不各自寫 f
 
 test("零筆紀錄不得宣稱「均已確認」——那是對空集合的全稱宣稱", () => {
 	assert.equal(
-		auditConfirmationText({ operationCount: 0, pendingAuditCount: 0 }, 0),
+		auditConfirmationText({ operationCount: 0 }, 0),
 		"本次沒有任何操作紀錄",
 	);
 });
 
-test("失敗筆數還沒回來且成功/未確認皆為 0 時說「正在確認」，不得當成零筆", () => {
+test("失敗筆數還沒回來且成功為 0 時說「正在確認」，不得當成零筆", () => {
 	assert.equal(
-		auditConfirmationText({ operationCount: 0, pendingAuditCount: 0 }, null),
+		auditConfirmationText({ operationCount: 0 }, null),
 		"正在確認稽核紀錄",
 	);
 });
 
 test("有紀錄且都已確認才說「所有結果均已確認」（成功或失敗任一非零皆算有紀錄）", () => {
 	assert.equal(
-		auditConfirmationText({ operationCount: 3, pendingAuditCount: 0 }, 0),
+		auditConfirmationText({ operationCount: 3 }, 0),
 		"所有結果均已確認",
 	);
 	assert.equal(
-		auditConfirmationText({ operationCount: 0, pendingAuditCount: 0 }, 2),
+		auditConfirmationText({ operationCount: 0 }, 2),
 		"所有結果均已確認",
 	);
 	assert.equal(
-		auditConfirmationText({ operationCount: 3, pendingAuditCount: 0 }, null),
+		auditConfirmationText({ operationCount: 3 }, null),
 		"所有結果均已確認",
-	);
-});
-
-test("有未確認一律優先報幾筆，不被「有紀錄」蓋掉", () => {
-	assert.equal(
-		auditConfirmationText({ operationCount: 5, pendingAuditCount: 2 }, 1),
-		"2 筆結果未確認",
 	);
 });
 
 test("稽核狀態的任何文案都不含「寫入」，避免與變更摘要欄的「未寫入」撞語意", () => {
-	const cases: Array<
-		[{ operationCount: number; pendingAuditCount: number }, number | null]
-	> = [
-		[{ operationCount: 0, pendingAuditCount: 0 }, 0],
-		[{ operationCount: 0, pendingAuditCount: 0 }, null],
-		[{ operationCount: 3, pendingAuditCount: 0 }, 0],
-		[{ operationCount: 0, pendingAuditCount: 0 }, 2],
-		[{ operationCount: 5, pendingAuditCount: 2 }, 1],
+	const cases: Array<[{ operationCount: number }, number | null]> = [
+		[{ operationCount: 0 }, 0],
+		[{ operationCount: 0 }, null],
+		[{ operationCount: 3 }, 0],
+		[{ operationCount: 0 }, 2],
 	];
 	for (const [counts, failedCount] of cases) {
 		const text = auditConfirmationText(counts, failedCount);
@@ -126,17 +115,11 @@ test("稽核狀態的任何文案都不含「寫入」，避免與變更摘要�
 
 test("只由單一列舉值決定的句子來自共用目錄", () => {
 	assert.equal(auditDiffSummaryEmptyText(AuditResult.FAILED), "未寫入");
-	assert.equal(auditDiffSummaryEmptyText(AuditResult.PENDING), "結果未確認");
 	assert.equal(auditDiffSummaryEmptyText(AuditResult.SUCCEEDED), "無欄位差異");
 	assert.equal(
 		auditNoDiffNoticeText(AuditResult.FAILED),
 		"這次操作未寫入，因此沒有欄位差異。",
 	);
-	assert.equal(
-		auditPendingNoticeText(AuditResult.PENDING),
-		"尚未收到結果確認，這一筆不計入成功數。",
-	);
-	assert.equal(auditPendingNoticeText(AuditResult.FAILED), undefined);
 	assert.equal(riskBadgeText(RiskLevel.HIGH), "風險操作");
 	assert.equal(riskBadgeText(RiskLevel.MEDIUM), undefined);
 	assert.equal(grantSavedText(GrantOutcome.REINSTATED), "已重新開通代行授權。");

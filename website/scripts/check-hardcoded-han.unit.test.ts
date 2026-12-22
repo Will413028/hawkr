@@ -54,7 +54,7 @@ describe("isExcluded", () => {
 	it("代行工作區、測試、生成檔不算；一般檔算", () => {
 		expect(isExcluded("app/(delegated)/x/page.tsx")).toBe(true);
 		expect(isExcluded("features/delegated-operations/labels.ts")).toBe(true);
-		expect(isExcluded("features/delegated-operations/orders/repo.ts")).toBe(
+		expect(isExcluded("features/delegated-operations/nav-policy.ts")).toBe(
 			true,
 		);
 		expect(isExcluded("features/delegated-operations/confirm-content.ts")).toBe(

@@ -1,14 +1,11 @@
 package model
 
 import (
-	"encoding/json"
 	"errors"
 	"slices"
 	"time"
 	"uuid"
 )
-
-const DelegationMaxBatch = delegationMaxBatch
 
 type AuditAction string
 
@@ -118,7 +115,6 @@ func (a AuditAction) DenialOnly() bool {
 type AuditResult string
 
 const (
-	AuditPending   AuditResult = "PENDING"
 	AuditSucceeded AuditResult = "SUCCEEDED"
 	AuditFailed    AuditResult = "FAILED"
 	AuditReplayed  AuditResult = "REPLAYED"
@@ -168,12 +164,10 @@ type AuditLog struct {
 	ReasonCode   string
 	ReasonLabel  string
 
-	BizCode        *int32
-	FailureReason  *string
-	CaseReference  string
-	RequestID      string
-	CorrelationID  string
-	IdempotencyKey *string
+	FailureReason *string
+	CaseReference string
+	RequestID     string
+	CorrelationID string
 
 	ResourceVersionBefore *int64
 	ResourceVersionAfter  *int64
@@ -182,57 +176,10 @@ type AuditLog struct {
 	RiskLevel             RiskLevel
 
 	CreatedAt   time.Time
-	ConfirmedAt *time.Time
-}
-
-type AuditIntentInput struct {
-	SessionID    int64
-	Capability   Capability
-	Action       AuditAction
-	ResourceType AuditResourceType
-
-	ResourceID   string
-	ResourceName string
-
-	ResourceVersionBefore *int64
-
-	BeforeSnapshot json.RawMessage
-
-	IdempotencyKey string
-	RequestID      string
-	CorrelationID  string
-	UserAgent      string
-	PayloadHash    string
-	Origin         AuditOrigin
-}
-
-type AuditIntent struct {
-	AuditLogID uuid.UUID
-	Replayed   bool
-	Result     AuditResult
+	ConfirmedAt time.Time
 }
 
 const ResourceNameMaxRunes = 160
-
-type AuditIntentOutcome struct {
-	Intent AuditIntent
-	Err    error
-}
-
-type AuditConfirmInput struct {
-	AuditLogID uuid.UUID
-
-	Result AuditResult
-
-	BizCode int32
-
-	FailureReason string
-
-	ResourceID           *string
-	ResourceVersionAfter *int64
-	AfterSnapshot        json.RawMessage
-	ChangedFields        []ChangedField
-}
 
 type ScheduledPublishAuditInput struct {
 	SessionID  int64
@@ -242,7 +189,7 @@ type ScheduledPublishAuditInput struct {
 	Preview string
 }
 
-func ScheduledPublishIdempotencyKey(scheduleID uuid.UUID) string {
+func ScheduledPublishRequestID(scheduleID uuid.UUID) string {
 	return "schedule:" + scheduleID.String()
 }
 

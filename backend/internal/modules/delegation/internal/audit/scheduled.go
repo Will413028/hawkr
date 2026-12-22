@@ -2,10 +2,7 @@ package audit
 
 import (
 	"context"
-	"errors"
 	"fmt"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
@@ -18,8 +15,8 @@ func (m *Module) RecordScheduledPublish(ctx context.Context, in model.ScheduledP
 	}
 	q := m.q(ctx)
 	postID := in.PostID.String()
-	key := model.ScheduledPublishIdempotencyKey(in.ScheduleID)
-	_, err = q.InsertScheduledPublishAuditLog(ctx, store.InsertScheduledPublishAuditLogParams{
+	key := model.ScheduledPublishRequestID(in.ScheduleID)
+	err = q.InsertScheduledPublishAuditLog(ctx, store.InsertScheduledPublishAuditLogParams{
 		ID:                    m.d.NewID(),
 		SessionID:             s.ID,
 		ActorAdminID:          s.Actor.AdminID,
@@ -31,13 +28,9 @@ func (m *Module) RecordScheduledPublish(ctx context.Context, in model.ScheduledP
 		ResourceName:          model.Optional(truncateRunes(in.Preview, model.ResourceNameMaxRunes)),
 		RequestID:             key,
 		CorrelationID:         key,
-		IdempotencyKey:        key,
 		RiskLevel:             string(model.AuditPostPublish.RiskLevel()),
 		Now:                   m.d.Now(),
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
 	if err != nil {
 		return fmt.Errorf("delegation：寫入排程發布的稽核：%w", err)
 	}

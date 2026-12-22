@@ -115,8 +115,6 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.DelegationAuditResultDiffSummaryEmpty(goldenEnum(c.Value, "AUDIT_RESULT_"))
 	case "delegation.AuditResult.no_diff_notice":
 		return t.DelegationAuditResultNoDiffNotice(goldenEnum(c.Value, "AUDIT_RESULT_"))
-	case "delegation.AuditResult.pending_notice":
-		return t.DelegationAuditResultPendingNotice(goldenEnum(c.Value, "AUDIT_RESULT_"))
 	case "delegation.Capability":
 		return t.DelegationCapability(goldenEnum(c.Value, "CAPABILITY_"))
 	case "delegation.DelegationReason":

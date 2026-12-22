@@ -20,7 +20,6 @@ export interface DelegatedEndSummary {
 	status: string;
 	operationCount: string;
 	riskOperationCount: string;
-	pendingAuditCount: string;
 	fulfillmentActionCount: string;
 	financeActionCount: string;
 	auditRetentionDays: string;

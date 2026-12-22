@@ -1,44 +1,20 @@
 
--- name: InsertDelegationAuditLog :one
+-- name: InsertScheduledPublishAuditLog :exec
 INSERT INTO delegation.admin_operation_audit_logs (
     id, session_id, actor_admin_id, actor_display_name,
     target_store_id, target_seller_account_id, target_store_name,
     origin, capability, action, resource_type, resource_id, resource_name,
     result,
-    request_id, correlation_id, idempotency_key, payload_hash,
-    before_snapshot, resource_version_before, user_agent,
-    risk_level, created_at
-) VALUES (
-    sqlc.arg(id), sqlc.arg(session_id), sqlc.arg(actor_admin_id), sqlc.arg(actor_display_name),
-    sqlc.arg(target_store_id), sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
-    sqlc.arg(origin), sqlc.arg(capability), sqlc.arg(action), sqlc.arg(resource_type), sqlc.narg(resource_id),
-    sqlc.narg(resource_name),
-    'PENDING',
-    sqlc.arg(request_id), sqlc.arg(correlation_id), sqlc.narg(idempotency_key), sqlc.narg(payload_hash),
-    sqlc.narg(before_snapshot), sqlc.narg(resource_version_before), sqlc.narg(user_agent),
-    sqlc.arg(risk_level), sqlc.arg(now)::timestamptz
-)
-ON CONFLICT (session_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
-RETURNING *;
-
--- name: InsertScheduledPublishAuditLog :one
-INSERT INTO delegation.admin_operation_audit_logs (
-    id, session_id, actor_admin_id, actor_display_name,
-    target_store_id, target_seller_account_id, target_store_name,
-    origin, capability, action, resource_type, resource_id, resource_name,
-    result,
-    request_id, correlation_id, idempotency_key,
+    request_id, correlation_id,
     risk_level, created_at, confirmed_at
 ) VALUES (
     sqlc.arg(id), sqlc.arg(session_id), sqlc.arg(actor_admin_id), sqlc.arg(actor_display_name),
     sqlc.arg(target_store_id), sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
     'SCHEDULED', 'POSTS_PUBLISH', 'POST_PUBLISH', 'POST', sqlc.arg(resource_id)::text, sqlc.narg(resource_name),
     'SUCCEEDED',
-    sqlc.arg(request_id), sqlc.arg(correlation_id), sqlc.arg(idempotency_key)::text,
+    sqlc.arg(request_id), sqlc.arg(correlation_id),
     sqlc.arg(risk_level), sqlc.arg(now)::timestamptz, date_trunc('second', sqlc.arg(now)::timestamptz)
-)
-ON CONFLICT (session_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
-RETURNING *;
+);
 
 -- name: InsertOperationAuditLog :one
 INSERT INTO delegation.admin_operation_audit_logs (
@@ -46,7 +22,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
     target_store_id, target_seller_account_id, target_store_name,
     origin, capability, action, resource_type, resource_id, resource_name,
     result,
-    request_id, correlation_id, idempotency_key, payload_hash,
+    request_id, correlation_id, payload_hash,
     resource_version_before, user_agent,
     risk_level, created_at, confirmed_at
 ) VALUES (
@@ -54,7 +30,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
     sqlc.arg(target_store_id), sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
     'INTERACTIVE', sqlc.arg(capability), sqlc.arg(action), sqlc.arg(resource_type), sqlc.narg(resource_id)::text, sqlc.narg(resource_name),
     sqlc.arg(result)::text,
-    sqlc.arg(request_id), sqlc.arg(correlation_id), NULL, sqlc.arg(payload_hash),
+    sqlc.arg(request_id), sqlc.arg(correlation_id), sqlc.arg(payload_hash),
     sqlc.narg(resource_version_before), sqlc.narg(user_agent),
     sqlc.arg(risk_level), sqlc.arg(now)::timestamptz, date_trunc('second', sqlc.arg(now)::timestamptz)
 )
@@ -85,26 +61,6 @@ SET resource_id = COALESCE(resource_id, sqlc.narg(resource_id)::text),
     resource_version_after = sqlc.narg(resource_version_after),
     changed_fields = COALESCE(sqlc.narg(changed_fields)::jsonb, changed_fields)
 WHERE id = sqlc.arg(id)
-RETURNING *;
-
--- name: GetDelegationAuditLog :one
-SELECT * FROM delegation.admin_operation_audit_logs WHERE id = $1;
-
--- name: GetDelegationAuditLogByIdempotencyKey :one
-SELECT * FROM delegation.admin_operation_audit_logs
-WHERE session_id = sqlc.arg(session_id) AND idempotency_key = sqlc.arg(idempotency_key);
-
--- name: ConfirmDelegationAuditLog :one
-UPDATE delegation.admin_operation_audit_logs
-SET result = sqlc.arg(result),
-    resource_id = COALESCE(sqlc.narg(resource_id), resource_id),
-    after_snapshot = sqlc.narg(after_snapshot),
-    changed_fields = sqlc.narg(changed_fields),
-    resource_version_after = sqlc.narg(resource_version_after),
-    biz_code = sqlc.narg(biz_code),
-    failure_reason = sqlc.narg(failure_reason),
-    confirmed_at = date_trunc('second', sqlc.arg(now)::timestamptz)
-WHERE id = sqlc.arg(id) AND result = 'PENDING'
 RETURNING *;
 
 -- name: ListDelegationAuditLogs :many
@@ -140,7 +96,6 @@ WHERE (sqlc.narg(session_id)::bigint IS NULL OR session_id = sqlc.narg(session_i
 -- name: DelegationAuditSummary :one
 SELECT count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT LIKE '%\_READ')    AS succeeded_count,
        count(*) FILTER (WHERE risk_level = 'HIGH' AND result = 'SUCCEEDED') AS high_risk_count,
-       count(*) FILTER (WHERE result = 'PENDING')                           AS pending_count,
        count(*) FILTER (WHERE lower(action) LIKE ANY (sqlc.arg(fulfillment_patterns)::text[])) AS fulfillment_count,
        count(*) FILTER (WHERE lower(action) LIKE ANY (sqlc.arg(finance_patterns)::text[]))     AS finance_count
 FROM delegation.admin_operation_audit_logs

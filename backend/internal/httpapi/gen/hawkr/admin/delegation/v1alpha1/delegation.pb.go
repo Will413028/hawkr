@@ -682,7 +682,6 @@ type SessionSummary struct {
 	DurationSeconds        int32                  `protobuf:"varint,2,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
 	OperationCount         int32                  `protobuf:"varint,3,opt,name=operation_count,json=operationCount,proto3" json:"operation_count,omitempty"`
 	RiskOperationCount     int32                  `protobuf:"varint,4,opt,name=risk_operation_count,json=riskOperationCount,proto3" json:"risk_operation_count,omitempty"`
-	PendingAuditCount      int32                  `protobuf:"varint,5,opt,name=pending_audit_count,json=pendingAuditCount,proto3" json:"pending_audit_count,omitempty"`
 	FulfillmentActionCount int32                  `protobuf:"varint,6,opt,name=fulfillment_action_count,json=fulfillmentActionCount,proto3" json:"fulfillment_action_count,omitempty"`
 	FinanceActionCount     int32                  `protobuf:"varint,7,opt,name=finance_action_count,json=financeActionCount,proto3" json:"finance_action_count,omitempty"`
 	AuditRetentionDays     int32                  `protobuf:"varint,8,opt,name=audit_retention_days,json=auditRetentionDays,proto3" json:"audit_retention_days,omitempty"`
@@ -744,13 +743,6 @@ func (x *SessionSummary) GetOperationCount() int32 {
 func (x *SessionSummary) GetRiskOperationCount() int32 {
 	if x != nil {
 		return x.RiskOperationCount
-	}
-	return 0
-}
-
-func (x *SessionSummary) GetPendingAuditCount() int32 {
-	if x != nil {
-		return x.PendingAuditCount
 	}
 	return 0
 }
@@ -3187,16 +3179,15 @@ const file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\rrevoke_reason\x18\x10 \x01(\tH\x02R\frevokeReason\x88\x01\x01B\x16\n" +
 	"\x14_revoked_by_admin_idB\x1a\n" +
 	"\x18_revoked_by_display_nameB\x10\n" +
-	"\x0e_revoke_reason\"\xa8\x03\n" +
+	"\x0e_revoke_reason\"\x93\x03\n" +
 	"\x0eSessionSummary\x12B\n" +
 	"\asession\x18\x01 \x01(\v2(.hawkr.admin.delegation.v1alpha1.SessionR\asession\x12)\n" +
 	"\x10duration_seconds\x18\x02 \x01(\x05R\x0fdurationSeconds\x12'\n" +
 	"\x0foperation_count\x18\x03 \x01(\x05R\x0eoperationCount\x120\n" +
-	"\x14risk_operation_count\x18\x04 \x01(\x05R\x12riskOperationCount\x12.\n" +
-	"\x13pending_audit_count\x18\x05 \x01(\x05R\x11pendingAuditCount\x128\n" +
+	"\x14risk_operation_count\x18\x04 \x01(\x05R\x12riskOperationCount\x128\n" +
 	"\x18fulfillment_action_count\x18\x06 \x01(\x05R\x16fulfillmentActionCount\x120\n" +
 	"\x14finance_action_count\x18\a \x01(\x05R\x12financeActionCount\x120\n" +
-	"\x14audit_retention_days\x18\b \x01(\x05R\x12auditRetentionDays\"h\n" +
+	"\x14audit_retention_days\x18\b \x01(\x05R\x12auditRetentionDaysJ\x04\b\x05\x10\x06R\x13pending_audit_count\"h\n" +
 	"\fChangedField\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +

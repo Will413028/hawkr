@@ -57,12 +57,8 @@ test("三面具名路由都在渲染賣家中心元件之前過 capability 閘�
 	}
 });
 
-test("訂單頁沿用共用的授權空狀態，上架新商品頁由路由閘門接到同一個空狀態", () => {
-	for (const file of [
-		"features/delegated-operations/orders/DelegatedOrdersPage.tsx",
-		"features/delegated-operations/orders/DelegatedOrderDetailRoute.tsx",
-		"app/(delegated)/adm/[storeId]/[...area]/page.tsx",
-	]) {
+test("未開放區域沿用共用的授權空狀態，上架新商品頁由路由閘門接到同一個空狀態", () => {
+	for (const file of ["app/(delegated)/adm/[storeId]/[...area]/page.tsx"]) {
 		assert.match(source(file), /<DelegatedAreaUnauthorized\b/u, file);
 	}
 	assert.match(

@@ -1,4 +1,4 @@
-h1:gVbUXZP0k6epyVv0g1t5yDe99kLhIFrAqbSDXdhiB9I=
+h1:5amnuULzFkfuIFNvDvg7wMTpqoHOUNl//M1L2yJBQYg=
 20260927153806_delegation_schema.sql h1:v1TWDk8q/cMgK2Dsb7NcY/HlIZuMMa0cQ/857ift7z8=
 20260927162008_delegation_tables.sql h1:6EgTOEtJdT+WGpjZhGHUrm6hYf4RDYmCEkECYRkHyHQ=
 20260928041020_eligibility_and_redeem_credential.sql h1:SVGa8yZ3y1poW6/BE5HLF4xUrHXx53X4vIhfkT9w7qY=
@@ -16,3 +16,4 @@ h1:gVbUXZP0k6epyVv0g1t5yDe99kLhIFrAqbSDXdhiB9I=
 20261213034324_capability_storage_codes_and_drop_module_idempotency.sql h1:joMmfPKRpGVibpe1sNz3GEP4ydztnIZKq/Q8K/6DYnI=
 20261213100000_session_end_reason.sql h1:SLk67ZG2y1JprSNnpnh5GLAjmsaXHSHFjXGqhtxdTec=
 20261222130741_drop_admin_eligibilities.sql h1:4bEXHbvn8LS2gqnGL8Rq5XHCFd9KYTNyoZLgPfF+ijM=
+20261222133745_drop_two_phase_audit.sql h1:XRZfBdp5ALgVZZ4TzRJcJ9oIDdorJf7QdWmOYkq1EFY=

@@ -103,9 +103,8 @@ type RevokeStoreSessionsInput struct {
 }
 
 type AuditSessionInput struct {
-	ID     int64
-	Origin AuditOrigin
-	Now    time.Time
+	ID  int64
+	Now time.Time
 }
 
 type IssueHandoffInput struct {

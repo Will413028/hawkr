@@ -48,18 +48,6 @@ const (
 	// DelegationServiceRevokeSessionsByActorProcedure is the fully-qualified name of the
 	// DelegationService's RevokeSessionsByActor RPC.
 	DelegationServiceRevokeSessionsByActorProcedure = "/hawkr.account.DelegationService/RevokeSessionsByActor"
-	// DelegationServiceRecordAuditIntentProcedure is the fully-qualified name of the
-	// DelegationService's RecordAuditIntent RPC.
-	DelegationServiceRecordAuditIntentProcedure = "/hawkr.account.DelegationService/RecordAuditIntent"
-	// DelegationServiceConfirmAuditResultProcedure is the fully-qualified name of the
-	// DelegationService's ConfirmAuditResult RPC.
-	DelegationServiceConfirmAuditResultProcedure = "/hawkr.account.DelegationService/ConfirmAuditResult"
-	// DelegationServiceRecordAuditIntentBatchProcedure is the fully-qualified name of the
-	// DelegationService's RecordAuditIntentBatch RPC.
-	DelegationServiceRecordAuditIntentBatchProcedure = "/hawkr.account.DelegationService/RecordAuditIntentBatch"
-	// DelegationServiceConfirmAuditResultBatchProcedure is the fully-qualified name of the
-	// DelegationService's ConfirmAuditResultBatch RPC.
-	DelegationServiceConfirmAuditResultBatchProcedure = "/hawkr.account.DelegationService/ConfirmAuditResultBatch"
 	// DelegationServiceGetSessionSummaryProcedure is the fully-qualified name of the
 	// DelegationService's GetSessionSummary RPC.
 	DelegationServiceGetSessionSummaryProcedure = "/hawkr.account.DelegationService/GetSessionSummary"
@@ -114,25 +102,6 @@ type DelegationServiceClient interface {
 	// 冪等：述詞是「進行中」，重放一次撤不到任何列，回成功 ＋ 空陣列，
 	//    因此不收 idempotency_key。
 	RevokeSessionsByActor(context.Context, *connect.Request[account.RevokeSessionsByActorRequest]) (*connect.Response[account.RevokeSessionsByActorResponse], error)
-	// 兩階段稽核的第一階段：在**任何** domain write 之前寫入 PENDING 稽核列。
-	// 寫入失敗即 fail-closed，呼叫方不得進行 domain write。
-	RecordAuditIntent(context.Context, *connect.Request[account.RecordAuditIntentRequest]) (*connect.Response[account.RecordAuditIntentResponse], error)
-	// 兩階段稽核的第二階段：把 PENDING 更新為 SUCCEEDED / FAILED，
-	// 並在同一個交易內寫入 outbox 列（Outbox 保 MQ 必發，§22 例外 2）。
-	// 呼叫方必須同步有限重試 3 次（指數退避，總計 < 2 秒）；仍失敗才留 PENDING。
-	ConfirmAuditResult(context.Context, *connect.Request[account.ConfirmAuditResultRequest]) (*connect.Response[account.ConfirmAuditResultResponse], error)
-	// 上兩支的批次版，供 §7.2.8 的批次端點使用。
-	// **語意完全等同於「呼叫 N 次單筆版」**，差別只在跳數與交易邊界：
-	//    仍然寫 N 列稽核、仍然逐項 idempotency_key、仍然逐項回 audit_log_id。
-	//    存在的理由是「Gateway 的跳數不得與 items 筆數成正比」（§7.2.8）。
-	// RecordAuditIntentBatch 是**逐項成敗**：某一項寫不進去只讓該項以 9279 收尾，
-	//    其餘照跑（§7.2.8 讀法 6）。實作必須逐項 SAVEPOINT —— PostgreSQL 交易內
-	//    任一句 SQL 失敗即整個交易 aborted（25P02），不設 SAVEPOINT 做不到部分成功。
-	RecordAuditIntentBatch(context.Context, *connect.Request[account.RecordAuditIntentBatchRequest]) (*connect.Response[account.RecordAuditIntentBatchResponse], error)
-	// ConfirmAuditResultBatch 相反，是 **all-or-nothing**：N 列 UPDATE 與 N′ 列 outbox
-	//    INSERT 在同一個交易內，失敗即 N 列一起停在 PENDING（寬度分析見 §7.3.3 視窗 A）。
-	//    重試次數與退避沿用單筆版的裁決，每次的 deadline 與總預算另有參數（§8.5.1 (B)）。
-	ConfirmAuditResultBatch(context.Context, *connect.Request[account.ConfirmAuditResultBatchRequest]) (*connect.Response[account.ConfirmAuditResultBatchResponse], error)
 	// 結束摘要（UI 的「結束本次代行？」modal）。唯讀。
 	// fulfillment_action_count / finance_action_count 結構上恆為 "0"。
 	// **兩支 HTTP 端點共用這一支 RPC，差別只在 session_id 從哪裡來**（§6.1.11）：
@@ -183,30 +152,6 @@ func NewDelegationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(delegationServiceMethods.ByName("RevokeSessionsByActor")),
 			connect.WithClientOptions(opts...),
 		),
-		recordAuditIntent: connect.NewClient[account.RecordAuditIntentRequest, account.RecordAuditIntentResponse](
-			httpClient,
-			baseURL+DelegationServiceRecordAuditIntentProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("RecordAuditIntent")),
-			connect.WithClientOptions(opts...),
-		),
-		confirmAuditResult: connect.NewClient[account.ConfirmAuditResultRequest, account.ConfirmAuditResultResponse](
-			httpClient,
-			baseURL+DelegationServiceConfirmAuditResultProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("ConfirmAuditResult")),
-			connect.WithClientOptions(opts...),
-		),
-		recordAuditIntentBatch: connect.NewClient[account.RecordAuditIntentBatchRequest, account.RecordAuditIntentBatchResponse](
-			httpClient,
-			baseURL+DelegationServiceRecordAuditIntentBatchProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("RecordAuditIntentBatch")),
-			connect.WithClientOptions(opts...),
-		),
-		confirmAuditResultBatch: connect.NewClient[account.ConfirmAuditResultBatchRequest, account.ConfirmAuditResultBatchResponse](
-			httpClient,
-			baseURL+DelegationServiceConfirmAuditResultBatchProcedure,
-			connect.WithSchema(delegationServiceMethods.ByName("ConfirmAuditResultBatch")),
-			connect.WithClientOptions(opts...),
-		),
 		getSessionSummary: connect.NewClient[account.GetSessionSummaryRequest, account.GetSessionSummaryResponse](
 			httpClient,
 			baseURL+DelegationServiceGetSessionSummaryProcedure,
@@ -218,16 +163,12 @@ func NewDelegationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 
 // delegationServiceClient implements DelegationServiceClient.
 type delegationServiceClient struct {
-	redeemHandoff           *connect.Client[account.RedeemHandoffRequest, account.RedeemHandoffResponse]
-	getCurrentSession       *connect.Client[account.GetCurrentSessionRequest, account.GetCurrentSessionResponse]
-	endSession              *connect.Client[account.EndSessionRequest, account.EndSessionResponse]
-	revokeSession           *connect.Client[account.RevokeSessionRequest, account.RevokeSessionResponse]
-	revokeSessionsByActor   *connect.Client[account.RevokeSessionsByActorRequest, account.RevokeSessionsByActorResponse]
-	recordAuditIntent       *connect.Client[account.RecordAuditIntentRequest, account.RecordAuditIntentResponse]
-	confirmAuditResult      *connect.Client[account.ConfirmAuditResultRequest, account.ConfirmAuditResultResponse]
-	recordAuditIntentBatch  *connect.Client[account.RecordAuditIntentBatchRequest, account.RecordAuditIntentBatchResponse]
-	confirmAuditResultBatch *connect.Client[account.ConfirmAuditResultBatchRequest, account.ConfirmAuditResultBatchResponse]
-	getSessionSummary       *connect.Client[account.GetSessionSummaryRequest, account.GetSessionSummaryResponse]
+	redeemHandoff         *connect.Client[account.RedeemHandoffRequest, account.RedeemHandoffResponse]
+	getCurrentSession     *connect.Client[account.GetCurrentSessionRequest, account.GetCurrentSessionResponse]
+	endSession            *connect.Client[account.EndSessionRequest, account.EndSessionResponse]
+	revokeSession         *connect.Client[account.RevokeSessionRequest, account.RevokeSessionResponse]
+	revokeSessionsByActor *connect.Client[account.RevokeSessionsByActorRequest, account.RevokeSessionsByActorResponse]
+	getSessionSummary     *connect.Client[account.GetSessionSummaryRequest, account.GetSessionSummaryResponse]
 }
 
 // RedeemHandoff calls hawkr.account.DelegationService.RedeemHandoff.
@@ -253,26 +194,6 @@ func (c *delegationServiceClient) RevokeSession(ctx context.Context, req *connec
 // RevokeSessionsByActor calls hawkr.account.DelegationService.RevokeSessionsByActor.
 func (c *delegationServiceClient) RevokeSessionsByActor(ctx context.Context, req *connect.Request[account.RevokeSessionsByActorRequest]) (*connect.Response[account.RevokeSessionsByActorResponse], error) {
 	return c.revokeSessionsByActor.CallUnary(ctx, req)
-}
-
-// RecordAuditIntent calls hawkr.account.DelegationService.RecordAuditIntent.
-func (c *delegationServiceClient) RecordAuditIntent(ctx context.Context, req *connect.Request[account.RecordAuditIntentRequest]) (*connect.Response[account.RecordAuditIntentResponse], error) {
-	return c.recordAuditIntent.CallUnary(ctx, req)
-}
-
-// ConfirmAuditResult calls hawkr.account.DelegationService.ConfirmAuditResult.
-func (c *delegationServiceClient) ConfirmAuditResult(ctx context.Context, req *connect.Request[account.ConfirmAuditResultRequest]) (*connect.Response[account.ConfirmAuditResultResponse], error) {
-	return c.confirmAuditResult.CallUnary(ctx, req)
-}
-
-// RecordAuditIntentBatch calls hawkr.account.DelegationService.RecordAuditIntentBatch.
-func (c *delegationServiceClient) RecordAuditIntentBatch(ctx context.Context, req *connect.Request[account.RecordAuditIntentBatchRequest]) (*connect.Response[account.RecordAuditIntentBatchResponse], error) {
-	return c.recordAuditIntentBatch.CallUnary(ctx, req)
-}
-
-// ConfirmAuditResultBatch calls hawkr.account.DelegationService.ConfirmAuditResultBatch.
-func (c *delegationServiceClient) ConfirmAuditResultBatch(ctx context.Context, req *connect.Request[account.ConfirmAuditResultBatchRequest]) (*connect.Response[account.ConfirmAuditResultBatchResponse], error) {
-	return c.confirmAuditResultBatch.CallUnary(ctx, req)
 }
 
 // GetSessionSummary calls hawkr.account.DelegationService.GetSessionSummary.
@@ -329,25 +250,6 @@ type DelegationServiceHandler interface {
 	// 冪等：述詞是「進行中」，重放一次撤不到任何列，回成功 ＋ 空陣列，
 	//    因此不收 idempotency_key。
 	RevokeSessionsByActor(context.Context, *connect.Request[account.RevokeSessionsByActorRequest]) (*connect.Response[account.RevokeSessionsByActorResponse], error)
-	// 兩階段稽核的第一階段：在**任何** domain write 之前寫入 PENDING 稽核列。
-	// 寫入失敗即 fail-closed，呼叫方不得進行 domain write。
-	RecordAuditIntent(context.Context, *connect.Request[account.RecordAuditIntentRequest]) (*connect.Response[account.RecordAuditIntentResponse], error)
-	// 兩階段稽核的第二階段：把 PENDING 更新為 SUCCEEDED / FAILED，
-	// 並在同一個交易內寫入 outbox 列（Outbox 保 MQ 必發，§22 例外 2）。
-	// 呼叫方必須同步有限重試 3 次（指數退避，總計 < 2 秒）；仍失敗才留 PENDING。
-	ConfirmAuditResult(context.Context, *connect.Request[account.ConfirmAuditResultRequest]) (*connect.Response[account.ConfirmAuditResultResponse], error)
-	// 上兩支的批次版，供 §7.2.8 的批次端點使用。
-	// **語意完全等同於「呼叫 N 次單筆版」**，差別只在跳數與交易邊界：
-	//    仍然寫 N 列稽核、仍然逐項 idempotency_key、仍然逐項回 audit_log_id。
-	//    存在的理由是「Gateway 的跳數不得與 items 筆數成正比」（§7.2.8）。
-	// RecordAuditIntentBatch 是**逐項成敗**：某一項寫不進去只讓該項以 9279 收尾，
-	//    其餘照跑（§7.2.8 讀法 6）。實作必須逐項 SAVEPOINT —— PostgreSQL 交易內
-	//    任一句 SQL 失敗即整個交易 aborted（25P02），不設 SAVEPOINT 做不到部分成功。
-	RecordAuditIntentBatch(context.Context, *connect.Request[account.RecordAuditIntentBatchRequest]) (*connect.Response[account.RecordAuditIntentBatchResponse], error)
-	// ConfirmAuditResultBatch 相反，是 **all-or-nothing**：N 列 UPDATE 與 N′ 列 outbox
-	//    INSERT 在同一個交易內，失敗即 N 列一起停在 PENDING（寬度分析見 §7.3.3 視窗 A）。
-	//    重試次數與退避沿用單筆版的裁決，每次的 deadline 與總預算另有參數（§8.5.1 (B)）。
-	ConfirmAuditResultBatch(context.Context, *connect.Request[account.ConfirmAuditResultBatchRequest]) (*connect.Response[account.ConfirmAuditResultBatchResponse], error)
 	// 結束摘要（UI 的「結束本次代行？」modal）。唯讀。
 	// fulfillment_action_count / finance_action_count 結構上恆為 "0"。
 	// **兩支 HTTP 端點共用這一支 RPC，差別只在 session_id 從哪裡來**（§6.1.11）：
@@ -394,30 +296,6 @@ func NewDelegationServiceHandler(svc DelegationServiceHandler, opts ...connect.H
 		connect.WithSchema(delegationServiceMethods.ByName("RevokeSessionsByActor")),
 		connect.WithHandlerOptions(opts...),
 	)
-	delegationServiceRecordAuditIntentHandler := connect.NewUnaryHandler(
-		DelegationServiceRecordAuditIntentProcedure,
-		svc.RecordAuditIntent,
-		connect.WithSchema(delegationServiceMethods.ByName("RecordAuditIntent")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationServiceConfirmAuditResultHandler := connect.NewUnaryHandler(
-		DelegationServiceConfirmAuditResultProcedure,
-		svc.ConfirmAuditResult,
-		connect.WithSchema(delegationServiceMethods.ByName("ConfirmAuditResult")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationServiceRecordAuditIntentBatchHandler := connect.NewUnaryHandler(
-		DelegationServiceRecordAuditIntentBatchProcedure,
-		svc.RecordAuditIntentBatch,
-		connect.WithSchema(delegationServiceMethods.ByName("RecordAuditIntentBatch")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationServiceConfirmAuditResultBatchHandler := connect.NewUnaryHandler(
-		DelegationServiceConfirmAuditResultBatchProcedure,
-		svc.ConfirmAuditResultBatch,
-		connect.WithSchema(delegationServiceMethods.ByName("ConfirmAuditResultBatch")),
-		connect.WithHandlerOptions(opts...),
-	)
 	delegationServiceGetSessionSummaryHandler := connect.NewUnaryHandler(
 		DelegationServiceGetSessionSummaryProcedure,
 		svc.GetSessionSummary,
@@ -436,14 +314,6 @@ func NewDelegationServiceHandler(svc DelegationServiceHandler, opts ...connect.H
 			delegationServiceRevokeSessionHandler.ServeHTTP(w, r)
 		case DelegationServiceRevokeSessionsByActorProcedure:
 			delegationServiceRevokeSessionsByActorHandler.ServeHTTP(w, r)
-		case DelegationServiceRecordAuditIntentProcedure:
-			delegationServiceRecordAuditIntentHandler.ServeHTTP(w, r)
-		case DelegationServiceConfirmAuditResultProcedure:
-			delegationServiceConfirmAuditResultHandler.ServeHTTP(w, r)
-		case DelegationServiceRecordAuditIntentBatchProcedure:
-			delegationServiceRecordAuditIntentBatchHandler.ServeHTTP(w, r)
-		case DelegationServiceConfirmAuditResultBatchProcedure:
-			delegationServiceConfirmAuditResultBatchHandler.ServeHTTP(w, r)
 		case DelegationServiceGetSessionSummaryProcedure:
 			delegationServiceGetSessionSummaryHandler.ServeHTTP(w, r)
 		default:
@@ -473,22 +343,6 @@ func (UnimplementedDelegationServiceHandler) RevokeSession(context.Context, *con
 
 func (UnimplementedDelegationServiceHandler) RevokeSessionsByActor(context.Context, *connect.Request[account.RevokeSessionsByActorRequest]) (*connect.Response[account.RevokeSessionsByActorResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.RevokeSessionsByActor is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) RecordAuditIntent(context.Context, *connect.Request[account.RecordAuditIntentRequest]) (*connect.Response[account.RecordAuditIntentResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.RecordAuditIntent is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) ConfirmAuditResult(context.Context, *connect.Request[account.ConfirmAuditResultRequest]) (*connect.Response[account.ConfirmAuditResultResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.ConfirmAuditResult is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) RecordAuditIntentBatch(context.Context, *connect.Request[account.RecordAuditIntentBatchRequest]) (*connect.Response[account.RecordAuditIntentBatchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.RecordAuditIntentBatch is not implemented"))
-}
-
-func (UnimplementedDelegationServiceHandler) ConfirmAuditResultBatch(context.Context, *connect.Request[account.ConfirmAuditResultBatchRequest]) (*connect.Response[account.ConfirmAuditResultBatchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.account.DelegationService.ConfirmAuditResultBatch is not implemented"))
 }
 
 func (UnimplementedDelegationServiceHandler) GetSessionSummary(context.Context, *connect.Request[account.GetSessionSummaryRequest]) (*connect.Response[account.GetSessionSummaryResponse], error) {

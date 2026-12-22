@@ -1,6 +1,6 @@
 # ADM 代行營運（Delegated Operations）詳細設計書
 
-> 本文是仍在運作的代行服務的現行規格：gateway 的授權與路由、product-service／order-service／social-service 的代行讀寫、`pkg/delegation`，以及 admin 與 website 的代行畫面。單體 `delegation` 模組（工作階段、授權、操作稽核）的行為見 [`docs/modules/delegation.md`](../modules/delegation.md)，本文與它重疊處以它為準；gateway 經 `account.DelegationService`（`api/proto/account/delegation.proto`）呼叫單體在 legacy gRPC listener 提供的實作（`internal/legacy/delegationservice`）。gateway 的店家狀態重驗經單體的 legacy `SellerService.GetSeller`（`internal/legacy/sellerserver`）；店面的四條代行路由（`/admin/sellers/:store_id/storefront*`）固定回 503，不讀不寫（`DelegatedStorefrontUnavailable`）。本文在 gateway 的代行編排與各領域服務的代行讀寫併入單體或各自的模組規格時刪除。
+> 本文是仍在運作的代行服務的現行規格：gateway 的授權與路由、product-service／order-service／social-service 的代行讀寫、`pkg/delegation`，以及 admin 與 website 的代行畫面。單體 `delegation` 模組（工作階段、授權、操作稽核）的行為見 [`docs/modules/delegation.md`](../modules/delegation.md)，本文與它重疊處以它為準；gateway 經 `account.DelegationService`（`api/proto/account/delegation.proto`）呼叫單體在 legacy gRPC listener 提供的實作（`internal/legacy/delegationservice`）。gateway 的店家狀態重驗經單體的 legacy `SellerService.GetSeller`（`internal/legacy/sellerserver`）；gateway 只剩四條代行工作階段路由：訂單與店面代行路由、寫入編排（`handler/delegation`）與兩段式稽核（intent／confirm）已刪除，稽核只有單體在寫入的同一個 transaction 記一列；店面寫入由 website 的 BFF 直接回 503。下文描述上述已刪除部分的段落不是現行行為。本文在 gateway 的代行編排與各領域服務的代行讀寫併入單體或各自的模組規格時刪除。
 
 ## 0. 文件元資訊 (Metadata)
 
@@ -5279,7 +5279,7 @@ belt-and-suspenders 設計，見 `logger.go` 的 `shouldRedact` 函式註解）�
 
 沿用既有 Prometheus 慣例：Gateway 側 `promauto`（`gateway/internal/middleware/metrics.go`），
 Go 服務側 gRPC interceptor（`pkg/middleware/grpc/interceptor/metrics_interceptor.go`），
-DB 業務事實走 sql_exporter（`monitoring/sql-exporter/sql_exporter.yml`）。
+代行沒有 sql_exporter 的 DB 指標。
 
 | # | metric | 型別 | 來源 | label | 用途 |
 |---|---|---|---|---|---|
@@ -5408,8 +5408,7 @@ C12 是硬約束：admin 前端把 preflight 的 **404 與 503 都**顯示成「
 
 #### 8.4.2 confirm 失敗的處置
 
-confirm 失敗時的處置：**同步有限重試**（3 次、指數退避、總計 < 2 秒），仍失敗才留 `PENDING`。
-這個重試在同一個請求生命週期內完成，不進佇列、不落任務表。
+已刪除：稽核沒有 confirm 階段。
 
 #### 8.4.3 冪等範圍
 
@@ -5457,59 +5456,8 @@ delegation 模組的參數（TTL、閒置逾時、handoff 期限、保留天數�
 
 | 環境變數 | 預設 | 值域 | 對應 §7.3.1 的哪一列 |
 |---|---|---|---|
-| `DELEGATION_GRPC_DEADLINE_PREFLIGHT_MS` | `3000` | 500–**5000** | Gateway → `Preflight`。**上界刻意高於預設，本列不是「只能調快」的例外**：preflight 走 session 端點那一組（外層 10s／handler 8s，§7.3.1 ①），5000 ms 仍遠低於該預算。但**調鬆會直接吃掉 S1**（preflight P95 < 300 ms）與 S9（建立流程端到端 < 3s）的餘裕，而 preflight 是本功能呼叫頻率最高的端點（C15／C16 的 30 秒 stale ＋ focus 重抓）⇒ 調它之前先確認 S1 的實測分佈，不要拿它當「上游變慢」的止痛藥 |
 | `DELEGATION_GRPC_DEADLINE_CREATE_MS` | `2000` | 500–**5000** | Gateway → `CreateSession`。`EndSession`／`RevokeSession`／`RevokeSessionsByActor` **沿用本值**（§7.3.1 同為 2s），不另立參數 |
 | `DELEGATION_GRPC_DEADLINE_CURRENT_MS` | `800` | 200–**2000** | Gateway → `GetCurrentSession`（每次代行請求都會呼叫，必須廉價） |
-| `DELEGATION_GRPC_DEADLINE_STORE_STATE_MS` | `800` | 200–**2000** | Gateway → 單體 seller `GetSeller`（legacy gRPC）（授權鏈第 8 項的店家狀態重驗，§8.1.3）。**與 `_CURRENT_MS` 同量級是刻意的**：兩者都是「每次代行請求都跑、且只做單筆索引查詢」的判定跳，任一被調鬆都會讓每一次代行請求（含唯讀）跟著變慢。**第 8 項命中後的 `RevokeSession` 沿用 `DELEGATION_GRPC_DEADLINE_CREATE_MS`**（§8.5.1 該列已載明 `EndSession`／`RevokeSession` 共用），不另立參數。 |
-| `DELEGATION_GRPC_DEADLINE_DOMAIN_READ_MS` | `800` | 200–**3000** | Gateway → 領域服務 read RPC（before 快照，每次代行寫入的第一跳） |
-| `DELEGATION_GRPC_DEADLINE_AUDIT_INTENT_MS` | `800` | 200–**3000** | Gateway → `RecordAuditIntent` |
-| `DELEGATION_GRPC_DEADLINE_AUDIT_CONFIRM_MS` | `400` | 100–**3000** | Gateway → `ConfirmAuditResult`（**每次**；總預算由 `DELEGATION_AUDIT_CONFIRM_TOTAL_BUDGET_MS` 管，本值只管單次） |
-| `DELEGATION_GRPC_DEADLINE_DOMAIN_WRITE_MS` | `4000` | 1000–**8000** | Gateway → 領域服務 write RPC（product／seller／social） |
-
-**批次路徑的 deadline 另立四個參數**（對應 §7.3.1 的「② 批次資源端點預算表」）。**不要沿用單筆那組**：批次每一跳在服務端的工作量是 N 筆，沿用單筆 deadline 會讓 N 稍大就必然逾時，而逾時 ＝ 結果未知 ＝ 稽核記 `FAILED`（§7.3.3 視窗 B）。
-
-| 環境變數 | 預設 | 值域 | 對應 §7.3.1 的哪一列 |
-|---|---|---|---|
-| `DELEGATION_GRPC_DEADLINE_BATCH_DOMAIN_READ_MS` | `3000` | 1000–**10000** | Gateway → 領域服務批次 read RPC（一次取回 N 筆 before 快照與 `version`） |
-| `DELEGATION_GRPC_DEADLINE_BATCH_AUDIT_INTENT_MS` | `4000` | 1000–**15000** | Gateway → `RecordAuditIntentBatch`（一次交易寫 N 列） |
-| `DELEGATION_GRPC_DEADLINE_BATCH_DOMAIN_WRITE_MS` | `20000` | 5000–**35000** | Gateway → 領域服務批次 write RPC（`BatchUpdateSellerProductStatus`） |
-| `DELEGATION_GRPC_DEADLINE_BATCH_AUDIT_CONFIRM_MS` | `3000` | 1000–**10000** | Gateway → `ConfirmAuditResultBatch`（**每次**；總預算由下一列管） |
-| `DELEGATION_AUDIT_CONFIRM_BATCH_TOTAL_BUDGET_MS` | `10000` | 2000–**20000** | 批次 confirm 的重試總預算（單筆版是 `DELEGATION_AUDIT_CONFIRM_TOTAL_BUDGET_MS`，預設 2000）。兩者都落在 **Gateway** |
-
-**值域上界是逐項的，不保證加總成立**——單筆組全部調到上界的加總（2000＋2000＋3000＋3000＋8000＋3000×3 ＝ 27 秒）
-遠超過該路徑的外層逾時。因此 `Validate()` **必須斷言下面兩條，任一不成立即 fail-fast**（不是 log warning）：
-
-```
-① 單筆代行寫入
-CURRENT + STORE_STATE + DOMAIN_READ + AUDIT_INTENT + DOMAIN_WRITE
-        + AUDIT_CONFIRM_TOTAL_BUDGET_MS
-    ≤ 12000 ms（單筆資源 mutation 的 Gateway handler 總預算，§7.3.1）
-
-② 批次代行寫入
-CURRENT + STORE_STATE + BATCH_DOMAIN_READ + BATCH_AUDIT_INTENT + BATCH_DOMAIN_WRITE
-        + AUDIT_CONFIRM_BATCH_TOTAL_BUDGET_MS
-    ≤ 50000 ms（批次的 Gateway handler 總預算，§7.3.1）
-
-預設值代入 ①：800 + 800 + 800 + 800 + 4000 + 2000 = 9200 ms ≤ 12000 ✔
-預設值代入 ②：800 + 800 + 3000 + 4000 + 20000 + 10000 = 38600 ms ≤ 50000 ✔
-```
-
-**confirm 那一項直接取 `_TOTAL_BUDGET_MS`，不寫成 `min(TOTAL_BUDGET, 單次 × 次數)`**：後者漏算重試**之間**
-的退避（100 ms／200 ms），`SCHEDULED_POST_PUBLISH_AUDIT_CONFIRM_MAX_ATTEMPTS` 調到值域上界 5 時退避總和達 1500 ms，`min()` 式會系統性低估。
-`_TOTAL_BUDGET_MS` 本來就是「含退避的執行期上限」（§7.3.2 的「總計 < 2s」／「總計 < 10s」即此），
-直接用它才是真正的上界，也才與 §7.3.1 的最壞總和（8.7 s／37.9 s）對得起來——那兩個數字含退避。
-
-**`STORE_STATE` 在①②兩式各只出現一次**（不是每項一次）：它是 per-request 的判定跳，批次的 target store 恰好一個（第 5 項保證），因此與 `items` 筆數無關。**這一項是店家狀態重驗加進來的**——加項之後兩條斷言仍成立，但**餘裕各少了 800 ms**；日後再往這兩式加跳之前，先看還剩多少（① 現餘 2800 ms、② 現餘 11400 ms）。
-
-**為什麼上界不是外層逾時本身**：外層逾時是**前端**的 `AbortController` 值，其中要扣掉 BFF、網路與 CF
-的開銷（§7.3.1 單筆留 3 秒、批次留 10 秒）。後端拿外層值當上界，等於把餘裕當預算用——逾時發生在前端
-而不是後端時，Gateway 收不到取消訊號，稽核列會停在一個沒有人去 confirm 的狀態。
-註：session 端點（五支）沿用舊式：外層 10 秒、handler 8 秒。⚠️ **它們的呼叫端分屬兩個 repo**——preflight／create 在 `hawkr-admin`（10 秒是那裡的既有事實，T7），`GET`／`DELETE current` 與 `GET current/summary` 改由 `hawkr-website` 的代行 BFF 呼叫（§6.1.11）。**後者要沿用同一個 10 秒**，不是因為它是既有事實，而是因為後端預算相同 ⇒
-不由本書定版；資源端點的 15／60 秒則是本書定版值（§7.3.1）。
-
-**這條斷言與「逾時 ＝ 結果未知 ＝ `FAILED`」是同一件事的兩端**：deadline 調得越鬆，
-`DelegationWriteUnconfirmed`（§8.2.4）命中的機率越高。**調大 `_DOMAIN_WRITE_MS` 不是解決逾時的方法**，
-它只是把不確定窗口拉長；真正的處置是查領域服務為什麼慢。
 
 **(B) social-service 排程發布 worker 的參數**（code 落點 `services/social-service/internal/config/config.go`，
 k8s 落點 `k8s/values/social-service.yaml`）。**本表是這組參數的唯一數值來源**，§7.6／§9.3 只引用不重列。
@@ -5829,52 +5777,9 @@ UPDATE delegation.delegated_operation_sessions
 
 ⚠️ **`authorization_revoked` 與 `store_not_operable` 不可混用**：前者是「這家店不再被授權代行」（店家本身正常營業），後者是「這家店已停權／關店」。兩者的後續處置相反——前者要問營運「授權為什麼被撤」，後者要問賣家治理「店為什麼被停」。⚠️ 同時**不得**因為「都是自動撤銷」就沿用 `store_not_operable`，那會讓稽核紀錄說一件沒發生的事（該店從未被停權）。
 
-#### ② 稽核 `PENDING` 殘留：怎麼判讀、怎麼補正
+#### ② 已刪除
 
-**先理解語意**：`result='PENDING'` **是合法終態**，意思是「曾經嘗試、結果未確認」。它本身就是稽核事實，**不是待清理的垃圾**，不需要也不允許寫一個程式去清它。
-
-**查**：
-
-```sql
-SELECT id, session_id, actor_admin_id, target_store_id,
-       capability, action, resource_type, resource_id,
-       correlation_id, request_id,
-       created_at, resource_version_before
-  FROM delegation.admin_operation_audit_logs
- WHERE result = 'PENDING'
-   AND created_at < now() - interval '10 minutes'
- ORDER BY created_at DESC;
-```
-
-（10 分鐘是判準：confirm 的同步重試總預算是 `DELEGATION_AUDIT_CONFIRM_TOTAL_BUDGET_MS`，量級是秒；超過 10 分鐘仍 `PENDING` 代表 confirm 這一步真的沒發生。）
-
-**判讀 —— 用 `correlation_id` 去領域服務對帳，答案只有三種**：
-
-| 領域側事實 | 意義 | 處置 |
-|---|---|---|
-| 資源版本已從 `resource_version_before` 前進 | 領域寫入**成功了**，只是 confirm 沒回來 | 補正（見下方），寫一列修正事件 |
-| 資源版本未變、且無對應寫入紀錄 | 領域寫入**沒有發生**（Gateway → 領域服務那一跳失敗） | 補正為 `FAILED`，同樣寫一列修正事件 |
-| 查不到（資源已被刪除等） | 無法判定 | **維持 `PENDING`**。這是誠實的紀錄，不要猜 |
-
-**補正的正確方式是 append，不是 UPDATE 原列**：稽核表是 append-oriented，`result` 只允許由 confirm 階段以 `WHERE result='PENDING'` 的 CAS 更新一次；維運補正**另寫一列** `action = 'AUDIT_CORRECTION'`，在 `before_snapshot` 記錄被補正的 `id` 與判定依據。原列保持 `PENDING`——**「當時沒確認」這個事實不應該被事後抹掉**。
-
-**補正列的欄位填法（不照這張表填，DB 約束會直接把它擋在門外）**：稽核表的 NOT NULL 與 CHECK 是為「代行請求產生的列」設計的，維運補正列沒有請求上下文，因此每個必填欄位都要有明確的取值來源。設 `:src` ＝ 被補正的那一列：
-
-| 欄位 | 補正列要填什麼 | 理由 |
-|---|---|---|
-| `session_id` | **取 `:src.session_id`** | 補正事實隸屬於同一次代行；另建 session 或填 NULL 都會讓它從該 session 的稽核串裡掉出去 |
-| `capability` | **取 `:src.capability`** | `admin_operation_audit_logs_capability_check` 鎖成封閉九值，填不進任何「維運專用」的第 10 個值。這正是不新增維運 capability 的原因 |
-| `actor_admin_id`／`target_store_id`／`resource_type`／`resource_id` | 取 `:src` 的同名欄位 | 補正描述的是同一個對象；改掉任一個都會讓兩列對不起來 |
-| `action` | `'AUDIT_CORRECTION'` | 已列入 §6.5.3 的 action 列舉 |
-| `origin` | **`'interactive'`** | 封閉列舉只有 `interactive`／`scheduled` 兩值（`scheduled` 由 §6.2.4 的驗簽機械判定，維運補正不得冒用）。人工執行歸 `interactive` |
-| `request_id`／`correlation_id` | **維運工單號**（同一個值填兩欄即可） | 兩欄是 NOT NULL 追溯欄位，補正列沒有 HTTP 請求可繼承。填工單號讓「誰依據什麼做的補正」可回查；不要沿用 `:src` 的值——那會讓兩列看起來像同一次請求產生的 |
-| `risk_level` | **`'low'`** | 補正是紀錄行為，不觸及賣家資料。填 `high` 會污染 UI 的「風險操作 N 項」KPI |
-| `result` | `'SUCCEEDED'`，`confirmed_at = now()` | 補正這個動作本身是確定完成的（滿足 `admin_operation_audit_logs_confirmed_check`）；它不是「待確認」 |
-| `before_snapshot` | `{"correctedAuditLogId": <:src.id>, "basis": "<對帳查詢與結果>"}` | 被補正列的 id 與判定依據的落點 |
-| `after_snapshot` | 補正後認定的結果（`{"correctedResult": "SUCCEEDED"}` 或 `"FAILED"`） | 讓「補正成什麼」可機械讀取，不必解析中文 |
-| `idempotency_key` | 一個**在該 session 內未用過**的值，建議 `correction:<:src.id>` | `uq_aoal_session_idempotency` 是 `(session_id, idempotency_key)`；沿用 `:src` 的鍵會直接撞唯一鍵。用 `correction:` 前綴同時保證「同一列不會被補正兩次」 |
-
-**明確不做**：稽核對帳 job、audit backfill、drift 偵測（§8.4）。
+稽核沒有 `PENDING` 與結果未確認狀態，本節沒有要處理的情況。
 
 #### ③ 證明某次代行沒有執行任何履約操作（結束摘要綠卡的依據）
 
@@ -5965,53 +5870,9 @@ SELECT id, seller_id, schedule_state, scheduled_publish_at,
 **回答「為什麼沒發」一律看 `schedule_state`，不要反查 `deleted_at`／`hidden_at`**：`hidden_at` 會被治理恢復（`RestorePost`）清成 NULL，反查在申訴成功之後會回答「看起來沒被下架過」。`scheduled_by_session_id` 可回到 account DB 撈該次代行的稽核歸屬（誰、依據什麼理由排的）。
 **賣家不會收到取消通知**（§7.6.1 第 3 點定版），因此賣家來問「我的貼文為什麼沒發」時，這一段就是唯一的回答路徑。趨勢面看 OBS10（§8.2.3）。
 
-#### ⑤ 代行寫入結果未確認（`DelegationWriteUnconfirmed` 告警）
+#### ⑤ 已刪除
 
-> **這一節要連兩個庫**：先在 **account DB** 撈稽核列，再依該列的 `resource_type` 連**對應領域服務的 PostgreSQL**（product／seller／social）對帳。
-
-**現象與為什麼它需要人工**：Gateway 打領域服務逾時（`biz_code = 9280`），稽核列被 confirm 為 `FAILED`，
-**但逾時不等於沒寫入**——Gateway 沒收到回應，領域服務那一側可能已經 commit。
-此時**刻意不發完成事件**（§7.3.3）：對一個可能不存在的寫入發「已為您完成」的通知，比不通知更糟。
-代價是**若寫入其實成功了，賣家不會收到通知**——這個窗口由本 Runbook 收尾，**沒有任何程式會自動補**（§8.4 明列不做）。
-
-**查**（account DB）：
-
-```sql
-SELECT id, session_id, actor_admin_id, target_store_id,
-       capability, action, resource_type, resource_id,
-       resource_version_before, resource_version_after,
-
-       correlation_id, request_id, biz_code, created_at, confirmed_at
-  FROM delegation.admin_operation_audit_logs
- WHERE result = 'FAILED'
-   AND biz_code = 9280            -- DELEGATION_UPSTREAM_UNAVAILABLE（逾時／下游不可用）
-   AND created_at > now() - interval '7 days'
- ORDER BY created_at DESC;
-```
-
-註：`biz_code = 9280` 是**唯一**需要人工對帳的失敗類別。其餘 `FAILED`（9266 版本衝突、9260 參數錯、9262 能力不足…）
-都是**領域服務明確回覆的拒絕**，代表寫入確定沒發生，不需要對帳也不需要補通知。
-
-**判讀 —— 拿 `resource_id` ＋ `resource_version_before` 去領域庫對帳，答案只有三種**：
-
-| 領域側事實 | 意義 | 處置 |
-|---|---|---|
-| 該資源的 `version` 已從 `resource_version_before` **前進** | 寫入**成功了**，只是回應沒回來 | ① 依 §12.4 ② 的填法 append 一列 `AUDIT_CORRECTION`（`after_snapshot` 填 `{"correctedResult":"SUCCEEDED"}`） |
-| `version` **未變**，且領域側查無對應寫入 | 寫入**沒有發生** | append 一列 `AUDIT_CORRECTION`（`{"correctedResult":"FAILED"}`）。**不補通知**——沒有事情發生就沒有事情可通知 |
-| 查不到（資源已被刪除、或期間有其他寫入使 `version` 無法歸因） | **無法判定** | **維持原狀，不補正也不補通知**。這是誠實的紀錄，不要猜。在補正列以外的地方（工單）記錄判不出來的理由 |
-
-**`version` 前進不必然是這次代行造成的**：賣家本人或另一次代行也會 bump。判定前先確認該資源在該時窗內沒有其他寫入
-（比對 `resource_version_before + 1` 是否恰為現值，以及該時窗內是否有其他稽核列指向同一個 `resource_id`）。
-**對不上就走第三種答案**，不要為了結案而選第一種。
-
-**明確不做**：自動對帳 job、依 `version` 差自動補 confirm、自動補通知（§8.4）。
-本節的每一步都需要人看過領域側事實才成立——**「version 前進了」這個訊號本身不足以區分是誰寫的**，
-把它寫成程式就是造一個會定期猜錯的東西。
-
-**驗證**：處置後該列在下一輪查詢中已有對應的 `AUDIT_CORRECTION` 列（或已被判為第三種答案並記錄於工單）；
-逐筆寫入沒有通知事件；本次補正只會新增稽核列，不會建立賣家通知。
-
----
+稽核沒有 `PENDING` 與結果未確認狀態，本節沒有要處理的情況。
 
 #### ⑥ 賣家要求撤回代行授權
 

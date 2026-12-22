@@ -207,18 +207,6 @@ groups:
           summary: "Host disk space is low"
           description: 'Only {{ printf "%.0f" $value }}% disk space remaining'
 
-  - name: exporter-health
-    interval: 60s
-    rules:
-      - alert: SqlExporterScrapeErrors
-        expr: increase(scrape_errors_total[15m]) > 0
-        for: 10m
-        labels:
-          severity: warning
-        annotations:
-          summary: "sql_exporter query 失敗 (target={{ $labels.exported_job }} env={{ $labels.env }})"
-          description: "sql_exporter 對 {{ $labels.exported_job }} 的 query 15 分鐘內出錯：#1353/#898 業務 metric 可能停止更新，請查 DB 連線/憑證。"
-
   - name: monitoring-stack
     interval: 60s
     rules:

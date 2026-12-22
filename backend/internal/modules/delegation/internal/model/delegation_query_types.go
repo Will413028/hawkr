@@ -36,7 +36,6 @@ type DelegationSummary struct {
 
 	OperationCount     int64
 	RiskOperationCount int64
-	PendingAuditCount  int64
 
 	FulfillmentActionCount int64
 	FinanceActionCount     int64

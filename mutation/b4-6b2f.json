@@ -154,15 +154,6 @@
    "why": "the admin audit list is flooded by successful reads by default"
   },
   {
-   "id": "gateway-successful-order-detail-records-nothing",
-   "stack": "go:backend/gateway",
-   "file": "backend/gateway/internal/handler/admin_delegated_order.go",
-   "old": "if denial := orch.RecordReadSuccess(c.Request.Context(), req.readSuccess(\"order\", orderNo)); denial != nil {",
-   "new": "if denial := (*delegation.Denial)(nil); denial != nil {",
-   "test": "internal/handler ^TestDelegatedReadsRecordOneSucceededAuditRowPerRequest$",
-   "why": "a successful delegated order detail read through the legacy gateway leaves no audit row"
-  },
-  {
    "id": "action-time-drops-the-date",
    "stack": "website",
    "file": "website/features/seller-delegation-activity/display.ts",

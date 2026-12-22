@@ -102,7 +102,7 @@ func (f *fixture) postStatus(t *testing.T, id uuid.UUID) string {
 }
 
 func (f *fixture) scheduleAudits(t *testing.T, scheduleID uuid.UUID) int {
-	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE idempotency_key = $1`, "schedule:"+scheduleID.String())
+	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE request_id = $1`, "schedule:"+scheduleID.String())
 }
 
 func (f *fixture) publishDue(t *testing.T, s social.Schedule) {
@@ -134,9 +134,9 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 	ctx := context.Background()
 	sc := f.newScheduler(t, "ops")
 	post, sched := f.scheduledPost(t, sc.storeID, sc.session.Session.ID, time.Hour)
-	f.intent(t, AuditIntentInput{
+	f.succeeded(t, model.OperationAuditInput{
 		SessionID: sc.session.Session.ID, Capability: CapabilityPostsPublish, Action: AuditPostSchedule, ResourceType: ResourcePost,
-		ResourceID: post.ID.String(), Origin: AuditInteractive, IdempotencyKey: "ik-schedule", RequestID: "req", CorrelationID: "corr",
+		ResourceID: post.ID.String(), RequestID: "req", CorrelationID: "corr", PayloadHash: "hash",
 	})
 
 	f.now = f.now.Add(45 * time.Minute)
@@ -152,7 +152,7 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 		t.Fatalf("稽核要恰好一列：%d", n)
 	}
 	var auditID uuid.UUID
-	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND idempotency_key = $2`,
+	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2`,
 		sc.session.Session.ID, "schedule:"+sched.ID.String()).Scan(&auditID); err != nil {
 		t.Fatal(err)
 	}
@@ -165,17 +165,12 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 	if err := f.realSocial.PublishScheduled(ctx, sched.ID); err != nil {
 		t.Fatal(err)
 	}
+	if n := f.scheduleAudits(t, sched.ID); n != 1 {
+		t.Fatalf("重跑之後稽核仍是一列：%d", n)
+	}
 	ev := social.PostPublished{
 		EventID: uuid.NewV7(), PostID: post.ID, StoreID: sc.storeID, Origin: social.OriginScheduled, ScheduleID: sched.ID,
 		ScheduledBy: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: fmt.Sprint(sc.session.Session.ID)},
-	}
-	for range 2 {
-		if err := f.m.OnPostPublished(ctx, ev); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if n := f.scheduleAudits(t, sched.ID); n != 1 {
-		t.Fatalf("重跑與重送之後稽核仍是一列：%d", n)
 	}
 	direct := ev
 	direct.Origin, direct.ScheduleID = social.OriginDirect, uuid.UUID{}

@@ -1,11 +1,9 @@
 package audit
 
 import (
-	"context"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 )
@@ -39,15 +37,5 @@ func TestResourceNamesAreTruncatedByRunes(t *testing.T) {
 	}
 	if truncateRunes("梨山水蜜桃", model.ResourceNameMaxRunes) != "梨山水蜜桃" {
 		t.Fatal("短的名稱不變")
-	}
-}
-
-func TestConfirmRejectsAnIllegalFailureReasonBeforeTheDatabase(t *testing.T) {
-	for _, fr := range []string{"lower", "HAS SPACE", "UNSPECIFIED", "_X", "A__B", "9X"} {
-		_, err := (&Module{}).confirmAudit(context.Background(), nil, model.AuditConfirmInput{Result: model.AuditFailed, FailureReason: fr}, time.Time{})
-		d, ok := model.DelegationDenialOf(err)
-		if !ok || d.Denial != model.DenialInvalidCommand {
-			t.Errorf("%q：%v，預期 INVALID_COMMAND", fr, err)
-		}
 	}
 }

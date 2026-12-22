@@ -23,10 +23,11 @@ const (
 	DelegationHandoffTTL = 60 * time.Second
 
 	DelegationAuditRetentionDays = 730
-	delegationMaxBatch           = 50
 	delegationDefaultPageSize    = 20
 	delegationMaxPageSize        = 50
 )
+
+const DelegationMaxBatch = 50
 
 type Capability string
 
@@ -191,8 +192,6 @@ const (
 
 	DenialStoreNotDelegable
 
-	DenialIdempotencyKeyReused
-
 	DenialActorBusy
 
 	DenialStoreBusy
@@ -206,8 +205,6 @@ const (
 	DenialCredentialInvalid
 
 	DenialSessionNotFound
-
-	DenialAuditIntentFailed
 
 	DenialHandoffInvalid
 
@@ -232,9 +229,9 @@ func (d DelegationDenial) newError(format string, args ...any) *apperr.Error {
 		return apperr.NotFound(format, args...)
 	case DenialAuthorizationAlreadyActive:
 		return apperr.AlreadyExists(format, args...)
-	case DenialAuthorizationRevoked, DenialStoreNotDelegable, DenialStoreClosed, DenialIdempotencyKeyReused,
+	case DenialAuthorizationRevoked, DenialStoreNotDelegable, DenialStoreClosed,
 		DenialActorBusy, DenialStoreBusy, DenialSessionExpired, DenialSessionRevoked,
-		DenialStoreNotOperable, DenialAuditIntentFailed:
+		DenialStoreNotOperable:
 		return apperr.FailedPrecondition(format, args...)
 	default:
 		return apperr.FailedPrecondition(format, args...)
@@ -280,8 +277,8 @@ func DeniedLabel(d DelegationDenial) string {
 	case DenialStoreBusy:
 		return "此店家已有其他管理員正在代行"
 	case DenialInvalidCommand, DenialAdminRequired, DenialCapabilityDenied,
-		DenialIdempotencyKeyReused, DenialSessionExpired, DenialSessionRevoked,
-		DenialCredentialInvalid, DenialSessionNotFound, DenialAuditIntentFailed,
+		DenialSessionExpired, DenialSessionRevoked,
+		DenialCredentialInvalid, DenialSessionNotFound,
 		DenialHandoffInvalid, DenialAuthorizationAlreadyActive,
 		DenialStoreNotOperable, DenialStoreClosed:
 		return "目前不可代行"
@@ -462,30 +459,6 @@ func NewDisplayCode() string {
 	return string(out)
 }
 
-var denialBizCodes = map[DelegationDenial]int32{
-	DenialInvalidCommand:             9260,
-	DenialAdminRequired:              9261,
-	DenialCapabilityDenied:           9262,
-	DenialAuthorizationRevoked:       9264,
-	DenialStoreNotDelegable:          9265,
-	DenialStoreClosed:                9265,
-	DenialIdempotencyKeyReused:       9267,
-	DenialActorBusy:                  9268,
-	DenialStoreBusy:                  9269,
-	DenialSessionExpired:             9270,
-	DenialSessionRevoked:             9271,
-	DenialStoreNotOperable:           9272,
-	DenialCredentialInvalid:          9274,
-	DenialSessionNotFound:            9277,
-	DenialAuditIntentFailed:          9279,
-	DenialHandoffInvalid:             9282,
-	DenialAuthorizationAlreadyActive: 9285,
-	DenialAuthorizationNotFound:      9286,
-	DenialAdminNotAllowlisted:        9288,
-}
-
-func DenialBizCodes() map[DelegationDenial]int32 { return maps.Clone(denialBizCodes) }
-
 var denialCodes = map[DelegationDenial]string{ //nolint:gosec // G101 false positive: CREDENTIAL_INVALID is a denial code name, not a secret
 	DenialInvalidCommand:             "INVALID_COMMAND",
 	DenialAdminRequired:              "ADMIN_REQUIRED",
@@ -493,7 +466,6 @@ var denialCodes = map[DelegationDenial]string{ //nolint:gosec // G101 false posi
 	DenialAuthorizationRevoked:       "AUTHORIZATION_REVOKED",
 	DenialStoreNotDelegable:          "STORE_NOT_DELEGABLE",
 	DenialStoreClosed:                "STORE_CLOSED",
-	DenialIdempotencyKeyReused:       "IDEMPOTENCY_KEY_REUSED",
 	DenialActorBusy:                  "ACTOR_BUSY",
 	DenialStoreBusy:                  "STORE_BUSY",
 	DenialSessionExpired:             "SESSION_EXPIRED",
@@ -501,7 +473,6 @@ var denialCodes = map[DelegationDenial]string{ //nolint:gosec // G101 false posi
 	DenialStoreNotOperable:           "STORE_NOT_OPERABLE",
 	DenialCredentialInvalid:          "CREDENTIAL_INVALID",
 	DenialSessionNotFound:            "SESSION_NOT_FOUND",
-	DenialAuditIntentFailed:          "AUDIT_INTENT_FAILED",
 	DenialHandoffInvalid:             "HANDOFF_INVALID",
 	DenialAuthorizationAlreadyActive: "AUTHORIZATION_ALREADY_ACTIVE",
 	DenialAuthorizationNotFound:      "AUTHORIZATION_NOT_FOUND",

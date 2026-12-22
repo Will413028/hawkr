@@ -171,14 +171,6 @@ func TestSweepLeavesLiveSessionsAlone(t *testing.T) {
 	}
 }
 
-func (f *fixture) succeeded(t *testing.T, sessionID int64, in AuditIntentInput) {
-	t.Helper()
-	i := f.intent(t, in)
-	if _, err := f.m.ConfirmDelegationAudit(context.Background(), AuditConfirmInput{AuditLogID: i.AuditLogID, Result: model.AuditSucceeded}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestSummaryCountsChangesAndRevealsOfTheSession(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
@@ -186,13 +178,13 @@ func TestSummaryCountsChangesAndRevealsOfTheSession(t *testing.T) {
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
 	s := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityProductsRead, model.CapabilityProductsWrite, model.CapabilityOrdersRead))
-	f.succeeded(t, s.Session.ID, intentInput(s.Session.ID, "ik-a"))
-	f.succeeded(t, s.Session.ID, intentInput(s.Session.ID, "ik-b"))
-	f.succeeded(t, s.Session.ID, AuditIntentInput{
+	f.succeeded(t, operationInput(s.Session.ID, "ik-a"))
+	f.succeeded(t, operationInput(s.Session.ID, "ik-b"))
+	f.succeeded(t, model.OperationAuditInput{
 		SessionID: s.Session.ID, Capability: model.CapabilityOrdersRead, Action: model.AuditOrderPIIReveal, ResourceType: model.ResourceOrder,
-		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", Origin: model.AuditInteractive,
+		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", PayloadHash: "hash-pii",
 	})
-	f.intent(t, intentInput(s.Session.ID, "ik-pending"))
+	f.failed(t, s.Session, operationInput(s.Session.ID, "ik-failed"))
 	if err := f.m.EndDelegation(ctx, s.Credential); err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +192,7 @@ func TestSummaryCountsChangesAndRevealsOfTheSession(t *testing.T) {
 		t.Fatalf("= %+v", *ended)
 	}
 	if e := (*ended)[0]; e.ChangeCount != 2 || e.RevealCount != 1 || e.ReadCount != 0 {
-		t.Fatalf("計數只算成功的動作（寫入 2、揭露 1、讀取 0；未確認的不算）：%+v", e)
+		t.Fatalf("計數只算成功的動作（寫入 2、揭露 1、讀取 0；失敗的不算）：%+v", e)
 	}
 }
 
@@ -210,20 +202,17 @@ func TestAdminOperationCountAndDefaultListExcludeSucceededReads(t *testing.T) {
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
 	s := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityProductsRead, model.CapabilityProductsWrite))
-	f.succeeded(t, s.Session.ID, intentInput(s.Session.ID, "ik-a"))
-	read := func(key string) AuditIntentInput {
-		return AuditIntentInput{
+	f.succeeded(t, operationInput(s.Session.ID, "ik-a"))
+	read := func(key string) model.OperationAuditInput {
+		return model.OperationAuditInput{
 			SessionID: s.Session.ID, Capability: model.CapabilityProductsRead, Action: model.AuditProductRead, ResourceType: model.ResourceProduct,
-			RequestID: "req-" + key, CorrelationID: "corr-" + key, Origin: model.AuditInteractive,
+			RequestID: "req-" + key, CorrelationID: "corr-" + key,
 		}
 	}
 	for _, key := range []string{"r1", "r2", "r3"} {
-		f.succeeded(t, s.Session.ID, read(key))
+		f.succeeded(t, read(key))
 	}
-	denied := f.intent(t, read("r4"))
-	if _, err := f.m.ConfirmDelegationAudit(ctx, AuditConfirmInput{AuditLogID: denied.AuditLogID, Result: model.AuditFailed, BizCode: 9280}); err != nil {
-		t.Fatal(err)
-	}
+	f.failed(t, s.Session, read("r4"))
 
 	sum, err := f.m.DelegationSessionSummary(ctx, s.Session.ID)
 	if err != nil || sum.OperationCount != 1 {
@@ -255,12 +244,12 @@ func TestStoreActivityShowsOnlyThatStoresSessionsAndActions(t *testing.T) {
 	f.grant(t, other, testStore+1)
 	mine := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityProductsRead, model.CapabilityProductsWrite, model.CapabilityOrdersRead))
 	theirs := f.start(t, startInput(other, testStore+1, "ik-2", model.CapabilityProductsRead, model.CapabilityProductsWrite))
-	f.succeeded(t, mine.Session.ID, intentInput(mine.Session.ID, "ik-a"))
-	f.succeeded(t, mine.Session.ID, AuditIntentInput{
+	f.succeeded(t, operationInput(mine.Session.ID, "ik-a"))
+	f.succeeded(t, model.OperationAuditInput{
 		SessionID: mine.Session.ID, Capability: model.CapabilityOrdersRead, Action: model.AuditOrderPIIReveal, ResourceType: model.ResourceOrder,
-		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", Origin: model.AuditInteractive,
+		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", PayloadHash: "hash-pii",
 	})
-	f.succeeded(t, theirs.Session.ID, intentInput(theirs.Session.ID, "ik-b"))
+	f.succeeded(t, operationInput(theirs.Session.ID, "ik-b"))
 	if err := f.m.EndDelegation(ctx, mine.Credential); err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +296,7 @@ func TestStoreActivityPagesWithTokensNewestFirst(t *testing.T) {
 	for i := range 3 {
 		s := f.start(t, startInput(admin, testStore, "ik-"+string(rune('a'+i))))
 		ids = append(ids, s.Session.ID)
-		f.succeeded(t, s.Session.ID, intentInput(s.Session.ID, "ia-"+string(rune('a'+i))))
+		f.succeeded(t, operationInput(s.Session.ID, "ia-"+string(rune('a'+i))))
 		f.now = f.now.Add(time.Minute)
 		if err := f.m.EndDelegation(ctx, s.Credential); err != nil {
 			t.Fatal(err)

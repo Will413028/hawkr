@@ -320,74 +320,6 @@ func (x *OperationSessionSummary) GetRevision() int64 {
 	return 0
 }
 
-type ChangedField struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Field         string                 `protobuf:"bytes,1,opt,name=field,proto3" json:"field,omitempty"`   // 程式欄位名
-	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`   // 中文顯示名（UI 三欄表的第一欄）
-	Before        string                 `protobuf:"bytes,3,opt,name=before,proto3" json:"before,omitempty"` // 已遮罩／已 allow-list 的顯示值
-	After         string                 `protobuf:"bytes,4,opt,name=after,proto3" json:"after,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ChangedField) Reset() {
-	*x = ChangedField{}
-	mi := &file_account_delegation_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ChangedField) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ChangedField) ProtoMessage() {}
-
-func (x *ChangedField) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ChangedField.ProtoReflect.Descriptor instead.
-func (*ChangedField) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *ChangedField) GetField() string {
-	if x != nil {
-		return x.Field
-	}
-	return ""
-}
-
-func (x *ChangedField) GetLabel() string {
-	if x != nil {
-		return x.Label
-	}
-	return ""
-}
-
-func (x *ChangedField) GetBefore() string {
-	if x != nil {
-		return x.Before
-	}
-	return ""
-}
-
-func (x *ChangedField) GetAfter() string {
-	if x != nil {
-		return x.After
-	}
-	return ""
-}
-
 type GetCurrentSessionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// credential 明文，由 Gateway 從 X-HK-Operation-Session header 取得。
@@ -409,7 +341,7 @@ type GetCurrentSessionRequest struct {
 
 func (x *GetCurrentSessionRequest) Reset() {
 	*x = GetCurrentSessionRequest{}
-	mi := &file_account_delegation_proto_msgTypes[5]
+	mi := &file_account_delegation_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -421,7 +353,7 @@ func (x *GetCurrentSessionRequest) String() string {
 func (*GetCurrentSessionRequest) ProtoMessage() {}
 
 func (x *GetCurrentSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[5]
+	mi := &file_account_delegation_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -434,7 +366,7 @@ func (x *GetCurrentSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCurrentSessionRequest.ProtoReflect.Descriptor instead.
 func (*GetCurrentSessionRequest) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{5}
+	return file_account_delegation_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetCurrentSessionRequest) GetOperationCredential() string {
@@ -462,7 +394,7 @@ type GetCurrentSessionResponse struct {
 
 func (x *GetCurrentSessionResponse) Reset() {
 	*x = GetCurrentSessionResponse{}
-	mi := &file_account_delegation_proto_msgTypes[6]
+	mi := &file_account_delegation_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -474,7 +406,7 @@ func (x *GetCurrentSessionResponse) String() string {
 func (*GetCurrentSessionResponse) ProtoMessage() {}
 
 func (x *GetCurrentSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[6]
+	mi := &file_account_delegation_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -487,7 +419,7 @@ func (x *GetCurrentSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCurrentSessionResponse.ProtoReflect.Descriptor instead.
 func (*GetCurrentSessionResponse) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{6}
+	return file_account_delegation_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetCurrentSessionResponse) GetCode() int32 {
@@ -521,7 +453,7 @@ type EndSessionRequest struct {
 
 func (x *EndSessionRequest) Reset() {
 	*x = EndSessionRequest{}
-	mi := &file_account_delegation_proto_msgTypes[7]
+	mi := &file_account_delegation_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -533,7 +465,7 @@ func (x *EndSessionRequest) String() string {
 func (*EndSessionRequest) ProtoMessage() {}
 
 func (x *EndSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[7]
+	mi := &file_account_delegation_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -546,7 +478,7 @@ func (x *EndSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndSessionRequest.ProtoReflect.Descriptor instead.
 func (*EndSessionRequest) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{7}
+	return file_account_delegation_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *EndSessionRequest) GetOperationCredential() string {
@@ -574,7 +506,7 @@ type EndSessionResponse struct {
 
 func (x *EndSessionResponse) Reset() {
 	*x = EndSessionResponse{}
-	mi := &file_account_delegation_proto_msgTypes[8]
+	mi := &file_account_delegation_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -586,7 +518,7 @@ func (x *EndSessionResponse) String() string {
 func (*EndSessionResponse) ProtoMessage() {}
 
 func (x *EndSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[8]
+	mi := &file_account_delegation_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -599,7 +531,7 @@ func (x *EndSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndSessionResponse.ProtoReflect.Descriptor instead.
 func (*EndSessionResponse) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{8}
+	return file_account_delegation_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EndSessionResponse) GetCode() int32 {
@@ -632,7 +564,7 @@ type EndSessionData struct {
 
 func (x *EndSessionData) Reset() {
 	*x = EndSessionData{}
-	mi := &file_account_delegation_proto_msgTypes[9]
+	mi := &file_account_delegation_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -644,7 +576,7 @@ func (x *EndSessionData) String() string {
 func (*EndSessionData) ProtoMessage() {}
 
 func (x *EndSessionData) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[9]
+	mi := &file_account_delegation_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -657,7 +589,7 @@ func (x *EndSessionData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndSessionData.ProtoReflect.Descriptor instead.
 func (*EndSessionData) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{9}
+	return file_account_delegation_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *EndSessionData) GetEnded() bool {
@@ -680,7 +612,7 @@ type RevokeSessionRequest struct {
 
 func (x *RevokeSessionRequest) Reset() {
 	*x = RevokeSessionRequest{}
-	mi := &file_account_delegation_proto_msgTypes[10]
+	mi := &file_account_delegation_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -692,7 +624,7 @@ func (x *RevokeSessionRequest) String() string {
 func (*RevokeSessionRequest) ProtoMessage() {}
 
 func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[10]
+	mi := &file_account_delegation_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -705,7 +637,7 @@ func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSessionRequest) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{10}
+	return file_account_delegation_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RevokeSessionRequest) GetSessionId() string {
@@ -754,7 +686,7 @@ type RevokeSessionResponse struct {
 
 func (x *RevokeSessionResponse) Reset() {
 	*x = RevokeSessionResponse{}
-	mi := &file_account_delegation_proto_msgTypes[11]
+	mi := &file_account_delegation_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -766,7 +698,7 @@ func (x *RevokeSessionResponse) String() string {
 func (*RevokeSessionResponse) ProtoMessage() {}
 
 func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[11]
+	mi := &file_account_delegation_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -779,7 +711,7 @@ func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionResponse.ProtoReflect.Descriptor instead.
 func (*RevokeSessionResponse) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{11}
+	return file_account_delegation_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RevokeSessionResponse) GetCode() int32 {
@@ -815,7 +747,7 @@ type RevokeSessionData struct {
 
 func (x *RevokeSessionData) Reset() {
 	*x = RevokeSessionData{}
-	mi := &file_account_delegation_proto_msgTypes[12]
+	mi := &file_account_delegation_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -827,7 +759,7 @@ func (x *RevokeSessionData) String() string {
 func (*RevokeSessionData) ProtoMessage() {}
 
 func (x *RevokeSessionData) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[12]
+	mi := &file_account_delegation_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -840,7 +772,7 @@ func (x *RevokeSessionData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionData.ProtoReflect.Descriptor instead.
 func (*RevokeSessionData) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{12}
+	return file_account_delegation_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RevokeSessionData) GetSessionId() string {
@@ -882,7 +814,7 @@ type RevokeSessionsByActorRequest struct {
 
 func (x *RevokeSessionsByActorRequest) Reset() {
 	*x = RevokeSessionsByActorRequest{}
-	mi := &file_account_delegation_proto_msgTypes[13]
+	mi := &file_account_delegation_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +826,7 @@ func (x *RevokeSessionsByActorRequest) String() string {
 func (*RevokeSessionsByActorRequest) ProtoMessage() {}
 
 func (x *RevokeSessionsByActorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[13]
+	mi := &file_account_delegation_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -907,7 +839,7 @@ func (x *RevokeSessionsByActorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionsByActorRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSessionsByActorRequest) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{13}
+	return file_account_delegation_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RevokeSessionsByActorRequest) GetActorAdminId() string {
@@ -935,7 +867,7 @@ type RevokeSessionsByActorResponse struct {
 
 func (x *RevokeSessionsByActorResponse) Reset() {
 	*x = RevokeSessionsByActorResponse{}
-	mi := &file_account_delegation_proto_msgTypes[14]
+	mi := &file_account_delegation_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -947,7 +879,7 @@ func (x *RevokeSessionsByActorResponse) String() string {
 func (*RevokeSessionsByActorResponse) ProtoMessage() {}
 
 func (x *RevokeSessionsByActorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[14]
+	mi := &file_account_delegation_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -960,7 +892,7 @@ func (x *RevokeSessionsByActorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionsByActorResponse.ProtoReflect.Descriptor instead.
 func (*RevokeSessionsByActorResponse) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{14}
+	return file_account_delegation_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RevokeSessionsByActorResponse) GetCode() int32 {
@@ -995,7 +927,7 @@ type RevokeSessionsByActorData struct {
 
 func (x *RevokeSessionsByActorData) Reset() {
 	*x = RevokeSessionsByActorData{}
-	mi := &file_account_delegation_proto_msgTypes[15]
+	mi := &file_account_delegation_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1007,7 +939,7 @@ func (x *RevokeSessionsByActorData) String() string {
 func (*RevokeSessionsByActorData) ProtoMessage() {}
 
 func (x *RevokeSessionsByActorData) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[15]
+	mi := &file_account_delegation_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1020,7 +952,7 @@ func (x *RevokeSessionsByActorData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionsByActorData.ProtoReflect.Descriptor instead.
 func (*RevokeSessionsByActorData) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{15}
+	return file_account_delegation_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RevokeSessionsByActorData) GetRevokedSessionIds() []string {
@@ -1043,7 +975,7 @@ type RedeemHandoffRequest struct {
 
 func (x *RedeemHandoffRequest) Reset() {
 	*x = RedeemHandoffRequest{}
-	mi := &file_account_delegation_proto_msgTypes[16]
+	mi := &file_account_delegation_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1055,7 +987,7 @@ func (x *RedeemHandoffRequest) String() string {
 func (*RedeemHandoffRequest) ProtoMessage() {}
 
 func (x *RedeemHandoffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[16]
+	mi := &file_account_delegation_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1068,7 +1000,7 @@ func (x *RedeemHandoffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedeemHandoffRequest.ProtoReflect.Descriptor instead.
 func (*RedeemHandoffRequest) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{16}
+	return file_account_delegation_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RedeemHandoffRequest) GetHandoffCode() string {
@@ -1096,7 +1028,7 @@ type RedeemHandoffResponse struct {
 
 func (x *RedeemHandoffResponse) Reset() {
 	*x = RedeemHandoffResponse{}
-	mi := &file_account_delegation_proto_msgTypes[17]
+	mi := &file_account_delegation_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1108,7 +1040,7 @@ func (x *RedeemHandoffResponse) String() string {
 func (*RedeemHandoffResponse) ProtoMessage() {}
 
 func (x *RedeemHandoffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[17]
+	mi := &file_account_delegation_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1121,7 +1053,7 @@ func (x *RedeemHandoffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedeemHandoffResponse.ProtoReflect.Descriptor instead.
 func (*RedeemHandoffResponse) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{17}
+	return file_account_delegation_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RedeemHandoffResponse) GetCode() int32 {
@@ -1159,7 +1091,7 @@ type RedeemHandoffData struct {
 
 func (x *RedeemHandoffData) Reset() {
 	*x = RedeemHandoffData{}
-	mi := &file_account_delegation_proto_msgTypes[18]
+	mi := &file_account_delegation_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1171,7 +1103,7 @@ func (x *RedeemHandoffData) String() string {
 func (*RedeemHandoffData) ProtoMessage() {}
 
 func (x *RedeemHandoffData) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[18]
+	mi := &file_account_delegation_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1184,7 +1116,7 @@ func (x *RedeemHandoffData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedeemHandoffData.ProtoReflect.Descriptor instead.
 func (*RedeemHandoffData) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{18}
+	return file_account_delegation_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RedeemHandoffData) GetOperationCredential() string {
@@ -1201,766 +1133,6 @@ func (x *RedeemHandoffData) GetSession() *OperationSessionSummary {
 	return nil
 }
 
-type RecordAuditIntentRequest struct {
-	state                 protoimpl.MessageState `protogen:"open.v1"`
-	SessionId             string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	Capability            string                 `protobuf:"bytes,2,opt,name=capability,proto3" json:"capability,omitempty"`
-	Action                string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"` // DelegationAuditAction Value
-	ResourceType          string                 `protobuf:"bytes,4,opt,name=resource_type,json=resourceType,proto3" json:"resource_type,omitempty"`
-	ResourceId            string                 `protobuf:"bytes,5,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"` // 建立類操作時為空字串（confirm 階段補寫）
-	ResourceName          string                 `protobuf:"bytes,6,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
-	ResourceVersionBefore string                 `protobuf:"bytes,8,opt,name=resource_version_before,json=resourceVersionBefore,proto3" json:"resource_version_before,omitempty"`
-	BeforeSnapshotJson    string                 `protobuf:"bytes,9,opt,name=before_snapshot_json,json=beforeSnapshotJson,proto3" json:"before_snapshot_json,omitempty"` // allow-list 後的 JSON 字串；禁 token/PII
-	// GET 類（PII 揭露）刻意不去重，此欄留空；稽核表的唯一索引是
-	//    partial WHERE idempotency_key IS NOT NULL。
-	IdempotencyKey string `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	RequestId      string `protobuf:"bytes,11,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	CorrelationId  string `protobuf:"bytes,12,opt,name=correlation_id,json=correlationId,proto3" json:"correlation_id,omitempty"`
-	UserAgent      string `protobuf:"bytes,14,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
-	// 請求 payload 的 SHA-256（allow-list 後）。GET 類無 payload 時留空；
-	// 有 payload 時必填 —— 「同一把 key 配不同 payload」只能靠它判定。
-	PayloadHash string `protobuf:"bytes,15,opt,name=payload_hash,json=payloadHash,proto3" json:"payload_hash,omitempty"`
-	// interactive | scheduled。排程觸發的發布走 scheduled，
-	// §7.6 的排程授權模型依賴本欄區分兩者。
-	Origin        string `protobuf:"bytes,17,opt,name=origin,proto3" json:"origin,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RecordAuditIntentRequest) Reset() {
-	*x = RecordAuditIntentRequest{}
-	mi := &file_account_delegation_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RecordAuditIntentRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RecordAuditIntentRequest) ProtoMessage() {}
-
-func (x *RecordAuditIntentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RecordAuditIntentRequest.ProtoReflect.Descriptor instead.
-func (*RecordAuditIntentRequest) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{19}
-}
-
-func (x *RecordAuditIntentRequest) GetSessionId() string {
-	if x != nil {
-		return x.SessionId
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetCapability() string {
-	if x != nil {
-		return x.Capability
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetAction() string {
-	if x != nil {
-		return x.Action
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetResourceType() string {
-	if x != nil {
-		return x.ResourceType
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetResourceId() string {
-	if x != nil {
-		return x.ResourceId
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetResourceName() string {
-	if x != nil {
-		return x.ResourceName
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetResourceVersionBefore() string {
-	if x != nil {
-		return x.ResourceVersionBefore
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetBeforeSnapshotJson() string {
-	if x != nil {
-		return x.BeforeSnapshotJson
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetIdempotencyKey() string {
-	if x != nil {
-		return x.IdempotencyKey
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetCorrelationId() string {
-	if x != nil {
-		return x.CorrelationId
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetUserAgent() string {
-	if x != nil {
-		return x.UserAgent
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetPayloadHash() string {
-	if x != nil {
-		return x.PayloadHash
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentRequest) GetOrigin() string {
-	if x != nil {
-		return x.Origin
-	}
-	return ""
-}
-
-type RecordAuditIntentResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Code          int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *RecordAuditIntentData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RecordAuditIntentResponse) Reset() {
-	*x = RecordAuditIntentResponse{}
-	mi := &file_account_delegation_proto_msgTypes[20]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RecordAuditIntentResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RecordAuditIntentResponse) ProtoMessage() {}
-
-func (x *RecordAuditIntentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[20]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RecordAuditIntentResponse.ProtoReflect.Descriptor instead.
-func (*RecordAuditIntentResponse) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{20}
-}
-
-func (x *RecordAuditIntentResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *RecordAuditIntentResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentResponse) GetData() *RecordAuditIntentData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type RecordAuditIntentData struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	AuditLogId string                 `protobuf:"bytes,1,opt,name=audit_log_id,json=auditLogId,proto3" json:"audit_log_id,omitempty"`
-	// 同 idempotency_key 重放時為 true，呼叫方據此決定是否重跑 domain write。
-	Replayed      bool   `protobuf:"varint,2,opt,name=replayed,proto3" json:"replayed,omitempty"`
-	Result        string `protobuf:"bytes,3,opt,name=result,proto3" json:"result,omitempty"` // 重放時回既有列的 result
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RecordAuditIntentData) Reset() {
-	*x = RecordAuditIntentData{}
-	mi := &file_account_delegation_proto_msgTypes[21]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RecordAuditIntentData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RecordAuditIntentData) ProtoMessage() {}
-
-func (x *RecordAuditIntentData) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[21]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RecordAuditIntentData.ProtoReflect.Descriptor instead.
-func (*RecordAuditIntentData) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{21}
-}
-
-func (x *RecordAuditIntentData) GetAuditLogId() string {
-	if x != nil {
-		return x.AuditLogId
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentData) GetReplayed() bool {
-	if x != nil {
-		return x.Replayed
-	}
-	return false
-}
-
-func (x *RecordAuditIntentData) GetResult() string {
-	if x != nil {
-		return x.Result
-	}
-	return ""
-}
-
-type ConfirmAuditResultRequest struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	AuditLogId           string                 `protobuf:"bytes,1,opt,name=audit_log_id,json=auditLogId,proto3" json:"audit_log_id,omitempty"`
-	Result               string                 `protobuf:"bytes,2,opt,name=result,proto3" json:"result,omitempty"` // SUCCEEDED | FAILED
-	BizCode              int32                  `protobuf:"varint,3,opt,name=biz_code,json=bizCode,proto3" json:"biz_code,omitempty"`
-	ResourceId           string                 `protobuf:"bytes,4,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"` // 建立類操作在此補上（可更新白名單內）
-	ResourceVersionAfter string                 `protobuf:"bytes,5,opt,name=resource_version_after,json=resourceVersionAfter,proto3" json:"resource_version_after,omitempty"`
-	AfterSnapshotJson    string                 `protobuf:"bytes,6,opt,name=after_snapshot_json,json=afterSnapshotJson,proto3" json:"after_snapshot_json,omitempty"` // allow-list 後的 JSON 字串
-	ChangedFields        []*ChangedField        `protobuf:"bytes,7,rep,name=changed_fields,json=changedFields,proto3" json:"changed_fields,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
-}
-
-func (x *ConfirmAuditResultRequest) Reset() {
-	*x = ConfirmAuditResultRequest{}
-	mi := &file_account_delegation_proto_msgTypes[22]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ConfirmAuditResultRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ConfirmAuditResultRequest) ProtoMessage() {}
-
-func (x *ConfirmAuditResultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[22]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ConfirmAuditResultRequest.ProtoReflect.Descriptor instead.
-func (*ConfirmAuditResultRequest) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{22}
-}
-
-func (x *ConfirmAuditResultRequest) GetAuditLogId() string {
-	if x != nil {
-		return x.AuditLogId
-	}
-	return ""
-}
-
-func (x *ConfirmAuditResultRequest) GetResult() string {
-	if x != nil {
-		return x.Result
-	}
-	return ""
-}
-
-func (x *ConfirmAuditResultRequest) GetBizCode() int32 {
-	if x != nil {
-		return x.BizCode
-	}
-	return 0
-}
-
-func (x *ConfirmAuditResultRequest) GetResourceId() string {
-	if x != nil {
-		return x.ResourceId
-	}
-	return ""
-}
-
-func (x *ConfirmAuditResultRequest) GetResourceVersionAfter() string {
-	if x != nil {
-		return x.ResourceVersionAfter
-	}
-	return ""
-}
-
-func (x *ConfirmAuditResultRequest) GetAfterSnapshotJson() string {
-	if x != nil {
-		return x.AfterSnapshotJson
-	}
-	return ""
-}
-
-func (x *ConfirmAuditResultRequest) GetChangedFields() []*ChangedField {
-	if x != nil {
-		return x.ChangedFields
-	}
-	return nil
-}
-
-type ConfirmAuditResultResponse struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Code          int32                   `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                  `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Data          *ConfirmAuditResultData `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ConfirmAuditResultResponse) Reset() {
-	*x = ConfirmAuditResultResponse{}
-	mi := &file_account_delegation_proto_msgTypes[23]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ConfirmAuditResultResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ConfirmAuditResultResponse) ProtoMessage() {}
-
-func (x *ConfirmAuditResultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[23]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ConfirmAuditResultResponse.ProtoReflect.Descriptor instead.
-func (*ConfirmAuditResultResponse) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{23}
-}
-
-func (x *ConfirmAuditResultResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *ConfirmAuditResultResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *ConfirmAuditResultResponse) GetData() *ConfirmAuditResultData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type ConfirmAuditResultData struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AuditLogId    string                 `protobuf:"bytes,1,opt,name=audit_log_id,json=auditLogId,proto3" json:"audit_log_id,omitempty"`
-	Result        string                 `protobuf:"bytes,2,opt,name=result,proto3" json:"result,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ConfirmAuditResultData) Reset() {
-	*x = ConfirmAuditResultData{}
-	mi := &file_account_delegation_proto_msgTypes[24]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ConfirmAuditResultData) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ConfirmAuditResultData) ProtoMessage() {}
-
-func (x *ConfirmAuditResultData) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[24]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ConfirmAuditResultData.ProtoReflect.Descriptor instead.
-func (*ConfirmAuditResultData) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{24}
-}
-
-func (x *ConfirmAuditResultData) GetAuditLogId() string {
-	if x != nil {
-		return x.AuditLogId
-	}
-	return ""
-}
-
-func (x *ConfirmAuditResultData) GetResult() string {
-	if x != nil {
-		return x.Result
-	}
-	return ""
-}
-
-type RecordAuditIntentBatchRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 1–50 筆。逐項欄位語意與單筆版**完全相同**，不另立一套。
-	Items         []*RecordAuditIntentRequest `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RecordAuditIntentBatchRequest) Reset() {
-	*x = RecordAuditIntentBatchRequest{}
-	mi := &file_account_delegation_proto_msgTypes[25]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RecordAuditIntentBatchRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RecordAuditIntentBatchRequest) ProtoMessage() {}
-
-func (x *RecordAuditIntentBatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[25]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RecordAuditIntentBatchRequest.ProtoReflect.Descriptor instead.
-func (*RecordAuditIntentBatchRequest) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{25}
-}
-
-func (x *RecordAuditIntentBatchRequest) GetItems() []*RecordAuditIntentRequest {
-	if x != nil {
-		return x.Items
-	}
-	return nil
-}
-
-type RecordAuditIntentItemResult struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ResourceId    string                 `protobuf:"bytes,1,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"` // 與請求同序對位用；建立類為空字串時以序位對位
-	Ok            bool                   `protobuf:"varint,2,opt,name=ok,proto3" json:"ok,omitempty"`
-	BizCode       int32                  `protobuf:"varint,3,opt,name=biz_code,json=bizCode,proto3" json:"biz_code,omitempty"` // 失敗時為 9279（沿用 §4.1 例外 2）
-	Data          *RecordAuditIntentData `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`                       // ok=true 時帶 audit_log_id／replayed／result
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RecordAuditIntentItemResult) Reset() {
-	*x = RecordAuditIntentItemResult{}
-	mi := &file_account_delegation_proto_msgTypes[26]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RecordAuditIntentItemResult) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RecordAuditIntentItemResult) ProtoMessage() {}
-
-func (x *RecordAuditIntentItemResult) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[26]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RecordAuditIntentItemResult.ProtoReflect.Descriptor instead.
-func (*RecordAuditIntentItemResult) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{26}
-}
-
-func (x *RecordAuditIntentItemResult) GetResourceId() string {
-	if x != nil {
-		return x.ResourceId
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentItemResult) GetOk() bool {
-	if x != nil {
-		return x.Ok
-	}
-	return false
-}
-
-func (x *RecordAuditIntentItemResult) GetBizCode() int32 {
-	if x != nil {
-		return x.BizCode
-	}
-	return 0
-}
-
-func (x *RecordAuditIntentItemResult) GetData() *RecordAuditIntentData {
-	if x != nil {
-		return x.Data
-	}
-	return nil
-}
-
-type RecordAuditIntentBatchResponse struct {
-	state         protoimpl.MessageState         `protogen:"open.v1"`
-	Code          int32                          `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message       string                         `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Results       []*RecordAuditIntentItemResult `protobuf:"bytes,3,rep,name=results,proto3" json:"results,omitempty"` // 與 items 同序、同長度
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RecordAuditIntentBatchResponse) Reset() {
-	*x = RecordAuditIntentBatchResponse{}
-	mi := &file_account_delegation_proto_msgTypes[27]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RecordAuditIntentBatchResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RecordAuditIntentBatchResponse) ProtoMessage() {}
-
-func (x *RecordAuditIntentBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[27]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RecordAuditIntentBatchResponse.ProtoReflect.Descriptor instead.
-func (*RecordAuditIntentBatchResponse) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{27}
-}
-
-func (x *RecordAuditIntentBatchResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *RecordAuditIntentBatchResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *RecordAuditIntentBatchResponse) GetResults() []*RecordAuditIntentItemResult {
-	if x != nil {
-		return x.Results
-	}
-	return nil
-}
-
-type ConfirmAuditResultBatchRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 1–50 筆。只放**已成功寫入 intent** 的項；intent 階段就失敗的項不進來
-	//    （它們的稽核列已是終態 FAILED，再 confirm 一次是 no-op 但語意混淆）。
-	Items         []*ConfirmAuditResultRequest `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ConfirmAuditResultBatchRequest) Reset() {
-	*x = ConfirmAuditResultBatchRequest{}
-	mi := &file_account_delegation_proto_msgTypes[28]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ConfirmAuditResultBatchRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ConfirmAuditResultBatchRequest) ProtoMessage() {}
-
-func (x *ConfirmAuditResultBatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[28]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ConfirmAuditResultBatchRequest.ProtoReflect.Descriptor instead.
-func (*ConfirmAuditResultBatchRequest) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{28}
-}
-
-func (x *ConfirmAuditResultBatchRequest) GetItems() []*ConfirmAuditResultRequest {
-	if x != nil {
-		return x.Items
-	}
-	return nil
-}
-
-type ConfirmAuditResultBatchResponse struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Code    int32                  `protobuf:"varint,1,opt,name=code,proto3" json:"code,omitempty"`
-	Message string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	// all-or-nothing：本欄要嘛是完整的 N 筆回音，要嘛整支 RPC 失敗而 N 列全停在 PENDING。
-	//    這裡**不存在**「部分 confirm 成功」的狀態。
-	Results       []*ConfirmAuditResultData `protobuf:"bytes,3,rep,name=results,proto3" json:"results,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ConfirmAuditResultBatchResponse) Reset() {
-	*x = ConfirmAuditResultBatchResponse{}
-	mi := &file_account_delegation_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ConfirmAuditResultBatchResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ConfirmAuditResultBatchResponse) ProtoMessage() {}
-
-func (x *ConfirmAuditResultBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[29]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ConfirmAuditResultBatchResponse.ProtoReflect.Descriptor instead.
-func (*ConfirmAuditResultBatchResponse) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *ConfirmAuditResultBatchResponse) GetCode() int32 {
-	if x != nil {
-		return x.Code
-	}
-	return 0
-}
-
-func (x *ConfirmAuditResultBatchResponse) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
-func (x *ConfirmAuditResultBatchResponse) GetResults() []*ConfirmAuditResultData {
-	if x != nil {
-		return x.Results
-	}
-	return nil
-}
-
 type GetSessionSummaryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -1970,7 +1142,7 @@ type GetSessionSummaryRequest struct {
 
 func (x *GetSessionSummaryRequest) Reset() {
 	*x = GetSessionSummaryRequest{}
-	mi := &file_account_delegation_proto_msgTypes[30]
+	mi := &file_account_delegation_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1982,7 +1154,7 @@ func (x *GetSessionSummaryRequest) String() string {
 func (*GetSessionSummaryRequest) ProtoMessage() {}
 
 func (x *GetSessionSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[30]
+	mi := &file_account_delegation_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1995,7 +1167,7 @@ func (x *GetSessionSummaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionSummaryRequest.ProtoReflect.Descriptor instead.
 func (*GetSessionSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{30}
+	return file_account_delegation_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetSessionSummaryRequest) GetSessionId() string {
@@ -2016,7 +1188,7 @@ type GetSessionSummaryResponse struct {
 
 func (x *GetSessionSummaryResponse) Reset() {
 	*x = GetSessionSummaryResponse{}
-	mi := &file_account_delegation_proto_msgTypes[31]
+	mi := &file_account_delegation_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2028,7 +1200,7 @@ func (x *GetSessionSummaryResponse) String() string {
 func (*GetSessionSummaryResponse) ProtoMessage() {}
 
 func (x *GetSessionSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[31]
+	mi := &file_account_delegation_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2041,7 +1213,7 @@ func (x *GetSessionSummaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionSummaryResponse.ProtoReflect.Descriptor instead.
 func (*GetSessionSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{31}
+	return file_account_delegation_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetSessionSummaryResponse) GetCode() int32 {
@@ -2077,7 +1249,6 @@ type SessionSummaryData struct {
 	Status             string                 `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"` // active | expired | revoked
 	OperationCount     string                 `protobuf:"bytes,9,opt,name=operation_count,json=operationCount,proto3" json:"operation_count,omitempty"`
 	RiskOperationCount string                 `protobuf:"bytes,10,opt,name=risk_operation_count,json=riskOperationCount,proto3" json:"risk_operation_count,omitempty"` // risk_level=high 的筆數
-	PendingAuditCount  string                 `protobuf:"bytes,11,opt,name=pending_audit_count,json=pendingAuditCount,proto3" json:"pending_audit_count,omitempty"`    // result=PENDING 的筆數
 	// 以下兩者結構上恆為 "0"；非零 = 三層鎖定被打穿，P0 事故訊號。
 	FulfillmentActionCount string `protobuf:"bytes,13,opt,name=fulfillment_action_count,json=fulfillmentActionCount,proto3" json:"fulfillment_action_count,omitempty"`
 	FinanceActionCount     string `protobuf:"bytes,14,opt,name=finance_action_count,json=financeActionCount,proto3" json:"finance_action_count,omitempty"`
@@ -2102,7 +1273,7 @@ type SessionSummaryData struct {
 
 func (x *SessionSummaryData) Reset() {
 	*x = SessionSummaryData{}
-	mi := &file_account_delegation_proto_msgTypes[32]
+	mi := &file_account_delegation_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2114,7 +1285,7 @@ func (x *SessionSummaryData) String() string {
 func (*SessionSummaryData) ProtoMessage() {}
 
 func (x *SessionSummaryData) ProtoReflect() protoreflect.Message {
-	mi := &file_account_delegation_proto_msgTypes[32]
+	mi := &file_account_delegation_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2127,7 +1298,7 @@ func (x *SessionSummaryData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionSummaryData.ProtoReflect.Descriptor instead.
 func (*SessionSummaryData) Descriptor() ([]byte, []int) {
-	return file_account_delegation_proto_rawDescGZIP(), []int{32}
+	return file_account_delegation_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SessionSummaryData) GetSessionId() string {
@@ -2196,13 +1367,6 @@ func (x *SessionSummaryData) GetOperationCount() string {
 func (x *SessionSummaryData) GetRiskOperationCount() string {
 	if x != nil {
 		return x.RiskOperationCount
-	}
-	return ""
-}
-
-func (x *SessionSummaryData) GetPendingAuditCount() string {
-	if x != nil {
-		return x.PendingAuditCount
 	}
 	return ""
 }
@@ -2294,12 +1458,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"expires_at\x18\t \x01(\tR\texpiresAt\x12\x16\n" +
 	"\x06status\x18\n" +
 	" \x01(\tR\x06status\x12\x1a\n" +
-	"\brevision\x18\v \x01(\x03R\brevision\"h\n" +
-	"\fChangedField\x12\x14\n" +
-	"\x05field\x18\x01 \x01(\tR\x05field\x12\x14\n" +
-	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +
-	"\x06before\x18\x03 \x01(\tR\x06before\x12\x14\n" +
-	"\x05after\x18\x04 \x01(\tR\x05after\"{\n" +
+	"\brevision\x18\v \x01(\x03R\brevision\"{\n" +
 	"\x18GetCurrentSessionRequest\x121\n" +
 	"\x14operation_credential\x18\x01 \x01(\tR\x13operationCredential\x12,\n" +
 	"\x12counts_as_activity\x18\x02 \x01(\bR\x10countsAsActivity\"\x85\x01\n" +
@@ -2356,81 +1515,14 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\x04data\x18\x03 \x01(\v2 .hawkr.account.RedeemHandoffDataR\x04data\"\x88\x01\n" +
 	"\x11RedeemHandoffData\x121\n" +
 	"\x14operation_credential\x18\x01 \x01(\tR\x13operationCredential\x12@\n" +
-	"\asession\x18\x02 \x01(\v2&.hawkr.account.OperationSessionSummaryR\asession\"\xcd\x04\n" +
-	"\x18RecordAuditIntentRequest\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1e\n" +
-	"\n" +
-	"capability\x18\x02 \x01(\tR\n" +
-	"capability\x12\x16\n" +
-	"\x06action\x18\x03 \x01(\tR\x06action\x12#\n" +
-	"\rresource_type\x18\x04 \x01(\tR\fresourceType\x12\x1f\n" +
-	"\vresource_id\x18\x05 \x01(\tR\n" +
-	"resourceId\x12#\n" +
-	"\rresource_name\x18\x06 \x01(\tR\fresourceName\x126\n" +
-	"\x17resource_version_before\x18\b \x01(\tR\x15resourceVersionBefore\x120\n" +
-	"\x14before_snapshot_json\x18\t \x01(\tR\x12beforeSnapshotJson\x12'\n" +
-	"\x0fidempotency_key\x18\n" +
-	" \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\v \x01(\tR\trequestId\x12%\n" +
-	"\x0ecorrelation_id\x18\f \x01(\tR\rcorrelationId\x12\x1d\n" +
-	"\n" +
-	"user_agent\x18\x0e \x01(\tR\tuserAgent\x12!\n" +
-	"\fpayload_hash\x18\x0f \x01(\tR\vpayloadHash\x12\x16\n" +
-	"\x06origin\x18\x11 \x01(\tR\x06originJ\x04\b\a\x10\bJ\x04\b\r\x10\x0eJ\x04\b\x10\x10\x11R\x10operation_reasonR\tclient_ipR\rnotify_seller\"\x83\x01\n" +
-	"\x19RecordAuditIntentResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x128\n" +
-	"\x04data\x18\x03 \x01(\v2$.hawkr.account.RecordAuditIntentDataR\x04data\"m\n" +
-	"\x15RecordAuditIntentData\x12 \n" +
-	"\faudit_log_id\x18\x01 \x01(\tR\n" +
-	"auditLogId\x12\x1a\n" +
-	"\breplayed\x18\x02 \x01(\bR\breplayed\x12\x16\n" +
-	"\x06result\x18\x03 \x01(\tR\x06result\"\xbb\x02\n" +
-	"\x19ConfirmAuditResultRequest\x12 \n" +
-	"\faudit_log_id\x18\x01 \x01(\tR\n" +
-	"auditLogId\x12\x16\n" +
-	"\x06result\x18\x02 \x01(\tR\x06result\x12\x19\n" +
-	"\bbiz_code\x18\x03 \x01(\x05R\abizCode\x12\x1f\n" +
-	"\vresource_id\x18\x04 \x01(\tR\n" +
-	"resourceId\x124\n" +
-	"\x16resource_version_after\x18\x05 \x01(\tR\x14resourceVersionAfter\x12.\n" +
-	"\x13after_snapshot_json\x18\x06 \x01(\tR\x11afterSnapshotJson\x12B\n" +
-	"\x0echanged_fields\x18\a \x03(\v2\x1b.hawkr.account.ChangedFieldR\rchangedFields\"\x85\x01\n" +
-	"\x1aConfirmAuditResultResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x129\n" +
-	"\x04data\x18\x03 \x01(\v2%.hawkr.account.ConfirmAuditResultDataR\x04data\"R\n" +
-	"\x16ConfirmAuditResultData\x12 \n" +
-	"\faudit_log_id\x18\x01 \x01(\tR\n" +
-	"auditLogId\x12\x16\n" +
-	"\x06result\x18\x02 \x01(\tR\x06result\"^\n" +
-	"\x1dRecordAuditIntentBatchRequest\x12=\n" +
-	"\x05items\x18\x01 \x03(\v2'.hawkr.account.RecordAuditIntentRequestR\x05items\"\xa3\x01\n" +
-	"\x1bRecordAuditIntentItemResult\x12\x1f\n" +
-	"\vresource_id\x18\x01 \x01(\tR\n" +
-	"resourceId\x12\x0e\n" +
-	"\x02ok\x18\x02 \x01(\bR\x02ok\x12\x19\n" +
-	"\bbiz_code\x18\x03 \x01(\x05R\abizCode\x128\n" +
-	"\x04data\x18\x04 \x01(\v2$.hawkr.account.RecordAuditIntentDataR\x04data\"\x94\x01\n" +
-	"\x1eRecordAuditIntentBatchResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12D\n" +
-	"\aresults\x18\x03 \x03(\v2*.hawkr.account.RecordAuditIntentItemResultR\aresults\"`\n" +
-	"\x1eConfirmAuditResultBatchRequest\x12>\n" +
-	"\x05items\x18\x01 \x03(\v2(.hawkr.account.ConfirmAuditResultRequestR\x05items\"\x90\x01\n" +
-	"\x1fConfirmAuditResultBatchResponse\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\x12?\n" +
-	"\aresults\x18\x03 \x03(\v2%.hawkr.account.ConfirmAuditResultDataR\aresults\"9\n" +
+	"\asession\x18\x02 \x01(\v2&.hawkr.account.OperationSessionSummaryR\asession\"9\n" +
 	"\x18GetSessionSummaryRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\"\x80\x01\n" +
 	"\x19GetSessionSummaryResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x125\n" +
-	"\x04data\x18\x03 \x01(\v2!.hawkr.account.SessionSummaryDataR\x04data\"\xf8\a\n" +
+	"\x04data\x18\x03 \x01(\v2!.hawkr.account.SessionSummaryDataR\x04data\"\xe3\a\n" +
 	"\x12SessionSummaryData\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +
@@ -2443,8 +1535,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\x06status\x18\b \x01(\tR\x06status\x12'\n" +
 	"\x0foperation_count\x18\t \x01(\tR\x0eoperationCount\x120\n" +
 	"\x14risk_operation_count\x18\n" +
-	" \x01(\tR\x12riskOperationCount\x12.\n" +
-	"\x13pending_audit_count\x18\v \x01(\tR\x11pendingAuditCount\x128\n" +
+	" \x01(\tR\x12riskOperationCount\x128\n" +
 	"\x18fulfillment_action_count\x18\r \x01(\tR\x16fulfillmentActionCount\x120\n" +
 	"\x14finance_action_count\x18\x0e \x01(\tR\x12financeActionCount\x120\n" +
 	"\x14audit_retention_days\x18\x0f \x01(\tR\x12auditRetentionDays\x12\"\n" +
@@ -2458,7 +1549,7 @@ const file_account_delegation_proto_rawDesc = "" +
 	"\v_revoked_atB\x16\n" +
 	"\x14_revoked_by_admin_idB \n" +
 	"\x1e_revoked_by_admin_display_nameB\x10\n" +
-	"\x0e_revoke_reasonJ\x04\b\f\x10\rR\x0fnotified_seller2\xa6\b\n" +
+	"\x0e_revoke_reasonJ\x04\b\v\x10\fJ\x04\b\f\x10\rR\x13pending_audit_countR\x0fnotified_seller2\xe2\x04\n" +
 	"\x11DelegationService\x12Z\n" +
 	"\rRedeemHandoff\x12#.hawkr.account.RedeemHandoffRequest\x1a$.hawkr.account.RedeemHandoffResponse\x12f\n" +
 	"\x11GetCurrentSession\x12'.hawkr.account.GetCurrentSessionRequest\x1a(.hawkr.account.GetCurrentSessionResponse\x12Q\n" +
@@ -2466,10 +1557,6 @@ const file_account_delegation_proto_rawDesc = "" +
 	"EndSession\x12 .hawkr.account.EndSessionRequest\x1a!.hawkr.account.EndSessionResponse\x12Z\n" +
 	"\rRevokeSession\x12#.hawkr.account.RevokeSessionRequest\x1a$.hawkr.account.RevokeSessionResponse\x12r\n" +
 	"\x15RevokeSessionsByActor\x12+.hawkr.account.RevokeSessionsByActorRequest\x1a,.hawkr.account.RevokeSessionsByActorResponse\x12f\n" +
-	"\x11RecordAuditIntent\x12'.hawkr.account.RecordAuditIntentRequest\x1a(.hawkr.account.RecordAuditIntentResponse\x12i\n" +
-	"\x12ConfirmAuditResult\x12(.hawkr.account.ConfirmAuditResultRequest\x1a).hawkr.account.ConfirmAuditResultResponse\x12u\n" +
-	"\x16RecordAuditIntentBatch\x12,.hawkr.account.RecordAuditIntentBatchRequest\x1a-.hawkr.account.RecordAuditIntentBatchResponse\x12x\n" +
-	"\x17ConfirmAuditResultBatch\x12-.hawkr.account.ConfirmAuditResultBatchRequest\x1a..hawkr.account.ConfirmAuditResultBatchResponse\x12f\n" +
 	"\x11GetSessionSummary\x12'.hawkr.account.GetSessionSummaryRequest\x1a(.hawkr.account.GetSessionSummaryResponseB\xba\x01\n" +
 	"\x11com.hawkr.accountB\x0fDelegationProtoP\x01Z?github.com/Will413028/hawkr/backend/internal/legacy/gen/account\xa2\x02\x03HAX\xaa\x02\rHawkr.Account\xca\x02\rHawkr\\Account\xe2\x02\x19Hawkr\\Account\\GPBMetadata\xea\x02\x0eHawkr::Accountb\x06proto3"
 
@@ -2485,89 +1572,61 @@ func file_account_delegation_proto_rawDescGZIP() []byte {
 	return file_account_delegation_proto_rawDescData
 }
 
-var file_account_delegation_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_account_delegation_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_account_delegation_proto_goTypes = []any{
-	(*DelegationTarget)(nil),                // 0: hawkr.account.DelegationTarget
-	(*DelegationActor)(nil),                 // 1: hawkr.account.DelegationActor
-	(*DelegationReason)(nil),                // 2: hawkr.account.DelegationReason
-	(*OperationSessionSummary)(nil),         // 3: hawkr.account.OperationSessionSummary
-	(*ChangedField)(nil),                    // 4: hawkr.account.ChangedField
-	(*GetCurrentSessionRequest)(nil),        // 5: hawkr.account.GetCurrentSessionRequest
-	(*GetCurrentSessionResponse)(nil),       // 6: hawkr.account.GetCurrentSessionResponse
-	(*EndSessionRequest)(nil),               // 7: hawkr.account.EndSessionRequest
-	(*EndSessionResponse)(nil),              // 8: hawkr.account.EndSessionResponse
-	(*EndSessionData)(nil),                  // 9: hawkr.account.EndSessionData
-	(*RevokeSessionRequest)(nil),            // 10: hawkr.account.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),           // 11: hawkr.account.RevokeSessionResponse
-	(*RevokeSessionData)(nil),               // 12: hawkr.account.RevokeSessionData
-	(*RevokeSessionsByActorRequest)(nil),    // 13: hawkr.account.RevokeSessionsByActorRequest
-	(*RevokeSessionsByActorResponse)(nil),   // 14: hawkr.account.RevokeSessionsByActorResponse
-	(*RevokeSessionsByActorData)(nil),       // 15: hawkr.account.RevokeSessionsByActorData
-	(*RedeemHandoffRequest)(nil),            // 16: hawkr.account.RedeemHandoffRequest
-	(*RedeemHandoffResponse)(nil),           // 17: hawkr.account.RedeemHandoffResponse
-	(*RedeemHandoffData)(nil),               // 18: hawkr.account.RedeemHandoffData
-	(*RecordAuditIntentRequest)(nil),        // 19: hawkr.account.RecordAuditIntentRequest
-	(*RecordAuditIntentResponse)(nil),       // 20: hawkr.account.RecordAuditIntentResponse
-	(*RecordAuditIntentData)(nil),           // 21: hawkr.account.RecordAuditIntentData
-	(*ConfirmAuditResultRequest)(nil),       // 22: hawkr.account.ConfirmAuditResultRequest
-	(*ConfirmAuditResultResponse)(nil),      // 23: hawkr.account.ConfirmAuditResultResponse
-	(*ConfirmAuditResultData)(nil),          // 24: hawkr.account.ConfirmAuditResultData
-	(*RecordAuditIntentBatchRequest)(nil),   // 25: hawkr.account.RecordAuditIntentBatchRequest
-	(*RecordAuditIntentItemResult)(nil),     // 26: hawkr.account.RecordAuditIntentItemResult
-	(*RecordAuditIntentBatchResponse)(nil),  // 27: hawkr.account.RecordAuditIntentBatchResponse
-	(*ConfirmAuditResultBatchRequest)(nil),  // 28: hawkr.account.ConfirmAuditResultBatchRequest
-	(*ConfirmAuditResultBatchResponse)(nil), // 29: hawkr.account.ConfirmAuditResultBatchResponse
-	(*GetSessionSummaryRequest)(nil),        // 30: hawkr.account.GetSessionSummaryRequest
-	(*GetSessionSummaryResponse)(nil),       // 31: hawkr.account.GetSessionSummaryResponse
-	(*SessionSummaryData)(nil),              // 32: hawkr.account.SessionSummaryData
+	(*DelegationTarget)(nil),              // 0: hawkr.account.DelegationTarget
+	(*DelegationActor)(nil),               // 1: hawkr.account.DelegationActor
+	(*DelegationReason)(nil),              // 2: hawkr.account.DelegationReason
+	(*OperationSessionSummary)(nil),       // 3: hawkr.account.OperationSessionSummary
+	(*GetCurrentSessionRequest)(nil),      // 4: hawkr.account.GetCurrentSessionRequest
+	(*GetCurrentSessionResponse)(nil),     // 5: hawkr.account.GetCurrentSessionResponse
+	(*EndSessionRequest)(nil),             // 6: hawkr.account.EndSessionRequest
+	(*EndSessionResponse)(nil),            // 7: hawkr.account.EndSessionResponse
+	(*EndSessionData)(nil),                // 8: hawkr.account.EndSessionData
+	(*RevokeSessionRequest)(nil),          // 9: hawkr.account.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),         // 10: hawkr.account.RevokeSessionResponse
+	(*RevokeSessionData)(nil),             // 11: hawkr.account.RevokeSessionData
+	(*RevokeSessionsByActorRequest)(nil),  // 12: hawkr.account.RevokeSessionsByActorRequest
+	(*RevokeSessionsByActorResponse)(nil), // 13: hawkr.account.RevokeSessionsByActorResponse
+	(*RevokeSessionsByActorData)(nil),     // 14: hawkr.account.RevokeSessionsByActorData
+	(*RedeemHandoffRequest)(nil),          // 15: hawkr.account.RedeemHandoffRequest
+	(*RedeemHandoffResponse)(nil),         // 16: hawkr.account.RedeemHandoffResponse
+	(*RedeemHandoffData)(nil),             // 17: hawkr.account.RedeemHandoffData
+	(*GetSessionSummaryRequest)(nil),      // 18: hawkr.account.GetSessionSummaryRequest
+	(*GetSessionSummaryResponse)(nil),     // 19: hawkr.account.GetSessionSummaryResponse
+	(*SessionSummaryData)(nil),            // 20: hawkr.account.SessionSummaryData
 }
 var file_account_delegation_proto_depIdxs = []int32{
 	0,  // 0: hawkr.account.OperationSessionSummary.target:type_name -> hawkr.account.DelegationTarget
 	1,  // 1: hawkr.account.OperationSessionSummary.actor:type_name -> hawkr.account.DelegationActor
 	2,  // 2: hawkr.account.OperationSessionSummary.reason:type_name -> hawkr.account.DelegationReason
 	3,  // 3: hawkr.account.GetCurrentSessionResponse.data:type_name -> hawkr.account.OperationSessionSummary
-	9,  // 4: hawkr.account.EndSessionResponse.data:type_name -> hawkr.account.EndSessionData
-	12, // 5: hawkr.account.RevokeSessionResponse.data:type_name -> hawkr.account.RevokeSessionData
-	15, // 6: hawkr.account.RevokeSessionsByActorResponse.data:type_name -> hawkr.account.RevokeSessionsByActorData
-	18, // 7: hawkr.account.RedeemHandoffResponse.data:type_name -> hawkr.account.RedeemHandoffData
+	8,  // 4: hawkr.account.EndSessionResponse.data:type_name -> hawkr.account.EndSessionData
+	11, // 5: hawkr.account.RevokeSessionResponse.data:type_name -> hawkr.account.RevokeSessionData
+	14, // 6: hawkr.account.RevokeSessionsByActorResponse.data:type_name -> hawkr.account.RevokeSessionsByActorData
+	17, // 7: hawkr.account.RedeemHandoffResponse.data:type_name -> hawkr.account.RedeemHandoffData
 	3,  // 8: hawkr.account.RedeemHandoffData.session:type_name -> hawkr.account.OperationSessionSummary
-	21, // 9: hawkr.account.RecordAuditIntentResponse.data:type_name -> hawkr.account.RecordAuditIntentData
-	4,  // 10: hawkr.account.ConfirmAuditResultRequest.changed_fields:type_name -> hawkr.account.ChangedField
-	24, // 11: hawkr.account.ConfirmAuditResultResponse.data:type_name -> hawkr.account.ConfirmAuditResultData
-	19, // 12: hawkr.account.RecordAuditIntentBatchRequest.items:type_name -> hawkr.account.RecordAuditIntentRequest
-	21, // 13: hawkr.account.RecordAuditIntentItemResult.data:type_name -> hawkr.account.RecordAuditIntentData
-	26, // 14: hawkr.account.RecordAuditIntentBatchResponse.results:type_name -> hawkr.account.RecordAuditIntentItemResult
-	22, // 15: hawkr.account.ConfirmAuditResultBatchRequest.items:type_name -> hawkr.account.ConfirmAuditResultRequest
-	24, // 16: hawkr.account.ConfirmAuditResultBatchResponse.results:type_name -> hawkr.account.ConfirmAuditResultData
-	32, // 17: hawkr.account.GetSessionSummaryResponse.data:type_name -> hawkr.account.SessionSummaryData
-	0,  // 18: hawkr.account.SessionSummaryData.target:type_name -> hawkr.account.DelegationTarget
-	1,  // 19: hawkr.account.SessionSummaryData.actor:type_name -> hawkr.account.DelegationActor
-	3,  // 20: hawkr.account.SessionSummaryData.session:type_name -> hawkr.account.OperationSessionSummary
-	16, // 21: hawkr.account.DelegationService.RedeemHandoff:input_type -> hawkr.account.RedeemHandoffRequest
-	5,  // 22: hawkr.account.DelegationService.GetCurrentSession:input_type -> hawkr.account.GetCurrentSessionRequest
-	7,  // 23: hawkr.account.DelegationService.EndSession:input_type -> hawkr.account.EndSessionRequest
-	10, // 24: hawkr.account.DelegationService.RevokeSession:input_type -> hawkr.account.RevokeSessionRequest
-	13, // 25: hawkr.account.DelegationService.RevokeSessionsByActor:input_type -> hawkr.account.RevokeSessionsByActorRequest
-	19, // 26: hawkr.account.DelegationService.RecordAuditIntent:input_type -> hawkr.account.RecordAuditIntentRequest
-	22, // 27: hawkr.account.DelegationService.ConfirmAuditResult:input_type -> hawkr.account.ConfirmAuditResultRequest
-	25, // 28: hawkr.account.DelegationService.RecordAuditIntentBatch:input_type -> hawkr.account.RecordAuditIntentBatchRequest
-	28, // 29: hawkr.account.DelegationService.ConfirmAuditResultBatch:input_type -> hawkr.account.ConfirmAuditResultBatchRequest
-	30, // 30: hawkr.account.DelegationService.GetSessionSummary:input_type -> hawkr.account.GetSessionSummaryRequest
-	17, // 31: hawkr.account.DelegationService.RedeemHandoff:output_type -> hawkr.account.RedeemHandoffResponse
-	6,  // 32: hawkr.account.DelegationService.GetCurrentSession:output_type -> hawkr.account.GetCurrentSessionResponse
-	8,  // 33: hawkr.account.DelegationService.EndSession:output_type -> hawkr.account.EndSessionResponse
-	11, // 34: hawkr.account.DelegationService.RevokeSession:output_type -> hawkr.account.RevokeSessionResponse
-	14, // 35: hawkr.account.DelegationService.RevokeSessionsByActor:output_type -> hawkr.account.RevokeSessionsByActorResponse
-	20, // 36: hawkr.account.DelegationService.RecordAuditIntent:output_type -> hawkr.account.RecordAuditIntentResponse
-	23, // 37: hawkr.account.DelegationService.ConfirmAuditResult:output_type -> hawkr.account.ConfirmAuditResultResponse
-	27, // 38: hawkr.account.DelegationService.RecordAuditIntentBatch:output_type -> hawkr.account.RecordAuditIntentBatchResponse
-	29, // 39: hawkr.account.DelegationService.ConfirmAuditResultBatch:output_type -> hawkr.account.ConfirmAuditResultBatchResponse
-	31, // 40: hawkr.account.DelegationService.GetSessionSummary:output_type -> hawkr.account.GetSessionSummaryResponse
-	31, // [31:41] is the sub-list for method output_type
-	21, // [21:31] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	20, // 9: hawkr.account.GetSessionSummaryResponse.data:type_name -> hawkr.account.SessionSummaryData
+	0,  // 10: hawkr.account.SessionSummaryData.target:type_name -> hawkr.account.DelegationTarget
+	1,  // 11: hawkr.account.SessionSummaryData.actor:type_name -> hawkr.account.DelegationActor
+	3,  // 12: hawkr.account.SessionSummaryData.session:type_name -> hawkr.account.OperationSessionSummary
+	15, // 13: hawkr.account.DelegationService.RedeemHandoff:input_type -> hawkr.account.RedeemHandoffRequest
+	4,  // 14: hawkr.account.DelegationService.GetCurrentSession:input_type -> hawkr.account.GetCurrentSessionRequest
+	6,  // 15: hawkr.account.DelegationService.EndSession:input_type -> hawkr.account.EndSessionRequest
+	9,  // 16: hawkr.account.DelegationService.RevokeSession:input_type -> hawkr.account.RevokeSessionRequest
+	12, // 17: hawkr.account.DelegationService.RevokeSessionsByActor:input_type -> hawkr.account.RevokeSessionsByActorRequest
+	18, // 18: hawkr.account.DelegationService.GetSessionSummary:input_type -> hawkr.account.GetSessionSummaryRequest
+	16, // 19: hawkr.account.DelegationService.RedeemHandoff:output_type -> hawkr.account.RedeemHandoffResponse
+	5,  // 20: hawkr.account.DelegationService.GetCurrentSession:output_type -> hawkr.account.GetCurrentSessionResponse
+	7,  // 21: hawkr.account.DelegationService.EndSession:output_type -> hawkr.account.EndSessionResponse
+	10, // 22: hawkr.account.DelegationService.RevokeSession:output_type -> hawkr.account.RevokeSessionResponse
+	13, // 23: hawkr.account.DelegationService.RevokeSessionsByActor:output_type -> hawkr.account.RevokeSessionsByActorResponse
+	19, // 24: hawkr.account.DelegationService.GetSessionSummary:output_type -> hawkr.account.GetSessionSummaryResponse
+	19, // [19:25] is the sub-list for method output_type
+	13, // [13:19] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_account_delegation_proto_init() }
@@ -2575,14 +1634,14 @@ func file_account_delegation_proto_init() {
 	if File_account_delegation_proto != nil {
 		return
 	}
-	file_account_delegation_proto_msgTypes[32].OneofWrappers = []any{}
+	file_account_delegation_proto_msgTypes[20].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_account_delegation_proto_rawDesc), len(file_account_delegation_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   33,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

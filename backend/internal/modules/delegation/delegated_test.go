@@ -386,7 +386,7 @@ func TestDelegatedPayloadHashBindsEveryPart(t *testing.T) {
 
 func TestEveryDenialHasAFailureCode(t *testing.T) {
 	codes := DenialCodes()
-	for d := range DenialBizCodes() {
+	for d := DenialInvalidCommand; d <= model.DenialStoreClosed; d++ {
 		c := codes[d]
 		if c == "" {
 			t.Errorf("%v 沒有 failure_reason 的代碼", d)

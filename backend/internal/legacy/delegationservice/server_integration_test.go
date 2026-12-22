@@ -178,33 +178,8 @@ func TestTheWorkspaceFromHandoffToRevoke(t *testing.T) {
 		t.Fatalf("對不到的 credential = %v", cur)
 	}
 
-	intent, err := f.client.RecordAuditIntent(ctx, connect.NewRequest(&pb.RecordAuditIntentRequest{
-		SessionId: summary.GetSessionId(), Capability: "products.write", Action: "PRODUCT_UPDATE", ResourceType: "product",
-		ResourceId: "2701445588392017", ResourceName: "梨山水蜜桃",
-		ResourceVersionBefore: "12", BeforeSnapshotJson: `{"title":"舊的"}`, IdempotencyKey: "ik-a", RequestId: "req-a",
-		CorrelationId: "corr-a", Origin: "interactive",
-	}))
-	if err != nil || intent.Msg.GetCode() != 0 || intent.Msg.GetData().GetResult() != "PENDING" {
-		t.Fatalf("intent = %v, %v", intent, err)
-	}
-	conf, err := f.client.ConfirmAuditResult(ctx, connect.NewRequest(&pb.ConfirmAuditResultRequest{
-		AuditLogId: intent.Msg.GetData().GetAuditLogId(), Result: "SUCCEEDED", ResourceVersionAfter: "13",
-		ChangedFields: []*pb.ChangedField{{Field: "title", Label: "標題", Before: "", After: "新的"}},
-	}))
-	if err != nil || conf.Msg.GetData().GetResult() != "SUCCEEDED" {
-		t.Fatalf("confirm = %v, %v", conf, err)
-	}
-	for _, capability := range []string{"PRODUCTS_WRITE", "products_write", "Products.Write", "products"} {
-		bad, err := f.client.RecordAuditIntent(ctx, connect.NewRequest(&pb.RecordAuditIntentRequest{
-			SessionId: summary.GetSessionId(), Capability: capability, Action: "PRODUCT_UPDATE", ResourceType: "product",
-			ResourceId: "2701445588392017", RequestId: "req-b", CorrelationId: "corr-b", Origin: "interactive",
-		}))
-		if err != nil || bad.Msg.GetCode() != 9260 {
-			t.Fatalf("capability %q 只收小寫的舊格式：%v, %v", capability, bad, err)
-		}
-	}
 	sum, err := f.client.GetSessionSummary(ctx, connect.NewRequest(&pb.GetSessionSummaryRequest{SessionId: summary.GetSessionId()}))
-	if err != nil || sum.Msg.GetData().GetOperationCount() != "1" ||
+	if err != nil || sum.Msg.GetData().GetOperationCount() != "0" ||
 		sum.Msg.GetData().GetAuditRetentionDays() != "730" || sum.Msg.GetData().GetFulfillmentActionCount() != "0" || sum.Msg.GetData().RevokedAt != nil ||
 		sum.Msg.GetData().GetSession().GetSessionId() != summary.GetSessionId() || sum.Msg.GetData().GetSession().GetReason().GetCode() != summary.GetReason().GetCode() {
 		t.Fatalf("摘要 = %v, %v", sum, err)
@@ -230,24 +205,9 @@ func TestErrorsKeepTheLegacyWireBehavior(t *testing.T) {
 			t.Fatalf("%s = %v, %v", id, s, err)
 		}
 	}
-	intent, err := f.client.RecordAuditIntent(ctx, connect.NewRequest(&pb.RecordAuditIntentRequest{SessionId: "abc"}))
-	if err != nil || intent.Msg.GetCode() != 9260 {
-		t.Fatalf("= %v, %v", intent, err)
-	}
-	_, err = f.client.RevokeSessionsByActor(ctx, connect.NewRequest(&pb.RevokeSessionsByActorRequest{ActorAdminId: admin}))
+	_, err := f.client.RevokeSessionsByActor(ctx, connect.NewRequest(&pb.RevokeSessionsByActorRequest{ActorAdminId: admin}))
 	if connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Fatalf("= %v", err)
-	}
-	b, err := f.client.RecordAuditIntentBatch(ctx, connect.NewRequest(&pb.RecordAuditIntentBatchRequest{}))
-	if err != nil || b.Msg.GetCode() != 9260 {
-		t.Fatalf("= %v, %v", b, err)
-	}
-	b, err = f.client.RecordAuditIntentBatch(ctx, connect.NewRequest(&pb.RecordAuditIntentBatchRequest{Items: []*pb.RecordAuditIntentRequest{
-		{SessionId: "bad", ResourceId: "1"}, {SessionId: "999999999", ResourceId: "2"},
-	}}))
-	if err != nil || b.Msg.GetCode() != 0 || len(b.Msg.GetResults()) != 2 || b.Msg.GetResults()[0].GetBizCode() != 9260 ||
-		b.Msg.GetResults()[1].GetBizCode() != 9277 || b.Msg.GetResults()[1].GetResourceId() != "2" {
-		t.Fatalf("逐項 = %v, %v", b, err)
 	}
 }
 

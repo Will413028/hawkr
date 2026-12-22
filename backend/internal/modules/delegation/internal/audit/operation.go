@@ -29,7 +29,7 @@ func (m *Module) recordOperation(ctx context.Context, in model.OperationAuditInp
 		return err
 	}
 	now := m.d.Now()
-	s, err := m.d.Session.SessionForAudit(ctx, model.AuditSessionInput{ID: in.SessionID, Origin: model.AuditInteractive, Now: now})
+	s, err := m.d.Session.SessionForAudit(ctx, model.AuditSessionInput{ID: in.SessionID, Now: now})
 	if err != nil {
 		return err
 	}

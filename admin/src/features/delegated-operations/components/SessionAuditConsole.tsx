@@ -217,7 +217,7 @@ export default function SessionAuditConsole({
 
 			<p className="adm-audit-summary-note">
 				這兩個計數只含<strong>已成功</strong>
-				的紀錄；失敗與結果未確認不計入，見下方「操作結果」。
+				的紀錄；失敗不計入，見下方「操作結果」。
 			</p>
 
 			{report && session && (
@@ -251,20 +251,14 @@ export default function SessionAuditConsole({
 							<strong>
 								{failedCount === null
 									? `成功 ${report.operationCount} 項（失敗筆數讀取中）`
-									: `成功 ${report.operationCount} · 失敗 ${failedCount} · 結果未確認 ${report.pendingAuditCount}（共 ${report.operationCount + failedCount + report.pendingAuditCount} 筆紀錄）`}
+									: `成功 ${report.operationCount} · 失敗 ${failedCount}（共 ${report.operationCount + failedCount} 筆紀錄）`}
 							</strong>
 						</li>
 						<li>
 							<MaterialSymbol name="verified_user" />
 							<span>稽核狀態</span>
 
-							<strong
-								className={
-									report.pendingAuditCount > 0 ? "is-pending" : undefined
-								}
-							>
-								{auditConfirmationText(report, failedCount)}
-							</strong>
+							<strong>{auditConfirmationText(report, failedCount)}</strong>
 						</li>
 						<li>
 							<MaterialSymbol name="assignment" />
@@ -518,7 +512,7 @@ export default function SessionAuditConsole({
 							{(page - 1) * PAGE_SIZE + records.length} 筆，
 							{hasFilters
 								? `符合篩選條件的共 ${total} 筆`
-								: `共 ${total} 筆紀錄（含成功、失敗與結果未確認）`}
+								: `共 ${total} 筆紀錄（含成功與失敗）`}
 						</span>
 						<div>
 							<Button

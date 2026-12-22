@@ -234,23 +234,17 @@
     },
     "AuditResult": {
       "AUDIT_RESULT_FAILED": "失敗",
-      "AUDIT_RESULT_PENDING": "結果未確認",
       "AUDIT_RESULT_REPLAYED": "重送（重播）",
       "AUDIT_RESULT_SUCCEEDED": "成功",
       "diff_summary_empty": {
         "AUDIT_RESULT_FAILED": "未寫入",
-        "AUDIT_RESULT_PENDING": "結果未確認",
         "AUDIT_RESULT_REPLAYED": "無欄位差異",
         "AUDIT_RESULT_SUCCEEDED": "無欄位差異"
       },
       "no_diff_notice": {
         "AUDIT_RESULT_FAILED": "這次操作未寫入，因此沒有欄位差異。",
-        "AUDIT_RESULT_PENDING": "結果尚未確認，這一筆沒有已確認的欄位差異。",
         "AUDIT_RESULT_REPLAYED": "這次操作沒有產生欄位差異。",
         "AUDIT_RESULT_SUCCEEDED": "這次操作沒有產生欄位差異。"
-      },
-      "pending_notice": {
-        "AUDIT_RESULT_PENDING": "尚未收到結果確認，這一筆不計入成功數。"
       }
     },
     "Capability": {

@@ -27,7 +27,6 @@ import {
 	delegationAuditResult,
 	delegationAuditResultDiffSummaryEmpty,
 	delegationAuditResultNoDiffNotice,
-	delegationAuditResultPendingNotice,
 	delegationCapability,
 	delegationDelegationReason,
 	delegationDelegationStatus,
@@ -176,10 +175,6 @@ export function auditNoDiffNoticeText(value: AuditResult): string {
 
 export function auditDiffSummaryEmptyText(value: AuditResult): string {
 	return staffTextOrUnknown(delegationAuditResultDiffSummaryEmpty(value));
-}
-
-export function auditPendingNoticeText(value: AuditResult): string | undefined {
-	return staffTextOrUndefined(delegationAuditResultPendingNotice(value));
 }
 
 export function riskBadgeText(value: RiskLevel): string | undefined {

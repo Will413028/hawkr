@@ -326,7 +326,6 @@ type AuditResult int32
 
 const (
 	AuditResult_AUDIT_RESULT_UNSPECIFIED AuditResult = 0
-	AuditResult_AUDIT_RESULT_PENDING     AuditResult = 1
 	AuditResult_AUDIT_RESULT_SUCCEEDED   AuditResult = 2
 	AuditResult_AUDIT_RESULT_FAILED      AuditResult = 3
 	AuditResult_AUDIT_RESULT_REPLAYED    AuditResult = 4
@@ -336,14 +335,12 @@ const (
 var (
 	AuditResult_name = map[int32]string{
 		0: "AUDIT_RESULT_UNSPECIFIED",
-		1: "AUDIT_RESULT_PENDING",
 		2: "AUDIT_RESULT_SUCCEEDED",
 		3: "AUDIT_RESULT_FAILED",
 		4: "AUDIT_RESULT_REPLAYED",
 	}
 	AuditResult_value = map[string]int32{
 		"AUDIT_RESULT_UNSPECIFIED": 0,
-		"AUDIT_RESULT_PENDING":     1,
 		"AUDIT_RESULT_SUCCEEDED":   2,
 		"AUDIT_RESULT_FAILED":      3,
 		"AUDIT_RESULT_REPLAYED":    4,
@@ -539,13 +536,12 @@ const file_hawkr_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\x16RISK_LEVEL_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eRISK_LEVEL_LOW\x10\x01\x12\x15\n" +
 	"\x11RISK_LEVEL_MEDIUM\x10\x02\x12\x13\n" +
-	"\x0fRISK_LEVEL_HIGH\x10\x03*\x95\x01\n" +
+	"\x0fRISK_LEVEL_HIGH\x10\x03*\x97\x01\n" +
 	"\vAuditResult\x12\x1c\n" +
-	"\x18AUDIT_RESULT_UNSPECIFIED\x10\x00\x12\x18\n" +
-	"\x14AUDIT_RESULT_PENDING\x10\x01\x12\x1a\n" +
+	"\x18AUDIT_RESULT_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16AUDIT_RESULT_SUCCEEDED\x10\x02\x12\x17\n" +
 	"\x13AUDIT_RESULT_FAILED\x10\x03\x12\x19\n" +
-	"\x15AUDIT_RESULT_REPLAYED\x10\x04*\xb1\x01\n" +
+	"\x15AUDIT_RESULT_REPLAYED\x10\x04\"\x04\b\x01\x10\x01*\x14AUDIT_RESULT_PENDING*\xb1\x01\n" +
 	"\x10DelegationReason\x12!\n" +
 	"\x1dDELEGATION_REASON_UNSPECIFIED\x10\x00\x12$\n" +
 	" DELEGATION_REASON_SELLER_REQUEST\x10\x01\x12*\n" +

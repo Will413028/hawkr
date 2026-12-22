@@ -64,31 +64,6 @@ service DelegationService {
     //    因此不收 idempotency_key。
     rpc RevokeSessionsByActor (RevokeSessionsByActorRequest) returns (RevokeSessionsByActorResponse);
 
-    // 兩階段稽核的第一階段：在**任何** domain write 之前寫入 PENDING 稽核列。
-    // 寫入失敗即 fail-closed，呼叫方不得進行 domain write。
-    rpc RecordAuditIntent (RecordAuditIntentRequest) returns (RecordAuditIntentResponse);
-
-    // 兩階段稽核的第二階段：把 PENDING 更新為 SUCCEEDED / FAILED，
-    // 並在同一個交易內寫入 outbox 列（Outbox 保 MQ 必發，§22 例外 2）。
-    // 呼叫方必須同步有限重試 3 次（指數退避，總計 < 2 秒）；仍失敗才留 PENDING。
-    rpc ConfirmAuditResult (ConfirmAuditResultRequest) returns (ConfirmAuditResultResponse);
-
-    // 上兩支的批次版，供 §7.2.8 的批次端點使用。
-    // **語意完全等同於「呼叫 N 次單筆版」**，差別只在跳數與交易邊界：
-    //    仍然寫 N 列稽核、仍然逐項 idempotency_key、仍然逐項回 audit_log_id。
-    //    存在的理由是「Gateway 的跳數不得與 items 筆數成正比」（§7.2.8）。
-    // RecordAuditIntentBatch 是**逐項成敗**：某一項寫不進去只讓該項以 9279 收尾，
-    //    其餘照跑（§7.2.8 讀法 6）。實作必須逐項 SAVEPOINT —— PostgreSQL 交易內
-    //    任一句 SQL 失敗即整個交易 aborted（25P02），不設 SAVEPOINT 做不到部分成功。
-    rpc RecordAuditIntentBatch (RecordAuditIntentBatchRequest)
-        returns (RecordAuditIntentBatchResponse);
-
-    // ConfirmAuditResultBatch 相反，是 **all-or-nothing**：N 列 UPDATE 與 N′ 列 outbox
-    //    INSERT 在同一個交易內，失敗即 N 列一起停在 PENDING（寬度分析見 §7.3.3 視窗 A）。
-    //    重試次數與退避沿用單筆版的裁決，每次的 deadline 與總預算另有參數（§8.5.1 (B)）。
-    rpc ConfirmAuditResultBatch (ConfirmAuditResultBatchRequest)
-        returns (ConfirmAuditResultBatchResponse);
-
     // 結束摘要（UI 的「結束本次代行？」modal）。唯讀。
     // fulfillment_action_count / finance_action_count 結構上恆為 "0"。
     // **兩支 HTTP 端點共用這一支 RPC，差別只在 session_id 從哪裡來**（§6.1.11）：
@@ -146,13 +121,6 @@ message OperationSessionSummary {
     string status = 10;                          // active | expired | revoked（小寫）
     // §4 數字對外 string 的例外（值域安全）：前端以 Number.isSafeInteger 驗證。
     int64 revision = 11;
-}
-
-message ChangedField {
-    string field = 1;      // 程式欄位名
-    string label = 2;      // 中文顯示名（UI 三欄表的第一欄）
-    string before = 3;     // 已遮罩／已 allow-list 的顯示值
-    string after = 4;
 }
 
 // ==================== Preflight ====================
@@ -269,107 +237,6 @@ message RedeemHandoffData {
     OperationSessionSummary session = 2;
 }
 
-// ==================== RecordAuditIntent ====================
-
-message RecordAuditIntentRequest {
-    string session_id = 1;
-    string capability = 2;
-    string action = 3;                       // DelegationAuditAction Value
-    string resource_type = 4;
-    string resource_id = 5;                  // 建立類操作時為空字串（confirm 階段補寫）
-    string resource_name = 6;
-    reserved 7;
-    reserved "operation_reason";
-    string resource_version_before = 8;
-    string before_snapshot_json = 9;         // allow-list 後的 JSON 字串；禁 token/PII
-    // GET 類（PII 揭露）刻意不去重，此欄留空；稽核表的唯一索引是
-    //    partial WHERE idempotency_key IS NOT NULL。
-    string idempotency_key = 10;
-    string request_id = 11;
-    string correlation_id = 12;
-    reserved 13;
-    reserved "client_ip";
-    string user_agent = 14;
-    // 請求 payload 的 SHA-256（allow-list 後）。GET 類無 payload 時留空；
-    // 有 payload 時必填 —— 「同一把 key 配不同 payload」只能靠它判定。
-    string payload_hash = 15;
-    reserved 16;
-    reserved "notify_seller";
-    // interactive | scheduled。排程觸發的發布走 scheduled，
-    // §7.6 的排程授權模型依賴本欄區分兩者。
-    string origin = 17;
-}
-
-message RecordAuditIntentResponse {
-    int32 code = 1;
-    string message = 2;
-    RecordAuditIntentData data = 3;
-}
-
-message RecordAuditIntentData {
-    string audit_log_id = 1;
-    // 同 idempotency_key 重放時為 true，呼叫方據此決定是否重跑 domain write。
-    bool replayed = 2;
-    string result = 3;                       // 重放時回既有列的 result
-}
-
-// ==================== ConfirmAuditResult ====================
-
-message ConfirmAuditResultRequest {
-    string audit_log_id = 1;
-    string result = 2;                       // SUCCEEDED | FAILED
-    int32 biz_code = 3;
-    string resource_id = 4;                  // 建立類操作在此補上（可更新白名單內）
-    string resource_version_after = 5;
-    string after_snapshot_json = 6;          // allow-list 後的 JSON 字串
-    repeated ChangedField changed_fields = 7;
-}
-
-message ConfirmAuditResultResponse {
-    int32 code = 1;
-    string message = 2;
-    ConfirmAuditResultData data = 3;
-}
-
-message ConfirmAuditResultData {
-    string audit_log_id = 1;
-    string result = 2;
-}
-
-// ==================== 批次版（§7.2.8） ====================
-
-message RecordAuditIntentBatchRequest {
-    // 1–50 筆。逐項欄位語意與單筆版**完全相同**，不另立一套。
-    repeated RecordAuditIntentRequest items = 1;
-}
-
-message RecordAuditIntentItemResult {
-    string resource_id = 1;          // 與請求同序對位用；建立類為空字串時以序位對位
-    bool ok = 2;
-    int32 biz_code = 3;              // 失敗時為 9279（沿用 §4.1 例外 2）
-    RecordAuditIntentData data = 4;  // ok=true 時帶 audit_log_id／replayed／result
-}
-
-message RecordAuditIntentBatchResponse {
-    int32 code = 1;
-    string message = 2;
-    repeated RecordAuditIntentItemResult results = 3;   // 與 items 同序、同長度
-}
-
-message ConfirmAuditResultBatchRequest {
-    // 1–50 筆。只放**已成功寫入 intent** 的項；intent 階段就失敗的項不進來
-    //    （它們的稽核列已是終態 FAILED，再 confirm 一次是 no-op 但語意混淆）。
-    repeated ConfirmAuditResultRequest items = 1;
-}
-
-message ConfirmAuditResultBatchResponse {
-    int32 code = 1;
-    string message = 2;
-    // all-or-nothing：本欄要嘛是完整的 N 筆回音，要嘛整支 RPC 失敗而 N 列全停在 PENDING。
-    //    這裡**不存在**「部分 confirm 成功」的狀態。
-    repeated ConfirmAuditResultData results = 3;
-}
-
 // ==================== ListAuditLogs ====================
 
 // ==================== GetSessionSummary ====================
@@ -395,7 +262,8 @@ message SessionSummaryData {
     string status = 8;                       // active | expired | revoked
     string operation_count = 9;
     string risk_operation_count = 10;        // risk_level=high 的筆數
-    string pending_audit_count = 11;         // result=PENDING 的筆數
+    reserved 11;
+    reserved "pending_audit_count";
     reserved 12;
     reserved "notified_seller";
     // 以下兩者結構上恆為 "0"；非零 = 三層鎖定被打穿，P0 事故訊號。

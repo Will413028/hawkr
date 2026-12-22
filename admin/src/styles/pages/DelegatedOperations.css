@@ -1020,10 +1020,6 @@
 	font-weight: 600;
 }
 
-.adm-audit-close-rows li > strong.is-pending {
-	color: var(--admin-warning);
-}
-
 .adm-audit-safety {
 	display: flex;
 	align-items: center;
@@ -1225,11 +1221,6 @@
 .adm-audit-result--failed {
 	background: var(--admin-danger-soft);
 	color: var(--admin-danger);
-}
-
-.adm-audit-result--pending {
-	background: var(--admin-control);
-	color: var(--admin-body);
 }
 
 .adm-audit-risk {

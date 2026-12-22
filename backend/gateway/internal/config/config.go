@@ -43,23 +43,8 @@ type Config struct {
 }
 
 type DelegationConfig struct {
-	GrpcDeadlinePreflightMs    int
-	GrpcDeadlineCreateMs       int
-	GrpcDeadlineCurrentMs      int
-	GrpcDeadlineStoreStateMs   int
-	GrpcDeadlineDomainReadMs   int
-	GrpcDeadlineAuditIntentMs  int
-	GrpcDeadlineAuditConfirmMs int
-	GrpcDeadlineDomainWriteMs  int
-
-	GrpcDeadlineBatchDomainReadMs   int
-	GrpcDeadlineBatchAuditIntentMs  int
-	GrpcDeadlineBatchDomainWriteMs  int
-	GrpcDeadlineBatchAuditConfirmMs int
-
-	AuditConfirmTotalBudgetMs int
-
-	AuditConfirmBatchTotalBudgetMs int
+	GrpcDeadlineCreateMs  int
+	GrpcDeadlineCurrentMs int
 }
 
 type DocsConfig struct {
@@ -98,22 +83,8 @@ func Load() (*Config, error) {
 		OriginAuthCISecret:   os.Getenv("ORIGIN_AUTH_CI_SECRET"),
 
 		Delegation: DelegationConfig{
-			GrpcDeadlinePreflightMs:    pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_PREFLIGHT_MS", 3000),
-			GrpcDeadlineCreateMs:       pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_CREATE_MS", 2000),
-			GrpcDeadlineCurrentMs:      pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_CURRENT_MS", 800),
-			GrpcDeadlineStoreStateMs:   pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_STORE_STATE_MS", 800),
-			GrpcDeadlineDomainReadMs:   pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_DOMAIN_READ_MS", 800),
-			GrpcDeadlineAuditIntentMs:  pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_AUDIT_INTENT_MS", 800),
-			GrpcDeadlineAuditConfirmMs: pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_AUDIT_CONFIRM_MS", 400),
-			GrpcDeadlineDomainWriteMs:  pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_DOMAIN_WRITE_MS", 4000),
-
-			GrpcDeadlineBatchDomainReadMs:   pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_BATCH_DOMAIN_READ_MS", 3000),
-			GrpcDeadlineBatchAuditIntentMs:  pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_BATCH_AUDIT_INTENT_MS", 4000),
-			GrpcDeadlineBatchDomainWriteMs:  pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_BATCH_DOMAIN_WRITE_MS", 20000),
-			GrpcDeadlineBatchAuditConfirmMs: pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_BATCH_AUDIT_CONFIRM_MS", 3000),
-
-			AuditConfirmTotalBudgetMs:      pkgconfig.GetEnvAsIntOrDefault("DELEGATION_AUDIT_CONFIRM_TOTAL_BUDGET_MS", 2000),
-			AuditConfirmBatchTotalBudgetMs: pkgconfig.GetEnvAsIntOrDefault("DELEGATION_AUDIT_CONFIRM_BATCH_TOTAL_BUDGET_MS", 10000),
+			GrpcDeadlineCreateMs:  pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_CREATE_MS", 2000),
+			GrpcDeadlineCurrentMs: pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_CURRENT_MS", 800),
 		},
 
 		Docs: DocsConfig{
@@ -146,30 +117,5 @@ func (c *Config) Validate() error {
 	if c.MediaBaseURL == "" {
 		return fmt.Errorf("missing required config: MEDIA_BASE_URL")
 	}
-	return c.validateDelegation()
-}
-
-const (
-	delegationSingleWriteBudgetMs = 12000
-	delegationBatchWriteBudgetMs  = 50000
-)
-
-func (c *Config) validateDelegation() error {
-	d := &c.Delegation
-
-	single := d.GrpcDeadlineCurrentMs + d.GrpcDeadlineStoreStateMs + d.GrpcDeadlineDomainReadMs +
-		d.GrpcDeadlineAuditIntentMs + d.GrpcDeadlineDomainWriteMs + d.AuditConfirmTotalBudgetMs
-	if single > delegationSingleWriteBudgetMs {
-		return fmt.Errorf("single-item delegated write budget is %dms, must be <= %dms (gateway handler budget, §7.3.1)",
-			single, delegationSingleWriteBudgetMs)
-	}
-
-	batch := d.GrpcDeadlineCurrentMs + d.GrpcDeadlineStoreStateMs + d.GrpcDeadlineBatchDomainReadMs +
-		d.GrpcDeadlineBatchAuditIntentMs + d.GrpcDeadlineBatchDomainWriteMs + d.AuditConfirmBatchTotalBudgetMs
-	if batch > delegationBatchWriteBudgetMs {
-		return fmt.Errorf("batch delegated write budget is %dms, must be <= %dms (gateway handler budget, §7.3.1)",
-			batch, delegationBatchWriteBudgetMs)
-	}
-
 	return nil
 }

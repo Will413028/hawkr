@@ -34,46 +34,11 @@ func underAnyPrefix(path string, prefixes []string) bool {
 
 var adminPrefix = APIV1Path + AdminPath
 
-var delegatedPathForbiddenWords = []string{
-	"shipment", "fulfillment", "payment", "payout", "grant",
-	"refund", "bank", "identity", "certification",
-}
-
 var adminNoAuthWhitelist = []string{
 	"GET " + adminPrefix + "/delegated-operations/current",
 	"DELETE " + adminPrefix + "/delegated-operations/current",
 	"GET " + adminPrefix + "/delegated-operations/current/summary",
 	"POST " + adminPrefix + "/delegated-operations/handoff/redeem",
-	"GET " + adminPrefix + "/sellers/:store_id/storefront",
-	"PATCH " + adminPrefix + "/sellers/:store_id/storefront",
-	"POST " + adminPrefix + "/sellers/:store_id/storefront/logo",
-	"POST " + adminPrefix + "/sellers/:store_id/storefront/cover",
-	"GET " + adminPrefix + "/sellers/:store_id/orders",
-	"GET " + adminPrefix + "/sellers/:store_id/orders/:order_no",
-	"GET " + adminPrefix + "/sellers/:store_id/orders/:order_no/recipient-contact",
-}
-
-func checkAdminCapabilityDeclared(routes []authz.RegisteredAdminRoute) []string {
-	var problems []string
-	for _, rr := range routes {
-		if rr.Cap == "" {
-			problems = append(problems, "代行路由未宣告 capability（宣告＝掛載合一）: "+rr.Method+" "+rr.Path)
-		}
-	}
-	return problems
-}
-
-func checkAdminPathForbiddenWords(routes []authz.RegisteredAdminRoute) []string {
-	var problems []string
-	for _, rr := range routes {
-		for _, word := range delegatedPathForbiddenWords {
-			if strings.Contains(rr.Path, word) {
-				problems = append(problems,
-					"代行路由路徑命中履約／金流禁字 \""+word+"\"（三層鎖定的層 2）: "+rr.Method+" "+rr.Path)
-			}
-		}
-	}
-	return problems
 }
 
 func checkAdminNoWildcard(routes []gin.RouteInfo) []string {
@@ -149,24 +114,9 @@ func assertRouteCoverage(r *gin.Engine) {
 		}
 	}
 
-	adminRoutes := authz.RegisteredAdmin()
-	problems = append(problems, checkAdminCapabilityDeclared(adminRoutes)...)
-	problems = append(problems, checkAdminPathForbiddenWords(adminRoutes)...)
-
 	problems = append(problems, checkAdminNoWildcard(routes)...)
 
 	problems = append(problems, checkAdminNoAuthWhitelist(routeSet, registeredAdminNoAuth(), adminNoAuthWhitelist)...)
-
-	noAuthSet := make(map[string]struct{})
-	for _, k := range registeredAdminNoAuth() {
-		noAuthSet[k] = struct{}{}
-	}
-	for _, rr := range adminRoutes {
-		if _, ok := noAuthSet[rr.Method+" "+rr.Path]; !ok {
-			problems = append(problems,
-				"代行資源路由未掛在 credential-only 群組（www host 會拿到 9261）: "+rr.Method+" "+rr.Path)
-		}
-	}
 
 	if len(problems) > 0 {
 		panic("route capability assertion failed (46 §3.8 / 56 §8.1.2):\n  " + strings.Join(problems, "\n  "))

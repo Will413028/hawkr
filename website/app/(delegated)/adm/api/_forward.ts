@@ -34,8 +34,6 @@ const NUMERIC_ID_PATTERN = /^\d{1,19}$/;
 const POST_ID_PATTERN =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-const ORDER_NO_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
-
 const STAGED_TOKEN_PATTERN = /^[A-Za-z0-9._~-]{1,1024}$/;
 
 const SECURE_UPLOAD_TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
@@ -56,10 +54,6 @@ export function numericSegment(value: string): string {
 
 export function postIdSegment(value: string): string {
 	return segment(value, POST_ID_PATTERN);
-}
-
-export function orderNoSegment(value: string): string {
-	return segment(value, ORDER_NO_PATTERN);
 }
 
 export function stagedTokenSegment(value: string): string {
@@ -94,8 +88,6 @@ export interface DelegatedForwardSpec {
 	path: string;
 
 	timeout: DelegatedUpstreamTimeout;
-
-	query?: readonly string[];
 }
 
 function respond(result: DelegatedUpstreamResult): Response {
@@ -144,6 +136,20 @@ function buildQuery(request: Request, allowed: readonly string[]): string {
 	return query === "" ? "" : `?${query}`;
 }
 
+export function refuseDelegatedWrite(request: Request): Response {
+	try {
+		assertDelegatedBrowserRequest(request);
+		if (!readOperationCredential(request)) {
+			throw new DelegatedRequestRejectedError("CREDENTIAL_MISSING", 401);
+		}
+		readIdempotencyKey(request);
+	} catch (error) {
+		if (error instanceof DelegatedRequestRejectedError) return rejection(error);
+		throw error;
+	}
+	return delegatedJson({ code: 503 }, 503);
+}
+
 export async function forwardDelegated(
 	request: Request,
 
@@ -152,7 +158,6 @@ export async function forwardDelegated(
 	let spec: DelegatedForwardSpec;
 	let credential: string | null;
 	let idempotencyKey: string | null;
-	let query: string;
 	let json: unknown;
 	try {
 		spec = typeof source === "function" ? source() : source;
@@ -162,7 +167,7 @@ export async function forwardDelegated(
 			throw new DelegatedRequestRejectedError("CREDENTIAL_MISSING", 401);
 		}
 		idempotencyKey = readIdempotencyKey(request);
-		query = buildQuery(request, spec.query ?? []);
+		buildQuery(request, []);
 		json = spec.method === "GET" ? undefined : await readJsonBody(request);
 	} catch (error) {
 		if (error instanceof DelegatedRequestRejectedError) return rejection(error);
@@ -173,7 +178,7 @@ export async function forwardDelegated(
 		return respond(
 			await callDelegatedUpstream({
 				method: spec.method,
-				path: `${spec.path}${query}`,
+				path: spec.path,
 				timeout: spec.timeout,
 				credential,
 				idempotencyKey,

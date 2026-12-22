@@ -194,19 +194,18 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 		}
 		var (
 			result, capability, resourceType, resourceID, name string
-			key                                                *string
 			confirmed                                          bool
 			after                                              *int64
 			id                                                 uuid.UUID
 		)
-		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, capability, resource_type, resource_id, resource_name, idempotency_key,
+		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, capability, resource_type, resource_id, resource_name,
 			confirmed_at IS NOT NULL, resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
-			Scan(&id, &result, &capability, &resourceType, &resourceID, &name, &key, &confirmed, &after); err != nil {
+			Scan(&id, &result, &capability, &resourceType, &resourceID, &name, &confirmed, &after); err != nil {
 			t.Fatal(err)
 		}
 		if result != "SUCCEEDED" || capability != w.capability || resourceType != "PRODUCT" || resourceID != created.Product.ID.String() || name != w.name ||
-			!confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Product.Version || key != nil {
-			t.Fatalf("%s 的稽核列 = %s %s %s %s %q confirmed=%v id=%s after=%v key=%v", w.action, result, capability, resourceType, resourceID, name, confirmed, id, after, key)
+			!confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Product.Version {
+			t.Fatalf("%s 的稽核列 = %s %s %s %s %q confirmed=%v id=%s after=%v", w.action, result, capability, resourceType, resourceID, name, confirmed, id, after)
 		}
 	}
 	if f.resultRows(t, sid, "FAILED") != 0 {
@@ -274,7 +273,7 @@ func TestBatchUnpublishConflictWritesNothingAndTheRetryRecordsOneRow(t *testing.
 		t.Fatalf("被拒絕的批次留下 SUCCEEDED 的批次列")
 	}
 	row := f.failedRow(t, sid, "PRODUCT_BATCH_UNPUBLISH")
-	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.key != nil || row.capability != "PRODUCTS_PUBLISH" {
+	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.capability != "PRODUCTS_PUBLISH" {
 		t.Fatalf("FAILED 列 = %+v", row)
 	}
 	if _, err := f.batchUnpublish(call, op, versioned(a, b, c3)); err != nil {

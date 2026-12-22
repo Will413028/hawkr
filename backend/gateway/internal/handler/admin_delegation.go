@@ -15,7 +15,6 @@ import (
 
 const (
 	HeaderOperationCredential = "X-HK-Operation-Session"
-	headerIdempotencyKey      = "Idempotency-Key"
 )
 
 var (

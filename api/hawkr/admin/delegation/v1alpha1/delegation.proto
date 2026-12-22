@@ -139,7 +139,8 @@ message SessionSummary {
   int32 duration_seconds = 2;
   int32 operation_count = 3;
   int32 risk_operation_count = 4;
-  int32 pending_audit_count = 5;
+  reserved 5;
+  reserved "pending_audit_count";
   int32 fulfillment_action_count = 6;
   int32 finance_action_count = 7;
   int32 audit_retention_days = 8;

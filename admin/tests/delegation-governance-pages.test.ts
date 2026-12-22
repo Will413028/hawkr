@@ -291,7 +291,6 @@ test("單一工作階段稽核：摘要、失敗筆數與列表各打自己的�
 						durationSeconds: 327,
 						operationCount: 2,
 						riskOperationCount: 1,
-						pendingAuditCount: 0,
 						auditRetentionDays: 730,
 					},
 				};

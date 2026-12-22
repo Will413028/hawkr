@@ -665,8 +665,6 @@ func (t Text) DelegationAuditResourceType(v string) (string, bool) {
 
 func (t Text) DelegationAuditResult(v string) (string, bool) {
 	switch v {
-	case "PENDING":
-		return "結果未確認", true
 	case "SUCCEEDED":
 		return "成功", true
 	case "FAILED":
@@ -679,8 +677,6 @@ func (t Text) DelegationAuditResult(v string) (string, bool) {
 
 func (t Text) DelegationAuditResultDiffSummaryEmpty(v string) (string, bool) {
 	switch v {
-	case "PENDING":
-		return "結果未確認", true
 	case "SUCCEEDED":
 		return "無欄位差異", true
 	case "FAILED":
@@ -693,22 +689,12 @@ func (t Text) DelegationAuditResultDiffSummaryEmpty(v string) (string, bool) {
 
 func (t Text) DelegationAuditResultNoDiffNotice(v string) (string, bool) {
 	switch v {
-	case "PENDING":
-		return "結果尚未確認，這一筆沒有已確認的欄位差異。", true
 	case "SUCCEEDED":
 		return "這次操作沒有產生欄位差異。", true
 	case "FAILED":
 		return "這次操作未寫入，因此沒有欄位差異。", true
 	case "REPLAYED":
 		return "這次操作沒有產生欄位差異。", true
-	}
-	return "", false
-}
-
-func (t Text) DelegationAuditResultPendingNotice(v string) (string, bool) {
-	switch v {
-	case "PENDING":
-		return "尚未收到結果確認，這一筆不計入成功數。", true
 	}
 	return "", false
 }

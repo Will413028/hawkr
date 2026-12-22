@@ -171,18 +171,14 @@ export type UiTextKey =
 	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_PRODUCT"
 	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_STOREFRONT"
 	| "delegation.AuditResult.AUDIT_RESULT_FAILED"
-	| "delegation.AuditResult.AUDIT_RESULT_PENDING"
 	| "delegation.AuditResult.AUDIT_RESULT_REPLAYED"
 	| "delegation.AuditResult.AUDIT_RESULT_SUCCEEDED"
 	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_FAILED"
-	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_PENDING"
 	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_REPLAYED"
 	| "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_SUCCEEDED"
 	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_FAILED"
-	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_PENDING"
 	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_REPLAYED"
 	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_SUCCEEDED"
-	| "delegation.AuditResult.pending_notice.AUDIT_RESULT_PENDING"
 	| "delegation.Capability.CAPABILITY_MEDIA_UPLOAD"
 	| "delegation.Capability.CAPABILITY_ORDERS_READ"
 	| "delegation.Capability.CAPABILITY_POSTS_PUBLISH"
@@ -912,7 +908,6 @@ export function delegationAuditResourceType(v: AuditResourceType): UiMessage | u
 }
 
 const DELEGATION_AUDIT_RESULT: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "delegation.AuditResult.AUDIT_RESULT_PENDING",
 	2: "delegation.AuditResult.AUDIT_RESULT_SUCCEEDED",
 	3: "delegation.AuditResult.AUDIT_RESULT_FAILED",
 	4: "delegation.AuditResult.AUDIT_RESULT_REPLAYED",
@@ -925,7 +920,6 @@ export function delegationAuditResult(v: AuditResult): UiMessage | undefined {
 }
 
 const DELEGATION_AUDIT_RESULT_DIFF_SUMMARY_EMPTY: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_PENDING",
 	2: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_SUCCEEDED",
 	3: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_FAILED",
 	4: "delegation.AuditResult.diff_summary_empty.AUDIT_RESULT_REPLAYED",
@@ -938,7 +932,6 @@ export function delegationAuditResultDiffSummaryEmpty(v: AuditResult): UiMessage
 }
 
 const DELEGATION_AUDIT_RESULT_NO_DIFF_NOTICE: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_PENDING",
 	2: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_SUCCEEDED",
 	3: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_FAILED",
 	4: "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_REPLAYED",
@@ -946,16 +939,6 @@ const DELEGATION_AUDIT_RESULT_NO_DIFF_NOTICE: Readonly<Partial<Record<number, Ui
 
 export function delegationAuditResultNoDiffNotice(v: AuditResult): UiMessage | undefined {
 	const key = DELEGATION_AUDIT_RESULT_NO_DIFF_NOTICE[v];
-	if (key === undefined) return undefined;
-	return { key };
-}
-
-const DELEGATION_AUDIT_RESULT_PENDING_NOTICE: Readonly<Partial<Record<number, UiTextKey>>> = {
-	1: "delegation.AuditResult.pending_notice.AUDIT_RESULT_PENDING",
-};
-
-export function delegationAuditResultPendingNotice(v: AuditResult): UiMessage | undefined {
-	const key = DELEGATION_AUDIT_RESULT_PENDING_NOTICE[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

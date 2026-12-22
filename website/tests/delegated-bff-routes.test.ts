@@ -36,22 +36,16 @@ const ROUTES: RouteCase[] = [
 		bff: "/adm/api/session/summary",
 		gateway: "/admin/delegated-operations/current/summary",
 	},
+];
 
-	{
-		module: "storefront/[storeId]",
-		method: "GET",
-		handler: "GET",
-		params: { storeId: "4" },
-		bff: "/adm/api/storefront/4",
-		gateway: "/admin/sellers/4/storefront",
-	},
+const REFUSED_WRITES: RouteCase[] = [
 	{
 		module: "storefront/[storeId]",
 		method: "PATCH",
 		handler: "PATCH",
 		params: { storeId: "4" },
 		bff: "/adm/api/storefront/4",
-		gateway: "/admin/sellers/4/storefront",
+		gateway: "",
 	},
 	{
 		module: "storefront/[storeId]/logo",
@@ -59,7 +53,7 @@ const ROUTES: RouteCase[] = [
 		handler: "POST",
 		params: { storeId: "4" },
 		bff: "/adm/api/storefront/4/logo",
-		gateway: "/admin/sellers/4/storefront/logo",
+		gateway: "",
 	},
 	{
 		module: "storefront/[storeId]/cover",
@@ -67,32 +61,7 @@ const ROUTES: RouteCase[] = [
 		handler: "POST",
 		params: { storeId: "4" },
 		bff: "/adm/api/storefront/4/cover",
-		gateway: "/admin/sellers/4/storefront/cover",
-	},
-
-	{
-		module: "orders/[storeId]",
-		method: "GET",
-		handler: "GET",
-		params: { storeId: "4" },
-		bff: "/adm/api/orders/4",
-		gateway: "/admin/sellers/4/orders",
-	},
-	{
-		module: "orders/[storeId]/[orderNo]",
-		method: "GET",
-		handler: "GET",
-		params: { storeId: "4", orderNo: "HK260728001" },
-		bff: "/adm/api/orders/4/HK260728001",
-		gateway: "/admin/sellers/4/orders/HK260728001",
-	},
-	{
-		module: "orders/[storeId]/[orderNo]/recipient-contact",
-		method: "GET",
-		handler: "GET",
-		params: { storeId: "4", orderNo: "HK260728001" },
-		bff: "/adm/api/orders/4/HK260728001/recipient-contact",
-		gateway: "/admin/sellers/4/orders/HK260728001/recipient-contact",
+		gateway: "",
 	},
 ];
 
@@ -199,7 +168,7 @@ test("每一支 BFF 都轉到它自己那一條 gateway 路徑（禁 catch-all �
 });
 
 test("沒有 credential cookie：401 且一次都不打 gateway", async () => {
-	for (const route of ROUTES) {
+	for (const route of [...ROUTES, ...REFUSED_WRITES]) {
 		const handler = await loadHandler(route);
 		const fetchStub = stubFetch(() => {
 			throw new Error(`${route.bff} 在沒有 credential 時打了 gateway`);
@@ -219,9 +188,12 @@ test("沒有 credential cookie：401 且一次都不打 gateway", async () => {
 });
 
 test("非 GET 缺 X-Requested-With 或 Origin 不符：403，且不打 gateway", async () => {
-	const mutations = ROUTES.filter((route) => route.method !== "GET");
-	assert.ok(mutations.length >= 3, "mutation 路由數不對，這張表可能被改壞了");
-	for (const route of mutations) {
+	assert.equal(
+		REFUSED_WRITES.length,
+		3,
+		"mutation 路由數不對，這張表可能被改壞了",
+	);
+	for (const route of REFUSED_WRITES) {
 		const handler = await loadHandler(route);
 		for (const overrides of [
 			{ xhr: false },
@@ -272,131 +244,27 @@ test("GET 也受同源保護以外的那道：保留 header 出現即拒絕", as
 	}
 });
 
-test("path param 值域：不是數字／訂單編號的一律 400，且不組成上游 URL", async () => {
-	const cases: Array<{ route: RouteCase; params: Record<string, string> }> = [
-		{
-			route: ROUTES.find((r) => r.module === "orders/[storeId]") as RouteCase,
-			params: { storeId: "4/../../app/sellers/me" },
-		},
-		{
-			route: ROUTES.find(
-				(r) => r.module === "orders/[storeId]/[orderNo]",
-			) as RouteCase,
-			params: { storeId: "4", orderNo: "HK1?x=1" },
-		},
-	];
-	for (const { route, params } of cases) {
+test("店面寫入暫不可用：503／503，一次都不打上游", async () => {
+	for (const route of REFUSED_WRITES) {
 		const handler = await loadHandler(route);
 		const fetchStub = stubFetch(() => {
-			throw new Error(`${route.bff} 讓非法 path param 進到上游`);
+			throw new Error(`${route.bff} 打了上游`);
 		});
 		try {
-			const response = await handler(buildRequest(route), {
-				params: Promise.resolve(params),
-			});
-			assert.equal(response.status, 400, route.bff);
-			assert.equal(await codeOf(response), "INVALID_PATH_PARAM", route.bff);
+			const response = await handler(buildRequest(route), contextOf(route));
+			assert.equal(response.status, 503, route.bff);
+			assert.equal(await codeOf(response), 503, route.bff);
 			assert.equal(fetchStub.calls.length, 0, route.bff);
+
+			const malformed = await handler(
+				buildRequest(route, { headers: { "Idempotency-Key": "short" } }),
+				contextOf(route),
+			);
+			assert.equal(malformed.status, 400, route.bff);
+			assert.equal(await codeOf(malformed), "INVALID_IDEMPOTENCY_KEY");
 		} finally {
 			fetchStub.restore();
 		}
-	}
-});
-
-test("query allow-list：列表鍵原樣轉送，未登記的鍵 400", async () => {
-	const orders = ROUTES.find(
-		(r) => r.module === "orders/[storeId]",
-	) as RouteCase;
-	const orderQuery =
-		"?page=2&page_size=50&status=20&keyword=%E7%95%AA%E8%8C%84" +
-		"&date_from=2026-08-17T16%3A00%3A00Z&date_to=2026-08-18T15%3A59%3A59Z";
-	const forwardedOrders = stubFetch();
-	try {
-		const response = await (await loadHandler(orders))(
-			buildRequest(orders, { query: orderQuery }),
-			contextOf(orders),
-		);
-		assert.equal(response.status, 200);
-		const forwarded = new URL(forwardedOrders.calls[0].url).searchParams;
-		assert.deepEqual(
-			[...forwarded.entries()],
-			[
-				["page", "2"],
-				["page_size", "50"],
-				["status", "20"],
-				["keyword", "番茄"],
-				["date_from", "2026-08-17T16:00:00Z"],
-				["date_to", "2026-08-18T15:59:59Z"],
-			],
-			forwardedOrders.calls[0].url,
-		);
-	} finally {
-		forwardedOrders.restore();
-	}
-
-	const rejected = stubFetch(() => {
-		throw new Error("未登記的 query 被轉到 gateway");
-	});
-	try {
-		const response = await (await loadHandler(orders))(
-			buildRequest(orders, { query: "?view=seller" }),
-			contextOf(orders),
-		);
-		assert.equal(response.status, 400);
-		assert.equal(await codeOf(response), "INVALID_QUERY");
-		assert.equal(rejected.calls.length, 0);
-	} finally {
-		rejected.restore();
-	}
-});
-
-test("Idempotency-Key：合法轉送、畸形當場 400、缺席不代為生成", async () => {
-	const route = ROUTES.find(
-		(r) => r.module === "storefront/[storeId]/logo",
-	) as RouteCase;
-	const handler = await loadHandler(route);
-
-	const forwarded = stubFetch();
-	try {
-		await handler(
-			buildRequest(route, {
-				headers: { "Idempotency-Key": "pub-2026-08-14-01" },
-			}),
-			contextOf(route),
-		);
-		assert.equal(
-			new Headers(forwarded.calls[0].init.headers).get("Idempotency-Key"),
-			"pub-2026-08-14-01",
-		);
-	} finally {
-		forwarded.restore();
-	}
-
-	const malformed = stubFetch(() => {
-		throw new Error("畸形的 Idempotency-Key 被轉到 gateway");
-	});
-	try {
-		const response = await handler(
-			buildRequest(route, { headers: { "Idempotency-Key": "short" } }),
-			contextOf(route),
-		);
-		assert.equal(response.status, 400);
-		assert.equal(await codeOf(response), "INVALID_IDEMPOTENCY_KEY");
-		assert.equal(malformed.calls.length, 0);
-	} finally {
-		malformed.restore();
-	}
-
-	const absent = stubFetch();
-	try {
-		await handler(buildRequest(route), contextOf(route));
-		assert.equal(
-			new Headers(absent.calls[0].init.headers).has("Idempotency-Key"),
-			false,
-			"BFF 不得代為生成 —— 生成的那把每次重送都不一樣，冪等就只剩名字",
-		);
-	} finally {
-		absent.restore();
 	}
 });
 

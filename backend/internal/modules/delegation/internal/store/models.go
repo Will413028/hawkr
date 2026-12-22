@@ -25,21 +25,17 @@ type DelegationAdminOperationAuditLog struct {
 	ResourceID            *string
 	ResourceName          *string
 	Result                string
-	BizCode               *int32
 	FailureReason         *string
 	RequestID             string
 	CorrelationID         string
-	IdempotencyKey        *string
 	PayloadHash           *string
-	BeforeSnapshot        []byte
-	AfterSnapshot         []byte
 	ChangedFields         []byte
 	ResourceVersionBefore *int64
 	ResourceVersionAfter  *int64
 	UserAgent             *string
 	RiskLevel             string
 	CreatedAt             time.Time
-	ConfirmedAt           *time.Time
+	ConfirmedAt           time.Time
 }
 
 type DelegationAdminOperationAuditLogItem struct {

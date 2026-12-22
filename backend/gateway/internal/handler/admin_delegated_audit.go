@@ -79,8 +79,6 @@ type DelegatedSessionSummary struct {
 	OperationCount     string `json:"operationCount"`
 	RiskOperationCount string `json:"riskOperationCount"`
 
-	PendingAuditCount string `json:"pendingAuditCount"`
-
 	FulfillmentActionCount string `json:"fulfillmentActionCount"`
 	FinanceActionCount     string `json:"financeActionCount"`
 
@@ -182,7 +180,6 @@ func (h *Holder) respondSessionSummary(c *gin.Context, sessionID string) {
 		Status:                 d.GetStatus(),
 		OperationCount:         d.GetOperationCount(),
 		RiskOperationCount:     d.GetRiskOperationCount(),
-		PendingAuditCount:      d.GetPendingAuditCount(),
 		FulfillmentActionCount: d.GetFulfillmentActionCount(),
 		FinanceActionCount:     d.GetFinanceActionCount(),
 		AuditRetentionDays:     d.GetAuditRetentionDays(),

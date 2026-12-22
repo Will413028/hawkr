@@ -13,7 +13,7 @@
 | `display_code` 從 ID 推導 | ID 不可列舉 | IDENTITY 不成立 | 隨機、不透明且 UNIQUE 的顯示碼 | 保留 `OPS-` 加 13 碼格式，以 CSPRNG 產生、撞號重試。 |
 | credential 的核發時機與儲存 | 建立與兌換分屬不同 host | 成立；建立只交付 handoff code | 兌換時產生 256-bit 隨機 credential，僅存 hash | S6 的單句 CAS 同時清 code hash、寫 credential hash；同 code 再兌換回 9282。已兌換 session 的同鍵重放只回摘要，不再發 code 或改寫 hash。 |
 | 一次性 handoff code 用七述詞 CAS | 跨 host 只兌換一次 | 成立 | 短效隨機碼、雜湊儲存、原子消耗 | 沿用，時間由模組時鐘傳入；重放與失效共用既定錯誤。 |
-| PENDING intent、跨服務寫入、confirm | gateway 仍編排且跨庫 | 成立到 A10 | 同庫時單 transaction；跨庫時明確 intent/confirm | 保留兩階段與批次 50 上限；A10 重新收斂。 |
+| PENDING intent、跨服務寫入、confirm | gateway 仍編排且跨庫 | 不成立（A10 步驟 2：gateway 不再寫入資源） | 同庫時單 transaction | 兩階段、冪等鍵、數字業務碼、前後快照與 `PENDING` 已刪除，稽核只在寫入的 transaction 記一列。 |
 | 自建 outbox dispatcher、lease 與退避 | account-service 獨立部署 | 不成立 | 同 transaction 發事件，訂閱者排可靠 job | 逐筆代行寫入不產生賣家通知；session 結束摘要由 B4-6b2f 處理。 |
 | hard 1800 秒、idle 900 秒，讀取時推導 | 有短效工作階段 | 成立 | 儲存終態、期限以當前時間計算 | 沿用全部進行中述詞；活動只由資源反查順延。 |
 | 九個 capability（B1-D16 加第十個 `media.upload`）；action 無 CHECK | 能力封閉、稽核動作可能擴充 | 能力封閉成立；無 CHECK 違背設計書 §6.5.3 | Go 枚舉與 DB CHECK 一起管儲存碼 | 十一能力（D75 加 `products.delete`，預設不授予）與 24 個 action 均 CHECK，reason_code 亦 CHECK。 |
@@ -44,7 +44,7 @@
 | gateway/服務間的即時讀取，無代行快取 | 撤銷必須立即生效 | 成立 | 授權事實每請求重查，避免快取失效競態 | 不加可跨撤銷的快取；以 DB 查詢判定。 |
 | gateway 的請求大小與限流 | 代行入口需防濫用 | 成立；規則屬入口 | 邊界統一限制大小與頻率 | 過渡期 gateway 原有護欄，新 Connect 由 `internal/httpapi` 的共用護欄管理。 |
 | gateway 產生/傳遞 trace、request ID | 跨服務稽核須串聯 | 成立 | 可信入口產生 ID 並往下傳 | adapter 保存既有 correlation/request ID；新入口依共用 tracing 規則。 |
-| seller-service 讀取 1200ms deadline，confirm 重試 | 舊跨服務編排 | 店家讀取不再跨服務，不成立；confirm 重試到 A10 成立 | 同程序呼叫沿用請求的 ctx，冪等重試 | 店家讀取是同程序呼叫，沒有獨立 deadline；confirm 重試留 gateway，模組不引入下游重試。 |
+| seller-service 讀取 1200ms deadline，confirm 重試 | 舊跨服務編排 | 店家讀取不再跨服務、confirm 已刪除，皆不成立 | 同程序呼叫沿用請求的 ctx | 店家讀取是同程序呼叫，沒有獨立 deadline；confirm 重試隨 gateway 編排刪除（A10 步驟 2）。 |
 
 ## 與 account-service 的差異
 

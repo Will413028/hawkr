@@ -62,8 +62,9 @@ enum RiskLevel {
 }
 
 enum AuditResult {
+  reserved 1;
+  reserved "AUDIT_RESULT_PENDING";
   AUDIT_RESULT_UNSPECIFIED = 0;
-  AUDIT_RESULT_PENDING = 1;
   AUDIT_RESULT_SUCCEEDED = 2;
   AUDIT_RESULT_FAILED = 3;
   AUDIT_RESULT_REPLAYED = 4;

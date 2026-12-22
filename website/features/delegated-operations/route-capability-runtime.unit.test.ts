@@ -43,7 +43,6 @@ vi.mock(
 import PostsRoute from "../../app/(delegated)/adm/[storeId]/posts/page";
 import ProductsRoute from "../../app/(delegated)/adm/[storeId]/products/page";
 import StorefrontRoute from "../../app/(delegated)/adm/[storeId]/storefront/page";
-import DelegatedOrdersPage from "./orders/DelegatedOrdersPage";
 
 function sessionStub(capabilities: string[]) {
 	return {
@@ -176,29 +175,6 @@ describe.each([
 		);
 		expect(granted.html).toContain(`PROBE:${probeName}`);
 		expect(granted.mounts).toBe(1);
-		expect(granted.html).not.toContain(UNAUTHORIZED);
-	});
-});
-
-describe("訂單管理（抽掉 orders.read）", () => {
-	it("落在授權空狀態，整個訂單工作檯面都不畫", () => {
-		const denied = render(
-			React.createElement(DelegatedOrdersPage),
-			without("orders.read"),
-			"orders",
-		);
-		expect(denied.html).toContain(UNAUTHORIZED);
-		expect(denied.html).not.toContain("訂單管理");
-		expect(denied.requests).toBe(0);
-	});
-
-	it("核發之後照常渲染", () => {
-		const granted = render(
-			React.createElement(DelegatedOrdersPage),
-			READ_CAPABILITIES,
-			"orders",
-		);
-		expect(granted.html).toContain("訂單管理");
 		expect(granted.html).not.toContain(UNAUTHORIZED);
 	});
 });

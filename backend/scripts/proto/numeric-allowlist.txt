@@ -30,7 +30,6 @@ hawkr.account.AccountInfo.updated_at
 #       would break the nine-field create↔current reconciliation (§7.2.1 B1), which
 #       compares revision numerically.
 hawkr.account.OperationSessionSummary.revision
-hawkr.account.RecordAuditIntentItemResult.biz_code
 hawkr.account.RevokeSessionData.revision
 hawkr.aftersales.AfterSaleCaseDetailView.process_deadline_hours
 hawkr.aftersales.HasActiveCaseResponse.active_count

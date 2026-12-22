@@ -59,7 +59,7 @@ func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
 		t.Fatalf("publish：%v", err)
 	}
 	var result string
-	if err := d.Pool().QueryRow(ctx, `SELECT result FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND idempotency_key = $2`,
+	if err := d.Pool().QueryRow(ctx, `SELECT result FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2`,
 		sessionID, "schedule:"+scheduleID.String()).Scan(&result); err != nil {
 		t.Fatalf("沒有排程發布的稽核列（OnPostPublished 沒被訂閱？）：%v", err)
 	}

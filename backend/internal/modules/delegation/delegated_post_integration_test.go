@@ -86,7 +86,6 @@ func (f *fixture) postCount(t *testing.T, storeID int64) int {
 
 type failedRow struct {
 	failureReason              *string
-	key                        *string
 	requestID, capability, cor string
 	n                          int
 }
@@ -98,9 +97,9 @@ func (f *fixture) failedRow(t *testing.T, sessionID int64, action string) failed
 	if r.n == 0 {
 		return r
 	}
-	if err := f.db.Pool().QueryRow(context.Background(), `SELECT failure_reason, idempotency_key, request_id, capability, correlation_id
+	if err := f.db.Pool().QueryRow(context.Background(), `SELECT failure_reason, request_id, capability, correlation_id
 		FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2 AND result = 'FAILED' ORDER BY created_at DESC, id DESC LIMIT 1`, sessionID, action).
-		Scan(&r.failureReason, &r.key, &r.requestID, &r.capability, &r.cor); err != nil {
+		Scan(&r.failureReason, &r.requestID, &r.capability, &r.cor); err != nil {
 		t.Fatal(err)
 	}
 	return r
@@ -254,22 +253,21 @@ func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 		}
 		var (
 			result, origin, capability, resourceType, resourceID, requestID string
-			key                                                             *string
 			confirmed                                                       bool
 			after                                                           *int64
 			id                                                              uuid.UUID
 		)
-		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, origin, capability, resource_type, resource_id, idempotency_key, request_id,
+		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, origin, capability, resource_type, resource_id, request_id,
 			confirmed_at IS NOT NULL, resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
-			Scan(&id, &result, &origin, &capability, &resourceType, &resourceID, &key, &requestID, &confirmed, &after); err != nil {
+			Scan(&id, &result, &origin, &capability, &resourceType, &resourceID, &requestID, &confirmed, &after); err != nil {
 			t.Fatal(err)
 		}
 		if result != "SUCCEEDED" || origin != "INTERACTIVE" || capability != w.capability || resourceType != "POST" || resourceID != created.Post.ID.String() ||
 			!confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Post.Version {
 			t.Fatalf("%s 的稽核列 = %s %s %s %s %s confirmed=%v id=%s after=%v", w.action, result, origin, capability, resourceType, resourceID, confirmed, id, after)
 		}
-		if key != nil || requestID != w.op.String() {
-			t.Fatalf("%s 的冪等鍵 %v、request_id %q，預期冪等鍵為 NULL、request_id 是 %s", w.action, key, requestID, w.op)
+		if requestID != w.op.String() {
+			t.Fatalf("%s 的 request_id %q，預期是 %s", w.action, requestID, w.op)
 		}
 	}
 	if n := f.resultRows(t, sid, "FAILED"); n != 0 {
@@ -301,7 +299,7 @@ func TestSocialFailureLeavesNoSucceededRowButAFailedRow(t *testing.T) {
 		t.Fatalf("social 失敗後 SUCCEEDED %d 列，預期 0", n)
 	}
 	row := f.failedRow(t, sid, "POST_PUBLISH")
-	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.key != nil || row.requestID != op.String() || row.capability != "POSTS_PUBLISH" {
+	if row.n != 1 || row.failureReason == nil || *row.failureReason != "VERSION_CONFLICT" || row.requestID != op.String() || row.capability != "POSTS_PUBLISH" {
 		t.Fatalf("FAILED 列 = %+v", row)
 	}
 	if got := f.postStatus(t, p.ID); got != "DRAFT" {
@@ -492,7 +490,7 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 	}
 	f.publishDue(t, sched)
 	var auditID uuid.UUID
-	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND idempotency_key = $2`,
+	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2`,
 		o.session.Session.ID, "schedule:"+sched.ID.String()).Scan(&auditID); err != nil {
 		t.Fatal(err)
 	}
@@ -590,7 +588,7 @@ func TestFailureReasonCheckRejectsUnknownCodes(t *testing.T) {
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level,
 			 created_at, confirmed_at, failure_reason)
 			VALUES ($1, $2, 1, 'x', $3, 0, 'x', 'INTERACTIVE', 'POSTS_WRITE', 'POST_CREATE', 'POST', $4, 'r', 'c', 'LOW',
-			        $5, CASE WHEN $4 = 'PENDING' THEN NULL ELSE $5::timestamptz END, $6)`,
+			        $5, $5, $6)`,
 			uuid.NewV7(), o.session.Session.ID, o.storeID, result, f.now, reason)
 		return err
 	}

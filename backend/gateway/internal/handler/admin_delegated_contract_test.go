@@ -2,11 +2,6 @@ package handler
 
 import (
 	"encoding/json"
-	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -31,12 +26,9 @@ var delegatedForbiddenFieldExceptions = map[string]struct{}{}
 
 func delegatedResponseDTOs() map[string]any {
 	return map[string]any{
-		"DelegatedOrderListItem":          DelegatedOrderListItem{},
-		"DelegatedOrderDetail":            DelegatedOrderDetail{},
 		"DelegatedAuditLogEntry":          DelegatedAuditLogEntry{},
 		"DelegatedSessionSummary":         DelegatedSessionSummary{},
 		"DelegatedOperationSessionRecord": DelegatedOperationSessionRecord{},
-		"DelegatedRecipientContactData":   DelegatedRecipientContactData{},
 	}
 }
 
@@ -65,24 +57,6 @@ func TestDelegatedDTOs_CarryNoFulfilmentOrFinanceFields(t *testing.T) {
 		if !usedExceptions[key] {
 			t.Errorf("例外 %q 已不對應任何 DTO 欄位，請一併移除", key)
 		}
-	}
-}
-
-func TestDelegatedRecipientContact_IsTheOnlyUnmaskedShape(t *testing.T) {
-	fields := collectJSONFieldNames(reflect.TypeOf(DelegatedRecipientContact{}), map[reflect.Type]bool{})
-	want := map[string]bool{"name": false, "phone": false, "fullAddress": false, "zipCode": false}
-	for _, f := range fields {
-		if _, ok := want[f]; ok {
-			want[f] = true
-		}
-	}
-	for f, seen := range want {
-		if !seen {
-			t.Errorf("DelegatedRecipientContact 缺少 %q", f)
-		}
-	}
-	if len(fields) != len(want) {
-		t.Errorf("DelegatedRecipientContact 欄位數 = %d, want %d（揭露集合是白名單）", len(fields), len(want))
 	}
 }
 
@@ -155,25 +129,6 @@ func TestDelegatedRevocationFields_SerialiseAsNullNotAbsent(t *testing.T) {
 	}
 }
 
-func TestDelegatedOrderList_DeclaresNoDetailOnlyMaskedPhone(t *testing.T) {
-	const field = "maskedPhone"
-	for _, f := range collectJSONFieldNames(reflect.TypeOf(DelegatedOrderListItem{}), map[reflect.Type]bool{}) {
-		if strings.EqualFold(f, field) {
-			t.Errorf("DelegatedOrderListItem 宣告了 %q —— OrderSummaryView 沒有這個來源欄位，"+
-				"宣告它只會讓每一列回一個空字串，讀契約的人以為列表拿得到電話", field)
-		}
-	}
-	found := false
-	for _, f := range collectJSONFieldNames(reflect.TypeOf(DelegatedOrderDetail{}), map[reflect.Type]bool{}) {
-		if strings.EqualFold(f, field) {
-			found = true
-		}
-	}
-	if !found {
-		t.Errorf("DelegatedOrderDetail 缺少 %q —— 詳情是遮罩電話唯一的出口", field)
-	}
-}
-
 func collectJSONFieldNames(t reflect.Type, seen map[reflect.Type]bool) []string {
 	for t != nil && (t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Array) {
 		t = t.Elem()
@@ -201,62 +156,4 @@ func collectJSONFieldNames(t reflect.Type, seen map[reflect.Type]bool) []string 
 		out = append(out, collectJSONFieldNames(f.Type, seen)...)
 	}
 	return out
-}
-
-func TestDelegatedDTOCatalog_CoversEveryResponseOutlet(t *testing.T) {
-	fset := token.NewFileSet()
-	entries, err := filepath.Glob("admin_delegated_*.go")
-	if err != nil || len(entries) == 0 {
-		t.Fatalf("找不到代行 handler 原始碼（glob err=%v, n=%d）", err, len(entries))
-	}
-
-	catalog := delegatedResponseDTOs()
-	var missing []string
-	scanned := 0
-
-	for _, path := range entries {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-		f, perr := parser.ParseFile(fset, path, nil, 0)
-		if perr != nil {
-			t.Fatalf("parse %s: %v", path, perr)
-		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok || len(call.Args) < 2 {
-				return true
-			}
-			sel, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok || sel.Sel.Name != "OK" {
-				return true
-			}
-			if pkg, ok := sel.X.(*ast.Ident); !ok || pkg.Name != "response" {
-				return true
-			}
-			lit, ok := call.Args[1].(*ast.CompositeLit)
-			if !ok {
-				return true
-			}
-			id, ok := lit.Type.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			scanned++
-			if _, listed := catalog[id.Name]; !listed {
-				missing = append(missing,
-					fmt.Sprintf("%s (%s)", id.Name, fset.Position(call.Pos())))
-			}
-			return true
-		})
-	}
-
-	if scanned == 0 {
-		t.Fatal("AST 掃描沒有找到任何 response.OK 出口 —— 這支測試失去鑑別力，" +
-			"多半是回應寫法改了（例如改走 helper），掃描條件要跟著更新")
-	}
-	if len(missing) > 0 {
-		t.Errorf("下列回應型別是代行端點的實際出口，但不在 delegatedResponseDTOs() 清單內，"+
-			"因此禁用欄位契約守不到它們：\n  %s", strings.Join(missing, "\n  "))
-	}
 }
