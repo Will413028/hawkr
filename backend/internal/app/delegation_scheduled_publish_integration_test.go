@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"strconv"
 	"testing"
 	"time"
 	"uuid"
@@ -27,15 +26,16 @@ func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(d.Close)
-	var adminID, sessionID int64
+	var adminID int64
+	var sessionID uuid.UUID
 	if err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email) VALUES ('sub-1', 'ops@example.com') RETURNING id`).Scan(&adminID); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.Pool().QueryRow(ctx, `INSERT INTO delegation.delegated_operation_sessions (
-		display_code, actor_admin_id, actor_display_name, target_store_id,
+		id, display_code, actor_admin_id, actor_display_name, target_store_id,
 		target_seller_account_id, target_store_name, reason_code, case_reference, capabilities,
 		issued_at, expires_at, last_active_at, status, create_request_id, create_correlation_id
-	) VALUES ('OPS-0000000000002', $1, 'ops', 1, 2, 'store',
+	) VALUES (uuidv7(), 'OPS-0000000000002', $1, 'ops', 1, 2, 'store',
 		'SELLER_REQUEST', 'HK-2026-0001', ARRAY['POSTS_PUBLISH'],
 		date_trunc('second', now()), date_trunc('second', now()) + interval '30 minutes',
 		date_trunc('second', now()), 'ACTIVE', 'wire-test', 'wire-test') RETURNING id`, adminID).Scan(&sessionID); err != nil {
@@ -53,7 +53,7 @@ func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
 	ev := social.PostPublished{
 		EventID: uuid.NewV7(), OccurredAt: time.Now(), PostID: postID, StoreID: 1, Preview: "hello",
 		Origin: social.OriginScheduled, ScheduleID: scheduleID,
-		ScheduledBy: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: strconv.FormatInt(sessionID, 10)},
+		ScheduledBy: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: sessionID.String()},
 	}
 	if err := d.InTx(ctx, func(ctx context.Context) error { return events.Publish(ctx, bus, ev) }); err != nil {
 		t.Fatalf("publish：%v", err)

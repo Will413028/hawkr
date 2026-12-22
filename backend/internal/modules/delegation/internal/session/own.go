@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -11,7 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 )
 
-func (m *Module) ownSessionRow(ctx context.Context, q *store.Queries, id, adminID int64) (store.DelegationDelegatedOperationSession, error) {
+func (m *Module) ownSessionRow(ctx context.Context, q *store.Queries, id uuid.UUID, adminID int64) (store.DelegationDelegatedOperationSession, error) {
 	row, err := q.GetOwnDelegationSession(ctx, store.GetOwnDelegationSessionParams{ID: id, ActorAdminID: adminID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		other, oerr := q.DelegationSessionOwnedByAnother(ctx, store.DelegationSessionOwnedByAnotherParams{ID: id, ActorAdminID: adminID})
@@ -49,7 +50,7 @@ func (m *Module) ownSessionView(ctx context.Context, q *store.Queries, row store
 	return out, nil
 }
 
-func (m *Module) OwnSession(ctx context.Context, id, adminID int64) (model.DelegationSession, error) {
+func (m *Module) OwnSession(ctx context.Context, id uuid.UUID, adminID int64) (model.DelegationSession, error) {
 	q := m.q(ctx)
 	row, err := m.ownSessionRow(ctx, q, id, adminID)
 	if err != nil {
@@ -58,7 +59,7 @@ func (m *Module) OwnSession(ctx context.Context, id, adminID int64) (model.Deleg
 	return m.ownSessionView(ctx, q, row)
 }
 
-func (m *Module) EndOwnSession(ctx context.Context, id, adminID int64) (model.DelegationSession, error) {
+func (m *Module) EndOwnSession(ctx context.Context, id uuid.UUID, adminID int64) (model.DelegationSession, error) {
 	var out model.DelegationSession
 	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if _, err := m.finish(ctx, finishInput{Scope: scopeStale, ID: &id, ActorAdminID: &adminID}); err != nil {

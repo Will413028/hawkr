@@ -20,7 +20,7 @@ type Deps struct {
 }
 
 type Sessions interface {
-	Session(ctx context.Context, id int64) (model.DelegationSession, error)
+	Session(ctx context.Context, id uuid.UUID) (model.DelegationSession, error)
 	SessionForAudit(ctx context.Context, in model.AuditSessionInput) (model.DelegationSession, error)
 }
 

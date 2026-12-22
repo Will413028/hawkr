@@ -187,7 +187,7 @@ test("工作階段列表：列帶代號、店家、操作者、原因文案、�
 					return {
 						sessions: [
 							session({
-								id: "7494008076136087553",
+								id: "0196a2b0-0000-7000-8000-000000000003",
 								displayCode: "OPS-1KXP05J5SRQPT",
 								target: { storeId: "2632049831", storeName: "陳記" },
 								status: DelegationStatus.REVOKED,
@@ -221,7 +221,7 @@ test("工作階段列表：列帶代號、店家、操作者、原因文案、�
 	}
 	assert.ok(
 		doc().querySelector(
-			'a[href="/admin/delegated-operations/7494008076136087552"]',
+			'a[href="/admin/delegated-operations/0196a2b0-0000-7000-8000-000000000001"]',
 		),
 	);
 	assert.equal(requests[0].pageSize, 20);
@@ -271,10 +271,10 @@ test("工作階段列表：查詢框的代號變成篩選、數字 ID 直接開�
 	assert.equal(last.displayCode, "OPS-1KXP05J5SRQPS");
 	assert.ok(last.issueTimeStart);
 
-	setValue(byId("adm-audit-lookup"), "7494008076136087552");
+	setValue(byId("adm-audit-lookup"), "0196a2b0-0000-7000-8000-000000000001");
 	await click("查詢");
 	assert.deepEqual(navigation.pushed, [
-		"/admin/delegated-operations/7494008076136087552",
+		"/admin/delegated-operations/0196a2b0-0000-7000-8000-000000000001",
 	]);
 });
 
@@ -310,11 +310,13 @@ test("單一工作階段稽核：失敗筆數與各動作筆數取自摘要，�
 		});
 	});
 	const view = mount(
-		h(SessionAuditConsole, { sessionId: "7494008076136087552" }),
+		h(SessionAuditConsole, {
+			sessionId: "0196a2b0-0000-7000-8000-000000000001",
+		}),
 		transport,
 	);
 	await view.render();
-	assert.equal(summaries[0].sessionId, "7494008076136087552");
+	assert.equal(summaries[0].sessionId, "0196a2b0-0000-7000-8000-000000000001");
 	assert.match(bodyText(), /OPS-1KXP05J5SRQPS/);
 	assert.match(bodyText(), /成功 2 · 失敗 3/);
 	assert.match(bodyText(), /更新店面資料/);
@@ -331,7 +333,7 @@ test("單一工作階段稽核：失敗筆數與各動作筆數取自摘要，�
 		false,
 	);
 	for (const request of audits) {
-		assert.equal(request.sessionId, "7494008076136087552");
+		assert.equal(request.sessionId, "0196a2b0-0000-7000-8000-000000000001");
 	}
 
 	setValue(byId("adm-audit-action"), String(AuditAction.PRODUCT_DELETE));

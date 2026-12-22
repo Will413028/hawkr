@@ -14,7 +14,11 @@ afterEach(() => {
 });
 
 function enter() {
-	vi.stubGlobal("window", { location: { pathname: "/adm/1/products" } });
+	vi.stubGlobal("window", {
+		location: {
+			pathname: "/adm/0196a2b0-0000-7000-8000-000000000001/products",
+		},
+	});
 	release.push(enterDelegatedRuntime());
 }
 

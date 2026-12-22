@@ -54,7 +54,7 @@ function startedWith(init: Parameters<typeof session>[0] = {}) {
 test("開始代行只送 start（UUIDv4 request_id），不讀摘要或列表", async () => {
 	const { client, calls } = clientOf(startedWith());
 	const started = await startSession(client, request(), deps);
-	assert.equal(started.session.id, "7494008076136087552");
+	assert.equal(started.session.id, "0196a2b0-0000-7000-8000-000000000001");
 	assert.match(calls.start[0].requestId, UUID_V4);
 	assert.equal(calls.start.length, 1);
 });
@@ -99,7 +99,7 @@ test("工作區網址是設定的網域加工作階段 ID；沒設定或格式�
 	);
 	assert.equal(
 		url,
-		"https://workspace.example/adm/7494008076136087552/products",
+		"https://workspace.example/adm/0196a2b0-0000-7000-8000-000000000001/products",
 	);
 
 	env.NODE_ENV = "production";

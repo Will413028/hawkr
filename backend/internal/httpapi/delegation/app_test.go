@@ -27,7 +27,7 @@ func (f *fakeActivity) StoreDelegationSessions(_ context.Context, storeID int64,
 	return f.sessions, nil
 }
 
-func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID, _ int64, _ moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error) {
+func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID int64, _ uuid.UUID, _ moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error) {
 	f.actionStores = append(f.actionStores, storeID)
 	return f.actions, nil
 }
@@ -45,7 +45,7 @@ func TestActivityIsScopedToTheCallersOwnStore(t *testing.T) {
 	if _, err := h.ListMyDelegationSessions(ctx, connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.ListMyDelegationActions(ctx, connect.NewRequest(&dpb.ListMyDelegationActionsRequest{SessionId: "9"})); err != nil {
+	if _, err := h.ListMyDelegationActions(ctx, connect.NewRequest(&dpb.ListMyDelegationActionsRequest{SessionId: "0196a2b0-0000-7000-8000-000000000009"})); err != nil {
 		t.Fatal(err)
 	}
 	if len(m.sessionStores) != 1 || m.sessionStores[0] != 77 || len(m.actionStores) != 1 || m.actionStores[0] != 77 {
@@ -55,8 +55,8 @@ func TestActivityIsScopedToTheCallersOwnStore(t *testing.T) {
 
 func TestActivityTokenOfAnotherStoreIsRefused(t *testing.T) {
 	m := &fakeActivity{sessions: moddelegation.SellerSessionPage{
-		Sessions: []moddelegation.SellerSession{{ID: 1}},
-		Next:     &moddelegation.PageKey{CreatedAt: time.Unix(1_800_000_000, 0).UTC(), ID: "1"},
+		Sessions: []moddelegation.SellerSession{{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009")}},
+		Next:     &moddelegation.PageKey{CreatedAt: time.Unix(1_800_000_000, 0).UTC(), ID: "0196a2b0-0000-7000-8000-000000000009"},
 	}}
 	h := NewApp(m, fakeStores{5: 77, 6: 88})
 	mine := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
@@ -113,11 +113,11 @@ func TestSellerStateIsTheCoarseEndCategory(t *testing.T) {
 func TestSessionAndActionMappingKeepsWhatTheSellerSees(t *testing.T) {
 	end := time.Unix(1_800_000_600, 0).UTC()
 	s := sellerSessionPB(moddelegation.SellerSession{
-		ID: 9, DisplayCode: "OPS-0123456789ABC", AdminName: "王小明", Reason: moddelegation.ReasonContentGovernance, CaseReference: "HK-2026-0001",
+		ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), DisplayCode: "OPS-0123456789ABC", AdminName: "王小明", Reason: moddelegation.ReasonContentGovernance, CaseReference: "HK-2026-0001",
 		Capabilities: []moddelegation.Capability{moddelegation.CapabilityProductsRead}, IssuedAt: time.Unix(1_800_000_000, 0).UTC(), EndedAt: &end,
 		EndReason: moddelegation.EndedByOperator, ReadCount: 1, ChangeCount: 2, RevealCount: 3,
 	})
-	if s.GetId() != "9" || s.GetAdminDisplayName() != "王小明" || s.GetReason() != dpb.DelegationReason_DELEGATION_REASON_CONTENT_GOVERNANCE ||
+	if s.GetId() != "0196a2b0-0000-7000-8000-000000000009" || s.GetAdminDisplayName() != "王小明" || s.GetReason() != dpb.DelegationReason_DELEGATION_REASON_CONTENT_GOVERNANCE ||
 		s.GetCaseReference() != "HK-2026-0001" || len(s.GetCapabilities()) != 1 || !s.GetEndTime().AsTime().Equal(end) ||
 		s.GetReadCount() != 1 || s.GetChangeCount() != 2 || s.GetRevealCount() != 3 || s.GetState() != dpb.SellerDelegationState_SELLER_DELEGATION_STATE_ENDED {
 		t.Fatalf("session = %+v", s)

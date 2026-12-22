@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -62,7 +61,7 @@ type auditor interface {
 	RecordFailure(ctx context.Context, in model.FailureAuditInput) error
 	DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error)
 	RecordScheduledPublish(ctx context.Context, in model.ScheduledPublishAuditInput) error
-	StoreSessionActions(ctx context.Context, storeID, sessionID int64, p model.DelegationPaging) (model.SellerActionPage, error)
+	StoreSessionActions(ctx context.Context, storeID int64, sessionID uuid.UUID, p model.DelegationPaging) (model.SellerActionPage, error)
 }
 
 type Module struct {
@@ -119,22 +118,22 @@ func New(d Deps) *Module {
 	storeState := storeStateOf(d.Seller)
 	s := session.New(session.Deps{
 		DB: d.DB, Events: d.Events, NewID: d.NewID, Identity: d.Identity, StoreState: storeState,
-		CancelSchedules: func(ctx context.Context, sessionIDs []int64) error {
+		CancelSchedules: func(ctx context.Context, sessionIDs []uuid.UUID) error {
 			refs := make([]string, len(sessionIDs))
 			for i, id := range sessionIDs {
-				refs[i] = strconv.FormatInt(id, 10)
+				refs[i] = id.String()
 			}
 			_, err := d.Social.CancelScheduledBy(ctx, social.ScheduleByDelegation, refs, social.CancelAuthorityLost)
 			return err
 		},
-		PendingScheduleSessionIDs: func(ctx context.Context) ([]int64, error) {
+		PendingScheduleSessionIDs: func(ctx context.Context) ([]uuid.UUID, error) {
 			refs, err := d.Social.PendingSchedulerRefs(ctx, social.ScheduleByDelegation)
 			if err != nil {
 				return nil, err
 			}
-			ids := make([]int64, 0, len(refs))
+			ids := make([]uuid.UUID, 0, len(refs))
 			for _, r := range refs {
-				if id, err := strconv.ParseInt(r, 10, 64); err == nil {
+				if id, ok := parseSessionRef(r); ok {
 					ids = append(ids, id)
 				}
 			}
@@ -402,7 +401,7 @@ func (m *Module) DelegationAuthorizationHistory(ctx context.Context, in Delegati
 	return m.authorization.DelegationAuthorizationHistory(ctx, in)
 }
 
-func (m *Module) DelegationSessionSummary(ctx context.Context, id int64) (DelegationSummary, error) {
+func (m *Module) DelegationSessionSummary(ctx context.Context, id uuid.UUID) (DelegationSummary, error) {
 	return m.session.DelegationSessionSummary(ctx, id)
 }
 
@@ -418,15 +417,15 @@ func (m *Module) StartDelegation(ctx context.Context, in StartDelegationInput) (
 	return m.session.StartDelegation(ctx, in)
 }
 
-func (m *Module) OwnDelegationSession(ctx context.Context, sessionID, adminID int64) (DelegationSession, error) {
+func (m *Module) OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID int64) (DelegationSession, error) {
 	return m.session.OwnSession(ctx, sessionID, adminID)
 }
 
-func (m *Module) EndOwnDelegationSession(ctx context.Context, sessionID, adminID int64) (DelegationSession, error) {
+func (m *Module) EndOwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID int64) (DelegationSession, error) {
 	return m.session.EndOwnSession(ctx, sessionID, adminID)
 }
 
-func (m *Module) TouchDelegation(ctx context.Context, sessionID int64) error {
+func (m *Module) TouchDelegation(ctx context.Context, sessionID uuid.UUID) error {
 	return m.session.TouchDelegation(ctx, sessionID)
 }
 
@@ -472,20 +471,28 @@ func (m *Module) OnPostPublished(ctx context.Context, e social.PostPublished) er
 	if e.Origin != social.OriginScheduled || e.ScheduledBy.Kind != social.ScheduleByDelegation {
 		return nil
 	}
-	sessionID, err := strconv.ParseInt(e.ScheduledBy.Ref, 10, 64)
-	if err != nil {
-		return fmt.Errorf("delegation：排程 %s 的發起者 ref %q 不是代行 session ID：%w", e.ScheduleID, e.ScheduledBy.Ref, err)
+	sessionID, ok := parseSessionRef(e.ScheduledBy.Ref)
+	if !ok {
+		return fmt.Errorf("delegation：排程 %s 的發起者 ref %q 不是代行 session ID", e.ScheduleID, e.ScheduledBy.Ref)
 	}
 	return m.audit.RecordScheduledPublish(ctx, model.ScheduledPublishAuditInput{
 		SessionID: sessionID, ScheduleID: e.ScheduleID, PostID: e.PostID, Preview: e.Preview,
 	})
 }
 
+func parseSessionRef(ref string) (uuid.UUID, bool) {
+	id, err := uuid.Parse(ref)
+	if err != nil || len(ref) != 36 {
+		return uuid.UUID{}, false
+	}
+	return id, true
+}
+
 type scheduleAuthorizer struct{ session *session.Module }
 
 func (a scheduleAuthorizer) AuthorizeScheduledPublish(ctx context.Context, p social.ScheduledPublish) error {
-	sessionID, err := strconv.ParseInt(p.By.Ref, 10, 64)
-	if err != nil {
+	sessionID, parsed := parseSessionRef(p.By.Ref)
+	if !parsed {
 		return fmt.Errorf("%w：發起者 ref %q 不是代行 session ID", social.ErrScheduleDenied, p.By.Ref)
 	}
 	ok, reason, err := a.session.SessionAuthority(ctx, sessionID, p.StoreID)

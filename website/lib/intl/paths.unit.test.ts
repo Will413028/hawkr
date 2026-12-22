@@ -109,7 +109,7 @@ describe("non-localized paths", () => {
 			"/api/health",
 			"/api/connect/hawkr.identity.v1.IdentityAppService/GetSession",
 			"/adm",
-			"/adm/2685914682/products",
+			"/adm/0196a2b0-0000-7000-8000-000000000001/products",
 			"/sentinel",
 			"/.well-known/apple-developer-merchantid-domain-association",
 			"/apple-icon",
@@ -330,7 +330,7 @@ describe("isLocalizablePagePath", () => {
 	it("is false for the non-localized subtrees and single paths too", () => {
 		for (const path of [
 			"/api/v1/x",
-			"/adm/1/products",
+			"/adm/0196a2b0-0000-7000-8000-000000000001/products",
 			"/.well-known/x",
 			"/sentinel",
 			"/opengraph-image",

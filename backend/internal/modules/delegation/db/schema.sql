@@ -4,7 +4,7 @@ CREATE SCHEMA IF NOT EXISTS public;
 CREATE SCHEMA delegation;
 
 CREATE TABLE delegation.delegated_operation_sessions (
-    id                       BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id                       UUID         PRIMARY KEY,
     display_code             TEXT         NOT NULL,
     actor_admin_id           BIGINT       NOT NULL,
     actor_display_name       TEXT         NOT NULL,
@@ -159,7 +159,7 @@ CREATE UNIQUE INDEX uidx_seller_delegation_authorizations_global
 
 CREATE TABLE delegation.admin_operation_audit_logs (
     id                       UUID         PRIMARY KEY,
-    session_id               BIGINT       NOT NULL REFERENCES delegation.delegated_operation_sessions (id),
+    session_id               UUID         NOT NULL REFERENCES delegation.delegated_operation_sessions (id),
     actor_admin_id           BIGINT       NOT NULL,
     actor_display_name       TEXT         NOT NULL,
     target_store_id          BIGINT       NOT NULL,

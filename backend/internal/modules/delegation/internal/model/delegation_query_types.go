@@ -2,10 +2,11 @@ package model
 
 import (
 	"time"
+	"uuid"
 )
 
 type AuditLogFilter struct {
-	SessionID    *int64
+	SessionID    *uuid.UUID
 	AdminID      *int64
 	StoreID      *int64
 	Action       AuditAction

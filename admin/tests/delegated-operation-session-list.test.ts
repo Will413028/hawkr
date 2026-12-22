@@ -7,10 +7,13 @@ import {
 } from "../src/features/delegated-operations/governance";
 
 test("② 查詢框兩種識別碼都收：數字跳詳情頁、OPS 代號套成列表篩選", () => {
-	assert.deepEqual(resolveDelegatedLookup("7494008076136087552"), {
-		kind: "session",
-		sessionId: "7494008076136087552",
-	});
+	assert.deepEqual(
+		resolveDelegatedLookup("0196a2b0-0000-7000-8000-000000000001"),
+		{
+			kind: "session",
+			sessionId: "0196a2b0-0000-7000-8000-000000000001",
+		},
+	);
 
 	assert.deepEqual(resolveDelegatedLookup("OPS-1KXP05J5SRQPS"), {
 		kind: "displayCode",
@@ -30,7 +33,8 @@ test("② 查詢框兩種識別碼都收：數字跳詳情頁、OPS 代號套成
 		"OPS1KXP05J5SRQPS",
 		"O005001417",
 		"12345678901234567890",
-		"7494008076136087552; DROP TABLE",
+		"7494008076136087552",
+		"0196a2b0-0000-7000-8000-000000000001; DROP TABLE",
 	]) {
 		assert.deepEqual(
 			resolveDelegatedLookup(bad),

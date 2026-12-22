@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -24,7 +24,7 @@ func revokerDisplayName(admins map[int64]identity.Admin, id *int64) *string {
 	return nil
 }
 
-func delegationSessionRow(ctx context.Context, q *store.Queries, id int64) (store.DelegationDelegatedOperationSession, error) {
+func delegationSessionRow(ctx context.Context, q *store.Queries, id uuid.UUID) (store.DelegationDelegatedOperationSession, error) {
 	s, err := q.GetDelegationSession(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, model.Deny(model.DenialSessionNotFound, "找不到指定的代行工作階段")
@@ -35,7 +35,7 @@ func delegationSessionRow(ctx context.Context, q *store.Queries, id int64) (stor
 	return s, nil
 }
 
-func (m *Module) Session(ctx context.Context, id int64) (model.DelegationSession, error) {
+func (m *Module) Session(ctx context.Context, id uuid.UUID) (model.DelegationSession, error) {
 	row, err := delegationSessionRow(ctx, m.q(ctx), id)
 	if err != nil {
 		return model.DelegationSession{}, err
@@ -65,7 +65,7 @@ func (m *Module) ActiveSessionsOfStore(ctx context.Context, storeID int64, now t
 	})
 }
 
-func (m *Module) DelegationSessionSummary(ctx context.Context, id int64) (model.DelegationSummary, error) {
+func (m *Module) DelegationSessionSummary(ctx context.Context, id uuid.UUID) (model.DelegationSummary, error) {
 	q := m.q(ctx)
 	s, err := delegationSessionRow(ctx, q, id)
 	if err != nil {
@@ -133,14 +133,14 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 	q := m.q(ctx)
 	rows, err := q.ListDelegationSessions(ctx, store.ListDelegationSessionsParams{
 		ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
-		AfterCreatedAt: afterTime(p.After), AfterID: afterInt64(p.After),
+		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),
 		RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.DelegationSessionPage{}, fmt.Errorf("delegation：列出代行：%w", err)
 	}
 	rows, next := model.TrimPage(rows, p, func(r store.DelegationDelegatedOperationSession) model.PageKey {
-		return model.PageKey{CreatedAt: r.CreatedAt, ID: strconv.FormatInt(r.ID, 10)}
+		return model.PageKey{CreatedAt: r.CreatedAt, ID: r.ID.String()}
 	})
 	total, err := q.CountDelegationSessions(ctx, store.CountDelegationSessionsParams{
 		ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
@@ -175,11 +175,11 @@ func afterTime(k *model.PageKey) *time.Time {
 	return &k.CreatedAt
 }
 
-func afterInt64(k *model.PageKey) *int64 {
+func afterUUID(k *model.PageKey) *uuid.UUID {
 	if k == nil {
 		return nil
 	}
-	id, err := strconv.ParseInt(k.ID, 10, 64)
+	id, err := uuid.Parse(k.ID)
 	if err != nil {
 		return nil
 	}

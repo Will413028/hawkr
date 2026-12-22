@@ -604,7 +604,7 @@ describe("product editor AI image enhance", () => {
 	it("is hidden in the delegated scope, which does not forward the image AI service", async () => {
 		const scope = createDelegatedScope({
 			storeId: "4",
-			sessionId: "4",
+			sessionId: "0196a2b0-0000-7000-8000-000000000001",
 			bundle: {
 				repos: {
 					media: { uploadImageFile: mocks.upload },
@@ -625,7 +625,11 @@ describe("product editor AI image enhance", () => {
 
 describe("product editor in the delegated scope", () => {
 	beforeEach(() => {
-		window.history.pushState(null, "", "/adm/4/products");
+		window.history.pushState(
+			null,
+			"",
+			"/adm/0196a2b0-0000-7000-8000-000000000001/products",
+		);
 	});
 
 	afterEach(() => {
@@ -650,7 +654,7 @@ describe("product editor in the delegated scope", () => {
 		);
 		const scope = createDelegatedScope({
 			storeId: "4",
-			sessionId: "4",
+			sessionId: "0196a2b0-0000-7000-8000-000000000001",
 			bundle: {
 				repos: { media: { uploadImageFile: mocks.upload } },
 			} as unknown as Parameters<typeof createDelegatedScope>[0]["bundle"],
@@ -664,7 +668,7 @@ describe("product editor in the delegated scope", () => {
 		expect(first?.url).toBe(
 			"/adm/api/connect/hawkr.catalog.v1alpha1.SellerCatalogAppService/GetMyProduct",
 		);
-		expect(first?.sessionId).toBe("4");
+		expect(first?.sessionId).toBe("0196a2b0-0000-7000-8000-000000000001");
 		expect(calls.every((c) => c.url.startsWith("/adm/api/connect/"))).toBe(
 			true,
 		);
@@ -690,7 +694,7 @@ describe("product editor in the delegated scope", () => {
 		const bundle = createDelegatedRepos("4");
 		const scope = createDelegatedScope({
 			storeId: "4",
-			sessionId: "4",
+			sessionId: "0196a2b0-0000-7000-8000-000000000001",
 			bundle: {
 				...bundle,
 				repos: { ...bundle.repos, media: { uploadImageFile: mocks.upload } },
@@ -708,6 +712,6 @@ describe("product editor in the delegated scope", () => {
 		expect(read?.url).toBe(
 			"/adm/api/connect/hawkr.seller.v1alpha1.SellerAppService/GetMyStore",
 		);
-		expect(read?.sessionId).toBe("4");
+		expect(read?.sessionId).toBe("0196a2b0-0000-7000-8000-000000000001");
 	});
 });

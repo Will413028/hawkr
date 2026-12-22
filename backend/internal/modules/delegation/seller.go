@@ -2,6 +2,7 @@ package delegation
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -30,14 +31,14 @@ func (m *Module) StoreDelegationSessions(ctx context.Context, storeID int64, p D
 	return m.session.StoreSessions(ctx, storeID, p)
 }
 
-func (m *Module) StoreDelegationActions(ctx context.Context, storeID, sessionID int64, p DelegationPaging) (SellerActionPage, error) {
+func (m *Module) StoreDelegationActions(ctx context.Context, storeID int64, sessionID uuid.UUID, p DelegationPaging) (SellerActionPage, error) {
 	if _, err := m.session.StoreSession(ctx, storeID, sessionID); err != nil {
 		return SellerActionPage{}, err
 	}
 	return m.audit.StoreSessionActions(ctx, storeID, sessionID, p)
 }
 
-func (m *Module) StoreDelegationSession(ctx context.Context, storeID, sessionID int64) (SellerSession, error) {
+func (m *Module) StoreDelegationSession(ctx context.Context, storeID int64, sessionID uuid.UUID) (SellerSession, error) {
 	return m.session.StoreSession(ctx, storeID, sessionID)
 }
 

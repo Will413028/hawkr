@@ -239,7 +239,7 @@ export function materializeDynamicRoute(
 			break;
 		case "delegated-workspace":
 			route = route
-				.replace("[sessionId]", "9000000000000000000")
+				.replace("[sessionId]", "0196a2b0-0000-7000-8000-000000000001")
 				.replace(/\[[^\]]+\]/g, "route-contract-id");
 			break;
 		case "order-callback":

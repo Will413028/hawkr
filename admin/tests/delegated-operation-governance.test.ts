@@ -19,8 +19,17 @@ import {
 } from "../src/features/delegated-operations/labels";
 
 test("sessionId 與撤銷理由的值域與後端一致", () => {
-	assert.equal(isDelegatedSessionId("7494008076136087552"), true);
-	for (const bad of ["", "abc", "-1", "1.5", "12345678901234567890"]) {
+	assert.equal(
+		isDelegatedSessionId("0196a2b0-0000-7000-8000-000000000001"),
+		true,
+	);
+	for (const bad of [
+		"",
+		"abc",
+		"7494008076136087552",
+		"0196a2b0-0000-7000-8000-00000000000",
+		"0196a2b0000070008000000000000001",
+	]) {
 		assert.equal(isDelegatedSessionId(bad), false);
 	}
 	assert.equal(isDelegatedRevokeReason("誤選店家"), true);

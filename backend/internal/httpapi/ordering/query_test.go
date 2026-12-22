@@ -136,10 +136,10 @@ func (f *fakeDelegated) DelegatedRead(ctx context.Context, c moddelegation.Deleg
 
 type fakeSessions struct{}
 
-func (fakeSessions) OwnDelegationSession(context.Context, int64, int64) (moddelegation.DelegationSession, error) {
-	return moddelegation.DelegationSession{ID: 3}, nil
+func (fakeSessions) OwnDelegationSession(context.Context, uuid.UUID, int64) (moddelegation.DelegationSession, error) {
+	return moddelegation.DelegationSession{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009")}, nil
 }
-func (fakeSessions) TouchDelegation(context.Context, int64) error { return nil }
+func (fakeSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
 func (fakeSessions) AuthorizeDelegated(context.Context, moddelegation.DelegatedCaller) error {
 	return nil
 }
@@ -210,7 +210,7 @@ func (f *queryFixture) client(t *testing.T) orderingv1alpha1connect.OrderingAppS
 
 func delegatedRequest[T any](msg *T) *connect.Request[T] {
 	r := connect.NewRequest(msg)
-	r.Header().Set(httpdelegation.DelegationSessionHeader, "9")
+	r.Header().Set(httpdelegation.DelegationSessionHeader, "0196a2b0-0000-7000-8000-000000000009")
 	return r
 }
 

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 
@@ -126,6 +127,7 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 		displayName = pre.Actor.DisplayName
 	}
 	params := store.InsertDelegationSessionParams{
+		ID:                    m.d.NewID(),
 		ActorAdminID:          in.AdminID,
 		ActorDisplayName:      displayName,
 		TargetStoreID:         pre.Target.StoreID,
@@ -218,7 +220,7 @@ func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, st
 	return model.IntersectCapabilities(held, model.ToCapabilities(auth.GrantedCapabilities)), nil
 }
 
-func (m *Module) TouchDelegation(ctx context.Context, sessionID int64) error {
+func (m *Module) TouchDelegation(ctx context.Context, sessionID uuid.UUID) error {
 	now := m.d.Now()
 	if err := m.q(ctx).TouchDelegationSessionByID(ctx, store.TouchDelegationSessionByIDParams{Now: now, IdleSince: model.IdleSince(now), ID: sessionID}); err != nil {
 		return fmt.Errorf("delegation：順延閒置逾時：%w", err)
@@ -232,7 +234,7 @@ func (m *Module) RevokeDelegation(ctx context.Context, in model.RevokeDelegation
 	}
 	var out model.DelegationSession
 	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := m.d.CancelSchedules(ctx, []int64{in.SessionID}); err != nil {
+		if err := m.d.CancelSchedules(ctx, []uuid.UUID{in.SessionID}); err != nil {
 			return err
 		}
 		now := m.d.Now()
@@ -332,7 +334,7 @@ func (m *Module) cancelSchedulesOfAdmin(ctx context.Context, adminID int64) erro
 	return m.d.CancelSchedules(ctx, ids)
 }
 
-func (m *Module) RevokeActiveOfStore(ctx context.Context, in model.RevokeStoreSessionsInput) ([]int64, error) {
+func (m *Module) RevokeActiveOfStore(ctx context.Context, in model.RevokeStoreSessionsInput) ([]uuid.UUID, error) {
 	adminID := in.AdminID
 	ids, err := m.finish(ctx, finishInput{
 		Scope: scopeLive, Reason: model.StoreAuthorizationRevoke, StoreID: &in.StoreID,

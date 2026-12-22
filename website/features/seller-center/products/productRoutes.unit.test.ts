@@ -10,9 +10,15 @@ describe("product routes", () => {
 	});
 
 	it("links a delegated workspace to its editor and preview pages", () => {
-		const routes = productRoutes("/adm/4");
-		expect(routes.newHref).toBe("/adm/4/products/new");
-		expect(routes.editHref("p1")).toBe("/adm/4/products/p1/edit");
-		expect(routes.previewHref?.("p1")).toBe("/adm/4/products/p1/preview");
+		const routes = productRoutes("/adm/0196a2b0-0000-7000-8000-000000000001");
+		expect(routes.newHref).toBe(
+			"/adm/0196a2b0-0000-7000-8000-000000000001/products/new",
+		);
+		expect(routes.editHref("p1")).toBe(
+			"/adm/0196a2b0-0000-7000-8000-000000000001/products/p1/edit",
+		);
+		expect(routes.previewHref?.("p1")).toBe(
+			"/adm/0196a2b0-0000-7000-8000-000000000001/products/p1/preview",
+		);
 	});
 });

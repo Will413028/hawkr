@@ -56,7 +56,7 @@ func (f *fixture) draftPost(t *testing.T, storeID int64) social.Post {
 	return p
 }
 
-func (f *fixture) scheduledPost(t *testing.T, storeID, sessionID int64, lead time.Duration) (social.Post, social.Schedule) {
+func (f *fixture) scheduledPost(t *testing.T, storeID int64, sessionID uuid.UUID, lead time.Duration) (social.Post, social.Schedule) {
 	t.Helper()
 	p := f.draftPost(t, storeID)
 	st, err := f.sellers.Store(context.Background(), storeID)
@@ -382,4 +382,26 @@ func TestCancelOnTriggerCoversAnOverduePendingScheduleOfAnOldSession(t *testing.
 		t.Fatal(err)
 	}
 	f.wantSchedule(t, farthest.ID, "CANCELED", "AUTHORITY_LOST")
+}
+
+func TestAPendingScheduleNamingANumericSessionIsCanceledAndBlocksNothing(t *testing.T) {
+	f := build(t, true)
+	ctx := context.Background()
+	sc := f.newScheduler(t, "ops")
+	post, sched := f.scheduledPost(t, sc.storeID, sc.session.Session.ID, time.Hour)
+	f.exec(t, `UPDATE social.post_schedules SET scheduled_by_ref = '7' WHERE id = $1`, sched.ID)
+	if _, err := f.identity.RevokeAdminRole(ctx, identity.AdminRoleChangeInput{
+		AdminID: sc.admin, Role: adminperm.RoleOwner, Reason: "測試撤銷", Source: identity.AdminRoleSourceCLI,
+	}); err != nil {
+		t.Fatalf("舊格式的排程不該擋住撤銷角色：%v", err)
+	}
+	f.wantSchedule(t, sched.ID, "PENDING", "")
+	f.publishDue(t, sched)
+	f.wantSchedule(t, sched.ID, "CANCELED", "AUTHORITY_LOST")
+	if got := f.postStatus(t, post.ID); got != "DRAFT" {
+		t.Fatalf("不發布：%s", got)
+	}
+	if n := f.scheduleAudits(t, sched.ID); n != 0 {
+		t.Fatalf("沒有發布就沒有稽核：%d", n)
+	}
 }

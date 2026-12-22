@@ -32,7 +32,7 @@ it("returns to the store's page even when the session cache is already gone", as
 		globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 	).IS_REACT_ACT_ENVIRONMENT = true;
 	const summary = {
-		sessionId: "77",
+		sessionId: "0196a2b0-0000-7000-8000-000000000001",
 		displayCode: "OPS-77",
 		target: { storeId: "10", storeName: "s" },
 		actor: { adminId: "1", displayName: "a" },
@@ -64,7 +64,7 @@ it("returns to the store's page even when the session cache is already gone", as
 				QueryClientProvider,
 				{ client },
 				createElement(DelegatedSessionProvider, {
-					sessionId: "77",
+					sessionId: "0196a2b0-0000-7000-8000-000000000001",
 					admOrigin: "https://admin.example",
 					children: createElement(Probe),
 				}),
@@ -78,7 +78,9 @@ it("returns to the store's page even when the session cache is already gone", as
 			).toBe("success"),
 		);
 	});
-	expect(session?.summary?.sessionId).toBe("77");
+	expect(session?.summary?.sessionId).toBe(
+		"0196a2b0-0000-7000-8000-000000000001",
+	);
 
 	current.mockReturnValue(new Promise(() => undefined));
 	await act(async () => {
@@ -109,7 +111,7 @@ it("does not return to the store of another session left in the cache", async ()
 	current.mockReturnValue(new Promise(() => undefined));
 	const client = new QueryClient();
 	client.setQueryData(["delegated", "session", "current"], {
-		sessionId: "77",
+		sessionId: "0196a2b0-0000-7000-8000-000000000001",
 		displayCode: "OPS-77",
 		target: { storeId: "10", storeName: "s" },
 		actor: { adminId: "1", displayName: "a" },
@@ -133,7 +135,7 @@ it("does not return to the store of another session left in the cache", async ()
 				QueryClientProvider,
 				{ client },
 				createElement(DelegatedSessionProvider, {
-					sessionId: "88",
+					sessionId: "0196a2b0-0000-7000-8000-000000000002",
 					admOrigin: "https://admin.example",
 					children: createElement(Probe),
 				}),

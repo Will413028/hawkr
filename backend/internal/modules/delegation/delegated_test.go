@@ -62,9 +62,11 @@ func FailureReason(t *testing.T, cause error) string {
 	return c
 }
 
+var testSessionID = uuid.MustParse("0196a2b0-0000-7000-8000-000000000007")
+
 func caller(status DelegationStatus, m DelegatedMethod, caps ...Capability) DelegatedCaller {
 	return DelegatedCaller{
-		Session: DelegationSession{ID: 7, Status: status, Capabilities: caps, Target: DelegationTarget{StoreID: 5}},
+		Session: DelegationSession{ID: testSessionID, Status: status, Capabilities: caps, Target: DelegationTarget{StoreID: 5}},
 		Method:  m, CorrelationID: "trace-1", UserAgent: "ua",
 	}
 }
@@ -106,7 +108,7 @@ func TestAuthorizeDelegatedRecordsAFailedRowForEveryDenial(t *testing.T) {
 			t.Fatalf("%s：FAILED 紀錄 %d 筆，預期 1", name, len(rec.got))
 		}
 		in := rec.got[0]
-		if in.Session.ID != 7 || in.Capability != tc.c.Method.Capability || in.Action != tc.c.Method.Action || in.ResourceType != ResourcePost ||
+		if in.Session.ID != testSessionID || in.Capability != tc.c.Method.Capability || in.Action != tc.c.Method.Action || in.ResourceType != ResourcePost ||
 			in.CorrelationID != "trace-1" || in.RequestID != "trace-1" || in.UserAgent != "ua" || FailureReason(t, in.Cause) != failureReasonOf(tc.denial) {
 			t.Errorf("%s：FAILED 紀錄 = %+v", name, in)
 		}
@@ -250,7 +252,7 @@ func TestDelegatedWritePassesTheActorAndReturnsThisWritesAuditRow(t *testing.T) 
 			called = true
 			rec.ran = true
 			a := actor
-			if a == nil || a.SessionID != 7 || a.StoreID != 5 || a.RequestID != op.String() ||
+			if a == nil || a.SessionID != testSessionID || a.StoreID != 5 || a.RequestID != op.String() ||
 				a.PayloadHash != auditPayloadHash(w) || a.AuditID != id || a.ResourceVersionBefore == nil || *a.ResourceVersionBefore != 3 {
 				t.Errorf("明確傳給 do 的代行者 = %+v", a)
 			}
@@ -424,7 +426,7 @@ func TestFailureReasonOfClassifiesTheCause(t *testing.T) {
 func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *testing.T) {
 	post := uuid.New()
 	actor := &delegatedactor.Actor{
-		SessionID: 7, StoreID: 5, RequestID: uuid.New().String(), PayloadHash: "h",
+		SessionID: testSessionID, StoreID: 5, RequestID: uuid.New().String(), PayloadHash: "h",
 	}
 	w := social.PostWritten{PostID: post, StoreID: 5, Preview: "  預覽  ", Version: 4, Actor: actor}
 	m := func(rec *recorder, st seller.Store) *Module {
@@ -466,7 +468,7 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 				t.Fatal(err)
 			}
 			if len(rec.recorded) != 1 || rec.recorded[0].ResourceID != post.String() || rec.recorded[0].ResourceName != "預覽" || rec.recorded[0].RequestID != actor.RequestID ||
-				rec.recorded[0].Action != tc.action || rec.recorded[0].Capability != tc.cap || rec.recorded[0].ResourceType != ResourcePost || rec.recorded[0].SessionID != 7 ||
+				rec.recorded[0].Action != tc.action || rec.recorded[0].Capability != tc.cap || rec.recorded[0].ResourceType != ResourcePost || rec.recorded[0].SessionID != testSessionID ||
 				rec.outcomes[0].VersionAfter != 4 {
 				t.Fatalf("寫入的稽核 = %+v %+v，預期動作 %s 能力 %s", rec.recorded, rec.outcomes, tc.action, tc.cap)
 			}
@@ -550,5 +552,16 @@ func TestDelegatedReadAuditsAPIIRevealAndFailsWhenItCannot(t *testing.T) {
 	m := &Module{seller: fixedSeller{store: openStore()}, audit: failingRecorder{&recorder{}}, newID: uuid.New}
 	if err := m.DelegatedRead(t.Context(), c, "O1", read); err == nil {
 		t.Fatal("a reveal that cannot be audited must fail")
+	}
+}
+
+func TestAScheduleNamingANumericSessionIsDeniedWithoutReadingAnySession(t *testing.T) {
+	for _, ref := range []string{"7", "2701445588392001", "", "{" + testSessionID.String() + "}"} {
+		err := scheduleAuthorizer{}.AuthorizeScheduledPublish(t.Context(), social.ScheduledPublish{
+			StoreID: 5, By: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: ref},
+		})
+		if !errors.Is(err, social.ErrScheduleDenied) {
+			t.Errorf("%q：%v，預期排程授權失效", ref, err)
+		}
 	}
 }

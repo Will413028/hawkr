@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -333,7 +332,7 @@ func (m *Module) RevokeDelegationAuthorization(ctx context.Context, in model.Del
 			Now: now, RevokedByAdminID: in.AdminID, RevokeReason: in.Reason, TargetStoreID: in.StoreID,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			out = model.RevokedAuthorization{AlreadyRevoked: true, RevokedSessions: []int64{}}
+			out = model.RevokedAuthorization{AlreadyRevoked: true, RevokedSessions: []uuid.UUID{}}
 			out.Authorization, _, err = m.authorizationOfStore(ctx, q, in.StoreID, now)
 			return err
 		}
@@ -350,7 +349,7 @@ func (m *Module) RevokeDelegationAuthorization(ctx context.Context, in model.Del
 		}, now); err != nil {
 			return err
 		}
-		out = model.RevokedAuthorization{RevokedSessions: append([]int64{}, sessions...)}
+		out = model.RevokedAuthorization{RevokedSessions: append([]uuid.UUID{}, sessions...)}
 		out.Authorization, _, err = m.authorizationOfStore(ctx, q, in.StoreID, now)
 		return err
 	})
@@ -455,13 +454,13 @@ func afterTime(k *model.PageKey) *time.Time {
 	return &k.CreatedAt
 }
 
-func afterUUID(k *model.PageKey) pgtype.UUID {
+func afterUUID(k *model.PageKey) *uuid.UUID {
 	if k == nil {
-		return pgtype.UUID{}
+		return nil
 	}
 	id, err := uuid.Parse(k.ID)
 	if err != nil {
-		return pgtype.UUID{}
+		return nil
 	}
-	return pgtype.UUID{Bytes: id, Valid: true}
+	return &id
 }

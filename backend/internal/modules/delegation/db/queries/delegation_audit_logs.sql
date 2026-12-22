@@ -67,7 +67,7 @@ RETURNING *;
 SELECT sqlc.embed(a), s.reason_code, s.case_reference
 FROM delegation.admin_operation_audit_logs AS a
 JOIN delegation.delegated_operation_sessions AS s ON s.id = a.session_id
-WHERE (sqlc.narg(session_id)::bigint IS NULL OR a.session_id = sqlc.narg(session_id)::bigint)
+WHERE (sqlc.narg(session_id)::uuid IS NULL OR a.session_id = sqlc.narg(session_id)::uuid)
   AND (sqlc.narg(actor_admin_id)::bigint IS NULL OR a.actor_admin_id = sqlc.narg(actor_admin_id)::bigint)
   AND (sqlc.narg(target_store_id)::bigint IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::bigint)
   AND (sqlc.arg(action)::text = '' OR a.action = sqlc.arg(action)::text)
@@ -83,7 +83,7 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: CountDelegationAuditLogs :one
 SELECT count(*) FROM delegation.admin_operation_audit_logs
-WHERE (sqlc.narg(session_id)::bigint IS NULL OR session_id = sqlc.narg(session_id)::bigint)
+WHERE (sqlc.narg(session_id)::uuid IS NULL OR session_id = sqlc.narg(session_id)::uuid)
   AND (sqlc.narg(actor_admin_id)::bigint IS NULL OR actor_admin_id = sqlc.narg(actor_admin_id)::bigint)
   AND (sqlc.narg(target_store_id)::bigint IS NULL OR target_store_id = sqlc.narg(target_store_id)::bigint)
   AND (sqlc.arg(action)::text = '' OR action = sqlc.arg(action)::text)
@@ -151,5 +151,5 @@ SELECT session_id,
     count(*) FILTER (WHERE result = 'SUCCEEDED' AND action = 'ORDER_PII_REVEAL')::bigint AS reveal_count,
     count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'ORDER_PII_REVEAL', 'AUDIT_CORRECTION'))::bigint AS change_count
 FROM delegation.admin_operation_audit_logs
-WHERE session_id = ANY(sqlc.arg(session_ids)::bigint[])
+WHERE session_id = ANY(sqlc.arg(session_ids)::uuid[])
 GROUP BY session_id;

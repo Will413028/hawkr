@@ -52,7 +52,7 @@ const ROUTES = [
 	"/seller-center/messages/4",
 	"/seller/onboarding",
 	"/seller/measures/1",
-	"/adm/1/products",
+	"/adm/0196a2b0-0000-7000-8000-000000000001/products",
 	"/checkout",
 	"/login",
 	"/privacy",

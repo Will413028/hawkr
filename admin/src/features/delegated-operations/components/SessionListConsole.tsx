@@ -99,7 +99,7 @@ export default function SessionListConsole() {
 			return;
 		}
 		setLookupError(
-			"請輸入工作階段代號（OPS- 開頭）或工作階段 ID（一組數字）後再查詢。",
+			"請輸入工作階段代號（OPS- 開頭）或工作階段 ID（36 個字元的識別碼）後再查詢。",
 		);
 	};
 
@@ -162,10 +162,10 @@ export default function SessionListConsole() {
 							setLookupError(null);
 						}}
 						autoComplete="off"
-						placeholder="例如 OPS-1KXP05J5SRQPS 或 7494004863848677376"
+						placeholder="例如 OPS-1KXP05J5SRQPS 或 019b4a52-7c1e-7d3a-9f20-5b6c8d1e2f3a"
 					/>
 					<span className="adm-operation-field-note">
-						代號（OPS- 開頭）會套用成下方列表的篩選；數字 ID
+						代號（OPS- 開頭）會套用成下方列表的篩選；工作階段 ID
 						會直接開啟那次代行的紀錄。
 					</span>
 				</div>

@@ -20,7 +20,7 @@ func TestPostWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(t *
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	st := f.store(t, storeID)
-	actor := &delegatedactor.Actor{SessionID: 7, StoreID: storeID, RequestID: "r-1"}
+	actor := &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), StoreID: storeID, RequestID: "r-1"}
 	ctx := context.Background()
 
 	events.Subscribe(f.bus, func(context.Context, social.PostCreated) error { return nil })
@@ -85,7 +85,7 @@ func TestPostWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(t *
 		t.Fatal(err)
 	}
 	s, err := f.module.SchedulePost(ctx, st, social.SchedulePostInput{
-		PostID: p.ID, Version: p.Version, PublishAt: f.clock().Add(2 * time.Hour), By: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: "7"},
+		PostID: p.ID, Version: p.Version, PublishAt: f.clock().Add(2 * time.Hour), By: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: actor.SessionID.String()},
 	}, actor)
 	must(t, err)
 
@@ -94,11 +94,11 @@ func TestPostWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(t *
 		t.Fatalf("事件 %d 個，預期 %d：%+v", len(got), len(want), got)
 	}
 	for i, k := range want {
-		if got[i].kind != k || got[i].w.PostID != p.ID || got[i].w.StoreID != storeID || got[i].actor == nil || got[i].actor.SessionID != 7 || got[i].w.Version <= 0 {
+		if got[i].kind != k || got[i].w.PostID != p.ID || got[i].w.StoreID != storeID || got[i].actor == nil || got[i].actor.SessionID != actor.SessionID || got[i].w.Version <= 0 {
 			t.Fatalf("第 %d 個事件 = %+v，預期 %s", i, got[i], k)
 		}
 	}
-	if len(published) != 1 || published[0].Actor == nil || published[0].Actor.SessionID != 7 || published[0].PostID != p.ID || published[0].Version <= 0 {
+	if len(published) != 1 || published[0].Actor == nil || published[0].Actor.SessionID != actor.SessionID || published[0].PostID != p.ID || published[0].Version <= 0 {
 		t.Fatalf("PostPublished = %+v，預期一個帶代行者的", published)
 	}
 	if got[0].w.Preview != "代行建立" || got[5].w.Version != s.Post.Version {
@@ -111,7 +111,7 @@ func TestDelegatedCreateWithPublishWritesAnAuditedCreateAndAnAuditedPublishWithD
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	st := f.store(t, storeID)
-	actor := &delegatedactor.Actor{SessionID: 7, StoreID: storeID, RequestID: "r-2", AuditID: uuid.New()}
+	actor := &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), StoreID: storeID, RequestID: "r-2", AuditID: uuid.New()}
 	ctx := context.Background()
 
 	var created []social.PostWritten
@@ -127,10 +127,10 @@ func TestDelegatedCreateWithPublishWritesAnAuditedCreateAndAnAuditedPublishWithD
 	if p.Status != social.StatusPublished {
 		t.Fatalf("狀態 %s，預期 PUBLISHED", p.Status)
 	}
-	if len(created) != 1 || created[0].Actor == nil || created[0].Actor.SessionID != 7 {
+	if len(created) != 1 || created[0].Actor == nil || created[0].Actor.SessionID != actor.SessionID {
 		t.Fatalf("created 事件 %+v，預期一個帶代行者的事件", created)
 	}
-	if len(published) != 1 || published[0].Actor == nil || published[0].Actor.SessionID != 7 {
+	if len(published) != 1 || published[0].Actor == nil || published[0].Actor.SessionID != actor.SessionID {
 		t.Fatalf("published 事件 %+v，預期一個帶代行者的事件", published)
 	}
 	if created[0].Actor.AuditID == published[0].Actor.AuditID || published[0].Actor.AuditID != actor.ForEvent("publish").AuditID {

@@ -1,14 +1,14 @@
 
 -- name: InsertDelegationSession :one
 INSERT INTO delegation.delegated_operation_sessions (
-    display_code,
+    id, display_code,
     actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
     reason_code, case_reference, capabilities,
     issued_at, expires_at, last_active_at, status,
     create_request_id, create_correlation_id, create_user_agent,
     created_at, updated_at
 ) VALUES (
-    sqlc.arg(display_code),
+    sqlc.arg(id), sqlc.arg(display_code),
     sqlc.arg(actor_admin_id), sqlc.arg(actor_display_name), sqlc.arg(target_store_id),
     sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
     sqlc.arg(reason_code), sqlc.arg(case_reference), sqlc.arg(capabilities)::text[],
@@ -75,7 +75,7 @@ WHERE target_store_id = sqlc.arg(target_store_id)
 
 -- name: ListUnrevokedDelegationSessionIDsOfActor :many
 SELECT id FROM delegation.delegated_operation_sessions
-WHERE actor_admin_id = sqlc.arg(actor_admin_id) AND status <> 'REVOKED' AND id = ANY(sqlc.arg(ids)::bigint[])
+WHERE actor_admin_id = sqlc.arg(actor_admin_id) AND status <> 'REVOKED' AND id = ANY(sqlc.arg(ids)::uuid[])
 ORDER BY id;
 
 -- name: ListDelegationSessions :many
@@ -87,7 +87,7 @@ WHERE (sqlc.narg(actor_admin_id)::bigint IS NULL OR s.actor_admin_id = sqlc.narg
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR s.issued_at >= sqlc.narg(date_from)::timestamptz)
   AND (sqlc.narg(date_to)::timestamptz IS NULL OR s.issued_at <= sqlc.narg(date_to)::timestamptz)
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL
-       OR (s.created_at, s.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::bigint))
+       OR (s.created_at, s.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY s.created_at DESC, s.id DESC
 LIMIT sqlc.arg(row_limit);
 
@@ -120,7 +120,7 @@ SET ended_at = CASE
     revision = revision + 1,
     updated_at = sqlc.arg(now)::timestamptz
 WHERE status = 'ACTIVE' AND ended_at IS NULL
-  AND (sqlc.narg(id)::bigint IS NULL OR id = sqlc.narg(id)::bigint)
+  AND (sqlc.narg(id)::uuid IS NULL OR id = sqlc.narg(id)::uuid)
   AND (sqlc.narg(actor_admin_id)::bigint IS NULL OR actor_admin_id = sqlc.narg(actor_admin_id)::bigint)
   AND (sqlc.narg(target_store_id)::bigint IS NULL OR target_store_id = sqlc.narg(target_store_id)::bigint)
   AND CASE sqlc.arg(scope)::text
@@ -145,7 +145,7 @@ RETURNING *;
 SELECT * FROM delegation.delegated_operation_sessions
 WHERE target_store_id = sqlc.arg(target_store_id)
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL
-       OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::bigint))
+       OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(row_limit);
 

@@ -1,0 +1,67 @@
+{
+  "mutants": [
+    {
+      "id": "session-header-accepts-non-canonical-ids",
+      "stack": "go",
+      "file": "backend/internal/httpapi/delegation/interceptor.go",
+      "old": "sessionID, err := rpc.ParseUUID(DelegationSessionHeader, header.Get(DelegationSessionHeader))",
+      "new": "sessionID, err := uuid.Parse(header.Get(DelegationSessionHeader))",
+      "test": "internal/httpapi/delegation ^TestAMalformedSessionHeaderIsTheSameDenialAsAMissingSession$",
+      "why": "a non-canonical session id in the header is looked up instead of being refused like a missing session"
+    },
+    {
+      "id": "numeric-schedule-ref-is-an-internal-error",
+      "stack": "go",
+      "file": "backend/internal/modules/delegation/delegation.go",
+      "old": "return fmt.Errorf(\"%w：發起者 ref %q 不是代行 session ID\", social.ErrScheduleDenied, p.By.Ref)",
+      "new": "return fmt.Errorf(\"delegation：發起者 ref %q 不是代行 session ID\", p.By.Ref)",
+      "test": "internal/modules/delegation ^TestAScheduleNamingANumericSessionIsDeniedWithoutReadingAnySession$",
+      "why": "a schedule that names a numeric session is retried instead of being canceled"
+    },
+    {
+      "id": "numeric-schedule-ref-blocks-role-revocation",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/delegation.go",
+      "old": "if id, ok := parseSessionRef(r); ok {\n\t\t\t\t\tids = append(ids, id)\n\t\t\t\t}",
+      "new": "id, ok := parseSessionRef(r)\n\t\t\t\tif !ok {\n\t\t\t\t\treturn nil, fmt.Errorf(\"delegation：ref %q\", r)\n\t\t\t\t}\n\t\t\t\tids = append(ids, id)",
+      "test": "internal/modules/delegation ^TestAPendingScheduleNamingANumericSessionIsCanceledAndBlocksNothing$",
+      "why": "one pending schedule with a numeric ref blocks revoking the administrator role"
+    },
+    {
+      "id": "delegated-schedule-names-another-session",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/owner.go",
+      "old": "by = social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: c.Session.ID.String()}",
+      "new": "_ = c\n\t\tby = social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: uuid.NewV7().String()}",
+      "test": "internal/httpapi/social ^TestSchedulePassesTheTimeAndReturnsTheScheduledTime$",
+      "why": "the schedule does not record the session that made it"
+    },
+    {
+      "id": "session-id-migration-moves-audit-rows",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/db/migrations/20261223090000_session_uuid_id.sql",
+      "old": "WHERE s.\"id\" = a.\"session_id\";",
+      "new": "WHERE s.\"id\" = 1 AND a.\"session_id\" > 0;",
+      "test": "internal/modules/delegation ^TestSessionIDMigrationKeepsAuditRowsWithTheirSessions$",
+      "why": "the migration attaches audit rows to the wrong session"
+    },
+    {
+      "id": "session-id-migration-drops-the-foreign-key",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/db/migrations/20261223090000_session_uuid_id.sql",
+      "old": "ALTER TABLE \"delegation\".\"admin_operation_audit_logs\" ADD CONSTRAINT \"admin_operation_audit_logs_session_id_fkey\" FOREIGN KEY (\"session_id\") REFERENCES \"delegation\".\"delegated_operation_sessions\" (\"id\") ON UPDATE NO ACTION ON DELETE NO ACTION;\n",
+      "new": "",
+      "test": "internal/modules/delegation ^TestSessionIDMigrationKeepsAuditRowsWithTheirSessions$",
+      "why": "audit rows lose the foreign key to their session"
+    },
+    {
+      "id": "stored-summaries-keep-the-numeric-session",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/db/migrations/20261223091000_delegation_session_uuid_params.sql",
+      "old": "UPDATE \"notification\".\"inbox_items\" SET \"params\" = jsonb_set(\"params\", '{session_id}',",
+      "new": "UPDATE \"notification\".\"inbox_items\" SET \"params\" = jsonb_set(\"params\", '{other}',",
+      "test": "internal/modules/notification ^TestDelegationParamsMigrationKeepsStoredSummariesReadable$",
+      "why": "sellers lose the session summaries stored before the id change"
+    }
+  ]
+}

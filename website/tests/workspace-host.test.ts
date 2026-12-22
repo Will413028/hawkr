@@ -34,16 +34,19 @@ test("預覽與公開網域的 /adm 是 404，工作區網域只有 /adm", async
 	await withWorkspace(async () => {
 		for (const host of ["www.example", "preview-abc.vercel.app"]) {
 			for (const path of [
-				"/adm/1/products",
+				"/adm/0196a2b0-0000-7000-8000-000000000001/products",
 				"/%61dm/1/products",
-				"//adm/1/products",
+				"//adm/0196a2b0-0000-7000-8000-000000000001/products",
 				"/adm/%ZZ",
 			]) {
 				assert.equal(await statusFor(host, path), 404, `${host}${path}`);
 			}
 		}
 		assert.notEqual(
-			await statusFor("workspace.example", "/adm/1/products"),
+			await statusFor(
+				"workspace.example",
+				"/adm/0196a2b0-0000-7000-8000-000000000001/products",
+			),
 			404,
 		);
 		for (const path of ["/", "/login", "/seller-center/dashboard"]) {
@@ -102,7 +105,7 @@ test("工作區頁面的公開讀取走同源 /api/connect", () => {
 	const original = globalThis.location;
 	Object.defineProperty(globalThis, "location", {
 		configurable: true,
-		value: { pathname: "/adm/1/products" },
+		value: { pathname: "/adm/0196a2b0-0000-7000-8000-000000000001/products" },
 	});
 	try {
 		assert.equal(connectBaseUrl(true), "/api/connect");

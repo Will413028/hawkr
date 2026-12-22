@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 
 const IDENTITY = "header.identity.signature";
 const ORIGIN = "http://localhost:3000";
-const SESSION_ID = "7494590778405027840";
+const SESSION_ID = "0196a2b0-0000-7000-8000-000000000001";
 const SERVICE = "hawkr.catalog.v1alpha1.SellerCatalogAppService";
 const DELEGATION = "hawkr.admin.delegation.v1alpha1.DelegationAdminService";
 

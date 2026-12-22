@@ -1,0 +1,12 @@
+ALTER TABLE "delegation"."delegated_operation_sessions" ADD COLUMN "uuid_id" uuid NULL;
+UPDATE "delegation"."delegated_operation_sessions" SET "uuid_id" = uuidv7();
+ALTER TABLE "delegation"."admin_operation_audit_logs" ADD COLUMN "session_uuid_id" uuid NULL;
+UPDATE "delegation"."admin_operation_audit_logs" AS a SET "session_uuid_id" = s."uuid_id" FROM "delegation"."delegated_operation_sessions" AS s WHERE s."id" = a."session_id";
+ALTER TABLE "delegation"."admin_operation_audit_logs" DROP CONSTRAINT "admin_operation_audit_logs_session_id_fkey", DROP COLUMN "session_id";
+ALTER TABLE "delegation"."admin_operation_audit_logs" RENAME COLUMN "session_uuid_id" TO "session_id";
+ALTER TABLE "delegation"."admin_operation_audit_logs" ALTER COLUMN "session_id" SET NOT NULL;
+ALTER TABLE "delegation"."delegated_operation_sessions" DROP CONSTRAINT "delegated_operation_sessions_pkey", DROP COLUMN "id";
+ALTER TABLE "delegation"."delegated_operation_sessions" RENAME COLUMN "uuid_id" TO "id";
+ALTER TABLE "delegation"."delegated_operation_sessions" ADD CONSTRAINT "delegated_operation_sessions_pkey" PRIMARY KEY ("id");
+ALTER TABLE "delegation"."admin_operation_audit_logs" ADD CONSTRAINT "admin_operation_audit_logs_session_id_fkey" FOREIGN KEY ("session_id") REFERENCES "delegation"."delegated_operation_sessions" ("id") ON UPDATE NO ACTION ON DELETE NO ACTION;
+CREATE INDEX "idx_admin_operation_audit_logs_session_created_at" ON "delegation"."admin_operation_audit_logs" ("session_id", "created_at" DESC);

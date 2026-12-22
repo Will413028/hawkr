@@ -22,7 +22,7 @@ export default function DelegatedOperationAuditPage({
 					<div>
 						<strong>工作階段識別碼格式不正確</strong>
 						<p>
-							代行工作階段 ID 是一組數字。工作階段代號（OPS-
+							代行工作階段 ID 是 36 個字元的識別碼。工作階段代號（OPS-
 							開頭）不是這個值，請回列表以代號查詢。
 						</p>
 						<Link href="/admin/delegated-operations">回代行紀錄列表</Link>

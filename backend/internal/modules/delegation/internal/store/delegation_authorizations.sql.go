@@ -9,7 +9,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -261,7 +260,7 @@ LIMIT $4
 type ListDelegationAuthorizationAuditLogsParams struct {
 	TargetStoreID  int64
 	AfterCreatedAt *time.Time
-	AfterID        pgtype.UUID
+	AfterID        *uuid.UUID
 	RowLimit       int32
 }
 
@@ -328,7 +327,7 @@ type ListDelegationAuthorizationsParams struct {
 	Status         string
 	Now            time.Time
 	AfterCreatedAt *time.Time
-	AfterID        pgtype.UUID
+	AfterID        *uuid.UUID
 	RowLimit       int32
 }
 

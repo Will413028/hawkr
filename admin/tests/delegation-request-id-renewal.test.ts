@@ -49,7 +49,8 @@ const DelegationAuthorizationRevokeDialog = requireFromTest(
 	"../src/features/delegated-operations/components/DelegationAuthorizationRevokeDialog",
 ).default as unknown;
 
-const WORKSPACE_URL = "http://localhost:3000/adm/7494008076136087552/products";
+const WORKSPACE_URL =
+	"http://localhost:3000/adm/0196a2b0-0000-7000-8000-000000000001/products";
 
 const busy = () => new ConnectError("busy", Code.FailedPrecondition);
 const unavailable = () => new ConnectError("down", Code.Unavailable);

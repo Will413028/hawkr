@@ -6,8 +6,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgtype"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 )
@@ -75,13 +73,13 @@ func afterTime(k *model.PageKey) *time.Time {
 	return &k.CreatedAt
 }
 
-func afterUUID(k *model.PageKey) pgtype.UUID {
+func afterUUID(k *model.PageKey) *uuid.UUID {
 	if k == nil {
-		return pgtype.UUID{}
+		return nil
 	}
 	id, err := uuid.Parse(k.ID)
 	if err != nil {
-		return pgtype.UUID{}
+		return nil
 	}
-	return pgtype.UUID{Bytes: id, Valid: true}
+	return &id
 }

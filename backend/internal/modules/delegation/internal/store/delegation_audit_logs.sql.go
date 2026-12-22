@@ -9,13 +9,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
 const countDelegationAuditLogs = `-- name: CountDelegationAuditLogs :one
 SELECT count(*) FROM delegation.admin_operation_audit_logs
-WHERE ($1::bigint IS NULL OR session_id = $1::bigint)
+WHERE ($1::uuid IS NULL OR session_id = $1::uuid)
   AND ($2::bigint IS NULL OR actor_admin_id = $2::bigint)
   AND ($3::bigint IS NULL OR target_store_id = $3::bigint)
   AND ($4::text = '' OR action = $4::text)
@@ -27,7 +26,7 @@ WHERE ($1::bigint IS NULL OR session_id = $1::bigint)
 `
 
 type CountDelegationAuditLogsParams struct {
-	SessionID     *int64
+	SessionID     *uuid.UUID
 	ActorAdminID  *int64
 	TargetStoreID *int64
 	Action        string
@@ -66,7 +65,7 @@ type DelegationAuditActionCountsRow struct {
 	SucceededCount int64
 }
 
-func (q *Queries) DelegationAuditActionCounts(ctx context.Context, sessionID int64) ([]DelegationAuditActionCountsRow, error) {
+func (q *Queries) DelegationAuditActionCounts(ctx context.Context, sessionID uuid.UUID) ([]DelegationAuditActionCountsRow, error) {
 	rows, err := q.db.Query(ctx, delegationAuditActionCounts, sessionID)
 	if err != nil {
 		return nil, err
@@ -100,7 +99,7 @@ type DelegationAuditSummaryRow struct {
 	FailedCount    int64
 }
 
-func (q *Queries) DelegationAuditSummary(ctx context.Context, sessionID int64) (DelegationAuditSummaryRow, error) {
+func (q *Queries) DelegationAuditSummary(ctx context.Context, sessionID uuid.UUID) (DelegationAuditSummaryRow, error) {
 	row := q.db.QueryRow(ctx, delegationAuditSummary, sessionID)
 	var i DelegationAuditSummaryRow
 	err := row.Scan(&i.SucceededCount, &i.HighRiskCount, &i.FailedCount)
@@ -118,7 +117,7 @@ LIMIT 1
 `
 
 type GetFirstSucceededOperationByRequestParams struct {
-	SessionID int64
+	SessionID uuid.UUID
 	RequestID string
 	Action    string
 }
@@ -201,7 +200,7 @@ RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, t
 
 type InsertFailedAuditLogParams struct {
 	ID                    uuid.UUID
-	SessionID             int64
+	SessionID             uuid.UUID
 	ActorAdminID          int64
 	ActorDisplayName      string
 	TargetStoreID         int64
@@ -297,7 +296,7 @@ RETURNING id, session_id, actor_admin_id, actor_display_name, target_store_id, t
 
 type InsertOperationAuditLogParams struct {
 	ID                    uuid.UUID
-	SessionID             int64
+	SessionID             uuid.UUID
 	ActorAdminID          int64
 	ActorDisplayName      string
 	TargetStoreID         int64
@@ -392,7 +391,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 
 type InsertScheduledPublishAuditLogParams struct {
 	ID                    uuid.UUID
-	SessionID             int64
+	SessionID             uuid.UUID
 	ActorAdminID          int64
 	ActorDisplayName      string
 	TargetStoreID         int64
@@ -461,7 +460,7 @@ const listDelegationAuditLogs = `-- name: ListDelegationAuditLogs :many
 SELECT a.id, a.session_id, a.actor_admin_id, a.actor_display_name, a.target_store_id, a.target_seller_account_id, a.target_store_name, a.origin, a.capability, a.action, a.resource_type, a.resource_id, a.resource_name, a.result, a.failure_reason, a.request_id, a.correlation_id, a.payload_hash, a.changed_fields, a.resource_version_before, a.resource_version_after, a.user_agent, a.risk_level, a.created_at, a.confirmed_at, s.reason_code, s.case_reference
 FROM delegation.admin_operation_audit_logs AS a
 JOIN delegation.delegated_operation_sessions AS s ON s.id = a.session_id
-WHERE ($1::bigint IS NULL OR a.session_id = $1::bigint)
+WHERE ($1::uuid IS NULL OR a.session_id = $1::uuid)
   AND ($2::bigint IS NULL OR a.actor_admin_id = $2::bigint)
   AND ($3::bigint IS NULL OR a.target_store_id = $3::bigint)
   AND ($4::text = '' OR a.action = $4::text)
@@ -477,7 +476,7 @@ LIMIT $11
 `
 
 type ListDelegationAuditLogsParams struct {
-	SessionID      *int64
+	SessionID      *uuid.UUID
 	ActorAdminID   *int64
 	TargetStoreID  *int64
 	Action         string
@@ -486,7 +485,7 @@ type ListDelegationAuditLogsParams struct {
 	DateFrom       *time.Time
 	DateTo         *time.Time
 	AfterCreatedAt *time.Time
-	AfterID        pgtype.UUID
+	AfterID        *uuid.UUID
 	RowLimit       int32
 }
 
@@ -567,10 +566,10 @@ LIMIT $5
 `
 
 type ListStoreSessionActionsParams struct {
-	SessionID      int64
+	SessionID      uuid.UUID
 	TargetStoreID  int64
 	AfterCreatedAt *time.Time
-	AfterID        pgtype.UUID
+	AfterID        *uuid.UUID
 	RowLimit       int32
 }
 
@@ -641,7 +640,7 @@ type SessionActionCountsRow struct {
 	ChangeCount int64
 }
 
-func (q *Queries) SessionActionCounts(ctx context.Context, sessionID int64) (SessionActionCountsRow, error) {
+func (q *Queries) SessionActionCounts(ctx context.Context, sessionID uuid.UUID) (SessionActionCountsRow, error) {
 	row := q.db.QueryRow(ctx, sessionActionCounts, sessionID)
 	var i SessionActionCountsRow
 	err := row.Scan(&i.ReadCount, &i.RevealCount, &i.ChangeCount)
@@ -654,18 +653,18 @@ SELECT session_id,
     count(*) FILTER (WHERE result = 'SUCCEEDED' AND action = 'ORDER_PII_REVEAL')::bigint AS reveal_count,
     count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'ORDER_PII_REVEAL', 'AUDIT_CORRECTION'))::bigint AS change_count
 FROM delegation.admin_operation_audit_logs
-WHERE session_id = ANY($1::bigint[])
+WHERE session_id = ANY($1::uuid[])
 GROUP BY session_id
 `
 
 type SessionActionCountsOfRow struct {
-	SessionID   int64
+	SessionID   uuid.UUID
 	ReadCount   int64
 	RevealCount int64
 	ChangeCount int64
 }
 
-func (q *Queries) SessionActionCountsOf(ctx context.Context, sessionIds []int64) ([]SessionActionCountsOfRow, error) {
+func (q *Queries) SessionActionCountsOf(ctx context.Context, sessionIds []uuid.UUID) ([]SessionActionCountsOfRow, error) {
 	rows, err := q.db.Query(ctx, sessionActionCountsOf, sessionIds)
 	if err != nil {
 		return nil, err

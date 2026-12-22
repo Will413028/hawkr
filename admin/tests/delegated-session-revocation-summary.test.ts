@@ -19,7 +19,7 @@ const SessionAuditConsole = requireFromTest(
 	"../src/features/delegated-operations/components/SessionAuditConsole",
 ).default as unknown;
 
-const SESSION_ID = "7494008076136087552";
+const SESSION_ID = "0196a2b0-0000-7000-8000-000000000001";
 const REVOKED_AT = timestampFromDate(new Date("2026-08-14T12:39:29Z"));
 const REVOKE_REASON = "賣家來電表示已自行處理，提前中止本次代行。";
 

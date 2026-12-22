@@ -9,7 +9,7 @@
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
 | 管理員操作稽核與 session 建立時的 IP 欄 | 管理員操作需要逐次 IP 證據 | 不成立：決定不記錄，兩欄沒有寫入值 | 無寫入端的資料欄不建立；登入時 IP 可由 Access 紀錄查詢 | 刪除 `client_ip` 與 `create_client_ip` 欄、舊 proto 欄位及 UI 的 IP 顯示。 |
-| 四表 TSID、session ID 為十進位 | 單一發號者，舊端讀 bigint | 前者不成立，後者仍成立 | UUIDv7；排序用時間加 ID | session 暫用 bigint IDENTITY，其他三表用 UUIDv7；數字消費端退場後換 session ID。 |
+| 四表 TSID、session ID 為十進位 | 單一發號者，舊端讀 bigint | 前者不成立，後者仍成立 | UUIDv7；排序用時間加 ID | 四表都用應用端產生的 UUIDv7；session ID 在數字消費端退場後（A10 步驟 4）由 bigint IDENTITY 換成 UUIDv7。 |
 | `display_code` 從 ID 推導 | ID 不可列舉 | IDENTITY 不成立 | 隨機、不透明且 UNIQUE 的顯示碼 | 保留 `OPS-` 加 13 碼格式，以 CSPRNG 產生、撞號重試。 |
 | credential 的核發時機與儲存 | 建立與兌換分屬不同 host | 不成立：管理員身分本身就能在工作區網域出示 | 代理操作沿用登入者自己的身分（ADR `2026-12-22-delegation-own-admin-identity-and-order-actions`） | 沒有 credential、兌換與其欄位；代行請求是管理員 Bearer 加工作階段 ID，以 `id` 加 `actor_admin_id` 查詢。 |
 | 一次性 handoff code 用七述詞 CAS | 跨 host 只兌換一次 | 不成立 | 後台直接開工作區網址 | 沒有 handoff code、兌換、`CreateDelegationHandoff` 與其欄位。 |

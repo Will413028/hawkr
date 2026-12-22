@@ -4,7 +4,7 @@ import { fromJson } from "@bufbuild/protobuf";
 import { UpdatePostRequestSchema } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 
 const IDENTITY = "header.identity.signature";
-const SESSION_ID = "7494590778405027840";
+const SESSION_ID = "0196a2b0-0000-7000-8000-000000000001";
 const LOCAL_ORIGIN = "http://localhost:3000";
 
 interface RouteCase {

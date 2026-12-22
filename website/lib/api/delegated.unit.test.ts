@@ -13,7 +13,11 @@ function stubBrowser(response: Response | (() => Response)) {
 	const fetchSpy = vi.fn(async () =>
 		typeof response === "function" ? response() : response,
 	);
-	vi.stubGlobal("window", { location: { pathname: "/adm/1/products" } });
+	vi.stubGlobal("window", {
+		location: {
+			pathname: "/adm/0196a2b0-0000-7000-8000-000000000001/products",
+		},
+	});
 	vi.stubGlobal("fetch", fetchSpy);
 	return fetchSpy;
 }
@@ -90,7 +94,9 @@ describe("delegatedFetch", () => {
 	it("帶分頁網址裡的工作階段 ID", async () => {
 		const fetchSpy = stubBrowser(jsonResponse({ code: 0, data: null }));
 		await delegatedFetch("/orders");
-		expect(lastCall(fetchSpy).headers.get("X-Page-Session-Id")).toBe("1");
+		expect(lastCall(fetchSpy).headers.get("X-Page-Session-Id")).toBe(
+			"0196a2b0-0000-7000-8000-000000000001",
+		);
 	});
 
 	it("轉址與不透明回應都是登入失效（401）", async () => {

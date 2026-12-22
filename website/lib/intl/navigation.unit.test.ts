@@ -158,7 +158,7 @@ describe("localizeHref", () => {
 			"account",
 			"/api/v1/orders",
 			"/api/connect/x.Y/Z",
-			"/adm/12/products",
+			"/adm/0196a2b0-0000-7000-8000-000000000001/products",
 			"/.well-known/apple-developer-merchantid-domain-association",
 			"/sitemap.xml",
 			"/robots.txt",

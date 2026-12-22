@@ -25,7 +25,7 @@ import { at, UUID_V4 } from "./fixtures/delegation-fixtures";
 test("稽核列表請求把動作、工作階段、管理員、店家、資源、結果與時間區間逐項帶進產生的請求", () => {
 	const request = buildAuditLogsRequest(
 		{
-			sessionId: "7494008076136087552",
+			sessionId: "0196a2b0-0000-7000-8000-000000000001",
 			adminId: "2661027599",
 			storeId: "2685914682",
 			action: AuditAction.PRODUCT_DELETE,
@@ -36,7 +36,7 @@ test("稽核列表請求把動作、工作階段、管理員、店家、資源�
 		},
 		"tok-2",
 	);
-	assert.equal(request.sessionId, "7494008076136087552");
+	assert.equal(request.sessionId, "0196a2b0-0000-7000-8000-000000000001");
 	assert.equal(request.adminId, "2661027599");
 	assert.equal(request.storeId, "2685914682");
 	assert.equal(request.action, AuditAction.PRODUCT_DELETE);

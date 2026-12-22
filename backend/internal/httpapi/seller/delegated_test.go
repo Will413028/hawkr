@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -21,8 +22,8 @@ import (
 )
 
 const (
-	delegatedCredential = "9"
-	delegatedStore      = int64(5)
+	delegatedRef   = "0196a2b0-0000-7000-8000-000000000009"
+	delegatedStore = int64(5)
 )
 
 type delegatedSessions struct {
@@ -30,14 +31,14 @@ type delegatedSessions struct {
 	denied []string
 }
 
-func (s *delegatedSessions) TouchDelegation(context.Context, int64) error { return nil }
+func (s *delegatedSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
 
-func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id, adminID int64) (moddelegation.DelegationSession, error) {
-	if id != 9 || adminID != 31 {
+func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID int64) (moddelegation.DelegationSession, error) {
+	if id != uuid.MustParse(delegatedRef) || adminID != 31 {
 		return moddelegation.DelegationSession{}, apperr.NotFound("找不到指定的代行工作階段")
 	}
 	return moddelegation.DelegationSession{
-		ID: 9, Status: moddelegation.DelegationActive, Capabilities: s.caps,
+		ID: uuid.MustParse(delegatedRef), Status: moddelegation.DelegationActive, Capabilities: s.caps,
 		Actor:  moddelegation.DelegationActor{AdminID: 31},
 		Target: moddelegation.DelegationTarget{StoreID: delegatedStore},
 	}, nil
@@ -96,7 +97,7 @@ func asAdmin(next http.Handler, adminID int64) http.Handler {
 
 func asDelegated[T any](msg *T) *connect.Request[T] {
 	req := connect.NewRequest(msg)
-	req.Header().Set(httpdelegation.DelegationSessionHeader, delegatedCredential)
+	req.Header().Set(httpdelegation.DelegationSessionHeader, delegatedRef)
 	return req
 }
 

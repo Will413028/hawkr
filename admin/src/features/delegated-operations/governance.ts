@@ -9,8 +9,11 @@ export function isDelegatedNumericId(value: unknown): value is string {
 	return typeof value === "string" && /^\d{1,19}$/u.test(value);
 }
 
+const UUID_PATTERN =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
 export function isDelegatedSessionId(value: unknown): value is string {
-	return isDelegatedNumericId(value);
+	return typeof value === "string" && UUID_PATTERN.test(value);
 }
 
 export function isDelegatedDisplayCode(value: unknown): value is string {

@@ -929,7 +929,7 @@ const (
 
 type DelegationSessionEndedParams struct {
 	StoreID     int64     `json:"store_id"`
-	SessionID   int64     `json:"session_id"`
+	SessionID   uuid.UUID `json:"session_id"`
 	Reason      string    `json:"reason"`
 	EndKind     string    `json:"end_kind"`
 	ReadCount   int64     `json:"read_count"`
@@ -953,7 +953,7 @@ func delegationReasonText(l uitext.Locale, reason string) (string, error) {
 var delegationSessionEnded = Define(withStore(Definition[DelegationSessionEndedParams]{
 	Name:              "delegation_session_ended",
 	IdempotencySource: "delegation.SessionEnded.SessionID",
-	IdempotencyKey:    func(p DelegationSessionEndedParams) string { return strconv.FormatInt(p.SessionID, 10) },
+	IdempotencyKey:    func(p DelegationSessionEndedParams) string { return p.SessionID.String() },
 	OccurredAt:        func(p DelegationSessionEndedParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p DelegationSessionEndedParams) int64 { return p.StoreID }),
 	Text: func(l uitext.Locale, p DelegationSessionEndedParams) (Content, error) {
@@ -988,6 +988,6 @@ var delegationSessionEnded = Define(withStore(Definition[DelegationSessionEndedP
 	},
 	DeepLink: func(DelegationSessionEndedParams) string { return sellerDelegationPath },
 	Example: DelegationSessionEndedParams{
-		StoreID: 11, SessionID: 5, Reason: DelegationReasonSellerRequest, EndKind: DelegationEndKindEnded, ReadCount: 3, ChangeCount: 2, RevealCount: 1, OccurredAt: exampleAt,
+		StoreID: 11, SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000005"), Reason: DelegationReasonSellerRequest, EndKind: DelegationEndKindEnded, ReadCount: 3, ChangeCount: 2, RevealCount: 1, OccurredAt: exampleAt,
 	},
 }, inboxPushEmail))

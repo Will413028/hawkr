@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -21,7 +22,7 @@ func (f *fixture) collectEnded() *[]SessionEnded {
 	return &got
 }
 
-func (f *fixture) storedEndReason(t *testing.T, id int64) string {
+func (f *fixture) storedEndReason(t *testing.T, id uuid.UUID) string {
 	t.Helper()
 	var reason *string
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT end_reason FROM delegation.delegated_operation_sessions WHERE id = $1`, id).Scan(&reason); err != nil {
@@ -292,7 +293,7 @@ func TestStoreActivityPagesWithTokensNewestFirst(t *testing.T) {
 	f := setup(t)
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	f.grant(t, admin, testStore)
-	var ids []int64
+	var ids []uuid.UUID
 	for i := range 3 {
 		s := f.start(t, startInput(admin, testStore, "ik-"+string(rune('a'+i))))
 		ids = append(ids, s.Session.ID)
@@ -303,7 +304,7 @@ func TestStoreActivityPagesWithTokensNewestFirst(t *testing.T) {
 		}
 		f.now = f.now.Add(time.Minute)
 	}
-	var got []int64
+	var got []uuid.UUID
 	p := DelegationPaging{PageSize: 2}
 	for range 5 {
 		page, err := f.m.StoreDelegationSessions(ctx, testStore, p)

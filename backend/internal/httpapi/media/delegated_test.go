@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -24,14 +24,15 @@ import (
 )
 
 const (
-	delegatedAdminID = int64(41)
-	delegatedStoreID = int64(5)
+	delegatedAdminID    = int64(41)
+	delegatedStoreID    = int64(5)
+	delegatedSessionRef = "0196a2b0-0000-7000-8000-000000000009"
 )
 
 type fakeSessions struct {
 	sessions  map[string]moddelegation.DelegationSession
 	denied    []moddelegation.DelegatedMethod
-	touched   []int64
+	touched   []uuid.UUID
 	storeErr  error
 	reads     int
 	readStore int64
@@ -50,13 +51,13 @@ func (f *fakeSessions) DelegatedRead(ctx context.Context, c moddelegation.Delega
 	return read(ctx, seller.Store{StoreID: id})
 }
 
-func (f *fakeSessions) TouchDelegation(_ context.Context, id int64) error {
+func (f *fakeSessions) TouchDelegation(_ context.Context, id uuid.UUID) error {
 	f.touched = append(f.touched, id)
 	return nil
 }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id, _ int64) (moddelegation.DelegationSession, error) {
-	v, ok := f.sessions[strconv.FormatInt(id, 10)]
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ int64) (moddelegation.DelegationSession, error) {
+	v, ok := f.sessions[id.String()]
 	if !ok {
 		return moddelegation.DelegationSession{}, apperr.NotFound("找不到指定的代行工作階段")
 	}
@@ -134,7 +135,7 @@ type delegatedEnv struct {
 func newDelegatedEnv(t *testing.T, caps ...moddelegation.Capability) *delegatedEnv {
 	t.Helper()
 	s := &fakeSessions{sessions: map[string]moddelegation.DelegationSession{
-		"9": {ID: 9, Status: moddelegation.DelegationActive, Capabilities: caps,
+		delegatedSessionRef: {ID: uuid.MustParse(delegatedSessionRef), Status: moddelegation.DelegationActive, Capabilities: caps,
 			Actor: moddelegation.DelegationActor{AdminID: delegatedAdminID}, Target: moddelegation.DelegationTarget{StoreID: delegatedStoreID}},
 	}}
 	r, b := &fakeRunner{}, &fakeBegin{}
@@ -163,7 +164,7 @@ func withAdmin(next http.Handler, adminID int64) http.Handler {
 func TestASessionHeaderCannotOpenASecureUpload(t *testing.T) {
 	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
 	req := connect.NewRequest(&pb.BeginSecureUploadRequest{Size: 1024})
-	req.Header().Set(httpdelegation.DelegationSessionHeader, "9")
+	req.Header().Set(httpdelegation.DelegationSessionHeader, delegatedSessionRef)
 	if _, err := e.client.BeginSecureUpload(context.Background(), req); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("err = %v，預期 permission_denied", err)
 	}
@@ -173,7 +174,7 @@ func TestASessionHeaderCannotOpenASecureUpload(t *testing.T) {
 }
 
 func withCred[T any](m *T, c *connect.Request[T]) *connect.Request[T] {
-	c.Header().Set(httpdelegation.DelegationSessionHeader, "9")
+	c.Header().Set(httpdelegation.DelegationSessionHeader, delegatedSessionRef)
 	return c
 }
 

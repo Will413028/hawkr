@@ -45,13 +45,13 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			session := func(admin, storeID int64, code string) int64 {
-				var id int64
+			session := func(admin, storeID int64, code string) uuid.UUID {
+				var id uuid.UUID
 				if err := d.Pool().QueryRow(ctx, `INSERT INTO delegation.delegated_operation_sessions (
-					display_code, actor_admin_id, actor_display_name, target_store_id,
+					id, display_code, actor_admin_id, actor_display_name, target_store_id,
 					target_seller_account_id, target_store_name, reason_code, case_reference, capabilities,
 					issued_at, expires_at, last_active_at, status, create_request_id, create_correlation_id
-				) VALUES ($1, $2, 'ops', $3, 2, 'store',
+				) VALUES (uuidv7(), $1, $2, 'ops', $3, 2, 'store',
 					'SELLER_REQUEST', 'HK-2026-0001', ARRAY['POSTS_READ'],
 					date_trunc('second', now()) - interval '5 minutes', date_trunc('second', now()) + interval '25 minutes',
 					date_trunc('second', now()), 'ACTIVE', $1, $1) RETURNING id`, code, admin, storeID).Scan(&id); err != nil {
@@ -70,7 +70,7 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 			if err := d.InTx(ctx, func(ctx context.Context) error { return publish(ctx, bus, 1) }); err != nil {
 				t.Fatalf("publish：%v", err)
 			}
-			state := func(sessionID int64) (ended bool, status string, expiryKept bool) {
+			state := func(sessionID uuid.UUID) (ended bool, status string, expiryKept bool) {
 				if err := d.Pool().QueryRow(ctx, `SELECT ended_at IS NOT NULL, status, expires_at = issued_at + interval '30 minutes' FROM delegation.delegated_operation_sessions WHERE id = $1`, sessionID).Scan(&ended, &status, &expiryKept); err != nil {
 					t.Fatal(err)
 				}

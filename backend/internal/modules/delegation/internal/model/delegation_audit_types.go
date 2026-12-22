@@ -151,7 +151,7 @@ type ChangedField struct {
 type AuditLog struct {
 	Items        []AuditItem
 	ID           uuid.UUID
-	SessionID    int64
+	SessionID    uuid.UUID
 	Actor        DelegationActor
 	Target       DelegationTarget
 	Origin       AuditOrigin
@@ -181,7 +181,7 @@ type AuditLog struct {
 const ResourceNameMaxRunes = 160
 
 type ScheduledPublishAuditInput struct {
-	SessionID  int64
+	SessionID  uuid.UUID
 	ScheduleID uuid.UUID
 	PostID     uuid.UUID
 
@@ -193,7 +193,7 @@ func ScheduledPublishRequestID(scheduleID uuid.UUID) string {
 }
 
 type OperationAuditInput struct {
-	SessionID    int64
+	SessionID    uuid.UUID
 	Capability   Capability
 	Action       AuditAction
 	ResourceType AuditResourceType

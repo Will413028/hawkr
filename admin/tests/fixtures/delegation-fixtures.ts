@@ -23,7 +23,7 @@ export const at = (minute: number) =>
 
 export function session(init: MessageInitShape<typeof SessionSchema> = {}) {
 	return create(SessionSchema, {
-		id: "7494008076136087552",
+		id: "0196a2b0-0000-7000-8000-000000000001",
 		displayCode: "OPS-1KXP05J5SRQPS",
 		target: {
 			storeId: "2685914682",
@@ -45,7 +45,7 @@ export function session(init: MessageInitShape<typeof SessionSchema> = {}) {
 export function auditLog(init: MessageInitShape<typeof AuditLogSchema> = {}) {
 	return create(AuditLogSchema, {
 		id: "7494008268352651264",
-		sessionId: "7494008076136087552",
+		sessionId: "0196a2b0-0000-7000-8000-000000000001",
 		createTime: at(1),
 		confirmTime: at(1),
 		actor: { adminId: "2661027599", displayName: "alexischen" },

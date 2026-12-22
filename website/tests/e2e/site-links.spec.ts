@@ -498,12 +498,17 @@ test.describe("whole-site route and link contract", () => {
 		tag: ["@ui"],
 	}, async ({ request, baseURL }) => {
 		const workspace = workspaceBaseUrl(baseURL);
-		const index = await request.get(`${workspace}/adm/1`, {
-			failOnStatusCode: false,
-			maxRedirects: 0,
-		});
+		const index = await request.get(
+			`${workspace}/adm/0196a2b0-0000-7000-8000-000000000001`,
+			{
+				failOnStatusCode: false,
+				maxRedirects: 0,
+			},
+		);
 		expect(index.status()).toBe(307);
-		expect(index.headers().location).toMatch(/\/adm\/1\/products$/);
+		expect(index.headers().location).toMatch(
+			/\/adm\/0196a2b0-0000-7000-8000-000000000001\/products$/,
+		);
 
 		const siblings = await Promise.all(
 			["/adm/unavailable"].map(async (path) => {

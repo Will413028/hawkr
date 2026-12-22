@@ -2,6 +2,7 @@ package delegation
 
 import (
 	"context"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -15,7 +16,7 @@ import (
 
 type ActivityModule interface {
 	StoreDelegationSessions(ctx context.Context, storeID int64, p moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error)
-	StoreDelegationActions(ctx context.Context, storeID, sessionID int64, p moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error)
+	StoreDelegationActions(ctx context.Context, storeID int64, sessionID uuid.UUID, p moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error)
 }
 
 type ActingStores interface {
@@ -64,7 +65,7 @@ func count(n int64) int32 { return int32(min(n, int64(^uint32(0)>>1))) } //nolin
 
 func sellerSessionPB(s moddelegation.SellerSession) *dpb.SellerDelegationSession {
 	out := &dpb.SellerDelegationSession{
-		Id: rpc.FormatID(s.ID), DisplayCode: s.DisplayCode, AdminDisplayName: s.AdminName,
+		Id: s.ID.String(), DisplayCode: s.DisplayCode, AdminDisplayName: s.AdminName,
 		Reason: rpc.EnumToProto[dpb.DelegationReason](s.Reason), CaseReference: s.CaseReference,
 		Capabilities: capabilitiesToProto(s.Capabilities), StartTime: timestamppb.New(s.IssuedAt),
 		State: sellerStateToProto(s), ReadCount: count(s.ReadCount), ChangeCount: count(s.ChangeCount), RevealCount: count(s.RevealCount),
@@ -89,7 +90,7 @@ func (h *App) ListMyDelegationSessions(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	scope := rpc.PageScope(delegationv1alpha1connect.DelegationAppServiceListMyDelegationSessionsProcedure, storeID)
-	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize(), true)
+	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}
@@ -109,12 +110,12 @@ func (h *App) ListMyDelegationActions(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	sessionID, err := rpc.ParseID("session_id", req.Msg.GetSessionId())
+	sessionID, err := rpc.ParseUUID("session_id", req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAppServiceListMyDelegationActionsProcedure, rpc.FormatID(storeID), rpc.FormatID(sessionID))
-	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize(), false)
+	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAppServiceListMyDelegationActionsProcedure, rpc.FormatID(storeID), sessionID.String())
+	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}

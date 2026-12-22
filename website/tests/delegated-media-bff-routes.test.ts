@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const IDENTITY = "header.identity.signature";
-const SESSION_ID = "7494590778405027840";
+const SESSION_ID = "0196a2b0-0000-7000-8000-000000000001";
 const LOCAL_ORIGIN = "http://localhost:3000";
 const SERVICE = "hawkr.media.v1alpha1.MediaAppService";
 const TOKEN = "eyJhbGciOiJIUzI1NiJ9.payload.sig";

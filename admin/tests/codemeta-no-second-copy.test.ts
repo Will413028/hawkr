@@ -291,7 +291,7 @@ const AuditDetailDialog = requireFromTest(
 
 const AUDIT_ENTRY = create(AuditLogSchema, {
 	id: "7495464541774413824",
-	sessionId: "7495464541774413000",
+	sessionId: "0196a2b0-0000-7000-8000-000000000001",
 	createTime: timestampFromDate(new Date("2026-08-18T06:12:00Z")),
 	confirmTime: timestampFromDate(new Date("2026-08-18T06:12:03Z")),
 	actor: { adminId: "1001", displayName: "王小明" },

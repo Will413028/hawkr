@@ -12,7 +12,7 @@ import (
 
 type DelegationAdminOperationAuditLog struct {
 	ID                    uuid.UUID
-	SessionID             int64
+	SessionID             uuid.UUID
 	ActorAdminID          int64
 	ActorDisplayName      string
 	TargetStoreID         int64
@@ -47,7 +47,7 @@ type DelegationAdminOperationAuditLogItem struct {
 }
 
 type DelegationDelegatedOperationSession struct {
-	ID                    int64
+	ID                    uuid.UUID
 	DisplayCode           string
 	ActorAdminID          int64
 	ActorDisplayName      string

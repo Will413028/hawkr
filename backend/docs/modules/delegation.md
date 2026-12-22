@@ -15,7 +15,7 @@
 
 五張表在 schema `delegation`（`db/schema.sql`），只保存 identity 的管理員 ID 與其他模組的帳號、店家 ID，不對其他 schema 下 FK；管理員身分資料由 identity 擁有，顯示資料經 identity 的公開 API 取得。
 
-- `delegated_operation_sessions`：操作者、對象、店家快照、理由、必填案件編號、能力與期限。主鍵是 bigint IDENTITY（admin 契約以數字 ID 指稱）。
+- `delegated_operation_sessions`：操作者、對象、店家快照、理由、必填案件編號、能力與期限。主鍵是應用端產生的 UUIDv7（稽核列的 `session_id` 同型別）；對外契約以字串指稱。
 - `seller_delegation_authorizations`：每店終生一列的授權；全域列有定義但營運不建立。
 - `delegation_authorization_audit_logs`：授權治理歷史，只追加。
 - `admin_operation_audit_logs`：每列寫入時就是最終結果（`SUCCEEDED`、`FAILED`、`REPLAYED`），沒有待確認狀態；理由與案件編號按 `session_id` 從工作階段讀取，`resource_id` 原樣保存為 text。
@@ -33,7 +33,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 - `end_reason` 儲存細：`ENDED_BY_OPERATOR`、`OPERATOR_SIGNED_OUT`、`STORE_UNAVAILABLE`、`REVOKED`、`OPERATOR_DEAUTHORIZED`、`STORE_AUTHORIZATION_REVOKED`、`EXPIRED`、`IDLE_EXPIRED`（DB CHECK 與 `ended_at` 同有同無）；到期以掃描寫入，`ended_at` 是 `LEAST(expires_at, last_active_at + 900 秒)`。
 - 到期掃描：river periodic job `delegation.expire_sessions` 每 1 分鐘（`RunOnStart`）呼叫 `SweepExpiredDelegations`，把已到期（hard 或閒置）且 `ended_at` 為空的 session 走同一個 finish。掃描停擺只延遲摘要，請求仍由讀取時推導的到期擋住。
 - `revision` 只在結束與撤銷時增加；輪詢、活動延長與代行讀寫不改它。session 列永不硬刪。
-- 代行身分沒有自己的憑證：管理員身分只來自已驗證的後台身分，工作階段以 `id` 加 `actor_admin_id` 查詢。代行請求帶 `X-Delegation-Session: <工作階段 ID>`；ID 不是秘密。別人的、不存在的與格式不對的回同一個 `NOT_FOUND`。
+- 代行身分沒有自己的憑證：管理員身分只來自已驗證的後台身分，工作階段以 `id` 加 `actor_admin_id` 查詢。代行請求帶 `X-Delegation-Session: <工作階段 ID>`；ID 不是秘密。別人的、不存在的與格式不對的（不是 36 字元的 UUID）回同一個 `NOT_FOUND`。排程保存的發起者 ref 是工作階段 ID 字串；不是 UUID 的 ref 視為工作階段不存在，到點時排程以授權失效取消。管理端請求欄位的 `session_id` 不是 UUID 時回 `INVALID_ARGUMENT`。
 - `GetSession` 不延長閒置期限；代行資源的請求（讀與寫）才以 `TouchDelegation` 延長。
 - 管理員同時只代行一家、店家同時只被一位管理員代行，由 partial unique index 與寫入檢查守住。
 - `StartDelegation` 只回工作階段；沒有交接碼，後台直接開 `<工作區網域>/adm/{工作階段 ID}/products`。

@@ -451,7 +451,7 @@ func (h *App) SchedulePost(ctx context.Context, req *connect.Request[pb.Schedule
 	publishAt := msg.GetPublishTime().AsTime()
 	by := social.ScheduledBy{Kind: social.ScheduleByOwner}
 	if c, ok := delegatedCaller(ctx); ok {
-		by = social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: strconv.FormatInt(c.Session.ID, 10)}
+		by = social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: c.Session.ID.String()}
 	}
 	out, err := idempotentPostWrite(ctx, h, writeCall{
 		procedure: socialv1alpha1connect.SocialAppServiceSchedulePostProcedure, request: msg,

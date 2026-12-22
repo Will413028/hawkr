@@ -432,7 +432,7 @@ func TestRevokeDelegation(t *testing.T) {
 
 	_, err := f.m.RevokeDelegation(ctx, RevokeDelegationInput{SessionID: s.Session.ID, AdminID: governor, Reason: ""})
 	wantDenial(t, err, DenialInvalidCommand)
-	_, err = f.m.RevokeDelegation(ctx, RevokeDelegationInput{SessionID: 999999999, AdminID: governor, Reason: "異常"})
+	_, err = f.m.RevokeDelegation(ctx, RevokeDelegationInput{SessionID: uuid.NewV7(), AdminID: governor, Reason: "異常"})
 	wantDenial(t, err, DenialSessionNotFound)
 
 	f.now = f.now.Add(90 * time.Second)
@@ -582,7 +582,7 @@ func TestFailedSessionRevocationRollsBackTheRoleRevocation(t *testing.T) {
 	}
 }
 
-func operationInput(sessionID int64, key string) model.OperationAuditInput {
+func operationInput(sessionID uuid.UUID, key string) model.OperationAuditInput {
 	return model.OperationAuditInput{
 		SessionID: sessionID, Capability: CapabilityProductsWrite, Action: AuditProductUpdate, ResourceType: ResourceProduct,
 		ResourceID: "2701445588392017", ResourceName: "梨山水蜜桃",
@@ -709,7 +709,7 @@ func TestOperationAuditRequiresAUsableSessionAndAValidInput(t *testing.T) {
 	read.Action, read.Capability, read.PayloadHash = model.AuditProductRead, model.CapabilityProductsRead, ""
 	f.succeeded(t, read)
 
-	wantDenial(t, record(operationInput(999999999, "ik-x")), DenialSessionNotFound)
+	wantDenial(t, record(operationInput(uuid.NewV7(), "ik-x")), DenialSessionNotFound)
 
 	f.now = s.Session.ExpiresAt
 	wantDenial(t, record(operationInput(s.Session.ID, "ik-late")), DenialSessionExpired)
@@ -764,7 +764,7 @@ func TestAuditLogsAndSummary(t *testing.T) {
 			t.Errorf("%s = %v", name, err)
 		}
 	}
-	missing := int64(999999999)
+	missing := uuid.NewV7()
 	_, err = f.m.DelegationAuditLogs(ctx, AuditLogFilter{SessionID: &missing}, DelegationPaging{})
 	wantDenial(t, err, DenialSessionNotFound)
 

@@ -11,7 +11,7 @@ import (
 const AuditHandler = "delegation.audit"
 
 type Actor struct {
-	SessionID int64
+	SessionID uuid.UUID
 	AdminID   int64
 
 	StoreID int64

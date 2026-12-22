@@ -82,7 +82,7 @@ test("bootstrap gives automatic events a sanitized page context", async () => {
 	(globalThis as Record<string, unknown>).window = {
 		location: {
 			origin: "https://example.com",
-			pathname: "/adm/2685914682/orders/HK260830001",
+			pathname: "/adm/0196a2b0-0000-7000-8000-000000000001/orders/HK260830001",
 			search: "?token=secret&utm_source=google",
 		},
 	};

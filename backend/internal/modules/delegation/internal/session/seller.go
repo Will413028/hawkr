@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -41,15 +41,15 @@ func (m *Module) StoreSessions(ctx context.Context, storeID int64, p model.Deleg
 	}
 	q := m.q(ctx)
 	rows, err := q.ListStoreDelegationSessions(ctx, store.ListStoreDelegationSessionsParams{
-		TargetStoreID: storeID, AfterCreatedAt: afterTime(p.After), AfterID: afterInt64(p.After), RowLimit: p.Limit(),
+		TargetStoreID: storeID, AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After), RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.SellerSessionPage{}, fmt.Errorf("delegation：列出本店的代行：%w", err)
 	}
 	rows, next := model.TrimPage(rows, p, func(r store.DelegationDelegatedOperationSession) model.PageKey {
-		return model.PageKey{CreatedAt: r.CreatedAt, ID: strconv.FormatInt(r.ID, 10)}
+		return model.PageKey{CreatedAt: r.CreatedAt, ID: r.ID.String()}
 	})
-	ids := make([]int64, len(rows))
+	ids := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
@@ -57,7 +57,7 @@ func (m *Module) StoreSessions(ctx context.Context, storeID int64, p model.Deleg
 	if err != nil {
 		return model.SellerSessionPage{}, fmt.Errorf("delegation：計算本店代行的動作數：%w", err)
 	}
-	byID := make(map[int64]store.SessionActionCountsOfRow, len(counts))
+	byID := make(map[uuid.UUID]store.SessionActionCountsOfRow, len(counts))
 	for _, c := range counts {
 		byID[c.SessionID] = c
 	}
@@ -69,7 +69,7 @@ func (m *Module) StoreSessions(ctx context.Context, storeID int64, p model.Deleg
 	return out, nil
 }
 
-func (m *Module) StoreSession(ctx context.Context, storeID, sessionID int64) (model.SellerSession, error) {
+func (m *Module) StoreSession(ctx context.Context, storeID int64, sessionID uuid.UUID) (model.SellerSession, error) {
 	q := m.q(ctx)
 	r, err := q.GetStoreDelegationSession(ctx, store.GetStoreDelegationSessionParams{ID: sessionID, TargetStoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {

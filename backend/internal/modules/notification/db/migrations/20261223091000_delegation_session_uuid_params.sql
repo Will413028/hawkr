@@ -1,0 +1,2 @@
+UPDATE "notification"."intents" SET "params" = jsonb_set("params", '{session_id}', to_jsonb(md5('delegation_session:' || ("params" ->> 'session_id'))::uuid)) WHERE "type" = 'delegation_session_ended' AND jsonb_typeof("params" -> 'session_id') = 'number';
+UPDATE "notification"."inbox_items" SET "params" = jsonb_set("params", '{session_id}', to_jsonb(md5('delegation_session:' || ("params" ->> 'session_id'))::uuid)) WHERE "type" = 'delegation_session_ended' AND jsonb_typeof("params" -> 'session_id') = 'number';

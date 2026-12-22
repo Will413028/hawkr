@@ -26,9 +26,9 @@ type Governance interface {
 	StartDelegation(ctx context.Context, in moddelegation.StartDelegationInput) (moddelegation.StartedDelegation, error)
 	DelegationSessions(ctx context.Context, f moddelegation.DelegationSessionFilter, p moddelegation.DelegationPaging) (moddelegation.DelegationSessionPage, error)
 	RevokeDelegation(ctx context.Context, in moddelegation.RevokeDelegationInput) (moddelegation.DelegationSession, error)
-	OwnDelegationSession(ctx context.Context, sessionID, adminID int64) (moddelegation.DelegationSession, error)
-	EndOwnDelegationSession(ctx context.Context, sessionID, adminID int64) (moddelegation.DelegationSession, error)
-	DelegationSessionSummary(ctx context.Context, id int64) (moddelegation.DelegationSummary, error)
+	OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID int64) (moddelegation.DelegationSession, error)
+	EndOwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID int64) (moddelegation.DelegationSession, error)
+	DelegationSessionSummary(ctx context.Context, id uuid.UUID) (moddelegation.DelegationSummary, error)
 	DelegationAuditLogs(ctx context.Context, f moddelegation.AuditLogFilter, p moddelegation.DelegationPaging) (moddelegation.AuditLogPage, error)
 	DelegationAuthorizations(ctx context.Context, in moddelegation.ListDelegationAuthorizationsInput) (moddelegation.DelegationAuthorizationPage, error)
 	DelegationAuthorizationOfStore(ctx context.Context, adminID, storeID int64) (moddelegation.DelegationAuthorizationPanel, error)
@@ -83,7 +83,7 @@ type pageCursor struct {
 
 func (c pageCursor) Valid() bool { return !c.T.IsZero() && c.ID != "" }
 
-func paging(scope, token string, size int32, numericID bool) (moddelegation.DelegationPaging, error) {
+func paging(scope, token string, size int32) (moddelegation.DelegationPaging, error) {
 	if size < 0 {
 		return moddelegation.DelegationPaging{}, rpc.RequiredField("page_size", "page_size must not be negative")
 	}
@@ -95,11 +95,7 @@ func paging(scope, token string, size int32, numericID bool) (moddelegation.Dele
 	if c == nil {
 		return p, nil
 	}
-	if numericID {
-		if _, perr := strconv.ParseInt(c.ID, 10, 64); perr != nil {
-			return p, rpc.RequiredField("page_token", "page_token is not valid")
-		}
-	} else if _, perr := uuid.Parse(c.ID); perr != nil {
+	if _, perr := uuid.Parse(c.ID); perr != nil {
 		return p, rpc.RequiredField("page_token", "page_token is not valid")
 	}
 	p.After = &moddelegation.PageKey{CreatedAt: c.T, ID: c.ID}
@@ -131,6 +127,17 @@ func optionalID(path, raw string) (*int64, error) {
 		return nil, nil
 	}
 	id, err := rpc.ParseID(path, raw)
+	if err != nil {
+		return nil, err
+	}
+	return &id, nil
+}
+
+func optionalUUID(path, raw string) (*uuid.UUID, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := rpc.ParseUUID(path, raw)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +177,7 @@ func actorPB(a moddelegation.DelegationActor) *adminpb.Actor {
 
 func sessionPB(s moddelegation.DelegationSession) *adminpb.Session {
 	return &adminpb.Session{
-		Id:                   rpc.FormatID(s.ID),
+		Id:                   s.ID.String(),
 		DisplayCode:          s.DisplayCode,
 		Target:               targetPB(s.Target),
 		Actor:                actorPB(s.Actor),
@@ -312,7 +319,7 @@ func (h *Admin) ListSessions(ctx context.Context, req *connect.Request[adminpb.L
 	}
 	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure,
 		msg.GetAdminId(), msg.GetStoreId(), msg.GetDisplayCode(), timeScope(msg.GetIssueTimeStart()), timeScope(msg.GetIssueTimeEnd()))
-	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize(), true)
+	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}
@@ -344,12 +351,12 @@ func (h *Admin) RevokeSession(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	sessionID, err := rpc.ParseID("session_id", req.Msg.GetSessionId())
+	sessionID, err := rpc.ParseUUID("session_id", req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
 	var s moddelegation.DelegationSession
-	err = h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure, adminID, "delegation_session", rpc.FormatID(sessionID), nil, func(ctx context.Context) error {
+	err = h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure, adminID, "delegation_session", sessionID.String(), nil, func(ctx context.Context) error {
 		var err error
 		s, err = h.m.RevokeDelegation(ctx, moddelegation.RevokeDelegationInput{SessionID: sessionID, AdminID: adminID, Reason: req.Msg.GetReason()})
 		return err
@@ -365,7 +372,7 @@ func (h *Admin) GetSession(ctx context.Context, req *connect.Request[adminpb.Get
 	if err != nil {
 		return nil, err
 	}
-	sessionID, err := rpc.ParseID("session_id", req.Msg.GetSessionId())
+	sessionID, err := rpc.ParseUUID("session_id", req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -381,12 +388,12 @@ func (h *Admin) EndSession(ctx context.Context, req *connect.Request[adminpb.End
 	if err != nil {
 		return nil, err
 	}
-	sessionID, err := rpc.ParseID("session_id", req.Msg.GetSessionId())
+	sessionID, err := rpc.ParseUUID("session_id", req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
 	var s moddelegation.DelegationSession
-	err = h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure, adminID, "delegation_session", rpc.FormatID(sessionID), nil, func(ctx context.Context) error {
+	err = h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure, adminID, "delegation_session", sessionID.String(), nil, func(ctx context.Context) error {
 		var err error
 		s, err = h.m.EndOwnDelegationSession(ctx, sessionID, adminID)
 		return err
@@ -401,7 +408,7 @@ func (h *Admin) GetSessionSummary(ctx context.Context, req *connect.Request[admi
 	if _, err := rpc.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	sessionID, err := rpc.ParseID("session_id", req.Msg.GetSessionId())
+	sessionID, err := rpc.ParseUUID("session_id", req.Msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -429,7 +436,7 @@ func (h *Admin) ListAuditLogs(ctx context.Context, req *connect.Request[adminpb.
 		return nil, err
 	}
 	msg := req.Msg
-	sessionFilter, err := optionalID("session_id", msg.GetSessionId())
+	sessionFilter, err := optionalUUID("session_id", msg.GetSessionId())
 	if err != nil {
 		return nil, err
 	}
@@ -450,7 +457,7 @@ func (h *Admin) ListAuditLogs(ctx context.Context, req *connect.Request[adminpb.
 	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAdminServiceListAuditLogsProcedure,
 		msg.GetSessionId(), msg.GetAdminId(), msg.GetStoreId(), string(action),
 		msg.GetResourceType().String(), msg.GetResult().String(), timeScope(msg.GetCreateTimeStart()), timeScope(msg.GetCreateTimeEnd()))
-	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize(), false)
+	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}
@@ -475,7 +482,7 @@ func (h *Admin) ListAuditLogs(ctx context.Context, req *connect.Request[adminpb.
 func auditLogPB(l moddelegation.AuditLog) *adminpb.AuditLog {
 	out := &adminpb.AuditLog{
 		Id:                    l.ID.String(),
-		SessionId:             rpc.FormatID(l.SessionID),
+		SessionId:             l.SessionID.String(),
 		CreateTime:            timestamppb.New(l.CreatedAt),
 		ConfirmTime:           timePB(&l.ConfirmedAt),
 		Actor:                 actorPB(l.Actor),
@@ -538,7 +545,7 @@ func (h *Admin) ListAuthorizations(ctx context.Context, req *connect.Request[adm
 		return nil, err
 	}
 	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAdminServiceListAuthorizationsProcedure, msg.GetStatus().String(), msg.GetStoreId())
-	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize(), false)
+	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}
@@ -707,7 +714,7 @@ func (h *Admin) RevokeAuthorization(ctx context.Context, req *connect.Request[ad
 			}
 			out := &adminpb.RevokeAuthorizationResponse{Authorization: authorizationPB(res.Authorization), AlreadyRevoked: res.AlreadyRevoked}
 			for _, id := range res.RevokedSessions {
-				out.RevokedSessionIds = append(out.RevokedSessionIds, rpc.FormatID(id))
+				out.RevokedSessionIds = append(out.RevokedSessionIds, id.String())
 			}
 			return out, nil
 		})
@@ -727,7 +734,7 @@ func (h *Admin) ListAuthorizationHistory(ctx context.Context, req *connect.Reque
 		return nil, err
 	}
 	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAdminServiceListAuthorizationHistoryProcedure, req.Msg.GetStoreId())
-	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize(), false)
+	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
 	if err != nil {
 		return nil, err
 	}

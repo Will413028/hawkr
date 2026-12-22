@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `delegation`（`db/schema.sql`）四張表：`delegated_operation_sessions`（工作階段，主鍵是 bigint IDENTITY）、`seller_delegation_authorizations`（每店一列的授權）、`delegation_authorization_audit_logs`（授權治理歷史，只追加）、`admin_operation_audit_logs`（操作稽核）。欄位與語意見 `backend/docs/modules/delegation.md` §2。只存其他模組的 ID，不下跨 schema FK。讀取模型：無。
+schema `delegation`（`db/schema.sql`）四張表：`delegated_operation_sessions`（工作階段，主鍵是 UUIDv7）、`seller_delegation_authorizations`（每店一列的授權）、`delegation_authorization_audit_logs`（授權治理歷史，只追加）、`admin_operation_audit_logs`（操作稽核）。欄位與語意見 `backend/docs/modules/delegation.md` §2。只存其他模組的 ID，不下跨 schema FK。讀取模型：無。
 
 ## 發布的讀取介面
 

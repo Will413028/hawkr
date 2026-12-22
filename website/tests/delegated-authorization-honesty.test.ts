@@ -129,7 +129,10 @@ test("閘門把 capability 真的接到工作階段（不是恆真）", () => {
 		"閘門沒有真的看 capability ⇒ 等於沒有閘門",
 	);
 	assert.ok(denied.includes("不在本次代行授權範圍"), denied);
-	assert.ok(denied.includes("/adm/7494590778405027840/posts"), denied);
+	assert.ok(
+		denied.includes("/adm/0196a2b0-0000-7000-8000-000000000001/posts"),
+		denied,
+	);
 
 	const otherCapability = renderToStaticMarkup(
 		withAppRouter(
@@ -153,14 +156,17 @@ test("授權空狀態畫的是授權語意，不是空資料、也不是技術�
 			React.createElement(DelegatedAreaUnauthorized, {
 				reason:
 					"本次工作階段沒有核發店面讀取權限，因此看不到這家店的商店設定。",
-				backHref: "/adm/2685914682/posts",
+				backHref: "/adm/0196a2b0-0000-7000-8000-000000000001/posts",
 				backLabel: "返回動態管理",
 			}),
 		),
 	);
 	assert.ok(html.includes("不在本次代行授權範圍"), html);
 	assert.ok(html.includes("沒有核發"), html);
-	assert.ok(html.includes("/adm/2685914682/posts"), html);
+	assert.ok(
+		html.includes("/adm/0196a2b0-0000-7000-8000-000000000001/posts"),
+		html,
+	);
 	for (const lie of ["無法載入", "載入失敗", "尚未建立", "還沒有"]) {
 		assert.ok(!html.includes(lie), `授權文案不得混入故障／空資料語氣：${lie}`);
 	}
@@ -195,9 +201,9 @@ test("結束摘要標「成功操作」並寫明口徑，不得再宣稱「總�
 
 function sessionStub(capabilities: string[]) {
 	return {
-		sessionId: "7494590778405027840",
+		sessionId: "0196a2b0-0000-7000-8000-000000000001",
 		summary: {
-			sessionId: "7494590778405027840",
+			sessionId: "0196a2b0-0000-7000-8000-000000000001",
 			displayCode: "OPS-ABCDEFGHIJKLM",
 			target: {
 				storeId: "2685914682",
@@ -225,7 +231,7 @@ function sessionStub(capabilities: string[]) {
 		endSession: () => undefined,
 		returnUrl: "https://adm.example/admin/merchants/2685914682",
 		auditUrl:
-			"https://adm.example/admin/delegated-operations/7494590778405027840",
+			"https://adm.example/admin/delegated-operations/0196a2b0-0000-7000-8000-000000000001",
 		admOrigin: "https://adm.example",
 	};
 }

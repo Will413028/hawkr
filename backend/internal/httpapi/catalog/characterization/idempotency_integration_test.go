@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strconv"
 	"testing"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -47,7 +48,7 @@ func (m *monolith) storeRequests(t *testing.T, requestID string) int {
 	return n
 }
 
-func (m *monolith) attempts(t *testing.T, sessionID int64, requestID string) map[string]int {
+func (m *monolith) attempts(t *testing.T, sessionID uuid.UUID, requestID string) map[string]int {
 	t.Helper()
 	rows, err := m.db.Pool().Query(t.Context(), `SELECT result || ':' || COALESCE(failure_reason, '') FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2`, sessionID, requestID)
 	if err != nil {

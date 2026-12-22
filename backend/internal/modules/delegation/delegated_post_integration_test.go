@@ -64,17 +64,17 @@ func (f *fixture) op(reason string) uuid.UUID {
 	return uuid.New()
 }
 
-func (f *fixture) auditRows(t *testing.T, sessionID int64, action string) int {
+func (f *fixture) auditRows(t *testing.T, sessionID uuid.UUID, action string) int {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sessionID, action)
 }
 
-func (f *fixture) succeededRowsOfRequest(t *testing.T, sessionID int64, requestID string) int {
+func (f *fixture) succeededRowsOfRequest(t *testing.T, sessionID uuid.UUID, requestID string) int {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND result = 'SUCCEEDED'`, sessionID, requestID)
 }
 
-func (f *fixture) resultRows(t *testing.T, sessionID int64, result string) int {
+func (f *fixture) resultRows(t *testing.T, sessionID uuid.UUID, result string) int {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND result = $2`, sessionID, result)
 }
@@ -90,7 +90,7 @@ type failedRow struct {
 	n                          int
 }
 
-func (f *fixture) failedRow(t *testing.T, sessionID int64, action string) failedRow {
+func (f *fixture) failedRow(t *testing.T, sessionID uuid.UUID, action string) failedRow {
 	t.Helper()
 	var r failedRow
 	r.n = f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2 AND result = 'FAILED'`, sessionID, action)

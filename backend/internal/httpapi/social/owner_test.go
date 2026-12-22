@@ -820,7 +820,7 @@ func TestOwnerListPendingSchedulesReadsTheOwnStoreAndPages(t *testing.T) {
 	first, second := uuid.New(), uuid.New()
 	f := &fakeOwner{schedules: social.SchedulePage{
 		Schedules: []social.Schedule{
-			{ID: first, PostID: uuid.New(), StoreID: 5, PublishAt: at, By: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: "9"}, CreatedAt: at.Add(-time.Hour)},
+			{ID: first, PostID: uuid.New(), StoreID: 5, PublishAt: at, By: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: "0196a2b0-0000-7000-8000-000000000009"}, CreatedAt: at.Add(-time.Hour)},
 			{ID: second, PostID: uuid.New(), StoreID: 5, PublishAt: at.Add(time.Hour), By: social.ScheduledBy{Kind: social.ScheduleByOwner}, CreatedAt: at.Add(-time.Hour)},
 		},
 		Next: &social.ScheduleCursor{PublishAt: at.Add(time.Hour), ID: second},

@@ -207,9 +207,11 @@ test("代行工作區的 source 不出現 useQueryIdentity／queryKeys.seller／
 
 test("nav-policy 的可操作段 ↔ 工作區的具名路由目錄，雙向對得起來", () => {
 	const workspaceRoot = "app/(delegated)/adm/[sessionId]";
-	const prefix = "/adm/1/";
+	const prefix = "/adm/0196a2b0-0000-7000-8000-000000000001/";
 	const operableSegments = Object.keys(DELEGATED_AREA_CAPABILITY).map((href) =>
-		delegatedHref(href, "1").slice(prefix.length),
+		delegatedHref(href, "0196a2b0-0000-7000-8000-000000000001").slice(
+			prefix.length,
+		),
 	);
 	assert.ok(operableSegments.length > 0, "可操作段不應為空");
 

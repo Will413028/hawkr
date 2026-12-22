@@ -38,7 +38,7 @@ func subscribeProductAudit(bus *events.Bus, m *delegation.Module) {
 }
 
 type delegatedSession struct {
-	id      int64
+	id      uuid.UUID
 	adminID int64
 	storeID int64
 	client  catalogv1alpha1connect.SellerCatalogAppServiceClient
@@ -76,11 +76,11 @@ func (m *monolith) delegate(t *testing.T, key string, storeID string, caps ...de
 	}
 }
 
-func (m *monolith) asDelegate(sessionID int64) connect.UnaryInterceptorFunc {
+func (m *monolith) asDelegate(sessionID uuid.UUID) connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			req.Header().Set("Authorization", "Bearer "+m.adminToken)
-			req.Header().Set(httpdelegation.DelegationSessionHeader, strconv.FormatInt(sessionID, 10))
+			req.Header().Set(httpdelegation.DelegationSessionHeader, sessionID.String())
 			return next(ctx, req)
 		}
 	}
@@ -95,7 +95,7 @@ func (m *monolith) leafCategory(t *testing.T) string {
 	return id.String()
 }
 
-func (m *monolith) auditRows(t *testing.T, sessionID int64, action, result string) int {
+func (m *monolith) auditRows(t *testing.T, sessionID uuid.UUID, action, result string) int {
 	t.Helper()
 	var n int
 	if err := m.db.Pool().QueryRow(t.Context(), `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2 AND result = $3`, sessionID, action, result).Scan(&n); err != nil {
@@ -281,7 +281,7 @@ func TestAStoreOwnerBearerWithADelegationSessionIsRejected(t *testing.T) {
 	}
 	header := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			req.Header().Set(httpdelegation.DelegationSessionHeader, strconv.FormatInt(s.id, 10))
+			req.Header().Set(httpdelegation.DelegationSessionHeader, s.id.String())
 			return next(ctx, req)
 		}
 	})

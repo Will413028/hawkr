@@ -47,7 +47,7 @@ import StorefrontRoute from "../../app/(delegated)/adm/[sessionId]/storefront/pa
 function sessionStub(capabilities: string[]) {
 	return {
 		summary: {
-			sessionId: "7494590778405027840",
+			sessionId: "0196a2b0-0000-7000-8000-000000000001",
 			displayCode: "OPS-ABCDEFGHIJKLM",
 			target: {
 				storeId: "2685914682",
@@ -75,7 +75,7 @@ function sessionStub(capabilities: string[]) {
 		endSession: () => undefined,
 		returnUrl: "https://adm.example/admin/merchants/2685914682",
 		auditUrl:
-			"https://adm.example/admin/delegated-operations/7494590778405027840",
+			"https://adm.example/admin/delegated-operations/0196a2b0-0000-7000-8000-000000000001",
 		admOrigin: "https://adm.example",
 	};
 }

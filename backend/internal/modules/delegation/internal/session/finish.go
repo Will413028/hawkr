@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
@@ -26,7 +27,7 @@ type revocation struct {
 type finishInput struct {
 	Scope        finishScope
 	Reason       model.EndReason
-	ID           *int64
+	ID           *uuid.UUID
 	ActorAdminID *int64
 	StoreID      *int64
 	Revoke       *revocation
@@ -39,8 +40,8 @@ func endReasonOf(s *string) model.EndReason {
 	return model.EndReason(*s)
 }
 
-func idsOf(rows []store.DelegationDelegatedOperationSession) []int64 {
-	ids := make([]int64, len(rows))
+func idsOf(rows []store.DelegationDelegatedOperationSession) []uuid.UUID {
+	ids := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ID
 	}

@@ -73,7 +73,10 @@ function harness(
 		r.service(DelegationAppService, {
 			listMyDelegationSessions(req) {
 				seen.sessions.push(req);
-				return { sessions: [session("9")], nextPageToken: "next-s" };
+				return {
+					sessions: [session("0196a2b0-0000-7000-8000-000000000001")],
+					nextPageToken: "next-s",
+				};
 			},
 			listMyDelegationActions(req) {
 				seen.actions.push(req);
@@ -96,7 +99,7 @@ describe("listDelegationSessions", () => {
 		expect(page.nextPageToken).toBe("next-s");
 		expect(page.sessions).toEqual([
 			{
-				id: "9",
+				id: "0196a2b0-0000-7000-8000-000000000001",
 				displayCode: "OPS-0123456789ABC",
 				adminDisplayName: "王小明",
 				reason: DelegationReason.CONTENT_GOVERNANCE,
@@ -160,7 +163,11 @@ describe("listDelegationActions", () => {
 				nextPageToken: req.pageToken ? "" : "next-a",
 			}),
 		});
-		const page = await listDelegationActions("9", {}, client);
+		const page = await listDelegationActions(
+			"0196a2b0-0000-7000-8000-000000000001",
+			{},
+			client,
+		);
 		expect(page.nextPageToken).toBe("next-a");
 		expect(page.actions.map((a) => [a.id, a.action, a.at])).toEqual([
 			["a1", AuditAction.ORDER_PII_REVEAL, 1_800_000_300_000],
@@ -168,7 +175,7 @@ describe("listDelegationActions", () => {
 		]);
 		expect(page.actions.map(isFailedAction)).toEqual([false, true]);
 		const next = await listDelegationActions(
-			"9",
+			"0196a2b0-0000-7000-8000-000000000001",
 			{ pageToken: page.nextPageToken },
 			client,
 		);
@@ -177,9 +184,13 @@ describe("listDelegationActions", () => {
 
 	it("sends the session id, the default page size and the page token", async () => {
 		const { client, seen } = harness();
-		await listDelegationActions("9", { pageToken: "t" }, client);
+		await listDelegationActions(
+			"0196a2b0-0000-7000-8000-000000000001",
+			{ pageToken: "t" },
+			client,
+		);
 		expect(seen.actions[0]).toMatchObject({
-			sessionId: "9",
+			sessionId: "0196a2b0-0000-7000-8000-000000000001",
 			pageSize: DELEGATION_ACTIONS_PAGE_SIZE,
 			pageToken: "t",
 		});

@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strconv"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -35,29 +35,30 @@ import (
 )
 
 const (
-	goodSession     = "9"
-	delegatedStore  = int64(5)
-	delegatedSessID = int64(9)
-	delegatedAdmin  = int64(31)
+	goodSession    = "0196a2b0-0000-7000-8000-000000000009"
+	delegatedStore = int64(5)
+	delegatedAdmin = int64(31)
 )
+
+var delegatedSessID = uuid.MustParse(goodSession)
 
 type fakeSessions struct {
 	sessions map[string]moddelegation.DelegationSession
 	resolved []string
 	admins   []int64
 	denied   []string
-	touched  []int64
+	touched  []uuid.UUID
 }
 
-func (f *fakeSessions) TouchDelegation(_ context.Context, id int64) error {
+func (f *fakeSessions) TouchDelegation(_ context.Context, id uuid.UUID) error {
 	f.touched = append(f.touched, id)
 	return nil
 }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id, adminID int64) (moddelegation.DelegationSession, error) {
-	f.resolved = append(f.resolved, strconv.FormatInt(id, 10))
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID int64) (moddelegation.DelegationSession, error) {
+	f.resolved = append(f.resolved, id.String())
 	f.admins = append(f.admins, adminID)
-	v, ok := f.sessions[strconv.FormatInt(id, 10)]
+	v, ok := f.sessions[id.String()]
 	if !ok {
 		return moddelegation.DelegationSession{}, apperr.NotFound("找不到指定的代行工作階段")
 	}
@@ -401,7 +402,7 @@ func TestEveryDelegatedMethodReachesTheComponentWithAGoodSession(t *testing.T) {
 
 func TestAnUnknownOrMalformedSessionIDIsNotFound(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
-	for _, id := range []string{"12", "not-a-number"} {
+	for _, id := range []string{"0196a2b0-0000-7000-8000-000000000012", "not-a-uuid", "9", strings.ReplaceAll(goodSession, "-", "")} {
 		for proc, do := range delegatedCalls(t, e, id) {
 			if err := do(); connect.CodeOf(err) != connect.CodeNotFound {
 				t.Errorf("%s %s：%v，預期 not_found", proc, id, err)
@@ -653,7 +654,7 @@ func TestSchedulePassesTheTimeAndReturnsTheScheduledTime(t *testing.T) {
 	if s.PostID != id || s.Version != 2 || !s.PublishAt.Equal(at) || !resp.Msg.GetPublishTime().AsTime().Equal(at) {
 		t.Fatalf("sched = %+v、回應 %v", s, resp.Msg)
 	}
-	if s.By.Kind != social.ScheduleByDelegation || s.By.Ref != "9" {
+	if s.By.Kind != social.ScheduleByDelegation || s.By.Ref != goodSession {
 		t.Fatalf("排程的發起者 = %+v，預期 DELEGATION 與 session ID", s.By)
 	}
 	if _, err := e.client.SchedulePost(t.Context(), withCredential(&pb.SchedulePostRequest{RequestId: delegatedOp(), PostId: id.String(), Etag: "2"}, goodSession)); connect.CodeOf(err) != connect.CodeInvalidArgument {

@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"testing"
 	"uuid"
 
@@ -33,11 +32,12 @@ import (
 )
 
 const (
-	goodCredential = "9"
+	goodSessionRef = "0196a2b0-0000-7000-8000-000000000009"
 	sessionStore   = int64(5)
-	sessionID      = int64(9)
 	sessionAdmin   = int64(31)
 )
+
+var sessionID = uuid.MustParse(goodSessionRef)
 
 var allProductCaps = []moddelegation.Capability{moddelegation.CapabilityProductsRead, moddelegation.CapabilityProductsWrite, moddelegation.CapabilityProductsPublish, moddelegation.CapabilityProductsDelete}
 
@@ -46,10 +46,10 @@ type fakeSessions struct {
 	denied   []string
 }
 
-func (f *fakeSessions) TouchDelegation(context.Context, int64) error { return nil }
+func (f *fakeSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id, _ int64) (moddelegation.DelegationSession, error) {
-	v, ok := f.sessions[strconv.FormatInt(id, 10)]
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ int64) (moddelegation.DelegationSession, error) {
+	v, ok := f.sessions[id.String()]
 	if !ok {
 		return moddelegation.DelegationSession{}, apperr.NotFound("找不到指定的代行工作階段")
 	}
@@ -245,7 +245,7 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.DiscardHandler)
-	sessions := &fakeSessions{sessions: map[string]moddelegation.DelegationSession{goodCredential: sessionWith(caps...)}}
+	sessions := &fakeSessions{sessions: map[string]moddelegation.DelegationSession{goodSessionRef: sessionWith(caps...)}}
 	runner := &fakeRunner{audit: uuid.New()}
 	m := &fakeDelegatedModule{product: sampleProduct()}
 	idem := &fakeIdem{}
@@ -276,7 +276,7 @@ func asAdmin(next http.Handler, adminID int64) http.Handler {
 
 func asSession[T any](msg *T) *connect.Request[T] {
 	req := connect.NewRequest(msg)
-	req.Header().Set(httpdelegation.DelegationSessionHeader, goodCredential)
+	req.Header().Set(httpdelegation.DelegationSessionHeader, goodSessionRef)
 	return req
 }
 
@@ -472,7 +472,7 @@ func TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader(t *testing.T)
 		return nil, nil
 	})
 	req := connect.NewRequest(&pb.ListMyProductsRequest{})
-	req.Header().Set(httpdelegation.DelegationSessionHeader, goodCredential)
+	req.Header().Set(httpdelegation.DelegationSessionHeader, goodSessionRef)
 	admin := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 31})
 	_, err := rpc.NewInterceptor(logger).WrapUnary(inner)(admin, &specRequest{Request: req, procedure: catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure})
 	if connect.CodeOf(err) != connect.CodePermissionDenied || called {

@@ -213,7 +213,7 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 	}
 }
 
-func (f *fixture) batchRows(t *testing.T, sid int64) int {
+func (f *fixture) batchRows(t *testing.T, sid uuid.UUID) int {
 	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = 'PRODUCT_BATCH_UNPUBLISH' AND result = 'SUCCEEDED'`, sid)
 }
 

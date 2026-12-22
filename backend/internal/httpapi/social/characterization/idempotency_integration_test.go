@@ -5,7 +5,6 @@ package characterization
 import (
 	"context"
 	"errors"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +22,7 @@ import (
 )
 
 type delegatedPostSession struct {
-	id     int64
+	id     uuid.UUID
 	client socialv1alpha1connect.SocialAppServiceClient
 }
 
@@ -70,7 +69,7 @@ func (m *monolith) delegatePostsWith(t *testing.T, key string, store int64, caps
 	header := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			req.Header().Set("Authorization", "Bearer "+m.adminToken)
-			req.Header().Set(httpdelegation.DelegationSessionHeader, strconv.FormatInt(id, 10))
+			req.Header().Set(httpdelegation.DelegationSessionHeader, id.String())
 			return next(ctx, req)
 		}
 	})
@@ -86,7 +85,7 @@ func (m *monolith) count(t *testing.T, query string, args ...any) int {
 	return n
 }
 
-func (m *monolith) attempts(t *testing.T, sessionID int64, requestID string) map[string]int {
+func (m *monolith) attempts(t *testing.T, sessionID uuid.UUID, requestID string) map[string]int {
 	t.Helper()
 	rows, err := m.db.Pool().Query(t.Context(), `SELECT result || ':' || COALESCE(failure_reason, '') FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2`, sessionID, requestID)
 	if err != nil {

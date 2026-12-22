@@ -5,7 +5,7 @@ import {
 } from "./session";
 
 const STORE_ID = "2685914682";
-const SESSION_ID = "7494590778405027840";
+const SESSION_ID = "0196a2b0-0000-7000-8000-000000000001";
 const ISSUED_AT = "2026-08-16T04:00:00.000Z";
 const EXPIRES_AT = "2026-08-16T04:30:00.000Z";
 
@@ -101,7 +101,7 @@ describe("resolveDelegatedSessionState", () => {
 				summary: summaryOf(),
 				failed: true,
 				signedOut: false,
-				expectedSessionId: "9999999999",
+				expectedSessionId: "0196a2b0-0000-7000-8000-000000000002",
 				now: during,
 			}),
 		).toBe("target_mismatch");

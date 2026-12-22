@@ -11,7 +11,7 @@ afterEach(() => {
 function scope() {
 	return createDelegatedScope({
 		storeId: "4",
-		sessionId: "77",
+		sessionId: "0196a2b0-0000-7000-8000-000000000001",
 		bundle: {} as DelegatedRepoBundle,
 		identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
 		summary: null,
@@ -22,7 +22,11 @@ function scope() {
 describe("delegated scope transport", () => {
 	it("sends product RPCs to the delegated Connect forwarder with the CSRF marker and no seller cookie route", async () => {
 		const calls: { url: string; headers: Headers; credentials?: string }[] = [];
-		vi.stubGlobal("window", { location: { pathname: "/adm/4/products" } });
+		vi.stubGlobal("window", {
+			location: {
+				pathname: "/adm/0196a2b0-0000-7000-8000-000000000002/products",
+			},
+		});
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -45,7 +49,9 @@ describe("delegated scope transport", () => {
 		);
 		expect(calls[0]?.headers.get("x-requested-with")).toBe("XMLHttpRequest");
 		expect(calls[0]?.credentials).toBe("same-origin");
-		expect(calls[0]?.headers.get("x-page-session-id")).toBe("4");
+		expect(calls[0]?.headers.get("x-page-session-id")).toBe(
+			"0196a2b0-0000-7000-8000-000000000002",
+		);
 	});
 
 	it("keeps the capability gate on the injected capabilities", () => {
@@ -59,7 +65,7 @@ describe("delegated scope transport", () => {
 		(capability) => {
 			const s = createDelegatedScope({
 				storeId: "4",
-				sessionId: "77",
+				sessionId: "0196a2b0-0000-7000-8000-000000000001",
 				bundle: {} as DelegatedRepoBundle,
 				identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
 				summary: null,

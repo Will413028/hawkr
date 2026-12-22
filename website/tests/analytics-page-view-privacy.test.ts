@@ -109,7 +109,7 @@ test("known dynamic routes collapse identifiers to stable templates", () => {
 	);
 	assert.deepEqual(
 		privacySafePageViewLocation({
-			pathname: "/adm/2685914682/orders/HK260830001",
+			pathname: "/adm/0196a2b0-0000-7000-8000-000000000001/orders/HK260830001",
 			query: "",
 			origin: ORIGIN,
 		}),
@@ -140,12 +140,14 @@ test("unknown and 404 paths fail closed instead of exposing path input", () => {
 
 test("delegated catch-all routes collapse the complete unknown area", () => {
 	assert.equal(
-		privacySafeRoutePathname("/adm/2685914682/private@example.com"),
+		privacySafeRoutePathname(
+			"/adm/0196a2b0-0000-7000-8000-000000000001/private@example.com",
+		),
 		"/adm/:sessionId/:area",
 	);
 	assert.equal(
 		privacySafeRoutePathname(
-			"/adm/2685914682/orders/HK260830001/private@example.com",
+			"/adm/0196a2b0-0000-7000-8000-000000000001/orders/HK260830001/private@example.com",
 		),
 		"/adm/:sessionId/orders/:orderNo",
 	);
@@ -200,7 +202,7 @@ test("dynamic page titles collapse to their safe route template", () => {
 	assert.equal(
 		privacySafePageTitle(
 			"訂單 HK260830001｜Hawkr",
-			"/adm/2685914682/orders/HK260830001",
+			"/adm/0196a2b0-0000-7000-8000-000000000001/orders/HK260830001",
 		),
 		"/adm/:sessionId/orders/:orderNo",
 	);

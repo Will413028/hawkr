@@ -10,11 +10,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 )
 
-func (f *fixture) lastActive(t *testing.T, id int64) time.Time {
+func (f *fixture) lastActive(t *testing.T, id uuid.UUID) time.Time {
 	t.Helper()
 	var at time.Time
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT last_active_at FROM delegation.delegated_operation_sessions WHERE id = $1`, id).Scan(&at); err != nil {
@@ -35,7 +36,7 @@ func TestAnotherAdminsSessionIsIndistinguishableFromAMissingOne(t *testing.T) {
 	deps := f.deps()
 	deps.Logger = slog.New(slog.NewTextHandler(&logs, nil))
 	m := New(deps)
-	const missing = int64(1 << 40)
+	missing := uuid.NewV7()
 
 	_, otherRead := m.OwnDelegationSession(ctx, s.Session.ID, other)
 	_, missingRead := m.OwnDelegationSession(ctx, missing, other)
@@ -66,7 +67,7 @@ func TestAnotherAdminsSessionIsIndistinguishableFromAMissingOne(t *testing.T) {
 	if len(lines) != 4 {
 		t.Fatalf("安全 log = %d 筆：%s", len(lines), logs.String())
 	}
-	ownID, adminID := "session_id="+strconv.FormatInt(s.Session.ID, 10)+" ", "admin_id="+strconv.FormatInt(other, 10)+" "
+	ownID, adminID := "session_id="+s.Session.ID.String()+" ", "admin_id="+strconv.FormatInt(other, 10)+" "
 	belongs := 0
 	for _, line := range lines {
 		if !strings.Contains(line, adminID) || strings.Contains(line, "@") {

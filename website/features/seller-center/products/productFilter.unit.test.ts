@@ -30,9 +30,11 @@ describe("product list filter", () => {
 		expect(productRoutes(null).editHref("p1")).toBe(
 			"/seller-center/products/p1/edit",
 		);
-		expect(productRoutes("/adm/42").newHref).toBe("/adm/42/products/new");
-		expect(productRoutes("/adm/42").editHref("p1")).toBe(
-			"/adm/42/products/p1/edit",
-		);
+		expect(
+			productRoutes("/adm/0196a2b0-0000-7000-8000-000000000001").newHref,
+		).toBe("/adm/0196a2b0-0000-7000-8000-000000000001/products/new");
+		expect(
+			productRoutes("/adm/0196a2b0-0000-7000-8000-000000000001").editHref("p1"),
+		).toBe("/adm/0196a2b0-0000-7000-8000-000000000001/products/p1/edit");
 	});
 });

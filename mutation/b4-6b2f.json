@@ -4,8 +4,8 @@
    "id": "sessions-list-ignores-the-store",
    "stack": "go-integration",
    "file": "backend/internal/modules/delegation/internal/store/delegation_sessions.sql.go",
-   "old": "WHERE target_store_id = $1\n  AND ($2::timestamptz IS NULL\n       OR (created_at, id) < ($2::timestamptz, $3::bigint))\nORDER BY created_at DESC, id DESC\nLIMIT $4",
-   "new": "WHERE $1::bigint > 0\n  AND ($2::timestamptz IS NULL\n       OR (created_at, id) < ($2::timestamptz, $3::bigint))\nORDER BY created_at DESC, id DESC\nLIMIT $4",
+   "old": "WHERE target_store_id = $1\n  AND ($2::timestamptz IS NULL\n       OR (created_at, id) < ($2::timestamptz, $3::uuid))\nORDER BY created_at DESC, id DESC\nLIMIT $4",
+   "new": "WHERE $1::bigint > 0\n  AND ($2::timestamptz IS NULL\n       OR (created_at, id) < ($2::timestamptz, $3::uuid))\nORDER BY created_at DESC, id DESC\nLIMIT $4",
    "test": "internal/modules/delegation ^TestStoreActivityShowsOnlyThatStoresSessionsAndActions$",
    "why": "the seller session list stops filtering by the caller's store"
   },
@@ -31,8 +31,8 @@
    "id": "finish-drops-the-ended-at-guard",
    "stack": "go-integration",
    "file": "backend/internal/modules/delegation/internal/store/delegation_sessions.sql.go",
-   "old": "WHERE status = 'ACTIVE' AND ended_at IS NULL\n  AND ($8::bigint IS NULL OR id = $8::bigint)",
-   "new": "WHERE status = 'ACTIVE'\n  AND ($8::bigint IS NULL OR id = $8::bigint)",
+   "old": "WHERE status = 'ACTIVE' AND ended_at IS NULL\n  AND ($8::uuid IS NULL OR id = $8::uuid)",
+   "new": "WHERE status = 'ACTIVE'\n  AND ($8::uuid IS NULL OR id = $8::uuid)",
    "test": "internal/modules/delegation ^TestEverySessionEndPathSendsExactlyOneSummary$",
    "why": "finishing an already ended session transitions it again, so the summary is sent twice"
   },
@@ -49,7 +49,7 @@
    "id": "summary-key-is-not-the-session",
    "stack": "go-integration",
    "file": "backend/internal/modules/notification/internal/registry/governance.go",
-   "old": "IdempotencyKey:    func(p DelegationSessionEndedParams) string { return strconv.FormatInt(p.SessionID, 10) },",
+   "old": "IdempotencyKey:    func(p DelegationSessionEndedParams) string { return p.SessionID.String() },",
    "new": "IdempotencyKey:    func(p DelegationSessionEndedParams) string { return uuid.NewV7().String() },",
    "test": "internal/modules/notification ^TestDelegationSessionEndedSendsOneSummaryPerSession$",
    "why": "a replayed session end creates a second summary notification"
