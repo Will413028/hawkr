@@ -1,0 +1,50 @@
+kind,item,location,disposition,step
+REST,GET /admin/delegated-operations/current,backend/gateway/internal/handler/admin_delegation.go,改成 DelegationAdminService.GetSession,2
+REST,DELETE /admin/delegated-operations/current,backend/gateway/internal/handler/admin_delegation.go,改成 DelegationAdminService.EndSession,2
+REST,GET /admin/delegated-operations/current/summary,backend/gateway/internal/handler/admin_delegated_audit.go,刪除：用既有的 DelegationAdminService.GetSessionSummary,2
+REST,POST /admin/delegated-operations/handoff/redeem,backend/gateway/internal/handler/admin_delegation.go,刪除：不再有交接碼,2
+REST,GET /admin/sellers/:store_id/storefront,backend/gateway/internal/router/routes_delegated.go,刪除：website 已走 SellerAppService.GetMyStore,6
+REST,PATCH /admin/sellers/:store_id/storefront,backend/gateway/internal/router/routes_delegated.go,改成代行可呼叫的 SellerAppService.UpdateMyStore,5 建；6 刪
+REST,POST /admin/sellers/:store_id/storefront/logo,backend/gateway/internal/router/routes_delegated.go,併入 UpdateMyStore 的 logo_staged_token,5 建；6 刪
+REST,POST /admin/sellers/:store_id/storefront/cover,backend/gateway/internal/router/routes_delegated.go,併入 UpdateMyStore 的 cover_staged_token,5 建；6 刪
+REST,GET /admin/sellers/:store_id/orders,backend/gateway/internal/router/routes_delegated.go,OrderingAppService.ListSellerOrders 已可代行（B8 6c）；client 改接後刪除,1
+REST,GET /admin/sellers/:store_id/orders/:order_no,backend/gateway/internal/router/routes_delegated.go,OrderingAppService.GetSellerOrder 已可代行（B8 6c）；client 改接後刪除,1
+REST,GET /admin/sellers/:store_id/orders/:order_no/recipient-contact,backend/gateway/internal/router/routes_delegated.go,OrderingAppService.RevealRecipientContact 已可代行（B8 6c）；client 改接後刪除,1
+legacy RPC,RedeemHandoff,backend/internal/legacy/delegationservice/server.go,刪除：不再有交接碼,2
+legacy RPC,EndSession,backend/internal/legacy/delegationservice/server.go,刪除：隨 legacy/delegationservice 整包刪,2
+legacy RPC,GetSessionSummary,backend/internal/legacy/delegationservice/audit.go,刪除：隨 legacy/delegationservice 整包刪,2
+legacy RPC,GetCurrentSession,backend/internal/legacy/delegationservice/server.go,刪除：隨 legacy/delegationservice 整包刪,2
+legacy RPC,RevokeSession,backend/internal/legacy/delegationservice/server.go,刪除：隨 legacy/delegationservice 整包刪,2
+legacy RPC,RecordAuditIntent（含 Batch）,backend/internal/legacy/delegationservice/audit.go,刪除；gateway 訂單讀取還在用,1
+legacy RPC,ConfirmAuditResult（含 Batch）,backend/internal/legacy/delegationservice/audit.go,刪除；gateway 訂單讀取還在用,1
+gateway,orchestrator.go、diff.go、delegated_capability.go、delegation_context.go、delegated_routes.go、delegation_client.go、admin_delegated_*.go,backend/gateway/internal,刪除,1
+gateway,DELEGATION_* 環境變數與寫入預算檢查,backend/gateway/internal/config/config.go,刪除,1
+schema,admin_operation_audit_logs.idempotency_key 的兩段式用途與 PENDING,backend/internal/modules/delegation/db/schema.sql,刪除欄位、唯一索引與 PENDING；不加新約束,1
+schema,delegated_operation_sessions.id 是 bigint IDENTITY,backend/internal/modules/delegation/db/schema.sql,數字消費端退場後改 UUIDv7（CARRYOVER 既有決定）,3
+enum,AUDIT_ACTION STOREFRONT_LOGO_UPDATE、STOREFRONT_COVER_UPDATE,api/hawkr/delegation/v1alpha1/delegation.proto,併入 STOREFRONT_UPDATE（D5 未決）,5
+BFF,adm/enter,website/app/(delegated)/adm/enter/route.ts,刪除：不再有交接碼,2
+BFF,adm/api/session/{current;end;summary},website/app/(delegated)/adm/api/session,刪除：走 adm/api/connect,2
+BFF,assertDelegatedTarget 的前置查詢,website/app/(delegated)/adm/api/_upstream.ts,刪除：網址帶工作階段 ID，舊分頁會被拒,2
+BFF,adm/api/storefront/**,website/app/(delegated)/adm/api/storefront,刪除：走 adm/api/connect,6
+BFF,adm/api/posts/**,website/app/(delegated)/adm/api/posts,刪除：走 adm/api/connect,7
+BFF,adm/api/media/upload_sessions/**,website/app/(delegated)/adm/api/media,刪除：走 adm/api/connect,7
+BFF,adm/api/media/secure_uploads/**,website/app/(delegated)/adm/api/media,保留：原始位元組不經 Connect；改帶管理員身分與工作階段 ID,2
+BFF,adm/api/orders/**,website/app/(delegated)/adm/api/orders,刪除：走 adm/api/connect,1
+client,X-Requested-With,website/lib/api/delegated.ts 與 _upstream.ts,只刪 _upstream.ts 送上游的那一個；瀏覽器送給轉接層的保留（_csrf.ts 靠它）,2
+schema,delegation.admin_eligibilities 與 delegation-eligibility 命令,backend/internal/modules/delegation、backend/internal/app/delegation_eligibility.go,刪除：併入角色（D4 未決）,4
+schema,biz_code 欄、CHECK、DenialBizCodes,backend/internal/modules/delegation,刪除：只有兩段式 confirm 寫,1
+schema,before_snapshot、after_snapshot,backend/internal/modules/delegation/db/schema.sql,刪除：只有兩段式寫,1
+schema,idx_admin_operation_audit_logs_pending,backend/internal/modules/delegation/db/schema.sql,刪除,1
+schema,delegated_operation_sessions.reason_label,backend/internal/modules/delegation/db/schema.sql,刪除：文字由 @hawkr/ui-text 呈現,2
+code,DelegationPaging.Page 與 OFFSET,backend/internal/modules/delegation,刪除：入口已全部用 page_token,2
+code,pkg/delegation,backend/pkg/delegation,刪除,2
+contract,DelegationReasonOption.case_reference_required,api/hawkr/admin/delegation/v1alpha1/delegation.proto,刪除：三個理由都必填,2
+client,92xx 數字碼對照,website/features/delegated-operations,工作階段與資源改讀 ErrorReason；訂單部分留到步驟 8,1；2
+monitoring,PENDING 稽核指標,backend/monitoring/sql-exporter/sql_exporter.yml,刪除,1
+contract,AUDIT_RESULT_PENDING 與後台未確認顯示,api/hawkr/delegation/v1alpha1/delegation.proto、admin/src/features/delegated-operations,刪除；畫面先給 Will 看,1
+proto,DelegationContext,backend/api/proto/common/delegation.proto,不在本計畫：B8 步驟 9 隨 Java order-service 刪,B8-9
+schema,credential_hash、handoff_code_hash、handoff_expires_at,backend/internal/modules/delegation/db/schema.sql,刪除,2
+contract,DelegationAdminService.CreateDelegationHandoff,api/hawkr/admin/delegation/v1alpha1/delegation.proto,刪除,2
+BFF,代行 cookie（hk_delegated_operation）,website/features/delegated-operations/server/session.ts,刪除,2
+contract,X-HK-Operation-Session,backend/internal/httpapi/rpc/interceptor.go,改成不含秘密的 X-Delegation-Session,2
+contract,OrderingAppService.ShipOrder 宣告不可代行,backend/internal/httpapi/ordering/declaration.go,改成可代行（ORDERS_FULFILL）,8

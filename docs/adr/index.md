@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 140 份 ADR：現行有效 113 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 141 份 ADR：現行有效 114 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -46,6 +46,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-22 | [代行全程用管理員自己的身分，並開放出貨與退款](2026-12-22-delegation-own-admin-identity-and-order-actions.md) | accepted（Will，2026-12-22）；取代 `2026-12-08-delegation-module-consolidated.md` 中代行憑… |
 | 2026-12-13 | [代行 session 的結束是單一狀態轉移：一個 finish、end_reason、到期由掃描工作落地，結束摘要由事件觸發](2026-12-13-delegation-session-end-state-machine.md) |  |
 | 2026-12-08 | [代行整個成為 delegation 模組：授權、session、稽核、排程與代行 Connect（整合版）](2026-12-08-delegation-module-consolidated.md) | accepted（整合並取代 `2026-09-27-delegation-module.md` 的原決策與 4 則修訂；原檔保留歷史）；「代行 Connect… |
 | 2026-12-06 | [身分驗證自建：Google、LINE 聯合登入、opaque session 與後端 OAuth（整合版）](2026-12-06-identity-self-hosted-federated-login-consolidated.md) | accepted（整合並取代 `2026-10-30-identity-self-hosted-federated-login.md` 的原決策與 4 則修訂；… |
@@ -55,7 +56,7 @@
 | 2026-09-30 | [刪除帳號是 accountdeletion 模組擁有的流程，不放在傳輸層](2026-09-30-account-deletion-module.md) |  |
 | 2026-09-30 | [建立帳號時同步建立買家身分](2026-09-30-account-created-provisions-buyer.md) | accepted（2026-09-30、2026-10-01 修訂，見文末；部分取代見下列） |
 | 2026-09-27 | [登入憑證一律是存在 Postgres 的 opaque session；OTP 也存 Postgres，簡訊由 River job 發送](2026-09-27-identity-opaque-sessions.md) | accepted（D1、D2、D3 恢復有效（2026-10-30，Will，… |
-| 2026-09-18 | [代行營運：工作區落在哪個 repo、憑證怎麼跨 host、身分由什麼承擔](2026-09-18-adm-delegation-workspace-host.md) |  |
+| 2026-09-18 | [代行營運：工作區落在哪個 repo、憑證怎麼跨 host、身分由什麼承擔](2026-09-18-adm-delegation-workspace-host.md) | accepted；遷移計畫 A2（2026-09-27）不影響：工作區與 handoff 的流程照舊，只有兌換 handoff 的實作搬進單體的 identit… |
 | 2026-09-18 | [代行營運：停權即時失效、通知通道與 PII 揭露](2026-09-18-adm-delegation-suspension-and-notification.md) | accepted；§2 的逐筆可選通知與讀取、揭露不讓賣家看見的部分 superseded by… |
 | 2026-09-18 | [代行營運：工作階段的到期機制、併發範圍與識別碼](2026-09-18-adm-delegation-session-lifecycle.md) | accepted；§6 superseded（遷移計畫 A2，2026-09-27）：它的前提是 `display_code` 由 TSID 的 `id` 推導… |
 | 2026-09-18 | [代行營運：工作階段與稽核的服務歸屬、落庫形狀與保留期](2026-09-18-adm-delegation-service-ownership.md) | accepted；§1 superseded by `2026-09-27-delegation-module.md`（代行整個成為 delegation 模組… |
